@@ -203,7 +203,8 @@ export async function synthesizeHadithNarrationDirect(
   const cleanSpokenForEngine = spokenForTts
     .replace(/<break[^>]*\/>/gi, "\n\n")
     .replace(/<[^>]+>/g, " ")
-    .replace(/\[(?:tiktok|carousel|карусел|видео|кука|далил|обяснение|напътствие|hook|dalil|explanation|guidance|action)[^\]]*\]/gi, " ")
+    .replace(/^\s*(?:прочети|изговори|озвучи|tts\s*инструкци\p{L}*|инструкци\p{L}*\s+за\s+tts)[^:\n]{0,220}:\s*/iu, "")
+    .replace(/\[(?:tiktok|carousel|карусел|видео|кука|далил|обяснение|напътствие|hook|dalil|explanation|guidance|action|tts|инструкци[^\]]*|глас|тон|пауза)[^\]]*\]/giu, " ")
     .replace(/[\[\]]/g, " ")
     .replace(/\.{2,}/g, ", ")
     .replace(/…+/g, ", ")
@@ -263,14 +264,15 @@ export async function synthesizeHadithNarrationDirect(
       });
       if (gemRes?.mp3Buffer && gemRes.mp3Buffer.length > 2000) {
         const gemDur = await probeBufferDurationSec(gemRes.mp3Buffer);
-        if (gemDur >= minExpectedDurationSec) {
+        const maxExpectedDurationSec = Math.max(14, expectedWordCount * 0.92 + 12);
+        if (gemDur >= minExpectedDurationSec && gemDur <= maxExpectedDurationSec) {
           audioBuffer = gemRes.mp3Buffer;
           console.log(
             `[tts] Using Gemini Studio TTS (${gemRes.modelUsed}, voice=${gemRes.voiceName}, ${gemDur.toFixed(1)}s)`,
           );
         } else {
           console.warn(
-            `[tts] Gemini Studio TTS returned truncated audio (${gemDur.toFixed(1)}s for ${expectedWordCount} words); falling back.`,
+            `[tts] Gemini Studio TTS returned out-of-range audio (${gemDur.toFixed(1)}s for ${expectedWordCount} words, expected ${minExpectedDurationSec.toFixed(1)}–${maxExpectedDurationSec.toFixed(1)}s); falling back.`,
           );
         }
       }

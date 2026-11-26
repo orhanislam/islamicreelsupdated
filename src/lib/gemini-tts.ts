@@ -27,14 +27,18 @@ export async function synthesizeBulgarianGeminiTts(params: {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
 
-  const cleanText = String(params.text || "").trim();
+  // Strip any accidental meta/TTS stage directions before sending verbatim speech to Gemini TTS
+  const cleanText = String(params.text || "")
+    .replace(/^\s*(?:прочети|изговори|озвучи|tts\s*инструкци\p{L}*|инструкци\p{L}*\s+за\s+tts)[^:\n]{0,220}:\s*/iu, "")
+    .replace(/\[(?:tts|глас|тон|пауза|инструкци[^\]]*)\]/giu, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
   if (!cleanText) return null;
 
   const voiceName = params.voiceName || DEFAULT_SALAFI_VOICE;
-  const directedPrompt =
-    `Прочети дословно и напълно точно следния текст на чист книжовен български език с дълбок, спокоен, топъл и достолепен мъжки студиен глас (като уважаем ислямски лектор). ` +
-    `Използвай естествени кратки паузи при препинателните знаци, ясна дикция и спокойно, уверено темпо. ` +
-    `НЕ добавяй, НЕ пропускай и НЕ коментирай нито една дума — прочети единствено самия текст:\n\n${cleanText}`;
+  // IMPORTANT: Gemini TTS narrates everything inside `contents[].parts[].text`.
+  // NEVER prepend Bulgarian or English director instructions here, or the model will read them aloud!
+  // Prebuilt voice "Charon" natively delivers a deep, calm, warm male studio narration voice.
 
   for (const model of GEMINI_TTS_MODELS) {
     try {
@@ -47,7 +51,7 @@ export async function synthesizeBulgarianGeminiTts(params: {
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
           body: JSON.stringify({
-            contents: [{ parts: [{ text: directedPrompt }] }],
+            contents: [{ parts: [{ text: cleanText }] }],
             generationConfig: {
               responseModalities: ["AUDIO"],
               speechConfig: {

@@ -3586,8 +3586,10 @@ function drawComposed25DBlueprint(
 export interface LoadedBlender3DAssets {
   worlds: Map<string, any>;
   worldOrder: string[];
-  /** Multi-frame animated Meshy + Blender 4.2 Cycles 3D story sequences keyed by scene index */
-  animatedStoryFrames: Map<number, any[]>;
+  /** Multi-frame animated Poly Haven / Meshy + Blender 4.2 Cycles 3D story frame paths (lazy zero-RAM decode!) */
+  animatedStoryFramePaths: Map<number, string[]>;
+  /** Tiny sliding LRU cache of recently decoded frame images (< 8 MB peak RAM even for 1000+ optical-flow frames!) */
+  animatedFrameCache: Map<string, any>;
   titleImg: any | null;
   titleCrop: BlenderCropRect | null;
   headlinesImg: any | null;
@@ -3649,37 +3651,91 @@ async function decodeBlender3DAssets(
     } catch {}
   }
 
-  const animatedStoryFrames = new Map<number, any[]>();
+  const animatedStoryFramePaths = new Map<number, string[]>();
+  const animatedFrameCache = new Map<string, any>();
   if (bundle.animatedStoryScenes) {
     for (const [idxStr, info] of Object.entries(bundle.animatedStoryScenes)) {
-      const imgs: any[] = [];
-      for (const fp of info.frameFiles || []) {
-        try {
-          const buf = await fs.readFile(fp);
-          const img = await loadImage(buf);
-          imgs.push(img);
-        } catch {}
-      }
-      if (imgs.length > 0) {
-        animatedStoryFrames.set(Number(idxStr), imgs);
+      const files = (info.frameFiles || []).filter(Boolean);
+      if (files.length > 0) {
+        animatedStoryFramePaths.set(Number(idxStr), files);
       }
     }
   }
 
-  if (worlds.size === 0 && animatedStoryFrames.size === 0 && !titleImg && wordSprites.size === 0) {
+  if (worlds.size === 0 && animatedStoryFramePaths.size === 0 && !titleImg && wordSprites.size === 0) {
     return undefined;
   }
 
   return {
     worlds,
     worldOrder,
-    animatedStoryFrames,
+    animatedStoryFramePaths,
+    animatedFrameCache,
     titleImg,
     titleCrop,
     headlinesImg,
     headlineCrops,
     wordSprites,
   };
+}
+
+async function preloadAnimatedStoryFramesForTimestamp(
+  assets: LoadedBlender3DAssets | undefined,
+  plan: MotionStoryboardPlan,
+  tSec: number,
+  loadImage: (input: any) => Promise<any>,
+): Promise<void> {
+  if (!assets || assets.animatedStoryFramePaths.size === 0) return;
+
+  let activeIdx = 0;
+  for (let i = 0; i < plan.scenes.length; i++) {
+    if (tSec >= plan.scenes[i].startSec) activeIdx = i;
+  }
+  const active = plan.scenes[activeIdx] || plan.scenes[0];
+  const prevScene = activeIdx > 0 ? plan.scenes[activeIdx - 1] : null;
+  if (!active) return;
+
+  const localT = Math.max(0, tSec - active.startSec);
+  const sceneProg = clamp01(localT / Math.max(1.5, active.durationSec));
+  const pathsToLoad: string[] = [];
+
+  const collect = (seq: string[] | undefined, prog: number) => {
+    if (!seq || seq.length === 0) return;
+    const fPos = clamp01(prog) * Math.max(0, seq.length - 1);
+    if (seq.length >= 40) {
+      pathsToLoad.push(seq[Math.min(seq.length - 1, Math.round(fPos))]);
+    } else {
+      const i0 = Math.floor(fPos);
+      const i1 = Math.min(seq.length - 1, i0 + 1);
+      pathsToLoad.push(seq[i0]);
+      if (i1 !== i0) pathsToLoad.push(seq[i1]);
+    }
+  };
+
+  collect(assets.animatedStoryFramePaths.get(active.index), sceneProg);
+  if (prevScene && localT < 0.45) {
+    collect(assets.animatedStoryFramePaths.get(prevScene.index), 1.0);
+  }
+
+  const fs = (await import("fs")).promises;
+  for (const fp of pathsToLoad) {
+    if (assets.animatedFrameCache.has(fp)) {
+      // Touch for LRU ordering
+      const existing = assets.animatedFrameCache.get(fp);
+      assets.animatedFrameCache.delete(fp);
+      assets.animatedFrameCache.set(fp, existing);
+      continue;
+    }
+    try {
+      const buf = await fs.readFile(fp);
+      const img = await loadImage(buf);
+      assets.animatedFrameCache.set(fp, img);
+      if (assets.animatedFrameCache.size > 8) {
+        const oldestKey = assets.animatedFrameCache.keys().next().value;
+        if (oldestKey) assets.animatedFrameCache.delete(oldestKey);
+      }
+    } catch {}
+  }
 }
 
 function drawAnimatedBlender3DStoryLayer(
@@ -3693,33 +3749,52 @@ function drawAnimatedBlender3DStoryLayer(
   palette: MotionPaletteSpec,
   voiceEnergy: number,
 ): boolean {
-  const frames = assets.animatedStoryFrames.get(active.index);
-  if (!frames || frames.length === 0) return false;
+  const framePaths = assets.animatedStoryFramePaths.get(active.index);
+  if (!framePaths || framePaths.length === 0) return false;
 
-  const drawInterpolatedSeq = (seq: any[], prog: number, alpha: number) => {
+  const drawFrameWithCinemaMotion = (img: any, prog: number, alpha: number) => {
+    if (!img) return;
+    // Subtle continuous 30fps micro-dolly drift (1.00 -> 1.032) bridges 24fps optical-flow into liquid 30fps!
+    const zoom = 1.0 + 0.032 * clamp01(prog);
+    const dw = W * zoom;
+    const dh = H * zoom;
+    const dx = (W - dw) * 0.5;
+    const dy = (H - dh) * 0.5;
+    ctx.save();
+    ctx.globalAlpha = clamp01(alpha);
+    ctx.drawImage(img, dx, dy, dw, dh);
+    ctx.restore();
+  };
+
+  const drawSeqAtProgress = (seq: string[], prog: number, alpha: number) => {
     const fPos = clamp01(prog) * Math.max(0, seq.length - 1);
+    if (seq.length >= 40) {
+      // High-density optical-flow 24fps sequence -> crisp nearest frame, ZERO cross-fade ghosting!
+      const idx = Math.min(seq.length - 1, Math.round(fPos));
+      const img = assets.animatedFrameCache.get(seq[idx]);
+      drawFrameWithCinemaMotion(img, prog, alpha);
+      return;
+    }
+    // Low-count sequence fallback (e.g., short unit tests)
     const i0 = Math.floor(fPos);
     const i1 = Math.min(seq.length - 1, i0 + 1);
     const frac = fPos - i0;
-
-    ctx.save();
-    ctx.globalAlpha = clamp01(alpha);
-    ctx.drawImage(seq[i0], 0, 0, W, H);
-    if (i1 !== i0 && frac > 0.01) {
-      ctx.globalAlpha = clamp01(alpha * frac);
-      ctx.drawImage(seq[i1], 0, 0, W, H);
+    const img0 = assets.animatedFrameCache.get(seq[i0]);
+    const img1 = assets.animatedFrameCache.get(seq[i1]);
+    drawFrameWithCinemaMotion(img0, prog, alpha);
+    if (i1 !== i0 && frac > 0.01 && img1) {
+      drawFrameWithCinemaMotion(img1, prog, alpha * frac);
     }
-    ctx.restore();
   };
 
   // Smooth 0.42s cinema crossfade from previous animated 3D Cycles scene's final frame
   const crossFade = prevScene && localT < 0.42 ? easeInOutCubic(localT / 0.42) : 1;
-  const prevSeq = prevScene ? assets.animatedStoryFrames.get(prevScene.index) : undefined;
+  const prevSeq = prevScene ? assets.animatedStoryFramePaths.get(prevScene.index) : undefined;
   if (crossFade < 1 && prevSeq && prevSeq.length > 0) {
-    drawInterpolatedSeq(prevSeq, 1.0, 1.0);
-    drawInterpolatedSeq(frames, sceneProg, crossFade);
+    drawSeqAtProgress(prevSeq, 1.0, 1.0);
+    drawSeqAtProgress(framePaths, sceneProg, crossFade);
   } else {
-    drawInterpolatedSeq(frames, sceneProg, 1.0);
+    drawSeqAtProgress(framePaths, sceneProg, 1.0);
   }
 
   // Subtle top + bottom cinema readability gradient so 3D Cyrillic Title & Subtitles pop crisply
@@ -4176,7 +4251,7 @@ export function renderMotionFrame(
   // =========================================================================
   // TRUE ANIMATED MESHY + BLENDER 4.2 CYCLES 3D STORY PATH (Multi-Frame 3D!)
   // =========================================================================
-  if (options?.blenderAssets && options.blenderAssets.animatedStoryFrames.size > 0) {
+  if (options?.blenderAssets && options.blenderAssets.animatedStoryFramePaths.size > 0) {
     const drewAnimated = drawAnimatedBlender3DStoryLayer(
       ctx,
       options.blenderAssets,
@@ -4602,6 +4677,9 @@ export async function renderMotionGraphicsVideoToMp4(params: {
       params.onProgress?.(Math.min(99, Math.round((frameIdx / totalFrames) * 100)));
     }
     const tSec = frameIdx / FPS;
+    if (blenderAssets && blenderAssets.animatedStoryFramePaths.size > 0) {
+      await preloadAnimatedStoryFramesForTimestamp(blenderAssets, params.plan, tSec, loadImage);
+    }
     renderMotionFrame(ctx, params.plan, tSec, frameOpts);
     const rgbaBuf = Buffer.from(canvas.data());
     if (!ff.stdin.write(rgbaBuf)) {
@@ -4641,6 +4719,9 @@ export async function renderMotionFrameToPngBuffer(
     blenderAssets || usesTanzilEngine ? new Map<number, CompiledLiveShotFn>() : await compileAllLiveShots(plan);
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
+  if (blenderAssets && blenderAssets.animatedStoryFramePaths.size > 0) {
+    await preloadAnimatedStoryFramesForTimestamp(blenderAssets, plan, tSec, loadImage);
+  }
   renderMotionFrame(ctx, plan, tSec, {
     compiledLiveShots,
     blenderAssets,

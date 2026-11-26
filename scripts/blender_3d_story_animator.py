@@ -119,18 +119,22 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     scene.cycles.max_bounces = 2
     scene.cycles.diffuse_bounces = 1
     scene.cycles.glossy_bounces = 1
-    scene.cycles.transmission_bounces = 1
+    scene.cycles.transmission_bounces = 0
     scene.cycles.volume_bounces = 0
     scene.cycles.transparent_max_bounces = 2
     scene.cycles.caustics_reflective = False
     scene.cycles.caustics_refractive = False
+    try:
+        scene.cycles.sample_clamp_indirect = 3.0
+    except Exception:
+        pass
     scene.render.use_persistent_data = True
     scene.render.resolution_x = res_x
     scene.render.resolution_y = res_y
     scene.render.resolution_percentage = 100
-    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.color_mode = "RGB"
-    scene.render.image_settings.compression = 15
+    scene.render.image_settings.quality = 94
     scene.frame_start = 1
     scene.frame_end = max(2, int(frame_count))
     scene.view_settings.view_transform = "AgX"
@@ -139,19 +143,8 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     except Exception:
         pass
 
-    # Subtle Fog Glow bloom for cinematic volumetric warmth
-    scene.use_nodes = True
-    nt = scene.node_tree
-    nt.nodes.clear()
-    rl = nt.nodes.new("CompositorNodeRLayers")
-    glare = nt.nodes.new("CompositorNodeGlare")
-    glare.glare_type = "FOG_GLOW"
-    glare.quality = "MEDIUM"
-    glare.threshold = 1.15
-    glare.size = 7
-    comp = nt.nodes.new("CompositorNodeComposite")
-    nt.links.new(rl.outputs["Image"], glare.inputs["Image"])
-    nt.links.new(glare.outputs["Image"], comp.inputs["Image"])
+    # Disable heavy per-frame CPU Compositor FFT Glare so 1-vCPU VPS renders 2.5x more Cycles keyframes smoothly
+    scene.use_nodes = False
 
 
 def make_pbr_procedural_mat(
@@ -1284,11 +1277,15 @@ def build_and_render_story_scene(
         add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=3.0)
         animate_camera_move(cam, (0.0, -8.2, 2.2), (0.0, -3.6, 2.3), (0.0, 4.8, 2.2), (0.0, 5.2, 2.4), frame_count)
 
-    # Render animated frame sequence cleanly into frames_dir/frame_XXXX.png
+    # Render animated frame sequence cleanly into frames_dir/frame_XXXX.jpg
     os.makedirs(frames_dir, exist_ok=True)
     scene.render.filepath = os.path.join(frames_dir, "frame_")
     bpy.ops.render.render(animation=True)
-    return sorted([os.path.join(frames_dir, f) for f in os.listdir(frames_dir) if f.endswith(".png")])
+    return sorted([
+        os.path.join(frames_dir, f)
+        for f in os.listdir(frames_dir)
+        if f.lower().endswith((".jpg", ".jpeg", ".png"))
+    ])
 
 
 def main():

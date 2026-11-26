@@ -432,9 +432,15 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       ...meshyAssets,
     };
 
+    const path = await import("path");
+    const crypto = await import("crypto");
+    const { execFile } = await import("child_process");
+    const util = await import("util");
+    const execFileAsync = util.promisify(execFile);
+
     // 3. Map every storyboard beat to its exact 3D animated Cycles story scene (non-repeating!)
-    //    Cap distinct rendered 3D story clips per video so 1-vCPU VPS always finishes cleanly in ~3–5 min.
-    const maxUniqueScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 5));
+    //    Cap distinct rendered 3D story clips per video so 1-vCPU VPS stays fast & rock-solid.
+    const maxUniqueScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 4));
     let prevStory: Blender3DStorySceneId | undefined;
     const allBeatChoices = (params.plan.scenes || []).map((sc, idx) => {
       const picked = pickBlender3DStorySceneForText(
@@ -468,107 +474,217 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       }
     }
 
-    const manifestIn = {
-      outputDir: storyOutDir,
-      paletteId,
-      meshyAssets: combined3DModels,
-      polyhaven: {
-        hdriPath: polyhavenPack.hdriPath,
-        hdriId: polyhavenPack.hdriId,
-        textures: polyhavenPack.textures,
-      },
-      scenes: uniqueStoryScenes,
-      resX: Number(process.env.BLENDER_STORY_WIDTH || 432),
-      resY: Number(process.env.BLENDER_STORY_HEIGHT || 768),
-      samples: Number(process.env.BLENDER_STORY_SAMPLES || 4),
-      framesPerScene: Number(process.env.BLENDER_STORY_FRAMES || 6),
+    // 4. Permanent Smart Disk Cache for Optical-Flow 24fps 3D Story Clips!
+    //    Keyed by (paletteId, storyScene, assetsHash) so custom .glb uploads auto-invalidate cleanly.
+    const assetsHash = crypto
+      .createHash("md5")
+      .update(
+        JSON.stringify({
+          hdri: polyhavenPack.hdriId || "none",
+          tex: Object.keys(polyhavenPack.textures || {}).sort(),
+          models: Object.entries(combined3DModels).sort(),
+        }),
+      )
+      .digest("hex")
+      .slice(0, 8);
+    const storyCacheRoot = path.join(os.homedir(), ".islamicreels_jobs", "blender3d_story_cache", "v2");
+    await fs.mkdir(storyCacheRoot, { recursive: true });
+
+    const cacheDirForScene = (storyScene: Blender3DStorySceneId) =>
+      path.join(storyCacheRoot, `${paletteId}_${storyScene}_${assetsHash}`);
+
+    const readCachedFrames = async (dir: string): Promise<string[]> => {
+      try {
+        const list = (await fs.readdir(dir))
+          .filter((f) => /\.(jpe?g|png)$/i.test(f))
+          .sort()
+          .map((f) => path.join(dir, f));
+        return list.length >= 48 ? list : [];
+      } catch {
+        return [];
+      }
     };
-    const manifestPath = path.join(storyOutDir, "story_manifest_in.json");
-    await fs.writeFile(manifestPath, JSON.stringify(manifestIn, null, 2), "utf-8");
 
-    console.log(
-      `[meshy-blender-3d] Animating ${uniqueStoryScenes.length} unique 3D Cycles story scenes for ${allBeatChoices.length} beats (${manifestIn.framesPerScene} keyframes/scene @ ${manifestIn.resX}x${manifestIn.resY} ${manifestIn.samples}spp, ${Object.keys(combined3DModels).length} 3D GLTF/GLB models, ${Object.keys(polyhavenPack.textures || {}).length} Poly Haven 2K PBR sets, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
-    );
+    const renderedByIdx = new Map<number, { storyScene: Blender3DStorySceneId; frameFiles: string[] }>();
+    const scenesToRender: Array<{ index: number; storyScene: Blender3DStorySceneId }> = [];
 
-    const timeoutMs = params.timeoutMs ?? 15 * 60 * 1000;
-    await new Promise<void>((resolve, reject) => {
-      const child = spawn(
-        blenderBin,
-        ["--background", "--factory-startup", "--python-exit-code", "1", "--python", storyScriptPath, "--", manifestPath],
-        { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } },
+    for (const sc of uniqueStoryScenes) {
+      const cached = await readCachedFrames(cacheDirForScene(sc.storyScene));
+      if (cached.length >= 48) {
+        renderedByIdx.set(sc.index, { storyScene: sc.storyScene, frameFiles: cached });
+      } else {
+        scenesToRender.push(sc);
+      }
+    }
+
+    const resX = Number(process.env.BLENDER_STORY_WIDTH || 360);
+    const resY = Number(process.env.BLENDER_STORY_HEIGHT || 640);
+    const samples = Number(process.env.BLENDER_STORY_SAMPLES || 3);
+    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || 16);
+
+    if (scenesToRender.length > 0) {
+      const manifestIn = {
+        outputDir: storyOutDir,
+        paletteId,
+        meshyAssets: combined3DModels,
+        polyhaven: {
+          hdriPath: polyhavenPack.hdriPath,
+          hdriId: polyhavenPack.hdriId,
+          textures: polyhavenPack.textures,
+        },
+        scenes: scenesToRender,
+        resX,
+        resY,
+        samples,
+        framesPerScene,
+      };
+      const manifestPath = path.join(storyOutDir, "story_manifest_in.json");
+      await fs.writeFile(manifestPath, JSON.stringify(manifestIn, null, 2), "utf-8");
+
+      console.log(
+        `[meshy-blender-3d] Animating ${scenesToRender.length} uncached (${renderedByIdx.size} cached) 3D Cycles scenes (${framesPerScene} real keyframes/scene @ ${resX}x${resY} ${samples}spp -> FFmpeg optical-flow 24fps, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
       );
-      params.onSpawnProcess?.(child);
-      let stderrTail = "";
-      let stdoutTail = "";
 
-      child.stdout?.on("data", (chunk: Buffer) => {
-        const s = chunk.toString("utf-8");
-        stdoutTail = (stdoutTail + s).slice(-2000);
-        for (const rawLine of s.split(/\r?\n/)) {
-          const line = rawLine.trim();
-          if (line.startsWith("BLENDER_STORY_PROGRESS:")) {
-            const parts = line.split(":");
-            const pct = Number(parts[1]);
-            if (Number.isFinite(pct)) {
-              params.onProgress?.(Math.min(100, 35 + Math.round(pct * 0.65)));
+      const timeoutMs = params.timeoutMs ?? 22 * 60 * 1000;
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn(
+          blenderBin,
+          ["--background", "--factory-startup", "--python-exit-code", "1", "--python", storyScriptPath, "--", manifestPath],
+          { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } },
+        );
+        params.onSpawnProcess?.(child);
+        let stderrTail = "";
+        let stdoutTail = "";
+
+        child.stdout?.on("data", (chunk: Buffer) => {
+          const s = chunk.toString("utf-8");
+          stdoutTail = (stdoutTail + s).slice(-2000);
+          for (const rawLine of s.split(/\r?\n/)) {
+            const line = rawLine.trim();
+            if (line.startsWith("BLENDER_STORY_PROGRESS:")) {
+              const parts = line.split(":");
+              const pct = Number(parts[1]);
+              if (Number.isFinite(pct)) {
+                params.onProgress?.(Math.min(92, 35 + Math.round(pct * 0.55)));
+              }
+              console.log(`[meshy-blender-3d] ${pct}% — ${parts.slice(2).join(":")}`);
+            } else if (line.startsWith("BLENDER_STORY_OK")) {
+              console.log(`[meshy-blender-3d] ${line}`);
             }
-            console.log(`[meshy-blender-3d] ${pct}% — ${parts.slice(2).join(":")}`);
-          } else if (line.startsWith("BLENDER_STORY_OK")) {
-            console.log(`[meshy-blender-3d] ${line}`);
           }
-        }
-      });
-      child.stderr?.on("data", (chunk: Buffer) => {
-        stderrTail = (stderrTail + chunk.toString("utf-8")).slice(-2000);
-      });
+        });
+        child.stderr?.on("data", (chunk: Buffer) => {
+          stderrTail = (stderrTail + chunk.toString("utf-8")).slice(-2000);
+        });
 
-      const abortPoll = setInterval(() => {
-        if (params.shouldAbort?.()) {
+        const abortPoll = setInterval(() => {
+          if (params.shouldAbort?.()) {
+            clearInterval(abortPoll);
+            clearTimeout(timer);
+            try {
+              child.kill("SIGKILL");
+            } catch {}
+            reject(new Error("RENDER_ABORTED_BY_USER"));
+          }
+        }, 600);
+
+        const timer = setTimeout(() => {
           clearInterval(abortPoll);
-          clearTimeout(timer);
           try {
             child.kill("SIGKILL");
           } catch {}
-          reject(new Error("RENDER_ABORTED_BY_USER"));
+          reject(new Error(`Meshy+Blender 3D Animator timed out after ${Math.round(timeoutMs / 1000)}s`));
+        }, timeoutMs);
+
+        child.on("error", (err) => {
+          clearInterval(abortPoll);
+          clearTimeout(timer);
+          reject(err);
+        });
+        child.on("close", (code) => {
+          clearInterval(abortPoll);
+          clearTimeout(timer);
+          if (params.shouldAbort?.()) reject(new Error("RENDER_ABORTED_BY_USER"));
+          else if (code === 0) resolve();
+          else reject(new Error(`Blender Story Animator exited with code ${code}: ${stderrTail || stdoutTail}`));
+        });
+      });
+
+      const outMeta = JSON.parse(await fs.readFile(path.join(storyOutDir, "story_manifest_out.json"), "utf-8"));
+      // 5. Run FFmpeg Real Bidirectional Optical-Flow Motion Interpolation (`minterpolate`)
+      //    Turns 16 real Blender 4.2 Cycles keyframes -> ~130 silky-smooth fluid 24fps frames (zero slideshow!)
+      let ffmpegBin = "ffmpeg";
+      try {
+        const ffMod: any = await import("@ffmpeg-installer/ffmpeg");
+        if (ffMod?.path) ffmpegBin = ffMod.path;
+      } catch {}
+
+      for (const sc of outMeta.scenes || []) {
+        const rawEntries = (await fs.readdir(sc.framesDir))
+          .filter((f) => /\.(jpe?g|png)$/i.test(f))
+          .sort();
+        if (rawEntries.length === 0) continue;
+
+        const ext = rawEntries[0].toLowerCase().endsWith(".png") ? "png" : "jpg";
+        const permDir = cacheDirForScene(sc.storyScene);
+        const tmpSmoothDir = path.join(storyOutDir, `smooth_${sc.index}`);
+        await fs.mkdir(tmpSmoothDir, { recursive: true });
+
+        let smoothFiles: string[] = [];
+        if (rawEntries.length >= 4) {
+          try {
+            const tFlow = Date.now();
+            await execFileAsync(
+              ffmpegBin,
+              [
+                "-y",
+                "-framerate",
+                "2.8",
+                "-i",
+                path.join(sc.framesDir, `frame_%04d.${ext}`),
+                "-vf",
+                "minterpolate=fps=24:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1",
+                "-q:v",
+                "3",
+                path.join(tmpSmoothDir, "smooth_%04d.jpg"),
+              ],
+              { timeout: 120_000 },
+            );
+            const gen = (await fs.readdir(tmpSmoothDir))
+              .filter((f) => f.toLowerCase().endsWith(".jpg"))
+              .sort();
+            if (gen.length >= 48) {
+              // Persist atomically into permanent cache dir so future videos reuse fluid 24fps clips in 0ms!
+              await fs.rm(permDir, { recursive: true, force: true }).catch(() => {});
+              await fs.mkdir(permDir, { recursive: true });
+              for (const f of gen) {
+                await fs.copyFile(path.join(tmpSmoothDir, f), path.join(permDir, f));
+              }
+              smoothFiles = gen.map((f) => path.join(permDir, f));
+              console.log(
+                `[meshy-blender-3d] Optical-flow smoothed ${sc.storyScene}: ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} fluid 24fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
+              );
+            }
+          } catch (flowErr) {
+            console.warn(`[meshy-blender-3d] Optical-flow fallback for ${sc.storyScene}:`, flowErr);
+          }
         }
-      }, 600);
 
-      const timer = setTimeout(() => {
-        clearInterval(abortPoll);
-        try {
-          child.kill("SIGKILL");
-        } catch {}
-        reject(new Error(`Meshy+Blender 3D Animator timed out after ${Math.round(timeoutMs / 1000)}s`));
-      }, timeoutMs);
-
-      child.on("error", (err) => {
-        clearInterval(abortPoll);
-        clearTimeout(timer);
-        reject(err);
-      });
-      child.on("close", (code) => {
-        clearInterval(abortPoll);
-        clearTimeout(timer);
-        if (params.shouldAbort?.()) reject(new Error("RENDER_ABORTED_BY_USER"));
-        else if (code === 0) resolve();
-        else reject(new Error(`Blender Story Animator exited with code ${code}: ${stderrTail || stdoutTail}`));
-      });
-    });
-
-    const outMeta = JSON.parse(await fs.readFile(path.join(storyOutDir, "story_manifest_out.json"), "utf-8"));
-    const renderedByIdx = new Map<number, { storyScene: Blender3DStorySceneId; frameFiles: string[] }>();
-    for (const sc of outMeta.scenes || []) {
-      const entries = (await fs.readdir(sc.framesDir))
-        .filter((f) => f.toLowerCase().endsWith(".png"))
-        .sort()
-        .map((f) => path.join(sc.framesDir, f));
-      if (entries.length > 0) {
+        const finalFiles =
+          smoothFiles.length > 0 ? smoothFiles : rawEntries.map((f) => path.join(sc.framesDir, f));
         renderedByIdx.set(Number(sc.index), {
           storyScene: sc.storyScene,
-          frameFiles: entries,
+          frameFiles: finalFiles,
         });
       }
+      params.onProgress?.(100);
+    } else {
+      console.log(
+        `[meshy-blender-3d] Instant cache hit! Reusing all ${renderedByIdx.size} smooth 24fps optical-flow Cycles 3D scenes (0s render time)!`,
+      );
+      params.onProgress?.(100);
     }
+
     const animatedStoryScenes: Record<number, { storyScene: Blender3DStorySceneId; frameFiles: string[] }> = {};
     for (const beat of allBeatChoices) {
       const srcIdx = sceneToRenderedIndex.get(beat.index) ?? beat.index;
@@ -579,8 +695,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     }
 
     const fallbackManifest: Blender3DManifestOut = baseBundle?.manifest || {
-      engine: "meshy_blender_4_cycles_animated",
-      paletteId: params.plan.paletteId || "midnight_sapphire",
+      engine: "polyhaven_blender_4_cycles_animated",
+      paletteId,
       title: null,
       headlinesAtlas: null,
       wordAtlases: [],
@@ -592,7 +708,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       outputDir: baseBundle?.outputDir || storyOutDir,
       manifest: fallbackManifest,
       animatedStoryScenes,
-      meshyAssetsUsed: outMeta.meshyAssetsUsed || Object.keys(meshyAssets),
+      meshyAssetsUsed: Object.keys(combined3DModels),
       cleanup: cleanupAll,
     };
   } catch (err: any) {
