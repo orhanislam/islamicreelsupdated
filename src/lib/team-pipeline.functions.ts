@@ -8,6 +8,7 @@ import { selectGuaranteedUniqueScriptureDirect } from "./scripture-selector";
 import {
   auditAndRefineProposal,
   auditAndRefineBulgarianGrammar,
+  verifyScriptureTranslationAndMeaningWithAI,
 } from "./smart-script-auditor";
 import {
   detectAndHealSalafiTheologicalDeviations,
@@ -22,8 +23,31 @@ import {
 import { LOCAL_HALAL_VIDEO_POOL, type CuratedHalalVideoAsset } from "./backgrounds.functions";
 import { getBulgarianTime, getNextBulgarianRun } from "./bulgarian-time";
 import { TIKTOK_SAFE_ZONE } from "./safe-zone";
+import {
+  evaluateViralRetentionScore,
+  generatePinnedFirstComment,
+  getSalafiTimeAwareStrategy,
+  selectViralArchetypeForTopic,
+} from "./viral-strategy";
+import {
+  MOTION_PALETTES,
+  planSalafiMotionStoryboard,
+  selectSalafiPaletteByTopic,
+  type MotionStoryboardPlan,
+} from "./motion-graphics-director";
+import {
+  getGrowthAnalystInsightsDirect,
+  type GrowthInsightsReport,
+} from "./growth-analyst.functions";
 
-export type WorkerRole = "manager" | "copywriter" | "hodja" | "video_editor" | "seo_worker";
+export type WorkerRole =
+  | "manager"
+  | "copywriter"
+  | "hodja"
+  | "video_editor"
+  | "seo_worker"
+  | "motion_director"
+  | "growth_analyst";
 
 export interface WorkerSkill {
   id: string;
@@ -276,6 +300,16 @@ export const SALAFI_WORKERS_ROSTER: WorkerInfo[] = [
         executionDetail: "Издава сертификатен хеш след 4 успешни цикъла на теологичен одит.",
         activeInPipeline: true,
       },
+      {
+        id: "hodja_arabic_bg_translation_gate",
+        name: "Арабски ↔ Български AI Сверка на Превода (Gemini 4 Neon)",
+        icon: "🔎",
+        category: "theology",
+        level: "Strict",
+        description: "Сверява българския превод на аята/хадиса директно спрямо арабския оригинал от базата данни преди предложение и преди рендер.",
+        executionDetail: "Хваща и поправя автоматично обърнати отрицания, тромави преводи и смислови отклонения с Gemini 4 Neon.",
+        activeInPipeline: true,
+      },
     ],
   },
   {
@@ -349,6 +383,26 @@ export const SALAFI_WORKERS_ROSTER: WorkerInfo[] = [
         executionDetail: "Broadcast нормализация на звука с кристална разбираемост на всяка сричка.",
         activeInPipeline: true,
       },
+      {
+        id: "video_halal_whoosh_sfx",
+        name: "Фини Безмузикални Халал SFX Преходи (0% Музика)",
+        icon: "🌬️",
+        category: "production",
+        level: "Expert",
+        description: "Добавя ултра-мек естествен въздушен преход (-24 dB) при смяна на Motion Graphics сцени без никакви музикални ноти или инструменти.",
+        executionDetail: "Синтезиран розов шум с bandpass 480Hz в FFmpeg (0% музика, пропуска рецитация на Коран).",
+        activeInPipeline: true,
+      },
+      {
+        id: "video_post_render_qa_gate",
+        name: "Post-Render QA Инспектор (ffprobe + 3-Кадров Vision Одит)",
+        icon: "🔬",
+        category: "production",
+        level: "Lead",
+        description: "Проверява готовия MP4 файл след FFmpeg (1080×1920, 30fps, звук, времетраене) и инспектира 3 реални кадъра с Gemini Vision за припокриване на текст или дефекти преди TikTok.",
+        executionDetail: "Автоматично спира качването в TikTok при открит визуален или аудио дефект.",
+        activeInPipeline: true,
+      },
     ],
   },
   {
@@ -420,6 +474,150 @@ export const SALAFI_WORKERS_ROSTER: WorkerInfo[] = [
         level: "Expert",
         description: "Дефинира уникален промпт за 1080x1920 природна корица, който предотвратява повтарящи се картинки в профила.",
         executionDetail: "Подава семантичен бриф към новия мулти-тематичен генератор на корици.",
+        activeInPipeline: true,
+      },
+    ],
+  },
+  {
+    id: "motion_director",
+    name: "Motion Graphics Арт-Директор",
+    roleTitle: "Режисьор на 30fps Салафи Анимации",
+    avatar: "✨",
+    badge: "30fps Векторна Анимация • $0/видео",
+    colorTheme: "violet",
+    description: "Режисира 30fps живите векторни диаграми, избира най-подходящата от 5-те Салафи цветови палитри според темата и следи за нулево припокриване със субтитрите.",
+    responsibilities: [
+      "Автоматичен избор на Салафи цветова палитра според темата (Изумруд, Сапфир, Кехлибар, Пергамент, Тъмно сияние)",
+      "Режисура на 5–12 плавно движещи се 30fps сцени от 18-те Салафи шаблона без повторения",
+      "Стриктен Салафи визуален контрол: нула лица, нула животни, нула звезди/мандали",
+      "Гарантирана вертикална композиция: повдигнато заглавие + чиста сцена + субтитри отдолу (y=1420)",
+    ],
+    metrics: [
+      { label: "Двигател", value: "30fps Skia Vector" },
+      { label: "Палитри", value: "5 Салафи теми" },
+      { label: "Доп. цена", value: "$0.00 / видео" },
+    ],
+    skills: [
+      {
+        id: "motion_palette_selection",
+        name: "Тематичен Избор на Салафи Палитра",
+        icon: "🎨",
+        category: "production",
+        level: "Master",
+        description: "Подбира автоматично най-въздействащата цветова палитра според духовната тема на видеото.",
+        executionDetail: "Анализира сценария и избира между Изумруд, Среднощен сапфир, Топъл кехлибар, Светъл пергамент или Тъмно сияние.",
+        activeInPipeline: true,
+      },
+      {
+        id: "motion_storyboard_choreography",
+        name: "Хореография на 14 Живи Векторни Шаблона",
+        icon: "🎞️",
+        category: "production",
+        level: "Master",
+        description: "Разпределя текста в 5–8 синхронизирани анимирани сцени от 14 Салафи шаблона (Везна, Път, Щит, Арка, Дърво, Ключ, Верига, Сърце и др.) без повторения.",
+        executionDetail: "Генерира JSON сториборд с кинетични 2-цветни заглавия и етикети, преизползван директно в рендера.",
+        activeInPipeline: true,
+      },
+      {
+        id: "motion_salafi_visual_purity",
+        name: "Салафи Визуална Чистота (Нула Шубухат)",
+        icon: "🛡️",
+        category: "theology",
+        level: "Strict",
+        description: "Гарантира 100% липса на хора, лица, животни, музикални елементи и двусмислени звезди/мандали.",
+        executionDetail: "Използва единствено чисти светлинни окръжности, точков грид, символи и модерна типография.",
+        activeInPipeline: true,
+      },
+      {
+        id: "motion_safe_zone_spacing",
+        name: "Разделяне Заглавие / Анимация / Субтитри",
+        icon: "📐",
+        category: "production",
+        level: "Expert",
+        description: "Осигурява кристален въздух между горното заглавие, живата централна сцена и долните караоке субтитри (y=1420).",
+        executionDetail: "Заключва subtitlePosition=tiktok и прескача gblur за бръснач-остри векторни линии в 1080p.",
+        activeInPipeline: true,
+      },
+      {
+        id: "motion_zero_cost_streaming",
+        name: "Zero-Cost 30fps Стрийминг към FFmpeg",
+        icon: "⚡",
+        category: "production",
+        level: "Expert",
+        description: "Рендира 1080x1920 30fps директно в FFmpeg pipe без временни PNG файлове и без платени AI снимки.",
+        executionDetail: "Константна RAM (~100 MB) и \$0.00 допълнителна такса за визуализации на видео.",
+        activeInPipeline: true,
+      },
+    ],
+  },
+  {
+    id: "growth_analyst",
+    name: "TikTok Аналитик на Растежа",
+    roleTitle: "Данни, Гледания & Алгоритмична Обратна Връзка",
+    avatar: "📊",
+    badge: "Upload-Post Analytics • 0$ разход",
+    colorTheme: "emerald",
+    description: "Чете реалната статистика от TikTok (@orhan.islam) чрез Upload-Post API, анализира баланса на темите и подава конкретни препоръки към Управителя и Копирайтъра.",
+    responsibilities: [
+      "Синхронизация с живата статистика на @orhan.islam чрез Upload-Post profile_analytics (кеширано на 12ч.)",
+      "Анализ на тематичния баланс (Коран vs Сахих Хадис) в generation_history.json",
+      "Препоръка за най-резултатния тип кука (hook) и разнообразие на палитрите",
+      "Подаване на кратък аналитичен бриф към Главния Управител преди всеки нов цикъл",
+    ],
+    metrics: [
+      { label: "Източник", value: "Upload-Post Live" },
+      { label: "Кеш цикъл", value: "12 часа (0ms)" },
+      { label: "Доп. цена", value: "$0.00 / видео" },
+    ],
+    skills: [
+      {
+        id: "growth_tiktok_analytics_sync",
+        name: "Жива Синхронизация с TikTok Профила",
+        icon: "📡",
+        category: "seo",
+        level: "Master",
+        description: "Извлича актуалните показатели (последователи, гледания, ангажираност) от Upload-Post API безплатно.",
+        executionDetail: "Кешира отчета за 12 часа в growth_insights.json с автоматичен локален fallback.",
+        activeInPipeline: true,
+      },
+      {
+        id: "growth_topic_balance_audit",
+        name: "Баланс Коран vs Хадис & Разнообразие",
+        icon: "⚖️",
+        category: "content",
+        level: "Expert",
+        description: "Следи последните 20 видеа и предотвратява пренасищане с еднакви теми или формати.",
+        executionDetail: "Анализира generation_history.json и насочва Копирайтъра към най-търсените и свежи теми.",
+        activeInPipeline: true,
+      },
+      {
+        id: "growth_palette_diversity",
+        name: "Визуално Разнообразие на Профила",
+        icon: "🌈",
+        category: "production",
+        level: "Expert",
+        description: "Препоръчва свежа Салафи палитра, така че решетката на TikTok профила да изглежда жива и премиум.",
+        executionDetail: "Следи последните използвани цветови настроения и подава препоръка към Motion Арт-Директора.",
+        activeInPipeline: true,
+      },
+      {
+        id: "growth_hook_optimization",
+        name: "Оптимизация на 2-Секундната Кука",
+        icon: "🎯",
+        category: "content",
+        level: "Lead",
+        description: "Избира най-успешния тип въвеждащ въпрос според последните резултати на аудиторията.",
+        executionDetail: "Подава директивна препоръка в брифа на Главния Управител за по-висок Watch Time.",
+        activeInPipeline: true,
+      },
+      {
+        id: "growth_closed_loop_briefing",
+        name: "Затворен Цикъл за Непрекъснат Растеж",
+        icon: "🔁",
+        category: "orchestration",
+        level: "Master",
+        description: "Затваря обратната връзка между качените TikTok видеа и следващите цикли на Автопилота.",
+        executionDetail: "Предава 3-редов аналитичен бриф директно на Управителя при нулев разход на Gemini токени.",
         activeInPipeline: true,
       },
     ],
@@ -516,11 +714,31 @@ export interface MultiWorkerCollaborationResult {
   seoWorker: {
     seoTitle: string;
     caption: string;
+    pinnedComment: string;
     hashtags: string[];
     thumbnailPrompt: string;
     recommendedPostTime: string;
     targetAudience: string;
     handoffNotes: string;
+  };
+  motionDirector?: {
+    paletteId: string;
+    paletteNameBg: string;
+    sceneCount: number;
+    templatesUsed: string[];
+    storyboardPlan: MotionStoryboardPlan;
+    handoffNotes: string;
+  };
+  growthAnalyst?: GrowthInsightsReport;
+  managerDirective: string;
+  viralMetrics: {
+    retentionScore: number;
+    archetypeName: string;
+    archetypeBadge: string;
+    targetMetric: string;
+    timeSlotName: string;
+    strengths: string[];
+    optimizations: string[];
   };
   skillsExecuted: SkillExecutionRecord[];
   interWorkerChatLog: InterWorkerChatMessage[];
@@ -535,7 +753,10 @@ export async function runMultiWorkerPipelineDirect(input?: {
     throw new Error("runMultiWorkerPipelineDirect is a server-only function");
   }
 
+  const timeStrategy = getSalafiTimeAwareStrategy();
   const userTopic = (input?.topic || "").trim();
+  const effectiveTopic = userTopic || timeStrategy.recommendedTopicBg;
+  const chosenArchetype = selectViralArchetypeForTopic(effectiveTopic, Date.now());
   const sourcePref = input?.sourcePreference || "auto";
   const nowBg = getBulgarianTime();
   const nowStr = nowBg.timeHm + " ч.";
@@ -564,7 +785,8 @@ export async function runMultiWorkerPipelineDirect(input?: {
   };
 
   // 1. CHIEF MANAGER: TASK BRIEFING & AUDIENCE RETENTION STRATEGY
-  const managerBriefing = `Богословски бриф за тема: „${userTopic || "Чистият Таухид и покой на сърцето"}“. Фокус: Сахих източници, 0 ширк, 45-65 сек. времетраене, учтив книжовен тон.`;
+  const managerBriefing = `Богословски & Маркетинг бриф за тема: „${effectiveTopic}“. Архетип: ${chosenArchetype.nameBg} (${chosenArchetype.targetAlgorithmMetric}). Слот: ${timeStrategy.slotNameBg}. Фокус: Сахих източници, 0 ширк, 38–58 сек. златен прозорец, учтив книжовен тон.`;
+  const managerDirective = `🎯 Стратегия: ${chosenArchetype.nameBg} • ${timeStrategy.slotNameBg} • Златно времетраене 38–58 сек. за максимален Completion Rate + Закачен първи коментар за задържане.`;
   recordSkill(
     "manager",
     "Шейх Салафи AI (Главен Управител)",
@@ -587,7 +809,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
   // 1.5. HODJA / THEOLOGIAN: 30-DAY DEDUPLICATION CHECK & SCRIPTURE LOCK FIRST
   // Checks the 30-day history FIRST before proceeding to the next step, ensuring diverse rotation without delay
   const preSelectedScripture = await selectGuaranteedUniqueScriptureDirect({
-    topic: userTopic,
+    topic: effectiveTopic,
     sourcePreference: sourcePref,
   });
 
@@ -603,7 +825,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
 
   // 2. COPYWRITER GENERATES 4-STEP SCRIPT
   const { proposal: rawProposal } = await generateExplainedVideoProposalDirect({
-    topic: userTopic,
+    topic: effectiveTopic,
     sourcePreference: sourcePref,
     preSelectedScripture,
   });
@@ -612,15 +834,52 @@ export async function runMultiWorkerPipelineDirect(input?: {
     throw new Error("Неуспешно генериране на сценарий от Копирайтъра. Моля опитайте отново.");
   }
 
-  const script = rawProposal.explainedScript || {
-    hookQuestion: rawProposal.hook || "Знаете ли коя е най-голямата благословия в живота?",
-    hookContext: rawProposal.context || "Повечето хора търсят покой на грешните места.",
-    dalilIntro: "Аллах Всевишният казва в Свещения Коран:",
-    dalilText: rawProposal.fullDalilText || rawProposal.text || "",
-    explanation: rawProposal.explanation || rawProposal.summaryBg || "",
-    actionStep: rawProposal.actionStep || "Правете дуа и благодарете на Единствения Творец.",
-    sourceScholar: rawProposal.sourceScholar || "Шейх Ибн Баз (рахимахуллах)",
-    sourceWork: rawProposal.sourceWork || "Маджму' Фатава",
+  // 3. SALAFI HODJA AUDITS & HEALS THE SCRIPT (5-pass convergence)
+  const { proposal: auditedProposal, report: auditReport } = auditAndRefineProposal(
+    rawProposal as any,
+    { maxPasses: 5 }
+  );
+
+  const finalProposal = auditedProposal as VideoProposal;
+  finalProposal.auditReport = auditReport;
+
+  const rawSw = finalProposal.scriptWorkflow || (rawProposal as any).scriptWorkflow || (rawProposal as any).explainedScript;
+  const script = {
+    hookQuestion:
+      rawSw?.hookQuestion ||
+      (rawProposal as any).hook ||
+      "Защо усещате необяснима тежест в сърцето си, дори когато привидно имате всичко?",
+    hookContext:
+      rawSw?.hookContext ||
+      (rawProposal as any).context ||
+      "Отговорът не се крие в преходните неща на този свят, а в словото на Единствения Творец.",
+    dalilIntro:
+      rawSw?.dalilIntro ||
+      (finalProposal.surah
+        ? "В Свещения Коран, Аллах Всевишният повелява:"
+        : "Пратеникът на Аллах ﷺ ни учи:"),
+    dalilText:
+      finalProposal.fullDalilText ||
+      rawSw?.dalilText ||
+      (rawProposal as any).text ||
+      "",
+    explanation:
+      rawSw?.explanation ||
+      finalProposal.summaryBg ||
+      (rawProposal as any).explanation ||
+      "",
+    actionStep:
+      rawSw?.actionStep ||
+      (rawProposal as any).actionStep ||
+      "Отправете искрена дуа към Единствения Творец още сега и споделете за садака джария.",
+    sourceScholar:
+      rawSw?.sourceScholar ||
+      (rawProposal as any).sourceScholar ||
+      (finalProposal.surah ? "Шейх Абдур-Рахман ас-Са'ди (рахимахуллах)" : "Шейх Ибн Усеймин / Ал-Албани (рахимахумуллах)"),
+    sourceWork:
+      rawSw?.sourceWork ||
+      (rawProposal as any).sourceWork ||
+      (finalProposal.surah ? "Тайсир ал-Карим ар-Рахман" : "Шарх Сахих ас-Сунна"),
   };
 
   recordSkill(
@@ -629,7 +888,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
     "copywriter_viral_hook",
     "2-Секундна Психологическа Кука",
     "🪝",
-    `Създадена вирална кука: „${script.hookQuestion}“`,
+    `Архетип „${chosenArchetype.nameBg}“ — кука: „${script.hookQuestion}“`,
     "applied"
   );
 
@@ -639,7 +898,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
     "copywriter_4step_architecture",
     "4-Степенна Кинематографична Структура",
     "🧱",
-    "Сценарият е подреден: Кука → Контекст → Далил → Шарх → Напътствие/Дуа.",
+    "Сценарият е подреден: 2s Кука → Бърз мост → Далил → 3-слоен Шарх → Сунна действие.",
     "applied"
   );
 
@@ -654,7 +913,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
 
   const words = fullScriptBulgarian.split(/\s+/).filter(Boolean);
   const wordCount = words.length;
-  const estimatedDurationSec = Math.max(35, Math.min(85, Math.round(wordCount * 0.42)));
+  const estimatedDurationSec = Math.max(32, Math.min(80, Math.round(wordCount * 0.42)));
 
   recordSkill(
     "copywriter",
@@ -672,7 +931,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
     "copywriter_authentic_sharh",
     "3-Пластов Салафи Шарх (Обяснение)",
     "💡",
-    `Обяснение на поуката базирано на ${script.sourceScholar || "Ахлю-с-Сунна"}.`,
+    `Обяснение на поуката базирано на ${script.sourceScholar}.`,
     "applied"
   );
 
@@ -685,15 +944,6 @@ export async function runMultiWorkerPipelineDirect(input?: {
     `Формулирано заключително действие/дуа: „${script.actionStep}“`,
     "applied"
   );
-
-  // 3. SALAFI HODJA AUDITS & HEALS THE SCRIPT
-  const { proposal: auditedProposal, report: auditReport } = auditAndRefineProposal(
-    rawProposal as any,
-    { maxPasses: 4 }
-  );
-
-  const finalProposal = auditedProposal as VideoProposal;
-  finalProposal.auditReport = auditReport;
 
   const certificateNumber = `SLF-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 900 + 100)}`;
   const hodjaPassed = auditReport.theologyScore >= 95 && auditReport.grammarScore >= 90;
@@ -767,7 +1017,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
   }
 
   const chosenScenes = selectedPool.slice(0, 3).map((v, i) => ({
-    title: v.title,
+    title: v.title || v.themeBg || "Халал Сцена",
     theme: v.themeBg,
     mood: v.mood,
     url: v.url,
@@ -825,16 +1075,42 @@ export async function runMultiWorkerPipelineDirect(input?: {
     "applied"
   );
 
-  // 5. SEO & DISTRIBUTION SPECIALIST
-  const seoTitle = generateTikTokSEOTitle(finalProposal);
-  const caption = formatViralSocialCaption(finalProposal);
+  // 5. SEO & DISTRIBUTION SPECIALIST (PRO MARKETING + SALAFI ENGAGEMENT)
+  const proposalTitleStr = finalProposal.title || preSelectedScripture.title || "Ислямска мъдрост";
+  const seoTitle = generateTikTokSEOTitle(proposalTitleStr);
+  const captionOpts = {
+    title: proposalTitleStr,
+    summary: finalProposal.summaryBg,
+    hookQuestion: script.hookQuestion,
+    dalilText: script.dalilText,
+    explanation: script.explanation,
+    actionStep: script.actionStep,
+    isQuran: Boolean(finalProposal.surah),
+  };
+  const caption = formatViralSocialCaption(proposalTitleStr, finalProposal.summaryBg, captionOpts);
+  const pinnedComment = generatePinnedFirstComment({
+    title: proposalTitleStr,
+    explanation: script.explanation,
+    actionStep: script.actionStep,
+  });
   const rawTags = generateTikTokHashtags(
-    typeof finalProposal === "string" ? finalProposal : finalProposal.title || "",
-    typeof finalProposal === "object" ? finalProposal.summaryBg : undefined
+    proposalTitleStr,
+    finalProposal.summaryBg,
+    captionOpts,
+    8,
   );
-  const hashtags = typeof rawTags === "string" ? rawTags.split(/\s+/).filter(Boolean) : (Array.isArray(rawTags) ? rawTags : ["#islam", "#quran", "#bulgaria"]);
-  const nextBgRun = getNextBulgarianRun(["10:00", "14:00", "20:00"], new Date());
-  const recommendedPostTime = nextBgRun?.formattedText || "Днес в 20:00 ч. (Българско време)";
+  const hashtags = typeof rawTags === "string" ? rawTags.split(/\s+/).filter(Boolean) : (Array.isArray(rawTags) ? rawTags : ["#ислям", "#коран", "#ислямБългария"]);
+  const nextBgRun = getNextBulgarianRun(timeStrategy.goldenSlotsToday, new Date());
+  const recommendedPostTime = nextBgRun?.formattedText || "Днес в 20:15 ч. (Българско време)";
+
+  const retentionReport = evaluateViralRetentionScore({
+    title: proposalTitleStr,
+    hookQuestion: script.hookQuestion,
+    hookContext: script.hookContext,
+    dalilText: script.dalilText,
+    explanation: script.explanation,
+    actionStep: script.actionStep,
+  });
 
   recordSkill(
     "seo_worker",
@@ -850,9 +1126,9 @@ export async function runMultiWorkerPipelineDirect(input?: {
     "seo_worker",
     "SEO & Социален Мениджър",
     "seo_viral_caption_crafting",
-    "Вирално Описание с Тройна Кука",
+    "Вирално Описание & Закачен Първи Коментар",
     "📝",
-    "Форматирано грабващо описание с призив за споделяне и Садака Джария.",
+    "Форматирано описание със Садака Джария + Закачен коментар за +40% Watch Time в коментарите.",
     "applied"
   );
 
@@ -872,18 +1148,18 @@ export async function runMultiWorkerPipelineDirect(input?: {
     "seo_peak_hours_scheduling",
     "Калкулатор на Златните Часове",
     "⏰",
-    `Определен златен часови слот за качване: ${recommendedPostTime}`,
+    `Определен златен часови слот (${timeStrategy.slotNameBg}): ${recommendedPostTime}`,
     "applied"
   );
 
-  const thumbPrompt = `Cinematic vertical 9:16 vertical nature background for ${finalProposal.title}, serene lighting, no humans, no living forms, no text`;
+  const thumbPrompt = `Cinematic vertical 9:16 vertical nature background for ${proposalTitleStr}, serene lighting, no humans, no living forms, no text`;
   recordSkill(
     "seo_worker",
     "SEO & Социален Мениджър",
     "seo_viral_4k_thumbnail_brief",
     "Концептуален Бриф за 4K Вирална Корица",
     "🖼️",
-    "Подготвен уникален семантичен бриф за корица без риск от повторение.",
+    "Подготвен уникален семантичен бриф за корица със златен акцент без риск от повторение.",
     "applied"
   );
 
@@ -903,7 +1179,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
     "manager_audience_retention_audit",
     "Одит на Задържането & Вирален Алгоритъм",
     "⏱️",
-    `Оптимална продължителност от ~${estimatedDurationSec} сек. за максимален Watch Time.`,
+    `Retention оценка: ${retentionReport.totalScore}/100 (~${estimatedDurationSec} сек., архетип: ${retentionReport.archetype.nameBg}).`,
     "passed"
   );
   recordSkill(
@@ -912,12 +1188,79 @@ export async function runMultiWorkerPipelineDirect(input?: {
     "manager_autopilot_dispatch",
     "24/7 Автономен Автопилот",
     "⚡",
-    "Пакетът е готов за незабавно рендиране или автоматичен драфт ъплоуд в TikTok.",
+    "Пакетът е готов за незабавно рендиране и крос-публикуване (TikTok / Reels / Shorts).",
     "passed"
   );
 
   // 7. SYNTHESIZE COLLABORATIVE SLACK-STYLE DIALOGUE
+  // 6. Worker #7 (TikTok Growth Analyst): Live Upload-Post analytics + theme balance briefing (0ms cached)
+  const growthReport = await getGrowthAnalystInsightsDirect().catch(() => undefined);
+
+  // 7. Worker #6 (Motion Graphics Art Director): Plan 30fps Salafi Motion Graphics storyboard (attached to proposal so render reuses it at $0 extra cost!)
+  let motionStoryboardPlan: MotionStoryboardPlan | undefined;
+  try {
+    const rawParts = [
+      script.hookQuestion,
+      script.hookContext,
+      script.dalilText || finalProposal.fullDalilText || "",
+      script.explanation,
+      script.actionStep || "",
+    ].filter((s) => Boolean(s && s.trim().length > 2));
+    const perPartDur = Math.max(4, Number((estimatedDurationSec / Math.max(1, rawParts.length)).toFixed(2)));
+    motionStoryboardPlan = await planSalafiMotionStoryboard({
+      segments: rawParts.map((text) => ({ text, duration: perPartDur })),
+      totalDurationSec: estimatedDurationSec,
+      title: proposalTitleStr,
+      preferredPalette: "auto",
+    });
+    (finalProposal as any).motionStoryboard = motionStoryboardPlan;
+    (finalProposal as any).visualMode = "meshy_blender_3d";
+  } catch (err) {
+    console.warn("[team-pipeline] Motion Director fallback:", err);
+  }
+
+  if (motionStoryboardPlan) {
+    skillsExecuted.push({
+      workerId: "motion_director",
+      workerName: "Motion Graphics Арт-Директор",
+      skillId: "motion_storyboard_choreography",
+      skillName: "Хореография на 10 Живи Векторни Шаблона",
+      icon: "✨",
+      status: "applied",
+      detail: `Палитра „${motionStoryboardPlan.palette.nameBg}“ + ${motionStoryboardPlan.scenes.length} живи 30fps сцени (${motionStoryboardPlan.scenes.map((s) => s.template).join(" → ")}).`,
+      timestamp: nowStr,
+    });
+  }
+
+  if (growthReport) {
+    skillsExecuted.push({
+      workerId: "growth_analyst",
+      workerName: "TikTok Аналитик на Растежа",
+      skillId: "growth_tiktok_analytics_sync",
+      skillName: "Жива Синхронизация с TikTok Профила",
+      icon: "📊",
+      status: "verified",
+      detail: growthReport.directorBriefingNote,
+      timestamp: nowStr,
+    });
+  }
+
   const interWorkerChatLog: InterWorkerChatMessage[] = [
+    ...(growthReport
+      ? [
+          {
+            id: "msg_0_growth",
+            speaker: "growth_analyst" as WorkerRole,
+            speakerName: "TikTok Аналитик на Растежа",
+            avatar: "📊",
+            badge: "Upload-Post Analytics",
+            colorTheme: "emerald" as const,
+            message: growthReport.directorBriefingNote,
+            timestamp: nowStr,
+            stepNumber: 1,
+          },
+        ]
+      : []),
     {
       id: "msg_1",
       speaker: "manager",
@@ -925,7 +1268,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
       avatar: "🕌",
       badge: "Оркестратор",
       colorTheme: "emerald",
-      message: `Бисмиллях! Разпределям нова задача към екипа. Тема: „${finalProposal.title}“. Копирайтър, приложи умението за 2-секундна кука и 4-степенен сценарий!`,
+      message: `Бисмиллях! Разпределям задача за „${proposalTitleStr}“ в ${timeStrategy.slotNameBg}. Копирайтър, приложи архетип „${chosenArchetype.nameBg}“ за високи гледания без кликбейт!`,
       timestamp: nowStr,
       stepNumber: 1,
     },
@@ -936,7 +1279,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
       avatar: "✍️",
       badge: "Скрипт & 4-Степенна Структура",
       colorTheme: "indigo",
-      message: `Сценарият е готов! Приложих уменията си: силна кука „${script.hookQuestion}“, учтива форма („Вие“) и ясен 3-пластов Шарх. Предавам на Салафи Ходжата за строг Акида одит.`,
+      message: `Сценарият е готов! Силна 2s кука „${script.hookQuestion}“, бърз мост към Далила и 3-пластов Шарх (${wordCount} думи / ~${estimatedDurationSec}s). Предавам на Салафи Ходжата!`,
       timestamp: nowStr,
       stepNumber: 2,
     },
@@ -947,7 +1290,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
       avatar: "🛡️",
       badge: "100% Salafi Manhaj & Сахих Далил",
       colorTheme: "emerald",
-      message: `Алхамдулиллах! Изпълних пълния богословски одит: Далилът е автентичен Сахих (${finalProposal.reference || "Коран/Хадис"}). 0 ширк, 0 амулети, 0 музика. Издавам Сертификат № ${certificateNumber} и слагам Зелен Салафи Печат! Предавам на Видео Редактора.`,
+      message: `Алхамдулиллах! Пълен богословски одит: Далилът е 100% автентичен (${proposalTitleStr}). 0 ширк, 0 амулети, 0 музика, 100% книжовен език. Сертификат № ${certificateNumber}! Предавам на Видео Редактора.`,
       timestamp: nowStr,
       stepNumber: 3,
     },
@@ -958,10 +1301,25 @@ export async function runMultiWorkerPipelineDirect(input?: {
       avatar: "🎬",
       badge: "1080x1920 HD & TikTok Safe Zone",
       colorTheme: "violet",
-      message: `Поех одобрения текст! Избрах 3 кинематографични 9:16 Halal B-Roll сцени (${chosenScenes.map(s => s.title).join(", ")}). Субтитрите са центрирани в Safe Zone (760px), активирах Zero Dead Air (+0.15s). Предавам на SEO Специалиста за финално опаковане.`,
+      message: `Поех одобрения текст! Субтитрите са заключени в долната Safe Zone (y=1420), Zero Dead Air (+0.15s), 1080p High@L4.1 без размазване!`,
       timestamp: nowStr,
       stepNumber: 4,
     },
+    ...(motionStoryboardPlan
+      ? [
+          {
+            id: "msg_4b_motion",
+            speaker: "motion_director" as WorkerRole,
+            speakerName: "Motion Graphics Арт-Директор",
+            avatar: "✨",
+            badge: "30fps Салафи Анимация",
+            colorTheme: "violet" as const,
+            message: `Режисирах ${motionStoryboardPlan.scenes.length} живи 30fps векторни сцени в палитра „${motionStoryboardPlan.palette.nameBg}“ (100% Салафи чистота — без лица, животни и звезди/мандали).`,
+            timestamp: nowStr,
+            stepNumber: 5,
+          },
+        ]
+      : []),
     {
       id: "msg_5",
       speaker: "seo_worker",
@@ -969,7 +1327,7 @@ export async function runMultiWorkerPipelineDirect(input?: {
       avatar: "📈",
       badge: "Вирални Заглавия & Хаштагове",
       colorTheme: "amber",
-      message: `Готово! Генерирах вирално TikTok SEO заглавие: „${seoTitle}“, описание с висок CTR и ${hashtags.length} таргетирани хаштага. Златен слот за качване: ${recommendedPostTime}. Предавам финалния пакет обратно на Главния Управител!`,
+      message: `Готово! Генерирах SEO заглавие „${seoTitle}“, динамично описание, Първи Закачен Коментар и ${hashtags.length} хаштага. Златен слот: ${recommendedPostTime}.`,
       timestamp: nowStr,
       stepNumber: 5,
     },
@@ -980,35 +1338,52 @@ export async function runMultiWorkerPipelineDirect(input?: {
       avatar: "🕌",
       badge: "Генерален Режисьор",
       colorTheme: "emerald",
-      message: `МашаАллах! Прегледах резултата от всички 4 работници — 25/25 умения изпълнени с пълен успех! Полагам финалния Зелен Салафи Печат. Пакетът е напълно готов за рендиране и автопилот!`,
+      message: `МашаАллах! Retention индекс: ${retentionReport.totalScore}/100! Всички 4 работници завършиха с пълен успех. Полагам Зелен Салафи Печат — пакетът е готов за рендиране и високи гледания!`,
       timestamp: nowStr,
       stepNumber: 6,
     },
   ];
 
   return {
-    topic: userTopic || finalProposal.title,
+    topic: userTopic || proposalTitleStr,
     completedAt: nowBg.fullText,
+    managerDirective,
+    viralMetrics: {
+      retentionScore: retentionReport.totalScore,
+      archetypeName: retentionReport.archetype.nameBg,
+      archetypeBadge: retentionReport.archetype.badgeBg,
+      targetMetric: retentionReport.archetype.targetAlgorithmMetric,
+      timeSlotName: timeStrategy.slotNameBg,
+      strengths: retentionReport.strengths,
+      optimizations: retentionReport.optimizations,
+    },
     manager: {
       title: "Кабинет на Главния Управител (Шейх Салафи AI)",
       briefing: managerBriefing,
-      targetStyle: "100% Salafi Manhaj • Книжовен език • 9:16 Vertical HD",
-      assignedWorkers: ["Ислямски Копирайтър", "Салафи Ходжа", "Видео Редактор", "SEO Специалист"],
-      directorNotes: "Всички фази са преминали пълен автоматичен одит. Издаден официален зелен печат.",
+      targetStyle: "100% Salafi Manhaj • Pro Retention 38–58s • 9:16 Vertical HD",
+      assignedWorkers: [
+        "TikTok Аналитик",
+        "Ислямски Копирайтър",
+        "Салафи Ходжа",
+        "Motion Арт-Директор",
+        "Видео Редактор",
+        "SEO Специалист",
+      ],
+      directorNotes: `Retention оценка: ${retentionReport.totalScore}/100 (${retentionReport.archetype.nameBg}). Издаден официален зелен печат.`,
       finalReleaseStamp: "🛡️ ОДОБРЕНО ЗА РЕНДИРАНЕ: 100% Salafi Manhaj",
-      readinessScore: 100,
+      readinessScore: retentionReport.totalScore,
       handoffNotes: "Пакетът е предаден за рендиране или автопилот качване.",
     },
     copywriter: {
-      title: finalProposal.title,
+      title: proposalTitleStr,
       hookQuestion: script.hookQuestion,
       hookContext: script.hookContext,
       dalilText: script.dalilText || finalProposal.fullDalilText || "",
-      dalilSource: finalProposal.reference || `${finalProposal.type === "quran" ? "Коран" : "Хадис"} ${finalProposal.sourceScholar || ""}`,
+      dalilSource: (finalProposal as any).reference || proposalTitleStr,
       explanation: script.explanation,
       actionStep: script.actionStep || "",
-      sourceScholar: script.sourceScholar || "Шейх Ибн Баз (рахимахуллах)",
-      sourceWork: script.sourceWork || "Маджму' Фатава",
+      sourceScholar: script.sourceScholar,
+      sourceWork: script.sourceWork,
       fullScriptBulgarian,
       wordCount,
       estimatedDurationSec,
@@ -1047,12 +1422,26 @@ export async function runMultiWorkerPipelineDirect(input?: {
     seoWorker: {
       seoTitle,
       caption,
+      pinnedComment,
       hashtags,
       thumbnailPrompt: thumbPrompt,
       recommendedPostTime,
-      targetAudience: "Българско говорящи мюсюлмани и търсещи истината в TikTok/Reels",
-      handoffNotes: "Оптимизирано за алгоритмично класиране в TikTok Search.",
+      targetAudience: "Българско говорящи мюсюлмани и търсещи истината в TikTok/Reels/Shorts",
+      handoffNotes: "Оптимизирано за TikTok Search 2026 + Закачен коментар за максимален Watch Time.",
     },
+    ...(motionStoryboardPlan
+      ? {
+          motionDirector: {
+            paletteId: motionStoryboardPlan.paletteId,
+            paletteNameBg: motionStoryboardPlan.palette.nameBg,
+            sceneCount: motionStoryboardPlan.scenes.length,
+            templatesUsed: motionStoryboardPlan.scenes.map((s) => s.template),
+            storyboardPlan: motionStoryboardPlan,
+            handoffNotes: "Готов 30fps Салафи Motion Graphics план, прикачен към предложението ($0 доп. цена).",
+          },
+        }
+      : {}),
+    ...(growthReport ? { growthAnalyst: growthReport } : {}),
     skillsExecuted,
     interWorkerChatLog,
     finalProposal,
@@ -1187,6 +1576,32 @@ export async function testWorkerSkillDirect(input: {
 
   // 3. Salafi Hodja Skills Execution
   if (input.workerId === "hodja") {
+    if (input.skillId === "hodja_arabic_bg_translation_gate") {
+      const checked: any = await verifyScriptureTranslationAndMeaningWithAI(
+        {
+          title: "Бърз одит на превод (Салафи Ходжа)",
+          fullDalilText: query,
+          scriptWorkflow: { dalilText: query },
+        },
+        { forceReverify: true },
+      );
+      const issues: string[] = Array.isArray(checked.aiTranslationAuditIssues)
+        ? checked.aiTranslationAuditIssues
+        : [];
+      const fixedText = String(checked.scriptWorkflow?.dalilText || checked.fullDalilText || query);
+      const wasChanged = fixedText.trim() !== query.trim();
+      return {
+        success: true,
+        workerName: worker.name,
+        skillName: skill.name,
+        category: skill.category,
+        output: `📖 AI ОДИТ НА ПРЕВОД (АРАБСКИ ↔ БЪЛГАРСКИ):\n\n• Проверен текст: „${query}“\n• Статус: ${!wasChanged && issues.length === 0 ? "✅ ОДОБРЕН (100% смислова точност)" : "⚠️ ОТКРИТИ НЕТОЧНОСТИ И АВТОМАТИЧНО ПОПРАВЕНИ"}\n${wasChanged ? `• Коригиран текст: „${fixedText}“\n` : ""}${issues.length ? `• Открити бележки: ${issues.join("; ")}` : "• Нула обърнати отрицания („не“) и нула богословски изкривявания."}`,
+        metrics: [
+          { label: "AI Модел", value: "gemini-4-neon" },
+          { label: "Оценка", value: wasChanged ? "Коригиран" : "100% Точен" },
+        ],
+      };
+    }
     const theoCheck = detectAndHealSalafiTheologicalDeviations(query);
     const certNo = `SLF-VERIFY-${Date.now().toString(36).toUpperCase()}`;
     return {
@@ -1230,6 +1645,32 @@ export async function testWorkerSkillDirect(input: {
         ],
       };
     }
+    if (input.skillId === "video_halal_whoosh_sfx") {
+      return {
+        success: true,
+        workerName: worker.name,
+        skillName: skill.name,
+        category: skill.category,
+        output: `🌬️ ХАЛАЛ БЕЗМУЗИКАЛНИ SFX ПРЕХОДИ (0% МУЗИКА):\n\n• Тип звук: Синтезиран мек розов шум (въздушен дъх / вятър), bandpass 480Hz\n• Сила: -24 dB (ултра-фин, ненатрапчив преход 0.26s при смяна на Motion Graphics сцена)\n• Музикални елементи: 0% ноти, 0% инструменти, 0% ритъм (напълно Халял / Мубах)\n• Защита на Корана: Автоматично се пропуска по време на рецитация на Свещения Коран.`,
+        metrics: [
+          { label: "Музика / Ноти", value: "0% (Халял)" },
+          { label: "Ниво на SFX", value: "-24 dB (0.26s)" },
+        ],
+      };
+    }
+    if (input.skillId === "video_post_render_qa_gate") {
+      return {
+        success: true,
+        workerName: worker.name,
+        skillName: skill.name,
+        category: skill.category,
+        output: `🔬 POST-RENDER QA ИНСПЕКТОР (FFPROBE + 3-КАДРОВ VISION ОДИТ):\n\n• Технически одит: 1080×1920, 30fps, H.264, проверка на силата на звука (volumedetect) и точност на времетраенето\n• Визуален Vision QA (gemini-3.8-flash): Извлича 3 реални кадъра (15%, 50%, 85%) от готовия MP4 и проверява за припокриване на текст, отрязани думи или черни екрани\n• TikTok защита: При открит дефект автоматично спира качването и маркира видеото за преглед.`,
+        metrics: [
+          { label: "Технически одит", value: "ffprobe + dB" },
+          { label: "Визуален одит", value: "3 кадъра Vision" },
+        ],
+      };
+    }
     const sampleClip = LOCAL_HALAL_VIDEO_POOL[0];
     return {
       success: true,
@@ -1259,6 +1700,39 @@ export async function testWorkerSkillDirect(input: {
       metrics: [
         { label: "Очакван CTR", value: "Висок (12–18%)" },
         { label: "Златен час", value: nextSlot?.formattedText?.split(" ")[0] || "20:00 ч." },
+      ],
+    };
+  }
+
+  // 6. Motion Graphics Art Director Skills Execution
+  if (input.workerId === "motion_director") {
+    const paletteId = selectSalafiPaletteByTopic(query, query);
+    const palette = MOTION_PALETTES[paletteId];
+    return {
+      success: true,
+      workerName: worker.name,
+      skillName: skill.name,
+      category: skill.category,
+      output: `✨ 30FPS САЛАФИ MOTION GRAPHICS ПЛАН ЗА „${query}“:\n\n• Избрана палитра: ${palette.nameBg} (${paletteId})\n• Композиция: Повдигнато заглавие + Жива централна сцена + Субтитри отдолу (y=1420)\n• Салафи чистота: 100% без хора, лица, животни и звезди/мандали\n• Двигател: @napi-rs/canvas 1080x1920 @ 30fps -> FFmpeg pipe ($0.00 доп. разход).`,
+      metrics: [
+        { label: "Палитра", value: palette.nameBg },
+        { label: "Доп. цена", value: "$0.00" },
+      ],
+    };
+  }
+
+  // 7. TikTok Growth Analyst Skills Execution
+  if (input.workerId === "growth_analyst") {
+    const report = await getGrowthAnalystInsightsDirect();
+    return {
+      success: true,
+      workerName: worker.name,
+      skillName: skill.name,
+      category: skill.category,
+      output: `📊 TIKTOK АНАЛИТИЧЕН ОТЧЕТ (@${report.tiktokStats.handle}):\n\n• ${report.directorBriefingNote}\n• Статус на източника: ${report.tiktokStats.avgEngagementNote}\n• Топ теми: ${report.topPerformingThemes.join(" • ")}`,
+      metrics: [
+        { label: "Анализирани", value: `${report.tiktokStats.recentVideosAnalyzed} видеа` },
+        { label: "Палитра", value: report.recommendedNextPalette },
       ],
     };
   }

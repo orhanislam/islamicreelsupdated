@@ -1,0 +1,319 @@
+import { execFile } from "child_process";
+import fs from "fs/promises";
+import os from "os";
+import path from "path";
+import { promisify } from "util";
+
+const execFileAsync = promisify(execFile);
+
+export interface PostRenderQAReport {
+  passed: boolean;
+  score: number; // 0..100
+  technicalPassed: boolean;
+  visualPassed: boolean;
+  resolution: string;
+  fps: number;
+  durationSec: number;
+  fileSizeBytes: number;
+  meanVolumeDb: number | null;
+  issues: string[];
+  visualSummary: string;
+  checkedAt: number;
+}
+
+async function runCmd(bin: string, args: string[], timeoutMs = 15000): Promise<{ stdout: string; stderr: string }> {
+  const { stdout, stderr } = await execFileAsync(bin, args, {
+    timeout: timeoutMs,
+    maxBuffer: 4 * 1024 * 1024,
+  });
+  return { stdout: String(stdout || ""), stderr: String(stderr || "") };
+}
+
+/**
+ * Extracts 3 compact JPEG frames (at 15%, 50%, 85% of the finished MP4) and inspects them
+ * in a single fast Gemini 3.8 Flash Vision call (~$0.001) to detect text overlap, cut-off subtitles,
+ * blank/black frames, or layout defects BEFORE releasing the video to TikTok or Downloads.
+ */
+async function runVisualFrameAudit(params: {
+  videoPath: string;
+  durationSec: number;
+  ffmpegPath: string;
+}): Promise<{ passed: boolean; issues: string[]; summary: string }> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return {
+      passed: true,
+      issues: [],
+      summary: "Визуалният Vision QA бе пропуснат (няма GEMINI_API_KEY).",
+    };
+  }
+
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "qa_frames_"));
+  const timestamps = [
+    Math.max(0.8, Number((params.durationSec * 0.15).toFixed(2))),
+    Math.max(1.5, Number((params.durationSec * 0.5).toFixed(2))),
+    Math.max(2.0, Number((params.durationSec * 0.85).toFixed(2))),
+  ];
+
+  const inlineParts: Array<{ inline_data: { mime_type: string; data: string } }> = [];
+  try {
+    for (let i = 0; i < timestamps.length; i++) {
+      const framePath = path.join(tmpDir, `frame_${i}.jpg`);
+      try {
+        await runCmd(
+          params.ffmpegPath,
+          [
+            "-y",
+            "-ss",
+            String(timestamps[i]),
+            "-i",
+            params.videoPath,
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=540:-1",
+            "-q:v",
+            "6",
+            framePath,
+          ],
+          12000,
+        );
+        const buf = await fs.readFile(framePath);
+        if (buf.length > 1000) {
+          inlineParts.push({
+            inline_data: {
+              mime_type: "image/jpeg",
+              data: buf.toString("base64"),
+            },
+          });
+        }
+      } catch {
+        // Ignore single frame extraction error; remaining frames still get audited
+      }
+    }
+
+    if (inlineParts.length === 0) {
+      return {
+        passed: false,
+        issues: ["Не успяхме да извлечем валидни кадри от готовото видео."],
+        summary: "Грешка при извличане на кадри за визуален одит.",
+      };
+    }
+
+    const prompt = `Ти си старши QA видео инспектор за вертикални 9:16 TikTok / Reels ислямски видеа на български.
+Пред теб са ${inlineParts.length} реални кадъра от вече рендирано финално MP4 видео (в началото, средата и края).
+
+ПРОВЕРИ СТРИКТНО САМО ЗА РЕАЛНИ ВИЗУАЛНИ ДЕФЕКТИ:
+1. Дали някой кадър е напълно черен, празен или визуално счупен?
+2. Дали горното заглавие, централната графика и долните субтитри се застъпват/припокриват нечетливо?
+3. Дали има отрязани думи извън левия/десния ръб на екрана или счупени символи (квадратчета/??? вместо кирилица)?
+4. Дали има забранени реалистични човешки лица (очи/нос/уста) или животни? (Забележка: плоски 2D минималистични силуети БЕЗ лицеви черти са 100% позволени!)
+5. Дали има предмети, напомнящи магия, гадание или окултизъм (кристална топка, стъклена/светеща сфера на пиедестал, олтар, амулет, талисман, окултен знак)? Ако има — ВЪРНИ passed: false!
+
+Върни САМО валиден JSON обект:
+{
+  "passed": true или false,
+  "issues": ["списък с кратки описания на български, празен [] ако всичко е чисто"],
+  "summary": "1 кратко изречение на български"
+}`;
+
+    const models = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-flash-latest"];
+    for (const model of models) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: "user",
+                  parts: [{ text: prompt }, ...inlineParts],
+                },
+              ],
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature: 0.1,
+              },
+            }),
+          },
+        );
+        if (!res.ok) continue;
+        const json: any = await res.json();
+        const rawText = String(json?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+        if (!rawText) continue;
+        const parsed = JSON.parse(rawText.replace(/```json/gi, "").replace(/```/g, "").trim());
+        const issues = Array.isArray(parsed.issues) ? parsed.issues.map(String).filter(Boolean) : [];
+        return {
+          passed: parsed.passed !== false && issues.length === 0,
+          issues,
+          summary: String(parsed.summary || "Визуалният одит на 3 кадъра премина успешно."),
+        };
+      } catch {
+        continue;
+      }
+    }
+
+    return {
+      passed: true,
+      issues: [],
+      summary: "Визуалният Vision QA не получи отговор (техническият одит е валиден).",
+    };
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/**
+ * Full Post-Render QA Gate:
+ * 1. Technical ffprobe + volumedetect verification (resolution, 30fps, codec, duration, non-silent audio)
+ * 2. 3-Frame Gemini 3.8 Flash Vision inspection on the actual finished MP4
+ */
+export async function runPostRenderQAGate(params: {
+  videoPath: string;
+  expectedDurationSec?: number;
+  ffmpegPath?: string;
+  ffprobePath?: string;
+  skipVision?: boolean;
+}): Promise<PostRenderQAReport> {
+  const ffmpegBin = params.ffmpegPath || "ffmpeg";
+  const ffprobeBin = params.ffprobePath || "ffprobe";
+  const issues: string[] = [];
+
+  let fileSizeBytes = 0;
+  try {
+    const stat = await fs.stat(params.videoPath);
+    fileSizeBytes = stat.size;
+    if (fileSizeBytes < 60_000) {
+      issues.push(`Файлът е твърде малък (${Math.round(fileSizeBytes / 1024)} KB) — възможен неуспешен рендер.`);
+    }
+  } catch {
+    return {
+      passed: false,
+      score: 0,
+      technicalPassed: false,
+      visualPassed: false,
+      resolution: "0x0",
+      fps: 0,
+      durationSec: 0,
+      fileSizeBytes: 0,
+      meanVolumeDb: null,
+      issues: ["Финалният MP4 файл не съществува на диска."],
+      visualSummary: "Файлът липсва.",
+      checkedAt: Date.now(),
+    };
+  }
+
+  let width = 0;
+  let height = 0;
+  let fps = 0;
+  let durationSec = 0;
+  let hasVideo = false;
+  let hasAudio = false;
+
+  try {
+    const { stdout } = await runCmd(ffprobeBin, [
+      "-v",
+      "error",
+      "-show_entries",
+      "stream=codec_type,codec_name,width,height,r_frame_rate:format=duration",
+      "-of",
+      "json",
+      params.videoPath,
+    ]);
+    const info = JSON.parse(stdout || "{}");
+    const streams = Array.isArray(info.streams) ? info.streams : [];
+    const vStream = streams.find((s: any) => s.codec_type === "video");
+    const aStream = streams.find((s: any) => s.codec_type === "audio");
+
+    if (vStream) {
+      hasVideo = true;
+      width = Number(vStream.width) || 0;
+      height = Number(vStream.height) || 0;
+      const rateStr = String(vStream.r_frame_rate || "30/1");
+      const [num, den] = rateStr.split("/").map(Number);
+      fps = den ? Math.round((num / den) * 10) / 10 : Number(num) || 0;
+    }
+    if (aStream) {
+      hasAudio = true;
+    }
+    durationSec = Number(info.format?.duration) || 0;
+  } catch (err: any) {
+    issues.push(`ffprobe грешка при проверка на MP4: ${err?.message || "неизвестна"}`);
+  }
+
+  if (!hasVideo) issues.push("Липсва видео поток в готовия MP4.");
+  if (!hasAudio) issues.push("Липсва аудио поток в готовия MP4.");
+  if (hasVideo && (width < 720 || height < 1280)) {
+    issues.push(`Невалидна вертикална резолюция: ${width}x${height}.`);
+  }
+  if (durationSec < 3.5) {
+    issues.push(`Видеото е срязано твърде рано (${durationSec.toFixed(1)}s).`);
+  }
+  if (
+    params.expectedDurationSec &&
+    params.expectedDurationSec >= 5 &&
+    Math.abs(durationSec - params.expectedDurationSec) > Math.max(3.0, params.expectedDurationSec * 0.25)
+  ) {
+    issues.push(
+      `Разминаване във времетраенето: очаквано ~${params.expectedDurationSec.toFixed(1)}s, реално ${durationSec.toFixed(1)}s.`,
+    );
+  }
+
+  // Audio loudness check (detect silent/muted renders)
+  let meanVolumeDb: number | null = null;
+  if (hasAudio) {
+    try {
+      const { stderr } = await runCmd(
+        ffmpegBin,
+        ["-i", params.videoPath, "-t", "12", "-af", "volumedetect", "-f", "null", "-"],
+        12000,
+      );
+      const m = stderr.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/i);
+      if (m) {
+        meanVolumeDb = Number(m[1]);
+        if (meanVolumeDb < -50) {
+          issues.push(`Аудиото е почти беззвучно (${meanVolumeDb} dB).`);
+        }
+      }
+    } catch {
+      // Non-fatal if volumedetect fails on some env
+    }
+  }
+
+  const technicalPassed = issues.length === 0;
+
+  let visualPassed = true;
+  let visualSummary = "Визуалният одит не е стартиран.";
+  if (technicalPassed && !params.skipVision) {
+    const vis = await runVisualFrameAudit({
+      videoPath: params.videoPath,
+      durationSec: durationSec || 8,
+      ffmpegPath: ffmpegBin,
+    });
+    visualPassed = vis.passed;
+    visualSummary = vis.summary;
+    if (vis.issues.length > 0) {
+      issues.push(...vis.issues);
+    }
+  }
+
+  const passed = technicalPassed && visualPassed;
+  const score = passed ? 100 : Math.max(0, 100 - issues.length * 25);
+
+  return {
+    passed,
+    score,
+    technicalPassed,
+    visualPassed,
+    resolution: `${width}x${height}`,
+    fps,
+    durationSec: Number(durationSec.toFixed(2)),
+    fileSizeBytes,
+    meanVolumeDb,
+    issues,
+    visualSummary,
+    checkedAt: Date.now(),
+  };
+}

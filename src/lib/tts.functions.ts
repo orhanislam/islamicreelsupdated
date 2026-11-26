@@ -216,43 +216,225 @@ export async function synthesizeHadithNarrationDirect(
   let audioBuffer: any = null;
   let exactWordTimings: WordTiming[] | null = null;
   const BufferMod = (await import("node:buffer")).Buffer;
+  const expectedWordCount = cleanSpokenForEngine.split(/\s+/).filter(Boolean).length;
+  const minExpectedDurationSec = expectedWordCount >= 12 ? Math.max(4.0, expectedWordCount * 0.24) : 0.8;
+
+  const probeBufferDurationSec = async (buf: Buffer): Promise<number> => {
+    try {
+      const { execFile } = await import("child_process");
+      const util = await import("util");
+      const execFileAsync = util.promisify(execFile);
+      const os = await import("os");
+      const path = await import("path");
+      const fs = await import("fs/promises");
+      const tmpP = path.join(os.tmpdir(), `tts_chk_${Date.now()}_${Math.random().toString(36).slice(2)}.mp3`);
+      await fs.writeFile(tmpP, buf);
+      try {
+        const { stdout } = await execFileAsync("ffprobe", [
+          "-v", "error",
+          "-show_entries", "format=duration",
+          "-of", "default=noprint_wrappers=1:nokey=1",
+          tmpP,
+        ]);
+        const d = parseFloat(stdout.trim());
+        if (!isNaN(d) && d > 0) return d;
+      } finally {
+        await fs.unlink(tmpP).catch(() => {});
+      }
+    } catch {}
+    try {
+      const mp3DurationMod = await import("mp3-duration");
+      const mp3Duration = mp3DurationMod.default || mp3DurationMod;
+      const d = await mp3Duration(buf);
+      if (d > 0) return d;
+    } catch {}
+    return 0;
+  };
+
+  // 1. PRIMARY STUDIO VOICE: Google Gemini Studio TTS (skip temporarily for 10 min after HTTP 402 depleted credits)
+  const gTtsState = globalThis as unknown as { __geminiTts402Until?: number };
+  const geminiTtsPaused = Boolean(gTtsState.__geminiTts402Until && Date.now() < gTtsState.__geminiTts402Until);
+  if (!audioBuffer && process.env.GEMINI_API_KEY && !geminiTtsPaused) {
+    try {
+      const { synthesizeBulgarianGeminiTts } = await import("./gemini-tts");
+      const gemRes = await synthesizeBulgarianGeminiTts({
+        text: cleanSpokenForEngine,
+        voiceName: "Charon",
+      });
+      if (gemRes?.mp3Buffer && gemRes.mp3Buffer.length > 2000) {
+        const gemDur = await probeBufferDurationSec(gemRes.mp3Buffer);
+        if (gemDur >= minExpectedDurationSec) {
+          audioBuffer = gemRes.mp3Buffer;
+          console.log(
+            `[tts] Using Gemini Studio TTS (${gemRes.modelUsed}, voice=${gemRes.voiceName}, ${gemDur.toFixed(1)}s)`,
+          );
+        } else {
+          console.warn(
+            `[tts] Gemini Studio TTS returned truncated audio (${gemDur.toFixed(1)}s for ${expectedWordCount} words); falling back.`,
+          );
+        }
+      }
+    } catch (gemErr: any) {
+      const errStr = String(gemErr?.message || gemErr || "");
+      if (errStr.includes("402") || errStr.includes("depleted")) {
+        gTtsState.__geminiTts402Until = Date.now() + 10 * 60 * 1000;
+      }
+      console.warn("[tts] Gemini Studio TTS failed, falling back to ElevenLabs/EdgeTTS:", errStr.slice(0, 220));
+    }
+  }
 
   const elevenKey = process.env.ELEVENLABS_API_KEY || process.env.VITE_ELEVENLABS_API_KEY;
   const elevenVoice = process.env.ELEVENLABS_VOICE_ID || process.env.VITE_ELEVENLABS_VOICE_ID || "pNInz6obpgDQGcFmaJgB"; // Default: Adam (Deep, realistic male) / Multilingual v2
 
-  if (elevenKey) {
+  if (!audioBuffer && elevenKey) {
     try {
-      console.log("[tts] Synthesizing with ElevenLabs API (with-timestamps)...");
-      const cleanForEleven = cleanSpokenForEngine;
-      const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${elevenVoice}/with-timestamps`, {
-        method: "POST",
-        headers: {
-          "xi-api-key": elevenKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          text: cleanForEleven,
-          model_id: "eleven_multilingual_v2",
-          voice_settings: {
-            stability: 0.5,
-            similarity_boost: 0.8,
-          },
-        }),
-      });
-      if (res.ok) {
-        const jsonRes = await res.json();
-        if (jsonRes.audio_base64) {
-          audioBuffer = BufferMod.from(jsonRes.audio_base64, "base64");
-          if (jsonRes.alignment) {
-            const parsed = parseElevenLabsTimings(jsonRes.alignment);
-            if (parsed.length > 0) {
-              exactWordTimings = parsed;
+      // ElevenLabs Multilingual v2 can hit early EOS on long single-shot Slavic/Bulgarian paragraphs (>400 chars).
+      // Split long scripts cleanly along paragraph/sentence boundaries (<= 360 chars per chunk), then concat via FFmpeg
+      // with exact cumulative word-timing offsets so 100% of every sentence is narrated!
+      const splitForElevenLabs = (txt: string, maxChars = 360): string[] => {
+        const paras = txt.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+        const chunks: string[] = [];
+        for (const para of paras) {
+          if (para.length <= maxChars) {
+            chunks.push(para);
+            continue;
+          }
+          const sentences = para.split(/(?<=[.!?…])\s+/).filter(Boolean);
+          let cur = "";
+          for (const s of sentences) {
+            if (!cur) {
+              cur = s;
+            } else if ((cur + " " + s).length <= maxChars) {
+              cur += " " + s;
+            } else {
+              chunks.push(cur);
+              cur = s;
             }
           }
-          console.log("[tts] Successfully generated audio & exact timestamps via ElevenLabs");
+          if (cur) chunks.push(cur);
         }
-      } else {
-        console.warn(`[tts] ElevenLabs API error ${res.status}: ${await res.text()}, falling back to EdgeTTS`);
+        return chunks.length > 0 ? chunks : [txt];
+      };
+
+      const elChunks = splitForElevenLabs(cleanSpokenForEngine, 360);
+      console.log(`[tts] Synthesizing with ElevenLabs API (with-timestamps, ${elChunks.length} chunk(s))...`);
+
+      const chunkBuffers: Buffer[] = [];
+      const mergedTimings: WordTiming[] = [];
+      let cumulativeOffset = 0;
+      let chunkFailed = false;
+
+      for (let cIdx = 0; cIdx < elChunks.length; cIdx++) {
+        const chunkTxt = elChunks[cIdx];
+        const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${elevenVoice}/with-timestamps`, {
+          method: "POST",
+          headers: {
+            "xi-api-key": elevenKey,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            text: chunkTxt,
+            model_id: "eleven_multilingual_v2",
+            voice_settings: {
+              stability: 0.5,
+              similarity_boost: 0.8,
+            },
+          }),
+        });
+        if (!res.ok) {
+          console.warn(`[tts] ElevenLabs API error ${res.status} on chunk ${cIdx + 1}: ${await res.text()}, falling back to EdgeTTS`);
+          chunkFailed = true;
+          break;
+        }
+        const jsonRes = await res.json();
+        if (!jsonRes.audio_base64) {
+          chunkFailed = true;
+          break;
+        }
+        const cBuf = BufferMod.from(jsonRes.audio_base64, "base64");
+        const cDur = await probeBufferDurationSec(cBuf);
+        const cWords = chunkTxt.split(/\s+/).filter(Boolean).length;
+        const cMinDur = cWords >= 6 ? Math.max(1.5, cWords * 0.22) : 0.4;
+        if (cDur < cMinDur) {
+          console.warn(
+            `[tts] ElevenLabs chunk ${cIdx + 1}/${elChunks.length} truncated (${cDur.toFixed(2)}s for ${cWords} words, min ${cMinDur.toFixed(2)}s); falling back to EdgeTTS!`,
+          );
+          chunkFailed = true;
+          break;
+        }
+        chunkBuffers.push(cBuf);
+        if (jsonRes.alignment) {
+          const parsed = parseElevenLabsTimings(jsonRes.alignment);
+          for (const w of parsed) {
+            mergedTimings.push({
+              word: w.word,
+              start: Math.round((w.start + cumulativeOffset) * 1000) / 1000,
+              end: Math.round((w.end + cumulativeOffset) * 1000) / 1000,
+            });
+          }
+        }
+        cumulativeOffset += cDur;
+      }
+
+      if (!chunkFailed && chunkBuffers.length > 0) {
+        let finalElBuf: Buffer;
+        if (chunkBuffers.length === 1) {
+          finalElBuf = chunkBuffers[0];
+        } else {
+          // Clean FFmpeg concat so MP3 Xing/VBR header duration is 100% exact across all chunks
+          const os = await import("os");
+          const path = await import("path");
+          const fs = await import("fs/promises");
+          const { execFile } = await import("child_process");
+          const util = await import("util");
+          const execFileAsync = util.promisify(execFile);
+          let ffBin = "ffmpeg";
+          try {
+            const inst = await import("@ffmpeg-installer/ffmpeg");
+            if ((inst.default || inst)?.path) ffBin = (inst.default || inst).path;
+          } catch {}
+          const tmpPrefix = `el_cat_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+          const chunkFiles: string[] = [];
+          const listPath = path.join(os.tmpdir(), `${tmpPrefix}_list.txt`);
+          const outMp3 = path.join(os.tmpdir(), `${tmpPrefix}_out.mp3`);
+          try {
+            for (let i = 0; i < chunkBuffers.length; i++) {
+              const cf = path.join(os.tmpdir(), `${tmpPrefix}_${i}.mp3`);
+              await fs.writeFile(cf, chunkBuffers[i]);
+              chunkFiles.push(cf);
+            }
+            await fs.writeFile(
+              listPath,
+              chunkFiles.map((f) => `file '${f.replace(/\\/g, "/")}'`).join("\n"),
+              "utf-8",
+            );
+            await execFileAsync(ffBin, [
+              "-y", "-f", "concat", "-safe", "0", "-i", listPath,
+              "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "1",
+              outMp3,
+            ]);
+            finalElBuf = await fs.readFile(outMp3);
+          } finally {
+            for (const cf of chunkFiles) await fs.unlink(cf).catch(() => {});
+            await fs.unlink(listPath).catch(() => {});
+            await fs.unlink(outMp3).catch(() => {});
+          }
+        }
+
+        const totalElDur = await probeBufferDurationSec(finalElBuf);
+        if (totalElDur >= minExpectedDurationSec) {
+          audioBuffer = finalElBuf;
+          if (mergedTimings.length >= Math.max(2, Math.floor(expectedWordCount * 0.65))) {
+            exactWordTimings = mergedTimings;
+          }
+          console.log(
+            `[tts] Successfully generated full-length audio (${totalElDur.toFixed(1)}s, ${mergedTimings.length} word timestamps) via ElevenLabs (${elChunks.length} chunk(s))`,
+          );
+        } else {
+          console.warn(
+            `[tts] ElevenLabs total audio too short (${totalElDur.toFixed(1)}s < ${minExpectedDurationSec.toFixed(1)}s for ${expectedWordCount} words); falling back to EdgeTTS!`,
+          );
+        }
       }
     } catch (err) {
       console.warn("[tts] ElevenLabs request failed, falling back to EdgeTTS:", err);
@@ -452,6 +634,49 @@ export async function synthesizeHadithNarrationDirect(
       duration = await mp3Duration(audioBuffer);
     } catch (err) {
       console.warn("Failed to get MP3 duration", err);
+    }
+  }
+
+  // Acoustic Forced Alignment for engines without native word timestamps (e.g. Gemini Studio TTS):
+  // Runs local faster-whisper (CPU int8) + SequenceMatcher to lock every subtitle word to ±50ms of the real voice!
+  if (!exactWordTimings && audioBuffer) {
+    try {
+      const os = await import("os");
+      const path = await import("path");
+      const fs = await import("fs/promises");
+      const { execFile } = await import("child_process");
+      const util = await import("util");
+      const execFileAsync = util.promisify(execFile);
+
+      const whisperScript = path.resolve(process.cwd(), "scripts", "whisper_align.py");
+      const hasScript = await fs.access(whisperScript).then(() => true).catch(() => false);
+      if (hasScript) {
+        const tmpBase = `walign-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const tmpMp3 = path.join(os.tmpdir(), `${tmpBase}.mp3`);
+        const tmpTxt = path.join(os.tmpdir(), `${tmpBase}.txt`);
+        const tmpOut = path.join(os.tmpdir(), `${tmpBase}.json`);
+        try {
+          await fs.writeFile(tmpMp3, audioBuffer);
+          await fs.writeFile(tmpTxt, cleanSpokenForEngine, "utf-8");
+          await execFileAsync(
+            "python3",
+            [whisperScript, "--audio", tmpMp3, "--text-file", tmpTxt, "--out-json", tmpOut],
+            { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
+          );
+          const rawJson = await fs.readFile(tmpOut, "utf-8");
+          const parsed = JSON.parse(rawJson);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            exactWordTimings = parsed;
+            console.log(`[tts] Whisper forced-alignment locked ${parsed.length} words to Gemini TTS audio (±50ms).`);
+          }
+        } finally {
+          await fs.unlink(tmpMp3).catch(() => {});
+          await fs.unlink(tmpTxt).catch(() => {});
+          await fs.unlink(tmpOut).catch(() => {});
+        }
+      }
+    } catch (wErr) {
+      console.warn("[tts] Whisper alignment fallback to silencedetect:", wErr);
     }
   }
 

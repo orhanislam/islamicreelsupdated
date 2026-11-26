@@ -1,0 +1,132 @@
+import { execFile } from "child_process";
+import fs from "fs/promises";
+import os from "os";
+import path from "path";
+import { promisify } from "util";
+
+const execFileAsync = promisify(execFile);
+
+const GEMINI_TTS_MODELS = [
+  "gemini-3.8-flash-tts",
+  "gemini-2.5-pro-preview-tts",
+  "gemini-2.5-flash-preview-tts",
+];
+
+// Deep, warm, calm, authoritative studio male voice ideal for Bulgarian Islamic narration
+const DEFAULT_SALAFI_VOICE = "Charon";
+
+/**
+ * Synthesizes studio-grade Bulgarian Islamic narration via Google Gemini TTS
+ * (`gemini-3.8-flash-tts` -> `gemini-2.5-pro-preview-tts` -> `gemini-2.5-flash-preview-tts`)
+ * and masters the output (WAV or raw L16 PCM) into a crisp 192kbps broadcast MP3 buffer.
+ */
+export async function synthesizeBulgarianGeminiTts(params: {
+  text: string;
+  voiceName?: string;
+}): Promise<{ mp3Buffer: Buffer; modelUsed: string; voiceName: string } | null> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+
+  const cleanText = String(params.text || "").trim();
+  if (!cleanText) return null;
+
+  const voiceName = params.voiceName || DEFAULT_SALAFI_VOICE;
+  const directedPrompt =
+    `Прочети дословно и напълно точно следния текст на чист книжовен български език с дълбок, спокоен, топъл и достолепен мъжки студиен глас (като уважаем ислямски лектор). ` +
+    `Използвай естествени кратки паузи при препинателните знаци, ясна дикция и спокойно, уверено темпо. ` +
+    `НЕ добавяй, НЕ пропускай и НЕ коментирай нито една дума — прочети единствено самия текст:\n\n${cleanText}`;
+
+  for (const model of GEMINI_TTS_MODELS) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 55_000);
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: directedPrompt }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName },
+                },
+              },
+            },
+          }),
+        },
+      ).finally(() => clearTimeout(timer));
+
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => "");
+        console.warn(`[gemini-tts] ${model} HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
+        if (res.status === 402) return null; // Fail fast if billing credits depleted
+        continue;
+      }
+
+      const json: any = await res.json();
+      const inlineData = json?.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data)?.inlineData;
+      if (!inlineData?.data) {
+        console.warn(`[gemini-tts] ${model} returned no audio payload`);
+        continue;
+      }
+
+      const rawBuf = Buffer.from(inlineData.data, "base64");
+      if (rawBuf.length < 2000) continue;
+
+      const mime = String(inlineData.mimeType || "").toLowerCase();
+      const rateMatch = mime.match(/rate=(\d+)/);
+      const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+      const isRawPcm = mime.includes("l16") || mime.includes("pcm");
+
+      const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "gemini_tts_"));
+      const inPath = path.join(tmpDir, isRawPcm ? "input.pcm" : "input.wav");
+      const outPath = path.join(tmpDir, "output.mp3");
+
+      try {
+        await fs.writeFile(inPath, rawBuf);
+        const inputArgs = isRawPcm
+          ? ["-f", "s16le", "-ar", String(sampleRate), "-ac", "1", "-i", inPath]
+          : ["-i", inPath];
+
+        // Clean studio broadcast mastering (Shure SM7B warmth + crisp clarity + trim leading dead air)
+        await execFileAsync(
+          "ffmpeg",
+          [
+            "-y",
+            ...inputArgs,
+            "-af",
+            "silenceremove=start_periods=1:start_silence=0.06:start_threshold=-45dB,highpass=f=65,equalizer=f=125:t=q:w=1.0:g=2.2,equalizer=f=3200:t=q:w=1.2:g=1.4",
+            "-ar",
+            "44100",
+            "-ac",
+            "1",
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "192k",
+            outPath,
+          ],
+          { timeout: 25_000 },
+        );
+
+        const mp3Buffer = await fs.readFile(outPath);
+        if (mp3Buffer.length > 2000) {
+          console.log(
+            `[gemini-tts] ✔ Synthesized Bulgarian studio audio via ${model} (voice=${voiceName}, ${(mp3Buffer.length / 1024).toFixed(1)} KB MP3)`,
+          );
+          return { mp3Buffer, modelUsed: model, voiceName };
+        }
+      } finally {
+        await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+      }
+    } catch (err: any) {
+      console.warn(`[gemini-tts] ${model} failed:`, err?.message || err);
+    }
+  }
+
+  return null;
+}

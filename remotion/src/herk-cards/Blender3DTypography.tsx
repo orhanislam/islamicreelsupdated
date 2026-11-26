@@ -1,0 +1,405 @@
+import React from "react";
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import type { RemotionPalette, Structured3DTextTrack, Subtitle3DCue } from "../types";
+
+interface Blender3DTypographyProps {
+  text3d?: Structured3DTextTrack;
+  fallbackTitle?: string;
+  palette: RemotionPalette;
+}
+
+const EXTRUDE_DEPTHS_TITLE = [6, 5, 4, 3, 2, 1];
+const EXTRUDE_DEPTHS_SUB = [6, 5, 4, 3, 2, 1];
+
+const FONT_STACK = '"Montserrat", "Outfit", "DejaVu Sans", system-ui, sans-serif';
+const ARABIC_FONT_STACK = '"Scheherazade New", "Amiri", "DejaVu Sans", serif';
+
+/**
+ * Renders a single word or line as a genuine Blender-style 3D extruded metallic mesh stack
+ * using deterministic frame-driven CSS 3D transforms (perspective + preserve-3d + translateZ layers).
+ */
+const Extruded3DTextMesh: React.FC<{
+  text: string;
+  fontSize: number;
+  variant: "title" | "gold" | "sacred" | "white" | "arabic";
+  depths: number[];
+  sheenPhase: number;
+  letterSpacing?: number;
+  popZ?: number;
+  scale?: number;
+}> = ({
+  text,
+  fontSize,
+  variant,
+  depths,
+  sheenPhase,
+  letterSpacing = 1.6,
+  popZ = 0,
+  scale = 1,
+}) => {
+  const isGold = variant === "gold" || variant === "arabic";
+  const isSacred = variant === "sacred";
+
+  // Front face metallic gradient (vibrant yellow-gold vs pure bright white, matching reference look)
+  const faceGradient = isGold
+    ? "linear-gradient(180deg, #FFF6A3 0%, #FFD926 42%, #F5B800 82%, #DFA000 100%)"
+    : isSacred
+      ? "linear-gradient(180deg, #FFFFFF 0%, #FFF2C2 55%, #F5D26B 100%)"
+      : "linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 65%, #E2E8F2 100%)";
+
+  // Side extrusion bevel ramp (front slice -> back slice)
+  const getSideColor = (d: number, maxD: number) => {
+    const t = d / maxD; // 0 = near front, 1 = deep back
+    if (isGold) {
+      return t < 0.35 ? "#8F5A00" : t < 0.7 ? "#5C3600" : "#2A1800";
+    }
+    if (isSacred) {
+      return t < 0.35 ? "#664D1E" : t < 0.7 ? "#3E2E10" : "#1E1608";
+    }
+    return t < 0.35 ? "#3B4A62" : t < 0.7 ? "#1E2738" : "#0B0F18";
+  };
+
+  const maxD = depths[0] || 6;
+  const isTitle = variant === "title";
+  const glowFilter = isGold
+    ? "drop-shadow(0 0 14px rgba(255, 215, 0, 0.38)) drop-shadow(0 7px 12px rgba(0, 0, 0, 0.52))"
+    : isTitle
+      ? "drop-shadow(0 4px 7px rgba(0, 0, 0, 0.34))"
+      : "drop-shadow(0 7px 12px rgba(0, 0, 0, 0.50))";
+
+  const strokeColor = "#070A10";
+  const fontFamily = variant === "arabic" ? ARABIC_FONT_STACK : FONT_STACK;
+  const sheenPos = `${Math.round(sheenPhase * 220 - 60)}%`;
+
+  return (
+    <span
+      style={{
+        position: "relative",
+        display: "inline-block",
+        transformStyle: "preserve-3d",
+        transform: `translateZ(${popZ}px) scale(${scale})`,
+        fontFamily,
+        fontSize,
+        fontWeight: variant === "arabic" ? 700 : 900,
+        letterSpacing: variant === "arabic" ? 0 : letterSpacing,
+        lineHeight: variant === "arabic" ? 1.35 : 1.12,
+        whiteSpace: "pre",
+        filter: glowFilter,
+      }}
+    >
+      {/* Back-to-front 3D Z-extrusion slices */}
+      {depths.map((d) => {
+        const dy = d * 0.96;
+        const dx = d * 0.24;
+        const tz = -d * 1.45;
+        return (
+          <span
+            key={d}
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              inset: 0,
+              color: getSideColor(d, maxD),
+              WebkitTextStroke: `${isTitle ? 5.5 : 6.5}px ${strokeColor}`,
+              transform: `translate3d(${dx}px, ${dy}px, ${tz}px)`,
+              userSelect: "none",
+            }}
+          >
+            {text}
+          </span>
+        );
+      })}
+
+      {/* Sculpted Metallic Front Face */}
+      <span
+        style={{
+          position: "relative",
+          display: "inline-block",
+          backgroundImage: faceGradient,
+          WebkitBackgroundClip: "text",
+          backgroundClip: "text",
+          color: "transparent",
+          WebkitTextStroke: `1.2px ${isGold ? "rgba(255, 248, 200, 0.45)" : "rgba(255, 255, 255, 0.35)"}`,
+          transform: "translateZ(0.5px)",
+        }}
+      >
+        {text}
+      </span>
+
+      {/* Animated Blender Specular Light Sheen Sweep */}
+      <span
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          inset: 0,
+          backgroundImage: `linear-gradient(112deg, transparent ${sheenPos}, rgba(255,255,255,0.68) calc(${sheenPos} + 10%), transparent calc(${sheenPos} + 22%))`,
+          WebkitBackgroundClip: "text",
+          backgroundClip: "text",
+          color: "transparent",
+          transform: "translateZ(1.2px)",
+          pointerEvents: "none",
+          opacity: isGold ? 0.82 : 0.48,
+        }}
+      >
+        {text}
+      </span>
+    </span>
+  );
+};
+
+/**
+ * Native Remotion Blender-Grade 3D Extruded Title & Frame-Accurate 3D Subtitles.
+ * Positioned strictly inside TikTok 9:16 Safe Zones so nothing clips behind the Search bar,
+ * right engagement rail, or bottom caption area.
+ */
+export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
+  text3d,
+  fallbackTitle,
+  palette,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const tSec = frame / fps;
+
+  const titleLines =
+    text3d?.titleLines && text3d.titleLines.length > 0
+      ? text3d.titleLines
+      : fallbackTitle
+        ? [fallbackTitle.toUpperCase()]
+        : [];
+
+  const citationBadge = text3d?.citationBadge;
+  const quranIntro = text3d?.quranIntro;
+  const cues = text3d?.cues || [];
+
+  // 1. 3D Top Title spring entrance + subtle cinematic 3D floating camera sway
+  const titleEnter = spring({
+    frame,
+    fps,
+    config: { damping: 14, stiffness: 115, mass: 0.9 },
+  });
+  const titleRotateX = interpolate(titleEnter, [0, 1], [-42, 9], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  }) + Math.cos(tSec * 0.65) * 1.8;
+  const titleRotateY = Math.sin(tSec * 0.85) * 3.8;
+  const titleTranslateZ = interpolate(titleEnter, [0, 1], [-90, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const titleScale = interpolate(titleEnter, [0, 1], [0.84, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const titleSheen = (tSec * 0.32) % 1.6;
+
+  // Dynamic font size so 2-line titles always fit safely inside 780px width
+  const longestTitleChars = Math.max(1, ...titleLines.map((l) => l.length));
+  const titleFontSize =
+    longestTitleChars > 24 ? 44 : longestTitleChars > 19 ? 49 : longestTitleChars > 14 ? 54 : 58;
+
+  // 2. Active Subtitle Cue at current timestamp
+  let activeCue: Subtitle3DCue | null = null;
+  for (let i = 0; i < cues.length; i++) {
+    if (tSec >= cues[i].startSec && tSec <= cues[i].endSec) {
+      activeCue = cues[i];
+      break;
+    }
+  }
+
+  const cueLocalFrame = activeCue ? Math.max(0, Math.round((tSec - activeCue.startSec) * fps)) : 0;
+  const cueEnter = spring({
+    frame: cueLocalFrame,
+    fps,
+    config: { damping: 14, stiffness: 165, mass: 0.72 },
+  });
+  const cueRotateX = interpolate(cueEnter, [0, 1], [-28, 10], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const cueTranslateY = interpolate(cueEnter, [0, 1], [26, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const cueTranslateZ = interpolate(cueEnter, [0, 1], [-55, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
+  // 3. Optional Quran Intro Arabic 3D display
+  const showQuranIntro =
+    Boolean(quranIntro?.arabicText) &&
+    tSec >= (quranIntro?.startSec ?? 0) &&
+    tSec <= (quranIntro?.endSec ?? 0);
+
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
+      {/* TOP ZONE: CLEAN BLENDER 3D EXTRUDED TITLE (no top pill clutter) */}
+      {titleLines.length > 0 && (
+        <div
+          style={{
+            position: "absolute",
+            top: 236,
+            left: 56,
+            right: 96,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            perspective: "1100px",
+            perspectiveOrigin: "50% 45%",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 4,
+              transformStyle: "preserve-3d",
+              opacity: titleEnter,
+              transform: `translateZ(${titleTranslateZ}px) rotateX(${titleRotateX}deg) rotateY(${titleRotateY}deg) scale(${titleScale})`,
+            }}
+          >
+            {titleLines.map((line, idx) => (
+              <Extruded3DTextMesh
+                key={`title-line-${idx}`}
+                text={line}
+                fontSize={titleFontSize}
+                variant="title"
+                depths={EXTRUDE_DEPTHS_TITLE}
+                sheenPhase={(titleSheen + idx * 0.14) % 1.6}
+                letterSpacing={1.8}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          BOTTOM SAFE ZONE: BLENDER 3D EXTRUDED WORD-SYNCED SUBTITLES
+          Cleanly below @ORHAN.ISLAM (y=1268) & above TikTok caption (y>1580)
+      ============================================================ */}
+      {showQuranIntro && quranIntro ? (
+        <div
+          style={{
+            position: "absolute",
+            top: 1360,
+            left: 60,
+            right: 100,
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            perspective: "950px",
+          }}
+        >
+          <div
+            style={{
+              textAlign: "center",
+              direction: "rtl",
+              transformStyle: "preserve-3d",
+              transform: `rotateX(8deg) rotateY(${Math.sin(tSec * 0.9) * 3}deg)`,
+            }}
+          >
+            <Extruded3DTextMesh
+              text={quranIntro.arabicText}
+              fontSize={68}
+              variant="arabic"
+              depths={EXTRUDE_DEPTHS_SUB}
+              sheenPhase={(tSec * 0.45) % 1.4}
+            />
+          </div>
+        </div>
+      ) : activeCue ? (
+        <div
+          style={{
+            position: "absolute",
+            top: 1365,
+            left: 56,
+            right: 96,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            perspective: "950px",
+            perspectiveOrigin: "50% 50%",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              gap: 10,
+              transformStyle: "preserve-3d",
+              opacity: Math.min(1, cueEnter * 1.15),
+              transform: `translateY(${cueTranslateY}px) translateZ(${cueTranslateZ}px) rotateX(${cueRotateX}deg) rotateY(${Math.sin(tSec * 1.1) * 2.4}deg)`,
+            }}
+          >
+            {(() => {
+              let wordCursor = 0;
+              const subFs = activeCue.fontSize || 66;
+              return activeCue.lines.map((lineStr, lineIdx) => {
+                const tokens = lineStr.split(/\s+/).filter(Boolean);
+                return (
+                  <div
+                    key={`sub-line-${lineIdx}`}
+                    style={{
+                      display: "flex",
+                      flexWrap: "nowrap",
+                      justifyContent: "center",
+                      alignItems: "baseline",
+                      gap: 26,
+                      transformStyle: "preserve-3d",
+                    }}
+                  >
+                    {tokens.map((tok, tokIdx) => {
+                      const wMeta = activeCue.words[wordCursor];
+                      wordCursor++;
+                      const isActive =
+                        wMeta != null
+                          ? tSec >= wMeta.startSec && tSec <= wMeta.endSec
+                          : activeCue.words.length <= 1;
+                      const wordLocalF =
+                        isActive && wMeta
+                          ? Math.max(0, Math.round((tSec - wMeta.startSec) * fps))
+                          : 0;
+                      const popSpring = isActive
+                        ? spring({
+                            frame: wordLocalF,
+                            fps,
+                            config: { damping: 12, stiffness: 210, mass: 0.6 },
+                          })
+                        : 0;
+
+                      const variant = wMeta?.isTitleWord
+                        ? "white"
+                        : isActive
+                          ? "gold"
+                          : wMeta?.isSacred
+                            ? "sacred"
+                            : "white";
+
+                      return (
+                        <Extruded3DTextMesh
+                          key={`w-${lineIdx}-${tokIdx}`}
+                          text={tok}
+                          fontSize={subFs}
+                          variant={variant}
+                          depths={EXTRUDE_DEPTHS_SUB}
+                          sheenPhase={(tSec * 0.7 + tokIdx * 0.15) % 1.4}
+                          letterSpacing={1.4}
+                          popZ={isActive ? interpolate(popSpring, [0, 1], [0, 20], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0}
+                          scale={isActive ? interpolate(popSpring, [0, 1], [1.0, 1.09], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1}
+                        />
+                      );
+                    })}
+                  </div>
+                );
+              });
+            })()}
+          </div>
+        </div>
+      ) : null}
+    </AbsoluteFill>
+  );
+};

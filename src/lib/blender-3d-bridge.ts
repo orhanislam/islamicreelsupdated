@@ -1,0 +1,578 @@
+import type { MotionStoryboardPlan } from "./motion-graphics-director";
+import type { Structured3DTextTrack } from "./remotion-edl-director";
+import {
+  pickBlender3DStorySceneForText,
+  type Blender3DStorySceneId,
+} from "./meshy-3d-catalog";
+import { getAvailableMeshyGlbMapDirect } from "./meshy-3d.functions";
+import { getPolyHavenPackForBlenderDirect } from "./polyhaven-cc0.functions";
+
+export interface BlenderCropRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  empty?: boolean;
+  cellCenterY?: number;
+  offsetY?: number;
+  baselineRelY?: number;
+  renderedSize?: number;
+}
+
+export interface Blender3DManifestOut {
+  engine: string;
+  paletteId: string;
+  title: {
+    file: string;
+    width: number;
+    height: number;
+    crop: BlenderCropRect;
+  } | null;
+  headlinesAtlas: {
+    file: string;
+    width: number;
+    height: number;
+    crops: Record<string, BlenderCropRect>;
+  } | null;
+  wordAtlases: Array<{
+    file: string;
+    width: number;
+    height: number;
+    crops: Record<string, BlenderCropRect>;
+  }>;
+  worlds: Record<string, { file: string; width: number; height: number }>;
+  timingsSec: Record<string, number>;
+}
+
+export interface Blender3DAssetBundle {
+  outputDir: string;
+  manifest: Blender3DManifestOut;
+  /** Optional multi-frame animated Cycles 3D story clips per scene index (Meshy + Blender 4.2 Cycles) */
+  animatedStoryScenes?: Record<
+    number,
+    {
+      storyScene: Blender3DStorySceneId;
+      frameFiles: string[];
+    }
+  >;
+  meshyAssetsUsed?: string[];
+  cleanup: () => Promise<void>;
+}
+
+export async function checkBlender4AvailabilityDirect(): Promise<{
+  installed: boolean;
+  binaryPath: string | null;
+  versionLine: string;
+}> {
+  const bin = await resolveBlenderBinary();
+  if (!bin) {
+    return { installed: false, binaryPath: null, versionLine: "" };
+  }
+  try {
+    const { execFile } = await import("child_process");
+    const util = await import("util");
+    const execFileAsync = util.promisify(execFile);
+    const { stdout } = await execFileAsync(bin, ["--version"], { timeout: 8000 });
+    return {
+      installed: true,
+      binaryPath: bin,
+      versionLine: String(stdout || "").split(/\r?\n/)[0]?.trim() || "Blender 4.x",
+    };
+  } catch {
+    return { installed: true, binaryPath: bin, versionLine: "Blender 4.x" };
+  }
+}
+
+const WORLD_ID_CYCLE = [
+  "mosque_courtyard_3d",
+  "mountain_valley_3d",
+  "desert_dunes_3d",
+  "olive_archway_3d",
+  "starlit_pillars_3d",
+] as const;
+
+export function mapSceneWorldToBlenderWorldId(worldId: string | undefined, sceneIdx: number): string {
+  if (worldId === "mosque_courtyard_night" || worldId === "mosque_courtyard_3d") return "mosque_courtyard_3d";
+  if (worldId === "mountain_river_valley" || worldId === "mountain_valley_3d") return "mountain_valley_3d";
+  if (worldId === "desert_dunes_horizon" || worldId === "desert_dunes_3d") return "desert_dunes_3d";
+  if (worldId === "olive_grove_breeze" || worldId === "olive_archway_3d") return "olive_archway_3d";
+  if (worldId === "starlit_archway_journey" || worldId === "starlit_pillars_3d") return "starlit_pillars_3d";
+  return WORLD_ID_CYCLE[sceneIdx % WORLD_ID_CYCLE.length];
+}
+
+async function resolveBlenderBinary(): Promise<string | null> {
+  const fs = (await import("fs")).promises;
+  const { execFile } = await import("child_process");
+  const util = await import("util");
+  const execFileAsync = util.promisify(execFile);
+
+  const candidates = [
+    process.env.BLENDER_PATH,
+    "/usr/local/bin/blender",
+    "/opt/blender/blender",
+    "/usr/bin/blender",
+    "blender",
+  ].filter((c): c is string => Boolean(c && c.trim()));
+
+  for (const bin of candidates) {
+    try {
+      if (bin.startsWith("/") || /^[A-Za-z]:[\\/]/.test(bin)) {
+        const ok = await fs.access(bin).then(() => true).catch(() => false);
+        if (!ok) continue;
+      }
+      const { stdout } = await execFileAsync(bin, ["--version"], { timeout: 8000 });
+      if (stdout && /Blender\s+[34]\./i.test(stdout)) {
+        return bin;
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
+}
+
+/**
+ * Invokes real headless Blender 4.2 LTS Cycles (`scripts/blender_3d_studio.py`) to render:
+ * - High-end 3D Islamic architectural worlds (PBR + OIDN + Fog Glow Bloom)
+ * - Real 3D extruded & beveled Top Title (with clean subtle shadow)
+ * - Real 3D extruded & beveled Scene Headlines Atlas
+ * - Real 3D extruded & beveled Word-Synced Subtitle Atlases (Pearl White + 24K Gold + Sacred)
+ *
+ * Returns null gracefully if Blender is not installed in the current environment.
+ */
+export async function renderBlender3DAssetsForVideo(params: {
+  plan: MotionStoryboardPlan;
+  text3d?: Structured3DTextTrack;
+  shouldAbort?: () => boolean;
+  onSpawnProcess?: (proc: any) => void;
+  onProgress?: (percent0to100: number) => void;
+  timeoutMs?: number;
+}): Promise<Blender3DAssetBundle | null> {
+  if (!import.meta.env?.SSR && typeof process === "undefined") {
+    return null;
+  }
+
+  const mode = (process.env.BLENDER_3D_MODE || "auto").toLowerCase();
+  if (mode === "off" || mode === "disabled" || mode === "false") {
+    return null;
+  }
+
+  const path = await import("path");
+  const fs = (await import("fs")).promises;
+  const os = await import("os");
+  const { spawn } = await import("child_process");
+
+  const scriptPath = path.resolve(process.cwd(), "scripts", "blender_3d_studio.py");
+  const hasScript = await fs.access(scriptPath).then(() => true).catch(() => false);
+  if (!hasScript) {
+    console.warn("[blender-3d] scripts/blender_3d_studio.py not found; skipping Blender 3D pass.");
+    return null;
+  }
+
+  const blenderBin = await resolveBlenderBinary();
+  if (!blenderBin) {
+    console.warn("[blender-3d] Blender binary not installed on host; falling back to Canvas 3D renderer.");
+    return null;
+  }
+
+  // Locate overlap-free Cyrillic 3D font (generated via fontTools.removeOverlaps)
+  const fontCandidates = [
+    path.resolve(process.cwd(), "public", "fonts", "Montserrat-ExtraBold-3D.ttf"),
+    path.resolve(process.cwd(), ".output", "public", "fonts", "Montserrat-ExtraBold-3D.ttf"),
+    path.resolve(process.cwd(), "public", "fonts", "Montserrat-ExtraBold.ttf"),
+    path.resolve(process.cwd(), ".output", "public", "fonts", "Montserrat-ExtraBold.ttf"),
+  ];
+  let fontPath = "";
+  for (const fp of fontCandidates) {
+    if (await fs.access(fp).then(() => true).catch(() => false)) {
+      fontPath = fp;
+      break;
+    }
+  }
+  if (!fontPath) {
+    console.warn("[blender-3d] Montserrat 3D font file not found; falling back to Canvas 3D renderer.");
+    return null;
+  }
+
+  const outDir = await fs.mkdtemp(path.join(os.tmpdir(), "blender3d_"));
+  const cleanup = async () => {
+    await fs.rm(outDir, { recursive: true, force: true }).catch(() => {});
+  };
+
+  try {
+    // 1. Collect unique subtitle words (with sacred flag) across all cues
+    const wordMap = new Map<string, { text: string; isSacred: boolean }>();
+    if (params.text3d?.cues) {
+      for (const cue of params.text3d.cues) {
+        let cursor = 0;
+        for (const lineStr of cue.lines || []) {
+          const tokens = lineStr.split(/\s+/).filter(Boolean);
+          for (const tok of tokens) {
+            const meta = cue.words?.[cursor];
+            cursor++;
+            const existing = wordMap.get(tok);
+            const isSacred = Boolean(meta?.isSacred) || Boolean(existing?.isSacred);
+            wordMap.set(tok, { text: tok, isSacred });
+          }
+        }
+      }
+    }
+
+    // 2. Collect headlines per scene
+    const headlines = (params.plan.scenes || []).map((sc, idx) => ({
+      sceneIndex: sc.index ?? idx,
+      headlineTop: sc.headlineTop || "",
+      headlineAccent: sc.headlineAccent || "",
+    }));
+
+    // 3. Collect distinct 3D worlds (cap at 3 unique Cycles worlds per video on 1-vCPU VPS for ~2 min total speed!)
+    const maxWorlds = Number(process.env.BLENDER_MAX_WORLDS || 3);
+    const chosenWorlds: string[] = [];
+    for (let i = 0; i < (params.plan.scenes || []).length; i++) {
+      const sc = params.plan.scenes[i];
+      const wId = mapSceneWorldToBlenderWorldId(sc.customBlueprint?.world, i);
+      if (!chosenWorlds.includes(wId) && chosenWorlds.length < Math.max(1, maxWorlds)) {
+        chosenWorlds.push(wId);
+      }
+    }
+    if (chosenWorlds.length === 0) {
+      chosenWorlds.push("mosque_courtyard_3d");
+    }
+
+    const worldCacheDir = path.join(os.homedir(), ".islamicreels_jobs", "blender3d_world_cache", "v1");
+
+    const manifestIn = {
+      outputDir: outDir,
+      worldCacheDir,
+      fontPath,
+      paletteId: params.plan.paletteId || "midnight_sapphire",
+      titleLines: params.text3d?.titleLines || [],
+      headlines,
+      words: Array.from(wordMap.values()),
+      worlds: chosenWorlds,
+      worldResX: Number(process.env.BLENDER_WORLD_WIDTH || 576),
+      worldResY: Number(process.env.BLENDER_WORLD_HEIGHT || 1024),
+      worldSamples: Number(process.env.BLENDER_WORLD_SAMPLES || 6),
+    };
+
+    const manifestPath = path.join(outDir, "manifest_in.json");
+    await fs.writeFile(manifestPath, JSON.stringify(manifestIn, null, 2), "utf-8");
+
+    console.log(
+      `[blender-3d] Launching Blender 4.2 Cycles Studio (${chosenWorlds.length} 3D worlds, ${manifestIn.words.length} unique 3D subtitle words, ${headlines.length} 3D headlines, palette=${manifestIn.paletteId})...`,
+    );
+
+    const timeoutMs = params.timeoutMs ?? 10 * 60 * 1000;
+
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(
+        blenderBin,
+        ["--background", "--factory-startup", "--python-exit-code", "1", "--python", scriptPath, "--", manifestPath],
+        {
+          stdio: ["ignore", "pipe", "pipe"],
+          env: { ...process.env },
+        },
+      );
+
+      params.onSpawnProcess?.(child);
+
+      let stderrTail = "";
+      let stdoutTail = "";
+
+      const handleChunk = (text: string) => {
+        for (const rawLine of text.split(/\r?\n/)) {
+          const line = rawLine.trim();
+          if (!line) continue;
+          if (line.startsWith("BLENDER_PROGRESS:")) {
+            const parts = line.split(":");
+            const pct = Number(parts[1]);
+            const lbl = parts.slice(2).join(":");
+            if (Number.isFinite(pct)) {
+              params.onProgress?.(Math.max(0, Math.min(100, pct)));
+            }
+            console.log(`[blender-3d] ${pct}% — ${lbl}`);
+          } else if (line.startsWith("BLENDER_STUDIO_OK")) {
+            console.log(`[blender-3d] ${line}`);
+          }
+        }
+      };
+
+      child.stdout?.on("data", (chunk: Buffer) => {
+        const s = chunk.toString("utf-8");
+        stdoutTail = (stdoutTail + s).slice(-2000);
+        handleChunk(s);
+      });
+
+      child.stderr?.on("data", (chunk: Buffer) => {
+        stderrTail = (stderrTail + chunk.toString("utf-8")).slice(-2000);
+      });
+
+      const abortPoll = setInterval(() => {
+        if (params.shouldAbort?.()) {
+          clearInterval(abortPoll);
+          clearTimeout(timer);
+          try {
+            child.kill("SIGKILL");
+          } catch {}
+          reject(new Error("RENDER_ABORTED_BY_USER"));
+        }
+      }, 600);
+
+      const timer = setTimeout(() => {
+        clearInterval(abortPoll);
+        try {
+          child.kill("SIGKILL");
+        } catch {}
+        reject(new Error(`Blender 3D Studio timed out after ${Math.round(timeoutMs / 1000)}s`));
+      }, timeoutMs);
+
+      child.on("error", (err) => {
+        clearInterval(abortPoll);
+        clearTimeout(timer);
+        reject(err);
+      });
+
+      child.on("close", (code) => {
+        clearInterval(abortPoll);
+        clearTimeout(timer);
+        if (params.shouldAbort?.()) {
+          reject(new Error("RENDER_ABORTED_BY_USER"));
+        } else if (code === 0) {
+          resolve();
+        } else {
+          reject(new Error(`Blender exited with code ${code}: ${stderrTail || stdoutTail}`));
+        }
+      });
+    });
+
+    const outJsonPath = path.join(outDir, "manifest_out.json");
+    const manifestOut: Blender3DManifestOut = JSON.parse(await fs.readFile(outJsonPath, "utf-8"));
+    return {
+      outputDir: outDir,
+      manifest: manifestOut,
+      cleanup,
+    };
+  } catch (err: any) {
+    await cleanup();
+    if (String(err?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+      throw err;
+    }
+    console.warn("[blender-3d] Blender 3D Studio error (falling back cleanly to Canvas 3D):", err);
+    return null;
+  }
+}
+
+/**
+ * Invokes the TRUE ANIMATED Meshy + Blender 4.2 LTS Cycles Story Engine (`scripts/blender_3d_story_animator.py`)
+ * alongside the 3D Typography pass (`scripts/blender_3d_studio.py`), automatically loading all cached
+ * Meshy `.glb` PBR 3D models from `~/.islamicreels_jobs/meshy_3d_assets/` and rendering real multi-frame
+ * animated 3D story sequences per spoken beat!
+ */
+export async function renderMeshyBlender3DStoryBundle(params: {
+  plan: MotionStoryboardPlan;
+  text3d?: Structured3DTextTrack;
+  titleText?: string;
+  shouldAbort?: () => boolean;
+  onSpawnProcess?: (proc: any) => void;
+  onProgress?: (percent0to100: number) => void;
+  timeoutMs?: number;
+}): Promise<Blender3DAssetBundle | null> {
+  if (!import.meta.env?.SSR && typeof process === "undefined") {
+    return null;
+  }
+
+  const blenderBin = await resolveBlenderBinary();
+  if (!blenderBin) {
+    console.warn("[meshy-blender-3d] Blender 4.2 binary not installed locally; falling back cleanly.");
+    return null;
+  }
+
+  const path = await import("path");
+  const fs = (await import("fs")).promises;
+  const os = await import("os");
+  const { spawn } = await import("child_process");
+
+  const storyScriptPath = path.resolve(process.cwd(), "scripts", "blender_3d_story_animator.py");
+  const hasStoryScript = await fs.access(storyScriptPath).then(() => true).catch(() => false);
+  if (!hasStoryScript) {
+    console.warn("[meshy-blender-3d] scripts/blender_3d_story_animator.py missing; falling back.");
+    return null;
+  }
+
+  // 1. Render 3D Typography (Title + Headlines + Word-Synced 3D Subtitle Atlases) via existing Blender 3D Studio
+  const baseBundle = await renderBlender3DAssetsForVideo({
+    plan: params.plan,
+    text3d: params.text3d,
+    shouldAbort: params.shouldAbort,
+    onSpawnProcess: params.onSpawnProcess,
+    onProgress: (p) => params.onProgress?.(Math.round(p * 0.35)),
+    timeoutMs: params.timeoutMs,
+  });
+
+  const storyOutDir = await fs.mkdtemp(path.join(os.tmpdir(), "meshy_blender3d_story_"));
+  const cleanupAll = async () => {
+    await fs.rm(storyOutDir, { recursive: true, force: true }).catch(() => {});
+    if (baseBundle) await baseBundle.cleanup().catch(() => {});
+  };
+
+  try {
+    // 2. Gather FREE Poly Haven CC0 pack (real HDRI sky + 2K PBR textures + Halal 3D GLTF models)
+    //    AND all local uploaded / Meshy .glb 3D PBR assets (custom .glb takes priority per slot!)
+    const paletteId = params.plan.paletteId || "midnight_sapphire";
+    const [meshyAssets, polyhavenPack] = await Promise.all([
+      getAvailableMeshyGlbMapDirect(),
+      getPolyHavenPackForBlenderDirect(paletteId, {
+        autoDownloadIfMissing: process.env.POLYHAVEN_AUTO_DOWNLOAD !== "false",
+        timeoutMs: 30000,
+      }).catch(() => ({ hdriPath: null, hdriId: null, textures: {}, models: {} })),
+    ]);
+
+    const combined3DModels: Record<string, string> = {
+      ...(polyhavenPack.models || {}),
+      ...meshyAssets,
+    };
+
+    // 3. Map every storyboard beat to its exact 3D animated Cycles story scene (non-repeating!)
+    let prevStory: Blender3DStorySceneId | undefined;
+    const storyScenesPayload = (params.plan.scenes || []).map((sc, idx) => {
+      const picked = pickBlender3DStorySceneForText(
+        `${sc.spokenText || ""} ${sc.actionSummaryBg || ""}`,
+        params.titleText || "",
+        idx,
+        prevStory,
+      );
+      prevStory = picked.storyScene;
+      return {
+        index: sc.index ?? idx,
+        storyScene: picked.storyScene,
+      };
+    });
+
+    const manifestIn = {
+      outputDir: storyOutDir,
+      paletteId,
+      meshyAssets: combined3DModels,
+      polyhaven: {
+        hdriPath: polyhavenPack.hdriPath,
+        hdriId: polyhavenPack.hdriId,
+        textures: polyhavenPack.textures,
+      },
+      scenes: storyScenesPayload,
+      resX: Number(process.env.BLENDER_STORY_WIDTH || 540),
+      resY: Number(process.env.BLENDER_STORY_HEIGHT || 960),
+      samples: Number(process.env.BLENDER_STORY_SAMPLES || 6),
+      framesPerScene: Number(process.env.BLENDER_STORY_FRAMES || 14),
+    };
+    const manifestPath = path.join(storyOutDir, "story_manifest_in.json");
+    await fs.writeFile(manifestPath, JSON.stringify(manifestIn, null, 2), "utf-8");
+
+    console.log(
+      `[meshy-blender-3d] Animating ${storyScenesPayload.length} true 3D Cycles story scenes (${manifestIn.framesPerScene} keyframes/scene, ${Object.keys(combined3DModels).length} 3D GLTF/GLB models, ${Object.keys(polyhavenPack.textures || {}).length} Poly Haven 2K PBR sets, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
+    );
+
+    const timeoutMs = params.timeoutMs ?? 15 * 60 * 1000;
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(
+        blenderBin,
+        ["--background", "--factory-startup", "--python-exit-code", "1", "--python", storyScriptPath, "--", manifestPath],
+        { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } },
+      );
+      params.onSpawnProcess?.(child);
+      let stderrTail = "";
+      let stdoutTail = "";
+
+      child.stdout?.on("data", (chunk: Buffer) => {
+        const s = chunk.toString("utf-8");
+        stdoutTail = (stdoutTail + s).slice(-2000);
+        for (const rawLine of s.split(/\r?\n/)) {
+          const line = rawLine.trim();
+          if (line.startsWith("BLENDER_STORY_PROGRESS:")) {
+            const parts = line.split(":");
+            const pct = Number(parts[1]);
+            if (Number.isFinite(pct)) {
+              params.onProgress?.(Math.min(100, 35 + Math.round(pct * 0.65)));
+            }
+            console.log(`[meshy-blender-3d] ${pct}% — ${parts.slice(2).join(":")}`);
+          } else if (line.startsWith("BLENDER_STORY_OK")) {
+            console.log(`[meshy-blender-3d] ${line}`);
+          }
+        }
+      });
+      child.stderr?.on("data", (chunk: Buffer) => {
+        stderrTail = (stderrTail + chunk.toString("utf-8")).slice(-2000);
+      });
+
+      const abortPoll = setInterval(() => {
+        if (params.shouldAbort?.()) {
+          clearInterval(abortPoll);
+          clearTimeout(timer);
+          try {
+            child.kill("SIGKILL");
+          } catch {}
+          reject(new Error("RENDER_ABORTED_BY_USER"));
+        }
+      }, 600);
+
+      const timer = setTimeout(() => {
+        clearInterval(abortPoll);
+        try {
+          child.kill("SIGKILL");
+        } catch {}
+        reject(new Error(`Meshy+Blender 3D Animator timed out after ${Math.round(timeoutMs / 1000)}s`));
+      }, timeoutMs);
+
+      child.on("error", (err) => {
+        clearInterval(abortPoll);
+        clearTimeout(timer);
+        reject(err);
+      });
+      child.on("close", (code) => {
+        clearInterval(abortPoll);
+        clearTimeout(timer);
+        if (params.shouldAbort?.()) reject(new Error("RENDER_ABORTED_BY_USER"));
+        else if (code === 0) resolve();
+        else reject(new Error(`Blender Story Animator exited with code ${code}: ${stderrTail || stdoutTail}`));
+      });
+    });
+
+    const outMeta = JSON.parse(await fs.readFile(path.join(storyOutDir, "story_manifest_out.json"), "utf-8"));
+    const animatedStoryScenes: Record<number, { storyScene: Blender3DStorySceneId; frameFiles: string[] }> = {};
+    for (const sc of outMeta.scenes || []) {
+      const entries = (await fs.readdir(sc.framesDir))
+        .filter((f) => f.toLowerCase().endsWith(".png"))
+        .sort()
+        .map((f) => path.join(sc.framesDir, f));
+      if (entries.length > 0) {
+        animatedStoryScenes[Number(sc.index)] = {
+          storyScene: sc.storyScene,
+          frameFiles: entries,
+        };
+      }
+    }
+
+    const fallbackManifest: Blender3DManifestOut = baseBundle?.manifest || {
+      engine: "meshy_blender_4_cycles_animated",
+      paletteId: params.plan.paletteId || "midnight_sapphire",
+      title: null,
+      headlinesAtlas: null,
+      wordAtlases: [],
+      worlds: {},
+      timingsSec: {},
+    };
+
+    return {
+      outputDir: baseBundle?.outputDir || storyOutDir,
+      manifest: fallbackManifest,
+      animatedStoryScenes,
+      meshyAssetsUsed: outMeta.meshyAssetsUsed || Object.keys(meshyAssets),
+      cleanup: cleanupAll,
+    };
+  } catch (err: any) {
+    await cleanupAll();
+    if (String(err?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+      throw err;
+    }
+    console.warn("[meshy-blender-3d] Animated story pass failed (falling back cleanly):", err);
+    return null;
+  }
+}

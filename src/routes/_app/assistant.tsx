@@ -1,15 +1,16 @@
 import { CarouselRendererButton } from "@/components/CarouselRendererButton";
 import { SalafiWorkersTeam } from "@/components/SalafiWorkersTeam";
 import { VirtualStudioOffice } from "@/components/VirtualStudioOffice";
+import { SalafiProGrowthProgram } from "@/components/SalafiProGrowthProgram";
 import React, { useState, useEffect, useRef } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Bot, Send, Loader2, Sparkles, Download, CheckCircle2, Video, Pencil, Brain, Trash2, Plus, Copy, Image as ImageIcon, BookOpen, ScrollText, ShieldCheck, History, X, Clock, Users, Building2 } from "lucide-react";
+import { Bot, Send, Loader2, Sparkles, Download, CheckCircle2, Video, Pencil, Brain, Trash2, Plus, Copy, Image as ImageIcon, BookOpen, ScrollText, ShieldCheck, History, X, Clock, Users, Building2, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { copyToClipboardFallback } from "@/lib/utils";
 import { toast } from "sonner";
-import { chatWithAssistant, suggestViralProposal, suggestExplainedVideoProposal, refineExplainedScriptSection, suggestAlternativeProposal, suggestBatchViralProposals, confirmAndGenerateVideo, startBatchViralSeries, startBatchViralHadithSeries, getAssistantHistory, saveAssistantHistory, clearAssistantHistory, startBackgroundPlanGeneration, startBackgroundBatchGeneration, checkActiveBackgroundTasks, cleanProposalTitle, extractTopic, detectActionOrDuaLabel, cleanScriptPrefixes, stripScholarAttribution, runFull100PercentAuditEngine, auditCustomText100Percent, type VideoProposal, type ExplainedVideoScript, type ManagerAction, type CustomTextAuditResult } from "@/lib/assistant.functions";
+import { chatWithAssistant, suggestViralProposal, suggestExplainedVideoProposal, startBackgroundExplainedProposal, refineExplainedScriptSection, suggestAlternativeProposal, suggestBatchViralProposals, confirmAndGenerateVideo, startBatchViralSeries, startBatchViralHadithSeries, getAssistantHistory, saveAssistantHistory, clearAssistantHistory, startBackgroundPlanGeneration, startBackgroundBatchGeneration, checkActiveBackgroundTasks, cleanProposalTitle, extractTopic, detectActionOrDuaLabel, cleanScriptPrefixes, stripScholarAttribution, runFull100PercentAuditEngine, auditCustomText100Percent, type VideoProposal, type ExplainedVideoScript, type ManagerAction, type CustomTextAuditResult } from "@/lib/assistant.functions";
 import { getAiMemory, updateAiMemory, type AiMemory } from "@/lib/memory.functions";
 import { getOneMonthCooldownSummary, recordRejectedProposalToHistory } from "@/lib/generation-history.functions";
 import { generateViralThumbnail, getServerJobThumbnail } from "@/lib/thumbnail.functions";
@@ -85,8 +86,14 @@ export const EXPLAINED_VIDEO_THEME_PILLS = [
 function AssistantPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
-  const [viewMode, setViewMode] = useState<"office" | "team" | "chat">(
-    search?.tab === "chat" ? "chat" : search?.tab === "team" ? "team" : "office"
+  const [viewMode, setViewMode] = useState<"office" | "team" | "chat" | "program">(
+    search?.tab === "chat"
+      ? "chat"
+      : search?.tab === "team"
+      ? "team"
+      : search?.tab === "program"
+      ? "program"
+      : "office"
   );
 
   useEffect(() => {
@@ -94,6 +101,8 @@ function AssistantPage() {
       setViewMode("chat");
     } else if (search?.tab === "team") {
       setViewMode("team");
+    } else if (search?.tab === "program") {
+      setViewMode("program");
     } else if (search?.tab === "office") {
       setViewMode("office");
     }
@@ -107,6 +116,9 @@ function AssistantPage() {
   const [explainedCount, setExplainedCount] = useState<number>(1);
   const [explainedTopic, setExplainedTopic] = useState<string>("");
   const [explainedSourcePref, setExplainedSourcePref] = useState<"auto" | "quran" | "hadith">("auto");
+  const [explainedVisualMode, setExplainedVisualMode] = useState<"meshy_blender_3d" | "tanzil_vector" | "pexels_broll">(
+    "meshy_blender_3d",
+  );
   const [editingScriptMsgIdx, setEditingScriptMsgIdx] = useState<number | null>(null);
   const [refiningScriptTarget, setRefiningScriptTarget] = useState<{
     msgIdx: number;
@@ -160,14 +172,24 @@ function AssistantPage() {
   const [newInstruction, setNewInstruction] = useState("");
   const [messages, setMessages] = useState<ChatMsg[]>(DEFAULT_MESSAGES);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatContainerRef = useRef<HTMLDivElement>(null);
+  const prevMsgCountRef = useRef<number>(DEFAULT_MESSAGES.length);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Scroll ONLY the internal chat box, never the outer browser window,
+    // so top controls like "Видео с обяснение" stay visible and clickable!
+    const el = chatContainerRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    }
   };
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, loading]);
+    if (messages.length > prevMsgCountRef.current || loading) {
+      scrollToBottom();
+    }
+    prevMsgCountRef.current = messages.length;
+  }, [messages.length, loading]);
   const [generatingThumbTitle, setGeneratingThumbTitle] = useState<string | null>(null);
   const [activeTasks, setActiveTasks] = useState<any[]>([]);
   const [cooldownSummary, setCooldownSummary] = useState<{
@@ -428,7 +450,7 @@ function AssistantPage() {
     };
     fetchHistory();
 
-    const interval = setInterval(async () => {
+    const syncFromServer = async () => {
       try {
         const checkRes = await checkActiveBackgroundTasks();
         if (checkRes.activeTasks) {
@@ -438,7 +460,8 @@ function AssistantPage() {
         if (Array.isArray(serverMsgs) && serverMsgs.length > 0) {
           setMessages((prev) => {
             const hasRunningServerTasks = Array.isArray(checkRes.activeTasks) && checkRes.activeTasks.length > 0;
-            if (!hasRunningServerTasks && serverMsgs.length <= prev.length) {
+            const hasPendingPlaceholder = prev.some((m) => (m as any).isPlanning);
+            if (!hasRunningServerTasks && !hasPendingPlaceholder && serverMsgs.length <= prev.length) {
               return prev;
             }
             if (JSON.stringify(prev) !== JSON.stringify(serverMsgs)) {
@@ -451,11 +474,30 @@ function AssistantPage() {
           });
         }
       } catch {}
-    }, 3000);
+    };
+
+    const interval = setInterval(syncFromServer, 3000);
+    const handleVisibilityResume = () => {
+      if (document.visibilityState === "visible") {
+        syncFromServer();
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityResume);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("pageshow", syncFromServer);
+    }
 
     return () => {
       active = false;
       clearInterval(interval);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityResume);
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("pageshow", syncFromServer);
+      }
     };
   }, []);
 
@@ -466,7 +508,8 @@ function AssistantPage() {
           window.localStorage.setItem("islamic_assistant_chat_history_v3", JSON.stringify(messages));
         } catch {}
       }
-      saveAssistantHistory({ data: { messages } }).catch(() => {});
+      // NOTE: Do NOT call saveAssistantHistory() here on every state change —
+      // explicit user actions save directly, and blanket saves race with server-side background tasks!
     }
   }, [messages]);
 
@@ -680,7 +723,7 @@ function AssistantPage() {
     }
   };
 
-  const handleConfirmProposal = async (proposal: VideoProposal, msgIdx: number) => {
+  const handleConfirmProposal = async (proposal: VideoProposal, msgIdx: number = -1) => {
     if (confirmingIdx !== null) return;
     playStudioClick("start");
     setConfirmingIdx(msgIdx);
@@ -1090,48 +1133,27 @@ function AssistantPage() {
         ? `\n\n📅 **Планирано време за рендиране:** ${new Date(explainedScheduleDate).toLocaleString("bg-BG")}`
         : "";
 
-      for (let i = 0; i < totalToGenerate; i++) {
-        toast.message(
-          totalToGenerate > 1
-            ? `🎬 AI подготвя Ислямско видео с обяснение (${i + 1}/${totalToGenerate})...`
-            : "🎬 AI подготвя Ислямско видео с обяснение (цитат + 3-слойно разяснение)...",
-        );
+      // Runs 100% in the background on the VPS server so iOS Safari can be closed/locked immediately!
+      await startBackgroundExplainedProposal({
+        data: {
+          count: totalToGenerate,
+          topic: explainedTopic.trim() || undefined,
+          sourcePreference: explainedSourcePref,
+          scheduleNote,
+          visualMode: explainedVisualMode,
+        },
+      });
 
-        const res = await suggestExplainedVideoProposal({
-          data: {
-            topic: explainedTopic.trim() || undefined,
-            sourcePreference: explainedSourcePref,
-          },
-        });
-
-        const expAct = res.proposal?.scriptWorkflow?.actionStep
-          ? cleanScriptPrefixes(res.proposal.scriptWorkflow.actionStep)
-          : "";
-        const expActLabel = expAct ? detectActionOrDuaLabel(expAct) : "";
-        const expActText = expAct ? `\n${expActLabel === "Дуа" ? "🤍" : "📌"} **${expActLabel}:** ${expAct}` : "";
-        const expExpl = stripScholarAttribution(res.proposal?.scriptWorkflow?.explanation || res.proposal?.summaryBg || "");
-        const dalilFull = res.proposal?.fullDalilText || res.proposal?.scriptWorkflow?.dalilText;
-        const dalilFullText = dalilFull ? `\n📖 **Пълен далил:** „${cleanScriptPrefixes(dalilFull)}“` : "";
-
-        const audit = res.proposal?.auditReport;
-        const theoFixes = audit?.theologicalCorrections || [];
-        const gramFixes = audit?.grammarCorrections || [];
-        const auditText = `\n\n🛡️ **100% Salafi & Grammar Engine: Авто-проверено и Редактирано!**\n✔ **Салафи Акида:** 100% Сахих Далил и автентичен Тафсир\n✔ **Книжовна граматика:** Учтива форма („Вие/Вашето“), съгласуване и еуфония („в/във“, „с/със“)` +
-          (theoFixes.length > 0 ? `\n🚨 **Богословски корекции:** ${theoFixes.join("; ")}` : "") +
-          (gramFixes.length > 0 ? `\n✍️ **Граматични корекции:** ${gramFixes.join("; ")}` : "");
-
-        const newMsg: ChatMsg = {
-          role: "assistant",
-          text: `🎬 **Ислямско видео с обяснение${totalToGenerate > 1 ? ` (${i + 1}/${totalToGenerate})` : ""}:**\n\n${res.reply}\n\n📖 **Цитат:** ${res.proposal?.title}${dalilFullText}\n💎 **Обяснение:** ${expExpl}${expActText}\n🎨 **Атмосфера:** ${res.proposal?.themeBg}${scheduleNote}${auditText}\n\n📌 Натиснете **\"✅ Съгласи се / Одобри\"** за да стартираме видеото, използвайте бутоните за **AI подобрение / редакция**, или **\"❌ Откажи / Предложи друг\"** за алтернатива!`,
-          proposal: res.proposal,
-        };
-
-        setMessages((prev) => {
-          const next = [...prev, newMsg];
-          saveAssistantHistory({ data: { messages: next } }).catch(() => {});
-          return next;
-        });
+      const checkRes = await checkActiveBackgroundTasks();
+      if (checkRes.activeTasks) {
+        setActiveTasks(checkRes.activeTasks);
       }
+      const latest = checkRes.history && checkRes.history.length > 0 ? checkRes.history : await getAssistantHistory();
+      if (Array.isArray(latest) && latest.length > 0) {
+        setMessages(latest);
+      }
+
+      toast.success("📱 Стартирано във фонов режим! Можете спокойно да излезете от Safari — сървърът продължава да го генерира.");
       refreshCooldownSummary();
       playStudioClick("success");
     } catch (e: any) {
@@ -1454,6 +1476,24 @@ function AssistantPage() {
           <button
             type="button"
             onClick={() => {
+              setViewMode("program");
+              if (typeof window !== "undefined") {
+                window.history.replaceState(null, "", "?tab=program");
+              }
+            }}
+            className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              viewMode === "program"
+                ? "bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-600 text-white shadow-md shadow-emerald-700/25 ring-2 ring-amber-400/60"
+                : "bg-amber-500/15 text-amber-300 border border-amber-500/35 hover:bg-amber-500/25"
+            }`}
+          >
+            <Calendar className="size-4 text-amber-300" />
+            <span>📅 Професионална Програма</span>
+            <span className="text-[10px] bg-amber-400 text-black px-1.5 py-0.2 rounded-full font-extrabold uppercase">7 Дни</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setViewMode("office");
               if (typeof window !== "undefined") {
                 window.history.replaceState(null, "", "?tab=office");
@@ -1745,53 +1785,25 @@ function AssistantPage() {
                   {autopilotConfig.autoDownloadOnOpen ? "ВКЛЮЧЕНО" : "ИЗКЛЮЧЕНО"}
                 </button>
               </div>
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-muted-foreground block">
-                  🌐 Make.com / TikTok Webhook URL (по избор):
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    type="url"
-                    placeholder="https://hook.eu1.make.com/..."
-                    value={autopilotConfig.webhookUrl || ""}
-                    onChange={(e) =>
-                      setAutopilotConfig({ ...autopilotConfig, webhookUrl: e.target.value })
-                    }
-                    onBlur={() =>
-                      handleUpdateAutopilot({ webhookUrl: autopilotConfig.webhookUrl })
-                    }
-                    className="h-8 text-xs bg-background"
-                  />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={testingWebhook}
-                    onClick={handleTestWebhook}
-                    className="h-8 text-xs px-2.5 rounded-lg border-sky-500/40 text-sky-300 hover:bg-sky-500/15 cursor-pointer shrink-0"
-                  >
-                    {testingWebhook ? <Loader2 className="size-3.5 animate-spin" /> : "Тест"}
-                  </Button>
-                </div>
-              </div>
             </div>
           </div>
 
-          {/* Direct Upload-Post.com Auto-Publishing Integration */}
+          {/* Direct Python Playwright 1080p Auto-Publishing Integration */}
           <div className="rounded-xl bg-background/80 border border-emerald-500/40 p-3.5 space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-base">📲</span>
+                <span className="text-base">🚀</span>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h4 className="text-xs sm:text-sm font-bold text-emerald-300">
-                      Директно Авто-Публикуване в TikTok чрез Upload-Post.com
+                      Директно Авто-Публикуване в TikTok (1080p Python Playwright)
                     </h4>
                     <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-500/20 border border-emerald-500/40 text-emerald-300">
-                      ✅ Свързан TikTok: @orhan.islam (Профил: {autopilotConfig.uploadPostUser || "default"})
+                      ✅ Свързан TikTok: @orhan.islam (Директен cookies.txt)
                     </span>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    Всяко готово видео от сървъра автоматично се качва и публикува в TikTok (заедно с пълното описание и хаштагове) през <code className="text-emerald-400">api.upload-post.com/api/upload</code>.
+                    Всяко готово видео от сървъра автоматично се качва в 1080p (с описание и хаштагове) през локалната услуга <code className="text-emerald-400">/api/upload-tiktok</code> без Upload-Post компресия или лимити.
                   </p>
                 </div>
               </div>
@@ -1808,76 +1820,20 @@ function AssistantPage() {
               >
                 {autopilotConfig.uploadPostEnabled
                   ? "🟢 АВТО-ПУБЛИКУВАНЕ ВКЛЮЧЕНО"
-                  : "⚪ Включи Upload-Post.com"}
+                  : "⚪ Включи Авто-Публикуване"}
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-muted-foreground block">
-                  🔑 Upload-Post API Key:
-                </label>
-                <Input
-                  type="password"
-                  placeholder="Въведете API Key от app.upload-post.com"
-                  value={autopilotConfig.uploadPostApiKey || ""}
-                  onChange={(e) =>
-                    setAutopilotConfig({ ...autopilotConfig, uploadPostApiKey: e.target.value })
-                  }
-                  onBlur={() =>
-                    handleUpdateAutopilot({ uploadPostApiKey: autopilotConfig.uploadPostApiKey })
-                  }
-                  className="h-8 text-xs bg-background font-mono"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-muted-foreground block">
-                  👤 Профил (User Identifier в Upload-Post):
-                </label>
-                <Input
-                  type="text"
-                  placeholder="напр. islamic_reels_bg"
-                  value={autopilotConfig.uploadPostUser || ""}
-                  onChange={(e) =>
-                    setAutopilotConfig({ ...autopilotConfig, uploadPostUser: e.target.value })
-                  }
-                  onBlur={() =>
-                    handleUpdateAutopilot({ uploadPostUser: autopilotConfig.uploadPostUser })
-                  }
-                  className="h-8 text-xs bg-background font-mono"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-muted-foreground block">
-                  🌐 Платформи за автоматично качване:
-                </label>
-                <div className="flex items-center gap-1.5 h-8">
-                  {(["tiktok", "instagram", "youtube"] as const).map((plat) => {
-                    const isSel = (autopilotConfig.uploadPostPlatforms || ["tiktok"]).includes(plat);
-                    return (
-                      <button
-                        key={plat}
-                        type="button"
-                        onClick={() => {
-                          const cur = autopilotConfig.uploadPostPlatforms || ["tiktok"];
-                          const next = isSel
-                            ? cur.filter((p) => p !== plat)
-                            : [...cur, plat];
-                          if (next.length === 0) return;
-                          handleUpdateAutopilot({ uploadPostPlatforms: next });
-                        }}
-                        className={`h-8 flex-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                          isSel
-                            ? "bg-emerald-500/20 border-emerald-400 text-emerald-200"
-                            : "bg-background border-border/60 text-muted-foreground"
-                        }`}
-                      >
-                        {plat === "tiktok" ? "TikTok" : plat === "instagram" ? "Reels" : "Shorts"}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/25 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-emerald-200">
+                🔑 Сесията се управлява чрез вашия <strong>cookies.txt</strong> (не се изисква парола или Upload-Post API Key).
+              </span>
+              <a
+                href="/downloads"
+                className="rounded-lg border border-amber-400/50 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25"
+              >
+                Настрой / Обнови Cookies →
+              </a>
             </div>
 
             <div className="pt-2 border-t border-border/50 space-y-2">
@@ -2286,7 +2242,18 @@ function AssistantPage() {
         </Card>
       )}
 
-      {viewMode === "office" ? (
+      {viewMode === "program" ? (
+        <SalafiProGrowthProgram
+          onStartRender={(proposal) => handleConfirmProposal(proposal)}
+          onLoadPromptToChat={(text) => {
+            setPrompt(text);
+            setViewMode("chat");
+            if (typeof window !== "undefined") {
+              window.history.replaceState(null, "", "?tab=chat");
+            }
+          }}
+        />
+      ) : viewMode === "office" ? (
         <VirtualStudioOffice
           onStartRender={(proposal) => handleConfirmProposal(proposal)}
         />
@@ -2569,6 +2536,30 @@ function AssistantPage() {
               </div>
             </div>
 
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-semibold text-muted-foreground">Визия:</span>
+              <div className="inline-flex rounded-lg border border-amber-500/35 bg-black/40 p-0.5 flex-wrap">
+                {[
+                  { id: "meshy_blender_3d" as const, label: "🎬 3D Cycles + Poly Haven ($0)" },
+                  { id: "tanzil_vector" as const, label: "🎨 2D Tanzil" },
+                  { id: "pexels_broll" as const, label: "📹 Реални Кадри" },
+                ].map((vm) => (
+                  <button
+                    key={vm.id}
+                    type="button"
+                    onClick={() => setExplainedVisualMode(vm.id)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                      explainedVisualMode === vm.id
+                        ? "bg-amber-500 text-slate-950 shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {vm.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-semibold text-muted-foreground">Брой:</span>
               <select
@@ -2837,7 +2828,7 @@ function AssistantPage() {
       </div>
 
       <Card className="glass-card flex h-[500px] md:h-[640px] max-h-[70vh] flex-1 flex-col overflow-hidden border border-border/80 shadow-lg">
-        <div className="flex-1 space-y-4 overflow-y-auto p-6">
+        <div ref={chatContainerRef} className="flex-1 space-y-4 overflow-y-auto p-6">
           {messages.map((m, idx) => (
             <div
               key={idx}

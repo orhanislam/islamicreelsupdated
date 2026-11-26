@@ -113,6 +113,68 @@ export function balanceWordsIntoTwoLines(
   return [line1, line2];
 }
 
+const SACRED_ISLAMIC_TERMS_SET = new Set([
+  "АЛЛАХ",
+  "ТАУХИД",
+  "ТАУХИДА",
+  "СУННА",
+  "СУННАТА",
+  "КОРАН",
+  "КОРАНА",
+  "ДЖЕННЕТ",
+  "ДЖЕННЕТА",
+  "ДУА",
+  "ДУАТА",
+  "САБР",
+  "ТАКВА",
+  "ИМАН",
+  "НАМАЗ",
+  "НАМАЗА",
+  "МИЛОСТ",
+  "ПРОШКА",
+  "ПРАТЕНИКЪТ",
+  "ПРОРОКЪТ",
+]);
+
+/**
+ * Extracts a clean uppercase Salafi scripture citation badge (WITHOUT square brackets)
+ * from topic/reference strings, e.g. "[Коран 65:2] ..." -> "КОРАН 65:2".
+ */
+export function extractScriptureCitationBadge(rawInput?: string): string | null {
+  const s = String(rawInput || "").trim();
+  if (!s) return null;
+  const bracketMatch = s.match(/\[([^\]]{3,52})\]/);
+  if (bracketMatch) {
+    const inside = bracketMatch[1].replace(/[\[\]]/g, "").trim();
+    if (/(?:коран|сура|хадис|бухари|муслим|тирмизи|навауи|науауи|дауд|насаи|маджа|\d+[:.]\d+)/i.test(inside)) {
+      return inside.toUpperCase();
+    }
+  }
+  const directMatch = s.match(
+    /^((?:Свещен\s+)?Коран\s+\d+:\d+(?:-\d+)?|Сура\s+[\p{L}\-'\s]+\d+:\d+(?:-\d+)?|Сахих\s+(?:ал-)?Бухари(?:\s*#?\d+)?|Сахих\s+Муслим(?:\s*#?\d+)?|(?:40\s+)?Хадис(?:а)?\s+на\s+ан-Науауи(?:\s*#?\d+)?)/iu,
+  );
+  if (directMatch) {
+    return directMatch[1].replace(/[\[\]]/g, "").trim().toUpperCase();
+  }
+  return null;
+}
+
+/**
+ * Parses a Quranic Surah & Ayah reference from Bulgarian/English citation text, e.g. "Коран 13:28" -> { surah: 13, ayah: 28 }.
+ */
+export function parseQuranSurahAyahFromText(rawInput?: string): { surah: number; ayah: number } | null {
+  const s = String(rawInput || "");
+  if (!s || /хадис|бухари|муслим|тирмизи|науауи/i.test(s)) return null;
+  const m = s.match(/(?:коран|сура|quran)?[^\d]{0,20}(\d{1,3})\s*:\s*(\d{1,3})/i);
+  if (!m) return null;
+  const surah = Number(m[1]);
+  const ayah = Number(m[2]);
+  if (surah >= 1 && surah <= 114 && ayah >= 1 && ayah <= 286) {
+    return { surah, ayah };
+  }
+  return null;
+}
+
 /**
  * Generate full ASS subtitle script compliant with Safe Zone geometry and dynamic line wrapping.
  */
@@ -164,12 +226,24 @@ Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour,
 Style: Arabic,Scheherazade New,100,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,0,8,${placement.marginL},${placement.marginR},${sz.SAFE_TOP},1
 Style: Bulgarian,Outfit,${UNIFORM_TIKTOK_FS},&H00FFFFFF,&H0000D7FF,${outlineColor},${backColor},-1,0,0,0,100,100,0,0,${borderStyle},${outlineWidth},${shadowSize},${placement.alignment},${placement.marginL},${placement.marginR},${placement.marginV},1
 Style: Reference,Outfit,64,&H00FFFFFF,&H000000FF,&H00000000,&HAA000000,-1,0,0,0,100,100,1,0,1,5.8,3.0,8,180,180,${sz.SAFE_TOP + 30},1
+Style: CitationPill,Outfit,28,&H0079D1F3,&H0079D1F3,&HB8080D14,&HB8080D14,-1,0,0,0,100,100,2,0,3,12,0,8,120,120,${sz.SAFE_TOP},1
+Style: BrandTag,Outfit,24,&H68FFFFFF,&H68FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,3,0,1,2.2,0,2,120,120,20,1
+Style: ProgressTrack,Outfit,20,&H9010151C,&H9010151C,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
+Style: ProgressBar,Outfit,20,&H0079D1F3,&H0079D1F3,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
 
   const rawTop = (data.topic || data.reference || "").trim();
+  const broadcastHudEnabled = data.enableBroadcastHud !== false;
+  const citationBadge =
+    broadcastHudEnabled && data.showCitationPill !== false
+      ? extractScriptureCitationBadge(
+          data.scriptureBadge || data.scriptureReference || data.reference || data.topic || data.viralTitle,
+        )
+      : null;
+
   let topText = rawTop;
   if (topText.includes("] ")) {
     const after = topText.split("] ").slice(1).join("] ").trim();
@@ -193,8 +267,18 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     else if (parts.length > 1) topText = parts[1];
   }
 
+  // Strip raw citation + parentheses fallback titles like "Коран 21:83-84 (Молитвата на пророка Аюб...)"
+  const assParenMatch = topText.match(/^(?:Свещен\s+)?(?:Коран|Сура|Сахих\s+(?:ал-)?Бухари|Сахих\s+Муслим|Хадис)\s*[^\(\n]{0,28}\(([^)]{4,90})\)\s*$/iu);
+  if (assParenMatch && assParenMatch[1]) topText = assParenMatch[1].trim();
   // Clean dangling symbols or quotes from topic and format in bold big uppercase letters
-  topText = topText.replace(/^["„“'«»\s:\-–—]+|["„“'«»\s:\-–—]+$/g, "").trim().toUpperCase();
+  topText = topText.replace(/^["„“'«»\s:\-–—]+|["„“'«»\s:\-–—]+$/g, "").replace(/\s+/g, " ").trim().toUpperCase();
+
+  // 1. Royal Gold Scripture Citation Pill (Layer 1 — strictly bracket-free & inside Safe Zone)
+  const isMotionLayout = Boolean(data.motionGraphicsLayout);
+  if (citationBadge && citationBadge !== topText) {
+    const pillY = isMotionLayout ? Math.max(220, sz.SAFE_TOP - 52) : sz.SAFE_TOP + 6;
+    ass += `Dialogue: 1,0:00:00.00,${formatTime(audioDur)},CitationPill,,0,0,0,,{\\an8\\pos(540,${pillY})\\fad(180,120)}✦ ${citationBadge} ✦\n`;
+  }
 
   if (topText) {
     // Format into two balanced lines for a clean, bold, professional 2-line header at the top
@@ -215,14 +299,48 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       topLines = [words.slice(0, bestIdx).join(" "), words.slice(bestIdx).join(" ")];
     }
 
-    let topFs = 64;
+    let topFs = isMotionLayout ? 56 : 64;
     const maxTopWidth = 720;
     const longestLineWidth = Math.max(...topLines.map((l) => estimateTextWidth(l, topFs)));
     if (longestLineWidth > maxTopWidth) {
-      topFs = Math.max(46, Math.floor(topFs * (maxTopWidth / longestLineWidth)));
+      topFs = Math.max(44, Math.floor(topFs * (maxTopWidth / longestLineWidth)));
     }
     const formattedTop = topLines.join("\\N");
-    ass += `Dialogue: 0,0:00:00.00,${formatTime(audioDur)},Reference,,0,0,0,,{\\an8\\pos(540,${sz.SAFE_TOP + 30})\\fs${topFs}\\blur0.45}${formattedTop}\n`;
+    const headerY = isMotionLayout
+      ? citationBadge && citationBadge !== topText
+        ? sz.SAFE_TOP - 4
+        : sz.SAFE_TOP - 48
+      : citationBadge && citationBadge !== topText
+        ? sz.SAFE_TOP + 62
+        : sz.SAFE_TOP + 30;
+    ass += `Dialogue: 0,0:00:00.00,${formatTime(audioDur)},Reference,,0,0,0,,{\\an8\\pos(540,${headerY})\\fs${topFs}\\blur0.45}${formattedTop}\n`;
+  }
+
+  // 2. Broadcast Retention Progress Bar & Subtle Brand Signature inside Safe Zone
+  if (broadcastHudEnabled && data.showRetentionProgressBar !== false && audioDur >= 3.0) {
+    const barLeft = sz.SAFE_LEFT;
+    const barWidth = sz.W_SAFE;
+    const barRight = barLeft + barWidth;
+    const barY = sz.BOTTOM_MAX_Y - 12;
+    const barHeight = 6;
+    const durMs = Math.max(500, Math.round(audioDur * 1000));
+    ass += `Dialogue: 1,0:00:00.00,${formatTime(audioDur)},ProgressTrack,,0,0,0,,{\\an7\\pos(${barLeft},${barY})\\p1}m 0 0 l ${barWidth} 0 l ${barWidth} ${barHeight} l 0 ${barHeight}{\\p0}\n`;
+    ass += `Dialogue: 2,0:00:00.00,${formatTime(audioDur)},ProgressBar,,0,0,0,,{\\an7\\pos(${barLeft},${barY})\\clip(${barLeft},${barY - 2},${barLeft + 4},${barY + barHeight + 2})\\t(0,${durMs},\\clip(${barLeft},${barY - 2},${barRight},${barY + barHeight + 2}))\\p1}m 0 0 l ${barWidth} 0 l ${barWidth} ${barHeight} l 0 ${barHeight}{\\p0}\n`;
+  }
+
+  const brandHandleClean = String(data.brandHandle || "").replace(/[\r\n{}]/g, "").trim();
+  if (broadcastHudEnabled && brandHandleClean.length > 0) {
+    const brandY = sz.BOTTOM_MAX_Y - 24;
+    ass += `Dialogue: 1,0:00:00.00,${formatTime(audioDur)},BrandTag,,0,0,0,,{\\an2\\pos(${sz.CENTER_X},${brandY})\\fad(300,200)}${brandHandleClean.toUpperCase()}\n`;
+  }
+
+  // 3. Optional Dual-Voice Quran Recitation Intro Uthmani Verse Display
+  if (data.quranIntroMeta && Number(data.quranIntroMeta.endSec) > 0.8 && data.quranIntroMeta.arabicText) {
+    const introEnd = Math.max(0.8, Number(data.quranIntroMeta.endSec) - 0.15);
+    const cleanAr = String(data.quranIntroMeta.arabicText).replace(/\r?\n/g, " ").trim();
+    if (cleanAr) {
+      ass += `Dialogue: 1,0:00:00.05,${formatTime(introEnd)},Arabic,,0,0,0,,{\\an5\\pos(${placement.posX},${placement.posY})\\fs84\\1c&H0079D1F3&\\fad(220,220)}${cleanAr}\n`;
+    }
   }
 
   if (data.bulgarian) {
@@ -667,8 +785,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
           const sliceEnd = Math.min(end, wIdx === p.words.length - 1 ? end : nextWordStart);
           if (sliceEnd <= sliceStart) continue;
 
-          const useAnim = isLastPhrase && wIdx === p.words.length - 1 ? `\\fad(0,100)` : ``;
-          const phraseStyleTag = `{${posTag}\\fs${phraseFs}\\blur0.45${useAnim}}`;
+          const entryAnim = wIdx === 0 ? `\\fad(45,0)` : ``;
+          const exitAnim = isLastPhrase && wIdx === p.words.length - 1 ? `\\fad(0,100)` : entryAnim;
+          const phraseStyleTag = `{${posTag}\\fs${phraseFs}\\blur0.45${exitAnim}}`;
 
           let wordCounter = 0;
           const formattedLineStrings = linesOfWords.map((lineStr) => {
@@ -680,10 +799,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 const isActive = currentWordIdx === wIdx;
                 wordCounter++;
                 const isWordInTitle = gIdx < titleWordCount;
+                const cleanSacredCheck = w.replace(/[^\p{L}]/gu, "").toUpperCase();
                 if (isWordInTitle) {
                   return `{\\c&H00FFFFFF&}${w}`;
+                } else if (isActive) {
+                  return `{\\c${highlightColor}}${w}`;
+                } else if (tiktokTheme !== "classic" && SACRED_ISLAMIC_TERMS_SET.has(cleanSacredCheck)) {
+                  return `{\\c&H0079D1F3&}${w}`;
                 } else {
-                  return isActive ? `{\\c${highlightColor}}${w}` : `{\\c&H00FFFFFF&}${w}`;
+                  return `{\\c&H00FFFFFF&}${w}`;
                 }
               })
               .join(" ");
@@ -699,6 +823,381 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   return ass;
 }
 
+/**
+ * Builds a frame-accurate Structured3DTextTrack (Top 3D Title + Citation Pill +
+ * Word-Synced 3D Karaoke Subtitles + optional Quran Arabic Intro) using the exact
+ * same DP audio alignment, Salawat remapping, and safe-zone line balancing as ASS,
+ * so Remotion 3D and the Canvas 3D renderer draw genuine Blender-style 3D typography.
+ */
+export function buildStructured3DTextTrack(
+  data: any,
+  audioDur: number,
+): import("./remotion-edl-director").Structured3DTextTrack {
+  const subPos = data.subtitlePosition || "tiktok";
+  const sz = getSafeZone(subPos);
+  const UNIFORM_TIKTOK_FS = 72;
+  const tiktokTheme = data.tiktokTheme || "hormozi";
+
+  const rawTop = String(data.topic || data.reference || data.title || "").trim();
+  const broadcastHudEnabled = data.enableBroadcastHud !== false;
+  const citationBadge =
+    broadcastHudEnabled && data.showCitationPill !== false
+      ? extractScriptureCitationBadge(
+          data.scriptureBadge || data.scriptureReference || data.reference || data.topic || data.viralTitle,
+        ) || undefined
+      : undefined;
+
+  let topText = rawTop;
+  if (topText.includes("] ")) {
+    const after = topText.split("] ").slice(1).join("] ").trim();
+    if (after) topText = after;
+  } else if (topText.includes("]")) {
+    const after = topText.split("]").slice(1).join("]").replace(/^[:\-–—\s]+/, "").trim();
+    if (after) topText = after;
+  } else if (topText.includes("•")) {
+    const parts = topText.split("•").map((p: string) => p.trim()).filter(Boolean);
+    const nonCitation = parts.find(
+      (p: string) => !/(?:коран|сура|хадис|бухари|муслим|тирмизи|навауи|\d+[:.]\d+)/i.test(p),
+    );
+    if (nonCitation) topText = nonCitation;
+    else if (parts.length > 1) topText = parts[1];
+  } else if (/\s+[-–—]\s+/.test(topText)) {
+    const parts = topText.split(/\s+[-–—]\s+/).map((p: string) => p.trim()).filter(Boolean);
+    const nonCitation = parts.find(
+      (p: string) => !/(?:коран|сура|хадис|бухари|муслим|тирмизи|навауи|\d+[:.]\d+)/i.test(p),
+    );
+    if (nonCitation) topText = nonCitation;
+    else if (parts.length > 1) topText = parts[1];
+  }
+
+  // Strip raw citation + parentheses fallback titles like "Коран 21:83-84 (Молитвата на пророка Аюб при тежко страдание)"
+  const parenCitationMatch = topText.match(
+    /^(?:Свещен\s+)?(?:Коран|Сура|Сахих\s+(?:ал-)?Бухари|Сахих\s+Муслим|Хадис)\s*[^\(\n]{0,28}\(([^)]{4,90})\)\s*$/iu,
+  );
+  if (parenCitationMatch && parenCitationMatch[1]) {
+    topText = parenCitationMatch[1].trim();
+  }
+  topText = topText
+    .replace(/^[\[\]"„“'«»\s:\-–—]+|[\[\]"„“'«»\s:\-–—]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
+  // Guard against bare citation-only titles (e.g. "[Коран 27:65]") or empty titles -> always render a crisp 2-line 3D Title!
+  const isBareCitationOnly = !topText || /^(?:СВЕЩЕН\s+)?(?:КОРАН|СУРА|ХАДИС|САХИХ\s+(?:АЛ-)?БУХАРИ|САХИХ\s+МУСЛИМ)\s*[\d:.\-\s#]*$/iu.test(topText);
+  if (isBareCitationOnly) {
+    const fallbackCandidates = [
+      String(data.viralTitle || ""),
+      String(data.title || ""),
+      String(data.scriptWorkflow?.hookQuestion || ""),
+      String(data.summaryBg || "").replace(/^обяснение:\s*/i, ""),
+      String(data.bulgarian || "").replace(/<[^>]+>/g, "").split(/[.!?…\n]/)[0] || "",
+    ];
+    for (const cand of fallbackCandidates) {
+      const cleanedCand = cand
+        .replace(/\[[^\]]+\]/g, "")
+        .replace(/^(?:Свещен\s+)?(?:Коран|Сура|Хадис)\s+[\d:.\-]+\s*/iu, "")
+        .replace(/["„“'«»()]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (cleanedCand.length >= 8) {
+        topText = cleanedCand.toUpperCase();
+        break;
+      }
+    }
+    if (!topText) topText = "ИСТИНСКАТА МЪДРОСТ НА ИСЛЯМА";
+  }
+  if (topText.length > 46) {
+    const wordsCut = topText.split(/\s+/);
+    let compact = "";
+    for (const w of wordsCut) {
+      if (compact && (compact + " " + w).length > 44) break;
+      compact = compact ? `${compact} ${w}` : w;
+    }
+    if (compact.length >= 10) topText = compact;
+  }
+
+  let titleLines: string[] = [];
+  if (topText) {
+    const words = topText.split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+      let bestIdx = 1;
+      let minDiff = Infinity;
+      for (let i = 1; i < words.length; i++) {
+        const l1 = words.slice(0, i).join(" ");
+        const l2 = words.slice(i).join(" ");
+        const diff = Math.abs(l1.length - l2.length);
+        if (diff < minDiff) {
+          minDiff = diff;
+          bestIdx = i;
+        }
+      }
+      titleLines = [words.slice(0, bestIdx).join(" "), words.slice(bestIdx).join(" ")];
+    } else {
+      titleLines = [topText];
+    }
+  }
+
+  let quranIntro: import("./remotion-edl-director").QuranIntro3D | undefined;
+  if (data.quranIntroMeta && Number(data.quranIntroMeta.endSec) > 0.8 && data.quranIntroMeta.arabicText) {
+    const introEnd = Math.max(0.8, Number(data.quranIntroMeta.endSec) - 0.15);
+    const cleanAr = String(data.quranIntroMeta.arabicText).replace(/\r?\n/g, " ").trim();
+    if (cleanAr) {
+      quranIntro = { arabicText: cleanAr, startSec: 0.05, endSec: introEnd };
+    }
+  }
+
+  const cues: import("./remotion-edl-director").Subtitle3DCue[] = [];
+
+  if (data.bulgarian) {
+    const bulgarianClean = convertBulgarianNumberWordsToDigits(String(data.bulgarian || ""))
+      .replace(/<[^>]+>/g, "")
+      .replace(/\[(?:коран|сура|хадис|бухари|муслим|тирмизи|навауи)[^\]]*\]/gi, "")
+      .replace(/[\[\]]/g, "")
+      .replace(/\.{2,}/g, "")
+      .replace(/…+/g, "")
+      .trim();
+
+    let words = bulgarianClean
+      .replace(/[()]/g, "")
+      .split(/\s+/)
+      .map((w: string) => w.toUpperCase())
+      .filter((w: string) => /[\p{L}\p{N}]/u.test(w));
+
+    let timings: any[] = data.bulgarianWordTimings ? [...data.bulgarianWordTimings] : [];
+    if (timings.length > 0) {
+      timings = remapSalawatTimingsToBulgarian(timings);
+      const syncRes = verifyAndCorrectSubtitleSync(timings, audioDur);
+      timings = syncRes.correctedTimings;
+      if (timings.length > 0 && timings[0].word && timings[0].word !== "...") {
+        timings = timings
+          .map((t: any, idx: number) => {
+            let w = (t.word || "").replace(/[\[\]()]/g, "").trim().toUpperCase();
+            if (idx > 0) {
+              const prev = (timings[idx - 1]?.word || "").replace(/[^\p{L}]/gu, "").toUpperCase();
+              if (prev === "НОМЕР" || prev === "ХАДИС" || prev === "АЯТ" || prev === "СУРА") {
+                const cleanW = w.replace(/[^\p{L}]/gu, "");
+                const punct = w.match(/([.,;:!?…\-—–'"„“”»]+)$/)?.[1] || "";
+                const map: Record<string, string> = {
+                  ЕДНО: "1", ЕДНА: "1", ЕДИН: "1", ПЪРВИ: "1", ПЪРВА: "1", ПЪРВО: "1",
+                  ДВЕ: "2", ДВА: "2", ВТОРИ: "2", ВТОРА: "2", ВТОРО: "2",
+                  ТРИ: "3", ТРЕТИ: "3", ТРЕТА: "3", ТРЕТО: "3",
+                  ЧЕТИРИ: "4", ЧЕТВЪРТИ: "4", ЧЕТВЪРТА: "4",
+                  ПЕТ: "5", ПЕТИ: "5", ПЕТА: "5",
+                  ШЕСТ: "6", ШЕСТИ: "6", ШЕСТА: "6",
+                  СЕДЕМ: "7", СЕДМИ: "7", СЕДМА: "7",
+                  ОСЕМ: "8", ОСМИ: "8", ОСМА: "8",
+                  ДЕВЕТ: "9", ДЕВЕТИ: "9", ДЕВЕТА: "9",
+                  ДЕСЕТ: "10", ДЕСЕТИ: "10",
+                };
+                if (map[cleanW]) w = map[cleanW] + punct;
+              }
+            }
+            return { ...t, word: w };
+          })
+          .filter((t: any) => {
+            if (!t.word) return false;
+            const w = t.word.toLowerCase();
+            return (
+              /[\p{L}\p{N}]/u.test(w) &&
+              !w.includes("<") &&
+              !w.includes(">") &&
+              !w.includes("time=") &&
+              !w.includes("1.0s") &&
+              !/^\(?(?:\d+[:.]\d+)\)?$/.test(w)
+            );
+          });
+      }
+      if (timings.length > 0) {
+        words = timings.map((t: any) => String(t.word || "").toUpperCase());
+      }
+      if (timings.length === 0 || timings.length !== words.length) {
+        const ratio = audioDur / Math.max(1, words.length);
+        timings = words.map((_w: string, i: number) => ({
+          word: _w,
+          start: Number((i * ratio).toFixed(3)),
+          end: Number(((i + 1) * ratio).toFixed(3)),
+        }));
+      }
+    } else {
+      const speechCost = (w: string) => {
+        let cost = 1 + w.replace(/[^\p{L}\p{N}]/gu, "").length * 0.55;
+        if (/[.!?…]$/.test(w)) cost += 3.5;
+        else if (/[,;:—]$/.test(w)) cost += 1.8;
+        return cost;
+      };
+      const costs = words.map(speechCost);
+      const cumCost = [0];
+      for (let i = 0; i < costs.length; i++) cumCost.push(cumCost[i] + costs[i]);
+      const totalCost = cumCost[cumCost.length - 1] || 1;
+      const safeAudioDur = Math.max(audioDur, words.length * 0.38);
+      timings = words.map((w: string, i: number) => ({
+        word: w,
+        start: (cumCost[i] / totalCost) * safeAudioDur,
+        end: (cumCost[i + 1] / totalCost) * safeAudioDur,
+      }));
+    }
+
+    if (timings.length > 0) {
+      const syncRes = verifyAndCorrectSubtitleSync(
+        timings.map((t: any, idx: number) => ({
+          word: t.word || words[idx] || "...",
+          start: t.start,
+          end: t.end,
+        })),
+        audioDur,
+      );
+      timings = syncRes.correctedTimings;
+    }
+
+    const isSingleWordMode = data.subtitleSlicingMode === "single";
+    const MAX_WORDS = isSingleWordMode ? 1 : 6;
+    const MIN_CLAUSE_WORDS = isSingleWordMode ? 1 : 3;
+    const safeLineWidth = Math.min(sz.W_SAFE, 640);
+
+    const textParts = bulgarianClean.split(/\n\n+/);
+    const cleanViralTitle = String(data.viralTitle || data.topic || "")
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .trim()
+      .replace(/\s+/g, " ")
+      .toUpperCase();
+    const firstPartNorm = (textParts[0] || "")
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .trim()
+      .replace(/\s+/g, " ")
+      .toUpperCase();
+    const firstPartWordList = firstPartNorm.split(/\s+/).filter(Boolean);
+    const hasTitle =
+      textParts.length > 1 &&
+      firstPartWordList.length > 0 &&
+      firstPartWordList.length <= 10 &&
+      (cleanViralTitle.length > 0
+        ? firstPartNorm === cleanViralTitle
+        : !/[.!?…]$/.test((textParts[0] || "").trim()));
+    const titleWordCount = hasTitle ? firstPartWordList.length : 0;
+
+    type Phrase = { words: string[]; startIdx: number; endIdx: number };
+    const phrases: Phrase[] = [];
+    let cur: string[] = [];
+    let curStart = 0;
+    const flush = () => {
+      if (!cur.length) return;
+      phrases.push({ words: cur, startIdx: curStart, endIdx: curStart + cur.length });
+      curStart += cur.length;
+      cur = [];
+    };
+
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      const testCur = [...cur, w];
+      const testLines = wrapTextToSafeWidth(testCur, UNIFORM_TIKTOK_FS, safeLineWidth);
+      const balancedTest =
+        testCur.length >= 2
+          ? balanceWordsIntoTwoLines(testCur, UNIFORM_TIKTOK_FS, safeLineWidth)
+          : testLines;
+      const exceedsBalancedWidth = balancedTest.some(
+        (l) => estimateTextWidth(l, UNIFORM_TIKTOK_FS) > safeLineWidth,
+      );
+
+      if (!isSingleWordMode && (testLines.length > 2 || exceedsBalancedWidth) && cur.length > 0) {
+        flush();
+      }
+      if (!isSingleWordMode && cur.length >= MIN_CLAUSE_WORDS && timings[i] && timings[i - 1]) {
+        const gap = timings[i].start - timings[i - 1].end;
+        if (gap >= 0.5) flush();
+      }
+
+      cur.push(w);
+      const endsSentence = /[.!?…]$/.test(w);
+      const endsClause = /[,;:—]$/.test(w) && cur.length >= MIN_CLAUSE_WORDS;
+      const isLastTitleWord = hasTitle && curStart + cur.length === titleWordCount;
+
+      if (
+        isSingleWordMode ||
+        isLastTitleWord ||
+        (endsSentence && cur.length >= 2) ||
+        endsClause ||
+        cur.length >= MAX_WORDS
+      ) {
+        flush();
+      }
+    }
+    flush();
+
+    let prevEnd = 0;
+    for (let idx = 0; idx < phrases.length; idx++) {
+      const p = phrases[idx];
+      const isLastPhrase = idx === phrases.length - 1;
+      let start = timings[p.startIdx]?.start ?? prevEnd;
+      if (start < prevEnd) start = prevEnd;
+
+      const nextPhraseStart =
+        idx + 1 < phrases.length
+          ? (timings[phrases[idx + 1].startIdx]?.start ?? audioDur)
+          : audioDur;
+      const lastWordEnd = timings[p.endIdx - 1]?.end ?? start + 1.5;
+
+      let end: number;
+      if (isSingleWordMode) {
+        end = Math.min(nextPhraseStart, Math.max(start + 0.2, lastWordEnd + 0.06));
+      } else if (!isLastPhrase) {
+        const gapToNext = nextPhraseStart - lastWordEnd;
+        end =
+          gapToNext > 2.5
+            ? Math.min(nextPhraseStart, Math.max(start + 0.2, lastWordEnd + 2.0))
+            : Math.max(start + 0.2, nextPhraseStart);
+      } else {
+        end = Math.min(audioDur, Math.max(start + 0.2, lastWordEnd + 1.2));
+        if (end <= start) end = Math.min(audioDur, start + 1.0);
+      }
+
+      let phraseFs = UNIFORM_TIKTOK_FS;
+      const longestWordWidth = Math.max(...p.words.map((w) => estimateTextWidth(w, phraseFs)));
+      if (longestWordWidth > safeLineWidth) {
+        phraseFs = Math.max(44, Math.floor(phraseFs * (safeLineWidth / longestWordWidth) * 0.94));
+      }
+
+      const lines =
+        !isSingleWordMode && p.words.length >= 2
+          ? balanceWordsIntoTwoLines(p.words, phraseFs, safeLineWidth)
+          : wrapTextToSafeWidth(p.words, phraseFs, safeLineWidth);
+
+      const wordItems: import("./remotion-edl-director").Subtitle3DWord[] = p.words.map((w, wIdx) => {
+        const globalIdx = p.startIdx + wIdx;
+        const wStart = timings[globalIdx]?.start ?? start;
+        const nextWStart =
+          wIdx + 1 < p.words.length ? (timings[globalIdx + 1]?.start ?? end) : end;
+        const sliceStart = Math.max(start, wIdx === 0 ? start : wStart);
+        const sliceEnd = Math.min(end, wIdx === p.words.length - 1 ? end : nextWStart);
+        const cleanSacred = w.replace(/[^\p{L}]/gu, "").toUpperCase();
+        return {
+          word: w,
+          startSec: Number(sliceStart.toFixed(3)),
+          endSec: Number(Math.max(sliceStart + 0.05, sliceEnd).toFixed(3)),
+          isSacred: tiktokTheme !== "classic" && SACRED_ISLAMIC_TERMS_SET.has(cleanSacred),
+          isTitleWord: globalIdx < titleWordCount,
+        };
+      });
+
+      cues.push({
+        startSec: Number(start.toFixed(3)),
+        endSec: Number(end.toFixed(3)),
+        lines,
+        words: wordItems,
+        fontSize: phraseFs,
+      });
+      prevEnd = end;
+    }
+  }
+
+  return {
+    titleLines,
+    citationBadge: citationBadge && citationBadge !== topText ? citationBadge : undefined,
+    quranIntro,
+    cues,
+    highlightColorHex: "#FFD700",
+  };
+}
+
 // Polyfill __dirname and __filename for bundled CommonJS modules in ESM environments
 try {
   if (typeof globalThis !== "undefined" && !(globalThis as any).__dirname) {
@@ -712,12 +1211,12 @@ try {
 class SimpleQueue {
   private queue: (() => Promise<void>)[] = [];
   private pending = false;
-  add(task: () => Promise<void>) {
-    return new Promise<void>((resolve, reject) => {
+  add<T = any>(task: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
       this.queue.push(async () => {
         try {
-          await task();
-          resolve();
+          const res = await task();
+          resolve(res);
         } catch (e) {
           reject(e);
         }
@@ -735,13 +1234,47 @@ class SimpleQueue {
   }
 }
 
-let renderQueue: any = null;
+const GLOBAL_RENDER_RUNTIME_KEY = "__ISLAMIC_REELS_RENDER_RUNTIME_V2__";
+type RenderRuntimeSingleton = {
+  renderQueue: SimpleQueue | null;
+  activeRenderSessionFiles: Set<string>;
+  lastPassiveDiskCleanupAt: number;
+  jobsWriteLock: Promise<any>;
+  backgroundRenderQueue: Array<{ id: string; data: any; title: string }>;
+  isQueueProcessing: boolean;
+  currentRenderingJobId: string | null;
+  cancelledRenderJobIds: Set<string>;
+  activeRenderProgressMap: Map<string, number>;
+  activeJobKillCallbacks: Map<string, Set<() => void>>;
+  maintenanceTimerStarted: boolean;
+};
+
+function getRenderRuntime(): RenderRuntimeSingleton {
+  const g = globalThis as any;
+  if (!g[GLOBAL_RENDER_RUNTIME_KEY]) {
+    g[GLOBAL_RENDER_RUNTIME_KEY] = {
+      renderQueue: null,
+      activeRenderSessionFiles: new Set<string>(),
+      lastPassiveDiskCleanupAt: 0,
+      jobsWriteLock: Promise.resolve(),
+      backgroundRenderQueue: [],
+      isQueueProcessing: false,
+      currentRenderingJobId: null,
+      cancelledRenderJobIds: new Set<string>(),
+      activeRenderProgressMap: new Map<string, number>(),
+      activeJobKillCallbacks: new Map<string, Set<() => void>>(),
+      maintenanceTimerStarted: false,
+    } as RenderRuntimeSingleton;
+  }
+  return g[GLOBAL_RENDER_RUNTIME_KEY] as RenderRuntimeSingleton;
+}
 
 async function getRenderQueue() {
-  if (!renderQueue) {
-    renderQueue = new SimpleQueue();
+  const rt = getRenderRuntime();
+  if (!rt.renderQueue) {
+    rt.renderQueue = new SimpleQueue();
   }
-  return renderQueue;
+  return rt.renderQueue;
 }
 
 export async function executeRenderTask(opts: any): Promise<any> {
@@ -814,11 +1347,20 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
       // 1. Download/Save Audio or Generate Silent Fallback
       let hasValidAudio = false;
-      if (data.audioUrl) {
+      if (!data.audioUrl && data.audioFilePath && typeof data.audioFilePath === "string") {
+        try {
+          await fs.copyFile(data.audioFilePath, audioPath);
+          hasValidAudio = true;
+        } catch {}
+      }
+      if (!hasValidAudio && data.audioUrl) {
         try {
           if (data.audioUrl.startsWith("data:")) {
             const b64 = data.audioUrl.split(",")[1];
             await fs.writeFile(audioPath, BufferMod.from(b64, "base64"));
+            hasValidAudio = true;
+          } else if (data.audioUrl.startsWith("/") || /^[A-Za-z]:[\\/]/.test(data.audioUrl)) {
+            await fs.copyFile(data.audioUrl, audioPath);
             hasValidAudio = true;
           } else {
             const res = await fetch(data.audioUrl, {
@@ -856,6 +1398,142 @@ export async function executeRenderTask(opts: any): Promise<any> {
               resolve();
             });
         });
+      }
+
+      // 1a. Acoustic Whisper Forced-Alignment on the actual Bulgarian TTS MP3 (guarantees ±50ms sync even on retried jobs)
+      if (hasValidAudio && Array.isArray(data.bulgarianWordTimings) && data.bulgarianWordTimings.length > 0 && !data.whisperAligned) {
+        try {
+          const whisperScript = path.resolve(process.cwd(), "scripts", "whisper_align.py");
+          const hasScript = await fs.access(whisperScript).then(() => true).catch(() => false);
+          if (hasScript) {
+            const wordsText = data.bulgarianWordTimings
+              .map((t: any) => String(t?.word || "").trim())
+              .filter(Boolean)
+              .join(" ");
+            if (wordsText.length > 5) {
+              const { execFile } = await import("child_process");
+              const util = await import("util");
+              const execFileAsync = util.promisify(execFile);
+              const wTxtPath = path.join(tempDir, `w_align_${sessionId}.txt`);
+              const wOutPath = path.join(tempDir, `w_align_${sessionId}.json`);
+              sessionTempFiles.add(wTxtPath);
+              sessionTempFiles.add(wOutPath);
+              await fs.writeFile(wTxtPath, wordsText, "utf-8");
+              await execFileAsync(
+                "python3",
+                [whisperScript, "--audio", audioPath, "--text-file", wTxtPath, "--out-json", wOutPath],
+                { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
+              );
+              const alignedRaw = JSON.parse(await fs.readFile(wOutPath, "utf-8"));
+              if (Array.isArray(alignedRaw) && alignedRaw.length > 0) {
+                data.bulgarianWordTimings = alignedRaw;
+                data.whisperAligned = true;
+                console.log(`[server-render] ✅ Whisper forced-alignment synced ${alignedRaw.length} subtitle words to actual audio (±50ms).`);
+              }
+            }
+          }
+        } catch (wErr) {
+          console.warn("[server-render] Whisper forced-alignment warning (keeping existing timings):", wErr);
+        }
+      }
+
+      // 1b. Optional Dual-Voice Broadcast Mastering: Prepend Authentic Quranic Ayah Recitation Intro (0% music, pure Kalamullah + Bulgarian Sharh)
+      if (hasValidAudio && data.includeQuranRecitationIntro) {
+        try {
+          const parsedRef = parseQuranSurahAyahFromText(
+            data.scriptureBadge || data.scriptureReference || data.reference || data.topic || data.viralTitle,
+          );
+          if (parsedRef) {
+            const pad3 = (n: number) => String(n).padStart(3, "0");
+            const reciterFolder =
+              data.quranReciter === "alafasy" ? "Alafasy_128kbps" : "Yasser_Ad-Dussary_128kbps";
+            const ayahAudioUrl = `https://everyayah.com/data/${reciterFolder}/${pad3(parsedRef.surah)}${pad3(parsedRef.ayah)}.mp3`;
+            const recRes = await fetch(ayahAudioUrl, {
+              headers: { "User-Agent": "Mozilla/5.0" },
+            }).catch(() => null);
+            if (recRes && recRes.ok) {
+              const recBuf = await recRes.arrayBuffer();
+              const recRawPath = path.join(tempDir, `qrec_${sessionId}.mp3`);
+              const recTrimPath = path.join(tempDir, `qrec_trim_${sessionId}.mp3`);
+              const mergedAudioPath = path.join(tempDir, `audio_merged_${sessionId}.mp3`);
+              sessionTempFiles.add(recRawPath);
+              sessionTempFiles.add(recTrimPath);
+              sessionTempFiles.add(mergedAudioPath);
+              await fs.writeFile(recRawPath, BufferMod.from(recBuf));
+
+              // Cap intro recitation to 7.2s with gentle 0.30s fade-out + 0.30s contemplative pause
+              await new Promise<void>((resolve, reject) => {
+                ffmpeg()
+                  .setFfmpegPath(ffmpegPath)
+                  .input(recRawPath)
+                  .outputOptions([
+                    "-t 7.20",
+                    "-af aformat=sample_rates=44100:channel_layouts=stereo,afade=t=out:st=6.85:d=0.30,apad=pad_dur=0.30",
+                    "-c:a libmp3lame",
+                    "-b:a 192k",
+                  ])
+                  .save(recTrimPath)
+                  .on("end", () => resolve())
+                  .on("error", reject);
+              });
+
+              const mp3Duration = (await import("mp3-duration")).default;
+              const trimBuf = await fs.readFile(recTrimPath);
+              const introOffsetSec = Number(await mp3Duration(trimBuf)) || 0;
+
+              if (introOffsetSec >= 1.2) {
+                await new Promise<void>((resolve, reject) => {
+                  ffmpeg()
+                    .setFfmpegPath(ffmpegPath)
+                    .input(recTrimPath)
+                    .input(audioPath)
+                    .complexFilter([
+                      "[0:a]aformat=sample_rates=44100:channel_layouts=stereo[a0]",
+                      "[1:a]aformat=sample_rates=44100:channel_layouts=stereo[a1]",
+                      "[a0][a1]concat=n=2:v=0:a=1[aout]",
+                    ])
+                    .outputOptions(["-map [aout]", "-c:a libmp3lame", "-b:a 192k"])
+                    .save(mergedAudioPath)
+                    .on("end", () => resolve())
+                    .on("error", reject);
+                });
+
+                await fs.copyFile(mergedAudioPath, audioPath);
+                if (Array.isArray(data.bulgarianWordTimings) && data.bulgarianWordTimings.length > 0) {
+                  data.bulgarianWordTimings = data.bulgarianWordTimings.map((t: any) => ({
+                    ...t,
+                    start: Number((Number(t.start || 0) + introOffsetSec).toFixed(3)),
+                    end: Number((Number(t.end || 0) + introOffsetSec).toFixed(3)),
+                  }));
+                }
+                let arabicVerseText = data.arabic || "";
+                if (!arabicVerseText) {
+                  try {
+                    const qJson = await fetch(
+                      `https://api.alquran.cloud/v1/ayah/${parsedRef.surah}:${parsedRef.ayah}/quran-uthmani`,
+                    )
+                      .then((r) => (r.ok ? r.json() : null))
+                      .catch(() => null);
+                    arabicVerseText = qJson?.data?.text || "";
+                  } catch {
+                    /* ignore */
+                  }
+                }
+                data.quranIntroMeta = {
+                  endSec: introOffsetSec,
+                  arabicText: arabicVerseText,
+                  surah: parsedRef.surah,
+                  ayah: parsedRef.ayah,
+                };
+                console.log(
+                  `[server-render] 🎙️ Dual-Voice Quran Intro prepended (${parsedRef.surah}:${parsedRef.ayah}, +${introOffsetSec.toFixed(2)}s)`,
+                );
+              }
+            }
+          }
+        } catch (qIntroErr) {
+          console.warn("[server-render] Optional Quran intro skipped safely:", qIntroErr);
+        }
       }
 
       let audioDur = 15;
@@ -932,22 +1610,36 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
       // 4. ZERO DEAD AIR & EXACT SPEECH TIMING ENFORCEMENT
       // User requirement: "след като свърши последната дума да няма пауза"
+      const probedAudioDur = audioDur;
       const maxTimingEnd = Array.isArray(data.bulgarianWordTimings) && data.bulgarianWordTimings.length > 0
         ? Math.max(...data.bulgarianWordTimings.map((t: any) => Number(t.end) || 0))
         : 0;
 
       if (maxTimingEnd > 0) {
-        // Only 0.15s micro-release to allow the final consonant sound to complete naturally without digital click,
-        // and strictly ZERO trailing dead silence!
         const tightDuration = Number((maxTimingEnd + 0.15).toFixed(2));
-        console.log(
-          `[server-render] Zero Dead Air: Last spoken word ends at ${maxTimingEnd.toFixed(2)}s. Clamping video duration tightly to ${tightDuration.toFixed(2)}s (probed was ${audioDur.toFixed(2)}s).`
-        );
-        audioDur = tightDuration;
+        // Sanity Guard: NEVER let corrupted/partial timings chop a full 60s narration down to 11s!
+        if (probedAudioDur > 6 && tightDuration < probedAudioDur * 0.72) {
+          console.warn(
+            `[server-render] ⚠️ Duration Truncation Guard: maxTimingEnd=${maxTimingEnd.toFixed(2)}s is far shorter than probed audio (${probedAudioDur.toFixed(2)}s)! Keeping full audio duration ${probedAudioDur.toFixed(2)}s and rescaling timings.`,
+          );
+          const scaleFactor = (probedAudioDur - 0.15) / Math.max(0.5, maxTimingEnd);
+          data.bulgarianWordTimings = data.bulgarianWordTimings.map((t: any) => ({
+            ...t,
+            start: Number((Number(t.start || 0) * scaleFactor).toFixed(3)),
+            end: Number((Number(t.end || 0) * scaleFactor).toFixed(3)),
+          }));
+          audioDur = Number(probedAudioDur.toFixed(2));
+        } else {
+          console.log(
+            `[server-render] Zero Dead Air: Last spoken word ends at ${maxTimingEnd.toFixed(2)}s. Clamping video duration tightly to ${tightDuration.toFixed(2)}s (probed was ${probedAudioDur.toFixed(2)}s).`,
+          );
+          audioDur = tightDuration;
+        }
       } else {
         // No word timings available: clamp to probed duration (minimum 3s)
         audioDur = Math.max(audioDur, 3);
       }
+      data.audioDurationSec = audioDur;
 
       console.log(`[server-render] Final video duration configured: ${audioDur.toFixed(2)} seconds`);
 
@@ -1055,7 +1747,14 @@ export async function executeRenderTask(opts: any): Promise<any> {
         }
       }
 
-      // 2.5 Context-Synced Semantic Multi-Scene B-Roll (switches by spoken text meaning, NOT every 3s!)
+      // 2.5 Visual Storytelling Layer:
+      // Mode A (Default): True 30fps Salafi Procedural Motion Graphics (Zero people/animals, $0 visual API cost, real moving diagrams)
+      // Mode B (Optional): AI 3D Halal Animated Storyboard (Nano Banana 2 + 2.5D Ken Burns)
+      // Mode C (Fallback / Optional): Context-Synced Semantic Multi-Scene Pexels B-Roll
+      let builtAi3DStoryboard = false;
+      let isVectorMotionGraphics = false;
+      let hasNative3DText = false;
+      let motionTransitionTimestamps: number[] = [];
       try {
         const { segmentScriptIntoSemanticScenes, matchTheologicalConcept } = await import(
           "./pexels.functions"
@@ -1069,6 +1768,385 @@ export async function executeRenderTask(opts: any): Promise<any> {
           audioDur,
         );
 
+        let resolvedVisualMode:
+          | "meshy_blender_3d"
+          | "tanzil_vector"
+          | "motion_graphics"
+          | "open_higgsfield"
+          | "ai_3d_animated"
+          | "pexels_broll" =
+          data.visualMode === "pexels_broll" ||
+          data.visualMode === "ai_3d_animated" ||
+          data.visualMode === "motion_graphics" ||
+          data.visualMode === "tanzil_vector" ||
+          data.visualMode === "meshy_blender_3d" ||
+          data.visualMode === "open_higgsfield"
+            ? data.visualMode
+            : "meshy_blender_3d";
+        let resolvedMotionPalette:
+          | "auto"
+          | "emerald_royal"
+          | "midnight_sapphire"
+          | "desert_amber"
+          | "parchment_scholar"
+          | "obsidian_glow" = data.motionPalette || "auto";
+
+        if (!data.visualMode || !data.motionPalette) {
+          try {
+            const { readAutopilotConfigDirect } = await import("./autopilot.functions");
+            const apCfg = await readAutopilotConfigDirect();
+            if (
+              !data.visualMode &&
+              (apCfg?.visualMode === "pexels_broll" ||
+                apCfg?.visualMode === "ai_3d_animated" ||
+                apCfg?.visualMode === "tanzil_vector" ||
+                apCfg?.visualMode === "meshy_blender_3d" ||
+                apCfg?.visualMode === "open_higgsfield")
+            ) {
+              resolvedVisualMode = apCfg.visualMode;
+            }
+            if (!data.motionPalette && apCfg?.motionPalette) {
+              resolvedMotionPalette = apCfg.motionPalette;
+            }
+          } catch {}
+        }
+
+        // Mode A: True 30fps Salafi @tanzil_quran Flat-Vector 2D / Motion Graphics Engine (+ Open-Higgsfield handoff)
+        const usesVectorOrMotionEngine =
+          resolvedVisualMode === "meshy_blender_3d" ||
+          resolvedVisualMode === "tanzil_vector" ||
+          resolvedVisualMode === "motion_graphics" ||
+          resolvedVisualMode === "open_higgsfield";
+        const resolvedArtEngine: "tanzil_vector" | "cinema_3d" =
+          resolvedVisualMode === "tanzil_vector"
+            ? "tanzil_vector"
+            : data.artEngine === "cinema_3d"
+              ? "cinema_3d"
+              : "tanzil_vector";
+        if (usesVectorOrMotionEngine && audioDur >= 4.0) {
+          try {
+            const { planSalafiMotionStoryboard } = await import("./motion-graphics-director");
+            const { renderMotionGraphicsVideoToMp4 } = await import("./motion-graphics-renderer");
+
+            const hasExactWordTimings =
+              Array.isArray(data.bulgarianWordTimings) && data.bulgarianWordTimings.length >= 6;
+            const canReusePreStoryboard =
+              Boolean(
+                data.motionStoryboard &&
+                  Array.isArray(data.motionStoryboard.scenes) &&
+                  data.motionStoryboard.scenes.length > 0 &&
+                  data.motionStoryboard.palette,
+              ) && (!hasExactWordTimings || Boolean((data.motionStoryboard as any).wordLocked));
+
+            const motionPlan = canReusePreStoryboard
+              ? (() => {
+                  const pre = data.motionStoryboard;
+                  const scale = audioDur / Math.max(1, Number(pre.totalDurationSec) || audioDur);
+                  let cur = 0;
+                  const rescaled = pre.scenes.map((sc: any, idx: number) => {
+                    const st = Number(cur.toFixed(3));
+                    const en =
+                      idx === pre.scenes.length - 1
+                        ? Number(audioDur.toFixed(3))
+                        : Number(Math.min(audioDur, cur + (Number(sc.durationSec) || 6) * scale).toFixed(3));
+                    cur = en;
+                    return { ...sc, startSec: st, endSec: en, durationSec: Math.max(1, Number((en - st).toFixed(3))) };
+                  });
+                  return {
+                    ...pre,
+                    artEngine: pre.artEngine || resolvedArtEngine,
+                    totalDurationSec: Number(audioDur.toFixed(3)),
+                    scenes: rescaled,
+                  };
+                })()
+              : await planSalafiMotionStoryboard({
+                  segments:
+                    semanticScenes.length > 0
+                      ? semanticScenes.map((sc) => ({
+                          text: sc.text,
+                          duration: sc.duration,
+                          themeBg: sc.themeBg,
+                        }))
+                      : [{ text: scriptText || data.title || "Ислямско напомняне", duration: audioDur }],
+                  totalDurationSec: audioDur,
+                  title: data.title,
+                  artEngine: resolvedArtEngine,
+                  preferredPalette:
+                    resolvedMotionPalette !== "auto"
+                      ? resolvedMotionPalette
+                      : ((data.motionStoryboard as any)?.paletteId || "auto"),
+                  wordTimings: hasExactWordTimings ? data.bulgarianWordTimings : undefined,
+                });
+
+            const motionBgPath = path.join(tmpDir, `motion_bg_${Date.now()}.mp4`);
+            sessionTempFiles.add(motionBgPath);
+
+            const text3dTrack = buildStructured3DTextTrack(
+              { ...data, style: "lower-third", subtitlePosition: "tiktok", motionGraphicsLayout: true },
+              audioDur,
+            );
+            const activeJobId = typeof data._activeJobId === "string" ? data._activeJobId : "";
+            let renderedViaRemotion = false;
+            const remotionMode = (process.env.REMOTION_RENDER_MODE || "blender").toLowerCase();
+            if (remotionMode === "remotion" || remotionMode === "local") {
+              try {
+                const { buildHerkRemotionEDL } = await import("./remotion-edl-director");
+                const { renderRemotionVideoToMp4 } = await import("./remotion-render-bridge");
+                const edl = buildHerkRemotionEDL(motionPlan, {
+                  title: data.title,
+                  brandHandle: "@orhan.islam",
+                  citationLabel: (data as any).sourceCitation || undefined,
+                  text3d: text3dTrack,
+                });
+                const remotionOut = await renderRemotionVideoToMp4({
+                  edl,
+                  outputPath: motionBgPath,
+                });
+                if (remotionOut) {
+                  renderedViaRemotion = true;
+                  console.log(`[server-render] Rendered via Remotion 3D + 2D Silhouette + Herk Edit Kit -> ${motionBgPath}`);
+                }
+              } catch (remErr) {
+                console.warn("[server-render] Remotion bridge error, falling back to Blender/Canvas:", remErr);
+              }
+            }
+
+            if (!renderedViaRemotion) {
+              // PRIMARY 3D ENGINE: Meshy PBR GLB + True Multi-Frame Animated Blender 4.2 Cycles 3D Story Engine!
+              // Falls back gracefully to @tanzil_quran 30fps flat-vector if Blender binary is not installed locally.
+              let blenderBundle: import("./blender-3d-bridge").Blender3DAssetBundle | null = null;
+              if (resolvedVisualMode === "meshy_blender_3d") {
+                try {
+                  const { renderMeshyBlender3DStoryBundle } = await import("./blender-3d-bridge");
+                  blenderBundle = await renderMeshyBlender3DStoryBundle({
+                    plan: motionPlan,
+                    text3d: text3dTrack,
+                    titleText: String(data.title || data.topic || ""),
+                    shouldAbort: () => Boolean(activeJobId && cancelledRenderJobIds.has(activeJobId)),
+                    onSpawnProcess: (proc) => {
+                      if (activeJobId && proc) registerActiveJobProcess(activeJobId, () => proc.kill("SIGKILL"));
+                    },
+                    onProgress: (pct) => {
+                      if (activeJobId) activeRenderProgressMap.set(activeJobId, Math.max(4, Math.min(54, Math.round(4 + pct * 0.50))));
+                    },
+                  });
+                } catch (blErr) {
+                  if (String((blErr as any)?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+                    throw blErr;
+                  }
+                  console.warn("[server-render] Meshy+Blender 3D Story fallback to Tanzil Vector 2D:", blErr);
+                }
+              } else if (motionPlan.artEngine === "cinema_3d") {
+                try {
+                  const { renderBlender3DAssetsForVideo } = await import("./blender-3d-bridge");
+                  blenderBundle = await renderBlender3DAssetsForVideo({
+                    plan: motionPlan,
+                    text3d: text3dTrack,
+                    shouldAbort: () => Boolean(activeJobId && cancelledRenderJobIds.has(activeJobId)),
+                    onSpawnProcess: (proc) => {
+                      if (activeJobId && proc) registerActiveJobProcess(activeJobId, () => proc.kill("SIGKILL"));
+                    },
+                    onProgress: (pct) => {
+                      if (activeJobId) activeRenderProgressMap.set(activeJobId, Math.max(4, Math.min(44, Math.round(4 + pct * 0.40))));
+                    },
+                  });
+                } catch (blErr) {
+                  if (String((blErr as any)?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+                    throw blErr;
+                  }
+                  console.warn("[server-render] Blender 3D Studio non-fatal fallback to Tanzil Vector 2D:", blErr);
+                }
+              }
+
+              try {
+                await renderMotionGraphicsVideoToMp4({
+                  plan: motionPlan,
+                  outputPath: motionBgPath,
+                  ffmpegPath,
+                  wordTimings: Array.isArray(data.bulgarianWordTimings) ? data.bulgarianWordTimings : undefined,
+                  brandHandle: data.brandHandle || "@orhan.islam",
+                  citationLabel: undefined,
+                  text3d: text3dTrack,
+                  blenderBundle,
+                  titleText: String(data.title || data.topic || ""),
+                  shouldAbort: () => Boolean(activeJobId && cancelledRenderJobIds.has(activeJobId)),
+                  onSpawnProcess: (proc) => {
+                    if (activeJobId && proc) registerActiveJobProcess(activeJobId, () => proc.kill("SIGKILL"));
+                  },
+                  onProgress: (pct) => {
+                    const base = blenderBundle ? 44 : 4;
+                    const span = blenderBundle ? 28 : 68;
+                    if (activeJobId) activeRenderProgressMap.set(activeJobId, Math.max(base, Math.min(72, Math.round(base + pct * (span / 100)))));
+                  },
+                });
+              } finally {
+                if (blenderBundle) {
+                  await blenderBundle.cleanup();
+                }
+              }
+            }
+
+            finalBgPath = motionBgPath;
+            isVideoBg = true;
+            isPreNormalized1080p = true;
+            isVectorMotionGraphics = true;
+            hasNative3DText = true;
+            builtAi3DStoryboard = true;
+            // Record scene transition timestamps (excluding t=0 and any Quran recitation intro) for ultra-subtle non-musical Halal wind-breath transitions
+            const quranIntroEndSec = Number(data.quranIntroMeta?.endSec) || 0;
+            motionTransitionTimestamps = motionPlan.scenes
+              .slice(1)
+              .map((sc: any) => Number(sc.startSec) || 0)
+              .filter((ts: number) => ts > Math.max(1.0, quranIntroEndSec + 0.5) && ts < audioDur - 1.0);
+            console.log(
+              `[server-render] Salafi 30fps Motion Graphics ready (palette=${motionPlan.paletteId}, ${motionPlan.scenes.length} live scenes):`,
+              finalBgPath,
+            );
+          } catch (motionErr) {
+            if (String((motionErr as any)?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+              throw motionErr;
+            }
+            console.warn(
+              "[server-render] Salafi Motion Graphics failed, falling back to Pexels B-Roll:",
+              motionErr,
+            );
+          }
+        }
+
+        // Mode B: AI 3D Halal Animated Storyboard
+        if (!builtAi3DStoryboard && resolvedVisualMode === "ai_3d_animated" && semanticScenes.length > 0 && audioDur >= 6.0) {
+          try {
+            const { generateHalal3DStoryboardAssets, build25DAnimationFilter } = await import(
+              "./animated-storyboard"
+            );
+            const storyboardScenes = await generateHalal3DStoryboardAssets({
+              scenes: semanticScenes,
+              audioDurationSec: audioDur,
+              title: data.title,
+              tmpDir,
+            });
+
+            const animatedClipPaths: string[] = [];
+            const storyboardTempImages: string[] = [];
+            const concatListPath = path.join(tmpDir, `ai3d_concat_${Date.now()}.txt`);
+            sessionTempFiles.add(concatListPath);
+
+            for (let i = 0; i < storyboardScenes.length; i++) {
+              const sc = storyboardScenes[i];
+              const clipPath = path.join(tmpDir, `ai3d_clip_${i}_${Date.now()}.mp4`);
+              const isFirst = i === 0;
+              const isLast = i === storyboardScenes.length - 1;
+
+              if (sc.imagePath) {
+                storyboardTempImages.push(sc.imagePath);
+                sessionTempFiles.add(sc.imagePath);
+                const vf = build25DAnimationFilter(sc.duration, sc.motionPreset, isFirst, isLast);
+                await new Promise((resolve, reject) => {
+                  ffmpeg()
+                    .setFfmpegPath(ffmpegPath)
+                    .input(sc.imagePath!)
+                    .inputOptions(["-loop 1"])
+                    .outputOptions([
+                      `-t ${sc.duration.toFixed(2)}`,
+                      `-vf ${vf}`,
+                      "-c:v libx264",
+                      "-preset ultrafast",
+                      "-profile:v high444",
+                      "-qp 0",
+                      "-pix_fmt yuv420p",
+                      "-an",
+                    ])
+                    .output(clipPath)
+                    .on("end", resolve)
+                    .on("error", reject)
+                    .run();
+                });
+                animatedClipPaths.push(clipPath);
+                sessionTempFiles.add(clipPath);
+              } else {
+                // Per-scene graceful fallback to verified 1080p Halal video clip
+                const fbUrl = getHalalVideoByConceptId(undefined, i).url;
+                const fbRaw = path.join(tmpDir, `ai3d_fb_${i}_${Date.now()}.mp4`);
+                const fbRes = await fetch(fbUrl, { headers: { "User-Agent": "Mozilla/5.0" } }).catch(() => null);
+                if (fbRes && fbRes.ok) {
+                  await fs.writeFile(fbRaw, BufferMod.from(await fbRes.arrayBuffer()));
+                  sessionTempFiles.add(fbRaw);
+                  storyboardTempImages.push(fbRaw);
+                  const fadeParts: string[] = [];
+                  if (sc.duration >= 1.2) {
+                    if (!isFirst) fadeParts.push("fade=t=in:st=0:d=0.35");
+                    if (!isLast) fadeParts.push(`fade=t=out:st=${Math.max(0.2, sc.duration - 0.35).toFixed(2)}:d=0.35`);
+                  }
+                  const fadeSuffix = fadeParts.length > 0 ? `,${fadeParts.join(",")}` : "";
+                  await new Promise((resolve, reject) => {
+                    ffmpeg()
+                      .setFfmpegPath(ffmpegPath)
+                      .input(fbRaw)
+                      .inputOptions(["-stream_loop -1"])
+                      .outputOptions([
+                        `-t ${sc.duration.toFixed(2)}`,
+                        `-vf scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=1080:1920,fps=30,setsar=1,format=yuv420p${fadeSuffix}`,
+                        "-c:v libx264",
+                        "-preset ultrafast",
+                        "-profile:v high444",
+                        "-qp 0",
+                        "-pix_fmt yuv420p",
+                        "-an",
+                      ])
+                      .output(clipPath)
+                      .on("end", resolve)
+                      .on("error", reject)
+                      .run();
+                  });
+                  animatedClipPaths.push(clipPath);
+                  sessionTempFiles.add(clipPath);
+                }
+              }
+            }
+
+            if (animatedClipPaths.length >= 2) {
+              const concatContent = animatedClipPaths
+                .map((p) => `file '${p.replace(/\\/g, "/")}'`)
+                .join("\n");
+              await fs.writeFile(concatListPath, concatContent);
+
+              const multiSceneBg = path.join(tmpDir, `ai3d_story_${Date.now()}.mp4`);
+              sessionTempFiles.add(multiSceneBg);
+              await new Promise((resolve, reject) => {
+                ffmpeg()
+                  .setFfmpegPath(ffmpegPath)
+                  .input(concatListPath)
+                  .inputOptions(["-f concat", "-safe 0"])
+                  .outputOptions(["-c copy"])
+                  .output(multiSceneBg)
+                  .on("end", resolve)
+                  .on("error", reject)
+                  .run();
+              });
+
+              finalBgPath = multiSceneBg;
+              sessionTempFiles.add(finalBgPath);
+              isVideoBg = true;
+              isPreNormalized1080p = true;
+              builtAi3DStoryboard = true;
+              console.log(
+                `[server-render] AI 3D Halal Animated Storyboard built (${animatedClipPaths.length} scenes):`,
+                finalBgPath,
+              );
+
+              for (const p of [...storyboardTempImages, ...animatedClipPaths, concatListPath]) {
+                await fs.unlink(p).catch(() => {});
+                sessionTempFiles.delete(p);
+              }
+            }
+          } catch (ai3dErr) {
+            console.warn(
+              "[server-render] AI 3D Animated Storyboard failed, falling back to Pexels B-Roll:",
+              ai3dErr,
+            );
+          }
+        }
+
         // Count how many distinct explicit concepts exist in the spoken script
         const explicitConcepts = new Set(
           semanticScenes
@@ -1081,9 +2159,10 @@ export async function executeRenderTask(opts: any): Promise<any> {
         const hasMultipleBRollUrls =
           Array.isArray(data.bRollUrls) && data.bRollUrls.length > 1;
         const shouldUseSemanticMultiScene =
-          hasExplicitSegments ||
-          hasMultipleBRollUrls ||
-          (semanticScenes.length > 1 && audioDur >= 6.0);
+          !builtAi3DStoryboard &&
+          (hasExplicitSegments ||
+            hasMultipleBRollUrls ||
+            (semanticScenes.length > 1 && audioDur >= 6.0));
 
         if (shouldUseSemanticMultiScene) {
           type ScheduledScene = { url: string; duration: number; theme: string };
@@ -1231,6 +2310,17 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
               if (rawClipPath) {
                 const normPath = path.join(tmpDir, `norm_${i}_${Date.now()}.mp4`);
+                const fadeParts: string[] = [];
+                if (schedule.length > 1 && seg.duration >= 1.2) {
+                  const fadeDur = 0.26;
+                  if (i > 0) {
+                    fadeParts.push(`fade=t=in:st=0:d=${fadeDur}`);
+                  }
+                  if (i < schedule.length - 1) {
+                    fadeParts.push(`fade=t=out:st=${Math.max(0.2, seg.duration - fadeDur).toFixed(2)}:d=${fadeDur}`);
+                  }
+                }
+                const fadeFilterSuffix = fadeParts.length > 0 ? `,${fadeParts.join(",")}` : "";
                 const runLosslessNormalize = (inputClip: string) =>
                   new Promise((resolve, reject) => {
                     ffmpeg()
@@ -1239,7 +2329,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                       .inputOptions(["-stream_loop -1"])
                       .outputOptions([
                         `-t ${seg.duration.toFixed(2)}`,
-                        "-vf scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=1080:1920,fps=30,setsar=1,format=yuv420p",
+                        `-vf scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=1080:1920,fps=30,setsar=1,format=yuv420p${fadeFilterSuffix}`,
                         "-c:v libx264",
                         "-preset ultrafast",
                         "-profile:v high444",
@@ -1314,14 +2404,26 @@ export async function executeRenderTask(opts: any): Promise<any> {
           }
         }
       } catch (bRollErr) {
+        if (String((bRollErr as any)?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+          throw bRollErr;
+        }
         console.warn(
           "[server-render] Semantic B-Roll build failed, falling back to primary bg:",
           bRollErr,
         );
       }
 
+      if (data._activeJobId && cancelledRenderJobIds.has(String(data._activeJobId))) {
+        throw new Error("RENDER_ABORTED_BY_USER");
+      }
+
       // 3. Generate ASS Subtitles
-      const ass = generateAssSubtitles(data, audioDur);
+      // For Motion Graphics mode, FORCE subtitlePosition="tiktok" & style="lower-third" (y=1420)
+      // even if caller passed "center", so subtitles ALWAYS sit cleanly BELOW the live animation!
+      const assData = isVectorMotionGraphics
+        ? { ...data, style: "lower-third", subtitlePosition: "tiktok", motionGraphicsLayout: true }
+        : data;
+      const ass = generateAssSubtitles(assData, audioDur);
 
       await fs.writeFile(assPath, "\uFEFF" + ass); // UTF-8 BOM helps some parsers
 
@@ -1336,6 +2438,20 @@ export async function executeRenderTask(opts: any): Promise<any> {
         const _fs = await import("fs");
         console.log(`[server-render] Does ${finalBgPath} exist?`, _fs.existsSync(finalBgPath));
       } catch (e) {}
+
+      // Standalone cover JPEG is generated post-render and attached natively via TikTok Studio Edit cover
+      // and Upload-Post cover_image_url — never overlaid onto Frame 0 (0.00s-0.07s) of the MP4 video.
+
+      const audioStatCheck = await fs.stat(audioPath).catch(() => null);
+      if (!audioStatCheck || audioStatCheck.size < 100) {
+        if (typeof data.audioUrl === "string" && data.audioUrl.startsWith("data:")) {
+          const b64Part = data.audioUrl.split(",")[1] || "";
+          if (b64Part) {
+            await fs.writeFile(audioPath, BufferMod.from(b64Part, "base64"));
+            activeRenderSessionFiles.add(audioPath);
+          }
+        }
+      }
 
       return new Promise<string>((resolve, reject) => {
         let cmd = ffmpeg();
@@ -1353,60 +2469,103 @@ export async function executeRenderTask(opts: any): Promise<any> {
         const height = is1080p ? 1920 : 1280;
 
         let ffmpegStderr = "";
-        // Dual-Zone Perceptual Background Pre-Conditioning strictly BEFORE burning vector ASS subtitles:
-        // 1. Spatio-temporal 3D denoise (hqdn3d=3.2:2.6:4.8:3.8) + optical depth-of-field bokeh (gblur=sigma=1.85)
-        //    + subtle contrast/brightness scrim (eq=brightness=-0.05:contrast=0.94:saturation=0.98) on [0:v]
-        //    cuts background high-frequency DCT bit demand by ~60% so no complex B-roll scene can ever starve
-        //    TikTok's ~2 Mbps re-encoder or cause macroblocking around the center subtitles.
-        // 2. Subtitles are burned AFTER the filter, preserving 100% razor-sharp vector text & zero mosquito-noise halos!
-        const bgPerceptualFilter =
-          "hqdn3d=3.2:2.6:4.8:3.8,gblur=sigma=1.85,eq=brightness=-0.05:contrast=0.94:saturation=0.98";
+        const bgPerceptualFilter = isVectorMotionGraphics
+          ? "unsharp=5:5:0.45:3:3:0.0"
+          : "hqdn3d=3.2:2.6:4.8:3.8,gblur=sigma=1.85,eq=brightness=-0.05:contrast=0.94:saturation=0.98";
+        const subtitleFilterSuffix = hasNative3DText ? "" : `,subtitles='${escapedAssPath}'`;
         const videoFilterChain =
           isPreNormalized1080p && is1080p
-            ? `[0:v]${bgPerceptualFilter},subtitles='${escapedAssPath}'[v]`
-            : `[0:v]crop='min(iw,ih*9/16)':'min(iw*16/9,ih)',scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=${width}:${height},setsar=1,${bgPerceptualFilter},subtitles='${escapedAssPath}'[v]`;
+            ? bgPerceptualFilter
+              ? `[0:v]${bgPerceptualFilter}${subtitleFilterSuffix}[v]`
+              : hasNative3DText
+                ? `[0:v]null[v]`
+                : `[0:v]subtitles='${escapedAssPath}'[v]`
+            : bgPerceptualFilter
+              ? `[0:v]crop='min(iw,ih*9/16)':'min(iw*16/9,ih)',scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=${width}:${height},setsar=1,${bgPerceptualFilter}${subtitleFilterSuffix}[v]`
+              : `[0:v]crop='min(iw,ih*9/16)':'min(iw*16/9,ih)',scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=${width}:${height},setsar=1${subtitleFilterSuffix}[v]`;
+
+        // Build audio filter: Broadcast Voice Mastering + crisp 100% non-musical Halal wind-whoosh SFX on Motion Graphics scene transitions
+        const audioComplexFilters: string[] = [];
+        if (isVectorMotionGraphics && motionTransitionTimestamps.length > 0) {
+          const sfxLabels: string[] = [];
+          motionTransitionTimestamps.slice(0, 14).forEach((ts, idx) => {
+            const delayMs = Math.max(0, Math.round((ts - 0.14) * 1000));
+            const lbl = `sfx${idx}`;
+            // Pure sculpted pink-noise cinema air-whoosh (0% musical notes/pitch/instruments/rhythm, native 48kHz)
+            audioComplexFilters.push(
+              `anoisesrc=d=0.42:c=pink:r=48000:a=0.38,bandpass=f=750:w=900,highpass=f=180,lowpass=f=2400,afade=t=in:st=0:d=0.14,afade=t=out:st=0.22:d=0.20,adelay=${delayMs}|${delayMs},apad[${lbl}]`,
+            );
+            sfxLabels.push(`[${lbl}]`);
+          });
+          audioComplexFilters.push(
+            `[1:a]highpass=f=45,treble=g=2:f=3500:w=0.7,acompressor=threshold=-18dB:ratio=2.5:attack=5:release=50,bass=g=3:f=110:w=0.6,loudnorm=I=-14:LRA=9:TP=-1.0,apad[voice]`,
+          );
+          if (sfxLabels.length === 1) {
+            audioComplexFilters.push(
+              `[voice]${sfxLabels[0]}amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]`,
+            );
+          } else {
+            audioComplexFilters.push(
+              `${sfxLabels.join("")}amix=inputs=${sfxLabels.length}:duration=first:dropout_transition=0,volume=${sfxLabels.length}[sfxmix]`,
+            );
+            audioComplexFilters.push(
+              `[voice][sfxmix]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]`,
+            );
+          }
+        } else {
+          audioComplexFilters.push(
+            `[1:a]highpass=f=45,treble=g=2:f=3500:w=0.7,acompressor=threshold=-18dB:ratio=2.5:attack=5:release=50,bass=g=3:f=110:w=0.6,loudnorm=I=-14:LRA=9:TP=-1.0,apad[a]`,
+          );
+        }
 
         cmd
           .complexFilter([
-            // Single-encode True 1080p Dual-Zone Perceptual Master + burned-in vector TikTok subtitles (Zero macroblock pixelation)
+            // Single-encode True 1080p TikTok HD Master + burned-in razor-sharp vector subtitles (Zero noise starvation!)
             videoFilterChain,
-            `[1:a]highpass=f=45,treble=g=2:f=3500:w=0.7,acompressor=threshold=-18dB:ratio=2.5:attack=5:release=50,bass=g=3:f=110:w=0.6,loudnorm=I=-14:LRA=9:TP=-1.0,apad[a]`,
+            ...audioComplexFilters,
           ])
           .outputOptions([
             "-map [v]",
             "-map [a]",
             "-c:v libx264",
             "-tag:v avc1",
-            "-preset medium",
+            "-preset faster",
             "-profile:v high",
-            "-level 4.1",
+            "-level 4.2",
             "-pix_fmt yuv420p",
             "-colorspace bt709",
             "-color_trc bt709",
             "-color_primaries bt709",
             "-color_range tv",
             "-movflags +faststart",
-            "-crf 17",
-            "-maxrate 8000k",
-            "-bufsize 16000k",
-            "-refs 4",
+            "-crf 18",
+            "-maxrate 5500k",
+            "-bufsize 11000k",
+            "-refs 3",
             "-bf 2",
             "-r 30",
             "-vsync cfr",
-            "-g 60",
-            "-keyint_min 60",
+            "-g 30",
+            "-keyint_min 30",
             "-sc_threshold 0",
             "-flags +cgop",
-            "-x264-params ref=4:bframes=2:aq-mode=3:aq-strength=1.0:psy-rd=1.0,0.10:deblock=0,0:rc-lookahead=40:me=umh:subme=8:trellis=2",
+            "-x264-params ref=3:bframes=2:aq-mode=3:aq-strength=0.95:psy-rd=1.05,0.12:deblock=-1,-1:rc-lookahead=25",
             "-c:a aac",
             "-profile:a aac_low",
-            "-b:a 192k",
-            "-ar 44100",
+            "-b:a 256k",
+            "-ar 48000",
             "-ac 2",
             `-t ${Number(audioDur).toFixed(2)}`,
           ])
           .outputFormat("mp4")
           .on("start", (commandLine: string) => {
+            if (data?._activeJobId) {
+              registerActiveJobProcess(String(data._activeJobId), () => {
+                try {
+                  cmd.kill("SIGKILL");
+                } catch {}
+              });
+            }
             console.log(`[server-render] FFmpeg started with command: ${commandLine}`);
           })
           .on("stderr", (line: string) => {
@@ -1414,6 +2573,10 @@ export async function executeRenderTask(opts: any): Promise<any> {
           })
           .on("progress", (progress: any) => {
             if (progress.percent) {
+              if (data?._activeJobId) {
+                const mapped = Math.max(72, Math.min(98, Math.round(72 + Number(progress.percent) * 0.26)));
+                activeRenderProgressMap.set(String(data._activeJobId), mapped);
+              }
               console.log(
                 `[server-render] Rendering progress: ${progress.percent.toFixed(1)}% (time: ${progress.timemark})`,
               );
@@ -1495,7 +2658,7 @@ export const runServerRender = createServerFn({ method: "POST" })
 // BACKGROUND SERVER JOBS (SURVIVE BROWSER CLOSE)
 // ==========================================
 
-export const activeRenderSessionFiles = new Set<string>();
+export const activeRenderSessionFiles: Set<string> = getRenderRuntime().activeRenderSessionFiles;
 
 async function aggressivelyCleanServerDisk(forceAll = false) {
   try {
@@ -1505,7 +2668,7 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
     const { exec } = await import("child_process");
     const now = Date.now();
 
-    // 0. If forceAll is true, synchronously await shell commands to flush PM2 logs, vacuum systemd journals, clean apt/npm caches, and purge temp/log folders
+    // 0. If forceAll is true, flush PM2 logs, vacuum journals, clean apt/npm caches (NEVER wipe HuggingFace faster-whisper model cache!)
     if (forceAll) {
       await new Promise<void>((resolve) => {
         const cmd = [
@@ -1514,7 +2677,7 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
           "journalctl --vacuum-time=1d 2>/dev/null",
           "apt-get clean 2>/dev/null",
           "npm cache clean --force 2>/dev/null",
-          "rm -rf /var/cache/* ~/.cache/* /root/.cache/* /home/*/.cache/* ~/.npm/* /root/.npm/* /home/*/.npm/* /var/log/*.gz /var/log/*/*/*.gz 2>/dev/null",
+          "rm -rf /var/cache/apt/archives/*.deb ~/.npm/* /root/.npm/* /home/*/.npm/* /var/log/*.gz /var/log/*/*/*.gz 2>/dev/null",
         ].join("; ");
         exec(cmd, { timeout: 15000 }, () => resolve());
       });
@@ -1537,6 +2700,13 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
           "audio_",
           "frame_",
           "bg_",
+          "motion_bg_",
+          "blender3d_",
+          "w_align_",
+          "subs_",
+          "norm_",
+          "ai3d_",
+          "remotion_edl_",
           "export_",
           "islamic-tts-",
           "islamic-align-",
@@ -1552,7 +2722,12 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
             const fp = path.join(tmpDir, f);
             if (activeRenderSessionFiles.has(fp)) continue; // PROTECTION
             const st = await fs.stat(fp).catch(() => null);
-            const threshold = forceAll ? 0 : 30 * 60 * 1000;
+            const isQueuedAudio = f.startsWith("audio_") || f.startsWith("islamic-tts-") || f.startsWith("islamic-align-");
+            const threshold = isQueuedAudio
+              ? 2 * 60 * 60 * 1000
+              : forceAll
+                ? 5 * 60 * 1000
+                : 30 * 60 * 1000;
             if (st && now - st.mtimeMs >= threshold) {
               await fs.rm(fp, { recursive: true, force: true }).catch(() => {});
             }
@@ -1574,7 +2749,7 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
           if (lf.endsWith(".log")) {
             const lPath = path.join(lDir, lf);
             const st = await fs.stat(lPath).catch(() => null);
-            if (st && (forceAll || st.size > 5 * 1024 * 1024)) {
+            if (st && st.size > 5 * 1024 * 1024) {
               await fs.writeFile(lPath, "").catch(() => {});
             }
           }
@@ -1582,100 +2757,130 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
       } catch {}
     }
 
-    // 3. Clean up old finished or partial jobs in ~/.islamicreels_jobs (STRICT 5GB SSD PROTECTION)
+    // 3. Clean up old orphan or expired jobs in ~/.islamicreels_jobs (7-day / 15-video safe retention)
     try {
       const jobsDir = path.join(os.homedir(), ".islamicreels_jobs");
       const jFiles = await fs.readdir(jobsDir).catch(() => []);
+      const jobsFile = path.join(jobsDir, "jobs.json");
 
       const activeIds = new Set<string>();
       const completedIds = new Set<string>();
-      try {
-        const jobsFile = path.join(jobsDir, "jobs.json");
-        const raw = await fs.readFile(jobsFile, "utf-8");
-        const jobsList = JSON.parse(raw);
-        if (Array.isArray(jobsList)) {
-          jobsList.forEach((j: any) => {
-            if (
-              j &&
-              (j.status === "processing" || j.status === "rendering" || j.status === "queued")
-            ) {
-              activeIds.add(j.id);
-            } else if (j && j.status === "completed") {
-              completedIds.add(j.id);
-            }
-          });
-          // STRICT CAP: Keep at most 8 jobs total in JSON to prevent disk/metadata bloat
-          if (jobsList.length > 8) {
-            const trimmed = jobsList.slice(0, 8);
-            const tmpJobsFile = `${jobsFile}.tmp.${Date.now()}`;
-            let success = false;
-            try {
-              await fs.writeFile(tmpJobsFile, JSON.stringify(trimmed, null, 2), "utf-8");
-              await fs.rename(tmpJobsFile, jobsFile);
-              success = true;
-            } catch {
-            } finally {
-              if (!success) {
-                await fs.unlink(tmpJobsFile).catch(() => {});
+      const scheduledIds = new Set<string>();
+      let parsedJobsOk = false;
+
+      const jobsStat = await fs.stat(jobsFile).catch(() => null);
+      if (!jobsStat || jobsStat.size === 0) {
+        parsedJobsOk = true;
+      } else {
+        try {
+          const raw = await fs.readFile(jobsFile, "utf-8");
+          const jobsList = JSON.parse(raw);
+          if (Array.isArray(jobsList)) {
+            parsedJobsOk = true;
+            jobsList.forEach((j: any) => {
+              if (!j?.id) return;
+              if (j.scheduledPublishAtMs || j.scheduledPublishDate) {
+                scheduledIds.add(j.id);
+              }
+              if (j.status === "processing" || j.status === "rendering" || j.status === "queued") {
+                activeIds.add(j.id);
+              } else if (j.status === "completed") {
+                completedIds.add(j.id);
+              }
+            });
+            // Keep up to 15 recent jobs in JSON (never drop scheduled or active jobs)
+            if (jobsList.length > 15) {
+              const pinned = jobsList.filter(
+                (j: any) =>
+                  j &&
+                  (j.status === "rendering" ||
+                    j.status === "queued" ||
+                    j.scheduledPublishAtMs ||
+                    j.scheduledPublishDate),
+              );
+              const pinnedIds = new Set(pinned.map((j: any) => j.id));
+              const others = jobsList.filter((j: any) => j && !pinnedIds.has(j.id));
+              const trimmed = [...pinned, ...others].slice(0, Math.max(15, pinned.length));
+              const tmpJobsFile = `${jobsFile}.tmp.${Date.now()}.${Math.random().toString(36).slice(2)}`;
+              let success = false;
+              try {
+                await fs.writeFile(tmpJobsFile, JSON.stringify(trimmed, null, 2), "utf-8");
+                await fs.rename(tmpJobsFile, jobsFile);
+                success = true;
+              } catch {
+              } finally {
+                if (!success) {
+                  await fs.unlink(tmpJobsFile).catch(() => {});
+                }
               }
             }
           }
+        } catch {
+          // Concurrent write or transient read issue -> NEVER purge job files with empty completedIds!
+          parsedJobsOk = false;
         }
-      } catch {}
-
-      // Collect stats for all completed or orphan files in jobs directory to sort by age
-      const fileStats: {
-        name: string;
-        path: string;
-        mtimeMs: number;
-        isActive: boolean;
-        isCompleted: boolean;
-      }[] = [];
-      for (const jf of jFiles) {
-        // STRICT EXEMPTION: Never purge metadata indexes, json stores, or the permanent video cache directory
-        if (jf.endsWith(".json") || jf === "video_cache" || jf === "halal_verified_videos.json") {
-          continue;
-        }
-        const jp = path.join(jobsDir, jf);
-        const st = await fs.stat(jp).catch(() => null);
-        if (!st) continue;
-        const isActivelyRendering = Array.from(activeIds).some((id) => jf.startsWith(id));
-        const isCompletedJob = Array.from(completedIds).some((id) => jf.startsWith(id));
-        fileStats.push({
-          name: jf,
-          path: jp,
-          mtimeMs: st.mtimeMs,
-          isActive: isActivelyRendering,
-          isCompleted: isCompletedJob,
-        });
       }
 
-      // Sort newest to oldest
-      fileStats.sort((a, b) => b.mtimeMs - a.mtimeMs);
-
-      let completedMp4Count = 0;
-      for (const fsItem of fileStats) {
-        if (fsItem.isActive) continue;
-
-        if (fsItem.isCompleted || fsItem.name.endsWith(".mp4")) {
-          if (fsItem.name.endsWith(".mp4")) {
-            completedMp4Count++;
-          }
-          // STRICT LIMIT: If we already kept 8 completed MP4 files, delete any older ones immediately regardless of age
-          if (completedMp4Count > 8) {
-            await fs.rm(fsItem.path, { recursive: true, force: true }).catch(() => {});
+      if (parsedJobsOk) {
+        const fileStats: {
+          name: string;
+          path: string;
+          mtimeMs: number;
+          isActive: boolean;
+          isCompleted: boolean;
+          isScheduled: boolean;
+        }[] = [];
+        for (const jf of jFiles) {
+          if (
+            jf.endsWith(".json") ||
+            jf.includes(".json.tmp.") ||
+            jf === "video_cache" ||
+            jf === "blender3d_world_cache" ||
+            jf === "halal_verified_videos.json"
+          ) {
             continue;
           }
-          // Keep completed jobs for 24 hours so user can download/inspect them
-          const completedThreshold = 24 * 60 * 60 * 1000;
-          if (now - fsItem.mtimeMs >= completedThreshold) {
-            await fs.rm(fsItem.path, { recursive: true, force: true }).catch(() => {});
-          }
-        } else {
-          // Temporary/orphan files in job dir: delete immediately on forceAll or after 2 hours
-          const tempThreshold = forceAll ? 0 : 2 * 60 * 60 * 1000;
-          if (now - fsItem.mtimeMs >= tempThreshold) {
-            await fs.rm(fsItem.path, { recursive: true, force: true }).catch(() => {});
+          const jp = path.join(jobsDir, jf);
+          const st = await fs.stat(jp).catch(() => null);
+          if (!st) continue;
+          const isActivelyRendering =
+            getRenderRuntime().currentRenderingJobId === jf.replace(/\.mp4$/, "") ||
+            Array.from(activeIds).some((id) => jf.startsWith(id));
+          const isCompletedJob = Array.from(completedIds).some((id) => jf.startsWith(id));
+          const isScheduledJob = Array.from(scheduledIds).some((id) => jf.startsWith(id));
+          fileStats.push({
+            name: jf,
+            path: jp,
+            mtimeMs: st.mtimeMs,
+            isActive: isActivelyRendering,
+            isCompleted: isCompletedJob,
+            isScheduled: isScheduledJob,
+          });
+        }
+
+        fileStats.sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+        // Keep completed videos & their covers for 7 full days (up to 15 videos); scheduled videos are 100% immune
+        const completedThreshold = 7 * 24 * 60 * 60 * 1000;
+        let completedMp4Count = 0;
+        for (const fsItem of fileStats) {
+          if (fsItem.isActive || fsItem.isScheduled) continue;
+
+          if (fsItem.isCompleted) {
+            if (fsItem.name.endsWith(".mp4")) {
+              completedMp4Count++;
+              if (completedMp4Count > 15 || now - fsItem.mtimeMs >= completedThreshold) {
+                await fs.rm(fsItem.path, { recursive: true, force: true }).catch(() => {});
+              }
+            } else if (now - fsItem.mtimeMs >= completedThreshold) {
+              await fs.rm(fsItem.path, { recursive: true, force: true }).catch(() => {});
+            }
+          } else {
+            // True orphan file (job already deleted from jobs.json): clean after 1 hour
+            const orphanThreshold = 60 * 60 * 1000;
+            if (now - fsItem.mtimeMs >= orphanThreshold) {
+              await fs.rm(fsItem.path, { recursive: true, force: true }).catch(() => {});
+            }
           }
         }
       }
@@ -1690,7 +2895,12 @@ export const getJobsDir = async () => {
   const dir = path.join(os.homedir(), ".islamicreels_jobs");
   await fs.mkdir(dir, { recursive: true }).catch(() => {});
 
-  await aggressivelyCleanServerDisk(false);
+  const rt = getRenderRuntime();
+  const now = Date.now();
+  if (now - rt.lastPassiveDiskCleanupAt >= 15 * 60 * 1000) {
+    rt.lastPassiveDiskCleanupAt = now;
+    aggressivelyCleanServerDisk(false).catch(() => {});
+  }
   scheduleServerMaintenance();
 
   return dir;
@@ -1710,14 +2920,20 @@ export type ServerJobRecord = {
   isAutopilot?: boolean;
   seoTitle?: string;
   viralCaption?: string;
+  pinnedComment?: string;
   webhookDispatched?: boolean;
   tiktokPublished?: boolean;
   tiktokPublishRequestId?: string;
   tiktokPublishError?: string;
   tiktokPublishedAt?: number;
+  scheduledPublishDate?: string;
+  scheduledPublishTime?: string;
+  scheduledPublishAtMs?: number;
   thumbnailDataUrl?: string;
   hasThumbnail?: boolean;
   stagedCoverUrl?: string;
+  progressPercent?: number;
+  queuePosition?: number;
 };
 
 export async function generateAndStorePostRenderSocialKit(params: {
@@ -1730,15 +2946,19 @@ export async function generateAndStorePostRenderSocialKit(params: {
 }): Promise<{
   seoTitle: string;
   viralCaption: string;
+  pinnedComment: string;
   webhookDispatched: boolean;
   tiktokPublished?: boolean;
   tiktokPublishRequestId?: string;
   tiktokPublishError?: string;
   tiktokPublishedAt?: number;
+  scheduledPublishDate?: string;
+  scheduledPublishTime?: string;
+  scheduledPublishAtMs?: number;
   thumbnailDataUrl?: string;
   stagedCoverUrl?: string;
 }> {
-  const { generateTikTokSEOTitle, formatViralSocialCaption } = await import("./caption.functions");
+  const { generateTikTokSEOTitle, formatViralSocialCaption, generatePinnedFirstComment } = await import("./caption.functions");
   const rawTitle = params.title || params.jobData?.scriptureReference || params.jobData?.topic || "Ислямска мъдрост";
   const sw = params.jobData?.scriptWorkflow;
   const dalilText = params.jobData?.fullDalilText || sw?.dalilText || "";
@@ -1759,12 +2979,20 @@ export async function generateAndStorePostRenderSocialKit(params: {
     actionStep,
     isQuran,
   });
+  const pinnedComment =
+    params.jobData?.pinnedComment ||
+    generatePinnedFirstComment({
+      title: rawTitle,
+      explanation,
+      actionStep,
+    });
 
   try {
     const fs = (await import("fs")).promises;
     const path = await import("path");
     const dir = await getJobsDir();
     await fs.writeFile(path.join(dir, `${params.jobId}_caption.txt`), viralCaption, "utf-8");
+    await fs.writeFile(path.join(dir, `${params.jobId}_pinned_comment.txt`), pinnedComment, "utf-8");
   } catch (e) {
     console.warn("[social-kit] Could not write caption file:", e);
   }
@@ -1791,6 +3019,8 @@ export async function generateAndStorePostRenderSocialKit(params: {
   let tiktokPublished = false;
   let tiktokPublishRequestId: string | undefined;
   let tiktokPublishError: string | undefined;
+  let qaReport: any = undefined;
+  let awaitingApproval = false;
 
   if (params.dispatchWebhook !== false) {
     try {
@@ -1813,21 +3043,90 @@ export async function generateAndStorePostRenderSocialKit(params: {
       });
       webhookDispatched = whRes.sent;
 
-      // Automatic Upload-Post.com Direct TikTok / Reels / Shorts Publishing with Cover Image
+      // Package A: Automatic Post-Render QA Gate (ffprobe + volumedetect + 3-frame Gemini Vision)
+      if (params.mp4FilePath) {
+        try {
+          const { runPostRenderQAGate } = await import("./post-render-qa");
+          let expectedDur = Number(params.jobData?.audioDurationSec || 0) || 0;
+          if (expectedDur <= 0 && Array.isArray(params.jobData?.bulgarianWordTimings) && params.jobData.bulgarianWordTimings.length > 0) {
+            expectedDur = Math.max(...params.jobData.bulgarianWordTimings.map((t: any) => Number(t?.end) || 0));
+          }
+          if (expectedDur <= 0 && typeof params.jobData?.audioFilePath === "string") {
+            try {
+              const { execFile } = await import("child_process");
+              const util = await import("util");
+              const { stdout } = await util.promisify(execFile)("ffprobe", [
+                "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1",
+                params.jobData.audioFilePath,
+              ]);
+              const pDur = parseFloat(stdout.trim());
+              if (!isNaN(pDur) && pDur > 0) expectedDur = pDur;
+            } catch {}
+          }
+          qaReport = await runPostRenderQAGate({
+            videoPath: params.mp4FilePath,
+            expectedDurationSec: expectedDur > 0 ? expectedDur : undefined,
+          });
+          console.log(`[post-render-qa] Job ${params.jobId}: passed=${qaReport.passed}, score=${qaReport.score}, res=${qaReport.resolution}, vol=${qaReport.meanVolumeDb}dB`);
+        } catch (qaErr) {
+          console.warn("[post-render-qa] Non-fatal QA warning:", qaErr);
+        }
+      }
+
+      // Automatic Direct TikTok Publishing OR Scheduled Publish Registration
       const cfg = await readAutopilotConfigDirect();
-      if (
-        cfg.uploadPostEnabled &&
-        cfg.uploadPostApiKey &&
-        cfg.uploadPostUser &&
+      const isAutopilotJob = Boolean(params.isAutopilot ?? params.jobData?.isAutopilot);
+      const rawScheduledDate = params.jobData?.scheduledDate || (params as any).scheduledDate;
+      const scheduledFutureMs = rawScheduledDate ? Date.parse(String(rawScheduledDate)) : NaN;
+      const isScheduledForFuture = Number.isFinite(scheduledFutureMs) && scheduledFutureMs > Date.now() + 90_000;
+
+      const qaBlocked = qaReport && qaReport.passed === false;
+      if (qaBlocked) {
+        tiktokPublishError = `Спряно от Post-Render QA: ${(qaReport.issues || []).join("; ")}`;
+        awaitingApproval = true;
+        console.warn(`[post-render-qa] Blocked TikTok auto-upload for ${params.jobId}:`, tiktokPublishError);
+      } else if (isAutopilotJob && cfg.requireApprovalBeforeUpload) {
+        awaitingApproval = true;
+        console.log(`[approval-gate] Job ${params.jobId} passed QA and is awaiting 1-click user approval before TikTok upload.`);
+      } else if (isScheduledForFuture) {
+        // Register for exact scheduled Bulgarian upload via `processScheduledJobUploadsDirect` instead of publishing 1 hour early!
+        const { getBulgarianTime } = await import("./bulgarian-time");
+        const bgTarget = getBulgarianTime(new Date(scheduledFutureMs));
+        (params as any)._resolvedScheduledDate = bgTarget.dateKey;
+        (params as any)._resolvedScheduledTime = bgTarget.timeHm;
+        (params as any)._resolvedScheduledAtMs = scheduledFutureMs;
+        console.log(
+          `[autopilot-scheduler] Pre-rendered job ${params.jobId} staged & scheduled for exact TikTok upload at ${bgTarget.dateKey} ${bgTarget.timeHm} (Europe/Sofia).`,
+        );
+      } else if (
+        isAutopilotJob &&
+        cfg.uploadPostEnabled !== false &&
         params.mp4FilePath
       ) {
-        const isAlreadyPublished = Boolean(
+        // Re-read jobs.json right before auto-publish: if the user already clicked "Планирай" in Downloads while rendering,
+        // respect their chosen schedule and DO NOT upload prematurely!
+        let userScheduledInMeanwhile = false;
+        let isAlreadyPublished = Boolean(
           params.jobData?.tiktokPublished ||
           (params as any).tiktokPublished
         );
+        try {
+          const fs = (await import("fs")).promises;
+          const path = await import("path");
+          const dir = await getJobsDir();
+          const latestJobs = JSON.parse(await fs.readFile(path.join(dir, "jobs.json"), "utf-8"));
+          const curEntry = Array.isArray(latestJobs) ? latestJobs.find((j: any) => j && j.id === params.jobId) : null;
+          if (curEntry?.tiktokPublished) isAlreadyPublished = true;
+          if (curEntry?.scheduledPublishAtMs && Number(curEntry.scheduledPublishAtMs) > Date.now() + 30_000) {
+            userScheduledInMeanwhile = true;
+          }
+        } catch {}
+
         if (isAlreadyPublished) {
           console.log(`[upload-post] Job ${params.jobId} is already marked as published. Skipping auto-publish.`);
           tiktokPublished = true;
+        } else if (userScheduledInMeanwhile) {
+          console.log(`[autopilot-scheduler] Job ${params.jobId} has an active user schedule in Downloads. Deferring upload to scheduled time.`);
         } else {
           console.log(`[upload-post] Auto-publishing ${params.jobId} with cover to ${cfg.uploadPostPlatforms.join(", ")}...`);
           const upRes = await publishVideoViaUploadPostDirect({
@@ -1836,7 +3135,7 @@ export async function generateAndStorePostRenderSocialKit(params: {
             title: rawTitle,
             caption: viralCaption,
             coverImagePath: thumbnailFilePath,
-            scheduledDate: params.jobData?.scheduledDate || (params as any).scheduledDate,
+            scheduledDate: rawScheduledDate,
           });
           tiktokPublished = upRes.published;
           tiktokPublishRequestId = upRes.requestId;
@@ -1867,23 +3166,28 @@ export async function generateAndStorePostRenderSocialKit(params: {
   return {
     seoTitle,
     viralCaption,
+    pinnedComment,
     webhookDispatched,
     tiktokPublished,
     tiktokPublishRequestId,
     tiktokPublishError,
+    scheduledPublishDate: (params as any)._resolvedScheduledDate,
+    scheduledPublishTime: (params as any)._resolvedScheduledTime,
+    scheduledPublishAtMs: (params as any)._resolvedScheduledAtMs,
     thumbnailDataUrl,
     stagedCoverUrl,
-  };
+    qaReport: typeof qaReport !== "undefined" ? qaReport : undefined,
+    awaitingApproval: typeof awaitingApproval !== "undefined" ? awaitingApproval : false,
+  } as any;
 }
 
-let jobsWriteLock: Promise<any> = Promise.resolve();
-
 export function withJobsLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = jobsWriteLock.then(
+  const rt = getRenderRuntime();
+  const next = rt.jobsWriteLock.then(
     () => fn(),
     () => fn(),
   );
-  jobsWriteLock = next.catch(() => {});
+  rt.jobsWriteLock = next.catch(() => {});
   return next;
 }
 
@@ -1935,8 +3239,32 @@ type QueuedRenderJob = {
   title: string;
 };
 
-const backgroundRenderQueue: QueuedRenderJob[] = [];
-let isQueueProcessing = false;
+const backgroundRenderQueue: QueuedRenderJob[] = getRenderRuntime().backgroundRenderQueue;
+const cancelledRenderJobIds: Set<string> = getRenderRuntime().cancelledRenderJobIds;
+const activeRenderProgressMap: Map<string, number> = getRenderRuntime().activeRenderProgressMap;
+const activeJobKillCallbacks: Map<string, Set<() => void>> = getRenderRuntime().activeJobKillCallbacks;
+
+function registerActiveJobProcess(jobId: string, killFn: () => void) {
+  if (!jobId) return;
+  let set = activeJobKillCallbacks.get(jobId);
+  if (!set) {
+    set = new Set();
+    activeJobKillCallbacks.set(jobId, set);
+  }
+  set.add(killFn);
+}
+
+function killActiveJobProcesses(jobId: string) {
+  const set = activeJobKillCallbacks.get(jobId);
+  if (set) {
+    for (const fn of set) {
+      try {
+        fn();
+      } catch {}
+    }
+    activeJobKillCallbacks.delete(jobId);
+  }
+}
 
 async function recoverInterruptedJobs() {
   try {
@@ -1944,18 +3272,20 @@ async function recoverInterruptedJobs() {
       const jobs = await loadJobs();
       let modified = false;
       for (const j of jobs) {
-        if (j && (j.status === "rendering" || j.status === "queued") && j.data) {
-          if (j.status === "rendering") {
+        if (!j || cancelledRenderJobIds.has(j.id)) continue;
+        if ((j.status === "rendering" || j.status === "queued") && j.data) {
+          const rtCur = getRenderRuntime().currentRenderingJobId;
+          if (j.status === "rendering" && rtCur !== j.id) {
             console.log(
               `[server-recovery] Recovering interrupted job ${j.id} (${j.title}) -> setting back to queued.`,
             );
             j.status = "queued";
             modified = true;
           }
-          if (!backgroundRenderQueue.some((item) => item.id === j.id)) {
+          if (rtCur !== j.id && !backgroundRenderQueue.some((item) => item.id === j.id)) {
             backgroundRenderQueue.push({
               id: j.id,
-              data: j.data,
+              data: j.isAutopilot ? { ...j.data, isAutopilot: true } : j.data,
               title: j.title || "Ислямско видео",
             });
           }
@@ -1965,7 +3295,7 @@ async function recoverInterruptedJobs() {
         await writeJobsFile(jobs);
       }
     });
-    if (backgroundRenderQueue.length > 0 && !isQueueProcessing) {
+    if (backgroundRenderQueue.length > 0 && !getRenderRuntime().isQueueProcessing) {
       processRenderQueue().catch((e) => console.error("[server-recovery] Queue resume error:", e));
     }
   } catch (e) {
@@ -1974,147 +3304,223 @@ async function recoverInterruptedJobs() {
 }
 
 async function processRenderQueue() {
-  if (isQueueProcessing) return;
-  isQueueProcessing = true;
+  const rt = getRenderRuntime();
+  if (rt.isQueueProcessing) return;
+  rt.isQueueProcessing = true;
 
   try {
-    const allJobs = await loadJobs();
-    const queuedInFile = allJobs.filter((j: any) => j.status === "queued" && j.data);
-    for (const qj of queuedInFile) {
-      if (!backgroundRenderQueue.some((item) => item.id === qj.id)) {
-        backgroundRenderQueue.push({
-          id: qj.id,
-          data: qj.data,
-          title: qj.title || "Ислямско видео",
-        });
-      }
-    }
-  } catch {}
-
-  while (backgroundRenderQueue.length > 0) {
-    const item = backgroundRenderQueue.shift()!;
-    const fs = (await import("fs")).promises;
-    const path = await import("path");
-    const dir = await getJobsDir();
-    const targetMp4 = path.join(dir, `${item.id}.mp4`);
-
     try {
-      console.log(
-        `[server-queue] Starting queued render for ${item.id} (${item.title})... Queue remaining: ${backgroundRenderQueue.length}`,
+      const allJobs = await loadJobs();
+      const queuedInFile = allJobs.filter(
+        (j: any) => j && j.status === "queued" && j.data && !cancelledRenderJobIds.has(j.id),
       );
+      for (const qj of queuedInFile) {
+        if (!backgroundRenderQueue.some((item) => item.id === qj.id)) {
+          backgroundRenderQueue.push({
+            id: qj.id,
+            data: qj.isAutopilot ? { ...qj.data, isAutopilot: true } : qj.data,
+            title: qj.title || "Ислямско видео",
+          });
+        }
+      }
+    } catch {}
 
+    while (backgroundRenderQueue.length > 0) {
+      const item = backgroundRenderQueue.shift()!;
+      if (!item?.id || cancelledRenderJobIds.has(item.id)) {
+        continue;
+      }
+
+      const fs = (await import("fs")).promises;
+      const path = await import("path");
+      const dir = await getJobsDir();
+      const targetMp4 = path.join(dir, `${item.id}.mp4`);
+
+      // Skip immediately if user already deleted this job from jobs.json while it was waiting in queue!
+      let stillExistsInJobs = false;
+      let jobIsAutopilot = Boolean(item.data?.isAutopilot);
       await withJobsLock(async () => {
         const startJobs = await loadJobs();
         const sIdx = startJobs.findIndex((j: any) => j.id === item.id);
-        if (sIdx !== -1) {
+        if (sIdx !== -1 && !cancelledRenderJobIds.has(item.id)) {
+          stillExistsInJobs = true;
+          jobIsAutopilot = Boolean(jobIsAutopilot || startJobs[sIdx].isAutopilot);
           startJobs[sIdx].status = "rendering";
           await writeJobsFile(startJobs);
         }
       });
-      await updateGenerationEntryDirect(item.id, {
-        status: "rendering",
-      }).catch((e) => console.error("[history] Failed to update rendering status:", e));
+      if (!stillExistsInJobs) {
+        console.log(`[server-queue] Skipping deleted/cancelled job ${item.id}.`);
+        continue;
+      }
 
-      // 1. Thorough disk cleanup right before starting EACH job to ensure 100% free /tmp space
-      await aggressivelyCleanServerDisk(true);
+      rt.currentRenderingJobId = item.id;
+      activeRenderProgressMap.set(item.id, 3);
 
-      const renderResult = await executeRenderTask({
-        data: { ...item.data, targetOutputPath: targetMp4 },
-      });
+      try {
+        console.log(
+          `[server-queue] Starting queued render for ${item.id} (${item.title})... Queue remaining: ${backgroundRenderQueue.length}`,
+        );
 
-      let directWriteSuccess = false;
-      let parsedAuditReport: any = null;
-      if (typeof renderResult === "string" && renderResult.startsWith("{")) {
+        await updateGenerationEntryDirect(item.id, {
+          status: "rendering",
+        }).catch((e) => console.error("[history] Failed to update rendering status:", e));
+
+        // Yield CPU if a direct Headless Chrome TikTok upload is currently active on 1-vCPU VPS
         try {
-          const parsed = JSON.parse(renderResult);
-          if (parsed.directWrite && parsed.filePath) {
-            directWriteSuccess = true;
-          }
-          if (parsed.auditReport) {
-            parsedAuditReport = parsed.auditReport;
+          const { isTikTokDirectUploadBusy } = await import("./autopilot.functions");
+          const waitStart = Date.now();
+          while (isTikTokDirectUploadBusy() && Date.now() - waitStart < 120_000) {
+            await new Promise((r) => setTimeout(r, 2000));
           }
         } catch {}
-      }
 
-      if (!directWriteSuccess && typeof renderResult === "string") {
-        const BufferMod = (await import("node:buffer")).Buffer;
-        await fs.writeFile(targetMp4, BufferMod.from(renderResult, "base64"));
-      }
+        // 1. Thorough disk cleanup right before starting EACH job to ensure 100% free /tmp space
+        await aggressivelyCleanServerDisk(true);
 
-      const socialKit = await generateAndStorePostRenderSocialKit({
-        jobId: item.id,
-        title: item.title,
-        jobData: item.data,
-        isAutopilot: Boolean(item.data?.isAutopilot),
-        dispatchWebhook: true,
-        mp4FilePath: targetMp4,
-      });
+        const renderResult = await executeRenderTask({
+          data: { ...item.data, _activeJobId: item.id, targetOutputPath: targetMp4 },
+        });
 
-      await withJobsLock(async () => {
-        const curJobs = await loadJobs();
-        const idx = curJobs.findIndex((j: any) => j.id === item.id);
-        if (idx !== -1) {
-          curJobs[idx].status = "completed";
-          curJobs[idx].completedAt = Date.now();
-          curJobs[idx].seoTitle = socialKit.seoTitle;
-          curJobs[idx].viralCaption = socialKit.viralCaption;
-          curJobs[idx].webhookDispatched = socialKit.webhookDispatched;
-          if (socialKit.thumbnailDataUrl) {
-            curJobs[idx].thumbnailDataUrl = socialKit.thumbnailDataUrl;
-            curJobs[idx].hasThumbnail = true;
-          }
-          if (socialKit.stagedCoverUrl) {
-            curJobs[idx].stagedCoverUrl = socialKit.stagedCoverUrl;
-          }
-          if (socialKit.tiktokPublished) {
-            curJobs[idx].tiktokPublished = true;
-            curJobs[idx].tiktokPublishRequestId = socialKit.tiktokPublishRequestId;
-            curJobs[idx].tiktokPublishError = undefined;
-            curJobs[idx].tiktokPublishedAt = Date.now();
-          } else if (socialKit.tiktokPublishError) {
-            curJobs[idx].tiktokPublishError = socialKit.tiktokPublishError;
-          }
-          if (item.data?.isAutopilot) {
-            curJobs[idx].isAutopilot = true;
-          }
-          if (parsedAuditReport) {
-            curJobs[idx].auditReport = parsedAuditReport;
-          }
-          await writeJobsFile(curJobs);
+        if (cancelledRenderJobIds.has(item.id)) {
+          await fs.unlink(targetMp4).catch(() => {});
+          throw new Error("RENDER_ABORTED_BY_USER");
         }
-      });
-      console.log(`[server-queue] Render ${item.id} COMPLETED successfully!`);
 
-      const cleanName = (item.title || "islamic-reel").replace(/[^a-z0-9._-]+/gi, "_") + ".mp4";
-      await updateGenerationEntryDirect(item.id, {
-        status: "completed",
-        completedAt: Date.now(),
-        videoUrl: `/api/download/${item.id}?inline=1`,
-        downloadUrl: `/api/download/${item.id}?filename=${encodeURIComponent(cleanName)}`,
-      }).catch((e) => console.error("[history] Failed to update completed status:", e));
-
-      // 2. Post-render cleanup of intermediate temp files before next job
-      await aggressivelyCleanServerDisk(false);
-    } catch (err: any) {
-      console.error(`[server-queue] Render ${item.id} FAILED:`, err);
-      await withJobsLock(async () => {
-        const curJobs = await loadJobs();
-        const idx = curJobs.findIndex((j: any) => j.id === item.id);
-        if (idx !== -1) {
-          curJobs[idx].status = "error";
-          curJobs[idx].error = String(err?.message || err);
-          await writeJobsFile(curJobs);
+        let directWriteSuccess = false;
+        let parsedAuditReport: any = null;
+        if (typeof renderResult === "string" && renderResult.startsWith("{")) {
+          try {
+            const parsed = JSON.parse(renderResult);
+            if (parsed.directWrite && parsed.filePath) {
+              directWriteSuccess = true;
+            }
+            if (parsed.auditReport) {
+              parsedAuditReport = parsed.auditReport;
+            }
+          } catch {}
         }
-      });
-      await updateGenerationEntryDirect(item.id, {
-        status: "error",
-        error: String(err?.message || err),
-      }).catch((e) => console.error("[history] Failed to update error status:", e));
-      await aggressivelyCleanServerDisk(false);
+
+        if (!directWriteSuccess && typeof renderResult === "string") {
+          const BufferMod = (await import("node:buffer")).Buffer;
+          await fs.writeFile(targetMp4, BufferMod.from(renderResult, "base64"));
+        }
+
+        activeRenderProgressMap.set(item.id, 99);
+        const socialKit = await generateAndStorePostRenderSocialKit({
+          jobId: item.id,
+          title: item.title,
+          jobData: item.data,
+          isAutopilot: jobIsAutopilot,
+          dispatchWebhook: true,
+          mp4FilePath: targetMp4,
+        });
+
+        await withJobsLock(async () => {
+          const curJobs = await loadJobs();
+          const idx = curJobs.findIndex((j: any) => j.id === item.id);
+          if (idx !== -1) {
+            curJobs[idx].status = "completed";
+            curJobs[idx].completedAt = Date.now();
+            curJobs[idx].seoTitle = socialKit.seoTitle;
+            curJobs[idx].viralCaption = socialKit.viralCaption;
+            curJobs[idx].pinnedComment = socialKit.pinnedComment;
+            curJobs[idx].webhookDispatched = socialKit.webhookDispatched;
+            if ((socialKit as any).qaReport) {
+              (curJobs[idx] as any).qaReport = (socialKit as any).qaReport;
+            }
+            if (typeof (socialKit as any).awaitingApproval === "boolean") {
+              (curJobs[idx] as any).awaitingApproval = (socialKit as any).awaitingApproval;
+            }
+            // Compact completed job payload in jobs.json: strip multi-megabyte data:audio/ base64 & thumbnailDataUrl
+            // (audio is saved on disk at `${id}_audio.mp3` and thumbnail at `${id}_thumbnail.jpg`, shrinking jobs.json from ~10MB to <60KB!)
+            if (curJobs[idx].data && typeof curJobs[idx].data === "object") {
+              delete curJobs[idx].data.audioBase64;
+              delete curJobs[idx].data.backgroundBase64;
+              if (typeof curJobs[idx].data.audioUrl === "string" && curJobs[idx].data.audioUrl.startsWith("data:")) {
+                delete curJobs[idx].data.audioUrl;
+              }
+            }
+            if (socialKit.thumbnailDataUrl) {
+              curJobs[idx].hasThumbnail = true;
+              curJobs[idx].thumbnailDataUrl = undefined;
+            }
+            if (socialKit.stagedCoverUrl) {
+              curJobs[idx].stagedCoverUrl = socialKit.stagedCoverUrl;
+            }
+            if (socialKit.scheduledPublishAtMs && !curJobs[idx].scheduledPublishAtMs) {
+              curJobs[idx].scheduledPublishDate = socialKit.scheduledPublishDate;
+              curJobs[idx].scheduledPublishTime = socialKit.scheduledPublishTime;
+              curJobs[idx].scheduledPublishAtMs = socialKit.scheduledPublishAtMs;
+              (curJobs[idx] as any).scheduledRetryCount = 0;
+            }
+            if (socialKit.tiktokPublished) {
+              curJobs[idx].tiktokPublished = true;
+              curJobs[idx].tiktokPublishRequestId = socialKit.tiktokPublishRequestId;
+              curJobs[idx].tiktokPublishError = undefined;
+              curJobs[idx].tiktokPublishedAt = Date.now();
+              curJobs[idx].scheduledPublishAtMs = undefined;
+              curJobs[idx].scheduledPublishDate = undefined;
+              curJobs[idx].scheduledPublishTime = undefined;
+              (curJobs[idx] as any).scheduledRetryCount = undefined;
+            } else if (socialKit.tiktokPublishError) {
+              curJobs[idx].tiktokPublishError = socialKit.tiktokPublishError;
+            }
+            if (jobIsAutopilot) {
+              curJobs[idx].isAutopilot = true;
+            }
+            if (parsedAuditReport) {
+              curJobs[idx].auditReport = parsedAuditReport;
+            }
+            await writeJobsFile(curJobs);
+          }
+        });
+        console.log(`[server-queue] Render ${item.id} COMPLETED successfully!`);
+
+        const cleanName = (item.title || "islamic-reel").replace(/[^a-z0-9._-]+/gi, "_") + ".mp4";
+        await updateGenerationEntryDirect(item.id, {
+          status: "completed",
+          completedAt: Date.now(),
+          videoUrl: `/api/download/${item.id}?inline=1`,
+          downloadUrl: `/api/download/${item.id}?filename=${encodeURIComponent(cleanName)}`,
+        }).catch((e) => console.error("[history] Failed to update completed status:", e));
+
+        await aggressivelyCleanServerDisk(false);
+      } catch (err: any) {
+        const msg = String(err?.message || err);
+        if (msg.includes("RENDER_ABORTED_BY_USER") || cancelledRenderJobIds.has(item.id)) {
+          console.log(`[server-queue] Job ${item.id} was deleted/cancelled mid-render; moving immediately to next job.`);
+          await fs.unlink(targetMp4).catch(() => {});
+          await aggressivelyCleanServerDisk(false);
+        } else {
+          console.error(`[server-queue] Render ${item.id} FAILED:`, err);
+          await withJobsLock(async () => {
+            const curJobs = await loadJobs();
+            const idx = curJobs.findIndex((j: any) => j.id === item.id);
+            if (idx !== -1) {
+              curJobs[idx].status = "error";
+              curJobs[idx].error = msg;
+              await writeJobsFile(curJobs);
+            }
+          });
+          await updateGenerationEntryDirect(item.id, {
+            status: "error",
+            error: msg,
+          }).catch((e) => console.error("[history] Failed to update error status:", e));
+          await aggressivelyCleanServerDisk(false);
+        }
+      } finally {
+        activeJobKillCallbacks.delete(item.id);
+        activeRenderProgressMap.delete(item.id);
+        if (rt.currentRenderingJobId === item.id) {
+          rt.currentRenderingJobId = null;
+        }
+      }
     }
+  } finally {
+    rt.currentRenderingJobId = null;
+    rt.isQueueProcessing = false;
   }
-
-  isQueueProcessing = false;
 }
 
 export async function startServerRenderJobDirect(input: {
@@ -2127,11 +3533,34 @@ export async function startServerRenderJobDirect(input: {
   }
   const { data, title, isAutopilot } = input;
   const jobId = `job_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  const resolvedAutopilot = Boolean(isAutopilot || data?.isAutopilot);
+  const enrichedData = resolvedAutopilot ? { ...data, isAutopilot: true } : { ...data };
+
+  // Offload multi-megabyte data:audio/ base64 directly to `${jobsDir}/${jobId}_audio.mp3`
+  // so `jobs.json` NEVER bloats to 8-10 MB!
+  try {
+    if (typeof enrichedData?.audioUrl === "string" && enrichedData.audioUrl.startsWith("data:")) {
+      const b64Part = enrichedData.audioUrl.split(",")[1];
+      if (b64Part && b64Part.length > 100) {
+        const fs = (await import("fs")).promises;
+        const path = await import("path");
+        const BufferMod = (await import("node:buffer")).Buffer;
+        const dir = await getJobsDir();
+        const audioDiskPath = path.join(dir, `${jobId}_audio.mp3`);
+        await fs.writeFile(audioDiskPath, BufferMod.from(b64Part, "base64"));
+        enrichedData.audioFilePath = audioDiskPath;
+        delete enrichedData.audioUrl;
+      }
+    }
+  } catch (offErr) {
+    console.warn("[server-render] Non-fatal audio offload warning:", offErr);
+  }
+
   const preKit = await generateAndStorePostRenderSocialKit({
     jobId,
     title: title || "Ислямско видео (Фонов рендер)",
-    jobData: data,
-    isAutopilot: Boolean(isAutopilot || data?.isAutopilot),
+    jobData: enrichedData,
+    isAutopilot: resolvedAutopilot,
     dispatchWebhook: false,
   });
   await withJobsLock(async () => {
@@ -2141,15 +3570,15 @@ export async function startServerRenderJobDirect(input: {
       title: title || "Ислямско видео (Фонов рендер)",
       status: "queued",
       createdAt: Date.now(),
-      data,
-      isAutopilot: Boolean(isAutopilot || data?.isAutopilot),
+      data: enrichedData,
+      isAutopilot: resolvedAutopilot,
       seoTitle: preKit.seoTitle,
       viralCaption: preKit.viralCaption,
     });
     await writeJobsFile(jobs);
   });
 
-  backgroundRenderQueue.push({ id: jobId, data, title: title || "Ислямско видео" });
+  backgroundRenderQueue.push({ id: jobId, data: enrichedData, title: title || "Ислямско видео" });
   processRenderQueue().catch((e) => console.error("[server-queue] Queue processing error:", e));
 
   // Record into persistent generation history
@@ -2186,6 +3615,7 @@ export const startServerRenderJob = createServerFn({ method: "POST" })
 export const retryServerRenderJob = createServerFn({ method: "POST" })
   .validator((input: { id: string }) => input)
   .handler(async ({ data: { id } }) => {
+    cancelledRenderJobIds.delete(id);
     let jobData: any;
     let jobTitle = id;
     await withJobsLock(async () => {
@@ -2194,16 +3624,67 @@ export const retryServerRenderJob = createServerFn({ method: "POST" })
       if (idx === -1 || !jobs[idx].data) {
         throw new Error("Job or render data not found");
       }
-      jobData = jobs[idx].data;
+      jobData = {
+        ...jobs[idx].data,
+        isAutopilot: Boolean(jobs[idx].isAutopilot || jobs[idx].data?.isAutopilot),
+        whisperAligned: false,
+      };
       jobTitle = jobs[idx].title || id;
       jobs[idx].status = "queued";
       jobs[idx].error = undefined;
       await writeJobsFile(jobs);
     });
 
-    backgroundRenderQueue.push({ id, data: jobData, title: jobTitle });
+    if (getRenderRuntime().currentRenderingJobId !== id && !backgroundRenderQueue.some((q) => q.id === id)) {
+      backgroundRenderQueue.push({ id, data: jobData, title: jobTitle });
+    }
     processRenderQueue().catch((e) => console.error("[server-queue] Queue processing error:", e));
 
+    return { success: true };
+  });
+
+export const updateAndRerenderServerJob = createServerFn({ method: "POST" })
+  .validator((input: { id: string; title?: string; bulgarian?: string; motionPalette?: string }) => input)
+  .handler(async ({ data: input }) => {
+    cancelledRenderJobIds.delete(input.id);
+    let jobData: any;
+    let jobTitle = input.id;
+    await withJobsLock(async () => {
+      const jobs = await loadJobs();
+      const idx = jobs.findIndex((j: any) => j.id === input.id);
+      if (idx === -1 || !jobs[idx].data) {
+        throw new Error("Job or render data not found");
+      }
+      const nextData = { ...jobs[idx].data };
+      if (input.title && input.title.trim()) {
+        nextData.topic = input.title.trim();
+        nextData.title = input.title.trim();
+        jobs[idx].title = input.title.trim();
+      }
+      if (input.bulgarian && input.bulgarian.trim()) {
+        nextData.bulgarian = input.bulgarian.trim();
+        nextData.bulgarianWordTimings = undefined;
+        nextData.motionStoryboard = undefined;
+        nextData.audioUrl = undefined;
+        nextData.audioFilePath = undefined;
+      }
+      if (input.motionPalette) {
+        nextData.motionPalette = input.motionPalette;
+        nextData.motionStoryboard = undefined;
+      }
+      jobs[idx].data = nextData;
+      jobs[idx].status = "queued";
+      jobs[idx].error = undefined;
+      (jobs[idx] as any).awaitingApproval = false;
+      (jobs[idx] as any).qaReport = undefined;
+      jobData = nextData;
+      jobTitle = jobs[idx].title || input.id;
+      await writeJobsFile(jobs);
+    });
+    if (getRenderRuntime().currentRenderingJobId !== input.id && !backgroundRenderQueue.some((q) => q.id === input.id)) {
+      backgroundRenderQueue.push({ id: input.id, data: jobData, title: jobTitle });
+    }
+    processRenderQueue().catch((e) => console.error("[server-queue] Queue processing error:", e));
     return { success: true };
   });
 
@@ -2225,10 +3706,27 @@ export const listServerRenderJobs = createServerFn({ method: "POST" }).handler(a
           updated = true;
         }
       }
-      validJobs.push(j);
+      if (j) {
+        const qIdx = backgroundRenderQueue.findIndex((q) => q.id === j.id);
+        let lightData = j.data;
+        if (lightData && typeof lightData === "object") {
+          lightData = { ...lightData };
+          if (typeof lightData.audioUrl === "string" && lightData.audioUrl.startsWith("data:")) {
+            delete lightData.audioUrl;
+          }
+          delete lightData.audioBase64;
+          delete lightData.backgroundBase64;
+        }
+        validJobs.push({
+          ...j,
+          data: lightData,
+          progressPercent: j.status === "rendering" ? activeRenderProgressMap.get(j.id) ?? 5 : undefined,
+          queuePosition: j.status === "queued" && qIdx !== -1 ? qIdx + 1 : undefined,
+        });
+      }
     }
     if (updated) {
-      await writeJobsFile(validJobs);
+      await writeJobsFile(jobs);
     }
     return validJobs;
   });
@@ -2252,16 +3750,36 @@ export const getServerRenderJobBase64 = createServerFn({ method: "POST" })
 export const deleteServerRenderJob = createServerFn({ method: "POST" })
   .validator((input: { id: string }) => input)
   .handler(async ({ data: { id } }) => {
+    cancelledRenderJobIds.add(id);
+    for (let i = backgroundRenderQueue.length - 1; i >= 0; i--) {
+      if (backgroundRenderQueue[i].id === id) {
+        backgroundRenderQueue.splice(i, 1);
+      }
+    }
+    killActiveJobProcesses(id);
+
     const fs = (await import("fs")).promises;
     const path = await import("path");
     const dir = await getJobsDir();
-    const targetMp4 = path.join(dir, `${id}.mp4`);
-    await fs.unlink(targetMp4).catch(() => {});
+    await fs.unlink(path.join(dir, `${id}.mp4`)).catch(() => {});
+    await fs.unlink(path.join(dir, `${id}_audio.mp3`)).catch(() => {});
+    await fs.unlink(path.join(dir, `${id}_thumbnail.jpg`)).catch(() => {});
+    await fs.unlink(path.join(dir, `${id}_caption.txt`)).catch(() => {});
+    await fs.unlink(path.join(dir, `${id}_pinned_comment.txt`)).catch(() => {});
+
     await withJobsLock(async () => {
       const curJobs = await loadJobs();
       const updated = curJobs.filter((j: any) => j.id !== id);
       await writeJobsFile(updated);
     });
+
+    // Ensure next queued job starts immediately if queue was idle
+    setTimeout(() => {
+      if (!getRenderRuntime().isQueueProcessing && backgroundRenderQueue.length > 0) {
+        processRenderQueue().catch((e) => console.error("[server-queue] Post-delete resume error:", e));
+      }
+    }, 200);
+
     return { success: true };
   });
 
@@ -2294,10 +3812,10 @@ export const analyzeRenderQualityAndCompliance = createServerFn({ method: "POST"
     return await analyzeAndFixRenderPayload(data);
   });
 
-let maintenanceTimerStarted = false;
 export function scheduleServerMaintenance() {
-  if (maintenanceTimerStarted) return;
-  maintenanceTimerStarted = true;
+  const rt = getRenderRuntime();
+  if (rt.maintenanceTimerStarted) return;
+  rt.maintenanceTimerStarted = true;
   console.log("[server-maintenance] Automatic server health & temp cleanup worker initialized.");
 
   const bootTimer = setTimeout(() => {
@@ -2307,10 +3825,20 @@ export function scheduleServerMaintenance() {
   }, 3 * 1000);
   bootTimer?.unref?.();
 
+  // 30-second self-healing queue watchdog: guarantees queued videos NEVER stay stuck idle
+  const queueWatchdog = setInterval(() => {
+    if (!getRenderRuntime().isQueueProcessing) {
+      recoverInterruptedJobs().catch((e) =>
+        console.error("[server-watchdog] Queue watchdog error:", e),
+      );
+    }
+  }, 30 * 1000);
+  queueWatchdog?.unref?.();
+
   const maintInterval = setInterval(
     () => {
       console.log("[server-maintenance] Running scheduled 6-hour disk & PM2 log maintenance...");
-      aggressivelyCleanServerDisk(true).catch((e) =>
+      aggressivelyCleanServerDisk(false).catch((e) =>
         console.error("[server-maintenance] Scheduled cleanup error:", e),
       );
       recoverInterruptedJobs().catch((e) =>
@@ -2327,7 +3855,7 @@ if (
   typeof process !== "undefined" &&
   process.env.NODE_ENV !== "test" &&
   !process.argv?.some?.((a) => a.includes("test")) &&
-  !maintenanceTimerStarted
+  !getRenderRuntime().maintenanceTimerStarted
 ) {
   try {
     scheduleServerMaintenance();

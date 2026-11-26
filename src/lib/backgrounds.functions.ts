@@ -13,7 +13,7 @@ export const suggestBackgrounds = createServerFn({ method: "POST" })
   .inputValidator((input: { text: string; sourceRef: string }) => input)
   .handler(async ({ data }) => {
     const raw = await geminiChat(
-      "gemini-3.1-pro",
+      "gemini-3.8-flash",
       [
         { role: "system", content: PROMPT_SYSTEM },
         { role: "user", content: `Източник: ${data.sourceRef}\n\nТекст:\n${data.text}` },

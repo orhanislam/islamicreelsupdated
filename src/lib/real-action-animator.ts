@@ -1,0 +1,3548 @@
+import type { MotionPaletteSpec, MotionScenePlan } from "./motion-graphics-director";
+import {
+  drawTanzilConflictBurst,
+  drawTanzilDoorwayBarrier,
+  drawTanzilFacelessCharacter,
+  drawTanzilFlipCounter,
+  drawTanzilFloatingShelfProps,
+  drawTanzilGenerosityMeterAndCoins,
+  getTanzilWorldTheme,
+  type TanzilThobeVariant,
+  type TanzilWorldId,
+} from "./tanzil-vector-style";
+
+/**
+ * REAL-ACTION KINEMATIC STORYTELLING ENGINE (100% Flat 2D Faceless Salafi Halal)
+ *
+ * - True 2-bone articulated 2D silhouette rig (hip -> knee -> ankle -> foot,
+ *   shoulder -> elbow -> forearm -> rounded hand, spine lean, head tilt, flowing robe physics)
+ *   with ZERO facial features (0 eyes, 0 nose, 0 mouth, 0 fingers, 0 3D human anatomy).
+ * - Smooth keyframe interpolation across multi-stage physical choreographies
+ *   (Anticipation -> Core Action -> Impact/Peak -> Follow-Through) from p = 0.0 to p = 1.0.
+ * - 30 physically enacted actions: 22 believer 2D kinematic scenes + 8 Prophet/Angel-safe
+ *   symbolic physical actions (0 humans) so every spoken sentence literally DOES what it describes!
+ * - Works seamlessly grounded on Blender 4.2 Cycles 3D worlds (with floor contact shadows &
+ *   reflective marble floor reflections) AND inside the Canvas 2.5D / AI liveCode engine.
+ */
+
+export type RealActionId =
+  // 22 Articulated 2D Believer Real Actions
+  | "walk_to_light"
+  | "pray_salah_sujood"
+  | "raise_hands_dua"
+  | "give_sadaqah"
+  | "read_open_quran"
+  | "perform_wudu_wash"
+  | "carry_burden_to_relief"
+  | "break_sin_chains"
+  | "shield_deflect_trials"
+  | "unlock_open_door"
+  | "choose_straight_path"
+  | "climb_ascending_steps"
+  | "plant_seed_grow_tree"
+  | "calm_anger_breathe"
+  | "reconcile_two_brothers"
+  | "two_people_advising"
+  | "carry_lantern_darkness"
+  | "wake_fajr_dawn"
+  | "guard_tongue_silence"
+  | "weigh_deeds_scale"
+  | "purify_heart_clarity"
+  | "honor_parents_care"
+  | "race_time_hourglass"
+  // 7 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
+  | "symbolic_storm_to_sunlight"
+  | "symbolic_open_book_revelation"
+  | "symbolic_unlock_sanctuary_gate"
+  | "symbolic_chains_shatter"
+  | "symbolic_scale_mizan"
+  | "symbolic_seed_to_olive_tree"
+  | "symbolic_shield_and_dhikr"
+  | "symbolic_hourglass_and_dawn";
+
+export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
+  "symbolic_storm_to_sunlight",
+  "symbolic_open_book_revelation",
+  "symbolic_unlock_sanctuary_gate",
+  "symbolic_chains_shatter",
+  "symbolic_scale_mizan",
+  "symbolic_seed_to_olive_tree",
+  "symbolic_shield_and_dhikr",
+  "symbolic_hourglass_and_dawn",
+];
+
+export const HUMAN_REAL_ACTIONS: RealActionId[] = [
+  "walk_to_light",
+  "pray_salah_sujood",
+  "raise_hands_dua",
+  "give_sadaqah",
+  "read_open_quran",
+  "perform_wudu_wash",
+  "carry_burden_to_relief",
+  "break_sin_chains",
+  "shield_deflect_trials",
+  "unlock_open_door",
+  "choose_straight_path",
+  "climb_ascending_steps",
+  "plant_seed_grow_tree",
+  "calm_anger_breathe",
+  "reconcile_two_brothers",
+  "two_people_advising",
+  "carry_lantern_darkness",
+  "wake_fajr_dawn",
+  "guard_tongue_silence",
+  "weigh_deeds_scale",
+  "purify_heart_clarity",
+  "honor_parents_care",
+  "race_time_hourglass",
+];
+
+export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
+
+export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
+  walk_to_light: "Начало: вярващият крачи напред по пътя -> Край: достига сияйната арка на напътствието",
+  pray_salah_sujood: "Начало: застава смирено в намаз и прави руку -> Край: спуска се плавно в суджуд със сакина",
+  raise_hands_dua: "Начало: спира смирено и вдига двете си ръце -> Край: светлинни потоци на дуа се издигат към небето",
+  give_sadaqah: "Начало: приближава се с дарение в ръка -> Край: подава садака от ръка на ръка и бараката расте",
+  read_open_quran: "Начало: седи пред рахлето и отваря Корана -> Край: страниците се разлистват и озаряват с лъчи",
+  perform_wudu_wash: "Начало: навежда се към чистата вода за абдест -> Край: измива ръцете си и тъмният прах изчезва",
+  carry_burden_to_relief: "Начало: върви прегърбен под тежък товар -> Край: уповава се на Аллах, товарът се разпада и се изправя",
+  break_sin_chains: "Начало: ръцете са оковани в тежки вериги -> Край: разкъсва оковите със златен блясък и крачи свободен",
+  shield_deflect_trials: "Начало: застава твърдо и вдига златен щит -> Край: тъмните стрели се разбиват в щита на търпението",
+  unlock_open_door: "Начало: завърта златния ключ в затворената порта -> Край: бута вратите широко и влиза в светлината",
+  choose_straight_path: "Начало: спира на кръстопът и оглежда двата пътя -> Край: отхвърля заблудата и поема по правия път",
+  climb_ascending_steps: "Начало: стъпва решително на първото стъпало -> Край: изкачва всяко осветено стъпало до върха",
+  plant_seed_grow_tree: "Начало: коленичи и засажда сияйно семе в земята -> Край: от семето израства високо плодно маслиново дърво",
+  calm_anger_breathe: "Начало: напрегнат сред искри на гняв -> Край: поема дълбоко въздух, сяда спокойно и гневът угасва",
+  reconcile_two_brothers: "Начало: двама братя стоят обърнати с гръб -> Край: обръщат се, приближават се и си подават ръка",
+  two_people_advising: "Начало: двама души разговарят и се съветват -> Край: добрите думи озаряват сърцето на слушателя",
+  carry_lantern_darkness: "Начало: навлиза в мрака с месингов фенер -> Край: люлеещият се фенер разпръсква тъмнината по пътя",
+  wake_fajr_dawn: "Начало: изправя се в тихата звездна нощ -> Край: вдига светлина докато изгрява златната зора на Фаджр",
+  guard_tongue_silence: "Начало: остри думи се опитват да излязат -> Край: вдига ръка за сдържаност и изрича чист зикр",
+  weigh_deeds_scale: "Начало: поставя добро дело на везната Мизан -> Край: златната везна на Ахира натежава решително",
+  purify_heart_clarity: "Начало: поставя ръце на сърцето сред тъмни петна -> Край: тъмнината се разсейва и изгрява чисто сияние",
+  honor_parents_care: "Начало: приближава се с уважение и грижа -> Край: подава помощ на възрастния под лъчи на милост",
+  race_time_hourglass: "Начало: пясъкът на времето тече в часовника -> Край: вярващият ускорява крачка към светлината навреме",
+  symbolic_storm_to_sunlight: "Начало: буреносни облаци и дъжд покриват небето -> Край: облаците се разтварят и бликва чист извор под слънчеви лъчи",
+  symbolic_open_book_revelation: "Начало: свещената книга стои на рахлето -> Край: страниците се разтварят плавно с възходящи лъчи светлина",
+  symbolic_unlock_sanctuary_gate: "Начало: златен ключ влиза в затворената ислямска порта -> Край: вратите се отварят широко и заливат двора със светлина",
+  symbolic_chains_shatter: "Начало: опънати железни вериги трептят -> Край: веригите се пръскат на златни искри на освобождение",
+  symbolic_scale_mizan: "Начало: везната на делата се колебае -> Край: златните добри дела натежават с истинска физика",
+  symbolic_seed_to_olive_tree: "Начало: сияйно семе пада в земята -> Край: израства величествено маслиново дърво с плодове на барака",
+  symbolic_shield_and_dhikr: "Начало: тъмни стрели летят към златния щит -> Край: разбиват се в искри докато вълни на сакина се разливат",
+  symbolic_hourglass_and_dawn: "Начало: златният пясък изтича в пясъчния часовник -> Край: хоризонтът се озарява от изгряващата светлина",
+};
+
+// Strict Salafi Aqeedah regexes: NEVER depict Prophets or Angels as human silhouettes!
+const SCENE_PROPHET_OR_ANGEL_RE =
+  /(пророк|пратеник|аюб|айюб|юсуф|муса|ибрахим|мухаммед|мухаммад|иса|нух|якуб|сулейман|дауд|юнус|адам|ангел|меляик|джибрил|микаил|исрафил|азраил|с\.а\.с\.|ﷺ|\bprophet\b|\bmessenger\b|\bmuhammad\b|\bayyub\b|\byusuf\b|\bmusa\b|\bibrahim\b|\bangel\b|\bjibril\b|\bgabriel\b|\bpbuh\b)/i;
+
+const NAMED_PROPHET_STORY_TITLE_RE =
+  /(аюб|айюб|юсуф|муса|ибрахим|иса|нух|якуб|сулейман|дауд|юнус|адам|историята на пророк|животът на пророк|ангел|джибрил|\bprophet\b|\bayyub\b|\byusuf\b|\bmusa\b|\bibrahim\b|\bangel\b|\bjibril\b)/i;
+
+const DIRECT_VIEWER_BELIEVER_RE =
+  /(^|\s)(ти|теб|твоят|твоята|твоето|твой|вие|вашият|вярващият|мюсюлманинът|човекът|човек|направи|спри|стани|дай|помоли се|прочети|измий|пази|успокой|седни|започни|когато дадеш|когато правиш|когато се молиш)(\s|[.,!?:;]|$)/i;
+
+/**
+ * Determines whether a scene MUST use a 100% human-free symbolic animation
+ * to honor strict Salafi Aqeedah (NEVER depicting Prophets or Angels, even as flat silhouettes).
+ */
+export function requiresSymbolicOnlyAction(
+  sceneText: string,
+  titleText?: string,
+  headlineText?: string,
+): boolean {
+  const localCombined = `${sceneText || ""} ${headlineText || ""}`;
+  if (SCENE_PROPHET_OR_ANGEL_RE.test(localCombined)) {
+    return true;
+  }
+  if (titleText && NAMED_PROPHET_STORY_TITLE_RE.test(titleText)) {
+    // If the entire video is a Prophet's story, keep it symbolic UNLESS this specific beat directly addresses the viewer/believer
+    if (!DIRECT_VIEWER_BELIEVER_RE.test(sceneText || "")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isSymbolicAction(id: RealActionId): boolean {
+  return id.startsWith("symbolic_");
+}
+
+/**
+ * Maps any human action to its exact Prophet/Angel-safe symbolic equivalent (0 humans).
+ */
+export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealActionId {
+  if (isSymbolicAction(action)) return action;
+  const low = text.toLowerCase();
+  if (/(коран|аят|сура|откровени|книга|чете|знани|сунн|хадис)/i.test(low)) return "symbolic_open_book_revelation";
+  if (/(везна|дела|наград|съден|справедлив|дунйа|ахира)/i.test(low)) return "symbolic_scale_mizan";
+  if (/(вериг|окови|грях|покаяни|тауба|освобод)/i.test(low)) return "symbolic_chains_shatter";
+  if (/(врата|ключ|отвори|изход|порта|рай|дженнет)/i.test(low)) return "symbolic_unlock_sanctuary_gate";
+  if (/(семе|дърво|плод|садака|барака|ризк|расте)/i.test(low)) return "symbolic_seed_to_olive_tree";
+  if (/(щит|защит|шейтан|зло|зикр|споменаван|покой|сакина)/i.test(low)) return "symbolic_shield_and_dhikr";
+  if (/(време|часовник|кратък|живот|смърт|зора|фаджр|изгрев)/i.test(low)) return "symbolic_hourglass_and_dawn";
+
+  switch (action) {
+    case "read_open_quran":
+      return "symbolic_open_book_revelation";
+    case "unlock_open_door":
+    case "walk_to_light":
+    case "choose_straight_path":
+      return "symbolic_unlock_sanctuary_gate";
+    case "break_sin_chains":
+      return "symbolic_chains_shatter";
+    case "weigh_deeds_scale":
+      return "symbolic_scale_mizan";
+    case "plant_seed_grow_tree":
+    case "give_sadaqah":
+    case "honor_parents_care":
+      return "symbolic_seed_to_olive_tree";
+    case "shield_deflect_trials":
+    case "calm_anger_breathe":
+    case "guard_tongue_silence":
+    case "pray_salah_sujood":
+      return "symbolic_shield_and_dhikr";
+    case "race_time_hourglass":
+    case "wake_fajr_dawn":
+    case "carry_lantern_darkness":
+      return "symbolic_hourglass_and_dawn";
+    case "carry_burden_to_relief":
+    case "perform_wudu_wash":
+    case "raise_hands_dua":
+    case "purify_heart_clarity":
+    default:
+      return "symbolic_storm_to_sunlight";
+  }
+}
+
+/**
+ * Semantic Bulgarian & Islamic verb/action resolver.
+ * Guarantees that when the narrator talks about DOING something, the scene performs THAT EXACT THING!
+ */
+export function resolveRealActionForScene(params: {
+  aiAction?: string;
+  spokenText?: string;
+  actionSummaryBg?: string;
+  headlineTop?: string;
+  headlineAccent?: string;
+  actorId?: string;
+  template?: string;
+  titleText?: string;
+  sceneIndex?: number;
+  prevAction?: RealActionId;
+}): RealActionId {
+  const {
+    aiAction,
+    spokenText = "",
+    actionSummaryBg = "",
+    headlineTop = "",
+    headlineAccent = "",
+    actorId,
+    template,
+    titleText,
+    sceneIndex = 0,
+    prevAction,
+  } = params;
+
+  const symbolicOnly = requiresSymbolicOnlyAction(
+    spokenText,
+    titleText,
+    `${headlineTop} ${headlineAccent}`,
+  );
+  const txt = `${spokenText} ${actionSummaryBg} ${headlineTop} ${headlineAccent}`.toLowerCase();
+
+  // 1. Honor valid AI-directed realAction first (after enforcing Prophet/Angel safety)
+  if (aiAction && (ALL_REAL_ACTIONS as string[]).includes(aiAction)) {
+    const valid = aiAction as RealActionId;
+    return symbolicOnly ? mapToSymbolicEquivalent(valid, txt) : valid;
+  }
+
+  // 2. Rich semantic verb & concept matcher (ordered from most concrete physical verbs -> broader themes)
+  let matched: RealActionId | null = null;
+
+  if (/(абдест|уду|изми|измив|мие|вода|чешм|извор|чистот)/i.test(txt)) {
+    matched = "perform_wudu_wash";
+  } else if (/(гняв|яд|ядос|разгнев|сдърж|избухн|гнев)/i.test(txt)) {
+    matched = "calm_anger_breathe";
+  } else if (/(език|клевет|одум|обид|псув|мълчани|говори добро|пази езика|лоша дума)/i.test(txt)) {
+    matched = "guard_tongue_silence";
+  } else if (/(родител|майк|бащ|възрастн|уважени към|гриж.*родител)/i.test(txt)) {
+    matched = "honor_parents_care";
+  } else if (/(фаджр|събуд|стани рано|сутреш|зора|тахаджуд|нощна молитва|сън)/i.test(txt)) {
+    matched = "wake_fajr_dawn";
+  } else if (/(суджуд|руку|намаз|поклон|моли се на килим|коленич|джамия.*молитв)/i.test(txt)) {
+    matched = "pray_salah_sujood";
+  } else if (/(садака|милостиня|дари|дарени|нахрани|помогн|беден|бедн|нуждаещ|щедрост|подай ръка)/i.test(txt)) {
+    matched = "give_sadaqah";
+  } else if (/(помир|прости|прошк.*брат|братств|сдобр|единств|прегърн|подад.*ръка)/i.test(txt)) {
+    matched = "reconcile_two_brothers";
+  } else if (/(коран|чете|прочет|аят|сура|книга|знание|учи|сунна|отвори книга|страниц)/i.test(txt)) {
+    matched = "read_open_quran";
+  } else if (/(вериг|окови|разкъс)/i.test(txt)) {
+    matched = "break_sin_chains";
+  } else if (/(време|часовник|кратък|живот.*миг|смърт|бързай|отлагай|утре|минута)/i.test(txt)) {
+    matched = "race_time_hourglass";
+  } else if (/(освобод|покаяни|тауба|навик|грях|страст)/i.test(txt)) {
+    matched = "break_sin_chains";
+  } else if (/(врата|ключ|отвори|порта|изход|затворен|отключ|влезе|джамия)/i.test(txt)) {
+    matched = "unlock_open_door";
+  } else if (/(тежест|товар|гриж|мък|страдани|болка|трудност|облекчени|упован|тауаккул)/i.test(txt)) {
+    matched = "carry_burden_to_relief";
+  } else if (/(щит|защит|шейтан|изкушени|зло|враг|търпени|сабър|сабр|устояв|изпитани)/i.test(txt)) {
+    matched = "shield_deflect_trials";
+  } else if (/(семе|засад|дърво|плод|барака|расте|ризк|препитани|градин)/i.test(txt)) {
+    matched = "plant_seed_grow_tree";
+  } else if (/(стъпал|изкач|връх|степен|усилие|първо|второ|трето|стъпк|постоянств|стрем)/i.test(txt)) {
+    matched = "climb_ascending_steps";
+  } else if (/(везна|мизан|дела|съден ден|справедлив|натеж|стойност)/i.test(txt)) {
+    matched = "weigh_deeds_scale";
+  } else if (/(кръстопът|избор|решени|заблуд|отклони|дунйа.*ахира|сравн|два пътя)/i.test(txt)) {
+    matched = "choose_straight_path";
+  } else if (/(дуа|молба|моли|зов|призов|изпрос|вдигн.*ръц|прошка|истигфар|небе)/i.test(txt)) {
+    matched = "raise_hands_dua";
+  } else if (/(разговор|съвет|напомн|обясн|попита|отговор|хората|приятел)/i.test(txt)) {
+    matched = "two_people_advising";
+  } else if (/(фенер|нощ|тъмнин|мрак|освети)/i.test(txt)) {
+    matched = "carry_lantern_darkness";
+  } else if (/(сърц|пречист|искрен|ихляс|покой|сакина|спокой|зикр|субханаллах|алхамдулиллах|светлин)/i.test(txt)) {
+    matched = "purify_heart_clarity";
+  } else if (/(върви|крачи|път|сират|следвай|напътстви|отиде)/i.test(txt)) {
+    matched = "walk_to_light";
+  }
+
+  // 3. Fallback from blueprint actorId or template if text was very abstract
+  if (!matched && actorId) {
+    const actorMap: Record<string, RealActionId> = {
+      sujood_tranquility: "pray_salah_sujood",
+      sujood_bowing: "pray_salah_sujood",
+      making_dua_skyward: "raise_hands_dua",
+      raising_hands_dua: "raise_hands_dua",
+      helping_giving_sadaqah: "give_sadaqah",
+      reading_quran_seated: "read_open_quran",
+      entering_mosque_arch: "unlock_open_door",
+      climbing_mountain_steps: "climb_ascending_steps",
+      planting_seed_tree: "plant_seed_grow_tree",
+      breaking_sin_chains: "break_sin_chains",
+      shield_blocking_darkness: "shield_deflect_trials",
+      carrying_lantern_night: "carry_lantern_darkness",
+      reconciling_two_brothers: "reconcile_two_brothers",
+      two_people_talking: "two_people_advising",
+      standing_before_scales: "weigh_deeds_scale",
+      wiping_darkness_to_light: "purify_heart_clarity",
+      crossroads_decision: "choose_straight_path",
+      standing_crossroads: "choose_straight_path",
+      walk_across_scene: "walk_to_light",
+      walking_forward: "walk_to_light",
+    };
+    matched = actorMap[actorId] || null;
+  }
+
+  if (!matched && template) {
+    const tplMap: Record<string, RealActionId> = {
+      balance_scale: "weigh_deeds_scale",
+      believer_sujood_peace: "pray_salah_sujood",
+      believer_dua_hands: "raise_hands_dua",
+      believer_crossroads: "choose_straight_path",
+      believer_walking_path: "walk_to_light",
+      shield_protection: "shield_deflect_trials",
+      path_journey: "walk_to_light",
+      hourglass_time: "race_time_hourglass",
+      open_book_rays: "read_open_quran",
+      dhikr_ripples: "purify_heart_clarity",
+      comparison_split: "choose_straight_path",
+      steps_ladder: "climb_ascending_steps",
+      compass_qibla: "choose_straight_path",
+      seed_to_tree: "plant_seed_grow_tree",
+      key_door: "unlock_open_door",
+      chain_break: "break_sin_chains",
+      heart_clarity: "purify_heart_clarity",
+      light_from_darkness: "carry_lantern_darkness",
+    };
+    matched = tplMap[template] || null;
+  }
+
+  // 4. Final varied fallback if still unmatched
+  if (!matched) {
+    const fallbackPool: RealActionId[] = [
+      "walk_to_light",
+      "raise_hands_dua",
+      "read_open_quran",
+      "carry_lantern_darkness",
+      "climb_ascending_steps",
+      "unlock_open_door",
+      "purify_heart_clarity",
+      "plant_seed_grow_tree",
+    ];
+    matched = fallbackPool[sceneIndex % fallbackPool.length];
+  }
+
+  // 5. Enforce Prophet/Angel symbolic safety
+  if (symbolicOnly) {
+    matched = mapToSymbolicEquivalent(matched, txt);
+    if (matched === prevAction) {
+      const alt = SYMBOLIC_REAL_ACTIONS.filter((a) => a !== prevAction);
+      matched = alt[sceneIndex % alt.length];
+    }
+    return matched;
+  }
+
+  return matched;
+}
+
+// ============================================================================
+// MATH & EASING HELPERS
+// ============================================================================
+function clamp01(x: number): number {
+  return x < 0 ? 0 : x > 1 ? 1 : x;
+}
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+function easeOutCubic(t: number): number {
+  const u = 1 - clamp01(t);
+  return 1 - u * u * u;
+}
+function easeInOutCubic(t: number): number {
+  const x = clamp01(t);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+function easeOutBack(t: number): number {
+  const x = clamp01(t);
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+
+function drawRoundedRect(ctx: any, x: number, y: number, w: number, h: number, r: number) {
+  const rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function drawPointedArchPath(ctx: any, cx: number, bottomY: number, width: number, height: number) {
+  const hw = width / 2;
+  const springY = bottomY - height * 0.58;
+  const topY = bottomY - height;
+  ctx.beginPath();
+  ctx.moveTo(cx - hw, bottomY);
+  ctx.lineTo(cx - hw, springY);
+  ctx.quadraticCurveTo(cx - hw, topY + height * 0.14, cx, topY);
+  ctx.quadraticCurveTo(cx + hw, topY + height * 0.14, cx + hw, springY);
+  ctx.lineTo(cx + hw, bottomY);
+}
+
+// ============================================================================
+// 2-BONE ARTICULATED 2D FACELESS SILHOUETTE KINEMATIC RIG (100% SALAFI HALAL)
+// ============================================================================
+
+/**
+ * Angles are in radians in local facing space (facing = +1 means looking right):
+ * - Limb angle 0 = straight down (+Y), positive = swinging forward (+X), negative = backward (-X).
+ * - Knee bend >= 0 bends the shin backward naturally (human knee!).
+ * - Elbow bend >= 0 bends the forearm forward/upward naturally (human elbow!).
+ */
+export interface PoseRig {
+  /** Pelvis drop downward from standing hip height (0 = standing, 38 = kneel, 62 = seated, 78 = sujood) */
+  pelvisDrop: number;
+  /** Pelvis horizontal shift */
+  pelvisShiftX: number;
+  /** Spine forward lean in radians (0 = upright, +0.35 = hunched, +1.40 = ruku 90°, +1.85 = sujood) */
+  torsoLean: number;
+  /** Head additional nod/tilt in radians (+ = look down, - = look up skyward) */
+  headTilt: number;
+  /** Left (back) leg upper hip angle & knee bend */
+  lHip: number;
+  lKnee: number;
+  /** Right (front) leg upper hip angle & knee bend */
+  rHip: number;
+  rKnee: number;
+  /** Left (back) arm shoulder angle & elbow bend */
+  lShoulder: number;
+  lElbow: number;
+  /** Right (front) arm shoulder angle & elbow bend */
+  rShoulder: number;
+  rElbow: number;
+  /** Robe hem trail sway (-1..1) & stride flare (0..1) */
+  robeTrail: number;
+  robeFlare: number;
+  /** Subtle ribcage breath lift (px) */
+  breath: number;
+}
+
+export interface ComputedSkeleton {
+  pelvis: { x: number; y: number };
+  chest: { x: number; y: number };
+  shoulderL: { x: number; y: number };
+  shoulderR: { x: number; y: number };
+  neck: { x: number; y: number };
+  head: { x: number; y: number };
+  lKnee: { x: number; y: number };
+  lFoot: { x: number; y: number };
+  rKnee: { x: number; y: number };
+  rFoot: { x: number; y: number };
+  lElbow: { x: number; y: number };
+  lHand: { x: number; y: number };
+  rElbow: { x: number; y: number };
+  rHand: { x: number; y: number };
+}
+
+export const POSE_STAND_IDLE: PoseRig = {
+  pelvisDrop: 0,
+  pelvisShiftX: 0,
+  torsoLean: 0.03,
+  headTilt: 0,
+  lHip: -0.07,
+  lKnee: 0.06,
+  rHip: 0.08,
+  rKnee: 0.05,
+  lShoulder: -0.14,
+  lElbow: 0.25,
+  rShoulder: 0.14,
+  rElbow: 0.28,
+  robeTrail: 0,
+  robeFlare: 0.1,
+  breath: 0,
+};
+
+export const POSE_DUA_RAISED: PoseRig = {
+  pelvisDrop: 2,
+  pelvisShiftX: 0,
+  torsoLean: -0.06,
+  headTilt: -0.26,
+  lHip: -0.08,
+  lKnee: 0.08,
+  rHip: 0.1,
+  rKnee: 0.08,
+  lShoulder: 0.72,
+  lElbow: 1.05,
+  rShoulder: 0.92,
+  rElbow: 1.08,
+  robeTrail: 0,
+  robeFlare: 0.12,
+  breath: 2,
+};
+
+export const POSE_RUKU_BOW: PoseRig = {
+  pelvisDrop: 8,
+  pelvisShiftX: -14,
+  torsoLean: 1.45,
+  headTilt: -0.18,
+  lHip: -0.06,
+  lKnee: 0.08,
+  rHip: 0.08,
+  rKnee: 0.08,
+  lShoulder: -0.44,
+  lElbow: 0.08,
+  rShoulder: -0.36,
+  rElbow: 0.08,
+  robeTrail: -0.12,
+  robeFlare: 0.14,
+  breath: 0,
+};
+
+export const POSE_KNEEL_TASHAAHUD: PoseRig = {
+  pelvisDrop: 66,
+  pelvisShiftX: -8,
+  torsoLean: 0.06,
+  headTilt: 0.14,
+  lHip: 1.12,
+  lKnee: 2.62,
+  rHip: 1.22,
+  rKnee: 2.68,
+  lShoulder: 0.24,
+  lElbow: 0.65,
+  rShoulder: 0.34,
+  rElbow: 0.68,
+  robeTrail: -0.1,
+  robeFlare: 0.26,
+  breath: 0,
+};
+
+export const POSE_SUJOOD: PoseRig = {
+  pelvisDrop: 44,
+  pelvisShiftX: -24,
+  torsoLean: 1.92,
+  headTilt: 0.10,
+  lHip: 0.56,
+  lKnee: 2.15,
+  rHip: 0.64,
+  rKnee: 2.22,
+  lShoulder: 0.28,
+  lElbow: 0.52,
+  rShoulder: 0.36,
+  rElbow: 0.58,
+  robeTrail: -0.20,
+  robeFlare: 0.30,
+  breath: 0,
+};
+
+export const POSE_SIT_READ: PoseRig = {
+  pelvisDrop: 68,
+  pelvisShiftX: -6,
+  torsoLean: 0.18,
+  headTilt: 0.30,
+  lHip: 1.15,
+  lKnee: 2.60,
+  rHip: 1.26,
+  rKnee: 2.65,
+  lShoulder: 0.44,
+  lElbow: 0.92,
+  rShoulder: 0.68,
+  rElbow: 0.88,
+  robeTrail: 0,
+  robeFlare: 0.32,
+  breath: 0,
+};
+
+export const POSE_HUNCHED_BURDEN: PoseRig = {
+  pelvisDrop: 14,
+  pelvisShiftX: 4,
+  torsoLean: 0.48,
+  headTilt: 0.36,
+  lHip: -0.22,
+  lKnee: 0.38,
+  rHip: 0.32,
+  rKnee: 0.32,
+  lShoulder: 0.55,
+  lElbow: 1.35,
+  rShoulder: 0.78,
+  rElbow: 1.40,
+  robeTrail: -0.18,
+  robeFlare: 0.2,
+  breath: 0,
+};
+
+export const POSE_SHIELD_BRACE: PoseRig = {
+  pelvisDrop: 9,
+  pelvisShiftX: -4,
+  torsoLean: 0.12,
+  headTilt: -0.04,
+  lHip: -0.34,
+  lKnee: 0.26,
+  rHip: 0.36,
+  rKnee: 0.22,
+  lShoulder: -0.38,
+  lElbow: 0.75,
+  rShoulder: 1.18,
+  rElbow: 0.96,
+  robeTrail: -0.25,
+  robeFlare: 0.35,
+  breath: 0,
+};
+
+export const POSE_CHAIN_STRAIN: PoseRig = {
+  pelvisDrop: 12,
+  pelvisShiftX: -2,
+  torsoLean: 0.28,
+  headTilt: 0.28,
+  lHip: -0.28,
+  lKnee: 0.28,
+  rHip: 0.28,
+  rKnee: 0.24,
+  lShoulder: -0.45,
+  lElbow: 0.18,
+  rShoulder: 0.55,
+  rElbow: 0.18,
+  robeTrail: 0,
+  robeFlare: 0.25,
+  breath: 0,
+};
+
+export const POSE_VICTORY_FREE: PoseRig = {
+  pelvisDrop: -2,
+  pelvisShiftX: 4,
+  torsoLean: -0.08,
+  headTilt: -0.22,
+  lHip: -0.18,
+  lKnee: 0.08,
+  rHip: 0.22,
+  rKnee: 0.08,
+  lShoulder: -2.42,
+  lElbow: -0.26,
+  rShoulder: 2.42,
+  rElbow: 0.26,
+  robeTrail: -0.2,
+  robeFlare: 0.28,
+  breath: 3,
+};
+
+export const POSE_GIVE_HANDOFF: PoseRig = {
+  pelvisDrop: 4,
+  pelvisShiftX: 6,
+  torsoLean: 0.14,
+  headTilt: 0.06,
+  lHip: -0.14,
+  lKnee: 0.10,
+  rHip: 0.20,
+  rKnee: 0.10,
+  lShoulder: 0.45,
+  lElbow: 0.62,
+  rShoulder: 1.18,
+  rElbow: 0.36,
+  robeTrail: -0.1,
+  robeFlare: 0.2,
+  breath: 0,
+};
+
+export const POSE_RECEIVE_GRATEFUL: PoseRig = {
+  pelvisDrop: 4,
+  pelvisShiftX: 2,
+  torsoLean: 0.16,
+  headTilt: 0.18,
+  lHip: -0.10,
+  lKnee: 0.08,
+  rHip: 0.16,
+  rKnee: 0.10,
+  lShoulder: 0.62,
+  lElbow: 0.72,
+  rShoulder: 0.96,
+  rElbow: 0.58,
+  robeTrail: 0,
+  robeFlare: 0.16,
+  breath: 0,
+};
+
+export const POSE_PLANT_KNEEL_REACH: PoseRig = {
+  pelvisDrop: 52,
+  pelvisShiftX: 8,
+  torsoLean: 0.62,
+  headTilt: 0.42,
+  lHip: 0.58,
+  lKnee: 2.05,
+  rHip: 1.18,
+  rKnee: 1.38,
+  lShoulder: 0.35,
+  lElbow: 0.65,
+  rShoulder: 0.85,
+  rElbow: 0.22,
+  robeTrail: -0.12,
+  robeFlare: 0.3,
+  breath: 0,
+};
+
+export const POSE_PUSH_OPEN_DOOR: PoseRig = {
+  pelvisDrop: 6,
+  pelvisShiftX: 8,
+  torsoLean: 0.20,
+  headTilt: -0.05,
+  lHip: -0.28,
+  lKnee: 0.18,
+  rHip: 0.30,
+  rKnee: 0.18,
+  lShoulder: 1.25,
+  lElbow: 0.32,
+  rShoulder: 1.42,
+  rElbow: 0.25,
+  robeTrail: -0.22,
+  robeFlare: 0.28,
+  breath: 0,
+};
+
+export const POSE_HEART_HANDS: PoseRig = {
+  pelvisDrop: 2,
+  pelvisShiftX: 0,
+  torsoLean: -0.02,
+  headTilt: 0.10,
+  lHip: -0.08,
+  lKnee: 0.06,
+  rHip: 0.09,
+  rKnee: 0.06,
+  lShoulder: 0.26,
+  lElbow: 1.65,
+  rShoulder: 0.34,
+  rElbow: 1.78,
+  robeTrail: 0,
+  robeFlare: 0.12,
+  breath: 2.5,
+};
+
+/**
+ * Generates a realistic 2-bone human walk cycle rig at continuous phase `phase` (radians).
+ * Features authentic swing-leg knee lift, heel-strike extension, counter-swinging bent elbows,
+ * forward momentum lean, and double-frequency vertical stride bob!
+ */
+export function buildWalkPoseRig(
+  phase: number,
+  opts?: { speed?: number; carryRightArm?: boolean; hunched?: boolean; climbSlope?: number },
+): PoseRig {
+  const spd = opts?.speed ?? 1.0;
+  const s = Math.sin(phase);
+  const c = Math.cos(phase);
+  const strideAmp = 0.44 * spd;
+
+  // Authentic knee bend: leg bends sharply during swing phase (moving forward), straightens at heel-strike
+  const rHip = s * strideAmp + (opts?.climbSlope ? 0.22 : 0.04);
+  const rKnee = Math.max(0.06, (c > 0 ? c * 0.72 : -c * 0.18) * spd + (opts?.climbSlope ? 0.32 : 0));
+  const lHip = -s * strideAmp + (opts?.climbSlope ? 0.22 : 0.04);
+  const lKnee = Math.max(0.06, (c < 0 ? -c * 0.72 : c * 0.18) * spd + (opts?.climbSlope ? 0.32 : 0));
+
+  // Natural double-frequency vertical walk bob (highest at passing position, lowest at contact)
+  const pelvisDrop = (1 - Math.abs(c)) * 7.5 * spd + (opts?.hunched ? 14 : 0);
+
+  return {
+    pelvisDrop,
+    pelvisShiftX: 0,
+    torsoLean: (opts?.hunched ? 0.46 : 0.09 * spd) + (opts?.climbSlope ? 0.14 : 0),
+    headTilt: opts?.hunched ? 0.32 : -0.03,
+    lHip,
+    lKnee,
+    rHip,
+    rKnee,
+    lShoulder: s * 0.42 * spd + (opts?.hunched ? 0.55 : 0.02),
+    lElbow: opts?.hunched ? 1.32 : 0.32 + Math.max(0, s) * 0.32,
+    rShoulder: opts?.carryRightArm
+      ? 1.18 + Math.sin(phase * 0.5) * 0.06
+      : opts?.hunched
+        ? 0.76
+        : -s * 0.42 * spd + 0.04,
+    rElbow: opts?.carryRightArm ? 0.42 : opts?.hunched ? 1.38 : 0.34 + Math.max(0, -s) * 0.32,
+    robeTrail: -0.26 * spd,
+    robeFlare: 0.16 + Math.abs(s) * 0.34 * spd,
+    breath: Math.sin(phase * 0.5) * 1.2,
+  };
+}
+
+export function blendPoseRig(a: PoseRig, b: PoseRig, t: number): PoseRig {
+  const u = clamp01(t);
+  return {
+    pelvisDrop: lerp(a.pelvisDrop, b.pelvisDrop, u),
+    pelvisShiftX: lerp(a.pelvisShiftX, b.pelvisShiftX, u),
+    torsoLean: lerp(a.torsoLean, b.torsoLean, u),
+    headTilt: lerp(a.headTilt, b.headTilt, u),
+    lHip: lerp(a.lHip, b.lHip, u),
+    lKnee: lerp(a.lKnee, b.lKnee, u),
+    rHip: lerp(a.rHip, b.rHip, u),
+    rKnee: lerp(a.rKnee, b.rKnee, u),
+    lShoulder: lerp(a.lShoulder, b.lShoulder, u),
+    lElbow: lerp(a.lElbow, b.lElbow, u),
+    rShoulder: lerp(a.rShoulder, b.rShoulder, u),
+    rElbow: lerp(a.rElbow, b.rElbow, u),
+    robeTrail: lerp(a.robeTrail, b.robeTrail, u),
+    robeFlare: lerp(a.robeFlare, b.robeFlare, u),
+    breath: lerp(a.breath, b.breath, u),
+  };
+}
+
+/**
+ * Evaluates forward kinematics for our 2-bone human silhouette in world canvas coordinates.
+ */
+export function computeSkeleton(
+  x: number,
+  groundY: number,
+  scale: number,
+  facing: 1 | -1,
+  rig: PoseRig,
+): ComputedSkeleton {
+  const thighLen = 46;
+  const shinLen = 46;
+  const torsoLen = 78;
+  const upperArmLen = 36;
+  const foreArmLen = 34;
+
+  const toWorld = (lx: number, ly: number) => ({
+    x: x + lx * facing * scale,
+    y: groundY + ly * scale,
+  });
+
+  // Pelvis anchor (standing hips ~ 92px above ground)
+  const px = rig.pelvisShiftX;
+  const py = -92 + rig.pelvisDrop;
+
+  // Spine vector (angle 0 = straight up (0, -1), positive torsoLean = leaning forward +X)
+  const sinT = Math.sin(rig.torsoLean);
+  const cosT = Math.cos(rig.torsoLean);
+  const chestX = px + sinT * (torsoLen * 0.62);
+  const chestY = py - cosT * (torsoLen * 0.62) - rig.breath;
+  const neckX = px + sinT * torsoLen;
+  const neckY = py - cosT * torsoLen - rig.breath;
+
+  // Head offset along tilted neck (clamped cleanly above floor so forehead rests ON prayer mat in sujood!)
+  const headAng = rig.torsoLean * 0.65 + rig.headTilt;
+  const headX = neckX + Math.sin(headAng) * 26;
+  const headY = Math.min(-21, neckY - Math.cos(headAng) * 26);
+
+  // Shoulders slightly offset from upper chest
+  const shBaseX = px + sinT * (torsoLen * 0.88);
+  const shBaseY = py - cosT * (torsoLen * 0.88) - rig.breath;
+  const perpX = cosT;
+  const perpY = sinT;
+  const shLX = shBaseX - perpX * 8;
+  const shLY = shBaseY - perpY * 4;
+  const shRX = shBaseX + perpX * 8;
+  const shRY = shBaseY + perpY * 4;
+
+  // Legs (angle 0 = straight down (0, +1), positive hip swings forward +X, positive knee bends shin backward -X)
+  const calcLeg = (hipOffX: number, hipA: number, kneeBend: number) => {
+    const hx = px + hipOffX;
+    const hy = py + 4;
+    const kx = hx + Math.sin(hipA) * thighLen;
+    const ky = Math.min(-4, hy + Math.cos(hipA) * thighLen);
+    const shinA = hipA - kneeBend;
+    const fx = kx + Math.sin(shinA) * shinLen;
+    const fy = Math.min(0, ky + Math.cos(shinA) * shinLen);
+    return { knee: { x: kx, y: ky }, foot: { x: fx, y: fy } };
+  };
+  const lLeg = calcLeg(-6, rig.lHip, rig.lKnee);
+  const rLeg = calcLeg(6, rig.rHip, rig.rKnee);
+
+  // Arms (angle 0 = straight down, positive shoulder swings forward/up, positive elbow bends forearm forward/up)
+  const calcArm = (sx: number, sy: number, shA: number, elBend: number) => {
+    const ex = sx + Math.sin(shA) * upperArmLen;
+    const ey = sy + Math.cos(shA) * upperArmLen;
+    const foreA = shA + elBend;
+    const hx = ex + Math.sin(foreA) * foreArmLen;
+    const hy = Math.min(-2, ey + Math.cos(foreA) * foreArmLen);
+    return { elbow: { x: ex, y: ey }, hand: { x: hx, y: hy } };
+  };
+  const lArm = calcArm(shLX, shLY, rig.lShoulder, rig.lElbow);
+  const rArm = calcArm(shRX, shRY, rig.rShoulder, rig.rElbow);
+
+  return {
+    pelvis: toWorld(px, py),
+    chest: toWorld(chestX, chestY),
+    shoulderL: toWorld(shLX, shLY),
+    shoulderR: toWorld(shRX, shRY),
+    neck: toWorld(neckX, neckY),
+    head: toWorld(headX, headY),
+    lKnee: toWorld(lLeg.knee.x, lLeg.knee.y),
+    lFoot: toWorld(lLeg.foot.x, lLeg.foot.y),
+    rKnee: toWorld(rLeg.knee.x, rLeg.knee.y),
+    rFoot: toWorld(rLeg.foot.x, rLeg.foot.y),
+    lElbow: toWorld(lArm.elbow.x, lArm.elbow.y),
+    lHand: toWorld(lArm.hand.x, lArm.hand.y),
+    rElbow: toWorld(rArm.elbow.x, rArm.elbow.y),
+    rHand: toWorld(rArm.hand.x, rArm.hand.y),
+  };
+}
+
+export interface DrawKinematicPersonOpts {
+  x: number;
+  groundY: number;
+  scale?: number;
+  facing?: 1 | -1;
+  rig: PoseRig;
+  palette: MotionPaletteSpec;
+  fillOverride?: string;
+  rimOverride?: string;
+  alpha?: number;
+  /** Draws subtle marble floor mirror reflection (for Blender Cycles 3D worlds) */
+  floorReflection?: boolean;
+  /** Draws warm cinematic rim backlight aura behind silhouette */
+  backlightAura?: boolean;
+  /** Visual character skin: crisp @tanzil_quran flat-vector faceless man vs dark cinema silhouette */
+  characterStyle?: "tanzil_vector" | "cinema_silhouette";
+  /** Modest thobe color variant when characterStyle === "tanzil_vector" */
+  thobeVariant?: TanzilThobeVariant;
+  /** Symmetrical front-facing pose (e.g. standing in house doorway) */
+  frontFacing?: boolean;
+}
+
+/**
+ * Draws a 100% FLAT 2D FACELESS SILHOUETTE using our true 2-bone kinematic skeleton.
+ * Strict Salafi Halal: 0 eyes, 0 nose, 0 mouth, 0 fingers, 0 facial details, 0 3D anatomy.
+ * Returns the exact world-space ComputedSkeleton so props attach cleanly to hands/feet!
+ */
+export function drawArticulatedKinematicsPerson(
+  ctx: any,
+  opts: DrawKinematicPersonOpts,
+): ComputedSkeleton {
+  return drawArticulatedKinematicsPersonImpl(ctx, opts);
+}
+
+function drawArticulatedKinematicsPersonImpl(
+  ctx: any,
+  opts: DrawKinematicPersonOpts,
+): ComputedSkeleton {
+  // Subtle +10% cinema presence scale so 2-bone limb silhouettes pop crisply on mobile TikTok screens
+  const scale = Math.max(0.3, Math.min(2.5, (opts.scale ?? 1.08) * 1.10));
+  const facing: 1 | -1 = opts.facing === -1 ? -1 : 1;
+  const alpha = clamp01(opts.alpha ?? 1);
+  const pal = opts.palette;
+  const fill = opts.fillOverride || (pal.isLight ? "#102822" : "#070E16");
+  const backLimbFill = opts.fillOverride || (pal.isLight ? "#1B3B33" : "#0D1724");
+  const rim = opts.rimOverride || pal.accent;
+  const rig = opts.rig;
+
+  const sk = computeSkeleton(opts.x, opts.groundY, scale, facing, rig);
+
+  // @tanzil_quran flat-vector faceless Muslim character skin (white kufi + blank head + flat beard + 2-tone thobe)
+  if (opts.characterStyle === "tanzil_vector") {
+    drawTanzilFacelessCharacter(ctx, {
+      sk,
+      rig,
+      x: opts.x,
+      groundY: opts.groundY,
+      scale,
+      facing,
+      thobeVariant: opts.thobeVariant || "cream",
+      alpha,
+      frontFacing: opts.frontFacing,
+      floorReflection: opts.floorReflection,
+    });
+    return sk;
+  }
+
+  const drawBodyGeometry = (isReflection: boolean) => {
+    const limbW = 13.5 * scale;
+    const armW = 11.2 * scale;
+    const footR = 7.5 * scale;
+    const handR = 6.2 * scale;
+    const headR = 20.5 * scale;
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // 1. Back (Left) Arm — 2-bone shoulder -> elbow -> hand
+    ctx.strokeStyle = backLimbFill;
+    ctx.lineWidth = armW;
+    ctx.beginPath();
+    ctx.moveTo(sk.shoulderL.x, sk.shoulderL.y);
+    ctx.lineTo(sk.lElbow.x, sk.lElbow.y);
+    ctx.lineTo(sk.lHand.x, sk.lHand.y);
+    ctx.stroke();
+    if (!isReflection) {
+      ctx.strokeStyle = rim;
+      ctx.globalAlpha *= 0.45;
+      ctx.lineWidth = 1.6 * scale;
+      ctx.stroke();
+      ctx.globalAlpha = alpha;
+    }
+    ctx.fillStyle = backLimbFill;
+    ctx.beginPath();
+    ctx.arc(sk.lHand.x, sk.lHand.y, handR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Back (Left) Leg — 2-bone hip -> knee -> foot
+    ctx.strokeStyle = backLimbFill;
+    ctx.lineWidth = limbW;
+    ctx.beginPath();
+    ctx.moveTo(sk.pelvis.x, sk.pelvis.y);
+    ctx.lineTo(sk.lKnee.x, sk.lKnee.y);
+    ctx.lineTo(sk.lFoot.x, sk.lFoot.y);
+    ctx.stroke();
+    ctx.fillStyle = backLimbFill;
+    ctx.beginPath();
+    ctx.ellipse(sk.lFoot.x + facing * 5 * scale, sk.lFoot.y, footR * 1.45, footR * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Front (Right) Leg — 2-bone hip -> knee -> foot
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = limbW;
+    ctx.beginPath();
+    ctx.moveTo(sk.pelvis.x, sk.pelvis.y);
+    ctx.lineTo(sk.rKnee.x, sk.rKnee.y);
+    ctx.lineTo(sk.rFoot.x, sk.rFoot.y);
+    ctx.stroke();
+    if (!isReflection) {
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 1.8 * scale;
+      ctx.stroke();
+    }
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.ellipse(sk.rFoot.x + facing * 5 * scale, sk.rFoot.y, footR * 1.5, footR * 0.75, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. Flowing Modest 2D Thobe / Cloak Torso (works cleanly at ANY spine angle & facing direction!)
+    const spineDX = sk.neck.x - sk.pelvis.x;
+    const spineDY = sk.neck.y - sk.pelvis.y;
+    const spineLen = Math.hypot(spineDX, spineDY) || 1;
+    const isBowed = rig.torsoLean > 0.95;
+
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    if (isBowed) {
+      // Smooth curved arched-back thobe silhouette for Ruku & Sujood (zero polygon self-intersection!)
+      // Unit perpendicular pointing toward the sky/back side of the bent spine
+      let backNx = spineDY / spineLen;
+      let backNy = -spineDX / spineLen;
+      if (backNy > 0) {
+        backNx = -backNx;
+        backNy = -backNy;
+      }
+      const shW = 17 * scale;
+      const hipW = 24 * scale;
+      const nTopX = sk.neck.x + backNx * shW;
+      const nTopY = sk.neck.y + backNy * shW;
+      const nBotX = sk.neck.x - backNx * shW;
+      const nBotY = sk.neck.y - backNy * shW;
+      const pTopX = sk.pelvis.x + backNx * hipW;
+      const pTopY = sk.pelvis.y + backNy * hipW;
+      const pBotX = sk.pelvis.x - backNx * (hipW * 0.9);
+      const pBotY = Math.min(opts.groundY - 4 * scale, sk.pelvis.y - backNy * (hipW * 0.9));
+
+      ctx.moveTo(pTopX, pTopY);
+      ctx.quadraticCurveTo(sk.chest.x + backNx * (hipW * 1.05), sk.chest.y + backNy * (hipW * 1.05), nTopX, nTopY);
+      ctx.quadraticCurveTo(sk.neck.x + (spineDX / spineLen) * 6 * scale, sk.neck.y + (spineDY / spineLen) * 6 * scale, nBotX, nBotY);
+      ctx.quadraticCurveTo(sk.chest.x - backNx * (shW * 0.95), sk.chest.y - backNy * (shW * 0.95), pBotX, pBotY);
+      ctx.quadraticCurveTo(sk.pelvis.x - (spineDX / spineLen) * 14 * scale, sk.pelvis.y, pTopX, pTopY);
+    } else {
+      // Upright / Walking / Sitting flowing modest thobe with hem physics
+      let nx = -spineDY / spineLen;
+      let ny = spineDX / spineLen;
+      if (nx < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      const shW = 19 * scale;
+      const hipW = (24 + rig.robeFlare * 15) * scale;
+      const trailPx = rig.robeTrail * 22 * facing * scale;
+
+      const neckLeftX = sk.neck.x - nx * shW;
+      const neckLeftY = sk.neck.y - ny * shW;
+      const neckRightX = sk.neck.x + nx * shW;
+      const neckRightY = sk.neck.y + ny * shW;
+
+      const hemY = Math.min(opts.groundY - 12 * scale, sk.pelvis.y + 44 * scale);
+      const hemLeftX =
+        Math.min(sk.lKnee.x, sk.rKnee.x, sk.pelvis.x) - (10 + rig.robeFlare * 12) * scale + Math.min(0, trailPx);
+      const hemRightX =
+        Math.max(sk.lKnee.x, sk.rKnee.x, sk.pelvis.x) + (10 + rig.robeFlare * 12) * scale + Math.max(0, trailPx);
+      const hemMidX = (hemLeftX + hemRightX) * 0.5;
+
+      ctx.moveTo(neckLeftX, neckLeftY);
+      ctx.quadraticCurveTo(sk.neck.x, sk.neck.y - 6 * scale, neckRightX, neckRightY);
+      ctx.quadraticCurveTo(
+        sk.chest.x + nx * hipW * 0.85,
+        sk.chest.y + ny * hipW * 0.85,
+        hemRightX,
+        hemY,
+      );
+      ctx.quadraticCurveTo(hemMidX, hemY + 8 * scale, hemLeftX, hemY);
+      ctx.quadraticCurveTo(
+        sk.chest.x - nx * hipW * 0.85,
+        sk.chest.y - ny * hipW * 0.85,
+        neckLeftX,
+        neckLeftY,
+      );
+    }
+    ctx.closePath();
+    ctx.fill();
+    if (!isReflection) {
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 2.3 * scale;
+      ctx.stroke();
+    }
+
+    // 5. Completely Featureless Flat 2D Head Circle (ZERO eyes, ZERO nose, ZERO mouth)
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(sk.head.x, sk.head.y, headR, 0, Math.PI * 2);
+    ctx.fill();
+    if (!isReflection) {
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 2.4 * scale;
+      ctx.stroke();
+    }
+
+    // 6. Front (Right) Arm — 2-bone shoulder -> elbow -> rounded hand
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = armW * 1.06;
+    ctx.beginPath();
+    ctx.moveTo(sk.shoulderR.x, sk.shoulderR.y);
+    ctx.lineTo(sk.rElbow.x, sk.rElbow.y);
+    ctx.lineTo(sk.rHand.x, sk.rHand.y);
+    ctx.stroke();
+    if (!isReflection) {
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 2.2 * scale;
+      ctx.stroke();
+    }
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(sk.rHand.x, sk.rHand.y, handR * 1.05, 0, Math.PI * 2);
+    ctx.fill();
+    if (!isReflection) {
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 1.8 * scale;
+      ctx.stroke();
+    }
+  };
+
+  ctx.save();
+
+  // A. Subtle cinematic backlight halo for crisp edge separation against dark/rich Blender worlds
+  if (opts.backlightAura !== false) {
+    const clearStop = pal.isLight ? "rgba(255,244,210,0)" : "rgba(245,199,107,0)";
+    const auraR = 128 * scale;
+    const bg = ctx.createRadialGradient(sk.chest.x, sk.chest.y, 10, sk.chest.x, sk.chest.y, auraR);
+    bg.addColorStop(0, pal.accentGlow);
+    bg.addColorStop(1, clearStop);
+    ctx.globalAlpha = alpha * (pal.isLight ? 0.14 : 0.24);
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(sk.chest.x, sk.chest.y, auraR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // B. Dynamic 3D Perspective Floor Contact Shadow (adapts width to stride/sujood!)
+  const minFootX = Math.min(sk.lFoot.x, sk.rFoot.x, sk.head.x);
+  const maxFootX = Math.max(sk.lFoot.x, sk.rFoot.x, sk.head.x);
+  const shadowCx = (minFootX + maxFootX) * 0.5;
+  const shadowRx = Math.max(46 * scale, (maxFootX - minFootX) * 0.65 + 28 * scale);
+  ctx.globalAlpha = alpha;
+  const shGrad = ctx.createRadialGradient(shadowCx, opts.groundY + 7, 4, shadowCx, opts.groundY + 7, shadowRx);
+  shGrad.addColorStop(0, "rgba(0,0,0,0.58)");
+  shGrad.addColorStop(0.65, "rgba(0,0,0,0.22)");
+  shGrad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = shGrad;
+  ctx.beginPath();
+  ctx.ellipse(shadowCx, opts.groundY + 7, shadowRx, 13 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // C. Optional Mirror Reflection on Blender Reflective Marble Floor
+  if (opts.floorReflection) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, opts.groundY + 2, 1080, 125);
+    ctx.clip();
+    ctx.globalAlpha = alpha * (pal.isLight ? 0.08 : 0.16);
+    ctx.translate(0, opts.groundY * 2 + 6);
+    ctx.scale(1, -0.34);
+    drawBodyGeometry(true);
+    ctx.restore();
+  }
+
+  // D. Main 2D Articulated Silhouette
+  ctx.globalAlpha = alpha;
+  drawBodyGeometry(false);
+
+  ctx.restore();
+  return sk;
+}
+
+// ============================================================================
+// SHARED INTERACTIVE PHYSICAL PROPS (USED BY ACTIONS + AI LIVECODE API)
+// ============================================================================
+
+export function drawSoftGlow(
+  ctx: any,
+  x: number,
+  y: number,
+  radius: number,
+  pal: MotionPaletteSpec,
+  alpha = 0.55,
+  color?: string,
+) {
+  const r = Math.max(4, radius);
+  const clearStop = pal.isLight ? "rgba(255,244,210,0)" : "rgba(245,199,107,0)";
+  ctx.save();
+  ctx.globalAlpha = clamp01(alpha);
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color || pal.accent);
+  g.addColorStop(0.38, pal.accentGlow);
+  g.addColorStop(1, clearStop);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawVolumetricRay(
+  ctx: any,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  wTop: number,
+  wBot: number,
+  pal: MotionPaletteSpec,
+  alpha = 0.28,
+) {
+  const clearStop = pal.isLight ? "rgba(255,244,210,0)" : "rgba(245,199,107,0)";
+  ctx.save();
+  ctx.globalAlpha = clamp01(alpha);
+  const g = ctx.createLinearGradient(x1, y1, x2, y2);
+  g.addColorStop(0, pal.accent);
+  g.addColorStop(0.5, pal.accentGlow);
+  g.addColorStop(1, clearStop);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(x1 - wTop / 2, y1);
+  ctx.lineTo(x1 + wTop / 2, y1);
+  ctx.lineTo(x2 + wBot / 2, y2);
+  ctx.lineTo(x2 - wBot / 2, y2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawFloorRipples(
+  ctx: any,
+  cx: number,
+  cy: number,
+  maxRadius: number,
+  count: number,
+  t: number,
+  pal: MotionPaletteSpec,
+  alpha = 0.65,
+  color?: string,
+) {
+  ctx.save();
+  ctx.strokeStyle = color || pal.accent;
+  for (let i = 0; i < count; i++) {
+    const f = ((t * 0.55 + i / count) % 1 + 1) % 1;
+    const rx = 22 + f * maxRadius;
+    const ry = rx * 0.26;
+    ctx.globalAlpha = (1 - f) * clamp01(alpha);
+    ctx.lineWidth = 3.2 * (1 - f * 0.5);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawOpeningSanctuaryDoor(
+  ctx: any,
+  cx: number,
+  groundY: number,
+  width: number,
+  height: number,
+  openProgress: number,
+  pal: MotionPaletteSpec,
+  alpha = 1,
+) {
+  const op = clamp01(openProgress);
+  const hw = width / 2;
+  ctx.save();
+  ctx.globalAlpha = clamp01(alpha);
+
+  // Volumetric floor light spilling forward as doors open
+  if (op > 0.02) {
+    const spill = ctx.createLinearGradient(cx, groundY, cx, groundY + 115);
+    spill.addColorStop(0, pal.accentGlow);
+    spill.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = spill;
+    ctx.globalAlpha = alpha * op * 0.75;
+    ctx.beginPath();
+    ctx.moveTo(cx - hw * op * 0.9, groundY);
+    ctx.lineTo(cx + hw * op * 0.9, groundY);
+    ctx.lineTo(cx + hw * (0.9 + op * 0.8), groundY + 110);
+    ctx.lineTo(cx - hw * (0.9 + op * 0.8), groundY + 110);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Radiant golden interior revealed behind doors
+  ctx.globalAlpha = alpha * (0.25 + op * 0.75);
+  const innerG = ctx.createRadialGradient(cx, groundY - height * 0.48, 8, cx, groundY - height * 0.48, height * 0.65);
+  innerG.addColorStop(0, "#FFFDF2");
+  innerG.addColorStop(0.45, pal.accent);
+  innerG.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = innerG;
+  drawPointedArchPath(ctx, cx, groundY, width * 0.94, height * 0.94);
+  ctx.closePath();
+  ctx.fill();
+
+  // Swinging double wood/brass door leaves (foreshortened cleanly as they open inward/outward!)
+  const leafVisibleW = hw * (1 - op * 0.84);
+  const doorH = height * 0.72;
+  ctx.globalAlpha = alpha;
+  const drawLeaf = (x: number, w: number, isLeft: boolean) => {
+    if (w < 4) return;
+    const dg = ctx.createLinearGradient(x, groundY - doorH, x + w, groundY);
+    dg.addColorStop(0, pal.isLight ? "#593E25" : "#1D2C3F");
+    dg.addColorStop(1, pal.isLight ? "#2E1E11" : "#0B1320");
+    ctx.fillStyle = dg;
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 3;
+    drawRoundedRect(ctx, x, groundY - doorH, w, doorH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Brass handle ring
+    const handleX = isLeft ? x + w - Math.min(14, w * 0.25) : x + Math.min(14, w * 0.25);
+    ctx.fillStyle = pal.accent;
+    ctx.beginPath();
+    ctx.arc(handleX, groundY - doorH * 0.45, 5, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  drawLeaf(cx - hw, leafVisibleW, true);
+  drawLeaf(cx + hw - leafVisibleW, leafVisibleW, false);
+
+  // Outer carved golden archway frame
+  ctx.strokeStyle = pal.accent;
+  ctx.lineWidth = 5.5;
+  ctx.shadowColor = pal.accentGlow;
+  ctx.shadowBlur = 14 + op * 16;
+  drawPointedArchPath(ctx, cx, groundY, width, height);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawOpenTurningBook(
+  ctx: any,
+  cx: number,
+  groundY: number,
+  scale: number,
+  openProgress: number,
+  turnCycle: number,
+  pal: MotionPaletteSpec,
+  alpha = 1,
+) {
+  const op = clamp01(openProgress);
+  ctx.save();
+  ctx.translate(cx, groundY);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = clamp01(alpha);
+
+  // Upward light rays once opened
+  if (op > 0.2) {
+    drawVolumetricRay(ctx, 0, -48, 0, -295, 36 * op, 220 * op, pal, 0.34 * op);
+    drawSoftGlow(ctx, 0, -56, 120 * op, pal, 0.55 * op);
+  }
+
+  // Carved wooden X-rehal stand grounded on floor
+  ctx.strokeStyle = pal.isLight ? "#5E3B1D" : "#B07C38";
+  ctx.lineWidth = 8;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-42, 0);
+  ctx.lineTo(36, -54);
+  ctx.moveTo(42, 0);
+  ctx.lineTo(-36, -54);
+  ctx.stroke();
+
+  // Open curved pages (scales from closed spine -> wide open book)
+  const spread = 12 + 64 * op;
+  const pageArch = 26 * op;
+  ctx.fillStyle = "#FFFDF4";
+  ctx.strokeStyle = pal.accent;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(0, -34);
+  ctx.quadraticCurveTo(-spread * 0.5, -34 - pageArch, -spread, -44);
+  ctx.lineTo(-spread + 6, -24);
+  ctx.quadraticCurveTo(-spread * 0.5, -24 - pageArch * 0.45, 0, -18);
+  ctx.quadraticCurveTo(spread * 0.5, -24 - pageArch * 0.45, spread - 6, -24);
+  ctx.lineTo(spread, -44);
+  ctx.quadraticCurveTo(spread * 0.5, -34 - pageArch, 0, -34);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Animated flipping page turning right -> left smoothly!
+  if (op > 0.55) {
+    const flip = ((turnCycle % 1) + 1) % 1;
+    const ang = lerp(-0.15, Math.PI + 0.15, easeInOutCubic(flip));
+    const px = Math.cos(ang) * spread * 0.85;
+    const py = -36 - Math.sin(ang) * 44;
+    ctx.strokeStyle = "#FFF8E4";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -32);
+    ctx.quadraticCurveTo(px * 0.5, py - 10, px, py);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+export function drawSwingingLantern(
+  ctx: any,
+  handX: number,
+  handY: number,
+  swingAngle: number,
+  scale: number,
+  pal: MotionPaletteSpec,
+  glowRadius = 190,
+  alpha = 1,
+) {
+  ctx.save();
+  ctx.translate(handX, handY);
+  ctx.rotate(swingAngle);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = clamp01(alpha);
+
+  drawSoftGlow(ctx, 0, 42, glowRadius, pal, 0.62);
+  drawSoftGlow(ctx, 0, 42, 42, pal, 0.92, "#FFFDF2");
+
+  // Chain + cap
+  ctx.strokeStyle = pal.accent;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 18);
+  ctx.stroke();
+
+  ctx.fillStyle = pal.accent;
+  ctx.beginPath();
+  ctx.moveTo(-15, 22);
+  ctx.quadraticCurveTo(0, 8, 15, 22);
+  ctx.closePath();
+  ctx.fill();
+
+  // Faceted glowing glass core
+  ctx.fillStyle = "#FFF7D6";
+  ctx.strokeStyle = pal.accent;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-13, 22);
+  ctx.lineTo(13, 22);
+  ctx.lineTo(16, 48);
+  ctx.lineTo(0, 62);
+  ctx.lineTo(-16, 48);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawPhysicalBalanceScale(
+  ctx: any,
+  cx: number,
+  groundY: number,
+  scale: number,
+  tiltRad: number,
+  leftLabel: string,
+  rightLabel: string,
+  heavyRight: boolean,
+  pal: MotionPaletteSpec,
+  alpha = 1,
+) {
+  ctx.save();
+  ctx.translate(cx, groundY);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = clamp01(alpha);
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 95, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pedestal & pillar
+  ctx.fillStyle = pal.cardBg;
+  ctx.strokeStyle = pal.accent;
+  ctx.lineWidth = 4;
+  drawRoundedRect(ctx, -78, -22, 156, 22, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(0, -22);
+  ctx.lineTo(0, -275);
+  ctx.stroke();
+
+  // Top finial diamond
+  ctx.fillStyle = pal.accent;
+  ctx.beginPath();
+  ctx.moveTo(0, -305);
+  ctx.lineTo(15, -282);
+  ctx.lineTo(0, -260);
+  ctx.lineTo(-15, -282);
+  ctx.closePath();
+  ctx.fill();
+
+  // Pivoting beam
+  const halfBeam = 165;
+  const pivotY = -265;
+  const lx = -Math.cos(tiltRad) * halfBeam;
+  const ly = pivotY - Math.sin(tiltRad) * halfBeam;
+  const rx = Math.cos(tiltRad) * halfBeam;
+  const ry = pivotY + Math.sin(tiltRad) * halfBeam;
+
+  ctx.strokeStyle = pal.strokeMain;
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(lx, ly);
+  ctx.lineTo(rx, ry);
+  ctx.stroke();
+
+  const drawPan = (ax: number, ay: number, label: string, isHeavy: boolean) => {
+    const panY = ay + 115;
+    ctx.strokeStyle = isHeavy ? pal.accent : pal.strokeDim;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax - 54, panY);
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax + 54, panY);
+    ctx.stroke();
+
+    ctx.strokeStyle = isHeavy ? pal.accent : pal.strokeMain;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(ax, panY - 8, 56, 0.14 * Math.PI, 0.86 * Math.PI);
+    ctx.stroke();
+
+    if (isHeavy) {
+      drawSoftGlow(ctx, ax, panY - 12, 85, pal, 0.55);
+    }
+
+    ctx.fillStyle = isHeavy ? pal.accent : pal.cardBg;
+    ctx.strokeStyle = isHeavy ? pal.accent : pal.cardBorder;
+    ctx.lineWidth = 2.2;
+    drawRoundedRect(ctx, ax - 66, panY - 36, 132, 34, 17);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isHeavy ? (pal.isLight ? "#FFFFFF" : "#071014") : pal.textPrimary;
+    ctx.font = '800 18px "SalafiDisplay", "DejaVu Sans", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label.slice(0, 11), ax, panY - 19);
+  };
+
+  drawPan(lx, ly, leftLabel || "ДУНЙА", !heavyRight);
+  drawPan(rx, ry, rightLabel || "АХИРА", heavyRight);
+
+  ctx.restore();
+}
+
+export function drawGrowingOliveTree(
+  ctx: any,
+  cx: number,
+  groundY: number,
+  growProg: number,
+  t: number,
+  pal: MotionPaletteSpec,
+  alpha = 1,
+) {
+  const g = clamp01(growProg);
+  ctx.save();
+  ctx.globalAlpha = clamp01(alpha);
+
+  // Glowing seed in soil
+  drawSoftGlow(ctx, cx, groundY - 4, 34 + g * 45, pal, 0.5 * (1 - g * 0.4));
+  ctx.fillStyle = pal.accent;
+  ctx.beginPath();
+  ctx.ellipse(cx, groundY - 4, 14, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (g > 0.03) {
+    const trunkP = easeOutCubic(clamp01(g / 0.55));
+    const sway = Math.sin(t * 2.1) * 9 * trunkP;
+    const trunkH = 230 * trunkP;
+
+    // Ground cast shadow
+    ctx.fillStyle = "rgba(0,0,0,0.4)";
+    ctx.beginPath();
+    ctx.ellipse(cx, groundY + 6, 22 + 78 * g, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sculpted trunk
+    ctx.strokeStyle = pal.isLight ? "#5C3D22" : "#7A5430";
+    ctx.lineWidth = 6 + 15 * trunkP;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx, groundY - 4);
+    ctx.quadraticCurveTo(cx + sway * 0.35, groundY - trunkH * 0.5, cx + sway, groundY - trunkH);
+    ctx.stroke();
+
+    // Branches + lush canopy lobes + glowing golden fruits
+    const canopyP = easeOutBack(clamp01((g - 0.32) / 0.68));
+    if (canopyP > 0.02) {
+      const topX = cx + sway;
+      const topY = groundY - trunkH;
+      const branches = [
+        { dx: -96, dy: -32, r: 58 },
+        { dx: 96, dy: -34, r: 58 },
+        { dx: -64, dy: -94, r: 62 },
+        { dx: 64, dy: -92, r: 62 },
+        { dx: 0, dy: -124, r: 74 },
+      ];
+      for (let i = 0; i < branches.length; i++) {
+        const b = branches[i];
+        const bx = topX + b.dx * canopyP + Math.sin(t * 2.5 + i) * 4;
+        const by = topY + b.dy * canopyP;
+        ctx.strokeStyle = pal.isLight ? "#5C3D22" : "#8C633B";
+        ctx.lineWidth = 5 * canopyP;
+        ctx.beginPath();
+        ctx.moveTo(topX, topY + 18);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+
+        const rad = b.r * canopyP;
+        const lg = ctx.createRadialGradient(bx - rad * 0.3, by - rad * 0.3, rad * 0.1, bx, by, rad);
+        lg.addColorStop(0, pal.accent);
+        lg.addColorStop(0.45, pal.accentSecondary);
+        lg.addColorStop(1, pal.isLight ? "#0C2B22" : "#072018");
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(bx, by, rad, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Golden barakah fruit glow
+        if (g > 0.68) {
+          const fruitP = clamp01((g - 0.68) / 0.32);
+          ctx.fillStyle = pal.accent;
+          ctx.shadowColor = pal.accentGlow;
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(bx + (i % 2 === 0 ? 18 : -18), by + 16, 7.5 * fruitP, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      }
+    }
+  }
+  ctx.restore();
+}
+
+export function drawAnimatedHourglass(
+  ctx: any,
+  cx: number,
+  groundY: number,
+  scale: number,
+  drainProg: number,
+  t: number,
+  pal: MotionPaletteSpec,
+  alpha = 1,
+) {
+  const dp = clamp01(drainProg);
+  ctx.save();
+  ctx.translate(cx, groundY);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = clamp01(alpha);
+
+  // Floor shadow
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 74, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const H = 260;
+  const W2 = 72;
+
+  // Brass top & bottom caps
+  ctx.fillStyle = pal.accent;
+  drawRoundedRect(ctx, -W2 - 12, -H - 18, (W2 + 12) * 2, 18, 8);
+  ctx.fill();
+  drawRoundedRect(ctx, -W2 - 12, -16, (W2 + 12) * 2, 16, 8);
+  ctx.fill();
+
+  // Glass outline
+  ctx.strokeStyle = pal.strokeMain;
+  ctx.lineWidth = 4;
+  ctx.fillStyle = pal.isLight ? "rgba(255,252,240,0.35)" : "rgba(15,28,44,0.45)";
+  ctx.beginPath();
+  ctx.moveTo(-W2, -H);
+  ctx.bezierCurveTo(-W2, -H * 0.58, -10, -H * 0.56, -8, -H * 0.5);
+  ctx.bezierCurveTo(-10, -H * 0.44, -W2, -H * 0.42, -W2, -16);
+  ctx.lineTo(W2, -16);
+  ctx.bezierCurveTo(W2, -H * 0.42, 10, -H * 0.44, 8, -H * 0.5);
+  ctx.bezierCurveTo(10, -H * 0.56, W2, -H * 0.58, W2, -H);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Top remaining golden sand
+  const topRem = 1 - dp * 0.88;
+  const topH = topRem * (H * 0.36);
+  const topW = 10 + topRem * (W2 - 16);
+  ctx.fillStyle = pal.accent;
+  ctx.beginPath();
+  ctx.moveTo(-topW, -H * 0.52 - topH);
+  ctx.lineTo(topW, -H * 0.52 - topH);
+  ctx.lineTo(4, -H * 0.5);
+  ctx.lineTo(-4, -H * 0.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Falling golden sand stream & sparkling grains
+  ctx.strokeStyle = "#FFF4B8";
+  ctx.lineWidth = 3.5;
+  ctx.setLineDash([7, 5]);
+  ctx.lineDashOffset = -t * 140;
+  ctx.beginPath();
+  ctx.moveTo(0, -H * 0.5);
+  ctx.lineTo(0, -22);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Bottom piling sand cone
+  const botH = 12 + dp * (H * 0.35);
+  const botW = 24 + dp * (W2 - 26);
+  ctx.fillStyle = pal.accent;
+  ctx.beginPath();
+  ctx.moveTo(-botW, -18);
+  ctx.quadraticCurveTo(0, -18 - botH * 1.35, botW, -18);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+export function drawWaterFountainBasin(
+  ctx: any,
+  cx: number,
+  groundY: number,
+  t: number,
+  splashIntensity: number,
+  pal: MotionPaletteSpec,
+  alpha = 1,
+) {
+  ctx.save();
+  ctx.globalAlpha = clamp01(alpha);
+
+  // Pedestal shadow
+  ctx.fillStyle = "rgba(0,0,0,0.45)";
+  ctx.beginPath();
+  ctx.ellipse(cx, groundY + 6, 72, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Carved stone basin pedestal
+  ctx.fillStyle = pal.cardBg;
+  ctx.strokeStyle = pal.accent;
+  ctx.lineWidth = 3.2;
+  drawRoundedRect(ctx, cx - 26, groundY - 82, 52, 82, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  // Wide stone bowl
+  ctx.beginPath();
+  ctx.moveTo(cx - 78, groundY - 108);
+  ctx.lineTo(cx + 78, groundY - 108);
+  ctx.quadraticCurveTo(cx + 62, groundY - 72, cx, groundY - 70);
+  ctx.quadraticCurveTo(cx - 62, groundY - 72, cx - 78, groundY - 108);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Shimmering aqua water surface
+  ctx.fillStyle = "#67E8F9";
+  ctx.globalAlpha = alpha * 0.85;
+  ctx.beginPath();
+  ctx.ellipse(cx, groundY - 108, 68, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sparkling water droplets splashing upward when hands scoop/wash
+  if (splashIntensity > 0.05) {
+    for (let i = 0; i < 10; i++) {
+      const f = ((t * 2.2 + i * 0.13) % 1 + 1) % 1;
+      const spread = ((i % 5) - 2) * 28;
+      const dx = cx + spread * f;
+      const dy = groundY - 114 - Math.sin(f * Math.PI) * (58 + (i % 3) * 24) * splashIntensity;
+      ctx.fillStyle = i % 2 === 0 ? "#E0F2FE" : pal.accent;
+      ctx.globalAlpha = alpha * Math.sin(f * Math.PI) * 0.9;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 3.2 + (i % 3) * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// ============================================================================
+// MASTER 30-ACTION CHOREOGRAPHY RENDERER
+// ============================================================================
+
+export interface RealActionRenderParams {
+  action: RealActionId;
+  /** Scene progress 0.0 (startSec) -> 1.0 (endSec) */
+  p: number;
+  /** Local seconds elapsed in scene */
+  localT: number;
+  /** Voice energy 0..1 synced to spoken syllables */
+  voiceEnergy: number;
+  palette: MotionPaletteSpec;
+  sceneAlpha: number;
+  /** Grounded floor Y (default 1134 inside safe zone above y=1188 sub-label) */
+  groundY?: number;
+  /** Center X (default 520 inside TikTok right-rail safe corridor) */
+  stageCx?: number;
+  /** "blender_grounded" adds marble floor reflections; "tanzil_vector" integrates cleanly onto flat-vector worlds */
+  overlayMode?: "blender_grounded" | "canvas_25d" | "tanzil_vector";
+  /** Character visual style (defaults to crisp @tanzil_quran flat-vector faceless style) */
+  characterStyle?: "tanzil_vector" | "cinema_silhouette";
+  /** Active @tanzil_quran storybook world (enables tailored scene props like doorway barrier & wall flip counter) */
+  tanzilWorld?: TanzilWorldId;
+  leftLabel?: string;
+  rightLabel?: string;
+}
+
+/**
+ * Renders ANY of the 31 physical real-action choreographies cleanly at 30fps.
+ * Every action progresses smoothly from p = 0.0 -> 1.0 so the viewer LITERALLY SEES
+ * the action described by the narration happening in real time!
+ */
+export function renderRealActionScene(ctx: any, params: RealActionRenderParams): void {
+  const {
+    action,
+    localT,
+    voiceEnergy,
+    palette: pal,
+    sceneAlpha,
+    overlayMode = "blender_grounded",
+    tanzilWorld,
+    leftLabel,
+    rightLabel,
+  } = params;
+  const p = clamp01(params.p);
+  const groundY = params.groundY ?? 1134;
+  const cx = params.stageCx ?? 520;
+  const reflect = overlayMode === "blender_grounded";
+  const charStyle: "tanzil_vector" | "cinema_silhouette" = params.characterStyle ?? "tanzil_vector";
+  const isTanzil = charStyle === "tanzil_vector";
+  const worldTheme = tanzilWorld ? getTanzilWorldTheme(tanzilWorld) : null;
+  const primaryThobe: TanzilThobeVariant = worldTheme?.defaultPrimaryThobe || "cream";
+  const secondaryThobe: TanzilThobeVariant = worldTheme?.defaultSecondaryThobe || "sage_teal";
+  const secondFill = pal.isLight ? "#1F4F42" : "#1B2E42";
+
+  // Local wrapper so EVERY human real action automatically uses the active characterStyle & contrasting thobes
+  const drawArticulatedKinematicsPerson = (c: any, o: DrawKinematicPersonOpts): ComputedSkeleton =>
+    drawArticulatedKinematicsPersonImpl(c, {
+      ...o,
+      characterStyle: o.characterStyle ?? charStyle,
+      thobeVariant: o.thobeVariant ?? (o.fillOverride ? secondaryThobe : primaryThobe),
+    });
+
+  ctx.save();
+  ctx.globalAlpha = clamp01(sceneAlpha);
+
+  // Subtle floor stage line only in legacy Canvas 2.5D mode (Blender 3D & Tanzil worlds draw their own grounded floor!)
+  if (!reflect && overlayMode !== "tanzil_vector") {
+    ctx.save();
+    const gl = ctx.createLinearGradient(140, groundY, 900, groundY);
+    gl.addColorStop(0, "rgba(0,0,0,0)");
+    gl.addColorStop(0.25, pal.accent);
+    gl.addColorStop(0.75, pal.accent);
+    gl.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = sceneAlpha * 0.45;
+    ctx.strokeStyle = gl;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(140, groundY);
+    ctx.lineTo(900, groundY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  switch (action) {
+    // =========================================================================
+    // 1. PRAY SALAH -> RUKU -> SUJOOD (Full smooth prayer sequence!)
+    // =========================================================================
+    case "pray_salah_sujood": {
+      // Prayer mat grounded on floor (crisp @tanzil_quran emerald-teal mat with gold trim in Tanzil mode)
+      ctx.save();
+      ctx.fillStyle = isTanzil ? "#1B5E54" : pal.cardBg;
+      ctx.strokeStyle = isTanzil ? "#F4C54C" : pal.accent;
+      ctx.lineWidth = isTanzil ? 4 : 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 155, groundY - 4);
+      ctx.lineTo(cx + 165, groundY - 4);
+      ctx.lineTo(cx + 195, groundY + 20);
+      ctx.lineTo(cx - 185, groundY + 20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      if (isTanzil) {
+        ctx.strokeStyle = "rgba(244, 197, 76, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 135, groundY + 3);
+        ctx.lineTo(cx + 145, groundY + 3);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 4-phase prayer transition: Standing (0..0.18) -> Ruku bow (0.18..0.44) -> Kneeling (0.44..0.64) -> Sujood (0.64..1.0)
+      let rig: PoseRig;
+      if (p < 0.18) {
+        const u = easeInOutCubic(p / 0.18);
+        rig = blendPoseRig(POSE_STAND_IDLE, POSE_HEART_HANDS, u);
+      } else if (p < 0.44) {
+        const u = easeInOutCubic((p - 0.18) / 0.26);
+        rig = blendPoseRig(POSE_HEART_HANDS, POSE_RUKU_BOW, u);
+      } else if (p < 0.66) {
+        const u = easeInOutCubic((p - 0.44) / 0.22);
+        rig = blendPoseRig(POSE_RUKU_BOW, POSE_KNEEL_TASHAAHUD, u);
+      } else {
+        const u = easeInOutCubic((p - 0.66) / 0.24);
+        rig = blendPoseRig(POSE_KNEEL_TASHAAHUD, POSE_SUJOOD, u);
+      }
+
+      // Tranquil expanding golden sakina ripples when forehead reaches sujood!
+      if (p > 0.62) {
+        const sakinaAlpha = clamp01((p - 0.62) / 0.25) * sceneAlpha;
+        drawFloorRipples(ctx, cx + 25, groundY + 2, 270, 4, localT, pal, sakinaAlpha * 0.78);
+        drawVolumetricRay(ctx, cx + 10, 640, cx + 10, groundY, 75, 290, pal, sakinaAlpha * (0.24 + voiceEnergy * 0.12));
+      }
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 15,
+        groundY,
+        scale: 1.15,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      break;
+    }
+
+    // =========================================================================
+    // 2. RAISE HANDS DUA (Steps calmly -> smoothly lifts cupped hands skyward!)
+    // =========================================================================
+    case "raise_hands_dua": {
+      const walkEnd = 0.26;
+      let rig: PoseRig;
+      let curX = cx;
+      if (p < walkEnd) {
+        const u = easeOutCubic(p / walkEnd);
+        curX = lerp(cx - 110, cx, u);
+        rig = blendPoseRig(buildWalkPoseRig(localT * 5.8, { speed: 0.85 }), POSE_STAND_IDLE, clamp01((p - 0.18) / 0.08));
+      } else {
+        const lift = easeInOutCubic(clamp01((p - walkEnd) / 0.32));
+        const breathe = Math.sin(localT * 2.4) * 0.05;
+        const targetDua: PoseRig = {
+          ...POSE_DUA_RAISED,
+          lShoulder: POSE_DUA_RAISED.lShoulder + breathe,
+          rShoulder: POSE_DUA_RAISED.rShoulder + breathe,
+          breath: Math.sin(localT * 2.4) * 2.5,
+        };
+        rig = blendPoseRig(POSE_STAND_IDLE, targetDua, lift);
+      }
+
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: curX,
+        groundY,
+        scale: 1.14,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Ascending golden light streams rising directly from the raised cupped hands!
+      const duaGlow = clamp01((p - 0.34) / 0.3);
+      if (duaGlow > 0.02) {
+        const midHandX = (sk.lHand.x + sk.rHand.x) * 0.5;
+        const midHandY = (sk.lHand.y + sk.rHand.y) * 0.5;
+        drawSoftGlow(ctx, midHandX, midHandY - 12, 115 * duaGlow, pal, 0.55 * duaGlow * sceneAlpha);
+        drawVolumetricRay(ctx, midHandX, 625, midHandX, midHandY, 175, 48, pal, (0.28 + voiceEnergy * 0.14) * duaGlow * sceneAlpha);
+
+        for (let i = 0; i < 10; i++) {
+          const f = ((localT * 0.72 + i / 10) % 1 + 1) % 1;
+          const ox = midHandX + Math.sin(f * 5 + i * 1.4) * (24 + f * 48);
+          const oy = midHandY - 8 - f * 290;
+          ctx.fillStyle = i % 2 === 0 ? pal.accent : "#FFFDF0";
+          ctx.globalAlpha = Math.sin(f * Math.PI) * duaGlow * sceneAlpha * 0.9;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 3 + (1 - f) * 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+
+    // =========================================================================
+    // 3. GIVE SADAQAH (Walks over -> passes glowing gift + @tanzil_quran gold coins & generosity meters!)
+    // =========================================================================
+    case "give_sadaqah": {
+      if (isTanzil) {
+        drawTanzilGenerosityMeterAndCoins(ctx, {
+          cx,
+          groundY,
+          p,
+          localT,
+          leftLabel: leftLabel || "ДАРЕНИЕ",
+          rightLabel: rightLabel || "БАРАКА",
+          alpha: sceneAlpha,
+        });
+      }
+
+      const approach = clamp01(p / 0.44);
+      const handoff = clamp01((p - 0.40) / 0.36);
+      const giverX = lerp(245, 425, easeOutCubic(approach));
+      const receiverX = lerp(770, 625, easeOutCubic(clamp01((p - 0.15) / 0.45)));
+
+      const giverRig =
+        approach < 0.94
+          ? buildWalkPoseRig(localT * 6.0, { speed: 0.95, carryRightArm: true })
+          : blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, easeOutCubic(handoff));
+
+      const recApproach = clamp01((p - 0.15) / 0.45);
+      const receiverRig =
+        recApproach > 0.02 && recApproach < 0.95
+          ? buildWalkPoseRig(localT * 5.4, { speed: 0.75 })
+          : blendPoseRig(POSE_STAND_IDLE, POSE_RECEIVE_GRATEFUL, easeOutCubic(handoff));
+
+      const skGiver = drawArticulatedKinematicsPerson(ctx, {
+        x: giverX,
+        groundY,
+        scale: 1.12,
+        facing: 1,
+        rig: giverRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      const skRec = drawArticulatedKinematicsPerson(ctx, {
+        x: receiverX,
+        groundY,
+        scale: 1.09,
+        facing: -1,
+        rig: receiverRig,
+        palette: pal,
+        fillOverride: secondFill,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Glowing Sadaqah gift moving physically from Giver's rHand -> Receiver's rHand!
+      const giftT = easeInOutCubic(clamp01((p - 0.46) / 0.34));
+      const gx = lerp(skGiver.rHand.x + 6, skRec.rHand.x - 6, giftT);
+      const gy = lerp(skGiver.rHand.y - 6, skRec.rHand.y - 6, giftT) - Math.sin(giftT * Math.PI) * 24;
+      drawSoftGlow(ctx, gx, gy, 72 + giftT * 45, pal, 0.72 * sceneAlpha);
+
+      // Stylized glowing golden charity gift parcel / lantern box
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.fillStyle = pal.accent;
+      ctx.strokeStyle = "#FFF8E1";
+      ctx.lineWidth = 2.4;
+      drawRoundedRect(ctx, -14, -12, 28, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -12);
+      ctx.lineTo(0, 12);
+      ctx.moveTo(-14, 0);
+      ctx.lineTo(14, 0);
+      ctx.stroke();
+      ctx.restore();
+
+      // Multiplying Barakah sparks rising upward once received!
+      if (giftT > 0.35) {
+        const mul = clamp01((giftT - 0.35) / 0.65);
+        for (let s = 0; s < 12; s++) {
+          const f = ((localT * 0.85 + s / 12) % 1 + 1) % 1;
+          const sx = (gx + skRec.rHand.x) * 0.5 + Math.sin(f * 6 + s * 1.3) * (35 + f * 55);
+          const sy = gy - 15 - f * 250;
+          ctx.fillStyle = s % 2 === 0 ? pal.accent : pal.accentSecondary;
+          ctx.globalAlpha = Math.sin(f * Math.PI) * mul * sceneAlpha * 0.92;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.5 + (s % 3) * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+
+    // =========================================================================
+    // 4. READ & OPEN QURAN (Reaches out -> physically opens book -> turns pages!)
+    // =========================================================================
+    case "read_open_quran": {
+      const openP = easeInOutCubic(clamp01((p - 0.14) / 0.34));
+      const readSway = Math.sin(localT * 2.1) * 0.055;
+      const sitRig: PoseRig = {
+        ...POSE_SIT_READ,
+        torsoLean: POSE_SIT_READ.torsoLean + readSway,
+        headTilt: POSE_SIT_READ.headTilt + readSway * 0.6,
+        rShoulder: lerp(0.55, 0.88, Math.sin(clamp01(p / 0.45) * Math.PI)),
+        rElbow: lerp(0.92, 0.45, Math.sin(clamp01(p / 0.45) * Math.PI)),
+      };
+
+      // Warm floor lantern beside the reader on left
+      drawSwingingLantern(ctx, cx - 195, groundY - 62, 0, 0.92, pal, 165, sceneAlpha);
+
+      // Open Quran on carved wooden rehal right in front of the reader's hands
+      drawOpenTurningBook(ctx, cx + 115, groundY, 1.15, openP, localT * 0.45, pal, sceneAlpha);
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 55,
+        groundY,
+        scale: 1.15,
+        facing: 1,
+        rig: sitRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      break;
+    }
+
+    // =========================================================================
+    // 5. PERFORM WUDU / WASHING (Bends to water basin -> washes hands & arms!)
+    // =========================================================================
+    case "perform_wudu_wash": {
+      if (isTanzil && tanzilWorld === "tanzil_teal_counter_room") {
+        drawTanzilFlipCounter(ctx, {
+          cx,
+          cy: 608,
+          label: "DAYS",
+          value: 1 + Math.floor(p * 7.99),
+          flipPhase: localT * 1.4,
+          scale: 0.90,
+          alpha: sceneAlpha,
+        });
+        drawTanzilFloatingShelfProps(ctx, cx, 816, sceneAlpha * 0.95);
+      }
+
+      const basinX = cx + 115;
+      const scoopCycle = Math.sin(localT * 4.4);
+      const washActive = clamp01((p - 0.15) / 0.25);
+      const rig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 10 + washActive * 6,
+        torsoLean: lerp(0.08, 0.36 + scoopCycle * 0.06, washActive),
+        headTilt: lerp(0.1, 0.34, washActive),
+        lShoulder: lerp(0.2, 0.82 + scoopCycle * 0.22, washActive),
+        lElbow: lerp(0.35, 0.72 - scoopCycle * 0.28, washActive),
+        rShoulder: lerp(0.25, 0.96 - scoopCycle * 0.22, washActive),
+        rElbow: lerp(0.4, 0.65 + scoopCycle * 0.28, washActive),
+      };
+
+      drawWaterFountainBasin(ctx, basinX, groundY, localT, washActive, pal, sceneAlpha);
+
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 65,
+        groundY,
+        scale: 1.12,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Dark specks lifting off arms & dissolving into bright purity aura as wudu progresses!
+      const purifyP = clamp01((p - 0.35) / 0.65);
+      if (purifyP > 0.02) {
+        drawSoftGlow(ctx, sk.rHand.x, sk.rHand.y, 95 * purifyP, pal, 0.45 * purifyP * sceneAlpha, "#7DD3FC");
+        for (let i = 0; i < 8; i++) {
+          const df = clamp01(purifyP * 1.25 - i * 0.08);
+          if (df > 0 && df < 1) {
+            ctx.fillStyle = df < 0.4 ? "rgba(60,70,85,0.75)" : "#BAE6FD";
+            ctx.globalAlpha = (1 - df) * sceneAlpha;
+            ctx.beginPath();
+            ctx.arc(sk.rHand.x + Math.sin(i * 2.1) * 45 * df, sk.rHand.y - df * 130, 5 * (1 - df * 0.5), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      break;
+    }
+
+    // =========================================================================
+    // 6. CARRY HEAVY BURDEN -> TAWAKKUL RELIEF (Hunched -> cracks & dissolves -> stands tall!)
+    // =========================================================================
+    case "carry_burden_to_relief": {
+      const carryEnd = 0.42;
+      const shatterStart = 0.46;
+      const shatterP = clamp01((p - shatterStart) / 0.34);
+
+      let curX: number;
+      let rig: PoseRig;
+      if (p < carryEnd) {
+        const u = p / carryEnd;
+        curX = lerp(285, cx, easeOutCubic(u));
+        rig = buildWalkPoseRig(localT * 4.0, { speed: 0.72, hunched: true });
+      } else if (p < shatterStart + 0.14) {
+        curX = cx;
+        rig = blendPoseRig(POSE_HUNCHED_BURDEN, POSE_KNEEL_TASHAAHUD, easeInOutCubic((p - carryEnd) / 0.18));
+      } else {
+        curX = cx;
+        const riseP = easeOutBack(clamp01((p - (shatterStart + 0.12)) / 0.36));
+        rig = blendPoseRig(POSE_KNEEL_TASHAAHUD, POSE_VICTORY_FREE, riseP);
+      }
+
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: curX,
+        groundY,
+        scale: 1.12,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Heavy dark jagged rock burden sitting cleanly behind hunched back -> cracks gold -> dissolves upward!
+      const rockX = sk.chest.x - 44;
+      const rockY = sk.chest.y - 54 - shatterP * 75;
+      if (shatterP < 0.96) {
+        ctx.save();
+        ctx.translate(rockX, rockY);
+        ctx.globalAlpha = (1 - shatterP) * sceneAlpha;
+        ctx.fillStyle = "#1E293B";
+        ctx.strokeStyle = shatterP > 0.05 ? pal.accent : "#475569";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-48, 12);
+        ctx.lineTo(-38, -28);
+        ctx.lineTo(4, -44);
+        ctx.lineTo(44, -22);
+        ctx.lineTo(42, 18);
+        ctx.lineTo(-8, 28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Glowing golden fracture seams racing across the burden
+        if (shatterP > 0.02) {
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(-25, -24);
+          ctx.lineTo(0, -2);
+          ctx.lineTo(26, -18);
+          ctx.moveTo(0, -2);
+          ctx.lineTo(-12, 22);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Golden relief motes & rising light once burden shatters!
+      if (shatterP > 0.05) {
+        drawSoftGlow(ctx, curX, sk.chest.y - 35, 190 * shatterP, pal, 0.52 * shatterP * sceneAlpha);
+        for (let i = 0; i < 14; i++) {
+          const ang = (i / 14) * Math.PI * 2;
+          const dist = 20 + easeOutCubic(shatterP) * 195;
+          ctx.fillStyle = i % 2 === 0 ? pal.accent : "#FFFDF0";
+          ctx.globalAlpha = (1 - shatterP * 0.75) * sceneAlpha;
+          ctx.beginPath();
+          ctx.arc(rockX + Math.cos(ang) * dist, rockY + Math.sin(ang) * dist - shatterP * 85, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+
+    // =========================================================================
+    // 7. BREAK SIN CHAINS (Strains taut iron chains -> snaps them -> steps free!)
+    // =========================================================================
+    case "break_sin_chains": {
+      const snapTime = 0.42;
+      const snapP = clamp01((p - snapTime) / 0.36);
+      const tensionShake = p < snapTime ? Math.sin(localT * 36) * 3.5 * (p / snapTime) : 0;
+
+      let rig: PoseRig;
+      let curX = cx + tensionShake;
+      if (p < snapTime) {
+        rig = POSE_CHAIN_STRAIN;
+      } else if (p < 0.76) {
+        rig = blendPoseRig(POSE_CHAIN_STRAIN, POSE_VICTORY_FREE, easeOutBack(clamp01((p - snapTime) / 0.28)));
+      } else {
+        const stepOut = clamp01((p - 0.76) / 0.24);
+        curX = lerp(cx, cx + 95, easeOutCubic(stepOut));
+        rig = buildWalkPoseRig(localT * 6.0, { speed: 0.9 });
+      }
+
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: curX,
+        groundY,
+        scale: 1.14,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Heavy iron chains physically anchored to ground stones -> pull taut -> violently snap!
+      const leftAnchorX = cx - 235;
+      const rightAnchorX = cx + 235;
+      ctx.save();
+      ctx.strokeStyle = snapP > 0.02 ? pal.accent : "#64748B";
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = "round";
+
+      const drawChainLine = (x1: number, y1: number, x2: number, y2: number, broken: number) => {
+        const links = 5;
+        for (let i = 0; i < links; i++) {
+          const frac = (i + 0.5) / links;
+          if (broken > 0.05 && i >= 3) continue; // Broken end flies away
+          const lx = lerp(x1, x2, frac);
+          const ly = lerp(y1, y2, frac) + broken * i * 22;
+          const ang = Math.atan2(y2 - y1, x2 - x1);
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(ang);
+          ctx.globalAlpha = (1 - broken * 0.65) * sceneAlpha;
+          drawRoundedRect(ctx, -16, -7, 32, 14, 7);
+          ctx.stroke();
+          ctx.restore();
+        }
+      };
+
+      drawChainLine(leftAnchorX, groundY - 8, sk.lHand.x, sk.lHand.y, snapP);
+      drawChainLine(rightAnchorX, groundY - 8, sk.rHand.x, sk.rHand.y, snapP);
+
+      // Explosive golden flash & flying chain shards on exact snap moment!
+      if (snapP > 0.02) {
+        drawSoftGlow(ctx, cx, sk.chest.y, 175 * Math.sin(clamp01(snapP) * Math.PI), pal, 0.85 * sceneAlpha);
+        for (let k = 0; k < 12; k++) {
+          const ang = (k / 12) * Math.PI * 2;
+          const dist = 25 + easeOutCubic(snapP) * 210;
+          ctx.fillStyle = pal.accent;
+          ctx.globalAlpha = (1 - snapP) * sceneAlpha;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(ang) * dist, sk.chest.y + Math.sin(ang) * dist, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      break;
+    }
+
+    // =========================================================================
+    // 8. SHIELD DEFLECTING TRIALS (Braced stance -> raises shield -> darts shatter!)
+    // =========================================================================
+    case "shield_deflect_trials": {
+      const raiseP = easeOutBack(clamp01(p / 0.28));
+      // Subtle impact recoil pulse synced to incoming dart hits
+      const dartCycle = (localT * 1.15) % 1;
+      const recoil = dartCycle > 0.72 ? Math.sin(((dartCycle - 0.72) / 0.28) * Math.PI) * -8 : 0;
+
+      const rig = blendPoseRig(POSE_STAND_IDLE, POSE_SHIELD_BRACE, raiseP);
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 105 + recoil,
+        groundY,
+        scale: 1.14,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Glowing geometric golden shield held directly by right forearm/hand
+      const shX = sk.rHand.x + 18;
+      const shY = sk.rHand.y + 8;
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha * clamp01(raiseP);
+      drawSoftGlow(ctx, shX, shY, 125, pal, 0.45 * sceneAlpha);
+      ctx.fillStyle = pal.cardBg;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(shX, shY - 82);
+      ctx.quadraticCurveTo(shX + 46, shY - 52, shX + 42, shY + 12);
+      ctx.quadraticCurveTo(shX + 34, shY + 68, shX, shY + 90);
+      ctx.quadraticCurveTo(shX - 24, shY + 64, shX - 22, shY + 12);
+      ctx.quadraticCurveTo(shX - 22, shY - 52, shX, shY - 82);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Incoming dark red storm darts flying from right -> shattering into golden sparks at shield edge!
+      for (let i = 0; i < 4; i++) {
+        const f = ((localT * 1.15 + i * 0.25) % 1 + 1) % 1;
+        const dy = shY - 52 + i * 34;
+        const impactX = shX + 46;
+        if (f < 0.74) {
+          const dx = lerp(910, impactX, f / 0.74);
+          ctx.strokeStyle = pal.warningColor;
+          ctx.lineWidth = 4.2;
+          ctx.lineCap = "round";
+          ctx.globalAlpha = 0.88 * sceneAlpha;
+          ctx.beginPath();
+          ctx.moveTo(dx, dy);
+          ctx.lineTo(dx + 58, dy);
+          ctx.stroke();
+        } else {
+          const sp = (f - 0.74) / 0.26;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 3;
+          ctx.globalAlpha = (1 - sp) * sceneAlpha;
+          ctx.beginPath();
+          ctx.arc(impactX, dy, 8 + sp * 36, -Math.PI * 0.6, Math.PI * 0.6);
+          ctx.stroke();
+          for (let k = -1; k <= 1; k++) {
+            ctx.fillStyle = pal.accent;
+            ctx.beginPath();
+            ctx.arc(impactX + sp * 48, dy + k * sp * 42, 4.5 * (1 - sp), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      ctx.restore();
+      break;
+    }
+
+    // =========================================================================
+    // 9. UNLOCK & OPEN SANCTUARY DOOR (Or @tanzil_quran House Doorway + Lifting Striped Barrier!)
+    // =========================================================================
+    case "unlock_open_door": {
+      if (isTanzil && tanzilWorld === "tanzil_home_doorway") {
+        // Signature @tanzil_quran "DUA FOR LEAVING THE HOUSE" doorway staging:
+        // Front-facing cream-thobe Muslim man standing in the centered arched doorway
+        // behind the red-and-white striped barrier arm that smoothly lifts open!
+        const liftP = easeInOutCubic(clamp01((p - 0.34) / 0.44));
+        const duaRaiseP = easeInOutCubic(clamp01((p - 0.14) / 0.32));
+        const stepOutP = easeOutCubic(clamp01((p - 0.62) / 0.38));
+
+        const doorRig = blendPoseRig(
+          {
+            ...POSE_STAND_IDLE,
+            lShoulder: -0.14,
+            lElbow: 0.08,
+            rShoulder: 0.14,
+            rElbow: -0.08,
+          },
+          {
+            ...POSE_STAND_IDLE,
+            lShoulder: -0.26,
+            lElbow: 0.55,
+            rShoulder: 0.26,
+            rElbow: -0.55,
+            headTilt: -0.04,
+          },
+          duaRaiseP * (1 - stepOutP * 0.45),
+        );
+
+        // Warm golden protection light glowing softly behind him as barrier lifts
+        if (liftP > 0.05) {
+          drawSoftGlow(ctx, cx, groundY - 210, 195 * liftP, pal, 0.45 * liftP * sceneAlpha);
+        }
+
+        drawArticulatedKinematicsPerson(ctx, {
+          x: cx,
+          groundY: groundY + stepOutP * 14,
+          scale: lerp(1.16, 1.28, stepOutP),
+          facing: 1,
+          rig: doorRig,
+          palette: pal,
+          alpha: sceneAlpha,
+          floorReflection: false,
+          thobeVariant: "cream",
+          frontFacing: true,
+        });
+
+        // Animated red-and-white diagonal striped barrier arm right in front of the doorway!
+        drawTanzilDoorwayBarrier(ctx, {
+          hingeX: cx - 196,
+          hingeY: groundY - 160,
+          armLength: 382,
+          liftProgress: liftP,
+          alpha: sceneAlpha,
+        });
+        break;
+      }
+
+      const doorX = cx + 125;
+      const walkToDoor = clamp01(p / 0.30);
+      const turnKey = clamp01((p - 0.28) / 0.24);
+      const openDoor = easeInOutCubic(clamp01((p - 0.46) / 0.34));
+      const walkThrough = clamp01((p - 0.72) / 0.28);
+
+      drawOpeningSanctuaryDoor(ctx, doorX, groundY, 220, 340, openDoor, pal, sceneAlpha);
+
+      if (isTanzil) {
+        drawTanzilDoorwayBarrier(ctx, {
+          hingeX: doorX - 118,
+          hingeY: groundY - 148,
+          armLength: 230,
+          liftProgress: openDoor,
+          alpha: sceneAlpha,
+        });
+      }
+
+      let curX: number;
+      let rig: PoseRig;
+      let scale = 1.10;
+      if (p < 0.30) {
+        curX = lerp(245, doorX - 135, easeOutCubic(walkToDoor));
+        rig = buildWalkPoseRig(localT * 6.0, { speed: 0.95 });
+      } else if (p < 0.52) {
+        curX = doorX - 135;
+        rig = blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, easeOutCubic(turnKey));
+      } else if (p < 0.72) {
+        curX = lerp(doorX - 135, doorX - 95, openDoor);
+        rig = blendPoseRig(POSE_GIVE_HANDOFF, POSE_PUSH_OPEN_DOOR, openDoor);
+      } else {
+        curX = lerp(doorX - 95, doorX + 10, easeInOutCubic(walkThrough));
+        scale = lerp(1.10, 0.94, walkThrough);
+        rig = buildWalkPoseRig(localT * 5.8, { speed: 0.85 });
+      }
+
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: curX,
+        groundY,
+        scale,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha * (1 - walkThrough * 0.25),
+        floorReflection: reflect,
+      });
+
+      // Glowing golden key physically held in rHand & turning in lock!
+      if (p >= 0.22 && p <= 0.58) {
+        const keyAlpha = Math.min(clamp01((p - 0.22) / 0.1), clamp01((0.58 - p) / 0.12));
+        ctx.save();
+        ctx.translate(sk.rHand.x + 12, sk.rHand.y);
+        ctx.rotate(turnKey * 1.1);
+        ctx.globalAlpha = keyAlpha * sceneAlpha;
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(-8, 0, 10, 0, Math.PI * 2);
+        ctx.moveTo(2, 0);
+        ctx.lineTo(36, 0);
+        ctx.moveTo(24, 0);
+        ctx.lineTo(24, 10);
+        ctx.moveTo(33, 0);
+        ctx.lineTo(33, 8);
+        ctx.stroke();
+        if (turnKey > 0.72) {
+          drawSoftGlow(ctx, 36, 0, 62 * (turnKey - 0.72) * 3.5, pal, 0.9 * sceneAlpha, "#FFFDF2");
+        }
+        ctx.restore();
+      }
+      break;
+    }
+
+    // =========================================================================
+    // 10. CHOOSE STRAIGHT PATH AT CROSSROADS (Looks left & right -> takes lit road!)
+    // =========================================================================
+    case "choose_straight_path": {
+      // Left dark foggy crooked path vs Right radiant straight path
+      ctx.save();
+      // Left detour (dim warning)
+      ctx.strokeStyle = pal.warningColor;
+      ctx.globalAlpha = 0.42 * sceneAlpha;
+      ctx.lineWidth = 4;
+      ctx.setLineDash([10, 10]);
+      ctx.beginPath();
+      ctx.moveTo(cx, groundY);
+      ctx.quadraticCurveTo(cx - 120, groundY - 45, 160, groundY - 120);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Right straight illuminated path to glowing arch
+      const pathBright = 0.45 + 0.55 * clamp01((p - 0.48) / 0.4);
+      ctx.strokeStyle = pal.accent;
+      ctx.globalAlpha = pathBright * sceneAlpha;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(cx, groundY);
+      ctx.lineTo(820, groundY - 55);
+      ctx.stroke();
+      drawSoftGlow(ctx, 835, groundY - 95, 130 * pathBright, pal, 0.58 * pathBright * sceneAlpha);
+      drawPointedArchPath(ctx, 835, groundY - 35, 110, 175);
+      ctx.stroke();
+      ctx.restore();
+
+      let curX = cx - 40;
+      let facing: 1 | -1 = 1;
+      let rig: PoseRig = POSE_STAND_IDLE;
+      if (p < 0.24) {
+        curX = lerp(240, cx - 40, easeOutCubic(p / 0.24));
+        rig = buildWalkPoseRig(localT * 5.8, { speed: 0.9 });
+      } else if (p < 0.44) {
+        // Turns head/facing left toward dark distraction, then rejects it!
+        facing = -1;
+        rig = { ...POSE_STAND_IDLE, headTilt: -0.05, rShoulder: 0.55, rElbow: 0.45 };
+      } else if (p < 0.56) {
+        facing = 1;
+        rig = { ...POSE_STAND_IDLE, rShoulder: 1.05, rElbow: 0.22 };
+      } else {
+        facing = 1;
+        const strideP = (p - 0.56) / 0.44;
+        curX = lerp(cx - 40, 745, easeInOutCubic(strideP));
+        rig = buildWalkPoseRig(localT * 6.6, { speed: 1.05 });
+      }
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: curX,
+        groundY: p > 0.56 ? lerp(groundY, groundY - 38, (p - 0.56) / 0.44) : groundY,
+        scale: p > 0.56 ? lerp(1.12, 0.95, (p - 0.56) / 0.44) : 1.12,
+        facing,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect && p <= 0.56,
+      });
+      break;
+    }
+
+    // =========================================================================
+    // 11. CLIMB ASCENDING STEPS (Foot contacts each step -> ignites gold -> summit!)
+    // =========================================================================
+    case "climb_ascending_steps": {
+      const steps = [
+        { x: 255, y: groundY },
+        { x: 395, y: groundY - 48 },
+        { x: 535, y: groundY - 96 },
+        { x: 675, y: groundY - 144 },
+        { x: 805, y: groundY - 192 },
+      ];
+      const climbPhase = clamp01(p / 0.80);
+      const stepFloat = climbPhase * 4;
+      const curStepIdx = Math.min(3, Math.floor(stepFloat));
+      const localFrac = easeInOutCubic(stepFloat - curStepIdx);
+
+      // Draw 4 3D-extruded stone steps lighting up on foot contact!
+      for (let i = 1; i < steps.length; i++) {
+        const st = steps[i];
+        const lit = stepFloat >= i - 0.25;
+        const w = 132;
+        const h = groundY - st.y + 4;
+        ctx.save();
+        ctx.globalAlpha = sceneAlpha;
+        // Front face
+        ctx.fillStyle = lit ? pal.accentGlow : pal.cardBg;
+        ctx.strokeStyle = lit ? pal.accent : pal.cardBorder;
+        ctx.lineWidth = lit ? 3 : 2;
+        drawRoundedRect(ctx, st.x - w / 2, st.y, w, h, 8);
+        ctx.fill();
+        ctx.stroke();
+        // Lit 3D top tread bevel
+        ctx.fillStyle = lit ? pal.accent : pal.strokeDim;
+        ctx.fillRect(st.x - w / 2 + 4, st.y, w - 8, 8);
+        if (lit) {
+          drawSoftGlow(ctx, st.x, st.y, 72, pal, 0.35 * sceneAlpha);
+        }
+        ctx.restore();
+      }
+
+      const curX = lerp(steps[curStepIdx].x, steps[curStepIdx + 1].x, localFrac);
+      const curY =
+        lerp(steps[curStepIdx].y, steps[curStepIdx + 1].y, localFrac) -
+        Math.sin(localFrac * Math.PI) * 6;
+
+      const rig =
+        p < 0.82
+          ? buildWalkPoseRig(stepFloat * Math.PI * 2, { speed: 1.0, climbSlope: 1 })
+          : blendPoseRig(POSE_STAND_IDLE, POSE_VICTORY_FREE, easeOutBack((p - 0.82) / 0.18));
+
+      if (p > 0.80) {
+        drawSoftGlow(ctx, steps[4].x, steps[4].y - 120, 180 * clamp01((p - 0.80) / 0.2), pal, 0.55 * sceneAlpha);
+      }
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: curX,
+        groundY: curY,
+        scale: 1.02,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: false,
+      });
+      break;
+    }
+
+    // =========================================================================
+    // 12. PLANT SEED -> GROW BLESSED TREE (Kneels & plants -> steps back -> blooms!)
+    // =========================================================================
+    case "plant_seed_grow_tree": {
+      const treeX = cx + 115;
+      const plantDone = 0.38;
+      const growP = clamp01((p - 0.38) / 0.60);
+
+      let curX: number;
+      let rig: PoseRig;
+      if (p < 0.16) {
+        curX = lerp(310, treeX - 115, easeOutCubic(p / 0.16));
+        rig = buildWalkPoseRig(localT * 5.8, { speed: 0.9 });
+      } else if (p < plantDone) {
+        curX = treeX - 115;
+        rig = blendPoseRig(POSE_STAND_IDLE, POSE_PLANT_KNEEL_REACH, easeInOutCubic((p - 0.16) / 0.16));
+      } else if (p < 0.56) {
+        const backP = easeInOutCubic((p - plantDone) / 0.18);
+        curX = lerp(treeX - 115, treeX - 210, backP);
+        rig = blendPoseRig(POSE_PLANT_KNEEL_REACH, POSE_STAND_IDLE, backP);
+      } else {
+        curX = treeX - 210;
+        const aweP = easeOutCubic(clamp01((p - 0.58) / 0.28));
+        rig = blendPoseRig(POSE_STAND_IDLE, { ...POSE_DUA_RAISED, lShoulder: 0.45, rShoulder: 0.65 }, aweP);
+      }
+
+      if (p > 0.28) {
+        drawGrowingOliveTree(ctx, treeX, groundY, growP, localT, pal, sceneAlpha);
+      }
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: curX,
+        groundY,
+        scale: 1.08,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      break;
+    }
+
+    // =========================================================================
+    // 13. CALM ANGER & BREATHE (Sunnah: tense embers -> exhales -> sits calmly!)
+    // =========================================================================
+    case "calm_anger_breathe": {
+      const calmP = easeInOutCubic(clamp01((p - 0.32) / 0.42));
+      const shake = p < 0.35 ? Math.sin(localT * 38) * 3.5 * (1 - p / 0.35) : 0;
+
+      const tenseRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.18,
+        rShoulder: 0.85,
+        rElbow: 1.25,
+        lShoulder: -0.45,
+        lElbow: 1.15,
+      };
+      const rig =
+        p < 0.36
+          ? tenseRig
+          : blendPoseRig(tenseRig, POSE_KNEEL_TASHAAHUD, calmP);
+
+      // Fiery anger sparks fading out cleanly as believer sits down!
+      if (calmP < 0.85) {
+        ctx.save();
+        for (let i = 0; i < 10; i++) {
+          const ang = (i / 10) * Math.PI * 2 + localT * 2.5;
+          const r = 75 + Math.sin(localT * 8 + i) * 24 + calmP * 80;
+          ctx.fillStyle = pal.warningColor;
+          ctx.globalAlpha = (1 - calmP) * 0.78 * sceneAlpha;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(ang) * r, groundY - 135 + Math.sin(ang) * r * 0.7, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Cool emerald-gold tranquility waves expanding as anger dissolves
+      if (calmP > 0.25) {
+        const coolA = clamp01((calmP - 0.25) / 0.5) * sceneAlpha;
+        drawFloorRipples(ctx, cx, groundY, 290, 4, localT, pal, coolA * 0.75, pal.accentSecondary);
+        drawSoftGlow(ctx, cx, groundY - 110, 175 * coolA, pal, 0.42 * coolA, pal.accentSecondary);
+      }
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx + shake,
+        groundY,
+        scale: 1.14,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      break;
+    }
+
+    // =========================================================================
+    // 14. RECONCILE TWO BROTHERS ("NOT TALKING?" !! burst -> turn -> walk together -> unity!)
+    // =========================================================================
+    case "reconcile_two_brothers": {
+      const turnDone = 0.28;
+      const meetP = easeInOutCubic(clamp01((p - turnDone) / 0.46));
+      // In Tanzil style, open with the iconic "NOT TALKING?" standoff (facing each other with red/white "!!" burst!)
+      const facingA: 1 | -1 = isTanzil ? 1 : p < 0.20 ? -1 : 1;
+      const facingB: 1 | -1 = isTanzil ? -1 : p < 0.20 ? 1 : -1;
+      const ax = lerp(isTanzil ? cx - 155 : 255, cx - 80, meetP);
+      const bx = lerp(isTanzil ? cx + 155 : 785, cx + 80, meetP);
+      const isWalking = p >= turnDone && meetP < 0.94;
+      const reachP = easeOutCubic(clamp01((p - 0.68) / 0.24));
+
+      const rigA = isWalking
+        ? buildWalkPoseRig(localT * 5.8, { speed: 0.9 })
+        : blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, reachP);
+      const rigB = isWalking
+        ? buildWalkPoseRig(localT * 5.8 + 1.2, { speed: 0.9 })
+        : blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, reachP);
+
+      // Rising golden unity light column once hands meet!
+      if (reachP > 0.05) {
+        drawSoftGlow(ctx, cx, groundY - 125, 170 * reachP, pal, 0.65 * reachP * sceneAlpha);
+        drawVolumetricRay(ctx, cx, 635, cx, groundY, 150 * reachP, 70 * reachP, pal, 0.34 * reachP * sceneAlpha);
+        drawFloorRipples(ctx, cx, groundY, 240, 3, localT, pal, 0.68 * reachP * sceneAlpha);
+      }
+
+      const skA = drawArticulatedKinematicsPerson(ctx, {
+        x: ax,
+        groundY,
+        scale: 1.15,
+        facing: facingA,
+        rig: rigA,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+        thobeVariant: "cream",
+      });
+      const skB = drawArticulatedKinematicsPerson(ctx, {
+        x: bx,
+        groundY,
+        scale: 1.15,
+        facing: facingB,
+        rig: rigB,
+        palette: pal,
+        fillOverride: secondFill,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+        thobeVariant: "sage_teal",
+      });
+
+      // Signature @tanzil_quran red/white "!!" conflict burst during tense opening phase (p < 0.42)!
+      if (isTanzil && p < 0.42) {
+        const conflictIn = clamp01(p / 0.10);
+        const conflictOut = clamp01((0.42 - p) / 0.14);
+        const burstIntensity = Math.min(conflictIn, conflictOut);
+        const midHeadX = (skA.head.x + skB.head.x) * 0.5;
+        const midHeadY = Math.min(skA.head.y, skB.head.y) - 48;
+        drawTanzilConflictBurst(ctx, midHeadX, midHeadY, burstIntensity, localT, sceneAlpha);
+      }
+      break;
+    }
+
+    // =========================================================================
+    // 15. TWO PEOPLE ADVISING (Expressive voice-synced gesture + listener nodding!)
+    // =========================================================================
+    case "two_people_advising": {
+      const spX = cx - 145 + Math.sin(localT * 0.9) * 8;
+      const lsX = cx + 145;
+      const gest = Math.sin(localT * 4.2) * (0.35 + voiceEnergy * 0.3);
+
+      const speakerRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.08,
+        headTilt: Math.sin(localT * 3.1) * 0.08,
+        rShoulder: 0.78 + gest,
+        rElbow: 0.85 - gest * 0.35,
+        lShoulder: 0.15,
+        lElbow: 0.45,
+      };
+      const listenerRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        headTilt: 0.12 + Math.sin(localT * 2.3) * 0.14,
+        rShoulder: 0.28,
+        rElbow: 1.45, // Hand resting thoughtfully near chest
+      };
+
+      const skSp = drawArticulatedKinematicsPerson(ctx, {
+        x: spX,
+        groundY,
+        scale: 1.12,
+        facing: 1,
+        rig: speakerRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      const skLs = drawArticulatedKinematicsPerson(ctx, {
+        x: lsX,
+        groundY,
+        scale: 1.10,
+        facing: -1,
+        rig: listenerRig,
+        palette: pal,
+        fillOverride: secondFill,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Golden wisdom waves & orbs flowing naturally from Speaker -> Listener
+      ctx.save();
+      for (let i = 0; i < 5; i++) {
+        const f = ((localT * 0.72 + i / 5) % 1 + 1) % 1;
+        const wx = lerp(skSp.head.x + 36, skLs.head.x - 36, f);
+        const wy = lerp(skSp.head.y + 8, skLs.chest.y - 12, f) - Math.sin(f * Math.PI) * 32;
+        ctx.fillStyle = i % 2 === 0 ? pal.accent : pal.accentSecondary;
+        ctx.globalAlpha = Math.sin(f * Math.PI) * sceneAlpha * 0.88;
+        ctx.beginPath();
+        ctx.arc(wx, wy, 4.5 + Math.sin(f * Math.PI) * 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      break;
+    }
+
+    // =========================================================================
+    // 16. CARRY LANTERN THROUGH DARKNESS (Pendulum lantern physically pushes dark away!)
+    // =========================================================================
+    case "carry_lantern_darkness": {
+      const curX = lerp(225, 735, easeInOutCubic(p));
+      const walkRig = buildWalkPoseRig(localT * 5.6, { speed: 0.95, carryRightArm: true });
+
+      // Dark mist veil retreating rightward ahead of the lantern!
+      const clearX = curX + 125;
+      if (clearX < 1020) {
+        ctx.save();
+        const darkGrad = ctx.createLinearGradient(clearX - 60, 0, clearX + 160, 0);
+        darkGrad.addColorStop(0, "rgba(0,0,0,0)");
+        darkGrad.addColorStop(1, "rgba(3,7,14,0.62)");
+        ctx.fillStyle = darkGrad;
+        ctx.fillRect(Math.max(0, clearX - 60), 580, 1080 - Math.max(0, clearX - 60), 600);
+        ctx.restore();
+      }
+
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: curX,
+        groundY,
+        scale: 1.12,
+        facing: 1,
+        rig: walkRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Swinging brass lantern attached directly to rHand with pendulum swing!
+      const swing = Math.sin(localT * 5.6 - 0.5) * 0.16;
+      drawSwingingLantern(ctx, sk.rHand.x + 4, sk.rHand.y + 2, swing, 1.0, pal, 240, sceneAlpha);
+      break;
+    }
+
+    // =========================================================================
+    // 17. WAKE FOR FAJR DAWN (Rises from rest -> lifts hands -> golden dawn rises!)
+    // =========================================================================
+    case "wake_fajr_dawn": {
+      const dawnP = easeInOutCubic(p);
+
+      // Rising warm Fajr amber horizon glow & rays behind silhouette
+      drawSoftGlow(ctx, cx, groundY - 40, 260 + dawnP * 200, pal, (0.22 + dawnP * 0.52) * sceneAlpha);
+      for (let r = -2; r <= 2; r++) {
+        drawVolumetricRay(
+          ctx,
+          cx + r * 65,
+          groundY - 12,
+          cx + r * 185,
+          640,
+          36 * dawnP,
+          120 * dawnP,
+          pal,
+          0.22 * dawnP * sceneAlpha,
+        );
+      }
+
+      // Smoothly rises from resting/kneeling -> standing -> raising arms in Fajr remembrance
+      let rig: PoseRig;
+      if (p < 0.48) {
+        rig = blendPoseRig(POSE_KNEEL_TASHAAHUD, POSE_STAND_IDLE, easeInOutCubic(p / 0.48));
+      } else {
+        rig = blendPoseRig(POSE_STAND_IDLE, POSE_DUA_RAISED, easeOutCubic((p - 0.48) / 0.42));
+      }
+
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: cx,
+        groundY,
+        scale: 1.14,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Small bedside lantern softly glowing on floor
+      drawSwingingLantern(ctx, cx - 155, groundY - 62, 0, 0.86, pal, 140, sceneAlpha);
+      if (p > 0.55) {
+        drawFloorRipples(ctx, sk.pelvis.x, groundY, 240, 3, localT, pal, 0.55 * sceneAlpha);
+      }
+      break;
+    }
+
+    // =========================================================================
+    // 18. GUARD TONGUE & DHIKR (Stops jagged red shards -> releases pure golden orbs!)
+    // =========================================================================
+    case "guard_tongue_silence": {
+      const restrainP = easeOutCubic(clamp01(p / 0.35));
+      const dhikrP = clamp01((p - 0.45) / 0.55);
+
+      const guardRig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        rShoulder: lerp(0.2, 0.65, restrainP),
+        rElbow: lerp(0.3, 1.55, restrainP), // Calm restraining palm lifted near chin/chest
+        lShoulder: 0.15,
+        lElbow: 0.45,
+      };
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 55,
+        groundY,
+        scale: 1.14,
+        facing: 1,
+        rig: guardRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Phase 1: Harsh red shards halted and dissolved cleanly by restraining hand
+      if (p < 0.55) {
+        const stopFade = 1 - clamp01((p - 0.32) / 0.23);
+        ctx.save();
+        ctx.strokeStyle = pal.warningColor;
+        ctx.lineWidth = 3.5;
+        ctx.globalAlpha = stopFade * 0.85 * sceneAlpha;
+        for (let i = 0; i < 4; i++) {
+          const sx = sk.rHand.x + 28 + i * 16;
+          const sy = sk.head.y - 12 + i * 14;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + 26, sy - 9);
+          ctx.lineTo(sx + 48, sy + 6);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Phase 2: Pure luminous golden orbs of dhikr/kind words rising smoothly upward!
+      if (dhikrP > 0.02) {
+        drawSoftGlow(ctx, sk.head.x + 55, sk.head.y - 18, 95 * dhikrP, pal, 0.45 * dhikrP * sceneAlpha);
+        for (let i = 0; i < 9; i++) {
+          const f = ((localT * 0.68 + i / 9) % 1 + 1) % 1;
+          const ox = sk.head.x + 48 + f * 170 + Math.sin(f * 6 + i) * 18;
+          const oy = sk.head.y - 10 - f * 220;
+          ctx.fillStyle = i % 2 === 0 ? pal.accent : "#FFFDF0";
+          ctx.globalAlpha = Math.sin(f * Math.PI) * dhikrP * sceneAlpha * 0.92;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 4.5 + (i % 3) * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+
+    // =========================================================================
+    // 19. WEIGH DEEDS ON MIZAN SCALE (Places golden deed -> damped spring beam tilt!)
+    // =========================================================================
+    case "weigh_deeds_scale": {
+      const placeP = clamp01((p - 0.12) / 0.28);
+      const dropT = Math.max(0, p - 0.36);
+      // Real damped harmonic spring physics when golden deed lands on the right pan!
+      const spring = dropT > 0 ? 1 - Math.exp(-5.2 * dropT) * Math.cos(14.5 * dropT) : 0;
+      const tiltRad = 0.26 * spring + Math.sin(localT * 2.0) * 0.02;
+
+      const scaleX = cx + 95;
+      drawPhysicalBalanceScale(
+        ctx,
+        scaleX,
+        groundY,
+        0.95,
+        tiltRad,
+        leftLabel || "ДУНЙА",
+        rightLabel || "АХИРА",
+        true,
+        pal,
+        sceneAlpha,
+      );
+
+      const rig = blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, Math.sin(placeP * Math.PI));
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 195,
+        groundY,
+        scale: 1.08,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Glowing golden deed orb arching from believer's hand -> right pan of the scale!
+      if (p < 0.44) {
+        const arcP = easeInOutCubic(clamp01((p - 0.14) / 0.26));
+        const ox = lerp(sk.rHand.x + 12, scaleX + 150, arcP);
+        const oy = lerp(sk.rHand.y, groundY - 175, arcP) - Math.sin(arcP * Math.PI) * 95;
+        drawSoftGlow(ctx, ox, oy, 48, pal, 0.85 * sceneAlpha);
+        ctx.fillStyle = "#FFF9DB";
+        ctx.beginPath();
+        ctx.arc(ox, oy, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+
+    // =========================================================================
+    // 20. PURIFY HEART CLARITY (Hands on chest -> dark fog lifts -> radiant glow!)
+    // =========================================================================
+    case "purify_heart_clarity": {
+      const clarifyP = easeInOutCubic(clamp01((p - 0.18) / 0.65));
+      const rig = blendPoseRig(POSE_STAND_IDLE, POSE_HEART_HANDS, easeOutCubic(clamp01(p / 0.3)));
+
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: cx,
+        groundY,
+        scale: 1.16,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Dark haze specks floating up & dissolving away from chest
+      if (clarifyP < 0.9) {
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2 + 0.3;
+          const dist = 18 + clarifyP * 165;
+          ctx.fillStyle = "rgba(45, 55, 72, 0.72)";
+          ctx.globalAlpha = (1 - clarifyP) * sceneAlpha;
+          ctx.beginPath();
+          ctx.arc(sk.chest.x + Math.cos(ang) * dist, sk.chest.y + Math.sin(ang) * dist - clarifyP * 75, 11 * (1 - clarifyP * 0.6), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Pure warm emerald-gold radiance expanding cleanly from the purified heart!
+      drawSoftGlow(ctx, sk.chest.x, sk.chest.y, 45 + clarifyP * 195 + voiceEnergy * 24, pal, (0.28 + clarifyP * 0.62) * sceneAlpha);
+      drawFloorRipples(ctx, cx, groundY, 260 * clarifyP, 4, localT, pal, 0.65 * clarifyP * sceneAlpha);
+      break;
+    }
+
+    // =========================================================================
+    // 21. HONOR PARENTS / CARE (Younger approaches elder seated -> respectful bow & gift!)
+    // =========================================================================
+    case "honor_parents_care": {
+      const approach = clamp01(p / 0.48);
+      const bowP = easeInOutCubic(clamp01((p - 0.45) / 0.35));
+      const youngX = lerp(245, cx - 55, easeOutCubic(approach));
+      const elderX = cx + 135;
+
+      const youngRig =
+        approach < 0.94
+          ? buildWalkPoseRig(localT * 5.6, { speed: 0.88, carryRightArm: true })
+          : blendPoseRig(POSE_STAND_IDLE, { ...POSE_GIVE_HANDOFF, torsoLean: 0.28, headTilt: 0.20 }, bowP);
+
+      const elderRig: PoseRig = {
+        ...POSE_SIT_READ,
+        headTilt: lerp(0.18, -0.08, bowP),
+        rShoulder: lerp(0.32, 0.78, bowP),
+        rElbow: lerp(0.85, 0.55, bowP),
+      };
+
+      if (bowP > 0.1) {
+        drawVolumetricRay(ctx, cx + 35, 640, cx + 35, groundY, 120, 320, pal, 0.28 * bowP * sceneAlpha);
+      }
+
+      const skY = drawArticulatedKinematicsPerson(ctx, {
+        x: youngX,
+        groundY,
+        scale: 1.10,
+        facing: 1,
+        rig: youngRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawArticulatedKinematicsPerson(ctx, {
+        x: elderX,
+        groundY,
+        scale: 1.12,
+        facing: -1,
+        rig: elderRig,
+        palette: pal,
+        fillOverride: secondFill,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Warm glowing lantern / care vessel held respectfully by younger believer
+      drawSwingingLantern(ctx, skY.rHand.x + 4, skY.rHand.y, Math.sin(localT * 3) * 0.06, 0.82, pal, 150, sceneAlpha);
+      break;
+    }
+
+    // =========================================================================
+    // 22. RACE TIME / HOURGLASS (Sand pours -> believer turns urgently -> strides to light!)
+    // =========================================================================
+    case "race_time_hourglass": {
+      if (isTanzil && tanzilWorld === "tanzil_teal_counter_room") {
+        drawTanzilFlipCounter(ctx, {
+          cx: cx + 115,
+          cy: 646,
+          label: "ДНИ",
+          value: Math.max(1, Math.round(lerp(1, 40, p))),
+          flipPhase: localT * 2.2,
+          scale: 0.86,
+          alpha: sceneAlpha,
+        });
+      }
+      drawAnimatedHourglass(ctx, cx - 180, groundY, 0.96, p, localT, pal, sceneAlpha);
+
+      let curX: number;
+      let facing: 1 | -1;
+      let rig: PoseRig;
+      if (p < 0.28) {
+        curX = cx + 15;
+        facing = -1; // Looks at the hourglass draining sand
+        rig = { ...POSE_STAND_IDLE, headTilt: 0.08, rShoulder: 0.35, rElbow: 0.9 };
+      } else {
+        facing = 1; // Pivots decisively forward and strides toward glowing arch!
+        const runP = (p - 0.28) / 0.72;
+        curX = lerp(cx + 15, 775, easeInOutCubic(runP));
+        rig = buildWalkPoseRig(localT * 7.2, { speed: 1.12 });
+      }
+
+      drawSoftGlow(ctx, 845, groundY - 125, 135, pal, 0.52 * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: curX,
+        groundY,
+        scale: 1.10,
+        facing,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      break;
+    }
+
+    // =========================================================================
+    // 23. WALK TO LIGHT (Authentic 2-bone stride with glowing footsteps toward arch!)
+    // =========================================================================
+    case "walk_to_light": {
+      const startX = 225;
+      const endX = 720;
+      const curX = lerp(startX, endX, easeInOutCubic(p));
+      const walkRig = buildWalkPoseRig(localT * 6.0, { speed: 1.0 });
+
+      // Glowing destination sanctuary beam ahead
+      drawVolumetricRay(ctx, 815, 650, 770, groundY, 110, 260, pal, (0.24 + p * 0.24) * sceneAlpha);
+      drawSoftGlow(ctx, 800, groundY - 135, 145, pal, (0.42 + p * 0.32) * sceneAlpha);
+
+      // Luminous footprints left behind on marble floor as each foot steps!
+      for (let f = 0; f < 5; f++) {
+        const fx = startX + f * 100;
+        if (curX > fx + 28) {
+          ctx.save();
+          ctx.fillStyle = pal.accent;
+          ctx.globalAlpha = 0.45 * sceneAlpha;
+          ctx.beginPath();
+          ctx.ellipse(fx, groundY + 4, 15, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: curX,
+        groundY,
+        scale: 1.12,
+        facing: 1,
+        rig: walkRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      break;
+    }
+
+    // =========================================================================
+    // PROPHET/ANGEL-SAFE SYMBOLIC REAL ACTIONS (100% ZERO HUMANS!)
+    // =========================================================================
+    case "symbolic_storm_to_sunlight": {
+      const clearP = easeInOutCubic(p);
+
+      // Dark storm clouds physically parting left & right!
+      const drawStormCloud = (x: number, y: number, a: number) => {
+        ctx.save();
+        ctx.globalAlpha = clamp01(a) * sceneAlpha;
+        ctx.fillStyle = pal.isLight ? "rgba(75, 85, 99, 0.65)" : "rgba(15, 23, 42, 0.85)";
+        for (const [ox, oy, r] of [[-55, 8, 42], [0, -10, 56], [58, 10, 44]]) {
+          ctx.beginPath();
+          ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      };
+      drawStormCloud(lerp(cx - 85, 130, clearP), 720, 0.92 * (1 - clearP * 0.72));
+      drawStormCloud(lerp(cx + 85, 910, clearP), 735, 0.92 * (1 - clearP * 0.72));
+
+      // Slanted rain fading out as storm breaks
+      if (clearP < 0.72) {
+        ctx.save();
+        ctx.strokeStyle = "#93C5FD";
+        ctx.lineWidth = 2.4;
+        ctx.globalAlpha = (1 - clearP / 0.72) * 0.58 * sceneAlpha;
+        for (let i = 0; i < 18; i++) {
+          const rx = 200 + ((i * 139) % 660);
+          const ry = 740 + ((localT * 420 + i * 97) % 360);
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 14, ry + 34);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Radiant golden sunbeams bursting through center + shimmering healing spring rising!
+      if (clearP > 0.15) {
+        const sunP = clamp01((clearP - 0.15) / 0.75);
+        for (let i = -2; i <= 2; i++) {
+          drawVolumetricRay(ctx, cx + i * 28, 650, cx + i * 115, groundY, 44 * sunP, 145 * sunP, pal, (0.24 + voiceEnergy * 0.1) * sunP * sceneAlpha);
+        }
+        drawSoftGlow(ctx, cx, 710, 170 * sunP, pal, 0.72 * sunP * sceneAlpha);
+        drawFloorRipples(ctx, cx, groundY, 290 * sunP, 4, localT, pal, 0.78 * sunP * sceneAlpha, "#7DD3FC");
+      }
+      break;
+    }
+
+    case "symbolic_open_book_revelation": {
+      const openP = easeInOutCubic(clamp01(p / 0.45));
+      drawOpenTurningBook(ctx, cx, groundY - 12, 1.65, openP, localT * 0.5, pal, sceneAlpha);
+      drawFloorRipples(ctx, cx, groundY, 270 * openP, 3, localT, pal, 0.55 * openP * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_unlock_sanctuary_gate": {
+      const keySlide = easeOutCubic(clamp01(p / 0.34));
+      const keyTurn = clamp01((p - 0.30) / 0.22);
+      const openP = easeInOutCubic(clamp01((p - 0.46) / 0.50));
+
+      drawOpeningSanctuaryDoor(ctx, cx, groundY, 290, 410, openP, pal, sceneAlpha);
+
+      // Glowing golden key gliding in, aligning & turning in lock!
+      if (p < 0.62) {
+        const ka = clamp01((0.62 - p) / 0.14);
+        const kx = lerp(240, cx, keySlide);
+        const ky = lerp(groundY - 55, groundY - 145, keySlide);
+        ctx.save();
+        ctx.translate(kx, ky);
+        ctx.rotate(-0.35 * (1 - keySlide) + keyTurn * 1.3);
+        ctx.globalAlpha = ka * sceneAlpha;
+        drawSoftGlow(ctx, 0, 0, 75, pal, 0.65 * ka * sceneAlpha);
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 6.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(-38, 0, 20, 0, Math.PI * 2);
+        ctx.moveTo(-18, 0);
+        ctx.lineTo(48, 0);
+        ctx.moveTo(26, 0);
+        ctx.lineTo(26, 16);
+        ctx.moveTo(42, 0);
+        ctx.lineTo(42, 12);
+        ctx.stroke();
+        ctx.restore();
+      }
+      break;
+    }
+
+    case "symbolic_chains_shatter": {
+      const breakP = easeOutCubic(clamp01((p - 0.36) / 0.44));
+      const tense = p < 0.36 ? Math.sin(localT * 34) * 4 : 0;
+      const sep = breakP * 195;
+
+      ctx.save();
+      ctx.translate(cx, groundY - 190);
+      const drawLink = (ox: number, rot: number) => {
+        ctx.save();
+        ctx.translate(ox, 0);
+        ctx.rotate(rot);
+        ctx.strokeStyle = breakP > 0.08 ? pal.accent : "#64748B";
+        ctx.lineWidth = 11;
+        ctx.globalAlpha = (1 - breakP * 0.45) * sceneAlpha;
+        drawRoundedRect(ctx, -68, -32, 136, 64, 32);
+        ctx.stroke();
+        ctx.restore();
+      };
+      drawLink(-58 - sep + tense, -0.22 * breakP);
+      drawLink(58 + sep - tense, 0.22 * breakP);
+      if (breakP > 0.04) {
+        drawSoftGlow(ctx, 0, 0, 195 * Math.sin(clamp01(breakP) * Math.PI), pal, 0.9 * sceneAlpha);
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          const dist = 25 + breakP * 200;
+          ctx.fillStyle = pal.accent;
+          ctx.globalAlpha = (1 - breakP) * sceneAlpha;
+          ctx.beginPath();
+          ctx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      break;
+    }
+
+    case "symbolic_scale_mizan": {
+      const dropT = Math.max(0, p - 0.16);
+      const spring = dropT > 0 ? 1 - Math.exp(-4.2 * dropT) * Math.cos(12.2 * dropT) : 0;
+      const tilt = 0.28 * spring + Math.sin(localT * 2.1) * 0.025;
+      drawPhysicalBalanceScale(
+        ctx,
+        cx,
+        groundY,
+        1.22,
+        tilt,
+        leftLabel || "ДУНЙА",
+        rightLabel || "АХИРА",
+        true,
+        pal,
+        sceneAlpha,
+      );
+      break;
+    }
+
+    case "symbolic_seed_to_olive_tree": {
+      // Seed drops cleanly from sky -> ripples -> blooms into towering swaying olive tree!
+      if (p < 0.22) {
+        const drop = easeInOutCubic(p / 0.22);
+        const sy = lerp(740, groundY - 4, drop);
+        drawSoftGlow(ctx, cx, sy, 48, pal, 0.85 * sceneAlpha);
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath();
+        ctx.arc(cx, sy, 10, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const g = clamp01((p - 0.20) / 0.78);
+        drawGrowingOliveTree(ctx, cx, groundY, g, localT, pal, sceneAlpha);
+      }
+      break;
+    }
+
+    case "symbolic_shield_and_dhikr": {
+      const enter = easeOutBack(clamp01(p / 0.35));
+      const sy = groundY - 195;
+      drawFloorRipples(ctx, cx, groundY, 290, 4, localT, pal, 0.72 * sceneAlpha);
+
+      ctx.save();
+      ctx.translate(cx, sy);
+      ctx.scale(enter, enter);
+      drawSoftGlow(ctx, 0, 0, 185, pal, 0.45 * sceneAlpha);
+      ctx.fillStyle = pal.cardBg;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -125);
+      ctx.lineTo(104, -84);
+      ctx.lineTo(94, 30);
+      ctx.quadraticCurveTo(84, 102, 0, 138);
+      ctx.quadraticCurveTo(-84, 102, -94, 30);
+      ctx.lineTo(-104, -84);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Incoming darts shattering on both sides of the shield
+      for (let i = 0; i < 6; i++) {
+        const ang = (i % 2 === 0 ? 0 : Math.PI) + ((Math.floor(i / 2) - 1) * 0.42);
+        const f = ((localT * 0.95 + i * 0.17) % 1 + 1) % 1;
+        if (f < 0.7) {
+          const dist = lerp(290, 120, f / 0.7);
+          ctx.strokeStyle = pal.warningColor;
+          ctx.lineWidth = 4;
+          ctx.globalAlpha = 0.85 * sceneAlpha;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * dist, Math.sin(ang) * dist);
+          ctx.lineTo(Math.cos(ang) * (dist + 44), Math.sin(ang) * (dist + 44));
+          ctx.stroke();
+        } else {
+          const sp = (f - 0.7) / 0.3;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 3;
+          ctx.globalAlpha = (1 - sp) * sceneAlpha;
+          ctx.beginPath();
+          ctx.arc(Math.cos(ang) * 116, Math.sin(ang) * 116, 8 + sp * 30, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      break;
+    }
+
+    case "symbolic_hourglass_and_dawn": {
+      drawSoftGlow(ctx, cx, groundY - 120, 190 + p * 140, pal, (0.28 + p * 0.42) * sceneAlpha);
+      drawAnimatedHourglass(ctx, cx, groundY, 1.32, p, localT, pal, sceneAlpha);
+      break;
+    }
+  }
+
+  ctx.restore();
+}

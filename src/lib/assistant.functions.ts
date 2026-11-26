@@ -33,6 +33,7 @@ import {
   getVerifiedHadithCatalogPrompt,
 } from "./tafsir.functions";
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
+import { buildProMarketingPromptBlock } from "./viral-strategy";
 import { localizeLatinSurahNamesToBulgarian, QURAN_SURAHS_PHONETICS } from "./islamic-phonetics";
 import { enrichUnfamiliarQuranicTerms } from "./islamic-glossary";
 import {
@@ -40,6 +41,7 @@ import {
   auditAndRefineNarrationScript,
   detectAndHealSalafiTheologicalDeviations,
   auditAndRefineBulgarianGrammar,
+  verifyScriptureTranslationAndMeaningWithAI,
   KNOWN_FABRICATED_HADITHS,
   QURAN_SURAH_AYAH_COUNTS,
   isInvalidSacredQuoteText,
@@ -71,6 +73,7 @@ export type ExplainedVideoScript = {
 
 export type VideoProposal = {
   title: string;
+  topic?: string;
   type: "hadith" | "quran" | "tiktok" | "general" | "carousel" | "explained_video";
   collection?: string;
   number?: number;
@@ -83,11 +86,18 @@ export type VideoProposal = {
   themeBg: string;
   searchQuery: string;
   tiktokTheme?: "hormozi" | "emerald" | "neon" | "classic";
-  // CapCut-like editing controls
+  // CapCut-like & Broadcast Pro 3.0 editing controls
   bRollInterval?: number; // seconds between B-Roll scene switches (e.g. 3)
   useBRoll?: boolean; // enable multi-scene B-Roll
+  customBRollUrls?: string[]; // Director Inspector custom Halal B-Roll scene URLs
   subtitlePosition?: "bottom" | "middle" | "lower-third";
   quality?: "high" | "720p";
+  enableBroadcastHud?: boolean;
+  showCitationPill?: boolean;
+  showRetentionProgressBar?: boolean;
+  brandHandle?: string;
+  includeQuranRecitationIntro?: boolean;
+  quranReciter?: "dosari" | "alafasy";
   carouselSlides?: {
     topTitle: string;
     mainText: string;
@@ -480,12 +490,13 @@ ${getVerifiedHadithCatalogPrompt()}
 3. Обяснение (Задълбочено разяснение на смисъла и мъдростта)
 4. Напътствие / Дуа (Практическо духовно напътствие за вярващия — ЗАДЪЛЖИТЕЛНО се изговаря и показва във видеото като „Напътствие: [текст]“ или „Дуа: [текст]“!)
 3. ЗАДЪЛЖИТЕЛНО включи "scriptWorkflow" с изчистена структура (СТРИКТНО БЕЗ МНОГОТОЧИЯ '...', '....', БЕЗ НОМЕРАЦИЯ '1.', '2.', '3.', БЕЗ БУЛЕТИ, БЕЗ 'казва ни се за...'):
-   - "hookQuestion": Силна кука-въпрос в първите 2-3 секунди, грабваща болка/емоция (напр. "Защо усещаш тежест в гърдите си, дори когато имаш всичко?"). Без номерация.
-   - "hookContext": 1-2 кратки изречения обяснение на ситуацията. Без номерация.
+   - "hookQuestion": Силна кука-въпрос за самоотчет (Мухасаба) в първите 2 секунди (9-16 думи), грабваща скрита тревога или житейско изпитание (напр. "Защо усещате тежест в гърдите си, дори когато привидно имате всичко?"). Без номерация.
+   - "hookContext": 1 кратко, ударно изречение мост (12-18 думи), което води светкавично към Далила преди 8-мата секунда. Без номерация.
    - "dalilIntro": Кратък въвеждащ преход БЕЗ изрази като 'казва ни се за...' или 'казва ми за...' (напр. "В [Име на сурата], Аллах Всевишният повелява:" или "Пратеникът на Аллах ﷺ ни учи:").
    - "dalilText": Автентичният текст на аята или хадиса на български език В КАВИЧКИ. ВАЖНО ЗА НЕПОЗНАТИ КОРАНИЧЕСКИ ПРОЗВИЩА: Когато в текста се споменава кораническо прозвище или епитет (напр. „Дху-н-Нун“, „Сахиб ал-Хут“, „Дху-л-Карнайн“, „Ал-Хадир“), ЗАДЪЛЖИТЕЛНО веднага след него сложи в кавички какво означава, напр.: „Дху-н-Нун „човекът на кита — пророкът Юнус““, за да разберат обикновените зрители за кого става въпрос!
-   - "explanation": ЗАДЪЛБОЧЕНО ОБЯСНЕНИЕ НА СМИСЪЛА СПОРЕД ТЕМАТА (45-85 думи). Разясни точно и въздействащо това, което трябва — смисъла, същината и поуката от далила за вярващия, така че видеото спокойно да достига 60 до 90+ секунди (над 1 минута) с пълен духовен ефект. Във видеото ЗАДЪЛЖИТЕЛНО се изписва и изговаря просто "Обяснение: [чист текст]", КАТО СТРИКТНО НЕ СЕ СПОМЕНАВА ОТ КОГО Е ОБЯСНЕНИЕТО (НИКОГА не пиши "Salafi Shaykh AI пояснява, че...", "Шейх ас-Са'ди пояснява...", "Шейх ал-Усеймин...", "Поука:"). Напиши чисто, достъпно и задълбочено обяснение на смисъла, започващо директно със същината на разяснението или като "Обяснение: [текст]". СТРИКТНО БЕЗ ТОЧКИ И НОМЕРАЦИЯ.
-   - "actionStep": Практическо духовно напътствие или дуа (15-30 думи), което завършва видеото (напр. "Вдигнете ръце в искрена дуа към Единствения Творец, правете истигфар и потърсете Неговия покой. Споделете тази благодатна поука за садака джария!"). ЗАДЪЛЖИТЕЛНО се изговаря и показва в самото видео като „Напътствие:“ или „Дуа:“.
+   - "explanation": ПЛЪТНО И ВЪЗДЕЙСТВАЩО 3-СЛОЙНО ОБЯСНЕНИЕ НА СМИСЪЛА (42-60 думи). Разясни точно и докосващо сърцето същината и поуката от далила за вярващия, така че общото видео да попадне в златния алгоритмичен прозорец 38 до 58 секунди за максимален процент на пълно доглеждане (Completion Rate) и повторно гледане (Rewatch Loop)! Във видеото ЗАДЪЛЖИТЕЛНО се изписва и изговаря просто "Обяснение: [чист текст]", КАТО СТРИКТНО НЕ СЕ СПОМЕНАВА ОТ КОГО Е ОБЯСНЕНИЕТО (НИКОГА не пиши "Salafi Shaykh AI пояснява, че...", "Шейх ас-Са'ди пояснява...", "Шейх ал-Усеймин...", "Поука:"). Напиши чисто, достъпно и задълбочено обяснение на смисъла, започващо директно със същината на разяснението или като "Обяснение: [текст]". СТРИКТНО БЕЗ ТОЧКИ И НОМЕРАЦИЯ.
+   - "actionStep": Конкретно, незабавно духовно действие по Сунната или чиста дуа (14-24 думи), което задържа зрителя до последната стотна от секундата (напр. конкретен зикр още докато гледа видеото + достолепен призив за садака джария). ЗАДЪЛЖИТЕЛНО се изговаря и показва в самото видео като „Напътствие:“ или „Дуа:“.
+${buildProMarketingPromptBlock(data.prompt, Date.now())}
 4. В summaryBg напиши краткото чисто обяснение (40-70 думи) без точки и номерация, без цитиране на имена на шейхове или AI.
 5. В themeBg и searchQuery задай точното тематично движещо се видео от 12-те категории (напр. огън за Джехеннем, реки/градини за Дженнет, тихо езеро за Зикр).
 6. Задай useBRoll: true, bRollInterval: 4, tiktokTheme: "hormozi".
@@ -858,9 +869,10 @@ SALAFI HALAL ПРИНЦИПИ (СТРИКТНО ЗАДЪЛЖИТЕЛНО):
         "Предложи 1 вирусна Ислямска тема сега според системните инструкции и върни валиден JSON.",
     },
   ];
-  const raw = await geminiChat("gemini-3.1-pro", msgs, true);
+  let raw = "";
   let parsed: { reply?: string; proposal?: VideoProposal | null };
   try {
+    raw = await geminiChat("gemini-3.1-pro", msgs, true);
     let clean = raw.replace(/```json\s*|\s*```/g, "").trim();
     const firstBrace = clean.indexOf("{");
     const lastBrace = clean.lastIndexOf("}");
@@ -1184,10 +1196,10 @@ export async function generateExplainedVideoProposalDirect(data?: {
 
 ТВОЯТА ЦЕЛ: Да създадеш МАКСИМАЛНО СИЛЕН, ДЪЛБОК И ВЪЗДЕЙСТВАЩ сценарий за видео с обяснение (СТРИКТНО БЕЗ МНОГОТОЧИЯ '...', '....', БЕЗ НОМЕРАЦИЯ '1.', '2.', '3.', '4.', БЕЗ БУЛЕТИ, БЕЗ 'казва ни се за...'):
 
-АРХИТЕКТУРА НА СЦЕНАРИЯ (3-СЛОЕН ШАРХ И ВИСОКО ЗАДЪРЖАНЕ НА ВНИМАНИЕТО):
-1. ПСИХОЛОГИЧЕСКА КУКА (HOOK — Първите 3 секунди):
-- hookQuestion: Пронизващ, дълбоко личен въпрос в учтива форма („Вие / Вас / Вашето сърце“), който спира скролването веднага — докосва скрита тревога, забавена дуа, тежко изпитание, страх от бъдещето или копнеж за прошка (10-18 думи). Без номерация и без многоточия.
-- hookContext: 1-2 силни изречения в учтива форма, които назовават човешката болка и насочват вниманието към отговора в Божественото откровение (15-25 думи). Без номерация и без многоточия.
+АРХИТЕКТУРА НА СЦЕНАРИЯ (3-СЛОЕН ШАРХ И ВИСОКО ЗАДЪРЖАНЕ НА ВНИМАНИЕТО — ЗЛАТЕН ПРОЗОРЕЦ 38–58 СЕК.):
+1. ПСИХОЛОГИЧЕСКА КУКА (HOOK — Първите 2 секунди):
+- hookQuestion: Пронизващ, дълбоко личен въпрос за самоотчет (Мухасаба) в учтива форма („Вие / Вас / Вашето сърце“), който спира скролването веднага — докосва скрита тревога, забавена дуа, суеверие, тежко изпитание или копнеж за прошка (9-16 думи). Без номерация и без многоточия.
+- hookContext: 1 стегнато, силно изречение в учтива форма (12-18 думи), което назовава човешката болка и отваря любопитна празнина директно към Божественото откровение, така че Далилът да прозвучи преди 8-мата секунда! Без номерация и без многоточия.
 
 2. СВЕЩЕН ДАЛИЛ (АЕТ ИЛИ ХАДИС):
 - dalilIntro: Кратък, благоговеен преход (напр. "В Свещения Коран, Аллах Всевишният повелява:" или "Пратеникът на Аллах ﷺ ни учи:"). НИКОГА не използвай изрази като 'казва ни се за...' или 'казва ми за...'.
@@ -1195,13 +1207,14 @@ export async function generateExplainedVideoProposalDirect(data?: {
 - dalilText: Самият пълен текст на аята или хадиса на чист български език. СТРИКТНО ПРАВИЛО ЗА НЕПОЗНАТИ КОРАНИЧЕСКИ ПРОЗВИЩА В КАВИЧКИ: Ако в аята или хадиса се среща кораническо прозвище или епитет (напр. „Дху-н-Нун“, „Сахиб ал-Хут“, „Дху-л-Карнайн“, „Ал-Хадир“), ЗАДЪЛЖИТЕЛНО веднага след него сложи в кавички неговото значение, напр. „Дху-н-Нун „човекът на кита — пророкът Юнус““, за да бъде веднага ясно на обикновените зрители за кого се говори!
 
 3. ДЪЛБОКО 3-СЛОЙНО ОБЯСНЕНИЕ (ЧИСТО ОБЯСНЕНИЕ БЕЗ СПОМЕНАВАНЕ НА АВТОР ВЪВ ВИДЕОТО):
-- explanation: Дълбоко, богословски прецизно и докосващо сърцето разяснение на смисъла (45-65 думи), изградено в 3 естествено свързани слоя:
+- explanation: Плътно, богословски прецизно и докосващо сърцето разяснение на смисъла (42-60 думи), изградено в 3 естествено свързани слоя:
   * Слой 1 (Смисъл на думите): Разясни конкретните думи и образи от самия аят или хадис според автентичния Тефсир/Шарх (без общи клишета!).
   * Слой 2 (Таухид и Имената на Единствения Творец): Свържи поуката с Величието, Мъдростта, Всемогъществото или Милостта на Единствения Творец.
   * Слой 3 (Лекарство за сърцето): Покажи как тази истина преобразява Вашето сърце, носи покой и прогонва отчаянието.
   * СТРИКТНО ПРАВИЛО: Във видеото се изписва и изговаря просто "Обяснение: [чист текст]". СТРИКТНО НЕ споменавай кой го обяснява (НИКОГА не пиши "Salafi Shaykh AI пояснява, че...", "Шейх ас-Са'ди пояснява...", "Шейх ал-Усеймин...", "Поука:").
-4. НАПЪТСТВИЕ / ДУА (ПОСЛЕДНА СТЪПКА ВЪВ ВИДЕОТО):
-- actionStep: Практическо духовно напътствие или дуа в учтива форма (15-30 думи), което завършва видеото с ясно житейско напътствие за вярващия (напр. "Вдигнете ръце в искрена дуа към Единствения Творец, правете истигфар и потърсете Неговия покой. Споделете тази благодатна поука за садака джария!"). Във видеото ЗАДЪЛЖИТЕЛНО се изговаря и показва като „Напътствие: [текст]“ или „Дуа: [текст]“!
+4. НАПЪТСТВИЕ / ДУА (ПОСЛЕДНА СТЪПКА ВЪВ ВИДЕОТО — ЗАПАЗВАНЕ НА 100% ДОГЛЕЖДАНЕ):
+- actionStep: Конкретно, незабавно духовно действие по Сунната или чиста дуа в учтива форма (14-24 думи), което зрителят може да приложи още в тази секунда (напр. конкретен зикр или искрена дуа + достолепен призив за садака джария). Във видеото ЗАДЪЛЖИТЕЛНО се изговаря и показва като „Напътствие: [текст]“ или „Дуа: [текст]“!
+${buildProMarketingPromptBlock(rawTopic || chosenCandidateInfo?.title, Date.now())}
 ${historyContext}${oneMonthExclusionContext}${catalogFallbackPrompt}${sourcePreferenceRule}
 ${userTopic}${preGroundingPrompt ? `\n\n${preGroundingPrompt}` : ""}
 
@@ -1258,9 +1271,10 @@ ${userTopic}${preGroundingPrompt ? `\n\n${preGroundingPrompt}` : ""}
     { role: "user", content: userPromptText },
   ];
 
-  const raw = await geminiChat("gemini-3.1-pro", msgs, true);
+  let raw = "";
   let parsed: { reply?: string; proposal?: VideoProposal | null };
   try {
+    raw = await geminiChat("gemini-3.1-pro", msgs, true);
     let clean = raw.replace(/```json\s*|\s*```/g, "").trim();
     const firstBrace = clean.indexOf("{");
     const lastBrace = clean.lastIndexOf("}");
@@ -1269,7 +1283,28 @@ ${userTopic}${preGroundingPrompt ? `\n\n${preGroundingPrompt}` : ""}
     }
     parsed = JSON.parse(clean);
   } catch {
-    const fallbackTitle = chosenCandidateInfo?.title || "[Коран 94:5] С всяка трудност има облекчение";
+    let fallbackTitle = chosenCandidateInfo?.title || "[Коран 94:5] С всяка трудност има облекчение";
+    const dupParen = fallbackTitle.match(/^(\[[^\]]+\]\s*)?(?:Коран|Сура)\s+\d+:\d+(?:-\d+)?\s*\(([^)]{4,90})\)\s*$/iu);
+    if (dupParen && dupParen[2]) {
+      fallbackTitle = `${dupParen[1] || ""}${dupParen[2].trim()}`;
+    }
+    const strippedFallbackBody = fallbackTitle.replace(/^\[[^\]]+\]\s*/, "").replace(/^(?:Коран|Сура)\s+\d+:\d+(?:-\d+)?\s*/iu, "").trim();
+    if (strippedFallbackBody.length < 4) {
+      const citationTag = (fallbackTitle.match(/^\[[^\]]+\]/) || [""])[0];
+      const dalilHeadline = String(preFetchedDalilBg || "")
+        .replace(/[„“"«»()\[\]]/g, "")
+        .split(/[.!?…\n]/)[0]
+        .trim()
+        .split(/\s+/)
+        .slice(0, 6)
+        .join(" ")
+        .replace(/[,;:\-–—]+$/, "")
+        .trim();
+      const safeHeadline = dalilHeadline.length >= 10 && dalilHeadline.length <= 44
+        ? dalilHeadline
+        : "С всяка трудност има облекчение";
+      fallbackTitle = citationTag ? `${citationTag} ${safeHeadline}` : safeHeadline;
+    }
     parsed = {
       reply: `Предлагам Ви благороден цитат: ${fallbackTitle} с автентично разяснение от Salafi Shaykh AI.`,
       proposal: {
@@ -1388,7 +1423,9 @@ ${userTopic}${preGroundingPrompt ? `\n\n${preGroundingPrompt}` : ""}
   if (parsed.proposal) {
     await enrichProposalWithFullScripture(parsed.proposal);
     await enrichProposalWithAuthenticTafsir(parsed.proposal);
-    // User goal requirement 3: Engine automatically audits and heals the text BEFORE presenting for approval!
+    // Gate 1 (Pre-Proposal): Verify Arabic↔Bulgarian translation & Salafi meaning with Gemini 4 Neon BEFORE showing to user!
+    parsed.proposal = await verifyScriptureTranslationAndMeaningWithAI(parsed.proposal as any);
+    // Deterministic 5-pass Salafi & Grammar self-healing convergence
     const { proposal: auditedProp, report } = auditAndRefineProposal(parsed.proposal as any, { maxPasses: 5 });
     parsed.proposal = auditedProp as VideoProposal;
     parsed.proposal.auditReport = report;
@@ -1726,6 +1763,7 @@ ${getVerifiedHadithCatalogPrompt()}
     if (parsed.proposal) {
       await enrichProposalWithFullScripture(parsed.proposal);
       await enrichProposalWithAuthenticTafsir(parsed.proposal);
+      parsed.proposal = await verifyScriptureTranslationAndMeaningWithAI(parsed.proposal as any);
       const { proposal: auditedProp, report } = auditAndRefineProposal(parsed.proposal as any, { maxPasses: 5 });
       parsed.proposal = auditedProp as VideoProposal;
       parsed.proposal.auditReport = report;
@@ -2349,6 +2387,8 @@ export async function confirmAndGenerateVideoDirect(input: {
     throw new Error("confirmAndGenerateVideoDirect can only be called on server");
   }
   let { proposal, force, isAutopilot, scheduledDate } = input;
+    // Gate 2 (Pre-Render): Verify Arabic↔Bulgarian translation & meaning if not yet AI-verified (or edited by user)
+    proposal = await verifyScriptureTranslationAndMeaningWithAI(proposal as any);
     // 1. Full 100% Salafi & Grammar Autonomous Self-Healing on explanation, guidance, and dalil
     const { proposal: auditedProposal, report } = auditAndRefineProposal(proposal as any, { maxPasses: 5 });
     proposal = auditedProposal as VideoProposal;
@@ -2781,6 +2821,18 @@ export async function confirmAndGenerateVideoDirect(input: {
       console.warn("[assistant] Could not fetch multi-scene B-Roll:", e);
     }
 
+    // Allow Pre-Render Director Inspector custom Halal B-Roll scene overrides
+    if (Array.isArray(proposal.customBRollUrls) && proposal.customBRollUrls.length > 0) {
+      bRollUrls = proposal.customBRollUrls;
+      bestVid = proposal.customBRollUrls[0] || bestVid;
+      if (Array.isArray(bRollSegments) && bRollSegments.length > 0) {
+        bRollSegments = bRollSegments.map((seg, idx) => ({
+          ...seg,
+          url: proposal.customBRollUrls![idx % proposal.customBRollUrls!.length] || seg.url,
+        }));
+      }
+    }
+
     const subtitleStyle = proposal.subtitlePosition || "middle";
 
     const { jobId } = await startServerRenderJobDirect({
@@ -2815,6 +2867,14 @@ export async function confirmAndGenerateVideoDirect(input: {
         scriptWorkflow: proposal.scriptWorkflow,
         fullDalilText: proposal.fullDalilText,
         summaryBg: proposal.summaryBg,
+        enableBroadcastHud: proposal.enableBroadcastHud !== false,
+        showCitationPill: proposal.showCitationPill !== false,
+        showRetentionProgressBar: proposal.showRetentionProgressBar !== false,
+        brandHandle: proposal.brandHandle ?? "@orhan.islam",
+        includeQuranRecitationIntro: Boolean(proposal.includeQuranRecitationIntro),
+        quranReciter: proposal.quranReciter || "dosari",
+        visualMode: (proposal as any).visualMode || "meshy_blender_3d",
+        motionStoryboard: (proposal as any).motionStoryboard,
       },
     });
 
@@ -3041,7 +3101,7 @@ export async function getHistoryFilePath() {
   return path.join(dir, "assistant_chat_history.json");
 }
 
-function sanitizeHistoryMessages(rawHistory: unknown): unknown[] {
+function sanitizeHistoryMessages(rawHistory: unknown): any[] {
   if (!Array.isArray(rawHistory)) return [];
   return rawHistory.map((m: any) => {
     if (!m || typeof m !== "object") return m;
@@ -3059,7 +3119,52 @@ function sanitizeHistoryMessages(rawHistory: unknown): unknown[] {
   });
 }
 
+function getSofiaDateKey(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Sofia",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
+/**
+ * Automatically clears AI Chat history every day at 24:00 (00:00 Europe/Sofia).
+ * Never touches generation_history.json (30-day anti-duplicate memory) or rendered videos.
+ */
+export async function ensureDailyMidnightChatResetDirect(): Promise<{ cleared: boolean; dateKey: string }> {
+  const fs = (await import("fs")).promises;
+  const file = await getHistoryFilePath();
+  const stampFile = file + ".bgdate";
+  const todayKey = getSofiaDateKey(new Date());
+
+  let recordedKey = "";
+  try {
+    recordedKey = (await fs.readFile(stampFile, "utf-8")).trim();
+  } catch {
+    try {
+      const st = await fs.stat(file);
+      recordedKey = getSofiaDateKey(new Date(st.mtimeMs));
+    } catch {
+      recordedKey = todayKey;
+    }
+  }
+
+  if (recordedKey && recordedKey !== todayKey) {
+    await fs.writeFile(file, "[]", "utf-8").catch(() => {});
+    await fs.writeFile(stampFile, todayKey, "utf-8").catch(() => {});
+    console.log(`[assistant-chat] Midnight 00:00 (Europe/Sofia) auto-reset: cleared chat from ${recordedKey} -> ${todayKey}`);
+    return { cleared: true, dateKey: todayKey };
+  }
+
+  if (!recordedKey) {
+    await fs.writeFile(stampFile, todayKey, "utf-8").catch(() => {});
+  }
+  return { cleared: false, dateKey: todayKey };
+}
+
 export const getAssistantHistory = createServerFn({ method: "POST" }).handler(async () => {
+  await ensureDailyMidnightChatResetDirect();
   const fs = (await import("fs")).promises;
   const file = await getHistoryFilePath();
   try {
@@ -3073,8 +3178,19 @@ export const getAssistantHistory = createServerFn({ method: "POST" }).handler(as
 export const saveAssistantHistory = createServerFn({ method: "POST" })
   .validator((input: { messages: unknown[] }) => input)
   .handler(async ({ data: { messages } }) => {
+    await ensureDailyMidnightChatResetDirect();
     const fs = (await import("fs")).promises;
     const file = await getHistoryFilePath();
+    let existing: unknown[] = [];
+    try {
+      existing = JSON.parse(await fs.readFile(file, "utf-8"));
+    } catch {}
+    // Prevent a stale browser tab from overwriting newer server-written background task messages
+    if (Array.isArray(existing) && existing.length > messages.length) {
+      const merged = [...messages, ...existing.slice(messages.length)];
+      await fs.writeFile(file, JSON.stringify(merged, null, 2), "utf-8");
+      return { success: true };
+    }
     await fs.writeFile(file, JSON.stringify(messages, null, 2), "utf-8");
     return { success: true };
   });
@@ -3190,6 +3306,98 @@ export async function triggerBackgroundTaskWorker() {
             error: err instanceof Error ? err.message : "Грешка при генериране",
           });
         }
+      } else if (nextTask.type === "explained_proposal_generation") {
+        try {
+          const totalToGenerate = Math.max(1, Math.min(10, Number(nextTask.payload?.count) || 1));
+          const topic = nextTask.payload?.topic || undefined;
+          const sourcePreference = nextTask.payload?.sourcePreference || "mixed";
+          const scheduleNote = nextTask.payload?.scheduleNote || "";
+          const requestedVisualMode = nextTask.payload?.visualMode || "meshy_blender_3d";
+          const generatedMsgs: Array<{ role: string; text: string; proposal?: VideoProposal }> = [];
+
+          for (let i = 0; i < totalToGenerate; i++) {
+            const pct = Math.min(85, Math.round(15 + (i / totalToGenerate) * 70));
+            await updateTask(nextTask.id, {
+              progress: pct,
+              message:
+                totalToGenerate > 1
+                  ? `AI подготвя Ислямско видео с обяснение (${i + 1}/${totalToGenerate})...`
+                  : "AI подготвя Ислямско видео с обяснение (цитат + 3-слойно разяснение)...",
+            });
+
+            const res = await generateExplainedVideoProposalDirect({
+              topic,
+              sourcePreference,
+            });
+            if (res.proposal) {
+              (res.proposal as any).visualMode = requestedVisualMode;
+            }
+
+            const expAct = res.proposal?.scriptWorkflow?.actionStep
+              ? cleanScriptPrefixes(res.proposal.scriptWorkflow.actionStep)
+              : "";
+            const expActLabel = expAct ? detectActionOrDuaLabel(expAct) : "";
+            const expActText = expAct ? `\n${expActLabel === "Дуа" ? "🤍" : "📌"} **${expActLabel}:** ${expAct}` : "";
+            const expExpl = stripScholarAttribution(
+              res.proposal?.scriptWorkflow?.explanation || res.proposal?.summaryBg || "",
+            );
+            const dalilFull = res.proposal?.fullDalilText || res.proposal?.scriptWorkflow?.dalilText;
+            const dalilFullText = dalilFull ? `\n📖 **Пълен далил:** „${cleanScriptPrefixes(dalilFull)}“` : "";
+
+            const audit = res.proposal?.auditReport;
+            const theoFixes = audit?.theologicalCorrections || [];
+            const gramFixes = audit?.grammarCorrections || [];
+            const auditText =
+              `\n\n🛡️ **100% Salafi & Grammar Engine: Авто-проверено и Редактирано!**\n✔ **Салафи Акида:** 100% Сахих Далил и автентичен Тафсир\n✔ **Книжовна граматика:** Учтива форма („Вие/Вашето“), съгласуване и еуфония („в/във“, „с/със“)` +
+              (theoFixes.length > 0 ? `\n🚨 **Богословски корекции:** ${theoFixes.join("; ")}` : "") +
+              (gramFixes.length > 0 ? `\n✍️ **Граматични корекции:** ${gramFixes.join("; ")}` : "");
+
+            generatedMsgs.push({
+              role: "assistant",
+              text: `🎬 **Ислямско видео с обяснение${totalToGenerate > 1 ? ` (${i + 1}/${totalToGenerate})` : ""}:**\n\n${res.reply}\n\n📖 **Цитат:** ${res.proposal?.title}${dalilFullText}\n💎 **Обяснение:** ${expExpl}${expActText}\n🎨 **Атмосфера:** ${res.proposal?.themeBg}${scheduleNote}${auditText}\n\n📌 Натиснете **\"✅ Съгласи се / Одобри\"** за да стартираме видеото, използвайте бутоните за **AI подобрение / редакция**, или **\"❌ Откажи / Предложи друг\"** за алтернатива!`,
+              proposal: res.proposal || undefined,
+            });
+          }
+
+          let curHist: Array<any> = [];
+          try {
+            curHist = JSON.parse(await fs.readFile(file, "utf-8"));
+          } catch {}
+
+          const idx = curHist.findIndex((m) => m.planId === nextTask.id);
+          if (idx !== -1 && generatedMsgs.length > 0) {
+            curHist.splice(idx, 1, ...generatedMsgs);
+          } else {
+            curHist.push(...generatedMsgs);
+          }
+          await fs.writeFile(file, JSON.stringify(curHist, null, 2), "utf-8");
+
+          await updateTask(nextTask.id, {
+            status: "completed",
+            progress: 100,
+            message: `Готово! Подготвени са ${generatedMsgs.length} предложения за видео с обяснение.`,
+            result: { count: generatedMsgs.length },
+          });
+        } catch (err: unknown) {
+          console.error(`[task-engine] Explained proposal generation error:`, err);
+          let curHist: Array<any> = [];
+          try {
+            curHist = JSON.parse(await fs.readFile(file, "utf-8"));
+          } catch {}
+          const idx = curHist.findIndex((m) => m.planId === nextTask.id);
+          if (idx !== -1) {
+            curHist[idx] = {
+              role: "assistant",
+              text: `❌ Грешка при генериране на видео с обяснение: ${err instanceof Error ? err.message : "Неуспешна връзка с AI"}. Моля, опитайте отново.`,
+            };
+            await fs.writeFile(file, JSON.stringify(curHist, null, 2), "utf-8");
+          }
+          await updateTask(nextTask.id, {
+            status: "failed",
+            progress: 100,
+            error: err instanceof Error ? err.message : "Грешка при генериране",
+          });
+        }
       } else if (nextTask.type === "batch_generation") {
         try {
           const proposals = nextTask.payload.proposals || [];
@@ -3240,7 +3448,7 @@ export const checkActiveBackgroundTasks = createServerFn({ method: "POST" }).han
   }
   const fs = (await import("fs")).promises;
   const file = await getHistoryFilePath();
-  let history: unknown[] = [];
+  let history: any[] = [];
   try {
     history = sanitizeHistoryMessages(JSON.parse(await fs.readFile(file, "utf-8")));
   } catch {
@@ -3297,6 +3505,52 @@ export const startBackgroundPlanGeneration = createServerFn({ method: "POST" })
     triggerBackgroundTaskWorker();
 
     return { success: true, planId: task.id };
+  });
+
+export const startBackgroundExplainedProposal = createServerFn({ method: "POST" })
+  .validator(
+    (input: {
+      count?: number;
+      topic?: string;
+      sourcePreference?: "auto" | "mixed" | "quran" | "hadith";
+      scheduleNote?: string;
+      visualMode?: "meshy_blender_3d" | "tanzil_vector" | "pexels_broll";
+    }) => input,
+  )
+  .handler(async ({ data }) => {
+    const fs = (await import("fs")).promises;
+    const file = await getHistoryFilePath();
+    let history: Array<any> = [];
+    try {
+      history = JSON.parse(await fs.readFile(file, "utf-8"));
+    } catch {}
+
+    const count = Math.max(1, Math.min(10, Number(data.count) || 1));
+    const task = await createTask(
+      "explained_proposal_generation",
+      count === 1 ? "Видео с обяснение (AI)" : `${count} видеа с обяснение (AI)`,
+      "Стартиране във фонов режим на сървъра...",
+      {
+        count,
+        topic: data.topic,
+        sourcePreference: data.sourcePreference || "mixed",
+        scheduleNote: data.scheduleNote || "",
+        visualMode: data.visualMode || "meshy_blender_3d",
+      },
+    );
+
+    const planningMsg = {
+      role: "assistant",
+      text: `⏳ **AI подготвя ${count === 1 ? "Ислямско видео с обяснение" : `${count} Ислямски видеа с обяснение`} във фонов режим на сървъра...**\n\n📱 Можете спокойно да излезете от Safari или да заключите телефона — сървърът продължава да работи и готовото предложение ще Ви чака тук веднага щом се върнете!`,
+      isPlanning: true,
+      planId: task.id,
+    };
+
+    history.push(planningMsg);
+    await fs.writeFile(file, JSON.stringify(history, null, 2), "utf-8");
+    triggerBackgroundTaskWorker();
+
+    return { success: true, taskId: task.id };
   });
 
 export const startBackgroundBatchGeneration = createServerFn({ method: "POST" })

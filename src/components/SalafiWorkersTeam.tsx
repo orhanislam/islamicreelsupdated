@@ -17,6 +17,7 @@ import {
 } from "@/lib/autopilot.functions";
 import { getNextBulgarianRun, getBulgarianTime } from "@/lib/bulgarian-time";
 import { LOCAL_HALAL_VIDEO_POOL } from "@/lib/backgrounds.functions";
+import { PreRenderInspectorModal } from "@/components/PreRenderInspectorModal";
 import { copyToClipboardFallback } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,12 +60,12 @@ interface SalafiWorkersTeamProps {
 }
 
 const PRESET_TOPICS = [
-  { label: "🌿 Чист Таухид и покой на сърцето", topic: "Чистият Таухид, покой на сърцето и надежда в Аллах" },
-  { label: "📖 Сура Ал-Ихляс (112:1-4)", topic: "Сура Ал-Ихляс (112:1-4) - Величието на Единствения Творец" },
-  { label: "📜 Хадисът за намеренията (Навауи #1)", topic: "Хадис № 1 на Навауи - Делата се ценят според намеренията" },
-  { label: "🛡️ Изпитания и Сабр (Бухари #5645)", topic: "Сахих ал-Бухари #5645 - Скритата милост в изпитанията и търпението" },
-  { label: "💧 Истигфар и покаяние (Тауба)", topic: "Силата на истигфара, покаянието и отварянето на вратите на милостта" },
-  { label: "🌾 Ризк, препитание и благодарност", topic: "Ризк, препитание и упование (Тауаккул) в Аллах Всевишният" },
+  { label: "💎 Защо сърцето губи покой (Мухасаба)", topic: "Защо сърцето усеща тежест дори когато външно всичко е наред и лекът чрез споменаване на Аллах" },
+  { label: "🛡️ Анти-Ширк: Суеверия, уроки и защита по Сунната", topic: "Чист Таухид срещу суеверията и амулетите: истинската защита от завист и уроки чрез Корана и Сунната" },
+  { label: "⏳ Скритата милост при забавена дуа", topic: "Божествената мъдрост когато отговорът на искрената дуа се забавя и скритата закрила на Твореца" },
+  { label: "🕌 Благословена Петъчна Сунна (Ал-Джуму'а)", topic: "Автентичната Сунна в петък: Сура Ал-Кахф, салават за Пророка ﷺ и часът, в който дуата се приема" },
+  { label: "🤍 Тайната дуа в последната третина на нощта", topic: "Когато всички спят: слизането на Господаря до най-близкото небе и силата на дуата и истигфара през нощта" },
+  { label: "🌿 Гарантиран Ризк и изход от теснота (65:2-3)", topic: "Богобоязливост (Таква), упование (Тауаккул) и обещаният изход и препитание от неочаквано място" },
 ];
 
 export function SalafiWorkersTeam({ onStartRender, className = "" }: SalafiWorkersTeamProps) {
@@ -74,6 +75,7 @@ export function SalafiWorkersTeam({ onStartRender, className = "" }: SalafiWorke
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [activeStep, setActiveStep] = useState<number>(0); // 0: Idle, 1: Manager, 2: Copywriter, 3: Hodja, 4: Video, 5: SEO, 6: Final Release
   const [pipelineResult, setPipelineResult] = useState<MultiWorkerCollaborationResult | null>(null);
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(false);
 
   // Skill interactive testing states
   const [testingSkillId, setTestingSkillId] = useState<string | null>(null);
@@ -231,13 +233,19 @@ export function SalafiWorkersTeam({ onStartRender, className = "" }: SalafiWorke
   // Copy full package
   const handleCopyFullPackage = () => {
     if (!pipelineResult) return;
+    const retentionLine = pipelineResult.viralMetrics
+      ? `\n📊 Retention Score: ${pipelineResult.viralMetrics.retentionScore}/100 (${pipelineResult.viralMetrics.archetypeBadge} • Цел: ${pipelineResult.viralMetrics.targetMetric})`
+      : "";
+    const pinnedBlock = pipelineResult.seoWorker.pinnedComment
+      ? `\n\n💬 ПЪРВИ ЗАКАЧЕН КОМЕНТАР (PINNED COMMENT ЗА +40% REWATCH LOOP):\n${pipelineResult.seoWorker.pinnedComment}`
+      : "";
     const pkg = `🎬 ВИРАЛЕН ИСЛЯМСКИ ПАКЕТ [Nur Studio]
 ────────────────────────────────────────
 🕌 ДИРЕКТИВА НА УПРАВИТЕЛЯ (Шейх Салафи AI):
 ${pipelineResult.managerDirective}
 
 📌 Заглавие: ${pipelineResult.seoWorker.seoTitle}
-🛡️ Салафи Одит: ${pipelineResult.hodja.salafiStamp} (Сертификат № ${pipelineResult.hodja.certificateNumber})
+🛡️ Салафи Одит: ${pipelineResult.hodja.salafiStamp} (Сертификат № ${pipelineResult.hodja.certificateNumber})${retentionLine}
 ⏳ Препоръчителен час за качване: ${pipelineResult.seoWorker.recommendedPostTime}
 
 📜 4-СТЕПЕНЕН СЦЕНАРИЙ:
@@ -250,10 +258,10 @@ ${pipelineResult.managerDirective}
 📱 TIKTOK ОПИСАНИЕ И ХАШТАГОВЕ:
 ${pipelineResult.seoWorker.caption}
 
-${pipelineResult.seoWorker.hashtags.join(" ")}
+${pipelineResult.seoWorker.hashtags.join(" ")}${pinnedBlock}
 ────────────────────────────────────────`;
     copyToClipboardFallback(pkg);
-    toast.success("Целият пакет от екипа и Управителя е копиран в клипборда! 📋");
+    toast.success("Целият пакет (вкл. Закачен Коментар) е копиран в клипборда! 📋");
   };
 
   // Helper to render skills matrix for any worker
@@ -280,11 +288,12 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}
             const isTesting = testingSkillId === skill.id;
             const testResult = skillTestResults[skill.id];
 
-            const levelBadge = {
+            const levelBadgeMap: Record<string, string> = {
               "Майстор": "bg-amber-500/20 text-amber-300 border-amber-500/40",
               "Експерт": "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
               "Автономно": "bg-indigo-500/20 text-indigo-300 border-indigo-500/40",
-            }[skill.level] || "bg-primary/20 text-primary border-primary/40";
+            };
+            const levelBadge = levelBadgeMap[String(skill.level)] || "bg-primary/20 text-primary border-primary/40";
 
             return (
               <div
@@ -403,6 +412,8 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}
   const hodjaWorker = SALAFI_WORKERS_ROSTER.find((w) => w.id === "hodja");
   const videoEditorWorker = SALAFI_WORKERS_ROSTER.find((w) => w.id === "video_editor");
   const seoWorker = SALAFI_WORKERS_ROSTER.find((w) => w.id === "seo_worker");
+  const motionDirectorWorker = SALAFI_WORKERS_ROSTER.find((w) => w.id === "motion_director");
+  const growthAnalystWorker = SALAFI_WORKERS_ROSTER.find((w) => w.id === "growth_analyst");
 
   return (
     <div className={`space-y-6 ${className}`}>
@@ -578,6 +589,32 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}
         >
           <span>📈</span>
           <span>Бюро на SEO Специалиста (5 Умения)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("motion_director")}
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+            activeTab === "motion_director"
+              ? "bg-violet-600 text-white shadow-md shadow-violet-600/20"
+              : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+          }`}
+        >
+          <span>✨</span>
+          <span>Motion Арт-Директор (5 Умения)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("growth_analyst")}
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+            activeTab === "growth_analyst"
+              ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
+              : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+          }`}
+        >
+          <span>📊</span>
+          <span>TikTok Аналитик (5 Умения)</span>
         </button>
       </div>
 
@@ -1001,6 +1038,13 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}
                       <span>Копирай Пакета</span>
                     </Button>
                     <Button
+                      variant="outline"
+                      onClick={() => setInspectorOpen(true)}
+                      className="rounded-xl text-xs font-bold gap-1.5 border-amber-500/50 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 cursor-pointer"
+                    >
+                      <span>🎛️ Инспектор (9:16)</span>
+                    </Button>
+                    <Button
                       onClick={() => {
                         if (onStartRender) {
                           onStartRender(pipelineResult.finalProposal);
@@ -1040,9 +1084,11 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}
                     <span className="text-[10px] text-muted-foreground uppercase font-mono block">Аудио Филтър</span>
                     <span className="text-emerald-300 font-bold">0 Музика (-an)</span>
                   </div>
-                  <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-2">
-                    <span className="text-[10px] text-muted-foreground uppercase font-mono block">TikTok Safe Zone</span>
-                    <span className="text-emerald-300 font-bold">760px Централен</span>
+                  <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-2">
+                    <span className="text-[10px] text-muted-foreground uppercase font-mono block">Retention Score</span>
+                    <span className="text-amber-300 font-bold">
+                      {pipelineResult.viralMetrics ? `${pipelineResult.viralMetrics.retentionScore}/100 • ${pipelineResult.viralMetrics.archetypeBadge}` : "760px Safe Zone"}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1239,6 +1285,29 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}
                       </span>
                       <span className="font-bold text-amber-200">{pipelineResult.seoWorker.recommendedPostTime}</span>
                     </div>
+
+                    {pipelineResult.seoWorker.pinnedComment && (
+                      <div className="rounded-lg bg-emerald-950/30 border border-emerald-500/30 p-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] uppercase font-bold text-emerald-300 font-mono">
+                            💬 Първи Закачен Коментар (+Rewatch Loop):
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              copyToClipboardFallback(pipelineResult.seoWorker.pinnedComment || "");
+                              toast.success("Първият закачен коментар е копиран! Закачете го веднага след качване 📌");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-bold text-emerald-200 cursor-pointer transition"
+                          >
+                            <Copy className="size-3" /> Копирай Коментар
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-foreground/90 whitespace-pre-line leading-relaxed">
+                          {pipelineResult.seoWorker.pinnedComment}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </Card>
               </div>
@@ -1435,6 +1504,76 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}
           {renderSkillsMatrix("seo_worker", seoWorker.skills, "amber")}
         </Card>
       )}
+
+      {/* TAB 7: MOTION GRAPHICS ART DIRECTOR DESK */}
+      {activeTab === "motion_director" && motionDirectorWorker && (
+        <Card className="border border-violet-500/40 bg-card p-5 space-y-6 shadow-sm animate-in fade-in duration-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
+            <div className="flex items-center gap-3">
+              <span className="text-4xl p-2 rounded-2xl bg-violet-500/20 border border-violet-500/40">
+                ✨
+              </span>
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-foreground">
+                  Бюро на Motion Graphics Арт-Директора
+                </h3>
+                <p className="text-xs text-muted-foreground max-w-xl">
+                  Режисира 30fps живите Салафи векторни анимации, избира автоматично от 5-те цветови палитри и гарантира нула шубухат ($0/видео).
+                </p>
+              </div>
+            </div>
+            <span className="text-xs px-3 py-1 rounded-full font-bold bg-violet-500/20 text-violet-300 border border-violet-500/40 font-mono">
+              30fps Vector • $0/видео
+            </span>
+          </div>
+
+          {renderSkillsMatrix("motion_director", motionDirectorWorker.skills, "violet")}
+        </Card>
+      )}
+
+      {/* TAB 8: TIKTOK GROWTH ANALYST DESK */}
+      {activeTab === "growth_analyst" && growthAnalystWorker && (
+        <Card className="border border-emerald-500/40 bg-card p-5 space-y-6 shadow-sm animate-in fade-in duration-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
+            <div className="flex items-center gap-3">
+              <span className="text-4xl p-2 rounded-2xl bg-emerald-500/20 border border-emerald-500/40">
+                📊
+              </span>
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-foreground">
+                  Бюро на TikTok Аналитика на Растежа
+                </h3>
+                <p className="text-xs text-muted-foreground max-w-xl">
+                  Синхронизира живите данни от Upload-Post (@orhan.islam), следи баланса Коран/Хадис и подава насоки за по-висок Watch Time.
+                </p>
+              </div>
+            </div>
+            <span className="text-xs px-3 py-1 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono">
+              Upload-Post Analytics
+            </span>
+          </div>
+
+          {renderSkillsMatrix("growth_analyst", growthAnalystWorker.skills, "emerald")}
+        </Card>
+      )}
+
+      <PreRenderInspectorModal
+        open={inspectorOpen}
+        onOpenChange={setInspectorOpen}
+        proposal={pipelineResult?.finalProposal || null}
+        onConfirmRender={(updatedProposal) => {
+          setInspectorOpen(false);
+          if (onStartRender) {
+            onStartRender(updatedProposal);
+          } else {
+            confirmAndGenerateVideo({ data: { proposal: updatedProposal } })
+              .then((res: any) => {
+                toast.success(`Видеото е предадено за рендиране! Job ID: ${res?.jobId || "активно"}`);
+              })
+              .catch((e: any) => toast.error(e?.message || "Грешка при пускане на рендер"));
+          }
+        }}
+      />
     </div>
   );
 }

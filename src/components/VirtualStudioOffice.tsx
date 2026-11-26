@@ -12,6 +12,7 @@ import {
 import { confirmAndGenerateVideo, auditCustomText100Percent } from "@/lib/assistant.functions";
 import { LOCAL_HALAL_VIDEO_POOL } from "@/lib/backgrounds.functions";
 import { copyToClipboardFallback } from "@/lib/utils";
+import { PreRenderInspectorModal } from "@/components/PreRenderInspectorModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -61,6 +62,7 @@ export function VirtualStudioOffice({ onStartRender, className = "" }: VirtualSt
   const [isProducing, setIsProducing] = useState<boolean>(false);
   const [activeStep, setActiveStep] = useState<number>(0); // 0: Idle, 1: Director briefing, 2: Copywriter, 3: Hodja, 4: Video Editor, 5: SEO Worker, 6: Complete
   const [pipelineResult, setPipelineResult] = useState<MultiWorkerCollaborationResult | null>(null);
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(false);
 
   // Skill interactive testing states in workstation view
   const [testingSkillId, setTestingSkillId] = useState<string | null>(null);
@@ -118,13 +120,19 @@ export function VirtualStudioOffice({ onStartRender, className = "" }: VirtualSt
 
   const handleCopyPackage = () => {
     if (!pipelineResult) return;
+    const retentionLine = pipelineResult.viralMetrics
+      ? `\n📊 Retention Score: ${pipelineResult.viralMetrics.retentionScore}/100 (${pipelineResult.viralMetrics.archetypeBadge})`
+      : "";
+    const pinnedBlock = pipelineResult.seoWorker.pinnedComment
+      ? `\n\n💬 ПЪРВИ ЗАКАЧЕН КОМЕНТАР:\n${pipelineResult.seoWorker.pinnedComment}`
+      : "";
     const pkg = `🎬 Nur Studio [Виртуално AI Студио]
 ────────────────────────────────────────
 🕌 ДИРЕКТИВА НА ДИРЕКТОРА:
 ${pipelineResult.managerDirective}
 
 📌 Заглавие: ${pipelineResult.seoWorker.seoTitle}
-🛡️ Одит на Салафи Ходжата: ${pipelineResult.hodja.salafiStamp} (Сертификат № ${pipelineResult.hodja.certificateNumber})
+🛡️ Одит на Салафи Ходжата: ${pipelineResult.hodja.salafiStamp} (Сертификат № ${pipelineResult.hodja.certificateNumber})${retentionLine}
 ⏳ Препоръчителен час: ${pipelineResult.seoWorker.recommendedPostTime}
 
 📜 СЦЕНАРИЙ (Копирайтър):
@@ -135,10 +143,10 @@ ${pipelineResult.managerDirective}
 
 📱 TIKTOK ОПИСАНИЕ И ХАШТАГОВЕ:
 ${pipelineResult.seoWorker.caption}
-${pipelineResult.seoWorker.hashtags.join(" ")}
+${pipelineResult.seoWorker.hashtags.join(" ")}${pinnedBlock}
 ────────────────────────────────────────`;
     copyToClipboardFallback(pkg);
-    toast.success("Целият пакет е копиран в клипборда! 📋");
+    toast.success("Целият пакет (вкл. Закачен Коментар) е копиран в клипборда! 📋");
   };
 
   // Run single skill test from desk
@@ -831,13 +839,32 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              {pipelineResult.seoWorker.pinnedComment && (
+                <Button
+                  onClick={() => {
+                    copyToClipboardFallback(pipelineResult.seoWorker.pinnedComment || "");
+                    toast.success("Първият закачен коментар е копиран! Закачете го веднага под видеото 📌");
+                  }}
+                  variant="outline"
+                  className="rounded-xl text-xs font-bold border-emerald-500/40 text-emerald-300 cursor-pointer"
+                >
+                  <Copy className="size-3.5 mr-1" /> Закачен Коментар
+                </Button>
+              )}
               <Button
                 onClick={handleCopyPackage}
                 variant="outline"
                 className="rounded-xl text-xs font-bold cursor-pointer"
               >
                 <Copy className="size-3.5 mr-1" /> Копирай
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setInspectorOpen(true)}
+                className="rounded-xl text-xs font-bold border-amber-500/50 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 cursor-pointer"
+              >
+                🎛️ Инспектор (9:16)
               </Button>
               <Button
                 onClick={() => {
@@ -918,6 +945,24 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}
           </div>
         </Card>
       )}
+
+      <PreRenderInspectorModal
+        open={inspectorOpen}
+        onOpenChange={setInspectorOpen}
+        proposal={pipelineResult?.finalProposal || null}
+        onConfirmRender={(updatedProposal) => {
+          setInspectorOpen(false);
+          if (onStartRender) {
+            onStartRender(updatedProposal);
+          } else {
+            confirmAndGenerateVideo({ data: { proposal: updatedProposal } })
+              .then((res: any) => {
+                toast.success(`Видеото е предадено за рендиране! Job ID: ${res?.jobId || "активно"}`);
+              })
+              .catch((e: any) => toast.error(e?.message || "Грешка при пускане на рендер"));
+          }
+        }}
+      />
     </div>
   );
 }

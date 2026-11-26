@@ -52,8 +52,16 @@ export default {
 
       const url = new URL(request.url);
       if (url.pathname === "/api/autopilot-bootstrap") {
-        const { initAutopilotScheduler, checkAndTriggerScheduledAutopilotDirect } = await import("./lib/autopilot.functions");
+        const {
+          initAutopilotScheduler,
+          processScheduledJobUploadsDirect,
+          checkAndTriggerScheduledAutopilotDirect,
+        } = await import("./lib/autopilot.functions");
         initAutopilotScheduler();
+        // Fire-and-forget due "Планирай" uploads (guarded by internal mutex) so HTTP heartbeat returns fast
+        processScheduledJobUploadsDirect().catch((e) =>
+          console.error("[autopilot-bootstrap] Scheduled job upload error:", e),
+        );
         const schedRes = await checkAndTriggerScheduledAutopilotDirect().catch(() => null);
         return new Response(JSON.stringify({ ok: true, scheduled: schedRes }), {
           status: 200,

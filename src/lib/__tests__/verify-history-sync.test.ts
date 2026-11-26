@@ -19,6 +19,7 @@ describe("Generation History Sync & Persistence Engine", () => {
       bulgarianText: "Делата се ценят според намеренията.",
       format: "video",
       status: "queued",
+      timestamp: Date.now(),
     });
 
     assert.equal(item.id, testId);

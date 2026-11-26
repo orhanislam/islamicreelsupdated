@@ -4,8 +4,9 @@ import { createTask, updateTask } from "./tasks-engine";
 import { getNextTawheedTopic } from "./tawheed-taxonomy";
 import { readAiMemory } from "./memory.functions";
 import { auditAndRefineProposal } from "./smart-script-auditor";
-import { generateTikTokSEOTitle, formatViralSocialCaption } from "./caption.functions";
+import { generateTikTokSEOTitle, formatViralSocialCaption, generatePinnedFirstComment } from "./caption.functions";
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
+import { getSalafiTimeAwareStrategy, getTodayProgramSchedule } from "./viral-strategy";
 
 export interface AutopilotHistoryEntry {
   id: string;
@@ -24,9 +25,18 @@ export interface AutopilotConfig {
   prepareInAdvanceMinutes?: number; // Pre-render and stage video X minutes before post time (default: 60 min)
   videosPerRun: number; // 1 to 5
   contentMode: "explained_mix" | "quran_only" | "hadith_only";
+  visualMode?: "meshy_blender_3d" | "tanzil_vector" | "motion_graphics" | "open_higgsfield" | "ai_3d_animated" | "pexels_broll";
+  motionPalette?:
+    | "auto"
+    | "emerald_royal"
+    | "midnight_sapphire"
+    | "desert_amber"
+    | "parchment_scholar"
+    | "obsidian_glow";
   autoDownloadOnOpen: boolean;
   webhookUrl: string;
   uploadPostEnabled: boolean;
+  requireApprovalBeforeUpload?: boolean;
   uploadPostApiKey: string;
   uploadPostUser: string;
   uploadPostPlatforms: Array<"tiktok" | "instagram" | "youtube">;
@@ -57,18 +67,19 @@ export {
 };
 
 export const DEFAULT_UPLOAD_POST_API_KEY =
-  (typeof process !== "undefined" && process.env?.UPLOAD_POST_API_KEY) ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6Im5heWRlbnRhc2hrb3ZAZ21haWwuY29tIiwiZXhwIjo0OTQ2NTcwMTE5LCJqdGkiOiJkY2U1Yzg3Yi03NzQ2LTRlOWEtYjg2ZS1lYzdkNjk1MjBjOTcifQ.SQviBwJALtBFxyEG7pL2Aou09bRpE2LqRyySdJ7gVlE";
+  (typeof process !== "undefined" && process.env?.UPLOAD_POST_API_KEY) || "";
 
 export const DEFAULT_UPLOAD_POST_USER =
   (typeof process !== "undefined" && process.env?.UPLOAD_POST_USER) || "default";
 
 export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   enabled: true,
-  scheduleTimes: ["09:00", "18:00"],
+  scheduleTimes: ["14:00", "20:15"],
   prepareInAdvanceMinutes: 60,
-  videosPerRun: 2,
+  videosPerRun: 1,
   contentMode: "explained_mix",
+  visualMode: "meshy_blender_3d",
+  motionPalette: "auto",
   autoDownloadOnOpen: true,
   webhookUrl: "",
   uploadPostEnabled: true,
@@ -77,19 +88,39 @@ export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   uploadPostPlatforms: ["tiktok"],
   tiktokPostMode: "SELF_ONLY",
   lastRunStatus: "idle",
-  lastRunMessage: "Готов за автоматично генериране и публикуване в TikTok (@orhan.islam).",
+  lastRunMessage: "Готов за автоматично генериране по 7-Дневната Професионална Програма (14:00 и 20:15 ч.).",
   totalAutopilotVideos: 0,
   historyLog: [],
 };
 
-let configWriteLock: Promise<any> = Promise.resolve();
+const GLOBAL_AUTOPILOT_RUNTIME_KEY = "__ISLAMIC_REELS_AUTOPILOT_RUNTIME_V2__";
+type AutopilotRuntimeSingleton = {
+  configWriteLock: Promise<any>;
+  activePublishingJobIds: Set<string>;
+  isProcessingScheduledUploads: boolean;
+  isAutopilotCycleRunning: boolean;
+};
+
+function getAutopilotRuntime(): AutopilotRuntimeSingleton {
+  const g = globalThis as any;
+  if (!g[GLOBAL_AUTOPILOT_RUNTIME_KEY]) {
+    g[GLOBAL_AUTOPILOT_RUNTIME_KEY] = {
+      configWriteLock: Promise.resolve(),
+      activePublishingJobIds: new Set<string>(),
+      isProcessingScheduledUploads: false,
+      isAutopilotCycleRunning: false,
+    } as AutopilotRuntimeSingleton;
+  }
+  return g[GLOBAL_AUTOPILOT_RUNTIME_KEY] as AutopilotRuntimeSingleton;
+}
 
 function withConfigLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = configWriteLock.then(
+  const rt = getAutopilotRuntime();
+  const next = rt.configWriteLock.then(
     () => fn(),
     () => fn(),
   );
-  configWriteLock = next.catch(() => {});
+  rt.configWriteLock = next.catch(() => {});
   return next;
 }
 
@@ -124,6 +155,24 @@ function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined): Auto
         : DEFAULT_AUTOPILOT_CONFIG.prepareInAdvanceMinutes,
     videosPerRun,
     contentMode,
+    visualMode:
+      raw.visualMode === "pexels_broll" ||
+      raw.visualMode === "ai_3d_animated" ||
+      raw.visualMode === "motion_graphics" ||
+      raw.visualMode === "tanzil_vector" ||
+      raw.visualMode === "meshy_blender_3d" ||
+      raw.visualMode === "open_higgsfield"
+        ? raw.visualMode
+        : "meshy_blender_3d",
+    motionPalette:
+      raw.motionPalette === "emerald_royal" ||
+      raw.motionPalette === "midnight_sapphire" ||
+      raw.motionPalette === "desert_amber" ||
+      raw.motionPalette === "parchment_scholar" ||
+      raw.motionPalette === "obsidian_glow" ||
+      raw.motionPalette === "auto"
+        ? raw.motionPalette
+        : "auto",
     autoDownloadOnOpen:
       typeof raw.autoDownloadOnOpen === "boolean"
         ? raw.autoDownloadOnOpen
@@ -133,6 +182,10 @@ function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined): Auto
       typeof raw.uploadPostEnabled === "boolean"
         ? raw.uploadPostEnabled
         : DEFAULT_AUTOPILOT_CONFIG.uploadPostEnabled,
+    requireApprovalBeforeUpload:
+      typeof raw.requireApprovalBeforeUpload === "boolean"
+        ? raw.requireApprovalBeforeUpload
+        : false,
     uploadPostApiKey:
       typeof raw.uploadPostApiKey === "string" && raw.uploadPostApiKey.trim().length > 0
         ? raw.uploadPostApiKey.trim()
@@ -193,7 +246,7 @@ export async function writeAutopilotConfigDirect(
   return withConfigLock(async () => {
     const fs = (await import("fs")).promises;
     const filePath = await getAutopilotConfigFilePath();
-    let current = { ...DEFAULT_AUTOPILOT_CONFIG, historyLog: [] };
+    let current: AutopilotConfig = { ...DEFAULT_AUTOPILOT_CONFIG, historyLog: [] };
     try {
       const txt = await fs.readFile(filePath, "utf-8");
       current = normalizeConfig(JSON.parse(txt));
@@ -692,7 +745,141 @@ export async function stageVideoViaUploadPostDirect(params: {
   return null;
 }
 
-const activePublishingJobIds = new Set<string>();
+const activePublishingJobIds: Set<string> = getAutopilotRuntime().activePublishingJobIds;
+
+export function isTikTokDirectUploadBusy(): boolean {
+  return activePublishingJobIds.size > 0;
+}
+
+async function writeJobsJsonAtomically(jobsFile: string, jobs: any[]): Promise<void> {
+  const fs = (await import("fs")).promises;
+  const tmpFile = `${jobsFile}.tmp.${Date.now()}.${Math.random().toString(36).slice(2)}`;
+  let renamed = false;
+  try {
+    await fs.writeFile(tmpFile, JSON.stringify(jobs, null, 2), "utf-8");
+    await fs.rename(tmpFile, jobsFile);
+    renamed = true;
+  } finally {
+    if (!renamed) {
+      await fs.unlink(tmpFile).catch(() => {});
+    }
+  }
+}
+
+/**
+ * Calls local Python FastAPI `/api/upload-tiktok` via `node:http` with an explicit 450s socket timeout
+ * so Node 20 `undici` default 300s `headersTimeout` never cuts off large 1080p uploads.
+ */
+async function postToTikTokUploaderApi(payload: Record<string, any>): Promise<{ status: number; json: any }> {
+  const urlObj = new URL(`${TIKTOK_UPLOADER_API_URL}/api/upload-tiktok`);
+  const isHttps = urlObj.protocol === "https:";
+  const httpMod = isHttps ? await import("node:https") : await import("node:http");
+  const bodyStr = JSON.stringify(payload);
+  const BufferMod = (await import("node:buffer")).Buffer;
+
+  return await new Promise((resolve, reject) => {
+    const req = httpMod.request(
+      {
+        hostname: urlObj.hostname,
+        port: urlObj.port || (isHttps ? 443 : 80),
+        path: urlObj.pathname + urlObj.search,
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": BufferMod.byteLength(bodyStr, "utf-8"),
+        },
+        timeout: 450_000,
+      },
+      (res) => {
+        const chunks: any[] = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => {
+          const raw = BufferMod.concat(chunks).toString("utf-8");
+          let parsed: any = null;
+          try {
+            parsed = JSON.parse(raw);
+          } catch {
+            parsed = { ok: false, error: raw.slice(0, 300) || "Невалиден отговор от Python TikTok Uploader услугата" };
+          }
+          resolve({ status: res.statusCode || 200, json: parsed });
+        });
+      },
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error("Качването в TikTok превиши лимита от 7.5 минути (timeout)."));
+    });
+    req.on("error", (err) => reject(err));
+    req.write(bodyStr);
+    req.end();
+  });
+}
+
+/**
+ * Resolves a guaranteed 1080x1920 viral cover JPEG for any video before uploading to TikTok:
+ * 1. Explicit cover file on disk (`explicitCoverPath`)
+ * 2. Cached job thumbnail on disk (`${jobsDir}/${jobId}_thumbnail.jpg`)
+ * 3. Saved `thumbnailDataUrl` inside `jobs.json` (never lost to disk cleanup!)
+ * 4. Fresh on-the-spot viral thumbnail via `ensureJobThumbnailOnDisk`
+ */
+async function resolveJobCoverForTikTokUpload(params: {
+  jobId?: string;
+  mp4FilePath?: string;
+  title?: string;
+  caption?: string;
+  explicitCoverPath?: string;
+}): Promise<{ coverPath?: string; coverDataUrl?: string }> {
+  try {
+    const fs = (await import("fs")).promises;
+    const path = await import("path");
+
+    if (params.explicitCoverPath) {
+      const st = await fs.stat(params.explicitCoverPath).catch(() => null);
+      if (st && st.size > 2000) {
+        return { coverPath: params.explicitCoverPath };
+      }
+    }
+
+    const dir = await getJobsDir();
+    if (params.jobId) {
+      const cachedThumb = path.join(dir, `${params.jobId}_thumbnail.jpg`);
+      const st = await fs.stat(cachedThumb).catch(() => null);
+      if (st && st.size > 2000) {
+        return { coverPath: cachedThumb };
+      }
+
+      try {
+        const jobsFile = path.join(dir, "jobs.json");
+        const jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
+        const existing = Array.isArray(jobs) ? jobs.find((j: any) => j && j.id === params.jobId) : null;
+        if (
+          existing?.thumbnailDataUrl &&
+          typeof existing.thumbnailDataUrl === "string" &&
+          existing.thumbnailDataUrl.startsWith("data:image/")
+        ) {
+          return { coverDataUrl: existing.thumbnailDataUrl };
+        }
+      } catch {}
+
+      try {
+        const { ensureJobThumbnailOnDisk } = await import("./thumbnail.functions");
+        const generated = await ensureJobThumbnailOnDisk({
+          jobId: params.jobId,
+          title: params.title || "Ислямска мъдрост",
+          caption: params.caption,
+          mp4FilePath: params.mp4FilePath,
+        });
+        if (generated?.filePath) {
+          return { coverPath: generated.filePath, coverDataUrl: generated.dataUrl };
+        }
+      } catch (genErr) {
+        console.warn("[tiktok-direct] On-the-spot cover generation warning:", genErr);
+      }
+    }
+  } catch (err) {
+    console.warn("[tiktok-direct] Cover resolution warning:", err);
+  }
+  return {};
+}
 
 /**
  * Direct Upload-Post.com API Integration (https://app.upload-post.com)
@@ -741,224 +928,190 @@ export async function publishVideoViaUploadPostDirect(params: {
       const existing = Array.isArray(jobs) ? jobs.find((j: any) => j.id === params.jobId) : null;
       if (existing && (existing.tiktokPublished || existing.tiktokPublishRequestId)) {
         console.log(
-          `[upload-post] Video ${params.jobId} is ALREADY published to TikTok (requestId: ${existing.tiktokPublishRequestId}). Blocking duplicate upload.`,
+          `[tiktok-direct] Video ${params.jobId} is ALREADY published to TikTok. Blocking duplicate upload.`,
         );
         return {
           published: true,
           alreadyPublished: true,
-          status: 200,
           requestId: existing.tiktokPublishRequestId,
-          coverStaged: Boolean(existing.stagedCoverUrl),
-          coverMediaUrl: existing.stagedCoverUrl,
-          error: undefined,
         };
       }
-    } catch (e) {
-      // Non-fatal check error
-    }
+    } catch {}
   }
 
-  if (params.jobId) {
-    activePublishingJobIds.add(params.jobId);
-  }
-
+  // 3. Primary Direct Python Playwright Uploader (`wkaisertexas/tiktok-uploader` via FastAPI `/api/upload-tiktok`)
+  //    + Automatic Official Upload-Post API Fallback (zero-CPU Cloudflare R2 + TikTok Direct Post API)
+  if (params.jobId) activePublishingJobIds.add(params.jobId);
   try {
-    const cfg = await readAutopilotConfigDirect();
-    const rawKey = (
-      params.apiKey !== undefined ? params.apiKey : cfg.uploadPostApiKey || DEFAULT_UPLOAD_POST_API_KEY
-    )
-      .trim()
-      .replace(/^ApiKey\s+/i, "");
-    const userHandle = (
-      params.user !== undefined ? params.user : cfg.uploadPostUser || DEFAULT_UPLOAD_POST_USER
-    ).trim();
-    const platforms =
-      params.platforms && params.platforms.length > 0
-        ? params.platforms
-        : cfg.uploadPostPlatforms?.length > 0
-        ? cfg.uploadPostPlatforms
-        : (["tiktok"] as Array<"tiktok" | "instagram" | "youtube">);
-
-    if (!rawKey) {
-      return { published: false, error: "Липсва Upload-Post API Key." };
-    }
-    if (!userHandle) {
-      return { published: false, error: "Липсва Upload-Post профил (user)." };
-    }
-
-    // 1. Generate or load server viral thumbnail for this job
-    let coverPath = params.coverImagePath;
-    let coverBuf: Buffer | null = null;
-    let stagedCoverUrl: string | null = null;
-
-    try {
-      const { ensureJobThumbnailOnDisk } = await import("./thumbnail.functions");
-      const thumbInfo = await ensureJobThumbnailOnDisk({
-        jobId: params.jobId,
-        title: params.title,
-        caption: params.caption,
-        mp4FilePath: params.mp4FilePath,
-        jobData: (params as any).jobData,
-      });
-      coverPath = thumbInfo.filePath;
-      coverBuf = thumbInfo.buffer;
-    } catch (tErr) {
-      console.warn("[upload-post] Thumbnail retrieval non-fatal warning:", tErr);
-    }
-
-    // 2. Embed cover art into MP4 file & ensure 1080p High@L4.1 master profile
-    await ensureHighProfileMasterForUploadPost(params.mp4FilePath, coverPath);
-
-    // 3. Stage cover image on Upload-Post Cloudflare R2 infrastructure
-    if (coverBuf && rawKey) {
-      stagedCoverUrl = await stageCoverImageViaUploadPostDirect({
-        coverBuffer: coverBuf,
-        apiKey: rawKey,
-      });
-    }
-
-    const fs = (await import("fs")).promises;
-    const fileBuf = await fs.readFile(params.mp4FilePath);
-    const captionText = (params.caption || params.title || "Ислямска мъдрост").slice(0, 2200);
-
-    // 4. Stage MP4 master video on Upload-Post Cloudflare R2 for zero-bloat direct edge ingest
-    let stagedVideoUrl: string | null = null;
-    if (rawKey && fileBuf.length > 0) {
-      stagedVideoUrl = await stageVideoViaUploadPostDirect({
-        videoBuffer: fileBuf,
-        apiKey: rawKey,
-        filename: `${params.jobId || "islamic_reel"}.mp4`,
-      });
-    }
-
-    const form = new FormData();
-    form.append("user", userHandle);
-    form.append("title", captionText);
-    form.append("caption", captionText);
-    form.append("tiktok_title", captionText);
-    for (const p of platforms) {
-      form.append("platform[]", p);
-    }
-    const postMode = cfg.tiktokPostMode || "SELF_ONLY";
-    if (platforms.includes("tiktok")) {
-      if (postMode === "MEDIA_UPLOAD") {
-        form.append("post_mode", "MEDIA_UPLOAD");
-        form.append("tiktokPostMode", "MEDIA_UPLOAD");
-        form.append("tiktokUploadToDraft", "true");
-        form.append("upload_to_draft", "true");
-        form.append("cover_timestamp", "0");
-        form.append("video_cover_timestamp_ms", "0");
-      } else if (postMode === "SELF_ONLY") {
-        // "Лична Чернова" - direct post to TikTok with privacy level SELF_ONLY ("Само за мен").
-        // This ensures TikTok retains 100% of the SEO title, full viral caption, hashtags, and custom cover,
-        // while remaining 100% private and visible only to the creator (just like a draft).
-        form.append("post_mode", "DIRECT_POST");
-        form.append("tiktokPostMode", "DIRECT_POST");
-        form.append("privacy_level", "SELF_ONLY");
-        form.append("tiktok_privacy_level", "SELF_ONLY");
-        form.append("disable_duet", "false");
-        form.append("disable_comment", "false");
-        form.append("disable_stitch", "false");
-        form.append("cover_timestamp", "0");
-        form.append("video_cover_timestamp_ms", "0");
-      } else {
-        form.append("privacy_level", "PUBLIC_TO_EVERYONE");
-        form.append("tiktok_privacy_level", "PUBLIC_TO_EVERYONE");
-        form.append("post_mode", "DIRECT_POST");
-        form.append("tiktokPostMode", "DIRECT_POST");
-        form.append("disable_duet", "false");
-        form.append("disable_comment", "false");
-        form.append("disable_stitch", "false");
-        form.append("cover_timestamp", "0");
-        form.append("video_cover_timestamp_ms", "0");
-      }
-    }
-
-    if (params.scheduledDate) {
-      const schedDateObj = new Date(params.scheduledDate);
-      // Anti-Stampede Guard: If scheduled on exact :00 or :30 minutes for DIRECT_POST / SELF_ONLY,
-      // shift by +13 minutes so TikTok's v26300gc API cluster promotes the video to 1080p HEVC (adapt_lowest_1080_1)
-      // instead of dropping it during the global top-of-hour scheduler burst!
-      if (
-        postMode !== "MEDIA_UPLOAD" &&
-        !isNaN(schedDateObj.getTime()) &&
-        (schedDateObj.getUTCMinutes() === 0 || schedDateObj.getUTCMinutes() === 30)
-      ) {
-        schedDateObj.setUTCMinutes(schedDateObj.getUTCMinutes() + 13);
-      }
-      // Only attach scheduled_date if it is strictly >5 minutes in the future after FFmpeg render completes;
-      // otherwise omit scheduled_date so Upload-Post publishes immediately instead of rejecting with "Scheduled date must be in the future."
-      if (!isNaN(schedDateObj.getTime()) && schedDateObj.getTime() > Date.now() + 5 * 60 * 1000) {
-        const scheduledIso = schedDateObj.toISOString();
-        form.append("scheduled_date", scheduledIso);
-        form.append("timezone", params.timezone || "Europe/Sofia");
-      } else {
-        console.log(
-          `[upload-post] Scheduled slot (${params.scheduledDate}) has already arrived during render; publishing immediately.`,
-        );
-      }
-    }
-
-    if (stagedCoverUrl) {
-      form.append("cover_image_url", stagedCoverUrl);
-      form.append("tiktok_cover_image_url", stagedCoverUrl);
-      form.append("tiktokCoverImageUrl", stagedCoverUrl);
-      form.append("instagram_cover_url", stagedCoverUrl);
-      form.append("youtube_thumbnail_url", stagedCoverUrl);
-    } else if (coverBuf) {
-      const coverBlob = new Blob([new Uint8Array(coverBuf)], { type: "image/jpeg" });
-      form.append("cover", coverBlob, `${params.jobId || "islamic_reel"}_cover.jpg`);
-      form.append("cover_image", coverBlob, `${params.jobId || "islamic_reel"}_cover.jpg`);
-      form.append("thumbnail", coverBlob, `${params.jobId || "islamic_reel"}_cover.jpg`);
-      form.append("tiktok_cover", coverBlob, `${params.jobId || "islamic_reel"}_cover.jpg`);
-      form.append("tiktokCover", coverBlob, `${params.jobId || "islamic_reel"}_cover.jpg`);
-    }
-
-    if (stagedVideoUrl) {
-      form.append("video", stagedVideoUrl);
-    } else {
-      const blob = new Blob([new Uint8Array(fileBuf)], { type: "video/mp4" });
-      form.append("video", blob, `${params.jobId || "islamic_reel"}.mp4`);
-    }
-
-    const res = await fetch("https://api.upload-post.com/api/upload", {
-      method: "POST",
-      headers: {
-        Authorization: `Apikey ${rawKey}`,
-      },
-      body: form,
+    const cover = await resolveJobCoverForTikTokUpload({
+      jobId: params.jobId,
+      mp4FilePath: params.mp4FilePath,
+      title: params.title,
+      caption: params.caption,
+      explicitCoverPath: params.coverImagePath,
     });
 
-    let bodyJson: any = null;
+    let primaryError = "";
+    let primaryStatus = 0;
     try {
-      bodyJson = await res.json();
-    } catch {
-      // Ignore non-JSON body
+      console.log(
+        `[tiktok-direct] Uploading ${params.mp4FilePath} directly via Python FastAPI /api/upload-tiktok (cover=${cover.coverPath ? "file" : cover.coverDataUrl ? "dataUrl" : "none"})...`,
+      );
+      const { status: directStatus, json: directJson } = await postToTikTokUploaderApi({
+        video_path: params.mp4FilePath,
+        cover_path: cover.coverPath,
+        cover_data_url: cover.coverPath ? undefined : cover.coverDataUrl,
+        description: params.caption || formatViralSocialCaption(params.title || "Ислямска мъдрост"),
+        headless: true,
+      });
+      primaryStatus = directStatus;
+      if (directJson?.ok) {
+        return {
+          published: true,
+          status: 200,
+          requestId: `direct_py_${Date.now()}`,
+          coverStaged: Boolean(directJson?.coverApplied),
+        };
+      }
+      primaryError = String(directJson?.error || "Грешка при директно качване в TikTok");
+    } catch (pyErr: any) {
+      primaryError = `Python TikTok Uploader недостъпен: ${pyErr?.message || pyErr}`;
     }
 
-    if (!res.ok || (bodyJson && bodyJson.success === false)) {
-      const errDetail = bodyJson?.message || bodyJson?.error || `HTTP ${res.status}`;
-      return { published: false, status: res.status, error: String(errDetail) };
+    // 4. Automatic Official Upload-Post API Fallback if Playwright failed due to cookies/CAPTCHA/service offline/timeout
+    //    (NEVER fallback if "Post" was already clicked in Playwright and simply lacked redirect confirmation, to avoid duplicates!)
+    const mightAlreadyBePostedInBrowser = /Бутонът Post беше натиснат/i.test(primaryError);
+    const isDailyCap = /15\/15|daily posting cap/i.test(primaryError);
+    if (!mightAlreadyBePostedInBrowser && !isDailyCap) {
+      try {
+        const cfg = await readAutopilotConfigDirect();
+        const rawKey = (
+          params.apiKey !== undefined ? params.apiKey : cfg.uploadPostApiKey || DEFAULT_UPLOAD_POST_API_KEY
+        )
+          .trim()
+          .replace(/^ApiKey\s+/i, "");
+        const userHandle = (
+          params.user !== undefined ? params.user : cfg.uploadPostUser || DEFAULT_UPLOAD_POST_USER
+        ).trim();
+
+        if (rawKey && userHandle) {
+          console.log(
+            `[upload-post-fallback] Primary browser upload failed (${primaryError}). Falling back to official Upload-Post API for ${params.jobId}...`,
+          );
+          await ensureHighProfileMasterForUploadPost(params.mp4FilePath, cover.coverPath);
+          const fs = (await import("fs")).promises;
+          const BufferMod = (await import("node:buffer")).Buffer;
+          const fileBuf = await fs.readFile(params.mp4FilePath);
+
+          let coverBuf: Buffer | null = null;
+          if (cover.coverPath) {
+            coverBuf = await fs.readFile(cover.coverPath).catch(() => null);
+          } else if (cover.coverDataUrl && cover.coverDataUrl.includes(",")) {
+            coverBuf = BufferMod.from(cover.coverDataUrl.split(",")[1], "base64");
+          }
+
+          const stagedCoverUrl = coverBuf
+            ? await stageCoverImageViaUploadPostDirect({ coverBuffer: coverBuf, apiKey: rawKey })
+            : null;
+          const stagedVideoUrl = await stageVideoViaUploadPostDirect({
+            videoBuffer: fileBuf,
+            apiKey: rawKey,
+            filename: `${params.jobId || "islamic_reel"}.mp4`,
+          });
+
+          const captionText = (params.caption || formatViralSocialCaption(params.title || "Ислямска мъдрост")).slice(0, 2200);
+          const form = new FormData();
+          form.append("user", userHandle);
+          form.append("title", captionText);
+          form.append("tiktok_description", captionText);
+          const platforms =
+            params.platforms && params.platforms.length > 0
+              ? params.platforms
+              : cfg.uploadPostPlatforms?.length > 0
+                ? cfg.uploadPostPlatforms
+                : (["tiktok"] as Array<"tiktok" | "instagram" | "youtube">);
+          for (const p of platforms) {
+            form.append("platform[]", p);
+          }
+
+          const postMode = cfg.tiktokPostMode || "DIRECT_POST";
+          if (postMode === "MEDIA_UPLOAD") {
+            form.append("post_mode", "MEDIA_UPLOAD");
+            form.append("tiktokPostMode", "MEDIA_UPLOAD");
+            form.append("upload_to_draft", "true");
+          } else if (postMode === "SELF_ONLY") {
+            form.append("post_mode", "DIRECT_POST");
+            form.append("tiktokPostMode", "DIRECT_POST");
+            form.append("privacy_level", "SELF_ONLY");
+            form.append("tiktok_privacy_level", "SELF_ONLY");
+          } else {
+            form.append("post_mode", "DIRECT_POST");
+            form.append("tiktokPostMode", "DIRECT_POST");
+            form.append("privacy_level", "PUBLIC_TO_EVERYONE");
+            form.append("tiktok_privacy_level", "PUBLIC_TO_EVERYONE");
+          }
+          form.append("disable_duet", "false");
+          form.append("disable_comment", "false");
+          form.append("disable_stitch", "false");
+          form.append("cover_timestamp", "0");
+          form.append("video_cover_timestamp_ms", "0");
+
+          if (stagedCoverUrl) {
+            form.append("cover_image_url", stagedCoverUrl);
+            form.append("tiktok_cover_image_url", stagedCoverUrl);
+            form.append("tiktokCoverImageUrl", stagedCoverUrl);
+          } else if (coverBuf) {
+            const coverBlob = new Blob([new Uint8Array(coverBuf)], { type: "image/jpeg" });
+            form.append("cover", coverBlob, `${params.jobId || "islamic_reel"}_cover.jpg`);
+            form.append("tiktok_cover", coverBlob, `${params.jobId || "islamic_reel"}_cover.jpg`);
+          }
+
+          if (stagedVideoUrl) {
+            form.append("video", stagedVideoUrl);
+          } else {
+            const videoBlob = new Blob([new Uint8Array(fileBuf)], { type: "video/mp4" });
+            form.append("video", videoBlob, `${params.jobId || "islamic_reel"}.mp4`);
+          }
+
+          const upRes = await fetch("https://api.upload-post.com/api/upload", {
+            method: "POST",
+            headers: { Authorization: `Apikey ${rawKey}` },
+            body: form,
+          });
+          const upJson: any = await upRes.json().catch(() => null);
+          if (upRes.ok && (!upJson || upJson.success !== false)) {
+            console.log(`[upload-post-fallback] Successfully published ${params.jobId} via Upload-Post API!`);
+            return {
+              published: true,
+              status: upRes.status,
+              requestId: upJson?.request_id || upJson?.id || `uploadpost_${Date.now()}`,
+              coverStaged: Boolean(stagedCoverUrl),
+              coverMediaUrl: stagedCoverUrl || undefined,
+            };
+          }
+          const fbErr = upJson?.message || upJson?.error || `HTTP ${upRes.status}`;
+          console.warn(`[upload-post-fallback] Fallback API also returned error: ${fbErr}`);
+        }
+      } catch (fbCatchErr) {
+        console.warn("[upload-post-fallback] Exception during API fallback:", fbCatchErr);
+      }
     }
 
     return {
-      published: true,
-      status: res.status,
-      requestId: bodyJson?.request_id || bodyJson?.id,
-      coverStaged: Boolean(stagedCoverUrl),
-      coverMediaUrl: stagedCoverUrl || undefined,
+      published: false,
+      status: primaryStatus || 500,
+      error: primaryError || "Грешка при качване в TikTok",
     };
   } catch (err: any) {
     return {
       published: false,
-      error: String(err?.message || err),
+      error: `TikTok Uploader грешка: ${err?.message || err}`,
     };
   } finally {
-    if (params.jobId) {
-      activePublishingJobIds.delete(params.jobId);
-    }
+    if (params.jobId) activePublishingJobIds.delete(params.jobId);
   }
 }
+
 
 export const publishServerJobToUploadPost = createServerFn({ method: "POST" })
   .validator(
@@ -1038,7 +1191,7 @@ export const publishServerJobToUploadPost = createServerFn({ method: "POST" })
             jobs[idx].tiktokPublishRequestId = res.requestId;
             jobs[idx].tiktokPublishError = undefined; // Clear error on success
             jobs[idx].tiktokPublishedAt = Date.now();
-            await fs.writeFile(jobsFile, JSON.stringify(jobs, null, 2), "utf-8");
+            await writeJobsJsonAtomically(jobsFile, jobs);
           }
         });
       } catch {}
@@ -1050,7 +1203,7 @@ export const publishServerJobToUploadPost = createServerFn({ method: "POST" })
           const idx = Array.isArray(jobs) ? jobs.findIndex((j: any) => j.id === data.jobId) : -1;
           if (idx !== -1) {
             jobs[idx].tiktokPublishError = res.error;
-            await fs.writeFile(jobsFile, JSON.stringify(jobs, null, 2), "utf-8");
+            await writeJobsJsonAtomically(jobsFile, jobs);
           }
         });
       } catch {}
@@ -1058,6 +1211,335 @@ export const publishServerJobToUploadPost = createServerFn({ method: "POST" })
 
     return res;
   });
+
+/**
+ * Schedules a specific rendered video from Downloads for automatic TikTok upload
+ * by the 24/7 VPS Autopilot at the exact chosen Bulgarian date & time (Europe/Sofia).
+ */
+export const scheduleServerJobPublish = createServerFn({ method: "POST" })
+  .validator((input: { jobId: string; date: string; time: string }) => input)
+  .handler(async ({ data }) => {
+    const path = await import("path");
+    const fs = (await import("fs")).promises;
+    const dir = await getJobsDir();
+    const mp4Path = path.join(dir, `${data.jobId}.mp4`);
+
+    await fs.access(mp4Path).catch(() => {
+      throw new Error("MP4 файлът за това видео не е намерен на сървъра.");
+    });
+
+    const dateMatch = String(data.date || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const timeMatch = String(data.time || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!dateMatch || !timeMatch) {
+      throw new Error("Невалидна дата или час (очакван формат ГГГГ-ММ-ДД и ЧЧ:ММ).");
+    }
+
+    const year = Number(dateMatch[1]);
+    const month = Number(dateMatch[2]);
+    const day = Number(dateMatch[3]);
+    const hour = Number(timeMatch[1]);
+    const minute = Number(timeMatch[2]);
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      throw new Error("Невалиден час.");
+    }
+
+    const iso = buildBulgarianScheduledIso({
+      year,
+      month,
+      day,
+      hour,
+      minute,
+      avoidTopOfHourStampede: false,
+    });
+    const scheduledPublishAtMs = Date.parse(iso);
+    if (!Number.isFinite(scheduledPublishAtMs)) {
+      throw new Error("Неуспешно изчисляване на българския час.");
+    }
+
+    const normTime = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+    const jobsFile = path.join(dir, "jobs.json");
+    const { withJobsLock } = await import("./render.functions");
+    let foundTitle = "";
+
+    await withJobsLock(async () => {
+      const jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
+      const idx = Array.isArray(jobs) ? jobs.findIndex((j: any) => j.id === data.jobId) : -1;
+      if (idx === -1) {
+        throw new Error("Видеото не е намерено в списъка със задачи.");
+      }
+      foundTitle = jobs[idx].title || "Ислямско видео";
+      jobs[idx].scheduledPublishDate = data.date;
+      jobs[idx].scheduledPublishTime = normTime;
+      jobs[idx].scheduledPublishAtMs = scheduledPublishAtMs;
+      jobs[idx].scheduledRetryCount = 0;
+      jobs[idx].tiktokPublishError = undefined;
+      await writeJobsJsonAtomically(jobsFile, jobs);
+    });
+
+    // Guarantee 24/7 scheduler loop is running & immediately dispatch if chosen time is already due/current minute!
+    initAutopilotScheduler();
+    if (scheduledPublishAtMs <= Date.now() + 5000) {
+      setTimeout(() => {
+        processScheduledJobUploadsDirect().catch((err) =>
+          console.warn("[autopilot-scheduler] Immediate due schedule trigger warning:", err),
+        );
+      }, 250);
+    }
+    console.log(
+      `[autopilot-scheduler] Scheduled video "${foundTitle}" (${data.jobId}) for ${data.date} ${normTime} (Europe/Sofia, ISO=${iso})`,
+    );
+
+    return {
+      ok: true,
+      jobId: data.jobId,
+      scheduledPublishDate: data.date,
+      scheduledPublishTime: normTime,
+      scheduledPublishAtMs,
+      iso,
+    };
+  });
+
+export const cancelServerJobSchedule = createServerFn({ method: "POST" })
+  .validator((input: { jobId: string }) => input)
+  .handler(async ({ data }) => {
+    const path = await import("path");
+    const fs = (await import("fs")).promises;
+    const dir = await getJobsDir();
+    const jobsFile = path.join(dir, "jobs.json");
+    const { withJobsLock } = await import("./render.functions");
+
+    await withJobsLock(async () => {
+      const jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
+      const idx = Array.isArray(jobs) ? jobs.findIndex((j: any) => j.id === data.jobId) : -1;
+      if (idx !== -1) {
+        jobs[idx].scheduledPublishDate = undefined;
+        jobs[idx].scheduledPublishTime = undefined;
+        jobs[idx].scheduledPublishAtMs = undefined;
+        jobs[idx].scheduledRetryCount = undefined;
+        await writeJobsJsonAtomically(jobsFile, jobs);
+      }
+    });
+
+    return { ok: true, jobId: data.jobId };
+  });
+
+const TIKTOK_UPLOADER_API_URL =
+  (typeof process !== "undefined" && process.env?.TIKTOK_UPLOADER_API_URL) || "http://127.0.0.1:8787";
+
+export const getDirectTikTokUploaderStatus = createServerFn({ method: "GET" }).handler(async () => {
+  try {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(`${TIKTOK_UPLOADER_API_URL}/health`, { signal: controller.signal }).finally(() =>
+      clearTimeout(t),
+    );
+    if (!res.ok) return { online: false, hasCookies: false };
+    const j: any = await res.json();
+    return {
+      online: Boolean(j?.ok),
+      hasCookies: Boolean(j?.hasCookies),
+      cookieSizeBytes: Number(j?.cookieSizeBytes || 0),
+    };
+  } catch {
+    return { online: false, hasCookies: false };
+  }
+});
+
+export const saveDirectTikTokCookies = createServerFn({ method: "POST" })
+  .validator((input: { cookiesContent: string }) => input)
+  .handler(async ({ data }) => {
+    const res = await fetch(`${TIKTOK_UPLOADER_API_URL}/api/cookies`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cookies_content: data.cookiesContent }),
+    });
+    const j: any = await res.json().catch(() => ({}));
+    if (!res.ok || !j?.ok) {
+      throw new Error(j?.detail || j?.error || "Невалидни TikTok cookies.");
+    }
+    return { ok: true, cookieSizeBytes: Number(j.cookieSizeBytes || 0) };
+  });
+
+export const publishServerJobViaDirectTikTok = createServerFn({ method: "POST" })
+  .validator((input: { jobId: string; description?: string; force?: boolean }) => input)
+  .handler(async ({ data }) => {
+    const path = await import("path");
+    const fs = (await import("fs")).promises;
+    const dir = await getJobsDir();
+    const mp4Path = path.join(dir, `${data.jobId}.mp4`);
+
+    await fs.access(mp4Path).catch(() => {
+      throw new Error("MP4 файлът за това видео не е намерен на сървъра.");
+    });
+
+    const jobsFile = path.join(dir, "jobs.json");
+    let jobTitle = "Ислямска мъдрост";
+    let jobCaption = data.description || "";
+    let isAlreadyPublished = false;
+
+    try {
+      const jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
+      const found = Array.isArray(jobs) ? jobs.find((j: any) => j.id === data.jobId) : null;
+      if (found) {
+        jobTitle = found.title || jobTitle;
+        if (!jobCaption) jobCaption = found.viralCaption || "";
+        if (found.tiktokPublished) isAlreadyPublished = true;
+      }
+    } catch {}
+
+    if (isAlreadyPublished && !data.force) {
+      return {
+        ok: true,
+        alreadyPublished: true,
+        message: "Видеото вече е публикувано в TikTok!",
+      };
+    }
+
+    if (!jobCaption) {
+      jobCaption = formatViralSocialCaption(jobTitle);
+    }
+
+    const cover = await resolveJobCoverForTikTokUpload({
+      jobId: data.jobId,
+      mp4FilePath: mp4Path,
+      title: jobTitle,
+      caption: jobCaption,
+    });
+
+    activePublishingJobIds.add(data.jobId);
+    let j: any;
+    try {
+      const resp = await postToTikTokUploaderApi({
+        video_path: mp4Path,
+        cover_path: cover.coverPath,
+        cover_data_url: cover.coverPath ? undefined : cover.coverDataUrl,
+        description: jobCaption,
+        headless: true,
+      });
+      j = resp.json;
+    } finally {
+      activePublishingJobIds.delete(data.jobId);
+    }
+
+    try {
+      const { withJobsLock } = await import("./render.functions");
+      await withJobsLock(async () => {
+        const jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
+        const idx = Array.isArray(jobs) ? jobs.findIndex((x: any) => x.id === data.jobId) : -1;
+        if (idx !== -1) {
+          if (j?.ok) {
+            jobs[idx].tiktokPublished = true;
+            jobs[idx].tiktokPublishError = undefined;
+            jobs[idx].tiktokPublishedAt = Date.now();
+          } else if (j?.error) {
+            jobs[idx].tiktokPublishError = j.error;
+          }
+          await writeJobsJsonAtomically(jobsFile, jobs);
+        }
+      });
+    } catch {}
+
+    return j;
+  });
+
+/**
+ * Checks all rendered videos in jobs.json that were manually scheduled from Downloads
+ * and automatically uploads any due clip to TikTok when its scheduled Bulgarian time arrives.
+ */
+export async function processScheduledJobUploadsDirect(): Promise<{ uploaded: number }> {
+  const apRt = getAutopilotRuntime();
+  if (apRt.isProcessingScheduledUploads || isTikTokDirectUploadBusy()) {
+    return { uploaded: 0 };
+  }
+  apRt.isProcessingScheduledUploads = true;
+
+  try {
+    const path = await import("path");
+    const fs = (await import("fs")).promises;
+    const dir = await getJobsDir();
+    const jobsFile = path.join(dir, "jobs.json");
+
+    let jobs: any[] = [];
+    try {
+      jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
+    } catch {
+      return { uploaded: 0 };
+    }
+    if (!Array.isArray(jobs) || jobs.length === 0) return { uploaded: 0 };
+
+    const now = Date.now();
+    const dueJobs = jobs
+      .filter(
+        (j) =>
+          j &&
+          j.status === "completed" &&
+          !j.tiktokPublished &&
+          typeof j.scheduledPublishAtMs === "number" &&
+          j.scheduledPublishAtMs <= now &&
+          !activePublishingJobIds.has(j.id),
+      )
+      .sort((a, b) => Number(a.scheduledPublishAtMs || 0) - Number(b.scheduledPublishAtMs || 0));
+
+    let uploaded = 0;
+    for (const job of dueJobs) {
+      const mp4Path = path.join(dir, `${job.id}.mp4`);
+      const exists = await fs.access(mp4Path).then(() => true).catch(() => false);
+      if (!exists) continue;
+
+      const attemptNum = Number(job.scheduledRetryCount || 0) + 1;
+      console.log(
+        `[autopilot-scheduler] Due scheduled clip "${job.title}" (${job.id}) for ${job.scheduledPublishDate} ${job.scheduledPublishTime} (attempt ${attemptNum}/3) -> publishing to TikTok now!`,
+      );
+
+      const caption = job.viralCaption || formatViralSocialCaption(job.title || "Ислямска мъдрост");
+      const res = await publishVideoViaUploadPostDirect({
+        jobId: job.id,
+        mp4FilePath: mp4Path,
+        title: job.title || "Ислямска мъдрост",
+        caption,
+      });
+
+      try {
+        const { withJobsLock } = await import("./render.functions");
+        await withJobsLock(async () => {
+          const latest = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
+          const idx = Array.isArray(latest) ? latest.findIndex((x: any) => x.id === job.id) : -1;
+          if (idx !== -1) {
+            if (res.published) {
+              latest[idx].tiktokPublished = true;
+              latest[idx].tiktokPublishRequestId = res.requestId;
+              latest[idx].tiktokPublishError = undefined;
+              latest[idx].tiktokPublishedAt = Date.now();
+              latest[idx].scheduledPublishAtMs = undefined;
+              latest[idx].scheduledPublishDate = undefined;
+              latest[idx].scheduledPublishTime = undefined;
+              latest[idx].scheduledRetryCount = undefined;
+              uploaded++;
+            } else {
+              const errMsg = String(res.error || "Неуспешно планирано качване");
+              const nonRetryable = /15\/15|daily posting cap|Бутонът Post беше натиснат/i.test(errMsg);
+              const prevRetries = Number(latest[idx].scheduledRetryCount || 0);
+              if (!nonRetryable && prevRetries < 2) {
+                latest[idx].scheduledRetryCount = prevRetries + 1;
+                latest[idx].scheduledPublishAtMs = Date.now() + 3 * 60 * 1000;
+                latest[idx].tiktokPublishError = `Временна грешка (автоматичен опит ${prevRetries + 2}/3 след 3 мин.): ${errMsg}`;
+              } else {
+                latest[idx].tiktokPublishError = errMsg;
+                latest[idx].scheduledPublishAtMs = undefined;
+                latest[idx].scheduledRetryCount = undefined;
+              }
+            }
+            await writeJobsJsonAtomically(jobsFile, latest);
+          }
+        });
+      } catch {}
+    }
+
+    return { uploaded };
+  } finally {
+    apRt.isProcessingScheduledUploads = false;
+  }
+}
 
 export const verifyUploadPostAccount = createServerFn({ method: "POST" })
   .validator((input?: { apiKey?: string }) => input || {})
@@ -1096,19 +1578,19 @@ export const verifyUploadPostAccount = createServerFn({ method: "POST" })
   });
 
 const AUTOPILOT_SPIRITUAL_TOPICS = [
-  "Покой на сърцето (Сакина) и избавление от тревогата чрез споменаване на Аллах",
-  "Търпение (Сабр) при тежки изпитания и скритата Божествена милост",
-  "Упование в Единствения Творец (Тауаккул) и свобода от страха за бъдещето",
-  "Силата на искрената Дуа в последната третина на нощта",
-  "Искрено покаяние (Тауба Насуха) и безграничната прошка на Всемилостивия",
-  "Благодарност (Шукр) и обещаното умножаване на берекета и препитанието (Ризк)",
-  "Опазване на границите на Аллах и Неговата закрила над вярващия",
-  "Преходността на земния живот (Дуня) и подготовка за вечния Ахирет",
-  "Чистота на намерението (Ихляс) и дела, които водят към Дженнета",
-  "Опазване на езика и благороден нрав според Сунната на Пратеника ﷺ",
+  "Покой на сърцето (Сакина) и защо душата тежи дори когато външно нищо не липсва",
+  "Скритата Божествена мъдрост когато отговорът на искрената дуа се забавя",
+  "Чист Таухид срещу суеверията: защо амулетите не пазят и каква е защитата от уроки по Сунната",
+  "Силата на тайната дуа в последната третина на нощта когато Творецът слиза до най-близкото небе",
+  "Господарката на молбите за прошка (Сайид ал-Истигфар) и безграничната милост при Тауба",
+  "Гарантираното препитание (Ризк), упованието (Тауаккул) и изходът от всяка житейска теснота",
+  "Кратки слова от Сахих Сунната, които са леки за езика, но тежат огромно на Везните в Съдния ден",
+  "Защита на дома и семейството от завист чрез Аят ал-Курси и сурите Ал-Фаляк и Ан-Нас",
+  "Единствените дела, чиято награда продължава да тече и след земния живот (Садака Джария)",
+  "Опазване на езика, чистота на намерението (Ихляс) и благороден нрав според Сунната на Пратеника ﷺ",
 ];
 
-let isAutopilotCycleRunning = false;
+// isAutopilotCycleRunning stored on globalThis via getAutopilotRuntime() so duplicate SSR chunks share the lock
 
 export async function runAutopilotCycleDirect(options?: {
   count?: number;
@@ -1129,7 +1611,8 @@ export async function runAutopilotCycleDirect(options?: {
   if (typeof window !== "undefined" && !import.meta.env?.SSR) {
     throw new Error("runAutopilotCycleDirect can only be called on server");
   }
-  if (isAutopilotCycleRunning) {
+  const cycleRt = getAutopilotRuntime();
+  if (cycleRt.isAutopilotCycleRunning) {
     return {
       success: false,
       count: 0,
@@ -1140,7 +1623,7 @@ export async function runAutopilotCycleDirect(options?: {
     };
   }
 
-  isAutopilotCycleRunning = true;
+  cycleRt.isAutopilotCycleRunning = true;
   const config = await readAutopilotConfigDirect();
   const count = Math.min(5, Math.max(1, Number(options?.count) || config.videosPerRun || 2));
   const contentMode = options?.contentMode || config.contentMode || "explained_mix";
@@ -1179,22 +1662,35 @@ export async function runAutopilotCycleDirect(options?: {
     const memory = await readAiMemory();
     const recentIds = (memory.usageHistory || []).map((u) => u.identifier);
     const tawheedSuggestion = getNextTawheedTopic(recentIds);
+    const timeStrategy = getSalafiTimeAwareStrategy();
+    const programSchedule = getTodayProgramSchedule();
 
     for (let i = 0; i < count; i++) {
+      const programSlot = programSchedule.todayProgram.slots[i % programSchedule.todayProgram.slots.length] || programSchedule.nextSlot;
       const sourcePreference: "auto" | "quran" | "hadith" =
         contentMode === "quran_only"
           ? "quran"
           : contentMode === "hadith_only"
           ? "hadith"
-          : i % 2 === 0
-          ? "quran"
-          : "hadith";
+          : count === 1
+          ? programSchedule.nextSlot.sourcePreference
+          : programSlot.sourcePreference;
 
-      const rotatingTopic =
-        options?.topic ||
-        (i === 0 && tawheedSuggestion?.subtopicBg
-          ? `${tawheedSuggestion.subtopicBg} (${tawheedSuggestion.TitleBg})`
-          : AUTOPILOT_SPIRITUAL_TOPICS[(Date.now() + i * 3) % AUTOPILOT_SPIRITUAL_TOPICS.length]);
+      let rotatingTopic = options?.topic;
+      if (!rotatingTopic) {
+        if (timeStrategy.isFridayWindow && i === 0) {
+          rotatingTopic = programSchedule.nextSlot.studioPromptBg || timeStrategy.recommendedTopicBg;
+        } else if (i === 0 && count === 1) {
+          rotatingTopic = `${programSchedule.nextSlot.studioPromptBg} (Допълнителен Таухид фокус при нужда: ${tawheedSuggestion.titleBg})`;
+        } else if (i === 0 && tawheedSuggestion?.titleBg) {
+          rotatingTopic = `${tawheedSuggestion.titleBg} — ${tawheedSuggestion.hookAngleBg}`;
+        } else if (i === 1) {
+          rotatingTopic = programSlot.studioPromptBg || timeStrategy.recommendedTopicBg;
+        } else {
+          rotatingTopic =
+            AUTOPILOT_SPIRITUAL_TOPICS[(Date.now() + i * 3) % AUTOPILOT_SPIRITUAL_TOPICS.length];
+        }
+      }
 
       const stepPct = Math.round(15 + (i / count) * 75);
       await updateTask(task.id, {
@@ -1213,6 +1709,8 @@ export async function runAutopilotCycleDirect(options?: {
           auditedProposal = pipelineRes.finalProposal;
           auditedProposal.managerDirective = pipelineRes.managerDirective;
           auditedProposal.skillsExecuted = pipelineRes.skillsExecuted;
+          auditedProposal.viralMetrics = pipelineRes.viralMetrics;
+          auditedProposal.pinnedComment = pipelineRes.seoWorker?.pinnedComment;
         }
       } catch (pipeErr) {
         console.warn("[autopilot] Fallback to direct proposal generator:", pipeErr);
@@ -1274,7 +1772,17 @@ export async function runAutopilotCycleDirect(options?: {
       const itemsSummary = generatedProposals
         .map((p, idx) => {
           const seoTitle = generateTikTokSEOTitle(p.title || "");
-          return `${idx + 1}. **${ sanitizeTheologicalRespect(p.title || "") }**\n   📌 TikTok Заглавие: \`${seoTitle}\`\n   🛡️ Одит: 100% Салафи Акъида & Книжовен БГ (${p.auditReport?.auditPasses || 1} паса)`;
+          const retentionBadge = p.viralMetrics?.retentionScore
+            ? ` • 📊 Retention: ${p.viralMetrics.retentionScore}/100 (${p.viralMetrics.archetypeBadge})`
+            : "";
+          const pinned =
+            p.pinnedComment ||
+            generatePinnedFirstComment({
+              title: p.title,
+              explanation: p.scriptWorkflow?.explanation,
+              actionStep: p.scriptWorkflow?.actionStep,
+            });
+          return `${idx + 1}. **${sanitizeTheologicalRespect(p.title || "")}**\n   📌 TikTok Заглавие: \`${seoTitle}\`\n   🛡️ Одит: 100% Салафи Акъида & Книжовен БГ (${p.auditReport?.auditPasses || 1} паса)${retentionBadge}\n   💬 Закачен коментар: ${pinned.split("\n")[0]}`;
         })
         .join("\n\n");
 
@@ -1372,7 +1880,7 @@ export async function runAutopilotCycleDirect(options?: {
       message: errMsg,
     };
   } finally {
-    isAutopilotCycleRunning = false;
+    cycleRt.isAutopilotCycleRunning = false;
   }
 }
 
@@ -1420,8 +1928,29 @@ export async function checkAndTriggerScheduledAutopilotDirect(): Promise<{
   if (!cfg.enabled) {
     return { triggered: false, reason: "Автопилотът е изключен" };
   }
-  if (isAutopilotCycleRunning) {
+  if (getAutopilotRuntime().isAutopilotCycleRunning) {
     return { triggered: false, reason: "В момента вече се изпълнява цикъл" };
+  }
+
+  // Prevent 10-second infinite retry storms when a scheduled cycle fails (e.g., Gemini 402 billing depleted or API outage).
+  // Still allows automatic recovery once credits are topped up or transient errors clear.
+  if (cfg.lastRunStatus === "failed" && typeof cfg.lastRunAt === "number") {
+    const lastMsg = String(cfg.lastRunMessage || "").toLowerCase();
+    const isBillingOrAuthError =
+      lastMsg.includes("402") ||
+      lastMsg.includes("prepayment credits") ||
+      lastMsg.includes("изчерпани са кредитите") ||
+      lastMsg.includes("401") ||
+      lastMsg.includes("api_key_invalid");
+    const cooldownMs = isBillingOrAuthError ? 30 * 60 * 1000 : 10 * 60 * 1000;
+    const elapsedMs = Date.now() - cfg.lastRunAt;
+    if (elapsedMs >= 0 && elapsedMs < cooldownMs) {
+      const remainingMin = Math.ceil((cooldownMs - elapsedMs) / 60000);
+      return {
+        triggered: false,
+        reason: `Пауза след грешка (${remainingMin} мин до следващ автоматичен опит)`,
+      };
+    }
   }
 
   const bgNow = getBulgarianTime();
@@ -1534,6 +2063,9 @@ export function initAutopilotScheduler() {
 
   // Run an immediate check on startup
   setTimeout(() => {
+    processScheduledJobUploadsDirect().catch((err) => {
+      console.warn("[autopilot-scheduler] Startup scheduled-upload check note:", err);
+    });
     checkAndTriggerScheduledAutopilotDirect().catch((err) => {
       console.warn("[autopilot-scheduler] Initial startup check note:", err);
     });
@@ -1542,6 +2074,7 @@ export function initAutopilotScheduler() {
   // Check every 10 seconds 24/7 (keep interval referenced so event loop executes on time)
   const checkInterval = setInterval(async () => {
     try {
+      await processScheduledJobUploadsDirect();
       await checkAndTriggerScheduledAutopilotDirect();
     } catch (err) {
       console.error("[autopilot-scheduler] Bulgarian check error:", err);

@@ -169,17 +169,17 @@ async function testUltraHdQualityPipeline() {
     throw new Error(`Expected 4K stream over 720p, but got: ${JSON.stringify(best4kOver720p)}`);
   }
 
-  // Case B: Multiple 1080x1920 streams -> MUST pick 60fps high-bitrate over 25fps low-bitrate!
-  const best1080p60 = pickBestFile({
+  // Case B: Multiple 1080x1920 streams -> MUST pick native 24-30fps progressive high-bitrate stream over 60fps/low-bitrate (prevents 50% frame-drop motion entropy in 30fps CFR master)!
+  const best1080p30 = pickBestFile({
     id: 9002,
     video_files: [
-      { quality: "hd", width: 1080, height: 1920, link: "https://cdn.test/1080p_25fps_low.mp4", file_type: "video/mp4", fps: 25, size: 4_000_000 },
-      { quality: "hd", width: 1080, height: 1920, link: "https://cdn.test/1080p_60fps_high.mp4", file_type: "video/mp4", fps: 60, size: 15_000_000 },
+      { quality: "hd", width: 1080, height: 1920, link: "https://cdn.test/1080p_60fps_drop.mp4", file_type: "video/mp4", fps: 60, size: 15_000_000 },
+      { quality: "hd", width: 1080, height: 1920, link: "https://cdn.test/1080p_30fps_high.mp4", file_type: "video/mp4", fps: 30, size: 14_000_000 },
     ],
     video_pictures: [],
   });
-  if (best1080p60?.link !== "https://cdn.test/1080p_60fps_high.mp4") {
-    throw new Error(`Expected 1080p 60fps high-bitrate stream, got: ${JSON.stringify(best1080p60)}`);
+  if (best1080p30?.link !== "https://cdn.test/1080p_30fps_high.mp4") {
+    throw new Error(`Expected native 1080p 30fps progressive stream, got: ${JSON.stringify(best1080p30)}`);
   }
 
   // Case C: Render Analyzer auto-upgrades 720p payload to 1080p Full HD

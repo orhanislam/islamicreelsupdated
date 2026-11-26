@@ -1,0 +1,4653 @@
+import type {
+  Custom25DSceneBlueprint,
+  Motion2DArtStyleId,
+  MotionAtmosphereId,
+  MotionCameraProfileId,
+  MotionPaletteSpec,
+  MotionScenePlan,
+  MotionStoryboardPlan,
+} from "./motion-graphics-director";
+import {
+  compileLiveShotCode,
+  drawEmergencyProcedural2DShot,
+  verifyCompiledLiveShot,
+  type CompiledLiveShotFn,
+} from "./motion-live-codegen";
+import type { Structured3DTextTrack, Subtitle3DCue } from "./remotion-edl-director";
+import {
+  mapSceneWorldToBlenderWorldId,
+  type Blender3DAssetBundle,
+  type BlenderCropRect,
+} from "./blender-3d-bridge";
+import {
+  renderRealActionScene,
+  requiresSymbolicOnlyAction,
+  resolveRealActionForScene,
+} from "./real-action-animator";
+import {
+  drawTanzilBold2ColorHeadline,
+  drawTanzilVectorWorld,
+  pickTanzilWorldForScene,
+  type TanzilWorldId,
+} from "./tanzil-vector-style";
+
+const W = 1080;
+const H = 1920;
+const FPS = 30;
+// Optical visual center shifted slightly left (520 vs 540) to stay balanced inside TikTok's right-rail safe corridor
+// Vertical center shifted slightly lower (865) to give clean breathing space below the raised top title and above y=1420 subtitles
+const STAGE_CX = 520;
+const STAGE_CY = 865;
+
+let fontsRegistered = false;
+let displayFont = '"SalafiDisplay", "DejaVu Sans", sans-serif';
+let bodyFont = '"SalafiBody", "DejaVu Sans", sans-serif';
+
+async function loadCanvasModule() {
+  const mod = await import("@napi-rs/canvas");
+  if (!fontsRegistered) {
+    fontsRegistered = true;
+    try {
+      const path = await import("path");
+      const fs = await import("fs");
+      const candidates = [
+        path.join(process.cwd(), "public", "fonts"),
+        path.join(process.cwd(), ".output", "public", "fonts"),
+      ];
+      for (const dir of candidates) {
+        const boldPath = path.join(dir, "Montserrat-ExtraBold.ttf");
+        const semiPath = path.join(dir, "Montserrat-SemiBold.ttf");
+        if (fs.existsSync(boldPath)) {
+          mod.GlobalFonts.registerFromPath(boldPath, "SalafiDisplay");
+        }
+        if (fs.existsSync(semiPath)) {
+          mod.GlobalFonts.registerFromPath(semiPath, "SalafiBody");
+        }
+      }
+    } catch (err) {
+      console.warn("[motion-renderer] Custom font registration warning:", err);
+      displayFont = '"DejaVu Sans", sans-serif';
+      bodyFont = '"DejaVu Sans", sans-serif';
+    }
+  }
+  return mod;
+}
+
+// --- Easing Utilities ---
+function clamp01(x: number): number {
+  return x < 0 ? 0 : x > 1 ? 1 : x;
+}
+function easeOutCubic(t: number): number {
+  const u = 1 - clamp01(t);
+  return 1 - u * u * u;
+}
+function easeOutBack(t: number): number {
+  const x = clamp01(t);
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+function easeInOutCubic(t: number): number {
+  const x = clamp01(t);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
+// Deterministic particle seeds (40 lively depth-layered light motes)
+const PARTICLES = Array.from({ length: 40 }, (_, i) => ({
+  baseX: ((i * 197 + 73) % 980) + 50,
+  baseY: ((i * 311 + 127) % 1720) + 100,
+  radius: 1.6 + (i % 5) * 1.15,
+  speedY: 32 + (i % 6) * 18,
+  swayAmp: 16 + (i % 4) * 11,
+  swayFreq: 0.75 + (i % 5) * 0.28,
+  phase: i * 1.13,
+}));
+
+function drawRoundedRectPath(
+  ctx: any,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function drawIslamicArchPath(ctx: any, cx: number, bottomY: number, width: number, height: number) {
+  const halfW = width / 2;
+  const springY = bottomY - height * 0.58;
+  const topY = bottomY - height;
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW, bottomY);
+  ctx.lineTo(cx - halfW, springY);
+  ctx.quadraticCurveTo(cx - halfW, topY + height * 0.14, cx, topY);
+  ctx.quadraticCurveTo(cx + halfW, topY + height * 0.14, cx + halfW, springY);
+  ctx.lineTo(cx + halfW, bottomY);
+}
+
+function drawTrackedText(
+  ctx: any,
+  text: string,
+  cx: number,
+  y: number,
+  trackingPx: number,
+) {
+  const chars = Array.from(text);
+  if (chars.length === 0) return;
+  const widths = chars.map((c) => ctx.measureText(c).width);
+  const totalW = widths.reduce((a, b) => a + b, 0) + trackingPx * Math.max(0, chars.length - 1);
+  let x = cx - totalW / 2;
+  ctx.textAlign = "left";
+  for (let i = 0; i < chars.length; i++) {
+    ctx.fillText(chars[i], x, y);
+    x += widths[i] + trackingPx;
+  }
+  ctx.textAlign = "center";
+}
+
+function drawFittedHeadline(
+  ctx: any,
+  text: string,
+  cx: number,
+  y: number,
+  maxWidth: number,
+  baseSize: number,
+  minSize = 20,
+) {
+  let size = baseSize;
+  ctx.font = `800 ${size}px ${displayFont}`;
+  while (size > minSize && ctx.measureText(text).width > maxWidth) {
+    size -= 2;
+    ctx.font = `800 ${size}px ${displayFont}`;
+  }
+  ctx.fillText(text, cx, y);
+}
+
+/**
+ * Computes smooth 0..1 voice energy from word timings so the central spotlight,
+ * orbital ring, and comet subtly "breathe" in sync with the narrator's voice ($0 extra cost).
+ */
+function computeVoiceEnergy(
+  tSec: number,
+  wordTimings?: Array<{ start: number; end: number }>,
+): number {
+  if (!wordTimings || wordTimings.length === 0) {
+    return 0.45 + 0.35 * (0.5 + 0.5 * Math.sin(tSec * 3.4));
+  }
+  for (let i = 0; i < wordTimings.length; i++) {
+    const w = wordTimings[i];
+    if (tSec >= w.start - 0.06 && tSec <= w.end + 0.06) {
+      const dur = Math.max(0.08, w.end - w.start);
+      const local = clamp01((tSec - w.start) / dur);
+      // Smooth bell curve peaking in the middle of each spoken word
+      return 0.35 + 0.65 * Math.sin(local * Math.PI);
+    }
+  }
+  return 0.15;
+}
+
+/**
+ * Continuous living background (moves smoothly across the entire video with zero abrupt cuts).
+ */
+function drawLivingBackground(
+  ctx: any,
+  t: number,
+  palette: MotionPaletteSpec,
+  voiceEnergy = 0.5,
+) {
+  // 1. Breathing radial background gradient
+  const breathe = 1 + 0.04 * Math.sin(t * 0.7);
+  const bgGrad = ctx.createRadialGradient(
+    STAGE_CX,
+    STAGE_CY - 40,
+    60,
+    STAGE_CX,
+    STAGE_CY,
+    1180 * breathe,
+  );
+  bgGrad.addColorStop(0, palette.bgInner);
+  bgGrad.addColorStop(1, palette.bgOuter);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Subtle drifting architectural dot grid (inspired by @outthink.rich, tailored to palette)
+  const spacing = 44;
+  const driftY = (t * 8) % spacing;
+  const driftX = (t * 3) % spacing;
+  ctx.fillStyle = palette.dotGridRgba;
+  for (let gx = -spacing; gx < W + spacing; gx += spacing) {
+    for (let gy = 260; gy < 1560; gy += spacing) {
+      const px = gx + driftX;
+      const py = gy + driftY;
+      const dx = (px - STAGE_CX) / 480;
+      const dy = (py - STAGE_CY) / 560;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < 1.35) {
+        const alphaScale = Math.max(0, 1 - distSq / 1.35);
+        ctx.globalAlpha = 0.85 * alphaScale;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // 3. Dynamic minimalist architectural light rings + glowing orbital comet (continuous high-retention + voice-reactive motion)
+  ctx.save();
+  ctx.strokeStyle = palette.mandalaRgba;
+  ctx.lineWidth = 1.8 + voiceEnergy * 0.9;
+  const ringScale = 1 + 0.032 * Math.sin(t * 1.4) + voiceEnergy * 0.028;
+  ctx.beginPath();
+  ctx.arc(STAGE_CX, STAGE_CY, 285 * ringScale, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Animated sweeping volumetric light beam behind stage
+  const beamAngle = -0.55 + 0.45 * Math.sin(t * 0.65);
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY);
+  ctx.rotate(beamAngle);
+  const beamGrad = ctx.createLinearGradient(0, -480, 0, 480);
+  beamGrad.addColorStop(0, "rgba(255,255,255,0)");
+  beamGrad.addColorStop(0.5, palette.spotlightRgba);
+  beamGrad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.globalAlpha = palette.isLight ? 0.28 : 0.42;
+  ctx.fillStyle = beamGrad;
+  ctx.fillRect(-95, -480, 190, 960);
+  ctx.restore();
+
+  // Outer dashed kinetic ring rotating continuously
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([10, 14]);
+  ctx.lineDashOffset = -t * 36;
+  ctx.beginPath();
+  ctx.arc(STAGE_CX, STAGE_CY, 360, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Orbiting golden energy arc + glowing comet head on the inner ring
+  const cometAngle = t * 1.25;
+  const cometR = 285 * ringScale;
+  ctx.strokeStyle = palette.accent;
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = "round";
+  ctx.globalAlpha = 0.65;
+  ctx.shadowColor = palette.accentGlow;
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.arc(STAGE_CX, STAGE_CY, cometR, cometAngle - 0.55, cometAngle);
+  ctx.stroke();
+
+  const cometX = STAGE_CX + Math.cos(cometAngle) * cometR;
+  const cometY = STAGE_CY + Math.sin(cometAngle) * cometR;
+  ctx.fillStyle = palette.accent;
+  ctx.globalAlpha = 0.95;
+  ctx.beginPath();
+  ctx.arc(cometX, cometY, 5.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Second counter-orbiting subtle secondary spark on outer ring
+  const comet2Angle = -t * 0.8 + Math.PI;
+  const c2x = STAGE_CX + Math.cos(comet2Angle) * 360;
+  const c2y = STAGE_CY + Math.sin(comet2Angle) * 360;
+  ctx.fillStyle = palette.accentSecondary;
+  ctx.globalAlpha = 0.72;
+  ctx.beginPath();
+  ctx.arc(c2x, c2y, 4.0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 4. Breathing + voice-reactive radial spotlight behind the active diagram (color-matched fade, zero grey ring)
+  const spotGrad = ctx.createRadialGradient(
+    STAGE_CX,
+    STAGE_CY,
+    20,
+    STAGE_CX,
+    STAGE_CY,
+    (430 + voiceEnergy * 55) * (1 + 0.06 * Math.sin(t * 1.1)),
+  );
+  spotGrad.addColorStop(0, palette.spotlightRgba);
+  spotGrad.addColorStop(1, palette.isLight ? "rgba(255,248,230,0)" : "rgba(18,32,48,0)");
+  ctx.fillStyle = spotGrad;
+  ctx.fillRect(0, 320, W, 1100);
+
+  // 5. Drifting golden light particles
+  ctx.save();
+  ctx.fillStyle = palette.particleRgba;
+  for (const pt of PARTICLES) {
+    const py = ((pt.baseY - t * pt.speedY) % 1500 + 1500) % 1500 + 210;
+    const px = pt.baseX + Math.sin(t * pt.swayFreq + pt.phase) * pt.swayAmp;
+    const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.1 + pt.phase));
+    ctx.globalAlpha = twinkle * 0.72;
+    ctx.beginPath();
+    ctx.arc(px, py, pt.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Draws the kinetic 2-color headline above the stage + subtle tracked sub-label below.
+ */
+function drawSceneTypography(
+  ctx: any,
+  scene: MotionScenePlan,
+  localT: number,
+  palette: MotionPaletteSpec,
+  sceneAlpha: number,
+) {
+  const topProg = easeOutCubic(localT / 0.45);
+  const accProg = easeOutBack((localT - 0.12) / 0.5);
+  const subProg = easeOutCubic((localT - 0.28) / 0.45);
+
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  // Top line (Crisp primary color — spaced cleanly below raised top video title)
+  ctx.globalAlpha = sceneAlpha * topProg;
+  ctx.fillStyle = palette.textPrimary;
+  const topY = 516 + (1 - topProg) * 24;
+  drawFittedHeadline(ctx, scene.headlineTop, STAGE_CX, topY, 740, 44);
+
+  // Accent line (Glowing gold / emerald)
+  ctx.globalAlpha = sceneAlpha * clamp01(accProg);
+  ctx.save();
+  ctx.translate(STAGE_CX, 572 + (1 - clamp01(accProg)) * 18);
+  const scale = 0.86 + 0.14 * accProg;
+  ctx.scale(scale, scale);
+  ctx.fillStyle = palette.accent;
+  ctx.shadowColor = palette.accentGlow;
+  ctx.shadowBlur = palette.isLight ? 8 : 22;
+  drawFittedHeadline(ctx, scene.headlineAccent, 0, 0, 760, 52);
+  ctx.restore();
+
+  // Animated accent divider line expanding from center
+  const barW = 140 * easeOutCubic((localT - 0.2) / 0.5);
+  ctx.globalAlpha = sceneAlpha * 0.8;
+  ctx.strokeStyle = palette.accent;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(STAGE_CX - barW / 2, 610);
+  ctx.lineTo(STAGE_CX + barW / 2, 610);
+  ctx.stroke();
+
+  // Bottom tracked sub-label (cleanly BELOW GROUND_Y=1140 horizon & feet, ABOVE progress bar at y=1238)
+  if (scene.subLabel) {
+    const subAlpha = sceneAlpha * subProg * 0.94;
+    ctx.font = `700 22px ${bodyFont}`;
+    const subY = 1188 + (1 - subProg) * 12;
+    const textW = ctx.measureText(scene.subLabel).width + scene.subLabel.length * 6.5;
+
+    // Subtle crisp dark/light glass pill behind sub-label so it NEVER collides with horizon or floor tiles
+    const pillW = Math.min(620, textW + 52);
+    const pillH = 34;
+    ctx.globalAlpha = subAlpha * (palette.isLight ? 0.72 : 0.78);
+    ctx.fillStyle = palette.cardBg;
+    drawRoundedRectPath(ctx, STAGE_CX - pillW / 2, subY - pillH / 2, pillW, pillH, 17);
+    ctx.fill();
+    ctx.strokeStyle = palette.cardBorder;
+    ctx.lineWidth = 1.3;
+    ctx.globalAlpha = subAlpha * 0.65;
+    ctx.stroke();
+
+    ctx.globalAlpha = subAlpha;
+    ctx.fillStyle = palette.textPrimary;
+    drawTrackedText(ctx, scene.subLabel, STAGE_CX, subY + 1, 6.5);
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// 10 LIVE-MOVING SALAFI VECTOR ANIMATION TEMPLATES
+// ============================================================================
+
+/** 1. Balance Scale (Мизан) — real damped harmonic beam tilt + swinging pans */
+function drawBalanceScale(ctx: any, scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const enter = easeOutBack(t / 0.65);
+  const dir = scene.heavierSide === "left" ? -1 : 1;
+  // Physics: smooth damped spring oscillation settling onto the heavier side + gentle living sway
+  const targetAngle = dir * 0.24;
+  const spring = 1 - Math.exp(-3.4 * Math.max(0, t - 0.35)) * Math.cos(6.4 * Math.max(0, t - 0.35));
+  const angle = (t > 0.35 ? targetAngle * spring : 0) + 0.025 * Math.sin(t * 2.1);
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY + 10);
+  ctx.scale(enter, enter);
+
+  // Glowing ground ring
+  ctx.strokeStyle = p.strokeDim;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([10, 8]);
+  ctx.lineDashOffset = -t * 26;
+  ctx.beginPath();
+  ctx.ellipse(0, 170, 210, 28, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Central pillar + base
+  ctx.strokeStyle = p.accent;
+  ctx.fillStyle = p.cardBg;
+  ctx.lineWidth = 4;
+  drawRoundedRectPath(ctx, -90, 145, 180, 24, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(0, 145);
+  ctx.lineTo(0, -135);
+  ctx.stroke();
+
+  // Ornate diamond finial at top
+  ctx.save();
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = p.accent;
+  ctx.beginPath();
+  ctx.moveTo(0, -170);
+  ctx.lineTo(18, -145);
+  ctx.lineTo(0, -120);
+  ctx.lineTo(-18, -145);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Pivoting crossbar beam
+  const beamHalf = 215;
+  const lx = -Math.cos(angle) * beamHalf;
+  const ly = -125 - Math.sin(angle) * beamHalf;
+  const rx = Math.cos(angle) * beamHalf;
+  const ry = -125 + Math.sin(angle) * beamHalf;
+
+  ctx.strokeStyle = p.strokeMain;
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(lx, ly);
+  ctx.lineTo(rx, ry);
+  ctx.stroke();
+
+  // Draw Left & Right Pans
+  const drawPan = (ax: number, ay: number, label: string, isHeavy: boolean) => {
+    const chainLen = 148;
+    const panY = ay + chainLen;
+    ctx.strokeStyle = isHeavy ? p.accent : p.strokeDim;
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax - 70, panY);
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax + 70, panY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Pan bowl arc
+    ctx.strokeStyle = isHeavy ? p.accent : p.strokeMain;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(ax, panY - 12, 74, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+
+    // Glowing weight orb / pill label inside pan
+    ctx.save();
+    if (isHeavy) {
+      ctx.shadowColor = p.accentGlow;
+      ctx.shadowBlur = 24;
+    }
+    ctx.fillStyle = isHeavy ? p.accent : p.cardBg;
+    ctx.strokeStyle = isHeavy ? p.accent : p.strokeDim;
+    ctx.lineWidth = 2.5;
+    drawRoundedRectPath(ctx, ax - 84, panY - 46, 168, 46, 23);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = isHeavy ? (p.isLight ? "#FFFFFF" : "#07110E") : p.textPrimary;
+    ctx.font = `800 22px ${displayFont}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, ax, panY - 23);
+    ctx.restore();
+  };
+
+  drawPan(lx, ly, scene.leftLabel || "ВРЕМЕННО", dir === -1);
+  drawPan(rx, ry, scene.rightLabel || "ВЕЧНО", dir === 1);
+
+  ctx.restore();
+}
+
+/** 2. Path Journey (Ас-Сират) — dashed curved path drawing forward + traveling orb + 3 milestones */
+function drawPathJourney(ctx: any, scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const drawProg = easeInOutCubic(t / 1.4);
+  const steps = scene.steps || ["ОСЪЗНАВАНЕ", "ДЕЙСТВИЕ", "ПОСТОЯНСТВО"];
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY);
+
+  // Radiant destination Islamic arch at top
+  const archGlow = 0.65 + 0.35 * Math.sin(t * 2.4);
+  ctx.save();
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 28 * archGlow;
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 4.5;
+  drawIslamicArchPath(ctx, 130, -85, 130, 145);
+  ctx.stroke();
+  // Inner glow rays in arch
+  const archGrad = ctx.createRadialGradient(130, -145, 6, 130, -145, 75);
+  archGrad.addColorStop(0, p.accentGlow);
+  archGrad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = archGrad;
+  ctx.fillRect(50, -235, 160, 160);
+  ctx.restore();
+
+  // S-curve path coordinates
+  const pts = [
+    { x: -180, y: 185 },
+    { x: -120, y: 80 },
+    { x: 10, y: 5 },
+    { x: 130, y: -85 },
+  ];
+
+  // Background guide track
+  ctx.strokeStyle = p.strokeDim;
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 12]);
+  ctx.lineDashOffset = -t * 36;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  ctx.bezierCurveTo(-180, 70, 140, 60, pts[3].x, pts[3].y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Animated bright path samples up to drawProg
+  const sampleBezier = (u: number) => {
+    const inv = 1 - u;
+    const x =
+      inv * inv * inv * pts[0].x +
+      3 * inv * inv * u * -180 +
+      3 * inv * u * u * 140 +
+      u * u * u * pts[3].x;
+    const y =
+      inv * inv * inv * pts[0].y +
+      3 * inv * inv * u * 70 +
+      3 * inv * u * u * 60 +
+      u * u * u * pts[3].y;
+    return { x, y };
+  };
+
+  ctx.save();
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 5;
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  const segments = 48;
+  const maxStep = Math.max(1, Math.floor(segments * drawProg));
+  for (let i = 0; i <= maxStep; i++) {
+    const pt = sampleBezier(i / segments);
+    if (i === 0) ctx.moveTo(pt.x, pt.y);
+    else ctx.lineTo(pt.x, pt.y);
+  }
+  ctx.stroke();
+
+  // Traveling glowing light orb along the path
+  const orbU = clamp01(((t * 0.24) % 1.0));
+  const orb = sampleBezier(Math.min(drawProg, orbU));
+  ctx.fillStyle = p.strokeMain;
+  ctx.shadowColor = p.accent;
+  ctx.shadowBlur = 24;
+  ctx.beginPath();
+  ctx.arc(orb.x, orb.y, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 3 Milestone nodes lighting up along the curve
+  const nodeUs = [0.12, 0.48, 0.82];
+  nodeUs.forEach((u, idx) => {
+    const nodePos = sampleBezier(u);
+    const nodeEnter = easeOutBack((t - (0.3 + idx * 0.4)) / 0.5);
+    if (nodeEnter <= 0.01) return;
+    const pulse = 1 + 0.14 * Math.sin(t * 3 + idx * 1.4);
+
+    ctx.save();
+    ctx.translate(nodePos.x, nodePos.y);
+    ctx.scale(nodeEnter, nodeEnter);
+
+    // Outer pulsing ring
+    ctx.strokeStyle = p.accent;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Core dot
+    ctx.fillStyle = p.accent;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Label pill positioned cleanly inside TikTok's horizontal safe corridor
+    const labelOffsetX = idx >= 1 ? -152 : 142;
+    ctx.fillStyle = p.cardBg;
+    ctx.strokeStyle = p.cardBorder;
+    ctx.lineWidth = 2;
+    drawRoundedRectPath(ctx, labelOffsetX - 105, -22, 210, 44, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = p.textPrimary;
+    ctx.font = `700 20px ${bodyFont}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${idx + 1}. ${steps[idx]}`, labelOffsetX, 0);
+    ctx.restore();
+  });
+
+  ctx.restore();
+}
+
+/** 3. Shield Protection (Щит на защитата) — pulsing octagonal shield deflecting dashed threats */
+function drawShieldProtection(ctx: any, _scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const enter = easeOutBack(t / 0.65);
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY);
+  ctx.scale(enter, enter);
+
+  // Expanding energy barrier rings
+  for (let i = 0; i < 3; i++) {
+    const cycle = ((t * 0.55 + i / 3) % 1);
+    const r = 130 + cycle * 155;
+    ctx.strokeStyle = p.accentSecondary;
+    ctx.globalAlpha = (1 - cycle) * 0.5;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+
+  // Incoming warning arrows bouncing off the outer defense barrier (only diagonals + horizontals so top/bottom labels stay spotless)
+  const angles = [-2.55, -0.58, 0.52, 2.58, 0, Math.PI];
+  angles.forEach((ang, idx) => {
+    const cycle = (t * 0.72 + idx * 0.21) % 1;
+    const hitPoint = 0.62;
+    if (cycle < hitPoint) {
+      const dist = 310 - (cycle / hitPoint) * 145;
+      const sx = Math.cos(ang) * dist;
+      const sy = Math.sin(ang) * dist;
+      const ex = Math.cos(ang) * (dist + 52);
+      const ey = Math.sin(ang) * (dist + 52);
+      ctx.strokeStyle = p.warningColor;
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      // Impact deflection spark ring on shield perimeter
+      const sparkP = (cycle - hitPoint) / (1 - hitPoint);
+      const ix = Math.cos(ang) * 162;
+      const iy = Math.sin(ang) * 162;
+      ctx.strokeStyle = p.accent;
+      ctx.globalAlpha = (1 - sparkP) * 0.9;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(ix, iy, 8 + sparkP * 28, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  });
+  ctx.globalAlpha = 1;
+
+  // Glowing geometric Islamic shield silhouette
+  const shieldPulse = 1 + 0.03 * Math.sin(t * 3.1);
+  ctx.save();
+  ctx.scale(shieldPulse, shieldPulse);
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 30;
+  ctx.fillStyle = p.cardBg;
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -142);
+  ctx.lineTo(118, -96);
+  ctx.lineTo(108, 36);
+  ctx.quadraticCurveTo(96, 118, 0, 158);
+  ctx.quadraticCurveTo(-96, 118, -108, 36);
+  ctx.lineTo(-118, -96);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Clean inner shield border + crisp glowing checkmark (100% modern, zero esoteric/mandala shapes)
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = p.strokeDim;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(0, -112);
+  ctx.lineTo(90, -75);
+  ctx.lineTo(82, 28);
+  ctx.quadraticCurveTo(72, 92, 0, 124);
+  ctx.quadraticCurveTo(-72, 92, -82, 28);
+  ctx.lineTo(-90, -75);
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 8.5;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(-34, 4);
+  ctx.lineTo(-8, 30);
+  ctx.lineTo(40, -24);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/** 4. Light from Darkness (Светлина през ислямска арка) — fanning volumetric light rays pushing back dark storm lines */
+function drawLightFromDarkness(ctx: any, _scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const reveal = easeOutCubic(t / 1.1);
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY + 20);
+
+  // Outer drifting dark storm lines receding outward as light grows
+  ctx.save();
+  ctx.strokeStyle = p.strokeDim;
+  ctx.lineWidth = 2.5;
+  ctx.globalAlpha = Math.max(0.12, 0.55 - reveal * 0.35);
+  for (let i = 0; i < 8; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const shift = reveal * 70 + Math.sin(t * 1.8 + i) * 14;
+    const x = side * (190 + (i % 4) * 32 + shift);
+    const y = -160 + i * 44;
+    ctx.beginPath();
+    ctx.moveTo(x - 35, y - 16);
+    ctx.lineTo(x + 35, y + 16);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Volumetric golden light rays fanning outward from the arch
+  ctx.save();
+  for (let i = -3; i <= 3; i++) {
+    const spread = i * 0.22 * reveal + 0.03 * Math.sin(t * 1.4 + i);
+    const rayLen = (270 + (3 - Math.abs(i)) * 45) * reveal;
+    const rayGrad = ctx.createLinearGradient(0, -40, Math.sin(spread) * rayLen, -40 - Math.cos(spread) * rayLen);
+    rayGrad.addColorStop(0, p.accentGlow);
+    rayGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rayGrad;
+    ctx.globalAlpha = 0.38 + 0.14 * Math.sin(t * 2 + i);
+    ctx.beginPath();
+    ctx.moveTo(-16, -20);
+    ctx.lineTo(Math.sin(spread - 0.07) * rayLen, -40 - Math.cos(spread - 0.07) * rayLen);
+    ctx.lineTo(Math.sin(spread + 0.07) * rayLen, -40 - Math.cos(spread + 0.07) * rayLen);
+    ctx.lineTo(16, -20);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Ornate glowing pointed Islamic arch frame
+  ctx.save();
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 26;
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 5.5;
+  drawIslamicArchPath(ctx, 0, 155, 250, 320);
+  ctx.stroke();
+
+  // Inner concentric arch line
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = p.strokeMain;
+  ctx.lineWidth = 2.2;
+  ctx.setLineDash([10, 8]);
+  ctx.lineDashOffset = -t * 22;
+  drawIslamicArchPath(ctx, 0, 155, 212, 284);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Ground reflection horizon
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-195, 155);
+  ctx.lineTo(195, 155);
+  ctx.stroke();
+
+  // Hanging glowing Islamic geometric lantern inside the arch (swaying gently)
+  const sway = 0.06 * Math.sin(t * 1.8);
+  ctx.translate(0, -155);
+  ctx.rotate(sway);
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, 82);
+  ctx.stroke();
+
+  ctx.shadowColor = p.accent;
+  ctx.shadowBlur = 28;
+  ctx.fillStyle = p.accent;
+  ctx.beginPath();
+  ctx.moveTo(0, 74);
+  ctx.lineTo(24, 102);
+  ctx.lineTo(16, 146);
+  ctx.lineTo(0, 162);
+  ctx.lineTo(-16, 146);
+  ctx.lineTo(-24, 102);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/** 5. Comparison Split (Сравнение 2 колони) — dimmed left card vs radiant elevated right card */
+function drawComparisonSplit(ctx: any, scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const leftEnter = easeOutBack((t - 0.1) / 0.55);
+  const rightEnter = easeOutBack((t - 0.45) / 0.6);
+  const floatR = Math.sin(t * 2.2) * 6;
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY);
+
+  // Animated vertical dashed divider
+  ctx.strokeStyle = p.strokeDim;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([10, 10]);
+  ctx.lineDashOffset = -t * 30;
+  ctx.beginPath();
+  ctx.moveTo(0, -165);
+  ctx.lineTo(0, 165);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Left card (Dimmed contrast / ✕)
+  ctx.save();
+  ctx.translate(-172, 16);
+  ctx.scale(leftEnter, leftEnter);
+  ctx.fillStyle = p.cardBg;
+  ctx.strokeStyle = p.warningColor;
+  ctx.globalAlpha = 0.78;
+  ctx.lineWidth = 2.6;
+  drawRoundedRectPath(ctx, -135, -135, 270, 270, 26);
+  ctx.fill();
+  ctx.stroke();
+
+  // Animated X icon
+  ctx.strokeStyle = p.warningColor;
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-28, -58);
+  ctx.lineTo(28, -2);
+  ctx.moveTo(28, -58);
+  ctx.lineTo(-28, -2);
+  ctx.stroke();
+
+  ctx.fillStyle = p.textMuted;
+  ctx.font = `800 26px ${displayFont}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(scene.leftLabel || "СУЕТА", 0, 68);
+  ctx.restore();
+
+  // Right card (Radiant glowing truth / ✓)
+  ctx.save();
+  ctx.translate(172, -12 + floatR);
+  ctx.scale(rightEnter, rightEnter);
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 32;
+  ctx.fillStyle = p.cardBg;
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 4.5;
+  drawRoundedRectPath(ctx, -142, -145, 284, 290, 28);
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Glowing circle + checkmark
+  ctx.strokeStyle = p.accentSecondary;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(0, -32, 48, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 7.5;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(-22, -32);
+  ctx.lineTo(-5, -14);
+  ctx.lineTo(26, -50);
+  ctx.stroke();
+
+  ctx.fillStyle = p.textPrimary;
+  ctx.font = `800 28px ${displayFont}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(scene.rightLabel || "ИСТИНА", 0, 74);
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/** 6. Steps Ladder (3 стъпки нагоре) — 3 ascending pedestals rising sequentially with glowing connectors */
+function drawStepsLadder(ctx: any, scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const steps = scene.steps || ["ИСКРЕНОСТ", "ТЪРПЕНИЕ", "ПОСТОЯНСТВО"];
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY + 20);
+
+  const configs = [
+    { x: -195, y: 110, h: 90, delay: 0.1 },
+    { x: 0, y: 20, h: 180, delay: 0.55 },
+    { x: 195, y: -75, h: 275, delay: 1.0 },
+  ];
+
+  // Animated dashed rising arrow arc behind steps
+  const arrowProg = easeOutCubic((t - 0.3) / 1.4);
+  ctx.save();
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 3.2;
+  ctx.setLineDash([10, 8]);
+  ctx.lineDashOffset = -t * 36;
+  ctx.beginPath();
+  ctx.moveTo(-195, 60);
+  ctx.lineTo(-195 + 390 * arrowProg, 60 - 185 * arrowProg);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  configs.forEach((cfg, idx) => {
+    const enter = easeOutBack((t - cfg.delay) / 0.55);
+    if (enter <= 0.01) return;
+    const isTop = idx === 2;
+    const bob = isTop ? Math.sin(t * 2.5) * 4 : 0;
+
+    ctx.save();
+    ctx.translate(cfg.x, cfg.y + bob + (1 - enter) * 55);
+    ctx.globalAlpha = clamp01(enter);
+
+    if (isTop) {
+      ctx.shadowColor = p.accentGlow;
+      ctx.shadowBlur = 28;
+    }
+    ctx.fillStyle = isTop ? p.accent : p.cardBg;
+    ctx.strokeStyle = isTop ? p.accent : p.cardBorder;
+    ctx.lineWidth = isTop ? 4 : 2.5;
+    drawRoundedRectPath(ctx, -84, 0, 168, cfg.h, 20);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Step badge circle above bar
+    ctx.fillStyle = isTop ? p.strokeMain : p.accent;
+    ctx.beginPath();
+    ctx.arc(0, -24, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.isLight ? "#FFFFFF" : "#07110E";
+    ctx.font = `800 22px ${displayFont}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(idx + 1), 0, -24);
+
+    // Step label inside pedestal
+    ctx.fillStyle = isTop ? (p.isLight ? "#FFFFFF" : "#07110E") : p.textPrimary;
+    ctx.font = `800 19px ${displayFont}`;
+    ctx.fillText(steps[idx], 0, 42);
+    ctx.restore();
+  });
+
+  ctx.restore();
+}
+
+/** 7. Dhikr Ripples (Вълни на Зикра) — expanding 8-point star waves radiating from luminous medallion */
+function drawDhikrRipples(ctx: any, scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const enter = easeOutBack(t / 0.65);
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY);
+  ctx.scale(enter, enter);
+
+  // 5 continuously radiating smooth circular light waves (calm natural ripples, zero star/mandala shapes)
+  for (let i = 0; i < 5; i++) {
+    const wave = (t * 0.34 + i / 5) % 1;
+    const rad = 115 + wave * 200;
+    ctx.save();
+    ctx.strokeStyle = i % 2 === 0 ? p.accent : p.accentSecondary;
+    ctx.globalAlpha = (1 - wave) * 0.65;
+    ctx.lineWidth = 3.2 * (1 - wave * 0.5);
+    if (i % 2 === 1) {
+      ctx.setLineDash([12, 10]);
+      ctx.lineDashOffset = -t * 22;
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, rad, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Central breathing octagonal medallion
+  const breathe = 1 + 0.045 * Math.sin(t * 2.2);
+  ctx.save();
+  ctx.scale(breathe, breathe);
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 36;
+  ctx.fillStyle = p.cardBg;
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 126, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Inner fine dashed ring
+  ctx.strokeStyle = p.strokeDim;
+  ctx.lineWidth = 1.8;
+  ctx.setLineDash([6, 8]);
+  ctx.lineDashOffset = t * 18;
+  ctx.beginPath();
+  ctx.arc(0, 0, 108, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Center phrase with generous circular inner padding
+  ctx.fillStyle = p.textPrimary;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  drawFittedHeadline(ctx, scene.centerPhrase || scene.headlineAccent, 0, 0, 174, 24, 16);
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/** 8. Hourglass Time (Пясъчен часовник) — real falling golden sand particles + emptying/filling chambers */
+function drawHourglassTime(ctx: any, _scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const enter = easeOutBack(t / 0.65);
+  const sandProg = clamp01(0.15 + (t / 9.0) * 0.72); // Smoothly drains across scene duration
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY);
+  ctx.scale(enter, enter);
+
+  // Orbiting subtle time ring
+  ctx.strokeStyle = p.strokeDim;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 10]);
+  ctx.lineDashOffset = -t * 24;
+  ctx.beginPath();
+  ctx.arc(0, 0, 210, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Top & Bottom ornate golden caps
+  ctx.fillStyle = p.accent;
+  drawRoundedRectPath(ctx, -118, -172, 236, 20, 10);
+  ctx.fill();
+  drawRoundedRectPath(ctx, -118, 152, 236, 20, 10);
+  ctx.fill();
+
+  // Glass outline
+  ctx.save();
+  ctx.strokeStyle = p.strokeMain;
+  ctx.lineWidth = 4.5;
+  ctx.fillStyle = p.cardBg;
+  ctx.beginPath();
+  ctx.moveTo(-98, -152);
+  ctx.bezierCurveTo(-98, -55, -18, -22, -12, 0);
+  ctx.bezierCurveTo(-18, 22, -98, 55, -98, 152);
+  ctx.lineTo(98, 152);
+  ctx.bezierCurveTo(98, 55, 18, 22, 12, 0);
+  ctx.bezierCurveTo(18, -22, 98, -55, 98, -152);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Upper draining sand triangle
+  const topRemaining = 1 - sandProg;
+  const topH = 115 * topRemaining;
+  const topHalfW = 76 * topRemaining;
+  ctx.fillStyle = p.accent;
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.lineTo(-topHalfW, -10 - topH);
+  ctx.lineTo(topHalfW, -10 - topH);
+  ctx.closePath();
+  ctx.fill();
+
+  // Lower filling sand mound
+  const botH = 115 * sandProg;
+  const botHalfW = 86 * Math.min(1, 0.35 + sandProg * 0.7);
+  ctx.beginPath();
+  ctx.moveTo(-botHalfW, 148);
+  ctx.quadraticCurveTo(0, 148 - botH * 1.45, botHalfW, 148);
+  ctx.closePath();
+  ctx.fill();
+
+  // Falling golden sand stream & animated grains
+  ctx.save();
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 12;
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 3.2;
+  ctx.setLineDash([4, 6]);
+  ctx.lineDashOffset = -t * 140;
+  ctx.beginPath();
+  ctx.moveTo(0, -6);
+  ctx.lineTo(0, 148 - botH * 0.65);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/** 9. Open Book & Rays (Разтворена книга и знание) — gently breathing pages + rising golden light rays */
+function drawOpenBookRays(ctx: any, _scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const enter = easeOutBack(t / 0.65);
+  const pageLift = Math.sin(t * 2.0) * 8;
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY + 30);
+  ctx.scale(enter, enter);
+
+  // Rising golden light rays from the center of the book
+  ctx.save();
+  for (let i = -2; i <= 2; i++) {
+    const ang = i * 0.25 + 0.03 * Math.sin(t * 1.6 + i);
+    const len = 220 + (2 - Math.abs(i)) * 38;
+    const g = ctx.createLinearGradient(0, -10, Math.sin(ang) * len, -10 - Math.cos(ang) * len);
+    g.addColorStop(0, p.accentGlow);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 18;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.45 + 0.2 * Math.sin(t * 2.4 + i);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.sin(ang) * len, -10 - Math.cos(ang) * len);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Glowing geometric dome arc above the book
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 2.2;
+  ctx.setLineDash([8, 10]);
+  ctx.lineDashOffset = -t * 20;
+  ctx.beginPath();
+  ctx.arc(0, -40, 195, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Minimalist open book (clean double curved pages, zero distorted text)
+  ctx.save();
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = p.cardBg;
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 4.5;
+
+  // Left page
+  ctx.beginPath();
+  ctx.moveTo(0, 110);
+  ctx.quadraticCurveTo(-90, 82 - pageLift * 0.4, -195, 102 - pageLift);
+  ctx.lineTo(-195, -40 - pageLift);
+  ctx.quadraticCurveTo(-90, -64 - pageLift * 0.4, 0, -25);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Right page
+  ctx.beginPath();
+  ctx.moveTo(0, 110);
+  ctx.quadraticCurveTo(90, 82 - pageLift * 0.4, 195, 102 - pageLift);
+  ctx.lineTo(195, -40 - pageLift);
+  ctx.quadraticCurveTo(90, -64 - pageLift * 0.4, 0, -25);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Subtle decorative abstract lines on both pages
+  ctx.strokeStyle = p.strokeDim;
+  ctx.lineWidth = 2.6;
+  for (let row = 0; row < 4; row++) {
+    const ry = -8 + row * 24;
+    ctx.beginPath();
+    ctx.moveTo(-162, ry - pageLift * 0.7);
+    ctx.lineTo(-32, ry + 6);
+    ctx.moveTo(32, ry + 6);
+    ctx.lineTo(162, ry - pageLift * 0.7);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/** 10. Compass Qibla (Компас на правия път) — damped spring needle locking onto radiant North star */
+function drawCompassQibla(ctx: any, _scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const enter = easeOutBack(t / 0.65);
+  // Real damped spring needle lock onto North (0 rad)
+  const needleAngle =
+    1.15 * Math.exp(-2.4 * t) * Math.cos(5.8 * t) + 0.03 * Math.sin(t * 2.2);
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY);
+  ctx.scale(enter, enter);
+
+  // Outer rotating degree ring
+  ctx.save();
+  ctx.rotate(t * 0.08);
+  ctx.strokeStyle = p.strokeDim;
+  ctx.lineWidth = 2.4;
+  ctx.setLineDash([4, 12]);
+  ctx.beginPath();
+  ctx.arc(0, 0, 195, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Compass body ring
+  ctx.fillStyle = p.cardBg;
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 162, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cardinal tick marks
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI) / 4;
+    const inner = i % 2 === 0 ? 128 : 142;
+    ctx.strokeStyle = i === 6 ? p.accent : p.strokeDim;
+    ctx.lineWidth = i % 2 === 0 ? 4 : 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(ang) * inner, Math.sin(ang) * inner);
+    ctx.lineTo(Math.cos(ang) * 156, Math.sin(ang) * 156);
+    ctx.stroke();
+  }
+
+  // Clean glowing directional diamond beacon above compass (zero star/mandala)
+  ctx.save();
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = p.accent;
+  ctx.beginPath();
+  ctx.moveTo(0, -226);
+  ctx.lineTo(14, -208);
+  ctx.lineTo(0, -190);
+  ctx.lineTo(-14, -208);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Swinging diamond needle
+  ctx.save();
+  ctx.rotate(needleAngle);
+  // North half (Glowing gold)
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = p.accent;
+  ctx.beginPath();
+  ctx.moveTo(0, -124);
+  ctx.lineTo(22, 0);
+  ctx.lineTo(-22, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // South half (Muted crisp outline)
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = p.strokeDim;
+  ctx.beginPath();
+  ctx.moveTo(0, 118);
+  ctx.lineTo(20, 0);
+  ctx.lineTo(-20, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Center pivot cap
+  ctx.fillStyle = p.strokeMain;
+  ctx.beginPath();
+  ctx.arc(0, 0, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/** 11. Seed to Tree (Дърво на добрите дела / Садака Джария) — golden seed sprouts into growing luminous branches & leaves */
+function drawSeedToTree(ctx: any, _scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const trunkProg = easeOutCubic(t / 1.1);
+  const branchProg = easeOutCubic((t - 0.55) / 0.9);
+  const leafProg = easeOutBack((t - 1.0) / 0.7);
+  const sway = Math.sin(t * 1.7) * 5;
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY + 145);
+
+  // Ground horizon & glowing seed
+  ctx.strokeStyle = p.strokeDim;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-180, 0);
+  ctx.lineTo(180, 0);
+  ctx.stroke();
+
+  ctx.save();
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = p.accent;
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 16, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Growing trunk
+  const trunkH = 195 * trunkProg;
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(sway * 0.3, -trunkH * 0.5, sway * 0.5, -trunkH);
+  ctx.stroke();
+
+  // Symmetrical branches growing outward
+  if (branchProg > 0.01) {
+    const branches = [
+      { sy: -105, ex: -115, ey: -190 },
+      { sy: -105, ex: 115, ey: -190 },
+      { sy: -155, ex: -85, ey: -255 },
+      { sy: -155, ex: 85, ey: -255 },
+      { sy: -190, ex: 0, ey: -295 },
+    ];
+    ctx.strokeStyle = p.strokeMain;
+    ctx.lineWidth = 4;
+    branches.forEach((b, idx) => {
+      const bx = b.ex * branchProg + sway * 0.6;
+      const by = b.sy + (b.ey - b.sy) * branchProg;
+      ctx.beginPath();
+      ctx.moveTo(sway * 0.4, b.sy);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+
+      if (leafProg > 0.05) {
+        const pulse = 1 + 0.08 * Math.sin(t * 2.4 + idx);
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.scale(leafProg * pulse, leafProg * pulse);
+        ctx.shadowColor = p.accentGlow;
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = idx % 2 === 0 ? p.accent : p.accentSecondary;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    });
+  }
+
+  ctx.restore();
+}
+
+/** 12. Key & Door (Ключът към вратата на Дуата / Облекчението) — golden key glides & turns, opening radiant Islamic door */
+function drawKeyDoor(ctx: any, _scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const keySlide = easeOutCubic(t / 0.85);
+  const openProg = easeInOutCubic((t - 0.85) / 0.9);
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY + 20);
+
+  // Radiant inner light spilling through the opening arched door
+  if (openProg > 0.02) {
+    const rad = ctx.createRadialGradient(0, -10, 10, 0, -10, 230 * openProg);
+    rad.addColorStop(0, p.accentGlow);
+    rad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rad;
+    ctx.fillRect(-240, -240, 480, 420);
+  }
+
+  // Outer arched doorframe
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 5;
+  drawIslamicArchPath(ctx, 0, 145, 220, 290);
+  ctx.stroke();
+
+  // Twin opening door panels (sliding smoothly apart)
+  const gap = 82 * openProg;
+  ctx.fillStyle = p.cardBg;
+  ctx.strokeStyle = p.strokeMain;
+  ctx.lineWidth = 3;
+  drawRoundedRectPath(ctx, -102 - gap * 0.45, -75, Math.max(12, 98 - gap * 0.6), 218, 10);
+  ctx.fill();
+  ctx.stroke();
+  drawRoundedRectPath(ctx, 4 + gap * 1.05, -75, Math.max(12, 98 - gap * 0.6), 218, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  // Minimalist golden key gliding in from bottom-left and rotating smoothly
+  const kx = -170 + 170 * keySlide;
+  const ky = 110 - 95 * keySlide;
+  const keyAlpha = clamp01(1 - Math.max(0, openProg - 0.35) * 1.8);
+  if (keyAlpha > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = keyAlpha;
+    ctx.translate(kx, ky);
+    ctx.rotate(-0.35 + 0.35 * keySlide + openProg * 0.8);
+    ctx.shadowColor = p.accentGlow;
+    ctx.shadowBlur = 22;
+    ctx.strokeStyle = p.accent;
+    ctx.lineWidth = 5.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(-44, 0, 24, 0, Math.PI * 2);
+    ctx.moveTo(-20, 0);
+    ctx.lineTo(54, 0);
+    ctx.moveTo(28, 0);
+    ctx.lineTo(28, 18);
+    ctx.moveTo(46, 0);
+    ctx.lineTo(46, 14);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+/** 13. Chain Break (Разкъсване на оковите / Покаяние) — two heavy chain links pull apart & break in a flash of light */
+function drawChainBreak(ctx: any, _scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const breakP = easeOutCubic((t - 0.75) / 0.7);
+  const tension = t < 0.75 ? Math.sin(t * 28) * 3 : 0;
+  const sep = 62 * breakP;
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY);
+
+  // Left chain link pulling left
+  ctx.save();
+  ctx.translate(-78 - sep + tension, 0);
+  ctx.rotate(-0.18 * breakP);
+  ctx.strokeStyle = breakP > 0.2 ? p.strokeDim : p.warningColor;
+  ctx.lineWidth = 10;
+  drawRoundedRectPath(ctx, -78, -36, 136, 72, 36);
+  ctx.stroke();
+  ctx.restore();
+
+  // Right chain link pulling right
+  ctx.save();
+  ctx.translate(78 + sep - tension, 0);
+  ctx.rotate(0.18 * breakP);
+  ctx.strokeStyle = breakP > 0.2 ? p.strokeDim : p.warningColor;
+  ctx.lineWidth = 10;
+  drawRoundedRectPath(ctx, -58, -36, 136, 72, 36);
+  ctx.stroke();
+  ctx.restore();
+
+  // Radiant light burst at the exact break point
+  if (breakP > 0.05) {
+    const burst = Math.sin(clamp01(breakP) * Math.PI);
+    ctx.save();
+    ctx.shadowColor = p.accentGlow;
+    ctx.shadowBlur = 28;
+    ctx.strokeStyle = p.accent;
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 6; i++) {
+      const ang = (i * Math.PI) / 3 + 0.25;
+      const r1 = 22 + breakP * 32;
+      const r2 = 58 + breakP * 85;
+      ctx.globalAlpha = Math.max(0.25, 1 - breakP * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+      ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.85 * burst + 0.35;
+    ctx.fillStyle = p.accent;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14 + 10 * Math.sin(t * 3), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+/** 14. Heart Clarity (Пречистване на сърцето / Ихляс) — dark spots dissolve into pure radiant emerald-gold glow */
+function drawHeartClarity(ctx: any, _scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
+  const enter = easeOutBack(t / 0.6);
+  const clarity = easeInOutCubic((t - 0.35) / 1.8);
+  const pulse = 1 + 0.04 * Math.sin(t * 2.5);
+
+  ctx.save();
+  ctx.translate(STAGE_CX, STAGE_CY);
+  ctx.scale(enter * pulse, enter * pulse);
+
+  // Outer purifying light aura expanding as clarity grows
+  const aura = ctx.createRadialGradient(0, 0, 20, 0, 0, 220);
+  aura.addColorStop(0, p.accentGlow);
+  aura.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalAlpha = 0.25 + 0.75 * clarity;
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, 220, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Clean minimalist geometric vessel/medallion symbolizing the pure heart
+  ctx.save();
+  ctx.shadowColor = p.accentGlow;
+  ctx.shadowBlur = 12 + 24 * clarity;
+  ctx.fillStyle = p.cardBg;
+  ctx.strokeStyle = p.accent;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 136, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Dark spots gradually dissolving away as clarity approaches 1
+  const spots = [
+    { x: -46, y: -32, r: 22 },
+    { x: 42, y: -18, r: 18 },
+    { x: -18, y: 44, r: 24 },
+    { x: 34, y: 36, r: 16 },
+  ];
+  spots.forEach((sp, i) => {
+    const fade = clamp01(1 - clarity * (1.1 + i * 0.12));
+    if (fade > 0.02) {
+      ctx.fillStyle = p.warningColor;
+      ctx.globalAlpha = fade * 0.55;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r * fade, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  ctx.globalAlpha = 1;
+
+  // Pure luminous core emerging in the center
+  ctx.save();
+  ctx.shadowColor = p.accent;
+  ctx.shadowBlur = 28 * clarity;
+  ctx.fillStyle = p.accent;
+  ctx.globalAlpha = 0.25 + 0.75 * clarity;
+  ctx.beginPath();
+  ctx.arc(0, 0, 28 + 26 * clarity, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// =========================================================================
+// TEMPLATE 15: BELIEVER WALKING PATH (2D Faceless Salafi Silhouette — Shaykh Ibn Uthaymeen fatwa)
+// Zero facial features (no eyes/nose/mouth/fingers/3D realism) — pure flat 2D explainer motion!
+// =========================================================================
+function drawBelieverWalkingPath(ctx: any, _scene: MotionScenePlan, localT: number, palette: MotionPaletteSpec) {
+  const appear = easeOutCubic(localT / 0.55);
+  const cx = STAGE_CX;
+  const baseY = STAGE_CY + 135;
+
+  ctx.save();
+  // Illuminated perspective path receding forward with moving golden stepping stones
+  const pathGrad = ctx.createLinearGradient(cx, baseY - 220, cx, baseY + 20);
+  pathGrad.addColorStop(0, palette.accentGlow);
+  pathGrad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = pathGrad;
+  ctx.globalAlpha = 0.32 * appear;
+  ctx.beginPath();
+  ctx.moveTo(cx - 28, baseY - 210);
+  ctx.lineTo(cx + 28, baseY - 210);
+  ctx.lineTo(cx + 210, baseY + 25);
+  ctx.lineTo(cx - 210, baseY + 25);
+  ctx.closePath();
+  ctx.fill();
+
+  // Animated glowing path guide rails
+  ctx.globalAlpha = 0.85 * appear;
+  ctx.strokeStyle = palette.accent;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx - 26, baseY - 205);
+  ctx.lineTo(cx - 195, baseY + 20);
+  ctx.moveTo(cx + 26, baseY - 205);
+  ctx.lineTo(cx + 195, baseY + 20);
+  ctx.stroke();
+
+  // Flowing stepping bars scrolling toward viewer for strong forward momentum
+  for (let i = 0; i < 6; i++) {
+    const flow = ((localT * 0.72 + i / 6) % 1);
+    const y = baseY - 195 + flow * flow * 215;
+    const halfW = 18 + flow * flow * 145;
+    ctx.globalAlpha = Math.sin(flow * Math.PI) * 0.75 * appear;
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 2.5 + flow * 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - halfW, y);
+    ctx.lineTo(cx + halfW, y);
+    ctx.stroke();
+  }
+
+  // Radiant horizon beacon ahead
+  const horizonPulse = 1 + 0.14 * Math.sin(localT * 4.2);
+  ctx.globalAlpha = 0.9 * appear;
+  ctx.fillStyle = palette.accent;
+  ctx.shadowColor = palette.accentGlow;
+  ctx.shadowBlur = 28;
+  ctx.beginPath();
+  ctx.arc(cx, baseY - 210, 14 * horizonPulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Clean 2D faceless silhouette walking forward with smooth animated stride
+  const stride = Math.sin(localT * 5.8);
+  const bob = Math.abs(Math.cos(localT * 5.8)) * -9;
+  const figX = cx;
+  const figY = baseY - 18 + bob;
+
+  ctx.save();
+  ctx.translate(figX, figY);
+  ctx.globalAlpha = appear;
+
+  // Soft ground shadow under feet
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(0, 18 - bob, 42, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const silColor = palette.isLight ? palette.strokeMain : "#FAF7F0";
+  ctx.fillStyle = silColor;
+  ctx.strokeStyle = silColor;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Legs (animated smooth walking stride)
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.moveTo(-10, -48);
+  ctx.lineTo(-10 + stride * 24, 6);
+  ctx.moveTo(10, -48);
+  ctx.lineTo(10 - stride * 24, 6);
+  ctx.stroke();
+
+  // Flowing modest thobe/cloak torso (clean 2D geometric shape, zero details)
+  ctx.beginPath();
+  ctx.moveTo(-22, -124);
+  ctx.quadraticCurveTo(0, -132, 22, -124);
+  ctx.lineTo(30, -34);
+  ctx.quadraticCurveTo(0, -26, -30, -34);
+  ctx.closePath();
+  ctx.fill();
+
+  // Arms swinging rhythmically opposite to legs
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.moveTo(-22, -114);
+  ctx.lineTo(-34 - stride * 14, -68);
+  ctx.moveTo(22, -114);
+  ctx.lineTo(34 + stride * 14, -68);
+  ctx.stroke();
+
+  // Completely featureless 2D head circle (0 eyes, 0 nose, 0 mouth) with subtle rim halo
+  ctx.shadowColor = palette.accentGlow;
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.arc(0, -158, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+
+// =========================================================================
+// TEMPLATE 16: BELIEVER DUA HANDS (2D Faceless Silhouette raising hands + ascending light)
+// =========================================================================
+function drawBelieverDuaHands(ctx: any, _scene: MotionScenePlan, localT: number, palette: MotionPaletteSpec) {
+  const appear = easeOutCubic(localT / 0.55);
+  const cx = STAGE_CX;
+  const cy = STAGE_CY + 60;
+  const breathe = Math.sin(localT * 2.8) * 6;
+
+  ctx.save();
+  ctx.globalAlpha = appear;
+
+  // Ascending golden light beams rising continuously from the raised hands
+  for (let i = -2; i <= 2; i++) {
+    const beamX = cx + i * 32;
+    const wave = 0.5 + 0.5 * Math.sin(localT * 3.6 + i * 1.1);
+    const beamGrad = ctx.createLinearGradient(beamX, cy - 30, beamX, cy - 270);
+    beamGrad.addColorStop(0, palette.accent);
+    beamGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.strokeStyle = beamGrad;
+    ctx.lineWidth = 3 + wave * 3;
+    ctx.globalAlpha = (0.28 + 0.42 * wave) * appear;
+    ctx.beginPath();
+    ctx.moveTo(beamX, cy - 35 + breathe);
+    ctx.lineTo(beamX + i * 14, cy - 260);
+    ctx.stroke();
+  }
+
+  // Rising glowing light orbs (prayers ascending)
+  for (let i = 0; i < 9; i++) {
+    const p = ((localT * 0.65 + i / 9) % 1);
+    const ox = cx + Math.sin(p * 6 + i * 2) * (24 + p * 48);
+    const oy = cy - 45 - p * 230;
+    ctx.globalAlpha = Math.sin(p * Math.PI) * 0.9 * appear;
+    ctx.fillStyle = i % 2 === 0 ? palette.accent : palette.accentSecondary;
+    ctx.shadowColor = palette.accentGlow;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(ox, oy, 3.5 + (1 - p) * 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+
+  // Clean 2D faceless upper-body silhouette + two raised curved silhouette hands (0 fingers, 0 facial features)
+  const silColor = palette.isLight ? palette.strokeMain : "#FAF7F0";
+  ctx.globalAlpha = appear;
+  ctx.fillStyle = silColor;
+  ctx.strokeStyle = silColor;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Shoulders & torso
+  ctx.beginPath();
+  ctx.moveTo(cx - 56, cy + 95);
+  ctx.quadraticCurveTo(cx - 52, cy + 8, cx, cy + 4);
+  ctx.quadraticCurveTo(cx + 52, cy + 8, cx + 56, cy + 95);
+  ctx.closePath();
+  ctx.fill();
+
+  // Featureless 2D head circle (tilted slightly upward in dua)
+  ctx.beginPath();
+  ctx.arc(cx, cy - 38, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Two raised arms & cupped 2D silhouette palms (gentle breathing motion)
+  ctx.lineWidth = 15;
+  ctx.beginPath();
+  ctx.moveTo(cx - 46, cy + 32);
+  ctx.quadraticCurveTo(cx - 86, cy + 6, cx - 64, cy - 32 + breathe);
+  ctx.moveTo(cx + 46, cy + 32);
+  ctx.quadraticCurveTo(cx + 86, cy + 6, cx + 64, cy - 32 + breathe);
+  ctx.stroke();
+
+  // Cupped palm arcs glowing softly with golden rim
+  ctx.strokeStyle = palette.accent;
+  ctx.lineWidth = 5;
+  ctx.shadowColor = palette.accentGlow;
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.arc(cx - 56, cy - 42 + breathe, 18, 0.3, Math.PI * 0.95);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx + 56, cy - 42 + breathe, 18, Math.PI * 0.05, Math.PI - 0.3);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// =========================================================================
+// TEMPLATE 17: BELIEVER SUJOOD PEACE (2D Faceless Silhouette in Sujood + Sakina Waves)
+// =========================================================================
+function drawBelieverSujoodPeace(ctx: any, _scene: MotionScenePlan, localT: number, palette: MotionPaletteSpec) {
+  const appear = easeOutCubic(localT / 0.55);
+  const cx = STAGE_CX;
+  const floorY = STAGE_CY + 105;
+
+  ctx.save();
+  // Continuous expanding Sakina (tranquility) waves radiating from the Sujood point
+  for (let i = 0; i < 4; i++) {
+    const waveP = ((localT * 0.55 + i / 4) % 1);
+    const radius = 35 + waveP * 255;
+    ctx.globalAlpha = (1 - waveP) * 0.65 * appear;
+    ctx.strokeStyle = i % 2 === 0 ? palette.accent : palette.accentSecondary;
+    ctx.lineWidth = 3.5 * (1 - waveP * 0.6);
+    ctx.beginPath();
+    ctx.arc(cx + 45, floorY - 10, radius, Math.PI, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Glowing prayer mat horizon line
+  ctx.globalAlpha = 0.85 * appear;
+  ctx.strokeStyle = palette.accent;
+  ctx.lineWidth = 3.5;
+  ctx.shadowColor = palette.accentGlow;
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.moveTo(cx - 190, floorY);
+  ctx.lineTo(cx + 190, floorY);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Clean 2D faceless silhouette in peaceful Sujood (side profile, zero facial features)
+  const breathe = Math.sin(localT * 2.2) * 3;
+  const silColor = palette.isLight ? palette.strokeMain : "#FAF7F0";
+  ctx.globalAlpha = appear;
+  ctx.fillStyle = silColor;
+
+  // Kneeling & bowed body silhouette (pure smooth geometric curve)
+  ctx.beginPath();
+  ctx.moveTo(cx - 110, floorY - 2);
+  ctx.quadraticCurveTo(cx - 105, floorY - 58, cx - 55, floorY - 74 + breathe);
+  ctx.quadraticCurveTo(cx - 5, floorY - 90 + breathe, cx + 38, floorY - 40 + breathe);
+  ctx.lineTo(cx + 48, floorY - 2);
+  ctx.lineTo(cx - 18, floorY - 2);
+  ctx.quadraticCurveTo(cx - 34, floorY - 34, cx - 64, floorY - 28);
+  ctx.lineTo(cx - 72, floorY - 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Featureless 2D head resting gently on the glowing prayer line
+  ctx.shadowColor = palette.accentGlow;
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.arc(cx + 68, floorY - 20, 21, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle golden glow halo right beneath forehead (symbol of closeness to Allah in Sujood)
+  const glowR = 26 + 8 * Math.sin(localT * 3.5);
+  const g = ctx.createRadialGradient(cx + 68, floorY, 2, cx + 68, floorY, glowR * 2);
+  g.addColorStop(0, palette.accentGlow);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx + 68, floorY, glowR * 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// =========================================================================
+// TEMPLATE 18: BELIEVER CROSSROADS (2D Faceless Silhouette choosing the Illuminated Path)
+// =========================================================================
+function drawBelieverCrossroads(ctx: any, scene: MotionScenePlan, localT: number, palette: MotionPaletteSpec) {
+  const appear = easeOutCubic(localT / 0.5);
+  const cx = STAGE_CX;
+  const baseY = STAGE_CY + 145;
+
+  ctx.save();
+  ctx.globalAlpha = appear;
+
+  // Left dim/warning dead-end branch
+  ctx.strokeStyle = palette.warningColor;
+  ctx.lineWidth = 4;
+  ctx.globalAlpha = 0.45 * appear;
+  ctx.setLineDash([10, 10]);
+  ctx.beginPath();
+  ctx.moveTo(cx - 16, baseY - 50);
+  ctx.quadraticCurveTo(cx - 80, baseY - 140, cx - 195, baseY - 210);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Right bright golden illuminated Hidayah path
+  ctx.globalAlpha = 0.95 * appear;
+  ctx.strokeStyle = palette.accent;
+  ctx.lineWidth = 6;
+  ctx.shadowColor = palette.accentGlow;
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.moveTo(cx + 16, baseY - 50);
+  ctx.quadraticCurveTo(cx + 80, baseY - 140, cx + 195, baseY - 210);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Animated pulsing directional light chevrons flowing up the illuminated right path
+  for (let i = 0; i < 4; i++) {
+    const flow = ((localT * 0.9 + i / 4) % 1);
+    const px = cx + 22 + flow * 165;
+    const py = baseY - 55 - flow * 150;
+    ctx.globalAlpha = Math.sin(flow * Math.PI) * 0.95 * appear;
+    ctx.fillStyle = palette.accent;
+    ctx.beginPath();
+    ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Labels above left & right paths
+  ctx.globalAlpha = 0.85 * appear;
+  ctx.font = `800 22px ${displayFont}`;
+  ctx.textAlign = "center";
+  ctx.fillStyle = palette.warningColor;
+  ctx.fillText((scene.leftLabel || "ЗАБЛУДА").slice(0, 14), cx - 165, baseY - 235);
+  ctx.fillStyle = palette.accent;
+  ctx.fillText((scene.rightLabel || "ИСТИНА").slice(0, 14), cx + 165, baseY - 235);
+
+  // Clean 2D faceless silhouette standing at the crossroads, leaning slightly toward the illuminated path
+  const lean = Math.sin(localT * 2.4) * 4 + 8;
+  const silColor = palette.isLight ? palette.strokeMain : "#FAF7F0";
+  ctx.globalAlpha = appear;
+  ctx.fillStyle = silColor;
+  ctx.strokeStyle = silColor;
+  ctx.lineCap = "round";
+
+  // Standing legs
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  ctx.moveTo(cx - 12, baseY - 46);
+  ctx.lineTo(cx - 18, baseY + 6);
+  ctx.moveTo(cx + 12, baseY - 46);
+  ctx.lineTo(cx + 20, baseY + 6);
+  ctx.stroke();
+
+  // Torso
+  ctx.beginPath();
+  ctx.moveTo(cx - 22 + lean * 0.3, baseY - 120);
+  ctx.lineTo(cx + 22 + lean * 0.3, baseY - 120);
+  ctx.lineTo(cx + 26, baseY - 40);
+  ctx.lineTo(cx - 26, baseY - 40);
+  ctx.closePath();
+  ctx.fill();
+
+  // Featureless 2D head circle
+  ctx.shadowColor = palette.accentGlow;
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.arc(cx + lean * 0.5, baseY - 150, 21, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawTemplate(ctx: any, scene: MotionScenePlan, localT: number, palette: MotionPaletteSpec) {
+  switch (scene.template) {
+    case "balance_scale":
+      drawBalanceScale(ctx, scene, localT, palette);
+      break;
+    case "path_journey":
+      drawPathJourney(ctx, scene, localT, palette);
+      break;
+    case "shield_protection":
+      drawShieldProtection(ctx, scene, localT, palette);
+      break;
+    case "light_from_darkness":
+      drawLightFromDarkness(ctx, scene, localT, palette);
+      break;
+    case "comparison_split":
+      drawComparisonSplit(ctx, scene, localT, palette);
+      break;
+    case "steps_ladder":
+      drawStepsLadder(ctx, scene, localT, palette);
+      break;
+    case "dhikr_ripples":
+      drawDhikrRipples(ctx, scene, localT, palette);
+      break;
+    case "hourglass_time":
+      drawHourglassTime(ctx, scene, localT, palette);
+      break;
+    case "open_book_rays":
+      drawOpenBookRays(ctx, scene, localT, palette);
+      break;
+    case "seed_to_tree":
+      drawSeedToTree(ctx, scene, localT, palette);
+      break;
+    case "key_door":
+      drawKeyDoor(ctx, scene, localT, palette);
+      break;
+    case "chain_break":
+      drawChainBreak(ctx, scene, localT, palette);
+      break;
+    case "heart_clarity":
+      drawHeartClarity(ctx, scene, localT, palette);
+      break;
+    case "believer_walking_path":
+      drawBelieverWalkingPath(ctx, scene, localT, palette);
+      break;
+    case "believer_dua_hands":
+      drawBelieverDuaHands(ctx, scene, localT, palette);
+      break;
+    case "believer_sujood_peace":
+      drawBelieverSujoodPeace(ctx, scene, localT, palette);
+      break;
+    case "believer_crossroads":
+      drawBelieverCrossroads(ctx, scene, localT, palette);
+      break;
+    case "compass_qibla":
+    default:
+      drawCompassQibla(ctx, scene, localT, palette);
+      break;
+  }
+}
+
+/**
+ * Draws the subtle retention progress bar (0% -> 100%), discreet brand handle (@orhan.islam),
+ * and optional compact source citation pill (e.g. "40 ХАДИСА #24") in 100% TikTok-safe zones.
+ */
+function drawRetentionChrome(
+  ctx: any,
+  tSec: number,
+  totalDurationSec: number,
+  palette: MotionPaletteSpec,
+  options?: { brandHandle?: string; citationLabel?: string },
+) {
+  const progress = clamp01(tSec / Math.max(1, totalDurationSec));
+
+  ctx.save();
+  // 1. Compact Source Citation Pill at y=408 (safely below lowered 2-line 3D top title at y=274..376 and above scene heading y=516)
+  const rawCite = (options?.citationLabel || "").trim();
+  if (rawCite) {
+    const cleanCite = rawCite.replace(/^\[|\]$/g, "").trim().toUpperCase().slice(0, 34);
+    ctx.font = `700 20px ${bodyFont}`;
+    const textW = ctx.measureText(cleanCite).width;
+    const pillW = Math.min(540, textW + 44);
+    const pillH = 36;
+    const pillX = STAGE_CX - pillW / 2;
+    const pillY = 408;
+
+    ctx.fillStyle = palette.cardBg;
+    ctx.globalAlpha = 0.82;
+    drawRoundedRectPath(ctx, pillX, pillY, pillW, pillH, 18);
+    ctx.fill();
+
+    ctx.strokeStyle = palette.cardBorder;
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = 0.88;
+    ctx.stroke();
+
+    ctx.fillStyle = palette.accent;
+    ctx.globalAlpha = 0.96;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(cleanCite, STAGE_CX, pillY + pillH / 2 + 1);
+  }
+
+  // 2. Sleek 4px Golden Retention Progress Bar at y=1238 (cleanly below sub-label pill y=1188 and above subtitles y=1420)
+  const barW = 280;
+  const barH = 4;
+  const barX = STAGE_CX - barW / 2;
+  const barY = 1238;
+
+  ctx.fillStyle = palette.strokeDim;
+  ctx.globalAlpha = 0.34;
+  drawRoundedRectPath(ctx, barX, barY, barW, barH, 2);
+  ctx.fill();
+
+  const fillW = Math.max(6, barW * progress);
+  ctx.fillStyle = palette.accent;
+  ctx.globalAlpha = 0.94;
+  ctx.shadowColor = palette.accentGlow;
+  ctx.shadowBlur = 10;
+  drawRoundedRectPath(ctx, barX, barY, fillW, barH, 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // 3. Discreet Brand Signature (@orhan.islam) cleanly below progress bar (y=1268)
+  const handle = (options?.brandHandle || "@orhan.islam").trim();
+  if (handle) {
+    ctx.font = `600 18px ${bodyFont}`;
+    ctx.fillStyle = palette.textMuted;
+    ctx.globalAlpha = 0.48;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    drawTrackedText(ctx, handle.toUpperCase(), STAGE_CX, 1268, 3.2);
+  }
+  ctx.restore();
+}
+
+/**
+ * Draws a single string as Blender-style 3D extruded metallic typography on Canvas:
+ * - Volumetric 3D cast drop shadow
+ * - 10-layer back-to-front 3D depth extrusion with darkened metallic bevel sides
+ * - Sculpted brushed metallic front face gradient (24k Gold vs Pearl Silver)
+ * - Crisp top rim bevel + animated diagonal Blender specular light sheen
+ */
+function drawBlender3DExtrudedText(
+  ctx: any,
+  text: string,
+  cx: number,
+  cy: number,
+  fontSize: number,
+  variant: "title" | "gold" | "sacred" | "white" | "arabic",
+  tSec: number,
+  options?: {
+    depthLayers?: number;
+    scale?: number;
+    tiltSkewX?: number;
+    alpha?: number;
+  },
+) {
+  if (!text) return;
+  const isTitle = variant === "title";
+  const depth = options?.depthLayers ?? (isTitle ? 6 : 6);
+  const scale = options?.scale ?? 1;
+  const skewX = options?.tiltSkewX ?? 0;
+  const alpha = options?.alpha ?? 1;
+
+  const isGold = variant === "gold" || variant === "arabic";
+  const isSacred = variant === "sacred";
+  const fontName = variant === "arabic" ? `"DejaVu Sans", serif` : displayFont;
+
+  ctx.save();
+  ctx.globalAlpha = clamp01(alpha);
+  ctx.translate(cx, cy);
+  if (skewX !== 0) {
+    ctx.transform(1, 0, skewX, 1, 0, 0);
+  }
+  if (scale !== 1) {
+    ctx.scale(scale, scale);
+  }
+  ctx.font = `${variant === "arabic" ? 700 : 900} ${Math.round(fontSize)}px ${fontName}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+
+  const strokeColor = "#070A10";
+  const outlineWidth = isTitle ? 7.5 : 9.0;
+
+  // 1. Clean tight 3D drop shadow (significantly lighter on Title per user preference!)
+  ctx.save();
+  ctx.shadowColor = isTitle ? "rgba(0, 0, 0, 0.34)" : "rgba(0, 0, 0, 0.52)";
+  ctx.shadowBlur = isTitle ? 8 : 13;
+  ctx.shadowOffsetX = isTitle ? 1.5 : 2;
+  ctx.shadowOffsetY = isTitle ? 5 : 8;
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = outlineWidth;
+  ctx.strokeText(text, depth * 0.22, depth * 0.95);
+  ctx.restore();
+
+  // 2. Back-to-front crisp sculpted 3D extrusion bevel stack
+  for (let d = depth; d >= 1; d--) {
+    const frac = d / depth; // 1 = back, 0 = front
+    const ox = d * 0.24;
+    const oy = d * 0.96;
+    let sideColor: string;
+    if (isGold) {
+      sideColor = frac > 0.6 ? "#2A1800" : frac > 0.3 ? "#5C3600" : "#8F5A00";
+    } else if (isSacred) {
+      sideColor = frac > 0.6 ? "#1E1608" : frac > 0.3 ? "#3E2E10" : "#664D1E";
+    } else {
+      sideColor = frac > 0.6 ? "#0B0F18" : frac > 0.3 ? "#1E2738" : "#3B4A62";
+    }
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = d === depth ? outlineWidth : outlineWidth * 0.85;
+    ctx.strokeText(text, ox, oy);
+    ctx.fillStyle = sideColor;
+    ctx.fillText(text, ox, oy);
+  }
+
+  // 3. Crisp black front-face outline for maximum contrast on both light & dark backgrounds
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = outlineWidth * 0.78;
+  ctx.strokeText(text, 0, 0);
+
+  // 4. Sculpted Bright Front Face Gradient (crisp vibrant yellow-gold vs pure bright white)
+  const halfH = fontSize * 0.52;
+  const grad = ctx.createLinearGradient(0, -halfH, 0, halfH);
+  if (isGold) {
+    grad.addColorStop(0, "#FFF6A3");
+    grad.addColorStop(0.42, "#FFD926");
+    grad.addColorStop(0.82, "#F5B800");
+    grad.addColorStop(1, "#DFA000");
+  } else if (isSacred) {
+    grad.addColorStop(0, "#FFFFFF");
+    grad.addColorStop(0.55, "#FFF2C2");
+    grad.addColorStop(1, "#F5D26B");
+  } else {
+    grad.addColorStop(0, "#FFFFFF");
+    grad.addColorStop(0.65, "#F7F9FC");
+    grad.addColorStop(1, "#E2E8F2");
+  }
+
+  ctx.save();
+  if (isGold) {
+    ctx.shadowColor = "rgba(255, 215, 0, 0.38)";
+    ctx.shadowBlur = 14;
+  }
+  ctx.fillStyle = grad;
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
+
+  // 5. Subtle diagonal Blender specular sheen
+  const textW = Math.max(40, ctx.measureText(text).width);
+  const sheenCycle = ((tSec * 0.38) % 2.2) - 0.5;
+  if (sheenCycle >= -0.2 && sheenCycle <= 1.2) {
+    const sx = (sheenCycle - 0.5) * (textW + 140);
+    const sheenGrad = ctx.createLinearGradient(sx - 55, -halfH, sx + 55, halfH);
+    sheenGrad.addColorStop(0, "rgba(255,255,255,0)");
+    sheenGrad.addColorStop(0.5, isGold ? "rgba(255,255,240,0.42)" : "rgba(255,255,255,0.28)");
+    sheenGrad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.save();
+    ctx.fillStyle = sheenGrad;
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Renders the Blender-grade 3D extruded Top Title (+ optional 3D Citation Pill)
+ * and frame-accurate Word-Synced 3D Subtitles strictly inside TikTok 9:16 Safe Zones.
+ */
+function drawBlender3DTitleAndSubtitles(
+  ctx: any,
+  text3d: Structured3DTextTrack,
+  tSec: number,
+  palette: MotionPaletteSpec,
+) {
+  // 1. TOP ZONE: Clean Blender 3D Extruded Title (y = 258..330, zero extra pill clutter)
+  const titleEnter = easeOutBack(clamp01(tSec / 0.45));
+  const titleFloatY = Math.sin(tSec * 1.2) * 2.2;
+  const titleSkew = Math.sin(tSec * 0.75) * 0.018;
+
+  if (text3d.titleLines && text3d.titleLines.length > 0) {
+    const longestLen = Math.max(1, ...text3d.titleLines.map((l) => l.length));
+    let titleFs = longestLen > 24 ? 42 : longestLen > 19 ? 46 : longestLen > 14 ? 50 : 54;
+    ctx.save();
+    ctx.font = `900 ${titleFs}px ${displayFont}`;
+    const maxMeasured = Math.max(...text3d.titleLines.map((l) => ctx.measureText(l).width));
+    ctx.restore();
+    if (maxMeasured > 780) {
+      titleFs = Math.max(36, Math.floor(titleFs * (780 / maxMeasured)));
+    }
+
+    const lineSpacing = titleFs * 1.18;
+    const startY = 262 + titleFloatY;
+
+    text3d.titleLines.forEach((line, idx) => {
+      drawBlender3DExtrudedText(
+        ctx,
+        line,
+        STAGE_CX,
+        startY + idx * lineSpacing,
+        titleFs,
+        "title",
+        tSec + idx * 0.15,
+        {
+          depthLayers: 6,
+          scale: 0.92 + 0.08 * titleEnter,
+          tiltSkewX: titleSkew,
+          alpha: clamp01(tSec / 0.22),
+        },
+      );
+    });
+  }
+
+  // 2. BOTTOM SAFE ZONE: 3D Quran Intro Arabic OR 3D Word-Synced Bulgarian Subtitles (y ~ 1385)
+  const qIntro = text3d.quranIntro;
+  if (qIntro?.arabicText && tSec >= qIntro.startSec && tSec <= qIntro.endSec) {
+    const localQ = Math.max(0, tSec - qIntro.startSec);
+    const fadeQ = Math.min(clamp01(localQ / 0.22), clamp01((qIntro.endSec - tSec) / 0.22));
+    drawBlender3DExtrudedText(ctx, qIntro.arabicText, STAGE_CX, 1385, 66, "arabic", tSec, {
+      depthLayers: 6,
+      scale: 0.94 + 0.06 * easeOutBack(clamp01(localQ / 0.32)),
+      alpha: fadeQ,
+    });
+    return;
+  }
+
+  const cues = text3d.cues || [];
+  let activeCue: Subtitle3DCue | null = null;
+  for (let i = 0; i < cues.length; i++) {
+    if (tSec >= cues[i].startSec && tSec <= cues[i].endSec) {
+      activeCue = cues[i];
+      break;
+    }
+  }
+  if (!activeCue) return;
+
+  const cueLocalT = Math.max(0, tSec - activeCue.startSec);
+  const cuePop = easeOutBack(clamp01(cueLocalT / 0.20));
+  const cueAlpha = clamp01(cueLocalT / 0.08);
+  const subFs = activeCue.fontSize || 66;
+  const lineSpacing = subFs * 1.24;
+  const baseCenterY = 1385;
+  const totalBlockH = (activeCue.lines.length - 1) * lineSpacing;
+  const firstLineY = baseCenterY - totalBlockH / 2 + (1 - cuePop) * 12;
+
+  let wordCursor = 0;
+  for (let lIdx = 0; lIdx < activeCue.lines.length; lIdx++) {
+    const tokens = activeCue.lines[lIdx].split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) continue;
+
+    ctx.save();
+    ctx.font = `900 ${Math.round(subFs)}px ${displayFont}`;
+    const spaceW = Math.max(26, ctx.measureText(" ").width * 1.65);
+    const tokenWidths = tokens.map((tok) => ctx.measureText(tok).width * 1.05);
+    ctx.restore();
+
+    const totalLineW =
+      tokenWidths.reduce((sum, w) => sum + w, 0) + spaceW * Math.max(0, tokens.length - 1);
+    const maxSafeW = 800;
+    const lineFitScale = totalLineW > maxSafeW ? maxSafeW / totalLineW : 1;
+    let curX = STAGE_CX - (totalLineW * lineFitScale) / 2;
+    const lineY = firstLineY + lIdx * lineSpacing;
+
+    for (let tIdx = 0; tIdx < tokens.length; tIdx++) {
+      const tok = tokens[tIdx];
+      const wMeta = activeCue.words[wordCursor];
+      wordCursor++;
+
+      const wHalf = (tokenWidths[tIdx] * lineFitScale) / 2;
+      const wordCenterX = curX + wHalf;
+      curX += tokenWidths[tIdx] * lineFitScale + spaceW * lineFitScale;
+
+      const isActive =
+        wMeta != null
+          ? tSec >= wMeta.startSec && tSec <= wMeta.endSec
+          : activeCue.words.length <= 1;
+
+      const wordLocalT = isActive && wMeta ? Math.max(0, tSec - wMeta.startSec) : 0;
+      const wordScalePop = isActive ? 1 + 0.07 * easeOutBack(clamp01(wordLocalT / 0.14)) : 1;
+
+      const variant = wMeta?.isTitleWord
+        ? "white"
+        : isActive
+          ? "gold"
+          : wMeta?.isSacred
+            ? "sacred"
+            : "white";
+
+      drawBlender3DExtrudedText(
+        ctx,
+        tok,
+        wordCenterX,
+        lineY - (isActive ? 2 : 0),
+        subFs * lineFitScale,
+        variant,
+        tSec + tIdx * 0.12,
+        {
+          depthLayers: isActive ? 7 : 6,
+          scale: (0.95 + 0.05 * cuePop) * wordScalePop,
+          tiltSkewX: Math.sin(tSec * 0.9) * 0.014,
+          alpha: cueAlpha,
+        },
+      );
+    }
+  }
+}
+
+const ALL_LIVE_25D_WORLDS: Motion2DArtStyleId[] = [
+  "desert_dunes_horizon",
+  "mosque_courtyard_night",
+  "mountain_river_valley",
+  "olive_grove_breeze",
+  "starlit_archway_journey",
+];
+
+/**
+ * Draws 100% PURE PROCEDURAL 30fps 2.5D ANIMATED FILM BACKGROUNDS (ZERO static images, ZERO Gemini Flash photos!).
+ * Every layer moves continuously at true multi-plane parallax speeds (far sky 0.25x -> distant peaks/domes 0.55x -> midground 1.0x -> foreground 1.5x).
+ */
+function drawLive25DAnimatedWorld(
+  ctx: any,
+  tSec: number,
+  worldId: Motion2DArtStyleId,
+  palette: MotionPaletteSpec,
+  voiceEnergy: number,
+) {
+  ctx.save();
+  const horizonY = 1290;
+
+  // Helper to draw a seamless scrolling wave/dune/mountain silhouette layer
+  const drawParallaxRidge = (
+    baseY: number,
+    amp1: number,
+    amp2: number,
+    freq1: number,
+    freq2: number,
+    speed: number,
+    fillStyle: string,
+    alpha: number,
+  ) => {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fillStyle;
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 24) {
+      const y =
+        baseY +
+        Math.sin(x * freq1 + tSec * speed) * amp1 +
+        Math.cos(x * freq2 + tSec * speed * 0.65) * amp2;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+
+  if (worldId === "desert_dunes_horizon") {
+    // 1. Radiant rising sun/horizon glow gently pulsing with voice
+    const sunY = 1040 - Math.sin(tSec * 0.22) * 35;
+    const sunGrad = ctx.createRadialGradient(STAGE_CX, sunY, 15, STAGE_CX, sunY, 340 + voiceEnergy * 50);
+    sunGrad.addColorStop(0, palette.accentGlow);
+    sunGrad.addColorStop(0.45, palette.spotlightRgba);
+    sunGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 500, W, 900);
+
+    // 2. Three true 2.5D parallax desert dune planes gliding smoothly
+    drawParallaxRidge(1180, 38, 18, 0.0045, 0.009, 0.22, palette.isLight ? "#C8B38A" : "#182A24", 0.55);
+    drawParallaxRidge(1295, 48, 22, 0.0038, 0.0075, 0.48, palette.isLight ? "#B3996B" : "#0D1E1A", 0.78);
+    drawParallaxRidge(1440, 55, 20, 0.0032, 0.006, 0.85, palette.bgOuter, 0.94);
+
+    // 3. Gently swaying 2D foreground palm silhouettes at left/right edges (1.5x depth)
+    const drawSwayingPalm = (baseX: number, dir: number) => {
+      const sway = Math.sin(tSec * 1.6 + dir) * 14;
+      ctx.save();
+      ctx.strokeStyle = palette.isLight ? "rgba(16,42,36,0.32)" : "rgba(4,12,10,0.72)";
+      ctx.lineCap = "round";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(baseX, 1650);
+      ctx.quadraticCurveTo(baseX + dir * 40, 1440, baseX + dir * 95 + sway, 1280);
+      ctx.stroke();
+      const topX = baseX + dir * 95 + sway;
+      const topY = 1280;
+      ctx.lineWidth = 6;
+      for (let f = -2; f <= 2; f++) {
+        const ang = -Math.PI / 2 + f * 0.48 + Math.sin(tSec * 2.1 + f) * 0.08;
+        ctx.beginPath();
+        ctx.moveTo(topX, topY);
+        ctx.quadraticCurveTo(
+          topX + Math.cos(ang) * 55,
+          topY + Math.sin(ang) * 55 - 15,
+          topX + Math.cos(ang) * 105,
+          topY + Math.sin(ang) * 95 + 22,
+        );
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+    drawSwayingPalm(20, 1);
+    drawSwayingPalm(W - 20, -1);
+  } else if (worldId === "mosque_courtyard_night") {
+    // 1. Smoothly scrolling 2.5D distant Islamic domes & slender minarets skyline (0.4x speed)
+    const scrollX = (tSec * 18) % 540;
+    ctx.save();
+    ctx.fillStyle = palette.isLight ? "rgba(16,42,36,0.16)" : "rgba(6,16,28,0.68)";
+    for (let rep = -1; rep <= 3; rep++) {
+      const ox = rep * 540 - scrollX;
+      // Central dome
+      ctx.beginPath();
+      ctx.arc(ox + 270, 1270, 110, Math.PI, 0);
+      ctx.lineTo(ox + 380, H);
+      ctx.lineTo(ox + 160, H);
+      ctx.closePath();
+      ctx.fill();
+      // Left & right minarets
+      ctx.fillRect(ox + 95, 1080, 22, 500);
+      ctx.beginPath();
+      ctx.moveTo(ox + 95, 1080);
+      ctx.lineTo(ox + 106, 1025);
+      ctx.lineTo(ox + 117, 1080);
+      ctx.fill();
+      ctx.fillRect(ox + 425, 1110, 20, 470);
+      ctx.beginPath();
+      ctx.moveTo(ox + 425, 1110);
+      ctx.lineTo(ox + 435, 1060);
+      ctx.lineTo(ox + 445, 1110);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 2. Two live swaying 2D brass courtyard lanterns on top-left & top-right arches casting pulsing golden glow!
+    const drawSwayingLantern = (anchorX: number, ropeLen: number, phase: number) => {
+      const swing = Math.sin(tSec * 1.45 + phase) * 0.14;
+      ctx.save();
+      ctx.translate(anchorX, 180);
+      ctx.rotate(swing);
+      ctx.strokeStyle = palette.accent;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, ropeLen);
+      ctx.stroke();
+
+      // Glowing lantern body
+      const glowR = 68 + 14 * Math.sin(tSec * 3.1 + phase) + voiceEnergy * 18;
+      const lg = ctx.createRadialGradient(0, ropeLen + 26, 4, 0, ropeLen + 26, glowR);
+      lg.addColorStop(0, palette.accentGlow);
+      lg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(0, ropeLen + 26, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = palette.accent;
+      ctx.globalAlpha = 0.9;
+      drawRoundedRectPath(ctx, -14, ropeLen + 6, 28, 40, 10);
+      ctx.fill();
+      ctx.restore();
+    };
+    drawSwayingLantern(125, 155, 0);
+    drawSwayingLantern(W - 125, 185, 2.1);
+
+    drawParallaxRidge(1430, 24, 10, 0.004, 0.008, 0.45, palette.bgOuter, 0.92);
+  } else if (worldId === "mountain_river_valley") {
+    // 1. Soft atmospheric sky haze bands (color-matched transparent stops -> ZERO muddy grey premultiply rings!)
+    for (let c = 0; c < 4; c++) {
+      const cx = ((tSec * (22 + c * 9) + c * 310) % (W + 420)) - 210;
+      const cy = 440 + c * 125;
+      const cg = ctx.createRadialGradient(cx, cy, 18, cx, cy, 200);
+      cg.addColorStop(0, palette.isLight ? "rgba(255,252,245,0.38)" : "rgba(210,238,245,0.12)");
+      cg.addColorStop(1, palette.isLight ? "rgba(255,252,245,0)" : "rgba(210,238,245,0)");
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 200, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Two dramatic 2.5D mountain peak silhouettes moving at 0.3x & 0.65x speed
+    drawParallaxRidge(1150, 82, 40, 0.0052, 0.011, 0.18, palette.isLight ? "#B5C4BC" : "#122938", 0.62);
+    drawParallaxRidge(1270, 68, 32, 0.0044, 0.009, 0.44, palette.isLight ? "#8FA59A" : "#0A1B26", 0.85);
+
+    // 3. Live shimmering flowing 2D river ripples scrolling continuously across lower valley
+    ctx.save();
+    ctx.strokeStyle = palette.accent;
+    ctx.lineCap = "round";
+    for (let r = 0; r < 9; r++) {
+      const ry = 1350 + r * 36;
+      const flowX = ((tSec * (70 + r * 14) + r * 140) % (W + 260)) - 130;
+      ctx.globalAlpha = 0.22 - r * 0.015;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(flowX, ry);
+      ctx.quadraticCurveTo(flowX + 90, ry - 8, flowX + 180, ry);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (worldId === "olive_grove_breeze") {
+    // 1. Rolling sunlit hills gliding at 2.5D parallax
+    drawParallaxRidge(1210, 44, 16, 0.004, 0.008, 0.25, palette.isLight ? "#B8C7AD" : "#103025", 0.6);
+    drawParallaxRidge(1335, 36, 18, 0.005, 0.009, 0.55, palette.isLight ? "#8BA37F" : "#082018", 0.88);
+
+    // 2. Swaying 2D cypress/olive tree silhouettes bending rhythmically in the wind
+    for (let i = 0; i < 7; i++) {
+      const tx = ((i * 185 - tSec * 28) % (W + 180) + (W + 180)) % (W + 180) - 90;
+      const h = 150 + (i % 3) * 45;
+      const sway = Math.sin(tSec * 2.0 + i * 1.1) * 14;
+      const baseY = 1370 + (i % 2) * 35;
+      ctx.save();
+      ctx.fillStyle = palette.isLight ? "rgba(15,65,48,0.34)" : "rgba(5,18,14,0.82)";
+      ctx.beginPath();
+      ctx.moveTo(tx - 26, baseY);
+      ctx.quadraticCurveTo(tx - 32 + sway * 0.4, baseY - h * 0.55, tx + sway, baseY - h);
+      ctx.quadraticCurveTo(tx + 32 + sway * 0.4, baseY - h * 0.55, tx + 26, baseY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  } else {
+    // starlit_archway_journey: Continuous 2.5D scrolling architectural arches rushing forward like a film camera glide!
+    ctx.save();
+    for (let i = 0; i < 5; i++) {
+      const depth = ((tSec * 0.36 + i / 5) % 1);
+      const scale = 0.28 + depth * depth * 1.45;
+      const archW = 680 * scale;
+      const archH = 980 * scale;
+      const bottomY = horizonY + depth * 280;
+      ctx.strokeStyle = i % 2 === 0 ? palette.accent : palette.strokeDim;
+      ctx.lineWidth = 1.5 + depth * 3.5;
+      ctx.globalAlpha = Math.sin(depth * Math.PI) * 0.42;
+      drawIslamicArchPath(ctx, STAGE_CX, bottomY, archW, archH);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/**
+ * Computes 2.5D camera offset & zoom for a given camera choreography profile
+ * so every video moves differently (zoom push, horizontal sweeps, pull-back reveal, vertical rise).
+ */
+function compute25DCamera(
+  sceneProg: number,
+  sceneIndex: number,
+  cameraProfile: MotionCameraProfileId = "zoom_push",
+  pureCinematic = false,
+): { zoom: number; panX: number; panY: number } {
+  const amp = pureCinematic ? 1.25 : 1.0;
+  const dir = sceneIndex % 2 === 0 ? 1 : -1;
+  switch (cameraProfile) {
+    case "pan_left_right":
+      return {
+        zoom: 1.09 + 0.04 * sceneProg,
+        panX: (sceneProg - 0.5) * 76 * dir * amp,
+        panY: Math.sin(sceneProg * Math.PI) * -14 * amp,
+      };
+    case "pan_right_left":
+      return {
+        zoom: 1.09 + 0.04 * sceneProg,
+        panX: (0.5 - sceneProg) * 76 * dir * amp,
+        panY: Math.sin(sceneProg * Math.PI) * 14 * amp,
+      };
+    case "pull_back_reveal":
+      return {
+        zoom: 1.16 - 0.11 * sceneProg,
+        panX: dir * (sceneProg - 0.5) * 34 * amp,
+        panY: (sceneProg - 0.5) * 24 * amp,
+      };
+    case "gentle_rise":
+      return {
+        zoom: 1.07 + 0.06 * sceneProg,
+        panX: dir * Math.sin(sceneProg * Math.PI) * 24 * amp,
+        panY: (0.5 - sceneProg) * 68 * amp,
+      };
+    case "zoom_push":
+    default:
+      return {
+        zoom: (pureCinematic ? 1.04 : 1.03) + (pureCinematic ? 0.12 : 0.09) * sceneProg,
+        panX: dir * (sceneProg - 0.5) * 48 * amp,
+        panY: (0.5 - sceneProg) * 26 * amp,
+      };
+  }
+}
+
+/**
+ * Draws Plane 1 (Far 2D Illustrated Background) with 2.5D camera choreography & readability scrim.
+ */
+function drawCinematicSceneBackdrop(
+  ctx: any,
+  img: any,
+  sceneProg: number,
+  sceneIndex: number,
+  alpha: number,
+  palette: MotionPaletteSpec,
+  pureCinematic = false,
+  cameraProfile: MotionCameraProfileId = "zoom_push",
+) {
+  if (!img || alpha <= 0.01) return;
+  const iw = img.width || W;
+  const ih = img.height || H;
+  const baseScale = Math.max(W / iw, H / ih);
+  const cam = compute25DCamera(sceneProg, sceneIndex, cameraProfile, pureCinematic);
+
+  const drawW = iw * baseScale * cam.zoom;
+  const drawH = ih * baseScale * cam.zoom;
+  const dx = (W - drawW) / 2 + cam.panX;
+  const dy = (H - drawH) / 2 + cam.panY;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(img, dx, dy, drawW, drawH);
+
+  // Palette-matched cinematic readability scrim:
+  // In pureCinematic mode, center stays bright & vivid (0.14) so the unique 2D artwork shines!
+  const scrimGrad = ctx.createLinearGradient(0, 0, 0, H);
+  if (palette.isLight) {
+    scrimGrad.addColorStop(0, "rgba(245, 238, 224, 0.72)");
+    scrimGrad.addColorStop(0.28, pureCinematic ? "rgba(245, 238, 224, 0.15)" : "rgba(245, 238, 224, 0.46)");
+    scrimGrad.addColorStop(0.68, pureCinematic ? "rgba(245, 238, 224, 0.20)" : "rgba(245, 238, 224, 0.50)");
+    scrimGrad.addColorStop(1, "rgba(235, 224, 200, 0.78)");
+  } else {
+    scrimGrad.addColorStop(0, "rgba(4, 10, 12, 0.76)");
+    scrimGrad.addColorStop(0.26, pureCinematic ? "rgba(4, 14, 14, 0.13)" : "rgba(4, 14, 14, 0.42)");
+    scrimGrad.addColorStop(0.66, pureCinematic ? "rgba(4, 14, 14, 0.19)" : "rgba(4, 14, 14, 0.48)");
+    scrimGrad.addColorStop(1, "rgba(4, 8, 12, 0.84)");
+  }
+  ctx.fillStyle = scrimGrad;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+/**
+ * Plane 2: Live 30fps 2D Atmospheric Animation Layer (5 distinct atmospheres rotated per video!).
+ */
+function draw25DAtmosphereLayer(
+  ctx: any,
+  tSec: number,
+  atmosphereId: MotionAtmosphereId,
+  palette: MotionPaletteSpec,
+  voiceEnergy: number,
+) {
+  ctx.save();
+  if (atmosphereId === "golden_sunbeams") {
+    for (let i = 0; i < 4; i++) {
+      const sway = Math.sin(tSec * (0.45 + i * 0.12) + i * 1.6) * 85;
+      const bx = 220 + i * 210 + sway;
+      ctx.save();
+      ctx.translate(bx, -160);
+      ctx.rotate(-0.24 + i * 0.05);
+      const grad = ctx.createLinearGradient(0, 0, 0, 1550);
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(0.22, palette.spotlightRgba);
+      grad.addColorStop(0.55, palette.accentGlow);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = (palette.isLight ? 0.14 : 0.22) + voiceEnergy * 0.08;
+      ctx.fillStyle = grad;
+      ctx.fillRect(-65, 0, 130, 1550);
+      ctx.restore();
+    }
+  } else if (atmosphereId === "drifting_mist") {
+    for (let i = 0; i < 3; i++) {
+      const speed = 26 + i * 16;
+      const offsetX = ((tSec * speed * (i % 2 === 0 ? 1 : -1)) % (W + 500) + (W + 500)) % (W + 500) - 250;
+      const my = 720 + i * 210 + Math.sin(tSec * 0.7 + i) * 28;
+      const mistGrad = ctx.createRadialGradient(offsetX, my, 40, offsetX, my, 420);
+      mistGrad.addColorStop(0, palette.isLight ? "rgba(255,252,245,0.32)" : "rgba(230,248,242,0.14)");
+      mistGrad.addColorStop(1, palette.isLight ? "rgba(255,252,245,0)" : "rgba(230,248,242,0)");
+      ctx.fillStyle = mistGrad;
+      ctx.fillRect(0, my - 420, W, 840);
+    }
+  } else if (atmosphereId === "mercy_rain") {
+    ctx.strokeStyle = palette.isLight ? "rgba(15, 94, 77, 0.28)" : "rgba(210, 240, 255, 0.32)";
+    ctx.lineCap = "round";
+    for (let i = 0; i < 34; i++) {
+      const rx = ((i * 173 + 91) % (W + 160)) - 80;
+      const speed = 420 + (i % 5) * 110;
+      const ry = ((tSec * speed + i * 197) % (H + 220)) - 110;
+      const len = 36 + (i % 4) * 14;
+      ctx.lineWidth = 1.2 + (i % 3) * 0.5;
+      ctx.globalAlpha = 0.22 + (i % 4) * 0.08;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - len * 0.22, ry + len);
+      ctx.stroke();
+    }
+  } else if (atmosphereId === "starry_shimmer") {
+    // Subtle shimmering upper aurora ribbon + twinkling 2D celestial sparks
+    const aurY = 420 + Math.sin(tSec * 0.6) * 35;
+    const aurGrad = ctx.createLinearGradient(0, aurY - 120, W, aurY + 120);
+    aurGrad.addColorStop(0, "rgba(0,0,0,0)");
+    aurGrad.addColorStop(0.5, palette.spotlightRgba);
+    aurGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = 0.35 + voiceEnergy * 0.14;
+    ctx.fillStyle = aurGrad;
+    ctx.fillRect(0, aurY - 120, W, 240);
+
+    ctx.fillStyle = palette.accent;
+    for (let i = 0; i < 24; i++) {
+      const sx = ((i * 239 + 67) % 980) + 50;
+      const sy = ((i * 157 + 190) % 780) + 210;
+      const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(tSec * (2.2 + (i % 4) * 0.7) + i));
+      ctx.globalAlpha = tw * 0.75;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.5 + (i % 3) * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (atmosphereId === "desert_breeze") {
+    // Flowing horizontal golden wind ribbons gliding gracefully across the scene
+    ctx.strokeStyle = palette.accent;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 5; i++) {
+      const yBase = 520 + i * 155;
+      const phase = tSec * (1.2 + i * 0.25) + i * 1.4;
+      ctx.globalAlpha = 0.14 + 0.08 * Math.sin(phase);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 60) {
+        const y = yBase + Math.sin(x * 0.008 - phase) * 26;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Plane 4: Foreground 2.5D Depth Parallax Bokeh (moves at 1.8x camera speed for genuine spatial depth!).
+ */
+function drawForeground25DParallax(
+  ctx: any,
+  tSec: number,
+  camPanX: number,
+  camPanY: number,
+  palette: MotionPaletteSpec,
+  voiceEnergy: number,
+) {
+  ctx.save();
+  const clearStop = palette.isLight ? "rgba(255,244,210,0)" : "rgba(245,199,107,0)";
+  for (let i = 0; i < 10; i++) {
+    const baseX = i % 2 === 0 ? 55 + (i * 43) % 180 : W - 55 - (i * 47) % 180;
+    const baseY = ((i * 271 + 180 - tSec * (46 + (i % 3) * 18)) % 1560 + 1560) % 1560 + 180;
+    // 1.8x foreground parallax displacement relative to background camera motion
+    const fx = baseX + camPanX * 1.8 + Math.sin(tSec * 1.4 + i) * 16;
+    const fy = baseY + camPanY * 1.8;
+    const r = 5 + (i % 4) * 3.5;
+    const grad = ctx.createRadialGradient(fx, fy, 0.8, fx, fy, r);
+    grad.addColorStop(0, palette.particleRgba);
+    grad.addColorStop(1, clearStop);
+    ctx.globalAlpha = 0.36 + voiceEnergy * 0.18;
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(fx, fy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Shared articulated 2D faceless Salafi character (Shaykh Ibn Uthaymeen fatwa: 0 eyes, 0 nose, 0 mouth, 0 fingers, 0 3D).
+ * Supports real walking stride, talking hand gestures, reaching/giving, and skyward dua!
+ */
+function drawArticulated2DCharacter(
+  ctx: any,
+  opts: {
+    x: number;
+    y: number; // feet ground Y
+    facing: 1 | -1;
+    walkPhase?: number;
+    armFrontAngle?: number; // radians relative to downward
+    armBackAngle?: number;
+    headNod?: number;
+    scale?: number;
+    color: string;
+    accentGlow: string;
+  },
+) {
+  const {
+    x,
+    y,
+    facing,
+    walkPhase = 0,
+    armFrontAngle = 0.25,
+    armBackAngle = -0.2,
+    headNod = 0,
+    scale = 1,
+    color,
+    accentGlow,
+  } = opts;
+  const stride = Math.sin(walkPhase);
+  const bob = Math.abs(Math.cos(walkPhase)) * (walkPhase !== 0 ? -7 : 0);
+
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.scale(facing * scale, scale);
+
+  // Soft ground shadow
+  ctx.fillStyle = "rgba(0,0,0,0.34)";
+  ctx.beginPath();
+  ctx.ellipse(0, 4 - bob, 36, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Back leg & Front leg
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  ctx.moveTo(-6, -54);
+  ctx.lineTo(-6 - stride * 24, -4);
+  ctx.moveTo(6, -54);
+  ctx.lineTo(6 + stride * 24, -4);
+  ctx.stroke();
+
+  // Back arm
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(-8, -124);
+  ctx.lineTo(-8 + Math.sin(armBackAngle) * 52, -124 + Math.cos(armBackAngle) * 52);
+  ctx.stroke();
+
+  // Flowing modest 2D thobe silhouette
+  ctx.beginPath();
+  ctx.moveTo(-20, -134);
+  ctx.quadraticCurveTo(0, -142, 20, -134);
+  ctx.lineTo(28, -38);
+  ctx.quadraticCurveTo(0, -30, -28, -38);
+  ctx.closePath();
+  ctx.fill();
+
+  // Front expressive arm
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.moveTo(10, -124);
+  ctx.lineTo(10 + Math.sin(armFrontAngle) * 56, -124 + Math.cos(armFrontAngle) * 56);
+  ctx.stroke();
+
+  // Completely featureless 2D head circle (0 eyes, 0 nose, 0 mouth)
+  ctx.shadowColor = accentGlow;
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.arc(headNod * 4, -166 + Math.abs(headNod) * 2, 21, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Renders full-screen 2D animated storytelling actions where characters actually walk from A -> B,
+ * converse with each other, give charity, enter a mosque archway, read, make dua, or bow in sujood!
+ */
+function drawComposed25DBlueprint(
+  ctx: any,
+  scene: MotionScenePlan,
+  bp: Custom25DSceneBlueprint,
+  localT: number,
+  palette: MotionPaletteSpec,
+) {
+  const sceneProg = clamp01(localT / Math.max(1.8, scene.durationSec));
+  const appear = easeOutCubic(localT / 0.45);
+  const groundY = STAGE_CY + 175;
+  const silColor = palette.isLight ? palette.strokeMain : "#FAF7F0";
+
+  // Sleek 2D illuminated ground stage line across the screen
+  ctx.save();
+  ctx.globalAlpha = 0.65 * appear;
+  const groundGrad = ctx.createLinearGradient(120, groundY, W - 120, groundY);
+  groundGrad.addColorStop(0, "rgba(0,0,0,0)");
+  groundGrad.addColorStop(0.2, palette.accent);
+  groundGrad.addColorStop(0.8, palette.accent);
+  groundGrad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.strokeStyle = groundGrad;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(120, groundY);
+  ctx.lineTo(W - 120, groundY);
+  ctx.stroke();
+  ctx.restore();
+
+  const actor = bp.actor;
+
+  // 1. WALK ACROSS SCENE: Character physically walks left -> right toward a glowing light doorway!
+  if (actor === "walk_across_scene" || actor === "walking_forward") {
+    const startX = 210;
+    const endX = 760;
+    const curX = startX + (endX - startX) * easeInOutCubic(sceneProg);
+    const walkPhase = localT * 6.4;
+
+    // Glowing destination arch on the right
+    ctx.save();
+    ctx.globalAlpha = 0.85 * appear;
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 4;
+    ctx.shadowColor = palette.accentGlow;
+    ctx.shadowBlur = 18;
+    drawIslamicArchPath(ctx, 835, groundY, 130, 235);
+    ctx.stroke();
+    const archGlow = ctx.createRadialGradient(835, groundY - 105, 10, 835, groundY - 105, 120);
+    archGlow.addColorStop(0, palette.accentGlow);
+    archGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = archGlow;
+    ctx.fillRect(720, groundY - 235, 230, 235);
+    ctx.restore();
+
+    // Glowing footsteps left behind as character walks
+    for (let f = 0; f < 5; f++) {
+      const fx = startX + f * 105;
+      if (curX > fx + 35) {
+        ctx.save();
+        ctx.globalAlpha = 0.45 * appear;
+        ctx.fillStyle = palette.accent;
+        ctx.beginPath();
+        ctx.ellipse(fx, groundY + 4, 14, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    drawArticulated2DCharacter(ctx, {
+      x: curX,
+      y: groundY,
+      facing: 1,
+      walkPhase,
+      armFrontAngle: Math.sin(walkPhase) * 0.45 + 0.15,
+      armBackAngle: -Math.sin(walkPhase) * 0.45,
+      scale: 1.05,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // 2. TWO PEOPLE TALKING: Two 2D faceless characters converse with animated gestures & floating wisdom light!
+  if (actor === "two_people_talking") {
+    const speakerX = 355 + Math.sin(localT * 0.8) * 8;
+    const listenerX = 685;
+    const gesture = 0.75 + Math.sin(localT * 4.6) * 0.42;
+    const nod = Math.sin(localT * 2.4) * 0.9;
+
+    // Animated golden wisdom / speech waves flowing from Speaker -> Listener
+    ctx.save();
+    for (let w = 0; w < 4; w++) {
+      const flow = (localT * 0.75 + w / 4) % 1;
+      const wx = speakerX + 75 + flow * (listenerX - speakerX - 150);
+      const wy = groundY - 155 - Math.sin(flow * Math.PI) * 34;
+      ctx.globalAlpha = Math.sin(flow * Math.PI) * 0.9 * appear;
+      ctx.fillStyle = w % 2 === 0 ? palette.accent : palette.accentSecondary;
+      ctx.shadowColor = palette.accentGlow;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 5 + Math.sin(flow * Math.PI) * 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Soft glowing speech arc rings between them
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 2.4;
+    for (let a = 0; a < 2; a++) {
+      const ap = (localT * 1.1 + a * 0.5) % 1;
+      ctx.globalAlpha = (1 - ap) * 0.55 * appear;
+      ctx.beginPath();
+      ctx.arc(speakerX + 40, groundY - 145, 28 + ap * 70, -0.55, 0.45);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Speaker (left, facing right, gesturing expressively)
+    drawArticulated2DCharacter(ctx, {
+      x: speakerX,
+      y: groundY,
+      facing: 1,
+      armFrontAngle: gesture,
+      armBackAngle: -0.18,
+      headNod: Math.sin(localT * 3.2) * 0.35,
+      scale: 1.08,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+
+    // Listener (right, facing left, gently nodding)
+    drawArticulated2DCharacter(ctx, {
+      x: listenerX,
+      y: groundY,
+      facing: -1,
+      armFrontAngle: 0.25 + Math.sin(localT * 1.8) * 0.1,
+      armBackAngle: -0.15,
+      headNod: nod,
+      scale: 1.05,
+      color: palette.isLight ? palette.accentSecondary : "#D7E6E0",
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // 3. HELPING / GIVING SADAQAH: Character A walks over to Character B and hands glowing barakah light!
+  if (actor === "helping_giving_sadaqah") {
+    const approach = clamp01(sceneProg / 0.45);
+    const giverX = 240 + 215 * easeOutCubic(approach);
+    const receiverX = 665;
+    const isWalking = approach < 0.96;
+    const giveProg = clamp01((sceneProg - 0.4) / 0.4);
+
+    // Glowing golden Sadaqah light orb transferred hand-to-hand + rising barakah sparks
+    if (giveProg > 0) {
+      const orbX = giverX + 75 + giveProg * (receiverX - giverX - 145);
+      const orbY = groundY - 118 - Math.sin(giveProg * Math.PI) * 26;
+      ctx.save();
+      ctx.fillStyle = palette.accent;
+      ctx.shadowColor = palette.accentGlow;
+      ctx.shadowBlur = 24;
+      ctx.beginPath();
+      ctx.arc(orbX, orbY, 13 + Math.sin(localT * 5) * 2, 0, Math.PI * 2);
+      ctx.fill();
+      for (let s = 0; s < 6; s++) {
+        const sp = (localT * 0.9 + s / 6) % 1;
+        ctx.globalAlpha = Math.sin(sp * Math.PI) * 0.85;
+        ctx.beginPath();
+        ctx.arc(orbX + Math.sin(sp * 5 + s) * 35, orbY - sp * 150, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    drawArticulated2DCharacter(ctx, {
+      x: giverX,
+      y: groundY,
+      facing: 1,
+      walkPhase: isWalking ? localT * 6.2 : 0,
+      armFrontAngle: isWalking ? Math.sin(localT * 6.2) * 0.4 : 1.25,
+      armBackAngle: -0.2,
+      scale: 1.06,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+
+    drawArticulated2DCharacter(ctx, {
+      x: receiverX,
+      y: groundY,
+      facing: -1,
+      armFrontAngle: 0.45 + giveProg * 0.7,
+      armBackAngle: -0.15,
+      headNod: giveProg * 0.7,
+      scale: 1.02,
+      color: palette.isLight ? palette.accentSecondary : "#D7E6E0",
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // 4. ENTERING MOSQUE ARCH: Character walks into a tall illuminated Islamic archway as golden light blooms!
+  if (actor === "entering_mosque_arch") {
+    const archX = 685;
+    const walkX = 225 + 425 * easeInOutCubic(sceneProg);
+    const walkPhase = localT * 6.0;
+
+    ctx.save();
+    const glowR = 135 + 110 * sceneProg;
+    const ag = ctx.createRadialGradient(archX, groundY - 140, 15, archX, groundY - 140, glowR);
+    ag.addColorStop(0, palette.accentGlow);
+    ag.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = ag;
+    ctx.beginPath();
+    ctx.arc(archX, groundY - 140, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 5;
+    ctx.shadowColor = palette.accentGlow;
+    ctx.shadowBlur = 18;
+    drawIslamicArchPath(ctx, archX, groundY, 210, 320);
+    ctx.stroke();
+    ctx.restore();
+
+    drawArticulated2DCharacter(ctx, {
+      x: walkX,
+      y: groundY,
+      facing: 1,
+      walkPhase,
+      armFrontAngle: Math.sin(walkPhase) * 0.4,
+      armBackAngle: -Math.sin(walkPhase) * 0.4,
+      scale: 1.06 - sceneProg * 0.14,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // 5. READING QURAN SEATED: Character seated beside a glowing lantern with open book radiating light rays!
+  if (actor === "reading_quran_seated") {
+    const cx = STAGE_CX;
+    const sway = Math.sin(localT * 2.1) * 4;
+
+    // Warm lantern on left
+    ctx.save();
+    const lg = ctx.createRadialGradient(cx - 175, groundY - 60, 8, cx - 175, groundY - 60, 110);
+    lg.addColorStop(0, palette.accentGlow);
+    lg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.arc(cx - 175, groundY - 60, 110, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = palette.accent;
+    drawRoundedRectPath(ctx, cx - 190, groundY - 76, 30, 54, 8);
+    ctx.fill();
+
+    // Open glowing book on right + rising golden rays of knowledge
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 4;
+    ctx.shadowColor = palette.accentGlow;
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.moveTo(cx + 30, groundY - 22);
+    ctx.quadraticCurveTo(cx + 75, groundY - 46, cx + 115, groundY - 22);
+    ctx.quadraticCurveTo(cx + 155, groundY - 46, cx + 200, groundY - 22);
+    ctx.stroke();
+    for (let r = -2; r <= 2; r++) {
+      ctx.globalAlpha = 0.35 + 0.25 * Math.sin(localT * 3 + r);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + 115 + r * 14, groundY - 40);
+      ctx.lineTo(cx + 115 + r * 42, groundY - 260);
+      ctx.stroke();
+    }
+
+    // Seated faceless 2D character gently swaying while reading
+    ctx.globalAlpha = appear;
+    ctx.fillStyle = silColor;
+    ctx.beginPath();
+    ctx.moveTo(cx - 105, groundY);
+    ctx.quadraticCurveTo(cx - 105, groundY - 98, cx - 45 + sway, groundY - 115);
+    ctx.quadraticCurveTo(cx + 10 + sway, groundY - 95, cx + 15, groundY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx - 32 + sway * 1.4, groundY - 146, 23, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // 6. MAKING DUA SKYWARD
+  if (actor === "making_dua_skyward" || actor === "raising_hands_dua") {
+    drawBelieverDuaHands(ctx, scene, localT, palette);
+    return;
+  }
+
+  // 7. SUJOOD TRANQUILITY
+  if (actor === "sujood_tranquility" || actor === "sujood_bowing") {
+    drawBelieverSujoodPeace(ctx, scene, localT, palette);
+    return;
+  }
+
+  // 8. CROSSROADS DECISION
+  if (actor === "crossroads_decision" || actor === "standing_crossroads") {
+    drawBelieverCrossroads(ctx, scene, localT, palette);
+    return;
+  }
+
+  // 9. CLIMBING MOUNTAIN STEPS (Start: bottom-left -> End: reaches glowing golden summit!)
+  if (actor === "climbing_mountain_steps") {
+    const stepCoords = [
+      { x: 260, y: groundY },
+      { x: 430, y: groundY - 52 },
+      { x: 600, y: groundY - 104 },
+      { x: 760, y: groundY - 156 },
+    ];
+    // Draw 3 ascending illuminated steps
+    for (let i = 1; i < stepCoords.length; i++) {
+      const sc = stepCoords[i];
+      const lit = sceneProg >= (i - 0.5) / 3;
+      ctx.save();
+      ctx.fillStyle = lit ? palette.accent : palette.cardBg;
+      ctx.globalAlpha = lit ? 0.85 * appear : 0.45 * appear;
+      ctx.shadowColor = palette.accentGlow;
+      ctx.shadowBlur = lit ? 18 : 0;
+      drawRoundedRectPath(ctx, sc.x - 68, sc.y, 136, groundY - sc.y + 4, 10);
+      ctx.fill();
+      ctx.restore();
+    }
+    const segF = sceneProg * 3;
+    const sIdx = Math.min(2, Math.floor(segF));
+    const localF = easeInOutCubic(segF - sIdx);
+    const curX = stepCoords[sIdx].x + (stepCoords[sIdx + 1].x - stepCoords[sIdx].x) * localF;
+    const curY = stepCoords[sIdx].y + (stepCoords[sIdx + 1].y - stepCoords[sIdx].y) * localF;
+
+    drawArticulated2DCharacter(ctx, {
+      x: curX,
+      y: curY,
+      facing: 1,
+      walkPhase: localT * 6.8,
+      armFrontAngle: Math.sin(localT * 6.8) * 0.45 + 0.2,
+      armBackAngle: -Math.sin(localT * 6.8) * 0.45,
+      scale: 0.96,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // 10. PLANTING SEED -> TREE (Start: plants glowing seed -> End: radiant blessed tree blooms tall!)
+  if (actor === "planting_seed_tree") {
+    const growP = clamp01((sceneProg - 0.2) / 0.72);
+    const treeX = 635;
+    // Glowing golden seed -> sprouting trunk -> branching glowing canopy
+    ctx.save();
+    ctx.fillStyle = palette.accent;
+    ctx.shadowColor = palette.accentGlow;
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.ellipse(treeX, groundY - 4, 14, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (growP > 0) {
+      const trunkH = 215 * easeOutCubic(growP);
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(treeX, groundY - 4);
+      ctx.lineTo(treeX, groundY - trunkH);
+      ctx.stroke();
+
+      const branchP = clamp01((growP - 0.35) / 0.65);
+      if (branchP > 0) {
+        const branches = [
+          { dx: -95, dy: -65, col: palette.accent },
+          { dx: 95, dy: -65, col: palette.accentSecondary },
+          { dx: -68, dy: -125, col: palette.accent },
+          { dx: 68, dy: -125, col: palette.accentSecondary },
+          { dx: 0, dy: -155, col: palette.accent },
+        ];
+        for (const b of branches) {
+          const ex = treeX + b.dx * easeOutBack(branchP);
+          const ey = groundY - trunkH * 0.55 + b.dy * easeOutBack(branchP);
+          ctx.strokeStyle = palette.strokeMain;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(treeX, groundY - trunkH * 0.65);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          ctx.fillStyle = b.col;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 16 * branchP, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+
+    const charX = 435 - 65 * easeOutCubic(growP);
+    drawArticulated2DCharacter(ctx, {
+      x: charX,
+      y: groundY,
+      facing: 1,
+      walkPhase: growP > 0 && growP < 0.35 ? localT * 5 : 0,
+      armFrontAngle: sceneProg < 0.28 ? 1.15 : 0.45 + growP * 0.85,
+      armBackAngle: -0.2,
+      headNod: -growP * 0.4,
+      scale: 1.02,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // 11. BREAKING SIN CHAINS (Start: bound in dark chains -> End: snaps chains into golden sparks & steps free!)
+  if (actor === "breaking_sin_chains") {
+    const snapP = clamp01((sceneProg - 0.35) / 0.45);
+    const charX = STAGE_CX + snapP * 60;
+
+    // Left & right chain links snapping violently outward
+    ctx.save();
+    ctx.strokeStyle = snapP > 0.1 ? palette.accent : "#7B8794";
+    ctx.lineWidth = 7;
+    const sep = 28 + easeOutCubic(snapP) * 190;
+    ctx.globalAlpha = (1 - snapP * 0.55) * appear;
+    drawRoundedRectPath(ctx, STAGE_CX - sep - 76, groundY - 125, 76, 34, 17);
+    ctx.stroke();
+    drawRoundedRectPath(ctx, STAGE_CX + sep, groundY - 125, 76, 34, 17);
+    ctx.stroke();
+
+    if (snapP > 0.05) {
+      for (let s = 0; s < 10; s++) {
+        const ang = (s / 10) * Math.PI * 2;
+        const dist = 25 + easeOutCubic(snapP) * 185;
+        ctx.fillStyle = palette.accent;
+        ctx.globalAlpha = (1 - snapP) * 0.95;
+        ctx.beginPath();
+        ctx.arc(STAGE_CX + Math.cos(ang) * dist, groundY - 110 + Math.sin(ang) * dist, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    drawArticulated2DCharacter(ctx, {
+      x: charX,
+      y: groundY,
+      facing: 1,
+      walkPhase: snapP > 0.3 ? localT * 5.8 : 0,
+      armFrontAngle: snapP > 0.05 ? 2.25 : 0.3,
+      armBackAngle: snapP > 0.05 ? -2.25 : -0.3,
+      scale: 1.06,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // 12. SHIELD BLOCKING DARKNESS (Start: dark trials fly in -> End: glowing Sabr shield shatters them into gold!)
+  if (actor === "shield_blocking_darkness") {
+    const charX = 370;
+    const shieldX = 485;
+
+    // Glowing golden shield arc
+    ctx.save();
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 9;
+    ctx.shadowColor = palette.accentGlow;
+    ctx.shadowBlur = 22;
+    ctx.beginPath();
+    ctx.arc(shieldX - 40, groundY - 110, 95, -0.75, 0.75);
+    ctx.stroke();
+
+    // Incoming dark red darts from right shattering into golden sparks at shieldX + 55
+    for (let i = 0; i < 4; i++) {
+      const p = (localT * 0.85 + i / 4) % 1;
+      const sx = 920 - p * (920 - (shieldX + 55));
+      const sy = groundY - 165 + i * 32;
+      if (p < 0.82) {
+        ctx.strokeStyle = palette.warningColor;
+        ctx.lineWidth = 4;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + 48, sy);
+        ctx.stroke();
+      } else {
+        const bp = (p - 0.82) / 0.18;
+        ctx.fillStyle = palette.accent;
+        ctx.globalAlpha = 1 - bp;
+        for (let k = -1; k <= 1; k++) {
+          ctx.beginPath();
+          ctx.arc(shieldX + 55 + bp * 40, sy + k * bp * 38, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+
+    drawArticulated2DCharacter(ctx, {
+      x: charX,
+      y: groundY,
+      facing: 1,
+      armFrontAngle: 1.45,
+      armBackAngle: -0.25,
+      scale: 1.06,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // 13. CARRYING LANTERN NIGHT (Start: enters dark path -> End: swinging brass lantern lights the whole road!)
+  if (actor === "carrying_lantern_night") {
+    const curX = 220 + 560 * easeInOutCubic(sceneProg);
+    const walkPhase = localT * 5.8;
+    const lanX = curX + 68;
+    const lanY = groundY - 102 + Math.sin(walkPhase) * 6;
+
+    ctx.save();
+    const cone = ctx.createRadialGradient(lanX, lanY, 8, lanX, lanY, 220);
+    cone.addColorStop(0, palette.accentGlow);
+    cone.addColorStop(0.5, palette.spotlightRgba);
+    cone.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.arc(lanX, lanY, 220, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = palette.accent;
+    drawRoundedRectPath(ctx, lanX - 11, lanY - 14, 22, 30, 7);
+    ctx.fill();
+    ctx.restore();
+
+    drawArticulated2DCharacter(ctx, {
+      x: curX,
+      y: groundY,
+      facing: 1,
+      walkPhase,
+      armFrontAngle: 1.22,
+      armBackAngle: -Math.sin(walkPhase) * 0.4,
+      scale: 1.05,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // 14. RECONCILING TWO BROTHERS (Start: far apart -> End: walk together & golden unity light rises between them!)
+  if (actor === "reconciling_two_brothers") {
+    const meetP = easeInOutCubic(clamp01(sceneProg / 0.72));
+    const leftX = 215 + 225 * meetP;
+    const rightX = 825 - 225 * meetP;
+    const isWalking = meetP < 0.96;
+
+    if (meetP > 0.65) {
+      const unityP = clamp01((meetP - 0.65) / 0.35);
+      ctx.save();
+      const ug = ctx.createRadialGradient(STAGE_CX, groundY - 130, 10, STAGE_CX, groundY - 130, 150 * unityP);
+      ug.addColorStop(0, palette.accentGlow);
+      ug.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = ug;
+      ctx.beginPath();
+      ctx.arc(STAGE_CX, groundY - 130, 150 * unityP, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawArticulated2DCharacter(ctx, {
+      x: leftX,
+      y: groundY,
+      facing: 1,
+      walkPhase: isWalking ? localT * 6.0 : 0,
+      armFrontAngle: isWalking ? Math.sin(localT * 6.0) * 0.4 : 1.15,
+      armBackAngle: -0.2,
+      scale: 1.04,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+    drawArticulated2DCharacter(ctx, {
+      x: rightX,
+      y: groundY,
+      facing: -1,
+      walkPhase: isWalking ? localT * 6.0 : 0,
+      armFrontAngle: isWalking ? Math.sin(localT * 6.0) * 0.4 : 1.15,
+      armBackAngle: -0.2,
+      scale: 1.04,
+      color: palette.isLight ? palette.accentSecondary : "#D7E6E0",
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // 15. STANDING BEFORE SCALES (Start: balanced -> End: golden good deeds tip the scale decisively!)
+  if (actor === "standing_before_scales") {
+    ctx.save();
+    ctx.translate(STAGE_CX + 75, STAGE_CY - 20);
+    ctx.scale(0.84, 0.84);
+    ctx.translate(-STAGE_CX, -STAGE_CY);
+    drawBalanceScale(ctx, scene, localT, palette);
+    ctx.restore();
+
+    drawArticulated2DCharacter(ctx, {
+      x: 255,
+      y: groundY,
+      facing: 1,
+      armFrontAngle: 0.75 + Math.sin(localT * 2.2) * 0.15,
+      armBackAngle: -0.15,
+      headNod: -0.25,
+      scale: 1.0,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // 16. WIPING DARKNESS TO LIGHT (Start: dark storm veil -> End: sweeping golden dawn clears the entire sky!)
+  if (actor === "wiping_darkness_to_light") {
+    const wipeX = -120 + (W + 320) * easeInOutCubic(sceneProg);
+    ctx.save();
+    // Remaining darkness on right side of wipe line
+    if (wipeX < W) {
+      ctx.fillStyle = "rgba(4, 8, 12, 0.52)";
+      ctx.fillRect(Math.max(0, wipeX), 360, W - Math.max(0, wipeX), 840);
+    }
+    // Radiant golden dawn curtain edge sweeping left -> right
+    const dawnGrad = ctx.createLinearGradient(wipeX - 180, 0, wipeX + 90, 0);
+    dawnGrad.addColorStop(0, "rgba(0,0,0,0)");
+    dawnGrad.addColorStop(0.65, palette.accentGlow);
+    dawnGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = dawnGrad;
+    ctx.fillRect(wipeX - 180, 360, 270, 840);
+    ctx.restore();
+
+    drawArticulated2DCharacter(ctx, {
+      x: STAGE_CX,
+      y: groundY,
+      facing: 1,
+      armFrontAngle: 0.35 + easeOutCubic(sceneProg) * 1.65,
+      armBackAngle: -0.25 - easeOutCubic(sceneProg) * 1.4,
+      headNod: -sceneProg * 0.5,
+      scale: 1.08,
+      color: silColor,
+      accentGlow: palette.accentGlow,
+    });
+    return;
+  }
+
+  // Fallback to animated prop / template
+  drawTemplate(ctx, scene.template === "cinematic_ai_scene" ? { ...scene, template: "believer_walking_path" } : scene, localT, palette);
+}
+
+export interface LoadedBlender3DAssets {
+  worlds: Map<string, any>;
+  worldOrder: string[];
+  /** Multi-frame animated Meshy + Blender 4.2 Cycles 3D story sequences keyed by scene index */
+  animatedStoryFrames: Map<number, any[]>;
+  titleImg: any | null;
+  titleCrop: BlenderCropRect | null;
+  headlinesImg: any | null;
+  headlineCrops: Record<string, BlenderCropRect>;
+  wordSprites: Map<string, { img: any; crop: BlenderCropRect }>;
+}
+
+const PROPHET_OR_ANGEL_MENTION_RE =
+  /(пророк|пратеник|аюб|айюб|юсуф|муса|ибрахим|мухаммед|мухаммад|иса|нух|якуб|сулейман|дауд|юнус|адам|ангел|меляик|джибрил)/i;
+
+async function decodeBlender3DAssets(
+  bundle: Blender3DAssetBundle | undefined | null,
+  loadImage: (input: any) => Promise<any>,
+): Promise<LoadedBlender3DAssets | undefined> {
+  if (!bundle) return undefined;
+  const path = await import("path");
+  const fs = (await import("fs")).promises;
+
+  const worlds = new Map<string, any>();
+  const worldOrder: string[] = [];
+  for (const [wId, info] of Object.entries(bundle.manifest.worlds || {})) {
+    try {
+      const buf = await fs.readFile(path.join(bundle.outputDir, info.file));
+      const img = await loadImage(buf);
+      worlds.set(wId, img);
+      worldOrder.push(wId);
+    } catch {}
+  }
+
+  let titleImg: any = null;
+  let titleCrop: BlenderCropRect | null = null;
+  if (bundle.manifest.title?.file) {
+    try {
+      const buf = await fs.readFile(path.join(bundle.outputDir, bundle.manifest.title.file));
+      titleImg = await loadImage(buf);
+      titleCrop = bundle.manifest.title.crop || null;
+    } catch {}
+  }
+
+  let headlinesImg: any = null;
+  const headlineCrops: Record<string, BlenderCropRect> = bundle.manifest.headlinesAtlas?.crops || {};
+  if (bundle.manifest.headlinesAtlas?.file) {
+    try {
+      const buf = await fs.readFile(path.join(bundle.outputDir, bundle.manifest.headlinesAtlas.file));
+      headlinesImg = await loadImage(buf);
+    } catch {}
+  }
+
+  const wordSprites = new Map<string, { img: any; crop: BlenderCropRect }>();
+  for (const atlas of bundle.manifest.wordAtlases || []) {
+    try {
+      const buf = await fs.readFile(path.join(bundle.outputDir, atlas.file));
+      const img = await loadImage(buf);
+      for (const [k, rect] of Object.entries(atlas.crops || {})) {
+        if (!rect?.empty && rect.w > 2 && rect.h > 2) {
+          wordSprites.set(k, { img, crop: rect });
+        }
+      }
+    } catch {}
+  }
+
+  const animatedStoryFrames = new Map<number, any[]>();
+  if (bundle.animatedStoryScenes) {
+    for (const [idxStr, info] of Object.entries(bundle.animatedStoryScenes)) {
+      const imgs: any[] = [];
+      for (const fp of info.frameFiles || []) {
+        try {
+          const buf = await fs.readFile(fp);
+          const img = await loadImage(buf);
+          imgs.push(img);
+        } catch {}
+      }
+      if (imgs.length > 0) {
+        animatedStoryFrames.set(Number(idxStr), imgs);
+      }
+    }
+  }
+
+  if (worlds.size === 0 && animatedStoryFrames.size === 0 && !titleImg && wordSprites.size === 0) {
+    return undefined;
+  }
+
+  return {
+    worlds,
+    worldOrder,
+    animatedStoryFrames,
+    titleImg,
+    titleCrop,
+    headlinesImg,
+    headlineCrops,
+    wordSprites,
+  };
+}
+
+function drawAnimatedBlender3DStoryLayer(
+  ctx: any,
+  assets: LoadedBlender3DAssets,
+  active: MotionScenePlan,
+  prevScene: MotionScenePlan | null,
+  localT: number,
+  sceneProg: number,
+  tSec: number,
+  palette: MotionPaletteSpec,
+  voiceEnergy: number,
+): boolean {
+  const frames = assets.animatedStoryFrames.get(active.index);
+  if (!frames || frames.length === 0) return false;
+
+  const drawInterpolatedSeq = (seq: any[], prog: number, alpha: number) => {
+    const fPos = clamp01(prog) * Math.max(0, seq.length - 1);
+    const i0 = Math.floor(fPos);
+    const i1 = Math.min(seq.length - 1, i0 + 1);
+    const frac = fPos - i0;
+
+    ctx.save();
+    ctx.globalAlpha = clamp01(alpha);
+    ctx.drawImage(seq[i0], 0, 0, W, H);
+    if (i1 !== i0 && frac > 0.01) {
+      ctx.globalAlpha = clamp01(alpha * frac);
+      ctx.drawImage(seq[i1], 0, 0, W, H);
+    }
+    ctx.restore();
+  };
+
+  // Smooth 0.42s cinema crossfade from previous animated 3D Cycles scene's final frame
+  const crossFade = prevScene && localT < 0.42 ? easeInOutCubic(localT / 0.42) : 1;
+  const prevSeq = prevScene ? assets.animatedStoryFrames.get(prevScene.index) : undefined;
+  if (crossFade < 1 && prevSeq && prevSeq.length > 0) {
+    drawInterpolatedSeq(prevSeq, 1.0, 1.0);
+    drawInterpolatedSeq(frames, sceneProg, crossFade);
+  } else {
+    drawInterpolatedSeq(frames, sceneProg, 1.0);
+  }
+
+  // Subtle top + bottom cinema readability gradient so 3D Cyrillic Title & Subtitles pop crisply
+  ctx.save();
+  const topScrim = ctx.createLinearGradient(0, 0, 0, 440);
+  topScrim.addColorStop(0, "rgba(3, 6, 14, 0.58)");
+  topScrim.addColorStop(0.65, "rgba(3, 6, 14, 0.24)");
+  topScrim.addColorStop(1, "rgba(3, 6, 14, 0)");
+  ctx.fillStyle = topScrim;
+  ctx.fillRect(0, 0, W, 440);
+
+  const botScrim = ctx.createLinearGradient(0, 1230, 0, H);
+  botScrim.addColorStop(0, "rgba(3, 6, 14, 0)");
+  botScrim.addColorStop(0.45, "rgba(3, 6, 14, 0.46)");
+  botScrim.addColorStop(1, "rgba(2, 4, 10, 0.72)");
+  ctx.fillStyle = botScrim;
+  ctx.fillRect(0, 1230, W, H - 1230);
+
+  // Subtle voice-reactive foreground floating light dust motes
+  ctx.fillStyle = palette.particleRgba;
+  for (let i = 0; i < 16; i++) {
+    const pt = PARTICLES[i];
+    const py = ((pt.baseY - tSec * pt.speedY * 0.75) % 1400 + 1400) % 1400 + 220;
+    const px = pt.baseX + Math.sin(tSec * pt.swayFreq + pt.phase) * pt.swayAmp;
+    const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(tSec * 2.2 + pt.phase));
+    ctx.globalAlpha = tw * (0.35 + voiceEnergy * 0.25);
+    ctx.beginPath();
+    ctx.arc(px, py, pt.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  return true;
+}
+
+function resolveBlenderWorldImage(assets: LoadedBlender3DAssets, scene: MotionScenePlan): any | null {
+  const desired = mapSceneWorldToBlenderWorldId(scene.customBlueprint?.world, scene.index || 0);
+  if (assets.worlds.has(desired)) return assets.worlds.get(desired);
+  if (assets.worldOrder.length > 0) {
+    const fallbackId = assets.worldOrder[(scene.index || 0) % assets.worldOrder.length];
+    return assets.worlds.get(fallbackId) || null;
+  }
+  return null;
+}
+
+function drawBlender3DWorldLayer(
+  ctx: any,
+  assets: LoadedBlender3DAssets,
+  active: MotionScenePlan,
+  prevScene: MotionScenePlan | null,
+  localT: number,
+  sceneProg: number,
+  tSec: number,
+  palette: MotionPaletteSpec,
+  voiceEnergy: number,
+) {
+  const curImg = resolveBlenderWorldImage(assets, active);
+  if (!curImg) return false;
+
+  const moveStyle = active.customBlueprint?.motionStyle || "zoom_in_dramatic";
+  // Smooth overscan camera choreography (zoom >= 1.08 so panning never exposes edges)
+  const zoom =
+    moveStyle === "zoom_in_dramatic"
+      ? 1.06 + 0.08 * easeInOutCubic(sceneProg)
+      : moveStyle === "pulse_reveal"
+        ? 1.07 + 0.05 * Math.sin(sceneProg * Math.PI)
+        : 1.08 + 0.05 * easeInOutCubic(sceneProg);
+  const panX =
+    moveStyle === "pan_sweep_right"
+      ? (sceneProg - 0.5) * 46
+      : moveStyle === "pan_sweep_left"
+        ? (0.5 - sceneProg) * 46
+        : Math.sin(tSec * 0.45) * 14;
+  const panY =
+    moveStyle === "rise_upward"
+      ? (0.5 - sceneProg) * 38
+      : Math.cos(tSec * 0.35) * 10;
+
+  const drawWorldImg = (img: any, z: number, px: number, py: number, alpha: number) => {
+    ctx.save();
+    ctx.globalAlpha = clamp01(alpha);
+    ctx.translate(W / 2 + px, H / 2 + py);
+    ctx.scale(z, z);
+    ctx.drawImage(img, -W / 2, -H / 2, W, H);
+    ctx.restore();
+  };
+
+  // Smooth 0.45s cinematic crossfade from previous 3D Blender world
+  const crossFade = prevScene && localT < 0.45 ? easeInOutCubic(localT / 0.45) : 1;
+  if (crossFade < 1 && prevScene) {
+    const prevImg = resolveBlenderWorldImage(assets, prevScene);
+    if (prevImg && prevImg !== curImg) {
+      drawWorldImg(prevImg, 1.12, 0, 0, 1);
+      drawWorldImg(curImg, zoom, panX, panY, crossFade);
+    } else {
+      drawWorldImg(curImg, zoom, panX, panY, 1);
+    }
+  } else {
+    drawWorldImg(curImg, zoom, panX, panY, 1);
+  }
+
+  // Living 30fps voice-reactive volumetric sanctuary glow + golden light dust motes
+  ctx.save();
+  const glowR = 340 + voiceEnergy * 75;
+  const sg = ctx.createRadialGradient(STAGE_CX, STAGE_CY + 10, 20, STAGE_CX, STAGE_CY + 10, glowR);
+  sg.addColorStop(0, palette.accentGlow);
+  sg.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalAlpha = palette.isLight ? 0.14 + voiceEnergy * 0.08 : 0.18 + voiceEnergy * 0.12;
+  ctx.fillStyle = sg;
+  ctx.fillRect(0, 380, W, 940);
+
+  // Floating 3D-lit golden bokeh dust particles rising organically
+  ctx.fillStyle = palette.particleRgba;
+  for (let i = 0; i < 28; i++) {
+    const pt = PARTICLES[i];
+    const py = ((pt.baseY - tSec * pt.speedY * 0.85) % 1500 + 1500) % 1500 + 180;
+    const px = pt.baseX + Math.sin(tSec * pt.swayFreq + pt.phase) * pt.swayAmp;
+    const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 2.2 + pt.phase));
+    ctx.globalAlpha = twinkle * (palette.isLight ? 0.42 : 0.65);
+    ctx.beginPath();
+    ctx.arc(px, py, pt.radius * 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Gentle bottom vignette scrim so 3D subtitles always pop with ultra-clean contrast
+  const botGrad = ctx.createLinearGradient(0, 1260, 0, H);
+  botGrad.addColorStop(0, "rgba(0,0,0,0)");
+  botGrad.addColorStop(0.55, palette.isLight ? "rgba(32, 24, 14, 0.24)" : "rgba(3, 6, 14, 0.42)");
+  botGrad.addColorStop(1, palette.isLight ? "rgba(24, 18, 10, 0.45)" : "rgba(2, 4, 10, 0.68)");
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = botGrad;
+  ctx.fillRect(0, 1260, W, H - 1260);
+  ctx.restore();
+
+  return true;
+}
+
+function drawBlenderGrounded2DSilhouette(
+  ctx: any,
+  scene: MotionScenePlan,
+  sceneProg: number,
+  localT: number,
+  palette: MotionPaletteSpec,
+  sceneAlpha: number,
+  titleText?: string,
+  voiceEnergy = 0.5,
+  characterStyle: "tanzil_vector" | "cinema_silhouette" = "tanzil_vector",
+) {
+  // Resolves the exact physical real-action choreography matching the spoken sentence!
+  // Strict Salafi Aqeedah guardrail is built into resolveRealActionForScene:
+  // whenever a scene depicts a Prophet or Angel, it automatically selects a 100% human-free
+  // symbolic physical action (0 human silhouettes) so every beat still acts out its meaning!
+  const action = resolveRealActionForScene({
+    aiAction: scene.realAction,
+    spokenText: scene.spokenText,
+    actionSummaryBg: scene.actionSummaryBg,
+    headlineTop: scene.headlineTop,
+    headlineAccent: scene.headlineAccent,
+    actorId: scene.customBlueprint?.actor,
+    template: scene.template,
+    titleText,
+    sceneIndex: scene.index,
+  });
+
+  renderRealActionScene(ctx, {
+    action,
+    p: sceneProg,
+    localT,
+    voiceEnergy,
+    palette,
+    sceneAlpha,
+    groundY: 1134,
+    stageCx: STAGE_CX,
+    overlayMode: "blender_grounded",
+    characterStyle,
+    tanzilWorld: scene.tanzilWorld,
+    leftLabel: scene.leftLabel,
+    rightLabel: scene.rightLabel,
+  });
+}
+
+function drawBlender3DHeadlineAndSubLabel(
+  ctx: any,
+  assets: LoadedBlender3DAssets,
+  scene: MotionScenePlan,
+  localT: number,
+  palette: MotionPaletteSpec,
+  sceneAlpha: number,
+) {
+  const crop = assets.headlineCrops[String(scene.index)];
+  const enter = easeOutBack(clamp01(localT / 0.45));
+  const subProg = easeOutCubic(clamp01((localT - 0.25) / 0.42));
+
+  if (assets.headlinesImg && crop && !crop.empty) {
+    const maxDrawW = 820;
+    const maxDrawH = 185;
+    const scaleFit = Math.min(1.12, maxDrawW / Math.max(1, crop.w), maxDrawH / Math.max(1, crop.h));
+    const drawW = crop.w * scaleFit;
+    const drawH = crop.h * scaleFit;
+    const pop = 0.88 + 0.12 * enter;
+    const cy = 500 + (1 - enter) * 18;
+
+    ctx.save();
+    ctx.globalAlpha = clamp01(sceneAlpha * clamp01(localT / 0.25));
+    ctx.translate(STAGE_CX, cy);
+    ctx.scale(pop, pop);
+    ctx.drawImage(assets.headlinesImg, crop.x, crop.y, crop.w, crop.h, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+  } else {
+    drawSceneTypography(ctx, scene, localT, palette, sceneAlpha);
+    return;
+  }
+
+  // Sleek Sub-Label Glass Pill cleanly below floor horizon (y = 1188)
+  if (scene.subLabel) {
+    const subAlpha = sceneAlpha * subProg * 0.94;
+    ctx.save();
+    ctx.font = `700 22px ${bodyFont}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const subY = 1188 + (1 - subProg) * 12;
+    const textW = ctx.measureText(scene.subLabel).width + scene.subLabel.length * 6.5;
+    const pillW = Math.min(620, textW + 52);
+    const pillH = 34;
+
+    ctx.globalAlpha = subAlpha * (palette.isLight ? 0.76 : 0.80);
+    ctx.fillStyle = palette.cardBg;
+    drawRoundedRectPath(ctx, STAGE_CX - pillW / 2, subY - pillH / 2, pillW, pillH, 17);
+    ctx.fill();
+    ctx.strokeStyle = palette.cardBorder;
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = subAlpha * 0.68;
+    ctx.stroke();
+
+    ctx.globalAlpha = subAlpha;
+    ctx.fillStyle = palette.textPrimary;
+    drawTrackedText(ctx, scene.subLabel, STAGE_CX, subY + 1, 6.5);
+    ctx.restore();
+  }
+}
+
+function drawBlender3DTitleAndSubtitlesFromAssets(
+  ctx: any,
+  assets: LoadedBlender3DAssets,
+  text3d: Structured3DTextTrack,
+  tSec: number,
+  palette: MotionPaletteSpec,
+) {
+  // 1. REAL BLENDER 4.2 CYCLES 3D TOP TITLE (y ~ 282, subtle shadow, zero top pill clutter!)
+  if (assets.titleImg) {
+    const titleEnter = easeOutBack(clamp01(tSec / 0.45));
+    const titleAlpha = clamp01(tSec / 0.20);
+    const floatY = Math.sin(tSec * 1.15) * 2.5;
+    const pop = 0.92 + 0.08 * titleEnter;
+    const crop = assets.titleCrop && !assets.titleCrop.empty
+      ? assets.titleCrop
+      : { x: 0, y: 0, w: assets.titleImg.width, h: assets.titleImg.height };
+
+    const maxW = 910;
+    const maxH = 210;
+    const fit = Math.min(1.06, maxW / Math.max(1, crop.w), maxH / Math.max(1, crop.h));
+    const drawW = crop.w * fit;
+    const drawH = crop.h * fit;
+
+    ctx.save();
+    ctx.globalAlpha = titleAlpha;
+    ctx.translate(STAGE_CX, 286 + floatY);
+    ctx.scale(pop, pop);
+    ctx.drawImage(assets.titleImg, crop.x, crop.y, crop.w, crop.h, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+  } else if (text3d.titleLines?.length) {
+    drawBlender3DTitleAndSubtitles(ctx, { ...text3d, cues: [], quranIntro: undefined }, tSec, palette);
+  }
+
+  // 2. OPTIONAL ARABIC QURAN INTRO
+  const qIntro = text3d.quranIntro;
+  if (qIntro?.arabicText && tSec >= qIntro.startSec && tSec <= qIntro.endSec) {
+    const localQ = Math.max(0, tSec - qIntro.startSec);
+    const fadeQ = Math.min(clamp01(localQ / 0.22), clamp01((qIntro.endSec - tSec) / 0.22));
+    drawBlender3DExtrudedText(ctx, qIntro.arabicText, STAGE_CX, 1385, 66, "arabic", tSec, {
+      depthLayers: 6,
+      scale: 0.94 + 0.06 * easeOutBack(clamp01(localQ / 0.32)),
+      alpha: fadeQ,
+    });
+    return;
+  }
+
+  // 3. REAL BLENDER 4.2 CYCLES 3D WORD-SYNCED SUBTITLES (y ~ 1385)
+  const cues = text3d.cues || [];
+  let activeCue: Subtitle3DCue | null = null;
+  for (let i = 0; i < cues.length; i++) {
+    if (tSec >= cues[i].startSec && tSec <= cues[i].endSec) {
+      activeCue = cues[i];
+      break;
+    }
+  }
+  if (!activeCue) return;
+
+  const cueLocalT = Math.max(0, tSec - activeCue.startSec);
+  const cuePop = easeOutBack(clamp01(cueLocalT / 0.20));
+  const cueAlpha = clamp01(cueLocalT / 0.08);
+
+  // Target visual proportions (matches reference screenshot #2 crisp bold 3D subtitles, uniform baseline-locked!)
+  const baseWordSize = 1.18;
+  const uniformAtlasScale = 1.24; // ~56px cap height + 3D depth + outline -> crisp ~74px line visual weight
+  const lineSpacing = 88;
+  const wordGapPx = 22;
+  const maxSafeW = 840;
+  const baseCenterY = 1395;
+  const totalBlockH = (activeCue.lines.length - 1) * lineSpacing;
+  const firstLineY = baseCenterY - totalBlockH / 2 + (1 - cuePop) * 10;
+
+  let wordCursor = 0;
+  for (let lIdx = 0; lIdx < activeCue.lines.length; lIdx++) {
+    const tokens = activeCue.lines[lIdx].split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) continue;
+
+    // Resolve each word's exact Blender 3D sprite (Gold when spoken, Sacred or White otherwise)
+    const lineItems = tokens.map((tok) => {
+      const wMeta = activeCue!.words[wordCursor];
+      wordCursor++;
+      const isActive =
+        wMeta != null
+          ? tSec >= wMeta.startSec && tSec <= wMeta.endSec
+          : activeCue!.words.length <= 1;
+      const variant = wMeta?.isTitleWord
+        ? "white"
+        : isActive
+          ? "gold"
+          : wMeta?.isSacred
+            ? "sacred"
+            : "white";
+      const sprite =
+        assets.wordSprites.get(`${tok}__${variant}`) ||
+        assets.wordSprites.get(`${tok}__white`) ||
+        null;
+
+      // Uniform typographic scaling (preserves real uppercase vs lowercase height & locks every word to the exact baseline!)
+      let drawScale = uniformAtlasScale;
+      if (sprite) {
+        const renderedSize = sprite.crop.renderedSize;
+        if (typeof renderedSize === "number" && renderedSize > 0.2) {
+          drawScale = uniformAtlasScale * (baseWordSize / renderedSize);
+        } else {
+          drawScale = Math.min(1.08, 82 / Math.max(46, Math.min(92, sprite.crop.h)));
+        }
+      }
+      const wPx = sprite ? sprite.crop.w * drawScale : Math.max(48, tok.length * 44);
+      const hPx = sprite ? sprite.crop.h * drawScale : 68;
+      const baselineRelPx =
+        sprite && typeof sprite.crop.baselineRelY === "number"
+          ? sprite.crop.baselineRelY * drawScale
+          : null;
+      return { tok, wMeta, isActive, variant, sprite, wPx, hPx, baselineRelPx };
+    });
+
+    const totalLineW =
+      lineItems.reduce((s, it) => s + it.wPx, 0) + wordGapPx * Math.max(0, lineItems.length - 1);
+    const fitScale = totalLineW > maxSafeW ? maxSafeW / totalLineW : 1;
+    let curX = STAGE_CX - (totalLineW * fitScale) / 2;
+    const lineY = firstLineY + lIdx * lineSpacing;
+    // Mathematical typographic baseline sits ~24px below line center (matching 56px cap height)
+    const baselineY = lineY + 24 * fitScale;
+
+    for (let tIdx = 0; tIdx < lineItems.length; tIdx++) {
+      const it = lineItems[tIdx];
+      const dw = it.wPx * fitScale;
+      const dh = it.hPx * fitScale;
+      const cx = curX + dw / 2;
+      curX += dw + wordGapPx * fitScale;
+
+      const wordLocalT = it.isActive && it.wMeta ? Math.max(0, tSec - it.wMeta.startSec) : 0;
+      const wordPop = it.isActive ? 1 + 0.075 * easeOutBack(clamp01(wordLocalT / 0.14)) : 1;
+      const scale = (0.95 + 0.05 * cuePop) * wordPop;
+
+      if (it.sprite) {
+        const topY =
+          it.baselineRelPx !== null
+            ? baselineY - it.baselineRelPx * fitScale
+            : lineY - dh / 2;
+        const spriteCenterY = topY + dh / 2 - (it.isActive ? 3 : 0);
+        ctx.save();
+        ctx.globalAlpha = cueAlpha;
+        ctx.translate(cx, spriteCenterY);
+        ctx.scale(scale, scale);
+        if (it.isActive) {
+          ctx.shadowColor = "rgba(255, 215, 0, 0.42)";
+          ctx.shadowBlur = 16;
+        }
+        ctx.drawImage(
+          it.sprite.img,
+          it.sprite.crop.x,
+          it.sprite.crop.y,
+          it.sprite.crop.w,
+          it.sprite.crop.h,
+          -dw / 2,
+          -dh / 2,
+          dw,
+          dh,
+        );
+        ctx.restore();
+      } else {
+        drawBlender3DExtrudedText(ctx, it.tok, cx, lineY, 64 * fitScale, it.variant as any, tSec, {
+          depthLayers: it.isActive ? 7 : 6,
+          scale,
+          alpha: cueAlpha,
+        });
+      }
+    }
+  }
+}
+
+/**
+ * Renders a single animation frame at timestamp `tSec` onto `ctx`.
+ * Exported so unit tests and preview tools can also snapshot individual frames directly!
+ */
+export function renderMotionFrame(
+  ctx: any,
+  plan: MotionStoryboardPlan,
+  tSec: number,
+  options?: {
+    wordTimings?: Array<{ start: number; end: number }>;
+    brandHandle?: string;
+    citationLabel?: string;
+    sceneImages?: Map<number, any>;
+    compiledLiveShots?: Map<number, CompiledLiveShotFn>;
+    text3d?: Structured3DTextTrack;
+    blenderAssets?: LoadedBlender3DAssets;
+    titleText?: string;
+  },
+) {
+  const palette = plan.palette;
+  const voiceEnergy = computeVoiceEnergy(tSec, options?.wordTimings);
+
+  // Locate active scene (and previous scene for smooth 0.45s cinematic crossfade)
+  let active = plan.scenes[plan.scenes.length - 1];
+  let prevScene: MotionScenePlan | null = null;
+  for (let i = 0; i < plan.scenes.length; i++) {
+    const sc = plan.scenes[i];
+    if (tSec >= sc.startSec && tSec < sc.endSec) {
+      active = sc;
+      prevScene = i > 0 ? plan.scenes[i - 1] : null;
+      break;
+    }
+  }
+  if (!active) return;
+
+  const localT = Math.max(0, tSec - active.startSec);
+  const remainT = Math.max(0, active.endSec - tSec);
+  const sceneProg = clamp01(localT / Math.max(1.5, active.durationSec));
+  const fadeIn = clamp01(localT / 0.28);
+  const fadeOut = active.index === plan.scenes.length - 1 ? 1 : clamp01(remainT / 0.26);
+  const sceneAlpha = Math.min(fadeIn, fadeOut);
+
+  // =========================================================================
+  // TRUE ANIMATED MESHY + BLENDER 4.2 CYCLES 3D STORY PATH (Multi-Frame 3D!)
+  // =========================================================================
+  if (options?.blenderAssets && options.blenderAssets.animatedStoryFrames.size > 0) {
+    const drewAnimated = drawAnimatedBlender3DStoryLayer(
+      ctx,
+      options.blenderAssets,
+      active,
+      prevScene,
+      localT,
+      sceneProg,
+      tSec,
+      palette,
+      voiceEnergy,
+    );
+    if (drewAnimated) {
+      drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha);
+      drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
+        ...options,
+        citationLabel: undefined,
+      });
+      if (options.text3d) {
+        drawBlender3DTitleAndSubtitlesFromAssets(ctx, options.blenderAssets, options.text3d, tSec, palette);
+      }
+      return;
+    }
+  }
+
+  // =========================================================================
+  // PREMIUM REAL BLENDER 4.2 CYCLES 3D COMPOSITING PATH
+  // =========================================================================
+  if (options?.blenderAssets && options.blenderAssets.worlds.size > 0) {
+    drawBlender3DWorldLayer(
+      ctx,
+      options.blenderAssets,
+      active,
+      prevScene,
+      localT,
+      sceneProg,
+      tSec,
+      palette,
+      voiceEnergy,
+    );
+
+    drawBlenderGrounded2DSilhouette(
+      ctx,
+      active,
+      sceneProg,
+      localT,
+      palette,
+      sceneAlpha,
+      options.titleText || options.text3d?.titleLines?.join(" "),
+      voiceEnergy,
+      plan.artEngine === "cinema_3d" ? "cinema_silhouette" : "tanzil_vector",
+    );
+
+    drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha);
+
+    drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
+      ...options,
+      citationLabel: undefined, // Clean top title with zero pill clutter!
+    });
+
+    if (options.text3d) {
+      drawBlender3DTitleAndSubtitlesFromAssets(ctx, options.blenderAssets, options.text3d, tSec, palette);
+    }
+    return;
+  }
+
+  // =========================================================================
+  // PRIMARY @tanzil_quran FLAT-VECTOR 2D STORYBOOK ANIMATION ENGINE
+  // =========================================================================
+  if (plan.artEngine !== "cinema_3d") {
+    const effectiveTitle = options?.titleText || options?.text3d?.titleLines?.join(" ");
+    const resolvedAction = resolveRealActionForScene({
+      aiAction: active.realAction,
+      spokenText: active.spokenText,
+      actionSummaryBg: active.actionSummaryBg,
+      headlineTop: active.headlineTop,
+      headlineAccent: active.headlineAccent,
+      actorId: active.customBlueprint?.actor,
+      template: active.template,
+      titleText: effectiveTitle,
+      sceneIndex: active.index,
+    });
+    const activeWorldId: TanzilWorldId =
+      active.tanzilWorld ||
+      pickTanzilWorldForScene({
+        realAction: resolvedAction,
+        spokenText: active.spokenText,
+        headlineTop: active.headlineTop,
+        headlineAccent: active.headlineAccent,
+        sceneIndex: active.index,
+      });
+
+    // Smooth 0.35s storybook world crossfade between consecutive scenes
+    const crossFade = prevScene && localT < 0.35 ? easeInOutCubic(localT / 0.35) : 1;
+    const hasSubtitles = Boolean(options?.text3d);
+    if (crossFade < 1 && prevScene) {
+      const prevAction = resolveRealActionForScene({
+        aiAction: prevScene.realAction,
+        spokenText: prevScene.spokenText,
+        headlineTop: prevScene.headlineTop,
+        headlineAccent: prevScene.headlineAccent,
+        actorId: prevScene.customBlueprint?.actor,
+        template: prevScene.template,
+        titleText: effectiveTitle,
+        sceneIndex: prevScene.index,
+      });
+      const prevWorldId: TanzilWorldId =
+        prevScene.tanzilWorld ||
+        pickTanzilWorldForScene({
+          realAction: prevAction,
+          spokenText: prevScene.spokenText,
+          headlineTop: prevScene.headlineTop,
+          headlineAccent: prevScene.headlineAccent,
+          sceneIndex: prevScene.index,
+        });
+      drawTanzilVectorWorld(ctx, prevWorldId, tSec, 1, {
+        groundY: 1134,
+        stageCx: STAGE_CX,
+        voiceEnergy,
+        subtitleScrim: hasSubtitles,
+      });
+      ctx.save();
+      ctx.globalAlpha = crossFade;
+      drawTanzilVectorWorld(ctx, activeWorldId, tSec, sceneProg, {
+        groundY: 1134,
+        stageCx: STAGE_CX,
+        voiceEnergy,
+        subtitleScrim: hasSubtitles,
+      });
+      ctx.restore();
+    } else {
+      drawTanzilVectorWorld(ctx, activeWorldId, tSec, sceneProg, {
+        groundY: 1134,
+        stageCx: STAGE_CX,
+        voiceEnergy,
+        subtitleScrim: hasSubtitles,
+      });
+    }
+
+    // Articulated 2-bone @tanzil_quran faceless character + tailored visual storytelling widgets
+    // (Prophet/Angel scenes automatically resolve to 0-human symbolic actions!)
+    renderRealActionScene(ctx, {
+      action: resolvedAction,
+      p: sceneProg,
+      localT,
+      voiceEnergy,
+      palette,
+      sceneAlpha,
+      groundY: 1134,
+      stageCx: STAGE_CX,
+      overlayMode: "tanzil_vector",
+      characterStyle: "tanzil_vector",
+      tanzilWorld: activeWorldId,
+      leftLabel: active.leftLabel,
+      rightLabel: active.rightLabel,
+    });
+
+    // Crisp 2-color @tanzil_quran bold uppercase headline inside TikTok 9:16 safe corridor
+    const hasSeparateTopTitle = Boolean(options?.text3d?.titleLines?.length);
+    drawTanzilBold2ColorHeadline(ctx, {
+      headlineTop: active.headlineTop,
+      headlineAccent: active.headlineAccent,
+      subLabel: active.subLabel,
+      cx: STAGE_CX,
+      topY: hasSeparateTopTitle ? 452 : 302,
+      subY: 1190,
+      worldId: activeWorldId,
+      localT,
+      sceneAlpha,
+      displayFont,
+      bodyFont,
+      preferSingleLine: !hasSeparateTopTitle,
+    });
+
+    drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
+      ...options,
+      citationLabel: options?.text3d?.citationBadge ? undefined : options?.citationLabel,
+    });
+
+    if (options?.text3d) {
+      drawBlender3DTitleAndSubtitles(ctx, options.text3d, tSec, palette);
+    }
+    return;
+  }
+
+  // =========================================================================
+  // PROCEDURAL 2.5D CANVAS FALLBACK PATH (when Blender binary is unavailable)
+  // =========================================================================
+  // 1. Base living background
+  drawLivingBackground(ctx, tSec, palette, voiceEnergy);
+
+  // 2. Plane 1: 100% PURE PROCEDURAL 30fps 2.5D ANIMATED FILM WORLD (ZERO static images!)
+  const bp = active.customBlueprint;
+  const atmosphereId: MotionAtmosphereId = bp?.atmosphere || plan.atmosphereId || "golden_sunbeams";
+  const baseWorldIdx = Math.max(0, ALL_LIVE_25D_WORLDS.indexOf(plan.artStyleId || "desert_dunes_horizon"));
+  const sceneWorldId: Motion2DArtStyleId =
+    bp?.world || ALL_LIVE_25D_WORLDS[(baseWorldIdx + Math.floor(active.index / 2)) % ALL_LIVE_25D_WORLDS.length];
+
+  const moveStyle = bp?.motionStyle || "zoom_in_dramatic";
+  const activeCam =
+    moveStyle === "pan_sweep_right"
+      ? { zoom: 1.04 + 0.04 * sceneProg, panX: (sceneProg - 0.5) * 64, panY: 0 }
+      : moveStyle === "pan_sweep_left"
+        ? { zoom: 1.04 + 0.04 * sceneProg, panX: (0.5 - sceneProg) * 64, panY: 0 }
+        : moveStyle === "rise_upward"
+          ? { zoom: 1.03 + 0.06 * sceneProg, panX: 0, panY: (0.5 - sceneProg) * 52 }
+          : moveStyle === "pulse_reveal"
+            ? { zoom: 1.02 + 0.05 * Math.sin(sceneProg * Math.PI), panX: 0, panY: 0 }
+            : { zoom: 1.0 + 0.09 * sceneProg, panX: (active.index % 2 === 0 ? 1 : -1) * (sceneProg - 0.5) * 32, panY: (0.5 - sceneProg) * 20 };
+
+  drawLive25DAnimatedWorld(ctx, tSec, sceneWorldId, palette, voiceEnergy);
+  // Plane 2: Live 30fps 2D Atmospheric Animation Layer (sunbeams / drifting mist / mercy rain / starry shimmer / desert breeze)
+  draw25DAtmosphereLayer(ctx, tSec, atmosphereId, palette, voiceEnergy);
+
+  const entrancePop = 0.86 + 0.14 * easeOutBack(localT / 0.42);
+  const floatY = Math.sin(tSec * 2.1) * 6;
+
+  // Impact golden shockwave pulse ring on every scene transition (first 0.7s)
+  if (localT < 0.72) {
+    const p = easeOutCubic(localT / 0.72);
+    ctx.save();
+    ctx.strokeStyle = palette.accent;
+    ctx.lineWidth = 4.5 * (1 - p);
+    ctx.globalAlpha = (1 - p) * 0.72;
+    ctx.shadowColor = palette.accentGlow;
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.arc(STAGE_CX, STAGE_CY, 55 + p * 340, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Plane 3: 100% On-The-Spot AI-Written Live 2D Canvas Code (freshly generated for this exact [startSec -> endSec]!)
+  ctx.save();
+  ctx.globalAlpha = sceneAlpha;
+  ctx.translate(STAGE_CX + activeCam.panX * 0.45, STAGE_CY + floatY + activeCam.panY * 0.45);
+  ctx.scale(entrancePop * activeCam.zoom, entrancePop * activeCam.zoom);
+  ctx.translate(-STAGE_CX, -STAGE_CY);
+  const effectiveTitle = options?.titleText || options?.text3d?.titleLines?.join(" ");
+  const mustBeSymbolic = requiresSymbolicOnlyAction(
+    active.spokenText || "",
+    effectiveTitle,
+    `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
+  );
+  const liveCodeDrawsPerson = Boolean(active.liveCode && /drawPerson\s*\(/i.test(active.liveCode));
+  const liveShotFn = mustBeSymbolic && liveCodeDrawsPerson ? undefined : options?.compiledLiveShots?.get(active.index);
+  if (liveShotFn) {
+    try {
+      liveShotFn(ctx, sceneProg, localT, voiceEnergy, palette);
+    } catch {
+      drawEmergencyProcedural2DShot(ctx, sceneProg, localT, voiceEnergy, palette, active.index, active, effectiveTitle);
+    }
+  } else {
+    drawEmergencyProcedural2DShot(ctx, sceneProg, localT, voiceEnergy, palette, active.index, active, effectiveTitle);
+  }
+  ctx.restore();
+
+  // Plane 4: Foreground 2.5D Depth Parallax Bokeh (1.8x speed for genuine 2.5D depth)
+  drawForeground25DParallax(ctx, tSec, activeCam.panX, activeCam.panY, palette, voiceEnergy);
+
+  drawSceneTypography(ctx, active, localT, palette, sceneAlpha);
+  drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
+    ...options,
+    citationLabel: options?.text3d?.citationBadge ? undefined : options?.citationLabel,
+  });
+  if (options?.text3d) {
+    drawBlender3DTitleAndSubtitles(ctx, options.text3d, tSec, palette);
+  }
+}
+
+async function compileAllLiveShots(plan: MotionStoryboardPlan): Promise<Map<number, CompiledLiveShotFn>> {
+  const compiled = new Map<number, CompiledLiveShotFn>();
+  let verifiedCount = 0;
+  for (const sc of plan.scenes) {
+    if (!sc.liveCode) continue;
+    const fn = await compileLiveShotCode(sc.liveCode);
+    if (!fn) continue;
+    const ok = await verifyCompiledLiveShot(fn, plan.palette);
+    if (ok) {
+      compiled.set(sc.index, fn);
+      verifiedCount++;
+    } else {
+      console.warn(`[motion-renderer] Live AI code for scene #${sc.index + 1} failed self-test; using emergency procedural 2D shot.`);
+    }
+  }
+  console.log(`[motion-renderer] Live AI Code-to-Animation: ${verifiedCount}/${plan.scenes.length} shots compiled & verified on the spot.`);
+  return compiled;
+}
+
+/**
+ * Streams 30fps 1080x1920 RGBA frames directly from a single reused Skia canvas into FFmpeg stdin.
+ * Zero temp PNG files on disk and flat ~120MB peak RAM (ideal for 1 vCPU / 1.9 GB RAM VPS).
+ */
+export async function renderMotionGraphicsVideoToMp4(params: {
+  plan: MotionStoryboardPlan;
+  outputPath: string;
+  ffmpegPath: string;
+  wordTimings?: Array<{ start: number; end: number }>;
+  brandHandle?: string;
+  citationLabel?: string;
+  text3d?: Structured3DTextTrack;
+  blenderBundle?: Blender3DAssetBundle | null;
+  titleText?: string;
+  sceneImageBuffers?: Map<number, Buffer>;
+  shouldAbort?: () => boolean;
+  onSpawnProcess?: (proc: any) => void;
+  onProgress?: (percent0to100: number) => void;
+}): Promise<string> {
+  const { createCanvas, loadImage } = await loadCanvasModule();
+  const { spawn } = await import("child_process");
+
+  const blenderAssets = await decodeBlender3DAssets(params.blenderBundle, loadImage);
+  const usesTanzilEngine = !blenderAssets && params.plan.artEngine !== "cinema_3d";
+  const compiledLiveShots =
+    blenderAssets || usesTanzilEngine ? new Map<number, CompiledLiveShotFn>() : await compileAllLiveShots(params.plan);
+
+  const decodedSceneImages = new Map<number, any>();
+  if (params.sceneImageBuffers && params.sceneImageBuffers.size > 0) {
+    for (const [sceneIdx, buf] of params.sceneImageBuffers.entries()) {
+      try {
+        const img = await loadImage(buf);
+        decodedSceneImages.set(sceneIdx, img);
+      } catch {
+        // Fallback smoothly to procedural living background for this scene
+      }
+    }
+  }
+
+  const totalFrames = Math.max(30, Math.ceil(params.plan.totalDurationSec * FPS));
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext("2d");
+
+  const startMs = Date.now();
+  console.log(
+    `[motion-renderer] Streaming ${totalFrames} frames (${params.plan.totalDurationSec.toFixed(1)}s @ ${FPS}fps, engine=${blenderAssets ? "BLENDER_4_CYCLES_3D" : usesTanzilEngine ? "TANZIL_FLAT_VECTOR_2D" : "CANVAS_25D"}, palette=${params.plan.paletteId}, ${params.plan.scenes.length} scenes) -> FFmpeg...`,
+  );
+
+  const ff = spawn(
+    params.ffmpegPath,
+    [
+      "-y",
+      "-f",
+      "rawvideo",
+      "-vcodec",
+      "rawvideo",
+      "-pix_fmt",
+      "rgba",
+      "-s",
+      `${W}x${H}`,
+      "-r",
+      String(FPS),
+      "-i",
+      "pipe:0",
+      // Exact full-range RGBA -> BT.709 TV-range YUV420p (SIMD-accelerated, 2x faster on 1 vCPU, zero color shift!)
+      "-vf",
+      "scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-crf",
+      "10",
+      "-colorspace",
+      "bt709",
+      "-color_trc",
+      "bt709",
+      "-color_primaries",
+      "bt709",
+      "-color_range",
+      "tv",
+      "-pix_fmt",
+      "yuv420p",
+      "-an",
+      params.outputPath,
+    ],
+    { stdio: ["pipe", "ignore", "pipe"] },
+  );
+
+  params.onSpawnProcess?.(ff);
+
+  let stderrTail = "";
+  ff.stderr.on("data", (chunk: Buffer) => {
+    stderrTail = (stderrTail + chunk.toString()).slice(-1500);
+  });
+
+  const ffClosed = new Promise<void>((resolve, reject) => {
+    ff.on("error", reject);
+    ff.on("close", (code: number | null) => {
+      if (params.shouldAbort?.()) {
+        reject(new Error("RENDER_ABORTED_BY_USER"));
+      } else if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error(`FFmpeg motion stream exited with code ${code}: ${stderrTail}`));
+      }
+    });
+  });
+
+  let pipeBroken = false;
+  ff.stdin.on("error", () => {
+    pipeBroken = true;
+  });
+
+  const frameOpts = {
+    wordTimings: params.wordTimings,
+    brandHandle: params.brandHandle,
+    citationLabel: params.citationLabel,
+    text3d: params.text3d,
+    blenderAssets,
+    titleText: params.titleText,
+    sceneImages: decodedSceneImages.size > 0 ? decodedSceneImages : undefined,
+    compiledLiveShots,
+  };
+  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+    if (params.shouldAbort?.()) {
+      try {
+        ff.stdin.destroy();
+        ff.kill("SIGKILL");
+      } catch {}
+      throw new Error("RENDER_ABORTED_BY_USER");
+    }
+    if (pipeBroken) break;
+    if (frameIdx % 45 === 0) {
+      params.onProgress?.(Math.min(99, Math.round((frameIdx / totalFrames) * 100)));
+    }
+    const tSec = frameIdx / FPS;
+    renderMotionFrame(ctx, params.plan, tSec, frameOpts);
+    const rgbaBuf = Buffer.from(canvas.data());
+    if (!ff.stdin.write(rgbaBuf)) {
+      await new Promise<void>((resolve) => ff.stdin.once("drain", resolve));
+    }
+  }
+  params.onProgress?.(100);
+
+  ff.stdin.end();
+  await ffClosed;
+
+  const elapsedSec = ((Date.now() - startMs) / 1000).toFixed(1);
+  console.log(
+    `[motion-renderer] Finished streaming ${totalFrames} frames in ${elapsedSec}s -> ${params.outputPath}`,
+  );
+  return params.outputPath;
+}
+
+/**
+ * Helper for automated visual verification: renders a single PNG snapshot at timestamp `tSec`.
+ */
+export async function renderMotionFrameToPngBuffer(
+  plan: MotionStoryboardPlan,
+  tSec: number,
+  options?: {
+    text3d?: Structured3DTextTrack;
+    brandHandle?: string;
+    citationLabel?: string;
+    blenderBundle?: Blender3DAssetBundle | null;
+    titleText?: string;
+  },
+): Promise<Buffer> {
+  const { createCanvas, loadImage } = await loadCanvasModule();
+  const blenderAssets = await decodeBlender3DAssets(options?.blenderBundle, loadImage);
+  const usesTanzilEngine = !blenderAssets && plan.artEngine !== "cinema_3d";
+  const compiledLiveShots =
+    blenderAssets || usesTanzilEngine ? new Map<number, CompiledLiveShotFn>() : await compileAllLiveShots(plan);
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext("2d");
+  renderMotionFrame(ctx, plan, tSec, {
+    compiledLiveShots,
+    blenderAssets,
+    titleText: options?.titleText,
+    text3d: options?.text3d,
+    brandHandle: options?.brandHandle,
+    citationLabel: options?.citationLabel,
+  });
+  return canvas.toBuffer("image/png");
+}

@@ -6,6 +6,9 @@
  */
 
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
+import { generatePinnedFirstComment, generateTikTokSearchTriggerPack } from "./viral-strategy";
+
+export { generatePinnedFirstComment, generateTikTokSearchTriggerPack };
 
 /**
  * Extracts the clean topic/theme from a proposal title.
@@ -56,8 +59,16 @@ export function extractCitationFromTitle(rawTitle: string): string {
  *   "✨ Покоят на сърцата | Свещеният Коран [13:28] 📖"
  *   "✨ Скритата милост | Сахих ал-Бухари #6424 📜"
  */
-export function generateTikTokSEOTitle(rawTitle: string): string {
-  if (!rawTitle || typeof rawTitle !== "string") return "✨ Ислямска мъдрост 📖";
+export function generateTikTokSEOTitle(
+  rawTitleOrObj: string | { title?: string } | null | undefined,
+): string {
+  const rawTitle =
+    typeof rawTitleOrObj === "string"
+      ? rawTitleOrObj
+      : rawTitleOrObj && typeof rawTitleOrObj === "object" && typeof rawTitleOrObj.title === "string"
+      ? rawTitleOrObj.title
+      : "";
+  if (!rawTitle) return "✨ Ислямска мъдрост 📖";
 
   // Clean any long stripes or multiple dashes first
   const cleanRaw = rawTitle
@@ -165,6 +176,12 @@ export function generateTikTokKeywords(
   if (/таухид|ихлас|единобож|ширк/i.test(corpus)) {
     keywords.push("чист таухид", "единобожие", "ихлас", "вяра в единния аллах");
   }
+  if (/уроки|завист|синьо\s*око|назар|амулет|рукя/i.test(corpus)) {
+    keywords.push("защита от завист", "уроки в исляма", "автентична рукя", "сура ал фаляк", "суеверия");
+  }
+  if (/петък|джум|кахф|салават/i.test(corpus)) {
+    keywords.push("петъчен намаз", "сунна в петък", "сура ал кахф", "салават за пророка");
+  }
   if (/дуа|зикр/i.test(corpus)) {
     keywords.push("искрена дуа", "приета дуа", "споменаване на аллах", "зикр");
   }
@@ -251,7 +268,11 @@ export function generateTikTokHashtags(
     tags.push("#родители", "#майка", "#добро");
   } else if (/ихсан|добродетел/i.test(corpus)) {
     tags.push("#ихсан", "#добро", "#милосърдие");
-  } else if (/таухид|ихлас|единобож/i.test(corpus)) {
+  } else if (/уроки|завист|синьо\s*око|назар|амулет|рукя/i.test(corpus)) {
+    tags.push("#таухид", "#защита", "#рукя");
+  } else if (/петък|джум|кахф|салават/i.test(corpus)) {
+    tags.push("#джума", "#сураАлКахф", "#салават");
+  } else if (/таухид|ихлас|единобож|ширк/i.test(corpus)) {
     tags.push("#таухид", "#ихлас", "#единобожие");
   } else if (/дуа|зикр/i.test(corpus)) {
     tags.push("#дуа", "#зикр", "#молитва");
@@ -317,17 +338,43 @@ export interface CaptionOptions {
 }
 
 export function formatViralSocialCaption(
-  titleOrRaw: string,
+  titleOrRaw:
+    | string
+    | {
+        title?: string;
+        summaryBg?: string;
+        fullDalilText?: string;
+        surah?: number;
+        scriptWorkflow?: {
+          hookQuestion?: string;
+          dalilText?: string;
+          explanation?: string;
+          actionStep?: string;
+        };
+      },
   summary?: string,
   opts?: CaptionOptions
 ): string {
-  // Merge opts and top-level args
-  const title = (opts?.title || titleOrRaw || "Ислямска мъдрост").trim();
-  const summaryText = (opts?.summary || summary || "").trim();
-  const hookQuestion = opts?.hookQuestion?.trim() || "";
-  const dalilText = opts?.dalilText?.trim() || "";
-  const explanation = opts?.explanation?.trim() || "";
-  const actionStep = opts?.actionStep?.trim() || "";
+  const objInput =
+    titleOrRaw && typeof titleOrRaw === "object" ? titleOrRaw : undefined;
+  const resolvedTitleRaw =
+    typeof titleOrRaw === "string"
+      ? titleOrRaw
+      : objInput?.title || "";
+
+  // Merge opts, object input, and top-level args safely
+  const title = String(opts?.title || resolvedTitleRaw || "Ислямска мъдрост").trim();
+  const summaryText = String(opts?.summary || summary || objInput?.summaryBg || "").trim();
+  const hookQuestion = String(opts?.hookQuestion || objInput?.scriptWorkflow?.hookQuestion || "").trim();
+  const dalilText = String(
+    opts?.dalilText || objInput?.fullDalilText || objInput?.scriptWorkflow?.dalilText || "",
+  ).trim();
+  const explanation = String(
+    opts?.explanation || objInput?.scriptWorkflow?.explanation || "",
+  ).trim();
+  const actionStep = String(
+    opts?.actionStep || objInput?.scriptWorkflow?.actionStep || "",
+  ).trim();
 
   // ── 1. SEO Headline ──────────────────────────────────────────────────────
   const seoTitle = generateTikTokSEOTitle(title);
@@ -385,16 +432,31 @@ export function formatViralSocialCaption(
     actionBlock = `\n\n${actionLabel} ${cleanAction}`;
   }
 
-  // ── 6. Save & Share CTA (Algorithmic Retention + Sadaka Jariya) ──────────
+  // ── 6. Save & Share CTA (Algorithmic Retention + Sadaka Jariya + Topic-Matched Dhikr) ──
   // Note: NO long divider lines (━━━━━━━━━━━━ or ------------) or dashes
-  const ctaBlock = `\n\n📌 ЗАПАЗИ, за да се върнете към тази мъдрост в момент на нужда!\n🔄 СПОДЕЛИ с приятел или в Story:\n„Който насочи към добро, получава награда колкото онзи, който го е извършил.“\n(Сахих Муслим #1893)\n💬 Напишете „Амин“ или „Субханаллах“ ⬇️`;
+  const ctaCorpus = `${title} ${summaryText} ${dalilText} ${explanation} ${actionStep}`.toLowerCase();
+  let commentPromptLine = `💬 Напишете „Амин“ или „Субханаллах“ ⬇️`;
+  if (/покая|тауб|прошк|грях|грехове|истигфар/i.test(ctaCorpus)) {
+    commentPromptLine = `💬 Напишете „Астагфируллах“ или „Амин“ за напомняне ⬇️`;
+  } else if (/благодарн|шукр|ризк|препитани|берекет/i.test(ctaCorpus)) {
+    commentPromptLine = `💬 Напишете „Алхамдулиллях“ за всяко благо ⬇️`;
+  } else if (/упован|тауаккул|уроки|завист|рукя|синьо\s*око|назар/i.test(ctaCorpus)) {
+    commentPromptLine = `💬 Напишете „Хасбияллаху уа ни'мал уакил“ ⬇️`;
+  } else if (/петък|джум|кахф|салават/i.test(ctaCorpus)) {
+    commentPromptLine = `💬 Напишете салават за Пратеника ﷺ или „Субханаллах“ ⬇️`;
+  }
+
+  const ctaBlock = `\n\n📌 ЗАПАЗИ, за да се върнете към тази мъдрост в момент на нужда!\n🔄 СПОДЕЛИ с приятел или в Story:\n„Който насочи към добро, получава награда колкото онзи, който го е извършил.“\n(Сахих Муслим #1893)\n${commentPromptLine}`;
 
   // ── 7. Optimal TikTok Hashtags (Keywords in hashtags, 5-8 tags) ──────────
   // Organic SEO is inside the text body. Topic keywords are formatted as focused hashtags.
-  const hashtags = `\n\n${generateTikTokHashtags(title, summary, opts, 8)}`;
+  const hashtags = `\n\n${generateTikTokHashtags(title, summaryText, opts, 8)}`;
 
-  // ── Compose Full Caption ──────────────────────────────────────────────────
-  let rawCaption = `${seoTitle}${hookBlock}${dalilBlock}${sharhBlock}${actionBlock}${ctaBlock}${hashtags}`;
+  // ── Compose Full Caption (with clear Title / Description visual & paragraph separation) ──
+  const bodyBlocks = `${hookBlock}${dalilBlock}${sharhBlock}${actionBlock}${ctaBlock}`.trim();
+  let rawCaption = bodyBlocks
+    ? `${seoTitle}\n\n✦ ✦ ✦\n\n${bodyBlocks}${hashtags}`
+    : `${seoTitle}${hashtags}`;
 
   // Strip any accidental artificial label lines and long stripes
   rawCaption = rawCaption
@@ -404,4 +466,23 @@ export function formatViralSocialCaption(
     .trim();
 
   return sanitizeTheologicalRespect(rawCaption);
+}
+
+/**
+ * Extracts ONLY the separated TikTok SEO Description + Hashtags (without the top SEO Title line),
+ * useful when copying Title and Description separately.
+ */
+export function extractTikTokDescriptionBody(fullCaption: string, fallbackTitle?: string): string {
+  const raw = String(fullCaption || "").trim();
+  if (!raw) {
+    return fallbackTitle ? formatViralSocialCaption(fallbackTitle) : "";
+  }
+  if (raw.includes("✦ ✦ ✦")) {
+    return raw.split("✦ ✦ ✦").slice(1).join("✦ ✦ ✦").trim();
+  }
+  const lines = raw.split(/\r?\n/);
+  if (lines.length > 1) {
+    return lines.slice(1).join("\n").trim();
+  }
+  return raw;
 }

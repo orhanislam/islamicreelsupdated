@@ -6,10 +6,18 @@ import {
   runMultiWorkerPipelineDirect,
 } from "../team-pipeline.functions";
 
-test("Salafi Workers Roster - All 5 roles (Manager + 4 Workers) have maximal skills defined", () => {
-  assert.strictEqual(SALAFI_WORKERS_ROSTER.length, 5, "Expected 5 team members in roster");
+test("Salafi Workers Roster - All 7 roles (Manager + 6 Workers) have maximal skills defined", () => {
+  assert.strictEqual(SALAFI_WORKERS_ROSTER.length, 7, "Expected 7 team members in roster");
 
-  const expectedRoles = ["manager", "copywriter", "hodja", "video_editor", "seo_worker"];
+  const expectedRoles = [
+    "manager",
+    "copywriter",
+    "hodja",
+    "video_editor",
+    "seo_worker",
+    "motion_director",
+    "growth_analyst",
+  ];
   for (const role of expectedRoles) {
     const member = SALAFI_WORKERS_ROSTER.find((m) => m.id === role);
     assert.ok(member, `Missing roster member for role: ${role}`);
@@ -24,7 +32,7 @@ test("Salafi Workers Roster - All 5 roles (Manager + 4 Workers) have maximal ski
   }
 
   const totalSkills = SALAFI_WORKERS_ROSTER.reduce((acc, m) => acc + m.skills.length, 0);
-  assert.ok(totalSkills >= 25, `Expected at least 25 total skills across team, got ${totalSkills}`);
+  assert.ok(totalSkills >= 35, `Expected at least 35 total skills across team, got ${totalSkills}`);
 });
 
 test("testWorkerSkillDirect - Individual skill tests return professional outputs", async () => {
@@ -71,4 +79,21 @@ test("testWorkerSkillDirect - Individual skill tests return professional outputs
   });
   assert.strictEqual(seoRes.success, true);
   assert.ok(seoRes.output.includes("SEO"));
+
+  // Test Motion Graphics Art Director skill
+  const motionRes = await testWorkerSkillDirect({
+    workerId: "motion_director",
+    skillId: "motion_palette_selection",
+    sampleInput: "Нощна дуа и покой на сърцето",
+  });
+  assert.strictEqual(motionRes.success, true);
+  assert.ok(motionRes.output.includes("MOTION GRAPHICS"));
+
+  // Test TikTok Growth Analyst skill
+  const growthRes = await testWorkerSkillDirect({
+    workerId: "growth_analyst",
+    skillId: "growth_tiktok_analytics_sync",
+  });
+  assert.strictEqual(growthRes.success, true);
+  assert.ok(growthRes.output.includes("TIKTOK АНАЛИТИЧЕН"));
 });

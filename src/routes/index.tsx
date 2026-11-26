@@ -1,65 +1,93 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BookOpen, Sparkles, Video, History, Bot, Users, Building2 } from "lucide-react";
+import {
+  ShieldCheck,
+  Calendar,
+  Video,
+  History,
+  Bot,
+  Users,
+  Building2,
+  Clock,
+  Sparkles,
+  Download,
+} from "lucide-react";
+import { getTodayProgramSchedule } from "@/lib/viral-strategy";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Nur Studio — Виралско ислямско съдържание на български" },
+      { title: "Nur Studio Broadcast Pro 3.0 — Салафи Ислямско Студио & Growth OS" },
       {
         name: "description",
         content:
-          "Превърнете автентични аяти от Корана и сахих хадиси в готови TikTok видеа и снимки на български език. Гласовете на Ясер ал-Досари и др., AI фон, синхронизиран превод.",
+          "Професионална операционна система за 1080p TikTok / Reels / Shorts съдържание по Корана и достоверната Сунна с 5-членен AI екип, 7-дневна програма и Broadcast мастеринг.",
       },
-      { property: "og:title", content: "Nur Studio" },
-      { property: "og:description", content: "Виралско ислямско съдържание на български — автоматично, автентично." },
+      { property: "og:title", content: "Nur Studio Broadcast Pro 3.0" },
+      {
+        property: "og:description",
+        content:
+          "100% ортодоксален Салафи стандарт, Broadcast 1080p -14 LUFS мастеринг и Nur Growth OS 2.0.",
+      },
     ],
   }),
   component: Landing,
 });
 
 function Landing() {
+  const schedule = getTodayProgramSchedule();
+  const nextSlot = schedule.nextSlot;
+
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-50 border-b border-white/5 bg-background/60 backdrop-blur-xl shadow-sm">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4 sm:py-5">
-          <div className="flex items-center gap-2">
-            <div className="size-8 rounded-full bg-primary text-primary-foreground grid place-items-center font-arabic text-lg shadow-lg shadow-primary/20">ن</div>
-            <span className="text-xl font-semibold tracking-tight">Nur Studio</span>
+      <header className="sticky top-0 z-50 border-b border-white/5 bg-background/70 backdrop-blur-xl shadow-sm">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4">
+          <div className="flex items-center gap-2.5">
+            <div className="size-9 rounded-full bg-primary text-primary-foreground grid place-items-center font-arabic text-xl shadow-lg shadow-primary/20">
+              ن
+            </div>
+            <div>
+              <span className="text-lg sm:text-xl font-bold tracking-tight block leading-none">
+                Nur Studio
+              </span>
+              <span className="text-[10px] font-mono uppercase tracking-widest text-amber-400">
+                Broadcast Pro 3.0
+              </span>
+            </div>
           </div>
-          <nav className="flex items-center gap-2 sm:gap-3">
+          <nav className="flex items-center gap-1.5 sm:gap-2.5">
+            <Link
+              to="/assistant"
+              search={{ tab: "program" }}
+              className="font-ui flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs sm:text-sm font-bold text-amber-300 hover:bg-amber-500/20 transition-colors"
+            >
+              <Calendar className="size-4 text-amber-400" />
+              <span>Програма</span>
+            </Link>
             <Link
               to="/studio"
-              className="font-ui hidden sm:flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-amber-400 hover:text-amber-300 transition-colors"
+              className="font-ui hidden md:flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
             >
-              <Building2 className="size-4 text-amber-400" />
-              🏢 AI Офис
+              <Building2 className="size-4 text-emerald-400" />
+              AI Офис
             </Link>
             <Link
               to="/assistant"
               search={{ tab: "team" }}
-              className="font-ui hidden sm:flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
+              className="font-ui hidden lg:flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
               <Users className="size-4 text-emerald-400" />
-              Екип Работници
+              Екип
             </Link>
             <Link
-              to="/assistant"
-              search={{ tab: "chat" }}
+              to="/downloads"
               className="font-ui hidden sm:flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
-              <Bot className="size-4 text-primary" />
-              AI Чат
-            </Link>
-            <Link
-              to="/history"
-              className="font-ui flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <History className="size-4 text-primary" />
-              История
+              <Download className="size-4 text-primary" />
+              Изтегляния
             </Link>
             <Link
               to="/create"
-              className="font-ui rounded-md bg-primary px-4 sm:px-5 py-2 sm:py-2.5 text-sm font-medium text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:scale-105 hover:bg-primary/90"
+              className="font-ui rounded-lg bg-primary px-4 py-2 text-xs sm:text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/30 transition-all hover:bg-primary/90"
             >
               Създай
             </Link>
@@ -67,50 +95,125 @@ function Landing() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-6 py-20 text-center">
+      <main className="mx-auto max-w-5xl px-6 py-14 sm:py-20 text-center">
         <div className="animate-fade-up" style={{ animationDelay: "0ms" }}>
-          <p className="font-arabic text-4xl text-accent drop-shadow-md">بِسْمِ ٱللَّٰهِ</p>
-        </div>
-        
-        <h1 className="mt-8 text-5xl md:text-7xl font-bold tracking-tight animate-fade-up" style={{ animationDelay: "100ms" }}>
-          Автентично ислямско съдържание.
-          <br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-accent to-primary animate-pulse-glow bg-[length:200%_auto]">Готово за TikTok.</span>
-        </h1>
-        
-        <p className="font-ui mx-auto mt-6 max-w-2xl text-lg text-muted-foreground animate-fade-up" style={{ animationDelay: "200ms" }}>
-          Избери аят от Корана или сахих хадис. Получи професионален превод на български,
-          красив фон, рецитация и готово вертикално видео или снимка — за минути.
-        </p>
-        
-        <div className="mt-10 flex flex-wrap justify-center gap-4 font-ui animate-fade-up" style={{ animationDelay: "300ms" }}>
-          <Link to="/studio" className="rounded-full bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 px-8 py-3.5 text-white font-medium shadow-xl shadow-emerald-700/30 transition-all hover:scale-105 flex items-center gap-2">
-            <Building2 className="size-4 text-amber-300" />
-            Влез в AI Офиса (Студио с Бюра)
-          </Link>
-          <Link to="/create" className="rounded-full bg-primary px-8 py-3.5 text-primary-foreground font-medium shadow-xl shadow-primary/30 transition-all hover:scale-105 hover:bg-primary/90">
-            Започни безплатно
-          </Link>
-          <Link to="/history" className="rounded-full border border-white/10 bg-card/40 backdrop-blur-md px-6 py-3.5 font-medium transition-all hover:bg-secondary hover:scale-105 flex items-center gap-2">
-            <History className="size-4 text-primary" />
-            Виж историята
-          </Link>
+          <p className="font-arabic text-4xl text-accent drop-shadow-md">
+            بِسْمِ ٱللَّٰهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ
+          </p>
+          <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-300">
+            <ShieldCheck className="size-3.5" />
+            100% Коран & Сахих Сунна • 0% Музика (-an) • 0% Лица • Broadcast 1080p -14 LUFS
+          </span>
         </div>
 
-        <div id="features" className="font-ui mt-24 grid gap-6 md:grid-cols-3 text-left">
+        <h1
+          className="mt-6 text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight animate-fade-up"
+          style={{ animationDelay: "100ms" }}
+        >
+          Професионално Салафи Студио.
+          <br />
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-emerald-400 to-amber-300 bg-[length:200%_auto]">
+            Създадено за Органичен Взрив.
+          </span>
+        </h1>
+
+        <p
+          className="font-ui mx-auto mt-5 max-w-2xl text-base sm:text-lg text-muted-foreground animate-fade-up"
+          style={{ animationDelay: "180ms" }}
+        >
+          Пълна операционна система с 5-членен богословски и маркетинг екип, 7-дневна програма (14 слота), 3-частови сериали, Режисьорски 9:16 Инспектор и 24/7 Автопилот.
+        </p>
+
+        {/* Live Today's Slot Executive Card */}
+        <div
+          className="mx-auto mt-8 max-w-2xl rounded-2xl border border-amber-500/35 bg-card/70 backdrop-blur-xl p-4 sm:p-5 text-left shadow-xl animate-fade-up"
+          style={{ animationDelay: "240ms" }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+            <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+              <Clock className="size-4 text-amber-400" />
+              Следващ Златен Слот за Днес ({schedule.todayProgram.dayNameBg} • {nextSlot.timeHm} ч.)
+            </span>
+            <span className="text-[11px] font-mono text-muted-foreground">
+              Българско време: {schedule.bulgarianTimeHm} ч.
+            </span>
+          </div>
+          <p className="mt-2.5 text-sm sm:text-base font-bold text-foreground">
+            {nextSlot.bannerTitleBg}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+            Кука: „{nextSlot.hookPreviewBg}“
+          </p>
+          <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/assistant"
+              search={{ tab: "program" }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-emerald-600 px-4 py-2 text-xs font-extrabold text-zinc-950 shadow hover:opacity-95 transition"
+            >
+              <Sparkles className="size-3.5" />
+              Отвори Днешния Слот в Програмата
+            </Link>
+            <Link
+              to="/studio"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border/80 bg-secondary/50 px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-secondary transition"
+            >
+              <Building2 className="size-3.5 text-amber-400" />
+              Влез в AI Офиса
+            </Link>
+            <Link
+              to="/assistant"
+              search={{ tab: "chat" }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border/80 bg-secondary/50 px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-secondary transition"
+            >
+              <Bot className="size-3.5 text-primary" />
+              AI Чат & Автопилот
+            </Link>
+          </div>
+        </div>
+
+        <div id="features" className="font-ui mt-16 grid gap-6 md:grid-cols-3 text-left">
           {[
-            { Icon: BookOpen, title: "Автентични източници", body: "Quran.com (Muhsin Khan) и sunnah.com — само сахих хадиси.", delay: 400 },
-            { Icon: Sparkles, title: "AI избор на вирални", body: "AI предлага топ 5 аята/хадиса с оценка. Ти одобряваш преди генериране.", delay: 500 },
-            { Icon: Video, title: "Снимки и видеа", body: "Вертикални 1080×1920 за TikTok, със синхронизиран превод и рецитация.", delay: 600 },
+            {
+              Icon: ShieldCheck,
+              title: "100% Чист Салафи Манхадж",
+              body: "Верифицирани аяти с Тефсир ас-Са'ди и хадиси от Сахих ал-Бухари и Сахих Муслим с автоматичен богословски санитайзер.",
+              delay: 320,
+            },
+            {
+              Icon: Calendar,
+              title: "Nur Growth OS 2.0",
+              body: "14 седмични слота (Видео + 4-Слайд Карусел), 4 трилогии от по 3 части, A/B/C тест на куки, Синя търсачка SEO и сървърна аналитика.",
+              delay: 400,
+            },
+            {
+              Icon: Video,
+              title: "Broadcast Pro 3.0 Мастеринг",
+              body: "1080×1920 Full HD (-crf 17), Royal Gold Далил значка, Златна прогрес лента, кино B-Roll преходи и опционална Коран рецитация.",
+              delay: 480,
+            },
           ].map(({ Icon, title, body, delay }) => (
-            <div key={title} className="rounded-2xl border border-white/5 bg-card/40 backdrop-blur-xl p-8 shadow-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-primary/20 animate-fade-up" style={{ animationDelay: `${delay}ms` }}>
-              <div className="size-12 rounded-lg bg-primary/10 grid place-items-center mb-4">
-                <Icon className="size-6 text-primary" />
+            <div
+              key={title}
+              className="rounded-2xl border border-white/5 bg-card/45 backdrop-blur-xl p-7 shadow-2xl transition-all duration-300 hover:-translate-y-1 hover:border-amber-500/25"
+              style={{ animationDelay: `${delay}ms` }}
+            >
+              <div className="size-11 rounded-xl bg-primary/10 grid place-items-center mb-4">
+                <Icon className="size-5 text-primary" />
               </div>
-              <h3 className="text-xl font-semibold">{title}</h3>
+              <h3 className="text-lg font-bold">{title}</h3>
               <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{body}</p>
             </div>
           ))}
+        </div>
+
+        <div className="mt-10 flex justify-center">
+          <Link
+            to="/history"
+            className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <History className="size-3.5 text-primary" />
+            Преглед на Историята и 30-дневната защита от повторения (натиснете Ctrl+K във всяка страница за бързо меню)
+          </Link>
         </div>
       </main>
     </div>

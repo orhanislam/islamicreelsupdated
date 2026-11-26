@@ -263,6 +263,9 @@ export function analyzeAndFixRenderPayloadSync(payload: any): {
     if (data[field] && typeof data[field] === "string") {
       const orig = data[field];
       let cleaned = cleanContentArtifacts(orig);
+      if (!cleaned && (field === "topic" || field === "reference" || field === "viralTitle")) {
+        cleaned = orig.replace(/^[\[\s]+|[\]\s]+$/g, "").trim();
+      }
 
       // Sanitize theological respect (e.g. "единичкия творец" -> "Единствения Творец", casual "оня" -> "Аллах Всевишният")
       const beforeTheology = cleaned;
@@ -401,8 +404,8 @@ export function analyzeAndFixRenderPayloadSync(payload: any): {
   // Topic / Reference top header formatting & safe width
   const topText = (data.topic || data.reference || "").trim();
   if (topText) {
-    const cleanTop = cleanContentArtifacts(topText);
-    data.topic = cleanTop;
+    const cleanTop = cleanContentArtifacts(topText) || topText.replace(/^[\[\s]+|[\]\s]+$/g, "").trim();
+    if (cleanTop) data.topic = cleanTop;
     const topWords = cleanTop.split(/\s+/).filter(Boolean);
     const topFs = 64;
     const maxTopWidth = 720;
@@ -567,8 +570,28 @@ export async function analyzeAndFixRenderPayload(
   const result = analyzeAndFixRenderPayloadSync(payload);
   const { data, report } = result;
 
-  // If audioUrl is missing but text exists and synthesis is requested (server-only):
-  if (import.meta.env.SSR && !data.audioUrl && (options.synthesizeAudioIfMissing || data.requireAudio)) {
+  // Check whether audio already exists on disk (e.g. offloaded `audioFilePath` from autopilot/server queue)
+  // so we NEVER throw away a valid full-length MP3 and re-synthesize a truncated duplicate!
+  const isServerRuntime = Boolean(import.meta.env?.SSR) || typeof window === "undefined";
+  let hasDiskAudio = false;
+  if (isServerRuntime && typeof data.audioFilePath === "string" && data.audioFilePath.trim().length > 0) {
+    try {
+      const fs = (await import("fs")).promises;
+      const st = await fs.stat(data.audioFilePath).catch(() => null);
+      if (st && st.size > 2000) {
+        hasDiskAudio = true;
+        report.details.tts.hasAudio = true;
+      }
+    } catch {}
+  }
+
+  // If audioUrl AND audioFilePath are both missing, synthesize audio before returning:
+  if (
+    isServerRuntime &&
+    !data.audioUrl &&
+    !hasDiskAudio &&
+    (options.synthesizeAudioIfMissing || data.requireAudio)
+  ) {
     const textForTts = data.ttsSpeechText || data.bulgarian || data.script || data.text;
     if (textForTts && typeof textForTts === "string" && textForTts.trim().length > 0) {
       try {

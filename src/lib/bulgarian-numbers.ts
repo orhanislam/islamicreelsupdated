@@ -658,7 +658,7 @@ function convertSingleTokenToSpoken(token: string, nextWord?: string, prevWord?:
     }
     const num = Number(clean);
     const prevClean = (prevWord || "").replace(/[^\p{L}]/gu, "").toLowerCase();
-    let gender: GrammaticalGender;
+    let gender: "masculine" | "feminine" | "neuter";
     if (prevClean === "сура") gender = "feminine";
     else if (prevClean === "аят") gender = "masculine";
     else if (prevClean === "номер" || prevClean === "хадис") gender = "neuter";

@@ -1,0 +1,703 @@
+import React from "react";
+import { AbsoluteFill, interpolate, spring, useVideoConfig } from "remotion";
+import type { Flat2DPersonPose, RemotionPalette } from "../types";
+
+interface Flat2DSilhouettePersonProps {
+  startPose: Flat2DPersonPose;
+  endPose: Flat2DPersonPose;
+  startX: number;
+  endX: number;
+  facing: 1 | -1;
+  hasSecondPerson?: boolean;
+  secondPersonPose?: Flat2DPersonPose;
+  secondPersonX?: number;
+  hasLantern?: boolean;
+  hasBook?: boolean;
+  realAction?: string;
+  leftLabel?: string;
+  rightLabel?: string;
+  palette: RemotionPalette;
+  localFrame: number;
+  durationInFrames: number;
+}
+
+interface SvgPoseRig {
+  pelvisDrop: number;
+  pelvisShiftX: number;
+  torsoLean: number;
+  headTilt: number;
+  lHip: number;
+  lKnee: number;
+  rHip: number;
+  rKnee: number;
+  lShoulder: number;
+  lElbow: number;
+  rShoulder: number;
+  rElbow: number;
+  robeFlare: number;
+}
+
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const easeInOut = (t: number) => {
+  const x = clamp01(t);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+};
+const easeOut = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
+
+const RIG_IDLE: SvgPoseRig = {
+  pelvisDrop: 0,
+  pelvisShiftX: 0,
+  torsoLean: 0.03,
+  headTilt: 0,
+  lHip: -0.07,
+  lKnee: 0.06,
+  rHip: 0.08,
+  rKnee: 0.05,
+  lShoulder: -0.14,
+  lElbow: 0.25,
+  rShoulder: 0.14,
+  rElbow: 0.28,
+  robeFlare: 0.1,
+};
+
+const RIG_RUKU: SvgPoseRig = {
+  pelvisDrop: 8,
+  pelvisShiftX: -14,
+  torsoLean: 1.45,
+  headTilt: -0.18,
+  lHip: -0.06,
+  lKnee: 0.08,
+  rHip: 0.08,
+  rKnee: 0.08,
+  lShoulder: -0.44,
+  lElbow: 0.08,
+  rShoulder: -0.36,
+  rElbow: 0.08,
+  robeFlare: 0.14,
+};
+
+const RIG_KNEEL: SvgPoseRig = {
+  pelvisDrop: 66,
+  pelvisShiftX: -8,
+  torsoLean: 0.06,
+  headTilt: 0.14,
+  lHip: 1.12,
+  lKnee: 2.62,
+  rHip: 1.22,
+  rKnee: 2.68,
+  lShoulder: 0.24,
+  lElbow: 0.65,
+  rShoulder: 0.34,
+  rElbow: 0.68,
+  robeFlare: 0.26,
+};
+
+const RIG_SUJOOD: SvgPoseRig = {
+  pelvisDrop: 44,
+  pelvisShiftX: -24,
+  torsoLean: 1.92,
+  headTilt: 0.1,
+  lHip: 0.56,
+  lKnee: 2.15,
+  rHip: 0.64,
+  rKnee: 2.22,
+  lShoulder: 0.28,
+  lElbow: 0.52,
+  rShoulder: 0.36,
+  rElbow: 0.58,
+  robeFlare: 0.3,
+};
+
+const RIG_DUA: SvgPoseRig = {
+  pelvisDrop: 2,
+  pelvisShiftX: 0,
+  torsoLean: -0.06,
+  headTilt: -0.26,
+  lHip: -0.08,
+  lKnee: 0.08,
+  rHip: 0.1,
+  rKnee: 0.08,
+  lShoulder: 0.72,
+  lElbow: 1.05,
+  rShoulder: 0.92,
+  rElbow: 1.08,
+  robeFlare: 0.12,
+};
+
+const RIG_VICTORY: SvgPoseRig = {
+  pelvisDrop: -2,
+  pelvisShiftX: 4,
+  torsoLean: -0.08,
+  headTilt: -0.22,
+  lHip: -0.18,
+  lKnee: 0.08,
+  rHip: 0.22,
+  rKnee: 0.08,
+  lShoulder: -2.42,
+  lElbow: -0.26,
+  rShoulder: 2.42,
+  rElbow: 0.26,
+  robeFlare: 0.28,
+};
+
+const RIG_GIVE: SvgPoseRig = {
+  pelvisDrop: 4,
+  pelvisShiftX: 6,
+  torsoLean: 0.14,
+  headTilt: 0.06,
+  lHip: -0.14,
+  lKnee: 0.1,
+  rHip: 0.2,
+  rKnee: 0.1,
+  lShoulder: 0.45,
+  lElbow: 0.62,
+  rShoulder: 1.18,
+  rElbow: 0.36,
+  robeFlare: 0.2,
+};
+
+const RIG_RECEIVE: SvgPoseRig = {
+  pelvisDrop: 4,
+  pelvisShiftX: 2,
+  torsoLean: 0.16,
+  headTilt: 0.18,
+  lHip: -0.1,
+  lKnee: 0.08,
+  rHip: 0.16,
+  rKnee: 0.1,
+  lShoulder: 0.62,
+  lElbow: 0.72,
+  rShoulder: 0.96,
+  rElbow: 0.58,
+  robeFlare: 0.16,
+};
+
+const RIG_SHIELD: SvgPoseRig = {
+  pelvisDrop: 9,
+  pelvisShiftX: -4,
+  torsoLean: 0.12,
+  headTilt: -0.04,
+  lHip: -0.34,
+  lKnee: 0.26,
+  rHip: 0.36,
+  rKnee: 0.22,
+  lShoulder: -0.38,
+  lElbow: 0.75,
+  rShoulder: 1.18,
+  rElbow: 0.96,
+  robeFlare: 0.35,
+};
+
+const RIG_SIT_READ: SvgPoseRig = {
+  pelvisDrop: 68,
+  pelvisShiftX: -6,
+  torsoLean: 0.18,
+  headTilt: 0.3,
+  lHip: 1.15,
+  lKnee: 2.6,
+  rHip: 1.26,
+  rKnee: 2.65,
+  lShoulder: 0.44,
+  lElbow: 0.92,
+  rShoulder: 0.68,
+  rElbow: 0.88,
+  robeFlare: 0.32,
+};
+
+const RIG_CHAIN_STRAIN: SvgPoseRig = {
+  pelvisDrop: 12,
+  pelvisShiftX: -2,
+  torsoLean: 0.28,
+  headTilt: 0.28,
+  lHip: -0.28,
+  lKnee: 0.28,
+  rHip: 0.28,
+  rKnee: 0.24,
+  lShoulder: -0.45,
+  lElbow: 0.18,
+  rShoulder: 0.55,
+  rElbow: 0.18,
+  robeFlare: 0.25,
+};
+
+const RIG_HUNCHED: SvgPoseRig = {
+  pelvisDrop: 14,
+  pelvisShiftX: 4,
+  torsoLean: 0.48,
+  headTilt: 0.36,
+  lHip: -0.22,
+  lKnee: 0.38,
+  rHip: 0.32,
+  rKnee: 0.32,
+  lShoulder: 0.55,
+  lElbow: 1.35,
+  rShoulder: 0.78,
+  rElbow: 1.4,
+  robeFlare: 0.2,
+};
+
+function makeWalkRig(phase: number, opts?: { carry?: boolean; climb?: boolean; hunched?: boolean }): SvgPoseRig {
+  const s = Math.sin(phase);
+  const c = Math.cos(phase);
+  return {
+    pelvisDrop: (1 - Math.abs(c)) * 7.5 + (opts?.hunched ? 14 : 0),
+    pelvisShiftX: 0,
+    torsoLean: (opts?.hunched ? 0.46 : 0.09) + (opts?.climb ? 0.14 : 0),
+    headTilt: opts?.hunched ? 0.32 : -0.03,
+    lHip: -s * 0.44 + (opts?.climb ? 0.22 : 0.04),
+    lKnee: Math.max(0.06, (c < 0 ? -c * 0.72 : c * 0.18) + (opts?.climb ? 0.32 : 0)),
+    rHip: s * 0.44 + (opts?.climb ? 0.22 : 0.04),
+    rKnee: Math.max(0.06, (c > 0 ? c * 0.72 : -c * 0.18) + (opts?.climb ? 0.32 : 0)),
+    lShoulder: opts?.hunched ? 0.55 : s * 0.42,
+    lElbow: opts?.hunched ? 1.32 : 0.32 + Math.max(0, s) * 0.32,
+    rShoulder: opts?.carry ? 1.18 : opts?.hunched ? 0.76 : -s * 0.42,
+    rElbow: opts?.carry ? 0.42 : opts?.hunched ? 1.38 : 0.34 + Math.max(0, -s) * 0.32,
+    robeFlare: 0.16 + Math.abs(s) * 0.32,
+  };
+}
+
+function blendRig(a: SvgPoseRig, b: SvgPoseRig, t: number): SvgPoseRig {
+  const u = clamp01(t);
+  return {
+    pelvisDrop: lerp(a.pelvisDrop, b.pelvisDrop, u),
+    pelvisShiftX: lerp(a.pelvisShiftX, b.pelvisShiftX, u),
+    torsoLean: lerp(a.torsoLean, b.torsoLean, u),
+    headTilt: lerp(a.headTilt, b.headTilt, u),
+    lHip: lerp(a.lHip, b.lHip, u),
+    lKnee: lerp(a.lKnee, b.lKnee, u),
+    rHip: lerp(a.rHip, b.rHip, u),
+    rKnee: lerp(a.rKnee, b.rKnee, u),
+    lShoulder: lerp(a.lShoulder, b.lShoulder, u),
+    lElbow: lerp(a.lElbow, b.lElbow, u),
+    rShoulder: lerp(a.rShoulder, b.rShoulder, u),
+    rElbow: lerp(a.rElbow, b.rElbow, u),
+    robeFlare: lerp(a.robeFlare, b.robeFlare, u),
+  };
+}
+
+function poseNameToRig(pose: Flat2DPersonPose, phase: number): SvgPoseRig {
+  switch (pose) {
+    case "walk":
+      return makeWalkRig(phase);
+    case "carry":
+      return makeWalkRig(phase, { carry: true });
+    case "climb":
+      return makeWalkRig(phase, { climb: true });
+    case "sujood":
+      return RIG_SUJOOD;
+    case "sit_read":
+      return { ...RIG_SIT_READ, torsoLean: RIG_SIT_READ.torsoLean + Math.sin(phase * 1.4) * 0.05 };
+    case "dua":
+      return { ...RIG_DUA, rShoulder: RIG_DUA.rShoulder + Math.sin(phase) * 0.05 };
+    case "raise_arms":
+      return RIG_VICTORY;
+    case "give":
+      return RIG_GIVE;
+    case "receive":
+      return RIG_RECEIVE;
+    case "shield":
+      return RIG_SHIELD;
+    case "talk": {
+      const g = Math.sin(phase * 2.2) * 0.32;
+      return { ...RIG_IDLE, torsoLean: 0.08, rShoulder: 0.78 + g, rElbow: 0.85 - g * 0.3 };
+    }
+    case "idle":
+    default:
+      return RIG_IDLE;
+  }
+}
+
+function computeSvgSkeleton(x: number, groundY: number, scale: number, facing: 1 | -1, rig: SvgPoseRig) {
+  const toW = (lx: number, ly: number) => ({ x: x + lx * facing * scale, y: groundY + ly * scale });
+  const px = rig.pelvisShiftX;
+  const py = -92 + rig.pelvisDrop;
+  const sinT = Math.sin(rig.torsoLean);
+  const cosT = Math.cos(rig.torsoLean);
+  const chestX = px + sinT * 48;
+  const chestY = py - cosT * 48;
+  const neckX = px + sinT * 78;
+  const neckY = py - cosT * 78;
+  const headAng = rig.torsoLean * 0.65 + rig.headTilt;
+  const headX = neckX + Math.sin(headAng) * 26;
+  const headY = Math.min(-21, neckY - Math.cos(headAng) * 26);
+
+  const shBaseX = px + sinT * 68;
+  const shBaseY = py - cosT * 68;
+  const shLX = shBaseX - cosT * 8;
+  const shLY = shBaseY - sinT * 4;
+  const shRX = shBaseX + cosT * 8;
+  const shRY = shBaseY + sinT * 4;
+
+  const leg = (ox: number, hip: number, knee: number) => {
+    const hx = px + ox;
+    const hy = py + 4;
+    const kx = hx + Math.sin(hip) * 46;
+    const ky = Math.min(-4, hy + Math.cos(hip) * 46);
+    const shinA = hip - knee;
+    const fx = kx + Math.sin(shinA) * 46;
+    const fy = Math.min(0, ky + Math.cos(shinA) * 46);
+    return { knee: toW(kx, ky), foot: toW(fx, fy) };
+  };
+  const arm = (sx: number, sy: number, sh: number, el: number) => {
+    const ex = sx + Math.sin(sh) * 36;
+    const ey = sy + Math.cos(sh) * 36;
+    const foreA = sh + el;
+    const hx = ex + Math.sin(foreA) * 34;
+    const hy = Math.min(-2, ey + Math.cos(foreA) * 34);
+    return { elbow: toW(ex, ey), hand: toW(hx, hy) };
+  };
+
+  const lLeg = leg(-6, rig.lHip, rig.lKnee);
+  const rLeg = leg(6, rig.rHip, rig.rKnee);
+  const lArm = arm(shLX, shLY, rig.lShoulder, rig.lElbow);
+  const rArm = arm(shRX, shRY, rig.rShoulder, rig.rElbow);
+
+  return {
+    pelvis: toW(px, py),
+    chest: toW(chestX, chestY),
+    neck: toW(neckX, neckY),
+    head: toW(headX, headY),
+    shoulderL: toW(shLX, shLY),
+    shoulderR: toW(shRX, shRY),
+    lKnee: lLeg.knee,
+    lFoot: lLeg.foot,
+    rKnee: rLeg.knee,
+    rFoot: rLeg.foot,
+    lElbow: lArm.elbow,
+    lHand: lArm.hand,
+    rElbow: rArm.elbow,
+    rHand: rArm.hand,
+  };
+}
+
+/**
+ * 100% FLAT 2D FACELESS ARTICULATED SILHOUETTE (0 eyes, 0 nose, 0 mouth, 0 fingers, 0 3D anatomy)
+ * with genuine 2-bone elbow/knee kinematics and smooth pose-to-pose interpolation.
+ */
+const Articulated2DSvgPerson: React.FC<{
+  x: number;
+  groundY: number;
+  scale: number;
+  facing: 1 | -1;
+  rig: SvgPoseRig;
+  fill: string;
+  backFill: string;
+  rim: string;
+}> = ({ x, groundY, scale, facing, rig, fill, backFill, rim }) => {
+  const sk = computeSvgSkeleton(x, groundY, scale, facing, rig);
+  const spineDX = sk.neck.x - sk.pelvis.x;
+  const spineDY = sk.neck.y - sk.pelvis.y;
+  const spineLen = Math.hypot(spineDX, spineDY) || 1;
+  const isBowed = rig.torsoLean > 0.95;
+
+  let torsoD: string;
+  if (isBowed) {
+    let bx = spineDY / spineLen;
+    let by = -spineDX / spineLen;
+    if (by > 0) {
+      bx = -bx;
+      by = -by;
+    }
+    const shW = 17 * scale;
+    const hipW = 24 * scale;
+    const pTopX = sk.pelvis.x + bx * hipW;
+    const pTopY = sk.pelvis.y + by * hipW;
+    const nTopX = sk.neck.x + bx * shW;
+    const nTopY = sk.neck.y + by * shW;
+    const nBotX = sk.neck.x - bx * shW;
+    const nBotY = sk.neck.y - by * shW;
+    const pBotX = sk.pelvis.x - bx * (hipW * 0.9);
+    const pBotY = Math.min(groundY - 4 * scale, sk.pelvis.y - by * (hipW * 0.9));
+    torsoD = `M ${pTopX} ${pTopY} Q ${sk.chest.x + bx * hipW} ${sk.chest.y + by * hipW} ${nTopX} ${nTopY} L ${nBotX} ${nBotY} Q ${sk.chest.x - bx * shW} ${sk.chest.y - by * shW} ${pBotX} ${pBotY} Z`;
+  } else {
+    let nx = -spineDY / spineLen;
+    let ny = spineDX / spineLen;
+    if (nx < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    const shW = 19 * scale;
+    const hipW = (24 + rig.robeFlare * 14) * scale;
+    const hemY = Math.min(groundY - 12 * scale, sk.pelvis.y + 44 * scale);
+    const hemL = Math.min(sk.lKnee.x, sk.rKnee.x, sk.pelvis.x) - (10 + rig.robeFlare * 12) * scale;
+    const hemR = Math.max(sk.lKnee.x, sk.rKnee.x, sk.pelvis.x) + (10 + rig.robeFlare * 12) * scale;
+    torsoD = `M ${sk.neck.x - nx * shW} ${sk.neck.y - ny * shW} Q ${sk.neck.x} ${sk.neck.y - 6 * scale} ${sk.neck.x + nx * shW} ${sk.neck.y + ny * shW} Q ${sk.chest.x + nx * hipW * 0.85} ${sk.chest.y + ny * hipW * 0.85} ${hemR} ${hemY} Q ${(hemL + hemR) / 2} ${hemY + 8 * scale} ${hemL} ${hemY} Q ${sk.chest.x - nx * hipW * 0.85} ${sk.chest.y - ny * hipW * 0.85} ${sk.neck.x - nx * shW} ${sk.neck.y - ny * shW} Z`;
+  }
+
+  const minX = Math.min(sk.lFoot.x, sk.rFoot.x, sk.head.x);
+  const maxX = Math.max(sk.lFoot.x, sk.rFoot.x, sk.head.x);
+  const shCx = (minX + maxX) * 0.5;
+  const shRx = Math.max(48 * scale, (maxX - minX) * 0.65 + 26 * scale);
+
+  return (
+    <g>
+      <ellipse cx={shCx} cy={groundY + 7} rx={shRx} ry={13 * scale} fill="rgba(0,0,0,0.52)" />
+      {/* Back Arm */}
+      <polyline
+        points={`${sk.shoulderL.x},${sk.shoulderL.y} ${sk.lElbow.x},${sk.lElbow.y} ${sk.lHand.x},${sk.lHand.y}`}
+        fill="none"
+        stroke={backFill}
+        strokeWidth={11 * scale}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Back Leg */}
+      <polyline
+        points={`${sk.pelvis.x},${sk.pelvis.y} ${sk.lKnee.x},${sk.lKnee.y} ${sk.lFoot.x},${sk.lFoot.y}`}
+        fill="none"
+        stroke={backFill}
+        strokeWidth={13.5 * scale}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Front Leg */}
+      <polyline
+        points={`${sk.pelvis.x},${sk.pelvis.y} ${sk.rKnee.x},${sk.rKnee.y} ${sk.rFoot.x},${sk.rFoot.y}`}
+        fill="none"
+        stroke={fill}
+        strokeWidth={13.5 * scale}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Modest 2D Thobe */}
+      <path d={torsoD} fill={fill} stroke={rim} strokeWidth={2.3 * scale} strokeLinejoin="round" />
+      {/* Flat 2D Faceless Head */}
+      <circle cx={sk.head.x} cy={sk.head.y} r={20.5 * scale} fill={fill} stroke={rim} strokeWidth={2.4 * scale} />
+      {/* Front Arm */}
+      <polyline
+        points={`${sk.shoulderR.x},${sk.shoulderR.y} ${sk.rElbow.x},${sk.rElbow.y} ${sk.rHand.x},${sk.rHand.y}`}
+        fill="none"
+        stroke={fill}
+        strokeWidth={11.6 * scale}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <polyline
+        points={`${sk.shoulderR.x},${sk.shoulderR.y} ${sk.rElbow.x},${sk.rElbow.y} ${sk.rHand.x},${sk.rHand.y}`}
+        fill="none"
+        stroke={rim}
+        strokeWidth={2 * scale}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </g>
+  );
+};
+
+export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
+  startPose,
+  endPose,
+  startX,
+  endX,
+  facing,
+  hasSecondPerson,
+  secondPersonPose,
+  secondPersonX,
+  hasLantern,
+  hasBook,
+  realAction,
+  palette,
+  localFrame,
+  durationInFrames,
+}) => {
+  const { fps } = useVideoConfig();
+  const p = clamp01(localFrame / Math.max(1, durationInFrames));
+  const tSec = localFrame / fps;
+  const enterSpring = spring({
+    frame: localFrame,
+    fps,
+    config: { damping: 16, stiffness: 110, mass: 0.9 },
+  });
+
+  const fill = palette.isLight ? "#102822" : "#070E16";
+  const backFill = palette.isLight ? "#1B3B33" : "#0D1724";
+  const secondFill = palette.isLight ? "#1F4F42" : "#1B2E42";
+  const rim = palette.accent;
+  const groundY = 1140;
+  const cx = 520;
+  const phase = tSec * 5.8;
+
+  // Prophet/Angel-safe symbolic actions (0 human silhouettes!)
+  if (realAction && realAction.startsWith("symbolic_")) {
+    const openP = easeInOut(clamp01(p / 0.55));
+    return (
+      <AbsoluteFill style={{ pointerEvents: "none" }}>
+        <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ opacity: enterSpring }}>
+          {realAction === "symbolic_open_book_revelation" && (
+            <g transform={`translate(${cx}, ${groundY - 12}) scale(1.45)`}>
+              <ellipse cx={0} cy={-55} rx={120 * openP} ry={75 * openP} fill={rim} opacity={0.22 * openP} />
+              <line x1={-42} y1={0} x2={36} y2={-54} stroke={rim} strokeWidth={7} strokeLinecap="round" />
+              <line x1={42} y1={0} x2={-36} y2={-54} stroke={rim} strokeWidth={7} strokeLinecap="round" />
+              <path
+                d={`M 0 -34 Q ${-35 * openP} ${-34 - 28 * openP} ${-12 - 64 * openP} -44 L ${-6 - 64 * openP} -24 Q ${-35 * openP} -30 0 -18 Q ${35 * openP} -30 ${6 + 64 * openP} -24 L ${12 + 64 * openP} -44 Q ${35 * openP} ${-34 - 28 * openP} 0 -34 Z`}
+                fill="#FFFDF4"
+                stroke={rim}
+                strokeWidth={2.5}
+              />
+            </g>
+          )}
+          {realAction === "symbolic_chains_shatter" && (
+            <g transform={`translate(${cx}, ${groundY - 180})`}>
+              {(() => {
+                const bp = easeOut(clamp01((p - 0.35) / 0.45));
+                const sep = bp * 180;
+                return (
+                  <>
+                    <rect x={-125 - sep} y={-28} width={120} height={56} rx={28} fill="none" stroke={bp > 0.1 ? rim : "#64748B"} strokeWidth={10} opacity={1 - bp * 0.45} />
+                    <rect x={5 + sep} y={-28} width={120} height={56} rx={28} fill="none" stroke={bp > 0.1 ? rim : "#64748B"} strokeWidth={10} opacity={1 - bp * 0.45} />
+                    {bp > 0.05 && <circle cx={0} cy={0} r={24 + bp * 95} fill={rim} opacity={(1 - bp) * 0.6} />}
+                  </>
+                );
+              })()}
+            </g>
+          )}
+          {realAction !== "symbolic_open_book_revelation" && realAction !== "symbolic_chains_shatter" && (
+            <g>
+              {[0, 1, 2, 3].map((i) => {
+                const f = ((tSec * 0.55 + i / 4) % 1 + 1) % 1;
+                return (
+                  <ellipse
+                    key={i}
+                    cx={cx}
+                    cy={groundY}
+                    rx={24 + f * 260}
+                    ry={(24 + f * 260) * 0.25}
+                    fill="none"
+                    stroke={rim}
+                    strokeWidth={3.2 * (1 - f * 0.5)}
+                    opacity={(1 - f) * 0.72}
+                  />
+                );
+              })}
+              <ellipse cx={cx} cy={groundY - 170} rx={120 + p * 80} ry={120 + p * 80} fill={rim} opacity={0.18 + p * 0.18} />
+            </g>
+          )}
+        </svg>
+      </AbsoluteFill>
+    );
+  }
+
+  // Smooth multi-stage real-action choreographies for 2D articulated believer!
+  let curX = interpolate(p, [0, 1], [startX, endX], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  let curY = groundY;
+  let curFacing: 1 | -1 = facing;
+  let rig: SvgPoseRig;
+  let showSecond = Boolean(hasSecondPerson);
+  let secondX = secondPersonX ?? 680;
+  let secondRig: SvgPoseRig = poseNameToRig(secondPersonPose || "receive", phase + 1.4);
+  let secondFacing: 1 | -1 = facing === 1 ? -1 : 1;
+
+  if (realAction === "pray_salah_sujood") {
+    curX = cx - 15;
+    curFacing = 1;
+    if (p < 0.35) rig = blendRig(RIG_IDLE, RIG_RUKU, easeInOut(p / 0.35));
+    else if (p < 0.62) rig = blendRig(RIG_RUKU, RIG_KNEEL, easeInOut((p - 0.35) / 0.27));
+    else rig = blendRig(RIG_KNEEL, RIG_SUJOOD, easeInOut((p - 0.62) / 0.28));
+  } else if (realAction === "raise_hands_dua" || realAction === "wake_fajr_dawn") {
+    curX = cx;
+    rig = blendRig(realAction === "wake_fajr_dawn" ? RIG_KNEEL : RIG_IDLE, RIG_DUA, easeInOut(clamp01(p / 0.55)));
+  } else if (realAction === "give_sadaqah") {
+    showSecond = true;
+    const approach = clamp01(p / 0.45);
+    const handoff = easeOut(clamp01((p - 0.42) / 0.35));
+    curX = lerp(255, 425, easeOut(approach));
+    secondX = 630;
+    rig = approach < 0.94 ? makeWalkRig(phase, { carry: true }) : blendRig(RIG_IDLE, RIG_GIVE, handoff);
+    secondRig = blendRig(RIG_IDLE, RIG_RECEIVE, handoff);
+  } else if (realAction === "reconcile_two_brothers") {
+    showSecond = true;
+    const meetP = easeInOut(clamp01((p - 0.22) / 0.52));
+    curFacing = p < 0.18 ? -1 : 1;
+    secondFacing = p < 0.18 ? 1 : -1;
+    curX = lerp(255, cx - 78, meetP);
+    secondX = lerp(785, cx + 78, meetP);
+    const reach = easeOut(clamp01((p - 0.7) / 0.24));
+    rig = p >= 0.22 && meetP < 0.94 ? makeWalkRig(phase) : blendRig(RIG_IDLE, RIG_GIVE, reach);
+    secondRig = p >= 0.22 && meetP < 0.94 ? makeWalkRig(phase + 1.2) : blendRig(RIG_IDLE, RIG_GIVE, reach);
+  } else if (realAction === "break_sin_chains") {
+    curX = cx;
+    rig = p < 0.42 ? RIG_CHAIN_STRAIN : blendRig(RIG_CHAIN_STRAIN, RIG_VICTORY, easeOut(clamp01((p - 0.42) / 0.32)));
+  } else if (realAction === "carry_burden_to_relief") {
+    curX = p < 0.45 ? lerp(285, cx, easeOut(p / 0.45)) : cx;
+    rig = p < 0.45 ? makeWalkRig(phase * 0.75, { hunched: true }) : blendRig(RIG_HUNCHED, RIG_VICTORY, easeInOut((p - 0.45) / 0.45));
+  } else if (realAction === "shield_deflect_trials") {
+    curX = cx - 95;
+    rig = blendRig(RIG_IDLE, RIG_SHIELD, easeOut(clamp01(p / 0.3)));
+  } else if (realAction === "climb_ascending_steps") {
+    const climbP = clamp01(p / 0.82);
+    curX = lerp(260, 760, climbP);
+    curY = lerp(groundY, groundY - 165, climbP);
+    rig = p < 0.82 ? makeWalkRig(phase * 1.15, { climb: true }) : blendRig(RIG_IDLE, RIG_VICTORY, easeOut((p - 0.82) / 0.18));
+  } else if (realAction === "read_open_quran") {
+    curX = cx - 55;
+    rig = { ...RIG_SIT_READ, torsoLean: RIG_SIT_READ.torsoLean + Math.sin(tSec * 2.1) * 0.05 };
+  } else {
+    // Smooth pose-to-pose morph between startPose & endPose (NEVER abrupt teleport!)
+    const blendT = easeInOut(clamp01((p - 0.28) / 0.36));
+    rig = blendRig(poseNameToRig(startPose, phase), poseNameToRig(endPose, phase), blendT);
+  }
+
+  const skMain = computeSvgSkeleton(curX, curY, 1.16, curFacing, rig);
+
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      <svg width={1080} height={1920} viewBox="0 0 1080 1920" style={{ opacity: enterSpring }}>
+        {/* Action-Matched Interactive Props */}
+        {realAction === "pray_salah_sujood" && p > 0.6 && (
+          <ellipse cx={cx + 20} cy={groundY} rx={60 + (p - 0.6) * 420} ry={18 + (p - 0.6) * 90} fill="none" stroke={rim} strokeWidth={3} opacity={0.68} />
+        )}
+        {(hasBook || realAction === "read_open_quran") && (
+          <g transform={`translate(${cx + 105}, ${groundY}) scale(1.1)`}>
+            <ellipse cx={0} cy={-50} rx={78} ry={52} fill={rim} opacity={0.22} />
+            <line x1={-36} y1={0} x2={32} y2={-48} stroke={rim} strokeWidth={6} strokeLinecap="round" />
+            <line x1={36} y1={0} x2={-32} y2={-48} stroke={rim} strokeWidth={6} strokeLinecap="round" />
+            <path d="M 0 -32 Q -32 -54 -64 -40 L -56 -22 Q -30 -34 0 -18 Q 30 -34 56 -22 L 64 -40 Q 32 -54 0 -32 Z" fill="#FAF5E6" stroke={rim} strokeWidth={2.4} />
+          </g>
+        )}
+        {realAction === "shield_deflect_trials" && (
+          <g>
+            <path
+              d={`M ${skMain.rHand.x + 18} ${skMain.rHand.y - 78} Q ${skMain.rHand.x + 62} ${skMain.rHand.y - 45} ${skMain.rHand.x + 58} ${skMain.rHand.y + 15} Q ${skMain.rHand.x + 48} ${skMain.rHand.y + 70} ${skMain.rHand.x + 18} ${skMain.rHand.y + 88} Q ${skMain.rHand.x - 10} ${skMain.rHand.y + 66} ${skMain.rHand.x - 8} ${skMain.rHand.y + 15} Q ${skMain.rHand.x - 8} ${skMain.rHand.y - 45} ${skMain.rHand.x + 18} ${skMain.rHand.y - 78} Z`}
+              fill={palette.cardBg}
+              stroke={rim}
+              strokeWidth={5.5}
+            />
+          </g>
+        )}
+
+        <Articulated2DSvgPerson
+          x={curX}
+          groundY={curY}
+          scale={1.16}
+          facing={curFacing}
+          rig={rig}
+          fill={fill}
+          backFill={backFill}
+          rim={rim}
+        />
+
+        {(hasLantern || realAction === "carry_lantern_darkness") && (
+          <g transform={`translate(${skMain.rHand.x}, ${skMain.rHand.y}) rotate(${Math.sin(phase) * 9})`}>
+            <circle cx={0} cy={36} r={70} fill={rim} opacity={0.28} />
+            <line x1={0} y1={0} x2={0} y2={16} stroke={rim} strokeWidth={2.6} />
+            <polygon points="-13,18 13,18 16,44 0,58 -16,44" fill={rim} stroke="#FFF9E6" strokeWidth={2} />
+          </g>
+        )}
+
+        {showSecond && (
+          <Articulated2DSvgPerson
+            x={secondX}
+            groundY={groundY}
+            scale={1.13}
+            facing={secondFacing}
+            rig={secondRig}
+            fill={secondFill}
+            backFill={backFill}
+            rim={rim}
+          />
+        )}
+      </svg>
+    </AbsoluteFill>
+  );
+};

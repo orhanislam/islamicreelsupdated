@@ -2,7 +2,7 @@ import { getJobsDir } from "./render.functions";
 
 export interface BackgroundTaskRecord {
   id: string;
-  type: "plan_generation" | "batch_generation" | "autopilot_cycle";
+  type: "plan_generation" | "batch_generation" | "autopilot_cycle" | "explained_proposal_generation";
   status: "queued" | "processing" | "completed" | "failed";
   progress: number;
   title: string;
@@ -48,10 +48,11 @@ function withTasksLock<T>(fn: () => Promise<T>): Promise<T> {
 async function writeTasksFile(tasks: BackgroundTaskRecord[]): Promise<void> {
   const fs = (await import("fs")).promises;
   const filePath = await getTasksFilePath();
+  const cappedTasks = tasks.length > 200 ? tasks.slice(0, 200) : tasks;
   const tmpPath = `${filePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2)}`;
   let success = false;
   try {
-    await fs.writeFile(tmpPath, JSON.stringify(tasks, null, 2), "utf-8");
+    await fs.writeFile(tmpPath, JSON.stringify(cappedTasks, null, 2), "utf-8");
     await fs.rename(tmpPath, filePath);
     success = true;
   } catch (err) {
@@ -68,7 +69,7 @@ export async function saveTasksList(tasks: BackgroundTaskRecord[]): Promise<void
 }
 
 export async function createTask(
-  type: "plan_generation" | "batch_generation" | "autopilot_cycle",
+  type: "plan_generation" | "batch_generation" | "autopilot_cycle" | "explained_proposal_generation",
   title: string,
   message: string,
   payload: any

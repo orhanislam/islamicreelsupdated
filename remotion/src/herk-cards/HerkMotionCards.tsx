@@ -1,0 +1,346 @@
+import React from "react";
+import { AbsoluteFill, interpolate, spring, useVideoConfig } from "remotion";
+import type { HerkRemotionBeat, RemotionPalette } from "../types";
+
+interface HerkMotionCardsProps {
+  beat: HerkRemotionBeat;
+  palette: RemotionPalette;
+  localFrame: number;
+  durationInFrames: number;
+  globalFrame: number;
+  totalFrames: number;
+  brandHandle?: string;
+  citationLabel?: string;
+}
+
+/**
+ * Herk Edit Kit-inspired Modular Motion Graphics Cards (adapted for 9:16 Salafi TikTok Safe Zone):
+ * - Architectural subtle dot/grid overlay
+ * - GlassQuoteCard / KineticStatHighlight / ComparisonSplitCard / StepsChecklistCard
+ * - Golden retention progress bar + subtle @orhan.islam brand tag
+ */
+export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
+  beat,
+  palette,
+  localFrame,
+  durationInFrames,
+  globalFrame,
+  totalFrames,
+  brandHandle = "@orhan.islam",
+  citationLabel,
+}) => {
+  const { fps } = useVideoConfig();
+  const progress = Math.min(1, Math.max(0, localFrame / Math.max(1, durationInFrames)));
+
+  const enter = spring({
+    frame: localFrame,
+    fps,
+    config: { damping: 15, stiffness: 130, mass: 0.85 },
+  });
+
+  const fadeOut = interpolate(
+    localFrame,
+    [Math.max(0, durationInFrames - 9), durationInFrames],
+    [1, 0],
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
+  );
+
+  const cardOpacity = Math.min(enter, fadeOut);
+  const translateY = interpolate(enter, [0, 1], [38, 0]);
+  const videoProg = Math.min(1, Math.max(0, globalFrame / Math.max(1, totalFrames)));
+
+  const fontStack = '"Montserrat", "DejaVu Sans", system-ui, sans-serif';
+
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none", fontFamily: fontStack }}>
+      {/* 1. Herk Architectural Subtle Graph-Paper Grid */}
+      <AbsoluteFill
+        style={{
+          opacity: 0.08,
+          backgroundImage: `linear-gradient(${palette.accent} 1px, transparent 1px), linear-gradient(90deg, ${palette.accent} 1px, transparent 1px)`,
+          backgroundSize: "54px 54px",
+          maskImage: "radial-gradient(ellipse 75% 55% at 50% 45%, black 30%, transparent 100%)",
+          WebkitMaskImage: "radial-gradient(ellipse 75% 55% at 50% 45%, black 30%, transparent 100%)",
+        }}
+      />
+
+      {/* 2. Optional Citation Pill (safely positioned below TikTok Search bar) */}
+      {citationLabel && (
+        <div
+          style={{
+            position: "absolute",
+            top: 348,
+            left: "50%",
+            transform: "translateX(-50%)",
+            padding: "6px 20px",
+            borderRadius: 999,
+            background: palette.cardBg,
+            border: `1.5px solid ${palette.cardBorder}`,
+            color: palette.accent,
+            fontSize: 22,
+            fontWeight: 700,
+            letterSpacing: 1.8,
+            textTransform: "uppercase",
+            backdropFilter: "blur(12px)",
+          }}
+        >
+          {citationLabel}
+        </div>
+      )}
+
+      {/* 3. Beat-Driven Herk Motion Graphics Card (positioned cleanly in upper-mid stage y=410..620) */}
+      <div
+        style={{
+          position: "absolute",
+          top: 410,
+          left: 72,
+          right: 112, // Respects TikTok right rail safe corridor
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          opacity: cardOpacity,
+          transform: `translateY(${translateY}px)`,
+        }}
+      >
+        {beat.herkCard === "glass_quote" && (
+          <div
+            style={{
+              width: "100%",
+              maxWidth: 820,
+              padding: "26px 34px",
+              borderRadius: 28,
+              background: palette.cardBg,
+              border: `2px solid ${palette.cardBorder}`,
+              boxShadow: `0 20px 55px rgba(0,0,0,0.45), 0 0 28px ${palette.accentGlow}`,
+              backdropFilter: "blur(18px)",
+              textAlign: "center",
+            }}
+          >
+            <div
+              style={{
+                width: 84,
+                height: 4,
+                borderRadius: 4,
+                background: palette.accent,
+                margin: "0 auto 14px",
+              }}
+            />
+            <div
+              style={{
+                fontSize: 38,
+                fontWeight: 800,
+                color: palette.textPrimary,
+                letterSpacing: 1.5,
+                lineHeight: 1.15,
+              }}
+            >
+              {beat.headlineTop}
+            </div>
+            <div
+              style={{
+                fontSize: 48,
+                fontWeight: 900,
+                color: palette.accent,
+                letterSpacing: 2,
+                marginTop: 6,
+                textShadow: `0 4px 24px ${palette.accentGlow}`,
+              }}
+            >
+              {beat.headlineAccent}
+            </div>
+          </div>
+        )}
+
+        {beat.herkCard === "comparison_split" && (
+          <div style={{ display: "flex", gap: 18, width: "100%", maxWidth: 820 }}>
+            <div
+              style={{
+                flex: 1,
+                padding: "22px 20px",
+                borderRadius: 24,
+                background: "rgba(18, 22, 32, 0.78)",
+                border: "1.5px solid rgba(255,255,255,0.22)",
+                backdropFilter: "blur(14px)",
+                textAlign: "center",
+              }}
+            >
+              <div style={{ fontSize: 22, color: palette.textMuted, fontWeight: 700, letterSpacing: 1.5 }}>
+                {beat.leftLabel || "ВРЕМЕННО"}
+              </div>
+              <div style={{ fontSize: 34, color: palette.textPrimary, fontWeight: 800, marginTop: 6 }}>
+                {beat.headlineTop}
+              </div>
+            </div>
+            <div
+              style={{
+                flex: 1,
+                padding: "22px 20px",
+                borderRadius: 24,
+                background: palette.cardBg,
+                border: `2px solid ${palette.accent}`,
+                boxShadow: `0 0 30px ${palette.accentGlow}`,
+                backdropFilter: "blur(14px)",
+                textAlign: "center",
+              }}
+            >
+              <div style={{ fontSize: 22, color: palette.accent, fontWeight: 800, letterSpacing: 1.5 }}>
+                {beat.rightLabel || "ВЕЧНО"}
+              </div>
+              <div style={{ fontSize: 34, color: palette.accent, fontWeight: 900, marginTop: 6 }}>
+                {beat.headlineAccent}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {beat.herkCard === "steps_ladder" && (
+          <div
+            style={{
+              width: "100%",
+              maxWidth: 780,
+              display: "flex",
+              flexDirection: "column",
+              gap: 10,
+            }}
+          >
+            {(beat.steps || [beat.headlineTop, beat.headlineAccent, beat.subLabel]).map((step, i) => {
+              const active = progress >= i * 0.28;
+              return (
+                <div
+                  key={i}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 16,
+                    padding: "14px 22px",
+                    borderRadius: 18,
+                    background: active ? palette.cardBg : "rgba(10,14,22,0.52)",
+                    border: `1.8px solid ${active ? palette.accent : "rgba(255,255,255,0.16)"}`,
+                    backdropFilter: "blur(12px)",
+                    opacity: active ? 1 : 0.45,
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 999,
+                      background: active ? palette.accent : "rgba(255,255,255,0.12)",
+                      color: active ? "#071014" : palette.textPrimary,
+                      fontWeight: 900,
+                      fontSize: 22,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {i + 1}
+                  </div>
+                  <div style={{ fontSize: 30, fontWeight: 800, color: palette.textPrimary, letterSpacing: 1.2 }}>
+                    {step}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {(beat.herkCard === "kinetic_stat" || beat.herkCard === "none") && (
+          <div style={{ textAlign: "center" }}>
+            <div
+              style={{
+                fontSize: 40,
+                fontWeight: 800,
+                color: palette.textPrimary,
+                letterSpacing: 2,
+                textShadow: "0 4px 18px rgba(0,0,0,0.75)",
+              }}
+            >
+              {beat.headlineTop}
+            </div>
+            <div
+              style={{
+                fontSize: 52,
+                fontWeight: 900,
+                color: palette.accent,
+                letterSpacing: 2.2,
+                marginTop: 4,
+                textShadow: `0 6px 26px ${palette.accentGlow}`,
+              }}
+            >
+              {beat.headlineAccent}
+            </div>
+            <div
+              style={{
+                width: `${interpolate(enter, [0, 1], [0, 220])}px`,
+                height: 4,
+                borderRadius: 4,
+                background: palette.accent,
+                margin: "10px auto 0",
+              }}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* 4. Subtle Sub-Label near floor */}
+      {beat.subLabel && (
+        <div
+          style={{
+            position: "absolute",
+            top: 1172,
+            left: 0,
+            right: 40,
+            textAlign: "center",
+            fontSize: 22,
+            fontWeight: 700,
+            letterSpacing: 7,
+            color: palette.textMuted,
+            opacity: cardOpacity * 0.85,
+          }}
+        >
+          {beat.subLabel}
+        </div>
+      )}
+
+      {/* 5. Golden Retention Progress Bar + Brand Tag */}
+      <div
+        style={{
+          position: "absolute",
+          top: 1212,
+          left: 340,
+          width: 360,
+          height: 5,
+          borderRadius: 99,
+          background: "rgba(255,255,255,0.16)",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: `${videoProg * 100}%`,
+            height: "100%",
+            background: palette.accent,
+            boxShadow: `0 0 12px ${palette.accentGlow}`,
+          }}
+        />
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          top: 1230,
+          left: 0,
+          right: 40,
+          textAlign: "center",
+          fontSize: 20,
+          fontWeight: 700,
+          letterSpacing: 3.5,
+          color: palette.textMuted,
+          opacity: 0.72,
+        }}
+      >
+        {brandHandle.toUpperCase()}
+      </div>
+    </AbsoluteFill>
+  );
+};

@@ -1,0 +1,2418 @@
+import type { ComputedSkeleton, PoseRig, RealActionId } from "./real-action-animator";
+
+/**
+ * @tanzil_quran ("Tanzil | Quran Explained") FLAT-VECTOR 2D STORYBOOK ANIMATION ENGINE
+ *
+ * 100% Strict Salafi Halal Design:
+ * - Faceless 2D flat-vector Muslim male characters: smooth blank skin head (ZERO eyes,
+ *   ZERO nose, ZERO mouth, ZERO facial features), crisp white kufi/taqiyah cap, clean flat
+ *   dark beard silhouette along lower chin, modest solid/pastel long thobe with crisp 2-tone
+ *   flat shadow fold, 2-bone articulated sleeves (0 fingers), modest dark shoes.
+ * - 8 signature layered flat-vector storybook worlds animated smoothly at 30fps.
+ * - Kinetic visual storytelling HUD widgets: red/white "!!" conflict burst, animated gold
+ *   coin stacks & vertical percentage meters, red/white striped doorway barrier arm,
+ *   mechanical split-flap day counter, and bold 2-color all-caps hook headlines.
+ */
+
+export type TanzilWorldId =
+  | "tanzil_sunset_city"
+  | "tanzil_palm_courtyard"
+  | "tanzil_desert_well"
+  | "tanzil_layered_flames"
+  | "tanzil_home_doorway"
+  | "tanzil_teal_counter_room"
+  | "tanzil_night_masjid"
+  | "tanzil_boulder_cave";
+
+export const ALL_TANZIL_WORLDS: TanzilWorldId[] = [
+  "tanzil_sunset_city",
+  "tanzil_palm_courtyard",
+  "tanzil_desert_well",
+  "tanzil_layered_flames",
+  "tanzil_home_doorway",
+  "tanzil_teal_counter_room",
+  "tanzil_night_masjid",
+  "tanzil_boulder_cave",
+];
+
+export type TanzilThobeVariant = "cream" | "sage_teal" | "warm_olive" | "soft_slate" | "warm_sand";
+
+export interface TanzilThobePalette {
+  main: string;
+  shade: string;
+  collar: string;
+  trouser: string;
+  skin: string;
+  skinShade: string;
+  beard: string;
+  kufiMain: string;
+  kufiShade: string;
+  shoe: string;
+}
+
+export const TANZIL_THOBE_PALETTES: Record<TanzilThobeVariant, TanzilThobePalette> = {
+  cream: {
+    main: "#EFECE4",
+    shade: "#DAD4C6",
+    collar: "#C5BDA9",
+    trouser: "#323744",
+    skin: "#E2B68E",
+    skinShade: "#D1A27A",
+    beard: "#26201D",
+    kufiMain: "#FAF8F3",
+    kufiShade: "#E4DFD5",
+    shoe: "#242833",
+  },
+  sage_teal: {
+    main: "#52A395",
+    shade: "#3F877B",
+    collar: "#316D63",
+    trouser: "#28363B",
+    skin: "#D7A57E",
+    skinShade: "#C5926B",
+    beard: "#231E1B",
+    kufiMain: "#FAF8F3",
+    kufiShade: "#E2DDD3",
+    shoe: "#222732",
+  },
+  warm_olive: {
+    main: "#6F8862",
+    shade: "#59704E",
+    collar: "#46593D",
+    trouser: "#2D342C",
+    skin: "#E0B289",
+    skinShade: "#CE9F76",
+    beard: "#26201D",
+    kufiMain: "#FAF8F3",
+    kufiShade: "#E4DFD5",
+    shoe: "#24272D",
+  },
+  soft_slate: {
+    main: "#546B82",
+    shade: "#41556A",
+    collar: "#334456",
+    trouser: "#232B36",
+    skin: "#DBAC84",
+    skinShade: "#C89971",
+    beard: "#221D1A",
+    kufiMain: "#FAF8F3",
+    kufiShade: "#E2DDD3",
+    shoe: "#1F242E",
+  },
+  warm_sand: {
+    main: "#C9A87E",
+    shade: "#B18F65",
+    collar: "#96764E",
+    trouser: "#332E29",
+    skin: "#D5A177",
+    skinShade: "#C28E64",
+    beard: "#251E1B",
+    kufiMain: "#FAF8F3",
+    kufiShade: "#E4DFD5",
+    shoe: "#272421",
+  },
+};
+
+export interface TanzilWorldTheme {
+  id: TanzilWorldId;
+  headlinePrimary: string;
+  headlineAccent: string;
+  subPillBg: string;
+  subPillBorder: string;
+  subPillText: string;
+  isBrightSky: boolean;
+  defaultPrimaryThobe: TanzilThobeVariant;
+  defaultSecondaryThobe: TanzilThobeVariant;
+}
+
+export const TANZIL_WORLD_THEMES: Record<TanzilWorldId, TanzilWorldTheme> = {
+  tanzil_sunset_city: {
+    id: "tanzil_sunset_city",
+    headlinePrimary: "#FFFFFF",
+    headlineAccent: "#F4C24E",
+    subPillBg: "rgba(33, 35, 52, 0.84)",
+    subPillBorder: "rgba(244, 194, 78, 0.45)",
+    subPillText: "#FAF7F0",
+    isBrightSky: false,
+    defaultPrimaryThobe: "cream",
+    defaultSecondaryThobe: "sage_teal",
+  },
+  tanzil_palm_courtyard: {
+    id: "tanzil_palm_courtyard",
+    headlinePrimary: "#FFFFFF",
+    headlineAccent: "#F3C34F",
+    subPillBg: "rgba(24, 24, 46, 0.86)",
+    subPillBorder: "rgba(243, 195, 79, 0.46)",
+    subPillText: "#FAF7F0",
+    isBrightSky: false,
+    defaultPrimaryThobe: "cream",
+    defaultSecondaryThobe: "warm_olive",
+  },
+  tanzil_desert_well: {
+    id: "tanzil_desert_well",
+    headlinePrimary: "#FFFFFF",
+    headlineAccent: "#E8544B",
+    subPillBg: "rgba(44, 29, 20, 0.82)",
+    subPillBorder: "rgba(245, 206, 122, 0.50)",
+    subPillText: "#FFF8EC",
+    isBrightSky: true,
+    defaultPrimaryThobe: "cream",
+    defaultSecondaryThobe: "soft_slate",
+  },
+  tanzil_layered_flames: {
+    id: "tanzil_layered_flames",
+    headlinePrimary: "#FFFFFF",
+    headlineAccent: "#F7BE45",
+    subPillBg: "rgba(48, 12, 10, 0.86)",
+    subPillBorder: "rgba(247, 190, 69, 0.50)",
+    subPillText: "#FFF7EC",
+    isBrightSky: false,
+    defaultPrimaryThobe: "cream",
+    defaultSecondaryThobe: "soft_slate",
+  },
+  tanzil_home_doorway: {
+    id: "tanzil_home_doorway",
+    headlinePrimary: "#FFFDF8",
+    headlineAccent: "#F2C452",
+    subPillBg: "rgba(38, 36, 30, 0.84)",
+    subPillBorder: "rgba(242, 196, 82, 0.48)",
+    subPillText: "#FAF7F0",
+    isBrightSky: true,
+    defaultPrimaryThobe: "cream",
+    defaultSecondaryThobe: "sage_teal",
+  },
+  tanzil_teal_counter_room: {
+    id: "tanzil_teal_counter_room",
+    headlinePrimary: "#FFFFFF",
+    headlineAccent: "#F4C94E",
+    subPillBg: "rgba(15, 40, 48, 0.88)",
+    subPillBorder: "rgba(244, 201, 78, 0.45)",
+    subPillText: "#F2FAF9",
+    isBrightSky: false,
+    defaultPrimaryThobe: "cream",
+    defaultSecondaryThobe: "warm_sand",
+  },
+  tanzil_night_masjid: {
+    id: "tanzil_night_masjid",
+    headlinePrimary: "#FFFFFF",
+    headlineAccent: "#F5C64E",
+    subPillBg: "rgba(13, 27, 46, 0.88)",
+    subPillBorder: "rgba(245, 198, 78, 0.45)",
+    subPillText: "#F5F9FF",
+    isBrightSky: false,
+    defaultPrimaryThobe: "cream",
+    defaultSecondaryThobe: "sage_teal",
+  },
+  tanzil_boulder_cave: {
+    id: "tanzil_boulder_cave",
+    headlinePrimary: "#FFFFFF",
+    headlineAccent: "#F1C453",
+    subPillBg: "rgba(26, 22, 18, 0.88)",
+    subPillBorder: "rgba(241, 196, 83, 0.46)",
+    subPillText: "#FBF6EC",
+    isBrightSky: false,
+    defaultPrimaryThobe: "warm_sand",
+    defaultSecondaryThobe: "cream",
+  },
+};
+
+export function getTanzilWorldTheme(worldId: TanzilWorldId): TanzilWorldTheme {
+  return TANZIL_WORLD_THEMES[worldId] || TANZIL_WORLD_THEMES.tanzil_sunset_city;
+}
+
+// --- Math & Drawing Helpers ---
+function clamp01(x: number): number {
+  return x < 0 ? 0 : x > 1 ? 1 : x;
+}
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+function easeOutCubic(t: number): number {
+  const u = 1 - clamp01(t);
+  return 1 - u * u * u;
+}
+function easeOutBack(t: number): number {
+  const x = clamp01(t);
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+
+function roundedRectPath(ctx: any, x: number, y: number, w: number, h: number, r: number) {
+  const rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function pointedArchPath(ctx: any, cx: number, bottomY: number, width: number, height: number) {
+  const hw = width / 2;
+  const springY = bottomY - height * 0.56;
+  const topY = bottomY - height;
+  ctx.beginPath();
+  ctx.moveTo(cx - hw, bottomY);
+  ctx.lineTo(cx - hw, springY);
+  ctx.quadraticCurveTo(cx - hw, topY + height * 0.14, cx, topY);
+  ctx.quadraticCurveTo(cx + hw, topY + height * 0.14, cx + hw, springY);
+  ctx.lineTo(cx + hw, bottomY);
+  ctx.closePath();
+}
+
+// ============================================================================
+// SMART SEMANTIC SCENE -> TANZIL WORLD MAPPER
+// ============================================================================
+
+export function pickTanzilWorldForScene(params: {
+  realAction?: RealActionId;
+  spokenText?: string;
+  headlineTop?: string;
+  headlineAccent?: string;
+  sceneIndex?: number;
+  prevWorld?: TanzilWorldId;
+}): TanzilWorldId {
+  const {
+    realAction,
+    spokenText = "",
+    headlineTop = "",
+    headlineAccent = "",
+    sceneIndex = 0,
+    prevWorld,
+  } = params;
+
+  const txt = `${spokenText} ${headlineTop} ${headlineAccent}`.toLowerCase();
+  let matched: TanzilWorldId | null = null;
+
+  // 1. Direct strong keyword cues (Bulgarian + English with strict Cyrillic/Latin word boundaries)
+  if (
+    /(?<![а-яА-ЯёЁ])ад(?:а|ът)?(?![а-яА-ЯёЁ])|джехеннем|огън|пламък|наказан|гняв|гнев|(?<![а-яА-ЯёЁ])яд(?:а|ът|ос[а-я]*)?(?![а-яА-ЯёЁ])|избухн|\bhell(?:fire)?\b|\bfire\b|\bflames?\b|\banger\b/i.test(
+      txt,
+    )
+  ) {
+    matched = "tanzil_layered_flames";
+  } else if (/пещер|скала|камък|вериг|окови|\bboulder\b|\bcave\b/i.test(txt)) {
+    matched = "tanzil_boulder_cave";
+  } else if (
+    /къщ|(?<![а-яА-ЯёЁ])дом(?:а|ът|ове)?(?![а-яА-ЯёЁ])|врата|излизаш|излизане|(?<![а-яА-ЯёЁ])праг(?:а|ът)?(?![а-яА-ЯёЁ])|бариера|ключ|\bhouse\b|\bdoor(?:way)?\b|\bleaving\b/i.test(
+      txt,
+    )
+  ) {
+    matched = "tanzil_home_doorway";
+  } else if (
+    /нокти|(?<![а-яА-ЯёЁ])дни(?:те)?(?![а-яА-ЯёЁ])|брояч|абдест|(?<![а-яА-ЯёЁ])уду(?![а-яА-ЯёЁ])|изми|(?<![а-яА-ЯёЁ])вод(?:а|ата|ен|на|ни)?(?![а-яА-ЯёЁ])|чешм|мисвак|часовник|време|\bnails?\b|\bdays?\b|\bcounter\b|\bwudu\b/i.test(
+      txt,
+    )
+  ) {
+    matched = "tanzil_teal_counter_room";
+  } else if (
+    /садака|милостиня|щедр|дарени|монет|богатств|(?<![а-яА-ЯёЁ])умар(?![а-яА-ЯёЁ])|везна|мизан|\bgenerous\b|\bcharity\b|\bcoins?\b|\bumar\b/i.test(
+      txt,
+    )
+  ) {
+    matched = "tanzil_palm_courtyard";
+  } else if (
+    /не\s+(?:си\s+)?говор|скаран|помир|брат|(?<![а-яА-ЯёЁ])спор(?:а|ът|ят|иш|ите)?(?![а-яА-ЯёЁ])|разговор|съвет|\bnot talking\b|\btalking\b|\bconflict\b|\bbrother\b/i.test(
+      txt,
+    )
+  ) {
+    matched = "tanzil_sunset_city";
+  } else if (
+    /кладенец|пустин|грях|грех|съгреш|покаяни|тауба|буря|извор|\bsinned\b|\bdesert\b|\bwell\b|\btawbah\b/i.test(
+      txt,
+    )
+  ) {
+    matched = "tanzil_desert_well";
+  } else if (
+    /джамия|масджид|намаз|суджуд|фаджр|тахаджуд|нощ|коран|(?<![а-яА-ЯёЁ])дуа(?:та)?(?![а-яА-ЯёЁ])|\bmasjid\b|\bmosque\b|\bsalah\b|\bsujood\b/i.test(
+      txt,
+    )
+  ) {
+    matched = "tanzil_night_masjid";
+  }
+
+  // 2. Action-based mapping if no direct keyword matched
+  if (!matched && realAction) {
+    const actionToWorld: Record<RealActionId, TanzilWorldId> = {
+      reconcile_two_brothers: "tanzil_sunset_city",
+      two_people_advising: "tanzil_sunset_city",
+      give_sadaqah: "tanzil_palm_courtyard",
+      weigh_deeds_scale: "tanzil_palm_courtyard",
+      plant_seed_grow_tree: "tanzil_palm_courtyard",
+      symbolic_scale_mizan: "tanzil_palm_courtyard",
+      symbolic_seed_to_olive_tree: "tanzil_palm_courtyard",
+      carry_burden_to_relief: "tanzil_desert_well",
+      walk_to_light: "tanzil_desert_well",
+      choose_straight_path: "tanzil_desert_well",
+      symbolic_storm_to_sunlight: "tanzil_desert_well",
+      calm_anger_breathe: "tanzil_layered_flames",
+      guard_tongue_silence: "tanzil_layered_flames",
+      shield_deflect_trials: "tanzil_layered_flames",
+      unlock_open_door: "tanzil_home_doorway",
+      honor_parents_care: "tanzil_home_doorway",
+      symbolic_unlock_sanctuary_gate: "tanzil_home_doorway",
+      perform_wudu_wash: "tanzil_teal_counter_room",
+      race_time_hourglass: "tanzil_teal_counter_room",
+      symbolic_hourglass_and_dawn: "tanzil_teal_counter_room",
+      pray_salah_sujood: "tanzil_night_masjid",
+      raise_hands_dua: "tanzil_night_masjid",
+      wake_fajr_dawn: "tanzil_night_masjid",
+      read_open_quran: "tanzil_night_masjid",
+      carry_lantern_darkness: "tanzil_night_masjid",
+      purify_heart_clarity: "tanzil_night_masjid",
+      symbolic_open_book_revelation: "tanzil_night_masjid",
+      symbolic_shield_and_dhikr: "tanzil_night_masjid",
+      break_sin_chains: "tanzil_boulder_cave",
+      climb_ascending_steps: "tanzil_boulder_cave",
+      symbolic_chains_shatter: "tanzil_boulder_cave",
+    };
+    matched = actionToWorld[realAction] || null;
+  }
+
+  if (!matched) {
+    matched = ALL_TANZIL_WORLDS[sceneIndex % ALL_TANZIL_WORLDS.length];
+  }
+
+  // Gentle anti-repeat when consecutive scenes have no strong keyword forcing the exact same world
+  if (prevWorld && matched === prevWorld && !txt.trim()) {
+    const others = ALL_TANZIL_WORLDS.filter((w) => w !== prevWorld);
+    matched = others[sceneIndex % others.length];
+  }
+
+  return matched;
+}
+
+// ============================================================================
+// 8 LAYERED FLAT-VECTOR STORYBOOK WORLDS (30fps SMOOTH ANIMATION, 1080x1920)
+// ============================================================================
+
+export interface DrawTanzilWorldOptions {
+  groundY?: number;
+  stageCx?: number;
+  voiceEnergy?: number;
+  /** Optional subtle lower scrim so captions at y=1385 stay effortlessly readable */
+  subtitleScrim?: boolean;
+}
+
+function drawFourPointStar(ctx: any, x: number, y: number, r: number, alpha: number, color = "#FFF6D6") {
+  ctx.save();
+  ctx.globalAlpha = clamp01(alpha);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawPalmTreeSilhouette(
+  ctx: any,
+  baseX: number,
+  baseY: number,
+  height: number,
+  leanX: number,
+  swayRad: number,
+  color: string,
+) {
+  ctx.save();
+  const topX = baseX + leanX + Math.sin(swayRad) * 18;
+  const topY = baseY - height;
+
+  // Curved tapered trunk
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(baseX - 16, baseY);
+  ctx.quadraticCurveTo(baseX + leanX * 0.45 - 8, baseY - height * 0.55, topX - 5, topY);
+  ctx.lineTo(topX + 6, topY);
+  ctx.quadraticCurveTo(baseX + leanX * 0.45 + 11, baseY - height * 0.55, baseX + 18, baseY);
+  ctx.closePath();
+  ctx.fill();
+
+  // 7 clean flat-vector palm fronds arching gracefully
+  const frondAngles = [-2.55, -2.05, -1.55, -0.95, -0.45, 0.12, 0.62];
+  const frondLens = [148, 175, 160, 172, 165, 142, 118];
+  for (let i = 0; i < frondAngles.length; i++) {
+    const a = frondAngles[i] + swayRad * (0.45 + (i % 3) * 0.12);
+    const len = frondLens[i];
+    const tipX = topX + Math.cos(a) * len;
+    const tipY = topY + Math.sin(a) * len + 48;
+    const midX = topX + Math.cos(a) * (len * 0.54);
+    const midY = topY + Math.sin(a) * (len * 0.54) - 18;
+
+    ctx.beginPath();
+    ctx.moveTo(topX, topY);
+    ctx.quadraticCurveTo(midX, midY - 22, tipX, tipY);
+    ctx.quadraticCurveTo(midX + 6, midY + 14, topX, topY + 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawTanzilVectorWorld(
+  ctx: any,
+  worldId: TanzilWorldId,
+  tSec: number,
+  sceneProg: number,
+  options?: DrawTanzilWorldOptions,
+): void {
+  const W = 1080;
+  const H = 1920;
+  const groundY = options?.groundY ?? 1134;
+  const cx = options?.stageCx ?? 520;
+  const voice = options?.voiceEnergy ?? 0.5;
+  const p = clamp01(sceneProg);
+
+  ctx.save();
+
+  switch (worldId) {
+    // =========================================================================
+    // 1. TANZIL SUNSET CITY (Matches "NOT TALKING?")
+    // =========================================================================
+    case "tanzil_sunset_city": {
+      // Dusty plum -> warm coral -> soft apricot sky gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+      sky.addColorStop(0, "#4B354B");
+      sky.addColorStop(0.28, "#724952");
+      sky.addColorStop(0.62, "#AE6D54");
+      sky.addColorStop(0.88, "#DF9A66");
+      sky.addColorStop(1, "#ECB577");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Soft flat horizontal sunset cloud bands drifting gently
+      ctx.fillStyle = "rgba(246, 198, 134, 0.16)";
+      const cShift1 = Math.sin(tSec * 0.25) * 24;
+      const cShift2 = Math.cos(tSec * 0.2) * 30;
+      roundedRectPath(ctx, 110 + cShift1, 560, 290, 22, 11);
+      ctx.fill();
+      roundedRectPath(ctx, 640 + cShift2, 650, 320, 20, 10);
+      ctx.fill();
+      roundedRectPath(ctx, 260 - cShift2 * 0.6, 735, 220, 16, 8);
+      ctx.fill();
+
+      // Warm flat setting sun perched near right horizon with soft concentric halo
+      const sunX = 955;
+      const sunY = groundY - 175;
+      const sunPulse = 1 + Math.sin(tSec * 1.4) * 0.03 + voice * 0.02;
+      ctx.fillStyle = "rgba(255, 212, 118, 0.18)";
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 135 * sunPulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 222, 138, 0.34)";
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 92 * sunPulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FAD275";
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 60, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Far layered boxy low-rise city skyline (muted lavender-slate)
+      ctx.fillStyle = "#3E3B52";
+      const farBuildings = [
+        [0, 215, 130],
+        [115, 290, 115],
+        [218, 195, 100],
+        [306, 260, 125],
+        [420, 185, 110],
+        [520, 275, 118],
+        [626, 205, 108],
+        [720, 295, 122],
+        [832, 230, 110],
+        [930, 195, 155],
+      ];
+      for (const [bx, bh, bw] of farBuildings) {
+        ctx.fillRect(bx, groundY - bh, bw, bh + 8);
+      }
+
+      // Near layered dark indigo-slate city silhouette with clean stepped rooftops
+      ctx.fillStyle = "#26283B";
+      const nearBuildings = [
+        [-10, 175, 118],
+        [98, 228, 96],
+        [184, 150, 88],
+        [262, 245, 92],
+        [345, 178, 86],
+        [422, 128, 104],
+        [516, 156, 86],
+        [594, 216, 102],
+        [688, 174, 90],
+        [768, 222, 108],
+        [868, 148, 88],
+        [948, 208, 142],
+      ];
+      for (const [bx, bh, bw] of nearBuildings) {
+        ctx.fillRect(bx, groundY - bh, bw, bh + 8);
+      }
+
+      // Subtle warm lit flat apartment windows on select towers
+      ctx.fillStyle = "rgba(250, 204, 107, 0.35)";
+      const winSpots = [
+        [124, 190], [150, 190], [124, 160],
+        [286, 210], [312, 210], [286, 175],
+        [624, 180], [652, 180], [624, 148],
+        [794, 190], [824, 190], [978, 170],
+      ];
+      for (let i = 0; i < winSpots.length; i++) {
+        const [wx, wy] = winSpots[i];
+        ctx.fillRect(wx, groundY - wy, 14, 18);
+      }
+
+      // Curved dark slate streetlamp on the right with warm glowing light cone
+      const lampX = 876;
+      const lampTopY = groundY - 255;
+      ctx.strokeStyle = "#3E4257";
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(lampX, groundY - 6);
+      ctx.lineTo(lampX, lampTopY + 34);
+      ctx.quadraticCurveTo(lampX, lampTopY, lampX - 54, lampTopY);
+      ctx.stroke();
+
+      // Streetlamp head & warm glow cone
+      const lampHeadX = lampX - 58;
+      const lampHeadY = lampTopY + 6;
+      const coneGrad = ctx.createLinearGradient(lampHeadX, lampHeadY, lampHeadX - 18, groundY);
+      coneGrad.addColorStop(0, "rgba(255, 222, 130, 0.36)");
+      coneGrad.addColorStop(0.65, "rgba(255, 210, 110, 0.10)");
+      coneGrad.addColorStop(1, "rgba(255, 210, 110, 0)");
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.moveTo(lampHeadX - 14, lampHeadY);
+      ctx.lineTo(lampHeadX + 14, lampHeadY);
+      ctx.lineTo(lampHeadX + 108, groundY);
+      ctx.lineTo(lampHeadX - 118, groundY);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#52576E";
+      roundedRectPath(ctx, lampHeadX - 18, lampTopY - 8, 36, 14, 6);
+      ctx.fill();
+      ctx.fillStyle = "#FDE68A";
+      ctx.beginPath();
+      ctx.ellipse(lampHeadX, lampTopY + 7, 13, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sidewalk & curb ground plane (clean horizontal band at groundY)
+      ctx.fillStyle = "#3C4054";
+      ctx.fillRect(0, groundY - 26, W, 56);
+      // Curb highlight edge
+      ctx.fillStyle = "#4D526A";
+      ctx.fillRect(0, groundY - 26, W, 6);
+      // Curb drop lip
+      ctx.fillStyle = "#2E3142";
+      ctx.fillRect(0, groundY + 30, W, 14);
+      // Lower asphalt street extending cleanly to bottom
+      const roadGrad = ctx.createLinearGradient(0, groundY + 44, 0, H);
+      roadGrad.addColorStop(0, "#252838");
+      roadGrad.addColorStop(0.55, "#1B1D2B");
+      roadGrad.addColorStop(1, "#12141F");
+      ctx.fillStyle = roadGrad;
+      ctx.fillRect(0, groundY + 44, W, H - (groundY + 44));
+      break;
+    }
+
+    // =========================================================================
+    // 2. TANZIL PALM COURTYARD (Matches "THINK YOU'RE GENEROUS?")
+    // =========================================================================
+    case "tanzil_palm_courtyard": {
+      // Deep twilight indigo sky
+      const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+      sky.addColorStop(0, "#141830");
+      sky.addColorStop(0.45, "#232548");
+      sky.addColorStop(0.85, "#373259");
+      sky.addColorStop(1, "#4B3B5C");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Crisp twinkling stars in upper sky
+      for (let i = 0; i < 24; i++) {
+        const sx = 65 + ((i * 193) % 950);
+        const sy = 190 + ((i * 131) % 440);
+        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 2.1 + i * 1.4));
+        drawFourPointStar(ctx, sx, sy, 3.2 + (i % 3) * 1.6, tw * 0.78, "#FFF4CE");
+      }
+
+      // Gently swaying dark palm tree silhouettes rising behind the courtyard wall
+      const sway1 = Math.sin(tSec * 1.1) * 0.06;
+      const sway2 = Math.sin(tSec * 1.1 + 1.4) * 0.065;
+      drawPalmTreeSilhouette(ctx, 185, groundY - 120, 420, -45, sway1, "#171A33");
+      drawPalmTreeSilhouette(ctx, 355, groundY - 130, 480, 28, sway2, "#1B1E3A");
+      drawPalmTreeSilhouette(ctx, 735, groundY - 130, 470, -24, -sway1, "#1B1E3A");
+      drawPalmTreeSilhouette(ctx, 915, groundY - 120, 415, 42, -sway2, "#171A33");
+
+      // Layered pointed Islamic archway courtyard wall
+      const wallTopY = groundY - 260;
+      ctx.fillStyle = "#2E2C47";
+      ctx.fillRect(0, wallTopY, W, 268);
+      // Crenelated / stepped top trim strip
+      ctx.fillStyle = "#3B3858";
+      ctx.fillRect(0, wallTopY, W, 14);
+
+      // 7 crisp pointed Islamic arched niches along the courtyard wall
+      const archCount = 7;
+      const archSpacing = 152;
+      const startArchX = 84;
+      for (let i = 0; i < archCount; i++) {
+        const ax = startArchX + i * archSpacing;
+        ctx.fillStyle = "#1D1C32";
+        pointedArchPath(ctx, ax, groundY - 10, 92, 182);
+        ctx.fill();
+
+        // Warm subtle lantern glow window inside alternating niches
+        const glowA = 0.32 + 0.14 * Math.sin(tSec * 1.6 + i);
+        ctx.fillStyle = `rgba(246, 200, 90, ${glowA})`;
+        pointedArchPath(ctx, ax, groundY - 108, 22, 38);
+        ctx.fill();
+      }
+
+      // Small flanking flat-vector silhouette houses at left & right edges (exact @tanzil_quran detail!)
+      const drawMiniHouse = (hx: number, hy: number) => {
+        ctx.fillStyle = "#DDD6C8";
+        ctx.fillRect(hx - 34, hy - 54, 68, 54);
+        ctx.fillStyle = "#C4BBA9";
+        ctx.fillRect(hx + 6, hy - 54, 28, 54);
+        ctx.fillStyle = "#3C354C";
+        ctx.beginPath();
+        ctx.moveTo(hx - 42, hy - 52);
+        ctx.lineTo(hx, hy - 86);
+        ctx.lineTo(hx + 42, hy - 52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#242136";
+        roundedRectPath(ctx, hx - 10, hy - 30, 20, 30, 8);
+        ctx.fill();
+      };
+      drawMiniHouse(94, groundY - 8);
+      drawMiniHouse(975, groundY - 8);
+
+      // Warm muted plum-brown courtyard terrace extending downward
+      const floorG = ctx.createLinearGradient(0, groundY - 12, 0, H);
+      floorG.addColorStop(0, "#503E49");
+      floorG.addColorStop(0.28, "#3F303B");
+      floorG.addColorStop(0.65, "#281F29");
+      floorG.addColorStop(1, "#18131B");
+      ctx.fillStyle = floorG;
+      ctx.fillRect(0, groundY - 12, W, H - (groundY - 12));
+      ctx.fillStyle = "#624E59";
+      ctx.fillRect(0, groundY - 12, W, 5);
+      break;
+    }
+
+    // =========================================================================
+    // 3. TANZIL DESERT WELL (Matches "YOU'VE SINNED TOO MUCH")
+    // =========================================================================
+    case "tanzil_desert_well": {
+      // Golden ochre-amber desert sky
+      const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+      sky.addColorStop(0, "#B78038");
+      sky.addColorStop(0.38, "#D49E4F");
+      sky.addColorStop(0.78, "#EAC178");
+      sky.addColorStop(1, "#F2D192");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Radiant flat sun in upper right with concentric halo rings + delicate rotating flat rays
+      const sunX = 845;
+      const sunY = 585;
+      const pulse = 1 + Math.sin(tSec * 1.5) * 0.035;
+      ctx.save();
+      ctx.translate(sunX, sunY);
+      ctx.rotate(tSec * 0.08);
+      ctx.strokeStyle = "rgba(255, 245, 205, 0.34)";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const r1 = 104 * pulse;
+        const r2 = (i % 2 === 0 ? 156 : 132) * pulse;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+        ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.fillStyle = "rgba(255, 246, 210, 0.20)";
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 128 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 246, 210, 0.36)";
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 96 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FFF4CB";
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 70, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Far rolling ochre desert dunes
+      ctx.fillStyle = "#C78E42";
+      ctx.beginPath();
+      ctx.moveTo(0, groundY - 40);
+      ctx.quadraticCurveTo(180, groundY - 195, 380, groundY - 105);
+      ctx.quadraticCurveTo(610, groundY - 190, 820, groundY - 115);
+      ctx.quadraticCurveTo(960, groundY - 165, W, groundY - 95);
+      ctx.lineTo(W, groundY + 40);
+      ctx.lineTo(0, groundY + 40);
+      ctx.closePath();
+      ctx.fill();
+
+      // Midground shaded dune ridge
+      ctx.fillStyle = "#AF7732";
+      ctx.beginPath();
+      ctx.moveTo(0, groundY - 78);
+      ctx.quadraticCurveTo(260, groundY - 140, 520, groundY - 72);
+      ctx.quadraticCurveTo(790, groundY - 138, W, groundY - 62);
+      ctx.lineTo(W, groundY + 60);
+      ctx.lineTo(0, groundY + 60);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sunlit flat desert ground plane
+      const sandG = ctx.createLinearGradient(0, groundY - 45, 0, H);
+      sandG.addColorStop(0, "#D3A157");
+      sandG.addColorStop(0.28, "#C28E45");
+      sandG.addColorStop(0.62, "#875C28");
+      sandG.addColorStop(1, "#3A2611");
+      ctx.fillStyle = sandG;
+      ctx.fillRect(0, groundY - 45, W, H - (groundY - 45));
+
+      // Dark maroon-plum Bedouin desert tent on left with woven red trim
+      ctx.save();
+      const tentBaseY = groundY - 16;
+      ctx.fillStyle = "#2E1A22";
+      ctx.beginPath();
+      ctx.moveTo(-10, tentBaseY - 155);
+      ctx.lineTo(85, tentBaseY - 178);
+      ctx.lineTo(175, tentBaseY - 162);
+      ctx.lineTo(255, tentBaseY - 176);
+      ctx.lineTo(286, tentBaseY - 146);
+      ctx.lineTo(286, tentBaseY);
+      ctx.lineTo(-10, tentBaseY);
+      ctx.closePath();
+      ctx.fill();
+      // Subtle woven crimson tribal stripe along lower tent edge
+      ctx.strokeStyle = "#B8424D";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(8, tentBaseY - 26);
+      ctx.lineTo(268, tentBaseY - 26);
+      ctx.stroke();
+      for (let tx = 20; tx < 260; tx += 22) {
+        ctx.fillStyle = "#B8424D";
+        ctx.fillRect(tx, tentBaseY - 40, 6, 22);
+      }
+      ctx.restore();
+
+      // Carved flat-vector grey stone well on right-center (matching screenshot!)
+      const wellX = 810;
+      const wellY = groundY - 10;
+      const wellW = 190;
+      const wellH = 112;
+      // Ground shadow
+      ctx.fillStyle = "rgba(58, 36, 14, 0.34)";
+      ctx.beginPath();
+      ctx.ellipse(wellX, wellY + 10, wellW * 0.62, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Well cylinder body
+      ctx.fillStyle = "#8F929B";
+      ctx.beginPath();
+      ctx.moveTo(wellX - wellW / 2, wellY - wellH);
+      ctx.lineTo(wellX + wellW / 2, wellY - wellH);
+      ctx.lineTo(wellX + wellW / 2, wellY - 10);
+      ctx.ellipse(wellX, wellY - 10, wellW / 2, 20, 0, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      // Right-side 2-tone flat shadow on stone well
+      ctx.fillStyle = "#767983";
+      ctx.beginPath();
+      ctx.moveTo(wellX + 8, wellY - wellH);
+      ctx.lineTo(wellX + wellW / 2, wellY - wellH);
+      ctx.lineTo(wellX + wellW / 2, wellY - 10);
+      ctx.ellipse(wellX, wellY - 10, wellW / 2, 20, 0, 0, Math.PI * 0.48);
+      ctx.lineTo(wellX + 8, wellY + 10);
+      ctx.closePath();
+      ctx.fill();
+      // Crisp carved stone brick grid lines
+      ctx.strokeStyle = "#5D606A";
+      ctx.lineWidth = 2.6;
+      for (let row = 1; row <= 3; row++) {
+        const ry = wellY - wellH + row * 27;
+        ctx.beginPath();
+        ctx.ellipse(wellX, ry, wellW / 2, 15, 0, 0.04 * Math.PI, 0.96 * Math.PI);
+        ctx.stroke();
+      }
+      for (let col = -2; col <= 2; col++) {
+        const bx = wellX + col * 34;
+        ctx.beginPath();
+        ctx.moveTo(bx, wellY - wellH + 14);
+        ctx.lineTo(bx, wellY - 8);
+        ctx.stroke();
+      }
+      // Well top rim & dark water opening with subtle animated water shimmer
+      ctx.fillStyle = "#A4A7B0";
+      ctx.beginPath();
+      ctx.ellipse(wellX, wellY - wellH, wellW / 2 + 6, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1E222A";
+      ctx.beginPath();
+      ctx.ellipse(wellX, wellY - wellH, wellW / 2 - 14, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(125, 211, 252, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(wellX, wellY - wellH + 2, 26 + Math.sin(tSec * 2.2) * 8, 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    }
+
+    // =========================================================================
+    // 4. TANZIL LAYERED FLAMES (Matches "YOU THINK HELL IS RED?")
+    // =========================================================================
+    case "tanzil_layered_flames": {
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, "#750D07");
+      bg.addColorStop(0.45, "#A8170C");
+      bg.addColorStop(0.85, "#6E0E07");
+      bg.addColorStop(1, "#2A0604");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // 4 crisp stylized geometric layered flame bands flickering smoothly at 30fps
+      const drawFlameLayer = (
+        baseY: number,
+        peaks: number[],
+        color: string,
+        speed: number,
+        phaseOffset: number,
+        amp: number,
+      ) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(-20, H);
+        ctx.lineTo(-20, baseY);
+        const step = (W + 40) / (peaks.length - 1);
+        for (let i = 0; i < peaks.length; i++) {
+          const x = -20 + i * step;
+          const sway = Math.sin(tSec * speed + i * 1.35 + phaseOffset) * amp;
+          const tipLift = Math.cos(tSec * (speed * 1.18) + i * 2.1 + phaseOffset) * (amp * 1.45);
+          if (i % 2 === 1) {
+            ctx.lineTo(x + sway, baseY - peaks[i] - tipLift);
+          } else {
+            ctx.lineTo(x, baseY - peaks[i] * 0.25);
+          }
+        }
+        ctx.lineTo(W + 20, H);
+        ctx.closePath();
+        ctx.fill();
+      };
+
+      // Layer 1 (tallest back crimson tongues rising cleanly from groundY)
+      drawFlameLayer(
+        groundY + 12,
+        [140, 560, 120, 680, 160, 740, 140, 650, 110, 540, 120],
+        "#C82411",
+        2.4,
+        0.0,
+        22,
+      );
+      // Layer 2 (fiery vermilion-orange tongues)
+      drawFlameLayer(
+        groundY + 18,
+        [100, 440, 90, 550, 120, 510, 95, 590, 115, 440, 100],
+        "#E54E14",
+        3.1,
+        1.1,
+        20,
+      );
+      // Layer 3 (bright amber-orange front tongues)
+      drawFlameLayer(
+        groundY + 24,
+        [80, 320, 70, 405, 95, 440, 75, 370, 85, 330, 80],
+        "#F48B1D",
+        3.8,
+        2.3,
+        16,
+      );
+      // Layer 4 (golden-yellow inner flame peaks)
+      drawFlameLayer(
+        groundY + 28,
+        [50, 210, 55, 265, 65, 240, 50, 285, 60, 200, 50],
+        "#FBC238",
+        4.4,
+        3.6,
+        12,
+      );
+
+      // Rich dark volcanic floor plane cleanly below groundY so flames roar behind & sub-labels/captions pop!
+      const lavaFloor = ctx.createLinearGradient(0, groundY, 0, H);
+      lavaFloor.addColorStop(0, "#3A0C08");
+      lavaFloor.addColorStop(0.22, "#240705");
+      lavaFloor.addColorStop(0.65, "#150403");
+      lavaFloor.addColorStop(1, "#0B0202");
+      ctx.fillStyle = lavaFloor;
+      ctx.fillRect(0, groundY, W, H - groundY);
+      // Subtle warm ember reflection rim on the ground edge
+      ctx.fillStyle = "#F48B1D";
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(0, groundY, W, 5);
+      ctx.globalAlpha = 1;
+
+      // Rising flat geometric golden ember sparks
+      for (let i = 0; i < 16; i++) {
+        const cycle = ((tSec * 0.42 + i / 16) % 1 + 1) % 1;
+        const ex = 80 + ((i * 197) % 920) + Math.sin(tSec * 2.5 + i) * 24;
+        const ey = groundY + 40 - cycle * 660;
+        ctx.save();
+        ctx.translate(ex, ey);
+        ctx.rotate(Math.PI / 4);
+        ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.85;
+        ctx.fillStyle = i % 2 === 0 ? "#FDE047" : "#FB923C";
+        const sz = 6 + (i % 3) * 3;
+        ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+      }
+      break;
+    }
+
+    // =========================================================================
+    // 5. TANZIL HOME DOORWAY (Matches "DUA FOR LEAVING THE HOUSE")
+    // =========================================================================
+    case "tanzil_home_doorway": {
+      // Warm plastered stucco exterior facade with subtle dark top overhang eaves
+      const wallGrad = ctx.createLinearGradient(0, 0, 0, groundY);
+      wallGrad.addColorStop(0, "#24221D");
+      wallGrad.addColorStop(0.14, "#3A362E");
+      wallGrad.addColorStop(0.24, "#A79A82");
+      wallGrad.addColorStop(0.76, "#B9AC93");
+      wallGrad.addColorStop(1, "#A6987F");
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle architectural cornice ledge near top of stucco wall
+      ctx.fillStyle = "#8C806A";
+      ctx.fillRect(0, 560, W, 16);
+      ctx.fillStyle = "#776C58";
+      ctx.fillRect(0, 576, W, 8);
+
+      // Centered large arched doorway frame (warm carved stone trim)
+      const doorW = 365;
+      const doorH = 485;
+      ctx.fillStyle = "#7D725F";
+      ctx.beginPath();
+      ctx.moveTo(cx - doorW / 2 - 22, groundY + 6);
+      ctx.lineTo(cx - doorW / 2 - 22, groundY - doorH + 175);
+      ctx.arc(cx, groundY - doorH + 175, doorW / 2 + 22, Math.PI, 0, false);
+      ctx.lineTo(cx + doorW / 2 + 22, groundY + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Deep dark olive-charcoal interior doorway threshold
+      ctx.fillStyle = "#2E312B";
+      ctx.beginPath();
+      ctx.moveTo(cx - doorW / 2, groundY + 6);
+      ctx.lineTo(cx - doorW / 2, groundY - doorH + 175);
+      ctx.arc(cx, groundY - doorH + 175, doorW / 2, Math.PI, 0, false);
+      ctx.lineTo(cx + doorW / 2, groundY + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Inner doorway subtle depth shadow band on left jamb
+      ctx.fillStyle = "#222520";
+      ctx.fillRect(cx - doorW / 2, groundY - doorH + 175, 28, doorH - 170);
+
+      // Small warm wall lantern plaque on left of doorway
+      const plaqueX = cx - doorW / 2 - 110;
+      const plaqueY = groundY - 315;
+      ctx.fillStyle = "#6F6452";
+      roundedRectPath(ctx, plaqueX - 24, plaqueY - 28, 48, 56, 6);
+      ctx.fill();
+      ctx.fillStyle = "#F4D37C";
+      roundedRectPath(ctx, plaqueX - 14, plaqueY - 18, 28, 36, 4);
+      ctx.fill();
+
+      // Warm arched gridded side window on the right (exact @tanzil_quran detail!)
+      const winX = cx + doorW / 2 + 130;
+      const winW = 148;
+      const winH = 210;
+      const winBotY = groundY - 135;
+      ctx.fillStyle = "#665B48";
+      ctx.beginPath();
+      ctx.moveTo(winX - winW / 2 - 10, winBotY + 12);
+      ctx.lineTo(winX - winW / 2 - 10, winBotY - winH + 74);
+      ctx.arc(winX, winBotY - winH + 74, winW / 2 + 10, Math.PI, 0, false);
+      ctx.lineTo(winX + winW / 2 + 10, winBotY + 12);
+      ctx.closePath();
+      ctx.fill();
+
+      const winGlow = 0.88 + Math.sin(tSec * 1.5) * 0.08;
+      ctx.fillStyle = `rgba(240, 206, 122, ${winGlow})`;
+      ctx.beginPath();
+      ctx.moveTo(winX - winW / 2, winBotY);
+      ctx.lineTo(winX - winW / 2, winBotY - winH + 74);
+      ctx.arc(winX, winBotY - winH + 74, winW / 2, Math.PI, 0, false);
+      ctx.lineTo(winX + winW / 2, winBotY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Wooden muntin window grid lines
+      ctx.strokeStyle = "#6B5E48";
+      ctx.lineWidth = 6;
+      for (let gx = -1; gx <= 1; gx++) {
+        ctx.beginPath();
+        ctx.moveTo(winX + gx * 36, winBotY - winH + 14);
+        ctx.lineTo(winX + gx * 36, winBotY);
+        ctx.stroke();
+      }
+      for (let gy = 1; gy <= 3; gy++) {
+        ctx.beginPath();
+        ctx.moveTo(winX - winW / 2, winBotY - gy * 46);
+        ctx.lineTo(winX + winW / 2, winBotY - gy * 46);
+        ctx.stroke();
+      }
+      // Stone window sill
+      ctx.fillStyle = "#8C806B";
+      roundedRectPath(ctx, winX - winW / 2 - 18, winBotY + 4, winW + 36, 16, 4);
+      ctx.fill();
+
+      // Lush flat-vector green potted plant bottom-left (gently swaying leaves!)
+      const plantX = 148;
+      const plantBaseY = groundY + 12;
+      const leafSway = Math.sin(tSec * 1.8) * 0.05;
+      const leaves = [
+        { a: -1.95, len: 135, c: "#236851" },
+        { a: -1.55, len: 162, c: "#2E8265" },
+        { a: -1.18, len: 145, c: "#3B9A78" },
+        { a: -2.25, len: 112, c: "#2A775D" },
+        { a: -0.82, len: 118, c: "#236851" },
+      ];
+      for (let i = 0; i < leaves.length; i++) {
+        const lf = leaves[i];
+        const a = lf.a + leafSway * (i % 2 === 0 ? 1 : -1);
+        const ex = plantX + Math.cos(a) * lf.len;
+        const ey = plantBaseY - 70 + Math.sin(a) * lf.len;
+        const mx = (plantX + ex) * 0.5;
+        const my = (plantBaseY - 70 + ey) * 0.5;
+        const nx = -(ey - (plantBaseY - 70)) * 0.22;
+        const ny = (ex - plantX) * 0.22;
+        ctx.fillStyle = lf.c;
+        ctx.beginPath();
+        ctx.moveTo(plantX, plantBaseY - 70);
+        ctx.quadraticCurveTo(mx + nx, my + ny, ex, ey);
+        ctx.quadraticCurveTo(mx - nx, my - ny, plantX, plantBaseY - 70);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Terracotta / stone plant pot
+      ctx.fillStyle = "#8C5A40";
+      ctx.beginPath();
+      ctx.moveTo(plantX - 48, plantBaseY - 76);
+      ctx.lineTo(plantX + 48, plantBaseY - 76);
+      ctx.lineTo(plantX + 34, plantBaseY);
+      ctx.lineTo(plantX - 34, plantBaseY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#764A34";
+      roundedRectPath(ctx, plantX - 54, plantBaseY - 88, 108, 16, 5);
+      ctx.fill();
+
+      // Warm stone entryway floor extending down
+      const floorG = ctx.createLinearGradient(0, groundY, 0, H);
+      floorG.addColorStop(0, "#756C5E");
+      floorG.addColorStop(0.28, "#595247");
+      floorG.addColorStop(0.65, "#322E28");
+      floorG.addColorStop(1, "#1C1915");
+      ctx.fillStyle = floorG;
+      ctx.fillRect(0, groundY, W, H - groundY);
+      ctx.fillStyle = "#8C8170";
+      ctx.fillRect(0, groundY, W, 6);
+      break;
+    }
+
+    // =========================================================================
+    // 6. TANZIL TEAL COUNTER ROOM (Matches "CHECK YOUR NAILS")
+    // =========================================================================
+    case "tanzil_teal_counter_room": {
+      // Moody deep teal tiled/brick interior wall
+      const bg = ctx.createRadialGradient(cx, 820, 90, cx, 860, 1080);
+      bg.addColorStop(0, "#1E4B57");
+      bg.addColorStop(0.55, "#153640");
+      bg.addColorStop(1, "#0D232B");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Crisp brick tile grout pattern
+      const tileW = 128;
+      const tileH = 74;
+      ctx.strokeStyle = "rgba(8, 22, 28, 0.48)";
+      ctx.lineWidth = 3;
+      for (let row = 0; row * tileH < groundY + 40; row++) {
+        const y = row * tileH;
+        const offsetX = row % 2 === 0 ? 0 : tileW / 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+
+        for (let col = -1; col * tileW < W + tileW; col++) {
+          const x = col * tileW + offsetX;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + tileH);
+          ctx.stroke();
+
+          // Occasional subtle lighter teal tile highlight for crisp depth
+          if ((row * 7 + col * 3) % 5 === 0) {
+            ctx.fillStyle = "rgba(65, 138, 152, 0.10)";
+            ctx.fillRect(x + 3, y + 3, tileW - 6, tileH - 6);
+          }
+        }
+      }
+
+      // Clean slate tiled floor below groundY
+      const floorG = ctx.createLinearGradient(0, groundY, 0, H);
+      floorG.addColorStop(0, "#112D36");
+      floorG.addColorStop(0.45, "#0C2128");
+      floorG.addColorStop(1, "#08151A");
+      ctx.fillStyle = floorG;
+      ctx.fillRect(0, groundY, W, H - groundY);
+      ctx.fillStyle = "#2A6371";
+      ctx.fillRect(0, groundY, W, 6);
+      break;
+    }
+
+    // =========================================================================
+    // 7. TANZIL NIGHT MASJID (Matches "STOP DON'T WALK INTO THE MASJID")
+    // =========================================================================
+    case "tanzil_night_masjid": {
+      // Deep midnight indigo sky
+      const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+      sky.addColorStop(0, "#0A1526");
+      sky.addColorStop(0.48, "#12243E");
+      sky.addColorStop(0.85, "#1C3556");
+      sky.addColorStop(1, "#25446B");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Twinkling flat stars
+      for (let i = 0; i < 28; i++) {
+        const sx = 60 + ((i * 179) % 940);
+        const sy = 175 + ((i * 127) % 480);
+        const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 2.0 + i * 1.3));
+        drawFourPointStar(ctx, sx, sy, 3.0 + (i % 3) * 1.5, tw * 0.85, "#FFF7D6");
+      }
+
+      // Glowing flat golden crescent moon in upper-right sky (true clean crescent path — zero cutout halo!)
+      const moonX = 835;
+      const moonY = 535;
+      const moonHalo = ctx.createRadialGradient(moonX - 6, moonY + 4, 18, moonX, moonY, 94 + Math.sin(tSec * 1.4) * 5);
+      moonHalo.addColorStop(0, "rgba(247, 206, 94, 0.24)");
+      moonHalo.addColorStop(0.55, "rgba(247, 206, 94, 0.08)");
+      moonHalo.addColorStop(1, "rgba(247, 206, 94, 0)");
+      ctx.fillStyle = moonHalo;
+      ctx.beginPath();
+      ctx.arc(moonX, moonY, 96, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(moonX, moonY);
+      ctx.rotate(-0.35);
+      ctx.fillStyle = "#F6CC56";
+      ctx.beginPath();
+      // Outer left arc of crescent
+      ctx.arc(0, 0, 44, -Math.PI * 0.42, Math.PI * 0.42, true);
+      // Inner curved hollow returning back cleanly to top horn
+      ctx.quadraticCurveTo(-10, 0, Math.cos(-Math.PI * 0.42) * 44, Math.sin(-Math.PI * 0.42) * 44);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Subtle drifting flat night clouds (spaced cleanly clear of both minaret finials)
+      ctx.fillStyle = "rgba(56, 92, 134, 0.24)";
+      const clX = Math.sin(tSec * 0.22) * 20;
+      roundedRectPath(ctx, 255 + clX, 588, 210, 20, 10);
+      ctx.fill();
+      roundedRectPath(ctx, 610 - clX, 668, 220, 18, 9);
+      ctx.fill();
+
+      // Flat-vector Mosque Silhouette (Tall minaret + banded teal-blue dome + illuminated archway!)
+      const mCx = cx + 25;
+      // Left & right slender minarets
+      const drawMinaret = (mx: number, h: number) => {
+        ctx.fillStyle = "#1D3654";
+        ctx.fillRect(mx - 22, groundY - h, 44, h);
+        // Right-half 2-tone flat shade
+        ctx.fillStyle = "#162A43";
+        ctx.fillRect(mx + 2, groundY - h, 20, h);
+        // Balcony band
+        ctx.fillStyle = "#2C4F78";
+        roundedRectPath(ctx, mx - 30, groundY - h + 65, 60, 14, 4);
+        ctx.fill();
+        // Pointed spire top
+        ctx.fillStyle = "#234266";
+        ctx.beginPath();
+        ctx.moveTo(mx - 22, groundY - h);
+        ctx.quadraticCurveTo(mx, groundY - h - 68, mx, groundY - h - 78);
+        ctx.quadraticCurveTo(mx, groundY - h - 68, mx + 22, groundY - h);
+        ctx.closePath();
+        ctx.fill();
+        // Gold finial
+        ctx.strokeStyle = "#F6C84C";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(mx, groundY - h - 78);
+        ctx.lineTo(mx, groundY - h - 104);
+        ctx.stroke();
+        ctx.fillStyle = "#F6C84C";
+        ctx.beginPath();
+        ctx.arc(mx, groundY - h - 108, 6, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawMinaret(185, 420);
+      drawMinaret(885, 420);
+
+      // Main Masjid Dome (striped/banded flat vector aesthetic matching screenshot!)
+      const domeBaseY = groundY - 225;
+      ctx.fillStyle = "#234368";
+      ctx.beginPath();
+      ctx.moveTo(mCx - 195, domeBaseY);
+      ctx.bezierCurveTo(mCx - 195, domeBaseY - 175, mCx - 65, domeBaseY - 235, mCx, domeBaseY - 265);
+      ctx.bezierCurveTo(mCx + 65, domeBaseY - 235, mCx + 195, domeBaseY - 175, mCx + 195, domeBaseY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Clean decorative horizontal teal bands on dome
+      ctx.strokeStyle = "#315B8A";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(mCx - 176, domeBaseY - 62);
+      ctx.lineTo(mCx + 176, domeBaseY - 62);
+      ctx.moveTo(mCx - 135, domeBaseY - 124);
+      ctx.lineTo(mCx + 135, domeBaseY - 124);
+      ctx.stroke();
+
+      // Golden crescent finial atop dome
+      ctx.strokeStyle = "#F6C84C";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(mCx, domeBaseY - 265);
+      ctx.lineTo(mCx, domeBaseY - 302);
+      ctx.stroke();
+      ctx.fillStyle = "#F6C84C";
+      ctx.beginPath();
+      ctx.arc(mCx, domeBaseY - 310, 12, 0.3, Math.PI * 1.85);
+      ctx.fill();
+
+      // Main Masjid Facade Wall
+      ctx.fillStyle = "#1D3858";
+      ctx.fillRect(mCx - 295, domeBaseY, 590, 232);
+      ctx.fillStyle = "#294C74";
+      ctx.fillRect(mCx - 305, domeBaseY - 10, 610, 18);
+
+      // Illuminated golden central pointed entrance archway
+      const archGlow = 0.72 + 0.16 * Math.sin(tSec * 1.8) + voice * 0.1;
+      const archG = ctx.createLinearGradient(mCx, groundY - 200, mCx, groundY);
+      archG.addColorStop(0, `rgba(253, 224, 122, ${clamp01(archGlow)})`);
+      archG.addColorStop(1, `rgba(244, 184, 65, ${clamp01(archGlow * 0.75)})`);
+      ctx.fillStyle = archG;
+      pointedArchPath(ctx, mCx, groundY + 4, 165, 198);
+      ctx.fill();
+
+      // Smaller flanking illuminated arched windows
+      for (const ox of [-205, 205]) {
+        ctx.fillStyle = "rgba(246, 204, 102, 0.45)";
+        pointedArchPath(ctx, mCx + ox, groundY - 36, 74, 124);
+        ctx.fill();
+      }
+
+      // Midnight courtyard marble floor extending to bottom
+      const floorG = ctx.createLinearGradient(0, groundY, 0, H);
+      floorG.addColorStop(0, "#142740");
+      floorG.addColorStop(0.35, "#0E1C30");
+      floorG.addColorStop(1, "#08101C");
+      ctx.fillStyle = floorG;
+      ctx.fillRect(0, groundY, W, H - groundY);
+      // Warm light reflection spilled from masjid arch onto courtyard floor
+      const spillG = ctx.createLinearGradient(mCx, groundY, mCx, groundY + 115);
+      spillG.addColorStop(0, "rgba(246, 200, 92, 0.30)");
+      spillG.addColorStop(1, "rgba(246, 200, 92, 0)");
+      ctx.fillStyle = spillG;
+      ctx.beginPath();
+      ctx.moveTo(mCx - 85, groundY);
+      ctx.lineTo(mCx + 85, groundY);
+      ctx.lineTo(mCx + 155, groundY + 115);
+      ctx.lineTo(mCx - 155, groundY + 115);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+
+    // =========================================================================
+    // 8. TANZIL BOULDER CAVE (Matches "A BOULDER SEALS...")
+    // =========================================================================
+    case "tanzil_boulder_cave": {
+      // Deep warm rocky cavern background
+      ctx.fillStyle = "#161310";
+      ctx.fillRect(0, 0, W, H);
+
+      // Circular cave opening behind the rolling boulder (warm sunlit daylight exterior!)
+      const mouthX = cx + 10;
+      const mouthY = groundY - 210;
+      const mouthR = 235;
+      const daylight = ctx.createRadialGradient(mouthX, mouthY - 30, 20, mouthX, mouthY, mouthR + 40);
+      daylight.addColorStop(0, "#FFF7D6");
+      daylight.addColorStop(0.55, "#F2C464");
+      daylight.addColorStop(1, "#9E6D32");
+      ctx.fillStyle = daylight;
+      ctx.beginPath();
+      ctx.arc(mouthX, mouthY, mouthR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dramatic golden light beam pouring diagonally into the cave as boulder rolls open!
+      const openFactor = 0.25 + 0.75 * easeOutCubic(p);
+      const beamG = ctx.createLinearGradient(mouthX, mouthY - 120, mouthX - 180, groundY + 140);
+      beamG.addColorStop(0, `rgba(255, 232, 150, ${0.42 * openFactor})`);
+      beamG.addColorStop(0.6, `rgba(245, 198, 92, ${0.18 * openFactor})`);
+      beamG.addColorStop(1, "rgba(245, 198, 92, 0)");
+      ctx.fillStyle = beamG;
+      ctx.beginPath();
+      ctx.moveTo(mouthX - 120 * openFactor, mouthY - 120);
+      ctx.lineTo(mouthX + 120 * openFactor, mouthY - 120);
+      ctx.lineTo(mouthX + 260, groundY + 140);
+      ctx.lineTo(mouthX - 280, groundY + 140);
+      ctx.closePath();
+      ctx.fill();
+
+      // Rolling faceted boulder shifting smoothly right as cave opens (or sealing!)
+      const rollShift = lerp(12, 225, easeOutCubic(p));
+      const bCx = mouthX + rollShift;
+      const bCy = mouthY + 25;
+      const bR = 205;
+      ctx.save();
+      ctx.translate(bCx, bCy);
+      ctx.rotate(rollShift * 0.0045);
+      // Faceted rock polygon
+      ctx.fillStyle = "#5B5148";
+      ctx.beginPath();
+      const facets = 11;
+      for (let i = 0; i < facets; i++) {
+        const a = (i / facets) * Math.PI * 2;
+        const rad = bR * (0.90 + ((i * 37) % 10) * 0.015);
+        const px = Math.cos(a) * rad;
+        const py = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      // 2-tone flat shadow facet on boulder
+      ctx.fillStyle = "#413932";
+      ctx.beginPath();
+      ctx.arc(28, 22, bR * 0.78, -0.5, Math.PI * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      // Subtle geometric stone crack
+      ctx.strokeStyle = "#2E2823";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-45, -60);
+      ctx.lineTo(-10, -15);
+      ctx.lineTo(35, -35);
+      ctx.stroke();
+      ctx.restore();
+
+      // Sculpted dark flat-vector cave arch framing the edges of the screen
+      ctx.fillStyle = "#25201B";
+      ctx.beginPath();
+      ctx.rect(0, 0, W, groundY + 10);
+      ctx.arc(mouthX, mouthY, mouthR + 18, 0, Math.PI * 2, true);
+      ctx.fill("evenodd");
+
+      // Ring of sculpted flat-vector stones & pebbles around the cave arch (matching screenshot!)
+      const rimStones = 18;
+      for (let i = 0; i < rimStones; i++) {
+        const a = (i / rimStones) * Math.PI * 2;
+        const sx = mouthX + Math.cos(a) * (mouthR + 16);
+        const sy = mouthY + Math.sin(a) * (mouthR + 16);
+        const sr = 28 + (i % 3) * 10;
+        ctx.fillStyle = i % 2 === 0 ? "#4D443B" : "#38312A";
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, sr, sr * 0.78, a, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#6E6256";
+        ctx.beginPath();
+        ctx.ellipse(sx - sr * 0.22, sy - sr * 0.18, sr * 0.36, sr * 0.25, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Rocky cavern floor plane extending downward
+      const floorG = ctx.createLinearGradient(0, groundY - 8, 0, H);
+      floorG.addColorStop(0, "#332B24");
+      floorG.addColorStop(0.35, "#231D18");
+      floorG.addColorStop(1, "#120F0C");
+      ctx.fillStyle = floorG;
+      ctx.fillRect(0, groundY - 8, W, H - (groundY - 8));
+      break;
+    }
+  }
+
+  // Optional clean lower readability gradient scrim so 3D subtitles at y=1385 ALWAYS pop
+  if (options?.subtitleScrim !== false) {
+    const scrim = ctx.createLinearGradient(0, 1265, 0, H);
+    scrim.addColorStop(0, "rgba(0, 0, 0, 0)");
+    scrim.addColorStop(0.45, "rgba(8, 10, 16, 0.42)");
+    scrim.addColorStop(1, "rgba(6, 8, 14, 0.74)");
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 1265, W, H - 1265);
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// @tanzil_quran 100% SALAFI HALAL FACELESS 2D VECTOR CHARACTER SKIN
+// ============================================================================
+
+export interface DrawTanzilCharacterOpts {
+  sk: ComputedSkeleton;
+  rig: PoseRig;
+  x: number;
+  groundY: number;
+  scale: number;
+  facing: 1 | -1;
+  thobeVariant?: TanzilThobeVariant;
+  alpha?: number;
+  /** Front-facing symmetrical pose (like the iconic doorway scene!) */
+  frontFacing?: boolean;
+  /** Optional subtle floor shadow opacity */
+  floorReflection?: boolean;
+}
+
+/**
+ * Renders a crisp `@tanzil_quran` flat-vector Muslim man strictly adhering to Salafi Halal rules:
+ * - ZERO eyes, ZERO nose, ZERO mouth, ZERO eyebrows, ZERO fingers, ZERO facial features.
+ * - Crisp white kufi/taqiyah cap sitting cleanly on top of smooth blank skin head.
+ * - Clean solid dark flat beard silhouette hugging the lower chin/jaw.
+ * - Long modest thobe with signature 2-tone flat vertical shadow fold & articulated 2-bone sleeves.
+ */
+export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterOpts): void {
+  const { sk, rig, groundY, scale, facing } = opts;
+  const alpha = clamp01(opts.alpha ?? 1);
+  const pal = TANZIL_THOBE_PALETTES[opts.thobeVariant || "cream"] || TANZIL_THOBE_PALETTES.cream;
+  const frontFacing = Boolean(opts.frontFacing);
+
+  const legW = 13.5 * scale;
+  const sleeveW = 15.2 * scale;
+  const handR = 6.8 * scale;
+  const shoeRx = 11.5 * scale;
+  const shoeRy = 5.6 * scale;
+  const headR = 22.5 * scale;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // 1. Crisp flat oval cast shadow grounded directly on the floor plane
+  const minFootX = Math.min(sk.lFoot.x, sk.rFoot.x, sk.pelvis.x);
+  const maxFootX = Math.max(sk.lFoot.x, sk.rFoot.x, sk.pelvis.x);
+  const shCx = (minFootX + maxFootX) * 0.5;
+  const shRx = Math.max(40 * scale, (maxFootX - minFootX) * 0.62 + 24 * scale);
+  ctx.fillStyle = "rgba(12, 14, 22, 0.34)";
+  ctx.beginPath();
+  ctx.ellipse(shCx, groundY + 5 * scale, shRx, 9.5 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Helper: draw 2-bone articulated arm with modest sleeve & blank rounded skin hand (0 fingers!)
+  const drawSleeveArm = (
+    sh: { x: number; y: number },
+    el: { x: number; y: number },
+    ha: { x: number; y: number },
+    sleeveColor: string,
+    cuffColor: string,
+    skinColor: string,
+  ) => {
+    // Modest sleeve stopping cleanly just at the wrist
+    const wristX = lerp(el.x, ha.x, 0.84);
+    const wristY = lerp(el.y, ha.y, 0.84);
+    ctx.strokeStyle = sleeveColor;
+    ctx.lineWidth = sleeveW;
+    ctx.beginPath();
+    ctx.moveTo(sh.x, sh.y);
+    ctx.lineTo(el.x, el.y);
+    ctx.lineTo(wristX, wristY);
+    ctx.stroke();
+
+    // Subtle crisp sleeve outline
+    ctx.strokeStyle = "rgba(22, 26, 36, 0.14)";
+    ctx.lineWidth = 1.4 * scale;
+    ctx.stroke();
+
+    // Clean wrist cuff band
+    ctx.strokeStyle = cuffColor;
+    ctx.lineWidth = sleeveW * 0.88;
+    ctx.beginPath();
+    ctx.moveTo(lerp(el.x, ha.x, 0.78), lerp(el.y, ha.y, 0.78));
+    ctx.lineTo(wristX, wristY);
+    ctx.stroke();
+
+    // Blank rounded skin-tone hand (ZERO fingers)
+    ctx.fillStyle = skinColor;
+    ctx.beginPath();
+    ctx.arc(ha.x, ha.y, handR, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  // 2. Back (Left) Arm
+  drawSleeveArm(sk.shoulderL, sk.lElbow, sk.lHand, pal.shade, pal.collar, pal.skinShade);
+
+  // 3. Legs & Modest Dark Shoes (back leg then front leg)
+  const drawLegAndShoe = (
+    knee: { x: number; y: number },
+    foot: { x: number; y: number },
+    trouserColor: string,
+    shoeColor: string,
+  ) => {
+    ctx.strokeStyle = trouserColor;
+    ctx.lineWidth = legW;
+    ctx.beginPath();
+    ctx.moveTo(sk.pelvis.x, sk.pelvis.y);
+    ctx.lineTo(knee.x, knee.y);
+    ctx.lineTo(foot.x, foot.y - 3 * scale);
+    ctx.stroke();
+
+    ctx.fillStyle = shoeColor;
+    ctx.beginPath();
+    ctx.ellipse(
+      foot.x + (frontFacing ? 0 : facing * 5 * scale),
+      foot.y - 1 * scale,
+      frontFacing ? shoeRx * 0.85 : shoeRx,
+      shoeRy,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  };
+  drawLegAndShoe(sk.lKnee, sk.lFoot, pal.trouser, pal.shoe);
+  drawLegAndShoe(sk.rKnee, sk.rFoot, pal.trouser, pal.shoe);
+
+  // 4. Long Modest Thobe Body with Signature @tanzil_quran 2-Tone Flat Shadow Fold
+  const spineDX = sk.neck.x - sk.pelvis.x;
+  const spineDY = sk.neck.y - sk.pelvis.y;
+  const spineLen = Math.hypot(spineDX, spineDY) || 1;
+  const isBowed = rig.torsoLean > 0.95;
+  const isSeated = rig.pelvisDrop >= 35 && !isBowed;
+
+  const traceThobePath = () => {
+    ctx.beginPath();
+    if (isBowed) {
+      // Smooth modest draped robe for Ruku & Sujood
+      let backNx = spineDY / spineLen;
+      let backNy = -spineDX / spineLen;
+      if (backNy > 0) {
+        backNx = -backNx;
+        backNy = -backNy;
+      }
+      const shW = 19 * scale;
+      const hipW = 26 * scale;
+      const nTopX = sk.neck.x + backNx * shW;
+      const nTopY = sk.neck.y + backNy * shW;
+      const nBotX = sk.neck.x - backNx * shW;
+      const nBotY = sk.neck.y - backNy * shW;
+      const pTopX = sk.pelvis.x + backNx * hipW;
+      const pTopY = sk.pelvis.y + backNy * hipW;
+      const pBotX = sk.pelvis.x - backNx * (hipW * 0.95);
+      const pBotY = Math.min(groundY - 4 * scale, sk.pelvis.y - backNy * (hipW * 0.95));
+
+      ctx.moveTo(pTopX, pTopY);
+      ctx.quadraticCurveTo(sk.chest.x + backNx * (hipW * 1.06), sk.chest.y + backNy * (hipW * 1.06), nTopX, nTopY);
+      ctx.quadraticCurveTo(sk.neck.x + (spineDX / spineLen) * 6 * scale, sk.neck.y + (spineDY / spineLen) * 6 * scale, nBotX, nBotY);
+      ctx.quadraticCurveTo(sk.chest.x - backNx * (shW * 0.95), sk.chest.y - backNy * (shW * 0.95), pBotX, pBotY);
+      ctx.quadraticCurveTo(sk.pelvis.x - (spineDX / spineLen) * 14 * scale, sk.pelvis.y, pTopX, pTopY);
+    } else {
+      // Upright / Walking / Seated long modest thobe (reaches down near ankles just like @tanzil_quran!)
+      let nx = -spineDY / spineLen;
+      let ny = spineDX / spineLen;
+      if (nx < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      const shW = (frontFacing ? 26 : 21) * scale;
+      const hipW = (frontFacing ? 29 : 25 + rig.robeFlare * 13) * scale;
+      const trailPx = frontFacing ? 0 : rig.robeTrail * 20 * facing * scale;
+
+      const neckLeftX = sk.neck.x - nx * shW;
+      const neckLeftY = sk.neck.y - ny * shW;
+      const neckRightX = sk.neck.x + nx * shW;
+      const neckRightY = sk.neck.y + ny * shW;
+
+      const strideSpread = Math.abs(sk.lFoot.x - sk.rFoot.x);
+      const hemDrop = isSeated ? 36 * scale : strideSpread > 44 * scale ? 62 * scale : 78 * scale;
+      const hemY = Math.min(groundY - 10 * scale, sk.pelvis.y + hemDrop);
+      const baseHalfHem = (frontFacing ? 30 : 25 + rig.robeFlare * 11) * scale;
+      const hemLeftX = Math.min(sk.pelvis.x - baseHalfHem, Math.min(sk.lKnee.x, sk.rKnee.x) - 10 * scale) + Math.min(0, trailPx);
+      const hemRightX = Math.max(sk.pelvis.x + baseHalfHem, Math.max(sk.lKnee.x, sk.rKnee.x) + 10 * scale) + Math.max(0, trailPx);
+      const hemMidX = (hemLeftX + hemRightX) * 0.5;
+
+      ctx.moveTo(neckLeftX, neckLeftY);
+      ctx.quadraticCurveTo(sk.neck.x, sk.neck.y - 6 * scale, neckRightX, neckRightY);
+      ctx.quadraticCurveTo(sk.chest.x + nx * hipW * 0.92, sk.chest.y + ny * hipW * 0.92, hemRightX, hemY);
+      ctx.quadraticCurveTo(hemMidX, hemY + 6 * scale, hemLeftX, hemY);
+      ctx.quadraticCurveTo(sk.chest.x - nx * hipW * 0.92, sk.chest.y - ny * hipW * 0.92, neckLeftX, neckLeftY);
+    }
+    ctx.closePath();
+  };
+
+  // Fill base thobe color
+  traceThobePath();
+  ctx.fillStyle = pal.main;
+  ctx.fill();
+
+  // Clip inside thobe to draw signature crisp 2-tone flat shadow fold & chest placket
+  ctx.save();
+  traceThobePath();
+  ctx.clip();
+
+  if (isBowed) {
+    // Underside shadow band on bowed back
+    ctx.fillStyle = pal.shade;
+    ctx.fillRect(
+      Math.min(sk.pelvis.x, sk.neck.x) - 40 * scale,
+      Math.min(sk.pelvis.y, sk.neck.y) + 4 * scale,
+      Math.abs(sk.neck.x - sk.pelvis.x) + 80 * scale,
+      80 * scale,
+    );
+  } else {
+    // Clean vertical shadow fold down the back/trailing side of the thobe
+    const shadeDir = frontFacing ? 1 : -facing;
+    const shadeX = shadeDir > 0 ? sk.pelvis.x + 2 * scale : sk.pelvis.x - 86 * scale;
+    ctx.fillStyle = pal.shade;
+    ctx.fillRect(shadeX, sk.neck.y - 25 * scale, 84 * scale, groundY - sk.neck.y + 40 * scale);
+
+    // Subtle crisp collar & vertical front placket seam (signature thobe look!)
+    const placketX = frontFacing ? sk.neck.x : sk.neck.x + facing * 11 * scale;
+    ctx.strokeStyle = pal.collar;
+    ctx.lineWidth = 2.4 * scale;
+    ctx.beginPath();
+    ctx.moveTo(placketX, sk.neck.y + 2 * scale);
+    ctx.lineTo(placketX, sk.chest.y + 18 * scale);
+    ctx.stroke();
+
+    // Subtle collar rim arc
+    ctx.fillStyle = pal.collar;
+    ctx.beginPath();
+    ctx.ellipse(sk.neck.x, sk.neck.y + 2 * scale, 13 * scale, 5 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Clean razor-sharp thin edge border around thobe
+  traceThobePath();
+  ctx.strokeStyle = "rgba(20, 24, 34, 0.16)";
+  ctx.lineWidth = 1.6 * scale;
+  ctx.stroke();
+
+  // 5. Smooth Skin Neck connecting thobe collar to head
+  ctx.strokeStyle = pal.skinShade;
+  ctx.lineWidth = 13 * scale;
+  ctx.beginPath();
+  ctx.moveTo(sk.neck.x, sk.neck.y);
+  ctx.lineTo(lerp(sk.neck.x, sk.head.x, 0.55), lerp(sk.neck.y, sk.head.y, 0.55));
+  ctx.stroke();
+
+  // 6. 100% SALAFI HALAL FACELESS HEAD + WHITE KUFI CAP + FLAT DARK BEARD SILHOUETTE
+  //    (ZERO eyes, ZERO nose, ZERO mouth, ZERO facial features!)
+  const headRot = Math.atan2(sk.head.x - sk.neck.x, -(sk.head.y - sk.neck.y));
+  ctx.save();
+  ctx.translate(sk.head.x, sk.head.y);
+  ctx.rotate(headRot);
+
+  // 6a. Smooth rounded blank head oval
+  const headRx = headR * 0.94;
+  const headRy = headR * 1.04;
+  ctx.fillStyle = pal.skin;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle flat 2-tone back-of-head shadow clipped inside head oval (ZERO facial features!)
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = pal.skinShade;
+  if (frontFacing) {
+    ctx.fillRect(headRx * 0.18, -headRy, headRx, headRy * 2);
+  } else {
+    const shadeStartX = facing > 0 ? -headRx : -headRx * 0.08;
+    ctx.fillRect(shadeStartX, -headRy, headRx * 1.08, headRy * 2);
+  }
+  ctx.restore();
+
+  // 6b. Clean flat dark beard silhouette wrapping the lower jaw/chin (unmistakably Muslim man, 100% faceless!)
+  ctx.fillStyle = pal.beard;
+  ctx.beginPath();
+  if (frontFacing) {
+    // Symmetrical rounded chin beard matching the @tanzil_quran doorway character!
+    ctx.moveTo(-headRx * 0.92, headRy * 0.12);
+    ctx.quadraticCurveTo(-headRx * 0.50, headRy * 0.28, 0, headRy * 0.28);
+    ctx.quadraticCurveTo(headRx * 0.50, headRy * 0.28, headRx * 0.92, headRy * 0.12);
+    ctx.quadraticCurveTo(headRx * 0.96, headRy * 0.92, 0, headRy * 1.14);
+    ctx.quadraticCurveTo(-headRx * 0.96, headRy * 0.92, -headRx * 0.92, headRy * 0.12);
+  } else {
+    // Crisp 3/4 profile beard curving neatly along the front chin & lower jaw (matching "NOT TALKING?"!)
+    const f = facing;
+    ctx.moveTo(f * headRx * 0.96, headRy * 0.18);
+    ctx.quadraticCurveTo(f * headRx * 0.98, headRy * 0.96, f * headRx * 0.22, headRy * 1.12);
+    ctx.quadraticCurveTo(-f * headRx * 0.52, headRy * 1.06, -f * headRx * 0.86, headRy * 0.34);
+    // Clean flat sideburn & back-hair edge under kufi rim
+    ctx.lineTo(-f * headRx * 0.92, -headRy * 0.24);
+    ctx.lineTo(-f * headRx * 0.52, -headRy * 0.24);
+    ctx.lineTo(-f * headRx * 0.44, headRy * 0.30);
+    ctx.quadraticCurveTo(f * headRx * 0.22, headRy * 0.46, f * headRx * 0.96, headRy * 0.18);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // 6c. Crisp White Kufi / Taqiyah Cap sitting neatly atop the head!
+  const kufiRimY = -headRy * 0.20;
+  const kufiW = headRx * 1.04;
+  const kufiTopY = -headRy * 1.12;
+  const traceKufiPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-kufiW, kufiRimY);
+    ctx.quadraticCurveTo(-kufiW * 1.02, kufiTopY, 0, kufiTopY);
+    ctx.quadraticCurveTo(kufiW * 1.02, kufiTopY, kufiW, kufiRimY);
+    ctx.quadraticCurveTo(0, kufiRimY + headRy * 0.14, -kufiW, kufiRimY);
+    ctx.closePath();
+  };
+
+  traceKufiPath();
+  ctx.fillStyle = pal.kufiMain;
+  ctx.fill();
+
+  // Crisp 2-tone flat kufi shadow crescent on back side
+  ctx.save();
+  traceKufiPath();
+  ctx.clip();
+  ctx.fillStyle = pal.kufiShade;
+  if (frontFacing) {
+    ctx.fillRect(kufiW * 0.22, kufiTopY - 4, kufiW, headRy);
+  } else {
+    const kShadeX = facing > 0 ? -kufiW - 2 : -kufiW * 0.12;
+    ctx.fillRect(kShadeX, kufiTopY - 4, kufiW * 1.12, headRy);
+  }
+  ctx.restore();
+
+  // Clean subtle rim line along kufi edge
+  traceKufiPath();
+  ctx.strokeStyle = "rgba(25, 28, 38, 0.16)";
+  ctx.lineWidth = 1.4 * scale;
+  ctx.stroke();
+
+  ctx.restore();
+
+  // 7. Front (Right) Arm — 2-bone articulated modest sleeve & blank rounded skin hand
+  drawSleeveArm(sk.shoulderR, sk.rElbow, sk.rHand, pal.main, pal.shade, pal.skin);
+
+  ctx.restore();
+}
+
+// ============================================================================
+// @tanzil_quran VISUAL STORYTELLING HUD WIDGETS
+// ============================================================================
+
+/**
+ * 1. Red & White "!!" Conflict Burst (Matches "NOT TALKING?")
+ */
+export function drawTanzilConflictBurst(
+  ctx: any,
+  cx: number,
+  cy: number,
+  intensity: number,
+  tSec: number,
+  alpha = 1,
+): void {
+  const s = clamp01(intensity);
+  if (s <= 0.01) return;
+  const pop = easeOutBack(s);
+  const pulse = 1 + Math.sin(tSec * 9.5) * 0.05;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(pop * pulse, pop * pulse);
+  ctx.globalAlpha = clamp01(alpha) * s;
+
+  // Radiating sharp amber-coral tension lines
+  ctx.strokeStyle = "#F47E4E";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  const rays = [
+    [-2.55, 58, 96],
+    [-2.05, 54, 102],
+    [-1.12, 54, 98],
+    [-0.58, 58, 92],
+    [0.45, 56, 86],
+    [2.65, 56, 86],
+  ];
+  for (const [a, r1, r2] of rays) {
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+    ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+    ctx.stroke();
+  }
+
+  // Flat crimson starburst speech badge
+  ctx.fillStyle = "#D93832";
+  ctx.beginPath();
+  const spikes = 12;
+  for (let i = 0; i < spikes * 2; i++) {
+    const a = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2;
+    const rad = i % 2 === 0 ? 54 : 38;
+    const px = Math.cos(a) * rad;
+    const py = Math.sin(a) * rad * 0.88;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Crisp inner highlight ring
+  ctx.strokeStyle = "#F9A8A5";
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  // Bold "!!" exclamation marks in crisp white with dark shadow
+  ctx.font = '900 44px "SalafiDisplay", "DejaVu Sans", sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#1B1214";
+  ctx.fillText("!!", 2.5, 4.5);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillText("!!", 0, 2);
+
+  ctx.restore();
+}
+
+/**
+ * 2. Stacked Gold Coins + Falling Coins + Vertical Percentage Progress Meters
+ *    (Matches "THINK YOU'RE GENEROUS?")
+ */
+export function drawTanzilGenerosityMeterAndCoins(
+  ctx: any,
+  opts: {
+    cx: number;
+    groundY: number;
+    p: number;
+    localT: number;
+    leftLabel?: string;
+    rightLabel?: string;
+    alpha?: number;
+  },
+): void {
+  const { cx, groundY, localT } = opts;
+  const p = clamp01(opts.p);
+  const alpha = clamp01(opts.alpha ?? 1);
+  const leftLabel = (opts.leftLabel || "ДАРЕНИЕ").slice(0, 10).toUpperCase();
+  const rightLabel = (opts.rightLabel || "БАРАКА").slice(0, 10).toUpperCase();
+
+  const leftPct = Math.round(easeOutCubic(clamp01(p / 0.85)) * 50);
+  const rightPct = Math.round(easeOutCubic(clamp01((p - 0.12) / 0.82)) * 100);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  // Helper: flat-vector gold coin stack
+  const drawCoinStack = (sx: number, baseY: number, count: number) => {
+    const coinW = 40;
+    const coinH = 11;
+    for (let i = 0; i < count; i++) {
+      const cy = baseY - i * 8.5;
+      // Side rim
+      ctx.fillStyle = i % 2 === 0 ? "#D1931F" : "#BC7F14";
+      ctx.beginPath();
+      ctx.ellipse(sx, cy + 4, coinW / 2, coinH / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(sx - coinW / 2, cy, coinW, 4);
+      // Top gold face
+      ctx.fillStyle = "#F9CE4D";
+      ctx.beginPath();
+      ctx.ellipse(sx, cy, coinW / 2, coinH / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FFF2A6";
+      ctx.beginPath();
+      ctx.ellipse(sx - 5, cy - 1, coinW * 0.22, coinH * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
+  // Helper: sleek dark vertical percentage bar with pill label above
+  const drawMeter = (mx: number, topY: number, label: string, pct: number, barColor: string) => {
+    const meterW = 64;
+    const meterH = 225;
+
+    // Dark pill header badge
+    ctx.fillStyle = "#141625";
+    ctx.strokeStyle = "#F3C34F";
+    ctx.lineWidth = 2.4;
+    roundedRectPath(ctx, mx - 70, topY - 82, 140, 38, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = '800 20px "SalafiDisplay", "DejaVu Sans", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, mx, topY - 62);
+
+    // Bold percentage counter readout
+    ctx.fillStyle = "#FFF7DC";
+    ctx.font = '900 28px "SalafiDisplay", "DejaVu Sans", sans-serif';
+    ctx.fillText(`${pct}%`, mx, topY - 22);
+
+    // Translucent dark vertical meter track
+    ctx.fillStyle = "rgba(12, 14, 24, 0.72)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.20)";
+    ctx.lineWidth = 2.5;
+    roundedRectPath(ctx, mx - meterW / 2, topY, meterW, meterH, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    // Animated glowing fill bar rising from bottom
+    const fillH = Math.max(8, (meterH - 12) * (pct / 100));
+    ctx.fillStyle = barColor;
+    roundedRectPath(ctx, mx - meterW / 2 + 6, topY + meterH - 6 - fillH, meterW - 12, fillH, 11);
+    ctx.fill();
+  };
+
+  const leftMx = cx - 225;
+  const rightMx = cx + 225;
+  const meterTopY = 665;
+  drawMeter(leftMx, meterTopY, leftLabel, leftPct, "#F5C542");
+  drawMeter(rightMx, meterTopY, rightLabel, rightPct, "#34D399");
+
+  // Falling animated golden coins dropping cleanly toward the coin stacks
+  for (let i = 0; i < 8; i++) {
+    const f = ((localT * 0.95 + i * 0.14) % 1 + 1) % 1;
+    const isRight = i % 2 === 1;
+    const fx = (isRight ? rightMx : leftMx) + Math.sin(i * 3.1) * 46;
+    const fy = lerp(meterTopY + 120, groundY - 25, f);
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(localT * 3 + i);
+    ctx.fillStyle = "#F9CE4D";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 12, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#C98B1A";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Grounded golden coin piles flanking the center action
+  const leftGrowth = 3 + Math.round(p * 4);
+  const rightGrowth = 4 + Math.round(p * 7);
+  drawCoinStack(leftMx - 36, groundY - 4, leftGrowth);
+  drawCoinStack(leftMx + 8, groundY + 4, leftGrowth + 2);
+  drawCoinStack(leftMx + 46, groundY - 2, Math.max(2, leftGrowth - 1));
+
+  drawCoinStack(rightMx - 42, groundY - 4, rightGrowth - 1);
+  drawCoinStack(rightMx, groundY + 4, rightGrowth + 2);
+  drawCoinStack(rightMx + 42, groundY - 2, rightGrowth);
+
+  ctx.restore();
+}
+
+/**
+ * 3. Red & White Diagonal Striped Barrier Arm (Matches "DUA FOR LEAVING THE HOUSE")
+ */
+export function drawTanzilDoorwayBarrier(
+  ctx: any,
+  opts: {
+    hingeX: number;
+    hingeY: number;
+    armLength?: number;
+    /** 0 = horizontal closed barrier blocking doorway, 1 = fully lifted upward (-78 deg) */
+    liftProgress: number;
+    alpha?: number;
+  },
+): void {
+  const { hingeX, hingeY } = opts;
+  const armLen = opts.armLength ?? 340;
+  const lift = clamp01(opts.liftProgress);
+  const angle = lerp(0, -1.32, easeOutCubic(lift));
+
+  ctx.save();
+  ctx.globalAlpha = clamp01(opts.alpha ?? 1);
+
+  // Dark metallic ground mounting post
+  ctx.fillStyle = "#34373D";
+  roundedRectPath(ctx, hingeX - 18, hingeY - 24, 36, 175, 8);
+  ctx.fill();
+  ctx.fillStyle = "#22252A";
+  roundedRectPath(ctx, hingeX - 28, hingeY + 138, 56, 18, 6);
+  ctx.fill();
+
+  // Pivoting red-and-white striped barrier bar
+  ctx.save();
+  ctx.translate(hingeX, hingeY);
+  ctx.rotate(angle);
+
+  const barH = 26;
+  // Drop shadow behind bar
+  ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
+  roundedRectPath(ctx, -12, -barH / 2 + 6, armLen + 16, barH, 6);
+  ctx.fill();
+
+  // Clipped crisp diagonal red & white stripes
+  ctx.save();
+  roundedRectPath(ctx, -12, -barH / 2, armLen + 16, barH, 6);
+  ctx.clip();
+
+  ctx.fillStyle = "#F8F7F2";
+  ctx.fillRect(-16, -barH / 2 - 2, armLen + 26, barH + 4);
+
+  ctx.fillStyle = "#D63A32";
+  const stripeW = 28;
+  for (let sx = -24; sx < armLen + 36; sx += stripeW * 2) {
+    ctx.beginPath();
+    ctx.moveTo(sx, -barH / 2 - 4);
+    ctx.lineTo(sx + stripeW, -barH / 2 - 4);
+    ctx.lineTo(sx + stripeW - 14, barH / 2 + 4);
+    ctx.lineTo(sx - 14, barH / 2 + 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Crisp subtle border around bar
+  ctx.strokeStyle = "rgba(25, 25, 30, 0.22)";
+  ctx.lineWidth = 2;
+  roundedRectPath(ctx, -12, -barH / 2, armLen + 16, barH, 6);
+  ctx.stroke();
+
+  // Pivot bolt cap
+  ctx.fillStyle = "#E5E7EB";
+  ctx.beginPath();
+  ctx.arc(0, 0, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#4B5563";
+  ctx.beginPath();
+  ctx.arc(0, 0, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+  ctx.restore();
+}
+
+/**
+ * 4. Mechanical Split-Flap Day/Number Counter (Matches "CHECK YOUR NAILS" — DAYS 0 8)
+ */
+export function drawTanzilFlipCounter(
+  ctx: any,
+  opts: {
+    cx: number;
+    cy: number;
+    label?: string;
+    value: number;
+    flipPhase?: number;
+    scale?: number;
+    alpha?: number;
+  },
+): void {
+  const { cx, cy } = opts;
+  const scale = opts.scale ?? 1.0;
+  const alpha = clamp01(opts.alpha ?? 1);
+  const label = (opts.label || "ДНИ").toUpperCase();
+  const safeVal = Math.max(0, Math.min(99, Math.floor(opts.value)));
+  const d1 = String(Math.floor(safeVal / 10));
+  const d2 = String(safeVal % 10);
+  const flipFrac = ((opts.flipPhase ?? 0) % 1 + 1) % 1;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = alpha;
+
+  const boxW = 330;
+  const boxH = 186;
+
+  // Soft realistic wall cast shadow
+  ctx.fillStyle = "rgba(6, 15, 20, 0.45)";
+  roundedRectPath(ctx, -boxW / 2 + 6, -boxH / 2 + 12, boxW, boxH, 24);
+  ctx.fill();
+
+  // Outer sleek charcoal matte housing
+  ctx.fillStyle = "#1E242B";
+  ctx.strokeStyle = "#36404C";
+  ctx.lineWidth = 3;
+  roundedRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 24);
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle top label ("DAYS" / "ДНИ")
+  ctx.fillStyle = "#9BA6B2";
+  ctx.font = '700 18px "SalafiBody", "DejaVu Sans", sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, 0, -boxH / 2 + 24);
+
+  // Draw two split-flap digit cards
+  const drawCard = (ox: number, digit: string, animateFlip: boolean) => {
+    const cw = 128;
+    const ch = 122;
+    const topY = -boxH / 2 + 44;
+
+    // Dark split-flap card recess
+    ctx.fillStyle = "#0F1216";
+    roundedRectPath(ctx, ox - cw / 2, topY, cw, ch, 14);
+    ctx.fill();
+
+    // Subtle upper half glossy card sheen
+    ctx.fillStyle = "#171C22";
+    roundedRectPath(ctx, ox - cw / 2 + 2, topY + 2, cw - 4, ch / 2 - 2, 12);
+    ctx.fill();
+
+    // Bold crisp white digit
+    ctx.save();
+    ctx.translate(ox, topY + ch / 2 + 4);
+    if (animateFlip && flipFrac < 0.25) {
+      // Quick snappy mechanical flap squash-flip effect
+      const sq = Math.abs(Math.cos((flipFrac / 0.25) * Math.PI));
+      ctx.scale(1, Math.max(0.28, sq));
+    }
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = '900 84px "SalafiDisplay", "DejaVu Sans", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(digit, 0, 0);
+    ctx.restore();
+
+    // Mechanical horizontal split hinge crease across middle of tile
+    ctx.fillStyle = "#080A0D";
+    ctx.fillRect(ox - cw / 2, topY + ch / 2 - 2, cw, 4);
+    // Tiny side hinge notches
+    ctx.fillStyle = "#3A4450";
+    ctx.fillRect(ox - cw / 2 - 2, topY + ch / 2 - 6, 6, 12);
+    ctx.fillRect(ox + cw / 2 - 4, topY + ch / 2 - 6, 6, 12);
+  };
+
+  drawCard(-74, d1, false);
+  drawCard(74, d2, true);
+
+  ctx.restore();
+}
+
+/**
+ * Minimalist floating shelf & crisp vector props (for teal counter room / wudu / cleanliness scenes)
+ */
+export function drawTanzilFloatingShelfProps(
+  ctx: any,
+  cx: number,
+  shelfY: number,
+  alpha = 1,
+): void {
+  ctx.save();
+  ctx.globalAlpha = clamp01(alpha);
+
+  const shelfW = 420;
+  // Brackets under shelf
+  ctx.fillStyle = "#7D959E";
+  ctx.fillRect(cx - 140, shelfY + 12, 14, 34);
+  ctx.fillRect(cx + 126, shelfY + 12, 14, 34);
+
+  // Clean light-grey shelf plank with 2-tone underside shadow
+  ctx.fillStyle = "#DFE6EB";
+  roundedRectPath(ctx, cx - shelfW / 2, shelfY, shelfW, 14, 6);
+  ctx.fill();
+  ctx.fillStyle = "#B7C4CC";
+  ctx.fillRect(cx - shelfW / 2 + 4, shelfY + 10, shelfW - 8, 5);
+
+  // Left: minimalist clean teal/mint soap/oil bottle
+  ctx.fillStyle = "#3B9EA8";
+  roundedRectPath(ctx, cx - 150, shelfY - 68, 36, 68, 10);
+  ctx.fill();
+  ctx.fillStyle = "#DCE6EC";
+  roundedRectPath(ctx, cx - 140, shelfY - 82, 16, 16, 4);
+  ctx.fill();
+
+  // Center: sleek minimalist miswak / cleanliness bar resting horizontally
+  ctx.fillStyle = "#C7D2DA";
+  roundedRectPath(ctx, cx - 78, shelfY - 18, 160, 14, 6);
+  ctx.fill();
+  ctx.fillStyle = "#E8EEF2";
+  roundedRectPath(ctx, cx - 64, shelfY - 46, 138, 12, 5);
+  ctx.fill();
+
+  // Right: clean white ceramic water cup
+  ctx.fillStyle = "#F0F4F7";
+  roundedRectPath(ctx, cx + 106, shelfY - 52, 46, 52, 6);
+  ctx.fill();
+  ctx.fillStyle = "#CFD9E0";
+  ctx.fillRect(cx + 132, shelfY - 52, 20, 52);
+
+  ctx.restore();
+}
+
+/**
+ * 5. Bold 2-Color All-Caps @tanzil_quran Hook Headline
+ *    (Matches "NOT TALKING?", "THINK YOU'RE GENEROUS?", "CHECK YOUR NAILS")
+ */
+export function drawTanzilBold2ColorHeadline(
+  ctx: any,
+  opts: {
+    headlineTop: string;
+    headlineAccent: string;
+    subLabel?: string;
+    cx: number;
+    topY: number;
+    subY?: number;
+    worldId: TanzilWorldId;
+    localT: number;
+    sceneAlpha: number;
+    displayFont?: string;
+    bodyFont?: string;
+    /** When true, joins top + accent onto a single punchy 2-color horizontal line if short enough */
+    preferSingleLine?: boolean;
+  },
+): void {
+  const {
+    headlineTop,
+    headlineAccent,
+    subLabel,
+    cx,
+    topY,
+    subY = 1190,
+    worldId,
+    localT,
+    sceneAlpha,
+  } = opts;
+  const dFont = opts.displayFont || '"SalafiDisplay", "DejaVu Sans", sans-serif';
+  const bFont = opts.bodyFont || '"SalafiBody", "DejaVu Sans", sans-serif';
+  const theme = getTanzilWorldTheme(worldId);
+
+  const topStr = String(headlineTop || "").trim().toUpperCase();
+  const accStr = String(headlineAccent || "").trim().toUpperCase();
+
+  const topProg = easeOutCubic(clamp01(localT / 0.36));
+  const accProg = easeOutBack(clamp01((localT - 0.08) / 0.44));
+  const subProg = easeOutCubic(clamp01((localT - 0.22) / 0.40));
+
+  ctx.save();
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+
+  const drawBoldCrisp = (text: string, x: number, y: number, fillColor: string, fontSize: number, align: "left" | "center" = "center") => {
+    ctx.font = `900 ${fontSize}px ${dFont}`;
+    ctx.textAlign = align;
+    // Tight dark flat-vector contrast outline + crisp drop shadow (zero blurry halo!)
+    ctx.save();
+    ctx.shadowColor = "rgba(10, 12, 18, 0.55)";
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 4;
+    ctx.strokeStyle = "rgba(14, 16, 24, 0.72)";
+    ctx.lineWidth = Math.max(5, fontSize * 0.12);
+    ctx.strokeText(text, x, y);
+    ctx.restore();
+
+    ctx.fillStyle = fillColor;
+    ctx.fillText(text, x, y);
+  };
+
+  const maxW = 790;
+  const combinedLen = topStr.length + (topStr && accStr ? 1 : 0) + accStr.length;
+  const canSingleLine = Boolean(opts.preferSingleLine && topStr && accStr && combinedLen <= 21);
+
+  if (canSingleLine) {
+    let fs = 54;
+    ctx.font = `900 ${fs}px ${dFont}`;
+    const gap = 18;
+    while (fs > 32 && ctx.measureText(topStr).width + gap + ctx.measureText(accStr).width > maxW) {
+      fs -= 2;
+      ctx.font = `900 ${fs}px ${dFont}`;
+    }
+    const w1 = ctx.measureText(topStr).width;
+    const w2 = ctx.measureText(accStr).width;
+    const totalW = w1 + gap + w2;
+    const startX = cx - totalW / 2;
+    const yPos = topY + (1 - topProg) * 18;
+
+    ctx.globalAlpha = clamp01(sceneAlpha * topProg);
+    drawBoldCrisp(topStr, startX, yPos, theme.headlinePrimary, fs, "left");
+    ctx.globalAlpha = clamp01(sceneAlpha * clamp01(accProg));
+    drawBoldCrisp(accStr, startX + w1 + gap, yPos, theme.headlineAccent, fs, "left");
+  } else {
+    // Crisp 2-line stacked @tanzil_quran hook (Line 1 white, Line 2 bold gold/coral accent!)
+    if (topStr) {
+      let fs1 = 48;
+      ctx.font = `900 ${fs1}px ${dFont}`;
+      while (fs1 > 28 && ctx.measureText(topStr).width > maxW) {
+        fs1 -= 2;
+        ctx.font = `900 ${fs1}px ${dFont}`;
+      }
+      ctx.globalAlpha = clamp01(sceneAlpha * topProg);
+      drawBoldCrisp(topStr, cx, topY + (1 - topProg) * 18, theme.headlinePrimary, fs1, "center");
+    }
+
+    if (accStr) {
+      let fs2 = 56;
+      ctx.font = `900 ${fs2}px ${dFont}`;
+      while (fs2 > 30 && ctx.measureText(accStr).width > maxW) {
+        fs2 -= 2;
+        ctx.font = `900 ${fs2}px ${dFont}`;
+      }
+      ctx.save();
+      const y2 = topY + 58 + (1 - clamp01(accProg)) * 14;
+      const sc = 0.88 + 0.12 * accProg;
+      ctx.globalAlpha = clamp01(sceneAlpha * clamp01(accProg));
+      ctx.translate(cx, y2);
+      ctx.scale(sc, sc);
+      drawBoldCrisp(accStr, 0, 0, theme.headlineAccent, fs2, "center");
+      ctx.restore();
+    }
+  }
+
+  // Clean subtle sub-label pill cleanly below floor horizon (y=1190, safely above progress bar y=1238)
+  if (subLabel && subLabel.trim().length > 0) {
+    const cleanSub = subLabel.trim().toUpperCase();
+    const subAlpha = clamp01(sceneAlpha * subProg * 0.94);
+    ctx.font = `800 21px ${bFont}`;
+    const tracking = 5.5;
+    const chars = Array.from(cleanSub);
+    const widths = chars.map((c) => ctx.measureText(c).width);
+    const textW = widths.reduce((a, b) => a + b, 0) + tracking * Math.max(0, chars.length - 1);
+    const pillW = Math.min(600, textW + 52);
+    const pillH = 34;
+    const drawSubY = subY + (1 - subProg) * 10;
+
+    ctx.globalAlpha = subAlpha;
+    ctx.fillStyle = theme.subPillBg;
+    roundedRectPath(ctx, cx - pillW / 2, drawSubY - pillH / 2, pillW, pillH, 17);
+    ctx.fill();
+    ctx.strokeStyle = theme.subPillBorder;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.fillStyle = theme.subPillText;
+    ctx.textAlign = "left";
+    let curX = cx - textW / 2;
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], curX, drawSubY + 1);
+      curX += widths[i] + tracking;
+    }
+  }
+
+  ctx.restore();
+}

@@ -1,0 +1,82 @@
+import React from "react";
+import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
+import { ThreeDWorldStage } from "./worlds/ThreeDWorldStage";
+import { Flat2DSilhouettePerson } from "./actors/Flat2DSilhouettePerson";
+import { HerkMotionCards } from "./herk-cards/HerkMotionCards";
+import { Blender3DTypography } from "./herk-cards/Blender3DTypography";
+import type { HerkRemotionEDL } from "./types";
+
+export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl }) => {
+  const frame = useCurrentFrame();
+  const { fps, durationInFrames } = useVideoConfig();
+  const tSec = frame / fps;
+
+  const beats = edl.beats && edl.beats.length > 0 ? edl.beats : [];
+  let activeBeat = beats[beats.length - 1];
+  for (let i = 0; i < beats.length; i++) {
+    if (tSec >= beats[i].startSec && tSec < beats[i].endSec) {
+      activeBeat = beats[i];
+      break;
+    }
+  }
+
+  if (!activeBeat) {
+    return <AbsoluteFill style={{ backgroundColor: edl.palette.bgOuter }} />;
+  }
+
+  const startFrame = Math.floor(activeBeat.startSec * fps);
+  const beatDurFrames = Math.max(15, Math.round(activeBeat.durationSec * fps));
+  const localFrame = Math.max(0, frame - startFrame);
+
+  return (
+    <AbsoluteFill style={{ backgroundColor: edl.palette.bgOuter, overflow: "hidden" }}>
+      {/* Layer 1: True 3D World via @remotion/three (Three.js WebGL) */}
+      <ThreeDWorldStage
+        world={activeBeat.world3d}
+        cameraMove={activeBeat.cameraMove}
+        palette={edl.palette}
+        localFrame={localFrame}
+        durationInFrames={beatDurFrames}
+      />
+
+      {/* Layer 2: 100% Flat 2D Faceless Articulated Real-Action Storyteller (0 facial features, 2-bone kinematics + real props) */}
+      <Flat2DSilhouettePerson
+        startPose={activeBeat.actor.startPose}
+        endPose={activeBeat.actor.endPose}
+        startX={activeBeat.actor.startX}
+        endX={activeBeat.actor.endX}
+        facing={activeBeat.actor.facing}
+        hasSecondPerson={activeBeat.actor.hasSecondPerson}
+        secondPersonPose={activeBeat.actor.secondPersonPose}
+        secondPersonX={activeBeat.actor.secondPersonX}
+        hasLantern={activeBeat.actor.hasLantern}
+        hasBook={activeBeat.actor.hasBook}
+        realAction={activeBeat.realAction}
+        leftLabel={activeBeat.leftLabel}
+        rightLabel={activeBeat.rightLabel}
+        palette={edl.palette}
+        localFrame={localFrame}
+        durationInFrames={beatDurFrames}
+      />
+
+      {/* Layer 3: Herk Edit Kit Modular Motion Graphics Cards + Safe-Zone Chrome */}
+      <HerkMotionCards
+        beat={activeBeat}
+        palette={edl.palette}
+        localFrame={localFrame}
+        durationInFrames={beatDurFrames}
+        globalFrame={frame}
+        totalFrames={durationInFrames}
+        brandHandle={edl.brandHandle || "@orhan.islam"}
+        citationLabel={edl.text3d?.citationBadge ? undefined : edl.citationLabel}
+      />
+
+      {/* Layer 4: Blender-Grade 3D Extruded Top Title + Word-Synced 3D Subtitles */}
+      <Blender3DTypography
+        text3d={edl.text3d}
+        fallbackTitle={edl.title}
+        palette={edl.palette}
+      />
+    </AbsoluteFill>
+  );
+};

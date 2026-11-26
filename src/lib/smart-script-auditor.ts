@@ -650,6 +650,126 @@ export async function auditScriptWithSalafiScholarAI(params: {
 }
 
 /**
+ * Mandatory AI Pre-Proposal & Pre-Render Arabic↔Bulgarian Verification Gate (powered by Gemini 4 Neon).
+ * Audits the Bulgarian translation of the Hadith/Ayah directly against the authentic Arabic database text
+ * to catch reversed negations (e.g. "не отслужват" instead of "отслужват"), awkward calques,
+ * grammatical flaws, or any mismatch with the authentic Salafi Tafsir/Sharh.
+ */
+export async function verifyScriptureTranslationAndMeaningWithAI<T extends Record<string, any>>(
+  proposal: T,
+  options?: { forceReverify?: boolean },
+): Promise<T> {
+  if (!proposal || typeof proposal !== "object") return proposal;
+  if (!options?.forceReverify && proposal.aiTranslationVerified === true) {
+    return proposal;
+  }
+
+  const dalilBg = String(
+    proposal.scriptWorkflow?.dalilText || proposal.fullDalilText || "",
+  ).trim();
+  const arabicOriginal = String(proposal.arabicText || "").trim();
+  const explanationBg = String(
+    proposal.scriptWorkflow?.explanation || proposal.summaryBg || "",
+  ).trim();
+  const hookQ = String(proposal.scriptWorkflow?.hookQuestion || "").trim();
+  const actionStep = String(proposal.scriptWorkflow?.actionStep || "").trim();
+
+  if (!dalilBg && !explanationBg) return proposal;
+
+  const prompt = `Ти си старши Салафи богослов и професионален преводач от арабски на книжовен български език (Ахл ус-Сунна уал-Джама'а).
+
+ТВОЯТА КРИТИЧНА ЗАДАЧА (преди предложение и преди рендиране на видео):
+Провери ВНИМАТЕЛНО българския превод на Свещения Далил (Аят или Сахих Хадис) спрямо оригиналния АРАБСКИ текст от базата данни, както и обяснението (Тафсир/Шарх).
+
+ПРОВЕРИ ЗА СЛЕДНИТЕ ГРЕШКИ (НИКАКВИ КОМПРОМИСИ):
+1. ОБЪРНАТ СМИСЪЛ / ДВОЙНО ОТРИЦАНИЕ: Напр. „докато не засвидетелстват..., не отслужват молитвата и не дават зекят“ или „докато не започнат да отслужват“ може да подведе слушателя! Използвай чистото, ясно и без никакво „не“ пред положителните действия: „...докато засвидетелстват..., отслужват молитвата (намаз) и дават задължителната милостиня (зекят)“.
+2. БУКВАЛЕН / ТРОМАВ ПРЕВОД ОТ АРАБСКИ: Напр. „Въздържай този над себе си“ → „Въздържай езика си!“; „улеснителен“ → „лесен в общуването“; „като примерът“ → „като примера“.
+3. ВЯРНОСТ СПРЯМО АРАБСКИЯ ОРИГИНАЛ: Българският текст на аята/хадиса трябва да предава 100% точно смисъла на арабския текст, без да изпуска, добавя или изкривява нито една дума.
+4. БОГОСЛОВСКА ТОЧНОСТ НА ОБЯСНЕНИЕТО: Обяснението и напътствието трябва да съответстват на Салафи Акидата и Тафсира, написани на чист, естествен, книжовен български език (учтива форма „Вие“ в обяснението).
+
+ДАННИ ЗА ПРОВЕРКА:
+Заглавие: ${proposal.title || ""}
+Арабски оригинал (от базата данни): ${arabicOriginal || "(няма подаден арабски — провери българския текст за логически, езикови и богословски грешки)"}
+Български превод на Далила: ${dalilBg}
+Въвеждаща кука: ${hookQ}
+Обяснение (Тафсир/Шарх): ${explanationBg}
+Практическа стъпка/Дуа: ${actionStep}
+
+АКО ВСИЧКО Е 100% ТОЧНО, ЯСНО И БЕЗ ГРЕШКИ, ВЪРНИ САМО:
+{"needsCorrection": false}
+
+АКО ИМА КАКВАТО И ДА Е ГРЕШКА, ДВУСМИСЛИЕ, ОБЪРНАТО ОТРИЦАНИЕ ИЛИ ТРОМАВ ПРЕВОД, ВЪРНИ САМО ВАЛИДЕН JSON:
+{
+  "needsCorrection": true,
+  "issuesFound": ["Кратко описание на всяка открита и поправена грешка"],
+  "correctedDalilBg": "100% точен и кристално ясен български превод на аята/хадиса",
+  "correctedExplanationBg": "Поправено обяснение (или оригиналното, ако е безупречно)",
+  "correctedHookQuestion": "Поправена кука (или оригиналната)",
+  "correctedActionStep": "Поправена стъпка (или оригиналната)"
+}`;
+
+  try {
+    const raw = await geminiChat("gemini-4-neon", [{ role: "user", content: prompt }], true);
+    let clean = raw.replace(/```json\s*|\s*```/gi, "").trim();
+    const first = clean.indexOf("{");
+    const last = clean.lastIndexOf("}");
+    if (first !== -1 && last !== -1 && last > first) {
+      clean = clean.slice(first, last + 1);
+    }
+    const verdict = JSON.parse(clean);
+
+    const updated: any = {
+      ...proposal,
+      scriptWorkflow: proposal.scriptWorkflow ? { ...proposal.scriptWorkflow } : undefined,
+      aiTranslationVerified: true,
+    };
+
+    if (verdict?.needsCorrection) {
+      const issues: string[] = Array.isArray(verdict.issuesFound)
+        ? verdict.issuesFound.map((x: any) => String(x || "").trim()).filter(Boolean)
+        : ["AI прецизира българския превод спрямо арабския оригинал"];
+
+      if (typeof verdict.correctedDalilBg === "string" && verdict.correctedDalilBg.trim().length > 15) {
+        const fixedDalil = verdict.correctedDalilBg.trim();
+        updated.fullDalilText = fixedDalil;
+        if (updated.scriptWorkflow) {
+          updated.scriptWorkflow.dalilText = fixedDalil;
+        }
+      }
+      if (typeof verdict.correctedExplanationBg === "string" && verdict.correctedExplanationBg.trim().length > 20) {
+        const fixedExpl = verdict.correctedExplanationBg.trim();
+        updated.summaryBg = fixedExpl;
+        if (updated.scriptWorkflow) {
+          updated.scriptWorkflow.explanation = fixedExpl;
+        }
+      }
+      if (typeof verdict.correctedHookQuestion === "string" && verdict.correctedHookQuestion.trim().length > 8 && updated.scriptWorkflow) {
+        updated.scriptWorkflow.hookQuestion = verdict.correctedHookQuestion.trim();
+      }
+      if (typeof verdict.correctedActionStep === "string" && verdict.correctedActionStep.trim().length > 8 && updated.scriptWorkflow) {
+        updated.scriptWorkflow.actionStep = verdict.correctedActionStep.trim();
+      }
+
+      if (updated.auditReport && Array.isArray(updated.auditReport.theologicalCorrections)) {
+        updated.auditReport = {
+          ...updated.auditReport,
+          theologicalCorrections: [
+            ...updated.auditReport.theologicalCorrections,
+            ...issues.map((iss) => `[AI Превод & Смисъл] ${iss}`),
+          ],
+        };
+      }
+      console.log("[verifyScriptureTranslationAndMeaningWithAI] Auto-healed translation issues:", issues);
+    }
+
+    return updated as T;
+  } catch (err) {
+    console.warn("[verifyScriptureTranslationAndMeaningWithAI] Verification warning:", err);
+    return proposal;
+  }
+}
+
+/**
  * Checks and polishes Bulgarian grammar, official politeness, and preposition euphony.
  * Preserves authentic grammatical person inside sacred scripture quotes („...“ or isSacredQuote=true)
  * while self-healing any 3rd-person verb/clitic corruptions everywhere.

@@ -1,0 +1,318 @@
+import React, { useMemo } from "react";
+import { ThreeCanvas } from "@remotion/three";
+import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import * as THREE from "three";
+import type { Remotion3DWorldId, RemotionCameraMoveId, RemotionPalette } from "../types";
+
+interface ThreeDWorldStageProps {
+  world: Remotion3DWorldId;
+  cameraMove: RemotionCameraMoveId;
+  palette: RemotionPalette;
+  localFrame: number;
+  durationInFrames: number;
+}
+
+const CameraRig: React.FC<{
+  cameraMove: RemotionCameraMoveId;
+  progress: number;
+  tSec: number;
+}> = ({ cameraMove, progress, tSec }) => {
+  // Deterministic 3D camera transform applied via group wrapper (Remotion best practice: no useFrame!)
+  return null;
+};
+
+const SceneContents: React.FC<{
+  world: Remotion3DWorldId;
+  cameraMove: RemotionCameraMoveId;
+  palette: RemotionPalette;
+  progress: number;
+  tSec: number;
+}> = ({ world, cameraMove, palette, progress, tSec }) => {
+  const accentColor = palette.accent || "#F5C76B";
+  const secondaryColor = palette.accentSecondary || "#34D399";
+  const floorColor = palette.isLight ? "#C7B89A" : "#0A1320";
+  const stoneColor = palette.isLight ? "#B5A486" : "#18283B";
+  const mountainColor = palette.isLight ? "#8C7D65" : "#101E30";
+
+  // Smooth deterministic 3D camera motion (implemented by moving the world group relative to static camera)
+  const camZ =
+    cameraMove === "dolly_in"
+      ? interpolate(progress, [0, 1], [-1.2, 2.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      : cameraMove === "push_reveal"
+        ? interpolate(progress, [0, 1], [1.4, -0.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        : Math.sin(tSec * 0.45) * 0.4;
+
+  const camX =
+    cameraMove === "orbit_pan_right"
+      ? interpolate(progress, [0, 1], [1.8, -1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      : cameraMove === "orbit_pan_left"
+        ? interpolate(progress, [0, 1], [-1.8, 1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        : Math.sin(tSec * 0.35) * 0.35;
+
+  const camY =
+    cameraMove === "crane_rise"
+      ? interpolate(progress, [0, 1], [0.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      : Math.sin(tSec * 0.5) * 0.12;
+
+  const rotY =
+    cameraMove === "orbit_pan_right"
+      ? interpolate(progress, [0, 1], [-0.14, 0.14], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      : cameraMove === "orbit_pan_left"
+        ? interpolate(progress, [0, 1], [0.14, -0.14], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        : Math.sin(tSec * 0.3) * 0.04;
+
+  // Deterministic 3D floating light motes
+  const particles = useMemo(
+    () =>
+      Array.from({ length: 36 }, (_, i) => ({
+        x: ((i * 3.71) % 14) - 7,
+        y: ((i * 2.13) % 7) - 1.2,
+        z: -((i * 1.97) % 16) - 1.5,
+        size: 0.045 + (i % 4) * 0.022,
+        speed: 0.35 + (i % 5) * 0.14,
+        phase: i * 1.17,
+      })),
+    [],
+  );
+
+  // Perspective floor tile ribs
+  const floorLinesZ = [-2, -4, -6, -8, -10, -12, -15, -18];
+  const floorLinesX = [-6, -4, -2, 0, 2, 4, 6];
+
+  return (
+    <>
+      <fog attach="fog" args={[palette.bgOuter, 8, 30]} />
+      <ambientLight intensity={palette.isLight ? 0.9 : 0.45} />
+      <directionalLight position={[6, 12, 8]} intensity={1.35} color={accentColor} />
+      <pointLight position={[0, 2.2, -5.5]} intensity={3.2} distance={18} color={accentColor} />
+      <pointLight position={[-5, 3.5, -3]} intensity={1.4} distance={14} color={secondaryColor} />
+
+      <group position={[camX, camY, camZ]} rotation={[0, rotY, 0]}>
+        {/* 1. 3D Perspective Marble/Stone Floor */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.4, -8]}>
+          <planeGeometry args={[42, 42]} />
+          <meshStandardMaterial color={floorColor} roughness={0.32} metalness={0.55} />
+        </mesh>
+
+        {/* Glowing 3D Perspective Floor Grid Lines */}
+        {floorLinesZ.map((z, idx) => (
+          <mesh key={`fz-${idx}`} position={[0, -2.38, z]}>
+            <boxGeometry args={[22, 0.015, 0.02]} />
+            <meshBasicMaterial color={accentColor} transparent opacity={0.22} />
+          </mesh>
+        ))}
+        {floorLinesX.map((x, idx) => (
+          <mesh key={`fx-${idx}`} position={[x, -2.38, -10]}>
+            <boxGeometry args={[0.02, 0.015, 22]} />
+            <meshBasicMaterial color={accentColor} transparent opacity={0.18} />
+          </mesh>
+        ))}
+
+        {/* Illuminated 3D Central Pathway */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.36, -6.5]}>
+          <planeGeometry args={[2.1, 15]} />
+          <meshStandardMaterial
+            color={accentColor}
+            emissive={accentColor}
+            emissiveIntensity={0.45}
+            transparent
+            opacity={0.35}
+          />
+        </mesh>
+
+        {/* 2. World-Specific 3D Architecture & Nature */}
+        {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
+          <>
+            {/* Grand 3D Glowing Islamic Arch Portal */}
+            <group position={[0, -2.4, -7.2]}>
+              {/* Left & Right 3D Arch Pillars */}
+              <mesh position={[-1.9, 2.2, 0]}>
+                <cylinderGeometry args={[0.28, 0.34, 4.4, 16]} />
+                <meshStandardMaterial color={stoneColor} roughness={0.45} metalness={0.35} />
+              </mesh>
+              <mesh position={[1.9, 2.2, 0]}>
+                <cylinderGeometry args={[0.28, 0.34, 4.4, 16]} />
+                <meshStandardMaterial color={stoneColor} roughness={0.45} metalness={0.35} />
+              </mesh>
+              {/* 3D Arch Crown Torus */}
+              <mesh position={[0, 4.3, 0]}>
+                <torusGeometry args={[1.9, 0.26, 12, 32, Math.PI]} />
+                <meshStandardMaterial
+                  color={accentColor}
+                  emissive={accentColor}
+                  emissiveIntensity={0.5}
+                  roughness={0.3}
+                  metalness={0.7}
+                />
+              </mesh>
+              {/* Inner Volumetric Light Backplane */}
+              <mesh position={[0, 2.8, -0.35]}>
+                <circleGeometry args={[1.85, 28]} />
+                <meshBasicMaterial color={accentColor} transparent opacity={0.28 + 0.08 * Math.sin(tSec * 2)} />
+              </mesh>
+            </group>
+
+            {/* Flanking 3D Colonnade Pillars receding into depth */}
+            {[-3.2, -6.4, -9.6].map((z, idx) => (
+              <React.Fragment key={`col-${idx}`}>
+                <group position={[-4.2, -2.4, z]}>
+                  <mesh position={[0, 2.5, 0]}>
+                    <cylinderGeometry args={[0.26, 0.32, 5.0, 14]} />
+                    <meshStandardMaterial color={stoneColor} roughness={0.5} metalness={0.3} />
+                  </mesh>
+                  <mesh position={[0, 5.1, 0]}>
+                    <boxGeometry args={[0.85, 0.28, 0.85]} />
+                    <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
+                  </mesh>
+                </group>
+                <group position={[4.2, -2.4, z]}>
+                  <mesh position={[0, 2.5, 0]}>
+                    <cylinderGeometry args={[0.26, 0.32, 5.0, 14]} />
+                    <meshStandardMaterial color={stoneColor} roughness={0.5} metalness={0.3} />
+                  </mesh>
+                  <mesh position={[0, 5.1, 0]}>
+                    <boxGeometry args={[0.85, 0.28, 0.85]} />
+                    <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
+                  </mesh>
+                </group>
+              </React.Fragment>
+            ))}
+          </>
+        )}
+
+        {(world === "mountain_valley_3d" || world === "desert_dunes_3d") && (
+          <>
+            {/* 3D Faceted Mountain Peaks / Dunes */}
+            <mesh position={[-5.2, 0.4, -12]} rotation={[0, 0.4, 0]}>
+              <coneGeometry args={[4.8, 6.2, 6]} />
+              <meshStandardMaterial color={mountainColor} flatShading roughness={0.75} />
+            </mesh>
+            <mesh position={[5.4, 0.9, -13]} rotation={[0, -0.3, 0]}>
+              <coneGeometry args={[5.4, 7.2, 6]} />
+              <meshStandardMaterial color={mountainColor} flatShading roughness={0.75} />
+            </mesh>
+            <mesh position={[0.2, 1.4, -17]} rotation={[0, 0.2, 0]}>
+              <coneGeometry args={[6.8, 8.4, 7]} />
+              <meshStandardMaterial color={stoneColor} flatShading roughness={0.68} />
+            </mesh>
+            {/* 3D Ascending Illuminated Stone Steps in Center */}
+            {[0, 1, 2, 3].map((s) => (
+              <mesh key={`step-${s}`} position={[0, -2.1 + s * 0.35, -4.5 - s * 1.1]}>
+                <boxGeometry args={[3.2 - s * 0.25, 0.32, 0.95]} />
+                <meshStandardMaterial
+                  color={s === 3 ? accentColor : stoneColor}
+                  emissive={s === 3 ? accentColor : "#000000"}
+                  emissiveIntensity={s === 3 ? 0.45 : 0}
+                  roughness={0.4}
+                  metalness={0.4}
+                />
+              </mesh>
+            ))}
+          </>
+        )}
+
+        {world === "olive_archway_3d" && (
+          <>
+            {/* Stylized 3D Low-Poly Olive Trees */}
+            {[
+              [-3.1, -5.2],
+              [3.1, -5.6],
+            ].map(([tx, tz], idx) => (
+              <group key={`tree-${idx}`} position={[tx, -2.4, tz]}>
+                <mesh position={[0, 1.1, 0]}>
+                  <cylinderGeometry args={[0.14, 0.22, 2.2, 10]} />
+                  <meshStandardMaterial color="#4A3525" roughness={0.8} />
+                </mesh>
+                <mesh position={[0, 2.5, 0]} rotation={[0, tSec * 0.2 + idx, 0]}>
+                  <dodecahedronGeometry args={[1.05, 0]} />
+                  <meshStandardMaterial color={secondaryColor} flatShading roughness={0.65} />
+                </mesh>
+              </group>
+            ))}
+          </>
+        )}
+
+        {/* 3. 3D Volumetric Hanging Brass Lanterns */}
+        {[
+          [-2.3, 2.6, -4.2],
+          [2.3, 2.4, -4.8],
+        ].map(([lx, ly, lz], idx) => {
+          const swing = Math.sin(tSec * 1.6 + idx * 2.1) * 0.08;
+          return (
+            <group key={`lantern-${idx}`} position={[lx, ly, lz]} rotation={[0, 0, swing]}>
+              <mesh position={[0, 0.8, 0]}>
+                <cylinderGeometry args={[0.02, 0.02, 1.6, 6]} />
+                <meshStandardMaterial color={accentColor} metalness={0.8} roughness={0.2} />
+              </mesh>
+              <mesh position={[0, -0.1, 0]}>
+                <octahedronGeometry args={[0.26, 0]} />
+                <meshStandardMaterial
+                  color={accentColor}
+                  emissive={accentColor}
+                  emissiveIntensity={1.6}
+                  roughness={0.2}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* 4. 3D Floating Depth Light Particles */}
+        {particles.map((pt, idx) => {
+          const yOffset = ((tSec * pt.speed + pt.phase) % 6) - 1.5;
+          const xSway = Math.sin(tSec * 0.9 + pt.phase) * 0.35;
+          return (
+            <mesh key={`pt-${idx}`} position={[pt.x + xSway, yOffset, pt.z]}>
+              <sphereGeometry args={[pt.size, 8, 8]} />
+              <meshBasicMaterial color={accentColor} transparent opacity={0.78} />
+            </mesh>
+          );
+        })}
+      </group>
+    </>
+  );
+};
+
+export const ThreeDWorldStage: React.FC<ThreeDWorldStageProps> = ({
+  world,
+  cameraMove,
+  palette,
+  localFrame,
+  durationInFrames,
+}) => {
+  const { width, height, fps } = useVideoConfig();
+  const progress = Math.min(1, Math.max(0, localFrame / Math.max(1, durationInFrames)));
+  const tSec = localFrame / fps;
+
+  return (
+    <AbsoluteFill
+      style={{
+        background: `radial-gradient(circle at 50% 42%, ${palette.bgInner} 0%, ${palette.bgOuter} 78%)`,
+      }}
+    >
+      <ThreeCanvas
+        width={width}
+        height={height}
+        camera={{ fov: 46, position: [0, 0.6, 5.2], near: 0.1, far: 120 }}
+        gl={{ antialias: true, alpha: true, powerPreference: "default" }}
+      >
+        <SceneContents
+          world={world}
+          cameraMove={cameraMove}
+          palette={palette}
+          progress={progress}
+          tSec={tSec}
+        />
+      </ThreeCanvas>
+
+      {/* Soft Volumetric Atmospheric God-Ray Overlay */}
+      <AbsoluteFill
+        style={{
+          pointerEvents: "none",
+          background: `radial-gradient(ellipse 65% 42% at 50% 44%, ${palette.accentGlow} 0%, transparent 70%)`,
+          opacity: 0.28 + 0.08 * Math.sin(tSec * 2.2),
+        }}
+      />
+    </AbsoluteFill>
+  );
+};

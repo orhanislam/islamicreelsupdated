@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
+import { VpsHealthAndApprovalBar } from "@/components/VpsHealthAndApprovalBar";
+import { QuickEditRerenderModal } from "@/components/QuickEditRerenderModal";
 import {
   getDownloadsQueue,
   deleteDownloadItem,
@@ -12,15 +14,25 @@ import {
   getServerRenderJobDownloadUrl,
   deleteServerRenderJob,
   retryServerRenderJob,
+  updateAndRerenderServerJob,
   cleanServerDiskSpace,
   type ServerJobRecord as ServerJob,
 } from "@/lib/render.functions";
 import { generateViralThumbnail, getServerJobThumbnail } from "@/lib/thumbnail.functions";
-import { formatViralSocialCaption, generateTikTokSEOTitle } from "@/lib/caption.functions";
+import { formatViralSocialCaption, generateTikTokSEOTitle, extractTikTokDescriptionBody, generatePinnedFirstComment, generateTikTokSearchTriggerPack } from "@/lib/caption.functions";
 import { cleanProposalTitle, clearAllBackgroundTasks } from "@/lib/assistant.functions";
-import { getAutopilotConfig, publishServerJobToUploadPost, type AutopilotConfig } from "@/lib/autopilot.functions";
+import {
+  getAutopilotConfig,
+  publishServerJobToUploadPost,
+  scheduleServerJobPublish,
+  cancelServerJobSchedule,
+  getDirectTikTokUploaderStatus,
+  saveDirectTikTokCookies,
+  publishServerJobViaDirectTikTok,
+  type AutopilotConfig,
+} from "@/lib/autopilot.functions";
 import { saveMediaBlob, saveMediaFromUrl, isIOSMediaDevice, sanitizeFilename } from "@/lib/download-media";
-import { Download, Trash2, CheckCircle2, ArrowLeft, Video, Film, RefreshCw, Loader2, AlertCircle, CloudCheck, Image as ImageIcon, Sparkles, Copy, Package, MoreVertical } from "lucide-react";
+import { Download, Trash2, CheckCircle2, ArrowLeft, Video, Film, RefreshCw, Loader2, AlertCircle, CloudCheck, Image as ImageIcon, Sparkles, Copy, Package, MoreVertical, CalendarClock, X, KeyRound, UploadCloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { copyToClipboardFallback } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -75,38 +87,158 @@ function DownloadsPage() {
   const [generatingThumbId, setGeneratingThumbId] = useState<string | null>(null);
   const [cleaningDisk, setCleaningDisk] = useState(false);
   const [publishingJobId, setPublishingJobId] = useState<string | null>(null);
+  const [directStatus, setDirectStatus] = useState<{ online: boolean; hasCookies: boolean } | null>(null);
+  const [cookiesModalOpen, setCookiesModalOpen] = useState(false);
+  const [cookiesInput, setCookiesInput] = useState("");
+  const [savingCookies, setSavingCookies] = useState(false);
+  const [schedulingJob, setSchedulingJob] = useState<ServerJob | null>(null);
+  const [editingJob, setEditingJob] = useState<ServerJob | null>(null);
+  const [scheduleDate, setScheduleDate] = useState<string>("");
+  const [scheduleTime, setScheduleTime] = useState<string>("20:15");
+  const [savingSchedule, setSavingSchedule] = useState(false);
   const [preloadedUrls, setPreloadedUrls] = useState<Record<string, string>>({});
   const [autopilotConfig, setAutopilotConfig] = useState<AutopilotConfig | null>(null);
   const preloadingRef = useRef<Set<string>>(new Set());
   const autoDownloadingRef = useRef<Set<string>>(new Set());
 
+  const getTodayBgDateYmd = () => {
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Sofia" }).format(new Date());
+    } catch {
+      return new Date().toISOString().slice(0, 10);
+    }
+  };
+
+  const openScheduleModal = (job: ServerJob) => {
+    setSchedulingJob(job);
+    setScheduleDate(job.scheduledPublishDate || getTodayBgDateYmd());
+    setScheduleTime(job.scheduledPublishTime || "20:15");
+  };
+
+  const handleSaveSchedule = async () => {
+    if (!schedulingJob) return;
+    if (!scheduleDate || !scheduleTime) {
+      toast.error("Изберете дата и час (БГ време).");
+      return;
+    }
+    try {
+      setSavingSchedule(true);
+      await scheduleServerJobPublish({
+        data: { jobId: schedulingJob.id, date: scheduleDate, time: scheduleTime },
+      });
+      toast.success(`⏰ Планирано! Автопилотът ще качи „${schedulingJob.title}“ на ${scheduleDate} в ${scheduleTime} ч. (БГ време).`);
+      setSchedulingJob(null);
+      loadAll();
+    } catch (e: any) {
+      toast.error(e?.message || "Грешка при планиране на качването");
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
+
+  const handleCancelSchedule = async (job: ServerJob) => {
+    try {
+      await cancelServerJobSchedule({ data: { jobId: job.id } });
+      toast.info(`Отменено планираното качване за „${job.title}“.`);
+      loadAll();
+    } catch (e: any) {
+      toast.error(e?.message || "Грешка при отмяна на графика");
+    }
+  };
+
   const handlePublishToTikTok = async (job: ServerJob, force = false) => {
     if (job.tiktokPublished && !force) {
       const ok = window.confirm(
-        `⚠️ Внимание: Това видео („${job.title}“) вече е успешно качено в TikTok (@orhan.islam)!\n\nСигурни ли сте, че искате да го качите повторно? (Може да се дублира в профила ви)`
+        `⚠️ Внимание: Това видео („${job.title}“) вече е успешно качено в TikTok (@orhan.islam)!\n\nСигурни ли сте, че искате да го качите повторно?`
       );
       if (!ok) return;
       force = true;
     }
 
     try {
+      const st = await getDirectTikTokUploaderStatus().catch(() => ({ online: false, hasCookies: false }));
+      const hasUploadPostFallback = Boolean(autopilotConfig?.uploadPostApiKey);
+      if (!st.online && !hasUploadPostFallback) {
+        toast.error("Python TikTok Uploader услугата не е активна на сървъра.");
+        return;
+      }
+      if (st.online && !st.hasCookies && !hasUploadPostFallback) {
+        setCookiesModalOpen(true);
+        toast.info("Поставете своите TikTok cookies.txt, за да качвате директно в 1080p.");
+        return;
+      }
+
       setPublishingJobId(job.id);
-      toast.message(`📲 Качване и публикуване на „${job.title}“ в TikTok чрез Upload-Post.com...`);
+      toast.message(`🚀 Качване на „${job.title}“ в TikTok (1080p)...`);
       const res = await publishServerJobToUploadPost({ data: { jobId: job.id, force } });
       if (res.published) {
         if ((res as any).alreadyPublished) {
           toast.info(`ℹ️ Видеото вече е успешно качено в TikTok! Предотвратено е повторно дублиране.`);
         } else {
-          toast.success(`✅ Видеото е изпратено успешно за публикуване в TikTok (Upload-Post)!`);
+          toast.success(`✅ Видеото е качено директно в TikTok (1080p)!`);
         }
         loadAll();
       } else {
-        toast.error(`❌ Грешка от Upload-Post.com: ${res.error || "Проверете API Key и User в Автопилота"}`);
+        if (String(res.error || "").toLowerCase().includes("cookies")) {
+          setCookiesModalOpen(true);
+        }
+        toast.error(`❌ Грешка при качване в TikTok: ${res.error || "Проверете TikTok Cookies (.txt)"}`);
       }
     } catch (e: any) {
-      toast.error(e?.message || "Грешка при публикуване към Upload-Post.com");
+      toast.error(e?.message || "Грешка при публикуване в TikTok");
     } finally {
       setPublishingJobId(null);
+    }
+  };
+
+  const handleDirectPythonTikTokUpload = async (job: ServerJob) => {
+    try {
+      const st = await getDirectTikTokUploaderStatus();
+      setDirectStatus(st);
+      if (!st.online) {
+        toast.error("Python TikTok Uploader услугата не е активна на сървъра.");
+        return;
+      }
+      if (!st.hasCookies) {
+        setCookiesModalOpen(true);
+        toast.info("Поставете своите TikTok cookies.txt, за да качвате директно в 1080p без Upload-Post.");
+        return;
+      }
+      setPublishingJobId(job.id);
+      toast.message(`🚀 Директно качване на „${job.title}“ в TikTok чрез Python Playwright...`);
+      const res: any = await publishServerJobViaDirectTikTok({
+        data: { jobId: job.id, description: getJobCaption(job), force: Boolean(job.tiktokPublished) },
+      });
+      if (res?.ok) {
+        toast.success("✅ Видеото е качено директно в TikTok (1080p)!");
+        loadAll();
+      } else {
+        if (res?.needsCookies) setCookiesModalOpen(true);
+        toast.error(res?.error || "Неуспешно директно качване в TikTok.");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Грешка при директно качване в TikTok");
+    } finally {
+      setPublishingJobId(null);
+    }
+  };
+
+  const handleSaveCookies = async () => {
+    if (!cookiesInput.trim()) {
+      toast.error("Поставете съдържанието на cookies.txt.");
+      return;
+    }
+    try {
+      setSavingCookies(true);
+      await saveDirectTikTokCookies({ data: { cookiesContent: cookiesInput } });
+      setDirectStatus({ online: true, hasCookies: true });
+      setCookiesModalOpen(false);
+      setCookiesInput("");
+      toast.success("✅ TikTok Cookies са запазени криптирано на сървъра! Вече може да качвате директно.");
+    } catch (e: any) {
+      toast.error(e?.message || "Грешка при запис на cookies.");
+    } finally {
+      setSavingCookies(false);
     }
   };
 
@@ -117,12 +249,33 @@ function DownloadsPage() {
     return formatViralSocialCaption(cleanProposalTitle(job.title || "Ислямска мъдрост"));
   };
 
+  const getJobPinnedComment = (job: ServerJob) => {
+    if (job.pinnedComment && job.pinnedComment.trim().length > 15) {
+      return job.pinnedComment;
+    }
+    return generatePinnedFirstComment({
+      title: job.title || "Ислямска мъдрост",
+      explanation: job.data?.scriptWorkflow?.explanation || job.data?.summaryBg,
+      actionStep: job.data?.scriptWorkflow?.actionStep,
+    });
+  };
+
   const handleCopyTikTokCaption = (title: string, job?: ServerJob) => {
     if (job) {
       copyToClipboardFallback(getJobCaption(job));
       return;
     }
     copyToClipboardFallback(formatViralSocialCaption(cleanProposalTitle(title)));
+  };
+
+  const handleCopyPinnedComment = (title: string, job?: ServerJob) => {
+    const comment = job
+      ? getJobPinnedComment(job)
+      : generatePinnedFirstComment({ title: cleanProposalTitle(title) });
+    copyToClipboardFallback(
+      comment,
+      "Първият закачен коментар е копиран! Закачете го под видеото за повече гледания 📌",
+    );
   };
 
   const handleCleanServerDisk = async () => {
@@ -381,8 +534,9 @@ function DownloadsPage() {
           folder.file(`${folderName}.mp4`, blob);
         }
         
-        const captionText = formatViralSocialCaption(job.title || "Ислямска мъдрост");
+        const captionText = getJobCaption(job);
         folder.file(`${folderName}_tiktok_caption.txt`, captionText);
+        folder.file(`${folderName}_pinned_comment.txt`, getJobPinnedComment(job));
         try {
           const thumbTitle = getThumbTitle(job.title, job.data?.viralTitle || job.payload?.data?.viralTitle);
           let thumbDataUrl = job.thumbnailDataUrl;
@@ -430,15 +584,25 @@ function DownloadsPage() {
       const folderName = sanitizeFilename(job.title || "islamic_video");
       const folder = zip.folder(folderName) || zip;
 
+      const searchPack = generateTikTokSearchTriggerPack({
+        title: job.title || "Ислямска мъдрост",
+        explanation: job.data?.scriptWorkflow?.explanation || job.data?.summaryBg,
+      });
+
       const { downloadUrl } = await getServerRenderJobDownloadUrl({ data: { id: job.id, title: job.title } });
       const res = await fetch(downloadUrl);
       if (res.ok) {
         const blob = await res.blob();
-        folder.file(`${folderName}_video.mp4`, blob);
+        folder.file(searchPack.seoMp4Filename, blob);
       }
 
-      const captionText = formatViralSocialCaption(job.title || "Ислямска мъдрост");
+      const captionText = getJobCaption(job);
       folder.file(`${folderName}_tiktok_caption.txt`, captionText);
+      folder.file(`${folderName}_pinned_comment.txt`, getJobPinnedComment(job));
+      folder.file(
+        `${folderName}_tiktok_search_seo_pack.txt`,
+        `🔍 ЦЕЛЕВА ФРАЗА ЗА СИНЯТА ТЪРСАЧКА (TIKTOK SEARCH BAR):\n${searchPack.blueSearchPhraseBg}\n\n📁 SEO ИМЕ НА MP4 ФАЙЛА:\n${searchPack.seoMp4Filename}\n\n💬 3 ГОТОВИ ОТГОВОРА НА ПЪРВИТЕ КОМЕНТАРИ (ЗА УДВОЯВАНЕ НА ENGAGEMENT VELOCITY):\n1. ${searchPack.commentVelocityRepliesBg[0]}\n2. ${searchPack.commentVelocityRepliesBg[1]}\n3. ${searchPack.commentVelocityRepliesBg[2]}`,
+      );
 
       try {
         const thumbTitle = getThumbTitle(job.title, job.payload?.data?.viralTitle);
@@ -576,6 +740,8 @@ function DownloadsPage() {
         </div>
       </div>
 
+      <VpsHealthAndApprovalBar />
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
           <div className="flex items-center gap-2 text-primary font-medium text-sm mb-1">
@@ -669,9 +835,41 @@ function DownloadsPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Server background jobs */}
-          {serverJobs.map((job) => {
+        <>
+          {serverJobs.some((j) => j.status === "rendering" || j.status === "queued") && (() => {
+            const activeJob = serverJobs.find((j) => j.status === "rendering");
+            const queuedCount = serverJobs.filter((j) => j.status === "queued").length;
+            return (
+              <div className="mb-5 rounded-2xl border border-blue-500/35 bg-blue-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-blue-300 font-semibold">
+                  <Loader2 className="size-4 animate-spin text-blue-400 shrink-0" />
+                  <span>
+                    {activeJob
+                      ? `🎬 В момента се рендира: „${activeJob.title}“ (${activeJob.progressPercent ?? 10}%)`
+                      : "⏳ Подготовка на следващото видео от опашката..."}
+                  </span>
+                </div>
+                {queuedCount > 0 && (
+                  <span className="text-amber-300 font-medium shrink-0">
+                    ⏳ Още {queuedCount} {queuedCount === 1 ? "видео чака" : "видеа чакат"} в опашката
+                  </span>
+                )}
+              </div>
+            );
+          })()}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Server background jobs (active rendering floated first so iPhone users see live progress immediately) */}
+          {[...serverJobs]
+            .sort((a, b) => {
+              const rank = (s: string) => (s === "rendering" ? 0 : s === "queued" ? 1 : 2);
+              const rDiff = rank(a.status) - rank(b.status);
+              if (rDiff !== 0) return rDiff;
+              if (a.status === "queued" && b.status === "queued") {
+                return (a.queuePosition ?? 999) - (b.queuePosition ?? 999);
+              }
+              return 0;
+            })
+            .map((job) => {
             return (
               <div
                 key={job.id}
@@ -729,13 +927,42 @@ function DownloadsPage() {
 
                 {job.status === "completed" && (
                   <div className="my-2 rounded-xl overflow-hidden bg-black/60 aspect-[9/16] max-h-96 w-full max-w-[240px] mx-auto flex items-center justify-center border border-border/40 relative">
-                    <video 
-                      src={`/api/download/${job.id}?inline=1`} 
-                      controls 
+                    <video
+                      src={`/api/download/${job.id}?inline=1`}
+                      controls
                       preload="metadata"
                       playsInline
-                      className="w-full h-full object-contain" 
+                      onError={(ev) => {
+                        const v = ev.currentTarget;
+                        if (!v.dataset.retried) {
+                          v.dataset.retried = "1";
+                          v.src = `/api/download/${job.id}?inline=1&r=${Date.now()}`;
+                          v.load();
+                        }
+                      }}
+                      className="w-full h-full object-contain"
                     />
+                  </div>
+                )}
+
+                {job.status === "completed" && (job as any).qaReport && (
+                  <div className={`my-1.5 rounded-xl border px-3 py-1.5 text-[11px] flex items-center justify-between gap-2 font-medium ${(job as any).qaReport.passed ? "border-emerald-500/35 bg-emerald-950/25 text-emerald-300" : "border-amber-500/45 bg-amber-950/30 text-amber-200"}`}>
+                    <span>{(job as any).qaReport.passed ? `🛡️ Post-Render QA: ${(job as any).qaReport.score}% (${(job as any).qaReport.resolution})` : `⚠️ QA: ${((job as any).qaReport.issues || []).join("; ")}`}</span>
+                  </div>
+                )}
+
+                {job.status === "completed" && (job as any).awaitingApproval && !job.tiktokPublished && !job.tiktokPublishError && (
+                  <div className="my-2 rounded-xl border border-amber-500/45 bg-amber-950/25 p-3 text-xs text-amber-200 flex items-center justify-between gap-2">
+                    <span className="font-semibold">🔒 Готово и проверено — чака Вашето одобрение за TikTok</span>
+                    <button
+                      type="button"
+                      onClick={() => handlePublishToTikTok(job, false)}
+                      disabled={publishingJobId === job.id}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs shrink-0 cursor-pointer"
+                    >
+                      {publishingJobId === job.id ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+                      <span>🚀 Одобри и качи</span>
+                    </button>
                   </div>
                 )}
 
@@ -780,6 +1007,34 @@ function DownloadsPage() {
                   </div>
                 )}
 
+                {job.status === "completed" && !job.tiktokPublished && job.scheduledPublishDate && job.scheduledPublishTime && (
+                  <div className="my-1.5 rounded-xl border border-amber-500/45 bg-amber-950/30 px-3 py-2 text-xs text-amber-200 flex items-center justify-between gap-2 font-medium">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CalendarClock className="size-4 text-amber-400 shrink-0" />
+                      <span className="truncate">
+                        Автопилот: <strong>{job.scheduledPublishDate}</strong> в <strong>{job.scheduledPublishTime} ч.</strong> (БГ)
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openScheduleModal(job)}
+                        className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 cursor-pointer"
+                      >
+                        Промени
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCancelSchedule(job)}
+                        title="Отмени планираното качване"
+                        className="inline-flex items-center justify-center rounded-lg border border-red-400/30 bg-red-500/10 p-1 text-red-300 hover:bg-red-500/20 cursor-pointer"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
                   {job.status === "completed" ? (
                     <>
@@ -805,6 +1060,14 @@ function DownloadsPage() {
                             : "📱 Запази за TikTok (iPhone)"}
                       </button>
                       <button
+                        type="button"
+                        onClick={() => setEditingJob(job)}
+                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs font-semibold text-foreground hover:bg-muted transition cursor-pointer shrink-0"
+                        title="Редактирай заглавието, палитрата или текста и рендирай пак"
+                      >
+                        ✏️ Редактирай
+                      </button>
+                      <button
                         onClick={() => handleDownloadServerJob(job)}
                         disabled={downloadingServerId === job.id}
                         className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2.5 text-sm font-medium text-primary hover:bg-primary/20 transition cursor-pointer shrink-0"
@@ -813,6 +1076,20 @@ function DownloadsPage() {
                         {downloadingServerId === job.id ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
                         {downloadingServerId === job.id ? "Зареждане..." : "MP4"}
                       </button>
+                      {!job.tiktokPublished && (
+                        <button
+                          onClick={() => openScheduleModal(job)}
+                          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-semibold transition cursor-pointer shrink-0 ${
+                            job.scheduledPublishDate
+                              ? "border-amber-400/60 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30"
+                              : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                          }`}
+                          title="Планирай дата и час за автоматично качване от Автопилота"
+                        >
+                          <CalendarClock className="size-4" />
+                          <span>{job.scheduledPublishTime ? job.scheduledPublishTime : "Планирай"}</span>
+                        </button>
+                      )}
                       <button
                         onClick={() => handleRetryServerJob(job.id)}
                         title="Рендирай отново"
@@ -846,8 +1123,37 @@ function DownloadsPage() {
                             <span>
                               {job.tiktokPublished
                                 ? "Вече е в TikTok (Повторно)"
-                                : "Публикувай в TikTok (Upload-Post)"}
+                                : "Публикувай в TikTok (1080p Директно)"}
                             </span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => setCookiesModalOpen(true)}
+                            className="cursor-pointer text-amber-300"
+                          >
+                            <KeyRound className="size-4 mr-2 text-amber-400" />
+                            <span>Настрой TikTok Cookies (.txt)</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={(e) => {
+                              e.preventDefault();
+                              const seoHeadline = job.seoTitle || generateTikTokSEOTitle(job.title || "Ислямска мъдрост");
+                              copyToClipboardFallback(seoHeadline, "TikTok SEO Заглавието е копирано!");
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <Copy className="size-4 mr-2 text-amber-300" />
+                            <span>Копирай Заглавие (SEO)</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={(e) => {
+                              e.preventDefault();
+                              const descOnly = extractTikTokDescriptionBody(getJobCaption(job), job.title);
+                              copyToClipboardFallback(descOnly, "TikTok SEO Описанието е копирано!");
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <Copy className="size-4 mr-2 text-sky-400" />
+                            <span>Копирай Описание (SEO)</span>
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onSelect={(e) => {
@@ -857,7 +1163,17 @@ function DownloadsPage() {
                             className="cursor-pointer"
                           >
                             <Copy className="size-4 mr-2 text-teal-400" />
-                            <span>TikTok Текст</span>
+                            <span>Целият TikTok SEO Текст</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={(e) => {
+                              e.preventDefault();
+                              handleCopyPinnedComment(job.title, job);
+                            }}
+                            className="cursor-pointer"
+                          >
+                            <Copy className="size-4 mr-2 text-emerald-400" />
+                            <span>Първи Закачен Коментар</span>
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="cursor-pointer font-medium"
@@ -893,21 +1209,34 @@ function DownloadsPage() {
                       <div className="flex items-center justify-between text-xs font-semibold text-blue-400">
                         <span className="flex items-center gap-1.5">
                           <Loader2 className="size-3.5 animate-spin text-blue-400" />
-                          {job.status === "rendering" ? "🎬 Сървърен фонов рендер..." : "⏳ В опашка за последователно рендиране..."}
+                          {job.status === "rendering"
+                            ? "🎬 Сървърен фонов рендер..."
+                            : `⏳ В опашка${job.queuePosition ? ` (#${job.queuePosition})` : ""}...`}
                         </span>
-                        <span className="font-mono">{job.status === "rendering" ? "65% • Live" : "Опашка"}</span>
+                        <span className="font-mono">
+                          {job.status === "rendering"
+                            ? `${job.progressPercent ?? 10}% • Live`
+                            : job.queuePosition
+                              ? `#${job.queuePosition} в реда`
+                              : "Опашка"}
+                        </span>
                       </div>
                       <div className="w-full bg-blue-500/10 rounded-full h-2 overflow-hidden border border-blue-500/20">
                         <div
-                          className={`h-full bg-gradient-to-r from-blue-500 via-teal-400 to-amber-400 rounded-full transition-all duration-1000 ${
-                            job.status === "rendering" ? "w-2/3 animate-pulse" : "w-1/4 opacity-60"
+                          style={
+                            job.status === "rendering"
+                              ? { width: `${Math.max(8, Math.min(99, job.progressPercent ?? 12))}%` }
+                              : { width: "20%" }
+                          }
+                          className={`h-full bg-gradient-to-r from-blue-500 via-teal-400 to-amber-400 rounded-full transition-all duration-700 ${
+                            job.status === "rendering" ? "animate-pulse" : "opacity-60"
                           }`}
                         />
                       </div>
                       <p className="text-[11px] text-muted-foreground text-center">
                         {job.status === "rendering"
-                          ? "✨ 100% автономно на Clouding.io — можете спокойно да затворите браузъра и да се върнете по-късно!"
-                          : "⏳ Ще стартира автоматично веднага щом предходното видео завърши (за да не се претовари диска)."}
+                          ? "✨ Рендира се автономно на сървъра — можете спокойно да затворите браузъра!"
+                          : "⏳ Ще стартира автоматично веднага щом текущото видео завърши."}
                       </p>
                     </div>
                   ) : (
@@ -1044,8 +1373,138 @@ function DownloadsPage() {
               </div>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
+
+      {editingJob && (
+        <QuickEditRerenderModal
+          job={editingJob}
+          onClose={() => setEditingJob(null)}
+          onSubmit={async (payload) => {
+            await updateAndRerenderServerJob({ data: payload });
+            await loadAll();
+          }}
+        />
+      )}
+
+      <Dialog open={Boolean(schedulingJob)} onOpenChange={(open) => !open && setSchedulingJob(null)}>
+        <DialogContent className="sm:max-w-md bg-card border-border">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <CalendarClock className="size-5 text-emerald-400" />
+              <span>Планирай качване от Автопилота</span>
+            </DialogTitle>
+          </DialogHeader>
+          {schedulingJob && (
+            <div className="space-y-4 pt-1">
+              <div className="rounded-xl border border-border/70 bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
+                Видео: <span className="font-semibold text-foreground">{schedulingJob.title}</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">Дата (БГ време)</label>
+                  <input
+                    type="date"
+                    value={scheduleDate}
+                    onChange={(e) => setScheduleDate(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">Час (Europe/Sofia)</label>
+                  <input
+                    type="time"
+                    value={scheduleTime}
+                    onChange={(e) => setScheduleTime(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-muted-foreground">Пикови часове за TikTok в България:</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {["13:00", "17:30", "19:15", "20:15", "21:30"].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setScheduleTime(preset)}
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                        scheduleTime === preset
+                          ? "border-emerald-400 bg-emerald-500/20 text-emerald-300"
+                          : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {preset} ч.
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSchedulingJob(null)}
+                  disabled={savingSchedule}
+                >
+                  Отказ
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleSaveSchedule}
+                  disabled={savingSchedule}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+                >
+                  {savingSchedule ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <CalendarClock className="size-4 mr-1.5" />}
+                  Запази в Автопилота
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={cookiesModalOpen} onOpenChange={setCookiesModalOpen}>
+        <DialogContent className="sm:max-w-lg bg-card border-border">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <KeyRound className="size-5 text-amber-400" />
+              <span>TikTok Cookies (Директен Python 1080p Uploader)</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 pt-1">
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Експортирайте активните си TikTok cookies (чрез разширението <strong>Get cookies.txt LOCALLY</strong> от tiktok.com)
+              и поставете текста по-долу. Използва се локалната FastAPI услуга (<code className="text-emerald-400">/api/upload-tiktok</code>)
+              с <strong>wkaisertexas/tiktok-uploader</strong> за директно 1080p качване без Upload-Post компресия.
+            </p>
+            <textarea
+              rows={7}
+              value={cookiesInput}
+              onChange={(e) => setCookiesInput(e.target.value)}
+              placeholder="# Netscape HTTP Cookie File&#10;.tiktok.com	TRUE	/	TRUE	..."
+              className="w-full rounded-xl border border-border bg-background p-3 font-mono text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setCookiesModalOpen(false)} disabled={savingCookies}>
+                Затвори
+              </Button>
+              <Button
+                type="button"
+                onClick={handleSaveCookies}
+                disabled={savingCookies}
+                className="bg-amber-500 hover:bg-amber-400 text-black font-semibold"
+              >
+                {savingCookies ? <Loader2 className="size-4 mr-1.5 animate-spin" /> : <KeyRound className="size-4 mr-1.5" />}
+                Запази TikTok Cookies
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

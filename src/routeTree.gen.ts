@@ -13,7 +13,9 @@ import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as InternalRenderRouteImport } from './routes/internal/render'
 import { Route as AppStudioRouteImport } from './routes/_app/studio'
+import { Route as AppMeshyRouteImport } from './routes/_app/meshy'
 import { Route as AppHistoryRouteImport } from './routes/_app/history'
+import { Route as AppHiggsfieldRouteImport } from './routes/_app/higgsfield'
 import { Route as AppDownloadsRouteImport } from './routes/_app/downloads'
 import { Route as AppCreateRouteImport } from './routes/_app/create'
 import { Route as AppAssistantRouteImport } from './routes/_app/assistant'
@@ -37,9 +39,19 @@ const AppStudioRoute = AppStudioRouteImport.update({
   path: '/studio',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppMeshyRoute = AppMeshyRouteImport.update({
+  id: '/meshy',
+  path: '/meshy',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppHistoryRoute = AppHistoryRouteImport.update({
   id: '/history',
   path: '/history',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppHiggsfieldRoute = AppHiggsfieldRouteImport.update({
+  id: '/higgsfield',
+  path: '/higgsfield',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppDownloadsRoute = AppDownloadsRouteImport.update({
@@ -63,7 +75,9 @@ export interface FileRoutesByFullPath {
   '/assistant': typeof AppAssistantRoute
   '/create': typeof AppCreateRoute
   '/downloads': typeof AppDownloadsRoute
+  '/higgsfield': typeof AppHiggsfieldRoute
   '/history': typeof AppHistoryRoute
+  '/meshy': typeof AppMeshyRoute
   '/studio': typeof AppStudioRoute
   '/internal/render': typeof InternalRenderRoute
 }
@@ -72,7 +86,9 @@ export interface FileRoutesByTo {
   '/assistant': typeof AppAssistantRoute
   '/create': typeof AppCreateRoute
   '/downloads': typeof AppDownloadsRoute
+  '/higgsfield': typeof AppHiggsfieldRoute
   '/history': typeof AppHistoryRoute
+  '/meshy': typeof AppMeshyRoute
   '/studio': typeof AppStudioRoute
   '/internal/render': typeof InternalRenderRoute
 }
@@ -83,7 +99,9 @@ export interface FileRoutesById {
   '/_app/assistant': typeof AppAssistantRoute
   '/_app/create': typeof AppCreateRoute
   '/_app/downloads': typeof AppDownloadsRoute
+  '/_app/higgsfield': typeof AppHiggsfieldRoute
   '/_app/history': typeof AppHistoryRoute
+  '/_app/meshy': typeof AppMeshyRoute
   '/_app/studio': typeof AppStudioRoute
   '/internal/render': typeof InternalRenderRoute
 }
@@ -94,7 +112,9 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/create'
     | '/downloads'
+    | '/higgsfield'
     | '/history'
+    | '/meshy'
     | '/studio'
     | '/internal/render'
   fileRoutesByTo: FileRoutesByTo
@@ -103,7 +123,9 @@ export interface FileRouteTypes {
     | '/assistant'
     | '/create'
     | '/downloads'
+    | '/higgsfield'
     | '/history'
+    | '/meshy'
     | '/studio'
     | '/internal/render'
   id:
@@ -113,7 +135,9 @@ export interface FileRouteTypes {
     | '/_app/assistant'
     | '/_app/create'
     | '/_app/downloads'
+    | '/_app/higgsfield'
     | '/_app/history'
+    | '/_app/meshy'
     | '/_app/studio'
     | '/internal/render'
   fileRoutesById: FileRoutesById
@@ -154,11 +178,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStudioRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/meshy': {
+      id: '/_app/meshy'
+      path: '/meshy'
+      fullPath: '/meshy'
+      preLoaderRoute: typeof AppMeshyRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/history': {
       id: '/_app/history'
       path: '/history'
       fullPath: '/history'
       preLoaderRoute: typeof AppHistoryRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/higgsfield': {
+      id: '/_app/higgsfield'
+      path: '/higgsfield'
+      fullPath: '/higgsfield'
+      preLoaderRoute: typeof AppHiggsfieldRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/downloads': {
@@ -189,7 +227,9 @@ interface AppRouteRouteChildren {
   AppAssistantRoute: typeof AppAssistantRoute
   AppCreateRoute: typeof AppCreateRoute
   AppDownloadsRoute: typeof AppDownloadsRoute
+  AppHiggsfieldRoute: typeof AppHiggsfieldRoute
   AppHistoryRoute: typeof AppHistoryRoute
+  AppMeshyRoute: typeof AppMeshyRoute
   AppStudioRoute: typeof AppStudioRoute
 }
 
@@ -197,7 +237,9 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppAssistantRoute: AppAssistantRoute,
   AppCreateRoute: AppCreateRoute,
   AppDownloadsRoute: AppDownloadsRoute,
+  AppHiggsfieldRoute: AppHiggsfieldRoute,
   AppHistoryRoute: AppHistoryRoute,
+  AppMeshyRoute: AppMeshyRoute,
   AppStudioRoute: AppStudioRoute,
 }
 

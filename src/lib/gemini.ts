@@ -78,17 +78,20 @@ export async function geminiChat(
     });
   };
 
-  // Prioritize modern Gemini 3.8/3.5 models with standard fallbacks
+  // Variant 3: Use Gemini 4 Neon for high-accuracy tafsir, translations, scripts & theological audits,
+  // with Gemini 4 Hydrogen and Gemini 3.8 Flash as fast, reliable fallbacks.
   const validModels = [
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
     "gemini-3.8-flash",
     "gemini-flash-latest",
     "gemini-3.5-flash",
-    "gemini-3.1-pro-preview",
-    "gemini-pro-latest",
-    "gemini-3.5-flash-lite",
   ];
-  const targetModel = model || "gemini-3.8-flash";
-  const uniqueModels = Array.from(new Set([targetModel, ...validModels]));
+  const normalizedTarget =
+    !model || model === "gemini-3.1-pro" || model === "gemini-3.1-pro-preview"
+      ? "gemini-4-neon"
+      : model;
+  const uniqueModels = Array.from(new Set([normalizedTarget, ...validModels]));
   let lastErrorMsg = "";
 
   // Pass 1: Try each API key and each model immediately
@@ -103,13 +106,19 @@ export async function geminiChat(
       if (res) {
         const txt = await res.text().catch(() => "");
         lastErrorMsg = `[${currentModel} статус ${res.status}] ${txt.slice(0, 150)}`;
+        // Fail fast on HTTP 402 (depleted prepayment credits) — trying other models on the same key will also return 402
+        if (res.status === 402) {
+          throw new Error(
+            `Изчерпани са кредитите за Gemini API в Google AI Studio (статус 402). Заредете кредити на https://ai.studio/projects или сменете GEMINI_API_KEY. (${lastErrorMsg})`,
+          );
+        }
       }
     }
   }
 
-  // Pass 2: Wait 2 seconds and retry gemini-3.1-pro
+  // Pass 2: Wait 2 seconds and retry gemini-4-hydrogen
   await new Promise((r) => setTimeout(r, 2000));
-  const retryRes = await fetchWithModel("gemini-3.1-pro", apiKeys[apiKeys.length - 1]).catch(() => null);
+  const retryRes = await fetchWithModel("gemini-4-hydrogen", apiKeys[apiKeys.length - 1]).catch(() => null);
   if (retryRes && retryRes.ok) {
     const json = await retryRes.json();
     const content = (json.candidates?.[0]?.content?.parts?.[0]?.text ?? "").trim();
@@ -150,9 +159,9 @@ export async function geminiImageAnalysis(
   let lastErrorMsg = "";
   const visionModels = [
     "gemini-3.8-flash",
+    "gemini-4-hydrogen",
     "gemini-flash-latest",
     "gemini-3.5-flash",
-    "gemini-3.1-pro-preview",
   ];
 
   for (const apiKey of apiKeys) {
@@ -166,7 +175,13 @@ export async function geminiImageAnalysis(
         });
 
         if (!res.ok) {
-          lastErrorMsg = `${vModel}: ${res.status} ${res.statusText} - ${await res.text()}`;
+          const errTxt = await res.text().catch(() => "");
+          lastErrorMsg = `${vModel}: ${res.status} ${res.statusText} - ${errTxt.slice(0, 150)}`;
+          if (res.status === 402) {
+            throw new Error(
+              `Изчерпани са кредитите за Gemini API в Google AI Studio (статус 402). Заредете кредити на https://ai.studio/projects. (${lastErrorMsg})`,
+            );
+          }
           continue;
         }
         const json = await res.json();
@@ -181,54 +196,66 @@ export async function geminiImageAnalysis(
 }
 
 /**
- * Generate an image using Google Imagen 3 via the Gemini API.
- * Used by: background image generation (replaces openai/gpt-image-2 via Lovable).
+ * Generate a vertical 9:16 Halal 3D cinematic image using Gemini 3.1 Flash Image (Nano Banana 2).
  */
 export async function geminiGenerateImage(
   prompt: string,
+  options?: { rawPrompt?: boolean; aspectRatio?: "9:16" | "16:9" | "1:1" },
 ): Promise<{ base64: string; mimeType: string }> {
   const apiKeys = getApiKeys();
   if (!apiKeys.length) throw new Error("GEMINI_API_KEY не е конфигуриран в .env");
 
-  let lastError = "";
-  for (const apiKey of apiKeys) {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                {
-                  text: `Generate a photorealistic, stunning vertical (9:16 aspect ratio) cinematic background image for an Islamic short video. Topic/Mood: ${prompt}. No text, no words, no people's faces. Pure atmospheric cinematic visuals.`,
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-          },
-        }),
-      },
-    ).catch(() => null);
+  const finalPrompt = options?.rawPrompt
+    ? prompt
+    : `Generate a photorealistic 3D Blender cinematic vertical (9:16 aspect ratio) atmospheric scene for an Islamic short video. Topic/Mood: ${prompt}. STRICTLY NO PEOPLE, NO HUMAN FIGURES, NO FACES, NO HANDS, NO ANIMALS, NO TEXT OR LETTERS. Pure atmospheric 3D cinematic visuals.`;
 
-    if (res && res.ok) {
-      const json = await res.json();
-      const parts = json.candidates?.[0]?.content?.parts ?? [];
-      for (const p of parts) {
-        if (p.inlineData?.data) {
-          return {
-            base64: p.inlineData.data,
-            mimeType: p.inlineData.mimeType || "image/png",
-          };
+  const imageModels = ["gemini-3.1-flash-image", "gemini-3.1-flash-image-preview"];
+  let lastError = "";
+
+  for (const apiKey of apiKeys) {
+    for (const imgModel of imageModels) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${imgModel}:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [{ text: finalPrompt }],
+              },
+            ],
+            generationConfig: {
+              responseModalities: ["IMAGE"],
+              imageConfig: {
+                aspectRatio: options?.aspectRatio || "9:16",
+              },
+            },
+          }),
+        },
+      ).catch(() => null);
+
+      if (res && res.ok) {
+        const json = await res.json();
+        const parts = json.candidates?.[0]?.content?.parts ?? [];
+        for (const p of parts) {
+          if (p.inlineData?.data) {
+            return {
+              base64: p.inlineData.data,
+              mimeType: p.inlineData.mimeType || "image/jpeg",
+            };
+          }
         }
       }
-    }
-    if (res) {
-      const errTxt = await res.text().catch(() => "");
-      lastError = `[статус ${res.status}] ${errTxt.slice(0, 150)}`;
+      if (res) {
+        const errTxt = await res.text().catch(() => "");
+        lastError = `[${imgModel} статус ${res.status}] ${errTxt.slice(0, 150)}`;
+        if (res.status === 402) {
+          throw new Error(
+            `Изчерпани са кредитите за Gemini API в Google AI Studio (статус 402). (${lastError})`,
+          );
+        }
+      }
     }
   }
 

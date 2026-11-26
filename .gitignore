@@ -42,4 +42,7 @@ car-video-studio/
 cloudflared.exe
 scratch*
 scratch/
+__pycache__/
+*.pyc
+
 
