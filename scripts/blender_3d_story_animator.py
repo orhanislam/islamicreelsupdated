@@ -109,19 +109,19 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     scene.cycles.device = "CPU"
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.08
+    scene.cycles.adaptive_threshold = 0.10
     scene.cycles.use_denoising = True
     try:
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
     except Exception:
         pass
-    scene.cycles.max_bounces = 3
+    scene.cycles.max_bounces = 2
     scene.cycles.diffuse_bounces = 1
-    scene.cycles.glossy_bounces = 2
-    scene.cycles.transmission_bounces = 2
+    scene.cycles.glossy_bounces = 1
+    scene.cycles.transmission_bounces = 1
     scene.cycles.volume_bounces = 0
-    scene.cycles.transparent_max_bounces = 3
+    scene.cycles.transparent_max_bounces = 2
     scene.cycles.caustics_reflective = False
     scene.cycles.caustics_refractive = False
     scene.render.use_persistent_data = True

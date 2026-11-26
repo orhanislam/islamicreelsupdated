@@ -433,8 +433,10 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     };
 
     // 3. Map every storyboard beat to its exact 3D animated Cycles story scene (non-repeating!)
+    //    Cap distinct rendered 3D story clips per video so 1-vCPU VPS always finishes cleanly in ~3–5 min.
+    const maxUniqueScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 5));
     let prevStory: Blender3DStorySceneId | undefined;
-    const storyScenesPayload = (params.plan.scenes || []).map((sc, idx) => {
+    const allBeatChoices = (params.plan.scenes || []).map((sc, idx) => {
       const picked = pickBlender3DStorySceneForText(
         `${sc.spokenText || ""} ${sc.actionSummaryBg || ""}`,
         params.titleText || "",
@@ -448,6 +450,24 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       };
     });
 
+    const uniqueStoryScenes: Array<{ index: number; storyScene: Blender3DStorySceneId }> = [];
+    const sceneToRenderedIndex = new Map<number, number>();
+    const storyTypeToIndex = new Map<Blender3DStorySceneId, number>();
+
+    for (const beat of allBeatChoices) {
+      const existingIdx = storyTypeToIndex.get(beat.storyScene);
+      if (existingIdx !== undefined) {
+        sceneToRenderedIndex.set(beat.index, existingIdx);
+      } else if (uniqueStoryScenes.length < maxUniqueScenes) {
+        uniqueStoryScenes.push(beat);
+        storyTypeToIndex.set(beat.storyScene, beat.index);
+        sceneToRenderedIndex.set(beat.index, beat.index);
+      } else {
+        const reuseTarget = uniqueStoryScenes[beat.index % uniqueStoryScenes.length];
+        sceneToRenderedIndex.set(beat.index, reuseTarget.index);
+      }
+    }
+
     const manifestIn = {
       outputDir: storyOutDir,
       paletteId,
@@ -457,17 +477,17 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         hdriId: polyhavenPack.hdriId,
         textures: polyhavenPack.textures,
       },
-      scenes: storyScenesPayload,
-      resX: Number(process.env.BLENDER_STORY_WIDTH || 540),
-      resY: Number(process.env.BLENDER_STORY_HEIGHT || 960),
-      samples: Number(process.env.BLENDER_STORY_SAMPLES || 6),
-      framesPerScene: Number(process.env.BLENDER_STORY_FRAMES || 14),
+      scenes: uniqueStoryScenes,
+      resX: Number(process.env.BLENDER_STORY_WIDTH || 432),
+      resY: Number(process.env.BLENDER_STORY_HEIGHT || 768),
+      samples: Number(process.env.BLENDER_STORY_SAMPLES || 4),
+      framesPerScene: Number(process.env.BLENDER_STORY_FRAMES || 6),
     };
     const manifestPath = path.join(storyOutDir, "story_manifest_in.json");
     await fs.writeFile(manifestPath, JSON.stringify(manifestIn, null, 2), "utf-8");
 
     console.log(
-      `[meshy-blender-3d] Animating ${storyScenesPayload.length} true 3D Cycles story scenes (${manifestIn.framesPerScene} keyframes/scene, ${Object.keys(combined3DModels).length} 3D GLTF/GLB models, ${Object.keys(polyhavenPack.textures || {}).length} Poly Haven 2K PBR sets, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
+      `[meshy-blender-3d] Animating ${uniqueStoryScenes.length} unique 3D Cycles story scenes for ${allBeatChoices.length} beats (${manifestIn.framesPerScene} keyframes/scene @ ${manifestIn.resX}x${manifestIn.resY} ${manifestIn.samples}spp, ${Object.keys(combined3DModels).length} 3D GLTF/GLB models, ${Object.keys(polyhavenPack.textures || {}).length} Poly Haven 2K PBR sets, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
     );
 
     const timeoutMs = params.timeoutMs ?? 15 * 60 * 1000;
@@ -536,17 +556,25 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     });
 
     const outMeta = JSON.parse(await fs.readFile(path.join(storyOutDir, "story_manifest_out.json"), "utf-8"));
-    const animatedStoryScenes: Record<number, { storyScene: Blender3DStorySceneId; frameFiles: string[] }> = {};
+    const renderedByIdx = new Map<number, { storyScene: Blender3DStorySceneId; frameFiles: string[] }>();
     for (const sc of outMeta.scenes || []) {
       const entries = (await fs.readdir(sc.framesDir))
         .filter((f) => f.toLowerCase().endsWith(".png"))
         .sort()
         .map((f) => path.join(sc.framesDir, f));
       if (entries.length > 0) {
-        animatedStoryScenes[Number(sc.index)] = {
+        renderedByIdx.set(Number(sc.index), {
           storyScene: sc.storyScene,
           frameFiles: entries,
-        };
+        });
+      }
+    }
+    const animatedStoryScenes: Record<number, { storyScene: Blender3DStorySceneId; frameFiles: string[] }> = {};
+    for (const beat of allBeatChoices) {
+      const srcIdx = sceneToRenderedIndex.get(beat.index) ?? beat.index;
+      const clip = renderedByIdx.get(srcIdx) || renderedByIdx.values().next().value;
+      if (clip) {
+        animatedStoryScenes[beat.index] = clip;
       }
     }
 
