@@ -4249,7 +4249,9 @@ export function renderMotionFrame(
   const sceneAlpha = Math.min(fadeIn, fadeOut);
 
   // =========================================================================
-  // TRUE ANIMATED MESHY + BLENDER 4.2 CYCLES 3D STORY PATH (Multi-Frame 3D!)
+  // TRUE ANIMATED POLY HAVEN + BLENDER 4.2 CYCLES 3D STORY PATH (Multi-Frame 3D!)
+  // Every single sentence gets BOTH the smooth 24fps optical-flow 3D Cycles world
+  // AND its own dedicated 30fps sentence-specific foreground visual action + 3D headline!
   // =========================================================================
   if (options?.blenderAssets && options.blenderAssets.animatedStoryFramePaths.size > 0) {
     const drewAnimated = drawAnimatedBlender3DStoryLayer(
@@ -4264,6 +4266,17 @@ export function renderMotionFrame(
       voiceEnergy,
     );
     if (drewAnimated) {
+      drawBlenderGrounded2DSilhouette(
+        ctx,
+        active,
+        sceneProg,
+        localT,
+        palette,
+        sceneAlpha,
+        options.titleText || options.text3d?.titleLines?.join(" "),
+        voiceEnergy,
+        "tanzil_vector",
+      );
       drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha);
       drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
         ...options,

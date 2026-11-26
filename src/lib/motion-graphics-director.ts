@@ -384,7 +384,8 @@ export function buildExactTimedMotionSegments(
     });
   }
 
-  // 2. Merge very short adjacent clauses (< 2.6s) into crisp 2.6s–5.2s action beats (max 14 scenes)
+  // 2. Keep EVERY natural sentence as its own animated visual beat!
+  //    Only merge ultra-short fragments (< 1.8s) and allow up to 22 per-sentence beats.
   const merged = clauses.map((c) => ({
     text: c.words.join(" ").trim(),
     startSec: c.startSec,
@@ -401,8 +402,8 @@ export function buildExactTimedMotionSegments(
         shortestIdx = i;
       }
     }
-    // Stop merging once every action beat is >= 2.6s and total count <= 14
-    if (shortestDur >= 2.6 && merged.length <= 14) break;
+    // Preserve every sentence >= 1.8s as its own bespoke animation beat (up to 22 sentences/video)
+    if (shortestDur >= 1.8 && merged.length <= 22) break;
     if (shortestIdx === -1) break;
 
     if (shortestIdx === 0) {
@@ -459,10 +460,10 @@ export function coalesceMotionSegments(
       ? segments.map((s) => ({ text: String(s.text || "").trim(), duration: Math.max(1.5, Number(s.duration) || 5) }))
       : [{ text: "Ислямско напомняне", duration: safeTotal }];
 
-  const targetCount = Math.max(4, Math.min(12, Math.round(safeTotal / 4.8)));
+  const targetCount = Math.max(4, Math.min(20, Math.round(safeTotal / 3.4)));
 
   // If fewer segments than target and duration is long, split long segments cleanly by sentences/words
-  while (cleaned.length < targetCount && cleaned.some((s) => s.duration >= 7.2)) {
+  while (cleaned.length < targetCount && cleaned.some((s) => s.duration >= 5.5)) {
     let longestIdx = 0;
     for (let i = 1; i < cleaned.length; i++) {
       if (cleaned[i].duration > cleaned[longestIdx].duration) longestIdx = i;
