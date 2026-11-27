@@ -170,8 +170,8 @@ def make_pbr_procedural_mat(
     tc = nt.nodes.new("ShaderNodeTexCoord")
     noise = nt.nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = noise_scale
-    noise.inputs["Detail"].default_value = 7.0
-    noise.inputs["Roughness"].default_value = 0.62
+    noise.inputs["Detail"].default_value = 3.0
+    noise.inputs["Roughness"].default_value = 0.58
 
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.25
@@ -628,8 +628,7 @@ def animate_camera_move(cam, start_loc, end_loc, target_start, target_end, frame
     cam.data.lens = lens
     cam.data.sensor_fit = "VERTICAL"
     cam.data.sensor_height = 36.0
-    cam.data.dof.use_dof = True
-    cam.data.dof.aperture_fstop = 5.6
+    cam.data.dof.use_dof = False
 
     target = bpy.data.objects.new("CamTarget", None)
     bpy.context.scene.collection.objects.link(target)
@@ -858,11 +857,9 @@ def build_embedded_3d_actor_card(scene, cam, actor_spec, pal, frame_count):
         ant.links.new(a_mix.outputs["Shader"], a_out.inputs["Surface"])
         ao_disc.data.materials.append(ao_mat)
 
-    # Focus camera Depth-of-Field softly on the 3D actor plane!
+    # Keep crisp focus on the 3D actor plane without noisy 2-sample CPU DoF ray jitter
     try:
-        cam.data.dof.use_dof = True
-        cam.data.dof.focus_object = actor_obj
-        cam.data.dof.aperture_fstop = 4.8
+        cam.data.dof.use_dof = False
     except Exception:
         pass
 

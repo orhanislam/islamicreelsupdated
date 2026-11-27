@@ -466,8 +466,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     const resX = Number(process.env.BLENDER_STORY_WIDTH || 320);
     const resY = Number(process.env.BLENDER_STORY_HEIGHT || 568);
     const samples = Number(process.env.BLENDER_STORY_SAMPLES || 2);
-    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || (embedActorIn3D ? 8 : 12));
-    const maxTotalSec = Number(process.env.BLENDER_STORY_SOFT_BUDGET_SEC || 540);
+    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || (embedActorIn3D ? 6 : 10));
+    const maxTotalSec = Number(process.env.BLENDER_STORY_SOFT_BUDGET_SEC || 780);
 
     let prevStory: Blender3DStorySceneId | undefined;
     const usedStoryCounts = new Map<Blender3DStorySceneId, number>();
@@ -639,7 +639,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         `[meshy-blender-3d] Animating ${scenesToRender.length} 3D Cycles scenes (${embeddedCount} with REAL embedded 2D-in-3D raytraced actors, ${renderedByIdx.size} cached worlds; ${framesPerScene} keyframes/scene @ ${resX}x${resY} ${samples}spp -> FFmpeg optical-flow 24fps, softBudget=${maxTotalSec}s, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
       );
 
-      const timeoutMs = params.timeoutMs ?? 15 * 60 * 1000;
+      const timeoutMs = params.timeoutMs ?? 18 * 60 * 1000;
       await new Promise<void>((resolve, reject) => {
         const child = spawn(
           blenderBin,
@@ -729,8 +729,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         if (rawEntries.length >= 4) {
           try {
             const tFlow = Date.now();
-            // Scale input framerate proportionally to keyframe count so ~3.2s-4.0s clip produces ~72-96 fluid 24fps frames!
-            const inFps = Math.max(2.0, Math.min(4.0, rawEntries.length / 3.2)).toFixed(2);
+            // Scale input framerate proportionally to keyframe count so ~2.8s-3.2s clip produces ~64-76 fluid 24fps frames!
+            const inFps = Math.max(1.8, Math.min(4.0, rawEntries.length / 3.0)).toFixed(2);
             await execFileAsync(
               ffmpegBin,
               [

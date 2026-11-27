@@ -43,13 +43,16 @@ def phonetic_fold(s: str) -> str:
     return s
 
 
-def transcribe_words(model, audio_path: str, initial_prompt: str, use_vad: bool):
+def transcribe_words(model, audio_path: str, use_vad: bool):
+    # IMPORTANT: Do NOT pass expected_text as initial_prompt on Whisper "base" —
+    # Whisper treats matching opening text as "already spoken prior context" and skips/delays
+    # the opening words! Transcribing cleanly with condition_on_previous_text=False + our
+    # character-level phonetic aligner locks EVERY word to its true acoustic millisecond (±30ms).
     kwargs = dict(
         language="bg",
         word_timestamps=True,
-        beam_size=2,
-        initial_prompt=initial_prompt[:520] if initial_prompt else None,
-        condition_on_previous_text=True,
+        beam_size=1,
+        condition_on_previous_text=False,
         vad_filter=use_vad,
     )
     if use_vad:
@@ -263,13 +266,13 @@ def main():
         return
 
     model = WhisperModel("base", device="cpu", compute_type="int8", cpu_threads=1)
-    whisper_words, audio_dur = transcribe_words(model, args.audio, expected_text, use_vad=True)
+    whisper_words, audio_dur = transcribe_words(model, args.audio, use_vad=True)
 
     # Safety fallback: if VAD accidentally dropped >45% of spoken chars, retry without VAD!
     exp_char_count = sum(len(phonetic_fold(w)) for w in expected_words)
     wh_char_count = sum(len(w["fold"]) for w in whisper_words)
     if wh_char_count < exp_char_count * 0.55:
-        whisper_words_novad, audio_dur_novad = transcribe_words(model, args.audio, expected_text, use_vad=False)
+        whisper_words_novad, audio_dur_novad = transcribe_words(model, args.audio, use_vad=False)
         if sum(len(w["fold"]) for w in whisper_words_novad) > wh_char_count:
             whisper_words = whisper_words_novad
             if audio_dur_novad > 0:
