@@ -513,6 +513,165 @@ async function main() {
     console.log(
       `✔ 11. 3D scene diversity fix (${new Set(pickedScenes).size}/6 unique worlds, gate=${gateCount}) & new expressive live props verified (motion=${richCheck.motionDeltaSamples})!`,
     );
+
+    // 12. Verify ALL 8 Visual Explainer primitives + Dual-Layer Isolation (`actor_3d_card` vs `explainer_1080p`)!
+    const dualExplainerCode = `
+      const fillP = api.clamp01(p / 0.50);
+      const eraseP = api.clamp01((p - 0.52) / 0.44);
+      api.drawSkyCloudsClearing(eraseP, t, pal.accent);
+      const sk = api.blendPerson3D(330, 0.25, "hunched", "dua", api.easeInOut(api.clamp01((p - 0.25) / 0.4)), { facing: 1 });
+      api.drawRisingDuaRays(sk.rHand.x, sk.rHand.y - 10, eraseP, t, pal.accent);
+      api.drawCauseEffectFlow("ИСКРЕНА ДУА", "ОПРОЩЕНИЕ", p, { y: 665, leftTone: "gold", rightTone: "emerald" });
+      api.drawExplainerStack(740, 1080, 6, fillP, eraseP, "ГРЕХОВЕ", "ОБЛАЦИТЕ", "#FB7185");
+      api.drawConceptBubble(sk.head.x, sk.head.y - 68, eraseP > 0.2 ? "ИСТИГФАР" : "СЪЖАЛЕНИЕ", p, { icon: "dua", tone: "gold", pointerDir: "down" });
+    `;
+    const dualFn = await compileLiveShotCode(dualExplainerCode, { symbolicOnly: false, overlayOn3DBackground: true });
+    assert(dualFn, "Dual-layer visual explainer code must compile cleanly");
+    const dualFullCheck = await verifyCompiledLiveShotDetailed(dualFn!, pal, {
+      overlayOn3DBackground: true,
+      renderLayer: "all",
+      storyScene: "story_parting_sea_storm",
+    });
+    assert(dualFullCheck.ok, `Dual-layer visual explainer failed verifier: ${dualFullCheck.reason}`);
+
+    // Verify `actor_3d_card` draws character on floor (y=900..1136) and skips upper text diagram (y=632..665)
+    const cCard = createCanvas(1080, 1920);
+    const ctxCard = cCard.getContext("2d");
+    dualFn!(ctxCard, 0.72, 2.8, 0.7, pal, { overlayOn3DBackground: true, forBlender3DCard: true, renderLayer: "actor_3d_card" });
+    const dCard = cCard.data();
+    let cardUpperLeftBoxPx = 0;
+    let cardActorFloorPx = 0;
+    for (let y = 632; y < 662; y += 3) {
+      for (let x = 125; x < 245; x += 6) {
+        if (dCard[(y * 1080 + x) * 4 + 3] > 200) cardUpperLeftBoxPx++;
+      }
+    }
+    for (let y = 920; y < 1138; y += 4) {
+      for (let x = 280; x < 390; x += 4) {
+        if (dCard[(y * 1080 + x) * 4 + 3] > 180) cardActorFloorPx++;
+      }
+    }
+    assert.strictEqual(cardUpperLeftBoxPx, 0, "actor_3d_card must NOT render crisp 1080p explainer cards into 320px Cycles!");
+    assert(cardActorFloorPx > 60, `actor_3d_card must render physical actor on floor (got ${cardActorFloorPx} px)`);
+
+    // Verify `explainer_1080p` draws crisp upper cards (y=632..662) and draws ZERO duplicate actor on floor (y=920..1138)
+    const cExp = createCanvas(1080, 1920);
+    const ctxExp = cExp.getContext("2d");
+    dualFn!(ctxExp, 0.72, 2.8, 0.7, pal, { overlayOn3DBackground: true, renderLayer: "explainer_1080p" });
+    const dExp = cExp.data();
+    let expUpperLeftBoxPx = 0;
+    let expActorFloorPx = 0;
+    for (let y = 632; y < 662; y += 3) {
+      for (let x = 125; x < 245; x += 6) {
+        if (dExp[(y * 1080 + x) * 4 + 3] > 200) expUpperLeftBoxPx++;
+      }
+    }
+    for (let y = 920; y < 1138; y += 4) {
+      for (let x = 280; x < 390; x += 4) {
+        if (dExp[(y * 1080 + x) * 4 + 3] > 180) expActorFloorPx++;
+      }
+    }
+    assert(expUpperLeftBoxPx > 60, `explainer_1080p must render crisp 1080p explainer diagrams (got ${expUpperLeftBoxPx} px)`);
+    assert.strictEqual(expActorFloorPx, 0, "explainer_1080p must draw ZERO duplicate actor pixels over Blender 3D!");
+
+    // Also test remaining 5 explainer primitives (comparison, meter, arrow, verdict stamp, transformation split)
+    const allOtherPrimitivesCode = `
+      api.drawComparisonCards("ШИРК", "ТАУХИД", p, { y: 672, leftBad: true, rightGood: true });
+      api.drawVisualMeter(api.CX, 770, 520, p, "ОПРОЩЕНИЕ", { fillColor: "#34D399" });
+      api.drawTransformationSplit("ТЕЖЪК ГРЯХ", "ЧИСТО СЪРЦЕ", p, 865);
+      api.drawFlowArrow(320, 990, 690, 930, p, "ПЪТЯТ", pal.accent);
+      api.drawVerdictStamp(740, 975, "one", p, "ЕДИН БОГ");
+    `;
+    const otherFn = await compileLiveShotCode(allOtherPrimitivesCode, { symbolicOnly: true, overlayOn3DBackground: true });
+    assert(otherFn, "All visual explainer primitives must compile in symbolicOnly mode");
+    const otherCheck = await verifyCompiledLiveShotDetailed(otherFn!, pal, { overlayOn3DBackground: true, renderLayer: "all" });
+    assert(otherCheck.ok, `Visual explainer primitives failed self-test: ${otherCheck.reason}`);
+
+    if (process.env.SAVE_EXPLAINER_TRIPTYCH) {
+      const expPlan: MotionStoryboardPlan = {
+        paletteId: "midnight_sapphire",
+        palette: pal,
+        totalDurationSec: 12,
+        scenes: [
+          {
+            index: 0,
+            startSec: 0,
+            endSec: 4,
+            durationSec: 4,
+            template: "cinematic_ai_scene",
+            headlineTop: "АКО ГРЕХОВЕТЕ ДОСТИГНАТ",
+            headlineAccent: "ОБЛАЦИТЕ НА НЕБЕТО",
+            subLabel: "ИСТИГФАР",
+            blenderStoryScene: "story_parting_sea_storm",
+            liveCode: dualExplainerCode,
+            liveCodeVerified: true,
+            spokenText: "Ако твоите грехове достигнат облаците на небето и Ме помолиш за прошка.",
+          },
+          {
+            index: 1,
+            startSec: 4,
+            endSec: 8,
+            durationSec: 4,
+            template: "cinematic_ai_scene",
+            headlineTop: "БЕЗ ДА СЪДРУЖАВАШ",
+            headlineAccent: "ЧИСТИЯТ ТАУХИД",
+            subLabel: "ЕДИНОБОЖИЕ",
+            blenderStoryScene: "story_mosque_dawn",
+            liveCode: `
+              api.drawComparisonCards("ШИРК", "ТАУХИД", p, { y: 672, leftBad: true, rightGood: true });
+              const sk = api.blendPerson3D(410, 0.30, "walk", "heart_hands", p, { facing: 1, phase: t * 5 });
+              api.drawHeartLight(sk.chest.x + 140, sk.chest.y - 25, 1.0, p, t);
+              api.drawVerdictStamp(745, 970, "one", p, "ЕДИН БОГ");
+              api.drawParticles(api.CX, 840, 560, 420, 16, t, -1);
+            `,
+            liveCodeVerified: true,
+            spokenText: "Без да съдружаваш нищо с Мен, Аз ще те посрещна с опрощение.",
+          },
+          {
+            index: 2,
+            startSec: 8,
+            endSec: 12,
+            durationSec: 4,
+            template: "cinematic_ai_scene",
+            headlineTop: "ГРЕХОВЕ КОЛКОТО ЗЕМЯТА",
+            headlineAccent: "СЪЩО ТОЛКОВА ПРОШКА",
+            subLabel: "МИЛОСТ",
+            blenderStoryScene: "story_desert_well_oasis",
+            liveCode: `
+              api.drawEarthHorizonGlow(api.CX, 1138, 225, p, t);
+              api.drawVisualMeter(api.CX, 655, 580, p, p < 0.45 ? "ГРЕХОВЕ: ПЪЛНА ЗЕМЯ" : "ОПРОЩЕНИЕ: ПЪЛНА ЗЕМЯ", { fillColor: p < 0.45 ? "#FB7185" : "#34D399" });
+              api.drawTransformationSplit("ГРЕХОВЕ КОЛКОТО ЗЕМЯТА", "ПЪЛНО ОПРОЩЕНИЕ", p, 755);
+              const sk = api.blendPerson3D(520, 0.24, "kneel", "raise_arms", p, { facing: 1 });
+              api.drawConceptBubble(sk.head.x + 165, sk.head.y - 10, "НАДЕЖДА В АЛЛАХ", p, { icon: "light", tone: "gold", pointerDir: "left" });
+            `,
+            liveCodeVerified: true,
+            spokenText: "Ако дойдеш с грехове почти колкото земята, ще те посрещна с опрощение.",
+          },
+        ],
+      };
+      const expBundle = {
+        ...fakeBundle,
+        animatedStoryScenes: {
+          0: { storyScene: "story_parting_sea_storm" as const, frameFiles: [bgPath, bgPath] },
+          1: { storyScene: "story_mosque_dawn" as const, frameFiles: [bgPath, bgPath] },
+          2: { storyScene: "story_desert_well_oasis" as const, frameFiles: [bgPath, bgPath] },
+        },
+      };
+      const p1 = await renderMotionFrameToPngBuffer(expPlan, 2.75, { blenderBundle: expBundle, text3d: track3d });
+      const p2 = await renderMotionFrameToPngBuffer(expPlan, 6.9, { blenderBundle: expBundle, text3d: track3d });
+      const p3 = await renderMotionFrameToPngBuffer(expPlan, 10.9, { blenderBundle: expBundle, text3d: track3d });
+      const triPath = process.env.SAVE_EXPLAINER_TRIPTYCH;
+      fs.mkdirSync(path.dirname(triPath), { recursive: true });
+      const tri = createCanvas(360 * 3, 640);
+      const tctx = tri.getContext("2d");
+      const ims = await Promise.all([loadImage(p1), loadImage(p2), loadImage(p3)]);
+      ims.forEach((im, idx) => tctx.drawImage(im, idx * 360, 0, 360, 640));
+      fs.writeFileSync(triPath, tri.toBuffer("image/png"));
+      console.log(`✔ Saved visual explainer triptych -> ${triPath}`);
+    }
+    console.log(
+      `✔ 12. All 8 Visual Explainer primitives & Dual-Layer 3D/1080p split verified (cardFloor=${cardActorFloorPx}px/upper=0, expUpper=${expUpperLeftBoxPx}px/floor=0, motion=${otherCheck.motionDeltaSamples})!`,
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

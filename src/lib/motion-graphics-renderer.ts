@@ -355,32 +355,32 @@ function drawSceneTypography(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  // Top line (Crisp primary color — spaced cleanly below raised top video title)
+  // Top line (Crisp primary color — spaced cleanly below raised top video title and well above y=640+ explainer cards!)
   ctx.globalAlpha = sceneAlpha * topProg;
   ctx.fillStyle = palette.textPrimary;
-  const topY = 516 + (1 - topProg) * 24;
-  drawFittedHeadline(ctx, scene.headlineTop, STAGE_CX, topY, 740, 44);
+  const topY = 442 + (1 - topProg) * 20;
+  drawFittedHeadline(ctx, scene.headlineTop, STAGE_CX, topY, 740, 42);
 
   // Accent line (Glowing gold / emerald)
   ctx.globalAlpha = sceneAlpha * clamp01(accProg);
   ctx.save();
-  ctx.translate(STAGE_CX, 572 + (1 - clamp01(accProg)) * 18);
+  ctx.translate(STAGE_CX, 496 + (1 - clamp01(accProg)) * 16);
   const scale = 0.86 + 0.14 * accProg;
   ctx.scale(scale, scale);
   ctx.fillStyle = palette.accent;
   ctx.shadowColor = palette.accentGlow;
   ctx.shadowBlur = palette.isLight ? 8 : 22;
-  drawFittedHeadline(ctx, scene.headlineAccent, 0, 0, 760, 52);
+  drawFittedHeadline(ctx, scene.headlineAccent, 0, 0, 760, 48);
   ctx.restore();
 
-  // Animated accent divider line expanding from center
+  // Animated accent divider line expanding from center (cleanly ends at y=532, leaving >=76px gap above explainer graphics!)
   const barW = 140 * easeOutCubic((localT - 0.2) / 0.5);
   ctx.globalAlpha = sceneAlpha * 0.8;
   ctx.strokeStyle = palette.accent;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(STAGE_CX - barW / 2, 610);
-  ctx.lineTo(STAGE_CX + barW / 2, 610);
+  ctx.moveTo(STAGE_CX - barW / 2, 532);
+  ctx.lineTo(STAGE_CX + barW / 2, 532);
   ctx.stroke();
 
   // Bottom tracked sub-label (cleanly BELOW GROUND_Y=1140 horizon & feet, ABOVE progress bar at y=1238)
@@ -4375,18 +4375,40 @@ export function renderMotionFrame(
         options.blenderAssets.animatedStorySceneIds.get(active.index) || active.blenderStoryScene;
       const actorAlreadyInside3D = options.blenderAssets.embedded3DActorScenes.has(active.index);
 
-      // When the actor/action is ALREADY physically raytraced inside the Blender 4.2 Cycles 3D frames,
-      // DO NOT draw a duplicate 2D character overlay on top!
-      if (!actorAlreadyInside3D) {
-        // Dynamically synchronize exact 3D floor Y from Blender's `world_to_camera_view` telemetry!
-        const floorSync = options.blenderAssets.animatedStoryFloorSync.get(active.index);
-        const projectedFloorOverride = floorSync
-          ? {
-              nearY: floorSync.start.nearY + (floorSync.end.nearY - floorSync.start.nearY) * sceneProg,
-              midY: floorSync.start.midY + (floorSync.end.midY - floorSync.start.midY) * sceneProg,
-              farY: floorSync.start.farY + (floorSync.end.farY - floorSync.start.farY) * sceneProg,
-            }
-          : undefined;
+      // Dynamically synchronize exact 3D floor Y from Blender's `world_to_camera_view` telemetry!
+      const floorSync = options.blenderAssets.animatedStoryFloorSync.get(active.index);
+      const projectedFloorOverride = floorSync
+        ? {
+            nearY: floorSync.start.nearY + (floorSync.end.nearY - floorSync.start.nearY) * sceneProg,
+            midY: floorSync.start.midY + (floorSync.end.midY - floorSync.start.midY) * sceneProg,
+            farY: floorSync.start.farY + (floorSync.end.farY - floorSync.start.farY) * sceneProg,
+          }
+        : undefined;
+
+      if (actorAlreadyInside3D) {
+        // DUAL-LAYER 1080p EXPLAINER PASS:
+        // The physical character & 3D props are ALREADY raytraced inside Blender 4.2 Cycles (Z=0.000m) —
+        // now render ONLY the razor-sharp 1080x1920 @ 30fps visual explainer callouts, arrows,
+        // stacking blocks, comparison cards & meters synced to the actor's exact coordinates (0 duplicate actors!)
+        tryDrawLiveCoded3DOverlay(
+          ctx,
+          active,
+          sceneProg,
+          localT,
+          voiceEnergy,
+          palette,
+          sceneAlpha,
+          options.compiledLiveShots,
+          effectiveTitle,
+          {
+            overlayOn3DBackground: true,
+            renderLayer: "explainer_1080p",
+            storyScene: activeStoryScene,
+            projectedFloorOverride,
+            characterStyle: "tanzil_vector",
+          },
+        );
+      } else {
         const drewLive = tryDrawLiveCoded3DOverlay(
           ctx,
           active,
@@ -4399,6 +4421,7 @@ export function renderMotionFrame(
           effectiveTitle,
           {
             overlayOn3DBackground: true,
+            renderLayer: "all",
             storyScene: activeStoryScene,
             projectedFloorOverride,
             characterStyle: "tanzil_vector",
@@ -4790,7 +4813,6 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     overlayOn3DBackground: Boolean(blenderAssets) || usesTanzilEngine,
     titleText: params.titleText || params.text3d?.titleLines?.join(" "),
     animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
-    skipSceneIndices: blenderAssets?.embedded3DActorScenes,
   });
 
   const decodedSceneImages = new Map<number, any>();
@@ -4945,7 +4967,6 @@ export async function renderMotionFrameToPngBuffer(
     overlayOn3DBackground: Boolean(blenderAssets) || usesTanzilEngine,
     titleText: options?.titleText || options?.text3d?.titleLines?.join(" "),
     animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
-    skipSceneIndices: blenderAssets?.embedded3DActorScenes,
   });
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");

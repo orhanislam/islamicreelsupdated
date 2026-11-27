@@ -30,6 +30,12 @@ import { sanitizeTheologicalRespect } from "./theological-sanitizer";
 export interface LiveFrameShotPrompt {
   sceneIndex: number;
   shotTitleBg: string;
+  /** Exact visual takeaway: what a viewer watching ON MUTE immediately understands from this scene */
+  visualExplanationBg?: string;
+  /** Concrete visual explainer mechanic chosen for this sentence */
+  explainerMechanic?: string;
+  /** 1-3 ultra-crisp uppercase Bulgarian callout labels shown right next to animated props/diagrams */
+  calloutLabelsBg?: string[];
   /** Exact note on how foreground elements live INSIDE the 3D background without overlapping rear props */
   stageIntegrationNote: string;
   startX: number;
@@ -122,9 +128,13 @@ function buildDeterministicFallbackPrompt(
   const startDepth = sc.index % 3 === 0 ? 0.12 : 0.45;
   const endDepth = sc.index % 3 === 0 ? 0.58 : 0.18;
 
+  const fallbackLabel = `${sc.headlineAccent || sc.headlineTop || "ПОУКА"}`.trim().toUpperCase().slice(0, 18);
   return {
     sceneIndex: sc.index,
     shotTitleBg: `${sc.headlineTop} ${sc.headlineAccent}`.trim().slice(0, 48) || `Сцена ${sc.index + 1}`,
+    visualExplanationBg: `Визуално показва и разяснява: ${sc.spokenText.slice(0, 95)}`,
+    explainerMechanic: symbolicOnly ? "transformation_split" : "literal_action_callout",
+    calloutLabelsBg: [fallbackLabel],
     stageIntegrationNote: symbolicOnly
       ? `Символична 3D-интегрирана сцена без човешки фигури пред: ${profile.rearLandmarkBg}`
       : `Безлик 2D персонаж се движи по свободния преден 3D под пред: ${profile.rearLandmarkBg}`,
@@ -183,53 +193,63 @@ export async function runLiveFrameDirectorAgent(params: {
     });
   }
 
-  const systemPrompt = `Ти си AI Агент #1 — СПЕЦИАЛЕН РЕЖИСЬОР НА ЖИВИ АНИМАЦИОННИ КАДРИ (Live Frame Prompt Architect) за Салафи Ислямско 3D/2D Видео Студио.
+  const systemPrompt = `Ти си AI Агент #1 — СПЕЦИАЛЕН ВИЗУАЛЕН РАЗКАЗВАЧ И РЕЖИСЬОР НА ОБЯСНИТЕЛНИ АНИМАЦИИ (Visual Context Explainer Director) за Салафи Ислямско 3D/2D Видео Студио.
 
-ТВОЯТА МИСИЯ:
-За ВСЯКО ЕДНО ОТДЕЛНО ИЗРЕЧЕНИЕ в списъка създай НА МОМЕНТА изцяло НОВ, УНИКАЛЕН, покадров анимационен промпт (4 ключови кадъра: p00_start -> p33_action -> p66_climax -> p100_resolve), който AI Агент #2 (Програмист на Живо) ще кодира веднага в 30fps Canvas анимация!
+ТВОЯТА ГЛАВНА МИСИЯ (ТЕСТ ЗА РАЗБИРАНЕ БЕЗ ЗВУК!):
+Зрителят ТРЯБВА да може да гледа цялото видео ДОРИ С ИЗКЛЮЧЕН ЗВУК и само от анимациите да разбере 100% КАКВО СЕ СЛУЧВА, ЗАЩО СЕ СЛУЧВА (причина -> действие -> резултат) и целия смисъл на историята!
+За ВСЯКО изречение създай покадров промпт (4 ключови кадъра: p00_start -> p33_action -> p66_climax -> p100_resolve), който СВЪРЗВА историята от предишната сцена към следващата и БУКВАЛНО РАЗЯСНЯВА текста чрез визуални метафори, действия и кратки български етикети!
 
-КРИТИЧНИ ПРАВИЛА ЗА ИНТЕГРАЦИЯ ВЪТРЕ В 3D ФОНА (НИКОГА ВЪРХУ ОБЕКТИТЕ!):
-1. ${overlayOn3DBackground ? "Зад анимацията вече има истински 3D Blender Cycles свят с ясен СВОБОДЕН ПРЕДЕН ПОД (depth 0.05..0.75, x=210..840px). Задният 3D декор (книга/рахле, арка, везна, фонтан, кладенец, дърво) стои ДАЛЕЧ НА ЗАДЕН ПЛАН (depth > 1.0)." : "Сцената се рендира върху слоест 2D/2.5D свят с отворен преден под."}
-2. Персонажите и реквизитът ВИНАГИ се движат ПО СВОБОДНИЯ ПРЕДЕН 3D ПОД (depth 0.05 = близо до камерата, depth 0.72 = по-навътре към арката) и ИЗГЛЕЖДАТ ЧАСТ ОТ 3D ПРОСТРАНСТВОТО (с перцептивна промяна на мащаба по depth, стъпки по пода, взаимодействие със светлината отзад).
-3. НИКОГА не дублирай огромен централен реквизит (напр. огромна книга в центъра), ако задният 3D фон вече има такъв — вместо това режисирай как вярващият ВЗАИМОДЕЙСТВА с пространството (напр. приближава се по пода към светлината, сяда на молитвено килимче на предния под с малък свитък/отблясъци, вдига ръце в дуа, оставя светещи стъпки, двама братя разговарят/подават садака и т.н.).
-4. ВСЯКО ИЗРЕЧЕНИЕ ТРЯБВА ДА ИМА НАПЪЛНО РАЗЛИЧНА ХОРЕОГРАФИЯ! Забранено е две изречения в едно видео да повтарят едно и също движение, позиция или визуална метафора!
-5. 100% БУКВАЛНА И ПРИВЛИЧАЩА КИНО-ВИЗУАЛИЗАЦИЯ НА ВСЯКО ИЗРЕЧЕНИЕ (3 ВИЗУАЛНИ СЛОЯ!):
-   - Всяка сцена ТРЯБВА да има три богати, силно въздействащи слоя: (а) Атмосферен/драматичен ефект (разтварящи се облаци със златен лъч, земния хоризонт в светлина, дъжд на милостта, пулсиращи вълни по пода), (б) Главен герой/символ с 2–3 плавни фази на действие (напр. hunched -> kneel -> dua; walk -> push_door -> raise_arms; chain_strain -> raise_arms), и (в) Тактилен реквизит, директно закачен за ръцете/пода!
-   - ПРИМЕРИ ЗА 100% БУКВАЛНО СЪВПАДЕНИЕ:
-     • „облаците на небето“ / „грехове до небето“ -> drawSkyCloudsClearing (тъмни облаци се разтварят от златен лъч) + вярващ вдига ръце в дуа + drawRisingDuaRays!
-     • „колкото земята“ / „изпълнена земя“ -> drawEarthHorizonGlow + drawStoneBurden, който се разпада на златна прах на милостта!
-     • „молиш се и се надяваш“ / „дуа“ -> blendPerson3D(kneel -> dua) + drawRisingDuaRays + drawSparkTrail към небето!
-     • „Таухид“ / „без да съдружаваш“ / „чисто единобожие“ -> единен мощен вертикален златен лъч drawLightBeam + drawHeartLight, чиито сенки изчезват в чиста светлина!
-     • „прошка“ / „опрощение“ / „милост“ -> нежен светлинен дъжд drawRainOrMist преминава в сияние + drawGroundRipple + вярващ се изправя от hunched към heart_hands!
-     • „време“ -> drawHourglass + ускоряваща крачка; „изпитание/защита“ -> drawShield + drawDarkArrows; „вериги/грехове“ -> drawChains разкъсване; „намаз“ -> drawPrayerMat + ruku -> sujood; „Коран/знание“ -> drawScroll или drawBook със златни лъчи; „братство/садака“ -> двама безлики персонажа с контрастни роби + drawGiftParcel!
-6. МОЖЕШ ДА УТОЧНИШ 3D СЦЕНАТА ("blenderStoryScene"), ако друг от 12-те 3D свята съвпада по-точно с изречението: ${ALL_BLENDER_3D_STORY_SCENES.join(", ")}.
+КАК СЕ ПРАВИ ИСТИНСКО ВИЗУАЛНО РАЗЯСНЕНИЕ (ЗАБРАНЕНИ СА ОБЩИ ПРАЗНИ СЦЕНИ!):
+- НИКОГА не режисирай скучно „човек просто ходи с фенер и искри“, ако текстът говори за нещо конкретно!
+- ВСЯКА сцена комбинира ДВА СИНХРОНИЗИРАНИ СЛОЯ:
+  (А) ФИЗИЧЕСКО ДЕЙСТВИЕ В 3D ПРОСТРАНСТВОТО (depth 0.05..0.75, x=210..840px пред задния 3D декор): героят (или символичните обекти при SYMBOLIC_ONLY=TRUE) буквално разиграва действието (коленичи в дуа, отблъсква стрели с щит, разкъсва окови, подава садака, гледа към небето/земята, чете свитък).
+  (Б) КРИСТАЛЕН 1080p ВИЗУАЛЕН ОБЯСНИТЕЛЕН СЛОЙ (зона y=565..745 над героя или до обектите): конкретна обяснителна механика с 1–3 кратки български етикета (1–2 думи на главни букви), която мигновено разяснява контекста:
+    • stack_and_erase (drawExplainerStack): напр. „грехове достигнат облаците“ -> блокове ГРЕХОВЕ буквално се трупат нагоре до линия ОБЛАЦИТЕ, а при молба за прошка златен лъч ги ИЗТРИВА до 0!
+    • cause_to_effect (drawCauseEffectFlow): напр. „докато Ми се молиш -> Аз ти прощавам“ -> карта ИСКРЕНА ДУА ➔ анимирана златна стрелка ➔ карта ОПРОЩЕНИЕ!
+    • comparison_vs (drawComparisonCards): напр. „без да съдружаваш нищо / Таухид“ -> карта ✕ ШИРК (зачерква се и потъмнява) срещу карта ✓ ТАУХИД (издига се и сияе)!
+    • meter_shift (drawVisualMeter): напр. „грехове почти колкото земята -> също толкова опрощение“ -> скала ГРЕХОВЕ: ПЪЛНА ЗЕМЯ се превръща в ОПРОЩЕНИЕ: 100%!
+    • transformation_split (drawTransformationSplit): драматичен преход ПРЕДИ ➔ СЛЕД (напр. ТЕЖЪК ТОВАР ➔ ЧИСТО СЪРЦЕ)!
+    • literal_action_callout (drawConceptBubble + drawFlowArrow + drawVerdictStamp): пояснителни балончета с икона и стрелка точно към действието на героя!
+
+ПРАВИЛА ЗА 3D ИНТЕГРАЦИЯ И РАЗНООБРАЗИЕ:
+1. ${overlayOn3DBackground ? "Зад анимацията има истински 3D Blender Cycles свят със СВОБОДЕН ПРЕДЕН ПОД (depth 0.05..0.75). Задният 3D декор стои далеч отзад — НЕ го дублирай в центъра!" : "Сцената е върху слоест 2D свят с отворен преден под."}
+2. НИКОГА две съседни сцени да не използват една и съща обяснителна механика или една и съща поза! Редувай: stack_and_erase -> cause_to_effect -> comparison_vs -> meter_shift -> literal_action_callout -> transformation_split!
+3. МОЖЕШ ДА УТОЧНИШ 3D СЦЕНАТА ("blenderStoryScene") измежду 12-те свята: ${ALL_BLENDER_3D_STORY_SCENES.join(", ")}.
 
 СТРОГИ САЛАФИ ХАЛАЛ ПРАВИЛА (ЗАДЪЛЖИТЕЛНИ):
 - Персонажите са САМО 100% безлики плоски 2D мъжки фигури (0 очи, 0 нос, 0 уста, 0 лица, 0 пръсти, 0 жени, 0 животни/птици, 0 музикални инструменти, 0 магия/кристални топки).
-- Ако за изречение е указано "SYMBOLIC_ONLY: TRUE" (споменава Пророк или Ангел), ЗАБРАНЕНИ са всякакви човешки фигури — режисирай 100% символична кинематографична анимация (drawSkyCloudsClearing, drawEarthHorizonGlow, drawRisingDuaRays, светлинни лъчи, дъжд->слънце, свитък, вериги, щит, вълни, златни искри, растящо дърво, пясъчен часовник, ключ и порта)!
+- Ако за изречение е указано "SYMBOLIC_ONLY: TRUE" (споменава Пророк или Ангел), ЗАБРАНЕНИ са всякакви човешки фигури — обясни сцената 100% символично + с визуалните обяснителни графики!
 
 ВЪРНИ САМО ВАЛИДЕН JSON обект:
 {
   "shots": [
     {
       "sceneIndex": 0,
-      "blenderStoryScene": "story_mosque_dawn",
-      "shotTitleBg": "Кратко име на кадъра",
-      "stageIntegrationNote": "Как обектите/персонажът стоят естествено ВЪТРЕ в 3D пода пред задния 3D декор",
-      "startX": 290,
-      "endX": 540,
-      "startDepth": 0.18,
-      "endDepth": 0.56,
+      "blenderStoryScene": "story_parting_sea_storm",
+      "shotTitleBg": "Грехове до облаците -> Прошка",
+      "visualExplanationBg": "Блокове ГРЕХОВЕ се трупат нагоре до ОБЛАЦИТЕ, после златна светлина на прошката ги изтрива до 0",
+      "explainerMechanic": "stack_and_erase",
+      "calloutLabelsBg": ["ГРЕХОВЕ", "ОБЛАЦИТЕ", "ПРОШКА"],
+      "stageIntegrationNote": "Персонажът коленичи вляво на предния 3D под, вдясно се трупат и изтриват блоковете",
+      "startX": 320,
+      "endX": 360,
+      "startDepth": 0.22,
+      "endDepth": 0.34,
       "keyframes": {
-        "p00_start": "Кадър 0%-25%: точна начална поза, позиция и светлина",
-        "p33_action": "Кадър 25%-55%: основното физическо действие / преход на поза / движение по depth",
-        "p66_climax": "Кадър 55%-85%: визуална кулминация, светлинен ефект или взаимодействие с реквизит",
-        "p100_resolve": "Кадър 85%-100%: спокойно завършване и визуален преход"
+        "p00_start": "Кадър 0%-25%: тъмни блокове ГРЕХОВЕ започват да се трупат високо нагоре към буреносни облаци",
+        "p33_action": "Кадър 25%-55%: кулата достига линията ОБЛАЦИТЕ; вярващият коленичи и вдига ръце в искрена дуа",
+        "p66_climax": "Кадър 55%-85%: облаците се разтварят от златен лъч и светлинна вълна изтрива всички блокове до 0",
+        "p100_resolve": "Кадър 85%-100%: остава чиста златна светлина и печат 0 — ОПРОСТЕНИ ✓"
       },
-      "propsAndEffects": ["drawPerson3D", "drawSkyCloudsClearing", "drawRisingDuaRays", "drawGroundRipple"]
+      "propsAndEffects": ["blendPerson3D", "drawSkyCloudsClearing", "drawExplainerStack", "drawRisingDuaRays", "drawConceptBubble"]
     }
   ]
 }`;
+
+  // Give EVERY batch the full numbered story outline so Agent #1 maintains whole-video narrative continuity!
+  const fullStoryArc = sentences
+    .map((s) => `  #${s.index + 1}: "${s.spokenText.slice(0, 150)}"`)
+    .join("\n");
 
   const batchResults = await Promise.all(
     batches.map(async ({ items, flags }) => {
@@ -239,7 +259,7 @@ export async function runLiveFrameDirectorAgent(params: {
           const stage = getStage3DProfile(sc.blenderStoryScene);
           return [
             `--- SENTENCE sceneIndex=${sc.index} [${sc.startSec.toFixed(2)}s -> ${sc.endSec.toFixed(2)}s, ${sc.durationSec.toFixed(1)}s] ---`,
-            `Spoken BG: "${sc.spokenText.slice(0, 260)}"`,
+            `Spoken BG: "${sc.spokenText.slice(0, 280)}"`,
             `Headline: "${sc.headlineTop} ${sc.headlineAccent}"`,
             `3D Background Scene: ${sc.blenderStoryScene}`,
             `Rear 3D Landmark (DO NOT OBSTRUCT OR DUPLICATE IN CENTER): ${stage.rearLandmarkEn}`,
@@ -256,7 +276,7 @@ export async function runLiveFrameDirectorAgent(params: {
             { role: "system", content: systemPrompt },
             {
               role: "user",
-              content: `Видео заглавие: "${title}"\nЦветова 3D палитра: ${palette.id} (${palette.nameBg})\n\nГенерирай УНИКАЛЕН покадров промпт за всяко от тези ${items.length} изречения:\n\n${promptLines}`,
+              content: `Видео заглавие: "${title}"\nЦветова 3D палитра: ${palette.id} (${palette.nameBg})\n\nПЪЛЕН СЮЖЕТ НА ЦЯЛОТО ВИДЕО (за 100% контекстна връзка между сцените):\n${fullStoryArc}\n\nСега режисирай БУКВАЛНА ВИЗУАЛНО-ОБЯСНИТЕЛНА анимация (разбираема дори без звук!) за тези ${items.length} изречения:\n\n${promptLines}`,
             },
           ],
           true,
@@ -290,6 +310,14 @@ export async function runLiveFrameDirectorAgent(params: {
           return {
             sceneIndex: sc.index,
             shotTitleBg: cleanStr(ai.shotTitleBg, fb.shotTitleBg, 60),
+            visualExplanationBg: cleanStr(ai.visualExplanationBg, fb.visualExplanationBg || fb.shotTitleBg, 200),
+            explainerMechanic: cleanStr(ai.explainerMechanic, fb.explainerMechanic || "literal_action_callout", 40),
+            calloutLabelsBg: Array.isArray(ai.calloutLabelsBg)
+              ? ai.calloutLabelsBg
+                  .map((x: any) => sanitizeTheologicalRespect(String(x || "").trim()).toUpperCase().slice(0, 22))
+                  .filter(Boolean)
+                  .slice(0, 4)
+              : fb.calloutLabelsBg,
             stageIntegrationNote: cleanStr(ai.stageIntegrationNote, fb.stageIntegrationNote, 200),
             startX: Math.round(clamp(Number(ai.startX ?? fb.startX), 210, 840)),
             endX: Math.round(clamp(Number(ai.endX ?? fb.endX), 210, 840)),
@@ -334,6 +362,30 @@ Code executes inside: function(ctx, p, t, voice, pal, api) { "use strict"; <YOUR
       poses: "idle" | "walk" | "talk" | "dua" | "ruku" | "sujood" | "sit_read" | "kneel" | "give" | "receive" | "climb" | "point" | "shield" | "carry" | "raise_arms" | "heart_hands" | "hunched" | "push_door" | "plant_kneel" | "chain_strain" | "turn_away"
       opts: { facing?: 1|-1, phase?: number, lean?: number, headTilt?: number, armLeftAngle?: number, armRightAngle?: number, thobe?: "cream"|"sage_teal"|"warm_olive"|"soft_slate"|"warm_sand", frontFacing?: boolean, alpha?: number }
   - api.blendPerson3D(x, depth01, poseA, poseB, blendT, opts?) -> smoothly morphs poseA -> poseB (blendT 0..1), returns skeleton!
+
+CRISP 1080p VISUAL EXPLAINER GRAPHICS API (ALWAYS RENDERED RAZOR-SHARP AT 1080x1920 @ 30fps OVER 3D — USE AT LEAST 1-2 PER SCENE SO VIEWER UNDERSTANDS THE CONTEXT EVEN ON MUTE!):
+  * Keep upper explainer diagrams at y = 655..760 (guaranteed >= 70px breathing space below headline y<=535 & cleanly above actor head y≈840!)
+  - api.drawExplainerStack(x, baseY, count, fillProgress01, eraseProgress01?, labelBg?, targetTopLabel?, color?)
+      // Visually piles dark blocks upward (e.g. 'ГРЕХОВЕ' up to 'ОБЛАЦИТЕ') then sweeps golden light erasing them to '0 — ОПРОСТЕНИ ✓'!
+  - api.drawCauseEffectFlow(leftLabel, rightLabel, progress01, opts?)
+      // opts: { y?: 670, leftTone?: "warning"|"neutral"|"gold", rightTone?: "gold"|"emerald", arrowLabel?: string }
+      // Animated Cause card ➔ glowing arrow ➔ Result card (e.g. 'ИСКРЕНА ДУА' ➔ 'ОПРОЩЕНИЕ')!
+  - api.drawComparisonCards(leftLabel, rightLabel, progress01, opts?)
+      // opts: { y?: 672, leftBad?: true, rightGood?: true }
+      // Side-by-side '✕ ШИРК' (dimmed & struck through) vs '✓ ТАУХИД' (elevated & glowing gold)!
+  - api.drawVisualMeter(x, y, width, value01, labelBg, opts?)
+      // opts: { fillColor?: string, displayValue?: string, alpha?: number }
+      // Sleek progress/fill meter (e.g. 'ГРЕХОВЕ: ПЪЛНА ЗЕМЯ' -> 'ОПРОЩЕНИЕ: 100%')!
+  - api.drawConceptBubble(x, y, labelBg, progress01?, opts?)
+      // opts: { icon?: "heart"|"book"|"dua"|"shield"|"warning"|"light"|"check"|"cross"|"time"|"scale", tone?: "gold"|"emerald"|"warning"|"neutral", pointerDir?: "down"|"left"|"right"|"none" }
+      // Frosted-glass callout bubble pointing directly to sk.head / sk.rHand / prop explaining WHAT is happening!
+  - api.drawFlowArrow(x1, y1, x2, y2, progress01, labelBg?, color?)
+      // Smooth curved animated vector arrow connecting character/hands to a target concept!
+  - api.drawVerdictStamp(x, y, type, progress01, labelBg?)
+      // type: "check" | "cross" | "zero" | "one" — punchy kinetic stamp with Bulgarian caption!
+  - api.drawTransformationSplit(beforeLabel, afterLabel, wipeProgress01, y?)
+      // Dramatic BEFORE ➔ AFTER golden wipe banner (e.g. 'ТЕЖЪК ГРЯХ' ➔ '✓ ЧИСТО СЪРЦЕ')!
+  - api.drawTextBadge(text, x, y, color?, alpha?)
 
 PROPS, ATMOSPHERE & VISUAL STORYTELLING API:
   - api.drawPrayerMat(x, depth01, scale?, alpha?)
@@ -398,9 +450,20 @@ ${LIVE_CODER_API_REFERENCE}
 1. ЗАБРАНЕНО е да извикваш api.playRealAction(...)! Трябва да КОДИРАШ изцяло нова, уникална хореография за всяко изречение с api.drawPerson3D / api.blendPerson3D, прикрепване на обекти към sk.rHand / sk.lHand / sk.head, пропсове, светлинни лъчи, следи от стъпки и частици!
 2. ${overlayOn3DBackground ? "3D ФОНЪТ ВЕЧЕ Е РЕНДИРАН ОТЗАД! НИКОГА не викай api.drawGround(), api.drawStars(), api.drawMountain(), api.drawArch(), api.drawPillar() и НИКОГА не запълвай целия екран с ctx.fillRect(0,0,1080,1920)! Рисувай САМО прозрачния преден план (персонажи по 3D пода, интерактивен реквизит, светлини, частици), така че 3D Blender сцената да блести отзад!" : "Рисувай чисто върху отворената сцена без да закриваш заглавието (y<520) и субтитрите (y>1220)."}
 3. РЕАЛНО 3D ВПИСВАНЕ: Използвай api.drawPerson3D(x, depth, pose, opts) и api.blendPerson3D(x, depth, poseA, poseB, blendT, opts) с плавна промяна на x (210..840) и depth (0.05..0.75) — така персонажът естествено се смалява/уголемява по 3D пода и получава 3D сенки, отражения и златна контурна светлина!
-4. 100% ПРОФЕСИОНАЛНО, БОГАТО И ПРИВЛИЧАЩО ДВИЖЕНИЕ ОТ p=0 ДО p=1:
-   - Всяка сцена ТРЯБВА да комбинира МИНИМУМ 3 елемента: (1) изразителен герой с blendPerson3D (или монументален символ при SYMBOLIC_ONLY=TRUE), (2) конкретен визуален реквизит, директно свързан с думите на изречението (drawSkyCloudsClearing, drawEarthHorizonGlow, drawRisingDuaRays, drawScroll, drawBook, drawHeartLight, drawShield, drawChains, drawStoneBurden, drawGiftParcel, drawKey, drawScale, drawHourglass, drawTree, drawLantern, drawPrayerMat), и (3) динамичен светлинен/атмосферен ефект (drawLightBeam, drawGroundRipple, drawSparkTrail, drawFootprints, drawParticles) модулиран с voice!
-   - Персонажът ТРЯБВА да сменя позата си плавно (напр. walk -> dua, hunched -> heart_hands, kneel -> raise_arms, chain_strain -> raise_arms) и да се движи осезаемо по x и depth — статичните или бедни анимации се отхвърлят автоматично!
+4. 100% ОБЯСНИТЕЛНА ЯСНОТА (РАЗБИРАЕМА ДОРИ БЕЗ ЗВУК!) + БОГАТО ДВИЖЕНИЕ ОТ p=0 ДО p=1:
+   - ВСЯКА СЦЕНА ТРЯБВА да комбинира МИНИМУМ 3 елемента:
+     (1) Физическо действие/метафора на 3D пода: blendPerson3D с плавна смяна на пози (напр. hunched -> kneel -> dua, walk -> push_door, chain_strain -> raise_arms) ИЛИ монументален символ при SYMBOLIC_ONLY=TRUE (drawSkyCloudsClearing, drawEarthHorizonGlow, drawChains, drawShield, drawScale, drawHourglass, drawBook, drawScroll, drawStoneBurden, drawHeartLight).
+     (2) ЗАДЪЛЖИТЕЛНО поне 1–2 КРИСТАЛНИ 1080p ВИЗУАЛНИ ОБЯСНИТЕЛНИ ГРАФИКИ (drawExplainerStack, drawCauseEffectFlow, drawComparisonCards, drawVisualMeter, drawConceptBubble, drawFlowArrow, drawVerdictStamp, drawTransformationSplit) с точните български етикети от Агент #1 — така зрителят МИГНОВЕНО разбира какво се случва в изречението!
+     (3) Атмосферна светлина/ефекти (drawLightBeam, drawRisingDuaRays, drawGroundRipple, drawSparkTrail, drawParticles) пулсиращи с voice!
+   - ПРИМЕР ЗА ВИСОК КЛАС ОБЯСНИТЕЛНА СЦЕНА (НЕ го копирай дословно, кодирай уникално за всяко изречение!):
+     const fillP = api.clamp01(p / 0.50);
+     const eraseP = api.clamp01((p - 0.52) / 0.44);
+     api.drawSkyCloudsClearing(eraseP, t, pal.accent);
+     const sk = api.blendPerson3D(330, 0.28, "hunched", "dua", api.easeInOut(api.clamp01((p - 0.30) / 0.35)), { facing: 1 });
+     api.drawRisingDuaRays(sk.rHand.x, sk.rHand.y - 12, eraseP, t, pal.accent);
+     api.drawExplainerStack(730, 1080, 6, fillP, eraseP, "ГРЕХОВЕ", "ОБЛАЦИТЕ", "#FB7185");
+     api.drawConceptBubble(sk.head.x, sk.head.y - 70, eraseP > 0.2 ? "ИСТИГФАР" : "СЪЖАЛЕНИЕ", p, { icon: "dua", tone: "gold", pointerDir: "down" });
+     api.drawParticles(api.CX, 840, 560, 420, 16, t, -1);
 5. СТРОГО ХАЛАЛ ПРАВИЛО: Ако за дадена сцена е указано SYMBOLIC_ONLY=TRUE -> НИКОГА не извиквай drawPerson3D, blendPerson3D или drawPerson! Кодирай богата 100% символична анимация с лъчи, свитъци, дъжд/мъгла, вълни, искри, щит, ключ, вериги, везна, растящо дърво, пясъчен часовник или изгряващ полумесец!
 6. БЕЗОПАСЕН JS: Забранени са process, require, import, eval, Function, fetch, global, window, document, setTimeout, setInterval, while(true), for(;;). Не използвай променливи, които не си декларирал (strict mode!).
 
@@ -431,8 +494,11 @@ ${LIVE_CODER_API_REFERENCE}
           const stage = getStage3DProfile(fp.blenderStoryScene);
           return [
             `=== SHOT sceneIndex=${fp.sceneIndex} (${sc ? `${sc.durationSec.toFixed(1)}s` : "3.5s"}) ===`,
-            `Spoken BG: "${sc?.spokenText?.slice(0, 240) || ""}"`,
+            `Spoken BG: "${sc?.spokenText?.slice(0, 260) || ""}"`,
             `Shot Title: ${fp.shotTitleBg}`,
+            `What viewer must understand EVEN ON MUTE: ${fp.visualExplanationBg || fp.shotTitleBg}`,
+            `Explainer Mechanic: ${fp.explainerMechanic || "literal_action_callout"}`,
+            `Exact Bulgarian Callout Labels to display: ${(fp.calloutLabelsBg || []).join(" | ")}`,
             `SYMBOLIC_ONLY: ${fp.symbolicOnly ? "TRUE (ZERO drawPerson/drawPerson3D/blendPerson3D CALLS!)" : "FALSE"}`,
             `3D Background: ${fp.blenderStoryScene} (${stage.rearLandmarkEn})`,
             `3D Stage Integration: ${fp.stageIntegrationNote}`,
@@ -487,6 +553,19 @@ ${LIVE_CODER_API_REFERENCE}
     // Disallow lazy preset shortcut playRealAction in bespoke live-coded shots
     if (/\bplayRealAction\s*\(/i.test(rawCode)) {
       return { ok: false, safeCode: undefined, reason: "Code called playRealAction instead of coding a bespoke animation" };
+    }
+    // Enforce visual explainer clarity: every shot MUST include at least one crisp 1080p visual explainer graphic!
+    const hasExplainerGraphic =
+      /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawFlowArrow|drawVerdictStamp|drawTransformationSplit|drawTextBadge)\s*\(/i.test(
+        rawCode,
+      );
+    if (!hasExplainerGraphic) {
+      return {
+        ok: false,
+        safeCode: undefined,
+        reason:
+          "Missing crisp 1080p visual explainer graphic (add drawExplainerStack / drawCauseEffectFlow / drawComparisonCards / drawVisualMeter / drawConceptBubble / drawFlowArrow / drawTransformationSplit so viewer understands the sentence even on mute!)",
+      };
     }
     const safeCode = sanitizeLiveShotCode(rawCode, {
       symbolicOnly: fp.symbolicOnly,

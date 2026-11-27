@@ -106,6 +106,14 @@ export interface LiveShotRuntimeContext {
    * - Suppresses fake 2D shadows & fake 2D reflections (Blender Cycles raytraces real 3D shadows & PBR reflections!)
    */
   forBlender3DCard?: boolean;
+  /**
+   * Dual-Layer Rendering Split:
+   *  - "all" (default): Draws BOTH physical actors/props AND crisp 1080p visual explainer diagrams/callouts
+   *  - "actor_3d_card": Draws ONLY physical actors & physical 3D props (zero blurry text/diagrams inside 320px Cycles!)
+   *  - "explainer_1080p": Skips duplicate physical actors/props (returns exact skeleton coordinates!) and draws
+   *    ONLY razor-sharp native 1080x1920 @ 30fps visual explainer callouts, arrows, stacks, meters & comparison cards!
+   */
+  renderLayer?: "all" | "actor_3d_card" | "explainer_1080p";
   /** Active Blender 4.2 Cycles 3D story scene (calibrates floor horizon, reflection, & lighting grade!) */
   storyScene?: Blender3DStorySceneId;
   /** Optional exact camera-projected 3D floor Y override from Blender's `world_to_camera_view`! */
@@ -190,6 +198,95 @@ export interface Live2DCanvasApi {
   drawStoneBurden: (x: number, y: number, scale?: number, shatterProgress?: number, t?: number) => void;
   /** Draws a crisp small translucent badge label (e.g. 'ДУНЙА', 'АХИРА', 'САБР') */
   drawTextBadge: (text: string, x: number, y: number, color?: string, alpha?: number) => void;
+  /**
+   * VISUAL EXPLAINER: Stacks blocks upward (`fillProgress 0..1`) with Bulgarian label (e.g. 'ГРЕХОВЕ' reaching 'ОБЛАЦИТЕ'),
+   * then sweeps a golden cleansing wave down (`eraseProgress 0..1`) that dissolves them to 0!
+   */
+  drawExplainerStack: (
+    x: number,
+    baseY: number,
+    count: number,
+    fillProgress: number,
+    eraseProgress?: number,
+    labelBg?: string,
+    targetTopLabel?: string,
+    color?: string,
+  ) => void;
+  /**
+   * VISUAL EXPLAINER: High-clarity Cause ➔ Effect animated flow diagram (e.g. 'ИСКРЕНА ДУА' ➔ 'ОПРОЩЕНИЕ').
+   */
+  drawCauseEffectFlow: (
+    leftLabel: string,
+    rightLabel: string,
+    progress: number,
+    opts?: { y?: number; leftTone?: "warning" | "neutral" | "gold"; rightTone?: "gold" | "emerald"; arrowLabel?: string },
+  ) => void;
+  /**
+   * VISUAL EXPLAINER: Side-by-side animated comparison (e.g. '✕ ШИРК' dimmed vs '✓ ТАУХИД' radiant gold).
+   */
+  drawComparisonCards: (
+    leftLabel: string,
+    rightLabel: string,
+    progress: number,
+    opts?: { y?: number; leftBad?: boolean; rightGood?: boolean },
+  ) => void;
+  /**
+   * VISUAL EXPLAINER: Sleek animated cinema meter / fill bar (e.g. 'ГРЕХОВЕ: ПЪЛНА ЗЕМЯ' -> 'ОПРОЩЕНИЕ: 100%').
+   */
+  drawVisualMeter: (
+    x: number,
+    y: number,
+    width: number,
+    value01: number,
+    labelBg: string,
+    opts?: { fillColor?: string; displayValue?: string; alpha?: number },
+  ) => void;
+  /**
+   * VISUAL EXPLAINER: Frosted-glass concept callout bubble with clean Halal vector icon & 1-3 Bulgarian words
+   * pointing directly toward a character (`sk.head`/`sk.rHand`) or story prop!
+   */
+  drawConceptBubble: (
+    x: number,
+    y: number,
+    labelBg: string,
+    progress?: number,
+    opts?: {
+      icon?: "heart" | "book" | "dua" | "shield" | "warning" | "light" | "check" | "cross" | "time" | "scale";
+      tone?: "gold" | "emerald" | "warning" | "neutral";
+      pointerDir?: "down" | "left" | "right" | "none";
+    },
+  ) => void;
+  /**
+   * VISUAL EXPLAINER: Smooth curved animated vector arrow connecting two story elements with optional Bulgarian caption.
+   */
+  drawFlowArrow: (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    progress: number,
+    labelBg?: string,
+    color?: string,
+  ) => void;
+  /**
+   * VISUAL EXPLAINER: Snappy kinetic verdict stamp ('check' ✓, 'cross' ✕, 'zero' 0, 'one' 1) with optional caption.
+   */
+  drawVerdictStamp: (
+    x: number,
+    y: number,
+    type: "check" | "cross" | "zero" | "one",
+    progress: number,
+    labelBg?: string,
+  ) => void;
+  /**
+   * VISUAL EXPLAINER: Dramatic BEFORE ➔ AFTER visual transformation banner dissolving left dark state into right radiant truth.
+   */
+  drawTransformationSplit: (
+    beforeLabel: string,
+    afterLabel: string,
+    wipeProgress: number,
+    y?: number,
+  ) => void;
   /** Draws dramatic storm clouds parting apart at the upper stage as golden mercy light breaks through */
   drawSkyCloudsClearing: (progress: number, t?: number, color?: string) => void;
   /** Draws a monumental curved earth horizon where heavy dark shadows dissolve into pure golden light */
@@ -343,6 +440,14 @@ export function createLive2DCanvasApi(
   const CX = 520;
   const CY = 865;
   const FOR_BLENDER_3D_CARD = Boolean(runtimeCtx?.forBlender3DCard);
+  const RENDER_LAYER: "all" | "actor_3d_card" | "explainer_1080p" =
+    runtimeCtx?.renderLayer || (FOR_BLENDER_3D_CARD ? "actor_3d_card" : "all");
+  const SKIP_PHYSICAL = RENDER_LAYER === "explainer_1080p";
+  const SKIP_EXPLAINER = RENDER_LAYER === "actor_3d_card";
+  const phys = <T extends (...args: any[]) => any>(fn: T): T =>
+    (SKIP_PHYSICAL ? ((() => {}) as unknown as T) : fn);
+  const expl = <T extends (...args: any[]) => any>(fn: T): T =>
+    (SKIP_EXPLAINER ? ((() => {}) as unknown as T) : fn);
   const IS_3D_OVERLAY = Boolean(runtimeCtx?.overlayOn3DBackground) || FOR_BLENDER_3D_CARD;
   const APPLY_3D_LIGHTING = FOR_BLENDER_3D_CARD
     ? false
@@ -529,6 +634,34 @@ export function createLive2DCanvasApi(
   ): ComputedSkeleton => {
     const facing: 1 | -1 = opts?.facing === -1 ? -1 : 1;
     const sc = Math.max(0.32, Math.min(2.1, scale || 1));
+    // In `explainer_1080p` pass, the character is ALREADY raytraced inside Blender 4.2 Cycles:
+    // return accurate skeleton joint coordinates with ZERO duplicate pixels drawn!
+    if (SKIP_PHYSICAL) {
+      const gy = y;
+      const pelvisY = gy - 96 * sc + (rig.pelvisDrop || 0) * sc;
+      const leanX = facing * Math.sin(rig.torsoLean || 0) * 58 * sc;
+      const chest = { x: x + leanX * 0.7, y: pelvisY - 70 * sc };
+      const neck = { x: x + leanX * 0.9, y: chest.y - 22 * sc };
+      const head = { x: x + leanX, y: neck.y - 28 * sc };
+      const lArmY = chest.y + 12 * sc - Math.sin(rig.lShoulder || 0) * 46 * sc;
+      const rArmY = chest.y + 12 * sc - Math.sin(rig.rShoulder || 0) * 46 * sc;
+      return {
+        pelvis: { x, y: pelvisY },
+        chest,
+        shoulderL: { x: chest.x - 16 * sc, y: chest.y - 6 * sc },
+        shoulderR: { x: chest.x + 16 * sc, y: chest.y - 6 * sc },
+        neck,
+        head,
+        lKnee: { x: x - 10 * sc, y: gy - 46 * sc },
+        lFoot: { x: x - 14 * sc, y: gy },
+        rKnee: { x: x + 10 * sc, y: gy - 46 * sc },
+        rFoot: { x: x + 14 * sc, y: gy },
+        lElbow: { x: chest.x + facing * 18 * sc, y: (chest.y + lArmY) * 0.5 },
+        lHand: { x: chest.x + facing * 34 * sc, y: lArmY },
+        rElbow: { x: chest.x + facing * 22 * sc, y: (chest.y + rArmY) * 0.5 },
+        rHand: { x: chest.x + facing * 42 * sc, y: rArmY },
+      };
+    }
     const thobe: TanzilThobeVariant =
       opts?.thobe || (opts?.fill ? grade3D.harmonizedSecondaryThobe : grade3D.harmonizedPrimaryThobe);
     const lighting3D = APPLY_3D_LIGHTING
@@ -998,24 +1131,793 @@ export function createLive2DCanvasApi(
     ctx.restore();
   };
 
-  const drawTextBadge = (text: string, x: number, y: number, color?: string, alpha = 0.9) => {
-    const clean = String(text || "").trim().slice(0, 22).toUpperCase();
+  const EXPLAINER_FONT = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';
+  const clampSafeX = (x: number, halfW = 80) =>
+    Math.max(85 + halfW, Math.min(955 - halfW, Number.isFinite(x) ? x : CX));
+  // Strict top boundary y >= 605 guarantees >= 70px breathing gap below BOTH Blender 3D and Canvas Scene Headlines!
+  const clampSafeY = (y: number, halfH = 32) =>
+    Math.max(605 + halfH, Math.min(1182 - halfH, Number.isFinite(y) ? y : 680));
+
+  const drawFittedExplainerText = (text: string, cx: number, cy: number, maxW: number, baseFs: number, minFs = 15) => {
+    let fs = baseFs;
+    ctx.font = `800 ${fs}px ${EXPLAINER_FONT}`;
+    while (fs > minFs && ctx.measureText(text).width > maxW) {
+      fs -= 1.5;
+      ctx.font = `800 ${fs}px ${EXPLAINER_FONT}`;
+    }
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, cx, cy);
+  };
+
+  const drawMiniHalalIcon = (
+    icon: "heart" | "book" | "dua" | "shield" | "warning" | "light" | "check" | "cross" | "time" | "scale",
+    cx: number,
+    cy: number,
+    r: number,
+    color: string,
+  ) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (icon === "check") {
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.65, 0);
+      ctx.lineTo(-r * 0.15, r * 0.52);
+      ctx.lineTo(r * 0.72, -r * 0.55);
+      ctx.stroke();
+    } else if (icon === "cross") {
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.55, -r * 0.55);
+      ctx.lineTo(r * 0.55, r * 0.55);
+      ctx.moveTo(r * 0.55, -r * 0.55);
+      ctx.lineTo(-r * 0.55, r * 0.55);
+      ctx.stroke();
+    } else if (icon === "warning") {
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.75);
+      ctx.lineTo(r * 0.72, r * 0.65);
+      ctx.lineTo(-r * 0.72, r * 0.65);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.2);
+      ctx.lineTo(0, r * 0.2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, r * 0.44, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (icon === "heart") {
+      ctx.beginPath();
+      ctx.moveTo(0, r * 0.62);
+      ctx.bezierCurveTo(-r * 0.95, r * 0.1, -r * 0.85, -r * 0.72, 0, -r * 0.22);
+      ctx.bezierCurveTo(r * 0.85, -r * 0.72, r * 0.95, r * 0.1, 0, r * 0.62);
+      ctx.stroke();
+    } else if (icon === "shield") {
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.78);
+      ctx.lineTo(r * 0.65, -r * 0.45);
+      ctx.lineTo(r * 0.55, r * 0.25);
+      ctx.quadraticCurveTo(0, r * 0.82, 0, r * 0.82);
+      ctx.quadraticCurveTo(0, r * 0.82, -r * 0.55, r * 0.25);
+      ctx.lineTo(-r * 0.65, -r * 0.45);
+      ctx.closePath();
+      ctx.stroke();
+    } else if (icon === "book") {
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.45);
+      ctx.quadraticCurveTo(-r * 0.4, -r * 0.62, -r * 0.78, -r * 0.42);
+      ctx.lineTo(-r * 0.78, r * 0.5);
+      ctx.quadraticCurveTo(-r * 0.4, r * 0.34, 0, r * 0.54);
+      ctx.quadraticCurveTo(r * 0.4, r * 0.34, r * 0.78, r * 0.5);
+      ctx.lineTo(r * 0.78, -r * 0.42);
+      ctx.quadraticCurveTo(r * 0.4, -r * 0.62, 0, -r * 0.45);
+      ctx.moveTo(0, -r * 0.45);
+      ctx.lineTo(0, r * 0.54);
+      ctx.stroke();
+    } else if (icon === "time") {
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -r * 0.45);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(r * 0.34, r * 0.14);
+      ctx.stroke();
+    } else if (icon === "scale") {
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.68);
+      ctx.lineTo(0, r * 0.68);
+      ctx.moveTo(-r * 0.68, -r * 0.32);
+      ctx.lineTo(r * 0.68, -r * 0.32);
+      ctx.moveTo(-r * 0.68, -r * 0.32);
+      ctx.lineTo(-r * 0.45, r * 0.2);
+      ctx.moveTo(r * 0.68, -r * 0.32);
+      ctx.lineTo(r * 0.45, r * 0.2);
+      ctx.stroke();
+    } else if (icon === "dua") {
+      // Pure abstract rising rays symbolizing sincere supplication
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * r * 0.36, r * 0.55);
+        ctx.lineTo(i * r * 0.52, -r * 0.58 + Math.abs(i) * r * 0.16);
+        ctx.stroke();
+      }
+    } else {
+      // light / diamond beacon
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.78);
+      ctx.lineTo(r * 0.55, 0);
+      ctx.lineTo(0, r * 0.78);
+      ctx.lineTo(-r * 0.55, 0);
+      ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const drawTextBadge = (text: string, x: number, y: number, color?: string, alpha = 0.94) => {
+    const clean = String(text || "").trim().slice(0, 24).toUpperCase();
     if (!clean) return;
     ctx.save();
     ctx.globalAlpha = clamp01(alpha);
-    ctx.font = '700 22px "Montserrat", "DejaVu Sans", sans-serif';
+    ctx.font = `800 22px ${EXPLAINER_FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const tw = ctx.measureText(clean).width + 34;
-    ctx.fillStyle = pal.cardBg;
+    const tw = Math.min(360, ctx.measureText(clean).width + 38);
+    const sx = clampSafeX(x, tw / 2);
+    const sy = clampSafeY(y, 20);
+    ctx.fillStyle = "rgba(8, 16, 32, 0.90)";
     ctx.strokeStyle = color || pal.accent;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.roundRect(x - tw / 2, y - 18, tw, 36, 18);
+    ctx.roundRect(sx - tw / 2, sy - 20, tw, 40, 20);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = color || pal.textPrimary;
-    ctx.fillText(clean, x, y + 1);
+    ctx.fillStyle = color || "#FFFFFF";
+    drawFittedExplainerText(clean, sx, sy + 1, tw - 26, 22, 14);
+    ctx.restore();
+  };
+
+  /**
+   * 1. VISUAL EXPLAINER: Stacking & Erasing Blocks (e.g. 'ГРЕХОВЕ' piling up to 'ОБЛАЦИТЕ', then erased to 0 by golden light!)
+   */
+  const drawExplainerStack = (
+    x: number,
+    baseY: number,
+    count = 6,
+    fillProgress = 0.8,
+    eraseProgress = 0,
+    labelBg = "",
+    targetTopLabel = "",
+    color = "#FB7185",
+  ) => {
+    const n = Math.max(2, Math.min(10, Math.round(count)));
+    const fp = clamp01(fillProgress);
+    const ep = clamp01(eraseProgress);
+    const blockW = 112;
+    const blockH = 26;
+    const gap = 6;
+    const sx = clampSafeX(x, blockW * 0.72);
+    const syBase = Math.max(760, Math.min(1155, baseY));
+    const stackTotalH = n * (blockH + gap);
+
+    ctx.save();
+    // Optional milestone target line at the top (e.g. 'ОБЛАЦИТЕ')
+    if (targetTopLabel) {
+      const topY = Math.max(560, syBase - stackTotalH - 18);
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 6]);
+      ctx.globalAlpha = 0.78 * (1 - ep * 0.4);
+      ctx.beginPath();
+      ctx.moveTo(sx - 85, topY);
+      ctx.lineTo(sx + 85, topY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawTextBadge(targetTopLabel, sx, topY - 22, pal.accent, 0.94);
+    }
+
+    // Individual stacking blocks rising sequentially 0 -> n-1 and dissolving top-down on eraseProgress!
+    for (let i = 0; i < n; i++) {
+      const appear = clamp01((fp * n - i) / 0.85);
+      if (appear <= 0.02) continue;
+      // Top blocks erase first as the golden forgiveness sweep moves downward
+      const topDownIdx = n - 1 - i;
+      const dissolve = ep > 0 ? clamp01((ep * (n + 1.2) - topDownIdx) / 1.1) : 0;
+      const vis = appear * (1 - dissolve);
+      const bx = sx - blockW / 2;
+      const by = syBase - (i + 1) * (blockH + gap) - (1 - easeOutBack(appear)) * 24;
+
+      if (vis > 0.03) {
+        ctx.save();
+        ctx.globalAlpha = vis * 0.92;
+        ctx.translate(sx, by + blockH / 2);
+        const sc = 0.82 + 0.18 * easeOutBack(appear);
+        ctx.scale(sc * (1 + dissolve * 0.18), sc * (1 - dissolve * 0.35));
+        const g = ctx.createLinearGradient(-blockW / 2, -blockH / 2, blockW / 2, blockH / 2);
+        g.addColorStop(0, "rgba(22, 30, 48, 0.94)");
+        g.addColorStop(1, "rgba(10, 15, 28, 0.96)");
+        ctx.fillStyle = g;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.roundRect(-blockW / 2, -blockH / 2, blockW, blockH, 8);
+        ctx.fill();
+        ctx.stroke();
+        // Inner accent bar showing weight
+        ctx.fillStyle = color;
+        ctx.globalAlpha = vis * 0.32;
+        ctx.beginPath();
+        ctx.roundRect(-blockW / 2 + 5, -blockH / 2 + 5, (blockW - 10) * (0.62 + (i / n) * 0.38), blockH - 10, 4);
+        ctx.fill();
+        ctx.restore();
+      } else if (dissolve > 0.1 && dissolve < 0.95) {
+        // Golden dissolution spark burst right as the block disappears!
+        ctx.fillStyle = pal.accent;
+        ctx.globalAlpha = (1 - dissolve) * 0.95;
+        for (let k = -2; k <= 2; k++) {
+          ctx.beginPath();
+          ctx.arc(sx + k * (18 + dissolve * 26), by + blockH / 2 - dissolve * 16, 4.2 * (1 - dissolve * 0.5), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // Radiant horizontal golden wipe bar sweeping down across the stack when erasing!
+    if (ep > 0.04 && ep < 0.96) {
+      const sweepY = lerp(syBase - stackTotalH - 10, syBase + 6, ep);
+      ctx.save();
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 12;
+      ctx.globalAlpha = Math.sin(ep * Math.PI) * 0.28;
+      ctx.beginPath();
+      ctx.moveTo(sx - 86, sweepY);
+      ctx.lineTo(sx + 86, sweepY);
+      ctx.stroke();
+      ctx.lineWidth = 4.5;
+      ctx.globalAlpha = Math.sin(ep * Math.PI) * 0.95;
+      ctx.beginPath();
+      ctx.moveTo(sx - 82, sweepY);
+      ctx.lineTo(sx + 82, sweepY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Bottom stack label or '0' clean verdict when fully erased
+    if (ep >= 0.85) {
+      drawTextBadge("0 — ОПРОСТЕНИ ✓", sx, syBase - 22, "#34D399", clamp01((ep - 0.8) / 0.2));
+    } else if (labelBg) {
+      drawTextBadge(labelBg, sx, Math.min(1172, syBase + 16), color, clamp01(fp * 2.5));
+    }
+    ctx.restore();
+  };
+
+  /**
+   * 2. VISUAL EXPLAINER: Cause ➔ Effect Animated Diagram (e.g. 'ИСКРЕНА ДУА' ➔ 'ОПРОЩЕНИЕ')
+   */
+  const drawCauseEffectFlow = (
+    leftLabel: string,
+    rightLabel: string,
+    progress: number,
+    opts?: { y?: number; leftTone?: "warning" | "neutral" | "gold"; rightTone?: "gold" | "emerald"; arrowLabel?: string },
+  ) => {
+    const pr = clamp01(progress);
+    const cy = clampSafeY(opts?.y ?? 670, 42);
+    const cardW = 285;
+    const cardH = 74;
+    const leftX = 258;
+    const rightX = 782;
+
+    const leftEnter = easeOutBack(clamp01(pr / 0.32));
+    const arrowP = easeInOut(clamp01((pr - 0.22) / 0.36));
+    const rightEnter = easeOutBack(clamp01((pr - 0.45) / 0.34));
+
+    const leftColor =
+      opts?.leftTone === "warning" ? "#FB7185" : opts?.leftTone === "neutral" ? "#93C5FD" : pal.accent;
+    const rightColor = opts?.rightTone === "emerald" ? "#34D399" : pal.accent;
+
+    ctx.save();
+    // Left Cause Card
+    if (leftEnter > 0.02) {
+      ctx.save();
+      ctx.translate(leftX, cy);
+      ctx.scale(0.84 + 0.16 * leftEnter, 0.84 + 0.16 * leftEnter);
+      ctx.globalAlpha = clamp01(pr / 0.2);
+      ctx.fillStyle = "rgba(9, 17, 34, 0.92)";
+      ctx.strokeStyle = leftColor;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 20);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#FFFFFF";
+      drawFittedExplainerText(String(leftLabel || "").toUpperCase().slice(0, 24), 0, 1, cardW - 28, 25, 16);
+      ctx.restore();
+    }
+
+    // Animated Golden Connecting Arrow (left card -> right card)
+    if (arrowP > 0.02) {
+      const x1 = leftX + cardW / 2 + 12;
+      const x2 = rightX - cardW / 2 - 14;
+      const curX = lerp(x1, x2, arrowP);
+      ctx.save();
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 10;
+      ctx.globalAlpha = 0.24;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x1, cy);
+      ctx.lineTo(curX, cy);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 4.8;
+      ctx.beginPath();
+      ctx.moveTo(x1, cy);
+      ctx.lineTo(curX, cy);
+      ctx.stroke();
+      if (arrowP > 0.72) {
+        const hs = 13 * clamp01((arrowP - 0.72) / 0.28);
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath();
+        ctx.moveTo(curX + 4, cy);
+        ctx.lineTo(curX - hs, cy - hs * 0.72);
+        ctx.lineTo(curX - hs, cy + hs * 0.72);
+        ctx.closePath();
+        ctx.fill();
+      }
+      if (opts?.arrowLabel && arrowP > 0.45) {
+        ctx.fillStyle = pal.accent;
+        drawFittedExplainerText(opts.arrowLabel.toUpperCase().slice(0, 14), (x1 + x2) / 2, cy - 22, 160, 17, 13);
+      }
+      ctx.restore();
+    }
+
+    // Right Radiant Result Card (crisp outer glow ring — 8x faster than Skia CPU shadowBlur!)
+    if (rightEnter > 0.02) {
+      ctx.save();
+      ctx.translate(rightX, cy);
+      ctx.scale(0.84 + 0.16 * rightEnter, 0.84 + 0.16 * rightEnter);
+      ctx.globalAlpha = clamp01((pr - 0.44) / 0.22);
+      ctx.strokeStyle = rightColor;
+      ctx.lineWidth = 10;
+      ctx.globalAlpha *= 0.24;
+      ctx.beginPath();
+      ctx.roundRect(-cardW / 2 - 2, -cardH / 2 - 2, cardW + 4, cardH + 4, 22);
+      ctx.stroke();
+      ctx.globalAlpha = clamp01((pr - 0.44) / 0.22);
+      ctx.fillStyle = "rgba(10, 24, 34, 0.95)";
+      ctx.strokeStyle = rightColor;
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 20);
+      ctx.fill();
+      ctx.stroke();
+      drawMiniHalalIcon("check", -cardW / 2 + 28, 0, 14, rightColor);
+      ctx.fillStyle = "#FFFFFF";
+      drawFittedExplainerText(String(rightLabel || "").toUpperCase().slice(0, 22), 14, 1, cardW - 60, 25, 16);
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
+  /**
+   * 3. VISUAL EXPLAINER: Side-by-side Animated Comparison Cards (e.g. '✕ ШИРК' vs '✓ ТАУХИД')
+   */
+  const drawComparisonCards = (
+    leftLabel: string,
+    rightLabel: string,
+    progress: number,
+    opts?: { y?: number; leftBad?: boolean; rightGood?: boolean },
+  ) => {
+    const pr = clamp01(progress);
+    const cy = clampSafeY(opts?.y ?? 672, 48);
+    const leftBad = opts?.leftBad !== false;
+    const rightGood = opts?.rightGood !== false;
+    const cardW = 310;
+    const cardH = 84;
+    const leftX = 278;
+    const rightX = 762;
+    const lEnter = easeOutBack(clamp01(pr / 0.34));
+    const rEnter = easeOutBack(clamp01((pr - 0.28) / 0.36));
+    const dimLeft = leftBad ? clamp01((pr - 0.52) / 0.35) : 0;
+
+    ctx.save();
+    // Left Card (Crossed out / dimmed when leftBad)
+    if (lEnter > 0.02) {
+      ctx.save();
+      ctx.translate(leftX, cy + dimLeft * 8);
+      ctx.scale((0.86 + 0.14 * lEnter) * (1 - dimLeft * 0.07), (0.86 + 0.14 * lEnter) * (1 - dimLeft * 0.07));
+      ctx.globalAlpha = clamp01(pr / 0.2) * (1 - dimLeft * 0.38);
+      ctx.fillStyle = "rgba(24, 12, 20, 0.90)";
+      ctx.strokeStyle = leftBad ? "#FB7185" : pal.strokeDim;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 22);
+      ctx.fill();
+      ctx.stroke();
+      if (leftBad) drawMiniHalalIcon("cross", -cardW / 2 + 32, 0, 16, "#FB7185");
+      ctx.fillStyle = leftBad ? "#FECDD3" : "#FFFFFF";
+      drawFittedExplainerText(String(leftLabel || "").toUpperCase().slice(0, 22), leftBad ? 16 : 0, 1, cardW - 64, 26, 16);
+      if (leftBad && dimLeft > 0.15) {
+        // Animated red strike-through line showing rejection
+        ctx.strokeStyle = "#FB7185";
+        ctx.lineWidth = 4;
+        ctx.globalAlpha = dimLeft * 0.92;
+        ctx.beginPath();
+        ctx.moveTo(-cardW / 2 + 22, 0);
+        ctx.lineTo(lerp(-cardW / 2 + 22, cardW / 2 - 22, dimLeft), 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Center "VS" subtle divider
+    ctx.globalAlpha = clamp01(pr / 0.35) * 0.7;
+    ctx.strokeStyle = pal.strokeDim;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(CX, cy - 36);
+    ctx.lineTo(CX, cy + 36);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Right Card (Elevated & glowing gold/emerald)
+    if (rEnter > 0.02) {
+      const lift = rightGood ? easeOut(clamp01((pr - 0.5) / 0.35)) * 10 : 0;
+      const accentC = rightGood ? pal.accent : "#7DD3FC";
+      ctx.save();
+      ctx.translate(rightX, cy - lift);
+      ctx.scale(0.86 + 0.14 * rEnter + lift * 0.005, 0.86 + 0.14 * rEnter + lift * 0.005);
+      const a = clamp01((pr - 0.25) / 0.22);
+      ctx.strokeStyle = accentC;
+      ctx.lineWidth = 10;
+      ctx.globalAlpha = a * 0.24;
+      ctx.beginPath();
+      ctx.roundRect(-cardW / 2 - 2, -cardH / 2 - 2, cardW + 4, cardH + 4, 24);
+      ctx.stroke();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "rgba(8, 26, 32, 0.95)";
+      ctx.strokeStyle = accentC;
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 22);
+      ctx.fill();
+      ctx.stroke();
+      if (rightGood) drawMiniHalalIcon("check", -cardW / 2 + 32, 0, 16, "#34D399");
+      ctx.fillStyle = "#FFFFFF";
+      drawFittedExplainerText(String(rightLabel || "").toUpperCase().slice(0, 22), rightGood ? 16 : 0, 1, cardW - 64, 27, 16);
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
+  /**
+   * 4. VISUAL EXPLAINER: Sleek Animated Cinema Meter / Progress Bar
+   */
+  const drawVisualMeter = (
+    x: number,
+    y: number,
+    width: number,
+    value01: number,
+    labelBg: string,
+    opts?: { fillColor?: string; displayValue?: string; alpha?: number },
+  ) => {
+    const w = Math.max(200, Math.min(680, width || 460));
+    const sx = clampSafeX(x, w / 2);
+    const sy = clampSafeY(y, 38);
+    const val = clamp01(value01);
+    const fc = opts?.fillColor || pal.accent;
+    const disp = opts?.displayValue || `${Math.round(val * 100)}%`;
+
+    ctx.save();
+    ctx.globalAlpha = clamp01(opts?.alpha ?? 0.95);
+    // Frosted container pill
+    ctx.fillStyle = "rgba(8, 16, 30, 0.88)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.20)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(sx - w / 2, sy - 34, w, 68, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    // Header row: Label left + numeric/status badge right
+    ctx.font = `800 20px ${EXPLAINER_FONT}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillText(String(labelBg || "").toUpperCase().slice(0, 26), sx - w / 2 + 18, sy - 13);
+    ctx.textAlign = "right";
+    ctx.fillStyle = fc;
+    ctx.fillText(disp.toUpperCase().slice(0, 14), sx + w / 2 - 18, sy - 13);
+
+    // Track & Glowing Animated Fill Bar
+    const barX = sx - w / 2 + 18;
+    const barW = w - 36;
+    const barY = sy + 8;
+    const barH = 14;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 7);
+    ctx.fill();
+
+    if (val > 0.01) {
+      ctx.fillStyle = fc;
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, Math.max(14, barW * val), barH, 7);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  /**
+   * 5. VISUAL EXPLAINER: Frosted-Glass Concept Callout Bubble with Halal Vector Icon & Pointer
+   */
+  const drawConceptBubble = (
+    x: number,
+    y: number,
+    labelBg: string,
+    progress = 1,
+    opts?: {
+      icon?: "heart" | "book" | "dua" | "shield" | "warning" | "light" | "check" | "cross" | "time" | "scale";
+      tone?: "gold" | "emerald" | "warning" | "neutral";
+      pointerDir?: "down" | "left" | "right" | "none";
+    },
+  ) => {
+    const clean = String(labelBg || "").trim().slice(0, 24).toUpperCase();
+    if (!clean) return;
+    const pr = clamp01(progress);
+    const pop = easeOutBack(clamp01(pr / 0.35));
+    if (pop <= 0.02) return;
+
+    const accentC =
+      opts?.tone === "warning"
+        ? "#FB7185"
+        : opts?.tone === "emerald"
+          ? "#34D399"
+          : opts?.tone === "neutral"
+            ? "#93C5FD"
+            : pal.accent;
+    const hasIcon = Boolean(opts?.icon);
+
+    ctx.save();
+    ctx.font = `800 22px ${EXPLAINER_FONT}`;
+    const textW = Math.min(280, ctx.measureText(clean).width);
+    const boxW = textW + (hasIcon ? 74 : 44);
+    const boxH = 54;
+    const sx = clampSafeX(x, boxW / 2);
+    const sy = clampSafeY(y, boxH / 2 + 12);
+
+    ctx.translate(sx, sy);
+    ctx.scale(0.82 + 0.18 * pop, 0.82 + 0.18 * pop);
+    ctx.globalAlpha = clamp01(pr / 0.22);
+    ctx.fillStyle = "rgba(8, 16, 32, 0.94)";
+    ctx.strokeStyle = accentC;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    // Clean pointer triangle toward actor/prop
+    const pDir = opts?.pointerDir || "down";
+    if (pDir !== "none") {
+      ctx.fillStyle = accentC;
+      ctx.beginPath();
+      if (pDir === "down") {
+        ctx.moveTo(-9, boxH / 2);
+        ctx.lineTo(9, boxH / 2);
+        ctx.lineTo(0, boxH / 2 + 11);
+      } else if (pDir === "left") {
+        ctx.moveTo(-boxW / 2, -9);
+        ctx.lineTo(-boxW / 2, 9);
+        ctx.lineTo(-boxW / 2 - 11, 0);
+      } else if (pDir === "right") {
+        ctx.moveTo(boxW / 2, -9);
+        ctx.lineTo(boxW / 2, 9);
+        ctx.lineTo(boxW / 2 + 11, 0);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (opts?.icon) {
+      drawMiniHalalIcon(opts.icon, -boxW / 2 + 28, 0, 14, accentC);
+    }
+    ctx.fillStyle = "#FFFFFF";
+    drawFittedExplainerText(clean, hasIcon ? 16 : 0, 1, boxW - (hasIcon ? 62 : 28), 22, 14);
+    ctx.restore();
+  };
+
+  /**
+   * 6. VISUAL EXPLAINER: Smooth Curved Animated Vector Arrow connecting two points
+   */
+  const drawFlowArrow = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    progress: number,
+    labelBg?: string,
+    color = pal.accent,
+  ) => {
+    const pr = easeInOut(clamp01(progress));
+    if (pr <= 0.02) return;
+    const sx1 = clampSafeX(x1, 10);
+    const sy1 = clampSafeY(y1, 10);
+    const sx2 = clampSafeX(x2, 10);
+    const sy2 = clampSafeY(y2, 10);
+    const midX = (sx1 + sx2) * 0.5;
+    const midY = (sy1 + sy2) * 0.5 - Math.min(65, Math.hypot(sx2 - sx1, sy2 - sy1) * 0.22);
+
+    const sampleQ = (u: number) => {
+      const inv = 1 - u;
+      return {
+        x: inv * inv * sx1 + 2 * inv * u * midX + u * u * sx2,
+        y: inv * inv * sy1 + 2 * inv * u * midY + u * u * sy2,
+      };
+    };
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4.6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    const steps = 28;
+    const maxS = Math.max(1, Math.round(steps * pr));
+    for (let i = 0; i <= maxS; i++) {
+      const pt = sampleQ(i / steps);
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+
+    // Arrowhead at the leading tip
+    const tip = sampleQ(pr);
+    const prev = sampleQ(Math.max(0, pr - 0.06));
+    const ang = Math.atan2(tip.y - prev.y, tip.x - prev.x);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(tip.x + Math.cos(ang) * 6, tip.y + Math.sin(ang) * 6);
+    ctx.lineTo(tip.x - Math.cos(ang - 0.55) * 18, tip.y - Math.sin(ang - 0.55) * 18);
+    ctx.lineTo(tip.x - Math.cos(ang + 0.55) * 18, tip.y - Math.sin(ang + 0.55) * 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    if (labelBg && pr > 0.45) {
+      const lblPt = sampleQ(0.5);
+      drawTextBadge(labelBg, lblPt.x, lblPt.y - 26, color, clamp01((pr - 0.45) / 0.3));
+    }
+  };
+
+  /**
+   * 7. VISUAL EXPLAINER: Kinetic Verdict Stamp ('check' ✓, 'cross' ✕, 'zero' 0, 'one' 1)
+   */
+  const drawVerdictStamp = (
+    x: number,
+    y: number,
+    type: "check" | "cross" | "zero" | "one",
+    progress: number,
+    labelBg?: string,
+  ) => {
+    const pr = clamp01(progress);
+    const pop = easeOutBack(clamp01(pr / 0.38));
+    if (pop <= 0.02) return;
+    const sx = clampSafeX(x, 60);
+    const sy = clampSafeY(y, 60);
+    const col = type === "cross" ? "#FB7185" : type === "check" ? "#34D399" : pal.accent;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(0.65 + 0.35 * pop, 0.65 + 0.35 * pop);
+    const a = clamp01(pr / 0.22);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 10;
+    ctx.globalAlpha = a * 0.24;
+    ctx.beginPath();
+    ctx.arc(0, 0, 46, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = "rgba(8, 16, 32, 0.94)";
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    if (type === "check" || type === "cross") {
+      drawMiniHalalIcon(type, 0, 0, 26, col);
+    } else {
+      ctx.fillStyle = col;
+      ctx.font = `900 44px ${EXPLAINER_FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(type === "zero" ? "0" : "1", 0, 2);
+    }
+    ctx.restore();
+
+    if (labelBg) {
+      drawTextBadge(labelBg, sx, sy + 64, col, clamp01(pr / 0.3));
+    }
+  };
+
+  /**
+   * 8. VISUAL EXPLAINER: Dramatic BEFORE ➔ AFTER Transformation Banner
+   */
+  const drawTransformationSplit = (
+    beforeLabel: string,
+    afterLabel: string,
+    wipeProgress: number,
+    y = 675,
+  ) => {
+    const wp = easeInOut(clamp01(wipeProgress));
+    const cy = clampSafeY(y, 44);
+    const totalW = 680;
+    const barH = 72;
+    const leftEdge = CX - totalW / 2;
+    const splitX = leftEdge + totalW * wp;
+
+    ctx.save();
+    // Base dark "BEFORE" track (fades as golden "AFTER" sweeps over it)
+    ctx.fillStyle = "rgba(26, 14, 24, 0.90)";
+    ctx.strokeStyle = "#FB7185";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(leftEdge, cy - barH / 2, totalW, barH, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    if (wp < 0.85) {
+      ctx.fillStyle = "#FECDD3";
+      ctx.globalAlpha = 1 - wp * 0.85;
+      drawFittedExplainerText(String(beforeLabel || "").toUpperCase().slice(0, 28), CX, cy + 1, totalW - 60, 26, 16);
+    }
+
+    // Golden radiant "AFTER" reveal clipped left-to-right!
+    if (wp > 0.03) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(leftEdge, cy - barH / 2, Math.max(24, totalW * wp), barH, 22);
+      ctx.clip();
+      const grad = ctx.createLinearGradient(leftEdge, cy, leftEdge + totalW, cy);
+      grad.addColorStop(0, "rgba(12, 42, 46, 0.96)");
+      grad.addColorStop(1, "rgba(26, 52, 42, 0.96)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(leftEdge, cy - barH / 2, totalW, barH);
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.roundRect(leftEdge + 1, cy - barH / 2 + 1, totalW - 2, barH - 2, 21);
+      ctx.stroke();
+      ctx.fillStyle = pal.accent;
+      drawFittedExplainerText(`✓ ${String(afterLabel || "").toUpperCase().slice(0, 26)}`, CX, cy + 1, totalW - 60, 27, 16);
+      ctx.restore();
+
+      // Leading glowing golden vertical transformation beam
+      if (wp < 0.97) {
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 10;
+        ctx.globalAlpha = 0.28;
+        ctx.beginPath();
+        ctx.moveTo(splitX, cy - barH / 2 - 8);
+        ctx.lineTo(splitX, cy + barH / 2 + 8);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(splitX, cy - barH / 2 - 8);
+        ctx.lineTo(splitX, cy + barH / 2 + 8);
+        ctx.stroke();
+      }
+    }
     ctx.restore();
   };
 
@@ -1883,44 +2785,52 @@ export function createLive2DCanvasApi(
     drawPerson3D,
     blendPerson3D,
     drawPerson,
-    drawPrayerMat,
-    drawFootprints,
-    drawSparkTrail,
-    drawGroundRipple,
-    drawRainOrMist,
-    drawGiftParcel,
-    drawScroll,
-    drawHeartLight,
-    drawShield,
-    drawKey,
-    drawChains,
-    drawDarkArrows,
-    drawCrescentDawn,
-    drawStoneBurden,
-    drawTextBadge,
-    drawSkyCloudsClearing,
-    drawEarthHorizonGlow,
-    drawRisingDuaRays,
-    drawArch,
-    drawPillar,
-    drawGlow,
-    drawLightBeam,
-    drawGround,
-    drawPath,
-    drawTree,
-    drawBook,
-    drawLantern,
-    drawParticles,
-    drawWaves,
-    drawStars,
-    drawCloud,
-    drawMountain,
-    drawSteps,
-    drawDoor,
-    drawScale,
-    drawHourglass,
-    drawWaterBasin,
-    playRealAction,
+    drawPrayerMat: phys(drawPrayerMat),
+    drawFootprints: phys(drawFootprints),
+    drawSparkTrail: phys(drawSparkTrail),
+    drawGroundRipple: phys(drawGroundRipple),
+    drawRainOrMist: phys(drawRainOrMist),
+    drawGiftParcel: phys(drawGiftParcel),
+    drawScroll: phys(drawScroll),
+    drawHeartLight: phys(drawHeartLight),
+    drawShield: phys(drawShield),
+    drawKey: phys(drawKey),
+    drawChains: phys(drawChains),
+    drawDarkArrows: phys(drawDarkArrows),
+    drawCrescentDawn: phys(drawCrescentDawn),
+    drawStoneBurden: phys(drawStoneBurden),
+    drawTextBadge: expl(drawTextBadge),
+    drawExplainerStack: expl(drawExplainerStack),
+    drawCauseEffectFlow: expl(drawCauseEffectFlow),
+    drawComparisonCards: expl(drawComparisonCards),
+    drawVisualMeter: expl(drawVisualMeter),
+    drawConceptBubble: expl(drawConceptBubble),
+    drawFlowArrow: expl(drawFlowArrow),
+    drawVerdictStamp: expl(drawVerdictStamp),
+    drawTransformationSplit: expl(drawTransformationSplit),
+    drawSkyCloudsClearing: phys(drawSkyCloudsClearing),
+    drawEarthHorizonGlow: phys(drawEarthHorizonGlow),
+    drawRisingDuaRays: phys(drawRisingDuaRays),
+    drawArch: phys(drawArch),
+    drawPillar: phys(drawPillar),
+    drawGlow: phys(drawGlow),
+    drawLightBeam: phys(drawLightBeam),
+    drawGround: phys(drawGround),
+    drawPath: phys(drawPath),
+    drawTree: phys(drawTree),
+    drawBook: phys(drawBook),
+    drawLantern: phys(drawLantern),
+    drawParticles: phys(drawParticles),
+    drawWaves: phys(drawWaves),
+    drawStars: phys(drawStars),
+    drawCloud: phys(drawCloud),
+    drawMountain: phys(drawMountain),
+    drawSteps: phys(drawSteps),
+    drawDoor: phys(drawDoor),
+    drawScale: phys(drawScale),
+    drawHourglass: phys(drawHourglass),
+    drawWaterBasin: phys(drawWaterBasin),
+    playRealAction: phys(playRealAction),
   };
 }
 
@@ -1975,7 +2885,7 @@ export async function compileLiveShotCode(
     const wrapped = `(function(ctx, p, t, voice, pal, api) {\n"use strict";\n${safeCode}\n})`;
     const script = new vm.Script(wrapped, { filename: "ai_live_shot.js" });
     const sandbox = vm.createContext({ Math });
-    const rawFn = script.runInContext(sandbox, { timeout: 60 });
+    const rawFn = script.runInContext(sandbox, { timeout: 260 });
     if (typeof rawFn !== "function") return null;
 
     const invokeScript = new vm.Script("__fn(__ctx, __p, __t, __voice, __pal, __api);");
@@ -1998,7 +2908,7 @@ export async function compileLiveShotCode(
         sandbox.__voice = voice;
         sandbox.__pal = pal;
         sandbox.__api = api;
-        invokeScript.runInContext(sandbox, { timeout: 45 });
+        invokeScript.runInContext(sandbox, { timeout: 260 });
       } finally {
         ctx.restore();
       }

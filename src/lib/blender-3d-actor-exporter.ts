@@ -125,6 +125,7 @@ export async function exportSceneActorCardSequenceForBlender(params: {
           overlayOn3DBackground: true,
           apply3DLighting: false,
           forBlender3DCard: true,
+          renderLayer: "actor_3d_card",
           storyScene,
           characterStyle: "tanzil_vector",
         });
