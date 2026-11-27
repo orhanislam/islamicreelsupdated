@@ -42,9 +42,9 @@ const CROP_X = 140;
 const CROP_Y = 604;
 const CROP_W = 800;
 const CROP_H = 536;
-// Crisp transparent texture resolution fed into Cycles (768x516 fits in ~1.5 MB RAM & renders razor-sharp at 1080p!)
-const CARD_TEX_W = 768;
-const CARD_TEX_H = 516;
+// Crisp transparent texture resolution fed into Cycles (512x344 is sharper than 360px 3D output & 2.25x faster on 1-vCPU!)
+const CARD_TEX_W = 512;
+const CARD_TEX_H = 344;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));

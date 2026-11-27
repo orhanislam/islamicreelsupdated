@@ -990,6 +990,7 @@ export async function planSalafiMotionStoryboard(params: {
   let prevRealAction: RealActionId | undefined;
   let prevTanzilWorld: TanzilWorldId | undefined;
   let prevBlenderStoryScene: Blender3DStorySceneId | undefined;
+  const usedBlenderSceneCounts = new Map<Blender3DStorySceneId, number>();
   const usedActorsInVideo = new Set<Motion2DActorId>();
   const finalScenes: MotionScenePlan[] = timed.map((seg, idx) => {
     const ai = aiScenes?.[idx];
@@ -1066,6 +1067,7 @@ export async function planSalafiMotionStoryboard(params: {
       params.title || "",
       idx,
       prevBlenderStoryScene,
+      usedBlenderSceneCounts,
     );
     prevBlenderStoryScene = pickedBlender3D.storyScene;
 
@@ -1136,6 +1138,9 @@ export async function planSalafiMotionStoryboard(params: {
         const targetScene = finalScenes[shot.sceneIndex];
         if (!targetScene) continue;
         targetScene.liveFramePrompt = shot.framePrompt;
+        if (shot.framePrompt?.blenderStoryScene) {
+          targetScene.blenderStoryScene = shot.framePrompt.blenderStoryScene;
+        }
         if (shot.framePrompt?.keyframes?.p00_start && shot.framePrompt?.keyframes?.p100_resolve) {
           targetScene.actionSummaryBg = `${shot.framePrompt.shotTitleBg}: ${shot.framePrompt.keyframes.p33_action}`.slice(
             0,

@@ -190,6 +190,12 @@ export interface Live2DCanvasApi {
   drawStoneBurden: (x: number, y: number, scale?: number, shatterProgress?: number, t?: number) => void;
   /** Draws a crisp small translucent badge label (e.g. 'ДУНЙА', 'АХИРА', 'САБР') */
   drawTextBadge: (text: string, x: number, y: number, color?: string, alpha?: number) => void;
+  /** Draws dramatic storm clouds parting apart at the upper stage as golden mercy light breaks through */
+  drawSkyCloudsClearing: (progress: number, t?: number, color?: string) => void;
+  /** Draws a monumental curved earth horizon where heavy dark shadows dissolve into pure golden light */
+  drawEarthHorizonGlow: (cx: number, y: number, radius?: number, clarityProgress?: number, t?: number) => void;
+  /** Draws luminous silk-like golden prayer/dua rays ascending gracefully skyward from raised hands */
+  drawRisingDuaRays: (x: number, y: number, progress: number, t?: number, color?: string) => void;
   /** Draws a 3D extruded Islamic pointed arch with recessed depth walls, bevels & floor light reflection */
   drawArch: (cx: number, bottomY: number, width: number, height: number, glowAlpha?: number) => void;
   /** Draws a 3D cylindrical shaded stone column with capital, base & specular rim */
@@ -1701,6 +1707,143 @@ export function createLive2DCanvasApi(
   const drawWaterBasin = (cx: number, bottomY: number, t = 0, splashIntensity = 0.8) => {
     drawWaterFountainBasin(ctx, cx, bottomY, t, splashIntensity, pal, 1);
   };
+
+  /** Dramatic storm clouds parting left & right as a golden mercy sunbeam breaks through */
+  const drawSkyCloudsClearing = (progress: number, t = 0, color = pal.accent) => {
+    const pr = clamp01(progress);
+    const partDist = easeInOut(pr) * 235;
+    ctx.save();
+    // Radiant golden mercy shaft descending between the parting clouds
+    if (pr > 0.08) {
+      const beamAlpha = clamp01((pr - 0.08) / 0.55) * 0.62;
+      drawLightBeam(CX, 540, CX, 1130, 38 + pr * 78, 130 + pr * 210, color, beamAlpha);
+      drawGlow(CX, 650, 120 + pr * 95, color, beamAlpha * 0.7);
+    }
+    // Left & right volumetric storm clouds rolling smoothly outward and lightening
+    const cloudAlpha = Math.max(0.18, 0.88 - pr * 0.52);
+    const bob = Math.sin(t * 1.4) * 7;
+    const drawStormBank = (cx: number, cy: number, sc: number) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = cloudAlpha;
+      const g = ctx.createLinearGradient(0, -45, 0, 42);
+      g.addColorStop(0, pr > 0.5 ? "rgba(220, 210, 195, 0.72)" : "rgba(48, 60, 82, 0.88)");
+      g.addColorStop(1, pr > 0.5 ? "rgba(95, 108, 132, 0.55)" : "rgba(18, 26, 42, 0.92)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(-58, 8, 36, 0, Math.PI * 2);
+      ctx.arc(-18, -14, 48, 0, Math.PI * 2);
+      ctx.arc(32, -8, 42, 0, Math.PI * 2);
+      ctx.arc(68, 12, 32, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+      // Sunlit golden under-rim facing the opening center
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = cloudAlpha * (0.25 + pr * 0.65);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 8, 62, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawStormBank(CX - 95 - partDist, 665 + bob, 1.18);
+    drawStormBank(CX + 95 + partDist, 675 - bob, 1.15);
+    drawStormBank(CX - 25 - partDist * 0.75, 620 - bob * 0.6, 0.88);
+    drawStormBank(CX + 35 + partDist * 0.75, 625 + bob * 0.6, 0.86);
+    ctx.restore();
+  };
+
+  /** Monumental stylized curved earth horizon where heavy dark shadows dissolve into golden mercy */
+  const drawEarthHorizonGlow = (cx: number, y: number, radius = 250, clarityProgress = 0.5, t = 0) => {
+    const cl = clamp01(clarityProgress);
+    const r = Math.max(80, Math.min(360, radius));
+    ctx.save();
+    // Rising golden atmospheric halo along the earth arc
+    const halo = ctx.createRadialGradient(cx, y, r * 0.45, cx, y, r * 1.42);
+    halo.addColorStop(0, "rgba(255, 215, 115, 0)");
+    halo.addColorStop(0.68, pal.accentGlow);
+    halo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = 0.28 + cl * 0.62;
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, y, r * 1.4, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.lineTo(cx, y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Stylized curved earth dome (top arc cleanly visible above ground)
+    const domeGrad = ctx.createLinearGradient(cx, y - r, cx, y + 10);
+    domeGrad.addColorStop(0, cl > 0.5 ? "#2B5E58" : "#1C293C");
+    domeGrad.addColorStop(1, "#0B1524");
+    ctx.globalAlpha = 0.88;
+    ctx.fillStyle = domeGrad;
+    ctx.beginPath();
+    ctx.arc(cx, y, r, Math.PI * 1.06, Math.PI * 1.94);
+    ctx.closePath();
+    ctx.fill();
+
+    // Golden mercy wave sweeping upward across the earth arc
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 5;
+    ctx.shadowColor = pal.accentGlow;
+    ctx.shadowBlur = 18;
+    ctx.globalAlpha = 0.55 + cl * 0.45;
+    ctx.beginPath();
+    ctx.arc(cx, y, r, Math.PI * (1.5 - 0.42 * cl), Math.PI * (1.5 + 0.42 * cl));
+    ctx.stroke();
+
+    // Dissolving dark dust specks floating away as clarity increases
+    if (cl < 0.92) {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(30, 38, 56, 0.72)";
+      ctx.globalAlpha = (1 - cl) * 0.75;
+      for (let i = 0; i < 9; i++) {
+        const ang = Math.PI * (1.18 + (i / 8) * 0.64);
+        const lift = cl * 75 + Math.sin(t * 2 + i) * 8;
+        const px = cx + Math.cos(ang) * (r + 12 + lift);
+        const py = y + Math.sin(ang) * (r + 12 + lift);
+        ctx.beginPath();
+        ctx.arc(px, py, (7 + (i % 3) * 3) * (1 - cl * 0.6), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  };
+
+  /** Luminous silk-like golden prayer/dua streams ascending gracefully skyward from raised hands */
+  const drawRisingDuaRays = (x: number, y: number, progress: number, t = 0, color = pal.accent) => {
+    const pr = clamp01(progress);
+    ctx.save();
+    for (let i = -2; i <= 2; i++) {
+      const spreadX = i * 26;
+      const rayH = (160 + (2 - Math.abs(i)) * 55) * (0.35 + 0.65 * easeOut(pr));
+      const sway = Math.sin(t * 2.4 + i * 1.1) * 14;
+      const g = ctx.createLinearGradient(x + spreadX * 0.35, y, x + spreadX + sway, y - rayH);
+      g.addColorStop(0, color);
+      g.addColorStop(0.55, pal.accentGlow);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 4.5 - Math.abs(i) * 0.8;
+      ctx.lineCap = "round";
+      ctx.globalAlpha = (0.35 + pr * 0.55) * (1 - Math.abs(i) * 0.14);
+      ctx.beginPath();
+      ctx.moveTo(x + spreadX * 0.25, y);
+      ctx.quadraticCurveTo(x + spreadX * 0.75 - sway * 0.5, y - rayH * 0.5, x + spreadX + sway, y - rayH);
+      ctx.stroke();
+
+      // Ascending golden light pearl riding up each prayer stream
+      const orbU = (t * 0.55 + (i + 2) * 0.21) % 1;
+      const ox = lerp(x + spreadX * 0.25, x + spreadX + sway, orbU);
+      const oy = y - rayH * orbU;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = Math.sin(orbU * Math.PI) * 0.9;
+      ctx.beginPath();
+      ctx.arc(ox, oy, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
   const playRealAction = (actionId: RealActionId, p: number, t: number, voice = 0.5) => {
     const safeAction: RealActionId = (ALL_REAL_ACTIONS as string[]).includes(actionId)
       ? actionId
@@ -1755,6 +1898,9 @@ export function createLive2DCanvasApi(
     drawCrescentDawn,
     drawStoneBurden,
     drawTextBadge,
+    drawSkyCloudsClearing,
+    drawEarthHorizonGlow,
+    drawRisingDuaRays,
     drawArch,
     drawPillar,
     drawGlow,
@@ -1922,10 +2068,10 @@ export async function verifyCompiledLiveShotDetailed(
       if (ratio > maxOpaqueRatio) maxOpaqueRatio = ratio;
     }
 
-    if (maxVisible < 10) {
+    if (maxVisible < 16) {
       return {
         ok: false,
-        reason: `Frame too empty (${maxVisible} visible samples in stage corridor)`,
+        reason: `Frame too empty (${maxVisible} visible samples in stage corridor — add richer hero motion, props & light effects!)`,
         visibleSamples: maxVisible,
         opaqueCoverageRatio: maxOpaqueRatio,
         motionDeltaSamples: 0,
@@ -1967,10 +2113,10 @@ export async function verifyCompiledLiveShotDetailed(
       if (pairDiff > motionDelta) motionDelta = pairDiff;
     }
 
-    if (motionDelta < 10) {
+    if (motionDelta < 16) {
       return {
         ok: false,
-        reason: `Animation is too static between start and end (only ${motionDelta} changed samples)`,
+        reason: `Animation is too static between start and end (only ${motionDelta} changed samples — add clear physical movement & prop progression!)`,
         visibleSamples: maxVisible,
         opaqueCoverageRatio: maxOpaqueRatio,
         motionDeltaSamples: motionDelta,

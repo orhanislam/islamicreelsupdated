@@ -1,5 +1,5 @@
 import { geminiChat } from "./gemini";
-import type { Blender3DStorySceneId } from "./meshy-3d-catalog";
+import { ALL_BLENDER_3D_STORY_SCENES, type Blender3DStorySceneId } from "./meshy-3d-catalog";
 import type { MotionPaletteSpec } from "./motion-graphics-director";
 import { requiresSymbolicOnlyAction } from "./real-action-animator";
 import { getStage3DProfile } from "./stage-3d-profiles";
@@ -193,17 +193,27 @@ export async function runLiveFrameDirectorAgent(params: {
 2. Персонажите и реквизитът ВИНАГИ се движат ПО СВОБОДНИЯ ПРЕДЕН 3D ПОД (depth 0.05 = близо до камерата, depth 0.72 = по-навътре към арката) и ИЗГЛЕЖДАТ ЧАСТ ОТ 3D ПРОСТРАНСТВОТО (с перцептивна промяна на мащаба по depth, стъпки по пода, взаимодействие със светлината отзад).
 3. НИКОГА не дублирай огромен централен реквизит (напр. огромна книга в центъра), ако задният 3D фон вече има такъв — вместо това режисирай как вярващият ВЗАИМОДЕЙСТВА с пространството (напр. приближава се по пода към светлината, сяда на молитвено килимче на предния под с малък свитък/отблясъци, вдига ръце в дуа, оставя светещи стъпки, двама братя разговарят/подават садака и т.н.).
 4. ВСЯКО ИЗРЕЧЕНИЕ ТРЯБВА ДА ИМА НАПЪЛНО РАЗЛИЧНА ХОРЕОГРАФИЯ! Забранено е две изречения в едно видео да повтарят едно и също движение, позиция или визуална метафора!
-5. БУКВАЛНА ВИЗУАЛИЗАЦИЯ НА СМИСЪЛА: Ако изречението говори за гняв -> искри на гняв угасват докато човекът сяда и поема дъх; ако говори за време -> пясъчен часовник + ускоряваща крачка; ако говори за изпитание -> златен щит отблъсква тъмни стрели; ако говори за сърце -> тъмните облачета се разсейват и сияе светлината на сърцето; ако говори за намаз -> килимче + руку -> суджуд; ако говори за знание/Коран -> свитък или отворена книга със златни лъчи; ако говори за братство/родители/садака -> двама безлики персонажа с контрастни роби!
+5. 100% БУКВАЛНА И ПРИВЛИЧАЩА КИНО-ВИЗУАЛИЗАЦИЯ НА ВСЯКО ИЗРЕЧЕНИЕ (3 ВИЗУАЛНИ СЛОЯ!):
+   - Всяка сцена ТРЯБВА да има три богати, силно въздействащи слоя: (а) Атмосферен/драматичен ефект (разтварящи се облаци със златен лъч, земния хоризонт в светлина, дъжд на милостта, пулсиращи вълни по пода), (б) Главен герой/символ с 2–3 плавни фази на действие (напр. hunched -> kneel -> dua; walk -> push_door -> raise_arms; chain_strain -> raise_arms), и (в) Тактилен реквизит, директно закачен за ръцете/пода!
+   - ПРИМЕРИ ЗА 100% БУКВАЛНО СЪВПАДЕНИЕ:
+     • „облаците на небето“ / „грехове до небето“ -> drawSkyCloudsClearing (тъмни облаци се разтварят от златен лъч) + вярващ вдига ръце в дуа + drawRisingDuaRays!
+     • „колкото земята“ / „изпълнена земя“ -> drawEarthHorizonGlow + drawStoneBurden, който се разпада на златна прах на милостта!
+     • „молиш се и се надяваш“ / „дуа“ -> blendPerson3D(kneel -> dua) + drawRisingDuaRays + drawSparkTrail към небето!
+     • „Таухид“ / „без да съдружаваш“ / „чисто единобожие“ -> единен мощен вертикален златен лъч drawLightBeam + drawHeartLight, чиито сенки изчезват в чиста светлина!
+     • „прошка“ / „опрощение“ / „милост“ -> нежен светлинен дъжд drawRainOrMist преминава в сияние + drawGroundRipple + вярващ се изправя от hunched към heart_hands!
+     • „време“ -> drawHourglass + ускоряваща крачка; „изпитание/защита“ -> drawShield + drawDarkArrows; „вериги/грехове“ -> drawChains разкъсване; „намаз“ -> drawPrayerMat + ruku -> sujood; „Коран/знание“ -> drawScroll или drawBook със златни лъчи; „братство/садака“ -> двама безлики персонажа с контрастни роби + drawGiftParcel!
+6. МОЖЕШ ДА УТОЧНИШ 3D СЦЕНАТА ("blenderStoryScene"), ако друг от 12-те 3D свята съвпада по-точно с изречението: ${ALL_BLENDER_3D_STORY_SCENES.join(", ")}.
 
 СТРОГИ САЛАФИ ХАЛАЛ ПРАВИЛА (ЗАДЪЛЖИТЕЛНИ):
 - Персонажите са САМО 100% безлики плоски 2D мъжки фигури (0 очи, 0 нос, 0 уста, 0 лица, 0 пръсти, 0 жени, 0 животни/птици, 0 музикални инструменти, 0 магия/кристални топки).
-- Ако за изречение е указано "SYMBOLIC_ONLY: TRUE" (споменава Пророк или Ангел), ЗАБРАНЕНИ са всякакви човешки фигури — режисирай 100% символична анимация (светлинни лъчи, дъжд->слънце, свитък, вериги, щит, вълни, златни искри, растящо дърво, пясъчен часовник, ключ и порта)!
+- Ако за изречение е указано "SYMBOLIC_ONLY: TRUE" (споменава Пророк или Ангел), ЗАБРАНЕНИ са всякакви човешки фигури — режисирай 100% символична кинематографична анимация (drawSkyCloudsClearing, drawEarthHorizonGlow, drawRisingDuaRays, светлинни лъчи, дъжд->слънце, свитък, вериги, щит, вълни, златни искри, растящо дърво, пясъчен часовник, ключ и порта)!
 
 ВЪРНИ САМО ВАЛИДЕН JSON обект:
 {
   "shots": [
     {
       "sceneIndex": 0,
+      "blenderStoryScene": "story_mosque_dawn",
       "shotTitleBg": "Кратко име на кадъра",
       "stageIntegrationNote": "Как обектите/персонажът стоят естествено ВЪТРЕ в 3D пода пред задния 3D декор",
       "startX": 290,
@@ -216,7 +226,7 @@ export async function runLiveFrameDirectorAgent(params: {
         "p66_climax": "Кадър 55%-85%: визуална кулминация, светлинен ефект или взаимодействие с реквизит",
         "p100_resolve": "Кадър 85%-100%: спокойно завършване и визуален преход"
       },
-      "propsAndEffects": ["drawPerson3D", "drawLantern", "drawFootprints", "drawLightBeam"]
+      "propsAndEffects": ["drawPerson3D", "drawSkyCloudsClearing", "drawRisingDuaRays", "drawGroundRipple"]
     }
   ]
 }`;
@@ -271,6 +281,12 @@ export async function runLiveFrameDirectorAgent(params: {
             return s.length >= 6 ? s.slice(0, max) : fallback;
           };
 
+          const aiStoryScene =
+            typeof ai.blenderStoryScene === "string" &&
+            (ALL_BLENDER_3D_STORY_SCENES as string[]).includes(ai.blenderStoryScene.trim())
+              ? (ai.blenderStoryScene.trim() as Blender3DStorySceneId)
+              : sc.blenderStoryScene;
+
           return {
             sceneIndex: sc.index,
             shotTitleBg: cleanStr(ai.shotTitleBg, fb.shotTitleBg, 60),
@@ -289,7 +305,7 @@ export async function runLiveFrameDirectorAgent(params: {
               ? ai.propsAndEffects.map((x: any) => String(x || "").trim()).filter(Boolean).slice(0, 8)
               : fb.propsAndEffects,
             symbolicOnly: sym,
-            blenderStoryScene: sc.blenderStoryScene,
+            blenderStoryScene: aiStoryScene,
           } satisfies LiveFrameShotPrompt;
         });
       } catch (err) {
@@ -335,6 +351,9 @@ PROPS, ATMOSPHERE & VISUAL STORYTELLING API:
   - api.drawCrescentDawn(x, y, scale?, riseProgress01?, alpha?)
   - api.drawStoneBurden(x, y, scale?, shatterProgress01?, t?)
   - api.drawTextBadge(text, x, y, color?, alpha?)
+  - api.drawSkyCloudsClearing(progress01, t?, color?)   // Dramatic dark storm clouds parting as golden mercy beam breaks through!
+  - api.drawEarthHorizonGlow(cx, y, radius?, clarityProgress01?, t?)  // Curved earth arc where dark shadows dissolve into pure golden light!
+  - api.drawRisingDuaRays(x, y, progress01, t?, color?) // Luminous silk-like golden prayer rays ascending skyward from raised hands!
   - api.drawLantern(x, y, scale?, swingAngle?, glowAlpha?)
   - api.drawBook(x, y, scale?, openProgress01?, glowAlpha?)
   - api.drawTree(x, baseY, height, growProgress01?, swayPhase?)
@@ -379,7 +398,9 @@ ${LIVE_CODER_API_REFERENCE}
 1. ЗАБРАНЕНО е да извикваш api.playRealAction(...)! Трябва да КОДИРАШ изцяло нова, уникална хореография за всяко изречение с api.drawPerson3D / api.blendPerson3D, прикрепване на обекти към sk.rHand / sk.lHand / sk.head, пропсове, светлинни лъчи, следи от стъпки и частици!
 2. ${overlayOn3DBackground ? "3D ФОНЪТ ВЕЧЕ Е РЕНДИРАН ОТЗАД! НИКОГА не викай api.drawGround(), api.drawStars(), api.drawMountain(), api.drawArch(), api.drawPillar() и НИКОГА не запълвай целия екран с ctx.fillRect(0,0,1080,1920)! Рисувай САМО прозрачния преден план (персонажи по 3D пода, интерактивен реквизит, светлини, частици), така че 3D Blender сцената да блести отзад!" : "Рисувай чисто върху отворената сцена без да закриваш заглавието (y<520) и субтитрите (y>1220)."}
 3. РЕАЛНО 3D ВПИСВАНЕ: Използвай api.drawPerson3D(x, depth, pose, opts) и api.blendPerson3D(x, depth, poseA, poseB, blendT, opts) с плавна промяна на x (210..840) и depth (0.05..0.75) — така персонажът естествено се смалява/уголемява по 3D пода и получава 3D сенки, отражения и златна контурна светлина!
-4. РЕАЛНО ДВИЖЕНИЕ ОТ p=0 ДО p=1: Всеки кадър трябва да има осезаемо, плавно движение (вървене с phase: t*6.2, плавно преминаване между пози с blendPerson3D, летящи искри/лъчи, отварящи се свитъци/врати/вериги/щит). Статичните анимации ще бъдат отхвърлени!
+4. 100% ПРОФЕСИОНАЛНО, БОГАТО И ПРИВЛИЧАЩО ДВИЖЕНИЕ ОТ p=0 ДО p=1:
+   - Всяка сцена ТРЯБВА да комбинира МИНИМУМ 3 елемента: (1) изразителен герой с blendPerson3D (или монументален символ при SYMBOLIC_ONLY=TRUE), (2) конкретен визуален реквизит, директно свързан с думите на изречението (drawSkyCloudsClearing, drawEarthHorizonGlow, drawRisingDuaRays, drawScroll, drawBook, drawHeartLight, drawShield, drawChains, drawStoneBurden, drawGiftParcel, drawKey, drawScale, drawHourglass, drawTree, drawLantern, drawPrayerMat), и (3) динамичен светлинен/атмосферен ефект (drawLightBeam, drawGroundRipple, drawSparkTrail, drawFootprints, drawParticles) модулиран с voice!
+   - Персонажът ТРЯБВА да сменя позата си плавно (напр. walk -> dua, hunched -> heart_hands, kneel -> raise_arms, chain_strain -> raise_arms) и да се движи осезаемо по x и depth — статичните или бедни анимации се отхвърлят автоматично!
 5. СТРОГО ХАЛАЛ ПРАВИЛО: Ако за дадена сцена е указано SYMBOLIC_ONLY=TRUE -> НИКОГА не извиквай drawPerson3D, blendPerson3D или drawPerson! Кодирай богата 100% символична анимация с лъчи, свитъци, дъжд/мъгла, вълни, искри, щит, ключ, вериги, везна, растящо дърво, пясъчен часовник или изгряващ полумесец!
 6. БЕЗОПАСЕН JS: Забранени са process, require, import, eval, Function, fetch, global, window, document, setTimeout, setInterval, while(true), for(;;). Не използвай променливи, които не си декларирал (strict mode!).
 

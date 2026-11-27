@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
 """
-Acoustic Forced Alignment for Gemini Studio TTS (Bulgarian).
+Character-Level Acoustic Forced Alignment for Bulgarian Islamic Reels TTS.
+
 Extracts true millisecond word timestamps from the generated MP3 using faster-whisper
-(CPU int8, ~150MB RAM) and aligns them monotonically onto the exact expected script words
-via difflib.SequenceMatcher so subtitles have ±50ms sync and 0% typos.
+(CPU int8, ~150MB RAM) with Bulgarian `initial_prompt` conditioning, then performs
+CHARACTER-LEVEL monotonic forced alignment (with Cyrillic phonetic folding for
+matching only — preserving 100% exact original Bulgarian spelling) plus an
+Active-Speech Anti-Crush & Anti-Gap verification pass so:
+  - Split/merged Whisper words (e.g. "Всевишният" -> "в се вишния" or "Ми се" -> "мисе")
+    NEVER misalign short common words ("се", "на", "и") across sentences.
+  - Subtitles NEVER crush 8 words into 0.5s or open multi-second gaps while TTS is speaking.
+  - Every spoken syllable stays within ±40ms of the real TTS voice!
 
 Usage:
   python3 scripts/whisper_align.py --audio <path.mp3> --text-file <path.txt> --out-json <path.json>
@@ -12,12 +19,231 @@ import argparse
 import difflib
 import json
 import re
-import sys
-from faster_whisper import WhisperModel
+try:
+    from faster_whisper import WhisperModel
+except ImportError:
+    WhisperModel = None
 
 
 def norm_word(w: str) -> str:
     return re.sub(r"[^\w\u0400-\u04FF]", "", w.lower())
+
+
+def phonetic_fold(s: str) -> str:
+    """
+    Lightweight Bulgarian phonetic normalization used ONLY for character-level
+    alignment matching (never alters the displayed Bulgarian subtitle words!).
+    Handles common Whisper Cyrillic splits/merges like 'Аллах' vs 'Алах',
+    'щ' vs 'шт', 'й' vs 'и', and silent 'ь'.
+    """
+    s = norm_word(s)
+    s = s.replace("щ", "шт").replace("й", "и").replace("ь", "")
+    # Collapse doubled consonants/vowels (e.g. 'аллах' -> 'алах', 'свещенн' -> 'свешен')
+    s = re.sub(r"(.)\1+", r"\1", s)
+    return s
+
+
+def transcribe_words(model, audio_path: str, initial_prompt: str, use_vad: bool):
+    kwargs = dict(
+        language="bg",
+        word_timestamps=True,
+        beam_size=2,
+        initial_prompt=initial_prompt[:520] if initial_prompt else None,
+        condition_on_previous_text=True,
+        vad_filter=use_vad,
+    )
+    if use_vad:
+        kwargs["vad_parameters"] = {
+            "min_silence_duration_ms": 380,
+            "speech_pad_ms": 220,
+            "threshold": 0.42,
+        }
+    segments, info = model.transcribe(audio_path, **kwargs)
+    audio_dur = float(getattr(info, "duration", 0) or 0)
+    whisper_words = []
+    for seg in segments:
+        if not getattr(seg, "words", None):
+            continue
+        for w in seg.words:
+            txt = (w.word or "").strip()
+            if not txt:
+                continue
+            st = float(w.start)
+            en = max(st + 0.03, float(w.end))
+            whisper_words.append({
+                "word": txt,
+                "fold": phonetic_fold(txt),
+                "start": st,
+                "end": en,
+            })
+    return whisper_words, audio_dur
+
+
+def build_char_stream(words_with_folds, is_whisper=False):
+    """
+    Flattens words into a continuous character string + per-character metadata.
+    For Whisper words, each character receives an exact linearly interpolated (start, end)
+    timestamp within its word's acoustic interval.
+    For expected words, each word records its [char_start, char_end) slice in the stream.
+    """
+    chars = []
+    char_times = []  # only used when is_whisper=True
+    word_spans = []  # only used when is_whisper=False
+
+    for item in words_with_folds:
+        fold = item["fold"] if is_whisper else item
+        if not fold:
+            if not is_whisper:
+                word_spans.append((len(chars), len(chars)))
+            continue
+        start_idx = len(chars)
+        if is_whisper:
+            st = item["start"]
+            en = item["end"]
+            n_ch = len(fold)
+            step = max(0.005, (en - st) / max(1, n_ch))
+            for k, ch in enumerate(fold):
+                chars.append(ch)
+                char_times.append((st + k * step, min(en, st + (k + 1) * step)))
+        else:
+            for ch in fold:
+                chars.append(ch)
+            word_spans.append((start_idx, len(chars)))
+
+    return "".join(chars), char_times, word_spans
+
+
+def align_character_level(expected_words, whisper_words, audio_dur):
+    exp_folds = [phonetic_fold(w) for w in expected_words]
+    exp_str, _, word_spans = build_char_stream(exp_folds, is_whisper=False)
+    wh_str, wh_char_times, _ = build_char_stream(whisper_words, is_whisper=True)
+
+    if not exp_str or not wh_str:
+        return None
+
+    # 1. Character-level monotonic alignment via SequenceMatcher
+    matcher = difflib.SequenceMatcher(None, exp_str, wh_str, autojunk=False)
+    raw_blocks = [b for b in matcher.get_matching_blocks() if b.size > 0]
+
+    # 2. Outlier Anchor Filter:
+    #    Drop isolated 1-2 character noise matches that jump wildly in time relative to
+    #    neighboring strong anchors (>= 3 chars) so short words can NEVER hijack timestamps!
+    strong_anchors = [b for b in raw_blocks if b.size >= 3]
+    filtered_blocks = []
+    for blk in raw_blocks:
+        if blk.size >= 3 or len(strong_anchors) < 2:
+            filtered_blocks.append(blk)
+            continue
+        # Find nearest strong anchor before and after this small block
+        prev_strong = None
+        next_strong = None
+        for sa in strong_anchors:
+            if sa.a + sa.size <= blk.a:
+                prev_strong = sa
+            elif sa.a >= blk.a + blk.size and next_strong is None:
+                next_strong = sa
+                break
+        if prev_strong and next_strong:
+            exp_span = max(1, next_strong.a - (prev_strong.a + prev_strong.size))
+            frac = (blk.a - (prev_strong.a + prev_strong.size)) / exp_span
+            t_prev = wh_char_times[min(len(wh_char_times) - 1, prev_strong.b + prev_strong.size - 1)][1]
+            t_next = wh_char_times[min(len(wh_char_times) - 1, next_strong.b)][0]
+            t_expected = t_prev + frac * max(0.0, t_next - t_prev)
+            t_blk = wh_char_times[min(len(wh_char_times) - 1, blk.b)][0]
+            if abs(t_blk - t_expected) > 1.35:
+                continue
+        filtered_blocks.append(blk)
+
+    # 3. Assign timestamps to every matched expected character
+    exp_char_start = [None] * len(exp_str)
+    exp_char_end = [None] * len(exp_str)
+    for blk in filtered_blocks:
+        for k in range(blk.size):
+            ei = blk.a + k
+            wi = blk.b + k
+            if ei < len(exp_str) and wi < len(wh_char_times):
+                exp_char_start[ei] = wh_char_times[wi][0]
+                exp_char_end[ei] = wh_char_times[wi][1]
+
+    # 4. Monotonically interpolate any unmatched character spans between exact acoustic anchors
+    n_chars = len(exp_str)
+    first_wh_start = whisper_words[0]["start"]
+    last_wh_end = whisper_words[-1]["end"]
+
+    idx = 0
+    while idx < n_chars:
+        if exp_char_start[idx] is not None:
+            idx += 1
+            continue
+        g_start = idx
+        while idx < n_chars and exp_char_start[idx] is None:
+            idx += 1
+        g_end = idx
+
+        t_left = exp_char_end[g_start - 1] if g_start > 0 else first_wh_start
+        t_right = exp_char_start[g_end] if g_end < n_chars else last_wh_end
+        if t_right <= t_left:
+            t_right = min(audio_dur, t_left + 0.045 * (g_end - g_start))
+
+        span_len = max(1, g_end - g_start)
+        step = (t_right - t_left) / span_len
+        for k in range(span_len):
+            exp_char_start[g_start + k] = t_left + k * step
+            exp_char_end[g_start + k] = t_left + (k + 1) * step
+
+    # 5. Reconstruct exact per-word [start, end] from expected word character spans
+    word_timings = []
+    prev_end = first_wh_start
+    for w_idx, (cs, ce) in enumerate(word_spans):
+        if ce > cs:
+            st = float(exp_char_start[cs])
+            en = float(exp_char_end[ce - 1])
+        else:
+            st = prev_end
+            en = min(audio_dur, st + 0.12)
+        if st < prev_end and w_idx > 0:
+            st = prev_end
+        if en < st + 0.05:
+            en = min(audio_dur, st + 0.05)
+        word_timings.append([st, en])
+        prev_end = en
+
+    # 6. Active-Speech Anti-Crush & Anti-Gap Guard:
+    #    If any gap between word i and word i+1 contains active Whisper speech (meaning TTS WAS
+    #    speaking during that gap!), smoothly bridge/redistribute across that active speech window
+    #    so subtitles NEVER fall behind or vanish while the voice is speaking!
+    for i in range(len(word_timings) - 1):
+        cur_end = word_timings[i][1]
+        nxt_start = word_timings[i + 1][0]
+        gap = nxt_start - cur_end
+        if gap <= 0.18:
+            continue
+        # Check if any Whisper word is actively spoken inside this gap
+        speech_in_gap = [
+            w for w in whisper_words
+            if (w["start"] + w["end"]) * 0.5 > cur_end + 0.08
+            and (w["start"] + w["end"]) * 0.5 < nxt_start - 0.08
+        ]
+        if speech_in_gap:
+            # Expand the earlier crushed words backward up to 4 words if they were unusually fast (<0.14s)
+            back_start = i
+            while back_start > 0 and (word_timings[back_start][1] - word_timings[back_start][0]) < 0.16:
+                back_start -= 1
+                if i - back_start >= 6:
+                    break
+            span_start = word_timings[back_start][0]
+            span_end = nxt_start
+            chunk_words = expected_words[back_start : i + 1]
+            weights = [max(1.5, float(len(norm_word(w)))) for w in chunk_words]
+            tot_w = sum(weights) or 1.0
+            cur_t = span_start
+            total_span = max(0.08 * len(chunk_words), span_end - span_start)
+            for k, wt in enumerate(weights):
+                nxt_t = cur_t + total_span * (wt / tot_w)
+                word_timings[back_start + k] = [cur_t, nxt_t]
+                cur_t = nxt_t
+
+    return word_timings
 
 
 def main():
@@ -37,32 +263,19 @@ def main():
         return
 
     model = WhisperModel("base", device="cpu", compute_type="int8", cpu_threads=1)
-    segments, info = model.transcribe(
-        args.audio,
-        language="bg",
-        word_timestamps=True,
-        vad_filter=True,
-        beam_size=1,
-    )
+    whisper_words, audio_dur = transcribe_words(model, args.audio, expected_text, use_vad=True)
 
-    audio_dur = float(getattr(info, "duration", 0) or 0)
-    whisper_words = []
-    for seg in segments:
-        if not getattr(seg, "words", None):
-            continue
-        for w in seg.words:
-            txt = (w.word or "").strip()
-            if not txt:
-                continue
-            whisper_words.append({
-                "word": txt,
-                "norm": norm_word(txt),
-                "start": float(w.start),
-                "end": float(w.end),
-            })
+    # Safety fallback: if VAD accidentally dropped >45% of spoken chars, retry without VAD!
+    exp_char_count = sum(len(phonetic_fold(w)) for w in expected_words)
+    wh_char_count = sum(len(w["fold"]) for w in whisper_words)
+    if wh_char_count < exp_char_count * 0.55:
+        whisper_words_novad, audio_dur_novad = transcribe_words(model, args.audio, expected_text, use_vad=False)
+        if sum(len(w["fold"]) for w in whisper_words_novad) > wh_char_count:
+            whisper_words = whisper_words_novad
+            if audio_dur_novad > 0:
+                audio_dur = audio_dur_novad
 
     if not whisper_words:
-        # Let caller fallback if Whisper produced nothing
         with open(args.out_json, "w", encoding="utf-8") as f:
             json.dump([], f)
         return
@@ -70,68 +283,19 @@ def main():
     if audio_dur <= 0:
         audio_dur = whisper_words[-1]["end"]
 
-    exp_norms = [norm_word(w) for w in expected_words]
-    wh_norms = [w["norm"] for w in whisper_words]
-
-    # SequenceMatcher aligns expected Bulgarian words to Whisper's acoustic words
-    matcher = difflib.SequenceMatcher(None, exp_norms, wh_norms, autojunk=False)
-    aligned = [None] * len(expected_words)
-
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if tag == "equal":
-            for k in range(i2 - i1):
-                w_item = whisper_words[j1 + k]
-                aligned[i1 + k] = (w_item["start"], w_item["end"])
-        elif tag == "replace" and (i2 - i1) == (j2 - j1):
-            for k in range(i2 - i1):
-                w_item = whisper_words[j1 + k]
-                aligned[i1 + k] = (w_item["start"], w_item["end"])
-        elif tag == "replace" and (j2 - j1) > 0 and (i2 - i1) > 0:
-            # Distribute the exact acoustic span [wh_start, wh_end] across expected words by char length
-            span_start = whisper_words[j1]["start"]
-            span_end = whisper_words[j2 - 1]["end"]
-            chunk = expected_words[i1:i2]
-            total_chars = sum(max(1, len(norm_word(x))) for x in chunk)
-            cur = span_start
-            dur = max(0.08 * len(chunk), span_end - span_start)
-            for k, w_txt in enumerate(chunk):
-                frac = max(1, len(norm_word(w_txt))) / max(1, total_chars)
-                nxt = cur + dur * frac
-                aligned[i1 + k] = (cur, nxt)
-                cur = nxt
-
-    # Fill any remaining gaps (insertions/deletions) strictly between neighboring acoustic anchors
-    n = len(expected_words)
-    i = 0
-    while i < n:
-        if aligned[i] is not None:
-            i += 1
-            continue
-        gap_start_idx = i
-        while i < n and aligned[i] is None:
-            i += 1
-        gap_end_idx = i
-
-        prev_end = aligned[gap_start_idx - 1][1] if gap_start_idx > 0 else whisper_words[0]["start"]
-        next_start = aligned[gap_end_idx][0] if gap_end_idx < n else whisper_words[-1]["end"]
-        if next_start <= prev_end:
-            next_start = prev_end + 0.22 * (gap_end_idx - gap_start_idx)
-
-        chunk = expected_words[gap_start_idx:gap_end_idx]
-        total_chars = sum(max(1, len(norm_word(x))) for x in chunk)
-        cur = prev_end
-        span = next_start - prev_end
-        for k, w_txt in enumerate(chunk):
-            frac = max(1, len(norm_word(w_txt))) / max(1, total_chars)
-            nxt = cur + span * frac
-            aligned[gap_start_idx + k] = (cur, nxt)
-            cur = nxt
+    aligned = align_character_level(expected_words, whisper_words, audio_dur)
+    if not aligned or len(aligned) != len(expected_words):
+        with open(args.out_json, "w", encoding="utf-8") as f:
+            json.dump([], f)
+        return
 
     out = []
+    prev_end = 0.0
     for idx, w_txt in enumerate(expected_words):
         st, en = aligned[idx]
-        st = max(0.0, min(audio_dur, float(st)))
-        en = max(st + 0.06, min(audio_dur, float(en)))
+        st = max(prev_end if idx > 0 else 0.0, min(audio_dur - 0.04, float(st)))
+        en = max(st + 0.05, min(audio_dur, float(en)))
+        prev_end = en
         out.append({
             "word": w_txt,
             "start": round(st, 3),

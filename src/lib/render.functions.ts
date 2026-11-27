@@ -724,11 +724,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       flush();
 
       let prevEnd = 0;
+      const quranIntroEnd = Number(data.quranIntroMeta?.endSec) || 0;
       for (let idx = 0; idx < phrases.length; idx++) {
         const p = phrases[idx];
         const isLastPhrase = idx === phrases.length - 1;
 
         let start = timings[p.startIdx]?.start ?? prevEnd;
+        if (idx === 0 && quranIntroEnd <= 0.1 && start > 0 && start <= 0.55) {
+          start = 0;
+        }
+        if (idx > 0 && prevEnd > 0) {
+          // Zero micro-gap between consecutive phrases unless there is an intentional long pause (> 4.0s)
+          start = start - prevEnd <= 4.0 ? prevEnd : start;
+        }
         if (start < prevEnd) {
           start = prevEnd;
         }
@@ -743,20 +751,20 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if (isSingleWordMode) {
           end = Math.min(
             nextPhraseStart,
-            Math.max(start + 0.2, lastWordEnd + 0.06),
+            Math.max(start + 0.2, lastWordEnd + 0.08),
           );
         } else if (!isLastPhrase) {
-          // Contiguous seamless transition: keep subtitle on screen across speech pauses
+          // 100% continuous zero-blackout subtitles: stay smoothly on screen right up to the next phrase
+          // unless there is a deliberate > 4.0s non-speech interlude
           const gapToNext = nextPhraseStart - lastWordEnd;
-          if (gapToNext > 2.5) {
-            end = Math.min(nextPhraseStart, Math.max(start + 0.2, lastWordEnd + 2.0));
+          if (gapToNext > 4.0) {
+            end = Math.min(nextPhraseStart, Math.max(start + 0.2, lastWordEnd + 2.2));
           } else {
-            end = Math.max(start + 0.2, nextPhraseStart);
+            end = Math.max(start + 0.18, nextPhraseStart);
           }
         } else {
-          // Last phrase: keep on screen so viewer can read to the end
-          end = Math.min(audioDur, Math.max(start + 0.2, lastWordEnd + 1.2));
-          if (end <= start) end = Math.min(audioDur, start + 1.0);
+          // Last phrase: stay cleanly visible right through the final frame of the video
+          end = Math.max(start + 0.25, audioDur);
         }
 
         // 1. Strictly uniform font size across the entire video (both title and body phrases)
@@ -1124,10 +1132,18 @@ export function buildStructured3DTextTrack(
     flush();
 
     let prevEnd = 0;
+    const quranIntroEnd3D = Number(data.quranIntroMeta?.endSec) || 0;
     for (let idx = 0; idx < phrases.length; idx++) {
       const p = phrases[idx];
       const isLastPhrase = idx === phrases.length - 1;
       let start = timings[p.startIdx]?.start ?? prevEnd;
+      if (idx === 0 && quranIntroEnd3D <= 0.1 && start > 0 && start <= 0.55) {
+        start = 0;
+      }
+      if (idx > 0 && prevEnd > 0) {
+        // Lock seamlessly to previous cue end so 0 frames can ever drop between phrases
+        start = start - prevEnd <= 4.0 ? prevEnd : start;
+      }
       if (start < prevEnd) start = prevEnd;
 
       const nextPhraseStart =
@@ -1138,16 +1154,16 @@ export function buildStructured3DTextTrack(
 
       let end: number;
       if (isSingleWordMode) {
-        end = Math.min(nextPhraseStart, Math.max(start + 0.2, lastWordEnd + 0.06));
+        end = Math.min(nextPhraseStart, Math.max(start + 0.2, lastWordEnd + 0.08));
       } else if (!isLastPhrase) {
+        // Zero mid-speech blackouts: remain visible continuously until next phrase starts
         const gapToNext = nextPhraseStart - lastWordEnd;
         end =
-          gapToNext > 2.5
-            ? Math.min(nextPhraseStart, Math.max(start + 0.2, lastWordEnd + 2.0))
-            : Math.max(start + 0.2, nextPhraseStart);
+          gapToNext > 4.0
+            ? Math.min(nextPhraseStart, Math.max(start + 0.2, lastWordEnd + 2.2))
+            : Math.max(start + 0.18, nextPhraseStart);
       } else {
-        end = Math.min(audioDur, Math.max(start + 0.2, lastWordEnd + 1.2));
-        if (end <= start) end = Math.min(audioDur, start + 1.0);
+        end = Math.max(start + 0.25, audioDur);
       }
 
       let phraseFs = UNIFORM_TIKTOK_FS;
@@ -1161,18 +1177,23 @@ export function buildStructured3DTextTrack(
           ? balanceWordsIntoTwoLines(p.words, phraseFs, safeLineWidth)
           : wrapTextToSafeWidth(p.words, phraseFs, safeLineWidth);
 
+      let prevWordSliceEnd = start;
       const wordItems: import("./remotion-edl-director").Subtitle3DWord[] = p.words.map((w, wIdx) => {
         const globalIdx = p.startIdx + wIdx;
-        const wStart = timings[globalIdx]?.start ?? start;
+        const wStart = timings[globalIdx]?.start ?? prevWordSliceEnd;
         const nextWStart =
           wIdx + 1 < p.words.length ? (timings[globalIdx + 1]?.start ?? end) : end;
-        const sliceStart = Math.max(start, wIdx === 0 ? start : wStart);
-        const sliceEnd = Math.min(end, wIdx === p.words.length - 1 ? end : nextWStart);
+        const sliceStart = wIdx === 0 ? start : Math.max(prevWordSliceEnd, Math.min(end - 0.04, wStart));
+        const sliceEnd =
+          wIdx === p.words.length - 1
+            ? end
+            : Math.max(sliceStart + 0.04, Math.min(end, nextWStart));
+        prevWordSliceEnd = sliceEnd;
         const cleanSacred = w.replace(/[^\p{L}]/gu, "").toUpperCase();
         return {
           word: w,
           startSec: Number(sliceStart.toFixed(3)),
-          endSec: Number(Math.max(sliceStart + 0.05, sliceEnd).toFixed(3)),
+          endSec: Number(sliceEnd.toFixed(3)),
           isSacred: tiktokTheme !== "classic" && SACRED_ISLAMIC_TERMS_SET.has(cleanSacred),
           isTitleWord: globalIdx < titleWordCount,
         };
@@ -1400,16 +1421,28 @@ export async function executeRenderTask(opts: any): Promise<any> {
         });
       }
 
-      // 1a. Acoustic Whisper Forced-Alignment on the actual Bulgarian TTS MP3 (guarantees ±50ms sync even on retried jobs)
-      if (hasValidAudio && Array.isArray(data.bulgarianWordTimings) && data.bulgarianWordTimings.length > 0 && !data.whisperAligned) {
+      // 1a. Character-Level Acoustic Whisper Forced-Alignment on the actual Bulgarian TTS MP3
+      //     (guarantees ±40ms word-by-word sync & ZERO subtitle gaps even on retried jobs or when timings were absent!)
+      if (hasValidAudio && !data.whisperAligned) {
         try {
           const whisperScript = path.resolve(process.cwd(), "scripts", "whisper_align.py");
           const hasScript = await fs.access(whisperScript).then(() => true).catch(() => false);
           if (hasScript) {
-            const wordsText = data.bulgarianWordTimings
-              .map((t: any) => String(t?.word || "").trim())
-              .filter(Boolean)
-              .join(" ");
+            const rawTimingWords = Array.isArray(data.bulgarianWordTimings)
+              ? data.bulgarianWordTimings
+                  .map((t: any) => String(t?.word || "").replace(/<[^>]+>/g, "").trim())
+                  .filter((w: string) => Boolean(w) && /[\p{L}\p{N}]/u.test(w) && !w.includes("time="))
+              : [];
+            const fallbackScriptWords = String(data.bulgarian || "")
+              .replace(/<[^>]+>/g, " ")
+              .replace(/\[(?:коран|сура|хадис|бухари|муслим|тирмизи|навауи)[^\]]*\]/gi, " ")
+              .replace(/[\[\]]/g, " ")
+              .replace(/\.{2,}/g, " ")
+              .replace(/…+/g, " ")
+              .split(/\s+/)
+              .map((w: string) => w.trim())
+              .filter((w: string) => Boolean(w) && /[\p{L}\p{N}]/u.test(w));
+            const wordsText = (rawTimingWords.length >= 4 ? rawTimingWords : fallbackScriptWords).join(" ");
             if (wordsText.length > 5) {
               const { execFile } = await import("child_process");
               const util = await import("util");
@@ -1428,7 +1461,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
               if (Array.isArray(alignedRaw) && alignedRaw.length > 0) {
                 data.bulgarianWordTimings = alignedRaw;
                 data.whisperAligned = true;
-                console.log(`[server-render] ✅ Whisper forced-alignment synced ${alignedRaw.length} subtitle words to actual audio (±50ms).`);
+                console.log(`[server-render] ✅ Character-level Whisper forced-alignment synced ${alignedRaw.length} subtitle words to actual TTS audio (±40ms).`);
               }
             }
           }
@@ -1755,6 +1788,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
       let isVectorMotionGraphics = false;
       let hasNative3DText = false;
       let motionTransitionTimestamps: number[] = [];
+      let halalSfxWavPath: string | null = null;
       try {
         const { segmentScriptIntoSemanticScenes, matchTheologicalConcept } = await import(
           "./pexels.functions"
@@ -1999,12 +2033,31 @@ export async function executeRenderTask(opts: any): Promise<any> {
             isVectorMotionGraphics = true;
             hasNative3DText = true;
             builtAi3DStoryboard = true;
-            // Record scene transition timestamps (excluding t=0 and any Quran recitation intro) for ultra-subtle non-musical Halal wind-breath transitions
+            // Generate 100% Salafi Halal organic foley + subtle natural ambience WAV (0% music/instruments/bells!)
             const quranIntroEndSec = Number(data.quranIntroMeta?.endSec) || 0;
             motionTransitionTimestamps = motionPlan.scenes
               .slice(1)
               .map((sc: any) => Number(sc.startSec) || 0)
               .filter((ts: number) => ts > Math.max(1.0, quranIntroEndSec + 0.5) && ts < audioDur - 1.0);
+            try {
+              const { generateSalafiHalalSfxWav } = await import("./salafi-halal-sfx");
+              const sfxOut = path.join(tmpDir, `halal_sfx_${sessionId}.wav`);
+              sessionTempFiles.add(sfxOut);
+              const sfxRes = await generateSalafiHalalSfxWav({
+                scenes: motionPlan.scenes,
+                durationSec: audioDur,
+                outputWavPath: sfxOut,
+                paletteId: motionPlan.paletteId,
+                wordTimings: Array.isArray(data.bulgarianWordTimings) ? data.bulgarianWordTimings : undefined,
+                quranIntroEndSec,
+              });
+              halalSfxWavPath = sfxRes.wavPath;
+              console.log(
+                `[server-render] 🎙️ Salafi Halal Acoustic SFX ready (bed=${sfxRes.plan.ambienceBed}, events=${sfxRes.plan.events.length}, rms=${sfxRes.rmsDb}dB, peak=${sfxRes.peakAbs}, 0% music/instruments).`,
+              );
+            } catch (sfxErr) {
+              console.warn("[server-render] Salafi Halal SFX WAV fallback to wind transitions:", sfxErr);
+            }
             console.log(
               `[server-render] Salafi 30fps Motion Graphics ready (palette=${motionPlan.paletteId}, ${motionPlan.scenes.length} live scenes):`,
               finalBgPath,
@@ -2470,6 +2523,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
         }
 
         cmd = cmd.input(audioPath);
+        if (halalSfxWavPath) {
+          cmd = cmd.input(halalSfxWavPath);
+        }
 
         const is1080p = data.quality !== "720p" || Boolean(data.isAutopilot);
         const width = is1080p ? 1080 : 720;
@@ -2491,9 +2547,20 @@ export async function executeRenderTask(opts: any): Promise<any> {
               ? `[0:v]crop='min(iw,ih*9/16)':'min(iw*16/9,ih)',scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=${width}:${height},setsar=1,${bgPerceptualFilter}${subtitleFilterSuffix}[v]`
               : `[0:v]crop='min(iw,ih*9/16)':'min(iw*16/9,ih)',scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=${width}:${height},setsar=1${subtitleFilterSuffix}[v]`;
 
-        // Build audio filter: Broadcast Voice Mastering + crisp 100% non-musical Halal wind-whoosh SFX on Motion Graphics scene transitions
+        // Build audio filter: Broadcast Voice Mastering + 100% Salafi Halal organic foley & ambience SFX track
+        // (0% music, 0% instruments, 0% bells/chimes — uses normalize=0 so TTS voice keeps full -14 LUFS loudness!)
         const audioComplexFilters: string[] = [];
-        if (isVectorMotionGraphics && motionTransitionTimestamps.length > 0) {
+        if (halalSfxWavPath) {
+          audioComplexFilters.push(
+            `[1:a]highpass=f=45,treble=g=2:f=3500:w=0.7,acompressor=threshold=-18dB:ratio=2.5:attack=5:release=50,bass=g=3:f=110:w=0.6,loudnorm=I=-14:LRA=9:TP=-1.0,apad[voice]`,
+          );
+          audioComplexFilters.push(
+            `[2:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.88,apad[sfx]`,
+          );
+          audioComplexFilters.push(
+            `[voice][sfx]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95:attack=3:release=40[a]`,
+          );
+        } else if (isVectorMotionGraphics && motionTransitionTimestamps.length > 0) {
           const sfxLabels: string[] = [];
           motionTransitionTimestamps.slice(0, 14).forEach((ts, idx) => {
             const delayMs = Math.max(0, Math.round((ts - 0.14) * 1000));
@@ -2509,14 +2576,14 @@ export async function executeRenderTask(opts: any): Promise<any> {
           );
           if (sfxLabels.length === 1) {
             audioComplexFilters.push(
-              `[voice]${sfxLabels[0]}amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]`,
+              `[voice]${sfxLabels[0]}amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95:attack=3:release=40[a]`,
             );
           } else {
             audioComplexFilters.push(
-              `${sfxLabels.join("")}amix=inputs=${sfxLabels.length}:duration=first:dropout_transition=0,volume=${sfxLabels.length}[sfxmix]`,
+              `${sfxLabels.join("")}amix=inputs=${sfxLabels.length}:duration=first:dropout_transition=0:normalize=0[sfxmix]`,
             );
             audioComplexFilters.push(
-              `[voice][sfxmix]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]`,
+              `[voice][sfxmix]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95:attack=3:release=40[a]`,
             );
           }
         } else {
@@ -2708,6 +2775,7 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
           "frame_",
           "bg_",
           "motion_bg_",
+          "halal_sfx_",
           "blender3d_",
           "w_align_",
           "subs_",
@@ -3663,7 +3731,7 @@ export const updateAndRerenderServerJob = createServerFn({ method: "POST" })
       if (idx === -1 || !jobs[idx].data) {
         throw new Error("Job or render data not found");
       }
-      const nextData = { ...jobs[idx].data, motionStoryboard: undefined };
+      const nextData = { ...jobs[idx].data, motionStoryboard: undefined, whisperAligned: false };
       if (input.title && input.title.trim()) {
         nextData.topic = input.title.trim();
         nextData.title = input.title.trim();

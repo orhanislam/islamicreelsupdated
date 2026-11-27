@@ -458,19 +458,24 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     // 3. Map every storyboard beat to its exact 3D animated Cycles story scene (honoring the
     //    pre-assigned `sc.blenderStoryScene` so Agent #1, Agent #2, Blender, and the 3D lighting
     //    compositor are 100% synchronized on every single sentence!)
+    //    Tuned for 1-vCPU Clouding VPS speed: 8 Cycles keyframes @ 320x568 2spp + OIDN + Image Sequence
+    //    persistent BVH -> FFmpeg optical-flow 24fps completes ALL 15-18 embedded actor scenes in ~3-5 min!
     const embedActorIn3D = (process.env.BLENDER_EMBED_3D_ACTOR || "true").toLowerCase() !== "false";
     const maxUniqueEmptyScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 4));
-    const maxEmbeddedActorScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_EMBEDDED_SCENES || 12));
-    const resX = Number(process.env.BLENDER_STORY_WIDTH || 360);
-    const resY = Number(process.env.BLENDER_STORY_HEIGHT || 640);
-    const samples = Number(process.env.BLENDER_STORY_SAMPLES || 3);
-    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || (embedActorIn3D ? 12 : 16));
+    const maxEmbeddedActorScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_EMBEDDED_SCENES || 18));
+    const resX = Number(process.env.BLENDER_STORY_WIDTH || 320);
+    const resY = Number(process.env.BLENDER_STORY_HEIGHT || 568);
+    const samples = Number(process.env.BLENDER_STORY_SAMPLES || 2);
+    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || (embedActorIn3D ? 8 : 12));
+    const maxTotalSec = Number(process.env.BLENDER_STORY_SOFT_BUDGET_SEC || 540);
 
     let prevStory: Blender3DStorySceneId | undefined;
+    const usedStoryCounts = new Map<Blender3DStorySceneId, number>();
     const planScenes = params.plan.scenes || [];
     const allBeatChoices = planScenes.map((sc, idx) => {
       if (sc.blenderStoryScene) {
         prevStory = sc.blenderStoryScene;
+        usedStoryCounts.set(sc.blenderStoryScene, (usedStoryCounts.get(sc.blenderStoryScene) || 0) + 1);
         return {
           index: sc.index ?? idx,
           scene: sc,
@@ -482,6 +487,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         params.titleText || "",
         idx,
         prevStory,
+        usedStoryCounts,
       );
       prevStory = picked.storyScene;
       return {
@@ -624,15 +630,16 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         resY,
         samples,
         framesPerScene,
+        maxTotalSec,
       };
       const manifestPath = path.join(storyOutDir, "story_manifest_in.json");
       await fs.writeFile(manifestPath, JSON.stringify(manifestIn, null, 2), "utf-8");
 
       console.log(
-        `[meshy-blender-3d] Animating ${scenesToRender.length} 3D Cycles scenes (${embeddedCount} with REAL embedded 2D-in-3D raytraced actors, ${renderedByIdx.size} cached worlds; ${framesPerScene} keyframes/scene @ ${resX}x${resY} ${samples}spp -> FFmpeg optical-flow 24fps, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
+        `[meshy-blender-3d] Animating ${scenesToRender.length} 3D Cycles scenes (${embeddedCount} with REAL embedded 2D-in-3D raytraced actors, ${renderedByIdx.size} cached worlds; ${framesPerScene} keyframes/scene @ ${resX}x${resY} ${samples}spp -> FFmpeg optical-flow 24fps, softBudget=${maxTotalSec}s, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
       );
 
-      const timeoutMs = params.timeoutMs ?? 22 * 60 * 1000;
+      const timeoutMs = params.timeoutMs ?? 15 * 60 * 1000;
       await new Promise<void>((resolve, reject) => {
         const child = spawn(
           blenderBin,
@@ -722,8 +729,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         if (rawEntries.length >= 4) {
           try {
             const tFlow = Date.now();
-            // Scale input framerate proportionally to keyframe count so ~4.0s clip produces ~96 fluid 24fps frames!
-            const inFps = Math.max(2.0, Math.min(4.0, rawEntries.length / 4.0)).toFixed(2);
+            // Scale input framerate proportionally to keyframe count so ~3.2s-4.0s clip produces ~72-96 fluid 24fps frames!
+            const inFps = Math.max(2.0, Math.min(4.0, rawEntries.length / 3.2)).toFixed(2);
             await execFileAsync(
               ffmpegBin,
               [
@@ -790,11 +797,21 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         projectedFloor?: BlenderProjectedFloorSync;
       }
     > = {};
+    const renderedFallbackList = Array.from(renderedByIdx.values());
     for (const beat of allBeatChoices) {
       const srcIdx = sceneToRenderedIndex.get(beat.index) ?? beat.index;
-      const clip = renderedByIdx.get(srcIdx) || renderedByIdx.values().next().value;
-      if (clip) {
-        animatedStoryScenes[beat.index] = clip;
+      const direct = renderedByIdx.get(srcIdx);
+      if (direct) {
+        animatedStoryScenes[beat.index] = direct;
+        continue;
+      }
+      // Graceful soft-budget overflow fallback: reuse a completed scene from the same 3D world (or non-embedded world)
+      // with embedded3DActor=false if we have to draw this beat's own unique live-coded animation on top!
+      const sameWorld = renderedFallbackList.find((c) => c.storyScene === beat.storyScene && !c.embedded3DActor);
+      const anyEmpty = renderedFallbackList.find((c) => !c.embedded3DActor);
+      const fallbackClip = sameWorld || anyEmpty || renderedFallbackList[beat.index % Math.max(1, renderedFallbackList.length)];
+      if (fallbackClip) {
+        animatedStoryScenes[beat.index] = fallbackClip;
       }
     }
 

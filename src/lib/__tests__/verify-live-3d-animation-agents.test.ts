@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import {
   ALL_BLENDER_3D_STORY_SCENES,
+  pickBlender3DStorySceneForText,
 } from "../meshy-3d-catalog";
 import {
   MOTION_PALETTES,
@@ -28,6 +29,8 @@ import {
   STAGE_3D_SCENE_PROFILES,
 } from "../stage-3d-profiles";
 import { exportSceneActorCardSequenceForBlender } from "../blender-3d-actor-exporter";
+import { generateSalafiHalalSfxWav } from "../salafi-halal-sfx";
+import { buildStructured3DTextTrack, generateAssSubtitles } from "../render.functions";
 
 async function main() {
   console.log("=== Running 3D Stage Integration & 2-Agent Live Animation Verification Suite ===");
@@ -384,6 +387,132 @@ async function main() {
       "When embedded3DActor=true, renderer must skip duplicate 2D character overlay!",
     );
     console.log("✔ 8. Anti-duplicate overlay guard verified for embedded3DActor=true Cycles scenes!");
+
+    // 9. Verify 100% Salafi Halal Acoustic SFX WAV engine (0% music/instruments, clean stereo WAV, auto-ducking & Quran silence!)
+    const sfxWavPath = path.join(tmpDir, "test_halal_sfx.wav");
+    const sfxResult = await generateSalafiHalalSfxWav({
+      scenes: plan.scenes,
+      durationSec: 8.0,
+      outputWavPath: sfxWavPath,
+      paletteId: "midnight_sapphire",
+      wordTimings: [
+        { start: 0.2, end: 1.5 },
+        { start: 2.0, end: 4.5 },
+        { start: 5.0, end: 7.5 },
+      ],
+      quranIntroEndSec: 0,
+    });
+    const wavBytes = fs.readFileSync(sfxWavPath);
+    assert.strictEqual(wavBytes.toString("ascii", 0, 4), "RIFF", "SFX output must be valid RIFF WAV");
+    assert.strictEqual(wavBytes.toString("ascii", 8, 12), "WAVE", "SFX output must be valid WAVE");
+    assert(sfxResult.plan.events.length >= 2, "SFX planner must schedule semantic transition & action foley");
+    assert(sfxResult.rmsDb > -45 && sfxResult.rmsDb < -10, `SFX RMS (${sfxResult.rmsDb}dB) must be audible yet non-clipping`);
+    assert(sfxResult.peakAbs > 0.02 && sfxResult.peakAbs <= 0.80, `SFX peak (${sfxResult.peakAbs}) must stay safely under 0dBFS`);
+    console.log(
+      `✔ 9. 100% Salafi Halal Acoustic SFX WAV verified (bed=${sfxResult.plan.ambienceBed}, events=${sfxResult.plan.events.length}, rms=${sfxResult.rmsDb}dB, peak=${sfxResult.peakAbs}, ${(wavBytes.length / 1024).toFixed(0)}KB)!`,
+    );
+
+    // 10. Verify 100% continuous zero-gap TTS subtitles in buildStructured3DTextTrack & generateAssSubtitles
+    const testTimings = [
+      { word: "Силата", start: 0.08, end: 0.5 },
+      { word: "на", start: 0.5, end: 0.72 },
+      { word: "Таухида", start: 0.72, end: 1.48 },
+      { word: "и", start: 1.48, end: 1.84 },
+      { word: "Безкрайната", start: 1.84, end: 2.7 },
+      { word: "Прошка.", start: 2.7, end: 3.16 },
+      // Simulate a long natural breath / pause (2.8s) — subtitles MUST NOT black out!
+      { word: "Аллах", start: 5.96, end: 6.4 },
+      { word: "Всевишният", start: 6.4, end: 7.2 },
+      { word: "рече", start: 7.2, end: 7.7 },
+      { word: "прошка!", start: 7.7, end: 8.3 },
+    ];
+    const track3d = buildStructured3DTextTrack(
+      {
+        topic: "Силата на Таухида и Безкрайната Прошка",
+        bulgarian: testTimings.map((w) => w.word).join(" "),
+        bulgarianWordTimings: testTimings,
+      },
+      8.5,
+    );
+    assert(track3d.cues.length >= 2, "Must generate multiple subtitle cues");
+    assert.strictEqual(track3d.cues[0].startSec, 0, "First subtitle cue must appear right at t=0.0s with zero start blackout");
+    assert(
+      track3d.cues[track3d.cues.length - 1].endSec >= 8.45,
+      "Final subtitle cue must remain visible right through audio end",
+    );
+    for (let ci = 0; ci < track3d.cues.length - 1; ci++) {
+      const gap = track3d.cues[ci + 1].startSec - track3d.cues[ci].endSec;
+      assert(
+        gap <= 0.002,
+        `Subtitle blackout gap of ${gap.toFixed(3)}s detected between cue ${ci} and ${ci + 1}!`,
+      );
+    }
+    // Verify EVERY 30fps frame from 0.0s to 8.4s resolves to an active subtitle cue!
+    for (let f = 0; f <= 252; f++) {
+      const tCheck = f / 30;
+      const hit = track3d.cues.some((c, i) =>
+        tCheck >= c.startSec && (i === track3d.cues.length - 1 ? tCheck <= c.endSec + 0.05 : tCheck < c.endSec),
+      );
+      assert(hit, `Frame t=${tCheck.toFixed(3)}s has NO active subtitle cue!`);
+    }
+    const assOut = generateAssSubtitles(
+      {
+        topic: "Силата на Таухида и Безкрайната Прошка",
+        bulgarian: testTimings.map((w) => w.word).join(" "),
+        bulgarianWordTimings: testTimings,
+      },
+      8.5,
+    );
+    assert(assOut.includes("Dialogue:") && assOut.includes("ПРОШКА"), "ASS subtitle track must compile cleanly");
+    console.log(`✔ 10. 100% TTS-locked continuous zero-blackout subtitles verified (${track3d.cues.length} cues, 253/253 frames covered)!`);
+
+    // 11. Verify 3D scene diversity fix ('рай' must NOT match 'Безкрайната') & new expressive live props!
+    const usedCounts = new Map<any, number>();
+    let prevSc: any = undefined;
+    const pickedScenes: string[] = [];
+    const hadithSentences = [
+      "Силата на Таухида и Безкрайната Прошка.",
+      "Аллах Всевишният рече: О, сине на Адам, докато Ми се молиш и се надяваш на Мен.",
+      "Ако твоите грехове достигнат облаците на небето и Ме помолиш за прошка.",
+      "Ако дойдеш при Мен с грехове почти колкото земята, без да съдружаваш нищо.",
+      "Аз ще те посрещна със също толкова опрощение и милост.",
+      "Чистото единобожие Таухид превъзхожда планини от грехове.",
+    ];
+    for (let i = 0; i < hadithSentences.length; i++) {
+      const res = pickBlender3DStorySceneForText(
+        hadithSentences[i],
+        "Силата на Таухида и Безкрайната Прошка",
+        i,
+        prevSc,
+        usedCounts,
+      );
+      assert(res.storyScene !== prevSc, "Consecutive scenes must never repeat the same 3D world");
+      prevSc = res.storyScene;
+      pickedScenes.push(res.storyScene);
+    }
+    const gateCount = pickedScenes.filter((s) => s === "story_sanctuary_gate_opening").length;
+    assert(
+      gateCount <= 2,
+      `'Безкрайната' must NOT trigger story_sanctuary_gate_opening repeatedly (got ${gateCount}/6: ${pickedScenes.join(", ")})`,
+    );
+
+    const richPropsCode = `
+      api.drawSkyCloudsClearing(p, t, pal.accent);
+      api.drawEarthHorizonGlow(api.CX, 1140, 210, p, t);
+      const sk = api.blendPerson3D(api.lerp(420, 540, api.easeInOut(p)), api.lerp(0.2, 0.45, p), "kneel", "dua", p, { facing: 1 });
+      api.drawRisingDuaRays(sk.rHand.x, sk.rHand.y - 10, p, t, pal.accent);
+      api.drawParticles(api.CX, 820, 560, 420, 18, t, -1);
+    `;
+    const richFn = await compileLiveShotCode(richPropsCode, { symbolicOnly: false, overlayOn3DBackground: true });
+    assert(richFn, "New expressive live props code must compile cleanly");
+    const richCheck = await verifyCompiledLiveShotDetailed(richFn!, pal, {
+      overlayOn3DBackground: true,
+      storyScene: "story_parting_sea_storm",
+    });
+    assert(richCheck.ok, `New expressive live props must pass visual verifier: ${richCheck.reason}`);
+    console.log(
+      `✔ 11. 3D scene diversity fix (${new Set(pickedScenes).size}/6 unique worlds, gate=${gateCount}) & new expressive live props verified (motion=${richCheck.motionDeltaSamples})!`,
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

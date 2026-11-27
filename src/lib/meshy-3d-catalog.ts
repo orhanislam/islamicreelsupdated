@@ -300,48 +300,91 @@ export function validateMeshyHalalPrompt(prompt: string): {
 /**
  * Maps any Bulgarian Quran Ayah / Hadith / Islamic story sentence to the most realistic
  * animated Blender 4.2 Cycles 3D story scene + matching Meshy GLB hero asset IDs!
+ *
+ * Matches `spokenText` FIRST (using proper Cyrillic word boundaries so e.g. 'рай' NEVER falsely
+ * matches inside 'безкрайната'!) and balances usage across the video so every sentence gets
+ * a rich, distinct, semantically faithful 3D environment.
  */
 export function pickBlender3DStorySceneForText(
   spokenText: string,
   titleText = "",
   sceneIndex = 0,
   prevScene?: Blender3DStorySceneId,
+  usedCounts?: Map<Blender3DStorySceneId, number>,
 ): {
   storyScene: Blender3DStorySceneId;
   assetIds: string[];
 } {
-  const txt = `${spokenText || ""} ${titleText || ""}`.toLowerCase();
-  let chosen: Blender3DStorySceneId | null = null;
+  const sentenceLower = String(spokenText || "").toLowerCase();
+  const titleLower = String(titleText || "").toLowerCase();
 
-  if (/(пещер|скал|кахф|камък|затворен.*вход|тримата)/i.test(txt)) {
-    chosen = "story_cave_boulder_opening";
-  } else if (/(море|вълн|муса|раздели.*вода|буря.*море|океан)/i.test(txt)) {
-    chosen = "story_parting_sea_storm";
-  } else if (/(кораб|ковчег|нух|плава|потоп)/i.test(txt)) {
-    chosen = "story_ark_waves_tawakkul";
-  } else if (/(кладенец|юсуф|пустин|дюни|пясък|жажд)/i.test(txt)) {
-    chosen = "story_desert_well_oasis";
-  } else if (/(везна|мизан|съден ден|дела|дунйа.*ахира|натеж|справедлив)/i.test(txt)) {
-    chosen = "story_mizan_scales_judgment";
-  } else if (/(време|час|часовник|аср|кратък|живот|смърт|бързай|отлагай)/i.test(txt)) {
-    chosen = "story_hourglass_asr_time";
-  } else if (/(врата|порта|ключ|дженнет|рай|изход|облекчени|отвори\s+(?:врат|порт))/i.test(txt)) {
-    chosen = "story_sanctuary_gate_opening";
-  } else if (/(абдест|уду|вода|извор|шадраван|чистот|изми|реки)/i.test(txt)) {
-    chosen = "story_wudu_courtyard_water";
-  } else if (/(дърво|маслин|семе|плод|садака|барака|расте|ризк|щедрост)/i.test(txt)) {
-    chosen = "story_growing_olive_barakah";
-  } else if (/(вериг|окови|щит|защит|шейтан|грях|тауба|покаяни|свобод|търпени|сабр)/i.test(txt)) {
-    chosen = "story_breaking_chains_freedom";
-  } else if (/(джамия|намаз|суджуд|фаджр|зора|тахаджуд|фенер|молитв|дуа|нощ)/i.test(txt)) {
-    chosen = "story_mosque_dawn";
-  } else if (/(коран|аят|сура|книга|откровени|знани|чете|сунна|хадис)/i.test(txt)) {
-    chosen = "story_quran_revelation_light";
+  const matchSceneInText = (txt: string): Blender3DStorySceneId | null => {
+    if (!txt.trim()) return null;
+    if (/(пещер|скал|кахф|камък|затворен.*вход|тримата|планин)/i.test(txt)) {
+      return "story_cave_boulder_opening";
+    }
+    if (/(море|вълн|муса|раздели.*вода|буря|облац|небето|небес|океан)/i.test(txt)) {
+      return "story_parting_sea_storm";
+    }
+    if (/(кораб|ковчег|нух|плава|потоп|уповани|тауаккул)/i.test(txt)) {
+      return "story_ark_waves_tawakkul";
+    }
+    if (/(кладенец|юсуф|пустин|дюни|пясък|жажд|земята|земя)/i.test(txt)) {
+      return "story_desert_well_oasis";
+    }
+    if (/(везна|мизан|съден\s+ден|делата|дунйа|ахира|натеж|справедлив|превъзхожд|съдружава|ширк)/i.test(txt)) {
+      return "story_mizan_scales_judgment";
+    }
+    if (/(време|час|часовник|аср|кратък|живот|смърт|бързай|отлагай|вечн)/i.test(txt)) {
+      return "story_hourglass_asr_time";
+    }
+    if (/(врата|порта|ключ|дженнет|(?<![а-яё])рай(?![а-яё])|изход|облекчени|отвори\s+(?:врат|порт)|милост)/i.test(txt)) {
+      return "story_sanctuary_gate_opening";
+    }
+    if (/(абдест|уду|вода|извор|шадраван|чистот|чисто|изми|реки|пречист|опрощени|прошк|простя|прощавам)/i.test(txt)) {
+      return "story_wudu_courtyard_water";
+    }
+    if (/(дърво|маслин|семе|плод|садака|барака|расте|ризк|щедрост|благодат)/i.test(txt)) {
+      return "story_growing_olive_barakah";
+    }
+    if (/(вериг|окови|щит|защит|шейтан|грях|грехов|тауба|покаяни|свобод|търпени|сабр)/i.test(txt)) {
+      return "story_breaking_chains_freedom";
+    }
+    if (/(джамия|намаз|суджуд|фаджр|зора|тахаджуд|фенер|молитв|молиш|помолиш|надяваш|дуа|нощ|таухид|единобожи)/i.test(txt)) {
+      return "story_mosque_dawn";
+    }
+    if (/(коран|аят|сура|книга|откровени|знани|чете|сунна|хадис|рече|казва)/i.test(txt)) {
+      return "story_quran_revelation_light";
+    }
+    return null;
+  };
+
+  // Match the ACTUAL sentence first; only consult title if sentence had zero semantic cues
+  let chosen = matchSceneInText(sentenceLower);
+  if (!chosen) {
+    const titleCandidate = matchSceneInText(titleLower);
+    const titleUseCount = titleCandidate && usedCounts ? usedCounts.get(titleCandidate) || 0 : 0;
+    if (titleCandidate && titleCandidate !== prevScene && titleUseCount < 2) {
+      chosen = titleCandidate;
+    }
   }
 
-  if (!chosen || chosen === prevScene) {
+  // Prevent repeating the exact previous scene OR over-using any single 3D world (> 2x in one video)
+  const overused = chosen && usedCounts ? (usedCounts.get(chosen) || 0) >= 2 : false;
+  if (!chosen || chosen === prevScene || overused) {
     const pool = ALL_BLENDER_3D_STORY_SCENES.filter((s) => s !== prevScene);
-    chosen = pool[sceneIndex % pool.length];
+    if (usedCounts && usedCounts.size > 0) {
+      pool.sort((a, b) => (usedCounts.get(a) || 0) - (usedCounts.get(b) || 0));
+      const minUsage = usedCounts.get(pool[0]) || 0;
+      const leastUsed = pool.filter((s) => (usedCounts.get(s) || 0) === minUsage);
+      chosen = leastUsed[sceneIndex % leastUsed.length];
+    } else {
+      chosen = pool[sceneIndex % pool.length];
+    }
+  }
+
+  if (usedCounts) {
+    usedCounts.set(chosen, (usedCounts.get(chosen) || 0) + 1);
   }
 
   const assetIds = MESHY_ISLAMIC_STORY_ASSETS.filter((a) => a.sceneIds.includes(chosen!)).map((a) => a.id);

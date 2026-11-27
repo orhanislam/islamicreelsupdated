@@ -2249,6 +2249,53 @@ function drawBlender3DExtrudedText(
  * Renders the Blender-grade 3D extruded Top Title (+ optional 3D Citation Pill)
  * and frame-accurate Word-Synced 3D Subtitles strictly inside TikTok 9:16 Safe Zones.
  */
+/**
+ * Gap-free subtitle cue lookup at frame timestamp `tSec`.
+ * Uses exact half-open intervals [startSec, endSec) with a final-cue tail guard and
+ * micro-seam fallback (<= 0.12s) so 30fps frames NEVER drop subtitles between cues!
+ */
+function findActiveSubtitleCue(cues: Subtitle3DCue[], tSec: number): Subtitle3DCue | null {
+  if (!cues || cues.length === 0) return null;
+  for (let i = 0; i < cues.length; i++) {
+    const c = cues[i];
+    const isLast = i === cues.length - 1;
+    if (tSec >= c.startSec && (isLast ? tSec <= c.endSec + 0.08 : tSec < c.endSec)) {
+      return c;
+    }
+  }
+  // Micro-seam safety net: never drop a frame due to 1-3ms floating-point rounding between cues
+  for (let i = 0; i < cues.length; i++) {
+    const c = cues[i];
+    if (tSec >= c.startSec - 0.06 && tSec <= c.endSec + 0.06) {
+      return c;
+    }
+  }
+  return null;
+}
+
+/**
+ * Gap-free active word index lookup inside an active subtitle cue.
+ * Keeps the spoken word crisply highlighted in 24K Gold right until the next word starts.
+ */
+function findActiveSubtitleWordIndex(words: Subtitle3DCue["words"], tSec: number): number {
+  if (!words || words.length === 0) return -1;
+  if (words.length === 1) return 0;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const isLast = i === words.length - 1;
+    if (tSec >= w.startSec && (isLast ? tSec <= w.endSec + 0.08 : tSec < w.endSec)) {
+      return i;
+    }
+  }
+  // If tSec sits between two words in the cue, hold the most recently started word cleanly
+  let best = 0;
+  for (let i = 0; i < words.length; i++) {
+    if (tSec >= words[i].startSec) best = i;
+    else break;
+  }
+  return best;
+}
+
 function drawBlender3DTitleAndSubtitles(
   ctx: any,
   text3d: Structured3DTextTrack,
@@ -2307,14 +2354,9 @@ function drawBlender3DTitleAndSubtitles(
   }
 
   const cues = text3d.cues || [];
-  let activeCue: Subtitle3DCue | null = null;
-  for (let i = 0; i < cues.length; i++) {
-    if (tSec >= cues[i].startSec && tSec <= cues[i].endSec) {
-      activeCue = cues[i];
-      break;
-    }
-  }
+  const activeCue = findActiveSubtitleCue(cues, tSec);
   if (!activeCue) return;
+  const activeWordIdx = findActiveSubtitleWordIndex(activeCue.words, tSec);
 
   const cueLocalT = Math.max(0, tSec - activeCue.startSec);
   const cuePop = easeOutBack(clamp01(cueLocalT / 0.20));
@@ -2345,7 +2387,8 @@ function drawBlender3DTitleAndSubtitles(
 
     for (let tIdx = 0; tIdx < tokens.length; tIdx++) {
       const tok = tokens[tIdx];
-      const wMeta = activeCue.words[wordCursor];
+      const curWordIdx = wordCursor;
+      const wMeta = activeCue.words[curWordIdx];
       wordCursor++;
 
       const wHalf = (tokenWidths[tIdx] * lineFitScale) / 2;
@@ -2353,9 +2396,7 @@ function drawBlender3DTitleAndSubtitles(
       curX += tokenWidths[tIdx] * lineFitScale + spaceW * lineFitScale;
 
       const isActive =
-        wMeta != null
-          ? tSec >= wMeta.startSec && tSec <= wMeta.endSec
-          : activeCue.words.length <= 1;
+        activeWordIdx >= 0 ? curWordIdx === activeWordIdx : activeCue.words.length <= 1;
 
       const wordLocalT = isActive && wMeta ? Math.max(0, tSec - wMeta.startSec) : 0;
       const wordScalePop = isActive ? 1 + 0.07 * easeOutBack(clamp01(wordLocalT / 0.14)) : 1;
@@ -4152,14 +4193,9 @@ function drawBlender3DTitleAndSubtitlesFromAssets(
 
   // 3. REAL BLENDER 4.2 CYCLES 3D WORD-SYNCED SUBTITLES (y ~ 1385)
   const cues = text3d.cues || [];
-  let activeCue: Subtitle3DCue | null = null;
-  for (let i = 0; i < cues.length; i++) {
-    if (tSec >= cues[i].startSec && tSec <= cues[i].endSec) {
-      activeCue = cues[i];
-      break;
-    }
-  }
+  const activeCue = findActiveSubtitleCue(cues, tSec);
   if (!activeCue) return;
+  const activeWordIdx = findActiveSubtitleWordIndex(activeCue.words, tSec);
 
   const cueLocalT = Math.max(0, tSec - activeCue.startSec);
   const cuePop = easeOutBack(clamp01(cueLocalT / 0.20));
@@ -4182,12 +4218,11 @@ function drawBlender3DTitleAndSubtitlesFromAssets(
 
     // Resolve each word's exact Blender 3D sprite (Gold when spoken, Sacred or White otherwise)
     const lineItems = tokens.map((tok) => {
-      const wMeta = activeCue!.words[wordCursor];
+      const curWordIdx = wordCursor;
+      const wMeta = activeCue!.words[curWordIdx];
       wordCursor++;
       const isActive =
-        wMeta != null
-          ? tSec >= wMeta.startSec && tSec <= wMeta.endSec
-          : activeCue!.words.length <= 1;
+        activeWordIdx >= 0 ? curWordIdx === activeWordIdx : activeCue!.words.length <= 1;
       const variant = wMeta?.isTitleWord
         ? "white"
         : isActive
