@@ -70,11 +70,13 @@ export async function exportSceneActorCardSequenceForBlender(params: {
   const framesDir = path.join(outDir, `actor_card_s${String(scene.index).padStart(2, "0")}`);
   await fs.mkdir(framesDir, { recursive: true });
 
-  const symbolicOnly = requiresSymbolicOnlyAction(
-    scene.spokenText || "",
-    titleText,
-    `${scene.headlineTop || ""} ${scene.headlineAccent || ""}`,
-  );
+  // Respect BOTH hard Salafi Prophet/Angel safety AND AI Agent #1's live `useCharacter: false` creative choice!
+  const symbolicOnly =
+    requiresSymbolicOnlyAction(
+      scene.spokenText || "",
+      titleText,
+      `${scene.headlineTop || ""} ${scene.headlineAccent || ""}`,
+    ) || scene.liveFramePrompt?.useCharacter === false;
 
   // Compile AI Agent #2's bespoke live code if available and Halal-compliant
   let liveFn: CompiledLiveShotFn | null = null;

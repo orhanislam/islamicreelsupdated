@@ -910,33 +910,78 @@ def build_and_render_story_scene(
     frame_count=16,
     polyhaven=None,
     actor_card=None,
+    live_3d_spec=None,
 ):
-    pal = PALETTE_PRESETS.get(palette_id, PALETTE_PRESETS["midnight_sapphire"])
+    base_pal = PALETTE_PRESETS.get(palette_id, PALETTE_PRESETS["midnight_sapphire"])
+    pal = dict(base_pal)
+    spec = live_3d_spec if isinstance(live_3d_spec, dict) else {}
+
+    def parse_rgb(val, fallback):
+        if isinstance(val, (list, tuple)) and len(val) == 3:
+            try:
+                return tuple(max(0.0, min(1.0, float(c))) for c in val)
+            except Exception:
+                return fallback
+        return fallback
+
+    # LIVE PER-SHOT 3D OVERRIDES (so NO two videos share identical skies, lighting, floor materials, or camera moves!)
+    pal["sky_low"] = parse_rgb(spec.get("skyLowRgb"), pal["sky_low"])
+    pal["sky_mid"] = parse_rgb(spec.get("skyMidRgb"), pal["sky_mid"])
+    pal["sky_high"] = parse_rgb(spec.get("skyHighRgb"), pal["sky_high"])
+    pal["glow"] = parse_rgb(spec.get("accentRgb"), pal["glow"])
+    pal["key_color"] = parse_rgb(spec.get("keyLightRgb"), pal["key_color"])
+
+    floor_style = str(spec.get("floorStyle") or "").strip().lower()
+    floor_rough_lo, floor_rough_hi, floor_coat = 0.12, 0.30, 0.78
+    if floor_style == "warm_sandstone":
+        pal["floor"] = (0.26, 0.19, 0.12)
+        floor_rough_lo, floor_rough_hi, floor_coat = 0.46, 0.72, 0.08
+    elif floor_style == "wet_reflective_stone":
+        pal["floor"] = (0.016, 0.026, 0.044)
+        floor_rough_lo, floor_rough_hi, floor_coat = 0.04, 0.14, 0.96
+    elif floor_style == "emerald_zellige_marble":
+        pal["floor"] = (0.012, 0.062, 0.048)
+        floor_rough_lo, floor_rough_hi, floor_coat = 0.08, 0.22, 0.88
+    elif floor_style == "obsidian_mirror":
+        pal["floor"] = (0.008, 0.010, 0.018)
+        floor_rough_lo, floor_rough_hi, floor_coat = 0.03, 0.12, 0.98
+    elif floor_style == "desert_dunes":
+        pal["floor"] = (0.28, 0.18, 0.09)
+        floor_rough_lo, floor_rough_hi, floor_coat = 0.56, 0.82, 0.02
+    elif floor_style == "dark_polished_marble":
+        floor_rough_lo, floor_rough_hi, floor_coat = 0.07, 0.20, 0.90
+
+    proc_seed = int(spec.get("proceduralSeed", 0) or 0)
+    atmo_mood = str(spec.get("atmosphereMood") or "").strip().lower()
+    cam_style = str(spec.get("cameraStyle") or "").strip().lower()
+
     ph = polyhaven if isinstance(polyhaven, dict) else {}
     ph_tex = ph.get("textures") if isinstance(ph.get("textures"), dict) else {}
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     configure_cycles_animation(scene, res_x, res_y, samples, frame_count)
+    # When live custom sky colors are provided, blend procedural custom sky cleanly instead of static cached HDRI
+    use_hdri = None if spec.get("skyMidRgb") else ph.get("hdriPath")
     setup_world_sky(
         scene,
         pal,
         palette_id=palette_id,
-        hdri_path=ph.get("hdriPath"),
+        hdri_path=use_hdri,
         frame_end=frame_count,
-        strength=1.0,
+        strength=1.08 if atmo_mood == "warm_dawn_haze" else 1.0,
     )
 
     # Photoscanned Poly Haven CC0 2K PBR Materials (seamless procedural fallback when offline!)
     mat_floor = make_pbr_polyhaven_or_procedural_mat(
         "PBRFloor",
         ph_tex.get("floor"),
-        dict(color_a=pal["floor"], color_b=tuple(c * 1.45 for c in pal["floor"]), metallic=0.14, roughness_low=0.12, roughness_high=0.30, bump_strength=0.10, noise_scale=4.0, coat=0.72),
-        box_scale=0.22,
-        coat=0.78,
+        dict(color_a=pal["floor"], color_b=tuple(min(1.0, c * 1.45) for c in pal["floor"]), metallic=0.14, roughness_low=floor_rough_lo, roughness_high=floor_rough_hi, bump_strength=0.10, noise_scale=4.0 + (proc_seed % 5) * 0.65, coat=floor_coat),
+        box_scale=0.22 + (proc_seed % 4) * 0.03,
+        coat=floor_coat,
         normal_strength=0.45,
         tint_rgb=pal["floor"],
-        tint_fac=0.55 if palette_id in ("midnight_sapphire", "emerald_royal", "obsidian_glow") else 0.18,
+        tint_fac=0.62 if floor_style else (0.55 if palette_id in ("midnight_sapphire", "emerald_royal", "obsidian_glow") else 0.18),
     )
     mat_stone = make_pbr_polyhaven_or_procedural_mat(
         "PBRStone",
@@ -993,7 +1038,8 @@ def build_and_render_story_scene(
     mat_page = make_pbr_procedural_mat("PBRPage", (0.86, 0.79, 0.64), (0.98, 0.94, 0.84), 0.0, 0.52, 0.72, 0.08, 18.0)
     mat_glow = make_pbr_procedural_mat("PBRGlow", pal["glow"], (1.0, 0.92, 0.65), 0.0, 0.1, 0.2, 0.0, 4.0, emit_rgb=pal["glow"], emit_strength=6.5)
     mat_water = make_water_mat("PBRWater")
-    mat_beam = make_volumetric_beam_mat("GodRayBeam", pal["glow"], strength=1.55)
+    beam_strength = 2.35 if atmo_mood == "dramatic_godrays" else (1.95 if atmo_mood == "storm_clearing" else 1.55)
+    mat_beam = make_volumetric_beam_mat("GodRayBeam", pal["glow"], strength=beam_strength)
 
     # Camera
     cam_data = bpy.data.cameras.new("StoryCam")
@@ -1001,21 +1047,39 @@ def build_and_render_story_scene(
     scene.collection.objects.link(cam)
     scene.camera = cam
 
-    # Default cinematic 3-point lighting
-    key_light = add_area_light(scene, "KeyLight", (-5.5, -5.0, 9.5), (48, 0, -34), pal["key_energy"], 7.5, 7.5, pal["key_color"])
+    # Default cinematic 3-point lighting (modulated live by proceduralSeed & atmosphereMood)
+    key_x = -5.5 if (proc_seed % 2 == 0) else 5.5
+    key_rot_z = -34 if (proc_seed % 2 == 0) else 34
+    key_light = add_area_light(scene, "KeyLight", (key_x, -5.0, 9.5), (48, 0, key_rot_z), pal["key_energy"], 7.5, 7.5, pal["key_color"])
     hero_bounce = add_point_light(scene, "HeroGlow", (0.0, 3.0, 2.2), 680.0, radius=1.4, color=pal["glow"])
 
     # Helper: open calibrated foreground marble stage floor (y=-4..+5 completely clear for 2D characters!)
     def add_marble_floor():
         add_foreground_stage_floor(scene, mat_floor, mat_gold, with_tile_inlays=True)
 
-    # Calibrated portrait camera presets with subtle cinema 3D parallax orbit:
-    # Horizon sits at y_screen≈825px, foreground pillars frame Y=0.2..2.6m,
-    # embedded 3D actor walks cleanly in Y=1.45..4.4m, and rear landmarks sit at Y>=7.6m!
+    # LIVE PER-SHOT CAMERA CHOREOGRAPHY (calibrated so open foreground floor stays perfectly framed!)
     CAM_START = (-0.65, -10.5, 2.12)
     CAM_END = (0.65, -8.9, 2.02)
     TGT_START = (0.0, 5.8, 0.82)
     TGT_END = (0.0, 6.4, 0.88)
+    if cam_style == "slow_dolly_in":
+        CAM_START = (0.0, -10.8, 2.12)
+        CAM_END = (0.0, -8.7, 2.02)
+    elif cam_style == "crane_rise_reveal":
+        CAM_START = (0.0, -10.4, 1.72)
+        CAM_END = (0.0, -9.2, 2.52)
+    elif cam_style == "subtle_orbit_left":
+        CAM_START = (1.15, -10.2, 2.10)
+        CAM_END = (-1.10, -9.0, 2.04)
+    elif cam_style == "subtle_orbit_right":
+        CAM_START = (-1.15, -10.2, 2.10)
+        CAM_END = (1.10, -9.0, 2.04)
+    elif cam_style == "low_hero_push":
+        CAM_START = (-0.30, -10.6, 1.62)
+        CAM_END = (0.30, -8.6, 1.80)
+    elif cam_style == "pull_back_majesty":
+        CAM_START = (0.0, -8.7, 2.04)
+        CAM_END = (0.0, -10.9, 2.26)
 
     # =========================================================================
     # 1. STORY: SANCTUARY GATE SWINGING OPEN IN 3D (Dua / Jannah / Relief)
@@ -1575,6 +1639,16 @@ def build_and_render_story_scene(
         add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=5.5)
         animate_camera_move(cam, (0.0, -10.8, 2.08), (0.0, -9.2, 2.02), TGT_START, TGT_END, frame_count)
 
+    # Apply live camera style override AFTER scene build if cameraStyle was explicitly directed per shot
+    if cam_style in ("slow_dolly_in", "crane_rise_reveal", "subtle_orbit_left", "subtle_orbit_right", "low_hero_push", "pull_back_majesty"):
+        try:
+            cam.location = CAM_START
+            cam.keyframe_insert("location", frame=1)
+            cam.location = CAM_END
+            cam.keyframe_insert("location", frame=frame_count)
+        except Exception:
+            pass
+
     # Optional TRUE 2D-in-3D Raytraced Embedded Actor Cutout Card inside the 3D Cycles world!
     actor_obj, actor_tex_node, actor_imgs = build_embedded_3d_actor_card(
         scene, cam, actor_card, pal, frame_count
@@ -1629,6 +1703,7 @@ def main():
         sc_idx = int(sc.get("index", i))
         story_id = str(sc.get("storyScene") or "story_mosque_dawn")
         actor_card = sc.get("actorCard")
+        live_3d_spec = sc.get("live3DSpec")
         has_embedded_actor = isinstance(actor_card, dict) and bool(actor_card.get("frameFiles") or actor_card.get("framesDir"))
         sc_dir = os.path.join(out_dir, f"scene_{sc_idx:02d}")
         ts = time.time()
@@ -1645,6 +1720,7 @@ def main():
             frame_count=frames_per_scene,
             polyhaven=polyhaven,
             actor_card=actor_card if has_embedded_actor else None,
+            live_3d_spec=live_3d_spec if isinstance(live_3d_spec, dict) else None,
         )
         out_scenes.append({
             "index": sc_idx,

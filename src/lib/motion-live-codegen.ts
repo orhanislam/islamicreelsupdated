@@ -199,6 +199,18 @@ export interface Live2DCanvasApi {
   /** Draws a crisp small translucent badge label (e.g. 'ДУНЙА', 'АХИРА', 'САБР') */
   drawTextBadge: (text: string, x: number, y: number, color?: string, alpha?: number) => void;
   /**
+   * LIVE BESPOKE VECTOR ART (Physical Layer):
+   * Runs a custom drawing callback `fn(ctx)` ONLY in "all" or "actor_3d_card" layer (skipped in "explainer_1080p"!)
+   * so unique custom-drawn story objects (leaking vessel, bridge, sprouting roots, mirror, etc.) live inside 3D with 0 duplication!
+   */
+  drawCustomPhysical: (fn: (ctx: any) => void) => void;
+  /**
+   * LIVE BESPOKE VECTOR ART (Razor-Sharp 1080p Explainer Layer):
+   * Runs a custom drawing callback `fn(ctx)` ONLY in "all" or "explainer_1080p" layer (skipped in 320px "actor_3d_card"!)
+   * so bespoke custom diagrams, arrows, callouts & illustrated infographics render razor-sharp at 1080x1920 @ 30fps!
+   */
+  drawCustomExplainer: (fn: (ctx: any) => void) => void;
+  /**
    * VISUAL EXPLAINER: Stacks blocks upward (`fillProgress 0..1`) with Bulgarian label (e.g. 'ГРЕХОВЕ' reaching 'ОБЛАЦИТЕ'),
    * then sweeps a golden cleansing wave down (`eraseProgress 0..1`) that dissolves them to 0!
    */
@@ -2800,6 +2812,24 @@ export function createLive2DCanvasApi(
     drawCrescentDawn: phys(drawCrescentDawn),
     drawStoneBurden: phys(drawStoneBurden),
     drawTextBadge: expl(drawTextBadge),
+    drawCustomPhysical: (fn: (c: any) => void) => {
+      if (SKIP_PHYSICAL || typeof fn !== "function") return;
+      ctx.save();
+      try {
+        fn(ctx);
+      } finally {
+        ctx.restore();
+      }
+    },
+    drawCustomExplainer: (fn: (c: any) => void) => {
+      if (SKIP_EXPLAINER || typeof fn !== "function") return;
+      ctx.save();
+      try {
+        fn(ctx);
+      } finally {
+        ctx.restore();
+      }
+    },
     drawExplainerStack: expl(drawExplainerStack),
     drawCauseEffectFlow: expl(drawCauseEffectFlow),
     drawComparisonCards: expl(drawComparisonCards),
@@ -2871,7 +2901,38 @@ export function sanitizeLiveShotCode(
 }
 
 /**
- * Compiles AI-written live animation code inside a Node `vm` sandbox with a 45ms per-frame timeout.
+ * Creates a lightweight no-op Canvas2D proxy used during the `explainer_1080p` pass so any bare
+ * freehand `ctx.*` drawing AI Agent #2 wrote for the physical 3D scene NEVER duplicates on top of
+ * the Blender 4.2 Cycles 3D frames, while `api.drawExplainer*` & `api.drawCustomExplainer(realCtx)`
+ * draw directly onto the real 1080x1920 canvas!
+ */
+function createNoOpCanvasCtxProxy(): any {
+  const dummyGrad = { addColorStop() {} };
+  const noop = () => {};
+  return new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (prop === "createLinearGradient" || prop === "createRadialGradient" || prop === "createConicGradient") {
+          return () => dummyGrad;
+        }
+        if (prop === "measureText") {
+          return (t: string) => ({ width: String(t || "").length * 14 });
+        }
+        if (prop === "getTransform") {
+          return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+        }
+        return noop;
+      },
+      set() {
+        return true;
+      },
+    },
+  );
+}
+
+/**
+ * Compiles AI-written live animation code inside a Node `vm` sandbox with a 260ms per-frame timeout.
  */
 export async function compileLiveShotCode(
   rawCode: string,
@@ -2890,6 +2951,7 @@ export async function compileLiveShotCode(
 
     const invokeScript = new vm.Script("__fn(__ctx, __p, __t, __voice, __pal, __api);");
     sandbox.__fn = rawFn;
+    const noopCtx = createNoOpCanvasCtxProxy();
 
     return (
       ctx: any,
@@ -2900,9 +2962,12 @@ export async function compileLiveShotCode(
       runtimeCtx?: LiveShotRuntimeContext,
     ) => {
       const api = createLive2DCanvasApi(ctx, pal, runtimeCtx);
+      const isExplainerOnlyPass = runtimeCtx?.renderLayer === "explainer_1080p";
       ctx.save();
       try {
-        sandbox.__ctx = ctx;
+        // Bare freehand `ctx.*` calls draw ONLY on the physical pass ("all" / "actor_3d_card"),
+        // never duplicating inside "explainer_1080p" (use api.drawCustomExplainer for crisp 1080p custom art!)
+        sandbox.__ctx = isExplainerOnlyPass ? noopCtx : ctx;
         sandbox.__p = clamp01(p);
         sandbox.__t = t;
         sandbox.__voice = voice;

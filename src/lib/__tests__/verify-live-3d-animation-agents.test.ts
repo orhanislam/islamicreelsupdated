@@ -29,7 +29,7 @@ import {
   STAGE_3D_SCENE_PROFILES,
 } from "../stage-3d-profiles";
 import { exportSceneActorCardSequenceForBlender } from "../blender-3d-actor-exporter";
-import { generateSalafiHalalSfxWav } from "../salafi-halal-sfx";
+import { generateSalafiHalalSfxWav, planSalafiHalalSfxEvents } from "../salafi-halal-sfx";
 import { buildStructured3DTextTrack, generateAssSubtitles } from "../render.functions";
 
 async function main() {
@@ -671,6 +671,171 @@ async function main() {
     }
     console.log(
       `✔ 12. All 8 Visual Explainer primitives & Dual-Layer 3D/1080p split verified (cardFloor=${cardActorFloorPx}px/upper=0, expUpper=${expUpperLeftBoxPx}px/floor=0, motion=${otherCheck.motionDeltaSamples})!`,
+    );
+
+    // 13. Verify 100% Live Zero-Repetition Engine:
+    //     (a) Freehand ctx proxy isolation + drawCustomPhysical / drawCustomExplainer dual-layer split
+    //     (b) Dynamic useCharacter=false (pure character-free storytelling + actor exporter symbolicOnly + SFX blocks footsteps)
+    //     (c) Live Blender 3D live3DSpec parameters & live SFX sfxHint override
+    const freehandDualCode = `
+      // Bare freehand ctx call -> MUST render ONLY on actor_3d_card / all (ZERO pixels on explainer_1080p!)
+      ctx.fillStyle = "#EAB308";
+      ctx.fillRect(210, 960, 70, 70);
+      // Explicit physical custom drawing -> MUST render ONLY on actor_3d_card / all
+      api.drawCustomPhysical((c) => {
+        c.fillStyle = "#38BDF8";
+        c.fillRect(360 + Math.round(p * 40), 960, 70, 70);
+      });
+      // Explicit explainer custom drawing -> MUST render ONLY on explainer_1080p / all
+      api.drawCustomExplainer((c) => {
+        c.fillStyle = "#34D399";
+        c.fillRect(680, 640 + Math.round(p * 20), 90, 60);
+      });
+    `;
+    const freehandFn = await compileLiveShotCode(freehandDualCode, {
+      symbolicOnly: true,
+      overlayOn3DBackground: true,
+    });
+    assert(freehandFn, "Freehand character-free dual-layer code must compile cleanly");
+    const freehandCheck = await verifyCompiledLiveShotDetailed(freehandFn!, pal, {
+      overlayOn3DBackground: true,
+      renderLayer: "all",
+    });
+    assert(freehandCheck.ok, `Freehand custom code failed visual self-test: ${freehandCheck.reason}`);
+
+    const countAlpha = (data: Uint8Array, x0: number, y0: number, x1: number, y1: number) => {
+      let n = 0;
+      for (let y = y0; y < y1; y += 3) {
+        for (let x = x0; x < x1; x += 3) {
+          if (data[(y * 1080 + x) * 4 + 3] > 200) n++;
+        }
+      }
+      return n;
+    };
+
+    const cPhys = createCanvas(1080, 1920);
+    freehandFn!(cPhys.getContext("2d"), 0.5, 1.5, 0.5, pal, {
+      overlayOn3DBackground: true,
+      forBlender3DCard: true,
+      renderLayer: "actor_3d_card",
+    });
+    const dPhys = cPhys.data();
+    const physBare = countAlpha(dPhys, 212, 962, 276, 1026);
+    const physCustom = countAlpha(dPhys, 382, 962, 446, 1026);
+    const physExpl = countAlpha(dPhys, 682, 652, 766, 706);
+    assert(physBare > 100, `actor_3d_card must render bare freehand ctx art (got ${physBare})`);
+    assert(physCustom > 100, `actor_3d_card must render drawCustomPhysical art (got ${physCustom})`);
+    assert.strictEqual(physExpl, 0, "actor_3d_card must NOT render drawCustomExplainer art");
+
+    const cExpFree = createCanvas(1080, 1920);
+    freehandFn!(cExpFree.getContext("2d"), 0.5, 1.5, 0.5, pal, {
+      overlayOn3DBackground: true,
+      renderLayer: "explainer_1080p",
+    });
+    const dExpFree = cExpFree.data();
+    const expBare = countAlpha(dExpFree, 212, 962, 276, 1026);
+    const expCustomPhys = countAlpha(dExpFree, 382, 962, 446, 1026);
+    const expCustomExpl = countAlpha(dExpFree, 682, 652, 766, 706);
+    assert.strictEqual(expBare, 0, "explainer_1080p NoOp proxy must block duplicate bare ctx draws over Blender 3D!");
+    assert.strictEqual(expCustomPhys, 0, "explainer_1080p must block drawCustomPhysical over Blender 3D!");
+    assert(expCustomExpl > 100, `explainer_1080p must render crisp drawCustomExplainer art (got ${expCustomExpl})`);
+
+    // Dynamic useCharacter=false must reject human primitives when compiled with symbolicOnly=true
+    const rejectedHuman = await compileLiveShotCode(
+      `api.drawPerson3D(540, 0.3, "dua", { facing: 1 });`,
+      { symbolicOnly: true, overlayOn3DBackground: true },
+    );
+    assert.strictEqual(
+      rejectedHuman,
+      null,
+      "When useCharacter=false (symbolicOnly=true), human drawing calls MUST be rejected!",
+    );
+
+    // Character-free exporter marks symbolicOnly=true when liveFramePrompt.useCharacter === false
+    const charFreeScene = {
+      ...plan.scenes[0],
+      index: 1,
+      spokenText: "Сърцето се изчиства като прозрачна вода.",
+      liveCode: freehandDualCode,
+      liveCodeVerified: true,
+      liveFramePrompt: {
+        sceneIndex: 1,
+        shotTitle: "Чистата вода на сърцето",
+        storyMechanic: "custom freehand crystalline water wave clearing dark dust",
+        useCharacter: false,
+        visualFocus: "Bespoke water clarity light",
+        cameraMood: "slow_dolly_in",
+        characterPlacement: "no character — pure symbolic visual",
+        actionBeatStart: "dark dust settles",
+        actionBeatMid: "pure glowing crystal stream washes clean",
+        actionBeatEnd: "clear serene golden glow",
+        propsAndMotifs: ["custom crystalline ripples"],
+        sfxHint: "parchment_page_turn" as const,
+        symbolicOnly: false,
+      },
+    };
+    const charFreeCard = await exportSceneActorCardSequenceForBlender({
+      scene: charFreeScene,
+      palette: pal,
+      storyScene: "story_desert_well_oasis",
+      outDir: path.join(tmpDir, "char_free_cards"),
+      frameCount: 4,
+      titleText: "Чистотата на сърцето",
+    });
+    assert(charFreeCard && charFreeCard.symbolicOnly === true, "useCharacter=false must export symbolicOnly=true card (no human floor AO)");
+
+    // SFX engine honors liveFramePrompt.sfxHint AND blocks stone_footsteps when useCharacter=false
+    const sfxPlanLive = planSalafiHalalSfxEvents({
+      scenes: [
+        {
+          ...charFreeScene,
+          index: 0,
+          startSec: 0,
+          endSec: 4,
+          durationSec: 4,
+          spokenText: "Пътят към истината върви напред и страницата се отваря.",
+          liveFramePrompt: {
+            ...charFreeScene.liveFramePrompt,
+            useCharacter: false,
+            sfxHint: "stone_footsteps", // MUST be blocked because useCharacter=false!
+          },
+        },
+        {
+          ...charFreeScene,
+          index: 1,
+          startSec: 4,
+          endSec: 8,
+          durationSec: 4,
+          spokenText: "Знанието е светлина в сърцето.",
+          liveFramePrompt: {
+            ...charFreeScene.liveFramePrompt,
+            useCharacter: false,
+            sfxHint: "parchment_page_turn",
+          },
+        },
+      ],
+      durationSec: 8,
+      paletteId: "midnight_sapphire",
+    });
+    assert(
+      !sfxPlanLive.events.some((e) => e.kind === "stone_footsteps"),
+      "stone_footsteps MUST NEVER play on a character-free (useCharacter=false) scene!",
+    );
+    assert(
+      sfxPlanLive.events.some((e) => e.kind === "parchment_page_turn"),
+      "SFX planner must honor liveFramePrompt.sfxHint ('parchment_page_turn')!",
+    );
+
+    // Verify Blender 3D Python script exposes live_3d_spec controls
+    const pyScript = fs.readFileSync(
+      path.join(process.cwd(), "scripts", "blender_3d_story_animator.py"),
+      "utf-8",
+    );
+    for (const token of ["live_3d_spec", "floorStyle", "cameraStyle", "proceduralSeed", "skyLowRgb", "atmosphereMood"]) {
+      assert(pyScript.includes(token), `blender_3d_story_animator.py missing live 3D token: ${token}`);
+    }
+    console.log(
+      `✔ 13. Live Zero-Repetition Engine verified (proxyBlocked=${expBare}/0, customPhys=${physCustom}px, customExpl=${expCustomExpl}px, useCharacter=false->symbolicOnly & no footsteps, live3DSpec & sfxHint active)!`,
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -4062,11 +4062,12 @@ function tryDrawLiveCoded3DOverlay(
 ): boolean {
   const liveShotFn = compiledLiveShots?.get(active.index);
   if (!liveShotFn) return false;
-  const mustBeSymbolic = requiresSymbolicOnlyAction(
-    active.spokenText || "",
-    effectiveTitle,
-    `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
-  );
+  const mustBeSymbolic =
+    requiresSymbolicOnlyAction(
+      active.spokenText || "",
+      effectiveTitle,
+      `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
+    ) || active.liveFramePrompt?.useCharacter === false;
   const liveCodeDrawsPerson = Boolean(
     active.liveCode && /\b(?:drawPerson|drawPerson3D|blendPerson3D)\s*\(/i.test(active.liveCode),
   );
@@ -4708,11 +4709,12 @@ export function renderMotionFrame(
   ctx.scale(entrancePop * activeCam.zoom, entrancePop * activeCam.zoom);
   ctx.translate(-STAGE_CX, -STAGE_CY);
   const effectiveTitle = options?.titleText || options?.text3d?.titleLines?.join(" ");
-  const mustBeSymbolic = requiresSymbolicOnlyAction(
-    active.spokenText || "",
-    effectiveTitle,
-    `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
-  );
+  const mustBeSymbolic =
+    requiresSymbolicOnlyAction(
+      active.spokenText || "",
+      effectiveTitle,
+      `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
+    ) || active.liveFramePrompt?.useCharacter === false;
   const liveCodeDrawsPerson = Boolean(active.liveCode && /drawPerson\s*\(/i.test(active.liveCode));
   const liveShotFn = mustBeSymbolic && liveCodeDrawsPerson ? undefined : options?.compiledLiveShots?.get(active.index);
   if (liveShotFn) {

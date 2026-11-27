@@ -1867,7 +1867,10 @@ export async function executeRenderTask(opts: any): Promise<any> {
             const preHasVerifiedLiveCode = Boolean(
               data.motionStoryboard?.scenes?.some((s: any) => Boolean(s?.liveCodeVerified && s?.liveCode)),
             );
+            // ALWAYS generate live per-sentence animations, live 3D scene specs & live SFX fresh at render time
+            // so NO two videos ever repeat (only reuse a pre-built storyboard when explicitly requested via forceReuseStoryboard!)
             const canReusePreStoryboard =
+              Boolean(data.forceReuseStoryboard) &&
               Boolean(
                 data.motionStoryboard &&
                   Array.isArray(data.motionStoryboard.scenes) &&
@@ -2050,6 +2053,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 paletteId: motionPlan.paletteId,
                 wordTimings: Array.isArray(data.bulgarianWordTimings) ? data.bulgarianWordTimings : undefined,
                 quranIntroEndSec,
+                renderSeed: Date.now(),
               });
               halalSfxWavPath = sfxRes.wavPath;
               console.log(

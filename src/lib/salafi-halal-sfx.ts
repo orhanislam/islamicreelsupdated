@@ -117,8 +117,12 @@ function chooseSceneFoley(scene: MotionScenePlan, idx: number): {
   }
 
   // 2. Mid-scene semantic action foley matched to what literally happens in the animation!
+  //    Honor AI Agent #1's live `sfxHint` first (blocking footsteps on character-free scenes!)
+  const charFree = Boolean(fp && (fp.symbolicOnly || fp.useCharacter === false));
   let action: HalalFoleyEventKind | null = null;
-  if (/(прошк|опрощ|милост|дъжд|сълз|вода|абдест|изми|чистот|пречист|оазис|кладенец|реки)/i.test(txt) || story === "story_wudu_courtyard_water" || story === "story_desert_well_oasis") {
+  if (fp?.sfxHint && !(charFree && fp.sfxHint === "stone_footsteps")) {
+    action = fp.sfxHint;
+  } else if (/(прошк|опрощ|милост|дъжд|сълз|вода|абдест|изми|чистот|пречист|оазис|кладенец|реки)/i.test(txt) || story === "story_wudu_courtyard_water" || story === "story_desert_well_oasis") {
     action = "water_mercy_ripple";
   } else if (/(вериг|окови|разкъс|освобод|щит|стрел|защит|шейтан|побед)/i.test(txt) || story === "story_breaking_chains_freedom") {
     action = "dry_chain_snap";
@@ -133,12 +137,12 @@ function chooseSceneFoley(scene: MotionScenePlan, idx: number): {
   } else if (/(фенер|нощ|тъмнин|тахаджуд|зора|фаджр|светлин|сияни)/i.test(txt) || story === "story_mosque_dawn") {
     action = "lantern_warm_flicker";
   } else if (
+    !charFree &&
     fp &&
-    !fp.symbolicOnly &&
     (Math.abs((fp.endX ?? 520) - (fp.startX ?? 520)) > 95 || Math.abs((fp.endDepth ?? 0.3) - (fp.startDepth ?? 0.3)) > 0.22)
   ) {
     action = "stone_footsteps";
-  } else if (/(път|крач|върв|тръгн|дойдеш|приближ|стъпк)/i.test(txt)) {
+  } else if (!charFree && /(път|крач|върв|тръгн|дойдеш|приближ|стъпк)/i.test(txt)) {
     action = "stone_footsteps";
   } else {
     // Gentle non-repetitive organic accent fallback
@@ -504,6 +508,7 @@ export async function generateSalafiHalalSfxWav(params: {
   paletteId?: MotionPaletteId | string;
   wordTimings?: Array<{ start: number; end: number }>;
   quranIntroEndSec?: number;
+  renderSeed?: number;
 }): Promise<{ wavPath: string; plan: HalalSfxPlan; peakAbs: number; rmsDb: number }> {
   const fs = (await import("fs")).promises;
   const plan = planSalafiHalalSfxEvents({
@@ -516,7 +521,8 @@ export async function generateSalafiHalalSfxWav(params: {
   const totalSamples = Math.max(SAMPLE_RATE, Math.ceil(plan.durationSec * SAMPLE_RATE));
   const bufL = new Float32Array(totalSamples);
   const bufR = new Float32Array(totalSamples);
-  const rng = createRng(Math.round(plan.durationSec * 1000) ^ (params.scenes.length * 9973));
+  const seedBase = params.renderSeed ?? Date.now();
+  const rng = createRng((seedBase | 0) ^ Math.round(plan.durationSec * 1000) ^ (params.scenes.length * 9973));
 
   // 1. Render subtle continuous organic natural ambience bed (two decorrelated stereo air channels)
   const svfL = new SvfFilter();

@@ -2,6 +2,7 @@ import { geminiChat } from "./gemini";
 import { ALL_BLENDER_3D_STORY_SCENES, type Blender3DStorySceneId } from "./meshy-3d-catalog";
 import type { MotionPaletteSpec } from "./motion-graphics-director";
 import { requiresSymbolicOnlyAction } from "./real-action-animator";
+import type { HalalFoleyEventKind } from "./salafi-halal-sfx";
 import { getStage3DProfile } from "./stage-3d-profiles";
 import {
   compileLiveShotCode,
@@ -27,6 +28,81 @@ import { sanitizeTheologicalRespect } from "./theological-sanitizer";
  *       and runs an automatic self-repair pass for any shot that fails validation!
  */
 
+export type Live3DFloorStyle =
+  | "dark_polished_marble"
+  | "warm_sandstone"
+  | "wet_reflective_stone"
+  | "emerald_zellige_marble"
+  | "obsidian_mirror"
+  | "desert_dunes";
+
+export type Live3DCameraStyle =
+  | "slow_dolly_in"
+  | "crane_rise_reveal"
+  | "subtle_orbit_left"
+  | "subtle_orbit_right"
+  | "low_hero_push"
+  | "pull_back_majesty";
+
+export type Live3DAtmosphereMood =
+  | "dramatic_godrays"
+  | "rising_gold_sparks"
+  | "calm_clear_night"
+  | "storm_clearing"
+  | "warm_dawn_haze";
+
+export interface Live3DSceneDirective {
+  floorStyle: Live3DFloorStyle;
+  cameraStyle: Live3DCameraStyle;
+  atmosphereMood: Live3DAtmosphereMood;
+  skyLowRgb?: [number, number, number];
+  skyMidRgb?: [number, number, number];
+  skyHighRgb?: [number, number, number];
+  accentRgb?: [number, number, number];
+  keyLightRgb?: [number, number, number];
+  proceduralSeed: number;
+}
+
+const ALL_FLOOR_STYLES: Live3DFloorStyle[] = [
+  "dark_polished_marble",
+  "warm_sandstone",
+  "wet_reflective_stone",
+  "emerald_zellige_marble",
+  "obsidian_mirror",
+  "desert_dunes",
+];
+
+const ALL_CAMERA_STYLES: Live3DCameraStyle[] = [
+  "slow_dolly_in",
+  "crane_rise_reveal",
+  "subtle_orbit_left",
+  "subtle_orbit_right",
+  "low_hero_push",
+  "pull_back_majesty",
+];
+
+const ALL_ATMOSPHERE_MOODS: Live3DAtmosphereMood[] = [
+  "dramatic_godrays",
+  "rising_gold_sparks",
+  "calm_clear_night",
+  "storm_clearing",
+  "warm_dawn_haze",
+];
+
+const ALL_SFX_HINTS: HalalFoleyEventKind[] = [
+  "silk_air_whoosh",
+  "deep_wind_gust",
+  "parchment_page_turn",
+  "stone_footsteps",
+  "water_mercy_ripple",
+  "cloth_prayer_settle",
+  "earth_stone_rumble",
+  "wood_gate_open",
+  "dry_chain_snap",
+  "sand_hourglass_trickle",
+  "lantern_warm_flicker",
+];
+
 export interface LiveFrameShotPrompt {
   sceneIndex: number;
   shotTitleBg: string;
@@ -50,10 +126,21 @@ export interface LiveFrameShotPrompt {
     p100_resolve: string;
   };
   propsAndEffects: string[];
+  /**
+   * Creative per-sentence choice decided LIVE by AI Agent #1:
+   *  - true: faceless 2D male believer best explains this sentence
+   *  - false: pure character-free visual/symbolic animation fits this sentence better!
+   * ALWAYS forced to false whenever `symbolicOnly` (Prophet/Angel) is true.
+   */
+  useCharacter: boolean;
   /** Strict Salafi Halal guardrail: true whenever Prophet/Angel is referenced (0 humans allowed!) */
   symbolicOnly: boolean;
   /** Matched Blender 4.2 Cycles 3D stage rendered behind this shot */
   blenderStoryScene: Blender3DStorySceneId;
+  /** Live per-shot 3D Blender scene directive (floor, camera, sky/accent RGB, seed) so NO two videos repeat! */
+  live3DSpec?: Live3DSceneDirective;
+  /** Live per-sentence 100% Salafi Halal organic foley hint */
+  sfxHint?: HalalFoleyEventKind;
 }
 
 export interface LiveSentenceInput {
@@ -117,32 +204,95 @@ function extractJsonPayload(raw: string): any | null {
   }
 }
 
+interface LiveVisualHistoryEntry {
+  title: string;
+  paletteId: string;
+  createdAt: number;
+  shotTitles: string[];
+  mechanics: string[];
+  cameraStyles: string[];
+  floorStyles: string[];
+}
+
+async function loadRecentLiveVisualHistory(): Promise<LiveVisualHistoryEntry[]> {
+  if (typeof window !== "undefined") return [];
+  try {
+    const fs = (await import("fs")).promises;
+    const os = await import("os");
+    const path = await import("path");
+    const memPath = path.join(os.homedir(), ".islamicreels_jobs", "live_animation_memory.json");
+    const raw = await fs.readFile(memPath, "utf-8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(-12) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function recordLiveVisualHistory(entry: LiveVisualHistoryEntry): Promise<void> {
+  if (typeof window !== "undefined") return;
+  try {
+    const fs = (await import("fs")).promises;
+    const os = await import("os");
+    const path = await import("path");
+    const dir = path.join(os.homedir(), ".islamicreels_jobs");
+    await fs.mkdir(dir, { recursive: true });
+    const memPath = path.join(dir, "live_animation_memory.json");
+    const existing = await loadRecentLiveVisualHistory();
+    const updated = [...existing, entry].slice(-12);
+    await fs.writeFile(memPath, JSON.stringify(updated, null, 2), "utf-8");
+  } catch {
+    // non-fatal
+  }
+}
+
+function parseRgbTuple(v: unknown): [number, number, number] | undefined {
+  if (!Array.isArray(v) || v.length !== 3) return undefined;
+  const nums = v.map((n) => Number(n));
+  if (nums.some((n) => !Number.isFinite(n))) return undefined;
+  // Support either 0..1 linear or 0..255 sRGB gracefully
+  const maxV = Math.max(...nums);
+  const norm = maxV > 1.05 ? nums.map((n) => clamp(n / 255, 0, 1)) : nums.map((n) => clamp(n, 0, 1));
+  return [Number(norm[0].toFixed(3)), Number(norm[1].toFixed(3)), Number(norm[2].toFixed(3))];
+}
+
+function buildLive3DSpecFallback(sceneIndex: number, renderNonce: number): Live3DSceneDirective {
+  const seed = Math.abs((renderNonce + sceneIndex * 7919) | 0) % 100000;
+  return {
+    floorStyle: ALL_FLOOR_STYLES[(seed + sceneIndex) % ALL_FLOOR_STYLES.length],
+    cameraStyle: ALL_CAMERA_STYLES[(seed + sceneIndex * 2) % ALL_CAMERA_STYLES.length],
+    atmosphereMood: ALL_ATMOSPHERE_MOODS[(seed + sceneIndex) % ALL_ATMOSPHERE_MOODS.length],
+    proceduralSeed: seed,
+  };
+}
+
 function buildDeterministicFallbackPrompt(
   sc: LiveSentenceInput,
   symbolicOnly: boolean,
+  renderNonce = 1,
 ): LiveFrameShotPrompt {
   const profile = getStage3DProfile(sc.blenderStoryScene);
-  const sideDir = sc.index % 2 === 0 ? 1 : -1;
+  const sideDir = (sc.index + renderNonce) % 2 === 0 ? 1 : -1;
   const startX = sideDir > 0 ? 290 : 750;
   const endX = sideDir > 0 ? 640 : 400;
   const startDepth = sc.index % 3 === 0 ? 0.12 : 0.45;
   const endDepth = sc.index % 3 === 0 ? 0.58 : 0.18;
-
+  const useCharacter = !symbolicOnly && sc.index % 3 !== 1;
   const fallbackLabel = `${sc.headlineAccent || sc.headlineTop || "ПОУКА"}`.trim().toUpperCase().slice(0, 18);
   return {
     sceneIndex: sc.index,
     shotTitleBg: `${sc.headlineTop} ${sc.headlineAccent}`.trim().slice(0, 48) || `Сцена ${sc.index + 1}`,
     visualExplanationBg: `Визуално показва и разяснява: ${sc.spokenText.slice(0, 95)}`,
-    explainerMechanic: symbolicOnly ? "transformation_split" : "literal_action_callout",
+    explainerMechanic: !useCharacter ? "transformation_split" : "literal_action_callout",
     calloutLabelsBg: [fallbackLabel],
-    stageIntegrationNote: symbolicOnly
+    stageIntegrationNote: !useCharacter
       ? `Символична 3D-интегрирана сцена без човешки фигури пред: ${profile.rearLandmarkBg}`
       : `Безлик 2D персонаж се движи по свободния преден 3D под пред: ${profile.rearLandmarkBg}`,
     startX,
     endX,
     startDepth,
     endDepth,
-    keyframes: symbolicOnly
+    keyframes: !useCharacter
       ? {
           p00_start: `Начало: меки златни лъчи и вълни се зараждат над свободния преден под за „${sc.spokenText.slice(0, 60)}“.`,
           p33_action: "Действие: символичният светлинен обект се разгръща плавно в центъра на предния план.",
@@ -155,11 +305,13 @@ function buildDeterministicFallbackPrompt(
           p66_climax: "Кулминация: златна светлина и искри откликват около ръцете и стъпките му по 3D пода.",
           p100_resolve: "Финал: застава спокойно, обърнат към светлината в дълбочина на 3D сцената.",
         },
-    propsAndEffects: symbolicOnly
-      ? ["drawLightBeam", "drawGroundRipple", "drawParticles"]
-      : ["drawPerson3D", "drawFootprints", "drawSparkTrail", "drawParticles"],
+    propsAndEffects: !useCharacter
+      ? ["drawLightBeam", "drawTransformationSplit", "drawGroundRipple", "drawParticles"]
+      : ["drawPerson3D", "drawConceptBubble", "drawFootprints", "drawSparkTrail"],
+    useCharacter,
     symbolicOnly,
     blenderStoryScene: sc.blenderStoryScene,
+    live3DSpec: buildLive3DSpecFallback(sc.index, renderNonce),
   };
 }
 
@@ -173,8 +325,11 @@ export async function runLiveFrameDirectorAgent(params: {
   palette: MotionPaletteSpec;
   sentences: LiveSentenceInput[];
   overlayOn3DBackground?: boolean;
+  recentHistory?: LiveVisualHistoryEntry[];
+  renderNonce?: number;
 }): Promise<LiveFrameShotPrompt[]> {
-  const { title, palette, sentences, overlayOn3DBackground = true } = params;
+  const { title, palette, sentences, overlayOn3DBackground = true, recentHistory = [] } = params;
+  const renderNonce = params.renderNonce ?? Math.floor((Date.now() % 1_000_000) + Math.random() * 9999);
   if (!sentences || sentences.length === 0) return [];
 
   const resolvedFlags = sentences.map((sc) =>
@@ -211,26 +366,41 @@ export async function runLiveFrameDirectorAgent(params: {
     • transformation_split (drawTransformationSplit): драматичен преход ПРЕДИ ➔ СЛЕД (напр. ТЕЖЪК ТОВАР ➔ ЧИСТО СЪРЦЕ)!
     • literal_action_callout (drawConceptBubble + drawFlowArrow + drawVerdictStamp): пояснителни балончета с икона и стрелка точно към действието на героя!
 
-ПРАВИЛА ЗА 3D ИНТЕГРАЦИЯ И РАЗНООБРАЗИЕ:
-1. ${overlayOn3DBackground ? "Зад анимацията има истински 3D Blender Cycles свят със СВОБОДЕН ПРЕДЕН ПОД (depth 0.05..0.75). Задният 3D декор стои далеч отзад — НЕ го дублирай в центъра!" : "Сцената е върху слоест 2D свят с отворен преден под."}
-2. НИКОГА две съседни сцени да не използват една и съща обяснителна механика или една и съща поза! Редувай: stack_and_erase -> cause_to_effect -> comparison_vs -> meter_shift -> literal_action_callout -> transformation_split!
-3. МОЖЕШ ДА УТОЧНИШ 3D СЦЕНАТА ("blenderStoryScene") измежду 12-те свята: ${ALL_BLENDER_3D_STORY_SCENES.join(", ")}.
+ПРАВИЛА ЗА 100% УНИКАЛНОСТ (НИЩО НЕ СЕ ПОВТАРЯ ОТ ВИДЕО НА ВИДЕО!) И УМЕН ИЗБОР С/БЕЗ ГЕРОЙ:
+1. ${overlayOn3DBackground ? "Зад анимацията има жив 3D Blender Cycles свят със СВОБОДЕН ПРЕДЕН ПОД (depth 0.05..0.75). За ВСЯКА сцена ти режисираш на живо и самия 3D свят чрез live3DSpec (floorStyle, cameraStyle, atmosphereMood, и по желание skyMidRgb/accentRgb), за да бъде 3D средата напълно уникална за това конкретно видео!" : "Сцената е върху слоест 2D свят с отворен преден под."}
+2. С ГЕРОЙ ИЛИ БЕЗ ГЕРОЙ ("useCharacter": true или false) — ТВОЙ ЖИВ ТВОРЧЕСКИ ИЗБОР ЗА ВСЯКО ИЗРЕЧЕНИЕ:
+   - НЕ слагай механично човек във всяка сцена!
+   - Избери "useCharacter": true, когато безлик 2D вярващ най-добре предава смисъла (дуа, намаз, борба с товар, садака между двама, избор на кръстопът, четене, покаяние).
+   - Избери "useCharacter": false, когато ЧИСТАТА визуална/символична сцена БЕЗ човек обяснява изречението по-силно и по-въздействащо (величието на Аллах, небесни облаци, земя и планини, везна Мизан, пукнат съд, растящо дърво/корени, пясъчен часовник, разкъсващи се окови, чиста схема/сравнение, коранично откровение)!
+   - ЗАДЪЛЖИТЕЛНО: Ако за изречение е указано "SYMBOLIC_ONLY: TRUE" (споменава Пророк или Ангел), "useCharacter" ВИНАГИ ТРЯБВА да е false (0 човешки фигури)!
+3. СВОБОДНА ИДЕЯ ЗА УНИКАЛНИ ОБЕКТИ: Ако сценарият описва нещо конкретно (напр. пукнат съд с изтичащи добри дела, огледало което се изчиства от прах, мост над бездна, покълващо семе с корени, планина превръщаща се в прах), опиши ТОЧНО този уникален обект в keyframes — Агент #2 ще го нарисува на живо с custom Canvas векторни пътища!
+4. НИКОГА две съседни сцени да не повтарят една и съща обяснителна механика, камера, под или поза!
+5. Избери за всяка сцена:
+   - "blenderStoryScene" измежду: ${ALL_BLENDER_3D_STORY_SCENES.join(", ")}
+   - "live3DSpec": { "floorStyle": един от [${ALL_FLOOR_STYLES.join(", ")}], "cameraStyle": един от [${ALL_CAMERA_STYLES.join(", ")}], "atmosphereMood": един от [${ALL_ATMOSPHERE_MOODS.join(", ")}] }
+   - "sfxHint": един от 100% Халал органичните фоли звуци [${ALL_SFX_HINTS.join(", ")}] (0% музика/инструменти!).
 
 СТРОГИ САЛАФИ ХАЛАЛ ПРАВИЛА (ЗАДЪЛЖИТЕЛНИ):
-- Персонажите са САМО 100% безлики плоски 2D мъжки фигури (0 очи, 0 нос, 0 уста, 0 лица, 0 пръсти, 0 жени, 0 животни/птици, 0 музикални инструменти, 0 магия/кристални топки).
-- Ако за изречение е указано "SYMBOLIC_ONLY: TRUE" (споменава Пророк или Ангел), ЗАБРАНЕНИ са всякакви човешки фигури — обясни сцената 100% символично + с визуалните обяснителни графики!
+- Персонажите (когато useCharacter=true) са САМО 100% безлики плоски 2D мъжки фигури (0 очи, 0 нос, 0 уста, 0 лица, 0 пръсти, 0 жени, 0 животни/птици, 0 музикални инструменти, 0 магия/кристални топки).
 
 ВЪРНИ САМО ВАЛИДЕН JSON обект:
 {
   "shots": [
     {
       "sceneIndex": 0,
+      "useCharacter": true,
       "blenderStoryScene": "story_parting_sea_storm",
+      "live3DSpec": {
+        "floorStyle": "wet_reflective_stone",
+        "cameraStyle": "crane_rise_reveal",
+        "atmosphereMood": "storm_clearing"
+      },
+      "sfxHint": "water_mercy_ripple",
       "shotTitleBg": "Грехове до облаците -> Прошка",
       "visualExplanationBg": "Блокове ГРЕХОВЕ се трупат нагоре до ОБЛАЦИТЕ, после златна светлина на прошката ги изтрива до 0",
       "explainerMechanic": "stack_and_erase",
       "calloutLabelsBg": ["ГРЕХОВЕ", "ОБЛАЦИТЕ", "ПРОШКА"],
-      "stageIntegrationNote": "Персонажът коленичи вляво на предния 3D под, вдясно се трупат и изтриват блоковете",
+      "stageIntegrationNote": "Персонажът коленичи вляво на мокрия 3D каменен под, вдясно се трупат и изтриват блоковете",
       "startX": 320,
       "endX": 360,
       "startDepth": 0.22,
@@ -245,6 +415,17 @@ export async function runLiveFrameDirectorAgent(params: {
     }
   ]
 }`;
+
+  const recentAvoidBlock =
+    recentHistory.length > 0
+      ? `\n\nПРЕДИШНИ ВИДЕА (ЗАБРАНЕНО Е ДА ПОВТАРЯШ СЪЩИТЕ ВИЗУАЛНИ МЕТАФОРИ, ПОДОВЕ И КАМЕРИ — ИЗМИСЛИ НОВИ!):\n${recentHistory
+          .slice(-5)
+          .map(
+            (h, i) =>
+              `  Видео -${recentHistory.slice(-5).length - i} ("${h.title.slice(0, 40)}"): сцени=[${h.shotTitles.slice(0, 5).join(", ")}], механики=[${h.mechanics.slice(0, 4).join(", ")}]`,
+          )
+          .join("\n")}`
+      : "";
 
   // Give EVERY batch the full numbered story outline so Agent #1 maintains whole-video narrative continuity!
   const fullStoryArc = sentences
@@ -276,7 +457,7 @@ export async function runLiveFrameDirectorAgent(params: {
             { role: "system", content: systemPrompt },
             {
               role: "user",
-              content: `Видео заглавие: "${title}"\nЦветова 3D палитра: ${palette.id} (${palette.nameBg})\n\nПЪЛЕН СЮЖЕТ НА ЦЯЛОТО ВИДЕО (за 100% контекстна връзка между сцените):\n${fullStoryArc}\n\nСега режисирай БУКВАЛНА ВИЗУАЛНО-ОБЯСНИТЕЛНА анимация (разбираема дори без звук!) за тези ${items.length} изречения:\n\n${promptLines}`,
+              content: `Видео заглавие: "${title}" | Уникален live render ID: #${renderNonce}\nЦветова 3D палитра: ${palette.id} (${palette.nameBg})${recentAvoidBlock}\n\nПЪЛЕН СЮЖЕТ НА ЦЯЛОТО ВИДЕО (за 100% контекстна връзка между сцените):\n${fullStoryArc}\n\nСега режисирай 100% НОВА, БУКВАЛНА ВИЗУАЛНО-ОБЯСНИТЕЛНА анимация (избери useCharacter: true или false според кое пасва най-добре на всяко изречение!) за тези ${items.length} изречения:\n\n${promptLines}`,
             },
           ],
           true,
@@ -291,7 +472,7 @@ export async function runLiveFrameDirectorAgent(params: {
 
         return items.map((sc, idx) => {
           const sym = flags[idx];
-          const fb = buildDeterministicFallbackPrompt(sc, sym);
+          const fb = buildDeterministicFallbackPrompt(sc, sym, renderNonce);
           const ai = shotsArr.find((s) => Number(s?.sceneIndex) === sc.index) || shotsArr[idx];
           if (!ai || typeof ai !== "object") return fb;
 
@@ -306,6 +487,34 @@ export async function runLiveFrameDirectorAgent(params: {
             (ALL_BLENDER_3D_STORY_SCENES as string[]).includes(ai.blenderStoryScene.trim())
               ? (ai.blenderStoryScene.trim() as Blender3DStorySceneId)
               : sc.blenderStoryScene;
+
+          // Hard Salafi Aqeedah block: Prophet/Angel scenes ALWAYS force useCharacter=false;
+          // otherwise honor AI Agent #1's live creative decision (character OR pure symbolic)!
+          const useCharacter = sym ? false : typeof ai.useCharacter === "boolean" ? ai.useCharacter : fb.useCharacter;
+
+          const rawSpec = ai.live3DSpec && typeof ai.live3DSpec === "object" ? ai.live3DSpec : {};
+          const fbSpec = buildLive3DSpecFallback(sc.index, renderNonce);
+          const live3DSpec: Live3DSceneDirective = {
+            floorStyle: (ALL_FLOOR_STYLES as string[]).includes(String(rawSpec.floorStyle || ""))
+              ? (rawSpec.floorStyle as Live3DFloorStyle)
+              : fbSpec.floorStyle,
+            cameraStyle: (ALL_CAMERA_STYLES as string[]).includes(String(rawSpec.cameraStyle || ""))
+              ? (rawSpec.cameraStyle as Live3DCameraStyle)
+              : fbSpec.cameraStyle,
+            atmosphereMood: (ALL_ATMOSPHERE_MOODS as string[]).includes(String(rawSpec.atmosphereMood || ""))
+              ? (rawSpec.atmosphereMood as Live3DAtmosphereMood)
+              : fbSpec.atmosphereMood,
+            skyLowRgb: parseRgbTuple(rawSpec.skyLowRgb),
+            skyMidRgb: parseRgbTuple(rawSpec.skyMidRgb),
+            skyHighRgb: parseRgbTuple(rawSpec.skyHighRgb),
+            accentRgb: parseRgbTuple(rawSpec.accentRgb),
+            keyLightRgb: parseRgbTuple(rawSpec.keyLightRgb),
+            proceduralSeed: fbSpec.proceduralSeed,
+          };
+
+          const sfxHint = (ALL_SFX_HINTS as string[]).includes(String(ai.sfxHint || ""))
+            ? (ai.sfxHint as HalalFoleyEventKind)
+            : undefined;
 
           return {
             sceneIndex: sc.index,
@@ -332,13 +541,16 @@ export async function runLiveFrameDirectorAgent(params: {
             propsAndEffects: Array.isArray(ai.propsAndEffects)
               ? ai.propsAndEffects.map((x: any) => String(x || "").trim()).filter(Boolean).slice(0, 8)
               : fb.propsAndEffects,
+            useCharacter,
             symbolicOnly: sym,
             blenderStoryScene: aiStoryScene,
+            live3DSpec,
+            sfxHint,
           } satisfies LiveFrameShotPrompt;
         });
       } catch (err) {
         console.warn("[live-agents] AI#1 Frame Director batch fallback:", err instanceof Error ? err.message : err);
-        return items.map((sc, idx) => buildDeterministicFallbackPrompt(sc, flags[idx]));
+        return items.map((sc, idx) => buildDeterministicFallbackPrompt(sc, flags[idx], renderNonce));
       }
     }),
   );
@@ -386,6 +598,10 @@ CRISP 1080p VISUAL EXPLAINER GRAPHICS API (ALWAYS RENDERED RAZOR-SHARP AT 1080x1
   - api.drawTransformationSplit(beforeLabel, afterLabel, wipeProgress01, y?)
       // Dramatic BEFORE ➔ AFTER golden wipe banner (e.g. 'ТЕЖЪК ГРЯХ' ➔ '✓ ЧИСТО СЪРЦЕ')!
   - api.drawTextBadge(text, x, y, color?, alpha?)
+  - api.drawCustomPhysical(function(c) { ... })
+      // Draw ANY bespoke unique scene-specific vector object on the spot with raw Canvas2D paths (leaking vessel, bridge over chasm, mirror wiping dust, sprouting underground roots, crumbling mountain!) — lives cleanly inside 3D!
+  - api.drawCustomExplainer(function(c) { ... })
+      // Draw ANY bespoke razor-sharp 1080p infographic/custom icon/timeline directly on the crisp 1080p overlay layer!
 
 PROPS, ATMOSPHERE & VISUAL STORYTELLING API:
   - api.drawPrayerMat(x, depth01, scale?, alpha?)
@@ -464,7 +680,10 @@ ${LIVE_CODER_API_REFERENCE}
      api.drawExplainerStack(730, 1080, 6, fillP, eraseP, "ГРЕХОВЕ", "ОБЛАЦИТЕ", "#FB7185");
      api.drawConceptBubble(sk.head.x, sk.head.y - 70, eraseP > 0.2 ? "ИСТИГФАР" : "СЪЖАЛЕНИЕ", p, { icon: "dua", tone: "gold", pointerDir: "down" });
      api.drawParticles(api.CX, 840, 560, 420, 16, t, -1);
-5. СТРОГО ХАЛАЛ ПРАВИЛО: Ако за дадена сцена е указано SYMBOLIC_ONLY=TRUE -> НИКОГА не извиквай drawPerson3D, blendPerson3D или drawPerson! Кодирай богата 100% символична анимация с лъчи, свитъци, дъжд/мъгла, вълни, искри, щит, ключ, вериги, везна, растящо дърво, пясъчен часовник или изгряващ полумесец!
+5. СТРОГО ПРАВИЛО ЗА ГЕРОЙ (USE_CHARACTER):
+   - Ако за дадена сцена е указано USE_CHARACTER=FALSE (или SYMBOLIC_ONLY=TRUE) -> НИКОГА не извиквай drawPerson3D, blendPerson3D или drawPerson! Създай МОЩНА, 100% БЕЗ ЧОВЕК визуално-обяснителна анимация с уникални custom векторни обекти (api.drawCustomPhysical + api.drawCustomExplainer), пропсове, лъчи, облаци, земя, везни, вериги, свитъци и обяснителни графики!
+   - Ако USE_CHARACTER=TRUE -> впиши безликия 2D вярващ естествено по 3D пода с blendPerson3D + уникални пропсове и 1080p обяснителни графики!
+   - СВОБОДНО ТВОРЧЕСТВО БЕЗ ШАБЛОНИ: Когато изречението описва конкретен уникален предмет (напр. пукната кана, огледало, мост, корени, везна с диамант срещу планини), НАРИСУВАЙ ГО НА ЖИВО с api.drawCustomPhysical(function(c){ ... }) вместо да повтаряш едни и същи готови икони!
 6. БЕЗОПАСЕН JS: Забранени са process, require, import, eval, Function, fetch, global, window, document, setTimeout, setInterval, while(true), for(;;). Не използвай променливи, които не си декларирал (strict mode!).
 
 ВЪРНИ САМО ВАЛИДЕН JSON обект:
@@ -499,7 +718,8 @@ ${LIVE_CODER_API_REFERENCE}
             `What viewer must understand EVEN ON MUTE: ${fp.visualExplanationBg || fp.shotTitleBg}`,
             `Explainer Mechanic: ${fp.explainerMechanic || "literal_action_callout"}`,
             `Exact Bulgarian Callout Labels to display: ${(fp.calloutLabelsBg || []).join(" | ")}`,
-            `SYMBOLIC_ONLY: ${fp.symbolicOnly ? "TRUE (ZERO drawPerson/drawPerson3D/blendPerson3D CALLS!)" : "FALSE"}`,
+            `USE_CHARACTER: ${fp.symbolicOnly || fp.useCharacter === false ? "FALSE (PURE CHARACTER-FREE VISUAL ANIMATION — ZERO drawPerson/drawPerson3D/blendPerson3D CALLS!)" : "TRUE (faceless 2D male believer on open 3D floor + explainer graphics)"}`,
+            `SYMBOLIC_ONLY: ${fp.symbolicOnly ? "TRUE (PROPHET/ANGEL HARD BLOCK — ZERO HUMANS!)" : "FALSE"}`,
             `3D Background: ${fp.blenderStoryScene} (${stage.rearLandmarkEn})`,
             `3D Stage Integration: ${fp.stageIntegrationNote}`,
             `3D Floor Path: x ${fp.startX} -> ${fp.endX}, depth01 ${fp.startDepth} -> ${fp.endDepth}`,
@@ -567,21 +787,22 @@ ${LIVE_CODER_API_REFERENCE}
           "Missing crisp 1080p visual explainer graphic (add drawExplainerStack / drawCauseEffectFlow / drawComparisonCards / drawVisualMeter / drawConceptBubble / drawFlowArrow / drawTransformationSplit so viewer understands the sentence even on mute!)",
       };
     }
+    const disallowHuman = Boolean(fp.symbolicOnly || fp.useCharacter === false);
     const safeCode = sanitizeLiveShotCode(rawCode, {
-      symbolicOnly: fp.symbolicOnly,
+      symbolicOnly: disallowHuman,
       overlayOn3DBackground,
     });
     if (!safeCode) {
       return {
         ok: false,
         safeCode: undefined,
-        reason: fp.symbolicOnly
-          ? "Code rejected by Halal/security sanitizer (check no drawPerson* in symbolicOnly scene and no forbidden tokens)"
+        reason: disallowHuman
+          ? "Code rejected: USE_CHARACTER=FALSE / SYMBOLIC_ONLY scene MUST NOT call drawPerson/drawPerson3D/blendPerson3D"
           : "Code rejected by security/overlay sanitizer (check no full-screen fillRect or forbidden tokens)",
       };
     }
     const fn = await compileLiveShotCode(safeCode, {
-      symbolicOnly: fp.symbolicOnly,
+      symbolicOnly: disallowHuman,
       overlayOn3DBackground,
     });
     if (!fn) {
@@ -643,6 +864,7 @@ ${LIVE_CODER_API_REFERENCE}
           [
             `=== REPAIR sceneIndex=${r.fp.sceneIndex} ===`,
             `ERROR TO FIX: ${r.error}`,
+            `USE_CHARACTER: ${r.fp.symbolicOnly || r.fp.useCharacter === false ? "FALSE (ZERO drawPerson* calls!)" : "TRUE"}`,
             `SYMBOLIC_ONLY: ${r.fp.symbolicOnly ? "TRUE (ZERO drawPerson* calls!)" : "FALSE"}`,
             `Shot: ${r.fp.shotTitleBg}`,
             `Path: x ${r.fp.startX}->${r.fp.endX}, depth01 ${r.fp.startDepth}->${r.fp.endDepth}`,
@@ -720,24 +942,41 @@ export async function generateLivePerSentenceAnimations(params: {
   palette: MotionPaletteSpec;
   sentences: LiveSentenceInput[];
   overlayOn3DBackground?: boolean;
+  renderNonce?: number;
 }): Promise<LiveAnimationPipelineSummary> {
   const t0 = Date.now();
   const overlayOn3DBackground = params.overlayOn3DBackground ?? true;
+  const renderNonce = params.renderNonce ?? Math.floor((Date.now() % 1_000_000) + Math.random() * 9999);
+  const recentHistory = await loadRecentLiveVisualHistory();
 
   console.log(
-    `[live-agents] Launching 2-Agent Live Animation Pipeline for ${params.sentences.length} sentences (palette=${params.palette.id}, 3dOverlay=${overlayOn3DBackground})...`,
+    `[live-agents] Launching 2-Agent Live Animation Pipeline for ${params.sentences.length} sentences (nonce=#${renderNonce}, palette=${params.palette.id}, recentHistory=${recentHistory.length} videos, 3dOverlay=${overlayOn3DBackground})...`,
   );
 
-  // Agent #1: Live Frame Prompt Director
+  // Agent #1: Live Frame Prompt Director (with whole-video story arc & cross-video anti-repetition memory!)
   const framePrompts = await runLiveFrameDirectorAgent({
     title: params.title,
     palette: params.palette,
     sentences: params.sentences,
     overlayOn3DBackground,
+    recentHistory,
+    renderNonce,
   });
+  const charCount = framePrompts.filter((p) => p.useCharacter).length;
   console.log(
-    `[live-agents] AI#1 Live Frame Director finished ${framePrompts.length}/${params.sentences.length} bespoke shot prompts in ${((Date.now() - t0) / 1000).toFixed(1)}s.`,
+    `[live-agents] AI#1 Live Frame Director finished ${framePrompts.length}/${params.sentences.length} bespoke shot prompts (${charCount} with character, ${framePrompts.length - charCount} character-free) in ${((Date.now() - t0) / 1000).toFixed(1)}s.`,
   );
+
+  // Persist visual memory so future videos NEVER repeat the same metaphors, floors, cameras, or mechanics
+  await recordLiveVisualHistory({
+    title: params.title,
+    paletteId: params.palette.id,
+    createdAt: Date.now(),
+    shotTitles: framePrompts.map((p) => p.shotTitleBg).slice(0, 12),
+    mechanics: Array.from(new Set(framePrompts.map((p) => p.explainerMechanic || "").filter(Boolean))),
+    cameraStyles: Array.from(new Set(framePrompts.map((p) => p.live3DSpec?.cameraStyle || "").filter(Boolean))),
+    floorStyles: Array.from(new Set(framePrompts.map((p) => p.live3DSpec?.floorStyle || "").filter(Boolean))),
+  });
 
   // Agent #2: Live 30fps Animation Coder + 4-keyframe Canvas Verifier + Self-Repair
   const shots = await runLiveAnimationCoderAgent({

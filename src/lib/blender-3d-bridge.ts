@@ -532,6 +532,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       index: number;
       storyScene: Blender3DStorySceneId;
       actorCard?: BlenderEmbeddedActorCardSpec | null;
+      live3DSpec?: Record<string, any> | null;
     };
 
     const renderedByIdx = new Map<
@@ -578,6 +579,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
               index: beat.index,
               storyScene: beat.storyScene,
               actorCard,
+              live3DSpec: beat.scene.liveFramePrompt?.live3DSpec || null,
             });
             sceneToRenderedIndex.set(beat.index, beat.index);
             embeddedCount++;
@@ -599,7 +601,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         emptyWorldsList.push({ index: beat.index, storyScene: beat.storyScene });
         emptyWorldToIndex.set(beat.storyScene, beat.index);
         sceneToRenderedIndex.set(beat.index, beat.index);
-        const cached = await readCachedFrames(cacheDirForScene(beat.storyScene));
+        const hasLive3DSpec = Boolean(beat.scene.liveFramePrompt?.live3DSpec);
+        const cached = hasLive3DSpec ? [] : await readCachedFrames(cacheDirForScene(beat.storyScene));
         if (cached.length >= 48) {
           renderedByIdx.set(beat.index, {
             storyScene: beat.storyScene,
@@ -607,7 +610,11 @@ export async function renderMeshyBlender3DStoryBundle(params: {
             embedded3DActor: false,
           });
         } else {
-          scenesToRender.push({ index: beat.index, storyScene: beat.storyScene });
+          scenesToRender.push({
+            index: beat.index,
+            storyScene: beat.storyScene,
+            live3DSpec: beat.scene.liveFramePrompt?.live3DSpec || null,
+          });
         }
       } else {
         const reuseTarget = emptyWorldsList[beat.index % emptyWorldsList.length];
