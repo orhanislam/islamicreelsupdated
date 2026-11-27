@@ -28,6 +28,7 @@ import os
 import sys
 import time
 from mathutils import Vector
+from bpy_extras.object_utils import world_to_camera_view
 
 
 def report_progress(pct, label=""):
@@ -121,7 +122,7 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     scene.cycles.glossy_bounces = 1
     scene.cycles.transmission_bounces = 0
     scene.cycles.volume_bounces = 0
-    scene.cycles.transparent_max_bounces = 2
+    scene.cycles.transparent_max_bounces = 6
     scene.cycles.caustics_reflective = False
     scene.cycles.caustics_refractive = False
     try:
@@ -618,10 +619,17 @@ def build_column_3d(scene, x, y, mat_stone, mat_gold, h=5.8, r=0.34):
 
 
 def animate_camera_move(cam, start_loc, end_loc, target_start, target_end, frame_end, lens=32.0):
-    """Smooth Bezier 3D cinema camera trajectory with Track-To target + realistic Depth of Field."""
+    """
+    Calibrated 3D cinema camera trajectory with Track-To target + subtle Depth of Field.
+    Uses explicit VERTICAL 36mm sensor fit and forward-dolly motion (minimal lateral swing)
+    so the 3D floor plane aligns mathematically with the 2D character stage (horizonY≈825px,
+    walkable foreground floor y=1066..1152px, rear landmarks y<=1028px) — zero floating or prop overlap!
+    """
     cam.data.lens = lens
+    cam.data.sensor_fit = "VERTICAL"
+    cam.data.sensor_height = 36.0
     cam.data.dof.use_dof = True
-    cam.data.dof.aperture_fstop = 4.0
+    cam.data.dof.aperture_fstop = 5.6
 
     target = bpy.data.objects.new("CamTarget", None)
     bpy.context.scene.collection.objects.link(target)
@@ -642,6 +650,242 @@ def animate_camera_move(cam, start_loc, end_loc, target_start, target_end, frame
     cam.keyframe_insert("location", frame=frame_end)
 
 
+def add_foreground_stage_floor(scene, mat_floor, mat_gold=None, with_tile_inlays=True):
+    """Open, unobstructed reflective foreground stage plane (y=-10..+24, z=0) for grounded characters."""
+    bpy.ops.mesh.primitive_plane_add(size=64.0, location=(0.0, 10.0, 0.0))
+    bpy.context.active_object.data.materials.append(mat_floor)
+    if with_tile_inlays and mat_gold is not None:
+        # Subtle recessed perspective gold inlay lines so 3D floor depth reads crisply beneath characters!
+        for gx in (-3.2, -1.6, 1.6, 3.2):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(gx, 4.5, 0.004))
+            ln = bpy.context.active_object
+            ln.scale = (0.018, 24.0, 0.006)
+            ln.data.materials.append(mat_gold)
+        for gy in (-2.0, 0.5, 3.0, 5.5, 8.0):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, gy, 0.004))
+            ln = bpy.context.active_object
+            ln.scale = (12.0, 0.018, 0.006)
+            ln.data.materials.append(mat_gold)
+
+
+def build_embedded_3d_actor_card(scene, cam, actor_spec, pal, frame_count):
+    """
+    TRUE 2D-IN-3D RAYTRACED STAGE ACTOR ENGINE (Native Blender 4.2 Cycles Cutout Card):
+    Places the per-sentence animated 100% Salafi Halal faceless 2D character/effect PNG sequence
+    PHYSICALLY INSIDE the 3D Cycles world at Z=0.000m on the real 3D floor!
+      - Casts REAL alpha-masked 3D Cycles shadows onto marble/sand/stone/steps
+      - Reflects PHYSICALLY in glossy PBR marble floors with genuine roughness/Fresnel
+      - Receives REAL Cycles Area/Point/HDRI lighting + backlit translucency from the 3D sanctuary arch
+      - Moves physically through 3D depth (startY -> endY) with LOCKED_TRACK camera parallax + DoF focus
+      - Emits real dynamic 3D golden bounce light onto nearby floor tiles & columns via ActorGlowLight
+    """
+    if not isinstance(actor_spec, dict):
+        return None, None, []
+
+    frame_files = [fp for fp in (actor_spec.get("frameFiles") or []) if fp and os.path.isfile(fp)]
+    if not frame_files:
+        frames_dir = actor_spec.get("framesDir")
+        if frames_dir and os.path.isdir(frames_dir):
+            frame_files = sorted([
+                os.path.join(frames_dir, f)
+                for f in os.listdir(frames_dir)
+                if f.lower().endswith(".png")
+            ])
+    if not frame_files:
+        return None, None, []
+
+    loaded_imgs = []
+    for fp in frame_files:
+        img = bpy.data.images.load(fp, check_existing=False)
+        try:
+            img.colorspace_settings.name = "sRGB"
+        except Exception:
+            pass
+        try:
+            img.alpha_mode = "STRAIGHT"
+        except Exception:
+            pass
+        loaded_imgs.append(img)
+
+    w_m = float(actor_spec.get("widthMeters", 5.0))
+    h_m = float(actor_spec.get("heightMeters", 3.36))
+    hw = w_m * 0.5
+
+    # Upright vertical plane whose origin (0,0,0) rests at EXACT bottom center (Z=0.000m on 3D floor!)
+    bm = bmesh.new()
+    v0 = bm.verts.new((-hw, 0.0, 0.0))
+    v1 = bm.verts.new((hw, 0.0, 0.0))
+    v2 = bm.verts.new((hw, 0.0, h_m))
+    v3 = bm.verts.new((-hw, 0.0, h_m))
+    face = bm.faces.new((v0, v1, v2, v3))
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    for loop, uv in zip(face.loops, uvs):
+        loop[uv_layer].uv = uv
+
+    mesh = bpy.data.meshes.new("ActorCard3D_Mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+
+    actor_obj = bpy.data.objects.new("ActorCard_3D", mesh)
+    scene.collection.objects.link(actor_obj)
+
+    # Cinema 2D-in-3D Cycles Material:
+    # Principled BSDF (receives real 3D key/HDRI lights & casts real alpha-masked silhouette shadows)
+    # + 18% Translucent BSDF (catches warm golden sanctuary backlight from behind!)
+    # + subtle albedo emission (0.28) so faceless character stays crisp in deep midnight palettes
+    # + MixShader(Transparent BSDF, LitBSDF, fac=Alpha) so transparent area is 100% invisible to ALL rays!
+    mat = bpy.data.materials.new("ActorCard3D_Mat")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = loaded_imgs[0]
+    tex.extension = "CLIP"
+    tex.interpolation = "Linear"
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.76
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.14
+    if "Emission Strength" in bsdf.inputs:
+        bsdf.inputs["Emission Strength"].default_value = 0.28
+
+    translucent = nt.nodes.new("ShaderNodeBsdfTranslucent")
+    mix_trans = nt.nodes.new("ShaderNodeMixShader")
+    mix_trans.inputs["Fac"].default_value = 0.18
+
+    transparent = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix_alpha = nt.nodes.new("ShaderNodeMixShader")
+
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    if "Emission Color" in bsdf.inputs:
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+    nt.links.new(tex.outputs["Color"], translucent.inputs["Color"])
+    nt.links.new(bsdf.outputs["BSDF"], mix_trans.inputs[1])
+    nt.links.new(translucent.outputs["BSDF"], mix_trans.inputs[2])
+    nt.links.new(tex.outputs["Alpha"], mix_alpha.inputs["Fac"])
+    nt.links.new(transparent.outputs["BSDF"], mix_alpha.inputs[1])
+    nt.links.new(mix_trans.outputs["Shader"], mix_alpha.inputs[2])
+    nt.links.new(mix_alpha.outputs["Shader"], out.inputs["Surface"])
+
+    actor_obj.data.materials.append(mat)
+
+    # Real 3D floor trajectory (Z=0.000m locked strictly to the 3D floor!)
+    sx = float(actor_spec.get("startX", 0.0))
+    ex = float(actor_spec.get("endX", 0.0))
+    sy = float(actor_spec.get("startY", 2.0))
+    ey = float(actor_spec.get("endY", 3.6))
+
+    actor_obj.location = (sx, sy, 0.0)
+    actor_obj.keyframe_insert("location", frame=1)
+    actor_obj.location = (ex, ey, 0.0)
+    actor_obj.keyframe_insert("location", frame=max(2, int(frame_count)))
+
+    # Keep card strictly upright (Z locked!) while subtly tracking orbiting 3D camera for genuine 3D parallax!
+    track = actor_obj.constraints.new(type="LOCKED_TRACK")
+    track.target = cam
+    track.track_axis = "TRACK_NEGATIVE_Y"
+    track.lock_axis = "LOCK_Z"
+
+    # Dynamic 3D golden interaction bounce light parented to the actor so floor tiles & nearby columns glow live!
+    e_start = float(actor_spec.get("lightEnergyStart", 75.0))
+    e_peak = float(actor_spec.get("lightEnergyPeak", 280.0))
+    actor_light = add_point_light(
+        scene,
+        "ActorGlowLight",
+        (0.0, -0.55, 1.38),
+        e_start,
+        radius=0.85,
+        color=pal["glow"],
+    )
+    actor_light.parent = actor_obj
+    actor_light.data.energy = e_start
+    actor_light.data.keyframe_insert("energy", frame=1)
+    actor_light.data.energy = e_peak
+    actor_light.data.keyframe_insert("energy", frame=max(2, int(frame_count * 0.65)))
+    actor_light.data.energy = e_peak * 0.78
+    actor_light.data.keyframe_insert("energy", frame=max(2, int(frame_count)))
+
+    # Subtle 3D Floor Contact AO Shadow Disc directly on Z=0.004m beneath the actor's real 3D footprint!
+    # Reinforces ultra-crisp shoe-to-floor contact even at 3 Cycles samples + OpenImageDenoise!
+    if not bool(actor_spec.get("symbolicOnly", False)):
+        bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0.0, 0.0, 0.004))
+        ao_disc = bpy.context.active_object
+        ao_disc.name = "ActorContactAO"
+        ao_disc.scale = (2.15, 0.95, 1.0)
+        ao_disc.parent = actor_obj
+
+        ao_mat = bpy.data.materials.new("ActorContactAO_Mat")
+        ao_mat.use_nodes = True
+        ant = ao_mat.node_tree
+        ant.nodes.clear()
+        a_out = ant.nodes.new("ShaderNodeOutputMaterial")
+        a_mix = ant.nodes.new("ShaderNodeMixShader")
+        a_trans = ant.nodes.new("ShaderNodeBsdfTransparent")
+        a_diff = ant.nodes.new("ShaderNodeBsdfDiffuse")
+        a_diff.inputs["Color"].default_value = (0.008, 0.010, 0.016, 1.0)
+        a_tc = ant.nodes.new("ShaderNodeTexCoord")
+        a_grad = ant.nodes.new("ShaderNodeTexGradient")
+        a_grad.gradient_type = "QUADRATIC_SPHERE"
+        a_map = ant.nodes.new("ShaderNodeMapping")
+        a_map.inputs["Location"].default_value = (-1.0, -1.0, 0.0)
+        a_map.inputs["Scale"].default_value = (2.0, 2.0, 1.0)
+        a_mul = ant.nodes.new("ShaderNodeMath")
+        a_mul.operation = "MULTIPLY"
+        a_mul.inputs[1].default_value = 0.56
+        ant.links.new(a_tc.outputs["Generated"], a_map.inputs["Vector"])
+        ant.links.new(a_map.outputs["Vector"], a_grad.inputs["Vector"])
+        ant.links.new(a_grad.outputs["Fac"], a_mul.inputs[0])
+        ant.links.new(a_mul.outputs["Value"], a_mix.inputs["Fac"])
+        ant.links.new(a_trans.outputs["BSDF"], a_mix.inputs[1])
+        ant.links.new(a_diff.outputs["BSDF"], a_mix.inputs[2])
+        ant.links.new(a_mix.outputs["Shader"], a_out.inputs["Surface"])
+        ao_disc.data.materials.append(ao_mat)
+
+    # Focus camera Depth-of-Field softly on the 3D actor plane!
+    try:
+        cam.data.dof.use_dof = True
+        cam.data.dof.focus_object = actor_obj
+        cam.data.dof.aperture_fstop = 4.8
+    except Exception:
+        pass
+
+    return actor_obj, tex, loaded_imgs
+
+
+def compute_projected_floor_telemetry(scene, cam, frame_count):
+    """
+    Computes EXACT Blender camera-projected screen Y coordinates (on 1080x1920 vertical portrait space)
+    for the real 3D floor plane (Z=0.0m) at start and end frames via official `world_to_camera_view`!
+    Eliminates any possibility of a 2D fallback character floating above or below the 3D floor.
+    """
+    def sample_at_frame(f_num):
+        scene.frame_set(f_num)
+        try:
+            bpy.context.view_layer.update()
+        except Exception:
+            pass
+        def proj_y(world_y):
+            co = world_to_camera_view(scene, cam, Vector((0.0, float(world_y), 0.0)))
+            # Blender NDC y=0 is bottom, y=1 is top -> convert to Canvas y=0 top .. y=1920 bottom
+            return round((1.0 - float(co.y)) * 1920.0, 1)
+        return {
+            "nearY": proj_y(1.5),
+            "midY": proj_y(2.8),
+            "farY": proj_y(4.6),
+            "rearLandmarkY": proj_y(7.6),
+        }
+
+    end_f = max(2, int(frame_count))
+    return {
+        "start": sample_at_frame(1),
+        "end": sample_at_frame(end_f),
+    }
+
+
 # ---------------------------------------------------------------------------
 # 12 TRUE KEYFRAMED 3D BLENDER CYCLES STORY SCENES (WITH MESHY GLB AUTO-IMPORT)
 # ---------------------------------------------------------------------------
@@ -655,6 +899,7 @@ def build_and_render_story_scene(
     samples=6,
     frame_count=16,
     polyhaven=None,
+    actor_card=None,
 ):
     pal = PALETTE_PRESETS.get(palette_id, PALETTE_PRESETS["midnight_sapphire"])
     ph = polyhaven if isinstance(polyhaven, dict) else {}
@@ -750,33 +995,42 @@ def build_and_render_story_scene(
     key_light = add_area_light(scene, "KeyLight", (-5.5, -5.0, 9.5), (48, 0, -34), pal["key_energy"], 7.5, 7.5, pal["key_color"])
     hero_bounce = add_point_light(scene, "HeroGlow", (0.0, 3.0, 2.2), 680.0, radius=1.4, color=pal["glow"])
 
-    # Helper: reflective marble floor
+    # Helper: open calibrated foreground marble stage floor (y=-4..+5 completely clear for 2D characters!)
     def add_marble_floor():
-        bpy.ops.mesh.primitive_plane_add(size=60.0, location=(0.0, 10.0, 0.0))
-        bpy.context.active_object.data.materials.append(mat_floor)
+        add_foreground_stage_floor(scene, mat_floor, mat_gold, with_tile_inlays=True)
+
+    # Calibrated portrait camera presets with subtle cinema 3D parallax orbit:
+    # Horizon sits at y_screen≈825px, foreground pillars frame Y=0.2..2.6m,
+    # embedded 3D actor walks cleanly in Y=1.45..4.4m, and rear landmarks sit at Y>=7.6m!
+    CAM_START = (-0.65, -10.5, 2.12)
+    CAM_END = (0.65, -8.9, 2.02)
+    TGT_START = (0.0, 5.8, 0.82)
+    TGT_END = (0.0, 6.4, 0.88)
 
     # =========================================================================
     # 1. STORY: SANCTUARY GATE SWINGING OPEN IN 3D (Dua / Jannah / Relief)
     # =========================================================================
     if story_id == "story_sanctuary_gate_opening":
         add_marble_floor()
-        build_column_3d(scene, -3.4, 1.4, mat_stone, mat_gold)
-        build_column_3d(scene, 3.4, 1.4, mat_stone, mat_gold)
-        build_pointed_arch_3d(scene, "SanctuaryFrame", (0.0, 4.6, 0.0), mat_stone, mat_gold, mat_glow, width=3.2, height=4.8)
+        build_column_3d(scene, -4.1, 2.6, mat_stone, mat_gold)
+        build_column_3d(scene, 4.1, 2.6, mat_stone, mat_gold)
+        build_column_3d(scene, -4.4, 6.4, mat_stone, mat_gold)
+        build_column_3d(scene, 4.4, 6.4, mat_stone, mat_gold)
+        build_pointed_arch_3d(scene, "SanctuaryFrame", (0.0, 8.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
 
-        imported = import_meshy_glb(scene, meshy_assets.get("carved_mosque_gate"), "Gate", 4.5, (0.0, 4.3, 0.0))
+        imported = import_meshy_glb(scene, meshy_assets.get("carved_mosque_gate"), "Gate", 5.0, (0.0, 7.9, 0.0))
         if not imported:
-            # Real 3D hinged double cedar doors physically swinging open on Z hinges!
+            # Real 3D hinged double cedar doors physically swinging open on Z hinges in the rear sanctuary!
             for side in (-1, 1):
                 pivot = bpy.data.objects.new(f"DoorPivot_{side}", None)
-                pivot.location = (side * 1.52, 4.45, 0.0)
+                pivot.location = (side * 1.82, 8.05, 0.0)
                 scene.collection.objects.link(pivot)
-                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(-side * 0.75, 0.0, 1.78))
+                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(-side * 0.90, 0.0, 2.0))
                 leaf = bpy.context.active_object
-                leaf.scale = (1.46, 0.16, 3.55)
+                leaf.scale = (1.76, 0.18, 4.0)
                 leaf.data.materials.append(mat_wood)
                 leaf.parent = pivot
-                bpy.ops.mesh.primitive_torus_add(major_radius=0.16, minor_radius=0.035, location=(-side * 1.25, -0.10, 1.65), rotation=(math.radians(90), 0, 0))
+                bpy.ops.mesh.primitive_torus_add(major_radius=0.18, minor_radius=0.04, location=(-side * 1.48, -0.11, 1.85), rotation=(math.radians(90), 0, 0))
                 ring = bpy.context.active_object
                 ring.data.materials.append(mat_gold)
                 ring.parent = pivot
@@ -786,24 +1040,23 @@ def build_and_render_story_scene(
                 pivot.rotation_euler = (0.0, 0.0, side * math.radians(78.0))
                 pivot.keyframe_insert("rotation_euler", frame=frame_count)
 
-        # Sanctuary light intensifies dynamically as the double doors swing open!
-        hero_bounce.location = (0.0, 5.2, 2.3)
-        hero_bounce.data.energy = 160.0
+        hero_bounce.location = (0.0, 8.4, 2.5)
+        hero_bounce.data.energy = 260.0
         hero_bounce.data.keyframe_insert("energy", frame=1)
-        hero_bounce.data.energy = 1850.0
+        hero_bounce.data.energy = 2200.0
         hero_bounce.data.keyframe_insert("energy", frame=frame_count)
 
-        add_god_ray_cone(scene, "GateBeam", (0.0, 2.2, 2.2), (-72, 0, 0), 0.7, 2.8, 7.5, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=22)
-        animate_camera_move(cam, (0.0, -7.8, 2.1), (0.0, -3.2, 2.0), (0.0, 4.5, 2.2), (0.0, 5.0, 2.3), frame_count)
+        add_god_ray_cone(scene, "GateBeam", (0.0, 5.2, 2.4), (-74, 0, 0), 0.8, 3.2, 8.5, mat_beam)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=22, y_center=5.5)
+        animate_camera_move(cam, (0.0, -10.8, 2.08), (0.0, -9.2, 2.02), TGT_START, TGT_END, frame_count)
 
     # =========================================================================
     # 2. STORY: CAVE BOULDER ROLLING OPEN (Three Men in the Cave / Surah Al-Kahf)
     # =========================================================================
     elif story_id == "story_cave_boulder_opening":
-        add_marble_floor()
-        # Sculpted jagged cave tunnel arch framing camera view
-        bpy.ops.mesh.primitive_torus_add(major_radius=3.2, minor_radius=1.45, location=(0.0, 4.4, 2.1), rotation=(math.radians(90), 0, 0))
+        add_foreground_stage_floor(scene, mat_rock, None, with_tile_inlays=False)
+        # Rear limestone cave tunnel opening framing the far sanctuary light (foreground terrace completely clear!)
+        bpy.ops.mesh.primitive_torus_add(major_radius=3.9, minor_radius=1.55, location=(0.0, 8.2, 2.5), rotation=(math.radians(90), 0, 0))
         cave_ring = bpy.context.active_object
         disp = cave_ring.modifiers.new("CaveRock", "DISPLACE")
         tex = bpy.data.textures.new("CaveTex", type="CLOUDS")
@@ -813,53 +1066,52 @@ def build_and_render_story_scene(
         cave_ring.data.materials.append(mat_rock)
 
         # Sunlit glowing exterior portal behind boulder
-        bpy.ops.mesh.primitive_circle_add(vertices=32, radius=3.6, fill_type="NGON", location=(0.0, 6.2, 2.2), rotation=(math.radians(90), 0, 0))
+        bpy.ops.mesh.primitive_circle_add(vertices=32, radius=4.2, fill_type="NGON", location=(0.0, 10.2, 2.6), rotation=(math.radians(90), 0, 0))
         bpy.context.active_object.data.materials.append(mat_glow)
 
-        boulder = import_meshy_glb(scene, meshy_assets.get("cave_boulder_arch"), "CaveBoulder", 3.6, (0.0, 3.6, 0.0))
+        boulder = import_meshy_glb(scene, meshy_assets.get("cave_boulder_arch"), "CaveBoulder", 3.9, (0.0, 7.6, 0.0))
         if not boulder:
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1.95, location=(0.0, 3.7, 1.85))
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=2.15, location=(0.0, 7.7, 2.05))
             boulder = bpy.context.active_object
             bd = boulder.modifiers.new("BoulderDisp", "DISPLACE")
             bd.texture = tex
             bd.strength = 0.55
             boulder.data.materials.append(mat_rock)
 
-        # Physically roll the massive 3D boulder aside frame-by-frame!
         boulder.keyframe_insert("location", frame=1)
         boulder.keyframe_insert("rotation_euler", frame=1)
-        boulder.location.x += 2.65
+        boulder.location.x += 2.95
         boulder.rotation_euler.y += math.radians(62.0)
         boulder.keyframe_insert("location", frame=frame_count)
         boulder.keyframe_insert("rotation_euler", frame=frame_count)
 
-        hero_bounce.location = (0.0, 5.4, 2.4)
-        hero_bounce.data.energy = 120.0
+        hero_bounce.location = (0.0, 9.0, 2.6)
+        hero_bounce.data.energy = 180.0
         hero_bounce.data.keyframe_insert("energy", frame=1)
-        hero_bounce.data.energy = 2100.0
+        hero_bounce.data.energy = 2400.0
         hero_bounce.data.keyframe_insert("energy", frame=frame_count)
 
-        add_god_ray_cone(scene, "CaveRay", (-0.5, 1.8, 2.1), (-76, 0, -14), 0.5, 2.9, 8.2, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=24)
-        animate_camera_move(cam, (-0.8, -7.2, 1.9), (0.3, -4.4, 2.1), (0.0, 4.0, 2.0), (-0.4, 5.2, 2.2), frame_count)
+        add_god_ray_cone(scene, "CaveRay", (-0.4, 5.2, 2.4), (-76, 0, -10), 0.6, 3.2, 9.0, mat_beam)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=24, y_center=5.5)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
     # 3. STORY: PARTING 3D OCEAN WAVES & STORM TO SUNLIGHT (Prophet Musa / Hardship->Relief)
     # =========================================================================
     elif story_id == "story_parting_sea_storm":
-        # Glowing dry seabed pathway down center
-        bpy.ops.mesh.primitive_plane_add(size=40.0, location=(0.0, 8.0, 0.0))
+        # Wide open dry seabed pathway down the foreground & center corridor
+        bpy.ops.mesh.primitive_plane_add(size=54.0, location=(0.0, 10.0, 0.0))
         bpy.context.active_object.data.materials.append(mat_sand)
         bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0.0, 6.0, 0.02))
         strip = bpy.context.active_object
-        strip.scale = (2.4, 22.0, 1.0)
+        strip.scale = (3.4, 28.0, 1.0)
         strip.data.materials.append(mat_gold)
 
         wave_tex = bpy.data.textures.new("SeaWaveTex", type="MARBLE")
         wave_tex.noise_scale = 0.75
-        # Twin monumental 3D water walls parting outward left & right!
+        # Twin monumental 3D water walls parting cleanly along far flanks (never blocking center stage!)
         for side in (-1, 1):
-            bpy.ops.mesh.primitive_grid_add(x_subdivisions=28, y_subdivisions=28, size=14.0, location=(side * 3.1, 6.5, 2.4))
+            bpy.ops.mesh.primitive_grid_add(x_subdivisions=28, y_subdivisions=28, size=14.0, location=(side * 4.4, 8.8, 2.6))
             wall = bpy.context.active_object
             wall.rotation_euler = (0.0, side * math.radians(68.0), 0.0)
             wd = wall.modifiers.new("WaveDisp", "DISPLACE")
@@ -868,20 +1120,31 @@ def build_and_render_story_scene(
             bpy.ops.object.shade_smooth()
             wall.data.materials.append(mat_water)
 
-            wall.location.x = side * 1.45
+            wall.location.x = side * 3.1
             wall.keyframe_insert("location", frame=1)
-            wall.location.x = side * 3.65
+            wall.location.x = side * 4.85
             wall.keyframe_insert("location", frame=frame_count)
 
-        add_god_ray_cone(scene, "SeaBeam", (0.0, 6.5, 5.5), (-18, 0, 0), 0.9, 3.8, 10.5, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=26)
-        animate_camera_move(cam, (0.0, -7.8, 1.8), (0.0, -1.8, 2.3), (0.0, 8.0, 2.2), (0.0, 10.0, 2.6), frame_count, lens=28.0)
+        add_god_ray_cone(scene, "SeaBeam", (0.0, 8.5, 5.8), (-18, 0, 0), 1.0, 4.0, 11.0, mat_beam)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=6.0)
+        animate_camera_move(cam, (0.0, -10.8, 2.08), (0.0, -8.8, 2.04), TGT_START, TGT_END, frame_count)
 
     # =========================================================================
     # 4. STORY: ANCIENT TIMBER ARK ON ROLLING WAVES (Surah Nuh / Tawakkul)
     # =========================================================================
     elif story_id == "story_ark_waves_tawakkul":
-        bpy.ops.mesh.primitive_grid_add(x_subdivisions=36, y_subdivisions=36, size=34.0, location=(0.0, 7.0, 0.0))
+        # Solid foreground carved stone quay/pier (y=-10..+4.6) so characters stand ON solid ground overlooking the sea!
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -2.5, -0.50))
+        pier = bpy.context.active_object
+        pier.scale = (18.0, 14.2, 1.0)
+        pier.data.materials.append(mat_stone)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 4.55, 0.06))
+        coping = bpy.context.active_object
+        coping.scale = (18.0, 0.35, 0.12)
+        coping.data.materials.append(mat_gold)
+
+        # Rolling 3D ocean stretches beyond the pier (y=5..36)
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=36, y_subdivisions=36, size=34.0, location=(0.0, 21.0, -0.18))
         sea = bpy.context.active_object
         w_tex = bpy.data.textures.new("ArkSeaTex", type="CLOUDS")
         w_tex.noise_scale = 1.4
@@ -891,34 +1154,33 @@ def build_and_render_story_scene(
         bpy.ops.object.shade_smooth()
         sea.data.materials.append(mat_water)
 
-        ark = import_meshy_glb(scene, meshy_assets.get("wooden_ark_ship"), "ArkShip", 3.4, (0.0, 4.5, 0.25), rot_z_deg=24.0)
+        ark = import_meshy_glb(scene, meshy_assets.get("wooden_ark_ship"), "ArkShip", 3.6, (0.0, 10.2, 0.05), rot_z_deg=24.0)
         if not ark:
             ark = bpy.data.objects.new("ProceduralArk", None)
-            ark.location = (0.0, 4.5, 0.45)
+            ark.location = (0.0, 10.2, 0.25)
             scene.collection.objects.link(ark)
             bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.55))
             hull = bpy.context.active_object
-            hull.scale = (3.8, 1.55, 1.15)
+            hull.scale = (4.2, 1.65, 1.2)
             hull.data.materials.append(mat_wood)
             hull.parent = ark
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 1.55))
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 1.60))
             cabin = bpy.context.active_object
-            cabin.scale = (2.1, 1.1, 0.95)
+            cabin.scale = (2.3, 1.15, 1.0)
             cabin.data.materials.append(mat_wood)
             cabin.parent = ark
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 2.08))
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 2.16))
             roof = bpy.context.active_object
-            roof.scale = (2.3, 1.25, 0.14)
+            roof.scale = (2.5, 1.30, 0.15)
             roof.data.materials.append(mat_gold)
             roof.parent = ark
 
-        # Gentle realistic sea pitching & forward sailing motion!
         ark.rotation_euler = (math.radians(-4), math.radians(5), math.radians(20))
         ark.keyframe_insert("rotation_euler", frame=1)
         ark.keyframe_insert("location", frame=1)
         mid_f = max(2, frame_count // 2)
         ark.rotation_euler = (math.radians(5), math.radians(-6), math.radians(22))
-        ark.location.z += 0.28
+        ark.location.z += 0.30
         ark.keyframe_insert("rotation_euler", frame=mid_f)
         ark.keyframe_insert("location", frame=mid_f)
         ark.rotation_euler = (math.radians(-3), math.radians(4), math.radians(18))
@@ -926,204 +1188,228 @@ def build_and_render_story_scene(
         ark.keyframe_insert("rotation_euler", frame=frame_count)
         ark.keyframe_insert("location", frame=frame_count)
 
-        add_god_ray_cone(scene, "DawnBeam", (1.2, 6.0, 5.4), (-22, 12, 0), 0.8, 3.6, 10.0, mat_beam)
-        animate_camera_move(cam, (-3.2, -6.4, 2.6), (2.4, -5.2, 2.2), (0.0, 4.5, 1.5), (0.0, 4.0, 1.6), frame_count)
+        add_god_ray_cone(scene, "DawnBeam", (1.2, 10.5, 5.8), (-22, 12, 0), 0.9, 3.8, 11.0, mat_beam)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
     # 5. STORY: DESERT STONE WELL & OASIS DUNES (Prophet Yusuf / Tawbah / Rizq)
     # =========================================================================
     elif story_id == "story_desert_well_oasis":
-        bpy.ops.mesh.primitive_grid_add(x_subdivisions=36, y_subdivisions=36, size=36.0, location=(0.0, 6.0, 0.0))
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=36, y_subdivisions=36, size=44.0, location=(0.0, 8.0, 0.0))
         dunes = bpy.context.active_object
         for v in dunes.data.vertices:
-            d_center = math.hypot(v.co.x, v.co.y - 3.2)
-            flat = min(1.0, max(0.0, (d_center - 1.8) / 3.0))
-            v.co.z = max(0.0, (math.sin(v.co.x * 0.35 + v.co.y * 0.18) * 0.9 + math.cos(v.co.y * 0.26) * 0.7) * flat)
+            # Keep foreground walkway (y < 5.5 and |x| < 3.5) completely flat & walkable!
+            in_stage = max(0.0, min(1.0, (abs(v.co.x) - 2.6) / 2.4))
+            far_bg = max(0.0, min(1.0, (v.co.y - 5.2) / 3.0))
+            dune_mask = max(in_stage, far_bg)
+            v.co.z = max(0.0, (math.sin(v.co.x * 0.35 + v.co.y * 0.18) * 1.1 + math.cos(v.co.y * 0.24) * 0.85) * dune_mask)
         bpy.ops.object.shade_smooth()
         dunes.data.materials.append(mat_sand)
 
-        well = import_meshy_glb(scene, meshy_assets.get("desert_stone_well"), "DesertWell", 2.2, (0.0, 3.4, 0.0))
+        # Stone stepping slabs across foreground stage
+        for st_i in range(5):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -1.5 + st_i * 1.4, 0.02))
+            sl = bpy.context.active_object
+            sl.scale = (2.1, 0.65, 0.04)
+            sl.data.materials.append(mat_stone)
+
+        # Distant desert well framed cleanly to rear-right (y=7.8, x=2.2) — NEVER obstructing center stage!
+        well = import_meshy_glb(scene, meshy_assets.get("desert_stone_well"), "DesertWell", 2.4, (2.2, 7.8, 0.0))
         if not well:
-            # Sculpted circular stone well with water surface & timber canopy
-            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1.18, depth=1.15, location=(0.0, 3.4, 0.57))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1.22, depth=1.18, location=(2.2, 7.8, 0.59))
             bpy.context.active_object.data.materials.append(mat_stone)
-            bpy.ops.mesh.primitive_torus_add(major_radius=1.14, minor_radius=0.14, location=(0.0, 3.4, 1.15))
+            bpy.ops.mesh.primitive_torus_add(major_radius=1.18, minor_radius=0.14, location=(2.2, 7.8, 1.18))
             bpy.context.active_object.data.materials.append(mat_stone)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.92, depth=0.12, location=(0.0, 3.4, 0.95))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.95, depth=0.12, location=(2.2, 7.8, 0.98))
             bpy.context.active_object.data.materials.append(mat_water)
-            for sx in (-1.05, 1.05):
-                bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.08, depth=2.1, location=(sx, 3.4, 1.85))
+            for sx in (1.15, 3.25):
+                bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.08, depth=2.1, location=(sx, 7.8, 1.88))
                 bpy.context.active_object.data.materials.append(mat_wood)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.07, depth=2.3, location=(0.0, 3.4, 2.72), rotation=(0, math.radians(90), 0))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.07, depth=2.3, location=(2.2, 7.8, 2.75), rotation=(0, math.radians(90), 0))
             bpy.context.active_object.data.materials.append(mat_wood)
 
-        import_meshy_glb(scene, meshy_assets.get("oasis_palm_cluster"), "OasisPalm", 5.2, (-3.0, 5.2, 0.0))
+        import_meshy_glb(scene, meshy_assets.get("oasis_palm_cluster"), "OasisPalm", 5.8, (-3.6, 8.8, 0.0))
 
-        # Rising sun / shifting golden desert shadow sweep
-        key_light.location = (-8.0, 4.0, 4.5)
+        key_light.location = (-8.0, 4.0, 5.2)
         key_light.keyframe_insert("location", frame=1)
-        key_light.location = (-3.5, -2.0, 9.5)
+        key_light.location = (-3.8, -2.5, 9.8)
         key_light.keyframe_insert("location", frame=frame_count)
-        add_god_ray_cone(scene, "SunShaft", (2.4, 6.2, 5.2), (-24, -18, 0), 0.7, 3.4, 10.0, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=20)
-        animate_camera_move(cam, (-3.6, -5.8, 2.5), (2.2, -4.2, 2.1), (0.0, 3.4, 1.3), (0.0, 3.4, 1.5), frame_count)
+        add_god_ray_cone(scene, "SunShaft", (2.4, 8.2, 5.4), (-24, -18, 0), 0.7, 3.4, 10.5, mat_beam)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=20, y_center=5.5)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
     # 6. STORY: GOLDEN MIZAN BALANCE SCALE TIPPING IN 3D (Day of Judgment / Deeds)
     # =========================================================================
     elif story_id == "story_mizan_scales_judgment":
         add_marble_floor()
-        build_pointed_arch_3d(scene, "MizanArch", (0.0, 6.8, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
+        build_column_3d(scene, -4.1, 2.8, mat_stone, mat_gold)
+        build_column_3d(scene, 4.1, 2.8, mat_stone, mat_gold)
+        build_pointed_arch_3d(scene, "MizanArch", (0.0, 9.2, 0.0), mat_stone, mat_gold, mat_glow, width=4.0, height=5.8)
 
-        imported = import_meshy_glb(scene, meshy_assets.get("mizan_balance_scale"), "MizanScale", 2.8, (0.0, 3.0, 0.0))
+        # Monumental Mizan scale elevated on rear dais (y=7.6) so foreground floor is 100% unobstructed!
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.45, depth=0.36, location=(0.0, 7.6, 0.18))
+        bpy.context.active_object.data.materials.append(mat_stone)
+        imported = import_meshy_glb(scene, meshy_assets.get("mizan_balance_scale"), "MizanScale", 3.2, (0.0, 7.6, 0.36))
         if imported:
-            imported.rotation_euler.z = math.radians(-18.0)
+            imported.rotation_euler.z = math.radians(-14.0)
             imported.keyframe_insert("rotation_euler", frame=1)
-            imported.rotation_euler.z = math.radians(18.0)
+            imported.rotation_euler.z = math.radians(14.0)
             imported.keyframe_insert("rotation_euler", frame=frame_count)
         else:
-            # Real articulated 3D Mizan balance scale with pivoting beam & suspended golden pans!
-            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.68, depth=0.22, location=(0.0, 3.0, 0.11))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.72, depth=0.22, location=(0.0, 7.6, 0.46))
             bpy.context.active_object.data.materials.append(mat_stone)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.09, depth=2.8, location=(0.0, 3.0, 1.5))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.10, depth=3.1, location=(0.0, 7.6, 2.0))
             bpy.context.active_object.data.materials.append(mat_gold)
 
             beam_pivot = bpy.data.objects.new("BeamPivot", None)
-            beam_pivot.location = (0.0, 3.0, 2.85)
+            beam_pivot.location = (0.0, 7.6, 3.45)
             scene.collection.objects.link(beam_pivot)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.055, depth=3.1, location=(0.0, 0.0, 0.0), rotation=(0, math.radians(90), 0))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.06, depth=3.4, location=(0.0, 0.0, 0.0), rotation=(0, math.radians(90), 0))
             beam = bpy.context.active_object
             beam.data.materials.append(mat_gold)
             beam.parent = beam_pivot
 
             for side in (-1, 1):
-                bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.015, depth=1.2, location=(side * 1.45, 0.0, -0.62))
+                bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.018, depth=1.3, location=(side * 1.6, 0.0, -0.66))
                 ch = bpy.context.active_object
                 ch.data.materials.append(mat_gold)
                 ch.parent = beam_pivot
-                bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.52, depth=0.10, location=(side * 1.45, 0.0, -1.25))
+                bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.56, depth=0.11, location=(side * 1.6, 0.0, -1.32))
                 pan = bpy.context.active_object
                 pan.data.materials.append(mat_gold if side == 1 else mat_stone)
                 pan.parent = beam_pivot
                 if side == 1:
-                    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.26, location=(side * 1.45, 0.0, -1.0))
+                    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.28, location=(side * 1.6, 0.0, -1.06))
                     orb = bpy.context.active_object
                     orb.data.materials.append(mat_glow)
                     orb.parent = beam_pivot
 
-            # Damped harmonic beam tipping keyframes!
             beam_pivot.rotation_euler = (0.0, 0.0, 0.0)
             beam_pivot.keyframe_insert("rotation_euler", frame=1)
-            beam_pivot.rotation_euler = (0.0, math.radians(22.0), 0.0)
+            beam_pivot.rotation_euler = (0.0, math.radians(20.0), 0.0)
             beam_pivot.keyframe_insert("rotation_euler", frame=max(2, int(frame_count * 0.55)))
-            beam_pivot.rotation_euler = (0.0, math.radians(15.0), 0.0)
+            beam_pivot.rotation_euler = (0.0, math.radians(14.0), 0.0)
             beam_pivot.keyframe_insert("rotation_euler", frame=max(3, int(frame_count * 0.78)))
-            beam_pivot.rotation_euler = (0.0, math.radians(18.0), 0.0)
+            beam_pivot.rotation_euler = (0.0, math.radians(17.0), 0.0)
             beam_pivot.keyframe_insert("rotation_euler", frame=frame_count)
 
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=24)
-        animate_camera_move(cam, (-2.6, -5.4, 2.3), (2.0, -4.4, 2.5), (0.0, 3.0, 1.9), (0.0, 3.0, 2.0), frame_count)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=24, y_center=6.0)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 7. STORY: OPEN QURAN ON CARVED REHAL WITH GOLDEN RAYS (Ayahs & Revelation)
+    # 7. STORY: SCHOLAR HALL WITH REAR ALCOVE QURAN REHAL (Ayahs & Revelation)
+    #    ZERO foreground center obstruction — rehal sits gracefully in rear-left
+    #    sanctuary alcove (x=-2.1, y=7.6) while foreground courtyard is 100% OPEN!
     # =========================================================================
     elif story_id == "story_quran_revelation_light":
         add_marble_floor()
-        build_pointed_arch_3d(scene, "QuranArch", (0.0, 6.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.6, height=5.0)
-        build_column_3d(scene, -3.2, 2.2, mat_stone, mat_gold)
-        build_column_3d(scene, 3.2, 2.2, mat_stone, mat_gold)
+        build_pointed_arch_3d(scene, "QuranArch", (0.0, 9.0, 0.0), mat_stone, mat_gold, mat_glow, width=4.0, height=5.6)
+        build_column_3d(scene, -4.0, 2.8, mat_stone, mat_gold)
+        build_column_3d(scene, 4.0, 2.8, mat_stone, mat_gold)
+        build_column_3d(scene, -4.2, 6.8, mat_stone, mat_gold)
+        build_column_3d(scene, 4.2, 6.8, mat_stone, mat_gold)
 
-        rehal = import_meshy_glb(scene, meshy_assets.get("ornate_quran_rehal"), "QuranRehal", 1.7, (0.0, 2.6, 0.0))
+        # Rear-left elevated scholar podium (x=-2.15, y=7.6) — cleanly BEHIND & BESIDE the open actor stage!
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.15, depth=0.32, location=(-2.15, 7.6, 0.16))
+        bpy.context.active_object.data.materials.append(mat_stone)
+
+        rehal = import_meshy_glb(scene, meshy_assets.get("ornate_quran_rehal"), "QuranRehal", 1.65, (-2.15, 7.6, 0.32), rot_z_deg=20.0)
         if not rehal:
-            # Sculpted X-rehal + open curved gilded book with glowing animated flipping page!
             for ang in (-38.0, 38.0):
-                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 2.6, 0.58), rotation=(0.0, math.radians(ang), 0.0))
+                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(-2.15, 7.6, 0.88), rotation=(0.0, math.radians(ang), math.radians(20.0)))
                 leg = bpy.context.active_object
                 leg.scale = (1.35, 0.85, 0.09)
                 leg.data.materials.append(mat_wood)
             for side in (-1, 1):
-                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(side * 0.46, 2.6, 1.05), rotation=(0.0, side * math.radians(-22.0), 0.0))
+                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(-2.15 + side * 0.44, 7.6, 1.36), rotation=(0.0, side * math.radians(-22.0), math.radians(20.0)))
                 pg = bpy.context.active_object
                 pg.scale = (0.92, 0.88, 0.09)
                 pg.data.materials.append(mat_page)
-            # Turning single golden parchment leaf!
             leaf_pivot = bpy.data.objects.new("PagePivot", None)
-            leaf_pivot.location = (0.0, 2.6, 1.02)
+            leaf_pivot.location = (-2.15, 7.6, 1.32)
             scene.collection.objects.link(leaf_pivot)
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.44, 0.0, 0.04))
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.42, 0.0, 0.04))
             leaf = bpy.context.active_object
-            leaf.scale = (0.88, 0.84, 0.025)
+            leaf.scale = (0.86, 0.82, 0.025)
             leaf.data.materials.append(mat_page)
             leaf.parent = leaf_pivot
-            leaf_pivot.rotation_euler = (0.0, math.radians(-20), 0.0)
+            leaf_pivot.rotation_euler = (0.0, math.radians(-20), math.radians(20))
             leaf_pivot.keyframe_insert("rotation_euler", frame=1)
-            leaf_pivot.rotation_euler = (0.0, math.radians(-160), 0.0)
+            leaf_pivot.rotation_euler = (0.0, math.radians(-160), math.radians(20))
             leaf_pivot.keyframe_insert("rotation_euler", frame=frame_count)
 
-        add_god_ray_cone(scene, "QuranRays", (0.0, 2.6, 3.4), (0, 0, 0), 0.5, 2.6, 5.2, mat_beam)
-        import_meshy_glb(scene, meshy_assets.get("scholar_books"), "ScholarBooks", 0.55, (-1.85, 3.0, 0.0), rot_z_deg=22.0)
-        import_meshy_glb(scene, meshy_assets.get("sanctuary_brass"), "SanctuaryBrass", 0.80, (1.85, 3.1, 0.0), rot_z_deg=-15.0)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=28, y_center=2.6)
-        animate_camera_move(cam, (-2.2, -3.6, 2.4), (1.8, -2.6, 2.1), (0.0, 2.6, 1.15), (0.0, 2.6, 1.25), frame_count)
+        add_god_ray_cone(scene, "QuranRays", (-2.15, 7.6, 4.0), (0, 0, 0), 0.55, 2.8, 5.8, mat_beam)
+        import_meshy_glb(scene, meshy_assets.get("scholar_books"), "ScholarBooks", 0.65, (2.35, 7.6, 0.0), rot_z_deg=-22.0)
+        import_meshy_glb(scene, meshy_assets.get("sanctuary_brass"), "SanctuaryBrass", 0.90, (2.75, 6.8, 0.0), rot_z_deg=-15.0)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=6.0)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
     # 8. STORY: GROWING ANCIENT OLIVE TREE (Sadaqah Jariyah / Barakah)
     # =========================================================================
     elif story_id == "story_growing_olive_barakah":
-        bpy.ops.mesh.primitive_plane_add(size=45.0, location=(0.0, 8.0, 0.0))
+        # Open stone garden terrace in foreground + lush garden courtyard behind!
+        bpy.ops.mesh.primitive_plane_add(size=54.0, location=(0.0, 10.0, 0.0))
         bpy.context.active_object.data.materials.append(mat_garden)
-        import_meshy_glb(scene, meshy_assets.get("sadaqah_chest"), "SadaqahChest", 0.90, (2.3, 3.4, 0.0), rot_z_deg=-28.0)
-        build_pointed_arch_3d(scene, "GardenArch", (0.0, 7.6, 0.0), mat_stone, mat_gold, mat_glow, width=3.5, height=4.8)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.5, 0.02))
+        terrace = bpy.context.active_object
+        terrace.scale = (9.5, 10.0, 0.04)
+        terrace.data.materials.append(mat_stone)
 
-        tree = import_meshy_glb(scene, meshy_assets.get("ancient_olive_tree"), "OliveTree", 4.2, (0.0, 3.8, 0.0))
+        import_meshy_glb(scene, meshy_assets.get("sadaqah_chest"), "SadaqahChest", 0.95, (2.8, 7.2, 0.0), rot_z_deg=-28.0)
+        build_pointed_arch_3d(scene, "GardenArch", (0.0, 10.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
+
+        # Ancient olive tree grows heroically in rear courtyard (y=7.8, x=-1.9) framing the sky cleanly!
+        tree = import_meshy_glb(scene, meshy_assets.get("ancient_olive_tree"), "OliveTree", 4.8, (-1.9, 7.8, 0.0))
         if not tree:
             tree = bpy.data.objects.new("ProceduralOliveTree", None)
-            tree.location = (0.0, 3.8, 0.0)
+            tree.location = (-1.9, 7.8, 0.0)
             scene.collection.objects.link(tree)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.28, depth=2.6, location=(0.0, 0.0, 1.3))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.30, depth=2.9, location=(0.0, 0.0, 1.45))
             tr = bpy.context.active_object
             tr.data.materials.append(mat_wood)
             tr.parent = tree
-            for (cx, cy, cz, rad) in [(0, 0, 3.1, 1.35), (-1.0, 0.2, 2.6, 0.95), (1.0, -0.2, 2.7, 0.98), (0, -0.5, 3.5, 0.92)]:
+            for (cx, cy, cz, rad) in [(0, 0, 3.4, 1.55), (-1.1, 0.2, 2.9, 1.05), (1.1, -0.2, 3.0, 1.10), (0, -0.5, 3.9, 1.05)]:
                 bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=rad, location=(cx, cy, cz))
                 lf = bpy.context.active_object
                 lf.data.materials.append(mat_foliage)
                 lf.parent = tree
 
-        # Organic growth & gentle breeze sway!
         base_s = tuple(tree.scale)
-        tree.scale = tuple(v * 0.48 for v in base_s)
+        tree.scale = tuple(v * 0.56 for v in base_s)
         tree.keyframe_insert("scale", frame=1)
         tree.scale = base_s
         tree.keyframe_insert("scale", frame=frame_count)
-        tree.rotation_euler.z = math.radians(-5.0)
+        tree.rotation_euler.z = math.radians(-4.0)
         tree.keyframe_insert("rotation_euler", frame=1)
-        tree.rotation_euler.z = math.radians(6.0)
+        tree.rotation_euler.z = math.radians(5.0)
         tree.keyframe_insert("rotation_euler", frame=frame_count)
 
-        add_god_ray_cone(scene, "BarakahRays", (0.0, 3.8, 5.2), (10, -14, 0), 0.7, 3.4, 8.8, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=3.8)
-        animate_camera_move(cam, (-2.8, -5.2, 1.6), (2.2, -4.6, 3.1), (0.0, 3.8, 1.9), (0.0, 3.8, 2.4), frame_count)
+        add_god_ray_cone(scene, "BarakahRays", (-1.5, 7.6, 5.8), (10, -14, 0), 0.8, 3.6, 9.5, mat_beam)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=6.0)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
     # 9. STORY: BREAKING HEAVY IRON CHAINS / GOLDEN SHIELD (Tawbah & Freedom)
     # =========================================================================
     elif story_id == "story_breaking_chains_freedom":
         add_marble_floor()
-        build_column_3d(scene, -3.4, 2.0, mat_stone, mat_gold)
-        build_column_3d(scene, 3.4, 2.0, mat_stone, mat_gold)
+        build_column_3d(scene, -4.1, 2.6, mat_stone, mat_gold)
+        build_column_3d(scene, 4.1, 2.6, mat_stone, mat_gold)
+        build_pointed_arch_3d(scene, "FreedomArch", (0.0, 9.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
 
-        import_meshy_glb(scene, meshy_assets.get("islamic_fortress_shield"), "Shield", 1.8, (0.0, 5.2, 1.2))
-        # Animated 3D forged chain links pulling taut then snapping violently outward!
+        import_meshy_glb(scene, meshy_assets.get("islamic_fortress_shield"), "Shield", 2.0, (0.0, 8.2, 1.6))
+        # Animated 3D forged chain links snapping high in rear sanctuary archway (y=7.2, z=2.8 — well above actor stage!)
         for side in (-1, 1):
             chain_grp = bpy.data.objects.new(f"ChainHalf_{side}", None)
-            chain_grp.location = (side * 0.35, 2.6, 2.0)
+            chain_grp.location = (side * 0.42, 7.2, 2.8)
             scene.collection.objects.link(chain_grp)
             for idx in range(3):
                 bpy.ops.mesh.primitive_torus_add(
-                    major_radius=0.38,
+                    major_radius=0.40,
                     minor_radius=0.095,
-                    location=(side * idx * 0.56, 0.0, 0.0),
+                    location=(side * idx * 0.58, 0.0, 0.0),
                     rotation=(math.radians(90 if idx % 2 == 0 else 0), 0, 0),
                 )
                 lk = bpy.context.active_object
@@ -1134,50 +1420,53 @@ def build_and_render_story_scene(
             chain_grp.keyframe_insert("rotation_euler", frame=1)
             snap_f = max(2, int(frame_count * 0.38))
             chain_grp.keyframe_insert("location", frame=snap_f)
-            chain_grp.location = (side * 2.45, 2.9, 1.65)
+            chain_grp.location = (side * 2.85, 7.5, 2.35)
             chain_grp.rotation_euler = (0.0, side * math.radians(38.0), side * math.radians(24.0))
             chain_grp.keyframe_insert("location", frame=frame_count)
             chain_grp.keyframe_insert("rotation_euler", frame=frame_count)
 
-        # Explosive golden flash at break center
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.35, location=(0.0, 2.6, 2.0))
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.40, location=(0.0, 7.2, 2.8))
         burst = bpy.context.active_object
         burst.data.materials.append(mat_glow)
         burst.scale = (0.05, 0.05, 0.05)
         burst.keyframe_insert("scale", frame=1)
-        burst.scale = (1.6, 1.6, 1.6)
+        burst.scale = (1.7, 1.7, 1.7)
         burst.keyframe_insert("scale", frame=max(3, int(frame_count * 0.65)))
-        burst.scale = (0.85, 0.85, 0.85)
+        burst.scale = (0.90, 0.90, 0.90)
         burst.keyframe_insert("scale", frame=frame_count)
 
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=28, y_center=2.6)
-        animate_camera_move(cam, (0.0, -5.8, 2.0), (0.0, -4.0, 2.1), (0.0, 2.6, 2.0), (0.0, 2.6, 2.0), frame_count)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=28, y_center=6.0)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
     # 10. STORY: ANTIQUE BRASS HOURGLASS (Surah Al-Asr / Short Life)
     # =========================================================================
     elif story_id == "story_hourglass_asr_time":
         add_marble_floor()
-        build_pointed_arch_3d(scene, "TimeArch", (0.0, 6.4, 0.0), mat_stone, mat_gold, mat_glow, width=3.5, height=4.8)
+        build_column_3d(scene, -4.1, 2.8, mat_stone, mat_gold)
+        build_column_3d(scene, 4.1, 2.8, mat_stone, mat_gold)
+        build_pointed_arch_3d(scene, "TimeArch", (0.0, 9.0, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
 
-        hg = import_meshy_glb(scene, meshy_assets.get("antique_hourglass"), "Hourglass", 2.4, (0.0, 2.8, 0.0))
+        # Ornate hourglass on rear-left alcove plinth (x=-2.1, y=7.6) so foreground stage is 100% open!
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.1, depth=0.32, location=(-2.1, 7.6, 0.16))
+        bpy.context.active_object.data.materials.append(mat_stone)
+        hg = import_meshy_glb(scene, meshy_assets.get("antique_hourglass"), "Hourglass", 2.6, (-2.1, 7.6, 0.32))
         if not hg:
             hg = bpy.data.objects.new("ProceduralHourglass", None)
-            hg.location = (0.0, 2.8, 0.0)
+            hg.location = (-2.1, 7.6, 0.32)
             scene.collection.objects.link(hg)
-            for zc in (0.10, 2.35):
-                bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.82, depth=0.18, location=(0.0, 0.0, zc))
+            for zc in (0.10, 2.55):
+                bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.88, depth=0.18, location=(0.0, 0.0, zc))
                 cap = bpy.context.active_object
                 cap.data.materials.append(mat_gold)
                 cap.parent = hg
             for a_i in range(4):
                 ang = a_i * math.pi * 0.5 + math.pi * 0.25
-                bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.05, depth=2.15, location=(math.cos(ang) * 0.68, math.sin(ang) * 0.68, 1.22))
+                bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.055, depth=2.35, location=(math.cos(ang) * 0.72, math.sin(ang) * 0.72, 1.32))
                 rod = bpy.context.active_object
                 rod.data.materials.append(mat_gold)
                 rod.parent = hg
-            # Top draining sand cone & bottom growing sand mound!
-            bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=0.56, radius2=0.04, depth=0.82, location=(0.0, 0.0, 1.65), rotation=(math.radians(180), 0, 0))
+            bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=0.60, radius2=0.04, depth=0.88, location=(0.0, 0.0, 1.78), rotation=(math.radians(180), 0, 0))
             top_sand = bpy.context.active_object
             top_sand.data.materials.append(mat_glow)
             top_sand.parent = hg
@@ -1186,7 +1475,7 @@ def build_and_render_story_scene(
             top_sand.scale = (0.28, 0.28, 0.28)
             top_sand.keyframe_insert("scale", frame=frame_count)
 
-            bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=0.58, radius2=0.04, depth=0.82, location=(0.0, 0.0, 0.52))
+            bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=0.62, radius2=0.04, depth=0.88, location=(0.0, 0.0, 0.58))
             bot_sand = bpy.context.active_object
             bot_sand.data.materials.append(mat_glow)
             bot_sand.parent = hg
@@ -1195,37 +1484,37 @@ def build_and_render_story_scene(
             bot_sand.scale = (1.05, 1.05, 1.05)
             bot_sand.keyframe_insert("scale", frame=frame_count)
 
-        hg.rotation_euler.z = math.radians(-18.0)
+        hg.rotation_euler.z = math.radians(-14.0)
         hg.keyframe_insert("rotation_euler", frame=1)
-        hg.rotation_euler.z = math.radians(24.0)
+        hg.rotation_euler.z = math.radians(18.0)
         hg.keyframe_insert("rotation_euler", frame=frame_count)
 
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=22, y_center=2.8)
-        animate_camera_move(cam, (-2.6, -4.4, 2.0), (2.4, -3.8, 1.8), (0.0, 2.8, 1.3), (0.0, 2.8, 1.3), frame_count)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=22, y_center=6.0)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
     # 11. STORY: ANDALUSIAN MARBLE COURTYARD FOUNTAIN (Wudu / Sakina / Jannah Rivers)
     # =========================================================================
     elif story_id == "story_wudu_courtyard_water":
         add_marble_floor()
-        build_pointed_arch_3d(scene, "FountainArch", (0.0, 6.4, 0.0), mat_stone, mat_gold, mat_glow, width=3.4, height=4.8)
-        build_column_3d(scene, -3.2, 2.4, mat_stone, mat_gold)
-        build_column_3d(scene, 3.2, 2.4, mat_stone, mat_gold)
+        build_pointed_arch_3d(scene, "FountainArch", (0.0, 9.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
+        build_column_3d(scene, -4.0, 2.8, mat_stone, mat_gold)
+        build_column_3d(scene, 4.0, 2.8, mat_stone, mat_gold)
 
-        fountain = import_meshy_glb(scene, meshy_assets.get("carved_marble_fountain"), "MarbleFountain", 1.9, (0.0, 3.0, 0.0))
+        # Andalusian marble fountain positioned in rear-right courtyard (x=2.0, y=7.6) so foreground floor is clear!
+        fountain = import_meshy_glb(scene, meshy_assets.get("carved_marble_fountain"), "MarbleFountain", 2.1, (2.0, 7.6, 0.0))
         if not fountain:
-            bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.55, depth=0.65, location=(0.0, 3.0, 0.33))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.55, depth=0.68, location=(2.0, 7.6, 0.34))
             bpy.context.active_object.data.materials.append(mat_stone)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=1.32, depth=0.10, location=(0.0, 3.0, 0.62))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=1.32, depth=0.10, location=(2.0, 7.6, 0.64))
             bpy.context.active_object.data.materials.append(mat_water)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.22, depth=1.25, location=(0.0, 3.0, 1.15))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.22, depth=1.30, location=(2.0, 7.6, 1.18))
             bpy.context.active_object.data.materials.append(mat_stone)
-            bpy.ops.mesh.primitive_torus_add(major_radius=0.62, minor_radius=0.09, location=(0.0, 3.0, 1.65))
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.62, minor_radius=0.09, location=(2.0, 7.6, 1.70))
             bpy.context.active_object.data.materials.append(mat_gold)
 
-        # Animated concentric water ripples expanding on fountain basin!
         for r_i in range(3):
-            bpy.ops.mesh.primitive_torus_add(major_radius=0.28, minor_radius=0.018, location=(0.0, 3.0, 0.70))
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.28, minor_radius=0.018, location=(2.0, 7.6, 0.72))
             rip = bpy.context.active_object
             rip.data.materials.append(mat_glow)
             rip.scale = (0.35 + r_i * 0.25, 0.35 + r_i * 0.25, 1.0)
@@ -1233,24 +1522,24 @@ def build_and_render_story_scene(
             rip.scale = (2.8 + r_i * 0.4, 2.8 + r_i * 0.4, 1.0)
             rip.keyframe_insert("scale", frame=frame_count)
 
-        add_god_ray_cone(scene, "FountainBeam", (0.0, 3.0, 4.4), (0, 0, 0), 0.6, 2.8, 7.2, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=24, y_center=3.0)
-        animate_camera_move(cam, (-2.6, -4.8, 2.4), (2.2, -3.8, 2.0), (0.0, 3.0, 1.2), (0.0, 3.0, 1.3), frame_count)
+        add_god_ray_cone(scene, "FountainBeam", (2.0, 7.6, 4.8), (0, 0, 0), 0.6, 2.8, 7.8, mat_beam)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=24, y_center=6.0)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
     # 12. DEFAULT STORY: MOSQUE COLONNADE DAWN WITH SWAYING 3D LANTERNS
     # =========================================================================
     else:
         add_marble_floor()
-        build_pointed_arch_3d(scene, "DawnMainArch", (0.0, 5.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.4, height=4.9)
-        for py in (1.2, 4.4, 7.6):
-            build_column_3d(scene, -3.3, py, mat_stone, mat_gold)
-            build_column_3d(scene, 3.3, py, mat_stone, mat_gold)
+        build_pointed_arch_3d(scene, "DawnMainArch", (0.0, 8.6, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
+        for py in (2.2, 5.8, 9.4):
+            build_column_3d(scene, -4.0, py, mat_stone, mat_gold)
+            build_column_3d(scene, 4.0, py, mat_stone, mat_gold)
 
-        lantern = import_meshy_glb(scene, meshy_assets.get("brass_islamic_lantern"), "HeroLantern", 1.2, (0.0, 2.4, 2.1))
+        lantern = import_meshy_glb(scene, meshy_assets.get("brass_islamic_lantern"), "HeroLantern", 1.2, (0.0, 6.2, 3.2))
         if not lantern:
             lantern = bpy.data.objects.new("SwingingLanternPivot", None)
-            lantern.location = (0.0, 2.4, 4.6)
+            lantern.location = (0.0, 6.2, 5.6)
             scene.collection.objects.link(lantern)
             bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.018, depth=2.0, location=(0.0, 0.0, -1.0))
             rod = bpy.context.active_object
@@ -1265,27 +1554,54 @@ def build_and_render_story_scene(
             cap.data.materials.append(mat_gold)
             cap.parent = lantern
 
-        # Real pendulum 3D lantern sway!
-        lantern.rotation_euler = (0.0, math.radians(-9.0), 0.0)
+        lantern.rotation_euler = (0.0, math.radians(-8.0), 0.0)
         lantern.keyframe_insert("rotation_euler", frame=1)
-        lantern.rotation_euler = (0.0, math.radians(9.0), 0.0)
+        lantern.rotation_euler = (0.0, math.radians(8.0), 0.0)
         lantern.keyframe_insert("rotation_euler", frame=max(2, frame_count // 2))
-        lantern.rotation_euler = (0.0, math.radians(-7.0), 0.0)
+        lantern.rotation_euler = (0.0, math.radians(-6.0), 0.0)
         lantern.keyframe_insert("rotation_euler", frame=frame_count)
 
-        add_god_ray_cone(scene, "DawnArchRay", (0.0, 2.4, 3.0), (-64, 0, 0), 0.8, 3.2, 8.2, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=3.0)
-        animate_camera_move(cam, (0.0, -8.2, 2.2), (0.0, -3.6, 2.3), (0.0, 4.8, 2.2), (0.0, 5.2, 2.4), frame_count)
+        add_god_ray_cone(scene, "DawnArchRay", (0.0, 5.4, 3.4), (-64, 0, 0), 0.8, 3.4, 8.8, mat_beam)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=5.5)
+        animate_camera_move(cam, (0.0, -10.8, 2.08), (0.0, -9.2, 2.02), TGT_START, TGT_END, frame_count)
+
+    # Optional TRUE 2D-in-3D Raytraced Embedded Actor Cutout Card inside the 3D Cycles world!
+    actor_obj, actor_tex_node, actor_imgs = build_embedded_3d_actor_card(
+        scene, cam, actor_card, pal, frame_count
+    )
+
+    # Export EXACT camera-projected 3D floor Y telemetry via `world_to_camera_view`!
+    projected_floor = compute_projected_floor_telemetry(scene, cam, frame_count)
 
     # Render animated frame sequence cleanly into frames_dir/frame_XXXX.jpg
     os.makedirs(frames_dir, exist_ok=True)
+    if actor_obj is not None and actor_tex_node is not None and len(actor_imgs) > 0:
+        # Frame-by-frame texture swap guarantees Cycles updates the character pose & casts fresh
+        # raytraced shadows + PBR marble reflections on every single keyframe!
+        scene.render.use_persistent_data = False
+        rendered_files = []
+        for f_idx in range(1, max(2, int(frame_count)) + 1):
+            scene.frame_set(f_idx)
+            img_i = min(len(actor_imgs) - 1, f_idx - 1)
+            actor_tex_node.image = actor_imgs[img_i]
+            try:
+                bpy.context.view_layer.update()
+            except Exception:
+                pass
+            fp = os.path.join(frames_dir, f"frame_{f_idx:04d}.jpg")
+            scene.render.filepath = fp
+            bpy.ops.render.render(write_still=True)
+            rendered_files.append(fp)
+        return rendered_files, projected_floor
+
     scene.render.filepath = os.path.join(frames_dir, "frame_")
     bpy.ops.render.render(animation=True)
-    return sorted([
+    rendered_list = sorted([
         os.path.join(frames_dir, f)
         for f in os.listdir(frames_dir)
         if f.lower().endswith((".jpg", ".jpeg", ".png"))
     ])
+    return rendered_list, projected_floor
 
 
 def main():
@@ -1314,10 +1630,13 @@ def main():
     for i, sc in enumerate(scenes):
         sc_idx = int(sc.get("index", i))
         story_id = str(sc.get("storyScene") or "story_mosque_dawn")
+        actor_card = sc.get("actorCard")
+        has_embedded_actor = isinstance(actor_card, dict) and bool(actor_card.get("frameFiles") or actor_card.get("framesDir"))
         sc_dir = os.path.join(out_dir, f"scene_{sc_idx:02d}")
         ts = time.time()
-        report_progress(int((i / total) * 95), f"Animating 3D Cycles scene {i + 1}/{total}: {story_id}")
-        frames = build_and_render_story_scene(
+        mode_lbl = "3D+Actor" if has_embedded_actor else "3D-World"
+        report_progress(int((i / total) * 95), f"Animating Cycles {mode_lbl} {i + 1}/{total}: {story_id}")
+        frames, projected_floor = build_and_render_story_scene(
             story_id=story_id,
             palette_id=palette_id,
             meshy_assets=meshy_assets,
@@ -1327,12 +1646,15 @@ def main():
             samples=samples,
             frame_count=frames_per_scene,
             polyhaven=polyhaven,
+            actor_card=actor_card if has_embedded_actor else None,
         )
         out_scenes.append({
             "index": sc_idx,
             "storyScene": story_id,
             "framesDir": sc_dir,
             "frameCount": len(frames),
+            "embedded3DActor": has_embedded_actor,
+            "projectedFloor": projected_floor,
             "renderSec": round(time.time() - ts, 2),
         })
 

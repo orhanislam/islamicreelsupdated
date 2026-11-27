@@ -6,6 +6,7 @@ import {
 } from "./meshy-3d-catalog";
 import { getAvailableMeshyGlbMapDirect } from "./meshy-3d.functions";
 import { getPolyHavenPackForBlenderDirect } from "./polyhaven-cc0.functions";
+import type { BlenderEmbeddedActorCardSpec } from "./blender-3d-actor-exporter";
 
 export interface BlenderCropRect {
   x: number;
@@ -44,6 +45,18 @@ export interface Blender3DManifestOut {
   timingsSec: Record<string, number>;
 }
 
+export interface BlenderProjectedFloorSample {
+  nearY: number;
+  midY: number;
+  farY: number;
+  rearLandmarkY?: number;
+}
+
+export interface BlenderProjectedFloorSync {
+  start: BlenderProjectedFloorSample;
+  end: BlenderProjectedFloorSample;
+}
+
 export interface Blender3DAssetBundle {
   outputDir: string;
   manifest: Blender3DManifestOut;
@@ -53,6 +66,10 @@ export interface Blender3DAssetBundle {
     {
       storyScene: Blender3DStorySceneId;
       frameFiles: string[];
+      /** True when the animated faceless 2D character/action was physically raytraced INSIDE Blender 4.2 Cycles! */
+      embedded3DActor?: boolean;
+      /** Exact camera-projected 3D floor Y coordinates exported by Blender's `world_to_camera_view`! */
+      projectedFloor?: BlenderProjectedFloorSync;
     }
   >;
   meshyAssetsUsed?: string[];
@@ -438,11 +455,28 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     const util = await import("util");
     const execFileAsync = util.promisify(execFile);
 
-    // 3. Map every storyboard beat to its exact 3D animated Cycles story scene (non-repeating!)
-    //    Cap distinct rendered 3D story clips per video so 1-vCPU VPS stays fast & rock-solid.
-    const maxUniqueScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 4));
+    // 3. Map every storyboard beat to its exact 3D animated Cycles story scene (honoring the
+    //    pre-assigned `sc.blenderStoryScene` so Agent #1, Agent #2, Blender, and the 3D lighting
+    //    compositor are 100% synchronized on every single sentence!)
+    const embedActorIn3D = (process.env.BLENDER_EMBED_3D_ACTOR || "true").toLowerCase() !== "false";
+    const maxUniqueEmptyScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 4));
+    const maxEmbeddedActorScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_EMBEDDED_SCENES || 12));
+    const resX = Number(process.env.BLENDER_STORY_WIDTH || 360);
+    const resY = Number(process.env.BLENDER_STORY_HEIGHT || 640);
+    const samples = Number(process.env.BLENDER_STORY_SAMPLES || 3);
+    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || (embedActorIn3D ? 12 : 16));
+
     let prevStory: Blender3DStorySceneId | undefined;
-    const allBeatChoices = (params.plan.scenes || []).map((sc, idx) => {
+    const planScenes = params.plan.scenes || [];
+    const allBeatChoices = planScenes.map((sc, idx) => {
+      if (sc.blenderStoryScene) {
+        prevStory = sc.blenderStoryScene;
+        return {
+          index: sc.index ?? idx,
+          scene: sc,
+          storyScene: sc.blenderStoryScene,
+        };
+      }
       const picked = pickBlender3DStorySceneForText(
         `${sc.spokenText || ""} ${sc.actionSummaryBg || ""}`,
         params.titleText || "",
@@ -452,30 +486,13 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       prevStory = picked.storyScene;
       return {
         index: sc.index ?? idx,
+        scene: sc,
         storyScene: picked.storyScene,
       };
     });
 
-    const uniqueStoryScenes: Array<{ index: number; storyScene: Blender3DStorySceneId }> = [];
-    const sceneToRenderedIndex = new Map<number, number>();
-    const storyTypeToIndex = new Map<Blender3DStorySceneId, number>();
-
-    for (const beat of allBeatChoices) {
-      const existingIdx = storyTypeToIndex.get(beat.storyScene);
-      if (existingIdx !== undefined) {
-        sceneToRenderedIndex.set(beat.index, existingIdx);
-      } else if (uniqueStoryScenes.length < maxUniqueScenes) {
-        uniqueStoryScenes.push(beat);
-        storyTypeToIndex.set(beat.storyScene, beat.index);
-        sceneToRenderedIndex.set(beat.index, beat.index);
-      } else {
-        const reuseTarget = uniqueStoryScenes[beat.index % uniqueStoryScenes.length];
-        sceneToRenderedIndex.set(beat.index, reuseTarget.index);
-      }
-    }
-
-    // 4. Permanent Smart Disk Cache for Optical-Flow 24fps 3D Story Clips!
-    //    Keyed by (paletteId, storyScene, assetsHash) so custom .glb uploads auto-invalidate cleanly.
+    // 4. Permanent Smart Disk Cache for reusable empty 3D worlds (v3 = Open-stage foreground calibrated camera)
+    //    Bespoke per-sentence embedded-actor Cycles clips stay in temp `storyOutDir` (0 VPS disk bloat!).
     const assetsHash = crypto
       .createHash("md5")
       .update(
@@ -487,7 +504,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       )
       .digest("hex")
       .slice(0, 8);
-    const storyCacheRoot = path.join(os.homedir(), ".islamicreels_jobs", "blender3d_story_cache", "v2");
+    const storyCacheRoot = path.join(os.homedir(), ".islamicreels_jobs", "blender3d_story_cache", "v3");
     await fs.mkdir(storyCacheRoot, { recursive: true });
 
     const cacheDirForScene = (storyScene: Blender3DStorySceneId) =>
@@ -505,22 +522,92 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       }
     };
 
-    const renderedByIdx = new Map<number, { storyScene: Blender3DStorySceneId; frameFiles: string[] }>();
-    const scenesToRender: Array<{ index: number; storyScene: Blender3DStorySceneId }> = [];
+    type RenderSceneTask = {
+      index: number;
+      storyScene: Blender3DStorySceneId;
+      actorCard?: BlenderEmbeddedActorCardSpec | null;
+    };
 
-    for (const sc of uniqueStoryScenes) {
-      const cached = await readCachedFrames(cacheDirForScene(sc.storyScene));
-      if (cached.length >= 48) {
-        renderedByIdx.set(sc.index, { storyScene: sc.storyScene, frameFiles: cached });
-      } else {
-        scenesToRender.push(sc);
+    const renderedByIdx = new Map<
+      number,
+      {
+        storyScene: Blender3DStorySceneId;
+        frameFiles: string[];
+        embedded3DActor: boolean;
+        projectedFloor?: BlenderProjectedFloorSync;
+      }
+    >();
+    const scenesToRender: RenderSceneTask[] = [];
+    const sceneToRenderedIndex = new Map<number, number>();
+    const emptyWorldToIndex = new Map<Blender3DStorySceneId, number>();
+    const emptyWorldsList: Array<{ index: number; storyScene: Blender3DStorySceneId }> = [];
+
+    // 4b. TRUE 2D-IN-3D RAYTRACED ACTOR PIPELINE:
+    //     Export every sentence's bespoke AI-coded animation as crisp transparent RGBA PNGs
+    //     so Blender 4.2 Cycles places the character PHYSICALLY INSIDE the 3D scene (real shadows,
+    //     real PBR marble reflections, real HDRI/arch lighting, real 3D camera parallax & DoF!)
+    let exporterMod: typeof import("./blender-3d-actor-exporter") | null = null;
+    if (embedActorIn3D) {
+      try {
+        exporterMod = await import("./blender-3d-actor-exporter");
+      } catch (expErr) {
+        console.warn("[meshy-blender-3d] Actor card exporter unavailable, falling back to world-only:", expErr);
       }
     }
 
-    const resX = Number(process.env.BLENDER_STORY_WIDTH || 360);
-    const resY = Number(process.env.BLENDER_STORY_HEIGHT || 640);
-    const samples = Number(process.env.BLENDER_STORY_SAMPLES || 3);
-    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || 16);
+    let embeddedCount = 0;
+    for (const beat of allBeatChoices) {
+      if (embedActorIn3D && exporterMod && embeddedCount < maxEmbeddedActorScenes) {
+        try {
+          const actorCard = await exporterMod.exportSceneActorCardSequenceForBlender({
+            scene: beat.scene,
+            palette: params.plan.palette,
+            storyScene: beat.storyScene,
+            outDir: storyOutDir,
+            frameCount: framesPerScene,
+            titleText: params.titleText,
+          });
+          if (actorCard && actorCard.frameFiles.length > 0) {
+            scenesToRender.push({
+              index: beat.index,
+              storyScene: beat.storyScene,
+              actorCard,
+            });
+            sceneToRenderedIndex.set(beat.index, beat.index);
+            embeddedCount++;
+            continue;
+          }
+        } catch (cardErr) {
+          console.warn(
+            `[meshy-blender-3d] Actor card export fallback for scene #${beat.index + 1}:`,
+            cardErr instanceof Error ? cardErr.message : cardErr,
+          );
+        }
+      }
+
+      // Fallback / overflow beats beyond maxEmbeddedActorScenes reuse a clean open-stage 3D world
+      const existingIdx = emptyWorldToIndex.get(beat.storyScene);
+      if (existingIdx !== undefined) {
+        sceneToRenderedIndex.set(beat.index, existingIdx);
+      } else if (emptyWorldsList.length < maxUniqueEmptyScenes) {
+        emptyWorldsList.push({ index: beat.index, storyScene: beat.storyScene });
+        emptyWorldToIndex.set(beat.storyScene, beat.index);
+        sceneToRenderedIndex.set(beat.index, beat.index);
+        const cached = await readCachedFrames(cacheDirForScene(beat.storyScene));
+        if (cached.length >= 48) {
+          renderedByIdx.set(beat.index, {
+            storyScene: beat.storyScene,
+            frameFiles: cached,
+            embedded3DActor: false,
+          });
+        } else {
+          scenesToRender.push({ index: beat.index, storyScene: beat.storyScene });
+        }
+      } else {
+        const reuseTarget = emptyWorldsList[beat.index % emptyWorldsList.length];
+        sceneToRenderedIndex.set(beat.index, reuseTarget.index);
+      }
+    }
 
     if (scenesToRender.length > 0) {
       const manifestIn = {
@@ -542,7 +629,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       await fs.writeFile(manifestPath, JSON.stringify(manifestIn, null, 2), "utf-8");
 
       console.log(
-        `[meshy-blender-3d] Animating ${scenesToRender.length} uncached (${renderedByIdx.size} cached) 3D Cycles scenes (${framesPerScene} real keyframes/scene @ ${resX}x${resY} ${samples}spp -> FFmpeg optical-flow 24fps, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
+        `[meshy-blender-3d] Animating ${scenesToRender.length} 3D Cycles scenes (${embeddedCount} with REAL embedded 2D-in-3D raytraced actors, ${renderedByIdx.size} cached worlds; ${framesPerScene} keyframes/scene @ ${resX}x${resY} ${samples}spp -> FFmpeg optical-flow 24fps, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
       );
 
       const timeoutMs = params.timeoutMs ?? 22 * 60 * 1000;
@@ -625,6 +712,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
           .sort();
         if (rawEntries.length === 0) continue;
 
+        const isEmbeddedActor = Boolean(sc.embedded3DActor);
         const ext = rawEntries[0].toLowerCase().endsWith(".png") ? "png" : "jpg";
         const permDir = cacheDirForScene(sc.storyScene);
         const tmpSmoothDir = path.join(storyOutDir, `smooth_${sc.index}`);
@@ -634,12 +722,14 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         if (rawEntries.length >= 4) {
           try {
             const tFlow = Date.now();
+            // Scale input framerate proportionally to keyframe count so ~4.0s clip produces ~96 fluid 24fps frames!
+            const inFps = Math.max(2.0, Math.min(4.0, rawEntries.length / 4.0)).toFixed(2);
             await execFileAsync(
               ffmpegBin,
               [
                 "-y",
                 "-framerate",
-                "2.8",
+                inFps,
                 "-i",
                 path.join(sc.framesDir, `frame_%04d.${ext}`),
                 "-vf",
@@ -654,15 +744,19 @@ export async function renderMeshyBlender3DStoryBundle(params: {
               .filter((f) => f.toLowerCase().endsWith(".jpg"))
               .sort();
             if (gen.length >= 48) {
-              // Persist atomically into permanent cache dir so future videos reuse fluid 24fps clips in 0ms!
-              await fs.rm(permDir, { recursive: true, force: true }).catch(() => {});
-              await fs.mkdir(permDir, { recursive: true });
-              for (const f of gen) {
-                await fs.copyFile(path.join(tmpSmoothDir, f), path.join(permDir, f));
+              if (!isEmbeddedActor) {
+                // Persist reusable empty 3D worlds into permanent cache (bespoke per-sentence actor clips stay in temp dir!)
+                await fs.rm(permDir, { recursive: true, force: true }).catch(() => {});
+                await fs.mkdir(permDir, { recursive: true });
+                for (const f of gen) {
+                  await fs.copyFile(path.join(tmpSmoothDir, f), path.join(permDir, f));
+                }
+                smoothFiles = gen.map((f) => path.join(permDir, f));
+              } else {
+                smoothFiles = gen.map((f) => path.join(tmpSmoothDir, f));
               }
-              smoothFiles = gen.map((f) => path.join(permDir, f));
               console.log(
-                `[meshy-blender-3d] Optical-flow smoothed ${sc.storyScene}: ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} fluid 24fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
+                `[meshy-blender-3d] Optical-flow smoothed ${sc.storyScene} (${isEmbeddedActor ? "3D+Actor" : "3D-World"}): ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} fluid 24fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
               );
             }
           } catch (flowErr) {
@@ -675,6 +769,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         renderedByIdx.set(Number(sc.index), {
           storyScene: sc.storyScene,
           frameFiles: finalFiles,
+          embedded3DActor: isEmbeddedActor,
+          projectedFloor: sc.projectedFloor || undefined,
         });
       }
       params.onProgress?.(100);
@@ -685,7 +781,15 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       params.onProgress?.(100);
     }
 
-    const animatedStoryScenes: Record<number, { storyScene: Blender3DStorySceneId; frameFiles: string[] }> = {};
+    const animatedStoryScenes: Record<
+      number,
+      {
+        storyScene: Blender3DStorySceneId;
+        frameFiles: string[];
+        embedded3DActor?: boolean;
+        projectedFloor?: BlenderProjectedFloorSync;
+      }
+    > = {};
     for (const beat of allBeatChoices) {
       const srcIdx = sceneToRenderedIndex.get(beat.index) ?? beat.index;
       const clip = renderedByIdx.get(srcIdx) || renderedByIdx.values().next().value;

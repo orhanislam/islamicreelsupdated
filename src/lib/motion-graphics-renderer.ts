@@ -12,12 +12,15 @@ import {
   drawEmergencyProcedural2DShot,
   verifyCompiledLiveShot,
   type CompiledLiveShotFn,
+  type LiveShotRuntimeContext,
 } from "./motion-live-codegen";
+import type { Blender3DStorySceneId } from "./meshy-3d-catalog";
 import type { Structured3DTextTrack, Subtitle3DCue } from "./remotion-edl-director";
 import {
   mapSceneWorldToBlenderWorldId,
   type Blender3DAssetBundle,
   type BlenderCropRect,
+  type BlenderProjectedFloorSync,
 } from "./blender-3d-bridge";
 import {
   renderRealActionScene,
@@ -2077,11 +2080,11 @@ function drawRetentionChrome(
     ctx.fillText(cleanCite, STAGE_CX, pillY + pillH / 2 + 1);
   }
 
-  // 2. Sleek 4px Golden Retention Progress Bar at y=1238 (cleanly below sub-label pill y=1188 and above subtitles y=1420)
+  // 2. Sleek 4px Golden Retention Progress Bar at y=1254 (cleanly below sub-label pill y=1218 and above handle y=1280)
   const barW = 280;
   const barH = 4;
   const barX = STAGE_CX - barW / 2;
-  const barY = 1238;
+  const barY = 1254;
 
   ctx.fillStyle = palette.strokeDim;
   ctx.globalAlpha = 0.34;
@@ -2097,7 +2100,7 @@ function drawRetentionChrome(
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // 3. Discreet Brand Signature (@orhan.islam) cleanly below progress bar (y=1268)
+  // 3. Discreet Brand Signature (@orhan.islam) cleanly below progress bar (y=1280, above 3D subtitles)
   const handle = (options?.brandHandle || "@orhan.islam").trim();
   if (handle) {
     ctx.font = `600 18px ${bodyFont}`;
@@ -2105,7 +2108,7 @@ function drawRetentionChrome(
     ctx.globalAlpha = 0.48;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    drawTrackedText(ctx, handle.toUpperCase(), STAGE_CX, 1268, 3.2);
+    drawTrackedText(ctx, handle.toUpperCase(), STAGE_CX, 1280, 3.2);
   }
   ctx.restore();
 }
@@ -3588,6 +3591,12 @@ export interface LoadedBlender3DAssets {
   worldOrder: string[];
   /** Multi-frame animated Poly Haven / Meshy + Blender 4.2 Cycles 3D story frame paths (lazy zero-RAM decode!) */
   animatedStoryFramePaths: Map<number, string[]>;
+  /** Exact Blender 4.2 Cycles 3D story scene ID per scene index (for exact lighting & floor integration!) */
+  animatedStorySceneIds: Map<number, Blender3DStorySceneId>;
+  /** Scene indices whose animated faceless 2D character/action is ALREADY raytraced INSIDE the Blender 4.2 Cycles 3D frames! */
+  embedded3DActorScenes: Set<number>;
+  /** Exact Blender camera-projected 3D floor Y coordinates per scene (from `world_to_camera_view`) */
+  animatedStoryFloorSync: Map<number, BlenderProjectedFloorSync>;
   /** Tiny sliding LRU cache of recently decoded frame images (< 8 MB peak RAM even for 1000+ optical-flow frames!) */
   animatedFrameCache: Map<string, any>;
   titleImg: any | null;
@@ -3652,12 +3661,25 @@ async function decodeBlender3DAssets(
   }
 
   const animatedStoryFramePaths = new Map<number, string[]>();
+  const animatedStorySceneIds = new Map<number, Blender3DStorySceneId>();
+  const embedded3DActorScenes = new Set<number>();
+  const animatedStoryFloorSync = new Map<number, BlenderProjectedFloorSync>();
   const animatedFrameCache = new Map<string, any>();
   if (bundle.animatedStoryScenes) {
     for (const [idxStr, info] of Object.entries(bundle.animatedStoryScenes)) {
       const files = (info.frameFiles || []).filter(Boolean);
       if (files.length > 0) {
-        animatedStoryFramePaths.set(Number(idxStr), files);
+        const idxNum = Number(idxStr);
+        animatedStoryFramePaths.set(idxNum, files);
+        if (info.storyScene) {
+          animatedStorySceneIds.set(idxNum, info.storyScene);
+        }
+        if (info.embedded3DActor) {
+          embedded3DActorScenes.add(idxNum);
+        }
+        if (info.projectedFloor) {
+          animatedStoryFloorSync.set(idxNum, info.projectedFloor);
+        }
       }
     }
   }
@@ -3670,6 +3692,9 @@ async function decodeBlender3DAssets(
     worlds,
     worldOrder,
     animatedStoryFramePaths,
+    animatedStorySceneIds,
+    embedded3DActorScenes,
+    animatedStoryFloorSync,
     animatedFrameCache,
     titleImg,
     titleCrop,
@@ -3941,6 +3966,8 @@ function drawBlenderGrounded2DSilhouette(
   titleText?: string,
   voiceEnergy = 0.5,
   characterStyle: "tanzil_vector" | "cinema_silhouette" = "tanzil_vector",
+  blenderStoryScene?: Blender3DStorySceneId,
+  groundYOverride?: number,
 ) {
   // Resolves the exact physical real-action choreography matching the spoken sentence!
   // Strict Salafi Aqeedah guardrail is built into resolveRealActionForScene:
@@ -3965,14 +3992,55 @@ function drawBlenderGrounded2DSilhouette(
     voiceEnergy,
     palette,
     sceneAlpha,
-    groundY: 1134,
+    groundY: groundYOverride ?? 1136,
     stageCx: STAGE_CX,
     overlayMode: "blender_grounded",
     characterStyle,
     tanzilWorld: scene.tanzilWorld,
+    blenderStoryScene: blenderStoryScene || scene.blenderStoryScene,
     leftLabel: scene.leftLabel,
     rightLabel: scene.rightLabel,
   });
+}
+
+/**
+ * Executes AI Agent #2's bespoke live-coded 30fps animation directly INSIDE a 3D Cycles or Tanzil world
+ * when compiled & Halal-verified, returning true if drawn, or false to fall back cleanly.
+ */
+function tryDrawLiveCoded3DOverlay(
+  ctx: any,
+  active: MotionScenePlan,
+  sceneProg: number,
+  localT: number,
+  voiceEnergy: number,
+  palette: MotionPaletteSpec,
+  sceneAlpha: number,
+  compiledLiveShots: Map<number, CompiledLiveShotFn> | undefined,
+  effectiveTitle: string | undefined,
+  runtimeCtx: LiveShotRuntimeContext,
+): boolean {
+  const liveShotFn = compiledLiveShots?.get(active.index);
+  if (!liveShotFn) return false;
+  const mustBeSymbolic = requiresSymbolicOnlyAction(
+    active.spokenText || "",
+    effectiveTitle,
+    `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
+  );
+  const liveCodeDrawsPerson = Boolean(
+    active.liveCode && /\b(?:drawPerson|drawPerson3D|blendPerson3D)\s*\(/i.test(active.liveCode),
+  );
+  if (mustBeSymbolic && liveCodeDrawsPerson) return false;
+
+  ctx.save();
+  ctx.globalAlpha = clamp01(sceneAlpha);
+  try {
+    liveShotFn(ctx, sceneProg, localT, voiceEnergy, palette, runtimeCtx);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    ctx.restore();
+  }
 }
 
 function drawBlender3DHeadlineAndSubLabel(
@@ -3994,7 +4062,8 @@ function drawBlender3DHeadlineAndSubLabel(
     const drawW = crop.w * scaleFit;
     const drawH = crop.h * scaleFit;
     const pop = 0.88 + 0.12 * enter;
-    const cy = 500 + (1 - enter) * 18;
+    // Raised cleanly to y=458 so headline sits in clear sky well above the 3D golden arch crown!
+    const cy = 458 + (1 - enter) * 18;
 
     ctx.save();
     ctx.globalAlpha = clamp01(sceneAlpha * clamp01(localT / 0.25));
@@ -4007,14 +4076,14 @@ function drawBlender3DHeadlineAndSubLabel(
     return;
   }
 
-  // Sleek Sub-Label Glass Pill cleanly below floor horizon (y = 1188)
+  // Sleek Sub-Label Glass Pill cleanly at y=1218 (leaving 3D floor marble reflection directly below shoes 100% unobstructed!)
   if (scene.subLabel) {
     const subAlpha = sceneAlpha * subProg * 0.94;
     ctx.save();
     ctx.font = `700 22px ${bodyFont}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const subY = 1188 + (1 - subProg) * 12;
+    const subY = 1218 + (1 - subProg) * 12;
     const textW = ctx.measureText(scene.subLabel).width + scene.subLabel.length * 6.5;
     const pillW = Math.min(620, textW + 52);
     const pillH = 34;
@@ -4250,8 +4319,8 @@ export function renderMotionFrame(
 
   // =========================================================================
   // TRUE ANIMATED POLY HAVEN + BLENDER 4.2 CYCLES 3D STORY PATH (Multi-Frame 3D!)
-  // Every single sentence gets BOTH the smooth 24fps optical-flow 3D Cycles world
-  // AND its own dedicated 30fps sentence-specific foreground visual action + 3D headline!
+  // Every single sentence gets BOTH the smooth 24fps optical-flow open-stage 3D Cycles world
+  // AND AI Agent #1/#2's bespoke live-coded 30fps 3D-integrated foreground animation!
   // =========================================================================
   if (options?.blenderAssets && options.blenderAssets.animatedStoryFramePaths.size > 0) {
     const drewAnimated = drawAnimatedBlender3DStoryLayer(
@@ -4266,17 +4335,56 @@ export function renderMotionFrame(
       voiceEnergy,
     );
     if (drewAnimated) {
-      drawBlenderGrounded2DSilhouette(
-        ctx,
-        active,
-        sceneProg,
-        localT,
-        palette,
-        sceneAlpha,
-        options.titleText || options.text3d?.titleLines?.join(" "),
-        voiceEnergy,
-        "tanzil_vector",
-      );
+      const effectiveTitle = options.titleText || options.text3d?.titleLines?.join(" ");
+      const activeStoryScene =
+        options.blenderAssets.animatedStorySceneIds.get(active.index) || active.blenderStoryScene;
+      const actorAlreadyInside3D = options.blenderAssets.embedded3DActorScenes.has(active.index);
+
+      // When the actor/action is ALREADY physically raytraced inside the Blender 4.2 Cycles 3D frames,
+      // DO NOT draw a duplicate 2D character overlay on top!
+      if (!actorAlreadyInside3D) {
+        // Dynamically synchronize exact 3D floor Y from Blender's `world_to_camera_view` telemetry!
+        const floorSync = options.blenderAssets.animatedStoryFloorSync.get(active.index);
+        const projectedFloorOverride = floorSync
+          ? {
+              nearY: floorSync.start.nearY + (floorSync.end.nearY - floorSync.start.nearY) * sceneProg,
+              midY: floorSync.start.midY + (floorSync.end.midY - floorSync.start.midY) * sceneProg,
+              farY: floorSync.start.farY + (floorSync.end.farY - floorSync.start.farY) * sceneProg,
+            }
+          : undefined;
+        const drewLive = tryDrawLiveCoded3DOverlay(
+          ctx,
+          active,
+          sceneProg,
+          localT,
+          voiceEnergy,
+          palette,
+          sceneAlpha,
+          options.compiledLiveShots,
+          effectiveTitle,
+          {
+            overlayOn3DBackground: true,
+            storyScene: activeStoryScene,
+            projectedFloorOverride,
+            characterStyle: "tanzil_vector",
+          },
+        );
+        if (!drewLive) {
+          drawBlenderGrounded2DSilhouette(
+            ctx,
+            active,
+            sceneProg,
+            localT,
+            palette,
+            sceneAlpha,
+            effectiveTitle,
+            voiceEnergy,
+            "tanzil_vector",
+            activeStoryScene,
+            projectedFloorOverride ? Math.max(980, Math.min(1250, projectedFloorOverride.midY)) : undefined,
+          );
+        }
+      }
       drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha);
       drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
         ...options,
@@ -4305,17 +4413,38 @@ export function renderMotionFrame(
       voiceEnergy,
     );
 
-    drawBlenderGrounded2DSilhouette(
+    const effectiveTitle = options.titleText || options.text3d?.titleLines?.join(" ");
+    const charStyle = plan.artEngine === "cinema_3d" ? "cinema_silhouette" : "tanzil_vector";
+    const drewLive = tryDrawLiveCoded3DOverlay(
       ctx,
       active,
       sceneProg,
       localT,
+      voiceEnergy,
       palette,
       sceneAlpha,
-      options.titleText || options.text3d?.titleLines?.join(" "),
-      voiceEnergy,
-      plan.artEngine === "cinema_3d" ? "cinema_silhouette" : "tanzil_vector",
+      options.compiledLiveShots,
+      effectiveTitle,
+      {
+        overlayOn3DBackground: true,
+        storyScene: active.blenderStoryScene,
+        characterStyle: charStyle,
+      },
     );
+    if (!drewLive) {
+      drawBlenderGrounded2DSilhouette(
+        ctx,
+        active,
+        sceneProg,
+        localT,
+        palette,
+        sceneAlpha,
+        effectiveTitle,
+        voiceEnergy,
+        charStyle,
+        active.blenderStoryScene,
+      );
+    }
 
     drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha);
 
@@ -4403,23 +4532,41 @@ export function renderMotionFrame(
       });
     }
 
-    // Articulated 2-bone @tanzil_quran faceless character + tailored visual storytelling widgets
-    // (Prophet/Angel scenes automatically resolve to 0-human symbolic actions!)
-    renderRealActionScene(ctx, {
-      action: resolvedAction,
-      p: sceneProg,
+    // AI Agent #2 bespoke live-coded animation (primary!) or articulated 2-bone @tanzil_quran action fallback
+    const drewLiveTanzil = tryDrawLiveCoded3DOverlay(
+      ctx,
+      active,
+      sceneProg,
       localT,
       voiceEnergy,
       palette,
       sceneAlpha,
-      groundY: 1134,
-      stageCx: STAGE_CX,
-      overlayMode: "tanzil_vector",
-      characterStyle: "tanzil_vector",
-      tanzilWorld: activeWorldId,
-      leftLabel: active.leftLabel,
-      rightLabel: active.rightLabel,
-    });
+      options?.compiledLiveShots,
+      effectiveTitle,
+      {
+        overlayOn3DBackground: true,
+        apply3DLighting: false,
+        storyScene: active.blenderStoryScene,
+        characterStyle: "tanzil_vector",
+      },
+    );
+    if (!drewLiveTanzil) {
+      renderRealActionScene(ctx, {
+        action: resolvedAction,
+        p: sceneProg,
+        localT,
+        voiceEnergy,
+        palette,
+        sceneAlpha,
+        groundY: 1134,
+        stageCx: STAGE_CX,
+        overlayMode: "tanzil_vector",
+        characterStyle: "tanzil_vector",
+        tanzilWorld: activeWorldId,
+        leftLabel: active.leftLabel,
+        rightLabel: active.rightLabel,
+      });
+    }
 
     // Crisp 2-color @tanzil_quran bold uppercase headline inside TikTok 9:16 safe corridor
     const hasSeparateTopTitle = Boolean(options?.text3d?.titleLines?.length);
@@ -4534,22 +4681,49 @@ export function renderMotionFrame(
   }
 }
 
-async function compileAllLiveShots(plan: MotionStoryboardPlan): Promise<Map<number, CompiledLiveShotFn>> {
+async function compileAllLiveShots(
+  plan: MotionStoryboardPlan,
+  opts?: {
+    overlayOn3DBackground?: boolean;
+    titleText?: string;
+    animatedStorySceneIds?: Map<number, Blender3DStorySceneId>;
+    skipSceneIndices?: Set<number>;
+  },
+): Promise<Map<number, CompiledLiveShotFn>> {
   const compiled = new Map<number, CompiledLiveShotFn>();
   let verifiedCount = 0;
+  const overlayOn3DBackground = Boolean(opts?.overlayOn3DBackground);
   for (const sc of plan.scenes) {
     if (!sc.liveCode) continue;
-    const fn = await compileLiveShotCode(sc.liveCode);
+    if (opts?.skipSceneIndices?.has(sc.index)) continue;
+    const symbolicOnly = requiresSymbolicOnlyAction(
+      sc.spokenText || "",
+      opts?.titleText,
+      `${sc.headlineTop || ""} ${sc.headlineAccent || ""}`,
+    );
+    const fn = await compileLiveShotCode(sc.liveCode, {
+      symbolicOnly,
+      overlayOn3DBackground,
+    });
     if (!fn) continue;
-    const ok = await verifyCompiledLiveShot(fn, plan.palette);
+    const runtimeCtx: LiveShotRuntimeContext = {
+      overlayOn3DBackground,
+      storyScene: opts?.animatedStorySceneIds?.get(sc.index) || sc.blenderStoryScene,
+      characterStyle: "tanzil_vector",
+    };
+    const ok = await verifyCompiledLiveShot(fn, plan.palette, runtimeCtx);
     if (ok) {
       compiled.set(sc.index, fn);
       verifiedCount++;
     } else {
-      console.warn(`[motion-renderer] Live AI code for scene #${sc.index + 1} failed self-test; using emergency procedural 2D shot.`);
+      console.warn(`[motion-renderer] Live AI code for scene #${sc.index + 1} failed self-test; using 3D-integrated fallback action.`);
     }
   }
-  console.log(`[motion-renderer] Live AI Code-to-Animation: ${verifiedCount}/${plan.scenes.length} shots compiled & verified on the spot.`);
+  if (plan.scenes.some((s) => Boolean(s.liveCode))) {
+    console.log(
+      `[motion-renderer] Live AI Code-to-Animation (3dOverlay=${overlayOn3DBackground}): ${verifiedCount}/${plan.scenes.length} bespoke sentence shots compiled & verified on the spot.`,
+    );
+  }
   return compiled;
 }
 
@@ -4577,8 +4751,12 @@ export async function renderMotionGraphicsVideoToMp4(params: {
 
   const blenderAssets = await decodeBlender3DAssets(params.blenderBundle, loadImage);
   const usesTanzilEngine = !blenderAssets && params.plan.artEngine !== "cinema_3d";
-  const compiledLiveShots =
-    blenderAssets || usesTanzilEngine ? new Map<number, CompiledLiveShotFn>() : await compileAllLiveShots(params.plan);
+  const compiledLiveShots = await compileAllLiveShots(params.plan, {
+    overlayOn3DBackground: Boolean(blenderAssets) || usesTanzilEngine,
+    titleText: params.titleText || params.text3d?.titleLines?.join(" "),
+    animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
+    skipSceneIndices: blenderAssets?.embedded3DActorScenes,
+  });
 
   const decodedSceneImages = new Map<number, any>();
   if (params.sceneImageBuffers && params.sceneImageBuffers.size > 0) {
@@ -4728,8 +4906,12 @@ export async function renderMotionFrameToPngBuffer(
   const { createCanvas, loadImage } = await loadCanvasModule();
   const blenderAssets = await decodeBlender3DAssets(options?.blenderBundle, loadImage);
   const usesTanzilEngine = !blenderAssets && plan.artEngine !== "cinema_3d";
-  const compiledLiveShots =
-    blenderAssets || usesTanzilEngine ? new Map<number, CompiledLiveShotFn>() : await compileAllLiveShots(plan);
+  const compiledLiveShots = await compileAllLiveShots(plan, {
+    overlayOn3DBackground: Boolean(blenderAssets) || usesTanzilEngine,
+    titleText: options?.titleText || options?.text3d?.titleLines?.join(" "),
+    animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
+    skipSceneIndices: blenderAssets?.embedded3DActorScenes,
+  });
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
   if (blenderAssets && blenderAssets.animatedStoryFramePaths.size > 0) {

@@ -1830,13 +1830,18 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
             const hasExactWordTimings =
               Array.isArray(data.bulgarianWordTimings) && data.bulgarianWordTimings.length >= 6;
+            const preHasVerifiedLiveCode = Boolean(
+              data.motionStoryboard?.scenes?.some((s: any) => Boolean(s?.liveCodeVerified && s?.liveCode)),
+            );
             const canReusePreStoryboard =
               Boolean(
                 data.motionStoryboard &&
                   Array.isArray(data.motionStoryboard.scenes) &&
                   data.motionStoryboard.scenes.length > 0 &&
                   data.motionStoryboard.palette,
-              ) && (!hasExactWordTimings || Boolean((data.motionStoryboard as any).wordLocked));
+              ) &&
+              preHasVerifiedLiveCode &&
+              (!hasExactWordTimings || Boolean((data.motionStoryboard as any).wordLocked));
 
             const motionPlan = canReusePreStoryboard
               ? (() => {
@@ -1876,6 +1881,8 @@ export async function executeRenderTask(opts: any): Promise<any> {
                       ? resolvedMotionPalette
                       : ((data.motionStoryboard as any)?.paletteId || "auto"),
                   wordTimings: hasExactWordTimings ? data.bulgarianWordTimings : undefined,
+                  overlayOn3DBackground: true,
+                  skipLiveAgents: false,
                 });
 
             const motionBgPath = path.join(tmpDir, `motion_bg_${Date.now()}.mp4`);
@@ -3627,6 +3634,7 @@ export const retryServerRenderJob = createServerFn({ method: "POST" })
       jobData = {
         ...jobs[idx].data,
         isAutopilot: Boolean(jobs[idx].isAutopilot || jobs[idx].data?.isAutopilot),
+        motionStoryboard: undefined,
         whisperAligned: false,
       };
       jobTitle = jobs[idx].title || id;
@@ -3655,7 +3663,7 @@ export const updateAndRerenderServerJob = createServerFn({ method: "POST" })
       if (idx === -1 || !jobs[idx].data) {
         throw new Error("Job or render data not found");
       }
-      const nextData = { ...jobs[idx].data };
+      const nextData = { ...jobs[idx].data, motionStoryboard: undefined };
       if (input.title && input.title.trim()) {
         nextData.topic = input.title.trim();
         nextData.title = input.title.trim();

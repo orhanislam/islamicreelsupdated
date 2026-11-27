@@ -3,6 +3,7 @@ import { sanitizeTheologicalRespect } from "./theological-sanitizer";
 import {
   ALL_REAL_ACTIONS,
   REAL_ACTION_DESCRIPTIONS_BG,
+  requiresSymbolicOnlyAction,
   resolveRealActionForScene,
   type RealActionId,
 } from "./real-action-animator";
@@ -11,15 +12,20 @@ import {
   pickTanzilWorldForScene,
   type TanzilWorldId,
 } from "./tanzil-vector-style";
+import {
+  pickBlender3DStorySceneForText,
+  type Blender3DStorySceneId,
+} from "./meshy-3d-catalog";
+import type { LiveFrameShotPrompt } from "./live-animation-agents";
 
-export type { RealActionId, TanzilWorldId };
+export type { RealActionId, TanzilWorldId, Blender3DStorySceneId, LiveFrameShotPrompt };
 
 const FORBIDDEN_LIVE_CODE_TOKENS =
   /\b(process|require|import|global|globalThis|Function|eval|fetch|child_process|__proto__|constructor|prototype|setTimeout|setInterval|Proxy|Reflect)\b|while\s*\(\s*true\s*\)|for\s*\(\s*;\s*;\s*\)/;
 
 function sanitizeLiveShotCodeInline(raw: string): string | undefined {
   const cleaned = raw.replace(/```(?:js|javascript|ts)?/gi, "").replace(/```/g, "").trim();
-  if (cleaned.length < 25 || cleaned.length > 4500) return undefined;
+  if (cleaned.length < 25 || cleaned.length > 6500) return undefined;
   if (FORBIDDEN_LIVE_CODE_TOKENS.test(cleaned)) return undefined;
   return cleaned;
 }
@@ -288,10 +294,16 @@ export interface MotionScenePlan {
   realAction?: RealActionId;
   /** Layered @tanzil_quran flat-vector storybook world assigned for this beat */
   tanzilWorld?: TanzilWorldId;
+  /** Matched Blender 4.2 Cycles 3D stage scene ID (shared by Agent #1, Agent #2, Blender, and 3D lighting compositor!) */
+  blenderStoryScene?: Blender3DStorySceneId;
+  /** Live 4-keyframe shot prompt generated on the spot by AI Agent #1 (Live Frame Director) */
+  liveFramePrompt?: LiveFrameShotPrompt;
   /** Bulgarian Start -> End visual story description invented on the spot by AI for this shot */
   actionSummaryBg?: string;
-  /** Brand-new custom 2D Canvas JavaScript animation code written on the spot by AI for [startSec -> endSec] */
+  /** Brand-new custom 30fps 3D-integrated JS animation code written on the spot by AI Agent #2 */
   liveCode?: string;
+  /** True when `liveCode` passed Node VM compilation + 4-keyframe Canvas motion & Halal verification */
+  liveCodeVerified?: boolean;
   /** Unique 100% Salafi Halal 9:16 cinematic image prompt strictly synced to this spoken sentence */
   visualPrompt?: string;
   spokenText: string;
@@ -822,6 +834,10 @@ export async function planSalafiMotionStoryboard(params: {
   artEngine?: "tanzil_vector" | "cinema_3d";
   wordTimings?: Array<{ word: string; start: number; end: number }>;
   skipAi?: boolean;
+  /** Skip the 2-Agent live per-sentence Prompt Director + Coder (e.g. during early pre-TTS proposal drafts) */
+  skipLiveAgents?: boolean;
+  /** True when foreground live-coded animations will composite over a 3D Cycles / Tanzil world */
+  overlayOn3DBackground?: boolean;
 }): Promise<MotionStoryboardPlan> {
   const chosenArtEngine: "tanzil_vector" | "cinema_3d" = params.artEngine || "tanzil_vector";
   const recentMem = await readRecentMotionMemory();
@@ -973,6 +989,7 @@ export async function planSalafiMotionStoryboard(params: {
   let prevTemplate: MotionTemplateId | undefined;
   let prevRealAction: RealActionId | undefined;
   let prevTanzilWorld: TanzilWorldId | undefined;
+  let prevBlenderStoryScene: Blender3DStorySceneId | undefined;
   const usedActorsInVideo = new Set<Motion2DActorId>();
   const finalScenes: MotionScenePlan[] = timed.map((seg, idx) => {
     const ai = aiScenes?.[idx];
@@ -1043,6 +1060,15 @@ export async function planSalafiMotionStoryboard(params: {
       });
     prevTanzilWorld = resolvedTanzilWorld;
 
+    // Assign matched Blender 4.2 Cycles 3D stage upfront so Agent #1, Agent #2, Blender, and 3D compositor stay 100% synced!
+    const pickedBlender3D = pickBlender3DStorySceneForText(
+      `${seg.text} ${rawSummary || ""}`,
+      params.title || "",
+      idx,
+      prevBlenderStoryScene,
+    );
+    prevBlenderStoryScene = pickedBlender3D.storyScene;
+
     const liveCode = typeof ai?.liveCode === "string" ? sanitizeLiveShotCodeInline(ai.liveCode) : undefined;
     const actionSummaryBg = rawSummary || REAL_ACTION_DESCRIPTIONS_BG[resolvedRealAction];
 
@@ -1067,11 +1093,67 @@ export async function planSalafiMotionStoryboard(params: {
       customBlueprint,
       realAction: resolvedRealAction,
       tanzilWorld: resolvedTanzilWorld,
+      blenderStoryScene: pickedBlender3D.storyScene,
       actionSummaryBg,
       liveCode,
+      liveCodeVerified: false,
       spokenText: seg.text,
     };
   });
+
+  // =========================================================================
+  // TWO-AGENT LIVE PER-SENTENCE ANIMATION PIPELINE (AI #1 Prompt Director + AI #2 Live Coder)
+  // Generates a brand-new, frame-by-frame prompted, freshly coded & canvas-verified
+  // 30fps animation for EVERY SINGLE SENTENCE grounded inside its exact 3D background!
+  // =========================================================================
+  const resolvedPalette = MOTION_PALETTES[chosenPaletteId];
+  if (typeof window === "undefined" && !params.skipAi && !params.skipLiveAgents && finalScenes.length > 0) {
+    try {
+      const { generateLivePerSentenceAnimations } = await import("./live-animation-agents");
+      const liveOverlay = params.overlayOn3DBackground !== false;
+      const agentSummary = await generateLivePerSentenceAnimations({
+        title: params.title || "Ислямско напомняне",
+        palette: resolvedPalette,
+        overlayOn3DBackground: liveOverlay,
+        sentences: finalScenes.map((sc) => ({
+          index: sc.index,
+          startSec: sc.startSec,
+          endSec: sc.endSec,
+          durationSec: sc.durationSec,
+          spokenText: sc.spokenText,
+          headlineTop: sc.headlineTop,
+          headlineAccent: sc.headlineAccent,
+          blenderStoryScene: sc.blenderStoryScene || "story_mosque_dawn",
+          symbolicOnly: requiresSymbolicOnlyAction(
+            sc.spokenText,
+            params.title,
+            `${sc.headlineTop} ${sc.headlineAccent}`,
+          ),
+        })),
+      });
+
+      for (const shot of agentSummary.shots) {
+        const targetScene = finalScenes[shot.sceneIndex];
+        if (!targetScene) continue;
+        targetScene.liveFramePrompt = shot.framePrompt;
+        if (shot.framePrompt?.keyframes?.p00_start && shot.framePrompt?.keyframes?.p100_resolve) {
+          targetScene.actionSummaryBg = `${shot.framePrompt.shotTitleBg}: ${shot.framePrompt.keyframes.p33_action}`.slice(
+            0,
+            140,
+          );
+        }
+        if (shot.verified && shot.liveCode) {
+          targetScene.liveCode = shot.liveCode;
+          targetScene.liveCodeVerified = true;
+        }
+      }
+    } catch (liveErr) {
+      console.warn(
+        "[motion-director] 2-Agent live animation pipeline non-fatal fallback:",
+        liveErr instanceof Error ? liveErr.message : liveErr,
+      );
+    }
+  }
 
   await saveMotionMemory({
     paletteId: chosenPaletteId,
@@ -1084,7 +1166,7 @@ export async function planSalafiMotionStoryboard(params: {
 
   return {
     paletteId: chosenPaletteId,
-    palette: MOTION_PALETTES[chosenPaletteId],
+    palette: resolvedPalette,
     artEngine: chosenArtEngine,
     atmosphereId: chosenAtmosphereId,
     artStyleId: chosenArtStyleId,

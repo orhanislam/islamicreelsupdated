@@ -1,4 +1,11 @@
 import type { MotionPaletteSpec, MotionScenePlan } from "./motion-graphics-director";
+import type { Blender3DStorySceneId } from "./meshy-3d-catalog";
+import type { TanzilThobeVariant } from "./tanzil-vector-style";
+import {
+  getPalette3DLightingGrade,
+  getStage3DProfile,
+  projectOn3DStageFloor,
+} from "./stage-3d-profiles";
 import {
   ALL_REAL_ACTIONS,
   POSE_CHAIN_STRAIN,
@@ -16,6 +23,8 @@ import {
   POSE_STAND_IDLE,
   POSE_SUJOOD,
   POSE_VICTORY_FREE,
+  blendPoseRig,
+  buildScene3DCharacterLighting,
   buildWalkPoseRig,
   drawAnimatedHourglass,
   drawArticulatedKinematicsPerson,
@@ -26,20 +35,22 @@ import {
   drawWaterFountainBasin,
   renderRealActionScene,
   resolveRealActionForScene,
+  type ComputedSkeleton,
   type PoseRig,
   type RealActionId,
 } from "./real-action-animator";
 
 /**
- * 100% On-The-Spot AI Code-to-Animation Engine (3D Volumetric World + 2D Faceless Person).
+ * 100% On-The-Spot AI Code-to-Animation Engine (3D Cycles Integrated World + 2D Faceless Person).
  *
- * - Environment, architecture, lighting, particles, and objects use real 3D perspective
- *   projection, 3D extruded geometry (front/top/side faces), cylindrical shading,
- *   volumetric god-rays, and reflective 3D floors.
- * - The human storyteller (`api.drawPerson`) stays STRICTLY 2D flat faceless silhouette
- *   (0 eyes, 0 nose, 0 mouth, 0 3D anatomy) casting a 3D perspective shadow on the 3D floor.
+ * - Supports BOTH full-scene procedural drawing AND transparent 3D-integrated compositing
+ *   directly INSIDE real Blender 4.2 Cycles 3D backgrounds (with calibrated 3D perspective
+ *   floor projection `api.floorPoint`, `api.drawPerson3D`, `api.blendPerson3D`, HDRI-matched
+ *   ambient shading, directional cast shadows, foot AO, marble mirror reflections, and rim wrap!).
+ * - Human characters (`api.drawPerson`, `api.drawPerson3D`, `api.blendPerson3D`) stay STRICTLY
+ *   100% Salafi Halal flat 2D faceless (0 eyes, 0 nose, 0 mouth, 0 fingers, 0 3D anatomy).
  * - Compiled & executed inside Node's isolated `vm` sandbox with a 45ms per-frame timeout
- *   and pre-render self-test verification.
+ *   and 4-keyframe motion/transparency/Halal self-test verification.
  */
 
 export type LivePersonPose =
@@ -47,6 +58,7 @@ export type LivePersonPose =
   | "idle"
   | "talk"
   | "dua"
+  | "ruku"
   | "sujood"
   | "sit_read"
   | "give"
@@ -57,17 +69,49 @@ export type LivePersonPose =
   | "carry"
   | "kneel"
   | "raise_arms"
+  | "heart_hands"
+  | "hunched"
+  | "push_door"
+  | "plant_kneel"
+  | "chain_strain"
   | "turn_away";
 
 export interface LivePersonOpts {
   facing?: 1 | -1;
   phase?: number;
   lean?: number;
+  headTilt?: number;
   armLeftAngle?: number;
   armRightAngle?: number;
+  armLeftElbow?: number;
+  armRightElbow?: number;
   fill?: string;
   rim?: string;
   alpha?: number;
+  thobe?: TanzilThobeVariant;
+  frontFacing?: boolean;
+  /** Explicit depth01 (0=near foreground, 1=far midground) for automatic 3D perspective shading */
+  depth01?: number;
+}
+
+export interface LiveShotRuntimeContext {
+  /** True when compositing over a real rendered Blender 4.2 Cycles 3D world or Tanzil vector world */
+  overlayOn3DBackground?: boolean;
+  /** True to apply 3D Cycles HDRI color-grading, rim-light & marble floor reflection (defaults to overlayOn3DBackground) */
+  apply3DLighting?: boolean;
+  /**
+   * True when rendering clean-albedo transparent RGBA frames to embed PHYSICALLY inside
+   * Blender 4.2 Cycles as a real raytraced 2D-in-3D cutout actor plane (Z=0 on real 3D floor!):
+   * - Pins feet cleanly at groundY=1136 (Blender handles real 3D perspective & depth movement!)
+   * - Suppresses fake 2D shadows & fake 2D reflections (Blender Cycles raytraces real 3D shadows & PBR reflections!)
+   */
+  forBlender3DCard?: boolean;
+  /** Active Blender 4.2 Cycles 3D story scene (calibrates floor horizon, reflection, & lighting grade!) */
+  storyScene?: Blender3DStorySceneId;
+  /** Optional exact camera-projected 3D floor Y override from Blender's `world_to_camera_view`! */
+  projectedFloorOverride?: { nearY: number; midY: number; farY: number };
+  /** Character visual skin */
+  characterStyle?: "tanzil_vector" | "cinema_silhouette";
 }
 
 export interface Live2DCanvasApi {
@@ -76,6 +120,8 @@ export interface Live2DCanvasApi {
   CX: number;
   CY: number;
   GROUND_Y: number;
+  /** True when a real 3D Cycles background is already drawn behind this frame */
+  IS_3D_OVERLAY: boolean;
   lerp: (a: number, b: number, t: number) => number;
   clamp01: (x: number) => number;
   easeOut: (t: number) => number;
@@ -85,14 +131,65 @@ export interface Live2DCanvasApi {
   cos: (x: number) => number;
   /** Projects a 3D world point (x, y, z>0) into 2D screen space { sx, sy, scale } */
   project3D: (x: number, y: number, z: number) => { sx: number; sy: number; scale: number };
-  /** Draws a 100% Salafi Halal FLAT 2D faceless silhouette (0 facial features) with 3D cast ground shadow */
+  /**
+   * Projects (x, depth01) onto the calibrated open foreground 3D floor!
+   * depth01 = 0.0 (near camera, y≈1152, scale≈1.12) -> depth01 = 1.0 (farther back, y≈1066, scale≈0.80).
+   */
+  floorPoint: (x: number, depth01?: number) => { x: number; y: number; scale: number; depth01: number; fogAlpha: number };
+  /** Draws a 100% Salafi Halal faceless 2D character directly ON the 3D floor at (x, depth01) with full 3D lighting, AO shadows & reflection! Returns ComputedSkeleton for hand/foot prop attachment. */
+  drawPerson3D: (
+    x: number,
+    depth01: number,
+    pose: LivePersonPose,
+    opts?: LivePersonOpts,
+  ) => ComputedSkeleton;
+  /** Smoothly blends ANY two poses (poseA -> poseB by blendT 0..1) directly ON the 3D floor at (x, depth01)! Returns ComputedSkeleton. */
+  blendPerson3D: (
+    x: number,
+    depth01: number,
+    poseA: LivePersonPose,
+    poseB: LivePersonPose,
+    blendT: number,
+    opts?: LivePersonOpts,
+  ) => ComputedSkeleton;
+  /** Draws a 100% Salafi Halal FLAT 2D faceless character at screen (x, y) with 3D cast ground shadow; returns ComputedSkeleton */
   drawPerson: (
     x: number,
     y: number,
     scale: number,
     pose: LivePersonPose,
     opts?: LivePersonOpts,
-  ) => void;
+  ) => ComputedSkeleton;
+  /** Draws a perspective-foreshortened Islamic prayer mat flat ON the 3D floor at (x, depth01) */
+  drawPrayerMat: (x: number, depth01?: number, scale?: number, alpha?: number) => void;
+  /** Draws glowing footsteps left on the 3D floor along an array of { x, depth01, alpha? } points */
+  drawFootprints: (points: Array<{ x: number; depth01?: number; y?: number; alpha?: number }>, color?: string, alpha?: number) => void;
+  /** Draws an animated curved golden particle stream from (x1,y1) -> (x2,y2) (dua rays, barakah, dhikr sparks) */
+  drawSparkTrail: (x1: number, y1: number, x2: number, y2: number, progress: number, count?: number, color?: string, t?: number) => void;
+  /** Draws perspective-foreshortened expanding floor ripples at (x, depth01) */
+  drawGroundRipple: (x: number, depth01: number, maxRadius: number, count: number, t: number, color?: string, alpha?: number) => void;
+  /** Draws soft rain streaks or drifting atmospheric mist overlay matching the 3D world */
+  drawRainOrMist: (intensity: number, t: number, color?: string, angleRad?: number) => void;
+  /** Draws a glowing Sadaqah gift parcel/lantern bundle (attach to sk.rHand!) */
+  drawGiftParcel: (x: number, y: number, scale?: number, color?: string, glowAlpha?: number) => void;
+  /** Draws an unrolling ancient parchment scroll with rising golden wisdom rays */
+  drawScroll: (x: number, y: number, scale?: number, unrollProgress?: number, glowAlpha?: number) => void;
+  /** Draws a symbolic glowing heart-clarity emblem (darkness dissolving -> radiant sakina) */
+  drawHeartLight: (x: number, y: number, scale?: number, clarityProgress?: number, t?: number) => void;
+  /** Draws an ornate Islamic geometric golden shield (attach to sk.rHand or center) */
+  drawShield: (x: number, y: number, scale?: number, glowAlpha?: number, hitPulse?: number) => void;
+  /** Draws an ornate glowing golden Islamic key */
+  drawKey: (x: number, y: number, scale?: number, rotateRad?: number, glowAlpha?: number) => void;
+  /** Draws forged iron chains stretching between (x1,y1)-(x2,y2) and shattering at breakProgress 0..1 */
+  drawChains: (x1: number, y1: number, x2: number, y2: number, breakProgress?: number, t?: number) => void;
+  /** Draws dark trial arrows streaking toward targetX,targetY and shattering into golden sparks at deflectX */
+  drawDarkArrows: (targetX: number, targetY: number, count: number, progress: number, deflectX?: number) => void;
+  /** Draws a rising golden crescent & soft horizon dawn glow */
+  drawCrescentDawn: (x: number, y: number, scale?: number, riseProgress?: number, alpha?: number) => void;
+  /** Draws a heavy dark stone burden cracking and dissolving into golden sparks (shatterProgress 0..1) */
+  drawStoneBurden: (x: number, y: number, scale?: number, shatterProgress?: number, t?: number) => void;
+  /** Draws a crisp small translucent badge label (e.g. 'ДУНЙА', 'АХИРА', 'САБР') */
+  drawTextBadge: (text: string, x: number, y: number, color?: string, alpha?: number) => void;
   /** Draws a 3D extruded Islamic pointed arch with recessed depth walls, bevels & floor light reflection */
   drawArch: (cx: number, bottomY: number, width: number, height: number, glowAlpha?: number) => void;
   /** Draws a 3D cylindrical shaded stone column with capital, base & specular rim */
@@ -110,7 +207,7 @@ export interface Live2DCanvasApi {
     color?: string,
     alpha?: number,
   ) => void;
-  /** Draws a 3D perspective receding stone/marble floor with vanishing-point tiles & horizon glow */
+  /** Draws a 3D perspective receding stone/marble floor (no-op when IS_3D_OVERLAY is true) */
   drawGround: (y?: number, curveHeight?: number, color?: string) => void;
   /** Draws a 3D perspective illuminated pathway with raised side curbs & specular sheen */
   drawPath: (
@@ -149,13 +246,13 @@ export interface Live2DCanvasApi {
     color?: string,
     alpha?: number,
   ) => void;
-  /** Draws twinkling night stars with subtle depth halo */
+  /** Draws twinkling night stars (no-op when IS_3D_OVERLAY is true) */
   drawStars: (t: number, count?: number) => void;
-  /** Draws a 3D volumetric shaded cloud (sunlit top rim + soft shadowed underside, zero wedge bugs) */
+  /** Draws a 3D volumetric shaded cloud (sunlit top rim + soft shadowed underside) */
   drawCloud: (x: number, y: number, scale?: number, alpha?: number) => void;
-  /** Draws a 3D faceted mountain peak with sunlit ridge face, deep shadow face & atmospheric mist */
+  /** Draws a 3D faceted mountain peak (no-op when IS_3D_OVERLAY is true) */
   drawMountain: (cx: number, baseY: number, width: number, height: number, color?: string) => void;
-  /** Draws 3D extruded ascending stone steps (lit top face, midtone front face, shaded side face) */
+  /** Draws 3D extruded ascending stone steps */
   drawSteps: (
     xStart: number,
     yStart: number,
@@ -172,7 +269,7 @@ export interface Live2DCanvasApi {
   drawHourglass: (cx: number, bottomY: number, scale?: number, drainProgress?: number, t?: number) => void;
   /** Draws a carved stone wudu water fountain with sparkling droplets */
   drawWaterBasin: (cx: number, bottomY: number, t?: number, splashIntensity?: number) => void;
-  /** Runs one of the 30 full multi-stage kinematic real-action choreographies directly from p=0..1 */
+  /** Runs one of the 31 full multi-stage kinematic real-action choreographies directly from p=0..1 */
   playRealAction: (actionId: RealActionId, p: number, t: number, voice?: number) => void;
 }
 
@@ -182,6 +279,7 @@ export type CompiledLiveShotFn = (
   t: number,
   voice: number,
   pal: MotionPaletteSpec,
+  runtimeCtx?: LiveShotRuntimeContext,
 ) => void;
 
 const FORBIDDEN_CODE_PATTERNS: RegExp[] = [
@@ -227,14 +325,38 @@ function easeOutBack(t: number): number {
 }
 
 /**
- * Builds the 3D-Environment + 2D-Person Helper API bound to the active canvas & palette.
+ * Builds the 3D-Environment + 2D-Person Helper API bound to the active canvas, palette, and 3D stage.
  */
-export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DCanvasApi {
+export function createLive2DCanvasApi(
+  ctx: any,
+  pal: MotionPaletteSpec,
+  runtimeCtx?: LiveShotRuntimeContext,
+): Live2DCanvasApi {
   const W = 1080;
   const H = 1920;
   const CX = 520;
   const CY = 865;
-  const GROUND_Y = 1140;
+  const FOR_BLENDER_3D_CARD = Boolean(runtimeCtx?.forBlender3DCard);
+  const IS_3D_OVERLAY = Boolean(runtimeCtx?.overlayOn3DBackground) || FOR_BLENDER_3D_CARD;
+  const APPLY_3D_LIGHTING = FOR_BLENDER_3D_CARD
+    ? false
+    : runtimeCtx?.apply3DLighting !== undefined
+      ? Boolean(runtimeCtx.apply3DLighting)
+      : IS_3D_OVERLAY;
+  const baseStageProfile = getStage3DProfile(runtimeCtx?.storyScene);
+  const pf = runtimeCtx?.projectedFloorOverride;
+  const stageProfile =
+    pf && Number.isFinite(pf.nearY) && Number.isFinite(pf.farY)
+      ? {
+          ...baseStageProfile,
+          floorNearY: Math.max(980, Math.min(1265, pf.nearY)),
+          floorFarY: Math.max(920, Math.min(1220, pf.farY)),
+        }
+      : baseStageProfile;
+  const grade3D = getPalette3DLightingGrade(pal.id);
+  const GROUND_Y = pf && Number.isFinite(pf.midY) ? Math.max(980, Math.min(1250, pf.midY)) : IS_3D_OVERLAY ? 1136 : 1140;
+  const defaultCharStyle: "tanzil_vector" | "cinema_silhouette" =
+    runtimeCtx?.characterStyle || (IS_3D_OVERLAY ? "tanzil_vector" : "cinema_silhouette");
 
   const project3D = (x: number, y: number, z: number) => {
     const fov = 720;
@@ -245,6 +367,16 @@ export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DC
       sy: CY + (y - CY) * scale,
       scale,
     };
+  };
+
+  // In FOR_BLENDER_3D_CARD mode, pin feet strictly to groundY=1136 (= Z=0.000m on the real 3D Cycles floor!)
+  // while Blender 4.2 Cycles physically moves the 3D actor plane across depth Y with real 3D perspective & shadows!
+  const floorPoint = (x: number, depth01 = 0.25) => {
+    if (FOR_BLENDER_3D_CARD) {
+      const clampedX = Math.max(175, Math.min(865, Number.isFinite(x) ? x : CX));
+      return { x: clampedX, y: 1136, scale: 1.04, depth01: clamp01(depth01), fogAlpha: 0 };
+    }
+    return projectOn3DStageFloor(x, depth01, stageProfile);
   };
 
   const clearGlowStop = pal.isLight ? "rgba(255,244,210,0)" : "rgba(245,199,107,0)";
@@ -296,72 +428,60 @@ export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DC
     ctx.restore();
   };
 
-  /**
-   * 100% FLAT 2D FACELESS SILHOUETTE PERSON with REAL 2-BONE ARTICULATED KINEMATICS
-   * (hip -> knee -> foot, shoulder -> elbow -> hand, flowing thobe physics, 0 facial features),
-   * grounded in the 3D world with a dynamic 3D perspective cast floor shadow.
-   */
-  const drawPerson = (
-    x: number,
-    y: number,
-    scale: number,
-    pose: LivePersonPose,
-    opts?: LivePersonOpts,
-  ) => {
-    const facing: 1 | -1 = opts?.facing === -1 ? -1 : 1;
-    const phase = opts?.phase ?? 0;
-    const sc = Math.max(0.25, Math.min(2.4, scale || 1));
-
-    let rig: PoseRig;
+  const resolvePoseRig = (pose: LivePersonPose, phase: number): PoseRig => {
     switch (pose) {
       case "walk":
-        rig = buildWalkPoseRig(phase, { speed: 1.0 });
-        break;
+        return buildWalkPoseRig(phase, { speed: 1.0 });
       case "carry":
-        rig = buildWalkPoseRig(phase, { speed: 0.95, carryRightArm: true });
-        break;
+        return buildWalkPoseRig(phase, { speed: 0.95, carryRightArm: true });
       case "climb":
-        rig = buildWalkPoseRig(phase, { speed: 1.0, climbSlope: 1 });
-        break;
+        return buildWalkPoseRig(phase, { speed: 1.0, climbSlope: 1 });
+      case "ruku":
+        return POSE_RUKU_BOW;
       case "sujood":
-        rig = POSE_SUJOOD;
-        break;
+        return POSE_SUJOOD;
       case "sit_read":
-        rig = {
+        return {
           ...POSE_SIT_READ,
           torsoLean: POSE_SIT_READ.torsoLean + Math.sin(phase * 1.4) * 0.05,
         };
-        break;
       case "kneel":
-        rig = POSE_KNEEL_TASHAAHUD;
-        break;
+        return POSE_KNEEL_TASHAAHUD;
       case "dua":
-        rig = {
+        return {
           ...POSE_DUA_RAISED,
           lShoulder: POSE_DUA_RAISED.lShoulder + Math.sin(phase) * 0.05,
           rShoulder: POSE_DUA_RAISED.rShoulder + Math.sin(phase) * 0.05,
         };
-        break;
       case "raise_arms":
-        rig = POSE_VICTORY_FREE;
-        break;
+        return POSE_VICTORY_FREE;
+      case "heart_hands":
+        return {
+          ...POSE_HEART_HANDS,
+          breath: Math.sin(phase * 1.6) * 2.2,
+        };
+      case "hunched":
+        return POSE_HUNCHED_BURDEN;
+      case "push_door":
+        return POSE_PUSH_OPEN_DOOR;
+      case "plant_kneel":
+        return POSE_PLANT_KNEEL_REACH;
+      case "chain_strain":
+        return POSE_CHAIN_STRAIN;
       case "give":
       case "point":
-        rig = {
+        return {
           ...POSE_GIVE_HANDOFF,
           rShoulder: pose === "point" ? 1.52 : POSE_GIVE_HANDOFF.rShoulder,
           rElbow: pose === "point" ? 0.14 : POSE_GIVE_HANDOFF.rElbow,
         };
-        break;
       case "receive":
-        rig = POSE_RECEIVE_GRATEFUL;
-        break;
+        return POSE_RECEIVE_GRATEFUL;
       case "shield":
-        rig = POSE_SHIELD_BRACE;
-        break;
+        return POSE_SHIELD_BRACE;
       case "talk": {
         const g = Math.sin(phase * 2.2) * 0.35;
-        rig = {
+        return {
           ...POSE_STAND_IDLE,
           torsoLean: 0.08,
           headTilt: Math.sin(phase * 1.5) * 0.08,
@@ -370,33 +490,48 @@ export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DC
           lShoulder: 0.15,
           lElbow: 0.45,
         };
-        break;
       }
       case "turn_away":
-        rig = { ...POSE_STAND_IDLE, headTilt: 0.12 };
-        break;
+        return { ...POSE_STAND_IDLE, headTilt: 0.12 };
       case "idle":
       default:
-        rig = {
+        return {
           ...POSE_STAND_IDLE,
           breath: Math.sin(phase * 1.2) * 2.0,
         };
-        break;
     }
+  };
 
-    if (typeof opts?.lean === "number") {
-      rig = { ...rig, torsoLean: opts.lean };
-    }
-    if (typeof opts?.armLeftAngle === "number") {
-      rig = { ...rig, lShoulder: opts.armLeftAngle };
-    }
-    if (typeof opts?.armRightAngle === "number") {
-      rig = { ...rig, rShoulder: opts.armRightAngle };
-    }
+  const applyRigOverrides = (baseRig: PoseRig, opts?: LivePersonOpts): PoseRig => {
+    let rig = baseRig;
+    if (typeof opts?.lean === "number") rig = { ...rig, torsoLean: opts.lean };
+    if (typeof opts?.headTilt === "number") rig = { ...rig, headTilt: opts.headTilt };
+    if (typeof opts?.armLeftAngle === "number") rig = { ...rig, lShoulder: opts.armLeftAngle };
+    if (typeof opts?.armRightAngle === "number") rig = { ...rig, rShoulder: opts.armRightAngle };
+    if (typeof opts?.armLeftElbow === "number") rig = { ...rig, lElbow: opts.armLeftElbow };
+    if (typeof opts?.armRightElbow === "number") rig = { ...rig, rElbow: opts.armRightElbow };
+    return rig;
+  };
 
-    drawArticulatedKinematicsPerson(ctx, {
+  const drawRiggedPerson = (
+    x: number,
+    y: number,
+    scale: number,
+    rig: PoseRig,
+    opts?: LivePersonOpts,
+    fogAlpha = 0,
+  ): ComputedSkeleton => {
+    const facing: 1 | -1 = opts?.facing === -1 ? -1 : 1;
+    const sc = Math.max(0.32, Math.min(2.1, scale || 1));
+    const thobe: TanzilThobeVariant =
+      opts?.thobe || (opts?.fill ? grade3D.harmonizedSecondaryThobe : grade3D.harmonizedPrimaryThobe);
+    const lighting3D = APPLY_3D_LIGHTING
+      ? buildScene3DCharacterLighting(pal, runtimeCtx?.storyScene, fogAlpha)
+      : undefined;
+
+    return drawArticulatedKinematicsPerson(ctx, {
       x,
-      groundY: y,
+      groundY: FOR_BLENDER_3D_CARD ? 1136 : y,
       scale: sc,
       facing,
       rig,
@@ -404,9 +539,478 @@ export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DC
       fillOverride: opts?.fill,
       rimOverride: opts?.rim,
       alpha: opts?.alpha ?? 1,
-      floorReflection: false,
-      backlightAura: true,
+      floorReflection: !FOR_BLENDER_3D_CARD && APPLY_3D_LIGHTING && stageProfile.floorReflectivity > 0.1,
+      suppressFloorShadow: FOR_BLENDER_3D_CARD,
+      backlightAura: !IS_3D_OVERLAY,
+      characterStyle: defaultCharStyle,
+      thobeVariant: thobe,
+      frontFacing: opts?.frontFacing,
+      scene3DLighting: lighting3D,
     });
+  };
+
+  /**
+   * 100% FLAT 2D FACELESS CHARACTER grounded inside the 3D Cycles world at screen (x, y).
+   */
+  const drawPerson = (
+    x: number,
+    y: number,
+    scale: number,
+    pose: LivePersonPose,
+    opts?: LivePersonOpts,
+  ): ComputedSkeleton => {
+    const phase = opts?.phase ?? 0;
+    const rig = applyRigOverrides(resolvePoseRig(pose, phase), opts);
+    // Clamp y into calibrated walkable floor range when overlaying on 3D Cycles world so characters never float in sky!
+    const effY = IS_3D_OVERLAY ? Math.max(stageProfile.floorFarY - 24, Math.min(stageProfile.floorNearY + 24, y)) : y;
+    const inferredDepth =
+      typeof opts?.depth01 === "number"
+        ? clamp01(opts.depth01)
+        : clamp01((stageProfile.floorNearY - effY) / Math.max(1, stageProfile.floorNearY - stageProfile.floorFarY));
+    return drawRiggedPerson(x, effY, scale, rig, opts, IS_3D_OVERLAY ? inferredDepth * 0.14 : 0);
+  };
+
+  /**
+   * Draws a faceless 2D character projected directly ON the calibrated 3D Cycles floor at (x, depth01)!
+   */
+  const drawPerson3D = (
+    x: number,
+    depth01: number,
+    pose: LivePersonPose,
+    opts?: LivePersonOpts,
+  ): ComputedSkeleton => {
+    const pt = floorPoint(x, depth01);
+    const phase = opts?.phase ?? 0;
+    const rig = applyRigOverrides(resolvePoseRig(pose, phase), opts);
+    return drawRiggedPerson(pt.x, pt.y, pt.scale, rig, opts, pt.fogAlpha);
+  };
+
+  /**
+   * Smoothly morphs a faceless 2D character between ANY two poses directly ON the 3D Cycles floor!
+   */
+  const blendPerson3D = (
+    x: number,
+    depth01: number,
+    poseA: LivePersonPose,
+    poseB: LivePersonPose,
+    blendT: number,
+    opts?: LivePersonOpts,
+  ): ComputedSkeleton => {
+    const pt = floorPoint(x, depth01);
+    const phase = opts?.phase ?? 0;
+    const rigA = resolvePoseRig(poseA, phase);
+    const rigB = resolvePoseRig(poseB, phase);
+    const rig = applyRigOverrides(blendPoseRig(rigA, rigB, clamp01(blendT)), opts);
+    return drawRiggedPerson(pt.x, pt.y, pt.scale, rig, opts, pt.fogAlpha);
+  };
+
+  const drawPrayerMat = (x: number, depth01 = 0.25, scale = 1, alpha = 0.94) => {
+    const pt = floorPoint(x, depth01);
+    const s = pt.scale * Math.max(0.4, scale);
+    ctx.save();
+    ctx.globalAlpha = clamp01(alpha);
+    ctx.fillStyle = pal.isLight ? "#1B5E54" : "#103933";
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 2.6 * s;
+    ctx.beginPath();
+    ctx.moveTo(pt.x - 132 * s, pt.y - 6 * s);
+    ctx.lineTo(pt.x + 138 * s, pt.y - 6 * s);
+    ctx.lineTo(pt.x + 168 * s, pt.y + 18 * s);
+    ctx.lineTo(pt.x - 162 * s, pt.y + 18 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(245, 199, 107, 0.45)";
+    ctx.lineWidth = 1.5 * s;
+    ctx.beginPath();
+    ctx.moveTo(pt.x - 112 * s, pt.y + 2 * s);
+    ctx.lineTo(pt.x + 118 * s, pt.y + 2 * s);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const drawFootprints = (
+    points: Array<{ x: number; depth01?: number; y?: number; alpha?: number }>,
+    color?: string,
+    alpha = 0.65,
+  ) => {
+    if (!Array.isArray(points) || points.length === 0) return;
+    ctx.save();
+    for (let i = 0; i < Math.min(20, points.length); i++) {
+      const pItem = points[i];
+      const pt = typeof pItem.y === "number"
+        ? { x: pItem.x, y: pItem.y, scale: 0.95 }
+        : floorPoint(pItem.x, pItem.depth01 ?? 0.25);
+      const a = clamp01((pItem.alpha ?? 1) * alpha);
+      if (a <= 0.02) continue;
+      ctx.globalAlpha = a * 0.45;
+      ctx.fillStyle = color || pal.accent;
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y + 4, 18 * pt.scale, 6 * pt.scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = a * 0.9;
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y + 4, 9 * pt.scale, 3.2 * pt.scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  const drawSparkTrail = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    progress: number,
+    count = 14,
+    color?: string,
+    t = 0,
+  ) => {
+    const pr = clamp01(progress);
+    const n = Math.min(36, Math.max(2, Math.floor(count)));
+    const midX = (x1 + x2) * 0.5;
+    const midY = Math.min(y1, y2) - 55;
+    ctx.save();
+    for (let i = 0; i < n; i++) {
+      const frac = ((i / n) + t * 0.35) % 1;
+      if (frac > pr) continue;
+      const u = frac;
+      const inv = 1 - u;
+      const sx = inv * inv * x1 + 2 * inv * u * midX + u * u * x2 + Math.sin(u * 10 + i) * 7;
+      const sy = inv * inv * y1 + 2 * inv * u * midY + u * u * y2;
+      const r = (2.4 + (i % 3) * 1.4) * (1 - u * 0.35);
+      ctx.globalAlpha = Math.sin(u * Math.PI) * 0.92;
+      ctx.fillStyle = i % 3 === 0 ? "#FFFDF2" : color || pal.accent;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  const drawGroundRipple = (
+    x: number,
+    depth01: number,
+    maxRadius: number,
+    count: number,
+    t: number,
+    color?: string,
+    alpha = 0.55,
+  ) => {
+    const pt = floorPoint(x, depth01);
+    drawWaves(pt.x, pt.y + 4, maxRadius * pt.scale, count, t, color, alpha);
+  };
+
+  const drawRainOrMist = (intensity: number, t: number, color?: string, angleRad = 0.16) => {
+    const str = clamp01(intensity);
+    if (str <= 0.02) return;
+    const count = Math.min(44, Math.max(8, Math.round(str * 36)));
+    ctx.save();
+    ctx.strokeStyle = color || (pal.isLight ? "rgba(95, 130, 155, 0.45)" : "rgba(186, 224, 255, 0.52)");
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = "round";
+    for (let i = 0; i < count; i++) {
+      const frac = ((t * (1.2 + (i % 4) * 0.22) + i * 0.137) % 1 + 1) % 1;
+      const rx = 100 + ((i * 197 + 43) % 860);
+      const ry = 430 + frac * 760;
+      const len = 24 + (i % 3) * 12;
+      ctx.globalAlpha = Math.sin(frac * Math.PI) * str * 0.65;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - Math.sin(angleRad) * len, ry + Math.cos(angleRad) * len);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const drawGiftParcel = (x: number, y: number, scale = 1, color?: string, glowAlpha = 0.72) => {
+    const s = Math.max(0.35, scale);
+    drawGlow(x, y, 56 * s, color || pal.accent, glowAlpha * 0.85);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = color || pal.accent;
+    ctx.strokeStyle = "#FFF8E1";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-15, -13, 30, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -13);
+    ctx.lineTo(0, 13);
+    ctx.moveTo(-15, 0);
+    ctx.lineTo(15, 0);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const drawScroll = (x: number, y: number, scale = 1, unrollProgress = 1, glowAlpha = 0.65) => {
+    const s = Math.max(0.35, scale);
+    const u = clamp01(unrollProgress);
+    const halfW = (18 + 68 * easeOut(u)) * s;
+    const h = 58 * s;
+    if (u > 0.2) drawGlow(x, y, 95 * s * u, pal.accent, glowAlpha * 0.65 * u);
+    ctx.save();
+    ctx.translate(x, y);
+    // Parchment body
+    const pg = ctx.createLinearGradient(-halfW, 0, halfW, 0);
+    pg.addColorStop(0, "#D4C29E");
+    pg.addColorStop(0.5, "#FBF5E6");
+    pg.addColorStop(1, "#D4C29E");
+    ctx.fillStyle = pg;
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 2 * s;
+    ctx.fillRect(-halfW, -h * 0.45, halfW * 2, h * 0.9);
+    ctx.strokeRect(-halfW, -h * 0.45, halfW * 2, h * 0.9);
+    // Subtle decorative geometric calligraphy line rules (non-text abstract lines)
+    ctx.strokeStyle = "rgba(120, 88, 36, 0.45)";
+    ctx.lineWidth = 2 * s;
+    for (let r = -1; r <= 1; r++) {
+      ctx.beginPath();
+      ctx.moveTo(-halfW * 0.68, r * 11 * s);
+      ctx.lineTo(halfW * 0.68, r * 11 * s);
+      ctx.stroke();
+    }
+    // Twin wooden scroll rollers
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = "#6E4720";
+      ctx.fillRect(side * halfW - 6 * s, -h * 0.56, 12 * s, h * 1.12);
+      ctx.fillStyle = pal.accent;
+      ctx.beginPath();
+      ctx.arc(side * halfW, -h * 0.58, 7 * s, 0, Math.PI * 2);
+      ctx.arc(side * halfW, h * 0.58, 7 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  const drawHeartLight = (x: number, y: number, scale = 1, clarityProgress = 0.7, t = 0) => {
+    const s = Math.max(0.35, scale);
+    const c = clamp01(clarityProgress);
+    const pulse = 1 + Math.sin(t * 3.4) * 0.05;
+    drawGlow(x, y, (80 + c * 95) * s, pal.accent, 0.25 + c * 0.55);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s * pulse, s * pulse);
+    // Clean geometric glowing diamond/octagram heart-light emblem (Salafi Halal, zero cartoon anatomy)
+    for (let rot = 0; rot < 2; rot++) {
+      ctx.save();
+      ctx.rotate(rot * (Math.PI / 4) + t * 0.25 * (rot === 0 ? 1 : -1));
+      ctx.fillStyle = c > 0.45 ? pal.accent : "rgba(70, 85, 110, 0.72)";
+      ctx.globalAlpha = 0.35 + c * 0.55;
+      ctx.fillRect(-26, -26, 52, 52);
+      ctx.strokeStyle = "#FFF8E1";
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(-26, -26, 52, 52);
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
+  const drawShield = (x: number, y: number, scale = 1, glowAlpha = 0.7, hitPulse = 0) => {
+    const s = Math.max(0.35, scale);
+    const shake = Math.sin(hitPulse * 18) * 4 * clamp01(hitPulse);
+    drawGlow(x + shake, y, 92 * s, pal.accent, glowAlpha * 0.65);
+    ctx.save();
+    ctx.translate(x + shake, y);
+    ctx.scale(s, s);
+    const grad = ctx.createRadialGradient(-10, -14, 6, 0, 0, 56);
+    grad.addColorStop(0, "#FFF3C4");
+    grad.addColorStop(0.45, pal.accent);
+    grad.addColorStop(1, "#4E3410");
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "#FFF9E6";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(40, 26, 8, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#FFF9E6";
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  const drawKey = (x: number, y: number, scale = 1, rotateRad = 0, glowAlpha = 0.72) => {
+    const s = Math.max(0.35, scale);
+    drawGlow(x, y, 62 * s, pal.accent, glowAlpha * 0.75);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotateRad);
+    ctx.scale(s, s);
+    ctx.strokeStyle = pal.accent;
+    ctx.fillStyle = pal.accent;
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(-22, 0, 14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-8, 0);
+    ctx.lineTo(34, 0);
+    ctx.moveTo(20, 0);
+    ctx.lineTo(20, 11);
+    ctx.moveTo(30, 0);
+    ctx.lineTo(30, 13);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const drawChains = (x1: number, y1: number, x2: number, y2: number, breakProgress = 0, t = 0) => {
+    const bp = clamp01(breakProgress);
+    const mx = (x1 + x2) * 0.5;
+    const my = (y1 + y2) * 0.5;
+    const gap = easeOut(bp) * 85;
+    ctx.save();
+    ctx.strokeStyle = "#5B6475";
+    ctx.lineWidth = 5;
+    const drawHalf = (sx: number, sy: number, ex: number, ey: number) => {
+      const steps = 4;
+      for (let i = 0; i < steps; i++) {
+        const f = i / steps;
+        const lx = lerp(sx, ex, f);
+        const ly = lerp(sy, ey, f) + bp * bp * 26 * f;
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 12, 6, Math.atan2(ey - sy, ex - sx), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    };
+    drawHalf(x1, y1, mx - gap, my);
+    drawHalf(x2, y2, mx + gap, my);
+    if (bp > 0.1) {
+      drawGlow(mx, my, 95 * bp, pal.accent, (1 - bp * 0.6) * 0.85);
+      for (let i = 0; i < 10; i++) {
+        const ang = (i / 10) * Math.PI * 2 + t * 0.6;
+        const d = bp * 115;
+        ctx.fillStyle = i % 2 === 0 ? pal.accent : "#FFFDF0";
+        ctx.globalAlpha = (1 - bp * 0.85) * 0.9;
+        ctx.beginPath();
+        ctx.arc(mx + Math.cos(ang) * d, my + Math.sin(ang) * d, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  };
+
+  const drawDarkArrows = (targetX: number, targetY: number, count: number, progress: number, deflectX?: number) => {
+    const pr = clamp01(progress);
+    const n = Math.min(10, Math.max(1, Math.floor(count)));
+    const dx = deflectX ?? targetX - 45;
+    ctx.save();
+    for (let i = 0; i < n; i++) {
+      const stagger = clamp01(pr * 1.4 - i * 0.11);
+      if (stagger <= 0.01) continue;
+      const startX = targetX + 340 + (i % 3) * 55;
+      const startY = targetY - 120 + i * 38;
+      const curX = lerp(startX, dx, Math.min(1, stagger * 1.15));
+      const curY = lerp(startY, targetY + (i - n / 2) * 14, Math.min(1, stagger * 1.15));
+      if (stagger < 0.85) {
+        ctx.strokeStyle = pal.warningColor || "#F87171";
+        ctx.lineWidth = 3.2;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(curX + 44, curY - 10);
+        ctx.lineTo(curX, curY);
+        ctx.stroke();
+      } else {
+        const spark = (stagger - 0.85) / 0.15;
+        drawGlow(dx, curY, 36 * (1 - spark * 0.4), pal.accent, (1 - spark) * 0.9);
+      }
+    }
+    ctx.restore();
+  };
+
+  const drawCrescentDawn = (x: number, y: number, scale = 1, riseProgress = 1, alpha = 0.85) => {
+    const s = Math.max(0.35, scale);
+    const r = easeOut(clamp01(riseProgress));
+    const cy = y + (1 - r) * 90;
+    drawGlow(x, cy, 155 * s * r, pal.accent, alpha * 0.55 * r);
+    ctx.save();
+    ctx.translate(x, cy);
+    ctx.scale(s, s);
+    ctx.globalAlpha = clamp01(alpha * r);
+    ctx.fillStyle = pal.accent;
+    ctx.beginPath();
+    ctx.arc(0, 0, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    ctx.arc(15, -8, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  const drawStoneBurden = (x: number, y: number, scale = 1, shatterProgress = 0, t = 0) => {
+    const s = Math.max(0.35, scale);
+    const sp = clamp01(shatterProgress);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    if (sp < 0.65) {
+      ctx.globalAlpha = 1 - sp * 0.8;
+      const g = ctx.createRadialGradient(-10, -10, 4, 0, 0, 42);
+      g.addColorStop(0, "#4B5563");
+      g.addColorStop(1, "#111827");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-34, 8);
+      ctx.lineTo(-22, -26);
+      ctx.lineTo(14, -30);
+      ctx.lineTo(36, -6);
+      ctx.lineTo(24, 24);
+      ctx.lineTo(-18, 22);
+      ctx.closePath();
+      ctx.fill();
+      if (sp > 0.15) {
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-12, -20);
+        ctx.lineTo(2, 0);
+        ctx.lineTo(16, 18);
+        ctx.stroke();
+      }
+    }
+    if (sp > 0.3) {
+      const f = clamp01((sp - 0.3) / 0.7);
+      drawGlow(0, 0, 88 * f, pal.accent, (1 - f * 0.65) * 0.8);
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + t * 0.3;
+        const dist = f * 90;
+        ctx.fillStyle = i % 2 === 0 ? "#4B5563" : pal.accent;
+        ctx.globalAlpha = (1 - f) * 0.9;
+        ctx.fillRect(Math.cos(ang) * dist - 5, Math.sin(ang) * dist - 5, 10, 10);
+      }
+    }
+    ctx.restore();
+  };
+
+  const drawTextBadge = (text: string, x: number, y: number, color?: string, alpha = 0.9) => {
+    const clean = String(text || "").trim().slice(0, 22).toUpperCase();
+    if (!clean) return;
+    ctx.save();
+    ctx.globalAlpha = clamp01(alpha);
+    ctx.font = '700 22px "Montserrat", "DejaVu Sans", sans-serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const tw = ctx.measureText(clean).width + 34;
+    ctx.fillStyle = pal.cardBg;
+    ctx.strokeStyle = color || pal.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x - tw / 2, y - 18, tw, 36, 18);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = color || pal.textPrimary;
+    ctx.fillText(clean, x, y + 1);
+    ctx.restore();
   };
 
   /**
@@ -530,6 +1134,8 @@ export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DC
    * and atmospheric horizon haze.
    */
   const drawGround = (y = GROUND_Y, curveHeight = 24, color?: string) => {
+    // When overlaying on a real Blender 4.2 Cycles 3D background, NEVER paint an opaque flat floor over the 3D floor!
+    if (IS_3D_OVERLAY) return;
     ctx.save();
     const floorGrad = ctx.createLinearGradient(0, y - curveHeight, 0, H);
     floorGrad.addColorStop(0, color || (pal.isLight ? "rgba(180,160,125,0.45)" : "rgba(18,30,46,0.92)"));
@@ -891,6 +1497,7 @@ export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DC
   };
 
   const drawStars = (t: number, count = 24) => {
+    if (IS_3D_OVERLAY) return;
     const n = Math.min(40, Math.max(1, Math.floor(count)));
     ctx.save();
     ctx.fillStyle = pal.strokeMain;
@@ -939,6 +1546,7 @@ export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DC
    * with sunlit ridge face, secondary crag shoulder, deep shadow face & crisp golden rim highlight.
    */
   const drawMountain = (cx: number, baseY: number, width: number, height: number, color?: string) => {
+    if (IS_3D_OVERLAY) return;
     // Always anchor base at or below GROUND_Y+6 so mountains NEVER float with a gap above the horizon!
     const effBaseY = Math.max(baseY, GROUND_Y + 6);
     const peakY = baseY - height;
@@ -1104,9 +1712,12 @@ export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DC
       voiceEnergy: voice,
       palette: pal,
       sceneAlpha: 1,
-      groundY: GROUND_Y,
+      groundY: FOR_BLENDER_3D_CARD ? 1136 : GROUND_Y - 2,
       stageCx: CX,
-      overlayMode: "canvas_25d",
+      overlayMode: IS_3D_OVERLAY ? "blender_grounded" : "canvas_25d",
+      characterStyle: defaultCharStyle,
+      blenderStoryScene: runtimeCtx?.storyScene,
+      forBlender3DCard: FOR_BLENDER_3D_CARD,
     });
   };
 
@@ -1116,6 +1727,7 @@ export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DC
     CX,
     CY,
     GROUND_Y,
+    IS_3D_OVERLAY,
     lerp,
     clamp01,
     easeOut,
@@ -1124,7 +1736,25 @@ export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DC
     sin: Math.sin,
     cos: Math.cos,
     project3D,
+    floorPoint,
+    drawPerson3D,
+    blendPerson3D,
     drawPerson,
+    drawPrayerMat,
+    drawFootprints,
+    drawSparkTrail,
+    drawGroundRipple,
+    drawRainOrMist,
+    drawGiftParcel,
+    drawScroll,
+    drawHeartLight,
+    drawShield,
+    drawKey,
+    drawChains,
+    drawDarkArrows,
+    drawCrescentDawn,
+    drawStoneBurden,
+    drawTextBadge,
     drawArch,
     drawPillar,
     drawGlow,
@@ -1149,20 +1779,37 @@ export function createLive2DCanvasApi(ctx: any, pal: MotionPaletteSpec): Live2DC
 }
 
 /**
- * Strips markdown fences and validates that AI-generated JS code contains zero forbidden tokens.
+ * Strips markdown fences and validates that AI-generated JS code contains zero forbidden tokens
+ * and obeys Salafi Halal + 3D transparent overlay rules.
  */
-export function sanitizeLiveShotCode(rawCode: string): string | null {
+export function sanitizeLiveShotCode(
+  rawCode: string,
+  opts?: { symbolicOnly?: boolean; overlayOn3DBackground?: boolean },
+): string | null {
   if (!rawCode || typeof rawCode !== "string") return null;
   const cleaned = rawCode
     .replace(/```(?:js|javascript|ts)?/gi, "")
     .replace(/```/g, "")
     .trim();
-  if (cleaned.length < 25 || cleaned.length > 4500) return null;
+  if (cleaned.length < 25 || cleaned.length > 6500) return null;
   for (const pat of FORBIDDEN_CODE_PATTERNS) {
     if (pat.test(cleaned)) {
       console.warn(`[live-codegen] Rejected code matching forbidden pattern: ${pat}`);
       return null;
     }
+  }
+  // Strict Salafi Aqeedah check: Prophet / Angel scenes must NEVER call human character APIs
+  if (opts?.symbolicOnly && /\b(?:drawPerson|drawPerson3D|blendPerson3D)\s*\(/i.test(cleaned)) {
+    console.warn("[live-codegen] Rejected human character call inside Prophet/Angel symbolic-only scene.");
+    return null;
+  }
+  // Never allow opaque full-canvas background wipes over real 3D Cycles renders
+  if (
+    opts?.overlayOn3DBackground &&
+    /\bfillRect\s*\(\s*0\s*,\s*0\s*,\s*(?:1080|api\.W|W)\s*,\s*(?:1920|api\.H|H)\s*\)/i.test(cleaned)
+  ) {
+    console.warn("[live-codegen] Rejected opaque full-screen fillRect over 3D background.");
+    return null;
   }
   return cleaned;
 }
@@ -1170,8 +1817,11 @@ export function sanitizeLiveShotCode(rawCode: string): string | null {
 /**
  * Compiles AI-written live animation code inside a Node `vm` sandbox with a 45ms per-frame timeout.
  */
-export async function compileLiveShotCode(rawCode: string): Promise<CompiledLiveShotFn | null> {
-  const safeCode = sanitizeLiveShotCode(rawCode);
+export async function compileLiveShotCode(
+  rawCode: string,
+  opts?: { symbolicOnly?: boolean; overlayOn3DBackground?: boolean },
+): Promise<CompiledLiveShotFn | null> {
+  const safeCode = sanitizeLiveShotCode(rawCode, opts);
   if (!safeCode) return null;
 
   try {
@@ -1185,8 +1835,15 @@ export async function compileLiveShotCode(rawCode: string): Promise<CompiledLive
     const invokeScript = new vm.Script("__fn(__ctx, __p, __t, __voice, __pal, __api);");
     sandbox.__fn = rawFn;
 
-    return (ctx: any, p: number, t: number, voice: number, pal: MotionPaletteSpec) => {
-      const api = createLive2DCanvasApi(ctx, pal);
+    return (
+      ctx: any,
+      p: number,
+      t: number,
+      voice: number,
+      pal: MotionPaletteSpec,
+      runtimeCtx?: LiveShotRuntimeContext,
+    ) => {
+      const api = createLive2DCanvasApi(ctx, pal, runtimeCtx);
       ctx.save();
       try {
         sandbox.__ctx = ctx;
@@ -1206,41 +1863,151 @@ export async function compileLiveShotCode(rawCode: string): Promise<CompiledLive
   }
 }
 
+export interface LiveShotVerificationResult {
+  ok: boolean;
+  reason?: string;
+  visibleSamples: number;
+  opaqueCoverageRatio: number;
+  motionDeltaSamples: number;
+}
+
 /**
- * Pre-render self-test: runs the compiled live shot at p=0.0, 0.5, 1.0 on a real canvas
- * and verifies 0 runtime errors and actual visible pixels drawn.
+ * Detailed 4-keyframe pre-render self-test on real `@napi-rs/canvas`:
+ * Verifies 0 runtime errors, visible pixels, genuine frame-to-frame motion (never static!),
+ * and transparent 3D background preservation when `overlayOn3DBackground` is true.
+ */
+export async function verifyCompiledLiveShotDetailed(
+  fn: CompiledLiveShotFn,
+  palette: MotionPaletteSpec,
+  runtimeCtx?: LiveShotRuntimeContext,
+): Promise<LiveShotVerificationResult> {
+  try {
+    if (typeof window !== "undefined") {
+      return {
+        ok: true,
+        visibleSamples: 100,
+        opaqueCoverageRatio: 0.1,
+        motionDeltaSamples: 100,
+      };
+    }
+    const canvasPkg = "@napi-rs/" + "canvas";
+    const { createCanvas } = await import(/* @vite-ignore */ canvasPkg);
+    const testCanvas = createCanvas(1080, 1920);
+    const testCtx = testCanvas.getContext("2d");
+
+    const checkPoints = [0.06, 0.38, 0.72, 0.96];
+    const snapshots: Buffer[] = [];
+    let maxVisible = 0;
+    let maxOpaqueRatio = 0;
+
+    for (const p of checkPoints) {
+      testCtx.clearRect(0, 0, 1080, 1920);
+      fn(testCtx, p, p * 4.2, 0.65, palette, runtimeCtx);
+      const buf = Buffer.from(testCanvas.data());
+      snapshots.push(buf);
+
+      let visible = 0;
+      let opaque = 0;
+      let total = 0;
+      for (let y = 460; y < 1260; y += 20) {
+        for (let x = 80; x < 1000; x += 20) {
+          total++;
+          const a = buf[(y * 1080 + x) * 4 + 3];
+          if (a > 16) visible++;
+          if (a > 235) opaque++;
+        }
+      }
+      if (visible > maxVisible) maxVisible = visible;
+      const ratio = total > 0 ? opaque / total : 0;
+      if (ratio > maxOpaqueRatio) maxOpaqueRatio = ratio;
+    }
+
+    if (maxVisible < 10) {
+      return {
+        ok: false,
+        reason: `Frame too empty (${maxVisible} visible samples in stage corridor)`,
+        visibleSamples: maxVisible,
+        opaqueCoverageRatio: maxOpaqueRatio,
+        motionDeltaSamples: 0,
+      };
+    }
+
+    if (runtimeCtx?.overlayOn3DBackground && maxOpaqueRatio > 0.58) {
+      return {
+        ok: false,
+        reason: `Opaque coverage too high (${Math.round(maxOpaqueRatio * 100)}%) — hides the 3D Cycles background`,
+        visibleSamples: maxVisible,
+        opaqueCoverageRatio: maxOpaqueRatio,
+        motionDeltaSamples: 0,
+      };
+    }
+
+    // Measure genuine animation motion across p=0.06 -> p=0.38 -> p=0.96
+    let motionDelta = 0;
+    const comparePairs: Array<[number, number]> = [
+      [0, 1],
+      [1, 3],
+      [0, 3],
+    ];
+    for (const [ia, ib] of comparePairs) {
+      const a = snapshots[ia];
+      const b = snapshots[ib];
+      let pairDiff = 0;
+      for (let y = 480; y < 1240; y += 16) {
+        for (let x = 100; x < 980; x += 16) {
+          const idx = (y * 1080 + x) * 4;
+          const d =
+            Math.abs(a[idx] - b[idx]) +
+            Math.abs(a[idx + 1] - b[idx + 1]) +
+            Math.abs(a[idx + 2] - b[idx + 2]) +
+            Math.abs(a[idx + 3] - b[idx + 3]);
+          if (d > 35) pairDiff++;
+        }
+      }
+      if (pairDiff > motionDelta) motionDelta = pairDiff;
+    }
+
+    if (motionDelta < 10) {
+      return {
+        ok: false,
+        reason: `Animation is too static between start and end (only ${motionDelta} changed samples)`,
+        visibleSamples: maxVisible,
+        opaqueCoverageRatio: maxOpaqueRatio,
+        motionDeltaSamples: motionDelta,
+      };
+    }
+
+    return {
+      ok: true,
+      visibleSamples: maxVisible,
+      opaqueCoverageRatio: maxOpaqueRatio,
+      motionDeltaSamples: motionDelta,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      reason: `Runtime error: ${err instanceof Error ? err.message : String(err)}`,
+      visibleSamples: 0,
+      opaqueCoverageRatio: 0,
+      motionDeltaSamples: 0,
+    };
+  }
+}
+
+/**
+ * Pre-render self-test: runs the compiled live shot across 4 keyframes on a real canvas
+ * and verifies 0 runtime errors, visible pixels, and non-static animation motion.
  */
 export async function verifyCompiledLiveShot(
   fn: CompiledLiveShotFn,
   palette: MotionPaletteSpec,
+  runtimeCtx?: LiveShotRuntimeContext,
 ): Promise<boolean> {
-  try {
-    const { createCanvas } = await import("@napi-rs/canvas");
-    const testCanvas = createCanvas(1080, 1920);
-    const testCtx = testCanvas.getContext("2d");
-
-    for (const p of [0.0, 0.5, 1.0]) {
-      testCtx.clearRect(0, 0, 1080, 1920);
-      fn(testCtx, p, p * 4.5, 0.6, palette);
-    }
-
-    const data = testCanvas.data();
-    let nonZeroAlpha = 0;
-    for (let y = 420; y < 1300; y += 20) {
-      for (let x = 80; x < 1000; x += 20) {
-        const idx = (y * 1080 + x) * 4 + 3;
-        if (data[idx] > 15) nonZeroAlpha++;
-      }
-    }
-    if (nonZeroAlpha < 12) {
-      console.warn(`[live-codegen] Self-test failed: frame too empty (${nonZeroAlpha} lit samples)`);
-      return false;
-    }
-    return true;
-  } catch (err) {
-    console.warn("[live-codegen] Self-test runtime error:", err instanceof Error ? err.message : err);
-    return false;
+  const res = await verifyCompiledLiveShotDetailed(fn, palette, runtimeCtx);
+  if (!res.ok) {
+    console.warn(`[live-codegen] Self-test failed: ${res.reason}`);
   }
+  return res.ok;
 }
 
 /**

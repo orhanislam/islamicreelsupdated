@@ -1212,6 +1212,8 @@ export async function runMultiWorkerPipelineDirect(input?: {
       totalDurationSec: estimatedDurationSec,
       title: proposalTitleStr,
       preferredPalette: "auto",
+      // Defer 2-Agent Live Prompt Director + Animation Coder until exact word-locked TTS timestamps exist at render time!
+      skipLiveAgents: true,
     });
     (finalProposal as any).motionStoryboard = motionStoryboardPlan;
     (finalProposal as any).visualMode = "meshy_blender_3d";

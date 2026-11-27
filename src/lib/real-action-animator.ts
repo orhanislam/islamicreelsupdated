@@ -7,9 +7,12 @@ import {
   drawTanzilFloatingShelfProps,
   drawTanzilGenerosityMeterAndCoins,
   getTanzilWorldTheme,
+  type Scene3DCharacterLighting,
   type TanzilThobeVariant,
   type TanzilWorldId,
 } from "./tanzil-vector-style";
+import { getPalette3DLightingGrade, getStage3DProfile } from "./stage-3d-profiles";
+import type { Blender3DStorySceneId } from "./meshy-3d-catalog";
 
 /**
  * REAL-ACTION KINEMATIC STORYTELLING ENGINE (100% Flat 2D Faceless Salafi Halal)
@@ -941,6 +944,39 @@ export interface DrawKinematicPersonOpts {
   thobeVariant?: TanzilThobeVariant;
   /** Symmetrical front-facing pose (e.g. standing in house doorway) */
   frontFacing?: boolean;
+  /** Suppresses fake 2D floor shadow & reflection when embedded directly inside Blender 4.2 Cycles */
+  suppressFloorShadow?: boolean;
+  /** Optional 3D Cycles world lighting integration so character blends naturally inside 3D backgrounds */
+  scene3DLighting?: Scene3DCharacterLighting;
+}
+
+/**
+ * Builds calibrated 3D Cycles character lighting from a MotionPaletteSpec & Blender 3D story scene.
+ */
+export function buildScene3DCharacterLighting(
+  palette: MotionPaletteSpec,
+  storyScene?: Blender3DStorySceneId | string | null,
+  depthFogAlpha = 0,
+): Scene3DCharacterLighting {
+  const grade = getPalette3DLightingGrade(palette.id);
+  const stage = getStage3DProfile(storyScene);
+  const parseRgb = (s: string): [number, number, number] => {
+    const nums = s.split(",").map((x) => Number(x.trim()));
+    return [nums[0] || 18, nums[1] || 34, nums[2] || 64];
+  };
+  const ambientRgb = parseRgb(grade.depthFogRgb);
+  return {
+    paletteId: palette.id,
+    ambientRgb,
+    ambientMix: grade.ambientStrength,
+    rimLightColor: grade.rimLightColor,
+    rimLightAlpha: grade.rimLightAlpha,
+    contactShadowRgb: grade.contactShadowRgb,
+    floorReflectivity: stage.floorReflectivity,
+    keyLightDirX: stage.keyLightDirX,
+    depthFogAlpha,
+    depthFogRgb: ambientRgb,
+  };
 }
 
 /**
@@ -971,7 +1007,8 @@ function drawArticulatedKinematicsPersonImpl(
 
   const sk = computeSkeleton(opts.x, opts.groundY, scale, facing, rig);
 
-  // @tanzil_quran flat-vector faceless Muslim character skin (white kufi + blank head + flat beard + 2-tone thobe)
+  // @tanzil_quran flat-vector faceless Muslim character skin (kufi + blank head + flat beard + 2-tone thobe)
+  // Automatically adapts lighting/shadows/reflections when grounded inside a 3D Cycles world!
   if (opts.characterStyle === "tanzil_vector") {
     drawTanzilFacelessCharacter(ctx, {
       sk,
@@ -983,7 +1020,9 @@ function drawArticulatedKinematicsPersonImpl(
       thobeVariant: opts.thobeVariant || "cream",
       alpha,
       frontFacing: opts.frontFacing,
-      floorReflection: opts.floorReflection,
+      floorReflection: opts.suppressFloorShadow ? false : opts.floorReflection,
+      suppressFloorShadow: opts.suppressFloorShadow,
+      scene3DLighting: opts.scene3DLighting,
     });
     return sk;
   }
@@ -1196,15 +1235,16 @@ function drawArticulatedKinematicsPersonImpl(
   ctx.ellipse(shadowCx, opts.groundY + 7, shadowRx, 13 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // C. Optional Mirror Reflection on Blender Reflective Marble Floor
+  // C. Optional Mirror Reflection on Blender Reflective Marble Floor (exact pivot at groundY!)
   if (opts.floorReflection) {
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, opts.groundY + 2, 1080, 125);
+    ctx.rect(0, opts.groundY + 2, 1080, 128 * scale);
     ctx.clip();
-    ctx.globalAlpha = alpha * (pal.isLight ? 0.08 : 0.16);
-    ctx.translate(0, opts.groundY * 2 + 6);
-    ctx.scale(1, -0.34);
+    ctx.globalAlpha = alpha * (pal.isLight ? 0.10 : 0.19);
+    ctx.translate(0, opts.groundY + 3 * scale);
+    ctx.scale(1, -0.36);
+    ctx.translate(0, -opts.groundY);
     drawBodyGeometry(true);
     ctx.restore();
   }
@@ -1857,6 +1897,10 @@ export interface RealActionRenderParams {
   characterStyle?: "tanzil_vector" | "cinema_silhouette";
   /** Active @tanzil_quran storybook world (enables tailored scene props like doorway barrier & wall flip counter) */
   tanzilWorld?: TanzilWorldId;
+  /** Active Blender 4.2 Cycles 3D story scene ID (calibrates 3D floor reflection & ambient lighting grade!) */
+  blenderStoryScene?: Blender3DStorySceneId;
+  /** True when rendering clean-albedo transparent RGBA frames to embed PHYSICALLY inside Blender 4.2 Cycles */
+  forBlender3DCard?: boolean;
   leftLabel?: string;
   rightLabel?: string;
 }
@@ -1875,26 +1919,36 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
     sceneAlpha,
     overlayMode = "blender_grounded",
     tanzilWorld,
+    blenderStoryScene,
+    forBlender3DCard = false,
     leftLabel,
     rightLabel,
   } = params;
   const p = clamp01(params.p);
   const groundY = params.groundY ?? 1134;
   const cx = params.stageCx ?? 520;
-  const reflect = overlayMode === "blender_grounded";
+  const reflect = !forBlender3DCard && overlayMode === "blender_grounded";
   const charStyle: "tanzil_vector" | "cinema_silhouette" = params.characterStyle ?? "tanzil_vector";
-  const isTanzil = charStyle === "tanzil_vector";
+  // Pure flat-2D Tanzil storybook HUD widgets (meters, wall flip counters, doorway barrier) ONLY appear in flat 2D mode,
+  // never as cartoon stickers floating on top of photorealistic 3D Cycles worlds!
+  const isTanzil = charStyle === "tanzil_vector" && overlayMode === "tanzil_vector" && !forBlender3DCard;
   const worldTheme = tanzilWorld ? getTanzilWorldTheme(tanzilWorld) : null;
-  const primaryThobe: TanzilThobeVariant = worldTheme?.defaultPrimaryThobe || "cream";
-  const secondaryThobe: TanzilThobeVariant = worldTheme?.defaultSecondaryThobe || "sage_teal";
+  const lighting3D = reflect ? buildScene3DCharacterLighting(pal, blenderStoryScene, 0.04) : undefined;
+  const grade3D = reflect || forBlender3DCard ? getPalette3DLightingGrade(pal.id) : null;
+  const primaryThobe: TanzilThobeVariant = grade3D?.harmonizedPrimaryThobe || worldTheme?.defaultPrimaryThobe || "cream";
+  const secondaryThobe: TanzilThobeVariant = grade3D?.harmonizedSecondaryThobe || worldTheme?.defaultSecondaryThobe || "sage_teal";
   const secondFill = pal.isLight ? "#1F4F42" : "#1B2E42";
 
-  // Local wrapper so EVERY human real action automatically uses the active characterStyle & contrasting thobes
+  // Local wrapper so EVERY human real action automatically uses the active characterStyle,
+  // palette-harmonized thobes, and true 3D Cycles lighting integration when grounded on 3D worlds!
   const drawArticulatedKinematicsPerson = (c: any, o: DrawKinematicPersonOpts): ComputedSkeleton =>
     drawArticulatedKinematicsPersonImpl(c, {
       ...o,
       characterStyle: o.characterStyle ?? charStyle,
       thobeVariant: o.thobeVariant ?? (o.fillOverride ? secondaryThobe : primaryThobe),
+      suppressFloorShadow: forBlender3DCard || o.suppressFloorShadow,
+      floorReflection: forBlender3DCard ? false : o.floorReflection,
+      scene3DLighting: forBlender3DCard ? undefined : o.scene3DLighting ?? lighting3D,
     });
 
   ctx.save();

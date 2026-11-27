@@ -1482,6 +1482,27 @@ export function drawTanzilVectorWorld(
 // @tanzil_quran 100% SALAFI HALAL FACELESS 2D VECTOR CHARACTER SKIN
 // ============================================================================
 
+export interface Scene3DCharacterLighting {
+  paletteId?: string;
+  /** Ambient RGB target to color-grade flat vector tones into the 3D Cycles exposure */
+  ambientRgb: [number, number, number];
+  /** Mix factor (0 = pure flat daytime vector, 0.35 = dark moonlit 3D Cycles interior) */
+  ambientMix: number;
+  /** Warm/golden Cycles sanctuary rim light color */
+  rimLightColor: string;
+  /** Rim-light opacity (0..1) */
+  rimLightAlpha: number;
+  /** Floor contact shadow RGB string e.g. "3, 8, 22" */
+  contactShadowRgb: string;
+  /** Reflective floor intensity (0 = matte sand, 0.36 = polished mosque marble) */
+  floorReflectivity: number;
+  /** Key light X direction (-1 = left, +1 = right) */
+  keyLightDirX: number;
+  /** Optional depth atmospheric fog fade (0..0.25) when walking deeper into the 3D scene */
+  depthFogAlpha?: number;
+  depthFogRgb?: [number, number, number];
+}
+
 export interface DrawTanzilCharacterOpts {
   sk: ComputedSkeleton;
   rig: PoseRig;
@@ -1493,21 +1514,77 @@ export interface DrawTanzilCharacterOpts {
   alpha?: number;
   /** Front-facing symmetrical pose (like the iconic doorway scene!) */
   frontFacing?: boolean;
-  /** Optional subtle floor shadow opacity */
+  /** Optional subtle marble floor mirror reflection */
   floorReflection?: boolean;
+  /** Suppresses fake 2D oval floor shadow when character is embedded as a real raytraced 3D card inside Blender Cycles */
+  suppressFloorShadow?: boolean;
+  /** Optional 3D Cycles world lighting integration (color grading, directional shadow, rim wrap, AO feet!) */
+  scene3DLighting?: Scene3DCharacterLighting;
+}
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "").trim();
+  if (clean.length === 6) {
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  }
+  return [220, 210, 195];
+}
+
+function mixHexInto3DLight(
+  hex: string,
+  lighting: Scene3DCharacterLighting | undefined,
+  extraDarken = 0,
+): string {
+  if (!lighting) return hex;
+  const [r, g, b] = parseHexRgb(hex);
+  const [ar, ag, ab] = lighting.ambientRgb;
+  const m = clamp01(lighting.ambientMix + extraDarken);
+  // Multiplicative + ambient tint blend so colors pick up genuine 3D Cycles HDRI mood without looking muddy
+  let nr = r * (1 - m * 0.58) + ar * (m * 0.58);
+  let ng = g * (1 - m * 0.58) + ag * (m * 0.58);
+  let nb = b * (1 - m * 0.58) + ab * (m * 0.58);
+  if (lighting.depthFogAlpha && lighting.depthFogAlpha > 0.005 && lighting.depthFogRgb) {
+    const f = clamp01(lighting.depthFogAlpha);
+    nr = nr * (1 - f) + lighting.depthFogRgb[0] * f;
+    ng = ng * (1 - f) + lighting.depthFogRgb[1] * f;
+    nb = nb * (1 - f) + lighting.depthFogRgb[2] * f;
+  }
+  return `rgb(${Math.round(Math.max(0, Math.min(255, nr)))}, ${Math.round(Math.max(0, Math.min(255, ng)))}, ${Math.round(Math.max(0, Math.min(255, nb)))})`;
 }
 
 /**
  * Renders a crisp `@tanzil_quran` flat-vector Muslim man strictly adhering to Salafi Halal rules:
  * - ZERO eyes, ZERO nose, ZERO mouth, ZERO eyebrows, ZERO fingers, ZERO facial features.
- * - Crisp white kufi/taqiyah cap sitting cleanly on top of smooth blank skin head.
+ * - Crisp kufi/taqiyah cap sitting cleanly on top of smooth blank skin head.
  * - Clean solid dark flat beard silhouette hugging the lower chin/jaw.
- * - Long modest thobe with signature 2-tone flat vertical shadow fold & articulated 2-bone sleeves.
+ * - Long modest thobe with signature 2-tone flat shadow fold & articulated 2-bone sleeves.
+ * - When `scene3DLighting` is provided, harmonizes cloth/skin exposure to the 3D Cycles HDRI,
+ *   adds dual foot ambient-occlusion + directional floor cast shadow, soft reflective marble
+ *   floor reflection, and golden sanctuary rim-light edge wrap so the character truly lives INSIDE the 3D world!
  */
 export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterOpts): void {
   const { sk, rig, groundY, scale, facing } = opts;
   const alpha = clamp01(opts.alpha ?? 1);
-  const pal = TANZIL_THOBE_PALETTES[opts.thobeVariant || "cream"] || TANZIL_THOBE_PALETTES.cream;
+  const basePal = TANZIL_THOBE_PALETTES[opts.thobeVariant || "cream"] || TANZIL_THOBE_PALETTES.cream;
+  const lit3D = opts.scene3DLighting;
+  const pal: TanzilThobePalette = lit3D
+    ? {
+        main: mixHexInto3DLight(basePal.main, lit3D, 0.0),
+        shade: mixHexInto3DLight(basePal.shade, lit3D, 0.16),
+        collar: mixHexInto3DLight(basePal.collar, lit3D, 0.14),
+        trouser: mixHexInto3DLight(basePal.trouser, lit3D, 0.12),
+        skin: mixHexInto3DLight(basePal.skin, lit3D, 0.04),
+        skinShade: mixHexInto3DLight(basePal.skinShade, lit3D, 0.16),
+        beard: mixHexInto3DLight(basePal.beard, lit3D, 0.08),
+        kufiMain: mixHexInto3DLight(basePal.kufiMain, lit3D, 0.06),
+        kufiShade: mixHexInto3DLight(basePal.kufiShade, lit3D, 0.18),
+        shoe: mixHexInto3DLight(basePal.shoe, lit3D, 0.10),
+      }
+    : basePal;
   const frontFacing = Boolean(opts.frontFacing);
 
   const legW = 13.5 * scale;
@@ -1522,15 +1599,60 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // 1. Crisp flat oval cast shadow grounded directly on the floor plane
   const minFootX = Math.min(sk.lFoot.x, sk.rFoot.x, sk.pelvis.x);
   const maxFootX = Math.max(sk.lFoot.x, sk.rFoot.x, sk.pelvis.x);
   const shCx = (minFootX + maxFootX) * 0.5;
   const shRx = Math.max(40 * scale, (maxFootX - minFootX) * 0.62 + 24 * scale);
-  ctx.fillStyle = "rgba(12, 14, 22, 0.34)";
-  ctx.beginPath();
-  ctx.ellipse(shCx, groundY + 5 * scale, shRx, 9.5 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
+
+  // 1. Grounded 3D Contact Shadow & Directional Cast Shadow on the 3D Floor Plane
+  //    Skipped when embedded directly inside Blender 4.2 Cycles (Cycles raytraces the REAL 3D shadow!)
+  if (opts.suppressFloorShadow) {
+    // Real Cycles raytraced shadow replaces 2D cast shadow
+  } else if (lit3D) {
+    const shadowRgb = lit3D.contactShadowRgb || "3, 8, 22";
+    const castShiftX = -lit3D.keyLightDirX * 26 * scale;
+
+    // 1a. Soft directional cast shadow stretched across perspective floor away from 3D key light
+    ctx.save();
+    const castGrad = ctx.createRadialGradient(
+      shCx + castShiftX,
+      groundY + 8 * scale,
+      6 * scale,
+      shCx + castShiftX,
+      groundY + 8 * scale,
+      shRx * 1.48,
+    );
+    castGrad.addColorStop(0, `rgba(${shadowRgb}, 0.52)`);
+    castGrad.addColorStop(0.55, `rgba(${shadowRgb}, 0.24)`);
+    castGrad.addColorStop(1, `rgba(${shadowRgb}, 0)`);
+    ctx.fillStyle = castGrad;
+    ctx.beginPath();
+    ctx.ellipse(shCx + castShiftX, groundY + 8 * scale, shRx * 1.48, 13.5 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 1b. Crisp per-foot Ambient Occlusion contact shadows locking BOTH shoes solidly onto the 3D floor!
+    const feet = [sk.lFoot, sk.rFoot];
+    for (const ft of feet) {
+      const distFromFloor = Math.max(0, groundY - ft.y);
+      const contactFactor = clamp01(1 - distFromFloor / (42 * scale));
+      if (contactFactor > 0.05) {
+        const aoGrad = ctx.createRadialGradient(ft.x, groundY + 2 * scale, 2, ft.x, groundY + 2 * scale, 22 * scale);
+        aoGrad.addColorStop(0, `rgba(${shadowRgb}, ${(0.72 * contactFactor).toFixed(3)})`);
+        aoGrad.addColorStop(0.6, `rgba(${shadowRgb}, ${(0.28 * contactFactor).toFixed(3)})`);
+        aoGrad.addColorStop(1, `rgba(${shadowRgb}, 0)`);
+        ctx.fillStyle = aoGrad;
+        ctx.beginPath();
+        ctx.ellipse(ft.x, groundY + 2 * scale, 22 * scale, 6.2 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  } else {
+    ctx.fillStyle = "rgba(12, 14, 22, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(shCx, groundY + 5 * scale, shRx, 9.5 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Helper: draw 2-bone articulated arm with modest sleeve & blank rounded skin hand (0 fingers!)
   const drawSleeveArm = (
@@ -1540,8 +1662,8 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
     sleeveColor: string,
     cuffColor: string,
     skinColor: string,
+    isReflection = false,
   ) => {
-    // Modest sleeve stopping cleanly just at the wrist
     const wristX = lerp(el.x, ha.x, 0.84);
     const wristY = lerp(el.y, ha.y, 0.84);
     ctx.strokeStyle = sleeveColor;
@@ -1552,12 +1674,15 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
     ctx.lineTo(wristX, wristY);
     ctx.stroke();
 
-    // Subtle crisp sleeve outline
-    ctx.strokeStyle = "rgba(22, 26, 36, 0.14)";
-    ctx.lineWidth = 1.4 * scale;
-    ctx.stroke();
+    if (!isReflection) {
+      ctx.strokeStyle = lit3D ? lit3D.rimLightColor : "rgba(22, 26, 36, 0.14)";
+      ctx.save();
+      if (lit3D) ctx.globalAlpha = alpha * lit3D.rimLightAlpha * 0.42;
+      ctx.lineWidth = (lit3D ? 1.8 : 1.4) * scale;
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    // Clean wrist cuff band
     ctx.strokeStyle = cuffColor;
     ctx.lineWidth = sleeveW * 0.88;
     ctx.beginPath();
@@ -1565,48 +1690,12 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
     ctx.lineTo(wristX, wristY);
     ctx.stroke();
 
-    // Blank rounded skin-tone hand (ZERO fingers)
     ctx.fillStyle = skinColor;
     ctx.beginPath();
     ctx.arc(ha.x, ha.y, handR, 0, Math.PI * 2);
     ctx.fill();
   };
 
-  // 2. Back (Left) Arm
-  drawSleeveArm(sk.shoulderL, sk.lElbow, sk.lHand, pal.shade, pal.collar, pal.skinShade);
-
-  // 3. Legs & Modest Dark Shoes (back leg then front leg)
-  const drawLegAndShoe = (
-    knee: { x: number; y: number },
-    foot: { x: number; y: number },
-    trouserColor: string,
-    shoeColor: string,
-  ) => {
-    ctx.strokeStyle = trouserColor;
-    ctx.lineWidth = legW;
-    ctx.beginPath();
-    ctx.moveTo(sk.pelvis.x, sk.pelvis.y);
-    ctx.lineTo(knee.x, knee.y);
-    ctx.lineTo(foot.x, foot.y - 3 * scale);
-    ctx.stroke();
-
-    ctx.fillStyle = shoeColor;
-    ctx.beginPath();
-    ctx.ellipse(
-      foot.x + (frontFacing ? 0 : facing * 5 * scale),
-      foot.y - 1 * scale,
-      frontFacing ? shoeRx * 0.85 : shoeRx,
-      shoeRy,
-      0,
-      0,
-      Math.PI * 2,
-    );
-    ctx.fill();
-  };
-  drawLegAndShoe(sk.lKnee, sk.lFoot, pal.trouser, pal.shoe);
-  drawLegAndShoe(sk.rKnee, sk.rFoot, pal.trouser, pal.shoe);
-
-  // 4. Long Modest Thobe Body with Signature @tanzil_quran 2-Tone Flat Shadow Fold
   const spineDX = sk.neck.x - sk.pelvis.x;
   const spineDY = sk.neck.y - sk.pelvis.y;
   const spineLen = Math.hypot(spineDX, spineDY) || 1;
@@ -1616,7 +1705,6 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
   const traceThobePath = () => {
     ctx.beginPath();
     if (isBowed) {
-      // Smooth modest draped robe for Ruku & Sujood
       let backNx = spineDY / spineLen;
       let backNy = -spineDX / spineLen;
       if (backNy > 0) {
@@ -1640,7 +1728,6 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
       ctx.quadraticCurveTo(sk.chest.x - backNx * (shW * 0.95), sk.chest.y - backNy * (shW * 0.95), pBotX, pBotY);
       ctx.quadraticCurveTo(sk.pelvis.x - (spineDX / spineLen) * 14 * scale, sk.pelvis.y, pTopX, pTopY);
     } else {
-      // Upright / Walking / Seated long modest thobe (reaches down near ankles just like @tanzil_quran!)
       let nx = -spineDY / spineLen;
       let ny = spineDX / spineLen;
       if (nx < 0) {
@@ -1673,157 +1760,249 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
     ctx.closePath();
   };
 
-  // Fill base thobe color
-  traceThobePath();
-  ctx.fillStyle = pal.main;
-  ctx.fill();
-
-  // Clip inside thobe to draw signature crisp 2-tone flat shadow fold & chest placket
-  ctx.save();
-  traceThobePath();
-  ctx.clip();
-
-  if (isBowed) {
-    // Underside shadow band on bowed back
-    ctx.fillStyle = pal.shade;
-    ctx.fillRect(
-      Math.min(sk.pelvis.x, sk.neck.x) - 40 * scale,
-      Math.min(sk.pelvis.y, sk.neck.y) + 4 * scale,
-      Math.abs(sk.neck.x - sk.pelvis.x) + 80 * scale,
-      80 * scale,
-    );
-  } else {
-    // Clean vertical shadow fold down the back/trailing side of the thobe
-    const shadeDir = frontFacing ? 1 : -facing;
-    const shadeX = shadeDir > 0 ? sk.pelvis.x + 2 * scale : sk.pelvis.x - 86 * scale;
-    ctx.fillStyle = pal.shade;
-    ctx.fillRect(shadeX, sk.neck.y - 25 * scale, 84 * scale, groundY - sk.neck.y + 40 * scale);
-
-    // Subtle crisp collar & vertical front placket seam (signature thobe look!)
-    const placketX = frontFacing ? sk.neck.x : sk.neck.x + facing * 11 * scale;
-    ctx.strokeStyle = pal.collar;
-    ctx.lineWidth = 2.4 * scale;
+  const drawLegAndShoe = (
+    knee: { x: number; y: number },
+    foot: { x: number; y: number },
+    trouserColor: string,
+    shoeColor: string,
+  ) => {
+    ctx.strokeStyle = trouserColor;
+    ctx.lineWidth = legW;
     ctx.beginPath();
-    ctx.moveTo(placketX, sk.neck.y + 2 * scale);
-    ctx.lineTo(placketX, sk.chest.y + 18 * scale);
+    ctx.moveTo(sk.pelvis.x, sk.pelvis.y);
+    ctx.lineTo(knee.x, knee.y);
+    ctx.lineTo(foot.x, foot.y - 3 * scale);
     ctx.stroke();
 
-    // Subtle collar rim arc
-    ctx.fillStyle = pal.collar;
+    ctx.fillStyle = shoeColor;
     ctx.beginPath();
-    ctx.ellipse(sk.neck.x, sk.neck.y + 2 * scale, 13 * scale, 5 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(
+      foot.x + (frontFacing ? 0 : facing * 5 * scale),
+      foot.y - 1 * scale,
+      frontFacing ? shoeRx * 0.85 : shoeRx,
+      shoeRy,
+      0,
+      0,
+      Math.PI * 2,
+    );
     ctx.fill();
-  }
-  ctx.restore();
-
-  // Clean razor-sharp thin edge border around thobe
-  traceThobePath();
-  ctx.strokeStyle = "rgba(20, 24, 34, 0.16)";
-  ctx.lineWidth = 1.6 * scale;
-  ctx.stroke();
-
-  // 5. Smooth Skin Neck connecting thobe collar to head
-  ctx.strokeStyle = pal.skinShade;
-  ctx.lineWidth = 13 * scale;
-  ctx.beginPath();
-  ctx.moveTo(sk.neck.x, sk.neck.y);
-  ctx.lineTo(lerp(sk.neck.x, sk.head.x, 0.55), lerp(sk.neck.y, sk.head.y, 0.55));
-  ctx.stroke();
-
-  // 6. 100% SALAFI HALAL FACELESS HEAD + WHITE KUFI CAP + FLAT DARK BEARD SILHOUETTE
-  //    (ZERO eyes, ZERO nose, ZERO mouth, ZERO facial features!)
-  const headRot = Math.atan2(sk.head.x - sk.neck.x, -(sk.head.y - sk.neck.y));
-  ctx.save();
-  ctx.translate(sk.head.x, sk.head.y);
-  ctx.rotate(headRot);
-
-  // 6a. Smooth rounded blank head oval
-  const headRx = headR * 0.94;
-  const headRy = headR * 1.04;
-  ctx.fillStyle = pal.skin;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Subtle flat 2-tone back-of-head shadow clipped inside head oval (ZERO facial features!)
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.fillStyle = pal.skinShade;
-  if (frontFacing) {
-    ctx.fillRect(headRx * 0.18, -headRy, headRx, headRy * 2);
-  } else {
-    const shadeStartX = facing > 0 ? -headRx : -headRx * 0.08;
-    ctx.fillRect(shadeStartX, -headRy, headRx * 1.08, headRy * 2);
-  }
-  ctx.restore();
-
-  // 6b. Clean flat dark beard silhouette wrapping the lower jaw/chin (unmistakably Muslim man, 100% faceless!)
-  ctx.fillStyle = pal.beard;
-  ctx.beginPath();
-  if (frontFacing) {
-    // Symmetrical rounded chin beard matching the @tanzil_quran doorway character!
-    ctx.moveTo(-headRx * 0.92, headRy * 0.12);
-    ctx.quadraticCurveTo(-headRx * 0.50, headRy * 0.28, 0, headRy * 0.28);
-    ctx.quadraticCurveTo(headRx * 0.50, headRy * 0.28, headRx * 0.92, headRy * 0.12);
-    ctx.quadraticCurveTo(headRx * 0.96, headRy * 0.92, 0, headRy * 1.14);
-    ctx.quadraticCurveTo(-headRx * 0.96, headRy * 0.92, -headRx * 0.92, headRy * 0.12);
-  } else {
-    // Crisp 3/4 profile beard curving neatly along the front chin & lower jaw (matching "NOT TALKING?"!)
-    const f = facing;
-    ctx.moveTo(f * headRx * 0.96, headRy * 0.18);
-    ctx.quadraticCurveTo(f * headRx * 0.98, headRy * 0.96, f * headRx * 0.22, headRy * 1.12);
-    ctx.quadraticCurveTo(-f * headRx * 0.52, headRy * 1.06, -f * headRx * 0.86, headRy * 0.34);
-    // Clean flat sideburn & back-hair edge under kufi rim
-    ctx.lineTo(-f * headRx * 0.92, -headRy * 0.24);
-    ctx.lineTo(-f * headRx * 0.52, -headRy * 0.24);
-    ctx.lineTo(-f * headRx * 0.44, headRy * 0.30);
-    ctx.quadraticCurveTo(f * headRx * 0.22, headRy * 0.46, f * headRx * 0.96, headRy * 0.18);
-  }
-  ctx.closePath();
-  ctx.fill();
-
-  // 6c. Crisp White Kufi / Taqiyah Cap sitting neatly atop the head!
-  const kufiRimY = -headRy * 0.20;
-  const kufiW = headRx * 1.04;
-  const kufiTopY = -headRy * 1.12;
-  const traceKufiPath = () => {
-    ctx.beginPath();
-    ctx.moveTo(-kufiW, kufiRimY);
-    ctx.quadraticCurveTo(-kufiW * 1.02, kufiTopY, 0, kufiTopY);
-    ctx.quadraticCurveTo(kufiW * 1.02, kufiTopY, kufiW, kufiRimY);
-    ctx.quadraticCurveTo(0, kufiRimY + headRy * 0.14, -kufiW, kufiRimY);
-    ctx.closePath();
   };
 
-  traceKufiPath();
-  ctx.fillStyle = pal.kufiMain;
-  ctx.fill();
+  const drawFullCharacterLayers = (isReflection: boolean) => {
+    // 2. Back (Left) Arm
+    drawSleeveArm(sk.shoulderL, sk.lElbow, sk.lHand, pal.shade, pal.collar, pal.skinShade, isReflection);
 
-  // Crisp 2-tone flat kufi shadow crescent on back side
-  ctx.save();
-  traceKufiPath();
-  ctx.clip();
-  ctx.fillStyle = pal.kufiShade;
-  if (frontFacing) {
-    ctx.fillRect(kufiW * 0.22, kufiTopY - 4, kufiW, headRy);
-  } else {
-    const kShadeX = facing > 0 ? -kufiW - 2 : -kufiW * 0.12;
-    ctx.fillRect(kShadeX, kufiTopY - 4, kufiW * 1.12, headRy);
+    // 3. Legs & Modest Dark Shoes
+    drawLegAndShoe(sk.lKnee, sk.lFoot, pal.trouser, pal.shoe);
+    drawLegAndShoe(sk.rKnee, sk.rFoot, pal.trouser, pal.shoe);
+
+    // 4. Long Modest Thobe Body
+    traceThobePath();
+    ctx.fillStyle = pal.main;
+    ctx.fill();
+
+    // Clip inside thobe for 2-tone fold, chest placket, and 3D directional lighting wrap
+    ctx.save();
+    traceThobePath();
+    ctx.clip();
+
+    if (isBowed) {
+      ctx.fillStyle = pal.shade;
+      ctx.fillRect(
+        Math.min(sk.pelvis.x, sk.neck.x) - 40 * scale,
+        Math.min(sk.pelvis.y, sk.neck.y) + 4 * scale,
+        Math.abs(sk.neck.x - sk.pelvis.x) + 80 * scale,
+        80 * scale,
+      );
+    } else {
+      const shadeDir = frontFacing ? 1 : -facing;
+      const shadeX = shadeDir > 0 ? sk.pelvis.x + 2 * scale : sk.pelvis.x - 86 * scale;
+      ctx.fillStyle = pal.shade;
+      ctx.fillRect(shadeX, sk.neck.y - 25 * scale, 84 * scale, groundY - sk.neck.y + 40 * scale);
+
+      const placketX = frontFacing ? sk.neck.x : sk.neck.x + facing * 11 * scale;
+      ctx.strokeStyle = pal.collar;
+      ctx.lineWidth = 2.4 * scale;
+      ctx.beginPath();
+      ctx.moveTo(placketX, sk.neck.y + 2 * scale);
+      ctx.lineTo(placketX, sk.chest.y + 18 * scale);
+      ctx.stroke();
+
+      ctx.fillStyle = pal.collar;
+      ctx.beginPath();
+      ctx.ellipse(sk.neck.x, sk.neck.y + 2 * scale, 13 * scale, 5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3D Cycles directional light-to-shadow gradient + lower floor bounce inside thobe!
+    if (lit3D && !isReflection) {
+      const lx0 = sk.chest.x + lit3D.keyLightDirX * 55 * scale;
+      const lx1 = sk.chest.x - lit3D.keyLightDirX * 55 * scale;
+      const wrapGrad = ctx.createLinearGradient(lx0, sk.neck.y, lx1, groundY);
+      wrapGrad.addColorStop(0, "rgba(255, 232, 178, 0.16)");
+      wrapGrad.addColorStop(0.48, "rgba(0, 0, 0, 0)");
+      wrapGrad.addColorStop(1, `rgba(${lit3D.contactShadowRgb}, 0.28)`);
+      ctx.fillStyle = wrapGrad;
+      ctx.fillRect(sk.pelvis.x - 95 * scale, sk.neck.y - 30 * scale, 190 * scale, groundY - sk.neck.y + 50 * scale);
+    }
+    ctx.restore();
+
+    // Rim-light contour edge hugging the character in 3D Cycles worlds (or thin crisp edge in 2D)
+    if (!isReflection) {
+      traceThobePath();
+      if (lit3D) {
+        ctx.save();
+        ctx.strokeStyle = lit3D.rimLightColor;
+        ctx.globalAlpha = alpha * lit3D.rimLightAlpha * 0.58;
+        ctx.lineWidth = 2.1 * scale;
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = "rgba(20, 24, 34, 0.16)";
+        ctx.lineWidth = 1.6 * scale;
+        ctx.stroke();
+      }
+    }
+
+    // 5. Smooth Skin Neck
+    ctx.strokeStyle = pal.skinShade;
+    ctx.lineWidth = 13 * scale;
+    ctx.beginPath();
+    ctx.moveTo(sk.neck.x, sk.neck.y);
+    ctx.lineTo(lerp(sk.neck.x, sk.head.x, 0.55), lerp(sk.neck.y, sk.head.y, 0.55));
+    ctx.stroke();
+
+    // 6. 100% SALAFI HALAL FACELESS HEAD + KUFI CAP + FLAT DARK BEARD SILHOUETTE
+    //    (ZERO eyes, ZERO nose, ZERO mouth, ZERO facial features!)
+    const headRot = Math.atan2(sk.head.x - sk.neck.x, -(sk.head.y - sk.neck.y));
+    ctx.save();
+    ctx.translate(sk.head.x, sk.head.y);
+    ctx.rotate(headRot);
+
+    const headRx = headR * 0.94;
+    const headRy = headR * 1.04;
+    ctx.fillStyle = pal.skin;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = pal.skinShade;
+    if (frontFacing) {
+      ctx.fillRect(headRx * 0.18, -headRy, headRx, headRy * 2);
+    } else {
+      const shadeStartX = facing > 0 ? -headRx : -headRx * 0.08;
+      ctx.fillRect(shadeStartX, -headRy, headRx * 1.08, headRy * 2);
+    }
+    ctx.restore();
+
+    ctx.fillStyle = pal.beard;
+    ctx.beginPath();
+    if (frontFacing) {
+      ctx.moveTo(-headRx * 0.92, headRy * 0.12);
+      ctx.quadraticCurveTo(-headRx * 0.50, headRy * 0.28, 0, headRy * 0.28);
+      ctx.quadraticCurveTo(headRx * 0.50, headRy * 0.28, headRx * 0.92, headRy * 0.12);
+      ctx.quadraticCurveTo(headRx * 0.96, headRy * 0.92, 0, headRy * 1.14);
+      ctx.quadraticCurveTo(-headRx * 0.96, headRy * 0.92, -headRx * 0.92, headRy * 0.12);
+    } else {
+      const f = facing;
+      ctx.moveTo(f * headRx * 0.96, headRy * 0.18);
+      ctx.quadraticCurveTo(f * headRx * 0.98, headRy * 0.96, f * headRx * 0.22, headRy * 1.12);
+      ctx.quadraticCurveTo(-f * headRx * 0.52, headRy * 1.06, -f * headRx * 0.86, headRy * 0.34);
+      ctx.lineTo(-f * headRx * 0.92, -headRy * 0.24);
+      ctx.lineTo(-f * headRx * 0.52, -headRy * 0.24);
+      ctx.lineTo(-f * headRx * 0.44, headRy * 0.30);
+      ctx.quadraticCurveTo(f * headRx * 0.22, headRy * 0.46, f * headRx * 0.96, headRy * 0.18);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    const kufiRimY = -headRy * 0.20;
+    const kufiW = headRx * 1.04;
+    const kufiTopY = -headRy * 1.12;
+    const traceKufiPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(-kufiW, kufiRimY);
+      ctx.quadraticCurveTo(-kufiW * 1.02, kufiTopY, 0, kufiTopY);
+      ctx.quadraticCurveTo(kufiW * 1.02, kufiTopY, kufiW, kufiRimY);
+      ctx.quadraticCurveTo(0, kufiRimY + headRy * 0.14, -kufiW, kufiRimY);
+      ctx.closePath();
+    };
+
+    traceKufiPath();
+    ctx.fillStyle = pal.kufiMain;
+    ctx.fill();
+
+    ctx.save();
+    traceKufiPath();
+    ctx.clip();
+    ctx.fillStyle = pal.kufiShade;
+    if (frontFacing) {
+      ctx.fillRect(kufiW * 0.22, kufiTopY - 4, kufiW, headRy);
+    } else {
+      const kShadeX = facing > 0 ? -kufiW - 2 : -kufiW * 0.12;
+      ctx.fillRect(kShadeX, kufiTopY - 4, kufiW * 1.12, headRy);
+    }
+    ctx.restore();
+
+    if (!isReflection) {
+      traceKufiPath();
+      if (lit3D) {
+        ctx.save();
+        ctx.strokeStyle = lit3D.rimLightColor;
+        ctx.globalAlpha = alpha * lit3D.rimLightAlpha * 0.62;
+        ctx.lineWidth = 1.9 * scale;
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = "rgba(25, 28, 38, 0.16)";
+        ctx.lineWidth = 1.4 * scale;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // 7. Front (Right) Arm
+    drawSleeveArm(sk.shoulderR, sk.rElbow, sk.rHand, pal.main, pal.shade, pal.skin, isReflection);
+  };
+
+  // Optional Subtle Perspective Mirror Reflection on Reflective 3D Marble Floors!
+  // Uses exact pivot transform around y=groundY so reflection meets the exact shoe soles and extends downward!
+  const reflIntensity = lit3D ? lit3D.floorReflectivity : opts.floorReflection ? 0.16 : 0;
+  if (reflIntensity > 0.08) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, groundY + 1, 1080, 128 * scale);
+    ctx.clip();
+    ctx.globalAlpha = alpha * Math.min(0.26, reflIntensity * 0.62);
+    ctx.translate(0, groundY + 3 * scale);
+    ctx.scale(1, -0.36);
+    ctx.translate(0, -groundY);
+    drawFullCharacterLayers(true);
+    ctx.restore();
   }
-  ctx.restore();
 
-  // Clean subtle rim line along kufi edge
-  traceKufiPath();
-  ctx.strokeStyle = "rgba(25, 28, 38, 0.16)";
-  ctx.lineWidth = 1.4 * scale;
-  ctx.stroke();
+  // Optional subtle warm sanctuary backlight wrap behind character when inside a dark 3D Cycles scene
+  if (lit3D && lit3D.ambientMix >= 0.22) {
+    ctx.save();
+    const auraR = 110 * scale;
+    const aura = ctx.createRadialGradient(sk.chest.x, sk.chest.y, 10 * scale, sk.chest.x, sk.chest.y, auraR);
+    aura.addColorStop(0, lit3D.rimLightColor);
+    aura.addColorStop(1, "rgba(245, 199, 107, 0)");
+    ctx.globalAlpha = alpha * 0.14;
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(sk.chest.x, sk.chest.y, auraR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
-  ctx.restore();
-
-  // 7. Front (Right) Arm — 2-bone articulated modest sleeve & blank rounded skin hand
-  drawSleeveArm(sk.shoulderR, sk.rElbow, sk.rHand, pal.main, pal.shade, pal.skin);
+  // Main Grounded Character Pass
+  ctx.globalAlpha = alpha;
+  drawFullCharacterLayers(false);
 
   ctx.restore();
 }

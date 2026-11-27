@@ -1,0 +1,397 @@
+import assert from "assert";
+import fs from "fs";
+import os from "os";
+import path from "path";
+import {
+  ALL_BLENDER_3D_STORY_SCENES,
+} from "../meshy-3d-catalog";
+import {
+  MOTION_PALETTES,
+  planSalafiMotionStoryboard,
+  type MotionStoryboardPlan,
+} from "../motion-graphics-director";
+import {
+  compileLiveShotCode,
+  sanitizeLiveShotCode,
+  verifyCompiledLiveShotDetailed,
+} from "../motion-live-codegen";
+import { renderMotionFrameToPngBuffer } from "../motion-graphics-renderer";
+import {
+  buildScene3DCharacterLighting,
+  drawArticulatedKinematicsPerson,
+  POSE_STAND_IDLE,
+} from "../real-action-animator";
+import {
+  getPalette3DLightingGrade,
+  getStage3DProfile,
+  projectOn3DStageFloor,
+  STAGE_3D_SCENE_PROFILES,
+} from "../stage-3d-profiles";
+import { exportSceneActorCardSequenceForBlender } from "../blender-3d-actor-exporter";
+
+async function main() {
+  console.log("=== Running 3D Stage Integration & 2-Agent Live Animation Verification Suite ===");
+
+  // 1. Verify all 12 Blender 3D story stage profiles have calibrated open foreground floors
+  for (const sceneId of ALL_BLENDER_3D_STORY_SCENES) {
+    const prof = STAGE_3D_SCENE_PROFILES[sceneId];
+    assert(prof, `Missing 3D stage profile for ${sceneId}`);
+    assert(prof.horizonY < prof.floorFarY && prof.floorFarY < prof.floorNearY, `Invalid floor Y order for ${sceneId}`);
+    assert(prof.farScale < prof.nearScale, `Perspective must shrink with depth for ${sceneId}`);
+    const nearPt = projectOn3DStageFloor(280, 0.0, prof);
+    const farPt = projectOn3DStageFloor(280, 1.0, prof);
+    assert(farPt.y < nearPt.y, `Walking into 3D depth must move feet up toward horizon (${sceneId})`);
+    assert(farPt.scale < nearPt.scale, `Walking into 3D depth must shrink actor scale (${sceneId})`);
+    assert(Math.abs(farPt.x - 520) < Math.abs(nearPt.x - 520), `Walking into 3D depth must converge toward vanishing point (${sceneId})`);
+  }
+  console.log(`✔ 1. All ${ALL_BLENDER_3D_STORY_SCENES.length} 3D stage calibration profiles & perspective floor projections verified!`);
+
+  // 2. Verify Blender 4.2 Cycles Python script uses VERTICAL 36mm calibrated camera & rear-alcove book (ZERO center collision!)
+  const pySrc = fs.readFileSync(path.resolve(process.cwd(), "scripts", "blender_3d_story_animator.py"), "utf-8");
+  assert(pySrc.includes('cam.data.sensor_fit = "VERTICAL"'), "Blender story camera must lock VERTICAL sensor fit");
+  assert(pySrc.includes("(-2.15, 7.6, 0.32)"), "Quran rehal must sit in rear-left alcove (y=7.6), NEVER center foreground!");
+  assert(!pySrc.includes('location=(0.0, 2.6, 0.58)'), "Old obstructing center foreground book coordinates must be gone!");
+
+  const bridgeSrc = fs.readFileSync(path.resolve(process.cwd(), "src", "lib", "blender-3d-bridge.ts"), "utf-8");
+  assert(bridgeSrc.includes('"v3"'), "Blender 3D story cache must be bumped to v3 to invalidate old obstructed frames!");
+  assert(bridgeSrc.includes("sc.blenderStoryScene"), "Blender bridge must honor pre-assigned blenderStoryScene per sentence!");
+  console.log("✔ 2. Blender 4.2 Cycles open-stage foreground calibration & v3 cache invalidation verified!");
+
+  // 3. Verify 3D character lighting integration (marble floor reflection + foot AO + color grading)
+  const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+  const cPlain = createCanvas(1080, 1920);
+  const ctxPlain = cPlain.getContext("2d");
+  const cLit = createCanvas(1080, 1920);
+  const ctxLit = cLit.getContext("2d");
+  const pal = MOTION_PALETTES.midnight_sapphire;
+  const lit3D = buildScene3DCharacterLighting(pal, "story_quran_revelation_light", 0.08);
+  const grade = getPalette3DLightingGrade("midnight_sapphire");
+
+  drawArticulatedKinematicsPerson(ctxPlain, {
+    x: 520,
+    groundY: 1136,
+    scale: 1.05,
+    facing: 1,
+    rig: POSE_STAND_IDLE,
+    palette: pal,
+    characterStyle: "tanzil_vector",
+    thobeVariant: "cream",
+  });
+  drawArticulatedKinematicsPerson(ctxLit, {
+    x: 520,
+    groundY: 1136,
+    scale: 1.05,
+    facing: 1,
+    rig: POSE_STAND_IDLE,
+    palette: pal,
+    characterStyle: "tanzil_vector",
+    thobeVariant: grade.harmonizedPrimaryThobe,
+    floorReflection: true,
+    scene3DLighting: lit3D,
+  });
+
+  // Check marble floor reflection pixels below groundY (y = 1160..1215) exist on cLit!
+  const litData = Buffer.from(cLit.data());
+  let reflPixels = 0;
+  for (let y = 1160; y < 1220; y += 2) {
+    for (let x = 470; x < 570; x += 2) {
+      if (litData[(y * 1080 + x) * 4 + 3] > 10) reflPixels++;
+    }
+  }
+  assert(reflPixels >= 40, `Expected visible marble floor reflection below feet, got ${reflPixels} pixels`);
+  assert(!Buffer.from(cPlain.data()).equals(litData), "3D lighting shader must visually harmonize character with 3D world");
+  console.log(`✔ 3. 3D character lighting integration & marble reflection verified (${reflPixels} reflection pixels)!`);
+
+  // 4. Verify live codegen 3D-integrated API, motion verifier, transparent 3D guard, and Salafi Halal guard
+  const bespokeHumanCode = `
+    const walkP = api.easeOut(api.clamp01(p / 0.55));
+    const x = api.lerp(270, 560, walkP);
+    const depth = api.lerp(0.12, 0.58, walkP);
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const f = i / 5;
+      if (f <= walkP) pts.push({ x: api.lerp(270, 560, f), depth01: api.lerp(0.12, 0.58, f), alpha: 0.7 });
+    }
+    api.drawFootprints(pts, pal.accent, 0.65);
+    const sk = walkP < 0.92
+      ? api.drawPerson3D(x, depth, "carry", { facing: 1, phase: t * 6.0 })
+      : api.blendPerson3D(x, depth, "idle", "dua", api.easeInOut(api.clamp01((p - 0.55) / 0.45)), { facing: 1, phase: t * 2.0 });
+    api.drawLantern(sk.rHand.x + 8, sk.rHand.y + 4, 0.72, api.sin(t * 3.5) * 0.12, 0.85);
+    api.drawSparkTrail(sk.rHand.x, sk.rHand.y, 520, 660, api.clamp01((p - 0.4) / 0.6), 14, pal.accent, t);
+    api.drawParticles(520, 880, 620, 420, 14, t, -1);
+  `;
+
+  const fnHuman = await compileLiveShotCode(bespokeHumanCode, {
+    symbolicOnly: false,
+    overlayOn3DBackground: true,
+  });
+  assert(fnHuman, "Bespoke 3D-integrated live animation code must compile cleanly");
+  const verHuman = await verifyCompiledLiveShotDetailed(fnHuman!, pal, {
+    overlayOn3DBackground: true,
+    storyScene: "story_quran_revelation_light",
+    characterStyle: "tanzil_vector",
+  });
+  assert(verHuman.ok, `Bespoke human live animation failed verification: ${verHuman.reason}`);
+  assert(verHuman.opaqueCoverageRatio < 0.55, `Must preserve transparent 3D background, got ${verHuman.opaqueCoverageRatio}`);
+  assert(verHuman.motionDeltaSamples >= 20, `Must exhibit strong frame-to-frame motion, got ${verHuman.motionDeltaSamples}`);
+
+  // 4b. Verify symbolic-only guardrail REJECTS human calls when Prophet/Angel is referenced!
+  const rejectedProphetHuman = sanitizeLiveShotCode(bespokeHumanCode, {
+    symbolicOnly: true,
+    overlayOn3DBackground: true,
+  });
+  assert.strictEqual(rejectedProphetHuman, null, "Prophet/Angel symbolicOnly scene MUST reject drawPerson3D calls!");
+
+  // 4c. Verify symbolic-only bespoke animation PASSES cleanly with 0 humans!
+  const bespokeSymbolicCode = `
+    const openP = api.easeOut(api.clamp01(p / 0.65));
+    api.drawLightBeam(520, 520, 520, 1130, 80, 320, pal.accent, 0.28 * openP);
+    api.drawScroll(520, api.lerp(960, 880, openP), 1.15, openP, 0.85);
+    api.drawGroundRipple(520, 0.35, 220, 4, t, pal.accent, 0.65);
+    api.drawSparkTrail(520, 920, 520, 600, p, 16, pal.accent, t);
+    api.drawParticles(520, 840, 640, 420, 16, t, -1);
+  `;
+  const fnSym = await compileLiveShotCode(bespokeSymbolicCode, {
+    symbolicOnly: true,
+    overlayOn3DBackground: true,
+  });
+  assert(fnSym, "Bespoke symbolic live animation must compile cleanly");
+  const verSym = await verifyCompiledLiveShotDetailed(fnSym!, pal, {
+    overlayOn3DBackground: true,
+    storyScene: "story_parting_sea_storm",
+  });
+  assert(verSym.ok, `Bespoke symbolic live animation failed verification: ${verSym.reason}`);
+
+  // 4d. Verify static non-animated code is REJECTED by the motion verifier!
+  const staticCode = `api.drawShield(520, 900, 1.0, 0.7, 0);`;
+  const fnStatic = await compileLiveShotCode(staticCode, { overlayOn3DBackground: true });
+  assert(fnStatic, "Static test code compiles");
+  const verStatic = await verifyCompiledLiveShotDetailed(fnStatic!, pal, { overlayOn3DBackground: true });
+  assert.strictEqual(verStatic.ok, false, "Static non-moving animation MUST be rejected!");
+
+  // 4e. Verify opaque full-screen background wipe over 3D world is REJECTED!
+  const wipeCode = `ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, 1080, 1920); api.drawShield(520 + p * 80, 900, 1.0);`;
+  const rejectedWipe = sanitizeLiveShotCode(wipeCode, { overlayOn3DBackground: true });
+  assert.strictEqual(rejectedWipe, null, "Opaque full-screen fillRect over 3D background MUST be rejected!");
+
+  console.log(
+    `✔ 4. Live 3D codegen verifier passed (human motion=${verHuman.motionDeltaSamples}, opaque=${Math.round(verHuman.opaqueCoverageRatio * 100)}%, symbolic ok, static/wipe/Prophet guards enforced)!`,
+  );
+
+  // 5. Verify storyboard planner assigns synced `blenderStoryScene` to every sentence even in offline mode
+  const offlinePlan = await planSalafiMotionStoryboard({
+    segments: [
+      { text: "Отвори Корана и размишлявай над неговите аяти със спокойно сърце.", duration: 3.5 },
+      { text: "Пророкът Муса се упова на Аллах и морето се раздели.", duration: 3.5 },
+      { text: "Подай садака на нуждаещ се брат и бараката ще расте.", duration: 3.5 },
+    ],
+    totalDurationSec: 10.5,
+    title: "Пътят на светлината",
+    skipAi: true,
+  });
+  assert.strictEqual(offlinePlan.scenes.length, 3);
+  for (const sc of offlinePlan.scenes) {
+    assert(sc.blenderStoryScene, `Scene #${sc.index} must have a pre-assigned blenderStoryScene`);
+  }
+  console.log(
+    `✔ 5. Storyboard pre-assigned 3D stages synced: ${offlinePlan.scenes.map((s) => s.blenderStoryScene).join(" -> ")}`,
+  );
+
+  // 6. End-to-end visual compositing over mock open-stage 3D Cycles background (with rear-left book!)
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "verify_3d_live_"));
+  try {
+    const bgPath = path.join(tmpDir, "frame_0001.png");
+    const bgCanvas = createCanvas(540, 960);
+    const bgCtx = bgCanvas.getContext("2d");
+    // Draw a realistic mock calibrated open-stage 3D scholar courtyard:
+    // Sky/hall top, horizon at y=412 (=825/2), rear-left glowing book alcove at x=150, y=495 (=990/2),
+    // wide open dark reflective marble foreground floor y=495..960!
+    const sky = bgCtx.createLinearGradient(0, 0, 0, 430);
+    sky.addColorStop(0, "#050B1C");
+    sky.addColorStop(1, "#142B56");
+    bgCtx.fillStyle = sky;
+    bgCtx.fillRect(0, 0, 540, 430);
+    // Perspective marble floor
+    const fl = bgCtx.createLinearGradient(0, 430, 0, 960);
+    fl.addColorStop(0, "#0E1E3B");
+    fl.addColorStop(0.5, "#081224");
+    fl.addColorStop(1, "#030710");
+    bgCtx.fillStyle = fl;
+    bgCtx.fillRect(0, 430, 540, 530);
+    // Perspective gold floor grid lines
+    bgCtx.strokeStyle = "rgba(233,196,106,0.28)";
+    bgCtx.lineWidth = 1;
+    for (let i = -3; i <= 3; i++) {
+      bgCtx.beginPath();
+      bgCtx.moveTo(270 + i * 28, 430);
+      bgCtx.lineTo(270 + i * 165, 960);
+      bgCtx.stroke();
+    }
+    // Rear glowing archway
+    bgCtx.strokeStyle = "#E9C46A";
+    bgCtx.lineWidth = 4;
+    bgCtx.beginPath();
+    bgCtx.moveTo(195, 508);
+    bgCtx.lineTo(195, 340);
+    bgCtx.quadraticCurveTo(270, 260, 345, 340);
+    bgCtx.lineTo(345, 508);
+    bgCtx.stroke();
+    // Rear-left Quran on Rehal alcove (y_screen=505 => 1010px on 1080x1920 — cleanly BEHIND foreground floor 1066..1152!)
+    bgCtx.fillStyle = "#5C3A1E";
+    bgCtx.fillRect(108, 480, 62, 26);
+    bgCtx.fillStyle = "#F5EBD6";
+    bgCtx.fillRect(114, 466, 50, 16);
+    fs.writeFileSync(bgPath, bgCanvas.toBuffer("image/png"));
+
+    const fakeBundle = {
+      outputDir: tmpDir,
+      manifest: {
+        engine: "polyhaven_blender_4_cycles_animated",
+        paletteId: "midnight_sapphire",
+        title: null,
+        headlinesAtlas: null,
+        wordAtlases: [],
+        worlds: {},
+        timingsSec: {},
+      },
+      animatedStoryScenes: {
+        0: { storyScene: "story_quran_revelation_light" as const, frameFiles: [bgPath, bgPath] },
+        1: { storyScene: "story_parting_sea_storm" as const, frameFiles: [bgPath, bgPath] },
+      },
+      cleanup: async () => {},
+    };
+
+    const plan: MotionStoryboardPlan = {
+      paletteId: "midnight_sapphire",
+      palette: MOTION_PALETTES.midnight_sapphire,
+      totalDurationSec: 8,
+      scenes: [
+        {
+          index: 0,
+          startSec: 0,
+          endSec: 4,
+          durationSec: 4,
+          template: "cinematic_ai_scene",
+          headlineTop: "СВЕТЛИНАТА НА",
+          headlineAccent: "ЗНАНИЕТО",
+          subLabel: "КОРАН",
+          blenderStoryScene: "story_quran_revelation_light",
+          liveCode: bespokeHumanCode,
+          liveCodeVerified: true,
+          spokenText: "Тръгни по пътя на знанието със светлина в сърцето.",
+        },
+        {
+          index: 1,
+          startSec: 4,
+          endSec: 8,
+          durationSec: 4,
+          template: "cinematic_ai_scene",
+          headlineTop: "УПОВАНИЕ В",
+          headlineAccent: "АЛЛАХ",
+          subLabel: "ТАУАККУЛ",
+          blenderStoryScene: "story_parting_sea_storm",
+          liveCode: bespokeSymbolicCode,
+          liveCodeVerified: true,
+          spokenText: "Пророкът Муса се упова на Аллах и пътят се отвори.",
+        },
+      ],
+    };
+
+    const pngS0Start = await renderMotionFrameToPngBuffer(plan, 0.5, { blenderBundle: fakeBundle });
+    const pngS0End = await renderMotionFrameToPngBuffer(plan, 3.4, { blenderBundle: fakeBundle });
+    const pngS1Mid = await renderMotionFrameToPngBuffer(plan, 6.2, { blenderBundle: fakeBundle });
+
+    assert(pngS0Start.length > 20_000 && pngS0End.length > 20_000 && pngS1Mid.length > 20_000);
+    assert(!pngS0Start.equals(pngS0End), "Live-coded animation over 3D Cycles world must progress across time!");
+    assert(!pngS0End.equals(pngS1Mid), "Sentence #2 must render a completely different symbolic animation!");
+
+    if (process.env.SAVE_3D_VERIFY_SHEET) {
+      const sheetOut = process.env.SAVE_3D_VERIFY_SHEET;
+      fs.mkdirSync(path.dirname(sheetOut), { recursive: true });
+      const sheet = createCanvas(360 * 3, 640);
+      const sctx = sheet.getContext("2d");
+      const imgs = await Promise.all([loadImage(pngS0Start), loadImage(pngS0End), loadImage(pngS1Mid)]);
+      imgs.forEach((im, idx) => sctx.drawImage(im, idx * 360, 0, 360, 640));
+      fs.writeFileSync(sheetOut, sheet.toBuffer("image/png"));
+      console.log(`✔ Saved visual 3D-integration triptych -> ${sheetOut}`);
+    }
+    console.log("✔ 6. End-to-end 3D Cycles + Live-Coded Per-Sentence Animation compositing verified!");
+
+    // 7. Verify TRUE 2D-in-3D Raytraced Embedded Actor Card Exporter + Blender Cycles Python integration
+    assert(pySrc.includes("def build_embedded_3d_actor_card"), "Blender script must embed 2D-in-3D actor card");
+    assert(pySrc.includes("ShaderNodeBsdfTranslucent"), "Embedded 3D actor card must support backlit translucency");
+    assert(pySrc.includes("ShaderNodeBsdfTransparent"), "Embedded 3D actor card must alpha-mask shadows cleanly");
+    assert(pySrc.includes('track.track_axis = "TRACK_NEGATIVE_Y"'), "Embedded 3D actor card must LOCKED_TRACK camera");
+    assert(pySrc.includes("ActorGlowLight"), "Embedded 3D actor card must carry dynamic 3D floor bounce light");
+    assert(pySrc.includes("ActorContactAO"), "Embedded 3D actor card must include Z=0.004m floor contact AO disc");
+    assert(pySrc.includes("def compute_projected_floor_telemetry"), "Blender script must export world_to_camera_view floor sync");
+
+    const exportedCard = await exportSceneActorCardSequenceForBlender({
+      scene: plan.scenes[0],
+      palette: pal,
+      storyScene: "story_quran_revelation_light",
+      outDir: tmpDir,
+      frameCount: 6,
+      titleText: "Светлината на знанието",
+    });
+    assert(exportedCard, "Actor card sequence exporter must produce valid card metadata");
+    assert.strictEqual(exportedCard!.frameFiles.length, 6, "Must write all 6 RGBA actor card PNGs");
+    assert(exportedCard!.usedLiveCode, "Actor card exporter must run AI Agent #2's bespoke liveCode");
+    assert(
+      exportedCard!.startY >= 1.4 && exportedCard!.endY <= 4.6,
+      `Actor card 3D depth (${exportedCard!.startY}..${exportedCard!.endY}) must stay safely in front of rear 3D book (Y=7.6m)!`,
+    );
+    const fStartBuf = fs.readFileSync(exportedCard!.frameFiles[0]);
+    const fEndBuf = fs.readFileSync(exportedCard!.frameFiles[5]);
+    assert(!fStartBuf.equals(fEndBuf), "Exported 3D actor card PNG sequence must animate smoothly from frame 1 to frame 6!");
+
+    // Verify exported card PNG has transparent corners (alpha=0) AND shoe soles locked strictly to bottom edge (Z=0.000m)!
+    const fStartImg = await loadImage(fStartBuf);
+    const checkC = createCanvas(fStartImg.width, fStartImg.height);
+    const checkCtx = checkC.getContext("2d");
+    checkCtx.drawImage(fStartImg, 0, 0);
+    const checkPx = checkC.data();
+    assert.strictEqual(checkPx[3], 0, "Top-left corner of actor card PNG must be 100% transparent (alpha=0)!");
+    let bottomContactPixels = 0;
+    for (let y = fStartImg.height - 16; y < fStartImg.height; y++) {
+      for (let x = 20; x < fStartImg.width - 20; x += 2) {
+        if (checkPx[(y * fStartImg.width + x) * 4 + 3] > 60) bottomContactPixels++;
+      }
+    }
+    assert(
+      bottomContactPixels >= 10,
+      `Shoe soles MUST touch bottom edge of 3D card (Z=0.000m, zero floating!), found only ${bottomContactPixels} pixels in bottom 16px`,
+    );
+    console.log(
+      `✔ 7. Embedded 2D-in-3D Cycles Actor Card exporter verified (6 RGBA PNGs ${fStartImg.width}x${fStartImg.height}, bottomContactPx=${bottomContactPixels}, 3D depth Y=${exportedCard!.startY}m->${exportedCard!.endY}m, liveCode=true)!`,
+    );
+
+    // 8. Verify renderer skips duplicate 2D actor overlay when `embedded3DActor: true`!
+    const embeddedBundle = {
+      ...fakeBundle,
+      animatedStoryScenes: {
+        0: {
+          storyScene: "story_quran_revelation_light" as const,
+          frameFiles: [bgPath, bgPath],
+          embedded3DActor: true,
+        },
+      },
+    };
+    const pngWithOverlay = await renderMotionFrameToPngBuffer(plan, 2.0, { blenderBundle: fakeBundle });
+    const pngWithEmbedded = await renderMotionFrameToPngBuffer(plan, 2.0, { blenderBundle: embeddedBundle });
+    assert(
+      !pngWithOverlay.equals(pngWithEmbedded),
+      "When embedded3DActor=true, renderer must skip duplicate 2D character overlay!",
+    );
+    console.log("✔ 8. Anti-duplicate overlay guard verified for embedded3DActor=true Cycles scenes!");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  console.log("✔ ALL 3D STAGE INTEGRATION & 2-AGENT LIVE ANIMATION TESTS PASSED!");
+}
+
+main().catch((err) => {
+  console.error("LIVE 3D ANIMATION AGENTS TEST FAILED:", err);
+  process.exit(1);
+});
