@@ -366,7 +366,9 @@ export async function runLiveFrameDirectorAgent(params: {
     • transformation_split (drawTransformationSplit): драматичен преход ПРЕДИ ➔ СЛЕД (напр. ТЕЖЪК ТОВАР ➔ ЧИСТО СЪРЦЕ)!
     • literal_action_callout (drawConceptBubble + drawFlowArrow + drawVerdictStamp): пояснителни балончета с икона и стрелка точно към действието на героя!
 
-ПРАВИЛА ЗА 100% УНИКАЛНОСТ (НИЩО НЕ СЕ ПОВТАРЯ ОТ ВИДЕО НА ВИДЕО!) И УМЕН ИЗБОР С/БЕЗ ГЕРОЙ:
+ПРАВИЛА ЗА 100% УНИКАЛНОСТ И ЧИСТ DARK-LUXURY МИНИМАЛИЗЪМ (ЗАДЪЛЖИТЕЛНИ!):
+- ЗАКОН ЗА МИНИМАЛИЗЪМ: МАКСИМУМ 1 СИЛНА ГЕРОЙ/СИМВОЛНА ВИЗУАЛИЗАЦИЯ + НАЙ-МНОГО 1–2 ЧИСТИ ОБЯСНИТЕЛНИ КАРТИ НА СЦЕНА! СТРОГО ЗАБРАНЕНО е да трупаш 3+ ленти, балончета, баджове и печати на един кадър — чистият простор продава!
+- ЗАБРАНЕНА Е SCI-FI / БИОЛОГИЧНА ГРАФИКА: НИКАКВИ ДНК спирали, футуристични мрежи или техно-графики! Само достойни Салафи ислямски и природни метафори!
 1. ${overlayOn3DBackground ? "Зад анимацията има жив 3D Blender Cycles свят със СВОБОДЕН ПРЕДЕН ПОД (depth 0.05..0.75). За ВСЯКА сцена ти режисираш на живо и самия 3D свят чрез live3DSpec (floorStyle, cameraStyle, atmosphereMood, и по желание skyMidRgb/accentRgb), за да бъде 3D средата напълно уникална за това конкретно видео!" : "Сцената е върху слоест 2D свят с отворен преден под."}
 2. С ГЕРОЙ ИЛИ БЕЗ ГЕРОЙ ("useCharacter": true или false) — ТВОЙ ЖИВ ТВОРЧЕСКИ ИЗБОР ЗА ВСЯКО ИЗРЕЧЕНИЕ:
    - НЕ слагай механично човек във всяка сцена!
@@ -666,11 +668,14 @@ ${LIVE_CODER_API_REFERENCE}
 1. ЗАБРАНЕНО е да извикваш api.playRealAction(...)! Трябва да КОДИРАШ изцяло нова, уникална хореография за всяко изречение с api.drawPerson3D / api.blendPerson3D, прикрепване на обекти към sk.rHand / sk.lHand / sk.head, пропсове, светлинни лъчи, следи от стъпки и частици!
 2. ${overlayOn3DBackground ? "3D ФОНЪТ ВЕЧЕ Е РЕНДИРАН ОТЗАД! НИКОГА не викай api.drawGround(), api.drawStars(), api.drawMountain(), api.drawArch(), api.drawPillar() и НИКОГА не запълвай целия екран с ctx.fillRect(0,0,1080,1920)! Рисувай САМО прозрачния преден план (персонажи по 3D пода, интерактивен реквизит, светлини, частици), така че 3D Blender сцената да блести отзад!" : "Рисувай чисто върху отворената сцена без да закриваш заглавието (y<520) и субтитрите (y>1220)."}
 3. РЕАЛНО 3D ВПИСВАНЕ: Използвай api.drawPerson3D(x, depth, pose, opts) и api.blendPerson3D(x, depth, poseA, poseB, blendT, opts) с плавна промяна на x (210..840) и depth (0.05..0.75) — така персонажът естествено се смалява/уголемява по 3D пода и получава 3D сенки, отражения и златна контурна светлина!
-4. 100% ОБЯСНИТЕЛНА ЯСНОТА (РАЗБИРАЕМА ДОРИ БЕЗ ЗВУК!) + БОГАТО ДВИЖЕНИЕ ОТ p=0 ДО p=1:
-   - ВСЯКА СЦЕНА ТРЯБВА да комбинира МИНИМУМ 3 елемента:
+4. ЧИСТ DARK-LUXURY МИНИМАЛИЗЪМ (МАКСИМУМ 1–2 КАРТИ, НИКАКВО ТРУПАНЕ!):
+   - ВСЯКА СЦЕНА ТРЯБВА да има 1 ясен фокус и МАКСИМУМ 1–2 обяснителни графики (НИКОГА 3+ карти/ленти/печати/балончета едновременно — код с >2 UI кутии се отхвърля автоматично!).
+   - Композирай героя или символа смело в балансирания център (x=340..680) с много чисто пространство около него!
+   - ЗАБРАНЕНИ са извънтемни/sci-fi/биологични рисунки (никакви ДНК спирали, мозъци, кибернетични мрежи) — само достойни Салафи ислямски и природни визуални метафори!
+   - Всяка сцена комбинира:
      (1) Физическо действие/метафора на 3D пода: blendPerson3D с плавна смяна на пози (напр. hunched -> kneel -> dua, walk -> push_door, chain_strain -> raise_arms) ИЛИ монументален символ при SYMBOLIC_ONLY=TRUE (drawSkyCloudsClearing, drawEarthHorizonGlow, drawChains, drawShield, drawScale, drawHourglass, drawBook, drawScroll, drawStoneBurden, drawHeartLight).
-     (2) ЗАДЪЛЖИТЕЛНО поне 1–2 КРИСТАЛНИ 1080p ВИЗУАЛНИ ОБЯСНИТЕЛНИ ГРАФИКИ (drawExplainerStack, drawCauseEffectFlow, drawComparisonCards, drawVisualMeter, drawConceptBubble, drawFlowArrow, drawVerdictStamp, drawTransformationSplit) с точните български етикети от Агент #1 — така зрителят МИГНОВЕНО разбира какво се случва в изречението!
-     (3) Атмосферна светлина/ефекти (drawLightBeam, drawRisingDuaRays, drawGroundRipple, drawSparkTrail, drawParticles) пулсиращи с voice!
+     (2) 1 или 2 (НЕ ПОВЕЧЕ!) ЧИСТИ 1080p ВИЗУАЛНИ ОБЯСНИТЕЛНИ ГРАФИКИ (drawExplainerStack, drawCauseEffectFlow, drawComparisonCards, drawVisualMeter, drawConceptBubble, drawFlowArrow, drawVerdictStamp, drawTransformationSplit) с точните български етикети от Агент #1 — така зрителят МИГНОВЕНО разбира какво се случва в изречението!
+     (3) Фина атмосферна светлина (drawLightBeam, drawRisingDuaRays, drawGroundRipple, drawSparkTrail, drawParticles) пулсираща с voice!
    - ПРИМЕР ЗА ВИСОК КЛАС ОБЯСНИТЕЛНА СЦЕНА (НЕ го копирай дословно, кодирай уникално за всяко изречение!):
      const fillP = api.clamp01(p / 0.50);
      const eraseP = api.clamp01((p - 0.52) / 0.44);
@@ -776,7 +781,7 @@ ${LIVE_CODER_API_REFERENCE}
     }
     // Enforce visual explainer clarity: every shot MUST include at least one crisp 1080p visual explainer graphic!
     const hasExplainerGraphic =
-      /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawFlowArrow|drawVerdictStamp|drawTransformationSplit|drawTextBadge)\s*\(/i.test(
+      /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawFlowArrow|drawVerdictStamp|drawTransformationSplit|drawTextBadge|drawCustomExplainer)\s*\(/i.test(
         rawCode,
       );
     if (!hasExplainerGraphic) {
@@ -785,6 +790,18 @@ ${LIVE_CODER_API_REFERENCE}
         safeCode: undefined,
         reason:
           "Missing crisp 1080p visual explainer graphic (add drawExplainerStack / drawCauseEffectFlow / drawComparisonCards / drawVisualMeter / drawConceptBubble / drawFlowArrow / drawTransformationSplit so viewer understands the sentence even on mute!)",
+      };
+    }
+    // Dark-Luxury Anti-Clutter Gate: max 2 stacked UI widgets per scene (zero overcrowded dashboards!)
+    const widgetMatches =
+      rawCode.match(
+        /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawVerdictStamp|drawTransformationSplit|drawTextBadge)\s*\(/gi,
+      ) || [];
+    if (widgetMatches.length > 2) {
+      return {
+        ok: false,
+        safeCode: undefined,
+        reason: `Too many stacked UI boxes (${widgetMatches.length}) — minimalist luxury TikTok rule allows at most 1–2 clean explainer graphics per scene!`,
       };
     }
     const disallowHuman = Boolean(fp.symbolicOnly || fp.useCharacter === false);

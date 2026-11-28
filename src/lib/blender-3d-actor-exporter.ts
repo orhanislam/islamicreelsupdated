@@ -232,8 +232,8 @@ export async function exportSceneActorCardSequenceForBlender(params: {
   const startX = Number((((fp?.startX ?? 520) - 520) / 520 * 0.35).toFixed(2));
   const endX = Number((((fp?.endX ?? 520) - 520) / 520 * 0.35).toFixed(2));
 
-  // Real architectural scale: standing character (~245px of 536px crop) = ~1.72m tall inside 5.4m tall mosque arch!
-  const widthMeters = 5.4;
+  // Real architectural scale: standing character commands stronger hero presence (+11%) in mobile 9:16 frame
+  const widthMeters = 6.0;
   const heightMeters = Number((widthMeters * (CARD_TEX_H / CARD_TEX_W)).toFixed(2));
 
   return {

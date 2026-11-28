@@ -896,7 +896,7 @@ function DownloadsPage() {
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      iPhone 16 Pro Max • 1080×1920 30 FPS (CRF 18 • Lossless TikTok)
+                      iPhone 16 Pro Max • 1080×1920 60 FPS (CRF 15 • Dark-Luxury TikTok ≤280MB)
                     </p>
                   </div>
                   {job.status === "rendering" && (

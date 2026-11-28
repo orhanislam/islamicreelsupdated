@@ -2084,35 +2084,35 @@ function drawRetentionChrome(
     ctx.fillText(cleanCite, STAGE_CX, pillY + pillH / 2 + 1);
   }
 
-  // 2. Sleek 4px Golden Retention Progress Bar at y=1254 (cleanly below sub-label pill y=1218 and above handle y=1280)
+  // 2. Razor-thin 3px Golden Retention Progress Bar at y=1552 (cleanly BELOW subtitles, leaving 3D floor 100% open!)
   const barW = 280;
-  const barH = 4;
+  const barH = 3;
   const barX = STAGE_CX - barW / 2;
-  const barY = 1254;
+  const barY = 1552;
 
   ctx.fillStyle = palette.strokeDim;
-  ctx.globalAlpha = 0.34;
+  ctx.globalAlpha = 0.28;
   drawRoundedRectPath(ctx, barX, barY, barW, barH, 2);
   ctx.fill();
 
   const fillW = Math.max(6, barW * progress);
   ctx.fillStyle = palette.accent;
-  ctx.globalAlpha = 0.94;
+  ctx.globalAlpha = 0.90;
   ctx.shadowColor = palette.accentGlow;
-  ctx.shadowBlur = 10;
+  ctx.shadowBlur = 8;
   drawRoundedRectPath(ctx, barX, barY, fillW, barH, 2);
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // 3. Discreet Brand Signature (@orhan.islam) cleanly below progress bar (y=1280, above 3D subtitles)
+  // 3. Discreet Minimalist Brand Signature (@orhan.islam) cleanly below progress bar at y=1578
   const handle = (options?.brandHandle || "@orhan.islam").trim();
   if (handle) {
-    ctx.font = `600 18px ${bodyFont}`;
+    ctx.font = `600 16px ${bodyFont}`;
     ctx.fillStyle = palette.textMuted;
-    ctx.globalAlpha = 0.48;
+    ctx.globalAlpha = 0.34;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    drawTrackedText(ctx, handle.toUpperCase(), STAGE_CX, 1280, 3.2);
+    drawTrackedText(ctx, handle.toUpperCase(), STAGE_CX, 1578, 3.0);
   }
   ctx.restore();
 }
@@ -3872,8 +3872,8 @@ function drawAnimatedBlender3DStoryLayer(
     }
   };
 
-  // Smooth 0.42s cinema crossfade from previous animated 3D Cycles scene's final frame
-  const crossFade = prevScene && localT < 0.42 ? easeInOutCubic(localT / 0.42) : 1;
+  // Smooth crisp 0.32s cinema dissolve from previous animated 3D Cycles scene
+  const crossFade = prevScene && localT < 0.32 ? easeInOutCubic(localT / 0.32) : 1;
   const prevSeq = prevScene ? assets.animatedStoryFramePaths.get(prevScene.index) : undefined;
   if (crossFade < 1 && prevSeq && prevSeq.length > 0) {
     const prevLocked = assets.hybridCrispActorScenes.has(prevScene!.index);
@@ -3883,30 +3883,36 @@ function drawAnimatedBlender3DStoryLayer(
     drawSeqAtProgress(framePaths, sceneProg, 1.0, lockExact1To1Projection);
   }
 
-  // Subtle top + bottom cinema readability gradient so 3D Cyrillic Title & Subtitles pop crisply
+  // Dark-Luxury OLED cinema edge vignette + deep top/bottom readability scrims so White & 24K Gold text pops!
   ctx.save();
-  const topScrim = ctx.createLinearGradient(0, 0, 0, 440);
-  topScrim.addColorStop(0, "rgba(3, 6, 14, 0.58)");
-  topScrim.addColorStop(0.65, "rgba(3, 6, 14, 0.24)");
-  topScrim.addColorStop(1, "rgba(3, 6, 14, 0)");
+  const edgeVig = ctx.createRadialGradient(W / 2, H * 0.46, W * 0.28, W / 2, H * 0.46, H * 0.62);
+  edgeVig.addColorStop(0, "rgba(0, 0, 0, 0)");
+  edgeVig.addColorStop(1, "rgba(2, 4, 10, 0.45)");
+  ctx.fillStyle = edgeVig;
+  ctx.fillRect(0, 0, W, H);
+
+  const topScrim = ctx.createLinearGradient(0, 0, 0, 420);
+  topScrim.addColorStop(0, "rgba(2, 4, 10, 0.68)");
+  topScrim.addColorStop(0.62, "rgba(2, 4, 10, 0.28)");
+  topScrim.addColorStop(1, "rgba(2, 4, 10, 0)");
   ctx.fillStyle = topScrim;
-  ctx.fillRect(0, 0, W, 440);
+  ctx.fillRect(0, 0, W, 420);
 
-  const botScrim = ctx.createLinearGradient(0, 1230, 0, H);
-  botScrim.addColorStop(0, "rgba(3, 6, 14, 0)");
-  botScrim.addColorStop(0.45, "rgba(3, 6, 14, 0.46)");
-  botScrim.addColorStop(1, "rgba(2, 4, 10, 0.72)");
+  const botScrim = ctx.createLinearGradient(0, 1180, 0, H);
+  botScrim.addColorStop(0, "rgba(2, 4, 10, 0)");
+  botScrim.addColorStop(0.36, "rgba(2, 4, 10, 0.58)");
+  botScrim.addColorStop(1, "rgba(1, 2, 6, 0.90)");
   ctx.fillStyle = botScrim;
-  ctx.fillRect(0, 1230, W, H - 1230);
+  ctx.fillRect(0, 1180, W, H - 1180);
 
-  // Subtle voice-reactive foreground floating light dust motes
+  // Refined subtle foreground floating golden dust motes (10 calm motes, zero clutter)
   ctx.fillStyle = palette.particleRgba;
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 10; i++) {
     const pt = PARTICLES[i];
-    const py = ((pt.baseY - tSec * pt.speedY * 0.75) % 1400 + 1400) % 1400 + 220;
+    const py = ((pt.baseY - tSec * pt.speedY * 0.65) % 1360 + 1360) % 1360 + 240;
     const px = pt.baseX + Math.sin(tSec * pt.swayFreq + pt.phase) * pt.swayAmp;
-    const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(tSec * 2.2 + pt.phase));
-    ctx.globalAlpha = tw * (0.35 + voiceEnergy * 0.25);
+    const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(tSec * 2.0 + pt.phase));
+    ctx.globalAlpha = tw * (0.28 + voiceEnergy * 0.20);
     ctx.beginPath();
     ctx.arc(px, py, pt.radius, 0, Math.PI * 2);
     ctx.fill();
@@ -4107,63 +4113,43 @@ function tryDrawLiveCoded3DOverlay(
 
 function drawBlender3DHeadlineAndSubLabel(
   ctx: any,
-  assets: LoadedBlender3DAssets,
+  _assets: LoadedBlender3DAssets,
   scene: MotionScenePlan,
   localT: number,
   palette: MotionPaletteSpec,
   sceneAlpha: number,
 ) {
-  const crop = assets.headlineCrops[String(scene.index)];
-  const enter = easeOutBack(clamp01(localT / 0.45));
-  const subProg = easeOutCubic(clamp01((localT - 0.25) / 0.42));
+  // Minimalist Dark-Luxury Editorial Micro-Header (cleanly at y=398..430 — ZERO bulky 3D headline clash
+  // and ZERO duplicate subLabel pill blocking the 3D floor reflection!)
+  const enter = easeOutCubic(clamp01(localT / 0.34));
+  const topLine = String(scene.headlineTop || "").trim().toUpperCase();
+  const accLine = String(scene.headlineAccent || "").trim().toUpperCase();
+  if (!topLine && !accLine) return;
 
-  if (assets.headlinesImg && crop && !crop.empty) {
-    const maxDrawW = 820;
-    const maxDrawH = 185;
-    const scaleFit = Math.min(1.12, maxDrawW / Math.max(1, crop.w), maxDrawH / Math.max(1, crop.h));
-    const drawW = crop.w * scaleFit;
-    const drawH = crop.h * scaleFit;
-    const pop = 0.88 + 0.12 * enter;
-    // Raised cleanly to y=458 so headline sits in clear sky well above the 3D golden arch crown!
-    const cy = 458 + (1 - enter) * 18;
+  ctx.save();
+  ctx.globalAlpha = clamp01(sceneAlpha * enter);
+  const yBase = 398 + (1 - enter) * 10;
 
-    ctx.save();
-    ctx.globalAlpha = clamp01(sceneAlpha * clamp01(localT / 0.25));
-    ctx.translate(STAGE_CX, cy);
-    ctx.scale(pop, pop);
-    ctx.drawImage(assets.headlinesImg, crop.x, crop.y, crop.w, crop.h, -drawW / 2, -drawH / 2, drawW, drawH);
-    ctx.restore();
-  } else {
-    drawSceneTypography(ctx, scene, localT, palette, sceneAlpha);
-    return;
-  }
-
-  // Sleek Sub-Label Glass Pill cleanly at y=1218 (leaving 3D floor marble reflection directly below shoes 100% unobstructed!)
-  if (scene.subLabel) {
-    const subAlpha = sceneAlpha * subProg * 0.94;
-    ctx.save();
-    ctx.font = `700 22px ${bodyFont}`;
+  if (topLine) {
+    ctx.font = `700 18px ${bodyFont}`;
+    ctx.fillStyle = palette.accent;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const subY = 1218 + (1 - subProg) * 12;
-    const textW = ctx.measureText(scene.subLabel).width + scene.subLabel.length * 6.5;
-    const pillW = Math.min(620, textW + 52);
-    const pillH = 34;
-
-    ctx.globalAlpha = subAlpha * (palette.isLight ? 0.76 : 0.80);
-    ctx.fillStyle = palette.cardBg;
-    drawRoundedRectPath(ctx, STAGE_CX - pillW / 2, subY - pillH / 2, pillW, pillH, 17);
-    ctx.fill();
-    ctx.strokeStyle = palette.cardBorder;
-    ctx.lineWidth = 1.4;
-    ctx.globalAlpha = subAlpha * 0.68;
-    ctx.stroke();
-
-    ctx.globalAlpha = subAlpha;
-    ctx.fillStyle = palette.textPrimary;
-    drawTrackedText(ctx, scene.subLabel, STAGE_CX, subY + 1, 6.5);
-    ctx.restore();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
+    ctx.shadowBlur = 8;
+    drawTrackedText(ctx, topLine.slice(0, 32), STAGE_CX, yBase, 4.2);
   }
+
+  if (accLine) {
+    ctx.font = `700 30px ${displayFont}`;
+    ctx.fillStyle = "#F8FAFC";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+    ctx.shadowBlur = 12;
+    drawFittedHeadline(ctx, accLine.slice(0, 30), STAGE_CX, yBase + (topLine ? 32 : 8), 800, 30, 20);
+  }
+  ctx.restore();
 }
 
 function drawBlender3DTitleAndSubtitlesFromAssets(
@@ -4222,13 +4208,13 @@ function drawBlender3DTitleAndSubtitlesFromAssets(
   const cuePop = easeOutBack(clamp01(cueLocalT / 0.20));
   const cueAlpha = clamp01(cueLocalT / 0.08);
 
-  // Target visual proportions (matches reference screenshot #2 crisp bold 3D subtitles, uniform baseline-locked!)
+  // Bigger, ultra-crisp Dark-Luxury White & 24K Gold word-by-word subtitles (+19% scale, uniform baseline!)
   const baseWordSize = 1.18;
-  const uniformAtlasScale = 1.24; // ~56px cap height + 3D depth + outline -> crisp ~74px line visual weight
-  const lineSpacing = 88;
-  const wordGapPx = 22;
-  const maxSafeW = 840;
-  const baseCenterY = 1395;
+  const uniformAtlasScale = 1.48;
+  const lineSpacing = 104;
+  const wordGapPx = 24;
+  const maxSafeW = 880;
+  const baseCenterY = 1408;
   const totalBlockH = (activeCue.lines.length - 1) * lineSpacing;
   const firstLineY = baseCenterY - totalBlockH / 2 + (1 - cuePop) * 10;
 
@@ -4291,22 +4277,22 @@ function drawBlender3DTitleAndSubtitlesFromAssets(
       curX += dw + wordGapPx * fitScale;
 
       const wordLocalT = it.isActive && it.wMeta ? Math.max(0, tSec - it.wMeta.startSec) : 0;
-      const wordPop = it.isActive ? 1 + 0.075 * easeOutBack(clamp01(wordLocalT / 0.14)) : 1;
-      const scale = (0.95 + 0.05 * cuePop) * wordPop;
+      const wordPop = it.isActive ? 1 + 0.105 * easeOutBack(clamp01(wordLocalT / 0.13)) : 1;
+      const scale = (0.96 + 0.04 * cuePop) * wordPop;
 
       if (it.sprite) {
         const topY =
           it.baselineRelPx !== null
             ? baselineY - it.baselineRelPx * fitScale
             : lineY - dh / 2;
-        const spriteCenterY = topY + dh / 2 - (it.isActive ? 3 : 0);
+        const spriteCenterY = topY + dh / 2 - (it.isActive ? 4 : 0);
         ctx.save();
         ctx.globalAlpha = cueAlpha;
         ctx.translate(cx, spriteCenterY);
         ctx.scale(scale, scale);
         if (it.isActive) {
-          ctx.shadowColor = "rgba(255, 215, 0, 0.42)";
-          ctx.shadowBlur = 16;
+          ctx.shadowColor = "rgba(255, 210, 60, 0.52)";
+          ctx.shadowBlur = 18;
         }
         ctx.drawImage(
           it.sprite.img,

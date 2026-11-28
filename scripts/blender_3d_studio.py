@@ -378,12 +378,12 @@ def init_text_studio(font_path):
     add_area_light(scene, "TextRim", (4.0, -5.2, -3.2), (118, 0, 28), 360.0, 8.5, 4.5, (0.95, 0.92, 0.85))
 
     mats = {
-        "white_front": make_mat("PearlFront", (1.0, 1.0, 1.0), 0.06, 0.14, 0.65, (0.98, 0.99, 1.0), 0.64),
-        "white_side": make_mat("PearlSide", (0.14, 0.19, 0.28), 0.28, 0.22, 0.28, (0.12, 0.16, 0.24), 0.22),
-        "gold_front": make_mat("GoldFront", (1.0, 0.82, 0.08), 0.68, 0.15, 0.85, (1.0, 0.78, 0.04), 0.74),
-        "gold_side": make_mat("GoldSide", (0.36, 0.21, 0.02), 0.45, 0.22, 0.35, (0.28, 0.16, 0.02), 0.24),
-        "sacred_front": make_mat("SacredFront", (1.0, 0.96, 0.82), 0.26, 0.15, 0.75, (1.0, 0.94, 0.78), 0.68),
-        "sacred_side": make_mat("SacredSide", (0.30, 0.22, 0.08), 0.38, 0.22, 0.32, (0.24, 0.18, 0.06), 0.22),
+        "white_front": make_mat("PearlFront", (1.0, 1.0, 1.0), 0.04, 0.12, 0.70, (1.0, 1.0, 1.0), 0.85),
+        "white_side": make_mat("PearlSide", (0.06, 0.09, 0.14), 0.25, 0.24, 0.25, (0.05, 0.08, 0.12), 0.14),
+        "gold_front": make_mat("GoldFront", (1.0, 0.82, 0.14), 0.58, 0.14, 0.88, (1.0, 0.80, 0.12), 0.88),
+        "gold_side": make_mat("GoldSide", (0.28, 0.16, 0.02), 0.45, 0.24, 0.35, (0.20, 0.11, 0.02), 0.18),
+        "sacred_front": make_mat("SacredFront", (1.0, 0.96, 0.80), 0.22, 0.14, 0.78, (1.0, 0.95, 0.78), 0.85),
+        "sacred_side": make_mat("SacredSide", (0.22, 0.15, 0.05), 0.36, 0.24, 0.30, (0.16, 0.11, 0.04), 0.16),
         "ink_front": make_mat("InkFront", (0.04, 0.13, 0.11), 0.10, 0.18, 0.55, (0.05, 0.15, 0.13), 0.32),
         "ink_side": make_mat("InkSide", (0.02, 0.05, 0.04), 0.22, 0.24, 0.20, (0.02, 0.05, 0.04), 0.18),
         "gold_bar": make_mat("GoldBar", (1.0, 0.78, 0.14), 0.75, 0.16, 0.80, (1.0, 0.76, 0.10), 0.62),
@@ -493,8 +493,8 @@ def measure_alpha_crop_rects(png_path, cells):
 
 def render_title_3d(scene, cam_data, font, mats, title_lines, out_path):
     clear_text_objects(scene)
-    # Clean subtle shadow on Title per user preference ("prosto sus po-malko syanka vuv zaglavieto")
-    setup_text_compositor(scene, outline_px=3, shadow_alpha=0.22, shadow_y=-3, shadow_blur=4)
+    # Clean crisp obsidian outline + tight drop shadow for OLED contrast
+    setup_text_compositor(scene, outline_px=2, shadow_alpha=0.28, shadow_y=-3, shadow_blur=3)
     body = "\n".join(title_lines[:2])
     longest = max((len(l) for l in title_lines[:2]), default=10)
     font_size = 0.82 if longest <= 16 else (0.74 if longest <= 21 else (0.66 if longest <= 26 else 0.58))
@@ -504,9 +504,9 @@ def render_title_3d(scene, cam_data, font, mats, title_lines, out_path):
         size=font_size,
         front_mat=mats["white_front"],
         side_mat=mats["white_side"],
-        extrude=0.095,
-        bevel=0.011,
-        tilt_x=80.0,
+        extrude=0.05,
+        bevel=0.009,
+        tilt_x=86.0,
     )
     scene.render.resolution_x = 980
     scene.render.resolution_y = 260
@@ -617,7 +617,7 @@ def render_word_atlases_3d(scene, cam_data, font, mats, word_entries, out_dir):
     if not items:
         return []
 
-    setup_text_compositor(scene, outline_px=3, shadow_alpha=0.36, shadow_y=-3, shadow_blur=4)
+    setup_text_compositor(scene, outline_px=2, shadow_alpha=0.45, shadow_y=-3, shadow_blur=3)
 
     # High-density baseline-locked 3D word atlas: 4 columns x 12 rows = 48 sprites per 1520x1152 Cycles sheet!
     cols = 4
@@ -661,11 +661,11 @@ def render_word_atlases_3d(scene, cam_data, font, mats, word_entries, out_dir):
             baseline_px = cy_px + baseline_drop_wu * px_per_wu
 
             if var == "gold":
-                fm, sm, ex, bv = mats["gold_front"], mats["gold_side"], 0.14, 0.013
+                fm, sm, ex, bv = mats["gold_front"], mats["gold_side"], 0.07, 0.011
             elif var == "sacred":
-                fm, sm, ex, bv = mats["sacred_front"], mats["sacred_side"], 0.12, 0.012
+                fm, sm, ex, bv = mats["sacred_front"], mats["sacred_side"], 0.06, 0.010
             else:
-                fm, sm, ex, bv = mats["white_front"], mats["white_side"], 0.12, 0.012
+                fm, sm, ex, bv = mats["white_front"], mats["white_side"], 0.06, 0.010
 
             add_3d_extruded_text(
                 scene, font, f"W_{sheet_idx}_{idx}", tok,
@@ -675,7 +675,7 @@ def render_word_atlases_3d(scene, cam_data, font, mats, word_entries, out_dir):
                 side_mat=sm,
                 extrude=ex,
                 bevel=bv,
-                tilt_x=80.0,
+                tilt_x=86.0,
                 align_y="BOTTOM_BASELINE",
             )
             cells.append({

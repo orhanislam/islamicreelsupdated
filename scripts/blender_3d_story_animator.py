@@ -36,68 +36,68 @@ def report_progress(pct, label=""):
 
 
 # ---------------------------------------------------------------------------
-# Palette Lighting Presets (Cycles AgX Linear RGB)
+# Palette Lighting Presets (Dark-Luxury OLED Studio Cycles AgX Linear RGB)
 # ---------------------------------------------------------------------------
 PALETTE_PRESETS = {
     "midnight_sapphire": {
-        "sky_low": (0.008, 0.018, 0.052),
-        "sky_mid": (0.024, 0.062, 0.155),
-        "sky_high": (0.005, 0.012, 0.036),
-        "floor": (0.014, 0.028, 0.058),
-        "stone": (0.11, 0.14, 0.20),
-        "sand": (0.18, 0.14, 0.09),
+        "sky_low": (0.003, 0.007, 0.022),
+        "sky_mid": (0.008, 0.020, 0.055),
+        "sky_high": (0.002, 0.004, 0.014),
+        "floor": (0.006, 0.011, 0.024),
+        "stone": (0.032, 0.044, 0.070),
+        "sand": (0.038, 0.032, 0.026),
         "gold": (0.98, 0.74, 0.20),
-        "glow": (1.0, 0.78, 0.32),
-        "key_color": (0.68, 0.86, 1.0),
-        "key_energy": 820.0,
+        "glow": (1.0, 0.78, 0.30),
+        "key_color": (0.64, 0.84, 1.0),
+        "key_energy": 380.0,
     },
     "emerald_royal": {
-        "sky_low": (0.005, 0.028, 0.022),
-        "sky_mid": (0.016, 0.088, 0.068),
-        "sky_high": (0.004, 0.018, 0.015),
-        "floor": (0.010, 0.038, 0.030),
-        "stone": (0.08, 0.14, 0.12),
-        "sand": (0.20, 0.16, 0.10),
+        "sky_low": (0.002, 0.012, 0.010),
+        "sky_mid": (0.006, 0.032, 0.024),
+        "sky_high": (0.001, 0.006, 0.005),
+        "floor": (0.004, 0.016, 0.012),
+        "stone": (0.026, 0.052, 0.044),
+        "sand": (0.042, 0.036, 0.024),
         "gold": (0.98, 0.76, 0.22),
-        "glow": (1.0, 0.80, 0.34),
-        "key_color": (0.72, 1.0, 0.88),
-        "key_energy": 800.0,
+        "glow": (1.0, 0.80, 0.32),
+        "key_color": (0.70, 1.0, 0.88),
+        "key_energy": 370.0,
     },
     "desert_amber": {
-        "sky_low": (0.08, 0.035, 0.012),
-        "sky_mid": (0.26, 0.12, 0.038),
-        "sky_high": (0.04, 0.02, 0.012),
-        "floor": (0.12, 0.065, 0.032),
-        "stone": (0.34, 0.22, 0.12),
-        "sand": (0.48, 0.28, 0.12),
+        "sky_low": (0.016, 0.007, 0.003),
+        "sky_mid": (0.044, 0.020, 0.007),
+        "sky_high": (0.008, 0.004, 0.002),
+        "floor": (0.020, 0.011, 0.006),
+        "stone": (0.068, 0.042, 0.022),
+        "sand": (0.092, 0.052, 0.022),
         "gold": (1.0, 0.75, 0.18),
-        "glow": (1.0, 0.74, 0.28),
-        "key_color": (1.0, 0.84, 0.56),
-        "key_energy": 950.0,
+        "glow": (1.0, 0.74, 0.26),
+        "key_color": (1.0, 0.82, 0.52),
+        "key_energy": 410.0,
     },
     "parchment_scholar": {
-        "sky_low": (0.52, 0.43, 0.30),
-        "sky_mid": (0.85, 0.76, 0.60),
-        "sky_high": (0.66, 0.58, 0.44),
-        "floor": (0.38, 0.31, 0.22),
-        "stone": (0.60, 0.50, 0.36),
-        "sand": (0.68, 0.55, 0.36),
-        "gold": (0.95, 0.70, 0.18),
-        "glow": (1.0, 0.84, 0.42),
-        "key_color": (1.0, 0.94, 0.82),
-        "key_energy": 1050.0,
+        "sky_low": (0.022, 0.016, 0.010),
+        "sky_mid": (0.056, 0.042, 0.026),
+        "sky_high": (0.012, 0.009, 0.006),
+        "floor": (0.032, 0.024, 0.016),
+        "stone": (0.095, 0.076, 0.052),
+        "sand": (0.115, 0.088, 0.055),
+        "gold": (0.98, 0.74, 0.20),
+        "glow": (1.0, 0.82, 0.38),
+        "key_color": (1.0, 0.90, 0.72),
+        "key_energy": 440.0,
     },
     "obsidian_glow": {
-        "sky_low": (0.008, 0.010, 0.016),
-        "sky_mid": (0.032, 0.040, 0.062),
-        "sky_high": (0.005, 0.007, 0.012),
-        "floor": (0.014, 0.018, 0.026),
-        "stone": (0.09, 0.10, 0.13),
-        "sand": (0.14, 0.11, 0.08),
+        "sky_low": (0.003, 0.004, 0.008),
+        "sky_mid": (0.010, 0.014, 0.024),
+        "sky_high": (0.002, 0.003, 0.005),
+        "floor": (0.005, 0.007, 0.011),
+        "stone": (0.028, 0.032, 0.044),
+        "sand": (0.044, 0.036, 0.028),
         "gold": (1.0, 0.74, 0.18),
         "glow": (1.0, 0.78, 0.30),
-        "key_color": (0.88, 0.94, 1.0),
-        "key_energy": 840.0,
+        "key_color": (0.86, 0.92, 1.0),
+        "key_energy": 380.0,
     },
 }
 
@@ -110,19 +110,19 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     scene.cycles.device = "CPU"
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.14
+    scene.cycles.adaptive_threshold = 0.08
     scene.cycles.use_denoising = True
     try:
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
     except Exception:
         pass
-    scene.cycles.max_bounces = 1
+    scene.cycles.max_bounces = 2
     scene.cycles.diffuse_bounces = 1
-    scene.cycles.glossy_bounces = 1
+    scene.cycles.glossy_bounces = 2
     scene.cycles.transmission_bounces = 0
     scene.cycles.volume_bounces = 0
-    scene.cycles.transparent_max_bounces = 3
+    scene.cycles.transparent_max_bounces = 4
     scene.cycles.caustics_reflective = False
     scene.cycles.caustics_refractive = False
     try:
@@ -135,7 +135,7 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.color_mode = "RGB"
-    scene.render.image_settings.quality = 96
+    scene.render.image_settings.quality = 97
     scene.frame_start = 1
     scene.frame_end = max(2, int(frame_count))
     scene.view_settings.view_transform = "AgX"
@@ -323,8 +323,8 @@ def make_water_mat(name, deep_rgb=(0.012, 0.055, 0.115)):
     return m
 
 
-def make_volumetric_beam_mat(name, glow_rgb=(1.0, 0.82, 0.40), strength=1.45):
-    """Feathered transparent volumetric god-ray cone material (clean, fast, zero fireflies)."""
+def make_volumetric_beam_mat(name, glow_rgb=(1.0, 0.82, 0.40), strength=0.52):
+    """Soft cinema atmospheric haze beam (power-feathered radial falloff + vertical bell fade, zero hard cone edges!)."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -334,19 +334,44 @@ def make_volumetric_beam_mat(name, glow_rgb=(1.0, 0.82, 0.40), strength=1.45):
     trans = nt.nodes.new("ShaderNodeBsdfTransparent")
     emit = nt.nodes.new("ShaderNodeEmission")
     emit.inputs["Color"].default_value = (*glow_rgb, 1.0)
-    emit.inputs["Strength"].default_value = strength
+    emit.inputs["Strength"].default_value = min(0.65, max(0.32, float(strength)))
 
+    # Radial edge silhouette fade: LayerWeight Facing ^ 3.2 so grazing cone edges dissolve completely!
     lw = nt.nodes.new("ShaderNodeLayerWeight")
-    lw.inputs["Blend"].default_value = 0.42
+    lw.inputs["Blend"].default_value = 0.45
     inv = nt.nodes.new("ShaderNodeMath")
     inv.operation = "SUBTRACT"
     inv.inputs[0].default_value = 1.0
+    pow_rad = nt.nodes.new("ShaderNodeMath")
+    pow_rad.operation = "POWER"
+    pow_rad.inputs[1].default_value = 3.2
+    pow_rad.use_clamp = True
+
+    # Soft vertical fade so top/bottom ends of cone never leave hard horizontal edges
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    z_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    z_ramp.color_ramp.elements[0].position = 0.0
+    z_ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    z_ramp.color_ramp.elements[1].position = 1.0
+    z_ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+    e_mid = z_ramp.color_ramp.elements.new(0.45)
+    e_mid.color = (1.0, 1.0, 1.0, 1.0)
+
+    mul_z = nt.nodes.new("ShaderNodeMath")
+    mul_z.operation = "MULTIPLY"
     mul = nt.nodes.new("ShaderNodeMath")
     mul.operation = "MULTIPLY"
-    mul.inputs[1].default_value = 0.16
+    mul.inputs[1].default_value = 0.042
+    mul.use_clamp = True
 
     nt.links.new(lw.outputs["Facing"], inv.inputs[1])
-    nt.links.new(inv.outputs["Value"], mul.inputs[0])
+    nt.links.new(inv.outputs["Value"], pow_rad.inputs[0])
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    nt.links.new(sep.outputs["Z"], z_ramp.inputs["Fac"])
+    nt.links.new(pow_rad.outputs["Value"], mul_z.inputs[0])
+    nt.links.new(z_ramp.outputs["Color"], mul_z.inputs[1])
+    nt.links.new(mul_z.outputs["Value"], mul.inputs[0])
     nt.links.new(mul.outputs["Value"], mix.inputs["Fac"])
     nt.links.new(trans.outputs["BSDF"], mix.inputs[1])
     nt.links.new(emit.outputs["Emission"], mix.inputs[2])
@@ -354,10 +379,74 @@ def make_volumetric_beam_mat(name, glow_rgb=(1.0, 0.82, 0.40), strength=1.45):
     return m
 
 
+def _build_dark_velvet_sky_tree(nt, pal, hdri_env_bg=None, strength=1.0):
+    """
+    Dark-Luxury OLED sky node graph with procedural pinpoint night stars high above horizon.
+    When an HDRI Background node is passed, routes Cycles `Light Path -> Is Camera Ray` so
+    HDRI lights metallic gold & marble glossy reflections cleanly while Camera Rays ALWAYS
+    see our deep velvety dark studio sky (ZERO muddy brown HDRI hillsides behind titles!).
+    """
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    cam_bg = nt.nodes.new("ShaderNodeBackground")
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+
+    ramp.color_ramp.elements[0].position = 0.0
+    ramp.color_ramp.elements[0].color = (*pal["sky_low"], 1.0)
+    ramp.color_ramp.elements[1].position = 0.72
+    ramp.color_ramp.elements[1].color = (*pal["sky_high"], 1.0)
+    e_mid = ramp.color_ramp.elements.new(0.16)
+    e_mid.color = (*pal["sky_mid"], 1.0)
+
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+
+    # Subtle pinpoint starry night field strictly in upper sky (Z > 0.25)
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.inputs["Scale"].default_value = 95.0
+    star_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    star_ramp.color_ramp.elements[0].position = 0.0
+    star_ramp.color_ramp.elements[0].color = (0.35, 0.42, 0.55, 1.0)
+    star_ramp.color_ramp.elements[1].position = 0.055
+    star_ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+
+    z_mask = nt.nodes.new("ShaderNodeMapRange")
+    z_mask.inputs["From Min"].default_value = 0.20
+    z_mask.inputs["From Max"].default_value = 0.45
+    z_mask.inputs["To Min"].default_value = 0.0
+    z_mask.inputs["To Max"].default_value = 1.0
+    z_mask.clamp = True
+
+    star_mix = nt.nodes.new("ShaderNodeMix")
+    star_mix.data_type = "RGBA"
+    star_mix.blend_type = "ADD"
+    nt.links.new(tc.outputs["Generated"], vor.inputs["Vector"])
+    nt.links.new(vor.outputs["Distance"], star_ramp.inputs["Fac"])
+    nt.links.new(sep.outputs["Z"], z_mask.inputs["Value"])
+    nt.links.new(z_mask.outputs["Result"], star_mix.inputs[0])
+    nt.links.new(ramp.outputs["Color"], star_mix.inputs[6])
+    nt.links.new(star_ramp.outputs["Color"], star_mix.inputs[7])
+
+    nt.links.new(star_mix.outputs[2], cam_bg.inputs["Color"])
+    cam_bg.inputs["Strength"].default_value = 0.85 * strength
+
+    if hdri_env_bg is not None:
+        lp = nt.nodes.new("ShaderNodeLightPath")
+        mix_world = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(lp.outputs["Is Camera Ray"], mix_world.inputs["Fac"])
+        nt.links.new(hdri_env_bg.outputs["Background"], mix_world.inputs[1])
+        nt.links.new(cam_bg.outputs["Background"], mix_world.inputs[2])
+        nt.links.new(mix_world.outputs["Shader"], out.inputs["Surface"])
+    else:
+        nt.links.new(cam_bg.outputs["Background"], out.inputs["Surface"])
+
+
 def setup_world_sky(scene, pal, palette_id="midnight_sapphire", hdri_path=None, frame_end=16, strength=1.0):
     """
-    Loads a REAL 360-degree Poly Haven CC0 HDRI environment sky when cached on disk (with subtle
-    animated Z-rotation so clouds/stars & reflections breathe!), falling back to gradient sky if offline.
+    Loads a REAL 360-degree Poly Haven CC0 HDRI for specular gold & marble reflections (at low-key 0.42 strength)
+    while routing `Light Path -> Is Camera Ray` to our deep velvety Dark-Luxury OLED night gradient
+    with crisp pinpoint stars — ZERO washed-out beige HDRI hills behind Arabic/Cyrillic titles!
     """
     if hdri_path and os.path.isfile(hdri_path):
         try:
@@ -366,7 +455,6 @@ def setup_world_sky(scene, pal, palette_id="midnight_sapphire", hdri_path=None, 
             nt = world.node_tree
             nt.nodes.clear()
 
-            out = nt.nodes.new("ShaderNodeOutputWorld")
             bg = nt.nodes.new("ShaderNodeBackground")
             env = nt.nodes.new("ShaderNodeTexEnvironment")
             mapping = nt.nodes.new("ShaderNodeMapping")
@@ -375,18 +463,16 @@ def setup_world_sky(scene, pal, palette_id="midnight_sapphire", hdri_path=None, 
             img = bpy.data.images.load(hdri_path, check_existing=True)
             env.image = img
 
-            # Tune HDRI exposure cleanly so night scenes keep deep dramatic contrast + golden bloom
+            # Low-key HDRI bounce/reflection strength for genuine dark-luxury specular contrast
             if palette_id in ("midnight_sapphire", "obsidian_glow"):
-                hdri_strength = 0.85 * strength
+                hdri_strength = 0.38 * strength
             elif palette_id == "emerald_royal":
-                hdri_strength = 0.72 * strength
-            elif palette_id == "desert_amber":
-                hdri_strength = 1.05 * strength
+                hdri_strength = 0.36 * strength
             else:
-                hdri_strength = 0.88 * strength
+                hdri_strength = 0.46 * strength
             bg.inputs["Strength"].default_value = hdri_strength
 
-            # Subtle animated sky rotation across keyframes for living light reflections!
+            # Subtle animated sky rotation across keyframes for living metallic reflections!
             mapping.inputs["Rotation"].default_value = (0.0, 0.0, 0.0)
             mapping.inputs["Rotation"].keyframe_insert("default_value", frame=1)
             mapping.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(12.0))
@@ -395,7 +481,7 @@ def setup_world_sky(scene, pal, palette_id="midnight_sapphire", hdri_path=None, 
             nt.links.new(tc.outputs["Generated"], mapping.inputs["Vector"])
             nt.links.new(mapping.outputs["Vector"], env.inputs["Vector"])
             nt.links.new(env.outputs["Color"], bg.inputs["Color"])
-            nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+            _build_dark_velvet_sky_tree(nt, pal, hdri_env_bg=bg, strength=strength)
             scene.world = world
             return True
         except Exception as exc:
@@ -410,24 +496,7 @@ def setup_gradient_sky(scene, pal, strength=1.0):
     world.use_nodes = True
     nt = world.node_tree
     nt.nodes.clear()
-    out = nt.nodes.new("ShaderNodeOutputWorld")
-    bg = nt.nodes.new("ShaderNodeBackground")
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-
-    ramp.color_ramp.elements[0].position = 0.0
-    ramp.color_ramp.elements[0].color = (*pal["sky_low"], 1.0)
-    ramp.color_ramp.elements[1].position = 0.72
-    ramp.color_ramp.elements[1].color = (*pal["sky_high"], 1.0)
-    e_mid = ramp.color_ramp.elements.new(0.16)
-    e_mid.color = (*pal["sky_mid"], 1.0)
-
-    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
-    nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
-    bg.inputs["Strength"].default_value = strength
-    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
+    _build_dark_velvet_sky_tree(nt, pal, hdri_env_bg=None, strength=strength)
     scene.world = world
 
 
@@ -586,6 +655,8 @@ def build_pointed_arch_3d(scene, name, loc, mat_stone, mat_gold, mat_glow=None, 
     o_stone.data.materials.append(mat_stone)
     scene.collection.objects.link(o_stone)
 
+    # Open architectural arch by default (mat_glow=None shows starry dark sky cleanly through the arch!).
+    # When subtle backdrop fill is provided, keep it soft obsidian/radial with ZERO blinding white rectangle!
     if mat_glow is not None:
         bm = bmesh.new()
         bm.faces.new([bm.verts.new((px * 0.96, 0.25, pz * 0.98)) for (px, py, pz) in pts])
@@ -1029,7 +1100,7 @@ def build_and_render_story_scene(
         strength=1.08 if atmo_mood == "warm_dawn_haze" else 1.0,
     )
 
-    # Photoscanned Poly Haven CC0 2K PBR Materials (seamless procedural fallback when offline!)
+    # Photoscanned Poly Haven CC0 2K PBR Materials (deepened velvet tint_fac for Dark-Luxury OLED contrast!)
     mat_floor = make_pbr_polyhaven_or_procedural_mat(
         "PBRFloor",
         ph_tex.get("floor"),
@@ -1038,7 +1109,7 @@ def build_and_render_story_scene(
         coat=floor_coat,
         normal_strength=0.45,
         tint_rgb=pal["floor"],
-        tint_fac=0.62 if floor_style else (0.55 if palette_id in ("midnight_sapphire", "emerald_royal", "obsidian_glow") else 0.18),
+        tint_fac=0.80,
     )
     mat_stone = make_pbr_polyhaven_or_procedural_mat(
         "PBRStone",
@@ -1048,17 +1119,17 @@ def build_and_render_story_scene(
         coat=0.0,
         normal_strength=0.95,
         tint_rgb=pal["stone"],
-        tint_fac=0.32,
+        tint_fac=0.62,
     )
     mat_rock = make_pbr_polyhaven_or_procedural_mat(
         "PBRRock",
         ph_tex.get("rock") or ph_tex.get("stone"),
-        dict(color_a=pal["stone"], color_b=tuple(c * 0.72 for c in pal["stone"]), metallic=0.04, roughness_low=0.58, roughness_high=0.88, bump_strength=0.45, noise_scale=6.5),
+        dict(color_a=pal["stone"], color_b=tuple(c * 0.72 for c in pal["stone"]), metallic=0.04, roughness_low=0.58, roughness_high=0.88, bump_strength=0.40, noise_scale=5.5),
         box_scale=0.30,
         coat=0.0,
-        normal_strength=1.15,
+        normal_strength=1.05,
         tint_rgb=pal["stone"],
-        tint_fac=0.25,
+        tint_fac=0.65,
     )
     mat_sand = make_pbr_polyhaven_or_procedural_mat(
         "PBRSand",
@@ -1068,34 +1139,38 @@ def build_and_render_story_scene(
         coat=0.0,
         normal_strength=0.85,
         tint_rgb=pal["sand"],
-        tint_fac=0.22,
+        tint_fac=0.60,
     )
     mat_garden = make_pbr_polyhaven_or_procedural_mat(
         "PBRGarden",
         ph_tex.get("garden") or ph_tex.get("sand"),
-        dict(color_a=(0.08, 0.14, 0.06), color_b=(0.16, 0.24, 0.10), metallic=0.0, roughness_low=0.65, roughness_high=0.90, bump_strength=0.28, noise_scale=9.0),
+        dict(color_a=(0.03, 0.06, 0.03), color_b=(0.07, 0.11, 0.05), metallic=0.0, roughness_low=0.65, roughness_high=0.90, bump_strength=0.28, noise_scale=9.0),
         box_scale=0.24,
         coat=0.0,
         normal_strength=0.90,
-        tint_rgb=None,
+        tint_rgb=(0.02, 0.05, 0.03),
+        tint_fac=0.55,
     )
     mat_wood = make_pbr_polyhaven_or_procedural_mat(
         "PBRWood",
         ph_tex.get("wood"),
-        dict(color_a=(0.14, 0.075, 0.035), color_b=(0.28, 0.15, 0.07), metallic=0.04, roughness_low=0.38, roughness_high=0.65, bump_strength=0.28, noise_scale=12.0, coat=0.25),
+        dict(color_a=(0.08, 0.042, 0.020), color_b=(0.16, 0.085, 0.040), metallic=0.04, roughness_low=0.36, roughness_high=0.62, bump_strength=0.28, noise_scale=12.0, coat=0.28),
         box_scale=0.55,
         coat=0.28,
         normal_strength=0.90,
-        tint_rgb=(0.24, 0.13, 0.06),
-        tint_fac=0.20,
+        tint_rgb=(0.14, 0.07, 0.03),
+        tint_fac=0.45,
     )
     mat_gold = make_pbr_procedural_mat("PBRGold", pal["gold"], (1.0, 0.86, 0.42), 0.94, 0.12, 0.26, 0.08, 14.0, coat=0.55)
     mat_iron = make_pbr_procedural_mat("PBRIron", (0.04, 0.045, 0.055), (0.12, 0.13, 0.15), 0.88, 0.36, 0.62, 0.30, 14.0)
-    mat_foliage = make_pbr_procedural_mat("PBRFoliage", (0.05, 0.16, 0.08), (0.14, 0.34, 0.15), 0.02, 0.45, 0.72, 0.24, 9.0)
-    mat_page = make_pbr_procedural_mat("PBRPage", (0.86, 0.79, 0.64), (0.98, 0.94, 0.84), 0.0, 0.52, 0.72, 0.08, 18.0)
-    mat_glow = make_pbr_procedural_mat("PBRGlow", pal["glow"], (1.0, 0.92, 0.65), 0.0, 0.1, 0.2, 0.0, 4.0, emit_rgb=pal["glow"], emit_strength=6.5)
-    mat_water = make_water_mat("PBRWater")
-    beam_strength = 2.35 if atmo_mood == "dramatic_godrays" else (1.95 if atmo_mood == "storm_clearing" else 1.55)
+    mat_foliage = make_pbr_procedural_mat("PBRFoliage", (0.03, 0.10, 0.05), (0.08, 0.20, 0.09), 0.02, 0.45, 0.72, 0.24, 9.0)
+    mat_page = make_pbr_procedural_mat("PBRPage", (0.82, 0.75, 0.60), (0.94, 0.90, 0.80), 0.0, 0.52, 0.72, 0.08, 18.0)
+    # Restrained cinema glow (emit_strength=1.15 max — ZERO blinding blown-out white doorways!)
+    mat_glow = make_pbr_procedural_mat("PBRGlow", pal["glow"], (1.0, 0.88, 0.52), 0.0, 0.12, 0.24, 0.0, 4.0, emit_rgb=pal["glow"], emit_strength=1.15)
+    mat_slit = make_pbr_procedural_mat("PBRSlitGlow", pal["gold"], (1.0, 0.92, 0.60), 0.0, 0.10, 0.20, 0.0, 4.0, emit_rgb=pal["glow"], emit_strength=2.2)
+    mat_obsidian = make_pbr_procedural_mat("PBRObsidian", (0.008, 0.010, 0.018), (0.018, 0.024, 0.038), 0.18, 0.12, 0.28, 0.08, 8.0, coat=0.65)
+    mat_water = make_water_mat("PBRWater", deep_rgb=(0.006, 0.024, 0.058))
+    beam_strength = 0.62 if atmo_mood == "dramatic_godrays" else (0.50 if atmo_mood == "storm_clearing" else 0.42)
     mat_beam = make_volumetric_beam_mat("GodRayBeam", pal["glow"], strength=beam_strength)
 
     # Camera
@@ -1104,11 +1179,11 @@ def build_and_render_story_scene(
     scene.collection.objects.link(cam)
     scene.camera = cam
 
-    # Default cinematic 3-point lighting (modulated live by proceduralSeed & atmosphereMood)
+    # Default cinematic low-key 3-point lighting (modulated live by proceduralSeed & atmosphereMood)
     key_x = -5.5 if (proc_seed % 2 == 0) else 5.5
     key_rot_z = -34 if (proc_seed % 2 == 0) else 34
     key_light = add_area_light(scene, "KeyLight", (key_x, -5.0, 9.5), (48, 0, key_rot_z), pal["key_energy"], 7.5, 7.5, pal["key_color"])
-    hero_bounce = add_point_light(scene, "HeroGlow", (0.0, 3.0, 2.2), 680.0, radius=1.4, color=pal["glow"])
+    hero_bounce = add_point_light(scene, "HeroGlow", (0.0, 3.0, 2.2), 210.0, radius=1.4, color=pal["glow"])
 
     # Helper: open calibrated foreground marble stage floor (y=-4..+5 completely clear for 2D characters!)
     def add_marble_floor():
@@ -1139,7 +1214,7 @@ def build_and_render_story_scene(
         CAM_END = (0.0, -10.9, 2.26)
 
     # =========================================================================
-    # 1. STORY: SANCTUARY GATE SWINGING OPEN IN 3D (Dua / Jannah / Relief)
+    # 1. STORY: SANCTUARY GATE PARTING WITH NARROW GOLDEN SLIT (Dua / Jannah / Relief)
     # =========================================================================
     if story_id == "story_sanctuary_gate_opening":
         add_marble_floor()
@@ -1147,11 +1222,15 @@ def build_and_render_story_scene(
         build_column_3d(scene, 4.1, 2.6, mat_stone, mat_gold)
         build_column_3d(scene, -4.4, 6.4, mat_stone, mat_gold)
         build_column_3d(scene, 4.4, 6.4, mat_stone, mat_gold)
-        build_pointed_arch_3d(scene, "SanctuaryFrame", (0.0, 8.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
+        # Sculpted dark stone arch surrounding dark doors + narrow vertical golden light slit behind (NO white rectangle!)
+        build_pointed_arch_3d(scene, "SanctuaryFrame", (0.0, 8.2, 0.0), mat_stone, mat_gold, mat_obsidian, width=3.8, height=5.4)
+        bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0.0, 8.42, 2.25), rotation=(math.radians(90), 0, 0))
+        slit = bpy.context.active_object
+        slit.scale = (0.48, 3.85, 1.0)
+        slit.data.materials.append(mat_slit)
 
         imported = import_meshy_glb(scene, meshy_assets.get("carved_mosque_gate"), "Gate", 5.0, (0.0, 7.9, 0.0))
         if not imported:
-            # Real 3D hinged double cedar doors physically swinging open on Z hinges in the rear sanctuary!
             for side in (-1, 1):
                 pivot = bpy.data.objects.new(f"DoorPivot_{side}", None)
                 pivot.location = (side * 1.82, 8.05, 0.0)
@@ -1166,47 +1245,48 @@ def build_and_render_story_scene(
                 ring.data.materials.append(mat_gold)
                 ring.parent = pivot
 
-                pivot.rotation_euler = (0.0, 0.0, 0.0)
+                pivot.rotation_euler = (0.0, 0.0, side * math.radians(8.0))
                 pivot.keyframe_insert("rotation_euler", frame=1)
-                pivot.rotation_euler = (0.0, 0.0, side * math.radians(78.0))
+                pivot.rotation_euler = (0.0, 0.0, side * math.radians(52.0))
                 pivot.keyframe_insert("rotation_euler", frame=frame_count)
 
-        hero_bounce.location = (0.0, 8.4, 2.5)
-        hero_bounce.data.energy = 260.0
+        hero_bounce.location = (0.0, 8.2, 2.2)
+        hero_bounce.data.energy = 140.0
         hero_bounce.data.keyframe_insert("energy", frame=1)
-        hero_bounce.data.energy = 2200.0
+        hero_bounce.data.energy = 420.0
         hero_bounce.data.keyframe_insert("energy", frame=frame_count)
 
-        add_god_ray_cone(scene, "GateBeam", (0.0, 5.2, 2.4), (-74, 0, 0), 0.8, 3.2, 8.5, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=22, y_center=5.5)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=5.5)
         animate_camera_move(cam, (0.0, -10.8, 2.08), (0.0, -9.2, 2.02), TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 2. STORY: CAVE BOULDER ROLLING OPEN (Three Men in the Cave / Surah Al-Kahf)
+    # 2. STORY: SMOOTH DARK BASALT CAVE BOULDER ROLLING OPEN (Surah Al-Kahf)
     # =========================================================================
     elif story_id == "story_cave_boulder_opening":
         add_foreground_stage_floor(scene, mat_rock, None, with_tile_inlays=False)
-        # Rear limestone cave tunnel opening framing the far sanctuary light (foreground terrace completely clear!)
-        bpy.ops.mesh.primitive_torus_add(major_radius=3.9, minor_radius=1.55, location=(0.0, 8.2, 2.5), rotation=(math.radians(90), 0, 0))
+        # Smooth high-segment basalt archway (ZERO jagged low-poly PS1 facets!)
+        bpy.ops.mesh.primitive_torus_add(major_segments=64, minor_segments=28, major_radius=3.9, minor_radius=1.55, location=(0.0, 8.2, 2.5), rotation=(math.radians(90), 0, 0))
         cave_ring = bpy.context.active_object
         disp = cave_ring.modifiers.new("CaveRock", "DISPLACE")
         tex = bpy.data.textures.new("CaveTex", type="CLOUDS")
-        tex.noise_scale = 0.85
+        tex.noise_scale = 1.6
         disp.texture = tex
-        disp.strength = 0.72
+        disp.strength = 0.28
+        bpy.ops.object.shade_smooth()
         cave_ring.data.materials.append(mat_rock)
 
-        # Sunlit glowing exterior portal behind boulder
-        bpy.ops.mesh.primitive_circle_add(vertices=32, radius=4.2, fill_type="NGON", location=(0.0, 10.2, 2.6), rotation=(math.radians(90), 0, 0))
+        # Deep night exterior + subtle golden dawn crescent glow behind boulder
+        bpy.ops.mesh.primitive_circle_add(vertices=48, radius=1.4, fill_type="NGON", location=(-0.5, 9.8, 2.4), rotation=(math.radians(90), 0, 0))
         bpy.context.active_object.data.materials.append(mat_glow)
 
         boulder = import_meshy_glb(scene, meshy_assets.get("cave_boulder_arch"), "CaveBoulder", 3.9, (0.0, 7.6, 0.0))
         if not boulder:
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=2.15, location=(0.0, 7.7, 2.05))
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=2.15, location=(0.0, 7.7, 2.05))
             boulder = bpy.context.active_object
             bd = boulder.modifiers.new("BoulderDisp", "DISPLACE")
             bd.texture = tex
-            bd.strength = 0.55
+            bd.strength = 0.22
+            bpy.ops.object.shade_smooth()
             boulder.data.materials.append(mat_rock)
 
         boulder.keyframe_insert("location", frame=1)
@@ -1217,71 +1297,63 @@ def build_and_render_story_scene(
         boulder.keyframe_insert("rotation_euler", frame=frame_count)
 
         hero_bounce.location = (0.0, 9.0, 2.6)
-        hero_bounce.data.energy = 180.0
+        hero_bounce.data.energy = 120.0
         hero_bounce.data.keyframe_insert("energy", frame=1)
-        hero_bounce.data.energy = 2400.0
+        hero_bounce.data.energy = 380.0
         hero_bounce.data.keyframe_insert("energy", frame=frame_count)
 
-        add_god_ray_cone(scene, "CaveRay", (-0.4, 5.2, 2.4), (-76, 0, -10), 0.6, 3.2, 9.0, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=24, y_center=5.5)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=5.5)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 3. STORY: PARTING 3D OCEAN WAVES & STORM TO SUNLIGHT (Prophet Musa / Hardship->Relief)
+    # 3. STORY: SMOOTH MIDNIGHT OCEAN WALLS PARTING (Prophet Musa / Relief)
     # =========================================================================
     elif story_id == "story_parting_sea_storm":
-        # Wide open dry seabed pathway down the foreground & center corridor
-        bpy.ops.mesh.primitive_plane_add(size=54.0, location=(0.0, 10.0, 0.0))
-        bpy.context.active_object.data.materials.append(mat_sand)
-        bpy.ops.mesh.primitive_plane_add(size=1.0, location=(0.0, 6.0, 0.02))
-        strip = bpy.context.active_object
-        strip.scale = (3.4, 28.0, 1.0)
-        strip.data.materials.append(mat_gold)
+        # Dark reflective wet basalt floor + sleek hairline 24K gold edge rails (NO loud yellow strip!)
+        add_marble_floor()
 
-        wave_tex = bpy.data.textures.new("SeaWaveTex", type="MARBLE")
-        wave_tex.noise_scale = 0.75
-        # Twin monumental 3D water walls parting cleanly along far flanks (never blocking center stage!)
+        wave_tex = bpy.data.textures.new("SeaWaveTex", type="CLOUDS")
+        wave_tex.noise_scale = 2.4
+        # Smooth high-subdivision dark midnight indigo water walls parting cleanly along far flanks!
         for side in (-1, 1):
-            bpy.ops.mesh.primitive_grid_add(x_subdivisions=28, y_subdivisions=28, size=14.0, location=(side * 4.4, 8.8, 2.6))
+            bpy.ops.mesh.primitive_grid_add(x_subdivisions=44, y_subdivisions=44, size=14.0, location=(side * 4.6, 8.8, 2.5))
             wall = bpy.context.active_object
-            wall.rotation_euler = (0.0, side * math.radians(68.0), 0.0)
+            wall.rotation_euler = (0.0, side * math.radians(72.0), 0.0)
             wd = wall.modifiers.new("WaveDisp", "DISPLACE")
             wd.texture = wave_tex
-            wd.strength = 0.72
+            wd.strength = 0.28
             bpy.ops.object.shade_smooth()
             wall.data.materials.append(mat_water)
 
-            wall.location.x = side * 3.1
+            wall.location.x = side * 3.3
             wall.keyframe_insert("location", frame=1)
-            wall.location.x = side * 4.85
+            wall.location.x = side * 4.95
             wall.keyframe_insert("location", frame=frame_count)
 
         add_god_ray_cone(scene, "SeaBeam", (0.0, 8.5, 5.8), (-18, 0, 0), 1.0, 4.0, 11.0, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=6.0)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=6.0)
         animate_camera_move(cam, (0.0, -10.8, 2.08), (0.0, -8.8, 2.04), TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 4. STORY: ANCIENT TIMBER ARK ON ROLLING WAVES (Surah Nuh / Tawakkul)
+    # 4. STORY: ANCIENT TIMBER ARK ON ROLLING MIDNIGHT OCEAN (Surah Nuh)
     # =========================================================================
     elif story_id == "story_ark_waves_tawakkul":
-        # Solid foreground carved stone quay/pier (y=-10..+4.6) so characters stand ON solid ground overlooking the sea!
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -2.5, -0.50))
         pier = bpy.context.active_object
         pier.scale = (18.0, 14.2, 1.0)
         pier.data.materials.append(mat_stone)
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 4.55, 0.06))
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 4.55, 0.05))
         coping = bpy.context.active_object
-        coping.scale = (18.0, 0.35, 0.12)
+        coping.scale = (18.0, 0.16, 0.08)
         coping.data.materials.append(mat_gold)
 
-        # Rolling 3D ocean stretches beyond the pier (y=5..36)
-        bpy.ops.mesh.primitive_grid_add(x_subdivisions=36, y_subdivisions=36, size=34.0, location=(0.0, 21.0, -0.18))
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=42, y_subdivisions=42, size=34.0, location=(0.0, 21.0, -0.18))
         sea = bpy.context.active_object
         w_tex = bpy.data.textures.new("ArkSeaTex", type="CLOUDS")
-        w_tex.noise_scale = 1.4
+        w_tex.noise_scale = 2.0
         wd = sea.modifiers.new("Waves", "DISPLACE")
         wd.texture = w_tex
-        wd.strength = 0.65
+        wd.strength = 0.42
         bpy.ops.object.shade_smooth()
         sea.data.materials.append(mat_water)
 
@@ -1323,13 +1395,12 @@ def build_and_render_story_scene(
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 5. STORY: DESERT STONE WELL & OASIS DUNES (Prophet Yusuf / Tawbah / Rizq)
+    # 5. STORY: MOONLIT NIGHT DESERT DUNES & STONE WELL (Prophet Yusuf / Rizq)
     # =========================================================================
     elif story_id == "story_desert_well_oasis":
-        bpy.ops.mesh.primitive_grid_add(x_subdivisions=36, y_subdivisions=36, size=44.0, location=(0.0, 8.0, 0.0))
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=40, y_subdivisions=40, size=44.0, location=(0.0, 8.0, 0.0))
         dunes = bpy.context.active_object
         for v in dunes.data.vertices:
-            # Keep foreground walkway (y < 5.5 and |x| < 3.5) completely flat & walkable!
             in_stage = max(0.0, min(1.0, (abs(v.co.x) - 2.6) / 2.4))
             far_bg = max(0.0, min(1.0, (v.co.y - 5.2) / 3.0))
             dune_mask = max(in_stage, far_bg)
@@ -1337,26 +1408,24 @@ def build_and_render_story_scene(
         bpy.ops.object.shade_smooth()
         dunes.data.materials.append(mat_sand)
 
-        # Stone stepping slabs across foreground stage
         for st_i in range(5):
             bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -1.5 + st_i * 1.4, 0.02))
             sl = bpy.context.active_object
             sl.scale = (2.1, 0.65, 0.04)
             sl.data.materials.append(mat_stone)
 
-        # Distant desert well framed cleanly to rear-right (y=7.8, x=2.2) — NEVER obstructing center stage!
         well = import_meshy_glb(scene, meshy_assets.get("desert_stone_well"), "DesertWell", 2.4, (2.2, 7.8, 0.0))
         if not well:
-            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1.22, depth=1.18, location=(2.2, 7.8, 0.59))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=1.22, depth=1.18, location=(2.2, 7.8, 0.59))
             bpy.context.active_object.data.materials.append(mat_stone)
             bpy.ops.mesh.primitive_torus_add(major_radius=1.18, minor_radius=0.14, location=(2.2, 7.8, 1.18))
             bpy.context.active_object.data.materials.append(mat_stone)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.95, depth=0.12, location=(2.2, 7.8, 0.98))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.95, depth=0.12, location=(2.2, 7.8, 0.98))
             bpy.context.active_object.data.materials.append(mat_water)
             for sx in (1.15, 3.25):
-                bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.08, depth=2.1, location=(sx, 7.8, 1.88))
+                bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.08, depth=2.1, location=(sx, 7.8, 1.88))
                 bpy.context.active_object.data.materials.append(mat_wood)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.07, depth=2.3, location=(2.2, 7.8, 2.75), rotation=(0, math.radians(90), 0))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.07, depth=2.3, location=(2.2, 7.8, 2.75), rotation=(0, math.radians(90), 0))
             bpy.context.active_object.data.materials.append(mat_wood)
 
         import_meshy_glb(scene, meshy_assets.get("oasis_palm_cluster"), "OasisPalm", 5.8, (-3.6, 8.8, 0.0))
@@ -1365,38 +1434,42 @@ def build_and_render_story_scene(
         key_light.keyframe_insert("location", frame=1)
         key_light.location = (-3.8, -2.5, 9.8)
         key_light.keyframe_insert("location", frame=frame_count)
-        add_god_ray_cone(scene, "SunShaft", (2.4, 8.2, 5.4), (-24, -18, 0), 0.7, 3.4, 10.5, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=20, y_center=5.5)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=5.5)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 6. STORY: GOLDEN MIZAN BALANCE SCALE TIPPING IN 3D (Day of Judgment / Deeds)
+    # 6. STORY: MINIMALIST OBSIDIAN SANCTUM + 24K GOLD MIZAN BALANCE SCALE
+    #    (ZERO white arch, ZERO side clutter — pure spotlight on monumental 24K Gold Mizan!)
     # =========================================================================
     elif story_id == "story_mizan_scales_judgment":
         add_marble_floor()
-        build_column_3d(scene, -4.1, 2.8, mat_stone, mat_gold)
-        build_column_3d(scene, 4.1, 2.8, mat_stone, mat_gold)
-        build_pointed_arch_3d(scene, "MizanArch", (0.0, 9.2, 0.0), mat_stone, mat_gold, mat_glow, width=4.0, height=5.8)
-
-        # Monumental Mizan scale elevated on rear dais (y=7.6) so foreground floor is 100% unobstructed!
-        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.45, depth=0.36, location=(0.0, 7.6, 0.18))
+        # Stepped dark obsidian circular dais under starry midnight sky
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=2.15, depth=0.22, location=(0.0, 7.6, 0.11))
+        bpy.context.active_object.data.materials.append(mat_obsidian)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=1.55, depth=0.28, location=(0.0, 7.6, 0.34))
         bpy.context.active_object.data.materials.append(mat_stone)
-        imported = import_meshy_glb(scene, meshy_assets.get("mizan_balance_scale"), "MizanScale", 3.2, (0.0, 7.6, 0.36))
+        bpy.ops.mesh.primitive_torus_add(major_segments=48, major_radius=1.56, minor_radius=0.03, location=(0.0, 7.6, 0.48))
+        bpy.context.active_object.data.materials.append(mat_gold)
+
+        # Focused museum spotlight grazing ONLY the golden balance scale
+        add_area_light(scene, "MizanSpot", (0.0, 6.2, 6.4), (15, 0, 0), 420.0, 2.2, 2.2, pal["glow"])
+
+        imported = import_meshy_glb(scene, meshy_assets.get("mizan_balance_scale"), "MizanScale", 3.2, (0.0, 7.6, 0.48))
         if imported:
             imported.rotation_euler.z = math.radians(-14.0)
             imported.keyframe_insert("rotation_euler", frame=1)
             imported.rotation_euler.z = math.radians(14.0)
             imported.keyframe_insert("rotation_euler", frame=frame_count)
         else:
-            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.72, depth=0.22, location=(0.0, 7.6, 0.46))
-            bpy.context.active_object.data.materials.append(mat_stone)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.10, depth=3.1, location=(0.0, 7.6, 2.0))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.72, depth=0.22, location=(0.0, 7.6, 0.58))
+            bpy.context.active_object.data.materials.append(mat_obsidian)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.10, depth=3.1, location=(0.0, 7.6, 2.12))
             bpy.context.active_object.data.materials.append(mat_gold)
 
             beam_pivot = bpy.data.objects.new("BeamPivot", None)
-            beam_pivot.location = (0.0, 7.6, 3.45)
+            beam_pivot.location = (0.0, 7.6, 3.56)
             scene.collection.objects.link(beam_pivot)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.06, depth=3.4, location=(0.0, 0.0, 0.0), rotation=(0, math.radians(90), 0))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.06, depth=3.4, location=(0.0, 0.0, 0.0), rotation=(0, math.radians(90), 0))
             beam = bpy.context.active_object
             beam.data.materials.append(mat_gold)
             beam.parent = beam_pivot
@@ -1406,12 +1479,12 @@ def build_and_render_story_scene(
                 ch = bpy.context.active_object
                 ch.data.materials.append(mat_gold)
                 ch.parent = beam_pivot
-                bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.56, depth=0.11, location=(side * 1.6, 0.0, -1.32))
+                bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.56, depth=0.11, location=(side * 1.6, 0.0, -1.32))
                 pan = bpy.context.active_object
-                pan.data.materials.append(mat_gold if side == 1 else mat_stone)
+                pan.data.materials.append(mat_gold if side == 1 else mat_obsidian)
                 pan.parent = beam_pivot
                 if side == 1:
-                    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.28, location=(side * 1.6, 0.0, -1.06))
+                    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=0.26, location=(side * 1.6, 0.0, -1.06))
                     orb = bpy.context.active_object
                     orb.data.materials.append(mat_glow)
                     orb.parent = beam_pivot
@@ -1425,25 +1498,29 @@ def build_and_render_story_scene(
             beam_pivot.rotation_euler = (0.0, math.radians(17.0), 0.0)
             beam_pivot.keyframe_insert("rotation_euler", frame=frame_count)
 
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=24, y_center=6.0)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=6.0)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 7. STORY: SCHOLAR HALL WITH REAR ALCOVE QURAN REHAL (Ayahs & Revelation)
-    #    ZERO foreground center obstruction — rehal sits gracefully in rear-left
-    #    sanctuary alcove (x=-2.1, y=7.6) while foreground courtyard is 100% OPEN!
+    # 7. STORY: INTIMATE DARK WALNUT SCHOLAR CHAMBER & QURAN REHAL
+    #    (NO glowing white arch — subtle fluted dark wall + warm spotlight on Quran!)
     # =========================================================================
     elif story_id == "story_quran_revelation_light":
         add_marble_floor()
-        build_pointed_arch_3d(scene, "QuranArch", (0.0, 9.0, 0.0), mat_stone, mat_gold, mat_glow, width=4.0, height=5.6)
-        build_column_3d(scene, -4.0, 2.8, mat_stone, mat_gold)
-        build_column_3d(scene, 4.0, 2.8, mat_stone, mat_gold)
-        build_column_3d(scene, -4.2, 6.8, mat_stone, mat_gold)
-        build_column_3d(scene, 4.2, 6.8, mat_stone, mat_gold)
+        # Intimate fluted obsidian-stone screen behind the rehal (depth + elegance, zero bright glare)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 9.8, 3.0))
+        wall = bpy.context.active_object
+        wall.scale = (9.5, 0.35, 6.0)
+        wall.data.materials.append(mat_obsidian)
+        for rx in (-3.2, -1.6, 0.0, 1.6, 3.2):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(rx, 9.55, 3.0))
+            rib = bpy.context.active_object
+            rib.scale = (0.14, 0.16, 5.8)
+            rib.data.materials.append(mat_stone)
 
-        # Rear-left elevated scholar podium (x=-2.15, y=7.6) — cleanly BEHIND & BESIDE the open actor stage!
-        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.15, depth=0.32, location=(-2.15, 7.6, 0.16))
-        bpy.context.active_object.data.materials.append(mat_stone)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=1.15, depth=0.32, location=(-2.15, 7.6, 0.16))
+        bpy.context.active_object.data.materials.append(mat_obsidian)
+        add_area_light(scene, "QuranSpot", (-2.15, 6.4, 5.2), (18, 0, 0), 340.0, 1.8, 1.8, pal["glow"])
 
         rehal = import_meshy_glb(scene, meshy_assets.get("ornate_quran_rehal"), "QuranRehal", 1.65, (-2.15, 7.6, 0.32), rot_z_deg=20.0)
         if not rehal:
@@ -1470,40 +1547,40 @@ def build_and_render_story_scene(
             leaf_pivot.rotation_euler = (0.0, math.radians(-160), math.radians(20))
             leaf_pivot.keyframe_insert("rotation_euler", frame=frame_count)
 
-        add_god_ray_cone(scene, "QuranRays", (-2.15, 7.6, 4.0), (0, 0, 0), 0.55, 2.8, 5.8, mat_beam)
         import_meshy_glb(scene, meshy_assets.get("scholar_books"), "ScholarBooks", 0.65, (2.35, 7.6, 0.0), rot_z_deg=-22.0)
         import_meshy_glb(scene, meshy_assets.get("sanctuary_brass"), "SanctuaryBrass", 0.90, (2.75, 6.8, 0.0), rot_z_deg=-15.0)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=6.0)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=6.0)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 8. STORY: GROWING ANCIENT OLIVE TREE (Sadaqah Jariyah / Barakah)
+    # 8. STORY: MOONLIT NIGHT GARDEN & GROWING OLIVE TREE (Barakah)
+    #    (NO white arch — serene moonlit courtyard sky behind silhouetted olive tree!)
     # =========================================================================
     elif story_id == "story_growing_olive_barakah":
-        # Open stone garden terrace in foreground + lush garden courtyard behind!
         bpy.ops.mesh.primitive_plane_add(size=54.0, location=(0.0, 10.0, 0.0))
         bpy.context.active_object.data.materials.append(mat_garden)
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.5, 0.02))
         terrace = bpy.context.active_object
         terrace.scale = (9.5, 10.0, 0.04)
-        terrace.data.materials.append(mat_stone)
+        terrace.data.materials.append(mat_obsidian)
 
         import_meshy_glb(scene, meshy_assets.get("sadaqah_chest"), "SadaqahChest", 0.95, (2.8, 7.2, 0.0), rot_z_deg=-28.0)
-        build_pointed_arch_3d(scene, "GardenArch", (0.0, 10.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
 
-        # Ancient olive tree grows heroically in rear courtyard (y=7.8, x=-1.9) framing the sky cleanly!
+        # Ancient olive tree grows heroically in rear courtyard (y=7.8, x=-1.9) under starry midnight sky!
         tree = import_meshy_glb(scene, meshy_assets.get("ancient_olive_tree"), "OliveTree", 4.8, (-1.9, 7.8, 0.0))
         if not tree:
             tree = bpy.data.objects.new("ProceduralOliveTree", None)
             tree.location = (-1.9, 7.8, 0.0)
             scene.collection.objects.link(tree)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=0.30, depth=2.9, location=(0.0, 0.0, 1.45))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.30, depth=2.9, location=(0.0, 0.0, 1.45))
             tr = bpy.context.active_object
+            bpy.ops.object.shade_smooth()
             tr.data.materials.append(mat_wood)
             tr.parent = tree
             for (cx, cy, cz, rad) in [(0, 0, 3.4, 1.55), (-1.1, 0.2, 2.9, 1.05), (1.1, -0.2, 3.0, 1.10), (0, -0.5, 3.9, 1.05)]:
-                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=rad, location=(cx, cy, cz))
+                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=rad, location=(cx, cy, cz))
                 lf = bpy.context.active_object
+                bpy.ops.object.shade_smooth()
                 lf.data.materials.append(mat_foliage)
                 lf.parent = tree
 
@@ -1518,32 +1595,39 @@ def build_and_render_story_scene(
         tree.keyframe_insert("rotation_euler", frame=frame_count)
 
         add_god_ray_cone(scene, "BarakahRays", (-1.5, 7.6, 5.8), (10, -14, 0), 0.8, 3.6, 9.5, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=6.0)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=16, y_center=6.0)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 9. STORY: BREAKING HEAVY IRON CHAINS / GOLDEN SHIELD (Tawbah & Freedom)
+    # 9. STORY: OBSIDIAN BASALT CHAMBER — SNAPPING IRON CHAINS (Tawbah & Freedom)
+    #    (NO white arch — dark minimalist basalt walls + crisp golden spark core!)
     # =========================================================================
     elif story_id == "story_breaking_chains_freedom":
         add_marble_floor()
-        build_column_3d(scene, -4.1, 2.6, mat_stone, mat_gold)
-        build_column_3d(scene, 4.1, 2.6, mat_stone, mat_gold)
-        build_pointed_arch_3d(scene, "FreedomArch", (0.0, 9.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
+        # Minimalist framing basalt monolith pillars (dark obsidian, zero distracting arches)
+        for mx in (-3.6, 3.6):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(mx, 6.2, 3.2))
+            mon = bpy.context.active_object
+            mon.scale = (0.75, 1.15, 6.4)
+            mon.data.materials.append(mat_obsidian)
 
         import_meshy_glb(scene, meshy_assets.get("islamic_fortress_shield"), "Shield", 2.0, (0.0, 8.2, 1.6))
-        # Animated 3D forged chain links snapping high in rear sanctuary archway (y=7.2, z=2.8 — well above actor stage!)
+        # Animated 3D forged chain links snapping high in rear sanctuary chamber (y=7.2, z=2.8)
         for side in (-1, 1):
             chain_grp = bpy.data.objects.new(f"ChainHalf_{side}", None)
             chain_grp.location = (side * 0.42, 7.2, 2.8)
             scene.collection.objects.link(chain_grp)
             for idx in range(3):
                 bpy.ops.mesh.primitive_torus_add(
+                    major_segments=32,
+                    minor_segments=14,
                     major_radius=0.40,
                     minor_radius=0.095,
                     location=(side * idx * 0.58, 0.0, 0.0),
                     rotation=(math.radians(90 if idx % 2 == 0 else 0), 0, 0),
                 )
                 lk = bpy.context.active_object
+                bpy.ops.object.shade_smooth()
                 lk.data.materials.append(mat_iron)
                 lk.parent = chain_grp
 
@@ -1556,38 +1640,41 @@ def build_and_render_story_scene(
             chain_grp.keyframe_insert("location", frame=frame_count)
             chain_grp.keyframe_insert("rotation_euler", frame=frame_count)
 
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.40, location=(0.0, 7.2, 2.8))
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=0.36, location=(0.0, 7.2, 2.8))
         burst = bpy.context.active_object
-        burst.data.materials.append(mat_glow)
+        burst.data.materials.append(mat_slit)
         burst.scale = (0.05, 0.05, 0.05)
         burst.keyframe_insert("scale", frame=1)
-        burst.scale = (1.7, 1.7, 1.7)
+        burst.scale = (1.5, 1.5, 1.5)
         burst.keyframe_insert("scale", frame=max(3, int(frame_count * 0.65)))
-        burst.scale = (0.90, 0.90, 0.90)
+        burst.scale = (0.80, 0.80, 0.80)
         burst.keyframe_insert("scale", frame=frame_count)
 
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=28, y_center=6.0)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=16, y_center=6.0)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 10. STORY: ANTIQUE BRASS HOURGLASS (Surah Al-Asr / Short Life)
+    # 10. STORY: OBSIDIAN FLOOR WITH GOLD TIME RINGS & HOURGLASS (Surah Al-Asr)
+    #     (NO white arch — pure sculptural 24K brass hourglass & floor rings!)
     # =========================================================================
     elif story_id == "story_hourglass_asr_time":
         add_marble_floor()
-        build_column_3d(scene, -4.1, 2.8, mat_stone, mat_gold)
-        build_column_3d(scene, 4.1, 2.8, mat_stone, mat_gold)
-        build_pointed_arch_3d(scene, "TimeArch", (0.0, 9.0, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
+        # Recessed concentric 24K gold time rings on dark obsidian floor
+        for rad in (1.8, 2.9, 4.1):
+            bpy.ops.mesh.primitive_torus_add(major_segments=64, major_radius=rad, minor_radius=0.022, location=(0.0, 7.6, 0.01))
+            bpy.context.active_object.data.materials.append(mat_gold)
 
-        # Ornate hourglass on rear-left alcove plinth (x=-2.1, y=7.6) so foreground stage is 100% open!
-        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.1, depth=0.32, location=(-2.1, 7.6, 0.16))
-        bpy.context.active_object.data.materials.append(mat_stone)
-        hg = import_meshy_glb(scene, meshy_assets.get("antique_hourglass"), "Hourglass", 2.6, (-2.1, 7.6, 0.32))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=1.1, depth=0.32, location=(-2.05, 7.6, 0.16))
+        bpy.context.active_object.data.materials.append(mat_obsidian)
+        add_area_light(scene, "HourglassRim", (-3.8, 6.2, 4.8), (28, 0, -28), 320.0, 2.0, 2.0, pal["glow"])
+
+        hg = import_meshy_glb(scene, meshy_assets.get("antique_hourglass"), "Hourglass", 2.6, (-2.05, 7.6, 0.32))
         if not hg:
             hg = bpy.data.objects.new("ProceduralHourglass", None)
-            hg.location = (-2.1, 7.6, 0.32)
+            hg.location = (-2.05, 7.6, 0.32)
             scene.collection.objects.link(hg)
             for zc in (0.10, 2.55):
-                bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.88, depth=0.18, location=(0.0, 0.0, zc))
+                bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.88, depth=0.18, location=(0.0, 0.0, zc))
                 cap = bpy.context.active_object
                 cap.data.materials.append(mat_gold)
                 cap.parent = hg
@@ -1597,7 +1684,7 @@ def build_and_render_story_scene(
                 rod = bpy.context.active_object
                 rod.data.materials.append(mat_gold)
                 rod.parent = hg
-            bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=0.60, radius2=0.04, depth=0.88, location=(0.0, 0.0, 1.78), rotation=(math.radians(180), 0, 0))
+            bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=0.60, radius2=0.04, depth=0.88, location=(0.0, 0.0, 1.78), rotation=(math.radians(180), 0, 0))
             top_sand = bpy.context.active_object
             top_sand.data.materials.append(mat_glow)
             top_sand.parent = hg
@@ -1606,7 +1693,7 @@ def build_and_render_story_scene(
             top_sand.scale = (0.28, 0.28, 0.28)
             top_sand.keyframe_insert("scale", frame=frame_count)
 
-            bpy.ops.mesh.primitive_cone_add(vertices=20, radius1=0.62, radius2=0.04, depth=0.88, location=(0.0, 0.0, 0.58))
+            bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=0.62, radius2=0.04, depth=0.88, location=(0.0, 0.0, 0.58))
             bot_sand = bpy.context.active_object
             bot_sand.data.materials.append(mat_glow)
             bot_sand.parent = hg
@@ -1620,32 +1707,34 @@ def build_and_render_story_scene(
         hg.rotation_euler.z = math.radians(18.0)
         hg.keyframe_insert("rotation_euler", frame=frame_count)
 
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=22, y_center=6.0)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=6.0)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 11. STORY: ANDALUSIAN MARBLE COURTYARD FOUNTAIN (Wudu / Sakina / Jannah Rivers)
+    # 11. STORY: TRANQUIL MIDNIGHT REFLECTING POOL COURTYARD (Wudu / Sakina)
+    #     (NO white arch — serene dark pool + gold-edged basin + expanding ripples!)
     # =========================================================================
     elif story_id == "story_wudu_courtyard_water":
         add_marble_floor()
-        build_pointed_arch_3d(scene, "FountainArch", (0.0, 9.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
-        build_column_3d(scene, -4.0, 2.8, mat_stone, mat_gold)
-        build_column_3d(scene, 4.0, 2.8, mat_stone, mat_gold)
+        # Low dark reflecting pool mirror basin in rear courtyard under starry sky
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=2.65, depth=0.14, location=(2.0, 7.6, 0.07))
+        bpy.context.active_object.data.materials.append(mat_obsidian)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=2.45, depth=0.06, location=(2.0, 7.6, 0.14))
+        bpy.context.active_object.data.materials.append(mat_water)
 
-        # Andalusian marble fountain positioned in rear-right courtyard (x=2.0, y=7.6) so foreground floor is clear!
-        fountain = import_meshy_glb(scene, meshy_assets.get("carved_marble_fountain"), "MarbleFountain", 2.1, (2.0, 7.6, 0.0))
+        fountain = import_meshy_glb(scene, meshy_assets.get("carved_marble_fountain"), "MarbleFountain", 2.1, (2.0, 7.6, 0.14))
         if not fountain:
-            bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.55, depth=0.68, location=(2.0, 7.6, 0.34))
-            bpy.context.active_object.data.materials.append(mat_stone)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=1.32, depth=0.10, location=(2.0, 7.6, 0.64))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=1.35, depth=0.48, location=(2.0, 7.6, 0.34))
+            bpy.context.active_object.data.materials.append(mat_obsidian)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=1.18, depth=0.10, location=(2.0, 7.6, 0.56))
             bpy.context.active_object.data.materials.append(mat_water)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.22, depth=1.30, location=(2.0, 7.6, 1.18))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.20, depth=1.20, location=(2.0, 7.6, 1.08))
             bpy.context.active_object.data.materials.append(mat_stone)
-            bpy.ops.mesh.primitive_torus_add(major_radius=0.62, minor_radius=0.09, location=(2.0, 7.6, 1.70))
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.58, minor_radius=0.07, location=(2.0, 7.6, 1.62))
             bpy.context.active_object.data.materials.append(mat_gold)
 
         for r_i in range(3):
-            bpy.ops.mesh.primitive_torus_add(major_radius=0.28, minor_radius=0.018, location=(2.0, 7.6, 0.72))
+            bpy.ops.mesh.primitive_torus_add(major_segments=48, major_radius=0.28, minor_radius=0.016, location=(2.0, 7.6, 0.64))
             rip = bpy.context.active_object
             rip.data.materials.append(mat_glow)
             rip.scale = (0.35 + r_i * 0.25, 0.35 + r_i * 0.25, 1.0)
@@ -1653,16 +1742,16 @@ def build_and_render_story_scene(
             rip.scale = (2.8 + r_i * 0.4, 2.8 + r_i * 0.4, 1.0)
             rip.keyframe_insert("scale", frame=frame_count)
 
-        add_god_ray_cone(scene, "FountainBeam", (2.0, 7.6, 4.8), (0, 0, 0), 0.6, 2.8, 7.8, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=24, y_center=6.0)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=6.0)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
-    # 12. DEFAULT STORY: MOSQUE COLONNADE DAWN WITH SWAYING 3D LANTERNS
+    # 12. DEFAULT STORY: OPEN STARRY MIDNIGHT COLONNADE & SWAYING BRASS LANTERN
+    #     (mat_glow=None -> OPEN starry dark sky inside the arch, zero white wall!)
     # =========================================================================
     else:
         add_marble_floor()
-        build_pointed_arch_3d(scene, "DawnMainArch", (0.0, 8.6, 0.0), mat_stone, mat_gold, mat_glow, width=3.8, height=5.4)
+        build_pointed_arch_3d(scene, "DawnMainArch", (0.0, 8.6, 0.0), mat_stone, mat_gold, None, width=3.8, height=5.4)
         for py in (2.2, 5.8, 9.4):
             build_column_3d(scene, -4.0, py, mat_stone, mat_gold)
             build_column_3d(scene, 4.0, py, mat_stone, mat_gold)
@@ -1672,18 +1761,20 @@ def build_and_render_story_scene(
             lantern = bpy.data.objects.new("SwingingLanternPivot", None)
             lantern.location = (0.0, 6.2, 5.6)
             scene.collection.objects.link(lantern)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.018, depth=2.0, location=(0.0, 0.0, -1.0))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.018, depth=2.0, location=(0.0, 0.0, -1.0))
             rod = bpy.context.active_object
             rod.data.materials.append(mat_gold)
             rod.parent = lantern
-            bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.28, depth=0.62, location=(0.0, 0.0, -2.25))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.26, depth=0.58, location=(0.0, 0.0, -2.25))
             core = bpy.context.active_object
-            core.data.materials.append(mat_glow)
+            core.data.materials.append(mat_slit)
             core.parent = lantern
-            bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.40, radius2=0.06, depth=0.35, location=(0.0, 0.0, -1.80))
+            bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.38, radius2=0.06, depth=0.35, location=(0.0, 0.0, -1.80))
             cap = bpy.context.active_object
             cap.data.materials.append(mat_gold)
             cap.parent = lantern
+            lantern_lt = add_point_light(scene, "LanternGlow", (0.0, 0.0, -2.25), 260.0, radius=0.5, color=pal["glow"])
+            lantern_lt.parent = lantern
 
         lantern.rotation_euler = (0.0, math.radians(-8.0), 0.0)
         lantern.keyframe_insert("rotation_euler", frame=1)
@@ -1692,8 +1783,7 @@ def build_and_render_story_scene(
         lantern.rotation_euler = (0.0, math.radians(-6.0), 0.0)
         lantern.keyframe_insert("rotation_euler", frame=frame_count)
 
-        add_god_ray_cone(scene, "DawnArchRay", (0.0, 5.4, 3.4), (-64, 0, 0), 0.8, 3.4, 8.8, mat_beam)
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=26, y_center=5.5)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=5.5)
         animate_camera_move(cam, (0.0, -10.8, 2.08), (0.0, -9.2, 2.02), TGT_START, TGT_END, frame_count)
 
     # Apply live camera style override AFTER scene build if cameraStyle was explicitly directed per shot
@@ -1746,9 +1836,9 @@ def main():
     scenes = manifest.get("scenes") or [{"index": 0, "storyScene": "story_mosque_dawn"}]
     res_x = int(manifest.get("resX", 540))
     res_y = int(manifest.get("resY", 960))
-    samples = int(manifest.get("samples", 3))
-    frames_per_scene = int(manifest.get("framesPerScene", 3))
-    max_total_sec = float(manifest.get("maxTotalSec", 900.0))
+    samples = int(manifest.get("samples", 6))
+    frames_per_scene = int(manifest.get("framesPerScene", 4))
+    max_total_sec = float(manifest.get("maxTotalSec", 1260.0))
 
     t0 = time.time()
     out_scenes = []

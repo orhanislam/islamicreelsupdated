@@ -874,6 +874,33 @@ async function main() {
     console.log(
       `✔ 14. Razor-Sharp 1080p 60fps Hybrid VFX + 540x960 Cycles + <=280MB iOS TikTok Master verified (FPS=${MOTION_RENDER_FPS}, hybridCrispOverlay=true)!`,
     );
+
+    // 15. Verify Dark-Luxury Minimalist Studio Overhaul:
+    //     (a) Blender 3D story animator uses Is Camera Ray separation, restrained emissive portals, quality-first 6spp*4f
+    //     (b) Larger +19% word-by-word subtitles (uniformAtlasScale=1.48) & clean dark-luxury layout (no subLabel pill, chrome below subtitles)
+    //     (c) Anti-clutter gate (max 2 UI widgets per shot) & quality-first bridge defaults
+    assert(pyScript.includes("Is Camera Ray"), "blender_3d_story_animator.py must separate Camera Ray from HDRI!");
+    assert(!pyScript.includes("emit_strength=6.5"), "Blown-out white emit_strength=6.5 portal must be removed!");
+    assert(pyScript.includes('manifest.get("samples", 6)'), "blender_3d_story_animator.py must default to 6 samples");
+    assert(pyScript.includes('manifest.get("framesPerScene", 4)'), "blender_3d_story_animator.py must default to 4 keyframes");
+
+    const bridgeSrc15 = fs.readFileSync(path.join(process.cwd(), "src", "lib", "blender-3d-bridge.ts"), "utf-8");
+    assert(
+      bridgeSrc15.includes("BLENDER_STORY_SAMPLES || 6") && bridgeSrc15.includes("BLENDER_STORY_SOFT_BUDGET_SEC || 1260"),
+      "blender-3d-bridge.ts must enforce Quality-First 6spp & 1260s budget",
+    );
+
+    const rendererSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "motion-graphics-renderer.ts"), "utf-8");
+    assert(rendererSrc.includes("uniformAtlasScale = 1.48"), "motion-graphics-renderer.ts must use enlarged 1.48 word-by-word subtitle scale");
+    assert(rendererSrc.includes("barY = 1552"), "Retention progress bar must sit cleanly below subtitles at y=1552");
+    assert(!rendererSrc.includes("Sleek Sub-Label Glass Pill cleanly at y=1218"), "Duplicate subLabel pill over 3D floor reflection must be removed");
+
+    const agentsSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "live-animation-agents.ts"), "utf-8");
+    assert(agentsSrc.includes("widgetMatches.length > 2"), "live-animation-agents.ts must enforce Anti-Clutter Gate (max 2 UI widgets per shot)");
+
+    console.log(
+      "✔ 15. Dark-Luxury Minimalist Salafi TikTok Studio verified (Is Camera Ray HDRI split, zero blown portals, 540x960@6spp*4f, 1.48x word subtitles, Anti-Clutter Gate)!",
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

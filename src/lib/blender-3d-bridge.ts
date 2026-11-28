@@ -477,17 +477,17 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     // 3. Map every storyboard beat to its exact 3D animated Cycles story scene (honoring the
     //    pre-assigned `sc.blenderStoryScene` so Agent #1, Agent #2, Blender, and the 3D lighting
     //    compositor are 100% synchronized on every single sentence!)
-    //    VPS-benchmarked crispness/speed winner: 3 Cycles keyframes @ 540x960 (EXACT 1/2 of 1080x1920 -> 2.85x
-    //    more pixels than 320p!), 3spp + OIDN RGB_ALBEDO_NORMAL + Hybrid VFX Shadow+Reflection Catcher
-    //    (`visible_camera=False`) -> ghost-free 45fps optical-flow -> liquid 60fps 1080p compositing!
+    //    Quality-First Dark-Luxury Studio Profile (25-30 min budget OK on 1 vCPU):
+    //    4 Cycles keyframes @ 540x960 (EXACT 1/2 of 1080x1920), 6spp + OIDN RGB_ALBEDO_NORMAL +
+    //    Hybrid VFX Shadow+Reflection Catcher (`visible_camera=False`) -> ghost-free 45fps optical-flow -> 1080p60!
     const embedActorIn3D = (process.env.BLENDER_EMBED_3D_ACTOR || "true").toLowerCase() !== "false";
     const maxUniqueEmptyScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 4));
     const maxEmbeddedActorScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_EMBEDDED_SCENES || 18));
     const resX = Number(process.env.BLENDER_STORY_WIDTH || 540);
     const resY = Number(process.env.BLENDER_STORY_HEIGHT || 960);
-    const samples = Number(process.env.BLENDER_STORY_SAMPLES || 3);
-    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || (embedActorIn3D ? 3 : 4));
-    const maxTotalSec = Number(process.env.BLENDER_STORY_SOFT_BUDGET_SEC || 900);
+    const samples = Number(process.env.BLENDER_STORY_SAMPLES || 6);
+    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || (embedActorIn3D ? 4 : 5));
+    const maxTotalSec = Number(process.env.BLENDER_STORY_SOFT_BUDGET_SEC || 1260);
 
     let prevStory: Blender3DStorySceneId | undefined;
     const usedStoryCounts = new Map<Blender3DStorySceneId, number>();

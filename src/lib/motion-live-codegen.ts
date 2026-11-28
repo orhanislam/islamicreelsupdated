@@ -1284,9 +1284,9 @@ export function createLive2DCanvasApi(
     const tw = Math.min(360, ctx.measureText(clean).width + 38);
     const sx = clampSafeX(x, tw / 2);
     const sy = clampSafeY(y, 20);
-    ctx.fillStyle = "rgba(8, 16, 32, 0.90)";
+    ctx.fillStyle = "rgba(5, 9, 18, 0.90)";
     ctx.strokeStyle = color || pal.accent;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.roundRect(sx - tw / 2, sy - 20, tw, 40, 20);
     ctx.fill();
@@ -1353,11 +1353,11 @@ export function createLive2DCanvasApi(
         const sc = 0.82 + 0.18 * easeOutBack(appear);
         ctx.scale(sc * (1 + dissolve * 0.18), sc * (1 - dissolve * 0.35));
         const g = ctx.createLinearGradient(-blockW / 2, -blockH / 2, blockW / 2, blockH / 2);
-        g.addColorStop(0, "rgba(22, 30, 48, 0.94)");
-        g.addColorStop(1, "rgba(10, 15, 28, 0.96)");
+        g.addColorStop(0, "rgba(8, 13, 24, 0.92)");
+        g.addColorStop(1, "rgba(4, 7, 15, 0.96)");
         ctx.fillStyle = g;
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.roundRect(-blockW / 2, -blockH / 2, blockW, blockH, 8);
         ctx.fill();
@@ -1420,9 +1420,9 @@ export function createLive2DCanvasApi(
     opts?: { y?: number; leftTone?: "warning" | "neutral" | "gold"; rightTone?: "gold" | "emerald"; arrowLabel?: string },
   ) => {
     const pr = clamp01(progress);
-    const cy = clampSafeY(opts?.y ?? 670, 42);
-    const cardW = 285;
-    const cardH = 74;
+    const cy = clampSafeY(opts?.y ?? 670, 40);
+    const cardW = 272;
+    const cardH = 70;
     const leftX = 258;
     const rightX = 782;
 
@@ -1435,17 +1435,17 @@ export function createLive2DCanvasApi(
     const rightColor = opts?.rightTone === "emerald" ? "#34D399" : pal.accent;
 
     ctx.save();
-    // Left Cause Card
+    // Left Cause Card (Dark-Luxury smoked obsidian glass + refined hairline border)
     if (leftEnter > 0.02) {
       ctx.save();
       ctx.translate(leftX, cy);
       ctx.scale(0.84 + 0.16 * leftEnter, 0.84 + 0.16 * leftEnter);
       ctx.globalAlpha = clamp01(pr / 0.2);
-      ctx.fillStyle = "rgba(9, 17, 34, 0.92)";
+      ctx.fillStyle = "rgba(5, 9, 18, 0.90)";
       ctx.strokeStyle = leftColor;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 20);
+      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 18);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = "#FFFFFF";
@@ -1460,21 +1460,21 @@ export function createLive2DCanvasApi(
       const curX = lerp(x1, x2, arrowP);
       ctx.save();
       ctx.strokeStyle = pal.accent;
-      ctx.lineWidth = 10;
-      ctx.globalAlpha = 0.24;
+      ctx.lineWidth = 8;
+      ctx.globalAlpha = 0.20;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(x1, cy);
       ctx.lineTo(curX, cy);
       ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.lineWidth = 4.8;
+      ctx.lineWidth = 4.2;
       ctx.beginPath();
       ctx.moveTo(x1, cy);
       ctx.lineTo(curX, cy);
       ctx.stroke();
       if (arrowP > 0.72) {
-        const hs = 13 * clamp01((arrowP - 0.72) / 0.28);
+        const hs = 12 * clamp01((arrowP - 0.72) / 0.28);
         ctx.fillStyle = pal.accent;
         ctx.beginPath();
         ctx.moveTo(curX + 4, cy);
@@ -1490,24 +1490,24 @@ export function createLive2DCanvasApi(
       ctx.restore();
     }
 
-    // Right Radiant Result Card (crisp outer glow ring — 8x faster than Skia CPU shadowBlur!)
+    // Right Radiant Result Card (Dark-Luxury smoked obsidian glass + hairline metallic border)
     if (rightEnter > 0.02) {
       ctx.save();
       ctx.translate(rightX, cy);
       ctx.scale(0.84 + 0.16 * rightEnter, 0.84 + 0.16 * rightEnter);
       ctx.globalAlpha = clamp01((pr - 0.44) / 0.22);
       ctx.strokeStyle = rightColor;
-      ctx.lineWidth = 10;
-      ctx.globalAlpha *= 0.24;
+      ctx.lineWidth = 8;
+      ctx.globalAlpha *= 0.18;
       ctx.beginPath();
-      ctx.roundRect(-cardW / 2 - 2, -cardH / 2 - 2, cardW + 4, cardH + 4, 22);
+      ctx.roundRect(-cardW / 2 - 2, -cardH / 2 - 2, cardW + 4, cardH + 4, 20);
       ctx.stroke();
       ctx.globalAlpha = clamp01((pr - 0.44) / 0.22);
-      ctx.fillStyle = "rgba(10, 24, 34, 0.95)";
+      ctx.fillStyle = "rgba(5, 9, 18, 0.92)";
       ctx.strokeStyle = rightColor;
-      ctx.lineWidth = 3.6;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 20);
+      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 18);
       ctx.fill();
       ctx.stroke();
       drawMiniHalalIcon("check", -cardW / 2 + 28, 0, 14, rightColor);
@@ -1528,11 +1528,11 @@ export function createLive2DCanvasApi(
     opts?: { y?: number; leftBad?: boolean; rightGood?: boolean },
   ) => {
     const pr = clamp01(progress);
-    const cy = clampSafeY(opts?.y ?? 672, 48);
+    const cy = clampSafeY(opts?.y ?? 672, 46);
     const leftBad = opts?.leftBad !== false;
     const rightGood = opts?.rightGood !== false;
-    const cardW = 310;
-    const cardH = 84;
+    const cardW = 300;
+    const cardH = 78;
     const leftX = 278;
     const rightX = 762;
     const lEnter = easeOutBack(clamp01(pr / 0.34));
@@ -1546,20 +1546,19 @@ export function createLive2DCanvasApi(
       ctx.translate(leftX, cy + dimLeft * 8);
       ctx.scale((0.86 + 0.14 * lEnter) * (1 - dimLeft * 0.07), (0.86 + 0.14 * lEnter) * (1 - dimLeft * 0.07));
       ctx.globalAlpha = clamp01(pr / 0.2) * (1 - dimLeft * 0.38);
-      ctx.fillStyle = "rgba(24, 12, 20, 0.90)";
+      ctx.fillStyle = "rgba(18, 8, 14, 0.90)";
       ctx.strokeStyle = leftBad ? "#FB7185" : pal.strokeDim;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 22);
+      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 20);
       ctx.fill();
       ctx.stroke();
-      if (leftBad) drawMiniHalalIcon("cross", -cardW / 2 + 32, 0, 16, "#FB7185");
+      if (leftBad) drawMiniHalalIcon("cross", -cardW / 2 + 32, 0, 15, "#FB7185");
       ctx.fillStyle = leftBad ? "#FECDD3" : "#FFFFFF";
-      drawFittedExplainerText(String(leftLabel || "").toUpperCase().slice(0, 22), leftBad ? 16 : 0, 1, cardW - 64, 26, 16);
+      drawFittedExplainerText(String(leftLabel || "").toUpperCase().slice(0, 22), leftBad ? 16 : 0, 1, cardW - 64, 25, 16);
       if (leftBad && dimLeft > 0.15) {
-        // Animated red strike-through line showing rejection
         ctx.strokeStyle = "#FB7185";
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3.2;
         ctx.globalAlpha = dimLeft * 0.92;
         ctx.beginPath();
         ctx.moveTo(-cardW / 2 + 22, 0);
@@ -1570,13 +1569,13 @@ export function createLive2DCanvasApi(
     }
 
     // Center "VS" subtle divider
-    ctx.globalAlpha = clamp01(pr / 0.35) * 0.7;
+    ctx.globalAlpha = clamp01(pr / 0.35) * 0.55;
     ctx.strokeStyle = pal.strokeDim;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.6;
     ctx.setLineDash([5, 5]);
     ctx.beginPath();
-    ctx.moveTo(CX, cy - 36);
-    ctx.lineTo(CX, cy + 36);
+    ctx.moveTo(CX, cy - 32);
+    ctx.lineTo(CX, cy + 32);
     ctx.stroke();
     ctx.setLineDash([]);
 
@@ -1589,29 +1588,29 @@ export function createLive2DCanvasApi(
       ctx.scale(0.86 + 0.14 * rEnter + lift * 0.005, 0.86 + 0.14 * rEnter + lift * 0.005);
       const a = clamp01((pr - 0.25) / 0.22);
       ctx.strokeStyle = accentC;
-      ctx.lineWidth = 10;
-      ctx.globalAlpha = a * 0.24;
+      ctx.lineWidth = 8;
+      ctx.globalAlpha = a * 0.18;
       ctx.beginPath();
-      ctx.roundRect(-cardW / 2 - 2, -cardH / 2 - 2, cardW + 4, cardH + 4, 24);
+      ctx.roundRect(-cardW / 2 - 2, -cardH / 2 - 2, cardW + 4, cardH + 4, 22);
       ctx.stroke();
       ctx.globalAlpha = a;
-      ctx.fillStyle = "rgba(8, 26, 32, 0.95)";
+      ctx.fillStyle = "rgba(5, 9, 18, 0.92)";
       ctx.strokeStyle = accentC;
-      ctx.lineWidth = 3.8;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 22);
+      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 20);
       ctx.fill();
       ctx.stroke();
-      if (rightGood) drawMiniHalalIcon("check", -cardW / 2 + 32, 0, 16, "#34D399");
+      if (rightGood) drawMiniHalalIcon("check", -cardW / 2 + 32, 0, 15, "#34D399");
       ctx.fillStyle = "#FFFFFF";
-      drawFittedExplainerText(String(rightLabel || "").toUpperCase().slice(0, 22), rightGood ? 16 : 0, 1, cardW - 64, 27, 16);
+      drawFittedExplainerText(String(rightLabel || "").toUpperCase().slice(0, 22), rightGood ? 16 : 0, 1, cardW - 64, 26, 16);
       ctx.restore();
     }
     ctx.restore();
   };
 
   /**
-   * 4. VISUAL EXPLAINER: Sleek Animated Cinema Meter / Progress Bar
+   * 4. VISUAL EXPLAINER: Sleek Animated Cinema Meter / Progress Bar (capped cleanly at 540px!)
    */
   const drawVisualMeter = (
     x: number,
@@ -1621,21 +1620,21 @@ export function createLive2DCanvasApi(
     labelBg: string,
     opts?: { fillColor?: string; displayValue?: string; alpha?: number },
   ) => {
-    const w = Math.max(200, Math.min(680, width || 460));
+    const w = Math.max(200, Math.min(540, width || 460));
     const sx = clampSafeX(x, w / 2);
-    const sy = clampSafeY(y, 38);
+    const sy = clampSafeY(y, 36);
     const val = clamp01(value01);
     const fc = opts?.fillColor || pal.accent;
     const disp = opts?.displayValue || `${Math.round(val * 100)}%`;
 
     ctx.save();
-    ctx.globalAlpha = clamp01(opts?.alpha ?? 0.95);
-    // Frosted container pill
-    ctx.fillStyle = "rgba(8, 16, 30, 0.88)";
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.20)";
-    ctx.lineWidth = 2;
+    ctx.globalAlpha = clamp01(opts?.alpha ?? 0.94);
+    // Dark-luxury frosted obsidian pill with subtle hairline rim
+    ctx.fillStyle = "rgba(5, 9, 18, 0.90)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.roundRect(sx - w / 2, sy - 34, w, 68, 18);
+    ctx.roundRect(sx - w / 2, sy - 32, w, 64, 16);
     ctx.fill();
     ctx.stroke();
 
@@ -1709,11 +1708,11 @@ export function createLive2DCanvasApi(
     ctx.translate(sx, sy);
     ctx.scale(0.82 + 0.18 * pop, 0.82 + 0.18 * pop);
     ctx.globalAlpha = clamp01(pr / 0.22);
-    ctx.fillStyle = "rgba(8, 16, 32, 0.94)";
+    ctx.fillStyle = "rgba(5, 9, 18, 0.92)";
     ctx.strokeStyle = accentC;
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 18);
+    ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 16);
     ctx.fill();
     ctx.stroke();
 
@@ -1832,16 +1831,16 @@ export function createLive2DCanvasApi(
     const a = clamp01(pr / 0.22);
     ctx.strokeStyle = col;
     ctx.lineWidth = 10;
-    ctx.globalAlpha = a * 0.24;
-    ctx.beginPath();
-    ctx.arc(0, 0, 46, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = a;
-    ctx.fillStyle = "rgba(8, 16, 32, 0.94)";
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 4.5;
+    ctx.globalAlpha = a * 0.18;
     ctx.beginPath();
     ctx.arc(0, 0, 44, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = "rgba(5, 9, 18, 0.92)";
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 42, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
@@ -1871,46 +1870,46 @@ export function createLive2DCanvasApi(
     y = 675,
   ) => {
     const wp = easeInOut(clamp01(wipeProgress));
-    const cy = clampSafeY(y, 44);
-    const totalW = 680;
-    const barH = 72;
+    const cy = clampSafeY(y, 40);
+    const totalW = 640;
+    const barH = 68;
     const leftEdge = CX - totalW / 2;
     const splitX = leftEdge + totalW * wp;
 
     ctx.save();
     // Base dark "BEFORE" track (fades as golden "AFTER" sweeps over it)
-    ctx.fillStyle = "rgba(26, 14, 24, 0.90)";
+    ctx.fillStyle = "rgba(18, 8, 14, 0.90)";
     ctx.strokeStyle = "#FB7185";
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.roundRect(leftEdge, cy - barH / 2, totalW, barH, 22);
+    ctx.roundRect(leftEdge, cy - barH / 2, totalW, barH, 20);
     ctx.fill();
     ctx.stroke();
 
     if (wp < 0.85) {
       ctx.fillStyle = "#FECDD3";
       ctx.globalAlpha = 1 - wp * 0.85;
-      drawFittedExplainerText(String(beforeLabel || "").toUpperCase().slice(0, 28), CX, cy + 1, totalW - 60, 26, 16);
+      drawFittedExplainerText(String(beforeLabel || "").toUpperCase().slice(0, 28), CX, cy + 1, totalW - 60, 25, 16);
     }
 
     // Golden radiant "AFTER" reveal clipped left-to-right!
     if (wp > 0.03) {
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(leftEdge, cy - barH / 2, Math.max(24, totalW * wp), barH, 22);
+      ctx.roundRect(leftEdge, cy - barH / 2, Math.max(24, totalW * wp), barH, 20);
       ctx.clip();
       const grad = ctx.createLinearGradient(leftEdge, cy, leftEdge + totalW, cy);
-      grad.addColorStop(0, "rgba(12, 42, 46, 0.96)");
-      grad.addColorStop(1, "rgba(26, 52, 42, 0.96)");
+      grad.addColorStop(0, "rgba(5, 9, 18, 0.94)");
+      grad.addColorStop(1, "rgba(14, 34, 28, 0.94)");
       ctx.fillStyle = grad;
       ctx.fillRect(leftEdge, cy - barH / 2, totalW, barH);
       ctx.strokeStyle = pal.accent;
-      ctx.lineWidth = 3.6;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.roundRect(leftEdge + 1, cy - barH / 2 + 1, totalW - 2, barH - 2, 21);
+      ctx.roundRect(leftEdge + 1, cy - barH / 2 + 1, totalW - 2, barH - 2, 19);
       ctx.stroke();
       ctx.fillStyle = pal.accent;
-      drawFittedExplainerText(`✓ ${String(afterLabel || "").toUpperCase().slice(0, 26)}`, CX, cy + 1, totalW - 60, 27, 16);
+      drawFittedExplainerText(`✓ ${String(afterLabel || "").toUpperCase().slice(0, 26)}`, CX, cy + 1, totalW - 60, 26, 16);
       ctx.restore();
 
       // Leading glowing golden vertical transformation beam
