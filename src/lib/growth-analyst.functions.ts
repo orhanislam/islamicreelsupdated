@@ -133,8 +133,8 @@ export async function getGrowthAnalystInsightsDirect(forceRefresh = false): Prom
         }
       }
 
-      // Fetch last 15 uploads & score up to 6 recent TikTok posts using real retention & engagement
-      const histRes = await fetch("https://api.upload-post.com/api/uploadposts/history?limit=15", {
+      // Fetch last 20 uploads (API pages in 10/20/50/100) & score up to 6 recent TikTok posts using real retention & engagement
+      const histRes = await fetch("https://api.upload-post.com/api/uploadposts/history?limit=20", {
         headers: authHeaders,
         signal: AbortSignal.timeout(6500),
       }).catch(() => null);

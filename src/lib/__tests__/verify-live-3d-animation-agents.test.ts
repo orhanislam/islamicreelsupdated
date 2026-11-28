@@ -43,6 +43,13 @@ import {
   isDeepTafsirSlot,
 } from "../viral-strategy";
 import { formatViralSocialCaption } from "../caption.functions";
+import { HALAL_PRODUCT_PRESETS } from "../halal-product-studio.functions";
+import {
+  DEFAULT_SHOP_AUTO_REPLY_CONFIG,
+  DEFAULT_SHOP_AUTO_REPLY_RULES,
+  matchBuyerCommentToRule,
+  renderShopReplyMessage,
+} from "../tiktok-shop-auto-reply.functions";
 
 async function main() {
   console.log("=== Running 3D Stage Integration & 2-Agent Live Animation Verification Suite ===");
@@ -881,7 +888,10 @@ async function main() {
     const renderFnSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "render.functions.ts"), "utf-8");
     const autopilotSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "autopilot.functions.ts"), "utf-8");
     assert(renderFnSrc.includes("maxIosTikTokMb = 272"), "render.functions.ts must enforce <=280MB iOS TikTok ceiling");
-    assert(renderFnSrc.includes("const outputFps = isVectorMotionGraphics ? 60 : 30"), "render.functions.ts must export 60fps for motion graphics");
+    assert(
+      renderFnSrc.includes("const outputFps = isVectorMotionGraphics || isProductShowcase ? 60 : 30"),
+      "render.functions.ts must export 60fps for motion graphics & Halal product showcase videos",
+    );
     assert(autopilotSrc.includes("18_000_000") && autopilotSrc.includes("280 * 1024 * 1024"), "autopilot.functions.ts must preserve 1080p60 masters up to 18Mbps & <=280MB");
     console.log(
       `✔ 14. Razor-Sharp 1080p 60fps Hybrid VFX + 540x960 Cycles + <=280MB iOS TikTok Master verified (FPS=${MOTION_RENDER_FPS}, hybridCrispOverlay=true)!`,
@@ -1020,6 +1030,29 @@ async function main() {
 
     console.log(
       `✔ 17. Salafi Viral Growth Engine verified (80/20 28-42s/60s, badge="${nawawiBadge}", caption=${compactCap.length}ch/${capTags.length}tags, 0.25s pauses, auto-comment & live Growth Analyst)!`,
+    );
+
+    // 18. Verify Halal Shop Studio (Product Video + TikTok Buyer Auto-Reply + Growth Analyst limit=20)
+    assert.strictEqual(HALAL_PRODUCT_PRESETS.length, 4, "Expected 4 Salafi Halal product presets");
+    assert.strictEqual(DEFAULT_SHOP_AUTO_REPLY_CONFIG.enabled, false, "Shop auto-reply must default to OFF until store is ready");
+    const muskMatch = matchBuyerCommentToRule("Каква е цената на белия мускус?", DEFAULT_SHOP_AUTO_REPLY_RULES);
+    assert.strictEqual(muskMatch?.id, "musk", "Musk buyer comment must match musk rule");
+    const rugMatch = matchBuyerCommentToRule("Откъде да поръчам ортопедичното килимче?", DEFAULT_SHOP_AUTO_REPLY_RULES);
+    assert.strictEqual(rugMatch?.id, "rug", "Prayer rug comment must match rug rule");
+    const priceMatch = matchBuyerCommentToRule("Цена и доставка с Еконт?", DEFAULT_SHOP_AUTO_REPLY_RULES);
+    assert.strictEqual(priceMatch?.id, "price_link", "Generic price/Econt comment must match price_link rule");
+    const nonBuyerMatch = matchBuyerCommentToRule("Амин, Аллах да Ви благослови!", DEFAULT_SHOP_AUTO_REPLY_RULES);
+    assert.strictEqual(nonBuyerMatch, null, "Regular dhikr/Amin comment must NEVER trigger shop auto-reply!");
+    const renderedReply = renderShopReplyMessage(muskMatch!.replyTemplate, DEFAULT_SHOP_AUTO_REPLY_CONFIG);
+    assert(renderedReply.includes("@orhan.islam") && !renderedReply.includes("{handle}"), "Reply template must render @orhan.islam");
+
+    const growthSrc18 = fs.readFileSync(path.join(process.cwd(), "src", "lib", "growth-analyst.functions.ts"), "utf-8");
+    assert(growthSrc18.includes("history?limit=20"), "growth-analyst.functions.ts must use valid limit=20 paging");
+    const renderSrc18 = fs.readFileSync(path.join(process.cwd(), "src", "lib", "render.functions.ts"), "utf-8");
+    assert(renderSrc18.includes("isProductShowcase") && renderSrc18.includes("localBackgroundVideoPath"), "render.functions.ts must support crisp 1080p60 local product video rendering");
+
+    console.log(
+      "✔ 18. Halal Shop Studio & TikTok Buyer Auto-Reply verified (4 presets, safe default OFF, zero false positives on 'Амин', crisp 1080p60 product render)!",
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -13,6 +13,7 @@ import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as InternalRenderRouteImport } from './routes/internal/render'
 import { Route as AppStudioRouteImport } from './routes/_app/studio'
+import { Route as AppShopRouteImport } from './routes/_app/shop'
 import { Route as AppMeshyRouteImport } from './routes/_app/meshy'
 import { Route as AppHistoryRouteImport } from './routes/_app/history'
 import { Route as AppHiggsfieldRouteImport } from './routes/_app/higgsfield'
@@ -37,6 +38,11 @@ const InternalRenderRoute = InternalRenderRouteImport.update({
 const AppStudioRoute = AppStudioRouteImport.update({
   id: '/studio',
   path: '/studio',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppShopRoute = AppShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppMeshyRoute = AppMeshyRouteImport.update({
@@ -78,6 +84,7 @@ export interface FileRoutesByFullPath {
   '/higgsfield': typeof AppHiggsfieldRoute
   '/history': typeof AppHistoryRoute
   '/meshy': typeof AppMeshyRoute
+  '/shop': typeof AppShopRoute
   '/studio': typeof AppStudioRoute
   '/internal/render': typeof InternalRenderRoute
 }
@@ -89,6 +96,7 @@ export interface FileRoutesByTo {
   '/higgsfield': typeof AppHiggsfieldRoute
   '/history': typeof AppHistoryRoute
   '/meshy': typeof AppMeshyRoute
+  '/shop': typeof AppShopRoute
   '/studio': typeof AppStudioRoute
   '/internal/render': typeof InternalRenderRoute
 }
@@ -102,6 +110,7 @@ export interface FileRoutesById {
   '/_app/higgsfield': typeof AppHiggsfieldRoute
   '/_app/history': typeof AppHistoryRoute
   '/_app/meshy': typeof AppMeshyRoute
+  '/_app/shop': typeof AppShopRoute
   '/_app/studio': typeof AppStudioRoute
   '/internal/render': typeof InternalRenderRoute
 }
@@ -115,6 +124,7 @@ export interface FileRouteTypes {
     | '/higgsfield'
     | '/history'
     | '/meshy'
+    | '/shop'
     | '/studio'
     | '/internal/render'
   fileRoutesByTo: FileRoutesByTo
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/higgsfield'
     | '/history'
     | '/meshy'
+    | '/shop'
     | '/studio'
     | '/internal/render'
   id:
@@ -138,6 +149,7 @@ export interface FileRouteTypes {
     | '/_app/higgsfield'
     | '/_app/history'
     | '/_app/meshy'
+    | '/_app/shop'
     | '/_app/studio'
     | '/internal/render'
   fileRoutesById: FileRoutesById
@@ -176,6 +188,13 @@ declare module '@tanstack/react-router' {
       path: '/studio'
       fullPath: '/studio'
       preLoaderRoute: typeof AppStudioRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/shop': {
+      id: '/_app/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof AppShopRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/meshy': {
@@ -230,6 +249,7 @@ interface AppRouteRouteChildren {
   AppHiggsfieldRoute: typeof AppHiggsfieldRoute
   AppHistoryRoute: typeof AppHistoryRoute
   AppMeshyRoute: typeof AppMeshyRoute
+  AppShopRoute: typeof AppShopRoute
   AppStudioRoute: typeof AppStudioRoute
 }
 
@@ -240,6 +260,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppHiggsfieldRoute: AppHiggsfieldRoute,
   AppHistoryRoute: AppHistoryRoute,
   AppMeshyRoute: AppMeshyRoute,
+  AppShopRoute: AppShopRoute,
   AppStudioRoute: AppStudioRoute,
 }
 

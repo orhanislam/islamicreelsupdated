@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, Link } from "@tanstack/react-router";
-import { PlusCircle, Bot, History, Download, Users, Building2, Calendar, Sparkles, Box } from "lucide-react";
+import { PlusCircle, Bot, History, Download, Users, Building2, Calendar, Sparkles, Box, ShoppingBag } from "lucide-react";
 import { StudioCommandAndHealthBar } from "@/components/StudioCommandAndHealthBar";
 
 export const Route = createFileRoute("/_app")({
@@ -32,6 +32,14 @@ function AppShell() {
             >
               <Box className="size-4 text-emerald-400 shrink-0" />
               <span>3D Blender + Poly Haven</span>
+            </Link>
+            <Link
+              to="/shop"
+              className="rounded-md px-2.5 sm:px-3 py-1.5 sm:py-2 hover:bg-secondary whitespace-nowrap flex items-center gap-1.5 transition-colors [&.active]:bg-secondary [&.active]:text-primary font-semibold text-amber-300"
+              activeProps={{ className: "active" }}
+            >
+              <ShoppingBag className="size-4 text-amber-400 shrink-0" />
+              <span>🛍️ Халал Магазин</span>
             </Link>
             <Link
               to="/higgsfield"

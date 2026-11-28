@@ -1709,10 +1709,18 @@ export async function executeRenderTask(opts: any): Promise<any> {
       let isVideoBg = false;
       let isPreNormalized1080p = false;
       let finalBgPath = bgPath;
+      const isProductShowcase = Boolean(data.isProductShowcase);
+      const localBgPath =
+        typeof data.localBackgroundVideoPath === "string" && data.localBackgroundVideoPath.trim()
+          ? data.localBackgroundVideoPath.trim()
+          : "";
       const bgUrl = data.backgroundVideoUrl || data.backgroundUrl;
-      if (!bgUrl) throw new Error("No background provided");
+      if (!localBgPath && !bgUrl) throw new Error("No background provided");
 
-      if (bgUrl.startsWith("data:")) {
+      if (localBgPath) {
+        isVideoBg = true;
+        finalBgPath = localBgPath;
+      } else if (bgUrl.startsWith("data:")) {
         const b64 = bgUrl.split(",")[1];
         const mime = bgUrl.split(";")[0].split(":")[1];
         if (mime.includes("video")) {
@@ -1789,6 +1797,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
       let hasNative3DText = false;
       let motionTransitionTimestamps: number[] = [];
       let halalSfxWavPath: string | null = null;
+      if (!isProductShowcase) {
       try {
         const { segmentScriptIntoSemanticScenes, matchTheologicalConcept } = await import(
           "./pexels.functions"
@@ -2476,6 +2485,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
           bRollErr,
         );
       }
+      }
 
       if (data._activeJobId && cancelledRenderJobIds.has(String(data._activeJobId))) {
         throw new Error("RENDER_ABORTED_BY_USER");
@@ -2538,7 +2548,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
         let ffmpegStderr = "";
         const bgPerceptualFilter = isVectorMotionGraphics
           ? "unsharp=5:5:0.60:3:3:0.0"
-          : "hqdn3d=3.2:2.6:4.8:3.8,gblur=sigma=1.85,eq=brightness=-0.05:contrast=0.94:saturation=0.98";
+          : isProductShowcase
+            ? "unsharp=5:5:0.45:3:3:0.0,eq=brightness=-0.02:contrast=1.04:saturation=1.05"
+            : "hqdn3d=3.2:2.6:4.8:3.8,gblur=sigma=1.85,eq=brightness=-0.05:contrast=0.94:saturation=0.98";
         const subtitleFilterSuffix = hasNative3DText ? "" : `,subtitles='${escapedAssPath}'`;
         const videoFilterChain =
           isPreNormalized1080p && is1080p
@@ -2555,7 +2567,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
         // - TikTok iOS app cap: 287.6 MB -> hard target ceiling <= 272 MB (strictly never exceeds 280 MB!)
         // - TikTok Desktop Web (Playwright) & Upload-Post API: up to 3-4 GB, natively supports 1080p @ 60fps!
         // - Sweet-spot 1080p60 peak bitrate: 14 Mbps @ CRF 15 (visually lossless ~85-115 MB/min, zero TikTok crush!)
-        const outputFps = isVectorMotionGraphics ? 60 : 30;
+        const outputFps = isVectorMotionGraphics || isProductShowcase ? 60 : 30;
         const outputGop = outputFps * 2;
         const maxIosTikTokMb = 272;
         const audioBitrateKbps = 256;
@@ -2563,9 +2575,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
           4500,
           Math.floor((maxIosTikTokMb * 8 * 1024) / Math.max(10, Number(audioDur) || 60) - audioBitrateKbps - 180),
         );
-        const targetMaxrateKbps = Math.min(isVectorMotionGraphics ? 14000 : 10000, maxVideoBitrateForSizeKbps);
+        const targetMaxrateKbps = Math.min(isVectorMotionGraphics || isProductShowcase ? 14000 : 10000, maxVideoBitrateForSizeKbps);
         const targetBufsizeKbps = targetMaxrateKbps * 2;
-        const targetCrf = isVectorMotionGraphics ? 15 : 17;
+        const targetCrf = isVectorMotionGraphics || isProductShowcase ? 15 : 17;
 
         // Build audio filter: Broadcast Voice Mastering + 100% Salafi Halal organic foley & ambience SFX track
         // (0% music, 0% instruments, 0% bells/chimes — uses universal amix + volume=N compensation instead of FFmpeg 5+ normalize=0 so FFmpeg 4.x/2018 static builds work & TTS keeps full -14 LUFS!)
@@ -2934,6 +2946,7 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
             jf === "blender3d_story_cache" ||
             jf === "polyhaven_cc0_cache" ||
             jf === "meshy_3d_assets" ||
+            jf === "product_uploads" ||
             jf === "halal_verified_videos.json"
           ) {
             continue;
@@ -3099,16 +3112,19 @@ export async function generateAndStorePostRenderSocialKit(params: {
   );
 
   const seoTitle = generateTikTokSEOTitle(rawTitle);
-  const viralCaption = formatViralSocialCaption(rawTitle, params.jobData?.summaryBg, {
-    title: rawTitle,
-    summary: params.jobData?.summaryBg,
-    hookQuestion,
-    dalilText,
-    explanation,
-    actionStep,
-    isQuran,
-  });
+  const viralCaption =
+    (typeof params.jobData?.customCaption === "string" && params.jobData.customCaption.trim()) ||
+    formatViralSocialCaption(rawTitle, params.jobData?.summaryBg, {
+      title: rawTitle,
+      summary: params.jobData?.summaryBg,
+      hookQuestion,
+      dalilText,
+      explanation,
+      actionStep,
+      isQuran,
+    });
   const pinnedComment =
+    (typeof params.jobData?.customPinnedComment === "string" && params.jobData.customPinnedComment.trim()) ||
     params.jobData?.pinnedComment ||
     generatePinnedFirstComment({
       title: rawTitle,

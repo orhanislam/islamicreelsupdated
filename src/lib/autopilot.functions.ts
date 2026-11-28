@@ -2239,10 +2239,18 @@ export function initAutopilotScheduler() {
   }, 2000);
 
   // Check every 10 seconds 24/7 (keep interval referenced so event loop executes on time)
+  let lastBuyerCommentSweepAt = 0;
   const checkInterval = setInterval(async () => {
     try {
       await processScheduledJobUploadsDirect();
       await checkAndTriggerScheduledAutopilotDirect();
+      // Every 5 minutes: check TikTok buyer comments if user enabled Shop Auto-Reply
+      if (Date.now() - lastBuyerCommentSweepAt >= 5 * 60 * 1000) {
+        lastBuyerCommentSweepAt = Date.now();
+        import("./tiktok-shop-auto-reply.functions")
+          .then((m) => m.runTikTokBuyerCommentSweepDirect({ dryRun: false }))
+          .catch(() => {});
+      }
     } catch (err) {
       console.error("[autopilot-scheduler] Bulgarian check error:", err);
     }
