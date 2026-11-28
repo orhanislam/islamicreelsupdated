@@ -2552,17 +2552,17 @@ export async function executeRenderTask(opts: any): Promise<any> {
               : `[0:v]crop='min(iw,ih*9/16)':'min(iw*16/9,ih)',scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=${width}:${height},setsar=1${subtitleFilterSuffix}[v]`;
 
         // Build audio filter: Broadcast Voice Mastering + 100% Salafi Halal organic foley & ambience SFX track
-        // (0% music, 0% instruments, 0% bells/chimes — uses normalize=0 so TTS voice keeps full -14 LUFS loudness!)
+        // (0% music, 0% instruments, 0% bells/chimes — uses universal amix + volume=N compensation instead of FFmpeg 5+ normalize=0 so FFmpeg 4.x/2018 static builds work & TTS keeps full -14 LUFS!)
         const audioComplexFilters: string[] = [];
         if (halalSfxWavPath) {
           audioComplexFilters.push(
-            `[1:a]highpass=f=45,treble=g=2:f=3500:w=0.7,acompressor=threshold=-18dB:ratio=2.5:attack=5:release=50,bass=g=3:f=110:w=0.6,loudnorm=I=-14:LRA=9:TP=-1.0,apad[voice]`,
+            `[1:a]aformat=sample_rates=48000:channel_layouts=stereo,highpass=f=45,treble=g=2:f=3500:w=0.7,acompressor=threshold=-18dB:ratio=2.5:attack=5:release=50,bass=g=3:f=110:w=0.6,loudnorm=I=-14:LRA=9:TP=-1.0,apad[voice]`,
           );
           audioComplexFilters.push(
             `[2:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.88,apad[sfx]`,
           );
           audioComplexFilters.push(
-            `[voice][sfx]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95:attack=3:release=40[a]`,
+            `[voice][sfx]amix=inputs=2:duration=first:dropout_transition=0,volume=2.0,alimiter=limit=0.95:attack=3:release=40[a]`,
           );
         } else if (isVectorMotionGraphics && motionTransitionTimestamps.length > 0) {
           const sfxLabels: string[] = [];
@@ -2576,18 +2576,18 @@ export async function executeRenderTask(opts: any): Promise<any> {
             sfxLabels.push(`[${lbl}]`);
           });
           audioComplexFilters.push(
-            `[1:a]highpass=f=45,treble=g=2:f=3500:w=0.7,acompressor=threshold=-18dB:ratio=2.5:attack=5:release=50,bass=g=3:f=110:w=0.6,loudnorm=I=-14:LRA=9:TP=-1.0,apad[voice]`,
+            `[1:a]aformat=sample_rates=48000:channel_layouts=stereo,highpass=f=45,treble=g=2:f=3500:w=0.7,acompressor=threshold=-18dB:ratio=2.5:attack=5:release=50,bass=g=3:f=110:w=0.6,loudnorm=I=-14:LRA=9:TP=-1.0,apad[voice]`,
           );
           if (sfxLabels.length === 1) {
             audioComplexFilters.push(
-              `[voice]${sfxLabels[0]}amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95:attack=3:release=40[a]`,
+              `[voice]${sfxLabels[0]}amix=inputs=2:duration=first:dropout_transition=0,volume=2.0,alimiter=limit=0.95:attack=3:release=40[a]`,
             );
           } else {
             audioComplexFilters.push(
-              `${sfxLabels.join("")}amix=inputs=${sfxLabels.length}:duration=first:dropout_transition=0:normalize=0[sfxmix]`,
+              `${sfxLabels.join("")}amix=inputs=${sfxLabels.length}:duration=first:dropout_transition=0,volume=${sfxLabels.length}[sfxmix]`,
             );
             audioComplexFilters.push(
-              `[voice][sfxmix]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95:attack=3:release=40[a]`,
+              `[voice][sfxmix]amix=inputs=2:duration=first:dropout_transition=0,volume=2.0,alimiter=limit=0.95:attack=3:release=40[a]`,
             );
           }
         } else {
