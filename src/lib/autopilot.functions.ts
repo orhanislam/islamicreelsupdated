@@ -1914,6 +1914,51 @@ export const triggerAutopilotCycleNow = createServerFn({ method: "POST" })
     };
   });
 
+export function resolveAutopilotSlotTargetDate(
+  bgNow: ReturnType<typeof getBulgarianTime>,
+  slotHm: string,
+  advanceMinutes: number,
+): {
+  targetYear: string;
+  targetMonth: string;
+  targetDay: string;
+  targetDateKey: string;
+  prepSlotKey: string;
+  postSlotKey: string;
+  isCrossMidnightPrep: boolean;
+} {
+  const [sH, sM] = slotHm.split(":").map(Number);
+  const slotMinutes = sH * 60 + sM;
+  const prepMinutes = (slotMinutes - advanceMinutes + 1440) % 1440;
+  const isCrossMidnightPrep =
+    advanceMinutes > 0 && slotMinutes < advanceMinutes && bgNow.totalMinutes >= prepMinutes;
+
+  let targetYear = bgNow.year;
+  let targetMonth = bgNow.month;
+  let targetDay = bgNow.day;
+  let targetDateKey = bgNow.dateKey;
+
+  if (isCrossMidnightPrep) {
+    const nextUtc = new Date(
+      Date.UTC(Number(bgNow.year), Number(bgNow.month) - 1, Number(bgNow.day) + 1),
+    );
+    targetYear = String(nextUtc.getUTCFullYear()).padStart(4, "0");
+    targetMonth = String(nextUtc.getUTCMonth() + 1).padStart(2, "0");
+    targetDay = String(nextUtc.getUTCDate()).padStart(2, "0");
+    targetDateKey = `${targetYear}-${targetMonth}-${targetDay}`;
+  }
+
+  return {
+    targetYear,
+    targetMonth,
+    targetDay,
+    targetDateKey,
+    prepSlotKey: `${targetDateKey}_prep_${slotHm}`,
+    postSlotKey: `${targetDateKey}_${slotHm}`,
+    isCrossMidnightPrep,
+  };
+}
+
 /**
  * Checks current Bulgarian time against configured scheduleTimes and triggers the cycle
  * if a slot is reached within a 30-minute grace window and has not run yet today.
@@ -1968,10 +2013,15 @@ export async function checkAndTriggerScheduledAutopilotDirect(): Promise<{
     const diffPrep = (bgNow.totalMinutes - prepMinutes + 1440) % 1440;
     const diffPost = (bgNow.totalMinutes - slotMinutes + 1440) % 1440;
 
-    const prepSlotKey = `${bgNow.dateKey}_prep_${slot}`;
-    const postSlotKey = bgNow.slotKey(slot);
+    const {
+      targetYear,
+      targetMonth,
+      targetDay,
+      prepSlotKey,
+      postSlotKey,
+    } = resolveAutopilotSlotTargetDate(bgNow, slot, advanceMinutes);
 
-    // 1. Advance Preparation Trigger (e.g. at 15:00 for a 16:00 post):
+    // 1. Advance Preparation Trigger (e.g. at 15:00 for a 16:00 post, or at 23:00 for 00:00 tomorrow):
     // Pre-renders video, Borislav voice, Pexels B-Roll, and stages viral thumbnail 1 hour in advance
     const isInPrepWindow = diffPrep >= 0 && diffPrep < Math.max(15, advanceMinutes);
     const shouldRunPrep =
@@ -1986,9 +2036,9 @@ export async function checkAndTriggerScheduledAutopilotDirect(): Promise<{
 
       // Build target scheduled post ISO in Europe/Sofia timezone (with dynamic DST + anti-stampede offset)
       const targetDateIso = buildBulgarianScheduledIso({
-        year: bgNow.year,
-        month: bgNow.month,
-        day: bgNow.day,
+        year: targetYear,
+        month: targetMonth,
+        day: targetDay,
         hour: sH,
         minute: sM,
         avoidTopOfHourStampede: (cfg.tiktokPostMode || "SELF_ONLY") !== "MEDIA_UPLOAD",

@@ -184,7 +184,7 @@ export function StudioCommandAndHealthBar() {
 
       {/* LIVE SYSTEM PREFLIGHT & API HEALTH MODAL */}
       <Dialog open={healthOpen} onOpenChange={setHealthOpen}>
-        <DialogContent className="max-w-xl bg-zinc-950 border-emerald-500/30 text-zinc-100">
+        <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto bg-zinc-950 border-emerald-500/30 text-zinc-100">
           <DialogHeader>
             <div className="flex items-center justify-between gap-2 pr-4">
               <DialogTitle className="flex items-center gap-2 text-lg font-bold text-emerald-300">

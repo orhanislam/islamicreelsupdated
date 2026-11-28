@@ -31,6 +31,12 @@ import {
 import { exportSceneActorCardSequenceForBlender } from "../blender-3d-actor-exporter";
 import { generateSalafiHalalSfxWav, planSalafiHalalSfxEvents } from "../salafi-halal-sfx";
 import { buildStructured3DTextTrack, generateAssSubtitles } from "../render.functions";
+import {
+  buildBulgarianScheduledIso,
+  getBulgarianTime,
+  resolveAutopilotSlotTargetDate,
+} from "../autopilot.functions";
+import { getStudioSystemHealthDirect } from "../system-health.functions";
 
 async function main() {
   console.log("=== Running 3D Stage Integration & 2-Agent Live Animation Verification Suite ===");
@@ -901,11 +907,70 @@ async function main() {
     console.log(
       "✔ 15. Dark-Luxury Minimalist Salafi TikTok Studio verified (Is Camera Ray HDRI split, zero blown portals, 540x960@6spp*4f, 1.48x word subtitles, Anti-Clutter Gate)!",
     );
+
+    // 16. Verify Pro Boost:
+    //     (a) Disk cleaner exempts polyhaven_cc0_cache, meshy_3d_assets, and blender3d_story_cache + dynamic statfs guard
+    //     (b) Autopilot midnight "00:00" cross-day wraparound resolves tomorrow's date at 23:05 and matches at 00:05
+    //     (c) Extended System Health exposes blender_3d, whisper, tiktok_uploader, and storage checks
+    assert(
+      renderFnSrc.includes('jf === "polyhaven_cc0_cache"') &&
+        renderFnSrc.includes('jf === "meshy_3d_assets"') &&
+        renderFnSrc.includes('jf === "blender3d_story_cache"'),
+      "render.functions.ts must exempt permanent PolyHaven/Meshy/story caches from orphan deletion",
+    );
+    assert(
+      renderFnSrc.includes("statfs(jobsDir)") && renderFnSrc.includes("maxCompletedMp4 = freeGb < 2.5 ? 4 : 10"),
+      "render.functions.ts must enforce dynamic fs.statfs disk pressure guard",
+    );
+
+    const bgLateNight = getBulgarianTime(new Date("2026-11-28T21:05:00Z")); // 23:05 EET
+    assert.strictEqual(bgLateNight.dateKey, "2026-11-28");
+    assert.strictEqual(bgLateNight.timeHm, "23:05");
+    const lateSlotRes = resolveAutopilotSlotTargetDate(bgLateNight, "00:00", 60);
+    assert.strictEqual(lateSlotRes.isCrossMidnightPrep, true);
+    assert.strictEqual(lateSlotRes.targetDateKey, "2026-11-29");
+    assert.strictEqual(lateSlotRes.prepSlotKey, "2026-11-29_prep_00:00");
+    const scheduledIso = buildBulgarianScheduledIso({
+      year: lateSlotRes.targetYear,
+      month: lateSlotRes.targetMonth,
+      day: lateSlotRes.targetDay,
+      hour: 0,
+      minute: 0,
+      avoidTopOfHourStampede: true,
+    });
+    assert(
+      scheduledIso === "2026-11-28T22:13:00.000Z",
+      `Expected 2026-11-28T22:13:00.000Z (2026-11-29 00:13+02:00) for midnight prep at 23:05, got ${scheduledIso}`,
+    );
+
+    const bgAfterMidnight = getBulgarianTime(new Date("2026-11-28T22:05:00Z")); // 00:05 EET on 2026-11-29
+    assert.strictEqual(bgAfterMidnight.dateKey, "2026-11-29");
+    const afterSlotRes = resolveAutopilotSlotTargetDate(bgAfterMidnight, "00:00", 60);
+    assert.strictEqual(afterSlotRes.isCrossMidnightPrep, false);
+    assert.strictEqual(afterSlotRes.targetDateKey, "2026-11-29");
+    assert.strictEqual(afterSlotRes.prepSlotKey, lateSlotRes.prepSlotKey);
+
+    const healthReport = await getStudioSystemHealthDirect();
+    const checkIds = new Set(healthReport.checks.map((c) => c.id));
+    for (const reqId of ["ffmpeg", "blender_3d", "whisper", "tiktok_uploader", "storage"]) {
+      assert(checkIds.has(reqId), `System Health missing required check '${reqId}'`);
+    }
+    for (const chk of healthReport.checks) {
+      assert(
+        chk.status === "ready" || chk.status === "fallback" || chk.status === "warning",
+        `Invalid status ${chk.status} on ${chk.id}`,
+      );
+    }
+
+    console.log(
+      `✔ 16. Pro Boost verified (PolyHaven/Meshy exempt + statfs<=10 MP4, midnight 00:00 wrap=${scheduledIso}, ${healthReport.checks.length} System Health checks)!`,
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
   console.log("✔ ALL 3D STAGE INTEGRATION & 2-AGENT LIVE ANIMATION TESTS PASSED!");
+  process.exit(0);
 }
 
 main().catch((err) => {

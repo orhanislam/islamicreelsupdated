@@ -2931,6 +2931,9 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
             jf.includes(".json.tmp.") ||
             jf === "video_cache" ||
             jf === "blender3d_world_cache" ||
+            jf === "blender3d_story_cache" ||
+            jf === "polyhaven_cc0_cache" ||
+            jf === "meshy_3d_assets" ||
             jf === "halal_verified_videos.json"
           ) {
             continue;
@@ -2955,17 +2958,25 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
 
         fileStats.sort((a, b) => b.mtimeMs - a.mtimeMs);
 
-        // Keep completed videos & their covers for 7 full days (up to 15 videos); scheduled videos are 100% immune
+        // Dynamic 20 GB SSD pressure guard: check real free space via fs.statfs
+        const stfs = await fs.statfs(jobsDir).catch(() => null);
+        const freeBytes = stfs ? Number(stfs.bavail) * Number(stfs.bsize) : Infinity;
+        const freeGb = freeBytes / (1024 ** 3);
+        const maxCompletedMp4 = freeGb < 2.5 ? 4 : 10;
+
+        // Keep completed videos & their covers for 7 full days (up to 10 videos, or 4 under low disk); scheduled videos are 100% immune
         const completedThreshold = 7 * 24 * 60 * 60 * 1000;
         let completedMp4Count = 0;
+        const prunedJobIds = new Set<string>();
         for (const fsItem of fileStats) {
           if (fsItem.isActive || fsItem.isScheduled) continue;
 
           if (fsItem.isCompleted) {
             if (fsItem.name.endsWith(".mp4")) {
               completedMp4Count++;
-              if (completedMp4Count > 15 || now - fsItem.mtimeMs >= completedThreshold) {
+              if (completedMp4Count > maxCompletedMp4 || now - fsItem.mtimeMs >= completedThreshold) {
                 await fs.rm(fsItem.path, { recursive: true, force: true }).catch(() => {});
+                prunedJobIds.add(fsItem.name.replace(/\.mp4$/, ""));
               }
             } else if (now - fsItem.mtimeMs >= completedThreshold) {
               await fs.rm(fsItem.path, { recursive: true, force: true }).catch(() => {});
@@ -2975,6 +2986,29 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
             const orphanThreshold = 60 * 60 * 1000;
             if (now - fsItem.mtimeMs >= orphanThreshold) {
               await fs.rm(fsItem.path, { recursive: true, force: true }).catch(() => {});
+            }
+          }
+        }
+
+        // Remove matching sidecar files for pruned completed MP4s so thumbnails/audio don't linger
+        if (prunedJobIds.size > 0) {
+          for (const jobId of prunedJobIds) {
+            for (const suffix of ["_audio.mp3", "_caption.txt", "_pinned_comment.txt", "_thumbnail.jpg"]) {
+              await fs.rm(path.join(jobsDir, `${jobId}${suffix}`), { force: true }).catch(() => {});
+            }
+          }
+        }
+
+        // Under low disk (< 2.5 GB free), also trim blender3d_story_cache dirs older than 3 days (never touch polyhaven_cc0_cache or meshy_3d_assets)
+        if (freeGb < 2.5) {
+          const storyCacheDir = path.join(jobsDir, "blender3d_story_cache");
+          const storyEntries = await fs.readdir(storyCacheDir).catch(() => []);
+          const storyMaxAgeMs = 3 * 24 * 60 * 60 * 1000;
+          for (const se of storyEntries) {
+            const sePath = path.join(storyCacheDir, se);
+            const seStat = await fs.stat(sePath).catch(() => null);
+            if (seStat && now - seStat.mtimeMs >= storyMaxAgeMs) {
+              await fs.rm(sePath, { recursive: true, force: true }).catch(() => {});
             }
           }
         }

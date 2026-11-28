@@ -36,7 +36,7 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
     if (installer?.path) {
       await fs.access(installer.path);
       ffmpegReady = true;
-      ffmpegDetail = "Активен 1080p libx264 + libass векторен двигател (-crf 17, -14 LUFS)";
+      ffmpegDetail = "Активен 1080p 60 FPS libx264 + libass двигател (-crf 15, ≤280MB, -14 LUFS)";
     }
   } catch {
     try {
@@ -119,7 +119,127 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
       : "Ръчен Social Kit ZIP режим (добавете UPLOAD_POST_API_KEY за директно публикуване с 1 клик)",
   });
 
-  // 6. Server Disk Workspace & Rendered Jobs
+  // 6. Blender 4.2 Cycles + Poly Haven CC0 + Meshy GLB
+  let blenderVersion = "";
+  try {
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    const execFileAsync = promisify(execFile);
+    for (const bin of [process.env.BLENDER_PATH || "blender", "/usr/local/bin/blender"]) {
+      try {
+        const { stdout } = await execFileAsync(bin, ["--version"], { timeout: 3000 });
+        const m = String(stdout || "").match(/Blender\s+[\d.]+/i);
+        if (m) {
+          blenderVersion = m[0];
+          break;
+        }
+      } catch {
+        // try next binary path
+      }
+    }
+  } catch {
+    blenderVersion = "";
+  }
+  let phHdris = 0;
+  let phTextures = 0;
+  let phModels = 0;
+  try {
+    const { readPolyHavenRegistryDirect } = await import("./polyhaven-cc0.functions");
+    const phRecords = await readPolyHavenRegistryDirect();
+    phHdris = phRecords.filter((r) => r.type === "hdris").length;
+    phTextures = phRecords.filter((r) => r.type === "textures").length;
+    phModels = phRecords.filter((r) => r.type === "models").length;
+  } catch {
+    phHdris = 0;
+    phTextures = 0;
+    phModels = 0;
+  }
+  let meshyGlbCount = 0;
+  try {
+    const meshyDir = path.join(jobsDir, "meshy_3d_assets");
+    const mFiles = await fs.readdir(meshyDir).catch(() => []);
+    meshyGlbCount = mFiles.filter((f) => f.toLowerCase().endsWith(".glb")).length;
+  } catch {
+    meshyGlbCount = 0;
+  }
+  checks.push({
+    id: "blender_3d",
+    labelBg: "3D Blender 4.2 Cycles + Poly Haven CC0",
+    status: !blenderVersion ? "warning" : phHdris >= 1 && phTextures >= 3 ? "ready" : "fallback",
+    detailBg: blenderVersion
+      ? `${blenderVersion} • Poly Haven 2K: ${phHdris} HDRI, ${phTextures} PBR, ${phModels} GLTF • Meshy GLB: ${meshyGlbCount}`
+      : "Blender 3D не е открит в системата — използва се 2D/Canvas резервен режим",
+  });
+
+  // 7. Faster-Whisper TTS Subtitle Alignment (100% Sync)
+  let whisperVersion = "";
+  try {
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    const execFileAsync = promisify(execFile);
+    for (const pyBin of ["python3", "python"]) {
+      try {
+        const { stdout } = await execFileAsync(
+          pyBin,
+          ["-c", "import faster_whisper; print(getattr(faster_whisper, '__version__', 'ok'))"],
+          { timeout: 4000 },
+        );
+        const ver = String(stdout || "").trim();
+        if (ver) {
+          whisperVersion = ver;
+          break;
+        }
+      } catch {
+        // try next python binary
+      }
+    }
+  } catch {
+    whisperVersion = "";
+  }
+  checks.push({
+    id: "whisper",
+    labelBg: "Whisper TTS Субтитри (100% Sync)",
+    status: whisperVersion ? "ready" : "fallback",
+    detailBg: whisperVersion
+      ? `faster-whisper v${whisperVersion} активен (подравняване дума по дума ±40ms)`
+      : "faster-whisper не е открит — използва се TTS прогнозно подравняване",
+  });
+
+  // 8. TikTok Direct Uploader (127.0.0.1:8787 + cookies)
+  let uploaderStatus: "ready" | "fallback" | "warning" = hasUploadPostKey ? "fallback" : "warning";
+  let uploaderDetail = hasUploadPostKey
+    ? "Директният качващ сървър (порт 8787) не отговаря — активен е Upload-Post резерв"
+    : "Директният качващ сървър (порт 8787) не отговаря и няма Upload-Post ключ";
+  try {
+    const res = await fetch("http://127.0.0.1:8787/health", {
+      signal: AbortSignal.timeout(1500),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        ok?: boolean;
+        hasCookies?: boolean;
+        cookieSizeBytes?: number;
+      };
+      if (data?.ok && data?.hasCookies) {
+        uploaderStatus = "ready";
+        const kb = ((Number(data.cookieSizeBytes) || 0) / 1024).toFixed(1);
+        uploaderDetail = `TikTok Директен Ъплоудър (порт 8787) онлайн • cookies: ${kb} KB`;
+      } else if (data?.ok) {
+        uploaderStatus = hasUploadPostKey ? "fallback" : "warning";
+        uploaderDetail = "Порт 8787 е онлайн, но липсват валидни TikTok cookies";
+      }
+    }
+  } catch {
+    // keep fallback/warning initialized above
+  }
+  checks.push({
+    id: "tiktok_uploader",
+    labelBg: "TikTok Директен Ъплоудър (порт 8787)",
+    status: uploaderStatus,
+    detailBg: uploaderDetail,
+  });
+
+  // 9. Server Disk Workspace, Free Space & Rendered Jobs
   let renderedJobsCount = 0;
   try {
     const files = await fs.readdir(jobsDir);
@@ -127,11 +247,25 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
   } catch {
     renderedJobsCount = 0;
   }
+  let freeGb: number | null = null;
+  let totalGb: number | null = null;
+  try {
+    const stfs = await fs.statfs(jobsDir);
+    const bsize = Number(stfs.bsize);
+    freeGb = (Number(stfs.bavail) * bsize) / (1024 ** 3);
+    totalGb = (Number(stfs.blocks) * bsize) / (1024 ** 3);
+  } catch {
+    freeGb = null;
+  }
+  const lowDisk = freeGb !== null && freeGb < 2.5;
   checks.push({
     id: "storage",
-    labelBg: "Сървърен Дисков Буфер & Архив",
-    status: "ready",
-    detailBg: `Работна директория активна (${renderedJobsCount} готови MP4 видеа в кеша)`,
+    labelBg: "Сървърен Диск & Авто-Защита",
+    status: lowDisk ? "warning" : "ready",
+    detailBg:
+      freeGb !== null && totalGb !== null
+        ? `${freeGb.toFixed(1)} GB свободни от ${totalGb.toFixed(1)} GB • ${renderedJobsCount} MP4 в кеша (авто-защита ≤10 видеа / ≥2.5 GB)`
+        : `Работна директория активна (${renderedJobsCount} готови MP4 видеа в кеша, авто-защита ≤10 видеа)`,
   });
 
   const scorePoints = checks.reduce((sum, item) => {
