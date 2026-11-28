@@ -394,23 +394,32 @@ async function ensureHighProfileMasterForUploadPost(
     const height = Number(v0.height) || 0;
     const bitRate = Number(v0.bit_rate) || 0;
 
+    const statOrig = await fs.stat(mp4FilePath).catch(() => null);
+    const sizeBytes = statOrig?.size || 0;
+    const isUnderIos280MbCap = sizeBytes <= 280 * 1024 * 1024;
+
     // Check if the MP4 contains multiple video streams (e.g. an attached_pic mjpeg stream from a prior remux)
     const hasMultipleVideoStreams = videoStreams.length > 1;
 
+    // Preserve True 1080p 30fps & 60fps High Profile masters up to 18 Mbps & <= 280 MB bit-identically!
+    // (NEVER downgrade a crisp 1080p 60fps render back down to 30fps!)
     const isOptimal1080pHighProfile =
       !hasMultipleVideoStreams &&
       profile.toLowerCase().includes("high") &&
       width === 1080 &&
       height === 1920 &&
       bitRate > 0 &&
-      bitRate <= 9_500_000;
+      bitRate <= 18_000_000 &&
+      isUnderIos280MbCap;
 
     if (isOptimal1080pHighProfile) {
-      console.log(`[upload-post] ${mp4FilePath} is optimal True 1080p High Profile (1 stream, ${(bitRate / 1e6).toFixed(1)} Mbps, <64MB single-chunk sweet spot). Ready for TikTok direct ingest.`);
+      console.log(
+        `[upload-post] ${mp4FilePath} is optimal True 1080p High Profile (1 stream, ${(bitRate / 1e6).toFixed(1)} Mbps, ${(sizeBytes / (1024 * 1024)).toFixed(1)} MB <= 280 MB). Ready for TikTok direct ingest.`,
+      );
       return;
     }
 
-    if (hasMultipleVideoStreams && width === 1080 && height === 1920 && bitRate <= 9_500_000) {
+    if (hasMultipleVideoStreams && width === 1080 && height === 1920 && bitRate <= 18_000_000 && isUnderIos280MbCap) {
       // If resolution is already 1080p and bitrate is within target, cleanly strip out any secondary attached_pic / mjpeg streams without re-encoding!
       console.log(`[upload-post] Stripping secondary attached_pic video stream from ${mp4FilePath} to prevent TikTok recompression blur...`);
       const cleanedPath = `${mp4FilePath}.clean.mp4`;
@@ -439,7 +448,7 @@ async function ensureHighProfileMasterForUploadPost(
     }
 
     console.log(
-      `[upload-post] Remastering ${mp4FilePath} from (${profile}, ${width}x${height}, ${(bitRate / 1e6).toFixed(1)} Mbps) -> Clean High@L4.1 1080p HD (8.0M Peak <64MB Single-Chunk Anti-Pixelation Master)...`,
+      `[upload-post] Remastering ${mp4FilePath} from (${profile}, ${width}x${height}, ${(bitRate / 1e6).toFixed(1)} Mbps) -> Clean High@L4.2 1080p HD (14M Peak <=280MB Anti-Pixelation Master)...`,
     );
 
     const remasteredPath = `${mp4FilePath}.hq_remaster.mp4`;
@@ -462,7 +471,7 @@ async function ensureHighProfileMasterForUploadPost(
       "-profile:v",
       "high",
       "-level",
-      "4.1",
+      "4.2",
       "-pix_fmt",
       "yuv420p",
       "-colorspace",
@@ -476,33 +485,27 @@ async function ensureHighProfileMasterForUploadPost(
       "-movflags",
       "+faststart",
       "-crf",
-      "17",
+      "16",
       "-maxrate",
-      "8000k",
+      "14000k",
       "-bufsize",
-      "16000k",
+      "28000k",
       "-refs",
-      "4",
+      "3",
       "-bf",
       "2",
-      "-r",
-      "30",
-      "-g",
-      "60",
-      "-keyint_min",
-      "60",
       "-sc_threshold",
       "0",
       "-flags",
       "+cgop",
       "-x264-params",
-      "ref=4:bframes=2:aq-mode=3:aq-strength=1.0:psy-rd=1.0,0.10:deblock=0,0:rc-lookahead=40:me=umh:subme=8:trellis=2",
+      "ref=3:bframes=2:aq-mode=3:aq-strength=0.95:psy-rd=1.05,0.12:deblock=-1,-1:rc-lookahead=30",
       "-c:a",
       "aac",
       "-b:a",
-      "192k",
+      "256k",
       "-ar",
-      "44100",
+      "48000",
       "-ac",
       "2",
       remasteredPath,

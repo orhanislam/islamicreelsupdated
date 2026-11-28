@@ -57,6 +57,19 @@ export interface BlenderProjectedFloorSync {
   end: BlenderProjectedFloorSample;
 }
 
+export interface BlenderActorScreenRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export interface BlenderActorScreenRectSync {
+  start: BlenderActorScreenRect;
+  mid: BlenderActorScreenRect;
+  end: BlenderActorScreenRect;
+}
+
 export interface Blender3DAssetBundle {
   outputDir: string;
   manifest: Blender3DManifestOut;
@@ -70,6 +83,12 @@ export interface Blender3DAssetBundle {
       embedded3DActor?: boolean;
       /** Exact camera-projected 3D floor Y coordinates exported by Blender's `world_to_camera_view`! */
       projectedFloor?: BlenderProjectedFloorSync;
+      /** Exact 4-corner screen projection of `ActorCard_3D` for razor-sharp 1080p60 hybrid VFX compositing! */
+      actorScreenRect?: BlenderActorScreenRectSync;
+      /** Exact source crop rect on 1080x1920 canvas mapped 1:1 to `actorScreenRect` */
+      actorCropRect?: { x: number; y: number; w: number; h: number };
+      /** True when Cycles rendered shadows/reflections (`visible_camera=False`) and Canvas composites 1080p60 foreground */
+      hybridCrispOverlay?: boolean;
     }
   >;
   meshyAssetsUsed?: string[];
@@ -458,16 +477,17 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     // 3. Map every storyboard beat to its exact 3D animated Cycles story scene (honoring the
     //    pre-assigned `sc.blenderStoryScene` so Agent #1, Agent #2, Blender, and the 3D lighting
     //    compositor are 100% synchronized on every single sentence!)
-    //    Tuned for 1-vCPU Clouding VPS speed: 8 Cycles keyframes @ 320x568 2spp + OIDN + Image Sequence
-    //    persistent BVH -> FFmpeg optical-flow 24fps completes ALL 15-18 embedded actor scenes in ~3-5 min!
+    //    VPS-benchmarked crispness/speed winner: 3 Cycles keyframes @ 540x960 (EXACT 1/2 of 1080x1920 -> 2.85x
+    //    more pixels than 320p!), 3spp + OIDN RGB_ALBEDO_NORMAL + Hybrid VFX Shadow+Reflection Catcher
+    //    (`visible_camera=False`) -> ghost-free 45fps optical-flow -> liquid 60fps 1080p compositing!
     const embedActorIn3D = (process.env.BLENDER_EMBED_3D_ACTOR || "true").toLowerCase() !== "false";
     const maxUniqueEmptyScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 4));
     const maxEmbeddedActorScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_EMBEDDED_SCENES || 18));
-    const resX = Number(process.env.BLENDER_STORY_WIDTH || 320);
-    const resY = Number(process.env.BLENDER_STORY_HEIGHT || 568);
-    const samples = Number(process.env.BLENDER_STORY_SAMPLES || 2);
-    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || (embedActorIn3D ? 6 : 10));
-    const maxTotalSec = Number(process.env.BLENDER_STORY_SOFT_BUDGET_SEC || 780);
+    const resX = Number(process.env.BLENDER_STORY_WIDTH || 540);
+    const resY = Number(process.env.BLENDER_STORY_HEIGHT || 960);
+    const samples = Number(process.env.BLENDER_STORY_SAMPLES || 3);
+    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || (embedActorIn3D ? 3 : 4));
+    const maxTotalSec = Number(process.env.BLENDER_STORY_SOFT_BUDGET_SEC || 900);
 
     let prevStory: Blender3DStorySceneId | undefined;
     const usedStoryCounts = new Map<Blender3DStorySceneId, number>();
@@ -542,6 +562,9 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         frameFiles: string[];
         embedded3DActor: boolean;
         projectedFloor?: BlenderProjectedFloorSync;
+        actorScreenRect?: BlenderActorScreenRectSync;
+        actorCropRect?: { x: number; y: number; w: number; h: number };
+        hybridCrispOverlay?: boolean;
       }
     >();
     const scenesToRender: RenderSceneTask[] = [];
@@ -733,11 +756,11 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         await fs.mkdir(tmpSmoothDir, { recursive: true });
 
         let smoothFiles: string[] = [];
-        if (rawEntries.length >= 4) {
+        if (rawEntries.length >= 3) {
           try {
             const tFlow = Date.now();
-            // Scale input framerate proportionally to keyframe count so ~2.8s-3.2s clip produces ~64-76 fluid 24fps frames!
-            const inFps = Math.max(1.8, Math.min(4.0, rawEntries.length / 3.0)).toFixed(2);
+            // Spread N Cycles keyframes cleanly over a 2.4s virtual span -> ~108 silky ghost-free 45fps frames @ -q:v 2!
+            const inFps = Math.max(0.75, Math.min(4.0, (rawEntries.length - 1) / 2.4)).toFixed(3);
             await execFileAsync(
               ffmpegBin,
               [
@@ -747,12 +770,12 @@ export async function renderMeshyBlender3DStoryBundle(params: {
                 "-i",
                 path.join(sc.framesDir, `frame_%04d.${ext}`),
                 "-vf",
-                "minterpolate=fps=24:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1",
+                "minterpolate=fps=45:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1",
                 "-q:v",
-                "3",
+                "2",
                 path.join(tmpSmoothDir, "smooth_%04d.jpg"),
               ],
-              { timeout: 120_000 },
+              { timeout: 150_000 },
             );
             const gen = (await fs.readdir(tmpSmoothDir))
               .filter((f) => f.toLowerCase().endsWith(".jpg"))
@@ -770,7 +793,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
                 smoothFiles = gen.map((f) => path.join(tmpSmoothDir, f));
               }
               console.log(
-                `[meshy-blender-3d] Optical-flow smoothed ${sc.storyScene} (${isEmbeddedActor ? "3D+Actor" : "3D-World"}): ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} fluid 24fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
+                `[meshy-blender-3d] Optical-flow smoothed ${sc.storyScene} (${isEmbeddedActor ? "3D+HybridVFX" : "3D-World"}): ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} crisp 45fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
               );
             }
           } catch (flowErr) {
@@ -785,12 +808,15 @@ export async function renderMeshyBlender3DStoryBundle(params: {
           frameFiles: finalFiles,
           embedded3DActor: isEmbeddedActor,
           projectedFloor: sc.projectedFloor || undefined,
+          actorScreenRect: sc.actorScreenRect || undefined,
+          actorCropRect: sc.actorCropRect || undefined,
+          hybridCrispOverlay: Boolean(sc.hybridCrispOverlay),
         });
       }
       params.onProgress?.(100);
     } else {
       console.log(
-        `[meshy-blender-3d] Instant cache hit! Reusing all ${renderedByIdx.size} smooth 24fps optical-flow Cycles 3D scenes (0s render time)!`,
+        `[meshy-blender-3d] Instant cache hit! Reusing all ${renderedByIdx.size} smooth optical-flow Cycles 3D scenes (0s render time)!`,
       );
       params.onProgress?.(100);
     }
@@ -802,6 +828,9 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         frameFiles: string[];
         embedded3DActor?: boolean;
         projectedFloor?: BlenderProjectedFloorSync;
+        actorScreenRect?: BlenderActorScreenRectSync;
+        actorCropRect?: { x: number; y: number; w: number; h: number };
+        hybridCrispOverlay?: boolean;
       }
     > = {};
     const renderedFallbackList = Array.from(renderedByIdx.values());

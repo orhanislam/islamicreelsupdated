@@ -2537,7 +2537,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
         let ffmpegStderr = "";
         const bgPerceptualFilter = isVectorMotionGraphics
-          ? "unsharp=5:5:0.45:3:3:0.0"
+          ? "unsharp=5:5:0.60:3:3:0.0"
           : "hqdn3d=3.2:2.6:4.8:3.8,gblur=sigma=1.85,eq=brightness=-0.05:contrast=0.94:saturation=0.98";
         const subtitleFilterSuffix = hasNative3DText ? "" : `,subtitles='${escapedAssPath}'`;
         const videoFilterChain =
@@ -2550,6 +2550,22 @@ export async function executeRenderTask(opts: any): Promise<any> {
             : bgPerceptualFilter
               ? `[0:v]crop='min(iw,ih*9/16)':'min(iw*16/9,ih)',scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=${width}:${height},setsar=1,${bgPerceptualFilter}${subtitleFilterSuffix}[v]`
               : `[0:v]crop='min(iw,ih*9/16)':'min(iw*16/9,ih)',scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=${width}:${height},setsar=1${subtitleFilterSuffix}[v]`;
+
+        // Dynamic iOS TikTok <= 280 MB strict ceiling + optimal 1080p 60fps high-clarity mastering:
+        // - TikTok iOS app cap: 287.6 MB -> hard target ceiling <= 272 MB (strictly never exceeds 280 MB!)
+        // - TikTok Desktop Web (Playwright) & Upload-Post API: up to 3-4 GB, natively supports 1080p @ 60fps!
+        // - Sweet-spot 1080p60 peak bitrate: 14 Mbps @ CRF 15 (visually lossless ~85-115 MB/min, zero TikTok crush!)
+        const outputFps = isVectorMotionGraphics ? 60 : 30;
+        const outputGop = outputFps * 2;
+        const maxIosTikTokMb = 272;
+        const audioBitrateKbps = 256;
+        const maxVideoBitrateForSizeKbps = Math.max(
+          4500,
+          Math.floor((maxIosTikTokMb * 8 * 1024) / Math.max(10, Number(audioDur) || 60) - audioBitrateKbps - 180),
+        );
+        const targetMaxrateKbps = Math.min(isVectorMotionGraphics ? 14000 : 10000, maxVideoBitrateForSizeKbps);
+        const targetBufsizeKbps = targetMaxrateKbps * 2;
+        const targetCrf = isVectorMotionGraphics ? 15 : 17;
 
         // Build audio filter: Broadcast Voice Mastering + 100% Salafi Halal organic foley & ambience SFX track
         // (0% music, 0% instruments, 0% bells/chimes — uses universal amix + volume=N compensation instead of FFmpeg 5+ normalize=0 so FFmpeg 4.x/2018 static builds work & TTS keeps full -14 LUFS!)
@@ -2616,21 +2632,21 @@ export async function executeRenderTask(opts: any): Promise<any> {
             "-color_primaries bt709",
             "-color_range tv",
             "-movflags +faststart",
-            "-crf 18",
-            "-maxrate 5500k",
-            "-bufsize 11000k",
+            `-crf ${targetCrf}`,
+            `-maxrate ${targetMaxrateKbps}k`,
+            `-bufsize ${targetBufsizeKbps}k`,
             "-refs 3",
             "-bf 2",
-            "-r 30",
+            `-r ${outputFps}`,
             "-vsync cfr",
-            "-g 30",
-            "-keyint_min 30",
+            `-g ${outputGop}`,
+            `-keyint_min ${outputGop}`,
             "-sc_threshold 0",
             "-flags +cgop",
             "-x264-params ref=3:bframes=2:aq-mode=3:aq-strength=0.95:psy-rd=1.05,0.12:deblock=-1,-1:rc-lookahead=25",
             "-c:a aac",
             "-profile:a aac_low",
-            "-b:a 256k",
+            `-b:a ${audioBitrateKbps}k`,
             "-ar 48000",
             "-ac 2",
             `-t ${Number(audioDur).toFixed(2)}`,

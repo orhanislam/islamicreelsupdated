@@ -33,6 +33,14 @@ export interface BlenderEmbeddedActorCardSpec {
   lightEnergyPeak: number;
   symbolicOnly: boolean;
   usedLiveCode: boolean;
+  /** Exact source crop rect on the 1080x1920 actor canvas mapped 1:1 onto the 3D Blender card */
+  cropRect: { x: number; y: number; w: number; h: number };
+  /**
+   * When true (default), Blender Cycles renders the actor card in VFX Shadow+Reflection Catcher mode
+   * (`visible_camera=False`, `visible_shadow=True`, `visible_glossy=True`) and exports exact 4-corner
+   * `actorScreenRect` so the native 1080x1920 @ 60fps compositor renders the foreground character razor-sharp!
+   */
+  hybridCrispOverlay: boolean;
 }
 
 const FULL_W = 1080;
@@ -190,7 +198,8 @@ export async function exportSceneActorCardSequenceForBlender(params: {
   }
   const dynCropY = Math.max(480, calibratedBottomY - CROP_H);
 
-  // Pass 2: Blit every frame so `calibratedBottomY` sits EXACTLY on pixel `CARD_TEX_H - 2` (= Z=0.000m!)
+  // Pass 2: Blit every frame 1:1 edge-to-edge so `calibratedBottomY` sits EXACTLY on bottom pixel (= Z=0.000m!)
+  // and `cropRect` maps with 0.0px error onto Blender's projected `actorScreenRect` in Hybrid 1080p60 VFX mode!
   const { loadImage } = await import(/* @vite-ignore */ canvasPkg);
   for (let i = 0; i < rawFramePngs.length; i++) {
     const img = await loadImage(rawFramePngs[i]);
@@ -201,10 +210,10 @@ export async function exportSceneActorCardSequenceForBlender(params: {
       dynCropY,
       CROP_W,
       CROP_H,
-      4,
-      2,
-      CARD_TEX_W - 8,
-      CARD_TEX_H - 4,
+      0,
+      0,
+      CARD_TEX_W,
+      CARD_TEX_H,
     );
     const outPath = path.join(framesDir, `actor_${String(i + 1).padStart(4, "0")}.png`);
     await fs.writeFile(outPath, cardCanvas.toBuffer("image/png"));
@@ -241,5 +250,7 @@ export async function exportSceneActorCardSequenceForBlender(params: {
     lightEnergyPeak: symbolicOnly ? 480 : 280,
     symbolicOnly,
     usedLiveCode,
+    cropRect: { x: CROP_X, y: dynCropY, w: CROP_W, h: CROP_H },
+    hybridCrispOverlay: true,
   };
 }

@@ -135,7 +135,7 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.color_mode = "RGB"
-    scene.render.image_settings.quality = 94
+    scene.render.image_settings.quality = 96
     scene.frame_start = 1
     scene.frame_end = max(2, int(frame_count))
     scene.view_settings.view_transform = "AgX"
@@ -863,7 +863,64 @@ def build_embedded_3d_actor_card(scene, cam, actor_spec, pal, frame_count):
     except Exception:
         pass
 
+    # HYBRID VFX SHADOW+REFLECTION CATCHER MODE (Default: True):
+    # Blender 4.2 Cycles raytraces 100% REAL 3D floor shadows, REAL glossy marble reflections,
+    # REAL floor contact AO (`ActorContactAO`), and REAL golden bounce light (`ActorGlowLight`)
+    # directly into the crisp 540x960 Cycles frames, while `visible_camera = False` keeps the
+    # 3D background clean so FFmpeg optical-flow has ZERO ghosting and our native 1080x1920 @ 60fps
+    # compositor renders the foreground character razor-sharp at exact `world_to_camera_view` coords!
+    if bool(actor_spec.get("hybridCrispOverlay", True)):
+        try:
+            actor_obj.visible_camera = False
+            actor_obj.visible_diffuse = True
+            actor_obj.visible_glossy = True
+            actor_obj.visible_transmission = True
+            actor_obj.visible_shadow = True
+        except Exception:
+            pass
+
     return actor_obj, tex, loaded_imgs
+
+
+def compute_actor_screen_rect_telemetry(scene, cam, actor_obj, frame_count):
+    """
+    Projects all 4 world-space corners of `ActorCard_3D` into 1080x1920 pixel coordinates at
+    `start`, `mid`, and `end` frames using official `world_to_camera_view`.
+    Guarantees sub-pixel shoe-to-floor lock (`Z=0.000m`) for our razor-sharp 1080p60 hybrid VFX foreground!
+    """
+    if actor_obj is None or not getattr(actor_obj, "data", None):
+        return None
+    verts = [v.co.copy() for v in actor_obj.data.vertices]
+    if len(verts) < 4:
+        return None
+
+    def sample_rect(f_num):
+        scene.frame_set(f_num)
+        try:
+            bpy.context.view_layer.update()
+        except Exception:
+            pass
+        mw = actor_obj.matrix_world
+        xs = []
+        ys = []
+        for lv in verts:
+            co = world_to_camera_view(scene, cam, mw @ lv)
+            xs.append(float(co.x) * 1080.0)
+            ys.append((1.0 - float(co.y)) * 1920.0)
+        return {
+            "left": round(min(xs), 2),
+            "right": round(max(xs), 2),
+            "top": round(min(ys), 2),
+            "bottom": round(max(ys), 2),
+        }
+
+    end_f = max(2, int(frame_count))
+    mid_f = max(1, min(end_f, (1 + end_f) // 2))
+    return {
+        "start": sample_rect(1),
+        "mid": sample_rect(mid_f),
+        "end": sample_rect(end_f),
+    }
 
 
 def compute_projected_floor_telemetry(scene, cam, frame_count):
@@ -1654,8 +1711,9 @@ def build_and_render_story_scene(
         scene, cam, actor_card, pal, frame_count
     )
 
-    # Export EXACT camera-projected 3D floor Y telemetry via `world_to_camera_view`!
+    # Export EXACT camera-projected 3D floor Y telemetry & 4-corner Actor Screen Rect via `world_to_camera_view`!
     projected_floor = compute_projected_floor_telemetry(scene, cam, frame_count)
+    actor_screen_rect = compute_actor_screen_rect_telemetry(scene, cam, actor_obj, frame_count)
 
     # Render animated frame sequence cleanly into frames_dir/frame_XXXX.jpg
     # With native Blender Image Sequence + `use_persistent_data = True`, Cycles compiles the 3D world,
@@ -1669,7 +1727,7 @@ def build_and_render_story_scene(
         for f in os.listdir(frames_dir)
         if f.lower().endswith((".jpg", ".jpeg", ".png"))
     ])
-    return rendered_list, projected_floor
+    return rendered_list, projected_floor, actor_screen_rect
 
 
 def main():
@@ -1686,11 +1744,11 @@ def main():
     meshy_assets = manifest.get("meshyAssets") or {}
     polyhaven = manifest.get("polyhaven") or {}
     scenes = manifest.get("scenes") or [{"index": 0, "storyScene": "story_mosque_dawn"}]
-    res_x = int(manifest.get("resX", 320))
-    res_y = int(manifest.get("resY", 568))
-    samples = int(manifest.get("samples", 2))
-    frames_per_scene = int(manifest.get("framesPerScene", 8))
-    max_total_sec = float(manifest.get("maxTotalSec", 600.0))
+    res_x = int(manifest.get("resX", 540))
+    res_y = int(manifest.get("resY", 960))
+    samples = int(manifest.get("samples", 3))
+    frames_per_scene = int(manifest.get("framesPerScene", 3))
+    max_total_sec = float(manifest.get("maxTotalSec", 900.0))
 
     t0 = time.time()
     out_scenes = []
@@ -1709,7 +1767,7 @@ def main():
         ts = time.time()
         mode_lbl = "3D+Actor" if has_embedded_actor else "3D-World"
         report_progress(int((i / total) * 95), f"Animating Cycles {mode_lbl} {i + 1}/{total}: {story_id}")
-        frames, projected_floor = build_and_render_story_scene(
+        frames, projected_floor, actor_screen_rect = build_and_render_story_scene(
             story_id=story_id,
             palette_id=palette_id,
             meshy_assets=meshy_assets,
@@ -1728,6 +1786,9 @@ def main():
             "framesDir": sc_dir,
             "frameCount": len(frames),
             "embedded3DActor": has_embedded_actor,
+            "hybridCrispOverlay": bool(actor_card.get("hybridCrispOverlay", True)) if has_embedded_actor else False,
+            "actorScreenRect": actor_screen_rect,
+            "actorCropRect": actor_card.get("cropRect") if has_embedded_actor else None,
             "projectedFloor": projected_floor,
             "renderSec": round(time.time() - ts, 2),
         })

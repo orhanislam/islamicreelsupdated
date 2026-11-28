@@ -16,7 +16,7 @@ import {
   sanitizeLiveShotCode,
   verifyCompiledLiveShotDetailed,
 } from "../motion-live-codegen";
-import { renderMotionFrameToPngBuffer } from "../motion-graphics-renderer";
+import { MOTION_RENDER_FPS, renderMotionFrameToPngBuffer } from "../motion-graphics-renderer";
 import {
   buildScene3DCharacterLighting,
   drawArticulatedKinematicsPerson,
@@ -836,6 +836,43 @@ async function main() {
     }
     console.log(
       `✔ 13. Live Zero-Repetition Engine verified (proxyBlocked=${expBare}/0, customPhys=${physCustom}px, customExpl=${expCustomExpl}px, useCharacter=false->symbolicOnly & no footsteps, live3DSpec & sfxHint active)!`,
+    );
+
+    // 14. Verify Razor-Sharp 1080p 60fps Hybrid VFX Mode (`visible_camera=False` Cycles + 1080p60 native actor blit)
+    //     + Dynamic <=280MB iOS TikTok mastering + 60fps preservation in Upload-Post!
+    assert.strictEqual(MOTION_RENDER_FPS, 60, `Motion renderer MUST default to 60fps (got ${MOTION_RENDER_FPS})`);
+    assert.strictEqual(exportedCard!.hybridCrispOverlay, true, "Actor card spec must default to hybridCrispOverlay=true");
+    assert(exportedCard!.cropRect && exportedCard!.cropRect.w === 800 && exportedCard!.cropRect.h === 536, "Actor card must export exact cropRect");
+
+    const hybridRect = { left: 190, top: 680, right: 890, bottom: 1150 };
+    const hybridBundle = {
+      ...fakeBundle,
+      animatedStoryScenes: {
+        0: {
+          storyScene: "story_quran_revelation_light" as const,
+          frameFiles: [bgPath, bgPath],
+          embedded3DActor: true,
+          hybridCrispOverlay: true,
+          actorScreenRect: { start: hybridRect, mid: hybridRect, end: hybridRect },
+          actorCropRect: exportedCard!.cropRect,
+        },
+      },
+    };
+    const pngHybrid = await renderMotionFrameToPngBuffer(plan, 2.0, { blenderBundle: hybridBundle });
+    assert(
+      !pngHybrid.equals(pngWithEmbedded),
+      "Hybrid Crisp 1080p60 VFX mode MUST composite razor-sharp 1080p foreground actor into actorScreenRect!",
+    );
+    for (const token of ["visible_camera = False", "compute_actor_screen_rect_telemetry", "actorScreenRect", "hybridCrispOverlay"]) {
+      assert(pyScript.includes(token), `blender_3d_story_animator.py missing Hybrid VFX token: ${token}`);
+    }
+    const renderFnSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "render.functions.ts"), "utf-8");
+    const autopilotSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "autopilot.functions.ts"), "utf-8");
+    assert(renderFnSrc.includes("maxIosTikTokMb = 272"), "render.functions.ts must enforce <=280MB iOS TikTok ceiling");
+    assert(renderFnSrc.includes("const outputFps = isVectorMotionGraphics ? 60 : 30"), "render.functions.ts must export 60fps for motion graphics");
+    assert(autopilotSrc.includes("18_000_000") && autopilotSrc.includes("280 * 1024 * 1024"), "autopilot.functions.ts must preserve 1080p60 masters up to 18Mbps & <=280MB");
+    console.log(
+      `✔ 14. Razor-Sharp 1080p 60fps Hybrid VFX + 540x960 Cycles + <=280MB iOS TikTok Master verified (FPS=${MOTION_RENDER_FPS}, hybridCrispOverlay=true)!`,
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

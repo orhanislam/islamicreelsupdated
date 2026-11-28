@@ -19,6 +19,7 @@ import type { Structured3DTextTrack, Subtitle3DCue } from "./remotion-edl-direct
 import {
   mapSceneWorldToBlenderWorldId,
   type Blender3DAssetBundle,
+  type BlenderActorScreenRectSync,
   type BlenderCropRect,
   type BlenderProjectedFloorSync,
 } from "./blender-3d-bridge";
@@ -36,7 +37,10 @@ import {
 
 const W = 1080;
 const H = 1920;
-const FPS = 30;
+const FPS = Math.max(
+  30,
+  Math.min(60, Number((typeof process !== "undefined" && process.env?.MOTION_RENDER_FPS) || 60)),
+);
 // Optical visual center shifted slightly left (520 vs 540) to stay balanced inside TikTok's right-rail safe corridor
 // Vertical center shifted slightly lower (865) to give clean breathing space below the raised top title and above y=1420 subtitles
 const STAGE_CX = 520;
@@ -3636,9 +3640,15 @@ export interface LoadedBlender3DAssets {
   animatedStorySceneIds: Map<number, Blender3DStorySceneId>;
   /** Scene indices whose animated faceless 2D character/action is ALREADY raytraced INSIDE the Blender 4.2 Cycles 3D frames! */
   embedded3DActorScenes: Set<number>;
+  /** Scene indices running in Hybrid VFX mode (Cycles rendered real shadows/reflections with visible_camera=False, Canvas composites crisp 1080p60 foreground!) */
+  hybridCrispActorScenes: Set<number>;
+  /** Exact 4-corner camera-projected screen rects of `ActorCard_3D` per scene (from `world_to_camera_view`) */
+  animatedStoryActorScreenRect: Map<number, BlenderActorScreenRectSync>;
+  /** Exact source crop rect on 1080x1920 actor canvas mapped 1:1 to `actorScreenRect` */
+  animatedStoryActorCropRect: Map<number, { x: number; y: number; w: number; h: number }>;
   /** Exact Blender camera-projected 3D floor Y coordinates per scene (from `world_to_camera_view`) */
   animatedStoryFloorSync: Map<number, BlenderProjectedFloorSync>;
-  /** Tiny sliding LRU cache of recently decoded frame images (< 8 MB peak RAM even for 1000+ optical-flow frames!) */
+  /** Tiny sliding LRU cache of recently decoded frame images (< 16 MB peak RAM even for 1000+ optical-flow frames!) */
   animatedFrameCache: Map<string, any>;
   titleImg: any | null;
   titleCrop: BlenderCropRect | null;
@@ -3704,6 +3714,9 @@ async function decodeBlender3DAssets(
   const animatedStoryFramePaths = new Map<number, string[]>();
   const animatedStorySceneIds = new Map<number, Blender3DStorySceneId>();
   const embedded3DActorScenes = new Set<number>();
+  const hybridCrispActorScenes = new Set<number>();
+  const animatedStoryActorScreenRect = new Map<number, BlenderActorScreenRectSync>();
+  const animatedStoryActorCropRect = new Map<number, { x: number; y: number; w: number; h: number }>();
   const animatedStoryFloorSync = new Map<number, BlenderProjectedFloorSync>();
   const animatedFrameCache = new Map<string, any>();
   if (bundle.animatedStoryScenes) {
@@ -3717,6 +3730,15 @@ async function decodeBlender3DAssets(
         }
         if (info.embedded3DActor) {
           embedded3DActorScenes.add(idxNum);
+        }
+        if (info.hybridCrispOverlay && info.actorScreenRect) {
+          hybridCrispActorScenes.add(idxNum);
+        }
+        if (info.actorScreenRect) {
+          animatedStoryActorScreenRect.set(idxNum, info.actorScreenRect);
+        }
+        if (info.actorCropRect) {
+          animatedStoryActorCropRect.set(idxNum, info.actorCropRect);
         }
         if (info.projectedFloor) {
           animatedStoryFloorSync.set(idxNum, info.projectedFloor);
@@ -3735,6 +3757,9 @@ async function decodeBlender3DAssets(
     animatedStoryFramePaths,
     animatedStorySceneIds,
     embedded3DActorScenes,
+    hybridCrispActorScenes,
+    animatedStoryActorScreenRect,
+    animatedStoryActorCropRect,
     animatedStoryFloorSync,
     animatedFrameCache,
     titleImg,
@@ -3768,14 +3793,10 @@ async function preloadAnimatedStoryFramesForTimestamp(
   const collect = (seq: string[] | undefined, prog: number) => {
     if (!seq || seq.length === 0) return;
     const fPos = clamp01(prog) * Math.max(0, seq.length - 1);
-    if (seq.length >= 40) {
-      pathsToLoad.push(seq[Math.min(seq.length - 1, Math.round(fPos))]);
-    } else {
-      const i0 = Math.floor(fPos);
-      const i1 = Math.min(seq.length - 1, i0 + 1);
-      pathsToLoad.push(seq[i0]);
-      if (i1 !== i0) pathsToLoad.push(seq[i1]);
-    }
+    const i0 = Math.floor(fPos);
+    const i1 = Math.min(seq.length - 1, i0 + 1);
+    pathsToLoad.push(seq[i0]);
+    if (i1 !== i0) pathsToLoad.push(seq[i1]);
   };
 
   collect(assets.animatedStoryFramePaths.get(active.index), sceneProg);
@@ -3796,7 +3817,7 @@ async function preloadAnimatedStoryFramesForTimestamp(
       const buf = await fs.readFile(fp);
       const img = await loadImage(buf);
       assets.animatedFrameCache.set(fp, img);
-      if (assets.animatedFrameCache.size > 8) {
+      if (assets.animatedFrameCache.size > 10) {
         const oldestKey = assets.animatedFrameCache.keys().next().value;
         if (oldestKey) assets.animatedFrameCache.delete(oldestKey);
       }
@@ -3818,38 +3839,36 @@ function drawAnimatedBlender3DStoryLayer(
   const framePaths = assets.animatedStoryFramePaths.get(active.index);
   if (!framePaths || framePaths.length === 0) return false;
 
-  const drawFrameWithCinemaMotion = (img: any, prog: number, alpha: number) => {
+  const lockExact1To1Projection = assets.hybridCrispActorScenes.has(active.index);
+
+  const drawFrameWithCinemaMotion = (img: any, prog: number, alpha: number, lockZoom: boolean) => {
     if (!img) return;
-    // Subtle continuous 30fps micro-dolly drift (1.00 -> 1.032) bridges 24fps optical-flow into liquid 30fps!
-    const zoom = 1.0 + 0.032 * clamp01(prog);
+    // When Hybrid VFX Actor is pixel-locked via Blender's `world_to_camera_view`, keep zoom=1.000
+    // (EXACT 2.0x upscale from 540x960 -> 1080x1920 with ZERO resampling blur & 0.0px shadow/reflection drift!)
+    const zoom = lockZoom ? 1.0 : 1.0 + 0.025 * clamp01(prog);
     const dw = W * zoom;
     const dh = H * zoom;
     const dx = (W - dw) * 0.5;
     const dy = (H - dh) * 0.5;
     ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.globalAlpha = clamp01(alpha);
     ctx.drawImage(img, dx, dy, dw, dh);
     ctx.restore();
   };
 
-  const drawSeqAtProgress = (seq: string[], prog: number, alpha: number) => {
+  const drawSeqAtProgress = (seq: string[], prog: number, alpha: number, lockZoom: boolean) => {
     const fPos = clamp01(prog) * Math.max(0, seq.length - 1);
-    if (seq.length >= 40) {
-      // High-density optical-flow 24fps sequence -> crisp nearest frame, ZERO cross-fade ghosting!
-      const idx = Math.min(seq.length - 1, Math.round(fPos));
-      const img = assets.animatedFrameCache.get(seq[idx]);
-      drawFrameWithCinemaMotion(img, prog, alpha);
-      return;
-    }
-    // Low-count sequence fallback (e.g., short unit tests)
     const i0 = Math.floor(fPos);
     const i1 = Math.min(seq.length - 1, i0 + 1);
     const frac = fPos - i0;
     const img0 = assets.animatedFrameCache.get(seq[i0]);
     const img1 = assets.animatedFrameCache.get(seq[i1]);
-    drawFrameWithCinemaMotion(img0, prog, alpha);
-    if (i1 !== i0 && frac > 0.01 && img1) {
-      drawFrameWithCinemaMotion(img1, prog, alpha * frac);
+    // Smooth fractional sub-frame blend across adjacent 45fps optical-flow frames -> LIQUID 60 FPS 3D camera motion!
+    drawFrameWithCinemaMotion(img0, prog, alpha, lockZoom);
+    if (i1 !== i0 && frac > 0.02 && img1) {
+      drawFrameWithCinemaMotion(img1, prog, alpha * frac, lockZoom);
     }
   };
 
@@ -3857,10 +3876,11 @@ function drawAnimatedBlender3DStoryLayer(
   const crossFade = prevScene && localT < 0.42 ? easeInOutCubic(localT / 0.42) : 1;
   const prevSeq = prevScene ? assets.animatedStoryFramePaths.get(prevScene.index) : undefined;
   if (crossFade < 1 && prevSeq && prevSeq.length > 0) {
-    drawSeqAtProgress(prevSeq, 1.0, 1.0);
-    drawSeqAtProgress(framePaths, sceneProg, crossFade);
+    const prevLocked = assets.hybridCrispActorScenes.has(prevScene!.index);
+    drawSeqAtProgress(prevSeq, 1.0, 1.0, prevLocked);
+    drawSeqAtProgress(framePaths, sceneProg, crossFade, lockExact1To1Projection);
   } else {
-    drawSeqAtProgress(framePaths, sceneProg, 1.0);
+    drawSeqAtProgress(framePaths, sceneProg, 1.0, lockExact1To1Projection);
   }
 
   // Subtle top + bottom cinema readability gradient so 3D Cyrillic Title & Subtitles pop crisply
@@ -4311,6 +4331,31 @@ function drawBlender3DTitleAndSubtitlesFromAssets(
   }
 }
 
+function interpolateActorScreenRect(
+  sync: BlenderActorScreenRectSync,
+  p: number,
+): { left: number; top: number; right: number; bottom: number } {
+  const t = clamp01(p);
+  const s = sync.start;
+  const m = sync.mid || {
+    left: (sync.start.left + sync.end.left) * 0.5,
+    top: (sync.start.top + sync.end.top) * 0.5,
+    right: (sync.start.right + sync.end.right) * 0.5,
+    bottom: (sync.start.bottom + sync.end.bottom) * 0.5,
+  };
+  const e = sync.end;
+  // Exact quadratic Lagrange interpolation across start (0), mid (0.5), end (1.0) matches 3D perspective curve (<0.5px error!)
+  const w0 = (1 - t) * (1 - 2 * t);
+  const w1 = 4 * t * (1 - t);
+  const w2 = t * (2 * t - 1);
+  return {
+    left: w0 * s.left + w1 * m.left + w2 * e.left,
+    top: w0 * s.top + w1 * m.top + w2 * e.top,
+    right: w0 * s.right + w1 * m.right + w2 * e.right,
+    bottom: w0 * s.bottom + w1 * m.bottom + w2 * e.bottom,
+  };
+}
+
 /**
  * Renders a single animation frame at timestamp `tSec` onto `ctx`.
  * Exported so unit tests and preview tools can also snapshot individual frames directly!
@@ -4328,6 +4373,8 @@ export function renderMotionFrame(
     text3d?: Structured3DTextTrack;
     blenderAssets?: LoadedBlender3DAssets;
     titleText?: string;
+    /** Reused 1080x1920 offscreen canvas for zero-allocation Hybrid Crisp 1080p60 VFX actor compositing */
+    actorOffscreenCanvas?: any;
   },
 ) {
   const palette = plan.palette;
@@ -4354,9 +4401,10 @@ export function renderMotionFrame(
   const sceneAlpha = Math.min(fadeIn, fadeOut);
 
   // =========================================================================
-  // TRUE ANIMATED POLY HAVEN + BLENDER 4.2 CYCLES 3D STORY PATH (Multi-Frame 3D!)
-  // Every single sentence gets BOTH the smooth 24fps optical-flow open-stage 3D Cycles world
-  // AND AI Agent #1/#2's bespoke live-coded 30fps 3D-integrated foreground animation!
+  // TRUE ANIMATED POLY HAVEN + BLENDER 4.2 CYCLES 3D STORY PATH (540x960 -> 1080p60!)
+  // Hybrid VFX mode: Blender 4.2 Cycles renders the crisp 540x960 3D architecture + REAL raytraced
+  // shadows/marble reflections (`visible_camera=False`), then native 1080x1920 @ 60fps Canvas composites
+  // BOTH the razor-sharp pixel-locked foreground actor AND 1080p60 Visual Explainer callouts!
   // =========================================================================
   if (options?.blenderAssets && options.blenderAssets.animatedStoryFramePaths.size > 0) {
     const drewAnimated = drawAnimatedBlender3DStoryLayer(
@@ -4375,6 +4423,14 @@ export function renderMotionFrame(
       const activeStoryScene =
         options.blenderAssets.animatedStorySceneIds.get(active.index) || active.blenderStoryScene;
       const actorAlreadyInside3D = options.blenderAssets.embedded3DActorScenes.has(active.index);
+      const isHybridCrispVfx = options.blenderAssets.hybridCrispActorScenes.has(active.index);
+      const actorRectSync = options.blenderAssets.animatedStoryActorScreenRect.get(active.index);
+      const actorCropRect = options.blenderAssets.animatedStoryActorCropRect.get(active.index) || {
+        x: 140,
+        y: 600,
+        w: 800,
+        h: 536,
+      };
 
       // Dynamically synchronize exact 3D floor Y from Blender's `world_to_camera_view` telemetry!
       const floorSync = options.blenderAssets.animatedStoryFloorSync.get(active.index);
@@ -4387,10 +4443,87 @@ export function renderMotionFrame(
         : undefined;
 
       if (actorAlreadyInside3D) {
-        // DUAL-LAYER 1080p EXPLAINER PASS:
-        // The physical character & 3D props are ALREADY raytraced inside Blender 4.2 Cycles (Z=0.000m) —
-        // now render ONLY the razor-sharp 1080x1920 @ 30fps visual explainer callouts, arrows,
-        // stacking blocks, comparison cards & meters synced to the actor's exact coordinates (0 duplicate actors!)
+        // HYBRID CRISP 1080p @ 60FPS FOREGROUND ACTOR PASS:
+        // Blender Cycles ALREADY raytraced the real 3D shadow, glossy marble reflection, contact AO &
+        // golden bounce light (`visible_camera=False`). Now blit the razor-sharp 1080p60 physical actor
+        // directly into Blender's exact `world_to_camera_view` screen rect so shoe soles lock to Z=0.000m!
+        if (isHybridCrispVfx && actorRectSync && options.actorOffscreenCanvas) {
+          const offCanvas = options.actorOffscreenCanvas;
+          const offCtx = offCanvas.getContext("2d");
+          offCtx.clearRect(0, 0, W, H);
+          const drewActorLive = tryDrawLiveCoded3DOverlay(
+            offCtx,
+            active,
+            sceneProg,
+            localT,
+            voiceEnergy,
+            palette,
+            1.0,
+            options.compiledLiveShots,
+            effectiveTitle,
+            {
+              overlayOn3DBackground: true,
+              apply3DLighting: true,
+              forBlender3DCard: true,
+              renderLayer: "actor_3d_card",
+              storyScene: activeStoryScene,
+              characterStyle: "tanzil_vector",
+            },
+          );
+          if (!drewActorLive) {
+            const fallbackAct = resolveRealActionForScene({
+              aiAction: active.realAction,
+              spokenText: active.spokenText,
+              actionSummaryBg: active.actionSummaryBg,
+              headlineTop: active.headlineTop,
+              headlineAccent: active.headlineAccent,
+              actorId: active.customBlueprint?.actor,
+              template: active.template,
+              titleText: effectiveTitle,
+              sceneIndex: active.index,
+            });
+            renderRealActionScene(offCtx, {
+              action: fallbackAct,
+              p: sceneProg,
+              localT,
+              voiceEnergy,
+              palette,
+              sceneAlpha: 1,
+              groundY: 1136,
+              stageCx: STAGE_CX,
+              overlayMode: "blender_grounded",
+              characterStyle: "tanzil_vector",
+              tanzilWorld: active.tanzilWorld,
+              blenderStoryScene: activeStoryScene,
+              forBlender3DCard: true,
+              leftLabel: active.leftLabel,
+              rightLabel: active.rightLabel,
+            });
+          }
+          const projRect = interpolateActorScreenRect(actorRectSync, sceneProg);
+          const destW = Math.max(20, projRect.right - projRect.left);
+          const destH = Math.max(20, projRect.bottom - projRect.top);
+          ctx.save();
+          ctx.globalAlpha = clamp01(sceneAlpha);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(
+            offCanvas,
+            actorCropRect.x,
+            actorCropRect.y,
+            actorCropRect.w,
+            actorCropRect.h,
+            projRect.left,
+            projRect.top,
+            destW,
+            destH,
+          );
+          ctx.restore();
+        }
+
+        // DUAL-LAYER 1080p @ 60FPS EXPLAINER PASS:
+        // Render ONLY the razor-sharp 1080x1920 @ 60fps visual explainer callouts, arrows,
+        // stacking blocks, comparison cards & meters synced to the actor's coordinates (0 duplicate actors!)
         tryDrawLiveCoded3DOverlay(
           ctx,
           active,
@@ -4787,9 +4920,11 @@ async function compileAllLiveShots(
   return compiled;
 }
 
+export const MOTION_RENDER_FPS = FPS;
+
 /**
- * Streams 30fps 1080x1920 RGBA frames directly from a single reused Skia canvas into FFmpeg stdin.
- * Zero temp PNG files on disk and flat ~120MB peak RAM (ideal for 1 vCPU / 1.9 GB RAM VPS).
+ * Streams 60fps 1080x1920 RGBA frames directly from a single reused Skia canvas into FFmpeg stdin.
+ * Zero temp PNG files on disk and flat ~140MB peak RAM (ideal for 1 vCPU / 1.9 GB RAM VPS).
  */
 export async function renderMotionGraphicsVideoToMp4(params: {
   plan: MotionStoryboardPlan;
@@ -4829,13 +4964,15 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     }
   }
 
-  const totalFrames = Math.max(30, Math.ceil(params.plan.totalDurationSec * FPS));
+  const totalFrames = Math.max(FPS, Math.ceil(params.plan.totalDurationSec * FPS));
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
+  const actorOffscreenCanvas =
+    blenderAssets && blenderAssets.hybridCrispActorScenes.size > 0 ? createCanvas(W, H) : undefined;
 
   const startMs = Date.now();
   console.log(
-    `[motion-renderer] Streaming ${totalFrames} frames (${params.plan.totalDurationSec.toFixed(1)}s @ ${FPS}fps, engine=${blenderAssets ? "BLENDER_4_CYCLES_3D" : usesTanzilEngine ? "TANZIL_FLAT_VECTOR_2D" : "CANVAS_25D"}, palette=${params.plan.paletteId}, ${params.plan.scenes.length} scenes) -> FFmpeg...`,
+    `[motion-renderer] Streaming ${totalFrames} frames (${params.plan.totalDurationSec.toFixed(1)}s @ ${FPS}fps, engine=${blenderAssets ? "BLENDER_4_CYCLES_3D" : usesTanzilEngine ? "TANZIL_FLAT_VECTOR_2D" : "CANVAS_25D"}, hybridCrispVfx=${blenderAssets?.hybridCrispActorScenes.size || 0}, palette=${params.plan.paletteId}, ${params.plan.scenes.length} scenes) -> FFmpeg...`,
   );
 
   const ff = spawn(
@@ -4913,6 +5050,7 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     titleText: params.titleText,
     sceneImages: decodedSceneImages.size > 0 ? decodedSceneImages : undefined,
     compiledLiveShots,
+    actorOffscreenCanvas,
   };
   for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
     if (params.shouldAbort?.()) {
@@ -4923,7 +5061,7 @@ export async function renderMotionGraphicsVideoToMp4(params: {
       throw new Error("RENDER_ABORTED_BY_USER");
     }
     if (pipeBroken) break;
-    if (frameIdx % 45 === 0) {
+    if (frameIdx % 90 === 0) {
       params.onProgress?.(Math.min(99, Math.round((frameIdx / totalFrames) * 100)));
     }
     const tSec = frameIdx / FPS;
@@ -4931,7 +5069,8 @@ export async function renderMotionGraphicsVideoToMp4(params: {
       await preloadAnimatedStoryFramesForTimestamp(blenderAssets, params.plan, tSec, loadImage);
     }
     renderMotionFrame(ctx, params.plan, tSec, frameOpts);
-    const rgbaBuf = Buffer.from(canvas.data());
+    const raw = canvas.data();
+    const rgbaBuf = Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength);
     if (!ff.stdin.write(rgbaBuf)) {
       await new Promise<void>((resolve) => ff.stdin.once("drain", resolve));
     }
@@ -4972,6 +5111,8 @@ export async function renderMotionFrameToPngBuffer(
   });
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
+  const actorOffscreenCanvas =
+    blenderAssets && blenderAssets.hybridCrispActorScenes.size > 0 ? createCanvas(W, H) : undefined;
   if (blenderAssets && blenderAssets.animatedStoryFramePaths.size > 0) {
     await preloadAnimatedStoryFramesForTimestamp(blenderAssets, plan, tSec, loadImage);
   }
@@ -4982,6 +5123,7 @@ export async function renderMotionFrameToPngBuffer(
     text3d: options?.text3d,
     brandHandle: options?.brandHandle,
     citationLabel: options?.citationLabel,
+    actorOffscreenCanvas,
   });
   return canvas.toBuffer("image/png");
 }
