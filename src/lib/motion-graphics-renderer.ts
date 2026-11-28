@@ -34,6 +34,7 @@ import {
   pickTanzilWorldForScene,
   type TanzilWorldId,
 } from "./tanzil-vector-style";
+import { buildSeriesBadgeForTitle } from "./viral-strategy";
 
 const W = 1080;
 const H = 1920;
@@ -2300,14 +2301,95 @@ function findActiveSubtitleWordIndex(words: Subtitle3DCue["words"], tSec: number
   return best;
 }
 
+/**
+ * Renders two ultra-minimalist, Dark-Luxury retention overlays strictly inside TikTok 9:16 Safe Zones:
+ *  1) 0.0s–2.85s Opening Series & Hook Strip at y=398 (100% opaque at Frame 0 for TikTok cover_timestamp=0!)
+ *  2) Last 2.6s Follow Micro-Cue at y=1268 (cleanly above y=1408 subtitles) to convert viewers to followers.
+ */
+function drawViralSeriesAndFollowOverlays(
+  ctx: any,
+  titleText: string,
+  tSec: number,
+  totalDurationSec: number,
+  palette: MotionPaletteSpec,
+) {
+  // 1. 0.0s–2.85s Instant Opening Series Badge (full visibility at Frame 0!)
+  if (tSec <= 2.85) {
+    const openAlpha = tSec <= 2.35 ? 1.0 : clamp01((2.85 - tSec) / 0.50);
+    if (openAlpha > 0.02) {
+      const badgeLabel = buildSeriesBadgeForTitle(titleText);
+      ctx.save();
+      ctx.globalAlpha = openAlpha;
+      ctx.font = `800 22px ${bodyFont}`;
+      const textW = ctx.measureText(badgeLabel).width;
+      const pillW = Math.min(720, Math.max(260, textW + 70));
+      const pillH = 44;
+      const pillX = STAGE_CX - pillW / 2;
+      const pillY = 398 - pillH / 2;
+
+      ctx.fillStyle = "rgba(5, 9, 18, 0.86)";
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 22);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(245, 197, 66, 0.72)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // 24K gold indicator dot
+      ctx.fillStyle = palette.accent || "#F5C542";
+      ctx.beginPath();
+      ctx.arc(pillX + 24, 398, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#FFF7DB";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(badgeLabel, STAGE_CX + 8, 399, pillW - 52);
+      ctx.restore();
+    }
+  }
+
+  // 2. Final 2.6s Follow Micro-Cue (cleanly above subtitles at y=1268)
+  if (totalDurationSec >= 12 && tSec >= totalDurationSec - 2.6) {
+    const closeAlpha = clamp01((tSec - (totalDurationSec - 2.6)) / 0.35);
+    if (closeAlpha > 0.02) {
+      const cueLabel = "+ ПОСЛЕДВАЙ ЗА СЛЕДВАЩАТА ЧАСТ";
+      ctx.save();
+      ctx.globalAlpha = closeAlpha * 0.94;
+      ctx.font = `800 21px ${bodyFont}`;
+      const textW = ctx.measureText(cueLabel).width;
+      const pillW = Math.min(680, Math.max(360, textW + 56));
+      const pillH = 42;
+      const pillX = STAGE_CX - pillW / 2;
+      const pillY = 1268 - pillH / 2;
+
+      ctx.fillStyle = "rgba(5, 9, 18, 0.88)";
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 21);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(245, 197, 66, 0.78)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = "#F7D060";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(cueLabel, STAGE_CX, 1269, pillW - 36);
+      ctx.restore();
+    }
+  }
+}
+
 function drawBlender3DTitleAndSubtitles(
   ctx: any,
   text3d: Structured3DTextTrack,
   tSec: number,
   palette: MotionPaletteSpec,
 ) {
-  // 1. TOP ZONE: Clean Blender 3D Extruded Title (y = 258..330, zero extra pill clutter)
-  const titleEnter = easeOutBack(clamp01(tSec / 0.45));
+  // 1. TOP ZONE: Clean Blender 3D Extruded Title (y = 258..330, 100% crisp at Frame 0!)
+  const titleEnter = easeOutBack(clamp01(0.35 + tSec / 0.35));
   const titleFloatY = Math.sin(tSec * 1.2) * 2.2;
   const titleSkew = Math.sin(tSec * 0.75) * 0.018;
 
@@ -2336,9 +2418,9 @@ function drawBlender3DTitleAndSubtitles(
         tSec + idx * 0.15,
         {
           depthLayers: 6,
-          scale: 0.92 + 0.08 * titleEnter,
+          scale: 0.94 + 0.06 * titleEnter,
           tiltSkewX: titleSkew,
-          alpha: clamp01(tSec / 0.22),
+          alpha: 1.0,
         },
       );
     });
@@ -4159,12 +4241,12 @@ function drawBlender3DTitleAndSubtitlesFromAssets(
   tSec: number,
   palette: MotionPaletteSpec,
 ) {
-  // 1. REAL BLENDER 4.2 CYCLES 3D TOP TITLE (y ~ 282, subtle shadow, zero top pill clutter!)
+  // 1. REAL BLENDER 4.2 CYCLES 3D TOP TITLE (y ~ 286, 100% crisp at Frame 0 for TikTok cover_timestamp=0!)
   if (assets.titleImg) {
-    const titleEnter = easeOutBack(clamp01(tSec / 0.45));
-    const titleAlpha = clamp01(tSec / 0.20);
+    const titleEnter = easeOutBack(clamp01(0.35 + tSec / 0.35));
+    const titleAlpha = 1.0;
     const floatY = Math.sin(tSec * 1.15) * 2.5;
-    const pop = 0.92 + 0.08 * titleEnter;
+    const pop = 0.94 + 0.06 * titleEnter;
     const crop = assets.titleCrop && !assets.titleCrop.empty
       ? assets.titleCrop
       : { x: 0, y: 0, w: assets.titleImg.width, h: assets.titleImg.height };
@@ -4568,6 +4650,13 @@ export function renderMotionFrame(
         ...options,
         citationLabel: undefined,
       });
+      drawViralSeriesAndFollowOverlays(
+        ctx,
+        effectiveTitle || options.text3d?.titleLines?.join(" ") || "",
+        tSec,
+        plan.totalDurationSec,
+        palette,
+      );
       if (options.text3d) {
         drawBlender3DTitleAndSubtitlesFromAssets(ctx, options.blenderAssets, options.text3d, tSec, palette);
       }
@@ -4630,6 +4719,13 @@ export function renderMotionFrame(
       ...options,
       citationLabel: undefined, // Clean top title with zero pill clutter!
     });
+    drawViralSeriesAndFollowOverlays(
+      ctx,
+      effectiveTitle || options.text3d?.titleLines?.join(" ") || "",
+      tSec,
+      plan.totalDurationSec,
+      palette,
+    );
 
     if (options.text3d) {
       drawBlender3DTitleAndSubtitlesFromAssets(ctx, options.blenderAssets, options.text3d, tSec, palette);
@@ -4767,6 +4863,13 @@ export function renderMotionFrame(
       ...options,
       citationLabel: options?.text3d?.citationBadge ? undefined : options?.citationLabel,
     });
+    drawViralSeriesAndFollowOverlays(
+      ctx,
+      effectiveTitle || options?.text3d?.titleLines?.join(" ") || "",
+      tSec,
+      plan.totalDurationSec,
+      palette,
+    );
 
     if (options?.text3d) {
       drawBlender3DTitleAndSubtitles(ctx, options.text3d, tSec, palette);
@@ -4855,6 +4958,13 @@ export function renderMotionFrame(
     ...options,
     citationLabel: options?.text3d?.citationBadge ? undefined : options?.citationLabel,
   });
+  drawViralSeriesAndFollowOverlays(
+    ctx,
+    effectiveTitle || options?.text3d?.titleLines?.join(" ") || "",
+    tSec,
+    plan.totalDurationSec,
+    palette,
+  );
   if (options?.text3d) {
     drawBlender3DTitleAndSubtitles(ctx, options.text3d, tSec, palette);
   }

@@ -1532,9 +1532,9 @@ export function auditAndRefineNarrationScript(narrationText: string): {
     if (beforePass === s) break;
   }
 
-  // 4. Natural pause tags between major sections
-  s = s.replace(/(?<!<break[^>]*>)\n\n+/g, ' <break time="0.7s" />\n\n');
-  s = s.replace(/(?:<break[^>]*>\s*){2,}/g, '<break time="0.7s" />');
+  // 4. Crisp short breath tags between major sections (no slow 0.7s dead silence in 0-5s hook!)
+  s = s.replace(/(?<!<break[^>]*>)\n\n+/g, ' <break time="0.25s" />\n\n');
+  s = s.replace(/(?:<break[^>]*>\s*){2,}/g, '<break time="0.25s" />');
 
   const segments = s.split(/<break[^>]*>/).map((seg) => seg.trim()).filter(Boolean);
 

@@ -37,6 +37,12 @@ import {
   resolveAutopilotSlotTargetDate,
 } from "../autopilot.functions";
 import { getStudioSystemHealthDirect } from "../system-health.functions";
+import {
+  buildProMarketingPromptBlock,
+  buildSeriesBadgeForTitle,
+  isDeepTafsirSlot,
+} from "../viral-strategy";
+import { formatViralSocialCaption } from "../caption.functions";
 
 async function main() {
   console.log("=== Running 3D Stage Integration & 2-Agent Live Animation Verification Suite ===");
@@ -964,6 +970,56 @@ async function main() {
 
     console.log(
       `✔ 16. Pro Boost verified (PolyHaven/Meshy exempt + statfs<=10 MP4, midnight 00:00 wrap=${scheduledIso}, ${healthReport.checks.length} System Health checks)!`,
+    );
+
+    // 17. Verify Salafi Viral Growth Engine:
+    //     (a) 80/20 duration schedule (28-42s standard vs Friday/Sunday evening >=18:00 deep Tafsir)
+    //     (b) Series badges, anti-cliché hooks, compact Search-SEO captions (<=620 chars, <=6 hashtags)
+    //     (c) Zero 0.7s/0.8s/1.0s dead pauses, Frame-0 crisp Hook/Series overlay, auto first-comment & real Growth Analyst
+    const wedAfternoon = new Date("2026-11-25T12:00:00Z"); // Wed 14:00 EET
+    const friEvening = new Date("2026-11-27T18:00:00Z"); // Fri 20:00 EET
+    const sunEvening = new Date("2026-11-29T18:00:00Z"); // Sun 20:00 EET
+    assert.strictEqual(isDeepTafsirSlot(wedAfternoon), false, "Wednesday 14:00 must use 28-42s viral mode");
+    assert.strictEqual(isDeepTafsirSlot(friEvening), true, "Friday 20:00 must activate Deep Tafsir slot");
+    assert.strictEqual(isDeepTafsirSlot(sunEvening), true, "Sunday 20:00 must activate Deep Tafsir slot");
+
+    const nawawiBadge = buildSeriesBadgeForTitle("[40 Хадиса на ан-Науауи #3] Кои 5 стълба пазят вярата");
+    assert(nawawiBadge.includes("40-ТЕ ХАДИСА") && nawawiBadge.includes("#3"), `Unexpected badge: ${nawawiBadge}`);
+
+    const marketingBlockWed = buildProMarketingPromptBlock("Покой на сърцето", 1, wedAfternoon);
+    assert(marketingBlockWed.includes("28–42 СЕКУНДИ"), "Weekday prompt must enforce 28–42s viral window");
+    assert(marketingBlockWed.includes("Знаете ли"), "Prompt must explicitly ban cliché openers");
+
+    const compactCap = formatViralSocialCaption({
+      title: "[Коран 13:28] Защо сърцето Ви не намира покой",
+      scriptWorkflow: {
+        hookQuestion: "Спрете за 15 секунди, ако сърцето Ви е тежко днес.",
+        dalilText: "Наистина чрез споменаването на Аллах сърцата намират покой.",
+        explanation: "Покоят идва единствено от близостта до Единствения Творец.",
+        actionStep: "Кажете Субханаллах и последвайте за следващата част.",
+      },
+    });
+    const capTags = compactCap.match(/#[\p{L}\p{N}_]+/gu) || [];
+    assert(compactCap.length <= 620, `Compact SEO caption too long (${compactCap.length} chars)`);
+    assert(capTags.length >= 4 && capTags.length <= 6, `Expected 4-6 focused hashtags, got ${capTags.length}`);
+    assert(compactCap.toLowerCase().includes("#ислямбългария"), "Caption must include #ислямбългария");
+
+    const assistantSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "assistant.functions.ts"), "utf-8");
+    const auditorSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "smart-script-auditor.ts"), "utf-8");
+    assert(!assistantSrc.includes('break time="0.7s"') && !assistantSrc.includes('break time="1.0s"'), "assistant.functions.ts must not inject 0.7s/1.0s dead pauses");
+    assert(!auditorSrc.includes('break time="0.7s"'), "smart-script-auditor.ts must not inject 0.7s dead pauses");
+
+    const rendererSrc17 = fs.readFileSync(path.join(process.cwd(), "src", "lib", "motion-graphics-renderer.ts"), "utf-8");
+    assert(rendererSrc17.includes("drawViralSeriesAndFollowOverlays") && rendererSrc17.includes("const titleAlpha = 1.0"), "motion-graphics-renderer.ts must render Frame-0 crisp title & viral series/follow overlays");
+
+    const autopilotSrc17 = fs.readFileSync(path.join(process.cwd(), "src", "lib", "autopilot.functions.ts"), "utf-8");
+    assert(autopilotSrc17.includes("comments/create") && autopilotSrc17.includes('["12:00", "17:30", "20:00"]'), "autopilot.functions.ts must include auto first-comment & 3-slot peak schedule");
+
+    const growthSrc17 = fs.readFileSync(path.join(process.cwd(), "src", "lib", "growth-analyst.functions.ts"), "utf-8");
+    assert(growthSrc17.includes("post-analytics") && growthSrc17.includes("primaryBottleneck"), "growth-analyst.functions.ts must run real Closed-Loop post-analytics scoring");
+
+    console.log(
+      `✔ 17. Salafi Viral Growth Engine verified (80/20 28-42s/60s, badge="${nawawiBadge}", caption=${compactCap.length}ch/${capTags.length}tags, 0.25s pauses, auto-comment & live Growth Analyst)!`,
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

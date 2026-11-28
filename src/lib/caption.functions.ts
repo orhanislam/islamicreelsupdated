@@ -6,7 +6,11 @@
  */
 
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
-import { generatePinnedFirstComment, generateTikTokSearchTriggerPack } from "./viral-strategy";
+import {
+  buildSeriesBadgeForTitle,
+  generatePinnedFirstComment,
+  generateTikTokSearchTriggerPack,
+} from "./viral-strategy";
 
 export { generatePinnedFirstComment, generateTikTokSearchTriggerPack };
 
@@ -220,77 +224,56 @@ export function generateTikTokHashtags(
   title: string,
   summary?: string,
   opts?: CaptionOptions,
-  maxTags: number = 8
+  maxTags: number = 6
 ): string {
   const corpus = `${title} ${summary || ""} ${opts?.dalilText || ""} ${opts?.explanation || ""} ${opts?.actionStep || ""}`.toLowerCase();
   const citation = extractCitationFromTitle(title);
-  const topic = extractTopicFromTitle(title);
 
   const tags: string[] = [];
 
-  // Helper to sanitize a phrase into a valid camelCase hashtag without spaces or symbols
-  const toHashtag = (phrase: string): string => {
-    const clean = phrase
-      .replace(/[^\p{L}\p{N}\s]/gu, "")
-      .trim()
-      .split(/\s+/)
-      .map((w, i) => (i === 0 ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
-      .join("");
-    return clean ? `#${clean}` : "";
-  };
-
-  // 1. Specific topic tag from title
-  if (topic) {
-    const topicTag = toHashtag(topic);
-    if (topicTag && topicTag.length <= 25) {
-      tags.push(topicTag);
-    }
-  }
-
-  // 2. Thematic keyword hashtags based on content analysis
-  if (/мълча|език|думи|говорене/i.test(corpus)) {
-    tags.push("#мълчание", "#пазиЕзика", "#спасение");
-  } else if (/покой|тревог|тревожност|сърц|спокой|паник/i.test(corpus)) {
-    tags.push("#покой", "#спокойствие", "#дуаЗаПокой");
-  } else if (/покая|тауб|прошк|грях|грехове|истигфар/i.test(corpus)) {
-    tags.push("#покаяние", "#тауба", "#прошка", "#истигфар");
-  } else if (/търпени|сабр|изпитани|болка/i.test(corpus)) {
-    tags.push("#сабр", "#търпение", "#изпитание");
-  } else if (/упован|тауаккул|страх|кадар|съдба/i.test(corpus)) {
-    tags.push("#тауаккул", "#упование", "#кадар");
-  } else if (/намаз|молитв|салят/i.test(corpus)) {
-    tags.push("#намаз", "#молитва", "#хушу");
-  } else if (/благодарн|шукр|ризк|препитани|берекет/i.test(corpus)) {
-    tags.push("#шукр", "#благодарност", "#ризк");
-  } else if (/смърт|ахирет|съдния ден|дженнет|рай/i.test(corpus)) {
-    tags.push("#ахирет", "#дженнет", "#съднияДен");
-  } else if (/родител|майк|баща/i.test(corpus)) {
-    tags.push("#родители", "#майка", "#добро");
-  } else if (/ихсан|добродетел/i.test(corpus)) {
-    tags.push("#ихсан", "#добро", "#милосърдие");
-  } else if (/уроки|завист|синьо\s*око|назар|амулет|рукя/i.test(corpus)) {
-    tags.push("#таухид", "#защита", "#рукя");
-  } else if (/петък|джум|кахф|салават/i.test(corpus)) {
-    tags.push("#джума", "#сураАлКахф", "#салават");
-  } else if (/таухид|ихлас|единобож|ширк/i.test(corpus)) {
-    tags.push("#таухид", "#ихлас", "#единобожие");
-  } else if (/дуа|зикр/i.test(corpus)) {
-    tags.push("#дуа", "#зикр", "#молитва");
-  }
-
-  // 3. Scripture citation tags
+  // 1. Verified high-volume Bulgarian TikTok Search anchor tags (from live TikTok BG keyword data)
   if (/коран|сура|quran/i.test(citation + corpus)) {
-    tags.push("#коран", "#свещенияКоран");
+    tags.push("#кораннабългарски", "#коран");
   } else if (/бухари|муслим|тирмизи|навауи|хадис/i.test(citation + corpus)) {
-    if (/бухари/i.test(citation + corpus)) tags.push("#сахихБухари");
-    else if (/муслим/i.test(citation + corpus)) tags.push("#сахихМуслим");
-    tags.push("#хадиси", "#сунна");
+    tags.push("#хадис", "#сунна");
+  } else {
+    tags.push("#кораннабългарски");
+  }
+  tags.push("#ислямбългария", "#ислямбг");
+
+  // 2. Targeted thematic hashtags (1-2 exact topic tags)
+  if (/мълча|език|думи|говорене/i.test(corpus)) {
+    tags.push("#пазиЕзика", "#напомняне");
+  } else if (/покой|тревог|тревожност|сърц|спокой|паник/i.test(corpus)) {
+    tags.push("#покой", "#дуа");
+  } else if (/покая|тауб|прошк|грях|грехове|истигфар/i.test(corpus)) {
+    tags.push("#покаяние", "#истигфар");
+  } else if (/търпени|сабр|изпитани|болка/i.test(corpus)) {
+    tags.push("#сабр", "#търпение");
+  } else if (/упован|тауаккул|страх|кадар|съдба/i.test(corpus)) {
+    tags.push("#тауаккул", "#дуа");
+  } else if (/намаз|молитв|салят/i.test(corpus)) {
+    tags.push("#намаз", "#молитва");
+  } else if (/благодарн|шукр|ризк|препитани|берекет/i.test(corpus)) {
+    tags.push("#ризк", "#благодарност");
+  } else if (/смърт|ахирет|съдния ден|дженнет|рай/i.test(corpus)) {
+    tags.push("#ахирет", "#дженнет");
+  } else if (/родител|майк|баща/i.test(corpus)) {
+    tags.push("#родители", "#напомняне");
+  } else if (/уроки|завист|синьо\s*око|назар|амулет|рукя/i.test(corpus)) {
+    tags.push("#таухид", "#рукя");
+  } else if (/петък|джум|кахф|салават/i.test(corpus)) {
+    tags.push("#джума", "#салават");
+  } else if (/таухид|ихлас|единобож|ширк/i.test(corpus)) {
+    tags.push("#таухид", "#ихлас");
+  } else {
+    tags.push("#дуа", "#напомняне");
   }
 
-  // 4. Core community and discovery tags
-  tags.push("#ислям", "#напомняне", "#ислямБългария");
+  // Fallback evergreen community tag if room remains
+  tags.push("#напомняне");
 
-  // Deduplicate and cap to optimal TikTok limits (5 to 8 hashtags)
+  // Deduplicate and cap strictly to 5–6 focused hashtags (zero hashtag stuffing)
   const seen = new Set<string>();
   const finalTags: string[] = [];
   for (const tag of tags) {
@@ -376,87 +359,59 @@ export function formatViralSocialCaption(
     opts?.actionStep || objInput?.scriptWorkflow?.actionStep || "",
   ).trim();
 
-  // ── 1. SEO Headline ──────────────────────────────────────────────────────
+  // ── 1. Compact High-CTR SEO Headline + Series Badge ──────────────────────
   const seoTitle = generateTikTokSEOTitle(title);
+  const seriesBadge = buildSeriesBadgeForTitle(title);
 
-  // ── 2. Curiosity Hook ────────────────────────────────────────────────────
-  let hookBlock = "";
-  if (hookQuestion) {
-    hookBlock = `\n\n${hookQuestion}`;
-  } else if (summaryText) {
-    // Derive a curiosity hook from the summary – use as is with slight framing
-    hookBlock = `\n\n${summaryText}`;
-  }
-
-  // ── 3. Authentic Dalil Block ─────────────────────────────────────────────
-  let dalilBlock = "";
-  if (dalilText) {
-    const citation = extractCitationFromTitle(title);
-    const topic = extractTopicFromTitle(title);
-    // Determine intro label
-    let dalilIntroLabel = "📖 Аллах Всевишният повелява:";
-    if (/бухари|муслим|тирмизи|навауи|хадис|hadith/i.test(citation + title)) {
-      dalilIntroLabel = `📜 Пратеникът на Аллах ﷺ ни учи:`;
-    }
-    // Citation label for the end of the dalil (in parentheses without dashes)
-    const citationEnd = citation ? ` (${citation.replace(/^\[|\]$/g, "")})` : "";
-    dalilBlock = `\n\n${dalilIntroLabel}\n„${dalilText}“${citationEnd}`;
-    // Suppress hookBlock if already covered by dalil topic
-    if (!hookBlock && topic) {
-      hookBlock = `\n\n${topic}`;
-    }
-  }
-
-  // ── 4. Salafi AI Shaykh Sharh ────────────────────────────────────────────
-  let sharhBlock = "";
-  if (explanation) {
-    const cleanExpl = explanation
-      .replace(/^(?:обяснение|поука|sharh|explanation)\s*:\s*/i, "")
-      .replace(/^Salafi Shaykh AI\s+пояснява[^,]*,?\s*че\s*/i, "")
-      .replace(/^Шейх\s+[^:]+:\s*/i, "")
+  // ── 2. Compact 1-Sentence Curiosity / Benefit Line (max ~150 chars) ──────
+  const trimToChars = (txt: string, maxLen: number): string => {
+    const clean = txt
+      .replace(/^(?:обяснение|поука|sharh|explanation|действие|напътствие|дуа)\s*:\s*/i, "")
+      .replace(/\s+/g, " ")
       .trim();
-    if (cleanExpl) {
-      sharhBlock = `\n\n💎 Богословско разяснение:\n${cleanExpl}`;
-    }
-  }
+    if (clean.length <= maxLen) return clean;
+    const sliced = clean.slice(0, maxLen).replace(/\s+\S*$/, "").trim();
+    return sliced.endsWith(".") || sliced.endsWith("!") || sliced.endsWith("?") ? sliced : `${sliced}…`;
+  };
 
-  // ── 5. Sunnah Action OR Dua ──────────────────────────────────────────────
-  let actionBlock = "";
-  if (actionStep) {
-    const cleanAction = actionStep
-      .replace(/^(?:действие|напътствие|призив|дуа|action|dua)\s*:\s*/i, "")
-      .replace(/^(?:действие|напътствие|призив|дуа|action|dua)\s*:\s*/i, "")
-      .trim();
-    const isDua = /астагфируллах|субханаллах|алхамдулиллях|аллаху|ля иляха|дуа|молитва|зикр|дуа:/i.test(actionStep);
-    const actionLabel = isDua ? "🤍 Дуа:" : "📌 Напътствие:";
-    actionBlock = `\n\n${actionLabel} ${cleanAction}`;
-  }
+  const primaryHook = hookQuestion
+    ? trimToChars(hookQuestion, 135)
+    : summaryText
+      ? trimToChars(summaryText, 135)
+      : explanation
+        ? trimToChars(explanation, 135)
+        : "";
 
-  // ── 6. Save & Share CTA (Algorithmic Retention + Sadaka Jariya + Topic-Matched Dhikr) ──
-  // Note: NO long divider lines (━━━━━━━━━━━━ or ------------) or dashes
   const ctaCorpus = `${title} ${summaryText} ${dalilText} ${explanation} ${actionStep}`.toLowerCase();
-  let commentPromptLine = `💬 Напишете „Амин“ или „Субханаллах“ ⬇️`;
+  const isQuranSource = opts?.isQuran || /коран|сура|quran/i.test(title);
+  const searchAnchor = isQuranSource
+    ? "Коран на български • Покой за сърцето (Ислям България)"
+    : "Сахих хадис на български • Сунна и напомняне (Ислям България)";
+
+  let commentWord = "„Амин“";
   if (/покая|тауб|прошк|грях|грехове|истигфар/i.test(ctaCorpus)) {
-    commentPromptLine = `💬 Напишете „Астагфируллах“ или „Амин“ за напомняне ⬇️`;
+    commentWord = "„Астагфируллах“";
   } else if (/благодарн|шукр|ризк|препитани|берекет/i.test(ctaCorpus)) {
-    commentPromptLine = `💬 Напишете „Алхамдулиллях“ за всяко благо ⬇️`;
+    commentWord = "„Алхамдулиллях“";
   } else if (/упован|тауаккул|уроки|завист|рукя|синьо\s*око|назар/i.test(ctaCorpus)) {
-    commentPromptLine = `💬 Напишете „Хасбияллаху уа ни'мал уакил“ ⬇️`;
+    commentWord = "„Хасбияллаху уа ни'мал уакил“";
   } else if (/петък|джум|кахф|салават/i.test(ctaCorpus)) {
-    commentPromptLine = `💬 Напишете салават за Пратеника ﷺ или „Субханаллах“ ⬇️`;
+    commentWord = "салават за Пророка ﷺ";
   }
 
-  const ctaBlock = `\n\n📌 ЗАПАЗИ, за да се върнете към тази мъдрост в момент на нужда!\n🔄 СПОДЕЛИ с приятел или в Story:\n„Който насочи към добро, получава награда колкото онзи, който го е извършил.“\n(Сахих Муслим #1893)\n${commentPromptLine}`;
+  // ── 3. Focused Bulgarian TikTok Search Hashtags (5–6 tags) ───────────────
+  const hashtags = generateTikTokHashtags(title, summaryText, opts, 6);
 
-  // ── 7. Optimal TikTok Hashtags (Keywords in hashtags, 5-8 tags) ──────────
-  // Organic SEO is inside the text body. Topic keywords are formatted as focused hashtags.
-  const hashtags = `\n\n${generateTikTokHashtags(title, summaryText, opts, 8)}`;
+  // ── Compose Crisp 3-Block TikTok Search-Indexed Caption (~280–450 chars) ─
+  const lines: string[] = [seoTitle];
+  if (primaryHook) {
+    lines.push(primaryHook);
+  }
+  lines.push(`${seriesBadge} • ${searchAnchor}`);
+  lines.push(`📌 Запази • ➕ Последвай за следващата част • 💬 Напиши ${commentWord} 🤍`);
+  lines.push(hashtags);
 
-  // ── Compose Full Caption (with clear Title / Description visual & paragraph separation) ──
-  const bodyBlocks = `${hookBlock}${dalilBlock}${sharhBlock}${actionBlock}${ctaBlock}`.trim();
-  let rawCaption = bodyBlocks
-    ? `${seoTitle}\n\n✦ ✦ ✦\n\n${bodyBlocks}${hashtags}`
-    : `${seoTitle}${hashtags}`;
+  let rawCaption = lines.filter(Boolean).join("\n\n");
 
   // Strip any accidental artificial label lines and long stripes
   rawCaption = rawCaption

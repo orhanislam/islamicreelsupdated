@@ -74,7 +74,7 @@ export const DEFAULT_UPLOAD_POST_USER =
 
 export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   enabled: true,
-  scheduleTimes: ["14:00", "20:15"],
+  scheduleTimes: ["12:00", "17:30", "20:00"],
   prepareInAdvanceMinutes: 60,
   videosPerRun: 1,
   contentMode: "explained_mix",
@@ -885,6 +885,106 @@ async function resolveJobCoverForTikTokUpload(params: {
 }
 
 /**
+ * Non-blocking best-effort TikTok Auto-First-Comment poster via Upload-Post Comments API
+ * (`POST https://api.upload-post.com/api/uploadposts/comments/create`).
+ * Guards strictly by post recency (<= 10 minutes) so it NEVER comments on an unrelated old post.
+ */
+function scheduleTikTokAutoFirstComment(params: {
+  apiKey?: string;
+  user?: string;
+  postId?: string;
+  jobId?: string;
+  title?: string;
+}) {
+  const timer = setTimeout(async () => {
+    try {
+      const cfg = await readAutopilotConfigDirect().catch(() => null);
+      const rawKey = (
+        params.apiKey !== undefined
+          ? params.apiKey
+          : cfg?.uploadPostApiKey || DEFAULT_UPLOAD_POST_API_KEY
+      )
+        .trim()
+        .replace(/^ApiKey\s+/i, "");
+      const user = (
+        params.user !== undefined ? params.user : cfg?.uploadPostUser || DEFAULT_UPLOAD_POST_USER
+      ).trim();
+      if (!rawKey || !user) return;
+
+      // Resolve comment message: prefer saved job pinned_comment.txt, fallback to topic generator
+      let message = "";
+      if (params.jobId) {
+        try {
+          const fs = (await import("fs")).promises;
+          const path = await import("path");
+          const dir = await getJobsDir();
+          const saved = await fs.readFile(path.join(dir, `${params.jobId}_pinned_comment.txt`), "utf-8");
+          message = saved.trim();
+        } catch {}
+      }
+      if (!message) {
+        message = generatePinnedFirstComment({ title: params.title || "Ислямска мъдрост" });
+      }
+      if (!message) return;
+
+      // Resolve TikTok post_id (direct or via newest media item published within last 10 min)
+      let targetPostId = String(params.postId || "").trim();
+      if (!targetPostId || !/^\d{10,}$/.test(targetPostId)) {
+        const mediaRes = await fetch(
+          `https://api.upload-post.com/api/uploadposts/media?user=${encodeURIComponent(user)}&platform=tiktok&limit=3`,
+          {
+            headers: { Authorization: `Apikey ${rawKey}` },
+            signal: AbortSignal.timeout(8000),
+          },
+        ).catch(() => null);
+        if (mediaRes && mediaRes.ok) {
+          const mJson: any = await mediaRes.json().catch(() => null);
+          const list = mJson?.media || mJson?.data || mJson?.items || [];
+          const newest = Array.isArray(list) ? list[0] : null;
+          if (newest?.id) {
+            const rawTs = Number(newest.timestamp || newest.create_time || 0);
+            const tsMs = rawTs > 1e12 ? rawTs : rawTs > 1e9 ? rawTs * 1000 : Date.parse(String(newest.timestamp || ""));
+            if (!isNaN(tsMs) && Date.now() - tsMs <= 10 * 60 * 1000 && Date.now() - tsMs >= -60_000) {
+              targetPostId = String(newest.id);
+            }
+          }
+        }
+      }
+      if (!targetPostId) {
+        console.log(`[auto-comment] Skipped auto first comment for ${params.jobId || "job"}: TikTok post_id not yet indexed.`);
+        return;
+      }
+
+      const cRes = await fetch("https://api.upload-post.com/api/uploadposts/comments/create", {
+        method: "POST",
+        headers: {
+          Authorization: `Apikey ${rawKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          user,
+          platform: "tiktok",
+          post_id: targetPostId,
+          message,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (cRes.ok) {
+        console.log(`[auto-comment] Posted first reflection comment on TikTok post ${targetPostId}!`);
+      } else {
+        const errTxt = await cRes.text().catch(() => "");
+        console.warn(`[auto-comment] Comments API returned HTTP ${cRes.status}: ${errTxt.slice(0, 160)}`);
+      }
+    } catch (err: any) {
+      console.warn("[auto-comment] Non-fatal auto-comment skip:", err?.message || err);
+    }
+  }, 22_000);
+  if (typeof (timer as any).unref === "function") {
+    (timer as any).unref();
+  }
+}
+
+/**
  * Direct Upload-Post.com API Integration (https://app.upload-post.com)
  * Sends the rendered MP4 video file + full TikTok caption directly to TikTok / Instagram / YouTube,
  * automatically creating, staging, and attaching the viral cover thumbnail.
@@ -969,6 +1069,13 @@ export async function publishVideoViaUploadPostDirect(params: {
       });
       primaryStatus = directStatus;
       if (directJson?.ok) {
+        scheduleTikTokAutoFirstComment({
+          apiKey: params.apiKey,
+          user: params.user,
+          postId: directJson?.post_id || directJson?.postId,
+          jobId: params.jobId,
+          title: params.title,
+        });
         return {
           published: true,
           status: 200,
@@ -1084,6 +1191,13 @@ export async function publishVideoViaUploadPostDirect(params: {
           const upJson: any = await upRes.json().catch(() => null);
           if (upRes.ok && (!upJson || upJson.success !== false)) {
             console.log(`[upload-post-fallback] Successfully published ${params.jobId} via Upload-Post API!`);
+            scheduleTikTokAutoFirstComment({
+              apiKey: rawKey,
+              user: userHandle,
+              postId: upJson?.results?.tiktok?.publish_id || upJson?.platform_post_id || upJson?.post_id,
+              jobId: params.jobId,
+              title: params.title,
+            });
             return {
               published: true,
               status: upRes.status,

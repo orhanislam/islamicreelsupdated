@@ -33,7 +33,7 @@ import {
   getVerifiedHadithCatalogPrompt,
 } from "./tafsir.functions";
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
-import { buildProMarketingPromptBlock } from "./viral-strategy";
+import { buildProMarketingPromptBlock, isDeepTafsirSlot } from "./viral-strategy";
 import { localizeLatinSurahNamesToBulgarian, QURAN_SURAHS_PHONETICS } from "./islamic-phonetics";
 import { enrichUnfamiliarQuranicTerms } from "./islamic-glossary";
 import {
@@ -490,12 +490,12 @@ ${getVerifiedHadithCatalogPrompt()}
 3. Обяснение (Задълбочено разяснение на смисъла и мъдростта)
 4. Напътствие / Дуа (Практическо духовно напътствие за вярващия — ЗАДЪЛЖИТЕЛНО се изговаря и показва във видеото като „Напътствие: [текст]“ или „Дуа: [текст]“!)
 3. ЗАДЪЛЖИТЕЛНО включи "scriptWorkflow" с изчистена структура (СТРИКТНО БЕЗ МНОГОТОЧИЯ '...', '....', БЕЗ НОМЕРАЦИЯ '1.', '2.', '3.', БЕЗ БУЛЕТИ, БЕЗ 'казва ни се за...'):
-   - "hookQuestion": Силна кука-въпрос за самоотчет (Мухасаба) в първите 2 секунди (9-16 думи), грабваща скрита тревога или житейско изпитание (напр. "Защо усещате тежест в гърдите си, дори когато привидно имате всичко?"). Без номерация.
-   - "hookContext": 1 кратко, ударно изречение мост (12-18 думи), което води светкавично към Далила преди 8-мата секунда. Без номерация.
+   - "hookQuestion": Ударна 0–2s Pattern-Interrupt кука (5-10 думи, СТРИКТНО БЕЗ клишета като „Знаете ли...“, „Замисляли ли сте се...“, „Изпитвате ли...“; напр. „Спрете за 15 секунди, ако сърцето Ви е тежко днес.“ или „Един аят от Корана, който премахва страха от утрешния ден.“). Без номерация.
+   - "hookContext": 1 светкавично изречение мост (6-12 думи), за да прозвучи Далилът още преди 5-тата секунда. Без номерация.
    - "dalilIntro": Кратък въвеждащ преход БЕЗ изрази като 'казва ни се за...' или 'казва ми за...' (напр. "В [Име на сурата], Аллах Всевишният повелява:" или "Пратеникът на Аллах ﷺ ни учи:").
    - "dalilText": Автентичният текст на аята или хадиса на български език В КАВИЧКИ. ВАЖНО ЗА НЕПОЗНАТИ КОРАНИЧЕСКИ ПРОЗВИЩА: Когато в текста се споменава кораническо прозвище или епитет (напр. „Дху-н-Нун“, „Сахиб ал-Хут“, „Дху-л-Карнайн“, „Ал-Хадир“), ЗАДЪЛЖИТЕЛНО веднага след него сложи в кавички какво означава, напр.: „Дху-н-Нун „човекът на кита — пророкът Юнус““, за да разберат обикновените зрители за кого става въпрос!
-   - "explanation": ПЛЪТНО И ВЪЗДЕЙСТВАЩО 3-СЛОЙНО ОБЯСНЕНИЕ НА СМИСЪЛА (42-60 думи). Разясни точно и докосващо сърцето същината и поуката от далила за вярващия, така че общото видео да попадне в златния алгоритмичен прозорец 38 до 58 секунди за максимален процент на пълно доглеждане (Completion Rate) и повторно гледане (Rewatch Loop)! Във видеото ЗАДЪЛЖИТЕЛНО се изписва и изговаря просто "Обяснение: [чист текст]", КАТО СТРИКТНО НЕ СЕ СПОМЕНАВА ОТ КОГО Е ОБЯСНЕНИЕТО (НИКОГА не пиши "Salafi Shaykh AI пояснява, че...", "Шейх ас-Са'ди пояснява...", "Шейх ал-Усеймин...", "Поука:"). Напиши чисто, достъпно и задълбочено обяснение на смисъла, започващо директно със същината на разяснението или като "Обяснение: [текст]". СТРИКТНО БЕЗ ТОЧКИ И НОМЕРАЦИЯ.
-   - "actionStep": Конкретно, незабавно духовно действие по Сунната или чиста дуа (14-24 думи), което задържа зрителя до последната стотна от секундата (напр. конкретен зикр още докато гледа видеото + достолепен призив за садака джария). ЗАДЪЛЖИТЕЛНО се изговаря и показва в самото видео като „Напътствие:“ или „Дуа:“.
+   - "explanation": ${isDeepTafsirSlot() ? "ПЛЪТНО И ВЪЗДЕЙСТВАЩО ОБЯСНЕНИЕ НА СМИСЪЛА (48-65 думи, петъчен/неделен дълбок Тефсир слот 55–68 сек.)" : "СБИТО, ПРОНИЗВАЩО ОБЯСНЕНИЕ НА СМИСЪЛА (25-40 думи, вирусен прозорец 28–42 сек. за 35–55% пълно доглеждане и Rewatch Loop!)"}. Във видеото ЗАДЪЛЖИТЕЛНО се изписва и изговаря просто "Обяснение: [чист текст]", КАТО СТРИКТНО НЕ СЕ СПОМЕНАВА ОТ КОГО Е ОБЯСНЕНИЕТО (НИКОГА не пиши "Salafi Shaykh AI пояснява, че...", "Шейх ас-Са'ди пояснява...", "Шейх ал-Усеймин...", "Поука:"). СТРИКТНО БЕЗ ТОЧКИ И НОМЕРАЦИЯ.
+   - "actionStep": Кратко, незабавно духовно действие по Сунната или дуа + достолепен сериен призив за следване (10-18 думи, напр. „Кажете сега «Субханаллах» и последвайте за следващата част.“). ЗАДЪЛЖИТЕЛНО се изговаря и показва в самото видео като „Напътствие:“ или „Дуа:“.
 ${buildProMarketingPromptBlock(data.prompt, Date.now())}
 4. В summaryBg напиши краткото чисто обяснение (40-70 думи) без точки и номерация, без цитиране на имена на шейхове или AI.
 5. В themeBg и searchQuery задай точното тематично движещо се видео от 12-те категории (напр. огън за Джехеннем, реки/градини за Дженнет, тихо езеро за Зикр).
@@ -839,8 +839,8 @@ ${getVerifiedHadithCatalogPrompt()}
 
 СТРИКТНО ПРАВИЛО: DO NOT RECOMMEND COMMON TEXTS. Не предлагай общи, банални текстове. ИЗРИЧНО ЗАБРАНЕНО Е да даваш Сура Ал-Бакара 2:255 (Аят ал-Курси), Сура Ад-Духа (93) или Сура Юсуф. Избери рядко цитиран текст с дълбоко житейско послание. Генерирай нещо напълно различно от предишни пъти! Например потърси дълбок аят от Сура ${randomSurah1} или Сура ${randomSurah2}, или съвсем друга по твой избор.
 
-ОПТИМАЛНО ВРЕМЕТРАЕНЕ ЗА TIKTOK & REELS (45 ДО 120 СЕКУНДИ):
-Поддържай и динамични (~45-60s), и пълни задълбочени видеа с обяснение (от 60 до 120 секунди, 80-160 думи). Не орязвай изкуствено смисъла — видеата могат да бъдат и над 1 минута (до 2 минути), за да може разяснението на Тефсира/Шарха да бъде завършено и въздействащо!
+ОПТИМАЛНО ВРЕМЕТРАЕНЕ ЗА TIKTOK & REELS (${isDeepTafsirSlot() ? "55 ДО 68 СЕКУНДИ — ПЕТЪЧЕН/НЕДЕЛЕН ДЪЛБОК ТЕФСИР" : "28 ДО 42 СЕКУНДИ — МАКСИМАЛЕН COMPLETION RATE"}):
+${isDeepTafsirSlot() ? "За петъчния/неделния вечерен слот генерирай задълбочен, но стегнат Тефсир/Шарх (125–155 думи, 55–68 секунди) без празни повторения." : "Поддържай сценария изключително стегнат и ударен (70–105 думи общо, 28–42 секунди), за да постигнем 35–55% пълно доглеждане и Rewatch Loop в TikTok!"}
 
 SALAFI HALAL ПРИНЦИПИ (СТРИКТНО ЗАДЪЛЖИТЕЛНО):
 ВИНАГИ генерирай "searchQuery", което търси САМО природа, абстрактни фонове, небеса, океани или ислямска архитектура. АБСОЛЮТНО ЗАБРАНЕНО е да има хора (people), човешки лица (faces), мъже, жени (woman, man), животни, музикални инструменти (piano), книги (books) или закрити помещения (indoor). Спазвай стриктни Salafi Halal принципи (no animate beings, no indoor objects).
@@ -1842,7 +1842,7 @@ ${getVerifiedHadithCatalogPrompt()}
 1. СТРИКТНО СЛЕДВАЙ КАТЕГОРИЯТА: "${topicStr}". Ако категорията изисква САМО Хадиси, тогава генерирай ИЗКЛЮЧИТЕЛНО САМО ХАДИСИ (никакъв Коран). Ако изисква САМО Коран, генерирай САМО КОРАН. АБСОЛЮТНО СА ЗАБРАНЕНИ измислени цитати.
 2. СТРИКТНО ПРАВИЛО ЗА ХАДИСИ: Ако предложението е от тип 'hadith', ЗАДЪЛЖИТЕЛНО избери хадис САМО от горния проверен каталог на базата данни! КАТЕГОРИЧНО Е ЗАБРАНЕНО да посочваш хадис или номер извън този каталог!
 3. ИЗРИЧНО ЗАБРАНЕНО Е да включваш най-популярните текстове като Сура Ал-Бакара 2:255, Сура Ад-Духа (93) или Сура Юсуф! Искаме рядко цитирани, дълбоки и неклиширани текстове.${targetType === "carousel" ? "\nИЗКЛЮЧИТЕЛНО ВАЖНО ЗА КАРУСЕЛ: ЗАДЪЛЖИТЕЛНО генерирай ВСИЧКИ предложения като тип КАРУСЕЛ (type: 'carousel') с 'carouselSlides' от ТОЧНО 4 слайда по Viral Framework (Слайд 1: Hook с curiosity gap/въпрос, Слайдове 2-3: сбит текст с клифхенгъри и автентичен Далил, Слайд 4: стойностен CTA със 'Запази'/'Сподели')!" : ""}
-4. ОПТИМАЛНО ВРЕМЕТРАЕНЕ ЗА TIKTOK & REELS: За видео с обяснение генерирай пълен, качествен и задълбочен текст (около 80-160 думи, 45-90+ секунди). Поддържай видеа с времетраене над 1 минута, за да може поуката и разяснението да бъдат напълно ясни и завършени!
+4. ОПТИМАЛНО ВРЕМЕТРАЕНЕ ЗА TIKTOK & REELS: ${isDeepTafsirSlot() ? "Вечерен петъчен/неделен Тефсир слот: 125–155 думи (55–68 сек.), стегнат и въздействащ." : "Стандартен вирусен слот: строго 70–105 думи (28–42 сек.) за максимален Completion Rate и Rewatch Loop — БЕЗ разтягане над 45 секунди!"}
 5. Задължително включвай кинематографични настройки: "useBRoll": true, "bRollInterval": 5 и "quality": "high".
 6. ВИНАГИ включвай точния източник в 'title' на български език във формат: [Коран {surah}:{ayah}] Заглавие или [Сахих {collection} #{number}] Заглавие. СТРИКТНО ЗАБРАНЕНО Е да добавяш '[tiktok carousels]', '[tiktok]' или подобни мета префикси.
 7. ПРАВИЛО ЗА ОБЯСНЕНИЕТО (summaryBg): Напиши директно, красиво и дълбоко богословско обяснение на ислямската поука (30-50 думи) на чист, естествен български език. СТРИКТНО ЗАБРАНЕНО Е да пишеш мета-подкани като 'Разбери психологическите причини...', 'Научи най-важния урок...', 'В това видео ще разгледаме...'. Напиши самото разяснение и духовна мъдрост по същество!
@@ -2367,7 +2367,7 @@ export function buildExplainedNarrationText(params: {
     }
   }
 
-  let joined = blocks.join(' <break time="0.7s" />\n\n');
+  let joined = blocks.join(' <break time="0.25s" />\n\n');
   const theoNarr = detectAndHealSalafiTheologicalDeviations(joined);
   if (theoNarr.healed) joined = theoNarr.healedText;
   const gramNarr = auditAndRefineBulgarianGrammar(joined);
@@ -2504,15 +2504,15 @@ export async function confirmAndGenerateVideoDirect(input: {
         bulgarian = quotedHadith;
         const cleanExplanation = stripScholarAttribution(proposal.summaryBg || "");
         if (cleanExplanation && cleanExplanation.length > 15 && !bulgarian.includes(cleanExplanation)) {
-          bulgarian = `${bulgarian} <break time="0.8s" /> Обяснение: ${cleanExplanation}`;
+          bulgarian = `${bulgarian} <break time="0.25s" /> Обяснение: ${cleanExplanation}`;
         }
         if ((proposal as any).scriptWorkflow?.actionStep) {
           const act = cleanScriptPrefixes((proposal as any).scriptWorkflow.actionStep);
           const actLabel = detectActionOrDuaLabel(act);
-          bulgarian = `${bulgarian} <break time="0.8s" /> ${actLabel}: ${act}`;
+          bulgarian = `${bulgarian} <break time="0.25s" /> ${actLabel}: ${act}`;
         }
         if (viralTitle) {
-          bulgarian = `${viralTitle} <break time="1.0s" />\n\n${bulgarian}`;
+          bulgarian = `${viralTitle} <break time="0.25s" />\n\n${bulgarian}`;
         }
       }
       bulgarian = sanitizeTheologicalRespect(bulgarian);
@@ -2566,7 +2566,7 @@ export async function confirmAndGenerateVideoDirect(input: {
         english = "";
 
         if (viralTitle && !bulgarian.includes(viralTitle)) {
-          bulgarian = `${viralTitle} <break time="1.0s" />\n\n${bulgarian}`;
+          bulgarian = `${viralTitle} <break time="0.25s" />\n\n${bulgarian}`;
         }
       }
 
@@ -2714,15 +2714,15 @@ export async function confirmAndGenerateVideoDirect(input: {
           bulgarian = quotedQuran;
           const cleanExplanation = stripScholarAttribution(proposal.summaryBg || "");
           if (cleanExplanation && cleanExplanation.length > 15 && !bulgarian.includes(cleanExplanation)) {
-            bulgarian = `${bulgarian} <break time="0.8s" /> Обяснение: ${cleanExplanation}`;
+            bulgarian = `${bulgarian} <break time="0.25s" /> Обяснение: ${cleanExplanation}`;
           }
           if ((proposal as any).scriptWorkflow?.actionStep) {
             const act = cleanScriptPrefixes((proposal as any).scriptWorkflow.actionStep);
             const actLabel = detectActionOrDuaLabel(act);
-            bulgarian = `${bulgarian} <break time="0.8s" /> ${actLabel}: ${act}`;
+            bulgarian = `${bulgarian} <break time="0.25s" /> ${actLabel}: ${act}`;
           }
           if (viralTitle) {
-            bulgarian = `${viralTitle} <break time="1.0s" />\n\n${bulgarian}`;
+            bulgarian = `${viralTitle} <break time="0.25s" />\n\n${bulgarian}`;
           }
         }
 
