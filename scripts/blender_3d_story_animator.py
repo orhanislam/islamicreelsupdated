@@ -40,40 +40,40 @@ def report_progress(pct, label=""):
 # ---------------------------------------------------------------------------
 PALETTE_PRESETS = {
     "midnight_sapphire": {
-        "sky_low": (0.003, 0.007, 0.022),
-        "sky_mid": (0.008, 0.020, 0.055),
-        "sky_high": (0.002, 0.004, 0.014),
+        "sky_low": (0.005, 0.011, 0.032),
+        "sky_mid": (0.014, 0.034, 0.085),
+        "sky_high": (0.003, 0.007, 0.020),
         "floor": (0.006, 0.011, 0.024),
-        "stone": (0.032, 0.044, 0.070),
+        "stone": (0.068, 0.092, 0.145),
         "sand": (0.038, 0.032, 0.026),
         "gold": (0.98, 0.74, 0.20),
         "glow": (1.0, 0.78, 0.30),
         "key_color": (0.64, 0.84, 1.0),
-        "key_energy": 380.0,
+        "key_energy": 440.0,
     },
     "emerald_royal": {
-        "sky_low": (0.002, 0.012, 0.010),
-        "sky_mid": (0.006, 0.032, 0.024),
+        "sky_low": (0.004, 0.016, 0.014),
+        "sky_mid": (0.010, 0.044, 0.034),
         "sky_high": (0.001, 0.006, 0.005),
         "floor": (0.004, 0.016, 0.012),
-        "stone": (0.026, 0.052, 0.044),
+        "stone": (0.048, 0.098, 0.082),
         "sand": (0.042, 0.036, 0.024),
         "gold": (0.98, 0.76, 0.22),
         "glow": (1.0, 0.80, 0.32),
         "key_color": (0.70, 1.0, 0.88),
-        "key_energy": 370.0,
+        "key_energy": 430.0,
     },
     "desert_amber": {
         "sky_low": (0.016, 0.007, 0.003),
         "sky_mid": (0.044, 0.020, 0.007),
         "sky_high": (0.008, 0.004, 0.002),
         "floor": (0.020, 0.011, 0.006),
-        "stone": (0.068, 0.042, 0.022),
+        "stone": (0.115, 0.074, 0.042),
         "sand": (0.092, 0.052, 0.022),
         "gold": (1.0, 0.75, 0.18),
         "glow": (1.0, 0.74, 0.26),
         "key_color": (1.0, 0.82, 0.52),
-        "key_energy": 410.0,
+        "key_energy": 460.0,
     },
     "parchment_scholar": {
         "sky_low": (0.022, 0.016, 0.010),
@@ -92,12 +92,12 @@ PALETTE_PRESETS = {
         "sky_mid": (0.010, 0.014, 0.024),
         "sky_high": (0.002, 0.003, 0.005),
         "floor": (0.005, 0.007, 0.011),
-        "stone": (0.028, 0.032, 0.044),
+        "stone": (0.058, 0.066, 0.088),
         "sand": (0.044, 0.036, 0.028),
         "gold": (1.0, 0.74, 0.18),
         "glow": (1.0, 0.78, 0.30),
         "key_color": (0.86, 0.92, 1.0),
-        "key_energy": 380.0,
+        "key_energy": 440.0,
     },
 }
 
@@ -465,11 +465,11 @@ def setup_world_sky(scene, pal, palette_id="midnight_sapphire", hdri_path=None, 
 
             # Low-key HDRI bounce/reflection strength for genuine dark-luxury specular contrast
             if palette_id in ("midnight_sapphire", "obsidian_glow"):
-                hdri_strength = 0.38 * strength
+                hdri_strength = 0.55 * strength
             elif palette_id == "emerald_royal":
-                hdri_strength = 0.36 * strength
+                hdri_strength = 0.52 * strength
             else:
-                hdri_strength = 0.46 * strength
+                hdri_strength = 0.60 * strength
             bg.inputs["Strength"].default_value = hdri_strength
 
             # Subtle animated sky rotation across keyframes for living metallic reflections!
@@ -500,7 +500,7 @@ def setup_gradient_sky(scene, pal, strength=1.0):
     scene.world = world
 
 
-def add_area_light(scene, name, loc, rot_deg, energy, sx, sy=None, color=(1, 1, 1)):
+def add_area_light(scene, name, loc, rot_deg, energy, sx, sy=None, color=(1, 1, 1), visible_glossy=False):
     ld = bpy.data.lights.new(name, type="AREA")
     ld.energy = energy
     ld.color = color
@@ -511,6 +511,7 @@ def add_area_light(scene, name, loc, rot_deg, energy, sx, sy=None, color=(1, 1, 
     lo = bpy.data.objects.new(name, ld)
     lo.location = loc
     lo.rotation_euler = tuple(math.radians(a) for a in rot_deg)
+    lo.visible_glossy = visible_glossy
     scene.collection.objects.link(lo)
     return lo
 
@@ -686,7 +687,7 @@ def build_column_3d(scene, x, y, mat_stone, mat_gold, h=5.8, r=0.34):
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x, y, 0.56 + h))
     cap = bpy.context.active_object
     cap.scale = (r * 2.9, r * 2.9, 0.28)
-    cap.data.materials.append(mat_gold)
+    cap.data.materials.append(mat_stone)
 
 
 def animate_camera_move(cam, start_loc, end_loc, target_start, target_end, frame_end, lens=32.0):
@@ -1169,6 +1170,7 @@ def build_and_render_story_scene(
     mat_glow = make_pbr_procedural_mat("PBRGlow", pal["glow"], (1.0, 0.88, 0.52), 0.0, 0.12, 0.24, 0.0, 4.0, emit_rgb=pal["glow"], emit_strength=1.15)
     mat_slit = make_pbr_procedural_mat("PBRSlitGlow", pal["gold"], (1.0, 0.92, 0.60), 0.0, 0.10, 0.20, 0.0, 4.0, emit_rgb=pal["glow"], emit_strength=2.2)
     mat_obsidian = make_pbr_procedural_mat("PBRObsidian", (0.008, 0.010, 0.018), (0.018, 0.024, 0.038), 0.18, 0.12, 0.28, 0.08, 8.0, coat=0.65)
+    mat_lantern_glass = make_pbr_procedural_mat("PBRLanternGlass", (1.0, 0.62, 0.16), (1.0, 0.78, 0.34), 0.0, 0.18, 0.25, 0.0, 2.0, emit_rgb=(1.0, 0.58, 0.12), emit_strength=0.90)
     mat_water = make_water_mat("PBRWater", deep_rgb=(0.006, 0.024, 0.058))
     beam_strength = 0.62 if atmo_mood == "dramatic_godrays" else (0.50 if atmo_mood == "storm_clearing" else 0.42)
     mat_beam = make_volumetric_beam_mat("GodRayBeam", pal["glow"], strength=beam_strength)
@@ -1183,6 +1185,7 @@ def build_and_render_story_scene(
     key_x = -5.5 if (proc_seed % 2 == 0) else 5.5
     key_rot_z = -34 if (proc_seed % 2 == 0) else 34
     key_light = add_area_light(scene, "KeyLight", (key_x, -5.0, 9.5), (48, 0, key_rot_z), pal["key_energy"], 7.5, 7.5, pal["key_color"])
+    moon_rim_fill = add_area_light(scene, "MoonRimFill", (-key_x * 0.85, -3.5, 6.2), (58, 0, -key_rot_z), pal["key_energy"] * 0.45, 9.0, 6.5, pal["key_color"], visible_glossy=False)
     hero_bounce = add_point_light(scene, "HeroGlow", (0.0, 3.0, 2.2), 210.0, radius=1.4, color=pal["glow"])
 
     # Helper: open calibrated foreground marble stage floor (y=-4..+5 completely clear for 2D characters!)
@@ -1481,13 +1484,25 @@ def build_and_render_story_scene(
                 ch.parent = beam_pivot
                 bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.56, depth=0.11, location=(side * 1.6, 0.0, -1.32))
                 pan = bpy.context.active_object
-                pan.data.materials.append(mat_gold if side == 1 else mat_obsidian)
+                pan.data.materials.append(mat_gold if side == 1 else mat_stone)
                 pan.parent = beam_pivot
+                bpy.ops.mesh.primitive_torus_add(major_radius=0.56, minor_radius=0.032, location=(side * 1.6, 0.0, -1.27))
+                rim = bpy.context.active_object
+                rim.data.materials.append(mat_gold)
+                rim.parent = beam_pivot
                 if side == 1:
-                    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=0.26, location=(side * 1.6, 0.0, -1.06))
-                    orb = bpy.context.active_object
-                    orb.data.materials.append(mat_glow)
-                    orb.parent = beam_pivot
+                    for tx, ty, tz, sx, sy, sz in (
+                        (0.0, 0.0, -1.19, 0.48, 0.34, 0.09),
+                        (0.03, -0.02, -1.08, 0.42, 0.30, 0.09),
+                        (-0.02, 0.01, -0.97, 0.36, 0.26, 0.08),
+                    ):
+                        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(side * 1.6 + tx, ty, tz))
+                        tablet = bpy.context.active_object
+                        tablet.scale = (sx, sy, sz)
+                        tablet.data.materials.append(mat_gold)
+                        tablet.parent = beam_pivot
+                    deeds_lt = add_point_light(scene, "DeedsGlow", (side * 1.6, 0.0, -0.82), 110.0, radius=0.45, color=pal["glow"])
+                    deeds_lt.parent = beam_pivot
 
             beam_pivot.rotation_euler = (0.0, 0.0, 0.0)
             beam_pivot.keyframe_insert("rotation_euler", frame=1)
@@ -1767,13 +1782,24 @@ def build_and_render_story_scene(
             rod.parent = lantern
             bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.26, depth=0.58, location=(0.0, 0.0, -2.25))
             core = bpy.context.active_object
-            core.data.materials.append(mat_slit)
+            core.data.materials.append(mat_lantern_glass)
             core.parent = lantern
+            for ci in range(4):
+                c_ang = ci * (math.pi / 2.0) + (math.pi / 4.0)
+                bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.016, depth=0.64, location=(0.28 * math.cos(c_ang), 0.28 * math.sin(c_ang), -2.25))
+                bar = bpy.context.active_object
+                bar.data.materials.append(mat_gold)
+                bar.parent = lantern
             bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.38, radius2=0.06, depth=0.35, location=(0.0, 0.0, -1.80))
             cap = bpy.context.active_object
             cap.data.materials.append(mat_gold)
             cap.parent = lantern
-            lantern_lt = add_point_light(scene, "LanternGlow", (0.0, 0.0, -2.25), 260.0, radius=0.5, color=pal["glow"])
+            bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=0.30, radius2=0.03, depth=0.28, location=(0.0, 0.0, -2.68))
+            finial = bpy.context.active_object
+            finial.rotation_euler = (math.pi, 0.0, 0.0)
+            finial.data.materials.append(mat_gold)
+            finial.parent = lantern
+            lantern_lt = add_point_light(scene, "LanternGlow", (0.0, 0.0, -2.25), 320.0, radius=0.5, color=pal["glow"])
             lantern_lt.parent = lantern
 
         lantern.rotation_euler = (0.0, math.radians(-8.0), 0.0)
