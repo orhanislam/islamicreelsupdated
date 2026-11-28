@@ -164,7 +164,7 @@ export async function getGrowthAnalystInsightsDirect(forceRefresh = false): Prom
                 `https://api.upload-post.com/api/uploadposts/post-analytics/${encodeURIComponent(item.request_id)}?platform=tiktok`,
                 {
                   headers: authHeaders,
-                  signal: AbortSignal.timeout(4500),
+                  signal: AbortSignal.timeout(12000),
                 },
               );
               if (!pRes.ok) return null;
@@ -181,6 +181,7 @@ export async function getGrowthAnalystInsightsDirect(forceRefresh = false): Prom
           const views = Math.max(1, Number(pm.views ?? pm.impressions ?? 0));
           const likes = Number(pm.likes) || 0;
           const shares = Number(pm.shares) || 0;
+          const favorites = Number(pm.favorites) || 0;
           const newFollowers = Number(pm.new_followers) || 0;
           const fullWatchRate = Number(pm.full_video_watched_rate) || 0;
           const ret: Array<{ second?: string | number; percentage?: number }> = Array.isArray(pm.retention)
@@ -193,10 +194,12 @@ export async function getGrowthAnalystInsightsDirect(forceRefresh = false): Prom
           const hold2sPct = findRet(2);
           const hold5sPct = findRet(5);
           const shareRate = shares / views;
+          const saveRate = favorites / views;
           const likeRate = likes / views;
           const viralScore = Math.round(
             fullWatchRate * 400 +
               shareRate * 300 +
+              saveRate * 250 +
               likeRate * 150 +
               newFollowers * 15 +
               Math.log10(Math.max(10, views)) * 10,
