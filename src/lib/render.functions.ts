@@ -3356,6 +3356,14 @@ export async function generateAndStorePostRenderSocialKit(params: {
           tiktokPublished = true;
         } else if (userScheduledInMeanwhile) {
           console.log(`[autopilot-scheduler] Job ${params.jobId} has an active user schedule in Downloads. Deferring upload to scheduled time.`);
+        } else if (
+          typeof cfg.lastAutopilotTikTokPublishAt === "number" &&
+          Date.now() - cfg.lastAutopilotTikTokPublishAt < 75 * 60 * 1000
+        ) {
+          const minsAgo = Math.max(1, Math.round((Date.now() - cfg.lastAutopilotTikTokPublishAt) / 60000));
+          tiktokPublishError = `Анти-спам защита: вече има качено автопилот видео преди ${minsAgo} мин (лимит 75 мин). Задържано за одобрение.`;
+          awaitingApproval = true;
+          console.warn(`[autopilot-anti-spam] Blocked rapid back-to-back TikTok auto-upload for ${params.jobId}: ${tiktokPublishError}`);
         } else {
           console.log(`[upload-post] Auto-publishing ${params.jobId} with cover to ${cfg.uploadPostPlatforms.join(", ")}...`);
           const upRes = await publishVideoViaUploadPostDirect({

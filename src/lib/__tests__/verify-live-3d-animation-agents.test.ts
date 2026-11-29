@@ -33,6 +33,7 @@ import { generateSalafiHalalSfxWav, planSalafiHalalSfxEvents } from "../salafi-h
 import { buildStructured3DTextTrack, generateAssSubtitles } from "../render.functions";
 import {
   buildBulgarianScheduledIso,
+  evaluateAutopilotScheduleTrigger,
   getBulgarianTime,
   resolveAutopilotSlotTargetDate,
 } from "../autopilot.functions";
@@ -1271,6 +1272,79 @@ async function main() {
 
     console.log(
       "✔ 20. Strict TikTok iPhone 19.5:9 Safe Margins & Zero Badge-Over-Text Overlap verified (0px in Search bar y<270, 0px outside x=[115..925], mutual-exclusion badge/micro-header, accurate Hadith badge)!",
+    );
+
+    // 21. Verify Autopilot Scheduler Anti-Ping-Pong & Anti-Double-Upload Protection:
+    //     Simulate ALL 1,440 minutes of a full 24-hour day for scheduleTimes=["12:00", "17:30", "20:00"]!
+    //     Must trigger EXACTLY 3 times total (0 ping-pong storms during 19:00..19:30!).
+    const simDone = new Set<string>();
+    const simTriggers: Array<{ at: string; slot: string; kind: string }> = [];
+    let simLastSlot: string | undefined;
+    const baseUtc = Date.parse("2026-11-29T00:00:00+02:00");
+    for (let min = 0; min < 1440; min++) {
+      const bgTick = getBulgarianTime(new Date(baseUtc + min * 60_000));
+      // Simulate multiple scheduler ticks per minute (every 10s -> 2 ticks back-to-back)
+      for (let sub = 0; sub < 2; sub++) {
+        const res = evaluateAutopilotScheduleTrigger({
+          bgNow: bgTick,
+          scheduleTimes: ["12:00", "17:30", "20:00"],
+          advanceMinutes: 60,
+          completedSlots: simDone,
+          lastRunScheduleSlot: simLastSlot,
+        });
+        if (res) {
+          simTriggers.push({ at: bgTick.timeHm, slot: res.slot, kind: res.kind });
+          simDone.add(res.canonicalSlotKey);
+          simDone.add(res.prepSlotKey);
+          simDone.add(res.postSlotKey);
+          simLastSlot = res.kind === "prep" ? res.prepSlotKey : res.postSlotKey;
+        }
+      }
+    }
+    assert.strictEqual(
+      simTriggers.length,
+      3,
+      `Expected EXACTLY 3 triggers in 24h (12:00, 17:30, 20:00), got ${simTriggers.length}: ${JSON.stringify(simTriggers)}`,
+    );
+    assert.deepStrictEqual(
+      simTriggers.map((t) => `${t.at}->${t.slot}(${t.kind})`),
+      ["11:00->12:00(prep)", "16:30->17:30(prep)", "19:00->20:00(prep)"],
+      `Unexpected trigger sequence: ${JSON.stringify(simTriggers)}`,
+    );
+
+    // Even if 17:30 was missed and server boots at 19:15, ONLY 20:00 prep triggers (NOT 17:30 post!), and NEVER twice!
+    const missedDone = new Set<string>();
+    const at1915 = getBulgarianTime(new Date("2026-11-29T19:15:00+02:00"));
+    const first1915 = evaluateAutopilotScheduleTrigger({
+      bgNow: at1915,
+      scheduleTimes: ["12:00", "17:30", "20:00"],
+      advanceMinutes: 60,
+      completedSlots: missedDone,
+    });
+    assert(first1915 && first1915.slot === "20:00" && first1915.kind === "prep", "At 19:15 only 20:00 prep should trigger");
+    missedDone.add(first1915!.canonicalSlotKey);
+    missedDone.add(first1915!.prepSlotKey);
+    missedDone.add(first1915!.postSlotKey);
+    const second1915 = evaluateAutopilotScheduleTrigger({
+      bgNow: at1915,
+      scheduleTimes: ["12:00", "17:30", "20:00"],
+      advanceMinutes: 60,
+      completedSlots: missedDone,
+      lastRunScheduleSlot: first1915!.prepSlotKey,
+    });
+    assert.strictEqual(second1915, null, "Second tick at 19:15 MUST NOT ping-pong back to 17:30!");
+
+    const apSrc21 = fs.readFileSync(path.join(process.cwd(), "src", "lib", "autopilot.functions.ts"), "utf-8");
+    const rfSrc21 = fs.readFileSync(path.join(process.cwd(), "src", "lib", "render.functions.ts"), "utf-8");
+    assert(
+      apSrc21.includes("completedScheduleSlots") &&
+        apSrc21.includes("activeAutopilotJobs.length >= 2") &&
+        rfSrc21.includes("75 * 60 * 1000"),
+      "Must enforce persistent completedScheduleSlots, queue backpressure guard, and 75-min TikTok anti-spam cooldown!",
+    );
+
+    console.log(
+      `✔ 21. Autopilot Anti-Ping-Pong & Anti-Spam verified (24h sim=${simTriggers.map((t) => t.slot).join(",")}, 0 overlaps at 19:15, queue cap=2, 75-min TikTok cooldown)!`,
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -43,6 +43,10 @@ export interface AutopilotConfig {
   tiktokPostMode?: "SELF_ONLY" | "DIRECT_POST" | "MEDIA_UPLOAD";
   lastRunAt?: number;
   lastRunScheduleSlot?: string;
+  /** Persistent per-slot history (last 60 keys) preventing multi-slot ping-pong triggers (e.g. 17:30 vs 20:00) */
+  completedScheduleSlots?: string[];
+  /** Timestamp (ms) of the last successful automatic TikTok publish (75-min anti-spam cooldown guard) */
+  lastAutopilotTikTokPublishAt?: number;
   lastRunStatus?: "idle" | "running" | "completed" | "failed";
   lastRunMessage?: string;
   totalAutopilotVideos: number;
@@ -97,6 +101,7 @@ const GLOBAL_AUTOPILOT_RUNTIME_KEY = "__ISLAMIC_REELS_AUTOPILOT_RUNTIME_V2__";
 type AutopilotRuntimeSingleton = {
   configWriteLock: Promise<any>;
   activePublishingJobIds: Set<string>;
+  triggeredSlotKeys: Set<string>;
   isProcessingScheduledUploads: boolean;
   isAutopilotCycleRunning: boolean;
 };
@@ -107,11 +112,14 @@ function getAutopilotRuntime(): AutopilotRuntimeSingleton {
     g[GLOBAL_AUTOPILOT_RUNTIME_KEY] = {
       configWriteLock: Promise.resolve(),
       activePublishingJobIds: new Set<string>(),
+      triggeredSlotKeys: new Set<string>(),
       isProcessingScheduledUploads: false,
       isAutopilotCycleRunning: false,
     } as AutopilotRuntimeSingleton;
   }
-  return g[GLOBAL_AUTOPILOT_RUNTIME_KEY] as AutopilotRuntimeSingleton;
+  const rt = g[GLOBAL_AUTOPILOT_RUNTIME_KEY] as AutopilotRuntimeSingleton;
+  if (!rt.triggeredSlotKeys) rt.triggeredSlotKeys = new Set<string>();
+  return rt;
 }
 
 function withConfigLock<T>(fn: () => Promise<T>): Promise<T> {
@@ -208,6 +216,11 @@ function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined): Auto
         : "SELF_ONLY",
     lastRunAt: typeof raw.lastRunAt === "number" ? raw.lastRunAt : undefined,
     lastRunScheduleSlot: typeof raw.lastRunScheduleSlot === "string" ? raw.lastRunScheduleSlot : undefined,
+    completedScheduleSlots: Array.isArray(raw.completedScheduleSlots)
+      ? Array.from(new Set(raw.completedScheduleSlots.map((s) => String(s || "").trim()).filter(Boolean))).slice(-60)
+      : [],
+    lastAutopilotTikTokPublishAt:
+      typeof raw.lastAutopilotTikTokPublishAt === "number" ? raw.lastAutopilotTikTokPublishAt : undefined,
     lastRunStatus: raw.lastRunStatus || "idle",
     lastRunMessage: raw.lastRunMessage || DEFAULT_AUTOPILOT_CONFIG.lastRunMessage,
     totalAutopilotVideos: Number(raw.totalAutopilotVideos) || 0,
@@ -1069,6 +1082,7 @@ export async function publishVideoViaUploadPostDirect(params: {
       });
       primaryStatus = directStatus;
       if (directJson?.ok) {
+        writeAutopilotConfigDirect({ lastAutopilotTikTokPublishAt: Date.now() }).catch(() => {});
         scheduleTikTokAutoFirstComment({
           apiKey: params.apiKey,
           user: params.user,
@@ -1715,6 +1729,7 @@ export async function runAutopilotCycleDirect(options?: {
   contentMode?: "explained_mix" | "quran_only" | "hadith_only";
   triggerSource?: "schedule" | "manual";
   targetScheduledSlot?: string;
+  canonicalSlotKey?: string;
   scheduledDate?: string | Date | number;
   skipRender?: boolean;
 }): Promise<{
@@ -1973,10 +1988,22 @@ export async function runAutopilotCycleDirect(options?: {
       ...(config.historyLog || []),
     ].slice(0, 30);
 
+    // NEVER wipe other slots' history on failure! Only roll back THIS slot if 0 jobs were enqueued.
+    let nextCompletedSlots = config.completedScheduleSlots || [];
+    if (triggerSource === "schedule" && jobIds.length === 0 && options?.canonicalSlotKey) {
+      const targetKey = options.canonicalSlotKey;
+      const targetSlot = options.targetScheduledSlot || "";
+      nextCompletedSlots = nextCompletedSlots.filter(
+        (k) => k !== targetKey && (!targetSlot || (!k.endsWith(`_prep_${targetSlot}`) && !k.endsWith(`_${targetSlot}`))),
+      );
+      cycleRt.triggeredSlotKeys.delete(targetKey);
+    }
+
     await writeAutopilotConfigDirect({
       lastRunAt: Date.now(),
       lastRunStatus: "failed",
-      lastRunScheduleSlot: triggerSource === "schedule" ? "" : config.lastRunScheduleSlot,
+      lastRunScheduleSlot: config.lastRunScheduleSlot,
+      completedScheduleSlots: nextCompletedSlots,
       lastRunMessage: `Грешка: ${errMsg}`,
       historyLog: updatedHistoryLog,
     });
@@ -2074,8 +2101,93 @@ export function resolveAutopilotSlotTargetDate(
 }
 
 /**
+ * Pure, deterministic scheduler decision helper (unit-tested against multi-slot ping-pong storms!).
+ * Uses a persistent per-slot history set + canonical `YYYY-MM-DD_slot_HH:MM` key AND a tight <=45 min
+ * post fallback window so adjacent slots (e.g. 17:30 and 20:00) can NEVER ping-pong or double-trigger!
+ */
+export function evaluateAutopilotScheduleTrigger(params: {
+  bgNow: ReturnType<typeof getBulgarianTime>;
+  scheduleTimes: string[];
+  advanceMinutes: number;
+  completedSlots: Iterable<string>;
+  lastRunScheduleSlot?: string;
+}):
+  | {
+      kind: "prep" | "post";
+      slot: string;
+      targetYear: string;
+      targetMonth: string;
+      targetDay: string;
+      targetDateKey: string;
+      canonicalSlotKey: string;
+      prepSlotKey: string;
+      postSlotKey: string;
+    }
+  | null {
+  const doneSet = new Set<string>();
+  for (const k of params.completedSlots) {
+    if (k) doneSet.add(k);
+  }
+  if (params.lastRunScheduleSlot) {
+    doneSet.add(params.lastRunScheduleSlot);
+  }
+
+  for (const slot of params.scheduleTimes) {
+    const [sH, sM] = slot.split(":").map(Number);
+    if (isNaN(sH) || isNaN(sM)) continue;
+    const slotMinutes = sH * 60 + sM;
+    const prepMinutes = (slotMinutes - params.advanceMinutes + 1440) % 1440;
+
+    const diffPrep = (params.bgNow.totalMinutes - prepMinutes + 1440) % 1440;
+    const diffPost = (params.bgNow.totalMinutes - slotMinutes + 1440) % 1440;
+
+    const { targetYear, targetMonth, targetDay, targetDateKey, prepSlotKey, postSlotKey } =
+      resolveAutopilotSlotTargetDate(params.bgNow, slot, params.advanceMinutes);
+    const canonicalSlotKey = `${targetDateKey}_slot_${slot}`;
+
+    const alreadyRanThisSlot =
+      doneSet.has(canonicalSlotKey) || doneSet.has(prepSlotKey) || doneSet.has(postSlotKey);
+    if (alreadyRanThisSlot) continue;
+
+    // 1. Advance Preparation Window (e.g. 19:00..19:59 for 20:00 slot)
+    const isInPrepWindow = diffPrep >= 0 && diffPrep < Math.max(15, params.advanceMinutes);
+    if (isInPrepWindow) {
+      return {
+        kind: "prep",
+        slot,
+        targetYear,
+        targetMonth,
+        targetDay,
+        targetDateKey,
+        canonicalSlotKey,
+        prepSlotKey,
+        postSlotKey,
+      };
+    }
+
+    // 2. Direct Fallback Window: STRICTLY <= 45 min after slot time (NEVER 120 min -> zero overlap with next slot's T-60 prep!)
+    const isInPostWindow = diffPost >= 0 && diffPost <= 45;
+    if (isInPostWindow) {
+      return {
+        kind: "post",
+        slot,
+        targetYear,
+        targetMonth,
+        targetDay,
+        targetDateKey,
+        canonicalSlotKey,
+        prepSlotKey,
+        postSlotKey,
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
  * Checks current Bulgarian time against configured scheduleTimes and triggers the cycle
- * if a slot is reached within a 30-minute grace window and has not run yet today.
+ * at most ONCE per canonical daily slot (`YYYY-MM-DD_slot_HH:MM`).
  */
 export async function checkAndTriggerScheduledAutopilotDirect(): Promise<{
   triggered: boolean;
@@ -2086,11 +2198,12 @@ export async function checkAndTriggerScheduledAutopilotDirect(): Promise<{
   if (typeof window !== "undefined" && !import.meta.env?.SSR) {
     return { triggered: false, reason: "Client environment" };
   }
+  const rt = getAutopilotRuntime();
   const cfg = await readAutopilotConfigDirect();
   if (!cfg.enabled) {
     return { triggered: false, reason: "Автопилотът е изключен" };
   }
-  if (getAutopilotRuntime().isAutopilotCycleRunning) {
+  if (rt.isAutopilotCycleRunning) {
     return { triggered: false, reason: "В момента вече се изпълнява цикъл" };
   }
 
@@ -2116,96 +2229,112 @@ export async function checkAndTriggerScheduledAutopilotDirect(): Promise<{
   }
 
   const bgNow = getBulgarianTime();
+  const advanceMinutes = cfg.prepareInAdvanceMinutes ?? 60;
+  const combinedDone = new Set<string>([...(cfg.completedScheduleSlots || []), ...rt.triggeredSlotKeys]);
 
-  for (const slot of cfg.scheduleTimes) {
-    const [sH, sM] = slot.split(":").map(Number);
-    if (isNaN(sH) || isNaN(sM)) continue;
-    const slotMinutes = sH * 60 + sM;
-    const advanceMinutes = cfg.prepareInAdvanceMinutes ?? 60; // Default: 60 minutes before post time
-    const prepMinutes = (slotMinutes - advanceMinutes + 1440) % 1440;
+  const match = evaluateAutopilotScheduleTrigger({
+    bgNow,
+    scheduleTimes: cfg.scheduleTimes,
+    advanceMinutes,
+    completedSlots: combinedDone,
+    lastRunScheduleSlot: cfg.lastRunScheduleSlot,
+  });
 
-    const diffPrep = (bgNow.totalMinutes - prepMinutes + 1440) % 1440;
-    const diffPost = (bgNow.totalMinutes - slotMinutes + 1440) % 1440;
-
-    const {
-      targetYear,
-      targetMonth,
-      targetDay,
-      prepSlotKey,
-      postSlotKey,
-    } = resolveAutopilotSlotTargetDate(bgNow, slot, advanceMinutes);
-
-    // 1. Advance Preparation Trigger (e.g. at 15:00 for a 16:00 post, or at 23:00 for 00:00 tomorrow):
-    // Pre-renders video, Borislav voice, Pexels B-Roll, and stages viral thumbnail 1 hour in advance
-    const isInPrepWindow = diffPrep >= 0 && diffPrep < Math.max(15, advanceMinutes);
-    const shouldRunPrep =
-      isInPrepWindow &&
-      cfg.lastRunScheduleSlot !== prepSlotKey &&
-      cfg.lastRunScheduleSlot !== postSlotKey;
-
-    if (shouldRunPrep) {
-      console.log(
-        `[autopilot-scheduler] 🇧🇬 Advance Preparation active! Preparing everything 1 hour before posting ${slot} (current time: ${bgNow.timeHm})...`,
-      );
-
-      // Build target scheduled post ISO in Europe/Sofia timezone (with dynamic DST + anti-stampede offset)
-      const targetDateIso = buildBulgarianScheduledIso({
-        year: targetYear,
-        month: targetMonth,
-        day: targetDay,
-        hour: sH,
-        minute: sM,
-        avoidTopOfHourStampede: (cfg.tiktokPostMode || "SELF_ONLY") !== "MEDIA_UPLOAD",
-      });
-
-      await writeAutopilotConfigDirect({
-        lastRunScheduleSlot: prepSlotKey,
-        lastRunStatus: "running",
-        lastRunMessage: `Предварителна подготовка 1 час преди публикуване в ${slot} ч. (рендиране и качване на корица в ход)...`,
-        uploadPostEnabled: Boolean(cfg.uploadPostApiKey) || cfg.uploadPostEnabled,
-      });
-
-      runAutopilotCycleDirect({
-        count: cfg.videosPerRun,
-        contentMode: cfg.contentMode,
-        triggerSource: "schedule",
-        targetScheduledSlot: slot,
-        scheduledDate: targetDateIso,
-      }).catch((e) => console.error("[autopilot-scheduler] Advance prep error:", e));
-
-      return { triggered: true, slot, bgTime: bgNow.timeHm, reason: `Подготовка 1 час предварително за ${slot}` };
-    }
-
-    // 2. Direct Fallback Trigger (if computer was asleep at T-60 and woke up at post time):
-    const isInPostWindow = diffPost >= 0 && diffPost <= 120;
-    const shouldRunPostFallback =
-      isInPostWindow &&
-      cfg.lastRunScheduleSlot !== postSlotKey &&
-      cfg.lastRunScheduleSlot !== prepSlotKey;
-
-    if (shouldRunPostFallback) {
-      console.log(
-        `[autopilot-scheduler] 🇧🇬 Slot ${slot} reached at ${bgNow.timeHm}! Starting immediate render & publish cycle...`,
-      );
-
-      await writeAutopilotConfigDirect({
-        lastRunScheduleSlot: postSlotKey,
-        lastRunStatus: "running",
-        uploadPostEnabled: Boolean(cfg.uploadPostApiKey) || cfg.uploadPostEnabled,
-      });
-
-      runAutopilotCycleDirect({
-        count: cfg.videosPerRun,
-        contentMode: cfg.contentMode,
-        triggerSource: "schedule",
-        targetScheduledSlot: slot,
-      }).catch((e) => console.error("[autopilot-scheduler] Scheduled cycle error:", e));
-
-      return { triggered: true, slot, bgTime: bgNow.timeHm };
-    }
+  if (!match) {
+    return { triggered: false, reason: "Няма предстоящ час в активния интервал" };
   }
 
-  return { triggered: false, reason: "Няма предстоящ час в активния интервал" };
+  // Queue backpressure guard: never flood the render queue if >= 2 autopilot jobs are already queued/rendering!
+  try {
+    const fs = (await import("fs")).promises;
+    const path = await import("path");
+    const dir = await getJobsDir();
+    const rawJobs = await fs.readFile(path.join(dir, "jobs.json"), "utf-8").catch(() => "[]");
+    const jobsArr = JSON.parse(rawJobs);
+    if (Array.isArray(jobsArr)) {
+      const activeAutopilotJobs = jobsArr.filter(
+        (j: any) =>
+          j &&
+          (j.status === "queued" || j.status === "rendering") &&
+          Boolean(j.isAutopilot || j.data?.isAutopilot),
+      );
+      if (activeAutopilotJobs.length >= 2) {
+        console.warn(
+          `[autopilot-scheduler] Queue backpressure guard: ${activeAutopilotJobs.length} autopilot jobs already active; skipping extra trigger for ${match.canonicalSlotKey}.`,
+        );
+        return {
+          triggered: false,
+          reason: `Опашката вече има ${activeAutopilotJobs.length} активни автопилот видеа`,
+        };
+      }
+    }
+  } catch {}
+
+  // Synchronously lock all 3 keys in memory BEFORE any await so concurrent ticks can NEVER double-fire!
+  const newKeys = [match.canonicalSlotKey, match.prepSlotKey, match.postSlotKey];
+  for (const k of newKeys) rt.triggeredSlotKeys.add(k);
+  const nextCompletedSlots = Array.from(new Set([...(cfg.completedScheduleSlots || []), ...newKeys])).slice(-60);
+
+  if (match.kind === "prep") {
+    console.log(
+      `[autopilot-scheduler] 🇧🇬 Advance Preparation active! Preparing everything 1 hour before posting ${match.slot} (current time: ${bgNow.timeHm}, slotKey=${match.canonicalSlotKey})...`,
+    );
+
+    const [sH, sM] = match.slot.split(":").map(Number);
+    const targetDateIso = buildBulgarianScheduledIso({
+      year: match.targetYear,
+      month: match.targetMonth,
+      day: match.targetDay,
+      hour: sH,
+      minute: sM,
+      avoidTopOfHourStampede: (cfg.tiktokPostMode || "SELF_ONLY") !== "MEDIA_UPLOAD",
+    });
+
+    await writeAutopilotConfigDirect({
+      lastRunScheduleSlot: match.prepSlotKey,
+      completedScheduleSlots: nextCompletedSlots,
+      lastRunStatus: "running",
+      lastRunMessage: `Предварителна подготовка 1 час преди публикуване в ${match.slot} ч. (рендиране и качване на корица в ход)...`,
+      uploadPostEnabled: Boolean(cfg.uploadPostApiKey) || cfg.uploadPostEnabled,
+    });
+
+    runAutopilotCycleDirect({
+      count: cfg.videosPerRun,
+      contentMode: cfg.contentMode,
+      triggerSource: "schedule",
+      targetScheduledSlot: match.slot,
+      canonicalSlotKey: match.canonicalSlotKey,
+      scheduledDate: targetDateIso,
+    }).catch((e) => console.error("[autopilot-scheduler] Advance prep error:", e));
+
+    return {
+      triggered: true,
+      slot: match.slot,
+      bgTime: bgNow.timeHm,
+      reason: `Подготовка 1 час предварително за ${match.slot}`,
+    };
+  }
+
+  console.log(
+    `[autopilot-scheduler] 🇧🇬 Slot ${match.slot} reached at ${bgNow.timeHm} (slotKey=${match.canonicalSlotKey})! Starting immediate render & publish cycle...`,
+  );
+
+  await writeAutopilotConfigDirect({
+    lastRunScheduleSlot: match.postSlotKey,
+    completedScheduleSlots: nextCompletedSlots,
+    lastRunStatus: "running",
+    uploadPostEnabled: Boolean(cfg.uploadPostApiKey) || cfg.uploadPostEnabled,
+  });
+
+  runAutopilotCycleDirect({
+    count: cfg.videosPerRun,
+    contentMode: cfg.contentMode,
+    triggerSource: "schedule",
+    targetScheduledSlot: match.slot,
+    canonicalSlotKey: match.canonicalSlotKey,
+  }).catch((e) => console.error("[autopilot-scheduler] Scheduled cycle error:", e));
+
+  return { triggered: true, slot: match.slot, bgTime: bgNow.timeHm };
 }
 
 export const checkAndTriggerScheduledAutopilot = createServerFn({ method: "POST" })
