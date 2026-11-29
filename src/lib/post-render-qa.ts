@@ -60,10 +60,13 @@ async function runVisualFrameAudit(params: {
   }
 
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "qa_frames_"));
+  // Always audit opening t=1.0s (catches Top Title / Series Badge collisions & Search-bar intrusion!),
+  // mid-early 25%, mid 55%, and closing duration-1.2s (Follow cue + subtitles)!
   const timestamps = [
-    Math.max(0.8, Number((params.durationSec * 0.15).toFixed(2))),
-    Math.max(1.5, Number((params.durationSec * 0.5).toFixed(2))),
-    Math.max(2.0, Number((params.durationSec * 0.85).toFixed(2))),
+    Math.min(1.0, Math.max(0.3, Number((params.durationSec * 0.05).toFixed(2)))),
+    Math.max(3.4, Number((params.durationSec * 0.25).toFixed(2))),
+    Math.max(4.5, Number((params.durationSec * 0.55).toFixed(2))),
+    Math.max(2.0, Number(Math.min(params.durationSec - 0.6, params.durationSec - 1.2).toFixed(2))),
   ];
 
   const inlineParts: Array<{ inline_data: { mime_type: string; data: string } }> = [];
@@ -116,8 +119,8 @@ async function runVisualFrameAudit(params: {
 
 ПРОВЕРИ СТРИКТНО САМО ЗА РЕАЛНИ ВИЗУАЛНИ ДЕФЕКТИ:
 1. Дали някой кадър е напълно черен, празен или визуално счупен?
-2. Дали горното заглавие, централната графика и долните субтитри се застъпват/припокриват нечетливо?
-3. Дали има отрязани думи извън левия/десния ръб на екрана или счупени символи (квадратчета/??? вместо кирилица)?
+2. Дали горното заглавие, баджът/етикетът (напр. „КОРАН НА БЪЛГАРСКИ“, „СЪКРОВИЩА ОТ СУННАТА“), подзаглавието, централната графика или долните субтитри се застъпват/припокриват нечетливо? Ако бадж покрива друг текст — ВЪРНИ passed: false!
+3. Дали горното заглавие влиза в най-горните 14% на екрана (зоната на TikTok Search бара) или дали някой текст докосва/излиза близо до левия или десния ръб на екрана (трябва да има чист отстъп отляво и отдясно!), или има счупени символи (квадратчета/??? вместо кирилица)?
 4. Дали има забранени реалистични човешки лица (очи/нос/уста) или животни? (Забележка: плоски 2D минималистични силуети БЕЗ лицеви черти са 100% позволени!)
 5. Дали има предмети, напомнящи магия, гадание или окултизъм (кристална топка, стъклена/светеща сфера на пиедестал, олтар, амулет, талисман, окултен знак)? Ако има — ВЪРНИ passed: false!
 

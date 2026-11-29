@@ -306,7 +306,7 @@ export function buildSeriesBadgeForTitle(rawTitle: string): string {
   if (/40\s*хадиса|навауи|науауи/i.test(t)) {
     return "СЕРИЯ • 40-ТЕ ХАДИСА";
   }
-  if (/бухари|муслим|тирмизи|хадис/i.test(t)) {
+  if (/бухари|муслим|тирмизи|хадис|сунн|абу\s*дауд|насаи|ибн\s*маджа/i.test(t)) {
     return "СЪКРОВИЩА ОТ СУННАТА";
   }
   if (/таухид|ширк|уроки|завист|рукя|амулет/i.test(t)) {
@@ -318,7 +318,10 @@ export function buildSeriesBadgeForTitle(rawTitle: string): string {
   if (/покой|сърц|тревог|сакина|сабр|изпитани|търпени|покая|прошк/i.test(t)) {
     return "ЛЕКАРСТВА ЗА СЪРЦЕТО";
   }
-  return "КОРАН НА БЪЛГАРСКИ";
+  if (/коран|сура|аят/i.test(t)) {
+    return "КОРАН НА БЪЛГАРСКИ";
+  }
+  return "ИСЛЯМСКА МЪДРОСТ • СУННА";
 }
 
 /**

@@ -147,18 +147,36 @@ function drawTrackedText(
   cx: number,
   y: number,
   trackingPx: number,
+  maxWidth?: number,
 ) {
   const chars = Array.from(text);
   if (chars.length === 0) return;
-  const widths = chars.map((c) => ctx.measureText(c).width);
-  const totalW = widths.reduce((a, b) => a + b, 0) + trackingPx * Math.max(0, chars.length - 1);
-  let x = cx - totalW / 2;
+  let track = trackingPx;
+  let widths = chars.map((c) => ctx.measureText(c).width);
+  let totalW = widths.reduce((a, b) => a + b, 0) + track * Math.max(0, chars.length - 1);
+  let scaleX = 1;
+  if (maxWidth && totalW > maxWidth) {
+    // First reduce tracking gently; if still wider than maxWidth, shrink cleanly so it NEVER clips edges!
+    const rawGlyphW = widths.reduce((a, b) => a + b, 0);
+    const availForTrack = Math.max(0, maxWidth - rawGlyphW);
+    track = chars.length > 1 ? Math.min(track, availForTrack / (chars.length - 1)) : 0;
+    totalW = rawGlyphW + track * Math.max(0, chars.length - 1);
+    if (totalW > maxWidth) {
+      scaleX = maxWidth / totalW;
+    }
+  }
+  ctx.save();
+  ctx.translate(cx, y);
+  if (scaleX < 1) {
+    ctx.scale(scaleX, scaleX);
+  }
+  let x = -totalW / 2;
   ctx.textAlign = "left";
   for (let i = 0; i < chars.length; i++) {
-    ctx.fillText(chars[i], x, y);
-    x += widths[i] + trackingPx;
+    ctx.fillText(chars[i], x, 0);
+    x += widths[i] + track;
   }
-  ctx.textAlign = "center";
+  ctx.restore();
 }
 
 function drawFittedHeadline(
@@ -351,41 +369,47 @@ function drawSceneTypography(
   localT: number,
   palette: MotionPaletteSpec,
   sceneAlpha: number,
+  tSec = 99,
 ) {
+  // Strictly mutually exclusive with 0.0s..2.75s Opening Series Badge so they NEVER overlap!
+  const badgeClearAlpha = clamp01((tSec - 2.82) / 0.30);
+  if (badgeClearAlpha <= 0.01) return;
+
   const topProg = easeOutCubic(localT / 0.45);
   const accProg = easeOutBack((localT - 0.12) / 0.5);
   const subProg = easeOutCubic((localT - 0.28) / 0.45);
+  const effAlpha = sceneAlpha * badgeClearAlpha;
 
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  // Top line (Crisp primary color — spaced cleanly below raised top video title and well above y=640+ explainer cards!)
-  ctx.globalAlpha = sceneAlpha * topProg;
+  // Top line (Cleanly below Top Title y=292..440 and strictly inside x=160..880 safe corridor!)
+  ctx.globalAlpha = effAlpha * topProg;
   ctx.fillStyle = palette.textPrimary;
-  const topY = 442 + (1 - topProg) * 20;
-  drawFittedHeadline(ctx, scene.headlineTop, STAGE_CX, topY, 740, 42);
+  const topY = 474 + (1 - topProg) * 16;
+  drawFittedHeadline(ctx, scene.headlineTop, STAGE_CX, topY, 720, 38);
 
   // Accent line (Glowing gold / emerald)
-  ctx.globalAlpha = sceneAlpha * clamp01(accProg);
+  ctx.globalAlpha = effAlpha * clamp01(accProg);
   ctx.save();
-  ctx.translate(STAGE_CX, 496 + (1 - clamp01(accProg)) * 16);
+  ctx.translate(STAGE_CX, 522 + (1 - clamp01(accProg)) * 14);
   const scale = 0.86 + 0.14 * accProg;
   ctx.scale(scale, scale);
   ctx.fillStyle = palette.accent;
   ctx.shadowColor = palette.accentGlow;
   ctx.shadowBlur = palette.isLight ? 8 : 22;
-  drawFittedHeadline(ctx, scene.headlineAccent, 0, 0, 760, 48);
+  drawFittedHeadline(ctx, scene.headlineAccent, 0, 0, 720, 44);
   ctx.restore();
 
-  // Animated accent divider line expanding from center (cleanly ends at y=532, leaving >=76px gap above explainer graphics!)
+  // Animated accent divider line expanding from center (cleanly ends at y=556, >=49px above explainer graphics at y>=605!)
   const barW = 140 * easeOutCubic((localT - 0.2) / 0.5);
-  ctx.globalAlpha = sceneAlpha * 0.8;
+  ctx.globalAlpha = effAlpha * 0.8;
   ctx.strokeStyle = palette.accent;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(STAGE_CX - barW / 2, 532);
-  ctx.lineTo(STAGE_CX + barW / 2, 532);
+  ctx.moveTo(STAGE_CX - barW / 2, 556);
+  ctx.lineTo(STAGE_CX + barW / 2, 556);
   ctx.stroke();
 
   // Bottom tracked sub-label (cleanly BELOW GROUND_Y=1140 horizon & feet, ABOVE progress bar at y=1238)
@@ -396,7 +420,7 @@ function drawSceneTypography(
     const textW = ctx.measureText(scene.subLabel).width + scene.subLabel.length * 6.5;
 
     // Subtle crisp dark/light glass pill behind sub-label so it NEVER collides with horizon or floor tiles
-    const pillW = Math.min(620, textW + 52);
+    const pillW = Math.min(600, textW + 52);
     const pillH = 34;
     ctx.globalAlpha = subAlpha * (palette.isLight ? 0.72 : 0.78);
     ctx.fillStyle = palette.cardBg;
@@ -409,7 +433,7 @@ function drawSceneTypography(
 
     ctx.globalAlpha = subAlpha;
     ctx.fillStyle = palette.textPrimary;
-    drawTrackedText(ctx, scene.subLabel, STAGE_CX, subY + 1, 6.5);
+    drawTrackedText(ctx, scene.subLabel, STAGE_CX, subY + 1, 6.5, pillW - 32);
   }
 
   ctx.restore();
@@ -2302,9 +2326,10 @@ function findActiveSubtitleWordIndex(words: Subtitle3DCue["words"], tSec: number
 }
 
 /**
- * Renders two ultra-minimalist, Dark-Luxury retention overlays strictly inside TikTok 9:16 Safe Zones:
- *  1) 0.0s–2.85s Opening Series & Hook Strip at y=398 (100% opaque at Frame 0 for TikTok cover_timestamp=0!)
- *  2) Last 2.6s Follow Micro-Cue at y=1268 (cleanly above y=1408 subtitles) to convert viewers to followers.
+ * Renders two ultra-minimalist, Dark-Luxury retention overlays strictly inside TikTok iPhone 9:16 Safe Zones:
+ *  1) 0.0s–2.75s Opening Series & Hook Strip at y=478 (cleanly BELOW y=292..440 Top Title; mutually exclusive
+ *     with scene micro-headers which fade in at t>=2.82s -> MATHEMATICALLY ZERO text overlap!)
+ *  2) Last 2.6s Follow Micro-Cue at y=1256 (cleanly above y=1408 subtitles & inside x=210..830).
  */
 function drawViralSeriesAndFollowOverlays(
   ctx: any,
@@ -2313,23 +2338,24 @@ function drawViralSeriesAndFollowOverlays(
   totalDurationSec: number,
   palette: MotionPaletteSpec,
 ) {
-  // 1. 0.0s–2.85s Instant Opening Series Badge (full visibility at Frame 0!)
-  if (tSec <= 2.85) {
-    const openAlpha = tSec <= 2.35 ? 1.0 : clamp01((2.85 - tSec) / 0.50);
+  // 1. 0.0s–2.75s Instant Opening Series Badge (full visibility at Frame 0, cleanly fades BEFORE micro-header at 2.82s!)
+  if (tSec <= 2.75) {
+    const openAlpha = tSec <= 2.25 ? 1.0 : clamp01((2.75 - tSec) / 0.50);
     if (openAlpha > 0.02) {
       const badgeLabel = buildSeriesBadgeForTitle(titleText);
       ctx.save();
       ctx.globalAlpha = openAlpha;
-      ctx.font = `800 22px ${bodyFont}`;
+      ctx.font = `800 20px ${bodyFont}`;
       const textW = ctx.measureText(badgeLabel).width;
-      const pillW = Math.min(720, Math.max(260, textW + 70));
-      const pillH = 44;
+      const pillW = Math.min(620, Math.max(240, textW + 64));
+      const pillH = 38;
+      const badgeCenterY = 478;
       const pillX = STAGE_CX - pillW / 2;
-      const pillY = 398 - pillH / 2;
+      const pillY = badgeCenterY - pillH / 2;
 
       ctx.fillStyle = "rgba(5, 9, 18, 0.86)";
       ctx.beginPath();
-      ctx.roundRect(pillX, pillY, pillW, pillH, 22);
+      ctx.roundRect(pillX, pillY, pillW, pillH, 19);
       ctx.fill();
 
       ctx.strokeStyle = "rgba(245, 197, 66, 0.72)";
@@ -2339,34 +2365,35 @@ function drawViralSeriesAndFollowOverlays(
       // 24K gold indicator dot
       ctx.fillStyle = palette.accent || "#F5C542";
       ctx.beginPath();
-      ctx.arc(pillX + 24, 398, 5.5, 0, Math.PI * 2);
+      ctx.arc(pillX + 22, badgeCenterY, 5.0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#FFF7DB";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(badgeLabel, STAGE_CX + 8, 399, pillW - 52);
+      ctx.fillText(badgeLabel, STAGE_CX + 8, badgeCenterY + 1, pillW - 48);
       ctx.restore();
     }
   }
 
-  // 2. Final 2.6s Follow Micro-Cue (cleanly above subtitles at y=1268)
+  // 2. Final 2.6s Follow Micro-Cue (cleanly above subtitles at y=1256, strictly inside x=210..830)
   if (totalDurationSec >= 12 && tSec >= totalDurationSec - 2.6) {
     const closeAlpha = clamp01((tSec - (totalDurationSec - 2.6)) / 0.35);
     if (closeAlpha > 0.02) {
       const cueLabel = "+ ПОСЛЕДВАЙ ЗА СЛЕДВАЩАТА ЧАСТ";
       ctx.save();
       ctx.globalAlpha = closeAlpha * 0.94;
-      ctx.font = `800 21px ${bodyFont}`;
+      ctx.font = `800 20px ${bodyFont}`;
       const textW = ctx.measureText(cueLabel).width;
-      const pillW = Math.min(680, Math.max(360, textW + 56));
-      const pillH = 42;
+      const pillW = Math.min(620, Math.max(320, textW + 52));
+      const pillH = 40;
+      const cueCenterY = 1256;
       const pillX = STAGE_CX - pillW / 2;
-      const pillY = 1268 - pillH / 2;
+      const pillY = cueCenterY - pillH / 2;
 
       ctx.fillStyle = "rgba(5, 9, 18, 0.88)";
       ctx.beginPath();
-      ctx.roundRect(pillX, pillY, pillW, pillH, 21);
+      ctx.roundRect(pillX, pillY, pillW, pillH, 20);
       ctx.fill();
 
       ctx.strokeStyle = "rgba(245, 197, 66, 0.78)";
@@ -2376,7 +2403,7 @@ function drawViralSeriesAndFollowOverlays(
       ctx.fillStyle = "#F7D060";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(cueLabel, STAGE_CX, 1269, pillW - 36);
+      ctx.fillText(cueLabel, STAGE_CX, cueCenterY + 1, pillW - 36);
       ctx.restore();
     }
   }
@@ -2388,24 +2415,24 @@ function drawBlender3DTitleAndSubtitles(
   tSec: number,
   palette: MotionPaletteSpec,
 ) {
-  // 1. TOP ZONE: Clean Blender 3D Extruded Title (y = 258..330, 100% crisp at Frame 0!)
+  // 1. TOP ZONE: Clean 3D Extruded Title strictly BELOW TikTok Search bar (top >= 292px, x = 150..890!)
   const titleEnter = easeOutBack(clamp01(0.35 + tSec / 0.35));
-  const titleFloatY = Math.sin(tSec * 1.2) * 2.2;
-  const titleSkew = Math.sin(tSec * 0.75) * 0.018;
+  const titleFloatY = Math.sin(tSec * 1.2) * 2.0;
+  const titleSkew = Math.sin(tSec * 0.75) * 0.016;
 
   if (text3d.titleLines && text3d.titleLines.length > 0) {
     const longestLen = Math.max(1, ...text3d.titleLines.map((l) => l.length));
-    let titleFs = longestLen > 24 ? 42 : longestLen > 19 ? 46 : longestLen > 14 ? 50 : 54;
+    let titleFs = longestLen > 24 ? 40 : longestLen > 19 ? 44 : longestLen > 14 ? 48 : 52;
     ctx.save();
     ctx.font = `900 ${titleFs}px ${displayFont}`;
     const maxMeasured = Math.max(...text3d.titleLines.map((l) => ctx.measureText(l).width));
     ctx.restore();
-    if (maxMeasured > 780) {
-      titleFs = Math.max(36, Math.floor(titleFs * (780 / maxMeasured)));
+    if (maxMeasured > 740) {
+      titleFs = Math.max(32, Math.floor(titleFs * (740 / maxMeasured)));
     }
 
-    const lineSpacing = titleFs * 1.18;
-    const startY = 262 + titleFloatY;
+    const lineSpacing = titleFs * 1.16;
+    const startY = 320 + titleFloatY;
 
     text3d.titleLines.forEach((line, idx) => {
       drawBlender3DExtrudedText(
@@ -2466,7 +2493,7 @@ function drawBlender3DTitleAndSubtitles(
 
     const totalLineW =
       tokenWidths.reduce((sum, w) => sum + w, 0) + spaceW * Math.max(0, tokens.length - 1);
-    const maxSafeW = 800;
+    const maxSafeW = 720;
     const lineFitScale = totalLineW > maxSafeW ? maxSafeW / totalLineW : 1;
     let curX = STAGE_CX - (totalLineW * lineFitScale) / 2;
     const lineY = firstLineY + lIdx * lineSpacing;
@@ -4213,17 +4240,22 @@ function drawBlender3DHeadlineAndSubLabel(
   localT: number,
   palette: MotionPaletteSpec,
   sceneAlpha: number,
+  tSec = 99,
 ) {
-  // Minimalist Dark-Luxury Editorial Micro-Header (cleanly at y=398..430 — ZERO bulky 3D headline clash
-  // and ZERO duplicate subLabel pill blocking the 3D floor reflection!)
+  // Minimalist Dark-Luxury Editorial Micro-Header strictly BELOW the Top Title (y=474..512)
+  // AND mutually exclusive with the 0.0s..2.75s Opening Series Badge (fades in cleanly at tSec>=2.82s!)
+  // -> MATHEMATICALLY ZERO overlap between "КОРАН НА БЪЛГАРСКИ" / Series Pill and Scene Micro-Header!
+  const badgeClearAlpha = clamp01((tSec - 2.82) / 0.30);
+  if (badgeClearAlpha <= 0.01) return;
+
   const enter = easeOutCubic(clamp01(localT / 0.34));
   const topLine = String(scene.headlineTop || "").trim().toUpperCase();
   const accLine = String(scene.headlineAccent || "").trim().toUpperCase();
   if (!topLine && !accLine) return;
 
   ctx.save();
-  ctx.globalAlpha = clamp01(sceneAlpha * enter);
-  const yBase = 398 + (1 - enter) * 10;
+  ctx.globalAlpha = clamp01(sceneAlpha * enter * badgeClearAlpha);
+  const yBase = 474 + (1 - enter) * 8;
 
   if (topLine) {
     ctx.font = `700 18px ${bodyFont}`;
@@ -4232,7 +4264,7 @@ function drawBlender3DHeadlineAndSubLabel(
     ctx.textBaseline = "middle";
     ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
     ctx.shadowBlur = 8;
-    drawTrackedText(ctx, topLine.slice(0, 32), STAGE_CX, yBase, 4.2);
+    drawTrackedText(ctx, topLine.slice(0, 32), STAGE_CX, yBase, 4.0, 700);
   }
 
   if (accLine) {
@@ -4242,7 +4274,7 @@ function drawBlender3DHeadlineAndSubLabel(
     ctx.textBaseline = "middle";
     ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
     ctx.shadowBlur = 12;
-    drawFittedHeadline(ctx, accLine.slice(0, 30), STAGE_CX, yBase + (topLine ? 32 : 8), 800, 30, 20);
+    drawFittedHeadline(ctx, accLine.slice(0, 30), STAGE_CX, yBase + (topLine ? 32 : 8), 720, 30, 18);
   }
   ctx.restore();
 }
@@ -4254,25 +4286,29 @@ function drawBlender3DTitleAndSubtitlesFromAssets(
   tSec: number,
   palette: MotionPaletteSpec,
 ) {
-  // 1. REAL BLENDER 4.2 CYCLES 3D TOP TITLE (y ~ 286, 100% crisp at Frame 0 for TikTok cover_timestamp=0!)
+  // 1. REAL BLENDER 4.2 CYCLES 3D TOP TITLE (top-anchored strictly at y>=292px BELOW TikTok Search bar,
+  //    clamped to maxW=740 inside x=150..890 so it NEVER clips iPhone 19.5:9 left/right edges!)
   if (assets.titleImg) {
     const titleEnter = easeOutBack(clamp01(0.35 + tSec / 0.35));
     const titleAlpha = 1.0;
-    const floatY = Math.sin(tSec * 1.15) * 2.5;
+    const floatY = Math.sin(tSec * 1.15) * 2.0;
     const pop = 0.94 + 0.06 * titleEnter;
     const crop = assets.titleCrop && !assets.titleCrop.empty
       ? assets.titleCrop
       : { x: 0, y: 0, w: assets.titleImg.width, h: assets.titleImg.height };
 
-    const maxW = 910;
-    const maxH = 210;
-    const fit = Math.min(1.06, maxW / Math.max(1, crop.w), maxH / Math.max(1, crop.h));
+    const maxW = 740;
+    const maxH = 148;
+    const fit = Math.min(1.0, maxW / Math.max(1, crop.w), maxH / Math.max(1, crop.h));
     const drawW = crop.w * fit;
     const drawH = crop.h * fit;
+    // Top-anchored at y=292 (58px below iPhone "Find related content | Search" bar, bottom <= 440px -> clear of y=478 badge!)
+    const titleTopSafeY = 292;
+    const titleCenterY = titleTopSafeY + drawH / 2;
 
     ctx.save();
     ctx.globalAlpha = titleAlpha;
-    ctx.translate(STAGE_CX, 286 + floatY);
+    ctx.translate(STAGE_CX, titleCenterY + floatY);
     ctx.scale(pop, pop);
     ctx.drawImage(assets.titleImg, crop.x, crop.y, crop.w, crop.h, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
@@ -4285,7 +4321,7 @@ function drawBlender3DTitleAndSubtitlesFromAssets(
   if (qIntro?.arabicText && tSec >= qIntro.startSec && tSec <= qIntro.endSec) {
     const localQ = Math.max(0, tSec - qIntro.startSec);
     const fadeQ = Math.min(clamp01(localQ / 0.22), clamp01((qIntro.endSec - tSec) / 0.22));
-    drawBlender3DExtrudedText(ctx, qIntro.arabicText, STAGE_CX, 1385, 66, "arabic", tSec, {
+    drawBlender3DExtrudedText(ctx, qIntro.arabicText, STAGE_CX, 1385, 62, "arabic", tSec, {
       depthLayers: 6,
       scale: 0.94 + 0.06 * easeOutBack(clamp01(localQ / 0.32)),
       alpha: fadeQ,
@@ -4293,7 +4329,7 @@ function drawBlender3DTitleAndSubtitlesFromAssets(
     return;
   }
 
-  // 3. REAL BLENDER 4.2 CYCLES 3D WORD-SYNCED SUBTITLES (y ~ 1385)
+  // 3. REAL BLENDER 4.2 CYCLES 3D WORD-SYNCED SUBTITLES (y ~ 1408, strictly inside x=160..880 safe corridor!)
   const cues = text3d.cues || [];
   const activeCue = findActiveSubtitleCue(cues, tSec);
   if (!activeCue) return;
@@ -4303,12 +4339,12 @@ function drawBlender3DTitleAndSubtitlesFromAssets(
   const cuePop = easeOutBack(clamp01(cueLocalT / 0.20));
   const cueAlpha = clamp01(cueLocalT / 0.08);
 
-  // Bigger, ultra-crisp Dark-Luxury White & 24K Gold word-by-word subtitles (+19% scale, uniform baseline!)
+  // Bigger, ultra-crisp Dark-Luxury White & 24K Gold word-by-word subtitles (+19% scale, uniform baseline, strict safe width!)
   const baseWordSize = 1.18;
   const uniformAtlasScale = 1.48;
-  const lineSpacing = 104;
-  const wordGapPx = 24;
-  const maxSafeW = 880;
+  const lineSpacing = 102;
+  const wordGapPx = 22;
+  const maxSafeW = 720;
   const baseCenterY = 1408;
   const totalBlockH = (activeCue.lines.length - 1) * lineSpacing;
   const firstLineY = baseCenterY - totalBlockH / 2 + (1 - cuePop) * 10;
@@ -4660,14 +4696,14 @@ export function renderMotionFrame(
           );
         }
       }
-      drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha);
+      drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha, tSec);
       drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
         ...options,
         citationLabel: undefined,
       });
       drawViralSeriesAndFollowOverlays(
         ctx,
-        effectiveTitle || options.text3d?.titleLines?.join(" ") || "",
+        [effectiveTitle, options.text3d?.citationBadge, options.text3d?.titleLines?.join(" ")].filter(Boolean).join(" • "),
         tSec,
         plan.totalDurationSec,
         palette,
@@ -4728,7 +4764,7 @@ export function renderMotionFrame(
       );
     }
 
-    drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha);
+    drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha, tSec);
 
     drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
       ...options,
@@ -4736,7 +4772,7 @@ export function renderMotionFrame(
     });
     drawViralSeriesAndFollowOverlays(
       ctx,
-      effectiveTitle || options.text3d?.titleLines?.join(" ") || "",
+      [effectiveTitle, options.text3d?.citationBadge, options.text3d?.titleLines?.join(" ")].filter(Boolean).join(" • "),
       tSec,
       plan.totalDurationSec,
       palette,
@@ -4858,21 +4894,25 @@ export function renderMotionFrame(
     }
 
     // Crisp 2-color @tanzil_quran bold uppercase headline inside TikTok 9:16 safe corridor
+    // Mutually exclusive with 0..2.75s Opening Series Badge -> ZERO badge-over-text collision!
     const hasSeparateTopTitle = Boolean(options?.text3d?.titleLines?.length);
-    drawTanzilBold2ColorHeadline(ctx, {
-      headlineTop: active.headlineTop,
-      headlineAccent: active.headlineAccent,
-      subLabel: active.subLabel,
-      cx: STAGE_CX,
-      topY: hasSeparateTopTitle ? 452 : 302,
-      subY: 1190,
-      worldId: activeWorldId,
-      localT,
-      sceneAlpha,
-      displayFont,
-      bodyFont,
-      preferSingleLine: !hasSeparateTopTitle,
-    });
+    const tanzilBadgeClear = clamp01((tSec - 2.82) / 0.30);
+    if (tanzilBadgeClear > 0.01) {
+      drawTanzilBold2ColorHeadline(ctx, {
+        headlineTop: active.headlineTop,
+        headlineAccent: active.headlineAccent,
+        subLabel: active.subLabel,
+        cx: STAGE_CX,
+        topY: hasSeparateTopTitle ? 476 : 318,
+        subY: 1190,
+        worldId: activeWorldId,
+        localT,
+        sceneAlpha: sceneAlpha * tanzilBadgeClear,
+        displayFont,
+        bodyFont,
+        preferSingleLine: !hasSeparateTopTitle,
+      });
+    }
 
     drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
       ...options,
@@ -4880,7 +4920,7 @@ export function renderMotionFrame(
     });
     drawViralSeriesAndFollowOverlays(
       ctx,
-      effectiveTitle || options?.text3d?.titleLines?.join(" ") || "",
+      [effectiveTitle, options?.text3d?.citationBadge, options?.text3d?.titleLines?.join(" ")].filter(Boolean).join(" • "),
       tSec,
       plan.totalDurationSec,
       palette,
@@ -4968,14 +5008,14 @@ export function renderMotionFrame(
   // Plane 4: Foreground 2.5D Depth Parallax Bokeh (1.8x speed for genuine 2.5D depth)
   drawForeground25DParallax(ctx, tSec, activeCam.panX, activeCam.panY, palette, voiceEnergy);
 
-  drawSceneTypography(ctx, active, localT, palette, sceneAlpha);
+  drawSceneTypography(ctx, active, localT, palette, sceneAlpha, tSec);
   drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
     ...options,
     citationLabel: options?.text3d?.citationBadge ? undefined : options?.citationLabel,
   });
   drawViralSeriesAndFollowOverlays(
     ctx,
-    effectiveTitle || options?.text3d?.titleLines?.join(" ") || "",
+    [effectiveTitle, options?.text3d?.citationBadge, options?.text3d?.titleLines?.join(" ")].filter(Boolean).join(" • "),
     tSec,
     plan.totalDurationSec,
     palette,

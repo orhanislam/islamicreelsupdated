@@ -1144,8 +1144,9 @@ export function createLive2DCanvasApi(
   };
 
   const EXPLAINER_FONT = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';
+  // Strict iPhone 19.5:9 + TikTok right-rail horizontal safe corridor [130 .. 910] (ZERO edge clipping!)
   const clampSafeX = (x: number, halfW = 80) =>
-    Math.max(85 + halfW, Math.min(955 - halfW, Number.isFinite(x) ? x : CX));
+    Math.max(130 + halfW, Math.min(910 - halfW, Number.isFinite(x) ? x : CX));
   // Strict top boundary y >= 605 guarantees >= 70px breathing gap below BOTH Blender 3D and Canvas Scene Headlines!
   const clampSafeY = (y: number, halfH = 32) =>
     Math.max(605 + halfH, Math.min(1182 - halfH, Number.isFinite(y) ? y : 680));
@@ -1421,10 +1422,10 @@ export function createLive2DCanvasApi(
   ) => {
     const pr = clamp01(progress);
     const cy = clampSafeY(opts?.y ?? 670, 40);
-    const cardW = 272;
+    const cardW = 256;
     const cardH = 70;
-    const leftX = 258;
-    const rightX = 782;
+    const leftX = 266;
+    const rightX = 774;
 
     const leftEnter = easeOutBack(clamp01(pr / 0.32));
     const arrowP = easeInOut(clamp01((pr - 0.22) / 0.36));
@@ -1531,10 +1532,10 @@ export function createLive2DCanvasApi(
     const cy = clampSafeY(opts?.y ?? 672, 46);
     const leftBad = opts?.leftBad !== false;
     const rightGood = opts?.rightGood !== false;
-    const cardW = 300;
+    const cardW = 280;
     const cardH = 78;
-    const leftX = 278;
-    const rightX = 762;
+    const leftX = 280;
+    const rightX = 760;
     const lEnter = easeOutBack(clamp01(pr / 0.34));
     const rEnter = easeOutBack(clamp01((pr - 0.28) / 0.36));
     const dimLeft = leftBad ? clamp01((pr - 0.52) / 0.35) : 0;

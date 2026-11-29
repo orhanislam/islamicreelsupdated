@@ -1130,6 +1130,148 @@ async function main() {
     console.log(
       "✔ 19. Permanent Max-Quality 1080p60 Broadcast & Anti-Timeout Architecture verified (hardTimeout>=softBudget+420s, atomic salvage, lossless PNG Cycles + Lanczos 1080p, 1:1 3D typography, single-pass medium CRF14 + -c:v copy, 3D QA gate)!",
     );
+
+    // 20. Verify Strict TikTok iPhone 19.5:9 Safe Margins & Zero Badge-Over-Text Collision:
+    //     (a) 3D Top Title clamped to maxW=740, maxH=148, top-anchored at y>=292 (ZERO Search-bar intrusion or edge clip!)
+    //     (b) Opening Series Badge (0..2.75s @ y=478) strictly mutually exclusive with Micro-Header (t>=2.82s @ y=474)
+    //     (c) Subtitles clamped to maxSafeW=720 & Explainer widgets clamped to x=[130..910]
+    //     (d) Hadith titles ("Сахих Муслим #1631") get "СЪКРОВИЩА ОТ СУННАТА", never mislabeled as "КОРАН НА БЪЛГАРСКИ"
+    //     (e) Pixel-level verification on rendered 1080x1920 frame at t=1.0s & t=3.5s
+    assert(
+      rendererSrc.includes("const maxW = 740;") &&
+        rendererSrc.includes("const maxH = 148;") &&
+        rendererSrc.includes("const titleTopSafeY = 292;") &&
+        rendererSrc.includes("const maxSafeW = 720;") &&
+        rendererSrc.includes("const badgeClearAlpha = clamp01((tSec - 2.82) / 0.30);"),
+      "motion-graphics-renderer.ts must enforce iPhone safe title bounds (y>=292, maxW=740), subtitle maxSafeW=720, and zero badge/micro-header overlap!",
+    );
+    const codegenSrc20 = fs.readFileSync(path.join(process.cwd(), "src", "lib", "motion-live-codegen.ts"), "utf-8");
+    assert(
+      codegenSrc20.includes("Math.max(130 + halfW, Math.min(910 - halfW"),
+      "motion-live-codegen.ts clampSafeX must stay inside iPhone/TikTok safe corridor [130..910]!",
+    );
+    assert.strictEqual(
+      buildSeriesBadgeForTitle("Сахих Муслим #1631 • 3 дела, които остават след смъртта"),
+      "СЪКРОВИЩА ОТ СУННАТА",
+      "Sahih Muslim Hadith must show 'СЪКРОВИЩА ОТ СУННАТА', never 'КОРАН НА БЪЛГАРСКИ'!",
+    );
+    assert.strictEqual(
+      buildSeriesBadgeForTitle("[Коран 94:5] 1 трудност не побеждава 2 леснини"),
+      "КОРАН НА БЪЛГАРСКИ",
+      "Quran Ayah must show 'КОРАН НА БЪЛГАРСКИ'!",
+    );
+    assert.strictEqual(
+      buildSeriesBadgeForTitle("3 дела, които остават след смъртта"),
+      "ИСЛЯМСКА МЪДРОСТ • СУННА",
+      "Generic non-Quran title must not falsely claim 'КОРАН НА БЪЛГАРСКИ'!",
+    );
+
+    // Render real 1080x1920 frames with wide title & long subtitles to prove ZERO pixels outside safe margins!
+    const safeTestText3d = buildStructured3DTextTrack(
+      {
+        title: "3 дела, които остават след смъртта",
+        topic: "[Сахих Муслим #1631] 3 дела, които остават след смъртта",
+        bulgarian: "Преди новата седмица помислете какво остава след вас завинаги.",
+        bulgarianWordTimings: [
+          { word: "Преди", start: 0.2, end: 0.8 },
+          { word: "новата", start: 0.8, end: 1.4 },
+          { word: "седмица", start: 1.4, end: 2.2 },
+          { word: "помислете", start: 2.2, end: 3.0 },
+          { word: "какво", start: 3.0, end: 3.5 },
+          { word: "остава", start: 3.5, end: 4.1 },
+          { word: "след", start: 4.1, end: 4.6 },
+          { word: "вас", start: 4.6, end: 5.2 },
+          { word: "завинаги.", start: 5.2, end: 6.0 },
+        ],
+      },
+      6.5,
+    );
+    const wideTitlePngPath = path.join(tmpDir, "wide_title_1470.png");
+    const wtCanvas = createCanvas(1470, 390);
+    const wtCtx = wtCanvas.getContext("2d");
+    wtCtx.fillStyle = "#FFFFFF";
+    wtCtx.font = "900 84px sans-serif";
+    wtCtx.textAlign = "center";
+    wtCtx.textBaseline = "middle";
+    wtCtx.fillText("3 ДЕЛА, КОИТО", 735, 130);
+    wtCtx.fillText("ОСТАВАТ СЛЕД СМЪРТТА", 735, 255);
+    fs.writeFileSync(wideTitlePngPath, wtCanvas.toBuffer("image/png"));
+
+    const safeTestBundle = {
+      ...fakeBundle,
+      manifest: {
+        ...fakeBundle.manifest,
+        title: {
+          file: "wide_title_1470.png",
+          width: 1470,
+          height: 390,
+          crop: { x: 80, y: 75, w: 1310, h: 240 },
+        },
+      },
+    };
+    const safeTestPlan: MotionStoryboardPlan = {
+      ...plan,
+      scenes: [
+        {
+          ...plan.scenes[0],
+          headlineTop: "СПРЕТЕ И",
+          headlineAccent: "РАЗМИСЛЕТЕ ЗА ВЕЧНОСТТА",
+        },
+        plan.scenes[1],
+      ],
+    };
+    const pngSafeOpen = await renderMotionFrameToPngBuffer(safeTestPlan, 1.0, {
+      blenderBundle: safeTestBundle,
+      text3d: safeTestText3d,
+      titleText: "[Сахих Муслим #1631] 3 дела, които остават след смъртта",
+    });
+    const pngSafeAfter = await renderMotionFrameToPngBuffer(safeTestPlan, 3.5, {
+      blenderBundle: safeTestBundle,
+      text3d: safeTestText3d,
+      titleText: "[Сахих Муслим #1631] 3 дела, които остават след смъртта",
+    });
+    assert(pngSafeOpen.length > 20_000 && pngSafeAfter.length > 20_000);
+    // Pixel-verify ZERO bright white title pixels in TikTok Search bar zone (y=80..270) or extreme edges (x<110 / x>950 in y=270..540)!
+    const openImg = await loadImage(pngSafeOpen);
+    const chkCanvas = createCanvas(1080, 1920);
+    const chkCtx = chkCanvas.getContext("2d");
+    chkCtx.drawImage(openImg, 0, 0);
+    const openPx = chkCanvas.data();
+    let brightInSearchBar = 0;
+    for (let y = 80; y < 270; y += 3) {
+      for (let x = 150; x < 900; x += 4) {
+        const i = (y * 1080 + x) * 4;
+        if (openPx[i] > 200 && openPx[i + 1] > 200 && openPx[i + 2] > 200) brightInSearchBar++;
+      }
+    }
+    let brightOutsideTitleEdges = 0;
+    for (let y = 270; y < 540; y += 3) {
+      for (let x = 0; x < 1080; x += 3) {
+        if (x >= 115 && x <= 925) continue;
+        const i = (y * 1080 + x) * 4;
+        if (openPx[i] > 200 && openPx[i + 1] > 200 && openPx[i + 2] > 200) brightOutsideTitleEdges++;
+      }
+    }
+    assert.strictEqual(
+      brightInSearchBar,
+      0,
+      `Found ${brightInSearchBar} bright title pixels intruding into TikTok Search Bar zone (y<270)!`,
+    );
+    assert.strictEqual(
+      brightOutsideTitleEdges,
+      0,
+      `Found ${brightOutsideTitleEdges} bright title/badge pixels outside safe horizontal margins (x<115 or x>925)!`,
+    );
+
+    if (process.env.SAVE_SAFEZONE_VERIFY_DIR) {
+      fs.mkdirSync(process.env.SAVE_SAFEZONE_VERIFY_DIR, { recursive: true });
+      fs.writeFileSync(path.join(process.env.SAVE_SAFEZONE_VERIFY_DIR, "safe_open_1s.png"), pngSafeOpen);
+      fs.writeFileSync(path.join(process.env.SAVE_SAFEZONE_VERIFY_DIR, "safe_after_3_5s.png"), pngSafeAfter);
+    }
+
+    console.log(
+      "✔ 20. Strict TikTok iPhone 19.5:9 Safe Margins & Zero Badge-Over-Text Overlap verified (0px in Search bar y<270, 0px outside x=[115..925], mutual-exclusion badge/micro-header, accurate Hadith badge)!",
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

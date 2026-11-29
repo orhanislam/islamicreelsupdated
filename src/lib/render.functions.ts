@@ -1990,13 +1990,22 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 const blCheck = await checkBlender4AvailabilityDirect();
                 hostHasBlender = Boolean(blCheck.installed);
               } catch {}
+              const seriesTitleContext = [
+                data.reference,
+                data.scriptureReference,
+                data.topic,
+                data.title,
+              ]
+                .map((v) => String(v || "").trim())
+                .filter(Boolean)
+                .join(" • ");
               if (resolvedVisualMode === "meshy_blender_3d") {
                 try {
                   const { renderMeshyBlender3DStoryBundle } = await import("./blender-3d-bridge");
                   blenderBundle = await renderMeshyBlender3DStoryBundle({
                     plan: motionPlan,
                     text3d: text3dTrack,
-                    titleText: String(data.title || data.topic || ""),
+                    titleText: seriesTitleContext || String(data.title || data.topic || ""),
                     shouldAbort: () => Boolean(activeJobId && cancelledRenderJobIds.has(activeJobId)),
                     onSpawnProcess: (proc) => {
                       if (activeJobId && proc) registerActiveJobProcess(activeJobId, () => proc.kill("SIGKILL"));
@@ -2062,7 +2071,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   citationLabel: undefined,
                   text3d: text3dTrack,
                   blenderBundle,
-                  titleText: String(data.title || data.topic || ""),
+                  titleText: seriesTitleContext || String(data.title || data.topic || ""),
                   encodeMode: wants1080pMaster ? "master_final" : "intermediate",
                   exactDurationSec: Number(audioDur) + 0.1,
                   maxrateKbps: singlePassMaxrateKbps,
