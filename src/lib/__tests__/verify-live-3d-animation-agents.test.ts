@@ -908,8 +908,8 @@ async function main() {
 
     const bridgeSrc15 = fs.readFileSync(path.join(process.cwd(), "src", "lib", "blender-3d-bridge.ts"), "utf-8");
     assert(
-      bridgeSrc15.includes("BLENDER_STORY_SAMPLES || 6") && bridgeSrc15.includes("BLENDER_STORY_SOFT_BUDGET_SEC || 1260"),
-      "blender-3d-bridge.ts must enforce Quality-First 6spp & 1260s budget",
+      bridgeSrc15.includes("BLENDER_STORY_SAMPLES || 6") && bridgeSrc15.includes("BLENDER_STORY_SOFT_BUDGET_SEC || 1560"),
+      "blender-3d-bridge.ts must enforce Quality-First 6spp & 1560s soft budget",
     );
 
     const rendererSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "motion-graphics-renderer.ts"), "utf-8");
@@ -1053,6 +1053,82 @@ async function main() {
 
     console.log(
       "✔ 18. Halal Shop Studio & TikTok Buyer Auto-Reply verified (4 presets, safe default OFF, zero false positives on 'Амин', crisp 1080p60 product render)!",
+    );
+
+    // 19. Verify Permanent Maximum-Quality 1080p60 Broadcast & Anti-Timeout Architecture:
+    //     (a) Blender 3D hard kill timeout mathematically guaranteed >= softBudget + 420s (+7 min) + atomic per-scene salvage + baseBundle preservation
+    //     (b) Lossless PNG Cycles keyframes + OIDN ACCURATE prefilter + dedicated FFmpeg Lanczos+Unsharp 1080p optical-flow @ Q99
+    //     (c) Native 1:1 1080p 3D Typography resolution (562x142 word atlas + 1470x390 supersampled 3D Title @ 12spp)
+    //     (d) True Single-Generation 1080p60 High@L4.2 BT.709 Master (`preset medium`, CRF 14, `-sws_dither ed`, `-c:v copy` muxing -> ZERO double-encode!)
+    //     (e) Post-Render QA permanently blocks accidental flat-2D fallback & low-bitrate/non-High-profile uploads + fixes mixed punctuation
+    assert(
+      bridgeSrc15.includes("(maxTotalSec + 420) * 1000") &&
+        bridgeSrc15.includes("SALVAGED") &&
+        bridgeSrc15.includes("Preserving Blender 3D Typography + 3D Architectural Worlds bundle"),
+      "blender-3d-bridge.ts must guarantee hardTimeout >= softBudget + 420s, atomic salvage, and baseBundle preservation!",
+    );
+    assert(
+      bridgeSrc15.includes("scale=1080:1920:flags=lanczos+accurate_rnd+full_chroma_int,unsharp=5:5:0.55:3:3:0.0") &&
+        bridgeSrc15.includes('"-qmin"') &&
+        bridgeSrc15.includes('"-qmax"'),
+      "blender-3d-bridge.ts must upscale optical-flow 3D frames via Lanczos+Unsharp 1080p @ Q99!",
+    );
+    assert(
+      pyScript.includes('denoising_prefilter = "ACCURATE"') &&
+        pyScript.includes('file_format = "PNG"') &&
+        pyScript.includes("write_manifest_atomic"),
+      "blender_3d_story_animator.py must use OIDN ACCURATE, lossless PNG keyframes, and incremental atomic manifest flush!",
+    );
+    const studioPySrc = fs.readFileSync(path.join(process.cwd(), "scripts", "blender_3d_studio.py"), "utf-8");
+    assert(
+      studioPySrc.includes("cell_w_px = 562") &&
+        studioPySrc.includes("cell_h_px = 142") &&
+        studioPySrc.includes("resolution_x = 1470") &&
+        studioPySrc.includes("samples=12"),
+      "blender_3d_studio.py must render native 1:1 1080p word atlases (562x142) & 1.5x supersampled 3D Title @ 12spp!",
+    );
+    assert(
+      rendererSrc.includes("SINGLE_PASS_MASTER_1080P60") &&
+        rendererSrc.includes('"-sws_dither"') &&
+        rendererSrc.includes('"-preset",\n        "medium"') &&
+        rendererSrc.includes('"-crf",\n        "14"') &&
+        rendererSrc.includes("atlasPixelRatio"),
+      "motion-graphics-renderer.ts must encode single-pass 1080p60 High@L4.2 medium CRF 14 with error-diffusion dithering & native atlasPixelRatio!",
+    );
+    assert(
+      renderSrc18.includes("canStreamCopySinglePassMaster") &&
+        renderSrc18.includes('"-c:v copy"') &&
+        renderSrc18.includes("_renderQualityTelemetry"),
+      "render.functions.ts must stream-copy single-pass 1080p60 master (zero double-encode) and forward 3D telemetry to Post-Render QA!",
+    );
+    const qaSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "post-render-qa.ts"), "utf-8");
+    assert(
+      qaSrc.includes("requested3DEngine") &&
+        qaSrc.includes("2200 kbps") &&
+        qaSrc.includes("280 * 1024 * 1024"),
+      "post-render-qa.ts must block 2D fallback when 3D was requested, low bitrate (<2200kbps), and >280MB files!",
+    );
+    const cleanPunctTrack = buildStructured3DTextTrack(
+      {
+        title: "Тест",
+        bulgarian: "Какво пази твоето сърце.?",
+        bulgarianWordTimings: [
+          { word: "Какво", start: 0.0, end: 0.4 },
+          { word: "пази", start: 0.4, end: 0.8 },
+          { word: "твоето", start: 0.8, end: 1.2 },
+          { word: "сърце.?", start: 1.2, end: 1.8 },
+        ],
+      },
+      2.0,
+    );
+    const allTrackWords = cleanPunctTrack.cues.flatMap((c) => c.words.map((w) => w.word));
+    assert(
+      allTrackWords.includes("СЪРЦЕ?") && !allTrackWords.includes("СЪРЦЕ.?"),
+      `Mixed punctuation '.?' must be cleaned to '?', got: ${allTrackWords.join(", ")}`,
+    );
+
+    console.log(
+      "✔ 19. Permanent Max-Quality 1080p60 Broadcast & Anti-Timeout Architecture verified (hardTimeout>=softBudget+420s, atomic salvage, lossless PNG Cycles + Lanczos 1080p, 1:1 3D typography, single-pass medium CRF14 + -c:v copy, 3D QA gate)!",
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

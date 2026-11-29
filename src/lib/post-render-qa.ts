@@ -6,6 +6,14 @@ import { promisify } from "util";
 
 const execFileAsync = promisify(execFile);
 
+export interface RenderQualityTelemetry {
+  requested3DEngine?: boolean;
+  usedBlender3D?: boolean;
+  animated3DSceneCount?: number;
+  singlePassMaster?: boolean;
+  expectedFps?: number;
+}
+
 export interface PostRenderQAReport {
   passed: boolean;
   score: number; // 0..100
@@ -15,6 +23,9 @@ export interface PostRenderQAReport {
   fps: number;
   durationSec: number;
   fileSizeBytes: number;
+  videoBitrateKbps?: number;
+  usedBlender3D?: boolean;
+  animated3DSceneCount?: number;
   meanVolumeDb: number | null;
   issues: string[];
   visualSummary: string;
@@ -176,6 +187,7 @@ export async function runPostRenderQAGate(params: {
   ffmpegPath?: string;
   ffprobePath?: string;
   skipVision?: boolean;
+  renderTelemetry?: RenderQualityTelemetry;
 }): Promise<PostRenderQAReport> {
   const ffmpegBin = params.ffmpegPath || "ffmpeg";
   const ffprobeBin = params.ffprobePath || "ffprobe";
@@ -187,6 +199,11 @@ export async function runPostRenderQAGate(params: {
     fileSizeBytes = stat.size;
     if (fileSizeBytes < 60_000) {
       issues.push(`Файлът е твърде малък (${Math.round(fileSizeBytes / 1024)} KB) — възможен неуспешен рендер.`);
+    }
+    if (fileSizeBytes > 280 * 1024 * 1024) {
+      issues.push(
+        `Файлът надвишава TikTok iOS лимита от 280 MB (${(fileSizeBytes / (1024 * 1024)).toFixed(1)} MB) — риск от компресия.`,
+      );
     }
   } catch {
     return {
@@ -209,6 +226,10 @@ export async function runPostRenderQAGate(params: {
   let height = 0;
   let fps = 0;
   let durationSec = 0;
+  let videoCodec = "";
+  let videoProfile = "";
+  let videoPixFmt = "";
+  let videoBitrateKbps = 0;
   let hasVideo = false;
   let hasAudio = false;
 
@@ -217,7 +238,7 @@ export async function runPostRenderQAGate(params: {
       "-v",
       "error",
       "-show_entries",
-      "stream=codec_type,codec_name,width,height,r_frame_rate:format=duration",
+      "stream=codec_type,codec_name,profile,pix_fmt,bit_rate,width,height,r_frame_rate:format=duration,bit_rate",
       "-of",
       "json",
       params.videoPath,
@@ -231,6 +252,10 @@ export async function runPostRenderQAGate(params: {
       hasVideo = true;
       width = Number(vStream.width) || 0;
       height = Number(vStream.height) || 0;
+      videoCodec = String(vStream.codec_name || "").toLowerCase();
+      videoProfile = String(vStream.profile || "");
+      videoPixFmt = String(vStream.pix_fmt || "").toLowerCase();
+      videoBitrateKbps = Math.round((Number(vStream.bit_rate) || 0) / 1000);
       const rateStr = String(vStream.r_frame_rate || "30/1");
       const [num, den] = rateStr.split("/").map(Number);
       fps = den ? Math.round((num / den) * 10) / 10 : Number(num) || 0;
@@ -239,6 +264,9 @@ export async function runPostRenderQAGate(params: {
       hasAudio = true;
     }
     durationSec = Number(info.format?.duration) || 0;
+    if (videoBitrateKbps <= 0 && durationSec > 1) {
+      videoBitrateKbps = Math.round(((fileSizeBytes * 8) / durationSec - 256_000) / 1000);
+    }
   } catch (err: any) {
     issues.push(`ffprobe грешка при проверка на MP4: ${err?.message || "неизвестна"}`);
   }
@@ -247,6 +275,37 @@ export async function runPostRenderQAGate(params: {
   if (!hasAudio) issues.push("Липсва аудио поток в готовия MP4.");
   if (hasVideo && (width < 720 || height < 1280)) {
     issues.push(`Невалидна вертикална резолюция: ${width}x${height}.`);
+  }
+  if (hasVideo && videoCodec && videoCodec !== "h264") {
+    issues.push(`Неоптимален видео кодек за TikTok (${videoCodec} вместо h264 High).`);
+  }
+  if (hasVideo && videoPixFmt && videoPixFmt !== "yuv420p") {
+    issues.push(`Неоптимален pixel format за TikTok (${videoPixFmt} вместо yuv420p).`);
+  }
+  if (hasVideo && videoProfile && !videoProfile.toLowerCase().includes("high")) {
+    issues.push(`Ниско качество H.264 профил (${videoProfile} вместо High).`);
+  }
+  if (hasVideo && width >= 1080 && durationSec >= 8 && videoBitrateKbps > 0 && videoBitrateKbps < 2200) {
+    issues.push(`Твърде нисък видео битрейт за 1080p HD (${videoBitrateKbps} kbps < 2200 kbps).`);
+  }
+  if (
+    hasVideo &&
+    params.renderTelemetry?.expectedFps &&
+    params.renderTelemetry.expectedFps >= 58 &&
+    fps > 0 &&
+    fps < 55
+  ) {
+    issues.push(`Понижена кадрова честота (${fps} fps вместо 60 fps).`);
+  }
+  // CRITICAL PERMANENT GUARD: Never silently publish a flat-2D fallback when Blender 4.2 Cycles 3D was requested!
+  if (
+    params.renderTelemetry?.requested3DEngine &&
+    !params.renderTelemetry.usedBlender3D &&
+    (params.renderTelemetry.animated3DSceneCount ?? 0) === 0
+  ) {
+    issues.push(
+      "Критично: Blender 4.2 Cycles 3D двигателят не успя да генерира 3D сцени и видеото падна на плосък 2D fallback (спряно преди качване в TikTok!).",
+    );
   }
   if (durationSec < 3.5) {
     issues.push(`Видеото е срязано твърде рано (${durationSec.toFixed(1)}s).`);
@@ -311,6 +370,9 @@ export async function runPostRenderQAGate(params: {
     fps,
     durationSec: Number(durationSec.toFixed(2)),
     fileSizeBytes,
+    videoBitrateKbps: videoBitrateKbps > 0 ? videoBitrateKbps : undefined,
+    usedBlender3D: params.renderTelemetry?.usedBlender3D,
+    animated3DSceneCount: params.renderTelemetry?.animated3DSceneCount,
     meanVolumeDb,
     issues,
     visualSummary,

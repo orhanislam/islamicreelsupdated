@@ -115,6 +115,7 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     try:
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        scene.cycles.denoising_prefilter = "ACCURATE"
     except Exception:
         pass
     scene.cycles.max_bounces = 2
@@ -133,9 +134,10 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     scene.render.resolution_x = res_x
     scene.render.resolution_y = res_y
     scene.render.resolution_percentage = 100
-    scene.render.image_settings.file_format = "JPEG"
+    # Lossless PNG Cycles keyframes -> ZERO double-JPEG blur before FFmpeg optical-flow & Lanczos 1080p upscale!
+    scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGB"
-    scene.render.image_settings.quality = 97
+    scene.render.image_settings.compression = 15
     scene.frame_start = 1
     scene.frame_end = max(2, int(frame_count))
     scene.view_settings.view_transform = "AgX"
@@ -1522,12 +1524,16 @@ def build_and_render_story_scene(
     # =========================================================================
     elif story_id == "story_quran_revelation_light":
         add_marble_floor()
-        # Intimate fluted obsidian-stone screen behind the rehal (depth + elegance, zero bright glare)
+        # Intimate fluted obsidian-stone screen behind the rehal with subtle gold cornice trim & architectural grazing light
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 9.8, 3.0))
         wall = bpy.context.active_object
-        wall.scale = (9.5, 0.35, 6.0)
+        wall.scale = (11.2, 0.35, 6.0)
         wall.data.materials.append(mat_obsidian)
-        for rx in (-3.2, -1.6, 0.0, 1.6, 3.2):
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 9.60, 5.96))
+        cornice = bpy.context.active_object
+        cornice.scale = (11.3, 0.24, 0.08)
+        cornice.data.materials.append(mat_gold)
+        for rx in (-4.0, -2.4, -0.8, 0.8, 2.4, 4.0):
             bpy.ops.mesh.primitive_cube_add(size=1.0, location=(rx, 9.55, 3.0))
             rib = bpy.context.active_object
             rib.scale = (0.14, 0.16, 5.8)
@@ -1535,7 +1541,8 @@ def build_and_render_story_scene(
 
         bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=1.15, depth=0.32, location=(-2.15, 7.6, 0.16))
         bpy.context.active_object.data.materials.append(mat_obsidian)
-        add_area_light(scene, "QuranSpot", (-2.15, 6.4, 5.2), (18, 0, 0), 340.0, 1.8, 1.8, pal["glow"])
+        add_area_light(scene, "QuranSpot", (-2.15, 6.4, 5.2), (18, 0, 0), 360.0, 1.8, 1.8, pal["glow"])
+        add_area_light(scene, "WallGraze", (1.6, 8.1, 4.6), (26, 0, -14), 190.0, 3.6, 2.2, pal["key_color"], visible_glossy=False)
 
         rehal = import_meshy_glb(scene, meshy_assets.get("ornate_quran_rehal"), "QuranRehal", 1.65, (-2.15, 7.6, 0.32), rot_z_deg=20.0)
         if not rehal:
@@ -1572,20 +1579,20 @@ def build_and_render_story_scene(
     #    (NO white arch — serene moonlit courtyard sky behind silhouetted olive tree!)
     # =========================================================================
     elif story_id == "story_growing_olive_barakah":
-        bpy.ops.mesh.primitive_plane_add(size=54.0, location=(0.0, 10.0, 0.0))
+        # Seamless reflective dark stone courtyard floor (NO abrupt truncated black terrace seam!)
+        add_marble_floor()
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=2.35, depth=0.14, location=(-1.9, 7.8, 0.07))
         bpy.context.active_object.data.materials.append(mat_garden)
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.5, 0.02))
-        terrace = bpy.context.active_object
-        terrace.scale = (9.5, 10.0, 0.04)
-        terrace.data.materials.append(mat_obsidian)
+        bpy.ops.mesh.primitive_torus_add(major_segments=48, major_radius=2.36, minor_radius=0.04, location=(-1.9, 7.8, 0.14))
+        bpy.context.active_object.data.materials.append(mat_gold)
 
         import_meshy_glb(scene, meshy_assets.get("sadaqah_chest"), "SadaqahChest", 0.95, (2.8, 7.2, 0.0), rot_z_deg=-28.0)
 
         # Ancient olive tree grows heroically in rear courtyard (y=7.8, x=-1.9) under starry midnight sky!
-        tree = import_meshy_glb(scene, meshy_assets.get("ancient_olive_tree"), "OliveTree", 4.8, (-1.9, 7.8, 0.0))
+        tree = import_meshy_glb(scene, meshy_assets.get("ancient_olive_tree"), "OliveTree", 5.2, (-1.9, 7.8, 0.12))
         if not tree:
             tree = bpy.data.objects.new("ProceduralOliveTree", None)
-            tree.location = (-1.9, 7.8, 0.0)
+            tree.location = (-1.9, 7.8, 0.12)
             scene.collection.objects.link(tree)
             bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.30, depth=2.9, location=(0.0, 0.0, 1.45))
             tr = bpy.context.active_object
@@ -1599,10 +1606,12 @@ def build_and_render_story_scene(
                 lf.data.materials.append(mat_foliage)
                 lf.parent = tree
 
+        add_area_light(scene, "OliveRim", (-1.5, 5.2, 5.2), (32, 0, -8), 360.0, 3.2, 2.6, pal["glow"], visible_glossy=False)
+
         base_s = tuple(tree.scale)
-        tree.scale = tuple(v * 0.56 for v in base_s)
+        tree.scale = tuple(v * 0.78 for v in base_s)
         tree.keyframe_insert("scale", frame=1)
-        tree.scale = base_s
+        tree.scale = tuple(v * 1.04 for v in base_s)
         tree.keyframe_insert("scale", frame=frame_count)
         tree.rotation_euler.z = math.radians(-4.0)
         tree.keyframe_insert("rotation_euler", frame=1)
@@ -1864,16 +1873,42 @@ def main():
     res_y = int(manifest.get("resY", 960))
     samples = int(manifest.get("samples", 6))
     frames_per_scene = int(manifest.get("framesPerScene", 4))
-    max_total_sec = float(manifest.get("maxTotalSec", 1260.0))
+    max_total_sec = float(manifest.get("maxTotalSec", 1560.0))
 
     t0 = time.time()
     out_scenes = []
     total = max(1, len(scenes))
+    manifest_out_path = os.path.join(out_dir, "story_manifest_out.json")
+
+    def write_manifest_atomic():
+        payload = {
+            "engine": "polyhaven_blender_4_cycles_animated",
+            "paletteId": palette_id,
+            "resX": res_x,
+            "resY": res_y,
+            "framesPerScene": frames_per_scene,
+            "meshyAssetsUsed": sorted(list(meshy_assets.keys())),
+            "polyhavenHdriUsed": polyhaven.get("hdriId") if isinstance(polyhaven, dict) else None,
+            "polyhavenTexturesUsed": sorted(list((polyhaven.get("textures") or {}).keys())) if isinstance(polyhaven, dict) else [],
+            "scenes": out_scenes,
+            "totalSec": round(time.time() - t0, 2),
+        }
+        tmp_path = manifest_out_path + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, manifest_out_path)
+        return payload
 
     for i, sc in enumerate(scenes):
-        if i > 0 and max_total_sec > 30.0 and (time.time() - t0) >= max_total_sec:
-            report_progress(95, f"Soft budget reached ({round(time.time() - t0)}s) after {len(out_scenes)}/{total} 3D scenes")
-            break
+        elapsed = time.time() - t0
+        if i > 0 and max_total_sec > 30.0:
+            avg_scene_sec = elapsed / max(1, len(out_scenes))
+            if elapsed >= max_total_sec or (elapsed + avg_scene_sec * 0.70) >= max_total_sec:
+                report_progress(
+                    95,
+                    f"Soft budget reached ({round(elapsed)}s / {round(max_total_sec)}s, avg={round(avg_scene_sec)}s/scene) after {len(out_scenes)}/{total} 3D scenes",
+                )
+                break
         sc_idx = int(sc.get("index", i))
         story_id = str(sc.get("storyScene") or "story_mosque_dawn")
         actor_card = sc.get("actorCard")
@@ -1908,21 +1943,10 @@ def main():
             "projectedFloor": projected_floor,
             "renderSec": round(time.time() - ts, 2),
         })
+        # Flush manifest atomically after EVERY scene so completed 3D scenes are NEVER lost!
+        write_manifest_atomic()
 
-    out_manifest = {
-        "engine": "polyhaven_blender_4_cycles_animated",
-        "paletteId": palette_id,
-        "resX": res_x,
-        "resY": res_y,
-        "framesPerScene": frames_per_scene,
-        "meshyAssetsUsed": sorted(list(meshy_assets.keys())),
-        "polyhavenHdriUsed": polyhaven.get("hdriId") if isinstance(polyhaven, dict) else None,
-        "polyhavenTexturesUsed": sorted(list((polyhaven.get("textures") or {}).keys())) if isinstance(polyhaven, dict) else [],
-        "scenes": out_scenes,
-        "totalSec": round(time.time() - t0, 2),
-    }
-    with open(os.path.join(out_dir, "story_manifest_out.json"), "w", encoding="utf-8") as f:
-        json.dump(out_manifest, f, ensure_ascii=False, indent=2)
+    out_manifest = write_manifest_atomic()
 
     report_progress(100, f"Animated {len(out_scenes)} 3D Cycles story scenes in {out_manifest['totalSec']}s")
     print(f"BLENDER_STORY_OK scenes={len(out_scenes)} total={out_manifest['totalSec']}s", flush=True)

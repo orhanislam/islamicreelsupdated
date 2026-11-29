@@ -3736,7 +3736,7 @@ export interface LoadedBlender3DAssets {
   titleCrop: BlenderCropRect | null;
   headlinesImg: any | null;
   headlineCrops: Record<string, BlenderCropRect>;
-  wordSprites: Map<string, { img: any; crop: BlenderCropRect }>;
+  wordSprites: Map<string, { img: any; crop: BlenderCropRect; atlasPixelRatio: number }>;
 }
 
 const PROPHET_OR_ANGEL_MENTION_RE =
@@ -3780,14 +3780,18 @@ async function decodeBlender3DAssets(
     } catch {}
   }
 
-  const wordSprites = new Map<string, { img: any; crop: BlenderCropRect }>();
+  const wordSprites = new Map<string, { img: any; crop: BlenderCropRect; atlasPixelRatio: number }>();
   for (const atlas of bundle.manifest.wordAtlases || []) {
     try {
       const buf = await fs.readFile(path.join(bundle.outputDir, atlas.file));
       const img = await loadImage(buf);
+      const atlasPixelRatio =
+        typeof atlas.atlasPixelRatio === "number" && atlas.atlasPixelRatio > 0.5 && atlas.atlasPixelRatio < 4.0
+          ? atlas.atlasPixelRatio
+          : 1.0;
       for (const [k, rect] of Object.entries(atlas.crops || {})) {
         if (!rect?.empty && rect.w > 2 && rect.h > 2) {
-          wordSprites.set(k, { img, crop: rect });
+          wordSprites.set(k, { img, crop: rect, atlasPixelRatio });
         }
       }
     } catch {}
@@ -3942,12 +3946,21 @@ function drawAnimatedBlender3DStoryLayer(
 
   const drawSeqAtProgress = (seq: string[], prog: number, alpha: number, lockZoom: boolean) => {
     const fPos = clamp01(prog) * Math.max(0, seq.length - 1);
+    if (seq.length >= 48) {
+      // High-density 45fps optical-flow Lanczos 1080p frames: snap cleanly to nearest frame (ZERO double-exposure ghosting!)
+      const nearest = Math.min(seq.length - 1, Math.max(0, Math.round(fPos)));
+      const img =
+        assets.animatedFrameCache.get(seq[nearest]) ||
+        assets.animatedFrameCache.get(seq[Math.floor(fPos)]) ||
+        assets.animatedFrameCache.get(seq[Math.min(seq.length - 1, Math.floor(fPos) + 1)]);
+      drawFrameWithCinemaMotion(img, prog, alpha, lockZoom);
+      return;
+    }
     const i0 = Math.floor(fPos);
     const i1 = Math.min(seq.length - 1, i0 + 1);
     const frac = fPos - i0;
     const img0 = assets.animatedFrameCache.get(seq[i0]);
     const img1 = assets.animatedFrameCache.get(seq[i1]);
-    // Smooth fractional sub-frame blend across adjacent 45fps optical-flow frames -> LIQUID 60 FPS 3D camera motion!
     drawFrameWithCinemaMotion(img0, prog, alpha, lockZoom);
     if (i1 !== i0 && frac > 0.02 && img1) {
       drawFrameWithCinemaMotion(img1, prog, alpha * frac, lockZoom);
@@ -4324,14 +4337,16 @@ function drawBlender3DTitleAndSubtitlesFromAssets(
         assets.wordSprites.get(`${tok}__white`) ||
         null;
 
-      // Uniform typographic scaling (preserves real uppercase vs lowercase height & locks every word to the exact baseline!)
+      // Uniform typographic scaling (preserves real uppercase vs lowercase height & locks every word to the exact baseline!
+      // When Blender rendered the 1.48x native-density word atlas, `atlasPixelRatio` keeps 1:1 1080p pixel crispness!)
       let drawScale = uniformAtlasScale;
       if (sprite) {
+        const densityDiv = sprite.atlasPixelRatio || 1.0;
         const renderedSize = sprite.crop.renderedSize;
         if (typeof renderedSize === "number" && renderedSize > 0.2) {
-          drawScale = uniformAtlasScale * (baseWordSize / renderedSize);
+          drawScale = (uniformAtlasScale / densityDiv) * (baseWordSize / renderedSize);
         } else {
-          drawScale = Math.min(1.08, 82 / Math.max(46, Math.min(92, sprite.crop.h)));
+          drawScale = Math.min(1.08, 82 / Math.max(46, Math.min(92, sprite.crop.h / densityDiv)));
         }
       }
       const wPx = sprite ? sprite.crop.w * drawScale : Math.max(48, tok.length * 44);
@@ -5033,6 +5048,15 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   blenderBundle?: Blender3DAssetBundle | null;
   titleText?: string;
   sceneImageBuffers?: Map<number, Buffer>;
+  /**
+   * "master_final": Single-generation broadcast 1080p60 High@L4.2 BT.709 master (`preset medium`, CRF 14,
+   * error-diffusion dithering, zero double-encode loss) ready for `-c:v copy` audio muxing!
+   */
+  encodeMode?: "master_final" | "intermediate";
+  /** Exact target duration (typically probed audioDur) so single-pass video matches audio frame-accurately */
+  exactDurationSec?: number;
+  /** Peak VBV maxrate in kbps (dynamically capped for <=280MB iOS TikTok compliance) */
+  maxrateKbps?: number;
   shouldAbort?: () => boolean;
   onSpawnProcess?: (proc: any) => void;
   onProgress?: (percent0to100: number) => void;
@@ -5060,57 +5084,130 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     }
   }
 
-  const totalFrames = Math.max(FPS, Math.ceil(params.plan.totalDurationSec * FPS));
+  const targetDurSec = Math.max(1, params.exactDurationSec ?? params.plan.totalDurationSec);
+  const totalFrames = Math.max(FPS, Math.ceil(targetDurSec * FPS));
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
   const actorOffscreenCanvas =
     blenderAssets && blenderAssets.hybridCrispActorScenes.size > 0 ? createCanvas(W, H) : undefined;
 
+  const isMasterFinal = params.encodeMode === "master_final";
+  const peakMaxrateKbps = Math.max(4500, Math.min(16000, Math.round(params.maxrateKbps || 16000)));
+  const peakBufsizeKbps = peakMaxrateKbps * 2;
+
   const startMs = Date.now();
   console.log(
-    `[motion-renderer] Streaming ${totalFrames} frames (${params.plan.totalDurationSec.toFixed(1)}s @ ${FPS}fps, engine=${blenderAssets ? "BLENDER_4_CYCLES_3D" : usesTanzilEngine ? "TANZIL_FLAT_VECTOR_2D" : "CANVAS_25D"}, hybridCrispVfx=${blenderAssets?.hybridCrispActorScenes.size || 0}, palette=${params.plan.paletteId}, ${params.plan.scenes.length} scenes) -> FFmpeg...`,
+    `[motion-renderer] Streaming ${totalFrames} frames (${targetDurSec.toFixed(2)}s @ ${FPS}fps, mode=${isMasterFinal ? "SINGLE_PASS_MASTER_1080P60" : "INTERMEDIATE"}, engine=${blenderAssets ? "BLENDER_4_CYCLES_3D" : usesTanzilEngine ? "TANZIL_FLAT_VECTOR_2D" : "CANVAS_25D"}, hybridCrispVfx=${blenderAssets?.hybridCrispActorScenes.size || 0}, palette=${params.plan.paletteId}, ${params.plan.scenes.length} scenes) -> FFmpeg...`,
   );
 
-  const ff = spawn(
-    params.ffmpegPath,
-    [
-      "-y",
-      "-f",
-      "rawvideo",
-      "-vcodec",
-      "rawvideo",
-      "-pix_fmt",
-      "rgba",
-      "-s",
-      `${W}x${H}`,
-      "-r",
-      String(FPS),
-      "-i",
-      "pipe:0",
-      // Exact full-range RGBA -> BT.709 TV-range YUV420p (SIMD-accelerated, 2x faster on 1 vCPU, zero color shift!)
-      "-vf",
-      "scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv420p",
-      "-c:v",
-      "libx264",
-      "-preset",
-      "ultrafast",
-      "-crf",
-      "10",
-      "-colorspace",
-      "bt709",
-      "-color_trc",
-      "bt709",
-      "-color_primaries",
-      "bt709",
-      "-color_range",
-      "tv",
-      "-pix_fmt",
-      "yuv420p",
-      "-an",
-      params.outputPath,
-    ],
-    { stdio: ["pipe", "ignore", "pipe"] },
-  );
+  const ffArgs = isMasterFinal
+    ? [
+        "-y",
+        "-f",
+        "rawvideo",
+        "-vcodec",
+        "rawvideo",
+        "-pix_fmt",
+        "rgba",
+        "-s",
+        `${W}x${H}`,
+        "-r",
+        String(FPS),
+        "-i",
+        "pipe:0",
+        // Single-generation uncompressed RGBA -> Error-Diffusion dithered BT.709 TV-range YUV420p (ZERO dark-gradient banding + gentle 3x3 micro-clarity!)
+        "-vf",
+        "scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int+full_chroma_inp,unsharp=3:3:0.22:3:3:0.0,format=yuv420p",
+        "-sws_dither",
+        "ed",
+        "-c:v",
+        "libx264",
+        "-tag:v",
+        "avc1",
+        "-preset",
+        "medium",
+        "-profile:v",
+        "high",
+        "-level",
+        "4.2",
+        "-pix_fmt",
+        "yuv420p",
+        "-colorspace",
+        "bt709",
+        "-color_trc",
+        "bt709",
+        "-color_primaries",
+        "bt709",
+        "-color_range",
+        "tv",
+        "-crf",
+        "14",
+        "-maxrate",
+        `${peakMaxrateKbps}k`,
+        "-bufsize",
+        `${peakBufsizeKbps}k`,
+        "-refs",
+        "3",
+        "-bf",
+        "2",
+        "-r",
+        String(FPS),
+        "-vsync",
+        "cfr",
+        "-g",
+        String(FPS * 2),
+        "-keyint_min",
+        String(FPS * 2),
+        "-sc_threshold",
+        "0",
+        "-flags",
+        "+cgop",
+        "-x264-params",
+        "ref=3:bframes=2:b-adapt=2:aq-mode=3:aq-strength=0.95:psy-rd=1.05,0.15:deblock=-1,-1:rc-lookahead=30",
+        "-movflags",
+        "+faststart",
+        "-an",
+        params.outputPath,
+      ]
+    : [
+        "-y",
+        "-f",
+        "rawvideo",
+        "-vcodec",
+        "rawvideo",
+        "-pix_fmt",
+        "rgba",
+        "-s",
+        `${W}x${H}`,
+        "-r",
+        String(FPS),
+        "-i",
+        "pipe:0",
+        "-vf",
+        "scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p",
+        "-sws_dither",
+        "ed",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "10",
+        "-colorspace",
+        "bt709",
+        "-color_trc",
+        "bt709",
+        "-color_primaries",
+        "bt709",
+        "-color_range",
+        "tv",
+        "-pix_fmt",
+        "yuv420p",
+        "-an",
+        params.outputPath,
+      ];
+
+  const ff = spawn(params.ffmpegPath, ffArgs, { stdio: ["pipe", "ignore", "pipe"] });
 
   params.onSpawnProcess?.(ff);
 

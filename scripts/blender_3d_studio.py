@@ -349,8 +349,8 @@ def setup_world_compositor_bloom(scene, threshold=1.15, size=7):
 def init_text_studio(font_path):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    # Direct-lit metallic/emissive 3D typography: 10 unclamped-free samples with OIDN off -> silky-smooth razor-sharp bevels!
-    setup_cycles(scene, samples=10, max_bounces=1, transparent=True, view_transform="Standard", use_denoising=False)
+    # Direct-lit metallic/emissive 3D typography: 12 clean samples with OIDN off -> silky-smooth razor-sharp bevels!
+    setup_cycles(scene, samples=12, max_bounces=1, transparent=True, view_transform="Standard", use_denoising=False)
     scene.cycles.use_adaptive_sampling = False
     scene.cycles.sample_clamp_direct = 3.2
     scene.cycles.sample_clamp_indirect = 1.5
@@ -493,8 +493,8 @@ def measure_alpha_crop_rects(png_path, cells):
 
 def render_title_3d(scene, cam_data, font, mats, title_lines, out_path):
     clear_text_objects(scene)
-    # Clean crisp obsidian outline + tight drop shadow for OLED contrast
-    setup_text_compositor(scene, outline_px=2, shadow_alpha=0.28, shadow_y=-3, shadow_blur=3)
+    # Clean crisp obsidian outline + tight drop shadow at 1.5x supersampled resolution (1470x390 -> razor-sharp 1080p!)
+    setup_text_compositor(scene, outline_px=3, shadow_alpha=0.28, shadow_y=-4, shadow_blur=4)
     body = "\n".join(title_lines[:2])
     longest = max((len(l) for l in title_lines[:2]), default=10)
     font_size = 0.82 if longest <= 16 else (0.74 if longest <= 21 else (0.66 if longest <= 26 else 0.58))
@@ -508,12 +508,12 @@ def render_title_3d(scene, cam_data, font, mats, title_lines, out_path):
         bevel=0.009,
         tilt_x=86.0,
     )
-    scene.render.resolution_x = 980
-    scene.render.resolution_y = 260
+    scene.render.resolution_x = 1470
+    scene.render.resolution_y = 390
     cam_data.ortho_scale = 12.2
     scene.render.filepath = out_path
     bpy.ops.render.render(write_still=True)
-    crops = measure_alpha_crop_rects(out_path, [{"key": "title", "x0": 0, "y0": 0, "x1": 980, "y1": 260}])
+    crops = measure_alpha_crop_rects(out_path, [{"key": "title", "x0": 0, "y0": 0, "x1": 1470, "y1": 390}])
     return crops["title"]
 
 
@@ -617,14 +617,15 @@ def render_word_atlases_3d(scene, cam_data, font, mats, word_entries, out_dir):
     if not items:
         return []
 
-    setup_text_compositor(scene, outline_px=2, shadow_alpha=0.45, shadow_y=-3, shadow_blur=3)
+    setup_text_compositor(scene, outline_px=3, shadow_alpha=0.45, shadow_y=-4, shadow_blur=4)
 
-    # High-density baseline-locked 3D word atlas: 4 columns x 12 rows = 48 sprites per 1520x1152 Cycles sheet!
+    # Native 1:1 1080p HD baseline-locked 3D word atlas (1.48x native pixel density -> ZERO raster upscaling blur!)
     cols = 4
     rows_per_sheet = 12
     per_sheet = cols * rows_per_sheet
-    cell_w_px = 380
-    cell_h_px = 96
+    cell_w_px = 562
+    cell_h_px = 142
+    atlas_pixel_ratio = round(cell_h_px / 96.0, 4)
     base_word_size = 1.18
 
     atlases = []
@@ -696,6 +697,7 @@ def render_word_atlases_3d(scene, cam_data, font, mats, word_entries, out_dir):
             "file": os.path.basename(out_path),
             "width": res_x,
             "height": res_y,
+            "atlasPixelRatio": atlas_pixel_ratio,
             "crops": crops,
         })
         report_progress(25 + int(20 * (sheet_idx + 1) / max(1, total_sheets)), f"3D Subtitles Atlas {sheet_idx + 1}/{total_sheets}")
@@ -1023,19 +1025,19 @@ def main():
     report_progress(5, "Init Blender 3D Typography Studio")
     scene, cam_data, font, mats = init_text_studio(font_path)
 
-    # 1. Real Blender 3D Top Title
+    # 1. Real Blender 3D Top Title (1.5x supersampled 1470x390)
     title_lines = [str(l).strip() for l in (manifest.get("titleLines") or []) if str(l).strip()]
     if title_lines:
         ts = time.time()
         title_path = os.path.join(out_dir, "title.png")
         crop = render_title_3d(scene, cam_data, font, mats, title_lines, title_path)
-        result["title"] = {"file": "title.png", "width": 980, "height": 260, "crop": crop}
+        result["title"] = {"file": "title.png", "width": 1470, "height": 390, "crop": crop}
         result["timingsSec"]["title"] = round(time.time() - ts, 2)
     report_progress(14, f"Rendered 3D Title ({result['timingsSec'].get('title', 0)}s)")
 
-    # 2. Real Blender 3D Scene Headlines Atlas
+    # 2. Real Blender 3D Scene Headlines Atlas (skippable when native 1080p editorial micro-headers are used)
     headlines = manifest.get("headlines") or []
-    if headlines:
+    if headlines and not bool(manifest.get("skipHeadlinesAtlas", False)):
         ts = time.time()
         hl_path = os.path.join(out_dir, "headlines_atlas.png")
         result["headlinesAtlas"] = render_headlines_atlas_3d(scene, cam_data, font, mats, headlines, is_light, hl_path)

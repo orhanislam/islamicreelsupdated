@@ -365,7 +365,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       if (timings.length > 0 && timings[0].word && timings[0].word !== "...") {
         timings = timings
           .map((t: any, idx: number) => {
-            let w = (t.word || "").replace(/[\[\]()]/g, "").trim().toUpperCase();
+            let w = (t.word || "")
+              .replace(/[\[\]()]/g, "")
+              .replace(/\.([?!])/g, "$1")
+              .replace(/([?!])\./g, "$1")
+              .replace(/([.,;:!?]),/g, "$1")
+              .trim()
+              .toUpperCase();
             if (idx > 0) {
               const prev = (timings[idx - 1]?.word || "").replace(/[^\p{L}]/gu, "").toUpperCase();
               if (prev === "НОМЕР" || prev === "ХАДИС" || prev === "АЯТ" || prev === "СУРА") {
@@ -963,6 +969,9 @@ export function buildStructured3DTextTrack(
       .replace(/[\[\]]/g, "")
       .replace(/\.{2,}/g, "")
       .replace(/…+/g, "")
+      .replace(/\.([?!])/g, "$1")
+      .replace(/([?!])\./g, "$1")
+      .replace(/([.,;:!?]),/g, "$1")
       .trim();
 
     let words = bulgarianClean
@@ -979,7 +988,13 @@ export function buildStructured3DTextTrack(
       if (timings.length > 0 && timings[0].word && timings[0].word !== "...") {
         timings = timings
           .map((t: any, idx: number) => {
-            let w = (t.word || "").replace(/[\[\]()]/g, "").trim().toUpperCase();
+            let w = (t.word || "")
+              .replace(/[\[\]()]/g, "")
+              .replace(/\.([?!])/g, "$1")
+              .replace(/([?!])\./g, "$1")
+              .replace(/([.,;:!?]),/g, "$1")
+              .trim()
+              .toUpperCase();
             if (idx > 0) {
               const prev = (timings[idx - 1]?.word || "").replace(/[^\p{L}]/gu, "").toUpperCase();
               if (prev === "НОМЕР" || prev === "ХАДИС" || prev === "АЯТ" || prev === "СУРА") {
@@ -1794,6 +1809,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
       // Mode C (Fallback / Optional): Context-Synced Semantic Multi-Scene Pexels B-Roll
       let builtAi3DStoryboard = false;
       let isVectorMotionGraphics = false;
+      let isSinglePassMaster1080p60 = false;
       let hasNative3DText = false;
       let motionTransitionTimestamps: number[] = [];
       let halalSfxWavPath: string | null = null;
@@ -1966,8 +1982,14 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
             if (!renderedViaRemotion) {
               // PRIMARY 3D ENGINE: Meshy PBR GLB + True Multi-Frame Animated Blender 4.2 Cycles 3D Story Engine!
-              // Falls back gracefully to @tanzil_quran 30fps flat-vector if Blender binary is not installed locally.
+              // Falls back gracefully to @tanzil_quran 60fps flat-vector only if Blender binary is not installed locally.
               let blenderBundle: import("./blender-3d-bridge").Blender3DAssetBundle | null = null;
+              let hostHasBlender = false;
+              try {
+                const { checkBlender4AvailabilityDirect } = await import("./blender-3d-bridge");
+                const blCheck = await checkBlender4AvailabilityDirect();
+                hostHasBlender = Boolean(blCheck.installed);
+              } catch {}
               if (resolvedVisualMode === "meshy_blender_3d") {
                 try {
                   const { renderMeshyBlender3DStoryBundle } = await import("./blender-3d-bridge");
@@ -2011,6 +2033,25 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 }
               }
 
+              const wants1080pMaster = data.quality !== "720p" || Boolean(data.isAutopilot);
+              const singlePassMaxrateKbps = Math.min(
+                16000,
+                Math.max(
+                  4500,
+                  Math.floor((272 * 8 * 1024) / Math.max(10, Number(audioDur) || 60) - 256 - 180),
+                ),
+              );
+              const animated3DSceneCount = blenderBundle?.animatedStoryScenes
+                ? Object.keys(blenderBundle.animatedStoryScenes).length
+                : 0;
+              data._renderQualityTelemetry = {
+                requested3DEngine: resolvedVisualMode === "meshy_blender_3d" && hostHasBlender,
+                usedBlender3D: Boolean(blenderBundle),
+                animated3DSceneCount,
+                singlePassMaster: wants1080pMaster,
+                expectedFps: wants1080pMaster ? 60 : 30,
+              };
+
               try {
                 await renderMotionGraphicsVideoToMp4({
                   plan: motionPlan,
@@ -2022,16 +2063,20 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   text3d: text3dTrack,
                   blenderBundle,
                   titleText: String(data.title || data.topic || ""),
+                  encodeMode: wants1080pMaster ? "master_final" : "intermediate",
+                  exactDurationSec: Number(audioDur) + 0.1,
+                  maxrateKbps: singlePassMaxrateKbps,
                   shouldAbort: () => Boolean(activeJobId && cancelledRenderJobIds.has(activeJobId)),
                   onSpawnProcess: (proc) => {
                     if (activeJobId && proc) registerActiveJobProcess(activeJobId, () => proc.kill("SIGKILL"));
                   },
                   onProgress: (pct) => {
                     const base = blenderBundle ? 44 : 4;
-                    const span = blenderBundle ? 28 : 68;
-                    if (activeJobId) activeRenderProgressMap.set(activeJobId, Math.max(base, Math.min(72, Math.round(base + pct * (span / 100)))));
+                    const span = blenderBundle ? 50 : 90;
+                    if (activeJobId) activeRenderProgressMap.set(activeJobId, Math.max(base, Math.min(94, Math.round(base + pct * (span / 100)))));
                   },
                 });
+                isSinglePassMaster1080p60 = wants1080pMaster;
               } finally {
                 if (blenderBundle) {
                   await blenderBundle.cleanup();
@@ -2530,7 +2575,17 @@ export async function executeRenderTask(opts: any): Promise<any> {
       return new Promise<string>((resolve, reject) => {
         let cmd = ffmpeg();
 
-        if (isVideoBg) {
+        const is1080p = data.quality !== "720p" || Boolean(data.isAutopilot);
+        const width = is1080p ? 1080 : 720;
+        const height = is1080p ? 1920 : 1280;
+        const canStreamCopySinglePassMaster = Boolean(
+          isSinglePassMaster1080p60 && isPreNormalized1080p && is1080p && hasNative3DText,
+        );
+
+        if (canStreamCopySinglePassMaster) {
+          // Pristine single-generation 1080p60 High@L4.2 BT.709 master already matches audioDur + 0.1s -> NO looping, NO re-encode!
+          cmd = cmd.input(finalBgPath);
+        } else if (isVideoBg) {
           cmd = cmd.input(finalBgPath).inputOptions(["-stream_loop -1"]);
         } else {
           cmd = cmd.input(finalBgPath).inputOptions(["-loop 1"]);
@@ -2541,13 +2596,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
           cmd = cmd.input(halalSfxWavPath);
         }
 
-        const is1080p = data.quality !== "720p" || Boolean(data.isAutopilot);
-        const width = is1080p ? 1080 : 720;
-        const height = is1080p ? 1920 : 1280;
-
         let ffmpegStderr = "";
         const bgPerceptualFilter = isVectorMotionGraphics
-          ? "unsharp=5:5:0.60:3:3:0.0"
+          ? "unsharp=3:3:0.25:3:3:0.0"
           : isProductShowcase
             ? "unsharp=5:5:0.45:3:3:0.0,eq=brightness=-0.02:contrast=1.04:saturation=1.05"
             : "hqdn3d=3.2:2.6:4.8:3.8,gblur=sigma=1.85,eq=brightness=-0.05:contrast=0.94:saturation=0.98";
@@ -2566,7 +2617,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
         // Dynamic iOS TikTok <= 280 MB strict ceiling + optimal 1080p 60fps high-clarity mastering:
         // - TikTok iOS app cap: 287.6 MB -> hard target ceiling <= 272 MB (strictly never exceeds 280 MB!)
         // - TikTok Desktop Web (Playwright) & Upload-Post API: up to 3-4 GB, natively supports 1080p @ 60fps!
-        // - Sweet-spot 1080p60 peak bitrate: 14 Mbps @ CRF 15 (visually lossless ~85-115 MB/min, zero TikTok crush!)
+        // - Sweet-spot 1080p60 peak bitrate: 16 Mbps @ CRF 14 preset medium (single-generation visually lossless, zero TikTok crush!)
         const outputFps = isVectorMotionGraphics || isProductShowcase ? 60 : 30;
         const outputGop = outputFps * 2;
         const maxIosTikTokMb = 272;
@@ -2575,9 +2626,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
           4500,
           Math.floor((maxIosTikTokMb * 8 * 1024) / Math.max(10, Number(audioDur) || 60) - audioBitrateKbps - 180),
         );
-        const targetMaxrateKbps = Math.min(isVectorMotionGraphics || isProductShowcase ? 14000 : 10000, maxVideoBitrateForSizeKbps);
+        const targetMaxrateKbps = Math.min(isVectorMotionGraphics || isProductShowcase ? 16000 : 12000, maxVideoBitrateForSizeKbps);
         const targetBufsizeKbps = targetMaxrateKbps * 2;
-        const targetCrf = isVectorMotionGraphics || isProductShowcase ? 15 : 17;
+        const targetCrf = isVectorMotionGraphics || isProductShowcase ? 14 : 16;
 
         // Build audio filter: Broadcast Voice Mastering + 100% Salafi Halal organic foley & ambience SFX track
         // (0% music, 0% instruments, 0% bells/chimes — uses universal amix + volume=N compensation instead of FFmpeg 5+ normalize=0 so FFmpeg 4.x/2018 static builds work & TTS keeps full -14 LUFS!)
@@ -2624,45 +2675,68 @@ export async function executeRenderTask(opts: any): Promise<any> {
           );
         }
 
+        if (canStreamCopySinglePassMaster) {
+          console.log(
+            "[server-render] Single-Pass 1080p60 Master Stream-Copy (-c:v copy, ZERO 2nd-generation H.264 loss!) + Broadcast Audio Mastering...",
+          );
+          cmd
+            .complexFilter(audioComplexFilters)
+            .outputOptions([
+              "-map 0:v:0",
+              "-map [a]",
+              "-c:v copy",
+              "-tag:v avc1",
+              "-movflags +faststart",
+              "-c:a aac",
+              "-profile:a aac_low",
+              `-b:a ${audioBitrateKbps}k`,
+              "-ar 48000",
+              "-ac 2",
+              `-t ${Number(audioDur).toFixed(2)}`,
+            ]);
+        } else {
+          cmd
+            .complexFilter([
+              // Single-encode True 1080p TikTok HD Master + burned-in razor-sharp vector subtitles (Zero noise starvation!)
+              videoFilterChain,
+              ...audioComplexFilters,
+            ])
+            .outputOptions([
+              "-map [v]",
+              "-map [a]",
+              "-sws_dither ed",
+              "-c:v libx264",
+              "-tag:v avc1",
+              "-preset medium",
+              "-profile:v high",
+              "-level 4.2",
+              "-pix_fmt yuv420p",
+              "-colorspace bt709",
+              "-color_trc bt709",
+              "-color_primaries bt709",
+              "-color_range tv",
+              "-movflags +faststart",
+              `-crf ${targetCrf}`,
+              `-maxrate ${targetMaxrateKbps}k`,
+              `-bufsize ${targetBufsizeKbps}k`,
+              "-refs 3",
+              "-bf 2",
+              `-r ${outputFps}`,
+              "-vsync cfr",
+              `-g ${outputGop}`,
+              `-keyint_min ${outputGop}`,
+              "-sc_threshold 0",
+              "-flags +cgop",
+              "-x264-params ref=3:bframes=2:b-adapt=2:aq-mode=3:aq-strength=0.95:psy-rd=1.05,0.15:deblock=-1,-1:rc-lookahead=30",
+              "-c:a aac",
+              "-profile:a aac_low",
+              `-b:a ${audioBitrateKbps}k`,
+              "-ar 48000",
+              "-ac 2",
+              `-t ${Number(audioDur).toFixed(2)}`,
+            ]);
+        }
         cmd
-          .complexFilter([
-            // Single-encode True 1080p TikTok HD Master + burned-in razor-sharp vector subtitles (Zero noise starvation!)
-            videoFilterChain,
-            ...audioComplexFilters,
-          ])
-          .outputOptions([
-            "-map [v]",
-            "-map [a]",
-            "-c:v libx264",
-            "-tag:v avc1",
-            "-preset faster",
-            "-profile:v high",
-            "-level 4.2",
-            "-pix_fmt yuv420p",
-            "-colorspace bt709",
-            "-color_trc bt709",
-            "-color_primaries bt709",
-            "-color_range tv",
-            "-movflags +faststart",
-            `-crf ${targetCrf}`,
-            `-maxrate ${targetMaxrateKbps}k`,
-            `-bufsize ${targetBufsizeKbps}k`,
-            "-refs 3",
-            "-bf 2",
-            `-r ${outputFps}`,
-            "-vsync cfr",
-            `-g ${outputGop}`,
-            `-keyint_min ${outputGop}`,
-            "-sc_threshold 0",
-            "-flags +cgop",
-            "-x264-params ref=3:bframes=2:aq-mode=3:aq-strength=0.95:psy-rd=1.05,0.12:deblock=-1,-1:rc-lookahead=25",
-            "-c:a aac",
-            "-profile:a aac_low",
-            `-b:a ${audioBitrateKbps}k`,
-            "-ar 48000",
-            "-ac 2",
-            `-t ${Number(audioDur).toFixed(2)}`,
-          ])
           .outputFormat("mp4")
           .on("start", (commandLine: string) => {
             if (data?._activeJobId) {
@@ -3211,8 +3285,9 @@ export async function generateAndStorePostRenderSocialKit(params: {
           qaReport = await runPostRenderQAGate({
             videoPath: params.mp4FilePath,
             expectedDurationSec: expectedDur > 0 ? expectedDur : undefined,
+            renderTelemetry: params.jobData?._renderQualityTelemetry,
           });
-          console.log(`[post-render-qa] Job ${params.jobId}: passed=${qaReport.passed}, score=${qaReport.score}, res=${qaReport.resolution}, vol=${qaReport.meanVolumeDb}dB`);
+          console.log(`[post-render-qa] Job ${params.jobId}: passed=${qaReport.passed}, score=${qaReport.score}, res=${qaReport.resolution}, bitrate=${qaReport.videoBitrateKbps ?? "?"}kbps, 3dScenes=${qaReport.animated3DSceneCount ?? "n/a"}, vol=${qaReport.meanVolumeDb}dB`);
         } catch (qaErr) {
           console.warn("[post-render-qa] Non-fatal QA warning:", qaErr);
         }

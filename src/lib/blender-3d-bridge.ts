@@ -39,6 +39,7 @@ export interface Blender3DManifestOut {
     file: string;
     width: number;
     height: number;
+    atlasPixelRatio?: number;
     crops: Record<string, BlenderCropRect>;
   }>;
   worlds: Record<string, { file: string; width: number; height: number }>;
@@ -284,6 +285,7 @@ export async function renderBlender3DAssetsForVideo(params: {
       paletteId: params.plan.paletteId || "midnight_sapphire",
       titleLines: params.text3d?.titleLines || [],
       headlines,
+      skipHeadlinesAtlas: true,
       words: Array.from(wordMap.values()),
       worlds: chosenWorlds,
       worldResX: Number(process.env.BLENDER_WORLD_WIDTH || 576),
@@ -487,7 +489,9 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     const resY = Number(process.env.BLENDER_STORY_HEIGHT || 960);
     const samples = Number(process.env.BLENDER_STORY_SAMPLES || 6);
     const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || (embedActorIn3D ? 4 : 5));
-    const maxTotalSec = Number(process.env.BLENDER_STORY_SOFT_BUDGET_SEC || 1260);
+    // Soft budget (default 1560s = 26 min) comfortably fits ALL 14-16 Cycles 3D scenes within the 60-min pre-render window;
+    // hard safety timeout below is mathematically guaranteed >= (maxTotalSec + 420s) so Python ALWAYS finishes cleanly!
+    const maxTotalSec = Number(process.env.BLENDER_STORY_SOFT_BUDGET_SEC || 1560);
 
     let prevStory: Blender3DStorySceneId | undefined;
     const usedStoryCounts = new Map<Blender3DStorySceneId, number>();
@@ -665,78 +669,102 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       const manifestPath = path.join(storyOutDir, "story_manifest_in.json");
       await fs.writeFile(manifestPath, JSON.stringify(manifestIn, null, 2), "utf-8");
 
+      // CRITICAL INVARIANT: Node hard-kill timeout MUST ALWAYS exceed Python's soft budget by >= +420s (+7 min)
+      // so Python's predictive soft-budget guard ALWAYS flushes `story_manifest_out.json` cleanly instead of getting SIGKILLed!
+      const minSafeHardTimeoutMs = (maxTotalSec + 420) * 1000;
+      const timeoutMs = Math.max(params.timeoutMs ?? 0, minSafeHardTimeoutMs);
       console.log(
-        `[meshy-blender-3d] Animating ${scenesToRender.length} 3D Cycles scenes (${embeddedCount} with REAL embedded 2D-in-3D raytraced actors, ${renderedByIdx.size} cached worlds; ${framesPerScene} keyframes/scene @ ${resX}x${resY} ${samples}spp -> FFmpeg optical-flow 24fps, softBudget=${maxTotalSec}s, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
+        `[meshy-blender-3d] Animating ${scenesToRender.length} 3D Cycles scenes (${embeddedCount} with REAL embedded 2D-in-3D raytraced actors, ${renderedByIdx.size} cached worlds; ${framesPerScene} lossless PNG keyframes/scene @ ${resX}x${resY} ${samples}spp -> FFmpeg optical-flow + Lanczos 1080p 45fps, softBudget=${maxTotalSec}s, hardTimeout=${Math.round(timeoutMs / 1000)}s, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
       );
 
-      const timeoutMs = params.timeoutMs ?? 18 * 60 * 1000;
-      await new Promise<void>((resolve, reject) => {
-        const child = spawn(
-          blenderBin,
-          ["--background", "--factory-startup", "--python-exit-code", "1", "--python", storyScriptPath, "--", manifestPath],
-          { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } },
-        );
-        params.onSpawnProcess?.(child);
-        let stderrTail = "";
-        let stdoutTail = "";
+      let blenderRunError: Error | null = null;
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const child = spawn(
+            blenderBin,
+            ["--background", "--factory-startup", "--python-exit-code", "1", "--python", storyScriptPath, "--", manifestPath],
+            { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } },
+          );
+          params.onSpawnProcess?.(child);
+          let stderrTail = "";
+          let stdoutTail = "";
 
-        child.stdout?.on("data", (chunk: Buffer) => {
-          const s = chunk.toString("utf-8");
-          stdoutTail = (stdoutTail + s).slice(-2000);
-          for (const rawLine of s.split(/\r?\n/)) {
-            const line = rawLine.trim();
-            if (line.startsWith("BLENDER_STORY_PROGRESS:")) {
-              const parts = line.split(":");
-              const pct = Number(parts[1]);
-              if (Number.isFinite(pct)) {
-                params.onProgress?.(Math.min(92, 35 + Math.round(pct * 0.55)));
+          child.stdout?.on("data", (chunk: Buffer) => {
+            const s = chunk.toString("utf-8");
+            stdoutTail = (stdoutTail + s).slice(-2000);
+            for (const rawLine of s.split(/\r?\n/)) {
+              const line = rawLine.trim();
+              if (line.startsWith("BLENDER_STORY_PROGRESS:")) {
+                const parts = line.split(":");
+                const pct = Number(parts[1]);
+                if (Number.isFinite(pct)) {
+                  params.onProgress?.(Math.min(92, 35 + Math.round(pct * 0.55)));
+                }
+                console.log(`[meshy-blender-3d] ${pct}% — ${parts.slice(2).join(":")}`);
+              } else if (line.startsWith("BLENDER_STORY_OK")) {
+                console.log(`[meshy-blender-3d] ${line}`);
               }
-              console.log(`[meshy-blender-3d] ${pct}% — ${parts.slice(2).join(":")}`);
-            } else if (line.startsWith("BLENDER_STORY_OK")) {
-              console.log(`[meshy-blender-3d] ${line}`);
             }
-          }
-        });
-        child.stderr?.on("data", (chunk: Buffer) => {
-          stderrTail = (stderrTail + chunk.toString("utf-8")).slice(-2000);
-        });
+          });
+          child.stderr?.on("data", (chunk: Buffer) => {
+            stderrTail = (stderrTail + chunk.toString("utf-8")).slice(-2000);
+          });
 
-        const abortPoll = setInterval(() => {
-          if (params.shouldAbort?.()) {
+          const abortPoll = setInterval(() => {
+            if (params.shouldAbort?.()) {
+              clearInterval(abortPoll);
+              clearTimeout(timer);
+              try {
+                child.kill("SIGKILL");
+              } catch {}
+              reject(new Error("RENDER_ABORTED_BY_USER"));
+            }
+          }, 600);
+
+          const timer = setTimeout(() => {
             clearInterval(abortPoll);
-            clearTimeout(timer);
             try {
               child.kill("SIGKILL");
             } catch {}
-            reject(new Error("RENDER_ABORTED_BY_USER"));
-          }
-        }, 600);
+            reject(new Error(`Meshy+Blender 3D Animator timed out after ${Math.round(timeoutMs / 1000)}s`));
+          }, timeoutMs);
 
-        const timer = setTimeout(() => {
-          clearInterval(abortPoll);
-          try {
-            child.kill("SIGKILL");
-          } catch {}
-          reject(new Error(`Meshy+Blender 3D Animator timed out after ${Math.round(timeoutMs / 1000)}s`));
-        }, timeoutMs);
-
-        child.on("error", (err) => {
-          clearInterval(abortPoll);
-          clearTimeout(timer);
-          reject(err);
+          child.on("error", (err) => {
+            clearInterval(abortPoll);
+            clearTimeout(timer);
+            reject(err);
+          });
+          child.on("close", (code) => {
+            clearInterval(abortPoll);
+            clearTimeout(timer);
+            if (params.shouldAbort?.()) reject(new Error("RENDER_ABORTED_BY_USER"));
+            else if (code === 0) resolve();
+            else reject(new Error(`Blender Story Animator exited with code ${code}: ${stderrTail || stdoutTail}`));
+          });
         });
-        child.on("close", (code) => {
-          clearInterval(abortPoll);
-          clearTimeout(timer);
-          if (params.shouldAbort?.()) reject(new Error("RENDER_ABORTED_BY_USER"));
-          else if (code === 0) resolve();
-          else reject(new Error(`Blender Story Animator exited with code ${code}: ${stderrTail || stdoutTail}`));
-        });
-      });
+      } catch (runErr: any) {
+        if (String(runErr?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+          throw runErr;
+        }
+        blenderRunError = runErr instanceof Error ? runErr : new Error(String(runErr));
+        console.warn(`[meshy-blender-3d] Blender run interrupted (${blenderRunError.message}) — checking atomic manifest to salvage completed 3D scenes...`);
+      }
 
-      const outMeta = JSON.parse(await fs.readFile(path.join(storyOutDir, "story_manifest_out.json"), "utf-8"));
+      let outMeta: any = null;
+      try {
+        outMeta = JSON.parse(await fs.readFile(path.join(storyOutDir, "story_manifest_out.json"), "utf-8"));
+      } catch {
+        outMeta = null;
+      }
+      if (!outMeta || !Array.isArray(outMeta.scenes) || outMeta.scenes.length === 0) {
+        throw blenderRunError || new Error("Blender Story Animator produced 0 completed 3D scenes");
+      }
+      if (blenderRunError) {
+        console.warn(`[meshy-blender-3d] SALVAGED ${outMeta.scenes.length} completed 3D Cycles scenes despite interruption!`);
+      }
       // 5. Run FFmpeg Real Bidirectional Optical-Flow Motion Interpolation (`minterpolate`)
-      //    Turns 16 real Blender 4.2 Cycles keyframes -> ~130 silky-smooth fluid 24fps frames (zero slideshow!)
+      //    + Dedicated Lanczos + Unsharp 1080x1920 upscale from lossless Cycles PNG keyframes!
+      //    Zero double-JPEG blur & zero text-haloing!
       let ffmpegBin = "ffmpeg";
       try {
         const ffMod: any = await import("@ffmpeg-installer/ffmpeg");
@@ -759,7 +787,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         if (rawEntries.length >= 3) {
           try {
             const tFlow = Date.now();
-            // Spread N Cycles keyframes cleanly over a 2.4s virtual span -> ~108 silky ghost-free 45fps frames @ -q:v 2!
+            // Spread N lossless Cycles PNG keyframes over a 2.4s virtual span -> ~108 crisp 1080x1920 45fps Lanczos+Unsharp frames @ Q99!
             const inFps = Math.max(0.75, Math.min(4.0, (rawEntries.length - 1) / 2.4)).toFixed(3);
             await execFileAsync(
               ffmpegBin,
@@ -770,12 +798,16 @@ export async function renderMeshyBlender3DStoryBundle(params: {
                 "-i",
                 path.join(sc.framesDir, `frame_%04d.${ext}`),
                 "-vf",
-                "minterpolate=fps=45:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1",
+                "minterpolate=fps=45:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,scale=1080:1920:flags=lanczos+accurate_rnd+full_chroma_int,unsharp=5:5:0.55:3:3:0.0",
                 "-q:v",
-                "2",
+                "1",
+                "-qmin",
+                "1",
+                "-qmax",
+                "1",
                 path.join(tmpSmoothDir, "smooth_%04d.jpg"),
               ],
-              { timeout: 150_000 },
+              { timeout: 180_000 },
             );
             const gen = (await fs.readdir(tmpSmoothDir))
               .filter((f) => f.toLowerCase().endsWith(".jpg"))
@@ -793,7 +825,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
                 smoothFiles = gen.map((f) => path.join(tmpSmoothDir, f));
               }
               console.log(
-                `[meshy-blender-3d] Optical-flow smoothed ${sc.storyScene} (${isEmbeddedActor ? "3D+HybridVFX" : "3D-World"}): ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} crisp 45fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
+                `[meshy-blender-3d] Optical-flow + Lanczos 1080p smoothed ${sc.storyScene} (${isEmbeddedActor ? "3D+HybridVFX" : "3D-World"}): ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} razor-sharp 1080p 45fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
               );
             }
           } catch (flowErr) {
@@ -869,11 +901,17 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       cleanup: cleanupAll,
     };
   } catch (err: any) {
-    await cleanupAll();
     if (String(err?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+      await cleanupAll();
       throw err;
     }
-    console.warn("[meshy-blender-3d] Animated story pass failed (falling back cleanly):", err);
+    // NEVER wipe `baseBundle` (3D extruded Typography + 3D Cycles Worlds) if only the animated story pass failed!
+    await fs.rm(storyOutDir, { recursive: true, force: true }).catch(() => {});
+    console.warn("[meshy-blender-3d] Animated story pass failed:", err);
+    if (baseBundle) {
+      console.warn("[meshy-blender-3d] Preserving Blender 3D Typography + 3D Architectural Worlds bundle (zero flat-2D collapse)!");
+      return baseBundle;
+    }
     return null;
   }
 }
