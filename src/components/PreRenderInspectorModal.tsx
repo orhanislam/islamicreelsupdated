@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +26,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   Sliders,
+  Play,
+  Pause,
+  RotateCcw,
 } from "lucide-react";
 
 function extractPreviewBadge(rawTitle: string): string | null {
@@ -78,6 +81,10 @@ export function PreRenderInspectorModal({
   const [quranReciter, setQuranReciter] = useState<"dosari" | "alafasy">("dosari");
 
   const [safeZoneProfile, setSafeZoneProfile] = useState<"tiktok" | "reels" | "shorts" | "off">("tiktok");
+  const [isPlayingPreview, setIsPlayingPreview] = useState(true);
+  const [previewProgress, setPreviewProgress] = useState(0);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const progressRef = useRef(0);
 
   useEffect(() => {
     if (!proposal) return;
@@ -121,18 +128,155 @@ export function PreRenderInspectorModal({
   const citationBadge = useMemo(() => extractPreviewBadge(title), [title]);
   const topBannerUpper = useMemo(() => cleanPreviewTopBanner(title), [title]);
 
+  const previewStages = useMemo(
+    () => [
+      { id: "hook", label: "01 КУКА", badge: "МУХАСАБА", text: hookQuestion || "Защо сърцето губи покой?" },
+      { id: "dalil", label: "02 ДАЛИЛ", badge: citationBadge || "САХИХ ДАЛИЛ", text: dalilText || hookContext || "При споменаването на Аллах сърцата намират покой" },
+      { id: "sharh", label: "03 ШАРХ", badge: "3-СЛОЙНО ОБЯСНЕНИЕ", text: explanation || "Истинският покой идва единствено от чистия Таухид" },
+      { id: "action", label: "04 ДУА", badge: "НАПЪТСТВИЕ & ЛУУП", text: actionStep || "Направете искрена дуа още сега" },
+    ],
+    [hookQuestion, hookContext, dalilText, explanation, actionStep, citationBadge],
+  );
+
+  const activeStageIdx = Math.min(3, Math.floor(previewProgress * 4));
+  const activeStage = previewStages[activeStageIdx] || previewStages[0];
+
   const previewWords = useMemo(() => {
-    const sample = (hookQuestion || dalilText || explanation || "При споменаването на Аллах сърцата намират покой")
+    const wordsAll = String(activeStage.text || "")
+      .replace(/^Обяснение:\s*/i, "")
       .toUpperCase()
       .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 6);
+      .filter(Boolean);
+    const localU = (previewProgress * 4) % 1;
+    const chunkCount = Math.max(1, Math.ceil(wordsAll.length / 6));
+    const chunkIdx = Math.min(chunkCount - 1, Math.floor(localU * chunkCount));
+    const sample = wordsAll.slice(chunkIdx * 6, chunkIdx * 6 + 6);
+    const activeWordInChunk = Math.min(
+      Math.max(0, sample.length - 1),
+      Math.floor(((localU * chunkCount) % 1) * Math.max(1, sample.length)),
+    );
     const mid = Math.ceil(sample.length / 2);
     return {
       line1: sample.slice(0, mid),
       line2: sample.slice(mid),
+      activeWordInChunk,
+      mid,
     };
-  }, [hookQuestion, dalilText, explanation]);
+  }, [activeStage.text, previewProgress]);
+
+  useEffect(() => {
+    progressRef.current = previewProgress;
+  }, [previewProgress]);
+
+  // 60fps Live HTML5 Canvas Salafi Cinema Preview Engine
+  useEffect(() => {
+    if (!open) return;
+    let rafId = 0;
+    let lastTs = performance.now();
+    let uiSyncAcc = 0;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+
+      if (isPlayingPreview) {
+        progressRef.current = (progressRef.current + dt / 16) % 1;
+        uiSyncAcc += dt;
+        if (uiSyncAcc >= 0.08) {
+          uiSyncAcc = 0;
+          setPreviewProgress(progressRef.current);
+        }
+      }
+
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext("2d");
+      if (canvas && ctx) {
+        const W = canvas.width;
+        const H = canvas.height;
+        const t = now / 1000;
+        const p = progressRef.current;
+        const stageP = (p * 4) % 1;
+
+        // 1. Deep Sapphire-Obsidian Night Sky
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, "#050B18");
+        sky.addColorStop(0.58, "#0A162B");
+        sky.addColorStop(1, "#04070E");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Subtle Twinkling Stars
+        for (let i = 0; i < 18; i++) {
+          const sx = ((i * 73) % (W - 24)) + 12;
+          const sy = ((i * 41) % Math.round(H * 0.48)) + 20;
+          const tw = 0.25 + 0.55 * Math.abs(Math.sin(t * 1.6 + i));
+          ctx.fillStyle = `rgba(255, 244, 214, ${tw.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, i % 3 === 0 ? 1.6 : 1.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 3. Volumetric Golden Noor Rays from Sanctuary Horizon
+        const groundY = H * 0.62;
+        const rayGrad = ctx.createRadialGradient(W * 0.5, groundY - 40, 8, W * 0.5, groundY - 40, W * 0.72);
+        rayGrad.addColorStop(0, "rgba(245, 199, 107, 0.30)");
+        rayGrad.addColorStop(0.5, "rgba(52, 211, 153, 0.10)");
+        rayGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = rayGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 4. 3D Perspective Courtyard Floor Grid
+        ctx.save();
+        ctx.strokeStyle = "rgba(245, 199, 107, 0.16)";
+        ctx.lineWidth = 1;
+        for (let k = -4; k <= 4; k++) {
+          ctx.beginPath();
+          ctx.moveTo(W * 0.5 + k * 14, groundY);
+          ctx.lineTo(W * 0.5 + k * 95, H);
+          ctx.stroke();
+        }
+        for (let r = 1; r <= 4; r++) {
+          const fy = groundY + (H - groundY) * Math.pow(r / 4, 1.8);
+          ctx.beginPath();
+          ctx.moveTo(0, fy);
+          ctx.lineTo(W, fy);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 5. Rotating 8-Point Rub el-Hizb Architectural Noor Seal (100% Halal)
+        const sealY = H * 0.42 + Math.sin(t * 1.8) * 4;
+        const sq = 22 + stageP * 4;
+        for (let r = 0; r < 2; r++) {
+          ctx.save();
+          ctx.translate(W * 0.5, sealY);
+          ctx.rotate(r * (Math.PI / 4) + t * 0.35);
+          ctx.strokeStyle = r === 0 ? "#FFFDF5" : "#F5C76B";
+          ctx.lineWidth = 1.8;
+          ctx.fillStyle = "rgba(245, 199, 107, 0.10)";
+          ctx.strokeRect(-sq, -sq, sq * 2, sq * 2);
+          ctx.fillRect(-sq, -sq, sq * 2, sq * 2);
+          ctx.restore();
+        }
+
+        // 6. Rising Golden Light Motes
+        for (let m = 0; m < 8; m++) {
+          const mu = (t * 0.28 + m * 0.13) % 1;
+          const mx = W * 0.5 + Math.sin(t + m * 1.9) * 85;
+          const my = groundY - mu * 190;
+          ctx.fillStyle = `rgba(245, 199, 107, ${(Math.sin(mu * Math.PI) * 0.75).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [open, isPlayingPreview]);
 
   const activeWordClass =
     tiktokTheme === "emerald"
@@ -189,9 +333,9 @@ export function PreRenderInspectorModal({
       <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto bg-zinc-950 border-amber-500/30 text-zinc-100 p-4 sm:p-6">
         <DialogHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl font-bold text-amber-300">
+              <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl font-bold text-amber-300">
               <Sliders className="size-5 text-amber-400" />
-              Режисьорски Инспектор преди Рендер (Broadcast Pro 3.0)
+              Режисьорски Инспектор преди Рендер (Broadcast Pro 4.0 • 60fps Live)
             </DialogTitle>
             <div className="flex items-center gap-2">
               <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30">
@@ -239,9 +383,14 @@ export function PreRenderInspectorModal({
               </div>
             </div>
 
-            <div className="relative w-full max-w-[285px] aspect-[9/16] rounded-2xl overflow-hidden border-2 border-amber-500/30 shadow-2xl bg-gradient-to-b from-slate-900 via-zinc-950 to-black select-none">
-              {/* Atmospheric Halal nature/mosque bokeh simulation */}
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(245,158,11,0.16),_transparent_60%),radial-gradient(ellipse_at_bottom,_rgba(16,185,129,0.14),_transparent_65%)]" />
+            <div className="relative w-full max-w-[285px] aspect-[9/16] rounded-2xl overflow-hidden border-2 border-amber-500/30 shadow-2xl bg-black select-none">
+              {/* 60fps Live HTML5 Salafi Cinema Canvas */}
+              <canvas
+                ref={canvasRef}
+                width={360}
+                height={640}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
 
               {safeZoneProfile !== "off" && (
                 <SafeZoneOverlayGuide
@@ -253,10 +402,10 @@ export function PreRenderInspectorModal({
               )}
 
               {/* Top Safe-Zone Header: Royal Gold Citation Pill + 2-Line Topic */}
-              <div className="absolute top-[16.2%] left-[9%] right-[14%] flex flex-col items-center text-center z-20 gap-1.5">
-                {showCitationPill && citationBadge && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-zinc-950/85 border border-amber-400/50 text-[9px] font-extrabold tracking-widest text-amber-300 shadow">
-                    ✦ {citationBadge} ✦
+              <div className="absolute top-[15.2%] left-[9%] right-[14%] flex flex-col items-center text-center z-20 gap-1.5">
+                {showCitationPill && (citationBadge || activeStage.badge) && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-zinc-950/90 border border-amber-400/55 text-[9px] font-extrabold tracking-widest text-amber-300 shadow">
+                    ✦ {citationBadge || activeStage.badge} ✦
                   </span>
                 )}
                 {topBannerUpper && (
@@ -266,47 +415,122 @@ export function PreRenderInspectorModal({
                 )}
               </div>
 
-              {/* Dual-Voice Quran Recitation Intro Indicator */}
-              {isQuranCapable && includeQuranRecitationIntro && (
-                <div className="absolute top-[33%] inset-x-6 flex justify-center z-20">
-                  <span className="px-2.5 py-1 rounded-md bg-emerald-950/85 border border-emerald-500/40 text-[10px] text-emerald-200 font-medium flex items-center gap-1">
+              {/* Dual-Voice Quran Recitation Intro Indicator OR Active Stage Luxury Card */}
+              <div className="absolute top-[30.5%] inset-x-[11%] flex justify-center z-20">
+                {isQuranCapable && includeQuranRecitationIntro && activeStageIdx === 0 ? (
+                  <span className="px-2.5 py-1 rounded-md bg-emerald-950/90 border border-emerald-500/45 text-[10px] text-emerald-200 font-medium flex items-center gap-1">
                     <Volume2 className="size-3 text-emerald-400" />
                     Интро: Арабска рецитация ({quranReciter === "dosari" ? "Ясер ал-Досари" : "Ал-Афаси"})
                   </span>
-                </div>
-              )}
+                ) : (
+                  <span className="px-3 py-1 rounded-xl bg-zinc-950/88 border border-amber-400/45 text-[9.5px] font-bold tracking-wider text-amber-200 shadow-lg">
+                    ۞ {activeStage.label} • {activeStage.badge} ۞
+                  </span>
+                )}
+              </div>
 
-              {/* Center 76px Big-Letters Subtitle Simulation */}
-              <div className="absolute inset-x-[10%] top-1/2 -translate-y-1/2 text-center z-20 space-y-0.5">
-                <div className="text-[16px] font-black tracking-tight leading-snug drop-shadow-[0_3px_6px_rgba(0,0,0,0.98)]">
+              {/* Center 76px Big-Letters Live Karaoke Subtitle Simulation */}
+              <div className="absolute inset-x-[10%] top-[55%] -translate-y-1/2 text-center z-20 space-y-0.5">
+                <div className="text-[15px] font-black tracking-tight leading-snug drop-shadow-[0_3px_6px_rgba(0,0,0,0.98)]">
                   {previewWords.line1.map((w, idx) => (
                     <span
                       key={idx}
-                      className={idx === 1 ? activeWordClass : "text-white"}
+                      className={idx === previewWords.activeWordInChunk ? activeWordClass : "text-white"}
                     >
                       {w}{" "}
                     </span>
                   ))}
                 </div>
                 {previewWords.line2.length > 0 && (
-                  <div className="text-[16px] font-black tracking-tight leading-snug text-white drop-shadow-[0_3px_6px_rgba(0,0,0,0.98)]">
-                    {previewWords.line2.join(" ")}
+                  <div className="text-[15px] font-black tracking-tight leading-snug drop-shadow-[0_3px_6px_rgba(0,0,0,0.98)]">
+                    {previewWords.line2.map((w, idx) => (
+                      <span
+                        key={idx}
+                        className={
+                          idx + previewWords.mid === previewWords.activeWordInChunk
+                            ? activeWordClass
+                            : "text-white"
+                        }
+                      >
+                        {w}{" "}
+                      </span>
+                    ))}
                   </div>
                 )}
               </div>
 
-              {/* Bottom Safe-Zone Brand Tag + Golden Retention Progress Bar */}
+              {/* Bottom Safe-Zone Brand Tag + Live Animated Golden Retention Progress Bar */}
               <div className="absolute bottom-[21.5%] left-[9.5%] right-[20%] flex flex-col items-center gap-1.5 z-20">
                 {brandHandle.trim().length > 0 && (
-                  <span className="text-[9px] font-bold tracking-[0.18em] text-white/60 uppercase">
+                  <span className="text-[9px] font-bold tracking-[0.18em] text-white/70 uppercase">
                     {brandHandle.trim()}
                   </span>
                 )}
                 {showRetentionProgressBar && (
-                  <div className="w-full h-1.5 rounded-full bg-zinc-900/90 overflow-hidden border border-white/10">
-                    <div className="h-full w-2/3 bg-gradient-to-r from-amber-400 to-yellow-200 rounded-full" />
+                  <div className="w-full h-1.5 rounded-full bg-zinc-900/90 overflow-hidden border border-white/15">
+                    <div
+                      className="h-full bg-gradient-to-r from-amber-400 to-yellow-200 rounded-full transition-all duration-75"
+                      style={{ width: `${Math.max(4, Math.round(previewProgress * 100))}%` }}
+                    />
                   </div>
                 )}
+              </div>
+            </div>
+
+            {/* Interactive 60fps Storyboard Scrubber & Stage Selector */}
+            <div className="mt-2.5 w-full max-w-[285px] space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/80 p-2.5">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsPlayingPreview((v) => !v)}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-zinc-950 hover:bg-amber-400 transition cursor-pointer"
+                  title={isPlayingPreview ? "Пауза" : "Пусни 60fps превю"}
+                >
+                  {isPlayingPreview ? <Pause className="size-3.5" /> : <Play className="size-3.5 fill-current" />}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(previewProgress * 100)}
+                  onChange={(e) => {
+                    const next = Number(e.target.value) / 100;
+                    progressRef.current = next;
+                    setPreviewProgress(next);
+                  }}
+                  className="h-1.5 flex-1 accent-amber-400 cursor-pointer"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    progressRef.current = 0;
+                    setPreviewProgress(0);
+                  }}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700 text-zinc-300 hover:text-white cursor-pointer"
+                  title="От начало"
+                >
+                  <RotateCcw className="size-3.5" />
+                </button>
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {previewStages.map((st, idx) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => {
+                      const next = idx * 0.25 + 0.02;
+                      progressRef.current = next;
+                      setPreviewProgress(next);
+                    }}
+                    className={`rounded-md py-1 text-[9.5px] font-bold transition cursor-pointer ${
+                      activeStageIdx === idx
+                        ? "bg-amber-500/25 border border-amber-400/50 text-amber-200"
+                        : "bg-zinc-950/70 border border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
               </div>
             </div>
           </div>

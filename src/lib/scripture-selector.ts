@@ -10,6 +10,11 @@ import {
 import { isInvalidSacredQuoteText } from "./smart-script-auditor";
 import verifiedQuranVerses from "./data/verified-quran-verses.json";
 import { getJobsDir } from "./render.functions";
+import {
+  createScriptureEnvelope,
+  expandEquivalentHadithKeys,
+  type ScriptureEnvelope,
+} from "./fortress-guards";
 import path from "node:path";
 import fs from "node:fs/promises";
 
@@ -41,6 +46,7 @@ export interface SelectedUniqueScripture {
   topic: string;
   preGroundingPrompt: string;
   isPreVerifiedUnique: true;
+  envelope?: ScriptureEnvelope;
 }
 
 /**
@@ -100,37 +106,46 @@ export async function selectGuaranteedUniqueScriptureDirect(options?: {
   const sourcePref = options?.sourcePreference || "auto";
   const rawTopic = (options?.topic || "").trim();
 
-  // 1. Gather 30-day exclusion keys
+  // 1. Gather 60-day exclusion keys (+ cross-collection Hadith equivalence expansion!)
   const exclusionData = await getExcludedScripturesOneMonth(now);
-  const excludedHadithKeys = new Set<string>(exclusionData.hadithKeys);
+  const excludedHadithKeys = new Set<string>();
+  for (const hk of exclusionData.hadithKeys) {
+    for (const eq of expandEquivalentHadithKeys(hk)) {
+      excludedHadithKeys.add(eq);
+    }
+  }
   const excludedAyahKeys = new Set<string>(exclusionData.ayahKeys);
 
-  // 2. Also inspect jobs.json to include any rendered videos from the last 30 days
+  // 2. Also inspect jobs.json to include any rendered videos from the last 60 days
   try {
     const jobsDir = await getJobsDir();
     const jobsFile = path.join(jobsDir, "jobs.json");
     const raw = await fs.readFile(jobsFile, "utf-8").catch(() => "[]");
     const jobs = JSON.parse(raw);
-    const thirtyDaysAgo = now - 30 * 24 * 3600 * 1000;
+    const sixtyDaysAgo = now - 60 * 24 * 3600 * 1000;
     if (Array.isArray(jobs)) {
       for (const j of jobs) {
-        if (!j || (j.createdAt && j.createdAt < thirtyDaysAgo)) continue;
+        if (!j || (j.createdAt && j.createdAt < sixtyDaysAgo)) continue;
         if (j.data?.surah && j.data?.ayah) {
           excludedAyahKeys.add(`${j.data.surah}:${j.data.ayah}`);
         }
         const coll = (j.data?.collection || j.data?.hadithCollection || "").toLowerCase().trim();
         const num = j.data?.hadithNumber || j.data?.number;
         if (coll && num) {
-          excludedHadithKeys.add(`${coll}:${num}`);
+          for (const eq of expandEquivalentHadithKeys(`${coll}:${num}`)) {
+            excludedHadithKeys.add(eq);
+          }
         }
-        // Also parse title + scriptureReference so jobs without raw numeric fields are 100% locked for 30 days
+        // Also parse title + scriptureReference so jobs without raw numeric fields are 100% locked for 60 days
         for (const textSrc of [j.title, j.data?.scriptureReference, j.data?.reference]) {
           if (typeof textSrc !== "string" || !textSrc.trim()) continue;
           const detJob = detectScriptureFromText(textSrc);
           if (detJob.type === "quran" && detJob.surah && detJob.ayah) {
             excludedAyahKeys.add(`${detJob.surah}:${detJob.ayah}`);
           } else if (detJob.type === "hadith" && detJob.collection && detJob.number) {
-            excludedHadithKeys.add(`${detJob.collection.toLowerCase().trim()}:${detJob.number}`);
+            for (const eq of expandEquivalentHadithKeys(`${detJob.collection.toLowerCase().trim()}:${detJob.number}`)) {
+              excludedHadithKeys.add(eq);
+            }
           }
         }
       }

@@ -8,6 +8,7 @@ import {
 } from "./stage-3d-profiles";
 import {
   ALL_REAL_ACTIONS,
+  SYMBOLIC_REAL_ACTIONS,
   POSE_CHAIN_STRAIN,
   POSE_DUA_RAISED,
   POSE_GIVE_HANDOFF,
@@ -39,6 +40,7 @@ import {
   type PoseRig,
   type RealActionId,
 } from "./real-action-animator";
+import { LayoutBoxSolver, fitCyrillicTextTwoLines } from "./fortress-guards";
 
 /**
  * 100% On-The-Spot AI Code-to-Animation Engine (3D Cycles Integrated World + 2D Faceless Person).
@@ -122,6 +124,8 @@ export interface LiveShotRuntimeContext {
   projectedFloorOverride?: { nearY: number; midY: number; farY: number };
   /** Character visual skin */
   characterStyle?: "tanzil_vector" | "cinema_silhouette";
+  /** True when scene depicts Prophets/Angels/Sahabah or symbolic-only content (100% zero humans!) */
+  symbolicOnly?: boolean;
 }
 
 export interface Live2DCanvasApi {
@@ -170,6 +174,10 @@ export interface Live2DCanvasApi {
     pose: LivePersonPose,
     opts?: LivePersonOpts,
   ) => ComputedSkeleton;
+  /** Symbolic-safe 3D Noor anchor (0 human shapes! Draws Rub el-Hizb golden Noor seal + rising light column & returns anchor skeleton) */
+  drawSymbolicNoorAnchor3D: (x: number, depth01?: number, ...extra: any[]) => ComputedSkeleton;
+  /** Symbolic-safe 2D screen Noor anchor (0 human shapes! Draws Rub el-Hizb golden Noor seal & returns anchor skeleton) */
+  drawSymbolicNoorAnchorScreen: (x: number, y: number, scale?: number, ...extra: any[]) => ComputedSkeleton;
   /** Draws a perspective-foreshortened Islamic prayer mat flat ON the 3D floor at (x, depth01) */
   drawPrayerMat: (x: number, depth01?: number, scale?: number, alpha?: number) => void;
   /** Draws glowing footsteps left on the 3D floor along an array of { x, depth01, alpha? } points */
@@ -305,6 +313,18 @@ export interface Live2DCanvasApi {
   drawStepsLadder: (stepsBg: string[], progress: number, y?: number) => void;
   /** VISUAL EXPLAINER (Herk Kit): Regal glassmorphic wisdom card with top 24K gold bar & 8-point Rub el-Hizb star */
   drawSacredLightCard: (headerBg: string, bodyBg: string, progress: number, y?: number) => void;
+  /** VISUAL EXPLAINER (Luxury 4.0): Golden Hadith Sanad Chain card (narrator -> verified source seal) */
+  drawHadithChainCard: (narratorBg: string, sourceBg: string, progress: number, y?: number) => void;
+  /** VISUAL EXPLAINER (Luxury 4.0): 3-Pillar / Middle Straight Path comparison card */
+  drawThreePathsCard: (titleBg: string, pathsBg: string[], progress: number, y?: number) => void;
+  /** VISUAL EXPLAINER (Luxury 4.0): Core Islamic Term & Bulgarian Meaning spotlight card */
+  drawArabicTermSpotlight: (termBg: string, meaningBg: string, progress: number, y?: number) => void;
+  /** VISUAL EXPLAINER (Luxury 4.0): Horizontal connected milestone timeline (e.g. ДУНЙА -> БАРЗАХ -> АХИРА) */
+  drawTimelineStages: (stagesBg: string[], activeIndex: number, progress: number, y?: number) => void;
+  /** VISUAL EXPLAINER (Luxury 4.0): Practical Sunnah action checklist with glowing emerald seals */
+  drawSunnahChecklist: (itemsBg: string[], progress: number, y?: number) => void;
+  /** VISUAL EXPLAINER (Luxury 4.0): Illuminated Mamluk/Ottoman geometric Quranic/Dalil callout frame */
+  drawIlluminatedAyahFrame: (arabicSnippet: string, refBg: string, progress: number, y?: number) => void;
   /** Draws a pure architectural 8-pointed Islamic Rub el-Hizb geometric light seal (100% Halal ornament) */
   drawIslamicGeometricSeal: (x: number, y: number, radius?: number, progress?: number, t?: number, color?: string) => void;
   /** Draws dramatic storm clouds parting apart at the upper stage as golden mercy light breaks through */
@@ -454,6 +474,8 @@ export function createLive2DCanvasApi(
   ctx: any,
   pal: MotionPaletteSpec,
   runtimeCtx?: LiveShotRuntimeContext,
+  curP = 0.5,
+  curT = 0,
 ): Live2DCanvasApi {
   const W = 1080;
   const H = 1920;
@@ -493,7 +515,7 @@ export function createLive2DCanvasApi(
           floorFarY: Math.max(920, Math.min(1220, pf.farY)),
         }
       : baseStageProfile;
-  const grade3D = getPalette3DLightingGrade(pal.id);
+  const grade3D = getPalette3DLightingGrade(pal?.id || "midnight_sapphire");
   const GROUND_Y = pf && Number.isFinite(pf.midY) ? Math.max(980, Math.min(1250, pf.midY)) : IS_3D_OVERLAY ? 1136 : 1140;
   const defaultCharStyle: "tanzil_vector" | "cinema_silhouette" =
     runtimeCtx?.characterStyle || (IS_3D_OVERLAY ? "tanzil_vector" : "cinema_silhouette");
@@ -772,6 +794,136 @@ export function createLive2DCanvasApi(
     const rigB = resolvePoseRig(poseB, phase);
     const rig = applyRigOverrides(blendPoseRig(rigA, rigB, clamp01(blendT)), opts);
     return drawRiggedPerson(pt.x, pt.y, pt.scale, rig, opts, pt.fogAlpha);
+  };
+
+  /**
+   * 100% Salafi Halal Symbolic Noor Anchor (ZERO human shapes, silhouettes, heads, or limbs!).
+   * Renders an animated 8-pointed Rub el-Hizb geometric golden light seal + volumetric column + floor ripple
+   * and returns anchor coordinates compatible with ComputedSkeleton so prop/callout attachments work seamlessly!
+   */
+  const renderSymbolicNoorAnchorAt = (
+    sx: number,
+    gy: number,
+    scale: number,
+    depth01: number,
+    extra: any[],
+  ): ComputedSkeleton => {
+    const sc = Math.max(0.45, Math.min(1.65, scale || 1));
+    const numArgs = extra.filter((v) => typeof v === "number" && Number.isFinite(v)) as number[];
+    const pr = clamp01(numArgs.length > 0 && numArgs[0] >= 0 && numArgs[0] <= 1 ? numArgs[0] : curP);
+    const animT = numArgs.length > 1 && numArgs[1] > 1.01 ? numArgs[1] : curT || pr * 4.2;
+    const sealY = gy - (108 + pr * 46) * sc - Math.sin(animT * 1.85) * 9 * sc;
+
+    if (!SKIP_PHYSICAL) {
+      ctx.save();
+      // 1. Perspective golden floor halo & expanding Sakina ring
+      const rx = (56 + pr * 42) * sc;
+      const ry = rx * 0.28;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.4 * sc;
+      ctx.globalAlpha = 0.62 * (0.45 + 0.55 * pr);
+      ctx.beginPath();
+      ctx.ellipse(sx, gy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 2. Ascending volumetric Noor column (pure architectural light, zero anatomy)
+      drawLightBeam(
+        sx,
+        sealY - 28 * sc,
+        sx,
+        gy,
+        28 * sc,
+        88 * sc,
+        pal.accent,
+        0.28 + pr * 0.24,
+      );
+
+      // 3. Rotating 8-point Rub el-Hizb geometric light seal
+      const r = (40 + pr * 16) * sc;
+      const halo = ctx.createRadialGradient(sx, sealY, 4, sx, sealY, r * 1.9);
+      halo.addColorStop(0, "rgba(255, 250, 225, 0.78)");
+      halo.addColorStop(0.45, pal.accentGlow);
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(sx, sealY, r * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.translate(sx, sealY);
+      ctx.globalAlpha = 0.94;
+      const sq = r * 0.68;
+      for (let k = 0; k < 2; k++) {
+        ctx.save();
+        ctx.rotate(k * (Math.PI / 4) + animT * 0.35 + pr * 0.6);
+        ctx.strokeStyle = k === 0 ? "#FFFDF5" : pal.accent;
+        ctx.lineWidth = 2.8 * sc;
+        ctx.fillStyle = "rgba(245, 199, 107, 0.14)";
+        ctx.beginPath();
+        ctx.roundRect(-sq, -sq, sq * 2, sq * 2, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = "#FFFDF7";
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(5, r * 0.16), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 4. Ascending golden Noor pearls around the seal
+      ctx.save();
+      for (let i = 0; i < 6; i++) {
+        const u = (animT * 0.45 + i * 0.17 + pr * 0.3) % 1;
+        const px = sx + Math.sin(i * 1.7 + animT) * 44 * sc;
+        const py = gy - u * 195 * sc;
+        ctx.fillStyle = i % 2 === 0 ? "#FFFDF5" : pal.accent;
+        ctx.globalAlpha = Math.sin(u * Math.PI) * 0.85;
+        ctx.beginPath();
+        ctx.arc(px, py, (2.6 + (i % 2) * 1.2) * sc, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    const depthClamped = clamp01(depth01);
+    void depthClamped;
+    return {
+      pelvis: { x: sx, y: gy - 88 * sc },
+      chest: { x: sx, y: sealY + 12 * sc },
+      shoulderL: { x: sx - 24 * sc, y: sealY + 8 * sc },
+      shoulderR: { x: sx + 24 * sc, y: sealY + 8 * sc },
+      neck: { x: sx, y: sealY - 14 * sc },
+      head: { x: sx, y: sealY - 38 * sc },
+      lKnee: { x: sx - 12 * sc, y: gy - 42 * sc },
+      lFoot: { x: sx - 16 * sc, y: gy },
+      rKnee: { x: sx + 12 * sc, y: gy - 42 * sc },
+      rFoot: { x: sx + 16 * sc, y: gy },
+      lElbow: { x: sx - 32 * sc, y: sealY + 14 * sc },
+      lHand: { x: sx - 42 * sc, y: sealY },
+      rElbow: { x: sx + 32 * sc, y: sealY + 14 * sc },
+      rHand: { x: sx + 42 * sc, y: sealY },
+    };
+  };
+
+  const drawSymbolicNoorAnchor3D = (
+    x: number,
+    depth01 = 0.28,
+    ...extra: any[]
+  ): ComputedSkeleton => {
+    const pt = floorPoint(x, depth01);
+    return renderSymbolicNoorAnchorAt(pt.x, pt.y, pt.scale, pt.depth01, extra);
+  };
+
+  const drawSymbolicNoorAnchorScreen = (
+    x: number,
+    y: number,
+    scale = 1,
+    ...extra: any[]
+  ): ComputedSkeleton => {
+    const effX = Math.max(175, Math.min(865, Number.isFinite(x) ? x : CX));
+    const effY = Math.max(stageProfile.floorFarY - 24, Math.min(stageProfile.floorNearY + 24, Number.isFinite(y) ? y : GROUND_Y));
+    return renderSymbolicNoorAnchorAt(effX, effY, scale, 0.3, extra);
   };
 
   const drawPrayerMat = (x: number, depth01 = 0.25, scale = 1, alpha = 0.94) => {
@@ -1243,14 +1395,33 @@ export function createLive2DCanvasApi(
   };
 
   const EXPLAINER_FONT = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';
-  // Strict iPhone 19.5:9 + TikTok right-rail horizontal safe corridor [130 .. 910] (ZERO edge clipping!)
+  // Strict iPhone 19.5:9 + TikTok right-rail horizontal safe corridor [130 .. 910] (ZERO edge or icon clipping!)
   const clampSafeX = (x: number, halfW = 80) =>
     Math.max(130 + halfW, Math.min(910 - halfW, Number.isFinite(x) ? x : CX));
   // Strict top boundary y >= 605 guarantees >= 70px breathing gap below BOTH Blender 3D and Canvas Scene Headlines!
   const clampSafeY = (y: number, halfH = 32) =>
     Math.max(605 + halfH, Math.min(1182 - halfH, Number.isFinite(y) ? y : 680));
 
-  // Per-frame bounding-box de-collision registry so two explainer graphics NEVER overlap each other on screen!
+  // Whole-word Cyrillic safe trimmer (NEVER slices a Bulgarian word or Divine Name in half!)
+  const trimLabelWholeWord = (raw: string, maxChars: number): string => {
+    const clean = String(raw || "").replace(/\s+/g, " ").trim().toUpperCase();
+    if (clean.length <= maxChars) return clean;
+    const words = clean.split(" ");
+    let acc = "";
+    for (const w of words) {
+      const next = acc ? `${acc} ${w}` : w;
+      if (next.length <= maxChars) {
+        acc = next;
+      } else {
+        break;
+      }
+    }
+    return acc || words[0] || "";
+  };
+
+  // Per-frame Fortress 2D AABB LayoutBoxSolver so two explainer graphics NEVER overlap each other or TikTok UI!
+  const frameLayoutSolver = new LayoutBoxSolver();
+  frameLayoutSolver.reserveCustom("scene_headline_zone", 80, 260, 1000, 596);
   const placedExplainerRects: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
   const placeExplainerBox = (
     cx: number,
@@ -1259,56 +1430,63 @@ export function createLive2DCanvasApi(
     topExt: number,
     botExt: number,
   ): number => {
-    const minY = 605 + topExt;
-    const maxY = 1182 - botExt;
-    let y = Math.max(minY, Math.min(maxY, Number.isFinite(rawY) ? rawY : 680));
-    const padX = 12;
-    const padY = 14;
-    const x1 = cx - halfW - padX;
-    const x2 = cx + halfW + padX;
-
-    const findHit = (candY: number) => {
-      const cy1 = candY - topExt - padY;
-      const cy2 = candY + botExt + padY;
-      return placedExplainerRects.find(
-        (r) => x1 < r.x2 && x2 > r.x1 && cy1 < r.y2 && cy2 > r.y1,
-      );
-    };
-
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const hit = findHit(y);
-      if (!hit) break;
-      const downY = hit.y2 + topExt + padY;
-      const upY = hit.y1 - botExt - padY;
-      if (downY <= maxY) {
-        y = downY;
-      } else if (upY >= minY) {
-        y = upY;
-      } else {
-        y = Math.max(minY, Math.min(maxY, downY));
-        break;
-      }
-    }
-
+    const totalW = Math.max(60, halfW * 2);
+    const totalH = Math.max(36, topExt + botExt);
+    const desiredCenterY = (Number.isFinite(rawY) ? rawY : 680) + (botExt - topExt) * 0.5;
+    const solved = frameLayoutSolver.placeCard(
+      `expl_${placedExplainerRects.length}`,
+      cx,
+      desiredCenterY,
+      totalW,
+      totalH,
+      605,
+      1182,
+    );
+    const finalOriginY = solved.cy - (botExt - topExt) * 0.5;
     placedExplainerRects.push({
-      x1: cx - halfW,
-      y1: y - topExt,
-      x2: cx + halfW,
-      y2: y + botExt,
+      x1: solved.x1,
+      y1: solved.y1,
+      x2: solved.x2,
+      y2: solved.y2,
     });
-    return y;
+    return finalOriginY;
   };
 
   const drawFittedExplainerText = (text: string, cx: number, cy: number, maxW: number, baseFs: number, minFs = 15) => {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return;
     let fs = baseFs;
     ctx.font = `800 ${fs}px ${EXPLAINER_FONT}`;
-    while (fs > minFs && ctx.measureText(text).width > maxW) {
+    while (fs > minFs && ctx.measureText(clean).width > maxW) {
       fs -= 1.5;
       ctx.font = `800 ${fs}px ${EXPLAINER_FONT}`;
     }
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, cx, cy);
+    // If single line STILL exceeds maxW at minFs and has >=2 words, wrap cleanly onto 2 balanced lines!
+    if (ctx.measureText(clean).width > maxW * 1.04 && clean.includes(" ")) {
+      const twoLineFs = Math.max(13, Math.min(baseFs - 3, minFs + 2));
+      const fitted = fitCyrillicTextTwoLines(
+        (s, f) => {
+          ctx.font = `800 ${f}px ${EXPLAINER_FONT}`;
+          return ctx.measureText(s).width;
+        },
+        clean,
+        maxW,
+        twoLineFs,
+        Math.max(12, twoLineFs - 3),
+      );
+      ctx.font = `800 ${fitted.fontPx}px ${EXPLAINER_FONT}`;
+      if (fitted.lines.length >= 2) {
+        const lh = fitted.fontPx * 1.14;
+        ctx.fillText(fitted.lines[0], cx, cy - lh * 0.5);
+        ctx.fillText(fitted.lines[1], cx, cy + lh * 0.5);
+        return;
+      }
+      ctx.fillText(fitted.lines[0] || clean, cx, cy);
+      return;
+    }
+    ctx.fillText(clean, cx, cy);
   };
 
   const drawMiniHalalIcon = (
@@ -1423,7 +1601,7 @@ export function createLive2DCanvasApi(
   };
 
   const drawRawTextBadge = (text: string, x: number, y: number, color?: string, alpha = 0.94, checkCollision = false) => {
-    const clean = String(text || "").trim().slice(0, 24).toUpperCase();
+    const clean = trimLabelWholeWord(text, 28);
     if (!clean) return;
     ctx.save();
     ctx.globalAlpha = clamp01(alpha);
@@ -1677,7 +1855,7 @@ export function createLive2DCanvasApi(
         tint: opts?.leftTone === "warning" ? "crimson" : "dark",
       });
       ctx.fillStyle = "#FFFFFF";
-      drawFittedExplainerText(String(leftLabel || "").toUpperCase().slice(0, 24), 0, 1, cardW - 28, 25, 16);
+      drawFittedExplainerText(trimLabelWholeWord(leftLabel, 28), 0, 1, cardW - 28, 25, 16);
       ctx.restore();
     }
 
@@ -1740,7 +1918,7 @@ export function createLive2DCanvasApi(
       });
       drawMiniHalalIcon("check", -cardW / 2 + 28, 0, 14, rightColor);
       ctx.fillStyle = "#FFFFFF";
-      drawFittedExplainerText(String(rightLabel || "").toUpperCase().slice(0, 22), 14, 1, cardW - 60, 25, 16);
+      drawFittedExplainerText(trimLabelWholeWord(rightLabel, 26), 14, 1, cardW - 60, 25, 16);
       ctx.restore();
     }
     ctx.restore();
@@ -1780,7 +1958,7 @@ export function createLive2DCanvasApi(
       });
       if (leftBad) drawMiniHalalIcon("cross", -cardW / 2 + 32, 0, 15, "#FB7185");
       ctx.fillStyle = leftBad ? "#FECDD3" : "#FFFFFF";
-      drawFittedExplainerText(String(leftLabel || "").toUpperCase().slice(0, 22), leftBad ? 16 : 0, 1, cardW - 64, 25, 16);
+      drawFittedExplainerText(trimLabelWholeWord(leftLabel, 26), leftBad ? 16 : 0, 1, cardW - 64, 25, 16);
       if (leftBad && dimLeft > 0.15) {
         ctx.strokeStyle = "#FB7185";
         ctx.lineWidth = 3.2;
@@ -1817,7 +1995,7 @@ export function createLive2DCanvasApi(
       });
       if (rightGood) drawMiniHalalIcon("check", -cardW / 2 + 32, 0, 15, "#34D399");
       ctx.fillStyle = "#FFFFFF";
-      drawFittedExplainerText(String(rightLabel || "").toUpperCase().slice(0, 22), rightGood ? 16 : 0, 1, cardW - 64, 26, 16);
+      drawFittedExplainerText(trimLabelWholeWord(rightLabel, 26), rightGood ? 16 : 0, 1, cardW - 64, 26, 16);
       ctx.restore();
     }
     ctx.restore();
@@ -1828,22 +2006,6 @@ export function createLive2DCanvasApi(
    *    - Auto-centers inside the 9:16 Safe Zone when AI passes left-edge x (e.g. x=270..380)
    *    - Never chops words or Sacred names in half (whole-word safe trim + auto-scaling width/font)
    */
-  const trimLabelWholeWord = (raw: string, maxChars: number): string => {
-    const clean = String(raw || "").replace(/\s+/g, " ").trim().toUpperCase();
-    if (clean.length <= maxChars) return clean;
-    const words = clean.split(" ");
-    let acc = "";
-    for (const w of words) {
-      const next = acc ? `${acc} ${w}` : w;
-      if (next.length <= maxChars) {
-        acc = next;
-      } else {
-        break;
-      }
-    }
-    return acc || clean.slice(0, maxChars);
-  };
-
   const drawVisualMeter = (
     x: number,
     y: number,
@@ -1878,7 +2040,10 @@ export function createLive2DCanvasApi(
     const sy = placeExplainerBox(sx, y, w / 2, 38, 38);
 
     ctx.globalAlpha = clamp01(opts?.alpha ?? 0.96);
-    drawLuxuryGlassCardSurface(sx - w / 2, sy - 35, w, 70, 18, "gold", 1);
+    ctx.save();
+    ctx.translate(sx, sy);
+    drawLuxuryGlassCardSurface(w, 70, 18, fc, val, { tint: "dark" });
+    ctx.restore();
 
     // Header row: Label left + numeric/status badge right (guaranteed >= 28px separation)
     ctx.font = `800 ${headerFs}px ${EXPLAINER_FONT}`;
@@ -1928,7 +2093,7 @@ export function createLive2DCanvasApi(
       pointerDir?: "down" | "left" | "right" | "none";
     },
   ) => {
-    const clean = String(labelBg || "").trim().slice(0, 24).toUpperCase();
+    const clean = trimLabelWholeWord(labelBg, 28);
     if (!clean) return;
     const pr = clamp01(progress);
     const pop = easeOutBack(clamp01(pr / 0.35));
@@ -2141,7 +2306,7 @@ export function createLive2DCanvasApi(
     if (wp < 0.85) {
       ctx.fillStyle = "#FECDD3";
       ctx.globalAlpha = 1 - wp * 0.85;
-      drawFittedExplainerText(String(beforeLabel || "").toUpperCase().slice(0, 28), CX, cy + 1, totalW - 60, 25, 16);
+      drawFittedExplainerText(trimLabelWholeWord(beforeLabel, 32), CX, cy + 1, totalW - 60, 25, 16);
     }
 
     // Golden radiant "AFTER" reveal clipped left-to-right!
@@ -2161,7 +2326,7 @@ export function createLive2DCanvasApi(
       ctx.roundRect(leftEdge + 1, cy - barH / 2 + 1, totalW - 2, barH - 2, 19);
       ctx.stroke();
       ctx.fillStyle = pal.accent;
-      drawFittedExplainerText(`✓ ${String(afterLabel || "").toUpperCase().slice(0, 26)}`, CX, cy + 1, totalW - 60, 26, 16);
+      drawFittedExplainerText(`✓ ${trimLabelWholeWord(afterLabel, 30)}`, CX, cy + 1, totalW - 60, 26, 16);
       ctx.restore();
 
       // Leading glowing golden vertical transformation beam
@@ -2189,7 +2354,7 @@ export function createLive2DCanvasApi(
    */
   const drawStepsLadder = (stepsBg: string[], progress: number, y = 708) => {
     const cleanSteps = (Array.isArray(stepsBg) ? stepsBg : [])
-      .map((s) => String(s || "").trim().toUpperCase().slice(0, 40))
+      .map((s) => trimLabelWholeWord(s, 44))
       .filter(Boolean)
       .slice(0, 3);
     if (cleanSteps.length === 0) return;
@@ -2250,8 +2415,8 @@ export function createLive2DCanvasApi(
    * 10. VISUAL EXPLAINER (Herk Kit): Regal Glassmorphic Wisdom Card with 24K Gold Top Bar & Rub el-Hizb Star
    */
   const drawSacredLightCard = (headerBg: string, bodyBg: string, progress: number, y = 682) => {
-    const hdr = String(headerBg || "").trim().toUpperCase().slice(0, 38);
-    const bdy = String(bodyBg || "").trim().toUpperCase().slice(0, 48);
+    const hdr = trimLabelWholeWord(headerBg, 42);
+    const bdy = trimLabelWholeWord(bodyBg, 54);
     if (!hdr && !bdy) return;
 
     const pr = clamp01(progress);
@@ -2298,6 +2463,262 @@ export function createLive2DCanvasApi(
     } else {
       ctx.fillStyle = "#FFFFFF";
       drawFittedExplainerText(hdr || bdy, 0, 1, cardW - 96, 25, 16);
+    }
+    ctx.restore();
+  };
+
+  /**
+   * 11. VISUAL EXPLAINER (Luxury 4.0): Golden Hadith Sanad Chain Card (Narrator ➔ Verified Source Seal)
+   */
+  const drawHadithChainCard = (narratorBg: string, sourceBg: string, progress: number, y = 678) => {
+    const nar = trimLabelWholeWord(narratorBg || "ПРЕДАВА СЕ В ДОСТОВЕРЕН ХАДИС", 42);
+    const src = trimLabelWholeWord(sourceBg || "САХИХ ИЗТОЧНИК", 38);
+    if (!nar && !src) return;
+    const pr = clamp01(progress);
+    const enter = easeOutBack(clamp01(pr / 0.36));
+    const cardW = 610;
+    const cardH = 88;
+    const cy = placeExplainerBox(CX, y, cardW / 2 + 8, cardH / 2 + 8, cardH / 2 + 8);
+    if (enter <= 0.02) return;
+
+    ctx.save();
+    ctx.translate(CX, cy + (1 - enter) * 12);
+    ctx.scale(0.88 + 0.12 * enter, 0.88 + 0.12 * enter);
+    ctx.globalAlpha = clamp01(pr / 0.22);
+    drawLuxuryGlassCardSurface(cardW, cardH, 20, pal.accent, clamp01((pr - 0.2) / 0.55), { tint: "emerald" });
+
+    // Left 8-point Khatam seal + Right emerald verified check
+    drawMiniHalalIcon("book", -cardW / 2 + 34, -14, 13, pal.accent);
+    drawMiniHalalIcon("check", -cardW / 2 + 34, 16, 13, "#34D399");
+
+    ctx.fillStyle = pal.accent;
+    drawFittedExplainerText(nar, 16, -15, cardW - 96, 18, 13);
+    ctx.fillStyle = "#34D399";
+    drawFittedExplainerText(`✓ ${src}`, 16, 16, cardW - 96, 22, 14);
+    ctx.restore();
+  };
+
+  /**
+   * 12. VISUAL EXPLAINER (Luxury 4.0): 3-Pillar / Middle Straight Path Comparison Card
+   */
+  const drawThreePathsCard = (titleBg: string, pathsBg: string[], progress: number, y = 695) => {
+    const cleanPaths = (Array.isArray(pathsBg) ? pathsBg : [])
+      .map((s) => trimLabelWholeWord(s, 22))
+      .filter(Boolean)
+      .slice(0, 3);
+    while (cleanPaths.length < 3) {
+      cleanPaths.push(cleanPaths.length === 1 ? "ПРАВИЯТ ПЪТ" : "КРАЙНОСТ");
+    }
+    const hdr = trimLabelWholeWord(titleBg, 38);
+    const pr = clamp01(progress);
+    const totalW = 660;
+    const totalH = hdr ? 114 : 84;
+    const cy = placeExplainerBox(CX, y, totalW / 2 + 8, totalH / 2 + 8, totalH / 2 + 8);
+    const colW = 206;
+    const colH = 68;
+    const rowY = hdr ? cy + 16 : cy;
+
+    ctx.save();
+    if (hdr && pr > 0.05) {
+      drawRawTextBadge(hdr, CX, cy - 38, pal.accent, clamp01(pr / 0.25), false);
+    }
+    for (let i = 0; i < 3; i++) {
+      const appear = easeOutBack(clamp01((pr * 1.35 - i * 0.16) / 0.42));
+      if (appear <= 0.02) continue;
+      const isCenter = i === 1;
+      const colX = CX + (i - 1) * (colW + 18);
+      const borderCol = isCenter ? "#34D399" : "rgba(251, 113, 133, 0.72)";
+      ctx.save();
+      ctx.translate(colX, rowY - (isCenter ? 6 * appear : 0));
+      ctx.scale(0.86 + 0.14 * appear, 0.86 + 0.14 * appear);
+      ctx.globalAlpha = clamp01(appear) * (isCenter ? 1 : 0.82);
+      drawLuxuryGlassCardSurface(colW, colH, 16, borderCol, isCenter ? clamp01((pr - 0.3) / 0.5) : 0, {
+        tint: isCenter ? "emerald" : "crimson",
+        outerGlow: isCenter,
+      });
+      ctx.fillStyle = isCenter ? "#FFFFFF" : "#FECDD3";
+      drawFittedExplainerText(isCenter ? `✓ ${cleanPaths[i]}` : cleanPaths[i], 0, 1, colW - 22, 19, 13);
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
+  /**
+   * 13. VISUAL EXPLAINER (Luxury 4.0): Core Islamic Term & Bulgarian Meaning Spotlight Card
+   */
+  const drawArabicTermSpotlight = (termBg: string, meaningBg: string, progress: number, y = 682) => {
+    const term = trimLabelWholeWord(termBg, 30);
+    const mean = trimLabelWholeWord(meaningBg, 50);
+    if (!term && !mean) return;
+    const pr = clamp01(progress);
+    const enter = easeOutBack(clamp01(pr / 0.35));
+    const cardW = 600;
+    const cardH = 98;
+    const cy = placeExplainerBox(CX, y, cardW / 2 + 8, cardH / 2 + 8, cardH / 2 + 8);
+    if (enter <= 0.02) return;
+
+    ctx.save();
+    ctx.translate(CX, cy + (1 - enter) * 14);
+    ctx.scale(0.86 + 0.14 * enter, 0.86 + 0.14 * enter);
+    ctx.globalAlpha = clamp01(pr / 0.22);
+    drawLuxuryGlassCardSurface(cardW, cardH, 22, pal.accent, clamp01((pr - 0.22) / 0.55), { tint: "dark" });
+
+    // Golden divider line between term & Bulgarian explanation
+    ctx.strokeStyle = "rgba(245, 199, 107, 0.38)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-cardW / 2 + 48, 0);
+    ctx.lineTo(cardW / 2 - 48, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = pal.accent;
+    drawFittedExplainerText(`۞ ${term || "ИСЛЯМСКО ПОНЯТИЕ"} ۞`, 0, -22, cardW - 72, 23, 15);
+    ctx.fillStyle = "#FFFFFF";
+    drawFittedExplainerText(mean || term, 0, 22, cardW - 64, 21, 14);
+    ctx.restore();
+  };
+
+  /**
+   * 14. VISUAL EXPLAINER (Luxury 4.0): Horizontal Connected Milestone Timeline (e.g. ДУНЙА ➔ БАРЗАХ ➔ АХИРА)
+   */
+  const drawTimelineStages = (stagesBg: string[], activeIndex: number, progress: number, y = 688) => {
+    const stages = (Array.isArray(stagesBg) ? stagesBg : [])
+      .map((s) => trimLabelWholeWord(s, 20))
+      .filter(Boolean)
+      .slice(0, 4);
+    if (stages.length < 2) return;
+    const pr = clamp01(progress);
+    const n = stages.length;
+    const actIdx = Math.max(0, Math.min(n - 1, Math.round(Number.isFinite(activeIndex) ? activeIndex : Math.floor(pr * n))));
+    const totalW = 650;
+    const cy = placeExplainerBox(CX, y, totalW / 2 + 8, 48, 48);
+    const startX = CX - 230;
+    const endX = CX + 230;
+
+    ctx.save();
+    ctx.translate(CX, cy);
+    ctx.globalAlpha = clamp01(pr / 0.22);
+    drawLuxuryGlassCardSurface(totalW, 88, 20, pal.accent, clamp01((pr - 0.25) / 0.55), { tint: "dark" });
+    ctx.restore();
+
+    ctx.save();
+    // Connecting horizontal track + active golden progress line
+    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(startX, cy - 12);
+    ctx.lineTo(endX, cy - 12);
+    ctx.stroke();
+
+    const litX = lerp(startX, endX, clamp01(Math.max(pr, (actIdx + 0.2) / Math.max(1, n - 1))));
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(startX, cy - 12);
+    ctx.lineTo(litX, cy - 12);
+    ctx.stroke();
+
+    for (let i = 0; i < n; i++) {
+      const nx = n === 1 ? CX : lerp(startX, endX, i / (n - 1));
+      const reached = i <= actIdx || pr >= i / Math.max(1, n - 1);
+      ctx.fillStyle = reached ? pal.accent : "rgba(15,23,42,0.95)";
+      ctx.strokeStyle = reached ? "#FFFDF5" : "rgba(255,255,255,0.4)";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(nx, cy - 12, i === actIdx ? 10 : 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = i === actIdx ? pal.accent : "#FFFFFF";
+      drawFittedExplainerText(stages[i], nx, cy + 20, (totalW - 60) / n, 18, 12);
+    }
+    ctx.restore();
+  };
+
+  /**
+   * 15. VISUAL EXPLAINER (Luxury 4.0): Practical Sunnah Action Checklist with Glowing Emerald Seals
+   */
+  const drawSunnahChecklist = (itemsBg: string[], progress: number, y = 706) => {
+    const items = (Array.isArray(itemsBg) ? itemsBg : [])
+      .map((s) => trimLabelWholeWord(s, 42))
+      .filter(Boolean)
+      .slice(0, 3);
+    if (items.length === 0) return;
+    const pr = clamp01(progress);
+    const rowH = 48;
+    const padTop = 38;
+    const cardW = 560;
+    const cardH = padTop + items.length * rowH + 14;
+    const cy = placeExplainerBox(CX, y, cardW / 2 + 8, cardH / 2 + 8, cardH / 2 + 8);
+    const enter = easeOutBack(clamp01(pr / 0.32));
+    if (enter <= 0.02) return;
+
+    ctx.save();
+    ctx.translate(CX, cy + (1 - enter) * 12);
+    ctx.scale(0.88 + 0.12 * enter, 0.88 + 0.12 * enter);
+    ctx.globalAlpha = clamp01(pr / 0.22);
+    drawLuxuryGlassCardSurface(cardW, cardH, 20, "#34D399", clamp01((pr - 0.25) / 0.55), { tint: "emerald" });
+
+    ctx.fillStyle = pal.accent;
+    drawFittedExplainerText("ПРАКТИЧЕСКА СУННА", 0, -cardH / 2 + 22, cardW - 60, 17, 13);
+
+    for (let i = 0; i < items.length; i++) {
+      const lit = pr >= (i + 0.3) / items.length;
+      const ry = -cardH / 2 + padTop + i * rowH + rowH * 0.5;
+      const bx = -cardW / 2 + 34;
+      ctx.fillStyle = lit ? "rgba(52, 211, 153, 0.24)" : "rgba(255,255,255,0.08)";
+      ctx.strokeStyle = lit ? "#34D399" : pal.accent;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(bx - 13, ry - 13, 26, 26, 7);
+      ctx.fill();
+      ctx.stroke();
+      if (lit) drawMiniHalalIcon("check", bx, ry, 9, "#34D399");
+
+      ctx.fillStyle = "#FFFFFF";
+      drawFittedExplainerText(items[i], 18, ry + 1, cardW - 88, 20, 14);
+    }
+    ctx.restore();
+  };
+
+  /**
+   * 16. VISUAL EXPLAINER (Luxury 4.0): Illuminated Mamluk/Ottoman Geometric Quranic/Dalil Callout Frame
+   */
+  const drawIlluminatedAyahFrame = (arabicSnippet: string, refBg: string, progress: number, y = 682) => {
+    const ar = String(arabicSnippet || "").replace(/\s+/g, " ").trim().slice(0, 64);
+    const ref = trimLabelWholeWord(refBg || "ДОСТОВЕРЕН ДАЛИЛ", 42);
+    if (!ar && !ref) return;
+    const pr = clamp01(progress);
+    const enter = easeOutBack(clamp01(pr / 0.36));
+    const cardW = 610;
+    const cardH = ar ? 104 : 72;
+    const cy = placeExplainerBox(CX, y, cardW / 2 + 10, cardH / 2 + 10, cardH / 2 + 10);
+    if (enter <= 0.02) return;
+
+    ctx.save();
+    ctx.translate(CX, cy + (1 - enter) * 14);
+    ctx.scale(0.86 + 0.14 * enter, 0.86 + 0.14 * enter);
+    ctx.globalAlpha = clamp01(pr / 0.22);
+    drawLuxuryGlassCardSurface(cardW, cardH, 22, pal.accent, clamp01((pr - 0.2) / 0.55), { tint: "dark" });
+
+    // Double golden inner Mamluk manuscript border
+    ctx.strokeStyle = "rgba(245, 199, 107, 0.45)";
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.roundRect(-cardW / 2 + 9, -cardH / 2 + 9, cardW - 18, cardH - 18, 15);
+    ctx.stroke();
+
+    if (ar) {
+      ctx.fillStyle = "#FFFDF5";
+      ctx.font = `700 28px "Amiri", "Noto Naskh Arabic", "DejaVu Sans", serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(ar, 0, -16);
+      ctx.fillStyle = pal.accent;
+      drawFittedExplainerText(`— ${ref} —`, 0, 24, cardW - 76, 18, 13);
+    } else {
+      ctx.fillStyle = pal.accent;
+      drawFittedExplainerText(`۞ ${ref} ۞`, 0, 1, cardW - 76, 22, 14);
     }
     ctx.restore();
   };
@@ -3180,9 +3601,12 @@ export function createLive2DCanvasApi(
     ctx.restore();
   };
   const playRealAction = (actionId: RealActionId, p: number, t: number, voice = 0.5) => {
-    const safeAction: RealActionId = (ALL_REAL_ACTIONS as string[]).includes(actionId)
+    let safeAction: RealActionId = (ALL_REAL_ACTIONS as string[]).includes(actionId)
       ? actionId
       : "walk_to_light";
+    if (runtimeCtx?.symbolicOnly && !(SYMBOLIC_REAL_ACTIONS as string[]).includes(safeAction)) {
+      safeAction = "symbolic_open_book_revelation";
+    }
     renderRealActionScene(ctx, {
       action: safeAction,
       p,
@@ -3218,6 +3642,8 @@ export function createLive2DCanvasApi(
     drawPerson3D,
     blendPerson3D,
     drawPerson,
+    drawSymbolicNoorAnchor3D,
+    drawSymbolicNoorAnchorScreen,
     drawPrayerMat: phys(drawPrayerMat),
     drawFootprints: atmoFg(drawFootprints),
     drawSparkTrail: atmoFg(drawSparkTrail),
@@ -3261,6 +3687,12 @@ export function createLive2DCanvasApi(
     drawTransformationSplit: expl(drawTransformationSplit),
     drawStepsLadder: expl(drawStepsLadder),
     drawSacredLightCard: expl(drawSacredLightCard),
+    drawHadithChainCard: expl(drawHadithChainCard),
+    drawThreePathsCard: expl(drawThreePathsCard),
+    drawArabicTermSpotlight: expl(drawArabicTermSpotlight),
+    drawTimelineStages: expl(drawTimelineStages),
+    drawSunnahChecklist: expl(drawSunnahChecklist),
+    drawIlluminatedAyahFrame: expl(drawIlluminatedAyahFrame),
     drawIslamicGeometricSeal: phys(drawIslamicGeometricSeal),
     drawSkyCloudsClearing: atmoBg(drawSkyCloudsClearing),
     drawEarthHorizonGlow: atmoBg(drawEarthHorizonGlow),
@@ -3286,6 +3718,19 @@ export function createLive2DCanvasApi(
     drawWaterBasin: phys(drawWaterBasin),
     playRealAction: phys(playRealAction),
   };
+}
+
+/**
+ * Transpiles accidental AI human-actor calls inside `symbolicOnly=true` / `useCharacter=false` scenes
+ * into pure architectural 8-pointed Rub el-Hizb golden Noor anchors (`drawSymbolicNoorAnchor3D`),
+ * guaranteeing 100% strict Salafi Halal compliance (ZERO human figures for Prophets/Angels/Sahabah)
+ * while raising AI#2 symbolic shot compilation yield to 100%!
+ */
+export function transpileSymbolicSafeCode(rawCode: string): string {
+  if (!rawCode || typeof rawCode !== "string") return "";
+  return rawCode
+    .replace(/\b(?:api\s*\.\s*)?(?:blendPerson3D|drawPerson3D)\s*\(/g, "api.drawSymbolicNoorAnchor3D(")
+    .replace(/\b(?:api\s*\.\s*)?drawPerson\s*\(/g, "api.drawSymbolicNoorAnchorScreen(");
 }
 
 /**
@@ -3385,7 +3830,7 @@ export async function compileLiveShotCode(
       pal: MotionPaletteSpec,
       runtimeCtx?: LiveShotRuntimeContext,
     ) => {
-      const api = createLive2DCanvasApi(ctx, pal, runtimeCtx);
+      const api = createLive2DCanvasApi(ctx, pal, runtimeCtx, clamp01(p), t);
       const isNonPhysicalPass =
         runtimeCtx?.renderLayer === "explainer_1080p" ||
         runtimeCtx?.renderLayer === "atmosphere_bg_1080p" ||

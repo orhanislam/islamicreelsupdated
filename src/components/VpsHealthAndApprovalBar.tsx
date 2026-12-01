@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ShieldCheck, HardDrive, Cpu, Sparkles, Loader2, CheckCircle2 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ShieldCheck, HardDrive, Cpu, Sparkles, Loader2, CheckCircle2, Layers, Cookie, Globe } from "lucide-react";
 import {
   getStudioVpsHealth,
   runAutoDiskHygiene,
@@ -61,8 +62,43 @@ export function VpsHealthAndApprovalBar() {
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 font-semibold text-emerald-400">
             <ShieldCheck className="size-3.5" />
-            Post-Render QA: Активен
+            Fortress {health?.fortressGatesActive ?? 7}-Gate QA: Активен
           </span>
+
+          {health && typeof health.cached3DWorldsCount === "number" && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 font-medium text-amber-300">
+              <Layers className="size-3.5 text-amber-400" />
+              3D Кеш: {health.cached3DWorldsCount} свята
+            </span>
+          )}
+
+          {health && health.cookieDaysUntilExpiry !== null && health.cookieDaysUntilExpiry !== undefined && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium ${
+                health.cookieDaysUntilExpiry < 7
+                  ? "bg-red-500/15 border-red-500/35 text-red-300"
+                  : "bg-muted/60 border-border text-foreground/85"
+              }`}
+            >
+              <Cookie className="size-3.5 text-emerald-400" />
+              TikTok Сесия: {health.cookieDaysUntilExpiry}д
+            </span>
+          )}
+
+          {health && health.heavyMutexActive && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 border border-sky-500/35 px-2.5 py-1 font-semibold text-sky-300">
+              <Loader2 className="size-3.5 animate-spin" />
+              RAM Слот: {health.heavyMutexActive}
+            </span>
+          )}
+
+          <Link
+            to="/videos"
+            className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 border border-border px-2.5 py-1 font-medium text-amber-300 hover:border-amber-400/50 transition"
+          >
+            <Globe className="size-3.5" />
+            SEO Видеотека
+          </Link>
 
           {health && health.diskTotalGb > 0 && (
             <span

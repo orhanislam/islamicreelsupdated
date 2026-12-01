@@ -69,6 +69,47 @@ export default {
         });
       }
 
+      if (url.pathname === "/sitemap.xml" || url.pathname === "/api/video-sitemap.xml") {
+        const { listPublicSeoVideosDirect, buildGoogleVideoSitemapXml } = await import(
+          "./lib/public-videos-seo.functions"
+        );
+        const videos = await listPublicSeoVideosDirect();
+        const xml = buildGoogleVideoSitemapXml(videos, url.origin);
+        return new Response(xml, {
+          status: 200,
+          headers: {
+            "content-type": "application/xml; charset=utf-8",
+            "cache-control": "public, max-age=300",
+          },
+        });
+      }
+
+      if (url.pathname.startsWith("/api/thumbnail/")) {
+        const parts = url.pathname.split("/").filter(Boolean);
+        const id = (parts[parts.length - 1] || "").replace(/\.jpg$/i, "");
+        if (id && /^[a-z0-9_-]+$/i.test(id)) {
+          const fs = (await import("fs")).promises;
+          const os = await import("os");
+          const path = await import("path");
+          const thumbPath = path.join(os.homedir(), ".islamicreels_jobs", `${id}_thumbnail.jpg`);
+          const buf = await fs.readFile(thumbPath).catch(() => null);
+          if (buf && buf.length > 100) {
+            return new Response(new Uint8Array(buf), {
+              status: 200,
+              headers: {
+                "content-type": "image/jpeg",
+                "cache-control": "public, max-age=86400",
+              },
+            });
+          }
+          const svgPlaceholder = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280" viewBox="0 0 720 1280"><rect width="720" height="1280" fill="#050914"/><rect x="36" y="36" width="648" height="1208" rx="32" fill="none" stroke="#F5C76B" stroke-opacity="0.45" stroke-width="3"/><text x="360" y="615" text-anchor="middle" fill="#F5C76B" font-family="sans-serif" font-size="38" font-weight="bold">NUR STUDIO</text><text x="360" y="670" text-anchor="middle" fill="#E2E8F0" font-family="sans-serif" font-size="24">Коран &amp; Сахих Сунна</text></svg>`;
+          return new Response(svgPlaceholder, {
+            status: 200,
+            headers: { "content-type": "image/svg+xml; charset=utf-8" },
+          });
+        }
+      }
+
       if (url.pathname.startsWith("/api/download/")) {
         const parts = url.pathname.split("/").filter(Boolean);
         const id = parts[parts.length - 1];

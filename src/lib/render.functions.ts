@@ -3529,39 +3529,23 @@ export function withJobsLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 async function loadJobs(): Promise<ServerJobRecord[]> {
-  const fs = (await import("fs")).promises;
   const path = await import("path");
   const dir = await getJobsDir();
   const file = path.join(dir, "jobs.json");
-  try {
-    const txt = await fs.readFile(file, "utf-8");
-    return JSON.parse(txt);
-  } catch {
-    return [];
-  }
+  const { readJsonWithBackupRecovery } = await import("./fortress-guards");
+  const parsed = await readJsonWithBackupRecovery<ServerJobRecord[]>(file, []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 async function writeJobsFile(jobs: any[]) {
-  const fs = (await import("fs")).promises;
   const path = await import("path");
   const dir = await getJobsDir();
   const file = path.join(dir, "jobs.json");
-  const tmpPath = path.join(
-    dir,
-    `jobs.json.tmp.${Date.now()}.${Math.random().toString(36).slice(2)}`,
-  );
-  let success = false;
-  try {
-    await fs.writeFile(tmpPath, JSON.stringify(jobs, null, 2), "utf-8");
-    await fs.rename(tmpPath, file);
-    success = true;
-  } catch (err) {
-    throw err;
-  } finally {
-    if (!success) {
-      await fs.unlink(tmpPath).catch(() => {});
-    }
-  }
+  const { writeJsonWithBackup } = await import("./fortress-guards");
+  await writeJsonWithBackup(file, jobs);
+  import("./public-videos-seo.functions")
+    .then((m) => m.syncPublicVideoSitemapOnDisk())
+    .catch(() => {});
 }
 
 async function saveJobs(jobs: any[]) {

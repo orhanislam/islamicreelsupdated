@@ -53,7 +53,11 @@ export type RealActionId =
   | "purify_heart_clarity"
   | "honor_parents_care"
   | "race_time_hourglass"
-  // 7 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
+  | "close_door_fitnah"
+  | "secret_sadaqah_night"
+  | "tadabbur_starry_sky"
+  | "steady_heart_storm"
+  // 11 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
   | "symbolic_storm_to_sunlight"
   | "symbolic_open_book_revelation"
   | "symbolic_unlock_sanctuary_gate"
@@ -61,7 +65,10 @@ export type RealActionId =
   | "symbolic_scale_mizan"
   | "symbolic_seed_to_olive_tree"
   | "symbolic_shield_and_dhikr"
-  | "symbolic_hourglass_and_dawn";
+  | "symbolic_hourglass_and_dawn"
+  | "symbolic_mushaf_light"
+  | "symbolic_rain_revival"
+  | "symbolic_fortress_shield";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -72,6 +79,9 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_seed_to_olive_tree",
   "symbolic_shield_and_dhikr",
   "symbolic_hourglass_and_dawn",
+  "symbolic_mushaf_light",
+  "symbolic_rain_revival",
+  "symbolic_fortress_shield",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -98,6 +108,10 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "purify_heart_clarity",
   "honor_parents_care",
   "race_time_hourglass",
+  "close_door_fitnah",
+  "secret_sadaqah_night",
+  "tadabbur_starry_sky",
+  "steady_heart_storm",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -134,6 +148,13 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   symbolic_seed_to_olive_tree: "Начало: сияйно семе пада в земята -> Край: израства величествено маслиново дърво с плодове на барака",
   symbolic_shield_and_dhikr: "Начало: тъмни стрели летят към златния щит -> Край: разбиват се в искри докато вълни на сакина се разливат",
   symbolic_hourglass_and_dawn: "Начало: златният пясък изтича в пясъчния часовник -> Край: хоризонтът се озарява от изгряващата светлина",
+  close_door_fitnah: "Начало: тъмни искри на фитна напират отвън -> Край: вярващият затваря решително вратата и запазва чистотата си",
+  secret_sadaqah_night: "Начало: вярващият пристъпва тихо в нощта със скрит дар -> Край: оставя тайната садака и изгрява тиха барака",
+  tadabbur_starry_sky: "Начало: застава в тишината под звездното небе -> Край: размишлява (тадаббур) над знаменията на Твореца",
+  steady_heart_storm: "Начало: силен вятър на изпитания вее насреща -> Край: стои непоколебимо със сияйно сърце в сакина",
+  symbolic_mushaf_light: "Начало: свещеният Мусхаф стои върху резбовано рахле -> Край: златни стълбове от Нур се издигат към небето",
+  symbolic_rain_revival: "Начало: благодатен дъжд се спуска над сухата земя -> Край: земята оживява със зелени стръкове и вълни милост",
+  symbolic_fortress_shield: "Начало: осмоъгълен ислямски бастион сияе в центъра -> Край: отблъсква всяка тъмна стрела със златна светлина",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -188,8 +209,9 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
 
   switch (action) {
     case "read_open_quran":
-      return "symbolic_open_book_revelation";
+      return "symbolic_mushaf_light";
     case "unlock_open_door":
+    case "close_door_fitnah":
     case "walk_to_light":
     case "choose_straight_path":
       return "symbolic_unlock_sanctuary_gate";
@@ -199,17 +221,22 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
       return "symbolic_scale_mizan";
     case "plant_seed_grow_tree":
     case "give_sadaqah":
+    case "secret_sadaqah_night":
     case "honor_parents_care":
       return "symbolic_seed_to_olive_tree";
     case "shield_deflect_trials":
+    case "steady_heart_storm":
     case "calm_anger_breathe":
     case "guard_tongue_silence":
     case "pray_salah_sujood":
-      return "symbolic_shield_and_dhikr";
+      return "symbolic_fortress_shield";
     case "race_time_hourglass":
     case "wake_fajr_dawn":
+    case "tadabbur_starry_sky":
     case "carry_lantern_darkness":
       return "symbolic_hourglass_and_dawn";
+    case "perform_wudu_wash":
+      return "symbolic_rain_revival";
     case "carry_burden_to_relief":
     case "perform_wudu_wash":
     case "raise_hands_dua":
@@ -266,6 +293,14 @@ export function resolveRealActionForScene(params: {
 
   if (/(абдест|уду|изми|измив|мие|вода|чешм|извор|чистот)/i.test(txt)) {
     matched = "perform_wudu_wash";
+  } else if (/(скрита\s+садака|тайна\s+милостиня|тайно\s+дари|лявата.*дясната)/i.test(txt)) {
+    matched = "secret_sadaqah_night";
+  } else if (/(затвори\s+врата|отдалечи.*фитна|стой\s+далеч\s+от\s+харам|прегради\s+пътя)/i.test(txt)) {
+    matched = "close_door_fitnah";
+  } else if (/(звезди|небесата\s+и\s+земята|размишл|тадаббур|знаменията\s+във\s+вселената)/i.test(txt)) {
+    matched = "tadabbur_starry_sky";
+  } else if (/(непоколебим.*буря|устойчив.*вятър|твърдо\s+сърце\s+сред)/i.test(txt)) {
+    matched = "steady_heart_storm";
   } else if (/(гняв|яд|ядос|разгнев|сдърж|избухн|гнев)/i.test(txt)) {
     matched = "calm_anger_breathe";
   } else if (/(език|клевет|одум|обид|псув|мълчани|говори добро|пази езика|лоша дума)/i.test(txt)) {
@@ -894,6 +929,12 @@ export function computeSkeleton(
   const lLeg = calcLeg(-6, rig.lHip, rig.lKnee);
   const rLeg = calcLeg(6, rig.rHip, rig.rKnee);
 
+  // 2-Bone Foot-Ground IK Contact Pinning: when standing/striding (pelvisDrop < 32),
+  // shift skeleton vertically so the lowest planted foot locks onto groundY (0.0px hover/slip)!
+  const stanceFootY = Math.max(lLeg.foot.y, rLeg.foot.y);
+  const ikGroundOffset = rig.pelvisDrop < 32 && stanceFootY < 0 ? Math.min(6, -stanceFootY) : 0;
+  const toPinnedWorld = (lx: number, ly: number) => toWorld(lx, Math.min(0, ly + ikGroundOffset));
+
   // Arms (angle 0 = straight down, positive shoulder swings forward/up, positive elbow bends forearm forward/up)
   const calcArm = (sx: number, sy: number, shA: number, elBend: number) => {
     const ex = sx + Math.sin(shA) * upperArmLen;
@@ -907,20 +948,20 @@ export function computeSkeleton(
   const rArm = calcArm(shRX, shRY, rig.rShoulder, rig.rElbow);
 
   return {
-    pelvis: toWorld(px, py),
-    chest: toWorld(chestX, chestY),
-    shoulderL: toWorld(shLX, shLY),
-    shoulderR: toWorld(shRX, shRY),
-    neck: toWorld(neckX, neckY),
-    head: toWorld(headX, headY),
-    lKnee: toWorld(lLeg.knee.x, lLeg.knee.y),
-    lFoot: toWorld(lLeg.foot.x, lLeg.foot.y),
-    rKnee: toWorld(rLeg.knee.x, rLeg.knee.y),
-    rFoot: toWorld(rLeg.foot.x, rLeg.foot.y),
-    lElbow: toWorld(lArm.elbow.x, lArm.elbow.y),
-    lHand: toWorld(lArm.hand.x, lArm.hand.y),
-    rElbow: toWorld(rArm.elbow.x, rArm.elbow.y),
-    rHand: toWorld(rArm.hand.x, rArm.hand.y),
+    pelvis: toPinnedWorld(px, py),
+    chest: toPinnedWorld(chestX, chestY),
+    shoulderL: toPinnedWorld(shLX, shLY),
+    shoulderR: toPinnedWorld(shRX, shRY),
+    neck: toPinnedWorld(neckX, neckY),
+    head: toPinnedWorld(headX, headY),
+    lKnee: toPinnedWorld(lLeg.knee.x, lLeg.knee.y),
+    lFoot: toPinnedWorld(lLeg.foot.x, lLeg.foot.y),
+    rKnee: toPinnedWorld(rLeg.knee.x, rLeg.knee.y),
+    rFoot: toPinnedWorld(rLeg.foot.x, rLeg.foot.y),
+    lElbow: toPinnedWorld(lArm.elbow.x, lArm.elbow.y),
+    lHand: toPinnedWorld(lArm.hand.x, lArm.hand.y),
+    rElbow: toPinnedWorld(rArm.elbow.x, rArm.elbow.y),
+    rHand: toPinnedWorld(rArm.hand.x, rArm.hand.y),
   };
 }
 
@@ -1006,6 +1047,21 @@ function drawArticulatedKinematicsPersonImpl(
   const rig = opts.rig;
 
   const sk = computeSkeleton(opts.x, opts.groundY, scale, facing, rig);
+
+  // Micro foot-contact dust/light motes when striding firmly across stone/sand floor
+  if (!opts.suppressFloorShadow && rig.robeFlare > 0.24 && alpha > 0.2) {
+    ctx.save();
+    for (const ft of [sk.lFoot, sk.rFoot]) {
+      if (Math.abs(ft.y - opts.groundY) <= 2.5) {
+        ctx.fillStyle = rim;
+        ctx.globalAlpha = 0.26 * alpha;
+        ctx.beginPath();
+        ctx.ellipse(ft.x - facing * 8 * scale, opts.groundY - 1.5, 5.5 * scale, 2.2 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
 
   // @tanzil_quran flat-vector faceless Muslim character skin (kufi + blank head + flat beard + 2-tone thobe)
   // Automatically adapts lighting/shadows/reflections when grounded inside a 3D Cycles world!
@@ -3594,6 +3650,106 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
     case "symbolic_hourglass_and_dawn": {
       drawSoftGlow(ctx, cx, groundY - 120, 190 + p * 140, pal, (0.28 + p * 0.42) * sceneAlpha);
       drawAnimatedHourglass(ctx, cx, groundY, 1.32, p, localT, pal, sceneAlpha);
+      break;
+    }
+
+    case "close_door_fitnah": {
+      const closeP = 1 - easeInOutCubic(clamp01(p / 0.65));
+      drawOpeningSanctuaryDoor(ctx, cx + 65, groundY, 270, 395, closeP, pal, sceneAlpha);
+      const bx = lerp(cx - 120, cx - 45, easeOutCubic(clamp01(p / 0.55)));
+      const rig = blendPoseRig(POSE_PUSH_OPEN_DOOR, POSE_SHIELD_BRACE, clamp01((p - 0.45) / 0.45));
+      drawHero(bx, 1.04, 1, rig);
+      break;
+    }
+
+    case "secret_sadaqah_night": {
+      const walkP = easeOutCubic(clamp01(p / 0.52));
+      const giveP = clamp01((p - 0.45) / 0.45);
+      const bx = lerp(240, cx - 40, walkP);
+      const rig = p < 0.5 ? buildWalkPoseRig(localT * 5.2, { carryRightArm: true }) : blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, giveP);
+      const sk = drawHero(bx, 1.05, 1, rig);
+      const gx = p < 0.5 ? sk.rHand.x + 14 : lerp(sk.rHand.x + 14, cx + 95, giveP);
+      const gy = p < 0.5 ? sk.rHand.y : lerp(sk.rHand.y, groundY - 26, giveP);
+      drawSoftGlow(ctx, gx, gy, 46 + giveP * 58, pal, (0.45 + giveP * 0.45) * sceneAlpha);
+      ctx.save();
+      ctx.fillStyle = pal.accent;
+      ctx.globalAlpha = 0.92 * sceneAlpha;
+      drawRoundedRect(ctx, gx - 20, gy - 18, 40, 34, 8);
+      ctx.fill();
+      ctx.restore();
+      break;
+    }
+
+    case "tadabbur_starry_sky": {
+      const calmP = easeInOutCubic(p);
+      const rig = blendPoseRig(POSE_STAND_IDLE, { ...POSE_DUA_RAISED, headTilt: -0.34, lShoulder: 0.45, rShoulder: 0.52 }, calmP);
+      const sk = drawHero(cx, 1.06, 1, rig);
+      drawSoftGlow(ctx, cx, 640, 140 + calmP * 110, pal, (0.35 + calmP * 0.42) * sceneAlpha);
+      drawVolumetricRay(ctx, cx, 580, sk.head.x, groundY, 48, 170, pal, 0.28 * calmP * sceneAlpha);
+      break;
+    }
+
+    case "steady_heart_storm": {
+      const steadyP = clamp01(p);
+      const rig = blendPoseRig(POSE_SHIELD_BRACE, POSE_HEART_HANDS, clamp01((p - 0.35) / 0.5));
+      const sk = drawHero(cx, 1.08, 1, rig);
+      drawSoftGlow(ctx, sk.chest.x, sk.chest.y, 44 + steadyP * 56, pal, (0.5 + steadyP * 0.42) * sceneAlpha);
+      drawFloorRipples(ctx, cx, groundY, 240 * steadyP, 3, localT, pal, 0.65 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_mushaf_light": {
+      const openP = easeOutCubic(clamp01(p / 0.42));
+      drawVolumetricRay(ctx, cx, 560, cx, groundY, 56, 210, pal, (0.28 + openP * 0.28) * sceneAlpha);
+      drawOpenTurningBook(ctx, cx, groundY - 10, 1.72, openP, localT * 0.6, pal, sceneAlpha);
+      drawFloorRipples(ctx, cx, groundY, 285 * openP, 4, localT, pal, 0.62 * openP * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_rain_revival": {
+      const revP = easeInOutCubic(p);
+      if (revP < 0.78) {
+        ctx.save();
+        ctx.strokeStyle = "#7DD3FC";
+        ctx.lineWidth = 2.2;
+        ctx.globalAlpha = (1 - revP * 0.7) * 0.62 * sceneAlpha;
+        for (let i = 0; i < 16; i++) {
+          const rx = 210 + ((i * 127) % 640);
+          const ry = 690 + ((localT * 390 + i * 89) % 390);
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 8, ry + 30);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      drawFloorRipples(ctx, cx, groundY, 260, 4, localT, pal, 0.68 * sceneAlpha, "#34D399");
+      if (revP > 0.18) {
+        drawGrowingOliveTree(ctx, cx, groundY, clamp01((revP - 0.18) / 0.78), localT, pal, sceneAlpha);
+      }
+      break;
+    }
+
+    case "symbolic_fortress_shield": {
+      const pr = easeOutBack(clamp01(p / 0.36));
+      const sy = groundY - 195;
+      drawFloorRipples(ctx, cx, groundY, 290, 4, localT, pal, 0.75 * sceneAlpha);
+      drawSoftGlow(ctx, cx, sy, 175 * pr, pal, 0.55 * sceneAlpha);
+      ctx.save();
+      ctx.translate(cx, sy);
+      ctx.scale(pr, pr);
+      for (let k = 0; k < 2; k++) {
+        ctx.save();
+        ctx.rotate(k * (Math.PI / 4) + localT * 0.25);
+        ctx.strokeStyle = k === 0 ? "#FFFDF5" : pal.accent;
+        ctx.lineWidth = 5.5;
+        ctx.fillStyle = "rgba(245, 199, 107, 0.14)";
+        drawRoundedRect(ctx, -82, -82, 164, 164, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
       break;
     }
   }

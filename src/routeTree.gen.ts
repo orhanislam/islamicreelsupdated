@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as VideosIndexRouteImport } from './routes/videos.index'
+import { Route as VideosSlugRouteImport } from './routes/videos.$slug'
 import { Route as InternalRenderRouteImport } from './routes/internal/render'
 import { Route as AppStudioRouteImport } from './routes/_app/studio'
 import { Route as AppShopRouteImport } from './routes/_app/shop'
@@ -28,6 +30,16 @@ const AppRouteRoute = AppRouteRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VideosIndexRoute = VideosIndexRouteImport.update({
+  id: '/videos/',
+  path: '/videos/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VideosSlugRoute = VideosSlugRouteImport.update({
+  id: '/videos/$slug',
+  path: '/videos/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InternalRenderRoute = InternalRenderRouteImport.update({
@@ -87,6 +99,8 @@ export interface FileRoutesByFullPath {
   '/shop': typeof AppShopRoute
   '/studio': typeof AppStudioRoute
   '/internal/render': typeof InternalRenderRoute
+  '/videos/$slug': typeof VideosSlugRoute
+  '/videos/': typeof VideosIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -99,6 +113,8 @@ export interface FileRoutesByTo {
   '/shop': typeof AppShopRoute
   '/studio': typeof AppStudioRoute
   '/internal/render': typeof InternalRenderRoute
+  '/videos/$slug': typeof VideosSlugRoute
+  '/videos': typeof VideosIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -113,6 +129,8 @@ export interface FileRoutesById {
   '/_app/shop': typeof AppShopRoute
   '/_app/studio': typeof AppStudioRoute
   '/internal/render': typeof InternalRenderRoute
+  '/videos/$slug': typeof VideosSlugRoute
+  '/videos/': typeof VideosIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,6 +145,8 @@ export interface FileRouteTypes {
     | '/shop'
     | '/studio'
     | '/internal/render'
+    | '/videos/$slug'
+    | '/videos/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -139,6 +159,8 @@ export interface FileRouteTypes {
     | '/shop'
     | '/studio'
     | '/internal/render'
+    | '/videos/$slug'
+    | '/videos'
   id:
     | '__root__'
     | '/'
@@ -152,12 +174,16 @@ export interface FileRouteTypes {
     | '/_app/shop'
     | '/_app/studio'
     | '/internal/render'
+    | '/videos/$slug'
+    | '/videos/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRouteRoute: typeof AppRouteRouteWithChildren
   InternalRenderRoute: typeof InternalRenderRoute
+  VideosSlugRoute: typeof VideosSlugRoute
+  VideosIndexRoute: typeof VideosIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -174,6 +200,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/videos/': {
+      id: '/videos/'
+      path: '/videos'
+      fullPath: '/videos/'
+      preLoaderRoute: typeof VideosIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/videos/$slug': {
+      id: '/videos/$slug'
+      path: '/videos/$slug'
+      fullPath: '/videos/$slug'
+      preLoaderRoute: typeof VideosSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/internal/render': {
@@ -272,6 +312,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRouteRoute: AppRouteRouteWithChildren,
   InternalRenderRoute: InternalRenderRoute,
+  VideosSlugRoute: VideosSlugRoute,
+  VideosIndexRoute: VideosIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

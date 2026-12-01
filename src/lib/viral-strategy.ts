@@ -1574,7 +1574,7 @@ export interface TikTokSearchTriggerPack {
   commentVelocityRepliesBg: [string, string, string];
 }
 
-function transliterateBgToSeoSlug(input: string): string {
+export function transliterateBgToSeoSlug(input: string): string {
   const map: Record<string, string> = {
     а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ж: "zh", з: "z",
     и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p",

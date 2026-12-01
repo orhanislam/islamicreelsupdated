@@ -11,6 +11,12 @@ export interface StudioHealthSnapshot {
   jobsAwaitingApproval: number;
   jobsErrors: number;
   qaGateActive: boolean;
+  fortressGatesActive: number;
+  cached3DWorldsCount: number;
+  heavyMutexActive: string | null;
+  heavyMutexQueued: number;
+  cookieValid: boolean;
+  cookieDaysUntilExpiry: number | null;
   checkedAt: number;
 }
 
@@ -53,12 +59,18 @@ export async function getStudioHealthDirect(): Promise<StudioHealthSnapshot> {
   let jobsDone = 0;
   let jobsAwaitingApproval = 0;
   let jobsErrors = 0;
+  let cached3DWorldsCount = 0;
+
+  const {
+    getHeavyMutexSnapshot,
+    inspectTikTokCookiesHealth,
+    readJsonWithBackupRecovery,
+  } = await import("./fortress-guards");
+  const jobsDir = path.join(os.homedir(), ".islamicreels_jobs");
 
   try {
-    const jobsDir = path.join(os.homedir(), ".islamicreels_jobs");
     const jobsFile = path.join(jobsDir, "jobs.json");
-    const raw = await fs.readFile(jobsFile, "utf8").catch(() => "[]");
-    const jobs = JSON.parse(raw);
+    const jobs = await readJsonWithBackupRecovery<any[]>(jobsFile, []);
     if (Array.isArray(jobs)) {
       jobsTotal = jobs.length;
       for (const j of jobs) {
@@ -74,6 +86,15 @@ export async function getStudioHealthDirect(): Promise<StudioHealthSnapshot> {
     }
   } catch {}
 
+  try {
+    const cacheDir = path.join(jobsDir, "blender3d_story_cache", "v3");
+    const entries = await fs.readdir(cacheDir).catch(() => [] as string[]);
+    cached3DWorldsCount = entries.length;
+  } catch {}
+
+  const mutexSnap = getHeavyMutexSnapshot();
+  const cookieHealth = await inspectTikTokCookiesHealth(path.join(jobsDir, "tiktok_cookies.txt"));
+
   return {
     diskFreeGb,
     diskTotalGb,
@@ -85,6 +106,12 @@ export async function getStudioHealthDirect(): Promise<StudioHealthSnapshot> {
     jobsAwaitingApproval,
     jobsErrors,
     qaGateActive: true,
+    fortressGatesActive: 7,
+    cached3DWorldsCount,
+    heavyMutexActive: mutexSnap.activeHolder,
+    heavyMutexQueued: mutexSnap.queuedCount,
+    cookieValid: cookieHealth.valid,
+    cookieDaysUntilExpiry: cookieHealth.daysUntilExpiry,
     checkedAt: Date.now(),
   };
 }

@@ -7,6 +7,7 @@ import { getStage3DProfile } from "./stage-3d-profiles";
 import {
   compileLiveShotCode,
   sanitizeLiveShotCode,
+  transpileSymbolicSafeCode,
   verifyCompiledLiveShotDetailed,
   type LiveShotRuntimeContext,
 } from "./motion-live-codegen";
@@ -648,6 +649,18 @@ CRISP 1080p VISUAL EXPLAINER GRAPHICS API (ALWAYS RENDERED RAZOR-SHARP AT 1080x1
       // Herk-style 2-3 step progressive Salafi checklist lighting up 1 ➔ 2 ➔ 3 with emerald/gold checkmarks (e.g. ['1. ИСКРЕНО ПОКАЯНИЕ', '2. ЧИСТ ТАУХИД', '3. ПОСТОЯНЕН ЗИКР'])!
   - api.drawSacredLightCard(headerBg, bodyBg, progress01, y?)
       // Regal Dark-Luxury glassmorphic wisdom card with top 24K gold bar & 8-point Rub el-Hizb Islamic star!
+  - api.drawHadithChainCard(narratorBg, sourceBg, progress01, y?)
+      // Golden Hadith Sanad Chain card (e.g. 'ПРЕДАВА СЕ В ДОСТОВЕРЕН ХАДИС', 'САХИХ АЛ-БУХАРИ')!
+  - api.drawThreePathsCard(titleBg, pathsArrayBg, progress01, y?)
+      // 3-pillar comparison highlighting the radiant middle straight path (e.g. 'ПЪТЯТ НА СРЕДНОСТТА', ['КРАЙНОСТ', 'ПРАВИЯТ ПЪТ', 'НЕХАЙСТВО'])!
+  - api.drawArabicTermSpotlight(termBg, meaningBg, progress01, y?)
+      // Core Islamic term spotlight card (e.g. 'ТАУАККУЛ', 'ПЪЛНО УПОВАНИЕ В АЛЛАХ')!
+  - api.drawTimelineStages(stagesArrayBg, activeIndex, progress01, y?)
+      // Horizontal connected milestone timeline (e.g. ['ДУНЙА', 'БАРЗАХ', 'АХИРА'], 1, p)!
+  - api.drawSunnahChecklist(itemsArrayBg, progress01, y?)
+      // Practical Sunnah action checklist with glowing emerald checkmarks!
+  - api.drawIlluminatedAyahFrame(arabicSnippet, refBg, progress01, y?)
+      // Illuminated Mamluk/Ottoman geometric Quranic/Dalil callout frame!
   - api.drawIslamicGeometricSeal(x, y, radius?, progress01?, t?, color?)
       // Pure architectural 8-pointed Rub el-Hizb (۞) Islamic geometric light seal rotating gracefully with golden Noor!
   - api.drawTextBadge(text, x, y, color?, alpha?)
@@ -841,22 +854,21 @@ ${LIVE_CODER_API_REFERENCE}
       return { ok: false, safeCode: undefined, reason: "Code called playRealAction instead of coding a bespoke animation" };
     }
     // Enforce visual explainer clarity: every shot MUST include at least one crisp 1080p visual explainer graphic!
-    const hasExplainerGraphic =
-      /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawFlowArrow|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawTextBadge|drawCustomExplainer)\s*\(/i.test(
-        rawCode,
-      );
+    const ALL_EXPLAINER_CALLS_RE =
+      /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawFlowArrow|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawHadithChainCard|drawThreePathsCard|drawArabicTermSpotlight|drawTimelineStages|drawSunnahChecklist|drawIlluminatedAyahFrame|drawTextBadge|drawCustomExplainer)\s*\(/i;
+    const hasExplainerGraphic = ALL_EXPLAINER_CALLS_RE.test(rawCode);
     if (!hasExplainerGraphic) {
       return {
         ok: false,
         safeCode: undefined,
         reason:
-          "Missing crisp 1080p visual explainer graphic (add drawExplainerStack / drawCauseEffectFlow / drawComparisonCards / drawVisualMeter / drawStepsLadder / drawSacredLightCard / drawConceptBubble / drawTransformationSplit so viewer understands the sentence even on mute!)",
+          "Missing crisp 1080p visual explainer graphic (add drawExplainerStack / drawCauseEffectFlow / drawComparisonCards / drawVisualMeter / drawStepsLadder / drawSacredLightCard / drawArabicTermSpotlight / drawSunnahChecklist / drawConceptBubble / drawTransformationSplit so viewer understands the sentence even on mute!)",
       };
     }
     // Dark-Luxury Anti-Clutter Gate: max 2 stacked UI widgets per scene (zero overcrowded dashboards!)
     const widgetMatches =
       rawCode.match(
-        /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawTextBadge)\s*\(/gi,
+        /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawHadithChainCard|drawThreePathsCard|drawArabicTermSpotlight|drawTimelineStages|drawSunnahChecklist|drawIlluminatedAyahFrame|drawTextBadge)\s*\(/gi,
       ) || [];
     if (widgetMatches.length > 2) {
       return {
@@ -868,13 +880,13 @@ ${LIVE_CODER_API_REFERENCE}
     // Prevent redundant VerdictStamp overlapping wide banner cards (which already render built-in ✓ / ✕ icons!)
     if (
       /\bdrawVerdictStamp\s*\(/i.test(rawCode) &&
-      /\b(?:drawCauseEffectFlow|drawComparisonCards|drawTransformationSplit|drawStepsLadder|drawSacredLightCard)\s*\(/i.test(rawCode)
+      /\b(?:drawCauseEffectFlow|drawComparisonCards|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawHadithChainCard|drawThreePathsCard|drawArabicTermSpotlight|drawTimelineStages|drawSunnahChecklist|drawIlluminatedAyahFrame)\s*\(/i.test(rawCode)
     ) {
       return {
         ok: false,
         safeCode: undefined,
         reason:
-          "Redundant drawVerdictStamp combined with drawCauseEffectFlow/drawComparisonCards/drawTransformationSplit (wide cards already include ✓/✕ icons; remove drawVerdictStamp to prevent overlap!)",
+          "Redundant drawVerdictStamp combined with wide luxury explainer card (wide cards already include ✓/✕ icons; remove drawVerdictStamp to prevent overlap!)",
       };
     }
     // Block forbidden occult / evil-eye (nazar) / amulet custom drawings (prevents Post-Render QA rejection!)
@@ -896,7 +908,8 @@ ${LIVE_CODER_API_REFERENCE}
       };
     }
     const disallowHuman = Boolean(fp.symbolicOnly || fp.useCharacter === false);
-    const safeCode = sanitizeLiveShotCode(rawCode, {
+    const candidateCode = disallowHuman ? transpileSymbolicSafeCode(rawCode) : rawCode;
+    const safeCode = sanitizeLiveShotCode(candidateCode, {
       symbolicOnly: disallowHuman,
       overlayOn3DBackground,
     });
@@ -920,6 +933,7 @@ ${LIVE_CODER_API_REFERENCE}
       overlayOn3DBackground,
       storyScene: fp.blenderStoryScene,
       characterStyle: "tanzil_vector",
+      symbolicOnly: disallowHuman,
     };
     const check = await verifyCompiledLiveShotDetailed(fn, palette, runtimeCtx);
     return {

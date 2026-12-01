@@ -21,7 +21,19 @@ export type Blender3DStorySceneId =
   | "story_breaking_chains_freedom"
   | "story_hourglass_asr_time"
   | "story_ark_waves_tawakkul"
-  | "story_wudu_courtyard_water";
+  | "story_wudu_courtyard_water"
+  | "story_medina_courtyard_arch"
+  | "story_andalusian_courtyard"
+  | "story_starlit_observatory"
+  | "story_mountain_fajr_summit"
+  | "story_cedar_scholar_library"
+  | "story_lantern_stone_corridor"
+  | "story_rain_mercy_courtyard"
+  | "story_mihrab_light_sanctuary"
+  | "story_sundial_stone_pavilion"
+  | "story_date_palm_stream"
+  | "story_fortress_shield_bastion"
+  | "story_desert_caravan_path";
 
 export const ALL_BLENDER_3D_STORY_SCENES: Blender3DStorySceneId[] = [
   "story_mosque_dawn",
@@ -36,6 +48,18 @@ export const ALL_BLENDER_3D_STORY_SCENES: Blender3DStorySceneId[] = [
   "story_hourglass_asr_time",
   "story_ark_waves_tawakkul",
   "story_wudu_courtyard_water",
+  "story_medina_courtyard_arch",
+  "story_andalusian_courtyard",
+  "story_starlit_observatory",
+  "story_mountain_fajr_summit",
+  "story_cedar_scholar_library",
+  "story_lantern_stone_corridor",
+  "story_rain_mercy_courtyard",
+  "story_mihrab_light_sanctuary",
+  "story_sundial_stone_pavilion",
+  "story_date_palm_stream",
+  "story_fortress_shield_bastion",
+  "story_desert_caravan_path",
 ];
 
 export interface MeshyStoryAssetPreset {
@@ -320,6 +344,42 @@ export function pickBlender3DStorySceneForText(
 
   const matchSceneInText = (txt: string): Blender3DStorySceneId | null => {
     if (!txt.trim()) return null;
+    if (/(дъжд|капк|облак.*милост|съживява.*земя|благословен.*вода)/i.test(txt)) {
+      return "story_rain_mercy_courtyard";
+    }
+    if (/(библиотек|перата|страниц|свитък|учени|мъдрост|книги|записан)/i.test(txt)) {
+      return "story_cedar_scholar_library";
+    }
+    if (/(михраб|кибла|имам|хушу|смирени.*намаз|поклонени)/i.test(txt)) {
+      return "story_mihrab_light_sanctuary";
+    }
+    if (/(щит|крепост|убежищ|закрил|пази\s+аллах|защитава)/i.test(txt)) {
+      return "story_fortress_shield_bastion";
+    }
+    if (/(прав.*път|сират|пътека|насока|крачи|върви|пътник)/i.test(txt)) {
+      return "story_desert_caravan_path";
+    }
+    if (/(звезд|вселен|сътворени|знамения|нощно.*небе|тадаббур|размисъл)/i.test(txt)) {
+      return "story_starlit_observatory";
+    }
+    if (/(връх|височин|изгрев|фаджр|утро|зора.*планин)/i.test(txt)) {
+      return "story_mountain_fajr_summit";
+    }
+    if (/(поток|ручей|палм|градин.*реки|оазис.*вода)/i.test(txt)) {
+      return "story_date_palm_stream";
+    }
+    if (/(коридор|фенер.*път|светлина.*мрак|нощен.*преход)/i.test(txt)) {
+      return "story_lantern_stone_corridor";
+    }
+    if (/(медина|колонад|аркад|праведни.*предци|саляф)/i.test(txt)) {
+      return "story_medina_courtyard_arch";
+    }
+    if (/(слънчев.*часовник|сянка|отминава.*ден|следобед)/i.test(txt)) {
+      return "story_sundial_stone_pavilion";
+    }
+    if (/(андалус|дворец.*мир|хармони|красота.*ислям)/i.test(txt)) {
+      return "story_andalusian_courtyard";
+    }
     if (/(пещер|скал|кахф|камък|затворен.*вход|тримата|планин)/i.test(txt)) {
       return "story_cave_boulder_opening";
     }

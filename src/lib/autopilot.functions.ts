@@ -239,10 +239,10 @@ export async function readAutopilotConfigDirect(): Promise<AutopilotConfig> {
   } catch {}
 
   try {
-    const fs = (await import("fs")).promises;
     const filePath = await getAutopilotConfigFilePath();
-    const txt = await fs.readFile(filePath, "utf-8");
-    return normalizeConfig(JSON.parse(txt));
+    const { readJsonWithBackupRecovery } = await import("./fortress-guards");
+    const rawCfg = await readJsonWithBackupRecovery<Partial<AutopilotConfig> | null>(filePath, null);
+    return normalizeConfig(rawCfg);
   } catch {
     return { ...DEFAULT_AUTOPILOT_CONFIG, historyLog: [] };
   }
@@ -257,22 +257,15 @@ export async function writeAutopilotConfigDirect(
   }
 
   return withConfigLock(async () => {
-    const fs = (await import("fs")).promises;
     const filePath = await getAutopilotConfigFilePath();
-    let current: AutopilotConfig = { ...DEFAULT_AUTOPILOT_CONFIG, historyLog: [] };
-    try {
-      const txt = await fs.readFile(filePath, "utf-8");
-      current = normalizeConfig(JSON.parse(txt));
-    } catch {
-      // File may not exist yet
-    }
+    const { readJsonWithBackupRecovery, writeJsonWithBackup } = await import("./fortress-guards");
+    const rawCur = await readJsonWithBackupRecovery<Partial<AutopilotConfig> | null>(filePath, null);
+    const current = normalizeConfig(rawCur);
     const merged = normalizeConfig({
       ...current,
       ...updates,
     });
-    const tmpPath = `${filePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2)}`;
-    await fs.writeFile(tmpPath, JSON.stringify(merged, null, 2), "utf-8");
-    await fs.rename(tmpPath, filePath);
+    await writeJsonWithBackup(filePath, merged);
     return merged;
   });
 }
@@ -1102,16 +1095,30 @@ export async function publishVideoViaUploadPostDirect(params: {
     let primaryError = "";
     let primaryStatus = 0;
     try {
-      console.log(
-        `[tiktok-direct] Uploading ${uploadVideoPath} directly via Python FastAPI /api/upload-tiktok (cover=${cover.coverPath ? "file" : cover.coverDataUrl ? "dataUrl" : "none"})...`,
+      const { acquireHeavyResourceSlot } = await import("./fortress-guards");
+      const releaseUploadSlot = await acquireHeavyResourceSlot(
+        "playwright_upload",
+        `tiktok-upload:${params.jobId || "manual"}`,
+        12 * 60 * 1000,
       );
-      const { status: directStatus, json: directJson } = await postToTikTokUploaderApi({
-        video_path: uploadVideoPath,
-        cover_path: cover.coverPath,
-        cover_data_url: cover.coverPath ? undefined : cover.coverDataUrl,
-        description: params.caption || formatViralSocialCaption(params.title || "Ислямска мъдрост"),
-        headless: true,
-      });
+      let directStatus = 0;
+      let directJson: any = null;
+      try {
+        console.log(
+          `[tiktok-direct] Uploading ${uploadVideoPath} directly via Python FastAPI /api/upload-tiktok (cover=${cover.coverPath ? "file" : cover.coverDataUrl ? "dataUrl" : "none"})...`,
+        );
+        const resUp = await postToTikTokUploaderApi({
+          video_path: uploadVideoPath,
+          cover_path: cover.coverPath,
+          cover_data_url: cover.coverPath ? undefined : cover.coverDataUrl,
+          description: params.caption || formatViralSocialCaption(params.title || "Ислямска мъдрост"),
+          headless: true,
+        });
+        directStatus = resUp.status;
+        directJson = resUp.json;
+      } finally {
+        releaseUploadSlot();
+      }
       primaryStatus = directStatus;
       if (directJson?.ok) {
         writeAutopilotConfigDirect({ lastAutopilotTikTokPublishAt: Date.now() }).catch(() => {});

@@ -1,6 +1,11 @@
 User-agent: *
 Allow: /
+Allow: /videos
+Allow: /api/download/
+Allow: /api/thumbnail/
+Allow: /api/video-sitemap.xml
 Disallow: /api/
 Disallow: /internal/
 
-Sitemap: /sitemap.xml
+Sitemap: http://93.189.88.228/sitemap.xml
+Sitemap: http://93.189.88.228/api/video-sitemap.xml

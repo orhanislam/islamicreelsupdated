@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import { promisify } from "util";
 import { detectScriptureFromText } from "./tafsir.functions";
+import { areHadithKeysEquivalent } from "./fortress-guards";
 
 const execFileAsync = promisify(execFile);
 
@@ -68,14 +69,18 @@ async function runVisualFrameAudit(params: {
   }
 
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "qa_frames_"));
-  // Always audit opening t=1.0s (catches Top Title / Series Badge collisions & Search-bar intrusion!),
-  // mid-early 25%, mid 55%, and closing duration-1.2s (Follow cue + subtitles)!
-  const timestamps = [
-    Math.min(1.0, Math.max(0.3, Number((params.durationSec * 0.05).toFixed(2)))),
-    Math.max(3.4, Number((params.durationSec * 0.25).toFixed(2))),
-    Math.max(4.5, Number((params.durationSec * 0.55).toFixed(2))),
-    Math.max(2.0, Number(Math.min(params.durationSec - 0.6, params.durationSec - 1.2).toFixed(2))),
+  // Post-Render QA 2.0: Extract 8 strategic frames across the entire video (0.45s hook, 14%, 28%, 42%, 56%, 70%, 84%, and closing duration-0.9s)
+  const rawStamps = [
+    Math.min(0.8, Math.max(0.3, Number((params.durationSec * 0.03).toFixed(2)))),
+    Math.max(1.8, Number((params.durationSec * 0.14).toFixed(2))),
+    Math.max(2.6, Number((params.durationSec * 0.28).toFixed(2))),
+    Math.max(3.4, Number((params.durationSec * 0.42).toFixed(2))),
+    Math.max(4.2, Number((params.durationSec * 0.56).toFixed(2))),
+    Math.max(5.0, Number((params.durationSec * 0.70).toFixed(2))),
+    Math.max(5.8, Number((params.durationSec * 0.84).toFixed(2))),
+    Math.max(2.0, Number(Math.min(params.durationSec - 0.5, params.durationSec - 0.9).toFixed(2))),
   ];
+  const timestamps = Array.from(new Set(rawStamps.filter((ts) => ts < Math.max(2.5, params.durationSec - 0.15))));
 
   const inlineParts: Array<{ inline_data: { mime_type: string; data: string } }> = [];
   try {
@@ -239,7 +244,10 @@ export async function runPostRenderQAGate(params: {
       detRef.collection &&
       detTitle.number &&
       detRef.number &&
-      (detTitle.collection !== detRef.collection || detTitle.number !== detRef.number)
+      !areHadithKeysEquivalent(
+        `${detTitle.collection}:${detTitle.number}`,
+        `${detRef.collection}:${detRef.number}`,
+      )
     ) {
       issues.push(
         `Разминаване на хадис: заглавието посочва ${detTitle.collection} #${detTitle.number}, а видеото чете ${detRef.collection} #${detRef.number}.`,

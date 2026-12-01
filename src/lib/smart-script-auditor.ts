@@ -802,6 +802,21 @@ export function auditAndRefineBulgarianGrammar(
     fixes.push("Коригирани богословски титли за Аллах и граматическо съгласуване на глаголите");
   }
 
+  // 1b. Heal direct-object / prepositional masculine full articles (-ият -> -ия, e.g. "разкрива сигурният път" -> "разкрива сигурния път")
+  if (!options?.isSacredQuote) {
+    const prepOrVerbArticleRe =
+      /(?<=^|[^\p{L}\p{N}])(в|във|с|със|по|на|за|към|пред|над|под|чрез|без|при|от|до|след|разкрива|пази|пазете|опазва|отваря|поема|следва|намира|избира|очертава|укрепва|изпълва|озарява|пречиства|успокоява)(\s+)([\p{L}]{3,}(?:и|е|о|а))(ят|ЯТ)(?=\s+[\p{L}])/giu;
+    const exaltedSet = new Set(["всевишният", "всемилостивият", "единственият", "създателят", "творецът", "господарят", "пратеникът", "пророкът"]);
+    const healedArt = s.replace(prepOrVerbArticleRe, (full, gov, sp, stem, end) => {
+      if (exaltedSet.has((stem + end).toLowerCase())) return full;
+      return `${gov}${sp}${stem}${end === "ЯТ" ? "Я" : "я"}`;
+    });
+    if (healedArt !== s) {
+      s = healedArt;
+      fixes.push("Коригиран кратък член (-ия) при пряко допълнение или след предлог");
+    }
+  }
+
   // 2. Polite official address ("Вие" form) and verbs — ONLY outside sacred scripture quotes!
   if (!options?.isSacredQuote) {
     const beforePolite = s;

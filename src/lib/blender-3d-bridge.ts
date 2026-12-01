@@ -7,6 +7,7 @@ import {
 import { getAvailableMeshyGlbMapDirect } from "./meshy-3d.functions";
 import { getPolyHavenPackForBlenderDirect } from "./polyhaven-cc0.functions";
 import type { BlenderEmbeddedActorCardSpec } from "./blender-3d-actor-exporter";
+import { acquireHeavyResourceSlot } from "./fortress-guards";
 
 export interface BlenderCropRect {
   x: number;
@@ -483,8 +484,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     //    4 Cycles keyframes @ 540x960 (EXACT 1/2 of 1080x1920), 6spp + OIDN RGB_ALBEDO_NORMAL +
     //    Hybrid VFX Shadow+Reflection Catcher (`visible_camera=False`) -> ghost-free 45fps optical-flow -> 1080p60!
     const embedActorIn3D = (process.env.BLENDER_EMBED_3D_ACTOR || "true").toLowerCase() !== "false";
-    const maxUniqueEmptyScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 4));
-    const maxEmbeddedActorScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_EMBEDDED_SCENES || 18));
+    const maxUniqueEmptyScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 16));
+    const maxEmbeddedActorScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_EMBEDDED_SCENES || 6));
     const resX = Number(process.env.BLENDER_STORY_WIDTH || 540);
     const resY = Number(process.env.BLENDER_STORY_HEIGHT || 960);
     const samples = Number(process.env.BLENDER_STORY_SAMPLES || 6);
@@ -537,18 +538,31 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     const storyCacheRoot = path.join(os.homedir(), ".islamicreels_jobs", "blender3d_story_cache", "v3");
     await fs.mkdir(storyCacheRoot, { recursive: true });
 
-    const cacheDirForScene = (storyScene: Blender3DStorySceneId) =>
-      path.join(storyCacheRoot, `${paletteId}_${storyScene}_${assetsHash}`);
+    const cacheDirForScene = (
+      storyScene: Blender3DStorySceneId,
+      live3DSpec?: Record<string, any> | null,
+    ) => {
+      const floorKey = String(live3DSpec?.floorStyle || "std").replace(/[^a-z0-9_]/gi, "").slice(0, 18) || "std";
+      const camKey = String(live3DSpec?.cameraStyle || "std").replace(/[^a-z0-9_]/gi, "").slice(0, 18) || "std";
+      return path.join(storyCacheRoot, `${paletteId}_${storyScene}_${floorKey}_${camKey}_${assetsHash}`);
+    };
 
-    const readCachedFrames = async (dir: string): Promise<string[]> => {
+    const readCachedSceneBundle = async (
+      dir: string,
+    ): Promise<{ frames: string[]; projectedFloor?: BlenderProjectedFloorSync }> => {
       try {
         const list = (await fs.readdir(dir))
           .filter((f) => /\.(jpe?g|png)$/i.test(f))
           .sort()
           .map((f) => path.join(dir, f));
-        return list.length >= 48 ? list : [];
+        if (list.length < 48) return { frames: [] };
+        let projectedFloor: BlenderProjectedFloorSync | undefined;
+        try {
+          projectedFloor = JSON.parse(await fs.readFile(path.join(dir, "projectedFloor.json"), "utf-8"));
+        } catch {}
+        return { frames: list, projectedFloor };
       } catch {
-        return [];
+        return { frames: [] };
       }
     };
 
@@ -590,8 +604,19 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     }
 
     let embeddedCount = 0;
+    const emptyVariantToIndex = new Map<string, number>();
     for (const beat of allBeatChoices) {
-      if (embedActorIn3D && exporterMod && embeddedCount < maxEmbeddedActorScenes) {
+      const liveSpec = beat.scene.liveFramePrompt?.live3DSpec || null;
+      const wantsCharacterHero =
+        beat.scene.liveFramePrompt?.symbolicOnly === false &&
+        beat.scene.liveFramePrompt?.useCharacter !== false;
+      const shouldEmbedRaytracedActor =
+        embedActorIn3D &&
+        exporterMod &&
+        embeddedCount < maxEmbeddedActorScenes &&
+        (wantsCharacterHero || allBeatChoices.length <= 4);
+
+      if (shouldEmbedRaytracedActor && exporterMod) {
         try {
           const actorCard = await exporterMod.exportSceneActorCardSequenceForBlender({
             scene: beat.scene,
@@ -606,7 +631,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
               index: beat.index,
               storyScene: beat.storyScene,
               actorCard,
-              live3DSpec: beat.scene.liveFramePrompt?.live3DSpec || null,
+              live3DSpec: liveSpec,
             });
             sceneToRenderedIndex.set(beat.index, beat.index);
             embeddedCount++;
@@ -620,27 +645,29 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         }
       }
 
-      // Fallback / overflow beats beyond maxEmbeddedActorScenes reuse a clean open-stage 3D world
-      const existingIdx = emptyWorldToIndex.get(beat.storyScene);
+      // Content-Addressed 1080p45 Cycles Motion Cache for architectural/symbolic 3D worlds
+      const variantCacheDir = cacheDirForScene(beat.storyScene, liveSpec);
+      const existingIdx = emptyVariantToIndex.get(variantCacheDir);
       if (existingIdx !== undefined) {
         sceneToRenderedIndex.set(beat.index, existingIdx);
       } else if (emptyWorldsList.length < maxUniqueEmptyScenes) {
         emptyWorldsList.push({ index: beat.index, storyScene: beat.storyScene });
+        emptyVariantToIndex.set(variantCacheDir, beat.index);
         emptyWorldToIndex.set(beat.storyScene, beat.index);
         sceneToRenderedIndex.set(beat.index, beat.index);
-        const hasLive3DSpec = Boolean(beat.scene.liveFramePrompt?.live3DSpec);
-        const cached = hasLive3DSpec ? [] : await readCachedFrames(cacheDirForScene(beat.storyScene));
-        if (cached.length >= 48) {
+        const cachedBundle = await readCachedSceneBundle(variantCacheDir);
+        if (cachedBundle.frames.length >= 48) {
           renderedByIdx.set(beat.index, {
             storyScene: beat.storyScene,
-            frameFiles: cached,
+            frameFiles: cachedBundle.frames,
             embedded3DActor: false,
+            projectedFloor: cachedBundle.projectedFloor,
           });
         } else {
           scenesToRender.push({
             index: beat.index,
             storyScene: beat.storyScene,
-            live3DSpec: beat.scene.liveFramePrompt?.live3DSpec || null,
+            live3DSpec: liveSpec,
           });
         }
       } else {
@@ -678,6 +705,11 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       );
 
       let blenderRunError: Error | null = null;
+      const releaseHeavy = await acquireHeavyResourceSlot(
+        "blender_cycles",
+        `blender-story-${scenesToRender.length}sc`,
+        timeoutMs + 60_000,
+      );
       try {
         await new Promise<void>((resolve, reject) => {
           const child = spawn(
@@ -748,6 +780,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         }
         blenderRunError = runErr instanceof Error ? runErr : new Error(String(runErr));
         console.warn(`[meshy-blender-3d] Blender run interrupted (${blenderRunError.message}) — checking atomic manifest to salvage completed 3D scenes...`);
+      } finally {
+        releaseHeavy();
       }
 
       let outMeta: any = null;
@@ -779,7 +813,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
 
         const isEmbeddedActor = Boolean(sc.embedded3DActor);
         const ext = rawEntries[0].toLowerCase().endsWith(".png") ? "png" : "jpg";
-        const permDir = cacheDirForScene(sc.storyScene);
+        const inSceneTask = scenesToRender.find((s) => Number(s.index) === Number(sc.index));
+        const permDir = cacheDirForScene(sc.storyScene, inSceneTask?.live3DSpec);
         const tmpSmoothDir = path.join(storyOutDir, `smooth_${sc.index}`);
         await fs.mkdir(tmpSmoothDir, { recursive: true });
 
@@ -819,6 +854,15 @@ export async function renderMeshyBlender3DStoryBundle(params: {
                 await fs.mkdir(permDir, { recursive: true });
                 for (const f of gen) {
                   await fs.copyFile(path.join(tmpSmoothDir, f), path.join(permDir, f));
+                }
+                if (sc.projectedFloor) {
+                  await fs
+                    .writeFile(
+                      path.join(permDir, "projectedFloor.json"),
+                      JSON.stringify(sc.projectedFloor),
+                      "utf-8",
+                    )
+                    .catch(() => {});
                 }
                 smoothFiles = gen.map((f) => path.join(permDir, f));
               } else {

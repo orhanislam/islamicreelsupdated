@@ -1770,6 +1770,126 @@ def build_and_render_story_scene(
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
+    # 12A. EXPANDED 12 SALAFI CINEMA 4.0 WORLDS (WORLDS 13..24)
+    # =========================================================================
+    elif story_id in ("story_medina_courtyard_arch", "story_andalusian_courtyard"):
+        add_marble_floor()
+        arch_xs = (-3.1, 0.0, 3.1) if story_id == "story_medina_courtyard_arch" else (-2.6, 2.6)
+        for ax in arch_xs:
+            build_pointed_arch_3d(scene, f"ColArch_{ax}", (ax, 8.8, 0.0), mat_stone, mat_gold, None, width=2.5, height=4.9)
+        for py in (3.0, 6.2, 9.4):
+            build_column_3d(scene, -4.2, py, mat_stone, mat_gold)
+            build_column_3d(scene, 4.2, py, mat_stone, mat_gold)
+        if story_id == "story_andalusian_courtyard":
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 8.2, 0.05))
+            ch = bpy.context.active_object
+            ch.scale = (1.35, 3.4, 0.06)
+            ch.data.materials.append(mat_water)
+        add_god_ray_cone(scene, "CourtyardRay", (-1.4, 9.8, 5.8), (-20, 10, 0), 0.85, 3.4, 10.5, mat_beam)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=16, y_center=5.8)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
+
+    elif story_id == "story_starlit_observatory":
+        add_marble_floor()
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=2.4, depth=0.26, location=(0.0, 8.0, 0.13))
+        bpy.context.active_object.data.materials.append(mat_stone)
+        bpy.ops.mesh.primitive_torus_add(major_segments=56, major_radius=1.45, minor_radius=0.05, location=(0.0, 8.0, 2.25), rotation=(math.radians(68), 0.0, 0.0))
+        ring1 = bpy.context.active_object
+        ring1.data.materials.append(mat_gold)
+        bpy.ops.mesh.primitive_torus_add(major_segments=56, major_radius=1.12, minor_radius=0.04, location=(0.0, 8.0, 2.25), rotation=(math.radians(35), math.radians(42), 0.0))
+        ring2 = bpy.context.active_object
+        ring2.data.materials.append(mat_gold)
+        ring2.rotation_euler.z = 0.0
+        ring2.keyframe_insert("rotation_euler", frame=1)
+        ring2.rotation_euler.z = math.radians(48.0)
+        ring2.keyframe_insert("rotation_euler", frame=frame_count)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=22, y_center=6.4)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
+
+    elif story_id in ("story_mountain_fajr_summit", "story_desert_caravan_path"):
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=36, y_subdivisions=36, size=44.0, location=(0.0, 8.0, 0.0))
+        terr = bpy.context.active_object
+        for v in terr.data.vertices:
+            edge_mask = max(0.0, min(1.0, (abs(v.co.x) - 2.5) / 2.6))
+            rear_mask = max(0.0, min(1.0, (v.co.y - 5.6) / 3.2))
+            amp = 2.4 if story_id == "story_mountain_fajr_summit" else 1.05
+            v.co.z = max(0.0, (math.sin(v.co.x * 0.32) * 0.9 + math.cos(v.co.y * 0.22) * 0.8 + 0.8) * amp * max(edge_mask, rear_mask))
+        bpy.ops.object.shade_smooth()
+        terr.data.materials.append(mat_stone if story_id == "story_mountain_fajr_summit" else mat_sand)
+        for st_i in range(6):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -1.2 + st_i * 1.55, 0.03))
+            sl = bpy.context.active_object
+            sl.scale = (1.85, 0.72, 0.04)
+            sl.data.materials.append(mat_stone)
+        if story_id == "story_desert_caravan_path":
+            build_pointed_arch_3d(scene, "HorizonPortal", (0.0, 10.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.2, height=4.6)
+        add_god_ray_cone(scene, "FajrHorizonBeam", (0.0, 11.5, 5.6), (-26, 0, 0), 1.1, 4.2, 11.5, mat_beam)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=16, y_center=5.8)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
+
+    elif story_id in ("story_cedar_scholar_library", "story_mihrab_light_sanctuary"):
+        add_marble_floor()
+        build_pointed_arch_3d(scene, "SanctuaryMihrab", (0.0, 8.4, 0.0), mat_stone, mat_gold, None, width=3.1, height=4.8)
+        for side_x in (-3.6, 3.6):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(side_x, 7.6, 2.2))
+            alc = bpy.context.active_object
+            alc.scale = (0.55, 2.4, 2.2)
+            alc.data.materials.append(mat_wood if story_id == "story_cedar_scholar_library" else mat_stone)
+        if story_id == "story_cedar_scholar_library":
+            import_meshy_glb(scene, meshy_assets.get("ornate_quran_rehal"), "LibraryRehal", 1.5, (-1.8, 7.2, 0.0))
+        add_god_ray_cone(scene, "MihrabShaft", (0.0, 8.8, 5.9), (-16, 0, 0), 0.75, 2.9, 9.8, mat_beam)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=18, y_center=5.6)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
+
+    elif story_id in ("story_lantern_stone_corridor", "story_rain_mercy_courtyard"):
+        add_marble_floor()
+        for py in (2.8, 5.6, 8.4, 11.0):
+            build_column_3d(scene, -3.5, py, mat_stone, mat_gold)
+            build_column_3d(scene, 3.5, py, mat_stone, mat_gold)
+        if story_id == "story_rain_mercy_courtyard":
+            for r_idx, rx in enumerate((-1.4, 1.5, 0.2)):
+                bpy.ops.mesh.primitive_torus_add(major_segments=40, major_radius=0.24, minor_radius=0.014, location=(rx, 6.2 + r_idx * 1.1, 0.03))
+                rp = bpy.context.active_object
+                rp.data.materials.append(mat_glow)
+                rp.scale = (0.4, 0.4, 1.0)
+                rp.keyframe_insert("scale", frame=1)
+                rp.scale = (2.6, 2.6, 1.0)
+                rp.keyframe_insert("scale", frame=frame_count)
+        else:
+            for ly in (4.8, 7.8):
+                add_point_light(scene, f"CorridorLamp_{ly}", (0.0, ly, 3.6), 260.0, radius=0.45, color=pal["glow"])
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=16, y_center=5.8)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
+
+    elif story_id in ("story_sundial_stone_pavilion", "story_fortress_shield_bastion", "story_date_palm_stream"):
+        add_marble_floor()
+        if story_id == "story_date_palm_stream":
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(1.8, 7.6, 0.04))
+            st = bpy.context.active_object
+            st.scale = (1.4, 4.2, 0.05)
+            st.data.materials.append(mat_water)
+            import_meshy_glb(scene, meshy_assets.get("oasis_palm_cluster"), "StreamPalm", 5.4, (-2.8, 8.4, 0.0))
+        elif story_id == "story_fortress_shield_bastion":
+            build_pointed_arch_3d(scene, "BastionArch", (0.0, 8.8, 0.0), mat_stone, mat_gold, None, width=3.9, height=5.2)
+            sh = import_meshy_glb(scene, meshy_assets.get("islamic_fortress_shield"), "BastionShield", 1.85, (0.0, 7.4, 1.2))
+            if not sh:
+                bpy.ops.mesh.primitive_cylinder_add(vertices=36, radius=0.95, depth=0.14, location=(0.0, 7.4, 1.85), rotation=(math.radians(90), 0, 0))
+                sh = bpy.context.active_object
+                sh.data.materials.append(mat_gold)
+        else:
+            bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=1.6, depth=0.32, location=(0.0, 7.5, 0.16))
+            bpy.context.active_object.data.materials.append(mat_stone)
+            bpy.ops.mesh.primitive_cone_add(vertices=16, radius1=0.18, radius2=0.02, depth=1.15, location=(0.0, 7.5, 0.88))
+            gn = bpy.context.active_object
+            gn.data.materials.append(mat_gold)
+            key_light.location = (-7.5, 3.5, 6.2)
+            key_light.keyframe_insert("location", frame=1)
+            key_light.location = (6.5, 3.5, 6.8)
+            key_light.keyframe_insert("location", frame=frame_count)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=15, y_center=5.8)
+        animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
+
+    # =========================================================================
     # 12. DEFAULT STORY: OPEN STARRY MIDNIGHT COLONNADE & SWAYING BRASS LANTERN
     #     (mat_glow=None -> OPEN starry dark sky inside the arch, zero white wall!)
     # =========================================================================

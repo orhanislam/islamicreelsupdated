@@ -1659,6 +1659,156 @@ async function main() {
     console.log(
       `✔ 24. Centered VisualMeter (left=${leftHalfPx}, right=${rightHalfPx}), Hadith Coherence QA Guard, Sahabah/Believer split & Google/TikTok SEO (${seoPack.seoMp4Filename}) verified!`,
     );
+
+    // 25. Nur Studio Broadcast Pro 4.0: Fortress 7-Gate, 24 Worlds, Symbolic Transpiler, 16 Luxury Cards, Foot IK & Video SEO
+    assert.strictEqual(
+      ALL_BLENDER_3D_STORY_SCENES.length,
+      24,
+      `Expected 24 Blender 3D Halal worlds, got ${ALL_BLENDER_3D_STORY_SCENES.length}`,
+    );
+    for (const newWorld of [
+      "story_medina_courtyard_arch",
+      "story_andalusian_courtyard",
+      "story_starlit_observatory",
+      "story_mountain_fajr_summit",
+      "story_cedar_scholar_library",
+      "story_desert_caravan_path",
+    ]) {
+      assert(pySrc.includes(newWorld), `Blender Python animator must implement 3D world ${newWorld}`);
+    }
+
+    const {
+      expandEquivalentHadithKeys: expandEq25,
+      areHadithKeysEquivalent: areEq25,
+      healBulgarianDirectObjectArticles: healArt25,
+      LayoutBoxSolver: BoxSolver25,
+      acquireHeavyResourceSlot: acquireSlot25,
+      writeJsonWithBackup: writeBak25,
+      readJsonWithBackupRecovery: readBak25,
+    } = await import("../fortress-guards");
+
+    const eqSet = expandEq25("nawawi40:8");
+    assert(eqSet.includes("bukhari:25") && eqSet.includes("muslim:22"), "nawawi40:8 must expand to bukhari:25 & muslim:22");
+    assert.strictEqual(areEq25("nawawi40:8", "bukhari:25"), true, "nawawi40:8 and bukhari:25 are the same Hadith");
+
+    const healedArt = healArt25("Това разкрива сигурният път за вярващият човек, казва Всевишният.");
+    assert(
+      healedArt.text.includes("сигурния път") &&
+        healedArt.text.includes("за вярващия") &&
+        healedArt.text.includes("Всевишният"),
+      `Direct-object article healer failed: ${healedArt.text}`,
+    );
+
+    const solver25 = new BoxSolver25();
+    const boxA = solver25.placeCard("cardA", 820, 960, 420, 84);
+    const boxB = solver25.placeCard("cardB", 540, 680, 560, 88);
+    const boxC = solver25.placeCard("cardC", 540, 680, 560, 88);
+    assert(boxA.x2 <= 908, `Right-rail solver must keep x2 <= 908, got ${boxA.x2}`);
+    assert(
+      boxB.y2 <= boxC.y1 || boxC.y2 <= boxB.y1,
+      `2D AABB solver must separate stacked cards cleanly: B=[${boxB.y1}..${boxB.y2}] vs C=[${boxC.y1}..${boxC.y2}]`,
+    );
+
+    // Single-Flight FIFO RAM Mutex verification
+    const order25: string[] = [];
+    const rel1 = await acquireSlot25("blender_cycles", "test-1", 5000);
+    order25.push("enter-1");
+    const p2 = acquireSlot25("playwright_upload", "test-2", 5000).then((rel2) => {
+      order25.push("enter-2");
+      rel2();
+    });
+    await new Promise((r) => setTimeout(r, 35));
+    assert.deepStrictEqual(order25, ["enter-1"], "Second heavy slot must wait while first slot holds mutex");
+    order25.push("exit-1");
+    rel1();
+    await p2;
+    assert.deepStrictEqual(order25, ["enter-1", "exit-1", "enter-2"], "Heavy mutex must grant FIFO after release");
+
+    // Atomic JSON + .bak shadow self-healing verification
+    const stateFile25 = path.join(tmpDir, "fortress_jobs_test.json");
+    await writeBak25(stateFile25, [{ id: "job_ok_1", status: "completed" }]);
+    fs.writeFileSync(stateFile25, "{{{TRUNCATED_CRASH_JSON", "utf-8");
+    const recovered25 = await readBak25<any[]>(stateFile25, []);
+    assert.strictEqual(recovered25.length, 1, "Shadow .bak recovery must restore valid array after primary corruption");
+    assert.strictEqual(recovered25[0].id, "job_ok_1");
+
+    // Symbolic-Safe Transpiler + 6 New Luxury Explainer Cards verification
+    const { transpileSymbolicSafeCode: transpileSym25, createLive2DCanvasApi: createApi25 } = await import(
+      "../motion-live-codegen"
+    );
+    const rawSymShot = `
+      const sk = api.blendPerson3D(api.lerp(420, 520, p), 0.32, "idle", "dua", p, { facing: 1 });
+      api.drawRisingDuaRays(sk.rHand.x, sk.rHand.y, p, t, pal.accent);
+      api.drawHadithChainCard("ПРЕДАВА ИБН АББАС", "40 ХАДИСА НА АН-НАУАУИ #19", p, 680);
+    `;
+    const transpiledSym = transpileSym25(rawSymShot);
+    assert(!/\b(?:blendPerson3D|drawPerson3D|drawPerson)\b/.test(transpiledSym), "Symbolic transpiler must remove all human calls");
+    const compiledSymFn = await compileLiveShotCode(transpiledSym, {
+      symbolicOnly: true,
+      overlayOn3DBackground: true,
+    });
+    assert(compiledSymFn, "Transpiled symbolic shot must compile cleanly in symbolicOnly=true mode");
+    const symVerify = await verifyCompiledLiveShotDetailed(compiledSymFn!, MOTION_PALETTES.midnight_sapphire, {
+      overlayOn3DBackground: true,
+      storyScene: "story_medina_courtyard_arch",
+      symbolicOnly: true,
+    });
+    assert(symVerify.ok, `Transpiled symbolic shot must pass 4-keyframe motion test: ${symVerify.reason}`);
+
+    // Render all 6 new Luxury Explainer Cards cleanly
+    const cLuxury = createCanvas(1080, 1920);
+    const ctxLuxury = cLuxury.getContext("2d");
+    const apiLux = createApi25(ctxLuxury, MOTION_PALETTES.midnight_sapphire, { renderLayer: "explainer_1080p" }, 0.85, 2.4);
+    apiLux.drawHadithChainCard("ДОСТОВЕРЕН САНАД", "САХИХ АЛ-БУХАРИ #6412", 0.9, 640);
+    apiLux.drawThreePathsCard("СРЕДНИЯТ ПЪТ", ["КРАЙНОСТ", "ПРАВИЯТ ПЪТ", "НЕХАЙСТВО"], 0.9, 760);
+    apiLux.drawArabicTermSpotlight("ТАУАККУЛ", "ПЪЛНО УПОВАНИЕ В ЕДИНСТВЕНИЯ ТВОРЕЦ", 0.9, 880);
+    apiLux.drawTimelineStages(["ДУНЙА", "БАРЗАХ", "АХИРА"], 1, 0.9, 990);
+    apiLux.drawSunnahChecklist(["СУТРЕШЕН ЗИКР", "ИСКРЕНА ДУА"], 0.9, 1095);
+    ctxLuxury.clearRect(0, 0, 1080, 1920);
+    apiLux.drawIlluminatedAyahFrame("إِنَّ مَعَ الْعُسْرِ يُسْرًا", "КОРАН 94:6", 0.9, 680);
+
+    // Foot-Ground IK Contact Pinning verification
+    const { computeSkeleton: compSk25 } = await import("../real-action-animator");
+    const sk25 = compSk25(520, 1136, 1.0, 1, POSE_STAND_IDLE);
+    const lowestFootY = Math.max(sk25.lFoot.y, sk25.rFoot.y);
+    assert(
+      Math.abs(lowestFootY - 1136) <= 0.5,
+      `Foot-Ground IK must pin stance foot to groundY=1136, got ${lowestFootY}`,
+    );
+
+    // VideoObject JSON-LD & Google Video Sitemap verification
+    const {
+      buildSchemaOrgVideoObjectJsonLd: buildLd25,
+      buildGoogleVideoSitemapXml: buildMap25,
+      formatDurationIso8601: fmtDur25,
+    } = await import("../public-videos-seo.functions");
+    const sampleSeoItem = {
+      jobId: "job_test_25",
+      slug: "koran-94-5-oblekchenie-test25",
+      title: "[Коран 94:5] С всяка трудност идва облекчение",
+      cleanTopicBg: "С всяка трудност идва облекчение",
+      citationBg: "Коран 94:5",
+      arabicText: "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا",
+      dalilTextBg: "Наистина, с всяка трудност има облекчение.",
+      explanationBg: "Всяко изпитание е последвано от двойно облекчение.",
+      actionStepBg: "Кажете Алхамдулиллях с упование.",
+      fullTranscriptBg: "Наистина, с всяка трудност има облекчение.",
+      durationSec: 46,
+      durationIso8601: fmtDur25(46),
+      uploadedAtIso: "2026-12-01T20:00:00.000Z",
+      videoStreamUrl: "http://93.189.88.228/api/download/job_test_25",
+      thumbnailUrl: "http://93.189.88.228/api/thumbnail/job_test_25",
+      canonicalUrl: "http://93.189.88.228/videos/koran-94-5-oblekchenie-test25",
+    };
+    const ldObj = buildLd25(sampleSeoItem);
+    assert.strictEqual(ldObj["@type"], "VideoObject");
+    assert.strictEqual(ldObj.duration, "PT46S");
+    const xmlMap = buildMap25([sampleSeoItem], "http://93.189.88.228");
+    assert(xmlMap.includes("<video:video>") && xmlMap.includes("/videos/koran-94-5-oblekchenie-test25"), "Video sitemap must include <video:video> entry");
+
+    console.log(
+      "✔ 25. Nur Studio 4.0 Fortress 7-Gate, 24 Worlds, Symbolic Transpiler, 16 Luxury Cards, Foot IK & Google Video SEO verified!",
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
