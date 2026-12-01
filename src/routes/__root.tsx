@@ -82,23 +82,62 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "robots", content: "index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1" },
+      { name: "googlebot", content: "index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1" },
+      {
+        name: "keywords",
+        content:
+          "ислям българия, коран на български, сахих хадиси, сунна на пророка, дуа за спокойствие, таухид, ислямски видеа, nur studio",
+      },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "theme-color", content: "#000000" },
       { name: "apple-mobile-web-app-title", content: "Nur Studio" },
-      { title: "Nur Studio | Създай ислямски видеа" },
-      { name: "description", content: "Професионално студио за създаване на ислямски видеа (Reels) и снимки с автоматичен превод и озвучаване." },
-      { property: "og:title", content: "Nur Studio | Създай ислямски видеа" },
-      { property: "og:description", content: "Професионално студио за създаване на ислямски видеа (Reels) и снимки с автоматичен превод и озвучаване." },
+      { title: "Nur Studio | Автентични Ислямски Видеа — Коран и Сахих Сунна на Български" },
+      {
+        name: "description",
+        content:
+          "Професионално Салафи студио за 1080p60 ислямски видеа (TikTok, Reels, Shorts) по Свещения Коран и достоверната Сунна с точен превод, богословски одит и дикторско озвучаване.",
+      },
+      { property: "og:locale", content: "bg_BG" },
+      { property: "og:site_name", content: "Nur Studio" },
+      { property: "og:title", content: "Nur Studio | Коран и Сахих Сунна на Български" },
+      {
+        property: "og:description",
+        content:
+          "Професионални 9:16 ислямски видеа и напомняния по Свещения Коран и Сахих Сунната на книжовен български език.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Nur Studio | Ислямски Видеа" },
-      { name: "twitter:description", content: "Създавай красиви ислямски видеа лесно и бързо." },
+      { name: "twitter:title", content: "Nur Studio | Ислямски Видеа — Коран и Сунна" },
+      { name: "twitter:description", content: "Автентични ислямски видеа по Корана и Сахих Сунната на български език." },
     ],
     links: [
       {
         rel: "stylesheet",
         href: appCss,
+      },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "WebSite",
+              name: "Nur Studio",
+              inLanguage: "bg-BG",
+              description:
+                "Професионално студио за автентични ислямски видеа по Свещения Коран и Сахих Сунната на български език.",
+            },
+            {
+              "@type": "Organization",
+              name: "Nur Studio",
+              sameAs: ["https://www.tiktok.com/@orhan.islam"],
+            },
+          ],
+        }),
       },
     ],
   }),

@@ -4,7 +4,7 @@ import { createTask, updateTask } from "./tasks-engine";
 import { getNextTawheedTopic } from "./tawheed-taxonomy";
 import { readAiMemory } from "./memory.functions";
 import { auditAndRefineProposal } from "./smart-script-auditor";
-import { generateTikTokSEOTitle, formatViralSocialCaption, generatePinnedFirstComment } from "./caption.functions";
+import { generateTikTokSEOTitle, formatViralSocialCaption, generatePinnedFirstComment, generateTikTokSearchTriggerPack } from "./caption.functions";
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
 import { getSalafiTimeAwareStrategy, getTodayProgramSchedule } from "./viral-strategy";
 
@@ -908,7 +908,10 @@ function scheduleTikTokAutoFirstComment(params: {
   postId?: string;
   jobId?: string;
   title?: string;
+  attempt?: number;
 }) {
+  const attempt = params.attempt ?? 1;
+  const delayMs = attempt === 1 ? 25_000 : attempt === 2 ? 55_000 : attempt === 3 ? 90_000 : 120_000;
   const timer = setTimeout(async () => {
     try {
       const cfg = await readAutopilotConfigDirect().catch(() => null);
@@ -964,7 +967,14 @@ function scheduleTikTokAutoFirstComment(params: {
         }
       }
       if (!targetPostId) {
-        console.log(`[auto-comment] Skipped auto first comment for ${params.jobId || "job"}: TikTok post_id not yet indexed.`);
+        if (attempt < 4) {
+          console.log(
+            `[auto-comment] TikTok post_id not yet indexed for ${params.jobId || "job"} (attempt ${attempt}/4) — retrying shortly...`,
+          );
+          scheduleTikTokAutoFirstComment({ ...params, attempt: attempt + 1 });
+        } else {
+          console.log(`[auto-comment] Skipped auto first comment for ${params.jobId || "job"}: TikTok post_id not indexed after 4 attempts.`);
+        }
         return;
       }
 
@@ -991,7 +1001,7 @@ function scheduleTikTokAutoFirstComment(params: {
     } catch (err: any) {
       console.warn("[auto-comment] Non-fatal auto-comment skip:", err?.message || err);
     }
-  }, 22_000);
+  }, delayMs);
   if (typeof (timer as any).unref === "function") {
     (timer as any).unref();
   }
@@ -1058,6 +1068,7 @@ export async function publishVideoViaUploadPostDirect(params: {
   // 3. Primary Direct Python Playwright Uploader (`wkaisertexas/tiktok-uploader` via FastAPI `/api/upload-tiktok`)
   //    + Automatic Official Upload-Post API Fallback (zero-CPU Cloudflare R2 + TikTok Direct Post API)
   if (params.jobId) activePublishingJobIds.add(params.jobId);
+  let seoStageDir: string | null = null;
   try {
     const cover = await resolveJobCoverForTikTokUpload({
       jobId: params.jobId,
@@ -1067,14 +1078,35 @@ export async function publishVideoViaUploadPostDirect(params: {
       explicitCoverPath: params.coverImagePath,
     });
 
+    // Stage zero-copy SEO-slugged MP4 filename (e.g. zashto-otgovorut-na-duata-vi-ne-zakusnyava-bukhari-6340.mp4)
+    // so TikTok Search & Google Video indexers capture exact Bulgarian topic keywords from file metadata!
+    const { seoMp4Filename } = generateTikTokSearchTriggerPack({
+      title: params.title || "Ислямска мъдрост",
+      explanation: params.caption,
+    });
+    let uploadVideoPath = params.mp4FilePath;
+    try {
+      const fs = (await import("fs")).promises;
+      const os = await import("os");
+      const path = await import("path");
+      seoStageDir = await fs.mkdtemp(path.join(os.tmpdir(), "nur_seo_mp4_"));
+      const seoCandidatePath = path.join(seoStageDir, seoMp4Filename);
+      await fs.link(params.mp4FilePath, seoCandidatePath).catch(async () => {
+        await fs.copyFile(params.mp4FilePath, seoCandidatePath);
+      });
+      uploadVideoPath = seoCandidatePath;
+    } catch {
+      uploadVideoPath = params.mp4FilePath;
+    }
+
     let primaryError = "";
     let primaryStatus = 0;
     try {
       console.log(
-        `[tiktok-direct] Uploading ${params.mp4FilePath} directly via Python FastAPI /api/upload-tiktok (cover=${cover.coverPath ? "file" : cover.coverDataUrl ? "dataUrl" : "none"})...`,
+        `[tiktok-direct] Uploading ${uploadVideoPath} directly via Python FastAPI /api/upload-tiktok (cover=${cover.coverPath ? "file" : cover.coverDataUrl ? "dataUrl" : "none"})...`,
       );
       const { status: directStatus, json: directJson } = await postToTikTokUploaderApi({
-        video_path: params.mp4FilePath,
+        video_path: uploadVideoPath,
         cover_path: cover.coverPath,
         cover_data_url: cover.coverPath ? undefined : cover.coverDataUrl,
         description: params.caption || formatViralSocialCaption(params.title || "Ислямска мъдрост"),
@@ -1140,7 +1172,7 @@ export async function publishVideoViaUploadPostDirect(params: {
           const stagedVideoUrl = await stageVideoViaUploadPostDirect({
             videoBuffer: fileBuf,
             apiKey: rawKey,
-            filename: `${params.jobId || "islamic_reel"}.mp4`,
+            filename: seoMp4Filename,
           });
 
           const captionText = (params.caption || formatViralSocialCaption(params.title || "Ислямска мъдрост")).slice(0, 2200);
@@ -1194,7 +1226,7 @@ export async function publishVideoViaUploadPostDirect(params: {
             form.append("video", stagedVideoUrl);
           } else {
             const videoBlob = new Blob([new Uint8Array(fileBuf)], { type: "video/mp4" });
-            form.append("video", videoBlob, `${params.jobId || "islamic_reel"}.mp4`);
+            form.append("video", videoBlob, seoMp4Filename);
           }
 
           const upRes = await fetch("https://api.upload-post.com/api/upload", {
@@ -1240,6 +1272,11 @@ export async function publishVideoViaUploadPostDirect(params: {
     };
   } finally {
     if (params.jobId) activePublishingJobIds.delete(params.jobId);
+    if (seoStageDir) {
+      import("fs")
+        .then((m) => m.promises.rm(seoStageDir!, { recursive: true, force: true }))
+        .catch(() => {});
+    }
   }
 }
 

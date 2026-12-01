@@ -1054,21 +1054,29 @@ export async function enrichProposalWithFullScripture(proposal: VideoProposal): 
   let collection = proposal.collection;
   let number = proposal.number ? Number(proposal.number) : undefined;
 
-  // Auto-detect scripture if missing
-  if ((!surah || !ayah) && (!collection || !number) && proposal.title) {
+  // Always trust explicit scripture citation in proposal.title first (WYSIWYG single-source-of-truth)
+  if (proposal.title) {
     const det = detectScriptureFromText(proposal.title);
     if (det.type === "quran" && det.surah && det.ayah) {
       surah = det.surah;
       ayah = det.ayah;
-      count = det.count || 1;
+      count = det.count || count || 1;
       proposal.surah = surah;
       proposal.ayah = ayah;
       proposal.count = count;
+      collection = undefined;
+      number = undefined;
+      proposal.collection = undefined;
+      proposal.number = undefined;
     } else if (det.type === "hadith" && det.collection && det.number) {
       collection = det.collection;
       number = det.number;
       proposal.collection = collection;
       proposal.number = number;
+      surah = undefined;
+      ayah = undefined;
+      proposal.surah = undefined;
+      proposal.ayah = undefined;
     }
   }
 
@@ -1078,7 +1086,10 @@ export async function enrichProposalWithFullScripture(proposal: VideoProposal): 
       const qRes = await preFetchQuranDalilFull(surah, ayah, count);
       if (qRes.bulgarian && !isInvalidSacredQuoteText(qRes.bulgarian)) {
         proposal.fullDalilText = qRes.bulgarian;
-        if (qRes.arabic) proposal.arabicScriptureText = qRes.arabic;
+        if (qRes.arabic) {
+          proposal.arabicScriptureText = qRes.arabic;
+          (proposal as any).arabicText = qRes.arabic;
+        }
       }
     }
     if (proposal.fullDalilText && proposal.scriptWorkflow) {
@@ -1092,7 +1103,10 @@ export async function enrichProposalWithFullScripture(proposal: VideoProposal): 
       const hRes = await preFetchHadithDalilFull(collection, number);
       if (hRes.bulgarian && !isInvalidSacredQuoteText(hRes.bulgarian)) {
         proposal.fullDalilText = hRes.bulgarian;
-        if (hRes.arabic) proposal.arabicScriptureText = hRes.arabic;
+        if (hRes.arabic) {
+          proposal.arabicScriptureText = hRes.arabic;
+          (proposal as any).arabicText = hRes.arabic;
+        }
       }
     }
     if (proposal.fullDalilText && proposal.scriptWorkflow) {
@@ -1384,18 +1398,55 @@ ${userTopic}${preGroundingPrompt ? `\n\n${preGroundingPrompt}` : ""}
     };
   }
 
-  // Ensure exact WYSIWYG Bulgarian Dalil text when pre-fetched or for Quran/Hadith proposals
+  // Ensure exact WYSIWYG Bulgarian Dalil text when pre-fetched or for Quran/Hadith proposals.
+  // CRITICAL: Always honor explicit [Citation] in parsed.proposal.title FIRST (e.g., when 30-day retry switched scripture!)
   if (parsed.proposal && parsed.proposal.scriptWorkflow) {
-    if (
+    const titleDet = detectScriptureFromText(parsed.proposal.title || "");
+    if (titleDet.type === "hadith" && titleDet.collection && titleDet.number) {
+      parsed.proposal.collection = titleDet.collection as any;
+      parsed.proposal.number = Number(titleDet.number);
+      parsed.proposal.surah = undefined;
+      parsed.proposal.ayah = undefined;
+    } else if (titleDet.type === "quran" && titleDet.surah && titleDet.ayah) {
+      parsed.proposal.surah = Number(titleDet.surah);
+      parsed.proposal.ayah = Number(titleDet.ayah);
+      parsed.proposal.count = Number(titleDet.count || parsed.proposal.count || 1);
+      parsed.proposal.collection = undefined;
+      parsed.proposal.number = undefined;
+    } else if (
+      !parsed.proposal.surah &&
+      !parsed.proposal.ayah &&
+      !parsed.proposal.collection &&
+      !parsed.proposal.number &&
       chosenCandidateInfo?.type === "hadith" &&
       chosenCandidateInfo.collection &&
       chosenCandidateInfo.number
     ) {
       parsed.proposal.collection = chosenCandidateInfo.collection as any;
       parsed.proposal.number = Number(chosenCandidateInfo.number);
-      if (preFetchedDalilBg && !isInvalidSacredQuoteText(preFetchedDalilBg)) {
-        parsed.proposal.fullDalilText = preFetchedDalilBg;
-        parsed.proposal.scriptWorkflow.dalilText = preFetchedDalilBg;
+    }
+
+    const matchesPreChosenHadith =
+      chosenCandidateInfo?.type === "hadith" &&
+      String(parsed.proposal.collection || "").toLowerCase().trim() ===
+        String(chosenCandidateInfo.collection || "").toLowerCase().trim() &&
+      Number(parsed.proposal.number) === Number(chosenCandidateInfo.number);
+
+    if (matchesPreChosenHadith && preFetchedDalilBg && !isInvalidSacredQuoteText(preFetchedDalilBg)) {
+      parsed.proposal.fullDalilText = preFetchedDalilBg;
+      parsed.proposal.scriptWorkflow.dalilText = preFetchedDalilBg;
+    } else if (parsed.proposal.collection && parsed.proposal.number) {
+      const freshHadith = await preFetchHadithDalilFull(
+        parsed.proposal.collection,
+        Number(parsed.proposal.number),
+      );
+      if (freshHadith.bulgarian && !isInvalidSacredQuoteText(freshHadith.bulgarian)) {
+        parsed.proposal.fullDalilText = freshHadith.bulgarian;
+        parsed.proposal.scriptWorkflow.dalilText = freshHadith.bulgarian;
+        if (freshHadith.arabic) {
+          parsed.proposal.arabicScriptureText = freshHadith.arabic;
+          (parsed.proposal as any).arabicText = freshHadith.arabic;
+        }
       }
     }
 
@@ -2429,13 +2480,22 @@ export async function confirmAndGenerateVideoDirect(input: {
       }
     }
 
-    // Auto-sync hadith number from title if title specifies a specific number (e.g. #27)
+    // Always trust explicit [Collection #Number] in proposal.title (WYSIWYG single-source-of-truth)
     if (!proposal.surah && !proposal.ayah) {
       const detected = detectScriptureFromText(proposal.title || "");
       if (detected.type === "hadith" && detected.number) {
-        if (!proposal.number || (proposal.number === 1 && detected.number !== 1)) {
-          proposal.number = detected.number;
-          if (detected.collection) proposal.collection = detected.collection;
+        const prevColl = String(proposal.collection || "").toLowerCase().trim();
+        const nextColl = String(detected.collection || proposal.collection || "").toLowerCase().trim();
+        const switchedHadith =
+          (proposal.number && Number(proposal.number) !== Number(detected.number)) ||
+          (prevColl && nextColl && prevColl !== nextColl);
+        proposal.number = detected.number;
+        if (detected.collection) proposal.collection = detected.collection;
+        if (switchedHadith) {
+          proposal.fullDalilText = undefined;
+          if (proposal.scriptWorkflow) {
+            proposal.scriptWorkflow.dalilText = undefined;
+          }
         }
       }
     }
@@ -2848,6 +2908,11 @@ export async function confirmAndGenerateVideoDirect(input: {
         topic,
         scriptureReference: reference,
         viralTitle: topic,
+        surah: proposal.surah ? Number(proposal.surah) : undefined,
+        ayah: proposal.ayah ? Number(proposal.ayah) : undefined,
+        count: proposal.count ? Number(proposal.count) : undefined,
+        collection: proposal.collection || undefined,
+        number: proposal.number ? Number(proposal.number) : undefined,
         style: subtitleStyle,
         tiktokTheme: proposal.tiktokTheme || "hormozi",
         subtitlePosition: subtitleStyle,

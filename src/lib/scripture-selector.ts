@@ -123,6 +123,16 @@ export async function selectGuaranteedUniqueScriptureDirect(options?: {
         if (coll && num) {
           excludedHadithKeys.add(`${coll}:${num}`);
         }
+        // Also parse title + scriptureReference so jobs without raw numeric fields are 100% locked for 30 days
+        for (const textSrc of [j.title, j.data?.scriptureReference, j.data?.reference]) {
+          if (typeof textSrc !== "string" || !textSrc.trim()) continue;
+          const detJob = detectScriptureFromText(textSrc);
+          if (detJob.type === "quran" && detJob.surah && detJob.ayah) {
+            excludedAyahKeys.add(`${detJob.surah}:${detJob.ayah}`);
+          } else if (detJob.type === "hadith" && detJob.collection && detJob.number) {
+            excludedHadithKeys.add(`${detJob.collection.toLowerCase().trim()}:${detJob.number}`);
+          }
+        }
       }
     }
   } catch {}

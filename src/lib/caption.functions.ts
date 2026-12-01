@@ -367,6 +367,8 @@ export function formatViralSocialCaption(
   const trimToChars = (txt: string, maxLen: number): string => {
     const clean = txt
       .replace(/^(?:обяснение|поука|sharh|explanation|действие|напътствие|дуа)\s*:\s*/i, "")
+      .replace(/[.!,;:]+\?/g, "?")
+      .replace(/\?+\./g, "?")
       .replace(/\s+/g, " ")
       .trim();
     if (clean.length <= maxLen) return clean;

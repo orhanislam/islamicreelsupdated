@@ -413,6 +413,35 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
           });
       }
       if (timings.length > 0) {
+        // Re-attach trailing sentence/clause punctuation (e.g. from "(зекят)." where Edge TTS stripped ").")
+        // so subtitle phrase boundaries NEVER merge two separate sentences onto one line!
+        const rawPunctSource = typeof bulgarianClean === "string" ? bulgarianClean : String(data.bulgarian || "");
+        const refPunctWords = rawPunctSource
+          .replace(/[()\[\]]/g, "")
+          .split(/\s+/)
+          .map((rw: string) => rw.trim().toUpperCase())
+          .filter((rw: string) => /[\p{L}\p{N}]/u.test(rw));
+        let refCursor = 0;
+        for (let ti = 0; ti < timings.length; ti++) {
+          const curWord = String(timings[ti].word || "").toUpperCase();
+          if (/[.,;:!?…]$/.test(curWord)) {
+            refCursor++;
+            continue;
+          }
+          const bareCur = curWord.replace(/[^\p{L}\p{N}]/gu, "");
+          for (let look = 0; look <= 3 && refCursor + look < refPunctWords.length; look++) {
+            const candRef = refPunctWords[refCursor + look];
+            const bareRef = candRef.replace(/[^\p{L}\p{N}]/gu, "");
+            if (bareCur && bareCur === bareRef) {
+              const trailingPunct = candRef.match(/([.,;:!?…]+)$/)?.[1];
+              if (trailingPunct) {
+                timings[ti] = { ...timings[ti], word: `${curWord}${trailingPunct}` };
+              }
+              refCursor = refCursor + look + 1;
+              break;
+            }
+          }
+        }
         words = timings.map((t: any) => String(t.word || "").toUpperCase());
       }
       if (timings.length === 0 || timings.length !== words.length) {
@@ -1031,6 +1060,35 @@ export function buildStructured3DTextTrack(
           });
       }
       if (timings.length > 0) {
+        // Re-attach trailing sentence/clause punctuation (e.g. from "(зекят)." where Edge TTS stripped ").")
+        // so subtitle phrase boundaries NEVER merge two separate sentences onto one line!
+        const rawPunctSource = typeof bulgarianClean === "string" ? bulgarianClean : String(data.bulgarian || "");
+        const refPunctWords = rawPunctSource
+          .replace(/[()\[\]]/g, "")
+          .split(/\s+/)
+          .map((rw: string) => rw.trim().toUpperCase())
+          .filter((rw: string) => /[\p{L}\p{N}]/u.test(rw));
+        let refCursor = 0;
+        for (let ti = 0; ti < timings.length; ti++) {
+          const curWord = String(timings[ti].word || "").toUpperCase();
+          if (/[.,;:!?…]$/.test(curWord)) {
+            refCursor++;
+            continue;
+          }
+          const bareCur = curWord.replace(/[^\p{L}\p{N}]/gu, "");
+          for (let look = 0; look <= 3 && refCursor + look < refPunctWords.length; look++) {
+            const candRef = refPunctWords[refCursor + look];
+            const bareRef = candRef.replace(/[^\p{L}\p{N}]/gu, "");
+            if (bareCur && bareCur === bareRef) {
+              const trailingPunct = candRef.match(/([.,;:!?…]+)$/)?.[1];
+              if (trailingPunct) {
+                timings[ti] = { ...timings[ti], word: `${curWord}${trailingPunct}` };
+              }
+              refCursor = refCursor + look + 1;
+              break;
+            }
+          }
+        }
         words = timings.map((t: any) => String(t.word || "").toUpperCase());
       }
       if (timings.length === 0 || timings.length !== words.length) {
@@ -1124,9 +1182,9 @@ export function buildStructured3DTextTrack(
       if (!isSingleWordMode && (testLines.length > 2 || exceedsBalancedWidth) && cur.length > 0) {
         flush();
       }
-      if (!isSingleWordMode && cur.length >= MIN_CLAUSE_WORDS && timings[i] && timings[i - 1]) {
+      if (!isSingleWordMode && cur.length >= 1 && timings[i] && timings[i - 1]) {
         const gap = timings[i].start - timings[i - 1].end;
-        if (gap >= 0.5) flush();
+        if (gap >= 0.34 || (cur.length >= MIN_CLAUSE_WORDS && gap >= 0.24)) flush();
       }
 
       cur.push(w);
@@ -1137,7 +1195,7 @@ export function buildStructured3DTextTrack(
       if (
         isSingleWordMode ||
         isLastTitleWord ||
-        (endsSentence && cur.length >= 2) ||
+        endsSentence ||
         endsClause ||
         cur.length >= MAX_WORDS
       ) {
@@ -3295,6 +3353,11 @@ export async function generateAndStorePostRenderSocialKit(params: {
             videoPath: params.mp4FilePath,
             expectedDurationSec: expectedDur > 0 ? expectedDur : undefined,
             renderTelemetry: params.jobData?._renderQualityTelemetry,
+            semanticContext: {
+              title: rawTitle,
+              scriptureReference: String(params.jobData?.scriptureReference || ""),
+              spokenText: String(params.jobData?.bulgarian || ""),
+            },
           });
           console.log(`[post-render-qa] Job ${params.jobId}: passed=${qaReport.passed}, score=${qaReport.score}, res=${qaReport.resolution}, bitrate=${qaReport.videoBitrateKbps ?? "?"}kbps, 3dScenes=${qaReport.animated3DSceneCount ?? "n/a"}, vol=${qaReport.meanVolumeDb}dB`);
         } catch (qaErr) {

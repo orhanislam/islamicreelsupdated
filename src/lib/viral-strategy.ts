@@ -532,6 +532,21 @@ export function generatePinnedFirstComment(params: {
       "📌 Петъчна Сунна: Сура Ал-Кахф, обилен салават за Пророка ﷺ и дуа в последния час преди залез (Сахих ал-Бухари #935).";
     reflectionPrompt =
       "💬 Оставете салават за Пророка ﷺ в коментар, за да напомните на още един човек днес 🕌";
+  } else if (/дуа|молб|отклик|закъсн/i.test(corpus)) {
+    dhikrPearl =
+      "📌 Тайната на приетата дуа (Сахих Муслим #2735): На всяка искрена дуа на вярващия Аллах Всевишният откликва — или веднага, или я пази като награда за Ахирета, или отклонява чрез нея беда!";
+    reflectionPrompt =
+      "💬 Не се отказвайте от Вашата дуа — напишете „Амин“ и запазете това напомняне за труден час 🤍";
+  } else if (/намаз|салят|зекят|стълб|шахад|суджуд/i.test(corpus)) {
+    dhikrPearl =
+      "📌 Стълб на вярата (Сахих Муслим #482): Вярващият е най-близо до своя Господ, когато е в земния поклон (суджуд) — умножете искрената дуа в него!";
+    reflectionPrompt =
+      "💬 Пазете своите 5 намаза навреме и споделете това видео със семейството си за Садака Джария 🕌";
+  } else if (/садака|знани|ахирет|съдния\s*ден/i.test(corpus)) {
+    dhikrPearl =
+      "📌 Садака Джария (Сахих Муслим #1631): Всяко полезно ислямско знание, което споделите и насочи сърце към доброто, продължава да Ви носи награда и след този свят.";
+    reflectionPrompt =
+      "💬 Запазете и изпратете това напомняне на близък с чисто намерение заради Аллах Всевишният 📜";
   } else if (/покой|тревог|сакина|нощ|изпитани|сабр|търпени/i.test(corpus)) {
     dhikrPearl =
       "📌 Коран 39:10: Аллах Всевишният възвисява наградата на търпеливите без сметка.";
@@ -1559,8 +1574,28 @@ export interface TikTokSearchTriggerPack {
   commentVelocityRepliesBg: [string, string, string];
 }
 
+function transliterateBgToSeoSlug(input: string): string {
+  const map: Record<string, string> = {
+    а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ж: "zh", з: "z",
+    и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p",
+    р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch",
+    ш: "sh", щ: "sht", ъ: "u", ь: "y", ю: "yu", я: "ya", ы: "i", э: "e",
+  };
+  let out = "";
+  for (const ch of String(input || "").toLowerCase()) {
+    if (map[ch]) out += map[ch];
+    else if (/[a-z0-9]/.test(ch)) out += ch;
+    else out += "-";
+  }
+  return out
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 68)
+    .replace(/-$/g, "");
+}
+
 /**
- * Generates TikTok Search 2026 triggers (Blue Search Bar Link target + SEO MP4 filename + 3 high-velocity comment replies).
+ * Generates TikTok Search 2026 & Google Video SEO triggers (Blue Search Bar Link target + exact topic SEO MP4 filename + 3 high-velocity comment replies).
  */
 export function generateTikTokSearchTriggerPack(params: {
   title: string;
@@ -1569,30 +1604,36 @@ export function generateTikTokSearchTriggerPack(params: {
   const corpus = `${params.title || ""} ${params.explanation || ""}`.toLowerCase();
 
   let blueSearchPhraseBg = "покой на сърцето в исляма";
-  let slug = "pokoi-na-surceto-koran-i-sunna";
+  let fallbackSlug = "pokoi-na-surceto-koran-i-sunna";
 
   if (/урок|завист|амулет|конци|суевер|рукя/i.test(corpus)) {
     blueSearchPhraseBg = "защита от уроки и завист по сунната";
-    slug = "zashtita-ot-uroki-i-zavist-po-sunnata";
-  } else if (/дуа|забав|сабр|изпитани/i.test(corpus)) {
+    fallbackSlug = "zashtita-ot-uroki-i-zavist-po-sunnata";
+  } else if (/дуа|забав|закъсн|сабр|изпитани/i.test(corpus)) {
     blueSearchPhraseBg = "защо се забавя дуата в исляма";
-    slug = "zashto-se-zabavq-duata-v-islqma";
+    fallbackSlug = "zashto-se-zabavya-duata-v-islyama";
   } else if (/курси|след\s+намаз/i.test(corpus)) {
     blueSearchPhraseBg = "аят ал курси след всеки намаз";
-    slug = "ayat-al-kursi-sled-vseki-namaz";
+    fallbackSlug = "ayat-al-kursi-sled-vseki-namaz";
   } else if (/ризк|препитани|дълг|изход/i.test(corpus)) {
     blueSearchPhraseBg = "дуа за ризк и берекет в исляма";
-    slug = "dua-za-rizk-i-bereket-v-islqma";
+    fallbackSlug = "dua-za-rizk-i-bereket-v-islyama";
   } else if (/петък|джум|кахф|салават/i.test(corpus)) {
     blueSearchPhraseBg = "петъчна сунна сура ал кахф и дуа";
-    slug = "petuchna-sunna-sura-al-kahf-i-dua";
+    fallbackSlug = "petuchna-sunna-sura-al-kahf-i-dua";
   } else if (/нощ|събуд|тахаджуд/i.test(corpus)) {
     blueSearchPhraseBg = "последната третина на нощта дуа";
-    slug = "poslednata-tretina-na-noshtta-dua";
+    fallbackSlug = "poslednata-tretina-na-noshtta-dua";
   } else if (/прошк|тауб|истигфар/i.test(corpus)) {
     blueSearchPhraseBg = "покаяние тауба и истигфар в исляма";
-    slug = "pokaqnie-tauba-i-istigfar-v-islqma";
+    fallbackSlug = "pokayanie-tauba-i-istigfar-v-islyama";
+  } else if (/намаз|салят|зекят|шахад|стълб/i.test(corpus)) {
+    blueSearchPhraseBg = "стълбовете на исляма намаз и зекят";
+    fallbackSlug = "stulbovete-na-islyama-namaz-i-zekyat";
   }
+
+  const dynamicSlug = transliterateBgToSeoSlug(params.title || "");
+  const slug = dynamicSlug.length >= 12 ? dynamicSlug : fallbackSlug;
 
   return {
     blueSearchPhraseBg,

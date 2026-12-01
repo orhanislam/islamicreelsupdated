@@ -1566,6 +1566,99 @@ async function main() {
     console.log(
       `✔ 23. 4-Pass Unclipped 1080p60 VFX Split (atmoBg=${atmoBgSkyPx}px, actorShoes=0), Translucent Horizon Aurora (chestLuma=${chestLuma.toFixed(0)}), Herk Cards & Salafi Drapery verified!`,
     );
+
+    // 24. Audit Regression Gate: Centered Visual Meter (zero "МУХАМ" cut-off), Hadith Coherence QA, Sahabah/Believer split & SEO pack!
+    const meterCode = `
+      api.drawVisualMeter(270, 620, 500, 0.82, "ШАХАДА: ПЪЛНА ВЯРА", { displayValue: "ПРАТЕНИК МУХАММАД" });
+    `;
+    const meterFn = await compileLiveShotCode(meterCode, { symbolicOnly: true, overlayOn3DBackground: true });
+    assert(meterFn, "VisualMeter regression code must compile");
+    const cMeter = createCanvas(1080, 1920);
+    const ctxMeter = cMeter.getContext("2d");
+    meterFn!(ctxMeter, 0.82, 1.5, 0.5, pal, { overlayOn3DBackground: true, renderLayer: "explainer_1080p" });
+    const dMeter = cMeter.data();
+    let leftHalfPx = 0;
+    let rightHalfPx = 0;
+    for (let y = 580; y <= 660; y += 2) {
+      for (let x = 180; x < 540; x += 4) {
+        if (dMeter[(y * 1080 + x) * 4 + 3] > 180) leftHalfPx++;
+      }
+      for (let x = 540; x <= 900; x += 4) {
+        if (dMeter[(y * 1080 + x) * 4 + 3] > 180) rightHalfPx++;
+      }
+    }
+    assert(
+      leftHalfPx > 200 && rightHalfPx > 200 && Math.abs(leftHalfPx - rightHalfPx) < Math.max(leftHalfPx, rightHalfPx) * 0.25,
+      `drawVisualMeter must auto-center symmetrically around x=540 even when passed x=270 (left=${leftHalfPx}, right=${rightHalfPx})`,
+    );
+
+    const { requiresSymbolicOnlyAction: reqSym24 } = await import("../real-action-animator");
+    assert.strictEqual(
+      reqSym24("Пратеникът на Аллах ﷺ ни учи:"),
+      true,
+      "Prophet mention must strictly enforce symbolicOnly=true",
+    );
+    assert.strictEqual(
+      reqSym24("Предава се от Ибн Умар (радияллаху анхума)"),
+      true,
+      "Noble Sahabah mention must strictly enforce symbolicOnly=true",
+    );
+    assert.strictEqual(
+      reqSym24("Пазете стриктно своите молитви и запазете това напомняне като садака джария.", "[Сахих ал-Бухари #6340] Защо отговорът на дуата Ви не закъснява"),
+      false,
+      "Polite viewer action ('Пазете... своите молитви') must allow anonymous modest 2D believer action",
+    );
+
+    const {
+      formatViralSocialCaption: fmtCaption24,
+      generatePinnedFirstComment: genPinned24,
+      generateTikTokSearchTriggerPack: genSeoPack24,
+    } = await import("../caption.functions");
+    const capCheck = fmtCaption24(
+      "[Сахих Муслим #2735] 3 скрити отговора на Вашата дуа",
+      "",
+      {
+        title: "[Сахих Муслим #2735] 3 скрити отговора на Вашата дуа",
+        hookQuestion: "Спрете да мислите, че Вашата дуа остава нечута.?",
+      },
+    );
+    assert(!capCheck.includes(".?"), `Caption must NEVER contain double punctuation '.?': ${capCheck}`);
+
+    const pinnedDua = genPinned24({
+      title: "[Сахих ал-Бухари #6340] Защо отговорът на дуата Ви не закъснява",
+    });
+    assert(/дуа/i.test(pinnedDua) && !pinnedDua.includes("#6406"), `Pinned comment for dua video must match dua topic: ${pinnedDua}`);
+
+    const seoPack = genSeoPack24({
+      title: "[Сахих ал-Бухари #6340] Защо отговорът на дуата Ви не закъснява",
+    });
+    assert(
+      seoPack.seoMp4Filename.endsWith(".mp4") &&
+        seoPack.seoMp4Filename.includes("6340") &&
+        seoPack.seoMp4Filename.includes("duata"),
+      `SEO MP4 filename must contain transliterated topic + hadith number: ${seoPack.seoMp4Filename}`,
+    );
+
+    const { runPostRenderQAGate: runQaGate24 } = await import("../post-render-qa");
+    const dummyMp4 = path.join(tmpDir, "dummy_qa.mp4");
+    fs.writeFileSync(dummyMp4, Buffer.alloc(90_000, 1));
+    const mismatchQa = await runQaGate24({
+      videoPath: dummyMp4,
+      skipVision: true,
+      semanticContext: {
+        title: "[Сахих ал-Бухари #6340] Защо отговорът на дуата Ви не закъснява",
+        scriptureReference: "40 Хадиса на ан-Навауи • Хадис № 8",
+      },
+    });
+    assert.strictEqual(mismatchQa.passed, false, "Post-Render QA must block mismatched title vs scriptureReference");
+    assert(
+      mismatchQa.issues.some((iss) => iss.includes("Разминаване на хадис")),
+      `Expected 'Разминаване на хадис' issue, got: ${mismatchQa.issues.join("; ")}`,
+    );
+
+    console.log(
+      `✔ 24. Centered VisualMeter (left=${leftHalfPx}, right=${rightHalfPx}), Hadith Coherence QA Guard, Sahabah/Believer split & Google/TikTok SEO (${seoPack.seoMp4Filename}) verified!`,
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

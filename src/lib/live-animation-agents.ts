@@ -572,7 +572,37 @@ export async function runLiveFrameDirectorAgent(params: {
     }),
   );
 
-  return batchResults.flat().sort((a, b) => a.sceneIndex - b.sceneIndex);
+  const sortedShots = batchResults.flat().sort((a, b) => a.sceneIndex - b.sceneIndex);
+
+  // Retention & Salafi Storytelling Balance:
+  // While keeping 100% strict symbolicOnly=true (ZERO humans) on any Prophet/Angel/Sahabah scene,
+  // ensure at least ~40% of safe ordinary-believer scenes feature our modest faceless 2D male believer
+  // enacting concrete worship/good deeds (salah, dua, sadaqah, walking toward light) instead of 0% humans!
+  const safeBelieverShots = sortedShots.filter((sh) => !sh.symbolicOnly);
+  const currentCharCount = safeBelieverShots.filter((sh) => sh.useCharacter).length;
+  const minTargetChars = Math.min(safeBelieverShots.length, Math.max(1, Math.round(safeBelieverShots.length * 0.4)));
+  if (safeBelieverShots.length >= 2 && currentCharCount < minTargetChars) {
+    const actionPriorityRe = /(молитв|намаз|суджуд|дуа|ръце|садака|милостин|път|крач|стъп|сърц|покой|тежест|книга|коран)/i;
+    const candidates = safeBelieverShots
+      .filter((sh) => !sh.useCharacter)
+      .sort((a, b) => {
+        const scA = sentences.find((s) => s.index === a.sceneIndex)?.spokenText || "";
+        const scB = sentences.find((s) => s.index === b.sceneIndex)?.spokenText || "";
+        return Number(actionPriorityRe.test(scB)) - Number(actionPriorityRe.test(scA));
+      });
+    let added = 0;
+    for (const cand of candidates) {
+      if (currentCharCount + added >= minTargetChars) break;
+      // Avoid 3 consecutive character shots so visual pacing stays dynamic
+      const prev = sortedShots.find((s) => s.sceneIndex === cand.sceneIndex - 1);
+      const prev2 = sortedShots.find((s) => s.sceneIndex === cand.sceneIndex - 2);
+      if (prev?.useCharacter && prev2?.useCharacter) continue;
+      cand.useCharacter = true;
+      added++;
+    }
+  }
+
+  return sortedShots;
 }
 
 const LIVE_CODER_API_REFERENCE = `AVAILABLE FUNCTION SIGNATURE:

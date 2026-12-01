@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import os from "os";
 import path from "path";
 import { promisify } from "util";
+import { detectScriptureFromText } from "./tafsir.functions";
 
 const execFileAsync = promisify(execFile);
 
@@ -12,6 +13,12 @@ export interface RenderQualityTelemetry {
   animated3DSceneCount?: number;
   singlePassMaster?: boolean;
   expectedFps?: number;
+}
+
+export interface PostRenderSemanticContext {
+  title?: string;
+  scriptureReference?: string;
+  spokenText?: string;
 }
 
 export interface PostRenderQAReport {
@@ -49,6 +56,7 @@ async function runVisualFrameAudit(params: {
   videoPath: string;
   durationSec: number;
   ffmpegPath: string;
+  semanticContext?: PostRenderSemanticContext;
 }): Promise<{ passed: boolean; issues: string[]; summary: string }> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -114,15 +122,20 @@ async function runVisualFrameAudit(params: {
       };
     }
 
+    const semanticHint = params.semanticContext?.title || params.semanticContext?.spokenText
+      ? `\nОЧАКВАНО СЪДЪРЖАНИЕ НА ВИДЕОТО:\n- Заглавие/Тема: ${params.semanticContext?.title || "(няма)"}\n- Източник (Далил): ${params.semanticContext?.scriptureReference || "(няма)"}\n- Изговорен текст (откъс): ${String(params.semanticContext?.spokenText || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 320)}\n`
+      : "";
+
     const prompt = `Ти си старши QA видео инспектор за вертикални 9:16 TikTok / Reels ислямски видеа на български.
 Пред теб са ${inlineParts.length} реални кадъра от вече рендирано финално MP4 видео (в началото, средата и края).
-
-ПРОВЕРИ СТРИКТНО САМО ЗА РЕАЛНИ ВИЗУАЛНИ ДЕФЕКТИ:
+${semanticHint}
+ПРОВЕРИ СТРИКТНО САМО ЗА РЕАЛНИ ВИЗУАЛНИ И СМИСЛОВИ ДЕФЕКТИ:
 1. Дали някой кадър е напълно черен, празен или визуално счупен?
-2. Дали горното заглавие, баджът/етикетът (напр. „КОРАН НА БЪЛГАРСКИ“, „СЪКРОВИЩА ОТ СУННАТА“), подзаглавието, централната графика или долните субтитри се застъпват/припокриват нечетливо? Ако бадж покрива друг текст — ВЪРНИ passed: false!
+2. Дали горното заглавие, баджът/етикетът (напр. „КОРАН НА БЪЛГАРСКИ“, „СЪКРОВИЩА ОТ СУННАТА“), подзаглавието, централната графика или долните субтитри се застъпват/припокриват нечетливо, или дума е грубо срязана наполовина (напр. „МУХАМ“ вместо „МУХАММАД“)? Ако има застъпване или срязано свещено име — ВЪРНИ passed: false!
 3. Дали горното заглавие влиза в най-горните 14% на екрана (зоната на TikTok Search бара) или дали някой текст докосва/излиза близо до левия или десния ръб на екрана (трябва да има чист отстъп отляво и отдясно!), или има счупени символи (квадратчета/??? вместо кирилица)?
 4. Дали има забранени реалистични човешки лица (очи/нос/уста) или животни? (Забележка: плоски 2D минималистични силуети БЕЗ лицеви черти са 100% позволени!)
-5. Дали има предмети, напомнящи магия, гадание или окултизъм (кристална топка, стъклена/светеща сфера на пиедестал, олтар, амулет, талисман, окултен знак)? Ако има — ВЪРНИ passed: false!
+5. Дали има предмети, напомнящи магия, гадание или окултизъм (кристална топка, стъклена/светеща сфера на пиедестал, олтар, амулет, талисман, синьо око против уроки, окултен знак)? Ако има — ВЪРНИ passed: false!
+6. СМИСЛОВО ЕДИНСТВО (ЗАГЛАВИЕ СРЕЩУ ХАДИС/АЯТ): Провери дали горното заглавие на екрана отговаря на темата от изговорения текст/субтитрите! Ако заглавието горе обещава една тема (напр. „Защо отговорът на дуата Ви не закъснява“), а целият хадис/аят във видеото е за съвсем друга несвързана тема (напр. сражаване, зекят и неприкосновеност на имота) — ВЪРНИ passed: false!
 
 Върни САМО валиден JSON обект:
 {
@@ -191,10 +204,48 @@ export async function runPostRenderQAGate(params: {
   ffprobePath?: string;
   skipVision?: boolean;
   renderTelemetry?: RenderQualityTelemetry;
+  semanticContext?: PostRenderSemanticContext;
 }): Promise<PostRenderQAReport> {
   const ffmpegBin = params.ffmpegPath || "ffmpeg";
   const ffprobeBin = params.ffprobePath || "ffprobe";
   const issues: string[] = [];
+
+  // Deterministic 0ms Scripture Coherence Check: block title citation != rendered scriptureReference!
+  if (params.semanticContext?.title && params.semanticContext?.scriptureReference) {
+    const detTitle = detectScriptureFromText(params.semanticContext.title);
+    const detRef = detectScriptureFromText(params.semanticContext.scriptureReference);
+    if (detTitle.type === "quran" && detRef.type === "hadith") {
+      issues.push(
+        `Смислово разминаване: заглавието цитира Коран (${params.semanticContext.title}), а видеото чете Хадис (${params.semanticContext.scriptureReference}).`,
+      );
+    } else if (detTitle.type === "hadith" && detRef.type === "quran") {
+      issues.push(
+        `Смислово разминаване: заглавието цитира Хадис (${params.semanticContext.title}), а видеото чете Коран (${params.semanticContext.scriptureReference}).`,
+      );
+    } else if (
+      detTitle.type === "quran" &&
+      detRef.type === "quran" &&
+      detTitle.surah &&
+      detRef.surah &&
+      (detTitle.surah !== detRef.surah || detTitle.ayah !== detRef.ayah)
+    ) {
+      issues.push(
+        `Разминаване на аят: заглавието посочва Коран ${detTitle.surah}:${detTitle.ayah}, а видеото е за ${detRef.surah}:${detRef.ayah}.`,
+      );
+    } else if (
+      detTitle.type === "hadith" &&
+      detRef.type === "hadith" &&
+      detTitle.collection &&
+      detRef.collection &&
+      detTitle.number &&
+      detRef.number &&
+      (detTitle.collection !== detRef.collection || detTitle.number !== detRef.number)
+    ) {
+      issues.push(
+        `Разминаване на хадис: заглавието посочва ${detTitle.collection} #${detTitle.number}, а видеото чете ${detRef.collection} #${detRef.number}.`,
+      );
+    }
+  }
 
   let fileSizeBytes = 0;
   try {
@@ -353,6 +404,7 @@ export async function runPostRenderQAGate(params: {
       videoPath: params.videoPath,
       durationSec: durationSec || 8,
       ffmpegPath: ffmpegBin,
+      semanticContext: params.semanticContext,
     });
     visualPassed = vis.passed;
     visualSummary = vis.summary;

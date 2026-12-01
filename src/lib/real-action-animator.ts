@@ -136,15 +136,15 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   symbolic_hourglass_and_dawn: "Начало: златният пясък изтича в пясъчния часовник -> Край: хоризонтът се озарява от изгряващата светлина",
 };
 
-// Strict Salafi Aqeedah regexes: NEVER depict Prophets or Angels as human silhouettes!
+// Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
 const SCENE_PROPHET_OR_ANGEL_RE =
-  /(пророк|пратеник|аюб|айюб|юсуф|муса|ибрахим|мухаммед|мухаммад|иса|нух|якуб|сулейман|дауд|юнус|адам|ангел|меляик|джибрил|микаил|исрафил|азраил|с\.а\.с\.|ﷺ|\bprophet\b|\bmessenger\b|\bmuhammad\b|\bayyub\b|\byusuf\b|\bmusa\b|\bibrahim\b|\bangel\b|\bjibril\b|\bgabriel\b|\bpbuh\b)/i;
+  /(пророк|пратеник|аюб|айюб|юсуф|муса|ибрахим|мухаммед|мухаммад|иса|нух|якуб|сулейман|дауд|юнус|адам|ангел|меляик|джибрил|микаил|исрафил|азраил|ибн\s+умар|ибн\s+аббас|ибн\s+масуд|абу\s+хурайра|абу\s+бакр|умар\s+ибн|усман\s+ибн|али\s+ибн|анас\s+ибн|муаз\s+ибн|аиша|хадиджа|фатима|сподвижни|радияллаху|с\.а\.с\.|ﷺ|\bprophet\b|\bmessenger\b|\bmuhammad\b|\bayyub\b|\byusuf\b|\bmusa\b|\bibrahim\b|\bangel\b|\bjibril\b|\bgabriel\b|\bpbuh\b)/i;
 
 const NAMED_PROPHET_STORY_TITLE_RE =
   /(аюб|айюб|юсуф|муса|ибрахим|иса|нух|якуб|сулейман|дауд|юнус|адам|историята на пророк|животът на пророк|ангел|джибрил|\bprophet\b|\bayyub\b|\byusuf\b|\bmusa\b|\bibrahim\b|\bangel\b|\bjibril\b)/i;
 
 const DIRECT_VIEWER_BELIEVER_RE =
-  /(^|\s)(ти|теб|твоят|твоята|твоето|твой|вие|вашият|вярващият|мюсюлманинът|човекът|човек|направи|спри|стани|дай|помоли се|прочети|измий|пази|успокой|седни|започни|когато дадеш|когато правиш|когато се молиш)(\s|[.,!?:;]|$)/i;
+  /(^|\s)(ти|теб|твоят|твоята|твоето|твой|вие|вас|ви|вашият|вашия|вашата|вашето|вашите|своите|своето|своята|своя|вярващият|вярващи|мюсюлманинът|мюсюлмани|човекът|човек|направи|направете|спри|спрете|стани|станете|дай|дайте|помоли се|помолете се|прочети|прочетете|измий|пази|пазете|запазете|кажете|отправете|споделете|благодарете|успокой|седни|започни|когато дадеш|когато правиш|когато се молиш)(\s|[.,!?:;]|$)/i;
 
 /**
  * Determines whether a scene MUST use a 100% human-free symbolic animation

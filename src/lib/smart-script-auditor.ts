@@ -667,11 +667,14 @@ export async function verifyScriptureTranslationAndMeaningWithAI<T extends Recor
   const dalilBg = String(
     proposal.scriptWorkflow?.dalilText || proposal.fullDalilText || "",
   ).trim();
-  const arabicOriginal = String(proposal.arabicText || "").trim();
+  const arabicOriginal = String(
+    proposal.arabicText || proposal.arabicScriptureText || "",
+  ).trim();
   const explanationBg = String(
     proposal.scriptWorkflow?.explanation || proposal.summaryBg || "",
   ).trim();
   const hookQ = String(proposal.scriptWorkflow?.hookQuestion || "").trim();
+  const hookCtx = String(proposal.scriptWorkflow?.hookContext || "").trim();
   const actionStep = String(proposal.scriptWorkflow?.actionStep || "").trim();
 
   if (!dalilBg && !explanationBg) return proposal;
@@ -679,32 +682,36 @@ export async function verifyScriptureTranslationAndMeaningWithAI<T extends Recor
   const prompt = `Ти си старши Салафи богослов и професионален преводач от арабски на книжовен български език (Ахл ус-Сунна уал-Джама'а).
 
 ТВОЯТА КРИТИЧНА ЗАДАЧА (преди предложение и преди рендиране на видео):
-Провери ВНИМАТЕЛНО българския превод на Свещения Далил (Аят или Сахих Хадис) спрямо оригиналния АРАБСКИ текст от базата данни, както и обяснението (Тафсир/Шарх).
+Провери ВНИМАТЕЛНО българския превод на Свещения Далил (Аят или Сахих Хадис) спрямо оригиналния АРАБСКИ текст от базата данни, както и ПЪЛНОТО СМИСЛОВО ЕДИНСТВО между Заглавието, Куката, Контекста, Далила, Обяснението и Напътствието.
 
 ПРОВЕРИ ЗА СЛЕДНИТЕ ГРЕШКИ (НИКАКВИ КОМПРОМИСИ):
 1. ОБЪРНАТ СМИСЪЛ / ДВОЙНО ОТРИЦАНИЕ: Напр. „докато не засвидетелстват..., не отслужват молитвата и не дават зекят“ или „докато не започнат да отслужват“ може да подведе слушателя! Използвай чистото, ясно и без никакво „не“ пред положителните действия: „...докато засвидетелстват..., отслужват молитвата (намаз) и дават задължителната милостиня (зекят)“.
 2. БУКВАЛЕН / ТРОМАВ ПРЕВОД ОТ АРАБСКИ: Напр. „Въздържай този над себе си“ → „Въздържай езика си!“; „улеснителен“ → „лесен в общуването“; „като примерът“ → „като примера“.
 3. ВЯРНОСТ СПРЯМО АРАБСКИЯ ОРИГИНАЛ: Българският текст на аята/хадиса трябва да предава 100% точно смисъла на арабския текст, без да изпуска, добавя или изкривява нито една дума.
 4. БОГОСЛОВСКА ТОЧНОСТ НА ОБЯСНЕНИЕТО: Обяснението и напътствието трябва да съответстват на Салафи Акидата и Тафсира, написани на чист, естествен, книжовен български език (учтива форма „Вие“ в обяснението).
+5. 100% ЕДИННА ТЕМА (НУЛА СМЕСВАНЕ НА ДВА РАЗЛИЧНИ ХАДИСА/АЯТА): Провери дали Заглавието, Въвеждащата кука, Контекстът на куката, Обяснението и Напътствието говорят за ТОЧНО СЪЩИЯ хадис/аят като Далила! Ако Заглавието или Контекстът говорят за друга тема (напр. за забавена дуа, докато Далилът е за друг хадис), ЗАДЪЛЖИТЕЛНО ги коригирай така, че целият сценарий от първата до последната дума да е 100% единен с Далила (запазвайки точния цитат в квадратни скоби в заглавието, ако отговаря на Далила, или поправяйки темата след скобите).
 
 ДАННИ ЗА ПРОВЕРКА:
 Заглавие: ${proposal.title || ""}
 Арабски оригинал (от базата данни): ${arabicOriginal || "(няма подаден арабски — провери българския текст за логически, езикови и богословски грешки)"}
 Български превод на Далила: ${dalilBg}
 Въвеждаща кука: ${hookQ}
+Контекст след куката: ${hookCtx}
 Обяснение (Тафсир/Шарх): ${explanationBg}
 Практическа стъпка/Дуа: ${actionStep}
 
-АКО ВСИЧКО Е 100% ТОЧНО, ЯСНО И БЕЗ ГРЕШКИ, ВЪРНИ САМО:
+АКО ВСИЧКО Е 100% ТОЧНО, ЯСНО, ЕДИННО И БЕЗ ГРЕШКИ, ВЪРНИ САМО:
 {"needsCorrection": false}
 
-АКО ИМА КАКВАТО И ДА Е ГРЕШКА, ДВУСМИСЛИЕ, ОБЪРНАТО ОТРИЦАНИЕ ИЛИ ТРОМАВ ПРЕВОД, ВЪРНИ САМО ВАЛИДЕН JSON:
+АКО ИМА КАКВАТО И ДА Е ГРЕШКА, РАЗМИНАВАНЕ МЕЖДУ ЗАГЛАВИЕ И ДАЛИЛ, ДВУСМИСЛИЕ, ОБЪРНАТО ОТРИЦАНИЕ ИЛИ ТРОМАВ ПРЕВОД, ВЪРНИ САМО ВАЛИДЕН JSON:
 {
   "needsCorrection": true,
   "issuesFound": ["Кратко описание на всяка открита и поправена грешка"],
+  "correctedTitle": "Поправено заглавие с точната референция в [скоби] (или оригиналното, ако съвпада 100% с Далила)",
   "correctedDalilBg": "100% точен и кристално ясен български превод на аята/хадиса",
   "correctedExplanationBg": "Поправено обяснение (или оригиналното, ако е безупречно)",
-  "correctedHookQuestion": "Поправена кука (или оригиналната)",
+  "correctedHookQuestion": "Поправена кука, 100% свързана с Далила (или оригиналната)",
+  "correctedHookContext": "Поправен контекст след куката, 100% свързан с Далила (или оригиналния)",
   "correctedActionStep": "Поправена стъпка (или оригиналната)"
 }`;
 
@@ -729,6 +736,9 @@ export async function verifyScriptureTranslationAndMeaningWithAI<T extends Recor
         ? verdict.issuesFound.map((x: any) => String(x || "").trim()).filter(Boolean)
         : ["AI прецизира българския превод спрямо арабския оригинал"];
 
+      if (typeof verdict.correctedTitle === "string" && verdict.correctedTitle.trim().length > 6) {
+        updated.title = verdict.correctedTitle.trim();
+      }
       if (typeof verdict.correctedDalilBg === "string" && verdict.correctedDalilBg.trim().length > 15) {
         const fixedDalil = verdict.correctedDalilBg.trim();
         updated.fullDalilText = fixedDalil;
@@ -745,6 +755,9 @@ export async function verifyScriptureTranslationAndMeaningWithAI<T extends Recor
       }
       if (typeof verdict.correctedHookQuestion === "string" && verdict.correctedHookQuestion.trim().length > 8 && updated.scriptWorkflow) {
         updated.scriptWorkflow.hookQuestion = verdict.correctedHookQuestion.trim();
+      }
+      if (typeof verdict.correctedHookContext === "string" && verdict.correctedHookContext.trim().length > 8 && updated.scriptWorkflow) {
+        updated.scriptWorkflow.hookContext = verdict.correctedHookContext.trim();
       }
       if (typeof verdict.correctedActionStep === "string" && verdict.correctedActionStep.trim().length > 8 && updated.scriptWorkflow) {
         updated.scriptWorkflow.actionStep = verdict.correctedActionStep.trim();
@@ -1052,9 +1065,19 @@ export function validateAndEnforceFourStepArchitecture(
   if (!hookQ) {
     hookQ = "Защо усещате необяснима тежест в гърдите си, когато житейските изпитания Ви притиснат?";
     fixes.push("Автоматично генериран дълбок психологически въпрос за Куката (Hook)");
-  } else if (!hookQ.endsWith("?")) {
-    hookQ = `${hookQ}?`;
-    fixes.push("Добавен въпросителен знак в края на въпроса за куката");
+  } else {
+    // Clean any accidental double punctuation like ".?" or "!?"
+    hookQ = hookQ.replace(/[.!,;:]+\?$/g, "?").replace(/\?+\.$/g, "?").trim();
+    const isInterrogative =
+      /^(?:защо|как|какво|какъв|каква|какви|кой|коя|кое|кои|кога|къде|колко|нима|дали|ами\s+ако)\b/iu.test(hookQ) ||
+      /(?:^|\s)ли(?:\s|[.,!?:;]|$)/iu.test(hookQ);
+    if (isInterrogative && !hookQ.endsWith("?")) {
+      hookQ = `${hookQ.replace(/[.!,;:]+$/g, "").trim()}?`;
+      fixes.push("Добавен въпросителен знак в края на въпроса за куката");
+    } else if (!/[.!?…]$/.test(hookQ)) {
+      hookQ = `${hookQ}?`;
+      fixes.push("Добавена крайна пунктуация на куката");
+    }
   }
 
   const gramHookQ = auditAndRefineBulgarianGrammar(hookQ);

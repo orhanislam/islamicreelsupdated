@@ -1824,8 +1824,26 @@ export function createLive2DCanvasApi(
   };
 
   /**
-   * 4. VISUAL EXPLAINER: Sleek Animated Cinema Meter / Progress Bar (capped cleanly at 540px!)
+   * 4. VISUAL EXPLAINER: Sleek Animated Cinema Meter / Progress Bar
+   *    - Auto-centers inside the 9:16 Safe Zone when AI passes left-edge x (e.g. x=270..380)
+   *    - Never chops words or Sacred names in half (whole-word safe trim + auto-scaling width/font)
    */
+  const trimLabelWholeWord = (raw: string, maxChars: number): string => {
+    const clean = String(raw || "").replace(/\s+/g, " ").trim().toUpperCase();
+    if (clean.length <= maxChars) return clean;
+    const words = clean.split(" ");
+    let acc = "";
+    for (const w of words) {
+      const next = acc ? `${acc} ${w}` : w;
+      if (next.length <= maxChars) {
+        acc = next;
+      } else {
+        break;
+      }
+    }
+    return acc || clean.slice(0, maxChars);
+  };
+
   const drawVisualMeter = (
     x: number,
     y: number,
@@ -1834,38 +1852,48 @@ export function createLive2DCanvasApi(
     labelBg: string,
     opts?: { fillColor?: string; displayValue?: string; alpha?: number },
   ) => {
-    const w = Math.max(200, Math.min(540, width || 460));
-    const sx = clampSafeX(x, w / 2);
-    const sy = placeExplainerBox(sx, y, w / 2, 36, 36);
+    const leftText = trimLabelWholeWord(labelBg, 32);
     const val = clamp01(value01);
     const fc = opts?.fillColor || pal.accent;
-    const disp = opts?.displayValue || `${Math.round(val * 100)}%`;
+    const rightText = trimLabelWholeWord(opts?.displayValue || `${Math.round(val * 100)}%`, 28);
 
     ctx.save();
-    ctx.globalAlpha = clamp01(opts?.alpha ?? 0.94);
-    // Dark-luxury frosted obsidian pill with subtle hairline rim
-    ctx.fillStyle = "rgba(5, 9, 18, 0.90)";
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.roundRect(sx - w / 2, sy - 32, w, 64, 16);
-    ctx.fill();
-    ctx.stroke();
+    let headerFs = 19;
+    let baseW = Math.max(360, Math.min(720, width || 560));
+    while (headerFs >= 13) {
+      ctx.font = `800 ${headerFs}px ${EXPLAINER_FONT}`;
+      const neededW = Math.ceil(ctx.measureText(leftText).width + ctx.measureText(rightText).width + 68);
+      if (neededW <= baseW) break;
+      if (baseW < 720) {
+        baseW = Math.min(720, neededW);
+        if (neededW <= baseW) break;
+      }
+      headerFs -= 1;
+    }
 
-    // Header row: Label left + numeric/status badge right
-    ctx.font = `800 20px ${EXPLAINER_FONT}`;
+    const w = baseW;
+    // Center at 540 whenever w >= 420 or caller passed left-edge coordinate (~200..420)
+    const rawCenterX = w >= 420 || (x >= 180 && x <= 430) ? 540 : x;
+    const sx = clampSafeX(rawCenterX, w / 2);
+    const sy = placeExplainerBox(sx, y, w / 2, 38, 38);
+
+    ctx.globalAlpha = clamp01(opts?.alpha ?? 0.96);
+    drawLuxuryGlassCardSurface(sx - w / 2, sy - 35, w, 70, 18, "gold", 1);
+
+    // Header row: Label left + numeric/status badge right (guaranteed >= 28px separation)
+    ctx.font = `800 ${headerFs}px ${EXPLAINER_FONT}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#FFFFFF";
-    ctx.fillText(String(labelBg || "").toUpperCase().slice(0, 26), sx - w / 2 + 18, sy - 13);
+    ctx.fillText(leftText, sx - w / 2 + 20, sy - 13);
     ctx.textAlign = "right";
     ctx.fillStyle = fc;
-    ctx.fillText(disp.toUpperCase().slice(0, 14), sx + w / 2 - 18, sy - 13);
+    ctx.fillText(rightText, sx + w / 2 - 20, sy - 13);
 
     // Track & Glowing Animated Fill Bar
-    const barX = sx - w / 2 + 18;
-    const barW = w - 36;
-    const barY = sy + 8;
+    const barX = sx - w / 2 + 20;
+    const barW = w - 40;
+    const barY = sy + 9;
     const barH = 14;
     ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
     ctx.beginPath();
@@ -1873,9 +1901,14 @@ export function createLive2DCanvasApi(
     ctx.fill();
 
     if (val > 0.01) {
+      const fillW = Math.max(14, barW * val);
       ctx.fillStyle = fc;
       ctx.beginPath();
-      ctx.roundRect(barX, barY, Math.max(14, barW * val), barH, 7);
+      ctx.roundRect(barX, barY, fillW, barH, 7);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.beginPath();
+      ctx.roundRect(barX + 2, barY + 2, Math.max(8, fillW - 4), 4, 2);
       ctx.fill();
     }
     ctx.restore();
