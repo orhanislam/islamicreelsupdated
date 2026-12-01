@@ -364,7 +364,12 @@ export async function runLiveFrameDirectorAgent(params: {
     • comparison_vs (drawComparisonCards): напр. „без да съдружаваш нищо / Таухид“ -> карта ✕ ШИРК (зачерква се и потъмнява) срещу карта ✓ ТАУХИД (издига се и сияе)!
     • meter_shift (drawVisualMeter): напр. „грехове почти колкото земята -> също толкова опрощение“ -> скала ГРЕХОВЕ: ПЪЛНА ЗЕМЯ се превръща в ОПРОЩЕНИЕ: 100%!
     • transformation_split (drawTransformationSplit): драматичен преход ПРЕДИ ➔ СЛЕД (напр. ТЕЖЪК ТОВАР ➔ ЧИСТО СЪРЦЕ)!
+    • steps_ladder (drawStepsLadder): 2–3 стъпкова прогресивна Салафи стълбица, която светва ред по ред с отметки (1 ➔ 2 ➔ 3)!
+    • sacred_light_card (drawSacredLightCard): царствена стъклена карта със златна корона и 8-лъчева ислямска звезда Руб ел-Хизб за ключов аят/хадис!
     • literal_action_callout (drawConceptBubble + drawFlowArrow + drawVerdictStamp): пояснителни балончета с икона и стрелка точно към действието на героя!
+
+МАГНИТНА КУКА ОЩЕ В 0.0 СЕКУНДА (ЗА СПИРАНЕ НА СКРОЛА В TIKTOK!):
+- Сцена #0 (sceneIndex=0) ТРЯБВА да започва МИГНОВЕНО В РАЗГАРА НА ДЕЙСТВИЕТО още на p=0.00 (0 празен екран!): драматичен контраст (напр. тежки окови се пукат от златен лъч, буреносни облаци се разцепват над вярващия в дуа, или везна Мизан се накланя със златни искри)!
 
 ПРАВИЛА ЗА 100% УНИКАЛНОСТ И ЧИСТ DARK-LUXURY МИНИМАЛИЗЪМ (ЗАДЪЛЖИТЕЛНИ!):
 - ЗАКОН ЗА МИНИМАЛИЗЪМ: МАКСИМУМ 1 СИЛНА ГЕРОЙ/СИМВОЛНА ВИЗУАЛИЗАЦИЯ + НАЙ-МНОГО 1–2 ЧИСТИ ОБЯСНИТЕЛНИ КАРТИ НА СЦЕНА! СТРОГО ЗАБРАНЕНО е да трупаш 3+ ленти, балончета, баджове и печати на един кадър — чистият простор продава!
@@ -609,11 +614,17 @@ CRISP 1080p VISUAL EXPLAINER GRAPHICS API (ALWAYS RENDERED RAZOR-SHARP AT 1080x1
       // type: "check" | "cross" | "zero" | "one" — punchy kinetic stamp with Bulgarian caption!
   - api.drawTransformationSplit(beforeLabel, afterLabel, wipeProgress01, y?)
       // Dramatic BEFORE ➔ AFTER golden wipe banner (e.g. 'ТЕЖЪК ГРЯХ' ➔ '✓ ЧИСТО СЪРЦЕ')!
+  - api.drawStepsLadder(stepsArrayBg, progress01, y?)
+      // Herk-style 2-3 step progressive Salafi checklist lighting up 1 ➔ 2 ➔ 3 with emerald/gold checkmarks (e.g. ['1. ИСКРЕНО ПОКАЯНИЕ', '2. ЧИСТ ТАУХИД', '3. ПОСТОЯНЕН ЗИКР'])!
+  - api.drawSacredLightCard(headerBg, bodyBg, progress01, y?)
+      // Regal Dark-Luxury glassmorphic wisdom card with top 24K gold bar & 8-point Rub el-Hizb Islamic star!
+  - api.drawIslamicGeometricSeal(x, y, radius?, progress01?, t?, color?)
+      // Pure architectural 8-pointed Rub el-Hizb (۞) Islamic geometric light seal rotating gracefully with golden Noor!
   - api.drawTextBadge(text, x, y, color?, alpha?)
   - api.drawCustomPhysical(function(c) { ... })
       // Draw ANY bespoke unique scene-specific vector object on the spot with raw Canvas2D paths (leaking vessel, bridge over chasm, mirror wiping dust, sprouting underground roots, crumbling mountain!) — lives cleanly inside 3D!
   - api.drawCustomExplainer(function(c) { ... })
-      // Draw ANY bespoke razor-sharp 1080p infographic/custom icon/timeline directly on the crisp 1080p overlay layer!
+      // Draw bespoke razor-sharp 1080p infographic icons/diagrams (NEVER draw empty unlabeled brown/dark boxes!)
 
 PROPS, ATMOSPHERE & VISUAL STORYTELLING API:
   - api.drawPrayerMat(x, depth01, scale?, alpha?)
@@ -801,7 +812,7 @@ ${LIVE_CODER_API_REFERENCE}
     }
     // Enforce visual explainer clarity: every shot MUST include at least one crisp 1080p visual explainer graphic!
     const hasExplainerGraphic =
-      /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawFlowArrow|drawVerdictStamp|drawTransformationSplit|drawTextBadge|drawCustomExplainer)\s*\(/i.test(
+      /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawFlowArrow|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawTextBadge|drawCustomExplainer)\s*\(/i.test(
         rawCode,
       );
     if (!hasExplainerGraphic) {
@@ -809,13 +820,13 @@ ${LIVE_CODER_API_REFERENCE}
         ok: false,
         safeCode: undefined,
         reason:
-          "Missing crisp 1080p visual explainer graphic (add drawExplainerStack / drawCauseEffectFlow / drawComparisonCards / drawVisualMeter / drawConceptBubble / drawFlowArrow / drawTransformationSplit so viewer understands the sentence even on mute!)",
+          "Missing crisp 1080p visual explainer graphic (add drawExplainerStack / drawCauseEffectFlow / drawComparisonCards / drawVisualMeter / drawStepsLadder / drawSacredLightCard / drawConceptBubble / drawTransformationSplit so viewer understands the sentence even on mute!)",
       };
     }
     // Dark-Luxury Anti-Clutter Gate: max 2 stacked UI widgets per scene (zero overcrowded dashboards!)
     const widgetMatches =
       rawCode.match(
-        /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawVerdictStamp|drawTransformationSplit|drawTextBadge)\s*\(/gi,
+        /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawTextBadge)\s*\(/gi,
       ) || [];
     if (widgetMatches.length > 2) {
       return {
@@ -827,7 +838,7 @@ ${LIVE_CODER_API_REFERENCE}
     // Prevent redundant VerdictStamp overlapping wide banner cards (which already render built-in ✓ / ✕ icons!)
     if (
       /\bdrawVerdictStamp\s*\(/i.test(rawCode) &&
-      /\b(?:drawCauseEffectFlow|drawComparisonCards|drawTransformationSplit)\s*\(/i.test(rawCode)
+      /\b(?:drawCauseEffectFlow|drawComparisonCards|drawTransformationSplit|drawStepsLadder|drawSacredLightCard)\s*\(/i.test(rawCode)
     ) {
       return {
         ok: false,

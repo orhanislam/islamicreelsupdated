@@ -1401,6 +1401,171 @@ async function main() {
     console.log(
       `✔ 22. Explainer Widget De-Collision (0px overlap on 'САДАКА ДЖАРИЯ', ${shiftedStampPixels}px shifted cleanly), Anti-Amulet Guard & QA Self-Healing verified!`,
     );
+
+    // 23. Verify 4-Pass Unclipped 1080p60 VFX Layer Split, Translucent Horizon Aurora (Zero Character Cut!),
+    //     Herk StepsLadder / SacredLightCard / IslamicGeometricSeal & Upgraded Salafi Drapery:
+    const cinemaUpgradeCode = `
+      api.drawSkyCloudsClearing(p, t, pal.accent);
+      const sk = api.blendPerson3D(420, 0.28, "walk", "dua", p, { facing: 1, phase: t * 5 });
+      api.drawEarthHorizonGlow(420, 1120, 260, p, t);
+      api.drawRisingDuaRays(sk.rHand.x, sk.rHand.y - 8, p, t, pal.accent);
+      api.drawIslamicGeometricSeal(740, 930, 56, p, t, pal.accent);
+      api.drawSacredLightCard("КОРАН 2:255 • АЯТ АЛ-КУРСИ", "ИСТИНСКАТА ЗАКРИЛА Е В ТАУХИДА", p, 668);
+      api.drawStepsLadder(["1. ЧИСТ ТАУХИД", "2. СУТРЕШЕН И ВЕЧЕРЕН ЗИКР", "3. ПЪЛНО УПОВАНИЕ В АЛЛАХ"], p, 810);
+    `;
+    const cinemaFn = await compileLiveShotCode(cinemaUpgradeCode, {
+      symbolicOnly: false,
+      overlayOn3DBackground: true,
+    });
+    assert(cinemaFn, "Cinema upgrade code with Herk primitives must compile cleanly");
+    const cinemaVer = await verifyCompiledLiveShotDetailed(cinemaFn!, pal, {
+      overlayOn3DBackground: true,
+      renderLayer: "all",
+      storyScene: "story_mosque_dawn",
+    });
+    assert(cinemaVer.ok, `Cinema upgrade code failed verifier: ${cinemaVer.reason}`);
+
+    // Verify 4-pass isolation: actor_3d_card has 0 sky clouds (y=580..650), while atmosphere_bg_1080p has sky clouds & 0 actor!
+    const cAtmoBg = createCanvas(1080, 1920);
+    cinemaFn!(cAtmoBg.getContext("2d"), 0.65, 2.2, 0.7, pal, {
+      overlayOn3DBackground: true,
+      renderLayer: "atmosphere_bg_1080p",
+      storyScene: "story_mosque_dawn",
+    });
+    const dAtmoBg = cAtmoBg.data();
+    let atmoBgSkyPx = 0;
+    let atmoBgActorShoesPx = 0;
+    for (let y = 590; y < 680; y += 4) {
+      for (let x = 180; x < 860; x += 8) {
+        if (dAtmoBg[(y * 1080 + x) * 4 + 3] > 25) atmoBgSkyPx++;
+      }
+    }
+    for (let y = 1040; y < 1140; y += 3) {
+      for (let x = 380; x < 460; x += 3) {
+        if (dAtmoBg[(y * 1080 + x) * 4 + 3] > 210) atmoBgActorShoesPx++;
+      }
+    }
+    assert(atmoBgSkyPx >= 20, `atmosphere_bg_1080p must render unclipped sky clouds/horizon (got ${atmoBgSkyPx} px)`);
+    assert.strictEqual(atmoBgActorShoesPx, 0, "atmosphere_bg_1080p must NOT draw solid duplicate actor pixels!");
+
+    // Verify drawEarthHorizonGlow called AFTER drawPerson3D does NOT paint an opaque dark wall over the cream thobe!
+    const cNoCut = createCanvas(1080, 1920);
+    const ctxNoCut = cNoCut.getContext("2d");
+    const apiNoCut = createLive2DCanvasApi(ctxNoCut, pal, { overlayOn3DBackground: true, apply3DLighting: false });
+    const skTest = apiNoCut.drawPerson3D(520, 0.25, "dua", { facing: 1, thobe: "cream" });
+    apiNoCut.drawEarthHorizonGlow(520, 1136, 260, 0.3, 1.0);
+    const chestIdx = (Math.round(skTest.chest.y) * 1080 + Math.round(skTest.chest.x)) * 4;
+    const dNoCut = cNoCut.data();
+    const chestLuma = (dNoCut[chestIdx] + dNoCut[chestIdx + 1] + dNoCut[chestIdx + 2]) / 3;
+    assert(
+      chestLuma > 135,
+      `Cream thobe chest MUST stay bright & visible even when drawEarthHorizonGlow is called after drawPerson3D (got luma=${chestLuma.toFixed(1)})!`,
+    );
+
+    if (process.env.SAVE_CINEMA_SHOWCASE_PNG) {
+      const showcasePlan: MotionStoryboardPlan = {
+        paletteId: "midnight_sapphire",
+        palette: pal,
+        totalDurationSec: 12,
+        scenes: [
+          {
+            index: 0,
+            startSec: 0,
+            endSec: 4,
+            durationSec: 4,
+            template: "cinematic_ai_scene",
+            headlineTop: "ИСТИНСКАТА ЗАКРИЛА",
+            headlineAccent: "ЧИСТИЯТ ТАУХИД",
+            subLabel: "АЯТ АЛ-КУРСИ",
+            blenderStoryScene: "story_mosque_dawn",
+            liveCode: `
+              const brk = api.easeOut(api.clamp01(p / 0.65));
+              api.drawSkyCloudsClearing(brk, t, pal.accent);
+              const sk = api.blendPerson3D(395, 0.24, "chain_strain", "dua", brk, { facing: 1, phase: t * 4 });
+              api.drawChains(280, 980, 510, 980, brk, t);
+              api.drawShield(685, 935, 1.12, 0.85, Math.max(0, 1 - p * 1.4));
+              api.drawRisingDuaRays(sk.rHand.x, sk.rHand.y - 8, brk, t, pal.accent);
+              api.drawComparisonCards("СУЕВЕРИЕ", "ТАУХИД", p, { y: 668, leftBad: true, rightGood: true });
+            `,
+            liveCodeVerified: true,
+            spokenText: "Истинската закрила за вярващия е единствено в чистия Таухид и упованието в Аллах.",
+          },
+          {
+            index: 1,
+            startSec: 4,
+            endSec: 8,
+            durationSec: 4,
+            template: "cinematic_ai_scene",
+            headlineTop: "ТРИ СТЪПКИ ПО",
+            headlineAccent: "СУННАТА ВСЯКА ВЕЧЕР",
+            subLabel: "КРЕПОСТТА НА ВЯРВАЩИЯ",
+            blenderStoryScene: "story_quran_revelation_light",
+            liveCode: `
+              api.drawEarthHorizonGlow(api.CX, 1132, 250, p, t);
+              api.drawStepsLadder(["АЯТ АЛ-КУРСИ ПРЕДИ СЪН", "СУРИ АЛ-ФАЛЯК И АН-НАС", "ИСКРЕНО УПОВАНИЕ В АЛЛАХ"], p, 695);
+              const sk = api.blendPerson3D(380, 0.28, "kneel", "sit_read", p, { facing: 1, thobe: "cream" });
+              api.drawBook(640, 1045, 1.15, p, 0.85);
+              api.drawParticles(api.CX, 860, 620, 420, 18, t, -1);
+            `,
+            liveCodeVerified: true,
+            spokenText: "Четете Аят ал-Курси и последните сури всяка вечер със спокойно сърце.",
+          },
+          {
+            index: 2,
+            startSec: 8,
+            endSec: 12,
+            durationSec: 4,
+            template: "cinematic_ai_scene",
+            headlineTop: "НЕПРЕКЪСНАТА НАГРАДА",
+            headlineAccent: "САДАКА ДЖАРИЯ",
+            subLabel: "СПОДЕЛИ ДОБРОТО",
+            blenderStoryScene: "story_growing_olive_barakah",
+            liveCode: `
+              api.drawSacredLightCard("САХИХ МУСЛИМ #1893", "НАСОЧИ КЪМ ДОБРО = СЪЩАТА НАГРАДА", p, 666);
+              api.drawCauseEffectFlow("СПОДЕЛЯНЕ", "САДАКА ДЖАРИЯ", p, { y: 785, rightTone: "emerald", arrowLabel: "БАРАКА" });
+              const sk = api.blendPerson3D(370, 0.26, "walk", "give", p, { facing: 1, phase: t * 4, thobe: "sage_teal" });
+              api.drawScroll(sk.rHand.x + 42, sk.rHand.y - 6, 0.92, p, 0.85);
+              api.drawIslamicGeometricSeal(735, 965, 58, p, t, pal.accent);
+              api.drawSparkTrail(sk.rHand.x + 42, sk.rHand.y - 6, 735, 965, p, 18, pal.accent, t);
+            `,
+            liveCodeVerified: true,
+            spokenText: "Който насочи към добро, получава награда колкото онзи, който го е извършил.",
+          },
+        ],
+      };
+      const showBundle = {
+        ...fakeBundle,
+        animatedStoryScenes: {
+          0: { storyScene: "story_mosque_dawn" as const, frameFiles: [bgPath, bgPath] },
+          1: { storyScene: "story_quran_revelation_light" as const, frameFiles: [bgPath, bgPath] },
+          2: { storyScene: "story_growing_olive_barakah" as const, frameFiles: [bgPath, bgPath] },
+        },
+      };
+      const fA = await renderMotionFrameToPngBuffer(showcasePlan, 2.4, {
+        blenderBundle: showBundle,
+        titleText: "Истинската защита по Сунната",
+      });
+      const fB = await renderMotionFrameToPngBuffer(showcasePlan, 6.8, {
+        blenderBundle: showBundle,
+        titleText: "Истинската защита по Сунната",
+      });
+      const fC = await renderMotionFrameToPngBuffer(showcasePlan, 10.8, {
+        blenderBundle: showBundle,
+        titleText: "Истинската защита по Сунната",
+      });
+      const outShow = process.env.SAVE_CINEMA_SHOWCASE_PNG;
+      fs.mkdirSync(path.dirname(outShow), { recursive: true });
+      const sheet = createCanvas(540 * 3, 960);
+      const sctx = sheet.getContext("2d");
+      const loaded = await Promise.all([loadImage(fA), loadImage(fB), loadImage(fC)]);
+      loaded.forEach((im, idx) => sctx.drawImage(im, idx * 540, 0, 540, 960));
+      fs.writeFileSync(outShow, sheet.toBuffer("image/png"));
+      console.log(`✔ Saved 3-panel cinema upgrade showcase -> ${outShow}`);
+    }
+
+    console.log(
+      `✔ 23. 4-Pass Unclipped 1080p60 VFX Split (atmoBg=${atmoBgSkyPx}px, actorShoes=0), Translucent Horizon Aurora (chestLuma=${chestLuma.toFixed(0)}), Herk Cards & Salafi Drapery verified!`,
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

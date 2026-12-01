@@ -107,13 +107,15 @@ export interface LiveShotRuntimeContext {
    */
   forBlender3DCard?: boolean;
   /**
-   * Dual-Layer Rendering Split:
-   *  - "all" (default): Draws BOTH physical actors/props AND crisp 1080p visual explainer diagrams/callouts
-   *  - "actor_3d_card": Draws ONLY physical actors & physical 3D props (zero blurry text/diagrams inside 320px Cycles!)
+   * Multi-Layer Cinema Compositing Split:
+   *  - "all" (default): Draws physical actors/props, full-frame volumetric atmosphere, AND crisp 1080p visual explainers
+   *  - "actor_3d_card": Draws ONLY solid physical actors & grounded 3D props (zero blurry text & zero rectangular halo chops!)
+   *  - "atmosphere_bg_1080p": Draws ONLY full-frame sky clouds, rain/mist, crescent dawn & horizon aurora BEHIND the actor
+   *  - "atmosphere_fg_1080p": Draws ONLY full-frame volumetric light beams, dua rays, sparks, ripples & particles OVER the actor
    *  - "explainer_1080p": Skips duplicate physical actors/props (returns exact skeleton coordinates!) and draws
-   *    ONLY razor-sharp native 1080x1920 @ 30fps visual explainer callouts, arrows, stacks, meters & comparison cards!
+   *    ONLY razor-sharp native 1080x1920 @ 60fps visual explainer callouts, arrows, stacks, meters & comparison cards!
    */
-  renderLayer?: "all" | "actor_3d_card" | "explainer_1080p";
+  renderLayer?: "all" | "actor_3d_card" | "atmosphere_bg_1080p" | "atmosphere_fg_1080p" | "explainer_1080p";
   /** Active Blender 4.2 Cycles 3D story scene (calibrates floor horizon, reflection, & lighting grade!) */
   storyScene?: Blender3DStorySceneId;
   /** Optional exact camera-projected 3D floor Y override from Blender's `world_to_camera_view`! */
@@ -299,6 +301,12 @@ export interface Live2DCanvasApi {
     wipeProgress: number,
     y?: number,
   ) => void;
+  /** VISUAL EXPLAINER (Herk Kit): 2-3 step progressive Salafi checklist lighting up step-by-step from 0 -> 1 */
+  drawStepsLadder: (stepsBg: string[], progress: number, y?: number) => void;
+  /** VISUAL EXPLAINER (Herk Kit): Regal glassmorphic wisdom card with top 24K gold bar & 8-point Rub el-Hizb star */
+  drawSacredLightCard: (headerBg: string, bodyBg: string, progress: number, y?: number) => void;
+  /** Draws a pure architectural 8-pointed Islamic Rub el-Hizb geometric light seal (100% Halal ornament) */
+  drawIslamicGeometricSeal: (x: number, y: number, radius?: number, progress?: number, t?: number, color?: string) => void;
   /** Draws dramatic storm clouds parting apart at the upper stage as golden mercy light breaks through */
   drawSkyCloudsClearing: (progress: number, t?: number, color?: string) => void;
   /** Draws a monumental curved earth horizon where heavy dark shadows dissolve into pure golden light */
@@ -452,12 +460,21 @@ export function createLive2DCanvasApi(
   const CX = 520;
   const CY = 865;
   const FOR_BLENDER_3D_CARD = Boolean(runtimeCtx?.forBlender3DCard);
-  const RENDER_LAYER: "all" | "actor_3d_card" | "explainer_1080p" =
+  const RENDER_LAYER: "all" | "actor_3d_card" | "atmosphere_bg_1080p" | "atmosphere_fg_1080p" | "explainer_1080p" =
     runtimeCtx?.renderLayer || (FOR_BLENDER_3D_CARD ? "actor_3d_card" : "all");
-  const SKIP_PHYSICAL = RENDER_LAYER === "explainer_1080p";
-  const SKIP_EXPLAINER = RENDER_LAYER === "actor_3d_card";
+  const SKIP_PHYSICAL =
+    RENDER_LAYER === "explainer_1080p" ||
+    RENDER_LAYER === "atmosphere_bg_1080p" ||
+    RENDER_LAYER === "atmosphere_fg_1080p";
+  const SKIP_ATMO_BG = RENDER_LAYER !== "all" && RENDER_LAYER !== "atmosphere_bg_1080p";
+  const SKIP_ATMO_FG = RENDER_LAYER !== "all" && RENDER_LAYER !== "atmosphere_fg_1080p";
+  const SKIP_EXPLAINER = RENDER_LAYER !== "all" && RENDER_LAYER !== "explainer_1080p";
   const phys = <T extends (...args: any[]) => any>(fn: T): T =>
     (SKIP_PHYSICAL ? ((() => {}) as unknown as T) : fn);
+  const atmoBg = <T extends (...args: any[]) => any>(fn: T): T =>
+    (SKIP_ATMO_BG ? ((() => {}) as unknown as T) : fn);
+  const atmoFg = <T extends (...args: any[]) => any>(fn: T): T =>
+    (SKIP_ATMO_FG ? ((() => {}) as unknown as T) : fn);
   const expl = <T extends (...args: any[]) => any>(fn: T): T =>
     (SKIP_EXPLAINER ? ((() => {}) as unknown as T) : fn);
   const IS_3D_OVERLAY = Boolean(runtimeCtx?.overlayOn3DBackground) || FOR_BLENDER_3D_CARD;
@@ -505,16 +522,18 @@ export function createLive2DCanvasApi(
   const clearGlowStop = pal.isLight ? "rgba(255,244,210,0)" : "rgba(245,199,107,0)";
 
   const drawGlow = (x: number, y: number, radius: number, color?: string, alpha = 0.45) => {
-    const r = Math.max(4, radius);
+    // Inside the 3D Cycles shadow-catcher card, keep prop rim glow compact so it NEVER clips at CROP_W or casts giant box shadows!
+    const effR = FOR_BLENDER_3D_CARD ? Math.min(Math.max(4, radius), 40) : Math.max(4, radius);
+    const effA = FOR_BLENDER_3D_CARD ? alpha * 0.45 : alpha;
     ctx.save();
-    ctx.globalAlpha = clamp01(alpha);
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    ctx.globalAlpha = clamp01(effA);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, effR);
     g.addColorStop(0, color || pal.accent);
     g.addColorStop(0.35, pal.accentGlow);
     g.addColorStop(1, clearGlowStop);
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.arc(x, y, effR, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   };
@@ -899,38 +918,61 @@ export function createLive2DCanvasApi(
   const drawScroll = (x: number, y: number, scale = 1, unrollProgress = 1, glowAlpha = 0.65) => {
     const s = Math.max(0.35, scale);
     const u = clamp01(unrollProgress);
-    const halfW = (18 + 68 * easeOut(u)) * s;
-    const h = 58 * s;
-    if (u > 0.2) drawGlow(x, y, 95 * s * u, pal.accent, glowAlpha * 0.65 * u);
+    const halfW = (18 + 72 * easeOut(u)) * s;
+    const h = 62 * s;
+    if (u > 0.15) drawGlow(x, y, 105 * s * u, pal.accent, glowAlpha * 0.68 * u);
     ctx.save();
     ctx.translate(x, y);
-    // Parchment body
-    const pg = ctx.createLinearGradient(-halfW, 0, halfW, 0);
-    pg.addColorStop(0, "#D4C29E");
-    pg.addColorStop(0.5, "#FBF5E6");
-    pg.addColorStop(1, "#D4C29E");
+    // Warm illuminated manuscript parchment with curved 3D shading
+    const pg = ctx.createLinearGradient(-halfW, -h * 0.45, halfW, h * 0.45);
+    pg.addColorStop(0, "#CFB98E");
+    pg.addColorStop(0.22, "#F6ECDA");
+    pg.addColorStop(0.5, "#FFFDF7");
+    pg.addColorStop(0.78, "#F6ECDA");
+    pg.addColorStop(1, "#C8B184");
     ctx.fillStyle = pg;
     ctx.strokeStyle = pal.accent;
-    ctx.lineWidth = 2 * s;
-    ctx.fillRect(-halfW, -h * 0.45, halfW * 2, h * 0.9);
-    ctx.strokeRect(-halfW, -h * 0.45, halfW * 2, h * 0.9);
-    // Subtle decorative geometric calligraphy line rules (non-text abstract lines)
-    ctx.strokeStyle = "rgba(120, 88, 36, 0.45)";
-    ctx.lineWidth = 2 * s;
+    ctx.lineWidth = 2.4 * s;
+    ctx.beginPath();
+    ctx.roundRect(-halfW, -h * 0.46, halfW * 2, h * 0.92, 4 * s);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner double-border manuscript frame
+    if (u > 0.35) {
+      ctx.strokeStyle = "rgba(180, 134, 46, 0.42)";
+      ctx.lineWidth = 1.2 * s;
+      ctx.strokeRect(-halfW + 7 * s, -h * 0.36, Math.max(4, halfW * 2 - 14 * s), h * 0.72);
+    }
+
+    // Illuminated golden wisdom lines revealing progressively left-to-right
     for (let r = -1; r <= 1; r++) {
+      const rowReveal = clamp01((u - (r + 1) * 0.14) / 0.55);
+      if (rowReveal <= 0.02) continue;
+      const lineSpan = halfW * 0.66 * rowReveal;
+      ctx.strokeStyle = r === 0 ? pal.accent : "rgba(130, 92, 34, 0.62)";
+      ctx.lineWidth = (r === 0 ? 2.8 : 2.1) * s;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(-halfW * 0.68, r * 11 * s);
-      ctx.lineTo(halfW * 0.68, r * 11 * s);
+      ctx.moveTo(-halfW * 0.66, r * 11.5 * s);
+      ctx.lineTo(-halfW * 0.66 + lineSpan * 2, r * 11.5 * s);
       ctx.stroke();
     }
-    // Twin wooden scroll rollers
+
+    // Twin turned cedar & 24K brass scroll rollers
     for (const side of [-1, 1]) {
-      ctx.fillStyle = "#6E4720";
-      ctx.fillRect(side * halfW - 6 * s, -h * 0.56, 12 * s, h * 1.12);
+      const rodGrad = ctx.createLinearGradient(side * halfW - 7 * s, 0, side * halfW + 7 * s, 0);
+      rodGrad.addColorStop(0, "#4B2E12");
+      rodGrad.addColorStop(0.45, "#9A6834");
+      rodGrad.addColorStop(1, "#3A220B");
+      ctx.fillStyle = rodGrad;
+      ctx.beginPath();
+      ctx.roundRect(side * halfW - 6.5 * s, -h * 0.58, 13 * s, h * 1.16, 4 * s);
+      ctx.fill();
       ctx.fillStyle = pal.accent;
       ctx.beginPath();
-      ctx.arc(side * halfW, -h * 0.58, 7 * s, 0, Math.PI * 2);
-      ctx.arc(side * halfW, h * 0.58, 7 * s, 0, Math.PI * 2);
+      ctx.arc(side * halfW, -h * 0.61, 7.5 * s, 0, Math.PI * 2);
+      ctx.arc(side * halfW, h * 0.61, 7.5 * s, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -939,52 +981,109 @@ export function createLive2DCanvasApi(
   const drawHeartLight = (x: number, y: number, scale = 1, clarityProgress = 0.7, t = 0) => {
     const s = Math.max(0.35, scale);
     const c = clamp01(clarityProgress);
-    const pulse = 1 + Math.sin(t * 3.4) * 0.05;
-    drawGlow(x, y, (80 + c * 95) * s, pal.accent, 0.25 + c * 0.55);
+    const pulse = 1 + Math.sin(t * 3.2) * 0.055;
+    drawGlow(x, y, (88 + c * 105) * s, pal.accent, 0.28 + c * 0.56);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(s * pulse, s * pulse);
-    // Clean geometric glowing diamond/octagram heart-light emblem (Salafi Halal, zero cartoon anatomy)
+    // Concentric expanding Sakina (tranquility) rings
+    if (c > 0.25) {
+      for (let ring = 0; ring < 2; ring++) {
+        const rp = ((t * 0.55 + ring * 0.5) % 1 + 1) % 1;
+        ctx.strokeStyle = pal.accent;
+        ctx.globalAlpha = (1 - rp) * c * 0.48;
+        ctx.lineWidth = 2.2 * (1 - rp * 0.5);
+        ctx.beginPath();
+        ctx.arc(0, 0, 34 + rp * 48, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    // Pure 8-pointed Islamic Rub el-Hizb (۞) Noor star emblem (100% Salafi Halal architectural geometry)
     for (let rot = 0; rot < 2; rot++) {
       ctx.save();
-      ctx.rotate(rot * (Math.PI / 4) + t * 0.25 * (rot === 0 ? 1 : -1));
-      ctx.fillStyle = c > 0.45 ? pal.accent : "rgba(70, 85, 110, 0.72)";
-      ctx.globalAlpha = 0.35 + c * 0.55;
-      ctx.fillRect(-26, -26, 52, 52);
-      ctx.strokeStyle = "#FFF8E1";
+      ctx.rotate(rot * (Math.PI / 4) + t * 0.22);
+      const sqG = ctx.createLinearGradient(-28, -28, 28, 28);
+      sqG.addColorStop(0, c > 0.4 ? "#FFF6D6" : "rgba(90, 108, 136, 0.78)");
+      sqG.addColorStop(0.5, c > 0.4 ? pal.accent : "rgba(56, 70, 94, 0.78)");
+      sqG.addColorStop(1, c > 0.4 ? "#B7791F" : "rgba(30, 41, 59, 0.85)");
+      ctx.fillStyle = sqG;
+      ctx.globalAlpha = 0.45 + c * 0.5;
+      ctx.beginPath();
+      ctx.roundRect(-27, -27, 54, 54, 5);
+      ctx.fill();
+      ctx.strokeStyle = "#FFFDF5";
       ctx.lineWidth = 2.2;
-      ctx.strokeRect(-26, -26, 52, 52);
+      ctx.stroke();
       ctx.restore();
     }
+    // Luminous central pearl of Ihlas (sincerity)
+    ctx.globalAlpha = 0.75 + c * 0.25;
+    ctx.fillStyle = "#FFFDF7";
+    ctx.beginPath();
+    ctx.arc(0, 0, 9 + c * 4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   };
 
   const drawShield = (x: number, y: number, scale = 1, glowAlpha = 0.7, hitPulse = 0) => {
     const s = Math.max(0.35, scale);
-    const shake = Math.sin(hitPulse * 18) * 4 * clamp01(hitPulse);
-    drawGlow(x + shake, y, 92 * s, pal.accent, glowAlpha * 0.65);
+    const hp = clamp01(hitPulse);
+    const shake = Math.sin(hp * 18) * 4 * hp;
+    drawGlow(x + shake, y, (96 + hp * 28) * s, pal.accent, glowAlpha * 0.68);
     ctx.save();
     ctx.translate(x + shake, y);
     ctx.scale(s, s);
-    const grad = ctx.createRadialGradient(-10, -14, 6, 0, 0, 56);
-    grad.addColorStop(0, "#FFF3C4");
-    grad.addColorStop(0.45, pal.accent);
-    grad.addColorStop(1, "#4E3410");
+    // Impact golden shockwave ripple when deflecting trials
+    if (hp > 0.04) {
+      ctx.save();
+      ctx.strokeStyle = "#FFF8DC";
+      ctx.globalAlpha = (1 - hp) * 0.85;
+      ctx.lineWidth = 4 * (1 - hp * 0.5);
+      ctx.beginPath();
+      ctx.arc(0, 0, 52 + hp * 46, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // Forged Damascus-gold & obsidian-rimmed round Tawheed shield
+    const grad = ctx.createRadialGradient(-14, -18, 6, 0, 0, 56);
+    grad.addColorStop(0, "#FFF9E2");
+    grad.addColorStop(0.38, pal.accent);
+    grad.addColorStop(0.82, "#8C5E1A");
+    grad.addColorStop(1, "#3A2408");
     ctx.fillStyle = grad;
     ctx.strokeStyle = "#FFF9E6";
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3.4;
     ctx.beginPath();
-    ctx.arc(0, 0, 48, 0, Math.PI * 2);
+    ctx.arc(0, 0, 50, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.strokeStyle = "rgba(40, 26, 8, 0.55)";
-    ctx.lineWidth = 2;
+
+    // Inner recessed geometric ring + 8 brass rivets
+    ctx.strokeStyle = "rgba(38, 22, 6, 0.55)";
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+    ctx.arc(0, 0, 38, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = "#FFF9E6";
+    ctx.fillStyle = "#FFF6D6";
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 44, Math.sin(a) * 44, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Authentic 8-pointed Islamic Khatam star boss in center
+    ctx.strokeStyle = "#FFFDF4";
+    ctx.lineWidth = 2.0;
+    for (let r = 0; r < 2; r++) {
+      ctx.save();
+      ctx.rotate(r * (Math.PI / 4));
+      ctx.strokeRect(-14, -14, 28, 28);
+      ctx.restore();
+    }
+    ctx.fillStyle = "#FFFDF7";
     ctx.beginPath();
-    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   };
@@ -1470,6 +1569,79 @@ export function createLive2DCanvasApi(
     ctx.restore();
   };
 
+  const drawLuxuryGlassCardSurface = (
+    w: number,
+    h: number,
+    radius: number,
+    borderColor: string,
+    shimmerProg: number,
+    opts?: { tint?: "dark" | "crimson" | "emerald"; outerGlow?: boolean },
+  ) => {
+    // 1. Soft outer ambient border halo
+    if (opts?.outerGlow !== false) {
+      ctx.save();
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 8;
+      ctx.globalAlpha *= 0.16;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4, radius + 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // 2. Deep 3-stop smoked obsidian glass gradient
+    const bg = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    if (opts?.tint === "crimson") {
+      bg.addColorStop(0, "rgba(28, 10, 18, 0.93)");
+      bg.addColorStop(0.55, "rgba(16, 7, 13, 0.95)");
+      bg.addColorStop(1, "rgba(9, 4, 8, 0.96)");
+    } else if (opts?.tint === "emerald") {
+      bg.addColorStop(0, "rgba(10, 28, 25, 0.93)");
+      bg.addColorStop(0.55, "rgba(6, 17, 18, 0.95)");
+      bg.addColorStop(1, "rgba(4, 9, 14, 0.96)");
+    } else {
+      bg.addColorStop(0, "rgba(12, 19, 36, 0.93)");
+      bg.addColorStop(0.55, "rgba(6, 11, 22, 0.95)");
+      bg.addColorStop(1, "rgba(3, 6, 14, 0.96)");
+    }
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, radius);
+    ctx.fill();
+
+    // 3. Diagonal 24K Gold / Specular Shimmer Sweep inside glass clip
+    const sh = clamp01(shimmerProg);
+    if (sh > 0.02 && sh < 0.98) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -h / 2, w, h, radius);
+      ctx.clip();
+      const sx = lerp(-w * 0.75, w * 0.75, sh);
+      const sg = ctx.createLinearGradient(sx - 54, -h / 2, sx + 54, h / 2);
+      sg.addColorStop(0, "rgba(255, 255, 255, 0)");
+      sg.addColorStop(0.5, "rgba(255, 242, 195, 0.16)");
+      sg.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.restore();
+    }
+
+    // 4. Crisp metallic border + subtle top inner specular glass highlight
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, radius);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 + radius, -h / 2 + 1.5);
+    ctx.lineTo(w / 2 - radius, -h / 2 + 1.5);
+    ctx.stroke();
+    ctx.restore();
+  };
+
   /**
    * 2. VISUAL EXPLAINER: Cause ➔ Effect Animated Diagram (e.g. 'ИСКРЕНА ДУА' ➔ 'ОПРОЩЕНИЕ')
    */
@@ -1495,25 +1667,21 @@ export function createLive2DCanvasApi(
     const rightColor = opts?.rightTone === "emerald" ? "#34D399" : pal.accent;
 
     ctx.save();
-    // Left Cause Card (Dark-Luxury smoked obsidian glass + refined hairline border)
+    // Left Cause Card (Dark-Luxury smoked obsidian glass + specular shimmer)
     if (leftEnter > 0.02) {
       ctx.save();
       ctx.translate(leftX, cy);
       ctx.scale(0.84 + 0.16 * leftEnter, 0.84 + 0.16 * leftEnter);
       ctx.globalAlpha = clamp01(pr / 0.2);
-      ctx.fillStyle = "rgba(5, 9, 18, 0.90)";
-      ctx.strokeStyle = leftColor;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 18);
-      ctx.fill();
-      ctx.stroke();
+      drawLuxuryGlassCardSurface(cardW, cardH, 18, leftColor, clamp01((pr - 0.08) / 0.55), {
+        tint: opts?.leftTone === "warning" ? "crimson" : "dark",
+      });
       ctx.fillStyle = "#FFFFFF";
       drawFittedExplainerText(String(leftLabel || "").toUpperCase().slice(0, 24), 0, 1, cardW - 28, 25, 16);
       ctx.restore();
     }
 
-    // Animated Golden Connecting Arrow (left card -> right card)
+    // Animated Golden Connecting Arrow + Traveling Noor Pulse Orb
     if (arrowP > 0.02) {
       const x1 = leftX + cardW / 2 + 12;
       const x2 = rightX - cardW / 2 - 14;
@@ -1521,7 +1689,7 @@ export function createLive2DCanvasApi(
       ctx.save();
       ctx.strokeStyle = pal.accent;
       ctx.lineWidth = 8;
-      ctx.globalAlpha = 0.20;
+      ctx.globalAlpha = 0.22;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(x1, cy);
@@ -1533,6 +1701,17 @@ export function createLive2DCanvasApi(
       ctx.moveTo(x1, cy);
       ctx.lineTo(curX, cy);
       ctx.stroke();
+
+      // Traveling luminous pulse pearl along the arrow shaft
+      const pulseU = (pr * 1.8) % 1;
+      if (pulseU <= arrowP) {
+        const px = lerp(x1, x2, pulseU);
+        ctx.fillStyle = "#FFFDF5";
+        ctx.beginPath();
+        ctx.arc(px, cy, 4.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       if (arrowP > 0.72) {
         const hs = 12 * clamp01((arrowP - 0.72) / 0.28);
         ctx.fillStyle = pal.accent;
@@ -1550,26 +1729,15 @@ export function createLive2DCanvasApi(
       ctx.restore();
     }
 
-    // Right Radiant Result Card (Dark-Luxury smoked obsidian glass + hairline metallic border)
+    // Right Radiant Result Card (Dark-Luxury smoked obsidian-emerald glass + shimmer)
     if (rightEnter > 0.02) {
       ctx.save();
       ctx.translate(rightX, cy);
       ctx.scale(0.84 + 0.16 * rightEnter, 0.84 + 0.16 * rightEnter);
       ctx.globalAlpha = clamp01((pr - 0.44) / 0.22);
-      ctx.strokeStyle = rightColor;
-      ctx.lineWidth = 8;
-      ctx.globalAlpha *= 0.18;
-      ctx.beginPath();
-      ctx.roundRect(-cardW / 2 - 2, -cardH / 2 - 2, cardW + 4, cardH + 4, 20);
-      ctx.stroke();
-      ctx.globalAlpha = clamp01((pr - 0.44) / 0.22);
-      ctx.fillStyle = "rgba(5, 9, 18, 0.92)";
-      ctx.strokeStyle = rightColor;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 18);
-      ctx.fill();
-      ctx.stroke();
+      drawLuxuryGlassCardSurface(cardW, cardH, 18, rightColor, clamp01((pr - 0.48) / 0.48), {
+        tint: opts?.rightTone === "emerald" ? "emerald" : "dark",
+      });
       drawMiniHalalIcon("check", -cardW / 2 + 28, 0, 14, rightColor);
       ctx.fillStyle = "#FFFFFF";
       drawFittedExplainerText(String(rightLabel || "").toUpperCase().slice(0, 22), 14, 1, cardW - 60, 25, 16);
@@ -1606,13 +1774,10 @@ export function createLive2DCanvasApi(
       ctx.translate(leftX, cy + dimLeft * 8);
       ctx.scale((0.86 + 0.14 * lEnter) * (1 - dimLeft * 0.07), (0.86 + 0.14 * lEnter) * (1 - dimLeft * 0.07));
       ctx.globalAlpha = clamp01(pr / 0.2) * (1 - dimLeft * 0.38);
-      ctx.fillStyle = "rgba(18, 8, 14, 0.90)";
-      ctx.strokeStyle = leftBad ? "#FB7185" : pal.strokeDim;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 20);
-      ctx.fill();
-      ctx.stroke();
+      drawLuxuryGlassCardSurface(cardW, cardH, 20, leftBad ? "#FB7185" : pal.strokeDim, 0, {
+        tint: leftBad ? "crimson" : "dark",
+        outerGlow: !leftBad,
+      });
       if (leftBad) drawMiniHalalIcon("cross", -cardW / 2 + 32, 0, 15, "#FB7185");
       ctx.fillStyle = leftBad ? "#FECDD3" : "#FFFFFF";
       drawFittedExplainerText(String(leftLabel || "").toUpperCase().slice(0, 22), leftBad ? 16 : 0, 1, cardW - 64, 25, 16);
@@ -1639,28 +1804,17 @@ export function createLive2DCanvasApi(
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Right Card (Elevated & glowing gold/emerald)
+    // Right Card (Elevated & glowing gold/emerald with specular sweep)
     if (rEnter > 0.02) {
       const lift = rightGood ? easeOut(clamp01((pr - 0.5) / 0.35)) * 10 : 0;
       const accentC = rightGood ? pal.accent : "#7DD3FC";
       ctx.save();
       ctx.translate(rightX, cy - lift);
       ctx.scale(0.86 + 0.14 * rEnter + lift * 0.005, 0.86 + 0.14 * rEnter + lift * 0.005);
-      const a = clamp01((pr - 0.25) / 0.22);
-      ctx.strokeStyle = accentC;
-      ctx.lineWidth = 8;
-      ctx.globalAlpha = a * 0.18;
-      ctx.beginPath();
-      ctx.roundRect(-cardW / 2 - 2, -cardH / 2 - 2, cardW + 4, cardH + 4, 22);
-      ctx.stroke();
-      ctx.globalAlpha = a;
-      ctx.fillStyle = "rgba(5, 9, 18, 0.92)";
-      ctx.strokeStyle = accentC;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 20);
-      ctx.fill();
-      ctx.stroke();
+      ctx.globalAlpha = clamp01((pr - 0.25) / 0.22);
+      drawLuxuryGlassCardSurface(cardW, cardH, 20, accentC, clamp01((pr - 0.35) / 0.52), {
+        tint: rightGood ? "emerald" : "dark",
+      });
       if (rightGood) drawMiniHalalIcon("check", -cardW / 2 + 32, 0, 15, "#34D399");
       ctx.fillStyle = "#FFFFFF";
       drawFittedExplainerText(String(rightLabel || "").toUpperCase().slice(0, 22), rightGood ? 16 : 0, 1, cardW - 64, 26, 16);
@@ -1994,6 +2148,177 @@ export function createLive2DCanvasApi(
         ctx.stroke();
       }
     }
+    ctx.restore();
+  };
+
+  /**
+   * 9. VISUAL EXPLAINER (Herk Kit): 2-3 Step Progressive Salafi Checklist Card
+   */
+  const drawStepsLadder = (stepsBg: string[], progress: number, y = 708) => {
+    const cleanSteps = (Array.isArray(stepsBg) ? stepsBg : [])
+      .map((s) => String(s || "").trim().toUpperCase().slice(0, 40))
+      .filter(Boolean)
+      .slice(0, 3);
+    if (cleanSteps.length === 0) return;
+
+    const pr = clamp01(progress);
+    const n = cleanSteps.length;
+    const rowH = 52;
+    const rowGap = 10;
+    const totalH = n * rowH + (n - 1) * rowGap;
+    const cardW = 540;
+    const cy = placeExplainerBox(CX, y, cardW / 2 + 8, totalH / 2 + 6, totalH / 2 + 6);
+
+    ctx.save();
+    for (let i = 0; i < n; i++) {
+      const stepAppear = easeOutBack(clamp01((pr * (n + 0.35) - i * 0.82) / 0.72));
+      if (stepAppear <= 0.02) continue;
+      const isLit = pr >= (i + 0.45) / n;
+      const ry = cy - totalH / 2 + i * (rowH + rowGap) + rowH / 2;
+      const borderCol = isLit ? "#34D399" : pal.accent;
+
+      ctx.save();
+      ctx.translate(CX, ry + (1 - stepAppear) * 12);
+      ctx.scale(0.88 + 0.12 * stepAppear, 0.88 + 0.12 * stepAppear);
+      ctx.globalAlpha = clamp01(stepAppear);
+      drawLuxuryGlassCardSurface(cardW, rowH, 15, borderCol, isLit ? clamp01((pr - i / n) * 1.8) : 0, {
+        tint: isLit ? "emerald" : "dark",
+        outerGlow: isLit,
+      });
+
+      // Left step medallion (1, 2, 3 -> check when completed)
+      const badgeX = -cardW / 2 + 32;
+      ctx.fillStyle = isLit ? "rgba(52, 211, 153, 0.22)" : "rgba(245, 199, 107, 0.16)";
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(badgeX, 0, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (isLit) {
+        drawMiniHalalIcon("check", badgeX, 0, 10, "#34D399");
+      } else {
+        ctx.fillStyle = pal.accent;
+        ctx.font = `800 17px ${EXPLAINER_FONT}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(i + 1), badgeX, 1);
+      }
+
+      ctx.fillStyle = "#FFFFFF";
+      drawFittedExplainerText(cleanSteps[i], 16, 1, cardW - 84, 22, 15);
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
+  /**
+   * 10. VISUAL EXPLAINER (Herk Kit): Regal Glassmorphic Wisdom Card with 24K Gold Top Bar & Rub el-Hizb Star
+   */
+  const drawSacredLightCard = (headerBg: string, bodyBg: string, progress: number, y = 682) => {
+    const hdr = String(headerBg || "").trim().toUpperCase().slice(0, 38);
+    const bdy = String(bodyBg || "").trim().toUpperCase().slice(0, 48);
+    if (!hdr && !bdy) return;
+
+    const pr = clamp01(progress);
+    const enter = easeOutBack(clamp01(pr / 0.36));
+    const cardW = 590;
+    const cardH = hdr && bdy ? 92 : 66;
+    const cy = placeExplainerBox(CX, y, cardW / 2 + 8, cardH / 2 + 8, cardH / 2 + 8);
+    if (enter <= 0.02) return;
+
+    ctx.save();
+    ctx.translate(CX, cy + (1 - enter) * 14);
+    ctx.scale(0.86 + 0.14 * enter, 0.86 + 0.14 * enter);
+    ctx.globalAlpha = clamp01(pr / 0.22);
+    drawLuxuryGlassCardSurface(cardW, cardH, 20, pal.accent, clamp01((pr - 0.25) / 0.55), { tint: "dark" });
+
+    // Top 24K gold accent crown bar
+    ctx.fillStyle = pal.accent;
+    ctx.beginPath();
+    ctx.roundRect(-92, -cardH / 2 - 2, 184, 4.5, 2.5);
+    ctx.fill();
+
+    // Subtle 8-point Rub el-Hizb geometric star accents on left & right
+    for (const side of [-1, 1]) {
+      const sx = side * (cardW / 2 - 28);
+      ctx.save();
+      ctx.translate(sx, 0);
+      ctx.strokeStyle = pal.accent;
+      ctx.globalAlpha *= 0.68;
+      ctx.lineWidth = 1.5;
+      for (let r = 0; r < 2; r++) {
+        ctx.save();
+        ctx.rotate(r * (Math.PI / 4));
+        ctx.strokeRect(-7, -7, 14, 14);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    if (hdr && bdy) {
+      ctx.fillStyle = pal.accent;
+      drawFittedExplainerText(hdr, 0, -17, cardW - 96, 19, 14);
+      ctx.fillStyle = "#FFFFFF";
+      drawFittedExplainerText(bdy, 0, 15, cardW - 96, 26, 16);
+    } else {
+      ctx.fillStyle = "#FFFFFF";
+      drawFittedExplainerText(hdr || bdy, 0, 1, cardW - 96, 25, 16);
+    }
+    ctx.restore();
+  };
+
+  /**
+   * Pure Architectural 8-Pointed Islamic Rub el-Hizb (۞) Geometric Light Seal (100% Salafi Halal)
+   */
+  const drawIslamicGeometricSeal = (
+    x: number,
+    y: number,
+    radius = 68,
+    progress = 1,
+    t = 0,
+    color = pal.accent,
+  ) => {
+    const pr = clamp01(progress);
+    const enter = easeOutBack(clamp01(pr / 0.4));
+    if (enter <= 0.02) return;
+    const r = Math.max(24, Math.min(165, radius)) * enter;
+    drawGlow(x, y, r * 1.85, color, 0.42 * clamp01(pr / 0.3));
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = clamp01(pr / 0.25);
+
+    // Outer scalloped architectural ring
+    ctx.strokeStyle = color;
+    ctx.globalAlpha *= 0.42;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.08, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Dual counter-rotating 8-point Khatam squares
+    ctx.globalAlpha = clamp01(pr / 0.25) * 0.92;
+    const sq = r * 0.72;
+    for (let k = 0; k < 2; k++) {
+      ctx.save();
+      ctx.rotate(k * (Math.PI / 4) + t * 0.18);
+      ctx.strokeStyle = k === 0 ? "#FFFDF5" : color;
+      ctx.lineWidth = 2.8;
+      ctx.fillStyle = "rgba(245, 199, 107, 0.10)";
+      ctx.beginPath();
+      ctx.roundRect(-sq, -sq, sq * 2, sq * 2, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Center luminous pearl
+    ctx.fillStyle = "#FFFDF7";
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(5, r * 0.15), 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   };
 
@@ -2732,59 +3057,58 @@ export function createLive2DCanvasApi(
     ctx.restore();
   };
 
-  /** Monumental stylized curved earth horizon where heavy dark shadows dissolve into golden mercy */
+  /** Monumental translucent curved horizon aurora where dark haze dissolves into golden mercy (NEVER obscures foreground characters!) */
   const drawEarthHorizonGlow = (cx: number, y: number, radius = 250, clarityProgress = 0.5, t = 0) => {
     const cl = clamp01(clarityProgress);
     const r = Math.max(80, Math.min(360, radius));
     ctx.save();
-    // Rising golden atmospheric halo along the earth arc
-    const halo = ctx.createRadialGradient(cx, y, r * 0.45, cx, y, r * 1.42);
-    halo.addColorStop(0, "rgba(255, 215, 115, 0)");
-    halo.addColorStop(0.68, pal.accentGlow);
+    // 1. Soft feathered golden-emerald horizon aurora (zero hard opaque dark dome over actors!)
+    const halo = ctx.createRadialGradient(cx, y, r * 0.25, cx, y, r * 1.45);
+    halo.addColorStop(0, "rgba(255, 224, 140, 0.06)");
+    halo.addColorStop(0.55, pal.accentGlow);
     halo.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.globalAlpha = 0.28 + cl * 0.62;
+    ctx.globalAlpha = 0.24 + cl * 0.44;
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(cx, y, r * 1.4, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.arc(cx, y, r * 1.45, Math.PI * 1.03, Math.PI * 1.97);
     ctx.lineTo(cx, y);
     ctx.closePath();
     ctx.fill();
 
-    // Stylized curved earth dome (top arc cleanly visible above ground)
-    const domeGrad = ctx.createLinearGradient(cx, y - r, cx, y + 10);
-    domeGrad.addColorStop(0, cl > 0.5 ? "#2B5E58" : "#1C293C");
-    domeGrad.addColorStop(1, "#0B1524");
-    ctx.globalAlpha = 0.88;
-    ctx.fillStyle = domeGrad;
+    // 2. Subtle translucent atmospheric veil inside horizon rim (alpha <= 0.22 so 3D floor & actors shine through 100%!)
+    const veilGrad = ctx.createLinearGradient(cx, y - r, cx, y);
+    veilGrad.addColorStop(0, cl > 0.45 ? "rgba(52, 211, 153, 0.18)" : "rgba(148, 163, 184, 0.14)");
+    veilGrad.addColorStop(1, "rgba(15, 23, 42, 0)");
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = veilGrad;
     ctx.beginPath();
-    ctx.arc(cx, y, r, Math.PI * 1.06, Math.PI * 1.94);
+    ctx.arc(cx, y, r, Math.PI * 1.08, Math.PI * 1.92);
     ctx.closePath();
     ctx.fill();
 
-    // Golden mercy wave sweeping upward across the earth arc
+    // 3. Crisp sweeping 24K golden horizon light arc
     ctx.strokeStyle = pal.accent;
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = "round";
     ctx.shadowColor = pal.accentGlow;
-    ctx.shadowBlur = 18;
-    ctx.globalAlpha = 0.55 + cl * 0.45;
+    ctx.shadowBlur = 16;
+    ctx.globalAlpha = 0.52 + cl * 0.46;
     ctx.beginPath();
-    ctx.arc(cx, y, r, Math.PI * (1.5 - 0.42 * cl), Math.PI * (1.5 + 0.42 * cl));
+    ctx.arc(cx, y, r, Math.PI * (1.5 - 0.42 * Math.max(0.22, cl)), Math.PI * (1.5 + 0.42 * Math.max(0.22, cl)));
     ctx.stroke();
 
-    // Dissolving dark dust specks floating away as clarity increases
-    if (cl < 0.92) {
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = "rgba(30, 38, 56, 0.72)";
-      ctx.globalAlpha = (1 - cl) * 0.75;
-      for (let i = 0; i < 9; i++) {
-        const ang = Math.PI * (1.18 + (i / 8) * 0.64);
-        const lift = cl * 75 + Math.sin(t * 2 + i) * 8;
-        const px = cx + Math.cos(ang) * (r + 12 + lift);
-        const py = y + Math.sin(ang) * (r + 12 + lift);
-        ctx.beginPath();
-        ctx.arc(px, py, (7 + (i % 3) * 3) * (1 - cl * 0.6), 0, Math.PI * 2);
-        ctx.fill();
-      }
+    // 4. Ascending luminous golden light pearls rising from the horizon arc
+    ctx.shadowBlur = 0;
+    for (let i = 0; i < 9; i++) {
+      const ang = Math.PI * (1.16 + (i / 8) * 0.68);
+      const lift = ((t * 28 + i * 19) % 85) * (0.4 + cl * 0.6);
+      const px = cx + Math.cos(ang) * (r + 8 + lift);
+      const py = y + Math.sin(ang) * (r + 8 + lift);
+      ctx.fillStyle = i % 2 === 0 ? "#FFFDF5" : pal.accent;
+      ctx.globalAlpha = (1 - lift / 90) * (0.45 + cl * 0.45);
+      ctx.beginPath();
+      ctx.arc(px, py, 2.8 + (i % 3) * 1.1, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   };
@@ -2862,18 +3186,18 @@ export function createLive2DCanvasApi(
     blendPerson3D,
     drawPerson,
     drawPrayerMat: phys(drawPrayerMat),
-    drawFootprints: phys(drawFootprints),
-    drawSparkTrail: phys(drawSparkTrail),
-    drawGroundRipple: phys(drawGroundRipple),
-    drawRainOrMist: phys(drawRainOrMist),
+    drawFootprints: atmoFg(drawFootprints),
+    drawSparkTrail: atmoFg(drawSparkTrail),
+    drawGroundRipple: atmoFg(drawGroundRipple),
+    drawRainOrMist: atmoBg(drawRainOrMist),
     drawGiftParcel: phys(drawGiftParcel),
     drawScroll: phys(drawScroll),
     drawHeartLight: phys(drawHeartLight),
     drawShield: phys(drawShield),
     drawKey: phys(drawKey),
     drawChains: phys(drawChains),
-    drawDarkArrows: phys(drawDarkArrows),
-    drawCrescentDawn: phys(drawCrescentDawn),
+    drawDarkArrows: atmoFg(drawDarkArrows),
+    drawCrescentDawn: atmoBg(drawCrescentDawn),
     drawStoneBurden: phys(drawStoneBurden),
     drawTextBadge: expl(drawTextBadge),
     drawCustomPhysical: (fn: (c: any) => void) => {
@@ -2902,22 +3226,25 @@ export function createLive2DCanvasApi(
     drawFlowArrow: expl(drawFlowArrow),
     drawVerdictStamp: expl(drawVerdictStamp),
     drawTransformationSplit: expl(drawTransformationSplit),
-    drawSkyCloudsClearing: phys(drawSkyCloudsClearing),
-    drawEarthHorizonGlow: phys(drawEarthHorizonGlow),
-    drawRisingDuaRays: phys(drawRisingDuaRays),
+    drawStepsLadder: expl(drawStepsLadder),
+    drawSacredLightCard: expl(drawSacredLightCard),
+    drawIslamicGeometricSeal: phys(drawIslamicGeometricSeal),
+    drawSkyCloudsClearing: atmoBg(drawSkyCloudsClearing),
+    drawEarthHorizonGlow: atmoBg(drawEarthHorizonGlow),
+    drawRisingDuaRays: atmoFg(drawRisingDuaRays),
     drawArch: phys(drawArch),
     drawPillar: phys(drawPillar),
-    drawGlow: phys(drawGlow),
-    drawLightBeam: phys(drawLightBeam),
+    drawGlow: atmoFg(drawGlow),
+    drawLightBeam: atmoFg(drawLightBeam),
     drawGround: phys(drawGround),
     drawPath: phys(drawPath),
     drawTree: phys(drawTree),
     drawBook: phys(drawBook),
     drawLantern: phys(drawLantern),
-    drawParticles: phys(drawParticles),
-    drawWaves: phys(drawWaves),
-    drawStars: phys(drawStars),
-    drawCloud: phys(drawCloud),
+    drawParticles: atmoFg(drawParticles),
+    drawWaves: atmoFg(drawWaves),
+    drawStars: atmoBg(drawStars),
+    drawCloud: atmoBg(drawCloud),
     drawMountain: phys(drawMountain),
     drawSteps: phys(drawSteps),
     drawDoor: phys(drawDoor),
@@ -3026,12 +3353,15 @@ export async function compileLiveShotCode(
       runtimeCtx?: LiveShotRuntimeContext,
     ) => {
       const api = createLive2DCanvasApi(ctx, pal, runtimeCtx);
-      const isExplainerOnlyPass = runtimeCtx?.renderLayer === "explainer_1080p";
+      const isNonPhysicalPass =
+        runtimeCtx?.renderLayer === "explainer_1080p" ||
+        runtimeCtx?.renderLayer === "atmosphere_bg_1080p" ||
+        runtimeCtx?.renderLayer === "atmosphere_fg_1080p";
       ctx.save();
       try {
         // Bare freehand `ctx.*` calls draw ONLY on the physical pass ("all" / "actor_3d_card"),
-        // never duplicating inside "explainer_1080p" (use api.drawCustomExplainer for crisp 1080p custom art!)
-        sandbox.__ctx = isExplainerOnlyPass ? noopCtx : ctx;
+        // never duplicating inside "explainer_1080p" or atmosphere passes!
+        sandbox.__ctx = isNonPhysicalPass ? noopCtx : ctx;
         sandbox.__p = clamp01(p);
         sandbox.__t = t;
         sandbox.__voice = voice;

@@ -1654,7 +1654,7 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
     ctx.fill();
   }
 
-  // Helper: draw 2-bone articulated arm with modest sleeve & blank rounded skin hand (0 fingers!)
+  // Helper: draw 2-bone articulated arm with gracefully draped modest Qamis sleeve, woven cuff & blank rounded hand (0 fingers!)
   const drawSleeveArm = (
     sh: { x: number; y: number },
     el: { x: number; y: number },
@@ -1664,32 +1664,63 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
     skinColor: string,
     isReflection = false,
   ) => {
-    const wristX = lerp(el.x, ha.x, 0.84);
-    const wristY = lerp(el.y, ha.y, 0.84);
+    const wristX = lerp(el.x, ha.x, 0.85);
+    const wristY = lerp(el.y, ha.y, 0.85);
+
+    // Upper sleeve (shoulder -> elbow) + gracefully wider draped forearm sleeve (elbow -> wrist)
+    const upperW = sleeveW * 0.94;
+    const foreW = sleeveW * 1.14;
     ctx.strokeStyle = sleeveColor;
-    ctx.lineWidth = sleeveW;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = upperW;
     ctx.beginPath();
     ctx.moveTo(sh.x, sh.y);
     ctx.lineTo(el.x, el.y);
+    ctx.stroke();
+
+    ctx.lineWidth = foreW;
+    ctx.beginPath();
+    ctx.moveTo(el.x, el.y);
     ctx.lineTo(wristX, wristY);
     ctx.stroke();
 
+    // Subtle underside sleeve fold line
     if (!isReflection) {
-      ctx.strokeStyle = lit3D ? lit3D.rimLightColor : "rgba(22, 26, 36, 0.14)";
       ctx.save();
-      if (lit3D) ctx.globalAlpha = alpha * lit3D.rimLightAlpha * 0.42;
-      ctx.lineWidth = (lit3D ? 1.8 : 1.4) * scale;
+      ctx.strokeStyle = cuffColor;
+      ctx.globalAlpha = alpha * 0.35;
+      ctx.lineWidth = 1.6 * scale;
+      ctx.beginPath();
+      ctx.moveTo(lerp(sh.x, el.x, 0.35), lerp(sh.y, el.y, 0.35) + 3 * scale);
+      ctx.lineTo(el.x, el.y + 3.5 * scale);
+      ctx.lineTo(wristX, wristY + 3 * scale);
       ctx.stroke();
       ctx.restore();
     }
 
+    if (!isReflection) {
+      ctx.strokeStyle = lit3D ? lit3D.rimLightColor : "rgba(22, 26, 36, 0.14)";
+      ctx.save();
+      if (lit3D) ctx.globalAlpha = alpha * lit3D.rimLightAlpha * 0.48;
+      ctx.lineWidth = (lit3D ? 2.0 : 1.4) * scale;
+      ctx.beginPath();
+      ctx.moveTo(sh.x, sh.y);
+      ctx.lineTo(el.x, el.y);
+      ctx.lineTo(wristX, wristY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Tailored woven cuff band at wrist
     ctx.strokeStyle = cuffColor;
-    ctx.lineWidth = sleeveW * 0.88;
+    ctx.lineWidth = foreW * 0.96;
     ctx.beginPath();
-    ctx.moveTo(lerp(el.x, ha.x, 0.78), lerp(el.y, ha.y, 0.78));
+    ctx.moveTo(lerp(el.x, ha.x, 0.77), lerp(el.y, ha.y, 0.77));
     ctx.lineTo(wristX, wristY);
     ctx.stroke();
 
+    // Smooth round fingerless palm (100% Salafi Halal: 0 fingers!)
     ctx.fillStyle = skinColor;
     ctx.beginPath();
     ctx.arc(ha.x, ha.y, handR, 0, Math.PI * 2);
@@ -1828,6 +1859,34 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
       ctx.lineTo(placketX, sk.chest.y + 18 * scale);
       ctx.stroke();
 
+      // Dynamic flowing cloth pleat folds reacting to stride & robeTrail
+      const pleatSway = (frontFacing ? 0 : rig.robeTrail * 12 * facing * scale);
+      ctx.strokeStyle = pal.collar;
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.28;
+      ctx.lineWidth = 1.6 * scale;
+      for (const offsetSign of [-1, 1]) {
+        const px0 = sk.chest.x + offsetSign * 9 * scale;
+        const pxMid = sk.pelvis.x + offsetSign * 14 * scale + pleatSway * 0.4;
+        const pxBot = sk.pelvis.x + offsetSign * (17 + rig.robeFlare * 6) * scale + pleatSway;
+        ctx.beginPath();
+        ctx.moveTo(px0, sk.chest.y + 24 * scale);
+        ctx.quadraticCurveTo(pxMid, sk.pelvis.y + 28 * scale, pxBot, Math.min(groundY - 12 * scale, sk.pelvis.y + 72 * scale));
+        ctx.stroke();
+      }
+      // Subtle dignified golden woven Qamis/Bisht hem trim line
+      if (lit3D) {
+        ctx.strokeStyle = lit3D.rimLightColor;
+        ctx.globalAlpha = alpha * 0.42;
+        ctx.lineWidth = 1.8 * scale;
+        const hemTrimY = Math.min(groundY - 12 * scale, sk.pelvis.y + (isSeated ? 33 : 74) * scale);
+        ctx.beginPath();
+        ctx.moveTo(sk.pelvis.x - 36 * scale, hemTrimY);
+        ctx.lineTo(sk.pelvis.x + 36 * scale, hemTrimY);
+        ctx.stroke();
+      }
+      ctx.restore();
+
       ctx.fillStyle = pal.collar;
       ctx.beginPath();
       ctx.ellipse(sk.neck.x, sk.neck.y + 2 * scale, 13 * scale, 5 * scale, 0, 0, Math.PI * 2);
@@ -1839,7 +1898,7 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
       const lx0 = sk.chest.x + lit3D.keyLightDirX * 55 * scale;
       const lx1 = sk.chest.x - lit3D.keyLightDirX * 55 * scale;
       const wrapGrad = ctx.createLinearGradient(lx0, sk.neck.y, lx1, groundY);
-      wrapGrad.addColorStop(0, "rgba(255, 232, 178, 0.16)");
+      wrapGrad.addColorStop(0, "rgba(255, 232, 178, 0.19)");
       wrapGrad.addColorStop(0.48, "rgba(0, 0, 0, 0)");
       wrapGrad.addColorStop(1, `rgba(${lit3D.contactShadowRgb}, 0.28)`);
       ctx.fillStyle = wrapGrad;
@@ -1847,14 +1906,17 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
     }
     ctx.restore();
 
-    // Rim-light contour edge hugging the character in 3D Cycles worlds (or thin crisp edge in 2D)
+    // Dual Cinema Rim-Light contour edge hugging the character in 3D Cycles worlds (24K gold key rim + subtle cool moonlight fill)
     if (!isReflection) {
       traceThobePath();
       if (lit3D) {
         ctx.save();
+        ctx.strokeStyle = "rgba(147, 197, 253, 0.22)";
+        ctx.lineWidth = 3.2 * scale;
+        ctx.stroke();
         ctx.strokeStyle = lit3D.rimLightColor;
-        ctx.globalAlpha = alpha * lit3D.rimLightAlpha * 0.58;
-        ctx.lineWidth = 2.1 * scale;
+        ctx.globalAlpha = alpha * lit3D.rimLightAlpha * 0.68;
+        ctx.lineWidth = 2.2 * scale;
         ctx.stroke();
         ctx.restore();
       } else {
@@ -1946,6 +2008,13 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
       const kShadeX = facing > 0 ? -kufiW - 2 : -kufiW * 0.12;
       ctx.fillRect(kShadeX, kufiTopY - 4, kufiW * 1.12, headRy);
     }
+    // Tailored woven Taqiyah rim band along base of prayer cap
+    ctx.strokeStyle = "rgba(196, 184, 162, 0.52)";
+    ctx.lineWidth = 2.2 * scale;
+    ctx.beginPath();
+    ctx.moveTo(-kufiW * 0.96, kufiRimY - headRy * 0.08);
+    ctx.quadraticCurveTo(0, kufiRimY + headRy * 0.05, kufiW * 0.96, kufiRimY - headRy * 0.08);
+    ctx.stroke();
     ctx.restore();
 
     if (!isReflection) {

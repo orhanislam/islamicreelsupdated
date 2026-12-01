@@ -4005,6 +4005,33 @@ function drawAnimatedBlender3DStoryLayer(
     drawSeqAtProgress(framePaths, sceneProg, 1.0, lockExact1To1Projection);
   }
 
+  // Subtle 24K Gold Anamorphic Sanctuary Light-Sweep on scene cuts + 0.0s Opening Focal Bloom
+  if (prevScene && localT < 0.34) {
+    const trP = clamp01(localT / 0.34);
+    const flareA = Math.sin(trP * Math.PI) * 0.20;
+    const sweepX = STAGE_CX + (trP - 0.5) * 620;
+    ctx.save();
+    ctx.globalAlpha = flareA;
+    const flareG = ctx.createRadialGradient(sweepX, STAGE_CY, 12, sweepX, STAGE_CY, 440);
+    flareG.addColorStop(0, palette.accent);
+    flareG.addColorStop(0.45, palette.accentGlow);
+    flareG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = flareG;
+    ctx.fillRect(0, 420, W, 860);
+    ctx.restore();
+  } else if (tSec < 1.5) {
+    const hookBloom = (1 - clamp01(tSec / 1.5)) * 0.18;
+    ctx.save();
+    ctx.globalAlpha = hookBloom;
+    const hookG = ctx.createRadialGradient(STAGE_CX, STAGE_CY, 20, STAGE_CX, STAGE_CY, 480);
+    hookG.addColorStop(0, palette.accent);
+    hookG.addColorStop(0.5, palette.accentGlow);
+    hookG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = hookG;
+    ctx.fillRect(0, 400, W, 900);
+    ctx.restore();
+  }
+
   // Dark-Luxury OLED cinema edge vignette + deep top/bottom readability scrims so White & 24K Gold text pops!
   ctx.save();
   const edgeVig = ctx.createRadialGradient(W / 2, H * 0.46, W * 0.28, W / 2, H * 0.46, H * 0.62);
@@ -4562,7 +4589,31 @@ export function renderMotionFrame(
         : undefined;
 
       if (actorAlreadyInside3D) {
-        // HYBRID CRISP 1080p @ 60FPS FOREGROUND ACTOR PASS:
+        if (isHybridCrispVfx) {
+          // PASS 1 (UNCLIPPED 1080p60 BACKGROUND ATMOSPHERE):
+          // Render sky clouds, crescent dawn, rain/mist & translucent earth horizon aurora FULL-BLEED (1080x1920)
+          // BEHIND the character so they NEVER get rectangularly chopped by actorCropRect and NEVER cover the actor!
+          tryDrawLiveCoded3DOverlay(
+            ctx,
+            active,
+            sceneProg,
+            localT,
+            voiceEnergy,
+            palette,
+            sceneAlpha,
+            options.compiledLiveShots,
+            effectiveTitle,
+            {
+              overlayOn3DBackground: true,
+              renderLayer: "atmosphere_bg_1080p",
+              storyScene: activeStoryScene,
+              projectedFloorOverride,
+              characterStyle: "tanzil_vector",
+            },
+          );
+        }
+
+        // PASS 2 (HYBRID CRISP 1080p @ 60FPS FOREGROUND ACTOR & SOLID PROPS):
         // Blender Cycles ALREADY raytraced the real 3D shadow, glossy marble reflection, contact AO &
         // golden bounce light (`visible_camera=False`). Now blit the razor-sharp 1080p60 physical actor
         // directly into Blender's exact `world_to_camera_view` screen rect so shoe soles lock to Z=0.000m!
@@ -4640,7 +4691,30 @@ export function renderMotionFrame(
           ctx.restore();
         }
 
-        // DUAL-LAYER 1080p @ 60FPS EXPLAINER PASS:
+        if (isHybridCrispVfx) {
+          // PASS 3 (UNCLIPPED 1080p60 FOREGROUND VOLUMETRIC LIGHT & PARTICLES):
+          // Render dua rays, god-rays, spark trails, ground ripples & particles across the full 1080x1920 frame!
+          tryDrawLiveCoded3DOverlay(
+            ctx,
+            active,
+            sceneProg,
+            localT,
+            voiceEnergy,
+            palette,
+            sceneAlpha,
+            options.compiledLiveShots,
+            effectiveTitle,
+            {
+              overlayOn3DBackground: true,
+              renderLayer: "atmosphere_fg_1080p",
+              storyScene: activeStoryScene,
+              projectedFloorOverride,
+              characterStyle: "tanzil_vector",
+            },
+          );
+        }
+
+        // PASS 4 (DUAL-LAYER 1080p @ 60FPS EXPLAINER CARDS):
         // Render ONLY the razor-sharp 1080x1920 @ 60fps visual explainer callouts, arrows,
         // stacking blocks, comparison cards & meters synced to the actor's coordinates (0 duplicate actors!)
         tryDrawLiveCoded3DOverlay(
