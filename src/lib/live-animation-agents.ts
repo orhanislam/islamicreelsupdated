@@ -384,6 +384,7 @@ export async function runLiveFrameDirectorAgent(params: {
 
 СТРОГИ САЛАФИ ХАЛАЛ ПРАВИЛА (ЗАДЪЛЖИТЕЛНИ):
 - Персонажите (когато useCharacter=true) са САМО 100% безлики плоски 2D мъжки фигури (0 очи, 0 нос, 0 уста, 0 лица, 0 пръсти, 0 жени, 0 животни/птици, 0 музикални инструменти, 0 магия/кристални топки).
+- АБСОЛЮТНА ЗАБРАНА ЗА РИСУВАНЕ НА АМУЛЕТИ, СИНИ ОЧИ И ШИРК ПРЕДМЕТИ (ДОРИ КОГАТО ТЕКСТЪТ ГИ ОПРОВЕРГАВА!): Дори ако изречението опровергава червени конци, синьо око против уроки (назар), амулети, талисмани, магия, гадаене, зодии или идоли — СТРОГО ЗАБРАНЕНО е да се рисува синьо око, концентрични сини/бели кръгове със зеница, червен конец/гривна, талисман, амулет, кристална топка или идол! Визуализирай заблудата САМО чрез разкъсващи се тъмни окови (drawChains), разпадащ се тъмен камък на тежестта (drawStoneBurden) и зачеркната текстова карта (✕ СУЕВЕРИЕ), срещупоставени на златния щит на Таухида (drawShield), отворения Коран (drawBook) и лъчите на дуата (drawRisingDuaRays)!
 
 ВЪРНИ САМО ВАЛИДЕН JSON обект:
 {
@@ -440,6 +441,10 @@ export async function runLiveFrameDirectorAgent(params: {
         .map((sc, idx) => {
           const sym = flags[idx];
           const stage = getStage3DProfile(sc.blenderStoryScene);
+          const mentionsSuperstition =
+            /(?:урок|конец|конци|синьо\s*око|назар|амулет|талисман|маги|гадан|врач|зоди|хороскоп|идол)/iu.test(
+              `${title} ${sc.spokenText} ${sc.headlineTop} ${sc.headlineAccent}`,
+            );
           return [
             `--- SENTENCE sceneIndex=${sc.index} [${sc.startSec.toFixed(2)}s -> ${sc.endSec.toFixed(2)}s, ${sc.durationSec.toFixed(1)}s] ---`,
             `Spoken BG: "${sc.spokenText.slice(0, 280)}"`,
@@ -448,6 +453,11 @@ export async function runLiveFrameDirectorAgent(params: {
             `Rear 3D Landmark (DO NOT OBSTRUCT OR DUPLICATE IN CENTER): ${stage.rearLandmarkEn}`,
             `Open Walkable 3D Floor: ${stage.clearForegroundEn}`,
             `SYMBOLIC_ONLY: ${sym ? "TRUE (ZERO HUMANS ALLOWED — PROPHET/ANGEL SAFE!)" : "FALSE (1-2 faceless 2D male believers allowed on open 3D floor)"}`,
+            ...(mentionsSuperstition
+              ? [
+                  `⚠️ ANTI-SHIRK VISUAL GUARD: Even though this sentence refutes superstitions/amulets/red-threads/evil-eye, NEVER describe or draw any blue eye, nazar bead, red thread/bracelet, amulet, talisman, or occult symbol! Represent false superstition ONLY via shattering dark chains (drawChains), crumbling dark stone (drawStoneBurden), or a crossed-out text card (✕ СУЕВЕРИЕ) contrasted with drawShield / drawBook / drawRisingDuaRays!`,
+                ]
+              : []),
           ].join("\n");
         })
         .join("\n\n");
@@ -689,6 +699,7 @@ ${LIVE_CODER_API_REFERENCE}
    - Ако за дадена сцена е указано USE_CHARACTER=FALSE (или SYMBOLIC_ONLY=TRUE) -> НИКОГА не извиквай drawPerson3D, blendPerson3D или drawPerson! Създай МОЩНА, 100% БЕЗ ЧОВЕК визуално-обяснителна анимация с уникални custom векторни обекти (api.drawCustomPhysical + api.drawCustomExplainer), пропсове, лъчи, облаци, земя, везни, вериги, свитъци и обяснителни графики!
    - Ако USE_CHARACTER=TRUE -> впиши безликия 2D вярващ естествено по 3D пода с blendPerson3D + уникални пропсове и 1080p обяснителни графики!
    - СВОБОДНО ТВОРЧЕСТВО БЕЗ ШАБЛОНИ: Когато изречението описва конкретен уникален предмет (напр. пукната кана, огледало, мост, корени, везна с диамант срещу планини), НАРИСУВАЙ ГО НА ЖИВО с api.drawCustomPhysical(function(c){ ... }) вместо да повтаряш едни и същи готови икони!
+   - ЗАБРАНА ЗА РИСУВАНЕ НА АМУЛЕТИ/ОЧИ И ЗАСТЪПВАНЕ НА ПЕЧАТИ: ДОРИ когато текстът опровергава червени конци, синьо око против уроки (назар), амулети, талисмани или магия — АБСОЛЮТНО ЗАБРАНЕНО е да рисуваш синьо око (концентрични сини/бели кръгове), червен конец, амулет или талисман в drawCustomPhysical/drawCustomExplainer (използвай САМО drawChains, drawStoneBurden, drawShield, drawBook и текстова карта)! Също така НИКОГА не слагай drawVerdictStamp върху или в същата сцена с drawCauseEffectFlow, drawComparisonCards или drawTransformationSplit (те вече съдържат вградена отметка ✓ / хикс ✕!).
 6. БЕЗОПАСЕН JS: Забранени са process, require, import, eval, Function, fetch, global, window, document, setTimeout, setInterval, while(true), for(;;). Не използвай променливи, които не си декларирал (strict mode!).
 
 ВЪРНИ САМО ВАЛИДЕН JSON обект:
@@ -716,6 +727,10 @@ ${LIVE_CODER_API_REFERENCE}
         .map((fp) => {
           const sc = sentenceByIdx.get(fp.sceneIndex);
           const stage = getStage3DProfile(fp.blenderStoryScene);
+          const mentionsSuperstition =
+            /(?:урок|конец|конци|синьо\s*око|назар|амулет|талисман|маги|гадан|врач|зоди|хороскоп|идол)/iu.test(
+              `${title} ${sc?.spokenText || ""} ${fp.shotTitleBg} ${fp.visualExplanationBg || ""}`,
+            );
           return [
             `=== SHOT sceneIndex=${fp.sceneIndex} (${sc ? `${sc.durationSec.toFixed(1)}s` : "3.5s"}) ===`,
             `Spoken BG: "${sc?.spokenText?.slice(0, 260) || ""}"`,
@@ -725,6 +740,11 @@ ${LIVE_CODER_API_REFERENCE}
             `Exact Bulgarian Callout Labels to display: ${(fp.calloutLabelsBg || []).join(" | ")}`,
             `USE_CHARACTER: ${fp.symbolicOnly || fp.useCharacter === false ? "FALSE (PURE CHARACTER-FREE VISUAL ANIMATION — ZERO drawPerson/drawPerson3D/blendPerson3D CALLS!)" : "TRUE (faceless 2D male believer on open 3D floor + explainer graphics)"}`,
             `SYMBOLIC_ONLY: ${fp.symbolicOnly ? "TRUE (PROPHET/ANGEL HARD BLOCK — ZERO HUMANS!)" : "FALSE"}`,
+            ...(mentionsSuperstition
+              ? [
+                  `⚠️ ANTI-SHIRK VISUAL GUARD: DO NOT draw any evil-eye bead, concentric blue/white circles, red thread, amulet, or talisman in drawCustomPhysical/drawCustomExplainer! Use ONLY drawChains / drawStoneBurden / drawShield / drawBook + text cards!`,
+                ]
+              : []),
             `3D Background: ${fp.blenderStoryScene} (${stage.rearLandmarkEn})`,
             `3D Stage Integration: ${fp.stageIntegrationNote}`,
             `3D Floor Path: x ${fp.startX} -> ${fp.endX}, depth01 ${fp.startDepth} -> ${fp.endDepth}`,
@@ -802,6 +822,36 @@ ${LIVE_CODER_API_REFERENCE}
         ok: false,
         safeCode: undefined,
         reason: `Too many stacked UI boxes (${widgetMatches.length}) — minimalist luxury TikTok rule allows at most 1–2 clean explainer graphics per scene!`,
+      };
+    }
+    // Prevent redundant VerdictStamp overlapping wide banner cards (which already render built-in ✓ / ✕ icons!)
+    if (
+      /\bdrawVerdictStamp\s*\(/i.test(rawCode) &&
+      /\b(?:drawCauseEffectFlow|drawComparisonCards|drawTransformationSplit)\s*\(/i.test(rawCode)
+    ) {
+      return {
+        ok: false,
+        safeCode: undefined,
+        reason:
+          "Redundant drawVerdictStamp combined with drawCauseEffectFlow/drawComparisonCards/drawTransformationSplit (wide cards already include ✓/✕ icons; remove drawVerdictStamp to prevent overlap!)",
+      };
+    }
+    // Block forbidden occult / evil-eye (nazar) / amulet custom drawings (prevents Post-Render QA rejection!)
+    const strippedStringLiterals = rawCode.replace(/(["'`])(?:\\.|(?!\1)[^\\\r\n])*\1/g, '""');
+    const hasOccultIdentifier =
+      /\b(?:nazar|evil_?eye|blue_?eye|red_?thread|amulet|talisman|pentagram|crystal_?ball|horoscope|zodiac)\b|(?:синьо\s*око|назар|амулет|талисман|червен\s*конец)/iu.test(
+        strippedStringLiterals,
+      );
+    const hasCustomEyeBeadPattern =
+      /\bdrawCustom(?:Physical|Explainer)\s*\(/i.test(rawCode) &&
+      (rawCode.match(/\.arc\s*\(/g) || []).length >= 3 &&
+      /#(?:0047ab|1d4ed8|2563eb|0284c7|0ea5e9|1e3a8a|0055ff|0066cc)\b/i.test(rawCode);
+    if (hasOccultIdentifier || hasCustomEyeBeadPattern) {
+      return {
+        ok: false,
+        safeCode: undefined,
+        reason:
+          "Forbidden amulet / blue evil-eye (nazar) / talisman custom drawing detected! Even when refuting shirk/superstition, NEVER draw an evil-eye, amulet, or red thread — use drawChains, drawStoneBurden, drawShield, and drawBook instead!",
       };
     }
     const disallowHuman = Boolean(fp.symbolicOnly || fp.useCharacter === false);

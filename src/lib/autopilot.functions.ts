@@ -1732,6 +1732,7 @@ export async function runAutopilotCycleDirect(options?: {
   canonicalSlotKey?: string;
   scheduledDate?: string | Date | number;
   skipRender?: boolean;
+  isQaRetry?: boolean;
 }): Promise<{
   success: boolean;
   count: number;
@@ -1810,7 +1811,11 @@ export async function runAutopilotCycleDirect(options?: {
 
       let rotatingTopic = options?.topic;
       if (!rotatingTopic) {
-        if (timeStrategy.isFridayWindow && i === 0) {
+        if (options?.isQaRetry) {
+          rotatingTopic = tawheedSuggestion?.titleBg
+            ? `${tawheedSuggestion.titleBg} — ${tawheedSuggestion.hookAngleBg}`
+            : AUTOPILOT_SPIRITUAL_TOPICS[0];
+        } else if (timeStrategy.isFridayWindow && i === 0) {
           rotatingTopic = programSchedule.nextSlot.studioPromptBg || timeStrategy.recommendedTopicBg;
         } else if (i === 0 && count === 1) {
           rotatingTopic = `${programSchedule.nextSlot.studioPromptBg} (Допълнителен Таухид фокус при нужда: ${tawheedSuggestion.titleBg})`;
@@ -1879,6 +1884,7 @@ export async function runAutopilotCycleDirect(options?: {
           proposal: auditedProposal as any,
           force: true,
           isAutopilot: true,
+          isQaRetry: Boolean(options?.isQaRetry),
           scheduledDate: options?.scheduledDate,
         });
 

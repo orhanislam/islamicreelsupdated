@@ -2381,6 +2381,7 @@ export async function confirmAndGenerateVideoDirect(input: {
   proposal: VideoProposal;
   force?: boolean;
   isAutopilot?: boolean;
+  isQaRetry?: boolean;
   scheduledDate?: string | Date | number;
 }) {
   if (!import.meta.env.SSR) {
@@ -2863,6 +2864,7 @@ export async function confirmAndGenerateVideoDirect(input: {
         bRollUrls,
         bRollSegments,
         isAutopilot: Boolean(isAutopilot),
+        isQaRetry: Boolean(input.isQaRetry),
         scheduledDate: scheduledDate ? new Date(scheduledDate).toISOString() : undefined,
         scriptWorkflow: proposal.scriptWorkflow,
         fullDalilText: proposal.fullDalilText,

@@ -3314,6 +3314,43 @@ export async function generateAndStorePostRenderSocialKit(params: {
         tiktokPublishError = `Спряно от Post-Render QA: ${(qaReport.issues || []).join("; ")}`;
         awaitingApproval = true;
         console.warn(`[post-render-qa] Blocked TikTok auto-upload for ${params.jobId}:`, tiktokPublishError);
+
+        if (isAutopilotJob) {
+          const alreadyQaRetried = Boolean(params.jobData?.isQaRetry);
+          const shouldAutoReplace =
+            cfg.enabled &&
+            cfg.uploadPostEnabled !== false &&
+            !cfg.requireApprovalBeforeUpload &&
+            !alreadyQaRetried &&
+            backgroundRenderQueue.length === 0;
+          try {
+            const { writeAutopilotConfigDirect, runAutopilotCycleDirect } = await import("./autopilot.functions");
+            await writeAutopilotConfigDirect({
+              lastRunMessage: shouldAutoReplace
+                ? `🔄 Post-Render QA спря „${rawTitle}“ (${(qaReport.issues || [])[0] || "визуален дефект"}) — стартира 1 автоматично чисто заместващо видео!`
+                : `⚠️ Post-Render QA спря авто-качването на „${rawTitle}“: ${tiktokPublishError}`,
+            });
+            if (shouldAutoReplace) {
+              console.log(
+                `[post-render-qa] Autopilot job ${params.jobId} failed QA — scheduling 1 automatic self-healing replacement cycle in 4s...`,
+              );
+              const replacementTimer = setTimeout(() => {
+                runAutopilotCycleDirect({
+                  count: 1,
+                  contentMode: cfg.contentMode,
+                  triggerSource: "schedule",
+                  scheduledDate: isScheduledForFuture ? rawScheduledDate : undefined,
+                  isQaRetry: true,
+                }).catch((e) => console.error("[post-render-qa] Automatic QA replacement error:", e));
+              }, 4000);
+              if (typeof (replacementTimer as any).unref === "function") {
+                (replacementTimer as any).unref();
+              }
+            }
+          } catch (qaRecErr) {
+            console.warn("[post-render-qa] Autopilot QA recovery note:", qaRecErr);
+          }
+        }
       } else if (isAutopilotJob && cfg.requireApprovalBeforeUpload) {
         awaitingApproval = true;
         console.log(`[approval-gate] Job ${params.jobId} passed QA and is awaiting 1-click user approval before TikTok upload.`);

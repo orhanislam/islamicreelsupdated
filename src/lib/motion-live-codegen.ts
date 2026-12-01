@@ -1151,6 +1151,55 @@ export function createLive2DCanvasApi(
   const clampSafeY = (y: number, halfH = 32) =>
     Math.max(605 + halfH, Math.min(1182 - halfH, Number.isFinite(y) ? y : 680));
 
+  // Per-frame bounding-box de-collision registry so two explainer graphics NEVER overlap each other on screen!
+  const placedExplainerRects: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+  const placeExplainerBox = (
+    cx: number,
+    rawY: number,
+    halfW: number,
+    topExt: number,
+    botExt: number,
+  ): number => {
+    const minY = 605 + topExt;
+    const maxY = 1182 - botExt;
+    let y = Math.max(minY, Math.min(maxY, Number.isFinite(rawY) ? rawY : 680));
+    const padX = 12;
+    const padY = 14;
+    const x1 = cx - halfW - padX;
+    const x2 = cx + halfW + padX;
+
+    const findHit = (candY: number) => {
+      const cy1 = candY - topExt - padY;
+      const cy2 = candY + botExt + padY;
+      return placedExplainerRects.find(
+        (r) => x1 < r.x2 && x2 > r.x1 && cy1 < r.y2 && cy2 > r.y1,
+      );
+    };
+
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const hit = findHit(y);
+      if (!hit) break;
+      const downY = hit.y2 + topExt + padY;
+      const upY = hit.y1 - botExt - padY;
+      if (downY <= maxY) {
+        y = downY;
+      } else if (upY >= minY) {
+        y = upY;
+      } else {
+        y = Math.max(minY, Math.min(maxY, downY));
+        break;
+      }
+    }
+
+    placedExplainerRects.push({
+      x1: cx - halfW,
+      y1: y - topExt,
+      x2: cx + halfW,
+      y2: y + botExt,
+    });
+    return y;
+  };
+
   const drawFittedExplainerText = (text: string, cx: number, cy: number, maxW: number, baseFs: number, minFs = 15) => {
     let fs = baseFs;
     ctx.font = `800 ${fs}px ${EXPLAINER_FONT}`;
@@ -1274,7 +1323,7 @@ export function createLive2DCanvasApi(
     ctx.restore();
   };
 
-  const drawTextBadge = (text: string, x: number, y: number, color?: string, alpha = 0.94) => {
+  const drawRawTextBadge = (text: string, x: number, y: number, color?: string, alpha = 0.94, checkCollision = false) => {
     const clean = String(text || "").trim().slice(0, 24).toUpperCase();
     if (!clean) return;
     ctx.save();
@@ -1284,7 +1333,7 @@ export function createLive2DCanvasApi(
     ctx.textBaseline = "middle";
     const tw = Math.min(360, ctx.measureText(clean).width + 38);
     const sx = clampSafeX(x, tw / 2);
-    const sy = clampSafeY(y, 20);
+    const sy = checkCollision ? placeExplainerBox(sx, y, tw / 2, 22, 22) : clampSafeY(y, 20);
     ctx.fillStyle = "rgba(5, 9, 18, 0.90)";
     ctx.strokeStyle = color || pal.accent;
     ctx.lineWidth = 1.8;
@@ -1295,6 +1344,10 @@ export function createLive2DCanvasApi(
     ctx.fillStyle = color || "#FFFFFF";
     drawFittedExplainerText(clean, sx, sy + 1, tw - 26, 22, 14);
     ctx.restore();
+  };
+
+  const drawTextBadge = (text: string, x: number, y: number, color?: string, alpha = 0.94) => {
+    drawRawTextBadge(text, x, y, color, alpha, true);
   };
 
   /**
@@ -1319,6 +1372,12 @@ export function createLive2DCanvasApi(
     const sx = clampSafeX(x, blockW * 0.72);
     const syBase = Math.max(760, Math.min(1155, baseY));
     const stackTotalH = n * (blockH + gap);
+    placedExplainerRects.push({
+      x1: sx - 90,
+      y1: Math.max(540, syBase - stackTotalH - (targetTopLabel ? 46 : 12)),
+      x2: sx + 90,
+      y2: Math.min(1182, syBase + (labelBg ? 38 : 12)),
+    });
 
     ctx.save();
     // Optional milestone target line at the top (e.g. 'ОБЛАЦИТЕ')
@@ -1333,7 +1392,7 @@ export function createLive2DCanvasApi(
       ctx.lineTo(sx + 85, topY);
       ctx.stroke();
       ctx.setLineDash([]);
-      drawTextBadge(targetTopLabel, sx, topY - 22, pal.accent, 0.94);
+      drawRawTextBadge(targetTopLabel, sx, topY - 22, pal.accent, 0.94, false);
     }
 
     // Individual stacking blocks rising sequentially 0 -> n-1 and dissolving top-down on eraseProgress!
@@ -1404,9 +1463,9 @@ export function createLive2DCanvasApi(
 
     // Bottom stack label or '0' clean verdict when fully erased
     if (ep >= 0.85) {
-      drawTextBadge("0 — ОПРОСТЕНИ ✓", sx, syBase - 22, "#34D399", clamp01((ep - 0.8) / 0.2));
+      drawRawTextBadge("0 — ОПРОСТЕНИ ✓", sx, syBase - 22, "#34D399", clamp01((ep - 0.8) / 0.2), false);
     } else if (labelBg) {
-      drawTextBadge(labelBg, sx, Math.min(1172, syBase + 16), color, clamp01(fp * 2.5));
+      drawRawTextBadge(labelBg, sx, Math.min(1172, syBase + 16), color, clamp01(fp * 2.5), false);
     }
     ctx.restore();
   };
@@ -1421,7 +1480,7 @@ export function createLive2DCanvasApi(
     opts?: { y?: number; leftTone?: "warning" | "neutral" | "gold"; rightTone?: "gold" | "emerald"; arrowLabel?: string },
   ) => {
     const pr = clamp01(progress);
-    const cy = clampSafeY(opts?.y ?? 670, 40);
+    const cy = placeExplainerBox(CX, opts?.y ?? 670, 386, 40, 40);
     const cardW = 256;
     const cardH = 70;
     const leftX = 266;
@@ -1529,7 +1588,7 @@ export function createLive2DCanvasApi(
     opts?: { y?: number; leftBad?: boolean; rightGood?: boolean },
   ) => {
     const pr = clamp01(progress);
-    const cy = clampSafeY(opts?.y ?? 672, 46);
+    const cy = placeExplainerBox(CX, opts?.y ?? 672, 384, 50, 48);
     const leftBad = opts?.leftBad !== false;
     const rightGood = opts?.rightGood !== false;
     const cardW = 280;
@@ -1623,7 +1682,7 @@ export function createLive2DCanvasApi(
   ) => {
     const w = Math.max(200, Math.min(540, width || 460));
     const sx = clampSafeX(x, w / 2);
-    const sy = clampSafeY(y, 36);
+    const sy = placeExplainerBox(sx, y, w / 2, 36, 36);
     const val = clamp01(value01);
     const fc = opts?.fillColor || pal.accent;
     const disp = opts?.displayValue || `${Math.round(val * 100)}%`;
@@ -1686,7 +1745,6 @@ export function createLive2DCanvasApi(
     if (!clean) return;
     const pr = clamp01(progress);
     const pop = easeOutBack(clamp01(pr / 0.35));
-    if (pop <= 0.02) return;
 
     const accentC =
       opts?.tone === "warning"
@@ -1704,7 +1762,11 @@ export function createLive2DCanvasApi(
     const boxW = textW + (hasIcon ? 74 : 44);
     const boxH = 54;
     const sx = clampSafeX(x, boxW / 2);
-    const sy = clampSafeY(y, boxH / 2 + 12);
+    const sy = placeExplainerBox(sx, y, boxW / 2, boxH / 2 + 4, boxH / 2 + 12);
+    if (pop <= 0.02) {
+      ctx.restore();
+      return;
+    }
 
     ctx.translate(sx, sy);
     ctx.scale(0.82 + 0.18 * pop, 0.82 + 0.18 * pop);
@@ -1805,7 +1867,7 @@ export function createLive2DCanvasApi(
 
     if (labelBg && pr > 0.45) {
       const lblPt = sampleQ(0.5);
-      drawTextBadge(labelBg, lblPt.x, lblPt.y - 26, color, clamp01((pr - 0.45) / 0.3));
+      drawRawTextBadge(labelBg, lblPt.x, lblPt.y - 26, color, clamp01((pr - 0.45) / 0.3), true);
     }
   };
 
@@ -1821,9 +1883,11 @@ export function createLive2DCanvasApi(
   ) => {
     const pr = clamp01(progress);
     const pop = easeOutBack(clamp01(pr / 0.38));
+    const hasLbl = Boolean(labelBg && String(labelBg).trim());
+    const halfW = hasLbl ? 145 : 54;
+    const sx = clampSafeX(x, Math.max(60, halfW));
+    const sy = placeExplainerBox(sx, y, halfW, 48, hasLbl ? 86 : 48);
     if (pop <= 0.02) return;
-    const sx = clampSafeX(x, 60);
-    const sy = clampSafeY(y, 60);
     const col = type === "cross" ? "#FB7185" : type === "check" ? "#34D399" : pal.accent;
 
     ctx.save();
@@ -1856,8 +1920,8 @@ export function createLive2DCanvasApi(
     }
     ctx.restore();
 
-    if (labelBg) {
-      drawTextBadge(labelBg, sx, sy + 64, col, clamp01(pr / 0.3));
+    if (hasLbl) {
+      drawRawTextBadge(labelBg!, sx, sy + 64, col, clamp01(pr / 0.3), false);
     }
   };
 
@@ -1871,7 +1935,7 @@ export function createLive2DCanvasApi(
     y = 675,
   ) => {
     const wp = easeInOut(clamp01(wipeProgress));
-    const cy = clampSafeY(y, 40);
+    const cy = placeExplainerBox(CX, y, 324, 38, 38);
     const totalW = 640;
     const barH = 68;
     const leftEdge = CX - totalW / 2;

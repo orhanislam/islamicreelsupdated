@@ -1346,6 +1346,61 @@ async function main() {
     console.log(
       `✔ 21. Autopilot Anti-Ping-Pong & Anti-Spam verified (24h sim=${simTriggers.map((t) => t.slot).join(",")}, 0 overlaps at 19:15, queue cap=2, 75-min TikTok cooldown)!`,
     );
+
+    // 22. Verify Explainer Widget De-Collision, Anti-Amulet Guard & Autopilot Post-Render QA Self-Healing:
+    const { createLive2DCanvasApi } = await import("../motion-live-codegen");
+    const cFlowOnly = createCanvas(1080, 1920);
+    const ctxFlowOnly = cFlowOnly.getContext("2d");
+    const apiFlowOnly = createLive2DCanvasApi(ctxFlowOnly, pal, { overlayOn3DBackground: true });
+    apiFlowOnly.drawCauseEffectFlow("СПОДЕЛЯНЕ", "САДАКА ДЖАРИЯ", 1, { arrowLabel: "БЛАГОДАТ", rightTone: "emerald" });
+    const bufFlowOnly = Buffer.from(cFlowOnly.data());
+
+    const cCombined = createCanvas(1080, 1920);
+    const ctxCombined = cCombined.getContext("2d");
+    const apiCombined = createLive2DCanvasApi(ctxCombined, pal, { overlayOn3DBackground: true });
+    apiCombined.drawCauseEffectFlow("СПОДЕЛЯНЕ", "САДАКА ДЖАРИЯ", 1, { arrowLabel: "БЛАГОДАТ", rightTone: "emerald" });
+    apiCombined.drawVerdictStamp(774, 670, "check", 1, "НЕПРЕКЪСНАТА НАГРАДА");
+    const bufCombined = Buffer.from(cCombined.data());
+
+    // Every pixel inside the right card ("САДАКА ДЖАРИЯ": x=650..898, y=636..704) MUST be 100% untouched by drawVerdictStamp!
+    let cardDiffPixels = 0;
+    for (let y = 636; y <= 704; y += 2) {
+      for (let x = 650; x <= 898; x += 2) {
+        const idx = (y * 1080 + x) * 4;
+        if (
+          bufFlowOnly[idx] !== bufCombined[idx] ||
+          bufFlowOnly[idx + 1] !== bufCombined[idx + 1] ||
+          bufFlowOnly[idx + 2] !== bufCombined[idx + 2] ||
+          bufFlowOnly[idx + 3] !== bufCombined[idx + 3]
+        ) {
+          cardDiffPixels++;
+        }
+      }
+    }
+    assert.strictEqual(
+      cardDiffPixels,
+      0,
+      `Expected 0 overlapping pixels inside 'САДАКА ДЖАРИЯ' card when VerdictStamp targets (774,670), got ${cardDiffPixels}!`,
+    );
+    // And verify the shifted VerdictStamp actually rendered cleanly in the lower band (y=725..865)!
+    let shiftedStampPixels = 0;
+    for (let y = 725; y <= 865; y += 3) {
+      for (let x = 630; x <= 900; x += 3) {
+        if (bufCombined[(y * 1080 + x) * 4 + 3] > 20) shiftedStampPixels++;
+      }
+    }
+    assert(shiftedStampPixels >= 30, `Shifted VerdictStamp must render cleanly below card (got ${shiftedStampPixels} px)`);
+
+    const laSrc22 = fs.readFileSync(path.join(process.cwd(), "src", "lib", "live-animation-agents.ts"), "utf-8");
+    assert(
+      laSrc22.includes("ANTI-SHIRK VISUAL GUARD") &&
+        laSrc22.includes("hasCustomEyeBeadPattern") &&
+        rfSrc21.includes("isQaRetry: true"),
+      "Must enforce Anti-Shirk evil-eye/amulet custom drawing block and 1-retry Autopilot QA self-healing!",
+    );
+    console.log(
+      `✔ 22. Explainer Widget De-Collision (0px overlap on 'САДАКА ДЖАРИЯ', ${shiftedStampPixels}px shifted cleanly), Anti-Amulet Guard & QA Self-Healing verified!`,
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
