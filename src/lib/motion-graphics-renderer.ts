@@ -46,7 +46,7 @@ import {
   renderAutomaticWordSyncLayer,
   type LiveVisualAccentStyle,
 } from "./live-word-animator";
-import { LayoutBoxSolver } from "./fortress-guards";
+import { LayoutBoxSolver, sanitizeCanvasCyrillicLabel } from "./fortress-guards";
 
 const W = 1080;
 const H = 1920;
@@ -165,7 +165,8 @@ function drawTrackedText(
   trackingPx: number,
   maxWidth?: number,
 ) {
-  const chars = Array.from(text);
+  const safeText = sanitizeCanvasCyrillicLabel(text);
+  const chars = Array.from(safeText);
   if (chars.length === 0) return;
   let track = trackingPx;
   let widths = chars.map((c) => ctx.measureText(c).width);
@@ -204,13 +205,15 @@ function drawFittedHeadline(
   baseSize: number,
   minSize = 20,
 ) {
+  const safeText = sanitizeCanvasCyrillicLabel(text);
+  if (!safeText) return;
   let size = baseSize;
   ctx.font = `800 ${size}px ${displayFont}`;
-  while (size > minSize && ctx.measureText(text).width > maxWidth) {
+  while (size > minSize && ctx.measureText(safeText).width > maxWidth) {
     size -= 2;
     ctx.font = `800 ${size}px ${displayFont}`;
   }
-  ctx.fillText(text, cx, y);
+  ctx.fillText(safeText, cx, y);
 }
 
 /**
@@ -2437,36 +2440,55 @@ function drawBlender3DTitleAndSubtitles(
   const titleSkew = Math.sin(tSec * 0.75) * 0.016;
 
   if (text3d.titleLines && text3d.titleLines.length > 0) {
-    const longestLen = Math.max(1, ...text3d.titleLines.map((l) => l.length));
-    let titleFs = longestLen > 24 ? 40 : longestLen > 19 ? 44 : longestLen > 14 ? 48 : 52;
-    ctx.save();
-    ctx.font = `900 ${titleFs}px ${displayFont}`;
-    const maxMeasured = Math.max(...text3d.titleLines.map((l) => ctx.measureText(l).width));
-    ctx.restore();
-    if (maxMeasured > 740) {
-      titleFs = Math.max(32, Math.floor(titleFs * (740 / maxMeasured)));
+    const cleanTitleLines = text3d.titleLines
+      .map((l) => sanitizeCanvasCyrillicLabel(l).toUpperCase())
+      .filter(Boolean);
+    const lineCount = cleanTitleLines.length;
+    if (lineCount > 0) {
+      const longestLen = Math.max(1, ...cleanTitleLines.map((l) => l.length));
+      let titleFs =
+        lineCount >= 3
+          ? longestLen > 24
+            ? 34
+            : 38
+          : longestLen > 28
+            ? 36
+            : longestLen > 24
+              ? 40
+              : longestLen > 19
+                ? 44
+                : longestLen > 14
+                  ? 48
+                  : 52;
+      ctx.save();
+      ctx.font = `900 ${titleFs}px ${displayFont}`;
+      const maxMeasured = Math.max(...cleanTitleLines.map((l) => ctx.measureText(l).width));
+      ctx.restore();
+      if (maxMeasured > 740) {
+        titleFs = Math.max(26, Math.floor(titleFs * (740 / maxMeasured)));
+      }
+
+      const lineSpacing = titleFs * (lineCount >= 3 ? 1.12 : 1.16);
+      const startY = (lineCount >= 3 ? 306 : 320) + titleFloatY;
+
+      cleanTitleLines.forEach((line, idx) => {
+        drawBlender3DExtrudedText(
+          ctx,
+          line,
+          STAGE_CX,
+          startY + idx * lineSpacing,
+          titleFs,
+          "title",
+          tSec + idx * 0.15,
+          {
+            depthLayers: 6,
+            scale: 0.94 + 0.06 * titleEnter,
+            tiltSkewX: titleSkew,
+            alpha: 1.0,
+          },
+        );
+      });
     }
-
-    const lineSpacing = titleFs * 1.16;
-    const startY = 320 + titleFloatY;
-
-    text3d.titleLines.forEach((line, idx) => {
-      drawBlender3DExtrudedText(
-        ctx,
-        line,
-        STAGE_CX,
-        startY + idx * lineSpacing,
-        titleFs,
-        "title",
-        tSec + idx * 0.15,
-        {
-          depthLayers: 6,
-          scale: 0.94 + 0.06 * titleEnter,
-          tiltSkewX: titleSkew,
-          alpha: 1.0,
-        },
-      );
-    });
   }
 
   // 2. BOTTOM SAFE ZONE: 3D Quran Intro Arabic OR 3D Word-Synced Bulgarian Subtitles (y ~ 1385)

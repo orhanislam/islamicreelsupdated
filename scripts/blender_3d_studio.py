@@ -495,10 +495,14 @@ def render_title_3d(scene, cam_data, font, mats, title_lines, out_path):
     clear_text_objects(scene)
     # Clean crisp obsidian outline + tight drop shadow at 1.5x supersampled resolution (1470x390 -> razor-sharp 1080p!)
     setup_text_compositor(scene, outline_px=3, shadow_alpha=0.28, shadow_y=-4, shadow_blur=4)
-    body = "\n".join(title_lines[:2])
-    longest = max((len(l) for l in title_lines[:2]), default=10)
-    font_size = 0.82 if longest <= 16 else (0.74 if longest <= 21 else (0.66 if longest <= 26 else 0.58))
-    add_3d_extruded_text(
+    used_lines = [str(l).strip() for l in (title_lines or [])[:3] if str(l).strip()]
+    body = "\n".join(used_lines)
+    longest = max((len(l) for l in used_lines), default=10)
+    if len(used_lines) >= 3:
+        font_size = min(0.54, max(0.36, 15.2 / max(18, longest)))
+    else:
+        font_size = 0.82 if longest <= 16 else (0.74 if longest <= 21 else (0.66 if longest <= 26 else max(0.38, 16.4 / longest)))
+    tobj = add_3d_extruded_text(
         scene, font, "Title3D", body,
         loc=(0.0, 0.0, 0.04),
         size=font_size,
@@ -511,6 +515,21 @@ def render_title_3d(scene, cam_data, font, mats, title_lines, out_path):
     scene.render.resolution_x = 1470
     scene.render.resolution_y = 390
     cam_data.ortho_scale = 12.2
+    # Guarantee 0% horizontal or vertical clipping inside the 12.2 x 3.23 ortho viewport!
+    try:
+        bpy.context.view_layer.update()
+        dim_x = float(tobj.dimensions.x)
+        dim_z = float(tobj.dimensions.y if tobj.dimensions.y > tobj.dimensions.z else tobj.dimensions.z)
+        fit_factor = 1.0
+        if dim_x > 11.2:
+            fit_factor = min(fit_factor, 11.2 / dim_x)
+        if dim_z > 2.85:
+            fit_factor = min(fit_factor, 2.85 / dim_z)
+        if fit_factor < 0.999:
+            tobj.scale = (fit_factor, fit_factor, fit_factor)
+            bpy.context.view_layer.update()
+    except Exception:
+        pass
     scene.render.filepath = out_path
     bpy.ops.render.render(write_still=True)
     crops = measure_alpha_crop_rects(out_path, [{"key": "title", "x0": 0, "y0": 0, "x1": 1470, "y1": 390}])

@@ -1946,6 +1946,114 @@ async function main() {
     console.log(
       `✔ 26. Nur Studio 5.0 Kalima-Sync verified (${atlasSize} Halal vectors, exact 2.90s word-lock, Flubber morphDiff=${morphDiffPx}px, Rough.js + D3-Force + ${manimRep.engineMode})!`,
     );
+
+    // 27. Verify Complete Un-Truncated Titles, Tofu/Ellipsis Elimination, In-Place QA Self-Repair & Exact On-Time 2-Hour Prep:
+    const { formatCompleteTopTitleLines, sanitizeCanvasCyrillicLabel } = await import("../fortress-guards");
+    const { buildInPlaceQaRepairPlan } = await import("../qa-self-healer");
+    const { DEFAULT_AUTOPILOT_CONFIG, getBulgarianTime: getBgTime27 } = await import("../autopilot.functions");
+
+    const leafLines = formatCompleteTopTitleLines("Нито един лист не пада без знанието на Всевишния");
+    assert(
+      leafLines.length === 2 && leafLines.join(" ") === "НИТО ЕДИН ЛИСТ НЕ ПАДА БЕЗ ЗНАНИЕТО НА ВСЕВИШНИЯ",
+      `Expected complete 2-line title preserving ВСЕВИШНИЯ, got: ${JSON.stringify(leafLines)}`,
+    );
+
+    const noTofuBadge = sanitizeCanvasCyrillicLabel("ПОВЕЛИТЕ НА ПРАТЕНИКА ﷺ", 28);
+    assert.strictEqual(noTofuBadge, "ПОВЕЛИТЕ НА ПРАТЕНИКА", `Expected clean badge without ﷺ tofu, got: ${noTofuBadge}`);
+
+    const noMidBlessingCut = sanitizeCanvasCyrillicLabel("ПРАТЕНИКА (МИР ДА БЪДЕ ВЪРХУ НЕГО)", 20);
+    assert.strictEqual(
+      noMidBlessingCut,
+      "ПРАТЕНИКА",
+      `Expected clean whole-phrase trim without '(МИР ДА Б…', got: ${noMidBlessingCut}`,
+    );
+
+    const prevGemKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    let repairPlanTest;
+    try {
+      repairPlanTest = await buildInPlaceQaRepairPlan({
+        jobId: "job_qa_repair_test",
+        currentTitle: "[Коран 6:59] Нито един лист не пада без знанието на Всевишния",
+        jobData: {
+          topic: "Нито един лист не пада без знанието на Всевишния",
+          bulgarian: "У Него са ключовете на Незнайното и нито един лист не пада без знанието на Всевишния.",
+          _preIntroWordTimings: [{ word: "НЕГО", start: 0.1, end: 0.5 }],
+        },
+        qaReport: {
+          passed: false,
+          score: 75,
+          technicalPassed: true,
+          visualPassed: false,
+          resolution: "1080x1920",
+          fps: 60,
+          durationSec: 84.1,
+          fileSizeBytes: 120_000_000,
+          meanVolumeDb: -17.2,
+          issues: [
+            "Главното заглавие в горната част на екрана е недовършено („НИТО ЕДИН ЛИСТ НЕ ПАДА БЕЗ ЗНАНИЕТО НА“), липсва „ВСЕВИШНИЯ“.",
+          ],
+          visualSummary: "Отрязано заглавие.",
+          checkedAt: Date.now(),
+        },
+        attemptNumber: 1,
+      });
+    } finally {
+      if (prevGemKey !== undefined) process.env.GEMINI_API_KEY = prevGemKey;
+    }
+    assert.strictEqual(repairPlanTest.canRepairInPlace, true, "Visual/title QA issue MUST be repairable in-place!");
+    assert.strictEqual(repairPlanTest.repairedJobData._fastQaRepairReuseCache, true, "Must reuse cached 3D worlds for ~4m fast repair");
+    assert(
+      repairPlanTest.repairedJobData.topic.includes("ВСЕВИШНИЯ"),
+      `Repaired topic must preserve ВСЕВИШНИЯ, got: ${repairPlanTest.repairedJobData.topic}`,
+    );
+
+    // Verify 2-hour (120 min) advance prep & exact 0-minute delay ISO timestamps
+    assert.strictEqual(
+      DEFAULT_AUTOPILOT_CONFIG.prepareInAdvanceMinutes,
+      120,
+      "Default advance preparation must be 120 minutes (2 hours early)",
+    );
+    const exact20Iso = buildBulgarianScheduledIso({
+      year: 2026,
+      month: 12,
+      day: 2,
+      hour: 20,
+      minute: 0,
+      avoidTopOfHourStampede: false,
+    });
+    assert.strictEqual(
+      getBgTime27(new Date(exact20Iso)).timeHm,
+      "20:00",
+      `Exact 20:00 schedule must NOT add +13m/+15m delay, got: ${getBgTime27(new Date(exact20Iso)).timeHm}`,
+    );
+    const done120 = new Set<string>();
+    const prep12 = evaluateAutopilotScheduleTrigger({
+      bgNow: getBgTime27(new Date("2026-12-02T08:00:00Z")), // 10:00 BG
+      scheduleTimes: ["12:00", "17:30", "20:00"],
+      advanceMinutes: 120,
+      completedSlots: done120,
+    });
+    assert(prep12?.kind === "prep" && prep12.slot === "12:00", `10:00 BG must prep 12:00, got: ${JSON.stringify(prep12)}`);
+    done120.add(prep12!.canonicalSlotKey);
+    const prep1730 = evaluateAutopilotScheduleTrigger({
+      bgNow: getBgTime27(new Date("2026-12-02T13:30:00Z")), // 15:30 BG
+      scheduleTimes: ["12:00", "17:30", "20:00"],
+      advanceMinutes: 120,
+      completedSlots: done120,
+    });
+    assert(prep1730?.kind === "prep" && prep1730.slot === "17:30", `15:30 BG must prep 17:30, got: ${JSON.stringify(prep1730)}`);
+    done120.add(prep1730!.canonicalSlotKey);
+    const prep20 = evaluateAutopilotScheduleTrigger({
+      bgNow: getBgTime27(new Date("2026-12-02T16:00:00Z")), // 18:00 BG
+      scheduleTimes: ["12:00", "17:30", "20:00"],
+      advanceMinutes: 120,
+      completedSlots: done120,
+    });
+    assert(prep20?.kind === "prep" && prep20.slot === "20:00", `18:00 BG must prep 20:00, got: ${JSON.stringify(prep20)}`);
+    console.log(
+      "✔ 27. QA In-Place Video Self-Repair, Complete Un-Truncated Titles, Tofu/Ellipsis Shield & Exact On-Time 2-Hour Prep verified!",
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

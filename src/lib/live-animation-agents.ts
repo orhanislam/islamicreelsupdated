@@ -323,6 +323,8 @@ function buildDeterministicFallbackPrompt(
  * Produces a bespoke, non-repeating 4-keyframe live shot prompt for EVERY SINGLE SENTENCE,
  * mathematically matched to the calibrated 3D background stage behind that sentence.
  */
+import { sanitizeCanvasCyrillicLabel } from "./fortress-guards";
+
 export async function runLiveFrameDirectorAgent(params: {
   title: string;
   palette: MotionPaletteSpec;
@@ -330,8 +332,9 @@ export async function runLiveFrameDirectorAgent(params: {
   overlayOn3DBackground?: boolean;
   recentHistory?: LiveVisualHistoryEntry[];
   renderNonce?: number;
+  qaRepairFeedback?: string;
 }): Promise<LiveFrameShotPrompt[]> {
-  const { title, palette, sentences, overlayOn3DBackground = true, recentHistory = [] } = params;
+  const { title, palette, sentences, overlayOn3DBackground = true, recentHistory = [], qaRepairFeedback } = params;
   const renderNonce = params.renderNonce ?? Math.floor((Date.now() % 1_000_000) + Math.random() * 9999);
   if (!sentences || sentences.length === 0) return [];
 
@@ -478,7 +481,7 @@ export async function runLiveFrameDirectorAgent(params: {
             { role: "system", content: systemPrompt },
             {
               role: "user",
-              content: `Видео заглавие: "${title}" | Уникален live render ID: #${renderNonce}\nЦветова 3D палитра: ${palette.id} (${palette.nameBg})${recentAvoidBlock}\n\nПЪЛЕН СЮЖЕТ НА ЦЯЛОТО ВИДЕО (за 100% контекстна връзка между сцените):\n${fullStoryArc}\n\nСега режисирай 100% НОВА, БУКВАЛНА ВИЗУАЛНО-ОБЯСНИТЕЛНА анимация (избери useCharacter: true или false според кое пасва най-добре на всяко изречение!) за тези ${items.length} изречения:\n\n${promptLines}`,
+              content: `Видео заглавие: "${title}" | Уникален live render ID: #${renderNonce}\nЦветова 3D палитра: ${palette.id} (${palette.nameBg})${recentAvoidBlock}${qaRepairFeedback ? `\n\n⚠️ ЗАДЪЛЖИТЕЛНА КОРЕКЦИЯ ОТ POST-RENDER QA ИНСПЕКТОРА (ПОПРАВИ ДЕФЕКТА ОТ ПРЕДИШНИЯ РЕНДЕР!):\n"${qaRepairFeedback}"\nИзползвай чиста минималистична композиция (макс 1 обяснителна карта на сцена), кратки цели български думи (без скоби/съкращения) и чисти архитектурни 3D декори (story_mosque_dawn, story_archway_lantern, story_desert_horizon, story_olive_courtyard)!` : ""}\n\nПЪЛЕН СЮЖЕТ НА ЦЯЛОТО ВИДЕО (за 100% контекстна връзка между сцените):\n${fullStoryArc}\n\nСега режисирай 100% НОВА, БУКВАЛНА ВИЗУАЛНО-ОБЯСНИТЕЛНА анимация (избери useCharacter: true или false според кое пасва най-добре на всяко изречение!) за тези ${items.length} изречения:\n\n${promptLines}`,
             },
           ],
           true,
@@ -544,7 +547,9 @@ export async function runLiveFrameDirectorAgent(params: {
             explainerMechanic: cleanStr(ai.explainerMechanic, fb.explainerMechanic || "literal_action_callout", 40),
             calloutLabelsBg: Array.isArray(ai.calloutLabelsBg)
               ? ai.calloutLabelsBg
-                  .map((x: any) => sanitizeTheologicalRespect(String(x || "").trim()).toUpperCase().slice(0, 22))
+                  .map((x: any) =>
+                    sanitizeCanvasCyrillicLabel(sanitizeTheologicalRespect(String(x || "").trim()), 22).toUpperCase(),
+                  )
                   .filter(Boolean)
                   .slice(0, 4)
               : fb.calloutLabelsBg,
@@ -731,8 +736,9 @@ export async function runLiveAnimationCoderAgent(params: {
   sentences: LiveSentenceInput[];
   framePrompts: LiveFrameShotPrompt[];
   overlayOn3DBackground?: boolean;
+  qaRepairFeedback?: string;
 }): Promise<LiveAnimationAgentShotResult[]> {
-  const { title, palette, sentences, framePrompts, overlayOn3DBackground = true } = params;
+  const { title, palette, sentences, framePrompts, overlayOn3DBackground = true, qaRepairFeedback } = params;
   const promptByIdx = new Map(framePrompts.map((fp) => [fp.sceneIndex, fp]));
   const sentenceByIdx = new Map(sentences.map((s) => [s.index, s]));
 
@@ -834,7 +840,7 @@ ${LIVE_CODER_API_REFERENCE}
             { role: "system", content: systemPrompt },
             {
               role: "user",
-              content: `Видео: "${title}" | Палитра: ${palette.id}\n\nКодирай уникални 30fps JS анимации за следните ${batch.length} покадрови промпта от Агент #1:\n\n${batchSpec}`,
+              content: `Видео: "${title}" | Палитра: ${palette.id}${qaRepairFeedback ? `\n⚠️ POST-RENDER QA ПОПРАВКА (ИЗБЕГНИ НА 100% ТОЗИ ДЕФЕКТ!): "${qaRepairFeedback}" — използвай САМО 1 чиста обяснителна графика на сцена, цели кратки български думи без скоби/символи и никакви сфери на пиедестал!` : ""}\n\nКодирай уникални 30fps JS анимации за следните ${batch.length} покадрови промпта от Агент #1:\n\n${batchSpec}`,
             },
           ],
           true,
@@ -1081,6 +1087,7 @@ export async function generateLivePerSentenceAnimations(params: {
   sentences: LiveSentenceInput[];
   overlayOn3DBackground?: boolean;
   renderNonce?: number;
+  qaRepairFeedback?: string;
 }): Promise<LiveAnimationPipelineSummary> {
   const t0 = Date.now();
   const overlayOn3DBackground = params.overlayOn3DBackground ?? true;
@@ -1088,7 +1095,7 @@ export async function generateLivePerSentenceAnimations(params: {
   const recentHistory = await loadRecentLiveVisualHistory();
 
   console.log(
-    `[live-agents] Launching 2-Agent Live Animation Pipeline for ${params.sentences.length} sentences (nonce=#${renderNonce}, palette=${params.palette.id}, recentHistory=${recentHistory.length} videos, 3dOverlay=${overlayOn3DBackground})...`,
+    `[live-agents] Launching 2-Agent Live Animation Pipeline for ${params.sentences.length} sentences (nonce=#${renderNonce}, palette=${params.palette.id}, recentHistory=${recentHistory.length} videos, 3dOverlay=${overlayOn3DBackground}${params.qaRepairFeedback ? ", QA-REPAIR=true" : ""})...`,
   );
 
   // Agent #1: Live Frame Prompt Director (with whole-video story arc & cross-video anti-repetition memory!)
@@ -1099,6 +1106,7 @@ export async function generateLivePerSentenceAnimations(params: {
     overlayOn3DBackground,
     recentHistory,
     renderNonce,
+    qaRepairFeedback: params.qaRepairFeedback,
   });
   const charCount = framePrompts.filter((p) => p.useCharacter).length;
   console.log(
@@ -1123,6 +1131,7 @@ export async function generateLivePerSentenceAnimations(params: {
     sentences: params.sentences,
     framePrompts,
     overlayOn3DBackground,
+    qaRepairFeedback: params.qaRepairFeedback,
   });
 
   const verifiedCount = shots.filter((s) => s.verified).length;

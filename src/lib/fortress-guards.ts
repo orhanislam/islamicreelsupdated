@@ -534,6 +534,187 @@ export async function writeJsonWithBackup(filePath: string, payload: unknown): P
   }
 }
 
+// ============================================================================
+// GATE 4B: UNIVERSAL CYRILLIC CANVAS GLYPH SANITIZER & COMPLETE TITLE FORMATTER
+// (Zero Tofu `▯` Boxes from `ﷺ`/`ﷻ`, Zero Ellipsis Blessing Cuts, Zero Dangling Prepositions)
+// ============================================================================
+
+const DANGLING_BG_TRAILING_WORDS = new Set([
+  "НА",
+  "В",
+  "ВЪВ",
+  "С",
+  "СЪС",
+  "ОТ",
+  "ЗА",
+  "ДО",
+  "ПО",
+  "ПРИ",
+  "ПРЕД",
+  "БЕЗ",
+  "КЪМ",
+  "МЕЖДУ",
+  "ПОД",
+  "НАД",
+  "СЛЕД",
+  "ПРЕЗ",
+  "ЧРЕЗ",
+  "ЗАРАДИ",
+  "СПОРЕД",
+  "СРЕЩУ",
+  "ОКОЛО",
+  "ИЗ",
+  "И",
+  "ИЛИ",
+  "А",
+  "НО",
+  "ЧЕ",
+  "ДА",
+  "НЕ",
+  "ЛИ",
+  "КАКТО",
+  "КОГАТО",
+  "ДОКАТО",
+  "АКО",
+  "КОЕТО",
+  "КОЙТО",
+  "КОЯТО",
+  "КОИТО",
+  "ЧИЙТО",
+  "ЧИЯТО",
+  "ЧИИТО",
+  "МИР",
+]);
+
+/**
+ * Strips glyphs unsupported by Montserrat / SalafiDisplay Cyrillic fonts (e.g. Arabic `ﷺ` `\uFDFA`,
+ * `ﷻ` `\uFDFB`, Arabic blocks, emojis, private-use/replacement boxes `▯`/`\uFFFD`), removes ugly mid-word
+ * ellipses (`…` / `...`), and optionally trims on whole-word boundaries WITHOUT ever leaving a dangling
+ * Bulgarian preposition or cut-off honorific!
+ */
+export function sanitizeCanvasCyrillicLabel(raw: unknown, maxChars?: number): string {
+  let s = String(raw ?? "")
+    .replace(/[\r\n\t]+/g, " ")
+    // Strip Arabic honorific ligatures & Arabic script blocks that render as tofu `▯` in Montserrat
+    .replace(/[\uFDFA\uFDFB\uFDFC\uFDFD\u06DE]/gu, " ")
+    .replace(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+/gu, " ")
+    // Strip emojis, astral pictographs, private-use glyphs & replacement/tofu boxes
+    .replace(/\p{Extended_Pictographic}/gu, " ")
+    .replace(/[\uE000-\uF8FF\uFFFD\u25AF\u25A1\u25AA\u25AB\uFE0E\uFE0F]/gu, " ")
+    // Strip trailing ellipses or broken unclosed parentheses from upstream truncation
+    .replace(/\([^)]*(?:…|\.{2,})[^)]*\)?/gu, " ")
+    .replace(/\([^)]*$/gu, " ")
+    .replace(/(?:…|\.{2,})/gu, " ")
+    .replace(/[„“"«»\[\]{}*_`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!s) return "";
+
+  if (typeof maxChars === "number" && maxChars > 0 && s.length > maxChars) {
+    // First remove optional parenthetical clarification (e.g. "(МИР ДА БЪДЕ ВЪРХУ НЕГО)" or "(САЙИД АЛ-ИСТИГФАР)")
+    // cleanly as a whole unit instead of slicing inside the blessing!
+    const withoutParen = s.replace(/\s*\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
+    if (withoutParen.length >= 4) {
+      s = withoutParen;
+    }
+  }
+
+  if (typeof maxChars === "number" && maxChars > 0 && s.length > maxChars) {
+    const words = s.split(/\s+/).filter(Boolean);
+    const kept: string[] = [];
+    for (const w of words) {
+      const candidate = kept.length > 0 ? `${kept.join(" ")} ${w}` : w;
+      if (candidate.length <= maxChars) {
+        kept.push(w);
+      } else {
+        break;
+      }
+    }
+    // Pop any trailing dangling preposition/conjunction so a badge NEVER ends on "... НА" or "... БЕЗ"
+    while (kept.length > 1) {
+      const lastClean = kept[kept.length - 1].replace(/[^\p{L}\p{N}]/gu, "").toUpperCase();
+      if (DANGLING_BG_TRAILING_WORDS.has(lastClean)) {
+        kept.pop();
+      } else {
+        break;
+      }
+    }
+    s = kept.length > 0 ? kept.join(" ") : (words[0] || "").slice(0, maxChars).trim();
+  }
+
+  // Final cleanup of stray trailing punctuation (except `?` and `!`)
+  s = s.replace(/[,:;–—\-(\s]+$/g, "").replace(/\s+/g, " ").trim();
+  return s;
+}
+
+/**
+ * Formats the top video banner title into 2 (or at most 3) balanced lines WITHOUT EVER dropping
+ * the ending words of the sentence (fixes `"НИТО ЕДИН ЛИСТ НЕ ПАДА БЕЗ ЗНАНИЕТО НА"` missing `"ВСЕВИШНИЯ"`).
+ */
+export function formatCompleteTopTitleLines(rawTop: string): string[] {
+  let clean = sanitizeCanvasCyrillicLabel(rawTop).toUpperCase();
+  if (!clean) return [];
+
+  // Only strip a trailing parenthetical clarification if the title is very long (> 62 chars)
+  // and the main title before `(` is already a complete phrase (>= 14 chars).
+  if (clean.length > 62 && /\([^)]+\)\s*$/.test(clean)) {
+    const strippedParen = clean.replace(/\s*\([^)]+\)\s*$/, "").trim();
+    if (strippedParen.length >= 14) {
+      clean = strippedParen;
+    }
+  }
+
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length <= 1) return [clean];
+
+  // Use 3 balanced lines only when the complete sentence exceeds 58 characters and has >= 6 words
+  if (clean.length > 58 && words.length >= 6) {
+    let bestSplit: [string, string, string] = [
+      words.slice(0, 2).join(" "),
+      words.slice(2, 4).join(" "),
+      words.slice(4).join(" "),
+    ];
+    let bestScore = Infinity;
+    for (let i = 1; i < words.length - 1; i++) {
+      for (let j = i + 1; j < words.length; j++) {
+        const l1 = words.slice(0, i).join(" ");
+        const l2 = words.slice(i, j).join(" ");
+        const l3 = words.slice(j).join(" ");
+        const maxLen = Math.max(l1.length, l2.length, l3.length);
+        const minLen = Math.min(l1.length, l2.length, l3.length);
+        const w1End = words[i - 1].replace(/[^\p{L}]/gu, "");
+        const w2End = words[j - 1].replace(/[^\p{L}]/gu, "");
+        const prepPenalty =
+          (DANGLING_BG_TRAILING_WORDS.has(w1End) ? 4 : 0) +
+          (DANGLING_BG_TRAILING_WORDS.has(w2End) ? 4 : 0);
+        const score = maxLen * 1.4 + (maxLen - minLen) + prepPenalty;
+        if (score < bestScore) {
+          bestScore = score;
+          bestSplit = [l1, l2, l3];
+        }
+      }
+    }
+    return bestSplit;
+  }
+
+  // Standard crisp 2-line balanced split (penalizing dangling prepositions at the end of line 1)
+  let bestIdx = 1;
+  let bestCost = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const l1 = words.slice(0, i).join(" ");
+    const l2 = words.slice(i).join(" ");
+    const endWord1 = words[i - 1].replace(/[^\p{L}]/gu, "");
+    const prepPenalty = DANGLING_BG_TRAILING_WORDS.has(endWord1) ? 5 : 0;
+    const cost = Math.abs(l1.length - l2.length) + prepPenalty;
+    if (cost < bestCost) {
+      bestCost = cost;
+      bestIdx = i;
+    }
+  }
+  return [words.slice(0, bestIdx).join(" "), words.slice(bestIdx).join(" ")];
+}
+
 /**
  * Reads JSON safely; if primary file is missing or corrupted by power loss,
  * automatically self-heals from `${filePath}.bak`!

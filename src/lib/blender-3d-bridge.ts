@@ -415,6 +415,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
   onSpawnProcess?: (proc: any) => void;
   onProgress?: (percent0to100: number) => void;
   timeoutMs?: number;
+  /** When true (during urgent Post-Render QA self-repair), reuses existing cached 1080p45 3D Cycles worlds in 0.1s! */
+  fastQaRepairReuseCache?: boolean;
 }): Promise<Blender3DAssetBundle | null> {
   if (!import.meta.env?.SSR && typeof process === "undefined") {
     return null;
@@ -483,7 +485,9 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     //    Quality-First Dark-Luxury Studio Profile (25-30 min budget OK on 1 vCPU):
     //    4 Cycles keyframes @ 540x960 (EXACT 1/2 of 1080x1920), 6spp + OIDN RGB_ALBEDO_NORMAL +
     //    Hybrid VFX Shadow+Reflection Catcher (`visible_camera=False`) -> ghost-free 45fps optical-flow -> 1080p60!
-    const embedActorIn3D = (process.env.BLENDER_EMBED_3D_ACTOR || "true").toLowerCase() !== "false";
+    const embedActorIn3D =
+      !params.fastQaRepairReuseCache &&
+      (process.env.BLENDER_EMBED_3D_ACTOR || "true").toLowerCase() !== "false";
     const maxUniqueEmptyScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 16));
     const maxEmbeddedActorScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_EMBEDDED_SCENES || 6));
     const resX = Number(process.env.BLENDER_STORY_WIDTH || 540);
@@ -605,6 +609,24 @@ export async function renderMeshyBlender3DStoryBundle(params: {
 
     let embeddedCount = 0;
     const emptyVariantToIndex = new Map<string, number>();
+
+    // Fast QA Self-Repair Cache Index: discover all already-rendered 1080p45 Cycles 3D worlds in v3 cache
+    // so an urgent in-place QA repair reuses real raytraced 3D worlds in ~0.1s instead of waiting 45 min!
+    let preScannedCacheDirs: string[] = [];
+    if (params.fastQaRepairReuseCache) {
+      try {
+        const entries = await fs.readdir(storyCacheRoot, { withFileTypes: true });
+        for (const ent of entries) {
+          if (!ent.isDirectory()) continue;
+          const fullD = path.join(storyCacheRoot, ent.name);
+          const check = await readCachedSceneBundle(fullD);
+          if (check.frames.length >= 48) {
+            preScannedCacheDirs.push(fullD);
+          }
+        }
+      } catch {}
+    }
+
     for (const beat of allBeatChoices) {
       const liveSpec = beat.scene.liveFramePrompt?.live3DSpec || null;
       const wantsCharacterHero =
@@ -646,7 +668,23 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       }
 
       // Content-Addressed 1080p45 Cycles Motion Cache for architectural/symbolic 3D worlds
-      const variantCacheDir = cacheDirForScene(beat.storyScene, liveSpec);
+      let variantCacheDir = cacheDirForScene(beat.storyScene, liveSpec);
+      if (params.fastQaRepairReuseCache && preScannedCacheDirs.length > 0) {
+        const exactCheck = await readCachedSceneBundle(variantCacheDir);
+        if (exactCheck.frames.length < 48) {
+          const baseNames = preScannedCacheDirs.map((d) => ({ dir: d, name: path.basename(d) }));
+          const palAndScene = baseNames.find((x) => x.name.startsWith(`${paletteId}_${beat.storyScene}_`));
+          const anySameScene = baseNames.find((x) => x.name.includes(`_${beat.storyScene}_`));
+          const samePalPool = baseNames.filter((x) => x.name.startsWith(`${paletteId}_`));
+          const chosenFallback =
+            palAndScene ||
+            anySameScene ||
+            (samePalPool.length > 0 ? samePalPool[beat.index % samePalPool.length] : baseNames[beat.index % baseNames.length]);
+          if (chosenFallback) {
+            variantCacheDir = chosenFallback.dir;
+          }
+        }
+      }
       const existingIdx = emptyVariantToIndex.get(variantCacheDir);
       if (existingIdx !== undefined) {
         sceneToRenderedIndex.set(beat.index, existingIdx);

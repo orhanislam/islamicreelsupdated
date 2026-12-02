@@ -22,6 +22,7 @@ import {
   buildEnrichedWordSyncTimeline,
   createSceneWordSyncController,
 } from "./word-sync-timeline";
+import { sanitizeCanvasCyrillicLabel } from "./fortress-guards";
 
 export type { RealActionId, TanzilWorldId, Blender3DStorySceneId, LiveFrameShotPrompt };
 
@@ -661,17 +662,19 @@ function sanitizeLabel(val: unknown, maxLen: number, fallback: string): string {
     .replace(/[„“"«»\[\]{}*_`]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (!s) return fallback;
+  if (!s) return sanitizeCanvasCyrillicLabel(fallback, maxLen) || fallback;
 
   // Apply Salafi theological respect & terminology sanitization to every on-screen Motion Graphics label
   s = sanitizeTheologicalRespect(s).replace(/\s+/g, " ").trim();
 
   // Reject any non-Salafi, Sufi, shirk, or esoteric label immediately -> safe fallback
   if (!s || FORBIDDEN_MOTION_LABEL_RE.test(s)) {
-    return fallback;
+    return sanitizeCanvasCyrillicLabel(fallback, maxLen) || fallback;
   }
 
-  return s.length > maxLen ? `${s.slice(0, maxLen - 1).trim()}…` : s;
+  // Strip unsupported Canvas glyphs (`ﷺ`/`ﷻ`/tofu `▯`) and trim on WHOLE WORDS without mid-blessing `…` cuts!
+  const clean = sanitizeCanvasCyrillicLabel(s, maxLen);
+  return clean || sanitizeCanvasCyrillicLabel(fallback, maxLen) || fallback;
 }
 
 const ALL_ATMOSPHERES: MotionAtmosphereId[] = [
@@ -843,6 +846,8 @@ export async function planSalafiMotionStoryboard(params: {
   skipLiveAgents?: boolean;
   /** True when foreground live-coded animations will composite over a 3D Cycles / Tanzil world */
   overlayOn3DBackground?: boolean;
+  /** Explicit Post-Render QA repair directive when self-healing a video that failed visual QA */
+  qaRepairFeedback?: string;
 }): Promise<MotionStoryboardPlan> {
   const chosenArtEngine: "tanzil_vector" | "cinema_3d" = params.artEngine || "tanzil_vector";
   const recentMem = await readRecentMotionMemory();
@@ -1128,6 +1133,7 @@ export async function planSalafiMotionStoryboard(params: {
         title: params.title || "Ислямско напомняне",
         palette: resolvedPalette,
         overlayOn3DBackground: liveOverlay,
+        qaRepairFeedback: params.qaRepairFeedback,
         sentences: finalScenes.map((sc) => ({
           index: sc.index,
           startSec: sc.startSec,

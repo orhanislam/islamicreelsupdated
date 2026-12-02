@@ -1,4 +1,4 @@
-import { interpolate as flubberInterpolate } from "flubber";
+import * as flubberNs from "flubber";
 import roughPkg from "roughjs";
 import {
   forceCenter,
@@ -11,7 +11,7 @@ import {
 import { curveCatmullRom, line as d3Line } from "d3-shape";
 import { easeBackOut, easeCubicInOut, easeCubicOut } from "d3-ease";
 import { getHalalVectorEntry } from "./halal-vector-atlas";
-import type { LayoutBoxSolver } from "./fortress-guards";
+import { sanitizeCanvasCyrillicLabel, type LayoutBoxSolver } from "./fortress-guards";
 import type { WordSyncSceneController, WordSyncTone } from "./word-sync-timeline";
 
 /**
@@ -26,7 +26,13 @@ import type { WordSyncSceneController, WordSyncTone } from "./word-sync-timeline
 
 export type LiveVisualAccentStyle = "noor_gold" | "dan_koe_contrast" | "parchment_ink";
 
-const roughObj: any = (roughPkg as any)?.default || roughPkg;
+const flubberInterpolate: (
+  fromShape: string | Array<[number, number]>,
+  toShape: string | Array<[number, number]>,
+  options?: { maxSegmentLength?: number; single?: boolean },
+) => (t: number) => string =
+  (flubberNs as any).interpolate || ((flubberNs as any)["default"] && (flubberNs as any)["default"].interpolate);
+const roughObj: any = (roughPkg as any)?.["default"] || roughPkg;
 const roughGen = roughObj.generator();
 
 let customPath2DCtor: any = null;
@@ -460,7 +466,7 @@ export function drawLaserStrokeVector(
     ctx.fill();
   }
 
-  const cap = String(opts?.captionBg ?? "").trim().toUpperCase();
+  const cap = sanitizeCanvasCyrillicLabel(opts?.captionBg, 24).toUpperCase();
   if (cap && pr > 0.25) {
     ctx.globalAlpha = clamp01((pr - 0.25) / 0.35);
     ctx.font = `800 17px ${fontStack}`;
@@ -555,7 +561,7 @@ export function drawFlubberMorphBadge(
     }
   }
 
-  const cap = String(opts?.captionBg ?? "").trim().toUpperCase();
+  const cap = sanitizeCanvasCyrillicLabel(opts?.captionBg, 24).toUpperCase();
   if (cap) {
     ctx.globalAlpha = 0.95;
     ctx.font = `800 17px ${fontStack}`;
@@ -754,7 +760,7 @@ export function drawD3ForceConceptMap(
   // 2. Root Node Pill
   const drawPillNode = (nx: number, ny: number, text: string, isRoot: boolean, scale: number) => {
     if (scale <= 0.02) return;
-    const clean = String(text || "").trim().toUpperCase().slice(0, 24);
+    const clean = sanitizeCanvasCyrillicLabel(text, 24).toUpperCase();
     ctx.save();
     ctx.translate(nx, ny);
     ctx.scale(scale, scale);
@@ -821,7 +827,7 @@ export function drawManimRollingCounter(
   ctx.textBaseline = "middle";
   ctx.fillText(String(curVal), cx, cy - 10);
 
-  const cleanLbl = String(labelBg || "").trim().toUpperCase().slice(0, 22);
+  const cleanLbl = sanitizeCanvasCyrillicLabel(labelBg, 22).toUpperCase();
   if (cleanLbl) {
     ctx.fillStyle = colors.text;
     ctx.font = `700 15px ${fontStack}`;

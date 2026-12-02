@@ -79,7 +79,7 @@ export const DEFAULT_UPLOAD_POST_USER =
 export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   enabled: true,
   scheduleTimes: ["12:00", "17:30", "20:00"],
-  prepareInAdvanceMinutes: 60,
+  prepareInAdvanceMinutes: 120,
   videosPerRun: 1,
   contentMode: "explained_mix",
   visualMode: "meshy_blender_3d",
@@ -159,7 +159,7 @@ function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined): Auto
     scheduleTimes: scheduleTimes.length > 0 ? scheduleTimes : ["09:00"],
     prepareInAdvanceMinutes:
       typeof raw.prepareInAdvanceMinutes === "number" && raw.prepareInAdvanceMinutes >= 0
-        ? Math.min(180, raw.prepareInAdvanceMinutes)
+        ? Math.min(240, raw.prepareInAdvanceMinutes)
         : DEFAULT_AUTOPILOT_CONFIG.prepareInAdvanceMinutes,
     videosPerRun,
     contentMode,
@@ -1643,16 +1643,23 @@ export async function processScheduledJobUploadsDirect(): Promise<{ uploaded: nu
     if (!Array.isArray(jobs) || jobs.length === 0) return { uploaded: 0 };
 
     const now = Date.now();
+    // Pre-start Headless Chrome upload 95s BEFORE the exact scheduled minute for pre-staged videos
+    // (~90-100s MP4 + cover upload & TikTok Studio check) so the post goes LIVE at exact HH:MM:00 (0m delay)!
+    const HEADLESS_CHROME_UPLOAD_LEAD_MS = 95 * 1000;
     const dueJobs = jobs
-      .filter(
-        (j) =>
-          j &&
-          j.status === "completed" &&
-          !j.tiktokPublished &&
-          typeof j.scheduledPublishAtMs === "number" &&
-          j.scheduledPublishAtMs <= now &&
-          !activePublishingJobIds.has(j.id),
-      )
+      .filter((j) => {
+        if (!j || j.status !== "completed" || j.tiktokPublished) return false;
+        if (j.qaReport && j.qaReport.passed === false) return false;
+        if (typeof j.scheduledPublishAtMs !== "number" || activePublishingJobIds.has(j.id)) return false;
+        const wasPreRenderedInAdvance =
+          typeof j.completedAt === "number" &&
+          j.completedAt > 0 &&
+          j.completedAt <= j.scheduledPublishAtMs - 110_000;
+        const effectiveTriggerMs = wasPreRenderedInAdvance
+          ? j.scheduledPublishAtMs - HEADLESS_CHROME_UPLOAD_LEAD_MS
+          : j.scheduledPublishAtMs;
+        return effectiveTriggerMs <= now;
+      })
       .sort((a, b) => Number(a.scheduledPublishAtMs || 0) - Number(b.scheduledPublishAtMs || 0));
 
     let uploaded = 0;
@@ -2279,7 +2286,7 @@ export async function checkAndTriggerScheduledAutopilotDirect(): Promise<{
   }
 
   const bgNow = getBulgarianTime();
-  const advanceMinutes = cfg.prepareInAdvanceMinutes ?? 60;
+  const advanceMinutes = cfg.prepareInAdvanceMinutes ?? 120;
   const combinedDone = new Set<string>([...(cfg.completedScheduleSlots || []), ...rt.triggeredSlotKeys]);
 
   const match = evaluateAutopilotScheduleTrigger({
@@ -2326,8 +2333,12 @@ export async function checkAndTriggerScheduledAutopilotDirect(): Promise<{
   const nextCompletedSlots = Array.from(new Set([...(cfg.completedScheduleSlots || []), ...newKeys])).slice(-60);
 
   if (match.kind === "prep") {
+    const prepLabel =
+      advanceMinutes % 60 === 0
+        ? `${advanceMinutes / 60} ${advanceMinutes === 60 ? "час" : "часа"}`
+        : `${advanceMinutes} мин.`;
     console.log(
-      `[autopilot-scheduler] 🇧🇬 Advance Preparation active! Preparing everything 1 hour before posting ${match.slot} (current time: ${bgNow.timeHm}, slotKey=${match.canonicalSlotKey})...`,
+      `[autopilot-scheduler] 🇧🇬 Advance Preparation active! Preparing everything ${prepLabel} before exact posting at ${match.slot} (current time: ${bgNow.timeHm}, slotKey=${match.canonicalSlotKey})...`,
     );
 
     const [sH, sM] = match.slot.split(":").map(Number);
@@ -2337,14 +2348,15 @@ export async function checkAndTriggerScheduledAutopilotDirect(): Promise<{
       day: match.targetDay,
       hour: sH,
       minute: sM,
-      avoidTopOfHourStampede: (cfg.tiktokPostMode || "SELF_ONLY") !== "MEDIA_UPLOAD",
+      // Exact on-time publishing at HH:MM:00 (0-minute delay on TikTok via local Headless Chrome uploader!)
+      avoidTopOfHourStampede: false,
     });
 
     await writeAutopilotConfigDirect({
       lastRunScheduleSlot: match.prepSlotKey,
       completedScheduleSlots: nextCompletedSlots,
       lastRunStatus: "running",
-      lastRunMessage: `Предварителна подготовка 1 час преди публикуване в ${match.slot} ч. (рендиране и качване на корица в ход)...`,
+      lastRunMessage: `Предварителна подготовка ${prepLabel} преди точно публикуване в ${match.slot} ч. (рендиране, QA одит и корица в ход)...`,
       uploadPostEnabled: Boolean(cfg.uploadPostApiKey) || cfg.uploadPostEnabled,
     });
 
@@ -2361,7 +2373,7 @@ export async function checkAndTriggerScheduledAutopilotDirect(): Promise<{
       triggered: true,
       slot: match.slot,
       bgTime: bgNow.timeHm,
-      reason: `Подготовка 1 час предварително за ${match.slot}`,
+      reason: `Подготовка ${prepLabel} предварително за точно качване в ${match.slot}`,
     };
   }
 

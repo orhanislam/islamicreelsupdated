@@ -11,6 +11,7 @@ import {
   TIKTOK_SAFE_ZONE,
 } from "./safe-zone";
 import { recordGenerationEntryDirect, updateGenerationEntryDirect } from "./generation-history.functions";
+import { formatCompleteTopTitleLines, sanitizeCanvasCyrillicLabel } from "./fortress-guards";
 
 
 /**
@@ -281,39 +282,25 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   }
 
   if (topText) {
-    // Format into two balanced lines for a clean, bold, professional 2-line header at the top
-    const words = topText.split(/\s+/).filter(Boolean);
-    let topLines: string[] = [topText];
-    if (words.length >= 2) {
-      let bestIdx = 1;
-      let minDiff = Infinity;
-      for (let i = 1; i < words.length; i++) {
-        const l1 = words.slice(0, i).join(" ");
-        const l2 = words.slice(i).join(" ");
-        const diff = Math.abs(l1.length - l2.length);
-        if (diff < minDiff) {
-          minDiff = diff;
-          bestIdx = i;
-        }
+    // Format into balanced 2-3 lines WITHOUT dropping trailing words (zero mid-phrase cutoffs!)
+    const topLines = formatCompleteTopTitleLines(topText);
+    if (topLines.length > 0) {
+      let topFs = isMotionLayout ? (topLines.length >= 3 ? 46 : 56) : (topLines.length >= 3 ? 52 : 64);
+      const maxTopWidth = 720;
+      const longestLineWidth = Math.max(...topLines.map((l) => estimateTextWidth(l, topFs)));
+      if (longestLineWidth > maxTopWidth) {
+        topFs = Math.max(32, Math.floor(topFs * (maxTopWidth / longestLineWidth)));
       }
-      topLines = [words.slice(0, bestIdx).join(" "), words.slice(bestIdx).join(" ")];
+      const formattedTop = topLines.join("\\N");
+      const headerY = isMotionLayout
+        ? citationBadge && citationBadge !== topText
+          ? sz.SAFE_TOP - 4
+          : sz.SAFE_TOP - 48
+        : citationBadge && citationBadge !== topText
+          ? sz.SAFE_TOP + 62
+          : sz.SAFE_TOP + 30;
+      ass += `Dialogue: 0,0:00:00.00,${formatTime(audioDur)},Reference,,0,0,0,,{\\an8\\pos(540,${headerY})\\fs${topFs}\\blur0.45}${formattedTop}\n`;
     }
-
-    let topFs = isMotionLayout ? 56 : 64;
-    const maxTopWidth = 720;
-    const longestLineWidth = Math.max(...topLines.map((l) => estimateTextWidth(l, topFs)));
-    if (longestLineWidth > maxTopWidth) {
-      topFs = Math.max(44, Math.floor(topFs * (maxTopWidth / longestLineWidth)));
-    }
-    const formattedTop = topLines.join("\\N");
-    const headerY = isMotionLayout
-      ? citationBadge && citationBadge !== topText
-        ? sz.SAFE_TOP - 4
-        : sz.SAFE_TOP - 48
-      : citationBadge && citationBadge !== topText
-        ? sz.SAFE_TOP + 62
-        : sz.SAFE_TOP + 30;
-    ass += `Dialogue: 0,0:00:00.00,${formatTime(audioDur)},Reference,,0,0,0,,{\\an8\\pos(540,${headerY})\\fs${topFs}\\blur0.45}${formattedTop}\n`;
   }
 
   // 2. Broadcast Retention Progress Bar & Subtle Brand Signature inside Safe Zone
@@ -949,36 +936,10 @@ export function buildStructured3DTextTrack(
     }
     if (!topText) topText = "ИСТИНСКАТА МЪДРОСТ НА ИСЛЯМА";
   }
-  if (topText.length > 46) {
-    const wordsCut = topText.split(/\s+/);
-    let compact = "";
-    for (const w of wordsCut) {
-      if (compact && (compact + " " + w).length > 44) break;
-      compact = compact ? `${compact} ${w}` : w;
-    }
-    if (compact.length >= 10) topText = compact;
-  }
-
-  let titleLines: string[] = [];
-  if (topText) {
-    const words = topText.split(/\s+/).filter(Boolean);
-    if (words.length >= 2) {
-      let bestIdx = 1;
-      let minDiff = Infinity;
-      for (let i = 1; i < words.length; i++) {
-        const l1 = words.slice(0, i).join(" ");
-        const l2 = words.slice(i).join(" ");
-        const diff = Math.abs(l1.length - l2.length);
-        if (diff < minDiff) {
-          minDiff = diff;
-          bestIdx = i;
-        }
-      }
-      titleLines = [words.slice(0, bestIdx).join(" "), words.slice(bestIdx).join(" ")];
-    } else {
-      titleLines = [topText];
-    }
-  }
+  // NEVER slice trailing words off `topText` (e.g. dropping "ВСЕВИШНИЯ" after "...БЕЗ ЗНАНИЕТО НА")!
+  // Instead, format the complete grammatical title into 2-3 balanced lines with auto-fitted font size.
+  topText = sanitizeCanvasCyrillicLabel(topText).toUpperCase();
+  const titleLines: string[] = topText ? formatCompleteTopTitleLines(topText) : [];
 
   let quranIntro: import("./remotion-edl-director").QuranIntro3D | undefined;
   if (data.quranIntroMeta && Number(data.quranIntroMeta.endSec) > 0.8 && data.quranIntroMeta.arabicText) {
@@ -1447,6 +1408,15 @@ export async function executeRenderTask(opts: any): Promise<any> {
           hasValidAudio = true;
         } catch {}
       }
+      if (!hasValidAudio && typeof data._activeJobId === "string" && data._activeJobId.trim()) {
+        try {
+          const jobsDir = await getJobsDir();
+          const persistedJobAudio = path.join(jobsDir, `${data._activeJobId.trim()}_audio.mp3`);
+          await fs.copyFile(persistedJobAudio, audioPath);
+          data.audioFilePath = persistedJobAudio;
+          hasValidAudio = true;
+        } catch {}
+      }
       if (!hasValidAudio && data.audioUrl) {
         try {
           if (data.audioUrl.startsWith("data:")) {
@@ -1544,7 +1514,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
       }
 
       // 1b. Optional Dual-Voice Broadcast Mastering: Prepend Authentic Quranic Ayah Recitation Intro (0% music, pure Kalamullah + Bulgarian Sharh)
-      if (hasValidAudio && data.includeQuranRecitationIntro) {
+      if (hasValidAudio && data.includeQuranRecitationIntro && !data.quranIntroMeta) {
         try {
           const parsedRef = parseQuranSurahAyahFromText(
             data.scriptureBadge || data.scriptureReference || data.reference || data.topic || data.viralTitle,
@@ -1606,6 +1576,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
                 await fs.copyFile(mergedAudioPath, audioPath);
                 if (Array.isArray(data.bulgarianWordTimings) && data.bulgarianWordTimings.length > 0) {
+                  if (!Array.isArray(data._preIntroWordTimings) || data._preIntroWordTimings.length === 0) {
+                    data._preIntroWordTimings = data.bulgarianWordTimings.map((t: any) => ({ ...t }));
+                  }
                   data.bulgarianWordTimings = data.bulgarianWordTimings.map((t: any) => ({
                     ...t,
                     start: Number((Number(t.start || 0) + introOffsetSec).toFixed(3)),
@@ -2003,6 +1976,10 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   wordTimings: hasExactWordTimings ? data.bulgarianWordTimings : undefined,
                   overlayOn3DBackground: true,
                   skipLiveAgents: false,
+                  qaRepairFeedback:
+                    typeof data._qaRepairFeedback === "string" && data._qaRepairFeedback.trim()
+                      ? data._qaRepairFeedback.trim()
+                      : undefined,
                 });
 
             const motionBgPath = path.join(tmpDir, `motion_bg_${Date.now()}.mp4`);
@@ -2064,6 +2041,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     plan: motionPlan,
                     text3d: text3dTrack,
                     titleText: seriesTitleContext || String(data.title || data.topic || ""),
+                    fastQaRepairReuseCache: Boolean(data._fastQaRepairReuseCache),
                     shouldAbort: () => Boolean(activeJobId && cancelledRenderJobIds.has(activeJobId)),
                     onSpawnProcess: (proc) => {
                       if (activeJobId && proc) registerActiveJobProcess(activeJobId, () => proc.kill("SIGKILL"));
@@ -3227,6 +3205,10 @@ export async function generateAndStorePostRenderSocialKit(params: {
   isAutopilot?: boolean;
   dispatchWebhook?: boolean;
   mp4FilePath?: string;
+  /** When true, defers failure handling back to `processRenderQueue` so the video can be repaired IN-PLACE first! */
+  allowInPlaceQaDefer?: boolean;
+  /** When true, skips duplicate external webhook HTTP call while still running full Post-Render QA & TikTok publish! */
+  skipExternalWebhookOnly?: boolean;
 }): Promise<{
   seoTitle: string;
   viralCaption: string;
@@ -3317,18 +3299,20 @@ export async function generateAndStorePostRenderSocialKit(params: {
         publishVideoViaUploadPostDirect,
       } = await import("./autopilot.functions");
       const cleanName = (rawTitle || "islamic-reel").replace(/[^a-z0-9._-]+/gi, "_") + ".mp4";
-      const whRes = await dispatchAutopilotWebhookDirect({
-        event: "video_completed",
-        jobId: params.jobId,
-        title: rawTitle,
-        seoTitle,
-        caption: viralCaption,
-        downloadUrl: `/api/download/${params.jobId}?filename=${encodeURIComponent(cleanName)}`,
-        videoUrl: `/api/download/${params.jobId}?inline=1`,
-        isAutopilot: Boolean(params.isAutopilot ?? params.jobData?.isAutopilot),
-        completedAt: Date.now(),
-      });
-      webhookDispatched = whRes.sent;
+      if (!params.skipExternalWebhookOnly) {
+        const whRes = await dispatchAutopilotWebhookDirect({
+          event: "video_completed",
+          jobId: params.jobId,
+          title: rawTitle,
+          seoTitle,
+          caption: viralCaption,
+          downloadUrl: `/api/download/${params.jobId}?filename=${encodeURIComponent(cleanName)}`,
+          videoUrl: `/api/download/${params.jobId}?inline=1`,
+          isAutopilot: Boolean(params.isAutopilot ?? params.jobData?.isAutopilot),
+          completedAt: Date.now(),
+        });
+        webhookDispatched = whRes.sent;
+      }
 
       // Package A: Automatic Post-Render QA Gate (ffprobe + volumedetect + 3-frame Gemini Vision)
       if (params.mp4FilePath) {
@@ -3374,6 +3358,24 @@ export async function generateAndStorePostRenderSocialKit(params: {
       const isScheduledForFuture = Number.isFinite(scheduledFutureMs) && scheduledFutureMs > Date.now() + 90_000;
 
       const qaBlocked = qaReport && qaReport.passed === false;
+      if (qaBlocked && params.allowInPlaceQaDefer) {
+        console.warn(
+          `[qa-self-heal] Deferring publish for ${params.jobId} (score=${qaReport.score}) -> launching fast IN-PLACE repair on this exact video: ${(qaReport.issues || []).join("; ")}`,
+        );
+        return {
+          seoTitle,
+          viralCaption,
+          pinnedComment,
+          webhookDispatched,
+          tiktokPublished: false,
+          thumbnailDataUrl,
+          stagedCoverUrl,
+          qaReport,
+          awaitingApproval: false,
+          qaBlockedNeedsRepair: true,
+        } as any;
+      }
+
       if (qaBlocked) {
         tiktokPublishError = `Спряно от Post-Render QA: ${(qaReport.issues || []).join("; ")}`;
         awaitingApproval = true;
@@ -3729,25 +3731,140 @@ async function processRenderQueue() {
         }
 
         activeRenderProgressMap.set(item.id, 99);
-        const socialKit = await generateAndStorePostRenderSocialKit({
+        const MAX_IN_PLACE_QA_REPAIRS = 2;
+        let inPlaceRepairAttempt = Number(item.data?._qaRepairAttempt || 0);
+        let socialKit = await generateAndStorePostRenderSocialKit({
           jobId: item.id,
           title: item.title,
           jobData: item.data,
           isAutopilot: jobIsAutopilot,
           dispatchWebhook: true,
           mp4FilePath: targetMp4,
+          allowInPlaceQaDefer: inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS,
         });
+
+        while (
+          (socialKit as any).qaBlockedNeedsRepair &&
+          inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS &&
+          !cancelledRenderJobIds.has(item.id)
+        ) {
+          inPlaceRepairAttempt++;
+          const { buildInPlaceQaRepairPlan } = await import("./qa-self-healer");
+          const repairPlan = await buildInPlaceQaRepairPlan({
+            jobId: item.id,
+            currentTitle: item.title,
+            jobData: item.data || {},
+            qaReport: (socialKit as any).qaReport,
+            attemptNumber: inPlaceRepairAttempt,
+          });
+
+          if (!repairPlan.canRepairInPlace) {
+            console.warn(
+              `[qa-self-heal] Job ${item.id} cannot be repaired in-place (${repairPlan.reasonBg}); falling back to final QA gate.`,
+            );
+            socialKit = await generateAndStorePostRenderSocialKit({
+              jobId: item.id,
+              title: item.title,
+              jobData: item.data,
+              isAutopilot: jobIsAutopilot,
+              dispatchWebhook: true,
+              skipExternalWebhookOnly: true,
+              mp4FilePath: targetMp4,
+              allowInPlaceQaDefer: false,
+            });
+            break;
+          }
+
+          console.log(
+            `🔧 [qa-self-heal] Auto-repairing video ${item.id} IN-PLACE (attempt ${inPlaceRepairAttempt}/${MAX_IN_PLACE_QA_REPAIRS}): ${repairPlan.reasonBg}`,
+          );
+          item.title = repairPlan.repairedTitle;
+          item.data = repairPlan.repairedJobData;
+          activeRenderProgressMap.set(item.id, 46);
+
+          if (jobIsAutopilot) {
+            try {
+              const { writeAutopilotConfigDirect } = await import("./autopilot.functions");
+              await writeAutopilotConfigDirect({
+                lastRunMessage: `🔧 Post-Render QA засече дефект и в момента поправя автоматично видеото „${item.title}“ (опит ${inPlaceRepairAttempt}/${MAX_IN_PLACE_QA_REPAIRS})...`,
+              });
+            } catch {}
+          }
+
+          await withJobsLock(async () => {
+            const curJobs = await loadJobs();
+            const rIdx = curJobs.findIndex((j: any) => j.id === item.id);
+            if (rIdx !== -1) {
+              curJobs[rIdx].title = item.title;
+              curJobs[rIdx].data = item.data;
+              curJobs[rIdx].status = "rendering";
+              await writeJobsFile(curJobs);
+            }
+          });
+
+          const repairedResult = await executeRenderTask({
+            data: { ...item.data, _activeJobId: item.id, targetOutputPath: targetMp4 },
+          });
+
+          if (cancelledRenderJobIds.has(item.id)) {
+            await fs.unlink(targetMp4).catch(() => {});
+            throw new Error("RENDER_ABORTED_BY_USER");
+          }
+
+          let repDirectWrite = false;
+          if (typeof repairedResult === "string" && repairedResult.startsWith("{")) {
+            try {
+              const parsedRep = JSON.parse(repairedResult);
+              if (parsedRep.directWrite && parsedRep.filePath) repDirectWrite = true;
+              if (parsedRep.auditReport) parsedAuditReport = parsedRep.auditReport;
+            } catch {}
+          }
+          if (!repDirectWrite && typeof repairedResult === "string") {
+            const BufferMod = (await import("node:buffer")).Buffer;
+            await fs.writeFile(targetMp4, BufferMod.from(repairedResult, "base64"));
+          }
+
+          activeRenderProgressMap.set(item.id, 99);
+          socialKit = await generateAndStorePostRenderSocialKit({
+            jobId: item.id,
+            title: item.title,
+            jobData: item.data,
+            isAutopilot: jobIsAutopilot,
+            dispatchWebhook: true,
+            skipExternalWebhookOnly: true,
+            mp4FilePath: targetMp4,
+            allowInPlaceQaDefer: inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS,
+          });
+
+          if ((socialKit as any).qaReport?.passed) {
+            console.log(
+              `✅ [qa-self-heal] Video ${item.id} ("${item.title}") REPAIRED IN-PLACE & PASSED Post-Render QA (${(socialKit as any).qaReport.score}/100) on attempt ${inPlaceRepairAttempt}/${MAX_IN_PLACE_QA_REPAIRS}!`,
+            );
+            if (jobIsAutopilot) {
+              try {
+                const { writeAutopilotConfigDirect } = await import("./autopilot.functions");
+                await writeAutopilotConfigDirect({
+                  lastRunMessage: `✅ Post-Render QA поправи успешно „${item.title}“ (оценка ${(socialKit as any).qaReport.score}/100) и видеото е готово навреме!`,
+                });
+              } catch {}
+            }
+          }
+        }
 
         await withJobsLock(async () => {
           const curJobs = await loadJobs();
           const idx = curJobs.findIndex((j: any) => j.id === item.id);
           if (idx !== -1) {
+            curJobs[idx].title = item.title;
             curJobs[idx].status = "completed";
             curJobs[idx].completedAt = Date.now();
             curJobs[idx].seoTitle = socialKit.seoTitle;
             curJobs[idx].viralCaption = socialKit.viralCaption;
             curJobs[idx].pinnedComment = socialKit.pinnedComment;
             curJobs[idx].webhookDispatched = socialKit.webhookDispatched;
+            if (!socialKit.tiktokPublishError) {
+              curJobs[idx].tiktokPublishError = undefined;
+            }
             if ((socialKit as any).qaReport) {
               (curJobs[idx] as any).qaReport = (socialKit as any).qaReport;
             }
