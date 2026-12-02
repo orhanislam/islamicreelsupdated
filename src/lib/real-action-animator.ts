@@ -965,6 +965,297 @@ export function computeSkeleton(
   };
 }
 
+/**
+ * Analytical 2-Bone Law-of-Cosines Inverse Kinematics solver for our 100% faceless 2D silhouette arm.
+ * Given world shoulder coordinates `shoulderWorld`, target `(targetWorldX, targetWorldY)`,
+ * rendered scale (`effScale`), and `facing` (`1 | -1`), computes the exact `(shoulderAngle, elbowBend)`
+ * so the hand reaches the target (0.0px error within anatomical arm reach)!
+ */
+export function solveTwoBoneArmIK(params: {
+  shoulderWorld: { x: number; y: number };
+  targetWorldX: number;
+  targetWorldY: number;
+  renderedScale: number;
+  facing: 1 | -1;
+}): { shoulderAngle: number; elbowBend: number; withinReach: boolean } {
+  const upperArmLen = 36;
+  const foreArmLen = 34;
+  const maxReach = upperArmLen + foreArmLen - 0.15;
+  const sc = Math.max(0.25, params.renderedScale);
+
+  const dxLocal = (params.targetWorldX - params.shoulderWorld.x) / (params.facing * sc);
+  const dyLocal = (params.targetWorldY - params.shoulderWorld.y) / sc;
+  const rawDist = Math.hypot(dxLocal, dyLocal);
+  const d = Math.max(4, Math.min(maxReach, rawDist));
+
+  // Angle from straight-down (0, +1) toward target in character local space
+  const targetRayAngle = Math.atan2(dxLocal, dyLocal);
+
+  const cosInterior = Math.max(
+    -1,
+    Math.min(
+      1,
+      (upperArmLen * upperArmLen + foreArmLen * foreArmLen - d * d) /
+        (2 * upperArmLen * foreArmLen),
+    ),
+  );
+  // Anatomical forward/upward elbow flexion (>= 0)
+  const elbowBend = Math.PI - Math.acos(cosInterior);
+
+  const cosAlpha = Math.max(
+    -1,
+    Math.min(
+      1,
+      (upperArmLen * upperArmLen + d * d - foreArmLen * foreArmLen) /
+        (2 * upperArmLen * d),
+    ),
+  );
+  const alpha = Math.acos(cosAlpha);
+  const shoulderAngle = targetRayAngle - alpha;
+
+  return {
+    shoulderAngle,
+    elbowBend,
+    withinReach: rawDist <= maxReach + 0.5,
+  };
+}
+
+/**
+ * Applies 2-Bone Hand IK, faceless Head-Tilt Gaze Tracking, Wind-Blown Thobe physics,
+ * and TTS Speech-Prosody body cadence onto a `PoseRig`.
+ */
+export function applyTargetIKAndProsodyToRig(params: {
+  baseRig: PoseRig;
+  x: number;
+  groundY: number;
+  rawScale?: number;
+  facing?: 1 | -1;
+  ikTarget?: { x: number; y: number; hand?: "right" | "left" | "both"; blend01?: number };
+  gazeTarget?: { x: number; y: number; blend01?: number };
+  prosody?: {
+    rmsEnergy01?: number;
+    syllableAccent01?: number;
+    isPause?: boolean;
+    breathPhaseRad?: number;
+    windBoost01?: number;
+  };
+  tSec?: number;
+}): PoseRig {
+  const facing: 1 | -1 = params.facing === -1 ? -1 : 1;
+  const effScale = Math.max(0.3, Math.min(2.5, (params.rawScale ?? 1.08) * 1.1));
+  let rig: PoseRig = { ...params.baseRig };
+  const t = params.tSec ?? 0;
+
+  // 1. Speech-Prosody Body Language & Wind-Blown Thobe Cloth Dynamics
+  if (params.prosody) {
+    const accent = clamp01(params.prosody.syllableAccent01 ?? 0);
+    const wind = clamp01(params.prosody.windBoost01 ?? 0.2);
+    const breathRad = params.prosody.breathPhaseRad ?? t * 2.1;
+    const isFloorPosture = rig.torsoLean > 1.05 || rig.pelvisDrop > 38;
+
+    rig.breath = (rig.breath || 0) + Math.sin(breathRad) * (params.prosody.isPause ? 2.4 : 1.5);
+    rig.robeTrail =
+      (rig.robeTrail || 0) -
+      wind * 0.34 +
+      Math.sin(t * (3.8 + wind * 4.5)) * (0.04 + wind * 0.14);
+    rig.robeFlare = Math.min(0.68, (rig.robeFlare || 0.12) + wind * 0.26);
+
+    if (!isFloorPosture && accent > 0.04 && !params.ikTarget) {
+      // Natural rhetorical cadence on spoken syllable accents
+      rig.torsoLean += accent * 0.048;
+      rig.rElbow = Math.min(2.1, rig.rElbow + accent * 0.14);
+      rig.rShoulder += accent * 0.065;
+    }
+  }
+
+  // 2. Faceless Head-Tilt Gaze Tracking (+ = look down, - = look up skyward)
+  if (params.gazeTarget) {
+    const gBlend = clamp01(params.gazeTarget.blend01 ?? 0.85);
+    if (gBlend > 0.01) {
+      const preSk = computeSkeleton(params.x, params.groundY, effScale, facing, rig);
+      const dx = Math.max(28, Math.abs(params.gazeTarget.x - preSk.neck.x));
+      const dy = params.gazeTarget.y - preSk.neck.y;
+      const desiredPitch = Math.max(-0.42, Math.min(0.45, Math.atan2(dy, dx) * 0.85 - rig.torsoLean * 0.55));
+      rig.headTilt = lerp(rig.headTilt, desiredPitch, gBlend);
+    }
+  }
+
+  // 3. Analytical 2-Bone Arm IK (+ Subtle Spine Reach Lean if target is slightly far)
+  if (params.ikTarget) {
+    const ikBlend = clamp01(params.ikTarget.blend01 ?? 1);
+    if (ikBlend > 0.01) {
+      let preSk = computeSkeleton(params.x, params.groundY, effScale, facing, rig);
+      const reachDx = (params.ikTarget.x - preSk.shoulderR.x) * facing;
+      const maxArmWorld = 69.5 * effScale;
+      if (reachDx > maxArmWorld * 0.78 && rig.pelvisDrop < 35) {
+        const extraLean = Math.min(0.28, ((reachDx - maxArmWorld * 0.78) / Math.max(40, maxArmWorld)) * 0.26);
+        rig.torsoLean = lerp(rig.torsoLean, rig.torsoLean + extraLean, ikBlend);
+        preSk = computeSkeleton(params.x, params.groundY, effScale, facing, rig);
+      }
+
+      const handMode = params.ikTarget.hand || "right";
+      if (handMode === "right" || handMode === "both") {
+        const solvedR = solveTwoBoneArmIK({
+          shoulderWorld: preSk.shoulderR,
+          targetWorldX: params.ikTarget.x,
+          targetWorldY: params.ikTarget.y,
+          renderedScale: effScale,
+          facing,
+        });
+        rig.rShoulder = lerp(rig.rShoulder, solvedR.shoulderAngle, ikBlend);
+        rig.rElbow = lerp(rig.rElbow, solvedR.elbowBend, ikBlend);
+      }
+      if (handMode === "left" || handMode === "both") {
+        const solvedL = solveTwoBoneArmIK({
+          shoulderWorld: preSk.shoulderL,
+          targetWorldX: params.ikTarget.x - (handMode === "both" ? facing * 12 * effScale : 0),
+          targetWorldY: params.ikTarget.y + (handMode === "both" ? 4 * effScale : 0),
+          renderedScale: effScale,
+          facing,
+        });
+        rig.lShoulder = lerp(rig.lShoulder, solvedL.shoulderAngle, ikBlend);
+        rig.lElbow = lerp(rig.lElbow, solvedL.elbowBend, ikBlend);
+      }
+    }
+  }
+
+  return rig;
+}
+
+function mapBeatKindToBasePoseRig(kind: string, walkPhase: number, beatProgress01: number): PoseRig {
+  switch (kind) {
+    case "walk_toward":
+      return buildWalkPoseRig(walkPhase, { speed: 1.0 });
+    case "carry_heavy_burden":
+      return buildWalkPoseRig(walkPhase * 0.7, { speed: 0.75, hunched: true });
+    case "raise_dua":
+      return blendPoseRig(POSE_STAND_IDLE, POSE_DUA_RAISED, clamp01(beatProgress01 * 1.45));
+    case "bow_ruku":
+      return blendPoseRig(POSE_STAND_IDLE, POSE_RUKU_BOW, clamp01(beatProgress01 * 1.4));
+    case "prostrate_sujood":
+      return blendPoseRig(POSE_RUKU_BOW, POSE_SUJOOD, clamp01(beatProgress01 * 1.35));
+    case "open_mushaf":
+      return POSE_SIT_READ;
+    case "ik_hand_give":
+      return blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, clamp01(beatProgress01 * 1.5));
+    case "ik_catch_leaf":
+      return blendPoseRig(POSE_STAND_IDLE, POSE_RECEIVE_GRATEFUL, clamp01(beatProgress01 * 1.5));
+    case "ik_reach_prop":
+      return blendPoseRig(POSE_STAND_IDLE, POSE_PUSH_OPEN_DOOR, clamp01(beatProgress01 * 1.4));
+    case "brace_shield":
+      return blendPoseRig(POSE_STAND_IDLE, POSE_SHIELD_BRACE, clamp01(beatProgress01 * 1.6));
+    case "shatter_chains":
+      return beatProgress01 < 0.36
+        ? POSE_CHAIN_STRAIN
+        : blendPoseRig(POSE_CHAIN_STRAIN, POSE_VICTORY_FREE, clamp01((beatProgress01 - 0.36) / 0.48));
+    case "touch_heart_sakina":
+      return blendPoseRig(POSE_STAND_IDLE, POSE_HEART_HANDS, clamp01(beatProgress01 * 1.4));
+    case "gaze_sky":
+      return { ...POSE_STAND_IDLE, headTilt: -0.28, torsoLean: -0.04 };
+    case "gaze_earth":
+      return { ...POSE_STAND_IDLE, headTilt: 0.26, torsoLean: 0.1 };
+    case "stop_ponder":
+    default:
+      return {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.05,
+        rShoulder: 0.38,
+        rElbow: 1.15,
+      };
+  }
+}
+
+/**
+ * Evaluates a `SceneActingCueSheet` at exact `tSecGlobal` with smooth C1 hermite transitions
+ * between consecutive word-locked beats (`anticipation -> action -> settle`).
+ */
+export function evaluateActingCueSheetAt(
+  cueSheet: import("./word-acting-director").SceneActingCueSheet,
+  tSecGlobal: number,
+): {
+  x: number;
+  depth01: number;
+  facing: 1 | -1;
+  rig: PoseRig;
+  activeBeat: import("./word-acting-director").WordActingBeat | null;
+  ikTarget?: { x: number; y: number; hand?: "right" | "left" | "both"; blend01: number };
+  gazeTarget?: { x: number; y: number; blend01: number };
+} {
+  const beats = cueSheet.actorBeats || [];
+  if (beats.length === 0) {
+    return {
+      x: cueSheet.entryX,
+      depth01: cueSheet.entryDepth,
+      facing: cueSheet.facing,
+      rig: POSE_STAND_IDLE,
+      activeBeat: null,
+    };
+  }
+
+  let idx = 0;
+  for (let i = 0; i < beats.length; i++) {
+    if (tSecGlobal >= beats[i].startSec - 0.08) {
+      idx = i;
+    }
+  }
+  const cur = beats[idx];
+  const prev = idx > 0 ? beats[idx - 1] : null;
+  const span = Math.max(0.25, cur.endSec - cur.startSec);
+  const localP = clamp01((tSecGlobal - cur.startSec) / span);
+  const smoothP = localP * localP * (3 - 2 * localP);
+
+  const fromX = prev ? prev.targetX : cueSheet.entryX;
+  const fromD = prev ? prev.targetDepth : cueSheet.entryDepth;
+  const isMoving = Math.abs(cur.targetX - fromX) > 18 || Math.abs(cur.targetDepth - fromD) > 0.05;
+  const moveU = clamp01(localP / 0.72);
+  const smoothMove = moveU * moveU * (3 - 2 * moveU);
+  const curX = lerp(fromX, cur.targetX, smoothMove);
+  const curD = lerp(fromD, cur.targetDepth, smoothMove);
+
+  const walkPhase = (tSecGlobal - cueSheet.startSec) * 6.2;
+  const curRig =
+    isMoving && moveU < 0.65 && cur.kind !== "prostrate_sujood" && cur.kind !== "open_mushaf"
+      ? blendPoseRig(
+          buildWalkPoseRig(walkPhase, { speed: 0.92 }),
+          mapBeatKindToBasePoseRig(cur.kind, walkPhase, smoothP),
+          clamp01((moveU - 0.25) / 0.45),
+        )
+      : mapBeatKindToBasePoseRig(cur.kind, walkPhase, smoothP);
+
+  let finalRig = curRig;
+  if (prev && tSecGlobal - cur.startSec < 0.26) {
+    const crossU = clamp01((tSecGlobal - (cur.startSec - 0.08)) / 0.34);
+    const prevRig = mapBeatKindToBasePoseRig(prev.kind, walkPhase, 1);
+    finalRig = blendPoseRig(prevRig, curRig, crossU * crossU * (3 - 2 * crossU));
+  }
+
+  // Bell-shaped IK envelope: rises smoothly on trigger word (`0 -> 0.28`) and holds through the beat!
+  const ikEnv = clamp01(localP / 0.26) * (1 - clamp01((localP - 0.88) / 0.12) * 0.35);
+
+  return {
+    x: curX,
+    depth01: curD,
+    facing: cueSheet.facing,
+    rig: finalRig,
+    activeBeat: cur,
+    ikTarget: cur.ikHandTarget
+      ? {
+          x: cur.ikHandTarget.x,
+          y: cur.ikHandTarget.y,
+          hand: cur.ikHandTarget.hand,
+          blend01: ikEnv,
+        }
+      : undefined,
+    gazeTarget: cur.gazeTarget
+      ? {
+          x: cur.gazeTarget.x,
+          y: cur.gazeTarget.y,
+          blend01: Math.max(0.45, ikEnv),
+        }
+      : undefined,
+  };
+}
+
 export interface DrawKinematicPersonOpts {
   x: number;
   groundY: number;

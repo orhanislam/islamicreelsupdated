@@ -2102,6 +2102,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   plan: motionPlan,
                   outputPath: motionBgPath,
                   ffmpegPath,
+                  audioPath,
                   wordTimings: Array.isArray(data.bulgarianWordTimings) ? data.bulgarianWordTimings : undefined,
                   liveAccentStyle: (data as any).liveAccentStyle || "noor_gold",
                   brandHandle: data.brandHandle || "@orhan.islam",

@@ -1085,6 +1085,7 @@ def build_and_render_story_scene(
     proc_seed = int(spec.get("proceduralSeed", 0) or 0)
     atmo_mood = str(spec.get("atmosphereMood") or "").strip().lower()
     cam_style = str(spec.get("cameraStyle") or "").strip().lower()
+    word_peak_01 = max(0.18, min(0.88, float(spec.get("wordActionPeak01", 0.5) or 0.5)))
 
     ph = polyhaven if isinstance(polyhaven, dict) else {}
     ph_tex = ph.get("textures") if isinstance(ph.get("textures"), dict) else {}
@@ -1657,7 +1658,7 @@ def build_and_render_story_scene(
 
             chain_grp.keyframe_insert("location", frame=1)
             chain_grp.keyframe_insert("rotation_euler", frame=1)
-            snap_f = max(2, int(frame_count * 0.38))
+            snap_f = max(2, min(frame_count - 1, int(round(frame_count * word_peak_01))))
             chain_grp.keyframe_insert("location", frame=snap_f)
             chain_grp.location = (side * 2.85, 7.5, 2.35)
             chain_grp.rotation_euler = (0.0, side * math.radians(38.0), side * math.radians(24.0))

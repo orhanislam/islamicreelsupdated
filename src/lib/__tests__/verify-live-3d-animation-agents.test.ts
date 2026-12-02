@@ -2054,6 +2054,199 @@ async function main() {
     console.log(
       "✔ 27. QA In-Place Video Self-Repair, Complete Un-Truncated Titles, Tofu/Ellipsis Shield & Exact On-Time 2-Hour Prep verified!",
     );
+
+    // 28. Verify Nur Studio 6.0 ("Hayah-Stage"): 60fps Acoustic TTS Prosody, 2-Bone Analytical Arm IK (<1.5px error),
+    //     Multi-Beat Word-Locked Acting + Cross-Scene Continuity, `matter-js` Stage Physics, Living Stage Environment & Symbolic Halal Guard:
+    const { extractTtsProsodyFromAudioFile, sampleProsodyAt } = await import("../tts-prosody-analyzer");
+    const { buildVideoActingCueSheets } = await import("../word-acting-director");
+    const {
+      sampleShatteringChainsPhysics,
+      sampleFallingLeafPhysics,
+      samplePendulumLanternAngles,
+      sampleMizanScaleTiltRad,
+    } = await import("../stage-physics-world");
+
+    // 28a. Synthesize a 3.0s WAV with speech burst [0.2s..1.2s], pause [1.2s..1.9s], burst [1.9s..2.8s] and extract real PCM prosody!
+    const testSpeechWav = path.join(tmpDir, "hayah_prosody_test.wav");
+    const { execFileSync } = await import("child_process");
+    let ffBinTest = "ffmpeg";
+    try {
+      const ffInst: any = await import("@ffmpeg-installer/ffmpeg");
+      if (ffInst?.path || ffInst?.default?.path) ffBinTest = ffInst.path || ffInst.default.path;
+    } catch {}
+    execFileSync(
+      ffBinTest,
+      [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=220:duration=3.0:sample_rate=16000",
+        "-af",
+        "volume='if(between(t,1.25,1.85),0.0,0.85)':eval=frame",
+        testSpeechWav,
+      ],
+      { stdio: "ignore" },
+    );
+
+    const hayahTimings = [
+      { word: "Нито", start: 0.15, end: 0.45 },
+      { word: "един", start: 0.46, end: 0.72 },
+      { word: "лист", start: 0.74, end: 1.18 },
+      { word: "пада", start: 1.92, end: 2.32 },
+      { word: "Аллах", start: 2.35, end: 2.85 },
+    ];
+    const pcmProsody = await extractTtsProsodyFromAudioFile({
+      audioPath: testSpeechWav,
+      wordTimings: hayahTimings,
+      totalDurationSec: 3.0,
+      ffmpegPath: ffBinTest,
+      fps: 60,
+    });
+    assert.strictEqual(pcmProsody.source, "pcm_waveform", "Must decode real s16le PCM waveform via FFmpeg");
+    const activeSpeechSample = sampleProsodyAt(pcmProsody, 0.78);
+    const silentPauseSample = sampleProsodyAt(pcmProsody, 1.55);
+    assert(
+      activeSpeechSample.rmsEnergy01 > 0.45 && silentPauseSample.isPause && silentPauseSample.rmsEnergy01 < 0.08,
+      `Prosody must distinguish active speech (${activeSpeechSample.rmsEnergy01.toFixed(2)}) from breath pause (${silentPauseSample.rmsEnergy01.toFixed(2)}, isPause=${silentPauseSample.isPause})`,
+    );
+
+    // 28b. Verify Exact 2-Bone Analytical Arm IK (`reachPersonHandTo` -> <1.5px Euclidean distance error to target!)
+    const ikCanvas = createCanvas(1080, 1920);
+    const ikCtx = ikCanvas.getContext("2d");
+    const ikApi = createLive2DCanvasApi(ikCtx, pal, {
+      overlayOn3DBackground: true,
+      prosodyFrame: activeSpeechSample,
+      tSecGlobal: 0.8,
+    });
+    const desiredHandTarget = { x: 468, y: 958 };
+    const ikSk = ikApi.reachPersonHandTo(410, 0.25, "idle", desiredHandTarget.x, desiredHandTarget.y, 1.0, {
+      facing: 1,
+    });
+    const ikDistErrPx = Math.hypot(ikSk.rHand.x - desiredHandTarget.x, ikSk.rHand.y - desiredHandTarget.y);
+    assert(
+      ikDistErrPx < 1.5,
+      `2-Bone Analytical Arm IK hand must touch target within <1.5px (got dist=${ikDistErrPx.toFixed(3)}px, hand=(${ikSk.rHand.x.toFixed(1)},${ikSk.rHand.y.toFixed(1)}))!`,
+    );
+
+    // 28c. Verify Multi-Beat Word-Locked Acting + Continuous Cross-Scene Stage Blocking (`prevExit === nextEntry`)!
+    const cueMap28 = buildVideoActingCueSheets({
+      scenes: [
+        {
+          index: 0,
+          startSec: 0,
+          endSec: 3.0,
+          durationSec: 3.0,
+          spokenText: "Нито един лист пада без знанието на Аллах",
+          worldKey: "story_olive_courtyard",
+          symbolicOnly: false,
+        },
+        {
+          index: 1,
+          startSec: 3.0,
+          endSec: 6.0,
+          durationSec: 3.0,
+          spokenText: "Когато сърцето се моли в дуа, окови падат",
+          worldKey: "story_olive_courtyard",
+          symbolicOnly: false,
+        },
+      ],
+      wordTimings: [
+        ...hayahTimings,
+        { word: "сърцето", start: 3.2, end: 3.7 },
+        { word: "дуа", start: 4.1, end: 4.6 },
+        { word: "окови", start: 4.9, end: 5.5 },
+      ],
+      totalDurationSec: 6.0,
+    });
+    const sheet0 = cueMap28.get(0)!;
+    const sheet1 = cueMap28.get(1)!;
+    assert(sheet0.actorBeats.length >= 2 && sheet0.stageEvents.length >= 1, "Scene 0 must produce >=2 word-locked actor beats & >=1 stage event");
+    assert.strictEqual(
+      sheet1.entryX,
+      sheet0.exitX,
+      `Cross-scene continuity failed: Scene 1 entryX (${sheet1.entryX}) !== Scene 0 exitX (${sheet0.exitX})`,
+    );
+    assert.strictEqual(
+      sheet1.entryDepth,
+      sheet0.exitDepth,
+      `Cross-scene depth continuity failed: Scene 1 entryDepth (${sheet1.entryDepth}) !== Scene 0 exitDepth (${sheet0.exitDepth})`,
+    );
+
+    // 28d. Verify `matter-js` Rigid-Body Floor Bounce, Aerodynamic Leaf Endpoint, Pendulum & Mizan Scale Inertia!
+    const chainsT0 = sampleShatteringChainsPhysics({ originX: 520, originY: 940, floorY: 1120, elapsedAfterSnapSec: 0 });
+    const chainsT1 = sampleShatteringChainsPhysics({ originX: 520, originY: 940, floorY: 1120, elapsedAfterSnapSec: 1.4 });
+    const maxChainY = Math.max(...chainsT1.map((c) => c.y));
+    assert(
+      maxChainY > chainsT0[0].y + 80 && maxChainY <= 1130,
+      `matter-js chain links must fall under gravity & collide with floorY=1120 without tunneling through floor (got maxChainY=${maxChainY.toFixed(1)})!`,
+    );
+    const leafEnd = sampleFallingLeafPhysics({
+      originX: 300,
+      originY: 635,
+      targetX: desiredHandTarget.x,
+      targetY: desiredHandTarget.y,
+      progress01: 1,
+    });
+    assert(
+      Math.hypot(leafEnd.x - desiredHandTarget.x, leafEnd.y - desiredHandTarget.y) < 1.0,
+      "Aerodynamic matter-js falling leaf must land cleanly on the actor's IK hand target!",
+    );
+    const lanternAngles = samplePendulumLanternAngles(3, 0.8, 1.2);
+    const scaleTilt = sampleMizanScaleTiltRad(0.9, "right");
+    assert(lanternAngles.length === 3 && scaleTilt > 0.12, "Pendulum lanterns & Mizan scale physics must respond");
+
+    // 28e. Compile & execute full Hayah-Stage 6.0 live shot + verify Safe-Zone & Symbolic Prophet/Angel Transpiler!
+    const hayahLiveCode = `
+      api.triggerStageEvent("clouds_part_godray", "Аллах", { targetX: 468, targetY: 958 });
+      const sk = api.drawActingPerson3D({ thobe: "cream" });
+      api.drawFallingLeafToHand(280, 640, sk.rHand, "лист");
+      api.drawWordSyncedIcon("leaf", 720, 690, 42, { triggerWord: "лист", captionBg: "ЗНАНИЕТО МУ" });
+    `;
+    const hayahFn = await compileLiveShotCode(hayahLiveCode, { symbolicOnly: false, overlayOn3DBackground: true });
+    assert(hayahFn, "Hayah-Stage 6.0 live shot code must compile cleanly");
+
+    const {
+      buildEnrichedWordSyncTimeline: buildTimeline28,
+      createSceneWordSyncController: createWordCtrl28,
+    } = await import("../word-sync-timeline");
+    const hayahTestCanvas = createCanvas(1080, 1920);
+    const hayahWordCtrl = createWordCtrl28(
+      buildTimeline28(hayahTimings, undefined, 3.0),
+      0,
+      3.0,
+      "Нито един лист пада без знанието на Аллах",
+    );
+    hayahFn!(hayahTestCanvas.getContext("2d"), 0.82, 2.45, 0.75, pal, {
+      overlayOn3DBackground: true,
+      renderLayer: "all",
+      wordController: hayahWordCtrl,
+      tSecGlobal: 2.45,
+      sceneStartSec: 0,
+      sceneEndSec: 3.0,
+      prosodyFrame: activeSpeechSample,
+      actingCueSheet: sheet0,
+    });
+    const hData = hayahTestCanvas.data();
+    let searchBarBleed = 0;
+    for (let y = 0; y < 270; y += 5) {
+      for (let x = 0; x < 1080; x += 10) {
+        if (hData[(y * 1080 + x) * 4 + 3] > 10) searchBarBleed++;
+      }
+    }
+    assert.strictEqual(searchBarBleed, 0, "Hayah-Stage 6.0 stage & actor layer must have 0px bleed in y < 270 Search Bar!");
+
+    const { transpileSymbolicSafeCode: transpileSym28 } = await import("../motion-live-codegen");
+    const symTranspiled28 = transpileSym28(hayahLiveCode);
+    assert(
+      !/drawActingPerson3D|reachPersonHandTo/.test(symTranspiled28) &&
+        symTranspiled28.includes("drawSymbolicNoorAnchor3D"),
+      "Prophet/Angel symbolic transpiler must rewrite drawActingPerson3D/reachPersonHandTo -> drawSymbolicNoorAnchor3D!",
+    );
+
+    console.log(
+      `✔ 28. Nur Studio 6.0 Hayah-Stage verified (PCM prosody, 2-Bone Arm IK err=${ikDistErrPx.toFixed(2)}px, ${sheet0.actorBeats.length} word-locked beats, 0px continuity, matter-js floor bounce & leaf glide, 0px Safe-Zone bleed)!`,
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

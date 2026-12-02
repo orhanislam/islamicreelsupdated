@@ -23,6 +23,10 @@ import {
   createSceneWordSyncController,
 } from "./word-sync-timeline";
 import { sanitizeCanvasCyrillicLabel } from "./fortress-guards";
+import {
+  buildVideoActingCueSheets,
+  formatActingCueSheetForPrompt,
+} from "./word-acting-director";
 
 export type { RealActionId, TanzilWorldId, Blender3DStorySceneId, LiveFrameShotPrompt };
 
@@ -1125,6 +1129,23 @@ export async function planSalafiMotionStoryboard(params: {
     fullText,
     params.totalDurationSec,
   );
+  const actingCueSheets = buildVideoActingCueSheets({
+    scenes: finalScenes.map((sc) => ({
+      index: sc.index,
+      startSec: sc.startSec,
+      endSec: sc.endSec,
+      durationSec: sc.durationSec,
+      spokenText: sc.spokenText,
+      worldKey: sc.blenderStoryScene || sc.tanzilWorld,
+      symbolicOnly: requiresSymbolicOnlyAction(
+        sc.spokenText,
+        params.title,
+        `${sc.headlineTop} ${sc.headlineAccent}`,
+      ),
+    })),
+    wordTimings: params.wordTimings,
+    totalDurationSec: params.totalDurationSec,
+  });
   if (typeof window === "undefined" && !params.skipAi && !params.skipLiveAgents && finalScenes.length > 0) {
     try {
       const { generateLivePerSentenceAnimations } = await import("./live-animation-agents");
@@ -1134,27 +1155,32 @@ export async function planSalafiMotionStoryboard(params: {
         palette: resolvedPalette,
         overlayOn3DBackground: liveOverlay,
         qaRepairFeedback: params.qaRepairFeedback,
-        sentences: finalScenes.map((sc) => ({
-          index: sc.index,
-          startSec: sc.startSec,
-          endSec: sc.endSec,
-          durationSec: sc.durationSec,
-          spokenText: sc.spokenText,
-          headlineTop: sc.headlineTop,
-          headlineAccent: sc.headlineAccent,
-          blenderStoryScene: sc.blenderStoryScene || "story_mosque_dawn",
-          symbolicOnly: requiresSymbolicOnlyAction(
-            sc.spokenText,
-            params.title,
-            `${sc.headlineTop} ${sc.headlineAccent}`,
-          ),
-          wordSyncPromptLine: createSceneWordSyncController(
-            enrichedWordTimeline,
-            sc.startSec,
-            sc.endSec,
-            sc.spokenText,
-          ).formatForAiPrompt(),
-        })),
+        sentences: finalScenes.map((sc) => {
+          const cue = actingCueSheets.get(sc.index);
+          return {
+            index: sc.index,
+            startSec: sc.startSec,
+            endSec: sc.endSec,
+            durationSec: sc.durationSec,
+            spokenText: sc.spokenText,
+            headlineTop: sc.headlineTop,
+            headlineAccent: sc.headlineAccent,
+            blenderStoryScene: sc.blenderStoryScene || "story_mosque_dawn",
+            symbolicOnly: requiresSymbolicOnlyAction(
+              sc.spokenText,
+              params.title,
+              `${sc.headlineTop} ${sc.headlineAccent}`,
+            ),
+            wordSyncPromptLine: createSceneWordSyncController(
+              enrichedWordTimeline,
+              sc.startSec,
+              sc.endSec,
+              sc.spokenText,
+            ).formatForAiPrompt(),
+            actingCuePromptLine: formatActingCueSheetForPrompt(cue),
+            wordActionPeak01: cue?.wordActionPeak01 ?? 0.5,
+          };
+        }),
       });
 
       for (const shot of agentSummary.shots) {

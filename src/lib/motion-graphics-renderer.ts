@@ -47,6 +47,18 @@ import {
   type LiveVisualAccentStyle,
 } from "./live-word-animator";
 import { LayoutBoxSolver, sanitizeCanvasCyrillicLabel } from "./fortress-guards";
+import { renderLivingStageEnvironment } from "./living-stage-actor";
+import {
+  buildSyntheticProsodyTimelineFromWords,
+  extractTtsProsodyFromAudioFile,
+  sampleProsodyAt,
+  type TtsProsodyTimeline,
+} from "./tts-prosody-analyzer";
+import {
+  buildVideoActingCueSheets,
+  type SceneActingCueSheet,
+} from "./word-acting-director";
+import { evaluateActingCueSheetAt } from "./real-action-animator";
 
 const W = 1080;
 const H = 1920;
@@ -4540,6 +4552,54 @@ function interpolateActorScreenRect(
   };
 }
 
+const autoPlanStageCache = new WeakMap<
+  MotionStoryboardPlan,
+  {
+    prosody: TtsProsodyTimeline;
+    cueSheets: Map<number, SceneActingCueSheet>;
+  }
+>();
+
+function getOrBuildAutoStageCache(
+  plan: MotionStoryboardPlan,
+  wordTimings?: Array<{ word?: string; start: number; end: number }>,
+  titleText?: string,
+) {
+  let cached = autoPlanStageCache.get(plan);
+  if (!cached) {
+    const prosody = buildSyntheticProsodyTimelineFromWords(
+      wordTimings,
+      plan.totalDurationSec,
+      FPS,
+    );
+    const cueSheets = buildVideoActingCueSheets({
+      scenes: plan.scenes.map((sc) => ({
+        index: sc.index,
+        startSec: sc.startSec,
+        endSec: sc.endSec,
+        durationSec: sc.durationSec,
+        spokenText: sc.spokenText,
+        worldKey: sc.blenderStoryScene || sc.tanzilWorld || sc.customBlueprint?.world,
+        symbolicOnly:
+          requiresSymbolicOnlyAction(
+            sc.spokenText || "",
+            titleText,
+            `${sc.headlineTop || ""} ${sc.headlineAccent || ""}`,
+          ) || sc.liveFramePrompt?.useCharacter === false,
+        preferredStartX: sc.liveFramePrompt?.startX,
+        preferredEndX: sc.liveFramePrompt?.endX,
+        preferredStartDepth: sc.liveFramePrompt?.startDepth,
+        preferredEndDepth: sc.liveFramePrompt?.endDepth,
+      })),
+      wordTimings,
+      totalDurationSec: plan.totalDurationSec,
+    });
+    cached = { prosody, cueSheets };
+    autoPlanStageCache.set(plan, cached);
+  }
+  return cached;
+}
+
 /**
  * Renders a single animation frame at timestamp `tSec` onto `ctx`.
  * Exported so unit tests and preview tools can also snapshot individual frames directly!
@@ -4551,6 +4611,8 @@ export function renderMotionFrame(
   options?: {
     wordTimings?: Array<{ word?: string; start: number; end: number }>;
     sceneWordControllers?: Map<number, WordSyncSceneController>;
+    prosodyTimeline?: TtsProsodyTimeline;
+    sceneActingCueSheets?: Map<number, SceneActingCueSheet>;
     liveAccentStyle?: LiveVisualAccentStyle;
     brandHandle?: string;
     citationLabel?: string;
@@ -4564,7 +4626,24 @@ export function renderMotionFrame(
   },
 ) {
   const palette = plan.palette;
-  const voiceEnergy = computeVoiceEnergy(tSec, options?.wordTimings);
+  const hasSpokenWordTokens = Boolean(
+    options?.wordTimings?.some((w) => typeof w?.word === "string" && w.word.length > 0),
+  );
+  const autoStage =
+    hasSpokenWordTokens && (!options?.prosodyTimeline || !options?.sceneActingCueSheets)
+      ? getOrBuildAutoStageCache(
+          plan,
+          options?.wordTimings,
+          options?.titleText || options?.text3d?.titleLines?.join(" "),
+        )
+      : undefined;
+  const effectiveProsodyTimeline = options?.prosodyTimeline || autoStage?.prosody;
+  const prosodyFrame = effectiveProsodyTimeline
+    ? sampleProsodyAt(effectiveProsodyTimeline, tSec)
+    : undefined;
+  const voiceEnergy = prosodyFrame
+    ? Math.max(0.12, prosodyFrame.rmsEnergy01)
+    : computeVoiceEnergy(tSec, options?.wordTimings);
 
   // Locate active scene (and previous scene for smooth 0.45s cinematic crossfade)
   let active = plan.scenes[plan.scenes.length - 1];
@@ -4585,7 +4664,15 @@ export function renderMotionFrame(
   const fadeIn = clamp01(localT / 0.28);
   const fadeOut = active.index === plan.scenes.length - 1 ? 1 : clamp01(remainT / 0.26);
   const sceneAlpha = Math.min(fadeIn, fadeOut);
-  const hasSpokenWordTokens = Boolean(options?.wordTimings?.some((w) => typeof w?.word === "string" && w.word.length > 0));
+  const activeCueSheet: SceneActingCueSheet | undefined =
+    options?.sceneActingCueSheets?.get(active.index) || autoStage?.cueSheets.get(active.index);
+  const activeActorEval =
+    activeCueSheet && !activeCueSheet.symbolicOnly
+      ? evaluateActingCueSheetAt(activeCueSheet, tSec)
+      : undefined;
+  const activeActorFocus = activeActorEval
+    ? { x: activeActorEval.x, y: 1136 - activeActorEval.depth01 * 78 - 135 }
+    : undefined;
   const activeWordCtrl: WordSyncSceneController | undefined =
     options?.sceneWordControllers?.get(active.index) ||
     (hasSpokenWordTokens
@@ -4606,11 +4693,15 @@ export function renderMotionFrame(
         sceneEndSec: active.endSec,
         liveAccentStyle: activeAccentStyle,
         runAutoWordSyncIfOpen: true,
+        prosodyFrame,
+        actingCueSheet: activeCueSheet,
       }
     : {
         tSecGlobal: tSec,
         sceneStartSec: active.startSec,
         sceneEndSec: active.endSec,
+        prosodyFrame,
+        actingCueSheet: activeCueSheet,
       };
   const drawFallbackWordSync = () => {
     if (!activeWordCtrl) return;
@@ -4668,7 +4759,22 @@ export function renderMotionFrame(
         : undefined;
 
       if (actorAlreadyInside3D) {
+        const effFloorY = projectedFloorOverride?.midY ?? 1136;
         if (isHybridCrispVfx) {
+          if (hasSpokenWordTokens) {
+            renderLivingStageEnvironment({
+              ctx,
+              layer: "bg",
+              tSecGlobal: tSec,
+              localT,
+              palette,
+              floorY: effFloorY,
+              actorFocusPoint: activeActorFocus,
+              prosody: prosodyFrame,
+              cueSheet: activeCueSheet,
+              sceneAlpha,
+            });
+          }
           // PASS 1 (UNCLIPPED 1080p60 BACKGROUND ATMOSPHERE):
           // Render sky clouds, crescent dawn, rain/mist & translucent earth horizon aurora FULL-BLEED (1080x1920)
           // BEHIND the character so they NEVER get rectangularly chopped by actorCropRect and NEVER cover the actor!
@@ -4688,6 +4794,8 @@ export function renderMotionFrame(
               storyScene: activeStoryScene,
               projectedFloorOverride,
               characterStyle: "tanzil_vector",
+              ...wordSyncRuntimeFields,
+              runAutoWordSyncIfOpen: false,
             },
           );
         }
@@ -4717,6 +4825,8 @@ export function renderMotionFrame(
               renderLayer: "actor_3d_card",
               storyScene: activeStoryScene,
               characterStyle: "tanzil_vector",
+              ...wordSyncRuntimeFields,
+              runAutoWordSyncIfOpen: false,
             },
           );
           if (!drewActorLive) {
@@ -4771,6 +4881,20 @@ export function renderMotionFrame(
         }
 
         if (isHybridCrispVfx) {
+          if (hasSpokenWordTokens) {
+            renderLivingStageEnvironment({
+              ctx,
+              layer: "fg",
+              tSecGlobal: tSec,
+              localT,
+              palette,
+              floorY: effFloorY,
+              actorFocusPoint: activeActorFocus,
+              prosody: prosodyFrame,
+              cueSheet: activeCueSheet,
+              sceneAlpha,
+            });
+          }
           // PASS 3 (UNCLIPPED 1080p60 FOREGROUND VOLUMETRIC LIGHT & PARTICLES):
           // Render dua rays, god-rays, spark trails, ground ripples & particles across the full 1080x1920 frame!
           tryDrawLiveCoded3DOverlay(
@@ -4789,6 +4913,8 @@ export function renderMotionFrame(
               storyScene: activeStoryScene,
               projectedFloorOverride,
               characterStyle: "tanzil_vector",
+              ...wordSyncRuntimeFields,
+              runAutoWordSyncIfOpen: false,
             },
           );
         }
@@ -4817,6 +4943,21 @@ export function renderMotionFrame(
         );
         if (!drewExpl) drawFallbackWordSync();
       } else {
+        const effFloorY = projectedFloorOverride?.midY ?? 1136;
+        if (hasSpokenWordTokens) {
+          renderLivingStageEnvironment({
+            ctx,
+            layer: "bg",
+            tSecGlobal: tSec,
+            localT,
+            palette,
+            floorY: effFloorY,
+            actorFocusPoint: activeActorFocus,
+            prosody: prosodyFrame,
+            cueSheet: activeCueSheet,
+            sceneAlpha,
+          });
+        }
         const drewLive = tryDrawLiveCoded3DOverlay(
           ctx,
           active,
@@ -4851,6 +4992,20 @@ export function renderMotionFrame(
             projectedFloorOverride ? Math.max(980, Math.min(1250, projectedFloorOverride.midY)) : undefined,
           );
           drawFallbackWordSync();
+        }
+        if (hasSpokenWordTokens) {
+          renderLivingStageEnvironment({
+            ctx,
+            layer: "fg",
+            tSecGlobal: tSec,
+            localT,
+            palette,
+            floorY: effFloorY,
+            actorFocusPoint: activeActorFocus,
+            prosody: prosodyFrame,
+            cueSheet: activeCueSheet,
+            sceneAlpha,
+          });
         }
       }
       drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha, tSec);
@@ -5016,6 +5171,21 @@ export function renderMotionFrame(
       });
     }
 
+    if (hasSpokenWordTokens) {
+      renderLivingStageEnvironment({
+        ctx,
+        layer: "bg",
+        tSecGlobal: tSec,
+        localT,
+        palette,
+        floorY: 1134,
+        actorFocusPoint: activeActorFocus,
+        prosody: prosodyFrame,
+        cueSheet: activeCueSheet,
+        sceneAlpha,
+      });
+    }
+
     // AI Agent #2 bespoke live-coded animation (primary!) or articulated 2-bone @tanzil_quran action fallback
     const drewLiveTanzil = tryDrawLiveCoded3DOverlay(
       ctx,
@@ -5052,6 +5222,20 @@ export function renderMotionFrame(
         rightLabel: active.rightLabel,
       });
       drawFallbackWordSync();
+    }
+    if (hasSpokenWordTokens) {
+      renderLivingStageEnvironment({
+        ctx,
+        layer: "fg",
+        tSecGlobal: tSec,
+        localT,
+        palette,
+        floorY: 1134,
+        actorFocusPoint: activeActorFocus,
+        prosody: prosodyFrame,
+        cueSheet: activeCueSheet,
+        sceneAlpha,
+      });
     }
 
     // Crisp 2-color @tanzil_quran bold uppercase headline inside TikTok 9:16 safe corridor
@@ -5242,6 +5426,8 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   plan: MotionStoryboardPlan;
   outputPath: string;
   ffmpegPath: string;
+  /** Optional TTS audio file path for real 60fps acoustic PCM prosody extraction (<80ms) */
+  audioPath?: string;
   wordTimings?: Array<{ word?: string; start: number; end: number }>;
   liveAccentStyle?: LiveVisualAccentStyle;
   brandHandle?: string;
@@ -5449,9 +5635,44 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     }
   }
 
+  const effectiveTitleForActing = params.titleText || params.text3d?.titleLines?.join(" ");
+  const prosodyTimeline = params.audioPath
+    ? await extractTtsProsodyFromAudioFile({
+        audioPath: params.audioPath,
+        wordTimings: params.wordTimings,
+        totalDurationSec: targetDurSec,
+        ffmpegPath: params.ffmpegPath,
+        fps: FPS,
+      })
+    : buildSyntheticProsodyTimelineFromWords(params.wordTimings, targetDurSec, FPS);
+  const sceneActingCueSheets = buildVideoActingCueSheets({
+    scenes: params.plan.scenes.map((sc) => ({
+      index: sc.index,
+      startSec: sc.startSec,
+      endSec: sc.endSec,
+      durationSec: sc.durationSec,
+      spokenText: sc.spokenText,
+      worldKey: sc.blenderStoryScene || sc.tanzilWorld || sc.customBlueprint?.world,
+      symbolicOnly:
+        requiresSymbolicOnlyAction(
+          sc.spokenText || "",
+          effectiveTitleForActing,
+          `${sc.headlineTop || ""} ${sc.headlineAccent || ""}`,
+        ) || sc.liveFramePrompt?.useCharacter === false,
+      preferredStartX: sc.liveFramePrompt?.startX,
+      preferredEndX: sc.liveFramePrompt?.endX,
+      preferredStartDepth: sc.liveFramePrompt?.startDepth,
+      preferredEndDepth: sc.liveFramePrompt?.endDepth,
+    })),
+    wordTimings: params.wordTimings,
+    totalDurationSec: targetDurSec,
+  });
+
   const frameOpts = {
     wordTimings: params.wordTimings,
     sceneWordControllers,
+    prosodyTimeline,
+    sceneActingCueSheets,
     liveAccentStyle: params.liveAccentStyle,
     brandHandle: params.brandHandle,
     citationLabel: params.citationLabel,

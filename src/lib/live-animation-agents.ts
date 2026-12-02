@@ -62,6 +62,8 @@ export interface Live3DSceneDirective {
   accentRgb?: [number, number, number];
   keyLightRgb?: [number, number, number];
   proceduralSeed: number;
+  /** Hayah-Stage 6.0: Normalized 0.18..0.88 climax inside this shot for Blender 4.2 word-synced keyframe peak */
+  wordActionPeak01?: number;
 }
 
 const ALL_FLOOR_STYLES: Live3DFloorStyle[] = [
@@ -156,6 +158,9 @@ export interface LiveSentenceInput {
   symbolicOnly?: boolean;
   /** Chronological Faster-Whisper word-by-word trigger table for millisecond choreography */
   wordSyncPromptLine?: string;
+  /** Hayah-Stage 6.0: Pre-solved multi-beat word-locked actor + stage choreography cue sheet */
+  actingCuePromptLine?: string;
+  wordActionPeak01?: number;
 }
 
 export interface LiveAnimationAgentShotResult {
@@ -460,6 +465,7 @@ export async function runLiveFrameDirectorAgent(params: {
             `--- SENTENCE sceneIndex=${sc.index} [${sc.startSec.toFixed(2)}s -> ${sc.endSec.toFixed(2)}s, ${sc.durationSec.toFixed(1)}s] ---`,
             `Spoken BG: "${sc.spokenText.slice(0, 280)}"`,
             ...(sc.wordSyncPromptLine ? [`Exact Spoken Word Timings (Kalima-Sync): ${sc.wordSyncPromptLine}`] : []),
+            ...(sc.actingCuePromptLine ? [`Live Stage & Actor Choreography Cues (Hayah-Stage 6.0): ${sc.actingCuePromptLine}`] : []),
             `Headline: "${sc.headlineTop} ${sc.headlineAccent}"`,
             `3D Background Scene: ${sc.blenderStoryScene}`,
             `Rear 3D Landmark (DO NOT OBSTRUCT OR DUPLICATE IN CENTER): ${stage.rearLandmarkEn}`,
@@ -534,6 +540,7 @@ export async function runLiveFrameDirectorAgent(params: {
             accentRgb: parseRgbTuple(rawSpec.accentRgb),
             keyLightRgb: parseRgbTuple(rawSpec.keyLightRgb),
             proceduralSeed: fbSpec.proceduralSeed,
+            wordActionPeak01: sc.wordActionPeak01 ?? 0.5,
           };
 
           const sfxHint = (ALL_SFX_HINTS as string[]).includes(String(ai.sfxHint || ""))
@@ -630,6 +637,10 @@ Code executes inside: function(ctx, p, t, voice, pal, api) { "use strict"; <YOUR
       poses: "idle" | "walk" | "talk" | "dua" | "ruku" | "sujood" | "sit_read" | "kneel" | "give" | "receive" | "climb" | "point" | "shield" | "carry" | "raise_arms" | "heart_hands" | "hunched" | "push_door" | "plant_kneel" | "chain_strain" | "turn_away"
       opts: { facing?: 1|-1, phase?: number, lean?: number, headTilt?: number, armLeftAngle?: number, armRightAngle?: number, thobe?: "cream"|"sage_teal"|"warm_olive"|"soft_slate"|"warm_sand", frontFacing?: boolean, alpha?: number }
   - api.blendPerson3D(x, depth01, poseA, poseB, blendT, opts?) -> smoothly morphs poseA -> poseB (blendT 0..1), returns skeleton!
+  - api.drawActingPerson3D(opts?) -> HAYAH-STAGE 6.0! Automatically performs 2–4 word-locked acting micro-beats for THIS sentence with continuous cross-scene blocking, 2-Bone Arm IK, head gaze & TTS prosody! Returns skeleton!
+  - api.reachPersonHandTo(x, depth01, pose, targetX, targetY, blend01?, opts?) -> HAYAH-STAGE 6.0! Exact 2-Bone Law-of-Cosines Arm IK so the character's hand physically touches (targetX, targetY) (door ring, scale pan, Mushaf, brother's hand, falling leaf) with 0px air gap!
+  - api.triggerStageEvent(kind, triggerWord?, opts?) -> HAYAH-STAGE 6.0! Makes the BACKGROUND ITSELF act right when triggerWord is spoken! kind: "leaf_detach_and_fall" | "clouds_part_godray" | "sanctuary_gate_open" | "chains_shatter_physics" | "mizan_scale_tip" | "mercy_rain_sprout" | "lanterns_ignite" | "storm_darkness_surge" | "fajr_dawn_rise"
+  - api.drawFallingLeafToHand(originX, originY, sk.rHand, triggerWord?) -> HAYAH-STAGE 6.0! Simulates a real matter-js aerodynamic olive leaf detaching on triggerWord and gliding into sk.rHand!
 
 CRISP 1080p VISUAL EXPLAINER GRAPHICS API (ALWAYS RENDERED RAZOR-SHARP AT 1080x1920 @ 30fps OVER 3D — USE AT LEAST 1-2 PER SCENE SO VIEWER UNDERSTANDS THE CONTEXT EVEN ON MUTE!):
   * Keep upper explainer diagrams at y = 655..760 (guaranteed >= 70px breathing space below headline y<=535 & cleanly above actor head y≈840!)
@@ -810,6 +821,7 @@ ${LIVE_CODER_API_REFERENCE}
             `=== SHOT sceneIndex=${fp.sceneIndex} (${sc ? `${sc.durationSec.toFixed(1)}s` : "3.5s"}) ===`,
             `Spoken BG: "${sc?.spokenText?.slice(0, 260) || ""}"`,
             ...(sc?.wordSyncPromptLine ? [`Exact Spoken Word Timings (use api.wordProgress / drawMorphSequence / drawWordSyncedIcon!): ${sc.wordSyncPromptLine}`] : []),
+            ...(sc?.actingCuePromptLine ? [`Live Stage & Actor Beats (use api.drawActingPerson3D / reachPersonHandTo / triggerStageEvent!): ${sc.actingCuePromptLine}`] : []),
             `Shot Title: ${fp.shotTitleBg}`,
             `What viewer must understand EVEN ON MUTE: ${fp.visualExplanationBg || fp.shotTitleBg}`,
             `Explainer Mechanic: ${fp.explainerMechanic || "literal_action_callout"}`,

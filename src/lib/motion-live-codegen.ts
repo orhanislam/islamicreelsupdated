@@ -36,6 +36,9 @@ import {
   drawWaterFountainBasin,
   renderRealActionScene,
   resolveRealActionForScene,
+  applyTargetIKAndProsodyToRig,
+  computeSkeleton,
+  evaluateActingCueSheetAt,
   type ComputedSkeleton,
   type PoseRig,
   type RealActionId,
@@ -45,6 +48,10 @@ import {
   fitCyrillicTextTwoLines,
   sanitizeCanvasCyrillicLabel,
 } from "./fortress-guards";
+import { renderLivingStageEnvironment } from "./living-stage-actor";
+import { sampleFallingLeafPhysics } from "./stage-physics-world";
+import type { ProsodyFrameSample } from "./tts-prosody-analyzer";
+import type { SceneActingCueSheet, StageEventKind } from "./word-acting-director";
 import {
   createSceneWordSyncController,
   type WordSyncSceneController,
@@ -112,6 +119,10 @@ export interface LivePersonOpts {
   frontFacing?: boolean;
   /** Explicit depth01 (0=near foreground, 1=far midground) for automatic 3D perspective shading */
   depth01?: number;
+  /** Hayah-Stage 6.0: Exact 2-Bone Analytical Arm IK target `{ x, y, hand?, blend01? }` */
+  ikTarget?: { x: number; y: number; hand?: "right" | "left" | "both"; blend01?: number };
+  /** Hayah-Stage 6.0: Faceless head-tilt gaze target `{ x, y, blend01? }` (0 facial features!) */
+  gazeTarget?: { x: number; y: number; blend01?: number };
 }
 
 export interface LiveShotRuntimeContext {
@@ -153,6 +164,10 @@ export interface LiveShotRuntimeContext {
   liveAccentStyle?: LiveVisualAccentStyle;
   /** Automatically renders a non-overlapping live word-morph medallion when <2 widgets were drawn */
   runAutoWordSyncIfOpen?: boolean;
+  /** Hayah-Stage 6.0: 60fps acoustic TTS prosody sample (RMS, syllable accents, breath pauses, wind & bloom) */
+  prosodyFrame?: ProsodyFrameSample;
+  /** Hayah-Stage 6.0: Word-locked 2-4 beat acting & stage choreography cue sheet for this sentence */
+  actingCueSheet?: SceneActingCueSheet;
 }
 
 export interface Live2DCanvasApi {
@@ -205,6 +220,31 @@ export interface Live2DCanvasApi {
   drawSymbolicNoorAnchor3D: (x: number, depth01?: number, ...extra: any[]) => ComputedSkeleton;
   /** Symbolic-safe 2D screen Noor anchor (0 human shapes! Draws Rub el-Hizb golden Noor seal & returns anchor skeleton) */
   drawSymbolicNoorAnchorScreen: (x: number, y: number, scale?: number, ...extra: any[]) => ComputedSkeleton;
+  /** HAYAH-STAGE 6.0: Enacts the sentence's multi-beat word-locked acting cue sheet with 2-Bone IK, gaze & prosody! */
+  drawActingPerson3D: (opts?: LivePersonOpts) => ComputedSkeleton;
+  /** HAYAH-STAGE 6.0: Draws faceless 2D actor on 3D floor reaching his hand via exact 2-Bone IK to `(targetX, targetY)`! */
+  reachPersonHandTo: (
+    x: number,
+    depth01: number,
+    pose: LivePersonPose,
+    targetX: number,
+    targetY: number,
+    blend01?: number,
+    opts?: LivePersonOpts,
+  ) => ComputedSkeleton;
+  /** HAYAH-STAGE 6.0: Fires a live 3D/2D stage environment event (`clouds_part_godray`, `sanctuary_gate_open`, `chains_shatter_physics`, `leaf_detach_and_fall`, `mizan_scale_tip`, `mercy_rain_sprout`, `lanterns_ignite`) on `triggerWord`! */
+  triggerStageEvent: (
+    kind: StageEventKind,
+    triggerWord?: string,
+    opts?: { originX?: number; originY?: number; targetX?: number; targetY?: number },
+  ) => void;
+  /** HAYAH-STAGE 6.0: Simulates an aerodynamic `matter-js` olive leaf detaching on `triggerWord` and gliding into `handPt`! */
+  drawFallingLeafToHand: (
+    originX: number,
+    originY: number,
+    handPt: { x: number; y: number },
+    triggerWord?: string,
+  ) => { x: number; y: number; angle: number };
   /** Draws a perspective-foreshortened Islamic prayer mat flat ON the 3D floor at (x, depth01) */
   drawPrayerMat: (x: number, depth01?: number, scale?: number, alpha?: number) => void;
   /** Draws glowing footsteps left on the 3D floor along an array of { x, depth01, alpha? } points */
@@ -762,33 +802,23 @@ export function createLive2DCanvasApi(
   ): ComputedSkeleton => {
     const facing: 1 | -1 = opts?.facing === -1 ? -1 : 1;
     const sc = Math.max(0.32, Math.min(2.1, scale || 1));
+    const groundRefY = FOR_BLENDER_3D_CARD ? 1136 : y;
+    const solvedRig = applyTargetIKAndProsodyToRig({
+      baseRig: rig,
+      x,
+      groundY: groundRefY,
+      rawScale: sc,
+      facing,
+      ikTarget: opts?.ikTarget,
+      gazeTarget: opts?.gazeTarget,
+      prosody: runtimeCtx?.prosodyFrame,
+      tSec: runtimeCtx?.tSecGlobal ?? curT,
+    });
     // In `explainer_1080p` pass, the character is ALREADY raytraced inside Blender 4.2 Cycles:
-    // return accurate skeleton joint coordinates with ZERO duplicate pixels drawn!
+    // return exact IK-solved skeleton joint coordinates with ZERO duplicate pixels drawn!
     if (SKIP_PHYSICAL) {
-      const gy = y;
-      const pelvisY = gy - 96 * sc + (rig.pelvisDrop || 0) * sc;
-      const leanX = facing * Math.sin(rig.torsoLean || 0) * 58 * sc;
-      const chest = { x: x + leanX * 0.7, y: pelvisY - 70 * sc };
-      const neck = { x: x + leanX * 0.9, y: chest.y - 22 * sc };
-      const head = { x: x + leanX, y: neck.y - 28 * sc };
-      const lArmY = chest.y + 12 * sc - Math.sin(rig.lShoulder || 0) * 46 * sc;
-      const rArmY = chest.y + 12 * sc - Math.sin(rig.rShoulder || 0) * 46 * sc;
-      return {
-        pelvis: { x, y: pelvisY },
-        chest,
-        shoulderL: { x: chest.x - 16 * sc, y: chest.y - 6 * sc },
-        shoulderR: { x: chest.x + 16 * sc, y: chest.y - 6 * sc },
-        neck,
-        head,
-        lKnee: { x: x - 10 * sc, y: gy - 46 * sc },
-        lFoot: { x: x - 14 * sc, y: gy },
-        rKnee: { x: x + 10 * sc, y: gy - 46 * sc },
-        rFoot: { x: x + 14 * sc, y: gy },
-        lElbow: { x: chest.x + facing * 18 * sc, y: (chest.y + lArmY) * 0.5 },
-        lHand: { x: chest.x + facing * 34 * sc, y: lArmY },
-        rElbow: { x: chest.x + facing * 22 * sc, y: (chest.y + rArmY) * 0.5 },
-        rHand: { x: chest.x + facing * 42 * sc, y: rArmY },
-      };
+      const effScale = Math.max(0.3, Math.min(2.5, sc * 1.1));
+      return computeSkeleton(x, y, effScale, facing, solvedRig);
     }
     const thobe: TanzilThobeVariant =
       opts?.thobe || (opts?.fill ? grade3D.harmonizedSecondaryThobe : grade3D.harmonizedPrimaryThobe);
@@ -798,10 +828,10 @@ export function createLive2DCanvasApi(
 
     return drawArticulatedKinematicsPerson(ctx, {
       x,
-      groundY: FOR_BLENDER_3D_CARD ? 1136 : y,
+      groundY: groundRefY,
       scale: sc,
       facing,
-      rig,
+      rig: solvedRig,
       palette: pal,
       fillOverride: opts?.fill,
       rimOverride: opts?.rim,
@@ -999,6 +1029,183 @@ export function createLive2DCanvasApi(
     const effX = Math.max(175, Math.min(865, Number.isFinite(x) ? x : CX));
     const effY = Math.max(stageProfile.floorFarY - 24, Math.min(stageProfile.floorNearY + 24, Number.isFinite(y) ? y : GROUND_Y));
     return renderSymbolicNoorAnchorAt(effX, effY, scale, 0.3, extra);
+  };
+
+  const drawActingPerson3D = (opts?: LivePersonOpts): ComputedSkeleton => {
+    const cue = runtimeCtx?.actingCueSheet;
+    if (!cue || cue.symbolicOnly) {
+      if (cue?.symbolicOnly || runtimeCtx?.symbolicOnly) {
+        return drawSymbolicNoorAnchor3D(CX, 0.28, curP, curT);
+      }
+      return blendPerson3D(380, 0.28, "walk", "dua", curP, opts);
+    }
+    const evalState = evaluateActingCueSheetAt(
+      cue,
+      runtimeCtx?.tSecGlobal ?? cue.startSec + curP * cue.durationSec,
+    );
+    const pt = floorPoint(evalState.x, evalState.depth01);
+    const mergedRig = applyRigOverrides(evalState.rig, opts);
+    return drawRiggedPerson(
+      pt.x,
+      pt.y,
+      pt.scale,
+      mergedRig,
+      {
+        ...opts,
+        facing: opts?.facing ?? evalState.facing,
+        ikTarget: opts?.ikTarget ?? evalState.ikTarget,
+        gazeTarget: opts?.gazeTarget ?? evalState.gazeTarget,
+      },
+      pt.fogAlpha,
+    );
+  };
+
+  const reachPersonHandTo = (
+    x: number,
+    depth01: number,
+    pose: LivePersonPose,
+    targetX: number,
+    targetY: number,
+    blend01 = 1,
+    opts?: LivePersonOpts,
+  ): ComputedSkeleton => {
+    if (runtimeCtx?.symbolicOnly) {
+      return drawSymbolicNoorAnchor3D(x, depth01, curP, curT);
+    }
+    const pt = floorPoint(x, depth01);
+    const facing: 1 | -1 = opts?.facing ?? (targetX >= pt.x ? 1 : -1);
+    const rig = applyRigOverrides(resolvePoseRig(pose, opts?.phase ?? curT * 4.5), opts);
+    return drawRiggedPerson(
+      pt.x,
+      pt.y,
+      pt.scale,
+      rig,
+      {
+        ...opts,
+        facing,
+        ikTarget: {
+          x: targetX,
+          y: targetY,
+          hand: opts?.ikTarget?.hand || "right",
+          blend01: clamp01(blend01),
+        },
+        gazeTarget: opts?.gazeTarget ?? {
+          x: targetX,
+          y: targetY,
+          blend01: Math.max(0.5, clamp01(blend01)),
+        },
+      },
+      pt.fogAlpha,
+    );
+  };
+
+  const triggerStageEvent = (
+    kind: StageEventKind,
+    triggerWord?: string,
+    opts?: { originX?: number; originY?: number; targetX?: number; targetY?: number },
+  ): void => {
+    const globalNow = runtimeCtx?.tSecGlobal ?? curT;
+    const prog = triggerWord ? wordProgress(triggerWord, 1.35) : curP;
+    if (prog <= 0.01) return;
+    const synthStart = globalNow - prog * 1.35;
+    const synthEvent = {
+      eventIndex: 99,
+      kind,
+      triggerWord: triggerWord || "",
+      startSec: synthStart,
+      peakSec: synthStart + 0.55,
+      endSec: synthStart + 2.6,
+      originX: opts?.originX ?? 340,
+      originY: opts?.originY ?? 630,
+      targetX: opts?.targetX ?? CX,
+      targetY: opts?.targetY ?? 980,
+      intensity01: 0.92,
+    };
+    const tempSheet: SceneActingCueSheet = {
+      sceneIndex: 0,
+      startSec: runtimeCtx?.sceneStartSec ?? 0,
+      endSec: runtimeCtx?.sceneEndSec ?? 5,
+      durationSec: 5,
+      symbolicOnly: Boolean(runtimeCtx?.symbolicOnly),
+      entryX: CX,
+      exitX: opts?.targetX ?? CX,
+      entryDepth: 0.28,
+      exitDepth: 0.28,
+      facing: 1,
+      wordActionPeak01: 0.5,
+      actorBeats: [],
+      stageEvents: [synthEvent],
+    };
+    const curLayer = runtimeCtx?.renderLayer || "all";
+    if (curLayer === "all" || curLayer === "atmosphere_bg_1080p") {
+      renderLivingStageEnvironment({
+        ctx,
+        layer: "bg",
+        tSecGlobal: globalNow,
+        localT: curT,
+        palette: pal,
+        floorY: GROUND_Y,
+        actorFocusPoint: { x: synthEvent.targetX, y: synthEvent.targetY },
+        prosody: runtimeCtx?.prosodyFrame,
+        cueSheet: tempSheet,
+      });
+    }
+    if (curLayer === "all" || curLayer === "atmosphere_fg_1080p") {
+      renderLivingStageEnvironment({
+        ctx,
+        layer: "fg",
+        tSecGlobal: globalNow,
+        localT: curT,
+        palette: pal,
+        floorY: GROUND_Y,
+        actorFocusPoint: { x: synthEvent.targetX, y: synthEvent.targetY },
+        prosody: runtimeCtx?.prosodyFrame,
+        cueSheet: tempSheet,
+      });
+    }
+  };
+
+  const drawFallingLeafToHand = (
+    originX: number,
+    originY: number,
+    handPt: { x: number; y: number },
+    triggerWord?: string,
+  ): { x: number; y: number; angle: number } => {
+    const pr = triggerWord ? wordProgress(triggerWord, 1.65) : curP;
+    const pt = sampleFallingLeafPhysics({
+      originX,
+      originY,
+      targetX: handPt.x,
+      targetY: handPt.y,
+      progress01: pr,
+      seed: 29,
+    });
+    if (!SKIP_ATMO_FG && pr > 0.01) {
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(pt.angle);
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 30);
+      g.addColorStop(0, "rgba(255, 250, 220, 0.85)");
+      g.addColorStop(0.5, pal.accentGlow);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 30, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#34D399";
+      ctx.strokeStyle = "#FFFBEB";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-18, 0);
+      ctx.quadraticCurveTo(0, -10, 18, 0);
+      ctx.quadraticCurveTo(0, 10, -18, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return pt;
   };
 
   const drawPrayerMat = (x: number, depth01 = 0.25, scale = 1, alpha = 0.94) => {
@@ -3852,6 +4059,10 @@ export function createLive2DCanvasApi(
     drawPerson,
     drawSymbolicNoorAnchor3D,
     drawSymbolicNoorAnchorScreen,
+    drawActingPerson3D,
+    reachPersonHandTo,
+    triggerStageEvent,
+    drawFallingLeafToHand,
     drawPrayerMat: phys(drawPrayerMat),
     drawFootprints: atmoFg(drawFootprints),
     drawSparkTrail: atmoFg(drawSparkTrail),
@@ -3964,7 +4175,10 @@ export function createLive2DCanvasApi(
 export function transpileSymbolicSafeCode(rawCode: string): string {
   if (!rawCode || typeof rawCode !== "string") return "";
   return rawCode
-    .replace(/\b(?:api\s*\.\s*)?(?:blendPerson3D|drawPerson3D)\s*\(/g, "api.drawSymbolicNoorAnchor3D(")
+    .replace(
+      /\b(?:api\s*\.\s*)?(?:blendPerson3D|drawPerson3D|drawActingPerson3D|reachPersonHandTo)\s*\(/g,
+      "api.drawSymbolicNoorAnchor3D(",
+    )
     .replace(/\b(?:api\s*\.\s*)?drawPerson\s*\(/g, "api.drawSymbolicNoorAnchorScreen(");
 }
 
@@ -3989,7 +4203,12 @@ export function sanitizeLiveShotCode(
     }
   }
   // Strict Salafi Aqeedah check: Prophet / Angel scenes must NEVER call human character APIs
-  if (opts?.symbolicOnly && /\b(?:drawPerson|drawPerson3D|blendPerson3D)\s*\(/i.test(cleaned)) {
+  if (
+    opts?.symbolicOnly &&
+    /\b(?:drawPerson|drawPerson3D|blendPerson3D|drawActingPerson3D|reachPersonHandTo)\s*\(/i.test(
+      cleaned,
+    )
+  ) {
     console.warn("[live-codegen] Rejected human character call inside Prophet/Angel symbolic-only scene.");
     return null;
   }

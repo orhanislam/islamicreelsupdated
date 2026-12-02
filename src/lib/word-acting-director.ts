@@ -1,0 +1,573 @@
+import {
+  buildEnrichedWordSyncTimeline,
+  type EnrichedWordSyncEntry,
+  type RawWordTiming,
+} from "./word-sync-timeline";
+
+/**
+ * NUR STUDIO 6.0 ("HAYAH-STAGE") — WORD-LOCKED ACTING & STAGE CHOREOGRAPHY DIRECTOR
+ *
+ * Decomposes EVERY spoken sentence into 2–4 millisecond-accurate `WordActingBeat`s for the
+ * 100% Salafi Halal faceless 2D believer AND `WordStageEvent`s for the reactive 3D/2D environment,
+ * plus continuous cross-scene spatial blocking (`entryX -> exitX`, `entryDepth -> exitDepth`)
+ * so the actor NEVER teleports unnaturally across adjacent courtyard shots!
+ */
+
+export type ActorBeatKind =
+  | "walk_toward"
+  | "stop_ponder"
+  | "gaze_sky"
+  | "gaze_earth"
+  | "raise_dua"
+  | "bow_ruku"
+  | "prostrate_sujood"
+  | "open_mushaf"
+  | "ik_reach_prop"
+  | "ik_hand_give"
+  | "ik_catch_leaf"
+  | "brace_shield"
+  | "shatter_chains"
+  | "touch_heart_sakina"
+  | "carry_heavy_burden";
+
+export type StageEventKind =
+  | "leaf_detach_and_fall"
+  | "storm_darkness_surge"
+  | "clouds_part_godray"
+  | "sanctuary_gate_open"
+  | "mercy_rain_sprout"
+  | "lanterns_ignite"
+  | "mizan_scale_tip"
+  | "fajr_dawn_rise"
+  | "chains_shatter_physics"
+  | "quran_noor_ascend";
+
+export interface WordActingBeat {
+  beatIndex: number;
+  kind: ActorBeatKind;
+  triggerWord: string;
+  startSec: number;
+  endSec: number;
+  /** Target screen X (180..860) where the actor moves or turns toward on this word */
+  targetX: number;
+  /** Target 3D floor depth (0.08..0.72) */
+  targetDepth: number;
+  /** Optional 2-Bone IK hand target `{ x, y }` on the 1080x1920 stage */
+  ikHandTarget?: { x: number; y: number; hand: "right" | "left" | "both" };
+  /** Optional head-tilt gaze target `{ x, y }` (faceless silhouette posture only — 0 eyes/mouth!) */
+  gazeTarget?: { x: number; y: number };
+}
+
+export interface WordStageEvent {
+  eventIndex: number;
+  kind: StageEventKind;
+  triggerWord: string;
+  startSec: number;
+  peakSec: number;
+  endSec: number;
+  originX: number;
+  originY: number;
+  targetX: number;
+  targetY: number;
+  intensity01: number;
+}
+
+export interface SceneActingCueSheet {
+  sceneIndex: number;
+  startSec: number;
+  endSec: number;
+  durationSec: number;
+  symbolicOnly: boolean;
+  entryX: number;
+  exitX: number;
+  entryDepth: number;
+  exitDepth: number;
+  facing: 1 | -1;
+  /** Normalized 0.18..0.88 climax inside this scene for Blender 4.2 3D keyframe peak sync! */
+  wordActionPeak01: number;
+  actorBeats: WordActingBeat[];
+  stageEvents: WordStageEvent[];
+}
+
+interface VerbActingRule {
+  re: RegExp;
+  actorKind: ActorBeatKind;
+  stageKind?: StageEventKind;
+  priority: number;
+}
+
+const ACTING_RULES: VerbActingRule[] = [
+  {
+    re: /^(лист|листа|листенц|клон|клонка)/iu,
+    actorKind: "ik_catch_leaf",
+    stageKind: "leaf_detach_and_fall",
+    priority: 10,
+  },
+  {
+    re: /^(пада|падне|падат|рон|орон)/iu,
+    actorKind: "gaze_earth",
+    stageKind: "leaf_detach_and_fall",
+    priority: 8,
+  },
+  {
+    re: /^(суджуд|чело|земята\s+в\s+поклон)/iu,
+    actorKind: "prostrate_sujood",
+    stageKind: "clouds_part_godray",
+    priority: 10,
+  },
+  {
+    re: /^(руку|поклони|преклони)/iu,
+    actorKind: "bow_ruku",
+    priority: 9,
+  },
+  {
+    re: /^(дуа|молб|моли|помоли|вдигн|зов|проси|истигфар|астагфир)/iu,
+    actorKind: "raise_dua",
+    stageKind: "clouds_part_godray",
+    priority: 10,
+  },
+  {
+    re: /^(коран|аят|сура|мусхаф|чете|прочет|книга|писани)/iu,
+    actorKind: "open_mushaf",
+    stageKind: "quran_noor_ascend",
+    priority: 9,
+  },
+  {
+    re: /^(врата|врати|порта|порти|ключ|отключ|отвор|отваря)/iu,
+    actorKind: "ik_reach_prop",
+    stageKind: "sanctuary_gate_open",
+    priority: 10,
+  },
+  {
+    re: /^(везна|везни|мизан|тежи|натеж|претегл|справедлив)/iu,
+    actorKind: "ik_reach_prop",
+    stageKind: "mizan_scale_tip",
+    priority: 10,
+  },
+  {
+    re: /^(оков|вериг|разкъс|счуп|освобод|робств)/iu,
+    actorKind: "shatter_chains",
+    stageKind: "chains_shatter_physics",
+    priority: 10,
+  },
+  {
+    re: /^(тежест|товар|бреме|натиск|прегърб|умор)/iu,
+    actorKind: "carry_heavy_burden",
+    stageKind: "storm_darkness_surge",
+    priority: 9,
+  },
+  {
+    re: /^(грях|грехов|мрак|тъмнин|буря|страх|тревог|скръб|болка|огън|наказан)/iu,
+    actorKind: "stop_ponder",
+    stageKind: "storm_darkness_surge",
+    priority: 8,
+  },
+  {
+    re: /^(щит|пази|защит|предпаз|удар|стрел|изпитан|сабър|търпен)/iu,
+    actorKind: "brace_shield",
+    priority: 9,
+  },
+  {
+    re: /^(садака|милостин|дари|даряв|подай|подава|помогн|щедр|брат)/iu,
+    actorKind: "ik_hand_give",
+    priority: 9,
+  },
+  {
+    re: /^(дъжд|вода|капк|съжив|покъл|трев|семе|расте|градин|плод)/iu,
+    actorKind: "gaze_earth",
+    stageKind: "mercy_rain_sprout",
+    priority: 9,
+  },
+  {
+    re: /^(фенер|светилник|лампа|освет|пътевод|нощ|тахаджуд)/iu,
+    actorKind: "ik_reach_prop",
+    stageKind: "lanterns_ignite",
+    priority: 9,
+  },
+  {
+    re: /^(зора|фаджр|утро|изгрев|събуд|разсъм)/iu,
+    actorKind: "gaze_sky",
+    stageKind: "fajr_dawn_rise",
+    priority: 9,
+  },
+  {
+    re: /^(аллах|всевишн|господ|творец|милост|прошк|опрощ|светлин|нур|изход|спасен)/iu,
+    actorKind: "gaze_sky",
+    stageKind: "clouds_part_godray",
+    priority: 9,
+  },
+  {
+    re: /^(сърц|душа|покой|сакина|мир|искрен|ихляс|вяра|иман)/iu,
+    actorKind: "touch_heart_sakina",
+    stageKind: "clouds_part_godray",
+    priority: 8,
+  },
+  {
+    re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,
+    actorKind: "gaze_sky",
+    priority: 7,
+  },
+  {
+    re: /^(тръгн|върв|крач|път|пътека|следва|приближ)/iu,
+    actorKind: "walk_toward",
+    priority: 7,
+  },
+];
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function matchActingRule(wordLower: string): VerbActingRule | null {
+  let best: VerbActingRule | null = null;
+  for (const r of ACTING_RULES) {
+    if (r.re.test(wordLower)) {
+      if (!best || r.priority > best.priority) {
+        best = r;
+      }
+    }
+  }
+  return best;
+}
+
+function computeTargetsForBeat(
+  kind: ActorBeatKind,
+  actorX: number,
+  actorDepth: number,
+  facing: 1 | -1,
+): {
+  ikHandTarget?: { x: number; y: number; hand: "right" | "left" | "both" };
+  gazeTarget?: { x: number; y: number };
+} {
+  const approxGroundY = 1136 - actorDepth * 78;
+  const shoulderY = approxGroundY - 158;
+
+  switch (kind) {
+    case "gaze_sky":
+      return {
+        gazeTarget: { x: actorX + facing * 90, y: 640 },
+      };
+    case "gaze_earth":
+      return {
+        gazeTarget: { x: actorX + facing * 85, y: approxGroundY + 12 },
+      };
+    case "raise_dua":
+      return {
+        gazeTarget: { x: actorX + facing * 60, y: 660 },
+        ikHandTarget: {
+          x: actorX + facing * 52,
+          y: shoulderY - 38,
+          hand: "both",
+        },
+      };
+    case "ik_catch_leaf":
+      return {
+        gazeTarget: { x: actorX + facing * 95, y: shoulderY - 25 },
+        ikHandTarget: {
+          x: actorX + facing * 88,
+          y: shoulderY + 6,
+          hand: "right",
+        },
+      };
+    case "ik_reach_prop":
+      return {
+        gazeTarget: { x: actorX + facing * 135, y: shoulderY - 8 },
+        ikHandTarget: {
+          x: actorX + facing * 118,
+          y: shoulderY + 4,
+          hand: "right",
+        },
+      };
+    case "ik_hand_give":
+      return {
+        gazeTarget: { x: actorX + facing * 140, y: shoulderY },
+        ikHandTarget: {
+          x: actorX + facing * 112,
+          y: shoulderY + 14,
+          hand: "right",
+        },
+      };
+    case "open_mushaf":
+      return {
+        gazeTarget: { x: actorX + facing * 65, y: approxGroundY - 72 },
+        ikHandTarget: {
+          x: actorX + facing * 62,
+          y: approxGroundY - 82,
+          hand: "both",
+        },
+      };
+    case "touch_heart_sakina":
+      return {
+        gazeTarget: { x: actorX + facing * 50, y: shoulderY - 10 },
+        ikHandTarget: {
+          x: actorX + facing * 10,
+          y: shoulderY + 18,
+          hand: "both",
+        },
+      };
+    case "brace_shield":
+      return {
+        gazeTarget: { x: actorX + facing * 150, y: shoulderY - 12 },
+        ikHandTarget: {
+          x: actorX + facing * 74,
+          y: shoulderY - 4,
+          hand: "right",
+        },
+      };
+    default:
+      return {
+        gazeTarget: { x: actorX + facing * 110, y: shoulderY - 6 },
+      };
+  }
+}
+
+/**
+ * Builds complete word-locked acting & stage event cue sheets across ALL scenes of a video
+ * with smooth spatial continuity (`prevExit -> nextEntry`) when consecutive scenes share a world!
+ */
+export function buildVideoActingCueSheets(params: {
+  scenes: Array<{
+    index: number;
+    startSec: number;
+    endSec: number;
+    durationSec: number;
+    spokenText: string;
+    worldKey?: string;
+    symbolicOnly?: boolean;
+    preferredStartX?: number;
+    preferredEndX?: number;
+    preferredStartDepth?: number;
+    preferredEndDepth?: number;
+  }>;
+  wordTimings?: RawWordTiming[];
+  totalDurationSec?: number;
+}): Map<number, SceneActingCueSheet> {
+  const totalDur =
+    params.totalDurationSec ||
+    params.scenes.reduce((m, s) => Math.max(m, s.endSec), 10);
+  const fullScript = params.scenes.map((s) => s.spokenText || "").join(" ");
+  const enrichedWords = buildEnrichedWordSyncTimeline(
+    params.wordTimings,
+    fullScript,
+    totalDur,
+  );
+
+  const result = new Map<number, SceneActingCueSheet>();
+  let prevWorldKey: string | undefined;
+  let prevExitX = 360;
+  let prevExitDepth = 0.26;
+  let prevHadActor = false;
+
+  for (let sIdx = 0; sIdx < params.scenes.length; sIdx++) {
+    const sc = params.scenes[sIdx];
+    const dur = Math.max(1.2, sc.durationSec || sc.endSec - sc.startSec || 4);
+    const symbolicOnly = Boolean(sc.symbolicOnly);
+    const sameWorldAsPrev =
+      !symbolicOnly &&
+      prevHadActor &&
+      Boolean(sc.worldKey && prevWorldKey && sc.worldKey === prevWorldKey);
+
+    const entryX = sameWorldAsPrev
+      ? prevExitX
+      : clamp(sc.preferredStartX ?? (sIdx % 2 === 0 ? 340 : 640), 220, 800);
+    const exitX = clamp(
+      sc.preferredEndX ??
+        (sameWorldAsPrev
+          ? entryX < 520
+            ? entryX + 130
+            : entryX - 130
+          : entryX < 520
+            ? Math.min(700, entryX + 145)
+            : Math.max(330, entryX - 145)),
+      220,
+      800,
+    );
+    const entryDepth = sameWorldAsPrev
+      ? prevExitDepth
+      : clamp(sc.preferredStartDepth ?? 0.24, 0.1, 0.68);
+    const exitDepth = clamp(
+      sc.preferredEndDepth ?? (entryDepth < 0.35 ? entryDepth + 0.14 : entryDepth - 0.12),
+      0.1,
+      0.68,
+    );
+    const facing: 1 | -1 = exitX >= entryX - 15 ? 1 : -1;
+
+    const sceneWords: EnrichedWordSyncEntry[] = enrichedWords.filter(
+      (w) => w.end > sc.startSec + 0.02 && w.start < sc.endSec - 0.02,
+    );
+
+    const matchedCandidates: Array<{
+      word: EnrichedWordSyncEntry;
+      rule: VerbActingRule;
+    }> = [];
+    for (const w of sceneWords) {
+      const rule = matchActingRule(w.cleanLower);
+      if (rule) {
+        // Deduplicate back-to-back identical beat kinds within 0.9s
+        const prev = matchedCandidates[matchedCandidates.length - 1];
+        if (
+          prev &&
+          prev.rule.actorKind === rule.actorKind &&
+          w.start - prev.word.start < 0.9
+        ) {
+          continue;
+        }
+        matchedCandidates.push({ word: w, rule });
+      }
+    }
+
+    // Select up to 4 most meaningful spaced beats inside this sentence
+    const chosen = matchedCandidates.slice(0, 4);
+    const actorBeats: WordActingBeat[] = [];
+    const stageEvents: WordStageEvent[] = [];
+
+    if (chosen.length === 0) {
+      // Always provide at least 2 natural acting beats (entrance + contemplative gesture)
+      const midSec = Number((sc.startSec + dur * 0.46).toFixed(3));
+      const midX = Math.round((entryX + exitX) * 0.5);
+      const midDepth = Number(((entryDepth + exitDepth) * 0.5).toFixed(2));
+      actorBeats.push({
+        beatIndex: 0,
+        kind: Math.abs(exitX - entryX) > 45 ? "walk_toward" : "stop_ponder",
+        triggerWord: sceneWords[0]?.word || "",
+        startSec: sc.startSec,
+        endSec: midSec,
+        targetX: midX,
+        targetDepth: midDepth,
+        ...computeTargetsForBeat("walk_toward", midX, midDepth, facing),
+      });
+      actorBeats.push({
+        beatIndex: 1,
+        kind: "touch_heart_sakina",
+        triggerWord: sceneWords[Math.floor(sceneWords.length / 2)]?.word || "",
+        startSec: midSec,
+        endSec: sc.endSec,
+        targetX: exitX,
+        targetDepth: exitDepth,
+        ...computeTargetsForBeat("touch_heart_sakina", exitX, exitDepth, facing),
+      });
+    } else {
+      for (let b = 0; b < chosen.length; b++) {
+        const cur = chosen[b];
+        const bStart = b === 0 ? sc.startSec : cur.word.start;
+        const bEnd = b < chosen.length - 1 ? chosen[b + 1].word.start : sc.endSec;
+        const frac = chosen.length > 1 ? b / (chosen.length - 1) : 0.65;
+        const bx = Math.round(entryX + (exitX - entryX) * frac);
+        const bd = Number((entryDepth + (exitDepth - entryDepth) * frac).toFixed(2));
+
+        if (!symbolicOnly) {
+          actorBeats.push({
+            beatIndex: b,
+            kind: cur.rule.actorKind,
+            triggerWord: cur.word.word,
+            startSec: Number(bStart.toFixed(3)),
+            endSec: Number(Math.max(bStart + 0.35, bEnd).toFixed(3)),
+            targetX: bx,
+            targetDepth: bd,
+            ...computeTargetsForBeat(cur.rule.actorKind, bx, bd, facing),
+          });
+        }
+
+        if (cur.rule.stageKind) {
+          const targetGroundY = 1136 - bd * 78;
+          const handOrCenterX = symbolicOnly ? 520 : bx + facing * 86;
+          const handOrCenterY = symbolicOnly ? 960 : targetGroundY - 148;
+          stageEvents.push({
+            eventIndex: stageEvents.length,
+            kind: cur.rule.stageKind,
+            triggerWord: cur.word.word,
+            startSec: Number(cur.word.start.toFixed(3)),
+            peakSec: Number(Math.min(sc.endSec - 0.1, cur.word.start + 0.55).toFixed(3)),
+            endSec: Number(sc.endSec.toFixed(3)),
+            originX:
+              cur.rule.stageKind === "leaf_detach_and_fall"
+                ? clamp(handOrCenterX - facing * 90, 220, 820)
+                : 520,
+            originY: cur.rule.stageKind === "leaf_detach_and_fall" ? 635 : 590,
+            targetX: handOrCenterX,
+            targetY: handOrCenterY,
+            intensity01: clamp(cur.word.emphasisWeight || 0.85, 0.55, 1.0),
+          });
+        }
+      }
+    }
+
+    // Guarantee at least 1 reactive stage atmosphere event per scene so the background ALWAYS acts!
+    if (stageEvents.length === 0) {
+      const hasNegative = sceneWords.some((w) => w.category === "negative_trial");
+      const fallbackWord =
+        sceneWords.find((w) => w.emphasisWeight >= 0.8) ||
+        sceneWords[Math.floor(sceneWords.length * 0.45)];
+      const trigSec = fallbackWord ? fallbackWord.start : sc.startSec + dur * 0.42;
+      stageEvents.push({
+        eventIndex: 0,
+        kind: hasNegative ? "storm_darkness_surge" : "clouds_part_godray",
+        triggerWord: fallbackWord?.word || "",
+        startSec: Number(trigSec.toFixed(3)),
+        peakSec: Number(Math.min(sc.endSec - 0.1, trigSec + 0.6).toFixed(3)),
+        endSec: Number(sc.endSec.toFixed(3)),
+        originX: 520,
+        originY: 590,
+        targetX: symbolicOnly ? 520 : exitX,
+        targetY: symbolicOnly ? 980 : 985,
+        intensity01: 0.78,
+      });
+    }
+
+    const primarySec =
+      stageEvents[0]?.startSec ??
+      actorBeats[Math.min(1, actorBeats.length - 1)]?.startSec ??
+      sc.startSec + dur * 0.5;
+    const wordActionPeak01 = Number(
+      clamp((primarySec - sc.startSec) / dur, 0.18, 0.88).toFixed(3),
+    );
+
+    result.set(sc.index, {
+      sceneIndex: sc.index,
+      startSec: sc.startSec,
+      endSec: sc.endSec,
+      durationSec: dur,
+      symbolicOnly,
+      entryX,
+      exitX,
+      entryDepth,
+      exitDepth,
+      facing,
+      wordActionPeak01,
+      actorBeats,
+      stageEvents,
+    });
+
+    prevWorldKey = sc.worldKey;
+    prevExitX = exitX;
+    prevExitDepth = exitDepth;
+    prevHadActor = !symbolicOnly;
+  }
+
+  return result;
+}
+
+/**
+ * Formats a scene's `SceneActingCueSheet` as a concise directive string for AI Agent #1 & AI Agent #2!
+ */
+export function formatActingCueSheetForPrompt(cueSheet?: SceneActingCueSheet): string {
+  if (!cueSheet) return "";
+  const actorPart = cueSheet.symbolicOnly
+    ? "ACTOR: SYMBOLIC_ONLY (0 humans — the 3D/2D environment & props perform the entire scene!)"
+    : `ACTOR BLOCKING: continuous path (${cueSheet.entryX}, depth=${cueSheet.entryDepth}) -> (${cueSheet.exitX}, depth=${cueSheet.exitDepth}), Beats: ` +
+      cueSheet.actorBeats
+        .map(
+          (b) =>
+            `[${(b.startSec - cueSheet.startSec).toFixed(2)}s "${b.triggerWord}" -> ${b.kind}${b.ikHandTarget ? ` IK(${b.ikHandTarget.x},${b.ikHandTarget.y})` : ""}]`,
+        )
+        .join(" ➔ ");
+  const stagePart =
+    "STAGE ENVIRONMENT EVENTS: " +
+    cueSheet.stageEvents
+      .map(
+        (e) =>
+          `[${(e.startSec - cueSheet.startSec).toFixed(2)}s "${e.triggerWord}" -> ${e.kind} target=(${e.targetX},${e.targetY})]`,
+      )
+      .join(", ");
+  return `${actorPart} | ${stagePart}`;
+}

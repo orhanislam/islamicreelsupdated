@@ -138,6 +138,9 @@ export async function exportSceneActorCardSequenceForBlender(params: {
           renderLayer: "actor_3d_card",
           storyScene,
           characterStyle: "tanzil_vector",
+          tSecGlobal: (scene.startSec || 0) + localT,
+          sceneStartSec: scene.startSec || 0,
+          sceneEndSec: scene.endSec || (scene.startSec || 0) + Math.max(2.0, scene.durationSec || 3.6),
         });
         drewViaLive = true;
       } catch {

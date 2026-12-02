@@ -26,6 +26,18 @@ import {
   drawRoughScholarlySketch,
   type LiveVisualAccentStyle,
 } from "@/lib/live-word-animator";
+import {
+  buildSyntheticProsodyTimelineFromWords,
+  sampleProsodyAt,
+} from "@/lib/tts-prosody-analyzer";
+import { buildVideoActingCueSheets } from "@/lib/word-acting-director";
+import {
+  applyTargetIKAndProsodyToRig,
+  drawArticulatedKinematicsPerson,
+  evaluateActingCueSheetAt,
+  requiresSymbolicOnlyAction,
+} from "@/lib/real-action-animator";
+import { MOTION_PALETTES } from "@/lib/motion-graphics-director";
 import type { VideoProposal } from "@/lib/assistant.functions";
 import {
   Film,
@@ -182,8 +194,30 @@ export function PreRenderInspectorModal({
       .join(" ");
     const synth = synthesizeWordTimingsFromText(fullScript || "Коран и Сунна носят светлина и покой в сърцето", 0, 16);
     const enriched = buildEnrichedWordSyncTimeline(synth, undefined, 16);
-    return createSceneWordSyncController(enriched, 0, 16, fullScript);
-  }, [hookQuestion, hookContext, dalilText, explanation, actionStep]);
+    const prosody = buildSyntheticProsodyTimelineFromWords(synth, 16, 60);
+    const symOnly = requiresSymbolicOnlyAction(fullScript, title);
+    const cueMap = buildVideoActingCueSheets({
+      scenes: [
+        {
+          index: 0,
+          startSec: 0,
+          endSec: 16,
+          durationSec: 16,
+          spokenText: fullScript || "Коран и Сунна носят светлина и покой в сърцето",
+          worldKey: "preview_stage",
+          symbolicOnly: symOnly,
+        },
+      ],
+      wordTimings: synth,
+      totalDurationSec: 16,
+    });
+    return {
+      ctrl: createSceneWordSyncController(enriched, 0, 16, fullScript),
+      prosody,
+      cueSheet: cueMap.get(0),
+      symbolicOnly: symOnly,
+    };
+  }, [hookQuestion, hookContext, dalilText, explanation, actionStep, title]);
 
   useEffect(() => {
     progressRef.current = previewProgress;
@@ -274,8 +308,9 @@ export function PreRenderInspectorModal({
         }
         ctx.restore();
 
-        // 5. LIVE KALIMA-SYNC 5.0 WORD-LOCKED FLUBBER MORPHING + ROUGH.JS SKETCH!
-        const morph = previewWordCtrl.activeConceptMorphAt(virtualSec);
+        // 5. LIVE KALIMA-SYNC 5.0 + HAYAH-STAGE 6.0 WORD-LOCKED ACTING & REACTIVE STAGE!
+        const prosodyNow = sampleProsodyAt(previewWordCtrl.prosody, virtualSec);
+        const morph = previewWordCtrl.ctrl.activeConceptMorphAt(virtualSec);
         const fromIcon = morph.previous?.iconKey || morph.current?.iconKey || "rub_el_hizb";
         const toIcon = morph.current?.iconKey || "mushaf";
         drawFlubberMorphBadge(
@@ -285,8 +320,8 @@ export function PreRenderInspectorModal({
           morph.hasConcept ? morph.morph01 : 1,
           morph.hasConcept ? morph.strokeDraw01 : 1,
           W * 0.5,
-          H * 0.415,
-          28,
+          H * 0.34,
+          24,
           {
             tone: morph.current?.tone || "gold",
             style: liveAccentStyle,
@@ -297,13 +332,70 @@ export function PreRenderInspectorModal({
           drawRoughScholarlySketch(
             ctx,
             W * 0.5,
-            H * 0.415,
-            86,
-            86,
+            H * 0.34,
+            74,
+            74,
             "circle",
             1 - morph.impactPulse01 * 0.25,
             { tone: morph.current?.tone || "gold", seed: (morph.current?.index || 1) + 5 },
           );
+        }
+
+        // 5b. Live Hayah-Stage 6.0 Acting Believer + Targeted Prosody God-Ray!
+        if (previewWordCtrl.cueSheet && !previewWordCtrl.symbolicOnly) {
+          const evalAct = evaluateActingCueSheetAt(previewWordCtrl.cueSheet, virtualSec);
+          const scaleFactor = W / 1080;
+          const actorX = evalAct.x * scaleFactor;
+          const actorFloorY = groundY + 42;
+          // Targeted volumetric god-ray responding to TTS mercy/dua bloom!
+          if (prosodyNow.lightBloom01 > 0.35) {
+            const beamG = ctx.createLinearGradient(W * 0.5, H * 0.16, actorX, actorFloorY);
+            beamG.addColorStop(0, "rgba(255, 250, 220, 0)");
+            beamG.addColorStop(0.6, `rgba(245, 199, 107, ${(prosodyNow.lightBloom01 * 0.22).toFixed(2)})`);
+            beamG.addColorStop(1, "rgba(245, 199, 107, 0)");
+            ctx.fillStyle = beamG;
+            ctx.beginPath();
+            ctx.moveTo(W * 0.5 - 14, H * 0.16);
+            ctx.lineTo(W * 0.5 + 14, H * 0.16);
+            ctx.lineTo(actorX + 36, actorFloorY);
+            ctx.lineTo(actorX - 36, actorFloorY);
+            ctx.closePath();
+            ctx.fill();
+          }
+          const solvedPreviewRig = applyTargetIKAndProsodyToRig({
+            baseRig: evalAct.rig,
+            x: actorX,
+            groundY: actorFloorY,
+            rawScale: 0.36,
+            facing: evalAct.facing,
+            ikTarget: evalAct.ikTarget
+              ? {
+                  x: evalAct.ikTarget.x * scaleFactor,
+                  y: evalAct.ikTarget.y * (H / 1920),
+                  hand: evalAct.ikTarget.hand,
+                  blend01: evalAct.ikTarget.blend01,
+                }
+              : undefined,
+            gazeTarget: evalAct.gazeTarget
+              ? {
+                  x: evalAct.gazeTarget.x * scaleFactor,
+                  y: evalAct.gazeTarget.y * (H / 1920),
+                  blend01: evalAct.gazeTarget.blend01,
+                }
+              : undefined,
+            prosody: prosodyNow,
+            tSec: virtualSec,
+          });
+          drawArticulatedKinematicsPerson(ctx, {
+            x: actorX,
+            groundY: actorFloorY,
+            scale: 0.36,
+            facing: evalAct.facing,
+            rig: solvedPreviewRig,
+            palette: MOTION_PALETTES.midnight_sapphire,
+            characterStyle: "tanzil_vector",
+            thobeVariant: "cream",
+          });
         }
 
         // 6. Rising Golden Light Motes
