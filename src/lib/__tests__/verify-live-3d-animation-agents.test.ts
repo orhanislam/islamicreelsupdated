@@ -1809,6 +1809,143 @@ async function main() {
     console.log(
       "✔ 25. Nur Studio 4.0 Fortress 7-Gate, 24 Worlds, Symbolic Transpiler, 16 Luxury Cards, Foot IK & Google Video SEO verified!",
     );
+
+    // 26. Nur Studio 5.0 Kalima-Sync Millisecond Word Animation & Open-Source GitHub Stack (flubber + roughjs + lucide-static + d3-force + Manim bridge)
+    const {
+      ensureOpenSourceHalalAtlasLoaded: ensureAtlas26,
+      getAllLoadedHalalVectors: getAllVecs26,
+      getHalalVectorEntry: getVec26,
+      FORBIDDEN_NON_HALAL_ICON_RE: forbiddenRe26,
+    } = await import("../halal-vector-atlas");
+    const atlasSize = await ensureAtlas26();
+    assert(atlasSize >= 180, `Expected >=180 Halal vectors hydrated from bespoke + lucide-static, got ${atlasSize}`);
+    for (const v of getAllVecs26()) {
+      assert(!forbiddenRe26.test(v.id), `Forbidden non-Halal icon leaked into atlas: ${v.id}`);
+      assert(v.morphRingPath.length > 10 && v.strokePaths.length >= 1, `Invalid vector paths for ${v.id}`);
+    }
+    assert.strictEqual(getVec26("smile").id, "rub_el_hizb", "Human face icon must be blocked by Halal firewall");
+    assert.strictEqual(getVec26("guitar").id, "rub_el_hizb", "Musical instrument icon must be blocked by Halal firewall");
+
+    const {
+      buildEnrichedWordSyncTimeline: buildWs26,
+      createSceneWordSyncController: createWsCtrl26,
+    } = await import("../word-sync-timeline");
+    const sampleWhisperWords = [
+      { word: "Оковите", start: 0.12, end: 0.58 },
+      { word: "падат,", start: 0.62, end: 1.08 },
+      { word: "когато", start: 1.75, end: 2.20 },
+      { word: "завъртите", start: 2.35, end: 2.82 },
+      { word: "ключа", start: 2.90, end: 3.42 },
+      { word: "към", start: 3.48, end: 3.72 },
+      { word: "вратата", start: 3.85, end: 4.50 },
+    ];
+    const enriched26 = buildWs26(sampleWhisperWords, undefined, 4.8);
+    const wsCtrl26 = createWsCtrl26(enriched26, 0, 4.8);
+
+    assert.strictEqual(wsCtrl26.hasSpoken("ключа", 2.40), false, "Word 'ключа' must NOT trigger before 2.90s");
+    assert.strictEqual(wsCtrl26.hasSpoken("ключа", 2.95), true, "Word 'ключа' MUST trigger right at 2.90s");
+    assert.strictEqual(wsCtrl26.wordProgress("ключа", 2.40), 0);
+    assert(wsCtrl26.wordProgress("ключа", 3.30) > 0.85, "Word 'ключа' stroke reveal must complete by 3.30s");
+
+    const morphEarly = wsCtrl26.activeConceptMorphAt(0.35);
+    const morphMid = wsCtrl26.activeConceptMorphAt(3.05);
+    const morphLate = wsCtrl26.activeConceptMorphAt(4.05);
+    assert.strictEqual(morphEarly.current?.iconKey, "link");
+    assert.strictEqual(morphMid.previous?.iconKey, "link");
+    assert.strictEqual(morphMid.current?.iconKey, "key");
+    assert.strictEqual(morphLate.current?.iconKey, "door_open");
+
+    // Compile & render AI#2 live shot using Open-Source flubber morphs + roughjs sketch + d3-force mind-map
+    const kalimaCode = `
+      const sk = api.blendPerson3D(360, 0.30, "chain_strain", "push_door", p, { facing: 1 });
+      api.drawMorphSequence([
+        { icon: "link", wordBg: "Оковите", labelBg: "ОКОВИ" },
+        { icon: "key", wordBg: "ключа", labelBg: "КЛЮЧ НА ТАУБА" },
+        { icon: "door_open", wordBg: "вратата", labelBg: "ОТВОРЕНА МИЛОСТ" }
+      ], 680, 720, 52, "gold");
+      api.drawRoughHighlight(680, 720, 140, 140, "circle", "ключа", "gold");
+      api.drawParticles(api.CX, 860, 540, 380, 14, t, -1);
+    `;
+    const kalimaFn = await compileLiveShotCode(kalimaCode, { overlayOn3DBackground: true });
+    assert(kalimaFn, "Kalima-Sync live code with drawMorphSequence & drawRoughHighlight must compile cleanly");
+
+    const cKalima = createCanvas(1080, 1920);
+    const ctxKalima = cKalima.getContext("2d");
+    const snaps26: Buffer[] = [];
+    for (const tProbe of [0.35, 3.08, 4.25]) {
+      ctxKalima.clearRect(0, 0, 1080, 1920);
+      kalimaFn!(ctxKalima, tProbe / 4.8, tProbe, 0.7, MOTION_PALETTES.midnight_sapphire, {
+        overlayOn3DBackground: true,
+        renderLayer: "explainer_1080p",
+        wordController: wsCtrl26,
+        tSecGlobal: tProbe,
+        sceneStartSec: 0,
+        sceneEndSec: 4.8,
+      });
+      snaps26.push(Buffer.from(cKalima.data()));
+    }
+    let morphDiffPx = 0;
+    for (let y = 600; y <= 860; y += 6) {
+      for (let x = 540; x <= 820; x += 6) {
+        const idx = (y * 1080 + x) * 4;
+        if (Math.abs(snaps26[0][idx + 3] - snaps26[1][idx + 3]) > 25) morphDiffPx++;
+      }
+    }
+    assert(morphDiffPx > 20, `Flubber word-synced morph must visibly transform pixels between 0.35s and 3.08s (diff=${morphDiffPx})`);
+
+    // Verify D3-Force live concept graph & Rolling Stat counter render with 0 errors
+    const { createLive2DCanvasApi: createApi26 } = await import("../motion-live-codegen");
+    ctxKalima.clearRect(0, 0, 1080, 1920);
+    const api26 = createApi26(
+      ctxKalima,
+      MOTION_PALETTES.emerald_royal,
+      {
+        renderLayer: "explainer_1080p",
+        wordController: wsCtrl26,
+        tSecGlobal: 4.1,
+        sceneStartSec: 0,
+        sceneEndSec: 4.8,
+        liveAccentStyle: "dan_koe_contrast",
+      },
+      0.85,
+      4.1,
+    );
+    api26.drawLiveConceptGraph("3 СТЪЛБА", [
+      { labelBg: "ОКОВИ ПАДАТ", triggerWord: "Оковите" },
+      { labelBg: "КЛЮЧ ИСТИГФАР", triggerWord: "ключа" },
+      { labelBg: "ВРАТА МИЛОСТ", triggerWord: "вратата" },
+    ], 710, "emerald");
+    api26.drawRollingStat(70, "ПЪТИ ДНЕВНО", "ключа", 520, 960, "gold");
+
+    // Verify word-locked Halal micro-foley timestamp alignment + Manim bridge check
+    const sfxPlan26 = planSalafiHalalSfxEvents({
+      scenes: [
+        {
+          index: 0,
+          startSec: 0,
+          endSec: 4.8,
+          durationSec: 4.8,
+          spokenText: "Оковите падат, когато завъртите ключа към вратата",
+          headlineTop: "ОТВОРЕНА",
+          headlineAccent: "МИЛОСТ",
+          template: "key_door",
+        } as any,
+      ],
+      durationSec: 5.5,
+      wordTimings: sampleWhisperWords,
+    });
+    assert(sfxPlan26.events.length >= 2, "Word-synced Halal foley must schedule transition + word-locked action events");
+
+    const { checkManimAvailabilityDirect: checkManim26 } = await import("../manim-bridge");
+    const manimRep = await checkManim26();
+    assert(
+      manimRep.engineMode === "native_manim_ts_skia" || manimRep.engineMode === "manim_community_cli",
+      `Unexpected Manim bridge mode: ${manimRep.engineMode}`,
+    );
+
+    console.log(
+      `✔ 26. Nur Studio 5.0 Kalima-Sync verified (${atlasSize} Halal vectors, exact 2.90s word-lock, Flubber morphDiff=${morphDiffPx}px, Rough.js + D3-Force + ${manimRep.engineMode})!`,
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -35,6 +35,18 @@ import {
   type TanzilWorldId,
 } from "./tanzil-vector-style";
 import { buildSeriesBadgeForTitle } from "./viral-strategy";
+import { ensureOpenSourceHalalAtlasLoaded } from "./halal-vector-atlas";
+import {
+  buildEnrichedWordSyncTimeline,
+  createSceneWordSyncController,
+  type WordSyncSceneController,
+} from "./word-sync-timeline";
+import {
+  registerServerPath2DConstructor,
+  renderAutomaticWordSyncLayer,
+  type LiveVisualAccentStyle,
+} from "./live-word-animator";
+import { LayoutBoxSolver } from "./fortress-guards";
 
 const W = 1080;
 const H = 1920;
@@ -53,6 +65,10 @@ let bodyFont = '"SalafiBody", "DejaVu Sans", sans-serif';
 
 async function loadCanvasModule() {
   const mod = await import("@napi-rs/canvas");
+  if ((mod as any).Path2D) {
+    registerServerPath2DConstructor((mod as any).Path2D);
+  }
+  await ensureOpenSourceHalalAtlasLoaded().catch(() => {});
   if (!fontsRegistered) {
     fontsRegistered = true;
     try {
@@ -4511,7 +4527,9 @@ export function renderMotionFrame(
   plan: MotionStoryboardPlan,
   tSec: number,
   options?: {
-    wordTimings?: Array<{ start: number; end: number }>;
+    wordTimings?: Array<{ word?: string; start: number; end: number }>;
+    sceneWordControllers?: Map<number, WordSyncSceneController>;
+    liveAccentStyle?: LiveVisualAccentStyle;
     brandHandle?: string;
     citationLabel?: string;
     sceneImages?: Map<number, any>;
@@ -4545,6 +4563,45 @@ export function renderMotionFrame(
   const fadeIn = clamp01(localT / 0.28);
   const fadeOut = active.index === plan.scenes.length - 1 ? 1 : clamp01(remainT / 0.26);
   const sceneAlpha = Math.min(fadeIn, fadeOut);
+  const hasSpokenWordTokens = Boolean(options?.wordTimings?.some((w) => typeof w?.word === "string" && w.word.length > 0));
+  const activeWordCtrl: WordSyncSceneController | undefined =
+    options?.sceneWordControllers?.get(active.index) ||
+    (hasSpokenWordTokens
+      ? createSceneWordSyncController(
+          buildEnrichedWordSyncTimeline(options?.wordTimings),
+          active.startSec,
+          active.endSec,
+          active.spokenText,
+        )
+      : undefined);
+  const activeAccentStyle: LiveVisualAccentStyle =
+    options?.liveAccentStyle || (plan as any).liveAccentStyle || "noor_gold";
+  const wordSyncRuntimeFields: Partial<LiveShotRuntimeContext> = activeWordCtrl
+    ? {
+        wordController: activeWordCtrl,
+        tSecGlobal: tSec,
+        sceneStartSec: active.startSec,
+        sceneEndSec: active.endSec,
+        liveAccentStyle: activeAccentStyle,
+        runAutoWordSyncIfOpen: true,
+      }
+    : {
+        tSecGlobal: tSec,
+        sceneStartSec: active.startSec,
+        sceneEndSec: active.endSec,
+      };
+  const drawFallbackWordSync = () => {
+    if (!activeWordCtrl) return;
+    const solver = new LayoutBoxSolver();
+    solver.reserveCustom("scene_headline_zone", 80, 260, 1000, 596);
+    ctx.save();
+    ctx.globalAlpha = clamp01(sceneAlpha);
+    renderAutomaticWordSyncLayer(ctx, activeWordCtrl, tSec, solver, {
+      style: activeAccentStyle,
+      existingWidgetCount: 0,
+    });
+    ctx.restore();
+  };
 
   // =========================================================================
   // TRUE ANIMATED POLY HAVEN + BLENDER 4.2 CYCLES 3D STORY PATH (540x960 -> 1080p60!)
@@ -4717,7 +4774,7 @@ export function renderMotionFrame(
         // PASS 4 (DUAL-LAYER 1080p @ 60FPS EXPLAINER CARDS):
         // Render ONLY the razor-sharp 1080x1920 @ 60fps visual explainer callouts, arrows,
         // stacking blocks, comparison cards & meters synced to the actor's coordinates (0 duplicate actors!)
-        tryDrawLiveCoded3DOverlay(
+        const drewExpl = tryDrawLiveCoded3DOverlay(
           ctx,
           active,
           sceneProg,
@@ -4733,8 +4790,10 @@ export function renderMotionFrame(
             storyScene: activeStoryScene,
             projectedFloorOverride,
             characterStyle: "tanzil_vector",
+            ...wordSyncRuntimeFields,
           },
         );
+        if (!drewExpl) drawFallbackWordSync();
       } else {
         const drewLive = tryDrawLiveCoded3DOverlay(
           ctx,
@@ -4752,6 +4811,7 @@ export function renderMotionFrame(
             storyScene: activeStoryScene,
             projectedFloorOverride,
             characterStyle: "tanzil_vector",
+            ...wordSyncRuntimeFields,
           },
         );
         if (!drewLive) {
@@ -4768,6 +4828,7 @@ export function renderMotionFrame(
             activeStoryScene,
             projectedFloorOverride ? Math.max(980, Math.min(1250, projectedFloorOverride.midY)) : undefined,
           );
+          drawFallbackWordSync();
         }
       }
       drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha, tSec);
@@ -4821,6 +4882,7 @@ export function renderMotionFrame(
         overlayOn3DBackground: true,
         storyScene: active.blenderStoryScene,
         characterStyle: charStyle,
+        ...wordSyncRuntimeFields,
       },
     );
     if (!drewLive) {
@@ -4836,6 +4898,7 @@ export function renderMotionFrame(
         charStyle,
         active.blenderStoryScene,
       );
+      drawFallbackWordSync();
     }
 
     drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha, tSec);
@@ -4947,6 +5010,7 @@ export function renderMotionFrame(
         apply3DLighting: false,
         storyScene: active.blenderStoryScene,
         characterStyle: "tanzil_vector",
+        ...wordSyncRuntimeFields,
       },
     );
     if (!drewLiveTanzil) {
@@ -4965,6 +5029,7 @@ export function renderMotionFrame(
         leftLabel: active.leftLabel,
         rightLabel: active.rightLabel,
       });
+      drawFallbackWordSync();
     }
 
     // Crisp 2-color @tanzil_quran bold uppercase headline inside TikTok 9:16 safe corridor
@@ -5155,7 +5220,8 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   plan: MotionStoryboardPlan;
   outputPath: string;
   ffmpegPath: string;
-  wordTimings?: Array<{ start: number; end: number }>;
+  wordTimings?: Array<{ word?: string; start: number; end: number }>;
+  liveAccentStyle?: LiveVisualAccentStyle;
   brandHandle?: string;
   citationLabel?: string;
   text3d?: Structured3DTextTrack;
@@ -5348,8 +5414,23 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     pipeBroken = true;
   });
 
+  const hasWordStrings = Boolean(params.wordTimings?.some((w) => typeof w?.word === "string" && w.word.length > 0));
+  let sceneWordControllers: Map<number, WordSyncSceneController> | undefined;
+  if (hasWordStrings) {
+    const enrichedAll = buildEnrichedWordSyncTimeline(params.wordTimings, undefined, targetDurSec);
+    sceneWordControllers = new Map();
+    for (const sc of params.plan.scenes) {
+      sceneWordControllers.set(
+        sc.index,
+        createSceneWordSyncController(enrichedAll, sc.startSec, sc.endSec, sc.spokenText),
+      );
+    }
+  }
+
   const frameOpts = {
     wordTimings: params.wordTimings,
+    sceneWordControllers,
+    liveAccentStyle: params.liveAccentStyle,
     brandHandle: params.brandHandle,
     citationLabel: params.citationLabel,
     text3d: params.text3d,
@@ -5406,6 +5487,8 @@ export async function renderMotionFrameToPngBuffer(
     citationLabel?: string;
     blenderBundle?: Blender3DAssetBundle | null;
     titleText?: string;
+    wordTimings?: Array<{ word?: string; start: number; end: number }>;
+    liveAccentStyle?: LiveVisualAccentStyle;
   },
 ): Promise<Buffer> {
   const { createCanvas, loadImage } = await loadCanvasModule();
@@ -5431,6 +5514,8 @@ export async function renderMotionFrameToPngBuffer(
     brandHandle: options?.brandHandle,
     citationLabel: options?.citationLabel,
     actorOffscreenCanvas,
+    wordTimings: options?.wordTimings,
+    liveAccentStyle: options?.liveAccentStyle,
   });
   return canvas.toBuffer("image/png");
 }

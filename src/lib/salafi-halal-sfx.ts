@@ -1,4 +1,5 @@
 import type { MotionPaletteId, MotionScenePlan } from "./motion-graphics-director";
+import { buildEnrichedWordSyncTimeline, createSceneWordSyncController } from "./word-sync-timeline";
 
 /**
  * 100% SALAFI HALAL ACOUSTIC FOLEY & ORGANIC AMBIENCE ENGINE
@@ -160,11 +161,14 @@ export function planSalafiHalalSfxEvents(params: {
   durationSec: number;
   paletteId?: MotionPaletteId | string;
   quranIntroEndSec?: number;
+  wordTimings?: Array<{ word?: string; start: number; end: number }>;
 }): HalalSfxPlan {
-  const { scenes, durationSec, paletteId, quranIntroEndSec = 0 } = params;
+  const { scenes, durationSec, paletteId, quranIntroEndSec = 0, wordTimings } = params;
   const ambienceBed = pickHalalAmbienceBed(paletteId, scenes);
   const muteUntil = Math.max(0, Number(quranIntroEndSec) || 0);
   const events: HalalSfxScheduledEvent[] = [];
+  const hasWordStrings = Boolean(wordTimings?.some((w) => typeof w?.word === "string" && w.word.length > 0));
+  const enrichedWords = hasWordStrings ? buildEnrichedWordSyncTimeline(wordTimings, undefined, durationSec) : [];
 
   for (let i = 0; i < scenes.length; i++) {
     const sc = scenes[i];
@@ -197,25 +201,54 @@ export function planSalafiHalalSfxEvents(params: {
       });
     }
 
-    // 2. Semantic mid-scene action foley synced cleanly to the visual climax/motion
+    // 2. Semantic mid-scene action foley locked to exact spoken keyword timestamp when available!
     if (action && dur >= 1.9) {
-      const actionTime = startSec + Math.min(dur * 0.36, 1.35);
+      const sceneCtrl =
+        enrichedWords.length > 0
+          ? createSceneWordSyncController(enrichedWords, startSec, endSec, sc.spokenText)
+          : null;
+      const firstKeyWord = sceneCtrl?.keyMoments?.[0];
+      const exactKeySec =
+        firstKeyWord && firstKeyWord.start > startSec + 0.18 && firstKeyWord.start < endSec - 0.35
+          ? firstKeyWord.start
+          : null;
+      const actionTime = exactKeySec ?? startSec + Math.min(dur * 0.36, 1.35);
+      const resolvedKind: HalalFoleyEventKind = (firstKeyWord?.sfxCue as HalalFoleyEventKind) || action;
       if (actionTime > muteUntil + 0.45 && actionTime < durationSec - 0.7) {
         events.push({
           timeSec: Number(actionTime.toFixed(3)),
-          kind: action,
+          kind: resolvedKind,
           gain:
-            action === "earth_stone_rumble"
+            resolvedKind === "earth_stone_rumble"
               ? 0.40
-              : action === "water_mercy_ripple"
+              : resolvedKind === "water_mercy_ripple"
                 ? 0.38
-                : action === "stone_footsteps"
+                : resolvedKind === "stone_footsteps"
                   ? 0.38
-                  : action === "dry_chain_snap"
+                  : resolvedKind === "dry_chain_snap"
                     ? 0.42
                     : 0.36,
           panStart: 0.25 * dir,
           panEnd: -0.20 * dir,
+          sceneIndex: i,
+          role: "action",
+        });
+      }
+
+      // Secondary delicate -28dB micro-foley accent on 2nd concept morph in longer sentences!
+      const secondKeyWord = sceneCtrl?.keyMoments?.[1];
+      if (
+        secondKeyWord &&
+        secondKeyWord.start - actionTime >= 1.35 &&
+        secondKeyWord.start > muteUntil + 0.45 &&
+        secondKeyWord.start < durationSec - 0.65
+      ) {
+        events.push({
+          timeSec: Number(secondKeyWord.start.toFixed(3)),
+          kind: (secondKeyWord.sfxCue as HalalFoleyEventKind) || "silk_air_whoosh",
+          gain: 0.22,
+          panStart: -0.22 * dir,
+          panEnd: 0.22 * dir,
           sceneIndex: i,
           role: "action",
         });
@@ -506,7 +539,7 @@ export async function generateSalafiHalalSfxWav(params: {
   durationSec: number;
   outputWavPath: string;
   paletteId?: MotionPaletteId | string;
-  wordTimings?: Array<{ start: number; end: number }>;
+  wordTimings?: Array<{ word?: string; start: number; end: number }>;
   quranIntroEndSec?: number;
   renderSeed?: number;
 }): Promise<{ wavPath: string; plan: HalalSfxPlan; peakAbs: number; rmsDb: number }> {
@@ -516,6 +549,7 @@ export async function generateSalafiHalalSfxWav(params: {
     durationSec: params.durationSec,
     paletteId: params.paletteId,
     quranIntroEndSec: params.quranIntroEndSec,
+    wordTimings: params.wordTimings,
   });
 
   const totalSamples = Math.max(SAMPLE_RATE, Math.ceil(plan.durationSec * SAMPLE_RATE));

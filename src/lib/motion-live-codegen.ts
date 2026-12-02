@@ -41,6 +41,20 @@ import {
   type RealActionId,
 } from "./real-action-animator";
 import { LayoutBoxSolver, fitCyrillicTextTwoLines } from "./fortress-guards";
+import {
+  createSceneWordSyncController,
+  type WordSyncSceneController,
+  type WordSyncTone,
+} from "./word-sync-timeline";
+import {
+  drawD3ForceConceptMap,
+  drawFlubberMorphBadge,
+  drawLaserStrokeVector,
+  drawManimRollingCounter,
+  drawRoughScholarlySketch,
+  renderAutomaticWordSyncLayer,
+  type LiveVisualAccentStyle,
+} from "./live-word-animator";
 
 /**
  * 100% On-The-Spot AI Code-to-Animation Engine (3D Cycles Integrated World + 2D Faceless Person).
@@ -126,6 +140,15 @@ export interface LiveShotRuntimeContext {
   characterStyle?: "tanzil_vector" | "cinema_silhouette";
   /** True when scene depicts Prophets/Angels/Sahabah or symbolic-only content (100% zero humans!) */
   symbolicOnly?: boolean;
+  /** Exact millisecond Kalima-Sync word controller for the active spoken sentence */
+  wordController?: WordSyncSceneController;
+  /** Global video timestamp in seconds (locks animations to exact Faster-Whisper word.start!) */
+  tSecGlobal?: number;
+  sceneStartSec?: number;
+  sceneEndSec?: number;
+  liveAccentStyle?: LiveVisualAccentStyle;
+  /** Automatically renders a non-overlapping live word-morph medallion when <2 widgets were drawn */
+  runAutoWordSyncIfOpen?: boolean;
 }
 
 export interface Live2DCanvasApi {
@@ -325,6 +348,54 @@ export interface Live2DCanvasApi {
   drawSunnahChecklist: (itemsBg: string[], progress: number, y?: number) => void;
   /** VISUAL EXPLAINER (Luxury 4.0): Illuminated Mamluk/Ottoman geometric Quranic/Dalil callout frame */
   drawIlluminatedAyahFrame: (arabicSnippet: string, refBg: string, progress: number, y?: number) => void;
+  /** KALIMA-SYNC 5.0: Returns 0..1 impact pulse firing at the EXACT millisecond `queryBg` is spoken! */
+  wordPulse: (queryBg: string, decaySec?: number) => number;
+  /** KALIMA-SYNC 5.0: Returns 0..1 progressive reveal starting at the EXACT millisecond `queryBg` is spoken! */
+  wordProgress: (queryBg: string, revealSec?: number) => number;
+  /** KALIMA-SYNC 5.0: True as soon as the narrator begins pronouncing `queryBg`! */
+  hasSpoken: (queryBg: string) => boolean;
+  /** KALIMA-SYNC 5.0 (Lucide Halal Path2D): Laser-ink vector icon drawing itself right when `triggerWord` is spoken! */
+  drawWordSyncedIcon: (
+    iconKeyOrWord: string,
+    x: number,
+    y: number,
+    radius?: number,
+    opts?: { tone?: WordSyncTone; captionBg?: string; triggerWord?: string },
+  ) => void;
+  /** KALIMA-SYNC 5.0 (Flubber 3Blue1Brown Morph): Morphs SVG geometry step-by-step on each spoken `wordBg`! */
+  drawMorphSequence: (
+    steps: Array<{ icon: string; wordBg?: string; labelBg?: string }>,
+    x?: number,
+    y?: number,
+    radius?: number,
+    tone?: WordSyncTone,
+  ) => void;
+  /** KALIMA-SYNC 5.0 (Rough.js Sketch): Hand-sketched circle, double-underline, arrow or box on `triggerWord`! */
+  drawRoughHighlight: (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    kind?: "circle" | "underline" | "box" | "arrow",
+    triggerWord?: string,
+    tone?: WordSyncTone,
+  ) => void;
+  /** KALIMA-SYNC 5.0 (D3-Force Mind-Map): Live Verlet physics concept tree popping each branch on `triggerWord`! */
+  drawLiveConceptGraph: (
+    rootLabelBg: string,
+    branches: Array<{ labelBg: string; triggerWord?: string; icon?: string }>,
+    y?: number,
+    tone?: WordSyncTone,
+  ) => void;
+  /** KALIMA-SYNC 5.0 (Manim ValueTracker): Kinetic rolling number counter + Rough.js underline on `triggerWord`! */
+  drawRollingStat: (
+    targetValue: number,
+    labelBg: string,
+    triggerWord?: string,
+    x?: number,
+    y?: number,
+    tone?: WordSyncTone,
+  ) => void;
   /** Draws a pure architectural 8-pointed Islamic Rub el-Hizb geometric light seal (100% Halal ornament) */
   drawIslamicGeometricSeal: (x: number, y: number, radius?: number, progress?: number, t?: number, color?: string) => void;
   /** Draws dramatic storm clouds parting apart at the upper stage as golden mercy light breaks through */
@@ -2723,6 +2794,151 @@ export function createLive2DCanvasApi(
     ctx.restore();
   };
 
+  // =========================================================================
+  // KALIMA-SYNC 5.0 — MILLISECOND WORD-LOCKED OPEN-SOURCE ANIMATION PRIMITIVES
+  // =========================================================================
+  const effSceneStart = runtimeCtx?.sceneStartSec ?? 0;
+  const effSceneEnd = runtimeCtx?.sceneEndSec ?? Math.max(effSceneStart + 3.6, 4.2);
+  const effTSecGlobal =
+    runtimeCtx?.tSecGlobal ?? effSceneStart + curP * Math.max(0.5, effSceneEnd - effSceneStart);
+  const wordCtrl: WordSyncSceneController =
+    runtimeCtx?.wordController ?? createSceneWordSyncController([], effSceneStart, effSceneEnd);
+  const accentStyle: LiveVisualAccentStyle = runtimeCtx?.liveAccentStyle || "noor_gold";
+  let usedExplicitWordSync = false;
+
+  const wordPulse = (queryBg: string, decaySec = 0.9): number =>
+    wordCtrl.wordPulse(queryBg, effTSecGlobal, decaySec);
+
+  const wordProgress = (queryBg: string, revealSec = 0.38): number =>
+    wordCtrl.wordProgress(queryBg, effTSecGlobal, revealSec);
+
+  const hasSpoken = (queryBg: string): boolean => wordCtrl.hasSpoken(queryBg, effTSecGlobal);
+
+  const drawWordSyncedIcon = (
+    iconKeyOrWord: string,
+    x: number,
+    y: number,
+    radius = 48,
+    opts?: { tone?: WordSyncTone; captionBg?: string; triggerWord?: string },
+  ) => {
+    const r = Math.max(28, Math.min(76, radius || 48));
+    const trig = opts?.triggerWord || iconKeyOrWord;
+    const prog = trig ? wordProgress(trig, 0.4) : clamp01(curP / 0.38);
+    const sx = clampSafeX(x, r * 1.45);
+    const sy = placeExplainerBox(sx, y, r * 1.45, r * 1.4, r * 1.4 + (opts?.captionBg ? 34 : 8));
+    const matchedWord = wordCtrl.findWordEntry(iconKeyOrWord);
+    const resolvedIcon = matchedWord?.iconKey || iconKeyOrWord;
+    drawLaserStrokeVector(ctx, resolvedIcon, sx, sy, r, prog, {
+      tone: opts?.tone || matchedWord?.tone || "gold",
+      style: accentStyle,
+      captionBg: opts?.captionBg ? trimLabelWholeWord(opts.captionBg, 24) : undefined,
+    });
+  };
+
+  const drawMorphSequence = (
+    steps: Array<{ icon: string; wordBg?: string; labelBg?: string }>,
+    x = CX,
+    y = 688,
+    radius = 52,
+    tone: WordSyncTone = "gold",
+  ) => {
+    const valid = Array.isArray(steps) ? steps.filter((s) => s && s.icon).slice(0, 4) : [];
+    if (valid.length === 0) return;
+    const r = Math.max(32, Math.min(76, radius || 52));
+    const sx = clampSafeX(x, r * 1.5);
+    const sy = placeExplainerBox(sx, y, r * 1.5, r * 1.42, r * 1.42 + 36);
+
+    let activeIdx = 0;
+    let stepMorph01 = 1;
+    let firstDraw01 = clamp01(curP / 0.32);
+
+    for (let i = 0; i < valid.length; i++) {
+      const st = valid[i];
+      const matched = st.wordBg ? wordCtrl.findWordEntry(st.wordBg) : null;
+      const triggerT = matched
+        ? matched.start
+        : effSceneStart + (i / Math.max(1, valid.length)) * (effSceneEnd - effSceneStart) * 0.82;
+      if (effTSecGlobal >= triggerT - 0.03) {
+        activeIdx = i;
+        const dt = Math.max(0, effTSecGlobal - triggerT + 0.03);
+        if (i === 0) {
+          firstDraw01 = clamp01(dt / 0.36);
+        } else {
+          stepMorph01 = clamp01(dt / 0.44);
+        }
+      }
+    }
+
+    const curStep = valid[activeIdx];
+    const prevStep = activeIdx > 0 ? valid[activeIdx - 1] : curStep;
+    const curIcon = wordCtrl.findWordEntry(curStep.icon)?.iconKey || curStep.icon;
+    const prevIcon = wordCtrl.findWordEntry(prevStep.icon)?.iconKey || prevStep.icon;
+    drawFlubberMorphBadge(ctx, prevIcon, curIcon, stepMorph01, firstDraw01, sx, sy, r, {
+      tone,
+      style: accentStyle,
+      captionBg: curStep.labelBg ? trimLabelWholeWord(curStep.labelBg, 24) : undefined,
+    });
+  };
+
+  const drawRoughHighlight = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    kind: "circle" | "underline" | "box" | "arrow" = "circle",
+    triggerWord?: string,
+    tone: WordSyncTone = "gold",
+  ) => {
+    const prog = triggerWord ? wordProgress(triggerWord, 0.35) : clamp01(curP / 0.35);
+    const sx = clampSafeX(x, Math.min(260, Math.abs(w) * 0.5));
+    const sy = clampSafeY(y, Math.min(120, Math.abs(h) * 0.5));
+    drawRoughScholarlySketch(ctx, sx, sy, w, h, kind, prog, { tone, seed: Math.round(sx + sy) });
+  };
+
+  const drawLiveConceptGraph = (
+    rootLabelBg: string,
+    branches: Array<{ labelBg: string; triggerWord?: string; icon?: string }>,
+    y = 716,
+    tone: WordSyncTone = "gold",
+  ) => {
+    const cleanB = (Array.isArray(branches) ? branches : []).slice(0, 4);
+    if (cleanB.length === 0) return;
+    const cy = placeExplainerBox(CX, y, 310, 78, 96);
+    const resolvedBranches = cleanB.map((b, i) => {
+      const trig = b.triggerWord || b.labelBg;
+      const entry = trig ? wordCtrl.findWordEntry(trig) : null;
+      const appear01 = entry
+        ? wordProgress(trig, 0.36)
+        : clamp01((curP - (i + 0.3) * 0.18) / 0.28);
+      return {
+        labelBg: trimLabelWholeWord(b.labelBg, 22),
+        iconKey: b.icon,
+        appear01,
+      };
+    });
+    drawD3ForceConceptMap(ctx, trimLabelWholeWord(rootLabelBg, 24), resolvedBranches, CX, cy, {
+      style: accentStyle,
+      tone,
+    });
+  };
+
+  const drawRollingStat = (
+    targetValue: number,
+    labelBg: string,
+    triggerWord?: string,
+    x = CX,
+    y = 682,
+    tone: WordSyncTone = "gold",
+  ) => {
+    const prog = triggerWord ? wordProgress(triggerWord, 0.45) : clamp01(curP / 0.42);
+    const sx = clampSafeX(x, 128);
+    const sy = placeExplainerBox(sx, y, 128, 48, 52);
+    drawManimRollingCounter(ctx, targetValue, trimLabelWholeWord(labelBg, 22), prog, sx, sy, {
+      tone,
+      style: accentStyle,
+    });
+  };
+
   /**
    * Pure Architectural 8-Pointed Islamic Rub el-Hizb (۞) Geometric Light Seal (100% Salafi Halal)
    */
@@ -3693,6 +3909,33 @@ export function createLive2DCanvasApi(
     drawTimelineStages: expl(drawTimelineStages),
     drawSunnahChecklist: expl(drawSunnahChecklist),
     drawIlluminatedAyahFrame: expl(drawIlluminatedAyahFrame),
+    wordPulse,
+    wordProgress,
+    hasSpoken,
+    drawWordSyncedIcon: expl((...args: Parameters<typeof drawWordSyncedIcon>) => {
+      usedExplicitWordSync = true;
+      drawWordSyncedIcon(...args);
+    }),
+    drawMorphSequence: expl((...args: Parameters<typeof drawMorphSequence>) => {
+      usedExplicitWordSync = true;
+      drawMorphSequence(...args);
+    }),
+    drawRoughHighlight: expl(drawRoughHighlight),
+    drawLiveConceptGraph: expl((...args: Parameters<typeof drawLiveConceptGraph>) => {
+      usedExplicitWordSync = true;
+      drawLiveConceptGraph(...args);
+    }),
+    drawRollingStat: expl((...args: Parameters<typeof drawRollingStat>) => {
+      usedExplicitWordSync = true;
+      drawRollingStat(...args);
+    }),
+    ...({
+      __getLayoutSnapshot: () => ({
+        solver: frameLayoutSolver,
+        count: placedExplainerRects.length,
+        usedExplicitWordSync,
+      }),
+    } as any),
     drawIslamicGeometricSeal: phys(drawIslamicGeometricSeal),
     drawSkyCloudsClearing: atmoBg(drawSkyCloudsClearing),
     drawEarthHorizonGlow: atmoBg(drawEarthHorizonGlow),
@@ -3846,6 +4089,25 @@ export async function compileLiveShotCode(
         sandbox.__pal = pal;
         sandbox.__api = api;
         invokeScript.runInContext(sandbox, { timeout: 260 });
+        if (
+          runtimeCtx?.runAutoWordSyncIfOpen &&
+          runtimeCtx.wordController &&
+          (runtimeCtx.renderLayer === "all" || !runtimeCtx.renderLayer || runtimeCtx.renderLayer === "explainer_1080p")
+        ) {
+          const snap = (api as any).__getLayoutSnapshot?.();
+          if (snap && !snap.usedExplicitWordSync && snap.count < 2) {
+            renderAutomaticWordSyncLayer(
+              ctx,
+              runtimeCtx.wordController,
+              runtimeCtx.tSecGlobal ?? p * 4.2,
+              snap.solver,
+              {
+                style: runtimeCtx.liveAccentStyle || "noor_gold",
+                existingWidgetCount: snap.count,
+              },
+            );
+          }
+        }
       } finally {
         ctx.restore();
       }

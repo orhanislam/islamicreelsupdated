@@ -2954,6 +2954,7 @@ export async function confirmAndGenerateVideoDirect(input: {
         includeQuranRecitationIntro: Boolean(proposal.includeQuranRecitationIntro),
         quranReciter: proposal.quranReciter || "dosari",
         visualMode: (proposal as any).visualMode || "meshy_blender_3d",
+        liveAccentStyle: (proposal as any).liveAccentStyle || "noor_gold",
         motionStoryboard: (proposal as any).motionStoryboard,
       },
     });

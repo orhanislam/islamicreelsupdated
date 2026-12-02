@@ -154,6 +154,8 @@ export interface LiveSentenceInput {
   headlineAccent: string;
   blenderStoryScene: Blender3DStorySceneId;
   symbolicOnly?: boolean;
+  /** Chronological Faster-Whisper word-by-word trigger table for millisecond choreography */
+  wordSyncPromptLine?: string;
 }
 
 export interface LiveAnimationAgentShotResult {
@@ -454,6 +456,7 @@ export async function runLiveFrameDirectorAgent(params: {
           return [
             `--- SENTENCE sceneIndex=${sc.index} [${sc.startSec.toFixed(2)}s -> ${sc.endSec.toFixed(2)}s, ${sc.durationSec.toFixed(1)}s] ---`,
             `Spoken BG: "${sc.spokenText.slice(0, 280)}"`,
+            ...(sc.wordSyncPromptLine ? [`Exact Spoken Word Timings (Kalima-Sync): ${sc.wordSyncPromptLine}`] : []),
             `Headline: "${sc.headlineTop} ${sc.headlineAccent}"`,
             `3D Background Scene: ${sc.blenderStoryScene}`,
             `Rear 3D Landmark (DO NOT OBSTRUCT OR DUPLICATE IN CENTER): ${stage.rearLandmarkEn}`,
@@ -661,6 +664,18 @@ CRISP 1080p VISUAL EXPLAINER GRAPHICS API (ALWAYS RENDERED RAZOR-SHARP AT 1080x1
       // Practical Sunnah action checklist with glowing emerald checkmarks!
   - api.drawIlluminatedAyahFrame(arabicSnippet, refBg, progress01, y?)
       // Illuminated Mamluk/Ottoman geometric Quranic/Dalil callout frame!
+  - api.wordPulse("дума") / api.wordProgress("дума") / api.hasSpoken("дума")
+      // KALIMA-SYNC 5.0: Exact millisecond trigger (0..1) locked to the exact Faster-Whisper timestamp when the narrator pronounces that Bulgarian word!
+  - api.drawMorphSequence([{ icon: "link", wordBg: "вериги", labelBg: "ОКОВИ" }, { icon: "key", wordBg: "ключ", labelBg: "ПРОШКА" }], x?, y?, radius?, tone?)
+      // KALIMA-SYNC 5.0 (Open-Source Flubber 3Blue1Brown Morph): Smoothly morphs SVG shape A -> B at the exact spoken word!
+  - api.drawWordSyncedIcon(iconOrWordBg, x, y, radius?, { tone?, captionBg?, triggerWord? })
+      // KALIMA-SYNC 5.0 (Lucide Halal Path2D): Laser-ink golden spark traces the icon right as triggerWord is spoken!
+  - api.drawRoughHighlight(x, y, w, h, "circle"|"underline"|"box"|"arrow", triggerWord?, tone?)
+      // KALIMA-SYNC 5.0 (Rough.js): Progressive hand-drawn scholarly circle/underline/arrow!
+  - api.drawLiveConceptGraph(rootLabelBg, [{ labelBg: "...", triggerWord: "..." }], y?, tone?)
+      // KALIMA-SYNC 5.0 (D3-Force): Live Verlet physics branching mind-map popping each node on its spoken word!
+  - api.drawRollingStat(targetNum, labelBg, triggerWord?, x?, y?, tone?)
+      // KALIMA-SYNC 5.0 (Manim ValueTracker): Kinetic rolling number counter + Rough.js underline!
   - api.drawIslamicGeometricSeal(x, y, radius?, progress01?, t?, color?)
       // Pure architectural 8-pointed Rub el-Hizb (۞) Islamic geometric light seal rotating gracefully with golden Noor!
   - api.drawTextBadge(text, x, y, color?, alpha?)
@@ -788,6 +803,7 @@ ${LIVE_CODER_API_REFERENCE}
           return [
             `=== SHOT sceneIndex=${fp.sceneIndex} (${sc ? `${sc.durationSec.toFixed(1)}s` : "3.5s"}) ===`,
             `Spoken BG: "${sc?.spokenText?.slice(0, 260) || ""}"`,
+            ...(sc?.wordSyncPromptLine ? [`Exact Spoken Word Timings (use api.wordProgress / drawMorphSequence / drawWordSyncedIcon!): ${sc.wordSyncPromptLine}`] : []),
             `Shot Title: ${fp.shotTitleBg}`,
             `What viewer must understand EVEN ON MUTE: ${fp.visualExplanationBg || fp.shotTitleBg}`,
             `Explainer Mechanic: ${fp.explainerMechanic || "literal_action_callout"}`,
@@ -855,20 +871,20 @@ ${LIVE_CODER_API_REFERENCE}
     }
     // Enforce visual explainer clarity: every shot MUST include at least one crisp 1080p visual explainer graphic!
     const ALL_EXPLAINER_CALLS_RE =
-      /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawFlowArrow|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawHadithChainCard|drawThreePathsCard|drawArabicTermSpotlight|drawTimelineStages|drawSunnahChecklist|drawIlluminatedAyahFrame|drawTextBadge|drawCustomExplainer)\s*\(/i;
+      /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawFlowArrow|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawHadithChainCard|drawThreePathsCard|drawArabicTermSpotlight|drawTimelineStages|drawSunnahChecklist|drawIlluminatedAyahFrame|drawWordSyncedIcon|drawMorphSequence|drawRoughHighlight|drawLiveConceptGraph|drawRollingStat|drawTextBadge|drawCustomExplainer)\s*\(/i;
     const hasExplainerGraphic = ALL_EXPLAINER_CALLS_RE.test(rawCode);
     if (!hasExplainerGraphic) {
       return {
         ok: false,
         safeCode: undefined,
         reason:
-          "Missing crisp 1080p visual explainer graphic (add drawExplainerStack / drawCauseEffectFlow / drawComparisonCards / drawVisualMeter / drawStepsLadder / drawSacredLightCard / drawArabicTermSpotlight / drawSunnahChecklist / drawConceptBubble / drawTransformationSplit so viewer understands the sentence even on mute!)",
+          "Missing crisp 1080p visual explainer graphic (add drawMorphSequence / drawWordSyncedIcon / drawLiveConceptGraph / drawCauseEffectFlow / drawComparisonCards / drawVisualMeter / drawStepsLadder / drawSacredLightCard / drawConceptBubble / drawTransformationSplit so viewer understands the sentence even on mute!)",
       };
     }
     // Dark-Luxury Anti-Clutter Gate: max 2 stacked UI widgets per scene (zero overcrowded dashboards!)
     const widgetMatches =
       rawCode.match(
-        /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawHadithChainCard|drawThreePathsCard|drawArabicTermSpotlight|drawTimelineStages|drawSunnahChecklist|drawIlluminatedAyahFrame|drawTextBadge)\s*\(/gi,
+        /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawHadithChainCard|drawThreePathsCard|drawArabicTermSpotlight|drawTimelineStages|drawSunnahChecklist|drawIlluminatedAyahFrame|drawWordSyncedIcon|drawMorphSequence|drawLiveConceptGraph|drawRollingStat|drawTextBadge)\s*\(/gi,
       ) || [];
     if (widgetMatches.length > 2) {
       return {

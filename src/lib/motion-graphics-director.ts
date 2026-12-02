@@ -17,6 +17,11 @@ import {
   type Blender3DStorySceneId,
 } from "./meshy-3d-catalog";
 import type { LiveFrameShotPrompt } from "./live-animation-agents";
+import { ensureOpenSourceHalalAtlasLoaded } from "./halal-vector-atlas";
+import {
+  buildEnrichedWordSyncTimeline,
+  createSceneWordSyncController,
+} from "./word-sync-timeline";
 
 export type { RealActionId, TanzilWorldId, Blender3DStorySceneId, LiveFrameShotPrompt };
 
@@ -1109,6 +1114,12 @@ export async function planSalafiMotionStoryboard(params: {
   // 30fps animation for EVERY SINGLE SENTENCE grounded inside its exact 3D background!
   // =========================================================================
   const resolvedPalette = MOTION_PALETTES[chosenPaletteId];
+  await ensureOpenSourceHalalAtlasLoaded().catch(() => {});
+  const enrichedWordTimeline = buildEnrichedWordSyncTimeline(
+    params.wordTimings,
+    fullText,
+    params.totalDurationSec,
+  );
   if (typeof window === "undefined" && !params.skipAi && !params.skipLiveAgents && finalScenes.length > 0) {
     try {
       const { generateLivePerSentenceAnimations } = await import("./live-animation-agents");
@@ -1131,6 +1142,12 @@ export async function planSalafiMotionStoryboard(params: {
             params.title,
             `${sc.headlineTop} ${sc.headlineAccent}`,
           ),
+          wordSyncPromptLine: createSceneWordSyncController(
+            enrichedWordTimeline,
+            sc.startSec,
+            sc.endSec,
+            sc.spokenText,
+          ).formatForAiPrompt(),
         })),
       });
 

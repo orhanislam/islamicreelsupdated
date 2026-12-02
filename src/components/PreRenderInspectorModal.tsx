@@ -16,6 +16,16 @@ import { Badge } from "@/components/ui/badge";
 import { SafeZoneOverlayGuide } from "@/components/SafeZoneOverlayGuide";
 import { evaluateViralRetentionScore } from "@/lib/viral-strategy";
 import { detectAndHealSalafiTheologicalDeviations } from "@/lib/theological-sanitizer";
+import {
+  buildEnrichedWordSyncTimeline,
+  createSceneWordSyncController,
+  synthesizeWordTimingsFromText,
+} from "@/lib/word-sync-timeline";
+import {
+  drawFlubberMorphBadge,
+  drawRoughScholarlySketch,
+  type LiveVisualAccentStyle,
+} from "@/lib/live-word-animator";
 import type { VideoProposal } from "@/lib/assistant.functions";
 import {
   Film,
@@ -81,6 +91,7 @@ export function PreRenderInspectorModal({
   const [quranReciter, setQuranReciter] = useState<"dosari" | "alafasy">("dosari");
 
   const [safeZoneProfile, setSafeZoneProfile] = useState<"tiktok" | "reels" | "shorts" | "off">("tiktok");
+  const [liveAccentStyle, setLiveAccentStyle] = useState<LiveVisualAccentStyle>("noor_gold");
   const [isPlayingPreview, setIsPlayingPreview] = useState(true);
   const [previewProgress, setPreviewProgress] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -100,6 +111,7 @@ export function PreRenderInspectorModal({
     setBrandHandle(proposal.brandHandle ?? "@orhan.islam");
     setIncludeQuranRecitationIntro(Boolean(proposal.includeQuranRecitationIntro));
     setQuranReciter(proposal.quranReciter || "dosari");
+    setLiveAccentStyle(((proposal as any).liveAccentStyle as LiveVisualAccentStyle) || "noor_gold");
   }, [proposal, open]);
 
   const retentionEval = useMemo(
@@ -164,11 +176,20 @@ export function PreRenderInspectorModal({
     };
   }, [activeStage.text, previewProgress]);
 
+  const previewWordCtrl = useMemo(() => {
+    const fullScript = [hookQuestion, hookContext, dalilText, explanation, actionStep]
+      .filter(Boolean)
+      .join(" ");
+    const synth = synthesizeWordTimingsFromText(fullScript || "Коран и Сунна носят светлина и покой в сърцето", 0, 16);
+    const enriched = buildEnrichedWordSyncTimeline(synth, undefined, 16);
+    return createSceneWordSyncController(enriched, 0, 16, fullScript);
+  }, [hookQuestion, hookContext, dalilText, explanation, actionStep]);
+
   useEffect(() => {
     progressRef.current = previewProgress;
   }, [previewProgress]);
 
-  // 60fps Live HTML5 Canvas Salafi Cinema Preview Engine
+  // 60fps Live HTML5 Canvas Salafi Cinema + Kalima-Sync Flubber/Rough.js Preview Engine
   useEffect(() => {
     if (!open) return;
     let rafId = 0;
@@ -195,13 +216,22 @@ export function PreRenderInspectorModal({
         const H = canvas.height;
         const t = now / 1000;
         const p = progressRef.current;
-        const stageP = (p * 4) % 1;
+        const virtualSec = p * 16;
 
-        // 1. Deep Sapphire-Obsidian Night Sky
+        // 1. Style-Adaptive Background (3D Sapphire Night / Dan Koe Minimalist Contrast / Parchment Ink)
         const sky = ctx.createLinearGradient(0, 0, 0, H);
-        sky.addColorStop(0, "#050B18");
-        sky.addColorStop(0.58, "#0A162B");
-        sky.addColorStop(1, "#04070E");
+        if (liveAccentStyle === "dan_koe_contrast") {
+          sky.addColorStop(0, "#030407");
+          sky.addColorStop(1, "#080B12");
+        } else if (liveAccentStyle === "parchment_ink") {
+          sky.addColorStop(0, "#14100B");
+          sky.addColorStop(0.6, "#1E1710");
+          sky.addColorStop(1, "#0B0906");
+        } else {
+          sky.addColorStop(0, "#050B18");
+          sky.addColorStop(0.58, "#0A162B");
+          sky.addColorStop(1, "#04070E");
+        }
         ctx.fillStyle = sky;
         ctx.fillRect(0, 0, W, H);
 
@@ -217,17 +247,17 @@ export function PreRenderInspectorModal({
         }
 
         // 3. Volumetric Golden Noor Rays from Sanctuary Horizon
-        const groundY = H * 0.62;
+        const groundY = H * 0.65;
         const rayGrad = ctx.createRadialGradient(W * 0.5, groundY - 40, 8, W * 0.5, groundY - 40, W * 0.72);
-        rayGrad.addColorStop(0, "rgba(245, 199, 107, 0.30)");
-        rayGrad.addColorStop(0.5, "rgba(52, 211, 153, 0.10)");
+        rayGrad.addColorStop(0, liveAccentStyle === "dan_koe_contrast" ? "rgba(255,255,255,0.14)" : "rgba(245, 199, 107, 0.28)");
+        rayGrad.addColorStop(0.5, "rgba(52, 211, 153, 0.08)");
         rayGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx.fillStyle = rayGrad;
         ctx.fillRect(0, 0, W, H);
 
         // 4. 3D Perspective Courtyard Floor Grid
         ctx.save();
-        ctx.strokeStyle = "rgba(245, 199, 107, 0.16)";
+        ctx.strokeStyle = liveAccentStyle === "dan_koe_contrast" ? "rgba(255,255,255,0.12)" : "rgba(245, 199, 107, 0.16)";
         ctx.lineWidth = 1;
         for (let k = -4; k <= 4; k++) {
           ctx.beginPath();
@@ -244,19 +274,36 @@ export function PreRenderInspectorModal({
         }
         ctx.restore();
 
-        // 5. Rotating 8-Point Rub el-Hizb Architectural Noor Seal (100% Halal)
-        const sealY = H * 0.42 + Math.sin(t * 1.8) * 4;
-        const sq = 22 + stageP * 4;
-        for (let r = 0; r < 2; r++) {
-          ctx.save();
-          ctx.translate(W * 0.5, sealY);
-          ctx.rotate(r * (Math.PI / 4) + t * 0.35);
-          ctx.strokeStyle = r === 0 ? "#FFFDF5" : "#F5C76B";
-          ctx.lineWidth = 1.8;
-          ctx.fillStyle = "rgba(245, 199, 107, 0.10)";
-          ctx.strokeRect(-sq, -sq, sq * 2, sq * 2);
-          ctx.fillRect(-sq, -sq, sq * 2, sq * 2);
-          ctx.restore();
+        // 5. LIVE KALIMA-SYNC 5.0 WORD-LOCKED FLUBBER MORPHING + ROUGH.JS SKETCH!
+        const morph = previewWordCtrl.activeConceptMorphAt(virtualSec);
+        const fromIcon = morph.previous?.iconKey || morph.current?.iconKey || "rub_el_hizb";
+        const toIcon = morph.current?.iconKey || "mushaf";
+        drawFlubberMorphBadge(
+          ctx,
+          fromIcon,
+          toIcon,
+          morph.hasConcept ? morph.morph01 : 1,
+          morph.hasConcept ? morph.strokeDraw01 : 1,
+          W * 0.5,
+          H * 0.415,
+          28,
+          {
+            tone: morph.current?.tone || "gold",
+            style: liveAccentStyle,
+            impactPulse01: morph.impactPulse01,
+          },
+        );
+        if (morph.impactPulse01 > 0.1) {
+          drawRoughScholarlySketch(
+            ctx,
+            W * 0.5,
+            H * 0.415,
+            86,
+            86,
+            "circle",
+            1 - morph.impactPulse01 * 0.25,
+            { tone: morph.current?.tone || "gold", seed: (morph.current?.index || 1) + 5 },
+          );
         }
 
         // 6. Rising Golden Light Motes
@@ -276,7 +323,7 @@ export function PreRenderInspectorModal({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [open, isPlayingPreview]);
+  }, [open, isPlayingPreview, previewWordCtrl, liveAccentStyle]);
 
   const activeWordClass =
     tiktokTheme === "emerald"
@@ -307,6 +354,7 @@ export function PreRenderInspectorModal({
       brandHandle: brandHandle.trim(),
       includeQuranRecitationIntro: isQuranCapable ? includeQuranRecitationIntro : false,
       quranReciter,
+      ...({ liveAccentStyle } as any),
       scriptWorkflow: {
         hookQuestion: hookQuestion.trim(),
         hookContext: hookContext.trim(),
@@ -529,6 +577,28 @@ export function PreRenderInspectorModal({
                     }`}
                   >
                     {st.label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-3 gap-1 pt-0.5">
+                {(
+                  [
+                    { id: "noor_gold", label: "✦ Златен Нур" },
+                    { id: "dan_koe_contrast", label: "◐ Dan Koe" },
+                    { id: "parchment_ink", label: "📜 Пергамент" },
+                  ] as const
+                ).map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setLiveAccentStyle(mode.id)}
+                    className={`rounded-md py-1 text-[9.5px] font-semibold transition cursor-pointer ${
+                      liveAccentStyle === mode.id
+                        ? "bg-emerald-500/20 border border-emerald-400/50 text-emerald-200"
+                        : "bg-zinc-950/70 border border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {mode.label}
                   </button>
                 ))}
               </div>
