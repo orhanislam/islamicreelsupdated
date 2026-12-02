@@ -40,7 +40,11 @@ import {
   type PoseRig,
   type RealActionId,
 } from "./real-action-animator";
-import { LayoutBoxSolver, fitCyrillicTextTwoLines } from "./fortress-guards";
+import {
+  LayoutBoxSolver,
+  fitCyrillicTextTwoLines,
+  sanitizeCanvasCyrillicLabel,
+} from "./fortress-guards";
 import {
   createSceneWordSyncController,
   type WordSyncSceneController,
@@ -1473,21 +1477,9 @@ export function createLive2DCanvasApi(
   const clampSafeY = (y: number, halfH = 32) =>
     Math.max(605 + halfH, Math.min(1182 - halfH, Number.isFinite(y) ? y : 680));
 
-  // Whole-word Cyrillic safe trimmer (NEVER slices a Bulgarian word or Divine Name in half!)
+  // Whole-word Cyrillic safe trimmer + universal glyph sanitizer (NEVER slices a Bulgarian word/blessing or renders `ﷺ` tofu `▯`!)
   const trimLabelWholeWord = (raw: string, maxChars: number): string => {
-    const clean = String(raw || "").replace(/\s+/g, " ").trim().toUpperCase();
-    if (clean.length <= maxChars) return clean;
-    const words = clean.split(" ");
-    let acc = "";
-    for (const w of words) {
-      const next = acc ? `${acc} ${w}` : w;
-      if (next.length <= maxChars) {
-        acc = next;
-      } else {
-        break;
-      }
-    }
-    return acc || words[0] || "";
+    return sanitizeCanvasCyrillicLabel(raw, maxChars).toUpperCase();
   };
 
   // Per-frame Fortress 2D AABB LayoutBoxSolver so two explainer graphics NEVER overlap each other or TikTok UI!
@@ -1524,7 +1516,7 @@ export function createLive2DCanvasApi(
   };
 
   const drawFittedExplainerText = (text: string, cx: number, cy: number, maxW: number, baseFs: number, minFs = 15) => {
-    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    const clean = sanitizeCanvasCyrillicLabel(text);
     if (!clean) return;
     let fs = baseFs;
     ctx.font = `800 ${fs}px ${EXPLAINER_FONT}`;
