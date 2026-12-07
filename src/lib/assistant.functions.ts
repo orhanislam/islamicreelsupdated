@@ -7,7 +7,22 @@ import { searchPexelsVideos, searchPexelsVideosDirect, fetchMultiSceneBRollDirec
 import { synthesizeHadithNarration, synthesizeHadithNarrationDirect } from "./tts.functions";
 import { startServerRenderJob, startServerRenderJobDirect, getJobsDir } from "./render.functions";
 import { getAiMemory, updateAiMemory, readAiMemory, recordProposalUsages, recordProposalUsagesDirect } from "./memory.functions";
-import { createTask, updateTask, listTasks, clearAllTasks } from "./tasks-engine";
+import {
+  clearAssistantChatDirect,
+  ensureAssistantChatMidnightResetDirect,
+  mutateAssistantChatDirect,
+  readAssistantChatDirect,
+} from "./studio-db";
+import {
+  claimNextQueuedTask,
+  clearAllTasks,
+  createTask,
+  listTasks,
+  recoverInterruptedBackgroundTasksDirect,
+  unmarkTaskInFlight,
+  updateTask,
+  type BackgroundTaskRecord,
+} from "./tasks-engine";
 import {
   getNextTawheedTopic,
   formatNegativeExclusionPrompt,
@@ -758,35 +773,22 @@ CAPCUT-ПОДОБНИ ИНСТРУКЦИИ ЗА РЕДАКТИРАНЕ:
       memory,
     };
 
-    // Auto-save to history to prevent loss if client closes browser
+    // Auto-save to history under unified transactional lock to prevent loss if client closes browser
     try {
-      const fs = (await import("fs")).promises;
-      const file = await getHistoryFilePath();
-      let currentHistory: Array<{
-        role: string;
-        text: string;
-        proposal?: unknown;
-        proposals?: unknown;
-      }> = [];
-      try {
-        const content = await fs.readFile(file, "utf-8");
-        if (content) currentHistory = JSON.parse(content);
-      } catch {
-        // Ignore read history failure
-      }
-
-      const lastMsg = currentHistory[currentHistory.length - 1];
-      if (!lastMsg || lastMsg.role !== "user" || lastMsg.text !== data.prompt) {
-        currentHistory.push({ role: "user", text: data.prompt });
-      }
-
-      currentHistory.push({
-        role: "assistant",
-        text: replyObj.reply,
-        proposal: replyObj.proposal,
-        proposals: replyObj.proposals,
+      await mutateAssistantChatDirect((currentHistory) => {
+        const next = [...currentHistory];
+        const lastMsg = next[next.length - 1];
+        if (!lastMsg || lastMsg.role !== "user" || lastMsg.text !== data.prompt) {
+          next.push({ role: "user", text: data.prompt });
+        }
+        next.push({
+          role: "assistant",
+          text: replyObj.reply,
+          proposal: replyObj.proposal,
+          proposals: replyObj.proposals,
+        });
+        return { next, reason: "chat_reply" };
       });
-      await fs.writeFile(file, JSON.stringify(currentHistory, null, 2), "utf-8");
     } catch (e) {
       console.warn("Auto-save history failed", e);
     }
@@ -2953,7 +2955,7 @@ export async function confirmAndGenerateVideoDirect(input: {
         brandHandle: proposal.brandHandle ?? "@orhan.islam",
         includeQuranRecitationIntro: Boolean(proposal.includeQuranRecitationIntro),
         quranReciter: proposal.quranReciter || "dosari",
-        visualMode: (proposal as any).visualMode || "meshy_blender_3d",
+        visualMode: (proposal as any).visualMode || undefined, // undefined -> render resolves autopilot config (default kids_cinema)
         liveAccentStyle: (proposal as any).liveAccentStyle || "noor_gold",
         motionStoryboard: (proposal as any).motionStoryboard,
       },
@@ -3214,305 +3216,300 @@ function getSofiaDateKey(d: Date = new Date()): string {
  * Never touches generation_history.json (30-day anti-duplicate memory) or rendered videos.
  */
 export async function ensureDailyMidnightChatResetDirect(): Promise<{ cleared: boolean; dateKey: string }> {
-  const fs = (await import("fs")).promises;
-  const file = await getHistoryFilePath();
-  const stampFile = file + ".bgdate";
-  const todayKey = getSofiaDateKey(new Date());
-
-  let recordedKey = "";
-  try {
-    recordedKey = (await fs.readFile(stampFile, "utf-8")).trim();
-  } catch {
-    try {
-      const st = await fs.stat(file);
-      recordedKey = getSofiaDateKey(new Date(st.mtimeMs));
-    } catch {
-      recordedKey = todayKey;
-    }
-  }
-
-  if (recordedKey && recordedKey !== todayKey) {
-    await fs.writeFile(file, "[]", "utf-8").catch(() => {});
-    await fs.writeFile(stampFile, todayKey, "utf-8").catch(() => {});
-    console.log(`[assistant-chat] Midnight 00:00 (Europe/Sofia) auto-reset: cleared chat from ${recordedKey} -> ${todayKey}`);
-    return { cleared: true, dateKey: todayKey };
-  }
-
-  if (!recordedKey) {
-    await fs.writeFile(stampFile, todayKey, "utf-8").catch(() => {});
-  }
-  return { cleared: false, dateKey: todayKey };
+  return await ensureAssistantChatMidnightResetDirect();
 }
 
 export const getAssistantHistory = createServerFn({ method: "POST" }).handler(async () => {
-  await ensureDailyMidnightChatResetDirect();
-  const fs = (await import("fs")).promises;
-  const file = await getHistoryFilePath();
-  try {
-    const txt = await fs.readFile(file, "utf-8");
-    return sanitizeHistoryMessages(JSON.parse(txt));
-  } catch {
-    return [];
-  }
+  const raw = await readAssistantChatDirect();
+  return sanitizeHistoryMessages(raw);
 });
 
 export const saveAssistantHistory = createServerFn({ method: "POST" })
   .validator((input: { messages: unknown[] }) => input)
   .handler(async ({ data: { messages } }) => {
-    await ensureDailyMidnightChatResetDirect();
-    const fs = (await import("fs")).promises;
-    const file = await getHistoryFilePath();
-    let existing: unknown[] = [];
-    try {
-      existing = JSON.parse(await fs.readFile(file, "utf-8"));
-    } catch {}
-    // Prevent a stale browser tab from overwriting newer server-written background task messages
-    if (Array.isArray(existing) && existing.length > messages.length) {
-      const merged = [...messages, ...existing.slice(messages.length)];
-      await fs.writeFile(file, JSON.stringify(merged, null, 2), "utf-8");
-      return { success: true };
-    }
-    await fs.writeFile(file, JSON.stringify(messages, null, 2), "utf-8");
+    const incoming = Array.isArray(messages) ? (messages as Record<string, any>[]) : [];
+    await mutateAssistantChatDirect((existing) => {
+      // Prevent a stale browser tab from overwriting newer server-written background task messages
+      const next =
+        Array.isArray(existing) && existing.length > incoming.length
+          ? [...incoming, ...existing.slice(incoming.length)]
+          : incoming;
+      return { next, reason: "client_sync" };
+    });
     return { success: true };
   });
 
 export const clearAssistantHistory = createServerFn({ method: "POST" }).handler(async () => {
-  const fs = (await import("fs")).promises;
-  const file = await getHistoryFilePath();
-  await fs.unlink(file).catch(() => {});
+  await clearAssistantChatDirect();
   return { success: true };
 });
 
-let isBackgroundWorkerRunning = false;
+const GLOBAL_BG_TASK_WORKER_KEY = "__NUR_BG_TASK_WORKER_V2__";
 
-export async function triggerBackgroundTaskWorker() {
-  if (isBackgroundWorkerRunning) return;
-  isBackgroundWorkerRunning = true;
-  setTimeout(async () => {
-    try {
-      const tasks = await listTasks();
-      const nextTask = tasks.find((t) => t.status === "queued");
-      if (!nextTask) {
-        isBackgroundWorkerRunning = false;
-        return;
+interface BgTaskWorkerRuntime {
+  activePromise: Promise<number> | null;
+}
+
+function getBgTaskWorkerRuntime(): BgTaskWorkerRuntime {
+  const g = globalThis as Record<string, unknown>;
+  if (!g[GLOBAL_BG_TASK_WORKER_KEY]) {
+    g[GLOBAL_BG_TASK_WORKER_KEY] = { activePromise: null } satisfies BgTaskWorkerRuntime;
+  }
+  return g[GLOBAL_BG_TASK_WORKER_KEY] as BgTaskWorkerRuntime;
+}
+
+async function executeSingleBackgroundTask(nextTask: BackgroundTaskRecord): Promise<void> {
+  try {
+    await updateTask(nextTask.id, {
+      status: "processing",
+      progress: 10,
+      message: "Обработка на задачата...",
+    });
+
+    if (nextTask.type === "plan_generation") {
+      try {
+        await updateTask(nextTask.id, { progress: 30, message: "AI генерира вайръл идеи..." });
+        const res = await suggestBatchViralProposals({
+          data: {
+            count: nextTask.payload?.count,
+            topic: nextTask.payload?.topic,
+            targetType: nextTask.payload?.targetType,
+          },
+        });
+
+        await updateTask(nextTask.id, {
+          progress: 80,
+          message: "Записване в историята на чата...",
+        });
+
+        await mutateAssistantChatDirect((curHist) => {
+          const next = [...curHist];
+          const idx = next.findIndex((m: any) => m.planId === nextTask.id || m.isPlanning);
+          const readyMsg = {
+            role: "assistant",
+            text: res.reply,
+            proposals: res.proposals,
+            selectedProposalIndices: res.proposals.map((_, i: number) => i),
+            jobId: nextTask.id,
+          };
+          if (idx !== -1) next[idx] = readyMsg;
+          else next.push(readyMsg);
+          return { next, reason: "plan_ready" };
+        });
+
+        await updateTask(nextTask.id, {
+          status: "completed",
+          progress: 100,
+          message: "Планът е готов за одобрение!",
+          result: res,
+        });
+      } catch (err: unknown) {
+        console.error(`[task-engine] Plan generation error:`, err);
+        await mutateAssistantChatDirect((curHist) => {
+          const next = [...curHist];
+          const idx = next.findIndex((m: any) => m.planId === nextTask.id || m.isPlanning);
+          if (idx === -1) return { next, skipWrite: true };
+          next[idx] = {
+            role: "assistant",
+            text: `❌ Грешка при изготвяне на плана: ${err instanceof Error ? err.message : "Неуспешна връзка с AI"}. Моля, опитайте отново.`,
+          };
+          return { next, reason: "plan_failed" };
+        });
+        await updateTask(nextTask.id, {
+          status: "failed",
+          progress: 100,
+          error: err instanceof Error ? err.message : "Грешка при генериране",
+        });
       }
+    } else if (nextTask.type === "explained_proposal_generation") {
+      try {
+        const totalToGenerate = Math.max(1, Math.min(10, Number(nextTask.payload?.count) || 1));
+        const topic = nextTask.payload?.topic || undefined;
+        const sourcePreference = nextTask.payload?.sourcePreference || "mixed";
+        const scheduleNote = nextTask.payload?.scheduleNote || "";
+        const requestedVisualMode = nextTask.payload?.visualMode || "kids_cinema";
+        const generatedMsgs: Array<{ role: string; text: string; proposal?: VideoProposal }> = [];
 
-      await updateTask(nextTask.id, {
-        status: "processing",
-        progress: 10,
-        message: "Обработка на задачата...",
-      });
-      const fs = (await import("fs")).promises;
-      const file = await getHistoryFilePath();
-
-      if (nextTask.type === "plan_generation") {
-        try {
-          await updateTask(nextTask.id, { progress: 30, message: "AI генерира вайръл идеи..." });
-          const res = await suggestBatchViralProposals({
-            data: {
-              count: nextTask.payload.count,
-              topic: nextTask.payload.topic,
-              targetType: nextTask.payload.targetType,
-            },
+        for (let i = 0; i < totalToGenerate; i++) {
+          const pct = Math.min(85, Math.round(15 + (i / totalToGenerate) * 70));
+          await updateTask(nextTask.id, {
+            progress: pct,
+            message:
+              totalToGenerate > 1
+                ? `AI подготвя Ислямско видео с обяснение (${i + 1}/${totalToGenerate})...`
+                : "AI подготвя Ислямско видео с обяснение (цитат + 3-слойно разяснение)...",
           });
 
-          await updateTask(nextTask.id, {
-            progress: 80,
-            message: "Записване в историята на чата...",
+          const res = await generateExplainedVideoProposalDirect({
+            topic,
+            sourcePreference,
           });
-          let curHist: Array<{
-            role: string;
-            text: string;
-            planId?: string;
-            isPlanning?: boolean;
-            proposals?: VideoProposal[];
-            selectedProposalIndices?: number[];
-            jobId?: string;
-          }> = [];
-          try {
-            curHist = JSON.parse(await fs.readFile(file, "utf-8"));
-          } catch {
-            // Ignore parse failure
+          if (res.proposal) {
+            (res.proposal as any).visualMode = requestedVisualMode;
           }
 
-          const idx = curHist.findIndex((m) => m.planId === nextTask.id || m.isPlanning);
-          if (idx !== -1) {
-            curHist[idx] = {
-              role: "assistant",
-              text: res.reply,
-              proposals: res.proposals,
-              selectedProposalIndices: res.proposals.map((_, i: number) => i),
-              jobId: nextTask.id,
-            };
-          } else {
-            curHist.push({
-              role: "assistant",
-              text: res.reply,
-              proposals: res.proposals,
-              selectedProposalIndices: res.proposals.map((_, i: number) => i),
-              jobId: nextTask.id,
-            });
-          }
-          await fs.writeFile(file, JSON.stringify(curHist, null, 2), "utf-8");
-          await updateTask(nextTask.id, {
-            status: "completed",
-            progress: 100,
-            message: "Планът е готов за одобрение!",
-            result: res,
-          });
-        } catch (err: unknown) {
-          console.error(`[task-engine] Plan generation error:`, err);
-          let curHist: Array<{
-            role: string;
-            text: string;
-            planId?: string;
-            isPlanning?: boolean;
-          }> = [];
-          try {
-            curHist = JSON.parse(await fs.readFile(file, "utf-8"));
-          } catch {
-            // Ignore parse failure
-          }
-          const idx = curHist.findIndex((m) => m.planId === nextTask.id || m.isPlanning);
-          if (idx !== -1) {
-            curHist[idx] = {
-              role: "assistant",
-              text: `❌ Грешка при изготвяне на плана: ${err instanceof Error ? err.message : "Неуспешна връзка с AI"}. Моля, опитайте отново.`,
-            };
-            await fs.writeFile(file, JSON.stringify(curHist, null, 2), "utf-8");
-          }
-          await updateTask(nextTask.id, {
-            status: "failed",
-            progress: 100,
-            error: err instanceof Error ? err.message : "Грешка при генериране",
+          const expAct = res.proposal?.scriptWorkflow?.actionStep
+            ? cleanScriptPrefixes(res.proposal.scriptWorkflow.actionStep)
+            : "";
+          const expActLabel = expAct ? detectActionOrDuaLabel(expAct) : "";
+          const expActText = expAct ? `\n${expActLabel === "Дуа" ? "🤍" : "📌"} **${expActLabel}:** ${expAct}` : "";
+          const expExpl = stripScholarAttribution(
+            res.proposal?.scriptWorkflow?.explanation || res.proposal?.summaryBg || "",
+          );
+          const dalilFull = res.proposal?.fullDalilText || res.proposal?.scriptWorkflow?.dalilText;
+          const dalilFullText = dalilFull ? `\n📖 **Пълен далил:** „${cleanScriptPrefixes(dalilFull)}“` : "";
+
+          const audit = res.proposal?.auditReport;
+          const theoFixes = audit?.theologicalCorrections || [];
+          const gramFixes = audit?.grammarCorrections || [];
+          const auditText =
+            `\n\n🛡️ **100% Salafi & Grammar Engine: Авто-проверено и Редактирано!**\n✔ **Салафи Акида:** 100% Сахих Далил и автентичен Тафсир\n✔ **Книжовна граматика:** Учтива форма („Вие/Вашето“), съгласуване и еуфония („в/във“, „с/със“)` +
+            (theoFixes.length > 0 ? `\n🚨 **Богословски корекции:** ${theoFixes.join("; ")}` : "") +
+            (gramFixes.length > 0 ? `\n✍️ **Граматични корекции:** ${gramFixes.join("; ")}` : "");
+
+          generatedMsgs.push({
+            role: "assistant",
+            text: `🎬 **Ислямско видео с обяснение${totalToGenerate > 1 ? ` (${i + 1}/${totalToGenerate})` : ""}:**\n\n${res.reply}\n\n📖 **Цитат:** ${res.proposal?.title}${dalilFullText}\n💎 **Обяснение:** ${expExpl}${expActText}\n🎨 **Атмосфера:** ${res.proposal?.themeBg}${scheduleNote}${auditText}\n\n📌 Натиснете **\"✅ Съгласи се / Одобри\"** за да стартираме видеото, използвайте бутоните за **AI подобрение / редакция**, или **\"❌ Откажи / Предложи друг\"** за алтернатива!`,
+            proposal: res.proposal || undefined,
           });
         }
-      } else if (nextTask.type === "explained_proposal_generation") {
-        try {
-          const totalToGenerate = Math.max(1, Math.min(10, Number(nextTask.payload?.count) || 1));
-          const topic = nextTask.payload?.topic || undefined;
-          const sourcePreference = nextTask.payload?.sourcePreference || "mixed";
-          const scheduleNote = nextTask.payload?.scheduleNote || "";
-          const requestedVisualMode = nextTask.payload?.visualMode || "meshy_blender_3d";
-          const generatedMsgs: Array<{ role: string; text: string; proposal?: VideoProposal }> = [];
 
-          for (let i = 0; i < totalToGenerate; i++) {
-            const pct = Math.min(85, Math.round(15 + (i / totalToGenerate) * 70));
-            await updateTask(nextTask.id, {
-              progress: pct,
-              message:
-                totalToGenerate > 1
-                  ? `AI подготвя Ислямско видео с обяснение (${i + 1}/${totalToGenerate})...`
-                  : "AI подготвя Ислямско видео с обяснение (цитат + 3-слойно разяснение)...",
-            });
-
-            const res = await generateExplainedVideoProposalDirect({
-              topic,
-              sourcePreference,
-            });
-            if (res.proposal) {
-              (res.proposal as any).visualMode = requestedVisualMode;
-            }
-
-            const expAct = res.proposal?.scriptWorkflow?.actionStep
-              ? cleanScriptPrefixes(res.proposal.scriptWorkflow.actionStep)
-              : "";
-            const expActLabel = expAct ? detectActionOrDuaLabel(expAct) : "";
-            const expActText = expAct ? `\n${expActLabel === "Дуа" ? "🤍" : "📌"} **${expActLabel}:** ${expAct}` : "";
-            const expExpl = stripScholarAttribution(
-              res.proposal?.scriptWorkflow?.explanation || res.proposal?.summaryBg || "",
-            );
-            const dalilFull = res.proposal?.fullDalilText || res.proposal?.scriptWorkflow?.dalilText;
-            const dalilFullText = dalilFull ? `\n📖 **Пълен далил:** „${cleanScriptPrefixes(dalilFull)}“` : "";
-
-            const audit = res.proposal?.auditReport;
-            const theoFixes = audit?.theologicalCorrections || [];
-            const gramFixes = audit?.grammarCorrections || [];
-            const auditText =
-              `\n\n🛡️ **100% Salafi & Grammar Engine: Авто-проверено и Редактирано!**\n✔ **Салафи Акида:** 100% Сахих Далил и автентичен Тафсир\n✔ **Книжовна граматика:** Учтива форма („Вие/Вашето“), съгласуване и еуфония („в/във“, „с/със“)` +
-              (theoFixes.length > 0 ? `\n🚨 **Богословски корекции:** ${theoFixes.join("; ")}` : "") +
-              (gramFixes.length > 0 ? `\n✍️ **Граматични корекции:** ${gramFixes.join("; ")}` : "");
-
-            generatedMsgs.push({
-              role: "assistant",
-              text: `🎬 **Ислямско видео с обяснение${totalToGenerate > 1 ? ` (${i + 1}/${totalToGenerate})` : ""}:**\n\n${res.reply}\n\n📖 **Цитат:** ${res.proposal?.title}${dalilFullText}\n💎 **Обяснение:** ${expExpl}${expActText}\n🎨 **Атмосфера:** ${res.proposal?.themeBg}${scheduleNote}${auditText}\n\n📌 Натиснете **\"✅ Съгласи се / Одобри\"** за да стартираме видеото, използвайте бутоните за **AI подобрение / редакция**, или **\"❌ Откажи / Предложи друг\"** за алтернатива!`,
-              proposal: res.proposal || undefined,
-            });
-          }
-
-          let curHist: Array<any> = [];
-          try {
-            curHist = JSON.parse(await fs.readFile(file, "utf-8"));
-          } catch {}
-
-          const idx = curHist.findIndex((m) => m.planId === nextTask.id);
+        await mutateAssistantChatDirect((curHist) => {
+          const next = [...curHist];
+          const idx = next.findIndex((m: any) => m.planId === nextTask.id);
           if (idx !== -1 && generatedMsgs.length > 0) {
-            curHist.splice(idx, 1, ...generatedMsgs);
+            next.splice(idx, 1, ...generatedMsgs);
           } else {
-            curHist.push(...generatedMsgs);
+            next.push(...generatedMsgs);
           }
-          await fs.writeFile(file, JSON.stringify(curHist, null, 2), "utf-8");
+          return { next, reason: "explained_ready" };
+        });
 
+        await updateTask(nextTask.id, {
+          status: "completed",
+          progress: 100,
+          message: `Готово! Подготвени са ${generatedMsgs.length} предложения за видео с обяснение.`,
+          result: { count: generatedMsgs.length },
+        });
+      } catch (err: unknown) {
+        console.error(`[task-engine] Explained proposal generation error:`, err);
+        await mutateAssistantChatDirect((curHist) => {
+          const next = [...curHist];
+          const idx = next.findIndex((m: any) => m.planId === nextTask.id);
+          if (idx === -1) return { next, skipWrite: true };
+          next[idx] = {
+            role: "assistant",
+            text: `❌ Грешка при генериране на видео с обяснение: ${err instanceof Error ? err.message : "Неуспешна връзка с AI"}. Моля, опитайте отново.`,
+          };
+          return { next, reason: "explained_failed" };
+        });
+        await updateTask(nextTask.id, {
+          status: "failed",
+          progress: 100,
+          error: err instanceof Error ? err.message : "Грешка при генериране",
+        });
+      }
+    } else if (nextTask.type === "batch_generation") {
+      try {
+        const proposals = nextTask.payload?.proposals || [];
+        for (let i = 0; i < proposals.length; i++) {
+          const prop = proposals[i];
+          const pct = Math.round(10 + ((i + 1) / Math.max(1, proposals.length)) * 85);
           await updateTask(nextTask.id, {
-            status: "completed",
-            progress: 100,
-            message: `Готово! Подготвени са ${generatedMsgs.length} предложения за видео с обяснение.`,
-            result: { count: generatedMsgs.length },
+            progress: pct,
+            message: `Обработка на видео ${i + 1} от ${proposals.length}: ${prop.title}`,
           });
-        } catch (err: unknown) {
-          console.error(`[task-engine] Explained proposal generation error:`, err);
-          let curHist: Array<any> = [];
-          try {
-            curHist = JSON.parse(await fs.readFile(file, "utf-8"));
-          } catch {}
-          const idx = curHist.findIndex((m) => m.planId === nextTask.id);
-          if (idx !== -1) {
-            curHist[idx] = {
-              role: "assistant",
-              text: `❌ Грешка при генериране на видео с обяснение: ${err instanceof Error ? err.message : "Неуспешна връзка с AI"}. Моля, опитайте отново.`,
-            };
-            await fs.writeFile(file, JSON.stringify(curHist, null, 2), "utf-8");
-          }
-          await updateTask(nextTask.id, {
-            status: "failed",
-            progress: 100,
-            error: err instanceof Error ? err.message : "Грешка при генериране",
-          });
+          await confirmAndGenerateVideoDirect({ proposal: prop });
         }
-      } else if (nextTask.type === "batch_generation") {
-        try {
-          const proposals = nextTask.payload.proposals || [];
-          for (let i = 0; i < proposals.length; i++) {
-            const prop = proposals[i];
-            const pct = Math.round(10 + ((i + 1) / proposals.length) * 85);
-            await updateTask(nextTask.id, {
-              progress: pct,
-              message: `Обработка на видео ${i + 1} от ${proposals.length}: ${prop.title}`,
-            });
-            await confirmAndGenerateVideoDirect({ proposal: prop });
-          }
-          await updateTask(nextTask.id, {
-            status: "completed",
-            progress: 100,
-            message: `Успешно стартирани всички ${proposals.length} видеа в облачната опашка!`,
-          });
-        } catch (err: unknown) {
-          console.error(`[task-engine] Batch generation error:`, err);
-          await updateTask(nextTask.id, {
-            status: "failed",
-            progress: 100,
-            error: err instanceof Error ? err.message : "Грешка в пакетното рендиране",
-          });
-        }
+        await updateTask(nextTask.id, {
+          status: "completed",
+          progress: 100,
+          message: `Успешно стартирани всички ${proposals.length} видеа в облачната опашка!`,
+        });
+      } catch (err: unknown) {
+        console.error(`[task-engine] Batch generation error:`, err);
+        await updateTask(nextTask.id, {
+          status: "failed",
+          progress: 100,
+          error: err instanceof Error ? err.message : "Грешка в пакетното рендиране",
+        });
+      }
+    } else if (nextTask.type === "autopilot_cycle") {
+      try {
+        const { runAutopilotCycleDirect } = await import("./autopilot.functions");
+        await runAutopilotCycleDirect({ triggerSource: "manual" });
+        await updateTask(nextTask.id, {
+          status: "completed",
+          progress: 100,
+          message: "Автопилот цикълът приключи успешно!",
+        });
+      } catch (err: unknown) {
+        await updateTask(nextTask.id, {
+          status: "failed",
+          progress: 100,
+          error: err instanceof Error ? err.message : "Грешка в Автопилот цикъла",
+        });
+      }
+    }
+  } finally {
+    unmarkTaskInFlight(nextTask.id);
+  }
+}
+
+/**
+ * Drains all `"queued"` background tasks in strict FIFO order using a singleton global loop.
+ * Exits cleanly with zero idle polling timers once the queue is empty.
+ */
+export function drainBackgroundTaskQueueDirect(): Promise<number> {
+  const rt = getBgTaskWorkerRuntime();
+  if (rt.activePromise) return rt.activePromise;
+
+  rt.activePromise = (async () => {
+    let processedCount = 0;
+    try {
+      while (true) {
+        const nextTask = await claimNextQueuedTask();
+        if (!nextTask) break;
+        processedCount++;
+        await executeSingleBackgroundTask(nextTask);
       }
     } catch (err) {
-      console.error("[task-engine] Worker loop error:", err);
+      console.error("[task-engine] Worker drain loop error:", err);
     } finally {
-      isBackgroundWorkerRunning = false;
-      setTimeout(() => {
-        triggerBackgroundTaskWorker();
-      }, 500);
+      rt.activePromise = null;
     }
+
+    // Re-check once after releasing `activePromise` in case a task arrived during teardown
+    const lateCheck = await listTasks();
+    if (lateCheck.some((t) => t.status === "queued") && !rt.activePromise) {
+      return processedCount + (await drainBackgroundTaskQueueDirect());
+    }
+    return processedCount;
+  })();
+
+  return rt.activePromise;
+}
+
+export async function recoverAndDrainBackgroundTasksDirect(options?: {
+  resumeWorker?: boolean;
+}): Promise<{ requeuedCount: number; failedCount: number }> {
+  const rec = await recoverInterruptedBackgroundTasksDirect();
+  if (options?.resumeWorker !== false) {
+    const all = await listTasks();
+    if (all.some((t) => t.status === "queued")) {
+      drainBackgroundTaskQueueDirect().catch((e) =>
+        console.error("[task-engine] Recovery drain error:", e),
+      );
+    }
+  }
+  return rec;
+}
+
+export function triggerBackgroundTaskWorker() {
+  setTimeout(() => {
+    drainBackgroundTaskQueueDirect().catch((e) =>
+      console.error("[task-engine] Background trigger error:", e),
+    );
   }, 10);
 }
 
@@ -3524,17 +3521,11 @@ export const clearAllBackgroundTasks = createServerFn({ method: "POST" }).handle
 export const checkActiveBackgroundTasks = createServerFn({ method: "POST" }).handler(async () => {
   const tasks = await listTasks();
   const activeTasks = tasks.filter((t) => t.status === "queued" || t.status === "processing");
-  if (activeTasks.length > 0) {
+  if (tasks.some((t) => t.status === "queued")) {
     triggerBackgroundTaskWorker();
   }
-  const fs = (await import("fs")).promises;
-  const file = await getHistoryFilePath();
-  let history: any[] = [];
-  try {
-    history = sanitizeHistoryMessages(JSON.parse(await fs.readFile(file, "utf-8")));
-  } catch {
-    // Ignore read failure
-  }
+  const rawHistory = await readAssistantChatDirect();
+  const history = sanitizeHistoryMessages(rawHistory);
   return {
     activeTasks,
     hasActive: activeTasks.length > 0,
@@ -3552,15 +3543,6 @@ export const startBackgroundPlanGeneration = createServerFn({ method: "POST" })
     }) => input,
   )
   .handler(async ({ data }) => {
-    const fs = (await import("fs")).promises;
-    const file = await getHistoryFilePath();
-    let history: Array<{ role: string; text?: string; planId?: string; isPlanning?: boolean }> = [];
-    try {
-      history = JSON.parse(await fs.readFile(file, "utf-8"));
-    } catch {
-      // Ignore read failure
-    }
-
     const task = await createTask(
       "plan_generation",
       `План с ${data.count || 5} идеи`,
@@ -3581,8 +3563,10 @@ export const startBackgroundPlanGeneration = createServerFn({ method: "POST" })
       planId: task.id,
     };
 
-    history.push(userMsg, planningMsg);
-    await fs.writeFile(file, JSON.stringify(history, null, 2), "utf-8");
+    await mutateAssistantChatDirect((history) => ({
+      next: [...history, userMsg, planningMsg],
+      reason: "plan_queued",
+    }));
     triggerBackgroundTaskWorker();
 
     return { success: true, planId: task.id };
@@ -3595,17 +3579,10 @@ export const startBackgroundExplainedProposal = createServerFn({ method: "POST" 
       topic?: string;
       sourcePreference?: "auto" | "mixed" | "quran" | "hadith";
       scheduleNote?: string;
-      visualMode?: "meshy_blender_3d" | "tanzil_vector" | "pexels_broll";
+      visualMode?: "kids_cinema" | "live_tiktok_cinema" | "meshy_blender_3d" | "tanzil_vector" | "pexels_broll";
     }) => input,
   )
   .handler(async ({ data }) => {
-    const fs = (await import("fs")).promises;
-    const file = await getHistoryFilePath();
-    let history: Array<any> = [];
-    try {
-      history = JSON.parse(await fs.readFile(file, "utf-8"));
-    } catch {}
-
     const count = Math.max(1, Math.min(10, Number(data.count) || 1));
     const task = await createTask(
       "explained_proposal_generation",
@@ -3616,7 +3593,7 @@ export const startBackgroundExplainedProposal = createServerFn({ method: "POST" 
         topic: data.topic,
         sourcePreference: data.sourcePreference || "mixed",
         scheduleNote: data.scheduleNote || "",
-        visualMode: data.visualMode || "meshy_blender_3d",
+        visualMode: data.visualMode || "kids_cinema",
       },
     );
 
@@ -3627,8 +3604,10 @@ export const startBackgroundExplainedProposal = createServerFn({ method: "POST" 
       planId: task.id,
     };
 
-    history.push(planningMsg);
-    await fs.writeFile(file, JSON.stringify(history, null, 2), "utf-8");
+    await mutateAssistantChatDirect((history) => ({
+      next: [...history, planningMsg],
+      reason: "explained_queued",
+    }));
     triggerBackgroundTaskWorker();
 
     return { success: true, taskId: task.id };
@@ -3637,15 +3616,6 @@ export const startBackgroundExplainedProposal = createServerFn({ method: "POST" 
 export const startBackgroundBatchGeneration = createServerFn({ method: "POST" })
   .validator((input: { proposals: VideoProposal[] }) => input)
   .handler(async ({ data: { proposals } }) => {
-    const fs = (await import("fs")).promises;
-    const file = await getHistoryFilePath();
-    let history: Array<{ role: string; text?: string }> = [];
-    try {
-      history = JSON.parse(await fs.readFile(file, "utf-8"));
-    } catch {
-      // Ignore read failure
-    }
-
     const task = await createTask(
       "batch_generation",
       `Пакет от ${proposals.length} видеа`,
@@ -3657,8 +3627,10 @@ export const startBackgroundBatchGeneration = createServerFn({ method: "POST" })
       role: "assistant",
       text: `🎬 **Одобрено! Стартирах фоновото генериране на ${proposals.length} видеа от Вашия план!**\n\nВсички те са записани в устойчивия фонов енджин и се предават към облачната опашка за последователно рендиране. Можете веднага да затворите браузъра (дори на iPhone) — видеата се генерират автономно! Следете напредъка и ги изтеглете в раздел **[Изтегляния](/downloads)**.`,
     };
-    history.push(batchMsg);
-    await fs.writeFile(file, JSON.stringify(history, null, 2), "utf-8");
+    await mutateAssistantChatDirect((history) => ({
+      next: [...history, batchMsg],
+      reason: "batch_queued",
+    }));
     triggerBackgroundTaskWorker();
 
     return { success: true, count: proposals.length, taskId: task.id };

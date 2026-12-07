@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { geminiImageAnalysis } from "./gemini";
+import { assertSafeJobId } from "./api-security";
 import {
   pexelsPhotoQuery,
   matchTheologicalConcept,
@@ -384,15 +385,10 @@ export const DIVERSE_HALAL_NATURE_ANCHORS = [
 ];
 
 async function getRecentlyUsedThumbnailPhotoIds(): Promise<Set<string>> {
-  const fs = (await import("fs")).promises;
-  const path = await import("path");
-  const os = await import("os");
-  const jobsDir = path.join(os.homedir(), ".islamicreels_jobs");
-  const file = path.join(jobsDir, "used_thumbnail_photo_ids.json");
+  const { readCollectionJson } = await import("./studio-db");
   const set = new Set<string>(inMemoryUsedPhotoIds);
   try {
-    const raw = await fs.readFile(file, "utf-8");
-    const arr = JSON.parse(raw);
+    const arr = await readCollectionJson<string[]>("used_thumbnail_photo_ids.json", []);
     if (Array.isArray(arr)) {
       for (const id of arr) {
         if (id) set.add(String(id));
@@ -404,24 +400,14 @@ async function getRecentlyUsedThumbnailPhotoIds(): Promise<Set<string>> {
 
 async function recordUsedThumbnailPhotoId(idOrUrl: string): Promise<void> {
   if (!idOrUrl) return;
-  const fs = (await import("fs")).promises;
-  const path = await import("path");
-  const os = await import("os");
-  const jobsDir = path.join(os.homedir(), ".islamicreels_jobs");
-  await fs.mkdir(jobsDir, { recursive: true }).catch(() => {});
-  const file = path.join(jobsDir, "used_thumbnail_photo_ids.json");
-
+  const { mutateCollectionJson } = await import("./studio-db");
   inMemoryUsedPhotoIds.add(String(idOrUrl));
   try {
-    let list: string[] = [];
-    try {
-      const raw = await fs.readFile(file, "utf-8");
-      list = JSON.parse(raw);
-      if (!Array.isArray(list)) list = [];
-    } catch {}
-    list.push(String(idOrUrl));
-    if (list.length > 250) list = list.slice(-250);
-    await fs.writeFile(file, JSON.stringify(list, null, 2), "utf-8");
+    await mutateCollectionJson<string[]>("used_thumbnail_photo_ids.json", [], (cur) => {
+      const base = Array.isArray(cur) ? [...cur] : [];
+      base.push(String(idOrUrl));
+      return { next: base.length > 250 ? base.slice(-250) : base };
+    });
   } catch {}
 }
 
@@ -763,12 +749,11 @@ export async function ensureJobThumbnailOnDisk(params: {
   dataUrl: string;
 }> {
   const fs = (await import("fs")).promises;
-  const path = await import("path");
-  const os = await import("os");
+  const { getJobThumbnailPath } = await import("./studio-storage");
+  const { readStudioJobs } = await import("./studio-db");
 
-  const jobsDir = path.join(os.homedir(), ".islamicreels_jobs");
-  await fs.mkdir(jobsDir, { recursive: true }).catch(() => {});
-  const filePath = path.join(jobsDir, `${params.jobId}_thumbnail.jpg`);
+  const safeJobId = assertSafeJobId(params.jobId, "jobId");
+  const filePath = await getJobThumbnailPath(safeJobId);
 
   const stat = await fs.stat(filePath).catch(() => null);
   if (stat && stat.size > 5000) {
@@ -786,11 +771,8 @@ export async function ensureJobThumbnailOnDisk(params: {
   let jobData = params.jobData;
   if (!jobData) {
     try {
-      const jobsFile = path.join(jobsDir, "jobs.json");
-      const raw = await fs.readFile(jobsFile, "utf-8").catch(() => "{}");
-      const jobs = JSON.parse(raw);
-      const found =
-        jobs[params.jobId] || Object.values(jobs).find((j: any) => j && j.id === params.jobId);
+      const jobs = await readStudioJobs<any>();
+      const found = jobs.find((j: any) => j && j.id === params.jobId);
       if (found) {
         jobData = found.data || found.jobData || found;
       }
@@ -846,7 +828,10 @@ export async function ensureJobThumbnailOnDisk(params: {
 }
 
 export const getServerJobThumbnail = createServerFn({ method: "POST" })
-  .validator((input: { jobId: string; title?: string }) => input)
+  .validator((input: { jobId: string; title?: string }) => ({
+    jobId: assertSafeJobId(input?.jobId, "jobId"),
+    title: typeof input?.title === "string" ? input.title.slice(0, 300) : undefined,
+  }))
   .handler(async ({ data: { jobId, title } }) => {
     return ensureJobThumbnailOnDisk({ jobId, title: title || "Ислямска мъдрост" });
   });

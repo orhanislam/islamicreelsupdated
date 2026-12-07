@@ -3,14 +3,9 @@ import fs from "fs/promises";
 import os from "os";
 import path from "path";
 import { promisify } from "util";
+import { resolveLatestGeminiModels } from "./model-resolver";
 
 const execFileAsync = promisify(execFile);
-
-const GEMINI_TTS_MODELS = [
-  "gemini-3.8-flash-tts",
-  "gemini-2.5-pro-preview-tts",
-  "gemini-2.5-flash-preview-tts",
-];
 
 // Deep, warm, calm, authoritative studio male voice ideal for Bulgarian Islamic narration
 const DEFAULT_SALAFI_VOICE = "Charon";
@@ -40,7 +35,8 @@ export async function synthesizeBulgarianGeminiTts(params: {
   // NEVER prepend Bulgarian or English director instructions here, or the model will read them aloud!
   // Prebuilt voice "Charon" natively delivers a deep, calm, warm male studio narration voice.
 
-  for (const model of GEMINI_TTS_MODELS) {
+  const ttsModels = await resolveLatestGeminiModels(apiKey, { surface: "tts" });
+  for (const model of ttsModels) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 55_000);

@@ -44,5 +44,12 @@ scratch*
 scratch/
 __pycache__/
 *.pyc
+downloaded_jobs.json
+temp.txt
+test_hex.txt
+viral_samples_output.txt
+tiktok_output/
+scripts/legacy-patches/
+
 
 

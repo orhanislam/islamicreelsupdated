@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050914"/>
+      <stop offset="100%" stop-color="#0b192c"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="34" y="34" width="444" height="444" rx="88" fill="none" stroke="url(#gold)" stroke-width="8" stroke-opacity="0.6"/>
+  <polygon points="256,78 308,130 382,130 382,204 434,256 382,308 382,382 308,382 256,434 204,382 130,382 130,308 78,256 130,204 130,130 204,130" fill="none" stroke="#F5C76B" stroke-width="6" stroke-opacity="0.45"/>
+  <circle cx="256" cy="256" r="118" fill="#10B981" fill-opacity="0.14" stroke="url(#gold)" stroke-width="7"/>
+  <text x="256" y="305" text-anchor="middle" fill="#FDE68A" font-family="serif" font-size="168" font-weight="bold">ن</text>
+</svg>

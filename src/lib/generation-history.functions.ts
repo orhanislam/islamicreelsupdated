@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { readJsonWithBackupRecovery, writeJsonWithBackup } from "./fortress-guards";
+import { emitStudioEvent } from "./studio-events";
+import { scheduleSupabaseMirror, withCollectionLock } from "./studio-db";
 
 export type GenerationType = "ayah" | "quran" | "hadith" | "carousel";
 
@@ -31,25 +34,26 @@ export interface GenerationHistoryItem {
 
 export type HistoryItem = GenerationHistoryItem;
 
+const resolveHistoryDir = () => {
+  const override =
+    typeof process !== "undefined" && typeof process.env?.NUR_STUDIO_DATA_DIR === "string"
+      ? process.env.NUR_STUDIO_DATA_DIR.trim()
+      : "";
+  return override ? path.resolve(override) : path.join(os.homedir(), ".islamicreels_jobs");
+};
+
 const getHistoryFilePath = () => {
-  const dir = path.join(os.homedir(), ".islamicreels_jobs");
+  const dir = resolveHistoryDir();
   return path.join(dir, "generation_history.json");
 };
 
 async function ensureDir() {
-  const dir = path.join(os.homedir(), ".islamicreels_jobs");
+  const dir = resolveHistoryDir();
   await fs.mkdir(dir, { recursive: true }).catch(() => {});
 }
 
-let historyLock: Promise<unknown> = Promise.resolve();
-
 function withHistoryLock<T>(action: () => Promise<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    historyLock = historyLock
-      .catch(() => {})
-      .then(action)
-      .then(resolve, reject);
-  });
+  return withCollectionLock("generation_history.json", action);
 }
 
 function parseTypeAndDetails(title: string, data?: any): {
@@ -153,16 +157,8 @@ function parseTypeAndDetails(title: string, data?: any): {
  */
 async function _readGenerationHistoryRaw(): Promise<GenerationHistoryItem[]> {
   const filePath = getHistoryFilePath();
-  let existingItems: GenerationHistoryItem[] = [];
-  try {
-    const raw = await fs.readFile(filePath, "utf-8");
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      existingItems = parsed;
-    }
-  } catch {
-    // file doesn't exist yet
-  }
+  const parsed = await readJsonWithBackupRecovery<GenerationHistoryItem[]>(filePath, []);
+  const existingItems: GenerationHistoryItem[] = Array.isArray(parsed) ? parsed : [];
 
   // Always synchronize and merge with historical sources, jobs, assistant chat, and disk
   const merged = await _syncHistoryWithSources(existingItems);
@@ -173,28 +169,28 @@ async function _readGenerationHistoryRaw(): Promise<GenerationHistoryItem[]> {
     JSON.stringify(merged.map((m) => [m.id, m.status, m.videoUrl])) !==
       JSON.stringify(existingItems.map((m) => [m.id, m.status, m.videoUrl]));
 
-  if (hasChanged || existingItems.length === 0) {
-    await _writeGenerationHistoryRaw(merged).catch(() => {});
+  if (hasChanged) {
+    await _writeGenerationHistoryRaw(merged, { skipEvent: true }).catch(() => {});
   }
 
   return merged;
 }
 
-async function _writeGenerationHistoryRaw(items: GenerationHistoryItem[]): Promise<void> {
+async function _writeGenerationHistoryRaw(
+  items: GenerationHistoryItem[],
+  options?: { skipEvent?: boolean },
+): Promise<void> {
   await ensureDir();
   const filePath = getHistoryFilePath();
-  const tmpPath = `${filePath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2)}`;
-
-  let success = false;
-  try {
-    await fs.writeFile(tmpPath, JSON.stringify(items, null, 2), "utf-8");
-    await fs.rename(tmpPath, filePath);
-    success = true;
-  } finally {
-    if (!success) {
-      await fs.unlink(tmpPath).catch(() => {});
-    }
+  await writeJsonWithBackup(filePath, items);
+  if (!options?.skipEvent) {
+    emitStudioEvent({
+      type: "history:updated",
+      timestamp: Date.now(),
+    });
   }
+  const snapshot = items.slice(0, 200);
+  scheduleSupabaseMirror("generation_history", async () => snapshot);
 }
 
 /**
@@ -210,7 +206,7 @@ async function _syncHistoryWithSources(
 
   // 1. Load deleted IDs so manually deleted items do not resurrect
   const deletedIds = new Set<string>();
-  const jobsDir = path.join(os.homedir(), ".islamicreels_jobs");
+  const jobsDir = resolveHistoryDir();
   try {
     const delPath = path.join(jobsDir, "deleted_history_ids.json");
     const raw = await fs.readFile(delPath, "utf-8").catch(() => "");
@@ -565,17 +561,13 @@ export async function deleteGenerationEntryDirect(id: string): Promise<void> {
   return withHistoryLock(async () => {
     // Record in deleted_history_ids.json so auto-sync never resurrects this item
     try {
-      const dir = path.join(os.homedir(), ".islamicreels_jobs");
+      const dir = resolveHistoryDir();
       const delPath = path.join(dir, "deleted_history_ids.json");
-      let deletedIds: string[] = [];
-      try {
-        const raw = await fs.readFile(delPath, "utf-8");
-        deletedIds = JSON.parse(raw);
-        if (!Array.isArray(deletedIds)) deletedIds = [];
-      } catch {}
+      const parsedDel = await readJsonWithBackupRecovery<string[]>(delPath, []);
+      const deletedIds = Array.isArray(parsedDel) ? parsedDel : [];
       if (!deletedIds.includes(id)) {
         deletedIds.push(id);
-        await fs.writeFile(delPath, JSON.stringify(deletedIds), "utf-8");
+        await writeJsonWithBackup(delPath, deletedIds.slice(-2000));
       }
     } catch {}
 
@@ -589,18 +581,14 @@ export async function clearGenerationHistoryDirect(): Promise<void> {
   return withHistoryLock(async () => {
     const items = await _readGenerationHistoryRaw();
     try {
-      const dir = path.join(os.homedir(), ".islamicreels_jobs");
+      const dir = resolveHistoryDir();
       const delPath = path.join(dir, "deleted_history_ids.json");
-      let deletedIds: string[] = [];
-      try {
-        const raw = await fs.readFile(delPath, "utf-8");
-        deletedIds = JSON.parse(raw);
-        if (!Array.isArray(deletedIds)) deletedIds = [];
-      } catch {}
+      const parsedDel = await readJsonWithBackupRecovery<string[]>(delPath, []);
+      const deletedIds = Array.isArray(parsedDel) ? parsedDel : [];
       for (const item of items) {
         if (!deletedIds.includes(item.id)) deletedIds.push(item.id);
       }
-      await fs.writeFile(delPath, JSON.stringify(deletedIds), "utf-8");
+      await writeJsonWithBackup(delPath, deletedIds.slice(-2000));
     } catch {}
 
     await _writeGenerationHistoryRaw([]);

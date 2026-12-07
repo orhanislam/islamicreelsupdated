@@ -31,6 +31,9 @@ export type HalalFoleyEventKind =
   | "parchment_page_turn"
   | "stone_footsteps"
   | "water_mercy_ripple"
+  | "pouring_rain_shower"
+  | "battle_wind_and_shield"
+  | "fire_embers_crackle"
   | "cloth_prayer_settle"
   | "earth_stone_rumble"
   | "wood_gate_open"
@@ -123,7 +126,13 @@ function chooseSceneFoley(scene: MotionScenePlan, idx: number): {
   let action: HalalFoleyEventKind | null = null;
   if (fp?.sfxHint && !(charFree && fp.sfxHint === "stone_footsteps")) {
     action = fp.sfxHint;
-  } else if (/(прошк|опрощ|милост|дъжд|сълз|вода|абдест|изми|чистот|пречист|оазис|кладенец|реки)/i.test(txt) || story === "story_wudu_courtyard_water" || story === "story_desert_well_oasis") {
+  } else if (/(дъжд|завал|вали|порой|роса)/i.test(txt)) {
+    action = "pouring_rain_shower";
+  } else if (/(битк|сражени|сражав|бой\b|бойн|войн|стрел|щит|меч|знамен)/i.test(txt)) {
+    action = "battle_wind_and_shield";
+  } else if (/(огън|огнен|пламъ|ад\b|ада\b|джаханнам|изгаря|жарав)/i.test(txt)) {
+    action = "fire_embers_crackle";
+  } else if (/(прошк|опрощ|милост|сълз|вода|абдест|изми|чистот|пречист|оазис|кладенец|реки)/i.test(txt) || story === "story_wudu_courtyard_water" || story === "story_desert_well_oasis") {
     action = "water_mercy_ripple";
   } else if (/(вериг|окови|разкъс|освобод|щит|стрел|защит|шейтан|побед)/i.test(txt) || story === "story_breaking_chains_freedom") {
     action = "dry_chain_snap";
@@ -523,6 +532,92 @@ function mixFoleyEvent(
         const env = Math.exp(-u * 14);
         const s = svfC.step(rng(), 2800 + c * 500, 1.3).bp;
         addStereoSample(bufL, bufR, cStart + i, s * env * ev.gain * 0.28, (c - 1) * 0.35);
+      }
+    }
+    return;
+  }
+
+  if (ev.kind === "pouring_rain_shower") {
+    // Natural unpitched rain shower wash + 12 stereo raindrop patter splashes (0% musical/tonal!)
+    const dur = 1.22;
+    const n = Math.floor(dur * SAMPLE_RATE);
+    const svfBody = new SvfFilter();
+    const svfAir = new SvfFilter();
+    let pink = 0;
+    for (let i = 0; i < n; i++) {
+      const u = i / n;
+      const w = rng();
+      pink = 0.92 * pink + 0.08 * w;
+      const env = Math.sin(Math.PI * Math.pow(u, 0.85)) ** 1.2;
+      const wash = svfBody.step(pink * 1.4, 1350 + 450 * Math.sin(u * 7), 0.85).bp;
+      const hiss = svfAir.step(w * 0.32, 3900, 0.9).bp;
+      const pan = ev.panStart * 0.5 + (ev.panEnd - ev.panStart) * 0.5 * u;
+      addStereoSample(bufL, bufR, startIdx + i, (wash * 0.8 + hiss * 0.45) * env * ev.gain * 0.78, pan);
+    }
+    for (let d = 0; d < 12; d++) {
+      const dStart = startIdx + Math.floor((0.06 + d * 0.092) * SAMPLE_RATE);
+      const dn = Math.floor(0.026 * SAMPLE_RATE);
+      const svfD = new SvfFilter();
+      const dPan = ((d * 7) % 11) / 5.5 - 1;
+      for (let i = 0; i < dn; i++) {
+        const u = i / dn;
+        const env = Math.exp(-u * 13);
+        const drop = svfD.step(rng(), 1650 + (d % 4) * 380 + u * 600, 1.8).bp;
+        addStereoSample(bufL, bufR, dStart + i, drop * env * ev.gain * 0.34, dPan * 0.7);
+      }
+    }
+    return;
+  }
+
+  if (ev.kind === "battle_wind_and_shield") {
+    // Canyon wind rush + unpitched solid wood/leather shield impact & arrow shaft deflection (0% bells/chimes!)
+    const dur = 0.96;
+    const n = Math.floor(dur * SAMPLE_RATE);
+    const svfWind = new SvfFilter();
+    const svfThud = new SvfFilter();
+    const svfSnap = new SvfFilter();
+    let brown = 0;
+    for (let i = 0; i < n; i++) {
+      const u = i / n;
+      const w = rng();
+      brown = Math.max(-1, Math.min(1, brown * 0.982 + w * 0.06));
+      const windEnv = Math.sin(Math.PI * u) ** 1.3;
+      const wind = svfWind.step(brown * 2.6, 240 + 380 * Math.sin(Math.PI * u), 1.1).bp;
+      const impU = u - 0.28;
+      const thudEnv = impU >= 0 ? Math.exp(-impU * 26) * Math.min(1, impU * 180) : 0;
+      const snapEnv = impU >= 0 ? Math.exp(-impU * 48) : 0;
+      const thud = svfThud.step(w * 2.8, 135, 0.9).lp * thudEnv;
+      const snap = svfSnap.step(w * 1.4, 2150, 1.35).bp * snapEnv * 0.65;
+      const pan = ev.panStart + (ev.panEnd - ev.panStart) * u;
+      addStereoSample(bufL, bufR, startIdx + i, (wind * windEnv * 0.65 + thud + snap) * ev.gain, pan);
+    }
+    return;
+  }
+
+  if (ev.kind === "fire_embers_crackle") {
+    // Natural unpitched hearth/canyon fire air draft + 8 dry wood/ember crackles
+    const dur = 1.04;
+    const n = Math.floor(dur * SAMPLE_RATE);
+    const svfRoar = new SvfFilter();
+    let brown = 0;
+    for (let i = 0; i < n; i++) {
+      const u = i / n;
+      const w = rng();
+      brown = Math.max(-1, Math.min(1, brown * 0.986 + w * 0.055));
+      const env = Math.sin(Math.PI * u) ** 1.25;
+      const roar = svfRoar.step(brown * 2.5, 165 + 110 * Math.sin(u * 13), 0.85).lp;
+      addStereoSample(bufL, bufR, startIdx + i, roar * env * ev.gain * 0.72, ev.panStart * 0.35);
+    }
+    for (let c = 0; c < 8; c++) {
+      const cStart = startIdx + Math.floor((0.08 + c * 0.11) * SAMPLE_RATE);
+      const cn = Math.floor(0.016 * SAMPLE_RATE);
+      const svfC = new SvfFilter();
+      const cPan = ((c * 5) % 9) / 4.5 - 1;
+      for (let i = 0; i < cn; i++) {
+        const u = i / cn;
+        const env = Math.exp(-u * 16);
+        const pop = svfC.step(rng() * 1.3, 2400 + (c % 4) * 520, 1.5).bp;
+        addStereoSample(bufL, bufR, cStart + i, pop * env * ev.gain * 0.4, cPan * 0.65);
       }
     }
   }

@@ -7,6 +7,17 @@ import { auditAndRefineProposal } from "./smart-script-auditor";
 import { generateTikTokSEOTitle, formatViralSocialCaption, generatePinnedFirstComment, generateTikTokSearchTriggerPack } from "./caption.functions";
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
 import { getSalafiTimeAwareStrategy, getTodayProgramSchedule } from "./viral-strategy";
+import {
+  assertSafeExternalWebhookUrl,
+  assertSafeJobId,
+  autopilotConfigUpdateSchema,
+  isMaskedSecret,
+  maskSecretKey,
+  mergeMaskedSecret,
+  schedulePublishInputSchema,
+} from "./api-security";
+import { emitStudioEvent } from "./studio-events";
+import { scheduleSupabaseMirror } from "./studio-db";
 
 export interface AutopilotHistoryEntry {
   id: string;
@@ -19,13 +30,64 @@ export interface AutopilotHistoryEntry {
   error?: string;
 }
 
+export type AutopilotKidsCinemaStyle =
+  | "painterly_ghibli"
+  | "storybook_cartoon_saloon"
+  | "stylized_3d_pixar"
+  | "flat_vector_safideen"
+  | "sabr_3d_diorama"
+  | "safideen_velvet_gold"
+  | "auto_live_rotate";
+
+export const AUTOPILOT_KIDS_CINEMA_ROTATION_STYLES = [
+  "sabr_3d_diorama",
+  "safideen_velvet_gold",
+  "painterly_ghibli",
+  "storybook_cartoon_saloon",
+  "stylized_3d_pixar",
+  "flat_vector_safideen",
+] as const;
+
+export function resolveAutopilotKidsCinemaStyle(
+  configuredStyle: AutopilotKidsCinemaStyle | string | undefined,
+  rotationIndex = 0,
+  forceRotateForAutopilot = false,
+): (typeof AUTOPILOT_KIDS_CINEMA_ROTATION_STYLES)[number] {
+  if (
+    !forceRotateForAutopilot &&
+    configuredStyle &&
+    configuredStyle !== "auto_live_rotate" &&
+    (AUTOPILOT_KIDS_CINEMA_ROTATION_STYLES as readonly string[]).includes(configuredStyle)
+  ) {
+    return configuredStyle as (typeof AUTOPILOT_KIDS_CINEMA_ROTATION_STYLES)[number];
+  }
+  const idx =
+    Math.abs(Math.floor(Number(rotationIndex) || 0)) %
+    AUTOPILOT_KIDS_CINEMA_ROTATION_STYLES.length;
+  return AUTOPILOT_KIDS_CINEMA_ROTATION_STYLES[idx];
+}
+
 export interface AutopilotConfig {
   enabled: boolean;
   scheduleTimes: string[]; // Format: ["09:00", "18:00"]
   prepareInAdvanceMinutes?: number; // Pre-render and stage video X minutes before post time (default: 60 min)
   videosPerRun: number; // 1 to 5
   contentMode: "explained_mix" | "quran_only" | "hadith_only";
-  visualMode?: "meshy_blender_3d" | "tanzil_vector" | "motion_graphics" | "open_higgsfield" | "ai_3d_animated" | "pexels_broll";
+  visualMode?:
+    | "kids_cinema"
+    | "live_tiktok_cinema"
+    | "meshy_blender_3d"
+    | "tanzil_vector"
+    | "motion_graphics"
+    | "open_higgsfield"
+    | "ai_3d_animated"
+    | "pexels_broll";
+  /** Kids-Cinema art style (supports all 6 styles + auto_live_rotate across consecutive runs) */
+  kidsCinemaStyle?: AutopilotKidsCinemaStyle;
+  /** Kids-Cinema characters (supports 3D Salafi Halal Shaykh acting out every sentence) */
+  kidsCinemaCharacters?: "none" | "faceless_silhouettes" | "shaykh_3d_halal";
+  /** One-time migration marker: legacy live_tiktok_cinema default -> kids_cinema */
+  kidsCinemaMigrated?: boolean;
   motionPalette?:
     | "auto"
     | "emerald_royal"
@@ -38,6 +100,7 @@ export interface AutopilotConfig {
   uploadPostEnabled: boolean;
   requireApprovalBeforeUpload?: boolean;
   uploadPostApiKey: string;
+  hasUploadPostApiKey?: boolean;
   uploadPostUser: string;
   uploadPostPlatforms: Array<"tiktok" | "instagram" | "youtube">;
   tiktokPostMode?: "SELF_ONLY" | "DIRECT_POST" | "MEDIA_UPLOAD";
@@ -82,7 +145,10 @@ export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   prepareInAdvanceMinutes: 120,
   videosPerRun: 1,
   contentMode: "explained_mix",
-  visualMode: "meshy_blender_3d",
+  visualMode: "kids_cinema",
+  kidsCinemaStyle: "auto_live_rotate",
+  kidsCinemaCharacters: "shaykh_3d_halal",
+  kidsCinemaMigrated: true,
   motionPalette: "auto",
   autoDownloadOnOpen: true,
   webhookUrl: "",
@@ -138,7 +204,7 @@ async function getAutopilotConfigFilePath(): Promise<string> {
   return path.join(dir, "autopilot_config.json");
 }
 
-function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined): AutopilotConfig {
+export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined): AutopilotConfig {
   if (!raw || typeof raw !== "object") {
     return { ...DEFAULT_AUTOPILOT_CONFIG, historyLog: [] };
   }
@@ -164,14 +230,36 @@ function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined): Auto
     videosPerRun,
     contentMode,
     visualMode:
-      raw.visualMode === "pexels_broll" ||
-      raw.visualMode === "ai_3d_animated" ||
-      raw.visualMode === "motion_graphics" ||
-      raw.visualMode === "tanzil_vector" ||
-      raw.visualMode === "meshy_blender_3d" ||
-      raw.visualMode === "open_higgsfield"
-        ? raw.visualMode
-        : "meshy_blender_3d",
+      // One-time migration: the old built-in 42-world default becomes unique Kids-Cinema backgrounds.
+      raw.visualMode === "live_tiktok_cinema" && !raw.kidsCinemaMigrated
+        ? "kids_cinema"
+        : raw.visualMode === "kids_cinema" ||
+            raw.visualMode === "live_tiktok_cinema" ||
+            raw.visualMode === "pexels_broll" ||
+            raw.visualMode === "ai_3d_animated" ||
+            raw.visualMode === "motion_graphics" ||
+            raw.visualMode === "tanzil_vector" ||
+            raw.visualMode === "meshy_blender_3d" ||
+            raw.visualMode === "open_higgsfield"
+          ? raw.visualMode
+          : "kids_cinema",
+    kidsCinemaStyle:
+      raw.kidsCinemaStyle === "storybook_cartoon_saloon" ||
+      raw.kidsCinemaStyle === "stylized_3d_pixar" ||
+      raw.kidsCinemaStyle === "flat_vector_safideen" ||
+      raw.kidsCinemaStyle === "painterly_ghibli" ||
+      raw.kidsCinemaStyle === "sabr_3d_diorama" ||
+      raw.kidsCinemaStyle === "safideen_velvet_gold" ||
+      raw.kidsCinemaStyle === "auto_live_rotate"
+        ? raw.kidsCinemaStyle
+        : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaStyle,
+    kidsCinemaCharacters:
+      raw.kidsCinemaCharacters === "shaykh_3d_halal"
+        ? "shaykh_3d_halal"
+        : raw.kidsCinemaCharacters === "faceless_silhouettes"
+          ? "faceless_silhouettes"
+          : "none",
+    kidsCinemaMigrated: true,
     motionPalette:
       raw.motionPalette === "emerald_royal" ||
       raw.motionPalette === "midnight_sapphire" ||
@@ -248,9 +336,25 @@ export async function readAutopilotConfigDirect(): Promise<AutopilotConfig> {
   }
 }
 
+export function toClientSafeAutopilotConfig(cfg: AutopilotConfig): AutopilotConfig {
+  const hasRealKey = Boolean(
+    cfg.uploadPostApiKey && !isMaskedSecret(cfg.uploadPostApiKey) && cfg.uploadPostApiKey.trim().length > 0,
+  );
+  return {
+    ...cfg,
+    uploadPostApiKey: maskSecretKey(cfg.uploadPostApiKey),
+    hasUploadPostApiKey: hasRealKey,
+  };
+}
+
 export async function writeAutopilotConfigDirect(
   updates: Partial<AutopilotConfig>,
 ): Promise<AutopilotConfig> {
+  // Validate external Webhook URL against SSRF immediately at write boundary
+  if (typeof updates?.webhookUrl === "string" && updates.webhookUrl.trim().length > 0) {
+    await assertSafeExternalWebhookUrl(updates.webhookUrl.trim(), { skipDnsLookup: true });
+  }
+
   // If user enabled autopilot, automatically ensure uploadPostEnabled is true if API key is present
   if (updates.enabled === true && updates.uploadPostEnabled === undefined) {
     updates.uploadPostEnabled = true;
@@ -261,24 +365,51 @@ export async function writeAutopilotConfigDirect(
     const { readJsonWithBackupRecovery, writeJsonWithBackup } = await import("./fortress-guards");
     const rawCur = await readJsonWithBackupRecovery<Partial<AutopilotConfig> | null>(filePath, null);
     const current = normalizeConfig(rawCur);
+    const resolvedApiKey = mergeMaskedSecret(updates.uploadPostApiKey, current.uploadPostApiKey);
     const merged = normalizeConfig({
       ...current,
       ...updates,
+      uploadPostApiKey: resolvedApiKey,
     });
     await writeJsonWithBackup(filePath, merged);
+    emitStudioEvent({
+      type: "autopilot:updated",
+      status: merged.lastRunStatus,
+      timestamp: Date.now(),
+    });
+    const safeMirrorSnap = toClientSafeAutopilotConfig(merged);
+    scheduleSupabaseMirror("autopilot_config", async () => safeMirrorSnap);
     return merged;
   });
 }
 
 export const getAutopilotConfig = createServerFn({ method: "POST" }).handler(async () => {
   initAutopilotScheduler();
-  return await readAutopilotConfigDirect();
+  const cfg = await readAutopilotConfigDirect();
+  return toClientSafeAutopilotConfig(cfg);
 });
 
 export const updateAutopilotConfig = createServerFn({ method: "POST" })
-  .validator((input: Partial<AutopilotConfig>) => input)
+  .validator((input: Partial<AutopilotConfig>) => {
+    const rawInput = (input || {}) as Partial<AutopilotConfig>;
+    const extendedKidsStyle =
+      rawInput.kidsCinemaStyle === "sabr_3d_diorama" ||
+      rawInput.kidsCinemaStyle === "safideen_velvet_gold" ||
+      rawInput.kidsCinemaStyle === "auto_live_rotate"
+        ? rawInput.kidsCinemaStyle
+        : undefined;
+    const schemaInput = extendedKidsStyle
+      ? { ...rawInput, kidsCinemaStyle: undefined }
+      : rawInput;
+    const parsed = autopilotConfigUpdateSchema.parse(schemaInput) as Partial<AutopilotConfig>;
+    if (extendedKidsStyle) {
+      parsed.kidsCinemaStyle = extendedKidsStyle;
+    }
+    return parsed;
+  })
   .handler(async ({ data }) => {
-    return await writeAutopilotConfigDirect(data);
+    const updated = await writeAutopilotConfigDirect(data);
+    return toClientSafeAutopilotConfig(updated);
   });
 
 export interface WebhookDispatchPayload {
@@ -304,7 +435,8 @@ export async function dispatchAutopilotWebhookDirect(
   }
 
   try {
-    const res = await fetch(targetUrl, {
+    const validatedUrl = await assertSafeExternalWebhookUrl(targetUrl);
+    const res = await fetch(validatedUrl.toString(), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -761,18 +893,9 @@ export function isTikTokDirectUploadBusy(): boolean {
 }
 
 async function writeJobsJsonAtomically(jobsFile: string, jobs: any[]): Promise<void> {
-  const fs = (await import("fs")).promises;
-  const tmpFile = `${jobsFile}.tmp.${Date.now()}.${Math.random().toString(36).slice(2)}`;
-  let renamed = false;
-  try {
-    await fs.writeFile(tmpFile, JSON.stringify(jobs, null, 2), "utf-8");
-    await fs.rename(tmpFile, jobsFile);
-    renamed = true;
-  } finally {
-    if (!renamed) {
-      await fs.unlink(tmpFile).catch(() => {});
-    }
-  }
+  const { writeJsonWithBackup } = await import("./fortress-guards");
+  await writeJsonWithBackup(jobsFile, jobs);
+  emitStudioEvent({ type: "jobs:changed", reason: "autopilot_jobs_update", timestamp: Date.now() });
 }
 
 /**
@@ -1296,7 +1419,11 @@ export const publishServerJobToUploadPost = createServerFn({ method: "POST" })
       user?: string;
       platforms?: Array<"tiktok" | "instagram" | "youtube">;
       force?: boolean;
-    }) => input,
+    }) => ({
+      ...input,
+      jobId: assertSafeJobId(input?.jobId, "jobId"),
+      apiKey: isMaskedSecret(input?.apiKey) ? undefined : input?.apiKey,
+    }),
   )
   .handler(async ({ data }) => {
     const path = await import("path");
@@ -1357,30 +1484,29 @@ export const publishServerJobToUploadPost = createServerFn({ method: "POST" })
 
     if (res.published) {
       try {
-        const { withJobsLock } = await import("./render.functions");
-        await withJobsLock(async () => {
-          const jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
-          const idx = Array.isArray(jobs) ? jobs.findIndex((j: any) => j.id === data.jobId) : -1;
-          if (idx !== -1) {
-            jobs[idx].tiktokPublished = true;
-            jobs[idx].tiktokPublishRequestId = res.requestId;
-            jobs[idx].tiktokPublishError = undefined; // Clear error on success
-            jobs[idx].tiktokPublishedAt = Date.now();
-            await writeJobsJsonAtomically(jobsFile, jobs);
-          }
-        });
+        const { updateStudioJobById } = await import("./studio-db");
+        await updateStudioJobById(
+          data.jobId,
+          (job) => {
+            job.tiktokPublished = true;
+            job.awaitingApproval = false;
+            job.tiktokPublishRequestId = res.requestId;
+            job.tiktokPublishError = undefined;
+            job.tiktokPublishedAt = Date.now();
+          },
+          { reason: "tiktok_published" },
+        );
       } catch {}
     } else if (res.error) {
       try {
-        const { withJobsLock } = await import("./render.functions");
-        await withJobsLock(async () => {
-          const jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
-          const idx = Array.isArray(jobs) ? jobs.findIndex((j: any) => j.id === data.jobId) : -1;
-          if (idx !== -1) {
-            jobs[idx].tiktokPublishError = res.error;
-            await writeJobsJsonAtomically(jobsFile, jobs);
-          }
-        });
+        const { updateStudioJobById } = await import("./studio-db");
+        await updateStudioJobById(
+          data.jobId,
+          (job) => {
+            job.tiktokPublishError = res.error;
+          },
+          { reason: "tiktok_publish_error" },
+        );
       } catch {}
     }
 
@@ -1392,7 +1518,9 @@ export const publishServerJobToUploadPost = createServerFn({ method: "POST" })
  * by the 24/7 VPS Autopilot at the exact chosen Bulgarian date & time (Europe/Sofia).
  */
 export const scheduleServerJobPublish = createServerFn({ method: "POST" })
-  .validator((input: { jobId: string; date: string; time: string }) => input)
+  .validator((input: { jobId: string; date: string; time: string }) =>
+    schedulePublishInputSchema.parse(input),
+  )
   .handler(async ({ data }) => {
     const path = await import("path");
     const fs = (await import("fs")).promises;
@@ -1432,24 +1560,24 @@ export const scheduleServerJobPublish = createServerFn({ method: "POST" })
     }
 
     const normTime = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-    const jobsFile = path.join(dir, "jobs.json");
-    const { withJobsLock } = await import("./render.functions");
+    const { updateStudioJobById } = await import("./studio-db");
     let foundTitle = "";
 
-    await withJobsLock(async () => {
-      const jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
-      const idx = Array.isArray(jobs) ? jobs.findIndex((j: any) => j.id === data.jobId) : -1;
-      if (idx === -1) {
-        throw new Error("Видеото не е намерено в списъка със задачи.");
-      }
-      foundTitle = jobs[idx].title || "Ислямско видео";
-      jobs[idx].scheduledPublishDate = data.date;
-      jobs[idx].scheduledPublishTime = normTime;
-      jobs[idx].scheduledPublishAtMs = scheduledPublishAtMs;
-      jobs[idx].scheduledRetryCount = 0;
-      jobs[idx].tiktokPublishError = undefined;
-      await writeJobsJsonAtomically(jobsFile, jobs);
-    });
+    const updatedOk = await updateStudioJobById(
+      data.jobId,
+      (job) => {
+        foundTitle = job.title || "Ислямско видео";
+        job.scheduledPublishDate = data.date;
+        job.scheduledPublishTime = normTime;
+        job.scheduledPublishAtMs = scheduledPublishAtMs;
+        job.scheduledRetryCount = 0;
+        job.tiktokPublishError = undefined;
+      },
+      { reason: "job_scheduled" },
+    );
+    if (!updatedOk) {
+      throw new Error("Видеото не е намерено в списъка със задачи.");
+    }
 
     // Guarantee 24/7 scheduler loop is running & immediately dispatch if chosen time is already due/current minute!
     initAutopilotScheduler();
@@ -1475,25 +1603,19 @@ export const scheduleServerJobPublish = createServerFn({ method: "POST" })
   });
 
 export const cancelServerJobSchedule = createServerFn({ method: "POST" })
-  .validator((input: { jobId: string }) => input)
+  .validator((input: { jobId: string }) => ({ jobId: assertSafeJobId(input?.jobId, "jobId") }))
   .handler(async ({ data }) => {
-    const path = await import("path");
-    const fs = (await import("fs")).promises;
-    const dir = await getJobsDir();
-    const jobsFile = path.join(dir, "jobs.json");
-    const { withJobsLock } = await import("./render.functions");
-
-    await withJobsLock(async () => {
-      const jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
-      const idx = Array.isArray(jobs) ? jobs.findIndex((j: any) => j.id === data.jobId) : -1;
-      if (idx !== -1) {
-        jobs[idx].scheduledPublishDate = undefined;
-        jobs[idx].scheduledPublishTime = undefined;
-        jobs[idx].scheduledPublishAtMs = undefined;
-        jobs[idx].scheduledRetryCount = undefined;
-        await writeJobsJsonAtomically(jobsFile, jobs);
-      }
-    });
+    const { updateStudioJobById } = await import("./studio-db");
+    await updateStudioJobById(
+      data.jobId,
+      (job) => {
+        job.scheduledPublishDate = undefined;
+        job.scheduledPublishTime = undefined;
+        job.scheduledPublishAtMs = undefined;
+        job.scheduledRetryCount = undefined;
+      },
+      { reason: "job_schedule_cancelled" },
+    );
 
     return { ok: true, jobId: data.jobId };
   });
@@ -1501,42 +1623,148 @@ export const cancelServerJobSchedule = createServerFn({ method: "POST" })
 const TIKTOK_UPLOADER_API_URL =
   (typeof process !== "undefined" && process.env?.TIKTOK_UPLOADER_API_URL) || "http://127.0.0.1:8787";
 
+function normalizeTikTokCookiesToNetscape(rawInput: string): string {
+  const raw = String(rawInput || "").trim();
+  if (raw.length < 40) {
+    throw new Error("Cookies съдържанието е твърде кратко или празно.");
+  }
+  if (raw.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const lines = ["# Netscape HTTP Cookie File"];
+        for (const c of parsed) {
+          if (!c || typeof c !== "object" || !c.name) continue;
+          const domain = String(c.domain || ".tiktok.com");
+          const includeSub = domain.startsWith(".") ? "TRUE" : "FALSE";
+          const cPath = String(c.path || "/");
+          const secure = c.secure !== false ? "TRUE" : "FALSE";
+          const exp = Math.floor(Number(c.expirationDate || c.expiry || 1893456000));
+          lines.push(
+            `${domain}\t${includeSub}\t${cPath}\t${secure}\t${exp}\t${String(c.name)}\t${String(
+              c.value || "",
+            )}`,
+          );
+        }
+        if (lines.length > 1) {
+          return `${lines.join("\n")}\n`;
+        }
+      }
+    } catch {
+      // fall through to validation error
+    }
+  }
+  if (!raw.includes("tiktok.com") && !raw.includes("sessionid") && !raw.includes("sid_tt")) {
+    throw new Error(
+      "Невалиден TikTok cookies файл. Експортирайте cookies от tiktok.com (Netscape cookies.txt или JSON).",
+    );
+  }
+  return `${raw.replace(/\r\n/g, "\n").trimEnd()}\n`;
+}
+
+export async function readDecryptedTikTokCookiesDirect(): Promise<string | null> {
+  const fs = await import("node:fs/promises");
+  const { getStudioFilePath } = await import("./studio-storage");
+  const { decryptStudioSecretAtRest } = await import("./api-security");
+
+  for (const filename of ["tiktok_cookies.enc", "tiktok_cookies.txt"]) {
+    try {
+      const p = await getStudioFilePath(filename);
+      const raw = await fs.readFile(p, "utf-8");
+      const plain = await decryptStudioSecretAtRest(raw);
+      if (plain.trim().length > 40) return plain;
+    } catch {}
+  }
+  return null;
+}
+
+export async function saveDirectTikTokCookiesDirect(cookiesContent: string): Promise<{
+  ok: true;
+  encryptedAtRest: true;
+  cookieSizeBytes: number;
+  syncedToPythonDaemon: boolean;
+}> {
+  const normalized = normalizeTikTokCookiesToNetscape(cookiesContent);
+  const fs = await import("node:fs/promises");
+  const { getStudioFilePath } = await import("./studio-storage");
+  const { encryptStudioSecretAtRest } = await import("./api-security");
+
+  const encryptedEnvelope = await encryptStudioSecretAtRest(normalized);
+  const encPath = await getStudioFilePath("tiktok_cookies.enc");
+  await fs.writeFile(encPath, encryptedEnvelope, { encoding: "utf-8", mode: 0o600 });
+  // Remove any legacy plaintext copy inside studio data dir
+  const legacyTxtPath = await getStudioFilePath("tiktok_cookies.txt");
+  await fs.unlink(legacyTxtPath).catch(() => {});
+
+  let syncedToPythonDaemon = false;
+  try {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(`${TIKTOK_UPLOADER_API_URL}/api/cookies`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cookies_content: normalized }),
+      signal: controller.signal,
+    }).finally(() => clearTimeout(t));
+    const j: any = await res.json().catch(() => ({}));
+    syncedToPythonDaemon = Boolean(res.ok && j?.ok);
+  } catch {
+    // Daemon optional when running in offline/Upload-Post mode; encrypted vault is persisted
+  }
+
+  return {
+    ok: true,
+    encryptedAtRest: true,
+    cookieSizeBytes: Buffer.byteLength(normalized, "utf8"),
+    syncedToPythonDaemon,
+  };
+}
+
 export const getDirectTikTokUploaderStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const vaultCookies = await readDecryptedTikTokCookiesDirect().catch(() => null);
+  const vaultSize = vaultCookies ? Buffer.byteLength(vaultCookies, "utf8") : 0;
   try {
     const controller = new AbortController();
     const t = setTimeout(() => controller.abort(), 3500);
     const res = await fetch(`${TIKTOK_UPLOADER_API_URL}/health`, { signal: controller.signal }).finally(() =>
       clearTimeout(t),
     );
-    if (!res.ok) return { online: false, hasCookies: false };
+    if (!res.ok) {
+      return { online: false, hasCookies: vaultSize > 40, cookieSizeBytes: vaultSize };
+    }
     const j: any = await res.json();
+    // Auto-hydrate Python daemon from encrypted vault if daemon restarted with empty secrets dir
+    if (Boolean(j?.ok) && !j?.hasCookies && vaultCookies) {
+      await fetch(`${TIKTOK_UPLOADER_API_URL}/api/cookies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cookies_content: vaultCookies }),
+      }).catch(() => {});
+    }
     return {
       online: Boolean(j?.ok),
-      hasCookies: Boolean(j?.hasCookies),
-      cookieSizeBytes: Number(j?.cookieSizeBytes || 0),
+      hasCookies: Boolean(j?.hasCookies) || vaultSize > 40,
+      cookieSizeBytes: Number(j?.cookieSizeBytes || vaultSize || 0),
     };
   } catch {
-    return { online: false, hasCookies: false };
+    return { online: false, hasCookies: vaultSize > 40, cookieSizeBytes: vaultSize };
   }
 });
 
 export const saveDirectTikTokCookies = createServerFn({ method: "POST" })
-  .validator((input: { cookiesContent: string }) => input)
+  .validator((input: { cookiesContent: string }) => ({
+    cookiesContent: String(input?.cookiesContent || ""),
+  }))
   .handler(async ({ data }) => {
-    const res = await fetch(`${TIKTOK_UPLOADER_API_URL}/api/cookies`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cookies_content: data.cookiesContent }),
-    });
-    const j: any = await res.json().catch(() => ({}));
-    if (!res.ok || !j?.ok) {
-      throw new Error(j?.detail || j?.error || "Невалидни TikTok cookies.");
-    }
-    return { ok: true, cookieSizeBytes: Number(j.cookieSizeBytes || 0) };
+    return await saveDirectTikTokCookiesDirect(data.cookiesContent);
   });
 
 export const publishServerJobViaDirectTikTok = createServerFn({ method: "POST" })
-  .validator((input: { jobId: string; description?: string; force?: boolean }) => input)
+  .validator((input: { jobId: string; description?: string; force?: boolean }) => ({
+    jobId: assertSafeJobId(input?.jobId, "jobId"),
+    description: typeof input?.description === "string" ? input.description.slice(0, 4000) : undefined,
+    force: Boolean(input?.force),
+  }))
   .handler(async ({ data }) => {
     const path = await import("path");
     const fs = (await import("fs")).promises;
@@ -1597,21 +1825,21 @@ export const publishServerJobViaDirectTikTok = createServerFn({ method: "POST" }
     }
 
     try {
-      const { withJobsLock } = await import("./render.functions");
-      await withJobsLock(async () => {
-        const jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
-        const idx = Array.isArray(jobs) ? jobs.findIndex((x: any) => x.id === data.jobId) : -1;
-        if (idx !== -1) {
+      const { updateStudioJobById } = await import("./studio-db");
+      await updateStudioJobById(
+        data.jobId,
+        (job) => {
           if (j?.ok) {
-            jobs[idx].tiktokPublished = true;
-            jobs[idx].tiktokPublishError = undefined;
-            jobs[idx].tiktokPublishedAt = Date.now();
+            job.tiktokPublished = true;
+            job.awaitingApproval = false;
+            job.tiktokPublishError = undefined;
+            job.tiktokPublishedAt = Date.now();
           } else if (j?.error) {
-            jobs[idx].tiktokPublishError = j.error;
+            job.tiktokPublishError = j.error;
           }
-          await writeJobsJsonAtomically(jobsFile, jobs);
-        }
-      });
+        },
+        { reason: "direct_tiktok_upload" },
+      );
     } catch {}
 
     return j;
@@ -1682,38 +1910,38 @@ export async function processScheduledJobUploadsDirect(): Promise<{ uploaded: nu
       });
 
       try {
-        const { withJobsLock } = await import("./render.functions");
-        await withJobsLock(async () => {
-          const latest = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
-          const idx = Array.isArray(latest) ? latest.findIndex((x: any) => x.id === job.id) : -1;
-          if (idx !== -1) {
+        const { updateStudioJobById } = await import("./studio-db");
+        await updateStudioJobById(
+          job.id,
+          (target) => {
             if (res.published) {
-              latest[idx].tiktokPublished = true;
-              latest[idx].tiktokPublishRequestId = res.requestId;
-              latest[idx].tiktokPublishError = undefined;
-              latest[idx].tiktokPublishedAt = Date.now();
-              latest[idx].scheduledPublishAtMs = undefined;
-              latest[idx].scheduledPublishDate = undefined;
-              latest[idx].scheduledPublishTime = undefined;
-              latest[idx].scheduledRetryCount = undefined;
+              target.tiktokPublished = true;
+              target.awaitingApproval = false;
+              target.tiktokPublishRequestId = res.requestId;
+              target.tiktokPublishError = undefined;
+              target.tiktokPublishedAt = Date.now();
+              target.scheduledPublishAtMs = undefined;
+              target.scheduledPublishDate = undefined;
+              target.scheduledPublishTime = undefined;
+              target.scheduledRetryCount = undefined;
               uploaded++;
             } else {
               const errMsg = String(res.error || "Неуспешно планирано качване");
               const nonRetryable = /15\/15|daily posting cap|Бутонът Post беше натиснат/i.test(errMsg);
-              const prevRetries = Number(latest[idx].scheduledRetryCount || 0);
+              const prevRetries = Number(target.scheduledRetryCount || 0);
               if (!nonRetryable && prevRetries < 2) {
-                latest[idx].scheduledRetryCount = prevRetries + 1;
-                latest[idx].scheduledPublishAtMs = Date.now() + 3 * 60 * 1000;
-                latest[idx].tiktokPublishError = `Временна грешка (автоматичен опит ${prevRetries + 2}/3 след 3 мин.): ${errMsg}`;
+                target.scheduledRetryCount = prevRetries + 1;
+                target.scheduledPublishAtMs = Date.now() + 3 * 60 * 1000;
+                target.tiktokPublishError = `Временна грешка (автоматичен опит ${prevRetries + 2}/3 след 3 мин.): ${errMsg}`;
               } else {
-                latest[idx].tiktokPublishError = errMsg;
-                latest[idx].scheduledPublishAtMs = undefined;
-                latest[idx].scheduledRetryCount = undefined;
+                target.tiktokPublishError = errMsg;
+                target.scheduledPublishAtMs = undefined;
+                target.scheduledRetryCount = undefined;
               }
             }
-            await writeJobsJsonAtomically(jobsFile, latest);
-          }
-        });
+          },
+          { reason: "scheduled_tiktok_upload" },
+        );
       } catch {}
     }
 
@@ -1727,7 +1955,8 @@ export const verifyUploadPostAccount = createServerFn({ method: "POST" })
   .validator((input?: { apiKey?: string }) => input || {})
   .handler(async ({ data }) => {
     const cfg = await readAutopilotConfigDirect();
-    const rawKey = (data?.apiKey || cfg.uploadPostApiKey || DEFAULT_UPLOAD_POST_API_KEY)
+    const candidateKey = isMaskedSecret(data?.apiKey) ? "" : data?.apiKey || "";
+    const rawKey = (candidateKey || cfg.uploadPostApiKey || DEFAULT_UPLOAD_POST_API_KEY)
       .trim()
       .replace(/^ApiKey\s+/i, "");
     try {
@@ -1922,6 +2151,21 @@ export async function runAutopilotCycleDirect(options?: {
         auditedProposal = audited;
       }
 
+      const cryptoMod = await import("node:crypto");
+      const liveRenderSeed = cryptoMod.randomInt(1, 0x7fffffff);
+      const autopilotRotationIndex = (config.totalAutopilotVideos || 0) + i;
+      const rotatedKidsStyle = resolveAutopilotKidsCinemaStyle(
+        config.kidsCinemaStyle,
+        autopilotRotationIndex,
+        !config.kidsCinemaStyle || config.kidsCinemaStyle === "auto_live_rotate",
+      );
+      auditedProposal.liveRenderSeed = liveRenderSeed;
+      auditedProposal.kidsCinemaStyle = rotatedKidsStyle;
+      auditedProposal.forceReuseStoryboard = false;
+      auditedProposal.motionStoryboard = undefined;
+      auditedProposal.kidsCinemaPlan = undefined;
+      auditedProposal.kidsCinemaPlates = undefined;
+
       generatedProposals.push(auditedProposal);
       titles.push(auditedProposal.title || `Ислямско видео #${i + 1}`);
 
@@ -1947,17 +2191,9 @@ export async function runAutopilotCycleDirect(options?: {
       }
     }
 
-    // Append rich notification to AI Assistant chat history
+    // Append rich notification to AI Assistant chat history via transactional studio-db lock
     try {
-      const fs = (await import("fs")).promises;
-      const historyFile = await getHistoryFilePath();
-      let history: any[] = [];
-      try {
-        history = JSON.parse(await fs.readFile(historyFile, "utf-8"));
-      } catch {
-        history = [];
-      }
-
+      const { mutateAssistantChatDirect } = await import("./studio-db");
       const itemsSummary = generatedProposals
         .map((p, idx) => {
           const seoTitle = generateTikTokSEOTitle(p.title || "");
@@ -1975,7 +2211,7 @@ export async function runAutopilotCycleDirect(options?: {
         })
         .join("\n\n");
 
-      history.push({
+      const autopilotChatEntry = {
         role: "assistant",
         text:
           `🤖 **Пълен Автопилот (${triggerSource === "schedule" ? "По график" : "Ръчен старт"}) завърши успешно!**\n\n` +
@@ -1983,9 +2219,12 @@ export async function runAutopilotCycleDirect(options?: {
           `${itemsSummary}\n\n` +
           `📥 Веднага щом рендирането завърши, видеата ще се свалят автоматично при отваряне на приложението и са достъпни с готови TikTok описания в раздел **[Изтегляния](/downloads)**.`,
         proposals: generatedProposals,
-      });
+      };
 
-      await fs.writeFile(historyFile, JSON.stringify(history, null, 2), "utf-8");
+      await mutateAssistantChatDirect((cur) => ({
+        next: [...cur, autopilotChatEntry],
+        reason: "autopilot_summary",
+      }));
     } catch (histErr) {
       console.warn("[autopilot] Could not append to assistant chat history:", histErr);
     }

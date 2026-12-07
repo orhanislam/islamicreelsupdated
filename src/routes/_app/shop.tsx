@@ -1,5 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  STUDIO_QUERY_KEYS,
+  useShopAutoReplyConfigQuery,
+} from "@/hooks/use-studio-queries";
 import {
   HALAL_PRODUCT_PRESETS,
   generateHalalProductScriptFn,
@@ -7,7 +12,6 @@ import {
   type HalalProductCategoryId,
 } from "@/lib/halal-product-studio.functions";
 import {
-  getShopAutoReplyConfigFn,
   saveShopAutoReplyConfigFn,
   runShopAutoReplySweepFn,
   type ShopAutoReplyConfig,
@@ -54,10 +58,15 @@ function HalalShopStudioPage() {
   const [caption, setCaption] = useState("");
   const [pinnedComment, setPinnedComment] = useState("");
   const [clipFileName, setClipFileName] = useState("");
-  const [clipBase64, setClipBase64] = useState("");
+  const [uploadedClipId, setUploadedClipId] = useState<string | null>(null);
+  const [uploadProgressPct, setUploadProgressPct] = useState<number | null>(null);
+  const [uploadingClip, setUploadingClip] = useState(false);
   const [generatingScript, setGeneratingScript] = useState(false);
   const [renderingVideo, setRenderingVideo] = useState(false);
   const [lastQueuedJobId, setLastQueuedJobId] = useState<string | null>(null);
+
+  const queryClient = useQueryClient();
+  const { data: queriedAutoCfg } = useShopAutoReplyConfigQuery();
 
   // Tab 2: TikTok Buyer-Comment Auto-Reply
   const [autoCfg, setAutoCfg] = useState<ShopAutoReplyConfig | null>(null);
@@ -69,10 +78,10 @@ function HalalShopStudioPage() {
   } | null>(null);
 
   useEffect(() => {
-    getShopAutoReplyConfigFn()
-      .then((c) => setAutoCfg(c))
-      .catch(() => {});
-  }, []);
+    if (queriedAutoCfg && !savingAuto) {
+      setAutoCfg(queriedAutoCfg);
+    }
+  }, [queriedAutoCfg, savingAuto]);
 
   const handleSelectCategory = (id: HalalProductCategoryId) => {
     setCategoryId(id);
@@ -110,22 +119,62 @@ function HalalShopStudioPage() {
   const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 38 * 1024 * 1024) {
-      toast.error("Клипът е над 38 MB. Изрежи го до 15–25 сек. за максимална скорост.");
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error("Клипът е над 50 MB. Изрежи го до 15–25 сек. за максимална скорост.");
       return;
     }
     setClipFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => {
-      setClipBase64(String(reader.result || ""));
-      toast.success(`Зареден клип: ${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)`);
+    setUploadedClipId(null);
+    setUploadingClip(true);
+    setUploadProgressPct(1);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/studio/upload-clip?filename=${encodeURIComponent(file.name)}`, true);
+    xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && ev.total > 0) {
+        const pct = Math.min(99, Math.max(1, Math.round((ev.loaded / ev.total) * 100)));
+        setUploadProgressPct(pct);
+      }
     };
-    reader.readAsDataURL(file);
+
+    xhr.onload = () => {
+      setUploadingClip(false);
+      try {
+        const res = JSON.parse(xhr.responseText || "{}");
+        if (xhr.status >= 200 && xhr.status < 300 && res?.ok && res?.clipId) {
+          setUploadedClipId(String(res.clipId));
+          setUploadProgressPct(100);
+          toast.success(
+            `Зареден клип без RAM пик: ${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)`,
+          );
+        } else {
+          setUploadProgressPct(null);
+          toast.error(res?.error || "Неуспешно качване на видео клипа.");
+        }
+      } catch {
+        setUploadProgressPct(null);
+        toast.error("Грешка при обработка на качения клип.");
+      }
+    };
+
+    xhr.onerror = () => {
+      setUploadingClip(false);
+      setUploadProgressPct(null);
+      toast.error("Мрежова грешка при качване на клипа.");
+    };
+
+    xhr.send(file);
   };
 
   const handleRenderProductVideo = async () => {
     if (!scriptText.trim()) {
       toast.error("Първо генерирай или напиши сценарий за озвучаване.");
+      return;
+    }
+    if (uploadingClip) {
+      toast.info("Изчакайте качването на клипа да завърши до 100%.");
       return;
     }
     setRenderingVideo(true);
@@ -136,11 +185,12 @@ function HalalShopStudioPage() {
           scriptText,
           caption,
           pinnedComment,
-          videoBase64: clipBase64 || undefined,
+          uploadedClipId: uploadedClipId || undefined,
           fileName: clipFileName || undefined,
         },
       });
       setLastQueuedJobId(res.jobId);
+      await queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
       toast.success("Продуктовото видео (1080p 60fps + TTS + Субтитри) е изпратено в Изтегляния!");
     } catch (err: any) {
       toast.error(err?.message || "Грешка при стартиране на рендера.");
@@ -157,6 +207,7 @@ function HalalShopStudioPage() {
         data: { ...autoCfg, ...(nextPatch || {}) },
       });
       setAutoCfg(saved);
+      queryClient.setQueryData(STUDIO_QUERY_KEYS.shopAutoReplyConfig, saved);
       toast.success("Настройките за авто-отговор на купувачи са запазени!");
     } catch (err: any) {
       toast.error(err?.message || "Грешка при запис.");
@@ -171,8 +222,7 @@ function HalalShopStudioPage() {
       const res = await runShopAutoReplySweepFn({ data: { dryRun } });
       setSweepPreview({ note: res.note, matches: res.matches });
       if (!dryRun) {
-        const refreshed = await getShopAutoReplyConfigFn();
-        setAutoCfg(refreshed);
+        await queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.shopAutoReplyConfig });
       }
       toast.success(res.note);
     } catch (err: any) {
@@ -322,23 +372,38 @@ function HalalShopStudioPage() {
             <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/50 p-4 space-y-2">
               <Label className="text-xs flex items-center gap-1.5 text-amber-300">
                 <Upload className="size-4" />
-                Качи твоя 15–25s продуктов клип от телефона (.mp4 / .mov, до 38 MB)
+                Качи твоя 15–25s продуктов клип от телефона (.mp4 / .mov, до 50 MB — директен стрийминг)
               </Label>
               <Input
                 type="file"
                 accept="video/mp4,video/quicktime,video/webm,video/*"
                 onChange={handleVideoFileChange}
+                disabled={uploadingClip}
                 className="bg-zinc-950 border-zinc-800 text-xs cursor-pointer"
               />
-              {clipFileName ? (
+              {uploadingClip && uploadProgressPct !== null && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-amber-300 font-medium">
+                    <span>Качване към сървъра...</span>
+                    <span className="font-mono">{uploadProgressPct}%</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-200"
+                      style={{ width: `${uploadProgressPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+              {!uploadingClip && uploadedClipId && clipFileName ? (
                 <p className="text-xs text-emerald-400 flex items-center gap-1">
-                  <CheckCircle2 className="size-3.5" /> Готов за рендер: {clipFileName}
+                  <CheckCircle2 className="size-3.5" /> Готов за рендер на сървъра: {clipFileName}
                 </p>
-              ) : (
+              ) : !uploadingClip ? (
                 <p className="text-[11px] text-zinc-400">
                   Ако не качиш клип, за проба ще се ползва тъмен Халал фон.
                 </p>
-              )}
+              ) : null}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">

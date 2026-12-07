@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ShieldCheck,
@@ -10,10 +11,30 @@ import {
   Clock,
   Sparkles,
   Download,
+  Globe,
+  Play,
 } from "lucide-react";
 import { getTodayProgramSchedule } from "@/lib/viral-strategy";
+import type { PublicSeoVideoItem } from "@/lib/public-videos-seo.functions";
 
 export const Route = createFileRoute("/")({
+  loader: async () => {
+    try {
+      if (import.meta.env.SSR) {
+        const { listPublicSeoVideosDirect } = await import("@/lib/public-videos-seo.functions");
+        const videos = await listPublicSeoVideosDirect();
+        return { recentVideos: videos.slice(0, 3) };
+      }
+      const res = await fetch("/api/public/videos", {
+        headers: { accept: "application/json" },
+      });
+      if (!res.ok) return { recentVideos: [] as PublicSeoVideoItem[] };
+      const json = (await res.json()) as { videos?: PublicSeoVideoItem[] };
+      return { recentVideos: Array.isArray(json?.videos) ? json.videos.slice(0, 3) : [] };
+    } catch {
+      return { recentVideos: [] as PublicSeoVideoItem[] };
+    }
+  },
   head: () => ({
     meta: [
       { title: "Nur Studio Broadcast Pro 3.0 — Салафи Ислямско Студио & Growth OS" },
@@ -34,8 +55,17 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
-  const schedule = getTodayProgramSchedule();
+  const { recentVideos } = Route.useLoaderData();
+  const [schedule, setSchedule] = useState(() => getTodayProgramSchedule());
   const nextSlot = schedule.nextSlot;
+
+  useEffect(() => {
+    setSchedule(getTodayProgramSchedule());
+    const timer = setInterval(() => {
+      setSchedule(getTodayProgramSchedule());
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -77,6 +107,13 @@ function Landing() {
             >
               <Users className="size-4 text-emerald-400" />
               Екип
+            </Link>
+            <Link
+              to="/videos"
+              className="font-ui hidden sm:flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-amber-300 hover:text-amber-200 transition-colors"
+            >
+              <Globe className="size-4 text-amber-400" />
+              Видеотека
             </Link>
             <Link
               to="/downloads"
@@ -130,11 +167,17 @@ function Landing() {
           style={{ animationDelay: "240ms" }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
-            <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+            <span
+              suppressHydrationWarning
+              className="text-xs font-bold text-amber-300 flex items-center gap-1.5"
+            >
               <Clock className="size-4 text-amber-400" />
               Следващ Златен Слот за Днес ({schedule.todayProgram.dayNameBg} • {nextSlot.timeHm} ч.)
             </span>
-            <span className="text-[11px] font-mono text-muted-foreground">
+            <span
+              suppressHydrationWarning
+              className="text-[11px] font-mono text-muted-foreground"
+            >
               Българско време: {schedule.bulgarianTimeHm} ч.
             </span>
           </div>
@@ -168,8 +211,68 @@ function Landing() {
               <Bot className="size-3.5 text-primary" />
               AI Чат & Автопилот
             </Link>
+            <Link
+              to="/videos"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 transition"
+            >
+              <Globe className="size-3.5 text-amber-400" />
+              Публична SEO Видеотека
+            </Link>
           </div>
         </div>
+
+        {recentVideos.length > 0 && (
+          <section className="mt-14 text-left">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 className="text-lg sm:text-xl font-extrabold text-foreground flex items-center gap-2">
+                  <Globe className="size-5 text-amber-400" />
+                  Последни Верифицирани Видеа (@orhan.islam)
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Автентичен архив с пълен арабски оригинал, превод и Салафи обяснение.
+                </p>
+              </div>
+              <Link
+                to="/videos"
+                className="text-xs font-bold text-amber-300 hover:underline shrink-0"
+              >
+                Виж всички →
+              </Link>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {recentVideos.map((v) => (
+                <Link
+                  key={v.jobId}
+                  to="/videos/$slug"
+                  params={{ slug: v.slug }}
+                  className="group rounded-2xl border border-amber-500/25 bg-card/65 overflow-hidden shadow-lg hover:border-amber-400/50 transition flex flex-col"
+                >
+                  <div className="relative aspect-[16/10] bg-black overflow-hidden">
+                    <img
+                      src={v.thumbnailUrl}
+                      alt={v.title}
+                      loading="lazy"
+                      className="h-full w-full object-cover opacity-85 group-hover:scale-105 transition duration-300"
+                    />
+                    <span className="absolute left-2.5 top-2.5 rounded-full border border-amber-400/40 bg-black/75 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                      {v.citationBg}
+                    </span>
+                    <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-md bg-black/80 px-2 py-0.5 text-[10px] font-mono text-slate-200">
+                      <Play className="size-2.5 fill-current text-amber-400" />
+                      {v.durationSec}с
+                    </span>
+                  </div>
+                  <div className="p-3.5">
+                    <h3 className="text-xs sm:text-sm font-bold text-foreground line-clamp-2 group-hover:text-amber-300 transition">
+                      {v.cleanTopicBg}
+                    </h3>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div id="features" className="font-ui mt-16 grid gap-6 md:grid-cols-3 text-left">
           {[

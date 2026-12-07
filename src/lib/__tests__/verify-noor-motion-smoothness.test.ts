@@ -1,0 +1,195 @@
+import assert from "assert";
+import {
+  computeChoreographySkeletons,
+  type ActorChoreographyId,
+  type ComputedActorInstance,
+} from "../sabr-stories-character-rig";
+import type { ComputedSkeleton } from "../real-action-animator";
+import { buildTikTokCinemaPlanDeterministic } from "../tiktok-islamic-cinema-director";
+import { getBattlePhysicsSample } from "../tiktok-25d-parallax-renderer";
+
+const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
+  "kneel_dua_to_sujood",
+  "stand_gaze_spotlight",
+  "stand_dua",
+  "spiral_purification_stand",
+  "two_brothers_salam_handshake",
+  "two_estranged_across_barrier",
+  "two_advising_nasiha",
+  "stack_golden_deeds",
+  "walk_across",
+  "walk_hunched_boulder_to_free",
+  "walk_in_rain_safar_dua",
+  "bridge_across_chasm",
+  "wake_from_bed_to_salah",
+  "turn_from_phone_to_quran",
+  "sit_read_turning_pages",
+  "brace_shield_against_arrows",
+  "strain_and_snap_chains",
+  "catch_falling_leaves",
+  "place_deed_on_mizan",
+  "carry_lantern_walk",
+  "sit_by_hearth",
+  "turn_at_crossroads",
+];
+
+const JOINT_NAMES: (keyof ComputedSkeleton)[] = [
+  "pelvis",
+  "chest",
+  "shoulderL",
+  "shoulderR",
+  "neck",
+  "head",
+  "lKnee",
+  "lFoot",
+  "rKnee",
+  "rFoot",
+  "lElbow",
+  "lHand",
+  "rElbow",
+  "rHand",
+];
+
+function main() {
+  console.log("=== VERIFYING NOOR CINEMA 8.1 MOTION SMOOTHNESS @ 60FPS ===");
+
+  const shotDur = 3.5;
+  const totalFrames = 210; // 3.5s @ 60fps
+  let worstDisp = 0;
+  let worstDispLabel = "";
+  let worstAccel = 0;
+  let worstAccelLabel = "";
+  let worstFootSlide = 0;
+  let worstFootSlideLabel = "";
+
+  for (const choreo of ALL_CHOREOGRAPHIES) {
+    const history: ComputedActorInstance[][] = [];
+    for (let f = 0; f <= totalFrames; f++) {
+      const p = f / totalFrames;
+      const tSec = f / 60;
+      const actors = computeChoreographySkeletons(choreo, {
+        cx: 540,
+        groundY: 1165,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        skin: "sabr_rim_lit",
+      });
+      assert.ok(actors.length >= 1, `Expected at least 1 actor for ${choreo}`);
+      history.push(actors);
+    }
+
+    for (let f = 1; f < history.length; f++) {
+      const prevActors = history[f - 1];
+      const currActors = history[f];
+      const prev2Actors = f >= 2 ? history[f - 2] : null;
+      assert.strictEqual(currActors.length, prevActors.length, `Actor count changed in ${choreo} at f=${f}`);
+
+      for (let aIdx = 0; aIdx < currActors.length; aIdx++) {
+        const cur = currActors[aIdx];
+        const prev = prevActors[aIdx];
+        const prev2 = prev2Actors ? prev2Actors[aIdx] : null;
+
+        for (const jName of JOINT_NAMES) {
+          const jC = cur.sk[jName];
+          const jP = prev.sk[jName];
+          const disp = Math.hypot(jC.x - jP.x, jC.y - jP.y);
+          if (disp > worstDisp) {
+            worstDisp = disp;
+            worstDispLabel = `${choreo}:${cur.id}.${jName}@f=${f}`;
+          }
+          assert.ok(
+            disp <= 9.0,
+            `Joint velocity jump in ${choreo}:${cur.id}.${jName} at f=${f} (p=${(f / totalFrames).toFixed(3)}): ${disp.toFixed(2)} px > 9.0 px`,
+          );
+
+          if (prev2) {
+            const jP2 = prev2.sk[jName];
+            const d2x = jC.x - 2 * jP.x + jP2.x;
+            const d2y = jC.y - 2 * jP.y + jP2.y;
+            const accel = Math.hypot(d2x, d2y);
+            if (accel > worstAccel) {
+              worstAccel = accel;
+              worstAccelLabel = `${choreo}:${cur.id}.${jName}@f=${f}`;
+            }
+            assert.ok(
+              accel <= 3.0,
+              `C1 pop (2nd difference) in ${choreo}:${cur.id}.${jName} at f=${f} (p=${(f / totalFrames).toFixed(3)}): ${accel.toFixed(2)} px > 3.0 px`,
+            );
+          }
+        }
+
+        // Planted foot-slide check while actively walking (`speed01 > 0.35`)
+        if (cur.speed01 > 0.35 && prev.speed01 > 0.35) {
+          const curStanceKey = cur.sk.lFoot.y >= cur.sk.rFoot.y ? "lFoot" : "rFoot";
+          const prevStanceKey = prev.sk.lFoot.y >= prev.sk.rFoot.y ? "lFoot" : "rFoot";
+          if (curStanceKey === prevStanceKey) {
+            const slidePx = Math.abs(cur.sk[curStanceKey].x - prev.sk[curStanceKey].x);
+            if (slidePx > worstFootSlide) {
+              worstFootSlide = slidePx;
+              worstFootSlideLabel = `${choreo}:${cur.id}.${curStanceKey}@f=${f}`;
+            }
+            assert.ok(
+              slidePx <= 2.5,
+              `Foot slide in ${choreo}:${cur.id}.${curStanceKey} at f=${f}: ${slidePx.toFixed(2)} px > 2.5 px`,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  console.log(
+    `✔ 1. All ${ALL_CHOREOGRAPHIES.length} choreographies passed @ 60fps: max disp=${worstDisp.toFixed(2)}px (${worstDispLabel}), max |Δ²|=${worstAccel.toFixed(2)}px (${worstAccelLabel}), max foot slide=${worstFootSlide.toFixed(2)}px (${worstFootSlideLabel})`,
+  );
+
+  // 2. Shot continuity across consecutive same-scene segments
+  const splitPlan = buildTikTokCinemaPlanDeterministic({
+    totalDurationSec: 7.0,
+    scenes: [
+      { index: 0, startSec: 0, endSec: 3.5, spokenText: "Двама братя в джамията се срещат и си подават ръка за салям." },
+      { index: 1, startSec: 3.5, endSec: 7.0, spokenText: "В джамията двама братя си стискат ръка с искрено помирение." },
+    ],
+  });
+  assert.ok(splitPlan.beats.length >= 2, "Expected 2 beats");
+  const b0 = splitPlan.beats[0];
+  const b1 = splitPlan.beats[1];
+  assert.strictEqual(b0.sceneId, b1.sceneId, "Expected same sceneId");
+  assert.strictEqual(b0.shotIndex, b1.shotIndex, "Consecutive same-scene beats must share shotIndex");
+  assert.strictEqual(b0.shotStartSec, b1.shotStartSec, "Consecutive beats must share shotStartSec");
+  assert.strictEqual(b0.shotEndSec, b1.shotEndSec, "Consecutive beats must share shotEndSec");
+
+  const sDur = b0.shotEndSec - b0.shotStartSec;
+  const sampleAtT = (beat: typeof b0, tSec: number) =>
+    computeChoreographySkeletons(beat.actorChoreography, {
+      cx: 540,
+      groundY: beat.horizonY + 38,
+      p: (tSec - beat.shotStartSec) / Math.max(0.4, sDur),
+      tSec,
+      shotDurSec: sDur,
+      skin: beat.characterSkin,
+    });
+
+  const beforeBoundary = sampleAtT(b0, b0.endSec - 1 / 60);
+  const acrossBoundary = sampleAtT(b1, b0.endSec);
+  for (let i = 0; i < beforeBoundary.length; i++) {
+    for (const jName of JOINT_NAMES) {
+      const d = Math.hypot(
+        acrossBoundary[i].sk[jName].x - beforeBoundary[i].sk[jName].x,
+        acrossBoundary[i].sk[jName].y - beforeBoundary[i].sk[jName].y,
+      );
+      assert.ok(d <= 9.0, `Boundary snap in ${jName}: ${d.toFixed(2)} px`);
+    }
+  }
+  console.log("✔ 2. Continuous shotIndex & boundary smoothness (0 teleport) verified!");
+
+  // 3. Battle physics fractional interpolation must produce distinct frames across half-frame steps
+  const physA = getBattlePhysicsSample(60 / 299);
+  const physB = getBattlePhysicsSample(60.5 / 299);
+  assert.ok(physA.arrows.length > 0 && physB.arrows.length > 0, "Battle physics should contain active arrows");
+  const diffX = Math.abs(physB.arrows[0].x - physA.arrows[0].x);
+  assert.ok(diffX > 0.05, `Consecutive interpolated physics samples must differ (diffX=${diffX})`);
+  console.log(`✔ 3. Interpolated Matter.js 300-frame physics verified (half-frame Δx=${diffX.toFixed(2)}px)!`);
+}
+
+main();

@@ -1,4 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { STUDIO_QUERY_KEYS } from "@/hooks/use-studio-queries";
 import { VirtualStudioOffice } from "@/components/VirtualStudioOffice";
 import { confirmAndGenerateVideo } from "@/lib/assistant.functions";
 import { toast } from "sonner";
@@ -9,14 +11,16 @@ export const Route = createFileRoute("/_app/studio")({
 
 function StudioPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const handleStartRender = async (proposal: any) => {
     try {
       toast.info("🚀 Стартиране на рендиране от студиото...");
       const res = await confirmAndGenerateVideo({ data: { proposal } });
-      toast.success("Видеото се рендира успешно на сървъра!");
+      await queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
+      toast.success("🎬 Видеото е добавено в опашката за рендиране! Пренасочване към Изтегляния...");
       if (res?.jobId) {
-        navigate({ to: "/history" });
+        navigate({ to: "/downloads" });
       }
     } catch (err: any) {
       toast.error(err?.message || "Грешка при стартиране на рендирането");

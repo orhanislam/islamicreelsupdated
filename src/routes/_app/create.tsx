@@ -1,6 +1,8 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState, useRef, useEffect } from "react";
+import { STUDIO_QUERY_KEYS } from "@/hooks/use-studio-queries";
 import { fetchAyah, type AyahData } from "@/lib/quran.functions";
 import { fetchHadith, listHadiths, type HadithData } from "@/lib/hadith.functions";
 import {
@@ -42,6 +44,11 @@ import { generateViralThumbnail } from "@/lib/thumbnail.functions";
 import { alignAudioTimestamps } from "@/lib/audio-align.functions";
 import { verifyAndCorrectSubtitleSync } from "@/lib/subtitle-sync.functions";
 import { SafeZoneOverlayGuide } from "@/components/SafeZoneOverlayGuide";
+import { KidsCinemaStoryboardPanel } from "@/components/KidsCinemaStoryboardPanel";
+import {
+  DEFAULT_KIDS_CINEMA_SELECTION,
+  type KidsCinemaSelection,
+} from "@/components/kids-cinema-selection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -101,6 +108,7 @@ export const Route = createFileRoute("/_app/create")({
 
 function CreatePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const runFetchAyah = useServerFn(fetchAyah);
   const runFetchHadith = useServerFn(fetchHadith);
   const runListHadiths = useServerFn(listHadiths);
@@ -157,6 +165,15 @@ function CreatePage() {
   const [content, setContent] = useState<Content | null>(null);
   const [bulgarian, setBulgarian] = useState("");
   const [topic, setTopic] = useState("");
+  const [kidsCinema, setKidsCinema] = useState<KidsCinemaSelection>(
+    DEFAULT_KIDS_CINEMA_SELECTION,
+  );
+  const kidsCinemaRef = useRef<KidsCinemaSelection>(kidsCinema);
+  kidsCinemaRef.current = kidsCinema;
+  const handleKidsCinemaChange = (next: KidsCinemaSelection) => {
+    kidsCinemaRef.current = next;
+    setKidsCinema(next);
+  };
   const [loading, setLoading] = useState(false);
   const [translating, setTranslating] = useState(false);
 
@@ -223,6 +240,8 @@ function CreatePage() {
   const [autoViralStep, setAutoViralStep] = useState<string>("");
 
   const fileRef = useRef<HTMLInputElement>(null);
+  const customBgFileRef = useRef<HTMLInputElement>(null);
+  const [uploadingMediaPct, setUploadingMediaPct] = useState<number | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const audioPreviewRef = useRef<HTMLAudioElement>(null);
   const [previewTime, setPreviewTime] = useState(0);
@@ -368,6 +387,39 @@ function CreatePage() {
     setPexelsTried([]);
     setPexelsAvoid([]);
     setCooldownWarning(null);
+    // New source text -> previous Kids-Cinema storyboard no longer matches (keep style prefs).
+    setKidsCinema((k) => {
+      const next = {
+        ...k,
+        storyboardId: undefined,
+        plan: undefined,
+        lockedPlates: [],
+        activePresetId: undefined,
+      };
+      kidsCinemaRef.current = next;
+      return next;
+    });
+  };
+
+  /**
+   * Visual mode for server render jobs. Without an explicit visualMode the server falls back to
+   * its default (kids_cinema), silently ignoring the user's chosen stock (Pexels) background.
+   */
+  const buildVisualModePayload = () => {
+    const kc = kidsCinemaRef.current;
+    if (!kc.enabled) return { visualMode: "pexels_broll" as const };
+    const plan =
+      kc.plan && kc.plan.styleMode === kc.styleMode && kc.plan.characterMode === kc.characterMode
+        ? kc.plan
+        : undefined;
+    return {
+      visualMode: "kids_cinema" as const,
+      kidsCinemaStyle: kc.styleMode,
+      kidsCinemaCharacters: kc.characterMode,
+      ...(kc.storyboardId ? { kidsCinemaStoryboardId: kc.storyboardId } : {}),
+      ...(kc.activePresetId ? { kidsCinemaPresetId: kc.activePresetId } : {}),
+      ...(plan ? { kidsCinemaPlan: plan, kidsCinemaLockedPlates: kc.lockedPlates } : {}),
+    };
   };
 
   const loadAyah = async (s: number, a: number, aEnd?: number, prependTheme?: string) => {
@@ -818,19 +870,98 @@ function CreatePage() {
     }
   };
 
+  const uploadStudioMediaStream = (
+    file: File,
+    kind: "audio" | "image" | "video",
+  ): Promise<{ url: string; mimeType: string }> =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(
+        "POST",
+        `/api/studio/upload-media?kind=${encodeURIComponent(kind)}&filename=${encodeURIComponent(file.name)}`,
+        true,
+      );
+      xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && ev.total > 0) {
+          setUploadingMediaPct(Math.min(99, Math.max(1, Math.round((ev.loaded / ev.total) * 100))));
+        }
+      };
+      xhr.onload = () => {
+        setUploadingMediaPct(null);
+        try {
+          const parsed = JSON.parse(xhr.responseText || "{}");
+          if (xhr.status >= 200 && xhr.status < 300 && parsed?.ok && parsed?.url) {
+            resolve({ url: String(parsed.url), mimeType: String(parsed.mimeType || file.type) });
+          } else {
+            reject(new Error(parsed?.error || "Неуспешно качване на медийния файл."));
+          }
+        } catch {
+          reject(new Error("Грешка при обработка на сървърния отговор."));
+        }
+      };
+      xhr.onerror = () => {
+        setUploadingMediaPct(null);
+        reject(new Error("Мрежова грешка при стрийминг качване."));
+      };
+      xhr.send(file);
+    });
+
   const onAudioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
     if (f.size > 25 * 1024 * 1024) return toast.error("Файлът е твърде голям (макс 25MB)");
     try {
-      toast.message("Зареждане и конвертиране на аудиото...");
-      const rawBase64 = await blobToBase64(f);
-      const mime = f.type && f.type.startsWith("audio/") ? f.type : "audio/mp3";
-      const dataUrl = rawBase64.startsWith("data:") ? rawBase64 : `data:${mime};base64,${rawBase64}`;
-      setCustomAudioUrl(dataUrl);
+      toast.message("Качване на аудиото без RAM натоварване...");
+      setUploadingMediaPct(1);
+      try {
+        const uploaded = await uploadStudioMediaStream(f, "audio");
+        setCustomAudioUrl(uploaded.url);
+      } catch {
+        // Offline / client-only fallback
+        const rawBase64 = await blobToBase64(f);
+        const mime = f.type && f.type.startsWith("audio/") ? f.type : "audio/mp3";
+        const dataUrl = rawBase64.startsWith("data:") ? rawBase64 : `data:${mime};base64,${rawBase64}`;
+        setCustomAudioUrl(dataUrl);
+      }
       toast.success("Аудиото е заредено и готово за авто-синхронизация!");
-    } catch (err) {
+    } catch {
+      setUploadingMediaPct(null);
       toast.error("Не успях да заредя аудио файла");
+    }
+  };
+
+  const onCustomBgMediaUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    const isVideo = f.type.startsWith("video/") || /\.(mp4|mov|webm|m4v)$/i.test(f.name);
+    const maxMb = isVideo ? 50 : 15;
+    if (f.size > maxMb * 1024 * 1024) {
+      toast.error(`Файлът надвишава лимита от ${maxMb} MB.`);
+      return;
+    }
+    try {
+      setUploadingMediaPct(1);
+      toast.message("Качване на собствен Халал фон...");
+      const uploaded = await uploadStudioMediaStream(f, isVideo ? "video" : "image");
+      clearRendered();
+      setMultiSceneUrls([]);
+      setMultiSceneSegments([]);
+      setBgPrompt(`Собствен Халал фон: ${f.name}`);
+      if (isVideo) {
+        setBgVideoUrl(uploaded.url);
+        setBgUrl(null);
+        if (format !== "video") setFormat("video");
+        toast.success(`Видео фонът е качен успешно (${(f.size / (1024 * 1024)).toFixed(1)} MB)!`);
+      } else {
+        setBgUrl(uploaded.url);
+        setBgVideoUrl(null);
+        toast.success("Изображението за фон е качено успешно!");
+      }
+    } catch (err: any) {
+      setUploadingMediaPct(null);
+      toast.error(err?.message || "Неуспешно качване на фона");
     }
   };
 
@@ -1004,10 +1135,15 @@ function CreatePage() {
           toast.message("Стартирам фоново рендиране на сървъра...");
           await startServerRenderJob({
             data: {
-              data: opts,
+              data: { ...opts, ...buildVisualModePayload() },
               title: effectiveTopic || content.source_ref || "Ислямско видео",
             },
           });
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs }),
+            queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.generationHistory }),
+            queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.cooldownSummary }),
+          ]);
           toast.success(
             "Видео се рендира във фонов режим на сървъра! Можеш да затвориш Safari и да го свалиш по-късно от Изтегляния.",
           );
@@ -1181,10 +1317,15 @@ function CreatePage() {
 
       await startServerRenderJob({
         data: {
-          data: opts,
+          data: { ...opts, ...buildVisualModePayload() },
           title: effectiveTopic || content.source_ref || "Ислямско видео",
         },
       });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs }),
+        queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.generationHistory }),
+        queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.cooldownSummary }),
+      ]);
       toast.success(
         "🎯 1-Click Автоматизация завърши успешно! Видеото се рендира на сървъра. Прехвърляне към Изтегляния...",
       );
@@ -1620,6 +1761,11 @@ function CreatePage() {
                 <Label className="font-ui">Собствено аудио (по избор)</Label>
                 <div className="flex gap-2 items-center">
                   <Input ref={fileRef} type="file" accept="audio/*" onChange={onAudioUpload} />
+                  {uploadingMediaPct !== null && (
+                    <span className="text-xs font-mono text-emerald-400 shrink-0">
+                      {uploadingMediaPct}%
+                    </span>
+                  )}
                 </div>
                 {customAudioUrl && content.source_type === "hadith" && (
                   <audio controls src={customAudioUrl} className="w-full" />
@@ -1961,6 +2107,37 @@ function CreatePage() {
       )}
 
       {content && (
+        <div className="mt-6 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-ui text-emerald-200">
+              <span className="inline-block size-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+              <Sparkles className="size-4 text-amber-300 shrink-0" />
+              <span className="font-semibold">
+                На живо генерирани фонове за всеки кадър · 0 шаблони · 0 повторения
+              </span>
+            </div>
+            <Badge
+              variant="outline"
+              className="border-amber-400/40 bg-amber-500/10 text-amber-200 text-[11px] font-ui"
+            >
+              100% Уникален свят за всяко видео
+            </Badge>
+          </div>
+          <KidsCinemaStoryboardPanel
+            title={topic.trim() || content.source_ref || ""}
+            script={bulgarian}
+            durationSec={
+              narrationTimings && narrationTimings.length > 0
+                ? narrationTimings[narrationTimings.length - 1].end
+                : undefined
+            }
+            value={kidsCinema}
+            onChange={handleKidsCinemaChange}
+          />
+        </div>
+      )}
+
+      {content && (
         <Card className="glass-card mt-6 p-6 space-y-4 animate-fade-up">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
@@ -2023,6 +2200,29 @@ function CreatePage() {
                   <Film className="size-4 mr-1" />
                 )}
                 🎬 Контекстни B-Roll сцени (според текста)
+              </Button>
+              <input
+                ref={customBgFileRef}
+                type="file"
+                accept="video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp"
+                onChange={onCustomBgMediaUpload}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/10"
+                disabled={uploadingMediaPct !== null}
+                onClick={() => customBgFileRef.current?.click()}
+              >
+                {uploadingMediaPct !== null ? (
+                  <Loader2 className="size-4 animate-spin mr-1" />
+                ) : (
+                  <Upload className="size-4 mr-1" />
+                )}
+                {uploadingMediaPct !== null
+                  ? `Качване ${uploadingMediaPct}%...`
+                  : "Качи собствен Халал фон"}
               </Button>
             </div>
           </div>
@@ -2117,10 +2317,19 @@ function CreatePage() {
       {content && bulgarian && !translating && (
         <Card className="glass-card mt-6 p-6 space-y-4 animate-fade-up">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div>
-              <h2 className="text-2xl">Преглед и рендиране</h2>
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-2xl">Преглед и рендиране</h2>
+                <Badge
+                  variant="outline"
+                  className="border-emerald-500/40 bg-emerald-500/10 text-emerald-300 font-ui text-xs py-0.5 px-2.5 flex items-center gap-1.5"
+                >
+                  <span className="inline-block size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  На живо генерирани фонове за всеки кадър · 0 шаблони · 0 повторения
+                </Badge>
+              </div>
               <p className="font-ui text-sm text-muted-foreground">
-                TikTok / Reels формат 1080×1920 (30 FPS) — видео със синхронизиран караоке превод.
+                TikTok / Reels формат 1080×1920 (60 FPS сървърен майстор) — видео със синхронизиран караоке превод и живи уникални сцени.
               </p>
             </div>
             <div className="flex gap-2 flex-wrap items-center">
@@ -2658,10 +2867,22 @@ function CreatePage() {
             </div>
           )}
           {!bgVideoUrl && !bgUrl && !renderedUrl && (
-            <p className="font-ui text-sm text-muted-foreground flex items-center gap-2">
-              <Upload className="size-4" /> Избери стоково видео от Pexels по-горе, преди да
-              рендираш.
-            </p>
+            kidsCinema.enabled ? (
+              <p className="font-ui text-sm text-emerald-300/90 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 flex items-center gap-2">
+                <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
+                <span>
+                  Активен режим <strong>Sabr × SafiDeen Детско Кино 2.5D</strong>:{" "}
+                  {kidsCinema.plan
+                    ? `${kidsCinema.plan.shots.length} уникални кадъра и вашите реално-времеви визуални настройки ще се рендират директно на сървъра.`
+                    : "Уникалните 2.5D фонове без повторение ще се планират и рендират автоматично на сървъра."}
+                </span>
+              </p>
+            ) : (
+              <p className="font-ui text-sm text-muted-foreground flex items-center gap-2">
+                <Upload className="size-4" /> Избери стоково видео от Pexels по-горе, преди да
+                рендираш.
+              </p>
+            )
           )}
         </Card>
       )}

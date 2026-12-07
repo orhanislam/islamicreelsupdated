@@ -4,8 +4,17 @@ Allow: /videos
 Allow: /api/download/
 Allow: /api/thumbnail/
 Allow: /api/video-sitemap.xml
+Allow: /sitemap.xml
+Disallow: /studio
+Disallow: /assistant
+Disallow: /create
+Disallow: /downloads
+Disallow: /history
+Disallow: /meshy
+Disallow: /higgsfield
+Disallow: /shop
 Disallow: /api/
 Disallow: /internal/
 
-Sitemap: http://93.189.88.228/sitemap.xml
-Sitemap: http://93.189.88.228/api/video-sitemap.xml
+Sitemap: /sitemap.xml
+Sitemap: /api/video-sitemap.xml

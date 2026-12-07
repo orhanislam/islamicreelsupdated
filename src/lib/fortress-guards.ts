@@ -586,9 +586,117 @@ const DANGLING_BG_TRAILING_WORDS = new Set([
   "МИР",
 ]);
 
+const MIXED_SCRIPT_CYRILLIC_STEM_HEALS: Array<[RegExp, string]> = [
+  [/^УПО/iu, "УПОВАНИЕ"],
+  [/^ТЪРП/iu, "ТЪРПЕНИЕ"],
+  [/^МЪДР/iu, "МЪДРОСТ"],
+  [/^ИЗПИТ/iu, "ИЗПИТАНИЕ"],
+  [/^МИЛОС/iu, "МИЛОСТ"],
+  [/^ПРОШ/iu, "ПРОШКА"],
+  [/^БЛАГОДАР/iu, "БЛАГОДАРНОСТ"],
+  [/^СМИР/iu, "СМИРЕНИЕ"],
+  [/^ЗНАН/iu, "ЗНАНИЕ"],
+  [/^МОЛИТ/iu, "МОЛИТВА"],
+  [/^НАДЕЖ/iu, "НАДЕЖДА"],
+  [/^СВЕТЛ/iu, "СВЕТЛИНА"],
+  [/^СЪРЦ/iu, "СЪРЦЕ"],
+  [/^ПОКАЯН/iu, "ПОКАЯНИЕ"],
+  [/^ВЯР/iu, "ВЯРА"],
+  [/^ИСТИН/iu, "ИСТИНА"],
+  [/^ЗАЩИТ/iu, "ЗАЩИТА"],
+];
+
+const STRAY_LATIN_TO_BG_MAP: Record<string, string> = {
+  RESOURCE: "УПОВАНИЕ",
+  WISDOM: "МЪДРОСТ",
+  PATIENCE: "ТЪРПЕНИЕ",
+  MERCY: "МИЛОСТ",
+  FAITH: "ВЯРА",
+  LIGHT: "СВЕТЛИНА",
+  PEACE: "ПОКОЙ",
+  TRUTH: "ИСТИНА",
+  KNOWLEDGE: "ЗНАНИЕ",
+  PRAYER: "МОЛИТВА",
+  SHIELD: "ЩИТ",
+  BOOK: "КНИГА",
+  RAIN: "ДЪЖД",
+  HEART: "СЪРЦЕ",
+  TRIAL: "ИЗПИТАНИЕ",
+  HOPE: "НАДЕЖДА",
+};
+
+const VALID_ROMAN_NUMERAL_RE = /^(?:I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)$/;
+
+/**
+ * Heals BPE-corrupted mixed Cyrillic+Latin tokens (such as `"УПОRESOURCE"` -> `"УПОВАНИЕ"`)
+ * and strips leaked ASCII English debug/icon tokens from Bulgarian canvas labels while
+ * preserving `@handle` watermarks (`@ORHAN.ISLAM`) and Roman numerals.
+ */
+export function healMixedScriptCyrillicText(input: string): string {
+  if (!input) return "";
+  const trimmed = input.trim();
+  if (trimmed.startsWith("@")) return trimmed;
+
+  const rawTokens = trimmed.split(/\s+/);
+  const healedTokens: string[] = [];
+
+  for (const tok of rawTokens) {
+    if (!tok) continue;
+    if (tok.startsWith("@")) {
+      healedTokens.push(tok);
+      continue;
+    }
+
+    const hasCyr = /\p{Script=Cyrillic}/u.test(tok);
+    const hasLat = /[A-Za-z]/.test(tok);
+
+    if (hasCyr && hasLat) {
+      const leadPunct = tok.match(/^[^\p{L}\p{N}]+/u)?.[0] ?? "";
+      const trailPunct = tok.match(/[^\p{L}\p{N}]+$/u)?.[0] ?? "";
+      const cyrOnly = tok.replace(/[^\p{Script=Cyrillic}]/gu, "");
+      const isAllLower = cyrOnly.length > 0 && cyrOnly === cyrOnly.toLowerCase() && cyrOnly !== cyrOnly.toUpperCase();
+      let replacement = "";
+      for (const [stemRe, fullBg] of MIXED_SCRIPT_CYRILLIC_STEM_HEALS) {
+        if (stemRe.test(cyrOnly)) {
+          replacement = isAllLower ? fullBg.toLowerCase() : fullBg;
+          break;
+        }
+      }
+      if (!replacement && cyrOnly.length >= 4) {
+        replacement = cyrOnly;
+      }
+      if (replacement) {
+        healedTokens.push(`${leadPunct}${replacement}${trailPunct}`);
+      }
+      continue;
+    }
+
+    if (hasLat && !hasCyr) {
+      const bareAlpha = tok.replace(/[^A-Za-z]/g, "");
+      if (VALID_ROMAN_NUMERAL_RE.test(bareAlpha)) {
+        healedTokens.push(tok);
+        continue;
+      }
+      const mapped = STRAY_LATIN_TO_BG_MAP[bareAlpha.toUpperCase()];
+      if (mapped) {
+        const leadPunct = tok.match(/^[^\p{L}\p{N}]+/u)?.[0] ?? "";
+        const trailPunct = tok.match(/[^\p{L}\p{N}]+$/u)?.[0] ?? "";
+        healedTokens.push(`${leadPunct}${mapped}${trailPunct}`);
+      }
+      // Drop any unmapped stray English/Latin token (e.g. LOADING, UNDEFINED, OPEN, CLOUD)
+      continue;
+    }
+
+    healedTokens.push(tok);
+  }
+
+  return healedTokens.join(" ").replace(/\s+/g, " ").trim();
+}
+
 /**
  * Strips glyphs unsupported by Montserrat / SalafiDisplay Cyrillic fonts (e.g. Arabic `ﷺ` `\uFDFA`,
- * `ﷻ` `\uFDFB`, Arabic blocks, emojis, private-use/replacement boxes `▯`/`\uFFFD`), removes ugly mid-word
+ * `ﷻ` `\uFDFB`, Arabic blocks, emojis, private-use/replacement boxes `▯`/`\uFFFD`), heals mixed
+ * Cyrillic+Latin hallucinations (like `"УПОRESOURCE"` -> `"УПОВАНИЕ"`), removes ugly mid-word
  * ellipses (`…` / `...`), and optionally trims on whole-word boundaries WITHOUT ever leaving a dangling
  * Bulgarian preposition or cut-off honorific!
  */
@@ -608,6 +716,8 @@ export function sanitizeCanvasCyrillicLabel(raw: unknown, maxChars?: number): st
     .replace(/[„“"«»\[\]{}*_`]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+
+  s = healMixedScriptCyrillicText(s);
 
   if (!s) return "";
 
@@ -760,9 +870,15 @@ export async function inspectTikTokCookiesHealth(customPath?: string): Promise<T
   const os = await import("node:os");
   const path = await import("node:path");
 
+  const { getStudioDataDir } = await import("./studio-storage");
+  const { decryptStudioSecretAtRest } = await import("./api-security");
+  const studioDir = await getStudioDataDir();
+
   const candidates = [
     customPath,
     process.env.TIKTOK_COOKIES_PATH,
+    path.join(studioDir, "tiktok_cookies.enc"),
+    path.join(studioDir, "tiktok_cookies.txt"),
     "/root/.islamicreels_secrets/tiktok_cookies.txt",
     path.join(os.homedir(), ".islamicreels_secrets", "tiktok_cookies.txt"),
     path.join(os.homedir(), ".islamicreels_jobs", "tiktok_cookies.txt"),
@@ -771,8 +887,12 @@ export async function inspectTikTokCookiesHealth(customPath?: string): Promise<T
   let raw = "";
   for (const p of candidates) {
     try {
-      raw = await fs.readFile(p, "utf-8");
-      if (raw.trim().length > 40) break;
+      const fileTxt = await fs.readFile(p, "utf-8");
+      const decrypted = await decryptStudioSecretAtRest(fileTxt);
+      if (decrypted.trim().length > 40) {
+        raw = decrypted;
+        break;
+      }
     } catch {}
   }
 

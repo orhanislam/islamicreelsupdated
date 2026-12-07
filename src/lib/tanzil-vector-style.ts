@@ -367,6 +367,13 @@ export function pickTanzilWorldForScene(params: {
       break_sin_chains: "tanzil_boulder_cave",
       climb_ascending_steps: "tanzil_boulder_cave",
       symbolic_chains_shatter: "tanzil_boulder_cave",
+      close_door_fitnah: "tanzil_home_doorway",
+      secret_sadaqah_night: "tanzil_sunset_city",
+      tadabbur_starry_sky: "tanzil_night_masjid",
+      steady_heart_storm: "tanzil_desert_well",
+      symbolic_mushaf_light: "tanzil_night_masjid",
+      symbolic_rain_revival: "tanzil_palm_courtyard",
+      symbolic_fortress_shield: "tanzil_boulder_cave",
     };
     matched = actionToWorld[realAction] || null;
   }

@@ -34,6 +34,21 @@ import {
   type AnalyticsLeaderboardSummary,
 } from "@/lib/analytics-ledger.functions";
 import {
+  getWeeklyProgramProgress,
+  updateWeeklyProgramProgress,
+} from "@/lib/studio-db";
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip as RechartsTooltip,
+  CartesianGrid,
+} from "recharts";
+import {
   getAutopilotConfig,
   updateAutopilotConfig,
   type AutopilotConfig,
@@ -150,12 +165,43 @@ export function SalafiProGrowthProgram({
   const [syncingAutopilot, setSyncingAutopilot] = useState<boolean>(false);
 
   useEffect(() => {
+    let localInitial: Record<string, boolean> = {};
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY_COMPLETED_SLOTS);
       if (saved) {
-        setCompletedSlots(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === "object") {
+          localInitial = parsed;
+          setCompletedSlots(parsed);
+        }
       }
     } catch {}
+
+    // Cross-device server sync (PC <-> iPhone) for 7-Day Weekly Program slots
+    getWeeklyProgramProgress()
+      .then(async (srv) => {
+        const srvSlots = srv?.completedSlots || {};
+        const localKeys = Object.keys(localInitial).filter((k) => localInitial[k]);
+        const missingOnServer = localKeys.some((k) => !srvSlots[k]);
+        if (missingOnServer) {
+          const mergedRes = await updateWeeklyProgramProgress({
+            data: { completedSlots: { ...srvSlots, ...localInitial } },
+          });
+          setCompletedSlots(mergedRes.completedSlots);
+          try {
+            window.localStorage.setItem(
+              STORAGE_KEY_COMPLETED_SLOTS,
+              JSON.stringify(mergedRes.completedSlots),
+            );
+          } catch {}
+        } else {
+          setCompletedSlots(srvSlots);
+          try {
+            window.localStorage.setItem(STORAGE_KEY_COMPLETED_SLOTS, JSON.stringify(srvSlots));
+          } catch {}
+        }
+      })
+      .catch(() => {});
 
     getAutopilotConfig()
       .then((cfg) => setAutopilotCfg(cfg))
@@ -181,10 +227,15 @@ export function SalafiProGrowthProgram({
   const toggleSlotCompleted = (slotId: string, forceValue?: boolean) => {
     setCompletedSlots((prev) => {
       const nextVal = forceValue !== undefined ? forceValue : !prev[slotId];
-      const updated = { ...prev, [slotId]: nextVal };
+      const updated = { ...prev };
+      if (nextVal) updated[slotId] = true;
+      else delete updated[slotId];
       try {
         window.localStorage.setItem(STORAGE_KEY_COMPLETED_SLOTS, JSON.stringify(updated));
       } catch {}
+      updateWeeklyProgramProgress({
+        data: { slotId, completed: nextVal },
+      }).catch(() => {});
       return updated;
     });
   };
@@ -194,7 +245,8 @@ export function SalafiProGrowthProgram({
     try {
       window.localStorage.removeItem(STORAGE_KEY_COMPLETED_SLOTS);
     } catch {}
-    toast.success("Седмичният прогрес е нулиран за новата седмица!");
+    updateWeeklyProgramProgress({ data: { resetAll: true } }).catch(() => {});
+    toast.success("Седмичният прогрес е нулиран на всички устройства за новата седмица!");
   };
 
   const handleSyncAutopilotToProSchedule = async (postMode?: "SELF_ONLY" | "DIRECT_POST") => {
@@ -1695,6 +1747,106 @@ export function SalafiProGrowthProgram({
                   🧠 {ledgerSummary.aiSelfLearningInsightBg}
                 </div>
               )}
+
+              {ledgerEntries.length > 0 && (() => {
+                const chronological = [...ledgerEntries]
+                  .slice(0, 12)
+                  .reverse()
+                  .map((e, i) => ({
+                    name: `#${i + 1}`,
+                    title: e.videoTitle.slice(0, 32),
+                    views: Number(e.views) || 0,
+                    index: Number(e.explosionIndex) || 0,
+                    completion: Number(e.completionRatePct) || 0,
+                  }));
+
+                const variantBuckets: Record<"A" | "B" | "C", { sumIdx: number; sumComp: number; count: number }> = {
+                  A: { sumIdx: 0, sumComp: 0, count: 0 },
+                  B: { sumIdx: 0, sumComp: 0, count: 0 },
+                  C: { sumIdx: 0, sumComp: 0, count: 0 },
+                };
+                for (const item of ledgerEntries) {
+                  const v = item.abVariant === "B" || item.abVariant === "C" ? item.abVariant : "A";
+                  variantBuckets[v].sumIdx += Number(item.explosionIndex) || 0;
+                  variantBuckets[v].sumComp += Number(item.completionRatePct) || 0;
+                  variantBuckets[v].count += 1;
+                }
+                const abData = (["A", "B", "C"] as const).map((v) => ({
+                  variant: `Кука ${v}`,
+                  avgIndex: variantBuckets[v].count
+                    ? Math.round(variantBuckets[v].sumIdx / variantBuckets[v].count)
+                    : 0,
+                  avgCompletion: variantBuckets[v].count
+                    ? Math.round(variantBuckets[v].sumComp / variantBuckets[v].count)
+                    : 0,
+                }));
+
+                return (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
+                    <div className="rounded-xl border border-border/70 bg-background/60 p-3">
+                      <div className="text-[11px] font-bold text-amber-300 mb-2">
+                        📈 Тренд на Гледанията & Explosion Index (последни {chronological.length} видеа)
+                      </div>
+                      <div className="h-44 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={chronological} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                            <defs>
+                              <linearGradient id="nurViewsGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.45} />
+                                <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.07)" />
+                            <XAxis dataKey="name" tick={{ fontSize: 10, fill: "#94a3b8" }} />
+                            <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} />
+                            <RechartsTooltip
+                              contentStyle={{
+                                backgroundColor: "#090d16",
+                                border: "1px solid rgba(245,199,107,0.35)",
+                                borderRadius: "10px",
+                                fontSize: "11px",
+                              }}
+                            />
+                            <Area
+                              type="monotone"
+                              dataKey="views"
+                              name="Гледания"
+                              stroke="#10b981"
+                              strokeWidth={2}
+                              fill="url(#nurViewsGrad)"
+                            />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-border/70 bg-background/60 p-3">
+                      <div className="text-[11px] font-bold text-emerald-300 mb-2">
+                        🧪 Сравнение на A / B / C Куките (Среден Индекс & % Доглеждане)
+                      </div>
+                      <div className="h-44 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={abData} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.07)" />
+                            <XAxis dataKey="variant" tick={{ fontSize: 10, fill: "#94a3b8" }} />
+                            <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: "#94a3b8" }} />
+                            <RechartsTooltip
+                              contentStyle={{
+                                backgroundColor: "#090d16",
+                                border: "1px solid rgba(16,185,129,0.35)",
+                                borderRadius: "10px",
+                                fontSize: "11px",
+                              }}
+                            />
+                            <Bar dataKey="avgIndex" name="Explosion Индекс" fill="#f59e0b" radius={[6, 6, 0, 0]} />
+                            <Bar dataKey="avgCompletion" name="% Доглеждане" fill="#10b981" radius={[6, 6, 0, 0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {ledgerEntries.length > 0 && (
                 <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">

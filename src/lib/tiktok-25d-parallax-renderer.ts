@@ -1,0 +1,3352 @@
+import * as culori from "culori";
+import { gsap } from "gsap";
+import Matter from "matter-js";
+import { createNoise2D } from "simplex-noise";
+import { svgPathProperties } from "svg-path-properties";
+import type {
+  TikTokCinemaBeat,
+  TikTokCinemaPlan,
+  TikTokCinemaSceneId,
+  TikTokSilhouettePose,
+} from "./tiktok-islamic-cinema-director";
+import {
+  renderSabrSafiChoreography,
+  type ActorChoreographyId,
+} from "./sabr-stories-character-rig";
+import {
+  drawAmbientAtmosphere,
+  getCachedSkyBackdrop,
+  setAtmosphereCanvasFactory,
+} from "./noor-atmosphere-engine";
+import { cueEnvelope } from "./noor-cue-engine";
+import { isNoor90SetPiece, renderNoorSetPiece } from "./noor-set-pieces";
+import { planShotFraming } from "./noor-shot-grammar";
+import { pickTransitionKind, renderShotTransition } from "./noor-transitions";
+import {
+  drawBreakingGoldChainRing,
+  drawCrackingGoldSpeechBubble,
+  drawNumberedOrbsArc,
+  drawSabrGrandIlluminatedArchway,
+  drawSabrMeltingCandleAndSapling,
+  drawSabrMoonlitPrayerRoom,
+  drawSabrSafarCarAndWetRoad,
+  drawSabrWarmMasjidInterior,
+  drawSafiPainterlyMistFloor,
+  drawSafiVelvetAtmosphereAndSpotlight,
+  drawSpiralSinToGoldRibbon,
+  drawWarningStepsInBeam,
+} from "./safideen-luxury-shaders";
+
+/**
+ * LIVE TIKTOK ISLAMIC ANIMATION 7.0 — 6-LAYER 2.5D PARALLAX STUDIO RENDERER
+ *
+ * Native 1080x1920 Full HD @ 60fps procedural cinema renderer ($0.00 video cost).
+ * Combines:
+ *   - `culori` perceptual OKLCH sky & atmospheric haze gradients
+ *   - `simplex-noise` FBM clouds, mountain ridges, sea waves, battle smoke, flames & waving cloth
+ *   - `gsap` scrubbed timelines (`tl.progress(p)`) for smooth camera moves, 3D book page curls & reveals
+ *   - `matter-js` rigid-body physics for battle arrows shattering on a shield & snapping iron chains
+ *   - `svg-path-properties` for precision Bezier curves & ornate Islamic architectural details
+ *
+ * Every beat renders as ONE unified illustration world where background, light source, horizon,
+ * floor reflection, weather, and foreground action share the exact same perspective and palette.
+ */
+
+const W = 1080;
+const H = 1920;
+
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const NOISE_2D = createNoise2D(mulberry32(0x51a7f91d));
+
+function fbm2D(x: number, y: number, octaves = 4): number {
+  let value = 0;
+  let amp = 0.5;
+  let freq = 1;
+  for (let i = 0; i < octaves; i++) {
+    value += amp * NOISE_2D(x * freq, y * freq);
+    freq *= 2.03;
+    amp *= 0.5;
+  }
+  return value;
+}
+
+const rendererHexMemo = new Map<string, string>();
+
+function hexAlpha(hex: string, alpha: number): string {
+  const a = clamp01(alpha);
+  const key = `${hex}|${a.toFixed(3)}`;
+  const cached = rendererHexMemo.get(key);
+  if (cached) return cached;
+  let out = `rgba(245, 199, 107, ${a.toFixed(3)})`;
+  try {
+    const c = culori.rgb(hex);
+    if (c) {
+      const r = Math.round(clamp01(c.r) * 255);
+      const g = Math.round(clamp01(c.g) * 255);
+      const b = Math.round(clamp01(c.b) * 255);
+      out = `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+    }
+  } catch {
+    // fallback
+  }
+  if (rendererHexMemo.size >= 512) rendererHexMemo.clear();
+  rendererHexMemo.set(key, out);
+  return out;
+}
+
+const rendererOklchMemo = new Map<string, string>();
+
+function oklchMix(hexA: string, hexB: string, t: number): string {
+  const tc = clamp01(t);
+  const key = `${hexA}|${hexB}|${tc.toFixed(3)}`;
+  const cached = rendererOklchMemo.get(key);
+  if (cached) return cached;
+  let out = hexA;
+  try {
+    const fn = culori.interpolate([hexA, hexB], "oklch");
+    out = culori.formatHex(fn(tc)) || hexA;
+  } catch {
+    // fallback
+  }
+  if (rendererOklchMemo.size >= 512) rendererOklchMemo.clear();
+  rendererOklchMemo.set(key, out);
+  return out;
+}
+
+// ============================================================================
+// DETERMINISTIC MATTER-JS PHYSICS CACHES (Battle Arrows + Shattering Chains)
+// ============================================================================
+
+interface BattleArrowSample {
+  arrows: Array<{
+    x: number;
+    y: number;
+    angle: number;
+    broken: boolean;
+    alpha: number;
+  }>;
+  sparks: Array<{ x: number; y: number; r: number; alpha: number }>;
+  impactPulse: number;
+}
+
+const BATTLE_PHYSICS_FRAMES = 300;
+let cachedBattleSamples: BattleArrowSample[] | null = null;
+
+export function getBattlePhysicsSample(progress01: number): BattleArrowSample {
+  if (!cachedBattleSamples) {
+    const engine = Matter.Engine.create({ gravity: { x: 0, y: 0.42 } });
+    // Angled invisible shield collider at center-right (x=635, y=955)
+    const shieldBody = Matter.Bodies.rectangle(635, 955, 42, 240, {
+      isStatic: true,
+      angle: -0.22,
+      restitution: 0.82,
+      friction: 0.05,
+    });
+    const groundBody = Matter.Bodies.rectangle(540, 1225, 1400, 40, {
+      isStatic: true,
+      restitution: 0.35,
+    });
+    Matter.Composite.add(engine.world, [shieldBody, groundBody]);
+
+    const arrowStates = Array.from({ length: 24 }, (_, idx) => {
+      const launchFrame = idx * 10 + (idx % 3) * 2;
+      const startX = -40 - (idx % 4) * 45;
+      const startY = 500 + (idx % 5) * 48;
+      const body = Matter.Bodies.rectangle(startX, startY, 74, 6, {
+        restitution: 0.78,
+        frictionAir: 0.003,
+        density: 0.002,
+      });
+      return {
+        body,
+        launched: false,
+        broken: false,
+        brokenFrame: -1,
+        launchFrame,
+        vx: 17.5 + (idx % 3) * 1.5,
+        vy: 3.2 + (idx % 4) * 0.55,
+      };
+    });
+
+    const sparks: Array<{
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      life: number;
+      maxLife: number;
+      r: number;
+    }> = [];
+    const rng = mulberry32(0x77b411e);
+
+    cachedBattleSamples = [];
+    let impactPulse = 0;
+
+    for (let f = 0; f < BATTLE_PHYSICS_FRAMES; f++) {
+      for (const st of arrowStates) {
+        if (!st.launched && f >= st.launchFrame) {
+          st.launched = true;
+          Matter.Composite.add(engine.world, st.body);
+          Matter.Body.setVelocity(st.body, { x: st.vx, y: st.vy });
+          Matter.Body.setAngle(st.body, Math.atan2(st.vy, st.vx));
+        }
+        if (st.launched && !st.broken) {
+          const dx = st.body.position.x - 625;
+          const dy = st.body.position.y - 955;
+          if (Math.abs(dx) < 42 && Math.abs(dy) < 125 && st.body.velocity.x > 4) {
+            st.broken = true;
+            st.brokenFrame = f;
+            impactPulse = 1.0;
+            Matter.Body.setVelocity(st.body, {
+              x: -4.5 - rng() * 5.5,
+              y: -5.5 + (rng() - 0.35) * 9,
+            });
+            Matter.Body.setAngularVelocity(st.body, (rng() - 0.5) * 0.45);
+            for (let s = 0; s < 9; s++) {
+              const ang = Math.PI * (0.65 + rng() * 0.95);
+              const spd = 4 + rng() * 11;
+              sparks.push({
+                x: 615,
+                y: st.body.position.y,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd - 3.5,
+                life: 0,
+                maxLife: 24 + Math.floor(rng() * 22),
+                r: 2.2 + rng() * 3.4,
+              });
+            }
+          } else {
+            Matter.Body.setAngle(
+              st.body,
+              Math.atan2(st.body.velocity.y, st.body.velocity.x),
+            );
+          }
+        }
+      }
+
+      Matter.Engine.update(engine, 1000 / 60);
+      impactPulse *= 0.88;
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vy += 0.24;
+        sp.vx *= 0.97;
+        sp.life++;
+        if (sp.life >= sp.maxLife) sparks.splice(i, 1);
+      }
+
+      cachedBattleSamples.push({
+        arrows: arrowStates
+          .filter((a) => a.launched)
+          .map((a) => ({
+            x: a.body.position.x,
+            y: a.body.position.y,
+            angle: a.body.angle,
+            broken: a.broken,
+            alpha: a.broken
+              ? clamp01(1 - (f - a.brokenFrame) / 48)
+              : 1,
+          })),
+        sparks: sparks.map((s) => ({
+          x: s.x,
+          y: s.y,
+          r: s.r,
+          alpha: clamp01(1 - s.life / s.maxLife),
+        })),
+        impactPulse,
+      });
+    }
+  }
+
+  const f = clamp01(progress01) * (BATTLE_PHYSICS_FRAMES - 1);
+  const i0 = Math.floor(f);
+  const i1 = Math.min(BATTLE_PHYSICS_FRAMES - 1, i0 + 1);
+  const a = f - i0;
+  if (a <= 1e-4 || i0 === i1) return cachedBattleSamples[i0];
+
+  const s0 = cachedBattleSamples[i0];
+  const s1 = cachedBattleSamples[i1];
+  const arrowCount = Math.max(s0.arrows.length, s1.arrows.length);
+  const arrows: BattleArrowSample["arrows"] = [];
+  for (let k = 0; k < arrowCount; k++) {
+    const a0 = s0.arrows[k];
+    const a1 = s1.arrows[k];
+    if (a0 && a1) {
+      arrows.push({
+        x: a0.x + (a1.x - a0.x) * a,
+        y: a0.y + (a1.y - a0.y) * a,
+        angle: a0.angle + (a1.angle - a0.angle) * a,
+        broken: a0.broken,
+        alpha: a0.alpha + (a1.alpha - a0.alpha) * a,
+      });
+    } else if (a1) {
+      arrows.push(a1);
+    } else if (a0) {
+      arrows.push(a0);
+    }
+  }
+
+  const sparks =
+    s0.sparks.length === s1.sparks.length
+      ? s0.sparks.map((sp0, k) => {
+          const sp1 = s1.sparks[k];
+          return {
+            x: sp0.x + (sp1.x - sp0.x) * a,
+            y: sp0.y + (sp1.y - sp0.y) * a,
+            r: sp0.r + (sp1.r - sp0.r) * a,
+            alpha: sp0.alpha + (sp1.alpha - sp0.alpha) * a,
+          };
+        })
+      : s0.sparks;
+
+  return {
+    arrows,
+    sparks,
+    impactPulse: s0.impactPulse + (s1.impactPulse - s0.impactPulse) * a,
+  };
+}
+
+interface ChainLinkSample {
+  links: Array<{ x: number; y: number; angle: number }>;
+  burst: number;
+}
+
+let cachedChainSamples: ChainLinkSample[] | null = null;
+
+function getChainBreakSample(progress01: number): ChainLinkSample {
+  if (!cachedChainSamples) {
+    const engine = Matter.Engine.create({ gravity: { x: 0, y: 0.55 } });
+    const floor = Matter.Bodies.rectangle(540, 1185, 1200, 36, {
+      isStatic: true,
+      restitution: 0.52,
+    });
+    Matter.Composite.add(engine.world, floor);
+
+    const links = Array.from({ length: 11 }, (_, i) => {
+      const x = 220 + i * 64;
+      const y = 900 + Math.sin((i / 10) * Math.PI) * 18;
+      return Matter.Bodies.rectangle(x, y, 54, 26, {
+        isStatic: true,
+        restitution: 0.55,
+        friction: 0.2,
+      });
+    });
+    Matter.Composite.add(engine.world, links);
+
+    const rng = mulberry32(0x99123a);
+    cachedChainSamples = [];
+    const totalF = 300;
+    const snapFrame = 46;
+
+    for (let f = 0; f < totalF; f++) {
+      if (f === snapFrame) {
+        links.forEach((b, idx) => {
+          Matter.Body.setStatic(b, false);
+          const dir = idx < 5 ? -1 : idx > 5 ? 1 : 0;
+          Matter.Body.setVelocity(b, {
+            x: dir * (5 + rng() * 8) + (rng() - 0.5) * 4,
+            y: -7 - rng() * 8,
+          });
+          Matter.Body.setAngularVelocity(b, (rng() - 0.5) * 0.35);
+        });
+      }
+      Matter.Engine.update(engine, 1000 / 60);
+      const burst =
+        f < snapFrame ? 0 : clamp01(1 - (f - snapFrame) / 38);
+      cachedChainSamples.push({
+        links: links.map((b, idx) => ({
+          x:
+            f < snapFrame
+              ? b.position.x + Math.sin(f * 0.8 + idx) * (f / snapFrame) * 3.5
+              : b.position.x,
+          y: b.position.y,
+          angle: b.angle,
+        })),
+        burst,
+      });
+    }
+  }
+
+  const f = clamp01(progress01) * (cachedChainSamples.length - 1);
+  const i0 = Math.floor(f);
+  const i1 = Math.min(cachedChainSamples.length - 1, i0 + 1);
+  const a = f - i0;
+  if (a <= 1e-4 || i0 === i1) return cachedChainSamples[i0];
+  const s0 = cachedChainSamples[i0];
+  const s1 = cachedChainSamples[i1];
+  return {
+    links: s0.links.map((l0, k) => {
+      const l1 = s1.links[k];
+      return {
+        x: l0.x + (l1.x - l0.x) * a,
+        y: l0.y + (l1.y - l0.y) * a,
+        angle: l0.angle + (l1.angle - l0.angle) * a,
+      };
+    }),
+    burst: s0.burst + (s1.burst - s0.burst) * a,
+  };
+}
+
+// ============================================================================
+// GSAP CAMERA & ACTION SCRUBBER
+// ============================================================================
+
+interface ScrubbedRigState {
+  camZoom: number;
+  camPanX: number;
+  camPanY: number;
+  reveal01: number;
+  pageTurn01: number;
+  rayStrength: number;
+}
+
+function evaluateGsapRig(beat: TikTokCinemaBeat, p: number): ScrubbedRigState {
+  const state: ScrubbedRigState = {
+    camZoom: 1.0,
+    camPanX: 0,
+    camPanY: 0,
+    reveal01: 0,
+    pageTurn01: 0,
+    rayStrength: 0.55,
+  };
+
+  const tl = gsap.timeline({ paused: true });
+  switch (beat.camera) {
+    case "cinematic_push_in":
+      tl.fromTo(
+        state,
+        { camZoom: 1.0, camPanX: -14, camPanY: 10 },
+        { camZoom: 1.085, camPanX: 14, camPanY: -12, duration: 1, ease: "sine.inOut" },
+        0,
+      );
+      break;
+    case "parallax_pan_right":
+      tl.fromTo(
+        state,
+        { camZoom: 1.04, camPanX: -42, camPanY: 0 },
+        { camZoom: 1.06, camPanX: 42, camPanY: -8, duration: 1, ease: "power1.inOut" },
+        0,
+      );
+      break;
+    case "parallax_pan_left":
+      tl.fromTo(
+        state,
+        { camZoom: 1.04, camPanX: 42, camPanY: 0 },
+        { camZoom: 1.06, camPanX: -42, camPanY: -8, duration: 1, ease: "power1.inOut" },
+        0,
+      );
+      break;
+    case "crane_ascend_hope":
+      tl.fromTo(
+        state,
+        { camZoom: 1.02, camPanX: 0, camPanY: 36 },
+        { camZoom: 1.075, camPanX: 0, camPanY: -28, duration: 1, ease: "power2.out" },
+        0,
+      );
+      break;
+    case "dramatic_pull_back":
+      tl.fromTo(
+        state,
+        { camZoom: 1.1, camPanX: 10, camPanY: -14 },
+        { camZoom: 1.0, camPanX: -10, camPanY: 8, duration: 1, ease: "power2.out" },
+        0,
+      );
+      break;
+    case "epic_impact_track":
+      tl.fromTo(
+        state,
+        { camZoom: 1.01, camPanX: -28, camPanY: 6 },
+        { camZoom: 1.09, camPanX: 22, camPanY: -10, duration: 1, ease: "power2.inOut" },
+        0,
+      );
+      break;
+  }
+
+  tl.fromTo(
+    state,
+    { reveal01: 0, rayStrength: 0.35 },
+    { reveal01: 1, rayStrength: 1.0, duration: 0.85, ease: "power2.out" },
+    0,
+  );
+  tl.fromTo(
+    state,
+    { pageTurn01: 0 },
+    { pageTurn01: 1, duration: 1, ease: "none" },
+    0,
+  );
+
+  tl.progress(clamp01(p));
+  return state;
+}
+
+// ============================================================================
+// SHARED ATMOSPHERIC & ARCHITECTURAL DRAWING PRIMITIVES
+// ============================================================================
+
+function drawOklchSkyAndCelestial(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  tSec: number,
+  rig: ScrubbedRigState,
+  voiceEnergy: number,
+) {
+  const pal = beat.palette;
+  const hy = beat.horizonY;
+  const staticH = Math.max(400, Math.round(hy + 80));
+
+  const buildSkyGrad = (targetCtx: any) => {
+    const sg = targetCtx.createLinearGradient(0, 0, 0, staticH);
+    sg.addColorStop(0, pal.skyZenith);
+    sg.addColorStop(0.32, oklchMix(pal.skyZenith, pal.skyMid, 0.55));
+    sg.addColorStop(0.66, pal.skyMid);
+    sg.addColorStop(0.88, oklchMix(pal.skyMid, pal.skyHorizon, 0.62));
+    sg.addColorStop(1, pal.skyHorizon);
+    return sg;
+  };
+
+  const paintStatic = (targetCtx: any, padX: number) => {
+    targetCtx.save();
+    targetCtx.translate(padX, 0);
+
+    // 1. 5-stop perceptual OKLCH sky base
+    targetCtx.fillStyle = buildSkyGrad(targetCtx);
+    targetCtx.fillRect(-padX, 0, W + padX * 2, staticH);
+
+    // Deterministic per-scene PRNG for static sky painting
+    let seedAcc = 0x51a9c3;
+    for (let k = 0; k < beat.sceneId.length; k++) {
+      seedAcc = (Math.imul(seedAcc, 31) + beat.sceneId.charCodeAt(k)) | 0;
+    }
+    const rng = mulberry32(seedAcc >>> 0);
+
+    // 2. Painterly sky bands (22 elongated subtle gouache washes, lighter near horizon)
+    for (let b = 0; b < 22; b++) {
+      const bx = -padX * 0.5 + rng() * (W + padX);
+      const y01 = rng();
+      const by = 45 + y01 * Math.max(200, hy - 80);
+      const bRad = 180 + rng() * 190;
+      const bandCol =
+        y01 > 0.55
+          ? oklchMix(pal.skyHorizon, pal.specularHighlight, 0.22)
+          : oklchMix(pal.skyZenith, pal.skyMid, 0.5);
+      const bAlpha = 0.04 + rng() * 0.05;
+
+      targetCtx.save();
+      targetCtx.translate(bx, by);
+      targetCtx.scale(1, 0.22);
+      const bg = targetCtx.createRadialGradient(0, 0, 10, 0, 0, bRad);
+      bg.addColorStop(0, hexAlpha(bandCol, bAlpha));
+      bg.addColorStop(1, "rgba(0,0,0,0)");
+      targetCtx.fillStyle = bg;
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, bRad, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.restore();
+    }
+
+    // 3. Soft horizon luminous atmosphere band (`hy - 240 .. hy + 40`)
+    const hzGlow = targetCtx.createLinearGradient(0, hy - 240, 0, hy + 40);
+    hzGlow.addColorStop(0, "rgba(0,0,0,0)");
+    hzGlow.addColorStop(0.55, hexAlpha(pal.celestialGlow, 0.16));
+    hzGlow.addColorStop(1, "rgba(0,0,0,0)");
+    targetCtx.fillStyle = hzGlow;
+    targetCtx.fillRect(-padX, hy - 240, W + padX * 2, 280);
+
+    // 4. Static cirrus wisps biased toward light source side
+    const lightAnchorX = beat.lightSource.x01 * W;
+    for (let w = 0; w < 10; w++) {
+      const wx = lightAnchorX + (rng() - 0.5) * 680;
+      const wy = 90 + rng() * Math.max(180, hy - 340);
+      const wLen = 140 + rng() * 210;
+      const wA = 0.08 + rng() * 0.08;
+      targetCtx.strokeStyle = hexAlpha(pal.specularHighlight, wA);
+      targetCtx.lineWidth = 2.5 + rng() * 4.5;
+      targetCtx.lineCap = "round";
+      targetCtx.beginPath();
+      targetCtx.moveTo(wx - wLen * 0.5, wy);
+      targetCtx.quadraticCurveTo(wx, wy - 14 + rng() * 24, wx + wLen * 0.5, wy + (rng() - 0.5) * 16);
+      targetCtx.stroke();
+    }
+
+    // 5. Very-far 4th atmospheric ridge layer (`baseY = hy - 300`, amp 90, freq 0.0016)
+    const far4BaseY = hy - 300;
+    const far4Col = oklchMix(pal.farHorizon, pal.skyHorizon, 0.6);
+    targetCtx.beginPath();
+    targetCtx.moveTo(-padX, hy + 60);
+    for (let x = -padX; x <= W + padX; x += 24) {
+      const n = 0.5 + 0.5 * fbm2D(x * 0.0016 + 11.4, 3.7, 3);
+      targetCtx.lineTo(x, far4BaseY - n * 90);
+    }
+    targetCtx.lineTo(W + padX, hy + 60);
+    targetCtx.closePath();
+    targetCtx.fillStyle = far4Col;
+    targetCtx.fill();
+
+    // Foot mist melting 4th ridge seamlessly into horizon sky
+    const footMist = targetCtx.createLinearGradient(0, far4BaseY - 40, 0, hy + 40);
+    footMist.addColorStop(0, "rgba(0,0,0,0)");
+    footMist.addColorStop(1, hexAlpha(pal.skyHorizon, 0.48));
+    targetCtx.fillStyle = footMist;
+    targetCtx.fillRect(-padX, far4BaseY - 40, W + padX * 2, hy - far4BaseY + 80);
+
+    targetCtx.restore();
+  };
+
+  const cached = getCachedSkyBackdrop(beat, paintStatic);
+  if (cached) {
+    ctx.drawImage(cached, -96 - rig.camPanX * 0.1, 0);
+    if (staticH < H) {
+      ctx.fillStyle = pal.skyHorizon;
+      ctx.fillRect(0, staticH - 2, W, H - staticH + 2);
+    }
+  } else {
+    paintStatic(ctx, 0);
+  }
+
+  // Subtle starfield on night / twilight / cosmos worlds
+  const isStarry =
+    beat.weather === "starry_shimmer" ||
+    beat.sceneId === "scene_night_masjid_tahajjud" ||
+    beat.sceneId === "scene_starry_courtyard_dua" ||
+    beat.sceneId === "scene_celestial_cosmos_ayat" ||
+    beat.sceneId === "scene_serene_lake_reflection";
+
+  if (isStarry) {
+    ctx.save();
+    for (let i = 0; i < 68; i++) {
+      const sx = ((i * 173 + 41) % 1040) + 20 - rig.camPanX * 0.06;
+      const sy = ((i * 127 + 29) % Math.max(300, beat.horizonY - 260)) + 40;
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * (1.8 + (i % 4) * 0.7) + i));
+      const sr = i % 9 === 0 ? 2.3 : 1.25;
+      ctx.fillStyle = hexAlpha(pal.celestialCore, tw * 0.82);
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Unified Celestial Light Source (tight bounded halo fillRect for fast Skia pass!)
+  const lx = beat.lightSource.x01 * W - rig.camPanX * 0.08;
+  const ly = beat.lightSource.y01 * H - rig.camPanY * 0.08;
+  const glowR = (285 + voiceEnergy * 55) * beat.lightSource.intensity;
+
+  const gx0 = Math.max(0, Math.floor(lx - glowR));
+  const gy0 = Math.max(0, Math.floor(ly - glowR));
+  const gx1 = Math.min(W, Math.ceil(lx + glowR));
+  const gy1 = Math.min(H, Math.ceil(ly + glowR));
+  if (gx1 > gx0 && gy1 > gy0) {
+    const halo = ctx.createRadialGradient(lx, ly, 12, lx, ly, glowR);
+    halo.addColorStop(0, hexAlpha(pal.celestialCore, 0.92));
+    halo.addColorStop(0.18, hexAlpha(pal.celestialGlow, 0.52));
+    halo.addColorStop(0.55, hexAlpha(pal.skyHorizon, 0.22));
+    halo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
+  }
+
+  // Crisp crescent moon on night scenes, or soft solar disc on dawn/sunset/oasis scenes
+  if (
+    beat.sceneId === "scene_night_masjid_tahajjud" ||
+    beat.sceneId === "scene_starry_courtyard_dua" ||
+    beat.sceneId === "scene_serene_lake_reflection"
+  ) {
+    ctx.save();
+    ctx.fillStyle = pal.celestialCore;
+    ctx.shadowColor = pal.celestialGlow;
+    ctx.shadowBlur = 28;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.beginPath();
+    ctx.arc(lx + 18, ly - 10, 39, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // Redraw sky behind carved crescent cutout cleanly
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = buildSkyGrad(ctx);
+    ctx.fillRect(lx - 70, ly - 70, 150, 150);
+    ctx.restore();
+  } else if (
+    beat.sceneId === "scene_mountain_fajr_sunrise" ||
+    beat.sceneId === "scene_desert_dunes_footsteps" ||
+    beat.sceneId === "scene_celestial_cosmos_ayat"
+  ) {
+    ctx.save();
+    const sunDisc = ctx.createRadialGradient(lx, ly, 4, lx, ly, 66);
+    sunDisc.addColorStop(0, pal.celestialCore);
+    sunDisc.addColorStop(0.7, hexAlpha(pal.celestialGlow, 0.85));
+    sunDisc.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = sunDisc;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 66, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawSimplexClouds(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  tSec: number,
+  rig: ScrubbedRigState,
+  density = 0.65,
+  partingGapAtLight = false,
+) {
+  const pal = beat.palette;
+  const lx = beat.lightSource.x01 * W;
+  const ly = beat.lightSource.y01 * H;
+  ctx.save();
+  for (let layer = 0; layer < 3; layer++) {
+    const baseY = 185 + layer * 135;
+    const speed = (12 + layer * 9) * tSec;
+    const parX = rig.camPanX * (0.1 + layer * 0.07);
+    const cloudFill =
+      layer === 0
+        ? oklchMix(pal.skyMid, pal.specularHighlight, 0.16)
+        : layer === 1
+          ? oklchMix(pal.skyMid, pal.farHorizon, 0.55)
+          : oklchMix(pal.farHorizon, pal.nearArchitecture, 0.5);
+
+    for (let i = -1; i < 9; i++) {
+      const cx = ((i * 175 + speed + layer * 65) % 1560) - 220 - parX;
+      const n = fbm2D(i * 0.7 + layer * 3.1, tSec * 0.05, 3);
+      const cy = baseY + n * 44;
+      let gapScale = 1;
+      if (partingGapAtLight) {
+        const dist = Math.hypot(cx - lx, (cy - ly) * 1.35);
+        gapScale = clamp01((dist - 95 * rig.reveal01) / 210);
+      }
+      if (gapScale < 0.08) continue;
+
+      const rad = (145 + (i % 3) * 48) * density * (0.65 + 0.35 * gapScale);
+      // Soft feathered volumetric cloud puffs (zero hard oval seams!)
+      const puff = ctx.createRadialGradient(cx, cy - rad * 0.18, rad * 0.08, cx, cy, rad);
+      puff.addColorStop(0, hexAlpha(oklchMix(cloudFill, pal.specularHighlight, 0.22), 0.62 * gapScale));
+      puff.addColorStop(0.52, hexAlpha(cloudFill, 0.45 * gapScale));
+      puff.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = puff;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1.55, 0.58);
+      ctx.beginPath();
+      ctx.arc(0, 0, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+function drawParallaxRidges(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  rig: ScrubbedRigState,
+  opts: {
+    mode: "mountains" | "dunes" | "canyon" | "mosque_skyline";
+    seedOffset?: number;
+  },
+  tSec = 0,
+) {
+  const pal = beat.palette;
+  const seed = opts.seedOffset || 0;
+  const layers = [
+    { par: 0.16, yOff: -230, amp: 125, freq: 0.0022, col: pal.farHorizon, haze: 0.38 },
+    { par: 0.34, yOff: -125, amp: 95, freq: 0.0031, col: pal.midPlane, haze: 0.2 },
+    { par: 0.56, yOff: -38, amp: 64, freq: 0.0042, col: pal.nearArchitecture, haze: 0.06 },
+  ];
+
+  const lx = beat.lightSource.x01 * W;
+  const sampleRidgeHeight = (x: number, pan: number, L: (typeof layers)[0], idx: number) => {
+    const sampleX = (x + pan) * L.freq + idx * 7.3 + seed;
+    if (opts.mode === "dunes") {
+      const s = Math.sin(sampleX * 1.6) * 0.6 + NOISE_2D(sampleX, idx * 2.1) * 0.4;
+      return Math.abs(s) * L.amp * 0.85;
+    }
+    if (opts.mode === "canyon") {
+      const sideFactor = Math.pow(Math.abs((x - W * 0.5) / (W * 0.55)), 1.5);
+      return sideFactor * L.amp * 1.9 + fbm2D(sampleX * 1.5, idx * 4.2, 3) * 52;
+    }
+    return (0.5 + 0.5 * fbm2D(sampleX, idx * 5.1 + 1.7, 4)) * L.amp * 1.45;
+  };
+
+  layers.forEach((L, idx) => {
+    const pan = rig.camPanX * L.par;
+    const baseY = beat.horizonY + L.yOff - rig.camPanY * L.par * 0.4;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(-40, beat.horizonY + 40);
+
+    let minY = baseY;
+    for (let x = -40; x <= W + 40; x += 28) {
+      const py = baseY - sampleRidgeHeight(x, pan, L, idx);
+      if (py < minY) minY = py;
+      ctx.lineTo(x, py);
+    }
+
+    ctx.lineTo(W + 40, beat.horizonY + 40);
+    ctx.closePath();
+
+    const fillGrad = ctx.createLinearGradient(0, baseY - L.amp * 1.5, 0, beat.horizonY + 30);
+    fillGrad.addColorStop(0, oklchMix(L.col, pal.specularHighlight, idx === 0 ? 0.14 : 0.08));
+    fillGrad.addColorStop(1, L.col);
+    ctx.fillStyle = fillGrad;
+    ctx.fill();
+
+    // Directional light/shadow face shading for midground & foreground ridges (`idx 1 & 2`)
+    if (idx === 1 || idx === 2) {
+      ctx.save();
+      ctx.clip();
+      const lx01 = clamp01(lx / W);
+      const faceGrad = ctx.createLinearGradient(0, 0, W, 0);
+      if (lx01 <= 0.12) {
+        faceGrad.addColorStop(0, hexAlpha(pal.specularHighlight, 0.1));
+        faceGrad.addColorStop(0.45, "rgba(0,0,0,0)");
+        faceGrad.addColorStop(1, hexAlpha(pal.vignetteDark, 0.18));
+      } else if (lx01 >= 0.88) {
+        faceGrad.addColorStop(0, hexAlpha(pal.vignetteDark, 0.18));
+        faceGrad.addColorStop(0.55, "rgba(0,0,0,0)");
+        faceGrad.addColorStop(1, hexAlpha(pal.specularHighlight, 0.1));
+      } else {
+        faceGrad.addColorStop(0, hexAlpha(pal.vignetteDark, 0.16));
+        faceGrad.addColorStop(lx01, hexAlpha(pal.specularHighlight, 0.1));
+        faceGrad.addColorStop(1, hexAlpha(pal.vignetteDark, 0.16));
+      }
+      ctx.fillStyle = faceGrad;
+      ctx.fillRect(-40, minY - 12, W + 80, beat.horizonY + 55 - (minY - 12));
+      ctx.restore();
+    }
+
+    // Crisp rim highlight along ridge crest weighted toward lightX
+    const crestGrad = ctx.createLinearGradient(Math.max(0, lx - 360), 0, Math.min(W, lx + 360), 0);
+    crestGrad.addColorStop(0, hexAlpha(pal.specularHighlight, Math.max(0.05, 0.14 - idx * 0.03)));
+    crestGrad.addColorStop(0.5, hexAlpha(pal.specularHighlight, Math.max(0.12, 0.34 - idx * 0.06)));
+    crestGrad.addColorStop(1, hexAlpha(pal.specularHighlight, Math.max(0.05, 0.14 - idx * 0.03)));
+    ctx.strokeStyle = crestGrad;
+    ctx.lineWidth = idx === 2 ? 2.8 : 2.1;
+    ctx.stroke();
+
+    // Near-layer crest silhouettes (`idx === 2`): trees, rock spires, palms, or dune highlight
+    if (idx === 2) {
+      const silCol = oklchMix(L.col, pal.vignetteDark, 0.12);
+      const prng = mulberry32(Math.round((seed + 13.7) * 997));
+      ctx.fillStyle = silCol;
+      ctx.strokeStyle = silCol;
+
+      if (opts.mode === "dunes") {
+        ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.24);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (opts.mode === "canyon") {
+        for (let k = 0; k < 8; k++) {
+          const sx = 65 + k * 135 + (prng() - 0.5) * 48 - pan * 0.08;
+          const sy = baseY - sampleRidgeHeight(sx, pan, L, idx) + 4;
+          const rw = 26 + prng() * 28;
+          const rh = 24 + prng() * 34;
+          ctx.beginPath();
+          ctx.moveTo(sx - rw * 0.5, sy + 6);
+          ctx.lineTo(sx - rw * 0.22, sy - rh);
+          ctx.lineTo(sx + rw * 0.18, sy - rh * 0.72);
+          ctx.lineTo(sx + rw * 0.5, sy + 6);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (opts.mode === "mosque_skyline") {
+        const palmXs = [145, 310, 770, 935];
+        for (let pIdx = 0; pIdx < palmXs.length; pIdx++) {
+          const px = palmXs[pIdx] + (prng() - 0.5) * 32 - pan * 0.08;
+          const py = baseY - sampleRidgeHeight(px, pan, L, idx) + 6;
+          const sway = Math.sin(tSec * 1.1 + pIdx * 1.7) * 0.05;
+          const th = 56 + prng() * 18;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(sway);
+          ctx.fillRect(-3.5, -th, 7, th);
+          for (let f = 0; f < 5; f++) {
+            const ang = -Math.PI * 0.85 + (f / 4) * Math.PI * 0.7;
+            ctx.beginPath();
+            ctx.moveTo(0, -th);
+            ctx.quadraticCurveTo(
+              Math.cos(ang) * 18,
+              -th - 10 + Math.sin(ang) * 8,
+              Math.cos(ang) * 30,
+              -th + 10 + Math.abs(f - 2) * 3,
+            );
+            ctx.lineWidth = 3.2;
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      } else {
+        // Mountains: 13 slim cypress/pine tree triangles along ridge crests
+        for (let k = 0; k < 13; k++) {
+          const tx = 48 + k * 78 + (prng() - 0.5) * 28 - pan * 0.08;
+          const ty = baseY - sampleRidgeHeight(tx, pan, L, idx) + 4;
+          const th = 26 + prng() * 34;
+          const tw = 9 + prng() * 7;
+          ctx.beginPath();
+          ctx.moveTo(tx - tw, ty + 3);
+          ctx.lineTo(tx, ty - th);
+          ctx.lineTo(tx + tw, ty + 3);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    // Distant mosque domes & minarets on `mosque_skyline` midground
+    if (opts.mode === "mosque_skyline" && idx === 1) {
+      const mCx = W * 0.5 - pan * 0.8;
+      const mBaseY = baseY - 28;
+      ctx.fillStyle = L.col;
+      // Central dome
+      ctx.beginPath();
+      ctx.arc(mCx, mBaseY, 92, Math.PI, 0);
+      ctx.fill();
+      // Side domes
+      ctx.beginPath();
+      ctx.arc(mCx - 115, mBaseY + 18, 52, Math.PI, 0);
+      ctx.arc(mCx + 115, mBaseY + 18, 52, Math.PI, 0);
+      ctx.fill();
+      // Twin slender minarets
+      for (const dir of [-1, 1]) {
+        const mx = mCx + dir * 205;
+        ctx.fillRect(mx - 10, mBaseY - 175, 20, 195);
+        ctx.beginPath();
+        ctx.moveTo(mx - 13, mBaseY - 175);
+        ctx.lineTo(mx, mBaseY - 222);
+        ctx.lineTo(mx + 13, mBaseY - 175);
+        ctx.closePath();
+        ctx.fill();
+        // Warm illuminated minaret balcony window
+        ctx.fillStyle = hexAlpha(pal.accentWarm, 0.78);
+        ctx.fillRect(mx - 4, mBaseY - 145, 8, 16);
+        ctx.fillStyle = L.col;
+      }
+      // Warm arched windows in main dome base
+      ctx.fillStyle = hexAlpha(pal.accentWarm, 0.72);
+      for (let w = -2; w <= 2; w++) {
+        ctx.beginPath();
+        ctx.roundRect(mCx + w * 28 - 6, mBaseY - 12, 12, 22, [6, 6, 0, 0]);
+        ctx.fill();
+      }
+    }
+
+    // Aerial perspective mist band at the foot of each depth plane
+    if (L.haze > 0.05) {
+      const mist = ctx.createLinearGradient(0, baseY - 40, 0, beat.horizonY + 25);
+      mist.addColorStop(0, "rgba(0,0,0,0)");
+      mist.addColorStop(1, hexAlpha(pal.skyHorizon, L.haze));
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, baseY - 40, W, beat.horizonY - baseY + 70);
+    }
+
+    // Soft light scatter toward lightX
+    const scatter = ctx.createRadialGradient(lx, beat.horizonY - 60, 10, lx, beat.horizonY - 60, 420);
+    scatter.addColorStop(0, hexAlpha(pal.celestialGlow, 0.09));
+    scatter.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = scatter;
+    ctx.fillRect(0, baseY - 160, W, 320);
+
+    // Drifting mid-plane atmospheric fog right behind foreground ridge (`idx === 1`)
+    if (idx === 1) {
+      const wrapSpan = W + 520;
+      for (let mf = 0; mf < 5; mf++) {
+        const mfx = (((mf * 310 + tSec * 10 - pan * 0.5) % wrapSpan) + wrapSpan) % wrapSpan - 260;
+        const mfy = beat.horizonY - 48 - (mf % 2) * 26;
+        const mfR = 165 + (mf % 3) * 34;
+        ctx.save();
+        ctx.translate(mfx, mfy);
+        ctx.scale(2.2, 0.35);
+        const mfg = ctx.createRadialGradient(0, 0, 8, 0, 0, mfR);
+        mfg.addColorStop(0, hexAlpha(pal.skyHorizon, 0.12));
+        mfg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = mfg;
+        ctx.beginPath();
+        ctx.arc(0, 0, mfR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+  });
+}
+
+function drawGroundedPerspectiveFloor(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  tSec: number,
+  rig: ScrubbedRigState,
+  surface: "wet_stone" | "water" | "sand" | "sanctuary_wood" | "scorched_rock" | "meadow",
+) {
+  const pal = beat.palette;
+  const hy = beat.horizonY;
+  const floorH = H - hy;
+
+  const fg = ctx.createLinearGradient(0, hy, 0, H);
+  fg.addColorStop(0, oklchMix(pal.groundTop, pal.skyHorizon, surface === "water" || surface === "wet_stone" ? 0.35 : 0.14));
+  fg.addColorStop(0.35, pal.groundTop);
+  fg.addColorStop(1, pal.groundBottom);
+  ctx.fillStyle = fg;
+  ctx.fillRect(0, hy, W, floorH);
+
+  // Unified light reflection column directly below beat.lightSource.x01!
+  const lx = beat.lightSource.x01 * W - rig.camPanX * 0.25;
+  const reflAlpha =
+    surface === "water" ? 0.52 : surface === "wet_stone" ? 0.38 : surface === "sanctuary_wood" ? 0.26 : 0.16;
+  const refl = ctx.createRadialGradient(lx, hy + 40, 14, lx, hy + 240, 380);
+  refl.addColorStop(0, hexAlpha(pal.specularHighlight, reflAlpha));
+  refl.addColorStop(0.45, hexAlpha(pal.celestialGlow, reflAlpha * 0.45));
+  refl.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = refl;
+  ctx.fillRect(0, hy, W, floorH);
+
+  // Subtle painterly surface sheen / water shimmer / sand dunes (zero wireframe grid!)
+  ctx.save();
+  // Organic undulating terrain lip along horizonY so sky/mountains melt naturally into ground
+  ctx.fillStyle = oklchMix(pal.groundTop, pal.nearArchitecture, 0.35);
+  ctx.beginPath();
+  ctx.moveTo(0, hy + 18);
+  for (let x = 0; x <= W; x += 24) {
+    const lipY = hy - 4 + NOISE_2D((x + rig.camPanX * 0.6) * 0.008, 9.2) * 10;
+    ctx.lineTo(x, lipY);
+  }
+  ctx.lineTo(W, hy + 24);
+  ctx.closePath();
+  ctx.fill();
+
+  // Soft horizon atmospheric mist cushion
+  const hzMist = ctx.createLinearGradient(0, hy - 36, 0, hy + 38);
+  hzMist.addColorStop(0, "rgba(0,0,0,0)");
+  hzMist.addColorStop(0.5, hexAlpha(pal.skyHorizon, 0.22));
+  hzMist.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = hzMist;
+  ctx.fillRect(0, hy - 36, W, 74);
+
+  // Contact-AO seam softening ridge-to-floor junction
+  const floorAo = ctx.createLinearGradient(0, hy, 0, hy + 70);
+  floorAo.addColorStop(0, hexAlpha(pal.vignetteDark, 0.28));
+  floorAo.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = floorAo;
+  ctx.fillRect(0, hy, W, 70);
+
+  if (surface === "water") {
+    for (let i = 0; i < 24; i++) {
+      const prog = i / 24;
+      const ry = hy + Math.pow(prog, 1.55) * 420;
+      const sway = Math.sin(tSec * 2.4 + i * 1.3) * (12 + prog * 26);
+      const rw = (90 + prog * 260) * (1 - prog * 0.25);
+      ctx.strokeStyle = hexAlpha(pal.specularHighlight, (1 - prog) * 0.34);
+      ctx.lineWidth = 1.5 + prog * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(lx - rw * 0.5 + sway, ry);
+      ctx.lineTo(lx + rw * 0.5 + sway, ry);
+      ctx.stroke();
+    }
+  } else if (surface === "wet_stone" || surface === "sanctuary_wood") {
+    // Painterly horizontal sheen puddles / polished wood reflections instead of harsh grid lines
+    for (let pIdx = 0; pIdx < 9; pIdx++) {
+      const prog = (pIdx + 0.5) / 9;
+      const py = hy + 24 + Math.pow(prog, 1.45) * 380;
+      const px = lx + Math.sin(pIdx * 2.7) * (95 + prog * 180) - rig.camPanX * 0.5;
+      const pw = 85 + (pIdx % 3) * 65 + prog * 110;
+      const ph = 5 + prog * 9;
+      ctx.fillStyle = hexAlpha(pal.specularHighlight, 0.065 * (1 - prog * 0.4));
+      ctx.beginPath();
+      ctx.ellipse(px, py, pw, ph, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (surface === "sand") {
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.14);
+    ctx.lineWidth = 1.6;
+    for (let r = 1; r <= 8; r++) {
+      const y = hy + Math.pow(r / 8, 1.5) * 460;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 36) {
+        const wy = y + Math.sin(x * 0.02 + r * 1.4 - rig.camPanX * 0.02) * (3 + r * 0.8);
+        if (x === 0) ctx.moveTo(x, wy);
+        else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
+    }
+  }
+
+  // Vertical shimmer streaks directly under `lx` on water & wet_stone
+  if (surface === "water" || surface === "wet_stone") {
+    const streakWidths = [6, 10, 14];
+    const streakOffsets = [-18, 4, 22];
+    for (let s = 0; s < 3; s++) {
+      const sw = streakWidths[s];
+      const sx = lx + streakOffsets[s] + Math.sin(tSec * 1.4 + s) * 4;
+      const sa = 0.1 + 0.05 * Math.sin(tSec * 2 + s);
+      const sg = ctx.createLinearGradient(sx, hy + 4, sx, hy + 264);
+      sg.addColorStop(0, hexAlpha(pal.celestialCore, sa));
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(sx - sw * 0.5, hy + 4, sw, 260);
+    }
+  }
+
+  // Deterministic painterly ground micro-texture strokes (<= 24 strokes)
+  ctx.strokeStyle = hexAlpha(pal.specularHighlight, surface === "water" ? 0.18 : 0.1);
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (let g = 0; g < 22; g++) {
+    const gx = ((g * 149 + 37 - rig.camPanX * (0.45 + (g % 3) * 0.15)) % (W + 80) + (W + 80)) % (W + 80) - 40;
+    const prog = ((g * 47) % 100) / 100;
+    const gy = hy + 18 + Math.pow(prog, 1.4) * Math.min(460, floorH - 30);
+    const sw = 18 + (g % 4) * 14 + prog * 28;
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + sw, gy + (surface === "meadow" ? -3 : 0.5));
+  }
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawVolumetricGodRays(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  tSec: number,
+  rig: ScrubbedRigState,
+  rayCount = 5,
+  strength = 0.24,
+) {
+  const pal = beat.palette;
+  const lx = beat.lightSource.x01 * W - rig.camPanX * 0.1;
+  const ly = beat.lightSource.y01 * H - rig.camPanY * 0.08;
+
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let i = 0; i < rayCount; i++) {
+    const spread = (i - (rayCount - 1) / 2) * 0.14 + Math.sin(tSec * 0.5 + i) * 0.02;
+    const baseX = W * 0.5 + spread * 980;
+    const halfWTop = 26 + (i % 2) * 14;
+    const halfWBot = 115 + (i % 3) * 38;
+    const g = ctx.createLinearGradient(lx, ly - 24, baseX, beat.horizonY + 140);
+    const a = strength * rig.rayStrength * (0.65 + 0.35 * Math.sin(tSec * 1.1 + i * 1.7));
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(0.11, hexAlpha(pal.celestialCore, a));
+    g.addColorStop(0.55, hexAlpha(pal.celestialGlow, a * 0.52));
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(lx - halfWTop, ly - 24);
+    ctx.lineTo(lx + halfWTop, ly - 24);
+    ctx.lineTo(baseX + halfWBot, beat.horizonY + 160);
+    ctx.lineTo(baseX - halfWBot, beat.horizonY + 160);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * 100% SALAFI HALAL 2D FACELESS MODEST SILHOUETTE
+ *   - 0 facial features (0 eyes, 0 nose, 0 mouth, 0 ears, 0 fingers)
+ *   - Shaded in `palette.nearArchitecture` + rim-lit on the side facing `beat.lightSource`
+ *     with an elliptical contact shadow grounded on the exact perspective floor!
+ *   - NEVER called when `beat.symbolicOnly === true`.
+ */
+function getBeatShotWindow(beat: TikTokCinemaBeat, tSec: number) {
+  const shotStart = beat.shotStartSec ?? beat.startSec;
+  const shotEnd = beat.shotEndSec ?? beat.endSec;
+  const shotDur = Math.max(0.4, shotEnd - shotStart);
+  const p = clamp01((tSec - shotStart) / shotDur);
+  const physP = clamp01(((tSec - shotStart) * 60) / 299);
+  return { shotStart, shotEnd, shotDur, p, physP };
+}
+
+/**
+ * Draws an articulated 2-bone Sabr-style faceless believer anchored cleanly to the world's ground horizon.
+ *   - Driven by `renderSabrSafiChoreography` + `sabr-motion-engine.ts` (zero static blobs).
+ *   - Rim-lit with `beat.palette.specularHighlight` + grounded elliptical contact shadow.
+ *   - NEVER called when `beat.symbolicOnly === true`.
+ */
+function drawArticulatedBeatActor(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  tSec: number,
+  p: number,
+  shotDur: number,
+  rig: ScrubbedRigState,
+  overrideX?: number,
+  overrideY?: number,
+  scaleMul = 1.0,
+  impactPulse?: number,
+  cuePulse?: number,
+) {
+  if (beat.symbolicOnly || beat.silhouettePose === "none") return;
+
+  const px = (overrideX ?? beat.silhouetteX01 * W) - rig.camPanX * 0.78;
+  const py = overrideY ?? beat.horizonY + 62;
+  const pal = beat.palette;
+  const lightDir = beat.lightSource.x01 * W >= px ? 1 : -1;
+
+  let choreo: ActorChoreographyId =
+    beat.actorChoreography && beat.actorChoreography !== "none"
+      ? beat.actorChoreography
+      : "stand_gaze_spotlight";
+
+  if (choreo === "stand_gaze_spotlight" || beat.actorChoreography === "none") {
+    switch (beat.silhouettePose) {
+      case "sujood_prostration":
+        choreo = "kneel_dua_to_sujood";
+        break;
+      case "seated_reading":
+        choreo = "sit_read_turning_pages";
+        break;
+      case "walking_traveler":
+        choreo = "walk_across";
+        break;
+      case "dua_raised_hands":
+        choreo = "stand_dua";
+        break;
+      case "steadfast_guardian":
+        choreo = "brace_shield_against_arrows";
+        break;
+      default:
+        choreo = "stand_gaze_spotlight";
+        break;
+    }
+  }
+
+  let anchorCx = px;
+  if (choreo === "sit_read_turning_pages") anchorCx = px + 145;
+  else if (choreo === "brace_shield_against_arrows") anchorCx = px - 55;
+  else if (choreo === "kneel_dua_to_sujood") anchorCx = px + 24;
+  else if (choreo === "catch_falling_leaves") anchorCx = px + 115;
+
+  const shGrad = ctx.createRadialGradient(
+    px - lightDir * 14,
+    py + 4,
+    6,
+    px - lightDir * 18,
+    py + 4,
+    84 * scaleMul,
+  );
+  shGrad.addColorStop(0, hexAlpha(pal.vignetteDark, 0.65));
+  shGrad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.save();
+  ctx.fillStyle = shGrad;
+  ctx.beginPath();
+  ctx.ellipse(px - lightDir * 14, py + 4, 76 * scaleMul, 16 * scaleMul, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  const skin =
+    beat.characterSkin && beat.characterSkin !== "none"
+      ? beat.characterSkin
+      : "sabr_rim_lit";
+
+  ctx.save();
+  if (scaleMul !== 1) {
+    ctx.translate(px, py);
+    ctx.scale(scaleMul, scaleMul);
+    ctx.translate(-px, -py);
+  }
+  renderSabrSafiChoreography({
+    ctx,
+    choreography: choreo,
+    skin,
+    cx: anchorCx,
+    groundY: py,
+    p,
+    tSec,
+    shotDurSec: shotDur,
+    rimColor: pal.specularHighlight,
+    extraState: {
+      impactPulse,
+      cuePulse,
+      lightDirX: lightDir,
+    },
+  });
+  ctx.restore();
+}
+
+// ============================================================================
+// BESPOKE HERO SCENE RENDERERS (RAIN, BOOK, BATTLE + 21 WORLDS)
+// ============================================================================
+
+function renderSceneRainStormMercy(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  tSec: number,
+  p: number,
+  rig: ScrubbedRigState,
+  voiceEnergy: number,
+) {
+  const rainCue = cueEnvelope(beat.cues, "rain_burst", tSec);
+  const lightCue = cueEnvelope(beat.cues, "light_bloom", tSec);
+  const parting = beat.weather === "parting_storm_sunbeam" || p > 0.58 || lightCue > 0.35;
+  drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
+  drawParallaxRidges(ctx, beat, rig, { mode: "mountains", seedOffset: 1.4 }, tSec);
+  drawSimplexClouds(ctx, beat, tSec, rig, 0.92, parting);
+  if (parting) {
+    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, 0.34 + lightCue * 0.22);
+  }
+  drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "wet_stone");
+
+  // Swaying wind-bent olive tree silhouette in midground left
+  const treeX = 185 - rig.camPanX * 0.55;
+  const treeY = beat.horizonY + 18;
+  const windBend = 14 + rainCue * 8 + Math.sin(tSec * (3.1 + rainCue * 1.1)) * (9 + rainCue * 4);
+  ctx.save();
+  ctx.strokeStyle = beat.palette.nearArchitecture;
+  ctx.lineCap = "round";
+  ctx.lineWidth = 18;
+  ctx.beginPath();
+  ctx.moveTo(treeX, treeY);
+  ctx.quadraticCurveTo(treeX - 12, treeY - 120, treeX + windBend, treeY - 225);
+  ctx.stroke();
+  ctx.fillStyle = hexAlpha(beat.palette.nearArchitecture, 0.92);
+  for (let c = 0; c < 5; c++) {
+    const cx = treeX + windBend + (c - 2) * 44 + Math.sin(tSec * 3.5 + c) * 7;
+    const cy = treeY - 235 - (c % 2) * 32;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 62, 34, 0.18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig, 540, beat.horizonY + 68, 1.02);
+
+  // 3 Depth Planes of Live Diagonal Rain Streaks + Expanding Wet Ground Ripples!
+  const pal = beat.palette;
+  ctx.save();
+  const rainSpeedBoost = 1 + rainCue * 0.35;
+  const rainAlphaBoost = 1 + rainCue * 0.45;
+  const rainPlanes = [
+    { count: 110 + Math.round(rainCue * 35), speed: 1250 * rainSpeedBoost, len: 34 + rainCue * 14, width: 1.1, alpha: Math.min(0.95, 0.22 * rainAlphaBoost) },
+    { count: 75 + Math.round(rainCue * 28), speed: 1780 * rainSpeedBoost, len: 56 + rainCue * 18, width: 1.8, alpha: Math.min(0.95, 0.42 * rainAlphaBoost) },
+    { count: 28 + Math.round(rainCue * 14), speed: 2350 * rainSpeedBoost, len: 88 + rainCue * 22, width: 2.6, alpha: Math.min(0.95, 0.58 * rainAlphaBoost) },
+  ];
+  const slantX = -0.18;
+  for (const rp of rainPlanes) {
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, rp.alpha);
+    ctx.lineWidth = rp.width;
+    ctx.beginPath();
+    for (let i = 0; i < rp.count; i++) {
+      const seedX = (i * 293 + 67) % 1280;
+      const seedY = (i * 419 + 113) % 1980;
+      const y = ((seedY + tSec * rp.speed) % 2040) - 80;
+      const x = ((seedX + y * slantX - rig.camPanX * 0.4) % 1240 + 1240) % 1240 - 80;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + rp.len * slantX, y + rp.len);
+    }
+    ctx.stroke();
+  }
+
+  // Live Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`)
+  for (let r = 0; r < 34; r++) {
+    const cycle = (tSec * (1.25 + (r % 4) * 0.25) + r * 0.37) % 1;
+    const rx = ((r * 251 + 90) % 940) + 70 - rig.camPanX * 0.65;
+    const depth = (r * 137) % 340;
+    const ry = beat.horizonY + 16 + depth;
+    const maxRad = (24 + (depth / 340) * 44) * cycle;
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, (1 - cycle) * 0.52);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(rx, ry, maxRad, maxRad * 0.26, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    if (cycle < 0.18) {
+      ctx.fillStyle = hexAlpha(pal.celestialCore, (0.18 - cycle) * 3.5);
+      ctx.beginPath();
+      ctx.arc(rx, ry - cycle * 26, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function renderSceneReadingBookSanctuary(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  tSec: number,
+  p: number,
+  rig: ScrubbedRigState,
+  voiceEnergy: number,
+) {
+  const pal = beat.palette;
+
+  // 1. Exterior Night Sky + Crescent Moon + Distant Minaret visible through the arched window!
+  drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
+  ctx.save();
+  // Luminous crescent moon inside upper-right of arched window
+  const moonX = W * 0.5 + 115 - rig.camPanX * 0.12;
+  const moonY = 545;
+  ctx.fillStyle = "#FEF9C3";
+  ctx.shadowColor = "#FDE68A";
+  ctx.shadowBlur = 24;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = pal.skyMid;
+  ctx.beginPath();
+  ctx.arc(moonX + 11, moonY - 7, 25, 0, Math.PI * 2);
+  ctx.fill();
+  // Twinkling night stars & distant mosque dome/minaret silhouette outside window
+  for (let st = 0; st < 24; st++) {
+    const sx = 300 + ((st * 79) % 480);
+    const sy = 450 + ((st * 61) % 360);
+    ctx.fillStyle = hexAlpha("#FEF9C3", 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * 2 + st)));
+    ctx.beginPath();
+    ctx.arc(sx, sy, st % 4 === 0 ? 2.1 : 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = hexAlpha("#091328", 0.92);
+  ctx.beginPath();
+  ctx.arc(W * 0.5 + 88, 1085, 74, Math.PI, 0);
+  ctx.fill();
+  ctx.fillRect(W * 0.5 + 172, 935, 14, 155);
+  ctx.beginPath();
+  ctx.moveTo(W * 0.5 + 169, 935);
+  ctx.lineTo(W * 0.5 + 179, 902);
+  ctx.lineTo(W * 0.5 + 189, 935);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Sanctuary Interior Walls framing the Horseshoe Arched Window (with `svg-path-properties` arch trim!)
+  const winCx = W * 0.5 - rig.camPanX * 0.3;
+  const winBottomY = 1095;
+  const winW = 500;
+  const winH = 660;
+  const archPathD = `M ${winCx - winW / 2} ${winBottomY} L ${winCx - winW / 2} ${winBottomY - winH * 0.58} Q ${winCx - winW / 2} ${winBottomY - winH * 0.92} ${winCx} ${winBottomY - winH} Q ${winCx + winW / 2} ${winBottomY - winH * 0.92} ${winCx + winW / 2} ${winBottomY - winH * 0.58} L ${winCx + winW / 2} ${winBottomY} Z`;
+
+  ctx.save();
+  ctx.fillStyle = oklchMix(pal.nearArchitecture, "#1A120E", 0.5);
+  ctx.beginPath();
+  ctx.rect(0, 0, W, beat.horizonY + 10);
+  // Cut out arched window using evenodd fill rule!
+  ctx.moveTo(winCx - winW / 2, winBottomY);
+  ctx.lineTo(winCx - winW / 2, winBottomY - winH * 0.58);
+  ctx.quadraticCurveTo(winCx - winW / 2, winBottomY - winH * 0.92, winCx, winBottomY - winH);
+  ctx.quadraticCurveTo(winCx + winW / 2, winBottomY - winH * 0.92, winCx + winW / 2, winBottomY - winH * 0.58);
+  ctx.lineTo(winCx + winW / 2, winBottomY);
+  ctx.closePath();
+  ctx.fill("evenodd");
+
+  // Ornate golden studs sampled along the arch curve via `svg-path-properties`
+  const archProps = new svgPathProperties(archPathD);
+  const totalArchLen = archProps.getTotalLength();
+  ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.55);
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let s = 0; s <= 48; s++) {
+    const pt = archProps.getPointAtLength((s / 48) * totalArchLen);
+    if (s === 0) ctx.moveTo(pt.x, pt.y);
+    else ctx.lineTo(pt.x, pt.y);
+  }
+  ctx.stroke();
+
+  // Soft background bookshelves on left & right walls
+  ctx.fillStyle = hexAlpha("#090605", 0.65);
+  for (const side of [48, W - 198]) {
+    ctx.fillRect(side, 520, 150, 560);
+    for (let shelf = 0; shelf < 4; shelf++) {
+      const sy = 590 + shelf * 125;
+      ctx.fillStyle = hexAlpha(pal.accentPrimary, 0.14);
+      ctx.fillRect(side + 8, sy, 134, 6);
+      for (let b = 0; b < 6; b++) {
+        const bh = 58 + ((b * 17 + shelf * 11) % 32);
+        ctx.fillStyle = hexAlpha(pal.midPlane, 0.85);
+        ctx.fillRect(side + 14 + b * 20, sy - bh, 15, bh);
+      }
+    }
+  }
+  ctx.restore();
+
+  // 3. Warm Sanctuary Wood & Carpet Floor
+  drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "sanctuary_wood");
+
+  // 4. Swaying Pierced-Brass Lantern + Volumetric Amber Cone + Floating Dust Motes
+  const sway = Math.sin(tSec * 1.65) * 0.055;
+  const lantPivotX = winCx;
+  const lantPivotY = winBottomY - winH + 6;
+  const chainLen = 185;
+  const lantX = lantPivotX + Math.sin(sway) * chainLen;
+  const lantY = lantPivotY + Math.cos(sway) * chainLen;
+
+  // Warm cone of light from lantern onto the open book!
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const cone = ctx.createRadialGradient(lantX, lantY + 28, 12, lantX, 1020, 480);
+  cone.addColorStop(0, hexAlpha(pal.celestialCore, 0.78));
+  cone.addColorStop(0.28, hexAlpha(pal.accentPrimary, 0.34));
+  cone.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = cone;
+  ctx.beginPath();
+  ctx.moveTo(lantX - 28, lantY + 10);
+  ctx.lineTo(lantX + 28, lantY + 10);
+  ctx.lineTo(lantX + 430, 1280);
+  ctx.lineTo(lantX - 430, 1280);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Lantern silhouette & glowing core
+  ctx.save();
+  ctx.strokeStyle = pal.accentPrimary;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(lantPivotX, lantPivotY);
+  ctx.lineTo(lantX, lantY - 34);
+  ctx.stroke();
+
+  ctx.translate(lantX, lantY);
+  ctx.rotate(sway);
+  ctx.fillStyle = "#24170E";
+  ctx.strokeStyle = pal.accentPrimary;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(0, -36);
+  ctx.lineTo(26, -14);
+  ctx.lineTo(20, 28);
+  ctx.lineTo(0, 40);
+  ctx.lineTo(-20, 28);
+  ctx.lineTo(-26, -14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = pal.celestialCore;
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 11, 17, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Modest seated scholar silhouette in three-quarter profile to the left (never sticking out of book spine!)
+  if (!beat.symbolicOnly) {
+    drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig, winCx - 175, 1142, 1.12);
+  }
+
+  // 5. Carved Wooden Rehal (`Рахле`) + Large Open Illuminated Book with Live 3D Bezier Turning Pages!
+  const bookOpenCue = cueEnvelope(beat.cues, "book_open", tSec);
+  const pageTurnCue = cueEnvelope(beat.cues, "page_turn", tSec);
+  const bookCx = beat.symbolicOnly ? winCx : winCx + 42;
+  const bookCy = 1148;
+  const bookScale = (beat.symbolicOnly ? 1.32 : 1.22) * (1 + bookOpenCue * 0.09);
+
+  ctx.save();
+  ctx.translate(bookCx, bookCy);
+  ctx.scale(bookScale, bookScale);
+
+  // Contact shadow on rug
+  const rugSh = ctx.createRadialGradient(0, 56, 12, 0, 56, 210);
+  rugSh.addColorStop(0, "rgba(0,0,0,0.72)");
+  rugSh.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = rugSh;
+  ctx.beginPath();
+  ctx.ellipse(0, 56, 200, 28, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // X-shaped carved wooden Rehal stand
+  ctx.strokeStyle = "#4A2C18";
+  ctx.lineWidth = 14;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-115, 52);
+  ctx.lineTo(95, -18);
+  ctx.moveTo(115, 52);
+  ctx.lineTo(-95, -18);
+  ctx.stroke();
+  ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.45);
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  // Leather book covers
+  ctx.fillStyle = "#3B1D11";
+  ctx.strokeStyle = pal.accentPrimary;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 8);
+  ctx.lineTo(-176, -24);
+  ctx.lineTo(-154, -96);
+  ctx.lineTo(0, -68);
+  ctx.lineTo(154, -96);
+  ctx.lineTo(176, -24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Left & Right Cream Parchment Pages
+  const drawPageSide = (dir: -1 | 1) => {
+    const pg = ctx.createLinearGradient(0, -50, dir * 165, -50);
+    pg.addColorStop(0, "#D9C398");
+    pg.addColorStop(0.25, "#FFF7E0");
+    pg.addColorStop(1, "#EFE0BA");
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.quadraticCurveTo(dir * 82, -26, dir * 164, -28);
+    ctx.lineTo(dir * 144, -94);
+    ctx.quadraticCurveTo(dir * 72, -92, 0, -66);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle abstract golden scripture lines (zero distorted Arabic glyphs)
+    ctx.strokeStyle = "rgba(120, 82, 34, 0.42)";
+    ctx.lineWidth = 2.2;
+    for (let ln = 0; ln < 5; ln++) {
+      const ly = -54 + ln * 10;
+      ctx.beginPath();
+      ctx.moveTo(dir * 18, ly);
+      ctx.quadraticCurveTo(dir * 76, ly - 12, dir * (132 - ln * 3), ly - 13);
+      ctx.stroke();
+    }
+  };
+  drawPageSide(-1);
+  drawPageSide(1);
+
+  // LIVE 3D BEZIER PAGE TURN (cycles smoothly every 2.2s and accelerates cleanly on spoken `page_turn` word cues!)
+  const turnCycle = (tSec * 0.46 + pageTurnCue * 0.65 + bookOpenCue * 0.18) % 1;
+  const curlEase = gsap.parseEase("power2.inOut")(turnCycle);
+  // Angle sweeps from right page (0) over spine (0.5) to left page (1.0)
+  const theta = curlEase * Math.PI;
+  const tipX = Math.cos(theta) * 156;
+  const tipLiftY = -Math.sin(theta) * 78;
+  const topTipX = Math.cos(theta) * 138;
+
+  const curlGrad = ctx.createLinearGradient(0, -35, tipX, -35 + tipLiftY);
+  curlGrad.addColorStop(0, "#DEC79B");
+  curlGrad.addColorStop(0.5, "#FFFDF5");
+  curlGrad.addColorStop(1, "#EAD8AE");
+  ctx.fillStyle = curlGrad;
+  ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.65);
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(0, 2);
+  ctx.quadraticCurveTo(tipX * 0.55, -24 + tipLiftY * 0.9, tipX, -28 + tipLiftY * 0.35);
+  ctx.lineTo(topTipX, -94 + tipLiftY * 0.35);
+  ctx.quadraticCurveTo(topTipX * 0.55, -90 + tipLiftY * 0.9, 0, -66);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Rising warm golden dust motes in the lantern beam
+  ctx.save();
+  for (let m = 0; m < 32; m++) {
+    const mx = winCx + Math.sin(tSec * 0.9 + m * 2.1) * (60 + (m % 6) * 38);
+    const my = 1140 - (((tSec * 36 + m * 47) % 560));
+    const ma = 0.25 + 0.55 * Math.sin(tSec * 2.4 + m);
+    ctx.fillStyle = hexAlpha(pal.accentWarm, Math.max(0.08, ma));
+    ctx.beginPath();
+    ctx.arc(mx, my, 1.8 + (m % 3) * 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function renderSceneEpicHalalBattle(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  tSec: number,
+  p: number,
+  rig: ScrubbedRigState,
+  voiceEnergy: number,
+) {
+  const { shotDur, physP } = getBeatShotWindow(beat, tSec);
+  const phys = getBattlePhysicsSample(physP);
+  const arrowCue = cueEnvelope(beat.cues, "arrow_volley", tSec);
+  const shieldCue = cueEnvelope(beat.cues, "shield_impact", tSec);
+  const effectiveImpact = Math.min(1, phys.impactPulse + shieldCue * 0.55 + arrowCue * 0.25);
+  const shakeX = (Math.sin(tSec * 48) * 7) * effectiveImpact;
+  const shakeY = (Math.cos(tSec * 54) * 5) * effectiveImpact;
+
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
+
+  drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
+  drawParallaxRidges(ctx, beat, rig, { mode: "canyon", seedOffset: 4.2 }, tSec);
+
+  // Bounded billowing `simplex-noise` battlefield smoke across horizon (2 clamped quads for fast Skia CPU pass)
+  const pal = beat.palette;
+  for (let s = 0; s < 2; s++) {
+    const sx = ((s * 540 + tSec * 52) % 1320) - 120 - rig.camPanX * 0.4;
+    const sy = beat.horizonY - 90 + fbm2D(s * 1.3, tSec * 0.2, 2) * 50;
+    const sr = 115 + s * 35;
+    const smGrad = ctx.createRadialGradient(sx, sy, 12, sx, sy, sr);
+    smGrad.addColorStop(0, hexAlpha(pal.skyHorizon, 0.38));
+    smGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = smGrad;
+    ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+  }
+
+  // Planted Spears & Wind-Waving Islamic Standards along Midground Ridge
+  const bannerPositions = [155, 310, 790, 920];
+  for (let b = 0; b < bannerPositions.length; b++) {
+    const bx = bannerPositions[b] - rig.camPanX * 0.52;
+    const by = beat.horizonY + 10;
+    const poleH = 260 + (b % 2) * 45;
+    ctx.strokeStyle = pal.nearArchitecture;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + 8, by - poleH);
+    ctx.stroke();
+
+    // Waving cloth banner via `simplex-noise`
+    const topY = by - poleH + 10;
+    ctx.fillStyle = b % 2 === 0 ? "#14382C" : pal.midPlane;
+    ctx.beginPath();
+    ctx.moveTo(bx + 8, topY);
+    for (let seg = 1; seg <= 6; seg++) {
+      const u = seg / 6;
+      const wy = topY + u * 18 + Math.sin(tSec * 7.5 - u * 4.2 + b) * (8 + u * 14);
+      ctx.lineTo(bx + 8 - u * 115, wy);
+    }
+    for (let seg = 6; seg >= 0; seg--) {
+      const u = seg / 6;
+      const wy = topY + 52 + u * 14 + Math.sin(tSec * 7.5 - u * 4.2 + b + 0.6) * (8 + u * 14);
+      ctx.lineTo(bx + 8 - u * 105, wy);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "scorched_rock");
+
+  // Guardian silhouette with wind-swept cloak (when allowed) + Gleaming Forged Damascus & Gold Shield
+  if (!beat.symbolicOnly) {
+    const gx = 682 - rig.camPanX * 0.78;
+    const gy = beat.horizonY + 62;
+    ctx.save();
+    // Wind-rippling battle cloak streaming back from shoulders
+    ctx.fillStyle = oklchMix(pal.nearArchitecture, "#2A1210", 0.38);
+    ctx.beginPath();
+    ctx.moveTo(gx + 10, gy - 165);
+    ctx.quadraticCurveTo(
+      gx + 95,
+      gy - 135 + Math.sin(tSec * 6.5) * 14,
+      gx + 145,
+      gy - 38 + Math.cos(tSec * 7.2) * 16,
+    );
+    ctx.quadraticCurveTo(gx + 82, gy - 18, gx + 18, gy - 45);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    drawArticulatedBeatActor(ctx, beat, tSec, p, shotDur, rig, 682, gy, 1.14, effectiveImpact);
+  }
+
+  const shX = 618 - rig.camPanX * 0.78;
+  const shY = 955;
+
+  // Impact golden shockwave halo when arrows strike!
+  if (effectiveImpact > 0.04) {
+    const shockR = 95 + (1 - effectiveImpact) * 190;
+    ctx.save();
+    ctx.strokeStyle = hexAlpha(pal.accentWarm, effectiveImpact * 0.85);
+    ctx.lineWidth = 5 * effectiveImpact;
+    ctx.beginPath();
+    ctx.arc(shX - 10, shY, shockR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Ornate Round/Curved Damascus Shield with 8-pointed Islamic geometric star boss
+  ctx.save();
+  ctx.translate(shX, shY);
+  ctx.rotate(-0.15);
+  const shGrad = ctx.createRadialGradient(-18, -24, 8, 0, 0, 128);
+  shGrad.addColorStop(0, pal.celestialCore);
+  shGrad.addColorStop(0.28, pal.accentPrimary);
+  shGrad.addColorStop(0.68, "#4A2E16");
+  shGrad.addColorStop(1, "#1A0F0A");
+  ctx.fillStyle = shGrad;
+  ctx.strokeStyle = pal.specularHighlight;
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 68, 126, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner geometric rim & Rub el Hizb star emblem
+  ctx.strokeStyle = hexAlpha(pal.celestialCore, 0.78);
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 44, 86, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = pal.celestialCore;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 14, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // `matter-js` Rigid-Body Flying & Shattering Arrows with glowing speed trails & fletching!
+  for (const ar of phys.arrows) {
+    if (ar.alpha <= 0.02) continue;
+    ctx.save();
+    ctx.globalAlpha = ar.alpha;
+    ctx.translate(ar.x - rig.camPanX * 0.5, ar.y);
+    ctx.rotate(ar.angle);
+    if (!ar.broken) {
+      ctx.strokeStyle = hexAlpha(pal.accentWarm, 0.26);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-105, 0);
+      ctx.lineTo(25, 0);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#120A08";
+    ctx.lineWidth = 4.5;
+    const halfLen = ar.broken ? 22 : 42;
+    ctx.beginPath();
+    ctx.moveTo(-halfLen, 0);
+    ctx.lineTo(halfLen, 0);
+    ctx.stroke();
+    // Fletching feathers at tail
+    ctx.strokeStyle = "#7C2D12";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-halfLen + 10, 0);
+    ctx.lineTo(-halfLen - 4, -7);
+    ctx.moveTo(-halfLen + 10, 0);
+    ctx.lineTo(-halfLen - 4, 7);
+    ctx.stroke();
+    // Arrowhead
+    if (!ar.broken) {
+      ctx.fillStyle = pal.specularHighlight;
+      ctx.beginPath();
+      ctx.moveTo(halfLen + 12, 0);
+      ctx.lineTo(halfLen - 4, -6.5);
+      ctx.lineTo(halfLen - 4, 6.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // `matter-js` Collision Sparks + Wind-Blown Battle Embers (fast source-over pass)
+  ctx.save();
+  for (const sp of phys.sparks) {
+    ctx.fillStyle = hexAlpha(pal.celestialCore, Math.min(1, sp.alpha * 1.15));
+    ctx.beginPath();
+    ctx.arc(sp.x - rig.camPanX * 0.5, sp.y, sp.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let e = 0; e < 24; e++) {
+    const ex = ((e * 199 + tSec * (160 + (e % 4) * 45)) % 1220) - 70;
+    const ey = 1220 - (((e * 163 + tSec * 125) % 860));
+    ctx.fillStyle = hexAlpha(e % 3 === 0 ? pal.celestialCore : pal.celestialGlow, 0.78);
+    ctx.beginPath();
+    ctx.arc(ex, ey, 1.8 + (e % 3) * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function renderRemainingWorlds(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  tSec: number,
+  p: number,
+  rig: ScrubbedRigState,
+  voiceEnergy: number,
+) {
+  const pal = beat.palette;
+  const sid = beat.sceneId;
+
+  drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
+
+  // Choose ridge architecture matched 1:1 to sceneId
+  if (sid === "scene_desert_dunes_footsteps" || sid === "scene_hourglass_passing_time") {
+    drawParallaxRidges(ctx, beat, rig, { mode: "dunes", seedOffset: 2.7 }, tSec);
+  } else if (sid === "scene_night_masjid_tahajjud" || sid === "scene_starry_courtyard_dua") {
+    drawParallaxRidges(ctx, beat, rig, { mode: "mosque_skyline", seedOffset: 6.1 }, tSec);
+  } else if (
+    sid === "scene_raging_fire_warning" ||
+    sid === "scene_cave_boulder_relief" ||
+    sid === "scene_jannah_waterfall_oasis"
+  ) {
+    drawParallaxRidges(ctx, beat, rig, { mode: "canyon", seedOffset: 8.4 }, tSec);
+  } else {
+    drawParallaxRidges(ctx, beat, rig, { mode: "mountains", seedOffset: beat.beatIndex * 1.3 }, tSec);
+  }
+
+  // Clouds & volumetric rays
+  if (sid === "scene_trial_clouds_parting_beam" || sid === "scene_cave_boulder_relief") {
+    drawSimplexClouds(ctx, beat, tSec, rig, 0.88, true);
+    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, 0.36);
+  } else if (sid === "scene_ocean_tempest_ark") {
+    drawSimplexClouds(ctx, beat, tSec, rig, 0.95, false);
+  } else if (
+    sid === "scene_mountain_fajr_sunrise" ||
+    sid === "scene_jannah_waterfall_oasis" ||
+    sid === "scene_olive_seed_barakah" ||
+    sid === "scene_sanctuary_doors_opening"
+  ) {
+    drawVolumetricGodRays(ctx, beat, tSec, rig, 5, 0.28);
+  }
+
+  // Floor surface matched 1:1 to sceneId
+  const floorType =
+    sid === "scene_ocean_tempest_ark" ||
+    sid === "scene_jannah_waterfall_oasis" ||
+    sid === "scene_serene_lake_reflection"
+      ? "water"
+      : sid === "scene_desert_dunes_footsteps" || sid === "scene_hourglass_passing_time"
+        ? "sand"
+        : sid === "scene_raging_fire_warning"
+          ? "scorched_rock"
+          : "wet_stone";
+  drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, floorType);
+
+  // ---- Scene-Specific Literal Hero Foreground Choreography ----
+  const cx = W * 0.5 - rig.camPanX * 0.65;
+  const hy = beat.horizonY;
+
+  if (sid === "scene_ocean_tempest_ark") {
+    const waterCue = cueEnvelope(beat.cues, "water_ripple", tSec);
+    // Dramatic ribbed wooden ark hull + twin sails + cabin lantern over whitecap wave swells!
+    const shipX = cx;
+    const shipWave = fbm2D(shipX * 0.004, tSec * (0.85 + waterCue * 0.35), 3) * (34 + waterCue * 12);
+    const shipY = hy - 14 + shipWave;
+    ctx.save();
+    ctx.translate(shipX, shipY);
+    ctx.rotate(Math.sin(tSec * 1.9) * 0.095);
+
+    // Ornate carved wooden hull with bevel gradient & deck ribs
+    const hullG = ctx.createLinearGradient(0, -82, 0, -8);
+    hullG.addColorStop(0, "#4E2F1E");
+    hullG.addColorStop(0.5, "#2B180F");
+    hullG.addColorStop(1, "#120A07");
+    ctx.fillStyle = hullG;
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.62);
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-142, -16);
+    ctx.quadraticCurveTo(-168, -56, -195, -92);
+    ctx.lineTo(-145, -78);
+    ctx.lineTo(145, -78);
+    ctx.lineTo(195, -96);
+    ctx.quadraticCurveTo(166, -54, 142, -16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Horizontal timber strakes + glowing cabin windows
+    ctx.strokeStyle = hexAlpha(pal.accentWarm, 0.25);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-164, -56);
+    ctx.lineTo(164, -56);
+    ctx.moveTo(-152, -36);
+    ctx.lineTo(152, -36);
+    ctx.stroke();
+
+    ctx.fillStyle = "#2A1810";
+    ctx.fillRect(-74, -120, 148, 42);
+    ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.45);
+    ctx.strokeRect(-74, -120, 148, 42);
+    for (const wx of [-44, 0, 44]) {
+      ctx.fillStyle = "#FEF3C7";
+      ctx.beginPath();
+      ctx.arc(wx, -98, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Towering wooden mast, yardarm & twin wind-filled billowing sails
+    ctx.fillStyle = "#3E2416";
+    ctx.fillRect(-5, -278, 10, 200);
+    ctx.fillRect(-92, -238, 184, 7);
+
+    const sailG = ctx.createLinearGradient(-40, -255, 105, -110);
+    sailG.addColorStop(0, "#FFFBEB");
+    sailG.addColorStop(0.55, hexAlpha(pal.celestialCore, 0.88));
+    sailG.addColorStop(1, hexAlpha(pal.skyHorizon, 0.65));
+    ctx.fillStyle = sailG;
+    ctx.beginPath();
+    ctx.moveTo(-88, -234);
+    ctx.quadraticCurveTo(65, -242, 86, -234);
+    ctx.quadraticCurveTo(118, -172, 76, -128);
+    ctx.quadraticCurveTo(-20, -138, -78, -132);
+    ctx.quadraticCurveTo(-55, -180, -88, -234);
+    ctx.closePath();
+    ctx.fill();
+    // Forward triangular staysail
+    ctx.beginPath();
+    ctx.moveTo(4, -268);
+    ctx.quadraticCurveTo(-85, -195, -162, -104);
+    ctx.quadraticCurveTo(-60, -128, 4, -132);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 4 Turbulent Ocean Swells with foaming whitecap highlights
+    for (let wl = 0; wl < 4; wl++) {
+      const wyBase = hy - 26 + wl * 54;
+      const wCol = oklchMix(pal.groundTop, pal.groundBottom, wl * 0.3);
+      ctx.fillStyle = wCol;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 28) {
+        const wy =
+          wyBase +
+          Math.sin(x * 0.015 + tSec * (2.2 + wl * 0.55) + wl * 1.4) * (20 + wl * 7) +
+          NOISE_2D(x * 0.008, tSec * 0.7 + wl) * 14;
+        ctx.lineTo(x, wy);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = hexAlpha("#E0F2FE", 0.34 - wl * 0.06);
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    }
+  } else if (sid === "scene_shattering_iron_chains") {
+    const { shotDur, physP } = getBeatShotWindow(beat, tSec);
+    const ch = getChainBreakSample(physP);
+    const chainCue = cueEnvelope(beat.cues, "chain_snap", tSec);
+    const burstAmt = clamp01(ch.burst + chainCue * 0.45);
+    if (burstAmt > 0.02) {
+      const rB = 310 + burstAmt * 90;
+      const bg = ctx.createRadialGradient(cx, 905, 10, cx, 905, rB);
+      bg.addColorStop(0, hexAlpha("#FFFBEB", burstAmt * 0.85));
+      bg.addColorStop(0.45, hexAlpha(pal.accentPrimary, burstAmt * 0.42));
+      bg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bg;
+      ctx.fillRect(cx - rB, 905 - rB, rB * 2, rB * 2);
+
+      // Expanding radial liberation shockwave ring
+      ctx.save();
+      ctx.strokeStyle = hexAlpha("#FEF3C7", burstAmt * 0.75);
+      ctx.lineWidth = 4 * burstAmt;
+      ctx.beginPath();
+      ctx.arc(cx, 905, 85 + (1 - burstAmt) * 185, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // Anchored stone shackles at far left/right floor edges
+    for (const ax of [cx - 320, cx + 320]) {
+      ctx.fillStyle = "#1E293B";
+      ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.35);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(ax - 24, hy + 28, 48, 34, 8);
+      ctx.fill();
+      ctx.stroke();
+    }
+    for (const lk of ch.links) {
+      ctx.save();
+      ctx.translate(lk.x - rig.camPanX * 0.45, lk.y);
+      ctx.rotate(lk.angle);
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.roundRect(-26, -13, 52, 26, 12);
+      ctx.stroke();
+      ctx.strokeStyle = "#E2E8F0";
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawArticulatedBeatActor(ctx, beat, tSec, p, shotDur, rig, cx, hy + 68, 1.02, undefined, burstAmt);
+  } else if (sid === "scene_raging_fire_warning") {
+    const flameCue = cueEnvelope(beat.cues, "flame_flare", tSec);
+    // Framing Obsidian Volcanic Crag Cliffs & glowing fissure beneath turbulent flames!
+    const magmaR = 390;
+    const mg = ctx.createRadialGradient(cx, hy + 110, 24, cx, hy + 110, magmaR);
+    mg.addColorStop(0, hexAlpha("#FEF08A", 0.52 + flameCue * 0.25));
+    mg.addColorStop(0.5, hexAlpha("#EA580C", 0.28));
+    mg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = mg;
+    ctx.fillRect(cx - magmaR, hy + 110 - magmaR, magmaR * 2, magmaR * 2);
+
+    ctx.save();
+    const flameLayers = [
+      { col: "#991B1B", h: 375 + flameCue * 95, speed: 2.1 + flameCue * 0.7, alpha: 0.9 },
+      { col: "#EA580C", h: 280 + flameCue * 75, speed: 2.9 + flameCue * 0.8, alpha: 0.86 },
+      { col: "#FACC15", h: 175 + flameCue * 55, speed: 3.7 + flameCue * 0.9, alpha: 0.84 },
+    ];
+    for (const fl of flameLayers) {
+      ctx.fillStyle = hexAlpha(fl.col, fl.alpha);
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 24) {
+        const centerBoost = 1 - Math.abs((x - W * 0.5) / (W * 0.65)) * 0.45;
+        const n = 0.5 + 0.5 * fbm2D(x * 0.01, -tSec * fl.speed * 0.45, 3);
+        const fy = hy + 68 - n * fl.h * centerBoost;
+        ctx.lineTo(x, fy);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Sculpted Basalt Canyon Shoulders framing left & right foreground pit
+    ctx.fillStyle = "#160A08";
+    ctx.strokeStyle = hexAlpha("#F97316", 0.45);
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0, hy - 220);
+    ctx.lineTo(145, hy - 140);
+    ctx.lineTo(240, hy + 45);
+    ctx.lineTo(190, hy + 290);
+    ctx.lineTo(0, hy + 340);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(W, hy - 240);
+    ctx.lineTo(W - 155, hy - 150);
+    ctx.lineTo(W - 235, hy + 50);
+    ctx.lineTo(W - 185, hy + 295);
+    ctx.lineTo(W, hy + 345);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    for (let e = 0; e < 32; e++) {
+      const ex = ((e * 179 + Math.sin(tSec * 2.2 + e) * 52) % 1020) + 30;
+      const ey = hy + 55 - (((tSec * (155 + (e % 5) * 35) + e * 97) % 760));
+      ctx.fillStyle = hexAlpha("#FEF08A", 0.8);
+      ctx.beginPath();
+      ctx.arc(ex, ey, 2 + (e % 3) * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (sid === "scene_jannah_waterfall_oasis") {
+    const waterCue = cueEnvelope(beat.cues, "water_ripple", tSec);
+    // Towering Twin Mossy Cliff Shoulders + Tiered Double Cascade + Oasis Palms & Plunge Pool!
+    const wfX = cx;
+    const wfTopY = hy - 350;
+
+    // Sculpted flanking emerald cliff ledges behind waterfall
+    ctx.save();
+    ctx.fillStyle = oklchMix(pal.midPlane, "#064E3B", 0.45);
+    ctx.strokeStyle = hexAlpha("#6EE7B7", 0.32);
+    ctx.lineWidth = 2.5;
+    // Left cliff shoulder
+    ctx.beginPath();
+    ctx.moveTo(0, hy + 10);
+    ctx.lineTo(0, wfTopY - 40);
+    ctx.lineTo(wfX - 185, wfTopY - 25);
+    ctx.lineTo(wfX - 96, wfTopY + 12);
+    ctx.lineTo(wfX - 125, hy + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Right cliff shoulder
+    ctx.beginPath();
+    ctx.moveTo(W, hy + 10);
+    ctx.lineTo(W, wfTopY - 30);
+    ctx.lineTo(wfX + 190, wfTopY - 20);
+    ctx.lineTo(wfX + 96, wfTopY + 14);
+    ctx.lineTo(wfX + 125, hy + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Flowing curved silver-emerald waterfall ribbons (upper & lower tiered fall)
+    const drawCascadeRibbon = (rx: number, rw: number, topY: number, botY: number) => {
+      const wfGrad = ctx.createLinearGradient(rx, topY, rx, botY);
+      wfGrad.addColorStop(0, "#ECFDF5");
+      wfGrad.addColorStop(0.45, hexAlpha("#6EE7B7", 0.86));
+      wfGrad.addColorStop(1, "#A7F3D0");
+      ctx.fillStyle = wfGrad;
+      ctx.beginPath();
+      ctx.moveTo(rx - rw * 0.45, topY);
+      ctx.quadraticCurveTo(rx - rw * 0.65, (topY + botY) * 0.5, rx - rw * 0.55, botY);
+      ctx.lineTo(rx + rw * 0.55, botY);
+      ctx.quadraticCurveTo(rx + rw * 0.65, (topY + botY) * 0.5, rx + rw * 0.45, topY);
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawCascadeRibbon(wfX - 12, 138, wfTopY + 6, hy + 18);
+    drawCascadeRibbon(wfX + 46, 54, wfTopY + 55, hy + 22);
+
+    // Animated glistening foam streaks down waterfall body
+    ctx.strokeStyle = hexAlpha("#FFFFFF", 0.65);
+    ctx.lineWidth = 2.4;
+    for (let s = 0; s < 14; s++) {
+      const sx = wfX - 68 + ((s * 29) % 146);
+      const sy = wfTopY + 18 + (((s * 61 + tSec * (440 + waterCue * 120)) % 300));
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx, sy + 36);
+      ctx.stroke();
+    }
+
+    // Foaming Emerald Plunge Pool + Expanding Ripples in Foreground
+    const mistR = 235;
+    const mist = ctx.createRadialGradient(wfX, hy + 22, 18, wfX, hy + 22, mistR);
+    mist.addColorStop(0, hexAlpha("#ECFDF5", 0.72));
+    mist.addColorStop(0.5, hexAlpha("#34D399", 0.34));
+    mist.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = mist;
+    ctx.fillRect(wfX - mistR, hy + 22 - mistR, mistR * 2, mistR * 2);
+
+    for (let r = 0; r < 4; r++) {
+      const cyc = (tSec * (0.55 + waterCue * 0.35) + r * 0.25) % 1;
+      const rad = 75 + cyc * 240;
+      ctx.strokeStyle = hexAlpha("#D1FAE5", (1 - cyc) * 0.52);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(wfX, hy + 72 + cyc * 65, rad, rad * 0.22, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Lush flanking Date Palm fronds & smooth stone oasis boulders framing banks
+    for (const side of [-1, 1]) {
+      const px = wfX + side * 310;
+      const py = hy + 36;
+      ctx.strokeStyle = "#062C22";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.quadraticCurveTo(px - side * 24, py - 110, px - side * 42, py - 210);
+      ctx.stroke();
+      ctx.fillStyle = "#064E3B";
+      for (let f = -2; f <= 2; f++) {
+        ctx.beginPath();
+        ctx.ellipse(px - side * 42 + f * 26, py - 210 + Math.abs(f) * 8, 36, 7.5, f * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Mossy foreground rock bank
+      ctx.fillStyle = "#082921";
+      ctx.beginPath();
+      ctx.ellipse(px + side * 65, hy + 135, 130, 48, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (sid === "scene_mizan_scales_judgment") {
+    // Monumental Golden Mizan Scales set on an Obsidian Stepped Dais Plinth!
+    const tilt = Math.sin(p * Math.PI * 1.4) * 0.16 * Math.exp(-p * 0.6) + 0.11 * rig.reveal01;
+    ctx.save();
+    ctx.translate(cx, hy + 45);
+
+    // 3-Tiered Obsidian & Gold Ceremonial Pedestal Dais descending into lower frame
+    for (let st = 0; st < 3; st++) {
+      const tw = 240 + st * 120;
+      const ty = st * 36;
+      ctx.fillStyle = oklchMix("#1E293B", "#060912", st * 0.35);
+      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.42 - st * 0.08);
+      ctx.lineWidth = 2.4;
+      ctx.fillRect(-tw * 0.5, ty, tw, 38);
+      ctx.strokeRect(-tw * 0.5, ty, tw, 38);
+    }
+
+    // Metallic Shaded Fluted Balance Column
+    const colG = ctx.createLinearGradient(-18, 0, 18, 0);
+    colG.addColorStop(0, "#B45309");
+    colG.addColorStop(0.5, "#FDE68A");
+    colG.addColorStop(1, "#92400E");
+    ctx.fillStyle = colG;
+    ctx.fillRect(-14, -395, 28, 395);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 108, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Carved top fulcrum ring
+    ctx.strokeStyle = "#FFFBEB";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, -395, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tilting Bevel-Lit Crossbar & Hanging Scale Pans
+    ctx.translate(0, -378);
+    ctx.rotate(tilt);
+    const barG = ctx.createLinearGradient(0, -10, 0, 10);
+    barG.addColorStop(0, "#FEF3C7");
+    barG.addColorStop(1, "#B45309");
+    ctx.fillStyle = barG;
+    ctx.fillRect(-245, -9, 490, 18);
+
+    for (const side of [-1, 1]) {
+      const px = side * 222;
+      ctx.save();
+      ctx.translate(px, 0);
+      ctx.rotate(-tilt);
+      ctx.strokeStyle = hexAlpha(pal.celestialCore, 0.85);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-54, 134);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(54, 134);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 134);
+      ctx.stroke();
+      const panG = ctx.createLinearGradient(-62, 134, 62, 194);
+      panG.addColorStop(0, "#FDE68A");
+      panG.addColorStop(1, "#92400E");
+      ctx.fillStyle = panG;
+      ctx.beginPath();
+      ctx.arc(0, 134, 62, 0, Math.PI);
+      ctx.fill();
+      if (side === 1) {
+        const orbR = 72;
+        const orb = ctx.createRadialGradient(0, 114, 4, 0, 114, orbR);
+        orb.addColorStop(0, "#FFFFFF");
+        orb.addColorStop(0.45, pal.celestialCore);
+        orb.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = orb;
+        ctx.fillRect(-orbR, 114 - orbR, orbR * 2, orbR * 2);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  } else if (sid === "scene_sanctuary_doors_opening") {
+    // Ornate Carved Stone Pointed Archway + Beveled Cedar & Brass Sanctuary Double Doors!
+    const doorCue = cueEnvelope(beat.cues, "door_open", tSec);
+    const open01 = Math.min(1, rig.reveal01 + doorCue * 0.35);
+    const doorW = 195 * (1 - open01 * 0.64);
+    const gateY = hy + 22;
+    const gateH = 520;
+    const halfSpan = 215;
+
+    ctx.save();
+    // Blazing golden sanctuary core light behind doors
+    const coreR = 385;
+    const core = ctx.createRadialGradient(cx, gateY - gateH * 0.48, 16, cx, gateY - gateH * 0.48, coreR);
+    core.addColorStop(0, "#FFFBEB");
+    core.addColorStop(0.45, hexAlpha(pal.accentPrimary, 0.72 * open01));
+    core.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = core;
+    ctx.fillRect(cx - coreR, gateY - gateH * 0.48 - coreR, coreR * 2, coreR * 2);
+
+    // Carved Masonry Stone Arch Surround framing portal
+    ctx.fillStyle = "#161B26";
+    ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.62);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - halfSpan - 42, gateY);
+    ctx.lineTo(cx - halfSpan - 42, gateY - gateH * 0.65);
+    ctx.quadraticCurveTo(cx - halfSpan - 42, gateY - gateH - 55, cx, gateY - gateH - 85);
+    ctx.quadraticCurveTo(cx + halfSpan + 42, gateY - gateH - 55, cx + halfSpan + 42, gateY - gateH * 0.65);
+    ctx.lineTo(cx + halfSpan + 42, gateY);
+    ctx.lineTo(cx + halfSpan, gateY);
+    ctx.lineTo(cx + halfSpan, gateY - gateH * 0.65);
+    ctx.quadraticCurveTo(cx + halfSpan, gateY - gateH - 12, cx, gateY - gateH - 38);
+    ctx.quadraticCurveTo(cx - halfSpan, gateY - gateH - 12, cx - halfSpan, gateY - gateH * 0.65);
+    ctx.lineTo(cx - halfSpan, gateY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Beveled Left & Right Cedar Double Doors with brass panel moldings & pulls
+    for (const side of [-1, 1]) {
+      const dx = side === -1 ? cx - halfSpan : cx + halfSpan - doorW;
+      const woodG = ctx.createLinearGradient(dx, 0, dx + doorW, 0);
+      woodG.addColorStop(0, side === -1 ? "#1F120C" : "#3E2416");
+      woodG.addColorStop(1, side === -1 ? "#3E2416" : "#1F120C");
+      ctx.fillStyle = woodG;
+      ctx.strokeStyle = pal.accentPrimary;
+      ctx.lineWidth = 3.5;
+      ctx.fillRect(dx, gateY - gateH, doorW, gateH);
+      ctx.strokeRect(dx, gateY - gateH, doorW, gateH);
+
+      // Decorative recessed panel & ring pull when wide enough
+      if (doorW > 55) {
+        ctx.strokeStyle = hexAlpha(pal.celestialCore, 0.45);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(dx + 16, gateY - gateH + 34, doorW - 32, gateH * 0.38);
+        ctx.strokeRect(dx + 16, gateY - gateH * 0.48, doorW - 32, gateH * 0.38);
+        const pullX = side === -1 ? dx + doorW - 22 : dx + 22;
+        ctx.beginPath();
+        ctx.arc(pullX, gateY - gateH * 0.46, 10, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Golden floor light carpet spilling onto threshold steps
+    const spillG = ctx.createLinearGradient(0, gateY, 0, gateY + 340);
+    spillG.addColorStop(0, hexAlpha("#FEF3C7", 0.48 * open01));
+    spillG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = spillG;
+    ctx.beginPath();
+    ctx.moveTo(cx - halfSpan + doorW, gateY);
+    ctx.lineTo(cx + halfSpan - doorW, gateY);
+    ctx.lineTo(cx + 280, gateY + 340);
+    ctx.lineTo(cx - 280, gateY + 340);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig, cx, hy + 82, 0.96, undefined, open01);
+  } else if (sid === "scene_hourglass_passing_time") {
+    // Ornate Architectural Brass & Cut-Glass Hourglass on Stepped Stone Plinth!
+    const hgY = hy - 165;
+    ctx.save();
+    ctx.translate(cx, hgY);
+
+    // Ornate Top Cornice & Stepped Lower Brass Pedestal
+    const brassG = ctx.createLinearGradient(-145, 0, 145, 0);
+    brassG.addColorStop(0, "#78350F");
+    brassG.addColorStop(0.5, "#FDE68A");
+    brassG.addColorStop(1, "#78350F");
+    ctx.fillStyle = brassG;
+    ctx.strokeStyle = "#FFFBEB";
+    ctx.lineWidth = 2;
+    // Upper cornice & finial cap
+    ctx.fillRect(-138, -214, 276, 20);
+    ctx.strokeRect(-138, -214, 276, 20);
+    ctx.fillRect(-124, -228, 248, 14);
+    // Lower pedestal tiers
+    ctx.fillRect(-138, 194, 276, 22);
+    ctx.strokeRect(-138, 194, 276, 22);
+    ctx.fillRect(-156, 216, 312, 24);
+    ctx.strokeRect(-156, 216, 312, 24);
+
+    // Fluted Vertical Brass Framing Pillars
+    for (const px of [-122, 122]) {
+      ctx.fillStyle = brassG;
+      ctx.fillRect(px - 6, -194, 12, 388);
+    }
+
+    // Hourglass Glass Bulb + Specular Glass Glint Curve
+    ctx.strokeStyle = pal.accentPrimary;
+    ctx.lineWidth = 5.5;
+    ctx.fillStyle = hexAlpha(pal.skyHorizon, 0.25);
+    ctx.beginPath();
+    ctx.moveTo(-104, -194);
+    ctx.lineTo(104, -194);
+    ctx.quadraticCurveTo(92, -45, 10, 0);
+    ctx.quadraticCurveTo(92, 45, 104, 194);
+    ctx.lineTo(-104, 194);
+    ctx.quadraticCurveTo(-92, 45, -10, 0);
+    ctx.quadraticCurveTo(-92, -45, -104, -194);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Specular white glass reflection highlight
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.36)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-82, -168);
+    ctx.quadraticCurveTo(-68, -68, -22, -18);
+    ctx.stroke();
+
+    // Upper depleting sand + lower growing mound + sparkling golden stream
+    const rem = 1 - p * 0.65;
+    ctx.fillStyle = pal.accentWarm;
+    ctx.beginPath();
+    ctx.moveTo(-70 * rem, -36 - 94 * rem);
+    ctx.lineTo(70 * rem, -36 - 94 * rem);
+    ctx.lineTo(6, -4);
+    ctx.lineTo(-6, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(-2.5, -2, 5, 192);
+    const botH = 48 + p * 86;
+    ctx.beginPath();
+    ctx.moveTo(-94, 190);
+    ctx.quadraticCurveTo(0, 190 - botH * 1.5, 94, 190);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  } else if (sid === "scene_olive_seed_barakah" || sid === "scene_autumn_tree_forgiving_leaves") {
+    // Ancient Rooted Living Tree with Multi-Depth Lit Canopy & Stone Terrace Mound!
+    const isOlive = sid === "scene_olive_seed_barakah";
+    const grow = isOlive ? 0.42 + 0.58 * rig.reveal01 : 1.0;
+    ctx.save();
+    ctx.translate(cx, hy + 34);
+    ctx.scale(grow, grow);
+
+    // Grounded Stone & Earth Terrace Mound under tree roots
+    ctx.fillStyle = "#14110E";
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 175, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gnarled Rooted Trunk & Forking Limbs
+    ctx.strokeStyle = "#2A1B12";
+    ctx.lineWidth = 24;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-36, 6);
+    ctx.quadraticCurveTo(-8, -12, 0, -90);
+    ctx.moveTo(36, 6);
+    ctx.quadraticCurveTo(8, -12, 0, -90);
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-10, -155, 8, -270);
+    ctx.moveTo(2, -175);
+    ctx.quadraticCurveTo(-88, -235, -138, -295);
+    ctx.moveTo(4, -195);
+    ctx.quadraticCurveTo(88, -250, 140, -305);
+    ctx.stroke();
+
+    // 3-Depth Lit Foliage Canopy (deep shadow core -> mid color -> key-lit upper clusters)
+    const canopyLayers = [
+      { col: isOlive ? "#0F291E" : "#3F2A14", alpha: 0.94, dx: -10, dy: 12, rScale: 1.08 },
+      { col: isOlive ? "#1E4D3B" : "#7C4A1E", alpha: 0.9, dx: 0, dy: 0, rScale: 0.98 },
+      { col: isOlive ? "#34785C" : "#C27824", alpha: 0.62, dx: 12, dy: -14, rScale: 0.82 },
+    ];
+    const crownCenters = [
+      [0, -325, 112],
+      [-125, -292, 86],
+      [128, -296, 86],
+      [-65, -368, 76],
+      [72, -368, 76],
+    ];
+    for (const ly of canopyLayers) {
+      ctx.fillStyle = hexAlpha(ly.col, ly.alpha);
+      for (const [bx, by, br] of crownCenters) {
+        ctx.beginPath();
+        ctx.arc(bx + ly.dx + Math.sin(tSec * 2 + bx) * 5, by + ly.dy, br * ly.rScale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Floating / shedding golden leaves + fallen leaves on terrace ground
+    for (let lf = 0; lf < 26; lf++) {
+      const lx = ((lf * 173 + tSec * (65 + (lf % 3) * 28)) % 980) + 50;
+      const ly = 640 + (((lf * 139 + tSec * 78) % 540));
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(tSec * 2.1 + lf);
+      ctx.fillStyle = hexAlpha(pal.accentPrimary, 0.85);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (!beat.symbolicOnly && sid === "scene_autumn_tree_forgiving_leaves") {
+      drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig, cx - 165, hy + 68, 0.96);
+    }
+  } else if (sid === "scene_cave_boulder_relief") {
+    // Rugged Multi-Crag Limestone Cave Cavern + Faceted Sunlit Rolling Boulder!
+    const rollX = cx + rig.reveal01 * 215;
+    ctx.save();
+    // Angular rocky cavern surround (cut out faceted cave mouth polygon!)
+    ctx.fillStyle = "#090B11";
+    ctx.beginPath();
+    ctx.rect(0, 0, W, hy + 22);
+    ctx.moveTo(cx - 265, hy + 18);
+    ctx.lineTo(cx - 245, hy - 145);
+    ctx.lineTo(cx - 175, hy - 235);
+    ctx.lineTo(cx - 48, hy - 275);
+    ctx.lineTo(cx + 86, hy - 260);
+    ctx.lineTo(cx + 210, hy - 185);
+    ctx.lineTo(cx + 265, hy - 70);
+    ctx.lineTo(cx + 275, hy + 18);
+    ctx.closePath();
+    ctx.fill("evenodd");
+
+    // Jagged inner limestone rim highlights
+    ctx.strokeStyle = hexAlpha(pal.accentWarm, 0.32);
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 265, hy + 18);
+    ctx.lineTo(cx - 245, hy - 145);
+    ctx.lineTo(cx - 175, hy - 235);
+    ctx.lineTo(cx - 48, hy - 275);
+    ctx.lineTo(cx + 86, hy - 260);
+    ctx.lineTo(cx + 210, hy - 185);
+    ctx.lineTo(cx + 265, hy - 70);
+    ctx.stroke();
+
+    // Faceted Heavy Boulder with dawn rim gradient & carved chisel planes
+    const bY = hy - 155;
+    const bR = 192;
+    const bGrad = ctx.createRadialGradient(rollX - 65, bY - 55, 18, rollX, bY, bR * 1.15);
+    bGrad.addColorStop(0, "#4B5563");
+    bGrad.addColorStop(0.55, "#1F2937");
+    bGrad.addColorStop(1, "#0B0E14");
+    ctx.fillStyle = bGrad;
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.55);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(rollX - 188, bY + 25);
+    ctx.lineTo(rollX - 165, bY - 108);
+    ctx.lineTo(rollX - 45, bY - 188);
+    ctx.lineTo(rollX + 95, bY - 172);
+    ctx.lineTo(rollX + 186, bY - 68);
+    ctx.lineTo(rollX + 192, bY + 65);
+    ctx.lineTo(rollX + 92, bY + 168);
+    ctx.lineTo(rollX - 88, bY + 162);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  } else if (sid === "scene_trial_clouds_parting_beam") {
+    const lightCue = cueEnvelope(beat.cues, "light_bloom", tSec);
+    // Grounded sanctuary stone portal plinth & glowing courtyard pool (rich even when symbolicOnly!)
+    ctx.save();
+    ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.34);
+    ctx.lineWidth = 3;
+    ctx.fillStyle = hexAlpha("#0A101E", 0.72);
+    // Distant open sanctuary archway silhouette on horizon
+    ctx.beginPath();
+    ctx.moveTo(cx - 175, hy + 8);
+    ctx.lineTo(cx - 175, hy - 140);
+    ctx.quadraticCurveTo(cx - 175, hy - 255, cx, hy - 270);
+    ctx.quadraticCurveTo(cx + 175, hy - 255, cx + 175, hy - 140);
+    ctx.lineTo(cx + 175, hy + 8);
+    ctx.lineTo(cx + 128, hy + 8);
+    ctx.lineTo(cx + 128, hy - 125);
+    ctx.quadraticCurveTo(cx + 128, hy - 210, cx, hy - 222);
+    ctx.quadraticCurveTo(cx - 128, hy - 210, cx - 128, hy - 125);
+    ctx.lineTo(cx - 128, hy + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Carved perspective courtyard path & reflected light pool in lower frame
+    const pathG = ctx.createLinearGradient(0, hy, 0, H);
+    pathG.addColorStop(0, hexAlpha(pal.accentWarm, 0.28 + lightCue * 0.18));
+    pathG.addColorStop(0.55, hexAlpha(pal.accentPrimary, 0.12));
+    pathG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = pathG;
+    ctx.beginPath();
+    ctx.moveTo(cx - 86, hy + 6);
+    ctx.lineTo(cx + 86, hy + 6);
+    ctx.lineTo(cx + 260, H - 180);
+    ctx.lineTo(cx - 260, H - 180);
+    ctx.closePath();
+    ctx.fill();
+
+    // Flagstone perspective rings
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.18);
+    ctx.lineWidth = 1.6;
+    for (let st = 1; st <= 4; st++) {
+      const sy = hy + st * 92;
+      ctx.beginPath();
+      ctx.moveTo(cx - 105 - st * 48, sy);
+      ctx.lineTo(cx + 105 + st * 48, sy);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig, cx, hy + 68, 1.02, undefined, lightCue);
+
+    ctx.save();
+    for (let m = 0; m < 28; m++) {
+      const mx = ((m * 211 + tSec * 28) % 980) + 50;
+      const my = 560 + (((m * 167 - tSec * 34) % 580 + 580) % 580);
+      const ma = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * 2.6 + m));
+      ctx.fillStyle = hexAlpha(pal.accentWarm, ma);
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.0 + (m % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else {
+    // Fallback safety (should never be reached for any of the 42 catalog scenes)
+    drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig);
+  }
+}
+
+const SPECIALIZED_SCENE_IDS = new Set<TikTokCinemaSceneId>([
+  "safi_spotlight_believer_mist",
+  "safi_spiral_erase_sins",
+  "safi_warning_steps_beam",
+  "safi_cracking_speech_bubble",
+  "safi_seven_orbs_grave_light",
+  "safi_breaking_gold_chain_ring",
+  "sabr_moonlight_prayer_dua",
+  "sabr_barrier_estrangement",
+  "sabr_grand_arch_chandeliers",
+  "sabr_masjid_brothers_salam",
+  "sabr_warm_room_nasiha",
+  "sabr_golden_deeds_spotlight",
+  "sabr_melting_candle_sacrifice",
+  "sabr_rainy_road_safar_car",
+  "sabr_bridge_over_chasm",
+  "sabr_tahajjud_wakeup_night",
+  "sabr_phone_vs_quran",
+  "sabr_heavy_boulder_relief",
+  "scene_rain_storm_mercy",
+  "scene_reading_book_sanctuary",
+  "scene_epic_halal_battle",
+  "scene_ocean_tempest_ark",
+  "scene_shattering_iron_chains",
+  "scene_raging_fire_warning",
+  "scene_jannah_waterfall_oasis",
+  "scene_mizan_scales_judgment",
+  "scene_sanctuary_doors_opening",
+  "scene_hourglass_passing_time",
+  "scene_olive_seed_barakah",
+  "scene_autumn_tree_forgiving_leaves",
+  "scene_cave_boulder_relief",
+  "scene_trial_clouds_parting_beam",
+]);
+
+export function hasBespokeSceneRenderer(sceneId: TikTokCinemaSceneId): boolean {
+  return SPECIALIZED_SCENE_IDS.has(sceneId) || isNoor90SetPiece(sceneId);
+}
+
+function drawForegroundCinemaFramingAndScrims(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  _rig: ScrubbedRigState,
+) {
+  const pal = beat.palette;
+
+  // Plane 6: Seamless feather-soft cinema edge vignette (ZERO hard curved seams!)
+  ctx.save();
+  const leftVig = ctx.createLinearGradient(0, 0, 125, 0);
+  leftVig.addColorStop(0, hexAlpha(pal.vignetteDark, 0.52));
+  leftVig.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = leftVig;
+  ctx.fillRect(0, 0, 125, H);
+
+  const rightVig = ctx.createLinearGradient(W, 0, W - 125, 0);
+  rightVig.addColorStop(0, hexAlpha(pal.vignetteDark, 0.52));
+  rightVig.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = rightVig;
+  ctx.fillRect(W - 125, 0, 125, H);
+
+  // Top Title Readability Scrim (`y = 0..455`) & Bottom Karaoke Subtitle Scrim (`y = 1285..1920`)
+  const topScrim = ctx.createLinearGradient(0, 0, 0, 455);
+  topScrim.addColorStop(0, hexAlpha(pal.vignetteDark, 0.78));
+  topScrim.addColorStop(0.65, hexAlpha(pal.vignetteDark, 0.34));
+  topScrim.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = topScrim;
+  ctx.fillRect(0, 0, W, 455);
+
+  // Bottom Karaoke Subtitle Scrim (`y = 1310..1920`, preserves mirror floor reflections at `y = 1150..1300`!)
+  const botScrim = ctx.createLinearGradient(0, 1300, 0, H);
+  botScrim.addColorStop(0, "rgba(0,0,0,0)");
+  botScrim.addColorStop(0.28, hexAlpha(pal.vignetteDark, 0.45));
+  botScrim.addColorStop(1, hexAlpha(pal.vignetteDark, 0.88));
+  ctx.fillStyle = botScrim;
+  ctx.fillRect(0, 1300, W, H - 1300);
+  ctx.restore();
+}
+
+function drawBedroomStage(ctx: any, cx: number, groundY: number) {
+  const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+  sky.addColorStop(0, "#050914");
+  sky.addColorStop(1, "#0E172E");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, groundY);
+
+  // Night bedroom window with stars + crescent
+  const wx = cx + 195;
+  const wy = 445;
+  ctx.fillStyle = "#14274E";
+  ctx.fillRect(wx, wy, 200, 290);
+  ctx.strokeStyle = "#1E293B";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(wx, wy, 200, 290);
+  ctx.fillStyle = "#F8FAFC";
+  ctx.beginPath();
+  ctx.arc(wx + 125, wy + 80, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  const floor = ctx.createLinearGradient(0, groundY, 0, H);
+  floor.addColorStop(0, "#0F172A");
+  floor.addColorStop(1, "#04060D");
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, groundY, W, H - groundY);
+
+  // Minimalist bed silhouette on left
+  ctx.fillStyle = "#1E293B";
+  ctx.fillRect(cx - 320, groundY - 62, 185, 62);
+  ctx.fillStyle = "#334155";
+  ctx.beginPath();
+  ctx.roundRect(cx - 320, groundY - 82, 56, 26, 8);
+  ctx.fill();
+
+  // Prayer rug waiting on right
+  ctx.fillStyle = "#5B191E";
+  ctx.strokeStyle = "#B48332";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx + 10, groundY + 12);
+  ctx.lineTo(cx + 185, groundY + 12);
+  ctx.lineTo(cx + 170, groundY - 4);
+  ctx.lineTo(cx + 25, groundY - 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawPhoneVsQuranStage(ctx: any, cx: number, groundY: number, p: number) {
+  const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+  sky.addColorStop(0, "#060913");
+  sky.addColorStop(1, "#131C30");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, groundY);
+
+  const floor = ctx.createLinearGradient(0, groundY, 0, H);
+  floor.addColorStop(0, "#192030");
+  floor.addColorStop(1, "#05070D");
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, groundY, W, H - groundY);
+
+  // Cold blue smartphone glow on left (dims as character turns away)
+  const phoneDim = 1 - clamp01((p - 0.35) / 0.35) * 0.7;
+  ctx.save();
+  ctx.globalAlpha = phoneDim;
+  const pGlow = ctx.createRadialGradient(cx - 210, groundY - 95, 6, cx - 210, groundY - 95, 165);
+  pGlow.addColorStop(0, "rgba(96, 165, 250, 0.55)");
+  pGlow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = pGlow;
+  ctx.beginPath();
+  ctx.arc(cx - 210, groundY - 95, 165, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#0F172A";
+  ctx.strokeStyle = "#60A5FA";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(cx - 232, groundY - 135, 44, 78, 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Warm illuminated open Mushaf on wooden rehal on right
+  const qx = cx + 175;
+  const qy = groundY - 42;
+  const qGlow = ctx.createRadialGradient(qx, qy - 10, 8, qx, qy - 10, 240);
+  qGlow.addColorStop(0, "rgba(255, 243, 196, 0.52)");
+  qGlow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = qGlow;
+  ctx.beginPath();
+  ctx.arc(qx, qy - 10, 240, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#5B371C";
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(qx - 65, groundY);
+  ctx.lineTo(qx + 55, qy - 12);
+  ctx.moveTo(qx + 65, groundY);
+  ctx.lineTo(qx - 55, qy - 12);
+  ctx.stroke();
+
+  ctx.fillStyle = "#FFF7E0";
+  ctx.strokeStyle = "#F5CB63";
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(qx, qy - 6);
+  ctx.quadraticCurveTo(qx - 52, qy - 24, qx - 96, qy - 20);
+  ctx.lineTo(qx - 82, qy - 66);
+  ctx.quadraticCurveTo(qx - 42, qy - 70, qx, qy - 46);
+  ctx.quadraticCurveTo(qx + 42, qy - 70, qx + 82, qy - 66);
+  ctx.lineTo(qx + 96, qy - 20);
+  ctx.quadraticCurveTo(qx + 52, qy - 24, qx, qy - 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawChasmCliffsStage(ctx: any, cx: number, groundY: number) {
+  // Deep canyon chasm walls on left & right framing the glowing gap at center
+  ctx.fillStyle = "#080A10";
+  ctx.beginPath();
+  ctx.moveTo(0, groundY - 12);
+  ctx.lineTo(cx - 195, groundY - 12);
+  ctx.lineTo(cx - 245, H);
+  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(W, groundY - 12);
+  ctx.lineTo(cx + 195, groundY - 12);
+  ctx.lineTo(cx + 245, H);
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * Renders any of the 18 Sabr Stories (@sabr.stories4) × SafiDeen (@safideenn) specialized scenes.
+ */
+function renderSabrSafiSpecializedWorld(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  tSec: number,
+  p: number,
+  shotDur: number,
+  physP: number,
+  rig: ScrubbedRigState,
+  voiceEnergy: number,
+): boolean {
+  const sid = beat.sceneId;
+  const cx = W * 0.5 - rig.camPanX * 0.35;
+  const hy = beat.horizonY;
+  const rimColor = beat.palette.specularHighlight;
+
+  switch (sid) {
+    case "safi_spotlight_believer_mist":
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "champagne_gold",
+        lightX: cx,
+        lightY: 445,
+        groundY: hy,
+        showSpotlightCone: true,
+        showBulbStarburst: true,
+      });
+      drawSafiPainterlyMistFloor(ctx, hy, tSec, "silver_mist");
+      renderSabrSafiChoreography({
+        ctx,
+        choreography: beat.actorChoreography,
+        skin: beat.characterSkin,
+        cx,
+        groundY: hy,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        rimColor,
+      });
+      return true;
+
+    case "safi_spiral_erase_sins":
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "champagne_gold",
+        lightX: cx,
+        lightY: 430,
+        groundY: hy,
+        showSpotlightCone: true,
+        showBulbStarburst: true,
+      });
+      drawSafiPainterlyMistFloor(ctx, hy, tSec, "warm_gold_mist");
+      if (!beat.symbolicOnly && beat.characterSkin !== "none") {
+        drawSpiralSinToGoldRibbon(ctx, cx, hy - 18, hy - 295, p, tSec);
+        renderSabrSafiChoreography({
+          ctx,
+          choreography: beat.actorChoreography,
+          skin: beat.characterSkin,
+          cx,
+          groundY: hy,
+          p,
+          tSec,
+          shotDurSec: shotDur,
+          rimColor,
+        });
+      }
+      drawNumberedOrbsArc(
+        ctx,
+        cx,
+        hy - 120,
+        beat.numberCount || 7,
+        p,
+        tSec,
+        beat.symbolicOnly ? "mushaf" : "believer",
+      );
+      return true;
+
+    case "safi_warning_steps_beam":
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "warning_crimson",
+        lightX: cx,
+        lightY: 435,
+        groundY: hy,
+        showSpotlightCone: true,
+        showBulbStarburst: true,
+      });
+      drawSafiPainterlyMistFloor(ctx, hy, tSec, "silver_mist");
+      drawWarningStepsInBeam(ctx, cx, 865, beat.numberCount || 5, p, tSec);
+      return true;
+
+    case "safi_cracking_speech_bubble":
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "champagne_gold",
+        lightX: cx,
+        lightY: 265,
+        groundY: hy,
+        showSpotlightCone: true,
+        showBulbStarburst: false,
+      });
+      drawSafiPainterlyMistFloor(ctx, hy, tSec, "silver_mist");
+      drawCrackingGoldSpeechBubble(ctx, cx, 845, p, tSec);
+      return true;
+
+    case "safi_seven_orbs_grave_light":
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "champagne_gold",
+        lightX: cx,
+        lightY: 265,
+        groundY: hy,
+        showSpotlightCone: true,
+        showBulbStarburst: false,
+      });
+      drawSafiPainterlyMistFloor(ctx, hy, tSec, "warm_gold_mist");
+      drawNumberedOrbsArc(ctx, cx, hy - 95, beat.numberCount || 7, p, tSec, "grave");
+      return true;
+
+    case "safi_breaking_gold_chain_ring":
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "champagne_gold",
+        lightX: cx,
+        lightY: 675,
+        groundY: hy,
+        showSpotlightCone: false,
+        showBulbStarburst: false,
+      });
+      drawSafiPainterlyMistFloor(ctx, hy, tSec, "silver_mist");
+      drawBreakingGoldChainRing(ctx, cx, 860, physP, tSec);
+      return true;
+
+    case "sabr_moonlight_prayer_dua":
+      drawSabrMoonlitPrayerRoom(ctx, hy, tSec);
+      renderSabrSafiChoreography({
+        ctx,
+        choreography: beat.actorChoreography,
+        skin: beat.characterSkin,
+        cx,
+        groundY: hy,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        rimColor,
+      });
+      return true;
+
+    case "sabr_barrier_estrangement":
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "obsidian_sabr",
+        lightX: cx,
+        lightY: 850,
+        groundY: hy,
+        showSpotlightCone: false,
+        showBulbStarburst: false,
+      });
+      renderSabrSafiChoreography({
+        ctx,
+        choreography: beat.actorChoreography,
+        skin: beat.characterSkin,
+        cx,
+        groundY: hy,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        rimColor,
+      });
+      return true;
+
+    case "sabr_grand_arch_chandeliers":
+      drawSabrGrandIlluminatedArchway(ctx, cx, hy, tSec);
+      renderSabrSafiChoreography({
+        ctx,
+        choreography: beat.actorChoreography,
+        skin: beat.characterSkin,
+        cx,
+        groundY: hy + 18,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        rimColor,
+      });
+      return true;
+
+    case "sabr_masjid_brothers_salam":
+    case "sabr_warm_room_nasiha":
+      drawSabrWarmMasjidInterior(ctx, cx, hy);
+      renderSabrSafiChoreography({
+        ctx,
+        choreography: beat.actorChoreography,
+        skin: beat.characterSkin,
+        cx,
+        groundY: hy + 38,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        rimColor,
+      });
+      return true;
+
+    case "sabr_golden_deeds_spotlight":
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "obsidian_sabr",
+        lightX: cx,
+        lightY: 270,
+        groundY: hy,
+        showSpotlightCone: true,
+        showBulbStarburst: false,
+      });
+      renderSabrSafiChoreography({
+        ctx,
+        choreography: "stack_golden_deeds",
+        skin: beat.symbolicOnly ? "none" : "sabr_ivory_glow",
+        cx,
+        groundY: hy,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        rimColor,
+        deedBrickLabelsBg: beat.deedBrickLabelsBg,
+      });
+      return true;
+
+    case "sabr_melting_candle_sacrifice":
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "obsidian_sabr",
+        lightX: cx - 75,
+        lightY: 850,
+        groundY: hy,
+        showSpotlightCone: false,
+        showBulbStarburst: false,
+      });
+      drawSabrMeltingCandleAndSapling(ctx, cx, hy, p, tSec);
+      return true;
+
+    case "sabr_rainy_road_safar_car": {
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "obsidian_sabr",
+        lightX: cx,
+        lightY: 450,
+        groundY: hy,
+        showSpotlightCone: false,
+        showBulbStarburst: false,
+      });
+      const carX = cx + 105;
+      const domeP = clamp01((p - 0.62) / 0.35);
+      drawSabrSafarCarAndWetRoad(ctx, carX, hy, tSec, domeP);
+      renderSabrSafiChoreography({
+        ctx,
+        choreography: beat.actorChoreography,
+        skin: beat.characterSkin,
+        cx,
+        groundY: hy,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        rimColor,
+        extraState: { carX },
+      });
+      return true;
+    }
+
+    case "sabr_bridge_over_chasm":
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "obsidian_sabr",
+        lightX: cx,
+        lightY: 450,
+        groundY: hy,
+        showSpotlightCone: true,
+        showBulbStarburst: false,
+      });
+      drawChasmCliffsStage(ctx, cx, hy);
+      renderSabrSafiChoreography({
+        ctx,
+        choreography: beat.actorChoreography,
+        skin: beat.characterSkin,
+        cx,
+        groundY: hy,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        rimColor,
+      });
+      return true;
+
+    case "sabr_tahajjud_wakeup_night":
+      drawBedroomStage(ctx, cx, hy);
+      renderSabrSafiChoreography({
+        ctx,
+        choreography: beat.actorChoreography,
+        skin: beat.characterSkin,
+        cx,
+        groundY: hy,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        rimColor,
+      });
+      return true;
+
+    case "sabr_phone_vs_quran":
+      drawPhoneVsQuranStage(ctx, cx, hy, p);
+      renderSabrSafiChoreography({
+        ctx,
+        choreography: beat.actorChoreography,
+        skin: beat.characterSkin,
+        cx,
+        groundY: hy,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        rimColor,
+      });
+      return true;
+
+    case "sabr_heavy_boulder_relief":
+      drawSafiVelvetAtmosphereAndSpotlight(ctx, {
+        tSec,
+        voiceEnergy,
+        mode: "obsidian_sabr",
+        lightX: cx + 15,
+        lightY: 440,
+        groundY: hy,
+        showSpotlightCone: clamp01((p - 0.45) / 0.35) > 0.05,
+        showBulbStarburst: false,
+      });
+      drawSafiPainterlyMistFloor(ctx, hy, tSec, "silver_mist");
+      renderSabrSafiChoreography({
+        ctx,
+        choreography: beat.actorChoreography,
+        skin: beat.characterSkin,
+        cx,
+        groundY: hy,
+        p,
+        tSec,
+        shotDurSec: shotDur,
+        rimColor,
+      });
+      return true;
+
+    default:
+      return false;
+  }
+}
+
+function renderSingleBeatWorld(
+  ctx: any,
+  beat: TikTokCinemaBeat,
+  tSec: number,
+  voiceEnergy: number,
+) {
+  const { shotDur, p, physP } = getBeatShotWindow(beat, tSec);
+  const rig = evaluateGsapRig(beat, p);
+  const framing = planShotFraming(beat, tSec);
+  const effZoom = rig.camZoom * framing.zoom;
+
+  ctx.save();
+  // Apply Shot Grammar framing (Wide -> Medium -> Detail) around optical subject anchor
+  ctx.translate(framing.anchorX, framing.anchorY);
+  ctx.scale(effZoom, effZoom);
+  ctx.translate(-framing.anchorX, -framing.anchorY);
+
+  if (renderSabrSafiSpecializedWorld(ctx, beat, tSec, p, shotDur, physP, rig, voiceEnergy)) {
+    // Rendered Sabr × SafiDeen specialized scene cleanly!
+  } else if (
+    renderNoorSetPiece({
+      ctx,
+      beat,
+      tSec,
+      p,
+      shotDur,
+      rig,
+      voiceEnergy,
+      drawActor: (ox, oy, sm, cp) => drawArticulatedBeatActor(ctx, beat, tSec, p, shotDur, rig, ox, oy, sm, undefined, cp),
+    })
+  ) {
+    // Rendered bespoke Noor 9.0 architectural / environmental set piece cleanly!
+  } else if (beat.sceneId === "scene_rain_storm_mercy") {
+    renderSceneRainStormMercy(ctx, beat, tSec, p, rig, voiceEnergy);
+  } else if (beat.sceneId === "scene_reading_book_sanctuary") {
+    renderSceneReadingBookSanctuary(ctx, beat, tSec, p, rig, voiceEnergy);
+  } else if (beat.sceneId === "scene_epic_halal_battle") {
+    renderSceneEpicHalalBattle(ctx, beat, tSec, p, rig, voiceEnergy);
+  } else {
+    renderRemainingWorlds(ctx, beat, tSec, p, rig, voiceEnergy);
+  }
+
+  drawAmbientAtmosphere(ctx, beat, tSec, rig.camPanX, voiceEnergy);
+
+  ctx.restore();
+  drawForegroundCinemaFramingAndScrims(ctx, beat, rig);
+}
+
+// Reuse a single offscreen crossfade canvas so 0.45s transitions allocate ZERO per-frame memory!
+let sharedCrossfadeCanvas: any = null;
+
+/**
+ * Main entry point called at 60fps from `renderMotionFrame` when `artEngine === "live_tiktok_cinema"`.
+ * Renders the exact spoken beat's 6-layer 2.5D world with smooth 0.45s cinema cross-dissolves across shots!
+ */
+export function renderTikTok25DCinemaFrame(params: {
+  ctx: any;
+  cinemaPlan: TikTokCinemaPlan;
+  tSec: number;
+  voiceEnergy: number;
+  createOffscreenCanvas?: (w: number, h: number) => any;
+}): TikTokCinemaBeat {
+  const { ctx, cinemaPlan, tSec, voiceEnergy } = params;
+  setAtmosphereCanvasFactory(params.createOffscreenCanvas);
+  const beats = cinemaPlan.beats;
+  let activeIdx = 0;
+  for (let i = 0; i < beats.length; i++) {
+    if (tSec >= beats[i].startSec && (tSec < beats[i].endSec || i === beats.length - 1)) {
+      activeIdx = i;
+      break;
+    }
+  }
+
+  const activeBeat = beats[activeIdx];
+  const prevBeat = activeIdx > 0 ? beats[activeIdx - 1] : undefined;
+  const activeShotStart = activeBeat.shotStartSec ?? activeBeat.startSec;
+  const localT = Math.max(0, tSec - activeShotStart);
+  const transitionSec = 0.45;
+  const isNewShot =
+    prevBeat !== undefined &&
+    (prevBeat.shotIndex !== undefined && activeBeat.shotIndex !== undefined
+      ? prevBeat.shotIndex !== activeBeat.shotIndex
+      : prevBeat.sceneId !== activeBeat.sceneId);
+
+  if (
+    isNewShot &&
+    prevBeat &&
+    localT < transitionSec &&
+    params.createOffscreenCanvas
+  ) {
+    if (!sharedCrossfadeCanvas) {
+      sharedCrossfadeCanvas = params.createOffscreenCanvas(W, H);
+    }
+    renderSingleBeatWorld(ctx, prevBeat, tSec, voiceEnergy);
+    const offCtx = sharedCrossfadeCanvas.getContext("2d");
+    offCtx.clearRect(0, 0, W, H);
+    renderSingleBeatWorld(offCtx, activeBeat, tSec, voiceEnergy);
+
+    const tKind = pickTransitionKind(prevBeat, activeBeat);
+    renderShotTransition({
+      ctx,
+      offCanvas: sharedCrossfadeCanvas,
+      prevBeat,
+      activeBeat,
+      u01: clamp01(localT / transitionSec),
+      kind: tKind,
+    });
+  } else {
+    renderSingleBeatWorld(ctx, activeBeat, tSec, voiceEnergy);
+  }
+
+  return activeBeat;
+}

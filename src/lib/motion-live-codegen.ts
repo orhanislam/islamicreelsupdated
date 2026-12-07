@@ -140,13 +140,22 @@ export interface LiveShotRuntimeContext {
   /**
    * Multi-Layer Cinema Compositing Split:
    *  - "all" (default): Draws physical actors/props, full-frame volumetric atmosphere, AND crisp 1080p visual explainers
+   *  - "live_world_bg_1080p": Draws ONLY bespoke live background world details behind the actor (keeps foreground layers 100% transparent!)
    *  - "actor_3d_card": Draws ONLY solid physical actors & grounded 3D props (zero blurry text & zero rectangular halo chops!)
    *  - "atmosphere_bg_1080p": Draws ONLY full-frame sky clouds, rain/mist, crescent dawn & horizon aurora BEHIND the actor
    *  - "atmosphere_fg_1080p": Draws ONLY full-frame volumetric light beams, dua rays, sparks, ripples & particles OVER the actor
    *  - "explainer_1080p": Skips duplicate physical actors/props (returns exact skeleton coordinates!) and draws
    *    ONLY razor-sharp native 1080x1920 @ 60fps visual explainer callouts, arrows, stacks, meters & comparison cards!
    */
-  renderLayer?: "all" | "actor_3d_card" | "atmosphere_bg_1080p" | "atmosphere_fg_1080p" | "explainer_1080p";
+  renderLayer?:
+    | "all"
+    | "live_world_bg_1080p"
+    | "actor_3d_card"
+    | "atmosphere_bg_1080p"
+    | "atmosphere_fg_1080p"
+    | "explainer_1080p";
+  /** Live per-shot 3D/2.5D architectural & atmospheric world directive (`Live3DSceneDirective`) */
+  live3DSpec?: Record<string, any>;
   /** Active Blender 4.2 Cycles 3D story scene (calibrates floor horizon, reflection, & lighting grade!) */
   storyScene?: Blender3DStorySceneId;
   /** Optional exact camera-projected 3D floor Y override from Blender's `world_to_camera_view`! */
@@ -529,6 +538,24 @@ export interface Live2DCanvasApi {
   drawWaterBasin: (cx: number, bottomY: number, t?: number, splashIntensity?: number) => void;
   /** Runs one of the 31 full multi-stage kinematic real-action choreographies directly from p=0..1 */
   playRealAction: (actionId: RealActionId, p: number, t: number, voice?: number) => void;
+  /** Active render layer ("all" | "live_world_bg_1080p" | "actor_3d_card" | "atmosphere_bg_1080p" | "atmosphere_fg_1080p" | "explainer_1080p") */
+  RENDER_LAYER:
+    | "all"
+    | "live_world_bg_1080p"
+    | "actor_3d_card"
+    | "atmosphere_bg_1080p"
+    | "atmosphere_fg_1080p"
+    | "explainer_1080p";
+  /** Renders the full procedural live 1080x1920 world (active on "live_world_bg_1080p" or non-overlay "all") */
+  drawLiveWorld: (overrides?: Record<string, any>) => void;
+  /** Renders the smooth Screenshot-1-grade perspective courtyard floor (active on "live_world_bg_1080p" or non-overlay "all") */
+  drawPerspectiveFloor: (opts?: Record<string, any>) => void;
+  /** Renders a parametric Islamic sanctuary archway (active on "live_world_bg_1080p" or non-overlay "all") */
+  drawIslamicArch: (opts?: Record<string, any>) => void;
+  /** Renders a distant parallax horizon backdrop (active on "live_world_bg_1080p" or non-overlay "all") */
+  drawDistantHorizon: (opts?: Record<string, any>) => void;
+  /** Renders a pendulum-swaying brass sanctuary lantern on a chain (active on "live_world_bg_1080p" or non-overlay "all") */
+  drawHangingLantern: (x: number, y: number, ropeLen?: number, swayRad?: number, glow?: number) => void;
 }
 
 export type CompiledLiveShotFn = (
@@ -591,15 +618,23 @@ export function createLive2DCanvasApi(
   runtimeCtx?: LiveShotRuntimeContext,
   curP = 0.5,
   curT = 0,
+  curVoice = 0.5,
 ): Live2DCanvasApi {
   const W = 1080;
   const H = 1920;
   const CX = 520;
   const CY = 865;
   const FOR_BLENDER_3D_CARD = Boolean(runtimeCtx?.forBlender3DCard);
-  const RENDER_LAYER: "all" | "actor_3d_card" | "atmosphere_bg_1080p" | "atmosphere_fg_1080p" | "explainer_1080p" =
+  const RENDER_LAYER:
+    | "all"
+    | "live_world_bg_1080p"
+    | "actor_3d_card"
+    | "atmosphere_bg_1080p"
+    | "atmosphere_fg_1080p"
+    | "explainer_1080p" =
     runtimeCtx?.renderLayer || (FOR_BLENDER_3D_CARD ? "actor_3d_card" : "all");
   const SKIP_PHYSICAL =
+    RENDER_LAYER === "live_world_bg_1080p" ||
     RENDER_LAYER === "explainer_1080p" ||
     RENDER_LAYER === "atmosphere_bg_1080p" ||
     RENDER_LAYER === "atmosphere_fg_1080p";
@@ -615,6 +650,10 @@ export function createLive2DCanvasApi(
   const expl = <T extends (...args: any[]) => any>(fn: T): T =>
     (SKIP_EXPLAINER ? ((() => {}) as unknown as T) : fn);
   const IS_3D_OVERLAY = Boolean(runtimeCtx?.overlayOn3DBackground) || FOR_BLENDER_3D_CARD;
+  const SKIP_WORLD_BG =
+    RENDER_LAYER !== "live_world_bg_1080p" && !(RENDER_LAYER === "all" && !IS_3D_OVERLAY);
+  const worldBg = <T extends (...args: any[]) => any>(fn: T): T =>
+    (SKIP_WORLD_BG ? ((() => {}) as unknown as T) : fn);
   const APPLY_3D_LIGHTING = FOR_BLENDER_3D_CARD
     ? false
     : runtimeCtx?.apply3DLighting !== undefined
@@ -4163,7 +4202,1096 @@ export function createLive2DCanvasApi(
     drawHourglass: phys(drawHourglass),
     drawWaterBasin: phys(drawWaterBasin),
     playRealAction: phys(playRealAction),
+    RENDER_LAYER,
+    drawLiveWorld: worldBg((overrides?: Record<string, any>) => {
+      renderProceduralLiveWorldFromDirective(ctx, {
+        spec: { ...(runtimeCtx?.live3DSpec || {}), ...(overrides || {}) },
+        palette: pal,
+        p: curP,
+        localT: curT,
+        tSecGlobal: runtimeCtx?.tSecGlobal,
+        voiceEnergy: runtimeCtx?.prosodyFrame?.rmsEnergy01 ?? curVoice,
+        groundY: GROUND_Y,
+      });
+    }),
+    drawPerspectiveFloor: worldBg((opts?: Record<string, any>) => {
+      const merged = { ...(runtimeCtx?.live3DSpec || {}), ...(opts || {}) };
+      renderLivePerspectiveCourtyardFloorLayer(ctx, merged, pal, {
+        vpX: Number(opts?.vpX ?? 540),
+        horizonY: Number(opts?.horizonY ?? 825),
+        groundY: Number(opts?.groundY ?? GROUND_Y),
+        fovScale: 1,
+        localT: curT,
+      });
+    }),
+    drawIslamicArch: worldBg((opts?: Record<string, any>) => {
+      const merged = { ...(runtimeCtx?.live3DSpec || {}), ...(opts || {}) };
+      renderLiveParametricSanctuaryLayer(ctx, merged, pal, {
+        cx: Number(opts?.cx ?? 540),
+        archBaseY: Number(opts?.bottomY ?? opts?.archBaseY ?? 982),
+        horizonY: Number(opts?.horizonY ?? 825),
+        fovScale: Number(opts?.scale ?? 1),
+        localT: curT,
+        voiceEnergy: runtimeCtx?.prosodyFrame?.rmsEnergy01 ?? curVoice,
+      });
+    }),
+    drawDistantHorizon: worldBg((opts?: Record<string, any>) => {
+      const merged = { ...(runtimeCtx?.live3DSpec || {}), ...(opts || {}) };
+      renderLiveHorizonBackdropLayer(ctx, merged, pal, {
+        panX: Number(opts?.panX ?? 0),
+        horizonY: Number(opts?.horizonY ?? 825),
+        localT: curT,
+        p: curP,
+      });
+    }),
+    drawHangingLantern: worldBg((x: number, y: number, ropeLen = 110, swayRad = 0, glow = 0.72) => {
+      renderSuspendedBrassLantern(ctx, x, y, ropeLen, swayRad, glow, pal.accent, pal.accentGlow);
+    }),
   };
+}
+
+// ============================================================================
+// 100% LIVE PROCEDURAL 2.5D/3D-PERSPECTIVE WORLD SYNTHESIZER (1080x1920 @ 60FPS)
+// ============================================================================
+
+function mixLiveWorldU32(n: number): number {
+  let h = n >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+function liveSeedUnit(seed: number, salt: number): number {
+  return (mixLiveWorldU32(((seed >>> 0) ^ (salt >>> 0)) >>> 0) % 10000) / 10000;
+}
+
+function hexToLinearRgb(hex: string, fallback: [number, number, number]): [number, number, number] {
+  const m = String(hex || "").trim().match(/^#?([0-9a-f]{6})$/i);
+  if (!m) return fallback;
+  const v = parseInt(m[1], 16);
+  const r = ((v >> 16) & 255) / 255;
+  const g = ((v >> 8) & 255) / 255;
+  const b = (v & 255) / 255;
+  return [Math.pow(r, 2.2), Math.pow(g, 2.2), Math.pow(b, 2.2)];
+}
+
+function readLinRgb(
+  val: unknown,
+  fallback: [number, number, number],
+  minLin = 0,
+  maxLin = 1,
+): [number, number, number] {
+  if (Array.isArray(val) && val.length === 3) {
+    const a = Number(val[0]);
+    const b = Number(val[1]);
+    const c = Number(val[2]);
+    if (Number.isFinite(a) && Number.isFinite(b) && Number.isFinite(c)) {
+      const scale = Math.max(a, b, c) > 1.05 ? 1 / 255 : 1;
+      return [
+        Math.max(minLin, Math.min(maxLin, a * scale)),
+        Math.max(minLin, Math.min(maxLin, b * scale)),
+        Math.max(minLin, Math.min(maxLin, c * scale)),
+      ];
+    }
+  }
+  return fallback;
+}
+
+function linToSrgbByte(lin: number): number {
+  const c = Math.max(0, Math.min(1, Number.isFinite(lin) ? lin : 0));
+  return Math.max(0, Math.min(255, Math.round(Math.pow(c, 1 / 2.2) * 255)));
+}
+
+function linRgbCss(rgb: [number, number, number], alpha = 1, mult = 1): string {
+  const r = linToSrgbByte(rgb[0] * mult);
+  const g = linToSrgbByte(rgb[1] * mult);
+  const b = linToSrgbByte(rgb[2] * mult);
+  if (alpha >= 0.999) return `rgb(${r}, ${g}, ${b})`;
+  return `rgba(${r}, ${g}, ${b}, ${clamp01(alpha).toFixed(3)})`;
+}
+
+function renderSuspendedBrassLantern(
+  ctx: any,
+  anchorX: number,
+  anchorY: number,
+  ropeLen: number,
+  swayRad: number,
+  glow01: number,
+  goldCss: string,
+  glowCss: string,
+): void {
+  const safeRope = Math.max(24, Math.min(340, Number.isFinite(ropeLen) ? ropeLen : 110));
+  const ang = Math.max(-0.35, Math.min(0.35, Number.isFinite(swayRad) ? swayRad : 0));
+  const tipX = anchorX + Math.sin(ang) * safeRope;
+  const tipY = anchorY + Math.cos(ang) * safeRope;
+  const gl = clamp01(glow01);
+
+  ctx.save();
+  // Suspension chain
+  ctx.strokeStyle = goldCss;
+  ctx.globalAlpha = 0.72;
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(anchorX, anchorY);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+
+  ctx.translate(tipX, tipY);
+  ctx.rotate(ang * 0.85);
+
+  // Soft volumetric Noor halo around lantern glass
+  const haloR = 46 + gl * 36;
+  const halo = ctx.createRadialGradient(0, 22, 2, 0, 22, haloR);
+  halo.addColorStop(0, `rgba(255, 244, 200, ${(0.38 + gl * 0.36).toFixed(3)})`);
+  halo.addColorStop(0.45, glowCss);
+  halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 22, haloR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Brass dome cap
+  ctx.fillStyle = goldCss;
+  ctx.beginPath();
+  ctx.moveTo(-12, 6);
+  ctx.quadraticCurveTo(0, -6, 12, 6);
+  ctx.closePath();
+  ctx.fill();
+
+  // Faceted hexagonal fanoos glass body
+  const bodyGrad = ctx.createLinearGradient(0, 6, 0, 38);
+  bodyGrad.addColorStop(0, `rgba(255, 248, 218, ${(0.72 + gl * 0.25).toFixed(3)})`);
+  bodyGrad.addColorStop(1, `rgba(245, 188, 76, ${(0.55 + gl * 0.30).toFixed(3)})`);
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = goldCss;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-11, 6);
+  ctx.lineTo(11, 6);
+  ctx.lineTo(15, 20);
+  ctx.lineTo(9, 36);
+  ctx.lineTo(-9, 36);
+  ctx.lineTo(-15, 20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Lower brass finial
+  ctx.fillStyle = goldCss;
+  ctx.beginPath();
+  ctx.moveTo(-7, 36);
+  ctx.lineTo(7, 36);
+  ctx.lineTo(0, 46);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function renderCarvedCrescentMoon(
+  ctx: any,
+  cx: number,
+  cy: number,
+  radius: number,
+  openSide: 1 | -1,
+  moonCss: string,
+  glowCss: string,
+): void {
+  ctx.save();
+  // Atmospheric corona
+  const halo = ctx.createRadialGradient(cx, cy, radius * 0.35, cx, cy, radius * 3.4);
+  halo.addColorStop(0, `rgba(255, 246, 214, 0.30)`);
+  halo.addColorStop(0.42, glowCss);
+  halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius * 3.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Exact analytical two-circle crescent path (zero destination-out alpha holes!)
+  const innerOffset = radius * 0.44 * openSide;
+  const innerR = radius * 0.86;
+  ctx.fillStyle = moonCss;
+  ctx.beginPath();
+  const steps = 40;
+  for (let i = 0; i <= steps; i++) {
+    const th = -Math.PI * 0.78 + (i / steps) * Math.PI * 1.56;
+    const x = cx + Math.cos(th + (openSide < 0 ? 0 : Math.PI)) * radius;
+    const y = cy + Math.sin(th + (openSide < 0 ? 0 : Math.PI)) * radius;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  for (let i = steps; i >= 0; i--) {
+    const th = -Math.PI * 0.68 + (i / steps) * Math.PI * 1.36;
+    const x = cx + innerOffset + Math.cos(th + (openSide < 0 ? 0 : Math.PI)) * innerR;
+    const y = cy + Math.sin(th + (openSide < 0 ? 0 : Math.PI)) * innerR;
+    ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function renderLiveHorizonBackdropLayer(
+  ctx: any,
+  spec: Record<string, any>,
+  pal: MotionPaletteSpec,
+  opts: { panX: number; horizonY: number; localT: number; p: number },
+): void {
+  const W = 1080;
+  const seed = Math.abs(Number(spec?.proceduralSeed || 1337)) | 0;
+  const backdrop = String(spec?.horizonBackdrop || "distant_minaret_skyline");
+  const stoneRgb = readLinRgb(spec?.stoneRgb, hexToLinearRgb(pal.bgInner, [0.04, 0.06, 0.11]), 0.01, 0.30);
+  const skyLowRgb = readLinRgb(spec?.skyLowRgb, [0.05, 0.11, 0.21], 0.01, 0.50);
+  const goldRgb = readLinRgb(spec?.goldRgb, [0.85, 0.65, 0.25], 0.2, 1.0);
+  const hy = opts.horizonY;
+  const px = opts.panX;
+
+  ctx.save();
+  if (backdrop === "misty_mountain_silhouettes") {
+    for (let layer = 0; layer < 3; layer++) {
+      const par = px * (0.28 + layer * 0.18);
+      const baseH = 195 - layer * 48;
+      const mult = 0.42 + (2 - layer) * 0.22;
+      ctx.fillStyle = linRgbCss(stoneRgb, 0.88, mult);
+      ctx.beginPath();
+      ctx.moveTo(-60, hy + 4);
+      const segs = 9;
+      for (let i = 0; i <= segs; i++) {
+        const x = -60 + (i / segs) * (W + 120) + par;
+        const peak =
+          baseH *
+          (0.45 + 0.55 * liveSeedUnit(seed, 0x4100 + layer * 31 + i)) *
+          (i % 2 === 0 ? 1.0 : 0.58);
+        ctx.lineTo(x, hy - peak);
+      }
+      ctx.lineTo(W + 80, hy + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Soft valley mist band between mountain ridges
+      const mist = ctx.createLinearGradient(0, hy - baseH * 0.45, 0, hy + 2);
+      mist.addColorStop(0, "rgba(255,255,255,0)");
+      mist.addColorStop(1, linRgbCss(skyLowRgb, 0.22 - layer * 0.05, 1.15));
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, hy - baseH * 0.45, W, baseH * 0.46);
+    }
+  } else if (backdrop === "rolling_far_dunes") {
+    for (let layer = 0; layer < 3; layer++) {
+      const par = px * (0.25 + layer * 0.2);
+      const amp = 78 - layer * 18;
+      const yBase = hy - (2 - layer) * 26;
+      const g = ctx.createLinearGradient(0, yBase - amp, 0, hy + 4);
+      g.addColorStop(0, linRgbCss(goldRgb, 0.34 - layer * 0.06, 0.52));
+      g.addColorStop(1, linRgbCss(stoneRgb, 0.92, 0.65 - layer * 0.14));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-60, hy + 4);
+      for (let x = -60; x <= W + 60; x += 24) {
+        const ph = (x - par) * 0.0052 + layer * 1.7 + liveSeedUnit(seed, 0x5100 + layer) * 4.0;
+        const y = yBase - (Math.sin(ph) * 0.6 + Math.cos(ph * 0.55) * 0.4 + 0.8) * amp * 0.55;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W + 60, hy + 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (backdrop === "cypress_garden_wall") {
+    const par = px * 0.42;
+    // Swaying slender Andalusian cypress silhouettes behind garden wall
+    const treeCount = 11;
+    for (let i = 0; i < treeCount; i++) {
+      const tx = 65 + i * 96 + (liveSeedUnit(seed, 0x6100 + i) - 0.5) * 34 + par;
+      const th = 105 + liveSeedUnit(seed, 0x6200 + i) * 78;
+      const sway = Math.sin(opts.localT * 1.35 + i * 0.9) * 4.5;
+      ctx.fillStyle = linRgbCss(stoneRgb, 0.88, 0.36 + (i % 2) * 0.1);
+      ctx.beginPath();
+      ctx.moveTo(tx - 16, hy - 34);
+      ctx.quadraticCurveTo(tx - 14 + sway * 0.4, hy - 34 - th * 0.55, tx + sway, hy - 34 - th);
+      ctx.quadraticCurveTo(tx + 14 + sway * 0.4, hy - 34 - th * 0.55, tx + 16, hy - 34);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Crenellated garden sanctuary wall
+    ctx.fillStyle = linRgbCss(stoneRgb, 0.95, 0.58);
+    ctx.fillRect(0, hy - 44, W, 48);
+    for (let mx = -20 + ((par % 36) + 36) % 36; mx < W + 20; mx += 36) {
+      ctx.fillRect(mx, hy - 54, 20, 11);
+    }
+  } else if (backdrop === "moonlit_sea_horizon") {
+    const seaTop = hy - 74;
+    const seaGrad = ctx.createLinearGradient(0, seaTop, 0, hy + 2);
+    seaGrad.addColorStop(0, linRgbCss(skyLowRgb, 0.85, 0.55));
+    seaGrad.addColorStop(1, linRgbCss(stoneRgb, 0.96, 0.38));
+    ctx.fillStyle = seaGrad;
+    ctx.fillRect(0, seaTop, W, 76);
+
+    // Animated moonlit water shimmer bands
+    const shimmerCx = W * 0.5 + (liveSeedUnit(seed, 0x7100) - 0.5) * 240 + px * 0.3;
+    ctx.strokeStyle = linRgbCss(goldRgb, 0.36, 0.95);
+    ctx.lineCap = "round";
+    for (let r = 0; r < 14; r++) {
+      const u = r / 13;
+      const ry = seaTop + 8 + u * 60;
+      const halfW = (24 + u * 115) * (0.82 + 0.18 * Math.sin(opts.localT * 2.4 + r * 1.3));
+      const drift = Math.sin(opts.localT * 1.7 + r * 0.8) * 12;
+      ctx.lineWidth = 1.4 + u * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(shimmerCx - halfW + drift, ry);
+      ctx.lineTo(shimmerCx + halfW + drift, ry);
+      ctx.stroke();
+    }
+  } else if (backdrop === "starry_open_infinity") {
+    // Deep celestial aurora ribbon above clean infinity horizon
+    const aur = ctx.createLinearGradient(0, hy - 210, 0, hy + 2);
+    aur.addColorStop(0, "rgba(0,0,0,0)");
+    aur.addColorStop(0.55, linRgbCss(skyLowRgb, 0.28, 1.25));
+    aur.addColorStop(1, linRgbCss(goldRgb, 0.16, 0.80));
+    ctx.fillStyle = aur;
+    ctx.fillRect(0, hy - 210, W, 212);
+
+    ctx.strokeStyle = linRgbCss(goldRgb, 0.28, 0.9);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, hy);
+    ctx.lineTo(W, hy);
+    ctx.stroke();
+  } else {
+    // "distant_minaret_skyline" (default): layered historic domes & slender minarets
+    const par = px * 0.36;
+    ctx.fillStyle = linRgbCss(stoneRgb, 0.90, 0.44);
+    ctx.fillRect(0, hy - 36, W, 40);
+    const domeCount = 5;
+    for (let i = 0; i < domeCount; i++) {
+      const dx = 130 + i * 205 + (liveSeedUnit(seed, 0x8100 + i) - 0.5) * 48 + par;
+      const dr = 34 + liveSeedUnit(seed, 0x8200 + i) * 26;
+      ctx.beginPath();
+      ctx.arc(dx, hy - 34, dr, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Slender minaret beside alternate domes
+      if ((i + seed) % 2 === 0) {
+        const mx = dx + (i % 2 === 0 ? dr + 18 : -dr - 18);
+        const mh = 95 + liveSeedUnit(seed, 0x8300 + i) * 58;
+        ctx.fillRect(mx - 6, hy - 34 - mh, 12, mh);
+        ctx.fillRect(mx - 10, hy - 34 - mh * 0.68, 20, 5);
+        ctx.beginPath();
+        ctx.moveTo(mx - 6, hy - 34 - mh);
+        ctx.lineTo(mx, hy - 34 - mh - 22);
+        ctx.lineTo(mx + 6, hy - 34 - mh);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function traceArchOpeningPath(
+  ctx: any,
+  cx: number,
+  baseY: number,
+  openW: number,
+  openH: number,
+  archStyle: string,
+): void {
+  const halfW = openW * 0.5;
+  const springY = baseY - openH * 0.58;
+  const apexY = baseY - openH;
+  ctx.moveTo(cx - halfW, baseY);
+
+  if (archStyle === "horseshoe_cordoba") {
+    const arcCy = baseY - openH * 0.64;
+    const rx = openW * 0.52;
+    const ry = openH * 0.36;
+    const aStart = Math.PI * 0.86;
+    const aEnd = Math.PI * 2.14;
+    ctx.lineTo(cx + Math.cos(aStart) * rx, arcCy + Math.sin(aStart) * ry);
+    ctx.ellipse(cx, arcCy, rx, ry, 0, aStart, aEnd, false);
+    ctx.lineTo(cx + halfW, baseY);
+  } else if (archStyle === "multifoil_moroccan") {
+    ctx.lineTo(cx - halfW, springY);
+    const lobes = 7;
+    for (let i = 0; i < lobes; i++) {
+      const a0 = Math.PI + (i / lobes) * Math.PI;
+      const a1 = Math.PI + ((i + 1) / lobes) * Math.PI;
+      const am = (a0 + a1) * 0.5;
+      const rx = halfW;
+      const ry = baseY - apexY - (baseY - springY);
+      const cyArc = springY;
+      const x1 = cx + Math.cos(a1) * rx;
+      const y1 = cyArc + Math.sin(a1) * ry;
+      const xm = cx + Math.cos(am) * (rx * 1.13);
+      const ym = cyArc + Math.sin(am) * (ry * 1.13);
+      ctx.quadraticCurveTo(xm, ym, x1, y1);
+    }
+    ctx.lineTo(cx + halfW, baseY);
+  } else if (archStyle === "minimalist_monolith") {
+    ctx.lineTo(cx - halfW, apexY + 18);
+    ctx.lineTo(cx - halfW + 18, apexY);
+    ctx.lineTo(cx + halfW - 18, apexY);
+    ctx.lineTo(cx + halfW, apexY + 18);
+    ctx.lineTo(cx + halfW, baseY);
+  } else {
+    // Pointed Andalusian / arcade / colonnade / pavilion arch
+    ctx.lineTo(cx - halfW, springY);
+    ctx.quadraticCurveTo(cx - halfW * 0.92, apexY + (springY - apexY) * 0.24, cx, apexY);
+    ctx.quadraticCurveTo(cx + halfW * 0.92, apexY + (springY - apexY) * 0.24, cx + halfW, springY);
+    ctx.lineTo(cx + halfW, baseY);
+  }
+}
+
+function renderLiveParametricSanctuaryLayer(
+  ctx: any,
+  spec: Record<string, any>,
+  pal: MotionPaletteSpec,
+  opts: {
+    cx: number;
+    archBaseY: number;
+    horizonY: number;
+    fovScale: number;
+    localT: number;
+    voiceEnergy: number;
+  },
+): void {
+  const W = 1080;
+  const seed = Math.abs(Number(spec?.proceduralSeed || 2026)) | 0;
+  const archStyle = String(spec?.archStyle || "pointed_andalusian");
+  const columnLayout = String(spec?.columnLayout || "flanking_pair");
+  const hanging = String(spec?.hangingElements || "swaying_brass_lanterns");
+  const rawCount = Math.max(1, Math.min(5, Math.round(Number(spec?.archCount || 3))));
+  const archWParam = Math.max(2.5, Math.min(4.6, Number(spec?.archWidth || 3.4)));
+  const archHParam = Math.max(4.2, Math.min(5.9, Number(spec?.archHeight || 5.0)));
+
+  const stoneRgb = readLinRgb(spec?.stoneRgb, hexToLinearRgb(pal.bgInner, [0.045, 0.07, 0.12]), 0.015, 0.30);
+  const goldRgb = readLinRgb(spec?.goldRgb, [0.85, 0.65, 0.25], 0.25, 1.0);
+  const stoneMain = linRgbCss(stoneRgb, 0.96, 0.85);
+  const stoneDark = linRgbCss(stoneRgb, 0.98, 0.48);
+  const goldStroke = linRgbCss(goldRgb, 0.62, 1.0);
+  const baseY = opts.archBaseY;
+
+  ctx.save();
+
+  if (archStyle === "none") {
+    // Open infinity sanctuary terrace: low carved stone balustrade along horizon
+    const wallTop = baseY - 26;
+    ctx.fillStyle = stoneDark;
+    ctx.fillRect(0, wallTop, W, 28);
+    ctx.strokeStyle = goldStroke;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, wallTop);
+    ctx.lineTo(W, wallTop);
+    ctx.stroke();
+  } else {
+    const count =
+      archStyle === "twin_arcade" ? 2 : archStyle === "domed_pavilion" ? Math.min(3, rawCount) : rawCount;
+    const totalSpanPx = Math.min(980, (count === 1 ? 390 : 250 * count) * (archWParam / 3.4) * opts.fovScale);
+    const bayW = totalSpanPx / count;
+    const openW = bayW * (count === 1 ? 0.72 : 0.76);
+    const openH = Math.min(
+      baseY - 265,
+      (82 + (archHParam - 4.2) * 58) * opts.fovScale + (count === 1 ? 110 : 68),
+    );
+    const entablatureTop = Math.max(210, baseY - openH - 48);
+    const leftEdge = opts.cx - totalSpanPx * 0.5 - 38;
+    const rightEdge = opts.cx + totalSpanPx * 0.5 + 38;
+
+    // Optional central ribbed pavilion dome above entablature
+    if (archStyle === "domed_pavilion") {
+      const domeR = Math.min(210, totalSpanPx * 0.32);
+      const domeGrad = ctx.createLinearGradient(opts.cx - domeR, entablatureTop - domeR, opts.cx + domeR, entablatureTop);
+      domeGrad.addColorStop(0, linRgbCss(stoneRgb, 0.96, 1.15));
+      domeGrad.addColorStop(1, stoneDark);
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.arc(opts.cx, entablatureTop + 6, domeR, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = goldStroke;
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+      // Finial spire
+      ctx.beginPath();
+      ctx.moveTo(opts.cx, entablatureTop - domeR);
+      ctx.lineTo(opts.cx, entablatureTop - domeR - 26);
+      ctx.stroke();
+    }
+
+    // Spandrel wall with carved arch cutouts (using evenodd winding so sky & horizon shine through!)
+    const wallGrad = ctx.createLinearGradient(0, entablatureTop, 0, baseY);
+    wallGrad.addColorStop(0, stoneDark);
+    wallGrad.addColorStop(1, stoneMain);
+    ctx.fillStyle = wallGrad;
+    ctx.beginPath();
+    ctx.rect(leftEdge, entablatureTop, rightEdge - leftEdge, baseY - entablatureTop);
+    for (let i = 0; i < count; i++) {
+      const bcx = opts.cx - totalSpanPx * 0.5 + bayW * (i + 0.5);
+      traceArchOpeningPath(ctx, bcx, baseY + 1, openW, openH, archStyle);
+      ctx.closePath();
+    }
+    ctx.fill("evenodd");
+
+    // Crenellations for open_colonnade
+    if (archStyle === "open_colonnade") {
+      ctx.fillStyle = stoneDark;
+      for (let mx = leftEdge + 8; mx < rightEdge - 18; mx += 32) {
+        ctx.fillRect(mx, entablatureTop - 14, 18, 15);
+      }
+    }
+
+    // Golden arch intrados & Cordoba alternating voussoirs / twin oculus
+    for (let i = 0; i < count; i++) {
+      const bcx = opts.cx - totalSpanPx * 0.5 + bayW * (i + 0.5);
+      ctx.strokeStyle = goldStroke;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      traceArchOpeningPath(ctx, bcx, baseY, openW, openH, archStyle);
+      ctx.stroke();
+
+      if (archStyle === "horseshoe_cordoba") {
+        const arcCy = baseY - openH * 0.64;
+        const rxIn = openW * 0.52 + 1.5;
+        const ryIn = openH * 0.36 + 1.5;
+        const bandThick = Math.max(11, Math.min(17, (baseY - openH - entablatureTop - 14) * 0.5));
+        const rxOut = rxIn + bandThick;
+        const ryOut = ryIn + bandThick;
+        const aStart = Math.PI * 0.86;
+        const aSweep = Math.PI * 1.28;
+        const wedges = 15;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(leftEdge + 2, entablatureTop + 10, rightEdge - leftEdge - 4, baseY - entablatureTop - 10);
+        ctx.clip();
+
+        for (let w = 0; w < wedges; w++) {
+          const a0 = aStart + (w / wedges) * aSweep;
+          const a1 = aStart + ((w + 0.9) / wedges) * aSweep;
+          ctx.fillStyle = w % 2 === 0 ? "rgba(156, 46, 42, 0.78)" : linRgbCss(goldRgb, 0.64, 0.96);
+          ctx.beginPath();
+          ctx.ellipse(bcx, arcCy, rxOut, ryOut, 0, a0, a1, false);
+          ctx.ellipse(bcx, arcCy, rxIn, ryIn, 0, a1, a0, true);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Crisp golden outer extrados framing the Cordoba voussoir ring
+        ctx.strokeStyle = goldStroke;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(bcx, arcCy, rxOut + 1, ryOut + 1, 0, aStart, aStart + aSweep, false);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Hanging elements inside each bay
+      if (hanging === "swaying_brass_lanterns" && (count <= 3 || i % 2 === 0)) {
+        const sway = Math.sin(opts.localT * (1.45 + (i % 3) * 0.22) + i * 1.3 + (seed % 7)) * 0.085;
+        renderSuspendedBrassLantern(
+          ctx,
+          bcx,
+          baseY - openH + 6,
+          Math.min(92, openH * 0.36),
+          sway,
+          0.52 + opts.voiceEnergy * 0.42,
+          linRgbCss(goldRgb, 0.9, 1.0),
+          pal.accentGlow,
+        );
+      } else if (hanging === "suspended_noor_orbs") {
+        const bob = Math.sin(opts.localT * 1.9 + i * 1.5) * 7;
+        const oy = baseY - openH * 0.56 + bob;
+        const gOrb = ctx.createRadialGradient(bcx, oy, 2, bcx, oy, 34);
+        gOrb.addColorStop(0, `rgba(255, 250, 224, ${(0.65 + opts.voiceEnergy * 0.3).toFixed(3)})`);
+        gOrb.addColorStop(0.45, pal.accentGlow);
+        gOrb.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = gOrb;
+        ctx.beginPath();
+        ctx.arc(bcx, oy, 34, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (hanging === "draped_arch_lamps") {
+        const sag = 24 + Math.sin(opts.localT * 1.6 + i) * 3;
+        const chainY = baseY - openH * 0.62;
+        ctx.strokeStyle = goldStroke;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(bcx - openW * 0.46, chainY);
+        ctx.quadraticCurveTo(bcx, chainY + sag, bcx + openW * 0.46, chainY);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 238, 185, ${(0.72 + opts.voiceEnergy * 0.25).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(bcx, chainY + sag * 0.55, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    if (archStyle === "twin_arcade" && count === 2) {
+      ctx.strokeStyle = goldStroke;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(opts.cx, baseY - openH * 0.78, 16, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Top entablature cornice
+    ctx.strokeStyle = goldStroke;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(leftEdge, entablatureTop + 8);
+    ctx.lineTo(rightEdge, entablatureTop + 8);
+    ctx.stroke();
+  }
+
+  // Flanking / courtyard / octagonal columns strictly grounded at <= baseY + 12 (above foreground walkable floor!)
+  if (columnLayout !== "none") {
+    const colPositions: Array<{ x: number; w: number; h: number; base: number }> =
+      columnLayout === "deep_hypostyle"
+        ? [
+            { x: 76, w: 34, h: 360, base: baseY + 14 },
+            { x: 168, w: 26, h: 295, base: baseY + 2 },
+            { x: 912, w: 26, h: 295, base: baseY + 2 },
+            { x: 1004, w: 34, h: 360, base: baseY + 14 },
+          ]
+        : columnLayout === "wide_courtyard"
+          ? [
+              { x: 64, w: 38, h: 350, base: baseY + 8 },
+              { x: 1016, w: 38, h: 350, base: baseY + 8 },
+            ]
+          : [
+              { x: 112, w: 32, h: 335, base: baseY + 6 },
+              { x: 968, w: 32, h: 335, base: baseY + 6 },
+            ];
+    for (const c of colPositions) {
+      const cg = ctx.createLinearGradient(c.x - c.w * 0.5, 0, c.x + c.w * 0.5, 0);
+      cg.addColorStop(0, stoneDark);
+      cg.addColorStop(0.42, linRgbCss(stoneRgb, 0.98, columnLayout === "octagonal_pillars" ? 1.18 : 1.05));
+      cg.addColorStop(1, stoneDark);
+      ctx.fillStyle = cg;
+      ctx.fillRect(c.x - c.w * 0.5, c.base - c.h, c.w, c.h);
+      // Base & capital plinths
+      ctx.fillStyle = goldStroke;
+      ctx.fillRect(c.x - c.w * 0.66, c.base - 8, c.w * 1.32, 8);
+      ctx.fillRect(c.x - c.w * 0.66, c.base - c.h, c.w * 1.32, 9);
+    }
+  }
+
+  ctx.restore();
+}
+
+function renderLivePerspectiveCourtyardFloorLayer(
+  ctx: any,
+  spec: Record<string, any>,
+  pal: MotionPaletteSpec,
+  opts: {
+    vpX: number;
+    horizonY: number;
+    groundY: number;
+    fovScale: number;
+    localT: number;
+  },
+): void {
+  const W = 1080;
+  const H = 1920;
+  const seed = Math.abs(Number(spec?.proceduralSeed || 4096)) | 0;
+  const pattern = String(spec?.floorPattern || "perspective_gold_grid");
+  const floorRgb = readLinRgb(spec?.floorRgb, [0.014, 0.026, 0.050], 0.006, 0.068);
+  const goldRgb = readLinRgb(spec?.goldRgb, [0.85, 0.65, 0.25], 0.25, 1.0);
+  const skyLowRgb = readLinRgb(spec?.skyLowRgb, [0.05, 0.11, 0.21], 0.01, 0.45);
+  const hy = Math.max(760, Math.min(880, opts.horizonY));
+  const gy = Math.max(hy + 180, Math.min(1260, opts.groundY || 1136));
+  const vpX = opts.vpX;
+
+  ctx.save();
+  ctx.globalAlpha = 1;
+
+  // 1. Smooth Screenshot-1-grade dark-luxury honed satin floor base (100% opaque, zero craters, zero white glare!)
+  const flGrad = ctx.createLinearGradient(0, hy, 0, H);
+  flGrad.addColorStop(0, linRgbCss(floorRgb, 1, 1.28));
+  flGrad.addColorStop(0.28, linRgbCss(floorRgb, 1, 1.0));
+  flGrad.addColorStop(0.68, linRgbCss(floorRgb, 1, 0.78));
+  flGrad.addColorStop(1, linRgbCss(floorRgb, 1, 0.52));
+  ctx.fillStyle = flGrad;
+  ctx.fillRect(0, hy, W, H - hy);
+
+  // 2. Soft central vertical sky/sanctuary reflection sheen (velvet-smooth, capped low so luminance stays dark-luxury!)
+  const sheen = ctx.createRadialGradient(vpX, hy + 40, 20, vpX, gy, 540);
+  sheen.addColorStop(0, linRgbCss(skyLowRgb, 0.14, 0.9));
+  sheen.addColorStop(0.55, linRgbCss(goldRgb, 0.05, 0.7));
+  sheen.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, hy, W, H - hy);
+
+  // Clip all floor inlays strictly to the floor plane [hy..H]
+  ctx.beginPath();
+  ctx.rect(0, hy + 1, W, H - hy - 1);
+  ctx.clip();
+
+  // True 3D pinhole floor projection: xScreen(xWorld, yScreen)
+  const refSpanY = Math.max(120, gy - hy);
+  const projX = (xWorld: number, yScreen: number) => vpX + xWorld * ((yScreen - hy) / refSpanY) * opts.fovScale;
+  // Perspective Y from depth step u in [0..infinity): z = 1 + u => dy = refSpanY / z
+  const projDepthY = (z: number) => hy + refSpanY / Math.max(0.18, z);
+
+  const inlayCss = linRgbCss(goldRgb, 0.19, 0.82);
+  const inlaySoftCss = linRgbCss(goldRgb, 0.11, 0.72);
+  ctx.lineCap = "round";
+
+  if (pattern === "octagonal_star_inlay") {
+    ctx.strokeStyle = inlayCss;
+    ctx.lineWidth = 1.6;
+    const zRows = [0.46, 0.72, 1.08, 1.58, 2.35];
+    const cols = [-320, 0, 320];
+    for (const zc of zRows) {
+      for (const xc of cols) {
+        const rWorld = 92 + (seed % 24);
+        ctx.beginPath();
+        for (let k = 0; k <= 8; k++) {
+          const ang = (k / 8) * Math.PI * 2 + Math.PI / 8;
+          const xw = xc + Math.cos(ang) * rWorld;
+          const zw = Math.max(0.22, zc + Math.sin(ang) * (rWorld / 380) * zc);
+          const sy = projDepthY(zw);
+          const sx = projX(xw, sy);
+          if (k === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+      }
+    }
+  } else if (pattern === "concentric_sanctuary_rings") {
+    const centerY = gy + 18;
+    ctx.strokeStyle = inlayCss;
+    for (let rIdx = 1; rIdx <= 6; rIdx++) {
+      const rx = (95 + rIdx * 84 + (seed % 25)) * opts.fovScale;
+      const ry = rx * 0.25;
+      ctx.lineWidth = rIdx % 2 === 0 ? 1.9 : 1.2;
+      ctx.beginPath();
+      ctx.ellipse(vpX, centerY, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Cardinal sanctuary axis hairline
+    ctx.strokeStyle = inlaySoftCss;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(vpX, hy + 6);
+    ctx.lineTo(vpX, H);
+    ctx.stroke();
+  } else if (pattern === "wide_travertine_slabs") {
+    ctx.strokeStyle = inlaySoftCss;
+    ctx.lineWidth = 1.5;
+    const zSteps = [0.36, 0.50, 0.68, 0.92, 1.24, 1.68, 2.3, 3.2, 4.6];
+    for (let i = 0; i < zSteps.length; i++) {
+      const yRow = projDepthY(zSteps[i]);
+      ctx.beginPath();
+      ctx.moveTo(projX(-520, yRow), yRow);
+      ctx.lineTo(projX(520, yRow), yRow);
+      ctx.stroke();
+      if (i < zSteps.length - 1) {
+        const yNext = projDepthY(zSteps[i + 1]);
+        const stagger = i % 2 === 0 ? 0 : 130;
+        for (let xw = -520 + stagger; xw <= 520; xw += 260) {
+          ctx.beginPath();
+          ctx.moveTo(projX(xw, yRow), yRow);
+          ctx.lineTo(projX(xw, yNext), yNext);
+          ctx.stroke();
+        }
+      }
+    }
+  } else if (pattern === "herringbone_courtyard") {
+    ctx.strokeStyle = inlaySoftCss;
+    ctx.lineWidth = 1.4;
+    const zBands = [0.40, 0.56, 0.76, 1.02, 1.36, 1.84, 2.5, 3.5];
+    for (let b = 0; b < zBands.length - 1; b++) {
+      const yA = projDepthY(zBands[b]);
+      const yB = projDepthY(zBands[b + 1]);
+      const stepW = 135;
+      for (let k = -4; k <= 4; k++) {
+        const xMid = k * stepW;
+        const dir = k % 2 === 0 ? 1 : -1;
+        const yPeak = dir > 0 ? yB : yA;
+        const yBase = dir > 0 ? yA : yB;
+        ctx.beginPath();
+        ctx.moveTo(projX(xMid - stepW * 0.5, yBase), yBase);
+        ctx.lineTo(projX(xMid, yPeak), yPeak);
+        ctx.lineTo(projX(xMid + stepW * 0.5, yBase), yBase);
+        ctx.stroke();
+      }
+    }
+  } else if (pattern === "minimalist_mirror_seam") {
+    const railW = 148 + (seed % 42);
+    ctx.strokeStyle = inlayCss;
+    ctx.lineWidth = 2.0;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(projX(side * railW, hy + 8), hy + 8);
+      ctx.lineTo(projX(side * railW, H), H);
+      ctx.stroke();
+      ctx.strokeStyle = inlaySoftCss;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(projX(side * (railW + 18), hy + 8), hy + 8);
+      ctx.lineTo(projX(side * (railW + 18), H), H);
+      ctx.stroke();
+      ctx.strokeStyle = inlayCss;
+      ctx.lineWidth = 2.0;
+    }
+    const yThresh = projDepthY(1.22);
+    ctx.strokeStyle = inlaySoftCss;
+    ctx.beginPath();
+    ctx.moveTo(projX(-railW, yThresh), yThresh);
+    ctx.lineTo(projX(railW, yThresh), yThresh);
+    ctx.stroke();
+  } else {
+    // "perspective_gold_grid" (default): receding marble aisles + perspective transverse joints
+    const spacing = 145 + (seed % 40);
+    ctx.strokeStyle = inlayCss;
+    ctx.lineWidth = 1.5;
+    for (let i = -3; i <= 3; i++) {
+      const xw = i * spacing;
+      ctx.beginPath();
+      ctx.moveTo(projX(xw, hy + 6), hy + 6);
+      ctx.lineTo(projX(xw, H), H);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = inlaySoftCss;
+    ctx.lineWidth = 1.2;
+    for (const z of [0.42, 0.62, 0.88, 1.22, 1.72, 2.45, 3.6]) {
+      const yRow = projDepthY(z);
+      ctx.beginPath();
+      ctx.moveTo(projX(-spacing * 3.1, yRow), yRow);
+      ctx.lineTo(projX(spacing * 3.1, yRow), yRow);
+      ctx.stroke();
+    }
+  }
+
+  // Soft horizon transition blend seam
+  const seam = ctx.createLinearGradient(0, hy, 0, hy + 28);
+  seam.addColorStop(0, linRgbCss(floorRgb, 0.55, 0.65));
+  seam.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = seam;
+  ctx.fillRect(0, hy, W, 28);
+
+  ctx.restore();
+}
+
+/**
+ * Renders a complete 1080x1920 @ 60fps animated Islamic architectural world LIVE on the spot
+ * from `spec` (`Live3DSceneDirective`), with smooth Screenshot-1-grade perspective courtyard floor
+ * calibrated to `groundY` (1136px) so 2D vector characters stand with 100% visual harmony!
+ */
+export function renderProceduralLiveWorldFromDirective(
+  ctx: any,
+  params: {
+    spec?: Record<string, any> | null;
+    palette: MotionPaletteSpec;
+    p: number;
+    localT: number;
+    tSecGlobal?: number;
+    voiceEnergy?: number;
+    groundY?: number;
+    sceneIndex?: number;
+  },
+): void {
+  const W = 1080;
+  const H = 1920;
+  const pal = params.palette;
+  const p = clamp01(Number.isFinite(params.p) ? params.p : 0.5);
+  const localT = Number.isFinite(params.localT) ? params.localT : p * 3.5;
+  const animT = Number.isFinite(params.tSecGlobal) ? Number(params.tSecGlobal) : localT;
+  const voice = clamp01(Number.isFinite(params.voiceEnergy) ? Number(params.voiceEnergy) : 0.5);
+  const scIdx = Math.max(0, Math.floor(params.sceneIndex ?? 0));
+  const rawSpec = params.spec && typeof params.spec === "object" ? params.spec : {};
+  const procSeed = (Math.abs(Number(rawSpec.proceduralSeed ?? 10007 + scIdx * 7919)) | 0) + scIdx * 31;
+
+  // Deterministic live camera motion from cameraStyle & cameraLensMm
+  const cameraStyle = String(rawSpec.cameraStyle || "slow_dolly_in");
+  const lensMm = Math.max(28, Math.min(40, Number(rawSpec.cameraLensMm || 32)));
+  const baseFov = 34 / lensMm;
+
+  let camPanX = 0;
+  let camCraneY = 0;
+  let camZoom = 1;
+  const smoothP = easeInOut(p);
+  if (cameraStyle === "subtle_orbit_left") {
+    camPanX = lerp(28, -28, smoothP);
+  } else if (cameraStyle === "subtle_orbit_right") {
+    camPanX = lerp(-28, 28, smoothP);
+  } else if (cameraStyle === "crane_rise_reveal") {
+    camCraneY = lerp(14, -12, smoothP);
+    camZoom = lerp(1.01, 1.04, smoothP);
+  } else if (cameraStyle === "low_hero_push") {
+    camCraneY = lerp(8, 2, smoothP);
+    camZoom = lerp(1.0, 1.065, smoothP);
+  } else if (cameraStyle === "pull_back_majesty") {
+    camCraneY = lerp(-6, 6, smoothP);
+    camZoom = lerp(1.065, 1.0, smoothP);
+  } else {
+    camZoom = lerp(1.0, 1.055, smoothP);
+    camCraneY = lerp(4, -4, smoothP);
+  }
+
+  const horizonY = Math.round(825 + camCraneY);
+  const archBaseY = Math.round(982 + camCraneY * 0.65);
+  const vpX = 540 + camPanX * 0.55;
+  const fovScale = baseFov * camZoom;
+
+  const skyHighRgb = readLinRgb(rawSpec.skyHighRgb, hexToLinearRgb(pal.bgOuter, [0.006, 0.014, 0.038]), 0.002, 0.25);
+  const skyMidRgb = readLinRgb(rawSpec.skyMidRgb, hexToLinearRgb(pal.bgInner, [0.020, 0.050, 0.120]), 0.006, 0.40);
+  const skyLowRgb = readLinRgb(rawSpec.skyLowRgb, [0.055, 0.115, 0.220], 0.015, 0.55);
+  const goldRgb = readLinRgb(rawSpec.goldRgb, [0.85, 0.65, 0.25], 0.25, 1.0);
+  const keyLightRgb = readLinRgb(rawSpec.keyLightRgb, [0.96, 0.85, 0.58], 0.30, 1.0);
+
+  const effectiveSpec = {
+    ...rawSpec,
+    proceduralSeed: procSeed,
+  };
+
+  ctx.save();
+  ctx.globalAlpha = 1;
+
+  // 1. Complete opaque animated gradient sky [0 .. horizonY + 12]
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY + 16);
+  skyGrad.addColorStop(0, linRgbCss(skyHighRgb, 1, 1.0));
+  skyGrad.addColorStop(0.52, linRgbCss(skyMidRgb, 1, 1.0));
+  skyGrad.addColorStop(1, linRgbCss(skyLowRgb, 1, 1.05));
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Twinkling nocturnal/dawn starfield
+  const celestial = String(rawSpec.celestialBody || "crescent_left");
+  const starCount = celestial === "starfield_only" ? 64 : 38;
+  for (let i = 0; i < starCount; i++) {
+    const sx = ((liveSeedUnit(procSeed, 0x100 + i) * W + camPanX * 0.18) % W + W) % W;
+    const sy = 36 + liveSeedUnit(procSeed, 0x200 + i) * (horizonY - 120);
+    const twinkle = 0.32 + 0.68 * (0.5 + 0.5 * Math.sin(animT * (1.8 + (i % 5) * 0.45) + i * 1.7));
+    const r = 1.1 + (i % 3) * 0.65;
+    ctx.fillStyle =
+      i % 4 === 0
+        ? `rgba(255, 248, 235, ${(twinkle * 0.86).toFixed(3)})`
+        : `rgba(242, 247, 255, ${(twinkle * 0.78).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Deterministic shooting star streak across upper sky
+  const shootU = (p * 0.85 + localT * 0.12 + liveSeedUnit(procSeed, 0x333)) % 1;
+  const shootX = lerp(160, 920, shootU) + (liveSeedUnit(procSeed, 0x334) - 0.5) * 120;
+  const shootY = lerp(110, 330, shootU) + liveSeedUnit(procSeed, 0x335) * 80;
+  const shootAlpha = Math.sin(shootU * Math.PI) * 0.72;
+  if (shootAlpha > 0.05) {
+    const sg = ctx.createLinearGradient(shootX - 68, shootY - 24, shootX, shootY);
+    sg.addColorStop(0, "rgba(255,255,255,0)");
+    sg.addColorStop(1, `rgba(255, 248, 220, ${shootAlpha.toFixed(3)})`);
+    ctx.strokeStyle = sg;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(shootX - 68, shootY - 24);
+    ctx.lineTo(shootX, shootY);
+    ctx.stroke();
+  }
+
+  // Celestial feature
+  const moonCss = linRgbCss(keyLightRgb, 0.96, 1.0);
+  if (celestial === "crescent_left") {
+    renderCarvedCrescentMoon(ctx, 228 + camPanX * 0.22, 232, 42, 1, moonCss, pal.accentGlow);
+  } else if (celestial === "crescent_right") {
+    renderCarvedCrescentMoon(ctx, 852 + camPanX * 0.22, 232, 42, -1, moonCss, pal.accentGlow);
+  } else if (celestial === "full_moon_halo") {
+    const mx = 540 + (liveSeedUnit(procSeed, 0x441) - 0.5) * 260 + camPanX * 0.22;
+    const my = 236;
+    const halo = ctx.createRadialGradient(mx, my, 18, mx, my, 175);
+    halo.addColorStop(0, moonCss);
+    halo.addColorStop(0.26, `rgba(255, 244, 210, 0.42)`);
+    halo.addColorStop(0.62, pal.accentGlow);
+    halo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(mx, my, 175, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (celestial === "low_dawn_glow") {
+    const dx = vpX + (liveSeedUnit(procSeed, 0x442) - 0.5) * 180;
+    const dawn = ctx.createRadialGradient(dx, horizonY - 12, 12, dx, horizonY - 12, 390);
+    dawn.addColorStop(0, `rgba(255, 232, 172, 0.62)`);
+    dawn.addColorStop(0.45, linRgbCss(goldRgb, 0.30, 1.0));
+    dawn.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = dawn;
+    ctx.fillRect(0, horizonY - 395, W, 410);
+  } else if (celestial === "divine_zenith_shaft") {
+    const topX = 540 + (liveSeedUnit(procSeed, 0x443) - 0.5) * 160;
+    const shaft = ctx.createLinearGradient(topX, 0, vpX, archBaseY);
+    shaft.addColorStop(0, linRgbCss(keyLightRgb, 0.34 + voice * 0.12, 1.0));
+    shaft.addColorStop(0.65, linRgbCss(goldRgb, 0.16, 0.95));
+    shaft.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = shaft;
+    ctx.beginPath();
+    ctx.moveTo(topX - 65, 0);
+    ctx.lineTo(topX + 65, 0);
+    ctx.lineTo(vpX + 235, archBaseY);
+    ctx.lineTo(vpX - 235, archBaseY);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Soft drifting atmospheric clouds
+  for (let c = 0; c < 4; c++) {
+    const baseCx = liveSeedUnit(procSeed, 0x550 + c) * W;
+    const driftCx = ((baseCx + localT * (14 + c * 4) + p * 34 + camPanX * 0.25) % (W + 320)) - 160;
+    const cy = 275 + c * 92 + liveSeedUnit(procSeed, 0x560 + c) * 35;
+    const cw = 150 + liveSeedUnit(procSeed, 0x570 + c) * 95;
+    const cg = ctx.createRadialGradient(driftCx, cy, 10, driftCx, cy, cw);
+    cg.addColorStop(0, linRgbCss(skyLowRgb, 0.22, 1.35));
+    cg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = cg;
+    ctx.beginPath();
+    ctx.ellipse(driftCx, cy, cw, cw * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 2. Distant parallax horizon backdrop above horizonY
+  renderLiveHorizonBackdropLayer(ctx, effectiveSpec, pal, {
+    panX: camPanX,
+    horizonY,
+    localT,
+    p,
+  });
+
+  // 3. Smooth Screenshot-1-grade perspective courtyard floor [horizonY .. 1920]
+  renderLivePerspectiveCourtyardFloorLayer(ctx, effectiveSpec, pal, {
+    vpX,
+    horizonY,
+    groundY: params.groundY ?? 1136,
+    fovScale,
+    localT,
+  });
+
+  // 4. Midground parametric Islamic sanctuary above archBaseY (cleanly behind foreground walkable floor!)
+  renderLiveParametricSanctuaryLayer(ctx, effectiveSpec, pal, {
+    cx: vpX,
+    archBaseY,
+    horizonY,
+    fovScale,
+    localT,
+    voiceEnergy: voice,
+  });
+
+  // 5. Subtle animated atmospheric motes / godrays in upper midground (above y=1020 so floor stays velvety clean!)
+  const mood = String(rawSpec.atmosphereMood || "dramatic_godrays");
+  const moteCount = mood === "rising_gold_sparks" ? 18 : 10;
+  for (let m = 0; m < moteCount; m++) {
+    const mx = ((liveSeedUnit(procSeed, 0x900 + m) * 860 + 110 + Math.sin(localT * 0.9 + m) * 26) % W + W) % W;
+    const rise = (localT * (18 + (m % 4) * 6) + p * 48 + liveSeedUnit(procSeed, 0x950 + m) * 380) % 380;
+    const my = 965 - rise;
+    const ma = Math.sin((rise / 380) * Math.PI) * 0.52;
+    ctx.fillStyle = linRgbCss(goldRgb, ma, 1.0);
+    ctx.beginPath();
+    ctx.arc(mx, my, 1.8 + (m % 3) * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
 }
 
 /**
@@ -4274,6 +5402,7 @@ export async function compileLiveShotCode(
 
     const invokeScript = new vm.Script("__fn(__ctx, __p, __t, __voice, __pal, __api);");
     sandbox.__fn = rawFn;
+    sandbox.state = { renderLayer: "all", live3DSpec: null };
     const noopCtx = createNoOpCanvasCtxProxy();
 
     return (
@@ -4284,22 +5413,28 @@ export async function compileLiveShotCode(
       pal: MotionPaletteSpec,
       runtimeCtx?: LiveShotRuntimeContext,
     ) => {
-      const api = createLive2DCanvasApi(ctx, pal, runtimeCtx, clamp01(p), t);
+      const api = createLive2DCanvasApi(ctx, pal, runtimeCtx, clamp01(p), t, voice);
+      const activeLayer = runtimeCtx?.renderLayer || (runtimeCtx?.forBlender3DCard ? "actor_3d_card" : "all");
       const isNonPhysicalPass =
-        runtimeCtx?.renderLayer === "explainer_1080p" ||
-        runtimeCtx?.renderLayer === "atmosphere_bg_1080p" ||
-        runtimeCtx?.renderLayer === "atmosphere_fg_1080p";
+        activeLayer === "live_world_bg_1080p" ||
+        activeLayer === "explainer_1080p" ||
+        activeLayer === "atmosphere_bg_1080p" ||
+        activeLayer === "atmosphere_fg_1080p";
       ctx.save();
       try {
         // Bare freehand `ctx.*` calls draw ONLY on the physical pass ("all" / "actor_3d_card"),
-        // never duplicating inside "explainer_1080p" or atmosphere passes!
+        // never duplicating inside "live_world_bg_1080p", "explainer_1080p", or atmosphere passes!
+        sandbox.state = {
+          renderLayer: activeLayer,
+          live3DSpec: runtimeCtx?.live3DSpec || null,
+        };
         sandbox.__ctx = isNonPhysicalPass ? noopCtx : ctx;
         sandbox.__p = clamp01(p);
         sandbox.__t = t;
         sandbox.__voice = voice;
         sandbox.__pal = pal;
         sandbox.__api = api;
-        invokeScript.runInContext(sandbox, { timeout: 260 });
+        invokeScript.runInContext(sandbox, { timeout: 600 });
         if (
           runtimeCtx?.runAutoWordSyncIfOpen &&
           runtimeCtx.wordController &&
@@ -4360,6 +5495,9 @@ export async function verifyCompiledLiveShotDetailed(
     const { createCanvas } = await import(/* @vite-ignore */ canvasPkg);
     const testCanvas = createCanvas(1080, 1920);
     const testCtx = testCanvas.getContext("2d");
+    // Pre-warm system font cache outside the VM timeout budget so cold DirectWrite scan never trips VM timeout
+    testCtx.font = "600 20px sans-serif";
+    testCtx.measureText("АБВ");
 
     const checkPoints = [0.06, 0.38, 0.72, 0.96];
     const snapshots: Buffer[] = [];

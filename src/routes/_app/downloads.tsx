@@ -1,38 +1,42 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  STUDIO_QUERY_KEYS,
+  useAutopilotConfigQuery,
+  useServerRenderJobsQuery,
+} from "@/hooks/use-studio-queries";
 import { VpsHealthAndApprovalBar } from "@/components/VpsHealthAndApprovalBar";
 import { QuickEditRerenderModal } from "@/components/QuickEditRerenderModal";
 import {
   getDownloadsQueue,
   deleteDownloadItem,
   clearDownloadsQueue,
+  markDownloadItemAutoDownloaded,
   type DownloadItem,
 } from "@/lib/downloads-queue";
 import {
-  listServerRenderJobs,
-  getServerRenderJobBase64,
   getServerRenderJobDownloadUrl,
   deleteServerRenderJob,
   retryServerRenderJob,
   updateAndRerenderServerJob,
   cleanServerDiskSpace,
+  clearFailedServerRenderJobs,
   type ServerJobRecord as ServerJob,
 } from "@/lib/render.functions";
 import { generateViralThumbnail, getServerJobThumbnail } from "@/lib/thumbnail.functions";
 import { formatViralSocialCaption, generateTikTokSEOTitle, extractTikTokDescriptionBody, generatePinnedFirstComment, generateTikTokSearchTriggerPack } from "@/lib/caption.functions";
 import { cleanProposalTitle, clearAllBackgroundTasks } from "@/lib/assistant.functions";
 import {
-  getAutopilotConfig,
   publishServerJobToUploadPost,
   scheduleServerJobPublish,
   cancelServerJobSchedule,
   getDirectTikTokUploaderStatus,
   saveDirectTikTokCookies,
   publishServerJobViaDirectTikTok,
-  type AutopilotConfig,
 } from "@/lib/autopilot.functions";
 import { saveMediaBlob, saveMediaFromUrl, isIOSMediaDevice, sanitizeFilename } from "@/lib/download-media";
-import { Download, Trash2, CheckCircle2, ArrowLeft, Video, Film, RefreshCw, Loader2, AlertCircle, CloudCheck, Image as ImageIcon, Sparkles, Copy, Package, MoreVertical, CalendarClock, X, KeyRound, UploadCloud } from "lucide-react";
+import { Download, Trash2, CheckCircle2, ArrowLeft, Video, Film, RefreshCw, Loader2, AlertCircle, CloudCheck, Image as ImageIcon, Sparkles, Copy, Package, MoreVertical, CalendarClock, X, KeyRound, UploadCloud, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { copyToClipboardFallback } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -74,9 +78,13 @@ function VideoPreview({ blob }: { blob: Blob }) {
 }
 
 function DownloadsPage() {
+  const queryClient = useQueryClient();
+  const { data: queriedServerJobs, isLoading: jobsLoading, refetch: refetchServerJobs } = useServerRenderJobsQuery();
+  const { data: autopilotConfig } = useAutopilotConfigQuery();
+  const serverJobs = queriedServerJobs ?? [];
   const [items, setItems] = useState<DownloadItem[]>([]);
-  const [serverJobs, setServerJobs] = useState<ServerJob[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [localLoading, setLocalLoading] = useState(true);
+  const loading = localLoading && jobsLoading;
   const [downloadedIds, setDownloadedIds] = useState<Set<string>>(new Set());
   const [downloadingServerId, setDownloadingServerId] = useState<string | null>(null);
   const [savingToIphoneId, setSavingToIphoneId] = useState<string | null>(null);
@@ -96,8 +104,13 @@ function DownloadsPage() {
   const [scheduleDate, setScheduleDate] = useState<string>("");
   const [scheduleTime, setScheduleTime] = useState<string>("20:15");
   const [savingSchedule, setSavingSchedule] = useState(false);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "ready" | "approval" | "scheduled" | "published" | "archived" | "error"
+  >("all");
+  const [visibleLimit, setVisibleLimit] = useState<number>(12);
+  const [clearingFailed, setClearingFailed] = useState(false);
   const [preloadedUrls, setPreloadedUrls] = useState<Record<string, string>>({});
-  const [autopilotConfig, setAutopilotConfig] = useState<AutopilotConfig | null>(null);
   const preloadingRef = useRef<Set<string>>(new Set());
   const autoDownloadingRef = useRef<Set<string>>(new Set());
 
@@ -294,41 +307,34 @@ function DownloadsPage() {
 
   const loadAll = async () => {
     try {
-      const [localData, serverData] = await Promise.all([
+      const [localData] = await Promise.all([
         getDownloadsQueue().catch(() => [] as DownloadItem[]),
-        listServerRenderJobs().catch(() => [] as ServerJob[]),
+        refetchServerJobs(),
       ]);
       setItems(localData);
-      setServerJobs(serverData);
+      queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.vpsHealth });
     } catch (e) {
       console.error("Failed to load downloads:", e);
     } finally {
-      setLoading(false);
+      setLocalLoading(false);
     }
   };
 
   useEffect(() => {
-    loadAll();
-    getAutopilotConfig()
-      .then((cfg) => setAutopilotConfig(cfg))
-      .catch(() => {});
-  }, []);
-
-  // Poll every 3 seconds while page is open so newly started background jobs appear immediately
-  useEffect(() => {
-    const timer = setInterval(() => {
-      loadAll();
-    }, 3000);
-    return () => clearInterval(timer);
+    getDownloadsQueue()
+      .then((localData) => setItems(localData))
+      .catch(() => {})
+      .finally(() => setLocalLoading(false));
   }, []);
 
   // Note: We fetch base64 video data on-demand upon download or explicit click to save network bandwidth and avoid ENOSPC/memory spikes.
 
-  // Auto-trigger download for local items when opened
+  // Auto-trigger download for newly rendered local items AT MOST ONCE (persisted in IndexedDB)
   useEffect(() => {
     if (items.length === 0) return;
     items.forEach((item) => {
-      if (!downloadedIds.has(item.id)) {
+      if (!item.autoDownloadedAt && !downloadedIds.has(item.id)) {
+        markDownloadItemAutoDownloaded(item.id).catch(() => {});
         triggerDownload(item, false);
       }
     });
@@ -337,7 +343,9 @@ function DownloadsPage() {
   // Zero-Click Autopilot Auto-Download: Automatically download newly completed server videos when browser opens
   useEffect(() => {
     if (!autopilotConfig?.autoDownloadOnOpen || typeof window === "undefined") return;
-    const completedServer = serverJobs.filter((j) => j.status === "completed");
+    const completedServer = serverJobs.filter(
+      (j) => j.status === "completed" && j.mp4AvailableOnDisk !== false,
+    );
     if (completedServer.length === 0) return;
 
     let alreadyDownloaded: string[] = [];
@@ -468,7 +476,9 @@ function DownloadsPage() {
   };
 
   const handleDownloadAllCompleted = async () => {
-    const completedServerJobs = serverJobs.filter((j) => j.status === "completed");
+    const completedServerJobs = serverJobs.filter(
+      (j) => j.status === "completed" && j.mp4AvailableOnDisk !== false,
+    );
     const allCount = completedServerJobs.length + items.length;
     if (allCount === 0) {
       toast.error("Няма готови видеа за сваляне");
@@ -510,7 +520,9 @@ function DownloadsPage() {
   };
 
   const handleDownloadAllZip = async () => {
-    const completedServerJobs = serverJobs.filter((j) => j.status === "completed");
+    const completedServerJobs = serverJobs.filter(
+      (j) => j.status === "completed" && j.mp4AvailableOnDisk !== false,
+    );
     const allCount = completedServerJobs.length + items.length;
     if (allCount === 0) {
       toast.error("Няма готови видеа за пакетиране");
@@ -698,7 +710,9 @@ function DownloadsPage() {
 
   const handleRemoveServerJob = async (id: string) => {
     await deleteServerRenderJob({ data: { id } });
-    setServerJobs((prev) => prev.filter((x) => x.id !== id));
+    queryClient.setQueryData<ServerJob[]>(STUDIO_QUERY_KEYS.serverJobs, (prev) =>
+      prev ? prev.filter((x) => x.id !== id) : [],
+    );
     toast.success("Фоновият запис е изтрит от сървъра");
   };
 
@@ -720,7 +734,7 @@ function DownloadsPage() {
       await deleteServerRenderJob({ data: { id: j.id } });
     }
     setItems([]);
-    setServerJobs([]);
+    queryClient.setQueryData<ServerJob[]>(STUDIO_QUERY_KEYS.serverJobs, []);
     toast.success("Всички видеа са изчистени");
   };
 
@@ -759,7 +773,8 @@ function DownloadsPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {(serverJobs.some((j) => j.status === "completed") || items.length > 0) && (
+          {(serverJobs.some((j) => j.status === "completed" && j.mp4AvailableOnDisk !== false) ||
+            items.length > 0) && (
             <>
               <button
                 onClick={handleDownloadAllZip}
@@ -772,7 +787,7 @@ function DownloadsPage() {
                   </>
                 ) : (
                   <>
-                    <Package className="size-4" /> 📦 Свали Всички като ZIP Пакет ({serverJobs.filter((j) => j.status === "completed").length + items.length})
+                    <Package className="size-4" /> 📦 Свали Всички като ZIP Пакет ({serverJobs.filter((j) => j.status === "completed" && j.mp4AvailableOnDisk !== false).length + items.length})
                   </>
                 )}
               </button>
@@ -792,6 +807,28 @@ function DownloadsPage() {
                 )}
               </button>
             </>
+          )}
+          {serverJobs.some((j) => j.status === "error") && (
+            <button
+              type="button"
+              disabled={clearingFailed}
+              onClick={async () => {
+                try {
+                  setClearingFailed(true);
+                  const res = await clearFailedServerRenderJobs();
+                  toast.success(`🧹 Премахнати ${res.removedCount} задачи с грешка.`);
+                  loadAll();
+                } catch (e: any) {
+                  toast.error(e?.message || "Грешка при изчистване на грешните задачи");
+                } finally {
+                  setClearingFailed(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-sm font-medium text-rose-300 hover:bg-rose-500/20 transition cursor-pointer"
+            >
+              {clearingFailed ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
+              Изчисти само грешните ({serverJobs.filter((j) => j.status === "error").length})
+            </button>
           )}
           <button
             onClick={handleCleanServerDisk}
@@ -857,19 +894,126 @@ function DownloadsPage() {
               </div>
             );
           })()}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Server background jobs (active rendering floated first so iPhone users see live progress immediately) */}
-          {[...serverJobs]
-            .sort((a, b) => {
-              const rank = (s: string) => (s === "rendering" ? 0 : s === "queued" ? 1 : 2);
-              const rDiff = rank(a.status) - rank(b.status);
-              if (rDiff !== 0) return rDiff;
-              if (a.status === "queued" && b.status === "queued") {
-                return (a.queuePosition ?? 999) - (b.queuePosition ?? 999);
-              }
-              return 0;
-            })
-            .map((job) => {
+          {/* Search & Status Filter Toolbar */}
+          {serverJobs.length > 0 && (() => {
+            const counts = {
+              all: serverJobs.length,
+              ready: serverJobs.filter((j) => j.status === "completed" && j.mp4AvailableOnDisk !== false).length,
+              approval: serverJobs.filter((j) => j.status === "completed" && j.awaitingApproval && !j.tiktokPublished).length,
+              scheduled: serverJobs.filter((j) => j.status === "completed" && !j.tiktokPublished && Boolean(j.scheduledPublishDate)).length,
+              published: serverJobs.filter((j) => Boolean(j.tiktokPublished)).length,
+              archived: serverJobs.filter((j) => j.status === "completed" && j.mp4AvailableOnDisk === false).length,
+              error: serverJobs.filter((j) => j.status === "error").length,
+            };
+            const filterTabs: Array<{ id: typeof statusFilter; label: string; count: number }> = [
+              { id: "all", label: "Всички", count: counts.all },
+              { id: "ready", label: "Готови на диска", count: counts.ready },
+              ...(counts.approval > 0 ? [{ id: "approval" as const, label: "За одобрение", count: counts.approval }] : []),
+              ...(counts.scheduled > 0 ? [{ id: "scheduled" as const, label: "Планирани", count: counts.scheduled }] : []),
+              ...(counts.published > 0 ? [{ id: "published" as const, label: "В TikTok", count: counts.published }] : []),
+              ...(counts.archived > 0 ? [{ id: "archived" as const, label: "Архивирани", count: counts.archived }] : []),
+              ...(counts.error > 0 ? [{ id: "error" as const, label: "Грешки", count: counts.error }] : []),
+            ];
+            return (
+              <div className="mb-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card/60 p-3.5">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setVisibleLimit(12);
+                    }}
+                    placeholder="Търси видео по заглавие, сура, хадис или ID..."
+                    className="w-full rounded-xl border border-border/80 bg-background/80 py-2 pl-9 pr-8 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:outline-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {filterTabs.map((tab) => {
+                    const active = statusFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter(tab.id);
+                          setVisibleLimit(12);
+                        }}
+                        className={`rounded-xl border px-2.5 py-1.5 font-semibold transition cursor-pointer ${
+                          active
+                            ? "border-amber-400/60 bg-amber-500/20 text-amber-300"
+                            : "border-border/70 bg-secondary/40 text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {tab.label} ({tab.count})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
+          {(() => {
+            const q = searchQuery.trim().toLowerCase();
+            const filteredServerJobs = [...serverJobs]
+              .filter((j) => {
+                if (statusFilter === "ready" && !(j.status === "completed" && j.mp4AvailableOnDisk !== false)) return false;
+                if (statusFilter === "approval" && !(j.status === "completed" && j.awaitingApproval && !j.tiktokPublished)) return false;
+                if (statusFilter === "scheduled" && !(j.status === "completed" && !j.tiktokPublished && Boolean(j.scheduledPublishDate))) return false;
+                if (statusFilter === "published" && !j.tiktokPublished) return false;
+                if (statusFilter === "archived" && !(j.status === "completed" && j.mp4AvailableOnDisk === false)) return false;
+                if (statusFilter === "error" && j.status !== "error") return false;
+                if (!q) return true;
+                return `${j.title || ""} ${j.id} ${j.seoTitle || ""}`.toLowerCase().includes(q);
+              })
+              .sort((a, b) => {
+                const rank = (s: string) => (s === "rendering" ? 0 : s === "queued" ? 1 : 2);
+                const rDiff = rank(a.status) - rank(b.status);
+                if (rDiff !== 0) return rDiff;
+                if (a.status === "queued" && b.status === "queued") {
+                  return (a.queuePosition ?? 999) - (b.queuePosition ?? 999);
+                }
+                return 0;
+              });
+
+            const displayedServerJobs = filteredServerJobs.slice(0, visibleLimit);
+            const hasMoreJobs = filteredServerJobs.length > visibleLimit;
+
+            return (
+              <>
+                {filteredServerJobs.length === 0 && items.length === 0 && (
+                  <div className="mb-6 rounded-2xl border border-border/70 bg-card/40 p-10 text-center">
+                    <p className="text-sm font-semibold text-foreground">
+                      Няма намерени задачи за избрания филтър
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setStatusFilter("all");
+                      }}
+                      className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/25 cursor-pointer"
+                    >
+                      Покажи всички
+                    </button>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Server background jobs (active rendering floated first so iPhone users see live progress immediately) */}
+                {displayedServerJobs.map((job) => {
+                  const isArchivedMp4 = job.status === "completed" && job.mp4AvailableOnDisk === false;
             return (
               <div
                 key={job.id}
@@ -911,10 +1055,16 @@ function DownloadsPage() {
                       Чака в опашка (1 по 1)...
                     </span>
                   )}
-                  {job.status === "completed" && (
+                  {job.status === "completed" && !isArchivedMp4 && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-500 border border-emerald-500/20">
                       <CheckCircle2 className="size-3.5" />
                       Готово (Сървър)
+                    </span>
+                  )}
+                  {isArchivedMp4 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-1 text-xs font-medium text-sky-300 border border-sky-500/30">
+                      <CloudCheck className="size-3.5" />
+                      Архивирано
                     </span>
                   )}
                   {job.status === "error" && (
@@ -927,21 +1077,40 @@ function DownloadsPage() {
 
                 {job.status === "completed" && (
                   <div className="my-2 rounded-xl overflow-hidden bg-black/60 aspect-[9/16] max-h-96 w-full max-w-[240px] mx-auto flex items-center justify-center border border-border/40 relative">
-                    <video
-                      src={`/api/download/${job.id}?inline=1`}
-                      controls
-                      preload="metadata"
-                      playsInline
-                      onError={(ev) => {
-                        const v = ev.currentTarget;
-                        if (!v.dataset.retried) {
-                          v.dataset.retried = "1";
-                          v.src = `/api/download/${job.id}?inline=1&r=${Date.now()}`;
-                          v.load();
-                        }
-                      }}
-                      className="w-full h-full object-contain"
-                    />
+                    {!isArchivedMp4 ? (
+                      <video
+                        src={`/api/download/${job.id}?inline=1`}
+                        controls
+                        preload="metadata"
+                        playsInline
+                        onError={(ev) => {
+                          const v = ev.currentTarget;
+                          if (!v.dataset.retried) {
+                            v.dataset.retried = "1";
+                            v.src = `/api/download/${job.id}?inline=1&r=${Date.now()}`;
+                            v.load();
+                          }
+                        }}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <div className="relative w-full h-full">
+                        <img
+                          src={`/api/thumbnail/${job.id}`}
+                          alt={job.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover opacity-80"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent p-3 text-center">
+                          <span className="text-[11px] font-bold text-sky-300 block">
+                            ☁️ Дискът е освободен
+                          </span>
+                          <span className="text-[10px] text-zinc-300 leading-tight block mt-0.5">
+                            Корицата и SEO страницата са запазени. Натиснете 🔄 за нов MP4.
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1036,7 +1205,25 @@ function DownloadsPage() {
                 )}
 
                 <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
-                  {job.status === "completed" ? (
+                  {isArchivedMp4 ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleRetryServerJob(job.id)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/45 bg-amber-500/15 px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-200 hover:bg-amber-500/25 transition cursor-pointer"
+                      >
+                        <RefreshCw className="size-4" />
+                        Ре-рендирай HD MP4
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingJob(job)}
+                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs font-semibold text-foreground hover:bg-muted transition cursor-pointer shrink-0"
+                      >
+                        ✏️ Редактирай
+                      </button>
+                    </>
+                  ) : job.status === "completed" ? (
                     <>
                       <button
                         onClick={() => handleSaveToIphonePhotos(job)}
@@ -1374,6 +1561,20 @@ function DownloadsPage() {
             );
           })}
           </div>
+          {hasMoreJobs && (
+            <div className="mt-6 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((prev) => prev + 12)}
+                className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-5 py-2.5 text-xs sm:text-sm font-bold text-amber-200 hover:bg-amber-500/25 transition cursor-pointer"
+              >
+                Покажи още видеа ({filteredServerJobs.length - visibleLimit} оставащи)
+              </button>
+            </div>
+          )}
+        </>
+      );
+    })()}
         </>
       )}
 

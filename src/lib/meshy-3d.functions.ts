@@ -13,6 +13,16 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import {
+  assertSafeAssetId,
+  isMaskedSecret,
+  maskSecretKey,
+  mergeMaskedSecret,
+  meshyConfigInputSchema,
+} from "./api-security";
+import { mutateCollectionJson, readCollectionJson } from "./studio-db";
+import { emitStudioEvent } from "./studio-events";
+import { getStudioDataDir, getStudioFilePath, getStudioSubdirPath } from "./studio-storage";
+import {
   MESHY_ISLAMIC_STORY_ASSETS,
   buildSalafiHalalMeshyPrompt,
   validateMeshyHalalPrompt,
@@ -56,46 +66,36 @@ interface StoredMeshyConfig {
 }
 
 async function getMeshyPaths() {
-  const os = await import("node:os");
-  const path = await import("node:path");
-  const baseDir = path.join(os.homedir(), ".islamicreels_jobs");
-  const assetDir = path.join(baseDir, "meshy_3d_assets");
-  const configPath = path.join(baseDir, "meshy_3d_config.json");
-  const registryPath = path.join(baseDir, "meshy_3d_registry.json");
+  const [baseDir, assetDir, configPath, registryPath] = await Promise.all([
+    getStudioDataDir(),
+    getStudioSubdirPath("meshy_3d_assets"),
+    getStudioFilePath("meshy_3d_config.json"),
+    getStudioFilePath("meshy_3d_registry.json"),
+  ]);
   return { baseDir, assetDir, configPath, registryPath };
 }
 
 async function ensureMeshyDirs() {
-  const fs = (await import("node:fs")).promises;
-  const { baseDir, assetDir } = await getMeshyPaths();
-  await fs.mkdir(baseDir, { recursive: true });
-  await fs.mkdir(assetDir, { recursive: true });
+  await getMeshyPaths();
 }
 
-async function readStoredMeshyConfig(): Promise<StoredMeshyConfig> {
-  const fs = (await import("node:fs")).promises;
-  const { configPath } = await getMeshyPaths();
-  try {
-    const raw = await fs.readFile(configPath, "utf-8");
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
+export async function readStoredMeshyConfigDirect(): Promise<StoredMeshyConfig> {
+  const raw = await readCollectionJson<StoredMeshyConfig>("meshy_3d_config.json", {});
+  return raw && typeof raw === "object" ? raw : {};
 }
 
 async function resolveMeshyApiKey(transientKey?: string): Promise<{
   apiKey: string;
   source: "env" | "saved" | "none";
 }> {
-  if (transientKey && transientKey.trim().length > 8) {
+  if (transientKey && !isMaskedSecret(transientKey) && transientKey.trim().length > 8) {
     return { apiKey: transientKey.trim(), source: "saved" };
   }
   const envKey = process.env.MESHY_API_KEY?.trim();
   if (envKey && envKey.length > 8) {
     return { apiKey: envKey, source: "env" };
   }
-  const stored = await readStoredMeshyConfig();
+  const stored = await readStoredMeshyConfigDirect();
   if (stored.apiKey && stored.apiKey.trim().length > 8) {
     return { apiKey: stored.apiKey.trim(), source: "saved" };
   }
@@ -103,24 +103,41 @@ async function resolveMeshyApiKey(transientKey?: string): Promise<{
 }
 
 export async function readMeshyRegistryDirect(): Promise<MeshyAssetRecord[]> {
-  const fs = (await import("node:fs")).promises;
-  const { registryPath } = await getMeshyPaths();
-  try {
-    const raw = await fs.readFile(registryPath, "utf-8");
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  const parsed = await readCollectionJson<MeshyAssetRecord[]>("meshy_3d_registry.json", []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
-async function writeMeshyRegistryDirect(records: MeshyAssetRecord[]): Promise<void> {
-  await ensureMeshyDirs();
-  const fs = (await import("node:fs")).promises;
-  const { registryPath } = await getMeshyPaths();
-  const tmp = `${registryPath}.tmp.${Date.now()}`;
-  await fs.writeFile(tmp, JSON.stringify(records.slice(0, 100), null, 2), "utf-8");
-  await fs.rename(tmp, registryPath);
+export async function upsertMeshyRegistryRecordDirect(
+  record: MeshyAssetRecord,
+  reason = "upserted",
+): Promise<MeshyAssetRecord[]> {
+  const updated = await mutateCollectionJson<MeshyAssetRecord[]>("meshy_3d_registry.json", [], (cur) => {
+    const list = Array.isArray(cur) ? cur : [];
+    const next = [record, ...list.filter((r) => r.id !== record.id)].slice(0, 100);
+    return { next, mirrorKey: "meshy_registry" };
+  });
+  emitStudioEvent({
+    type: "meshy:updated",
+    reason,
+    assetId: record.id,
+    timestamp: Date.now(),
+  });
+  return updated;
+}
+
+export async function replaceMeshyRegistryDirect(
+  records: MeshyAssetRecord[],
+  reason = "replaced",
+): Promise<void> {
+  await mutateCollectionJson<MeshyAssetRecord[]>("meshy_3d_registry.json", [], () => ({
+    next: (Array.isArray(records) ? records : []).slice(0, 100),
+    mirrorKey: "meshy_registry",
+  }));
+  emitStudioEvent({
+    type: "meshy:updated",
+    reason,
+    timestamp: Date.now(),
+  });
 }
 
 /**
@@ -167,9 +184,7 @@ export async function getMeshyConfigStatusDirect(): Promise<MeshyConfigStatus> {
   const { apiKey, source } = await resolveMeshyApiKey();
   const glbMap = await getAvailableMeshyGlbMapDirect();
   const uniquePaths = new Set(Object.values(glbMap));
-  const keyPreview = apiKey
-    ? `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}`
-    : "";
+  const keyPreview = apiKey ? maskSecretKey(apiKey) : "";
   return {
     configured: Boolean(apiKey),
     source,
@@ -179,22 +194,31 @@ export async function getMeshyConfigStatusDirect(): Promise<MeshyConfigStatus> {
   };
 }
 
-export async function saveMeshyConfigDirect(input: {
+export async function saveMeshyConfigDirect(rawInput: {
   apiKey?: string;
   clear?: boolean;
 }): Promise<MeshyConfigStatus> {
+  const input = meshyConfigInputSchema.parse(rawInput || {});
   await ensureMeshyDirs();
-  const fs = (await import("node:fs")).promises;
-  const { configPath } = await getMeshyPaths();
-  if (input.clear) {
-    await fs.unlink(configPath).catch(() => {});
-  } else if (input.apiKey && input.apiKey.trim().length > 8) {
-    const payload: StoredMeshyConfig = {
-      apiKey: input.apiKey.trim(),
-      updatedAt: Date.now(),
-    };
-    await fs.writeFile(configPath, JSON.stringify(payload, null, 2), "utf-8");
-  }
+  await mutateCollectionJson<StoredMeshyConfig>("meshy_3d_config.json", {}, (existing) => {
+    if (input.clear) {
+      return { next: {} };
+    }
+    const mergedKey = mergeMaskedSecret(input.apiKey, existing?.apiKey || "");
+    const next: StoredMeshyConfig = mergedKey
+      ? {
+          ...existing,
+          apiKey: mergedKey,
+          updatedAt: Date.now(),
+        }
+      : {};
+    return { next };
+  });
+  emitStudioEvent({
+    type: "meshy:updated",
+    reason: "config_updated",
+    timestamp: Date.now(),
+  });
   return getMeshyConfigStatusDirect();
 }
 
@@ -290,9 +314,7 @@ export async function startMeshy3DAssetGenerationDirect(input: {
     updatedAt: now,
   };
 
-  const prev = await readMeshyRegistryDirect();
-  const filtered = prev.filter((r) => r.id !== record.id);
-  await writeMeshyRegistryDirect([record, ...filtered]);
+  await upsertMeshyRegistryRecordDirect(record, "started");
   return record;
 }
 
@@ -381,8 +403,7 @@ export async function pollMeshy3DAssetDirect(input: {
   }
 
   rec.updatedAt = Date.now();
-  records[idx] = rec;
-  await writeMeshyRegistryDirect(records);
+  await upsertMeshyRegistryRecordDirect(rec, "polled");
   return rec;
 }
 
@@ -410,15 +431,40 @@ async function downloadGlbToLocalCache(rec: MeshyAssetRecord, glbUrl: string): P
   rec.progress = 100;
 }
 
-export async function deleteMeshyAssetDirect(id: string): Promise<boolean> {
+export async function deleteMeshyAssetDirect(rawId: string): Promise<boolean> {
+  const id = assertSafeAssetId(rawId, "id");
   const fs = (await import("node:fs")).promises;
-  const records = await readMeshyRegistryDirect();
-  const target = records.find((r) => r.id === id);
-  if (target?.glbLocalPath) {
-    await fs.unlink(target.glbLocalPath).catch(() => {});
+  const path = await import("node:path");
+  const { assetDir } = await getMeshyPaths();
+  let unlinkPath: string | undefined;
+
+  await mutateCollectionJson<MeshyAssetRecord[]>("meshy_3d_registry.json", [], (cur) => {
+    const list = Array.isArray(cur) ? cur : [];
+    const target = list.find((r) => r.id === id);
+    if (target?.glbLocalPath) {
+      const resolved = path.resolve(target.glbLocalPath);
+      if (resolved.startsWith(path.resolve(assetDir))) {
+        unlinkPath = resolved;
+      }
+    }
+    return {
+      next: list.filter((r) => r.id !== id),
+      mirrorKey: "meshy_registry",
+    };
+  });
+
+  if (unlinkPath) {
+    await fs.unlink(unlinkPath).catch(() => {});
+  } else {
+    await fs.unlink(path.join(assetDir, `${id}.glb`)).catch(() => {});
   }
-  const next = records.filter((r) => r.id !== id);
-  await writeMeshyRegistryDirect(next);
+
+  emitStudioEvent({
+    type: "meshy:updated",
+    reason: "deleted",
+    assetId: id,
+    timestamp: Date.now(),
+  });
   return true;
 }
 
@@ -438,11 +484,11 @@ export const getMeshyStudioStateFn = createServerFn({ method: "GET" }).handler(a
 });
 
 export const saveMeshyConfigFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { apiKey?: string; clear?: boolean }) => data)
+  .validator((data: { apiKey?: string; clear?: boolean }) => meshyConfigInputSchema.parse(data || {}))
   .handler(async ({ data }) => saveMeshyConfigDirect(data));
 
 export const startMeshy3DAssetFn = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (data: {
       presetId?: string;
       label?: string;
@@ -450,14 +496,17 @@ export const startMeshy3DAssetFn = createServerFn({ method: "POST" })
       texturePrompt?: string;
       transientApiKey?: string;
       aiModel?: string;
-    }) => data,
+    }) => data || {},
   )
   .handler(async ({ data }) => startMeshy3DAssetGenerationDirect(data));
 
 export const pollMeshy3DAssetFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { id: string; transientApiKey?: string }) => data)
+  .validator((data: { id: string; transientApiKey?: string }) => ({
+    id: assertSafeAssetId(data?.id, "id"),
+    transientApiKey: typeof data?.transientApiKey === "string" ? data.transientApiKey : undefined,
+  }))
   .handler(async ({ data }) => pollMeshy3DAssetDirect(data));
 
 export const deleteMeshyAssetFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { id: string }) => data)
+  .validator((data: { id: string }) => ({ id: assertSafeAssetId(data?.id, "id") }))
   .handler(async ({ data }) => deleteMeshyAssetDirect(data.id));

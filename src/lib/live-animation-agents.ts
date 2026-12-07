@@ -1,5 +1,10 @@
 import { geminiChat } from "./gemini";
-import { ALL_BLENDER_3D_STORY_SCENES, type Blender3DStorySceneId } from "./meshy-3d-catalog";
+import {
+  ALL_BLENDER_3D_STORY_SCENES,
+  ARCHITECTURAL_COURTYARD_STORY_SCENES,
+  sanitizeBlender3DStorySceneChoice,
+  type Blender3DStorySceneId,
+} from "./meshy-3d-catalog";
 import type { MotionPaletteSpec } from "./motion-graphics-director";
 import { requiresSymbolicOnlyAction } from "./real-action-animator";
 import type { HalalFoleyEventKind } from "./salafi-halal-sfx";
@@ -52,10 +57,70 @@ export type Live3DAtmosphereMood =
   | "storm_clearing"
   | "warm_dawn_haze";
 
+export type Live3DArchStyle =
+  | "pointed_andalusian"
+  | "horseshoe_cordoba"
+  | "multifoil_moroccan"
+  | "twin_arcade"
+  | "open_colonnade"
+  | "minimalist_monolith"
+  | "domed_pavilion"
+  | "none";
+
+export type Live3DColumnLayout =
+  | "flanking_pair"
+  | "deep_hypostyle"
+  | "wide_courtyard"
+  | "octagonal_pillars"
+  | "none";
+
+export type Live3DFloorPattern =
+  | "perspective_gold_grid"
+  | "octagonal_star_inlay"
+  | "concentric_sanctuary_rings"
+  | "wide_travertine_slabs"
+  | "herringbone_courtyard"
+  | "minimalist_mirror_seam";
+
+export type Live3DHorizonBackdrop =
+  | "distant_minaret_skyline"
+  | "misty_mountain_silhouettes"
+  | "rolling_far_dunes"
+  | "cypress_garden_wall"
+  | "starry_open_infinity"
+  | "moonlit_sea_horizon";
+
+export type Live3DCelestialBody =
+  | "crescent_left"
+  | "crescent_right"
+  | "full_moon_halo"
+  | "low_dawn_glow"
+  | "starfield_only"
+  | "divine_zenith_shaft";
+
+export type Live3DHangingElements =
+  | "swaying_brass_lanterns"
+  | "suspended_noor_orbs"
+  | "draped_arch_lamps"
+  | "none";
+
 export interface Live3DSceneDirective {
   floorStyle: Live3DFloorStyle;
   cameraStyle: Live3DCameraStyle;
   atmosphereMood: Live3DAtmosphereMood;
+  archStyle?: Live3DArchStyle;
+  archCount?: number;
+  archWidth?: number;
+  archHeight?: number;
+  columnLayout?: Live3DColumnLayout;
+  floorPattern?: Live3DFloorPattern;
+  floorRgb?: [number, number, number];
+  stoneRgb?: [number, number, number];
+  goldRgb?: [number, number, number];
+  horizonBackdrop?: Live3DHorizonBackdrop;
+  celestialBody?: Live3DCelestialBody;
+  hangingElements?: Live3DHangingElements;
+  cameraLensMm?: number;
   skyLowRgb?: [number, number, number];
   skyMidRgb?: [number, number, number];
   skyHighRgb?: [number, number, number];
@@ -73,6 +138,68 @@ const ALL_FLOOR_STYLES: Live3DFloorStyle[] = [
   "emerald_zellige_marble",
   "obsidian_mirror",
   "desert_dunes",
+];
+
+/** Smooth honed architectural courtyard floor styles that harmonize 100% with 2D vector characters */
+export const SMOOTH_COURTYARD_FLOOR_STYLES: Live3DFloorStyle[] = [
+  "dark_polished_marble",
+  "emerald_zellige_marble",
+  "obsidian_mirror",
+  "wet_reflective_stone",
+  "warm_sandstone",
+];
+
+export const ALL_ARCH_STYLES: Live3DArchStyle[] = [
+  "pointed_andalusian",
+  "horseshoe_cordoba",
+  "multifoil_moroccan",
+  "twin_arcade",
+  "open_colonnade",
+  "minimalist_monolith",
+  "domed_pavilion",
+  "none",
+];
+
+export const ALL_COLUMN_LAYOUTS: Live3DColumnLayout[] = [
+  "flanking_pair",
+  "deep_hypostyle",
+  "wide_courtyard",
+  "octagonal_pillars",
+  "none",
+];
+
+export const ALL_FLOOR_PATTERNS: Live3DFloorPattern[] = [
+  "perspective_gold_grid",
+  "octagonal_star_inlay",
+  "concentric_sanctuary_rings",
+  "wide_travertine_slabs",
+  "herringbone_courtyard",
+  "minimalist_mirror_seam",
+];
+
+export const ALL_HORIZON_BACKDROPS: Live3DHorizonBackdrop[] = [
+  "distant_minaret_skyline",
+  "misty_mountain_silhouettes",
+  "rolling_far_dunes",
+  "cypress_garden_wall",
+  "starry_open_infinity",
+  "moonlit_sea_horizon",
+];
+
+export const ALL_CELESTIAL_BODIES: Live3DCelestialBody[] = [
+  "crescent_left",
+  "crescent_right",
+  "full_moon_halo",
+  "low_dawn_glow",
+  "starfield_only",
+  "divine_zenith_shaft",
+];
+
+export const ALL_HANGING_ELEMENTS: Live3DHangingElements[] = [
+  "swaying_brass_lanterns",
+  "suspended_noor_orbs",
+  "draped_arch_lamps",
+  "none",
 ];
 
 const ALL_CAMERA_STYLES: Live3DCameraStyle[] = [
@@ -225,12 +352,11 @@ interface LiveVisualHistoryEntry {
 async function loadRecentLiveVisualHistory(): Promise<LiveVisualHistoryEntry[]> {
   if (typeof window !== "undefined") return [];
   try {
-    const fs = (await import("fs")).promises;
-    const os = await import("os");
-    const path = await import("path");
-    const memPath = path.join(os.homedir(), ".islamicreels_jobs", "live_animation_memory.json");
-    const raw = await fs.readFile(memPath, "utf-8");
-    const parsed = JSON.parse(raw);
+    const { readCollectionJson } = await import("./studio-db");
+    const parsed = await readCollectionJson<LiveVisualHistoryEntry[]>(
+      "live_animation_memory.json",
+      [],
+    );
     return Array.isArray(parsed) ? parsed.slice(-12) : [];
   } catch {
     return [];
@@ -240,53 +366,595 @@ async function loadRecentLiveVisualHistory(): Promise<LiveVisualHistoryEntry[]> 
 async function recordLiveVisualHistory(entry: LiveVisualHistoryEntry): Promise<void> {
   if (typeof window !== "undefined") return;
   try {
-    const fs = (await import("fs")).promises;
-    const os = await import("os");
-    const path = await import("path");
-    const dir = path.join(os.homedir(), ".islamicreels_jobs");
-    await fs.mkdir(dir, { recursive: true });
-    const memPath = path.join(dir, "live_animation_memory.json");
-    const existing = await loadRecentLiveVisualHistory();
-    const updated = [...existing, entry].slice(-12);
-    await fs.writeFile(memPath, JSON.stringify(updated, null, 2), "utf-8");
+    const { mutateCollectionJson } = await import("./studio-db");
+    await mutateCollectionJson<LiveVisualHistoryEntry[]>(
+      "live_animation_memory.json",
+      [],
+      (cur) => ({
+        next: [...(Array.isArray(cur) ? cur : []), entry].slice(-12),
+      }),
+    );
   } catch {
     // non-fatal
   }
 }
 
-function parseRgbTuple(v: unknown): [number, number, number] | undefined {
+function parseRgbTuple(v: unknown, minChannel = 0, maxChannel = 1): [number, number, number] | undefined {
   if (!Array.isArray(v) || v.length !== 3) return undefined;
   const nums = v.map((n) => Number(n));
   if (nums.some((n) => !Number.isFinite(n))) return undefined;
   // Support either 0..1 linear or 0..255 sRGB gracefully
   const maxV = Math.max(...nums);
-  const norm = maxV > 1.05 ? nums.map((n) => clamp(n / 255, 0, 1)) : nums.map((n) => clamp(n, 0, 1));
-  return [Number(norm[0].toFixed(3)), Number(norm[1].toFixed(3)), Number(norm[2].toFixed(3))];
+  const norm =
+    maxV > 1.05
+      ? nums.map((n) => clamp(n / 255, minChannel, maxChannel))
+      : nums.map((n) => clamp(n, minChannel, maxChannel));
+  return [Number(norm[0].toFixed(4)), Number(norm[1].toFixed(4)), Number(norm[2].toFixed(4))];
 }
 
-function buildLive3DSpecFallback(sceneIndex: number, renderNonce: number): Live3DSceneDirective {
-  const seed = Math.abs((renderNonce + sceneIndex * 7919) | 0) % 100000;
+/** Generates a fresh cryptographic 31-bit positive integer nonce so back-to-back videos NEVER share seeds */
+export function createFreshVideoLiveNonce(): number {
+  try {
+    if (typeof globalThis.crypto?.getRandomValues === "function") {
+      const arr = new Uint32Array(1);
+      globalThis.crypto.getRandomValues(arr);
+      const val = arr[0] & 0x7fffffff;
+      if (val > 0) return val;
+    }
+  } catch {
+    // fallback below
+  }
+  return Math.max(1, Math.floor(Math.random() * 0x7fffffff) || 1);
+}
+
+function mixU32(x: number): number {
+  let h = x >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+function hashStringU32(text: string, seed = 0x811c9dc5): number {
+  let h = seed >>> 0;
+  const s = String(text || "");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return mixU32(h);
+}
+
+function seededCyclePick<T>(items: readonly T[], nonce: number, salt: number, index: number): T {
+  const n = items.length;
+  if (n <= 1) return items[0];
+  const cycle = Math.floor(Math.max(0, index) / n);
+  const offset = Math.max(0, index) % n;
+
+  const buildPerm = (cyc: number): T[] => {
+    const arr = [...items];
+    let state = mixU32((nonce ^ Math.imul(cyc + 1, 0x9e3779b1) ^ salt) >>> 0) || 1;
+    for (let i = arr.length - 1; i > 0; i--) {
+      state = mixU32(state + 0x6d2b79f5);
+      const j = state % (i + 1);
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  };
+
+  let curPerm = buildPerm(cycle);
+  if (cycle > 0) {
+    const prevLast = buildPerm(cycle - 1)[n - 1];
+    if (curPerm[0] === prevLast) {
+      curPerm = [...curPerm.slice(1), curPerm[0]];
+    }
+  }
+  return curPerm[offset];
+}
+
+interface PaletteLinearAnchors {
+  skyHigh: [number, number, number];
+  skyMid: [number, number, number];
+  skyLow: [number, number, number];
+  floor: [number, number, number];
+  stone: [number, number, number];
+  gold: [number, number, number];
+  accent: [number, number, number];
+  keyLight: [number, number, number];
+}
+
+const PALETTE_LINEAR_ANCHORS: Record<string, PaletteLinearAnchors> = {
+  midnight_sapphire: {
+    skyHigh: [0.006, 0.014, 0.038],
+    skyMid: [0.018, 0.048, 0.118],
+    skyLow: [0.048, 0.105, 0.215],
+    floor: [0.012, 0.024, 0.048],
+    stone: [0.042, 0.068, 0.115],
+    gold: [0.84, 0.64, 0.24],
+    accent: [0.91, 0.75, 0.38],
+    keyLight: [0.96, 0.84, 0.58],
+  },
+  emerald_royal: {
+    skyHigh: [0.005, 0.020, 0.017],
+    skyMid: [0.016, 0.068, 0.056],
+    skyLow: [0.044, 0.145, 0.116],
+    floor: [0.011, 0.032, 0.027],
+    stone: [0.038, 0.082, 0.070],
+    gold: [0.86, 0.66, 0.25],
+    accent: [0.94, 0.77, 0.40],
+    keyLight: [0.97, 0.86, 0.60],
+  },
+  desert_amber: {
+    skyHigh: [0.018, 0.011, 0.022],
+    skyMid: [0.068, 0.036, 0.048],
+    skyLow: [0.185, 0.098, 0.056],
+    floor: [0.034, 0.022, 0.015],
+    stone: [0.105, 0.072, 0.048],
+    gold: [0.90, 0.68, 0.26],
+    accent: [0.96, 0.80, 0.42],
+    keyLight: [0.99, 0.86, 0.58],
+  },
+  parchment_scholar: {
+    skyHigh: [0.014, 0.022, 0.036],
+    skyMid: [0.045, 0.064, 0.096],
+    skyLow: [0.142, 0.126, 0.098],
+    floor: [0.028, 0.026, 0.022],
+    stone: [0.096, 0.084, 0.068],
+    gold: [0.82, 0.62, 0.22],
+    accent: [0.90, 0.72, 0.34],
+    keyLight: [0.98, 0.90, 0.72],
+  },
+  obsidian_glow: {
+    skyHigh: [0.005, 0.008, 0.016],
+    skyMid: [0.020, 0.028, 0.052],
+    skyLow: [0.062, 0.074, 0.118],
+    floor: [0.012, 0.015, 0.024],
+    stone: [0.046, 0.054, 0.076],
+    gold: [0.88, 0.64, 0.21],
+    accent: [0.95, 0.72, 0.28],
+    keyLight: [0.98, 0.84, 0.54],
+  },
+};
+
+function shiftRgbTuple(
+  base: [number, number, number],
+  uR: number,
+  uG: number,
+  uB: number,
+  spread: [number, number, number],
+  minVal: number,
+  maxVal: number,
+): [number, number, number] {
+  return [
+    Number(clamp(base[0] + (uR - 0.5) * 2 * spread[0], minVal, maxVal).toFixed(4)),
+    Number(clamp(base[1] + (uG - 0.5) * 2 * spread[1], minVal, maxVal).toFixed(4)),
+    Number(clamp(base[2] + (uB - 0.5) * 2 * spread[2], minVal, maxVal).toFixed(4)),
+  ];
+}
+
+function sanitizeFloorStyleForScene(
+  rawFloor: unknown,
+  storyScene: Blender3DStorySceneId,
+  useCharacter: boolean,
+  fallbackFloor: Live3DFloorStyle,
+): Live3DFloorStyle {
+  const candidate = (ALL_FLOOR_STYLES as string[]).includes(String(rawFloor || ""))
+    ? (rawFloor as Live3DFloorStyle)
+    : fallbackFloor;
+  if (candidate === "desert_dunes") {
+    const isExplicitOutdoorDesert =
+      storyScene === "story_desert_well_oasis" || storyScene === "story_desert_caravan_path";
+    if (useCharacter || !isExplicitOutdoorDesert) {
+      return isExplicitOutdoorDesert ? "warm_sandstone" : "dark_polished_marble";
+    }
+  }
+  return candidate;
+}
+
+interface ParsedSignatureRecord {
+  sceneIndex: number;
+  archStyle: string;
+  floorPattern: string;
+  horizonBackdrop: string;
+  cameraStyle: string;
+  celestialBody: string;
+  floorStyle: string;
+  proceduralSeed: number;
+  floorRgbKey: string;
+  skyMidRgbKey: string;
+}
+
+function parseUsedSignatures(usedSignatures?: Set<string>): ParsedSignatureRecord[] {
+  if (!usedSignatures || usedSignatures.size === 0) return [];
+  const records: ParsedSignatureRecord[] = [];
+  for (const raw of usedSignatures) {
+    const parts = raw.split("|");
+    if (parts.length >= 10 && parts[0] === "v1") {
+      records.push({
+        sceneIndex: Number(parts[1]),
+        archStyle: parts[2],
+        floorPattern: parts[3],
+        horizonBackdrop: parts[4],
+        cameraStyle: parts[5],
+        celestialBody: parts[6],
+        floorStyle: parts[7],
+        proceduralSeed: Number(parts[8]),
+        floorRgbKey: parts[9],
+        skyMidRgbKey: parts[10] || "",
+      });
+    } else if (parts.length >= 3) {
+      records.push({
+        sceneIndex: -1,
+        archStyle: parts[0],
+        floorPattern: parts[1],
+        horizonBackdrop: parts[2],
+        cameraStyle: parts[3] || "",
+        celestialBody: parts[4] || "",
+        floorStyle: parts[5] || "",
+        proceduralSeed: Number(parts[6] || -1),
+        floorRgbKey: parts[7] || "",
+        skyMidRgbKey: parts[8] || "",
+      });
+    }
+  }
+  return records;
+}
+
+/**
+ * Synthesizes a 100% unique, non-repeating live parametric 3D & 2.5D architectural world directive
+ * for each spoken sentence in a video:
+ *  - Uses a fresh cryptographic `videoLiveNonce` when omitted so two runs on the exact same script NEVER share worlds.
+ *  - Enforces ZERO intra-video duplicate `(archStyle, floorPattern, horizonBackdrop)` tuples, ZERO consecutive
+ *    `floorPattern` / `archStyle` / `cameraStyle` / `celestialBody` / `floorStyle`, and distinct per-shot RGBs & `proceduralSeed`!
+ *  - Keeps ALL 6 `floorPattern`s and `floorRgb` (`0.008..0.068` linear) smooth, dark-luxury, and 100% character-harmonious!
+ */
+export function synthesizeUniqueLive3DSpecForSentence(params: {
+  spokenText: string;
+  sceneIndex: number;
+  totalScenes: number;
+  paletteId?: string;
+  videoLiveNonce?: number;
+  usedSignatures?: Set<string>;
+  wordActionPeak01?: number;
+  aiOverrides?: Partial<Live3DSceneDirective> | Record<string, any>;
+  storyScene?: Blender3DStorySceneId;
+  useCharacter?: boolean;
+}): Live3DSceneDirective {
+  const idx = Math.max(0, Math.floor(params.sceneIndex || 0));
+  const total = Math.max(1, Math.floor(params.totalScenes || 1));
+  const nonce =
+    typeof params.videoLiveNonce === "number" && Number.isFinite(params.videoLiveNonce) && params.videoLiveNonce > 0
+      ? Math.floor(params.videoLiveNonce) & 0x7fffffff
+      : createFreshVideoLiveNonce();
+  const rawAi = params.aiOverrides && typeof params.aiOverrides === "object" ? params.aiOverrides : {};
+  const text = String(params.spokenText || "");
+  const textHash = hashStringU32(text, nonce ^ Math.imul(idx + 1, 0x45d9f3b));
+  const priorRecords = parseUsedSignatures(params.usedSignatures);
+  const prevShot =
+    priorRecords.find((r) => r.sceneIndex === idx - 1) ||
+    (priorRecords.length > 0 ? priorRecords[priorRecords.length - 1] : undefined);
+
+  const pickSemanticHint = (): {
+    arch?: Live3DArchStyle;
+    horizon?: Live3DHorizonBackdrop;
+    celestial?: Live3DCelestialBody;
+    hanging?: Live3DHangingElements;
+  } => {
+    if (/(?:мор[ея]|океан|вълн|бряг|вода)/iu.test(text)) {
+      return { horizon: "moonlit_sea_horizon", celestial: "full_moon_halo" };
+    }
+    if (/(?:планин|връх|скал|височин)/iu.test(text)) {
+      return { horizon: "misty_mountain_silhouettes", arch: "open_colonnade" };
+    }
+    if (/(?:пустин|пясъ|оазис|керван)/iu.test(text)) {
+      return { horizon: "rolling_far_dunes", arch: "horseshoe_cordoba" };
+    }
+    if (/(?:градин|дърв|лист|клони|зелен|дженнет)/iu.test(text)) {
+      return { horizon: "cypress_garden_wall", arch: "multifoil_moroccan" };
+    }
+    if (/(?:зора|утро|фаджр|изгрев)/iu.test(text)) {
+      return { celestial: "low_dawn_glow", arch: "pointed_andalusian" };
+    }
+    if (/(?:небе|звезд|нощ|вселен)/iu.test(text)) {
+      return { horizon: "starry_open_infinity", celestial: "crescent_right" };
+    }
+    if (/(?:джами|михраб|намаз|суджуд|храм)/iu.test(text)) {
+      return { horizon: "distant_minaret_skyline", arch: "domed_pavilion", hanging: "swaying_brass_lanterns" };
+    }
+    return {};
+  };
+  const semHint = pickSemanticHint();
+
+  const validEnum = <T extends string>(val: unknown, list: readonly T[]): T | undefined =>
+    typeof val === "string" && (list as readonly string[]).includes(val.trim()) ? (val.trim() as T) : undefined;
+
+  let archStyle: Live3DArchStyle =
+    validEnum(rawAi.archStyle, ALL_ARCH_STYLES) ||
+    seededCyclePick(ALL_ARCH_STYLES, nonce, 0x13579bdf, idx);
+  let floorPattern: Live3DFloorPattern =
+    validEnum(rawAi.floorPattern, ALL_FLOOR_PATTERNS) ||
+    seededCyclePick(ALL_FLOOR_PATTERNS, nonce, 0x2468ace1, idx);
+  let horizonBackdrop: Live3DHorizonBackdrop =
+    validEnum(rawAi.horizonBackdrop, ALL_HORIZON_BACKDROPS) ||
+    seededCyclePick(ALL_HORIZON_BACKDROPS, nonce, 0x517cc1b7, idx);
+  let cameraStyle: Live3DCameraStyle =
+    validEnum(rawAi.cameraStyle, ALL_CAMERA_STYLES) ||
+    seededCyclePick(ALL_CAMERA_STYLES, nonce, 0x3b9aca07, idx);
+  let celestialBody: Live3DCelestialBody =
+    validEnum(rawAi.celestialBody, ALL_CELESTIAL_BODIES) ||
+    seededCyclePick(ALL_CELESTIAL_BODIES, nonce, 0x6c8e9cf5, idx);
+  let hangingElements: Live3DHangingElements =
+    validEnum(rawAi.hangingElements, ALL_HANGING_ELEMENTS) ||
+    seededCyclePick(ALL_HANGING_ELEMENTS, nonce, 0x7f4a7c15, idx);
+  const columnLayout: Live3DColumnLayout =
+    validEnum(rawAi.columnLayout, ALL_COLUMN_LAYOUTS) ||
+    seededCyclePick(ALL_COLUMN_LAYOUTS, nonce, 0x94d049bb, idx);
+  const atmosphereMood: Live3DAtmosphereMood =
+    validEnum(rawAi.atmosphereMood, ALL_ATMOSPHERE_MOODS) ||
+    seededCyclePick(ALL_ATMOSPHERE_MOODS, nonce, 0x1f83d9ab, idx);
+
+  const baseSmoothFloor = seededCyclePick(SMOOTH_COURTYARD_FLOOR_STYLES, nonce, 0x5be0cd19, idx);
+  let floorStyle: Live3DFloorStyle = sanitizeFloorStyleForScene(
+    rawAi.floorStyle || baseSmoothFloor,
+    params.storyScene || "story_sanctuary_gate_opening",
+    params.useCharacter ?? true,
+    baseSmoothFloor,
+  );
+
+  if (!rawAi.horizonBackdrop && semHint.horizon && semHint.horizon !== prevShot?.horizonBackdrop) {
+    const candidateTupleUsed = priorRecords.some(
+      (r) => r.archStyle === archStyle && r.floorPattern === floorPattern && r.horizonBackdrop === semHint.horizon,
+    );
+    if (!candidateTupleUsed) {
+      horizonBackdrop = semHint.horizon;
+    }
+  }
+
+  const prevArch = prevShot?.archStyle ?? (idx > 0 ? seededCyclePick(ALL_ARCH_STYLES, nonce, 0x13579bdf, idx - 1) : "");
+  const prevFloorPat =
+    prevShot?.floorPattern ?? (idx > 0 ? seededCyclePick(ALL_FLOOR_PATTERNS, nonce, 0x2468ace1, idx - 1) : "");
+  const prevCam =
+    prevShot?.cameraStyle ?? (idx > 0 ? seededCyclePick(ALL_CAMERA_STYLES, nonce, 0x3b9aca07, idx - 1) : "");
+  const prevCelestial =
+    prevShot?.celestialBody ?? (idx > 0 ? seededCyclePick(ALL_CELESTIAL_BODIES, nonce, 0x6c8e9cf5, idx - 1) : "");
+  const prevFloorStyle =
+    prevShot?.floorStyle ?? (idx > 0 ? seededCyclePick(SMOOTH_COURTYARD_FLOOR_STYLES, nonce, 0x5be0cd19, idx - 1) : "");
+
+  if (archStyle === prevArch) {
+    archStyle = ALL_ARCH_STYLES[(ALL_ARCH_STYLES.indexOf(archStyle) + 1 + (idx % (ALL_ARCH_STYLES.length - 1))) % ALL_ARCH_STYLES.length];
+  }
+  if (floorPattern === prevFloorPat) {
+    floorPattern =
+      ALL_FLOOR_PATTERNS[(ALL_FLOOR_PATTERNS.indexOf(floorPattern) + 1 + (idx % (ALL_FLOOR_PATTERNS.length - 1))) % ALL_FLOOR_PATTERNS.length];
+  }
+  if (cameraStyle === prevCam) {
+    cameraStyle =
+      ALL_CAMERA_STYLES[(ALL_CAMERA_STYLES.indexOf(cameraStyle) + 1 + (idx % (ALL_CAMERA_STYLES.length - 1))) % ALL_CAMERA_STYLES.length];
+  }
+  if (celestialBody === prevCelestial) {
+    celestialBody =
+      ALL_CELESTIAL_BODIES[
+        (ALL_CELESTIAL_BODIES.indexOf(celestialBody) + 1 + (idx % (ALL_CELESTIAL_BODIES.length - 1))) %
+          ALL_CELESTIAL_BODIES.length
+      ];
+  }
+  if (floorStyle === prevFloorStyle) {
+    const curSmoothIdx = Math.max(0, SMOOTH_COURTYARD_FLOOR_STYLES.indexOf(floorStyle));
+    floorStyle = SMOOTH_COURTYARD_FLOOR_STYLES[(curSmoothIdx + 1) % SMOOTH_COURTYARD_FLOOR_STYLES.length];
+  }
+
+  const isTupleTaken = (a: string, f: string, h: string) =>
+    priorRecords.some((r) => r.archStyle === a && r.floorPattern === f && r.horizonBackdrop === h);
+
+  if (isTupleTaken(archStyle, floorPattern, horizonBackdrop)) {
+    outerSearch: for (let da = 0; da < ALL_ARCH_STYLES.length; da++) {
+      const candA = ALL_ARCH_STYLES[(ALL_ARCH_STYLES.indexOf(archStyle) + da) % ALL_ARCH_STYLES.length];
+      if (candA === prevArch) continue;
+      for (let df = 0; df < ALL_FLOOR_PATTERNS.length; df++) {
+        const candF = ALL_FLOOR_PATTERNS[(ALL_FLOOR_PATTERNS.indexOf(floorPattern) + df) % ALL_FLOOR_PATTERNS.length];
+        if (candF === prevFloorPat) continue;
+        for (let dh = 0; dh < ALL_HORIZON_BACKDROPS.length; dh++) {
+          const candH =
+            ALL_HORIZON_BACKDROPS[(ALL_HORIZON_BACKDROPS.indexOf(horizonBackdrop) + dh) % ALL_HORIZON_BACKDROPS.length];
+          if (!isTupleTaken(candA, candF, candH)) {
+            archStyle = candA;
+            floorPattern = candF;
+            horizonBackdrop = candH;
+            break outerSearch;
+          }
+        }
+      }
+    }
+  }
+
+  if (archStyle === "none" && hangingElements === "draped_arch_lamps") {
+    hangingElements = "suspended_noor_orbs";
+  }
+
+  let shotMix = mixU32((nonce ^ Math.imul(idx + 1, 0x9e3779b1) ^ Math.imul(total + 7, 0x85ebca6b) ^ textHash) >>> 0);
+  let proceduralSeed = ((shotMix % 2_000_000_000) + 100_003) | 0;
+  while (priorRecords.some((r) => r.proceduralSeed === proceduralSeed)) {
+    shotMix = mixU32(shotMix + 0x6d2b79f5);
+    proceduralSeed = ((shotMix % 2_000_000_000) + 100_003) | 0;
+  }
+
+  const unit = (salt: number) => (mixU32((proceduralSeed ^ salt) >>> 0) % 10000) / 10000;
+
+  const defaultArchCount =
+    archStyle === "none"
+      ? 1
+      : archStyle === "twin_arcade"
+        ? 2
+        : archStyle === "open_colonnade"
+          ? 3 + (proceduralSeed % 3)
+          : 1 + ((proceduralSeed + idx) % 4);
+  const archCount = Math.round(clamp(Number(rawAi.archCount ?? defaultArchCount), 1, 5));
+  const archWidth = Number(clamp(Number(rawAi.archWidth ?? 2.65 + unit(0x1111) * 1.85), 2.5, 4.6).toFixed(2));
+  const archHeight = Number(clamp(Number(rawAi.archHeight ?? 4.30 + unit(0x2222) * 1.55), 4.2, 5.9).toFixed(2));
+  const cameraLensMm = Number(clamp(Number(rawAi.cameraLensMm ?? 29 + unit(0x3333) * 10.5), 28, 40).toFixed(1));
+
+  const palAnchors = PALETTE_LINEAR_ANCHORS[params.paletteId || "midnight_sapphire"] || PALETTE_LINEAR_ANCHORS.midnight_sapphire;
+  const idxPhase = (idx + 1) / Math.max(2, total + 1);
+
+  let floorRgb =
+    parseRgbTuple(rawAi.floorRgb, 0.008, 0.066) ||
+    shiftRgbTuple(
+      palAnchors.floor,
+      (unit(0xa101) * 0.65 + idxPhase * 0.35) % 1,
+      (unit(0xa102) * 0.65 + idxPhase * 0.53) % 1,
+      (unit(0xa103) * 0.65 + idxPhase * 0.71) % 1,
+      [0.014, 0.015, 0.018],
+      0.008,
+      0.066,
+    );
+  let skyMidRgb =
+    parseRgbTuple(rawAi.skyMidRgb, 0.008, 0.32) ||
+    shiftRgbTuple(
+      palAnchors.skyMid,
+      (unit(0xb201) * 0.6 + idxPhase * 0.4) % 1,
+      (unit(0xb202) * 0.6 + idxPhase * 0.57) % 1,
+      (unit(0xb203) * 0.6 + idxPhase * 0.79) % 1,
+      [0.024, 0.028, 0.038],
+      0.008,
+      0.28,
+    );
+
+  let colorBump = 1;
+  while (
+    priorRecords.some(
+      (r) => r.floorRgbKey === floorRgb.join(",") || r.skyMidRgbKey === skyMidRgb.join(","),
+    ) &&
+    colorBump <= 16
+  ) {
+    floorRgb = shiftRgbTuple(
+      palAnchors.floor,
+      unit(0xa101 + colorBump * 17),
+      unit(0xa102 + colorBump * 31),
+      unit(0xa103 + colorBump * 47),
+      [0.016, 0.017, 0.020],
+      0.008,
+      0.066,
+    );
+    skyMidRgb = shiftRgbTuple(
+      palAnchors.skyMid,
+      unit(0xb201 + colorBump * 19),
+      unit(0xb202 + colorBump * 37),
+      unit(0xb203 + colorBump * 53),
+      [0.028, 0.032, 0.042],
+      0.008,
+      0.29,
+    );
+    colorBump++;
+  }
+
+  const skyHighRgb =
+    parseRgbTuple(rawAi.skyHighRgb, 0.003, 0.14) ||
+    shiftRgbTuple(palAnchors.skyHigh, unit(0xc301), unit(0xc302), unit(0xc303), [0.009, 0.011, 0.016], 0.003, 0.095);
+  const skyLowRgb =
+    parseRgbTuple(rawAi.skyLowRgb, 0.02, 0.48) ||
+    shiftRgbTuple(palAnchors.skyLow, unit(0xd401), unit(0xd402), unit(0xd403), [0.042, 0.038, 0.048], 0.024, 0.42);
+  const stoneRgb =
+    parseRgbTuple(rawAi.stoneRgb, 0.022, 0.24) ||
+    shiftRgbTuple(palAnchors.stone, unit(0xe501), unit(0xe502), unit(0xe503), [0.024, 0.024, 0.028], 0.024, 0.20);
+  const goldRgb =
+    parseRgbTuple(rawAi.goldRgb, 0.35, 1.0) ||
+    shiftRgbTuple(palAnchors.gold, unit(0xf601), unit(0xf602), unit(0xf603), [0.065, 0.06, 0.055], 0.45, 0.98);
+  const accentRgb =
+    parseRgbTuple(rawAi.accentRgb, 0.25, 1.0) ||
+    shiftRgbTuple(palAnchors.accent, unit(0x1701), unit(0x1702), unit(0x1703), [0.06, 0.065, 0.07], 0.35, 0.99);
+  const keyLightRgb =
+    parseRgbTuple(rawAi.keyLightRgb, 0.35, 1.0) ||
+    shiftRgbTuple(palAnchors.keyLight, unit(0x2801), unit(0x2802), unit(0x2803), [0.045, 0.055, 0.07], 0.48, 1.0);
+
+  if (params.usedSignatures) {
+    params.usedSignatures.add(
+      [
+        "v1",
+        idx,
+        archStyle,
+        floorPattern,
+        horizonBackdrop,
+        cameraStyle,
+        celestialBody,
+        floorStyle,
+        proceduralSeed,
+        floorRgb.join(","),
+        skyMidRgb.join(","),
+      ].join("|"),
+    );
+  }
+
   return {
-    floorStyle: ALL_FLOOR_STYLES[(seed + sceneIndex) % ALL_FLOOR_STYLES.length],
-    cameraStyle: ALL_CAMERA_STYLES[(seed + sceneIndex * 2) % ALL_CAMERA_STYLES.length],
-    atmosphereMood: ALL_ATMOSPHERE_MOODS[(seed + sceneIndex) % ALL_ATMOSPHERE_MOODS.length],
-    proceduralSeed: seed,
+    floorStyle,
+    cameraStyle,
+    atmosphereMood,
+    archStyle,
+    archCount,
+    archWidth,
+    archHeight,
+    columnLayout,
+    floorPattern,
+    floorRgb,
+    stoneRgb,
+    goldRgb,
+    horizonBackdrop,
+    celestialBody,
+    hangingElements,
+    cameraLensMm,
+    skyLowRgb,
+    skyMidRgb,
+    skyHighRgb,
+    accentRgb,
+    keyLightRgb,
+    proceduralSeed,
+    wordActionPeak01: clamp(Number(params.wordActionPeak01 ?? rawAi.wordActionPeak01 ?? 0.5), 0.18, 0.88),
   };
 }
 
-function buildDeterministicFallbackPrompt(
+export function buildDeterministicFallbackPrompt(
   sc: LiveSentenceInput,
   symbolicOnly: boolean,
-  renderNonce = 1,
+  renderNonce?: number,
+  titleText = "",
+  opts?: {
+    usedSignatures?: Set<string>;
+    totalScenes?: number;
+    paletteId?: string;
+  },
 ): LiveFrameShotPrompt {
-  const profile = getStage3DProfile(sc.blenderStoryScene);
-  const sideDir = (sc.index + renderNonce) % 2 === 0 ? 1 : -1;
+  const effNonce =
+    typeof renderNonce === "number" && Number.isFinite(renderNonce) && renderNonce > 0
+      ? renderNonce
+      : createFreshVideoLiveNonce();
+  const safeStoryScene = sanitizeBlender3DStorySceneChoice(
+    sc.blenderStoryScene,
+    `${sc.spokenText || ""} ${sc.headlineTop || ""} ${sc.headlineAccent || ""}`,
+    titleText,
+    sc.index,
+  );
+  const profile = getStage3DProfile(safeStoryScene);
+  const sideDir = (sc.index + effNonce) % 2 === 0 ? 1 : -1;
   const startX = sideDir > 0 ? 290 : 750;
   const endX = sideDir > 0 ? 640 : 400;
   const startDepth = sc.index % 3 === 0 ? 0.12 : 0.45;
   const endDepth = sc.index % 3 === 0 ? 0.58 : 0.18;
   const useCharacter = !symbolicOnly && sc.index % 3 !== 1;
   const fallbackLabel = `${sc.headlineAccent || sc.headlineTop || "ПОУКА"}`.trim().toUpperCase().slice(0, 18);
+  const live3DSpec = synthesizeUniqueLive3DSpecForSentence({
+    spokenText: sc.spokenText || "",
+    sceneIndex: sc.index,
+    totalScenes: opts?.totalScenes ?? 8,
+    paletteId: opts?.paletteId,
+    videoLiveNonce: effNonce,
+    usedSignatures: opts?.usedSignatures,
+    wordActionPeak01: sc.wordActionPeak01,
+    storyScene: safeStoryScene,
+    useCharacter,
+  });
   return {
     sceneIndex: sc.index,
     shotTitleBg: `${sc.headlineTop} ${sc.headlineAccent}`.trim().slice(0, 48) || `Сцена ${sc.index + 1}`,
@@ -318,8 +986,8 @@ function buildDeterministicFallbackPrompt(
       : ["drawPerson3D", "drawConceptBubble", "drawFootprints", "drawSparkTrail"],
     useCharacter,
     symbolicOnly,
-    blenderStoryScene: sc.blenderStoryScene,
-    live3DSpec: buildLive3DSpecFallback(sc.index, renderNonce),
+    blenderStoryScene: safeStoryScene,
+    live3DSpec,
   };
 }
 
@@ -337,10 +1005,12 @@ export async function runLiveFrameDirectorAgent(params: {
   overlayOn3DBackground?: boolean;
   recentHistory?: LiveVisualHistoryEntry[];
   renderNonce?: number;
+  videoLiveNonce?: number;
+  skipAi?: boolean;
   qaRepairFeedback?: string;
 }): Promise<LiveFrameShotPrompt[]> {
   const { title, palette, sentences, overlayOn3DBackground = true, recentHistory = [], qaRepairFeedback } = params;
-  const renderNonce = params.renderNonce ?? Math.floor((Date.now() % 1_000_000) + Math.random() * 9999);
+  const renderNonce = params.videoLiveNonce ?? params.renderNonce ?? createFreshVideoLiveNonce();
   if (!sentences || sentences.length === 0) return [];
 
   const resolvedFlags = sentences.map((sc) =>
@@ -348,6 +1018,17 @@ export async function runLiveFrameDirectorAgent(params: {
       ? Boolean(sc.symbolicOnly)
       : requiresSymbolicOnlyAction(sc.spokenText, title, `${sc.headlineTop} ${sc.headlineAccent}`),
   );
+
+  if (params.skipAi) {
+    const offlineSigs = new Set<string>();
+    return sentences.map((sc, idx) =>
+      buildDeterministicFallbackPrompt(sc, resolvedFlags[idx], renderNonce, title, {
+        usedSignatures: offlineSigs,
+        totalScenes: sentences.length,
+        paletteId: palette?.id,
+      }),
+    );
+  }
 
   // Chunk into batches of 8 sentences so even 20-sentence videos get rich, untruncated frame prompts in parallel!
   const BATCH_SIZE = 8;
@@ -395,7 +1076,26 @@ export async function runLiveFrameDirectorAgent(params: {
 4. НИКОГА две съседни сцени да не повтарят една и съща обяснителна механика, камера, под или поза!
 5. Избери за всяка сцена:
    - "blenderStoryScene" измежду: ${ALL_BLENDER_3D_STORY_SCENES.join(", ")}
-   - "live3DSpec": { "floorStyle": един от [${ALL_FLOOR_STYLES.join(", ")}], "cameraStyle": един от [${ALL_CAMERA_STYLES.join(", ")}], "atmosphereMood": един от [${ALL_ATMOSPHERE_MOODS.join(", ")}] }
+     * СТРОГО СЕМАНТИЧНО ОГРАНИЧЕНИЕ НА 3D ДЕКОРИТЕ:
+       • НИКОГА не избирай "story_ark_waves_tawakkul", освен ако текстът ИЗРИЧНО не описва пророк Нух, ковчега, кораб или потоп (НИКОГА за общи думи като „упование“, „тауаккул“, „изпитание“ или „спасение“!).
+       • НИКОГА не избирай "story_parting_sea_storm", освен ако текстът ИЗРИЧНО не описва пророк Муса, Фараона или разцепването на Червено море/океан (НИКОГА за общи думи като „изход“ или „път“!).
+       • НИКОГА не избирай "story_cave_boulder_opening", освен ако текстът ИЗРИЧНО не описва пещера, Ал-Кахф, Хира или огромна скала!
+       • За добродетели като Хая (срам/скромност), Сабр (търпение), Тауаккул (упование), сърце, лекота, изход, братство, дуа, праведност и ахляк (особено когато useCharacter=true) ВИНАГИ избирай достойни архитектурни дворове и светилища с гладък перспективен под: ${ARCHITECTURAL_COURTYARD_STORY_SCENES.join(", ")}!
+   - "live3DSpec": {
+       "floorStyle": един от [${SMOOTH_COURTYARD_FLOOR_STYLES.join(", ")}] (гладки архитектурни подове; НИКОГА "desert_dunes" под 2D персонажи!),
+       "floorPattern": един от [${ALL_FLOOR_PATTERNS.join(", ")}] (гладки перспективни архитектурни инкрустации — различен за ВСЯКА сцена!),
+       "archStyle": един от [${ALL_ARCH_STYLES.join(", ")}] (различна ислямска арка/архитектура за ВСЯКА сцена!),
+       "archCount": число 1..5,
+       "archWidth": число 2.5..4.6,
+       "archHeight": число 4.2..5.9,
+       "columnLayout": един от [${ALL_COLUMN_LAYOUTS.join(", ")}],
+       "horizonBackdrop": един от [${ALL_HORIZON_BACKDROPS.join(", ")}] (различен далечен хоризонт за ВСЯКА сцена!),
+       "celestialBody": един от [${ALL_CELESTIAL_BODIES.join(", ")}],
+       "hangingElements": един от [${ALL_HANGING_ELEMENTS.join(", ")}],
+       "cameraLensMm": число 28..40,
+       "cameraStyle": един от [${ALL_CAMERA_STYLES.join(", ")}],
+       "atmosphereMood": един от [${ALL_ATMOSPHERE_MOODS.join(", ")}]
+     }
    - "sfxHint": един от 100% Халал органичните фоли звуци [${ALL_SFX_HINTS.join(", ")}] (0% музика/инструменти!).
 
 СТРОГИ САЛАФИ ХАЛАЛ ПРАВИЛА (ЗАДЪЛЖИТЕЛНИ):
@@ -408,11 +1108,21 @@ export async function runLiveFrameDirectorAgent(params: {
     {
       "sceneIndex": 0,
       "useCharacter": true,
-      "blenderStoryScene": "story_parting_sea_storm",
+      "blenderStoryScene": "story_sanctuary_gate_opening",
       "live3DSpec": {
-        "floorStyle": "wet_reflective_stone",
+        "floorStyle": "dark_polished_marble",
+        "floorPattern": "octagonal_star_inlay",
+        "archStyle": "pointed_andalusian",
+        "archCount": 3,
+        "archWidth": 3.4,
+        "archHeight": 5.1,
+        "columnLayout": "flanking_pair",
+        "horizonBackdrop": "distant_minaret_skyline",
+        "celestialBody": "crescent_left",
+        "hangingElements": "swaying_brass_lanterns",
+        "cameraLensMm": 32,
         "cameraStyle": "crane_rise_reveal",
-        "atmosphereMood": "storm_clearing"
+        "atmosphereMood": "dramatic_godrays"
       },
       "sfxHint": "water_mercy_ripple",
       "shotTitleBg": "Грехове до облаците -> Прошка",
@@ -456,7 +1166,13 @@ export async function runLiveFrameDirectorAgent(params: {
       const promptLines = items
         .map((sc, idx) => {
           const sym = flags[idx];
-          const stage = getStage3DProfile(sc.blenderStoryScene);
+          const safeInputScene = sanitizeBlender3DStorySceneChoice(
+            sc.blenderStoryScene,
+            `${sc.spokenText} ${sc.headlineTop} ${sc.headlineAccent}`,
+            title,
+            sc.index,
+          );
+          const stage = getStage3DProfile(safeInputScene);
           const mentionsSuperstition =
             /(?:урок|конец|конци|синьо\s*око|назар|амулет|талисман|маги|гадан|врач|зоди|хороскоп|идол)/iu.test(
               `${title} ${sc.spokenText} ${sc.headlineTop} ${sc.headlineAccent}`,
@@ -467,7 +1183,7 @@ export async function runLiveFrameDirectorAgent(params: {
             ...(sc.wordSyncPromptLine ? [`Exact Spoken Word Timings (Kalima-Sync): ${sc.wordSyncPromptLine}`] : []),
             ...(sc.actingCuePromptLine ? [`Live Stage & Actor Choreography Cues (Hayah-Stage 6.0): ${sc.actingCuePromptLine}`] : []),
             `Headline: "${sc.headlineTop} ${sc.headlineAccent}"`,
-            `3D Background Scene: ${sc.blenderStoryScene}`,
+            `3D Background Scene: ${safeInputScene}`,
             `Rear 3D Landmark (DO NOT OBSTRUCT OR DUPLICATE IN CENTER): ${stage.rearLandmarkEn}`,
             `Open Walkable 3D Floor: ${stage.clearForegroundEn}`,
             `SYMBOLIC_ONLY: ${sym ? "TRUE (ZERO HUMANS ALLOWED — PROPHET/ANGEL SAFE!)" : "FALSE (1-2 faceless 2D male believers allowed on open 3D floor)"}`,
@@ -487,7 +1203,7 @@ export async function runLiveFrameDirectorAgent(params: {
             { role: "system", content: systemPrompt },
             {
               role: "user",
-              content: `Видео заглавие: "${title}" | Уникален live render ID: #${renderNonce}\nЦветова 3D палитра: ${palette.id} (${palette.nameBg})${recentAvoidBlock}${qaRepairFeedback ? `\n\n⚠️ ЗАДЪЛЖИТЕЛНА КОРЕКЦИЯ ОТ POST-RENDER QA ИНСПЕКТОРА (ПОПРАВИ ДЕФЕКТА ОТ ПРЕДИШНИЯ РЕНДЕР!):\n"${qaRepairFeedback}"\nИзползвай чиста минималистична композиция (макс 1 обяснителна карта на сцена), кратки цели български думи (без скоби/съкращения) и чисти архитектурни 3D декори (story_mosque_dawn, story_archway_lantern, story_desert_horizon, story_olive_courtyard)!` : ""}\n\nПЪЛЕН СЮЖЕТ НА ЦЯЛОТО ВИДЕО (за 100% контекстна връзка между сцените):\n${fullStoryArc}\n\nСега режисирай 100% НОВА, БУКВАЛНА ВИЗУАЛНО-ОБЯСНИТЕЛНА анимация (избери useCharacter: true или false според кое пасва най-добре на всяко изречение!) за тези ${items.length} изречения:\n\n${promptLines}`,
+              content: `Видео заглавие: "${title}" | Уникален live render ID: #${renderNonce}\nЦветова 3D палитра: ${palette.id} (${palette.nameBg})${recentAvoidBlock}${qaRepairFeedback ? `\n\n⚠️ ЗАДЪЛЖИТЕЛНА КОРЕКЦИЯ ОТ POST-RENDER QA ИНСПЕКТОРА (ПОПРАВИ ДЕФЕКТА ОТ ПРЕДИШНИЯ РЕНДЕР!):\n"${qaRepairFeedback}"\nИзползвай чиста минималистична композиция (макс 1 обяснителна карта на сцена), кратки цели български думи (без скоби/съкращения) и чисти архитектурни 3D декори (story_sanctuary_gate_opening, story_medina_courtyard_arch, story_andalusian_courtyard, story_mihrab_light_sanctuary, story_mosque_dawn)!` : ""}\n\nПЪЛЕН СЮЖЕТ НА ЦЯЛОТО ВИДЕО (за 100% контекстна връзка между сцените):\n${fullStoryArc}\n\nСега режисирай 100% НОВА, БУКВАЛНА ВИЗУАЛНО-ОБЯСНИТЕЛНА анимация (избери useCharacter: true или false според кое пасва най-добре на всяко изречение!) за тези ${items.length} изречения:\n\n${promptLines}`,
             },
           ],
           true,
@@ -502,7 +1218,7 @@ export async function runLiveFrameDirectorAgent(params: {
 
         return items.map((sc, idx) => {
           const sym = flags[idx];
-          const fb = buildDeterministicFallbackPrompt(sc, sym, renderNonce);
+          const fb = buildDeterministicFallbackPrompt(sc, sym, renderNonce, title);
           const ai = shotsArr.find((s) => Number(s?.sceneIndex) === sc.index) || shotsArr[idx];
           if (!ai || typeof ai !== "object") return fb;
 
@@ -512,36 +1228,34 @@ export async function runLiveFrameDirectorAgent(params: {
             return s.length >= 6 ? s.slice(0, max) : fallback;
           };
 
-          const aiStoryScene =
+          const rawStoryScene =
             typeof ai.blenderStoryScene === "string" &&
             (ALL_BLENDER_3D_STORY_SCENES as string[]).includes(ai.blenderStoryScene.trim())
               ? (ai.blenderStoryScene.trim() as Blender3DStorySceneId)
-              : sc.blenderStoryScene;
+              : fb.blenderStoryScene;
+          const aiStoryScene = sanitizeBlender3DStorySceneChoice(
+            rawStoryScene,
+            `${sc.spokenText} ${sc.headlineTop} ${sc.headlineAccent}`,
+            title,
+            sc.index,
+          );
 
           // Hard Salafi Aqeedah block: Prophet/Angel scenes ALWAYS force useCharacter=false;
           // otherwise honor AI Agent #1's live creative decision (character OR pure symbolic)!
           const useCharacter = sym ? false : typeof ai.useCharacter === "boolean" ? ai.useCharacter : fb.useCharacter;
 
           const rawSpec = ai.live3DSpec && typeof ai.live3DSpec === "object" ? ai.live3DSpec : {};
-          const fbSpec = buildLive3DSpecFallback(sc.index, renderNonce);
-          const live3DSpec: Live3DSceneDirective = {
-            floorStyle: (ALL_FLOOR_STYLES as string[]).includes(String(rawSpec.floorStyle || ""))
-              ? (rawSpec.floorStyle as Live3DFloorStyle)
-              : fbSpec.floorStyle,
-            cameraStyle: (ALL_CAMERA_STYLES as string[]).includes(String(rawSpec.cameraStyle || ""))
-              ? (rawSpec.cameraStyle as Live3DCameraStyle)
-              : fbSpec.cameraStyle,
-            atmosphereMood: (ALL_ATMOSPHERE_MOODS as string[]).includes(String(rawSpec.atmosphereMood || ""))
-              ? (rawSpec.atmosphereMood as Live3DAtmosphereMood)
-              : fbSpec.atmosphereMood,
-            skyLowRgb: parseRgbTuple(rawSpec.skyLowRgb),
-            skyMidRgb: parseRgbTuple(rawSpec.skyMidRgb),
-            skyHighRgb: parseRgbTuple(rawSpec.skyHighRgb),
-            accentRgb: parseRgbTuple(rawSpec.accentRgb),
-            keyLightRgb: parseRgbTuple(rawSpec.keyLightRgb),
-            proceduralSeed: fbSpec.proceduralSeed,
+          const live3DSpec = synthesizeUniqueLive3DSpecForSentence({
+            spokenText: sc.spokenText || "",
+            sceneIndex: sc.index,
+            totalScenes: sentences.length,
+            paletteId: palette?.id,
+            videoLiveNonce: renderNonce,
             wordActionPeak01: sc.wordActionPeak01 ?? 0.5,
-          };
+            aiOverrides: rawSpec,
+            storyScene: aiStoryScene,
+            useCharacter,
+          });
 
           const sfxHint = (ALL_SFX_HINTS as string[]).includes(String(ai.sfxHint || ""))
             ? (ai.sfxHint as HalalFoleyEventKind)
@@ -583,7 +1297,12 @@ export async function runLiveFrameDirectorAgent(params: {
         });
       } catch (err) {
         console.warn("[live-agents] AI#1 Frame Director batch fallback:", err instanceof Error ? err.message : err);
-        return items.map((sc, idx) => buildDeterministicFallbackPrompt(sc, flags[idx], renderNonce));
+        return items.map((sc, idx) =>
+          buildDeterministicFallbackPrompt(sc, flags[idx], renderNonce, title, {
+            totalScenes: sentences.length,
+            paletteId: palette?.id,
+          }),
+        );
       }
     }),
   );
@@ -616,6 +1335,27 @@ export async function runLiveFrameDirectorAgent(params: {
       cand.useCharacter = true;
       added++;
     }
+  }
+
+  // Whole-video sequential deduplication pass across all shots 0..N-1:
+  // Guarantees ZERO intra-video duplicate (archStyle, floorPattern, horizonBackdrop) tuples,
+  // ZERO adjacent duplicate floorPattern / archStyle / cameraStyle / celestialBody,
+  // and unique shifted RGBs & proceduralSeed per shot across parallel batches!
+  const videoUsedSignatures = new Set<string>();
+  for (const shot of sortedShots) {
+    const sc = sentences.find((s) => s.index === shot.sceneIndex);
+    shot.live3DSpec = synthesizeUniqueLive3DSpecForSentence({
+      spokenText: sc?.spokenText || shot.visualExplanationBg || shot.shotTitleBg,
+      sceneIndex: shot.sceneIndex,
+      totalScenes: sortedShots.length,
+      paletteId: palette?.id,
+      videoLiveNonce: renderNonce,
+      usedSignatures: videoUsedSignatures,
+      wordActionPeak01: sc?.wordActionPeak01 ?? shot.live3DSpec?.wordActionPeak01 ?? 0.5,
+      aiOverrides: shot.live3DSpec,
+      storyScene: shot.blenderStoryScene,
+      useCharacter: shot.useCharacter,
+    });
   }
 
   return sortedShots;
@@ -733,6 +1473,8 @@ PROPS, ATMOSPHERE & VISUAL STORYTELLING API:
   - api.drawWaves(cx, cy, maxRadius, count, t, color?, alpha?)
   - api.drawParticles(cx, cy, spreadX, spreadY, count, t, dirY?, color?)
   - api.drawCloud(x, y, scale?, alpha?)
+  - Live World Background Layer API (executes cleanly on state.renderLayer === "live_world_bg_1080p", stays 100% transparent on actor/atmosphere/explainer layers!):
+      api.drawLiveWorld(overrides?), api.drawPerspectiveFloor(opts?), api.drawIslamicArch(opts?), api.drawDistantHorizon(opts?), api.drawHangingLantern(x, y, ropeLen, swayRad, glow?)
   - Math helpers: api.lerp(a,b,t), api.clamp01(x), api.easeOut(t), api.easeInOut(t), api.easeOutBack(t), api.sin(x), api.cos(x)`;
 
 /**
@@ -899,10 +1641,10 @@ ${LIVE_CODER_API_REFERENCE}
           "Missing crisp 1080p visual explainer graphic (add drawMorphSequence / drawWordSyncedIcon / drawLiveConceptGraph / drawCauseEffectFlow / drawComparisonCards / drawVisualMeter / drawStepsLadder / drawSacredLightCard / drawConceptBubble / drawTransformationSplit so viewer understands the sentence even on mute!)",
       };
     }
-    // Dark-Luxury Anti-Clutter Gate: max 2 stacked UI widgets per scene (zero overcrowded dashboards!)
+    // Dark-Luxury Anti-Clutter Gate: max 2 stacked UI widgets per scene (including drawFlowArrow & drawCustomExplainer!)
     const widgetMatches =
       rawCode.match(
-        /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawHadithChainCard|drawThreePathsCard|drawArabicTermSpotlight|drawTimelineStages|drawSunnahChecklist|drawIlluminatedAyahFrame|drawWordSyncedIcon|drawMorphSequence|drawLiveConceptGraph|drawRollingStat|drawTextBadge)\s*\(/gi,
+        /\b(?:drawExplainerStack|drawCauseEffectFlow|drawComparisonCards|drawVisualMeter|drawConceptBubble|drawFlowArrow|drawVerdictStamp|drawTransformationSplit|drawStepsLadder|drawSacredLightCard|drawHadithChainCard|drawThreePathsCard|drawArabicTermSpotlight|drawTimelineStages|drawSunnahChecklist|drawIlluminatedAyahFrame|drawWordSyncedIcon|drawMorphSequence|drawLiveConceptGraph|drawRollingStat|drawTextBadge|drawCustomExplainer)\s*\(/gi,
       ) || [];
     if (widgetMatches.length > 2) {
       return {
@@ -910,6 +1652,18 @@ ${LIVE_CODER_API_REFERENCE}
         safeCode: undefined,
         reason: `Too many stacked UI boxes (${widgetMatches.length}) — minimalist luxury TikTok rule allows at most 1–2 clean explainer graphics per scene!`,
       };
+    }
+    // Strict Cyrillic Purity Gate: reject ANY mixed Cyrillic+Latin token (e.g. "УПОRESOURCE") inside string literals!
+    const allLiterals = rawCode.match(/(["'`])(?:\\.|(?!\1)[^\\\r\n])*\1/g) || [];
+    for (const lit of allLiterals) {
+      const inner = lit.slice(1, -1);
+      if (/[\p{Script=Cyrillic}]+[A-Za-z]+|[A-Za-z]+[\p{Script=Cyrillic}]+/u.test(inner)) {
+        return {
+          ok: false,
+          safeCode: undefined,
+          reason: `Corrupted mixed Cyrillic/Latin string literal detected (${inner}) — write 100% pure literary Bulgarian Cyrillic!`,
+        };
+      }
     }
     // Prevent redundant VerdictStamp overlapping wide banner cards (which already render built-in ✓ / ✕ icons!)
     if (
@@ -968,6 +1722,7 @@ ${LIVE_CODER_API_REFERENCE}
       storyScene: fp.blenderStoryScene,
       characterStyle: "tanzil_vector",
       symbolicOnly: disallowHuman,
+      live3DSpec: fp.live3DSpec as Record<string, any> | undefined,
     };
     const check = await verifyCompiledLiveShotDetailed(fn, palette, runtimeCtx);
     return {
@@ -1088,38 +1843,119 @@ ${LIVE_CODER_API_REFERENCE}
   );
 }
 
+function buildOfflineBespokeShotCode(fp: LiveFrameShotPrompt): string {
+  const label = (fp.calloutLabelsBg?.[0] || "ПОУКА").replace(/["'`\\]/g, "").slice(0, 18) || "ПОУКА";
+  const swayFreq = (1.35 + ((fp.sceneIndex % 5) * 0.22)).toFixed(2);
+  const lanternX = 280 + ((fp.sceneIndex * 137) % 480);
+  if (fp.symbolicOnly || !fp.useCharacter) {
+    return [
+      `if (state.renderLayer === "live_world_bg_1080p") { api.drawHangingLantern(${lanternX}, 190, 110, api.sin(t * ${swayFreq}) * 0.08, 0.55 + voice * 0.3); }`,
+      `const openP = api.easeOut(api.clamp01(p / 0.65));`,
+      `api.drawLightBeam(api.CX, 520, api.CX, 1130, 80, 320, pal.accent, 0.26 * openP);`,
+      `api.drawScroll(api.CX, api.lerp(960, 880, openP), 1.12, openP, 0.84);`,
+      `api.drawTransformationSplit("ИЗПИТАНИЕ", "${label}", openP, 675);`,
+      `api.drawGroundRipple(api.CX, 0.34, 210, 4, t, pal.accent, 0.62);`,
+      `api.drawParticles(api.CX, 850, 620, 400, 14, t, -1);`,
+    ].join("\n");
+  }
+  return [
+    `if (state.renderLayer === "live_world_bg_1080p") { api.drawHangingLantern(${lanternX}, 185, 105, api.sin(t * ${swayFreq}) * 0.08, 0.55 + voice * 0.3); }`,
+    `const walkP = api.easeOut(api.clamp01(p / 0.58));`,
+    `const x = api.lerp(${fp.startX}, ${fp.endX}, walkP);`,
+    `const depth = api.lerp(${fp.startDepth}, ${fp.endDepth}, walkP);`,
+    `const sk = walkP < 0.85 ? api.drawPerson3D(x, depth, "walk", { facing: ${fp.endX >= fp.startX ? 1 : -1}, phase: t * 5.6 }) : api.blendPerson3D(x, depth, "idle", "dua", api.clamp01((p - 0.58) / 0.42), { facing: ${fp.endX >= fp.startX ? 1 : -1}, phase: t * 2.0 });`,
+    `api.drawConceptBubble(sk.head.x, sk.head.y - 72, "${label}", p, { icon: "dua", tone: "gold", pointerDir: "down" });`,
+    `api.drawSparkTrail(sk.rHand.x, sk.rHand.y, api.CX, 660, api.clamp01((p - 0.32) / 0.68), 12, pal.accent, t);`,
+    `api.drawParticles(api.CX, 860, 580, 400, 14, t, -1);`,
+  ].join("\n");
+}
+
+const DEFAULT_FALLBACK_PALETTE: MotionPaletteSpec = {
+  id: "midnight_sapphire",
+  nameBg: "Среднощен сапфир",
+  isLight: false,
+  bgOuter: "#060D1D",
+  bgInner: "#142A52",
+  spotlightRgba: "rgba(125, 211, 252, 0.16)",
+  dotGridRgba: "rgba(186, 230, 253, 0.11)",
+  mandalaRgba: "rgba(233, 196, 106, 0.08)",
+  particleRgba: "rgba(186, 230, 253, 0.65)",
+  textPrimary: "#F8FAFC",
+  textMuted: "rgba(214, 230, 250, 0.68)",
+  accent: "#E9C46A",
+  accentGlow: "rgba(233, 196, 106, 0.55)",
+  accentSecondary: "#7DD3FC",
+  warningColor: "#FB7185",
+  cardBg: "rgba(10, 22, 46, 0.84)",
+  cardBorder: "rgba(125, 211, 252, 0.34)",
+  strokeMain: "#F8FAFC",
+  strokeDim: "rgba(186, 230, 253, 0.30)",
+};
+
 /**
  * Full 2-Agent Orchestrator:
- *   Step 1: AI Agent #1 (Live Frame Prompt Director) designs bespoke 4-keyframe prompts for every sentence.
+ *   Step 1: AI Agent #1 (Live Frame Prompt Director) designs bespoke 4-keyframe prompts & unique `live3DSpec` for every sentence.
  *   Step 2: AI Agent #2 (Live 30fps Animation Coder) writes, compiles, self-tests & auto-repairs live JS code.
+ * Uses a fresh cryptographic `videoLiveNonce` (`Math.floor(Math.random() * 0x7fffffff)`) per call unless explicitly overridden!
  */
 export async function generateLivePerSentenceAnimations(params: {
-  title: string;
-  palette: MotionPaletteSpec;
+  title?: string;
+  palette?: MotionPaletteSpec;
   sentences: LiveSentenceInput[];
   overlayOn3DBackground?: boolean;
   renderNonce?: number;
+  videoLiveNonce?: number;
+  skipAi?: boolean;
+  offline?: boolean;
   qaRepairFeedback?: string;
-}): Promise<LiveAnimationPipelineSummary> {
+}): Promise<LiveAnimationPipelineSummary & { videoLiveNonce: number; framePrompts: LiveFrameShotPrompt[] }> {
   const t0 = Date.now();
+  const title = params.title || "Ислямско напомняне";
+  const palette = params.palette || DEFAULT_FALLBACK_PALETTE;
   const overlayOn3DBackground = params.overlayOn3DBackground ?? true;
-  const renderNonce = params.renderNonce ?? Math.floor((Date.now() % 1_000_000) + Math.random() * 9999);
-  const recentHistory = await loadRecentLiveVisualHistory();
+  const videoLiveNonce =
+    params.videoLiveNonce ??
+    params.renderNonce ??
+    createFreshVideoLiveNonce();
+  const isOffline = Boolean(params.skipAi || params.offline);
+  const recentHistory = isOffline ? [] : await loadRecentLiveVisualHistory();
 
   console.log(
-    `[live-agents] Launching 2-Agent Live Animation Pipeline for ${params.sentences.length} sentences (nonce=#${renderNonce}, palette=${params.palette.id}, recentHistory=${recentHistory.length} videos, 3dOverlay=${overlayOn3DBackground}${params.qaRepairFeedback ? ", QA-REPAIR=true" : ""})...`,
+    `[live-agents] Launching 2-Agent Live Animation Pipeline for ${params.sentences.length} sentences (nonce=#${videoLiveNonce}, palette=${palette.id}, offline=${isOffline}, recentHistory=${recentHistory.length} videos, 3dOverlay=${overlayOn3DBackground}${params.qaRepairFeedback ? ", QA-REPAIR=true" : ""})...`,
   );
 
   // Agent #1: Live Frame Prompt Director (with whole-video story arc & cross-video anti-repetition memory!)
   const framePrompts = await runLiveFrameDirectorAgent({
-    title: params.title,
-    palette: params.palette,
+    title,
+    palette,
     sentences: params.sentences,
     overlayOn3DBackground,
     recentHistory,
-    renderNonce,
+    renderNonce: videoLiveNonce,
+    videoLiveNonce,
+    skipAi: isOffline,
     qaRepairFeedback: params.qaRepairFeedback,
   });
+
+  if (isOffline) {
+    const offlineShots: LiveAnimationAgentShotResult[] = framePrompts.map((fp) => ({
+      sceneIndex: fp.sceneIndex,
+      framePrompt: fp,
+      liveCode: buildOfflineBespokeShotCode(fp),
+      verified: true,
+      repaired: false,
+    }));
+    return {
+      shots: offlineShots,
+      framePrompts,
+      videoLiveNonce,
+      promptedCount: framePrompts.length,
+      verifiedCount: offlineShots.length,
+      repairedCount: 0,
+      elapsedMs: Date.now() - t0,
+    };
+  }
+
   const charCount = framePrompts.filter((p) => p.useCharacter).length;
   console.log(
     `[live-agents] AI#1 Live Frame Director finished ${framePrompts.length}/${params.sentences.length} bespoke shot prompts (${charCount} with character, ${framePrompts.length - charCount} character-free) in ${((Date.now() - t0) / 1000).toFixed(1)}s.`,
@@ -1127,8 +1963,8 @@ export async function generateLivePerSentenceAnimations(params: {
 
   // Persist visual memory so future videos NEVER repeat the same metaphors, floors, cameras, or mechanics
   await recordLiveVisualHistory({
-    title: params.title,
-    paletteId: params.palette.id,
+    title,
+    paletteId: palette.id,
     createdAt: Date.now(),
     shotTitles: framePrompts.map((p) => p.shotTitleBg).slice(0, 12),
     mechanics: Array.from(new Set(framePrompts.map((p) => p.explainerMechanic || "").filter(Boolean))),
@@ -1138,8 +1974,8 @@ export async function generateLivePerSentenceAnimations(params: {
 
   // Agent #2: Live 30fps Animation Coder + 4-keyframe Canvas Verifier + Self-Repair
   const shots = await runLiveAnimationCoderAgent({
-    title: params.title,
-    palette: params.palette,
+    title,
+    palette,
     sentences: params.sentences,
     framePrompts,
     overlayOn3DBackground,
@@ -1156,9 +1992,53 @@ export async function generateLivePerSentenceAnimations(params: {
 
   return {
     shots,
+    framePrompts,
+    videoLiveNonce,
     promptedCount: framePrompts.length,
     verifiedCount,
     repairedCount,
     elapsedMs,
   };
+}
+
+/**
+ * Alias / unified entry point for generating live per-shot prompts, unique `Live3DSceneDirective`s,
+ * and live-coded animations (with fresh cryptographic `videoLiveNonce` by default and deterministic offline support).
+ */
+export async function generateLiveShotPromptsAndCode(params: {
+  title?: string;
+  palette?: MotionPaletteSpec;
+  sentences?: LiveSentenceInput[];
+  segments?: Array<{ text: string; duration?: number }>;
+  overlayOn3DBackground?: boolean;
+  renderNonce?: number;
+  videoLiveNonce?: number;
+  skipAi?: boolean;
+  offline?: boolean;
+  qaRepairFeedback?: string;
+}): Promise<LiveAnimationPipelineSummary & { videoLiveNonce: number; framePrompts: LiveFrameShotPrompt[] }> {
+  let sentences = params.sentences;
+  if ((!sentences || sentences.length === 0) && Array.isArray(params.segments)) {
+    let cursor = 0;
+    sentences = params.segments.map((seg, index) => {
+      const dur = Math.max(1.5, Number(seg.duration ?? 3.5));
+      const startSec = cursor;
+      cursor += dur;
+      const words = String(seg.text || "").trim().split(/\s+/).filter(Boolean);
+      return {
+        index,
+        startSec,
+        endSec: cursor,
+        durationSec: dur,
+        spokenText: seg.text,
+        headlineTop: words.slice(0, 2).join(" ").toUpperCase() || `СЦЕНА ${index + 1}`,
+        headlineAccent: words.slice(2, 4).join(" ").toUpperCase() || "ПОУКА",
+        blenderStoryScene: "story_sanctuary_gate_opening",
+      };
+    });
+  }
+  return generateLivePerSentenceAnimations({
+    ...params,
+    sentences: sentences || [],
+  });
 }

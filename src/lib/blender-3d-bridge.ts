@@ -2,6 +2,7 @@ import type { MotionStoryboardPlan } from "./motion-graphics-director";
 import type { Structured3DTextTrack } from "./remotion-edl-director";
 import {
   pickBlender3DStorySceneForText,
+  sanitizeBlender3DStorySceneChoice,
   type Blender3DStorySceneId,
 } from "./meshy-3d-catalog";
 import { getAvailableMeshyGlbMapDirect } from "./meshy-3d.functions";
@@ -121,6 +122,11 @@ export async function checkBlender4AvailabilityDirect(): Promise<{
   }
 }
 
+export const BLENDER_WORLD_CACHE_SUBDIR = "blender3d_world_cache/v2";
+export const BLENDER_STORY_CACHE_SALT = "stage_floor_v2";
+export const LIVE_FRESH_3D_BACKGROUNDS_DEFAULT =
+  (process.env.BLENDER_REUSE_STATIC_CACHE || "false").toLowerCase() === "true" ? false : true;
+
 const WORLD_ID_CYCLE = [
   "mosque_courtyard_3d",
   "mountain_valley_3d",
@@ -185,6 +191,8 @@ export async function renderBlender3DAssetsForVideo(params: {
   onSpawnProcess?: (proc: any) => void;
   onProgress?: (percent0to100: number) => void;
   timeoutMs?: number;
+  liveVideoNonce?: number;
+  fastQaRepairReuseCache?: boolean;
 }): Promise<Blender3DAssetBundle | null> {
   if (!import.meta.env?.SSR && typeof process === "undefined") {
     return null;
@@ -198,6 +206,7 @@ export async function renderBlender3DAssetsForVideo(params: {
   const path = await import("path");
   const fs = (await import("fs")).promises;
   const os = await import("os");
+  const crypto = await import("crypto");
   const { spawn } = await import("child_process");
 
   const scriptPath = path.resolve(process.cwd(), "scripts", "blender_3d_studio.py");
@@ -277,11 +286,23 @@ export async function renderBlender3DAssetsForVideo(params: {
       chosenWorlds.push("mosque_courtyard_3d");
     }
 
-    const worldCacheDir = path.join(os.homedir(), ".islamicreels_jobs", "blender3d_world_cache", "v1");
+    const { getStudioDataDir } = await import("./studio-storage");
+    const dataRootDir = await getStudioDataDir();
+    const worldCacheDir = path.join(dataRootDir, BLENDER_WORLD_CACHE_SUBDIR);
+    const disableWorldDiskCache =
+      LIVE_FRESH_3D_BACKGROUNDS_DEFAULT && !params.fastQaRepairReuseCache;
+    const liveVideoNonce =
+      typeof params.liveVideoNonce === "number" && Number.isFinite(params.liveVideoNonce)
+        ? params.liveVideoNonce >>> 0
+        : params.fastQaRepairReuseCache
+          ? 0
+          : crypto.randomBytes(4).readUInt32LE(0) || 1;
 
     const manifestIn = {
       outputDir: outDir,
       worldCacheDir,
+      disableWorldDiskCache,
+      liveSeed: liveVideoNonce,
       fontPath,
       paletteId: params.plan.paletteId || "midnight_sapphire",
       titleLines: params.text3d?.titleLines || [],
@@ -431,6 +452,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
   const path = await import("path");
   const fs = (await import("fs")).promises;
   const os = await import("os");
+  const crypto = await import("crypto");
   const { spawn } = await import("child_process");
 
   const storyScriptPath = path.resolve(process.cwd(), "scripts", "blender_3d_story_animator.py");
@@ -440,6 +462,11 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     return null;
   }
 
+  const liveFreshMode = LIVE_FRESH_3D_BACKGROUNDS_DEFAULT && !params.fastQaRepairReuseCache;
+  const liveVideoNonce = params.fastQaRepairReuseCache
+    ? 0
+    : crypto.randomBytes(4).readUInt32LE(0) || 1;
+
   // 1. Render 3D Typography (Title + Headlines + Word-Synced 3D Subtitle Atlases) via existing Blender 3D Studio
   const baseBundle = await renderBlender3DAssetsForVideo({
     plan: params.plan,
@@ -448,6 +475,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     onSpawnProcess: params.onSpawnProcess,
     onProgress: (p) => params.onProgress?.(Math.round(p * 0.35)),
     timeoutMs: params.timeoutMs,
+    liveVideoNonce,
+    fastQaRepairReuseCache: params.fastQaRepairReuseCache,
   });
 
   const storyOutDir = await fs.mkdtemp(path.join(os.tmpdir(), "meshy_blender3d_story_"));
@@ -473,8 +502,6 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       ...meshyAssets,
     };
 
-    const path = await import("path");
-    const crypto = await import("crypto");
     const { execFile } = await import("child_process");
     const util = await import("util");
     const execFileAsync = util.promisify(execFile);
@@ -503,12 +530,18 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     const planScenes = params.plan.scenes || [];
     const allBeatChoices = planScenes.map((sc, idx) => {
       if (sc.blenderStoryScene) {
-        prevStory = sc.blenderStoryScene;
-        usedStoryCounts.set(sc.blenderStoryScene, (usedStoryCounts.get(sc.blenderStoryScene) || 0) + 1);
+        const safeStoryScene = sanitizeBlender3DStorySceneChoice(
+          sc.blenderStoryScene,
+          `${sc.spokenText || ""} ${sc.actionSummaryBg || ""} ${sc.headlineTop || ""} ${sc.headlineAccent || ""}`,
+          params.titleText || "",
+          idx,
+        );
+        prevStory = safeStoryScene;
+        usedStoryCounts.set(safeStoryScene, (usedStoryCounts.get(safeStoryScene) || 0) + 1);
         return {
           index: sc.index ?? idx,
           scene: sc,
-          storyScene: sc.blenderStoryScene,
+          storyScene: safeStoryScene,
         };
       }
       const picked = pickBlender3DStorySceneForText(
@@ -526,12 +559,14 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       };
     });
 
-    // 4. Permanent Smart Disk Cache for reusable empty 3D worlds (v3 = Open-stage foreground calibrated camera)
+    // 4. Permanent Smart Disk Cache for reusable empty 3D worlds (v4 + stage_floor_v2 = Honed character-harmonious stage floor)
     //    Bespoke per-sentence embedded-actor Cycles clips stay in temp `storyOutDir` (0 VPS disk bloat!).
     const assetsHash = crypto
       .createHash("md5")
       .update(
         JSON.stringify({
+          salt: "stage_floor_v2",
+          version: BLENDER_STORY_CACHE_SALT,
           hdri: polyhavenPack.hdriId || "none",
           tex: Object.keys(polyhavenPack.textures || {}).sort(),
           models: Object.entries(combined3DModels).sort(),
@@ -539,8 +574,12 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       )
       .digest("hex")
       .slice(0, 8);
-    const storyCacheRoot = path.join(os.homedir(), ".islamicreels_jobs", "blender3d_story_cache", "v3");
-    await fs.mkdir(storyCacheRoot, { recursive: true });
+    const { getStudioDataDir } = await import("./studio-storage");
+    const dataRootDir = await getStudioDataDir();
+    const storyCacheRoot = path.join(dataRootDir, "blender3d_story_cache", "v3");
+    if (!liveFreshMode) {
+      await fs.mkdir(storyCacheRoot, { recursive: true });
+    }
 
     const cacheDirForScene = (
       storyScene: Blender3DStorySceneId,
@@ -548,7 +587,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     ) => {
       const floorKey = String(live3DSpec?.floorStyle || "std").replace(/[^a-z0-9_]/gi, "").slice(0, 18) || "std";
       const camKey = String(live3DSpec?.cameraStyle || "std").replace(/[^a-z0-9_]/gi, "").slice(0, 18) || "std";
-      return path.join(storyCacheRoot, `${paletteId}_${storyScene}_${floorKey}_${camKey}_${assetsHash}`);
+      return path.join(storyCacheRoot, `${paletteId}_${storyScene}_${floorKey}_${camKey}_${BLENDER_STORY_CACHE_SALT}_${assetsHash}`);
     };
 
     const readCachedSceneBundle = async (
@@ -617,7 +656,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       try {
         const entries = await fs.readdir(storyCacheRoot, { withFileTypes: true });
         for (const ent of entries) {
-          if (!ent.isDirectory()) continue;
+          if (!ent.isDirectory() || !ent.name.includes(BLENDER_STORY_CACHE_SALT)) continue;
           const fullD = path.join(storyCacheRoot, ent.name);
           const check = await readCachedSceneBundle(fullD);
           if (check.frames.length >= 48) {
@@ -628,7 +667,19 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     }
 
     for (const beat of allBeatChoices) {
-      const liveSpec = beat.scene.liveFramePrompt?.live3DSpec || null;
+      const rawLiveSpec = beat.scene.liveFramePrompt?.live3DSpec || null;
+      const beatSeedMix = (liveVideoNonce ^ Math.imul(beat.index, 2654435761)) >>> 0;
+      const baseProcSeed = Number(rawLiveSpec?.proceduralSeed ?? 0) >>> 0;
+      const mixedProcSeed = liveFreshMode
+        ? ((baseProcSeed ^ beatSeedMix) >>> 0) || ((liveVideoNonce + beat.index + 1) >>> 0) || 1
+        : baseProcSeed;
+      const liveSpec: Record<string, any> | null = liveFreshMode
+        ? {
+            ...(rawLiveSpec || {}),
+            proceduralSeed: mixedProcSeed,
+          }
+        : rawLiveSpec;
+
       const wantsCharacterHero =
         beat.scene.liveFramePrompt?.symbolicOnly === false &&
         beat.scene.liveFramePrompt?.useCharacter !== false;
@@ -667,7 +718,27 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         }
       }
 
-      // Content-Addressed 1080p45 Cycles Motion Cache for architectural/symbolic 3D worlds
+      // 100% Live Fresh Mode (default): every beat 0..N-1 renders fresh live into temp `storyOutDir`
+      // with its own unique `proceduralSeed` — ZERO cross-video disk cache reuse & ZERO intra-video collapsing!
+      if (liveFreshMode) {
+        const freshCap = Math.max(maxUniqueEmptyScenes, allBeatChoices.length);
+        if (emptyWorldsList.length < freshCap) {
+          emptyWorldsList.push({ index: beat.index, storyScene: beat.storyScene });
+          emptyWorldToIndex.set(beat.storyScene, beat.index);
+          sceneToRenderedIndex.set(beat.index, beat.index);
+          scenesToRender.push({
+            index: beat.index,
+            storyScene: beat.storyScene,
+            live3DSpec: liveSpec,
+          });
+        } else {
+          const reuseTarget = emptyWorldsList[beat.index % emptyWorldsList.length];
+          sceneToRenderedIndex.set(beat.index, reuseTarget.index);
+        }
+        continue;
+      }
+
+      // Legacy / Fast QA Repair Content-Addressed Cache path (only when BLENDER_REUSE_STATIC_CACHE=true or fastQaRepairReuseCache=true)
       let variantCacheDir = cacheDirForScene(beat.storyScene, liveSpec);
       if (params.fastQaRepairReuseCache && preScannedCacheDirs.length > 0) {
         const exactCheck = await readCachedSceneBundle(variantCacheDir);
@@ -718,6 +789,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       const manifestIn = {
         outputDir: storyOutDir,
         paletteId,
+        liveSeed: liveVideoNonce,
+        disableWorldDiskCache: liveFreshMode,
         meshyAssets: combined3DModels,
         polyhaven: {
           hdriPath: polyhavenPack.hdriPath,
@@ -886,8 +959,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
               .filter((f) => f.toLowerCase().endsWith(".jpg"))
               .sort();
             if (gen.length >= 48) {
-              if (!isEmbeddedActor) {
-                // Persist reusable empty 3D worlds into permanent cache (bespoke per-sentence actor clips stay in temp dir!)
+              if (!isEmbeddedActor && !liveFreshMode) {
+                // Persist reusable empty 3D worlds into permanent cache ONLY when static cache reuse is explicitly enabled
                 await fs.rm(permDir, { recursive: true, force: true }).catch(() => {});
                 await fs.mkdir(permDir, { recursive: true });
                 for (const f of gen) {
@@ -904,6 +977,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
                 }
                 smoothFiles = gen.map((f) => path.join(permDir, f));
               } else {
+                // Live fresh mode & embedded actor clips stay in temp `storyOutDir` (cleaned up on cleanupAll() -> 0 GB VPS disk bloat!)
                 smoothFiles = gen.map((f) => path.join(tmpSmoothDir, f));
               }
               console.log(

@@ -15,19 +15,27 @@ export interface BuildCarouselVideoInput {
   title: string;
   tiktokTheme?: string;
   bRollUrls?: string[];
+  /** Optional non-blocking mode: enqueues job into backgroundRenderQueue and returns immediately (<50ms). */
+  asyncQueue?: boolean;
 }
 
 export const buildCarouselVideo = createServerFn({ method: "POST" })
   .validator((input: BuildCarouselVideoInput) => input)
   .handler(async ({ data }) => {
-    const fs = await import("fs/promises");
     const path = await import("path");
-    const os = await import("os");
-    const { executeRenderTask, withJobsLock } = await import("./render.functions");
+    const {
+      executeRenderTask,
+      startServerRenderJobDirect,
+      withExclusiveRenderExecution,
+    } = await import("./render.functions");
     const { synthesizeHadithNarration } = await import("./tts.functions");
     const { fetchMultiSceneBRoll } = await import("./pexels.functions");
+    const { recordGenerationEntryDirect, updateGenerationEntryDirect } = await import(
+      "./generation-history.functions"
+    );
+    const { ensureJobThumbnailOnDisk } = await import("./thumbnail.functions");
+    const { emitStudioEvent } = await import("./studio-events");
 
-    const jobId = `reel_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const displayTitle = (data.title || "Ислямско видео").trim();
     const safeFileTitle = displayTitle.replace(/[<>:"/\\|?*]+/g, "_").trim() || "islamic_video";
 
@@ -70,11 +78,17 @@ export const buildCarouselVideo = createServerFn({ method: "POST" })
     });
     narrationText = preAnalysis.data.bulgarian || narrationText;
 
-    console.log(`[carousel-video] Starting professional video render for "${displayTitle}". Narration length: ${narrationText.length}`);
+    console.log(
+      `[carousel-video] Starting professional video render for "${displayTitle}". Narration length: ${narrationText.length}`,
+    );
 
     // 2. Synthesize authentic voiceover narration with exact word-level timings
     const narr = await synthesizeHadithNarration({ data: { text: narrationText } });
     const audioUrl = `data:${narr.mimeType || "audio/mp3"};base64,${narr.base64}`;
+    const estimatedDurationSec = Math.max(
+      6,
+      Math.round(Number((narr as any).durationSec || (narr as any).duration || 18)),
+    );
 
     // 3. Collect & fetch dynamic, context-aware, Salafi-compliant B-Roll scenes
     let bRollClips: string[] = [];
@@ -112,86 +126,165 @@ export const buildCarouselVideo = createServerFn({ method: "POST" })
       "https://videos.pexels.com/video-files/30054113/12891205_1080_1920_30fps.mp4";
     const primaryBg = bRollClips[0] || fallbackBg;
 
-    const primaryDir = path.join(os.homedir(), ".islamicreels_jobs");
-    await fs.mkdir(primaryDir, { recursive: true });
+    const renderPayload = {
+      type: "carousel",
+      backgroundUrl: primaryBg,
+      backgroundVideoUrl: primaryBg,
+      bRollUrls: bRollClips.length > 1 ? bRollClips : undefined,
+      bulgarian: narrationText,
+      bulgarianWordTimings: narr.wordTimings,
+      reference: displayTitle,
+      viralTitle: displayTitle,
+      subtitlePosition: "middle",
+      subtitleSlicingMode: "phrase",
+      pacingMode: "punchy",
+      tiktokTheme: data.tiktokTheme || "hormozi",
+      audioUrl,
+      requireAudio: true,
+      quality: "1080p",
+    };
+
+    // Non-blocking background queue mode (prevents reverse-proxy 504 timeouts on slow VPS)
+    if (data.asyncQueue) {
+      const queued = await startServerRenderJobDirect({
+        title: displayTitle,
+        data: renderPayload,
+      });
+      const finalFilename = `${safeFileTitle}.mp4`;
+      return {
+        success: true,
+        queued: true,
+        jobId: queued.jobId,
+        title: displayTitle,
+        duration: estimatedDurationSec,
+        downloadUrl: `/api/download/${queued.jobId}?filename=${encodeURIComponent(finalFilename)}`,
+      };
+    }
+
+    const jobId = `reel_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const { getStudioDataDir } = await import("./studio-storage");
+    const { mutateStudioJobs } = await import("./studio-db");
+    const primaryDir = await getStudioDataDir();
     const targetMp4 = path.join(primaryDir, `${jobId}.mp4`);
-    const jobsFile = path.join(primaryDir, "jobs.json");
     const finalFilename = `${safeFileTitle}.mp4`;
     const downloadUrl = `/api/download/${jobId}?filename=${encodeURIComponent(finalFilename)}`;
+    const startedAt = Date.now();
 
     // Register as "rendering" first so aggressivelyCleanServerDisk treats it as active
-    await withJobsLock(async () => {
-      let jobs: any[] = [];
-      try {
-        const raw = await fs.readFile(jobsFile, "utf-8");
-        jobs = JSON.parse(raw);
-        if (!Array.isArray(jobs)) jobs = [];
-      } catch {}
+    await mutateStudioJobs(async ({ jobs, save }) => {
       jobs.unshift({
         id: jobId,
         title: displayTitle || "Ислямско видео от карусел",
         status: "rendering",
-        createdAt: Date.now(),
+        startedAt,
+        progressPercent: 5,
+        createdAt: startedAt,
         downloadUrl,
       });
-      await fs.writeFile(jobsFile, JSON.stringify(jobs.slice(0, 100), null, 2), "utf-8");
+      await save(jobs, { reason: "carousel_render_started" });
     }).catch(() => {});
 
-    await executeRenderTask({
-      data: {
-        backgroundUrl: primaryBg,
-        backgroundVideoUrl: primaryBg,
-        bRollUrls: bRollClips.length > 1 ? bRollClips : undefined,
-        bulgarian: narrationText,
-        bulgarianWordTimings: narr.wordTimings,
-        reference: displayTitle,
-        viralTitle: displayTitle,
-        subtitlePosition: "middle",
-        subtitleSlicingMode: "phrase",
-        pacingMode: "punchy",
-        tiktokTheme: data.tiktokTheme || "hormozi",
-        audioUrl,
-        requireAudio: true,
-        quality: "1080p",
-        targetOutputPath: targetMp4,
-      },
-    });
+    await recordGenerationEntryDirect({
+      id: jobId,
+      type: "carousel",
+      title: displayTitle,
+      reference: displayTitle,
+      bulgarianText: narrationText,
+      timestamp: startedAt,
+      format: "video",
+      theme: data.tiktokTheme || "hormozi",
+      status: "rendering",
+    }).catch(() => {});
 
-    // 5. Update status to completed in jobs.json under lock
     try {
-      await withJobsLock(async () => {
-        let jobs: any[] = [];
-        try {
-          const raw = await fs.readFile(jobsFile, "utf-8");
-          jobs = JSON.parse(raw);
-          if (!Array.isArray(jobs)) jobs = [];
-        } catch {}
+      await withExclusiveRenderExecution(jobId, async () => {
+        emitStudioEvent({
+          type: "job:progress",
+          jobId,
+          progressPercent: 12,
+          status: "rendering",
+          title: displayTitle,
+          startedAt,
+          stageLabelBg: "Рендиране на 1080p карусел рийл...",
+          timestamp: Date.now(),
+        });
 
-        const existingIdx = jobs.findIndex((j: any) => j.id === jobId);
+        await executeRenderTask({
+          data: {
+            ...renderPayload,
+            _activeJobId: jobId,
+            targetOutputPath: targetMp4,
+          },
+        });
+      });
+
+      const thumbOk = await ensureJobThumbnailOnDisk({
+        jobId,
+        title: displayTitle,
+        mp4FilePath: targetMp4,
+      })
+        .then(() => true)
+        .catch(() => false);
+
+      await mutateStudioJobs(async ({ jobs, save }) => {
+        const existingIdx = jobs.findIndex((j: any) => j && j.id === jobId);
         if (existingIdx !== -1) {
           jobs[existingIdx].status = "completed";
           jobs[existingIdx].completedAt = Date.now();
+          jobs[existingIdx].progressPercent = 100;
           jobs[existingIdx].downloadUrl = downloadUrl;
+          if (thumbOk) jobs[existingIdx].hasThumbnail = true;
         } else {
           jobs.unshift({
             id: jobId,
             title: displayTitle || "Ислямско видео от карусел",
             status: "completed",
-            createdAt: Date.now(),
+            createdAt: startedAt,
             completedAt: Date.now(),
+            hasThumbnail: thumbOk,
             downloadUrl,
           });
         }
-        await fs.writeFile(jobsFile, JSON.stringify(jobs.slice(0, 100), null, 2), "utf-8");
+        await save(jobs, { reason: "carousel_render_completed" });
       });
-    } catch (jobsErr) {
-      console.warn("[carousel-video] Could not record in jobs.json:", jobsErr);
+
+      await updateGenerationEntryDirect(jobId, {
+        status: "completed",
+        completedAt: Date.now(),
+        videoUrl: `/api/download/${jobId}?inline=1`,
+        downloadUrl,
+      }).catch(() => {});
+
+      emitStudioEvent({
+        type: "job:progress",
+        jobId,
+        progressPercent: 100,
+        status: "completed",
+        title: displayTitle,
+        timestamp: Date.now(),
+      });
+    } catch (renderErr: any) {
+      const errMsg = String(renderErr?.message || renderErr || "Carousel render failed");
+      await mutateStudioJobs(async ({ jobs, save }) => {
+        const existingIdx = jobs.findIndex((j: any) => j && j.id === jobId);
+        if (existingIdx !== -1) {
+          jobs[existingIdx].status = "error";
+          jobs[existingIdx].error = errMsg;
+          await save(jobs, { reason: "carousel_render_failed" });
+        }
+      }).catch(() => {});
+      await updateGenerationEntryDirect(jobId, {
+        status: "error",
+        error: errMsg,
+      }).catch(() => {});
+      throw renderErr;
     }
 
     return {
       success: true,
       jobId,
       title: displayTitle,
+      duration: estimatedDurationSec,
       downloadUrl,
     };
   });

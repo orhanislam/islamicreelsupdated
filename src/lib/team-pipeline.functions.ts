@@ -1211,12 +1211,13 @@ export async function runMultiWorkerPipelineDirect(input?: {
       segments: rawParts.map((text) => ({ text, duration: perPartDur })),
       totalDurationSec: estimatedDurationSec,
       title: proposalTitleStr,
+      artEngine: "live_tiktok_cinema",
       preferredPalette: "auto",
       // Defer 2-Agent Live Prompt Director + Animation Coder until exact word-locked TTS timestamps exist at render time!
       skipLiveAgents: true,
     });
     (finalProposal as any).motionStoryboard = motionStoryboardPlan;
-    (finalProposal as any).visualMode = "meshy_blender_3d";
+    // visualMode intentionally left unset: the render resolves the autopilot config (default kids_cinema).
   } catch (err) {
     console.warn("[team-pipeline] Motion Director fallback:", err);
   }

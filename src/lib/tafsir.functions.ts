@@ -6,6 +6,7 @@ import verifiedSharhData from "./data/verified-hadith-sharh.json";
 import { geminiChat } from "./gemini";
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
 import { enrichUnfamiliarQuranicTerms } from "./islamic-glossary";
+import { mutateCollectionJson, readCollectionJson } from "./studio-db";
 
 export interface TafsirEntry {
   surah: number;
@@ -32,15 +33,8 @@ export interface HadithSharhEntry {
   sourceType?: "database" | "salafi_ai";
 }
 
-const getTafsirCachePath = () => {
-  const dir = path.join(os.homedir(), ".islamicreels_jobs");
-  return path.join(dir, "tafsir_cache.json");
-};
-
-const getHadeethEncCachePath = () => {
-  const dir = path.join(os.homedir(), ".islamicreels_jobs");
-  return path.join(dir, "hadeethenc_cache.json");
-};
+const TAFSIR_CACHE_FILENAME = "tafsir_cache.json";
+const HADEETHENC_CACHE_FILENAME = "hadeethenc_cache.json";
 
 export interface HadeethEncDetails {
   id: string;
@@ -62,10 +56,10 @@ export async function fetchHadeethEncHadithDirect(id: string): Promise<HadeethEn
   if (!cleanId) return null;
 
   try {
-    await ensureDir();
-    const cachePath = getHadeethEncCachePath();
-    const raw = await fs.readFile(cachePath, "utf-8").catch(() => "{}");
-    const cache: Record<string, HadeethEncDetails> = JSON.parse(raw);
+    const cache = await readCollectionJson<Record<string, HadeethEncDetails>>(
+      HADEETHENC_CACHE_FILENAME,
+      {},
+    );
     if (cache[cleanId]) {
       return cache[cleanId];
     }
@@ -98,10 +92,13 @@ export async function fetchHadeethEncHadithDirect(id: string): Promise<HadeethEn
       arabicText,
     };
 
-    cache[cleanId] = details;
-    const tmp = `${cachePath}.tmp.${Date.now()}`;
-    await fs.writeFile(tmp, JSON.stringify(cache, null, 2), "utf-8");
-    await fs.rename(tmp, cachePath);
+    await mutateCollectionJson<Record<string, HadeethEncDetails>>(
+      HADEETHENC_CACHE_FILENAME,
+      {},
+      (cur) => ({
+        next: { ...(cur || {}), [cleanId]: details },
+      }),
+    );
 
     return details;
   } catch (err) {
@@ -137,11 +134,6 @@ export async function fetchBeneficialHadithsFromHadeethEncDirect(options?: {
   }
 }
 
-async function ensureDir() {
-  const dir = path.join(os.homedir(), ".islamicreels_jobs");
-  await fs.mkdir(dir, { recursive: true }).catch(() => {});
-}
-
 function cleanHtmlTafsir(html: string): string {
   if (!html) return "";
   return html
@@ -164,8 +156,7 @@ function cleanHtmlTafsir(html: string): string {
 
 async function loadTafsirCache(): Promise<Record<string, TafsirEntry>> {
   try {
-    const raw = await fs.readFile(getTafsirCachePath(), "utf-8");
-    const parsed = JSON.parse(raw);
+    const parsed = await readCollectionJson<Record<string, TafsirEntry>>(TAFSIR_CACHE_FILENAME, {});
     return typeof parsed === "object" && parsed !== null ? parsed : {};
   } catch {
     return {};
@@ -174,13 +165,9 @@ async function loadTafsirCache(): Promise<Record<string, TafsirEntry>> {
 
 async function saveTafsirToCache(key: string, entry: TafsirEntry): Promise<void> {
   try {
-    await ensureDir();
-    const cache = await loadTafsirCache();
-    cache[key] = entry;
-    const cachePath = getTafsirCachePath();
-    const tmpPath = `${cachePath}.tmp.${Date.now()}`;
-    await fs.writeFile(tmpPath, JSON.stringify(cache, null, 2), "utf-8");
-    await fs.rename(tmpPath, cachePath);
+    await mutateCollectionJson<Record<string, TafsirEntry>>(TAFSIR_CACHE_FILENAME, {}, (cur) => ({
+      next: { ...(cur || {}), [key]: entry },
+    }));
   } catch (err) {
     console.warn("[tafsir-cache] Failed to save tafsir to cache:", err);
   }

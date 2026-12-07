@@ -15,6 +15,11 @@
  */
 
 import { createServerFn } from "@tanstack/react-start";
+import { assertSafeAssetId } from "./api-security";
+import { upsertMeshyRegistryRecordDirect } from "./meshy-3d.functions";
+import { mutateCollectionJson, readCollectionJson } from "./studio-db";
+import { emitStudioEvent } from "./studio-events";
+import { getStudioSubdirPath } from "./studio-storage";
 import {
   POLYHAVEN_CURATED_ALL,
   POLYHAVEN_CURATED_HDRIS,
@@ -85,36 +90,32 @@ export interface PolyHavenSearchResult {
 const catalogCache: Partial<Record<PolyHavenAssetType, { fetchedAt: number; data: Record<string, any> }>> = {};
 
 async function getPolyHavenPaths() {
-  const os = await import("node:os");
   const path = await import("node:path");
-  const baseDir = path.join(os.homedir(), ".islamicreels_jobs", "polyhaven_cc0_cache");
+  const [baseDir, hdrisDir, texturesDir, modelsDir] = await Promise.all([
+    getStudioSubdirPath("polyhaven_cc0_cache"),
+    getStudioSubdirPath("polyhaven_cc0_cache", "hdris"),
+    getStudioSubdirPath("polyhaven_cc0_cache", "textures"),
+    getStudioSubdirPath("polyhaven_cc0_cache", "models"),
+  ]);
   return {
     baseDir,
-    hdrisDir: path.join(baseDir, "hdris"),
-    texturesDir: path.join(baseDir, "textures"),
-    modelsDir: path.join(baseDir, "models"),
+    hdrisDir,
+    texturesDir,
+    modelsDir,
     registryPath: path.join(baseDir, "polyhaven_registry.json"),
+    registryRelKey: "polyhaven_cc0_cache/polyhaven_registry.json",
   };
 }
 
 async function ensurePolyHavenDirs() {
-  const fs = (await import("node:fs")).promises;
-  const p = await getPolyHavenPaths();
-  await Promise.all([
-    fs.mkdir(p.baseDir, { recursive: true }),
-    fs.mkdir(p.hdrisDir, { recursive: true }),
-    fs.mkdir(p.texturesDir, { recursive: true }),
-    fs.mkdir(p.modelsDir, { recursive: true }),
-  ]);
-  return p;
+  return getPolyHavenPaths();
 }
 
 export async function readPolyHavenRegistryDirect(): Promise<PolyHavenCachedRecord[]> {
   const fs = (await import("node:fs")).promises;
-  const { registryPath } = await getPolyHavenPaths();
+  const { registryRelKey } = await getPolyHavenPaths();
   try {
-    const raw = await fs.readFile(registryPath, "utf-8");
-    const parsed = JSON.parse(raw);
+    const parsed = await readCollectionJson<PolyHavenCachedRecord[]>(registryRelKey, []);
     if (!Array.isArray(parsed)) return [];
     // Verify each cached entry still exists on disk
     const valid: PolyHavenCachedRecord[] = [];
@@ -130,11 +131,16 @@ export async function readPolyHavenRegistryDirect(): Promise<PolyHavenCachedReco
 }
 
 async function writePolyHavenRegistryDirect(records: PolyHavenCachedRecord[]): Promise<void> {
-  const { registryPath } = await ensurePolyHavenDirs();
-  const fs = (await import("node:fs")).promises;
-  const tmp = `${registryPath}.tmp.${Date.now()}.${Math.random().toString(36).slice(2, 6)}`;
-  await fs.writeFile(tmp, JSON.stringify(records, null, 2), "utf-8");
-  await fs.rename(tmp, registryPath);
+  const { registryRelKey } = await ensurePolyHavenDirs();
+  await mutateCollectionJson<PolyHavenCachedRecord[]>(registryRelKey, [], () => ({
+    next: Array.isArray(records) ? records : [],
+    mirrorKey: "polyhaven_registry",
+  }));
+  emitStudioEvent({
+    type: "meshy:updated",
+    reason: "polyhaven_updated",
+    timestamp: Date.now(),
+  });
 }
 
 async function fetchWithTimeout(url: string, timeoutMs = 25000, headers?: Record<string, string>): Promise<Response> {
@@ -535,20 +541,112 @@ export async function deletePolyHavenAssetDirect(input: {
   id: string;
   type: PolyHavenAssetType;
 }): Promise<boolean> {
+  const safeId = assertSafeAssetId(input.id, "id");
   const fs = (await import("node:fs")).promises;
   const path = await import("node:path");
-  const records = await readPolyHavenRegistryDirect();
-  const target = records.find((r) => r.id === input.id && r.type === input.type);
-  if (target) {
-    if (target.type === "hdris") {
-      await fs.unlink(target.localPath).catch(() => {});
-    } else {
-      await fs.rm(path.dirname(target.localPath), { recursive: true, force: true }).catch(() => {});
+  const { baseDir, registryRelKey } = await getPolyHavenPaths();
+  const resolvedBase = path.resolve(baseDir);
+  let targetToDelete: PolyHavenCachedRecord | undefined;
+
+  await mutateCollectionJson<PolyHavenCachedRecord[]>(registryRelKey, [], (cur) => {
+    const list = Array.isArray(cur) ? cur : [];
+    targetToDelete = list.find((r) => r.id === safeId && r.type === input.type);
+    return {
+      next: list.filter((r) => !(r.id === safeId && r.type === input.type)),
+      mirrorKey: "polyhaven_registry",
+    };
+  });
+
+  if (targetToDelete?.localPath) {
+    const resolvedTarget = path.resolve(targetToDelete.localPath);
+    if (resolvedTarget.startsWith(resolvedBase)) {
+      if (targetToDelete.type === "hdris") {
+        await fs.unlink(resolvedTarget).catch(() => {});
+      } else {
+        await fs.rm(path.dirname(resolvedTarget), { recursive: true, force: true }).catch(() => {});
+      }
     }
   }
-  const next = records.filter((r) => !(r.id === input.id && r.type === input.type));
-  await writePolyHavenRegistryDirect(next);
+  emitStudioEvent({
+    type: "meshy:updated",
+    reason: "polyhaven_deleted",
+    assetId: safeId,
+    timestamp: Date.now(),
+  });
   return true;
+}
+
+export async function registerUploadedGlbBufferDirect(input: {
+  fileName: string;
+  buffer: Buffer;
+  presetId?: string;
+  label?: string;
+}): Promise<{
+  id: string;
+  presetId?: string;
+  label: string;
+  glbLocalPath: string;
+  glbSizeBytes: number;
+}> {
+  const buf = input.buffer;
+  if (!buf || buf.length < 512) {
+    throw new Error("Файлът е твърде малък, за да е валиден 3D .glb модел.");
+  }
+  if (buf.length > 64 * 1024 * 1024) {
+    throw new Error("Максималният размер за качване на .glb модел е 64 MB.");
+  }
+  const magic = buf.subarray(0, 4).toString("ascii");
+  if (magic !== "glTF") {
+    throw new Error(
+      `Невалиден .glb файл (очаква се бинарен glTF хедър "glTF", получен "${magic.replace(/[^\x20-\x7E]/g, "?")}"). Моля, качете реален .glb модел.`,
+    );
+  }
+
+  const path = await import("node:path");
+  const fs = (await import("node:fs")).promises;
+  const assetDir = await getStudioSubdirPath("meshy_3d_assets");
+
+  const preset = input.presetId
+    ? MESHY_ISLAMIC_STORY_ASSETS.find((p) => p.id === input.presetId)
+    : undefined;
+
+  const stem = String(input.fileName || "custom_model.glb")
+    .replace(/\.glb$/i, "")
+    .replace(/[^a-z0-9_-]+/gi, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48);
+
+  const id = preset ? preset.id : stem || `uploaded_${Date.now()}`;
+  const label = input.label?.trim() || preset?.labelBg || stem.replace(/_/g, " ") || "Качен 3D модел";
+  const targetPath = path.join(assetDir, `${id}.glb`);
+
+  await fs.writeFile(targetPath, buf);
+
+  const now = Date.now();
+  await upsertMeshyRegistryRecordDirect(
+    {
+      id,
+      presetId: preset?.id,
+      label,
+      prompt: `Uploaded free .glb (${input.fileName})`,
+      texturePrompt: "Embedded PBR GLB textures",
+      stage: "ready",
+      progress: 100,
+      glbLocalPath: targetPath,
+      glbSizeBytes: buf.length,
+      createdAt: now,
+      updatedAt: now,
+    },
+    "glb_uploaded",
+  );
+
+  return {
+    id,
+    presetId: preset?.id,
+    label,
+    glbLocalPath: targetPath,
+    glbSizeBytes: buf.length,
+  };
 }
 
 /**
@@ -581,76 +679,12 @@ export async function uploadCustomGlbAssetDirect(input: {
     throw new Error("Максималният размер за качване на .glb модел е 48 MB.");
   }
 
-  // Validate binary glTF 2.0 magic header: 0x67 0x6C 0x54 0x46 ("glTF")
-  const magic = buf.subarray(0, 4).toString("ascii");
-  if (magic !== "glTF") {
-    throw new Error(
-      `Невалиден .glb файл (очаква се бинарен glTF хедър "glTF", получен "${magic.replace(/[^\x20-\x7E]/g, "?")}"). Моля, качете реален .glb модел.`,
-    );
-  }
-
-  const os = await import("node:os");
-  const path = await import("node:path");
-  const fs = (await import("node:fs")).promises;
-
-  const baseDir = path.join(os.homedir(), ".islamicreels_jobs");
-  const assetDir = path.join(baseDir, "meshy_3d_assets");
-  const registryPath = path.join(baseDir, "meshy_3d_registry.json");
-  await fs.mkdir(assetDir, { recursive: true });
-
-  const preset = input.presetId
-    ? MESHY_ISLAMIC_STORY_ASSETS.find((p) => p.id === input.presetId)
-    : undefined;
-
-  const stem = String(input.fileName || "custom_model.glb")
-    .replace(/\.glb$/i, "")
-    .replace(/[^a-z0-9_-]+/gi, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 48);
-
-  const id = preset ? preset.id : stem || `uploaded_${Date.now()}`;
-  const label = input.label?.trim() || preset?.labelBg || stem.replace(/_/g, " ") || "Качен 3D модел";
-  const targetPath = path.join(assetDir, `${id}.glb`);
-
-  await fs.writeFile(targetPath, buf);
-
-  // Register cleanly inside meshy_3d_registry.json so UI + getAvailableMeshyGlbMapDirect() see it immediately
-  let existing: any[] = [];
-  try {
-    const raw = await fs.readFile(registryPath, "utf-8");
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) existing = parsed;
-  } catch {
-    existing = [];
-  }
-
-  const now = Date.now();
-  const record = {
-    id,
-    presetId: preset?.id,
-    label,
-    prompt: `Uploaded free .glb (${input.fileName})`,
-    texturePrompt: "Embedded PBR GLB textures",
-    stage: "ready",
-    progress: 100,
-    glbLocalPath: targetPath,
-    glbSizeBytes: buf.length,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  const next = [record, ...existing.filter((r) => r.id !== id)];
-  const tmp = `${registryPath}.tmp.${now}`;
-  await fs.writeFile(tmp, JSON.stringify(next.slice(0, 100), null, 2), "utf-8");
-  await fs.rename(tmp, registryPath);
-
-  return {
-    id,
-    presetId: preset?.id,
-    label,
-    glbLocalPath: targetPath,
-    glbSizeBytes: buf.length,
-  };
+  return registerUploadedGlbBufferDirect({
+    fileName: input.fileName,
+    buffer: buf,
+    presetId: input.presetId,
+    label: input.label,
+  });
 }
 
 // ============================================================================
@@ -671,14 +705,14 @@ export const getPolyHavenStudioStateFn = createServerFn({ method: "GET" }).handl
 });
 
 export const downloadPolyHavenAssetFn = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (data: { id: string; type: PolyHavenAssetType; resolution?: "1k" | "2k" | "4k"; slot?: string; label?: string }) =>
       data,
   )
   .handler(async ({ data }) => downloadPolyHavenAssetDirect(data));
 
 export const downloadCorePolyHavenPackFn = createServerFn({ method: "POST" })
-  .inputValidator((data?: { includeAllHdris?: boolean; includeModels?: boolean; resolution?: "1k" | "2k" }) => data || {})
+  .validator((data?: { includeAllHdris?: boolean; includeModels?: boolean; resolution?: "1k" | "2k" }) => data || {})
   .handler(async ({ data }) =>
     ensureCorePolyHavenPackDirect({
       includeAllHdris: data.includeAllHdris ?? true,
@@ -689,15 +723,15 @@ export const downloadCorePolyHavenPackFn = createServerFn({ method: "POST" })
   );
 
 export const searchPolyHavenHalalFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { type: PolyHavenAssetType; query?: string; limit?: number }) => data)
+  .validator((data: { type: PolyHavenAssetType; query?: string; limit?: number }) => data)
   .handler(async ({ data }) => searchPolyHavenHalalCatalogDirect(data));
 
 export const deletePolyHavenAssetFn = createServerFn({ method: "POST" })
-  .inputValidator((data: { id: string; type: PolyHavenAssetType }) => data)
+  .validator((data: { id: string; type: PolyHavenAssetType }) => data)
   .handler(async ({ data }) => deletePolyHavenAssetDirect(data));
 
 export const uploadCustomGlbAssetFn = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (data: { fileName: string; base64Data: string; presetId?: string; label?: string }) => data,
   )
   .handler(async ({ data }) => uploadCustomGlbAssetDirect(data));

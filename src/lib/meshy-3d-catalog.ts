@@ -177,7 +177,7 @@ export const MESHY_ISLAMIC_STORY_ASSETS: MeshyStoryAssetPreset[] = [
       "Ancient monumental handcrafted weathered timber wooden ark ship hull with curved ribbed planks and sturdy deck cabin, historical epic 3D vessel, zero people, zero animals",
     texturePrompt:
       "Dark weathered wet oak and cedar wood planks, iron rivets, tar-sealed seams, sea spray sheen, photorealistic PBR wood and wetness maps",
-    storyUsageBg: "Историята на Нух, бурно море, спасение и упование (Тауаккул)",
+    storyUsageBg: "Историята на пророк Нух, ковчегът и големият потоп в бурно море",
   },
   {
     id: "carved_marble_fountain",
@@ -205,7 +205,7 @@ export const MESHY_ISLAMIC_STORY_ASSETS: MeshyStoryAssetPreset[] = [
       "Massive craggy weathered desert limestone rock boulder with natural geological fractures and strata, photorealistic 3D nature scan",
     texturePrompt:
       "Layered warm grey-ochre fractured limestone rock with desert sand sediment and deep crevices, photorealistic 4K PBR rock displacement",
-    storyUsageBg: "Тримата в пещерата, Сура Ал-Кахф, искрени дела, изход от трудност",
+    storyUsageBg: "Тримата в пещерата, Сура Ал-Кахф, пещерата Хира и масивната скала",
   },
   {
     id: "antique_hourglass",
@@ -322,6 +322,65 @@ export function validateMeshyHalalPrompt(prompt: string): {
 }
 
 /**
+ * Dignified architectural courtyard & sanctuary 3D scenes with smooth honed perspective
+ * stone/marble floors that harmonize 100% with stylized 2D faceless characters.
+ */
+export const ARCHITECTURAL_COURTYARD_STORY_SCENES: Blender3DStorySceneId[] = [
+  "story_sanctuary_gate_opening",
+  "story_medina_courtyard_arch",
+  "story_andalusian_courtyard",
+  "story_mihrab_light_sanctuary",
+  "story_lantern_stone_corridor",
+  "story_mosque_dawn",
+  "story_rain_mercy_courtyard",
+];
+
+const EXPLICIT_PARTING_SEA_RE =
+  /(?<![а-яё])(муса|мойсей|фараон\w*|океан\w*)(?![а-яё])|червено\s*море|разцеп\w*.*море|море\w*.*разцеп\w*|раздел\w*.*море|море\w*.*раздел\w*|морски\s+вълни/iu;
+
+const EXPLICIT_ARK_FLOOD_RE =
+  /(?<![а-яё])(нух|ной|ковчег\w*|кораб\w*|потоп\w*)(?![а-яё])|бурно\s+море|(?<!светлинни\s)(?<!звукови\s)(?<![а-яё])вълни(те)?(?![а-яё])/iu;
+
+const EXPLICIT_CAVE_BOULDER_RE =
+  /(?<![а-яё])(пещер\w*|кахф|хира|канара\w*|скала(?:та)?|скали(?:те)?)(?![а-яё])/iu;
+
+export function isExplicitPartingSeaSceneText(text: string): boolean {
+  return EXPLICIT_PARTING_SEA_RE.test(String(text || ""));
+}
+
+export function isExplicitArkSceneText(text: string): boolean {
+  return EXPLICIT_ARK_FLOOD_RE.test(String(text || ""));
+}
+
+export function isExplicitCaveSceneText(text: string): boolean {
+  return EXPLICIT_CAVE_BOULDER_RE.test(String(text || ""));
+}
+
+/**
+ * Ensures restricted miracle/terrain scenes (`story_ark_waves_tawakkul`, `story_parting_sea_storm`,
+ * `story_cave_boulder_opening`) are NEVER used unless the text explicitly depicts Nuh's ark/flood,
+ * Musa's sea, or a cave/boulder. Re-routes any mismatched scene to a harmonious architectural courtyard.
+ */
+export function sanitizeBlender3DStorySceneChoice(
+  candidate: Blender3DStorySceneId,
+  spokenText: string,
+  titleText = "",
+  sceneIndex = 0,
+): Blender3DStorySceneId {
+  const combined = `${spokenText || ""} ${titleText || ""}`;
+  if (candidate === "story_ark_waves_tawakkul" && !isExplicitArkSceneText(combined)) {
+    return pickBlender3DStorySceneForText(spokenText, titleText, sceneIndex).storyScene;
+  }
+  if (candidate === "story_parting_sea_storm" && !isExplicitPartingSeaSceneText(combined)) {
+    return pickBlender3DStorySceneForText(spokenText, titleText, sceneIndex).storyScene;
+  }
+  if (candidate === "story_cave_boulder_opening" && !isExplicitCaveSceneText(combined)) {
+    return pickBlender3DStorySceneForText(spokenText, titleText, sceneIndex).storyScene;
+  }
+  return candidate;
+}
+
+/**
  * Maps any Bulgarian Quran Ayah / Hadith / Islamic story sentence to the most realistic
  * animated Blender 4.2 Cycles 3D story scene + matching Meshy GLB hero asset IDs!
  *
@@ -342,104 +401,131 @@ export function pickBlender3DStorySceneForText(
   const sentenceLower = String(spokenText || "").toLowerCase();
   const titleLower = String(titleText || "").toLowerCase();
 
-  const matchSceneInText = (txt: string): Blender3DStorySceneId | null => {
-    if (!txt.trim()) return null;
-    if (/(дъжд|капк|облак.*милост|съживява.*земя|благословен.*вода)/i.test(txt)) {
-      return "story_rain_mercy_courtyard";
+  const matchScenesInText = (txt: string): Blender3DStorySceneId[] => {
+    if (!txt.trim()) return [];
+    const hits: Blender3DStorySceneId[] = [];
+    const push = (id: Blender3DStorySceneId) => {
+      if (!hits.includes(id)) hits.push(id);
+    };
+
+    // 1. Strictly gated prophetic / miracle outdoor scenes (ONLY explicit lexical cues!)
+    if (EXPLICIT_PARTING_SEA_RE.test(txt)) {
+      push("story_parting_sea_storm");
     }
-    if (/(библиотек|перата|страниц|свитък|учени|мъдрост|книги|записан)/i.test(txt)) {
-      return "story_cedar_scholar_library";
+    if (EXPLICIT_ARK_FLOOD_RE.test(txt)) {
+      push("story_ark_waves_tawakkul");
     }
-    if (/(михраб|кибла|имам|хушу|смирени.*намаз|поклонени)/i.test(txt)) {
-      return "story_mihrab_light_sanctuary";
+    if (EXPLICIT_CAVE_BOULDER_RE.test(txt)) {
+      push("story_cave_boulder_opening");
     }
-    if (/(щит|крепост|убежищ|закрил|пази\s+аллах|защитава)/i.test(txt)) {
-      return "story_fortress_shield_bastion";
+
+    // 2. Concrete literal 3D relic/prop cues (explicit chains before general virtues)
+    if (/(?<![а-яё])(вериг\w*|окови(?:те)?|робств\w*)(?![а-яё])|разкъс\w*.*вериг/iu.test(txt)) {
+      push("story_breaking_chains_freedom");
     }
-    if (/(прав.*път|сират|пътека|насока|крачи|върви|пътник)/i.test(txt)) {
-      return "story_desert_caravan_path";
+
+    // 3. Dignified architectural courtyards, sanctuaries & halls (harmonious smooth floors for virtues & 2D actors)
+    if (/(дъжд|капк|облак.*милост|съживява.*земя|благословен.*вода|милост\w*\s+на\s+аллах)/iu.test(txt)) {
+      push("story_rain_mercy_courtyard");
     }
-    if (/(звезд|вселен|сътворени|знамения|нощно.*небе|тадаббур|размисъл)/i.test(txt)) {
-      return "story_starlit_observatory";
+    if (/(библиотек|перата|страниц|свитък|учени|мъдрост|книги|записан)/iu.test(txt)) {
+      push("story_cedar_scholar_library");
     }
-    if (/(връх|височин|изгрев|фаджр|утро|зора.*планин)/i.test(txt)) {
-      return "story_mountain_fajr_summit";
+    if (/(?<![а-яё])(хая|срам\w*|скромност\w*|целомъдри\w*|ахляк\w*|нрав\w*|благонрави\w*|достойнств\w*|андалус\w*)(?![а-яё])|дворец.*мир|хармони|красота.*ислям/iu.test(txt)) {
+      push("story_andalusian_courtyard");
     }
-    if (/(поток|ручей|палм|градин.*реки|оазис.*вода)/i.test(txt)) {
-      return "story_date_palm_stream";
+    if (/(?<![а-яё])(медина|колонад\w*|аркад\w*|саляф\w*|братств\w*|братя\w*|праведн\w*|сподвижниц\w*|сабр|търпени\w*|уповани\w*|тауаккул)(?![а-яё])|праведни.*предци/iu.test(txt)) {
+      push("story_medina_courtyard_arch");
     }
-    if (/(коридор|фенер.*път|светлина.*мрак|нощен.*преход)/i.test(txt)) {
-      return "story_lantern_stone_corridor";
+    if (/(врата|порта|ключ|дженнет|(?<![а-яё])рай(?![а-яё])|(?<![а-яё])изход\w*(?![а-яё])|лекота|облекчени|отвори\s+(?:врат|порт)|милост)/iu.test(txt)) {
+      push("story_sanctuary_gate_opening");
     }
-    if (/(медина|колонад|аркад|праведни.*предци|саляф)/i.test(txt)) {
-      return "story_medina_courtyard_arch";
+    if (/(михраб|кибла|имам|хушу|смирени\w*|поклонени\w*|(?<![а-яё])сърце\w*(?![а-яё])|(?<![а-яё])сърца\w*(?![а-яё])|сакина|(?<![а-яё])покой(?![а-яё])|искреност|ихляс)/iu.test(txt)) {
+      push("story_mihrab_light_sanctuary");
     }
-    if (/(слънчев.*часовник|сянка|отминава.*ден|следобед)/i.test(txt)) {
-      return "story_sundial_stone_pavilion";
+    if (/(коридор|фенер.*път|светлина.*мрак|нощен.*преход|прав\w*\s+път|сират|пътека|насока|хидая|пътеводств)/iu.test(txt)) {
+      push("story_lantern_stone_corridor");
     }
-    if (/(андалус|дворец.*мир|хармони|красота.*ислям)/i.test(txt)) {
-      return "story_andalusian_courtyard";
+    if (/(джамия|намаз|суджуд|(?<![а-яё])фаджр(?![а-яё])|(?<![а-яё])зора(?![а-яё])|тахаджуд|молитв|молиш|помолиш|надяваш|(?<![а-яё])дуа(?![а-яё])|таухид|единобожи|единствения\s+творец|творец)/iu.test(txt)) {
+      push("story_mosque_dawn");
     }
-    if (/(пещер|скал|кахф|камък|затворен.*вход|тримата|планин)/i.test(txt)) {
-      return "story_cave_boulder_opening";
+    if (/(абдест|уду|извор|шадраван|чистот|чисто|изми|пречист|опрощени|прошк|простя|прощавам|покаяни|тауба)/iu.test(txt)) {
+      push("story_wudu_courtyard_water");
     }
-    if (/(море|вълн|муса|раздели.*вода|буря|облац|небето|небес|океан)/i.test(txt)) {
-      return "story_parting_sea_storm";
+
+    // 4. Symbolic & historical themes
+    if (/(везна|мизан|съден\s+ден|делата|дунйа|ахира|натеж|справедлив|превъзхожд|съдружава|ширк)/iu.test(txt)) {
+      push("story_mizan_scales_judgment");
     }
-    if (/(кораб|ковчег|нух|плава|потоп|уповани|тауаккул)/i.test(txt)) {
-      return "story_ark_waves_tawakkul";
+    if (/(време|часовник|(?<![а-яё])аср(?![а-яё])|кратък.*живот|смърт|бързай|отлагай|вечн)/iu.test(txt)) {
+      push("story_hourglass_asr_time");
     }
-    if (/(кладенец|юсуф|пустин|дюни|пясък|жажд|земята|земя)/i.test(txt)) {
-      return "story_desert_well_oasis";
+    if (/(слънчев.*часовник|сянка|отминава.*ден|следобед)/iu.test(txt)) {
+      push("story_sundial_stone_pavilion");
     }
-    if (/(везна|мизан|съден\s+ден|делата|дунйа|ахира|натеж|справедлив|превъзхожд|съдружава|ширк)/i.test(txt)) {
-      return "story_mizan_scales_judgment";
+    if (/(звезд|вселен|сътворени|знамения|нощно.*небе|тадаббур|размисъл)/iu.test(txt)) {
+      push("story_starlit_observatory");
     }
-    if (/(време|час|часовник|аср|кратък|живот|смърт|бързай|отлагай|вечн)/i.test(txt)) {
-      return "story_hourglass_asr_time";
+    if (/(дърво|маслин|семе|плод|садака|барака|расте|ризк|щедрост|благодат)/iu.test(txt)) {
+      push("story_growing_olive_barakah");
     }
-    if (/(врата|порта|ключ|дженнет|(?<![а-яё])рай(?![а-яё])|изход|облекчени|отвори\s+(?:врат|порт)|милост)/i.test(txt)) {
-      return "story_sanctuary_gate_opening";
+    if (/(поток|ручей|палм|градин.*реки|оазис.*вода)/iu.test(txt)) {
+      push("story_date_palm_stream");
     }
-    if (/(абдест|уду|вода|извор|шадраван|чистот|чисто|изми|реки|пречист|опрощени|прошк|простя|прощавам)/i.test(txt)) {
-      return "story_wudu_courtyard_water";
+    if (/(?<![а-яё])(крепост\w*|бастион\w*|цитадел\w*|твърдин\w*|убежищ\w*)(?![а-яё])/iu.test(txt)) {
+      push("story_fortress_shield_bastion");
     }
-    if (/(дърво|маслин|семе|плод|садака|барака|расте|ризк|щедрост|благодат)/i.test(txt)) {
-      return "story_growing_olive_barakah";
+    if (/(?<![а-яё])(кладенец\w*|юсуф|пустин\w*|дюни(?:те)?|жажда(?:та)?)(?![а-яё])/iu.test(txt)) {
+      push("story_desert_well_oasis");
     }
-    if (/(вериг|окови|щит|защит|шейтан|грях|грехов|тауба|покаяни|свобод|търпени|сабр)/i.test(txt)) {
-      return "story_breaking_chains_freedom";
+    if (/(?<![а-яё])(керван\w*|пътник\w*|странник\w*|преселени\w*|хиджра)(?![а-яё])|пустин\w*.*път/iu.test(txt)) {
+      push("story_desert_caravan_path");
     }
-    if (/(джамия|намаз|суджуд|фаджр|зора|тахаджуд|фенер|молитв|молиш|помолиш|надяваш|дуа|нощ|таухид|единобожи)/i.test(txt)) {
-      return "story_mosque_dawn";
+    if (/(?<![а-яё])връх(?![а-яё])|зора.*планин|планин.*изгрев/iu.test(txt)) {
+      push("story_mountain_fajr_summit");
     }
-    if (/(коран|аят|сура|книга|откровени|знани|чете|сунна|хадис|рече|казва)/i.test(txt)) {
-      return "story_quran_revelation_light";
+    if (/(коран|аят|сура|книга|откровени|знани|чете|сунна|хадис|рече|казва)/iu.test(txt)) {
+      push("story_quran_revelation_light");
     }
-    return null;
+    return hits;
   };
 
-  // Match the ACTUAL sentence first; only consult title if sentence had zero semantic cues
-  let chosen = matchSceneInText(sentenceLower);
+  const canUse = (sc: Blender3DStorySceneId): boolean => {
+    if (sc === prevScene) return false;
+    if (usedCounts && (usedCounts.get(sc) || 0) >= 2) return false;
+    return true;
+  };
+
+  // Match the ACTUAL sentence first; consult secondary sentence cues or title cues before smooth courtyard pool
+  const sentenceCandidates = matchScenesInText(sentenceLower);
+  let chosen: Blender3DStorySceneId | undefined = sentenceCandidates.find(canUse);
+
   if (!chosen) {
-    const titleCandidate = matchSceneInText(titleLower);
-    const titleUseCount = titleCandidate && usedCounts ? usedCounts.get(titleCandidate) || 0 : 0;
-    if (titleCandidate && titleCandidate !== prevScene && titleUseCount < 2) {
-      chosen = titleCandidate;
-    }
+    const titleCandidates = matchScenesInText(titleLower);
+    chosen = titleCandidates.find(canUse);
   }
 
-  // Prevent repeating the exact previous scene OR over-using any single 3D world (> 2x in one video)
-  const overused = chosen && usedCounts ? (usedCounts.get(chosen) || 0) >= 2 : false;
-  if (!chosen || chosen === prevScene || overused) {
-    const pool = ALL_BLENDER_3D_STORY_SCENES.filter((s) => s !== prevScene);
+  // If sentence had an explicit prophetic cue even if repeated consecutively without alternatives, honor non-overused primary
+  if (!chosen && sentenceCandidates.length > 0 && sentenceCandidates[0] !== prevScene) {
+    chosen = sentenceCandidates[0];
+  }
+
+  // Fallback rotation uses ONLY smooth architectural courtyard & sanctuary scenes (NEVER ark, sea storm, or cave boulder!)
+  if (!chosen) {
+    const baseCourtyardPool: Blender3DStorySceneId[] = [
+      ...ARCHITECTURAL_COURTYARD_STORY_SCENES,
+      "story_wudu_courtyard_water",
+      "story_cedar_scholar_library",
+      "story_quran_revelation_light",
+    ];
+    const courtyardPool = baseCourtyardPool.filter((s) => s !== prevScene);
     if (usedCounts && usedCounts.size > 0) {
-      pool.sort((a, b) => (usedCounts.get(a) || 0) - (usedCounts.get(b) || 0));
-      const minUsage = usedCounts.get(pool[0]) || 0;
-      const leastUsed = pool.filter((s) => (usedCounts.get(s) || 0) === minUsage);
+      courtyardPool.sort((a, b) => (usedCounts.get(a) || 0) - (usedCounts.get(b) || 0));
+      const minUsage = usedCounts.get(courtyardPool[0]) || 0;
+      const leastUsed = courtyardPool.filter((s) => (usedCounts.get(s) || 0) === minUsage);
       chosen = leastUsed[sceneIndex % leastUsed.length];
     } else {
-      chosen = pool[sceneIndex % pool.length];
+      chosen = courtyardPool[sceneIndex % courtyardPool.length];
     }
   }
 

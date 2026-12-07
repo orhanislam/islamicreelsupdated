@@ -27,8 +27,12 @@ import {
   buildVideoActingCueSheets,
   formatActingCueSheetForPrompt,
 } from "./word-acting-director";
+import {
+  planTikTokCinemaStoryboard,
+  type TikTokCinemaPlan,
+} from "./tiktok-islamic-cinema-director";
 
-export type { RealActionId, TanzilWorldId, Blender3DStorySceneId, LiveFrameShotPrompt };
+export type { RealActionId, TanzilWorldId, Blender3DStorySceneId, LiveFrameShotPrompt, TikTokCinemaPlan };
 
 const FORBIDDEN_LIVE_CODE_TOKENS =
   /\b(process|require|import|global|globalThis|Function|eval|fetch|child_process|__proto__|constructor|prototype|setTimeout|setInterval|Proxy|Reflect)\b|while\s*\(\s*true\s*\)|for\s*\(\s*;\s*;\s*\)/;
@@ -343,8 +347,10 @@ export type Motion2DArtStyleId =
 export interface MotionStoryboardPlan {
   paletteId: MotionPaletteId;
   palette: MotionPaletteSpec;
-  /** Visual rendering engine: crisp @tanzil_quran flat-vector 2D storybook vs legacy Blender/2.5D cinema */
-  artEngine?: "tanzil_vector" | "cinema_3d";
+  /** Visual rendering engine: 6-layer 2.5D live TikTok cinema, @tanzil_quran flat-vector 2D, or legacy Blender 3D */
+  artEngine?: "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d";
+  /** Pre-planned 24-world cohesive 2.5D cinema beat plan when `artEngine === "live_tiktok_cinema"` */
+  tiktokCinemaPlan?: TikTokCinemaPlan;
   atmosphereId?: MotionAtmosphereId;
   artStyleId?: Motion2DArtStyleId;
   cameraProfileId?: MotionCameraProfileId;
@@ -713,13 +719,13 @@ interface MotionVisualMemoryEntry {
 }
 
 async function readRecentMotionMemory(): Promise<MotionVisualMemoryEntry[]> {
+  if (typeof window !== "undefined") return [];
   try {
-    const fs = await import("fs/promises");
-    const os = await import("os");
-    const path = await import("path");
-    const file = path.join(os.homedir(), ".islamicreels_jobs", "motion_visual_memory.json");
-    const raw = await fs.readFile(file, "utf8");
-    const parsed = JSON.parse(raw);
+    const { readCollectionJson } = await import("./studio-db");
+    const parsed = await readCollectionJson<MotionVisualMemoryEntry[]>(
+      "motion_visual_memory.json",
+      [],
+    );
     return Array.isArray(parsed) ? parsed.slice(-6) : [];
   } catch {
     return [];
@@ -727,16 +733,16 @@ async function readRecentMotionMemory(): Promise<MotionVisualMemoryEntry[]> {
 }
 
 async function saveMotionMemory(entry: MotionVisualMemoryEntry): Promise<void> {
+  if (typeof window !== "undefined") return;
   try {
-    const fs = await import("fs/promises");
-    const os = await import("os");
-    const path = await import("path");
-    const dir = path.join(os.homedir(), ".islamicreels_jobs");
-    await fs.mkdir(dir, { recursive: true }).catch(() => {});
-    const file = path.join(dir, "motion_visual_memory.json");
-    const prev = await readRecentMotionMemory();
-    const next = [...prev, entry].slice(-6);
-    await fs.writeFile(file, JSON.stringify(next, null, 2), "utf8");
+    const { mutateCollectionJson } = await import("./studio-db");
+    await mutateCollectionJson<MotionVisualMemoryEntry[]>(
+      "motion_visual_memory.json",
+      [],
+      (cur) => ({
+        next: [...(Array.isArray(cur) ? cur : []), entry].slice(-6),
+      }),
+    );
   } catch {}
 }
 
@@ -843,7 +849,7 @@ export async function planSalafiMotionStoryboard(params: {
   totalDurationSec: number;
   title?: string;
   preferredPalette?: "auto" | MotionPaletteId;
-  artEngine?: "tanzil_vector" | "cinema_3d";
+  artEngine?: "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d";
   wordTimings?: Array<{ word: string; start: number; end: number }>;
   skipAi?: boolean;
   /** Skip the 2-Agent live per-sentence Prompt Director + Coder (e.g. during early pre-TTS proposal drafts) */
@@ -853,7 +859,7 @@ export async function planSalafiMotionStoryboard(params: {
   /** Explicit Post-Render QA repair directive when self-healing a video that failed visual QA */
   qaRepairFeedback?: string;
 }): Promise<MotionStoryboardPlan> {
-  const chosenArtEngine: "tanzil_vector" | "cinema_3d" = params.artEngine || "tanzil_vector";
+  const chosenArtEngine: "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d" = params.artEngine || "tanzil_vector";
   const recentMem = await readRecentMotionMemory();
   const lastEntry = recentMem[recentMem.length - 1];
   const recentPalettes = recentMem.slice(-2).map((m) => m.paletteId);
@@ -1146,7 +1152,17 @@ export async function planSalafiMotionStoryboard(params: {
     wordTimings: params.wordTimings,
     totalDurationSec: params.totalDurationSec,
   });
-  if (typeof window === "undefined" && !params.skipAi && !params.skipLiveAgents && finalScenes.length > 0) {
+  let tiktokCinemaPlan: TikTokCinemaPlan | undefined;
+  if (chosenArtEngine === "live_tiktok_cinema") {
+    tiktokCinemaPlan = await planTikTokCinemaStoryboard({
+      scenes: finalScenes,
+      totalDurationSec: params.totalDurationSec,
+      titleText: params.title,
+      masterPaletteId: chosenPaletteId,
+      wordTimings: params.wordTimings,
+      allowAiRefinement: !params.skipAi,
+    });
+  } else if (typeof window === "undefined" && !params.skipAi && !params.skipLiveAgents && finalScenes.length > 0) {
     try {
       const { generateLivePerSentenceAnimations } = await import("./live-animation-agents");
       const liveOverlay = params.overlayOn3DBackground !== false;
@@ -1222,6 +1238,7 @@ export async function planSalafiMotionStoryboard(params: {
     paletteId: chosenPaletteId,
     palette: resolvedPalette,
     artEngine: chosenArtEngine,
+    tiktokCinemaPlan,
     atmosphereId: chosenAtmosphereId,
     artStyleId: chosenArtStyleId,
     cameraProfileId: chosenCameraProfileId,

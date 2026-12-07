@@ -1,9 +1,25 @@
 import { CarouselRendererButton } from "@/components/CarouselRendererButton";
-import { SalafiWorkersTeam } from "@/components/SalafiWorkersTeam";
-import { VirtualStudioOffice } from "@/components/VirtualStudioOffice";
-import { SalafiProGrowthProgram } from "@/components/SalafiProGrowthProgram";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, Suspense, lazy } from "react";
+
+const SalafiWorkersTeam = lazy(() =>
+  import("@/components/SalafiWorkersTeam").then((m) => ({ default: m.SalafiWorkersTeam })),
+);
+const VirtualStudioOffice = lazy(() =>
+  import("@/components/VirtualStudioOffice").then((m) => ({ default: m.VirtualStudioOffice })),
+);
+const SalafiProGrowthProgram = lazy(() =>
+  import("@/components/SalafiProGrowthProgram").then((m) => ({ default: m.SalafiProGrowthProgram })),
+);
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useCallback } from "react";
+import {
+  useAiMemoryQuery,
+  useAutopilotConfigQuery,
+  useCooldownSummaryQuery,
+  useServerRenderJobsQuery,
+  useSseConnectionState,
+  useStudioRealtimeEvent,
+} from "@/hooks/use-studio-queries";
 import { Bot, Send, Loader2, Sparkles, Download, CheckCircle2, Video, Pencil, Brain, Trash2, Plus, Copy, Image as ImageIcon, BookOpen, ScrollText, ShieldCheck, History, X, Clock, Users, Building2, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -116,9 +132,9 @@ function AssistantPage() {
   const [explainedCount, setExplainedCount] = useState<number>(1);
   const [explainedTopic, setExplainedTopic] = useState<string>("");
   const [explainedSourcePref, setExplainedSourcePref] = useState<"auto" | "quran" | "hadith">("auto");
-  const [explainedVisualMode, setExplainedVisualMode] = useState<"meshy_blender_3d" | "tanzil_vector" | "pexels_broll">(
-    "meshy_blender_3d",
-  );
+  const [explainedVisualMode, setExplainedVisualMode] = useState<
+    "kids_cinema" | "live_tiktok_cinema" | "meshy_blender_3d" | "tanzil_vector" | "pexels_broll"
+  >("kids_cinema");
   const [editingScriptMsgIdx, setEditingScriptMsgIdx] = useState<number | null>(null);
   const [refiningScriptTarget, setRefiningScriptTarget] = useState<{
     msgIdx: number;
@@ -150,6 +166,11 @@ function AssistantPage() {
   const [showMemory, setShowMemory] = useState(false);
   const [showEngineInspector, setShowEngineInspector] = useState(false);
   const [showAutopilotPanel, setShowAutopilotPanel] = useState(true);
+  const sseConnected = useSseConnectionState();
+  const { data: queriedAutopilotCfg } = useAutopilotConfigQuery();
+  const { data: queriedServerJobs } = useServerRenderJobsQuery();
+  const { data: queriedAiMemory } = useAiMemoryQuery();
+  const { data: queriedCooldownSummary, refetch: refetchCooldownSummary } = useCooldownSummaryQuery();
   const [autopilotConfig, setAutopilotConfig] = useState<AutopilotConfig | null>(null);
   const [autopilotRunning, setAutopilotRunning] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
@@ -157,13 +178,20 @@ function AssistantPage() {
   const [bgClock, setBgClock] = useState(() => getBulgarianTime());
 
   useEffect(() => {
-    const timer = setInterval(() => {
+    const clockTimer = setInterval(() => {
       setBgClock(getBulgarianTime());
-      // Heartbeat: Check schedule in Bulgarian time and trigger autonomous cycle if slot is reached
-      checkAndTriggerScheduledAutopilot().catch(() => {});
-    }, 15000);
-    return () => clearInterval(timer);
-  }, []);
+    }, 15_000);
+    // Only send fallback scheduler heartbeats from browser when SSE stream is disconnected
+    const schedTimer = !sseConnected
+      ? setInterval(() => {
+          checkAndTriggerScheduledAutopilot().catch(() => {});
+        }, 60_000)
+      : null;
+    return () => {
+      clearInterval(clockTimer);
+      if (schedTimer) clearInterval(schedTimer);
+    };
+  }, [sseConnected]);
   const autoDownloadedRef = useRef<Set<string>>(new Set());
   const [inspectorInputText, setInspectorInputText] = useState("");
   const [inspectorRunning, setInspectorRunning] = useState(false);
@@ -417,6 +445,72 @@ function AssistantPage() {
     copyToClipboardFallback(text);
   };
 
+  const syncTasksAndHistoryFromServer = useCallback(async () => {
+    try {
+      const checkRes = await checkActiveBackgroundTasks();
+      if (checkRes.activeTasks) {
+        setActiveTasks(checkRes.activeTasks);
+      }
+      const serverMsgs =
+        checkRes.history && checkRes.history.length > 0
+          ? checkRes.history
+          : await getAssistantHistory();
+      if (Array.isArray(serverMsgs) && serverMsgs.length > 0) {
+        setMessages((prev) => {
+          const hasRunningServerTasks =
+            Array.isArray(checkRes.activeTasks) && checkRes.activeTasks.length > 0;
+          const hasPendingPlaceholder = prev.some((m) => (m as any).isPlanning);
+          if (!hasRunningServerTasks && !hasPendingPlaceholder && serverMsgs.length <= prev.length) {
+            return prev;
+          }
+          if (JSON.stringify(prev) !== JSON.stringify(serverMsgs)) {
+            if (typeof window !== "undefined" && window.localStorage) {
+              window.localStorage.setItem(
+                "islamic_assistant_chat_history_v3",
+                JSON.stringify(serverMsgs),
+              );
+            }
+            return serverMsgs;
+          }
+          return prev;
+        });
+      }
+    } catch {}
+  }, []);
+
+  // Zero-latency SSE push sync for background AI tasks (replaces 3s unconditional polling storm!)
+  useStudioRealtimeEvent(
+    useCallback(
+      (ev) => {
+        if (ev.type === "task:updated") {
+          setActiveTasks((prev) => {
+            if (ev.status === "completed" || ev.status === "failed") {
+              return prev.filter((t) => t.id !== ev.taskId);
+            }
+            const idx = prev.findIndex((t) => t.id === ev.taskId);
+            const updated = {
+              id: ev.taskId,
+              status: ev.status,
+              progress: ev.progress,
+              title: ev.title,
+              message: ev.message,
+            };
+            if (idx === -1) return [updated, ...prev];
+            const next = [...prev];
+            next[idx] = { ...next[idx], ...updated };
+            return next;
+          });
+          if (ev.status === "completed" || ev.status === "failed" || ev.progress === 0) {
+            syncTasksAndHistoryFromServer();
+          }
+        } else if (ev.type === "chat:updated") {
+          syncTasksAndHistoryFromServer();
+        }
+      },
+      [syncTasksAndHistoryFromServer],
+    ),
+  );
+
   useEffect(() => {
     let active = true;
     const fetchHistory = async () => {
@@ -449,57 +543,37 @@ function AssistantPage() {
       }
     };
     fetchHistory();
-
-    const syncFromServer = async () => {
-      try {
-        const checkRes = await checkActiveBackgroundTasks();
-        if (checkRes.activeTasks) {
-          setActiveTasks(checkRes.activeTasks);
-        }
-        const serverMsgs = checkRes.history && checkRes.history.length > 0 ? checkRes.history : await getAssistantHistory();
-        if (Array.isArray(serverMsgs) && serverMsgs.length > 0) {
-          setMessages((prev) => {
-            const hasRunningServerTasks = Array.isArray(checkRes.activeTasks) && checkRes.activeTasks.length > 0;
-            const hasPendingPlaceholder = prev.some((m) => (m as any).isPlanning);
-            if (!hasRunningServerTasks && !hasPendingPlaceholder && serverMsgs.length <= prev.length) {
-              return prev;
-            }
-            if (JSON.stringify(prev) !== JSON.stringify(serverMsgs)) {
-              if (typeof window !== "undefined" && window.localStorage) {
-                window.localStorage.setItem("islamic_assistant_chat_history_v3", JSON.stringify(serverMsgs));
-              }
-              return serverMsgs;
-            }
-            return prev;
-          });
-        }
-      } catch {}
+    return () => {
+      active = false;
     };
+  }, []);
 
-    const interval = setInterval(syncFromServer, 3000);
+  useEffect(() => {
+    // Calm safety fallback when SSE is connected (30s); fast fallback only if SSE drops (4s)
+    const pollMs = sseConnected ? 30_000 : 4_000;
+    const interval = setInterval(syncTasksAndHistoryFromServer, pollMs);
     const handleVisibilityResume = () => {
       if (document.visibilityState === "visible") {
-        syncFromServer();
+        syncTasksAndHistoryFromServer();
       }
     };
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", handleVisibilityResume);
     }
     if (typeof window !== "undefined") {
-      window.addEventListener("pageshow", syncFromServer);
+      window.addEventListener("pageshow", syncTasksAndHistoryFromServer);
     }
 
     return () => {
-      active = false;
       clearInterval(interval);
       if (typeof document !== "undefined") {
         document.removeEventListener("visibilitychange", handleVisibilityResume);
       }
       if (typeof window !== "undefined") {
-        window.removeEventListener("pageshow", syncFromServer);
+        window.removeEventListener("pageshow", syncTasksAndHistoryFromServer);
       }
     };
-  }, []);
+  }, [sseConnected, syncTasksAndHistoryFromServer]);
 
   useEffect(() => {
     if (messages !== DEFAULT_MESSAGES && messages.length > 0) {
@@ -515,31 +589,39 @@ function AssistantPage() {
 
   const refreshCooldownSummary = async () => {
     try {
-      const s = await getOneMonthCooldownSummary();
-      setCooldownSummary(s);
+      const res = await refetchCooldownSummary();
+      if (res.data) setCooldownSummary(res.data);
     } catch {}
   };
 
   useEffect(() => {
-    getAiMemory().then((m) => setMemory(m)).catch(() => {});
-    getAutopilotConfig().then((cfg) => setAutopilotConfig(cfg)).catch(() => {});
-    refreshCooldownSummary();
-  }, []);
+    if (queriedAiMemory) {
+      setMemory(queriedAiMemory);
+    }
+  }, [queriedAiMemory]);
 
-  // Poll Autopilot config & automatically download newly completed server videos when browser is open
   useEffect(() => {
-    const checkAutoDownloads = async () => {
+    if (queriedCooldownSummary) {
+      setCooldownSummary(queriedCooldownSummary);
+    }
+  }, [queriedCooldownSummary]);
+
+  useEffect(() => {
+    if (queriedAutopilotCfg) {
+      setAutopilotConfig(queriedAutopilotCfg);
+      setAutopilotRunning(queriedAutopilotCfg.lastRunStatus === "running");
+    }
+  }, [queriedAutopilotCfg]);
+
+  // Reactively auto-download newly completed server videos via shared TanStack Query + SSE cache (no duplicate 6s polling!)
+  useEffect(() => {
+    let cancelled = false;
+    const runReactiveAutoDownloads = async () => {
       try {
-        const [cfg, jobs] = await Promise.all([
-          getAutopilotConfig().catch(() => null),
-          listServerRenderJobs().catch(() => []),
-        ]);
-        if (cfg) {
-          setAutopilotConfig(cfg);
-          setAutopilotRunning(cfg.lastRunStatus === "running");
-        }
+        const cfg = queriedAutopilotCfg ?? autopilotConfig;
+        const jobs = queriedServerJobs ?? [];
         const shouldAutoDownload = cfg ? cfg.autoDownloadOnOpen : true;
-        if (!shouldAutoDownload || typeof window === "undefined") return;
+        if (!shouldAutoDownload || typeof window === "undefined" || jobs.length === 0) return;
 
         const completedJobs = jobs.filter((j) => j.status === "completed");
         if (completedJobs.length === 0) return;
@@ -560,6 +642,7 @@ function AssistantPage() {
         if (pending.length === 0) return;
 
         for (const job of pending) {
+          if (cancelled) break;
           autoDownloadedRef.current.add(job.id);
           downloadedSet.add(job.id);
           try {
@@ -587,10 +670,11 @@ function AssistantPage() {
       } catch {}
     };
 
-    checkAutoDownloads();
-    const timer = setInterval(checkAutoDownloads, 6000);
-    return () => clearInterval(timer);
-  }, []);
+    runReactiveAutoDownloads();
+    return () => {
+      cancelled = true;
+    };
+  }, [queriedServerJobs, queriedAutopilotCfg]);
 
   const handleUpdateAutopilot = async (updates: Partial<AutopilotConfig>) => {
     try {
@@ -2243,24 +2327,51 @@ function AssistantPage() {
       )}
 
       {viewMode === "program" ? (
-        <SalafiProGrowthProgram
-          onStartRender={(proposal) => handleConfirmProposal(proposal)}
-          onLoadPromptToChat={(text) => {
-            setPrompt(text);
-            setViewMode("chat");
-            if (typeof window !== "undefined") {
-              window.history.replaceState(null, "", "?tab=chat");
-            }
-          }}
-        />
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-amber-500/25 bg-card/60 p-10 text-center text-sm text-muted-foreground">
+              <Loader2 className="mx-auto mb-2 size-6 animate-spin text-amber-400" />
+              Зареждане на 7-Дневната Програма...
+            </div>
+          }
+        >
+          <SalafiProGrowthProgram
+            onStartRender={(proposal) => handleConfirmProposal(proposal)}
+            onLoadPromptToChat={(text) => {
+              setPrompt(text);
+              setViewMode("chat");
+              if (typeof window !== "undefined") {
+                window.history.replaceState(null, "", "?tab=chat");
+              }
+            }}
+          />
+        </Suspense>
       ) : viewMode === "office" ? (
-        <VirtualStudioOffice
-          onStartRender={(proposal) => handleConfirmProposal(proposal)}
-        />
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-emerald-500/25 bg-card/60 p-10 text-center text-sm text-muted-foreground">
+              <Loader2 className="mx-auto mb-2 size-6 animate-spin text-emerald-400" />
+              Зареждане на Виртуалния AI Офис...
+            </div>
+          }
+        >
+          <VirtualStudioOffice
+            onStartRender={(proposal) => handleConfirmProposal(proposal)}
+          />
+        </Suspense>
       ) : viewMode === "team" ? (
-        <SalafiWorkersTeam
-          onStartRender={(proposal) => handleConfirmProposal(proposal)}
-        />
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-emerald-500/25 bg-card/60 p-10 text-center text-sm text-muted-foreground">
+              <Loader2 className="mx-auto mb-2 size-6 animate-spin text-emerald-400" />
+              Зареждане на Екипа от Специалисти...
+            </div>
+          }
+        >
+          <SalafiWorkersTeam
+            onStartRender={(proposal) => handleConfirmProposal(proposal)}
+          />
+        </Suspense>
       ) : (
         <>
           {/* Banner Cards Container with responsive spacing */}
@@ -2540,7 +2651,9 @@ function AssistantPage() {
               <span className="text-xs font-semibold text-muted-foreground">Визия:</span>
               <div className="inline-flex rounded-lg border border-amber-500/35 bg-black/40 p-0.5 flex-wrap">
                 {[
-                  { id: "meshy_blender_3d" as const, label: "🎬 3D Cycles + Poly Haven ($0)" },
+                  { id: "kids_cinema" as const, label: "🎨 Детско кино (уникални фонове)" },
+                  { id: "live_tiktok_cinema" as const, label: "✨ Sabr × SafiDeen Кино ($0)" },
+                  { id: "meshy_blender_3d" as const, label: "🎬 3D Cycles ($0)" },
                   { id: "tanzil_vector" as const, label: "🎨 2D Tanzil" },
                   { id: "pexels_broll" as const, label: "📹 Реални Кадри" },
                 ].map((vm) => (

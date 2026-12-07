@@ -108,8 +108,8 @@ PALETTE_3D_PRESETS = {
         "sky_mid": (0.86, 0.79, 0.66),
         "sky_high": (0.72, 0.64, 0.50),
         "world_strength": 1.15,
-        "floor": (0.34, 0.28, 0.20),
-        "floor_rough": 0.26,
+        "floor": (0.048, 0.035, 0.022),
+        "floor_rough": 0.20,
         "stone": (0.62, 0.54, 0.41),
         "peak": (0.32, 0.26, 0.19),
         "sand": (0.66, 0.55, 0.38),
@@ -143,6 +143,33 @@ PALETTE_3D_PRESETS = {
 
 def report_progress(pct, label=""):
     print(f"BLENDER_PROGRESS:{int(pct)}:{label}", flush=True)
+
+
+def _studio_seed_u32(seed_val, salt=0):
+    x = (int(seed_val or 0) ^ ((int(salt) + 1) * 2654435761)) & 0xFFFFFFFF
+    x = ((x ^ (x >> 16)) * 0x45D9F3B) & 0xFFFFFFFF
+    x = ((x ^ (x >> 16)) * 0x45D9F3B) & 0xFFFFFFFF
+    return (x ^ (x >> 16)) & 0xFFFFFFFF
+
+
+def _studio_seed_range(seed_val, salt, lo, hi):
+    u = _studio_seed_u32(seed_val, salt) / 4294967295.0
+    return float(lo) + (float(hi) - float(lo)) * u
+
+
+def _studio_inlay_seg(x0, y0, x1, y1, mat_inlay, width=0.011):
+    dx = float(x1) - float(x0)
+    dy = float(y1) - float(y0)
+    seg_len = math.hypot(dx, dy)
+    if seg_len < 0.02:
+        return
+    cx = (float(x0) + float(x1)) * 0.5
+    cy = (float(y0) + float(y1)) * 0.5
+    ang = math.atan2(dy, dx)
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(cx, cy, 0.002), rotation=(0.0, 0.0, ang))
+    o = bpy.context.active_object
+    o.scale = (seg_len, width, 0.002)
+    o.data.materials.append(mat_inlay)
 
 
 # ---------------------------------------------------------------------------
@@ -857,23 +884,147 @@ def build_peak(scene, loc, r, h, rz, mat_peak, mat_gold):
     w.data.materials.append(mat_gold)
 
 
-def build_marble_floor_grid(scene, mat_floor, mat_gold):
-    bpy.ops.mesh.primitive_plane_add(size=52.0, location=(0.0, 10.0, 0.0))
+def build_marble_floor_grid(scene, mat_floor, mat_gold, live_seed=0):
+    """Smooth continuous honed architectural courtyard stage (y=-22..+42, z=0) with live seed-varied recessed inlays."""
+    bpy.ops.mesh.primitive_plane_add(size=64.0, location=(0.0, 10.0, 0.0))
     bpy.context.active_object.data.materials.append(mat_floor)
-    for x in [-5.0, -2.5, 0.0, 2.5, 5.0]:
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x, 6.0, 0.006))
+    mat_inlay = bpy.data.materials.get("StudioFloorTileInlay")
+    if mat_inlay is None:
+        mat_inlay = make_mat("StudioFloorTileInlay", (0.48, 0.35, 0.12), metallic=0.88, roughness=0.26, coat=0.40)
+
+    if not live_seed:
+        for x in (-3.2, -1.6, 1.6, 3.2):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x, 4.5, 0.002))
+            o = bpy.context.active_object
+            o.scale = (0.012, 24.0, 0.002)
+            o.data.materials.append(mat_inlay)
+        for y in (-2.0, 0.5, 3.0, 5.5, 8.0):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, y, 0.002))
+            o = bpy.context.active_object
+            o.scale = (12.0, 0.012, 0.002)
+            o.data.materials.append(mat_inlay)
+        return
+
+    pat_idx = _studio_seed_u32(live_seed, 10) % 6
+    if pat_idx == 1:
+        # Octagonal star courtyard inlay
+        cy_s = _studio_seed_range(live_seed, 11, 2.8, 3.8)
+        r_s = _studio_seed_range(live_seed, 12, 1.85, 2.35)
+        for rot_deg in (0.0, 45.0):
+            pts = [(r_s * math.cos(math.radians(rot_deg + k * 90.0)), cy_s + r_s * math.sin(math.radians(rot_deg + k * 90.0))) for k in range(4)]
+            for k in range(4):
+                _studio_inlay_seg(pts[k][0], pts[k][1], pts[(k + 1) % 4][0], pts[(k + 1) % 4][1], mat_inlay, width=0.011)
+        for sx in (-3.45, 3.45):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(sx, 4.5, 0.002))
+            o = bpy.context.active_object
+            o.scale = (0.012, 24.0, 0.002)
+            o.data.materials.append(mat_inlay)
+    elif pat_idx == 2:
+        # Concentric sanctuary rings
+        cy_r = _studio_seed_range(live_seed, 13, 3.0, 3.9)
+        r0 = _studio_seed_range(live_seed, 14, 1.05, 1.35)
+        for mult in (1.0, 1.5, 2.05):
+            bpy.ops.mesh.primitive_torus_add(major_segments=56, minor_segments=10, major_radius=r0 * mult, minor_radius=0.011, location=(0.0, cy_r, 0.002))
+            rg = bpy.context.active_object
+            rg.scale = (1.0, 1.0, 0.18)
+            rg.data.materials.append(mat_inlay)
+        _studio_inlay_seg(0.0, -5.0, 0.0, 8.5, mat_inlay, width=0.009)
+    elif pat_idx == 3:
+        # Wide travertine slabs
+        step_y = _studio_seed_range(live_seed, 15, 2.6, 3.3)
+        yv = -3.2
+        r_i = 0
+        while yv <= 8.8:
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, yv, 0.002))
+            o = bpy.context.active_object
+            o.scale = (12.6, 0.011, 0.002)
+            o.data.materials.append(mat_inlay)
+            for jx in ((-3.5, 0.0, 3.5) if r_i % 2 == 0 else (-1.8, 1.8)):
+                _studio_inlay_seg(jx, yv, jx + 0.25, yv + step_y, mat_inlay, width=0.010)
+            yv += step_y
+            r_i += 1
+    elif pat_idx == 4:
+        # Herringbone chevron courtyard
+        bx = _studio_seed_range(live_seed, 16, 3.15, 3.65)
+        for sx in (-bx, 0.0, bx):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(sx, 4.5, 0.002))
+            o = bpy.context.active_object
+            o.scale = (0.011, 24.0, 0.002)
+            o.data.materials.append(mat_inlay)
+        yv = -3.4
+        while yv <= 8.2:
+            _studio_inlay_seg(0.0, yv + 1.25, -bx, yv, mat_inlay, width=0.010)
+            _studio_inlay_seg(0.0, yv + 1.25, bx, yv, mat_inlay, width=0.010)
+            yv += 1.75
+    elif pat_idx == 5:
+        # Minimalist dual mirror seam
+        rx = _studio_seed_range(live_seed, 17, 1.52, 2.02)
+        for sx in (-(rx + 0.10), -rx, rx, rx + 0.10):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(sx, 4.5, 0.002))
+            o = bpy.context.active_object
+            o.scale = (0.009, 24.0, 0.002)
+            o.data.materials.append(mat_inlay)
+        ty = _studio_seed_range(live_seed, 18, 4.8, 6.2)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, ty, 0.002))
         o = bpy.context.active_object
-        o.scale = (0.018, 22.0, 0.008)
-        o.data.materials.append(mat_gold)
-    for y in [-6.0, -3.0, 0.0, 3.0, 6.0, 9.0]:
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, y, 0.006))
-        o = bpy.context.active_object
-        o.scale = (14.0, 0.018, 0.008)
-        o.data.materials.append(mat_gold)
+        o.scale = (11.5, 0.013, 0.002)
+        o.data.materials.append(mat_inlay)
+    else:
+        # Seeded perspective gold grid
+        xi = _studio_seed_range(live_seed, 19, 1.38, 1.92)
+        xo = _studio_seed_range(live_seed, 20, 2.95, 3.65)
+        for x in (-xo, -xi, xi, xo):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x, 4.5, 0.002))
+            o = bpy.context.active_object
+            o.scale = (0.012, 24.0, 0.002)
+            o.data.materials.append(mat_inlay)
+        ys = _studio_seed_range(live_seed, 21, 2.15, 2.80)
+        yv = -2.1 + _studio_seed_range(live_seed, 22, -0.35, 0.35)
+        while yv <= 8.4:
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, yv, 0.002))
+            o = bpy.context.active_object
+            o.scale = (12.0, 0.012, 0.002)
+            o.data.materials.append(mat_inlay)
+            yv += ys
 
 
-def render_3d_world(world_id, palette_id, out_path, res_x=576, res_y=1024, samples=8):
-    pal = PALETTE_3D_PRESETS.get(palette_id, PALETTE_3D_PRESETS["midnight_sapphire"])
+def build_live_studio_skyline(scene, live_seed, mat_peak, mat_stone, mat_gold):
+    """Synthesizes fresh distant silhouetted minarets, domes, or peaks at y=15.5..20.5m per liveSeed."""
+    if not live_seed:
+        return
+    mode = _studio_seed_u32(live_seed, 30) % 3
+    yh = _studio_seed_range(live_seed, 31, 16.0, 19.2)
+    if mode == 0:
+        for m_i in range(2 + (_studio_seed_u32(live_seed, 32) % 2)):
+            mx = (-5.2 if m_i % 2 == 0 else 5.2) + _studio_seed_range(live_seed, 33 + m_i, -1.4, 1.4)
+            mh = _studio_seed_range(live_seed, 37 + m_i, 4.2, 6.5)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.22, depth=mh, location=(mx, yh + m_i * 0.5, mh * 0.5))
+            bpy.context.active_object.data.materials.append(mat_peak)
+            bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=0.25, radius2=0.02, depth=0.95, location=(mx, yh + m_i * 0.5, mh + 0.48))
+            bpy.context.active_object.data.materials.append(mat_gold)
+    elif mode == 1:
+        for d_i in range(2):
+            dx = (-3.6 if d_i == 0 else 3.8) + _studio_seed_range(live_seed, 41 + d_i, -0.8, 0.8)
+            dr = _studio_seed_range(live_seed, 43 + d_i, 1.15, 1.85)
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=dr, location=(dx, yh + 0.6, 0.9))
+            bpy.ops.object.shade_smooth()
+            bpy.context.active_object.data.materials.append(mat_stone)
+    else:
+        for p_i in range(3):
+            px = -6.0 + p_i * 6.0 + _studio_seed_range(live_seed, 46 + p_i, -1.1, 1.1)
+            build_peak(scene, (px, yh + 1.4, 2.8), _studio_seed_range(live_seed, 50 + p_i, 3.2, 4.8), _studio_seed_range(live_seed, 54 + p_i, 4.8, 7.2), _studio_seed_range(live_seed, 58 + p_i, -0.4, 0.4), mat_peak, mat_gold)
+
+
+def render_3d_world(world_id, palette_id, out_path, res_x=576, res_y=1024, samples=8, live_seed=0):
+    base_pal = PALETTE_3D_PRESETS.get(palette_id, PALETTE_3D_PRESETS["midnight_sapphire"])
+    pal = dict(base_pal)
+    if live_seed and not pal["is_light"]:
+        t_r = _studio_seed_range(live_seed, 1, 0.86, 1.16)
+        t_g = _studio_seed_range(live_seed, 2, 0.88, 1.14)
+        t_b = _studio_seed_range(live_seed, 3, 0.86, 1.16)
+        pal["sky_mid"] = (pal["sky_mid"][0] * t_r, pal["sky_mid"][1] * t_g, pal["sky_mid"][2] * t_b)
+        pal["floor"] = tuple(min(0.075, c * _studio_seed_range(live_seed, 4, 0.88, 1.12)) for c in pal["floor"])
+
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     setup_cycles(scene, samples=samples, max_bounces=2, transparent=False, view_transform="AgX")
@@ -897,112 +1048,128 @@ def render_3d_world(world_id, palette_id, out_path, res_x=576, res_y=1024, sampl
         strength=3.2,
     )
 
-    # Carefully framed portrait camera:
-    # Sky cleanly fills top zone (for 3D Title + 3D Headline), architecture occupies center (y=520..1180),
-    # reflective dark/warm foreground courtyard occupies bottom (for 3D Subtitles)!
+    # Carefully framed portrait camera (live dolly/lens variation when live_seed is active!)
     cam_data = bpy.data.cameras.new("WorldCam")
-    cam_data.lens = 30.0
+    cam_data.lens = _studio_seed_range(live_seed, 5, 28.6, 33.8) if live_seed else 30.0
     cam = bpy.data.objects.new("WorldCam", cam_data)
-    cam.location = (0.0, -11.4, 2.55)
-    cam.rotation_euler = (math.radians(87.2), 0.0, 0.0)
+    cam_x = _studio_seed_range(live_seed, 6, -0.38, 0.38) if live_seed else 0.0
+    cam_y = _studio_seed_range(live_seed, 7, -12.0, -10.8) if live_seed else -11.4
+    cam_z = _studio_seed_range(live_seed, 8, 2.40, 2.70) if live_seed else 2.55
+    cam_pitch = _studio_seed_range(live_seed, 9, 86.7, 87.7) if live_seed else 87.2
+    cam_yaw = _studio_seed_range(live_seed, 10, -1.4, 1.4) if live_seed else 0.0
+    cam.location = (cam_x, cam_y, cam_z)
+    cam.rotation_euler = (math.radians(cam_pitch), 0.0, math.radians(cam_yaw))
     scene.collection.objects.link(cam)
     scene.camera = cam
 
+    aw_mod = _studio_seed_range(live_seed, 60, 0.88, 1.14) if live_seed else 1.0
+    ah_mod = _studio_seed_range(live_seed, 61, 0.90, 1.12) if live_seed else 1.0
+    col_dx = _studio_seed_range(live_seed, 62, -0.35, 0.42) if live_seed else 0.0
+    lan_dz = _studio_seed_range(live_seed, 63, -0.25, 0.25) if live_seed else 0.0
+
     if world_id == "mountain_valley_3d":
-        build_marble_floor_grid(scene, mat_floor, mat_gold)
-        build_peak(scene, (-4.4, 9.0, 3.3), 4.4, 6.8, 0.35, mat_peak, mat_gold)
-        build_peak(scene, (4.6, 9.5, 3.7), 4.8, 7.6, -0.28, mat_peak, mat_gold)
-        build_peak(scene, (0.2, 14.5, 4.3), 6.2, 8.8, 0.15, mat_stone, mat_gold)
-        # Ascending 3D illuminated marble steps leading toward dawn archway
+        build_marble_floor_grid(scene, mat_floor, mat_gold, live_seed=live_seed)
+        build_peak(scene, (-4.8 - col_dx, 12.8, 3.3), 4.4, 6.8 * ah_mod, 0.35, mat_peak, mat_gold)
+        build_peak(scene, (5.0 + col_dx, 13.2, 3.7), 4.8, 7.6 * ah_mod, -0.28, mat_peak, mat_gold)
+        build_peak(scene, (0.2, 17.5, 4.3), 6.2, 8.8, 0.15, mat_stone, mat_gold)
+        # Ascending 3D sanctuary steps placed cleanly in the rear background (y >= 7.6m — ZERO mid-calf step seams!)
         for s_idx in range(4):
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 2.8 + s_idx * 1.15, 0.16 + s_idx * 0.28))
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 7.9 + s_idx * 0.95, 0.14 + s_idx * 0.24))
             st = bpy.context.active_object
-            st.scale = (3.4 - s_idx * 0.28, 1.05, 0.28)
+            st.scale = (3.4 - s_idx * 0.26, 0.90, 0.24)
             st.data.materials.append(mat_gold if s_idx == 3 else mat_stone)
-        build_pointed_arch(scene, "SummitArch", (0.0, 7.6, 1.05), mat_stone, mat_gold, mat_sanctuary, width=2.8, height=4.0)
-        build_column(scene, -3.5, 1.8, mat_stone, mat_gold, h=5.8, r=0.32)
-        build_column(scene, 3.5, 1.8, mat_stone, mat_gold, h=5.8, r=0.32)
-        build_hanging_lantern(scene, -2.0, 0.8, 5.1, mat_gold, mat_flame)
-        build_hanging_lantern(scene, 2.0, 0.8, 5.1, mat_gold, mat_flame)
+        build_pointed_arch(scene, "SummitArch", (0.0, 11.4, 0.96), mat_stone, mat_gold, mat_sanctuary, width=2.9 * aw_mod, height=4.1 * ah_mod)
+        build_column(scene, -3.8 - col_dx, 2.6, mat_stone, mat_gold, h=5.8, r=0.32)
+        build_column(scene, 3.8 + col_dx, 2.6, mat_stone, mat_gold, h=5.8, r=0.32)
+        build_hanging_lantern(scene, -2.0, 0.8, 5.1 + lan_dz, mat_gold, mat_flame)
+        build_hanging_lantern(scene, 2.0, 0.8, 5.1 + lan_dz, mat_gold, mat_flame)
 
     elif world_id == "desert_dunes_3d":
-        # Sculpted rolling 3D desert dunes mesh!
-        bpy.ops.mesh.primitive_grid_add(x_subdivisions=36, y_subdivisions=36, size=36.0, location=(0.0, 7.5, -0.05))
+        # Smooth continuous honed architectural courtyard stage across foreground character zone (y=-10..+7.4m, z=0.0)
+        build_marble_floor_grid(scene, mat_floor, mat_gold, live_seed=live_seed)
+        # Sculpted rolling 3D desert dunes rising cleanly in the rear background (y >= 7.6m, strictly below z=0 in foreground!)
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=44, y_subdivisions=44, size=36.0, location=(0.0, 18.0, 0.0))
         dunes = bpy.context.active_object
+        ph_s = _studio_seed_range(live_seed, 64, 0.0, 6.28) if live_seed else 0.0
         for v in dunes.data.vertices:
-            x, y = v.co.x, v.co.y
-            # Smooth oasis valley down center, rolling dunes flanking sides & horizon
-            center_flat = min(1.0, abs(x) / 3.2)
-            ridge = (math.sin(x * 0.36 + y * 0.18) * 0.9 + math.cos(y * 0.28 - x * 0.22) * 0.75) * center_flat
-            horizon_rise = max(0.0, (y - 3.0) * 0.14) * (0.4 + 0.6 * center_flat)
-            v.co.z = max(-0.02, ridge * 0.65 + horizon_rise)
+            wx = v.co.x
+            wy = v.co.y + 18.0
+            if wy < 7.6 or (abs(wx) < 4.5 and wy < 10.6):
+                v.co.z = -0.18
+            else:
+                rear_ramp = max(0.0, min(1.0, (wy - 7.6) / 3.2))
+                flank_ramp = max(0.0, min(1.0, (abs(wx) - 4.5) / 2.4))
+                horizon_ramp = max(0.0, min(1.0, (wy - 10.6) / 3.4))
+                dune_mask = rear_ramp * max(flank_ramp, horizon_ramp)
+                ridge = math.sin(wx * 0.34 + wy * 0.16 + ph_s) * 0.85 + math.cos(wy * 0.24 - wx * 0.18) * 0.65 + 0.90
+                v.co.z = -0.18 * (1.0 - dune_mask) + max(0.06, ridge * 1.10) * dune_mask
         bpy.ops.object.shade_smooth()
         dunes.data.materials.append(mat_sand)
-        # Golden stepping stone pathway down the valley center
-        for st_i in range(6):
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -3.5 + st_i * 1.45, 0.04))
-            st = bpy.context.active_object
-            st.scale = (1.65, 0.62, 0.08)
-            st.data.materials.append(mat_gold if st_i % 2 == 0 else mat_stone)
-        build_pointed_arch(scene, "OasisArch", (0.0, 5.2, 0.0), mat_stone, mat_gold, mat_sanctuary, width=3.2, height=4.5)
-        build_column(scene, -3.4, 3.2, mat_stone, mat_gold, h=5.2, r=0.30)
-        build_column(scene, 3.4, 3.2, mat_stone, mat_gold, h=5.2, r=0.30)
-        build_hanging_lantern(scene, -1.9, 1.0, 5.0, mat_gold, mat_flame)
-        build_hanging_lantern(scene, 1.9, 1.0, 5.0, mat_gold, mat_flame)
+        build_pointed_arch(scene, "OasisArch", (0.0, 8.2, 0.0), mat_stone, mat_gold, mat_sanctuary, width=3.2 * aw_mod, height=4.5 * ah_mod)
+        build_column(scene, -3.8 - col_dx, 5.4, mat_stone, mat_gold, h=5.4, r=0.31)
+        build_column(scene, 3.8 + col_dx, 5.4, mat_stone, mat_gold, h=5.4, r=0.31)
+        build_hanging_lantern(scene, -1.9, 1.0, 5.0 + lan_dz, mat_gold, mat_flame)
+        build_hanging_lantern(scene, 1.9, 1.0, 5.0 + lan_dz, mat_gold, mat_flame)
 
     elif world_id == "olive_archway_3d":
-        build_marble_floor_grid(scene, mat_floor, mat_gold)
-        # Triple Islamic stone arcade
-        build_pointed_arch(scene, "CenterArch", (0.0, 4.8, 0.0), mat_stone, mat_gold, mat_sanctuary, width=3.1, height=4.4)
-        build_pointed_arch(scene, "LeftArch", (-3.9, 5.2, 0.0), mat_stone, mat_gold, mat_sanctuary, width=2.2, height=3.6)
-        build_pointed_arch(scene, "RightArch", (3.9, 5.2, 0.0), mat_stone, mat_gold, mat_sanctuary, width=2.2, height=3.6)
-        # Stylized low-poly 3D olive trees in carved stone planters
-        for tx in (-2.95, 2.95):
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(tx, 1.8, 0.38))
+        build_marble_floor_grid(scene, mat_floor, mat_gold, live_seed=live_seed)
+        # Triple Islamic stone arcade set cleanly behind the character stage (y >= 8.0m)
+        build_pointed_arch(scene, "CenterArch", (0.0, 8.0, 0.0), mat_stone, mat_gold, mat_sanctuary, width=3.1 * aw_mod, height=4.4 * ah_mod)
+        build_pointed_arch(scene, "LeftArch", (-3.9 - col_dx * 0.5, 8.4, 0.0), mat_stone, mat_gold, mat_sanctuary, width=2.2 * aw_mod, height=3.6 * ah_mod)
+        build_pointed_arch(scene, "RightArch", (3.9 + col_dx * 0.5, 8.4, 0.0), mat_stone, mat_gold, mat_sanctuary, width=2.2 * aw_mod, height=3.6 * ah_mod)
+        # Stylized 3D olive trees in carved stone planters flanking the outer courtyard
+        for tx in (-3.65 - col_dx * 0.4, 3.65 + col_dx * 0.4):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(tx, 5.6, 0.38))
             pl = bpy.context.active_object
             pl.scale = (1.1, 1.1, 0.76)
             pl.data.materials.append(mat_stone)
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(tx, 1.8, 0.78))
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(tx, 5.6, 0.78))
             rim = bpy.context.active_object
             rim.scale = (1.18, 1.18, 0.10)
             rim.data.materials.append(mat_gold)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.14, depth=1.9, location=(tx, 1.8, 1.7))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.14, depth=1.9, location=(tx, 5.6, 1.7))
             bpy.context.active_object.data.materials.append(mat_wood)
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.95, location=(tx, 1.8, 3.05))
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.95, location=(tx, 5.6, 3.05))
+            bpy.ops.object.shade_smooth()
             bpy.context.active_object.data.materials.append(mat_foliage)
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.65, location=(tx + (0.45 if tx < 0 else -0.45), 1.7, 2.65))
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.65, location=(tx + (0.45 if tx < 0 else -0.45), 5.5, 2.65))
+            bpy.ops.object.shade_smooth()
             bpy.context.active_object.data.materials.append(mat_foliage)
-        build_hanging_lantern(scene, -1.75, 0.6, 5.05, mat_gold, mat_flame)
-        build_hanging_lantern(scene, 1.75, 0.6, 5.05, mat_gold, mat_flame)
+        build_hanging_lantern(scene, -1.75, 0.6, 5.05 + lan_dz, mat_gold, mat_flame)
+        build_hanging_lantern(scene, 1.75, 0.6, 5.05 + lan_dz, mat_gold, mat_flame)
 
     elif world_id == "starlit_pillars_3d":
-        build_marble_floor_grid(scene, mat_floor, mat_gold)
-        # Grand 6-pillar celestial colonnade
-        for py in (0.8, 4.4, 8.0):
-            build_column(scene, -3.2, py, mat_stone, mat_gold, h=6.2, r=0.33)
-            build_column(scene, 3.2, py, mat_stone, mat_gold, h=6.2, r=0.33)
-        # Towering 3D golden torus portal ring + glowing sanctuary disc
-        bpy.ops.mesh.primitive_torus_add(major_radius=2.15, minor_radius=0.14, location=(0.0, 5.4, 2.55), rotation=(math.radians(90), 0, 0))
+        build_marble_floor_grid(scene, mat_floor, mat_gold, live_seed=live_seed)
+        # Grand 6-pillar celestial colonnade flanking open foreground floor
+        for py in (2.2, 5.6, 9.0):
+            build_column(scene, -3.7 - col_dx, py, mat_stone, mat_gold, h=6.2 * ah_mod, r=0.33)
+            build_column(scene, 3.7 + col_dx, py, mat_stone, mat_gold, h=6.2 * ah_mod, r=0.33)
+        # Towering 3D golden torus portal ring + glowing sanctuary disc in rear courtyard (y >= 8.2m)
+        r_ring = 2.15 * aw_mod
+        bpy.ops.mesh.primitive_torus_add(major_radius=r_ring, minor_radius=0.14, location=(0.0, 8.2, 2.55), rotation=(math.radians(90), 0, 0))
         bpy.context.active_object.data.materials.append(mat_gold)
-        bpy.ops.mesh.primitive_torus_add(major_radius=2.48, minor_radius=0.06, location=(0.0, 5.55, 2.55), rotation=(math.radians(90), 0, 0))
+        bpy.ops.mesh.primitive_torus_add(major_radius=r_ring * 1.15, minor_radius=0.06, location=(0.0, 8.35, 2.55), rotation=(math.radians(90), 0, 0))
         bpy.context.active_object.data.materials.append(mat_stone)
-        bpy.ops.mesh.primitive_circle_add(vertices=36, radius=2.05, fill_type="NGON", location=(0.0, 5.7, 2.55), rotation=(math.radians(90), 0, 0))
+        bpy.ops.mesh.primitive_circle_add(vertices=36, radius=r_ring * 0.95, fill_type="NGON", location=(0.0, 8.5, 2.55), rotation=(math.radians(90), 0, 0))
         bpy.context.active_object.data.materials.append(mat_sanctuary)
-        build_hanging_lantern(scene, -1.85, 0.4, 5.1, mat_gold, mat_flame)
-        build_hanging_lantern(scene, 1.85, 0.4, 5.1, mat_gold, mat_flame)
+        build_hanging_lantern(scene, -1.85, 0.4, 5.1 + lan_dz, mat_gold, mat_flame)
+        build_hanging_lantern(scene, 1.85, 0.4, 5.1 + lan_dz, mat_gold, mat_flame)
 
     else:
         # Default: mosque_courtyard_3d
-        build_marble_floor_grid(scene, mat_floor, mat_gold)
-        build_pointed_arch(scene, "MainArch", (0.45, 4.6, 0.0), mat_stone, mat_gold, mat_sanctuary, width=3.2, height=4.5)
-        build_column(scene, -3.35, 1.6, mat_stone, mat_gold, h=5.8, r=0.33)
-        build_column(scene, 3.35, 1.6, mat_stone, mat_gold, h=5.8, r=0.33)
-        build_column(scene, -3.95, 6.0, mat_stone, mat_gold, h=6.5, r=0.36)
-        build_column(scene, 3.95, 6.0, mat_stone, mat_gold, h=6.5, r=0.36)
-        build_peak(scene, (-4.8, 10.2, 3.4), 4.4, 6.8, 0.38, mat_peak, mat_gold)
-        build_peak(scene, (5.0, 10.8, 3.8), 4.8, 7.5, -0.32, mat_peak, mat_gold)
-        build_hanging_lantern(scene, -1.95, 0.6, 5.05, mat_gold, mat_flame)
-        build_hanging_lantern(scene, 2.05, 0.9, 4.90, mat_gold, mat_flame)
+        build_marble_floor_grid(scene, mat_floor, mat_gold, live_seed=live_seed)
+        build_pointed_arch(scene, "MainArch", (0.0, 8.0, 0.0), mat_stone, mat_gold, mat_sanctuary, width=3.2 * aw_mod, height=4.6 * ah_mod)
+        build_column(scene, -3.8 - col_dx, 2.4, mat_stone, mat_gold, h=5.8, r=0.33)
+        build_column(scene, 3.8 + col_dx, 2.4, mat_stone, mat_gold, h=5.8, r=0.33)
+        build_column(scene, -4.1 - col_dx, 6.2, mat_stone, mat_gold, h=6.5, r=0.36)
+        build_column(scene, 4.1 + col_dx, 6.2, mat_stone, mat_gold, h=6.5, r=0.36)
+        build_peak(scene, (-5.0, 12.2, 3.4), 4.4, 6.8, 0.38, mat_peak, mat_gold)
+        build_peak(scene, (5.2, 12.8, 3.8), 4.8, 7.5, -0.32, mat_peak, mat_gold)
+        build_hanging_lantern(scene, -1.95, 0.6, 5.05 + lan_dz, mat_gold, mat_flame)
+        build_hanging_lantern(scene, 2.05, 0.9, 4.90 + lan_dz, mat_gold, mat_flame)
+
+    if live_seed:
+        build_live_studio_skyline(scene, live_seed, mat_peak, mat_stone, mat_gold)
 
     # Clean, fast 2-light cinema rig (visible_glossy=False on fill point eliminates ugly white floor hotspot disc!)
     add_point_light(scene, "SanctuaryBounce", (0.2, 3.2, 2.2), pal["arch_energy"], radius=1.5, color=pal["glow"], visible_glossy=False)
@@ -1081,7 +1248,9 @@ def main():
     world_res_x = int(manifest.get("worldResX", 576))
     world_res_y = int(manifest.get("worldResY", 1024))
     world_samples = int(manifest.get("worldSamples", 6))
-    world_cache_dir = manifest.get("worldCacheDir") or ""
+    live_seed = int(manifest.get("liveSeed", 0) or 0)
+    disable_world_disk_cache = bool(manifest.get("disableWorldDiskCache", False))
+    world_cache_dir = "" if disable_world_disk_cache else (manifest.get("worldCacheDir") or "")
     if world_cache_dir:
         os.makedirs(world_cache_dir, exist_ok=True)
 
@@ -1089,9 +1258,10 @@ def main():
         ts = time.time()
         w_file = f"world_{w_id}.png"
         w_path = os.path.join(out_dir, w_file)
+        w_live_seed = ((live_seed ^ ((idx + 1) * 2654435761)) & 0xFFFFFFFF) if live_seed else 0
         cache_path = (
-            os.path.join(world_cache_dir, f"{w_id}__{palette_id}_{world_res_x}x{world_res_y}_v1.png")
-            if world_cache_dir
+            os.path.join(world_cache_dir, f"{w_id}__{palette_id}_{world_res_x}x{world_res_y}_v2.png")
+            if (world_cache_dir and not disable_world_disk_cache)
             else ""
         )
         if cache_path and os.path.isfile(cache_path) and os.path.getsize(cache_path) > 10000:
@@ -1100,8 +1270,16 @@ def main():
             result["timingsSec"][f"world_{w_id}"] = elapsed_w
             report_progress(48 + int(48 * (idx + 1) / max(1, len(unique_worlds))), f"Loaded cached 3D World {w_id} ({elapsed_w}s)")
         else:
-            render_3d_world(w_id, palette_id, w_path, res_x=world_res_x, res_y=world_res_y, samples=world_samples)
-            if cache_path and os.path.isfile(w_path) and os.path.getsize(w_path) > 10000:
+            render_3d_world(
+                w_id,
+                palette_id,
+                w_path,
+                res_x=world_res_x,
+                res_y=world_res_y,
+                samples=world_samples,
+                live_seed=w_live_seed,
+            )
+            if cache_path and not disable_world_disk_cache and os.path.isfile(w_path) and os.path.getsize(w_path) > 10000:
                 tmp_cache = cache_path + f".tmp.{os.getpid()}"
                 try:
                     shutil.copyfile(w_path, tmp_cache)

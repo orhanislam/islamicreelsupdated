@@ -1,43 +1,35 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ShieldCheck, HardDrive, Cpu, Sparkles, Loader2, CheckCircle2, Layers, Cookie, Globe } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ShieldCheck, HardDrive, Cpu, Sparkles, Loader2, CheckCircle2, Layers, Cookie, Globe, Radio } from "lucide-react";
+import { runAutoDiskHygiene } from "@/lib/studio-health.functions";
+import { updateAutopilotConfig } from "@/lib/autopilot.functions";
 import {
-  getStudioVpsHealth,
-  runAutoDiskHygiene,
-  type StudioHealthSnapshot,
-} from "@/lib/studio-health.functions";
-import { getAutopilotConfig, updateAutopilotConfig } from "@/lib/autopilot.functions";
+  STUDIO_QUERY_KEYS,
+  useAutopilotConfigQuery,
+  useSseConnectionState,
+  useStudioVpsHealthQuery,
+} from "@/hooks/use-studio-queries";
 
 export function VpsHealthAndApprovalBar() {
-  const [health, setHealth] = useState<StudioHealthSnapshot | null>(null);
-  const [requireApproval, setRequireApproval] = useState<boolean>(false);
+  const queryClient = useQueryClient();
+  const { data: health } = useStudioVpsHealthQuery();
+  const { data: autopilotCfg } = useAutopilotConfigQuery();
+  const sseConnected = useSseConnectionState();
+  const requireApproval = Boolean(autopilotCfg?.requireApprovalBeforeUpload);
+
   const [savingApproval, setSavingApproval] = useState(false);
   const [cleaning, setCleaning] = useState(false);
   const [cleanMsg, setCleanMsg] = useState<string | null>(null);
-
-  const loadAll = async () => {
-    try {
-      const [h, cfg] = await Promise.all([
-        getStudioVpsHealth(),
-        getAutopilotConfig(),
-      ]);
-      setHealth(h);
-      setRequireApproval(Boolean((cfg as any)?.requireApprovalBeforeUpload));
-    } catch {}
-  };
-
-  useEffect(() => {
-    loadAll();
-  }, []);
 
   const handleToggleApproval = async () => {
     setSavingApproval(true);
     try {
       const next = !requireApproval;
-      await updateAutopilotConfig({
-        data: { requireApprovalBeforeUpload: next } as any,
+      const updated = await updateAutopilotConfig({
+        data: { requireApprovalBeforeUpload: next },
       });
-      setRequireApproval(next);
+      queryClient.setQueryData(STUDIO_QUERY_KEYS.autopilotConfig, updated);
     } catch {}
     setSavingApproval(false);
   };
@@ -50,7 +42,8 @@ export function VpsHealthAndApprovalBar() {
       setCleanMsg(
         `Почистени: ${res.removedTempEntries} врем. / ${res.removedOldUploadedVideos} стари (${res.freedMb} MB)`,
       );
-      await loadAll();
+      await queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.vpsHealth });
+      await queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
     } catch {}
     setCleaning(false);
   };
@@ -63,6 +56,18 @@ export function VpsHealthAndApprovalBar() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 font-semibold text-emerald-400">
             <ShieldCheck className="size-3.5" />
             Fortress {health?.fortressGatesActive ?? 7}-Gate QA: Активен
+          </span>
+
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium ${
+              sseConnected
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                : "bg-muted/60 border-border text-muted-foreground"
+            }`}
+            title="Реално-времеви Server-Sent Events поток"
+          >
+            <Radio className={`size-3 ${sseConnected ? "text-emerald-400 animate-pulse" : ""}`} />
+            {sseConnected ? "Live SSE" : "Sync"}
           </span>
 
           {health && typeof health.cached3DWorldsCount === "number" && (

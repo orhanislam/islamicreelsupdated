@@ -10,10 +10,15 @@ import type {
 import {
   compileLiveShotCode,
   drawEmergencyProcedural2DShot,
+  renderProceduralLiveWorldFromDirective,
   verifyCompiledLiveShot,
   type CompiledLiveShotFn,
   type LiveShotRuntimeContext,
 } from "./motion-live-codegen";
+import {
+  synthesizeUniqueLive3DSpecForSentence,
+  type Live3DSceneDirective,
+} from "./live-animation-agents";
 import type { Blender3DStorySceneId } from "./meshy-3d-catalog";
 import type { Structured3DTextTrack, Subtitle3DCue } from "./remotion-edl-director";
 import {
@@ -30,10 +35,10 @@ import {
 } from "./real-action-animator";
 import {
   drawTanzilBold2ColorHeadline,
-  drawTanzilVectorWorld,
   pickTanzilWorldForScene,
   type TanzilWorldId,
 } from "./tanzil-vector-style";
+import { applyCinemaFilmFinish } from "./cinema-film-finish";
 import { buildSeriesBadgeForTitle } from "./viral-strategy";
 import { ensureOpenSourceHalalAtlasLoaded } from "./halal-vector-atlas";
 import {
@@ -59,6 +64,17 @@ import {
   type SceneActingCueSheet,
 } from "./word-acting-director";
 import { evaluateActingCueSheetAt } from "./real-action-animator";
+import {
+  buildTikTokCinemaPlanDeterministic,
+  type TikTokCinemaPlan,
+} from "./tiktok-islamic-cinema-director";
+import { renderTikTok25DCinemaFrame } from "./tiktok-25d-parallax-renderer";
+import {
+  decodeKidsCinemaAssets,
+  renderKidsCinemaFrame,
+  type DecodedKidsCinemaAssets,
+} from "./kids-cinema-renderer";
+import type { KidsCinemaRenderAssets } from "./kids-cinema-types";
 
 const W = 1080;
 const H = 1920;
@@ -74,9 +90,50 @@ const STAGE_CY = 865;
 let fontsRegistered = false;
 let displayFont = '"SalafiDisplay", "DejaVu Sans", sans-serif';
 let bodyFont = '"SalafiBody", "DejaVu Sans", sans-serif';
+let cachedCreateCanvas: ((w: number, h: number) => any) | null = null;
+let sharedStageFeatherCanvas: any = null;
+let sharedActorFallbackCanvas: any = null;
+let sharedLiveWorldXfadeCanvas: any = null;
+
+function getSharedLiveWorldXfadeCanvas(factory?: (w: number, h: number) => any): any | null {
+  if (sharedLiveWorldXfadeCanvas) return sharedLiveWorldXfadeCanvas;
+  const fn = factory || cachedCreateCanvas;
+  if (!fn) return null;
+  try {
+    sharedLiveWorldXfadeCanvas = fn(W, H);
+    return sharedLiveWorldXfadeCanvas;
+  } catch {
+    return null;
+  }
+}
+
+function getSharedStageFeatherCanvas(factory?: (w: number, h: number) => any): any | null {
+  if (sharedStageFeatherCanvas) return sharedStageFeatherCanvas;
+  const fn = factory || cachedCreateCanvas;
+  if (!fn) return null;
+  try {
+    sharedStageFeatherCanvas = fn(W, H);
+    return sharedStageFeatherCanvas;
+  } catch {
+    return null;
+  }
+}
+
+function getSharedActorFallbackCanvas(factory?: (w: number, h: number) => any): any | null {
+  if (sharedActorFallbackCanvas) return sharedActorFallbackCanvas;
+  const fn = factory || cachedCreateCanvas;
+  if (!fn) return null;
+  try {
+    sharedActorFallbackCanvas = fn(W, H);
+    return sharedActorFallbackCanvas;
+  } catch {
+    return null;
+  }
+}
 
 async function loadCanvasModule() {
   const mod = await import("@napi-rs/canvas");
+  cachedCreateCanvas = (w: number, h: number) => mod.createCanvas(w, h);
   if ((mod as any).Path2D) {
     registerServerPath2DConstructor((mod as any).Path2D);
   }
@@ -1899,17 +1956,20 @@ function drawBelieverSujoodPeace(ctx: any, _scene: MotionScenePlan, localT: numb
     ctx.stroke();
   }
 
-  // Glowing prayer mat horizon line
-  ctx.globalAlpha = 0.85 * appear;
-  ctx.strokeStyle = palette.accent;
-  ctx.lineWidth = 3.5;
-  ctx.shadowColor = palette.accentGlow;
-  ctx.shadowBlur = 14;
+  // Soft feathered prayer-spot ground sheen (radial alpha falloff to 0 — no hard ruler line)
+  ctx.save();
+  ctx.translate(cx, floorY);
+  ctx.scale(1, 14 / 215);
+  const matGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, 215);
+  matGlow.addColorStop(0, palette.accent);
+  matGlow.addColorStop(0.55, palette.accentGlow);
+  matGlow.addColorStop(1, "rgba(245, 199, 107, 0)");
+  ctx.globalAlpha = 0.42 * appear;
+  ctx.fillStyle = matGlow;
   ctx.beginPath();
-  ctx.moveTo(cx - 190, floorY);
-  ctx.lineTo(cx + 190, floorY);
-  ctx.stroke();
-  ctx.shadowBlur = 0;
+  ctx.arc(0, 0, 215, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
   // Clean 2D faceless silhouette in peaceful Sujood (side profile, zero facial features)
   const breathe = Math.sin(localT * 2.2) * 3;
@@ -3154,20 +3214,19 @@ function drawComposed25DBlueprint(
   const groundY = STAGE_CY + 175;
   const silColor = palette.isLight ? palette.strokeMain : "#FAF7F0";
 
-  // Sleek 2D illuminated ground stage line across the screen
+  // Soft feathered elliptical ground cushion under the 2D character stage (radial alpha falloff to 0 — zero harsh yellow ruler line)
   ctx.save();
-  ctx.globalAlpha = 0.65 * appear;
-  const groundGrad = ctx.createLinearGradient(120, groundY, W - 120, groundY);
-  groundGrad.addColorStop(0, "rgba(0,0,0,0)");
-  groundGrad.addColorStop(0.2, palette.accent);
-  groundGrad.addColorStop(0.8, palette.accent);
-  groundGrad.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.strokeStyle = groundGrad;
-  ctx.lineWidth = 3;
+  ctx.translate(STAGE_CX, groundY + 3);
+  ctx.scale(1, 18 / 380);
+  const stageFloorCushion = ctx.createRadialGradient(0, 0, 0, 0, 0, 380);
+  stageFloorCushion.addColorStop(0, palette.accentGlow);
+  stageFloorCushion.addColorStop(0.52, palette.isLight ? "rgba(180, 140, 60, 0.16)" : "rgba(245, 199, 107, 0.14)");
+  stageFloorCushion.addColorStop(1, palette.isLight ? "rgba(180, 140, 60, 0)" : "rgba(245, 199, 107, 0)");
+  ctx.globalAlpha = 0.55 * appear;
+  ctx.fillStyle = stageFloorCushion;
   ctx.beginPath();
-  ctx.moveTo(120, groundY);
-  ctx.lineTo(W - 120, groundY);
-  ctx.stroke();
+  ctx.arc(0, 0, 380, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
   const actor = bp.actor;
@@ -3190,9 +3249,11 @@ function drawComposed25DBlueprint(
     ctx.stroke();
     const archGlow = ctx.createRadialGradient(835, groundY - 105, 10, 835, groundY - 105, 120);
     archGlow.addColorStop(0, palette.accentGlow);
-    archGlow.addColorStop(1, "rgba(0,0,0,0)");
+    archGlow.addColorStop(1, "rgba(245, 199, 107, 0)");
     ctx.fillStyle = archGlow;
-    ctx.fillRect(720, groundY - 235, 230, 235);
+    ctx.beginPath();
+    ctx.arc(835, groundY - 105, 120, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
     // Glowing footsteps left behind as character walks
@@ -4065,9 +4126,11 @@ function drawAnimatedBlender3DStoryLayer(
     const flareG = ctx.createRadialGradient(sweepX, STAGE_CY, 12, sweepX, STAGE_CY, 440);
     flareG.addColorStop(0, palette.accent);
     flareG.addColorStop(0.45, palette.accentGlow);
-    flareG.addColorStop(1, "rgba(0,0,0,0)");
+    flareG.addColorStop(1, "rgba(245, 199, 107, 0)");
     ctx.fillStyle = flareG;
-    ctx.fillRect(0, 420, W, 860);
+    ctx.beginPath();
+    ctx.arc(sweepX, STAGE_CY, 440, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   } else if (tSec < 1.5) {
     const hookBloom = (1 - clamp01(tSec / 1.5)) * 0.18;
@@ -4076,9 +4139,11 @@ function drawAnimatedBlender3DStoryLayer(
     const hookG = ctx.createRadialGradient(STAGE_CX, STAGE_CY, 20, STAGE_CX, STAGE_CY, 480);
     hookG.addColorStop(0, palette.accent);
     hookG.addColorStop(0.5, palette.accentGlow);
-    hookG.addColorStop(1, "rgba(0,0,0,0)");
+    hookG.addColorStop(1, "rgba(245, 199, 107, 0)");
     ctx.fillStyle = hookG;
-    ctx.fillRect(0, 400, W, 900);
+    ctx.beginPath();
+    ctx.arc(STAGE_CX, STAGE_CY, 480, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -4191,10 +4256,12 @@ function drawBlender3DWorldLayer(
   const glowR = 340 + voiceEnergy * 75;
   const sg = ctx.createRadialGradient(STAGE_CX, STAGE_CY + 10, 20, STAGE_CX, STAGE_CY + 10, glowR);
   sg.addColorStop(0, palette.accentGlow);
-  sg.addColorStop(1, "rgba(0,0,0,0)");
+  sg.addColorStop(1, "rgba(245, 199, 107, 0)");
   ctx.globalAlpha = palette.isLight ? 0.14 + voiceEnergy * 0.08 : 0.18 + voiceEnergy * 0.12;
   ctx.fillStyle = sg;
-  ctx.fillRect(0, 380, W, 940);
+  ctx.beginPath();
+  ctx.arc(STAGE_CX, STAGE_CY + 10, glowR, 0, Math.PI * 2);
+  ctx.fill();
 
   // Floating 3D-lit golden bokeh dust particles rising organically
   ctx.fillStyle = palette.particleRgba;
@@ -4552,6 +4619,277 @@ function interpolateActorScreenRect(
   };
 }
 
+/**
+ * Softly feathers the outer margins of the 1080x1920 offscreen actor stage to alpha=0
+ * so glows, volumetric rays, floor ripples, or mist veils NEVER produce rectangular box edges
+ * when composited onto a Blender 3D Cycles world, while keeping shoes at `groundBaselineY` 100% razor-sharp!
+ */
+function featherOffscreenActorStageEdges(offCtx: any, groundBaselineY = 1136): void {
+  offCtx.save();
+  offCtx.globalCompositeOperation = "destination-out";
+
+  // Top margin fade (0..420 cleared, 420..555 smooth fade to untouched)
+  offCtx.fillStyle = "rgba(0, 0, 0, 1)";
+  offCtx.fillRect(0, 0, W, 420);
+  const topFade = offCtx.createLinearGradient(0, 420, 0, 555);
+  topFade.addColorStop(0, "rgba(0, 0, 0, 1)");
+  topFade.addColorStop(1, "rgba(0, 0, 0, 0)");
+  offCtx.fillStyle = topFade;
+  offCtx.fillRect(0, 420, W, 135);
+
+  // Bottom margin fade: shoes at <= groundBaselineY + 6 stay 100% sharp; below-shoe glows taper smoothly to 0
+  const shoeSafeY = Math.min(H - 60, Math.max(980, Math.round(groundBaselineY + 6)));
+  const fadeEndY = Math.min(H, shoeSafeY + 116);
+  const botFade = offCtx.createLinearGradient(0, shoeSafeY, 0, fadeEndY);
+  botFade.addColorStop(0, "rgba(0, 0, 0, 0)");
+  botFade.addColorStop(0.55, "rgba(0, 0, 0, 0.65)");
+  botFade.addColorStop(1, "rgba(0, 0, 0, 1)");
+  offCtx.fillStyle = botFade;
+  offCtx.fillRect(0, shoeSafeY, W, fadeEndY - shoeSafeY);
+  if (fadeEndY < H) {
+    offCtx.fillStyle = "rgba(0, 0, 0, 1)";
+    offCtx.fillRect(0, fadeEndY, W, H - fadeEndY);
+  }
+
+  // Left margin fade (0..42 cleared, 42..166 smooth fade)
+  offCtx.fillStyle = "rgba(0, 0, 0, 1)";
+  offCtx.fillRect(0, 0, 42, H);
+  const leftFade = offCtx.createLinearGradient(42, 0, 166, 0);
+  leftFade.addColorStop(0, "rgba(0, 0, 0, 1)");
+  leftFade.addColorStop(1, "rgba(0, 0, 0, 0)");
+  offCtx.fillStyle = leftFade;
+  offCtx.fillRect(42, 0, 124, H);
+
+  // Right margin fade (914..1038 smooth fade, 1038..1080 cleared)
+  const rightFade = offCtx.createLinearGradient(914, 0, 1038, 0);
+  rightFade.addColorStop(0, "rgba(0, 0, 0, 0)");
+  rightFade.addColorStop(1, "rgba(0, 0, 0, 1)");
+  offCtx.fillStyle = rightFade;
+  offCtx.fillRect(914, 0, 124, H);
+  offCtx.fillStyle = "rgba(0, 0, 0, 1)";
+  offCtx.fillRect(1038, 0, W - 1038, H);
+
+  offCtx.restore();
+}
+
+/**
+ * Draws a soft, elliptical, radially feathered shoe-to-floor grounding shadow & subtle warm bounce
+ * (true 360-degree radial alpha falloff to 0 — ZERO harsh yellow horizontal ruler lines & ZERO rectangular edges!)
+ * so 2D characters lock naturally onto smooth Blender 3D courtyard floors.
+ */
+function drawFeathered3DFootGrounding(
+  ctx: any,
+  opts: {
+    cx: number;
+    footY: number;
+    spanHalfW?: number;
+    palette: MotionPaletteSpec;
+    alpha: number;
+    /** True when Blender Cycles already rendered `ActorContactAO` & glossy reflections in the 3D frame */
+    hasCyclesContactAO?: boolean;
+  },
+): void {
+  const effAlpha = clamp01(opts.alpha);
+  if (effAlpha <= 0.01) return;
+  const rx = Math.max(58, opts.spanHalfW ?? (opts.hasCyclesContactAO ? 92 : 148));
+  const ry = Math.max(8, Math.round(rx * 0.115));
+
+  // 1. Soft dark-luxury ambient contact shadow right beneath the character's shoes (radial alpha -> 0)
+  ctx.save();
+  ctx.translate(opts.cx, opts.footY + 2);
+  ctx.scale(1, ry / rx);
+  const aoPeak = opts.hasCyclesContactAO ? 0.18 : 0.34;
+  const aoGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+  aoGrad.addColorStop(0, `rgba(2, 5, 12, ${(aoPeak * effAlpha).toFixed(3)})`);
+  aoGrad.addColorStop(0.52, `rgba(2, 5, 12, ${(aoPeak * 0.42 * effAlpha).toFixed(3)})`);
+  aoGrad.addColorStop(1, "rgba(2, 5, 12, 0)");
+  ctx.fillStyle = aoGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Whisper-soft feathered floor bounce sheen when compositing over non-embedded 3D worlds
+  if (!opts.hasCyclesContactAO) {
+    const bounceRx = rx * 0.82;
+    const bounceRy = Math.max(6, Math.round(bounceRx * 0.10));
+    ctx.save();
+    ctx.translate(opts.cx, opts.footY + 3);
+    ctx.scale(1, bounceRy / bounceRx);
+    const bounceGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, bounceRx);
+    bounceGrad.addColorStop(0, opts.palette.accentGlow);
+    bounceGrad.addColorStop(1, "rgba(245, 199, 107, 0)");
+    ctx.globalAlpha = 0.11 * effAlpha;
+    ctx.fillStyle = bounceGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, bounceRx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+/**
+ * Wraps `renderLivingStageEnvironment` so prosody sanctuary bloom and stage-event light pools
+ * always feather smoothly to alpha=0 (eliminating the hard [128..912, 282..1192] rectangular spotlight box!).
+ */
+function renderFeatheredLivingStageLayer(
+  params: Parameters<typeof renderLivingStageEnvironment>[0],
+  createOffscreenCanvas?: (w: number, h: number) => any,
+): void {
+  const { ctx, layer, palette, floorY, prosody, cueSheet } = params;
+  const alpha = clamp01(params.sceneAlpha ?? 1);
+  if (alpha <= 0.01) return;
+
+  const focus = params.actorFocusPoint || {
+    x: cueSheet ? (cueSheet.symbolicOnly ? STAGE_CX : cueSheet.exitX) : STAGE_CX,
+    y: floorY - 135,
+  };
+
+  // Replace the clipped r=420 rectangular box spotlight in `living-stage-actor.ts` with a 100% unclipped,
+  // radially feathered sanctuary glow whose alpha reaches exact 0.0 at its perimeter!
+  if (layer === "bg" && (prosody?.lightBloom01 ?? 0) > 0.45) {
+    const bloomStrength = Math.min(0.14, ((prosody?.lightBloom01 ?? 0.45) - 0.45) * 0.26) * alpha;
+    const glowR = 265;
+    ctx.save();
+    const g = ctx.createRadialGradient(focus.x, floorY - 145, 12, focus.x, floorY - 130, glowR);
+    g.addColorStop(0, `rgba(255, 246, 214, ${bloomStrength.toFixed(3)})`);
+    g.addColorStop(0.52, palette.accentGlow);
+    g.addColorStop(1, "rgba(245, 199, 107, 0)");
+    ctx.globalAlpha = clamp01(bloomStrength * 3.2);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(focus.x, floorY - 130, glowR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const clampedProsody = prosody
+    ? { ...prosody, lightBloom01: Math.min(0.42, prosody.lightBloom01) }
+    : undefined;
+
+  if (!cueSheet?.stageEvents || cueSheet.stageEvents.length === 0) {
+    return;
+  }
+
+  const featherCanvas = getSharedStageFeatherCanvas(createOffscreenCanvas);
+  if (!featherCanvas) {
+    renderLivingStageEnvironment({ ...params, prosody: clampedProsody });
+    return;
+  }
+
+  const fCtx = featherCanvas.getContext("2d");
+  fCtx.clearRect(0, 0, W, H);
+  renderLivingStageEnvironment({
+    ...params,
+    ctx: fCtx,
+    prosody: clampedProsody,
+  });
+
+  // Feather the internal [128..912, 282..1192] safe-corridor clip edges so stage events never leave box seams
+  fCtx.save();
+  fCtx.globalCompositeOperation = "destination-out";
+
+  const leftG = fCtx.createLinearGradient(126, 0, 212, 0);
+  leftG.addColorStop(0, "rgba(0, 0, 0, 1)");
+  leftG.addColorStop(1, "rgba(0, 0, 0, 0)");
+  fCtx.fillStyle = leftG;
+  fCtx.fillRect(124, 278, 88, 920);
+
+  const rightG = fCtx.createLinearGradient(826, 0, 914, 0);
+  rightG.addColorStop(0, "rgba(0, 0, 0, 0)");
+  rightG.addColorStop(1, "rgba(0, 0, 0, 1)");
+  fCtx.fillStyle = rightG;
+  fCtx.fillRect(826, 278, 92, 920);
+
+  const topG = fCtx.createLinearGradient(0, 280, 0, 368);
+  topG.addColorStop(0, "rgba(0, 0, 0, 1)");
+  topG.addColorStop(1, "rgba(0, 0, 0, 0)");
+  fCtx.fillStyle = topG;
+  fCtx.fillRect(124, 278, 794, 90);
+
+  const botG = fCtx.createLinearGradient(0, 1094, 0, 1194);
+  botG.addColorStop(0, "rgba(0, 0, 0, 0)");
+  botG.addColorStop(1, "rgba(0, 0, 0, 1)");
+  fCtx.fillStyle = botG;
+  fCtx.fillRect(124, 1094, 794, 104);
+
+  fCtx.restore();
+  ctx.drawImage(featherCanvas, 0, 0);
+}
+
+const planLiveSpecCache = new WeakMap<
+  MotionStoryboardPlan,
+  Map<number, Map<number, Live3DSceneDirective>>
+>();
+
+function hashPlanDeterministicSeed(plan: MotionStoryboardPlan): number {
+  const sig =
+    `${plan.paletteId || "midnight_sapphire"}|${plan.totalDurationSec || 0}|` +
+    plan.scenes
+      .map(
+        (s) =>
+          `${s.index}:${s.spokenText || ""}:${s.headlineTop || ""}:${s.headlineAccent || ""}:${s.template || ""}`,
+      )
+      .join("|");
+  let h = 0x811c9dc5;
+  for (let i = 0; i < sig.length; i++) {
+    h ^= sig.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  const positive = (h >>> 0) & 0x7fffffff;
+  return positive > 0 ? positive : 0x13579bdf;
+}
+
+function getOrResolvePlanLiveSpecs(
+  plan: MotionStoryboardPlan,
+  liveRenderSeed?: number,
+): Map<number, Live3DSceneDirective> {
+  const explicitSeed =
+    typeof liveRenderSeed === "number" && Number.isFinite(liveRenderSeed) && liveRenderSeed > 0
+      ? Math.floor(liveRenderSeed) & 0x7fffffff
+      : undefined;
+  const planEmbeddedSeed =
+    typeof (plan as any).liveSeed === "number" &&
+    Number.isFinite((plan as any).liveSeed) &&
+    (plan as any).liveSeed > 0
+      ? Math.floor((plan as any).liveSeed) & 0x7fffffff
+      : undefined;
+  const effectiveSeed = explicitSeed ?? planEmbeddedSeed ?? hashPlanDeterministicSeed(plan);
+
+  let bySeed = planLiveSpecCache.get(plan);
+  if (!bySeed) {
+    bySeed = new Map();
+    planLiveSpecCache.set(plan, bySeed);
+  }
+  const existing = bySeed.get(effectiveSeed);
+  if (existing) return existing;
+
+  const resolved = new Map<number, Live3DSceneDirective>();
+  const usedSignatures = new Set<string>();
+  const keepEmbeddedAiSpec = explicitSeed === undefined || explicitSeed === planEmbeddedSeed;
+
+  for (const sc of plan.scenes) {
+    const preSpec = sc.liveFramePrompt?.live3DSpec;
+    const spec = synthesizeUniqueLive3DSpecForSentence({
+      spokenText:
+        sc.spokenText ||
+        `${sc.headlineTop || ""} ${sc.headlineAccent || ""} ${sc.subLabel || ""}`.trim(),
+      sceneIndex: sc.index,
+      totalScenes: Math.max(1, plan.scenes.length),
+      paletteId: plan.paletteId,
+      videoLiveNonce: effectiveSeed,
+      usedSignatures,
+      aiOverrides: keepEmbeddedAiSpec ? preSpec : undefined,
+      storyScene: sc.blenderStoryScene,
+      useCharacter: sc.liveFramePrompt?.useCharacter,
+    });
+    resolved.set(sc.index, spec);
+  }
+
+  bySeed.set(effectiveSeed, resolved);
+  return resolved;
+}
+
 const autoPlanStageCache = new WeakMap<
   MotionStoryboardPlan,
   {
@@ -4614,15 +4952,22 @@ export function renderMotionFrame(
     prosodyTimeline?: TtsProsodyTimeline;
     sceneActingCueSheets?: Map<number, SceneActingCueSheet>;
     liveAccentStyle?: LiveVisualAccentStyle;
+    /** Cryptographic per-video live seed ensuring 100% unique worlds across videos & deterministic 60fps stability within a video */
+    liveRenderSeed?: number;
     brandHandle?: string;
     citationLabel?: string;
     sceneImages?: Map<number, any>;
+    /** Decoded Kids-Cinema plates: when present, replaces the fixed 42-world parallax backgrounds. */
+    kidsCinema?: DecodedKidsCinemaAssets | null;
     compiledLiveShots?: Map<number, CompiledLiveShotFn>;
     text3d?: Structured3DTextTrack;
     blenderAssets?: LoadedBlender3DAssets;
     titleText?: string;
     /** Reused 1080x1920 offscreen canvas for zero-allocation Hybrid Crisp 1080p60 VFX actor compositing */
     actorOffscreenCanvas?: any;
+    /** Target main frame canvas for downscaled Cinema Film Finish bloom */
+    frameCanvas?: any;
+    createOffscreenCanvas?: (w: number, h: number) => any;
   },
 ) {
   const palette = plan.palette;
@@ -4717,6 +5062,98 @@ export function renderMotionFrame(
   };
 
   // =========================================================================
+  // LIVE TIKTOK ISLAMIC ANIMATION 7.0 — COHESIVE 6-LAYER 2.5D PARALLAX ENGINE
+  // Native 1080x1920 @ 60fps ($0 video cost), 1:1 matched to spoken words, ZERO UI box clutter!
+  // =========================================================================
+  if (plan.artEngine === "live_tiktok_cinema") {
+    const effectiveTitle = options?.titleText || options?.text3d?.titleLines?.join(" ");
+
+    // KIDS-CINEMA: unique per-video AI/procedural painted plates animated live with prosody voice reactivity.
+    if (options?.kidsCinema && options.kidsCinema.shots.length > 0) {
+      const kcVoiceEnergy = prosodyFrame
+        ? clamp01(prosodyFrame.rmsEnergy01)
+        : options?.wordTimings?.length
+          ? clamp01(voiceEnergy)
+          : 0;
+      const kcFrameParams = {
+        ctx,
+        decoded: options.kidsCinema,
+        tSec,
+        voiceEnergy: kcVoiceEnergy,
+      };
+      const kc = renderKidsCinemaFrame(kcFrameParams);
+      if (options?.frameCanvas && options?.createOffscreenCanvas) {
+        applyCinemaFilmFinish(ctx, {
+          frameCanvas: options.frameCanvas,
+          tSec,
+          shotKey: `kc_${kc.shotIndex}`,
+          createOffscreenCanvas: options.createOffscreenCanvas,
+          palette: kc.palette,
+        });
+      }
+      drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
+        ...options,
+        citationLabel: undefined,
+      });
+      drawViralSeriesAndFollowOverlays(
+        ctx,
+        [effectiveTitle, options?.text3d?.citationBadge, options?.text3d?.titleLines?.join(" ")].filter(Boolean).join(" • "),
+        tSec,
+        plan.totalDurationSec,
+        palette,
+      );
+      if (options?.text3d) {
+        drawBlender3DTitleAndSubtitles(ctx, options.text3d, tSec, palette);
+      }
+      return;
+    }
+
+    const cinemaPlan: TikTokCinemaPlan =
+      plan.tiktokCinemaPlan ||
+      buildTikTokCinemaPlanDeterministic({
+        scenes: plan.scenes,
+        totalDurationSec: plan.totalDurationSec,
+        titleText: effectiveTitle,
+        masterPaletteId: plan.paletteId,
+        wordTimings: options?.wordTimings,
+      });
+
+    const activeBeat = renderTikTok25DCinemaFrame({
+      ctx,
+      cinemaPlan,
+      tSec,
+      voiceEnergy,
+      createOffscreenCanvas: options?.createOffscreenCanvas,
+    });
+
+    if (options?.frameCanvas && options?.createOffscreenCanvas) {
+      applyCinemaFilmFinish(ctx, {
+        frameCanvas: options.frameCanvas,
+        tSec,
+        shotKey: activeBeat.shotIndex ?? activeBeat.beatIndex,
+        createOffscreenCanvas: options.createOffscreenCanvas,
+        palette: activeBeat.palette,
+      });
+    }
+
+    drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
+      ...options,
+      citationLabel: undefined,
+    });
+    drawViralSeriesAndFollowOverlays(
+      ctx,
+      [effectiveTitle, options?.text3d?.citationBadge, options?.text3d?.titleLines?.join(" ")].filter(Boolean).join(" • "),
+      tSec,
+      plan.totalDurationSec,
+      palette,
+    );
+    if (options?.text3d) {
+      drawBlender3DTitleAndSubtitles(ctx, options.text3d, tSec, palette);
+    }
+    return;
+  }
+
+  // =========================================================================
   // TRUE ANIMATED POLY HAVEN + BLENDER 4.2 CYCLES 3D STORY PATH (540x960 -> 1080p60!)
   // Hybrid VFX mode: Blender 4.2 Cycles renders the crisp 540x960 3D architecture + REAL raytraced
   // shadows/marble reflections (`visible_camera=False`), then native 1080x1920 @ 60fps Canvas composites
@@ -4762,18 +5199,21 @@ export function renderMotionFrame(
         const effFloorY = projectedFloorOverride?.midY ?? 1136;
         if (isHybridCrispVfx) {
           if (hasSpokenWordTokens) {
-            renderLivingStageEnvironment({
-              ctx,
-              layer: "bg",
-              tSecGlobal: tSec,
-              localT,
-              palette,
-              floorY: effFloorY,
-              actorFocusPoint: activeActorFocus,
-              prosody: prosodyFrame,
-              cueSheet: activeCueSheet,
-              sceneAlpha,
-            });
+            renderFeatheredLivingStageLayer(
+              {
+                ctx,
+                layer: "bg",
+                tSecGlobal: tSec,
+                localT,
+                palette,
+                floorY: effFloorY,
+                actorFocusPoint: activeActorFocus,
+                prosody: prosodyFrame,
+                cueSheet: activeCueSheet,
+                sceneAlpha,
+              },
+              options.createOffscreenCanvas,
+            );
           }
           // PASS 1 (UNCLIPPED 1080p60 BACKGROUND ATMOSPHERE):
           // Render sky clouds, crescent dawn, rain/mist & translucent earth horizon aurora FULL-BLEED (1080x1920)
@@ -4803,9 +5243,10 @@ export function renderMotionFrame(
         // PASS 2 (HYBRID CRISP 1080p @ 60FPS FOREGROUND ACTOR & SOLID PROPS):
         // Blender Cycles ALREADY raytraced the real 3D shadow, glossy marble reflection, contact AO &
         // golden bounce light (`visible_camera=False`). Now blit the razor-sharp 1080p60 physical actor
-        // directly into Blender's exact `world_to_camera_view` screen rect so shoe soles lock to Z=0.000m!
-        if (isHybridCrispVfx && actorRectSync && options.actorOffscreenCanvas) {
-          const offCanvas = options.actorOffscreenCanvas;
+        // via full-canvas feathered affine projection so shoe soles lock to Z=0.000m with ZERO rectangular glow crop!
+        const offCanvas =
+          options.actorOffscreenCanvas || getSharedActorFallbackCanvas(options.createOffscreenCanvas);
+        if (isHybridCrispVfx && actorRectSync && offCanvas) {
           const offCtx = offCanvas.getContext("2d");
           offCtx.clearRect(0, 0, W, H);
           const drewActorLive = tryDrawLiveCoded3DOverlay(
@@ -4841,6 +5282,8 @@ export function renderMotionFrame(
               titleText: effectiveTitle,
               sceneIndex: active.index,
             });
+            // Pass `overlayMode: "tanzil_vector"` alongside `forBlender3DCard: true` so `renderRealActionScene`
+            // keeps 3D-graded thobes (`isTanzil=false`) while suppressing the legacy 2.5D yellow horizontal floor ruler line!
             renderRealActionScene(offCtx, {
               action: fallbackAct,
               p: sceneProg,
@@ -4850,7 +5293,7 @@ export function renderMotionFrame(
               sceneAlpha: 1,
               groundY: 1136,
               stageCx: STAGE_CX,
-              overlayMode: "blender_grounded",
+              overlayMode: "tanzil_vector",
               characterStyle: "tanzil_vector",
               tanzilWorld: active.tanzilWorld,
               blenderStoryScene: activeStoryScene,
@@ -4859,41 +5302,60 @@ export function renderMotionFrame(
               rightLabel: active.rightLabel,
             });
           }
+
+          const calibratedGroundY = actorCropRect.y + actorCropRect.h;
+          featherOffscreenActorStageEdges(offCtx, calibratedGroundY);
+
           const projRect = interpolateActorScreenRect(actorRectSync, sceneProg);
           const destW = Math.max(20, projRect.right - projRect.left);
           const destH = Math.max(20, projRect.bottom - projRect.top);
+          const scaleX = destW / Math.max(1, actorCropRect.w);
+          const scaleY = destH / Math.max(1, actorCropRect.h);
+          const fullDestLeft = projRect.left - actorCropRect.x * scaleX;
+          const fullDestTop = projRect.top - actorCropRect.y * scaleY;
+
+          const sceneUsesHumanActor =
+            !requiresSymbolicOnlyAction(
+              active.spokenText || "",
+              effectiveTitle,
+              `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
+            ) && active.liveFramePrompt?.useCharacter !== false;
+          if (sceneUsesHumanActor) {
+            drawFeathered3DFootGrounding(ctx, {
+              cx: activeActorFocus?.x ?? (projRect.left + projRect.right) * 0.5,
+              footY: projRect.bottom,
+              spanHalfW: Math.min(210, destW * 0.32),
+              palette,
+              alpha: sceneAlpha,
+              hasCyclesContactAO: true,
+            });
+          }
+
           ctx.save();
           ctx.globalAlpha = clamp01(sceneAlpha);
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = "high";
-          ctx.drawImage(
-            offCanvas,
-            actorCropRect.x,
-            actorCropRect.y,
-            actorCropRect.w,
-            actorCropRect.h,
-            projRect.left,
-            projRect.top,
-            destW,
-            destH,
-          );
+          ctx.drawImage(offCanvas, 0, 0, W, H, fullDestLeft, fullDestTop, W * scaleX, H * scaleY);
           ctx.restore();
         }
 
         if (isHybridCrispVfx) {
           if (hasSpokenWordTokens) {
-            renderLivingStageEnvironment({
-              ctx,
-              layer: "fg",
-              tSecGlobal: tSec,
-              localT,
-              palette,
-              floorY: effFloorY,
-              actorFocusPoint: activeActorFocus,
-              prosody: prosodyFrame,
-              cueSheet: activeCueSheet,
-              sceneAlpha,
-            });
+            renderFeatheredLivingStageLayer(
+              {
+                ctx,
+                layer: "fg",
+                tSecGlobal: tSec,
+                localT,
+                palette,
+                floorY: effFloorY,
+                actorFocusPoint: activeActorFocus,
+                prosody: prosodyFrame,
+                cueSheet: activeCueSheet,
+                sceneAlpha,
+              },
+              options.createOffscreenCanvas,
+            );
           }
           // PASS 3 (UNCLIPPED 1080p60 FOREGROUND VOLUMETRIC LIGHT & PARTICLES):
           // Render dua rays, god-rays, spark trails, ground ripples & particles across the full 1080x1920 frame!
@@ -4945,17 +5407,35 @@ export function renderMotionFrame(
       } else {
         const effFloorY = projectedFloorOverride?.midY ?? 1136;
         if (hasSpokenWordTokens) {
-          renderLivingStageEnvironment({
-            ctx,
-            layer: "bg",
-            tSecGlobal: tSec,
-            localT,
+          renderFeatheredLivingStageLayer(
+            {
+              ctx,
+              layer: "bg",
+              tSecGlobal: tSec,
+              localT,
+              palette,
+              floorY: effFloorY,
+              actorFocusPoint: activeActorFocus,
+              prosody: prosodyFrame,
+              cueSheet: activeCueSheet,
+              sceneAlpha,
+            },
+            options.createOffscreenCanvas,
+          );
+        }
+        const nonEmbeddedUsesHuman =
+          !requiresSymbolicOnlyAction(
+            active.spokenText || "",
+            effectiveTitle,
+            `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
+          ) && active.liveFramePrompt?.useCharacter !== false;
+        if (nonEmbeddedUsesHuman) {
+          drawFeathered3DFootGrounding(ctx, {
+            cx: activeActorFocus?.x ?? STAGE_CX,
+            footY: effFloorY,
             palette,
-            floorY: effFloorY,
-            actorFocusPoint: activeActorFocus,
-            prosody: prosodyFrame,
-            cueSheet: activeCueSheet,
-            sceneAlpha,
+            alpha: sceneAlpha,
+            hasCyclesContactAO: false,
           });
         }
         const drewLive = tryDrawLiveCoded3DOverlay(
@@ -4994,18 +5474,21 @@ export function renderMotionFrame(
           drawFallbackWordSync();
         }
         if (hasSpokenWordTokens) {
-          renderLivingStageEnvironment({
-            ctx,
-            layer: "fg",
-            tSecGlobal: tSec,
-            localT,
-            palette,
-            floorY: effFloorY,
-            actorFocusPoint: activeActorFocus,
-            prosody: prosodyFrame,
-            cueSheet: activeCueSheet,
-            sceneAlpha,
-          });
+          renderFeatheredLivingStageLayer(
+            {
+              ctx,
+              layer: "fg",
+              tSecGlobal: tSec,
+              localT,
+              palette,
+              floorY: effFloorY,
+              actorFocusPoint: activeActorFocus,
+              prosody: prosodyFrame,
+              cueSheet: activeCueSheet,
+              sceneAlpha,
+            },
+            options.createOffscreenCanvas,
+          );
         }
       }
       drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha, tSec);
@@ -5045,6 +5528,21 @@ export function renderMotionFrame(
 
     const effectiveTitle = options.titleText || options.text3d?.titleLines?.join(" ");
     const charStyle = plan.artEngine === "cinema_3d" ? "cinema_silhouette" : "tanzil_vector";
+    const worldUsesHuman =
+      !requiresSymbolicOnlyAction(
+        active.spokenText || "",
+        effectiveTitle,
+        `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
+      ) && active.liveFramePrompt?.useCharacter !== false;
+    if (worldUsesHuman) {
+      drawFeathered3DFootGrounding(ctx, {
+        cx: activeActorFocus?.x ?? STAGE_CX,
+        footY: 1136,
+        palette,
+        alpha: sceneAlpha,
+        hasCyclesContactAO: false,
+      });
+    }
     const drewLive = tryDrawLiveCoded3DOverlay(
       ctx,
       active,
@@ -5099,7 +5597,8 @@ export function renderMotionFrame(
   }
 
   // =========================================================================
-  // PRIMARY @tanzil_quran FLAT-VECTOR 2D STORYBOOK ANIMATION ENGINE
+  // PRIMARY LIVE PROCEDURAL 1080p60 ARCHITECTURAL WORLD + 2D CHARACTER ENGINE
+  // Synthesizes 100% unique per-shot sky, horizon, archway, lanterns & smooth perspective floor LIVE!
   // =========================================================================
   if (plan.artEngine !== "cinema_3d") {
     const effectiveTitle = options?.titleText || options?.text3d?.titleLines?.join(" ");
@@ -5124,65 +5623,105 @@ export function renderMotionFrame(
         sceneIndex: active.index,
       });
 
-    // Smooth 0.35s storybook world crossfade between consecutive scenes
-    const crossFade = prevScene && localT < 0.35 ? easeInOutCubic(localT / 0.35) : 1;
-    const hasSubtitles = Boolean(options?.text3d);
+    const liveSpecsMap = getOrResolvePlanLiveSpecs(plan, options?.liveRenderSeed);
+    const activeLiveSpec = liveSpecsMap.get(active.index);
+    const prevLiveSpec = prevScene ? liveSpecsMap.get(prevScene.index) : undefined;
+
+    const paintLiveWorldForScene = (
+      targetCtx: any,
+      targetScene: MotionScenePlan,
+      targetSpec: Live3DSceneDirective | undefined,
+      targetProg: number,
+      targetLocalT: number,
+    ) => {
+      renderProceduralLiveWorldFromDirective(targetCtx, {
+        spec: targetSpec,
+        palette,
+        p: targetProg,
+        localT: targetLocalT,
+        tSecGlobal: tSec,
+        voiceEnergy,
+        groundY: 1136,
+        sceneIndex: targetScene.index,
+      });
+      tryDrawLiveCoded3DOverlay(
+        targetCtx,
+        targetScene,
+        targetProg,
+        targetLocalT,
+        voiceEnergy,
+        palette,
+        1.0,
+        options?.compiledLiveShots,
+        effectiveTitle,
+        {
+          overlayOn3DBackground: true,
+          apply3DLighting: true,
+          renderLayer: "live_world_bg_1080p",
+          live3DSpec: targetSpec as Record<string, any> | undefined,
+          storyScene: targetScene.blenderStoryScene,
+          characterStyle: "tanzil_vector",
+          ...wordSyncRuntimeFields,
+          sceneStartSec: targetScene.startSec,
+          sceneEndSec: targetScene.endSec,
+          runAutoWordSyncIfOpen: false,
+        },
+      );
+    };
+
+    // Silky-smooth 60fps cross-dissolve transition between consecutive live-synthesized worlds
+    const transitionSec = 0.38;
+    const crossFade =
+      prevScene && localT < transitionSec ? easeInOutCubic(localT / transitionSec) : 1;
     if (crossFade < 1 && prevScene) {
-      const prevAction = resolveRealActionForScene({
-        aiAction: prevScene.realAction,
-        spokenText: prevScene.spokenText,
-        headlineTop: prevScene.headlineTop,
-        headlineAccent: prevScene.headlineAccent,
-        actorId: prevScene.customBlueprint?.actor,
-        template: prevScene.template,
-        titleText: effectiveTitle,
-        sceneIndex: prevScene.index,
-      });
-      const prevWorldId: TanzilWorldId =
-        prevScene.tanzilWorld ||
-        pickTanzilWorldForScene({
-          realAction: prevAction,
-          spokenText: prevScene.spokenText,
-          headlineTop: prevScene.headlineTop,
-          headlineAccent: prevScene.headlineAccent,
-          sceneIndex: prevScene.index,
-        });
-      drawTanzilVectorWorld(ctx, prevWorldId, tSec, 1, {
-        groundY: 1134,
-        stageCx: STAGE_CX,
-        voiceEnergy,
-        subtitleScrim: hasSubtitles,
-      });
-      ctx.save();
-      ctx.globalAlpha = crossFade;
-      drawTanzilVectorWorld(ctx, activeWorldId, tSec, sceneProg, {
-        groundY: 1134,
-        stageCx: STAGE_CX,
-        voiceEnergy,
-        subtitleScrim: hasSubtitles,
-      });
-      ctx.restore();
+      paintLiveWorldForScene(ctx, prevScene, prevLiveSpec, 1, prevScene.durationSec);
+      const xfadeCanvas = getSharedLiveWorldXfadeCanvas(options?.createOffscreenCanvas);
+      if (xfadeCanvas) {
+        const xCtx = xfadeCanvas.getContext("2d");
+        xCtx.clearRect(0, 0, W, H);
+        paintLiveWorldForScene(xCtx, active, activeLiveSpec, sceneProg, localT);
+        ctx.save();
+        ctx.globalAlpha = clamp01(crossFade);
+        ctx.drawImage(xfadeCanvas, 0, 0);
+        ctx.restore();
+      } else {
+        paintLiveWorldForScene(ctx, active, activeLiveSpec, sceneProg, localT);
+      }
     } else {
-      drawTanzilVectorWorld(ctx, activeWorldId, tSec, sceneProg, {
-        groundY: 1134,
-        stageCx: STAGE_CX,
-        voiceEnergy,
-        subtitleScrim: hasSubtitles,
-      });
+      paintLiveWorldForScene(ctx, active, activeLiveSpec, sceneProg, localT);
     }
 
     if (hasSpokenWordTokens) {
-      renderLivingStageEnvironment({
-        ctx,
-        layer: "bg",
-        tSecGlobal: tSec,
-        localT,
+      renderFeatheredLivingStageLayer(
+        {
+          ctx,
+          layer: "bg",
+          tSecGlobal: tSec,
+          localT,
+          palette,
+          floorY: 1136,
+          actorFocusPoint: activeActorFocus,
+          prosody: prosodyFrame,
+          cueSheet: activeCueSheet,
+          sceneAlpha,
+        },
+        options?.createOffscreenCanvas,
+      );
+    }
+
+    const liveWorldUsesHuman =
+      !requiresSymbolicOnlyAction(
+        active.spokenText || "",
+        effectiveTitle,
+        `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
+      ) && active.liveFramePrompt?.useCharacter !== false;
+    if (liveWorldUsesHuman) {
+      drawFeathered3DFootGrounding(ctx, {
+        cx: activeActorFocus?.x ?? STAGE_CX,
+        footY: 1136,
         palette,
-        floorY: 1134,
-        actorFocusPoint: activeActorFocus,
-        prosody: prosodyFrame,
-        cueSheet: activeCueSheet,
-        sceneAlpha,
+        alpha: sceneAlpha,
+        hasCyclesContactAO: false,
       });
     }
 
@@ -5199,7 +5738,9 @@ export function renderMotionFrame(
       effectiveTitle,
       {
         overlayOn3DBackground: true,
-        apply3DLighting: false,
+        apply3DLighting: true,
+        renderLayer: "all",
+        live3DSpec: activeLiveSpec as Record<string, any> | undefined,
         storyScene: active.blenderStoryScene,
         characterStyle: "tanzil_vector",
         ...wordSyncRuntimeFields,
@@ -5213,29 +5754,33 @@ export function renderMotionFrame(
         voiceEnergy,
         palette,
         sceneAlpha,
-        groundY: 1134,
+        groundY: 1136,
         stageCx: STAGE_CX,
         overlayMode: "tanzil_vector",
         characterStyle: "tanzil_vector",
         tanzilWorld: activeWorldId,
+        forBlender3DCard: false,
         leftLabel: active.leftLabel,
         rightLabel: active.rightLabel,
       });
       drawFallbackWordSync();
     }
     if (hasSpokenWordTokens) {
-      renderLivingStageEnvironment({
-        ctx,
-        layer: "fg",
-        tSecGlobal: tSec,
-        localT,
-        palette,
-        floorY: 1134,
-        actorFocusPoint: activeActorFocus,
-        prosody: prosodyFrame,
-        cueSheet: activeCueSheet,
-        sceneAlpha,
-      });
+      renderFeatheredLivingStageLayer(
+        {
+          ctx,
+          layer: "fg",
+          tSecGlobal: tSec,
+          localT,
+          palette,
+          floorY: 1136,
+          actorFocusPoint: activeActorFocus,
+          prosody: prosodyFrame,
+          cueSheet: activeCueSheet,
+          sceneAlpha,
+        },
+        options?.createOffscreenCanvas,
+      );
     }
 
     // Crisp 2-color @tanzil_quran bold uppercase headline inside TikTok 9:16 safe corridor
@@ -5278,18 +5823,14 @@ export function renderMotionFrame(
   }
 
   // =========================================================================
-  // PROCEDURAL 2.5D CANVAS FALLBACK PATH (when Blender binary is unavailable)
+  // PROCEDURAL 2.5D/3D CANVAS LIVE WORLD FALLBACK PATH (when Blender binary is unavailable)
   // =========================================================================
-  // 1. Base living background
-  drawLivingBackground(ctx, tSec, palette, voiceEnergy);
-
-  // 2. Plane 1: 100% PURE PROCEDURAL 30fps 2.5D ANIMATED FILM WORLD (ZERO static images!)
+  const fallbackEffectiveTitle = options?.titleText || options?.text3d?.titleLines?.join(" ");
+  const fallbackLiveSpecs = getOrResolvePlanLiveSpecs(plan, options?.liveRenderSeed);
+  const activeFallbackLiveSpec = fallbackLiveSpecs.get(active.index);
+  const prevFallbackLiveSpec = prevScene ? fallbackLiveSpecs.get(prevScene.index) : undefined;
   const bp = active.customBlueprint;
   const atmosphereId: MotionAtmosphereId = bp?.atmosphere || plan.atmosphereId || "golden_sunbeams";
-  const baseWorldIdx = Math.max(0, ALL_LIVE_25D_WORLDS.indexOf(plan.artStyleId || "desert_dunes_horizon"));
-  const sceneWorldId: Motion2DArtStyleId =
-    bp?.world || ALL_LIVE_25D_WORLDS[(baseWorldIdx + Math.floor(active.index / 2)) % ALL_LIVE_25D_WORLDS.length];
-
   const moveStyle = bp?.motionStyle || "zoom_in_dramatic";
   const activeCam =
     moveStyle === "pan_sweep_right"
@@ -5302,7 +5843,85 @@ export function renderMotionFrame(
             ? { zoom: 1.02 + 0.05 * Math.sin(sceneProg * Math.PI), panX: 0, panY: 0 }
             : { zoom: 1.0 + 0.09 * sceneProg, panX: (active.index % 2 === 0 ? 1 : -1) * (sceneProg - 0.5) * 32, panY: (0.5 - sceneProg) * 20 };
 
-  drawLive25DAnimatedWorld(ctx, tSec, sceneWorldId, palette, voiceEnergy);
+  const fallbackTransitionSec = 0.38;
+  const fallbackCrossFade =
+    prevScene && localT < fallbackTransitionSec
+      ? easeInOutCubic(localT / fallbackTransitionSec)
+      : 1;
+  if (fallbackCrossFade < 1 && prevScene) {
+    renderProceduralLiveWorldFromDirective(ctx, {
+      spec: prevFallbackLiveSpec,
+      palette,
+      p: 1,
+      localT: prevScene.durationSec,
+      tSecGlobal: tSec,
+      voiceEnergy,
+      groundY: 1136,
+      sceneIndex: prevScene.index,
+    });
+    const xfadeCanvas = getSharedLiveWorldXfadeCanvas(options?.createOffscreenCanvas);
+    if (xfadeCanvas) {
+      const xCtx = xfadeCanvas.getContext("2d");
+      xCtx.clearRect(0, 0, W, H);
+      renderProceduralLiveWorldFromDirective(xCtx, {
+        spec: activeFallbackLiveSpec,
+        palette,
+        p: sceneProg,
+        localT,
+        tSecGlobal: tSec,
+        voiceEnergy,
+        groundY: 1136,
+        sceneIndex: active.index,
+      });
+      ctx.save();
+      ctx.globalAlpha = clamp01(fallbackCrossFade);
+      ctx.drawImage(xfadeCanvas, 0, 0);
+      ctx.restore();
+    } else {
+      renderProceduralLiveWorldFromDirective(ctx, {
+        spec: activeFallbackLiveSpec,
+        palette,
+        p: sceneProg,
+        localT,
+        tSecGlobal: tSec,
+        voiceEnergy,
+        groundY: 1136,
+        sceneIndex: active.index,
+      });
+    }
+  } else {
+    renderProceduralLiveWorldFromDirective(ctx, {
+      spec: activeFallbackLiveSpec,
+      palette,
+      p: sceneProg,
+      localT,
+      tSecGlobal: tSec,
+      voiceEnergy,
+      groundY: 1136,
+      sceneIndex: active.index,
+    });
+  }
+  tryDrawLiveCoded3DOverlay(
+    ctx,
+    active,
+    sceneProg,
+    localT,
+    voiceEnergy,
+    palette,
+    sceneAlpha,
+    options?.compiledLiveShots,
+    fallbackEffectiveTitle,
+    {
+      overlayOn3DBackground: true,
+      apply3DLighting: true,
+      renderLayer: "live_world_bg_1080p",
+      live3DSpec: activeFallbackLiveSpec as Record<string, any> | undefined,
+      storyScene: active.blenderStoryScene,
+      characterStyle: "cinema_silhouette",
+      ...wordSyncRuntimeFields,
+      runAutoWordSyncIfOpen: false,
+    },
+  );
   // Plane 2: Live 30fps 2D Atmospheric Animation Layer (sunbeams / drifting mist / mercy rain / starry shimmer / desert breeze)
   draw25DAtmosphereLayer(ctx, tSec, atmosphereId, palette, voiceEnergy);
 
@@ -5341,7 +5960,15 @@ export function renderMotionFrame(
   const liveShotFn = mustBeSymbolic && liveCodeDrawsPerson ? undefined : options?.compiledLiveShots?.get(active.index);
   if (liveShotFn) {
     try {
-      liveShotFn(ctx, sceneProg, localT, voiceEnergy, palette);
+      liveShotFn(ctx, sceneProg, localT, voiceEnergy, palette, {
+        overlayOn3DBackground: true,
+        apply3DLighting: true,
+        renderLayer: "all",
+        live3DSpec: activeFallbackLiveSpec as Record<string, any> | undefined,
+        storyScene: active.blenderStoryScene,
+        characterStyle: "cinema_silhouette",
+        ...wordSyncRuntimeFields,
+      });
     } catch {
       drawEmergencyProcedural2DShot(ctx, sceneProg, localT, voiceEnergy, palette, active.index, active, effectiveTitle);
     }
@@ -5430,12 +6057,16 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   audioPath?: string;
   wordTimings?: Array<{ word?: string; start: number; end: number }>;
   liveAccentStyle?: LiveVisualAccentStyle;
+  /** Cryptographic per-video live seed for 100% fresh per-shot live world synthesis */
+  liveRenderSeed?: number;
   brandHandle?: string;
   citationLabel?: string;
   text3d?: Structured3DTextTrack;
   blenderBundle?: Blender3DAssetBundle | null;
   titleText?: string;
   sceneImageBuffers?: Map<number, Buffer>;
+  /** Kids-Cinema per-shot plates (AI-painted or procedural). Only used with artEngine live_tiktok_cinema. */
+  kidsCinema?: KidsCinemaRenderAssets | null;
   /**
    * "master_final": Single-generation broadcast 1080p60 High@L4.2 BT.709 master (`preset medium`, CRF 14,
    * error-diffusion dithering, zero double-encode loss) ready for `-c:v copy` audio muxing!
@@ -5452,13 +6083,22 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   const { createCanvas, loadImage } = await loadCanvasModule();
   const { spawn } = await import("child_process");
 
-  const blenderAssets = await decodeBlender3DAssets(params.blenderBundle, loadImage);
-  const usesTanzilEngine = !blenderAssets && params.plan.artEngine !== "cinema_3d";
-  const compiledLiveShots = await compileAllLiveShots(params.plan, {
-    overlayOn3DBackground: Boolean(blenderAssets) || usesTanzilEngine,
-    titleText: params.titleText || params.text3d?.titleLines?.join(" "),
-    animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
-  });
+  const blenderAssets =
+    params.plan.artEngine === "live_tiktok_cinema"
+      ? undefined
+      : await decodeBlender3DAssets(params.blenderBundle, loadImage);
+  const usesTanzilEngine =
+    !blenderAssets &&
+    params.plan.artEngine !== "cinema_3d" &&
+    params.plan.artEngine !== "live_tiktok_cinema";
+  const compiledLiveShots =
+    params.plan.artEngine === "live_tiktok_cinema"
+      ? new Map<number, CompiledLiveShotFn>()
+      : await compileAllLiveShots(params.plan, {
+          overlayOn3DBackground: true,
+          titleText: params.titleText || params.text3d?.titleLines?.join(" "),
+          animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
+        });
 
   const decodedSceneImages = new Map<number, any>();
   if (params.sceneImageBuffers && params.sceneImageBuffers.size > 0) {
@@ -5473,6 +6113,13 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   }
 
   const targetDurSec = Math.max(1, params.exactDurationSec ?? params.plan.totalDurationSec);
+  const decodedKidsCinema =
+    params.kidsCinema && params.plan.artEngine === "live_tiktok_cinema"
+      ? await decodeKidsCinemaAssets(params.kidsCinema, loadImage).catch((e) => {
+          console.warn("[motion-renderer] Kids-Cinema decode failed, using legacy worlds:", e);
+          return null;
+        })
+      : null;
   const totalFrames = Math.max(FPS, Math.ceil(targetDurSec * FPS));
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
@@ -5674,14 +6321,18 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     prosodyTimeline,
     sceneActingCueSheets,
     liveAccentStyle: params.liveAccentStyle,
+    liveRenderSeed: params.liveRenderSeed,
     brandHandle: params.brandHandle,
     citationLabel: params.citationLabel,
     text3d: params.text3d,
     blenderAssets,
     titleText: params.titleText,
     sceneImages: decodedSceneImages.size > 0 ? decodedSceneImages : undefined,
+    kidsCinema: decodedKidsCinema,
     compiledLiveShots,
     actorOffscreenCanvas,
+    frameCanvas: canvas,
+    createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
   };
   for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
     if (params.shouldAbort?.()) {
@@ -5732,16 +6383,24 @@ export async function renderMotionFrameToPngBuffer(
     titleText?: string;
     wordTimings?: Array<{ word?: string; start: number; end: number }>;
     liveAccentStyle?: LiveVisualAccentStyle;
+    liveRenderSeed?: number;
+    kidsCinema?: KidsCinemaRenderAssets | null;
   },
 ): Promise<Buffer> {
   const { createCanvas, loadImage } = await loadCanvasModule();
-  const blenderAssets = await decodeBlender3DAssets(options?.blenderBundle, loadImage);
-  const usesTanzilEngine = !blenderAssets && plan.artEngine !== "cinema_3d";
-  const compiledLiveShots = await compileAllLiveShots(plan, {
-    overlayOn3DBackground: Boolean(blenderAssets) || usesTanzilEngine,
-    titleText: options?.titleText || options?.text3d?.titleLines?.join(" "),
-    animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
-  });
+  const decodedKidsCinema = options?.kidsCinema ? await decodeKidsCinemaAssets(options.kidsCinema, loadImage) : null;
+  const blenderAssets =
+    plan.artEngine === "live_tiktok_cinema"
+      ? undefined
+      : await decodeBlender3DAssets(options?.blenderBundle, loadImage);
+  const compiledLiveShots =
+    plan.artEngine === "live_tiktok_cinema"
+      ? new Map<number, CompiledLiveShotFn>()
+      : await compileAllLiveShots(plan, {
+          overlayOn3DBackground: true,
+          titleText: options?.titleText || options?.text3d?.titleLines?.join(" "),
+          animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
+        });
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
   const actorOffscreenCanvas =
@@ -5757,8 +6416,12 @@ export async function renderMotionFrameToPngBuffer(
     brandHandle: options?.brandHandle,
     citationLabel: options?.citationLabel,
     actorOffscreenCanvas,
+    frameCanvas: canvas,
+    createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
     wordTimings: options?.wordTimings,
     liveAccentStyle: options?.liveAccentStyle,
+    liveRenderSeed: options?.liveRenderSeed,
+    kidsCinema: decodedKidsCinema,
   });
   return canvas.toBuffer("image/png");
 }

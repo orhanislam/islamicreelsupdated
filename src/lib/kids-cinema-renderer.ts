@@ -1,0 +1,1269 @@
+/**
+ * KIDS-CINEMA FRAME RENDERER — animates multi-plane 2.5D parallax procedural & AI plates
+ * at 60fps with real-time per-shot controls, 14 camera moves, 16 live atmosphere layers,
+ * Sabr & SafiDeen volumetric beams, 9 transitions, and real-time color grading.
+ *
+ * STRICT HALAL: 100% people-free / animal-free backgrounds; optional back-view faceless
+ * silhouette ONLY when `characterMode === "faceless_silhouettes"` and `!spec.symbolicOnly`.
+ */
+import type { Image, SKRSContext2D } from "@napi-rs/canvas";
+import { mulberry32 } from "./noor-atmosphere-engine";
+import { deriveDefaultAtmosphere } from "./kids-cinema-presets";
+import { hexToRgba, mixHex } from "./kids-cinema-style-bible";
+import { renderShaykh3DStoryLayer } from "./shaykh-3d-rig";
+import type { TikTokOklchWorldPalette } from "./tiktok-islamic-cinema-director";
+import {
+  KIDS_PLATE_H,
+  KIDS_PLATE_W,
+  clampShotControls,
+  type KidsCinemaAtmosphereKind,
+  type KidsCinemaCameraMove,
+  type KidsCinemaCharacterMode,
+  type KidsCinemaForegroundKind,
+  type KidsCinemaPalette,
+  type KidsCinemaRenderAssets,
+  type KidsCinemaShotControls,
+  type KidsCinemaStyleMode,
+  type KidsCinemaTimedShot,
+} from "./kids-cinema-types";
+
+const W = 1080;
+const H = 1920;
+const TRANSITION_SEC = 0.72;
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  a: number;
+  phase: number;
+  rot: number;
+}
+
+interface DecodedLayerImage {
+  depth: number;
+  image: Image;
+}
+
+interface DecodedShot {
+  timed: KidsCinemaTimedShot;
+  image: Image;
+  layerImages: DecodedLayerImage[];
+  stars: Particle[];
+  motes: Particle[];
+  precip: Particle[];
+  foliage: Particle[];
+  shimmers: Particle[];
+  grainPts: Array<{ x: number; y: number; light: boolean }>;
+  beamX: number;
+  worldPalette: TikTokOklchWorldPalette;
+}
+
+export interface DecodedKidsCinemaAssets {
+  characterMode: KidsCinemaCharacterMode;
+  styleMode?: KidsCinemaStyleMode;
+  seed?: number;
+  shots: DecodedShot[];
+}
+
+export function toWorldPalette(p: KidsCinemaPalette): TikTokOklchWorldPalette {
+  return {
+    skyZenith: p.skyTop,
+    skyMid: p.skyMid,
+    skyHorizon: p.horizon,
+    celestialCore: mixHex(p.light, "#FFFFFF", 0.4),
+    celestialGlow: p.light,
+    farHorizon: p.far,
+    midPlane: p.mid,
+    nearArchitecture: p.near,
+    groundTop: p.mid,
+    groundBottom: p.near,
+    specularHighlight: mixHex(p.light, "#FFFFFF", 0.5),
+    accentPrimary: p.accent,
+    accentWarm: p.light,
+    hazeRgba: hexToRgba(p.horizon, 0.18),
+    vignetteDark: mixHex(p.near, "#000000", 0.5),
+  };
+}
+
+export async function decodeKidsCinemaAssets(
+  assets: KidsCinemaRenderAssets,
+  loadImage: (src: Buffer) => Promise<Image>,
+): Promise<DecodedKidsCinemaAssets | null> {
+  const fs = await import("node:fs/promises");
+  const shots: DecodedShot[] = [];
+  for (const timed of assets.shots) {
+    let image: Image;
+    try {
+      image = await loadImage(await fs.readFile(timed.plate.filePath));
+    } catch (e) {
+      console.warn(
+        `[kids-cinema] Could not decode plate for shot ${timed.spec.shotIndex}:`,
+        (e as Error)?.message,
+      );
+      continue;
+    }
+
+    const layerImages: DecodedLayerImage[] = [];
+    if (Array.isArray(timed.plate.layers) && timed.plate.layers.length > 0) {
+      for (const layer of timed.plate.layers) {
+        try {
+          const buf = await fs.readFile(layer.filePath);
+          const lImg = await loadImage(buf);
+          layerImages.push({
+            depth: Number.isFinite(layer.depth) ? layer.depth : 0.5,
+            image: lImg,
+          });
+        } catch {
+          layerImages.length = 0;
+          break;
+        }
+      }
+      layerImages.sort((a, b) => a.depth - b.depth);
+    }
+
+    const rand = mulberry32(
+      (assets.plan.seed ^ Math.imul(timed.spec.shotIndex + 7, 0x85ebca6b)) >>> 0,
+    );
+    const spec = timed.spec;
+    const layout = timed.plate.layout;
+
+    // Stars pool (plate space)
+    const stars: Particle[] = [];
+    const skyMax = Math.max(0.22, layout.skyBottom01 || 0.36);
+    for (let i = 0; i < 110; i++) {
+      const x = rand() * KIDS_PLATE_W;
+      const y = Math.pow(rand(), 1.3) * skyMax * KIDS_PLATE_H * 0.92;
+      if (layout.moon) {
+        const dx = x / KIDS_PLATE_W - layout.moon.x01;
+        const dy = y / KIDS_PLATE_H - layout.moon.y01;
+        if (Math.hypot(dx, dy * 1.78) < layout.moon.r01 * 2.3) continue;
+      }
+      stars.push({
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        r: 0.8 + rand() * 1.9,
+        a: 0.4 + rand() * 0.6,
+        phase: rand() * Math.PI * 2,
+        rot: 0,
+      });
+    }
+
+    // Glow / dust motes pool (screen space)
+    const motes: Particle[] = [];
+    for (let i = 0; i < 64; i++) {
+      motes.push({
+        x: rand() * W,
+        y: rand() * H,
+        vx: (rand() - 0.5) * 18,
+        vy: -8 - rand() * 18,
+        r: 1.2 + rand() * 3.1,
+        a: 0.25 + rand() * 0.6,
+        phase: rand() * Math.PI * 2,
+        rot: rand() * Math.PI * 2,
+      });
+    }
+
+    // Rain / snow pool (screen space)
+    const precip: Particle[] = [];
+    for (let i = 0; i < 160; i++) {
+      precip.push({
+        x: rand() * W,
+        y: rand() * H,
+        vx: -55 - rand() * 45,
+        vy: 1250 + rand() * 520,
+        r: 1.3 + rand() * 2.2,
+        a: 0.25 + rand() * 0.55,
+        phase: rand() * Math.PI * 2,
+        rot: rand() * Math.PI * 2,
+      });
+    }
+
+    // Leaves / petals pool (screen space)
+    const foliage: Particle[] = [];
+    for (let i = 0; i < 42; i++) {
+      foliage.push({
+        x: rand() * W,
+        y: rand() * H,
+        vx: 22 + rand() * 34,
+        vy: 55 + rand() * 65,
+        r: 5 + rand() * 7,
+        a: 0.45 + rand() * 0.45,
+        phase: rand() * Math.PI * 2,
+        rot: rand() * Math.PI * 2,
+      });
+    }
+
+    // Water shimmer glints (plate space below horizon)
+    const shimmers: Particle[] = [];
+    const hyPx = (layout.horizonY01 || 0.62) * KIDS_PLATE_H;
+    for (let i = 0; i < 44; i++) {
+      shimmers.push({
+        x: rand() * KIDS_PLATE_W,
+        y: hyPx + 24 + Math.pow(rand(), 1.35) * (KIDS_PLATE_H - hyPx - 80),
+        vx: 0,
+        vy: 0,
+        r: 16 + rand() * 46,
+        a: 0.22 + rand() * 0.5,
+        phase: rand() * Math.PI * 2,
+        rot: 0,
+      });
+    }
+
+    // Deterministic film grain coordinates
+    const grainPts: Array<{ x: number; y: number; light: boolean }> = [];
+    for (let i = 0; i < 420; i++) {
+      grainPts.push({
+        x: rand() * W,
+        y: rand() * H,
+        light: i % 2 === 0,
+      });
+    }
+
+    shots.push({
+      timed,
+      image,
+      layerImages,
+      stars,
+      motes,
+      precip,
+      foliage,
+      shimmers,
+      grainPts,
+      beamX: 0.42 + rand() * 0.16,
+      worldPalette: toWorldPalette(spec.palette),
+    });
+  }
+  if (!shots.length) return null;
+  return {
+    characterMode: assets.plan.characterMode,
+    styleMode: assets.plan.styleMode,
+    seed: assets.plan.seed,
+    shots,
+  };
+}
+
+const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const clamp01 = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
+
+/**
+ * Computes the overscan-safe camera & 2.5D parallax transform for all 14 `KidsCinemaCameraMove`s.
+ */
+export function cameraTransform(
+  move: KidsCinemaCameraMove,
+  p: number,
+  tSec: number,
+  controls?: Partial<KidsCinemaShotControls>,
+): {
+  x: number;
+  y: number;
+  k: number;
+  dx: number;
+  dy: number;
+  parallaxX: number;
+  parallaxY: number;
+  rotRad: number;
+} {
+  const ctrl = clampShotControls(controls);
+  const speedP = clamp01(p * ctrl.cameraSpeed);
+  const e = easeInOut(speedP);
+  const amp = ctrl.cameraIntensity;
+  const overX = (KIDS_PLATE_W - W) / 2; // 54
+  const overY = (KIDS_PLATE_H - H) / 2; // 96
+
+  // Focus bias (-0.5..0.5) steers zoom & parallax anchor toward (focusX01, focusY01)
+  const fxBias = (0.5 - ctrl.focusX01) * overX * 1.1;
+  const fyBias = (0.5 - ctrl.focusY01) * overY * 0.9;
+
+  let k = 1.03;
+  let dx = 0;
+  let dy = 0;
+  let parallaxX = Math.cos(tSec * 0.55 + 0.6) * 26 + fxBias * 0.45;
+  let parallaxY = Math.sin(tSec * 0.42 + 0.3) * 18 + fyBias * 0.35;
+  let rotRad = 0;
+
+  switch (move) {
+    case "push_in":
+      k = 1.01 + 0.085 * amp * e;
+      dx = fxBias * e;
+      dy = fyBias * e;
+      parallaxX += (0.35 + e * 0.85) * 42 * Math.max(0.35, amp);
+      parallaxY += (0.25 + e * 0.65) * 28 * Math.max(0.35, amp);
+      break;
+    case "pull_out":
+      k = 1.01 + 0.085 * amp * (1 - e);
+      dx = fxBias * (1 - e);
+      dy = fyBias * (1 - e);
+      parallaxX += (1.1 - e * 0.75) * 42 * Math.max(0.35, amp);
+      parallaxY -= (0.9 - e * 0.6) * 26 * Math.max(0.35, amp);
+      break;
+    case "pan_left":
+      k = 1.035;
+      dx = overX * 0.85 * amp * (1 - 2 * e);
+      parallaxX = dx * 1.45 + 34;
+      break;
+    case "pan_right":
+      k = 1.035;
+      dx = -overX * 0.85 * amp * (1 - 2 * e);
+      parallaxX = dx * 1.45 - 34;
+      break;
+    case "tilt_down_reveal":
+      k = 1.04;
+      dy = overY * 0.88 * amp * (1 - 2 * e);
+      parallaxY = dy * 1.25 + 30;
+      break;
+    case "tilt_up":
+      k = 1.04;
+      dy = -overY * 0.88 * amp * (1 - 2 * e);
+      parallaxY = dy * 1.25 - 30;
+      break;
+    case "dolly_parallax_left":
+      k = 1.055;
+      dx = overX * 0.95 * amp * (1 - 2 * e);
+      parallaxX = dx * 2.1 + 52;
+      break;
+    case "dolly_parallax_right":
+      k = 1.055;
+      dx = -overX * 0.95 * amp * (1 - 2 * e);
+      parallaxX = dx * 2.1 - 52;
+      break;
+    case "crane_up_reveal":
+      k = 1.06 - 0.03 * Math.min(1, amp) * e;
+      dy = -overY * 0.85 * amp * (1 - 2 * e);
+      dx = Math.sin(e * Math.PI) * 16 * amp;
+      parallaxY = dy * 1.5 - 36;
+      parallaxX += 28;
+      break;
+    case "crane_down_settle":
+      k = 1.025 + 0.045 * amp * e;
+      dy = overY * 0.85 * amp * (1 - 2 * e);
+      parallaxY = dy * 1.5 + 36;
+      parallaxX -= 28;
+      break;
+    case "orbit_drift": {
+      const ang = (speedP * Math.PI * 0.85 + tSec * 0.22) * Math.max(0.35, ctrl.cameraSpeed);
+      k = 1.055;
+      dx = Math.cos(ang) * overX * 0.72 * amp + fxBias * 0.35;
+      dy = Math.sin(ang) * overY * 0.45 * amp + fyBias * 0.35;
+      parallaxX = Math.cos(ang) * 64 * Math.max(0.4, amp);
+      parallaxY = Math.sin(ang) * 38 * Math.max(0.4, amp);
+      break;
+    }
+    case "rack_focus_pull":
+      k = 1.025 + 0.065 * amp * e;
+      dx = fxBias * (0.4 + 0.6 * e);
+      dy = fyBias * (0.4 + 0.6 * e);
+      parallaxX += (e - 0.25) * 54 * Math.max(0.4, amp);
+      parallaxY += (0.5 - e) * 32 * Math.max(0.4, amp);
+      break;
+    case "dutch_drift_soft":
+      k = 1.072;
+      rotRad = Math.sin(tSec * 0.55 * ctrl.cameraSpeed + 0.4) * 0.018 * amp;
+      dx = Math.sin(tSec * 0.4 * ctrl.cameraSpeed) * 24 * amp;
+      dy = Math.cos(tSec * 0.35 * ctrl.cameraSpeed) * 22 * amp;
+      parallaxX = 44 * Math.cos(tSec * 0.5 + 0.3);
+      break;
+    case "static_breathe":
+    default:
+      k = 1.025 + 0.016 * amp * Math.sin(tSec * 0.55 * ctrl.cameraSpeed);
+      dx = Math.sin(tSec * 0.32 * ctrl.cameraSpeed) * 10 * amp + fxBias * 0.25;
+      dy = Math.cos(tSec * 0.38 * ctrl.cameraSpeed) * 8 * amp + fyBias * 0.25;
+      parallaxX = 36 * Math.cos(tSec * 0.45 + 0.5);
+      parallaxY = 22 * Math.sin(tSec * 0.38 + 0.2);
+      break;
+  }
+
+  // Clamp base scale & translation so zero black borders can ever show
+  const minK = rotRad !== 0 ? 1.065 : 1.005;
+  k = Math.max(minK, Number.isFinite(k) ? k : 1.02);
+  const dw = KIDS_PLATE_W * k;
+  const dh = KIDS_PLATE_H * k;
+  const maxDx = Math.max(0, (dw - W) / 2 - (rotRad !== 0 ? 22 : 1));
+  const maxDy = Math.max(0, (dh - H) / 2 - (rotRad !== 0 ? 26 : 1));
+  dx = Math.max(-maxDx, Math.min(maxDx, dx));
+  dy = Math.max(-maxDy, Math.min(maxDy, dy));
+
+  return {
+    x: (W - dw) / 2 + dx,
+    y: (H - dh) / 2 + dy,
+    k,
+    dx,
+    dy,
+    parallaxX,
+    parallaxY,
+    rotRad,
+  };
+}
+
+/** Draws a procedural foreground silhouette at `depth = 1.05` for single-image AI plates. */
+function drawLiveForegroundSilhouette(
+  ctx: SKRSContext2D,
+  kind: KidsCinemaForegroundKind | undefined,
+  palette: KidsCinemaPalette,
+  shiftX: number,
+  shiftY: number,
+  alpha: number,
+) {
+  if (!kind || kind === "none") return;
+  const col = hexToRgba(mixHex(palette.near, "#03050B", 0.58), 0.9 * alpha);
+  ctx.save();
+  ctx.translate(shiftX * 0.45, shiftY * 0.35);
+  ctx.fillStyle = col;
+  ctx.strokeStyle = col;
+  switch (kind) {
+    case "arch_frame":
+      ctx.beginPath();
+      ctx.rect(-80, -80, W + 160, H + 160);
+      ctx.moveTo(46, H + 80);
+      ctx.lineTo(46, 360);
+      ctx.quadraticCurveTo(46, 85, W / 2, 42);
+      ctx.quadraticCurveTo(W - 46, 85, W - 46, 360);
+      ctx.lineTo(W - 46, H + 80);
+      ctx.closePath();
+      ctx.fill("evenodd");
+      break;
+    case "window_frame":
+      ctx.beginPath();
+      ctx.rect(-80, -80, W + 160, H + 160);
+      ctx.rect(44, 64, W - 88, H - 140);
+      ctx.fill("evenodd");
+      break;
+    case "bookshelf_edge":
+      ctx.fillRect(-60, -60, 118, H + 120);
+      ctx.fillRect(W - 58, -60, 118, H + 120);
+      break;
+    case "curtain_drape":
+      for (const s of [0, 1]) {
+        const edge = s === 0 ? -40 : W + 40;
+        const dir = s === 0 ? 1 : -1;
+        ctx.beginPath();
+        ctx.moveTo(edge, -40);
+        ctx.lineTo(edge + dir * 190, -40);
+        ctx.quadraticCurveTo(edge + dir * 85, H * 0.45, edge + dir * 55, H * 0.72);
+        ctx.lineTo(edge + dir * 95, H + 40);
+        ctx.lineTo(edge, H + 40);
+        ctx.closePath();
+        ctx.fill();
+      }
+      break;
+    case "palm_fronds":
+    case "olive_branches":
+      for (const s of [0, 1]) {
+        const ox = s === 0 ? -20 : W + 20;
+        const dir = s === 0 ? 1 : -1;
+        for (let f = 0; f < 5; f++) {
+          ctx.beginPath();
+          ctx.moveTo(ox, 40 + f * 38);
+          ctx.quadraticCurveTo(ox + dir * 150, 70 + f * 52, ox + dir * (250 - f * 24), 190 + f * 65);
+          ctx.quadraticCurveTo(ox + dir * 120, 115 + f * 48, ox, 62 + f * 38);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      break;
+    default:
+      for (const s of [0, 1]) {
+        const rx = s === 0 ? 70 : W - 70;
+        ctx.beginPath();
+        ctx.moveTo(rx - 190, H + 60);
+        ctx.quadraticCurveTo(rx, H - 180, rx + 190, H + 60);
+        ctx.closePath();
+        ctx.fill();
+      }
+      break;
+  }
+  ctx.restore();
+}
+
+function drawHorizonFog(
+  ctx: SKRSContext2D,
+  palette: KidsCinemaPalette,
+  hyScreen: number,
+  fogAmount: number,
+  alpha: number,
+  tSec: number,
+) {
+  if (fogAmount <= 0.01) return;
+  const fh = 150 + fogAmount * 140;
+  const g = ctx.createLinearGradient(0, hyScreen - fh, 0, hyScreen + fh * 0.9);
+  g.addColorStop(0, hexToRgba(palette.horizon, 0));
+  g.addColorStop(0.5, hexToRgba(palette.horizon, Math.min(0.55, fogAmount * 0.42) * alpha));
+  g.addColorStop(1, hexToRgba(palette.horizon, 0));
+  ctx.save();
+  ctx.fillStyle = g;
+  const drift = Math.sin(tSec * 0.25) * 35;
+  ctx.fillRect(-60 + drift, hyScreen - fh, W + 120, fh * 1.9);
+  ctx.restore();
+}
+
+function drawMultiPlaneOrStripParallax(
+  ctx: SKRSContext2D,
+  shot: DecodedShot,
+  cam: ReturnType<typeof cameraTransform>,
+  ctrl: KidsCinemaShotControls,
+  tSec: number,
+  alpha: number,
+) {
+  const spec = shot.timed.spec;
+  const layout = shot.timed.plate.layout;
+  const hyScreen = (layout.horizonY01 || 0.62) * H + cam.dy * 0.5;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (cam.rotRad !== 0) {
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(cam.rotRad);
+    ctx.translate(-W / 2, -H / 2);
+  }
+
+  if (shot.layerImages.length >= 2) {
+    let fogInjected = false;
+    for (let i = 0; i < shot.layerImages.length; i++) {
+      const layer = shot.layerImages[i];
+      const d = layer.depth;
+      const rel = d - 0.45;
+      const shiftX = cam.dx + rel * cam.parallaxX * ctrl.parallaxDepth;
+      const shiftY = cam.dy + rel * cam.parallaxY * ctrl.parallaxDepth;
+      const depthScale = 1 + Math.max(0, d - 0.15) * 0.055 * ctrl.parallaxDepth;
+      const minCoverK = Math.max(
+        cam.k * depthScale,
+        (W + Math.abs(shiftX) * 2 + 8) / KIDS_PLATE_W,
+        (H + Math.abs(shiftY) * 2 + 8) / KIDS_PLATE_H,
+      );
+      const dw = KIDS_PLATE_W * minCoverK;
+      const dh = KIDS_PLATE_H * minCoverK;
+      let lx = (W - dw) / 2 + shiftX;
+      let ly = (H - dh) / 2 + shiftY;
+      if (i === 0) {
+        lx = Math.min(0, Math.max(W - dw, lx));
+        ly = Math.min(0, Math.max(H - dh, ly));
+      }
+
+      if (!fogInjected && d >= 0.55) {
+        drawHorizonFog(ctx, spec.palette, hyScreen, ctrl.fogAmount, alpha, tSec);
+        fogInjected = true;
+      }
+
+      ctx.drawImage(layer.image, lx, ly, dw, dh);
+    }
+    if (!fogInjected) {
+      drawHorizonFog(ctx, spec.palette, hyScreen, ctrl.fogAmount, alpha, tSec);
+    }
+  } else {
+    // Single-image AI plate: base sky draw + horizontal depth-band strip parallax + live foreground
+    const skyShiftX = cam.dx + (0.05 - 0.45) * cam.parallaxX * ctrl.parallaxDepth;
+    const skyShiftY = cam.dy + (0.05 - 0.45) * cam.parallaxY * ctrl.parallaxDepth;
+    const baseK = Math.max(
+      cam.k,
+      (W + Math.abs(skyShiftX) * 2 + 12) / KIDS_PLATE_W,
+      (H + Math.abs(skyShiftY) * 2 + 12) / KIDS_PLATE_H,
+    );
+    const bDw = KIDS_PLATE_W * baseK;
+    const bDh = KIDS_PLATE_H * baseK;
+    const bx = Math.min(0, Math.max(W - bDw, (W - bDw) / 2 + skyShiftX));
+    const by = Math.min(0, Math.max(H - bDh, (H - bDh) / 2 + skyShiftY));
+    ctx.drawImage(shot.image, bx, by, bDw, bDh);
+
+    if (ctrl.parallaxDepth > 0.02) {
+      const strips = 8;
+      const start01 = Math.max(0.28, (layout.skyBottom01 || 0.38) * 0.9);
+      for (let s = 0; s < strips; s++) {
+        const t0 = start01 + ((1 - start01) * s) / strips;
+        const t1 = start01 + ((1 - start01) * (s + 1)) / strips;
+        const depth = 0.25 + ((s + 0.5) / strips) * 0.72;
+        const sShiftX = cam.dx + (depth - 0.45) * cam.parallaxX * ctrl.parallaxDepth;
+        const sK = Math.max(baseK, (W + Math.abs(sShiftX) * 2 + 10) / KIDS_PLATE_W);
+        const sDw = KIDS_PLATE_W * sK;
+        const sx = Math.min(0, Math.max(W - sDw, (W - sDw) / 2 + sShiftX));
+        const srcY = t0 * KIDS_PLATE_H;
+        const srcH = (t1 - t0) * KIDS_PLATE_H;
+        const dstY = by + t0 * bDh;
+        const dstH = (t1 - t0) * bDh + 1.5;
+        ctx.drawImage(shot.image, 0, srcY, KIDS_PLATE_W, srcH, sx, dstY, sDw, dstH);
+      }
+    }
+    drawHorizonFog(ctx, spec.palette, hyScreen, ctrl.fogAmount, alpha, tSec);
+    const fgShiftX = (1.05 - 0.45) * cam.parallaxX * ctrl.parallaxDepth;
+    const fgShiftY = (1.05 - 0.45) * cam.parallaxY * ctrl.parallaxDepth;
+    drawLiveForegroundSilhouette(ctx, spec.foreground, spec.palette, fgShiftX, fgShiftY, alpha);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Renders plate-space & screen-space volumetric lighting + ALL 16 `KidsCinemaAtmosphereKind`s.
+ */
+function drawAtmosphereAndBeams(
+  ctx: SKRSContext2D,
+  shot: DecodedShot,
+  cam: ReturnType<typeof cameraTransform>,
+  ctrl: KidsCinemaShotControls,
+  tSec: number,
+  voiceEnergy: number,
+  alpha: number,
+) {
+  const spec = shot.timed.spec;
+  const layout = shot.timed.plate.layout;
+  const atmosList: KidsCinemaAtmosphereKind[] =
+    Array.isArray(spec.atmosphere) && spec.atmosphere.length > 0
+      ? spec.atmosphere
+      : deriveDefaultAtmosphere(spec);
+  const atmosSet = new Set<KidsCinemaAtmosphereKind>(atmosList);
+
+  const dens = ctrl.atmosphereDensity;
+  const lightMul = ctrl.lightIntensity * (1 + voiceEnergy * 0.24);
+  if (dens <= 0.01 && lightMul <= 0.01) return;
+
+  // ── 1. Plate-space atmospheric & lighting layers ──
+  ctx.save();
+  ctx.translate(cam.x, cam.y);
+  ctx.scale(cam.k, cam.k);
+
+  // aurora_soft (upper sky ribbons)
+  if (atmosSet.has("aurora_soft") && dens > 0.02) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const skyH = Math.max(360, (layout.skyBottom01 || 0.38) * KIDS_PLATE_H);
+    for (let b = 0; b < 3; b++) {
+      const waveX = KIDS_PLATE_W * (0.22 + b * 0.28) + Math.sin(tSec * 0.45 + b * 1.8) * 90;
+      const g = ctx.createLinearGradient(0, 40, 0, skyH);
+      const col = b % 2 === 0 ? "#5EEAD4" : spec.palette.accent;
+      g.addColorStop(0, hexToRgba(col, 0));
+      g.addColorStop(0.45, hexToRgba(col, Math.min(0.32, 0.13 * dens) * alpha));
+      g.addColorStop(1, hexToRgba(col, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(waveX, skyH * 0.48, 220, skyH * 0.42, -0.18 + b * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // stars_twinkle
+  if (atmosSet.has("stars_twinkle") && dens > 0.02) {
+    const count = Math.min(shot.stars.length, Math.round(shot.stars.length * Math.min(1.4, dens)));
+    for (let i = 0; i < count; i++) {
+      const s = shot.stars[i];
+      const tw = 0.5 + 0.5 * Math.sin(tSec * (1.5 + (s.phase % 1.8)) + s.phase);
+      ctx.fillStyle = `rgba(255,250,235,${Math.min(1, s.a * tw * alpha * Math.min(1.4, dens)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // shooting_star
+  if (atmosSet.has("shooting_star") && dens > 0.05) {
+    const cycle = (tSec * 0.35 + shot.beamX) % 1;
+    if (cycle < 0.38) {
+      const prog = cycle / 0.38;
+      const sx = KIDS_PLATE_W * (0.78 - prog * 0.48);
+      const sy = KIDS_PLATE_H * (0.08 + prog * 0.16);
+      const tailX = sx + 130;
+      const tailY = sy - 58;
+      const g = ctx.createLinearGradient(sx, sy, tailX, tailY);
+      g.addColorStop(0, `rgba(255,252,235,${(0.85 * (1 - prog) * alpha).toFixed(3)})`);
+      g.addColorStop(1, "rgba(255,252,235,0)");
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(tailX, tailY);
+      ctx.stroke();
+    }
+  }
+
+  // clouds_drift
+  if (atmosSet.has("clouds_drift") && dens > 0.02) {
+    const skyY = Math.max(220, (layout.skyBottom01 || 0.35) * KIDS_PLATE_H * 0.65);
+    for (let c = 0; c < 3; c++) {
+      const cx = ((tSec * (14 + c * 6) + c * 420) % (KIDS_PLATE_W + 500)) - 250;
+      const cy = skyY + (c - 1) * 70;
+      const g = ctx.createRadialGradient(cx, cy, 20, cx, cy, 240);
+      g.addColorStop(0, hexToRgba(spec.palette.horizon, Math.min(0.28, 0.12 * dens) * alpha));
+      g.addColorStop(1, hexToRgba(spec.palette.horizon, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 240, 68, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // lantern_flicker & light halos at layout.lights
+  if (lightMul > 0.02) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const extraFlicker = atmosSet.has("lantern_flicker") ? 1.35 : 1.0;
+    layout.lights.forEach((l, i) => {
+      const x = l.x01 * KIDS_PLATE_W;
+      const y = l.y01 * KIDS_PLATE_H;
+      const r = Math.max(16, l.r01 * KIDS_PLATE_W * 1.65);
+      const fl =
+        0.72 + 0.28 * Math.sin(tSec * (4.8 + (i % 3)) + i * 1.7) * Math.sin(tSec * 2.2 + i);
+      const col = l.warm ? spec.palette.light : "#CFE0FF";
+      const a = Math.min(0.65, 0.22 * fl * lightMul * extraFlicker) * alpha;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, hexToRgba(col, a));
+      g.addColorStop(1, hexToRgba(col, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    });
+
+    // Moon halo pulse
+    if (layout.moon) {
+      const mx = layout.moon.x01 * KIDS_PLATE_W;
+      const my = layout.moon.y01 * KIDS_PLATE_H;
+      const mr = layout.moon.r01 * KIDS_PLATE_W * (3 + 0.25 * Math.sin(tSec * 0.85));
+      const g = ctx.createRadialGradient(mx, my, mr * 0.2, mx, my, mr);
+      g.addColorStop(0, hexToRgba("#FFF4D6", Math.min(0.38, 0.13 * lightMul) * alpha));
+      g.addColorStop(1, "rgba(255,244,214,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+    }
+
+    // Volumetric lighting recipes (SafiDeen champagne cone, Sabr warm window, Divine beam, God rays)
+    const lighting = String(spec.lighting);
+    if (
+      lighting === "safideen_champagne_cone" ||
+      lighting === "divine_beam" ||
+      spec.symbolicOnly
+    ) {
+      const cx =
+        lighting === "safideen_champagne_cone"
+          ? ctrl.focusX01 * KIDS_PLATE_W
+          : shot.beamX * KIDS_PLATE_W;
+      const bottom = (layout.horizonY01 || 0.62) * KIDS_PLATE_H + 280;
+      const breathe = 0.78 + 0.22 * Math.sin(tSec * 1.5) + voiceEnergy * 0.15;
+      const beamCol = lighting === "safideen_champagne_cone" ? "#F8E3A8" : "#FFF3D0";
+      const g = ctx.createLinearGradient(0, 0, 0, bottom);
+      g.addColorStop(0, hexToRgba(beamCol, Math.min(0.52, 0.21 * breathe * lightMul) * alpha));
+      g.addColorStop(1, hexToRgba(beamCol, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(cx - 56, 0);
+      ctx.lineTo(cx + 56, 0);
+      ctx.lineTo(cx + 285, bottom);
+      ctx.lineTo(cx - 285, bottom);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (
+      lighting === "sabr_warm_window" ||
+      lighting === "god_rays_arches" ||
+      lighting === "golden_hour_sun" ||
+      atmosSet.has("god_rays")
+    ) {
+      const rayCol = lighting === "sabr_warm_window" ? "#FFD588" : spec.palette.light;
+      for (let i = 0; i < 4; i++) {
+        const drift = Math.sin(tSec * 0.3 + i * 1.3) * 38;
+        ctx.save();
+        ctx.translate(KIDS_PLATE_W * (0.2 + i * 0.2) + drift, -100);
+        ctx.rotate(lighting === "sabr_warm_window" ? 0.36 : 0.42);
+        const g = ctx.createLinearGradient(0, 0, 0, KIDS_PLATE_H);
+        const ra = Math.min(0.32, (0.075 + 0.03 * Math.sin(tSec + i)) * lightMul) * alpha;
+        g.addColorStop(0, hexToRgba(rayCol, ra));
+        g.addColorStop(1, hexToRgba(rayCol, 0));
+        ctx.fillStyle = g;
+        ctx.fillRect(-42, 0, 84 + i * 10, KIDS_PLATE_H);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  // water_shimmer
+  if (atmosSet.has("water_shimmer") && dens > 0.02) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const n = Math.min(shot.shimmers.length, Math.round(28 * Math.min(1.5, dens)));
+    for (let i = 0; i < n; i++) {
+      const s = shot.shimmers[i];
+      const pulse = Math.max(0, Math.sin(tSec * 2.4 + s.phase));
+      ctx.strokeStyle = hexToRgba(spec.palette.light, s.a * pulse * 0.55 * alpha);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      const sway = Math.sin(tSec * 1.2 + s.phase) * 14;
+      ctx.moveTo(s.x - s.r / 2 + sway, s.y);
+      ctx.lineTo(s.x + s.r / 2 + sway, s.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // heat_haze
+  if (atmosSet.has("heat_haze") && dens > 0.02) {
+    const hy = (layout.horizonY01 || 0.62) * KIDS_PLATE_H;
+    for (let k = 0; k < 3; k++) {
+      const y = hy - 20 + k * 45 + Math.sin(tSec * 2.1 + k) * 10;
+      const g = ctx.createLinearGradient(0, y - 35, 0, y + 35);
+      g.addColorStop(0, hexToRgba(spec.palette.light, 0));
+      g.addColorStop(0.5, hexToRgba(spec.palette.light, Math.min(0.18, 0.07 * dens) * alpha));
+      g.addColorStop(1, hexToRgba(spec.palette.light, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y - 35, KIDS_PLATE_W, 70);
+    }
+  }
+
+  // fog_roll
+  if (atmosSet.has("fog_roll") && dens > 0.02) {
+    const hy = (layout.horizonY01 || 0.62) * KIDS_PLATE_H;
+    for (let b = 0; b < 2; b++) {
+      const off = ((tSec * (16 + b * 10)) % (KIDS_PLATE_W * 2)) - KIDS_PLATE_W * 0.5;
+      const g = ctx.createLinearGradient(0, hy - 80 + b * 90, 0, hy + 80 + b * 90);
+      g.addColorStop(0, hexToRgba(spec.palette.horizon, 0));
+      g.addColorStop(0.5, hexToRgba(spec.palette.horizon, Math.min(0.36, 0.16 * dens) * alpha));
+      g.addColorStop(1, hexToRgba(spec.palette.horizon, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(off, hy + b * 90, KIDS_PLATE_W * 0.88, 86, 0, 0, Math.PI * 2);
+      ctx.ellipse(off - KIDS_PLATE_W * 1.1, hy + b * 90, KIDS_PLATE_W * 0.88, 86, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+
+  // ── 2. Screen-space atmosphere particles (foreground parallax depth) ──
+  ctx.save();
+
+  // candle_breath (warm breathing aura synced with voiceEnergy)
+  if (atmosSet.has("candle_breath") && lightMul > 0.02) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const cx = ctrl.focusX01 * W;
+    const cy = Math.max(H * 0.45, ctrl.focusY01 * H + 120);
+    const pulse = 1 + 0.12 * Math.sin(tSec * 3.1) + voiceEnergy * 0.18;
+    const r = 340 * pulse;
+    const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, r);
+    g.addColorStop(0, hexToRgba("#FFD27D", Math.min(0.38, 0.16 * lightMul) * alpha));
+    g.addColorStop(1, "rgba(255,210,125,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+  }
+
+  // glow_motes & dust_motes
+  if ((atmosSet.has("glow_motes") || atmosSet.has("dust_motes")) && dens > 0.02) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const isGlow = atmosSet.has("glow_motes");
+    const count = Math.min(shot.motes.length, Math.round((isGlow ? 42 : 32) * Math.min(1.5, dens)));
+    for (let i = 0; i < count; i++) {
+      const p = shot.motes[i];
+      const x = (((p.x + p.vx * tSec + Math.sin(tSec * 0.8 + p.phase) * 20) % W) + W) % W;
+      const y = (((p.y + p.vy * tSec) % H) + H) % H;
+      const pulse = isGlow
+        ? 0.4 + 0.6 * Math.max(0, Math.sin(tSec * 1.9 + p.phase)) + voiceEnergy * 0.2
+        : 0.55;
+      const r = isGlow ? p.r * 2.3 : p.r * 1.1;
+      const col = isGlow ? mixHex(spec.palette.light, "#FFE9A6", 0.45) : "#FFF8EA";
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.8);
+      g.addColorStop(0, hexToRgba(col, Math.min(0.85, p.a * pulse * alpha * Math.min(1.4, dens))));
+      g.addColorStop(1, hexToRgba(col, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r * 2.8, y - r * 2.8, r * 5.6, r * 5.6);
+    }
+    ctx.restore();
+  }
+
+  // rain
+  if (atmosSet.has("rain") && dens > 0.02) {
+    const count = Math.min(shot.precip.length, Math.round(130 * Math.min(1.5, dens)));
+    ctx.strokeStyle = hexToRgba("#DCE8F8", Math.min(0.55, 0.28 * dens) * alpha);
+    ctx.lineWidth = 1.45;
+    ctx.beginPath();
+    for (let i = 0; i < count; i++) {
+      const p = shot.precip[i];
+      const y = ((((p.y + p.vy * tSec) % (H + 80)) + H + 80) % (H + 80)) - 40;
+      const x = (((p.x + p.vx * tSec) % W) + W) % W;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + p.vx * 0.028, y + p.vy * 0.028);
+    }
+    ctx.stroke();
+  }
+
+  // snow
+  if (atmosSet.has("snow") && dens > 0.02) {
+    const count = Math.min(shot.precip.length, Math.round(85 * Math.min(1.5, dens)));
+    for (let i = 0; i < count; i++) {
+      const p = shot.precip[i];
+      const x = (((p.x + Math.sin(tSec * 0.9 + p.phase) * 28) % W) + W) % W;
+      const y = (((p.y + (48 + (i % 5) * 14) * tSec) % H) + H) % H;
+      ctx.fillStyle = `rgba(245,250,255,${(p.a * 0.85 * alpha).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, p.r * 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // leaves & petals
+  if ((atmosSet.has("leaves") || atmosSet.has("petals")) && dens > 0.02) {
+    const isPetals = atmosSet.has("petals");
+    const count = Math.min(shot.foliage.length, Math.round(28 * Math.min(1.5, dens)));
+    for (let i = 0; i < count; i++) {
+      const p = shot.foliage[i];
+      const x = (((p.x + p.vx * tSec + Math.sin(tSec * 1.3 + p.phase) * 34) % W) + W) % W;
+      const y = (((p.y + p.vy * tSec) % H) + H) % H;
+      const col = isPetals
+        ? i % 2 === 0
+          ? "#FFD1DF"
+          : "#FFF2F6"
+        : i % 2 === 0
+          ? "#E07A2E"
+          : "#F2B84B";
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(p.rot + tSec * 1.4);
+      ctx.fillStyle = hexToRgba(col, p.a * alpha);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.r, p.r * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+}
+
+/** Faceless back-view silhouette (optional character mode). Never drawn for symbolic shots. */
+function drawFacelessSilhouette(
+  ctx: SKRSContext2D,
+  shot: DecodedShot,
+  localT: number,
+  alpha: number,
+) {
+  const spec = shot.timed.spec;
+  if (spec.symbolicOnly || spec.shotType === "detail") return;
+  const hy = shot.timed.plate.layout.horizonY01 * H;
+  const baseY = Math.min(H - 470, hy + 210);
+  const x = W * 0.5 + Math.sin(localT * 0.25) * 6;
+  const col = mixHex(spec.palette.near, "#000000", 0.45);
+  ctx.save();
+  ctx.globalAlpha = alpha * 0.95;
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  ctx.moveTo(x - 38, baseY);
+  ctx.quadraticCurveTo(x - 44, baseY - 120, x - 30, baseY - 170);
+  ctx.quadraticCurveTo(x, baseY - 186, x + 30, baseY - 170);
+  ctx.quadraticCurveTo(x + 44, baseY - 120, x + 38, baseY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x, baseY - 196, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = mixHex(spec.palette.light, "#FFFFFF", 0.4);
+  ctx.beginPath();
+  ctx.arc(x, baseY - 204, 17, Math.PI, 0);
+  ctx.fill();
+  ctx.strokeStyle = hexToRgba(spec.palette.light, 0.45 * alpha);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 30, baseY - 170);
+  ctx.quadraticCurveTo(x + 44, baseY - 120, x + 38, baseY);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function applyShotGrading(
+  ctx: SKRSContext2D,
+  shot: DecodedShot,
+  ctrl: KidsCinemaShotControls,
+  tSec: number,
+) {
+  const palette = shot.timed.spec.palette;
+
+  // 1. Warmth (-1 cool moonlight .. +1 warm amber)
+  if (Math.abs(ctrl.warmth) > 0.01) {
+    ctx.save();
+    if (ctrl.warmth > 0) {
+      const w = ctrl.warmth;
+      ctx.globalCompositeOperation = "soft-light";
+      ctx.fillStyle = `rgba(255,176,76,${(w * 0.34).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "screen";
+      ctx.fillStyle = `rgba(255,196,112,${(w * 0.11).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      const c = -ctrl.warmth;
+      ctx.globalCompositeOperation = "soft-light";
+      ctx.fillStyle = `rgba(78,148,255,${(c * 0.34).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "screen";
+      ctx.fillStyle = `rgba(110,175,255,${(c * 0.1).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  }
+
+  // 2. Saturation (0..2)
+  if (Math.abs(ctrl.saturation - 1) > 0.02) {
+    ctx.save();
+    if (ctrl.saturation < 1) {
+      ctx.globalCompositeOperation = "saturation";
+      ctx.fillStyle = `rgba(128,128,128,${(1 - ctrl.saturation).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      const boost = Math.min(1, ctrl.saturation - 1);
+      ctx.globalCompositeOperation = "soft-light";
+      ctx.fillStyle = hexToRgba(palette.accent, boost * 0.16);
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  }
+
+  // 3. Vignette (0..1)
+  if (ctrl.vignette > 0.01) {
+    const cx = ctrl.focusX01 * W;
+    const cy = ctrl.focusY01 * H;
+    const g = ctx.createRadialGradient(cx, cy, H * 0.26, W / 2, H / 2, H * 0.8);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, hexToRgba(mixHex(palette.near, "#000000", 0.68), Math.min(0.88, ctrl.vignette * 0.82)));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // 4. Deterministic subtle film grain (0..1)
+  if (ctrl.grain > 0.02) {
+    const frameStep = Math.floor(tSec * 24);
+    const ox = ((frameStep * 173) % 97) - 48;
+    const oy = ((frameStep * 293) % 131) - 65;
+    const ga = Math.min(0.14, ctrl.grain * 0.12);
+    const count = Math.min(shot.grainPts.length, Math.round(380 * ctrl.grain));
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+      const pt = shot.grainPts[i];
+      const gx = (((pt.x + ox * (i % 3 === 0 ? -1 : 1)) % W) + W) % W;
+      const gy = (((pt.y + oy * (i % 2 === 0 ? 1 : -1)) % H) + H) % H;
+      ctx.fillStyle = pt.light ? `rgba(255,250,240,${ga})` : `rgba(0,0,0,${ga})`;
+      ctx.fillRect(gx, gy, 2, 2);
+    }
+    ctx.restore();
+  }
+}
+
+function drawShot(
+  ctx: SKRSContext2D,
+  decoded: DecodedKidsCinemaAssets,
+  shot: DecodedShot,
+  tSec: number,
+  voiceEnergy: number,
+  alpha: number,
+) {
+  if (alpha <= 0.002) return;
+  const spec = shot.timed.spec;
+  const ctrl = clampShotControls(spec.controls);
+  const localT = Math.max(0, tSec - shot.timed.startSec);
+  const dur = Math.max(0.5, shot.timed.endSec - shot.timed.startSec);
+  const cam = cameraTransform(spec.camera, localT / dur, tSec, ctrl);
+
+  drawMultiPlaneOrStripParallax(ctx, shot, cam, ctrl, tSec, alpha);
+  drawAtmosphereAndBeams(ctx, shot, cam, ctrl, tSec, voiceEnergy, alpha);
+  if (decoded.characterMode === "faceless_silhouettes") {
+    drawFacelessSilhouette(ctx, shot, localT, alpha);
+  } else if (decoded.characterMode === "shaykh_3d_halal") {
+    renderShaykh3DStoryLayer({
+      ctx,
+      canvasW: W,
+      canvasH: H,
+      horizonY01: shot.timed.plate.layout.horizonY01,
+      spokenText: spec.text || spec.description || "",
+      environmentHint: spec.environment,
+      shotIndex: spec.shotIndex,
+      videoSeed: decoded.seed ?? 7,
+      symbolicOnly: spec.symbolicOnly,
+      localSec: localT,
+      alpha,
+    });
+  }
+}
+
+/** Renders all 9 `KidsCinemaTransition`s cleanly between `prev` and `shot`. */
+function renderShotWithTransition(
+  ctx: SKRSContext2D,
+  decoded: DecodedKidsCinemaAssets,
+  prev: DecodedShot | undefined,
+  shot: DecodedShot,
+  p: number,
+  tSec: number,
+  voiceEnergy: number,
+) {
+  if (p >= 1 || !prev) {
+    drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
+    return;
+  }
+
+  const kind = shot.timed.spec.transitionIn;
+  const e = easeInOut(p);
+  const ctrl = clampShotControls(shot.timed.spec.controls);
+
+  switch (kind) {
+    case "fade_black": {
+      if (p < 0.5) drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1 - p * 2);
+      else drawShot(ctx, decoded, shot, tSec, voiceEnergy, (p - 0.5) * 2);
+      break;
+    }
+    case "light_flash": {
+      drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
+      drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
+      const flash = Math.sin(p * Math.PI);
+      ctx.fillStyle = hexToRgba(mixHex(shot.timed.spec.palette.light, "#FFFFFF", 0.6), 0.58 * flash);
+      ctx.fillRect(0, 0, W, H);
+      break;
+    }
+    case "match_moon": {
+      drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
+      drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
+      const halo = Math.sin(p * Math.PI);
+      const mx = (shot.timed.plate.layout.moon?.x01 ?? 0.68) * W;
+      const my = (shot.timed.plate.layout.moon?.y01 ?? 0.16) * H;
+      const g = ctx.createRadialGradient(mx, my, 10, mx, my, 420);
+      g.addColorStop(0, hexToRgba("#FFF5D6", 0.48 * halo));
+      g.addColorStop(1, "rgba(255,245,214,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      break;
+    }
+    case "parallax_wipe": {
+      drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
+      const wipeX = W * (1 - e);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(wipeX, 0, W - wipeX + 2, H);
+      ctx.clip();
+      drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
+      ctx.restore();
+      const seam = ctx.createLinearGradient(wipeX - 48, 0, wipeX + 48, 0);
+      seam.addColorStop(0, "rgba(255,235,180,0)");
+      seam.addColorStop(0.5, hexToRgba(shot.timed.spec.palette.light, 0.5 * Math.sin(p * Math.PI)));
+      seam.addColorStop(1, "rgba(255,235,180,0)");
+      ctx.fillStyle = seam;
+      ctx.fillRect(wipeX - 48, 0, 96, H);
+      break;
+    }
+    case "lantern_iris": {
+      drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
+      const cx = ctrl.focusX01 * W;
+      const cy = ctrl.focusY01 * H;
+      const maxR = Math.hypot(W, H) * 0.85;
+      const r = Math.max(8, maxR * e);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
+      ctx.restore();
+      ctx.strokeStyle = hexToRgba(shot.timed.spec.palette.light, 0.55 * Math.sin(p * Math.PI));
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    }
+    case "page_turn": {
+      drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
+      const turnX = W * (1 - e);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, turnX, H);
+      ctx.clip();
+      drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
+      ctx.restore();
+      const curl = ctx.createLinearGradient(turnX - 36, 0, turnX + 44, 0);
+      curl.addColorStop(0, "rgba(255,245,220,0)");
+      curl.addColorStop(0.45, "rgba(255,245,220,0.42)");
+      curl.addColorStop(0.65, "rgba(0,0,0,0.45)");
+      curl.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = curl;
+      ctx.fillRect(turnX - 36, 0, 80, H);
+      break;
+    }
+    case "ink_bloom": {
+      drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
+      const maxR = Math.hypot(W, H) * 0.72;
+      const baseR = maxR * e;
+      ctx.save();
+      ctx.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const ang = (k / 5) * Math.PI * 2 + 0.4;
+        const bx = W * 0.5 + Math.cos(ang) * baseR * 0.24;
+        const by = H * 0.5 + Math.sin(ang) * baseR * 0.28;
+        ctx.moveTo(bx + baseR * 0.78, by);
+        ctx.arc(bx, by, Math.max(4, baseR * 0.78), 0, Math.PI * 2);
+      }
+      ctx.clip();
+      drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
+      ctx.restore();
+      break;
+    }
+    case "light_leak_sweep": {
+      drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
+      drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
+      const sweepX = -320 + (W + 640) * e;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const lg = ctx.createLinearGradient(sweepX - 240, 0, sweepX + 240, H * 0.3);
+      lg.addColorStop(0, "rgba(255,180,80,0)");
+      lg.addColorStop(0.5, hexToRgba("#FFB85C", 0.58 * Math.sin(p * Math.PI)));
+      lg.addColorStop(1, "rgba(255,180,80,0)");
+      ctx.fillStyle = lg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+      break;
+    }
+    case "dissolve":
+    default: {
+      drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
+      drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
+      break;
+    }
+  }
+}
+
+export function findActiveShotIndex(decoded: DecodedKidsCinemaAssets, tSec: number): number {
+  const shots = decoded.shots;
+  for (let i = shots.length - 1; i >= 0; i--) {
+    if (tSec >= shots[i].timed.startSec) return i;
+  }
+  return 0;
+}
+
+export function renderKidsCinemaFrame(params: {
+  ctx: SKRSContext2D;
+  decoded: DecodedKidsCinemaAssets;
+  tSec: number;
+  voiceEnergy?: number;
+}): { shotIndex: number; palette: TikTokOklchWorldPalette } {
+  const { ctx, decoded } = params;
+  const safeT = Number.isFinite(params.tSec) ? params.tSec : 0;
+  const voiceEnergy = clamp01(params.voiceEnergy ?? 0);
+
+  const idx = findActiveShotIndex(decoded, safeT);
+  const shot = decoded.shots[idx];
+  const prev = idx > 0 ? decoded.shots[idx - 1] : undefined;
+  const sinceStart = safeT - shot.timed.startSec;
+  const kind = shot.timed.spec.transitionIn;
+  const transDur =
+    kind === "fade_black"
+      ? TRANSITION_SEC * 1.35
+      : kind === "match_moon" || kind === "page_turn"
+        ? TRANSITION_SEC * 1.25
+        : TRANSITION_SEC;
+  const p = prev ? clamp01(sinceStart / transDur) : 1;
+
+  ctx.save();
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(0, 0, W, H);
+  ctx.imageSmoothingEnabled = true;
+
+  renderShotWithTransition(ctx, decoded, prev, shot, p, safeT, voiceEnergy);
+  applyShotGrading(ctx, shot, clampShotControls(shot.timed.spec.controls), safeT);
+
+  ctx.restore();
+  return { shotIndex: shot.timed.spec.shotIndex, palette: shot.worldPalette };
+}

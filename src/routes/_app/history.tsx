@@ -1,8 +1,9 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
+import { STUDIO_QUERY_KEYS, useGenerationHistoryQuery } from "@/hooks/use-studio-queries";
 import {
-  listGenerationHistory,
   deleteGenerationHistoryEntry,
   clearAllGenerationHistory,
   isItemWithinOneMonthCooldown,
@@ -95,13 +96,14 @@ function formatBulgarianDateTime(timestamp: number): { fullDate: string; time: s
 
 function HistoryPage() {
   const navigate = useNavigate();
-  const runListHistory = useServerFn(listGenerationHistory);
+  const queryClient = useQueryClient();
+  const { data: queriedItems, isLoading: loading, isFetching, refetch } = useGenerationHistoryQuery();
+  const items = queriedItems ?? [];
   const runDeleteEntry = useServerFn(deleteGenerationHistoryEntry);
   const runClearAll = useServerFn(clearAllGenerationHistory);
 
-  const [items, setItems] = useState<GenerationHistoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const refreshing = manualRefreshing || (isFetching && !loading);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"all" | GenerationType>("all");
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
@@ -112,27 +114,24 @@ function HistoryPage() {
 
   const loadHistory = async (isManualRefresh = false) => {
     try {
-      if (isManualRefresh) setRefreshing(true);
-      const data = await runListHistory();
-      setItems(data || []);
+      if (isManualRefresh) setManualRefreshing(true);
+      await refetch();
     } catch (e) {
       console.error("Failed to load generation history:", e);
       toast.error("Неуспешно зареждане на историята");
     } finally {
-      setLoading(false);
-      if (isManualRefresh) setRefreshing(false);
+      if (isManualRefresh) setManualRefreshing(false);
     }
   };
-
-  useEffect(() => {
-    loadHistory();
-  }, []);
 
   const handleDelete = async (id: string) => {
     try {
       setDeletingId(id);
       await runDeleteEntry({ data: { id } });
-      setItems((prev) => prev.filter((item) => item.id !== id));
+      queryClient.setQueryData<GenerationHistoryItem[]>(
+        STUDIO_QUERY_KEYS.generationHistory,
+        (prev) => (prev ? prev.filter((item) => item.id !== id) : []),
+      );
       toast.success("Записът е премахнат от историята");
     } catch (e) {
       toast.error("Грешка при изтриване на записа");
@@ -144,7 +143,7 @@ function HistoryPage() {
   const handleClearAll = async () => {
     try {
       await runClearAll();
-      setItems([]);
+      queryClient.setQueryData<GenerationHistoryItem[]>(STUDIO_QUERY_KEYS.generationHistory, []);
       setClearDialogOpen(false);
       toast.success("Цялата история беше успешно изчистена");
     } catch (e) {

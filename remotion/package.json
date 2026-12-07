@@ -9,13 +9,13 @@
   },
   "dependencies": {
     "@react-three/fiber": "^9.1.2",
-    "@remotion/bundler": "4.0.286",
-    "@remotion/cli": "4.0.286",
-    "@remotion/renderer": "4.0.286",
-    "@remotion/three": "4.0.286",
+    "@remotion/bundler": "^4.0.286",
+    "@remotion/cli": "^4.0.286",
+    "@remotion/renderer": "^4.0.286",
+    "@remotion/three": "^4.0.286",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "remotion": "4.0.286",
+    "remotion": "^4.0.286",
     "three": "^0.175.0"
   },
   "devDependencies": {

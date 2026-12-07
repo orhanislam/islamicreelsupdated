@@ -1,6 +1,10 @@
 /// <reference path="../types/declarations.d.ts" />
 import { createServerFn } from "@tanstack/react-start";
-import { getJobsDir } from "./render.functions";
+import { z } from "zod";
+import { readJsonWithBackupRecovery, writeJsonWithBackup } from "./fortress-guards";
+import { emitStudioEvent } from "./studio-events";
+import { getStudioFilePath } from "./studio-storage";
+import { scheduleSupabaseMirror, withCollectionLock } from "./studio-db";
 
 export interface ShopAutoReplyRule {
   id: string;
@@ -122,72 +126,99 @@ export function renderShopReplyMessage(
 }
 
 async function getAutoReplyPaths() {
-  const path = await import("path");
-  const dir = await getJobsDir();
+  const [configPath, statePath] = await Promise.all([
+    getStudioFilePath("shop_auto_reply_config.json"),
+    getStudioFilePath("shop_auto_reply_state.json"),
+  ]);
+  return { configPath, statePath };
+}
+
+function normalizeShopAutoReplyConfig(
+  parsed: Partial<ShopAutoReplyConfig> | null | undefined,
+): ShopAutoReplyConfig {
+  if (!parsed || typeof parsed !== "object") {
+    return { ...DEFAULT_SHOP_AUTO_REPLY_CONFIG, rules: [...DEFAULT_SHOP_AUTO_REPLY_RULES], recentLogs: [] };
+  }
   return {
-    configPath: path.join(dir, "shop_auto_reply_config.json"),
-    statePath: path.join(dir, "shop_auto_reply_state.json"),
+    ...DEFAULT_SHOP_AUTO_REPLY_CONFIG,
+    ...parsed,
+    enabled: Boolean(parsed.enabled),
+    storeName: String(parsed.storeName ?? "").trim().slice(0, 120),
+    storeUrl: String(parsed.storeUrl ?? "").trim().slice(0, 500),
+    tiktokHandle: String(parsed.tiktokHandle || "orhan.islam").trim().slice(0, 80),
+    maxRepliesPerSweep: Math.min(10, Math.max(1, Number(parsed.maxRepliesPerSweep) || 5)),
+    totalRepliesSent: Math.max(0, Number(parsed.totalRepliesSent) || 0),
+    rules:
+      Array.isArray(parsed.rules) && parsed.rules.length > 0
+        ? parsed.rules
+        : [...DEFAULT_SHOP_AUTO_REPLY_RULES],
+    recentLogs: Array.isArray(parsed.recentLogs) ? parsed.recentLogs.slice(0, 40) : [],
   };
 }
 
 export async function readShopAutoReplyConfigDirect(): Promise<ShopAutoReplyConfig> {
-  const fs = (await import("fs")).promises;
-  const { configPath } = await getAutoReplyPaths();
-  try {
-    const parsed = JSON.parse(await fs.readFile(configPath, "utf-8"));
-    return {
-      ...DEFAULT_SHOP_AUTO_REPLY_CONFIG,
-      ...parsed,
-      rules:
-        Array.isArray(parsed?.rules) && parsed.rules.length > 0
-          ? parsed.rules
-          : DEFAULT_SHOP_AUTO_REPLY_RULES,
-      recentLogs: Array.isArray(parsed?.recentLogs) ? parsed.recentLogs.slice(0, 40) : [],
-    };
-  } catch {
-    return { ...DEFAULT_SHOP_AUTO_REPLY_CONFIG };
-  }
+  return withCollectionLock("shop_auto_reply_config.json", async () => {
+    const { configPath } = await getAutoReplyPaths();
+    const parsed = await readJsonWithBackupRecovery<Partial<ShopAutoReplyConfig> | null>(
+      configPath,
+      null,
+    );
+    return normalizeShopAutoReplyConfig(parsed);
+  });
 }
 
 export async function writeShopAutoReplyConfigDirect(
   updates: Partial<ShopAutoReplyConfig>,
 ): Promise<ShopAutoReplyConfig> {
-  const fs = (await import("fs")).promises;
-  const { configPath } = await getAutoReplyPaths();
-  const cur = await readShopAutoReplyConfigDirect();
-  const next: ShopAutoReplyConfig = {
-    ...cur,
-    ...updates,
-    maxRepliesPerSweep: Math.min(10, Math.max(1, Number(updates.maxRepliesPerSweep ?? cur.maxRepliesPerSweep) || 5)),
-    recentLogs: Array.isArray(updates.recentLogs ?? cur.recentLogs)
-      ? (updates.recentLogs ?? cur.recentLogs).slice(0, 40)
-      : [],
-  };
-  const tmp = `${configPath}.tmp.${Date.now()}`;
-  await fs.writeFile(tmp, JSON.stringify(next, null, 2), "utf-8");
-  await fs.rename(tmp, configPath);
-  return next;
+  return withCollectionLock("shop_auto_reply_config.json", async () => {
+    const { configPath } = await getAutoReplyPaths();
+    const parsedCur = await readJsonWithBackupRecovery<Partial<ShopAutoReplyConfig> | null>(
+      configPath,
+      null,
+    );
+    const cur = normalizeShopAutoReplyConfig(parsedCur);
+    const next = normalizeShopAutoReplyConfig({
+      ...cur,
+      ...updates,
+      maxRepliesPerSweep: Math.min(
+        10,
+        Math.max(1, Number(updates.maxRepliesPerSweep ?? cur.maxRepliesPerSweep) || 5),
+      ),
+      recentLogs: Array.isArray(updates.recentLogs ?? cur.recentLogs)
+        ? (updates.recentLogs ?? cur.recentLogs)!.slice(0, 40)
+        : [],
+    });
+    await writeJsonWithBackup(configPath, next);
+    emitStudioEvent({
+      type: "shop:updated",
+      enabled: next.enabled,
+      timestamp: Date.now(),
+    });
+    scheduleSupabaseMirror("shop_auto_reply", async () => next);
+    return next;
+  });
 }
 
 async function readRepliedCommentIdSet(): Promise<Set<string>> {
-  const fs = (await import("fs")).promises;
-  const { statePath } = await getAutoReplyPaths();
-  try {
-    const parsed = JSON.parse(await fs.readFile(statePath, "utf-8"));
+  return withCollectionLock("shop_auto_reply_state.json", async () => {
+    const { statePath } = await getAutoReplyPaths();
+    const parsed = await readJsonWithBackupRecovery<{ repliedIds?: unknown[] } | null>(
+      statePath,
+      null,
+    );
     if (Array.isArray(parsed?.repliedIds)) {
       return new Set<string>(parsed.repliedIds.map(String));
     }
-  } catch {}
-  return new Set<string>();
+    return new Set<string>();
+  });
 }
 
 async function saveRepliedCommentIdSet(ids: Set<string>): Promise<void> {
-  const fs = (await import("fs")).promises;
-  const { statePath } = await getAutoReplyPaths();
-  const arr = Array.from(ids).slice(-2000);
-  const tmp = `${statePath}.tmp.${Date.now()}`;
-  await fs.writeFile(tmp, JSON.stringify({ repliedIds: arr, updatedAt: Date.now() }, null, 2), "utf-8");
-  await fs.rename(tmp, statePath);
+  return withCollectionLock("shop_auto_reply_state.json", async () => {
+    const { statePath } = await getAutoReplyPaths();
+    const arr = Array.from(ids).slice(-2000);
+    await writeJsonWithBackup(statePath, { repliedIds: arr, updatedAt: Date.now() });
+  });
 }
 
 /**
@@ -379,12 +410,29 @@ export async function runTikTokBuyerCommentSweepDirect(options?: {
   };
 }
 
+const shopAutoReplyRuleSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  labelBg: z.string().trim().min(1).max(160),
+  enabled: z.boolean(),
+  keywords: z.array(z.string().trim().max(80)).max(40),
+  replyTemplate: z.string().trim().min(1).max(800),
+});
+
+const shopAutoReplyUpdateSchema = z.object({
+  enabled: z.boolean().optional(),
+  storeName: z.string().max(120).optional(),
+  storeUrl: z.string().max(500).optional(),
+  tiktokHandle: z.string().max(80).optional(),
+  maxRepliesPerSweep: z.number().int().min(1).max(10).optional(),
+  rules: z.array(shopAutoReplyRuleSchema).max(20).optional(),
+});
+
 export const getShopAutoReplyConfigFn = createServerFn({ method: "GET" }).handler(async () => {
   return await readShopAutoReplyConfigDirect();
 });
 
 export const saveShopAutoReplyConfigFn = createServerFn({ method: "POST" })
-  .validator((input: Partial<ShopAutoReplyConfig>) => input)
+  .validator((input: Partial<ShopAutoReplyConfig>) => shopAutoReplyUpdateSchema.parse(input || {}))
   .handler(async ({ data }) => {
     return await writeShopAutoReplyConfigDirect(data);
   });

@@ -1,11 +1,23 @@
+import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { listPublicSeoVideos, type PublicSeoVideoItem } from "@/lib/public-videos-seo.functions";
-import { BookOpen, Clock, ExternalLink, Film, Play, ShieldCheck } from "lucide-react";
+import { BookOpen, Clock, ExternalLink, Film, Play, Search, ShieldCheck, X } from "lucide-react";
 
 export const Route = createFileRoute("/videos/")({
   loader: async () => {
-    const videos = await listPublicSeoVideos();
-    return { videos };
+    if (import.meta.env.SSR) {
+      const { listPublicSeoVideosDirect } = await import("@/lib/public-videos-seo.functions");
+      const videos = await listPublicSeoVideosDirect();
+      return { videos };
+    }
+    const res = await fetch("/api/public/videos", {
+      headers: { accept: "application/json" },
+    });
+    if (!res.ok) {
+      return { videos: [] as PublicSeoVideoItem[] };
+    }
+    const data = (await res.json()) as { videos?: PublicSeoVideoItem[] };
+    return { videos: Array.isArray(data?.videos) ? data.videos : [] };
   },
   head: () => ({
     meta: [
@@ -24,6 +36,39 @@ export const Route = createFileRoute("/videos/")({
 
 function PublicVideosArchivePage() {
   const { videos } = Route.useLoaderData();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<"all" | "quran" | "hadith">("all");
+
+  const counts = useMemo(() => {
+    let quran = 0;
+    let hadith = 0;
+    for (const v of videos) {
+      if (v.category === "hadith") hadith++;
+      else quran++;
+    }
+    return { all: videos.length, quran, hadith };
+  }, [videos]);
+
+  const filteredVideos = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return videos.filter((v: PublicSeoVideoItem) => {
+      if (categoryFilter !== "all" && v.category !== categoryFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = [
+        v.title,
+        v.cleanTopicBg,
+        v.citationBg,
+        v.dalilTextBg,
+        v.explanationBg,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [videos, categoryFilter, searchQuery]);
 
   return (
     <div className="min-h-screen bg-[#04070F] text-slate-100">
@@ -62,6 +107,57 @@ function PublicVideosArchivePage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-8">
+        {videos.length > 0 && (
+          <div className="mb-7 flex flex-col gap-3 rounded-2xl border border-slate-800/90 bg-[#080E1C]/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 max-w-md">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-400/80" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Търси по сура, хадис, тема или ключова дума..."
+                className="w-full rounded-xl border border-slate-700/80 bg-[#04070F] py-2 pl-10 pr-9 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400/60 focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Изчисти търсенето"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              {(
+                [
+                  { id: "all", label: `Всички (${counts.all})` },
+                  { id: "quran", label: `Свещен Коран (${counts.quran})` },
+                  { id: "hadith", label: `Сахих Сунна (${counts.hadith})` },
+                ] as const
+              ).map((tab) => {
+                const active = categoryFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setCategoryFilter(tab.id)}
+                    className={`rounded-xl border px-3 py-1.5 font-semibold transition cursor-pointer ${
+                      active
+                        ? "border-amber-400/60 bg-amber-500/20 text-amber-200"
+                        : "border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {videos.length === 0 ? (
           <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-12 text-center">
             <Film className="mx-auto h-10 w-10 text-amber-400/70" />
@@ -70,9 +166,26 @@ function PublicVideosArchivePage() {
               Всяко завършено и верифицирано видео се появява автоматично тук с пълни SEO метаданни за Google Video.
             </p>
           </div>
+        ) : filteredVideos.length === 0 ? (
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-10 text-center">
+            <Search className="mx-auto h-9 w-9 text-amber-400/70" />
+            <h2 className="mt-3 text-base font-semibold text-white">
+              Няма намерени видеа за избраното търсене
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setCategoryFilter("all");
+              }}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 transition cursor-pointer"
+            >
+              Покажи всички видеа
+            </button>
+          </div>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {videos.map((v: PublicSeoVideoItem) => (
+            {filteredVideos.map((v: PublicSeoVideoItem) => (
               <article
                 key={v.jobId}
                 className="group flex flex-col overflow-hidden rounded-2xl border border-amber-500/20 bg-gradient-to-b from-[#0B1222] to-[#060A14] shadow-xl transition hover:border-amber-400/50"
@@ -115,7 +228,7 @@ function PublicVideosArchivePage() {
                   <div className="mt-auto flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs text-slate-400">
                     <span className="inline-flex items-center gap-1 text-emerald-400">
                       <BookOpen className="h-3.5 w-3.5" />
-                      Сахих Далил
+                      {v.category === "hadith" ? "Сахих Сунна" : "Свещен Коран"}
                     </span>
                     <Link
                       to="/videos/$slug"

@@ -317,6 +317,13 @@ export function getHalalVideoByConceptId(
 }
 
 export function getVideoCacheDir(): string {
+  const customDir =
+    typeof process !== "undefined" && typeof process.env?.NUR_STUDIO_DATA_DIR === "string"
+      ? process.env.NUR_STUDIO_DATA_DIR.trim()
+      : "";
+  if (customDir) {
+    return `${customDir}/video_cache`.replace(/\\/g, "/");
+  }
   const home = process.env.USERPROFILE || process.env.HOME || ".";
   return `${home}/.islamicreels_jobs/video_cache`.replace(/\\/g, "/");
 }
@@ -328,8 +335,9 @@ export function getFallbackVideoDir(): string {
 export async function ensureFallbackVideoExists(asset: CuratedHalalVideoAsset): Promise<string> {
   const fs = await import("fs/promises");
   const path = await import("path");
-  const os = await import("os");
-  const fallbackDir = path.join(os.homedir(), ".islamicreels_jobs", "video_cache", "fallback");
+  const { getStudioDataDir } = await import("./studio-storage");
+  const baseDir = await getStudioDataDir();
+  const fallbackDir = path.join(baseDir, "video_cache", "fallback");
   await fs.mkdir(fallbackDir, { recursive: true }).catch(() => {});
   const targetPath = path.join(fallbackDir, asset.filename);
 

@@ -3,7 +3,6 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
-  useRouter,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -16,18 +15,27 @@ import { Toaster } from "sonner";
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
+      <div className="max-w-md rounded-2xl border border-amber-500/30 bg-card/80 backdrop-blur-xl p-8 text-center shadow-2xl">
+        <div className="mx-auto mb-4 size-12 rounded-full bg-primary/15 border border-primary/40 text-primary grid place-items-center font-arabic text-2xl">
+          ن
+        </div>
+        <h1 className="text-5xl font-extrabold text-amber-300 font-mono">404</h1>
+        <h2 className="mt-3 text-xl font-bold text-foreground">Страницата не е намерена</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+          Търсената страница не съществува или е преместена в друг модул на Nur Studio.
         </p>
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Go home
+            Начална страница
+          </Link>
+          <Link
+            to="/studio"
+            className="inline-flex items-center justify-center rounded-xl border border-border bg-secondary/60 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
+          >
+            Към AI Офиса
           </Link>
         </div>
       </div>
@@ -35,34 +43,37 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error }: { error: Error; reset: () => void }) {
   console.error(error);
-  const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+      <div className="max-w-md rounded-2xl border border-amber-500/30 bg-card/80 backdrop-blur-xl p-8 text-center shadow-2xl">
+        <div className="mx-auto mb-4 size-12 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 grid place-items-center font-arabic text-2xl">
+          ن
+        </div>
+        <h1 className="text-xl font-bold tracking-tight text-foreground">
+          Временна грешка при зареждане на модула
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          Възникна неочаквано прекъсване. Можете да презаредите страницата или да се върнете към началния екран.
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
           <button
+            type="button"
             onClick={() => {
               window.location.reload();
             }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 cursor-pointer"
+            className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 cursor-pointer"
           >
             Презареди страницата
           </button>
           <a
             href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            className="inline-flex items-center justify-center rounded-xl border border-border bg-secondary/60 px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
           >
             Към началната страница
           </a>
@@ -116,6 +127,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         rel: "stylesheet",
         href: appCss,
+      },
+      {
+        rel: "manifest",
+        href: "/manifest.webmanifest",
+      },
+      {
+        rel: "icon",
+        type: "image/svg+xml",
+        href: "/icon.svg",
+      },
+      {
+        rel: "apple-touch-icon",
+        sizes: "192x192",
+        href: "/icon-192.png",
       },
     ],
     scripts: [

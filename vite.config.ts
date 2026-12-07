@@ -10,6 +10,28 @@ export default defineConfig({
   tanstackStart: {
     server: { entry: "server" },
   },
+  vite: {
+    environments: {
+      client: {
+        build: {
+          chunkSizeWarningLimit: 900,
+          rollupOptions: {
+            output: {
+              manualChunks(id: string) {
+                if (!id.includes("node_modules")) return undefined;
+                if (id.includes("jszip")) return "vendor-zip";
+                if (id.includes("recharts") || id.includes("d3-")) return "vendor-charts";
+                if (id.includes("framer-motion") || id.includes("gsap")) return "vendor-motion";
+                if (id.includes("@radix-ui/")) return "vendor-radix";
+                if (id.includes("lucide-react")) return "vendor-icons";
+                return undefined;
+              },
+            },
+          },
+        },
+      },
+    },
+  },
   // Override lovable's cloudflare preset for server-side video rendering
   nitro: {
     preset: "node-server",

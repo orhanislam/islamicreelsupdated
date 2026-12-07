@@ -274,11 +274,11 @@ export async function extractTtsProsodyFromAudioFile(params: {
       }, 8000);
 
       proc.stdout.on("data", (chunk: Buffer) => pcmChunks.push(chunk));
-      proc.on("error", (err) => {
+      proc.on("error", (err: Error) => {
         clearTimeout(killTimer);
         reject(err);
       });
-      proc.on("close", (code) => {
+      proc.on("close", (code: number | null) => {
         clearTimeout(killTimer);
         if (code === 0 && pcmChunks.length > 0) resolve();
         else reject(new Error(`FFmpeg PCM exited with code ${code}`));

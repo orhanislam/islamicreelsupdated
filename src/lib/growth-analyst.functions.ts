@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getJobsDir } from "./render.functions";
+import { readJsonWithBackupRecovery, writeJsonWithBackup } from "./fortress-guards";
+import { withCollectionLock } from "./studio-db";
 import type { MotionPaletteId } from "./motion-graphics-director";
 
 export interface GrowthLiveDiagnostics {
@@ -70,7 +72,9 @@ export async function getGrowthAnalystInsightsDirect(forceRefresh = false): Prom
 
   if (!forceRefresh) {
     try {
-      const cached: GrowthInsightsReport = JSON.parse(await fs.readFile(cachePath, "utf-8"));
+      const cached = await withCollectionLock("growth_insights.json", () =>
+        readJsonWithBackupRecovery<GrowthInsightsReport | null>(cachePath, null),
+      );
       if (cached && typeof cached.cachedUntil === "number" && Date.now() < cached.cachedUntil) {
         return cached;
       }
@@ -280,7 +284,10 @@ export async function getGrowthAnalystInsightsDirect(forceRefresh = false): Prom
   let recentTitles: string[] = [];
   try {
     const dir = await getJobsDir();
-    const histRaw = JSON.parse(await fs.readFile(path.join(dir, "generation_history.json"), "utf-8"));
+    const histRaw = await readJsonWithBackupRecovery<any>(
+      path.join(dir, "generation_history.json"),
+      [],
+    );
     const items = Array.isArray(histRaw) ? histRaw : histRaw?.items || histRaw?.entries || [];
     recentTitles = items
       .slice(0, 20)
@@ -345,7 +352,9 @@ export async function getGrowthAnalystInsightsDirect(forceRefresh = false): Prom
   };
 
   try {
-    await fs.writeFile(cachePath, JSON.stringify(report, null, 2), "utf-8");
+    await withCollectionLock("growth_insights.json", () =>
+      writeJsonWithBackup(cachePath, report),
+    );
   } catch {}
 
   return report;

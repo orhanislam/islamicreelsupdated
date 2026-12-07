@@ -3949,7 +3949,16 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       drawOpeningSanctuaryDoor(ctx, cx + 65, groundY, 270, 395, closeP, pal, sceneAlpha);
       const bx = lerp(cx - 120, cx - 45, easeOutCubic(clamp01(p / 0.55)));
       const rig = blendPoseRig(POSE_PUSH_OPEN_DOOR, POSE_SHIELD_BRACE, clamp01((p - 0.45) / 0.45));
-      drawHero(bx, 1.04, 1, rig);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: bx,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
       break;
     }
 
@@ -3958,7 +3967,16 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       const giveP = clamp01((p - 0.45) / 0.45);
       const bx = lerp(240, cx - 40, walkP);
       const rig = p < 0.5 ? buildWalkPoseRig(localT * 5.2, { carryRightArm: true }) : blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, giveP);
-      const sk = drawHero(bx, 1.05, 1, rig);
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: bx,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
       const gx = p < 0.5 ? sk.rHand.x + 14 : lerp(sk.rHand.x + 14, cx + 95, giveP);
       const gy = p < 0.5 ? sk.rHand.y : lerp(sk.rHand.y, groundY - 26, giveP);
       drawSoftGlow(ctx, gx, gy, 46 + giveP * 58, pal, (0.45 + giveP * 0.45) * sceneAlpha);
@@ -3974,7 +3992,16 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
     case "tadabbur_starry_sky": {
       const calmP = easeInOutCubic(p);
       const rig = blendPoseRig(POSE_STAND_IDLE, { ...POSE_DUA_RAISED, headTilt: -0.34, lShoulder: 0.45, rShoulder: 0.52 }, calmP);
-      const sk = drawHero(cx, 1.06, 1, rig);
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: cx,
+        groundY,
+        scale: 1.06,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
       drawSoftGlow(ctx, cx, 640, 140 + calmP * 110, pal, (0.35 + calmP * 0.42) * sceneAlpha);
       drawVolumetricRay(ctx, cx, 580, sk.head.x, groundY, 48, 170, pal, 0.28 * calmP * sceneAlpha);
       break;
@@ -3983,7 +4010,16 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
     case "steady_heart_storm": {
       const steadyP = clamp01(p);
       const rig = blendPoseRig(POSE_SHIELD_BRACE, POSE_HEART_HANDS, clamp01((p - 0.35) / 0.5));
-      const sk = drawHero(cx, 1.08, 1, rig);
+      const sk = drawArticulatedKinematicsPerson(ctx, {
+        x: cx,
+        groundY,
+        scale: 1.08,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
       drawSoftGlow(ctx, sk.chest.x, sk.chest.y, 44 + steadyP * 56, pal, (0.5 + steadyP * 0.42) * sceneAlpha);
       drawFloorRipples(ctx, cx, groundY, 240 * steadyP, 3, localT, pal, 0.65 * sceneAlpha);
       break;

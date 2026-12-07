@@ -14,6 +14,17 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import {
+  assertSafeAssetId,
+  assertSafeExternalWebhookUrl,
+  isMaskedSecret,
+  maskSecretKey,
+  mergeMaskedSecret,
+  openHiggsfieldConfigInputSchema,
+} from "./api-security";
+import { mutateCollectionJson, readCollectionJson, withCollectionLock } from "./studio-db";
+import { emitStudioEvent } from "./studio-events";
+import { getStudioDataDir, getStudioFilePath, getStudioSubdirPath } from "./studio-storage";
+import {
   buildSalafiHalalAnimationPrompt,
   getOpenHiggsfieldModel,
   parseOpenHiggsfieldSettings,
@@ -257,55 +268,45 @@ export function createOpenHiggsfieldPlatformClient(options: {
 }
 
 // ============================================================================
-// 2. SERVER-ONLY DYNAMIC STORAGE HELPERS (`os.homedir()/.islamicreels_jobs/`)
+// 2. SERVER-ONLY DYNAMIC STORAGE HELPERS (`NUR_STUDIO_DATA_DIR` ISOLATED)
 // ============================================================================
 
 async function getStoragePaths() {
-  const os = await import("node:os");
-  const path = await import("node:path");
-  const baseDir = path.join(os.homedir(), ".islamicreels_jobs");
+  const [baseDir, galleryFile, configFile, mediaDir] = await Promise.all([
+    getStudioDataDir(),
+    getStudioFilePath("open_higgsfield_gallery.json"),
+    getStudioFilePath("open_higgsfield_config.json"),
+    getStudioSubdirPath("open_higgsfield_media"),
+  ]);
   return {
     baseDir,
-    galleryFile: path.join(baseDir, "open_higgsfield_gallery.json"),
-    configFile: path.join(baseDir, "open_higgsfield_config.json"),
-    mediaDir: path.join(baseDir, "open_higgsfield_media"),
+    galleryFile,
+    configFile,
+    mediaDir,
   };
 }
 
 async function ensureStorageDirs() {
-  const fs = await import("node:fs/promises");
-  const { baseDir, mediaDir } = await getStoragePaths();
-  await fs.mkdir(baseDir, { recursive: true }).catch(() => {});
-  await fs.mkdir(mediaDir, { recursive: true }).catch(() => {});
+  await getStoragePaths();
 }
 
-let galleryMutex: Promise<unknown> = Promise.resolve();
 function withGalleryLock<T>(task: () => Promise<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    galleryMutex = galleryMutex
-      .catch(() => {})
-      .then(task)
-      .then(resolve, reject);
-  });
+  return withCollectionLock("open_higgsfield_gallery.json", task);
+}
+
+export async function readSavedHiggsfieldConfigDirect(): Promise<StoredOpenHiggsfieldConfig> {
+  const parsed = await readCollectionJson<StoredOpenHiggsfieldConfig>("open_higgsfield_config.json", {});
+  return parsed && typeof parsed === "object" ? parsed : {};
 }
 
 async function readSavedConfigDirect(): Promise<StoredOpenHiggsfieldConfig> {
-  try {
-    const fs = await import("node:fs/promises");
-    const { configFile } = await getStoragePaths();
-    const raw = await fs.readFile(configFile, "utf-8");
-    const parsed = JSON.parse(raw) as StoredOpenHiggsfieldConfig;
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
+  return readSavedHiggsfieldConfigDirect();
 }
 
 async function writeSavedConfigDirect(cfg: StoredOpenHiggsfieldConfig): Promise<void> {
-  const fs = await import("node:fs/promises");
-  await ensureStorageDirs();
-  const { configFile } = await getStoragePaths();
-  await fs.writeFile(configFile, JSON.stringify(cfg, null, 2), { encoding: "utf-8", mode: 0o600 });
+  await mutateCollectionJson<StoredOpenHiggsfieldConfig>("open_higgsfield_config.json", {}, () => ({
+    next: cfg,
+  }));
 }
 
 async function resolveServerCredentials(transient?: {
@@ -326,7 +327,7 @@ async function resolveServerCredentials(transient?: {
   let higgsfieldApiKey: string | null = null;
   let higgsfieldSource: "env" | "saved" | "none" = "none";
 
-  if (transient?.apiKey?.trim()) {
+  if (transient?.apiKey?.trim() && !isMaskedSecret(transient.apiKey)) {
     try {
       higgsfieldApiKey = normalizeHiggsfieldKeyPair(transient.apiKey, transient.apiSecret);
       higgsfieldSource = "saved";
@@ -353,11 +354,14 @@ async function resolveServerCredentials(transient?: {
     }
   }
 
-  const apiBaseUrl =
+  const candidateBaseUrl =
     transient?.baseUrl?.trim() ||
     saved.apiBaseUrl?.trim() ||
     envBaseUrl ||
     DEFAULT_HIGGSFIELD_BASE_URL;
+
+  const safeUrl = await assertSafeExternalWebhookUrl(candidateBaseUrl, { skipDnsLookup: false });
+  const apiBaseUrl = safeUrl.toString().replace(/\/$/, "");
 
   const falKey = envFal || saved.falKey?.trim() || null;
   const geminiConfigured = Boolean(envGemini);
@@ -375,25 +379,59 @@ async function readGalleryRawDirect(): Promise<OpenHiggsfieldGalleryItem[]> {
   try {
     const fs = await import("node:fs/promises");
     const { galleryFile } = await getStoragePaths();
-    const raw = await fs.readFile(galleryFile, "utf-8");
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as OpenHiggsfieldGalleryItem[]) : [];
+    const { readJsonWithBackupRecovery } = await import("./fortress-guards");
+    const parsed = await readJsonWithBackupRecovery<OpenHiggsfieldGalleryItem[]>(galleryFile, []);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
-async function writeGalleryRawDirect(items: OpenHiggsfieldGalleryItem[]): Promise<void> {
-  const fs = await import("node:fs/promises");
+async function writeGalleryRawDirect(items: OpenHiggsfieldGalleryItem[], reason = "updated"): Promise<void> {
   await ensureStorageDirs();
   const { galleryFile } = await getStoragePaths();
+  const { writeJsonWithBackup } = await import("./fortress-guards");
+  const { scheduleSupabaseMirror } = await import("./studio-db");
   // Keep favorites plus most recent MAX_GALLERY_ITEMS non-favorites (mirrors open-higgsfield cap)
   const favorites = items.filter((i) => i.favorite);
   const nonFavs = items.filter((i) => !i.favorite).slice(0, MAX_GALLERY_ITEMS);
   const merged = [...favorites, ...nonFavs]
     .filter((item, idx, arr) => arr.findIndex((x) => x.id === item.id) === idx)
     .sort((a, b) => b.createdAt - a.createdAt);
-  await fs.writeFile(galleryFile, JSON.stringify(merged, null, 2), "utf-8");
+  await writeJsonWithBackup(galleryFile, merged);
+  emitStudioEvent({
+    type: "higgsfield:updated",
+    reason,
+    timestamp: Date.now(),
+  });
+  scheduleSupabaseMirror("open_higgsfield_gallery", async () =>
+    merged.slice(0, 60).map((it) => ({
+      ...it,
+      mediaUrls: it.mediaUrls.filter((u) => !u.startsWith("data:")),
+    })),
+  );
+}
+
+async function hydrateLocalMediaStreamUrls(
+  items: OpenHiggsfieldGalleryItem[],
+): Promise<OpenHiggsfieldGalleryItem[]> {
+  const path = await import("node:path");
+  return items.map((item) => {
+    const firstUrl = item.mediaUrls[0] || "";
+    if (firstUrl && !firstUrl.startsWith("local://") && !firstUrl.startsWith("data:")) {
+      return item;
+    }
+    const localPath = item.localMediaPaths?.[0];
+    if (!localPath) return item;
+    const filename = path.basename(localPath);
+    if (!/^[a-zA-Z0-9._-]+\.(png|jpg|jpeg|webp|mp4|webm)$/i.test(filename)) {
+      return item;
+    }
+    return {
+      ...item,
+      mediaUrls: [`/api/studio/higgsfield-media/${encodeURIComponent(filename)}`],
+    };
+  });
 }
 
 async function hydrateLocalMediaDataUrls(
@@ -435,7 +473,7 @@ export async function getOpenHiggsfieldConfigStatusDirect(): Promise<OpenHiggsfi
   return {
     higgsfieldConfigured: Boolean(creds.higgsfieldApiKey),
     higgsfieldSource: creds.higgsfieldSource,
-    higgsfieldKeyPreview: creds.higgsfieldApiKey ? maskSecret(creds.higgsfieldApiKey) : "",
+    higgsfieldKeyPreview: creds.higgsfieldApiKey ? maskSecretKey(creds.higgsfieldApiKey) : "",
     apiBaseUrl: creds.apiBaseUrl,
     falConfigured: Boolean(creds.falKey),
     geminiConfigured: creds.geminiConfigured,
@@ -446,42 +484,44 @@ export async function getOpenHiggsfieldConfigStatusDirect(): Promise<OpenHiggsfi
   };
 }
 
-export async function saveOpenHiggsfieldConfigDirect(input: {
+export async function saveOpenHiggsfieldConfigDirect(rawInput: {
   apiKey?: string;
   apiSecret?: string;
   apiBaseUrl?: string;
   falKey?: string;
 }): Promise<OpenHiggsfieldConfigStatus> {
+  const input = openHiggsfieldConfigInputSchema.parse(rawInput || {});
   const existing = await readSavedConfigDirect();
   const next: StoredOpenHiggsfieldConfig = { ...existing, updatedAt: Date.now() };
 
-  if (input.apiKey?.trim()) {
-    next.higgsfieldApiKey = normalizeHiggsfieldKeyPair(input.apiKey, input.apiSecret);
+  if (input.apiKey !== undefined) {
+    if (!input.apiKey.trim()) {
+      delete next.higgsfieldApiKey;
+    } else if (!isMaskedSecret(input.apiKey)) {
+      next.higgsfieldApiKey = normalizeHiggsfieldKeyPair(input.apiKey, input.apiSecret);
+    }
   }
   if (input.apiBaseUrl !== undefined) {
     const cleanUrl = input.apiBaseUrl.trim();
     if (cleanUrl) {
-      let parsed: URL;
-      try {
-        parsed = new URL(cleanUrl);
-      } catch {
-        throw new Error("Невалиден API Base URL (пример: https://platform.higgsfield.ai)");
-      }
-      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-        throw new Error("API Base URL трябва да започва с https://");
-      }
-      next.apiBaseUrl = cleanUrl.replace(/\/$/, "");
+      const safeParsed = await assertSafeExternalWebhookUrl(cleanUrl);
+      next.apiBaseUrl = safeParsed.toString().replace(/\/$/, "");
     } else {
       delete next.apiBaseUrl;
     }
   }
   if (input.falKey !== undefined) {
-    const cleanFal = input.falKey.trim();
-    if (cleanFal) next.falKey = cleanFal;
+    const mergedFal = mergeMaskedSecret(input.falKey, existing.falKey || "");
+    if (mergedFal) next.falKey = mergedFal;
     else delete next.falKey;
   }
 
   await writeSavedConfigDirect(next);
+  emitStudioEvent({
+    type: "higgsfield:updated",
+    reason: "config_updated",
+    timestamp: Date.now(),
+  });
   return getOpenHiggsfieldConfigStatusDirect();
 }
 
@@ -561,37 +601,56 @@ export async function testOpenHiggsfieldConnectionDirect(input?: {
 export async function listOpenHiggsfieldGalleryDirect(
   options?: { includeDataUrls?: boolean },
 ): Promise<OpenHiggsfieldGalleryItem[]> {
-  const raw = await readGalleryRawDirect();
-  if (options?.includeDataUrls === false) return raw;
-  return hydrateLocalMediaDataUrls(raw);
+  const raw = await withGalleryLock(() => readGalleryRawDirect());
+  if (options?.includeDataUrls === true) {
+    return hydrateLocalMediaDataUrls(raw);
+  }
+  return hydrateLocalMediaStreamUrls(raw);
+}
+
+export async function replaceOpenHiggsfieldGalleryDirect(
+  items: OpenHiggsfieldGalleryItem[],
+  reason = "restored",
+): Promise<void> {
+  await withGalleryLock(async () => {
+    await writeGalleryRawDirect(Array.isArray(items) ? items : [], reason);
+  });
 }
 
 export async function toggleOpenHiggsfieldFavoriteDirect(
-  id: string,
+  rawId: string,
 ): Promise<OpenHiggsfieldGalleryItem | null> {
+  const id = assertSafeAssetId(rawId, "id");
   return withGalleryLock(async () => {
     const items = await readGalleryRawDirect();
     const target = items.find((i) => i.id === id);
     if (!target) return null;
     target.favorite = !target.favorite;
     target.updatedAt = Date.now();
-    await writeGalleryRawDirect(items);
-    const hydrated = await hydrateLocalMediaDataUrls([target]);
+    await writeGalleryRawDirect(items, "favorite_toggled");
+    const hydrated = await hydrateLocalMediaStreamUrls([target]);
     return hydrated[0] ?? target;
   });
 }
 
-export async function deleteOpenHiggsfieldItemDirect(id: string): Promise<{ deleted: boolean }> {
+export async function deleteOpenHiggsfieldItemDirect(rawId: string): Promise<{ deleted: boolean }> {
+  const id = assertSafeAssetId(rawId, "id");
   return withGalleryLock(async () => {
     const fs = await import("node:fs/promises");
+    const path = await import("node:path");
+    const { mediaDir } = await getStoragePaths();
+    const resolvedMediaRoot = path.resolve(mediaDir);
     const items = await readGalleryRawDirect();
     const target = items.find((i) => i.id === id);
     if (!target) return { deleted: false };
     const remaining = items.filter((i) => i.id !== id);
-    await writeGalleryRawDirect(remaining);
+    await writeGalleryRawDirect(remaining, "deleted");
     if (target.localMediaPaths) {
       for (const filePath of target.localMediaPaths) {
-        await fs.unlink(filePath).catch(() => {});
+        const resolved = path.resolve(filePath);
+        if (resolved.startsWith(resolvedMediaRoot)) {
+          await fs.unlink(resolved).catch(() => {});
+        }
       }
     }
     return { deleted: true };
@@ -1108,8 +1167,9 @@ export const getOpenHiggsfieldConfigStatus = createServerFn({ method: "GET" }).h
 );
 
 export const saveOpenHiggsfieldConfig = createServerFn({ method: "POST" })
-  .inputValidator(
-    (input: { apiKey?: string; apiSecret?: string; apiBaseUrl?: string; falKey?: string }) => input,
+  .validator(
+    (input: { apiKey?: string; apiSecret?: string; apiBaseUrl?: string; falKey?: string }) =>
+      openHiggsfieldConfigInputSchema.parse(input || {}),
   )
   .handler(async ({ data }) => {
     return saveOpenHiggsfieldConfigDirect(data);
@@ -1120,25 +1180,26 @@ export const clearOpenHiggsfieldConfig = createServerFn({ method: "POST" }).hand
 });
 
 export const testOpenHiggsfieldConnection = createServerFn({ method: "POST" })
-  .inputValidator(
-    (input?: { apiKey?: string; apiSecret?: string; apiBaseUrl?: string }) => input ?? {},
+  .validator(
+    (input?: { apiKey?: string; apiSecret?: string; apiBaseUrl?: string }) =>
+      openHiggsfieldConfigInputSchema.parse(input ?? {}),
   )
   .handler(async ({ data }) => {
     return testOpenHiggsfieldConnectionDirect(data);
   });
 
 export const listOpenHiggsfieldGallery = createServerFn({ method: "GET" }).handler(async () => {
-  return listOpenHiggsfieldGalleryDirect({ includeDataUrls: true });
+  return listOpenHiggsfieldGalleryDirect({ includeDataUrls: false });
 });
 
 export const submitOpenHiggsfieldGeneration = createServerFn({ method: "POST" })
-  .inputValidator((input: SubmitOpenHiggsfieldInput) => input)
+  .validator((input: SubmitOpenHiggsfieldInput) => input)
   .handler(async ({ data }) => {
     return submitOpenHiggsfieldGenerationDirect(data);
   });
 
 export const pollOpenHiggsfieldStatuses = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (input: {
       requestIds: string[];
       transientApiKey?: string;
@@ -1151,19 +1212,19 @@ export const pollOpenHiggsfieldStatuses = createServerFn({ method: "POST" })
   });
 
 export const toggleOpenHiggsfieldFavorite = createServerFn({ method: "POST" })
-  .inputValidator((input: { id: string }) => input)
+  .validator((input: { id: string }) => ({ id: assertSafeAssetId(input?.id, "id") }))
   .handler(async ({ data }) => {
     return toggleOpenHiggsfieldFavoriteDirect(data.id);
   });
 
 export const deleteOpenHiggsfieldItem = createServerFn({ method: "POST" })
-  .inputValidator((input: { id: string }) => input)
+  .validator((input: { id: string }) => ({ id: assertSafeAssetId(input?.id, "id") }))
   .handler(async ({ data }) => {
     return deleteOpenHiggsfieldItemDirect(data.id);
   });
 
 export const getOpenHiggsfieldMediaData = createServerFn({ method: "POST" })
-  .inputValidator((input: { id: string }) => input)
+  .validator((input: { id: string }) => ({ id: assertSafeAssetId(input?.id, "id") }))
   .handler(async ({ data }) => {
     return getOpenHiggsfieldMediaDataDirect(data.id);
   });

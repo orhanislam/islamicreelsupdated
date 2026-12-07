@@ -1,3 +1,5 @@
+import { resolveLatestGeminiModels } from "./model-resolver";
+
 function getApiKeys(): string[] {
   const keys: string[] = [];
   if (typeof process !== "undefined" && process.env?.GEMINI_API_KEY) {
@@ -8,6 +10,43 @@ function getApiKeys(): string[] {
 
 // Shared helper for Google Gemini API calls.
 // Replaces all ai.gateway.lovable.dev calls with direct Google API access.
+
+/** Default per-request timeouts (ms). A hung Gemini socket must never stall a render job. */
+export const GEMINI_CHAT_TIMEOUT_MS = 45_000;
+export const GEMINI_VISION_TIMEOUT_MS = 40_000;
+export const GEMINI_IMAGE_TIMEOUT_MS = 75_000;
+
+export class GeminiTimeoutError extends Error {
+  constructor(public readonly model: string, public readonly timeoutMs: number) {
+    super(`[${model}] Gemini заявката изтече след ${Math.round(timeoutMs / 1000)}s`);
+    this.name = "GeminiTimeoutError";
+  }
+}
+
+/**
+ * fetch() with a hard AbortController timeout. Resolves to `null` on network errors
+ * (same contract the legacy `.catch(() => null)` call sites relied on) but throws
+ * nothing, so callers can keep iterating the model/key fallback chain.
+ */
+export async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  onTimeout?: () => void,
+): Promise<Response | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    onTimeout?.();
+    controller.abort();
+  }, Math.max(1000, timeoutMs));
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export type ChatMessage = { role: "system" | "user" | "assistant" | "model"; content: string };
 
@@ -20,9 +59,11 @@ export async function geminiChat(
   messages: ChatMessage[],
   jsonMode = false,
   enableSearch = false,
+  options?: { temperature?: number; timeoutMs?: number; models?: string[] },
 ): Promise<string> {
   const apiKeys = getApiKeys();
   if (!apiKeys.length) throw new Error("GEMINI_API_KEY не е конфигуриран в .env");
+  let lastErrorMsg = "";
 
   // Convert OpenAI messages to Gemini format
   let systemInstruction: any = undefined;
@@ -61,38 +102,45 @@ export async function geminiChat(
 
   const fetchWithModel = async (modelName: string, apiKey: string) => {
     const body: any = { contents };
+    const resolvedTemp =
+      typeof options?.temperature === "number"
+        ? Math.max(0, Math.min(1.2, options.temperature))
+        : jsonMode && !enableSearch
+          ? 0.3
+          : 0.72;
     if (jsonMode && !enableSearch) {
-      body.generationConfig = { responseMimeType: "application/json", temperature: 1.2 };
+      body.generationConfig = { responseMimeType: "application/json", temperature: resolvedTemp };
     } else {
-      body.generationConfig = { temperature: 1.2 };
+      body.generationConfig = { temperature: resolvedTemp };
     }
     if (enableSearch) {
       body.tools = [{ googleSearch: {} }];
     }
     if (systemInstruction) body.system_instruction = systemInstruction;
 
-    return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    return fetchWithTimeout(
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      options?.timeoutMs ?? GEMINI_CHAT_TIMEOUT_MS,
+      () => {
+        lastErrorMsg = `[${modelName}] timeout ${options?.timeoutMs ?? GEMINI_CHAT_TIMEOUT_MS}ms`;
+      },
+    );
   };
 
-  // Variant 3: Use Gemini 4 Neon for high-accuracy tafsir, translations, scripts & theological audits,
-  // with Gemini 4 Hydrogen and Gemini 3.8 Flash as fast, reliable fallbacks.
-  const validModels = [
-    "gemini-4-neon",
-    "gemini-4-hydrogen",
-    "gemini-3.8-flash",
-    "gemini-flash-latest",
-    "gemini-3.5-flash",
-  ];
-  const normalizedTarget =
-    !model || model === "gemini-3.1-pro" || model === "gemini-3.1-pro-preview"
-      ? "gemini-4-neon"
-      : model;
-  const uniqueModels = Array.from(new Set([normalizedTarget, ...validModels]));
-  let lastErrorMsg = "";
+  // Evergreen Auto-Latest Resolver: automatically discovers the newest available Gemini release
+  // while respecting AI_QUALITY_TIER (defaults to MAX_FREE_NO_EXTRA = $0 surprise Pro charges).
+  const autoModels = await resolveLatestGeminiModels(apiKeys[0], {
+    surface: "chat",
+    requestedModel: model,
+  });
+  const uniqueModels = options?.models?.length
+    ? Array.from(new Set([...options.models, ...autoModels]))
+    : autoModels;
 
   // Pass 1: Try each API key and each model immediately
   for (const currentKey of apiKeys) {
@@ -138,6 +186,7 @@ export async function geminiChat(
 export async function geminiImageAnalysis(
   images: { base64: string; mimeType: string }[],
   prompt: string,
+  options?: { jsonMode?: boolean; timeoutMs?: number },
 ): Promise<string> {
   const apiKeys = getApiKeys();
   if (!apiKeys.length) throw new Error("GEMINI_API_KEY не е конфигуриран в .env");
@@ -157,22 +206,30 @@ export async function geminiImageAnalysis(
   ];
 
   let lastErrorMsg = "";
-  const visionModels = [
-    "gemini-3.8-flash",
-    "gemini-4-hydrogen",
-    "gemini-flash-latest",
-    "gemini-3.5-flash",
-  ];
+  const visionModels = await resolveLatestGeminiModels(apiKeys[0], { surface: "vision" });
 
   for (const apiKey of apiKeys) {
     for (const vModel of visionModels) {
       try {
-        const body = { contents, generationConfig: { temperature: 0.1 } };
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${vModel}:generateContent?key=${apiKey}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
+        const body = {
+          contents,
+          generationConfig: options?.jsonMode
+            ? { temperature: 0.1, responseMimeType: "application/json" }
+            : { temperature: 0.1 },
+        };
+        const res = await fetchWithTimeout(
+          `https://generativelanguage.googleapis.com/v1beta/models/${vModel}:generateContent?key=${apiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          },
+          options?.timeoutMs ?? GEMINI_VISION_TIMEOUT_MS,
+        );
+        if (!res) {
+          lastErrorMsg = `${vModel}: timeout/network`;
+          continue;
+        }
 
         if (!res.ok) {
           const errTxt = await res.text().catch(() => "");
@@ -200,8 +257,16 @@ export async function geminiImageAnalysis(
  */
 export async function geminiGenerateImage(
   prompt: string,
-  options?: { rawPrompt?: boolean; aspectRatio?: "9:16" | "16:9" | "1:1" },
-): Promise<{ base64: string; mimeType: string }> {
+  options?: {
+    rawPrompt?: boolean;
+    aspectRatio?: "9:16" | "16:9" | "1:1";
+    /** Style/continuity reference images (e.g. the master shot of the same video). */
+    referenceImages?: { base64: string; mimeType: string }[];
+    /** Requested output size; silently retried without it if the model rejects the field. */
+    imageSize?: "1K" | "2K";
+    timeoutMs?: number;
+  },
+): Promise<{ base64: string; mimeType: string; model: string }> {
   const apiKeys = getApiKeys();
   if (!apiKeys.length) throw new Error("GEMINI_API_KEY не е конфигуриран в .env");
 
@@ -209,31 +274,47 @@ export async function geminiGenerateImage(
     ? prompt
     : `Generate a photorealistic 3D Blender cinematic vertical (9:16 aspect ratio) atmospheric scene for an Islamic short video. Topic/Mood: ${prompt}. STRICTLY NO PEOPLE, NO HUMAN FIGURES, NO FACES, NO HANDS, NO ANIMALS, NO TEXT OR LETTERS. Pure atmospheric 3D cinematic visuals.`;
 
-  const imageModels = ["gemini-3.1-flash-image", "gemini-3.1-flash-image-preview"];
+  const imageModels = await resolveLatestGeminiModels(apiKeys[0], { surface: "image" });
   let lastError = "";
+  const refParts = (options?.referenceImages || []).slice(0, 3).map((img) => ({
+    inlineData: { mimeType: img.mimeType, data: img.base64 },
+  }));
+  const timeoutMs = options?.timeoutMs ?? GEMINI_IMAGE_TIMEOUT_MS;
+
+  const buildBody = (withSize: boolean) =>
+    JSON.stringify({
+      contents: [
+        {
+          role: "user",
+          parts: [...refParts, { text: finalPrompt }],
+        },
+      ],
+      generationConfig: {
+        responseModalities: ["IMAGE"],
+        imageConfig: {
+          aspectRatio: options?.aspectRatio || "9:16",
+          ...(withSize && options?.imageSize ? { imageSize: options.imageSize } : {}),
+        },
+      },
+    });
 
   for (const apiKey of apiKeys) {
     for (const imgModel of imageModels) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${imgModel}:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [{ text: finalPrompt }],
-              },
-            ],
-            generationConfig: {
-              responseModalities: ["IMAGE"],
-              imageConfig: {
-                aspectRatio: options?.aspectRatio || "9:16",
-              },
-            },
-          }),
-        },
-      ).catch(() => null);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${imgModel}:generateContent?key=${apiKey}`;
+      const init = (withSize: boolean): RequestInit => ({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: buildBody(withSize),
+      });
+      let res = await fetchWithTimeout(url, init(true), timeoutMs);
+      // Some model revisions reject `imageSize` with INVALID_ARGUMENT — retry once without it.
+      if (res && res.status === 400 && options?.imageSize) {
+        res = await fetchWithTimeout(url, init(false), timeoutMs);
+      }
+      if (!res) {
+        lastError = `[${imgModel}] timeout/network (${Math.round(timeoutMs / 1000)}s)`;
+        continue;
+      }
 
       if (res && res.ok) {
         const json = await res.json();
@@ -243,6 +324,7 @@ export async function geminiGenerateImage(
             return {
               base64: p.inlineData.data,
               mimeType: p.inlineData.mimeType || "image/jpeg",
+              model: imgModel,
             };
           }
         }

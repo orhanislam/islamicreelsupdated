@@ -12,6 +12,16 @@ import {
 } from "./safe-zone";
 import { recordGenerationEntryDirect, updateGenerationEntryDirect } from "./generation-history.functions";
 import { formatCompleteTopTitleLines, sanitizeCanvasCyrillicLabel } from "./fortress-guards";
+import { assertSafeJobId, rerenderJobInputSchema } from "./api-security";
+import { emitStudioEvent } from "./studio-events";
+import {
+  compactStudioJobForDisk,
+  MAX_PERSISTED_STUDIO_JOBS,
+  mutateStudioJobs,
+  readStudioJobs,
+  scheduleSupabaseMirror,
+  withCollectionLock,
+} from "./studio-db";
 
 
 /**
@@ -331,6 +341,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   }
 
   if (data.bulgarian) {
+    const bulgarianClean = String(data.bulgarian || "");
     data.bulgarian = convertBulgarianNumberWordsToDigits(data.bulgarian || "");
     data.bulgarian = data.bulgarian
       .replace(/<[^>]+>/g, "")
@@ -402,7 +413,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       if (timings.length > 0) {
         // Re-attach trailing sentence/clause punctuation (e.g. from "(зекят)." where Edge TTS stripped ").")
         // so subtitle phrase boundaries NEVER merge two separate sentences onto one line!
-        const rawPunctSource = typeof bulgarianClean === "string" ? bulgarianClean : String(data.bulgarian || "");
+        const rawPunctSource = bulgarianClean || String(data.bulgarian || "");
         const refPunctWords = rawPunctSource
           .replace(/[()\[\]]/g, "")
           .split(/\s+/)
@@ -1023,7 +1034,7 @@ export function buildStructured3DTextTrack(
       if (timings.length > 0) {
         // Re-attach trailing sentence/clause punctuation (e.g. from "(зекят)." where Edge TTS stripped ").")
         // so subtitle phrase boundaries NEVER merge two separate sentences onto one line!
-        const rawPunctSource = typeof bulgarianClean === "string" ? bulgarianClean : String(data.bulgarian || "");
+        const rawPunctSource = bulgarianClean || String(data.bulgarian || "");
         const refPunctWords = rawPunctSource
           .replace(/[()\[\]]/g, "")
           .split(/\s+/)
@@ -1304,6 +1315,67 @@ type RenderRuntimeSingleton = {
   maintenanceTimerStarted: boolean;
 };
 
+function resolveRenderStageLabelBg(pct: number): string {
+  if (pct < 12) return "Гласов TTS & Kalima-Sync тайминг...";
+  if (pct < 55) return "Генериране на 1080p60 кинематографични кадри...";
+  if (pct < 88) return "FFmpeg Broadcast -14 LUFS мастеринг...";
+  return "Fortress 7-Gate QA одит & проверка...";
+}
+
+function computeRenderTelemetry(pct: number, startedAt: number, now = Date.now()) {
+  const clampedPct = Math.max(0, Math.min(100, Math.round(pct)));
+  const elapsedSeconds = Math.max(0, Math.round((now - startedAt) / 1000));
+  const etaSeconds =
+    clampedPct >= 8 && clampedPct < 99 && elapsedSeconds >= 2
+      ? Math.max(2, Math.min(900, Math.round((elapsedSeconds * (100 - clampedPct)) / clampedPct)))
+      : undefined;
+  return {
+    progressPercent: clampedPct,
+    startedAt,
+    elapsedSeconds,
+    etaSeconds,
+    stageLabelBg: resolveRenderStageLabelBg(clampedPct),
+  };
+}
+
+class RealtimeProgressMap extends Map<string, number> {
+  private startedAtByJob = new Map<string, number>();
+
+  getTelemetry(key: string) {
+    const val = super.get(key);
+    if (val === undefined) return undefined;
+    const startedAt = this.startedAtByJob.get(key) ?? Date.now();
+    return computeRenderTelemetry(val, startedAt);
+  }
+
+  override set(key: string, value: number): this {
+    const now = Date.now();
+    if (!this.startedAtByJob.has(key) || value <= 4) {
+      this.startedAtByJob.set(key, now);
+    }
+    super.set(key, value);
+    const startedAt = this.startedAtByJob.get(key) ?? now;
+    const telemetry = computeRenderTelemetry(value, startedAt, now);
+    emitStudioEvent({
+      type: "job:progress",
+      jobId: key,
+      progressPercent: telemetry.progressPercent,
+      startedAt: telemetry.startedAt,
+      elapsedSeconds: telemetry.elapsedSeconds,
+      etaSeconds: telemetry.etaSeconds,
+      stageLabelBg: telemetry.stageLabelBg,
+      status: "rendering",
+      timestamp: now,
+    });
+    return this;
+  }
+
+  override delete(key: string): boolean {
+    this.startedAtByJob.delete(key);
+    return super.delete(key);
+  }
+}
+
 function getRenderRuntime(): RenderRuntimeSingleton {
   const g = globalThis as any;
   if (!g[GLOBAL_RENDER_RUNTIME_KEY]) {
@@ -1316,7 +1388,7 @@ function getRenderRuntime(): RenderRuntimeSingleton {
       isQueueProcessing: false,
       currentRenderingJobId: null,
       cancelledRenderJobIds: new Set<string>(),
-      activeRenderProgressMap: new Map<string, number>(),
+      activeRenderProgressMap: new RealtimeProgressMap(),
       activeJobKillCallbacks: new Map<string, Set<() => void>>(),
       maintenanceTimerStarted: false,
     } as RenderRuntimeSingleton;
@@ -1332,6 +1404,66 @@ async function getRenderQueue() {
   return rt.renderQueue;
 }
 
+/** Live Kids-Cinema plate progress per job (polled by the UI via getKidsCinemaJobProgress). */
+export const kidsCinemaProgressMap = new Map<string, { done: number; total: number; updatedAt: number }>();
+
+const KNOWN_VISUAL_MODES = [
+  "kids_cinema",
+  "live_tiktok_cinema",
+  "pexels_broll",
+  "ai_3d_animated",
+  "motion_graphics",
+  "tanzil_vector",
+  "meshy_blender_3d",
+  "open_higgsfield",
+] as const;
+type KnownVisualMode = (typeof KNOWN_VISUAL_MODES)[number];
+
+/**
+ * Single source of truth for the visual mode of a render: explicit request -> autopilot
+ * config -> "kids_cinema" (unique per-video painted backgrounds) as the new default.
+ */
+export async function resolveRequestedVisualModeEarly(data: any): Promise<KnownVisualMode> {
+  const isKnown = (v: unknown): v is KnownVisualMode =>
+    typeof v === "string" && (KNOWN_VISUAL_MODES as readonly string[]).includes(v);
+  if (isKnown(data?.visualMode)) return data.visualMode;
+  try {
+    const { readAutopilotConfigDirect } = await import("./autopilot.functions");
+    const apCfg: any = await readAutopilotConfigDirect();
+    if (isKnown(apCfg?.visualMode)) return apCfg.visualMode;
+  } catch {}
+  return "kids_cinema";
+}
+
+async function persistKidsCinemaOnJob(jobId: string, summary: { plan: unknown; plates: unknown[] }): Promise<void> {
+  await withJobsLock(async () => {
+    const jobs = await loadJobs();
+    const idx = jobs.findIndex((j: any) => j.id === jobId);
+    if (idx === -1 || !jobs[idx].data) return;
+    jobs[idx].data = { ...jobs[idx].data, kidsCinemaPlan: summary.plan, kidsCinemaPlates: summary.plates };
+    await writeJobsFile(jobs);
+  });
+}
+
+export const getKidsCinemaJobProgress = createServerFn({ method: "POST" })
+  .validator((input: { id: string }) => ({ id: assertSafeJobId(input?.id, "id") }))
+  .handler(async ({ data: { id } }) => {
+    const live = kidsCinemaProgressMap.get(id) || null;
+    let plates: any[] = [];
+    let plan: any = null;
+    try {
+      const jobs = await loadJobs();
+      const job = jobs.find((j: any) => j.id === id);
+      plates = Array.isArray(job?.data?.kidsCinemaPlates) ? job.data.kidsCinemaPlates : [];
+      plan = job?.data?.kidsCinemaPlan || null;
+    } catch {}
+    return {
+      live,
+      plan,
+      plates: plates.map((p: any) => ({ shotIndex: p.shotIndex, cacheKey: p.cacheKey, source: p.source, fallbackReason: p.fallbackReason })),
+    };
+  });
+
 export async function executeRenderTask(opts: any): Promise<any> {
   if (!import.meta.env.SSR) {
     throw new Error("executeRenderTask can only be called on server");
@@ -1342,7 +1474,15 @@ export async function executeRenderTask(opts: any): Promise<any> {
     const fs = (await import("fs")).promises;
     const os = await import("os");
     const path = await import("path");
+    const cryptoMod = await import("node:crypto");
     const BufferMod = (await import("node:buffer")).Buffer;
+    const liveRenderSeed: number =
+      typeof data.liveRenderSeed === "number" &&
+      Number.isInteger(data.liveRenderSeed) &&
+      data.liveRenderSeed > 0
+        ? data.liveRenderSeed
+        : cryptoMod.randomInt(1, 0x7fffffff);
+    data.liveRenderSeed = liveRenderSeed;
 
     const ffmpegMod = await import("fluent-ffmpeg");
     const ffmpeg = ffmpegMod.default || ffmpegMod;
@@ -1382,6 +1522,103 @@ export async function executeRenderTask(opts: any): Promise<any> {
     } catch (anErr) {
       console.warn("[server-render] Render analyzer non-fatal warning:", anErr);
     }
+
+    // 0b. KIDS-CINEMA prefetch: art direction + AI plates start NOW, in parallel with audio
+    // download + Whisper alignment (plates are keyed on script words, not on exact timings).
+    let kidsCinemaPrefetch: Promise<import("./kids-cinema-pipeline").PreparedKidsCinema | null> | null = null;
+    try {
+      const requestedMode = await resolveRequestedVisualModeEarly(data);
+      if (requestedMode === "kids_cinema") {
+        const kcJobId = typeof data._activeJobId === "string" ? data._activeJobId : "";
+        const kcScript = String(data.bulgarian || data.script || data.title || "").trim();
+        kidsCinemaPrefetch = (async () => {
+          const [{ prepareKidsCinemaPlates, summarizePreparedForJob }, { clampShotControls }] =
+            await Promise.all([
+              import("./kids-cinema-pipeline"),
+              import("./kids-cinema-types"),
+            ]);
+          const isQaRepair = typeof data._qaRepairFeedback === "string" && data._qaRepairFeedback.trim().length > 0;
+          const rawClientPlan = data.kidsCinemaPlan ?? data.kidsCinema?.plan ?? null;
+          const preservedClientPlan: import("./kids-cinema-types").KidsCinemaShotPlan | null =
+            !isQaRepair &&
+            !data.isAutopilot &&
+            rawClientPlan &&
+            typeof rawClientPlan === "object" &&
+            rawClientPlan.version === "kids_cinema_1" &&
+            Array.isArray(rawClientPlan.shots) &&
+            rawClientPlan.shots.length > 0
+              ? {
+                  ...rawClientPlan,
+                  shots: rawClientPlan.shots.map((shot: any, idx: number) => ({
+                    ...shot,
+                    shotIndex: Number.isInteger(shot?.shotIndex) ? shot.shotIndex : idx,
+                    ...(shot?.controls && typeof shot.controls === "object"
+                      ? { controls: clampShotControls(shot.controls) }
+                      : {}),
+                    ...(Array.isArray(shot?.atmosphere)
+                      ? { atmosphere: shot.atmosphere.filter((a: unknown) => typeof a === "string") }
+                      : {}),
+                    ...(typeof shot?.foreground === "string" ? { foreground: shot.foreground } : {}),
+                    ...(typeof shot?.camera === "string" ? { camera: shot.camera } : {}),
+                    ...(typeof shot?.transitionIn === "string" ? { transitionIn: shot.transitionIn } : {}),
+                    ...(typeof shot?.variationKey === "string" ? { variationKey: shot.variationKey } : {}),
+                  })),
+                }
+              : null;
+          const rawLockedPlates =
+            data.kidsCinemaLockedPlates ??
+            data.kidsCinema?.lockedPlates ??
+            (!isQaRepair && Array.isArray(data.kidsCinemaPlates)
+              ? data.kidsCinemaPlates.filter((p: any) => p?.locked && p?.cacheKey)
+              : null);
+          let styleMode = data.kidsCinemaStyle ?? data.kidsCinema?.styleMode ?? preservedClientPlan?.styleMode;
+          let characterMode =
+            data.kidsCinemaCharacters ?? data.kidsCinema?.characterMode ?? preservedClientPlan?.characterMode;
+          try {
+            const { readAutopilotConfigDirect, resolveAutopilotKidsCinemaStyle } = await import(
+              "./autopilot.functions"
+            );
+            const apCfg: any =
+              !styleMode || !characterMode || styleMode === "auto_live_rotate" || data.isAutopilot
+                ? await readAutopilotConfigDirect()
+                : null;
+            if (!styleMode && apCfg?.kidsCinemaStyle) {
+              styleMode = apCfg.kidsCinemaStyle;
+            }
+            if (!characterMode && apCfg?.kidsCinemaCharacters) {
+              characterMode = apCfg.kidsCinemaCharacters;
+            }
+            if (
+              styleMode === "auto_live_rotate" ||
+              (Boolean(data.isAutopilot) && (!data.kidsCinemaStyle || data.kidsCinemaStyle === "auto_live_rotate"))
+            ) {
+              const rotSeed = Number(apCfg?.totalAutopilotVideos || 0) + (liveRenderSeed % 6);
+              styleMode = resolveAutopilotKidsCinemaStyle(styleMode, rotSeed, true);
+            }
+          } catch {}
+          const prepared = await prepareKidsCinemaPlates({
+            jobId: kcJobId || undefined,
+            title: [data.topic, data.title].filter(Boolean).join(" • ") || undefined,
+            script: kcScript,
+            styleMode,
+            characterMode,
+            // QA self-heal must get NEW shots (new seed) — only user-locked plates survive.
+            existingPlan: preservedClientPlan,
+            lockedPlates: rawLockedPlates,
+            onProgress: (e) => {
+              if (kcJobId) {
+                kidsCinemaProgressMap.set(kcJobId, { done: e.done, total: e.total, updatedAt: Date.now() });
+              }
+            },
+          });
+          if (kcJobId) await persistKidsCinemaOnJob(kcJobId, summarizePreparedForJob(prepared)).catch(() => {});
+          return prepared;
+        })().catch((kcErr) => {
+          console.warn("[server-render] Kids-Cinema prefetch failed (legacy worlds will be used):", kcErr);
+          return null;
+        });
+      }
+    } catch {}
 
     const sessionId = Date.now().toString() + Math.floor(Math.random() * 10000);
     const bgPath = path.join(tempDir, `bg_${sessionId}`); // extension added later
@@ -1423,9 +1660,26 @@ export async function executeRenderTask(opts: any): Promise<any> {
             const b64 = data.audioUrl.split(",")[1];
             await fs.writeFile(audioPath, BufferMod.from(b64, "base64"));
             hasValidAudio = true;
+          } else if (data.audioUrl.startsWith("/api/studio/media/")) {
+            const rawMediaId = decodeURIComponent(
+              data.audioUrl.slice("/api/studio/media/".length),
+            ).trim();
+            if (/^media_[a-zA-Z0-9_-]+\.[a-z0-9]{2,5}$/i.test(rawMediaId)) {
+              const jobsDir = await getJobsDir();
+              const uploadedAudioPath = path.join(jobsDir, "studio_media_uploads", rawMediaId);
+              await fs.copyFile(uploadedAudioPath, audioPath);
+              hasValidAudio = true;
+            }
           } else if (data.audioUrl.startsWith("/") || /^[A-Za-z]:[\\/]/.test(data.audioUrl)) {
-            await fs.copyFile(data.audioUrl, audioPath);
-            hasValidAudio = true;
+            const jobsDir = await getJobsDir();
+            const resolvedCand = path.resolve(data.audioUrl);
+            const allowedRoots = [path.resolve(jobsDir), path.resolve(os.tmpdir())];
+            if (allowedRoots.some((root) => resolvedCand.startsWith(root))) {
+              await fs.copyFile(resolvedCand, audioPath);
+              hasValidAudio = true;
+            } else {
+              console.warn(`[server-render] Blocked unsafe local audioUrl outside studio dirs: ${data.audioUrl}`);
+            }
           } else {
             const res = await fetch(data.audioUrl, {
               headers: {
@@ -1766,6 +2020,22 @@ export async function executeRenderTask(opts: any): Promise<any> {
       if (localBgPath) {
         isVideoBg = true;
         finalBgPath = localBgPath;
+      } else if (typeof bgUrl === "string" && bgUrl.startsWith("/api/studio/media/")) {
+        const rawMediaId = decodeURIComponent(bgUrl.slice("/api/studio/media/".length)).trim();
+        if (!/^media_[a-zA-Z0-9_-]+\.[a-z0-9]{2,5}$/i.test(rawMediaId)) {
+          throw new Error("Invalid studio media background reference");
+        }
+        const jobsDir = await getJobsDir();
+        const uploadedBgPath = path.join(jobsDir, "studio_media_uploads", rawMediaId);
+        const ext = path.extname(rawMediaId).toLowerCase();
+        if (ext === ".mp4" || ext === ".mov" || ext === ".webm" || ext === ".m4v") {
+          isVideoBg = true;
+          finalBgPath += ext;
+        } else {
+          finalBgPath += ext || ".jpg";
+        }
+        await fs.copyFile(uploadedBgPath, finalBgPath);
+        sessionTempFiles.add(finalBgPath);
       } else if (bgUrl.startsWith("data:")) {
         const b64 = bgUrl.split(",")[1];
         const mime = bgUrl.split(";")[0].split(":")[1];
@@ -1859,20 +2129,14 @@ export async function executeRenderTask(opts: any): Promise<any> {
         );
 
         let resolvedVisualMode:
+          | "kids_cinema"
+          | "live_tiktok_cinema"
           | "meshy_blender_3d"
           | "tanzil_vector"
           | "motion_graphics"
           | "open_higgsfield"
           | "ai_3d_animated"
-          | "pexels_broll" =
-          data.visualMode === "pexels_broll" ||
-          data.visualMode === "ai_3d_animated" ||
-          data.visualMode === "motion_graphics" ||
-          data.visualMode === "tanzil_vector" ||
-          data.visualMode === "meshy_blender_3d" ||
-          data.visualMode === "open_higgsfield"
-            ? data.visualMode
-            : "meshy_blender_3d";
+          | "pexels_broll" = await resolveRequestedVisualModeEarly(data);
         let resolvedMotionPalette:
           | "auto"
           | "emerald_royal"
@@ -1881,38 +2145,32 @@ export async function executeRenderTask(opts: any): Promise<any> {
           | "parchment_scholar"
           | "obsidian_glow" = data.motionPalette || "auto";
 
-        if (!data.visualMode || !data.motionPalette) {
+        if (!data.motionPalette) {
           try {
             const { readAutopilotConfigDirect } = await import("./autopilot.functions");
             const apCfg = await readAutopilotConfigDirect();
-            if (
-              !data.visualMode &&
-              (apCfg?.visualMode === "pexels_broll" ||
-                apCfg?.visualMode === "ai_3d_animated" ||
-                apCfg?.visualMode === "tanzil_vector" ||
-                apCfg?.visualMode === "meshy_blender_3d" ||
-                apCfg?.visualMode === "open_higgsfield")
-            ) {
-              resolvedVisualMode = apCfg.visualMode;
-            }
-            if (!data.motionPalette && apCfg?.motionPalette) {
+            if (apCfg?.motionPalette) {
               resolvedMotionPalette = apCfg.motionPalette;
             }
           } catch {}
         }
 
-        // Mode A: True 30fps Salafi @tanzil_quran Flat-Vector 2D / Motion Graphics Engine (+ Open-Higgsfield handoff)
+        // Mode A: Kids-Cinema / Live TikTok 2.5D Cinema 7.0 ($0) / @tanzil_quran Flat-Vector 2D / Motion Graphics Engine
         const usesVectorOrMotionEngine =
+          resolvedVisualMode === "kids_cinema" ||
+          resolvedVisualMode === "live_tiktok_cinema" ||
           resolvedVisualMode === "meshy_blender_3d" ||
           resolvedVisualMode === "tanzil_vector" ||
           resolvedVisualMode === "motion_graphics" ||
           resolvedVisualMode === "open_higgsfield";
-        const resolvedArtEngine: "tanzil_vector" | "cinema_3d" =
-          resolvedVisualMode === "tanzil_vector"
-            ? "tanzil_vector"
-            : data.artEngine === "cinema_3d"
-              ? "cinema_3d"
-              : "tanzil_vector";
+        const resolvedArtEngine: "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d" =
+          resolvedVisualMode === "live_tiktok_cinema" || resolvedVisualMode === "kids_cinema"
+            ? "live_tiktok_cinema"
+            : resolvedVisualMode === "tanzil_vector"
+              ? "tanzil_vector"
+              : data.artEngine === "cinema_3d"
+                ? "cinema_3d"
+                : "tanzil_vector";
         if (usesVectorOrMotionEngine && audioDur >= 4.0) {
           try {
             const { planSalafiMotionStoryboard } = await import("./motion-graphics-director");
@@ -1982,6 +2240,75 @@ export async function executeRenderTask(opts: any): Promise<any> {
                       : undefined,
                 });
 
+            (motionPlan as any).liveSeed = liveRenderSeed;
+            try {
+              const {
+                generateLiveShotPromptsAndCode,
+                synthesizeUniqueLive3DSpecForSentence,
+              } = await import("./live-animation-agents");
+              if (!canReusePreStoryboard && motionPlan.scenes.every((s: any) => !s?.liveCodeVerified)) {
+                const liveFallback = await generateLiveShotPromptsAndCode({
+                  title: data.title || "Ислямско напомняне",
+                  palette: motionPlan.palette,
+                  videoLiveNonce: liveRenderSeed,
+                  offline: true,
+                  segments: motionPlan.scenes.map((s: any) => ({
+                    text: s.spokenText || "",
+                    duration: s.durationSec,
+                  })),
+                });
+                for (const shot of liveFallback.shots) {
+                  const targetSc = motionPlan.scenes[shot.sceneIndex];
+                  if (!targetSc) continue;
+                  targetSc.liveFramePrompt = shot.framePrompt;
+                  if (shot.verified && shot.liveCode) {
+                    targetSc.liveCode = shot.liveCode;
+                    targetSc.liveCodeVerified = true;
+                  }
+                }
+              }
+              const usedSigs = new Set<string>();
+              for (const sc of motionPlan.scenes) {
+                const remixedSpec = synthesizeUniqueLive3DSpecForSentence({
+                  spokenText: sc.spokenText || "",
+                  sceneIndex: sc.index,
+                  totalScenes: motionPlan.scenes.length,
+                  paletteId: motionPlan.paletteId,
+                  videoLiveNonce: liveRenderSeed,
+                  usedSignatures: usedSigs,
+                  aiOverrides: sc.liveFramePrompt?.live3DSpec,
+                  storyScene: sc.blenderStoryScene,
+                  useCharacter: sc.liveFramePrompt?.useCharacter,
+                });
+                if (sc.liveFramePrompt) {
+                  sc.liveFramePrompt = { ...sc.liveFramePrompt, live3DSpec: remixedSpec };
+                } else {
+                  sc.liveFramePrompt = {
+                    sceneIndex: sc.index,
+                    shotTitleBg: `${sc.headlineTop || ""} ${sc.headlineAccent || ""}`.trim() || `СЦЕНА ${sc.index + 1}`,
+                    stageIntegrationNote: "Live procedural 1080p world",
+                    startX: 460,
+                    endX: 540,
+                    startDepth: 0.25,
+                    endDepth: 0.15,
+                    keyframes: {
+                      p00_start: sc.spokenText || "",
+                      p33_action: sc.spokenText || "",
+                      p66_climax: sc.spokenText || "",
+                      p100_resolve: sc.spokenText || "",
+                    },
+                    propsAndEffects: [],
+                    useCharacter: true,
+                    symbolicOnly: false,
+                    blenderStoryScene: sc.blenderStoryScene || "story_sanctuary_gate_opening",
+                    live3DSpec: remixedSpec,
+                  };
+                }
+              }
+            } catch (liveSpecErr) {
+              console.warn("[server-render] Live 3D directive seed sync note:", liveSpecErr);
+            }
+
             const motionBgPath = path.join(tmpDir, `motion_bg_${Date.now()}.mp4`);
             sessionTempFiles.add(motionBgPath);
 
@@ -1992,7 +2319,11 @@ export async function executeRenderTask(opts: any): Promise<any> {
             const activeJobId = typeof data._activeJobId === "string" ? data._activeJobId : "";
             let renderedViaRemotion = false;
             const remotionMode = (process.env.REMOTION_RENDER_MODE || "blender").toLowerCase();
-            if (remotionMode === "remotion" || remotionMode === "local") {
+            if (
+              (remotionMode === "remotion" || remotionMode === "local") &&
+              resolvedVisualMode !== "live_tiktok_cinema" &&
+              resolvedVisualMode !== "kids_cinema"
+            ) {
               try {
                 const { buildHerkRemotionEDL } = await import("./remotion-edl-director");
                 const { renderRemotionVideoToMp4 } = await import("./remotion-render-bridge");
@@ -2079,6 +2410,29 @@ export async function executeRenderTask(opts: any): Promise<any> {
               }
 
               const wants1080pMaster = data.quality !== "720p" || Boolean(data.isAutopilot);
+
+              // KIDS-CINEMA: await the prefetched plates and map shots onto the real word timings.
+              let kidsCinemaAssets: import("./kids-cinema-types").KidsCinemaRenderAssets | null = null;
+              if (resolvedVisualMode === "kids_cinema") {
+                try {
+                  if (activeJobId) activeRenderProgressMap.set(activeJobId, 6);
+                  const prepared = kidsCinemaPrefetch ? await kidsCinemaPrefetch : null;
+                  if (prepared && prepared.plates.length > 0) {
+                    const { finalizeKidsCinemaAssets } = await import("./kids-cinema-pipeline");
+                    kidsCinemaAssets = finalizeKidsCinemaAssets({
+                      prepared,
+                      totalDurationSec: Number(audioDur),
+                      wordTimings: Array.isArray(data.bulgarianWordTimings) ? data.bulgarianWordTimings : undefined,
+                      leadInSec: Number(data.quranIntroMeta?.endSec) || 0,
+                    });
+                    console.log(
+                      `[server-render] 🎨 Kids-Cinema: ${kidsCinemaAssets.shots.length} unique shots (style=${prepared.plan.styleMode}, director=${prepared.plan.source}, sources=${prepared.plates.map((p) => p.source).join(",")})`,
+                    );
+                  }
+                } catch (kcErr) {
+                  console.warn("[server-render] Kids-Cinema assets unavailable, using legacy worlds:", kcErr);
+                }
+              }
               const singlePassMaxrateKbps = Math.min(
                 16000,
                 Math.max(
@@ -2105,10 +2459,12 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   audioPath,
                   wordTimings: Array.isArray(data.bulgarianWordTimings) ? data.bulgarianWordTimings : undefined,
                   liveAccentStyle: (data as any).liveAccentStyle || "noor_gold",
+                  liveRenderSeed,
                   brandHandle: data.brandHandle || "@orhan.islam",
                   citationLabel: undefined,
                   text3d: text3dTrack,
                   blenderBundle,
+                  kidsCinema: kidsCinemaAssets,
                   titleText: seriesTitleContext || String(data.title || data.topic || ""),
                   encodeMode: wants1080pMaster ? "master_final" : "intermediate",
                   exactDurationSec: Number(audioDur) + 0.1,
@@ -2118,8 +2474,8 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     if (activeJobId && proc) registerActiveJobProcess(activeJobId, () => proc.kill("SIGKILL"));
                   },
                   onProgress: (pct) => {
-                    const base = blenderBundle ? 44 : 4;
-                    const span = blenderBundle ? 50 : 90;
+                    const base = blenderBundle ? 44 : kidsCinemaAssets ? 10 : 4;
+                    const span = blenderBundle ? 50 : kidsCinemaAssets ? 84 : 90;
                     if (activeJobId) activeRenderProgressMap.set(activeJobId, Math.max(base, Math.min(94, Math.round(base + pct * (span / 100)))));
                   },
                 });
@@ -2154,7 +2510,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 paletteId: motionPlan.paletteId,
                 wordTimings: Array.isArray(data.bulgarianWordTimings) ? data.bulgarianWordTimings : undefined,
                 quranIntroEndSec,
-                renderSeed: Date.now(),
+                renderSeed: liveRenderSeed,
               });
               halalSfxWavPath = sfxRes.wavPath;
               console.log(
@@ -2985,68 +3341,32 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
       } catch {}
     }
 
-    // 3. Clean up old orphan or expired jobs in ~/.islamicreels_jobs (7-day / 15-video safe retention)
+    // 3. Clean up old orphan or expired jobs in Studio Data Dir (7-day / 10-video MP4 retention while preserving SEO metadata & thumbnails)
     try {
-      const jobsDir = path.join(os.homedir(), ".islamicreels_jobs");
+      const jobsDir = await getJobsDir();
       const jFiles = await fs.readdir(jobsDir).catch(() => []);
-      const jobsFile = path.join(jobsDir, "jobs.json");
 
       const activeIds = new Set<string>();
       const completedIds = new Set<string>();
       const scheduledIds = new Set<string>();
       let parsedJobsOk = false;
 
-      const jobsStat = await fs.stat(jobsFile).catch(() => null);
-      if (!jobsStat || jobsStat.size === 0) {
+      try {
+        const jobsList = await readStudioJobs<any>();
         parsedJobsOk = true;
-      } else {
-        try {
-          const raw = await fs.readFile(jobsFile, "utf-8");
-          const jobsList = JSON.parse(raw);
-          if (Array.isArray(jobsList)) {
-            parsedJobsOk = true;
-            jobsList.forEach((j: any) => {
-              if (!j?.id) return;
-              if (j.scheduledPublishAtMs || j.scheduledPublishDate) {
-                scheduledIds.add(j.id);
-              }
-              if (j.status === "processing" || j.status === "rendering" || j.status === "queued") {
-                activeIds.add(j.id);
-              } else if (j.status === "completed") {
-                completedIds.add(j.id);
-              }
-            });
-            // Keep up to 15 recent jobs in JSON (never drop scheduled or active jobs)
-            if (jobsList.length > 15) {
-              const pinned = jobsList.filter(
-                (j: any) =>
-                  j &&
-                  (j.status === "rendering" ||
-                    j.status === "queued" ||
-                    j.scheduledPublishAtMs ||
-                    j.scheduledPublishDate),
-              );
-              const pinnedIds = new Set(pinned.map((j: any) => j.id));
-              const others = jobsList.filter((j: any) => j && !pinnedIds.has(j.id));
-              const trimmed = [...pinned, ...others].slice(0, Math.max(15, pinned.length));
-              const tmpJobsFile = `${jobsFile}.tmp.${Date.now()}.${Math.random().toString(36).slice(2)}`;
-              let success = false;
-              try {
-                await fs.writeFile(tmpJobsFile, JSON.stringify(trimmed, null, 2), "utf-8");
-                await fs.rename(tmpJobsFile, jobsFile);
-                success = true;
-              } catch {
-              } finally {
-                if (!success) {
-                  await fs.unlink(tmpJobsFile).catch(() => {});
-                }
-              }
-            }
+        jobsList.forEach((j: any) => {
+          if (!j?.id) return;
+          if (j.scheduledPublishAtMs || j.scheduledPublishDate) {
+            scheduledIds.add(j.id);
           }
-        } catch {
-          // Concurrent write or transient read issue -> NEVER purge job files with empty completedIds!
-          parsedJobsOk = false;
-        }
+          if (j.status === "processing" || j.status === "rendering" || j.status === "queued") {
+            activeIds.add(j.id);
+          } else if (j.status === "completed") {
+            completedIds.add(j.id);
+          }
+        });
+      } catch {
+        parsedJobsOk = false;
       }
 
       if (parsedJobsOk) {
@@ -3061,7 +3381,9 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
         for (const jf of jFiles) {
           if (
             jf.endsWith(".json") ||
+            jf.endsWith(".bak") ||
             jf.includes(".json.tmp.") ||
+            jf.endsWith("_thumbnail.jpg") ||
             jf === "video_cache" ||
             jf === "blender3d_world_cache" ||
             jf === "blender3d_story_cache" ||
@@ -3098,7 +3420,7 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
         const freeGb = freeBytes / (1024 ** 3);
         const maxCompletedMp4 = freeGb < 2.5 ? 4 : 10;
 
-        // Keep completed videos & their covers for 7 full days (up to 10 videos, or 4 under low disk); scheduled videos are 100% immune
+        // Keep completed MP4s for 7 full days (up to 10 videos, or 4 under low disk); scheduled videos & thumbnails are 100% immune
         const completedThreshold = 7 * 24 * 60 * 60 * 1000;
         let completedMp4Count = 0;
         const prunedJobIds = new Set<string>();
@@ -3124,13 +3446,26 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
           }
         }
 
-        // Remove matching sidecar files for pruned completed MP4s so thumbnails/audio don't linger
+        // Remove heavy audio stems for pruned MP4s (NEVER delete _thumbnail.jpg so History & Google SEO stay intact!)
         if (prunedJobIds.size > 0) {
           for (const jobId of prunedJobIds) {
-            for (const suffix of ["_audio.mp3", "_caption.txt", "_pinned_comment.txt", "_thumbnail.jpg"]) {
+            for (const suffix of ["_audio.mp3"]) {
               await fs.rm(path.join(jobsDir, `${jobId}${suffix}`), { force: true }).catch(() => {});
             }
           }
+          await mutateStudioJobs(async ({ jobs, save }) => {
+            let changed = false;
+            const stamp = Date.now();
+            for (const j of jobs) {
+              if (j && prunedJobIds.has(j.id) && !j.diskCleanedAt) {
+                j.diskCleanedAt = stamp;
+                changed = true;
+              }
+            }
+            if (changed || jobs.length > MAX_PERSISTED_STUDIO_JOBS) {
+              await save(jobs, { reason: "disk_pressure_prune" });
+            }
+          }).catch(() => {});
         }
 
         // Under low disk (< 2.5 GB free), also trim blender3d_story_cache dirs older than 3 days (never touch polyhaven_cc0_cache or meshy_3d_assets)
@@ -3152,11 +3487,8 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
 }
 
 export const getJobsDir = async () => {
-  const os = await import("os");
-  const fs = (await import("fs")).promises;
-  const path = await import("path");
-  const dir = path.join(os.homedir(), ".islamicreels_jobs");
-  await fs.mkdir(dir, { recursive: true }).catch(() => {});
+  const { getStudioDataDir } = await import("./studio-storage");
+  const dir = await getStudioDataDir();
 
   const rt = getRenderRuntime();
   const now = Date.now();
@@ -3196,7 +3528,14 @@ export type ServerJobRecord = {
   hasThumbnail?: boolean;
   stagedCoverUrl?: string;
   progressPercent?: number;
+  startedAt?: number;
+  elapsedSeconds?: number;
+  etaSeconds?: number;
+  stageLabelBg?: string;
   queuePosition?: number;
+  awaitingApproval?: boolean;
+  mp4AvailableOnDisk?: boolean;
+  diskCleanedAt?: number;
 };
 
 export async function generateAndStorePostRenderSocialKit(params: {
@@ -3444,10 +3783,7 @@ export async function generateAndStorePostRenderSocialKit(params: {
           (params as any).tiktokPublished
         );
         try {
-          const fs = (await import("fs")).promises;
-          const path = await import("path");
-          const dir = await getJobsDir();
-          const latestJobs = JSON.parse(await fs.readFile(path.join(dir, "jobs.json"), "utf-8"));
+          const latestJobs = await readStudioJobs<any>();
           const curEntry = Array.isArray(latestJobs) ? latestJobs.find((j: any) => j && j.id === params.jobId) : null;
           if (curEntry?.tiktokPublished) isAlreadyPublished = true;
           if (curEntry?.scheduledPublishAtMs && Number(curEntry.scheduledPublishAtMs) > Date.now() + 30_000) {
@@ -3523,13 +3859,7 @@ export async function generateAndStorePostRenderSocialKit(params: {
 }
 
 export function withJobsLock<T>(fn: () => Promise<T>): Promise<T> {
-  const rt = getRenderRuntime();
-  const next = rt.jobsWriteLock.then(
-    () => fn(),
-    () => fn(),
-  );
-  rt.jobsWriteLock = next.catch(() => {});
-  return next;
+  return withCollectionLock("jobs.json", fn);
 }
 
 async function loadJobs(): Promise<ServerJobRecord[]> {
@@ -3546,10 +3876,26 @@ async function writeJobsFile(jobs: any[]) {
   const dir = await getJobsDir();
   const file = path.join(dir, "jobs.json");
   const { writeJsonWithBackup } = await import("./fortress-guards");
-  await writeJsonWithBackup(file, jobs);
+  const compacted = Array.isArray(jobs)
+    ? jobs.slice(0, MAX_PERSISTED_STUDIO_JOBS).map((j) => compactStudioJobForDisk(j))
+    : [];
+  await writeJsonWithBackup(file, compacted);
+  emitStudioEvent({ type: "jobs:changed", timestamp: Date.now() });
   import("./public-videos-seo.functions")
     .then((m) => m.syncPublicVideoSitemapOnDisk())
     .catch(() => {});
+  scheduleSupabaseMirror("jobs_meta", async () =>
+    compacted.slice(0, 60).map((j) => ({
+      id: j.id,
+      title: j.title,
+      status: j.status,
+      createdAt: j.createdAt,
+      completedAt: j.completedAt,
+      tiktokPublished: j.tiktokPublished,
+      tiktokPublishedAt: j.tiktokPublishedAt,
+      diskCleanedAt: j.diskCleanedAt,
+    })),
+  );
 }
 
 async function saveJobs(jobs: any[]) {
@@ -3591,7 +3937,66 @@ function killActiveJobProcesses(jobId: string) {
   }
 }
 
-async function recoverInterruptedJobs() {
+const GLOBAL_RENDER_EXEC_MUTEX_KEY = "__NUR_RENDER_EXEC_MUTEX_V1__";
+
+interface RenderExecMutexState {
+  tail: Promise<unknown>;
+  activeHolder: string | null;
+}
+
+function getRenderExecMutexState(): RenderExecMutexState {
+  const g = globalThis as Record<string, unknown>;
+  if (!g[GLOBAL_RENDER_EXEC_MUTEX_KEY]) {
+    g[GLOBAL_RENDER_EXEC_MUTEX_KEY] = {
+      tail: Promise.resolve(),
+      activeHolder: null,
+    } satisfies RenderExecMutexState;
+  }
+  return g[GLOBAL_RENDER_EXEC_MUTEX_KEY] as RenderExecMutexState;
+}
+
+/**
+ * Serializes heavy FFmpeg/Canvas/Blender render execution across both `backgroundRenderQueue`
+ * and direct endpoints (`buildCarouselVideo`) so two renders NEVER compete for RAM/CPU on VPS.
+ */
+export function withExclusiveRenderExecution<T>(
+  holderJobId: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const st = getRenderExecMutexState();
+  const run = async () => {
+    st.activeHolder = holderJobId;
+    try {
+      return await fn();
+    } finally {
+      if (st.activeHolder === holderJobId) {
+        st.activeHolder = null;
+      }
+    }
+  };
+  const next = st.tail.then(run, run);
+  st.tail = next.catch(() => {});
+  return next;
+}
+
+export function getRenderQueueTelemetrySnapshot(): {
+  activeRenderingJobId: string | null;
+  queuedCount: number;
+  isQueueProcessing: boolean;
+} {
+  const rt = getRenderRuntime();
+  const mtx = getRenderExecMutexState();
+  return {
+    activeRenderingJobId: rt.currentRenderingJobId || mtx.activeHolder || null,
+    queuedCount: rt.backgroundRenderQueue.length,
+    isQueueProcessing: Boolean(rt.isQueueProcessing || mtx.activeHolder),
+  };
+}
+
+export async function ensureRenderQueueRecoveredDirect(options?: {
+  resumeQueue?: boolean;
+}): Promise<{ recoveredCount: number; queuedCount: number }> {
+  let recoveredCount = 0;
   try {
     await withJobsLock(async () => {
       const jobs = await loadJobs();
@@ -3606,6 +4011,7 @@ async function recoverInterruptedJobs() {
             );
             j.status = "queued";
             modified = true;
+            recoveredCount++;
           }
           if (rtCur !== j.id && !backgroundRenderQueue.some((item) => item.id === j.id)) {
             backgroundRenderQueue.push({
@@ -3620,12 +4026,24 @@ async function recoverInterruptedJobs() {
         await writeJobsFile(jobs);
       }
     });
-    if (backgroundRenderQueue.length > 0 && !getRenderRuntime().isQueueProcessing) {
+    if (
+      options?.resumeQueue !== false &&
+      backgroundRenderQueue.length > 0 &&
+      !getRenderRuntime().isQueueProcessing
+    ) {
       processRenderQueue().catch((e) => console.error("[server-recovery] Queue resume error:", e));
     }
   } catch (e) {
     console.error("[server-recovery] Error recovering jobs:", e);
   }
+  return {
+    recoveredCount,
+    queuedCount: backgroundRenderQueue.length,
+  };
+}
+
+async function recoverInterruptedJobs() {
+  await ensureRenderQueueRecoveredDirect({ resumeQueue: true });
 }
 
 async function processRenderQueue() {
@@ -3680,6 +4098,7 @@ async function processRenderQueue() {
       }
 
       rt.currentRenderingJobId = item.id;
+      const jobRenderStartedAtMs = Date.now();
       activeRenderProgressMap.set(item.id, 3);
 
       try {
@@ -3703,9 +4122,11 @@ async function processRenderQueue() {
         // 1. Thorough disk cleanup right before starting EACH job to ensure 100% free /tmp space
         await aggressivelyCleanServerDisk(true);
 
-        const renderResult = await executeRenderTask({
-          data: { ...item.data, _activeJobId: item.id, targetOutputPath: targetMp4 },
-        });
+        const renderResult = await withExclusiveRenderExecution(item.id, () =>
+          executeRenderTask({
+            data: { ...item.data, _activeJobId: item.id, targetOutputPath: targetMp4 },
+          }),
+        );
 
         if (cancelledRenderJobIds.has(item.id)) {
           await fs.unlink(targetMp4).catch(() => {});
@@ -3803,9 +4224,11 @@ async function processRenderQueue() {
             }
           });
 
-          const repairedResult = await executeRenderTask({
-            data: { ...item.data, _activeJobId: item.id, targetOutputPath: targetMp4 },
-          });
+          const repairedResult = await withExclusiveRenderExecution(item.id, () =>
+            executeRenderTask({
+              data: { ...item.data, _activeJobId: item.id, targetOutputPath: targetMp4 },
+            }),
+          );
 
           if (cancelledRenderJobIds.has(item.id)) {
             await fs.unlink(targetMp4).catch(() => {});
@@ -3859,6 +4282,10 @@ async function processRenderQueue() {
             curJobs[idx].title = item.title;
             curJobs[idx].status = "completed";
             curJobs[idx].completedAt = Date.now();
+            (curJobs[idx] as any).renderDurationSec = Math.max(
+              1,
+              Math.round((Date.now() - jobRenderStartedAtMs) / 1000),
+            );
             curJobs[idx].seoTitle = socialKit.seoTitle;
             curJobs[idx].viralCaption = socialKit.viralCaption;
             curJobs[idx].pinnedComment = socialKit.pinnedComment;
@@ -3915,7 +4342,19 @@ async function processRenderQueue() {
             await writeJobsFile(curJobs);
           }
         });
-        console.log(`[server-queue] Render ${item.id} COMPLETED successfully!`);
+        const totalRenderSec = Math.max(1, Math.round((Date.now() - jobRenderStartedAtMs) / 1000));
+        console.log(`[server-queue] Render ${item.id} COMPLETED successfully in ${totalRenderSec}s!`);
+        import("./studio-telemetry")
+          .then((t) =>
+            t.recordStudioTelemetry({
+              level: "info",
+              category: "render",
+              jobId: item.id,
+              messageBg: `Успешно завършен 1080p60 рендер за ${totalRenderSec} сек.: „${item.title || item.id}“`,
+              meta: { renderDurationSec: totalRenderSec },
+            }),
+          )
+          .catch(() => {});
 
         const cleanName = (item.title || "islamic-reel").replace(/[^a-z0-9._-]+/gi, "_") + ".mp4";
         await updateGenerationEntryDirect(item.id, {
@@ -3934,6 +4373,16 @@ async function processRenderQueue() {
           await aggressivelyCleanServerDisk(false);
         } else {
           console.error(`[server-queue] Render ${item.id} FAILED:`, err);
+          import("./studio-telemetry")
+            .then((t) =>
+              t.recordStudioTelemetry({
+                level: "error",
+                category: "render",
+                jobId: item.id,
+                messageBg: `Грешка при рендиране на „${item.title || item.id}“: ${msg.slice(0, 220)}`,
+              }),
+            )
+            .catch(() => {});
           await withJobsLock(async () => {
             const curJobs = await loadJobs();
             const idx = curJobs.findIndex((j: any) => j.id === item.id);
@@ -3971,10 +4420,42 @@ export async function startServerRenderJobDirect(input: {
   if (!import.meta.env.SSR) {
     throw new Error("startServerRenderJobDirect can only be called on server");
   }
+  const cryptoMod = await import("node:crypto");
   const { data, title, isAutopilot } = input;
   const jobId = `job_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
   const resolvedAutopilot = Boolean(isAutopilot || data?.isAutopilot);
-  const enrichedData = resolvedAutopilot ? { ...data, isAutopilot: true } : { ...data };
+  const jobLiveRenderSeed =
+    typeof data?.liveRenderSeed === "number" &&
+    Number.isInteger(data.liveRenderSeed) &&
+    data.liveRenderSeed > 0
+      ? data.liveRenderSeed
+      : cryptoMod.randomInt(1, 0x7fffffff);
+  const enrichedData = resolvedAutopilot
+    ? {
+        ...data,
+        isAutopilot: true,
+        liveRenderSeed: jobLiveRenderSeed,
+        forceReuseStoryboard: false,
+      }
+    : {
+        ...data,
+        liveRenderSeed: jobLiveRenderSeed,
+      };
+  if (resolvedAutopilot && (!enrichedData.kidsCinemaStyle || enrichedData.kidsCinemaStyle === "auto_live_rotate")) {
+    try {
+      const { readAutopilotConfigDirect, resolveAutopilotKidsCinemaStyle } = await import(
+        "./autopilot.functions"
+      );
+      const apCfg = await readAutopilotConfigDirect();
+      const g = globalThis as any;
+      const seq = (g.__AUTOPILOT_STYLE_ROTATION_SEQ__ = (Number(g.__AUTOPILOT_STYLE_ROTATION_SEQ__) || 0) + 1);
+      enrichedData.kidsCinemaStyle = resolveAutopilotKidsCinemaStyle(
+        apCfg.kidsCinemaStyle,
+        (apCfg.totalAutopilotVideos || 0) + seq - 1,
+        !apCfg.kidsCinemaStyle || apCfg.kidsCinemaStyle === "auto_live_rotate",
+      );
+    } catch {}
+  }
 
   // Offload multi-megabyte data:audio/ base64 directly to `${jobsDir}/${jobId}_audio.mp3`
   // so `jobs.json` NEVER bloats to 8-10 MB!
@@ -4019,6 +4500,16 @@ export async function startServerRenderJobDirect(input: {
   });
 
   backgroundRenderQueue.push({ id: jobId, data: enrichedData, title: title || "Ислямско видео" });
+  import("./studio-telemetry")
+    .then((t) =>
+      t.recordStudioTelemetry({
+        level: "info",
+        category: resolvedAutopilot ? "autopilot" : "render",
+        jobId,
+        messageBg: `${resolvedAutopilot ? "[Автопилот] " : ""}Добавена задача в опашката: „${title || "Ислямско видео"}“`,
+      }),
+    )
+    .catch(() => {});
   processRenderQueue().catch((e) => console.error("[server-queue] Queue processing error:", e));
 
   // Record into persistent generation history
@@ -4053,8 +4544,9 @@ export const startServerRenderJob = createServerFn({ method: "POST" })
   });
 
 export const retryServerRenderJob = createServerFn({ method: "POST" })
-  .validator((input: { id: string }) => input)
+  .validator((input: { id: string }) => ({ id: assertSafeJobId(input?.id, "id") }))
   .handler(async ({ data: { id } }) => {
+    const cryptoMod = await import("node:crypto");
     cancelledRenderJobIds.delete(id);
     let jobData: any;
     let jobTitle = id;
@@ -4067,7 +4559,11 @@ export const retryServerRenderJob = createServerFn({ method: "POST" })
       jobData = {
         ...jobs[idx].data,
         isAutopilot: Boolean(jobs[idx].isAutopilot || jobs[idx].data?.isAutopilot),
+        liveRenderSeed: cryptoMod.randomInt(1, 0x7fffffff),
+        forceReuseStoryboard: false,
         motionStoryboard: undefined,
+        kidsCinemaPlan: undefined,
+        kidsCinemaPlates: undefined,
         whisperAligned: false,
       };
       jobTitle = jobs[idx].title || id;
@@ -4084,9 +4580,78 @@ export const retryServerRenderJob = createServerFn({ method: "POST" })
     return { success: true };
   });
 
+export async function promoteServerRenderJobDirect(
+  rawId: string,
+): Promise<{ promoted: boolean; queuePosition: number }> {
+  const id = assertSafeJobId(rawId, "id");
+  let jobTitle = id;
+  let hydratedItem: { id: string; data: any; title: string } | null = null;
+  let isEligibleQueued = false;
+
+  await withJobsLock(async () => {
+    const jobs = await loadJobs();
+    const idx = jobs.findIndex((j: any) => j && j.id === id);
+    if (idx === -1 || jobs[idx].status !== "queued") {
+      return;
+    }
+    isEligibleQueued = true;
+    jobTitle = jobs[idx].title || id;
+    hydratedItem = {
+      id,
+      data: jobs[idx].isAutopilot ? { ...jobs[idx].data, isAutopilot: true } : jobs[idx].data,
+      title: jobTitle,
+    };
+    if (idx > 0) {
+      const [picked] = jobs.splice(idx, 1);
+      jobs.unshift(picked);
+      await writeJobsFile(jobs);
+    }
+  });
+
+  if (!isEligibleQueued) {
+    return { promoted: false, queuePosition: -1 };
+  }
+
+  const existingQueueIdx = backgroundRenderQueue.findIndex((q) => q.id === id);
+  if (existingQueueIdx > 0) {
+    const [picked] = backgroundRenderQueue.splice(existingQueueIdx, 1);
+    backgroundRenderQueue.unshift(picked);
+  } else if (existingQueueIdx === -1 && hydratedItem) {
+    backgroundRenderQueue.unshift(hydratedItem);
+  }
+
+  emitStudioEvent({
+    type: "jobs:changed",
+    reason: "job_promoted",
+    jobId: id,
+    timestamp: Date.now(),
+  });
+  import("./studio-telemetry")
+    .then((t) =>
+      t.recordStudioTelemetry({
+        level: "info",
+        category: "render",
+        jobId: id,
+        messageBg: `Задачата „${jobTitle}“ е преместена с Приоритет #1 най-отпред в опашката.`,
+      }),
+    )
+    .catch(() => {});
+
+  return { promoted: true, queuePosition: 1 };
+}
+
+export const promoteServerRenderJob = createServerFn({ method: "POST" })
+  .validator((input: { id: string }) => ({ id: assertSafeJobId(input?.id, "id") }))
+  .handler(async ({ data: { id } }) => {
+    return await promoteServerRenderJobDirect(id);
+  });
+
 export const updateAndRerenderServerJob = createServerFn({ method: "POST" })
-  .validator((input: { id: string; title?: string; bulgarian?: string; motionPalette?: string }) => input)
+  .validator((input: { id: string; title?: string; bulgarian?: string; motionPalette?: string }) =>
+    rerenderJobInputSchema.parse(input),
+  )
   .handler(async ({ data: input }) => {
+    const cryptoMod = await import("node:crypto");
     cancelledRenderJobIds.delete(input.id);
     let jobData: any;
     let jobTitle = input.id;
@@ -4096,7 +4661,15 @@ export const updateAndRerenderServerJob = createServerFn({ method: "POST" })
       if (idx === -1 || !jobs[idx].data) {
         throw new Error("Job or render data not found");
       }
-      const nextData = { ...jobs[idx].data, motionStoryboard: undefined, whisperAligned: false };
+      const nextData = {
+        ...jobs[idx].data,
+        liveRenderSeed: cryptoMod.randomInt(1, 0x7fffffff),
+        forceReuseStoryboard: false,
+        motionStoryboard: undefined,
+        kidsCinemaPlan: undefined,
+        kidsCinemaPlates: undefined,
+        whisperAligned: false,
+      };
       if (input.title && input.title.trim()) {
         nextData.topic = input.title.trim();
         nextData.title = input.title.trim();
@@ -4129,7 +4702,7 @@ export const updateAndRerenderServerJob = createServerFn({ method: "POST" })
     return { success: true };
   });
 
-export const listServerRenderJobs = createServerFn({ method: "POST" }).handler(async () => {
+export async function listServerRenderJobsDirect(): Promise<ServerJobRecord[]> {
   const fs = (await import("fs")).promises;
   const path = await import("path");
   const dir = await getJobsDir();
@@ -4138,58 +4711,107 @@ export const listServerRenderJobs = createServerFn({ method: "POST" }).handler(a
     const validJobs: ServerJobRecord[] = [];
     let updated = false;
     for (const j of jobs) {
-      if (j && j.status === "completed") {
-        const fileExists = await fs.stat(path.join(dir, `${j.id}.mp4`)).catch(() => null);
-        if (!fileExists) {
-          j.status = "error";
-          j.error =
-            "Видеото е било автоматично почистено от диска на сървъра. Натиснете бутона 🔄 за повторно рендиране.";
+      if (!j) continue;
+      let mp4AvailableOnDisk = false;
+      if (j.status === "completed") {
+        const st = await fs.stat(path.join(dir, `${j.id}.mp4`)).catch(() => null);
+        mp4AvailableOnDisk = Boolean(st && st.size > 1024);
+        if (!mp4AvailableOnDisk && !j.diskCleanedAt) {
+          // Non-destructive archival marker: NEVER flip completed/published videos into status="error"!
+          j.diskCleanedAt = Date.now();
           updated = true;
         }
       }
-      if (j) {
-        const qIdx = backgroundRenderQueue.findIndex((q) => q.id === j.id);
-        let lightData = j.data;
-        if (lightData && typeof lightData === "object") {
-          lightData = { ...lightData };
-          if (typeof lightData.audioUrl === "string" && lightData.audioUrl.startsWith("data:")) {
-            delete lightData.audioUrl;
-          }
-          delete lightData.audioBase64;
-          delete lightData.backgroundBase64;
+      const qIdx = backgroundRenderQueue.findIndex((q) => q.id === j.id);
+      let lightData = j.data;
+      if (lightData && typeof lightData === "object") {
+        lightData = { ...lightData };
+        if (typeof lightData.audioUrl === "string" && lightData.audioUrl.startsWith("data:")) {
+          delete lightData.audioUrl;
         }
-        validJobs.push({
-          ...j,
-          data: lightData,
-          progressPercent: j.status === "rendering" ? activeRenderProgressMap.get(j.id) ?? 5 : undefined,
-          queuePosition: j.status === "queued" && qIdx !== -1 ? qIdx + 1 : undefined,
-        });
+        delete lightData.audioBase64;
+        delete lightData.backgroundBase64;
       }
+      const telemetry =
+        j.status === "rendering" && activeRenderProgressMap instanceof RealtimeProgressMap
+          ? activeRenderProgressMap.getTelemetry(j.id)
+          : undefined;
+      validJobs.push({
+        ...j,
+        data: lightData,
+        mp4AvailableOnDisk: j.status === "completed" ? mp4AvailableOnDisk : undefined,
+        progressPercent:
+          j.status === "rendering"
+            ? (telemetry?.progressPercent ?? activeRenderProgressMap.get(j.id) ?? 5)
+            : undefined,
+        startedAt: telemetry?.startedAt,
+        elapsedSeconds: telemetry?.elapsedSeconds,
+        etaSeconds: telemetry?.etaSeconds,
+        stageLabelBg: telemetry?.stageLabelBg,
+        queuePosition: j.status === "queued" && qIdx !== -1 ? qIdx + 1 : undefined,
+      });
     }
     if (updated) {
       await writeJobsFile(jobs);
     }
     return validJobs;
   });
+}
+
+export const listServerRenderJobs = createServerFn({ method: "POST" }).handler(async () => {
+  return await listServerRenderJobsDirect();
+});
+
+export const clearFailedServerRenderJobs = createServerFn({ method: "POST" }).handler(async () => {
+  const fs = (await import("fs")).promises;
+  const path = await import("path");
+  const dir = await getJobsDir();
+  let removedCount = 0;
+  await withJobsLock(async () => {
+    const curJobs = await loadJobs();
+    const failed = curJobs.filter((j: any) => j && j.status === "error");
+    for (const fj of failed) {
+      await fs.unlink(path.join(dir, `${fj.id}.mp4`)).catch(() => {});
+      await fs.unlink(path.join(dir, `${fj.id}_audio.mp3`)).catch(() => {});
+    }
+    const kept = curJobs.filter((j: any) => !j || j.status !== "error");
+    removedCount = curJobs.length - kept.length;
+    if (removedCount > 0) {
+      await writeJobsFile(kept);
+    }
+  });
+  return { removedCount };
 });
 
 export const getServerRenderJobBase64 = createServerFn({ method: "POST" })
-  .validator((input: { id: string }) => input)
+  .validator((input: { id: string }) => ({ id: assertSafeJobId(input?.id, "id") }))
   .handler(async ({ data: { id } }) => {
     const fs = (await import("fs")).promises;
     const path = await import("path");
     const dir = await getJobsDir();
     const targetMp4 = path.join(dir, `${id}.mp4`);
+    const MAX_BASE64_RPC_VIDEO_BYTES = 80 * 1024 * 1024;
     try {
+      const st = await fs.stat(targetMp4);
+      if (st.size > MAX_BASE64_RPC_VIDEO_BYTES) {
+        throw new Error(
+          `Видеото е твърде голямо за Base64 RPC трансфер (${Math.round(
+            st.size / (1024 * 1024),
+          )} MB). Използвайте поточния адрес /api/download/${id}.`,
+        );
+      }
       const buf = await fs.readFile(targetMp4);
       return buf.toString("base64");
     } catch (err: any) {
+      if (String(err?.message || "").includes("/api/download/")) {
+        throw err;
+      }
       throw new Error("Видеото не е намерено на диска на сървъра. Моля, рендирайте го отново.");
     }
   });
 
 export const deleteServerRenderJob = createServerFn({ method: "POST" })
-  .validator((input: { id: string }) => input)
+  .validator((input: { id: string }) => ({ id: assertSafeJobId(input?.id, "id") }))
   .handler(async ({ data: { id } }) => {
     cancelledRenderJobIds.add(id);
     for (let i = backgroundRenderQueue.length - 1; i >= 0; i--) {
@@ -4225,7 +4847,10 @@ export const deleteServerRenderJob = createServerFn({ method: "POST" })
   });
 
 export const getServerRenderJobDownloadUrl = createServerFn({ method: "POST" })
-  .validator((input: { id: string; title?: string }) => input)
+  .validator((input: { id: string; title?: string }) => ({
+    id: assertSafeJobId(input?.id, "id"),
+    title: typeof input?.title === "string" ? input.title.slice(0, 300) : undefined,
+  }))
   .handler(async ({ data: { id, title } }) => {
     const fs = (await import("fs")).promises;
     const path = await import("path");
@@ -4289,6 +4914,23 @@ export function scheduleServerMaintenance() {
     6 * 60 * 60 * 1000,
   );
   maintInterval?.unref?.();
+
+  // Graceful SIGTERM / SIGINT child-process cleanup to prevent orphaned FFmpeg/Blender zombies on restart
+  if (typeof process !== "undefined" && typeof process.once === "function") {
+    const gracefulShutdown = (sig: string) => {
+      try {
+        const activeIds = Array.from(activeJobKillCallbacks.keys());
+        if (activeIds.length > 0) {
+          console.log(`[server-shutdown] Received ${sig}; terminating ${activeIds.length} active render child process(es)...`);
+          for (const jid of activeIds) {
+            killActiveJobProcesses(jid);
+          }
+        }
+      } catch {}
+    };
+    process.once("SIGTERM", () => gracefulShutdown("SIGTERM"));
+    process.once("SIGINT", () => gracefulShutdown("SIGINT"));
+  }
 }
 
 if (

@@ -1,4 +1,9 @@
 import React, { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  STUDIO_QUERY_KEYS,
+  useAutopilotConfigQuery,
+} from "@/hooks/use-studio-queries";
 import {
   SALAFI_WORKERS_ROSTER,
   runMultiWorkerPipeline,
@@ -93,26 +98,19 @@ export function SalafiWorkersTeam({ onStartRender, className = "" }: SalafiWorke
   const [seoCustomText, setSeoCustomText] = useState<string>("");
   const [seoResult, setSeoResult] = useState<{ title: string; hashtags: string[]; caption: string } | null>(null);
 
-  // 24/7 Autopilot Live State
-  const [autopilotConfig, setAutopilotConfig] = useState<AutopilotConfig | null>(null);
+  // 24/7 Autopilot Live State (synchronized via SSE + TanStack Query, zero redundant polling!)
+  const queryClient = useQueryClient();
+  const { data: queriedAutopilotConfig } = useAutopilotConfigQuery();
+  const autopilotConfig: AutopilotConfig | null = queriedAutopilotConfig ?? null;
   const [autopilotRunning, setAutopilotRunning] = useState<boolean>(false);
-  const [currentBgTime, setCurrentBgTime] = useState<string>("");
+  const [currentBgTime, setCurrentBgTime] = useState<string>(() => getBulgarianTime().timeHm);
 
   useEffect(() => {
-    let mounted = true;
-    const fetchConfig = () => {
-      getAutopilotConfig()
-        .then((cfg) => {
-          if (!mounted) return;
-          setAutopilotConfig(cfg);
-          setCurrentBgTime(getBulgarianTime().timeHm);
-        })
-        .catch(() => {});
-    };
-    fetchConfig();
-    const interval = setInterval(fetchConfig, 10000);
+    setCurrentBgTime(getBulgarianTime().timeHm);
+    const interval = setInterval(() => {
+      setCurrentBgTime(getBulgarianTime().timeHm);
+    }, 30_000);
     return () => {
-      mounted = false;
       clearInterval(interval);
     };
   }, []);
@@ -132,6 +130,8 @@ export function SalafiWorkersTeam({ onStartRender, className = "" }: SalafiWorke
         },
       });
       toast.success("🤖 Автопилотът стартира! Работниците творят на сървъра.");
+      queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.autopilotConfig });
+      queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
       if (!isProcessing) {
         handleStartPipeline();
       }

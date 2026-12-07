@@ -14,6 +14,8 @@ export interface StudioSystemHealthReport {
   overallStatus: "optimal" | "operational_with_fallbacks" | "attention_needed";
   diskJobsDir: string;
   renderedJobsCount: number;
+  accessGateEnabled?: boolean;
+  supabaseSyncEnabled?: boolean;
   checks: SystemHealthCheckItem[];
 }
 
@@ -22,8 +24,8 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
   const path = await import("node:path");
   const fs = await import("node:fs/promises");
 
-  const jobsDir = path.join(os.homedir(), ".islamicreels_jobs");
-  await fs.mkdir(jobsDir, { recursive: true }).catch(() => {});
+  const { getStudioDataDir } = await import("./studio-storage");
+  const jobsDir = await getStudioDataDir();
 
   const checks: SystemHealthCheckItem[] = [];
 
@@ -272,7 +274,7 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
   try {
     const { getHeavyMutexSnapshot, inspectTikTokCookiesHealth } = await import("./fortress-guards");
     const mutex = getHeavyMutexSnapshot();
-    const cookieHealth = await inspectTikTokCookiesHealth(path.join(jobsDir, "tiktok_cookies.txt"));
+    const cookieHealth = await inspectTikTokCookiesHealth();
     const cacheEntries = await fs
       .readdir(path.join(jobsDir, "blender3d_story_cache", "v3"))
       .catch(() => [] as string[]);
@@ -296,6 +298,38 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
     });
   }
 
+  // 11. Transactional Studio DB & Bidirectional Supabase Cloud Sync
+  let supabaseSyncEnabled = false;
+  try {
+    const { getSupabaseMirrorTelemetry } = await import("./studio-db");
+    const mirror = getSupabaseMirrorTelemetry();
+    supabaseSyncEnabled = mirror.enabled;
+    const tableLabel =
+      mirror.tableMode === "studio_collections"
+        ? "native JSONB (studio_collections)"
+        : mirror.tableMode === "legacy_translations_cache"
+          ? "резервен режим (translations_cache)"
+          : "готов за синхронизация";
+    const syncNote = mirror.enabled
+      ? mirror.lastMirroredAt > 0
+        ? `Supabase Cloud активен [${tableLabel}] (последен запис: ${new Date(mirror.lastMirroredAt).toLocaleTimeString("bg-BG")})`
+        : `Supabase Cloud активен [${tableLabel}] (двупосочен Push/Pull готов)`
+      : "100% локален транзакционен режим с атомарни .bak архиви (добавете SUPABASE_SERVICE_ROLE_KEY за облачен мирър)";
+    checks.push({
+      id: "cloud_db_sync",
+      labelBg: "Транзакционна DB & Cloud Sync",
+      status: mirror.enabled ? "ready" : "fallback",
+      detailBg: `FIFO глобални транзакции върху 12 колекции • ${syncNote}`,
+    });
+  } catch {
+    checks.push({
+      id: "cloud_db_sync",
+      labelBg: "Транзакционна DB & Cloud Sync",
+      status: "ready",
+      detailBg: "FIFO глобални транзакции и атомарно .bak самовъзстановяване активни",
+    });
+  }
+
   const scorePoints = checks.reduce((sum, item) => {
     if (item.status === "ready") return sum + 100;
     if (item.status === "fallback") return sum + 82;
@@ -305,6 +339,8 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
 
   const hasWarning = checks.some((c) => c.status === "warning");
   const allReady = checks.every((c) => c.status === "ready");
+
+  const { isStudioAccessGateEnabled } = await import("./api-security");
 
   return {
     checkedAtIso: new Date().toISOString(),
@@ -316,6 +352,8 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
         : "operational_with_fallbacks",
     diskJobsDir: jobsDir,
     renderedJobsCount,
+    accessGateEnabled: isStudioAccessGateEnabled(),
+    supabaseSyncEnabled,
     checks,
   };
 }

@@ -1,20 +1,46 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   buildSchemaOrgVideoObjectJsonLd,
+  buildVideoBreadcrumbJsonLd,
   getPublicSeoVideoBySlug,
   type PublicSeoVideoItem,
 } from "@/lib/public-videos-seo.functions";
-import { ArrowLeft, BookOpen, CheckCircle2, Clock, Download, ExternalLink, ShieldCheck } from "lucide-react";
+import { copyToClipboardFallback } from "@/lib/utils";
+import { toast } from "sonner";
+import {
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Download,
+  ExternalLink,
+  Share2,
+  ShieldCheck,
+} from "lucide-react";
 
 export const Route = createFileRoute("/videos/$slug")({
   loader: async ({ params }) => {
-    return await getPublicSeoVideoBySlug({ data: { slug: params.slug } });
+    if (import.meta.env.SSR) {
+      const { getPublicSeoVideoBySlugDirect } = await import("@/lib/public-videos-seo.functions");
+      return await getPublicSeoVideoBySlugDirect(params.slug);
+    }
+    const res = await fetch(`/api/public/videos/${encodeURIComponent(params.slug)}`, {
+      headers: { accept: "application/json" },
+    });
+    if (!res.ok) {
+      return { video: null, related: [] as PublicSeoVideoItem[] };
+    }
+    return (await res.json()) as { video: PublicSeoVideoItem | null; related: PublicSeoVideoItem[] };
   },
   head: ({ loaderData }) => {
     const v = loaderData?.video;
     if (!v) {
       return {
-        meta: [{ title: "Видео не е намерено | Nur Studio" }],
+        meta: [
+          { title: "Видео не е намерено | Nur Studio" },
+          { name: "robots", content: "noindex, nofollow" },
+        ],
       };
     }
     const desc = [v.citationBg, v.dalilTextBg, v.explanationBg]
@@ -22,25 +48,43 @@ export const Route = createFileRoute("/videos/$slug")({
       .join(" — ")
       .slice(0, 220);
 
+    const videoJsonLd = buildSchemaOrgVideoObjectJsonLd(v);
+    const breadcrumbJsonLd = buildVideoBreadcrumbJsonLd(v);
+    const hasStream = v.streamAvailable !== false;
+
     return {
       meta: [
         { title: `${v.title} | Nur Studio (@orhan.islam)` },
         { name: "description", content: desc || v.title },
-        { property: "og:type", content: "video.other" },
+        { property: "og:type", content: hasStream ? "video.other" : "article" },
         { property: "og:title", content: v.title },
         { property: "og:description", content: desc || v.title },
         { property: "og:url", content: v.canonicalUrl },
         { property: "og:image", content: v.thumbnailUrl },
-        { property: "og:video", content: v.videoStreamUrl },
-        { property: "og:video:type", content: "video/mp4" },
-        { property: "og:video:width", content: "1080" },
-        { property: "og:video:height", content: "1920" },
-        { name: "twitter:card", content: "player" },
+        ...(hasStream
+          ? [
+              { property: "og:video", content: v.videoStreamUrl },
+              { property: "og:video:type", content: "video/mp4" },
+              { property: "og:video:width", content: "1080" },
+              { property: "og:video:height", content: "1920" },
+            ]
+          : []),
+        { name: "twitter:card", content: hasStream ? "player" : "summary_large_image" },
         { name: "twitter:title", content: v.title },
         { name: "twitter:description", content: desc || v.title },
         { name: "twitter:image", content: v.thumbnailUrl },
       ],
       links: [{ rel: "canonical", href: v.canonicalUrl }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(videoJsonLd),
+        },
+        {
+          type: "application/ld+json",
+          children: JSON.stringify(breadcrumbJsonLd),
+        },
+      ],
     };
   },
   component: PublicSingleVideoSeoPage,
@@ -65,15 +109,28 @@ function PublicSingleVideoSeoPage() {
     );
   }
 
-  const jsonLd = buildSchemaOrgVideoObjectJsonLd(video);
+  const handleCopyShareLink = () => {
+    const url = typeof window !== "undefined" ? window.location.href : video.canonicalUrl;
+    copyToClipboardFallback(url);
+    toast.success("🔗 Линкът към видеото е копиран!");
+  };
+
+  const handleCopyDalilAndExplanation = () => {
+    const text = [
+      `${video.title} (${video.citationBg})`,
+      video.arabicText ? `\n${video.arabicText}` : "",
+      video.dalilTextBg ? `\n„${video.dalilTextBg}“` : "",
+      video.explanationBg ? `\n\n${video.explanationBg}` : "",
+      `\n\n🔗 ${typeof window !== "undefined" ? window.location.href : video.canonicalUrl}`,
+    ]
+      .filter(Boolean)
+      .join("");
+    copyToClipboardFallback(text);
+    toast.success("📖 Свещеният далил и обяснението са копирани!");
+  };
 
   return (
     <div className="min-h-screen bg-[#04070F] text-slate-100">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-
       <header className="border-b border-amber-500/20 bg-[#060B16]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
           <Link
@@ -83,45 +140,94 @@ function PublicSingleVideoSeoPage() {
             <ArrowLeft className="h-4 w-4" />
             Всички Ислямски Видеа
           </Link>
-          <a
-            href="https://www.tiktok.com/@orhan.islam"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300"
-          >
-            @orhan.islam в TikTok
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-400/50 transition cursor-pointer"
+            >
+              <Share2 className="h-3.5 w-3.5 text-amber-300" />
+              Сподели
+            </button>
+            <a
+              href="https://www.tiktok.com/@orhan.islam"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300"
+            >
+              @orhan.islam в TikTok
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
         </div>
       </header>
 
       <main className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <div className="mx-auto max-w-[380px] overflow-hidden rounded-3xl border-2 border-amber-500/35 bg-black shadow-2xl">
-            <video
-              src={video.videoStreamUrl}
-              poster={video.thumbnailUrl}
-              controls
-              playsInline
-              preload="metadata"
-              className="aspect-[9/16] w-full bg-black object-contain"
-            />
+          <div className="mx-auto max-w-[380px] overflow-hidden rounded-3xl border-2 border-amber-500/35 bg-black shadow-2xl relative">
+            {video.streamAvailable !== false ? (
+              <video
+                src={video.videoStreamUrl}
+                poster={video.thumbnailUrl}
+                controls
+                playsInline
+                preload="metadata"
+                className="aspect-[9/16] w-full bg-black object-contain"
+              />
+            ) : (
+              <div className="relative aspect-[9/16] w-full bg-black">
+                <img
+                  src={video.thumbnailUrl}
+                  alt={video.title}
+                  className="h-full w-full object-cover opacity-90"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/75 to-transparent p-5 text-center">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-200">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Публикувано в @orhan.islam • Вечен Архив
+                  </span>
+                  <p className="mt-2 text-xs text-slate-300">
+                    Пълният арабски оригинал, преводът и обяснението са запазени по-долу.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
           <div className="mx-auto mt-4 flex max-w-[380px] flex-wrap items-center justify-between gap-2">
-            <a
-              href={video.videoStreamUrl}
-              download
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-2.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+            {video.streamAvailable !== false ? (
+              <a
+                href={video.videoStreamUrl}
+                download
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-4 py-2.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+              >
+                <Download className="h-4 w-4" />
+                Изтегли HD 1080p MP4
+              </a>
+            ) : (
+              <a
+                href={video.tiktokPostUrl || "https://www.tiktok.com/@orhan.islam"}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/45 bg-emerald-500/20 px-4 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/30"
+              >
+                Гледай в TikTok @orhan.islam
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={handleCopyDalilAndExplanation}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2.5 text-xs font-semibold text-slate-200 hover:border-emerald-400/50 transition cursor-pointer"
             >
-              <Download className="h-4 w-4" />
-              Изтегли HD 1080p MP4
-            </a>
-            {video.tiktokPostUrl && (
+              <Copy className="h-3.5 w-3.5 text-emerald-400" />
+              Копирай Далил
+            </button>
+            {video.streamAvailable !== false && video.tiktokPostUrl && (
               <a
                 href={video.tiktokPostUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
               >
                 Гледай в TikTok
                 <ExternalLink className="h-3.5 w-3.5" />

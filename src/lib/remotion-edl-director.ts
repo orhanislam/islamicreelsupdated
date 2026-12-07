@@ -117,6 +117,7 @@ export interface HerkRemotionEDL {
     cardBorder: string;
   };
   beats: HerkRemotionBeat[];
+  actorStyle?: "shaykh_3d_halal" | "flat_2d_silhouette";
   text3d?: Structured3DTextTrack;
 }
 
@@ -219,6 +220,7 @@ export function buildHerkRemotionEDL(
     title?: string;
     brandHandle?: string;
     citationLabel?: string;
+    actorStyle?: "shaykh_3d_halal" | "flat_2d_silhouette";
     text3d?: Structured3DTextTrack;
   },
 ): HerkRemotionEDL {
@@ -281,6 +283,7 @@ export function buildHerkRemotionEDL(
       cardBorder: plan.palette.cardBorder,
     },
     beats,
+    actorStyle: meta?.actorStyle ?? "shaykh_3d_halal",
     text3d: meta?.text3d,
   };
 }

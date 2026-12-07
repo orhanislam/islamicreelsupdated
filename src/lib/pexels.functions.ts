@@ -203,27 +203,38 @@ function withHalalCacheLock<T>(action: () => Promise<T>): Promise<T> {
   });
 }
 
+let _loadedCacheFilePath: string | null = null;
+
 export function getHalalCacheFilePath(): string {
+  const override =
+    typeof process !== "undefined" && typeof process.env?.NUR_STUDIO_DATA_DIR === "string"
+      ? process.env.NUR_STUDIO_DATA_DIR.trim()
+      : "";
+  if (override) {
+    return `${override.replace(/[\\/]+$/, "")}/halal_verified_videos.json`.replace(/\\/g, "/");
+  }
   const home = process.env.USERPROFILE || process.env.HOME || ".";
   return `${home}/.islamicreels_jobs/halal_verified_videos.json`.replace(/\\/g, "/");
 }
 
 export async function ensureHalalCacheDir(): Promise<string> {
-  const fs = await import("fs/promises");
-  const path = await import("path");
-  const os = await import("os");
-  const dir = path.join(os.homedir(), ".islamicreels_jobs");
-  await fs.mkdir(dir, { recursive: true }).catch(() => {});
-  return dir;
+  const { getStudioDataDir } = await import("./studio-storage");
+  return getStudioDataDir();
 }
 
 export async function loadHalalDiskCache(): Promise<void> {
-  if (_cacheLoadedFromDisk) return;
+  const targetPath = getHalalCacheFilePath();
+  if (_cacheLoadedFromDisk && _loadedCacheFilePath === targetPath) return;
+  if (_loadedCacheFilePath && _loadedCacheFilePath !== targetPath) {
+    _halalMemoryCache.clear();
+  }
   try {
-    const fs = await import("fs/promises");
-    const filePath = getHalalCacheFilePath();
-    const content = await fs.readFile(filePath, "utf-8");
-    const parsed = JSON.parse(content) as HalalCacheSchema;
+    const { readCollectionJson } = await import("./studio-db");
+    const parsed = await readCollectionJson<HalalCacheSchema>("halal_verified_videos.json", {
+      version: 1,
+      lastUpdated: "",
+      records: {},
+    });
     if (parsed && parsed.records && typeof parsed.records === "object") {
       for (const [k, v] of Object.entries(parsed.records)) {
         _halalMemoryCache.set(String(k), v);
@@ -233,6 +244,7 @@ export async function loadHalalDiskCache(): Promise<void> {
     // Cache file does not exist yet
   } finally {
     _cacheLoadedFromDisk = true;
+    _loadedCacheFilePath = targetPath;
   }
 }
 
@@ -263,19 +275,26 @@ export async function setCachedHalalStatus(
 
   await withHalalCacheLock(async () => {
     try {
-      await ensureHalalCacheDir();
-      const fs = await import("fs/promises");
-      const filePath = getHalalCacheFilePath();
-      const recordsObj: Record<string, HalalVideoAuditRecord> = {};
-      for (const [k, v] of _halalMemoryCache.entries()) {
-        recordsObj[k] = v;
-      }
-      const schema: HalalCacheSchema = {
-        version: 1,
-        lastUpdated: new Date().toISOString(),
-        records: recordsObj,
-      };
-      await fs.writeFile(filePath, JSON.stringify(schema, null, 2), "utf-8");
+      const { mutateCollectionJson } = await import("./studio-db");
+      await mutateCollectionJson<HalalCacheSchema>(
+        "halal_verified_videos.json",
+        { version: 1, lastUpdated: "", records: {} },
+        (cur) => {
+          const mergedRecords: Record<string, HalalVideoAuditRecord> = {
+            ...(cur?.records || {}),
+          };
+          for (const [k, v] of _halalMemoryCache.entries()) {
+            mergedRecords[k] = v;
+          }
+          return {
+            next: {
+              version: 1,
+              lastUpdated: new Date().toISOString(),
+              records: mergedRecords,
+            },
+          };
+        },
+      );
     } catch (err) {
       console.warn("[pexels] Failed to write halal cache to disk:", err);
     }

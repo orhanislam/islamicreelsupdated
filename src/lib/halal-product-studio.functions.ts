@@ -1,5 +1,9 @@
 /// <reference path="../types/declarations.d.ts" />
 import { createServerFn } from "@tanstack/react-start";
+import {
+  halalProductRenderInputSchema,
+  halalProductScriptInputSchema,
+} from "./api-security";
 import { geminiChat } from "./gemini";
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
 
@@ -207,7 +211,7 @@ export const generateHalalProductScriptFn = createServerFn({ method: "POST" })
       priceBgn: string;
       keyBenefit: string;
       storeName?: string;
-    }) => input,
+    }) => halalProductScriptInputSchema.parse(input),
   )
   .handler(async ({ data }) => {
     return await generateHalalProductScriptDirect(data);
@@ -220,9 +224,10 @@ export const uploadAndRenderHalalProductVideoFn = createServerFn({ method: "POST
       scriptText: string;
       caption: string;
       pinnedComment: string;
+      uploadedClipId?: string;
       videoBase64?: string;
       fileName?: string;
-    }) => input,
+    }) => halalProductRenderInputSchema.parse(input),
   )
   .handler(async ({ data }) => {
     const fs = (await import("fs")).promises;
@@ -239,7 +244,15 @@ export const uploadAndRenderHalalProductVideoFn = createServerFn({ method: "POST
     const jobsDir = await getJobsDir();
     let localVideoPath: string | undefined;
 
-    if (data.videoBase64 && data.videoBase64.length > 200) {
+    if (data.uploadedClipId && /^prod_[a-zA-Z0-9_-]+\.(mp4|mov|webm|m4v)$/i.test(data.uploadedClipId.trim())) {
+      const safeBasename = path.basename(data.uploadedClipId.trim());
+      const candidatePath = path.join(jobsDir, "product_uploads", safeBasename);
+      const st = await fs.stat(candidatePath).catch(() => null);
+      if (!st || !st.isFile() || st.size < 64) {
+        throw new Error("Каченият видео клип не беше открит на сървъра. Моля, изберете файла отново.");
+      }
+      localVideoPath = candidatePath;
+    } else if (data.videoBase64 && data.videoBase64.length > 200) {
       const uploadsDir = path.join(jobsDir, "product_uploads");
       await fs.mkdir(uploadsDir, { recursive: true });
       const rawB64 = data.videoBase64.includes(",")

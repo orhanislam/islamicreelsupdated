@@ -3,6 +3,9 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { type TawheedPillar, TAWHEED_TAXONOMY } from "./tawheed-taxonomy";
+import { readJsonWithBackupRecovery, writeJsonWithBackup } from "./fortress-guards";
+import { emitStudioEvent } from "./studio-events";
+import { scheduleSupabaseMirror, withCollectionLock } from "./studio-db";
 
 export type UsageHistoryEntry = {
   type: "quran" | "hadith" | "carousel";
@@ -34,25 +37,24 @@ export type AiMemory = {
   carouselHistory?: CarouselHistoryEntry[];
 };
 
+const resolveMemoryDir = () => {
+  const override =
+    typeof process !== "undefined" && typeof process.env?.NUR_STUDIO_DATA_DIR === "string"
+      ? process.env.NUR_STUDIO_DATA_DIR.trim()
+      : "";
+  return override ? path.resolve(override) : path.join(os.homedir(), ".islamicreels_jobs");
+};
+
 export const getMemoryFilePath = () => {
-  const dir = path.join(os.homedir(), ".islamicreels_jobs");
-  return path.join(dir, "assistant_memory.json");
+  return path.join(resolveMemoryDir(), "assistant_memory.json");
 };
 
 export async function ensureMemoryDir() {
-  const dir = path.join(os.homedir(), ".islamicreels_jobs");
-  await fs.mkdir(dir, { recursive: true }).catch(() => {});
+  await fs.mkdir(resolveMemoryDir(), { recursive: true }).catch(() => {});
 }
 
-let memoryLock: Promise<unknown> = Promise.resolve();
-
 function withMemoryLock<T>(action: () => Promise<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    memoryLock = memoryLock
-      .catch(() => {})
-      .then(action)
-      .then(resolve, reject);
-  });
+  return withCollectionLock("assistant_memory.json", action);
 }
 
 async function _readAiMemoryRaw(): Promise<AiMemory> {
@@ -63,8 +65,8 @@ async function _readAiMemoryRaw(): Promise<AiMemory> {
 
   try {
     const filePath = getMemoryFilePath();
-    const txt = await fs.readFile(filePath, "utf-8");
-    const parsed = JSON.parse(txt);
+    const parsed = await readJsonWithBackupRecovery<Record<string, any> | null>(filePath, null);
+    if (!parsed || typeof parsed !== "object") throw new Error("Empty memory");
     const rawInstructions: string[] = Array.isArray(parsed.customInstructions)
       ? parsed.customInstructions.map(sanitizeScholarText)
       : [
@@ -127,7 +129,12 @@ async function _writeAiMemoryRaw(memory: AiMemory): Promise<AiMemory> {
     memory.carouselHistory = [];
   }
 
-  await fs.writeFile(filePath, JSON.stringify(memory, null, 2), "utf-8");
+  await writeJsonWithBackup(filePath, memory);
+  emitStudioEvent({
+    type: "memory:updated",
+    timestamp: now,
+  });
+  scheduleSupabaseMirror("ai_memory", async () => memory);
   return memory;
 }
 

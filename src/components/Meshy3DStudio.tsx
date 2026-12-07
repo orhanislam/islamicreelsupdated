@@ -1,4 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  STUDIO_QUERY_KEYS,
+  useMeshyStudioQuery,
+  usePolyHavenStudioQuery,
+} from "@/hooks/use-studio-queries";
 import { Link } from "@tanstack/react-router";
 import {
   Box,
@@ -106,6 +112,54 @@ const STORY_SCENE_LABELS: Record<Blender3DStorySceneId, { title: string; desc: s
     title: "Мраморен шадраван в двора (Абдест / Сакина)",
     desc: "Андалуски 3D мраморен фонтан с разширяващи се водни кръгове и обемна светлина.",
   },
+  story_medina_courtyard_arch: {
+    title: "Дворът с арките на Медина (Сунна / Братство)",
+    desc: "Светла каменна аркада със сенчест двор, мека утринна светлина и спокойна симетрия.",
+  },
+  story_andalusian_courtyard: {
+    title: "Андалуски мраморен двор (Мир / Хармония)",
+    desc: "Резбовани арки, огледален воден басейн и геометрични златни отблясъци.",
+  },
+  story_starlit_observatory: {
+    title: "Звездно небе за Тадаббур (Знаменията на Твореца)",
+    desc: "Висока каменна тераса под кристално нощно небе със звезди и тиха светлина.",
+  },
+  story_mountain_fajr_summit: {
+    title: "Планински връх при Фаджр (Упование / Възход)",
+    desc: "Величествен скалист хребет над облаците, озарен от първите лъчи на зората.",
+  },
+  story_cedar_scholar_library: {
+    title: "Кедрова библиотека на знанието (Илм / Хадис)",
+    desc: "Топли кедрови лавици с древни свитъци, подвързани томове и слънчев лъч.",
+  },
+  story_lantern_stone_corridor: {
+    title: "Каменен коридор с фенери (Напътствие / Нур)",
+    desc: "Дълбок сводест проход с топли месингови фенери, водещи от мрак към светлина.",
+  },
+  story_rain_mercy_courtyard: {
+    title: "Благословен дъжд в каменния двор (Милост / Ризк)",
+    desc: "Нежни дъждовни капки и концентрични вълни по мокрия полиран камък.",
+  },
+  story_mihrab_light_sanctuary: {
+    title: "Озарен михраб в тишината (Хушу / Намаз)",
+    desc: "Архитектурен михраб с фина геометрична резба и мек вертикален сноп светлина.",
+  },
+  story_sundial_stone_pavilion: {
+    title: "Каменен павилион със слънчев часовник (Време / Преходност)",
+    desc: "Древен слънчев часовник с плавно движеща се сянка върху топъл варовик.",
+  },
+  story_date_palm_stream: {
+    title: "Финикови палми край бистър ручей (Барака / Благодарност)",
+    desc: "Спокоен поток сред финикови палми със златисти водни отражения.",
+  },
+  story_fortress_shield_bastion: {
+    title: "Каменна крепост на защитата (Зикр / Устойчивост)",
+    desc: "Непоклатим каменен бастион, устояващ на вятъра под пробиващи златни лъчи.",
+  },
+  story_desert_caravan_path: {
+    title: "Пътека през златните дюни (Пътят към Ахирета)",
+    desc: "Чиста осветена пътека през пустинните хребети към далечен хоризонт.",
+  },
 };
 
 type LibraryTab = "models" | "textures" | "hdris" | "search";
@@ -117,6 +171,10 @@ function formatBytes(bytes: number): string {
 }
 
 export function Meshy3DStudio() {
+  const queryClient = useQueryClient();
+  const { data: meshyQueryData, isLoading: meshyLoading, refetch: refetchMeshy } = useMeshyStudioQuery();
+  const { data: phQueryData, isLoading: phLoading, refetch: refetchPolyHaven } = usePolyHavenStudioQuery();
+
   const [config, setConfig] = useState<MeshyConfigStatus | null>(null);
   const [blender, setBlender] = useState<{ installed: boolean; binaryPath: string | null; versionLine: string } | null>(
     null,
@@ -152,41 +210,49 @@ export function Meshy3DStudio() {
   const [customTexture, setCustomTexture] = useState("");
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
-  const [loading, setLoading] = useState(true);
+  const loading = meshyLoading && phLoading && !config;
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (meshyQueryData) {
+      setConfig(meshyQueryData.config);
+      setAssets(meshyQueryData.assets || []);
+      setCachedGlbIds(meshyQueryData.cachedAssetIds || []);
+      setBlender(meshyQueryData.blender || null);
+    }
+  }, [meshyQueryData]);
+
+  useEffect(() => {
+    if (phQueryData) {
+      setPhCached(phQueryData.cached || []);
+      setPhCounts(phQueryData.counts || { hdris: 0, textures: 0, models: 0 });
+      setPhCacheDir(phQueryData.cacheDir || "");
+    }
+  }, [phQueryData]);
+
   const refreshState = useCallback(async () => {
     try {
-      const [meshyData, phData] = await Promise.all([
-        getMeshyStudioStateFn(),
-        getPolyHavenStudioStateFn(),
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.meshyStudio }),
+        queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.polyHavenStudio }),
+        refetchMeshy(),
+        refetchPolyHaven(),
       ]);
-      setConfig(meshyData.config);
-      setAssets(meshyData.assets || []);
-      setCachedGlbIds(meshyData.cachedAssetIds || []);
-      setBlender(meshyData.blender || null);
-
-      setPhCached(phData.cached || []);
-      setPhCounts(phData.counts || { hdris: 0, textures: 0, models: 0 });
-      setPhCacheDir(phData.cacheDir || "");
     } catch (err: any) {
       setErrorMsg(String(err?.message || err));
-    } finally {
-      setLoading(false);
     }
-  }, []);
+  }, [queryClient, refetchMeshy, refetchPolyHaven]);
 
+  // Auto-poll active Meshy preview/refine tasks every 5 seconds when tab is visible
   useEffect(() => {
-    refreshState();
-  }, [refreshState]);
-
-  // Auto-poll active Meshy preview/refine tasks every 5 seconds (if any)
-  useEffect(() => {
-    const activeJobs = assets.filter((a) => a.stage === "preview" || a.stage === "refine" || a.stage === "downloading");
+    const activeJobs = assets.filter(
+      (a) => a.stage === "preview" || a.stage === "refine" || a.stage === "downloading",
+    );
     if (activeJobs.length === 0) return;
 
     const timer = setInterval(async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       for (const job of activeJobs) {
         try {
           await pollMeshy3DAssetFn({ data: { id: job.id } });
@@ -296,8 +362,8 @@ export function Meshy3DStudio() {
       e.target.value = "";
       return;
     }
-    if (file.size > 45 * 1024 * 1024) {
-      setErrorMsg("Файлът е твърде голям (максимум 45 MB).");
+    if (file.size > 60 * 1024 * 1024) {
+      setErrorMsg("Файлът е твърде голям (максимум 60 MB).");
       e.target.value = "";
       return;
     }
@@ -306,24 +372,23 @@ export function Meshy3DStudio() {
     setErrorMsg(null);
     setStatusMsg(null);
     try {
-      const base64Data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ""));
-        reader.onerror = () => reject(new Error("Грешка при четене на .glb файла."));
-        reader.readAsDataURL(file);
-      });
+      const params = new URLSearchParams({ filename: file.name });
+      if (uploadPresetId) params.set("presetId", uploadPresetId);
+      if (uploadLabel.trim()) params.set("label", uploadLabel.trim());
 
-      const uploaded = await uploadCustomGlbAssetFn({
-        data: {
-          fileName: file.name,
-          base64Data,
-          presetId: uploadPresetId || undefined,
-          label: uploadLabel.trim() || undefined,
-        },
+      const streamRes = await fetch(`/api/studio/upload-glb?${params.toString()}`, {
+        method: "POST",
+        headers: { "Content-Type": "model/gltf-binary" },
+        body: file,
       });
+      const uploadedJson = await streamRes.json().catch(() => null);
+      if (!streamRes.ok || !uploadedJson?.ok) {
+        throw new Error(uploadedJson?.error || `Грешка при поточно качване на .glb (${streamRes.status}).`);
+      }
+
       setUploadLabel("");
       setStatusMsg(
-        `3D моделът „${uploaded.label}“ (${formatBytes(uploaded.glbSizeBytes)}) е качен безплатно ($0) и вече е активен в Blender 4.2 Cycles!`,
+        `3D моделът „${uploadedJson.label}“ (${formatBytes(uploadedJson.glbSizeBytes)}) е качен безплатно ($0) чрез директен поток и вече е активен в Blender 4.2 Cycles!`,
       );
       await refreshState();
     } catch (err: any) {

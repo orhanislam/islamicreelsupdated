@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  STUDIO_QUERY_KEYS,
+  useOpenHiggsfieldConfigQuery,
+  useOpenHiggsfieldGalleryQuery,
+} from "@/hooks/use-studio-queries";
 import { toast } from "sonner";
 import {
   Sparkles,
@@ -120,6 +126,9 @@ function formatSettingVal(key: string, val: unknown): string {
 
 export function OpenHiggsfieldStudio() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { data: queriedConfigStatus } = useOpenHiggsfieldConfigQuery();
+  const { data: queriedGallery, isLoading: galleryQueryLoading } = useOpenHiggsfieldGalleryQuery();
 
   // Server function bindings
   const runGetConfig = useServerFn(getOpenHiggsfieldConfigStatus);
@@ -202,25 +211,24 @@ export function OpenHiggsfieldStudio() {
     [liveBuiltPrompt],
   );
 
-  // Initial load: config + persistent gallery
+  // Sync shared TanStack Query caches (kept live in 0ms by `higgsfield:updated` SSE events!)
   useEffect(() => {
-    let active = true;
-    Promise.all([
-      runGetConfig().catch(() => null),
-      runListGallery().catch(() => []),
-    ]).then(([cfg, items]) => {
-      if (!active) return;
-      if (cfg) {
-        setConfigStatus(cfg);
-        if (cfg.apiBaseUrl) setBaseUrlInput(cfg.apiBaseUrl);
+    if (queriedConfigStatus) {
+      setConfigStatus(queriedConfigStatus);
+      if (queriedConfigStatus.apiBaseUrl) {
+        setBaseUrlInput(queriedConfigStatus.apiBaseUrl);
       }
-      if (Array.isArray(items)) setGallery(items);
+    }
+  }, [queriedConfigStatus]);
+
+  useEffect(() => {
+    if (Array.isArray(queriedGallery)) {
+      setGallery(queriedGallery);
       setLoadingGallery(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [runGetConfig, runListGallery]);
+    } else if (!galleryQueryLoading) {
+      setLoadingGallery(false);
+    }
+  }, [queriedGallery, galleryQueryLoading]);
 
   // Close model picker on outside click / Escape
   useEffect(() => {
@@ -264,6 +272,7 @@ export function OpenHiggsfieldStudio() {
     if (runningRequestIds.length === 0) return;
     let cancelled = false;
     const timer = setInterval(async () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       try {
         const results = await runPoll({ data: { requestIds: runningRequestIds } });
         if (cancelled || !Array.isArray(results)) return;
@@ -280,6 +289,7 @@ export function OpenHiggsfieldStudio() {
             };
           }),
         );
+        queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.higgsfieldGallery });
       } catch {
         // Silent retry on next poll interval (matches open-higgsfield MAX_MISSES resilience)
       }
@@ -288,7 +298,7 @@ export function OpenHiggsfieldStudio() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [runningRequestIds, runPoll]);
+  }, [runningRequestIds, runPoll, queryClient]);
 
   const switchSurface = useCallback((nextSurface: OpenHiggsfieldSurface) => {
     setSurface(nextSurface);

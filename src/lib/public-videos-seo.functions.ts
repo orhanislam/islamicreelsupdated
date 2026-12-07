@@ -1,10 +1,56 @@
 import { createServerFn } from "@tanstack/react-start";
 import { transliterateBgToSeoSlug } from "./viral-strategy";
 import { readJsonWithBackupRecovery } from "./fortress-guards";
+import { subscribeStudioEvents } from "./studio-events";
+
+interface PublicSeoCacheState {
+  generation: number;
+  subscribed: boolean;
+  entry: {
+    cacheKey: string;
+    generation: number;
+    jobsMtimeMs: number;
+    jobsSize: number;
+    cachedAtMs: number;
+    videos: PublicSeoVideoItem[];
+  } | null;
+}
+
+const GLOBAL_SEO_CACHE_KEY = "__NUR_PUBLIC_SEO_CACHE_V1__";
+const SEO_CACHE_TTL_MS = 60 * 1000;
+
+function getSeoCacheState(): PublicSeoCacheState {
+  const g = globalThis as Record<string, unknown>;
+  if (!g[GLOBAL_SEO_CACHE_KEY]) {
+    g[GLOBAL_SEO_CACHE_KEY] = {
+      generation: 1,
+      subscribed: false,
+      entry: null,
+    } satisfies PublicSeoCacheState;
+  }
+  const st = g[GLOBAL_SEO_CACHE_KEY] as PublicSeoCacheState;
+  if (!st.subscribed) {
+    st.subscribed = true;
+    subscribeStudioEvents((ev) => {
+      if (ev.type === "jobs:changed") {
+        st.generation += 1;
+        st.entry = null;
+      }
+    });
+  }
+  return st;
+}
+
+export function invalidatePublicSeoVideosCache(): void {
+  const st = getSeoCacheState();
+  st.generation += 1;
+  st.entry = null;
+}
 
 export interface PublicSeoVideoItem {
   jobId: string;
   slug: string;
+  category?: "quran" | "hadith";
   title: string;
   cleanTopicBg: string;
   citationBg: string;
@@ -17,6 +63,7 @@ export interface PublicSeoVideoItem {
   durationIso8601: string;
   uploadedAtIso: string;
   videoStreamUrl: string;
+  streamAvailable?: boolean;
   thumbnailUrl: string;
   canonicalUrl: string;
   tiktokPostUrl?: string;
@@ -53,6 +100,8 @@ export function buildSchemaOrgVideoObjectJsonLd(item: PublicSeoVideoItem): Recor
     .join(" ")
     .slice(0, 480);
 
+  const hasDirectStream = item.streamAvailable !== false;
+
   return {
     "@context": "https://schema.org",
     "@type": "VideoObject",
@@ -61,8 +110,8 @@ export function buildSchemaOrgVideoObjectJsonLd(item: PublicSeoVideoItem): Recor
     thumbnailUrl: [item.thumbnailUrl],
     uploadDate: item.uploadedAtIso,
     duration: item.durationIso8601,
-    contentUrl: item.videoStreamUrl,
-    embedUrl: item.canonicalUrl,
+    ...(hasDirectStream ? { contentUrl: item.videoStreamUrl } : {}),
+    embedUrl: item.tiktokPostUrl || item.canonicalUrl,
     inLanguage: "bg-BG",
     isFamilyFriendly: true,
     transcript: item.fullTranscriptBg,
@@ -75,6 +124,61 @@ export function buildSchemaOrgVideoObjectJsonLd(item: PublicSeoVideoItem): Recor
   };
 }
 
+export function buildVideoBreadcrumbJsonLd(item: PublicSeoVideoItem): Record<string, unknown> {
+  const siteOrigin = getPublicSiteOrigin();
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Nur Studio",
+        item: `${siteOrigin}/`,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Ислямска Видеотека",
+        item: `${siteOrigin}/videos`,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: item.cleanTopicBg || item.title,
+        item: item.canonicalUrl,
+      },
+    ],
+  };
+}
+
+export function buildRobotsTxt(siteOrigin = getPublicSiteOrigin()): string {
+  const cleanOrigin = String(siteOrigin || getPublicSiteOrigin()).replace(/\/+$/, "");
+  return [
+    "User-agent: *",
+    "Allow: /",
+    "Allow: /videos",
+    "Allow: /api/download/",
+    "Allow: /api/thumbnail/",
+    "Allow: /api/video-sitemap.xml",
+    "Allow: /sitemap.xml",
+    "Disallow: /studio",
+    "Disallow: /assistant",
+    "Disallow: /create",
+    "Disallow: /downloads",
+    "Disallow: /history",
+    "Disallow: /meshy",
+    "Disallow: /higgsfield",
+    "Disallow: /shop",
+    "Disallow: /api/",
+    "Disallow: /internal/",
+    "",
+    `Sitemap: ${cleanOrigin}/sitemap.xml`,
+    `Sitemap: ${cleanOrigin}/api/video-sitemap.xml`,
+    "",
+  ].join("\n");
+}
+
 function escapeXml(str: string): string {
   return String(str || "")
     .replace(/&/g, "&amp;")
@@ -85,12 +189,10 @@ function escapeXml(str: string): string {
 }
 
 export function buildGoogleVideoSitemapXml(items: PublicSeoVideoItem[], siteOrigin = getPublicSiteOrigin()): string {
+  const cleanOrigin = String(siteOrigin || getPublicSiteOrigin()).replace(/\/+$/, "");
   const staticUrls = [
-    { loc: `${siteOrigin}/`, changefreq: "daily", priority: "1.0" },
-    { loc: `${siteOrigin}/videos`, changefreq: "daily", priority: "0.95" },
-    { loc: `${siteOrigin}/assistant`, changefreq: "daily", priority: "0.85" },
-    { loc: `${siteOrigin}/create`, changefreq: "weekly", priority: "0.80" },
-    { loc: `${siteOrigin}/studio`, changefreq: "weekly", priority: "0.80" },
+    { loc: `${cleanOrigin}/`, changefreq: "daily", priority: "1.0" },
+    { loc: `${cleanOrigin}/videos`, changefreq: "daily", priority: "0.95" },
   ];
 
   const lines: string[] = [
@@ -113,24 +215,31 @@ export function buildGoogleVideoSitemapXml(items: PublicSeoVideoItem[], siteOrig
       .filter(Boolean)
       .join(" — ")
       .slice(0, 1900);
+    const hasStream = v.streamAvailable !== false;
     lines.push(
       `  <url>`,
       `    <loc>${escapeXml(v.canonicalUrl)}</loc>`,
       `    <lastmod>${escapeXml(v.uploadedAtIso)}</lastmod>`,
       `    <changefreq>monthly</changefreq>`,
       `    <priority>0.90</priority>`,
-      `    <video:video>`,
-      `      <video:thumbnail_loc>${escapeXml(v.thumbnailUrl)}</video:thumbnail_loc>`,
-      `      <video:title>${escapeXml(v.title.slice(0, 100))}</video:title>`,
-      `      <video:description>${escapeXml(desc || v.title)}</video:description>`,
-      `      <video:content_loc>${escapeXml(v.videoStreamUrl)}</video:content_loc>`,
-      `      <video:duration>${Math.max(5, Math.min(28800, Math.round(v.durationSec)))}</video:duration>`,
-      `      <video:publication_date>${escapeXml(v.uploadedAtIso)}</video:publication_date>`,
-      `      <video:family_friendly>yes</video:family_friendly>`,
-      `      <video:live>no</video:live>`,
-      `    </video:video>`,
-      `  </url>`,
     );
+    if (hasStream || v.tiktokPostUrl) {
+      lines.push(
+        `    <video:video>`,
+        `      <video:thumbnail_loc>${escapeXml(v.thumbnailUrl)}</video:thumbnail_loc>`,
+        `      <video:title>${escapeXml(v.title.slice(0, 100))}</video:title>`,
+        `      <video:description>${escapeXml(desc || v.title)}</video:description>`,
+        hasStream
+          ? `      <video:content_loc>${escapeXml(v.videoStreamUrl)}</video:content_loc>`
+          : `      <video:player_loc>${escapeXml(v.tiktokPostUrl!)}</video:player_loc>`,
+        `      <video:duration>${Math.max(5, Math.min(28800, Math.round(v.durationSec)))}</video:duration>`,
+        `      <video:publication_date>${escapeXml(v.uploadedAtIso)}</video:publication_date>`,
+        `      <video:family_friendly>yes</video:family_friendly>`,
+        `      <video:live>no</video:live>`,
+        `    </video:video>`,
+      );
+    }
+    lines.push(`  </url>`);
   }
 
   lines.push(`</urlset>`, ``);
@@ -139,14 +248,43 @@ export function buildGoogleVideoSitemapXml(items: PublicSeoVideoItem[], siteOrig
 
 export async function listPublicSeoVideosDirect(): Promise<PublicSeoVideoItem[]> {
   const fs = (await import("fs")).promises;
-  const os = await import("os");
   const path = await import("path");
-  const jobsDir = path.join(os.homedir(), ".islamicreels_jobs");
-  const jobsFile = path.join(jobsDir, "jobs.json");
+  const { getStudioDataDir } = await import("./studio-storage");
+  const { readStudioJobs } = await import("./studio-db");
+  const jobsDir = await getStudioDataDir();
   const siteOrigin = getPublicSiteOrigin();
 
-  const rawJobs = await readJsonWithBackupRecovery<any[]>(jobsFile, []);
-  if (!Array.isArray(rawJobs) || rawJobs.length === 0) return [];
+  const cacheState = getSeoCacheState();
+  const cacheKey = `${jobsDir}|${siteOrigin}`;
+  const jobsFilePath = path.join(jobsDir, "jobs.json");
+  const jobsStat = await fs.stat(jobsFilePath).catch(() => null);
+  const jobsMtimeMs = jobsStat ? Math.floor(jobsStat.mtimeMs) : -1;
+  const jobsSize = jobsStat ? jobsStat.size : -1;
+  const genSnapshot = cacheState.generation;
+
+  if (
+    cacheState.entry &&
+    cacheState.entry.cacheKey === cacheKey &&
+    cacheState.entry.generation === genSnapshot &&
+    cacheState.entry.jobsMtimeMs === jobsMtimeMs &&
+    cacheState.entry.jobsSize === jobsSize &&
+    Date.now() - cacheState.entry.cachedAtMs < SEO_CACHE_TTL_MS
+  ) {
+    return cacheState.entry.videos;
+  }
+
+  const rawJobs = await readStudioJobs<any>();
+  if (!Array.isArray(rawJobs) || rawJobs.length === 0) {
+    cacheState.entry = {
+      cacheKey,
+      generation: genSnapshot,
+      jobsMtimeMs,
+      jobsSize,
+      cachedAtMs: Date.now(),
+      videos: [],
+    };
+    return [];
+  }
 
   const completed = rawJobs
     .filter((j) => {
@@ -154,13 +292,25 @@ export async function listPublicSeoVideosDirect(): Promise<PublicSeoVideoItem[]>
       if (j.qaReport && j.qaReport.passed === false) return false;
       return true;
     })
-    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+    .slice(0, 100);
+
+  // Parallelize all disk MP4 availability checks instead of 100 serial syscalls
+  const statResults = await Promise.all(
+    completed.map((j) =>
+      fs
+        .stat(path.join(jobsDir, `${j.id}.mp4`))
+        .then((st) => Boolean(st && st.size >= 10_000))
+        .catch(() => false),
+    ),
+  );
 
   const out: PublicSeoVideoItem[] = [];
-  for (const j of completed.slice(0, 80)) {
-    const mp4Path = path.join(jobsDir, `${j.id}.mp4`);
-    const stat = await fs.stat(mp4Path).catch(() => null);
-    if (!stat || stat.size < 10_000) continue;
+  for (let idx = 0; idx < completed.length; idx++) {
+    const j = completed[idx];
+    const streamAvailable = statResults[idx] ?? false;
+    const isArchivedPublished = Boolean(j.tiktokPublished || j.diskCleanedAt);
+    if (!streamAvailable && !isArchivedPublished) continue;
 
     const d = j.data || {};
     const sw = d.scriptWorkflow || {};
@@ -191,9 +341,17 @@ export async function listPublicSeoVideosDirect(): Promise<PublicSeoVideoItem[]>
     const thumbnailUrl = `${siteOrigin}/api/thumbnail/${encodeURIComponent(j.id)}`;
     const canonicalUrl = `${siteOrigin}/videos/${encodeURIComponent(slug)}`;
 
+    const isHadith =
+      d.type === "hadith" ||
+      Boolean(d.collection) ||
+      /бухари|муслим|тирмизи|навауи|науауи|хадис|bukhari|muslim|tirmidhi|nawawi/i.test(
+        `${citationBg} ${title}`,
+      );
+
     out.push({
       jobId: j.id,
       slug,
+      category: isHadith ? "hadith" : "quran",
       title,
       cleanTopicBg,
       citationBg,
@@ -206,12 +364,22 @@ export async function listPublicSeoVideosDirect(): Promise<PublicSeoVideoItem[]>
       durationIso8601: formatDurationIso8601(durationSec),
       uploadedAtIso,
       videoStreamUrl,
+      streamAvailable,
       thumbnailUrl,
       canonicalUrl,
       tiktokPostUrl: typeof j.tiktokPostUrl === "string" && j.tiktokPostUrl ? j.tiktokPostUrl : undefined,
       qaScore: typeof j.qaReport?.score === "number" ? j.qaReport.score : undefined,
     });
   }
+
+  cacheState.entry = {
+    cacheKey,
+    generation: cacheState.generation,
+    jobsMtimeMs,
+    jobsSize,
+    cachedAtMs: Date.now(),
+    videos: out,
+  };
 
   return out;
 }
@@ -238,6 +406,28 @@ export async function syncPublicVideoSitemapOnDisk(): Promise<void> {
   }
 }
 
+export async function getPublicSeoVideoBySlugDirect(slug: string): Promise<{
+  video: PublicSeoVideoItem | null;
+  related: PublicSeoVideoItem[];
+}> {
+  const all = await listPublicSeoVideosDirect();
+  const clean = decodeURIComponent(String(slug || "").trim()).toLowerCase();
+  if (!clean) {
+    return { video: null, related: all.slice(0, 6) };
+  }
+  const exact = all.find(
+    (v) => v.slug.toLowerCase() === clean || v.jobId.toLowerCase() === clean,
+  );
+  if (exact) {
+    return { video: exact, related: all.filter((v) => v.jobId !== exact.jobId).slice(0, 6) };
+  }
+  const prefix = all.find((v) => v.slug.toLowerCase().startsWith(clean));
+  if (prefix) {
+    return { video: prefix, related: all.filter((v) => v.jobId !== prefix.jobId).slice(0, 6) };
+  }
+  return { video: null, related: all.slice(0, 6) };
+}
+
 export const listPublicSeoVideos = createServerFn({ method: "GET" }).handler(async () => {
   return await listPublicSeoVideosDirect();
 });
@@ -245,12 +435,5 @@ export const listPublicSeoVideos = createServerFn({ method: "GET" }).handler(asy
 export const getPublicSeoVideoBySlug = createServerFn({ method: "GET" })
   .validator((input: { slug: string }) => input)
   .handler(async ({ data: { slug } }) => {
-    const all = await listPublicSeoVideosDirect();
-    const clean = decodeURIComponent(String(slug || "").trim()).toLowerCase();
-    const exact = all.find((v) => v.slug.toLowerCase() === clean || v.jobId.toLowerCase() === clean);
-    if (exact) return { video: exact, related: all.filter((v) => v.jobId !== exact.jobId).slice(0, 6) };
-    // Prefix fallback if short suffix omitted
-    const prefix = all.find((v) => v.slug.toLowerCase().startsWith(clean));
-    if (prefix) return { video: prefix, related: all.filter((v) => v.jobId !== prefix.jobId).slice(0, 6) };
-    return { video: null, related: all.slice(0, 6) };
+    return await getPublicSeoVideoBySlugDirect(slug);
   });

@@ -6,6 +6,9 @@ import {
   type SalafiViralArchetypeId,
 } from "./viral-strategy";
 import { readAiMemory, writeAiMemory } from "./memory.functions";
+import { readJsonWithBackupRecovery, writeJsonWithBackup } from "./fortress-guards";
+import { emitStudioEvent } from "./studio-events";
+import { scheduleSupabaseMirror, withCollectionLock } from "./studio-db";
 
 export interface AnalyticsLedgerEntry {
   id: string;
@@ -47,19 +50,12 @@ export interface AnalyticsLeaderboardSummary {
 }
 
 async function getLedgerFilePath(): Promise<string> {
-  const os = await import("node:os");
-  const path = await import("node:path");
-  const fs = await import("node:fs/promises");
-  const dir = path.join(os.homedir(), ".islamicreels_jobs");
-  await fs.mkdir(dir, { recursive: true }).catch(() => {});
-  return path.join(dir, "analytics_ledger.json");
+  const { getStudioFilePath } = await import("./studio-storage");
+  return getStudioFilePath("analytics_ledger.json");
 }
 
-let ledgerLock: Promise<unknown> = Promise.resolve();
 function withLedgerLock<T>(fn: () => Promise<T>): Promise<T> {
-  const next = ledgerLock.then(fn, fn);
-  ledgerLock = next.catch(() => {});
-  return next;
+  return withCollectionLock("analytics_ledger.json", fn);
 }
 
 export function computeAnalyticsLeaderboard(
@@ -162,22 +158,17 @@ export async function listAnalyticsLedgerDirect(): Promise<{
   entries: AnalyticsLedgerEntry[];
   summary: AnalyticsLeaderboardSummary;
 }> {
-  const fs = await import("node:fs/promises");
-  const filePath = await getLedgerFilePath();
-  let entries: AnalyticsLedgerEntry[] = [];
-  try {
-    const raw = await fs.readFile(filePath, "utf-8");
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      entries = parsed.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-    }
-  } catch {
-    entries = [];
-  }
-  return {
-    entries,
-    summary: computeAnalyticsLeaderboard(entries),
-  };
+  return withLedgerLock(async () => {
+    const filePath = await getLedgerFilePath();
+    const parsed = await readJsonWithBackupRecovery<AnalyticsLedgerEntry[]>(filePath, []);
+    const entries: AnalyticsLedgerEntry[] = Array.isArray(parsed)
+      ? [...parsed].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+      : [];
+    return {
+      entries,
+      summary: computeAnalyticsLeaderboard(entries),
+    };
+  });
 }
 
 export interface RecordVideoAnalyticsInput {
@@ -200,17 +191,10 @@ export async function recordVideoAnalyticsEntryDirect(
   entries: AnalyticsLedgerEntry[];
   summary: AnalyticsLeaderboardSummary;
 }> {
-  return withLedgerLock(async () => {
-    const fs = await import("node:fs/promises");
+  const txResult = await withLedgerLock(async () => {
     const filePath = await getLedgerFilePath();
-    let existing: AnalyticsLedgerEntry[] = [];
-    try {
-      const raw = await fs.readFile(filePath, "utf-8");
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) existing = parsed;
-    } catch {
-      existing = [];
-    }
+    const parsed = await readJsonWithBackupRecovery<AnalyticsLedgerEntry[]>(filePath, []);
+    const existing: AnalyticsLedgerEntry[] = Array.isArray(parsed) ? parsed : [];
 
     const cleanTitle = (input.videoTitle || "Салафи Напомняне").trim();
     const detectedArch = input.archetypeId
@@ -245,28 +229,36 @@ export async function recordVideoAnalyticsEntryDirect(
     };
 
     const updated = [entry, ...existing].slice(0, 200);
-    await fs.writeFile(filePath, JSON.stringify(updated, null, 2), "utf-8");
+    await writeJsonWithBackup(filePath, updated);
+
+    emitStudioEvent({
+      type: "analytics:updated",
+      totalTrackedVideos: updated.length,
+      timestamp: Date.now(),
+    });
+    scheduleSupabaseMirror("analytics_ledger", async () => updated);
 
     const summary = computeAnalyticsLeaderboard(updated);
-
-    // Closed-Loop Self-Learning: feed winning archetype & A/B angle into AI Memory
-    if (summary.winningArchetype) {
-      try {
-        const mem = await readAiMemory();
-        const prefix = "[ANALYTICS-WINNER]";
-        const filteredFacts = (mem.learnedFacts || []).filter((f) => !f.startsWith(prefix));
-        filteredFacts.push(
-          `${prefix} Най-високо представящ се Салафи архетип в профила: „${summary.winningArchetype.labelBg}“ (средно ${summary.winningArchetype.avgViews} гледания, Индекс ${summary.winningArchetype.avgExplosionIndex}/100)${summary.winningAbVariant ? `, печеливш стил кука Вариант ${summary.winningAbVariant.variant}` : ""}. Приоритизирай тази емоционална структура при генериране на сценарии!`,
-        );
-        mem.learnedFacts = filteredFacts;
-        await writeAiMemory(mem);
-      } catch {
-        /* non-fatal */
-      }
-    }
-
     return { entry, entries: updated, summary };
   });
+
+  // Closed-Loop Self-Learning (executed outside ledger lock): feed winning archetype & A/B angle into AI Memory
+  if (txResult.summary.winningArchetype) {
+    try {
+      const mem = await readAiMemory();
+      const prefix = "[ANALYTICS-WINNER]";
+      const filteredFacts = (mem.learnedFacts || []).filter((f) => !f.startsWith(prefix));
+      filteredFacts.push(
+        `${prefix} Най-високо представящ се Салафи архетип в профила: „${txResult.summary.winningArchetype.labelBg}“ (средно ${txResult.summary.winningArchetype.avgViews} гледания, Индекс ${txResult.summary.winningArchetype.avgExplosionIndex}/100)${txResult.summary.winningAbVariant ? `, печеливш стил кука Вариант ${txResult.summary.winningAbVariant.variant}` : ""}. Приоритизирай тази емоционална структура при генериране на сценарии!`,
+      );
+      mem.learnedFacts = filteredFacts;
+      await writeAiMemory(mem);
+    } catch {
+      /* non-fatal */
+    }
+  }
+
+  return txResult;
 }
 
 export async function deleteAnalyticsLedgerEntryDirect(id: string): Promise<{
@@ -274,18 +266,17 @@ export async function deleteAnalyticsLedgerEntryDirect(id: string): Promise<{
   summary: AnalyticsLeaderboardSummary;
 }> {
   return withLedgerLock(async () => {
-    const fs = await import("node:fs/promises");
     const filePath = await getLedgerFilePath();
-    let existing: AnalyticsLedgerEntry[] = [];
-    try {
-      const raw = await fs.readFile(filePath, "utf-8");
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) existing = parsed;
-    } catch {
-      existing = [];
-    }
+    const parsed = await readJsonWithBackupRecovery<AnalyticsLedgerEntry[]>(filePath, []);
+    const existing: AnalyticsLedgerEntry[] = Array.isArray(parsed) ? parsed : [];
     const updated = existing.filter((e) => e.id !== id);
-    await fs.writeFile(filePath, JSON.stringify(updated, null, 2), "utf-8");
+    await writeJsonWithBackup(filePath, updated);
+    emitStudioEvent({
+      type: "analytics:updated",
+      totalTrackedVideos: updated.length,
+      timestamp: Date.now(),
+    });
+    scheduleSupabaseMirror("analytics_ledger", async () => updated);
     return {
       entries: updated,
       summary: computeAnalyticsLeaderboard(updated),
