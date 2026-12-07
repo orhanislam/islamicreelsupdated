@@ -36,7 +36,9 @@ jobs_raw.txt
 *.raw.txt
 .env
 update-env.cjs
-.agents/
+.agents/*
+!.agents/environment.json
+!.agents/skills/
 ssh_deploy.*
 car-video-studio/
 cloudflared.exe
