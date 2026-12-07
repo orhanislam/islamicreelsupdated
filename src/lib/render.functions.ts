@@ -1596,6 +1596,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
               styleMode = resolveAutopilotKidsCinemaStyle(styleMode, rotSeed, true);
             }
           } catch {}
+          if (!characterMode) {
+            characterMode = "shaykh_3d_halal";
+          }
           const prepared = await prepareKidsCinemaPlates({
             jobId: kcJobId || undefined,
             title: [data.topic, data.title].filter(Boolean).join(" • ") || undefined,
@@ -3995,14 +3998,98 @@ export function getRenderQueueTelemetrySnapshot(): {
 
 export async function ensureRenderQueueRecoveredDirect(options?: {
   resumeQueue?: boolean;
-}): Promise<{ recoveredCount: number; queuedCount: number }> {
+}): Promise<{ recoveredCount: number; queuedCount: number; upgradedLegacyCount?: number }> {
   let recoveredCount = 0;
+  let upgradedLegacyCount = 0;
   try {
+    let apCfg: any = null;
+    try {
+      const { ensureAutopilotConfigMigratedOnDiskDirect } = await import("./autopilot.functions");
+      const mig = await ensureAutopilotConfigMigratedOnDiskDirect();
+      apCfg = mig.config;
+    } catch {}
+
+    const wantsKidsCinema = !apCfg || (apCfg.visualMode || "kids_cinema") === "kids_cinema";
+    const targetCharacters = apCfg?.kidsCinemaCharacters || "shaykh_3d_halal";
+    const legacyEngines = new Set([
+      "meshy_blender_3d",
+      "live_tiktok_cinema",
+      "motion_graphics",
+      "tanzil_vector",
+    ]);
+
+    const fs = (await import("fs")).promises;
+    const path = await import("path");
+    const jobsDir = await getJobsDir();
+
     await withJobsLock(async () => {
       const jobs = await loadJobs();
       let modified = false;
       for (const j of jobs) {
         if (!j || cancelledRenderJobIds.has(j.id)) continue;
+        const isAutoJob = Boolean(j.isAutopilot || j.data?.isAutopilot);
+
+        // 1. Auto-upgrade future scheduled pre-rendered Autopilot jobs that have NOT yet been uploaded to TikTok
+        //    and were rendered with the legacy engine (>= 10 min before scheduled TikTok publish time).
+        if (
+          j.status === "completed" &&
+          isAutoJob &&
+          wantsKidsCinema &&
+          j.data &&
+          !j.tiktokPublished &&
+          !j.data._upgradedToShaykh3d &&
+          typeof j.scheduledPublishAtMs === "number" &&
+          j.scheduledPublishAtMs > Date.now() + 10 * 60 * 1000
+        ) {
+          const wasLegacyEngine =
+            (j.data.visualMode && legacyEngines.has(String(j.data.visualMode))) ||
+            !j.data.kidsCinemaPlan ||
+            (targetCharacters === "shaykh_3d_halal" &&
+              j.data.kidsCinemaPlan?.characterMode !== "shaykh_3d_halal");
+
+          if (wasLegacyEngine) {
+            const diskAudioPath = path.join(jobsDir, `${j.id}_audio.mp3`);
+            const hasDiskAudio = await fs
+              .stat(diskAudioPath)
+              .then((st) => st.size > 512)
+              .catch(() => false);
+            const hasScriptOrAudio =
+              hasDiskAudio ||
+              Boolean(j.data.audioUrl) ||
+              String(j.data.bulgarian || j.data.script || "").trim().length > 15;
+
+            if (hasScriptOrAudio) {
+              console.log(
+                `[server-recovery] 🔄 Upgrading pre-rendered scheduled Autopilot job ${j.id} ("${j.title}") -> kids_cinema (${targetCharacters}) before scheduled upload!`,
+              );
+              if (Array.isArray(j.data._preIntroWordTimings) && j.data._preIntroWordTimings.length > 0) {
+                j.data.bulgarianWordTimings = j.data._preIntroWordTimings.map((t: any) => ({ ...t }));
+              }
+              j.data = {
+                ...j.data,
+                isAutopilot: true,
+                visualMode: "kids_cinema",
+                kidsCinemaCharacters: targetCharacters,
+                forceReuseStoryboard: false,
+                motionStoryboard: undefined,
+                kidsCinemaPlan: undefined,
+                kidsCinemaPlates: undefined,
+                quranIntroMeta: undefined,
+                _upgradedToShaykh3d: true,
+              };
+              if (hasDiskAudio && !j.data.audioFilePath) {
+                j.data.audioFilePath = diskAudioPath;
+              }
+              j.status = "queued";
+              j.completedAt = undefined;
+              (j as any).qaReport = undefined;
+              modified = true;
+              recoveredCount++;
+              upgradedLegacyCount++;
+            }
+          }
+        }
+
         if ((j.status === "rendering" || j.status === "queued") && j.data) {
           const rtCur = getRenderRuntime().currentRenderingJobId;
           if (j.status === "rendering" && rtCur !== j.id) {
@@ -4012,6 +4099,28 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
             j.status = "queued";
             modified = true;
             recoveredCount++;
+          }
+          if (isAutoJob && wantsKidsCinema && rtCur !== j.id && !j.data._upgradedToShaykh3d) {
+            const hasLegacyQueuedMode =
+              !j.data.visualMode ||
+              legacyEngines.has(String(j.data.visualMode)) ||
+              !j.data.kidsCinemaCharacters ||
+              j.data.kidsCinemaCharacters === "none";
+            if (hasLegacyQueuedMode) {
+              j.data = {
+                ...j.data,
+                isAutopilot: true,
+                visualMode: "kids_cinema",
+                kidsCinemaCharacters: targetCharacters,
+                forceReuseStoryboard: false,
+                motionStoryboard: undefined,
+                kidsCinemaPlan: undefined,
+                kidsCinemaPlates: undefined,
+                _upgradedToShaykh3d: true,
+              };
+              modified = true;
+              upgradedLegacyCount++;
+            }
           }
           if (rtCur !== j.id && !backgroundRenderQueue.some((item) => item.id === j.id)) {
             backgroundRenderQueue.push({
@@ -4039,6 +4148,7 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
   return {
     recoveredCount,
     queuedCount: backgroundRenderQueue.length,
+    upgradedLegacyCount,
   };
 }
 
@@ -4441,19 +4551,27 @@ export async function startServerRenderJobDirect(input: {
         ...data,
         liveRenderSeed: jobLiveRenderSeed,
       };
-  if (resolvedAutopilot && (!enrichedData.kidsCinemaStyle || enrichedData.kidsCinemaStyle === "auto_live_rotate")) {
+  if (resolvedAutopilot) {
     try {
       const { readAutopilotConfigDirect, resolveAutopilotKidsCinemaStyle } = await import(
         "./autopilot.functions"
       );
       const apCfg = await readAutopilotConfigDirect();
-      const g = globalThis as any;
-      const seq = (g.__AUTOPILOT_STYLE_ROTATION_SEQ__ = (Number(g.__AUTOPILOT_STYLE_ROTATION_SEQ__) || 0) + 1);
-      enrichedData.kidsCinemaStyle = resolveAutopilotKidsCinemaStyle(
-        apCfg.kidsCinemaStyle,
-        (apCfg.totalAutopilotVideos || 0) + seq - 1,
-        !apCfg.kidsCinemaStyle || apCfg.kidsCinemaStyle === "auto_live_rotate",
-      );
+      if (!enrichedData.visualMode) {
+        enrichedData.visualMode = apCfg.visualMode || "kids_cinema";
+      }
+      if (!enrichedData.kidsCinemaCharacters) {
+        enrichedData.kidsCinemaCharacters = apCfg.kidsCinemaCharacters || "shaykh_3d_halal";
+      }
+      if (!enrichedData.kidsCinemaStyle || enrichedData.kidsCinemaStyle === "auto_live_rotate") {
+        const g = globalThis as any;
+        const seq = (g.__AUTOPILOT_STYLE_ROTATION_SEQ__ = (Number(g.__AUTOPILOT_STYLE_ROTATION_SEQ__) || 0) + 1);
+        enrichedData.kidsCinemaStyle = resolveAutopilotKidsCinemaStyle(
+          apCfg.kidsCinemaStyle,
+          (apCfg.totalAutopilotVideos || 0) + seq - 1,
+          !apCfg.kidsCinemaStyle || apCfg.kidsCinemaStyle === "auto_live_rotate",
+        );
+      }
     } catch {}
   }
 

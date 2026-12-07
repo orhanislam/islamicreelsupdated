@@ -88,6 +88,8 @@ export interface AutopilotConfig {
   kidsCinemaCharacters?: "none" | "faceless_silhouettes" | "shaykh_3d_halal";
   /** One-time migration marker: legacy live_tiktok_cinema default -> kids_cinema */
   kidsCinemaMigrated?: boolean;
+  /** One-time migration marker: legacy meshy_blender_3d / motion_graphics / none -> kids_cinema + shaykh_3d_halal */
+  shaykh3dEngineMigrated?: boolean;
   motionPalette?:
     | "auto"
     | "emerald_royal"
@@ -149,6 +151,7 @@ export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   kidsCinemaStyle: "auto_live_rotate",
   kidsCinemaCharacters: "shaykh_3d_halal",
   kidsCinemaMigrated: true,
+  shaykh3dEngineMigrated: true,
   motionPalette: "auto",
   autoDownloadOnOpen: true,
   webhookUrl: "",
@@ -204,6 +207,13 @@ async function getAutopilotConfigFilePath(): Promise<string> {
   return path.join(dir, "autopilot_config.json");
 }
 
+const LEGACY_PROCEDURAL_AUTOPILOT_ENGINES = new Set([
+  "meshy_blender_3d",
+  "live_tiktok_cinema",
+  "motion_graphics",
+  "tanzil_vector",
+]);
+
 export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined): AutopilotConfig {
   if (!raw || typeof raw !== "object") {
     return { ...DEFAULT_AUTOPILOT_CONFIG, historyLog: [] };
@@ -220,6 +230,34 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
       ? raw.contentMode
       : "explained_mix";
 
+  const needsShaykh3dMigration = !raw.shaykh3dEngineMigrated;
+  const isLegacyProceduralMode =
+    !raw.visualMode || LEGACY_PROCEDURAL_AUTOPILOT_ENGINES.has(String(raw.visualMode));
+
+  const resolvedVisualMode: NonNullable<AutopilotConfig["visualMode"]> =
+    needsShaykh3dMigration && isLegacyProceduralMode
+      ? "kids_cinema"
+      : raw.visualMode === "kids_cinema" ||
+          raw.visualMode === "live_tiktok_cinema" ||
+          raw.visualMode === "pexels_broll" ||
+          raw.visualMode === "ai_3d_animated" ||
+          raw.visualMode === "motion_graphics" ||
+          raw.visualMode === "tanzil_vector" ||
+          raw.visualMode === "meshy_blender_3d" ||
+          raw.visualMode === "open_higgsfield"
+        ? raw.visualMode
+        : "kids_cinema";
+
+  const resolvedKidsCharacters: NonNullable<AutopilotConfig["kidsCinemaCharacters"]> = needsShaykh3dMigration
+    ? raw.kidsCinemaCharacters === "faceless_silhouettes"
+      ? "faceless_silhouettes"
+      : "shaykh_3d_halal"
+    : raw.kidsCinemaCharacters === "shaykh_3d_halal" ||
+        raw.kidsCinemaCharacters === "faceless_silhouettes" ||
+        raw.kidsCinemaCharacters === "none"
+      ? raw.kidsCinemaCharacters
+      : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaCharacters || "shaykh_3d_halal";
+
   return {
     enabled: typeof raw.enabled === "boolean" ? raw.enabled : DEFAULT_AUTOPILOT_CONFIG.enabled,
     scheduleTimes: scheduleTimes.length > 0 ? scheduleTimes : ["09:00"],
@@ -229,20 +267,7 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
         : DEFAULT_AUTOPILOT_CONFIG.prepareInAdvanceMinutes,
     videosPerRun,
     contentMode,
-    visualMode:
-      // One-time migration: the old built-in 42-world default becomes unique Kids-Cinema backgrounds.
-      raw.visualMode === "live_tiktok_cinema" && !raw.kidsCinemaMigrated
-        ? "kids_cinema"
-        : raw.visualMode === "kids_cinema" ||
-            raw.visualMode === "live_tiktok_cinema" ||
-            raw.visualMode === "pexels_broll" ||
-            raw.visualMode === "ai_3d_animated" ||
-            raw.visualMode === "motion_graphics" ||
-            raw.visualMode === "tanzil_vector" ||
-            raw.visualMode === "meshy_blender_3d" ||
-            raw.visualMode === "open_higgsfield"
-          ? raw.visualMode
-          : "kids_cinema",
+    visualMode: resolvedVisualMode,
     kidsCinemaStyle:
       raw.kidsCinemaStyle === "storybook_cartoon_saloon" ||
       raw.kidsCinemaStyle === "stylized_3d_pixar" ||
@@ -253,13 +278,9 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
       raw.kidsCinemaStyle === "auto_live_rotate"
         ? raw.kidsCinemaStyle
         : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaStyle,
-    kidsCinemaCharacters:
-      raw.kidsCinemaCharacters === "shaykh_3d_halal"
-        ? "shaykh_3d_halal"
-        : raw.kidsCinemaCharacters === "faceless_silhouettes"
-          ? "faceless_silhouettes"
-          : "none",
+    kidsCinemaCharacters: resolvedKidsCharacters,
     kidsCinemaMigrated: true,
+    shaykh3dEngineMigrated: true,
     motionPalette:
       raw.motionPalette === "emerald_royal" ||
       raw.motionPalette === "midnight_sapphire" ||
@@ -390,23 +411,9 @@ export const getAutopilotConfig = createServerFn({ method: "POST" }).handler(asy
 });
 
 export const updateAutopilotConfig = createServerFn({ method: "POST" })
-  .validator((input: Partial<AutopilotConfig>) => {
-    const rawInput = (input || {}) as Partial<AutopilotConfig>;
-    const extendedKidsStyle =
-      rawInput.kidsCinemaStyle === "sabr_3d_diorama" ||
-      rawInput.kidsCinemaStyle === "safideen_velvet_gold" ||
-      rawInput.kidsCinemaStyle === "auto_live_rotate"
-        ? rawInput.kidsCinemaStyle
-        : undefined;
-    const schemaInput = extendedKidsStyle
-      ? { ...rawInput, kidsCinemaStyle: undefined }
-      : rawInput;
-    const parsed = autopilotConfigUpdateSchema.parse(schemaInput) as Partial<AutopilotConfig>;
-    if (extendedKidsStyle) {
-      parsed.kidsCinemaStyle = extendedKidsStyle;
-    }
-    return parsed;
-  })
+  .validator((input: Partial<AutopilotConfig>) =>
+    autopilotConfigUpdateSchema.parse(input || {}) as Partial<AutopilotConfig>,
+  )
   .handler(async ({ data }) => {
     const updated = await writeAutopilotConfigDirect(data);
     return toClientSafeAutopilotConfig(updated);
@@ -2160,7 +2167,9 @@ export async function runAutopilotCycleDirect(options?: {
         !config.kidsCinemaStyle || config.kidsCinemaStyle === "auto_live_rotate",
       );
       auditedProposal.liveRenderSeed = liveRenderSeed;
+      auditedProposal.visualMode = config.visualMode || "kids_cinema";
       auditedProposal.kidsCinemaStyle = rotatedKidsStyle;
+      auditedProposal.kidsCinemaCharacters = config.kidsCinemaCharacters || "shaykh_3d_halal";
       auditedProposal.forceReuseStoryboard = false;
       auditedProposal.motionStoryboard = undefined;
       auditedProposal.kidsCinemaPlan = undefined;
@@ -2644,6 +2653,28 @@ export const checkAndTriggerScheduledAutopilot = createServerFn({ method: "POST"
     return await checkAndTriggerScheduledAutopilotDirect();
   });
 
+export async function ensureAutopilotConfigMigratedOnDiskDirect(): Promise<{
+  migrated: boolean;
+  config: AutopilotConfig;
+}> {
+  return withConfigLock(async () => {
+    const filePath = await getAutopilotConfigFilePath();
+    const { readJsonWithBackupRecovery, writeJsonWithBackup } = await import("./fortress-guards");
+    const rawCur = await readJsonWithBackupRecovery<Partial<AutopilotConfig> | null>(filePath, null);
+    const normalized = normalizeConfig(rawCur);
+    if (rawCur && !rawCur.shaykh3dEngineMigrated) {
+      await writeJsonWithBackup(filePath, normalized);
+      console.log(
+        `[autopilot-scheduler] ✅ Migrated autopilot_config.json (${String(rawCur.visualMode || "legacy")} -> ${normalized.visualMode}, characters=${normalized.kidsCinemaCharacters}).`,
+      );
+      const safeMirrorSnap = toClientSafeAutopilotConfig(normalized);
+      scheduleSupabaseMirror("autopilot_config", async () => safeMirrorSnap);
+      return { migrated: true, config: normalized };
+    }
+    return { migrated: false, config: normalized };
+  });
+}
+
 export function initAutopilotScheduler() {
   if (typeof window !== "undefined" && !import.meta.env?.SSR) return;
   const globalForAutopilot = globalThis as unknown as {
@@ -2658,8 +2689,11 @@ export function initAutopilotScheduler() {
     `[autopilot-scheduler] 24/7 Zero-Click Autopilot Scheduler active! Current Bulgarian time: ${bg.fullText}`,
   );
 
-  // Run an immediate check on startup
+  // Persist one-time engine migration to disk & run immediate check on startup
   setTimeout(() => {
+    ensureAutopilotConfigMigratedOnDiskDirect().catch((err) => {
+      console.warn("[autopilot-scheduler] Config migration check note:", err);
+    });
     processScheduledJobUploadsDirect().catch((err) => {
       console.warn("[autopilot-scheduler] Startup scheduled-upload check note:", err);
     });

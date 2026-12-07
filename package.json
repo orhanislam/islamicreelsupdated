@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "upgrade:latest": "npm update && cd remotion && npx remotion upgrade && npm update",
     "test:shaykh-3d": "npx tsx src/lib/__tests__/verify-shaykh-3d-and-resolver.test.ts",
+    "test:autopilot-engine": "npx tsx src/lib/__tests__/verify-autopilot-new-engine-migration.test.ts",
     "format": "prettier --write .",
     "test:carousel": "jiti src/lib/__tests__/verify-tawheed-carousel.test.ts",
     "test:viral": "jiti src/lib/__tests__/verify-viral-carousel.test.ts",

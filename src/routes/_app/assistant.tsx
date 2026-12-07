@@ -1849,9 +1849,75 @@ function AssistantPage() {
               </div>
             </div>
 
-            {/* Auto-Download & Webhook */}
+            {/* Visual Engine, 3D Shaykh & Auto-Download */}
             <div className="rounded-xl bg-background/70 border border-border/60 p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
+              <div>
+                <label className="text-xs font-bold text-amber-300 block mb-1">
+                  🎨 Визуален Двигател на Автопилота:
+                </label>
+                <select
+                  value={autopilotConfig.visualMode || "kids_cinema"}
+                  onChange={(e) =>
+                    handleUpdateAutopilot({
+                      visualMode: e.target.value as AutopilotConfig["visualMode"],
+                    })
+                  }
+                  className="w-full h-8 rounded-lg bg-background border border-amber-500/40 px-2 text-xs font-semibold text-foreground outline-hidden"
+                >
+                  <option value="kids_cinema">🎬 Kids-Cinema + 3D Свят (Нов Engine)</option>
+                  <option value="live_tiktok_cinema">✨ Sabr × SafiDeen 2.5D Кино ($0)</option>
+                  <option value="meshy_blender_3d">🏛️ 3D Cycles Studio ($0)</option>
+                  <option value="tanzil_vector">🎨 2D Tanzil Вектор</option>
+                  <option value="pexels_broll">📹 Реални Pexels Кадри</option>
+                </select>
+              </div>
+
+              {(autopilotConfig.visualMode || "kids_cinema") === "kids_cinema" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-emerald-300 block mb-0.5">
+                      👳‍♂️ 3D Герой в сцените:
+                    </label>
+                    <select
+                      value={autopilotConfig.kidsCinemaCharacters || "shaykh_3d_halal"}
+                      onChange={(e) =>
+                        handleUpdateAutopilot({
+                          kidsCinemaCharacters: e.target.value as AutopilotConfig["kidsCinemaCharacters"],
+                        })
+                      }
+                      className="w-full h-7 rounded-lg bg-background border border-emerald-500/40 px-1.5 text-[11px] font-semibold text-foreground outline-hidden"
+                    >
+                      <option value="shaykh_3d_halal">🎬 3D Salafi Шейх (Халал)</option>
+                      <option value="faceless_silhouettes">👤 Силуети без лица</option>
+                      <option value="none">🕌 Без фигури (Само свят)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-sky-300 block mb-0.5">
+                      🖌️ Художествен стил:
+                    </label>
+                    <select
+                      value={autopilotConfig.kidsCinemaStyle || "auto_live_rotate"}
+                      onChange={(e) =>
+                        handleUpdateAutopilot({
+                          kidsCinemaStyle: e.target.value as AutopilotConfig["kidsCinemaStyle"],
+                        })
+                      }
+                      className="w-full h-7 rounded-lg bg-background border border-sky-500/40 px-1.5 text-[11px] font-semibold text-foreground outline-hidden"
+                    >
+                      <option value="auto_live_rotate">🔄 Авто-ротация (6 стила)</option>
+                      <option value="sabr_3d_diorama">🕌 Sabr 3D Диорама</option>
+                      <option value="safideen_velvet_gold">✨ SafiDeen Кадифе & Злато</option>
+                      <option value="painterly_ghibli">🌿 Живописен (Ghibli)</option>
+                      <option value="stylized_3d_pixar">🎬 Стилизиран 3D</option>
+                      <option value="storybook_cartoon_saloon">📖 Илюстрована притча</option>
+                      <option value="flat_vector_safideen">🎨 Изчистен вектор</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
                 <span className="text-xs font-bold text-sky-300">
                   📥 Авто-сваляне при отваряне:
                 </span>

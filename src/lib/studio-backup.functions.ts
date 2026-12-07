@@ -326,13 +326,15 @@ export async function importStudioBackupSnapshotDirect(
     }
     const autopilotPath = await getStudioFilePath("autopilot_config.json");
     await savePreRestoreCopy(autopilotPath);
+    const { normalizeConfig: normalizeAutopilotCfg } = await import("./autopilot.functions");
     const existingCfg = await readAutopilotConfigDirect();
+    const normalizedIncoming = normalizeAutopilotCfg(incomingCfg);
     const mergedUploadKey = mergeMaskedSecret(
       typeof incomingCfg.uploadPostApiKey === "string" ? incomingCfg.uploadPostApiKey : undefined,
       existingCfg.uploadPostApiKey,
     );
     await writeAutopilotConfigDirect({
-      ...incomingCfg,
+      ...normalizedIncoming,
       uploadPostApiKey: mergedUploadKey,
     });
     autopilotRestored = true;

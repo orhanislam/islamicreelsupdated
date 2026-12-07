@@ -108,8 +108,20 @@ export const autopilotConfigUpdateSchema = z
         "obsidian_glow",
       ])
       .optional(),
-    kidsCinemaStyle: z.enum(["painterly_ghibli", "storybook_cartoon_saloon", "stylized_3d_pixar", "flat_vector_safideen"]).optional(),
+    kidsCinemaStyle: z
+      .enum([
+        "painterly_ghibli",
+        "storybook_cartoon_saloon",
+        "stylized_3d_pixar",
+        "flat_vector_safideen",
+        "sabr_3d_diorama",
+        "safideen_velvet_gold",
+        "auto_live_rotate",
+      ])
+      .optional(),
     kidsCinemaCharacters: z.enum(["none", "faceless_silhouettes", "shaykh_3d_halal"]).optional(),
+    kidsCinemaMigrated: z.boolean().optional(),
+    shaykh3dEngineMigrated: z.boolean().optional(),
     autoDownloadOnOpen: z.boolean().optional(),
     webhookUrl: z.string().trim().max(1000).optional(),
     uploadPostEnabled: z.boolean().optional(),

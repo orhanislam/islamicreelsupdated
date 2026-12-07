@@ -2956,6 +2956,14 @@ export async function confirmAndGenerateVideoDirect(input: {
         includeQuranRecitationIntro: Boolean(proposal.includeQuranRecitationIntro),
         quranReciter: proposal.quranReciter || "dosari",
         visualMode: (proposal as any).visualMode || undefined, // undefined -> render resolves autopilot config (default kids_cinema)
+        kidsCinemaStyle: (proposal as any).kidsCinemaStyle || undefined,
+        kidsCinemaCharacters: (proposal as any).kidsCinemaCharacters || undefined,
+        liveRenderSeed:
+          typeof (proposal as any).liveRenderSeed === "number" ? (proposal as any).liveRenderSeed : undefined,
+        forceReuseStoryboard:
+          typeof (proposal as any).forceReuseStoryboard === "boolean"
+            ? (proposal as any).forceReuseStoryboard
+            : undefined,
         liveAccentStyle: (proposal as any).liveAccentStyle || "noor_gold",
         motionStoryboard: (proposal as any).motionStoryboard,
       },
@@ -3346,6 +3354,9 @@ async function executeSingleBackgroundTask(nextTask: BackgroundTaskRecord): Prom
           });
           if (res.proposal) {
             (res.proposal as any).visualMode = requestedVisualMode;
+            if (requestedVisualMode === "kids_cinema" && !(res.proposal as any).kidsCinemaCharacters) {
+              (res.proposal as any).kidsCinemaCharacters = "shaykh_3d_halal";
+            }
           }
 
           const expAct = res.proposal?.scriptWorkflow?.actionStep
