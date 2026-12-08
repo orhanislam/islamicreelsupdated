@@ -100,7 +100,8 @@ jobs:
 
       - name: Install FFmpeg, Bulgarian/Arabic Fonts & Edge-TTS
         env:
-          NEED_PLAYWRIGHT: ${{ (github.event.inputs.post_mode != 'RENDER_ONLY') && (secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '') }}
+          HAS_COOKIES: ${{ secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '' }}
+          POST_MODE_IN: ${{ github.event.inputs.post_mode }}
         run: |
           sudo apt-get update -y
           sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
@@ -108,11 +109,9 @@ jobs:
           sudo cp -f public/fonts/*.ttf /usr/local/share/fonts/nur-studio/ || true
           sudo fc-cache -f
           python3 -m pip install --break-system-packages --quiet edge-tts fastapi uvicorn pydantic
-          if [ "$NEED_PLAYWRIGHT" = "true" ]; then
+          if [ "$POST_MODE_IN" != "RENDER_ONLY" ] && [ "$HAS_COOKIES" = "true" ]; then
             python3 -m pip install --break-system-packages --quiet playwright
             python3 -m playwright install --with-deps chromium
-            (cd scripts && nohup python3 -m uvicorn tiktok_uploader_api:app --host 127.0.0.1 --port 8787 >/tmp/tiktok_api.log 2>&1 &)
-            sleep 2
           fi
 
       - name: Install Node dependencies
@@ -144,7 +143,19 @@ jobs:
           TIKTOK_COOKIES_BASE64: ${{ secrets.TIKTOK_COOKIES_BASE64 }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: npx tsx scripts/run-github-autopilot.ts
+        run: |
+          if [ "$INPUT_POST_MODE" != "RENDER_ONLY" ] && { [ -n "$TIKTOK_COOKIES_TXT" ] || [ -n "$TIKTOK_COOKIES_BASE64" ]; }; then
+            echo "🚀 Starting local TikTok Direct Playwright daemon on 127.0.0.1:8787..."
+            (cd scripts && python3 -m uvicorn tiktok_uploader_api:app --host 127.0.0.1 --port 8787 >/tmp/tiktok_api.log 2>&1 &)
+            for i in 1 2 3 4 5; do
+              if curl -sf http://127.0.0.1:8787/health >/dev/null 2>&1; then
+                echo "✅ TikTok Direct Uploader daemon ready on 127.0.0.1:8787"
+                break
+              fi
+              sleep 1
+            done
+          fi
+          npx tsx scripts/run-github-autopilot.ts
 
       - name: Save updated 30-day Salafi memory & Autopilot slot state
         if: always()

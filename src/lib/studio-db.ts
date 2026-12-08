@@ -880,25 +880,20 @@ export function ensureEphemeralContainerBootHydrationDirect(): Promise<void> {
         }
       }
 
-      const rawCookiesTxt =
-        typeof process !== "undefined" ? String(process.env?.TIKTOK_COOKIES_TXT || "").trim() : "";
       const rawCookiesB64 =
         typeof process !== "undefined" ? String(process.env?.TIKTOK_COOKIES_BASE64 || "").trim() : "";
+      const rawCookiesTxt =
+        typeof process !== "undefined" ? String(process.env?.TIKTOK_COOKIES_TXT || "").trim() : "";
       const envCookies =
-        rawCookiesTxt ||
-        (rawCookiesB64 ? Buffer.from(rawCookiesB64, "base64").toString("utf-8").trim() : "");
+        (rawCookiesB64 ? Buffer.from(rawCookiesB64, "base64").toString("utf-8").trim() : "") ||
+        rawCookiesTxt;
 
       if (envCookies.length > 40) {
-        const encPath = await getStudioFilePath("tiktok_cookies.enc");
-        const hasVaultCookies = await fs
-          .stat(encPath)
-          .then((st) => st.size > 40)
-          .catch(() => false);
-        if (!hasVaultCookies) {
-          const { saveDirectTikTokCookiesDirect } = await import("./autopilot.functions");
-          await saveDirectTikTokCookiesDirect(envCookies);
-          console.log("[studio-db] 🔐 Hydrated TikTok cookies vault from container secret.");
-        }
+        const { saveDirectTikTokCookiesDirect } = await import("./autopilot.functions");
+        const syncRes = await saveDirectTikTokCookiesDirect(envCookies);
+        console.log(
+          `[studio-db] 🔐 Hydrated TikTok cookies from secret (${syncRes.cookieSizeBytes}B, pythonDaemon=${syncRes.syncedToPythonDaemon}).`,
+        );
       }
     } catch (err) {
       console.warn("[studio-db] Non-fatal boot hydration note:", err);
