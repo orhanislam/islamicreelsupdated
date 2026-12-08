@@ -149,7 +149,7 @@ async function main() {
     return;
   }
 
-  const { activeRenderProgressMap, getJobsDir, listServerRenderJobsDirect } = await import(
+  const { getJobsDir, listServerRenderJobsDirect } = await import(
     "../src/lib/render.functions"
   );
 
@@ -260,7 +260,7 @@ async function main() {
 
     const statusLine = tracked
       .map((j) => {
-        const pct = activeRenderProgressMap.get(j.id);
+        const pct = j?.progressPercent;
         return `${j.id}: ${j.status}${typeof pct === "number" ? ` (${pct}%)` : ""}`;
       })
       .join(" | ");
