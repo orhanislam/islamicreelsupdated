@@ -359,11 +359,11 @@ export const STYLE_MODE_PROMPTS: Record<KidsCinemaStyleMode, string> = {
   storybook_cartoon_saloon:
     "Cartoon-Saloon-inspired storybook illustration: flat graphic shapes with scanned watercolor, salt and sponge textures, depth built from stacked value planes, delicate Islamic geometric girih patterns as decoration, warm archival paper texture overlay",
   stylized_3d_pixar:
-    "Pixar-like stylized 3D animated film background: rounded welcoming architectural forms, soft global illumination, volumetric god rays, warm rim light, shallow depth of field, crisp readable contours, cozy miniature world feeling",
+    "Ultra-cinematic 3D animated feature film still (Pixar + Unreal Engine 5 theatrical animated movie look): rich tactile PBR materials (weathered cedar wood, hammered antique brass, carved limestone, rain-wet marble, braided hemp rope, woven desert wool), dramatic volumetric lighting and atmospheric god rays, physical 35mm cinema lens with shallow depth of field and creamy foreground/background bokeh, floating luminous dust motes, authentic traditional Middle Eastern, Madinah, Ottoman, and Andalusian Islamic architecture and props (never European half-timbered houses)",
   flat_vector_safideen:
     "modern flat 2D vector motion-graphics illustration with soft gradients and zero harsh outlines: 4 layered depth planes getting lighter toward the horizon, tiny warm lit windows, large soft glowing celestial crescent or orb, clean minimal Islamic geometry, gentle vignette",
   sabr_3d_diorama:
-    "Sabr-inspired cozy stylized 3D miniature stage diorama: tactile warm clay, carved cedar wood and softly bevelled stone surfaces, rich amber rim glow against cool indigo twilight shadows, volumetric window light beams filled with golden dust motes, subtle tilt-shift shallow depth of field across four distinct parallax planes",
+    "Cinematic 3D animated film miniature diorama (Pixar + Unreal Engine 5 tactile PBR look): sculpted warm sandstone, carved cedar wood, hammered brass lanterns, and wet cobblestone surfaces, rich amber rim glow against deep indigo twilight shadows, volumetric window light beams filled with golden dust motes, shallow 35mm cinema depth of field across distinct 3D depth planes, authentic Islamic architecture",
   safideen_velvet_gold:
     "SafiDeen-inspired sacred luxury motion-graphics matte: deep obsidian-navy velvet backdrop, brushed metallic champagne-gold rim-lit architectural contours, feathered overhead starburst spotlight cone, floating luminous gold motes, crisp four-plane depth separation, calm majestic negative space",
 };
@@ -371,9 +371,9 @@ export const STYLE_MODE_PROMPTS: Record<KidsCinemaStyleMode, string> = {
 export const STYLE_MODE_LABELS_BG: Record<KidsCinemaStyleMode, string> = {
   painterly_ghibli: "Рисуван акварел (Ghibli × Cartoon Saloon)",
   storybook_cartoon_saloon: "Приказна книжка (акварел & гирих)",
-  stylized_3d_pixar: "Стилизирано 3D кино (Pixar)",
+  stylized_3d_pixar: "3D Анимационен Филм (Pixar × UE5 Close-Up)",
   flat_vector_safideen: "Плосък вектор (SafiDeen Класик)",
-  sabr_3d_diorama: "Sabr 3D Топла Диорама",
+  sabr_3d_diorama: "Sabr 3D Филмова Диорама",
   safideen_velvet_gold: "SafiDeen Кадифе & Шампанско Злато",
 };
 
@@ -535,11 +535,11 @@ export const FOREGROUND_PROMPTS: Record<KidsCinemaForegroundKind, string> = {
 };
 
 export const NEGATIVE_CONSTRAINTS =
-  "people, person, human, figure, silhouette of a person, crowd, child, man, woman, face, eyes, hands, body, animals, birds, creatures, angel, wings, statue, idol, cross, church, temple, musical instruments, drum, guitar, oud, text, letters, words, numbers, Arabic calligraphy, watermark, logo, signature, UI, frame border, gore, horror, scary, neon cyberpunk, photograph, oversaturated, deformed architecture, cars, billboards";
+  "people, person, human, figure, silhouette of a person, crowd, child, man, woman, face, eyes, hands, body, animals, birds, creatures, angel, wings, statue, idol, cross, church, temple, musical instruments, drum, guitar, oud, text, letters, words, numbers, Arabic calligraphy, watermark, logo, signature, UI, frame border, gore, horror, scary, neon cyberpunk, European half-timbered Tudor house, oversaturated plastic toy look, low-poly noisy render, deformed architecture, cars, billboards";
 
 /** Composition rules shared by all shots (TikTok 9:16 safe zones + 4-plane depth). */
 export const COMPOSITION_RULES =
-  "Vertical 9:16 composition. Keep the upper 35% of the frame as calm open sky or simple soft wall area with no important details (title text goes there). Low horizon around 60-65% height. Main architecture/subject centered in the middle band, slightly left of center. Dark soft-focus foreground framing elements at the left and right edges. Clear 4-plane parallax depth layers: sky plane, far horizon mountains or skyline, mid hero architecture, near props and foreground framing. Keep the bottom 20% simple and dark (subtitles go there).";
+  "Vertical 9:16 theatrical cinema composition. Keep the upper 35% darker, calmer open sky or soft shadow ceiling (for title text readability). Frame the main hero subject CLOSE, LARGE, tactile, and razor-sharp in the middle 25%-76% band so the viewer immediately sees what is being narrated (never tiny distant objects!). Rich 3D depth separation across foreground bokeh, crisp midground hero, and atmospheric background. Keep the bottom 22% darker and uncluttered (for subtitles).";
 
 export function buildPlatePrompt(
   spec: KidsCinemaShotSpec,
@@ -547,44 +547,51 @@ export function buildPlatePrompt(
   opts?: { strict?: boolean; continuity?: boolean },
 ): string {
   const palette = spec.palette;
+  const is3DFilm = styleMode === "stylized_3d_pixar" || styleMode === "sabr_3d_diorama";
   const shotLine =
     spec.shotType === "establishing"
-      ? "Wide establishing shot."
+      ? is3DFilm
+        ? "Cinematic medium-wide 3D animated film shot with strong close tactile foreground elements leading the eye right into the main landmark (immersive cinema lens, never tiny far-away architecture)."
+        : "Wide establishing shot."
       : spec.shotType === "medium"
-        ? "Medium shot, closer to the main architecture."
-        : "Detail shot of one meaningful object in its environment (pure still-life composition).";
+        ? is3DFilm
+          ? "Intimate tight medium close-up 3D animated film shot (35mm cinema lens, shallow depth of field): close inside the scene so the hero architecture/objects feel right within arm's reach."
+          : "Medium shot, closer to the main architecture."
+        : is3DFilm
+          ? "Dramatic tight close-up / macro 3D animated film shot (50mm cinema lens, creamy bokeh background): the exact hero object described in the Scene fills 50-65% of the central frame with rich weathered PBR textures and volumetric rim lighting."
+          : "Detail shot of one meaningful object in its environment (pure still-life composition).";
 
   const fgCue =
     spec.foreground && spec.foreground !== "none" && FOREGROUND_PROMPTS[spec.foreground]
-      ? `Foreground framing: ${FOREGROUND_PROMPTS[spec.foreground]}.`
+      ? `Foreground depth framing: ${FOREGROUND_PROMPTS[spec.foreground]}.`
       : "";
 
   const depthStyleCue =
     styleMode === "safideen_velvet_gold"
       ? "Depth separation: four crisp velvet-navy and champagne-gold planes with metallic rim light and subtle atmospheric haze between planes."
-      : styleMode === "sabr_3d_diorama"
-        ? "Depth separation: four tactile 3D miniature diorama planes with warm rim lighting, soft ambient occlusion, and atmospheric mist between far and midground."
+      : styleMode === "sabr_3d_diorama" || styleMode === "stylized_3d_pixar"
+        ? "True 3D film depth separation: tactile close foreground edge element in soft bokeh, razor-sharp hero subject in mid-near plane, detailed traditional Islamic architecture behind, and atmospheric volumetric far background."
         : "Depth separation: distinct foreground, midground, far distance and sky planes for smooth 2.5D camera parallax.";
 
   const parts = [
     `${STYLE_MODE_PROMPTS[styleMode]}.`,
-    `Background plate (no characters) — ${shotLine}`,
-    `Scene: ${spec.description || ENVIRONMENT_PROMPTS[spec.environment]} ${TIME_OF_DAY_PROMPTS[spec.timeOfDay]}. ${WEATHER_PROMPTS[spec.weather]}.`,
-    spec.keyElements.length ? `Key elements: ${spec.keyElements.slice(0, 6).join(", ")}.` : "",
-    spec.subjectAnchor ? `Visual metaphor: ${spec.subjectAnchor}.` : "",
+    `${is3DFilm ? "3D animated film shot (strictly no characters)" : "Background plate (no characters)"} — ${shotLine}`,
+    `EXACT LITERAL SCENE TO DEPICT: ${spec.description || ENVIRONMENT_PROMPTS[spec.environment]} ${TIME_OF_DAY_PROMPTS[spec.timeOfDay]}. ${WEATHER_PROMPTS[spec.weather]}.`,
+    spec.keyElements.length ? `Focal hero props & elements (prominent, close, tactile): ${spec.keyElements.slice(0, 6).join(", ")}.` : "",
+    spec.subjectAnchor ? `Primary visual focus: ${spec.subjectAnchor}.` : "",
     fgCue,
     depthStyleCue,
     `Lighting: ${LIGHTING_PROMPTS[spec.lighting]}; atmospheric perspective fading into ${palette.horizon} haze.`,
     `Color palette: ${palette.skyTop}, ${palette.skyMid}, ${palette.horizon}, ${palette.far}, ${palette.mid}, ${palette.near}, light ${palette.light}.`,
-    `Mood: ${spec.mood || "serene, hopeful, peaceful"}.`,
+    `Mood: ${spec.mood || "cinematic, awe-inspiring, reverent, warm"}.`,
     COMPOSITION_RULES,
-    "Islamic architectural details where relevant: domes, slender minarets, pointed arches, mashrabiya lattice, eight-point star patterns, brass lanterns.",
+    "Authentic traditional Islamic / Middle Eastern / Andalusian / Madinah craftsmanship where relevant: carved limestone, cedar wood, hammered brass lanterns, pointed arches, mashrabiya lattice, woven wool, geometric stone inlays (never European Tudor houses).",
     opts?.continuity
-      ? "Match the exact painting style, brushwork, color grading and world of the reference image, but show a different viewpoint/part of the same world."
+      ? "Match ONLY the theatrical 3D film rendering quality, PBR material richness, volumetric lighting style, and color grading of the reference image — depict a COMPLETELY NEW close-up subject, camera angle, and location strictly following the EXACT LITERAL SCENE TO DEPICT above (do NOT copy the reference image's room or objects)."
       : "",
-    "Completely empty scene: absolutely no people, no human figures or silhouettes, no faces, no hands, no animals or birds, no text, no letters, no calligraphy, no logos.",
+    "Completely empty of animate beings: absolutely no people, no human figures or silhouettes, no faces, no hands, no animals or birds, no text, no letters, no calligraphy, no logos.",
     opts?.strict
-      ? "STRICT: architecture, landscape, sky and still-life objects ONLY. If anything resembles a person or animal, replace it with a lantern, rock or plant."
+      ? "STRICT: architecture, landscapes, weather, light, and tactile inanimate story props ONLY. If anything resembles a person or animal, replace it with a glowing brass lantern, carved wood, rope, stone, or olive branch."
       : "",
     `Avoid: ${NEGATIVE_CONSTRAINTS}.`,
   ];

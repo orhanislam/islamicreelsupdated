@@ -40,6 +40,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       uvicorn \
       pydantic \
       faster-whisper \
+      onnxruntime \
+      numpy \
+      pillow \
+      huggingface-hub \
       playwright \
     && /opt/venv/bin/playwright install --with-deps chromium \
     && chmod -R a+rX /ms-playwright /opt/venv \

@@ -34,7 +34,7 @@ export function getDailyImageCap(): number {
   const v = Number(
     typeof process !== "undefined" ? process.env?.KIDS_CINEMA_DAILY_IMAGE_CAP : undefined,
   );
-  return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 60;
+  return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 160;
 }
 
 function todayKey(now = Date.now()): string {

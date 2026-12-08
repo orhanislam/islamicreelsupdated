@@ -94,6 +94,8 @@ export interface AutopilotConfig {
   shaykh3dEngineMigrated?: boolean;
   /** Migration marker: static kids_cinema -> real Blender 4.2 3D + articulated @sabr.stories4 story animation */
   real3dSabrEngineMigrated?: boolean;
+  /** Migration marker: legacy noisy Blender primitives -> Pixar/UE5 Close-Up 3D Animated Film Engine */
+  cinema3dFilmEngineMigrated?: boolean;
   motionPalette?:
     | "auto"
     | "emerald_royal"
@@ -151,13 +153,14 @@ export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   prepareInAdvanceMinutes: 120,
   videosPerRun: 1,
   contentMode: "explained_mix",
-  visualMode: "meshy_blender_3d",
-  kidsCinemaStyle: "auto_live_rotate",
-  kidsCinemaCharacters: "shaykh_3d_halal",
+  visualMode: "kids_cinema",
+  kidsCinemaStyle: "stylized_3d_pixar",
+  kidsCinemaCharacters: "none",
   aiQualityTier: "CARBON_ORCHESTRATOR",
   kidsCinemaMigrated: true,
   shaykh3dEngineMigrated: true,
   real3dSabrEngineMigrated: true,
+  cinema3dFilmEngineMigrated: true,
   motionPalette: "auto",
   autoDownloadOnOpen: true,
   webhookUrl: "",
@@ -236,41 +239,51 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
       ? raw.contentMode
       : "explained_mix";
 
-  const needsShaykh3dMigration = !raw.shaykh3dEngineMigrated;
-  const needsReal3dSabrMigration = !raw.real3dSabrEngineMigrated;
+  const needsCinema3dFilmMigration = !raw.cinema3dFilmEngineMigrated;
   const isLegacyProceduralMode =
     !raw.visualMode || LEGACY_PROCEDURAL_AUTOPILOT_ENGINES.has(String(raw.visualMode));
-  const shouldMigrateToReal3dSabr =
-    needsReal3dSabrMigration &&
+  const shouldMigrateToCinema3dFilm =
+    needsCinema3dFilmMigration &&
     (!raw.visualMode ||
-      raw.visualMode === "kids_cinema" ||
+      raw.visualMode === "meshy_blender_3d" ||
       LEGACY_PROCEDURAL_AUTOPILOT_ENGINES.has(String(raw.visualMode)));
 
   const resolvedVisualMode: NonNullable<AutopilotConfig["visualMode"]> =
-    shouldMigrateToReal3dSabr
-      ? "meshy_blender_3d"
-      : needsShaykh3dMigration && isLegacyProceduralMode
-        ? "meshy_blender_3d"
-        : raw.visualMode === "kids_cinema" ||
-            raw.visualMode === "live_tiktok_cinema" ||
-            raw.visualMode === "pexels_broll" ||
-            raw.visualMode === "ai_3d_animated" ||
-            raw.visualMode === "motion_graphics" ||
-            raw.visualMode === "tanzil_vector" ||
-            raw.visualMode === "meshy_blender_3d" ||
-            raw.visualMode === "open_higgsfield"
-          ? raw.visualMode
-          : "meshy_blender_3d";
+    shouldMigrateToCinema3dFilm
+      ? "kids_cinema"
+      : raw.visualMode === "kids_cinema" ||
+          raw.visualMode === "live_tiktok_cinema" ||
+          raw.visualMode === "pexels_broll" ||
+          raw.visualMode === "ai_3d_animated" ||
+          raw.visualMode === "motion_graphics" ||
+          raw.visualMode === "tanzil_vector" ||
+          raw.visualMode === "meshy_blender_3d" ||
+          raw.visualMode === "open_higgsfield"
+        ? raw.visualMode
+        : "kids_cinema";
 
-  const resolvedKidsCharacters: NonNullable<AutopilotConfig["kidsCinemaCharacters"]> = needsShaykh3dMigration
-    ? raw.kidsCinemaCharacters === "faceless_silhouettes"
-      ? "faceless_silhouettes"
-      : "shaykh_3d_halal"
-    : raw.kidsCinemaCharacters === "shaykh_3d_halal" ||
-        raw.kidsCinemaCharacters === "faceless_silhouettes" ||
-        raw.kidsCinemaCharacters === "none"
-      ? raw.kidsCinemaCharacters
-      : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaCharacters || "shaykh_3d_halal";
+  const resolvedKidsStyle: AutopilotKidsCinemaStyle =
+    needsCinema3dFilmMigration &&
+    (!raw.kidsCinemaStyle || raw.kidsCinemaStyle === "auto_live_rotate")
+      ? "stylized_3d_pixar"
+      : raw.kidsCinemaStyle === "storybook_cartoon_saloon" ||
+          raw.kidsCinemaStyle === "stylized_3d_pixar" ||
+          raw.kidsCinemaStyle === "flat_vector_safideen" ||
+          raw.kidsCinemaStyle === "painterly_ghibli" ||
+          raw.kidsCinemaStyle === "sabr_3d_diorama" ||
+          raw.kidsCinemaStyle === "safideen_velvet_gold" ||
+          raw.kidsCinemaStyle === "auto_live_rotate"
+        ? raw.kidsCinemaStyle
+        : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaStyle || "stylized_3d_pixar";
+
+  const resolvedKidsCharacters: NonNullable<AutopilotConfig["kidsCinemaCharacters"]> =
+    needsCinema3dFilmMigration
+      ? "none"
+      : raw.kidsCinemaCharacters === "shaykh_3d_halal" ||
+          raw.kidsCinemaCharacters === "faceless_silhouettes" ||
+          raw.kidsCinemaCharacters === "none"
+        ? raw.kidsCinemaCharacters
+        : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaCharacters || "none";
 
   return {
     enabled: typeof raw.enabled === "boolean" ? raw.enabled : DEFAULT_AUTOPILOT_CONFIG.enabled,
@@ -282,16 +295,7 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
     videosPerRun,
     contentMode,
     visualMode: resolvedVisualMode,
-    kidsCinemaStyle:
-      raw.kidsCinemaStyle === "storybook_cartoon_saloon" ||
-      raw.kidsCinemaStyle === "stylized_3d_pixar" ||
-      raw.kidsCinemaStyle === "flat_vector_safideen" ||
-      raw.kidsCinemaStyle === "painterly_ghibli" ||
-      raw.kidsCinemaStyle === "sabr_3d_diorama" ||
-      raw.kidsCinemaStyle === "safideen_velvet_gold" ||
-      raw.kidsCinemaStyle === "auto_live_rotate"
-        ? raw.kidsCinemaStyle
-        : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaStyle,
+    kidsCinemaStyle: resolvedKidsStyle,
     kidsCinemaCharacters: resolvedKidsCharacters,
     aiQualityTier:
       raw.aiQualityTier === "MAX_FREE_NO_EXTRA" ||
@@ -302,6 +306,7 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
     kidsCinemaMigrated: true,
     shaykh3dEngineMigrated: true,
     real3dSabrEngineMigrated: true,
+    cinema3dFilmEngineMigrated: true,
     motionPalette:
       raw.motionPalette === "emerald_royal" ||
       raw.motionPalette === "midnight_sapphire" ||
@@ -2254,9 +2259,9 @@ export async function runAutopilotCycleDirect(options?: {
         !config.kidsCinemaStyle || config.kidsCinemaStyle === "auto_live_rotate",
       );
       auditedProposal.liveRenderSeed = liveRenderSeed;
-      auditedProposal.visualMode = config.visualMode || "meshy_blender_3d";
+      auditedProposal.visualMode = config.visualMode || "kids_cinema";
       auditedProposal.kidsCinemaStyle = rotatedKidsStyle;
-      auditedProposal.kidsCinemaCharacters = config.kidsCinemaCharacters || "shaykh_3d_halal";
+      auditedProposal.kidsCinemaCharacters = config.kidsCinemaCharacters || "none";
       auditedProposal.forceReuseStoryboard = false;
       auditedProposal.motionStoryboard = undefined;
       auditedProposal.kidsCinemaPlan = undefined;
@@ -2751,10 +2756,15 @@ export async function ensureAutopilotConfigMigratedOnDiskDirect(): Promise<{
     const { readJsonWithBackupRecovery, writeJsonWithBackup } = await import("./fortress-guards");
     const rawCur = await readJsonWithBackupRecovery<Partial<AutopilotConfig> | null>(filePath, null);
     const normalized = normalizeConfig(rawCur);
-    if (rawCur && (!rawCur.shaykh3dEngineMigrated || !rawCur.real3dSabrEngineMigrated)) {
+    if (
+      rawCur &&
+      (!rawCur.shaykh3dEngineMigrated ||
+        !rawCur.real3dSabrEngineMigrated ||
+        !rawCur.cinema3dFilmEngineMigrated)
+    ) {
       await writeJsonWithBackup(filePath, normalized);
       console.log(
-        `[autopilot-scheduler] ✅ Migrated autopilot_config.json (${String(rawCur.visualMode || "legacy")} -> ${normalized.visualMode}, real3dSabr=true).`,
+        `[autopilot-scheduler] ✅ Migrated autopilot_config.json (${String(rawCur.visualMode || "legacy")} -> ${normalized.visualMode}, style=${normalized.kidsCinemaStyle}, cinema3dFilm=true).`,
       );
       const safeMirrorSnap = toClientSafeAutopilotConfig(normalized);
       scheduleSupabaseMirror("autopilot_config", async () => safeMirrorSnap);

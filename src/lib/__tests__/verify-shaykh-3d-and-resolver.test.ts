@@ -98,9 +98,16 @@ async function main() {
   assert.equal(prophetDir.action, "symbolic_no_human");
   assert.equal(prophetDir.hasSecondBrother, false);
 
-  console.log("3) Verifying Studio & Autopilot defaults use shaykh_3d_halal...");
-  assert.equal(DEFAULT_KIDS_CINEMA_SELECTION.characterMode, "shaykh_3d_halal");
-  assert.equal(DEFAULT_AUTOPILOT_CONFIG.kidsCinemaCharacters, "shaykh_3d_halal");
+  console.log("3) Verifying Studio & Autopilot defaults use 3D Animated Film close-up mode + Nano Banana 3 ranking...");
+  assert.ok(
+    extractModelVersionScore("gemini-nano-banana-3") > extractModelVersionScore("gemini-nano-banana-2.1"),
+    "gemini-nano-banana-3 must rank above nano-banana-2.1",
+  );
+  assert.equal(DEFAULT_KIDS_CINEMA_SELECTION.styleMode, "stylized_3d_pixar");
+  assert.equal(DEFAULT_KIDS_CINEMA_SELECTION.characterMode, "none");
+  assert.equal(DEFAULT_AUTOPILOT_CONFIG.visualMode, "kids_cinema");
+  assert.equal(DEFAULT_AUTOPILOT_CONFIG.kidsCinemaStyle, "stylized_3d_pixar");
+  assert.equal(DEFAULT_AUTOPILOT_CONFIG.kidsCinemaCharacters, "none");
 
   console.log("4) Verifying 1080x1920 3D Salafi Halal Shaykh & Realistic 3D Props Renderer...");
   const scenarios = [

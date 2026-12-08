@@ -18,7 +18,7 @@ export type KidsCinemaSelection = {
 
 export const DEFAULT_KIDS_CINEMA_SELECTION: KidsCinemaSelection = {
   enabled: true,
-  styleMode: "sabr_3d_diorama",
-  characterMode: "shaykh_3d_halal",
+  styleMode: "stylized_3d_pixar",
+  characterMode: "none",
   lockedPlates: [],
 };

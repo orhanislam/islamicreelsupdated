@@ -42,7 +42,7 @@ import {
   type KidsCinemaTimedShot,
 } from "./kids-cinema-types";
 
-const PLATE_PIPELINE_VERSION = "kc2";
+const PLATE_PIPELINE_VERSION = "kc3_3dfilm";
 
 export interface PlateProgressEvent {
   shotIndex: number;
@@ -448,7 +448,7 @@ export async function generateShotPlates(
   const { plan } = opts;
   const fs = await import("node:fs/promises");
   const startedAt = Date.now();
-  const deadline = startedAt + (opts.budgetMs ?? 240_000);
+  const deadline = startedAt + (opts.budgetMs ?? 420_000);
   const ledger = await readLedger().catch(() => ({ videos: [], dailyImages: {} }) as LedgerState);
   const records = new Map<number, KidsCinemaPlateRecord>();
   const batchHashes: string[] = [];
@@ -534,7 +534,7 @@ export async function generateShotPlates(
     return rec;
   };
 
-  // 2. Master shot first (style reference for continuity), then the rest in parallel.
+  // 2. Master shot first (style reference for film-look continuity), then the rest in parallel (pool=3).
   let reference: { base64: string; mimeType: string } | undefined;
   const lockedOrAiRef = Array.from(records.values()).find((r) => r.source !== "procedural");
   if (lockedOrAiRef) reference = await loadReference(lockedOrAiRef.filePath);
@@ -544,7 +544,7 @@ export async function generateShotPlates(
     if (!reference && masterRec.source !== "procedural") {
       reference = await loadReference(masterRec.filePath);
     }
-    await runPool(pending.slice(1), 2, async (spec) => {
+    await runPool(pending.slice(1), 3, async (spec) => {
       await produce(spec, reference);
     });
   }
@@ -552,6 +552,12 @@ export async function generateShotPlates(
   if (granted > apiCallsUsed) await releaseDailyImages(granted - apiCallsUsed).catch(() => {});
 
   const ordered = plan.shots.map((s) => records.get(s.shotIndex)!).filter(Boolean);
+
+  // 3. True 3D Depth-Parallax Layer Splitting (Depth-Anything-V2-Small ONNX, batch single-load!)
+  await enrichAiPlatesWithTrue3DDepthLayers(ordered).catch((err) => {
+    console.warn("[kids-cinema] 3D depth layer split skipped:", (err as Error)?.message || err);
+  });
+
   if (opts.recordInLedger !== false && opts.jobId) {
     await recordVideoInLedger({
       jobId: opts.jobId,
@@ -567,13 +573,15 @@ export async function generateShotPlates(
     const ai = ordered.filter((r) => r.source === "gemini_image").length;
     const cache = ordered.filter((r) => r.source === "cache").length;
     const proc = ordered.filter((r) => r.source === "procedural").length;
+    const depth3d = ordered.filter((r) => r.source !== "procedural" && (r.layers?.length ?? 0) >= 2).length;
     recordStudioTelemetry({
       category: "render",
       level: proc > 0 && useAi ? "warn" : "info",
-      messageBg: `Kids-Cinema кадри: ${ai} AI, ${cache} от кеша, ${proc} процедурни 2.5D (${((Date.now() - startedAt) / 1000).toFixed(1)}s)`,
+      messageBg: `3D Филмови кадри: ${ai} AI (${depth3d} с 3D Depth-Parallax), ${cache} от кеша, ${proc} процедурни (${((Date.now() - startedAt) / 1000).toFixed(1)}s)`,
       jobId: opts.jobId,
       meta: {
         ai,
+        depth3d,
         cache,
         procedural: proc,
         apiCalls: apiCallsUsed,
@@ -590,6 +598,98 @@ export async function generateShotPlates(
     // telemetry is best-effort
   }
   return ordered;
+}
+
+/**
+ * Splits AI-generated 3D film plates into 4 occlusion-inpainted true-3D depth layers
+ * using `scripts/depth_3d_layer_splitter.py` (Depth-Anything-V2-Small ONNX, batch mode).
+ * Silently no-ops if Python/onnxruntime is unavailable or in unit test mode.
+ */
+async function enrichAiPlatesWithTrue3DDepthLayers(plates: KidsCinemaPlateRecord[]): Promise<void> {
+  if (typeof process === "undefined") return;
+  if (process.env.NODE_ENV === "test" || process.env.DISABLE_DEPTH_3D_LAYERS === "1") return;
+
+  const targets = plates.filter(
+    (p) =>
+      p.source !== "procedural" &&
+      p.filePath &&
+      p.cacheKey &&
+      (!Array.isArray(p.layers) || p.layers.length < 2),
+  );
+  if (targets.length === 0) return;
+
+  const fs = await import("node:fs/promises");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { execFile } = await import("node:child_process");
+  const util = await import("node:util");
+  const execFileAsync = util.promisify(execFile);
+
+  const scriptPath = path.resolve(process.cwd(), "scripts", "depth_3d_layer_splitter.py");
+  const hasScript = await fs.access(scriptPath).then(() => true).catch(() => false);
+  if (!hasScript) return;
+
+  const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), "nur_depth3d_"));
+  try {
+    const manifest = targets.map((p, idx) => ({
+      inputPath: p.filePath,
+      outputDir: path.join(tmpRoot, `shot_${idx}`),
+    }));
+    const manifestPath = path.join(tmpRoot, "batch.json");
+    await fs.writeFile(manifestPath, JSON.stringify(manifest), "utf-8");
+
+    const pyCandidates = ["/opt/venv/bin/python3", "python3", "python"];
+    let stdout = "";
+    let ran = false;
+    for (const pyBin of pyCandidates) {
+      try {
+        const res = await execFileAsync(pyBin, [scriptPath, "--batch", manifestPath], {
+          timeout: Math.max(90_000, targets.length * 14_000),
+          maxBuffer: 8 * 1024 * 1024,
+        });
+        stdout = String(res.stdout || "");
+        ran = true;
+        break;
+      } catch {
+        continue;
+      }
+    }
+    if (!ran || !stdout.trim()) return;
+
+    const jsonLine = stdout
+      .trim()
+      .split(/\r?\n/)
+      .reverse()
+      .find((line) => line.trim().startsWith("{"));
+    if (!jsonLine) return;
+    const parsed = JSON.parse(jsonLine);
+    const results = Array.isArray(parsed?.results) ? parsed.results : [];
+
+    for (let i = 0; i < targets.length; i++) {
+      const rec = targets[i];
+      const item = results[i];
+      if (!item?.ok || !Array.isArray(item.layers) || item.layers.length < 2) continue;
+
+      const buffers: Array<{ depth: number; png: Buffer }> = [];
+      for (const layer of item.layers) {
+        if (!layer?.filePath) continue;
+        const buf = await fs.readFile(layer.filePath).catch(() => null);
+        if (buf && buf.length > 500) {
+          buffers.push({ depth: Number(layer.depth) || 0.5, png: buf });
+        }
+      }
+      if (buffers.length >= 2) {
+        const storedLayers = await putCachedPlateLayers(rec.cacheKey, buffers);
+        if (storedLayers.length >= 2) {
+          rec.layers = storedLayers;
+        }
+      }
+    }
+    const okCount = targets.filter((t) => (t.layers?.length ?? 0) >= 2).length;
+    console.log(`[kids-cinema] 🧊 Depth-Anything-V2 3D Parallax: ${okCount}/${targets.length} AI shots upgraded to 4-plane true 3D layers!`);
+  } finally {
+    await fs.rm(tmpRoot, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 async function loadReference(

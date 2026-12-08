@@ -158,9 +158,9 @@ async function main() {
       ? { enabled: envEnabledRaw === "true" }
       : {}),
     ...(envScheduleList && envScheduleList.length > 0 ? { scheduleTimes: envScheduleList } : {}),
-    visualMode: inputVisualMode || initialCfg.visualMode || "meshy_blender_3d",
-    kidsCinemaCharacters: inputCharacters || initialCfg.kidsCinemaCharacters || "shaykh_3d_halal",
-    kidsCinemaStyle: inputStyle || initialCfg.kidsCinemaStyle || "auto_live_rotate",
+    visualMode: inputVisualMode || initialCfg.visualMode || "kids_cinema",
+    kidsCinemaCharacters: inputCharacters || initialCfg.kidsCinemaCharacters || "none",
+    kidsCinemaStyle: inputStyle || initialCfg.kidsCinemaStyle || "stylized_3d_pixar",
     aiQualityTier: resolvedAiTier,
     uploadPostEnabled: !renderOnly && hasTikTokCredentials,
     ...(inputPostMode === "DIRECT_POST" || inputPostMode === "SELF_ONLY" || inputPostMode === "MEDIA_UPLOAD"
@@ -171,7 +171,7 @@ async function main() {
 
   const bgNow = getBulgarianTime();
   console.log("==================================================================");
-  console.log("🕌 Nur Islamic Reels — Blender 4.2 3D + @sabr.stories4 Real Animation Engine");
+  console.log("🕌 Nur Islamic Reels — 3D Animated Film Engine (Nano Banana 3 + Depth-Anything-V2 3D Parallax)");
   console.log(`   🇧🇬 Българско време: ${bgNow.fullText}`);
   console.log(`   🧠 AI Оркестратор: ${cfg.aiQualityTier} | Engine: ${cfg.visualMode} | Герой: ${cfg.kidsCinemaCharacters} | Стил: ${cfg.kidsCinemaStyle}`);
   console.log(`   📤 TikTok режим: ${renderOnly ? "RENDER_ONLY (само за сваляне)" : hasTikTokCredentials ? cfg.tiktokPostMode : "RENDER_ONLY (няма добавен TikTok ключ все още)"}`);

@@ -41,7 +41,9 @@ const FALLBACK_VISION = [
 ];
 
 const FALLBACK_IMAGE = [
+  "gemini-nano-banana-3",
   "gemini-nano-banana-2.1",
+  "gemini-3-pro-image",
   "gemini-3.1-flash-image-preview",
   "gemini-3.1-flash-image",
   "gemini-3.1-flash-lite-image",
@@ -68,8 +70,10 @@ export function extractModelVersionScore(modelId: string): number {
   if (id.startsWith("gemini-4-neon")) return 4.85;
   if (id.startsWith("gemini-4-argon")) return 4.75;
   if (id.startsWith("gemini-4-hydrogen")) return 4.65;
-  if (id.includes("nano-banana-2.1")) return 4.1;
-  if (id.includes("nano-banana-pro")) return 3.85;
+  if (id.includes("nano-banana-3")) return 5.2;
+  if (id.includes("nano-banana-2.1")) return 4.6;
+  if (id.includes("gemini-3-pro-image")) return 4.4;
+  if (id.includes("nano-banana-pro")) return 4.2;
   const m = modelId.match(/gemini-(\d+)(?:\.(\d+))?/i);
   if (!m) return modelId.includes("latest") ? 3.9 : 1.0;
   const major = Number(m[1] || 0);

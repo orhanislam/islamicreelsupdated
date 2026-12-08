@@ -1421,7 +1421,7 @@ type KnownVisualMode = (typeof KNOWN_VISUAL_MODES)[number];
 
 /**
  * Single source of truth for the visual mode of a render: explicit request -> autopilot
- * config -> "meshy_blender_3d" (real Blender 4.2 3D worlds + articulated @sabr.stories4 hero) as the default.
+ * config -> "kids_cinema" (Pixar/UE5 Close-Up 3D Animated Film Engine + Depth-Anything-V2 3D Parallax) as default.
  */
 export async function resolveRequestedVisualModeEarly(data: any): Promise<KnownVisualMode> {
   const isKnown = (v: unknown): v is KnownVisualMode =>
@@ -1432,7 +1432,7 @@ export async function resolveRequestedVisualModeEarly(data: any): Promise<KnownV
     const apCfg: any = await readAutopilotConfigDirect();
     if (isKnown(apCfg?.visualMode)) return apCfg.visualMode;
   } catch {}
-  return "meshy_blender_3d";
+  return "kids_cinema";
 }
 
 async function persistKidsCinemaOnJob(jobId: string, summary: { plan: unknown; plates: unknown[] }): Promise<void> {
@@ -1583,15 +1583,18 @@ export async function executeRenderTask(opts: any): Promise<any> {
               characterMode = apCfg.kidsCinemaCharacters;
             }
             if (
-              styleMode === "auto_live_rotate" ||
-              (Boolean(data.isAutopilot) && (!data.kidsCinemaStyle || data.kidsCinemaStyle === "auto_live_rotate"))
+              styleMode === "auto_live_rotate" &&
+              Boolean(data.isAutopilot)
             ) {
               const rotSeed = Number(apCfg?.totalAutopilotVideos || 0) + (liveRenderSeed % 6);
               styleMode = resolveAutopilotKidsCinemaStyle(styleMode, rotSeed, true);
             }
           } catch {}
+          if (!styleMode || styleMode === "auto_live_rotate") {
+            styleMode = "stylized_3d_pixar";
+          }
           if (!characterMode) {
-            characterMode = "shaykh_3d_halal";
+            characterMode = "none";
           }
           const prepared = await prepareKidsCinemaPlates({
             jobId: kcJobId || undefined,
@@ -1599,6 +1602,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
             script: kcScript,
             styleMode,
             characterMode,
+            budgetMs: 420_000,
             // QA self-heal must get NEW shots (new seed) — only user-locked plates survive.
             existingPlan: preservedClientPlan,
             lockedPlates: rawLockedPlates,
@@ -4089,10 +4093,10 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
       apCfg = mig.config;
     } catch {}
 
-    const targetVisualMode = apCfg?.visualMode || "meshy_blender_3d";
-    const wantsReal3dSabr = !apCfg || targetVisualMode === "meshy_blender_3d";
+    const targetVisualMode = apCfg?.visualMode || "kids_cinema";
+    const wantsCinema3dFilm = !apCfg || targetVisualMode === "kids_cinema";
     const legacyEngines = new Set([
-      "kids_cinema",
+      "meshy_blender_3d",
       "live_tiktok_cinema",
       "motion_graphics",
       "tanzil_vector",
@@ -4110,21 +4114,21 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
         const isAutoJob = Boolean(j.isAutopilot || j.data?.isAutopilot);
 
         // 1. Auto-upgrade future scheduled pre-rendered Autopilot jobs that have NOT yet been uploaded to TikTok
-        //    and were rendered with static kids_cinema or legacy engines (>= 10 min before scheduled TikTok publish time).
+        //    and were rendered with legacy noisy Blender primitives or procedural engines (>= 10 min before publish).
         if (
           j.status === "completed" &&
           isAutoJob &&
-          wantsReal3dSabr &&
+          wantsCinema3dFilm &&
           j.data &&
           !j.tiktokPublished &&
-          !j.data._upgradedToReal3dSabr &&
+          !j.data._upgradedToCinema3dFilm &&
           typeof j.scheduledPublishAtMs === "number" &&
           j.scheduledPublishAtMs > Date.now() + 10 * 60 * 1000
         ) {
-          const wasStaticOrLegacy =
+          const wasLegacyEngine =
             !j.data.visualMode || legacyEngines.has(String(j.data.visualMode));
 
-          if (wasStaticOrLegacy) {
+          if (wasLegacyEngine) {
             const diskAudioPath = path.join(jobsDir, `${j.id}_audio.mp3`);
             const hasDiskAudio = await fs
               .stat(diskAudioPath)
@@ -4137,7 +4141,7 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
 
             if (hasScriptOrAudio) {
               console.log(
-                `[server-recovery] 🔄 Upgrading pre-rendered scheduled Autopilot job ${j.id} ("${j.title}") -> meshy_blender_3d (Blender 4.2 3D + @sabr.stories4) before scheduled upload!`,
+                `[server-recovery] 🔄 Upgrading pre-rendered scheduled Autopilot job ${j.id} ("${j.title}") -> kids_cinema (3D Animated Film + Depth-Anything-V2) before scheduled upload!`,
               );
               if (Array.isArray(j.data._preIntroWordTimings) && j.data._preIntroWordTimings.length > 0) {
                 j.data.bulgarianWordTimings = j.data._preIntroWordTimings.map((t: any) => ({ ...t }));
@@ -4145,13 +4149,15 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
               j.data = {
                 ...j.data,
                 isAutopilot: true,
-                visualMode: "meshy_blender_3d",
+                visualMode: "kids_cinema",
+                kidsCinemaStyle: "stylized_3d_pixar",
+                kidsCinemaCharacters: "none",
                 forceReuseStoryboard: false,
                 motionStoryboard: undefined,
                 kidsCinemaPlan: undefined,
                 kidsCinemaPlates: undefined,
                 quranIntroMeta: undefined,
-                _upgradedToReal3dSabr: true,
+                _upgradedToCinema3dFilm: true,
               };
               if (hasDiskAudio && !j.data.audioFilePath) {
                 j.data.audioFilePath = diskAudioPath;
@@ -4176,19 +4182,21 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
             modified = true;
             recoveredCount++;
           }
-          if (isAutoJob && wantsReal3dSabr && rtCur !== j.id && !j.data._upgradedToReal3dSabr) {
+          if (isAutoJob && wantsCinema3dFilm && rtCur !== j.id && !j.data._upgradedToCinema3dFilm) {
             const hasLegacyQueuedMode =
               !j.data.visualMode || legacyEngines.has(String(j.data.visualMode));
             if (hasLegacyQueuedMode) {
               j.data = {
                 ...j.data,
                 isAutopilot: true,
-                visualMode: "meshy_blender_3d",
+                visualMode: "kids_cinema",
+                kidsCinemaStyle: "stylized_3d_pixar",
+                kidsCinemaCharacters: "none",
                 forceReuseStoryboard: false,
                 motionStoryboard: undefined,
                 kidsCinemaPlan: undefined,
                 kidsCinemaPlates: undefined,
-                _upgradedToReal3dSabr: true,
+                _upgradedToCinema3dFilm: true,
               };
               modified = true;
               upgradedLegacyCount++;
@@ -4630,10 +4638,10 @@ export async function startServerRenderJobDirect(input: {
       );
       const apCfg = await readAutopilotConfigDirect();
       if (!enrichedData.visualMode) {
-        enrichedData.visualMode = apCfg.visualMode || "meshy_blender_3d";
+        enrichedData.visualMode = apCfg.visualMode || "kids_cinema";
       }
       if (!enrichedData.kidsCinemaCharacters) {
-        enrichedData.kidsCinemaCharacters = apCfg.kidsCinemaCharacters || "shaykh_3d_halal";
+        enrichedData.kidsCinemaCharacters = apCfg.kidsCinemaCharacters || "none";
       }
       if (!enrichedData.kidsCinemaStyle || enrichedData.kidsCinemaStyle === "auto_live_rotate") {
         const g = globalThis as any;

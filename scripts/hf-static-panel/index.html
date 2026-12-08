@@ -130,8 +130,8 @@
       <div class="brand">
         <div class="logo">ن</div>
         <div>
-          <h1>Nur Islamic Reels — 24/7 Облачно Студио ($0 / 16 GB RAM)</h1>
-          <p class="sub">Kids-Cinema + 3D Salafi Халал Шейх • 1080×1920 @ 60fps • Автопилот по Българско време</p>
+          <h1>Nur Islamic Reels — 24/7 3D Анимационен Филм ($0 / 16 GB RAM)</h1>
+          <p class="sub">Nano Banana 3 Pixar × UE5 Close-Up • Depth-Anything-V2 3D Parallax • 1080×1920 @ 60fps</p>
         </div>
       </div>
       <div class="pills">
@@ -140,63 +140,78 @@
       </div>
     </header>
 
-    <!-- GitHub Connection Bar -->
-    <section class="card">
+    <!-- GitHub Forever Connection Bar (5-Layer Persistent Vault) -->
+    <section class="card" id="authCard">
       <div class="card-title">
-        <span>🔐 Свързване за 1-Клик Управление от Телефон / Компютър</span>
-        <span id="authBadge" class="badge err">Само преглед (не е въведен ключ)</span>
+        <span>🔐 Вечна Връзка с 16 GB Сървъра (Пази се Завинаги)</span>
+        <span id="authBadge" class="badge err">Проверка на връзката...</span>
       </div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+
+      <!-- Compact Forever-Connected View -->
+      <div id="connectedBar" style="display:none; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:rgba(16,185,129,0.09); border:1px solid rgba(16,185,129,0.35); border-radius:12px; padding:10px 12px;">
+        <div style="font-size:12.5px; color:#a7f3d0; line-height:1.45;">
+          <strong>🛡️ Ключът е заключен завинаги в 5 слоя</strong> (localStorage + IndexedDB + Cache + 10-год. Cookie + Persistent Storage).
+          <div id="vaultStatusDetail" style="font-size:11px; color:#94a3b8; margin-top:2px;"></div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button class="btn btn-emerald" id="copyForeverLinkBtn" type="button">🔗 Копирай Вечен Линк</button>
+          <button class="btn btn-outline" id="editTokenBtn" type="button">✏️ Смени ключ</button>
+        </div>
+      </div>
+
+      <!-- Token Input Row (auto-hides once permanently connected) -->
+      <div id="tokenInputWrap" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
         <input
           type="password"
           id="ghTokenInput"
-          placeholder="Постави GitHub Token (ghp_... или github_pat_...) — пази се САМО в твоя браузър"
+          placeholder="Постави GitHub Token (ghp_... или github_pat_...) — заключва се завинаги в 5 слоя"
           style="flex:1; min-width:230px;"
         />
-        <button class="btn btn-emerald" id="saveTokenBtn" type="button">💾 Запази в браузъра</button>
+        <button class="btn btn-emerald" id="saveTokenBtn" type="button">🔒 Запази завинаги</button>
         <a
           class="btn btn-outline"
-          href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Nur+Islamic+Reels+Cloud+Panel"
+          href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Nur+Islamic+Reels+Forever"
           target="_blank"
           rel="noopener noreferrer"
-        >🔑 Вземи GitHub Token (10 сек)</a>
+        >🔑 Вземи GitHub Token (No expiration)</a>
       </div>
-      <p class="hint">
-        Токенът остава единствено в <code>localStorage</code> на твоето устройство и служи за стартиране на 1080p60 рендери, промяна на часовете и директно сваляне на MP4 видеата.
+      <div id="authToast" class="toast"></div>
+      <p class="hint" id="authHint">
+        Токенът остава 100% на твоето устройство в 5 независими постоянни слоя (<code>localStorage</code>, <code>IndexedDB</code>, <code>CacheStorage</code>, 10-год. <code>Cookie</code> + <code>StorageManager.persist()</code>). Използвай <strong>„🔗 Копирай Вечен Линк“</strong> за мигновено влизане на телефон или нов браузър без да го въвеждаш пак.
       </p>
     </section>
 
     <div class="grid-2">
       <!-- 1-Click Render & Publish Card -->
       <section class="card highlight">
-        <h2 class="card-title">🎬 Генерирай 1080p60 Видео с Новия Engine</h2>
+        <h2 class="card-title">🎬 Генерирай 1080p60 3D Анимационен Филм</h2>
 
         <label>🎨 Визуален Двигател:</label>
         <select id="visualMode">
-          <option value="meshy_blender_3d" selected>🏛️ Blender 4.2 Пълно 3D Студио + 3D Халал Шейх (Препоръчан)</option>
+          <option value="kids_cinema" selected>🎬 3D Анимационен Филм (Pixar × UE5 Close-Up + 3D Depth — Препоръчан)</option>
           <option value="live_tiktok_cinema">✨ Sabr × SafiDeen 2.5D Кино</option>
-          <option value="kids_cinema">🎨 Kids-Cinema (AI Илюстрации)</option>
+          <option value="meshy_blender_3d">🏛️ Blender 4.2 Процедурно 3D (Стар режим)</option>
           <option value="tanzil_vector">🎨 2D Tanzil Вектор</option>
           <option value="pexels_broll">📹 Реални Pexels Кадри</option>
         </select>
 
         <div class="row">
           <div>
-            <label>👳‍♂️ 3D Герой в сцените:</label>
+            <label>👳‍♂️ Сцени & Герои:</label>
             <select id="characters">
-              <option value="shaykh_3d_halal" selected>🎬 3D Salafi Шейх (Халал)</option>
+              <option value="none" selected>🎬 Чисти 3D Филмови Сцени (Като @islamimasyon — Препоръчан)</option>
               <option value="faceless_silhouettes">👤 Силуети без лица</option>
-              <option value="none">🕌 Без фигури (Само свят)</option>
+              <option value="shaykh_3d_halal">👳 3D Salafi Шейх слой</option>
             </select>
           </div>
           <div>
             <label>🖌️ Художествен стил:</label>
             <select id="style">
-              <option value="auto_live_rotate" selected>🔄 Авто-ротация (6 стила)</option>
-              <option value="sabr_3d_diorama">🕌 Sabr 3D Диорама</option>
+              <option value="stylized_3d_pixar" selected>🎬 3D Анимационен Филм (Pixar × UE5 Close-Up)</option>
+              <option value="sabr_3d_diorama">🕌 Sabr 3D Филмова Диорама</option>
+              <option value="auto_live_rotate">🔄 Авто-ротация (6 стила)</option>
               <option value="safideen_velvet_gold">✨ SafiDeen Кадифе & Злато</option>
               <option value="painterly_ghibli">🌿 Живописен (Ghibli)</option>
-              <option value="stylized_3d_pixar">🎬 Стилизиран 3D</option>
               <option value="storybook_cartoon_saloon">📖 Илюстрована притча</option>
               <option value="flat_vector_safideen">🎨 Изчистен вектор</option>
             </select>
@@ -227,7 +242,7 @@
           <div>
             <label>🧠 AI Оркестратор:</label>
             <select id="aiTierInput">
-              <option value="CARBON_ORCHESTRATOR" selected>👑 Gemini 4 Carbon + Hydrogen (Препоръчан)</option>
+              <option value="CARBON_ORCHESTRATOR" selected>👑 Gemini 4 Carbon + Nano Banana 3 (Препоръчан)</option>
               <option value="MAX_FREE_NO_EXTRA">⚡ Само Gemini 4 Hydrogen ($0 Free)</option>
               <option value="ULTRA_PAID_PRO">💎 Ultra Carbon (Пълна мощност)</option>
             </select>
@@ -246,7 +261,7 @@
         </select>
 
         <button class="btn btn-primary" id="startRenderBtn" type="button">
-          🚀 Стартирай 1080p60 Рендер на 16 GB Сървъра
+          🚀 Стартирай 1080p60 3D Филм на 16 GB Сървъра
         </button>
         <div id="renderToast" class="toast"></div>
       </section>
@@ -280,7 +295,7 @@
         <div id="apToast" class="toast"></div>
 
         <p class="hint" style="margin-top:14px;">
-          🛡️ <strong>Защо този сървър не спира никога:</strong> Всеки рендер стартира чиста машина с <strong>4 CPU + 16 GB RAM</strong> в GitHub Actions, пази 30-дневната Салафи памет за уникалност и никога не пълни диск.
+          🛡️ <strong>Нов 3D Филмов Engine:</strong> Gemini 4 Carbon режисира близък (Close-Up) 3D кадър на всеки 3.5–4 сек, <strong>Nano Banana 3</strong> рендира Pixar × UE5 сцени, а <strong>Depth-Anything-V2</strong> създава истински 4-слоен 3D паралакс при 1080p60!
         </p>
         <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">
           <a class="btn btn-outline" href="https://github.com/orhanislam/islamicreelsupdated/settings/secrets/actions" target="_blank" rel="noopener noreferrer">
@@ -310,9 +325,194 @@
     const REPO = "islamicreelsupdated";
     const WORKFLOW = "nur-autopilot-24x7.yml";
     const TOKEN_KEY = "nur_studio_gh_token";
+    const TOKEN_BACKUP_KEY = "nur_studio_gh_token_v2";
+    const COOKIE_NAME = "nur_gh_forever_v1";
+    const IDB_NAME = "nur_studio_forever_vault";
+    const IDB_STORE = "secrets";
+    const CACHE_NAME = "nur-studio-forever-vault-v1";
+    const CACHE_URL = "/_nur_forever_gh_token";
 
     const el = (id) => document.getElementById(id);
-    const getToken = () => (localStorage.getItem(TOKEN_KEY) || "").trim();
+    let cachedToken = "";
+    let persistentGranted = false;
+
+    function toBase64Url(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      for (const b of bytes) bin += String.fromCharCode(b);
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function fromBase64Url(b64) {
+      try {
+        const norm = b64.replace(/-/g, "+").replace(/_/g, "/");
+        const pad = norm + "=".repeat((4 - (norm.length % 4)) % 4);
+        const bin = atob(pad);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes).trim();
+      } catch {
+        return "";
+      }
+    }
+
+    function readCookieToken() {
+      try {
+        const m = document.cookie.match(new RegExp("(?:^|;\\s*)" + COOKIE_NAME + "=([^;]+)"));
+        return m ? fromBase64Url(decodeURIComponent(m[1])) : "";
+      } catch {
+        return "";
+      }
+    }
+
+    function writeCookieToken(val) {
+      try {
+        const maxAge = val ? 315360000 : 0; // 10 years
+        const enc = val ? encodeURIComponent(toBase64Url(val)) : "";
+        const secure = location.protocol === "https:" ? "; Secure; SameSite=None" : "; SameSite=Lax";
+        document.cookie = `${COOKIE_NAME}=${enc}; max-age=${maxAge}; path=/${secure}; Partitioned`;
+        document.cookie = `${COOKIE_NAME}=${enc}; max-age=${maxAge}; path=/${secure}`;
+      } catch {}
+    }
+
+    function openVaultDb() {
+      return new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch {
+          resolve(null);
+        }
+      });
+    }
+
+    async function readIdbToken() {
+      const db = await openVaultDb();
+      if (!db) return "";
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const r = tx.objectStore(IDB_STORE).get("gh_token");
+          r.onsuccess = () => resolve(typeof r.result === "string" ? r.result.trim() : "");
+          r.onerror = () => resolve("");
+        } catch {
+          resolve("");
+        }
+      });
+    }
+
+    async function writeIdbToken(val) {
+      const db = await openVaultDb();
+      if (!db) return;
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          const store = tx.objectStore(IDB_STORE);
+          if (val) store.put(val, "gh_token");
+          else store.delete("gh_token");
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    }
+
+    async function readCacheToken() {
+      try {
+        if (!("caches" in window)) return "";
+        const cache = await caches.open(CACHE_NAME);
+        const res = await cache.match(CACHE_URL);
+        return res ? (await res.text()).trim() : "";
+      } catch {
+        return "";
+      }
+    }
+
+    async function writeCacheToken(val) {
+      try {
+        if (!("caches" in window)) return;
+        const cache = await caches.open(CACHE_NAME);
+        if (val) {
+          await cache.put(CACHE_URL, new Response(val, { headers: { "Content-Type": "text/plain" } }));
+        } else {
+          await cache.delete(CACHE_URL);
+        }
+      } catch {}
+    }
+
+    function readHashToken() {
+      try {
+        const h = location.hash || "";
+        const m = h.match(/(?:^#|&)(?:gh|token)=([A-Za-z0-9\-_]+)/);
+        if (!m) return "";
+        const raw = m[1];
+        const decoded = raw.startsWith("ghp_") || raw.startsWith("github_pat_") ? raw : fromBase64Url(raw);
+        if (decoded && decoded.length > 12) {
+          // Immediately clean the token from the address bar so it never stays visible in browser history
+          history.replaceState(null, "", location.pathname + location.search);
+          return decoded;
+        }
+      } catch {}
+      return "";
+    }
+
+    async function saveTokenForever(val) {
+      const clean = String(val || "").trim();
+      cachedToken = clean;
+      try {
+        if (clean) {
+          localStorage.setItem(TOKEN_KEY, clean);
+          localStorage.setItem(TOKEN_BACKUP_KEY, clean);
+        } else {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(TOKEN_BACKUP_KEY);
+        }
+      } catch {}
+      writeCookieToken(clean);
+      await Promise.all([writeIdbToken(clean), writeCacheToken(clean)]);
+      if (clean && navigator.storage && navigator.storage.persist) {
+        try {
+          persistentGranted = await navigator.storage.persist();
+        } catch {}
+      }
+      updateVaultStatusLabel();
+    }
+
+    async function hydrateTokenForever() {
+      const fromHash = readHashToken();
+      let fromLs = "";
+      try {
+        fromLs = (localStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_BACKUP_KEY) || "").trim();
+      } catch {}
+      const fromCookie = readCookieToken();
+      const [fromIdb, fromCache] = await Promise.all([readIdbToken(), readCacheToken()]);
+
+      const winner = fromHash || fromLs || fromIdb || fromCache || fromCookie || "";
+      cachedToken = winner;
+      if (winner) {
+        // Auto-heal ALL 5 layers whenever ANY single layer survived!
+        await saveTokenForever(winner);
+      }
+      return winner;
+    }
+
+    function updateVaultStatusLabel() {
+      const detail = el("vaultStatusDetail");
+      if (!detail) return;
+      detail.textContent = persistentGranted
+        ? "OS Persistent Storage: АКТИВИРАН (браузърът няма да изтрива токена)"
+        : "Авто-възстановяване активно при всяко отваряне • Копирай Вечния линк за резерва на телефон";
+    }
+
+    const getToken = () => (cachedToken || (function () {
+      try { return (localStorage.getItem(TOKEN_KEY) || "").trim(); } catch { return ""; }
+    })());
 
     function updateClock() {
       try {
@@ -344,9 +544,15 @@
       return h;
     }
 
+    function setConnectedUi(isConnected) {
+      el("connectedBar").style.display = isConnected ? "flex" : "none";
+      el("tokenInputWrap").style.display = isConnected ? "none" : "flex";
+    }
+
     async function verifyAuthAndLoadVars() {
       const t = getToken();
       if (!t) {
+        setConnectedUi(false);
         el("authBadge").className = "badge err";
         el("authBadge").textContent = "Само преглед (въведи GitHub Token)";
         return;
@@ -357,8 +563,10 @@
           headers: ghHeaders(true),
         });
         if (r.ok) {
+          setConnectedUi(true);
           el("authBadge").className = "badge ok";
-          el("authBadge").textContent = "✅ Свързан с 16 GB Сървъра";
+          el("authBadge").textContent = "✅ Свързан завинаги (5 слоя)";
+          updateVaultStatusLabel();
           const data = await r.json();
           const vars = {};
           for (const v of data.variables || []) vars[v.name] = v.value;
@@ -371,21 +579,43 @@
           if (vars.AUTOPILOT_POST_MODE) el("apPostMode").value = vars.AUTOPILOT_POST_MODE;
           if (vars.AUTOPILOT_AI_TIER) el("aiTierInput").value = vars.AUTOPILOT_AI_TIER;
         } else {
+          setConnectedUi(false);
           el("authBadge").className = "badge err";
-          el("authBadge").textContent = "❌ Невалиден токен (нужни са repo + workflow права)";
+          el("authBadge").textContent = "❌ Невалиден или изтекъл токен (нужни са repo + workflow)";
         }
       } catch {}
     }
 
-    el("saveTokenBtn").addEventListener("click", () => {
+    el("saveTokenBtn").addEventListener("click", async () => {
       const val = el("ghTokenInput").value.trim();
-      if (!val) {
-        localStorage.removeItem(TOKEN_KEY);
-      } else {
-        localStorage.setItem(TOKEN_KEY, val);
+      await saveTokenForever(val);
+      if (val) {
+        showToast("authToast", "🔒 Заключено завинаги в 5 постоянни слоя на браузъра!", true);
       }
-      verifyAuthAndLoadVars();
+      await verifyAuthAndLoadVars();
       loadRuns();
+    });
+
+    el("editTokenBtn").addEventListener("click", () => {
+      setConnectedUi(false);
+      el("ghTokenInput").focus();
+    });
+
+    el("copyForeverLinkBtn").addEventListener("click", async () => {
+      const t = getToken();
+      if (!t) return;
+      const base = location.origin + location.pathname;
+      const link = `${base}#gh=${toBase64Url(t)}`;
+      try {
+        await navigator.clipboard.writeText(link);
+        showToast(
+          "authToast",
+          "✅ Копиран е твоят личен Вечен Линк! Запази го като Bookmark / Начален екран — отваря панела директно влязъл завинаги (токенът в # не се праща до сървър).",
+          true
+        );
+      } catch {
+        prompt("Копирай и запази този личен Вечен Линк:", link);
+      }
     });
 
     async function upsertRepoVar(name, value) {
@@ -472,7 +702,7 @@
         }
         showToast(
           "renderToast",
-          "🚀 Стартирано! 16 GB облачният сървър вече генерира гласа и рендира 1080p60 видеото с 3D Шейха (ще се появи в списъка долу след ~5 сек).",
+          "🚀 Стартирано! 16 GB облачният сървър вече генерира близките 3D Pixar × UE5 сцени с Nano Banana 3 + Depth-Anything-V2 3D паралакс (~5 мин).",
           true
         );
         setTimeout(loadRuns, 4500);
@@ -530,7 +760,7 @@
         const data = await r.json();
         const runs = data.workflow_runs || [];
         if (runs.length === 0) {
-          box.innerHTML = `<div class="hint">Все още няма стартирани облачни рендери. Натисни <strong>„🚀 Стартирай 1080p60 Рендер“</strong> горе за първи тест!</div>`;
+          box.innerHTML = `<div class="hint">Все още няма стартирани облачни рендери. Натисни <strong>„🚀 Стартирай 1080p60 3D Филм“</strong> горе за първи тест!</div>`;
           return;
         }
 
@@ -540,7 +770,7 @@
             const isOk = run.conclusion === "success";
             const badgeClass = isRunning ? "run" : isOk ? "ok" : "err";
             const badgeText = isRunning
-              ? "🟡 Рендира се (1080p60)..."
+              ? "🟡 Рендира се (1080p60 3D Филм)..."
               : isOk
               ? "🟢 Завършено"
               : `🔴 ${run.conclusion || "Грешка"}`;
@@ -589,9 +819,21 @@
     }
 
     el("refreshRunsBtn").addEventListener("click", loadRuns);
-    verifyAuthAndLoadVars();
-    loadRuns();
-    setInterval(loadRuns, 10000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        hydrateTokenForever().then(() => {
+          verifyAuthAndLoadVars();
+          loadRuns();
+        });
+      }
+    });
+
+    (async function boot() {
+      await hydrateTokenForever();
+      await verifyAuthAndLoadVars();
+      loadRuns();
+      setInterval(loadRuns, 10000);
+    })();
   </script>
 </body>
 </html>

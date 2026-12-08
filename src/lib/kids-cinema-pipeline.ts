@@ -87,7 +87,7 @@ function pickValidEnum<T extends string>(v: unknown, allowed: readonly T[], fall
 }
 
 export function normalizeStyleMode(v: unknown): KidsCinemaStyleMode {
-  return pickValidEnum(v, ALL_KIDS_CINEMA_STYLE_MODES, "painterly_ghibli");
+  return pickValidEnum(v, ALL_KIDS_CINEMA_STYLE_MODES, "stylized_3d_pixar");
 }
 
 export function normalizeCharacterMode(v: unknown): KidsCinemaCharacterMode {
@@ -169,7 +169,7 @@ export function finalizeKidsCinemaAssets(params: {
 export async function resolveLockedPlates(input: unknown): Promise<KidsCinemaPlateRecord[]> {
   if (!Array.isArray(input)) return [];
   const out: KidsCinemaPlateRecord[] = [];
-  for (const raw of input.slice(0, 16)) {
+  for (const raw of input.slice(0, 18)) {
     const r = raw as { cacheKey?: unknown; shotIndex?: unknown } | null;
     const key = String(r?.cacheKey || "");
     const shotIndex = Number(r?.shotIndex);
@@ -177,7 +177,7 @@ export async function resolveLockedPlates(input: unknown): Promise<KidsCinemaPla
       !/^[a-f0-9]{64}$/i.test(key) ||
       !Number.isInteger(shotIndex) ||
       shotIndex < 0 ||
-      shotIndex > 15
+      shotIndex > 17
     ) {
       continue;
     }
@@ -222,7 +222,7 @@ export function sanitizeIncomingPlan(plan: KidsCinemaShotPlan): KidsCinemaShotPl
   const requestedVarKeys: string[] = [];
 
   const preSanitized: KidsCinemaShotSpec[] = (Array.isArray(plan.shots) ? plan.shots : [])
-    .slice(0, 12)
+    .slice(0, 18)
     .map((s, i) => {
       const environment: KidsCinemaEnvironment = pickValidEnum(
         s.environment,

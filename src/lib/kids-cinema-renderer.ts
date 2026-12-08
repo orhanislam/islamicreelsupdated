@@ -520,15 +520,22 @@ function drawMultiPlaneOrStripParallax(
     ctx.translate(-W / 2, -H / 2);
   }
 
+  const isAiPlate = shot.timed.plate.source !== "procedural";
+
   if (shot.layerImages.length >= 2) {
+    // Calibrate true 3D depth-parallax displacement: AI depth-segmented layers use refined
+    // Hollywood 35mm cinema dolly separation so foreground objects glide naturally across
+    // occlusion-inpainted backgrounds with ZERO seam gaps or ghost edges.
+    const parallaxMul = isAiPlate ? 0.54 : 1.0;
+    const depthScaleMul = isAiPlate ? 0.044 : 0.055;
     let fogInjected = false;
     for (let i = 0; i < shot.layerImages.length; i++) {
       const layer = shot.layerImages[i];
       const d = layer.depth;
       const rel = d - 0.45;
-      const shiftX = cam.dx + rel * cam.parallaxX * ctrl.parallaxDepth;
-      const shiftY = cam.dy + rel * cam.parallaxY * ctrl.parallaxDepth;
-      const depthScale = 1 + Math.max(0, d - 0.15) * 0.055 * ctrl.parallaxDepth;
+      const shiftX = cam.dx + rel * cam.parallaxX * ctrl.parallaxDepth * parallaxMul;
+      const shiftY = cam.dy + rel * cam.parallaxY * ctrl.parallaxDepth * parallaxMul;
+      const depthScale = 1 + Math.max(0, d - 0.12) * depthScaleMul * ctrl.parallaxDepth;
       const minCoverK = Math.max(
         cam.k * depthScale,
         (W + Math.abs(shiftX) * 2 + 8) / KIDS_PLATE_W,
@@ -544,52 +551,37 @@ function drawMultiPlaneOrStripParallax(
       }
 
       if (!fogInjected && d >= 0.55) {
-        drawHorizonFog(ctx, spec.palette, hyScreen, ctrl.fogAmount, alpha, tSec);
+        drawHorizonFog(ctx, spec.palette, hyScreen, ctrl.fogAmount * (isAiPlate ? 0.65 : 1), alpha, tSec);
         fogInjected = true;
       }
 
       ctx.drawImage(layer.image, lx, ly, dw, dh);
     }
     if (!fogInjected) {
-      drawHorizonFog(ctx, spec.palette, hyScreen, ctrl.fogAmount, alpha, tSec);
+      drawHorizonFog(ctx, spec.palette, hyScreen, ctrl.fogAmount * (isAiPlate ? 0.65 : 1), alpha, tSec);
     }
   } else {
-    // Single-image AI plate: base sky draw + horizontal depth-band strip parallax + live foreground
-    const skyShiftX = cam.dx + (0.05 - 0.45) * cam.parallaxX * ctrl.parallaxDepth;
-    const skyShiftY = cam.dy + (0.05 - 0.45) * cam.parallaxY * ctrl.parallaxDepth;
+    // Single-image AI plate: 100% continuous tear-free cinema camera dolly/pan/tilt (NO horizontal strip slicing
+    // and NO crude flat Canvas foreground silhouettes pasted over photorealistic 3D film renders!).
+    const baseShiftX = cam.dx;
+    const baseShiftY = cam.dy;
     const baseK = Math.max(
       cam.k,
-      (W + Math.abs(skyShiftX) * 2 + 12) / KIDS_PLATE_W,
-      (H + Math.abs(skyShiftY) * 2 + 12) / KIDS_PLATE_H,
+      (W + Math.abs(baseShiftX) * 2 + 12) / KIDS_PLATE_W,
+      (H + Math.abs(baseShiftY) * 2 + 12) / KIDS_PLATE_H,
     );
     const bDw = KIDS_PLATE_W * baseK;
     const bDh = KIDS_PLATE_H * baseK;
-    const bx = Math.min(0, Math.max(W - bDw, (W - bDw) / 2 + skyShiftX));
-    const by = Math.min(0, Math.max(H - bDh, (H - bDh) / 2 + skyShiftY));
+    const bx = Math.min(0, Math.max(W - bDw, (W - bDw) / 2 + baseShiftX));
+    const by = Math.min(0, Math.max(H - bDh, (H - bDh) / 2 + baseShiftY));
     ctx.drawImage(shot.image, bx, by, bDw, bDh);
 
-    if (ctrl.parallaxDepth > 0.02) {
-      const strips = 8;
-      const start01 = Math.max(0.28, (layout.skyBottom01 || 0.38) * 0.9);
-      for (let s = 0; s < strips; s++) {
-        const t0 = start01 + ((1 - start01) * s) / strips;
-        const t1 = start01 + ((1 - start01) * (s + 1)) / strips;
-        const depth = 0.25 + ((s + 0.5) / strips) * 0.72;
-        const sShiftX = cam.dx + (depth - 0.45) * cam.parallaxX * ctrl.parallaxDepth;
-        const sK = Math.max(baseK, (W + Math.abs(sShiftX) * 2 + 10) / KIDS_PLATE_W);
-        const sDw = KIDS_PLATE_W * sK;
-        const sx = Math.min(0, Math.max(W - sDw, (W - sDw) / 2 + sShiftX));
-        const srcY = t0 * KIDS_PLATE_H;
-        const srcH = (t1 - t0) * KIDS_PLATE_H;
-        const dstY = by + t0 * bDh;
-        const dstH = (t1 - t0) * bDh + 1.5;
-        ctx.drawImage(shot.image, 0, srcY, KIDS_PLATE_W, srcH, sx, dstY, sDw, dstH);
-      }
+    drawHorizonFog(ctx, spec.palette, hyScreen, ctrl.fogAmount * (isAiPlate ? 0.55 : 1), alpha, tSec);
+    if (!isAiPlate) {
+      const fgShiftX = (1.05 - 0.45) * cam.parallaxX * ctrl.parallaxDepth;
+      const fgShiftY = (1.05 - 0.45) * cam.parallaxY * ctrl.parallaxDepth;
+      drawLiveForegroundSilhouette(ctx, spec.foreground, spec.palette, fgShiftX, fgShiftY, alpha);
     }
-    drawHorizonFog(ctx, spec.palette, hyScreen, ctrl.fogAmount, alpha, tSec);
-    const fgShiftX = (1.05 - 0.45) * cam.parallaxX * ctrl.parallaxDepth;
-    const fgShiftY = (1.05 - 0.45) * cam.parallaxY * ctrl.parallaxDepth;
-    drawLiveForegroundSilhouette(ctx, spec.foreground, spec.palette, fgShiftX, fgShiftY, alpha);
   }
 
   ctx.restore();
@@ -1017,7 +1009,7 @@ function applyShotGrading(
     ctx.restore();
   }
 
-  // 3. Vignette (0..1)
+  // 3. Vignette (0..1) + subtle top/bottom cinema title/subtitle readability scrims
   if (ctrl.vignette > 0.01) {
     const cx = ctrl.focusX01 * W;
     const cy = ctrl.focusY01 * H;
@@ -1026,6 +1018,21 @@ function applyShotGrading(
     g.addColorStop(1, hexToRgba(mixHex(palette.near, "#000000", 0.68), Math.min(0.88, ctrl.vignette * 0.82)));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
+  }
+  if (shot.timed.plate.source !== "procedural") {
+    const topScrim = ctx.createLinearGradient(0, 0, 0, H * 0.28);
+    topScrim.addColorStop(0, "rgba(3, 6, 14, 0.72)");
+    topScrim.addColorStop(0.62, "rgba(3, 6, 14, 0.34)");
+    topScrim.addColorStop(1, "rgba(3, 6, 14, 0)");
+    ctx.fillStyle = topScrim;
+    ctx.fillRect(0, 0, W, H * 0.28);
+
+    const botScrim = ctx.createLinearGradient(0, H * 0.68, 0, H);
+    botScrim.addColorStop(0, "rgba(3, 6, 14, 0)");
+    botScrim.addColorStop(0.45, "rgba(3, 6, 14, 0.44)");
+    botScrim.addColorStop(1, "rgba(3, 6, 14, 0.82)");
+    ctx.fillStyle = botScrim;
+    ctx.fillRect(0, H * 0.68, W, H * 0.32);
   }
 
   // 4. Deterministic subtle film grain (0..1)

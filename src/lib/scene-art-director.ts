@@ -107,14 +107,17 @@ export function chunkScriptForShots(
   if (!words.length) return [{ wordStart: 0, wordEnd: 0, text: "" }];
   const durationSec =
     opts?.durationSec && opts.durationSec > 0 ? opts.durationSec : words.length / 2.5;
-  const target = Math.max(3, Math.min(8, opts?.targetShotSec || 5));
-  const shotCount = Math.max(1, Math.min(10, Math.round(durationSec / target), words.length));
+  const target = Math.max(2.8, Math.min(8, opts?.targetShotSec || 4.1));
+  const maxShots = durationSec <= 44 ? 10 : 16;
+  const shotCount = Math.max(1, Math.min(maxShots, Math.round(durationSec / target), words.length));
   const perShot = words.length / shotCount;
 
-  // sentence-end word indices
+  // sentence-end and clause-end word indices so every shot cleanly matches a spoken thought
   const sentenceEnds = new Set<number>();
+  const clauseEnds = new Set<number>();
   words.forEach((w, i) => {
     if (/[.!?…;:]["»”)]*$/.test(w)) sentenceEnds.add(i);
+    else if (/[,—–]["»”)]*$/.test(w)) clauseEnds.add(i);
   });
 
   const chunks: ScriptChunk[] = [];
@@ -131,9 +134,10 @@ export function chunkScriptForShots(
     }
     const ideal = Math.round((s + 1) * perShot) - 1;
     let end = Math.min(words.length - 2, Math.max(start, ideal));
-    // snap to a nearby sentence end (±40% of a shot)
-    const window = Math.max(1, Math.round(perShot * 0.4));
+    // snap to a nearby sentence end (±42% of a shot), or clause end if no sentence end exists
+    const window = Math.max(1, Math.round(perShot * 0.42));
     let bestDist = Infinity;
+    let foundSentence = false;
     for (
       let i = Math.max(start, ideal - window);
       i <= Math.min(words.length - 2, ideal + window);
@@ -142,6 +146,19 @@ export function chunkScriptForShots(
       if (sentenceEnds.has(i) && Math.abs(i - ideal) < bestDist) {
         bestDist = Math.abs(i - ideal);
         end = i;
+        foundSentence = true;
+      }
+    }
+    if (!foundSentence) {
+      for (
+        let i = Math.max(start, ideal - window);
+        i <= Math.min(words.length - 2, ideal + window);
+        i++
+      ) {
+        if (clauseEnds.has(i) && Math.abs(i - ideal) < bestDist) {
+          bestDist = Math.abs(i - ideal);
+          end = i;
+        }
       }
     }
     chunks.push({ wordStart: start, wordEnd: end, text: words.slice(start, end + 1).join(" ") });
@@ -735,7 +752,18 @@ export function buildGrammarShot(params: {
     lighting = pick(allowedLightings, rand);
   }
 
-  const shotType: KidsCinemaShotType = shotIndex === 0 ? "establishing" : pick(SHOT_TYPES, rand);
+  const is3DFilmStyle = styleMode === "stylized_3d_pixar" || styleMode === "sabr_3d_diorama";
+  const shotType: KidsCinemaShotType = is3DFilmStyle
+    ? shotIndex % 3 === 0
+      ? "detail"
+      : shotIndex % 3 === 1
+        ? "medium"
+        : shotIndex === 0
+          ? "medium"
+          : "detail"
+    : shotIndex === 0
+      ? "establishing"
+      : pick(SHOT_TYPES, rand);
 
   const openingCameras: readonly KidsCinemaCameraMove[] = [
     "tilt_down_reveal",
@@ -768,7 +796,7 @@ export function buildGrammarShot(params: {
   const fgSeed = Math.floor(rand() * 100000);
   const foreground = deriveDefaultForeground({ environment, shotType }, fgSeed);
   const atmosphere = deriveDefaultAtmosphere({ environment, timeOfDay, weather, lighting });
-  const effectiveStyle = styleMode || "painterly_ghibli";
+  const effectiveStyle = styleMode || "stylized_3d_pixar";
   const controls = deriveDefaultControlsForShot(
     { environment, timeOfDay, shotType, lighting, mood },
     effectiveStyle,
@@ -858,19 +886,34 @@ export function sanitizeDescription(desc: unknown, fallback: string): string {
   return s;
 }
 
-const DIRECTOR_SYSTEM = `You are the art director of an Islamic short-video animation studio (Ghibli × Cartoon Saloon painterly backgrounds, Sabr Story warm 3D miniature dioramas, SafiDeen velvet-navy & champagne-gold sacred skylines).
-For EACH script chunk you invent ONE unique background shot that visually expresses the MEANING of that chunk through environment, light, depth framing, and still-life objects.
-HARD RULES (Salafi-strict):
-- NEVER people, human figures, silhouettes, faces, hands, crowds, animals, birds, angels, wings, statues, idols, crosses, musical instruments, text or calligraphy.
-- Prophets, angels and companions are NEVER depicted: express them only with light, an empty place, a path, a lamp.
-- Jannah/Akhirah are abstract and symbolic (light, rivers, gates of light / empty plains, bridges of light, heavy sky).
-- Use concrete, paintable elements (architecture, landscape, sky, lamps, closed books, dates, water, palms, doors, paths).
-STRICT ZERO-REPETITION RULES:
-- NEVER repeat the same "environment" twice in the same video — EVERY shot MUST have a distinct environment!
-- Never repeat the same "camera" or "lighting" on two consecutive shots.
-- Avoid environments and looks listed in the AVOID list from recent videos.
-- Leave calm open sky/wall in the upper third (titles) — say so in the description when relevant.
-Return JSON: {"shots":[{"environment":one of ${JSON.stringify(ALL_KIDS_CINEMA_ENVIRONMENTS)},"timeOfDay":one of ${JSON.stringify(TIMES)},"weather":one of ${JSON.stringify(WEATHERS)},"shotType":one of ${JSON.stringify(SHOT_TYPES)},"camera":one of ${JSON.stringify(CAMERAS)},"lighting":one of ${JSON.stringify(LIGHTINGS)},"foreground":one of ${JSON.stringify(ALL_KIDS_CINEMA_FOREGROUND_KINDS)},"palette":{"skyTop":"#hex","skyMid":"#hex","horizon":"#hex","far":"#hex","mid":"#hex","near":"#hex","light":"#hex","accent":"#hex"},"keyElements":["3-6 short English noun phrases"],"subjectAnchor":"English visual metaphor","mood":"2-4 English adjectives","description":"1-2 English sentences describing the empty scene"}]} with EXACTLY one shot per chunk, in order.`;
+const DIRECTOR_SYSTEM = `You are the Lead 3D Film Director of a theatrical Pixar / Unreal Engine 5 Islamic animated short-film studio (matching the dramatic close-up 3D movie look of @islamimasyon).
+For EACH Bulgarian script chunk you MUST design ONE specific, tactile, CLOSE-UP 3D animated film shot that LITERALLY and UNAMBIGUOUSLY visualizes the EXACT words, objects, metaphors, or setting spoken in that chunk.
+
+CRITICAL CINEMATIC DIRECTION RULES:
+1. LITERAL 1:1 VISUAL MATCH TO THE SPOKEN WORDS:
+   - Read each Bulgarian chunk closely and put the EXACT thing being talked about right in front of the camera!
+   - Examples:
+     * "отсъдиш справедливо между двама души" -> tight close-up of antique hammered-brass balance scales settling into perfect level equilibrium on carved walnut wood beside a glowing amber oil lamp.
+     * "вдигнеш товара върху добитъка / помогнеш с товара" -> tight close-up of heavy woven burlap cargo sacks and leather desert saddlebags securely lashed with thick braided hemp rope onto a carved cedar pack-saddle under golden sunset dust (no animals/people).
+     * "всяка крачка към молитвата / джамията" -> dramatic low-angle close-up looking up wet lantern-lit marble steps leading straight through open emerald-and-brass masjid doors glowing with warm Fajr dawn light.
+     * "премахнеш нещо вредно от пътя" -> extreme low-angle close-up on a sunlit Middle Eastern limestone cobblestone alley showing a sharp dry thorny branch and jagged stones on the cobbles in foreground bokeh with a clean warm lane opening ahead.
+     * "добрата дума / сърце / покой" -> intimate close-up of a warm pierced-brass fanoos lantern illuminating white jasmine petals and golden ripples in a tranquil carved marble fountain basin.
+     * "изгрява слънцето / нов ден" -> dramatic close-up of warm golden sunrise beams slicing through an intricate carved sandstone mashrabiya window onto morning-lit cedar floor planks with floating dust motes.
+     * "корабът на Нух / буря / изпитание" -> dramatic close-up of rain-drenched weathered ancient timber ship planks, thick wet braided ropes, and a glowing brass storm lantern swaying in pouring rain.
+2. CLOSE-UP & MEDIUM CLOSE-UP FRAMING ("CLOSED SCENES"):
+   - At least 80% of shots MUST use "detail" (tight close-up / macro, hero object filling 50-65% of the central frame) or "medium" (intimate 35mm medium close-up right inside the scene).
+   - Use "establishing" on at most 1-2 shots in the entire video, and even then ALWAYS include dramatic close foreground framing. NEVER place tiny distant architecture far away!
+3. AUTHENTIC ISLAMIC FILM WORLD:
+   - Use traditional Middle Eastern, Madinah, Andalusian, or Ottoman craftsmanship: carved limestone, weathered cedar wood, hammered brass, wet marble, mashrabiya lattice, date palms, woven wool. NEVER European half-timbered houses or modern plastic!
+4. HARD SALAFI HALAL RULES (ZERO EXCEPTIONS):
+   - NEVER include people, human figures, silhouettes, faces, hands, crowds, animals, birds, camels, horses, angels, wings, statues, idols, crosses, churches, temples, musical instruments, text, letters, numbers, or calligraphy.
+   - Prophets, angels, and companions are NEVER depicted: express their mention through golden volumetric light, an open glowing archway, an empty scholar's study, a lantern, or a quiet path.
+   - Jannah/Akhirah are purely symbolic (radiant gates of light, crystal rivers, blossoming trees / dramatic parting storm clouds, bridges of golden light).
+5. ZERO-REPETITION & SAFE ZONES:
+   - EVERY shot must look visually distinct: unique close-up focal object, unique camera angle, unique "environment" enum tag, and never repeat "camera" or "lighting" on two consecutive shots.
+   - Keep the upper third calm/darker (title zone) and bottom fifth darker (subtitle zone).
+
+Return JSON: {"shots":[{"environment":one of ${JSON.stringify(ALL_KIDS_CINEMA_ENVIRONMENTS)},"timeOfDay":one of ${JSON.stringify(TIMES)},"weather":one of ${JSON.stringify(WEATHERS)},"shotType":one of ${JSON.stringify(SHOT_TYPES)},"camera":one of ${JSON.stringify(CAMERAS)},"lighting":one of ${JSON.stringify(LIGHTINGS)},"foreground":one of ${JSON.stringify(ALL_KIDS_CINEMA_FOREGROUND_KINDS)},"palette":{"skyTop":"#hex","skyMid":"#hex","horizon":"#hex","far":"#hex","mid":"#hex","near":"#hex","light":"#hex","accent":"#hex"},"keyElements":["3-6 concrete close-up English props/textures with zero people/animals"],"subjectAnchor":"Exact close-up hero subject matching the spoken Bulgarian phrase","mood":"2-4 English adjectives","description":"2 vivid English sentences describing the exact close-up 3D animated film shot, camera angle, hero object, tactile textures, and dramatic lighting matching that exact Bulgarian chunk"}]} with EXACTLY one shot per chunk, in order.`;
 
 async function callAiDirector(params: {
   title?: string;
@@ -883,22 +926,22 @@ async function callAiDirector(params: {
 }): Promise<z.infer<typeof aiShotSchema>[] | null> {
   const user = [
     `Title/topic: ${params.title || "(none)"}`,
-    `Style mode: ${params.styleMode}`,
-    `Creative seed: ${params.seed} (use it to vary your choices)`,
-    `Recently used environments on cooldown (prefer other environments): ${JSON.stringify((params.cooldownEnvs || []).slice(0, 18))}`,
-    `AVOID looks used in recent videos: ${JSON.stringify([...(params.avoid || []), ...(params.extraAvoid || [])].slice(0, 30))}`,
-    `Script chunks (Bulgarian):`,
-    ...params.chunks.map((c, i) => `${i + 1}. ${c.text}`),
+    `Style mode: ${params.styleMode} (remember: theatrical Pixar/UE5 3D animated film close-ups, 1:1 literal match to every Bulgarian chunk!)`,
+    `Creative seed: ${params.seed} (use it to vary camera angles and color temperatures)`,
+    `Recently used environments on cooldown (prefer other environment tags where natural): ${JSON.stringify((params.cooldownEnvs || []).slice(0, 18))}`,
+    `AVOID looks used in recent videos: ${JSON.stringify([...(params.avoid || []), ...(params.extraAvoid || [])].slice(0, 24))}`,
+    `Script chunks (Bulgarian — design ONE tight close-up 3D film shot literally illustrating EACH numbered chunk):`,
+    ...params.chunks.map((c, i) => `${i + 1}. "${c.text}"`),
   ].join("\n");
   const raw = await geminiChat(
-    "gemini-3.8-flash",
+    "gemini-4-carbon",
     [
       { role: "system", content: DIRECTOR_SYSTEM },
       { role: "user", content: user },
     ],
     true,
     false,
-    { temperature: 0.95, timeoutMs: 40_000 },
+    { temperature: 0.72, timeoutMs: 55_000, role: "orchestrator" },
   );
   const jsonStr = raw
     .replace(/```json/gi, "")
@@ -1058,6 +1101,14 @@ export function mutateForUniqueness(
   return updated;
 }
 
+const CINEMA_3D_TRANSITIONS: readonly KidsCinemaTransition[] = [
+  "dissolve",
+  "light_leak_sweep",
+  "fade_black",
+  "light_flash",
+  "match_moon",
+];
+
 /**
  * Enforces strict intra-video and cross-video visual uniqueness:
  *  - ZERO duplicate `environment`s within the same video
@@ -1065,11 +1116,14 @@ export function mutateForUniqueness(
  *  - ZERO duplicate `variationKey`s
  *  - Penalizes/rotates away from environments heavily used in recent `ledger` videos
  *    and mutates any shot exceeding `SPEC_SIMILARITY_LIMIT` against ledger history.
+ *  - When `preserveLiteralDescriptions` is true (AI Film Director path), never overwrites
+ *    the literal spoken-sentence `description`, `subjectAnchor`, or `keyElements`!
  */
 export function enforceIntraVideoUniqueness(
   shots: KidsCinemaShotSpec[],
   seed: number,
   ledger?: LedgerState,
+  opts?: { preserveLiteralDescriptions?: boolean; cinemaTransitionsOnly?: boolean },
 ): KidsCinemaShotSpec[] {
   const rand = mulberry32((Number(seed) || 1) >>> 0);
   const usedEnvs = new Set<KidsCinemaEnvironment>();
@@ -1078,19 +1132,23 @@ export function enforceIntraVideoUniqueness(
   const ledgerVarKeys = new Set<string>(
     ledger?.videos?.flatMap((v) => v.variationKeys || []) || [],
   );
+  const preserveLiteral = Boolean(opts?.preserveLiteralDescriptions);
+  const allowedTransitions = opts?.cinemaTransitionsOnly ? CINEMA_3D_TRANSITIONS : TRANSITIONS;
 
   const out: KidsCinemaShotSpec[] = [];
 
   for (let i = 0; i < shots.length; i++) {
+    const orig = shots[i];
     let cur: KidsCinemaShotSpec = {
-      ...shots[i],
+      ...orig,
       shotIndex: i,
-      controls: clampShotControls(shots[i].controls),
+      controls: clampShotControls(orig.controls),
     };
 
     const isEnvDuplicate = usedEnvs.has(cur.environment);
     const recentUses = recentCounts.get(cur.environment) || 0;
     const hasFresherAlternative =
+      !preserveLiteral &&
       ledger &&
       recentUses > 0 &&
       ALL_KIDS_CINEMA_ENVIRONMENTS.some(
@@ -1111,12 +1169,14 @@ export function enforceIntraVideoUniqueness(
         cur = {
           ...cur,
           environment: nextEnv,
-          keyElements: nextElements,
-          palette: varyPalette(
-            KIDS_BASE_PALETTES[basePaletteKeyFor(cur.timeOfDay, nextEnv)],
-            rand,
-            1.15,
-          ),
+          keyElements: preserveLiteral ? orig.keyElements : nextElements,
+          palette: preserveLiteral
+            ? orig.palette
+            : varyPalette(
+                KIDS_BASE_PALETTES[basePaletteKeyFor(cur.timeOfDay, nextEnv)],
+                rand,
+                1.15,
+              ),
           atmosphere: deriveDefaultAtmosphere({
             environment: nextEnv,
             timeOfDay: cur.timeOfDay,
@@ -1127,16 +1187,34 @@ export function enforceIntraVideoUniqueness(
             { environment: nextEnv, shotType: cur.shotType },
             Math.floor(rand() * 100000),
           ),
-          subjectAnchor: cur.symbolicOnly
-            ? cur.subjectAnchor
-            : `${nextElements[0]} as the focal point`,
-          description: `${ENVIRONMENT_PROMPTS[nextEnv]}, featuring ${nextElements.join(", ")}`,
+          subjectAnchor: preserveLiteral
+            ? orig.subjectAnchor
+            : cur.symbolicOnly
+              ? cur.subjectAnchor
+              : `${nextElements[0]} as the focal point`,
+          description: preserveLiteral
+            ? orig.description
+            : `${ENVIRONMENT_PROMPTS[nextEnv]}, featuring ${nextElements.join(", ")}`,
         };
       }
     }
 
+    // Restore AI Film Director's literal close-up scene semantics so the viewer ALWAYS sees what is narrated
+    if (preserveLiteral && orig.description) {
+      cur = {
+        ...cur,
+        description: orig.description,
+        subjectAnchor: orig.subjectAnchor,
+        keyElements: orig.keyElements,
+        shotType: orig.shotType,
+        timeOfDay: orig.timeOfDay,
+        weather: orig.weather,
+        palette: orig.palette,
+      };
+    }
+
     // 2. Ensure cross-video fingerprint & variationKey uniqueness against ledger history
-    if (ledger && ledger.videos.length > 0) {
+    if (!preserveLiteral && ledger && ledger.videos.length > 0) {
       for (
         let attempt = 0;
         attempt < 6 &&
@@ -1154,6 +1232,11 @@ export function enforceIntraVideoUniqueness(
     }
     if (!cur.foreground || !(ALL_KIDS_CINEMA_FOREGROUND_KINDS as string[]).includes(cur.foreground)) {
       cur.foreground = deriveDefaultForeground(cur, i + 1);
+    }
+
+    // 3b. Keep transitions strictly cinematic for 3D film styles
+    if (opts?.cinemaTransitionsOnly && !CINEMA_3D_TRANSITIONS.includes(cur.transitionIn)) {
+      cur = { ...cur, transitionIn: i === 0 ? "dissolve" : pick(CINEMA_3D_TRANSITIONS, rand) };
     }
 
     // 4. Enforce ZERO adjacent identical camera, lighting, or transitionIn
@@ -1178,12 +1261,10 @@ export function enforceIntraVideoUniqueness(
         };
       }
       if (cur.transitionIn === prev.transitionIn) {
+        const tPool = allowedTransitions.filter((t) => t !== prev.transitionIn);
         cur = {
           ...cur,
-          transitionIn: pick(
-            TRANSITIONS.filter((t) => t !== prev.transitionIn),
-            rand,
-          ),
+          transitionIn: pick(tPool.length > 0 ? tPool : allowedTransitions, rand),
         };
       }
     }
@@ -1219,7 +1300,7 @@ export async function planKidsCinemaShots(params: {
     ? (params.seed as number) >>> 0
     : (Math.random() * 0xffffffff) >>> 0;
   const rand = mulberry32(seed);
-  const styleMode: KidsCinemaStyleMode = params.styleMode || "painterly_ghibli";
+  const styleMode: KidsCinemaStyleMode = params.styleMode || "stylized_3d_pixar";
   const chunks = chunkScriptForShots(params.script || params.title || "", {
     durationSec: params.durationSec,
     targetShotSec: params.targetShotSec,
@@ -1293,8 +1374,12 @@ export async function planKidsCinemaShots(params: {
     }
   }
 
-  // Final ironclad intra-video & cross-video uniqueness pass
-  shots = enforceIntraVideoUniqueness(shots, seed ^ 0x9e3779b9, ledger);
+  // Final ironclad intra-video & cross-video uniqueness pass (preserving AI literal close-ups!)
+  const is3DFilmStyle = styleMode === "stylized_3d_pixar" || styleMode === "sabr_3d_diorama";
+  shots = enforceIntraVideoUniqueness(shots, seed ^ 0x9e3779b9, ledger, {
+    preserveLiteralDescriptions: source === "ai_director",
+    cinemaTransitionsOnly: is3DFilmStyle,
+  });
 
   return {
     version: "kids_cinema_1",
