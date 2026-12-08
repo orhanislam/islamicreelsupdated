@@ -413,7 +413,19 @@ export function applySecurityHeaders(
   response: Response,
   options?: { isHttps?: boolean; requestId?: string; durationMs?: number },
 ): Response {
-  const extraHeaders: Array<[string, string]> = Object.entries(DEFAULT_SECURITY_HEADERS);
+  const isHfSpace = Boolean(
+    typeof process !== "undefined" && (process.env?.SPACE_ID || process.env?.SPACE_HOST),
+  );
+  const extraHeaders: Array<[string, string]> = Object.entries(DEFAULT_SECURITY_HEADERS)
+    .filter(([key]) => !(isHfSpace && key === "X-Frame-Options"))
+    .map(([key, val]) =>
+      isHfSpace && key === "Content-Security-Policy"
+        ? [
+            key,
+            "frame-ancestors 'self' https://huggingface.co https://*.hf.space; base-uri 'self'; form-action 'self'; object-src 'none'",
+          ]
+        : [key, val],
+    );
   if (options?.isHttps) {
     extraHeaders.push(["Strict-Transport-Security", "max-age=31536000; includeSubDomains"]);
   }

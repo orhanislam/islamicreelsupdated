@@ -45,7 +45,10 @@ export default {
       const globalForCron = globalThis as unknown as { __cronStarted: boolean };
       if (!globalForCron.__cronStarted && typeof process !== "undefined" && process.env.NODE_ENV !== "test") {
         globalForCron.__cronStarted = true;
-        setTimeout(() => {
+        setTimeout(async () => {
+          await import("./lib/studio-db")
+            .then((m) => m.ensureEphemeralContainerBootHydrationDirect())
+            .catch((e) => console.error("Boot hydration warning:", e));
           import("./lib/autopilot.functions")
             .then((m) => m.initAutopilotScheduler())
             .catch((e) => console.error("Failed to init autopilot scheduler:", e));
@@ -231,9 +234,12 @@ export default {
             }),
           );
         }
-        const clearCookie = `${STUDIO_SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${
-          isHttps ? "; Secure" : ""
-        }`;
+        const isHfSpace = Boolean(
+          typeof process !== "undefined" && (process.env?.SPACE_ID || process.env?.SPACE_HOST),
+        );
+        const cookieFlags =
+          isHfSpace && isHttps ? "SameSite=None; Secure; Partitioned" : `SameSite=Lax${isHttps ? "; Secure" : ""}`;
+        const clearCookie = `${STUDIO_SESSION_COOKIE}=; Path=/; HttpOnly; ${cookieFlags}; Max-Age=0`;
         const wantsJson = (request.headers.get("accept") || "").includes("application/json");
         if (wantsJson) {
           return withSec(
@@ -300,14 +306,19 @@ export default {
           if (isMatch) {
             resetStudioAuthRateLimit(clientIp);
             const token = await createStudioSessionToken(expectedKey);
+            const isHfSpace = Boolean(
+              typeof process !== "undefined" && (process.env?.SPACE_ID || process.env?.SPACE_HOST),
+            );
+            const cookieFlags =
+              isHfSpace && isHttps
+                ? "SameSite=None; Secure; Partitioned"
+                : `SameSite=Lax${isHttps ? "; Secure" : ""}`;
             return withSec(
               new Response(null, {
                 status: 303,
                 headers: {
                   Location: "/studio",
-                  "Set-Cookie": `${STUDIO_SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${
-                    isHttps ? "; Secure" : ""
-                  }`,
+                  "Set-Cookie": `${STUDIO_SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; ${cookieFlags}; Max-Age=2592000`,
                 },
               }),
             );

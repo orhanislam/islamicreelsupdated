@@ -71,8 +71,13 @@ export interface PublicSeoVideoItem {
 }
 
 export function getPublicSiteOrigin(): string {
+  const hfSpaceOrigin =
+    typeof process !== "undefined" && process.env?.SPACE_HOST
+      ? `https://${String(process.env.SPACE_HOST).trim()}`
+      : "";
   const raw =
     (typeof process !== "undefined" && (process.env.SITE_URL || process.env.PUBLIC_SITE_URL)) ||
+    hfSpaceOrigin ||
     "http://93.189.88.228";
   return String(raw).replace(/\/+$/, "");
 }

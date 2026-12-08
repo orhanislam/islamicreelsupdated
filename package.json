@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "deploy:hf": "node scripts/deploy-huggingface.mjs",
     "upgrade:latest": "npm update && cd remotion && npx remotion upgrade && npm update",
     "test:shaykh-3d": "npx tsx src/lib/__tests__/verify-shaykh-3d-and-resolver.test.ts",
     "test:autopilot-engine": "npx tsx src/lib/__tests__/verify-autopilot-new-engine-migration.test.ts",

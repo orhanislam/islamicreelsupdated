@@ -23,9 +23,14 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-SECRETS_DIR = Path(os.environ.get("ISLAMIC_REELS_SECRETS_DIR", "/root/.islamicreels_secrets"))
+SECRETS_DIR = Path(
+    os.environ.get("ISLAMIC_REELS_SECRETS_DIR", str(Path.home() / ".islamicreels_secrets"))
+)
 COOKIES_PATH = SECRETS_DIR / "tiktok_cookies.txt"
-LEGACY_COOKIES_PATH = Path(os.environ.get("ISLAMIC_REELS_JOBS_DIR", "/root/.islamicreels_jobs")) / "tiktok_cookies.txt"
+LEGACY_COOKIES_PATH = (
+    Path(os.environ.get("ISLAMIC_REELS_JOBS_DIR", str(Path.home() / ".islamicreels_jobs")))
+    / "tiktok_cookies.txt"
+)
 
 # Auto-migrate legacy cookies file if present outside secrets dir
 if not COOKIES_PATH.exists() and LEGACY_COOKIES_PATH.exists():

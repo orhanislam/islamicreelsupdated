@@ -1,0 +1,16 @@
+node_modules
+remotion/node_modules
+.output
+.nitro
+.git
+.env
+.env.*
+downloaded_jobs.json
+deploy.cjs
+deploy-node.cjs
+deploy-clouding.ps1
+fetch-logs.cjs
+get-logs.cjs
+tiktok_output
+tmp
+*.log

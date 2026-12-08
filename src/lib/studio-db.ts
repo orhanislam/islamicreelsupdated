@@ -850,3 +850,59 @@ export const syncStudioStateWithSupabase = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     return await syncStudioStateWithSupabaseDirect(data.mode);
   });
+
+let bootHydrationPromise: Promise<void> | null = null;
+
+/**
+ * On ephemeral cloud containers (e.g. Hugging Face Spaces rebuilds), automatically
+ * restores studio collections from Supabase Cloud Mirror when local disk starts empty,
+ * and hydrates TikTok cookies from `TIKTOK_COOKIES_TXT` / `TIKTOK_COOKIES_BASE64` Space Secrets.
+ */
+export function ensureEphemeralContainerBootHydrationDirect(): Promise<void> {
+  if (bootHydrationPromise) return bootHydrationPromise;
+  bootHydrationPromise = (async () => {
+    try {
+      const fs = await import("node:fs/promises");
+      const { getStudioFilePath } = await import("./studio-storage");
+
+      if (isSupabaseCloudMirrorEnabled()) {
+        const cfgPath = await getStudioFilePath("autopilot_config.json");
+        const hasLocalCfg = await fs
+          .stat(cfgPath)
+          .then((st) => st.size > 10)
+          .catch(() => false);
+        if (!hasLocalCfg) {
+          console.log("[studio-db] ☁️ Fresh container disk detected -> pulling studio state from Supabase Cloud...");
+          const res = await syncStudioStateWithSupabaseDirect("pull");
+          if (res.ok) {
+            console.log(`[studio-db] ✅ Restored ${res.syncedCollections.length} collections from Supabase Cloud.`);
+          }
+        }
+      }
+
+      const rawCookiesTxt =
+        typeof process !== "undefined" ? String(process.env?.TIKTOK_COOKIES_TXT || "").trim() : "";
+      const rawCookiesB64 =
+        typeof process !== "undefined" ? String(process.env?.TIKTOK_COOKIES_BASE64 || "").trim() : "";
+      const envCookies =
+        rawCookiesTxt ||
+        (rawCookiesB64 ? Buffer.from(rawCookiesB64, "base64").toString("utf-8").trim() : "");
+
+      if (envCookies.length > 40) {
+        const encPath = await getStudioFilePath("tiktok_cookies.enc");
+        const hasVaultCookies = await fs
+          .stat(encPath)
+          .then((st) => st.size > 40)
+          .catch(() => false);
+        if (!hasVaultCookies) {
+          const { saveDirectTikTokCookiesDirect } = await import("./autopilot.functions");
+          await saveDirectTikTokCookiesDirect(envCookies);
+          console.log("[studio-db] 🔐 Hydrated TikTok cookies vault from container secret.");
+        }
+      }
+    } catch (err) {
+      console.warn("[studio-db] Non-fatal boot hydration note:", err);
+    }
+  })();
+  return bootHydrationPromise;
+}
