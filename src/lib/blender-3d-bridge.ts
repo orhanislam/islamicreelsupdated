@@ -9,6 +9,7 @@ import { getAvailableMeshyGlbMapDirect } from "./meshy-3d.functions";
 import { getPolyHavenPackForBlenderDirect } from "./polyhaven-cc0.functions";
 import type { BlenderEmbeddedActorCardSpec } from "./blender-3d-actor-exporter";
 import { acquireHeavyResourceSlot } from "./fortress-guards";
+import { resolveFfmpegBin } from "./ffmpeg-bin";
 
 export interface BlenderCropRect {
   x: number;
@@ -146,12 +147,15 @@ export function mapSceneWorldToBlenderWorldId(worldId: string | undefined, scene
 
 async function resolveBlenderBinary(): Promise<string | null> {
   const fs = (await import("fs")).promises;
+  const os = await import("os");
+  const path = await import("path");
   const { execFile } = await import("child_process");
   const util = await import("util");
   const execFileAsync = util.promisify(execFile);
 
   const candidates = [
     process.env.BLENDER_PATH,
+    path.join(os.homedir(), ".local", "blender-4.2", "blender"),
     "/usr/local/bin/blender",
     "/opt/blender/blender",
     "/usr/bin/blender",
@@ -193,6 +197,7 @@ export async function renderBlender3DAssetsForVideo(params: {
   timeoutMs?: number;
   liveVideoNonce?: number;
   fastQaRepairReuseCache?: boolean;
+  maxWorldsOverride?: number;
 }): Promise<Blender3DAssetBundle | null> {
   if (!import.meta.env?.SSR && typeof process === "undefined") {
     return null;
@@ -273,7 +278,7 @@ export async function renderBlender3DAssetsForVideo(params: {
     }));
 
     // 3. Collect distinct 3D worlds (cap at 3 unique Cycles worlds per video on 1-vCPU VPS for ~2 min total speed!)
-    const maxWorlds = Number(process.env.BLENDER_MAX_WORLDS || 3);
+    const maxWorlds = params.maxWorldsOverride ?? Number(process.env.BLENDER_MAX_WORLDS || 3);
     const chosenWorlds: string[] = [];
     for (let i = 0; i < (params.plan.scenes || []).length; i++) {
       const sc = params.plan.scenes[i];
@@ -293,10 +298,10 @@ export async function renderBlender3DAssetsForVideo(params: {
       LIVE_FRESH_3D_BACKGROUNDS_DEFAULT && !params.fastQaRepairReuseCache;
     const liveVideoNonce =
       typeof params.liveVideoNonce === "number" && Number.isFinite(params.liveVideoNonce)
-        ? params.liveVideoNonce >>> 0
+        ? params.liveVideoNonce & 0x7fffffff
         : params.fastQaRepairReuseCache
           ? 0
-          : crypto.randomBytes(4).readUInt32LE(0) || 1;
+          : (crypto.randomBytes(4).readUInt32LE(0) & 0x7fffffff) || 1;
 
     const manifestIn = {
       outputDir: outDir,
@@ -465,7 +470,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
   const liveFreshMode = LIVE_FRESH_3D_BACKGROUNDS_DEFAULT && !params.fastQaRepairReuseCache;
   const liveVideoNonce = params.fastQaRepairReuseCache
     ? 0
-    : crypto.randomBytes(4).readUInt32LE(0) || 1;
+    : (crypto.randomBytes(4).readUInt32LE(0) & 0x7fffffff) || 1;
 
   // 1. Render 3D Typography (Title + Headlines + Word-Synced 3D Subtitle Atlases) via existing Blender 3D Studio
   const baseBundle = await renderBlender3DAssetsForVideo({
@@ -477,6 +482,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     timeoutMs: params.timeoutMs,
     liveVideoNonce,
     fastQaRepairReuseCache: params.fastQaRepairReuseCache,
+    maxWorldsOverride: process.env.BLENDER_MAX_WORLDS ? Number(process.env.BLENDER_MAX_WORLDS) : 1,
   });
 
   const storyOutDir = await fs.mkdtemp(path.join(os.tmpdir(), "meshy_blender3d_story_"));
@@ -515,8 +521,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     const embedActorIn3D =
       !params.fastQaRepairReuseCache &&
       (process.env.BLENDER_EMBED_3D_ACTOR || "true").toLowerCase() !== "false";
-    const maxUniqueEmptyScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 16));
-    const maxEmbeddedActorScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_EMBEDDED_SCENES || 6));
+    const maxUniqueEmptyScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 12));
+    const maxEmbeddedActorScenes = Math.max(0, Number(process.env.BLENDER_STORY_MAX_EMBEDDED_SCENES || 6));
     const resX = Number(process.env.BLENDER_STORY_WIDTH || 540);
     const resY = Number(process.env.BLENDER_STORY_HEIGHT || 960);
     const samples = Number(process.env.BLENDER_STORY_SAMPLES || 6);
@@ -666,12 +672,61 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       } catch {}
     }
 
+    const minEmptyPool =
+      allBeatChoices.length > maxUniqueEmptyScenes
+        ? Math.min(maxUniqueEmptyScenes, Math.min(4, Math.max(2, Math.ceil(maxUniqueEmptyScenes * 0.5))))
+        : 0;
+    const effectiveMaxEmbedded =
+      allBeatChoices.length > maxUniqueEmptyScenes
+        ? Math.max(0, Math.min(maxEmbeddedActorScenes, maxUniqueEmptyScenes - minEmptyPool))
+        : maxEmbeddedActorScenes;
+
+    const selectedLiveEmbedSet = new Set<number>();
+    const selectedLiveEmptySet = new Set<number>();
+    const deferredLiveOverflowBeats: typeof allBeatChoices = [];
+
+    if (liveFreshMode) {
+      const pickEvenDistinct = (pool: typeof allBeatChoices, limit: number, target: Set<number>) => {
+        if (limit <= 0 || pool.length === 0) return;
+        if (pool.length <= limit) {
+          for (const b of pool) target.add(b.index);
+          return;
+        }
+        const seenScenes = new Set<string>();
+        for (let k = 0; k < limit * 2 && target.size < limit; k++) {
+          const pos = Math.min(pool.length - 1, Math.floor(((k + 0.5) * pool.length) / (limit * 2)));
+          const cand = pool[pos];
+          if (!target.has(cand.index) && !seenScenes.has(cand.storyScene)) {
+            target.add(cand.index);
+            seenScenes.add(cand.storyScene);
+          }
+        }
+        for (let k = 0; k < pool.length && target.size < limit; k++) {
+          const pos = Math.min(pool.length - 1, Math.floor(((k + 0.5) * pool.length) / pool.length));
+          if (!target.has(pool[pos].index)) target.add(pool[pos].index);
+        }
+      };
+
+      const heroPool =
+        embedActorIn3D && exporterMod
+          ? allBeatChoices.filter(
+              (b) =>
+                (b.scene.liveFramePrompt?.symbolicOnly === false && b.scene.liveFramePrompt?.useCharacter !== false) ||
+                allBeatChoices.length <= 4,
+            )
+          : [];
+      pickEvenDistinct(heroPool, Math.min(effectiveMaxEmbedded, maxUniqueEmptyScenes), selectedLiveEmbedSet);
+      const remainingBudget = Math.max(0, maxUniqueEmptyScenes - selectedLiveEmbedSet.size);
+      const nonEmbedPool = allBeatChoices.filter((b) => !selectedLiveEmbedSet.has(b.index));
+      pickEvenDistinct(nonEmbedPool, remainingBudget, selectedLiveEmptySet);
+    }
+
     for (const beat of allBeatChoices) {
       const rawLiveSpec = beat.scene.liveFramePrompt?.live3DSpec || null;
-      const beatSeedMix = (liveVideoNonce ^ Math.imul(beat.index, 2654435761)) >>> 0;
-      const baseProcSeed = Number(rawLiveSpec?.proceduralSeed ?? 0) >>> 0;
+      const beatSeedMix = (liveVideoNonce ^ Math.imul(beat.index, 2654435761)) & 0x7fffffff;
+      const baseProcSeed = Number(rawLiveSpec?.proceduralSeed ?? 0) & 0x7fffffff;
       const mixedProcSeed = liveFreshMode
-        ? ((baseProcSeed ^ beatSeedMix) >>> 0) || ((liveVideoNonce + beat.index + 1) >>> 0) || 1
+        ? ((baseProcSeed ^ beatSeedMix) & 0x7fffffff) || ((liveVideoNonce + beat.index + 1) & 0x7fffffff) || 1
         : baseProcSeed;
       const liveSpec: Record<string, any> | null = liveFreshMode
         ? {
@@ -686,8 +741,9 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       const shouldEmbedRaytracedActor =
         embedActorIn3D &&
         exporterMod &&
-        embeddedCount < maxEmbeddedActorScenes &&
-        (wantsCharacterHero || allBeatChoices.length <= 4);
+        (liveFreshMode
+          ? selectedLiveEmbedSet.has(beat.index)
+          : embeddedCount < effectiveMaxEmbedded && (wantsCharacterHero || allBeatChoices.length <= 4));
 
       if (shouldEmbedRaytracedActor && exporterMod) {
         try {
@@ -716,13 +772,21 @@ export async function renderMeshyBlender3DStoryBundle(params: {
             cardErr instanceof Error ? cardErr.message : cardErr,
           );
         }
+        if (liveFreshMode && scenesToRender.length < maxUniqueEmptyScenes) {
+          selectedLiveEmptySet.add(beat.index);
+        }
       }
 
-      // 100% Live Fresh Mode (default): every beat 0..N-1 renders fresh live into temp `storyOutDir`
-      // with its own unique `proceduralSeed` — ZERO cross-video disk cache reuse & ZERO intra-video collapsing!
+      // 100% Live Fresh Mode (default): selected beats render fresh live into temp `storyOutDir`
+      // with unique `proceduralSeed` (strictly capped at BLENDER_STORY_MAX_SCENES total scenes),
+      // while overflow beats share distinct non-consecutive 3D worlds from the live pool!
       if (liveFreshMode) {
-        const freshCap = Math.max(maxUniqueEmptyScenes, allBeatChoices.length);
-        if (emptyWorldsList.length < freshCap) {
+        if (
+          selectedLiveEmptySet.has(beat.index) ||
+          (scenesToRender.length < Math.min(maxUniqueEmptyScenes, allBeatChoices.length) &&
+            !selectedLiveEmbedSet.has(beat.index) &&
+            selectedLiveEmptySet.size === 0)
+        ) {
           emptyWorldsList.push({ index: beat.index, storyScene: beat.storyScene });
           emptyWorldToIndex.set(beat.storyScene, beat.index);
           sceneToRenderedIndex.set(beat.index, beat.index);
@@ -732,8 +796,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
             live3DSpec: liveSpec,
           });
         } else {
-          const reuseTarget = emptyWorldsList[beat.index % emptyWorldsList.length];
-          sceneToRenderedIndex.set(beat.index, reuseTarget.index);
+          deferredLiveOverflowBeats.push(beat);
         }
         continue;
       }
@@ -782,6 +845,33 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       } else {
         const reuseTarget = emptyWorldsList[beat.index % emptyWorldsList.length];
         sceneToRenderedIndex.set(beat.index, reuseTarget.index);
+      }
+    }
+
+    if (deferredLiveOverflowBeats.length > 0) {
+      const pool = emptyWorldsList.length > 0 ? emptyWorldsList : scenesToRender.map((s) => ({ index: s.index, storyScene: s.storyScene }));
+      let rot = 0;
+      for (const beat of deferredLiveOverflowBeats) {
+        const prevIdx = sceneToRenderedIndex.get(beat.index - 1);
+        const nextIdx = sceneToRenderedIndex.get(beat.index + 1);
+        const sameSceneMatch = pool.find((w) => w.storyScene === beat.storyScene && w.index !== prevIdx && w.index !== nextIdx);
+        let chosen = sameSceneMatch;
+        if (!chosen) {
+          for (let tries = 0; tries < pool.length; tries++) {
+            const cand = pool[(rot + tries) % pool.length];
+            if (cand.index !== prevIdx && cand.index !== nextIdx) {
+              chosen = cand;
+              rot = (rot + tries + 1) % pool.length;
+              break;
+            }
+          }
+        }
+        if (!chosen) {
+          chosen = pool.find((w) => w.index !== prevIdx) || pool[rot++ % pool.length];
+        }
+        if (chosen) {
+          sceneToRenderedIndex.set(beat.index, chosen.index);
+        }
       }
     }
 
@@ -910,97 +1000,100 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       // 5. Run FFmpeg Real Bidirectional Optical-Flow Motion Interpolation (`minterpolate`)
       //    + Dedicated Lanczos + Unsharp 1080x1920 upscale from lossless Cycles PNG keyframes!
       //    Zero double-JPEG blur & zero text-haloing!
-      let ffmpegBin = "ffmpeg";
-      try {
-        const ffMod: any = await import("@ffmpeg-installer/ffmpeg");
-        if (ffMod?.path) ffmpegBin = ffMod.path;
-      } catch {}
+      const ffmpegBin = resolveFfmpegBin();
 
-      for (const sc of outMeta.scenes || []) {
-        const rawEntries = (await fs.readdir(sc.framesDir))
-          .filter((f) => /\.(jpe?g|png)$/i.test(f))
-          .sort();
-        if (rawEntries.length === 0) continue;
+      const flowScenes = Array.isArray(outMeta.scenes) ? outMeta.scenes : [];
+      const flowConcurrency = Math.max(1, Math.min(4, os.cpus().length || 2, flowScenes.length || 1));
+      let flowCursor = 0;
+      const runFlowWorker = async () => {
+        while (flowCursor < flowScenes.length) {
+          const sc = flowScenes[flowCursor++];
+          const rawEntries = (await fs.readdir(sc.framesDir))
+            .filter((f) => /\.(jpe?g|png)$/i.test(f))
+            .sort();
+          if (rawEntries.length === 0) continue;
 
-        const isEmbeddedActor = Boolean(sc.embedded3DActor);
-        const ext = rawEntries[0].toLowerCase().endsWith(".png") ? "png" : "jpg";
-        const inSceneTask = scenesToRender.find((s) => Number(s.index) === Number(sc.index));
-        const permDir = cacheDirForScene(sc.storyScene, inSceneTask?.live3DSpec);
-        const tmpSmoothDir = path.join(storyOutDir, `smooth_${sc.index}`);
-        await fs.mkdir(tmpSmoothDir, { recursive: true });
+          const isEmbeddedActor = Boolean(sc.embedded3DActor);
+          const ext = rawEntries[0].toLowerCase().endsWith(".png") ? "png" : "jpg";
+          const inSceneTask = scenesToRender.find((s) => Number(s.index) === Number(sc.index));
+          const permDir = cacheDirForScene(sc.storyScene, inSceneTask?.live3DSpec);
+          const tmpSmoothDir = path.join(storyOutDir, `smooth_${sc.index}`);
+          await fs.mkdir(tmpSmoothDir, { recursive: true });
 
-        let smoothFiles: string[] = [];
-        if (rawEntries.length >= 3) {
-          try {
-            const tFlow = Date.now();
-            // Spread N lossless Cycles PNG keyframes over a 2.4s virtual span -> ~108 crisp 1080x1920 45fps Lanczos+Unsharp frames @ Q99!
-            const inFps = Math.max(0.75, Math.min(4.0, (rawEntries.length - 1) / 2.4)).toFixed(3);
-            await execFileAsync(
-              ffmpegBin,
-              [
-                "-y",
-                "-framerate",
-                inFps,
-                "-i",
-                path.join(sc.framesDir, `frame_%04d.${ext}`),
-                "-vf",
-                "minterpolate=fps=45:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,scale=1080:1920:flags=lanczos+accurate_rnd+full_chroma_int,unsharp=5:5:0.55:3:3:0.0",
-                "-q:v",
-                "1",
-                "-qmin",
-                "1",
-                "-qmax",
-                "1",
-                path.join(tmpSmoothDir, "smooth_%04d.jpg"),
-              ],
-              { timeout: 180_000 },
-            );
-            const gen = (await fs.readdir(tmpSmoothDir))
-              .filter((f) => f.toLowerCase().endsWith(".jpg"))
-              .sort();
-            if (gen.length >= 48) {
-              if (!isEmbeddedActor && !liveFreshMode) {
-                // Persist reusable empty 3D worlds into permanent cache ONLY when static cache reuse is explicitly enabled
-                await fs.rm(permDir, { recursive: true, force: true }).catch(() => {});
-                await fs.mkdir(permDir, { recursive: true });
-                for (const f of gen) {
-                  await fs.copyFile(path.join(tmpSmoothDir, f), path.join(permDir, f));
-                }
-                if (sc.projectedFloor) {
-                  await fs
-                    .writeFile(
-                      path.join(permDir, "projectedFloor.json"),
-                      JSON.stringify(sc.projectedFloor),
-                      "utf-8",
-                    )
-                    .catch(() => {});
-                }
-                smoothFiles = gen.map((f) => path.join(permDir, f));
-              } else {
-                // Live fresh mode & embedded actor clips stay in temp `storyOutDir` (cleaned up on cleanupAll() -> 0 GB VPS disk bloat!)
-                smoothFiles = gen.map((f) => path.join(tmpSmoothDir, f));
-              }
-              console.log(
-                `[meshy-blender-3d] Optical-flow + Lanczos 1080p smoothed ${sc.storyScene} (${isEmbeddedActor ? "3D+HybridVFX" : "3D-World"}): ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} razor-sharp 1080p 45fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
+          let smoothFiles: string[] = [];
+          if (rawEntries.length >= 3) {
+            try {
+              const tFlow = Date.now();
+              // Spread N lossless Cycles PNG keyframes over a 2.4s virtual span -> ~108 crisp 1080x1920 45fps Lanczos+Unsharp frames @ Q99!
+              const inFps = Math.max(0.75, Math.min(4.0, (rawEntries.length - 1) / 2.4)).toFixed(3);
+              await execFileAsync(
+                ffmpegBin,
+                [
+                  "-y",
+                  "-framerate",
+                  inFps,
+                  "-i",
+                  path.join(sc.framesDir, `frame_%04d.${ext}`),
+                  "-vf",
+                  "minterpolate=fps=45:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,scale=1080:1920:flags=lanczos+accurate_rnd+full_chroma_int,unsharp=5:5:0.55:3:3:0.0",
+                  "-q:v",
+                  "1",
+                  "-qmin",
+                  "1",
+                  "-qmax",
+                  "1",
+                  path.join(tmpSmoothDir, "smooth_%04d.jpg"),
+                ],
+                { timeout: 180_000 },
               );
+              const gen = (await fs.readdir(tmpSmoothDir))
+                .filter((f) => f.toLowerCase().endsWith(".jpg"))
+                .sort();
+              if (gen.length >= 48) {
+                if (!isEmbeddedActor && !liveFreshMode) {
+                  // Persist reusable empty 3D worlds into permanent cache ONLY when static cache reuse is explicitly enabled
+                  await fs.rm(permDir, { recursive: true, force: true }).catch(() => {});
+                  await fs.mkdir(permDir, { recursive: true });
+                  for (const f of gen) {
+                    await fs.copyFile(path.join(tmpSmoothDir, f), path.join(permDir, f));
+                  }
+                  if (sc.projectedFloor) {
+                    await fs
+                      .writeFile(
+                        path.join(permDir, "projectedFloor.json"),
+                        JSON.stringify(sc.projectedFloor),
+                        "utf-8",
+                      )
+                      .catch(() => {});
+                  }
+                  smoothFiles = gen.map((f) => path.join(permDir, f));
+                } else {
+                  // Live fresh mode & embedded actor clips stay in temp `storyOutDir` (cleaned up on cleanupAll() -> 0 GB VPS disk bloat!)
+                  smoothFiles = gen.map((f) => path.join(tmpSmoothDir, f));
+                }
+                console.log(
+                  `[meshy-blender-3d] Optical-flow + Lanczos 1080p smoothed ${sc.storyScene} (${isEmbeddedActor ? "3D+HybridVFX" : "3D-World"}): ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} razor-sharp 1080p 45fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
+                );
+              }
+            } catch (flowErr) {
+              console.warn(`[meshy-blender-3d] Optical-flow fallback for ${sc.storyScene}:`, flowErr);
             }
-          } catch (flowErr) {
-            console.warn(`[meshy-blender-3d] Optical-flow fallback for ${sc.storyScene}:`, flowErr);
           }
-        }
 
-        const finalFiles =
-          smoothFiles.length > 0 ? smoothFiles : rawEntries.map((f) => path.join(sc.framesDir, f));
-        renderedByIdx.set(Number(sc.index), {
-          storyScene: sc.storyScene,
-          frameFiles: finalFiles,
-          embedded3DActor: isEmbeddedActor,
-          projectedFloor: sc.projectedFloor || undefined,
-          actorScreenRect: sc.actorScreenRect || undefined,
-          actorCropRect: sc.actorCropRect || undefined,
-          hybridCrispOverlay: Boolean(sc.hybridCrispOverlay),
-        });
-      }
+          const finalFiles =
+            smoothFiles.length > 0 ? smoothFiles : rawEntries.map((f) => path.join(sc.framesDir, f));
+          renderedByIdx.set(Number(sc.index), {
+            storyScene: sc.storyScene,
+            frameFiles: finalFiles,
+            embedded3DActor: isEmbeddedActor,
+            projectedFloor: sc.projectedFloor || undefined,
+            actorScreenRect: sc.actorScreenRect || undefined,
+            actorCropRect: sc.actorCropRect || undefined,
+            hybridCrispOverlay: Boolean(sc.hybridCrispOverlay),
+          });
+        }
+      };
+      await Promise.all(Array.from({ length: flowConcurrency }, () => runFlowWorker()));
       params.onProgress?.(100);
     } else {
       console.log(

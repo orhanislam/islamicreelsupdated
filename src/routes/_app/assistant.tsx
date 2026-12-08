@@ -134,7 +134,7 @@ function AssistantPage() {
   const [explainedSourcePref, setExplainedSourcePref] = useState<"auto" | "quran" | "hadith">("auto");
   const [explainedVisualMode, setExplainedVisualMode] = useState<
     "kids_cinema" | "live_tiktok_cinema" | "meshy_blender_3d" | "tanzil_vector" | "pexels_broll"
-  >("kids_cinema");
+  >("meshy_blender_3d");
   const [editingScriptMsgIdx, setEditingScriptMsgIdx] = useState<number | null>(null);
   const [refiningScriptTarget, setRefiningScriptTarget] = useState<{
     msgIdx: number;
@@ -1856,7 +1856,7 @@ function AssistantPage() {
                   🎨 Визуален Двигател на Автопилота:
                 </label>
                 <select
-                  value={autopilotConfig.visualMode || "kids_cinema"}
+                  value={autopilotConfig.visualMode || "meshy_blender_3d"}
                   onChange={(e) =>
                     handleUpdateAutopilot({
                       visualMode: e.target.value as AutopilotConfig["visualMode"],
@@ -1864,15 +1864,15 @@ function AssistantPage() {
                   }
                   className="w-full h-8 rounded-lg bg-background border border-amber-500/40 px-2 text-xs font-semibold text-foreground outline-hidden"
                 >
-                  <option value="kids_cinema">🎬 Kids-Cinema + 3D Свят (Нов Engine)</option>
+                  <option value="meshy_blender_3d">🏛️ Blender 4.2 3D + @sabr.stories4 Реална Анимация ($0 — Препоръчан)</option>
                   <option value="live_tiktok_cinema">✨ Sabr × SafiDeen 2.5D Кино ($0)</option>
-                  <option value="meshy_blender_3d">🏛️ 3D Cycles Studio ($0)</option>
+                  <option value="kids_cinema">🎨 Kids-Cinema (AI Илюстрации)</option>
                   <option value="tanzil_vector">🎨 2D Tanzil Вектор</option>
                   <option value="pexels_broll">📹 Реални Pexels Кадри</option>
                 </select>
               </div>
 
-              {(autopilotConfig.visualMode || "kids_cinema") === "kids_cinema" && (
+              {(autopilotConfig.visualMode || "meshy_blender_3d") === "kids_cinema" && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   <div>
                     <label className="text-[11px] font-bold text-emerald-300 block mb-0.5">
@@ -2736,9 +2736,9 @@ function AssistantPage() {
               <span className="text-xs font-semibold text-muted-foreground">Визия:</span>
               <div className="inline-flex rounded-lg border border-amber-500/35 bg-black/40 p-0.5 flex-wrap">
                 {[
-                  { id: "kids_cinema" as const, label: "🎨 Детско кино (уникални фонове)" },
+                  { id: "meshy_blender_3d" as const, label: "🏛️ Blender 4.2 3D + @sabr.stories4 ($0)" },
                   { id: "live_tiktok_cinema" as const, label: "✨ Sabr × SafiDeen Кино ($0)" },
-                  { id: "meshy_blender_3d" as const, label: "🎬 3D Cycles ($0)" },
+                  { id: "kids_cinema" as const, label: "🎨 Детско кино (илюстрации)" },
                   { id: "tanzil_vector" as const, label: "🎨 2D Tanzil" },
                   { id: "pexels_broll" as const, label: "📹 Реални Кадри" },
                 ].map((vm) => (

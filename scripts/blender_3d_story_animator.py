@@ -183,13 +183,18 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.08
-    scene.cycles.use_denoising = True
-    try:
-        scene.cycles.denoiser = "OPENIMAGEDENOISE"
-        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
-        scene.cycles.denoising_prefilter = "ACCURATE"
-    except Exception:
-        pass
+    avail_denoisers = [i.identifier for i in scene.cycles.bl_rna.properties["denoiser"].enum_items]
+    if "OPENIMAGEDENOISE" in avail_denoisers:
+        scene.cycles.use_denoising = True
+        try:
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
+            scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+            scene.cycles.denoising_prefilter = "ACCURATE"
+        except Exception:
+            pass
+    else:
+        scene.cycles.use_denoising = False
+        scene.cycles.samples = max(int(samples), 12)
     scene.cycles.max_bounces = 2
     scene.cycles.diffuse_bounces = 1
     scene.cycles.glossy_bounces = 2
@@ -2266,7 +2271,7 @@ def build_and_render_story_scene(
         raw_gd = parse_rgb(spec.get("goldRgb"), pal["gold"])
         pal["gold"] = tuple(max(0.35, min(1.0, c)) for c in raw_gd)
 
-    proc_seed = int(spec.get("proceduralSeed", 0) or 0)
+    proc_seed = int(spec.get("proceduralSeed", 0) or 0) & 0x7FFFFFFF
     atmo_mood = str(spec.get("atmosphereMood") or "").strip().lower()
     cam_style = str(spec.get("cameraStyle") or "").strip().lower()
     word_peak_01 = max(0.18, min(0.88, float(spec.get("wordActionPeak01", 0.5) or 0.5)))
@@ -2426,7 +2431,7 @@ def build_and_render_story_scene(
     hero_bounce = add_point_light(scene, "HeroGlow", (0.0, 3.0, 2.2), 210.0, radius=1.4, color=pal["glow"])
 
     scene["live_floor_pattern"] = floor_pattern
-    scene["live_proc_seed"] = int(proc_seed)
+    scene["live_proc_seed"] = int(proc_seed) & 0x7FFFFFFF
     scene["live_inlay_rgb"] = tuple(pal["gold"])
     scene["live_camera_lens_mm"] = float(camera_lens_mm)
 

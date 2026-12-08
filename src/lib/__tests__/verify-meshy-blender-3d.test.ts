@@ -29,7 +29,7 @@ async function main() {
 
   // 1. Catalog & Halal Guardrail Checks
   assert(MESHY_ISLAMIC_STORY_ASSETS.length >= 13, "Expected >= 13 curated Halal 3D story assets");
-  assert.strictEqual(ALL_BLENDER_3D_STORY_SCENES.length, 12, "Expected 12 animated Blender 4.2 story scenes");
+  assert.strictEqual(ALL_BLENDER_3D_STORY_SCENES.length, 24, "Expected 24 animated Blender 4.2 story scenes");
 
   for (const asset of MESHY_ISLAMIC_STORY_ASSETS) {
     const built = buildSalafiHalalMeshyPrompt(asset.prompt, asset.texturePrompt);

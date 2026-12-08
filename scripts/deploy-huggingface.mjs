@@ -71,7 +71,7 @@ pinned: false
 
 # 🕌 Nur Islamic Reels — 24/7 Cloud Control Panel ($0 / 16 GB RAM Engine)
 
-Web control panel for the 24/7 Kids-Cinema + 3D Salafi Halal Shaykh 1080×1920 @ 60fps Autopilot & Render Server.
+Web control panel for the 24/7 Blender 4.2 3D + @sabr.stories4 Real Story Animation 1080×1920 @ 60fps Autopilot & Render Server.
 `;
 
   const ndjsonLines = [

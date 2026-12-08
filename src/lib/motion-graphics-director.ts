@@ -365,6 +365,15 @@ export interface MotionStoryboardPlan {
  * Every scene starts at the exact millisecond the narrator begins speaking that sentence/clause
  * and NEVER splits mid-phrase — eliminating any audio/visual timing mismatch!
  */
+const QURAN_INTRO_SYMBOLIC_BEATS: string[] = [
+  "Откровението на Свещения Коран озарява света от Мусхафа на рахлето.",
+  "Златният ключ и портите на милостта се отварят пред словото в джамията.",
+  "Знаменията на Аллах в златната зора на Фаджр над минаретата.",
+  "Живата вода от небето и благословената маслина растат с барака.",
+  "Облаците се разтварят пред светлината на Корана над морето.",
+  "Везната Мизан на вечната справедливост и наградата в Ахира.",
+];
+
 export function buildExactTimedMotionSegments(
   wordTimings: Array<{ word: string; start: number; end: number }>,
   totalDurationSec: number,
@@ -375,26 +384,55 @@ export function buildExactTimedMotionSegments(
   );
   if (valid.length < 4) return [];
 
-  // 1. Split into natural sentences / pause-bounded clauses using exact spoken timestamps
+  // 1. Subdivide any Arabic Quran recitation lead-in [0, firstWordStart] into dynamic ~3s symbolic beats!
   const clauses: Array<{ words: string[]; startSec: number; endSec: number }> = [];
+  const firstWordStart = Math.max(0, Number(valid[0]?.start) || 0);
+  const hasQuranLeadIn = firstWordStart >= 3.2;
+  if (hasQuranLeadIn) {
+    const introCount = Math.max(1, Math.min(8, Math.round(firstWordStart / 3.0)));
+    const step = firstWordStart / introCount;
+    for (let k = 0; k < introCount; k++) {
+      const sSec = Number((k * step).toFixed(3));
+      const eSec = Number((k === introCount - 1 ? firstWordStart : (k + 1) * step).toFixed(3));
+      const label = QURAN_INTRO_SYMBOLIC_BEATS[k % QURAN_INTRO_SYMBOLIC_BEATS.length];
+      clauses.push({
+        words: [label],
+        startSec: sSec,
+        endSec: Math.min(safeTotal, eSec),
+      });
+    }
+  }
+
+  // 2. Split Bulgarian spoken narration into dynamic 2.2s–3.5s sentence/phrase beats
   let curWords: string[] = [];
   let curStart = 0;
 
   for (let i = 0; i < valid.length; i++) {
     const t = valid[i];
     if (curWords.length === 0) {
-      curStart = i === 0 ? 0 : Math.max(0, Number(t.start) || 0);
+      curStart = i === 0 ? (hasQuranLeadIn ? firstWordStart : 0) : Math.max(0, Number(t.start) || 0);
     }
-    curWords.push(t.word.trim());
+    const wordTrim = t.word.trim();
+    curWords.push(wordTrim);
     const next = valid[i + 1];
     const gap = next ? (Number(next.start) || 0) - (Number(t.end) || 0) : 0;
     const durSoFar = (Number(t.end) || curStart + 0.3) - curStart;
 
-    const endsSentence = /[.!?…;]$/.test(t.word.trim());
-    const strongPause = gap >= 0.36 && curWords.length >= 3;
-    const commaBreak = /[,:—–]$/.test(t.word.trim()) && durSoFar >= 2.8;
+    const endsSentence = /[.!?…;]$/.test(wordTrim);
+    const strongPause = gap >= 0.30 && curWords.length >= 3;
+    const commaBreak = /[,:—–]$/.test(wordTrim) && durSoFar >= 2.1;
+    const nextWordTrim = next ? next.word.trim() : "";
+    const conjunctionBreak =
+      Boolean(next) &&
+      durSoFar >= 2.7 &&
+      curWords.length >= 4 &&
+      i < valid.length - 3 &&
+      /^(и|но|а|или|че|когато|защото|затова|който|която|които|където|докато|сякаш|за|към|във|със|пред|след)$/iu.test(
+        nextWordTrim,
+      );
+    const maxBeatCap = Boolean(next) && durSoFar >= 3.5 && curWords.length >= 4 && i < valid.length - 3;
 
-    if (!next || endsSentence || strongPause || commaBreak) {
+    if (!next || endsSentence || strongPause || commaBreak || conjunctionBreak || maxBeatCap) {
       const endSec = next ? Math.max(curStart + 0.3, Number(next.start) || Number(t.end) || curStart + 1) : safeTotal;
       clauses.push({
         words: curWords,
@@ -412,8 +450,7 @@ export function buildExactTimedMotionSegments(
     });
   }
 
-  // 2. Keep EVERY natural sentence as its own animated visual beat!
-  //    Only merge ultra-short fragments (< 1.8s) and allow up to 22 per-sentence beats.
+  // 3. Merge only ultra-short fragments (< 1.6s) or trim > 28 beats while preferring the shorter neighbor
   const merged = clauses.map((c) => ({
     text: c.words.join(" ").trim(),
     startSec: c.startSec,
@@ -430,8 +467,7 @@ export function buildExactTimedMotionSegments(
         shortestIdx = i;
       }
     }
-    // Preserve every sentence >= 1.8s as its own bespoke animation beat (up to 22 sentences/video)
-    if (shortestDur >= 1.8 && merged.length <= 22) break;
+    if (shortestDur >= 1.6 && merged.length <= 28) break;
     if (shortestIdx === -1) break;
 
     if (shortestIdx === 0) {

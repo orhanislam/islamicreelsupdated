@@ -167,6 +167,9 @@ const NAMED_PROPHET_STORY_TITLE_RE =
 const DIRECT_VIEWER_BELIEVER_RE =
   /(^|\s)(ти|теб|твоят|твоята|твоето|твой|вие|вас|ви|вашият|вашия|вашата|вашето|вашите|своите|своето|своята|своя|вярващият|вярващи|мюсюлманинът|мюсюлмани|човекът|човек|направи|направете|спри|спрете|стани|станете|дай|дайте|помоли се|помолете се|прочети|прочетете|измий|пази|пазете|запазете|кажете|отправете|споделете|благодарете|успокой|седни|започни|когато дадеш|когато правиш|когато се молиш)(\s|[.,!?:;]|$)/i;
 
+const SACRED_QURAN_INTRO_SCENE_RE =
+  /\[КОРАН_ИНТРО\]|откровението на свещения коран озарява|портите на милостта се отварят пред словото|знаменията на аллах в златната зора|живата вода от небето и благословената маслина|облаците се разтварят пред светлината на корана|везната мизан на вечната справедливост/i;
+
 /**
  * Determines whether a scene MUST use a 100% human-free symbolic animation
  * to honor strict Salafi Aqeedah (NEVER depicting Prophets or Angels, even as flat silhouettes).
@@ -177,7 +180,7 @@ export function requiresSymbolicOnlyAction(
   headlineText?: string,
 ): boolean {
   const localCombined = `${sceneText || ""} ${headlineText || ""}`;
-  if (SCENE_PROPHET_OR_ANGEL_RE.test(localCombined)) {
+  if (SCENE_PROPHET_OR_ANGEL_RE.test(localCombined) || SACRED_QURAN_INTRO_SCENE_RE.test(localCombined)) {
     return true;
   }
   if (titleText && NAMED_PROPHET_STORY_TITLE_RE.test(titleText)) {
@@ -1270,8 +1273,8 @@ export interface DrawKinematicPersonOpts {
   floorReflection?: boolean;
   /** Draws warm cinematic rim backlight aura behind silhouette */
   backlightAura?: boolean;
-  /** Visual character skin: crisp @tanzil_quran flat-vector faceless man vs dark cinema silhouette */
-  characterStyle?: "tanzil_vector" | "cinema_silhouette";
+  /** Visual character skin: @tanzil_quran thobe, cinema silhouette, or articulated @sabr.stories4 jacket+trousers brother */
+  characterStyle?: "tanzil_vector" | "cinema_silhouette" | "sabr_brother";
   /** Modest thobe color variant when characterStyle === "tanzil_vector" */
   thobeVariant?: TanzilThobeVariant;
   /** Symmetrical front-facing pose (e.g. standing in house doorway) */
@@ -1280,6 +1283,420 @@ export interface DrawKinematicPersonOpts {
   suppressFloorShadow?: boolean;
   /** Optional 3D Cycles world lighting integration so character blends naturally inside 3D backgrounds */
   scene3DLighting?: Scene3DCharacterLighting;
+}
+
+function tintSabrColor3D(
+  hex: string,
+  lighting: Scene3DCharacterLighting | undefined,
+  extraDarken = 0,
+): string {
+  if (!lighting) return hex;
+  const clean = hex.replace("#", "").trim();
+  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean.slice(0, 6);
+  if (full.length !== 6) return hex;
+  const n = parseInt(full, 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  const [ar, ag, ab] = lighting.ambientRgb;
+  const m = clamp01(lighting.ambientMix + extraDarken);
+  let nr = r * (1 - m * 0.48) + ar * (m * 0.48);
+  let ng = g * (1 - m * 0.48) + ag * (m * 0.48);
+  let nb = b * (1 - m * 0.48) + ab * (m * 0.48);
+  if (lighting.depthFogAlpha && lighting.depthFogAlpha > 0.005 && lighting.depthFogRgb) {
+    const f = clamp01(lighting.depthFogAlpha);
+    nr = nr * (1 - f) + lighting.depthFogRgb[0] * f;
+    ng = ng * (1 - f) + lighting.depthFogRgb[1] * f;
+    nb = nb * (1 - f) + lighting.depthFogRgb[2] * f;
+  }
+  return `rgb(${Math.round(Math.max(0, Math.min(255, nr)))}, ${Math.round(Math.max(0, Math.min(255, ng)))}, ${Math.round(Math.max(0, Math.min(255, nb)))})`;
+}
+
+function drawSabrArticulatedBrotherIn3D(
+  ctx: any,
+  opts: {
+    sk: ComputedSkeleton;
+    rig: PoseRig;
+    x: number;
+    groundY: number;
+    scale: number;
+    facing: 1 | -1;
+    alpha: number;
+    frontFacing?: boolean;
+    floorReflection?: boolean;
+    suppressFloorShadow?: boolean;
+    scene3DLighting?: Scene3DCharacterLighting;
+  },
+): void {
+  const { sk, rig, groundY, scale, facing } = opts;
+  const alpha = clamp01(opts.alpha ?? 1);
+  const lit3D = opts.scene3DLighting;
+  const frontFacing = Boolean(opts.frontFacing);
+
+  const legFront = tintSabrColor3D("#BBA280", lit3D, 0.0);
+  const legBack = tintSabrColor3D("#9C8465", lit3D, 0.14);
+  const jacketMain = tintSabrColor3D("#161E2E", lit3D, 0.0);
+  const jacketShade = tintSabrColor3D("#0E131F", lit3D, 0.14);
+  const skinMain = tintSabrColor3D("#D8B38C", lit3D, 0.02);
+  const skinShade = tintSabrColor3D("#BF976E", lit3D, 0.14);
+  const beardCol = tintSabrColor3D("#1B1816", lit3D, 0.08);
+  const kufiMain = tintSabrColor3D("#0F131D", lit3D, 0.04);
+  const kufiShade = tintSabrColor3D("#080B12", lit3D, 0.16);
+  const shoeCol = tintSabrColor3D("#151922", lit3D, 0.08);
+  const rimCol = lit3D?.rimLightColor || "rgba(245, 230, 200, 0.45)";
+
+  const legW = 13.8 * scale;
+  const armW = 13.2 * scale;
+  const handR = 6.5 * scale;
+  const shoeRx = 11.8 * scale;
+  const shoeRy = 5.6 * scale;
+  const headR = 22.0 * scale;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  const minFootX = Math.min(sk.lFoot.x, sk.rFoot.x, sk.pelvis.x);
+  const maxFootX = Math.max(sk.lFoot.x, sk.rFoot.x, sk.pelvis.x);
+  const shCx = (minFootX + maxFootX) * 0.5;
+  const shRx = Math.max(38 * scale, (maxFootX - minFootX) * 0.6 + 22 * scale);
+
+  // 1. Floor Contact AO & Cast Shadow (skipped in Cycles actor-card pass so Blender raytraces true 3D shadows)
+  if (!opts.suppressFloorShadow) {
+    const shadowRgb = lit3D?.contactShadowRgb || "4, 8, 20";
+    const castShiftX = lit3D ? -lit3D.keyLightDirX * 24 * scale : 0;
+    const castGrad = ctx.createRadialGradient(
+      shCx + castShiftX,
+      groundY + 7 * scale,
+      5 * scale,
+      shCx + castShiftX,
+      groundY + 7 * scale,
+      shRx * 1.38,
+    );
+    castGrad.addColorStop(0, `rgba(${shadowRgb}, 0.52)`);
+    castGrad.addColorStop(0.58, `rgba(${shadowRgb}, 0.22)`);
+    castGrad.addColorStop(1, `rgba(${shadowRgb}, 0)`);
+    ctx.fillStyle = castGrad;
+    ctx.beginPath();
+    ctx.ellipse(shCx + castShiftX, groundY + 7 * scale, shRx * 1.38, 12.5 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (const ft of [sk.lFoot, sk.rFoot]) {
+      const distFloor = Math.max(0, groundY - ft.y);
+      const factor = clamp01(1 - distFloor / (40 * scale));
+      if (factor > 0.05) {
+        const aoGrad = ctx.createRadialGradient(ft.x, groundY + 2 * scale, 2, ft.x, groundY + 2 * scale, 21 * scale);
+        aoGrad.addColorStop(0, `rgba(${shadowRgb}, ${(0.72 * factor).toFixed(3)})`);
+        aoGrad.addColorStop(1, `rgba(${shadowRgb}, 0)`);
+        ctx.fillStyle = aoGrad;
+        ctx.beginPath();
+        ctx.ellipse(ft.x, groundY + 2 * scale, 21 * scale, 5.8 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  const drawJacketArm = (
+    sh: { x: number; y: number },
+    el: { x: number; y: number },
+    ha: { x: number; y: number },
+    coatColor: string,
+    skinColor: string,
+    isBackArm: boolean,
+    isReflection: boolean,
+  ) => {
+    const wristX = lerp(el.x, ha.x, 0.84);
+    const wristY = lerp(el.y, ha.y, 0.84);
+    ctx.strokeStyle = coatColor;
+    ctx.lineWidth = armW;
+    ctx.beginPath();
+    ctx.moveTo(sh.x, sh.y);
+    ctx.lineTo(el.x, el.y);
+    ctx.lineTo(wristX, wristY);
+    ctx.stroke();
+
+    if (!isReflection) {
+      ctx.save();
+      ctx.strokeStyle = rimCol;
+      ctx.globalAlpha = alpha * (isBackArm ? 0.26 : 0.56);
+      ctx.lineWidth = (isBackArm ? 1.4 : 1.9) * scale;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Smooth fingerless rounded hand (0 fingers!)
+    ctx.fillStyle = skinColor;
+    ctx.beginPath();
+    ctx.arc(ha.x, ha.y, handR, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  const drawArticulatedLeg = (
+    hipOffsetX: number,
+    knee: { x: number; y: number },
+    foot: { x: number; y: number },
+    trouserCol: string,
+    isBackLeg: boolean,
+    isReflection: boolean,
+  ) => {
+    const hipX = sk.pelvis.x + hipOffsetX * facing * scale;
+    const hipY = sk.pelvis.y + 3 * scale;
+    ctx.strokeStyle = trouserCol;
+    ctx.lineWidth = legW;
+    ctx.beginPath();
+    ctx.moveTo(hipX, hipY);
+    ctx.lineTo(knee.x, knee.y);
+    ctx.lineTo(foot.x, foot.y - 3 * scale);
+    ctx.stroke();
+
+    if (!isReflection && !isBackLeg) {
+      ctx.save();
+      ctx.strokeStyle = rimCol;
+      ctx.globalAlpha = alpha * 0.34;
+      ctx.lineWidth = 1.6 * scale;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = shoeCol;
+    ctx.beginPath();
+    ctx.ellipse(
+      foot.x + (frontFacing ? 0 : facing * 5.2 * scale),
+      foot.y - 1 * scale,
+      frontFacing ? shoeRx * 0.86 : shoeRx,
+      shoeRy,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+    if (!isReflection) {
+      ctx.save();
+      ctx.strokeStyle = rimCol;
+      ctx.globalAlpha = alpha * (isBackLeg ? 0.22 : 0.44);
+      ctx.lineWidth = 1.3 * scale;
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  const spineDX = sk.neck.x - sk.pelvis.x;
+  const spineDY = sk.neck.y - sk.pelvis.y;
+  const spineLen = Math.hypot(spineDX, spineDY) || 1;
+  const isBowed = rig.torsoLean > 0.95;
+
+  const traceHipLengthJacketPath = () => {
+    ctx.beginPath();
+    if (isBowed) {
+      let backNx = spineDY / spineLen;
+      let backNy = -spineDX / spineLen;
+      if (backNy > 0) {
+        backNx = -backNx;
+        backNy = -backNy;
+      }
+      const shW = 19.5 * scale;
+      const hipW = 22.5 * scale;
+      const nTopX = sk.neck.x + backNx * shW;
+      const nTopY = sk.neck.y + backNy * shW;
+      const nBotX = sk.neck.x - backNx * shW;
+      const nBotY = sk.neck.y - backNy * shW;
+      const pTopX = sk.pelvis.x + backNx * hipW;
+      const pTopY = sk.pelvis.y + backNy * hipW;
+      const pBotX = sk.pelvis.x - backNx * (hipW * 0.85);
+      const pBotY = Math.min(groundY - 6 * scale, sk.pelvis.y - backNy * (hipW * 0.85));
+
+      ctx.moveTo(pTopX, pTopY);
+      ctx.quadraticCurveTo(sk.chest.x + backNx * (hipW * 1.04), sk.chest.y + backNy * (hipW * 1.04), nTopX, nTopY);
+      ctx.quadraticCurveTo(sk.neck.x + (spineDX / spineLen) * 6 * scale, sk.neck.y + (spineDY / spineLen) * 6 * scale, nBotX, nBotY);
+      ctx.quadraticCurveTo(sk.chest.x - backNx * (shW * 0.92), sk.chest.y - backNy * (shW * 0.92), pBotX, pBotY);
+      ctx.quadraticCurveTo(sk.pelvis.x - (spineDX / spineLen) * 10 * scale, sk.pelvis.y, pTopX, pTopY);
+    } else {
+      let nx = -spineDY / spineLen;
+      let ny = spineDX / spineLen;
+      if (nx < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      const shW = (frontFacing ? 25 : 21) * scale;
+      const hipW = (frontFacing ? 26 : 22.5) * scale;
+      const trailPx = frontFacing ? 0 : rig.robeTrail * 10 * facing * scale;
+      const hemY = Math.min(groundY - 14 * scale, sk.pelvis.y + 14 * scale);
+
+      const nL = { x: sk.neck.x - nx * shW, y: sk.neck.y - ny * shW };
+      const nR = { x: sk.neck.x + nx * shW, y: sk.neck.y + ny * shW };
+      const hL = { x: sk.pelvis.x - hipW + Math.min(0, trailPx), y: hemY };
+      const hR = { x: sk.pelvis.x + hipW + Math.max(0, trailPx), y: hemY };
+
+      ctx.moveTo(nL.x, nL.y);
+      ctx.quadraticCurveTo(sk.neck.x, sk.neck.y - 5 * scale, nR.x, nR.y);
+      ctx.quadraticCurveTo(sk.chest.x + nx * (hipW * 0.96), sk.chest.y + ny * (hipW * 0.96), hR.x, hR.y);
+      ctx.quadraticCurveTo((hL.x + hR.x) * 0.5, hemY + 4 * scale, hL.x, hL.y);
+      ctx.quadraticCurveTo(sk.chest.x - nx * (hipW * 0.96), sk.chest.y - ny * (hipW * 0.96), nL.x, nL.y);
+    }
+    ctx.closePath();
+  };
+
+  const paintLayers = (isReflection: boolean) => {
+    // Back arm behind torso
+    drawJacketArm(sk.shoulderL, sk.lElbow, sk.lHand, jacketShade, skinShade, true, isReflection);
+
+    // Full visible articulated legs + knees + shoes (left/back then right/front)
+    drawArticulatedLeg(-5, sk.lKnee, sk.lFoot, legBack, true, isReflection);
+    drawArticulatedLeg(5, sk.rKnee, sk.rFoot, legFront, false, isReflection);
+
+    // Modest tailored hip-length dark navy jacket / tunic (leaves thighs, knees & calves clearly visible!)
+    traceHipLengthJacketPath();
+    ctx.fillStyle = jacketMain;
+    ctx.fill();
+
+    ctx.save();
+    traceHipLengthJacketPath();
+    ctx.clip();
+    const shadeX = frontFacing
+      ? sk.pelvis.x + 2 * scale
+      : facing > 0
+        ? sk.pelvis.x - 42 * scale
+        : sk.pelvis.x + 2 * scale;
+    ctx.fillStyle = jacketShade;
+    ctx.fillRect(shadeX, sk.neck.y - 25 * scale, 46 * scale, 180 * scale);
+
+    if (!isReflection) {
+      ctx.strokeStyle = "rgba(255, 248, 224, 0.20)";
+      ctx.lineWidth = 2.0 * scale;
+      ctx.beginPath();
+      const zipperX = frontFacing ? sk.neck.x : sk.neck.x + facing * 9 * scale;
+      ctx.moveTo(zipperX, sk.neck.y + 2 * scale);
+      ctx.lineTo(zipperX, Math.min(groundY - 16 * scale, sk.pelvis.y + 10 * scale));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    if (!isReflection) {
+      traceHipLengthJacketPath();
+      ctx.save();
+      ctx.strokeStyle = rimCol;
+      ctx.globalAlpha = alpha * Math.max(0.42, lit3D?.rimLightAlpha ?? 0.65);
+      ctx.lineWidth = 1.9 * scale;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Neck
+    ctx.strokeStyle = skinShade;
+    ctx.lineWidth = 12.5 * scale;
+    ctx.beginPath();
+    ctx.moveTo(sk.neck.x, sk.neck.y);
+    ctx.lineTo(lerp(sk.neck.x, sk.head.x, 0.55), lerp(sk.neck.y, sk.head.y, 0.55));
+    ctx.stroke();
+
+    // Faceless head + dark Sunnah chin beard silhouette + dark Kufi (ZERO facial features!)
+    const headRot = Math.atan2(sk.head.x - sk.neck.x, -(sk.head.y - sk.neck.y));
+    ctx.save();
+    ctx.translate(sk.head.x, sk.head.y);
+    ctx.rotate(headRot);
+
+    const headRx = headR * 0.94;
+    const headRy = headR * 1.04;
+    ctx.fillStyle = skinMain;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, headRx, headRy, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = skinShade;
+    if (frontFacing) {
+      ctx.fillRect(headRx * 0.18, -headRy, headRx, headRy * 2);
+    } else {
+      ctx.fillRect(facing > 0 ? -headRx : -headRx * 0.08, -headRy, headRx * 1.08, headRy * 2);
+    }
+    ctx.restore();
+
+    // Clean Sunnah chin beard silhouette
+    ctx.fillStyle = beardCol;
+    ctx.beginPath();
+    if (frontFacing) {
+      ctx.moveTo(-headRx * 0.92, headRy * 0.12);
+      ctx.quadraticCurveTo(-headRx * 0.50, headRy * 0.28, 0, headRy * 0.28);
+      ctx.quadraticCurveTo(headRx * 0.50, headRy * 0.28, headRx * 0.92, headRy * 0.12);
+      ctx.quadraticCurveTo(headRx * 0.96, headRy * 0.92, 0, headRy * 1.14);
+      ctx.quadraticCurveTo(-headRx * 0.96, headRy * 0.92, -headRx * 0.92, headRy * 0.12);
+    } else {
+      const f = facing;
+      ctx.moveTo(f * headRx * 0.96, headRy * 0.18);
+      ctx.quadraticCurveTo(f * headRx * 0.98, headRy * 0.96, f * headRx * 0.22, headRy * 1.12);
+      ctx.quadraticCurveTo(-f * headRx * 0.52, headRy * 1.06, -f * headRx * 0.86, headRy * 0.34);
+      ctx.lineTo(-f * headRx * 0.92, -headRy * 0.24);
+      ctx.lineTo(-f * headRx * 0.52, -headRy * 0.24);
+      ctx.lineTo(-f * headRx * 0.44, headRy * 0.30);
+      ctx.quadraticCurveTo(f * headRx * 0.22, headRy * 0.46, f * headRx * 0.96, headRy * 0.18);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark fitted Kufi cap
+    const kufiRimY = -headRy * 0.20;
+    const kufiW = headRx * 1.04;
+    const kufiTopY = -headRy * 1.12;
+    const traceKufi = () => {
+      ctx.beginPath();
+      ctx.moveTo(-kufiW, kufiRimY);
+      ctx.quadraticCurveTo(-kufiW * 1.02, kufiTopY, 0, kufiTopY);
+      ctx.quadraticCurveTo(kufiW * 1.02, kufiTopY, kufiW, kufiRimY);
+      ctx.quadraticCurveTo(0, kufiRimY + headRy * 0.14, -kufiW, kufiRimY);
+      ctx.closePath();
+    };
+    traceKufi();
+    ctx.fillStyle = kufiMain;
+    ctx.fill();
+
+    ctx.save();
+    traceKufi();
+    ctx.clip();
+    ctx.fillStyle = kufiShade;
+    ctx.fillRect(
+      frontFacing ? kufiW * 0.22 : facing > 0 ? -kufiW - 2 : -kufiW * 0.12,
+      kufiTopY - 4,
+      kufiW * 1.12,
+      headRy,
+    );
+    ctx.restore();
+
+    if (!isReflection) {
+      traceKufi();
+      ctx.save();
+      ctx.strokeStyle = rimCol;
+      ctx.globalAlpha = alpha * 0.55;
+      ctx.lineWidth = 1.6 * scale;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Front right arm
+    drawJacketArm(sk.shoulderR, sk.rElbow, sk.rHand, jacketMain, skinMain, false, isReflection);
+  };
+
+  // Floor mirror reflection (skipped inside Cycles actor card)
+  const reflIntensity = opts.suppressFloorShadow ? 0 : lit3D ? lit3D.floorReflectivity : opts.floorReflection ? 0.16 : 0;
+  if (reflIntensity > 0.08) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, groundY + 1, 1080, 128 * scale);
+    ctx.clip();
+    ctx.globalAlpha = alpha * Math.min(0.24, reflIntensity * 0.6);
+    ctx.translate(0, groundY + 3 * scale);
+    ctx.scale(1, -0.36);
+    ctx.translate(0, -groundY);
+    paintLayers(true);
+    ctx.restore();
+  }
+
+  paintLayers(false);
+  ctx.restore();
 }
 
 /**
@@ -1352,6 +1769,42 @@ function drawArticulatedKinematicsPersonImpl(
       }
     }
     ctx.restore();
+  }
+
+  // @sabr.stories4 articulated 2-bone IK brother (jacket + sandstone trousers + kufi + beard)
+  // Secondary actor in two-brother scenes (`fillOverride` set) wears white/cream thobe for classic contrast!
+  if (opts.characterStyle === "sabr_brother") {
+    if (opts.fillOverride) {
+      drawTanzilFacelessCharacter(ctx, {
+        sk,
+        rig,
+        x: opts.x,
+        groundY: opts.groundY,
+        scale,
+        facing,
+        thobeVariant: "cream",
+        alpha,
+        frontFacing: opts.frontFacing,
+        floorReflection: opts.suppressFloorShadow ? false : opts.floorReflection,
+        suppressFloorShadow: opts.suppressFloorShadow,
+        scene3DLighting: opts.scene3DLighting,
+      });
+      return sk;
+    }
+    drawSabrArticulatedBrotherIn3D(ctx, {
+      sk,
+      rig,
+      x: opts.x,
+      groundY: opts.groundY,
+      scale,
+      facing,
+      alpha,
+      frontFacing: opts.frontFacing,
+      floorReflection: opts.suppressFloorShadow ? false : opts.floorReflection,
+      suppressFloorShadow: opts.suppressFloorShadow,
+      scene3DLighting: opts.scene3DLighting,
+    });
+    return sk;
   }
 
   // @tanzil_quran flat-vector faceless Muslim character skin (kufi + blank head + flat beard + 2-tone thobe)
@@ -2241,7 +2694,7 @@ export interface RealActionRenderParams {
   /** "blender_grounded" adds marble floor reflections; "tanzil_vector" integrates cleanly onto flat-vector worlds */
   overlayMode?: "blender_grounded" | "canvas_25d" | "tanzil_vector";
   /** Character visual style (defaults to crisp @tanzil_quran flat-vector faceless style) */
-  characterStyle?: "tanzil_vector" | "cinema_silhouette";
+  characterStyle?: "tanzil_vector" | "cinema_silhouette" | "sabr_brother";
   /** Active @tanzil_quran storybook world (enables tailored scene props like doorway barrier & wall flip counter) */
   tanzilWorld?: TanzilWorldId;
   /** Active Blender 4.2 Cycles 3D story scene ID (calibrates 3D floor reflection & ambient lighting grade!) */
@@ -2275,7 +2728,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
   const groundY = params.groundY ?? 1134;
   const cx = params.stageCx ?? 520;
   const reflect = !forBlender3DCard && overlayMode === "blender_grounded";
-  const charStyle: "tanzil_vector" | "cinema_silhouette" = params.characterStyle ?? "tanzil_vector";
+  const charStyle: "tanzil_vector" | "cinema_silhouette" | "sabr_brother" = params.characterStyle ?? "tanzil_vector";
   // Pure flat-2D Tanzil storybook HUD widgets (meters, wall flip counters, doorway barrier) ONLY appear in flat 2D mode,
   // never as cartoon stickers floating on top of photorealistic 3D Cycles worlds!
   const isTanzil = charStyle === "tanzil_vector" && overlayMode === "tanzil_vector" && !forBlender3DCard;

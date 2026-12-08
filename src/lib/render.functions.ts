@@ -1421,7 +1421,7 @@ type KnownVisualMode = (typeof KNOWN_VISUAL_MODES)[number];
 
 /**
  * Single source of truth for the visual mode of a render: explicit request -> autopilot
- * config -> "kids_cinema" (unique per-video painted backgrounds) as the new default.
+ * config -> "meshy_blender_3d" (real Blender 4.2 3D worlds + articulated @sabr.stories4 hero) as the default.
  */
 export async function resolveRequestedVisualModeEarly(data: any): Promise<KnownVisualMode> {
   const isKnown = (v: unknown): v is KnownVisualMode =>
@@ -1432,7 +1432,7 @@ export async function resolveRequestedVisualModeEarly(data: any): Promise<KnownV
     const apCfg: any = await readAutopilotConfigDirect();
     if (isKnown(apCfg?.visualMode)) return apCfg.visualMode;
   } catch {}
-  return "kids_cinema";
+  return "meshy_blender_3d";
 }
 
 async function persistKidsCinemaOnJob(jobId: string, summary: { plan: unknown; plates: unknown[] }): Promise<void> {
@@ -2002,103 +2002,152 @@ export async function executeRenderTask(opts: any): Promise<any> {
         }
       };
 
-      // 2. Download/Save Background
+      // 2. Download/Save Background (lazy for synthetic 3D / motion engines; 12s network timeout + local fallback)
       let isVideoBg = false;
       let isPreNormalized1080p = false;
       let finalBgPath = bgPath;
       const isProductShowcase = Boolean(data.isProductShowcase);
+      const earlyVisualMode = await resolveRequestedVisualModeEarly(data);
+      const skipsEagerPexelsBgDownload =
+        !isProductShowcase &&
+        audioDur >= 4.0 &&
+        (earlyVisualMode === "meshy_blender_3d" ||
+          earlyVisualMode === "kids_cinema" ||
+          earlyVisualMode === "live_tiktok_cinema" ||
+          earlyVisualMode === "tanzil_vector" ||
+          earlyVisualMode === "motion_graphics" ||
+          earlyVisualMode === "open_higgsfield");
+
       const localBgPath =
         typeof data.localBackgroundVideoPath === "string" && data.localBackgroundVideoPath.trim()
           ? data.localBackgroundVideoPath.trim()
           : "";
       const bgUrl = data.backgroundVideoUrl || data.backgroundUrl;
-      if (!localBgPath && !bgUrl) throw new Error("No background provided");
+      if (!localBgPath && !bgUrl && !skipsEagerPexelsBgDownload) {
+        throw new Error("No background provided");
+      }
 
-      if (localBgPath) {
-        isVideoBg = true;
-        finalBgPath = localBgPath;
-      } else if (typeof bgUrl === "string" && bgUrl.startsWith("/api/studio/media/")) {
-        const rawMediaId = decodeURIComponent(bgUrl.slice("/api/studio/media/".length)).trim();
-        if (!/^media_[a-zA-Z0-9_-]+\.[a-z0-9]{2,5}$/i.test(rawMediaId)) {
-          throw new Error("Invalid studio media background reference");
+      const synthesizeLocalDarkBgPng = async (): Promise<string> => {
+        const pngFallbackPath = `${bgPath}_fallback.png`;
+        const { execFile } = await import("child_process");
+        const util = await import("util");
+        const execFileAsync = util.promisify(execFile);
+        await execFileAsync(
+          ffmpegPath,
+          ["-y", "-f", "lavfi", "-i", "color=c=0x070d1a:s=1080x1920", "-frames:v", "1", pngFallbackPath],
+          { timeout: 15_000 },
+        );
+        sessionTempFiles.add(pngFallbackPath);
+        return pngFallbackPath;
+      };
+
+      let legacyBgPrepared = false;
+      const ensureLegacyFallbackBg = async () => {
+        if (legacyBgPrepared) return;
+        legacyBgPrepared = true;
+        if (!localBgPath && !bgUrl) {
+          isVideoBg = false;
+          finalBgPath = await synthesizeLocalDarkBgPng();
+          return;
         }
-        const jobsDir = await getJobsDir();
-        const uploadedBgPath = path.join(jobsDir, "studio_media_uploads", rawMediaId);
-        const ext = path.extname(rawMediaId).toLowerCase();
-        if (ext === ".mp4" || ext === ".mov" || ext === ".webm" || ext === ".m4v") {
+        if (localBgPath) {
           isVideoBg = true;
-          finalBgPath += ext;
-        } else {
-          finalBgPath += ext || ".jpg";
-        }
-        await fs.copyFile(uploadedBgPath, finalBgPath);
-        sessionTempFiles.add(finalBgPath);
-      } else if (bgUrl.startsWith("data:")) {
-        const b64 = bgUrl.split(",")[1];
-        const mime = bgUrl.split(";")[0].split(":")[1];
-        if (mime.includes("video")) {
-          isVideoBg = true;
-          finalBgPath += ".mp4";
-        } else {
-          finalBgPath += ".jpg";
-        }
-        await fs.writeFile(finalBgPath, BufferMod.from(b64, "base64"));
-        sessionTempFiles.add(finalBgPath);
-      } else {
-        try {
-          const res = await fetch(bgUrl, {
-            headers: {
-              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-            },
-          });
-          if (!res.ok) throw new Error(`Status ${res.status}`);
-          const contentType = res.headers.get("content-type") || "";
-          if (contentType.includes("video") || bgUrl.includes(".mp4")) {
+          finalBgPath = localBgPath;
+        } else if (typeof bgUrl === "string" && bgUrl.startsWith("/api/studio/media/")) {
+          const rawMediaId = decodeURIComponent(bgUrl.slice("/api/studio/media/".length)).trim();
+          if (!/^media_[a-zA-Z0-9_-]+\.[a-z0-9]{2,5}$/i.test(rawMediaId)) {
+            throw new Error("Invalid studio media background reference");
+          }
+          const jobsDir = await getJobsDir();
+          const uploadedBgPath = path.join(jobsDir, "studio_media_uploads", rawMediaId);
+          const ext = path.extname(rawMediaId).toLowerCase();
+          if (ext === ".mp4" || ext === ".mov" || ext === ".webm" || ext === ".m4v") {
+            isVideoBg = true;
+            finalBgPath += ext;
+          } else {
+            finalBgPath += ext || ".jpg";
+          }
+          await fs.copyFile(uploadedBgPath, finalBgPath);
+          sessionTempFiles.add(finalBgPath);
+        } else if (typeof bgUrl === "string" && bgUrl.startsWith("data:")) {
+          const b64 = bgUrl.split(",")[1];
+          const mime = bgUrl.split(";")[0].split(":")[1];
+          if (mime.includes("video")) {
             isVideoBg = true;
             finalBgPath += ".mp4";
           } else {
             finalBgPath += ".jpg";
           }
-          const arrayBuf = await res.arrayBuffer();
-          await fs.writeFile(finalBgPath, BufferMod.from(arrayBuf));
+          await fs.writeFile(finalBgPath, BufferMod.from(b64, "base64"));
           sessionTempFiles.add(finalBgPath);
-          if (isVideoBg && !(await isTrueFullHdVideoFile(finalBgPath))) {
+        } else {
+          try {
+            const res = await fetch(String(bgUrl), {
+              headers: {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+              },
+              signal: AbortSignal.timeout(12_000),
+            });
+            if (!res.ok) throw new Error(`Status ${res.status}`);
+            const contentType = res.headers.get("content-type") || "";
+            if (contentType.includes("video") || String(bgUrl).includes(".mp4")) {
+              isVideoBg = true;
+              finalBgPath += ".mp4";
+            } else {
+              finalBgPath += ".jpg";
+            }
+            const arrayBuf = await res.arrayBuffer();
+            await fs.writeFile(finalBgPath, BufferMod.from(arrayBuf));
+            sessionTempFiles.add(finalBgPath);
+            if (isVideoBg && !(await isTrueFullHdVideoFile(finalBgPath))) {
+              console.warn(
+                `[server-render] Primary bg ${bgUrl} is sub-1080p! Replacing with True 1080p Halal master...`,
+              );
+              const { getHalalVideoByConceptId } = await import("./backgrounds.functions");
+              const hqUrl = getHalalVideoByConceptId(undefined, 0).url;
+              const hqRes = await fetch(hqUrl, {
+                headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
+                signal: AbortSignal.timeout(12_000),
+              }).catch(() => null);
+              if (hqRes && hqRes.ok) {
+                const hqBuf = await hqRes.arrayBuffer();
+                await fs.writeFile(finalBgPath, BufferMod.from(hqBuf));
+              }
+            }
+          } catch (fetchErr) {
             console.warn(
-              `[server-render] Primary bg ${bgUrl} is sub-1080p! Replacing with True 1080p Halal master...`,
+              "[server-render] Primary background fetch failed, using reliable fallback video:",
+              fetchErr,
             );
-            const { getHalalVideoByConceptId } = await import("./backgrounds.functions");
-            const hqUrl = getHalalVideoByConceptId(undefined, 0).url;
-            const hqRes = await fetch(hqUrl, {
-              headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-            }).catch(() => null);
-            if (hqRes && hqRes.ok) {
-              const hqBuf = await hqRes.arrayBuffer();
-              await fs.writeFile(finalBgPath, BufferMod.from(hqBuf));
+            try {
+              const fallbackUrl =
+                "https://videos.pexels.com/video-files/30054113/12891205_1080_1920_30fps.mp4";
+              const fbRes = await fetch(fallbackUrl, {
+                headers: {
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                },
+                signal: AbortSignal.timeout(12_000),
+              });
+              if (!fbRes.ok) throw new Error(`Fallback HTTP ${fbRes.status}`);
+              isVideoBg = true;
+              if (!finalBgPath.endsWith(".mp4")) finalBgPath += ".mp4";
+              const arrayBuf = await fbRes.arrayBuffer();
+              await fs.writeFile(finalBgPath, BufferMod.from(arrayBuf));
+              sessionTempFiles.add(finalBgPath);
+            } catch (fbErr) {
+              console.warn(
+                "[server-render] Pexels fallback timed out/failed — using instant local dark-luxury 1080p PNG:",
+                fbErr,
+              );
+              isVideoBg = false;
+              finalBgPath = await synthesizeLocalDarkBgPng();
             }
           }
-        } catch (fetchErr) {
-          console.warn(
-            "[server-render] Primary background fetch failed, using reliable fallback video:",
-            fetchErr,
-          );
-          const fallbackUrl =
-            "https://videos.pexels.com/video-files/30054113/12891205_1080_1920_30fps.mp4";
-          const fbRes = await fetch(fallbackUrl, {
-            headers: {
-              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-            },
-          });
-          isVideoBg = true;
-          if (!finalBgPath.endsWith(".mp4")) finalBgPath += ".mp4";
-
-          if (!fbRes.ok) {
-            console.error(`[server-render] Fallback video also failed with status ${fbRes.status}`);
-            throw new Error(`Background video fetch failed! Primary err: ${fetchErr}`);
-          }
-          const arrayBuf = await fbRes.arrayBuffer();
-          await fs.writeFile(finalBgPath, BufferMod.from(arrayBuf));
-          sessionTempFiles.add(finalBgPath);
         }
+      };
+
+      if (!skipsEagerPexelsBgDownload) {
+        await ensureLegacyFallbackBg();
       }
 
       // 2.5 Visual Storytelling Layer:
@@ -2133,7 +2182,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
           | "motion_graphics"
           | "open_higgsfield"
           | "ai_3d_animated"
-          | "pexels_broll" = await resolveRequestedVisualModeEarly(data);
+          | "pexels_broll" = earlyVisualMode;
         let resolvedMotionPalette:
           | "auto"
           | "emerald_royal"
@@ -2161,13 +2210,15 @@ export async function executeRenderTask(opts: any): Promise<any> {
           resolvedVisualMode === "motion_graphics" ||
           resolvedVisualMode === "open_higgsfield";
         const resolvedArtEngine: "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d" =
-          resolvedVisualMode === "live_tiktok_cinema" || resolvedVisualMode === "kids_cinema"
-            ? "live_tiktok_cinema"
-            : resolvedVisualMode === "tanzil_vector"
-              ? "tanzil_vector"
-              : data.artEngine === "cinema_3d"
-                ? "cinema_3d"
-                : "tanzil_vector";
+          resolvedVisualMode === "meshy_blender_3d"
+            ? "cinema_3d"
+            : resolvedVisualMode === "live_tiktok_cinema" || resolvedVisualMode === "kids_cinema"
+              ? "live_tiktok_cinema"
+              : resolvedVisualMode === "tanzil_vector"
+                ? "tanzil_vector"
+                : data.artEngine === "cinema_3d"
+                  ? "cinema_3d"
+                  : "tanzil_vector";
         if (usesVectorOrMotionEngine && audioDur >= 4.0) {
           try {
             const { planSalafiMotionStoryboard } = await import("./motion-graphics-director");
@@ -2382,7 +2433,10 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   if (String((blErr as any)?.message || "").includes("RENDER_ABORTED_BY_USER")) {
                     throw blErr;
                   }
-                  console.warn("[server-render] Meshy+Blender 3D Story fallback to Tanzil Vector 2D:", blErr);
+                  console.warn("[server-render] Meshy+Blender 3D Story fallback to Noor Cinema 9.0 (@sabr.stories4):", blErr);
+                }
+                if (!blenderBundle) {
+                  motionPlan.artEngine = "live_tiktok_cinema";
                 }
               } else if (motionPlan.artEngine === "cinema_3d") {
                 try {
@@ -2446,6 +2500,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 animated3DSceneCount,
                 singlePassMaster: wants1080pMaster,
                 expectedFps: wants1080pMaster ? 60 : 30,
+                expectDynamicAnimation: resolvedVisualMode !== "kids_cinema",
               };
 
               try {
@@ -2528,6 +2583,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
               "[server-render] Salafi Motion Graphics failed, falling back to Pexels B-Roll:",
               motionErr,
             );
+            await ensureLegacyFallbackBg();
           }
         }
 
@@ -4003,10 +4059,10 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
       apCfg = mig.config;
     } catch {}
 
-    const wantsKidsCinema = !apCfg || (apCfg.visualMode || "kids_cinema") === "kids_cinema";
-    const targetCharacters = apCfg?.kidsCinemaCharacters || "shaykh_3d_halal";
+    const targetVisualMode = apCfg?.visualMode || "meshy_blender_3d";
+    const wantsReal3dSabr = !apCfg || targetVisualMode === "meshy_blender_3d";
     const legacyEngines = new Set([
-      "meshy_blender_3d",
+      "kids_cinema",
       "live_tiktok_cinema",
       "motion_graphics",
       "tanzil_vector",
@@ -4024,24 +4080,21 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
         const isAutoJob = Boolean(j.isAutopilot || j.data?.isAutopilot);
 
         // 1. Auto-upgrade future scheduled pre-rendered Autopilot jobs that have NOT yet been uploaded to TikTok
-        //    and were rendered with the legacy engine (>= 10 min before scheduled TikTok publish time).
+        //    and were rendered with static kids_cinema or legacy engines (>= 10 min before scheduled TikTok publish time).
         if (
           j.status === "completed" &&
           isAutoJob &&
-          wantsKidsCinema &&
+          wantsReal3dSabr &&
           j.data &&
           !j.tiktokPublished &&
-          !j.data._upgradedToShaykh3d &&
+          !j.data._upgradedToReal3dSabr &&
           typeof j.scheduledPublishAtMs === "number" &&
           j.scheduledPublishAtMs > Date.now() + 10 * 60 * 1000
         ) {
-          const wasLegacyEngine =
-            (j.data.visualMode && legacyEngines.has(String(j.data.visualMode))) ||
-            !j.data.kidsCinemaPlan ||
-            (targetCharacters === "shaykh_3d_halal" &&
-              j.data.kidsCinemaPlan?.characterMode !== "shaykh_3d_halal");
+          const wasStaticOrLegacy =
+            !j.data.visualMode || legacyEngines.has(String(j.data.visualMode));
 
-          if (wasLegacyEngine) {
+          if (wasStaticOrLegacy) {
             const diskAudioPath = path.join(jobsDir, `${j.id}_audio.mp3`);
             const hasDiskAudio = await fs
               .stat(diskAudioPath)
@@ -4054,7 +4107,7 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
 
             if (hasScriptOrAudio) {
               console.log(
-                `[server-recovery] 🔄 Upgrading pre-rendered scheduled Autopilot job ${j.id} ("${j.title}") -> kids_cinema (${targetCharacters}) before scheduled upload!`,
+                `[server-recovery] 🔄 Upgrading pre-rendered scheduled Autopilot job ${j.id} ("${j.title}") -> meshy_blender_3d (Blender 4.2 3D + @sabr.stories4) before scheduled upload!`,
               );
               if (Array.isArray(j.data._preIntroWordTimings) && j.data._preIntroWordTimings.length > 0) {
                 j.data.bulgarianWordTimings = j.data._preIntroWordTimings.map((t: any) => ({ ...t }));
@@ -4062,14 +4115,13 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
               j.data = {
                 ...j.data,
                 isAutopilot: true,
-                visualMode: "kids_cinema",
-                kidsCinemaCharacters: targetCharacters,
+                visualMode: "meshy_blender_3d",
                 forceReuseStoryboard: false,
                 motionStoryboard: undefined,
                 kidsCinemaPlan: undefined,
                 kidsCinemaPlates: undefined,
                 quranIntroMeta: undefined,
-                _upgradedToShaykh3d: true,
+                _upgradedToReal3dSabr: true,
               };
               if (hasDiskAudio && !j.data.audioFilePath) {
                 j.data.audioFilePath = diskAudioPath;
@@ -4094,23 +4146,19 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
             modified = true;
             recoveredCount++;
           }
-          if (isAutoJob && wantsKidsCinema && rtCur !== j.id && !j.data._upgradedToShaykh3d) {
+          if (isAutoJob && wantsReal3dSabr && rtCur !== j.id && !j.data._upgradedToReal3dSabr) {
             const hasLegacyQueuedMode =
-              !j.data.visualMode ||
-              legacyEngines.has(String(j.data.visualMode)) ||
-              !j.data.kidsCinemaCharacters ||
-              j.data.kidsCinemaCharacters === "none";
+              !j.data.visualMode || legacyEngines.has(String(j.data.visualMode));
             if (hasLegacyQueuedMode) {
               j.data = {
                 ...j.data,
                 isAutopilot: true,
-                visualMode: "kids_cinema",
-                kidsCinemaCharacters: targetCharacters,
+                visualMode: "meshy_blender_3d",
                 forceReuseStoryboard: false,
                 motionStoryboard: undefined,
                 kidsCinemaPlan: undefined,
                 kidsCinemaPlates: undefined,
-                _upgradedToShaykh3d: true,
+                _upgradedToReal3dSabr: true,
               };
               modified = true;
               upgradedLegacyCount++;
@@ -4552,7 +4600,7 @@ export async function startServerRenderJobDirect(input: {
       );
       const apCfg = await readAutopilotConfigDirect();
       if (!enrichedData.visualMode) {
-        enrichedData.visualMode = apCfg.visualMode || "kids_cinema";
+        enrichedData.visualMode = apCfg.visualMode || "meshy_blender_3d";
       }
       if (!enrichedData.kidsCinemaCharacters) {
         enrichedData.kidsCinemaCharacters = apCfg.kidsCinemaCharacters || "shaykh_3d_halal";

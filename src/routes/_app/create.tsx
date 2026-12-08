@@ -403,7 +403,7 @@ function CreatePage() {
 
   /**
    * Visual mode for server render jobs. Without an explicit visualMode the server falls back to
-   * its default (kids_cinema), silently ignoring the user's chosen stock (Pexels) background.
+   * its default (meshy_blender_3d), silently ignoring the user's chosen stock (Pexels) background.
    */
   const buildVisualModePayload = () => {
     const kc = kidsCinemaRef.current;
@@ -412,8 +412,9 @@ function CreatePage() {
       kc.plan && kc.plan.styleMode === kc.styleMode && kc.plan.characterMode === kc.characterMode
         ? kc.plan
         : undefined;
+    const hasExplicitKidsPlates = Boolean(kc.storyboardId || kc.activePresetId || (plan && kc.lockedPlates?.length));
     return {
-      visualMode: "kids_cinema" as const,
+      visualMode: hasExplicitKidsPlates ? ("kids_cinema" as const) : ("meshy_blender_3d" as const),
       kidsCinemaStyle: kc.styleMode,
       kidsCinemaCharacters: kc.characterMode,
       ...(kc.storyboardId ? { kidsCinemaStoryboardId: kc.storyboardId } : {}),

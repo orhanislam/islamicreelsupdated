@@ -1,7 +1,7 @@
 /// <reference path="../types/declarations.d.ts" />
 import { createServerFn } from "@tanstack/react-start";
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
-import { resolveFfprobeBin } from "./ffmpeg-bin";
+import { resolveFfmpegBin, resolveFfprobeBin } from "./ffmpeg-bin";
 import {
   normalizeBulgarianNumbersForTts,
   integerToBulgarianWords,

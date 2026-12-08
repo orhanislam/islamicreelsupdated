@@ -22,6 +22,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       fonts-noto-color-emoji \
       ca-certificates \
       curl \
+      xz-utils \
+      libxi6 \
+      libxrender1 \
+      libxfixes3 \
+      libxkbcommon0 \
+      libgl1 \
+      libsm6 \
+      libice6 \
+    && mkdir -p /opt/blender \
+    && curl -fsSL https://download.blender.org/release/Blender4.2/blender-4.2.9-linux-x64.tar.xz | tar -xJ --strip-components=1 -C /opt/blender \
     && python3 -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
     && /opt/venv/bin/pip install --no-cache-dir \

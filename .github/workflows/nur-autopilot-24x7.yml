@@ -1,4 +1,4 @@
-name: Nur 24/7 Autopilot & 1080p60 3D Shaykh Renderer
+name: Nur 24/7 Autopilot & 1080p60 Blender 3D + Sabr Story Renderer
 
 on:
   schedule:
@@ -14,11 +14,12 @@ on:
       visual_mode:
         description: "Визуален Двигател"
         required: false
-        default: "kids_cinema"
+        default: "meshy_blender_3d"
         type: choice
         options:
-          - kids_cinema
+          - meshy_blender_3d
           - live_tiktok_cinema
+          - kids_cinema
           - tanzil_vector
           - pexels_broll
       characters:
@@ -88,7 +89,7 @@ concurrency:
 jobs:
   render-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -129,14 +130,26 @@ jobs:
           restore-keys: |
             nur-whisper-hf-v1-
 
-      - name: Install FFmpeg, Fonts, Faster-Whisper & Playwright Chrome
+      - name: Restore Blender 4.2.9 LTS cache
+        if: steps.slot_check.outputs.SHOULD_RUN == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/blender-4.2
+          key: nur-blender-4.2.9-linux-x64
+
+      - name: Install Blender 4.2.9 LTS, FFmpeg, Fonts, Faster-Whisper & Playwright Chrome
         if: steps.slot_check.outputs.SHOULD_RUN == 'true'
         env:
           HAS_COOKIES: ${{ secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '' }}
           POST_MODE_IN: ${{ github.event.inputs.post_mode }}
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
+          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji xz-utils libxi6 libxrender1 libxfixes3 libxkbcommon0 libgl1 libsm6 libice6
+          if [ ! -x "$HOME/.local/blender-4.2/blender" ]; then
+            mkdir -p "$HOME/.local/blender-4.2"
+            curl -fsSL https://download.blender.org/release/Blender4.2/blender-4.2.9-linux-x64.tar.xz | tar -xJ --strip-components=1 -C "$HOME/.local/blender-4.2"
+          fi
+          "$HOME/.local/blender-4.2/blender" --version
           sudo mkdir -p /usr/local/share/fonts/nur-studio
           sudo cp -f public/fonts/*.ttf /usr/local/share/fonts/nur-studio/ || true
           sudo fc-cache -f
@@ -146,7 +159,7 @@ jobs:
             python3 -m playwright install --with-deps chrome
           fi
 
-      - name: Run 1080p60 Kids-Cinema + 3D Salafi Shaykh Autopilot
+      - name: Run 1080p60 Blender 4.2 3D + @sabr.stories4 Autopilot
         if: steps.slot_check.outputs.SHOULD_RUN == 'true'
         env:
           TRIGGER_MODE: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
@@ -158,6 +171,10 @@ jobs:
           INPUT_CONTENT_MODE: ${{ github.event.inputs.content_mode }}
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode }}
           INPUT_COUNT: ${{ github.event.inputs.count }}
+          BLENDER_STORY_SAMPLES: "4"
+          BLENDER_STORY_FRAMES: "3"
+          BLENDER_STORY_MAX_SCENES: "10"
+          BLENDER_STORY_MAX_EMBEDDED_SCENES: "4"
           VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
           VAR_AUTOPILOT_SCHEDULE_TIMES: ${{ vars.AUTOPILOT_SCHEDULE_TIMES }}
           VAR_AUTOPILOT_POST_MODE: ${{ vars.AUTOPILOT_POST_MODE }}

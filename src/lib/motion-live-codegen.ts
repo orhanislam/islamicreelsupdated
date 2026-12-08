@@ -161,7 +161,7 @@ export interface LiveShotRuntimeContext {
   /** Optional exact camera-projected 3D floor Y override from Blender's `world_to_camera_view`! */
   projectedFloorOverride?: { nearY: number; midY: number; farY: number };
   /** Character visual skin */
-  characterStyle?: "tanzil_vector" | "cinema_silhouette";
+  characterStyle?: "tanzil_vector" | "cinema_silhouette" | "sabr_brother";
   /** True when scene depicts Prophets/Angels/Sahabah or symbolic-only content (100% zero humans!) */
   symbolicOnly?: boolean;
   /** Exact millisecond Kalima-Sync word controller for the active spoken sentence */
@@ -671,7 +671,7 @@ export function createLive2DCanvasApi(
       : baseStageProfile;
   const grade3D = getPalette3DLightingGrade(pal?.id || "midnight_sapphire");
   const GROUND_Y = pf && Number.isFinite(pf.midY) ? Math.max(980, Math.min(1250, pf.midY)) : IS_3D_OVERLAY ? 1136 : 1140;
-  const defaultCharStyle: "tanzil_vector" | "cinema_silhouette" =
+  const defaultCharStyle: "tanzil_vector" | "cinema_silhouette" | "sabr_brother" =
     runtimeCtx?.characterStyle || (IS_3D_OVERLAY ? "tanzil_vector" : "cinema_silhouette");
 
   const project3D = (x: number, y: number, z: number) => {

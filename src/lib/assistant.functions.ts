@@ -3357,7 +3357,7 @@ async function executeSingleBackgroundTask(nextTask: BackgroundTaskRecord): Prom
         const topic = nextTask.payload?.topic || undefined;
         const sourcePreference = nextTask.payload?.sourcePreference || "mixed";
         const scheduleNote = nextTask.payload?.scheduleNote || "";
-        const requestedVisualMode = nextTask.payload?.visualMode || "kids_cinema";
+        const requestedVisualMode = nextTask.payload?.visualMode || "meshy_blender_3d";
         const generatedMsgs: Array<{ role: string; text: string; proposal?: VideoProposal }> = [];
 
         for (let i = 0; i < totalToGenerate; i++) {
@@ -3626,7 +3626,7 @@ export const startBackgroundExplainedProposal = createServerFn({ method: "POST" 
         topic: data.topic,
         sourcePreference: data.sourcePreference || "mixed",
         scheduleNote: data.scheduleNote || "",
-        visualMode: data.visualMode || "kids_cinema",
+        visualMode: data.visualMode || "meshy_blender_3d",
       },
     );
 

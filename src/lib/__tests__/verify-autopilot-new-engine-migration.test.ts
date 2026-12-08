@@ -28,7 +28,7 @@ async function main() {
     const securityMod = await import("../api-security");
 
     // 1. Pre-db13a17 server config migration
-    await test("migrates pre-db13a17 autopilot_config.json (meshy_blender_3d) -> kids_cinema + shaykh_3d_halal", async () => {
+    await test("migrates pre-db13a17 autopilot_config.json (meshy_blender_3d) -> meshy_blender_3d + real3dSabrEngineMigrated", async () => {
       const cfgPath = path.join(sandbox, "autopilot_config.json");
       fs.writeFileSync(
         cfgPath,
@@ -50,19 +50,20 @@ async function main() {
 
       const res = await autopilotMod.ensureAutopilotConfigMigratedOnDiskDirect();
       assert.equal(res.migrated, true);
-      assert.equal(res.config.visualMode, "kids_cinema");
+      assert.equal(res.config.visualMode, "meshy_blender_3d");
       assert.equal(res.config.kidsCinemaCharacters, "shaykh_3d_halal");
       assert.equal(res.config.kidsCinemaStyle, "auto_live_rotate");
       assert.equal(res.config.shaykh3dEngineMigrated, true);
+      assert.equal(res.config.real3dSabrEngineMigrated, true);
 
       const persisted = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
-      assert.equal(persisted.visualMode, "kids_cinema");
+      assert.equal(persisted.visualMode, "meshy_blender_3d");
       assert.equal(persisted.kidsCinemaCharacters, "shaykh_3d_halal");
-      assert.equal(persisted.shaykh3dEngineMigrated, true);
+      assert.equal(persisted.real3dSabrEngineMigrated, true);
     });
 
-    // 2. Post-db13a17 stuck server config migration (where kidsCinemaMigrated was already stamped true!)
-    await test("migrates stuck post-db13a17 config (meshy_blender_3d + kidsCinemaMigrated:true + none) -> kids_cinema + shaykh_3d_halal", async () => {
+    // 2. Legacy kids_cinema server config without real3dSabrEngineMigrated migrates automatically to meshy_blender_3d
+    await test("migrates legacy kids_cinema config -> meshy_blender_3d + real3dSabrEngineMigrated:true", async () => {
       const cfgPath = path.join(sandbox, "autopilot_config.json");
       fs.writeFileSync(
         cfgPath,
@@ -70,9 +71,10 @@ async function main() {
           {
             enabled: true,
             scheduleTimes: ["12:00", "17:30", "20:00"],
-            visualMode: "meshy_blender_3d",
+            visualMode: "kids_cinema",
             kidsCinemaMigrated: true,
-            kidsCinemaCharacters: "none",
+            shaykh3dEngineMigrated: true,
+            kidsCinemaCharacters: "shaykh_3d_halal",
             kidsCinemaStyle: "auto_live_rotate",
           },
           null,
@@ -83,12 +85,11 @@ async function main() {
 
       const res = await autopilotMod.ensureAutopilotConfigMigratedOnDiskDirect();
       assert.equal(res.migrated, true);
-      assert.equal(res.config.visualMode, "kids_cinema");
-      assert.equal(res.config.kidsCinemaCharacters, "shaykh_3d_halal");
-      assert.equal(res.config.shaykh3dEngineMigrated, true);
+      assert.equal(res.config.visualMode, "meshy_blender_3d");
+      assert.equal(res.config.real3dSabrEngineMigrated, true);
 
       const resolvedMode = await renderMod.resolveRequestedVisualModeEarly({});
-      assert.equal(resolvedMode, "kids_cinema");
+      assert.equal(resolvedMode, "meshy_blender_3d");
     });
 
     // 3. Explicit user choices after migration + Zod schema support for all 7 styles
@@ -115,6 +116,12 @@ async function main() {
       });
       assert.equal(updatedNone.kidsCinemaCharacters, "none");
 
+      const updatedKidsExplicit = await autopilotMod.writeAutopilotConfigDirect({
+        visualMode: "kids_cinema",
+      });
+      assert.equal(updatedKidsExplicit.visualMode, "kids_cinema");
+      assert.equal((await autopilotMod.readAutopilotConfigDirect()).visualMode, "kids_cinema");
+
       const updatedPexels = await autopilotMod.writeAutopilotConfigDirect({
         visualMode: "pexels_broll",
       });
@@ -122,16 +129,16 @@ async function main() {
 
       // Restore recommended Autopilot engine for subsequent tests
       const restored = await autopilotMod.writeAutopilotConfigDirect({
-        visualMode: "kids_cinema",
+        visualMode: "meshy_blender_3d",
         kidsCinemaCharacters: "shaykh_3d_halal",
         kidsCinemaStyle: "auto_live_rotate",
       });
-      assert.equal(restored.visualMode, "kids_cinema");
-      assert.equal(restored.kidsCinemaCharacters, "shaykh_3d_halal");
+      assert.equal(restored.visualMode, "meshy_blender_3d");
+      assert.equal(restored.real3dSabrEngineMigrated, true);
     });
 
-    // 4. Boot-time upgrade of queued & future pre-rendered un-uploaded legacy Autopilot jobs
-    await test("upgrades queued and future pre-rendered un-uploaded legacy Autopilot jobs on recovery while preserving schedule", async () => {
+    // 4. Boot-time upgrade of queued & future pre-rendered un-uploaded kids_cinema / legacy Autopilot jobs
+    await test("upgrades queued and future pre-rendered un-uploaded kids_cinema Autopilot jobs on recovery while preserving schedule", async () => {
       const futurePublishMs = Date.now() + 90 * 60 * 1000; // +90 min in future
       const pastPublishedMs = Date.now() - 60 * 60 * 1000;
       const jobsPath = path.join(sandbox, "jobs.json");
@@ -149,7 +156,7 @@ async function main() {
           scheduledPublishAtMs: futurePublishMs,
           data: {
             isAutopilot: true,
-            visualMode: "meshy_blender_3d",
+            visualMode: "kids_cinema",
             bulgarian:
               "Онези които вярват и сърцата им се успокояват при споменаването на Аллах намират истински покой.",
           },
@@ -161,8 +168,8 @@ async function main() {
           isAutopilot: true,
           data: {
             isAutopilot: true,
-            visualMode: "meshy_blender_3d",
-            kidsCinemaCharacters: "none",
+            visualMode: "kids_cinema",
+            kidsCinemaCharacters: "shaykh_3d_halal",
             bulgarian: "Когато рабът вдигне ръце за дуа в нощта, Аллах чува всяка негова молба.",
           },
         },
@@ -175,7 +182,7 @@ async function main() {
           tiktokPublishedAt: pastPublishedMs,
           data: {
             isAutopilot: true,
-            visualMode: "meshy_blender_3d",
+            visualMode: "kids_cinema",
             bulgarian: "Това видео вече е публикувано и не трябва да се пипа.",
           },
         },
@@ -187,9 +194,9 @@ async function main() {
 
       const afterJobs = JSON.parse(fs.readFileSync(jobsPath, "utf-8"));
       const futureJob = afterJobs.find((j: any) => j.id === "job_future_prerendered_legacy");
-      assert.equal(futureJob.status, "queued", "Future un-uploaded legacy job must be re-queued");
-      assert.equal(futureJob.data.visualMode, "kids_cinema");
-      assert.equal(futureJob.data.kidsCinemaCharacters, "shaykh_3d_halal");
+      assert.equal(futureJob.status, "queued", "Future un-uploaded kids_cinema job must be re-queued");
+      assert.equal(futureJob.data.visualMode, "meshy_blender_3d");
+      assert.equal(futureJob.data._upgradedToReal3dSabr, true);
       assert.equal(
         futureJob.scheduledPublishAtMs,
         futurePublishMs,
@@ -198,12 +205,12 @@ async function main() {
 
       const queuedJob = afterJobs.find((j: any) => j.id === "job_queued_legacy");
       assert.equal(queuedJob.status, "queued");
-      assert.equal(queuedJob.data.visualMode, "kids_cinema");
-      assert.equal(queuedJob.data.kidsCinemaCharacters, "shaykh_3d_halal");
+      assert.equal(queuedJob.data.visualMode, "meshy_blender_3d");
+      assert.equal(queuedJob.data._upgradedToReal3dSabr, true);
 
       const publishedJob = afterJobs.find((j: any) => j.id === "job_already_published_legacy");
       assert.equal(publishedJob.status, "completed", "Already published job must remain untouched");
-      assert.equal(publishedJob.data.visualMode, "meshy_blender_3d");
+      assert.equal(publishedJob.data.visualMode, "kids_cinema");
 
       // Clean mock jobs file so background startup timer does not process synthetic recovery fixtures
       fs.writeFileSync(jobsPath, "[]", "utf-8");

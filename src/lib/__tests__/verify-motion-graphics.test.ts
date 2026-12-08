@@ -188,9 +188,9 @@ async function main() {
     assert.strictEqual(stream.codec_name, "h264");
     assert.strictEqual(stream.width, 1080);
     assert.strictEqual(stream.height, 1920);
-    assert.strictEqual(stream.r_frame_rate, "30/1");
+    assert.ok(stream.r_frame_rate === "60/1" || stream.r_frame_rate === "30/1", `Expected 60/1 or 30/1, got ${stream.r_frame_rate}`);
     console.log(
-      `✔ 5. Streamed 30fps MP4 verified via ffprobe (${stream.width}x${stream.height}, ${stream.r_frame_rate}, ${stream.codec_name}, ${(stat.size / 1024).toFixed(0)} KB)!`,
+      `✔ 5. Streamed ${stream.r_frame_rate} MP4 verified via ffprobe (${stream.width}x${stream.height}, ${stream.r_frame_rate}, ${stream.codec_name}, ${(stat.size / 1024).toFixed(0)} KB)!`,
     );
   } finally {
     fs.unlinkSync(outMp4);
