@@ -84,7 +84,7 @@ export async function buildInPlaceQaRepairPlan(params: {
   if ((mentionsTitleOrSemanticIssue || cleanBodyTitle.length > 56 || attemptNumber >= 2) && rawSpoken.length > 15) {
     try {
       const aiRaw = await geminiChat(
-        "gemini-3.8-flash",
+        "gemini-4-carbon",
         [
           {
             role: "system",
@@ -97,6 +97,8 @@ export async function buildInPlaceQaRepairPlan(params: {
           },
         ],
         true,
+        false,
+        { role: "orchestrator", thinkingLevel: "low" },
       );
       const cleanedJson = String(aiRaw || "")
         .replace(/```json/gi, "")

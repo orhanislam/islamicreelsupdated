@@ -33,22 +33,15 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
   let ffmpegReady = false;
   let ffmpegDetail = "Системен FFmpeg";
   try {
-    const installerMod = await import("@ffmpeg-installer/ffmpeg");
-    const installer = installerMod.default || installerMod;
-    if (installer?.path) {
-      await fs.access(installer.path);
-      ffmpegReady = true;
-      ffmpegDetail = "Активен 1080p 60 FPS libx264 + libass двигател (-crf 15, ≤280MB, -14 LUFS)";
-    }
+    const { resolveFfmpegBin } = await import("./ffmpeg-bin");
+    const resolvedBin = resolveFfmpegBin();
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    await promisify(execFile)(resolvedBin, ["-version"]);
+    ffmpegReady = true;
+    ffmpegDetail = `Активен 1080p 60 FPS libx264 + libass двигател (${resolvedBin}, -crf 14, ≤280MB, -14 LUFS)`;
   } catch {
-    try {
-      const { execFile } = await import("node:child_process");
-      const { promisify } = await import("node:util");
-      await promisify(execFile)("ffmpeg", ["-version"]);
-      ffmpegReady = true;
-    } catch {
-      ffmpegReady = false;
-    }
+    ffmpegReady = false;
   }
   checks.push({
     id: "ffmpeg",

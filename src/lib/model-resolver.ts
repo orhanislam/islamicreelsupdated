@@ -6,8 +6,9 @@
  * are adopted automatically without code edits or unexpected paid-tier charges.
  */
 
-export type AiQualityTier = "MAX_FREE_NO_EXTRA" | "ULTRA_PAID_PRO";
+export type AiQualityTier = "CARBON_ORCHESTRATOR" | "MAX_FREE_NO_EXTRA" | "ULTRA_PAID_PRO";
 export type ModelSurface = "chat" | "vision" | "image" | "tts";
+export type OrchestratorRole = "orchestrator" | "executor";
 
 interface CachedCatalog {
   fetchedAt: number;
@@ -25,11 +26,11 @@ const FALLBACK_CHAT_FREE = [
 ];
 
 const FALLBACK_CHAT_PRO = [
+  "gemini-4-carbon",
   "gemini-4-neon",
   "gemini-4-hydrogen",
   "gemini-3.8-flash",
   "gemini-flash-latest",
-  "gemini-3.5-flash",
 ];
 
 const FALLBACK_VISION = [
@@ -40,23 +41,35 @@ const FALLBACK_VISION = [
 ];
 
 const FALLBACK_IMAGE = [
-  "gemini-3.1-flash-image",
+  "gemini-nano-banana-2.1",
   "gemini-3.1-flash-image-preview",
+  "gemini-3.1-flash-image",
+  "gemini-3.1-flash-lite-image",
 ];
 
 const FALLBACK_TTS = [
   "gemini-3.8-flash-tts",
+  "gemini-3.8-flash-lite-tts",
+  "gemini-3.1-flash-tts-preview",
   "gemini-2.5-flash-preview-tts",
-  "gemini-2.5-pro-preview-tts",
 ];
 
 export function getAiQualityTier(): AiQualityTier {
   const raw =
     (typeof process !== "undefined" && process.env?.AI_QUALITY_TIER?.trim().toUpperCase()) || "";
-  return raw === "ULTRA_PAID_PRO" ? "ULTRA_PAID_PRO" : "MAX_FREE_NO_EXTRA";
+  if (raw === "ULTRA_PAID_PRO") return "ULTRA_PAID_PRO";
+  if (raw === "MAX_FREE_NO_EXTRA") return "MAX_FREE_NO_EXTRA";
+  return "CARBON_ORCHESTRATOR";
 }
 
 export function extractModelVersionScore(modelId: string): number {
+  const id = modelId.toLowerCase();
+  if (id.startsWith("gemini-4-carbon")) return 4.95;
+  if (id.startsWith("gemini-4-neon")) return 4.85;
+  if (id.startsWith("gemini-4-argon")) return 4.75;
+  if (id.startsWith("gemini-4-hydrogen")) return 4.65;
+  if (id.includes("nano-banana-2.1")) return 4.1;
+  if (id.includes("nano-banana-pro")) return 3.85;
   const m = modelId.match(/gemini-(\d+)(?:\.(\d+))?/i);
   if (!m) return modelId.includes("latest") ? 3.9 : 1.0;
   const major = Number(m[1] || 0);
@@ -66,12 +79,14 @@ export function extractModelVersionScore(modelId: string): number {
 
 /**
  * Pure deterministic model ranker: selects the newest, highest-version models
- * while strictly honoring the `MAX_FREE_NO_EXTRA` budget guardrail when active.
+ * while supporting Gemini 4 Carbon Orchestrator (Boss = Carbon, Executor = Hydrogen)
+ * and honoring `MAX_FREE_NO_EXTRA` budget guardrails when selected.
  */
 export function rankDiscoveredModels(
   discovered: readonly string[],
   surface: ModelSurface,
   tier: AiQualityTier = getAiQualityTier(),
+  role: OrchestratorRole = "executor",
 ): string[] {
   const clean = discovered
     .map((n) => n.replace(/^models\//, "").trim())
@@ -80,7 +95,7 @@ export function rankDiscoveredModels(
   if (surface === "tts") {
     const tts = clean.filter((n) => /tts/i.test(n));
     const filtered =
-      tier === "MAX_FREE_NO_EXTRA"
+      tier === "MAX_FREE_NO_EXTRA" || role !== "orchestrator"
         ? tts.filter((n) => !/\bpro\b|\bultra\b/i.test(n)).concat(tts.filter((n) => /\bpro\b/i.test(n)))
         : tts;
     filtered.sort((a, b) => extractModelVersionScore(b) - extractModelVersionScore(a));
@@ -88,21 +103,25 @@ export function rankDiscoveredModels(
   }
 
   if (surface === "image") {
-    const img = clean.filter((n) => /image/i.test(n) && !/tts/i.test(n));
+    const img = clean.filter((n) => /image|nano-banana/i.test(n) && !/tts/i.test(n));
     img.sort((a, b) => extractModelVersionScore(b) - extractModelVersionScore(a));
     return Array.from(new Set([...img, ...FALLBACK_IMAGE]));
   }
 
-  // Chat or Vision: exclude specialized audio/tts/image-generation-only endpoints
+  // Chat or Vision: exclude specialized audio/tts/image/computer-use/agent preview endpoints
   const general = clean.filter(
-    (n) => !/tts|image|audio|live|computer-use|robotics|thinking-exp/i.test(n),
+    (n) => !/tts|image|nano-banana|audio|live|computer-use|robotics|thinking-exp|deep-research|antigravity/i.test(n),
   );
 
   const isFreeFriendly = (n: string) =>
-    /flash|hydrogen|lite/i.test(n) && !/\bpro\b|\bultra\b|\bneon\b/i.test(n);
-  const isProFlagship = (n: string) => /\bpro\b|\bultra\b|\bneon\b/i.test(n);
+    /flash|hydrogen|lite/i.test(n) && !/\bpro\b|\bultra\b|\bneon\b|\bcarbon\b|\bargon\b/i.test(n);
+  const isProFlagship = (n: string) => /\bcarbon\b|\bneon\b|\bargon\b|\bpro\b|\bultra\b/i.test(n);
 
-  if (tier === "MAX_FREE_NO_EXTRA" || surface === "vision") {
+  const useFlagshipPool =
+    tier === "ULTRA_PAID_PRO" ||
+    (tier === "CARBON_ORCHESTRATOR" && role === "orchestrator" && surface !== "vision");
+
+  if (!useFlagshipPool) {
     const fastPool = general
       .filter(isFreeFriendly)
       .sort((a, b) => extractModelVersionScore(b) - extractModelVersionScore(a));
@@ -163,24 +182,27 @@ async function fetchModelCatalogOnce(apiKey: string): Promise<string[]> {
 
 export async function resolveLatestGeminiModels(
   apiKey: string,
-  opts?: { surface?: ModelSurface; requestedModel?: string; tier?: AiQualityTier },
+  opts?: { surface?: ModelSurface; requestedModel?: string; tier?: AiQualityTier; role?: OrchestratorRole },
 ): Promise<string[]> {
   const surface = opts?.surface ?? "chat";
   const tier = opts?.tier ?? getAiQualityTier();
+  const role: OrchestratorRole = opts?.role ?? "executor";
   const discovered = await fetchModelCatalogOnce(apiKey);
-  const ranked = rankDiscoveredModels(discovered, surface, tier);
+  const ranked = rankDiscoveredModels(discovered, surface, tier, role);
 
   const req = opts?.requestedModel?.trim();
   if (!req) return ranked;
 
-  // In MAX_FREE_NO_EXTRA mode, automatically upgrade legacy hardcoded Pro/old Flash strings
-  // to the newest free-friendly model so the user never pays unexpected Pro API bills.
-  if (tier === "MAX_FREE_NO_EXTRA") {
+  // In MAX_FREE_NO_EXTRA or executor calls under CARBON_ORCHESTRATOR, upgrade legacy hardcoded strings
+  // to the top fast/budget model so routine worker turns preserve 85-90% of flagship quota.
+  if (tier === "MAX_FREE_NO_EXTRA" || (tier === "CARBON_ORCHESTRATOR" && role !== "orchestrator")) {
     return ranked;
   }
 
   const normalizedReq =
-    req === "gemini-3.1-pro" || req === "gemini-3.1-pro-preview" ? ranked[0] || "gemini-4-neon" : req;
+    req === "gemini-3.1-pro" || req === "gemini-3.1-pro-preview" || req === "gemini-4-carbon"
+      ? ranked[0] || "gemini-4-carbon"
+      : req;
   return Array.from(new Set([normalizedReq, ...ranked]));
 }
 

@@ -120,6 +120,7 @@ export const autopilotConfigUpdateSchema = z
       ])
       .optional(),
     kidsCinemaCharacters: z.enum(["none", "faceless_silhouettes", "shaykh_3d_halal"]).optional(),
+    aiQualityTier: z.enum(["CARBON_ORCHESTRATOR", "MAX_FREE_NO_EXTRA", "ULTRA_PAID_PRO"]).optional(),
     kidsCinemaMigrated: z.boolean().optional(),
     shaykh3dEngineMigrated: z.boolean().optional(),
     autoDownloadOnOpen: z.boolean().optional(),

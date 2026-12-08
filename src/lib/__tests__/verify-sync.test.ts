@@ -830,8 +830,8 @@ async function testRespectfulAndOfficialIslamicEmojis() {
   if (captionWithAction.includes("⚡ Действие:") || captionWithAction.includes("🔥")) {
     throw new Error(`Caption must NOT contain casual ⚡/🔥 emojis: ${captionWithAction}`);
   }
-  if (!captionWithAction.includes("📌 Запази") || !captionWithAction.includes("📖")) {
-    throw new Error(`Caption expected respectful 📌 Запази and 📖 markers: ${captionWithAction}`);
+  if (!captionWithAction.includes("📌 Съхранете") || !captionWithAction.includes("📖")) {
+    throw new Error(`Caption expected respectful 📌 Съхранете and 📖 markers: ${captionWithAction}`);
   }
 
   const captionWithDua = formatViralSocialCaption(

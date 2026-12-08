@@ -1486,14 +1486,8 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
     const ffmpegMod = await import("fluent-ffmpeg");
     const ffmpeg = ffmpegMod.default || ffmpegMod;
-    let ffmpegPath = "ffmpeg";
-    try {
-      const installerMod = await import("@ffmpeg-installer/ffmpeg");
-      const installer = installerMod.default || installerMod;
-      if (installer?.path) ffmpegPath = installer.path;
-    } catch (e) {
-      ffmpegPath = "ffmpeg";
-    }
+    const { resolveFfmpegBin } = await import("./ffmpeg-bin");
+    const ffmpegPath = resolveFfmpegBin();
     console.log(`[server-render] Using ffmpeg at: ${ffmpegPath}`);
     ffmpeg.setFfmpegPath(ffmpegPath);
 

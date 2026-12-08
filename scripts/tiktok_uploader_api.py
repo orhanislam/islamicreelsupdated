@@ -56,6 +56,8 @@ class UploadPayload(BaseModel):
     cover_path: Optional[str] = None
     cover_data_url: Optional[str] = None
     description: str = ""
+    privacy_level: str = "SELF_ONLY"
+    first_comment: str = ""
     headless: bool = True
 
 
@@ -190,9 +192,13 @@ async def upload_tiktok(payload: UploadPayload):
                 desc,
                 str(COOKIES_PATH),
                 "1" if payload.headless else "0",
+                "--privacy",
+                str(payload.privacy_level or "SELF_ONLY"),
             ]
             if target_cover:
                 cmd_args.extend(["--cover", str(target_cover)])
+            if (payload.first_comment or "").strip():
+                cmd_args.extend(["--first-comment", payload.first_comment.strip()])
             proc = await asyncio.create_subprocess_exec(
                 *cmd_args,
                 stdout=asyncio.subprocess.PIPE,

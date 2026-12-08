@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import { promisify } from "util";
 import { resolveLatestGeminiModels } from "./model-resolver";
+import { resolveFfmpegBin } from "./ffmpeg-bin";
 
 const execFileAsync = promisify(execFile);
 
@@ -36,6 +37,7 @@ export async function synthesizeBulgarianGeminiTts(params: {
   // Prebuilt voice "Charon" natively delivers a deep, calm, warm male studio narration voice.
 
   const ttsModels = await resolveLatestGeminiModels(apiKey, { surface: "tts" });
+  const ffmpegBin = resolveFfmpegBin();
   for (const model of ttsModels) {
     try {
       const controller = new AbortController();
@@ -94,7 +96,7 @@ export async function synthesizeBulgarianGeminiTts(params: {
 
         // Clean studio broadcast mastering (Shure SM7B warmth + crisp clarity + trim leading dead air)
         await execFileAsync(
-          "ffmpeg",
+          ffmpegBin,
           [
             "-y",
             ...inputArgs,

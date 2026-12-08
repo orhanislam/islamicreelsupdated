@@ -1728,7 +1728,7 @@ export async function getHalalVideos(
 // ============================================================================
 
 export const searchPexelsPhotos = createServerFn({ method: "POST" })
-  .inputValidator((input: { text: string; query?: string; avoid?: string[] }) => input)
+  .validator((input: { text: string; query?: string; avoid?: string[] }) => input)
   .handler(async ({ data }) => {
     const key = process.env.PEXELS_API_KEY;
     if (!key) throw new Error("Pexels не е конфигуриран");
@@ -1831,7 +1831,7 @@ export async function searchPexelsVideosDirect(data: {
 }
 
 export const searchPexelsVideos = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (input: { text: string; query?: string; avoid?: string[]; minDuration?: number }) => input,
   )
   .handler(async ({ data }) => {

@@ -9,27 +9,72 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteRouteImport } from './routes/_app/route'
+import { Route as AppAssistantRouteImport } from './routes/_app/assistant'
+import { Route as AppCreateRouteImport } from './routes/_app/create'
+import { Route as AppDownloadsRouteImport } from './routes/_app/downloads'
+import { Route as AppHiggsfieldRouteImport } from './routes/_app/higgsfield'
+import { Route as AppHistoryRouteImport } from './routes/_app/history'
+import { Route as AppMeshyRouteImport } from './routes/_app/meshy'
+import { Route as AppShopRouteImport } from './routes/_app/shop'
+import { Route as AppStudioRouteImport } from './routes/_app/studio'
+import { Route as InternalRenderRouteImport } from './routes/internal/render'
 import { Route as VideosIndexRouteImport } from './routes/videos.index'
 import { Route as VideosSlugRouteImport } from './routes/videos.$slug'
-import { Route as InternalRenderRouteImport } from './routes/internal/render'
-import { Route as AppStudioRouteImport } from './routes/_app/studio'
-import { Route as AppShopRouteImport } from './routes/_app/shop'
-import { Route as AppMeshyRouteImport } from './routes/_app/meshy'
-import { Route as AppHistoryRouteImport } from './routes/_app/history'
-import { Route as AppHiggsfieldRouteImport } from './routes/_app/higgsfield'
-import { Route as AppDownloadsRouteImport } from './routes/_app/downloads'
-import { Route as AppCreateRouteImport } from './routes/_app/create'
-import { Route as AppAssistantRouteImport } from './routes/_app/assistant'
 
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AppAssistantRoute = AppAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppCreateRoute = AppCreateRouteImport.update({
+  id: '/create',
+  path: '/create',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppDownloadsRoute = AppDownloadsRouteImport.update({
+  id: '/downloads',
+  path: '/downloads',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppHiggsfieldRoute = AppHiggsfieldRouteImport.update({
+  id: '/higgsfield',
+  path: '/higgsfield',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppHistoryRoute = AppHistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppMeshyRoute = AppMeshyRouteImport.update({
+  id: '/meshy',
+  path: '/meshy',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppShopRoute = AppShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppStudioRoute = AppStudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const InternalRenderRoute = InternalRenderRouteImport.update({
+  id: '/internal/render',
+  path: '/internal/render',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VideosIndexRoute = VideosIndexRouteImport.update({
@@ -41,51 +86,6 @@ const VideosSlugRoute = VideosSlugRouteImport.update({
   id: '/videos/$slug',
   path: '/videos/$slug',
   getParentRoute: () => rootRouteImport,
-} as any)
-const InternalRenderRoute = InternalRenderRouteImport.update({
-  id: '/internal/render',
-  path: '/internal/render',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppStudioRoute = AppStudioRouteImport.update({
-  id: '/studio',
-  path: '/studio',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppShopRoute = AppShopRouteImport.update({
-  id: '/shop',
-  path: '/shop',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppMeshyRoute = AppMeshyRouteImport.update({
-  id: '/meshy',
-  path: '/meshy',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppHistoryRoute = AppHistoryRouteImport.update({
-  id: '/history',
-  path: '/history',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppHiggsfieldRoute = AppHiggsfieldRouteImport.update({
-  id: '/higgsfield',
-  path: '/higgsfield',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppDownloadsRoute = AppDownloadsRouteImport.update({
-  id: '/downloads',
-  path: '/downloads',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppCreateRoute = AppCreateRouteImport.update({
-  id: '/create',
-  path: '/create',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppAssistantRoute = AppAssistantRouteImport.update({
-  id: '/assistant',
-  path: '/assistant',
-  getParentRoute: () => AppRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -188,6 +188,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app': {
       id: '/_app'
       path: ''
@@ -195,11 +202,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/_app/assistant': {
+      id: '/_app/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AppAssistantRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/create': {
+      id: '/_app/create'
+      path: '/create'
+      fullPath: '/create'
+      preLoaderRoute: typeof AppCreateRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/downloads': {
+      id: '/_app/downloads'
+      path: '/downloads'
+      fullPath: '/downloads'
+      preLoaderRoute: typeof AppDownloadsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/higgsfield': {
+      id: '/_app/higgsfield'
+      path: '/higgsfield'
+      fullPath: '/higgsfield'
+      preLoaderRoute: typeof AppHiggsfieldRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/history': {
+      id: '/_app/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof AppHistoryRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/meshy': {
+      id: '/_app/meshy'
+      path: '/meshy'
+      fullPath: '/meshy'
+      preLoaderRoute: typeof AppMeshyRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/shop': {
+      id: '/_app/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof AppShopRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/studio': {
+      id: '/_app/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof AppStudioRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/internal/render': {
+      id: '/internal/render'
+      path: '/internal/render'
+      fullPath: '/internal/render'
+      preLoaderRoute: typeof InternalRenderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/videos/': {
@@ -215,69 +278,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/videos/$slug'
       preLoaderRoute: typeof VideosSlugRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/internal/render': {
-      id: '/internal/render'
-      path: '/internal/render'
-      fullPath: '/internal/render'
-      preLoaderRoute: typeof InternalRenderRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/studio': {
-      id: '/_app/studio'
-      path: '/studio'
-      fullPath: '/studio'
-      preLoaderRoute: typeof AppStudioRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/shop': {
-      id: '/_app/shop'
-      path: '/shop'
-      fullPath: '/shop'
-      preLoaderRoute: typeof AppShopRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/meshy': {
-      id: '/_app/meshy'
-      path: '/meshy'
-      fullPath: '/meshy'
-      preLoaderRoute: typeof AppMeshyRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/history': {
-      id: '/_app/history'
-      path: '/history'
-      fullPath: '/history'
-      preLoaderRoute: typeof AppHistoryRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/higgsfield': {
-      id: '/_app/higgsfield'
-      path: '/higgsfield'
-      fullPath: '/higgsfield'
-      preLoaderRoute: typeof AppHiggsfieldRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/downloads': {
-      id: '/_app/downloads'
-      path: '/downloads'
-      fullPath: '/downloads'
-      preLoaderRoute: typeof AppDownloadsRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/create': {
-      id: '/_app/create'
-      path: '/create'
-      fullPath: '/create'
-      preLoaderRoute: typeof AppCreateRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/assistant': {
-      id: '/_app/assistant'
-      path: '/assistant'
-      fullPath: '/assistant'
-      preLoaderRoute: typeof AppAssistantRouteImport
-      parentRoute: typeof AppRouteRoute
     }
   }
 }

@@ -13,7 +13,7 @@ const SYS = `Ти си експерт по вирално ислямско съ�
 Върни САМО валиден JSON: {"items":[{...},{...}]}. Без обяснения, без markdown.`;
 
 export const suggestViral = createServerFn({ method: "POST" })
-  .inputValidator((input: { theme: string; kind?: "any" | "ayah" | "hadith" }) => input)
+  .validator((input: { theme: string; kind?: "any" | "ayah" | "hadith" }) => input)
   .handler(async ({ data }) => {
     const exclusionData = await getExcludedScripturesOneMonth();
     const exclusionPrompt = exclusionData.formattedExclusionPrompt

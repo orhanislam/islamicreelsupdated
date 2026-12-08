@@ -10,4 +10,20 @@
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
   </url>
+  <url>
+    <loc>http://93.189.88.228/videos/koran-94-5-zashto-trudnostta-nikoga-ne-pobezhdava-376358</loc>
+    <lastmod>2026-12-08T09:22:54.345Z</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.90</priority>
+    <video:video>
+      <video:thumbnail_loc>http://93.189.88.228/api/thumbnail/job_1796721773376_358</video:thumbnail_loc>
+      <video:title>[Коран 94:5] ЗАЩО ТРУДНОСТТА НИКОГА НЕ ПОБЕЖДАВА</video:title>
+      <video:description>Сура Ash-Sharh (94:5) — Наистина, с трудността има улеснение. — Една трудност никога не може да надделее над изобилното улеснение, обещано от Единствения Творец. Именно по време на изпитанието Всемилостивият изпраща Своята помощ и дарява покой на сърцето Ви.</video:description>
+      <video:content_loc>http://93.189.88.228/api/download/job_1796721773376_358?filename=koran-94-5-zashto-trudnostta-nikoga-ne-pobezhdava.mp4</video:content_loc>
+      <video:duration>41</video:duration>
+      <video:publication_date>2026-12-08T09:22:54.345Z</video:publication_date>
+      <video:family_friendly>yes</video:family_friendly>
+      <video:live>no</video:live>
+    </video:video>
+  </url>
 </urlset>

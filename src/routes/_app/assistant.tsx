@@ -1917,6 +1917,25 @@ function AssistantPage() {
                 </div>
               )}
 
+              <div>
+                <label className="text-[11px] font-bold text-purple-300 block mb-0.5">
+                  👑 AI Оркестратор (Мозък на студиото):
+                </label>
+                <select
+                  value={autopilotConfig.aiQualityTier || "CARBON_ORCHESTRATOR"}
+                  onChange={(e) =>
+                    handleUpdateAutopilot({
+                      aiQualityTier: e.target.value as AutopilotConfig["aiQualityTier"],
+                    })
+                  }
+                  className="w-full h-7 rounded-lg bg-background border border-purple-500/40 px-1.5 text-[11px] font-semibold text-foreground outline-hidden"
+                >
+                  <option value="CARBON_ORCHESTRATOR">👑 Gemini 4 Carbon Orchestrator + Hydrogen (Най-добър баланс)</option>
+                  <option value="MAX_FREE_NO_EXTRA">⚡ Само Gemini 4 Hydrogen ($0 / Икономичен)</option>
+                  <option value="ULTRA_PAID_PRO">💎 Ultra Carbon / Pro на пълна мощност</option>
+                </select>
+              </div>
+
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <span className="text-xs font-bold text-sky-300">
                   📥 Авто-сваляне при отваряне:

@@ -224,18 +224,25 @@
 
         <div class="row">
           <div>
+            <label>🧠 AI Оркестратор:</label>
+            <select id="aiTierInput">
+              <option value="CARBON_ORCHESTRATOR" selected>👑 Gemini 4 Carbon + Hydrogen (Препоръчан)</option>
+              <option value="MAX_FREE_NO_EXTRA">⚡ Само Gemini 4 Hydrogen ($0 Free)</option>
+              <option value="ULTRA_PAID_PRO">💎 Ultra Carbon (Пълна мощност)</option>
+            </select>
+          </div>
+          <div>
             <label>✍️ Тема по избор (по желание):</label>
             <input type="text" id="topicInput" placeholder="Празно = автоматичен 30-дневен Таухид избор" />
           </div>
-          <div>
-            <label>🔢 Брой видеа:</label>
-            <select id="countInput">
-              <option value="1" selected>1 видео (1080p60)</option>
-              <option value="2">2 видеа</option>
-              <option value="3">3 видеа</option>
-            </select>
-          </div>
         </div>
+
+        <label>🔢 Брой видеа:</label>
+        <select id="countInput">
+          <option value="1" selected>1 видео (1080p60)</option>
+          <option value="2">2 видеа</option>
+          <option value="3">3 видеа</option>
+        </select>
 
         <button class="btn btn-primary" id="startRenderBtn" type="button">
           🚀 Стартирай 1080p60 Рендер на 16 GB Сървъра
@@ -250,7 +257,7 @@
           <span class="badge ok" id="apStatusBadge">24/7 Активен</span>
         </h2>
 
-        <label>電源 Статус на Автопилота:</label>
+        <label>⚡ Статус на Автопилота:</label>
         <select id="apEnabled">
           <option value="true" selected>✅ ВКЛЮЧЕН (Работи 24/7 без заспиване)</option>
           <option value="false">⏸️ ПАУЗА (Само ръчно пускане)</option>
@@ -361,6 +368,7 @@
           }
           if (vars.AUTOPILOT_SCHEDULE_TIMES) el("apScheduleTimes").value = vars.AUTOPILOT_SCHEDULE_TIMES;
           if (vars.AUTOPILOT_POST_MODE) el("apPostMode").value = vars.AUTOPILOT_POST_MODE;
+          if (vars.AUTOPILOT_AI_TIER) el("aiTierInput").value = vars.AUTOPILOT_AI_TIER;
         } else {
           el("authBadge").className = "badge err";
           el("authBadge").textContent = "❌ Невалиден токен (нужни са repo + workflow права)";
@@ -419,6 +427,7 @@
         await upsertRepoVar("AUTOPILOT_VISUAL_MODE", el("visualMode").value);
         await upsertRepoVar("AUTOPILOT_CHARACTERS", el("characters").value);
         await upsertRepoVar("AUTOPILOT_STYLE", el("style").value);
+        await upsertRepoVar("AUTOPILOT_AI_TIER", el("aiTierInput").value);
         showToast("apToast", `✅ Запазено! 24/7 Автопилотът следи часовете: ${times} (БГ време).`, true);
         verifyAuthAndLoadVars();
       } catch (e) {
@@ -448,6 +457,7 @@
                 visual_mode: el("visualMode").value,
                 characters: el("characters").value,
                 style: el("style").value,
+                ai_tier: el("aiTierInput").value,
                 content_mode: el("contentMode").value,
                 post_mode: el("postMode").value,
                 count: el("countInput").value,

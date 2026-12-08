@@ -18,7 +18,11 @@ Usage:
 import argparse
 import difflib
 import json
+import os
 import re
+import shutil
+import subprocess
+import numpy as np
 try:
     from faster_whisper import WhisperModel
 except ImportError:
@@ -43,7 +47,39 @@ def phonetic_fold(s: str) -> str:
     return s
 
 
-def transcribe_words(model, audio_path: str, use_vad: bool):
+def resolve_ffmpeg_bin() -> str:
+    env_bin = os.environ.get("FFMPEG_PATH", "").strip()
+    if env_bin and os.path.isfile(env_bin):
+        return env_bin
+    sys_bin = shutil.which("ffmpeg")
+    if sys_bin:
+        return sys_bin
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    bundled = os.path.join(repo_root, "node_modules", "@ffmpeg-installer", "linux-x64", "ffmpeg")
+    if os.path.isfile(bundled):
+        return bundled
+    return "ffmpeg"
+
+
+def load_audio_pcm16k(audio_path: str) -> np.ndarray:
+    """Decode audio directly to 16 kHz mono float32 ndarray via ffmpeg (bypasses PyAV >= 19 metadata_errors break)."""
+    ffmpeg_bin = resolve_ffmpeg_bin()
+    cmd = [
+        ffmpeg_bin,
+        "-nostdin",
+        "-threads", "0",
+        "-i", audio_path,
+        "-f", "f32le",
+        "-ac", "1",
+        "-acodec", "pcm_f32le",
+        "-ar", "16000",
+        "-",
+    ]
+    proc = subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return np.frombuffer(proc.stdout, dtype=np.float32).copy()
+
+
+def transcribe_words(model, audio_input, use_vad: bool):
     # IMPORTANT: Do NOT pass expected_text as initial_prompt on Whisper "base" —
     # Whisper treats matching opening text as "already spoken prior context" and skips/delays
     # the opening words! Transcribing cleanly with condition_on_previous_text=False + our
@@ -61,8 +97,11 @@ def transcribe_words(model, audio_path: str, use_vad: bool):
             "speech_pad_ms": 220,
             "threshold": 0.42,
         }
-    segments, info = model.transcribe(audio_path, **kwargs)
-    audio_dur = float(getattr(info, "duration", 0) or 0)
+    segments, info = model.transcribe(audio_input, **kwargs)
+    audio_dur = float(
+        getattr(info, "duration", 0)
+        or (len(audio_input) / 16000.0 if isinstance(audio_input, np.ndarray) else 0)
+    )
     whisper_words = []
     for seg in segments:
         if not getattr(seg, "words", None):
@@ -265,14 +304,18 @@ def main():
             json.dump([], f)
         return
 
-    model = WhisperModel("base", device="cpu", compute_type="int8", cpu_threads=1)
-    whisper_words, audio_dur = transcribe_words(model, args.audio, use_vad=True)
+    model = WhisperModel("base", device="cpu", compute_type="int8", cpu_threads=max(1, min(4, os.cpu_count() or 2)))
+    try:
+        audio_input = load_audio_pcm16k(args.audio)
+    except Exception:
+        audio_input = args.audio
+    whisper_words, audio_dur = transcribe_words(model, audio_input, use_vad=True)
 
     # Safety fallback: if VAD accidentally dropped >45% of spoken chars, retry without VAD!
     exp_char_count = sum(len(phonetic_fold(w)) for w in expected_words)
     wh_char_count = sum(len(w["fold"]) for w in whisper_words)
     if wh_char_count < exp_char_count * 0.55:
-        whisper_words_novad, audio_dur_novad = transcribe_words(model, args.audio, use_vad=False)
+        whisper_words_novad, audio_dur_novad = transcribe_words(model, audio_input, use_vad=False)
         if sum(len(w["fold"]) for w in whisper_words_novad) > wh_char_count:
             whisper_words = whisper_words_novad
             if audio_dur_novad > 0:

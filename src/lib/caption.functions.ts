@@ -410,7 +410,7 @@ export function formatViralSocialCaption(
     lines.push(primaryHook);
   }
   lines.push(`${seriesBadge} • ${searchAnchor}`);
-  lines.push(`📌 Запази • ➕ Последвай за следващата част • 💬 Напиши ${commentWord} 🤍`);
+  lines.push(`📌 Съхранете • ➕ Последвайте за следващата част • 💬 Напишете ${commentWord} 🤍`);
   lines.push(hashtags);
 
   let rawCaption = lines.filter(Boolean).join("\n\n");

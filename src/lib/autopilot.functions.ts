@@ -86,6 +86,8 @@ export interface AutopilotConfig {
   kidsCinemaStyle?: AutopilotKidsCinemaStyle;
   /** Kids-Cinema characters (supports 3D Salafi Halal Shaykh acting out every sentence) */
   kidsCinemaCharacters?: "none" | "faceless_silhouettes" | "shaykh_3d_halal";
+  /** AI Orchestrator tier: Gemini 4 Carbon Boss + Hydrogen Workers (default) vs Free Hydrogen only vs Ultra Pro */
+  aiQualityTier?: "CARBON_ORCHESTRATOR" | "MAX_FREE_NO_EXTRA" | "ULTRA_PAID_PRO";
   /** One-time migration marker: legacy live_tiktok_cinema default -> kids_cinema */
   kidsCinemaMigrated?: boolean;
   /** One-time migration marker: legacy meshy_blender_3d / motion_graphics / none -> kids_cinema + shaykh_3d_halal */
@@ -150,6 +152,7 @@ export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   visualMode: "kids_cinema",
   kidsCinemaStyle: "auto_live_rotate",
   kidsCinemaCharacters: "shaykh_3d_halal",
+  aiQualityTier: "CARBON_ORCHESTRATOR",
   kidsCinemaMigrated: true,
   shaykh3dEngineMigrated: true,
   motionPalette: "auto",
@@ -279,6 +282,12 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
         ? raw.kidsCinemaStyle
         : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaStyle,
     kidsCinemaCharacters: resolvedKidsCharacters,
+    aiQualityTier:
+      raw.aiQualityTier === "MAX_FREE_NO_EXTRA" ||
+      raw.aiQualityTier === "ULTRA_PAID_PRO" ||
+      raw.aiQualityTier === "CARBON_ORCHESTRATOR"
+        ? raw.aiQualityTier
+        : DEFAULT_AUTOPILOT_CONFIG.aiQualityTier || "CARBON_ORCHESTRATOR",
     kidsCinemaMigrated: true,
     shaykh3dEngineMigrated: true,
     motionPalette:
@@ -512,14 +521,11 @@ async function ensureHighProfileMasterForUploadPost(
     const fs = (await import("fs")).promises;
     const execFileAsync = util.promisify(execFile);
 
-    let ffmpegPath = "ffmpeg";
-    try {
-      const installerMod = await import("@ffmpeg-installer/ffmpeg");
-      const installer = installerMod.default || installerMod;
-      if (installer?.path) ffmpegPath = installer.path;
-    } catch {}
+    const { resolveFfmpegBin, resolveFfprobeBin } = await import("./ffmpeg-bin");
+    const ffmpegPath = resolveFfmpegBin();
+    const ffprobePath = resolveFfprobeBin();
 
-    const { stdout: probeStreams } = await execFileAsync("ffprobe", [
+    const { stdout: probeStreams } = await execFileAsync(ffprobePath, [
       "-v",
       "error",
       "-show_entries",
@@ -1225,6 +1231,29 @@ export async function publishVideoViaUploadPostDirect(params: {
     let primaryError = "";
     let primaryStatus = 0;
     try {
+      const cfgForPrivacy = await readAutopilotConfigDirect().catch(() => DEFAULT_AUTOPILOT_CONFIG);
+      const desiredPrivacy =
+        (cfgForPrivacy.tiktokPostMode || "SELF_ONLY") === "SELF_ONLY" ? "SELF_ONLY" : "PUBLIC_TO_EVERYONE";
+
+      let directFirstComment = "";
+      try {
+        const fs = (await import("fs")).promises;
+        const path = await import("path");
+        const dir = await getJobsDir();
+        if (params.jobId) {
+          directFirstComment = await fs
+            .readFile(path.join(dir, `${params.jobId}_pinned_comment.txt`), "utf-8")
+            .then((s) => s.trim())
+            .catch(() => "");
+        }
+      } catch {}
+      if (!directFirstComment) {
+        directFirstComment = generatePinnedFirstComment({
+          title: params.title || "Ислямска мъдрост",
+          explanation: params.caption,
+        });
+      }
+
       const { acquireHeavyResourceSlot } = await import("./fortress-guards");
       const releaseUploadSlot = await acquireHeavyResourceSlot(
         "playwright_upload",
@@ -1235,13 +1264,15 @@ export async function publishVideoViaUploadPostDirect(params: {
       let directJson: any = null;
       try {
         console.log(
-          `[tiktok-direct] Uploading ${uploadVideoPath} directly via Python FastAPI /api/upload-tiktok (cover=${cover.coverPath ? "file" : cover.coverDataUrl ? "dataUrl" : "none"})...`,
+          `[tiktok-direct] Uploading ${uploadVideoPath} directly via Python FastAPI /api/upload-tiktok (privacy=${desiredPrivacy}, cover=${cover.coverPath ? "file" : cover.coverDataUrl ? "dataUrl" : "none"})...`,
         );
         const resUp = await postToTikTokUploaderApi({
           video_path: uploadVideoPath,
           cover_path: cover.coverPath,
           cover_data_url: cover.coverPath ? undefined : cover.coverDataUrl,
           description: params.caption || formatViralSocialCaption(params.title || "Ислямска мъдрост"),
+          privacy_level: desiredPrivacy,
+          first_comment: directFirstComment,
           headless: true,
         });
         directStatus = resUp.status;
@@ -1252,13 +1283,15 @@ export async function publishVideoViaUploadPostDirect(params: {
       primaryStatus = directStatus;
       if (directJson?.ok) {
         writeAutopilotConfigDirect({ lastAutopilotTikTokPublishAt: Date.now() }).catch(() => {});
-        scheduleTikTokAutoFirstComment({
-          apiKey: params.apiKey,
-          user: params.user,
-          postId: directJson?.post_id || directJson?.postId,
-          jobId: params.jobId,
-          title: params.title,
-        });
+        if (!directJson?.firstCommentPosted) {
+          scheduleTikTokAutoFirstComment({
+            apiKey: params.apiKey,
+            user: params.user,
+            postId: directJson?.post_id || directJson?.postId,
+            jobId: params.jobId,
+            title: params.title,
+          });
+        }
         return {
           published: true,
           status: 200,
@@ -2715,6 +2748,17 @@ export async function ensureAutopilotConfigMigratedOnDiskDirect(): Promise<{
 
 export function initAutopilotScheduler() {
   if (typeof window !== "undefined" && !import.meta.env?.SSR) return;
+  if (
+    typeof process !== "undefined" &&
+    (process.env?.NODE_ENV === "test" ||
+      process.env?.NUR_DISABLE_INPROCESS_SCHEDULER === "1" ||
+      process.env?.GITHUB_ACTIONS === "true" ||
+      process.argv?.some?.((a) =>
+        a.includes("test") || a.includes("run-github-autopilot") || a.includes("verify_e2e"),
+      ))
+  ) {
+    return;
+  }
   const globalForAutopilot = globalThis as unknown as {
     __autopilotSchedulerStarted?: boolean;
     __autopilotCheckInterval?: any;

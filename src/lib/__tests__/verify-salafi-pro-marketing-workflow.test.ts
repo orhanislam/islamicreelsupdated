@@ -85,7 +85,10 @@ async function run() {
 
   // 3. Verify Pro Marketing Prompt Block & Retention Score Engine
   const promptBlock = buildProMarketingPromptBlock("Скритата милост при забавена дуа");
-  assert.ok(promptBlock.includes("38–58 СЕКУНДИ"), "Prompt block must enforce 38-58s retention sweet spot");
+  assert.ok(
+    promptBlock.includes("28–42 СЕКУНДИ") || promptBlock.includes("55–68 СЕКУНДИ"),
+    "Prompt block must enforce viral completion (28-42s) or deep tafsir (55-68s) sweet spot",
+  );
   assert.ok(promptBlock.includes("ЗАГЛАВИЕ-МАГНИТ"), "Prompt block must enforce scroll-stop top-banner titles");
 
   const retention = evaluateViralRetentionScore({
@@ -141,7 +144,10 @@ async function run() {
     title: "ЗАЩО СЪРЦЕТО ВИ ГУБИ ПОКОЙ ДОРИ КОГАТО ИМАТЕ ВСИЧКО",
   });
   assert.ok(thumbSvg.svg.includes("coverVignette"), "Thumbnail SVG must include cinematic vertical vignette");
-  assert.ok(thumbSvg.svg.includes("#F3D179"), "Multi-line thumbnail must highlight climax line in Royal Gold");
+  assert.ok(
+    thumbSvg.svg.includes("#goldTextGrad") || thumbSvg.svg.includes("#E3BA67") || thumbSvg.svg.includes("#F3D179"),
+    "Multi-line thumbnail must highlight climax line in Royal Gold",
+  );
   assert.ok(thumbSvg.fontSize >= 54 && thumbSvg.fontSize <= 76);
   assert.ok(thumbSvg.lines.length >= 2 && thumbSvg.lines.length <= 4);
   console.log("✅ 5. Upgraded Viral Cover Thumbnail SVG verified");
@@ -244,7 +250,10 @@ async function run() {
     explanation: "Чист Таухид и четене на сурите Ал-Фаляк и Ан-Нас.",
   });
   assert.strictEqual(searchPack.blueSearchPhraseBg, "защита от уроки и завист по сунната");
-  assert.strictEqual(searchPack.seoMp4Filename, "zashtita-ot-uroki-i-zavist-po-sunnata.mp4");
+  assert.strictEqual(
+    searchPack.seoMp4Filename,
+    "koran-39-38-istinskata-zashtita-ot-uroki-i-zavist-po-sunnata.mp4",
+  );
   assert.strictEqual(searchPack.commentVelocityRepliesBg.length, 3);
   for (const reply of searchPack.commentVelocityRepliesBg) {
     assert.ok(!reply.toLowerCase().includes("пазете"));

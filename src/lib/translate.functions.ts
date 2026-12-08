@@ -218,7 +218,7 @@ export async function translateToBulgarianDirect(data: {
 }
 
 export const translateToBulgarian = createServerFn({ method: "POST" })
-  .inputValidator((input: { english: string; sourceRef: string; arabic?: string; ayahBounds?: any[] }) => input)
+  .validator((input: { english: string; sourceRef: string; arabic?: string; ayahBounds?: any[] }) => input)
   .handler(async ({ data }) => {
     return translateToBulgarianDirect(data);
   });

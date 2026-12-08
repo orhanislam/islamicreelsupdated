@@ -10,7 +10,7 @@ const PROMPT_SYSTEM = `Ти си арт-директор за вирално и�
 Върни JSON масив с 3 обекта: [{"label":"кратко име на български","prompt":"подробен английски prompt за image gen"}]. САМО JSON, без обяснения.`;
 
 export const suggestBackgrounds = createServerFn({ method: "POST" })
-  .inputValidator((input: { text: string; sourceRef: string }) => input)
+  .validator((input: { text: string; sourceRef: string }) => input)
   .handler(async ({ data }) => {
     const raw = await geminiChat(
       "gemini-3.8-flash",
@@ -42,7 +42,7 @@ export const suggestBackgrounds = createServerFn({ method: "POST" })
   });
 
 export const generateBackground = createServerFn({ method: "POST" })
-  .inputValidator((input: { prompt?: string }) => input)
+  .validator((input: { prompt?: string }) => input)
   .handler(async ({ data }) => {
     // Generate image via Gemini Imagen and return base64 straight to client.
     const safePrompt = data && data.prompt ? data.prompt : "beautiful cinematic islamic background";

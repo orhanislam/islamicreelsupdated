@@ -56,14 +56,8 @@ async function sliceQuranCdnAudio(audioUrl: string, startSec: number, endSec: nu
     const execFileAsync = promisify(execFile);
     const mp3Duration = (await import("mp3-duration")).default;
 
-    let ffmpegPath = "ffmpeg";
-    try {
-      const installerMod = await import("@ffmpeg-installer/ffmpeg");
-      const installer = installerMod.default || installerMod;
-      if (installer?.path) ffmpegPath = installer.path;
-    } catch {
-      ffmpegPath = process.platform === "win32" ? "ffmpeg" : "/usr/bin/ffmpeg";
-    }
+    const { resolveFfmpegBin } = await import("./ffmpeg-bin");
+    const ffmpegPath = resolveFfmpegBin();
 
     const tmpSlice = path.join(os.tmpdir(), `quran_slice_${Date.now()}_${Math.random().toString(36).substring(2)}.mp3`);
     const expectedDuration = Math.max(0.1, endSec - startSec);
@@ -115,14 +109,8 @@ async function concatCleanMp3s(buffers: any[]): Promise<any> {
     const { promisify } = await import("node:util");
     const execFileAsync = promisify(execFile);
 
-    let ffmpegPath = "ffmpeg";
-    try {
-      const installerMod = await import("@ffmpeg-installer/ffmpeg");
-      const installer = installerMod.default || installerMod;
-      if (installer?.path) ffmpegPath = installer.path;
-    } catch {
-      ffmpegPath = "ffmpeg";
-    }
+    const { resolveFfmpegBin } = await import("./ffmpeg-bin");
+    const ffmpegPath = resolveFfmpegBin();
 
     const id = `${Date.now()}_${Math.random().toString(36).substring(2)}`;
     const inputPaths: string[] = [];
@@ -357,7 +345,7 @@ export async function fetchAyahDirect(input: {
 }
 
 export const fetchAyah = createServerFn({ method: "POST" })
-  .inputValidator((input: { surah: number; ayah: number; ayahEnd?: number }) => input)
+  .validator((input: { surah: number; ayah: number; ayahEnd?: number }) => input)
   .handler(async ({ data }): Promise<AyahData> => {
     return await fetchAyahDirect(data);
   });
@@ -417,7 +405,7 @@ export async function getBulgarianQuranAyahDirect(input: {
 }
 
 export const getBulgarianQuranAyah = createServerFn({ method: "POST" })
-  .inputValidator((input: { surah: number; ayah: number; count?: number }) => input)
+  .validator((input: { surah: number; ayah: number; count?: number }) => input)
   .handler(async ({ data }) => {
     return await getBulgarianQuranAyahDirect(data);
   });

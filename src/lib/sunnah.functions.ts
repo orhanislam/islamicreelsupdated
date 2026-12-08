@@ -210,13 +210,13 @@ export async function randomSahihHadithDirect(
 }
 
 export const fetchSunnahHadith = createServerFn({ method: "POST" })
-  .inputValidator((input: { collection: SunnahCollection; number: number; requireSahih?: boolean }) => input)
+  .validator((input: { collection: SunnahCollection; number: number; requireSahih?: boolean }) => input)
   .handler(async ({ data }): Promise<SunnahHadith> => {
     return fetchSunnahHadithDirect(data.collection, data.number, data.requireSahih);
   });
 
 export const randomSahihHadith = createServerFn({ method: "POST" })
-  .inputValidator((input: { collection: SunnahCollection }) => input)
+  .validator((input: { collection: SunnahCollection }) => input)
   .handler(async ({ data }): Promise<SunnahHadith> => {
     return randomSahihHadithDirect(data.collection);
   });

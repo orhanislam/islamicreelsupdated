@@ -26,7 +26,7 @@ export const listHadiths = createServerFn({ method: "GET" }).handler(async () =>
 });
 
 export const fetchHadith = createServerFn({ method: "POST" })
-  .inputValidator((input: { number: number }) => {
+  .validator((input: { number: number }) => {
     const n = Math.floor(Number(input.number));
     if (!Number.isFinite(n) || n < 1 || n > 42) throw new Error("Невалиден номер на хадис (1–42)");
     return { number: n };

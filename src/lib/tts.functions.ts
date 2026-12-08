@@ -1,6 +1,7 @@
 /// <reference path="../types/declarations.d.ts" />
 import { createServerFn } from "@tanstack/react-start";
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
+import { resolveFfprobeBin } from "./ffmpeg-bin";
 import {
   normalizeBulgarianNumbersForTts,
   integerToBulgarianWords,
@@ -231,7 +232,7 @@ export async function synthesizeHadithNarrationDirect(
       const tmpP = path.join(os.tmpdir(), `tts_chk_${Date.now()}_${Math.random().toString(36).slice(2)}.mp3`);
       await fs.writeFile(tmpP, buf);
       try {
-        const { stdout } = await execFileAsync("ffprobe", [
+        const { stdout } = await execFileAsync(resolveFfprobeBin(), [
           "-v", "error",
           "-show_entries", "format=duration",
           "-of", "default=noprint_wrappers=1:nokey=1",
@@ -390,11 +391,7 @@ export async function synthesizeHadithNarrationDirect(
           const { execFile } = await import("child_process");
           const util = await import("util");
           const execFileAsync = util.promisify(execFile);
-          let ffBin = "ffmpeg";
-          try {
-            const inst = await import("@ffmpeg-installer/ffmpeg");
-            if ((inst.default || inst)?.path) ffBin = (inst.default || inst).path;
-          } catch {}
+          const ffBin = resolveFfmpegBin();
           const tmpPrefix = `el_cat_${Date.now()}_${Math.random().toString(36).slice(2)}`;
           const chunkFiles: string[] = [];
           const listPath = path.join(os.tmpdir(), `${tmpPrefix}_list.txt`);
@@ -616,7 +613,7 @@ export async function synthesizeHadithNarrationDirect(
     const tmpProbe = path.join(os.tmpdir(), `probe-${Date.now()}-${Math.random().toString(36).slice(2)}.mp3`);
     await fs.writeFile(tmpProbe, audioBuffer);
     try {
-      const { stdout } = await execFileAsync("ffprobe", [
+      const { stdout } = await execFileAsync(resolveFfprobeBin(), [
         "-v", "error",
         "-show_entries", "format=duration",
         "-of", "default=noprint_wrappers=1:nokey=1",

@@ -25,9 +25,9 @@ export async function detectSpeechIntervals(
   const path = (await import("node:path")).default;
   const { execFile } = await import("node:child_process");
   const { promisify } = await import("node:util");
-  const ffmpegInstaller = (await import("@ffmpeg-installer/ffmpeg")).default;
+  const { resolveFfmpegBin } = await import("./ffmpeg-bin");
   const execFileAsync = promisify(execFile);
-  const ffmpegPath = ffmpegInstaller.path;
+  const ffmpegPath = resolveFfmpegBin();
 
   let tmpPath = "";
   let isTemp = false;
@@ -204,7 +204,7 @@ export function clampToSpeechIntervals<T extends TimedItem>(
 }
 
 export const alignAudioTimestamps = createServerFn({ method: "POST" })
-  .inputValidator((input: { audioUrl: string; items: TimedItem[]; text?: string }) => input)
+  .validator((input: { audioUrl: string; items: TimedItem[]; text?: string }) => input)
   .handler(async ({ data }) => {
     const intervals = await detectSpeechIntervals(data.audioUrl);
     if (!intervals.length) {

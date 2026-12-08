@@ -50,16 +50,32 @@ export async function fetchWithTimeout(
 
 export type ChatMessage = { role: "system" | "user" | "assistant" | "model"; content: string };
 
+function extractNonThoughtText(json: any): string {
+  const parts = json?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return "";
+  return parts
+    .filter((p: any) => !p?.thought && typeof p?.text === "string")
+    .map((p: any) => p.text)
+    .join("")
+    .trim();
+}
+
 /**
  * Call the Google Gemini API (OpenAI-compatible endpoint) for chat completions.
- * Used by: captions, translations, suggestions, background ideas, Pexels analysis.
+ * Used by: captions, translations, suggestions, background ideas, Carbon Orchestrator.
  */
 export async function geminiChat(
   model: string,
   messages: ChatMessage[],
   jsonMode = false,
   enableSearch = false,
-  options?: { temperature?: number; timeoutMs?: number; models?: string[] },
+  options?: {
+    temperature?: number;
+    timeoutMs?: number;
+    models?: string[];
+    role?: "orchestrator" | "executor";
+    thinkingLevel?: "low" | "medium" | "high";
+  },
 ): Promise<string> {
   const apiKeys = getApiKeys();
   if (!apiKeys.length) throw new Error("GEMINI_API_KEY не е конфигуриран в .env");
@@ -108,11 +124,14 @@ export async function geminiChat(
         : jsonMode && !enableSearch
           ? 0.3
           : 0.72;
+    const genCfg: any = { temperature: resolvedTemp };
     if (jsonMode && !enableSearch) {
-      body.generationConfig = { responseMimeType: "application/json", temperature: resolvedTemp };
-    } else {
-      body.generationConfig = { temperature: resolvedTemp };
+      genCfg.responseMimeType = "application/json";
     }
+    if (options?.thinkingLevel && /gemini-4|gemini-3/i.test(modelName)) {
+      genCfg.thinkingConfig = { thinkingLevel: options.thinkingLevel };
+    }
+    body.generationConfig = genCfg;
     if (enableSearch) {
       body.tools = [{ googleSearch: {} }];
     }
@@ -133,10 +152,11 @@ export async function geminiChat(
   };
 
   // Evergreen Auto-Latest Resolver: automatically discovers the newest available Gemini release
-  // while respecting AI_QUALITY_TIER (defaults to MAX_FREE_NO_EXTRA = $0 surprise Pro charges).
+  // and routes Boss/Orchestrator turns to Carbon while keeping worker turns on fast Hydrogen.
   const autoModels = await resolveLatestGeminiModels(apiKeys[0], {
     surface: "chat",
     requestedModel: model,
+    role: options?.role ?? "executor",
   });
   const uniqueModels = options?.models?.length
     ? Array.from(new Set([...options.models, ...autoModels]))
@@ -148,7 +168,7 @@ export async function geminiChat(
       const res = await fetchWithModel(currentModel, currentKey).catch(() => null);
       if (res && res.ok) {
         const json = await res.json();
-        const content = (json.candidates?.[0]?.content?.parts?.[0]?.text ?? "").trim();
+        const content = extractNonThoughtText(json);
         if (content) return content;
       }
       if (res) {
@@ -164,12 +184,15 @@ export async function geminiChat(
     }
   }
 
-  // Pass 2: Wait 2 seconds and retry gemini-4-hydrogen
+  // Pass 2: Wait 2 seconds and retry top fallback model
   await new Promise((r) => setTimeout(r, 2000));
-  const retryRes = await fetchWithModel("gemini-4-hydrogen", apiKeys[apiKeys.length - 1]).catch(() => null);
+  const fallbackRetryModel = uniqueModels.includes("gemini-4-hydrogen")
+    ? "gemini-4-hydrogen"
+    : uniqueModels[0] || "gemini-4-hydrogen";
+  const retryRes = await fetchWithModel(fallbackRetryModel, apiKeys[apiKeys.length - 1]).catch(() => null);
   if (retryRes && retryRes.ok) {
     const json = await retryRes.json();
-    const content = (json.candidates?.[0]?.content?.parts?.[0]?.text ?? "").trim();
+    const content = extractNonThoughtText(json);
     if (content) return content;
   }
 
@@ -180,8 +203,8 @@ export async function geminiChat(
 }
 
 /**
- * Analyzes an image (base64) using Gemini 2.5 Flash Vision.
- * Used for Haram filtering.
+ * Analyzes an image (base64) using Evergreen Flash/Hydrogen Vision.
+ * Used for Haram filtering and Post-Render Vision QA.
  */
 export async function geminiImageAnalysis(
   images: { base64: string; mimeType: string }[],
@@ -206,7 +229,7 @@ export async function geminiImageAnalysis(
   ];
 
   let lastErrorMsg = "";
-  const visionModels = await resolveLatestGeminiModels(apiKeys[0], { surface: "vision" });
+  const visionModels = await resolveLatestGeminiModels(apiKeys[0], { surface: "vision", role: "executor" });
 
   for (const apiKey of apiKeys) {
     for (const vModel of visionModels) {
@@ -242,7 +265,7 @@ export async function geminiImageAnalysis(
           continue;
         }
         const json = await res.json();
-        const content = (json.candidates?.[0]?.content?.parts?.[0]?.text ?? "").trim();
+        const content = extractNonThoughtText(json);
         if (content) return content;
       } catch (e: any) {
         lastErrorMsg = e.message;

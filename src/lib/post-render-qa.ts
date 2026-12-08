@@ -5,8 +5,19 @@ import path from "path";
 import { promisify } from "util";
 import { detectScriptureFromText } from "./tafsir.functions";
 import { areHadithKeysEquivalent } from "./fortress-guards";
+import { geminiImageAnalysis } from "./gemini";
+import { resolveFfmpegBin, resolveFfprobeBin } from "./ffmpeg-bin";
 
 const execFileAsync = promisify(execFile);
+
+export const POST_RENDER_VISION_QA_SYSTEM_RULES = `ПРОВЕРИ СТРИКТНО САМО ЗА РЕАЛНИ ВИЗУАЛНИ И СМИСЛОВИ ДЕФЕКТИ:
+1. Дали някой кадър е напълно черен, празен или визуално счупен?
+2. Дали горното заглавие, баджът/етикетът (напр. „КОРАН НА БЪЛГАРСКИ“, „СЪКРОВИЩА ОТ СУННАТА“), подзаглавието, централната графика или долните субтитри се застъпват/припокриват нечетливо, или дума е грубо срязана наполовина (напр. „МУХАМ“ вместо „МУХАММАД“)? Ако има застъпване или срязано свещено име — ВЪРНИ passed: false!
+3. Дали горното заглавие влиза в най-горните 14% на екрана (зоната на TikTok Search бара) или дали някой текст докосва/излиза близо до левия или десния ръб на екрана (трябва да има чист отстъп отляво и отдясно!), или има счупени символи (квадратчета/??? вместо кирилица)?
+4. Дали има забранени реалистични човешки лица с лицеви черти (очи, вежди, нос или уста) или животни? (ВАЖНО ХАЛАЛ ПРАВИЛО: Стилизираният 3D Салафи Халал Шейх БЕЗ лицеви черти — гладък лик без очи, без нос и без уста, със Сунна брада, бял тоуб, шимаг и бишт — както и плоските 2D силуети без лица са 100% ХАЛАЛ и ПОЗВОЛЕНИ! Върни passed: false САМО ако видиш реални очи/нос/уста или животно!)
+5. Дали има предмети, напомнящи магия, гадание или окултизъм (кристална топка, стъклена/светеща сфера на пиедестал, олтар, амулет, талисман, синьо око против уроки, окултен знак)? Ако има — ВЪРНИ passed: false!
+6. СМИСЛОВО ЕДИНСТВО (ЗАГЛАВИЕ СРЕЩУ ХАДИС/АЯТ): Провери дали горното заглавие на екрана отговаря на темата от изговорения текст/субтитрите! Ако заглавието горе обещава една тема (напр. „Защо отговорът на дуата Ви не закъснява“), а целият хадис/аят във видеото е за съвсем друга несвързана тема (напр. сражаване, зекят и неприкосновеност на имота) — ВЪРНИ passed: false!
+7. ЧИСТА БЪЛГАРСКА КИРИЛИЦА БЕЗ БЪГОВЕ (OCR ПРОВЕРКА): Провери абсолютно всички надписи в кадрите за слепени кирилско-латински думи или програмни грешки (напр. „УПОRESOURCE“, „LOADING“, „UNDEFINED“, английски етикети вместо български, сгрешени букви)! Единственият позволен латински надпис е водният знак „@ORHAN.ISLAM“ долу. Ако видиш дори 1 смесена кирилско-латинска дума — ВЪРНИ passed: false!`;
 
 export interface RenderQualityTelemetry {
   requested3DEngine?: boolean;
@@ -49,9 +60,9 @@ async function runCmd(bin: string, args: string[], timeoutMs = 15000): Promise<{
 }
 
 /**
- * Extracts 3 compact JPEG frames (at 15%, 50%, 85% of the finished MP4) and inspects them
- * in a single fast Gemini 3.8 Flash Vision call (~$0.001) to detect text overlap, cut-off subtitles,
- * blank/black frames, or layout defects BEFORE releasing the video to TikTok or Downloads.
+ * Extracts 8 compact JPEG frames across the finished MP4 and inspects them via
+ * Evergreen Gemini Vision (`geminiImageAnalysis`) to detect text overlap, cut-off subtitles,
+ * facial violations, blank/black frames, or layout defects BEFORE releasing to TikTok.
  */
 async function runVisualFrameAudit(params: {
   videoPath: string;
@@ -82,7 +93,7 @@ async function runVisualFrameAudit(params: {
   ];
   const timestamps = Array.from(new Set(rawStamps.filter((ts) => ts < Math.max(2.5, params.durationSec - 0.15))));
 
-  const inlineParts: Array<{ inline_data: { mime_type: string; data: string } }> = [];
+  const images: Array<{ base64: string; mimeType: string }> = [];
   try {
     for (let i = 0; i < timestamps.length; i++) {
       const framePath = path.join(tmpDir, `frame_${i}.jpg`);
@@ -107,11 +118,9 @@ async function runVisualFrameAudit(params: {
         );
         const buf = await fs.readFile(framePath);
         if (buf.length > 1000) {
-          inlineParts.push({
-            inline_data: {
-              mime_type: "image/jpeg",
-              data: buf.toString("base64"),
-            },
+          images.push({
+            mimeType: "image/jpeg",
+            base64: buf.toString("base64"),
           });
         }
       } catch {
@@ -119,7 +128,7 @@ async function runVisualFrameAudit(params: {
       }
     }
 
-    if (inlineParts.length === 0) {
+    if (images.length === 0) {
       return {
         passed: false,
         issues: ["Не успяхме да извлечем валидни кадри от готовото видео."],
@@ -132,16 +141,9 @@ async function runVisualFrameAudit(params: {
       : "";
 
     const prompt = `Ти си старши QA видео инспектор за вертикални 9:16 TikTok / Reels ислямски видеа на български.
-Пред теб са ${inlineParts.length} реални кадъра от вече рендирано финално MP4 видео (в началото, средата и края).
+Пред теб са ${images.length} реални кадъра от вече рендирано финално MP4 видео (в началото, средата и края).
 ${semanticHint}
-ПРОВЕРИ СТРИКТНО САМО ЗА РЕАЛНИ ВИЗУАЛНИ И СМИСЛОВИ ДЕФЕКТИ:
-1. Дали някой кадър е напълно черен, празен или визуално счупен?
-2. Дали горното заглавие, баджът/етикетът (напр. „КОРАН НА БЪЛГАРСКИ“, „СЪКРОВИЩА ОТ СУННАТА“), подзаглавието, централната графика или долните субтитри се застъпват/припокриват нечетливо, или дума е грубо срязана наполовина (напр. „МУХАМ“ вместо „МУХАММАД“)? Ако има застъпване или срязано свещено име — ВЪРНИ passed: false!
-3. Дали горното заглавие влиза в най-горните 14% на екрана (зоната на TikTok Search бара) или дали някой текст докосва/излиза близо до левия или десния ръб на екрана (трябва да има чист отстъп отляво и отдясно!), или има счупени символи (квадратчета/??? вместо кирилица)?
-4. Дали има забранени реалистични човешки лица (очи/нос/уста) или животни? (Забележка: плоски 2D минималистични силуети БЕЗ лицеви черти са 100% позволени!)
-5. Дали има предмети, напомнящи магия, гадание или окултизъм (кристална топка, стъклена/светеща сфера на пиедестал, олтар, амулет, талисман, синьо око против уроки, окултен знак)? Ако има — ВЪРНИ passed: false!
-6. СМИСЛОВО ЕДИНСТВО (ЗАГЛАВИЕ СРЕЩУ ХАДИС/АЯТ): Провери дали горното заглавие на екрана отговаря на темата от изговорения текст/субтитрите! Ако заглавието горе обещава една тема (напр. „Защо отговорът на дуата Ви не закъснява“), а целият хадис/аят във видеото е за съвсем друга несвързана тема (напр. сражаване, зекят и неприкосновеност на имота) — ВЪРНИ passed: false!
-7. ЧИСТА БЪЛГАРСКА КИРИЛИЦА БЕЗ БЪГОВЕ (OCR ПРОВЕРКА): Провери абсолютно всички надписи в кадрите за слепени кирилско-латински думи или програмни грешки (напр. „УПОRESOURCE“, „LOADING“, „UNDEFINED“, английски етикети вместо български, сгрешени букви)! Единственият позволен латински надпис е водният знак „@ORHAN.ISLAM“ долу. Ако видиш дори 1 смесена кирилско-латинска дума — ВЪРНИ passed: false!
+${POST_RENDER_VISION_QA_SYSTEM_RULES}
 
 Върни САМО валиден JSON обект:
 {
@@ -150,49 +152,30 @@ ${semanticHint}
   "summary": "1 кратко изречение на български"
 }`;
 
-    const models = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-flash-latest"];
-    for (const model of models) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [
-                {
-                  role: "user",
-                  parts: [{ text: prompt }, ...inlineParts],
-                },
-              ],
-              generationConfig: {
-                responseMimeType: "application/json",
-                temperature: 0.1,
-              },
-            }),
-          },
-        );
-        if (!res.ok) continue;
-        const json: any = await res.json();
-        const rawText = String(json?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
-        if (!rawText) continue;
-        const parsed = JSON.parse(rawText.replace(/```json/gi, "").replace(/```/g, "").trim());
-        const issues = Array.isArray(parsed.issues) ? parsed.issues.map(String).filter(Boolean) : [];
-        return {
-          passed: parsed.passed !== false && issues.length === 0,
-          issues,
-          summary: String(parsed.summary || "Визуалният одит на 3 кадъра премина успешно."),
-        };
-      } catch {
-        continue;
-      }
+    try {
+      const rawText = await geminiImageAnalysis(images, prompt, {
+        jsonMode: true,
+        timeoutMs: 45_000,
+      });
+      const cleaned = String(rawText || "").replace(/```json/gi, "").replace(/```/g, "").trim();
+      const firstBrace = cleaned.indexOf("{");
+      const lastBrace = cleaned.lastIndexOf("}");
+      const slice = firstBrace !== -1 && lastBrace > firstBrace ? cleaned.slice(firstBrace, lastBrace + 1) : cleaned;
+      const parsed = JSON.parse(slice);
+      const issues = Array.isArray(parsed.issues) ? parsed.issues.map(String).filter(Boolean) : [];
+      return {
+        passed: parsed.passed !== false && issues.length === 0,
+        issues,
+        summary: String(parsed.summary || `Визуалният одит на ${images.length} кадъра премина успешно.`),
+      };
+    } catch (visErr: any) {
+      console.warn("[post-render-qa] Visual frame audit warning:", visErr?.message || visErr);
+      return {
+        passed: true,
+        issues: [],
+        summary: `Визуалният Vision QA не получи отговор (${String(visErr?.message || "timeout").slice(0, 80)}; техническият одит е валиден).`,
+      };
     }
-
-    return {
-      passed: true,
-      issues: [],
-      summary: "Визуалният Vision QA не получи отговор (техническият одит е валиден).",
-    };
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
@@ -200,8 +183,8 @@ ${semanticHint}
 
 /**
  * Full Post-Render QA Gate:
- * 1. Technical ffprobe + volumedetect verification (resolution, 30fps, codec, duration, non-silent audio)
- * 2. 3-Frame Gemini 3.8 Flash Vision inspection on the actual finished MP4
+ * 1. Technical ffprobe + volumedetect verification (resolution, 60fps, codec, duration, non-silent audio)
+ * 2. 8-Frame Gemini Vision inspection on the actual finished MP4 via Evergreen resolver
  */
 export async function runPostRenderQAGate(params: {
   videoPath: string;
@@ -212,8 +195,8 @@ export async function runPostRenderQAGate(params: {
   renderTelemetry?: RenderQualityTelemetry;
   semanticContext?: PostRenderSemanticContext;
 }): Promise<PostRenderQAReport> {
-  const ffmpegBin = params.ffmpegPath || "ffmpeg";
-  const ffprobeBin = params.ffprobePath || "ffprobe";
+  const ffmpegBin = resolveFfmpegBin(params.ffmpegPath);
+  const ffprobeBin = resolveFfprobeBin(params.ffprobePath);
   const issues: string[] = [];
 
   // Deterministic 0ms Scripture Coherence Check: block title citation != rendered scriptureReference!

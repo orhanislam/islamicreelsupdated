@@ -19,10 +19,33 @@ async function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function writeGitHubOutput(key: string, val: string) {
+  const outPath = process.env.GITHUB_OUTPUT;
+  if (!outPath) return;
+  await fs.appendFile(outPath, `${key}=${val}\n`, "utf-8").catch(() => {});
+}
+
 async function main() {
+  const checkScheduleOnly = process.argv.includes("--check-schedule-only");
   const triggerMode = (process.env.TRIGGER_MODE || "manual").trim().toLowerCase() === "schedule"
     ? "schedule"
     : "manual";
+
+  const requestedAiTier = (
+    process.env.INPUT_AI_TIER ||
+    process.env.VAR_AUTOPILOT_AI_TIER ||
+    process.env.AI_QUALITY_TIER ||
+    ""
+  )
+    .trim()
+    .toUpperCase();
+  if (
+    requestedAiTier === "CARBON_ORCHESTRATOR" ||
+    requestedAiTier === "MAX_FREE_NO_EXTRA" ||
+    requestedAiTier === "ULTRA_PAID_PRO"
+  ) {
+    process.env.AI_QUALITY_TIER = requestedAiTier;
+  }
 
   const { ensureEphemeralContainerBootHydrationDirect, syncStudioStateWithSupabaseDirect } = await import(
     "../src/lib/studio-db"
@@ -34,9 +57,6 @@ async function main() {
     runAutopilotCycleDirect,
     writeAutopilotConfigDirect,
   } = await import("../src/lib/autopilot.functions");
-  const { activeRenderProgressMap, getJobsDir, listServerRenderJobsDirect } = await import(
-    "../src/lib/render.functions"
-  );
 
   // 1. Hydrate cloud state & guarantee new Kids-Cinema + 3D Salafi Shaykh engine migration
   await ensureEphemeralContainerBootHydrationDirect();
@@ -57,6 +77,15 @@ async function main() {
   const inputVisualMode = (process.env.INPUT_VISUAL_MODE || process.env.VAR_AUTOPILOT_VISUAL_MODE || "").trim() as any;
   const inputCharacters = (process.env.INPUT_CHARACTERS || process.env.VAR_AUTOPILOT_CHARACTERS || "").trim() as any;
   const inputStyle = (process.env.INPUT_STYLE || process.env.VAR_AUTOPILOT_STYLE || "").trim() as any;
+  const resolvedAiTier = (
+    requestedAiTier === "CARBON_ORCHESTRATOR" ||
+    requestedAiTier === "MAX_FREE_NO_EXTRA" ||
+    requestedAiTier === "ULTRA_PAID_PRO"
+      ? requestedAiTier
+      : initialCfg.aiQualityTier || "CARBON_ORCHESTRATOR"
+  ) as "CARBON_ORCHESTRATOR" | "MAX_FREE_NO_EXTRA" | "ULTRA_PAID_PRO";
+  process.env.AI_QUALITY_TIER = resolvedAiTier;
+
   const inputPostMode = (
     process.env.INPUT_POST_MODE ||
     process.env.VAR_AUTOPILOT_POST_MODE ||
@@ -73,6 +102,57 @@ async function main() {
       initialCfg.hasUploadPostApiKey,
   );
 
+  // Fast pre-check path for GitHub Actions workflow before installing FFmpeg / Whisper / Chrome
+  if (checkScheduleOnly) {
+    if (triggerMode !== "schedule") {
+      console.log(`⚡ Manual trigger detected -> SHOULD_RUN=true (AI tier=${resolvedAiTier})`);
+      await writeGitHubOutput("SHOULD_RUN", "true");
+      return;
+    }
+    const effectiveEnabled =
+      envEnabledRaw === "true" || envEnabledRaw === "false" ? envEnabledRaw === "true" : initialCfg.enabled;
+    if (!effectiveEnabled) {
+      console.log("⏸️ Автопилотът е изключен (AUTOPILOT_ENABLED=false) -> SHOULD_RUN=false");
+      await writeGitHubOutput("SHOULD_RUN", "false");
+      return;
+    }
+    const bgNow = getBulgarianTime();
+    const effectiveTimes = envScheduleList && envScheduleList.length > 0 ? envScheduleList : initialCfg.scheduleTimes;
+    const doneSet = new Set<string>(initialCfg.completedScheduleSlots || []);
+    if (initialCfg.lastRunScheduleSlot) doneSet.add(initialCfg.lastRunScheduleSlot);
+
+    let activeSlot: string | undefined;
+    for (const slot of effectiveTimes) {
+      const [sH, sM] = slot.split(":").map(Number);
+      if (Number.isNaN(sH) || Number.isNaN(sM)) continue;
+      const slotMin = sH * 60 + sM;
+      let signedDiff = bgNow.totalMinutes - slotMin;
+      if (signedDiff > 720) signedDiff -= 1440;
+      if (signedDiff < -720) signedDiff += 1440;
+
+      const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(bgNow, slot, 35);
+      const canonicalKey = `${targetDateKey}_slot_${slot}`;
+      if (doneSet.has(canonicalKey) || doneSet.has(prepSlotKey) || doneSet.has(postSlotKey)) continue;
+      if (signedDiff >= -35 && signedDiff <= 35) {
+        activeSlot = slot;
+        break;
+      }
+    }
+
+    if (activeSlot) {
+      console.log(`⏰ Активен БГ слот (${bgNow.timeHm} ≈ ${activeSlot}) -> SHOULD_RUN=true`);
+      await writeGitHubOutput("SHOULD_RUN", "true");
+    } else {
+      console.log(`⏱️ Извън часовите прозорци (${bgNow.timeHm} ч., график: ${effectiveTimes.join(", ")}) -> SHOULD_RUN=false`);
+      await writeGitHubOutput("SHOULD_RUN", "false");
+    }
+    return;
+  }
+
+  const { activeRenderProgressMap, getJobsDir, listServerRenderJobsDirect } = await import(
+    "../src/lib/render.functions"
+  );
+
   const cfg = await writeAutopilotConfigDirect({
     ...(envEnabledRaw === "true" || envEnabledRaw === "false"
       ? { enabled: envEnabledRaw === "true" }
@@ -81,6 +161,7 @@ async function main() {
     visualMode: inputVisualMode || initialCfg.visualMode || "kids_cinema",
     kidsCinemaCharacters: inputCharacters || initialCfg.kidsCinemaCharacters || "shaykh_3d_halal",
     kidsCinemaStyle: inputStyle || initialCfg.kidsCinemaStyle || "auto_live_rotate",
+    aiQualityTier: resolvedAiTier,
     uploadPostEnabled: !renderOnly && hasTikTokCredentials,
     ...(inputPostMode === "DIRECT_POST" || inputPostMode === "SELF_ONLY" || inputPostMode === "MEDIA_UPLOAD"
       ? { tiktokPostMode: inputPostMode }
@@ -91,7 +172,7 @@ async function main() {
   console.log("==================================================================");
   console.log("🕌 Nur Islamic Reels — 16 GB Cloud Autopilot & 1080p60 3D Renderer");
   console.log(`   🇧🇬 Българско време: ${bgNow.fullText}`);
-  console.log(`   🎯 Режим: ${triggerMode.toUpperCase()} | Engine: ${cfg.visualMode} | Герой: ${cfg.kidsCinemaCharacters} | Стил: ${cfg.kidsCinemaStyle}`);
+  console.log(`   🧠 AI Оркестратор: ${cfg.aiQualityTier} | Engine: ${cfg.visualMode} | Герой: ${cfg.kidsCinemaCharacters} | Стил: ${cfg.kidsCinemaStyle}`);
   console.log(`   📤 TikTok режим: ${renderOnly ? "RENDER_ONLY (само за сваляне)" : hasTikTokCredentials ? cfg.tiktokPostMode : "RENDER_ONLY (няма добавен TikTok ключ все още)"}`);
   console.log("==================================================================");
 
@@ -219,11 +300,16 @@ async function main() {
     await fs.copyFile(srcThumb, dstThumb).catch(() => {});
 
     const pinnedTxt = await fs.readFile(srcPinned, "utf-8").catch(() => job.pinnedComment || "");
+    const orchModel = job.data?.orchestratorModel || cfg.aiQualityTier || "CARBON_ORCHESTRATOR";
+    const qaScore = job.qaReport?.score;
+    const qaSummary = job.qaReport?.visualSummary || "";
+    const privacyMode = renderOnly ? "RENDER_ONLY" : cfg.tiktokPostMode || "SELF_ONLY";
     const captionBundle = [
       `ЗАГЛАВИЕ: ${job.title || ""}`,
       `SEO ЗАГЛАВИЕ: ${job.seoTitle || ""}`,
-      `ENGINE: ${job.data?.visualMode || cfg.visualMode} | ГЕРОЙ: ${job.data?.kidsCinemaCharacters || cfg.kidsCinemaCharacters} | СТИЛ: ${job.data?.kidsCinemaStyle || ""}`,
-      `TIKTOK КАЧЕНО: ${job.tiktokPublished ? `ДА (${job.tiktokPublishRequestId || "OK"})` : "НЕ (Готово за ръчно/авто сваляне)"}`,
+      `AI ОРКЕСТРАТОР: ${orchModel} | ENGINE: ${job.data?.visualMode || cfg.visualMode} | ГЕРОЙ: ${job.data?.kidsCinemaCharacters || cfg.kidsCinemaCharacters} | СТИЛ: ${job.data?.kidsCinemaStyle || ""}`,
+      `QA ОДИТ: ${typeof qaScore === "number" ? `${qaScore}/100` : "n/a"}${qaSummary ? ` (${qaSummary})` : ""}`,
+      `TIKTOK КАЧЕНО (${privacyMode}): ${job.tiktokPublished ? `ДА (${job.tiktokPublishRequestId || "OK"})` : "НЕ (Готово за ръчно/авто сваляне)"}`,
       "",
       "=== TIKTOK ОПИСАНИЕ И ХАШТАГОВЕ ===",
       job.viralCaption || "",
@@ -238,19 +324,24 @@ async function main() {
       jobId: job.id,
       title: job.title,
       seoTitle: job.seoTitle,
+      orchestratorModel: orchModel,
       visualMode: job.data?.visualMode || cfg.visualMode,
       kidsCinemaCharacters: job.data?.kidsCinemaCharacters || cfg.kidsCinemaCharacters,
       kidsCinemaStyle: job.data?.kidsCinemaStyle,
+      qaScore,
+      qaVisualSummary: qaSummary,
       sizeMb: Number((mp4Stat.size / (1024 * 1024)).toFixed(2)),
       tiktokPublished: Boolean(job.tiktokPublished),
+      privacyMode,
       tiktokPublishError: job.tiktokPublishError,
+      pinnedComment: pinnedTxt,
       mp4File: path.basename(dstMp4),
       coverFile: path.basename(dstThumb),
       captionFile: path.basename(dstCaption),
       completedAtIso: new Date().toISOString(),
     });
     console.log(
-      `✅ Готово 1080p60 видео: "${job.title}" (${(mp4Stat.size / (1024 * 1024)).toFixed(1)} MB) -> ${path.basename(dstMp4)}`,
+      `✅ Готово 1080p60 видео: "${job.title}" (${(mp4Stat.size / (1024 * 1024)).toFixed(1)} MB, QA=${qaScore ?? "?"}/100, Orchestrator=${orchModel}) -> ${path.basename(dstMp4)}`,
     );
   }
 

@@ -62,6 +62,10 @@ import {
   isInvalidSacredQuoteText,
   type ScriptAuditReport,
 } from "./smart-script-auditor";
+import {
+  auditAndSanitizePinnedComment,
+  orchestrateProposalAndCommentWithCarbon,
+} from "./carbon-orchestrator";
 
 
 export type ManagerAction = {
@@ -127,6 +131,8 @@ export type VideoProposal = {
   auditReport?: ScriptAuditReport;
   fullDalilText?: string;
   arabicScriptureText?: string;
+  pinnedComment?: string;
+  orchestratorModel?: string;
 };
 
 export function cleanProposalTitle(rawTitle: string): string {
@@ -1489,8 +1495,11 @@ ${userTopic}${preGroundingPrompt ? `\n\n${preGroundingPrompt}` : ""}
   if (parsed.proposal) {
     await enrichProposalWithFullScripture(parsed.proposal);
     await enrichProposalWithAuthenticTafsir(parsed.proposal);
-    // Gate 1 (Pre-Proposal): Verify Arabic↔Bulgarian translation & Salafi meaning with Gemini 4 Neon BEFORE showing to user!
+    // Gate 1 (Pre-Proposal): Verify Arabic↔Bulgarian translation & Salafi meaning BEFORE Carbon Boss review!
     parsed.proposal = await verifyScriptureTranslationAndMeaningWithAI(parsed.proposal as any);
+    // Gate 2 (Boss = Gemini 4 Carbon Orchestrator): polish complete 3D title, 4-step script & bespoke Salafi pinned comment!
+    const carbonRes = await orchestrateProposalAndCommentWithCarbon(parsed.proposal as any);
+    parsed.proposal = carbonRes.proposal as VideoProposal;
     // Deterministic 5-pass Salafi & Grammar self-healing convergence
     const { proposal: auditedProp, report } = auditAndRefineProposal(parsed.proposal as any, { maxPasses: 5 });
     parsed.proposal = auditedProp as VideoProposal;
@@ -2102,6 +2111,13 @@ export function sanitizeProposalFields(p: VideoProposal): VideoProposal {
   if (p.summaryBg) p.summaryBg = sanitizeTheologicalRespect(p.summaryBg);
   if (p.themeBg) p.themeBg = sanitizeTheologicalRespect(p.themeBg);
   if (p.fullDalilText) p.fullDalilText = sanitizeTheologicalRespect(enrichUnfamiliarQuranicTerms(p.fullDalilText));
+  if (p.pinnedComment) {
+    p.pinnedComment = auditAndSanitizePinnedComment(p.pinnedComment, {
+      title: p.title,
+      explanation: p.scriptWorkflow?.explanation || p.summaryBg,
+      actionStep: p.scriptWorkflow?.actionStep,
+    }).comment;
+  }
   if (p.scriptWorkflow) {
     const sw = p.scriptWorkflow;
     if (sw.hookQuestion) sw.hookQuestion = sanitizeTheologicalRespect(sw.hookQuestion);
@@ -2958,6 +2974,9 @@ export async function confirmAndGenerateVideoDirect(input: {
         visualMode: (proposal as any).visualMode || undefined, // undefined -> render resolves autopilot config (default kids_cinema)
         kidsCinemaStyle: (proposal as any).kidsCinemaStyle || undefined,
         kidsCinemaCharacters: (proposal as any).kidsCinemaCharacters || undefined,
+        kidsCinemaPlan: (proposal as any).kidsCinemaPlan || undefined,
+        kidsCinemaLockedPlates: (proposal as any).kidsCinemaLockedPlates || undefined,
+        kidsCinema: (proposal as any).kidsCinema || undefined,
         liveRenderSeed:
           typeof (proposal as any).liveRenderSeed === "number" ? (proposal as any).liveRenderSeed : undefined,
         forceReuseStoryboard:
@@ -2966,6 +2985,9 @@ export async function confirmAndGenerateVideoDirect(input: {
             : undefined,
         liveAccentStyle: (proposal as any).liveAccentStyle || "noor_gold",
         motionStoryboard: (proposal as any).motionStoryboard,
+        pinnedComment: (proposal as any).pinnedComment,
+        customPinnedComment: (proposal as any).pinnedComment,
+        orchestratorModel: (proposal as any).orchestratorModel,
       },
     });
 
