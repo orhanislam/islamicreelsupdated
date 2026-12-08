@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="bg" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🕌 Nur Islamic Reels — 24/7 Облачно Студио & Автопилот (16 GB Сървър)</title>
+  <style>
+    :root {
+      --bg: #050913;
+      --card: #0b1222;
+      --card-2: #0f192e;
+      --border: rgba(245, 199, 107, 0.22);
+      --gold: #f5c76b;
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #0f2138 0%, var(--bg) 58%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      padding: 18px 14px 48px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+    .hero {
+      background: linear-gradient(135deg, rgba(16,185,129,0.14), rgba(245,199,107,0.10), rgba(11,18,34,0.95));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.45);
+    }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .logo {
+      width: 48px; height: 48px; border-radius: 14px;
+      background: linear-gradient(135deg, var(--gold), var(--emerald));
+      color: #04130e; font-size: 25px; font-weight: 900;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    h1 { margin: 0; font-size: 19px; color: #fde68a; letter-spacing: -0.01em; }
+    .sub { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      font-size: 11.5px; font-weight: 700; padding: 6px 11px; border-radius: 999px;
+      background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.4); color: #a7f3d0;
+    }
+    .pill.gold {
+      background: rgba(245,199,107,0.14); border-color: rgba(245,199,107,0.45); color: #fde68a;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 820px) { .grid-2 { grid-template-columns: 1.15fr 0.85fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+    }
+    .card.highlight { border-color: var(--border); }
+    .card-title {
+      margin: 0 0 12px; font-size: 15px; font-weight: 800; color: #fde68a;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    label { display: block; font-size: 11.5px; font-weight: 700; color: #cbd5e1; margin: 10px 0 5px; }
+    input, select {
+      width: 100%; padding: 9px 11px; border-radius: 10px;
+      border: 1px solid rgba(148,163,184,0.28); background: #050a15; color: #fff;
+      font-size: 13px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--emerald); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 11px 15px; border-radius: 12px; border: 0; font-weight: 800; font-size: 13.5px;
+      cursor: pointer; transition: transform 0.08s, opacity 0.15s; text-decoration: none;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      width: 100%; margin-top: 14px;
+      background: linear-gradient(90deg, #f59e0b, #10b981); color: #04120d;
+      box-shadow: 0 8px 24px rgba(16,185,129,0.25);
+    }
+    .btn-outline {
+      background: var(--card-2); color: #e2e8f0; border: 1px solid rgba(148,163,184,0.3);
+      font-size: 12px; padding: 7px 11px; border-radius: 9px;
+    }
+    .btn-emerald {
+      background: rgba(16,185,129,0.2); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.45);
+      font-size: 12px; padding: 7px 11px; border-radius: 9px;
+    }
+    .runs-list { display: grid; gap: 10px; margin-top: 10px; }
+    .run-item {
+      background: var(--card-2); border: 1px solid rgba(148,163,184,0.16);
+      border-radius: 13px; padding: 12px 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .run-title { font-weight: 700; font-size: 13px; color: #f1f5f9; }
+    .run-meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+    }
+    .badge.ok { background: rgba(16,185,129,0.2); color: #6ee7b7; }
+    .badge.run { background: rgba(245,158,11,0.22); color: #fcd34d; animation: pulse 1.5s infinite; }
+    .badge.err { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+    .toast {
+      margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 12.5px; display: none;
+    }
+    .toast.show { display: block; }
+    .toast.ok { background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.45); color: #a7f3d0; }
+    .toast.err { background: rgba(239,68,68,0.16); border: 1px solid rgba(239,68,68,0.45); color: #fecaca; }
+    .hint { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+    code { background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 5px; color: #fde68a; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="brand">
+        <div class="logo">ن</div>
+        <div>
+          <h1>Nur Islamic Reels — 24/7 Облачно Студио ($0 / 16 GB RAM)</h1>
+          <p class="sub">Kids-Cinema + 3D Salafi Халал Шейх • 1080×1920 @ 60fps • Автопилот по Българско време</p>
+        </div>
+      </div>
+      <div class="pills">
+        <span class="pill" id="bgClockPill">🇧🇬 Зареждане...</span>
+        <span class="pill gold">⚡ 4 CPU • 16 GB RAM • Безплатен Сървър</span>
+      </div>
+    </header>
+
+    <!-- GitHub Connection Bar -->
+    <section class="card">
+      <div class="card-title">
+        <span>🔐 Свързване за 1-Клик Управление от Телефон / Компютър</span>
+        <span id="authBadge" class="badge err">Само преглед (не е въведен ключ)</span>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <input
+          type="password"
+          id="ghTokenInput"
+          placeholder="Постави GitHub Token (ghp_... или github_pat_...) — пази се САМО в твоя браузър"
+          style="flex:1; min-width:230px;"
+        />
+        <button class="btn btn-emerald" id="saveTokenBtn" type="button">💾 Запази в браузъра</button>
+        <a
+          class="btn btn-outline"
+          href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Nur+Islamic+Reels+Cloud+Panel"
+          target="_blank"
+          rel="noopener noreferrer"
+        >🔑 Вземи GitHub Token (10 сек)</a>
+      </div>
+      <p class="hint">
+        Токенът остава единствено в <code>localStorage</code> на твоето устройство и служи за стартиране на 1080p60 рендери, промяна на часовете и директно сваляне на MP4 видеата.
+      </p>
+    </section>
+
+    <div class="grid-2">
+      <!-- 1-Click Render & Publish Card -->
+      <section class="card highlight">
+        <h2 class="card-title">🎬 Генерирай 1080p60 Видео с Новия Engine</h2>
+
+        <label>🎨 Визуален Двигател:</label>
+        <select id="visualMode">
+          <option value="kids_cinema" selected>🎬 Kids-Cinema + 3D Свят (Нов Engine — Препоръчан)</option>
+          <option value="live_tiktok_cinema">✨ Sabr × SafiDeen 2.5D Кино</option>
+          <option value="tanzil_vector">🎨 2D Tanzil Вектор</option>
+          <option value="pexels_broll">📹 Реални Pexels Кадри</option>
+        </select>
+
+        <div class="row">
+          <div>
+            <label>👳‍♂️ 3D Герой в сцените:</label>
+            <select id="characters">
+              <option value="shaykh_3d_halal" selected>🎬 3D Salafi Шейх (Халал)</option>
+              <option value="faceless_silhouettes">👤 Силуети без лица</option>
+              <option value="none">🕌 Без фигури (Само свят)</option>
+            </select>
+          </div>
+          <div>
+            <label>🖌️ Художествен стил:</label>
+            <select id="style">
+              <option value="auto_live_rotate" selected>🔄 Авто-ротация (6 стила)</option>
+              <option value="sabr_3d_diorama">🕌 Sabr 3D Диорама</option>
+              <option value="safideen_velvet_gold">✨ SafiDeen Кадифе & Злато</option>
+              <option value="painterly_ghibli">🌿 Живописен (Ghibli)</option>
+              <option value="stylized_3d_pixar">🎬 Стилизиран 3D</option>
+              <option value="storybook_cartoon_saloon">📖 Илюстрована притча</option>
+              <option value="flat_vector_safideen">🎨 Изчистен вектор</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>📖 Тип съдържание:</label>
+            <select id="contentMode">
+              <option value="explained_mix" selected>🔄 Смесено (Коран + Сахих Хадис)</option>
+              <option value="quran_only">📖 Само Коран (Тефсир ас-Са'ди)</option>
+              <option value="hadith_only">📜 Само Сахих Хадиси с Шарх</option>
+            </select>
+          </div>
+          <div>
+            <label>📤 Качване в TikTok:</label>
+            <select id="postMode">
+              <option value="RENDER_ONLY">📥 Само рендер за сваляне (Тест без TikTok)</option>
+              <option value="SELF_ONLY" selected>🔒 TikTok Чернова (Само за мен)</option>
+              <option value="DIRECT_POST">🚀 TikTok Директно Публично</option>
+              <option value="MEDIA_UPLOAD">📱 TikTok Inbox Чернова</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>✍️ Тема по избор (по желание):</label>
+            <input type="text" id="topicInput" placeholder="Празно = автоматичен 30-дневен Таухид избор" />
+          </div>
+          <div>
+            <label>🔢 Брой видеа:</label>
+            <select id="countInput">
+              <option value="1" selected>1 видео (1080p60)</option>
+              <option value="2">2 видеа</option>
+              <option value="3">3 видеа</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="startRenderBtn" type="button">
+          🚀 Стартирай 1080p60 Рендер на 16 GB Сървъра
+        </button>
+        <div id="renderToast" class="toast"></div>
+      </section>
+
+      <!-- 24/7 Autopilot Schedule Settings -->
+      <section class="card">
+        <h2 class="card-title">
+          <span>🤖 24/7 Автопилот по Българско Време</span>
+          <span class="badge ok" id="apStatusBadge">24/7 Активен</span>
+        </h2>
+
+        <label>電源 Статус на Автопилота:</label>
+        <select id="apEnabled">
+          <option value="true" selected>✅ ВКЛЮЧЕН (Работи 24/7 без заспиване)</option>
+          <option value="false">⏸️ ПАУЗА (Само ръчно пускане)</option>
+        </select>
+
+        <label>⏰ Часове за автоматично рендиране и качване (БГ време):</label>
+        <input type="text" id="apScheduleTimes" value="12:00, 17:30, 20:00" placeholder="12:00, 17:30, 20:00" />
+
+        <label>🎯 Режим на автоматично качване в TikTok:</label>
+        <select id="apPostMode">
+          <option value="SELF_ONLY" selected>🔒 Чернова (Само за мен — SELF_ONLY)</option>
+          <option value="DIRECT_POST">🚀 Директно Публично (PUBLIC)</option>
+          <option value="RENDER_ONLY">📥 Само рендер за сваляне в панела</option>
+        </select>
+
+        <button class="btn btn-emerald" style="width:100%; margin-top:14px; padding:10px;" id="saveAutopilotBtn" type="button">
+          💾 Запази 24/7 Автопилот Графика
+        </button>
+        <div id="apToast" class="toast"></div>
+
+        <p class="hint" style="margin-top:14px;">
+          🛡️ <strong>Защо този сървър не спира никога:</strong> Всеки рендер стартира чиста машина с <strong>4 CPU + 16 GB RAM</strong> в GitHub Actions, пази 30-дневната Салафи памет за уникалност и никога не пълни диск.
+        </p>
+        <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px;">
+          <a class="btn btn-outline" href="https://github.com/orhanislam/islamicreelsupdated/settings/secrets/actions" target="_blank" rel="noopener noreferrer">
+            🔑 API Ключове (GEMINI / TIKTOK)
+          </a>
+          <a class="btn btn-outline" href="https://github.com/orhanislam/islamicreelsupdated/actions/workflows/nur-autopilot-24x7.yml" target="_blank" rel="noopener noreferrer">
+            📜 Пълни Сървърни Логове
+          </a>
+        </div>
+      </section>
+    </div>
+
+    <!-- Live Renders & Direct MP4 Downloads -->
+    <section class="card">
+      <div class="card-title">
+        <span>📥 Последни 1080p60 Рендери & Директно Сваляне на Видеа</span>
+        <button class="btn btn-outline" id="refreshRunsBtn" type="button">🔄 Обнови</button>
+      </div>
+      <div id="runsContainer" class="runs-list">
+        <div class="hint">Зареждане на последните задачи от облачния сървър...</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const OWNER = "orhanislam";
+    const REPO = "islamicreelsupdated";
+    const WORKFLOW = "nur-autopilot-24x7.yml";
+    const TOKEN_KEY = "nur_studio_gh_token";
+
+    const el = (id) => document.getElementById(id);
+    const getToken = () => (localStorage.getItem(TOKEN_KEY) || "").trim();
+
+    function updateClock() {
+      try {
+        const now = new Date();
+        const fmt = new Intl.DateTimeFormat("bg-BG", {
+          timeZone: "Europe/Sofia",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          day: "2-digit",
+          month: "2-digit",
+        }).format(now);
+        el("bgClockPill").textContent = "🇧🇬 БГ време: " + fmt;
+      } catch {}
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function showToast(id, msg, ok = true) {
+      const box = el(id);
+      box.className = "toast show " + (ok ? "ok" : "err");
+      box.textContent = msg;
+    }
+
+    function ghHeaders(withAuth = true) {
+      const h = { Accept: "application/vnd.github+json" };
+      const t = getToken();
+      if (withAuth && t) h.Authorization = "Bearer " + t;
+      return h;
+    }
+
+    async function verifyAuthAndLoadVars() {
+      const t = getToken();
+      if (!t) {
+        el("authBadge").className = "badge err";
+        el("authBadge").textContent = "Само преглед (въведи GitHub Token)";
+        return;
+      }
+      el("ghTokenInput").value = t;
+      try {
+        const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/variables`, {
+          headers: ghHeaders(true),
+        });
+        if (r.ok) {
+          el("authBadge").className = "badge ok";
+          el("authBadge").textContent = "✅ Свързан с 16 GB Сървъра";
+          const data = await r.json();
+          const vars = {};
+          for (const v of data.variables || []) vars[v.name] = v.value;
+          if (vars.AUTOPILOT_ENABLED) {
+            el("apEnabled").value = vars.AUTOPILOT_ENABLED;
+            el("apStatusBadge").textContent = vars.AUTOPILOT_ENABLED === "false" ? "На пауза" : "24/7 Активен";
+            el("apStatusBadge").className = "badge " + (vars.AUTOPILOT_ENABLED === "false" ? "err" : "ok");
+          }
+          if (vars.AUTOPILOT_SCHEDULE_TIMES) el("apScheduleTimes").value = vars.AUTOPILOT_SCHEDULE_TIMES;
+          if (vars.AUTOPILOT_POST_MODE) el("apPostMode").value = vars.AUTOPILOT_POST_MODE;
+        } else {
+          el("authBadge").className = "badge err";
+          el("authBadge").textContent = "❌ Невалиден токен (нужни са repo + workflow права)";
+        }
+      } catch {}
+    }
+
+    el("saveTokenBtn").addEventListener("click", () => {
+      const val = el("ghTokenInput").value.trim();
+      if (!val) {
+        localStorage.removeItem(TOKEN_KEY);
+      } else {
+        localStorage.setItem(TOKEN_KEY, val);
+      }
+      verifyAuthAndLoadVars();
+      loadRuns();
+    });
+
+    async function upsertRepoVar(name, value) {
+      const url = `https://api.github.com/repos/${OWNER}/${REPO}/actions/variables/${name}`;
+      const patchRes = await fetch(url, {
+        method: "PATCH",
+        headers: { ...ghHeaders(true), "Content-Type": "application/json" },
+        body: JSON.stringify({ name, value: String(value) }),
+      });
+      if (patchRes.status === 404) {
+        const postRes = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/variables`, {
+          method: "POST",
+          headers: { ...ghHeaders(true), "Content-Type": "application/json" },
+          body: JSON.stringify({ name, value: String(value) }),
+        });
+        if (!postRes.ok) throw new Error(`HTTP ${postRes.status} при запис на ${name}`);
+      } else if (!patchRes.ok) {
+        throw new Error(`HTTP ${patchRes.status} при обновяване на ${name}`);
+      }
+    }
+
+    el("saveAutopilotBtn").addEventListener("click", async () => {
+      if (!getToken()) {
+        showToast("apToast", "Първо постави и запази своя GitHub Token най-горе!", false);
+        return;
+      }
+      const btn = el("saveAutopilotBtn");
+      btn.disabled = true;
+      try {
+        const enabled = el("apEnabled").value;
+        const times = el("apScheduleTimes").value
+          .split(/[,\s]+/)
+          .map((s) => s.trim())
+          .filter((s) => /^\d{2}:\d{2}$/.test(s))
+          .join(",");
+        if (!times) throw new Error("Въведи поне един валиден час във формат ЧЧ:ММ (напр. 12:00, 17:30, 20:00)");
+        await upsertRepoVar("AUTOPILOT_ENABLED", enabled);
+        await upsertRepoVar("AUTOPILOT_SCHEDULE_TIMES", times);
+        await upsertRepoVar("AUTOPILOT_POST_MODE", el("apPostMode").value);
+        await upsertRepoVar("AUTOPILOT_VISUAL_MODE", el("visualMode").value);
+        await upsertRepoVar("AUTOPILOT_CHARACTERS", el("characters").value);
+        await upsertRepoVar("AUTOPILOT_STYLE", el("style").value);
+        showToast("apToast", `✅ Запазено! 24/7 Автопилотът следи часовете: ${times} (БГ време).`, true);
+        verifyAuthAndLoadVars();
+      } catch (e) {
+        showToast("apToast", "❌ Грешка: " + (e.message || e), false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    el("startRenderBtn").addEventListener("click", async () => {
+      if (!getToken()) {
+        showToast("renderToast", "Първо постави и запази своя GitHub Token в полето най-горе!", false);
+        return;
+      }
+      const btn = el("startRenderBtn");
+      btn.disabled = true;
+      try {
+        const res = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`,
+          {
+            method: "POST",
+            headers: { ...ghHeaders(true), "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ref: "main",
+              inputs: {
+                topic: el("topicInput").value.trim(),
+                visual_mode: el("visualMode").value,
+                characters: el("characters").value,
+                style: el("style").value,
+                content_mode: el("contentMode").value,
+                post_mode: el("postMode").value,
+                count: el("countInput").value,
+              },
+            }),
+          }
+        );
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error(`HTTP ${res.status}: ${txt.slice(0, 140)}`);
+        }
+        showToast(
+          "renderToast",
+          "🚀 Стартирано! 16 GB облачният сървър вече генерира гласа и рендира 1080p60 видеото с 3D Шейха (ще се появи в списъка долу след ~5 сек).",
+          true
+        );
+        setTimeout(loadRuns, 4500);
+      } catch (e) {
+        showToast("renderToast", "❌ Грешка при стартиране: " + (e.message || e), false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    async function downloadArtifactZip(artifactId, name, btnEl) {
+      if (!getToken()) {
+        alert("Въведи своя GitHub Token най-горе, за да сваляш директно MP4 файловете.");
+        return;
+      }
+      const orig = btnEl.textContent;
+      btnEl.disabled = true;
+      btnEl.textContent = "⏳ Сваляне...";
+      try {
+        const r = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/actions/artifacts/${artifactId}/zip`,
+          { headers: ghHeaders(true) }
+        );
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const blob = await r.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${name}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      } catch (e) {
+        alert("Грешка при сваляне: " + (e.message || e));
+      } finally {
+        btnEl.disabled = false;
+        btnEl.textContent = orig;
+      }
+    }
+    window.__dlArtifact = downloadArtifactZip;
+
+    async function loadRuns() {
+      const box = el("runsContainer");
+      try {
+        const hasTok = Boolean(getToken());
+        const r = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/runs?per_page=8`,
+          { headers: ghHeaders(hasTok) }
+        );
+        if (!r.ok) {
+          box.innerHTML = `<div class="hint">Сървърният workflow се активира при първото качване... (HTTP ${r.status})</div>`;
+          return;
+        }
+        const data = await r.json();
+        const runs = data.workflow_runs || [];
+        if (runs.length === 0) {
+          box.innerHTML = `<div class="hint">Все още няма стартирани облачни рендери. Натисни <strong>„🚀 Стартирай 1080p60 Рендер“</strong> горе за първи тест!</div>`;
+          return;
+        }
+
+        const itemsHtml = await Promise.all(
+          runs.map(async (run) => {
+            const isRunning = run.status !== "completed";
+            const isOk = run.conclusion === "success";
+            const badgeClass = isRunning ? "run" : isOk ? "ok" : "err";
+            const badgeText = isRunning
+              ? "🟡 Рендира се (1080p60)..."
+              : isOk
+              ? "🟢 Завършено"
+              : `🔴 ${run.conclusion || "Грешка"}`;
+            const startedBg = new Intl.DateTimeFormat("bg-BG", {
+              timeZone: "Europe/Sofia",
+              day: "2-digit",
+              month: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+            }).format(new Date(run.created_at));
+            const triggerLabel = run.event === "schedule" ? "🤖 Автопилот по график" : "⚡ Ръчен старт от панела";
+
+            let artifactBtn = "";
+            if (run.status === "completed" && isOk) {
+              try {
+                const arRes = await fetch(run.artifacts_url, { headers: ghHeaders(hasTok) });
+                if (arRes.ok) {
+                  const arData = await arRes.json();
+                  const art = (arData.artifacts || []).find((a) => !a.expired);
+                  if (art) {
+                    const mb = (art.size_in_bytes / (1024 * 1024)).toFixed(1);
+                    artifactBtn = hasTok
+                      ? `<button class="btn btn-emerald" onclick="window.__dlArtifact(${art.id}, '${art.name}', this)">📥 Свали MP4 + Корица (${mb} MB)</button>`
+                      : `<a class="btn btn-emerald" href="${run.html_url}" target="_blank" rel="noopener">📥 Отвори за сваляне (${mb} MB)</a>`;
+                  }
+                }
+              } catch {}
+            }
+
+            return `<div class="run-item">
+              <div>
+                <div class="run-title">#${run.run_number} • ${triggerLabel} <span class="badge ${badgeClass}">${badgeText}</span></div>
+                <div class="run-meta">🕒 Старт: ${startedBg} ч. (БГ време)</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                ${artifactBtn}
+                <a class="btn btn-outline" href="${run.html_url}" target="_blank" rel="noopener">📜 Лог на живо</a>
+              </div>
+            </div>`;
+          })
+        );
+        box.innerHTML = itemsHtml.join("");
+      } catch (e) {
+        box.innerHTML = `<div class="hint">Временна грешка при връзка с GitHub API: ${e.message || e}</div>`;
+      }
+    }
+
+    el("refreshRunsBtn").addEventListener("click", loadRuns);
+    verifyAuthAndLoadVars();
+    loadRuns();
+    setInterval(loadRuns, 10000);
+  </script>
+</body>
+</html>

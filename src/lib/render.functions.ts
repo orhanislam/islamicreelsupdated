@@ -1465,7 +1465,7 @@ export const getKidsCinemaJobProgress = createServerFn({ method: "POST" })
   });
 
 export async function executeRenderTask(opts: any): Promise<any> {
-  if (!import.meta.env.SSR) {
+  if (typeof window !== "undefined" && !import.meta.env?.SSR) {
     throw new Error("executeRenderTask can only be called on server");
   }
   const data = opts.data || opts;
@@ -4527,7 +4527,7 @@ export async function startServerRenderJobDirect(input: {
   title: string;
   isAutopilot?: boolean;
 }): Promise<{ jobId: string; status: string }> {
-  if (!import.meta.env.SSR) {
+  if (typeof window !== "undefined" && !import.meta.env?.SSR) {
     throw new Error("startServerRenderJobDirect can only be called on server");
   }
   const cryptoMod = await import("node:crypto");

@@ -175,7 +175,7 @@ export async function synthesizeHadithNarrationDirect(
   mimeType: string;
   wordTimings: WordTiming[];
 }> {
-  if (!import.meta.env.SSR) {
+  if (typeof window !== "undefined" && !import.meta.env?.SSR) {
     throw new Error("synthesizeHadithNarrationDirect is a server-only function");
   }
 

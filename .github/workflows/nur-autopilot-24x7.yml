@@ -1,0 +1,162 @@
+name: Nur 24/7 Autopilot & 1080p60 3D Shaykh Renderer
+
+on:
+  schedule:
+    # Checks every 30 min across Bulgarian daytime/evening windows (UTC+2 winter / UTC+3 summer)
+    - cron: "15,45 8-19 * * *"
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Тема по избор (остави празно за автоматичен Салафи Таухид избор)"
+        required: false
+        default: ""
+        type: string
+      visual_mode:
+        description: "Визуален Двигател"
+        required: false
+        default: "kids_cinema"
+        type: choice
+        options:
+          - kids_cinema
+          - live_tiktok_cinema
+          - tanzil_vector
+          - pexels_broll
+      characters:
+        description: "3D Герой в сцените"
+        required: false
+        default: "shaykh_3d_halal"
+        type: choice
+        options:
+          - shaykh_3d_halal
+          - faceless_silhouettes
+          - none
+      style:
+        description: "Художествен стил (Kids-Cinema)"
+        required: false
+        default: "auto_live_rotate"
+        type: choice
+        options:
+          - auto_live_rotate
+          - sabr_3d_diorama
+          - safideen_velvet_gold
+          - painterly_ghibli
+          - stylized_3d_pixar
+          - storybook_cartoon_saloon
+          - flat_vector_safideen
+      content_mode:
+        description: "Тип съдържание"
+        required: false
+        default: "explained_mix"
+        type: choice
+        options:
+          - explained_mix
+          - quran_only
+          - hadith_only
+      post_mode:
+        description: "Качване в TikTok или само рендер за сваляне"
+        required: false
+        default: "SELF_ONLY"
+        type: choice
+        options:
+          - RENDER_ONLY
+          - SELF_ONLY
+          - DIRECT_POST
+          - MEDIA_UPLOAD
+      count:
+        description: "Брой видеа (1-3)"
+        required: false
+        default: "1"
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+
+concurrency:
+  group: nur-autopilot-1080p60
+  cancel-in-progress: false
+
+jobs:
+  render-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Restore 30-day Salafi memory & Autopilot slot state
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.islamicreels_jobs
+          key: nur-studio-state-${{ github.run_id }}
+          restore-keys: |
+            nur-studio-state-
+
+      - name: Install FFmpeg, Bulgarian/Arabic Fonts & Edge-TTS
+        env:
+          NEED_PLAYWRIGHT: ${{ (github.event.inputs.post_mode != 'RENDER_ONLY') && (secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '') }}
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
+          sudo mkdir -p /usr/local/share/fonts/nur-studio
+          sudo cp -f public/fonts/*.ttf /usr/local/share/fonts/nur-studio/ || true
+          sudo fc-cache -f
+          python3 -m pip install --break-system-packages --quiet edge-tts fastapi uvicorn pydantic
+          if [ "$NEED_PLAYWRIGHT" = "true" ]; then
+            python3 -m pip install --break-system-packages --quiet playwright
+            python3 -m playwright install --with-deps chromium
+            (cd scripts && nohup python3 -m uvicorn tiktok_uploader_api:app --host 127.0.0.1 --port 8787 >/tmp/tiktok_api.log 2>&1 &)
+            sleep 2
+          fi
+
+      - name: Install Node dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run 1080p60 Kids-Cinema + 3D Salafi Shaykh Autopilot
+        env:
+          TRIGGER_MODE: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
+          INPUT_TOPIC: ${{ github.event.inputs.topic }}
+          INPUT_VISUAL_MODE: ${{ github.event.inputs.visual_mode }}
+          INPUT_CHARACTERS: ${{ github.event.inputs.characters }}
+          INPUT_STYLE: ${{ github.event.inputs.style }}
+          INPUT_CONTENT_MODE: ${{ github.event.inputs.content_mode }}
+          INPUT_POST_MODE: ${{ github.event.inputs.post_mode }}
+          INPUT_COUNT: ${{ github.event.inputs.count }}
+          VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
+          VAR_AUTOPILOT_SCHEDULE_TIMES: ${{ vars.AUTOPILOT_SCHEDULE_TIMES }}
+          VAR_AUTOPILOT_POST_MODE: ${{ vars.AUTOPILOT_POST_MODE }}
+          VAR_AUTOPILOT_VISUAL_MODE: ${{ vars.AUTOPILOT_VISUAL_MODE }}
+          VAR_AUTOPILOT_CHARACTERS: ${{ vars.AUTOPILOT_CHARACTERS }}
+          VAR_AUTOPILOT_STYLE: ${{ vars.AUTOPILOT_STYLE }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          UPLOAD_POST_USER: ${{ secrets.UPLOAD_POST_USER }}
+          TIKTOK_COOKIES_TXT: ${{ secrets.TIKTOK_COOKIES_TXT }}
+          TIKTOK_COOKIES_BASE64: ${{ secrets.TIKTOK_COOKIES_BASE64 }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: npx tsx scripts/run-github-autopilot.ts
+
+      - name: Save updated 30-day Salafi memory & Autopilot slot state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.islamicreels_jobs
+          key: nur-studio-state-${{ github.run_id }}
+
+      - name: Upload 1080p60 MP4, Cover & TikTok Caption Artifact
+        if: hashFiles('autopilot_artifacts/*.mp4') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-1080p60-video-${{ github.run_number }}
+          path: autopilot_artifacts/*
+          retention-days: 14

@@ -2450,7 +2450,7 @@ export async function confirmAndGenerateVideoDirect(input: {
   isQaRetry?: boolean;
   scheduledDate?: string | Date | number;
 }) {
-  if (!import.meta.env.SSR) {
+  if (typeof window !== "undefined" && !import.meta.env?.SSR) {
     throw new Error("confirmAndGenerateVideoDirect can only be called on server");
   }
   let { proposal, force, isAutopilot, scheduledDate } = input;

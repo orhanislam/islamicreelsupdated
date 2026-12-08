@@ -2141,21 +2141,59 @@ export async function runAutopilotCycleDirect(options?: {
       }
 
       if (!auditedProposal) {
-        const genRes = await generateExplainedVideoProposalDirect({
-          topic: rotatingTopic,
-          sourcePreference,
-        });
-
-        if (!genRes.proposal) {
-          continue;
+        try {
+          const genRes = await generateExplainedVideoProposalDirect({
+            topic: rotatingTopic,
+            sourcePreference,
+          });
+          if (genRes?.proposal) {
+            const { proposal: audited, report } = auditAndRefineProposal(genRes.proposal as any, {
+              maxPasses: 5,
+            });
+            audited.auditReport = report;
+            auditedProposal = audited;
+          }
+        } catch (genErr) {
+          console.warn("[autopilot] Direct AI proposal generator unavailable, using curated Salafi Tawheed fallback:", genErr);
         }
+      }
 
-        // Final 5-pass self-healing convergence guarantee before rendering
-        const { proposal: audited, report } = auditAndRefineProposal(genRes.proposal as any, {
+      if (!auditedProposal && tawheedSuggestion) {
+        const refClean = tawheedSuggestion.dalilReference.replace(/[\[\]]/g, "").trim();
+        const dalilClean = tawheedSuggestion.dalilTextBg.replace(/^[„"«]+|[“"»]+$/g, "").trim();
+        const parsedMatch = refClean.match(/(\d{1,3})\s*:\s*(\d{1,3})/);
+        const fallbackSurah = parsedMatch ? Number(parsedMatch[1]) : 13;
+        const fallbackAyah = parsedMatch ? Number(parsedMatch[2]) : 28;
+        const actionStepBg =
+          "Кажете искрено „Субханаллах уа бихамдихи“ и споделете това напомняне за садака джария!";
+        const fallbackProposal: any = {
+          type: "quran",
+          title: `[${refClean}] ${tawheedSuggestion.titleBg}`,
+          surah: fallbackSurah,
+          ayah: fallbackAyah,
+          count: 1,
+          fullDalilText: dalilClean,
+          summaryBg: tawheedSuggestion.summaryBg,
+          themeBg: tawheedSuggestion.pillarBg,
+          subtitlePosition: "middle",
+          tiktokTheme: "hormozi",
+          scriptWorkflow: {
+            hookQuestion: tawheedSuggestion.hookAngleBg,
+            dalilReference: refClean,
+            dalilText: dalilClean,
+            explanation: tawheedSuggestion.summaryBg,
+            actionStep: actionStepBg,
+          },
+        };
+        const { proposal: audited, report } = auditAndRefineProposal(fallbackProposal, {
           maxPasses: 5,
         });
         audited.auditReport = report;
         auditedProposal = audited;
+      }
+
+      if (!auditedProposal) {
+        continue;
       }
 
       const cryptoMod = await import("node:crypto");
