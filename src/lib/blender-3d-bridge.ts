@@ -10,6 +10,8 @@ import { getPolyHavenPackForBlenderDirect } from "./polyhaven-cc0.functions";
 import type { BlenderEmbeddedActorCardSpec } from "./blender-3d-actor-exporter";
 import { acquireHeavyResourceSlot } from "./fortress-guards";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
+import { resolveShaykhStoryDirection } from "./story-literal-director";
+import { requiresSymbolicOnlyAction } from "./real-action-animator";
 
 export interface BlenderCropRect {
   x: number;
@@ -85,6 +87,8 @@ export interface Blender3DAssetBundle {
       frameFiles: string[];
       /** True when the animated faceless 2D character/action was physically raytraced INSIDE Blender 4.2 Cycles! */
       embedded3DActor?: boolean;
+      /** True when native 3D Salafi Halal Shaykh geometry (or characterless mode) is rendered directly inside Blender 3D Cycles */
+      native3DCharacter?: boolean;
       /** Exact camera-projected 3D floor Y coordinates exported by Blender's `world_to_camera_view`! */
       projectedFloor?: BlenderProjectedFloorSync;
       /** Exact 4-corner screen projection of `ActorCard_3D` for razor-sharp 1080p60 hybrid VFX compositing! */
@@ -124,7 +128,7 @@ export async function checkBlender4AvailabilityDirect(): Promise<{
 }
 
 export const BLENDER_WORLD_CACHE_SUBDIR = "blender3d_world_cache/v2";
-export const BLENDER_STORY_CACHE_SALT = "stage_floor_v2";
+export const BLENDER_STORY_CACHE_SALT = "true_3d_shaykh_v4";
 export const LIVE_FRESH_3D_BACKGROUNDS_DEFAULT =
   (process.env.BLENDER_REUSE_STATIC_CACHE || "false").toLowerCase() === "true" ? false : true;
 
@@ -437,6 +441,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
   plan: MotionStoryboardPlan;
   text3d?: Structured3DTextTrack;
   titleText?: string;
+  characterMode?: "shaykh_3d_halal" | "faceless_silhouettes" | "none";
   shouldAbort?: () => boolean;
   onSpawnProcess?: (proc: any) => void;
   onProgress?: (percent0to100: number) => void;
@@ -447,6 +452,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
   if (!import.meta.env?.SSR && typeof process === "undefined") {
     return null;
   }
+  const characterMode = params.characterMode || "shaykh_3d_halal";
 
   const blenderBin = await resolveBlenderBinary();
   if (!blenderBin) {
@@ -517,8 +523,9 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     //    compositor are 100% synchronized on every single sentence!)
     //    Quality-First Dark-Luxury Studio Profile (25-30 min budget OK on 1 vCPU):
     //    4 Cycles keyframes @ 540x960 (EXACT 1/2 of 1080x1920), 6spp + OIDN RGB_ALBEDO_NORMAL +
-    //    Hybrid VFX Shadow+Reflection Catcher (`visible_camera=False`) -> ghost-free 45fps optical-flow -> 1080p60!
+    //    native 3D Salafi Halal Shaykh inside Cycles (or Hybrid VFX 2D-in-3D only for faceless_silhouettes)!
     const embedActorIn3D =
+      characterMode === "faceless_silhouettes" &&
       !params.fastQaRepairReuseCache &&
       (process.env.BLENDER_EMBED_3D_ACTOR || "true").toLowerCase() !== "false";
     const maxUniqueEmptyScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 12));
@@ -593,12 +600,13 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     ) => {
       const floorKey = String(live3DSpec?.floorStyle || "std").replace(/[^a-z0-9_]/gi, "").slice(0, 18) || "std";
       const camKey = String(live3DSpec?.cameraStyle || "std").replace(/[^a-z0-9_]/gi, "").slice(0, 18) || "std";
-      return path.join(storyCacheRoot, `${paletteId}_${storyScene}_${floorKey}_${camKey}_${BLENDER_STORY_CACHE_SALT}_${assetsHash}`);
+      const charKey = `${String(live3DSpec?.characterMode || characterMode).slice(0, 10)}_${live3DSpec?.symbolicOnly ? "sym" : String(live3DSpec?.shaykhPose || "dua").slice(0, 8)}`;
+      return path.join(storyCacheRoot, `${paletteId}_${storyScene}_${floorKey}_${camKey}_${charKey}_${BLENDER_STORY_CACHE_SALT}_${assetsHash}`);
     };
 
     const readCachedSceneBundle = async (
       dir: string,
-    ): Promise<{ frames: string[]; projectedFloor?: BlenderProjectedFloorSync }> => {
+    ): Promise<{ frames: string[]; projectedFloor?: BlenderProjectedFloorSync; native3DCharacter?: boolean }> => {
       try {
         const list = (await fs.readdir(dir))
           .filter((f) => /\.(jpe?g|png)$/i.test(f))
@@ -609,7 +617,14 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         try {
           projectedFloor = JSON.parse(await fs.readFile(path.join(dir, "projectedFloor.json"), "utf-8"));
         } catch {}
-        return { frames: list, projectedFloor };
+        let native3DCharacter: boolean | undefined;
+        try {
+          const meta = JSON.parse(await fs.readFile(path.join(dir, "sceneMeta.json"), "utf-8"));
+          if (typeof meta?.native3DCharacter === "boolean") {
+            native3DCharacter = meta.native3DCharacter;
+          }
+        } catch {}
+        return { frames: list, projectedFloor, native3DCharacter };
       } catch {
         return { frames: [] };
       }
@@ -628,6 +643,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         storyScene: Blender3DStorySceneId;
         frameFiles: string[];
         embedded3DActor: boolean;
+        native3DCharacter?: boolean;
         projectedFloor?: BlenderProjectedFloorSync;
         actorScreenRect?: BlenderActorScreenRectSync;
         actorCropRect?: { x: number; y: number; w: number; h: number };
@@ -637,12 +653,9 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     const scenesToRender: RenderSceneTask[] = [];
     const sceneToRenderedIndex = new Map<number, number>();
     const emptyWorldToIndex = new Map<Blender3DStorySceneId, number>();
-    const emptyWorldsList: Array<{ index: number; storyScene: Blender3DStorySceneId }> = [];
+    const emptyWorldsList: Array<{ index: number; storyScene: Blender3DStorySceneId; symbolicOnly: boolean }> = [];
 
-    // 4b. TRUE 2D-IN-3D RAYTRACED ACTOR PIPELINE:
-    //     Export every sentence's bespoke AI-coded animation as crisp transparent RGBA PNGs
-    //     so Blender 4.2 Cycles places the character PHYSICALLY INSIDE the 3D scene (real shadows,
-    //     real PBR marble reflections, real HDRI/arch lighting, real 3D camera parallax & DoF!)
+    // 4b. TRUE 2D-IN-3D RAYTRACED ACTOR PIPELINE (faceless_silhouettes only; shaykh_3d_halal uses native 3D Cycles Shaykh geometry!)
     let exporterMod: typeof import("./blender-3d-actor-exporter") | null = null;
     if (embedActorIn3D) {
       try {
@@ -672,6 +685,51 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       } catch {}
     }
 
+    const resolveBeatDirection = (beat: (typeof allBeatChoices)[number], procSeedVal: number) => {
+      const isBeatSymbolic =
+        characterMode === "none" ||
+        Boolean(beat.scene.liveFramePrompt?.symbolicOnly) ||
+        beat.scene.liveFramePrompt?.useCharacter === false ||
+        requiresSymbolicOnlyAction(
+          beat.scene.spokenText || "",
+          params.titleText || "",
+          `${beat.scene.headlineTop || ""} ${beat.scene.headlineAccent || ""}`,
+        );
+      const dir = resolveShaykhStoryDirection({
+        text: [
+          beat.scene.spokenText,
+          beat.scene.actionSummaryBg,
+          beat.scene.headlineTop,
+          beat.scene.headlineAccent,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        environmentHint: beat.storyScene,
+        shotIndex: beat.index,
+        videoSeed: procSeedVal || beat.index + 7,
+        symbolicOnly: isBeatSymbolic,
+      });
+      const shaykhPose =
+        dir.action === "symbolic_no_human" || dir.symbolicOnly
+          ? "none"
+          : dir.action === "salah_ruku_sujood"
+            ? "salah"
+            : dir.action === "sit_read_mushaf"
+              ? "sit_read"
+              : dir.action === "greet_brother_salam" || (dir.action === "walk_and_give_sadaqah" && dir.hasSecondBrother)
+                ? "two_brothers_salam"
+                : dir.action === "walk_and_give_sadaqah" || dir.action === "walk_lantern_sabr" || dir.action === "perform_wudu"
+                  ? "walk"
+                  : "dua";
+      return {
+        symbolicOnly: Boolean(dir.symbolicOnly || characterMode === "none"),
+        shaykhPose,
+        bishtTheme: dir.bishtTheme,
+        shawlStyle: dir.shawlStyle,
+        hasSecondBrother: Boolean(dir.hasSecondBrother && !dir.symbolicOnly && characterMode === "shaykh_3d_halal"),
+      };
+    };
+
     const minEmptyPool =
       allBeatChoices.length > maxUniqueEmptyScenes
         ? Math.min(maxUniqueEmptyScenes, Math.min(4, Math.max(2, Math.ceil(maxUniqueEmptyScenes * 0.5))))
@@ -683,7 +741,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
 
     const selectedLiveEmbedSet = new Set<number>();
     const selectedLiveEmptySet = new Set<number>();
-    const deferredLiveOverflowBeats: typeof allBeatChoices = [];
+    const deferredLiveOverflowBeats: Array<(typeof allBeatChoices)[number] & { symbolicOnly: boolean }> = [];
 
     if (liveFreshMode) {
       const pickEvenDistinct = (pool: typeof allBeatChoices, limit: number, target: Set<number>) => {
@@ -718,6 +776,16 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       pickEvenDistinct(heroPool, Math.min(effectiveMaxEmbedded, maxUniqueEmptyScenes), selectedLiveEmbedSet);
       const remainingBudget = Math.max(0, maxUniqueEmptyScenes - selectedLiveEmbedSet.size);
       const nonEmbedPool = allBeatChoices.filter((b) => !selectedLiveEmbedSet.has(b.index));
+      if (characterMode === "shaykh_3d_halal" && allBeatChoices.length > maxUniqueEmptyScenes && remainingBudget >= 2) {
+        const firstSymbolic = nonEmbedPool.find(
+          (b) => resolveBeatDirection(b, (liveVideoNonce ^ Math.imul(b.index, 2654435761)) & 0x7fffffff).symbolicOnly,
+        );
+        const firstNonSymbolic = nonEmbedPool.find(
+          (b) => !resolveBeatDirection(b, (liveVideoNonce ^ Math.imul(b.index, 2654435761)) & 0x7fffffff).symbolicOnly,
+        );
+        if (firstSymbolic) selectedLiveEmptySet.add(firstSymbolic.index);
+        if (firstNonSymbolic) selectedLiveEmptySet.add(firstNonSymbolic.index);
+      }
       pickEvenDistinct(nonEmbedPool, remainingBudget, selectedLiveEmptySet);
     }
 
@@ -728,14 +796,20 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       const mixedProcSeed = liveFreshMode
         ? ((baseProcSeed ^ beatSeedMix) & 0x7fffffff) || ((liveVideoNonce + beat.index + 1) & 0x7fffffff) || 1
         : baseProcSeed;
-      const liveSpec: Record<string, any> | null = liveFreshMode
-        ? {
-            ...(rawLiveSpec || {}),
-            proceduralSeed: mixedProcSeed,
-          }
-        : rawLiveSpec;
+      const beatDir = resolveBeatDirection(beat, mixedProcSeed);
+      const liveSpec: Record<string, any> = {
+        ...(rawLiveSpec || {}),
+        ...(liveFreshMode ? { proceduralSeed: mixedProcSeed } : {}),
+        characterMode,
+        symbolicOnly: beatDir.symbolicOnly,
+        shaykhPose: beatDir.shaykhPose,
+        bishtTheme: beatDir.bishtTheme,
+        shawlStyle: beatDir.shawlStyle,
+        hasSecondBrother: beatDir.hasSecondBrother,
+      };
 
       const wantsCharacterHero =
+        !beatDir.symbolicOnly &&
         beat.scene.liveFramePrompt?.symbolicOnly === false &&
         beat.scene.liveFramePrompt?.useCharacter !== false;
       const shouldEmbedRaytracedActor =
@@ -787,7 +861,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
             !selectedLiveEmbedSet.has(beat.index) &&
             selectedLiveEmptySet.size === 0)
         ) {
-          emptyWorldsList.push({ index: beat.index, storyScene: beat.storyScene });
+          emptyWorldsList.push({ index: beat.index, storyScene: beat.storyScene, symbolicOnly: beatDir.symbolicOnly });
           emptyWorldToIndex.set(beat.storyScene, beat.index);
           sceneToRenderedIndex.set(beat.index, beat.index);
           scenesToRender.push({
@@ -796,7 +870,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
             live3DSpec: liveSpec,
           });
         } else {
-          deferredLiveOverflowBeats.push(beat);
+          deferredLiveOverflowBeats.push({ ...beat, symbolicOnly: beatDir.symbolicOnly });
         }
         continue;
       }
@@ -823,7 +897,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       if (existingIdx !== undefined) {
         sceneToRenderedIndex.set(beat.index, existingIdx);
       } else if (emptyWorldsList.length < maxUniqueEmptyScenes) {
-        emptyWorldsList.push({ index: beat.index, storyScene: beat.storyScene });
+        emptyWorldsList.push({ index: beat.index, storyScene: beat.storyScene, symbolicOnly: beatDir.symbolicOnly });
         emptyVariantToIndex.set(variantCacheDir, beat.index);
         emptyWorldToIndex.set(beat.storyScene, beat.index);
         sceneToRenderedIndex.set(beat.index, beat.index);
@@ -833,6 +907,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
             storyScene: beat.storyScene,
             frameFiles: cachedBundle.frames,
             embedded3DActor: false,
+            native3DCharacter: cachedBundle.native3DCharacter ?? (characterMode !== "faceless_silhouettes"),
             projectedFloor: cachedBundle.projectedFloor,
           });
         } else {
@@ -843,31 +918,44 @@ export async function renderMeshyBlender3DStoryBundle(params: {
           });
         }
       } else {
-        const reuseTarget = emptyWorldsList[beat.index % emptyWorldsList.length];
+        const sameSym = emptyWorldsList.filter((w) => w.symbolicOnly === beatDir.symbolicOnly);
+        const targetList = sameSym.length > 0 ? sameSym : emptyWorldsList;
+        const reuseTarget = targetList[beat.index % targetList.length];
         sceneToRenderedIndex.set(beat.index, reuseTarget.index);
       }
     }
 
     if (deferredLiveOverflowBeats.length > 0) {
-      const pool = emptyWorldsList.length > 0 ? emptyWorldsList : scenesToRender.map((s) => ({ index: s.index, storyScene: s.storyScene }));
+      const pool =
+        emptyWorldsList.length > 0
+          ? emptyWorldsList
+          : scenesToRender.map((s) => ({
+              index: s.index,
+              storyScene: s.storyScene,
+              symbolicOnly: Boolean(s.live3DSpec?.symbolicOnly),
+            }));
       let rot = 0;
       for (const beat of deferredLiveOverflowBeats) {
         const prevIdx = sceneToRenderedIndex.get(beat.index - 1);
         const nextIdx = sceneToRenderedIndex.get(beat.index + 1);
-        const sameSceneMatch = pool.find((w) => w.storyScene === beat.storyScene && w.index !== prevIdx && w.index !== nextIdx);
+        const sameSymPool = pool.filter((w) => w.symbolicOnly === beat.symbolicOnly);
+        const matchPool = sameSymPool.length > 0 ? sameSymPool : pool;
+        const sameSceneMatch = matchPool.find(
+          (w) => w.storyScene === beat.storyScene && w.index !== prevIdx && w.index !== nextIdx,
+        );
         let chosen = sameSceneMatch;
         if (!chosen) {
-          for (let tries = 0; tries < pool.length; tries++) {
-            const cand = pool[(rot + tries) % pool.length];
+          for (let tries = 0; tries < matchPool.length; tries++) {
+            const cand = matchPool[(rot + tries) % matchPool.length];
             if (cand.index !== prevIdx && cand.index !== nextIdx) {
               chosen = cand;
-              rot = (rot + tries + 1) % pool.length;
+              rot = (rot + tries + 1) % matchPool.length;
               break;
             }
           }
         }
         if (!chosen) {
-          chosen = pool.find((w) => w.index !== prevIdx) || pool[rot++ % pool.length];
+          chosen = matchPool.find((w) => w.index !== prevIdx) || matchPool[rot++ % matchPool.length];
         }
         if (chosen) {
           sceneToRenderedIndex.set(beat.index, chosen.index);
@@ -1066,13 +1154,23 @@ export async function renderMeshyBlender3DStoryBundle(params: {
                       )
                       .catch(() => {});
                   }
+                  await fs
+                    .writeFile(
+                      path.join(permDir, "sceneMeta.json"),
+                      JSON.stringify({
+                        native3DCharacter: Boolean(sc.native3DCharacter),
+                        symbolicOnly: Boolean(inSceneTask?.live3DSpec?.symbolicOnly),
+                      }),
+                      "utf-8",
+                    )
+                    .catch(() => {});
                   smoothFiles = gen.map((f) => path.join(permDir, f));
                 } else {
                   // Live fresh mode & embedded actor clips stay in temp `storyOutDir` (cleaned up on cleanupAll() -> 0 GB VPS disk bloat!)
                   smoothFiles = gen.map((f) => path.join(tmpSmoothDir, f));
                 }
                 console.log(
-                  `[meshy-blender-3d] Optical-flow + Lanczos 1080p smoothed ${sc.storyScene} (${isEmbeddedActor ? "3D+HybridVFX" : "3D-World"}): ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} razor-sharp 1080p 45fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
+                  `[meshy-blender-3d] Optical-flow + Lanczos 1080p smoothed ${sc.storyScene} (${sc.native3DCharacter ? "3D+Shaykh" : isEmbeddedActor ? "3D+HybridVFX" : "3D-World"}): ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} razor-sharp 1080p 45fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
                 );
               }
             } catch (flowErr) {
@@ -1086,6 +1184,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
             storyScene: sc.storyScene,
             frameFiles: finalFiles,
             embedded3DActor: isEmbeddedActor,
+            native3DCharacter: Boolean(sc.native3DCharacter),
             projectedFloor: sc.projectedFloor || undefined,
             actorScreenRect: sc.actorScreenRect || undefined,
             actorCropRect: sc.actorCropRect || undefined,
@@ -1108,6 +1207,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         storyScene: Blender3DStorySceneId;
         frameFiles: string[];
         embedded3DActor?: boolean;
+        native3DCharacter?: boolean;
         projectedFloor?: BlenderProjectedFloorSync;
         actorScreenRect?: BlenderActorScreenRectSync;
         actorCropRect?: { x: number; y: number; w: number; h: number };
@@ -1122,8 +1222,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         animatedStoryScenes[beat.index] = direct;
         continue;
       }
-      // Graceful soft-budget overflow fallback: reuse a completed scene from the same 3D world (or non-embedded world)
-      // with embedded3DActor=false if we have to draw this beat's own unique live-coded animation on top!
+      // Graceful soft-budget overflow fallback: prefer same story world (& non-embedded for hybrid fallback)
       const sameWorld = renderedFallbackList.find((c) => c.storyScene === beat.storyScene && !c.embedded3DActor);
       const anyEmpty = renderedFallbackList.find((c) => !c.embedded3DActor);
       const fallbackClip = sameWorld || anyEmpty || renderedFallbackList[beat.index % Math.max(1, renderedFallbackList.length)];

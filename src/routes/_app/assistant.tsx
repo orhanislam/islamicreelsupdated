@@ -1864,7 +1864,7 @@ function AssistantPage() {
                   }
                   className="w-full h-8 rounded-lg bg-background border border-amber-500/40 px-2 text-xs font-semibold text-foreground outline-hidden"
                 >
-                  <option value="meshy_blender_3d">🏛️ Blender 4.2 3D + @sabr.stories4 Реална Анимация ($0 — Препоръчан)</option>
+                  <option value="meshy_blender_3d">🏛️ Blender 4.2 Пълно 3D Студио + 3D Халал Шейх ($0 — Препоръчан)</option>
                   <option value="live_tiktok_cinema">✨ Sabr × SafiDeen 2.5D Кино ($0)</option>
                   <option value="kids_cinema">🎨 Kids-Cinema (AI Илюстрации)</option>
                   <option value="tanzil_vector">🎨 2D Tanzil Вектор</option>
@@ -1872,7 +1872,7 @@ function AssistantPage() {
                 </select>
               </div>
 
-              {(autopilotConfig.visualMode || "meshy_blender_3d") === "kids_cinema" && (
+              {["kids_cinema", "meshy_blender_3d"].includes(autopilotConfig.visualMode || "meshy_blender_3d") && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   <div>
                     <label className="text-[11px] font-bold text-emerald-300 block mb-0.5">
@@ -1892,10 +1892,11 @@ function AssistantPage() {
                       <option value="none">🕌 Без фигури (Само свят)</option>
                     </select>
                   </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-sky-300 block mb-0.5">
-                      🖌️ Художествен стил:
-                    </label>
+                  {(autopilotConfig.visualMode || "meshy_blender_3d") === "kids_cinema" && (
+                    <div>
+                      <label className="text-[11px] font-bold text-sky-300 block mb-0.5">
+                        🖌️ Художествен стил:
+                      </label>
                     <select
                       value={autopilotConfig.kidsCinemaStyle || "auto_live_rotate"}
                       onChange={(e) =>
@@ -1914,6 +1915,7 @@ function AssistantPage() {
                       <option value="flat_vector_safideen">🎨 Изчистен вектор</option>
                     </select>
                   </div>
+                  )}
                 </div>
               )}
 
@@ -2736,7 +2738,7 @@ function AssistantPage() {
               <span className="text-xs font-semibold text-muted-foreground">Визия:</span>
               <div className="inline-flex rounded-lg border border-amber-500/35 bg-black/40 p-0.5 flex-wrap">
                 {[
-                  { id: "meshy_blender_3d" as const, label: "🏛️ Blender 4.2 3D + @sabr.stories4 ($0)" },
+                  { id: "meshy_blender_3d" as const, label: "🏛️ Blender 4.2 Пълно 3D + 3D Шейх ($0)" },
                   { id: "live_tiktok_cinema" as const, label: "✨ Sabr × SafiDeen Кино ($0)" },
                   { id: "kids_cinema" as const, label: "🎨 Детско кино (илюстрации)" },
                   { id: "tanzil_vector" as const, label: "🎨 2D Tanzil" },

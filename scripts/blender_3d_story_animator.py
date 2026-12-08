@@ -112,64 +112,64 @@ def _seed_range(seed_val, salt, lo, hi):
 # ---------------------------------------------------------------------------
 PALETTE_PRESETS = {
     "midnight_sapphire": {
-        "sky_low": (0.005, 0.011, 0.032),
-        "sky_mid": (0.014, 0.034, 0.085),
-        "sky_high": (0.003, 0.007, 0.020),
-        "floor": (0.006, 0.011, 0.024),
-        "stone": (0.068, 0.092, 0.145),
-        "sand": (0.038, 0.032, 0.026),
-        "gold": (0.98, 0.74, 0.20),
-        "glow": (1.0, 0.78, 0.30),
-        "key_color": (0.64, 0.84, 1.0),
-        "key_energy": 440.0,
+        "sky_low": (0.024, 0.052, 0.135),
+        "sky_mid": (0.052, 0.115, 0.260),
+        "sky_high": (0.014, 0.032, 0.086),
+        "floor": (0.028, 0.046, 0.076),
+        "stone": (0.195, 0.238, 0.335),
+        "sand": (0.150, 0.122, 0.092),
+        "gold": (0.98, 0.76, 0.24),
+        "glow": (1.0, 0.80, 0.34),
+        "key_color": (0.74, 0.88, 1.0),
+        "key_energy": 640.0,
     },
     "emerald_royal": {
-        "sky_low": (0.004, 0.016, 0.014),
-        "sky_mid": (0.010, 0.044, 0.034),
-        "sky_high": (0.001, 0.006, 0.005),
-        "floor": (0.004, 0.016, 0.012),
-        "stone": (0.048, 0.098, 0.082),
-        "sand": (0.042, 0.036, 0.024),
-        "gold": (0.98, 0.76, 0.22),
-        "glow": (1.0, 0.80, 0.32),
-        "key_color": (0.70, 1.0, 0.88),
-        "key_energy": 430.0,
+        "sky_low": (0.020, 0.068, 0.055),
+        "sky_mid": (0.042, 0.142, 0.110),
+        "sky_high": (0.010, 0.036, 0.028),
+        "floor": (0.022, 0.068, 0.054),
+        "stone": (0.165, 0.255, 0.212),
+        "sand": (0.150, 0.125, 0.088),
+        "gold": (0.98, 0.78, 0.24),
+        "glow": (1.0, 0.82, 0.36),
+        "key_color": (0.76, 1.0, 0.90),
+        "key_energy": 620.0,
     },
     "desert_amber": {
-        "sky_low": (0.016, 0.007, 0.003),
-        "sky_mid": (0.044, 0.020, 0.007),
-        "sky_high": (0.008, 0.004, 0.002),
-        "floor": (0.020, 0.011, 0.006),
-        "stone": (0.115, 0.074, 0.042),
-        "sand": (0.092, 0.052, 0.022),
-        "gold": (1.0, 0.75, 0.18),
-        "glow": (1.0, 0.74, 0.26),
-        "key_color": (1.0, 0.82, 0.52),
-        "key_energy": 460.0,
+        "sky_low": (0.072, 0.038, 0.018),
+        "sky_mid": (0.155, 0.080, 0.034),
+        "sky_high": (0.036, 0.018, 0.010),
+        "floor": (0.074, 0.048, 0.028),
+        "stone": (0.265, 0.188, 0.120),
+        "sand": (0.235, 0.152, 0.078),
+        "gold": (1.0, 0.77, 0.22),
+        "glow": (1.0, 0.78, 0.30),
+        "key_color": (1.0, 0.86, 0.60),
+        "key_energy": 660.0,
     },
     "parchment_scholar": {
-        "sky_low": (0.022, 0.016, 0.010),
-        "sky_mid": (0.056, 0.042, 0.026),
-        "sky_high": (0.012, 0.009, 0.006),
-        "floor": (0.032, 0.024, 0.016),
-        "stone": (0.095, 0.076, 0.052),
-        "sand": (0.115, 0.088, 0.055),
-        "gold": (0.98, 0.74, 0.20),
-        "glow": (1.0, 0.82, 0.38),
-        "key_color": (1.0, 0.90, 0.72),
-        "key_energy": 440.0,
+        "sky_low": (0.078, 0.060, 0.040),
+        "sky_mid": (0.165, 0.125, 0.082),
+        "sky_high": (0.038, 0.030, 0.020),
+        "floor": (0.076, 0.058, 0.040),
+        "stone": (0.255, 0.210, 0.155),
+        "sand": (0.255, 0.200, 0.135),
+        "gold": (0.98, 0.76, 0.22),
+        "glow": (1.0, 0.84, 0.42),
+        "key_color": (1.0, 0.92, 0.76),
+        "key_energy": 640.0,
     },
     "obsidian_glow": {
-        "sky_low": (0.003, 0.004, 0.008),
-        "sky_mid": (0.010, 0.014, 0.024),
-        "sky_high": (0.002, 0.003, 0.005),
-        "floor": (0.005, 0.007, 0.011),
-        "stone": (0.058, 0.066, 0.088),
-        "sand": (0.044, 0.036, 0.028),
-        "gold": (1.0, 0.74, 0.18),
-        "glow": (1.0, 0.78, 0.30),
-        "key_color": (0.86, 0.92, 1.0),
-        "key_energy": 440.0,
+        "sky_low": (0.020, 0.028, 0.052),
+        "sky_mid": (0.048, 0.066, 0.118),
+        "sky_high": (0.012, 0.016, 0.032),
+        "floor": (0.028, 0.036, 0.056),
+        "stone": (0.175, 0.195, 0.248),
+        "sand": (0.142, 0.118, 0.090),
+        "gold": (1.0, 0.76, 0.22),
+        "glow": (1.0, 0.80, 0.34),
+        "key_color": (0.88, 0.94, 1.0),
+        "key_energy": 640.0,
     },
 }
 
@@ -2206,6 +2206,399 @@ def compute_projected_floor_telemetry(scene, cam, frame_count):
 
 
 # ---------------------------------------------------------------------------
+# NATIVE 3D SALAFI HALAL SHAYKH RIG (ZERO facial features, ZERO fingers)
+# ---------------------------------------------------------------------------
+def _smooth_shade_obj(obj):
+    if obj and getattr(obj, "data", None) and hasattr(obj.data, "polygons"):
+        for poly in obj.data.polygons:
+            poly.use_smooth = True
+
+
+def _make_shaykh_fabric_mat(name, base_rgb, roughness=0.58, coat=0.08, sheen=0.45):
+    col_b = tuple(min(1.0, c * 1.18 + 0.015) for c in base_rgb)
+    mat = make_pbr_procedural_mat(
+        name,
+        base_rgb,
+        col_b,
+        metallic=0.02,
+        roughness_low=max(0.28, roughness - 0.12),
+        roughness_high=min(0.92, roughness + 0.12),
+        bump_strength=0.08,
+        noise_scale=22.0,
+        coat=coat,
+    )
+    try:
+        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+        if bsdf and "Sheen Weight" in bsdf.inputs:
+            bsdf.inputs["Sheen Weight"].default_value = sheen
+    except Exception:
+        pass
+    return mat
+
+
+def _spawn_single_3d_shaykh_actor(
+    scene,
+    suffix,
+    root_loc,
+    rot_z_rad,
+    pose_id,
+    bisht_theme,
+    shawl_style,
+    frame_count,
+    mat_gold,
+    mat_wood,
+    mat_page,
+    mat_glow,
+    mat_lantern_glass,
+    pal,
+):
+    end_f = max(2, int(frame_count))
+    mid_f = max(2, end_f // 2)
+
+    bisht_colors = {
+        "onyx": (0.055, 0.062, 0.088),
+        "navy": (0.058, 0.112, 0.228),
+        "mahogany": (0.225, 0.078, 0.058),
+        "camel": (0.360, 0.255, 0.145),
+    }
+    bisht_rgb = bisht_colors.get(str(bisht_theme or "onyx").lower(), bisht_colors["onyx"])
+    is_gold_ghutrah = str(shawl_style or "").lower() == "gold_ghutrah"
+    ghutrah_rgb = (0.86, 0.82, 0.72) if is_gold_ghutrah else (0.64, 0.16, 0.16)
+
+    mat_thobe = _make_shaykh_fabric_mat(f"PBRThobe_{suffix}", (0.76, 0.73, 0.67), roughness=0.56, sheen=0.55)
+    mat_bisht = _make_shaykh_fabric_mat(f"PBRBisht_{suffix}", bisht_rgb, roughness=0.44, coat=0.16, sheen=0.65)
+    mat_ghutrah = _make_shaykh_fabric_mat(f"PBRGhutrah_{suffix}", ghutrah_rgb, roughness=0.52, sheen=0.58)
+    mat_skin = _make_shaykh_fabric_mat(f"PBRHalalSkin_{suffix}", (0.58, 0.43, 0.34), roughness=0.62, sheen=0.15)
+    mat_beard = _make_shaykh_fabric_mat(f"PBRHalalBeard_{suffix}", (0.14, 0.12, 0.11), roughness=0.72, sheen=0.22)
+    mat_agal = make_pbr_procedural_mat(f"PBRAgal_{suffix}", (0.025, 0.028, 0.036), (0.065, 0.070, 0.088), 0.15, 0.28, 0.48, 0.14, 24.0, coat=0.25)
+    mat_leather = make_pbr_procedural_mat(f"PBRSandal_{suffix}", (0.12, 0.07, 0.04), (0.20, 0.12, 0.07), 0.05, 0.36, 0.54, 0.08, 12.0, coat=0.22)
+
+    rig = bpy.data.objects.new(f"Shaykh3DRig_{suffix}", None)
+    scene.collection.objects.link(rig)
+
+    def add_part(kind, name, parent_obj, local_loc, mat, local_scale=(1.0, 1.0, 1.0), local_rot=(0.0, 0.0, 0.0), **kwargs):
+        if kind == "sphere":
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=kwargs.get("seg", 24), ring_count=kwargs.get("ring", 16), radius=kwargs.get("radius", 0.5), location=(0.0, 0.0, 0.0))
+        elif kind == "cyl":
+            bpy.ops.mesh.primitive_cylinder_add(vertices=kwargs.get("vert", 24), radius=kwargs.get("radius", 0.5), depth=kwargs.get("depth", 1.0), location=(0.0, 0.0, 0.0))
+        elif kind == "cone":
+            bpy.ops.mesh.primitive_cone_add(vertices=kwargs.get("vert", 24), radius1=kwargs.get("r1", 0.5), radius2=kwargs.get("r2", 0.3), depth=kwargs.get("depth", 1.0), location=(0.0, 0.0, 0.0))
+        elif kind == "torus":
+            bpy.ops.mesh.primitive_torus_add(major_segments=kwargs.get("maj_seg", 32), minor_segments=kwargs.get("min_seg", 12), major_radius=kwargs.get("maj_r", 0.14), minor_radius=kwargs.get("min_r", 0.018), location=(0.0, 0.0, 0.0))
+        else:
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.0))
+        obj = bpy.context.active_object
+        obj.name = f"{name}_{suffix}"
+        obj.parent = parent_obj
+        obj.location = local_loc
+        obj.rotation_euler = local_rot
+        obj.scale = local_scale
+        if mat:
+            obj.data.materials.append(mat)
+        _smooth_shade_obj(obj)
+        return obj
+
+    is_seated = pose_id == "sit_read"
+
+    # Grounded sandals / ankles at Z = 0.000m (or tucked under thobe when seated)
+    if not is_seated:
+        for s_side in (-1, 1):
+            add_part("sphere", f"Sandal_{s_side}", rig, (s_side * 0.115, -0.04, 0.042), mat_leather, local_scale=(0.068, 0.135, 0.042))
+
+    # Torso pivot at pelvis so salah bowing / walking / breathing articulate cleanly!
+    torso_piv = bpy.data.objects.new(f"TorsoPivot_{suffix}", None)
+    scene.collection.objects.link(torso_piv)
+    torso_piv.parent = rig
+    torso_piv.location = (0.0, 0.0, 0.42 if is_seated else 0.86)
+
+    if not is_seated:
+        # Lower standing Thobe & flared Bisht cape grounded right above ankles (Z=0.05..0.94)
+        add_part("cone", "ThobeLower", rig, (0.0, 0.0, 0.49), mat_thobe, r1=0.295, r2=0.195, depth=0.88)
+        add_part("cone", "BishtLowerBack", rig, (0.0, 0.045, 0.49), mat_bisht, local_scale=(1.12, 0.86, 1.0), r1=0.335, r2=0.225, depth=0.88)
+
+    # Upper Thobe torso + royal Bisht mantle + twin 24K Zari gold lapels (relative to torso_piv)
+    torso_h_off = -0.18 if is_seated else 0.0
+    add_part("cone", "ThobeUpper", torso_piv, (0.0, 0.0, 0.27 + torso_h_off), mat_thobe, local_scale=(1.04, 0.78, 1.0), r1=0.225, r2=0.165, depth=0.58)
+    add_part("cone", "BishtUpper", torso_piv, (0.0, 0.032, 0.27 + torso_h_off), mat_bisht, local_scale=(1.20, 0.84, 1.0), r1=0.255, r2=0.190, depth=0.58)
+    add_part("sphere", "BishtShoulders", torso_piv, (0.0, 0.008, 0.53 + torso_h_off), mat_bisht, local_scale=(0.315, 0.185, 0.125))
+    add_part("cyl", "ThobeCollar", torso_piv, (0.0, -0.01, 0.59 + torso_h_off), mat_thobe, radius=0.095, depth=0.085)
+
+    for s_side in (-1, 1):
+        add_part(
+            "cube",
+            f"ZariTrim_{s_side}",
+            torso_piv,
+            (s_side * 0.112, -0.145, 0.25 + torso_h_off),
+            mat_gold,
+            local_scale=(0.032, 0.022, 0.56 if is_seated else 1.06),
+            local_rot=(math.radians(5.0), s_side * math.radians(3.5), 0.0),
+        )
+        add_part(
+            "cube",
+            f"ZariShoulder_{s_side}",
+            torso_piv,
+            (s_side * 0.18, -0.06, 0.56 + torso_h_off),
+            mat_gold,
+            local_scale=(0.14, 0.036, 0.024),
+            local_rot=(0.0, s_side * math.radians(-14.0), s_side * math.radians(18.0)),
+        )
+
+    # Head Pivot (STRICTLY 0 facial features — smooth sculpt + beard + Ghutrah + double Agal)
+    head_piv = bpy.data.objects.new(f"HeadPivot_{suffix}", None)
+    scene.collection.objects.link(head_piv)
+    head_piv.parent = torso_piv
+    head_piv.location = (0.0, -0.01, 0.72 + torso_h_off)
+
+    add_part("sphere", "HalalHead", head_piv, (0.0, -0.008, 0.02), mat_skin, local_scale=(0.102, 0.108, 0.124), radius=1.0)
+    add_part("sphere", "HalalBeard", head_piv, (0.0, -0.068, -0.078), mat_beard, local_scale=(0.072, 0.078, 0.092), local_rot=(math.radians(12.0), 0.0, 0.0), radius=1.0)
+    # Ghutrah crown + rear drape + side drapes
+    add_part("sphere", "GhutrahCrown", head_piv, (0.0, 0.010, 0.062), mat_ghutrah, local_scale=(0.126, 0.132, 0.105), radius=1.0)
+    add_part("cone", "GhutrahBack", head_piv, (0.0, 0.075, -0.14), mat_ghutrah, local_scale=(1.25, 0.78, 1.0), r1=0.175, r2=0.115, depth=0.38, local_rot=(math.radians(-10.0), 0.0, 0.0))
+    for s_side in (-1, 1):
+        add_part(
+            "cone",
+            f"GhutrahDrape_{s_side}",
+            head_piv,
+            (s_side * 0.108, 0.005, -0.13),
+            mat_ghutrah,
+            local_scale=(0.55, 0.92, 1.0),
+            r1=0.095,
+            r2=0.058,
+            depth=0.34,
+            local_rot=(0.0, s_side * math.radians(-9.0), 0.0),
+        )
+    # Double black braided Agal rings
+    for ag_i, ag_z in enumerate((0.108, 0.136)):
+        add_part("torus", f"Agal_{ag_i}", head_piv, (0.0, 0.008, ag_z), mat_agal, maj_r=0.124, min_r=0.015, local_rot=(math.radians(-6.0), 0.0, 0.0))
+
+    # Articulated Arms (Shoulder -> Bisht sleeve -> Forearm -> Featureless Rounded Palm, ZERO fingers)
+    def build_arm(side):
+        sh_piv = bpy.data.objects.new(f"Shoulder_{side}_{suffix}", None)
+        scene.collection.objects.link(sh_piv)
+        sh_piv.parent = torso_piv
+        sh_piv.location = (side * 0.275, 0.0, 0.50 + torso_h_off)
+        add_part("cone", f"UpperArmSleeve_{side}", sh_piv, (0.0, 0.0, -0.145), mat_bisht, r1=0.088, r2=0.068, depth=0.29)
+
+        el_piv = bpy.data.objects.new(f"Elbow_{side}_{suffix}", None)
+        scene.collection.objects.link(el_piv)
+        el_piv.parent = sh_piv
+        el_piv.location = (0.0, 0.0, -0.285)
+        add_part("cone", f"ForearmSleeve_{side}", el_piv, (0.0, -0.115, 0.0), mat_thobe, r1=0.052, r2=0.042, depth=0.25, local_rot=(math.radians(90.0), 0.0, 0.0))
+        add_part("sphere", f"FeaturelessPalm_{side}", el_piv, (0.0, -0.255, 0.008), mat_skin, local_scale=(0.042, 0.064, 0.024), radius=1.0)
+        return sh_piv, el_piv
+
+    sh_l, el_l = build_arm(-1)
+    sh_r, el_r = build_arm(1)
+
+    # Place rig & apply authentic 3D pose keyframes across 1..frame_count
+    rig.location = root_loc
+    rig.rotation_euler = (0.0, 0.0, rot_z_rad)
+
+    if pose_id == "dua":
+        # Arms raised forward & upward with open featureless palms upward, gentle upward devotion motion
+        for f, sh_x, el_x, hd_x, dz in ((1, -38.0, -10.0, -10.0, 0.0), (mid_f, -45.0, -14.0, -14.0, 0.018), (end_f, -41.0, -12.0, -12.0, 0.008)):
+            rig.location = (root_loc[0], root_loc[1], root_loc[2] + dz)
+            rig.keyframe_insert("location", frame=f)
+            head_piv.rotation_euler = (math.radians(hd_x), 0.0, 0.0)
+            head_piv.keyframe_insert("rotation_euler", frame=f)
+            for side, sh_p, el_p in ((-1, sh_l, el_l), (1, sh_r, el_r)):
+                sh_p.rotation_euler = (math.radians(sh_x), 0.0, math.radians(-side * 16.0))
+                sh_p.keyframe_insert("rotation_euler", frame=f)
+                el_p.rotation_euler = (math.radians(el_x), 0.0, math.radians(-side * 18.0))
+                el_p.keyframe_insert("rotation_euler", frame=f)
+
+    elif pose_id == "salah":
+        # Grounded 3D woven Sajjada prayer rug + reverent bowing / khushu animation
+        add_part("cube", "PrayerRug", rig, (0.0, -0.35, 0.012), mat_bisht, local_scale=(0.82, 1.32, 0.022))
+        add_part("cube", "PrayerRugBorder", rig, (0.0, -0.35, 0.024), mat_gold, local_scale=(0.76, 1.24, 0.005))
+        for f, t_x, hd_x in ((1, 8.0, 12.0), (mid_f, 34.0, 8.0), (end_f, 20.0, 10.0)):
+            torso_piv.rotation_euler = (math.radians(t_x), 0.0, 0.0)
+            torso_piv.keyframe_insert("rotation_euler", frame=f)
+            head_piv.rotation_euler = (math.radians(hd_x), 0.0, 0.0)
+            head_piv.keyframe_insert("rotation_euler", frame=f)
+            for side, sh_p, el_p in ((-1, sh_l, el_l), (1, sh_r, el_r)):
+                sh_p.rotation_euler = (math.radians(-24.0), 0.0, math.radians(-side * 14.0))
+                sh_p.keyframe_insert("rotation_euler", frame=f)
+                el_p.rotation_euler = (math.radians(14.0), 0.0, math.radians(-side * 34.0))
+                el_p.keyframe_insert("rotation_euler", frame=f)
+
+    elif pose_id == "sit_read":
+        # Seated on quilted velvet cushion before wooden X-frame Rahle holding open Mushaf
+        add_part("cyl", "StudyCushion", rig, (0.0, 0.0, 0.085), mat_bisht, radius=0.40, depth=0.17)
+        add_part("cone", "SeatedThobeFold", rig, (0.0, -0.08, 0.16), mat_thobe, local_scale=(1.15, 1.18, 0.8), r1=0.42, r2=0.22, depth=0.30)
+        # Wooden X-frame Rahle & glowing Mushaf at -0.56m in front of Shaykh
+        add_part("cube", "RahleLegA", rig, (0.0, -0.56, 0.22), mat_wood, local_scale=(0.44, 0.04, 0.42), local_rot=(math.radians(48.0), 0.0, 0.0))
+        add_part("cube", "RahleLegB", rig, (0.0, -0.56, 0.22), mat_wood, local_scale=(0.44, 0.04, 0.42), local_rot=(math.radians(-48.0), 0.0, 0.0))
+        add_part("cube", "MushafCover", rig, (0.0, -0.56, 0.36), mat_gold, local_scale=(0.46, 0.34, 0.025), local_rot=(math.radians(-24.0), 0.0, 0.0))
+        add_part("cube", "MushafPagesL", rig, (-0.105, -0.555, 0.385), mat_page, local_scale=(0.20, 0.31, 0.032), local_rot=(math.radians(-24.0), math.radians(10.0), 0.0))
+        add_part("cube", "MushafPagesR", rig, (0.105, -0.555, 0.385), mat_page, local_scale=(0.20, 0.31, 0.032), local_rot=(math.radians(-24.0), math.radians(-10.0), 0.0))
+        mushaf_glow = add_point_light(scene, f"MushafLight_{suffix}", (0.0, 0.0, 0.0), 95.0, radius=0.35, color=(1.0, 0.86, 0.56))
+        mushaf_glow.parent = rig
+        mushaf_glow.location = (0.0, -0.50, 0.62)
+
+        for f, t_x, hd_x in ((1, 12.0, 18.0), (mid_f, 18.0, 24.0), (end_f, 14.0, 20.0)):
+            torso_piv.rotation_euler = (math.radians(t_x), 0.0, 0.0)
+            torso_piv.keyframe_insert("rotation_euler", frame=f)
+            head_piv.rotation_euler = (math.radians(hd_x), 0.0, 0.0)
+            head_piv.keyframe_insert("rotation_euler", frame=f)
+            for side, sh_p, el_p in ((-1, sh_l, el_l), (1, sh_r, el_r)):
+                sh_p.rotation_euler = (math.radians(-24.0), 0.0, math.radians(-side * 10.0))
+                sh_p.keyframe_insert("rotation_euler", frame=f)
+                el_p.rotation_euler = (math.radians(32.0), 0.0, math.radians(-side * 12.0))
+                el_p.keyframe_insert("rotation_euler", frame=f)
+
+    elif pose_id == "walk":
+        # Dignified stride along local -Y facing direction carrying warm glowing 3D brass lantern
+        lantern = _spawn_single_brass_lantern_rig(
+            scene,
+            f"ShaykhHandLantern_{suffix}",
+            (0.0, 0.0, 0.0),
+            0.22,
+            0.52,
+            mat_gold,
+            mat_lantern_glass,
+            pal["glow"],
+            add_light=True,
+        )
+        lantern.parent = el_r
+        lantern.location = (0.0, -0.25, -0.02)
+
+        for f, prog in ((1, 0.0), (mid_f, 0.5), (end_f, 1.0)):
+            step_y = (prog - 0.5) * 0.42
+            dx = step_y * math.sin(rot_z_rad)
+            dy = -step_y * math.cos(rot_z_rad)
+            rig.location = (root_loc[0] + dx, root_loc[1] + dy, root_loc[2] + abs(math.sin(prog * math.pi * 2.0)) * 0.025)
+            rig.keyframe_insert("location", frame=f)
+            sw = math.sin(prog * math.pi * 2.0) * 14.0
+            sh_l.rotation_euler = (math.radians(sw), 0.0, 0.0)
+            sh_l.keyframe_insert("rotation_euler", frame=f)
+            el_l.rotation_euler = (math.radians(22.0), 0.0, 0.0)
+            el_l.keyframe_insert("rotation_euler", frame=f)
+            sh_r.rotation_euler = (math.radians(-32.0 + sw * 0.25), 0.0, 0.0)
+            sh_r.keyframe_insert("rotation_euler", frame=f)
+            el_r.rotation_euler = (math.radians(24.0), 0.0, 0.0)
+            el_r.keyframe_insert("rotation_euler", frame=f)
+            lantern.rotation_euler = (math.radians(24.0), 0.0, 0.0)
+            lantern.keyframe_insert("rotation_euler", frame=f)
+
+    else:
+        # "greet" / two brothers peaceful salam posture
+        for f, prog in ((1, 0.0), (mid_f, 0.5), (end_f, 1.0)):
+            bow = 8.0 * math.sin(prog * math.pi)
+            torso_piv.rotation_euler = (math.radians(bow), 0.0, 0.0)
+            torso_piv.keyframe_insert("rotation_euler", frame=f)
+            sh_l.rotation_euler = (math.radians(-10.0), 0.0, math.radians(-8.0))
+            sh_l.keyframe_insert("rotation_euler", frame=f)
+            el_l.rotation_euler = (math.radians(16.0), 0.0, math.radians(-14.0))
+            el_l.keyframe_insert("rotation_euler", frame=f)
+            sh_r.rotation_euler = (math.radians(-34.0 - bow), 0.0, math.radians(-14.0))
+            sh_r.keyframe_insert("rotation_euler", frame=f)
+            el_r.rotation_euler = (math.radians(-10.0), 0.0, math.radians(-22.0))
+            el_r.keyframe_insert("rotation_euler", frame=f)
+
+
+def build_3d_salafi_halal_shaykh(
+    scene,
+    pose_id,
+    bisht_theme,
+    shawl_style,
+    has_second_brother,
+    proc_seed,
+    pal,
+    frame_count,
+    mat_gold,
+    mat_wood,
+    mat_page,
+    mat_glow,
+    mat_lantern_glass=None,
+):
+    """
+    Constructs a physically lit 3D Salafi Halal Shaykh (& second brother for interpersonal shots)
+    standing grounded on Z=0.000m in the Cycles hero lane (Y ~ 2.45m), casting true raytraced shadows
+    and floor reflections with STRICTLY ZERO facial features and ZERO fingers.
+    """
+    if mat_lantern_glass is None:
+        mat_lantern_glass = mat_glow
+    pose = str(pose_id or "dua").strip().lower()
+    if pose not in ("dua", "salah", "sit_read", "walk", "two_brothers_salam"):
+        pose = "dua"
+
+    # Dedicated warm hero relief rim light so 3D Bisht/Ghutrah folds stand out cleanly in 3D relief
+    add_area_light(
+        scene,
+        "ShaykhHeroRim",
+        (1.85, 0.55, 3.35),
+        (54, 0, 26),
+        270.0,
+        2.6,
+        2.6,
+        (1.0, 0.92, 0.78),
+        visible_glossy=True,
+    )
+
+    if pose == "two_brothers_salam" or has_second_brother:
+        sec_bisht = "camel" if str(bisht_theme).lower() != "camel" else "navy"
+        sec_shawl = "gold_ghutrah" if str(shawl_style).lower() != "gold_ghutrah" else "shimagh_scholar"
+        _spawn_single_3d_shaykh_actor(
+            scene,
+            "Lead",
+            (-0.58, 2.52, 0.0),
+            math.radians(68.0),
+            "greet",
+            bisht_theme,
+            shawl_style,
+            frame_count,
+            mat_gold,
+            mat_wood,
+            mat_page,
+            mat_glow,
+            mat_lantern_glass,
+            pal,
+        )
+        _spawn_single_3d_shaykh_actor(
+            scene,
+            "Brother",
+            (0.58, 2.62, 0.0),
+            math.radians(-68.0),
+            "greet",
+            sec_bisht,
+            sec_shawl,
+            frame_count,
+            mat_gold,
+            mat_wood,
+            mat_page,
+            mat_glow,
+            mat_lantern_glass,
+            pal,
+        )
+    else:
+        angle_deg = {
+            "dua": 34.0 if (proc_seed % 2 == 0) else -34.0,
+            "salah": 148.0,
+            "sit_read": 38.0,
+            "walk": 38.0 if (proc_seed % 2 == 0) else -38.0,
+        }.get(pose, 34.0)
+        hero_x = -0.18 if pose == "walk" else 0.0
+        hero_y = 2.85 if pose == "walk" else 2.45
+        _spawn_single_3d_shaykh_actor(
+            scene,
+            "Main",
+            (hero_x, hero_y, 0.0),
+            math.radians(angle_deg),
+            pose,
+            bisht_theme,
+            shawl_style,
+            frame_count,
+            mat_gold,
+            mat_wood,
+            mat_page,
+            mat_glow,
+            mat_lantern_glass,
+            pal,
+        )
+
+
+# ---------------------------------------------------------------------------
 # 12 TRUE KEYFRAMED 3D BLENDER CYCLES STORY SCENES (WITH MESHY GLB AUTO-IMPORT)
 # ---------------------------------------------------------------------------
 def build_and_render_story_scene(
@@ -2233,43 +2626,50 @@ def build_and_render_story_scene(
                 return fallback
         return fallback
 
-    # LIVE PER-SHOT 3D OVERRIDES (so NO two videos share identical skies, lighting, floor materials, or camera moves!)
-    pal["sky_low"] = parse_rgb(spec.get("skyLowRgb"), pal["sky_low"])
-    pal["sky_mid"] = parse_rgb(spec.get("skyMidRgb"), pal["sky_mid"])
-    pal["sky_high"] = parse_rgb(spec.get("skyHighRgb"), pal["sky_high"])
+    def _lift_rgb(rgb, min_peak, max_cap=1.0):
+        peak = max(rgb[0], rgb[1], rgb[2], 1e-4)
+        if peak < min_peak:
+            factor = min_peak / peak
+            return tuple(min(max_cap, max(0.0, c * factor)) for c in rgb)
+        return tuple(min(max_cap, max(0.0, c)) for c in rgb)
+
+    # LIVE PER-SHOT 3D OVERRIDES (hue-preserving lift prevents pitch-black crushed renders!)
+    pal["sky_low"] = _lift_rgb(parse_rgb(spec.get("skyLowRgb"), pal["sky_low"]), 0.058, 0.42)
+    pal["sky_mid"] = _lift_rgb(parse_rgb(spec.get("skyMidRgb"), pal["sky_mid"]), 0.115, 0.56)
+    pal["sky_high"] = _lift_rgb(parse_rgb(spec.get("skyHighRgb"), pal["sky_high"]), 0.034, 0.30)
     pal["glow"] = parse_rgb(spec.get("accentRgb"), pal["glow"])
     pal["key_color"] = parse_rgb(spec.get("keyLightRgb"), pal["key_color"])
 
     floor_style = str(spec.get("floorStyle") or "").strip().lower()
     floor_rough_lo, floor_rough_hi, floor_coat = 0.12, 0.28, 0.78
     if floor_style == "warm_sandstone":
-        pal["floor"] = (0.055, 0.038, 0.022)
+        pal["floor"] = (0.076, 0.056, 0.036)
         floor_rough_lo, floor_rough_hi, floor_coat = 0.16, 0.34, 0.70
     elif floor_style == "wet_reflective_stone":
-        pal["floor"] = (0.014, 0.024, 0.042)
+        pal["floor"] = (0.034, 0.052, 0.078)
         floor_rough_lo, floor_rough_hi, floor_coat = 0.06, 0.16, 0.92
     elif floor_style == "emerald_zellige_marble":
-        pal["floor"] = (0.010, 0.048, 0.038)
+        pal["floor"] = (0.024, 0.074, 0.058)
         floor_rough_lo, floor_rough_hi, floor_coat = 0.08, 0.22, 0.88
     elif floor_style == "obsidian_mirror":
-        pal["floor"] = (0.008, 0.010, 0.018)
+        pal["floor"] = (0.024, 0.032, 0.052)
         floor_rough_lo, floor_rough_hi, floor_coat = 0.05, 0.14, 0.94
     elif floor_style == "desert_dunes":
-        pal["floor"] = (0.065, 0.042, 0.024)
+        pal["floor"] = (0.078, 0.054, 0.034)
         floor_rough_lo, floor_rough_hi, floor_coat = 0.18, 0.36, 0.68
     elif floor_style == "dark_polished_marble":
         floor_rough_lo, floor_rough_hi, floor_coat = 0.08, 0.20, 0.88
 
-    # Live per-shot RGB overrides (floorRgb strictly clamped <= 0.075 so Screenshot-1 dark honed harmony holds 100%!)
+    # Live per-shot RGB overrides with readable linear lift (keeping floor <= 0.078 for honed luxury harmony)
     if isinstance(spec.get("floorRgb"), (list, tuple)) and len(spec.get("floorRgb")) == 3:
         raw_fl = parse_rgb(spec.get("floorRgb"), pal["floor"])
-        pal["floor"] = tuple(max(0.003, min(0.075, c)) for c in raw_fl)
+        pal["floor"] = _lift_rgb(raw_fl, 0.058, 0.078)
     if isinstance(spec.get("stoneRgb"), (list, tuple)) and len(spec.get("stoneRgb")) == 3:
         raw_st = parse_rgb(spec.get("stoneRgb"), pal["stone"])
-        pal["stone"] = tuple(max(0.015, min(0.38, c)) for c in raw_st)
+        pal["stone"] = _lift_rgb(raw_st, 0.22, 0.45)
     if isinstance(spec.get("goldRgb"), (list, tuple)) and len(spec.get("goldRgb")) == 3:
         raw_gd = parse_rgb(spec.get("goldRgb"), pal["gold"])
-        pal["gold"] = tuple(max(0.35, min(1.0, c)) for c in raw_gd)
+        pal["gold"] = tuple(max(0.45, min(1.0, c)) for c in raw_gd)
 
     proc_seed = int(spec.get("proceduralSeed", 0) or 0) & 0x7FFFFFFF
     atmo_mood = str(spec.get("atmosphereMood") or "").strip().lower()
@@ -2351,18 +2751,18 @@ def build_and_render_story_scene(
         coat=floor_coat,
         normal_strength=0.10,
         tint_rgb=pal["floor"],
-        tint_fac=0.88,
+        tint_fac=0.84,
         roughness_range=(floor_rough_lo, floor_rough_hi),
     )
     mat_stone = make_pbr_polyhaven_or_procedural_mat(
         "PBRStone",
         ph_tex.get("stone"),
-        dict(color_a=pal["stone"], color_b=tuple(c * 1.38 for c in pal["stone"]), metallic=0.08, roughness_low=0.42, roughness_high=0.72, bump_strength=0.34, noise_scale=8.0),
+        dict(color_a=pal["stone"], color_b=tuple(min(1.0, c * 1.38) for c in pal["stone"]), metallic=0.08, roughness_low=0.42, roughness_high=0.72, bump_strength=0.34, noise_scale=8.0),
         box_scale=0.38,
         coat=0.0,
         normal_strength=0.95,
         tint_rgb=pal["stone"],
-        tint_fac=0.62,
+        tint_fac=0.28,
     )
     mat_rock = make_pbr_polyhaven_or_procedural_mat(
         "PBRRock",
@@ -2372,17 +2772,17 @@ def build_and_render_story_scene(
         coat=0.0,
         normal_strength=1.05,
         tint_rgb=pal["stone"],
-        tint_fac=0.65,
+        tint_fac=0.32,
     )
     mat_sand = make_pbr_polyhaven_or_procedural_mat(
         "PBRSand",
         ph_tex.get("sand"),
-        dict(color_a=pal["sand"], color_b=tuple(c * 1.28 for c in pal["sand"]), metallic=0.02, roughness_low=0.58, roughness_high=0.82, bump_strength=0.22, noise_scale=10.0),
+        dict(color_a=pal["sand"], color_b=tuple(min(1.0, c * 1.28) for c in pal["sand"]), metallic=0.02, roughness_low=0.58, roughness_high=0.82, bump_strength=0.22, noise_scale=10.0),
         box_scale=0.18,
         coat=0.0,
         normal_strength=0.85,
         tint_rgb=pal["sand"],
-        tint_fac=0.60,
+        tint_fac=0.32,
     )
     mat_garden = make_pbr_polyhaven_or_procedural_mat(
         "PBRGarden",
@@ -2397,21 +2797,21 @@ def build_and_render_story_scene(
     mat_wood = make_pbr_polyhaven_or_procedural_mat(
         "PBRWood",
         ph_tex.get("wood"),
-        dict(color_a=(0.08, 0.042, 0.020), color_b=(0.16, 0.085, 0.040), metallic=0.04, roughness_low=0.36, roughness_high=0.62, bump_strength=0.28, noise_scale=12.0, coat=0.28),
+        dict(color_a=(0.18, 0.095, 0.045), color_b=(0.30, 0.165, 0.078), metallic=0.04, roughness_low=0.36, roughness_high=0.62, bump_strength=0.28, noise_scale=12.0, coat=0.28),
         box_scale=0.55,
         coat=0.28,
         normal_strength=0.90,
-        tint_rgb=(0.14, 0.07, 0.03),
-        tint_fac=0.45,
+        tint_rgb=(0.24, 0.125, 0.058),
+        tint_fac=0.30,
     )
-    mat_gold = make_pbr_procedural_mat("PBRGold", pal["gold"], (1.0, 0.86, 0.42), 0.94, 0.12, 0.26, 0.08, 14.0, coat=0.55)
+    mat_gold = make_pbr_procedural_mat("PBRGold", pal["gold"], (1.0, 0.88, 0.48), 0.86, 0.16, 0.32, 0.08, 14.0, emit_rgb=pal["gold"], emit_strength=0.20, coat=0.55)
     mat_iron = make_pbr_procedural_mat("PBRIron", (0.04, 0.045, 0.055), (0.12, 0.13, 0.15), 0.88, 0.36, 0.62, 0.30, 14.0)
     mat_foliage = make_pbr_procedural_mat("PBRFoliage", (0.03, 0.10, 0.05), (0.08, 0.20, 0.09), 0.02, 0.45, 0.72, 0.24, 9.0)
     mat_page = make_pbr_procedural_mat("PBRPage", (0.82, 0.75, 0.60), (0.94, 0.90, 0.80), 0.0, 0.52, 0.72, 0.08, 18.0)
     # Restrained cinema glow (emit_strength=1.15 max — ZERO blinding blown-out white doorways!)
     mat_glow = make_pbr_procedural_mat("PBRGlow", pal["glow"], (1.0, 0.88, 0.52), 0.0, 0.12, 0.24, 0.0, 4.0, emit_rgb=pal["glow"], emit_strength=1.15)
     mat_slit = make_pbr_procedural_mat("PBRSlitGlow", pal["gold"], (1.0, 0.92, 0.60), 0.0, 0.10, 0.20, 0.0, 4.0, emit_rgb=pal["glow"], emit_strength=2.2)
-    mat_obsidian = make_pbr_procedural_mat("PBRObsidian", (0.008, 0.010, 0.018), (0.018, 0.024, 0.038), 0.18, 0.12, 0.28, 0.08, 8.0, coat=0.65)
+    mat_obsidian = make_pbr_procedural_mat("PBRObsidian", (0.032, 0.040, 0.064), (0.062, 0.078, 0.118), 0.18, 0.12, 0.28, 0.08, 8.0, coat=0.65)
     mat_lantern_glass = make_pbr_procedural_mat("PBRLanternGlass", (1.0, 0.62, 0.16), (1.0, 0.78, 0.34), 0.0, 0.18, 0.25, 0.0, 2.0, emit_rgb=(1.0, 0.58, 0.12), emit_strength=0.90)
     mat_water = make_water_mat("PBRWater", deep_rgb=(0.004, 0.015, 0.038))
     beam_strength = 0.62 if atmo_mood == "dramatic_godrays" else (0.50 if atmo_mood == "storm_clearing" else 0.42)
@@ -2423,12 +2823,13 @@ def build_and_render_story_scene(
     scene.collection.objects.link(cam)
     scene.camera = cam
 
-    # Default cinematic low-key 3-point lighting (modulated live by proceduralSeed & atmosphereMood)
+    # Default cinematic 3-point + architectural front fill lighting (modulated live by proceduralSeed & atmosphereMood)
     key_x = -5.5 if (proc_seed % 2 == 0) else 5.5
     key_rot_z = -34 if (proc_seed % 2 == 0) else 34
     key_light = add_area_light(scene, "KeyLight", (key_x, -5.0, 9.5), (48, 0, key_rot_z), pal["key_energy"], 7.5, 7.5, pal["key_color"])
-    moon_rim_fill = add_area_light(scene, "MoonRimFill", (-key_x * 0.85, -3.5, 6.2), (58, 0, -key_rot_z), pal["key_energy"] * 0.45, 9.0, 6.5, pal["key_color"], visible_glossy=False)
-    hero_bounce = add_point_light(scene, "HeroGlow", (0.0, 3.0, 2.2), 210.0, radius=1.4, color=pal["glow"])
+    moon_rim_fill = add_area_light(scene, "MoonRimFill", (-key_x * 0.85, -3.5, 6.2), (58, 0, -key_rot_z), pal["key_energy"] * 0.58, 9.0, 6.5, pal["key_color"], visible_glossy=True)
+    arch_front_fill = add_area_light(scene, "ArchFrontFill", (0.0, -6.2, 4.4), (72, 0, 0), pal["key_energy"] * 0.46, 8.5, 5.5, (1.0, 0.93, 0.82), visible_glossy=True)
+    hero_bounce = add_point_light(scene, "HeroGlow", (0.0, 3.0, 2.2), 280.0, radius=1.6, color=pal["glow"])
 
     scene["live_floor_pattern"] = floor_pattern
     scene["live_proc_seed"] = int(proc_seed) & 0x7FFFFFFF
@@ -2952,19 +3353,21 @@ def build_and_render_story_scene(
     # =========================================================================
     elif story_id == "story_hourglass_asr_time":
         add_marble_floor()
+        build_live_column_layout(scene, column_layout or "flanking_pair", proc_seed or 7, mat_stone, mat_gold, mat_obsidian)
+        build_pointed_arch_3d(scene, "AsrRearArch", (0.0, 10.2, 0.0), mat_stone, mat_gold, mat_glow, width=4.2, height=5.4, depth=0.9)
         # Recessed concentric 24K gold time rings on dark obsidian floor
         for rad in (1.8, 2.9, 4.1):
-            bpy.ops.mesh.primitive_torus_add(major_segments=64, major_radius=rad, minor_radius=0.022, location=(0.0, 7.6, 0.01))
+            bpy.ops.mesh.primitive_torus_add(major_segments=64, major_radius=rad, minor_radius=0.022, location=(0.0, 6.4, 0.01))
             bpy.context.active_object.data.materials.append(mat_gold)
 
-        bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=1.1, depth=0.32, location=(-2.05, 7.6, 0.16))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=1.1, depth=0.32, location=(-1.15, 6.4, 0.16))
         bpy.context.active_object.data.materials.append(mat_obsidian)
-        add_area_light(scene, "HourglassRim", (-3.8, 6.2, 4.8), (28, 0, -28), 320.0, 2.0, 2.0, pal["glow"])
+        add_area_light(scene, "HourglassRim", (-3.0, 5.0, 4.6), (32, 0, -24), 340.0, 2.2, 2.2, pal["glow"], visible_glossy=True)
 
-        hg = import_meshy_glb(scene, meshy_assets.get("antique_hourglass"), "Hourglass", 2.6, (-2.05, 7.6, 0.32))
+        hg = import_meshy_glb(scene, meshy_assets.get("antique_hourglass"), "Hourglass", 2.6, (-1.15, 6.4, 0.32))
         if not hg:
             hg = bpy.data.objects.new("ProceduralHourglass", None)
-            hg.location = (-2.05, 7.6, 0.32)
+            hg.location = (-1.15, 6.4, 0.32)
             scene.collection.objects.link(hg)
             for zc in (0.10, 2.55):
                 bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.88, depth=0.18, location=(0.0, 0.0, zc))
@@ -3000,34 +3403,37 @@ def build_and_render_story_scene(
         hg.rotation_euler.z = math.radians(18.0)
         hg.keyframe_insert("rotation_euler", frame=frame_count)
 
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=6.0)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=5.6)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
     # 11. STORY: TRANQUIL MIDNIGHT REFLECTING POOL COURTYARD (Wudu / Sakina)
-    #     (NO white arch — serene dark pool + gold-edged basin + expanding ripples!)
+    #     (Serene reflecting pool + gold-edged basin + rear Sanctuary arch + ripples!)
     # =========================================================================
     elif story_id == "story_wudu_courtyard_water":
         add_marble_floor()
-        # Low dark reflecting pool mirror basin in rear courtyard under starry sky
-        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=2.65, depth=0.14, location=(2.0, 7.6, 0.07))
+        build_live_column_layout(scene, column_layout or "wide_courtyard", proc_seed or 11, mat_stone, mat_gold, mat_obsidian)
+        build_pointed_arch_3d(scene, "WuduRearArch", (0.0, 10.4, 0.0), mat_stone, mat_gold, mat_glow, width=4.4, height=5.4, depth=0.9)
+        add_area_light(scene, "WuduRim", (2.4, 4.8, 4.2), (34, 0, 24), 280.0, 2.4, 2.4, pal["glow"], visible_glossy=True)
+        # Low dark reflecting pool mirror basin in courtyard under starry sky
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=2.65, depth=0.14, location=(1.15, 6.5, 0.07))
         bpy.context.active_object.data.materials.append(mat_obsidian)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=2.45, depth=0.06, location=(2.0, 7.6, 0.14))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=2.45, depth=0.06, location=(1.15, 6.5, 0.14))
         bpy.context.active_object.data.materials.append(mat_water)
 
-        fountain = import_meshy_glb(scene, meshy_assets.get("carved_marble_fountain"), "MarbleFountain", 2.1, (2.0, 7.6, 0.14))
+        fountain = import_meshy_glb(scene, meshy_assets.get("carved_marble_fountain"), "MarbleFountain", 2.1, (1.15, 6.5, 0.14))
         if not fountain:
-            bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=1.35, depth=0.48, location=(2.0, 7.6, 0.34))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=1.35, depth=0.48, location=(1.15, 6.5, 0.34))
             bpy.context.active_object.data.materials.append(mat_obsidian)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=1.18, depth=0.10, location=(2.0, 7.6, 0.56))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=1.18, depth=0.10, location=(1.15, 6.5, 0.56))
             bpy.context.active_object.data.materials.append(mat_water)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.20, depth=1.20, location=(2.0, 7.6, 1.08))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.20, depth=1.20, location=(1.15, 6.5, 1.08))
             bpy.context.active_object.data.materials.append(mat_stone)
-            bpy.ops.mesh.primitive_torus_add(major_radius=0.58, minor_radius=0.07, location=(2.0, 7.6, 1.62))
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.58, minor_radius=0.07, location=(1.15, 6.5, 1.62))
             bpy.context.active_object.data.materials.append(mat_gold)
 
         for r_i in range(3):
-            bpy.ops.mesh.primitive_torus_add(major_segments=48, major_radius=0.28, minor_radius=0.016, location=(2.0, 7.6, 0.64))
+            bpy.ops.mesh.primitive_torus_add(major_segments=48, major_radius=0.28, minor_radius=0.016, location=(1.15, 6.5, 0.64))
             rip = bpy.context.active_object
             rip.data.materials.append(mat_glow)
             rip.scale = (0.35 + r_i * 0.25, 0.35 + r_i * 0.25, 1.0)
@@ -3035,7 +3441,7 @@ def build_and_render_story_scene(
             rip.scale = (2.8 + r_i * 0.4, 2.8 + r_i * 0.4, 1.0)
             rip.keyframe_insert("scale", frame=frame_count)
 
-        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=6.0)
+        add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=5.6)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
     # =========================================================================
@@ -3265,6 +3671,27 @@ def build_and_render_story_scene(
         except Exception:
             pass
 
+    # Native 3D Salafi Halal Shaykh geometry inside Cycles (0 facial features, 0 fingers)
+    char_mode = str(spec.get("characterMode") or "").strip().lower()
+    is_symbolic = bool(spec.get("symbolicOnly", False))
+    native_3d_character = char_mode in ("shaykh_3d_halal", "none")
+    if char_mode == "shaykh_3d_halal" and not is_symbolic and actor_card is None:
+        build_3d_salafi_halal_shaykh(
+            scene=scene,
+            pose_id=spec.get("shaykhPose") or "dua",
+            bisht_theme=spec.get("bishtTheme") or "onyx",
+            shawl_style=spec.get("shawlStyle") or "shimagh_scholar",
+            has_second_brother=bool(spec.get("hasSecondBrother", False)),
+            proc_seed=proc_seed,
+            pal=pal,
+            frame_count=frame_count,
+            mat_gold=mat_gold,
+            mat_wood=mat_wood,
+            mat_page=mat_page,
+            mat_glow=mat_glow,
+            mat_lantern_glass=mat_lantern_glass,
+        )
+
     # Optional TRUE 2D-in-3D Raytraced Embedded Actor Cutout Card inside the 3D Cycles world!
     actor_obj, actor_tex_node, actor_imgs = build_embedded_3d_actor_card(
         scene, cam, actor_card, pal, frame_count
@@ -3286,7 +3713,7 @@ def build_and_render_story_scene(
         for f in os.listdir(frames_dir)
         if f.lower().endswith((".jpg", ".jpeg", ".png"))
     ])
-    return rendered_list, projected_floor, actor_screen_rect
+    return rendered_list, projected_floor, actor_screen_rect, native_3d_character
 
 
 def main():
@@ -3354,9 +3781,14 @@ def main():
         has_embedded_actor = isinstance(actor_card, dict) and bool(actor_card.get("frameFiles") or actor_card.get("framesDir"))
         sc_dir = os.path.join(out_dir, f"scene_{sc_idx:02d}")
         ts = time.time()
-        mode_lbl = "3D+Actor" if has_embedded_actor else "3D-World"
+        spec_char_mode = str(live_3d_spec.get("characterMode") or "").strip().lower()
+        mode_lbl = (
+            "3D+Shaykh"
+            if (spec_char_mode == "shaykh_3d_halal" and not live_3d_spec.get("symbolicOnly"))
+            else ("3D+Actor" if has_embedded_actor else "3D-World")
+        )
         report_progress(int((i / total) * 95), f"Animating Cycles {mode_lbl} {i + 1}/{total}: {story_id}")
-        frames, projected_floor, actor_screen_rect = build_and_render_story_scene(
+        frames, projected_floor, actor_screen_rect, native_3d_character = build_and_render_story_scene(
             story_id=story_id,
             palette_id=palette_id,
             meshy_assets=meshy_assets,
@@ -3375,6 +3807,7 @@ def main():
             "framesDir": sc_dir,
             "frameCount": len(frames),
             "embedded3DActor": has_embedded_actor,
+            "native3DCharacter": bool(native_3d_character),
             "hybridCrispOverlay": bool(actor_card.get("hybridCrispOverlay", True)) if has_embedded_actor else False,
             "actorScreenRect": actor_screen_rect,
             "actorCropRect": actor_card.get("cropRect") if has_embedded_actor else None,

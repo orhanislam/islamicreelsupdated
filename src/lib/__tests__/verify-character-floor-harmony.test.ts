@@ -484,8 +484,8 @@ print(json.dumps(report))
   );
   assert.strictEqual(
     BLENDER_STORY_CACHE_SALT,
-    "stage_floor_v2",
-    "BLENDER_STORY_CACHE_SALT must be bumped to stage_floor_v2",
+    "true_3d_shaykh_v4",
+    "BLENDER_STORY_CACHE_SALT must be bumped to true_3d_shaykh_v4",
   );
   assert(
     bridgeTsSrc.includes("BLENDER_WORLD_CACHE_SUBDIR") &&

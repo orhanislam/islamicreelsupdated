@@ -80,6 +80,7 @@ export type ExplainedVideoScript = {
   hookQuestion: string; // 1a. Въпрос за грабване на вниманието в първите 2-3 секунди
   hookContext: string;  // 1b. Кратко обяснение на болката/ситуацията (1-2 изречения)
   dalilIntro?: string;  // 2a. Преход към далила ("Чуй какво казва Аллах в Корана:" или "Пратеникът на Аллах ﷺ ни учи:")
+  dalilReference?: string; // Точен каноничен номер/аят (напр. "Сахих Муслим #2735")
   dalilText?: string;   // 2b. Текст на аята или хадиса
   explanation: string;  // 3. Разяснение / Поука / Тефсир (задълбочено обяснение на смисъла)
   actionStep?: string;  // 4. (Опционално за описание/социален пост) Практическо действие или дуа
@@ -2114,6 +2115,8 @@ export function sanitizeProposalFields(p: VideoProposal): VideoProposal {
   if (p.pinnedComment) {
     p.pinnedComment = auditAndSanitizePinnedComment(p.pinnedComment, {
       title: p.title,
+      dalilReference: p.scriptWorkflow?.dalilReference,
+      dalilText: p.fullDalilText || p.scriptWorkflow?.dalilText,
       explanation: p.scriptWorkflow?.explanation || p.summaryBg,
       actionStep: p.scriptWorkflow?.actionStep,
     }).comment;

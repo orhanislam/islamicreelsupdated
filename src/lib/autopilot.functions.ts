@@ -1080,7 +1080,10 @@ function scheduleTikTokAutoFirstComment(params: {
         } catch {}
       }
       if (!message) {
-        message = generatePinnedFirstComment({ title: params.title || "Ислямска мъдрост" });
+        message = generatePinnedFirstComment({
+          title: params.title || "Ислямска мъдрост",
+          dalilReference: params.title,
+        });
       }
       if (!message) return;
 
@@ -1262,6 +1265,7 @@ export async function publishVideoViaUploadPostDirect(params: {
       if (!directFirstComment) {
         directFirstComment = generatePinnedFirstComment({
           title: params.title || "Ислямска мъдрост",
+          dalilReference: params.title,
           explanation: params.caption,
         });
       }
@@ -2296,6 +2300,8 @@ export async function runAutopilotCycleDirect(options?: {
             p.pinnedComment ||
             generatePinnedFirstComment({
               title: p.title,
+              dalilReference: p.scriptWorkflow?.dalilReference,
+              dalilText: p.fullDalilText || p.scriptWorkflow?.dalilText,
               explanation: p.scriptWorkflow?.explanation,
               actionStep: p.scriptWorkflow?.actionStep,
             });

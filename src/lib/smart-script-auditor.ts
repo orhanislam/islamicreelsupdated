@@ -68,6 +68,7 @@ export interface ExplainedScript {
   hookQuestion: string;
   hookContext: string;
   dalilIntro?: string;
+  dalilReference?: string;
   dalilText?: string;
   explanation: string;
   actionStep?: string;

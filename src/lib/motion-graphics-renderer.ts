@@ -75,6 +75,7 @@ import {
   type DecodedKidsCinemaAssets,
 } from "./kids-cinema-renderer";
 import type { KidsCinemaRenderAssets } from "./kids-cinema-types";
+import { renderShaykh3DStoryLayer } from "./shaykh-3d-rig";
 
 const W = 1080;
 const H = 1920;
@@ -3860,6 +3861,8 @@ export interface LoadedBlender3DAssets {
   animatedStorySceneIds: Map<number, Blender3DStorySceneId>;
   /** Scene indices whose animated faceless 2D character/action is ALREADY raytraced INSIDE the Blender 4.2 Cycles 3D frames! */
   embedded3DActorScenes: Set<number>;
+  /** Scene indices where Blender 4.2 rendered a native 3D Salafi Halal Shaykh (or pure world without 2D cards) */
+  native3DCharacterScenes: Set<number>;
   /** Scene indices running in Hybrid VFX mode (Cycles rendered real shadows/reflections with visible_camera=False, Canvas composites crisp 1080p60 foreground!) */
   hybridCrispActorScenes: Set<number>;
   /** Exact 4-corner camera-projected screen rects of `ActorCard_3D` per scene (from `world_to_camera_view`) */
@@ -3938,6 +3941,7 @@ async function decodeBlender3DAssets(
   const animatedStoryFramePaths = new Map<number, string[]>();
   const animatedStorySceneIds = new Map<number, Blender3DStorySceneId>();
   const embedded3DActorScenes = new Set<number>();
+  const native3DCharacterScenes = new Set<number>();
   const hybridCrispActorScenes = new Set<number>();
   const animatedStoryActorScreenRect = new Map<number, BlenderActorScreenRectSync>();
   const animatedStoryActorCropRect = new Map<number, { x: number; y: number; w: number; h: number }>();
@@ -3954,6 +3958,9 @@ async function decodeBlender3DAssets(
         }
         if (info.embedded3DActor) {
           embedded3DActorScenes.add(idxNum);
+        }
+        if (info.native3DCharacter) {
+          native3DCharacterScenes.add(idxNum);
         }
         if (info.hybridCrispOverlay && info.actorScreenRect) {
           hybridCrispActorScenes.add(idxNum);
@@ -3981,6 +3988,7 @@ async function decodeBlender3DAssets(
     animatedStoryFramePaths,
     animatedStorySceneIds,
     embedded3DActorScenes,
+    native3DCharacterScenes,
     hybridCrispActorScenes,
     animatedStoryActorScreenRect,
     animatedStoryActorCropRect,
@@ -4962,6 +4970,7 @@ export function renderMotionFrame(
     compiledLiveShots?: Map<number, CompiledLiveShotFn>;
     text3d?: Structured3DTextTrack;
     blenderAssets?: LoadedBlender3DAssets;
+    characterMode?: "shaykh_3d_halal" | "faceless_silhouettes" | "none";
     titleText?: string;
     /** Reused 1080x1920 offscreen canvas for zero-allocation Hybrid Crisp 1080p60 VFX actor compositing */
     actorOffscreenCanvas?: any;
@@ -5002,6 +5011,12 @@ export function renderMotionFrame(
     }
   }
   if (!active) return;
+
+  const isNative3DScene = Boolean(options?.blenderAssets?.native3DCharacterScenes?.has(active.index));
+  const useTrue3DCharacterMode =
+    isNative3DScene ||
+    options?.characterMode === "shaykh_3d_halal" ||
+    options?.characterMode === "none";
 
   const localT = Math.max(0, tSec - active.startSec);
   const remainT = Math.max(0, active.endSec - tSec);
@@ -5195,7 +5210,44 @@ export function renderMotionFrame(
           }
         : undefined;
 
-      if (actorAlreadyInside3D) {
+      if (useTrue3DCharacterMode) {
+        const sceneTextForShaykh = [
+          active.spokenText,
+          active.actionSummaryBg,
+          active.headlineTop,
+          active.headlineAccent,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const isSceneSymbolic =
+          options?.characterMode === "none" ||
+          Boolean(active.liveFramePrompt?.symbolicOnly) ||
+          active.liveFramePrompt?.useCharacter === false ||
+          requiresSymbolicOnlyAction(
+            active.spokenText || "",
+            effectiveTitle,
+            `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
+          );
+        if (
+          !isNative3DScene &&
+          (options?.characterMode || "shaykh_3d_halal") === "shaykh_3d_halal" &&
+          !isSceneSymbolic
+        ) {
+          renderShaykh3DStoryLayer({
+            ctx,
+            canvasW: W,
+            canvasH: H,
+            horizonY01: clamp01((projectedFloorOverride?.farY ?? 1020) / H),
+            spokenText: sceneTextForShaykh,
+            environmentHint: activeStoryScene,
+            shotIndex: active.index,
+            videoSeed: options?.liveRenderSeed ?? 7,
+            symbolicOnly: false,
+            localSec: localT,
+            alpha: sceneAlpha,
+          });
+        }
+      } else if (actorAlreadyInside3D) {
         const effFloorY = projectedFloorOverride?.midY ?? 1136;
         if (isHybridCrispVfx) {
           if (hasSpokenWordTokens) {
@@ -5534,46 +5586,75 @@ export function renderMotionFrame(
         effectiveTitle,
         `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
       ) && active.liveFramePrompt?.useCharacter !== false;
-    if (worldUsesHuman) {
-      drawFeathered3DFootGrounding(ctx, {
-        cx: activeActorFocus?.x ?? STAGE_CX,
-        footY: 1136,
-        palette,
-        alpha: sceneAlpha,
-        hasCyclesContactAO: false,
-      });
-    }
-    const drewLive = tryDrawLiveCoded3DOverlay(
-      ctx,
-      active,
-      sceneProg,
-      localT,
-      voiceEnergy,
-      palette,
-      sceneAlpha,
-      options.compiledLiveShots,
-      effectiveTitle,
-      {
-        overlayOn3DBackground: true,
-        storyScene: active.blenderStoryScene,
-        characterStyle: charStyle,
-        ...wordSyncRuntimeFields,
-      },
-    );
-    if (!drewLive) {
-      drawBlenderGrounded2DSilhouette(
+    if (useTrue3DCharacterMode) {
+      if (
+        (options?.characterMode || "shaykh_3d_halal") === "shaykh_3d_halal" &&
+        worldUsesHuman &&
+        options?.characterMode !== "none"
+      ) {
+        renderShaykh3DStoryLayer({
+          ctx,
+          canvasW: W,
+          canvasH: H,
+          horizonY01: 0.56,
+          spokenText: [
+            active.spokenText,
+            active.actionSummaryBg,
+            active.headlineTop,
+            active.headlineAccent,
+          ]
+            .filter(Boolean)
+            .join(" "),
+          environmentHint: active.blenderStoryScene,
+          shotIndex: active.index,
+          videoSeed: options?.liveRenderSeed ?? 7,
+          symbolicOnly: false,
+          localSec: localT,
+          alpha: sceneAlpha,
+        });
+      }
+    } else {
+      if (worldUsesHuman) {
+        drawFeathered3DFootGrounding(ctx, {
+          cx: activeActorFocus?.x ?? STAGE_CX,
+          footY: 1136,
+          palette,
+          alpha: sceneAlpha,
+          hasCyclesContactAO: false,
+        });
+      }
+      const drewLive = tryDrawLiveCoded3DOverlay(
         ctx,
         active,
         sceneProg,
         localT,
+        voiceEnergy,
         palette,
         sceneAlpha,
+        options.compiledLiveShots,
         effectiveTitle,
-        voiceEnergy,
-        charStyle,
-        active.blenderStoryScene,
+        {
+          overlayOn3DBackground: true,
+          storyScene: active.blenderStoryScene,
+          characterStyle: charStyle,
+          ...wordSyncRuntimeFields,
+        },
       );
-      drawFallbackWordSync();
+      if (!drewLive) {
+        drawBlenderGrounded2DSilhouette(
+          ctx,
+          active,
+          sceneProg,
+          localT,
+          palette,
+          sceneAlpha,
+          effectiveTitle,
+          voiceEnergy,
+          charStyle,
+          active.blenderStoryScene,
+        );
+        drawFallbackWordSync();
+      }
     }
 
     drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha, tSec);
@@ -5901,27 +5982,29 @@ export function renderMotionFrame(
       sceneIndex: active.index,
     });
   }
-  tryDrawLiveCoded3DOverlay(
-    ctx,
-    active,
-    sceneProg,
-    localT,
-    voiceEnergy,
-    palette,
-    sceneAlpha,
-    options?.compiledLiveShots,
-    fallbackEffectiveTitle,
-    {
-      overlayOn3DBackground: true,
-      apply3DLighting: true,
-      renderLayer: "live_world_bg_1080p",
-      live3DSpec: activeFallbackLiveSpec as Record<string, any> | undefined,
-      storyScene: active.blenderStoryScene,
-      characterStyle: "cinema_silhouette",
-      ...wordSyncRuntimeFields,
-      runAutoWordSyncIfOpen: false,
-    },
-  );
+  if (options?.characterMode !== "shaykh_3d_halal" && options?.characterMode !== "none") {
+    tryDrawLiveCoded3DOverlay(
+      ctx,
+      active,
+      sceneProg,
+      localT,
+      voiceEnergy,
+      palette,
+      sceneAlpha,
+      options?.compiledLiveShots,
+      fallbackEffectiveTitle,
+      {
+        overlayOn3DBackground: true,
+        apply3DLighting: true,
+        renderLayer: "live_world_bg_1080p",
+        live3DSpec: activeFallbackLiveSpec as Record<string, any> | undefined,
+        storyScene: active.blenderStoryScene,
+        characterStyle: "cinema_silhouette",
+        ...wordSyncRuntimeFields,
+        runAutoWordSyncIfOpen: false,
+      },
+    );
+  }
   // Plane 2: Live 30fps 2D Atmospheric Animation Layer (sunbeams / drifting mist / mercy rain / starry shimmer / desert breeze)
   draw25DAtmosphereLayer(ctx, tSec, atmosphereId, palette, voiceEnergy);
 
@@ -5943,12 +6026,7 @@ export function renderMotionFrame(
     ctx.restore();
   }
 
-  // Plane 3: 100% On-The-Spot AI-Written Live 2D Canvas Code (freshly generated for this exact [startSec -> endSec]!)
-  ctx.save();
-  ctx.globalAlpha = sceneAlpha;
-  ctx.translate(STAGE_CX + activeCam.panX * 0.45, STAGE_CY + floatY + activeCam.panY * 0.45);
-  ctx.scale(entrancePop * activeCam.zoom, entrancePop * activeCam.zoom);
-  ctx.translate(-STAGE_CX, -STAGE_CY);
+  // Plane 3: Hero Layer (Shaykh 3D rig when characterMode is shaykh_3d_halal, else Live 2D Canvas Code)
   const effectiveTitle = options?.titleText || options?.text3d?.titleLines?.join(" ");
   const mustBeSymbolic =
     requiresSymbolicOnlyAction(
@@ -5956,26 +6034,56 @@ export function renderMotionFrame(
       effectiveTitle,
       `${active.headlineTop || ""} ${active.headlineAccent || ""}`,
     ) || active.liveFramePrompt?.useCharacter === false;
-  const liveCodeDrawsPerson = Boolean(active.liveCode && /drawPerson\s*\(/i.test(active.liveCode));
-  const liveShotFn = mustBeSymbolic && liveCodeDrawsPerson ? undefined : options?.compiledLiveShots?.get(active.index);
-  if (liveShotFn) {
-    try {
-      liveShotFn(ctx, sceneProg, localT, voiceEnergy, palette, {
-        overlayOn3DBackground: true,
-        apply3DLighting: true,
-        renderLayer: "all",
-        live3DSpec: activeFallbackLiveSpec as Record<string, any> | undefined,
-        storyScene: active.blenderStoryScene,
-        characterStyle: "cinema_silhouette",
-        ...wordSyncRuntimeFields,
+  if (options?.characterMode === "shaykh_3d_halal" || options?.characterMode === "none") {
+    if (options.characterMode === "shaykh_3d_halal" && !mustBeSymbolic) {
+      renderShaykh3DStoryLayer({
+        ctx,
+        canvasW: W,
+        canvasH: H,
+        horizonY01: 0.58,
+        spokenText: [
+          active.spokenText,
+          active.actionSummaryBg,
+          active.headlineTop,
+          active.headlineAccent,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        environmentHint: active.blenderStoryScene,
+        shotIndex: active.index,
+        videoSeed: options?.liveRenderSeed ?? 7,
+        symbolicOnly: false,
+        localSec: localT,
+        alpha: sceneAlpha,
       });
-    } catch {
-      drawEmergencyProcedural2DShot(ctx, sceneProg, localT, voiceEnergy, palette, active.index, active, effectiveTitle);
     }
   } else {
-    drawEmergencyProcedural2DShot(ctx, sceneProg, localT, voiceEnergy, palette, active.index, active, effectiveTitle);
+    ctx.save();
+    ctx.globalAlpha = sceneAlpha;
+    ctx.translate(STAGE_CX + activeCam.panX * 0.45, STAGE_CY + floatY + activeCam.panY * 0.45);
+    ctx.scale(entrancePop * activeCam.zoom, entrancePop * activeCam.zoom);
+    ctx.translate(-STAGE_CX, -STAGE_CY);
+    const liveCodeDrawsPerson = Boolean(active.liveCode && /drawPerson\s*\(/i.test(active.liveCode));
+    const liveShotFn = mustBeSymbolic && liveCodeDrawsPerson ? undefined : options?.compiledLiveShots?.get(active.index);
+    if (liveShotFn) {
+      try {
+        liveShotFn(ctx, sceneProg, localT, voiceEnergy, palette, {
+          overlayOn3DBackground: true,
+          apply3DLighting: true,
+          renderLayer: "all",
+          live3DSpec: activeFallbackLiveSpec as Record<string, any> | undefined,
+          storyScene: active.blenderStoryScene,
+          characterStyle: "cinema_silhouette",
+          ...wordSyncRuntimeFields,
+        });
+      } catch {
+        drawEmergencyProcedural2DShot(ctx, sceneProg, localT, voiceEnergy, palette, active.index, active, effectiveTitle);
+      }
+    } else {
+      drawEmergencyProcedural2DShot(ctx, sceneProg, localT, voiceEnergy, palette, active.index, active, effectiveTitle);
+    }
+    ctx.restore();
   }
-  ctx.restore();
 
   // Plane 4: Foreground 2.5D Depth Parallax Bokeh (1.8x speed for genuine 2.5D depth)
   drawForeground25DParallax(ctx, tSec, activeCam.panX, activeCam.panY, palette, voiceEnergy);
@@ -6063,6 +6171,7 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   citationLabel?: string;
   text3d?: Structured3DTextTrack;
   blenderBundle?: Blender3DAssetBundle | null;
+  characterMode?: "shaykh_3d_halal" | "faceless_silhouettes" | "none";
   titleText?: string;
   sceneImageBuffers?: Map<number, Buffer>;
   /** Kids-Cinema per-shot plates (AI-painted or procedural). Only used with artEngine live_tiktok_cinema. */
@@ -6326,6 +6435,7 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     citationLabel: params.citationLabel,
     text3d: params.text3d,
     blenderAssets,
+    characterMode: params.characterMode,
     titleText: params.titleText,
     sceneImages: decodedSceneImages.size > 0 ? decodedSceneImages : undefined,
     kidsCinema: decodedKidsCinema,
@@ -6380,6 +6490,7 @@ export async function renderMotionFrameToPngBuffer(
     brandHandle?: string;
     citationLabel?: string;
     blenderBundle?: Blender3DAssetBundle | null;
+    characterMode?: "shaykh_3d_halal" | "faceless_silhouettes" | "none";
     titleText?: string;
     wordTimings?: Array<{ word?: string; start: number; end: number }>;
     liveAccentStyle?: LiveVisualAccentStyle;
@@ -6411,6 +6522,7 @@ export async function renderMotionFrameToPngBuffer(
   renderMotionFrame(ctx, plan, tSec, {
     compiledLiveShots,
     blenderAssets,
+    characterMode: options?.characterMode,
     titleText: options?.titleText,
     text3d: options?.text3d,
     brandHandle: options?.brandHandle,

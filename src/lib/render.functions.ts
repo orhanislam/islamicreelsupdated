@@ -2413,6 +2413,24 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 .map((v) => String(v || "").trim())
                 .filter(Boolean)
                 .join(" • ");
+              let resolvedCharacterMode: "shaykh_3d_halal" | "faceless_silhouettes" | "none" =
+                (data.kidsCinemaCharacters || data.kidsCinema?.characterMode) as any;
+              if (!resolvedCharacterMode) {
+                try {
+                  const { readAutopilotConfigDirect } = await import("./autopilot.functions");
+                  const apCfg: any = await readAutopilotConfigDirect();
+                  if (apCfg?.kidsCinemaCharacters) {
+                    resolvedCharacterMode = apCfg.kidsCinemaCharacters as any;
+                  }
+                } catch {}
+              }
+              if (
+                resolvedCharacterMode !== "shaykh_3d_halal" &&
+                resolvedCharacterMode !== "faceless_silhouettes" &&
+                resolvedCharacterMode !== "none"
+              ) {
+                resolvedCharacterMode = "shaykh_3d_halal";
+              }
               if (resolvedVisualMode === "meshy_blender_3d") {
                 try {
                   const { renderMeshyBlender3DStoryBundle } = await import("./blender-3d-bridge");
@@ -2420,6 +2438,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     plan: motionPlan,
                     text3d: text3dTrack,
                     titleText: seriesTitleContext || String(data.title || data.topic || ""),
+                    characterMode: resolvedCharacterMode,
                     fastQaRepairReuseCache: Boolean(data._fastQaRepairReuseCache),
                     shouldAbort: () => Boolean(activeJobId && cancelledRenderJobIds.has(activeJobId)),
                     onSpawnProcess: (proc) => {
@@ -2517,6 +2536,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   text3d: text3dTrack,
                   blenderBundle,
                   kidsCinema: kidsCinemaAssets,
+                  characterMode: resolvedVisualMode === "meshy_blender_3d" ? resolvedCharacterMode : undefined,
                   titleText: seriesTitleContext || String(data.title || data.topic || ""),
                   encodeMode: wants1080pMaster ? "master_final" : "intermediate",
                   exactDurationSec: Number(audioDur) + 0.1,
@@ -3640,14 +3660,24 @@ export async function generateAndStorePostRenderSocialKit(params: {
       actionStep,
       isQuran,
     });
-  const pinnedComment =
+  const { auditAndSanitizePinnedComment } = await import("./carbon-orchestrator");
+  const rawCandidateComment =
     (typeof params.jobData?.customPinnedComment === "string" && params.jobData.customPinnedComment.trim()) ||
     params.jobData?.pinnedComment ||
     generatePinnedFirstComment({
       title: rawTitle,
+      dalilReference: sw?.dalilReference || params.jobData?.scriptureReference,
+      dalilText,
       explanation,
       actionStep,
     });
+  const pinnedComment = auditAndSanitizePinnedComment(rawCandidateComment, {
+    title: rawTitle,
+    dalilReference: sw?.dalilReference || params.jobData?.scriptureReference,
+    dalilText,
+    explanation,
+    actionStep,
+  }).comment;
 
   try {
     const fs = (await import("fs")).promises;

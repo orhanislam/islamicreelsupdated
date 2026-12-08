@@ -39,6 +39,7 @@ import {
   getGrowthAnalystInsightsDirect,
   type GrowthInsightsReport,
 } from "./growth-analyst.functions";
+import { auditAndSanitizePinnedComment } from "./carbon-orchestrator";
 
 export type WorkerRole =
   | "manager"
@@ -1088,11 +1089,17 @@ export async function runMultiWorkerPipelineDirect(input?: {
     isQuran: Boolean(finalProposal.surah),
   };
   const caption = formatViralSocialCaption(proposalTitleStr, finalProposal.summaryBg, captionOpts);
-  const pinnedComment = generatePinnedFirstComment({
-    title: proposalTitleStr,
-    explanation: script.explanation,
-    actionStep: script.actionStep,
-  });
+  const pinnedComment = auditAndSanitizePinnedComment(
+    (finalProposal as any).pinnedComment || "",
+    {
+      title: proposalTitleStr,
+      dalilReference: (script as any).dalilReference || preSelectedScripture.reference,
+      dalilText: script.dalilText || finalProposal.fullDalilText || preSelectedScripture.dalilTextBg,
+      explanation: script.explanation,
+      actionStep: script.actionStep,
+    },
+  ).comment;
+  (finalProposal as any).pinnedComment = pinnedComment;
   const rawTags = generateTikTokHashtags(
     proposalTitleStr,
     finalProposal.summaryBg,

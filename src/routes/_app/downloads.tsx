@@ -268,6 +268,8 @@ function DownloadsPage() {
     }
     return generatePinnedFirstComment({
       title: job.title || "Ислямска мъдрост",
+      dalilReference: job.data?.scriptWorkflow?.dalilReference || job.data?.scriptureReference,
+      dalilText: job.data?.fullDalilText || job.data?.scriptWorkflow?.dalilText,
       explanation: job.data?.scriptWorkflow?.explanation || job.data?.summaryBg,
       actionStep: job.data?.scriptWorkflow?.actionStep,
     });

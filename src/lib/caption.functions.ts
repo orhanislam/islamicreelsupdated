@@ -8,8 +8,10 @@
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
 import {
   buildSeriesBadgeForTitle,
+  extractCanonicalScriptureCitation,
   generatePinnedFirstComment,
   generateTikTokSearchTriggerPack,
+  lookupVerbatimScriptureTextBg,
 } from "./viral-strategy";
 
 export { generatePinnedFirstComment, generateTikTokSearchTriggerPack };
@@ -363,7 +365,7 @@ export function formatViralSocialCaption(
   const seoTitle = generateTikTokSEOTitle(title);
   const seriesBadge = buildSeriesBadgeForTitle(title);
 
-  // ── 2. Compact 1-Sentence Curiosity / Benefit Line (max ~150 chars) ──────
+  // ── 2. Compact 1-Sentence Curiosity / Benefit Line + Verbatim Dalil Excerpt ──
   const trimToChars = (txt: string, maxLen: number): string => {
     const clean = txt
       .replace(/^(?:обяснение|поука|sharh|explanation|действие|напътствие|дуа)\s*:\s*/i, "")
@@ -376,12 +378,29 @@ export function formatViralSocialCaption(
     return sliced.endsWith(".") || sliced.endsWith("!") || sliced.endsWith("?") ? sliced : `${sliced}…`;
   };
 
+  const canonicalCitation = extractCanonicalScriptureCitation(title);
+  const verbatimQuoteFull = lookupVerbatimScriptureTextBg(canonicalCitation, dalilText);
+  let quoteBlock = "";
+  if (verbatimQuoteFull) {
+    const innerQ = verbatimQuoteFull.replace(/^[„“"]+|[„“"]+$/g, "").trim();
+    let trimmedQ = innerQ;
+    if (trimmedQ.length > 155) {
+      const sl = trimmedQ.slice(0, 155);
+      const sentEnd = Math.max(sl.lastIndexOf("."), sl.lastIndexOf("!"), sl.lastIndexOf("?"));
+      trimmedQ = sentEnd > 50 ? sl.slice(0, sentEnd + 1) : `${sl.replace(/\s+\S*$/, "").trim()}`;
+      if (!/[.!?]$/.test(trimmedQ)) trimmedQ += ".";
+    }
+    const icon = canonicalCitation?.type === "hadith" ? "📜" : "📖";
+    const refLabel = canonicalCitation?.canonicalRefBg || (canonicalCitation?.type === "hadith" ? "Хадис" : "Свещен Коран");
+    quoteBlock = `${icon} ${refLabel}: „${trimmedQ}“`;
+  }
+
   const primaryHook = hookQuestion
-    ? trimToChars(hookQuestion, 135)
+    ? trimToChars(hookQuestion, quoteBlock ? 110 : 135)
     : summaryText
-      ? trimToChars(summaryText, 135)
+      ? trimToChars(summaryText, quoteBlock ? 110 : 135)
       : explanation
-        ? trimToChars(explanation, 135)
+        ? trimToChars(explanation, quoteBlock ? 110 : 135)
         : "";
 
   const ctaCorpus = `${title} ${summaryText} ${dalilText} ${explanation} ${actionStep}`.toLowerCase();
@@ -404,16 +423,24 @@ export function formatViralSocialCaption(
   // ── 3. Focused Bulgarian TikTok Search Hashtags (5–6 tags) ───────────────
   const hashtags = generateTikTokHashtags(title, summaryText, opts, 6);
 
-  // ── Compose Crisp 3-Block TikTok Search-Indexed Caption (~280–450 chars) ─
+  // ── Compose Crisp TikTok Search-Indexed Caption (<=600 chars) ─────────────
   const lines: string[] = [seoTitle];
   if (primaryHook) {
     lines.push(primaryHook);
+  }
+  if (quoteBlock) {
+    lines.push(quoteBlock);
   }
   lines.push(`${seriesBadge} • ${searchAnchor}`);
   lines.push(`📌 Съхранете • ➕ Последвайте за следващата част • 💬 Напишете ${commentWord} 🤍`);
   lines.push(hashtags);
 
   let rawCaption = lines.filter(Boolean).join("\n\n");
+  if (rawCaption.length > 595 && quoteBlock && primaryHook) {
+    // Keep verbatim quote & drop redundant hook truncation if over budget
+    const compactLines = [seoTitle, quoteBlock, `${seriesBadge} • ${searchAnchor}`, `📌 Съхранете • ➕ Последвайте • 💬 Напишете ${commentWord} 🤍`, hashtags];
+    rawCaption = compactLines.filter(Boolean).join("\n\n");
+  }
 
   // Strip any accidental artificial label lines and long stripes
   rawCaption = rawCaption
