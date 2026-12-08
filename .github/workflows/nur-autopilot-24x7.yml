@@ -176,12 +176,25 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
+          UVICORN_PID=""
+          cleanup_daemon() {
+            if [ -f /tmp/tiktok_api.log ]; then
+              echo "--- TikTok Uploader Daemon Log Tail ---"
+              tail -n 30 /tmp/tiktok_api.log || true
+            fi
+            if [ -n "$UVICORN_PID" ]; then
+              kill "$UVICORN_PID" 2>/dev/null || true
+            fi
+            pkill -f "uvicorn tiktok_uploader_api" 2>/dev/null || true
+          }
+          trap cleanup_daemon EXIT
           if [ "$INPUT_POST_MODE" != "RENDER_ONLY" ] && { [ -n "$TIKTOK_COOKIES_TXT" ] || [ -n "$TIKTOK_COOKIES_BASE64" ]; }; then
             echo "🚀 Starting local TikTok Direct Playwright daemon on 127.0.0.1:8787..."
-            (cd scripts && python3 -m uvicorn tiktok_uploader_api:app --host 127.0.0.1 --port 8787 >/tmp/tiktok_api.log 2>&1 &)
+            python3 -m uvicorn tiktok_uploader_api:app --app-dir scripts --host 127.0.0.1 --port 8787 </dev/null >/tmp/tiktok_api.log 2>&1 &
+            UVICORN_PID=$!
             for i in 1 2 3 4 5; do
               if curl -sf http://127.0.0.1:8787/health >/dev/null 2>&1; then
-                echo "✅ TikTok Direct Uploader daemon ready on 127.0.0.1:8787"
+                echo "✅ TikTok Direct Uploader daemon ready on 127.0.0.1:8787 (PID=$UVICORN_PID)"
                 break
               fi
               sleep 1
