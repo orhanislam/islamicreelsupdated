@@ -1365,8 +1365,10 @@ def build_live_parametric_archway(
         return
 
     if style == "open_colonnade":
-        bays = max(3, min(5, n_cnt if n_cnt >= 3 else 3))
-        total_span = min(9.6, bays * max(2.2, w * 0.72))
+        # Always use an odd number of bays (3 or 5) so x=0.0 is an OPEN central golden archway,
+        # NEVER a solid vertical stone pillar splitting the 9:16 portrait frame!
+        bays = 5 if n_cnt >= 5 else 3
+        total_span = min(10.2, bays * max(2.4, w * 0.78))
         col_xs = [-total_span * 0.5 + i * (total_span / float(bays)) for i in range(bays + 1)]
         col_h = h * 0.88
         for cx in col_xs:
@@ -1415,33 +1417,29 @@ def build_live_parametric_archway(
         return
 
     if style == "twin_arcade":
-        sub_w = max(2.05, min(2.95, w * 0.72))
-        sub_h = h * 0.94
+        # Grand open central arch + twin flanking arches (NEVER a central Y-pillar blocking 9:16 portrait!)
+        sub_w = max(2.20, min(3.10, w * 0.78))
+        sub_h = h * 0.96
         sub_style = "horseshoe_cordoba" if (_seed_u32(proc_seed, 63) % 2 == 1) else "pointed_andalusian"
-        offset_x = sub_w * 0.56
-        for idx_s, sx in enumerate((-offset_x, offset_x)):
-            _spawn_styled_arch_unit(scene, f"TwinArch_{idx_s}", (sx, yp, 0.0), sub_style, sub_w, sub_h, 0.75, proc_seed + idx_s, mat_stone, mat_gold)
-        build_column_3d(scene, 0.0, yp - 0.02, mat_stone, mat_gold, h=sub_h * 0.56, r=0.22)
-        bpy.ops.mesh.primitive_torus_add(
-            major_segments=32,
-            major_radius=0.34,
-            minor_radius=0.042,
-            location=(0.0, yp - 0.04, sub_h * 0.88),
-            rotation=(math.radians(90.0), 0.0, 0.0),
-        )
-        bpy.context.active_object.data.materials.append(mat_gold)
+        step_x = sub_w * 1.10
+        for idx_s, sx in enumerate((-step_x, 0.0, step_x)):
+            h_mul = 1.06 if sx == 0.0 else 0.90
+            _spawn_styled_arch_unit(scene, f"TwinArch_{idx_s}", (sx, yp + (0.0 if sx == 0.0 else 0.22), 0.0), sub_style, sub_w * (1.06 if sx == 0.0 else 0.94), sub_h * h_mul, 0.76, proc_seed + idx_s, mat_stone, mat_gold)
         return
 
-    # pointed_andalusian / horseshoe_cordoba / multifoil_moroccan across `n_cnt` (1..5) arches
+    # pointed_andalusian / horseshoe_cordoba / multifoil_moroccan: ALWAYS odd count (1, 3, 5)
+    # so x=0.0 is ALWAYS an open heroic arch framing the Pixar character / starry sky (zero dead-center pole!)
+    if n_cnt % 2 == 0:
+        n_cnt = 3
     if n_cnt == 1:
         _spawn_styled_arch_unit(scene, "LiveHeroArch", (0.0, yp, 0.0), style, w, h, 0.80, proc_seed, mat_stone, mat_gold)
     else:
-        unit_w = max(1.85, min(w, 9.4 / float(n_cnt)))
+        unit_w = max(2.05, min(w, 9.8 / float(n_cnt)))
         step_x = unit_w * 1.12
         start_x = -0.5 * (n_cnt - 1) * step_x
         for i in range(n_cnt):
             dist_center = abs(i - 0.5 * (n_cnt - 1))
-            scale_h = max(0.80, 1.0 - dist_center * 0.08)
+            scale_h = max(0.82, 1.0 - dist_center * 0.08)
             ax = start_x + i * step_x
             ay = yp + dist_center * 0.22
             _spawn_styled_arch_unit(
@@ -1449,7 +1447,7 @@ def build_live_parametric_archway(
                 f"LiveArcade_{i}",
                 (ax, ay, 0.0),
                 style,
-                unit_w * (0.96 if dist_center > 0 else 1.04),
+                unit_w * (0.94 if dist_center > 0 else 1.08),
                 h * scale_h,
                 0.76,
                 proc_seed + i * 7,
@@ -4029,7 +4027,7 @@ def build_and_render_story_scene(
     elif story_id in ("story_medina_courtyard_arch", "story_andalusian_courtyard"):
         add_marble_floor()
         eff_arch = arch_style or ("horseshoe_cordoba" if story_id == "story_andalusian_courtyard" else "pointed_andalusian")
-        eff_cnt = arch_count if has_explicit_arch else (3 if story_id == "story_medina_courtyard_arch" else 2)
+        eff_cnt = arch_count if has_explicit_arch else 3
         build_live_parametric_archway(scene, eff_arch, eff_cnt, arch_width, arch_height, 8.8, proc_seed, mat_stone, mat_gold, mat_obsidian)
         build_live_column_layout(scene, column_layout or "deep_hypostyle", proc_seed, mat_stone, mat_gold, mat_obsidian)
         if story_id == "story_andalusian_courtyard":

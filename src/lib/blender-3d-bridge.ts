@@ -697,16 +697,32 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       } catch {}
     }
 
+    const PURE_SYMBOLIC_METAPHOR_SCENES = new Set<Blender3DStorySceneId>([
+      "story_mizan_scales_judgment",
+      "story_quran_revelation_light",
+      "story_breaking_chains_freedom",
+      "story_hourglass_asr_time",
+      "story_growing_olive_barakah",
+      "story_ark_waves_tawakkul",
+      "story_parting_sea_storm",
+      "story_cave_boulder_opening",
+      "story_starlit_observatory",
+      "story_sundial_stone_pavilion",
+    ]);
+
     const resolveBeatDirection = (beat: (typeof allBeatChoices)[number], procSeedVal: number) => {
-      const isBeatSymbolic =
+      const strictSacredSymbolic =
         characterMode === "none" ||
         Boolean(beat.scene.liveFramePrompt?.symbolicOnly) ||
-        beat.scene.liveFramePrompt?.useCharacter === false ||
         requiresSymbolicOnlyAction(
           beat.scene.spokenText || "",
           params.titleText || "",
           `${beat.scene.headlineTop || ""} ${beat.scene.headlineAccent || ""}`,
         );
+      const directorRequestedNoChar =
+        beat.scene.liveFramePrompt?.useCharacter === false &&
+        (characterMode !== "shaykh_3d_halal" || PURE_SYMBOLIC_METAPHOR_SCENES.has(beat.storyScene));
+      const isBeatSymbolic = strictSacredSymbolic || directorRequestedNoChar;
       const combinedText = [
         beat.scene.spokenText,
         beat.scene.actionSummaryBg,
@@ -807,10 +823,11 @@ export async function renderMeshyBlender3DStoryBundle(params: {
           return;
         }
         const seenScenes = new Set<string>();
-        for (const b of pool) {
+        for (const b of allBeatChoices) {
           if (target.has(b.index)) seenScenes.add(b.storyScene);
         }
-        for (let k = 0; k < limit * 2 && target.size < limit; k++) {
+        const targetEnd = target.size + limit;
+        for (let k = 0; k < limit * 2 && target.size < targetEnd; k++) {
           const pos = Math.min(pool.length - 1, Math.floor(((k + 0.5) * pool.length) / (limit * 2)));
           const cand = pool[pos];
           if (!target.has(cand.index) && !seenScenes.has(cand.storyScene)) {
@@ -818,7 +835,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
             seenScenes.add(cand.storyScene);
           }
         }
-        for (let k = 0; k < pool.length && target.size < limit; k++) {
+        for (let k = 0; k < pool.length && target.size < targetEnd; k++) {
           const pos = Math.min(pool.length - 1, Math.floor(((k + 0.5) * pool.length) / pool.length));
           if (!target.has(pool[pos].index)) target.add(pool[pos].index);
         }
@@ -835,17 +852,36 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       pickEvenDistinct(heroPool, Math.min(effectiveMaxEmbedded, maxUniqueEmptyScenes), selectedLiveEmbedSet);
       const remainingBudget = Math.max(0, maxUniqueEmptyScenes - selectedLiveEmbedSet.size);
       const nonEmbedPool = allBeatChoices.filter((b) => !selectedLiveEmbedSet.has(b.index));
-      if (characterMode === "shaykh_3d_halal" && allBeatChoices.length > maxUniqueEmptyScenes && remainingBudget >= 2) {
-        const firstSymbolic = nonEmbedPool.find(
+      if (characterMode === "shaykh_3d_halal" && nonEmbedPool.length > 0 && remainingBudget > 0) {
+        const symbolicPool = nonEmbedPool.filter(
           (b) => resolveBeatDirection(b, (liveVideoNonce ^ Math.imul(b.index, 2654435761)) & 0x7fffffff).symbolicOnly,
         );
-        const firstNonSymbolic = nonEmbedPool.find(
+        const pixarCharacterPool = nonEmbedPool.filter(
           (b) => !resolveBeatDirection(b, (liveVideoNonce ^ Math.imul(b.index, 2654435761)) & 0x7fffffff).symbolicOnly,
         );
-        if (firstSymbolic) selectedLiveEmptySet.add(firstSymbolic.index);
-        if (firstNonSymbolic) selectedLiveEmptySet.add(firstNonSymbolic.index);
+        // Reserve at most 2 slots for dramatic character-free symbolic worlds (Prophets/Angels/Mizan/Quran)
+        // and dedicate the majority (~75%, e.g. 6 of 8 scenes) to living 3D Pixar character storytelling!
+        const symbolicQuota =
+          symbolicPool.length === 0
+            ? 0
+            : pixarCharacterPool.length === 0
+              ? remainingBudget
+              : Math.min(symbolicPool.length, Math.max(1, Math.min(2, Math.floor(remainingBudget * 0.28))));
+        const pixarQuota = Math.max(0, remainingBudget - symbolicQuota);
+        pickEvenDistinct(pixarCharacterPool, pixarQuota, selectedLiveEmptySet);
+        pickEvenDistinct(symbolicPool, symbolicQuota, selectedLiveEmptySet);
+        // Fill any leftover budget if either sub-pool was smaller than its quota
+        const leftover = Math.max(0, remainingBudget - selectedLiveEmptySet.size);
+        if (leftover > 0) {
+          pickEvenDistinct(
+            nonEmbedPool.filter((b) => !selectedLiveEmptySet.has(b.index)),
+            leftover,
+            selectedLiveEmptySet,
+          );
+        }
+      } else {
+        pickEvenDistinct(nonEmbedPool, remainingBudget, selectedLiveEmptySet);
       }
-      pickEvenDistinct(nonEmbedPool, remainingBudget, selectedLiveEmptySet);
     }
 
     for (const beat of allBeatChoices) {
@@ -1185,7 +1221,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
                   "-i",
                   path.join(sc.framesDir, `frame_%04d.${ext}`),
                   "-vf",
-                  "minterpolate=fps=45:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,scale=1080:1920:flags=lanczos+accurate_rnd+full_chroma_int,unsharp=5:5:0.55:3:3:0.0",
+                  "minterpolate=fps=45:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=none,scale=1080:1920:flags=lanczos+accurate_rnd+full_chroma_int,unsharp=5:5:0.55:3:3:0.0",
                   "-q:v",
                   "1",
                   "-qmin",

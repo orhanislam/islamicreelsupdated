@@ -47,9 +47,11 @@ async function main() {
     process.env.AI_QUALITY_TIER = requestedAiTier;
   }
 
-  const { ensureEphemeralContainerBootHydrationDirect, syncStudioStateWithSupabaseDirect } = await import(
-    "../src/lib/studio-db"
-  );
+  const {
+    ensureEphemeralContainerBootHydrationDirect,
+    mutateStudioJobs,
+    syncStudioStateWithSupabaseDirect,
+  } = await import("../src/lib/studio-db");
   const {
     ensureAutopilotConfigMigratedOnDiskDirect,
     getBulgarianTime,
@@ -58,8 +60,25 @@ async function main() {
     writeAutopilotConfigDirect,
   } = await import("../src/lib/autopilot.functions");
 
-  // 1. Hydrate cloud state & guarantee new Kids-Cinema + 3D Salafi Shaykh engine migration
+  // 1. Hydrate cloud state & guarantee new Blender 4.2 Real 3D Engine 2.0 migration
   await ensureEphemeralContainerBootHydrationDirect();
+  // Never re-run stale interrupted/queued jobs restored from a previous Actions cache run!
+  if (!checkScheduleOnly) {
+    let clearedStale = 0;
+    await mutateStudioJobs((jobs) => {
+      for (const j of jobs) {
+        if (j && (j.status === "queued" || j.status === "rendering")) {
+          j.status = "failed";
+          j.error = "Cleared stale interrupted job from previous GitHub Actions cache";
+          clearedStale++;
+        }
+      }
+      return jobs;
+    }).catch(() => {});
+    if (clearedStale > 0) {
+      console.log(`🧹 Изчистени ${clearedStale} незавършени кеширани задачи от предишен CI run (запазена история).`);
+    }
+  }
   const { config: initialCfg } = await ensureAutopilotConfigMigratedOnDiskDirect();
 
   // 2. Apply GitHub Repository Variables / workflow_dispatch overrides

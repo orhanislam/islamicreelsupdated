@@ -176,10 +176,10 @@ jobs:
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode }}
           INPUT_COUNT: ${{ github.event.inputs.count }}
           BLENDER_STORY_SAMPLES: "8"
-          BLENDER_STORY_FRAMES: "4"
+          BLENDER_STORY_FRAMES: "6"
           BLENDER_STORY_MAX_SCENES: "8"
           BLENDER_STORY_MAX_EMBEDDED_SCENES: "4"
-          BLENDER_STORY_SOFT_BUDGET_SEC: "900"
+          BLENDER_STORY_SOFT_BUDGET_SEC: "1100"
           VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
           VAR_AUTOPILOT_SCHEDULE_TIMES: ${{ vars.AUTOPILOT_SCHEDULE_TIMES }}
           VAR_AUTOPILOT_POST_MODE: ${{ vars.AUTOPILOT_POST_MODE }}
