@@ -30,6 +30,15 @@ import time
 from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
+_SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+try:
+    import blender_3d_pixar_character as pixar_char
+except Exception as _pixar_imp_err:
+    print(f"[blender-story] Note: blender_3d_pixar_character import fallback: {_pixar_imp_err}", flush=True)
+    pixar_char = None
+
 
 def report_progress(pct, label=""):
     print(f"BLENDER_STORY_PROGRESS:{int(pct)}:{label}", flush=True)
@@ -182,29 +191,25 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     scene.cycles.device = "CPU"
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.08
-    avail_denoisers = [i.identifier for i in scene.cycles.bl_rna.properties["denoiser"].enum_items]
-    if "OPENIMAGEDENOISE" in avail_denoisers:
+    scene.cycles.adaptive_threshold = 0.05
+    try:
         scene.cycles.use_denoising = True
-        try:
-            scene.cycles.denoiser = "OPENIMAGEDENOISE"
-            scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
-            scene.cycles.denoising_prefilter = "ACCURATE"
-        except Exception:
-            pass
-    else:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        scene.cycles.denoising_prefilter = "ACCURATE"
+    except Exception:
         scene.cycles.use_denoising = False
         scene.cycles.samples = max(int(samples), 12)
-    scene.cycles.max_bounces = 2
-    scene.cycles.diffuse_bounces = 1
+    scene.cycles.max_bounces = 3
+    scene.cycles.diffuse_bounces = 2
     scene.cycles.glossy_bounces = 2
-    scene.cycles.transmission_bounces = 0
+    scene.cycles.transmission_bounces = 1
     scene.cycles.volume_bounces = 0
-    scene.cycles.transparent_max_bounces = 4
+    scene.cycles.transparent_max_bounces = 6
     scene.cycles.caustics_reflective = False
     scene.cycles.caustics_refractive = False
     try:
-        scene.cycles.sample_clamp_indirect = 3.0
+        scene.cycles.sample_clamp_indirect = 4.0
     except Exception:
         pass
     scene.render.use_persistent_data = True
@@ -219,7 +224,14 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     scene.frame_end = max(2, int(frame_count))
     scene.view_settings.view_transform = "AgX"
     try:
-        scene.view_settings.look = "AgX - Punchy"
+        scene.view_settings.look = "AgX - High Contrast"
+    except Exception:
+        try:
+            scene.view_settings.look = "AgX - Punchy"
+        except Exception:
+            pass
+    try:
+        scene.view_settings.exposure = -0.05
     except Exception:
         pass
 
@@ -537,13 +549,80 @@ def _build_dark_velvet_sky_tree(nt, pal, hdri_env_bg=None, strength=1.0):
         nt.links.new(cam_bg.outputs["Background"], out.inputs["Surface"])
 
 
-def setup_world_sky(scene, pal, palette_id="midnight_sapphire", hdri_path=None, frame_end=16, strength=1.0):
+def _pick_story_polyhaven_hdri(story_id, palette_id, fallback_hdri_path, all_hdris=None):
+    """Picks the most authentic 360-degree Poly Haven HDRI + cinema exposure for each story world."""
+    hdris = all_hdris if isinstance(all_hdris, dict) else {}
+
+    def first_valid(*keys):
+        for k in keys:
+            p = hdris.get(k)
+            if p and os.path.isfile(p):
+                return p
+        if fallback_hdri_path and os.path.isfile(fallback_hdri_path):
+            return fallback_hdri_path
+        for p in hdris.values():
+            if p and os.path.isfile(p):
+                return p
+        return None
+
+    sid = str(story_id or "").lower()
+    if sid in ("story_desert_well_oasis", "story_desert_caravan_path", "story_mountain_fajr_summit"):
+        return first_valid("desert_amber", "dawn", "parchment_scholar"), 0.36, 0.34, 228.0
+    if sid in (
+        "story_medina_courtyard_arch",
+        "story_andalusian_courtyard",
+        "story_wudu_courtyard_water",
+        "story_date_palm_stream",
+        "story_growing_olive_barakah",
+        "story_sanctuary_gate_opening",
+        "story_sundial_stone_pavilion",
+        "story_mosque_dawn",
+    ):
+        return first_valid("dawn", "parchment_scholar", "desert_amber"), 0.30, 0.48, 118.0
+    if sid in ("story_quran_revelation_light", "story_cedar_scholar_library", "story_mihrab_light_sanctuary", "story_lantern_stone_corridor"):
+        return first_valid("parchment_scholar", "dawn", "desert_amber"), 0.22, 0.36, 62.0
+    if sid in (
+        "story_cave_boulder_opening",
+        "story_parting_sea_storm",
+        "story_ark_waves_tawakkul",
+        "story_mizan_scales_judgment",
+        "story_starlit_observatory",
+        "story_breaking_chains_freedom",
+        "story_hourglass_asr_time",
+    ):
+        return first_valid("midnight_sapphire", "obsidian_glow", "emerald_royal", "dawn"), 0.32, 0.68, 42.0
+    return first_valid(palette_id, "dawn", "midnight_sapphire"), 0.32, 0.48, 85.0
+
+
+def setup_world_sky(
+    scene,
+    pal,
+    palette_id="midnight_sapphire",
+    hdri_path=None,
+    frame_end=16,
+    strength=1.0,
+    story_id="",
+    all_hdris=None,
+    visible_hdri_sky=False,
+):
     """
-    Loads a REAL 360-degree Poly Haven CC0 HDRI for specular gold & marble reflections (at low-key 0.42 strength)
-    while routing `Light Path -> Is Camera Ray` to our deep velvety Dark-Luxury OLED night gradient
-    with crisp pinpoint stars — ZERO washed-out beige HDRI hills behind Arabic/Cyrillic titles!
+    Loads a REAL 360-degree Poly Haven CC0 HDRI for physical lighting & reflections.
+    - When `visible_hdri_sky=True` (Pixar Blender 4.2 Engine 2.0), routes Cycles `Light Path -> Is Camera Ray`
+      so Camera Rays see the genuine 360° Poly Haven sunset/dawn/starry HDRI sky at controlled cinema exposure
+      (with subtle upper-zenith darkening so sunset clouds stay vivid & titles remain crisp!), while environment
+      rays receive balanced fill lighting.
+    - Otherwise routes `Is Camera Ray` to our velvety Dark-Luxury OLED gradient sky.
     """
-    if hdri_path and os.path.isfile(hdri_path):
+    chosen_hdri = hdri_path
+    env_str = 0.55
+    cam_str = 0.48
+    rot_z_deg = 0.0
+    if visible_hdri_sky:
+        chosen_hdri, env_str, cam_str, rot_z_deg = _pick_story_polyhaven_hdri(
+            story_id, palette_id, hdri_path, all_hdris
+        )
+
+    if chosen_hdri and os.path.isfile(chosen_hdri):
         try:
             world = bpy.data.worlds.new("PolyHavenHDRISky")
             world.use_nodes = True
@@ -555,32 +634,67 @@ def setup_world_sky(scene, pal, palette_id="midnight_sapphire", hdri_path=None, 
             mapping = nt.nodes.new("ShaderNodeMapping")
             tc = nt.nodes.new("ShaderNodeTexCoord")
 
-            img = bpy.data.images.load(hdri_path, check_existing=True)
+            img = bpy.data.images.load(chosen_hdri, check_existing=True)
             env.image = img
 
-            # Low-key HDRI bounce/reflection strength for genuine dark-luxury specular contrast
-            if palette_id in ("midnight_sapphire", "obsidian_glow"):
-                hdri_strength = 0.55 * strength
-            elif palette_id == "emerald_royal":
-                hdri_strength = 0.52 * strength
+            if visible_hdri_sky:
+                bg.inputs["Strength"].default_value = env_str * strength
             else:
-                hdri_strength = 0.60 * strength
-            bg.inputs["Strength"].default_value = hdri_strength
+                if palette_id in ("midnight_sapphire", "obsidian_glow"):
+                    hdri_strength = 0.55 * strength
+                elif palette_id == "emerald_royal":
+                    hdri_strength = 0.52 * strength
+                else:
+                    hdri_strength = 0.60 * strength
+                bg.inputs["Strength"].default_value = hdri_strength
 
-            # Subtle animated sky rotation across keyframes for living metallic reflections!
-            mapping.inputs["Rotation"].default_value = (0.0, 0.0, 0.0)
+            # Subtle animated sky rotation across keyframes for living lighting & clouds!
+            r0 = math.radians(rot_z_deg)
+            mapping.inputs["Rotation"].default_value = (0.0, 0.0, r0)
             mapping.inputs["Rotation"].keyframe_insert("default_value", frame=1)
-            mapping.inputs["Rotation"].default_value = (0.0, 0.0, math.radians(12.0))
+            mapping.inputs["Rotation"].default_value = (0.0, 0.0, r0 + math.radians(8.0))
             mapping.inputs["Rotation"].keyframe_insert("default_value", frame=max(2, int(frame_end)))
 
             nt.links.new(tc.outputs["Generated"], mapping.inputs["Vector"])
             nt.links.new(mapping.outputs["Vector"], env.inputs["Vector"])
             nt.links.new(env.outputs["Color"], bg.inputs["Color"])
-            _build_dark_velvet_sky_tree(nt, pal, hdri_env_bg=bg, strength=strength)
+
+            if visible_hdri_sky:
+                # Cinema-graded visible Poly Haven 360° HDRI sky with gentle zenith vignette (zero white blowout!)
+                out = nt.nodes.new("ShaderNodeOutputWorld")
+                cam_bg = nt.nodes.new("ShaderNodeBackground")
+                sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+                z_vignette = nt.nodes.new("ShaderNodeValToRGB")
+                z_vignette.color_ramp.elements[0].position = 0.02
+                z_vignette.color_ramp.elements[0].color = (1.0, 0.96, 0.90, 1.0)
+                z_vignette.color_ramp.elements[1].position = 0.58
+                z_vignette.color_ramp.elements[1].color = (0.52, 0.56, 0.68, 1.0)
+
+                mul_col = nt.nodes.new("ShaderNodeMix")
+                mul_col.data_type = "RGBA"
+                mul_col.blend_type = "MULTIPLY"
+                mul_col.inputs[0].default_value = 0.85
+
+                nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+                nt.links.new(sep.outputs["Z"], z_vignette.inputs["Fac"])
+                nt.links.new(env.outputs["Color"], mul_col.inputs[6])
+                nt.links.new(z_vignette.outputs["Color"], mul_col.inputs[7])
+                nt.links.new(mul_col.outputs[2], cam_bg.inputs["Color"])
+                cam_bg.inputs["Strength"].default_value = cam_str * strength
+
+                lp = nt.nodes.new("ShaderNodeLightPath")
+                mix_world = nt.nodes.new("ShaderNodeMixShader")
+                nt.links.new(lp.outputs["Is Camera Ray"], mix_world.inputs["Fac"])
+                nt.links.new(bg.outputs["Background"], mix_world.inputs[1])
+                nt.links.new(cam_bg.outputs["Background"], mix_world.inputs[2])
+                nt.links.new(mix_world.outputs["Shader"], out.inputs["Surface"])
+            else:
+                _build_dark_velvet_sky_tree(nt, pal, hdri_env_bg=bg, strength=strength)
+
             scene.world = world
             return True
         except Exception as exc:
-            print(f"[blender-story] HDRI load warning ({hdri_path}), falling back to gradient sky: {exc}", flush=True)
+            print(f"[blender-story] HDRI load warning ({chosen_hdri}), falling back to gradient sky: {exc}", flush=True)
 
     setup_gradient_sky(scene, pal, strength=strength)
     return False
@@ -646,8 +760,8 @@ def add_god_ray_cone(scene, name, loc, rot_deg, r_top, r_bot, depth, mat_beam):
 # ---------------------------------------------------------------------------
 # Meshy GLB Importer (Auto-Normalize Height & Ground to Z=0)
 # ---------------------------------------------------------------------------
-def import_meshy_glb(scene, glb_path, name, target_height=2.4, location=(0.0, 3.0, 0.0), rot_z_deg=0.0):
-    """Imports a Meshy .glb PBR model, normalizes its scale to target_height meters, and grounds at Z=0."""
+def import_meshy_glb(scene, glb_path, name, target_height=2.4, location=(0.0, 3.0, 0.0), rot_z_deg=0.0, add_flame=None):
+    """Imports a Meshy/Poly Haven .glb/.gltf PBR model, auto-decimates massive foliage, normalizes height, and grounds at Z=0."""
     if not glb_path or not os.path.isfile(glb_path):
         return None
     before = set(bpy.data.objects)
@@ -662,6 +776,17 @@ def import_meshy_glb(scene, glb_path, name, target_height=2.4, location=(0.0, 3.
     if not meshes:
         return None
 
+    # Auto-decimate ultra-dense photoscanned foliage (>80k polys) so CPU Cycles RAM stays <500MB & BVH builds fast!
+    for obj in meshes:
+        try:
+            poly_count = len(obj.data.polygons)
+            if poly_count > 80000:
+                dec = obj.modifiers.new(name="AutoDecimate", type="DECIMATE")
+                dec.ratio = max(0.16, min(0.28, 32000.0 / float(poly_count)))
+        except Exception:
+            pass
+
+    bpy.context.view_layer.update()
     root = bpy.data.objects.new(f"Meshy_{name}", None)
     scene.collection.objects.link(root)
 
@@ -696,21 +821,41 @@ def import_meshy_glb(scene, glb_path, name, target_height=2.4, location=(0.0, 3.
     root.scale = (scale_f, scale_f, scale_f)
     root.location = location
     root.rotation_euler = (0.0, 0.0, math.radians(rot_z_deg))
+
+    wants_flame = bool(add_flame) if add_flame is not None else ("lantern" in str(name).lower() or "lantern" in os.path.basename(glb_path).lower())
+    if wants_flame:
+        for obj in meshes:
+            oname = obj.name.lower()
+            if "glass" in oname or "flame" in oname or "bulb" in oname:
+                for mat in obj.data.materials:
+                    if mat and mat.use_nodes:
+                        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+                        if bsdf and "Emission Color" in bsdf.inputs:
+                            bsdf.inputs["Emission Color"].default_value = (1.0, 0.68, 0.22, 1.0)
+                            bsdf.inputs["Emission Strength"].default_value = 9.0
+        ld = bpy.data.lights.new(f"LanternFlame_{name}", type="POINT")
+        ld.energy = 135.0
+        ld.shadow_soft_size = 0.22
+        ld.color = (1.0, 0.68, 0.26)
+        lo = bpy.data.objects.new(f"LanternFlame_{name}", ld)
+        lo.location = (location[0], location[1], location[2] + float(target_height) * 0.38)
+        scene.collection.objects.link(lo)
+
     return root
 
 
 def add_floating_gold_motes(scene, mat_gold, frame_end, count=24, spread_x=4.5, y_center=3.0, z_min=0.4, z_max=5.4):
-    """Animated 3D rising golden dust motes for genuine cinema depth."""
-    for i in range(count):
+    """Animated 3D rising delicate golden dust sparkles for genuine cinema depth."""
+    for i in range(min(count, 14)):
         x0 = ((i * 1.73) % (spread_x * 2)) - spread_x
-        y0 = y_center + (((i * 2.11) % 5.0) - 2.5)
+        y0 = max(3.6, y_center + (((i * 2.11) % 5.0) - 2.0))
         z0 = z_min + ((i * 0.87) % (z_max - z_min))
-        r = 0.028 + (i % 3) * 0.014
+        r = 0.008 + (i % 3) * 0.003
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r, location=(x0, y0, z0))
         pt = bpy.context.active_object
         pt.data.materials.append(mat_gold)
         pt.keyframe_insert("location", frame=1)
-        pt.location = (x0 + math.sin(i) * 0.45, y0, z0 + 1.45)
+        pt.location = (x0 + math.sin(i) * 0.35, y0, z0 + 1.15)
         pt.keyframe_insert("location", frame=frame_end)
 
 
@@ -2511,19 +2656,152 @@ def build_3d_salafi_halal_shaykh(
     mat_page,
     mat_glow,
     mat_lantern_glass=None,
+    archetype="elder_scholar",
+    mixamo_animations=None,
+    story_id="",
 ):
     """
-    Constructs a physically lit 3D Salafi Halal Shaykh (& second brother for interpersonal shots)
-    standing grounded on Z=0.000m in the Cycles hero lane (Y ~ 2.45m), casting true raytraced shadows
-    and floor reflections with STRICTLY ZERO facial features and ZERO fingers.
+    Constructs articulated Pixar-grade 3D Salafi Halal Muslim characters bound to a 23-bone
+    Mixamo-compatible Blender Armature (`mixamorig:*`), grounded cleanly on Z=0.000m,
+    with STRICTLY ZERO facial features and ZERO separated fingers.
+    Supports all 10 poses, 3 archetypes, 4 headwear styles, Mixamo `.fbx`/`.glb` auto-retargeting,
+    and two-brother interactions (`give_sadaqah`, `two_brothers_salam`).
+    Returns framing metadata for `apply_pixar_closeup_camera`.
     """
     if mat_lantern_glass is None:
         mat_lantern_glass = mat_glow
     pose = str(pose_id or "dua").strip().lower()
-    if pose not in ("dua", "salah", "sit_read", "walk", "two_brothers_salam"):
+    valid_poses = (
+        "dua",
+        "salah",
+        "sit_read",
+        "walk",
+        "walk_lantern",
+        "walk_staff",
+        "open_gate",
+        "give_sadaqah",
+        "two_brothers_salam",
+        "greet",
+        "gaze_horizon",
+        "perform_wudu",
+    )
+    if pose not in valid_poses:
         pose = "dua"
 
-    # Dedicated warm hero relief rim light so 3D Bisht/Ghutrah folds stand out cleanly in 3D relief
+    mixamo_map = mixamo_animations if isinstance(mixamo_animations, dict) else {}
+    eff_arch = str(archetype or "elder_scholar").strip().lower()
+    is_two_brothers = bool(has_second_brother) or pose in ("two_brothers_salam", "give_sadaqah")
+    side_sign = 1.0 if (int(proc_seed or 0) % 2 == 0) else -1.0
+
+    if pixar_char is not None:
+        if is_two_brothers:
+            lead_pose = "give_sadaqah" if pose == "give_sadaqah" else "greet"
+            sec_bisht = "camel" if str(bisht_theme).lower() != "camel" else "navy"
+            sec_shawl = "kufi_seeker" if str(shawl_style).lower() != "kufi_seeker" else "imamah_turban"
+            sec_arch = "seeker_emerald" if eff_arch != "seeker_emerald" else "elder_scholar"
+
+            pixar_char.spawn_pixar_3d_character(
+                scene=scene,
+                suffix="Lead",
+                root_loc=(-0.54, 2.25, 0.0),
+                rot_z_rad=math.radians(82.0),
+                pose_id=lead_pose,
+                bisht_theme=bisht_theme or "emerald",
+                shawl_style=shawl_style or "imamah_turban",
+                frame_count=frame_count,
+                mat_gold=mat_gold,
+                mat_wood=mat_wood,
+                mat_page=mat_page,
+                mat_glow=mat_glow,
+                mat_lantern_glass=mat_lantern_glass,
+                pal=pal,
+                archetype=eff_arch,
+                mixamo_clip_path=mixamo_map.get(lead_pose),
+                lantern_builder_fn=_spawn_single_brass_lantern_rig,
+                proc_seed=(int(proc_seed or 1) + 7),
+            )
+            pixar_char.spawn_pixar_3d_character(
+                scene=scene,
+                suffix="Brother",
+                root_loc=(0.54, 2.35, 0.0),
+                rot_z_rad=math.radians(-82.0),
+                pose_id="greet",
+                bisht_theme=sec_bisht,
+                shawl_style=sec_shawl,
+                frame_count=frame_count,
+                mat_gold=mat_gold,
+                mat_wood=mat_wood,
+                mat_page=mat_page,
+                mat_glow=mat_glow,
+                mat_lantern_glass=mat_lantern_glass,
+                pal=pal,
+                archetype=sec_arch,
+                mixamo_clip_path=mixamo_map.get("greet"),
+                lantern_builder_fn=_spawn_single_brass_lantern_rig,
+                proc_seed=(int(proc_seed or 1) + 19),
+            )
+            return {
+                "hero_loc": (0.0, 2.30, 0.0),
+                "focus_loc": (0.0, 2.30, 1.12),
+                "pose": lead_pose,
+                "has_second_brother": True,
+                "archetype": eff_arch,
+                "side_sign": side_sign,
+            }
+        else:
+            if pose == "sit_read":
+                hero_loc = (0.0, 2.15, 0.0)
+                rot_deg = 52.0 * side_sign
+                focus_loc = (-0.12 * side_sign, 2.00, 0.72)
+            elif pose in ("gaze_horizon", "walk_staff"):
+                hero_loc = (0.14 * side_sign, 2.15, 0.0)
+                rot_deg = -140.0
+                focus_loc = (-0.04, 2.15, 1.20)
+            elif pose in ("salah", "open_gate"):
+                hero_loc = (0.14 * side_sign, 2.15, 0.0)
+                rot_deg = -134.0 * side_sign
+                focus_loc = (0.0, 2.15, 1.08)
+            elif pose == "perform_wudu":
+                hero_loc = (0.12 * side_sign, 2.15, 0.0)
+                rot_deg = -116.0 * side_sign
+                focus_loc = (0.0, 2.25, 1.06)
+            else:
+                # dua / walk / walk_lantern / greet — dramatic 3/4 Pixar silhouette facing light!
+                hero_loc = (0.16 * side_sign, 2.15, 0.0)
+                rot_deg = -122.0 * side_sign
+                focus_loc = (-0.04 * side_sign, 2.15, 1.16)
+
+            pixar_char.spawn_pixar_3d_character(
+                scene=scene,
+                suffix="Main",
+                root_loc=hero_loc,
+                rot_z_rad=math.radians(rot_deg),
+                pose_id=pose,
+                bisht_theme=bisht_theme or "navy",
+                shawl_style=shawl_style or "imamah_turban",
+                frame_count=frame_count,
+                mat_gold=mat_gold,
+                mat_wood=mat_wood,
+                mat_page=mat_page,
+                mat_glow=mat_glow,
+                mat_lantern_glass=mat_lantern_glass,
+                pal=pal,
+                archetype=eff_arch,
+                mixamo_clip_path=mixamo_map.get(pose),
+                lantern_builder_fn=_spawn_single_brass_lantern_rig,
+                proc_seed=int(proc_seed or 1),
+            )
+            return {
+                "hero_loc": hero_loc,
+                "focus_loc": focus_loc,
+                "pose": pose,
+                "has_second_brother": False,
+                "archetype": eff_arch,
+                "side_sign": side_sign,
+            }
+
+    # Legacy fallback only if blender_3d_pixar_character.py failed to import
+    legacy_pose = pose if pose in ("dua", "salah", "sit_read", "walk", "two_brothers_salam") else "dua"
     add_area_light(
         scene,
         "ShaykhHeroRim",
@@ -2535,67 +2813,310 @@ def build_3d_salafi_halal_shaykh(
         (1.0, 0.92, 0.78),
         visible_glossy=True,
     )
-
-    if pose == "two_brothers_salam" or has_second_brother:
+    if legacy_pose == "two_brothers_salam" or has_second_brother:
         sec_bisht = "camel" if str(bisht_theme).lower() != "camel" else "navy"
         sec_shawl = "gold_ghutrah" if str(shawl_style).lower() != "gold_ghutrah" else "shimagh_scholar"
         _spawn_single_3d_shaykh_actor(
-            scene,
-            "Lead",
-            (-0.58, 2.52, 0.0),
-            math.radians(68.0),
-            "greet",
-            bisht_theme,
-            shawl_style,
-            frame_count,
-            mat_gold,
-            mat_wood,
-            mat_page,
-            mat_glow,
-            mat_lantern_glass,
-            pal,
+            scene, "Lead", (-0.58, 2.52, 0.0), math.radians(68.0), "greet",
+            bisht_theme, shawl_style, frame_count, mat_gold, mat_wood, mat_page, mat_glow, mat_lantern_glass, pal,
         )
         _spawn_single_3d_shaykh_actor(
-            scene,
-            "Brother",
-            (0.58, 2.62, 0.0),
-            math.radians(-68.0),
-            "greet",
-            sec_bisht,
-            sec_shawl,
-            frame_count,
-            mat_gold,
-            mat_wood,
-            mat_page,
-            mat_glow,
-            mat_lantern_glass,
-            pal,
+            scene, "Brother", (0.58, 2.62, 0.0), math.radians(-68.0), "greet",
+            sec_bisht, sec_shawl, frame_count, mat_gold, mat_wood, mat_page, mat_glow, mat_lantern_glass, pal,
         )
+        return {"hero_loc": (0.0, 2.55, 0.0), "focus_loc": (0.0, 2.55, 1.12), "pose": "greet", "has_second_brother": True, "archetype": eff_arch, "side_sign": side_sign}
+    _spawn_single_3d_shaykh_actor(
+        scene, "Main", (0.0, 2.45, 0.0), math.radians(34.0 * side_sign), legacy_pose,
+        bisht_theme, shawl_style, frame_count, mat_gold, mat_wood, mat_page, mat_glow, mat_lantern_glass, pal,
+    )
+    return {"hero_loc": (0.0, 2.45, 0.0), "focus_loc": (0.0, 2.45, 1.15), "pose": legacy_pose, "has_second_brother": False, "archetype": eff_arch, "side_sign": side_sign}
+
+
+def _add_pixar_aimed_area_light(scene, name, loc, target_loc, energy, size, color=(1.0, 0.80, 0.44)):
+    ld = bpy.data.lights.new(name, type="AREA")
+    ld.energy = energy
+    ld.color = color
+    ld.size = size
+    lo = bpy.data.objects.new(name, ld)
+    lo.location = Vector(loc)
+    lo.rotation_euler = (Vector(target_loc) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(lo)
+    return lo
+
+
+def _add_pixar_sun_light(scene, name, rot_deg, energy, color=(1.0, 0.64, 0.28), angle_deg=2.8):
+    ld = bpy.data.lights.new(name, type="SUN")
+    ld.energy = energy
+    ld.color = color
+    ld.angle = math.radians(angle_deg)
+    lo = bpy.data.objects.new(name, ld)
+    lo.rotation_euler = tuple(math.radians(a) for a in rot_deg)
+    scene.collection.objects.link(lo)
+    return lo
+
+
+def dress_pixar_hero_stage(
+    scene,
+    story_id,
+    hero_info,
+    meshy_assets,
+    mat_stone,
+    mat_sand,
+    mat_wood,
+    mat_gold,
+    mat_beam,
+    mat_water,
+    pal,
+    wide_lights=(),
+):
+    """
+    Dresses the close-up Pixar hero zone (Y = 1.5m .. 6.2m) with real Poly Haven CC0 3D models,
+    velvet rugs/carpets, natural desert dunes, glowing hanging lanterns, volumetric god rays,
+    and high-contrast directional cinema lighting so every close-up shot looks like a real 3D feature film!
+    """
+    # Dial down flat wide-stage floodlights so directional Pixar key/rim light & glowing lanterns sculpt deep relief!
+    for lt in wide_lights:
+        try:
+            if lt and lt.data:
+                lt.data.energy *= 0.16
+        except Exception:
+            pass
+
+    sid = str(story_id or "").lower()
+    pose = str((hero_info or {}).get("pose") or "dua").lower()
+    focus = tuple((hero_info or {}).get("focus_loc") or (0.0, 2.15, 1.15))
+    side_sign = float((hero_info or {}).get("side_sign") or 1.0)
+    is_two = bool((hero_info or {}).get("has_second_brother", False))
+
+    mod_lantern = meshy_assets.get("brass_islamic_lantern")
+    mod_candles = meshy_assets.get("sanctuary_brass")
+    mod_tea = meshy_assets.get("hospitality_tea")
+    mod_chest = meshy_assets.get("sadaqah_chest")
+    mod_boulder = meshy_assets.get("cave_boulder_arch") or meshy_assets.get("mountain_boulder")
+
+    is_outdoor_desert = sid in ("story_desert_well_oasis", "story_desert_caravan_path", "story_mountain_fajr_summit")
+    is_study = (pose == "sit_read") or sid in ("story_quran_revelation_light", "story_cedar_scholar_library")
+    is_sea = sid in ("story_parting_sea_storm", "story_ark_waves_tawakkul")
+
+    if is_outdoor_desert:
+        # Sweeping natural desert sand horizon around hero (flat underfoot at Z=0.005m, rising smoothly in background!)
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=48, y_subdivisions=48, size=44.0, location=(0.0, 12.0, 0.004))
+        dunes = bpy.context.active_object
+        dunes.name = "PixarDesertDunes"
+        for v in dunes.data.vertices:
+            wx, wy = v.co.x, v.co.y + 12.0
+            d_hero = math.hypot(wx, wy - 2.15)
+            flat = max(0.0, min(1.0, (d_hero - 1.35) / 3.8))
+            z_val = (math.sin(wx * 0.22 + wy * 0.14) * 0.52 + math.cos(wy * 0.16 - wx * 0.10) * 0.38 - 0.10) * flat
+            v.co.z = z_val
+        bpy.ops.object.shade_smooth()
+        dunes.data.materials.append(mat_sand if sid != "story_mountain_fajr_summit" else mat_stone)
+
+        import_meshy_glb(scene, mod_boulder, "PixarDesertRockL", 1.55, (-2.55, 6.2, -0.25), rot_z_deg=35.0)
+        import_meshy_glb(scene, mod_boulder, "PixarDesertRockR", 1.35, (2.85, 8.6, -0.20), rot_z_deg=-58.0)
+
+        # Warm golden-hour sunset/fajr directional SUN rim + soft sand bounce
+        _add_pixar_sun_light(scene, "PixarDesertSun", (78, 0, -144 * side_sign), 5.6, color=(1.0, 0.62, 0.28), angle_deg=2.6)
+        _add_pixar_aimed_area_light(scene, "PixarSandBounce", (0.95 * side_sign, -0.4, 1.35), focus, 68.0, 2.4, color=(0.90, 0.62, 0.38))
+
+    elif is_study:
+        # Cozy candlelit scholar room with velvet Persian rug, brass candleholders, hospitality tea set & hanging lantern!
+        if pixar_char is not None:
+            mat_rug = pixar_char._make_pixar_cloth_mat("PixarStudyRug", (0.28, 0.075, 0.055), roughness=0.82, sheen=0.72)
+        else:
+            mat_rug = mat_wood
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 2.15, 0.006))
+        rg = bpy.context.active_object
+        rg.name = "PixarStudyRugMesh"
+        rg.scale = (3.2, 3.6, 0.012)
+        rg.data.materials.append(mat_rug)
+
+        import_meshy_glb(scene, mod_candles, "PixarStudyCandles", 0.50, (0.86 * side_sign, 2.38, 0.014), rot_z_deg=-18.0)
+        import_meshy_glb(scene, mod_tea, "PixarStudyTea", 0.34, (-0.84 * side_sign, 2.32, 0.014), rot_z_deg=28.0)
+        import_meshy_glb(scene, mod_lantern, "PixarStudyLantern", 0.62, (-0.82 * side_sign, 3.35, 1.78), add_flame=True)
+
+        add_point_light(scene, "PixarCandleWarm", (0.82 * side_sign, 2.28, 0.62), 95.0, radius=0.20, color=(1.0, 0.68, 0.26))
+        _add_pixar_aimed_area_light(scene, "PixarWindowMoonRim", (-2.2 * side_sign, 2.0, 2.5), focus, 130.0, 1.5, color=(0.58, 0.76, 1.0))
+        _add_pixar_aimed_area_light(scene, "PixarStudyKey", (1.6 * side_sign, 0.6, 2.4), focus, 125.0, 1.8, color=(1.0, 0.80, 0.46))
+
     else:
-        angle_deg = {
-            "dua": 34.0 if (proc_seed % 2 == 0) else -34.0,
-            "salah": 148.0,
-            "sit_read": 38.0,
-            "walk": 38.0 if (proc_seed % 2 == 0) else -38.0,
-        }.get(pose, 34.0)
-        hero_x = -0.18 if pose == "walk" else 0.0
-        hero_y = 2.85 if pose == "walk" else 2.45
-        _spawn_single_3d_shaykh_actor(
-            scene,
-            "Main",
-            (hero_x, hero_y, 0.0),
-            math.radians(angle_deg),
-            pose,
-            bisht_theme,
-            shawl_style,
-            frame_count,
-            mat_gold,
-            mat_wood,
-            mat_page,
-            mat_glow,
-            mat_lantern_glass,
-            pal,
-        )
+        # Mosque Sanctuary / Courtyard / Sadaqah / Wudu / Olive / Sea Promenade
+        if not is_two and not is_sea and pose in ("dua", "salah", "open_gate"):
+            if pixar_char is not None:
+                mat_carpet = pixar_char._make_pixar_cloth_mat("PixarMosqueCarpet", (0.035, 0.145, 0.105), roughness=0.82, sheen=0.72)
+            else:
+                mat_carpet = mat_stone
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 2.6, 0.006))
+            cp = bpy.context.active_object
+            cp.name = "PixarPrayerRunner"
+            cp.scale = (2.8, 7.6, 0.012)
+            cp.data.materials.append(mat_carpet)
+
+        # Close flanking architectural sandstone columns for rich foreground/midground depth & bokeh!
+        if not is_sea and sid not in ("story_cave_boulder_opening", "story_mizan_scales_judgment", "story_breaking_chains_freedom"):
+            for cx in (-2.15, 2.15):
+                build_column_3d(scene, cx, 4.65, mat_stone, mat_gold, h=5.2, r=0.28)
+
+        # Glowing Poly Haven Lantern_01 flanking the hero in soft midground bokeh!
+        if is_two:
+            import_meshy_glb(scene, mod_lantern, "PixarCourtLanternC", 0.66, (0.0, 4.35, 2.32), add_flame=True)
+            if mod_chest:
+                import_meshy_glb(scene, mod_chest, "PixarSadaqahChest", 0.62, (1.58, 4.25, 0.0), rot_z_deg=-26.0)
+        elif not is_sea:
+            import_meshy_glb(scene, mod_lantern, "PixarLanternL", 0.68, (-1.22, 3.65, 2.02), add_flame=True)
+            import_meshy_glb(scene, mod_lantern, "PixarLanternR", 0.64, (1.32, 4.75, 2.16), add_flame=True)
+
+        if pose == "perform_wudu":
+            # Close carved marble wudu basin with glowing reflective water right in front of hero
+            bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.58, depth=0.68, location=(-0.48 * side_sign, 2.72, 0.34))
+            bpy.context.active_object.data.materials.append(mat_stone)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.48, depth=0.06, location=(-0.48 * side_sign, 2.72, 0.68))
+            bpy.context.active_object.data.materials.append(mat_water)
+
+        # Soft slanting volumetric god-ray behind hero + dramatic golden key & cool twilight fill!
+        if not is_two:
+            add_god_ray_cone(
+                scene,
+                "PixarHeroGodRay",
+                (-0.55 * side_sign, 2.45, 2.95),
+                (14, -24 * side_sign, 0),
+                0.45,
+                1.35,
+                5.4,
+                mat_beam,
+            )
+
+        if is_two:
+            _add_pixar_sun_light(scene, "PixarCourtyardSun", (66, 0, -52), 5.2, color=(1.0, 0.76, 0.42), angle_deg=3.0)
+            _add_pixar_aimed_area_light(scene, "PixarCourtyardFill", (0.0, -0.9, 2.4), focus, 72.0, 2.8, color=(0.64, 0.78, 1.0))
+        else:
+            _add_pixar_aimed_area_light(
+                scene,
+                "PixarHeroGoldenKey",
+                (-2.05 * side_sign, 3.15, 3.75),
+                focus,
+                340.0,
+                1.2,
+                color=(1.0, 0.78, 0.42),
+            )
+            _add_pixar_aimed_area_light(
+                scene,
+                "PixarHeroCoolFill",
+                (2.25 * side_sign, -0.55, 2.15),
+                focus,
+                68.0,
+                2.6,
+                color=(0.52, 0.68, 1.0),
+            )
+
+
+def apply_pixar_closeup_camera(scene, cam, hero_info, story_id, frame_count, proc_seed=0, is_symbolic=False):
+    """
+    Sets true Pixar close-up 42-46mm framing + shallow Depth of Field (`f/2.2-2.8`) creamy bokeh
+    with smooth Bezier-eased cinema push/arc motion across `1..frame_count`.
+    Locks `sensor_fit = "VERTICAL"` (`sensor_height = 36.0`) for exact 9:16 portrait calibration.
+    """
+    end_f = max(2, int(frame_count))
+    # Clear old keyframes & constraints from wide-stage pass
+    if cam.animation_data:
+        cam.animation_data_clear()
+    for c in list(cam.constraints):
+        cam.constraints.remove(c)
+
+    target = bpy.data.objects.get("CamTarget")
+    if target is None:
+        target = bpy.data.objects.new("CamTarget", None)
+        scene.collection.objects.link(target)
+    elif target.animation_data:
+        target.animation_data_clear()
+
+    sid = str(story_id or "").lower()
+    if is_symbolic or hero_info is None:
+        # Close-up monumental 3D hero framing for Prophet ﷺ / Angel / Sahabah symbolic-only shots (0 humans!)
+        if sid == "story_ark_waves_tawakkul":
+            c_start, c_end = (-0.75, 2.2, 2.25), (0.65, 3.8, 2.15)
+            t_start, t_end = (0.0, 12.0, 1.65), (0.0, 11.8, 1.72)
+            lens, fstop = 40.0, 2.8
+        elif sid == "story_quran_revelation_light":
+            c_start, c_end = (-0.85, 2.8, 1.85), (-1.25, 3.6, 1.68)
+            t_start, t_end = (-2.15, 7.6, 1.15), (-2.15, 7.6, 1.22)
+            lens, fstop = 44.0, 2.6
+        elif sid == "story_wudu_courtyard_water":
+            c_start, c_end = (-0.35, 1.2, 1.85), (0.35, 2.2, 1.72)
+            t_start, t_end = (1.15, 6.5, 1.05), (1.15, 6.5, 1.12)
+            lens, fstop = 42.0, 2.6
+        elif sid == "story_hourglass_asr_time":
+            c_start, c_end = (-0.25, 1.1, 1.85), (-0.75, 2.0, 1.75)
+            t_start, t_end = (-1.15, 6.4, 1.48), (-1.15, 6.4, 1.54)
+            lens, fstop = 42.0, 2.6
+        elif sid == "story_mizan_scales_judgment":
+            c_start, c_end = (-0.55, -0.95, 2.15), (0.45, 0.15, 2.08)
+            t_start, t_end = (0.0, 7.6, 1.98), (0.0, 7.6, 2.04)
+            lens, fstop = 35.0, 2.8
+        else:
+            c_start, c_end = (-0.55, 0.45, 2.05), (0.45, 1.55, 1.98)
+            t_start, t_end = (0.0, 7.8, 1.85), (0.0, 7.8, 1.92)
+            lens, fstop = 38.0, 2.8
+    else:
+        pose = str(hero_info.get("pose") or "dua").lower()
+        side_sign = float(hero_info.get("side_sign") or 1.0)
+        fx, fy, fz = hero_info.get("focus_loc") or (0.0, 2.15, 1.15)
+        is_two = bool(hero_info.get("has_second_brother", False))
+
+        if is_two:
+            c_start = (0.18 * side_sign, -1.42, 1.50)
+            c_end = (-0.14 * side_sign, -1.06, 1.48)
+            t_start = (fx, fy, fz + 0.14)
+            t_end = (fx, fy, fz + 0.16)
+            lens, fstop = 41.0, 2.8
+        elif pose == "sit_read":
+            c_start = (1.22 * side_sign, -0.34, 1.24)
+            c_end = (0.94 * side_sign, -0.08, 1.20)
+            t_start = (fx, fy, fz + 0.10)
+            t_end = (fx, fy, fz + 0.12)
+            lens, fstop = 44.0, 2.2
+        elif pose in ("gaze_horizon", "walk_staff"):
+            c_start = (0.76, -1.16, 1.50)
+            c_end = (0.44, -0.82, 1.54)
+            t_start = (fx, fy, fz + 0.14)
+            t_end = (fx, fy, fz + 0.17)
+            lens, fstop = 43.0, 2.4
+        else:
+            c_start = (0.62 * side_sign, -1.26, 1.52)
+            c_end = (0.28 * side_sign, -0.90, 1.56)
+            t_start = (fx, fy, fz + 0.14)
+            t_end = (fx, fy, fz + 0.17)
+            lens, fstop = 43.0, 2.4
+
+    cam.data.lens = lens
+    cam.data.sensor_fit = "VERTICAL"
+    cam.data.sensor_height = 36.0
+    cam.data.dof.use_dof = True
+    cam.data.dof.focus_object = target
+    cam.data.dof.aperture_fstop = fstop
+
+    target.location = t_start
+    target.keyframe_insert("location", frame=1)
+    target.location = t_end
+    target.keyframe_insert("location", frame=end_f)
+
+    track = cam.constraints.new(type="TRACK_TO")
+    track.target = target
+    track.track_axis = "TRACK_NEGATIVE_Z"
+    track.up_axis = "UP_Y"
+
+    cam.location = c_start
+    cam.keyframe_insert("location", frame=1)
+    cam.location = c_end
+    cam.keyframe_insert("location", frame=end_f)
+
+    for obj in (cam, target):
+        if obj.animation_data and obj.animation_data.action:
+            for fc in obj.animation_data.action.fcurves:
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "BEZIER"
+                    kp.handle_left_type = "AUTO_CLAMPED"
+                    kp.handle_right_type = "AUTO_CLAMPED"
 
 
 # ---------------------------------------------------------------------------
@@ -2613,6 +3134,7 @@ def build_and_render_story_scene(
     polyhaven=None,
     actor_card=None,
     live_3d_spec=None,
+    mixamo_animations=None,
 ):
     base_pal = PALETTE_PRESETS.get(palette_id, PALETTE_PRESETS["midnight_sapphire"])
     pal = dict(base_pal)
@@ -2718,12 +3240,14 @@ def build_and_render_story_scene(
 
     ph = polyhaven if isinstance(polyhaven, dict) else {}
     ph_tex = ph.get("textures") if isinstance(ph.get("textures"), dict) else {}
+    ph_all_hdris = ph.get("allHdris") if isinstance(ph.get("allHdris"), dict) else {}
+    char_mode_early = str(spec.get("characterMode") or "").strip().lower()
+    use_pixar_visible_sky = (char_mode_early in ("shaykh_3d_halal", "none") and actor_card is None)
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     configure_cycles_animation(scene, res_x, res_y, samples, frame_count)
-    # When live custom sky colors are provided, blend procedural custom sky cleanly instead of static cached HDRI
-    use_hdri = None if spec.get("skyMidRgb") else ph.get("hdriPath")
+    use_hdri = ph.get("hdriPath") if use_pixar_visible_sky else (None if spec.get("skyMidRgb") else ph.get("hdriPath"))
     setup_world_sky(
         scene,
         pal,
@@ -2731,6 +3255,9 @@ def build_and_render_story_scene(
         hdri_path=use_hdri,
         frame_end=frame_count,
         strength=1.08 if atmo_mood == "warm_dawn_haze" else 1.0,
+        story_id=story_id,
+        all_hdris=ph_all_hdris,
+        visible_hdri_sky=use_pixar_visible_sky,
     )
 
     # Sleek honed architectural stage floor (smooth satin polish + ultra-low normal/bump -> ZERO blurry rock craters under 2D characters!)
@@ -3264,14 +3791,32 @@ def build_and_render_story_scene(
             tree = bpy.data.objects.new("ProceduralOliveTree", None)
             tree.location = (-1.9, 7.8, 0.12)
             scene.collection.objects.link(tree)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.30, depth=2.9, location=(0.0, 0.0, 1.45))
+            bpy.ops.mesh.primitive_cone_add(vertices=16, radius1=0.34, radius2=0.19, depth=2.7, location=(0.0, 0.0, 1.35))
             tr = bpy.context.active_object
             bpy.ops.object.shade_smooth()
             tr.data.materials.append(mat_wood)
             tr.parent = tree
-            for (cx, cy, cz, rad) in [(0, 0, 3.4, 1.55), (-1.1, 0.2, 2.9, 1.05), (1.1, -0.2, 3.0, 1.10), (0, -0.5, 3.9, 1.05)]:
-                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=rad, location=(cx, cy, cz))
+            for bx, by, rz, rx in ((-0.55, 0.10, 0.0, 26.0), (0.62, -0.14, 120.0, 28.0), (0.05, 0.48, 240.0, 24.0)):
+                bpy.ops.mesh.primitive_cone_add(
+                    vertices=12, radius1=0.14, radius2=0.05, depth=1.8,
+                    location=(bx * 0.7, by * 0.7, 2.75),
+                    rotation=(math.radians(rx), 0.0, math.radians(rz)),
+                )
+                br = bpy.context.active_object
+                bpy.ops.object.shade_smooth()
+                br.data.materials.append(mat_wood)
+                br.parent = tree
+            leaf_clusters = [
+                (0.0, 0.0, 4.15, 0.78, 0.56), (-0.95, 0.25, 3.65, 0.72, 0.50), (0.98, -0.22, 3.72, 0.74, 0.52),
+                (-0.45, -0.65, 3.85, 0.68, 0.48), (0.52, 0.62, 3.90, 0.66, 0.46), (-1.45, -0.15, 3.25, 0.58, 0.42),
+                (1.42, 0.28, 3.30, 0.60, 0.44), (0.12, -0.95, 3.45, 0.56, 0.40), (-0.75, 0.85, 3.40, 0.58, 0.42),
+                (0.75, -0.78, 3.35, 0.56, 0.40), (0.0, 0.35, 4.55, 0.62, 0.42), (-0.55, -0.15, 4.35, 0.54, 0.38),
+                (0.58, 0.15, 4.30, 0.55, 0.38), (0.0, 0.92, 3.50, 0.52, 0.38),
+            ]
+            for (cx, cy, cz, rx_s, rz_s) in leaf_clusters:
+                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.0, location=(cx, cy, cz))
                 lf = bpy.context.active_object
+                lf.scale = (rx_s, rx_s * 0.92, rz_s)
                 bpy.ops.object.shade_smooth()
                 lf.data.materials.append(mat_foliage)
                 lf.parent = tree
@@ -3354,7 +3899,7 @@ def build_and_render_story_scene(
     elif story_id == "story_hourglass_asr_time":
         add_marble_floor()
         build_live_column_layout(scene, column_layout or "flanking_pair", proc_seed or 7, mat_stone, mat_gold, mat_obsidian)
-        build_pointed_arch_3d(scene, "AsrRearArch", (0.0, 10.2, 0.0), mat_stone, mat_gold, mat_glow, width=4.2, height=5.4, depth=0.9)
+        build_pointed_arch_3d(scene, "AsrRearArch", (0.0, 10.2, 0.0), mat_stone, mat_gold, None if use_pixar_visible_sky else mat_glow, width=4.2, height=5.4, depth=0.9)
         # Recessed concentric 24K gold time rings on dark obsidian floor
         for rad in (1.8, 2.9, 4.1):
             bpy.ops.mesh.primitive_torus_add(major_segments=64, major_radius=rad, minor_radius=0.022, location=(0.0, 6.4, 0.01))
@@ -3413,7 +3958,7 @@ def build_and_render_story_scene(
     elif story_id == "story_wudu_courtyard_water":
         add_marble_floor()
         build_live_column_layout(scene, column_layout or "wide_courtyard", proc_seed or 11, mat_stone, mat_gold, mat_obsidian)
-        build_pointed_arch_3d(scene, "WuduRearArch", (0.0, 10.4, 0.0), mat_stone, mat_gold, mat_glow, width=4.4, height=5.4, depth=0.9)
+        build_pointed_arch_3d(scene, "WuduRearArch", (0.0, 10.4, 0.0), mat_stone, mat_gold, None if use_pixar_visible_sky else mat_glow, width=4.4, height=5.4, depth=0.9)
         add_area_light(scene, "WuduRim", (2.4, 4.8, 4.2), (34, 0, 24), 280.0, 2.4, 2.4, pal["glow"], visible_glossy=True)
         # Low dark reflecting pool mirror basin in courtyard under starry sky
         bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=2.65, depth=0.14, location=(1.15, 6.5, 0.07))
@@ -3500,7 +4045,7 @@ def build_and_render_story_scene(
                 v.co.z = -0.18 * (1.0 - dune_mask) + max(0.06, ridge * amp) * dune_mask
         bpy.ops.object.shade_smooth()
         terr.data.materials.append(mat_stone if story_id == "story_mountain_fajr_summit" else mat_sand)
-        if story_id == "story_desert_caravan_path":
+        if story_id == "story_desert_caravan_path" and not use_pixar_visible_sky:
             build_pointed_arch_3d(scene, "HorizonPortal", (0.0, 10.2, 0.0), mat_stone, mat_gold, mat_glow, width=3.2, height=4.6)
         add_god_ray_cone(scene, "FajrHorizonBeam", (0.0, 11.5, 5.6), (-26, 0, 0), 1.1, 4.2, 11.5, mat_beam)
         add_floating_gold_motes(scene, mat_gold, frame_count, count=16, y_center=5.8)
@@ -3648,13 +4193,13 @@ def build_and_render_story_scene(
     allow_celestial_layer = story_id not in ("story_cave_boulder_opening", "story_quran_revelation_light")
     allow_hanging_layer = story_id not in ("story_parting_sea_storm", "story_ark_waves_tawakkul")
 
-    if horizon_backdrop and not enclosed_or_custom_horizon:
+    if horizon_backdrop and not enclosed_or_custom_horizon and not use_pixar_visible_sky:
         add_live_horizon_backdrop(scene, horizon_backdrop, proc_seed, mat_stone, mat_obsidian, mat_gold, mat_water)
 
-    if celestial_body and allow_celestial_layer:
+    if celestial_body and allow_celestial_layer and not use_pixar_visible_sky:
         add_live_celestial_feature(scene, celestial_body, proc_seed, pal, mat_glow, mat_beam)
 
-    if hanging_elements and hanging_elements != "none" and allow_hanging_layer:
+    if hanging_elements and hanging_elements != "none" and allow_hanging_layer and not use_pixar_visible_sky:
         add_live_hanging_elements(scene, hanging_elements, proc_seed, frame_count, mat_gold, mat_lantern_glass, pal)
 
     # Apply live camera style + lens + seed micro-framing override AFTER scene build
@@ -3671,16 +4216,17 @@ def build_and_render_story_scene(
         except Exception:
             pass
 
-    # Native 3D Salafi Halal Shaykh geometry inside Cycles (0 facial features, 0 fingers)
+    # Native 3D Salafi Halal Pixar-rigged characters inside Cycles (0 facial features, 0 fingers)
     char_mode = str(spec.get("characterMode") or "").strip().lower()
     is_symbolic = bool(spec.get("symbolicOnly", False))
     native_3d_character = char_mode in ("shaykh_3d_halal", "none")
+    hero_info = None
     if char_mode == "shaykh_3d_halal" and not is_symbolic and actor_card is None:
-        build_3d_salafi_halal_shaykh(
+        hero_info = build_3d_salafi_halal_shaykh(
             scene=scene,
             pose_id=spec.get("shaykhPose") or "dua",
-            bisht_theme=spec.get("bishtTheme") or "onyx",
-            shawl_style=spec.get("shawlStyle") or "shimagh_scholar",
+            bisht_theme=spec.get("bishtTheme") or "navy",
+            shawl_style=spec.get("shawlStyle") or "imamah_turban",
             has_second_brother=bool(spec.get("hasSecondBrother", False)),
             proc_seed=proc_seed,
             pal=pal,
@@ -3690,6 +4236,43 @@ def build_and_render_story_scene(
             mat_page=mat_page,
             mat_glow=mat_glow,
             mat_lantern_glass=mat_lantern_glass,
+            archetype=spec.get("characterArchetype") or "elder_scholar",
+            mixamo_animations=mixamo_animations,
+            story_id=story_id,
+        )
+        dress_pixar_hero_stage(
+            scene=scene,
+            story_id=story_id,
+            hero_info=hero_info,
+            meshy_assets=meshy_assets,
+            mat_stone=mat_stone,
+            mat_sand=mat_sand,
+            mat_wood=mat_wood,
+            mat_gold=mat_gold,
+            mat_beam=mat_beam,
+            mat_water=mat_water,
+            pal=pal,
+            wide_lights=(key_light, moon_rim_fill, arch_front_fill, hero_bounce),
+        )
+        apply_pixar_closeup_camera(
+            scene=scene,
+            cam=cam,
+            hero_info=hero_info,
+            story_id=story_id,
+            frame_count=frame_count,
+            proc_seed=proc_seed,
+            is_symbolic=False,
+        )
+    elif (char_mode in ("shaykh_3d_halal", "none")) and actor_card is None:
+        # Symbolic-only shot (Prophets ﷺ, Angels, Sahabah -> 0 humans): close-up monumental 3D prop framing + DoF bokeh!
+        apply_pixar_closeup_camera(
+            scene=scene,
+            cam=cam,
+            hero_info=None,
+            story_id=story_id,
+            frame_count=frame_count,
+            proc_seed=proc_seed,
+            is_symbolic=True,
         )
 
     # Optional TRUE 2D-in-3D Raytraced Embedded Actor Cutout Card inside the 3D Cycles world!
@@ -3701,7 +4284,7 @@ def build_and_render_story_scene(
     projected_floor = compute_projected_floor_telemetry(scene, cam, frame_count)
     actor_screen_rect = compute_actor_screen_rect_telemetry(scene, cam, actor_obj, frame_count)
 
-    # Render animated frame sequence cleanly into frames_dir/frame_XXXX.jpg
+    # Render animated frame sequence cleanly into frames_dir/frame_XXXX.png
     # With native Blender Image Sequence + `use_persistent_data = True`, Cycles compiles the 3D world,
     # 4K HDRI importance map, and PBR textures ONCE per scene while refreshing each actor keyframe PNG!
     os.makedirs(frames_dir, exist_ok=True)
@@ -3729,6 +4312,7 @@ def main():
     palette_id = manifest.get("paletteId", "midnight_sapphire")
     meshy_assets = manifest.get("meshyAssets") or {}
     polyhaven = manifest.get("polyhaven") or {}
+    mixamo_animations = manifest.get("mixamoAnimations") or {}
     scenes = manifest.get("scenes") or [{"index": 0, "storyScene": "story_mosque_dawn"}]
     manifest_live_seed = int(manifest.get("liveSeed", 0) or 0)
     res_x = int(manifest.get("resX", 540))
@@ -3752,6 +4336,7 @@ def main():
             "meshyAssetsUsed": sorted(list(meshy_assets.keys())),
             "polyhavenHdriUsed": polyhaven.get("hdriId") if isinstance(polyhaven, dict) else None,
             "polyhavenTexturesUsed": sorted(list((polyhaven.get("textures") or {}).keys())) if isinstance(polyhaven, dict) else [],
+            "mixamoAnimationsUsed": sorted(list(mixamo_animations.keys())) if isinstance(mixamo_animations, dict) else [],
             "scenes": out_scenes,
             "totalSec": round(time.time() - t0, 2),
         }
@@ -3783,7 +4368,7 @@ def main():
         ts = time.time()
         spec_char_mode = str(live_3d_spec.get("characterMode") or "").strip().lower()
         mode_lbl = (
-            "3D+Shaykh"
+            "3D+Pixar"
             if (spec_char_mode == "shaykh_3d_halal" and not live_3d_spec.get("symbolicOnly"))
             else ("3D+Actor" if has_embedded_actor else "3D-World")
         )
@@ -3800,6 +4385,7 @@ def main():
             polyhaven=polyhaven,
             actor_card=actor_card if has_embedded_actor else None,
             live_3d_spec=live_3d_spec if isinstance(live_3d_spec, dict) else None,
+            mixamo_animations=mixamo_animations,
         )
         out_scenes.append({
             "index": sc_idx,

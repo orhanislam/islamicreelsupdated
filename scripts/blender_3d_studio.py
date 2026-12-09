@@ -181,18 +181,17 @@ def setup_cycles(scene, samples=8, max_bounces=2, transparent=False, view_transf
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.06
-    avail_denoisers = [i.identifier for i in scene.cycles.bl_rna.properties["denoiser"].enum_items]
-    if use_denoising and "OPENIMAGEDENOISE" in avail_denoisers:
-        scene.cycles.use_denoising = True
+    if use_denoising:
         try:
+            scene.cycles.use_denoising = True
             scene.cycles.denoiser = "OPENIMAGEDENOISE"
             scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+            scene.cycles.denoising_prefilter = "ACCURATE"
         except Exception:
-            pass
+            scene.cycles.use_denoising = False
+            scene.cycles.samples = max(int(samples), 12)
     else:
         scene.cycles.use_denoising = False
-        if use_denoising:
-            scene.cycles.samples = max(int(samples), 12)
     scene.cycles.max_bounces = max_bounces
     scene.cycles.diffuse_bounces = 1
     scene.cycles.glossy_bounces = 1

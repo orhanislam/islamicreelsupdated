@@ -9,7 +9,7 @@
 
 export type PolyHavenAssetType = "hdris" | "textures" | "models";
 
-export type PolyHavenPbrSlot = "floor" | "stone" | "sand" | "wood" | "rock" | "garden";
+export type PolyHavenPbrSlot = "floor" | "stone" | "sand" | "wood" | "rock" | "garden" | "plaster" | "planks";
 
 export interface PolyHavenCuratedAsset {
   id: string;
@@ -98,12 +98,12 @@ export const POLYHAVEN_CURATED_HDRIS: PolyHavenCuratedAsset[] = [
     slot: "dawn",
     paletteIds: [],
     thumbnailUrl: getPolyHavenThumbUrl("kiara_1_dawn"),
-    isCorePack: false,
+    isCorePack: true,
   },
 ];
 
 /**
- * 6 Verified Real 2K Photoscanned CC0 PBR Texture Sets (Diffuse + Normal + Roughness + Displacement).
+ * Verified Real 2K Photoscanned CC0 PBR Texture Sets (Diffuse + Normal + Roughness + Displacement).
  * Upgrades Blender 4.2 Cycles surfaces from procedural shaders to genuine photoscanned cinema materials!
  */
 export const POLYHAVEN_CURATED_TEXTURES: PolyHavenCuratedAsset[] = [
@@ -158,6 +158,26 @@ export const POLYHAVEN_CURATED_TEXTURES: PolyHavenCuratedAsset[] = [
     isCorePack: true,
   },
   {
+    id: "painted_plaster_wall",
+    type: "textures",
+    labelBg: "Топла ориенталска мазилка (2K PBR)",
+    labelEn: "Painted Plaster Wall PBR",
+    usageBg: "Автентични глинени и варосани стени за стаята за Коран и стария град.",
+    slot: "plaster",
+    thumbnailUrl: getPolyHavenThumbUrl("painted_plaster_wall"),
+    isCorePack: true,
+  },
+  {
+    id: "weathered_brown_planks",
+    type: "textures",
+    labelBg: "Старинни дървени дъски (2K PBR)",
+    labelEn: "Weathered Brown Planks PBR",
+    usageBg: "Реални дървени подове и корабна палуба за уютни сцени и морски истории.",
+    slot: "planks",
+    thumbnailUrl: getPolyHavenThumbUrl("weathered_brown_planks"),
+    isCorePack: false,
+  },
+  {
     id: "forrest_ground_01",
     type: "textures",
     labelBg: "Естествена градинска земя (2K PBR)",
@@ -170,7 +190,7 @@ export const POLYHAVEN_CURATED_TEXTURES: PolyHavenCuratedAsset[] = [
 ];
 
 /**
- * 10 Verified Real Photoscanned Halal 3D Models (.gltf + PBR textures, CC0 Public Domain).
+ * Verified Real Photoscanned Halal 3D Models (.gltf + PBR textures, CC0 Public Domain).
  * ZERO humans, ZERO faces, ZERO animals, ZERO musical instruments, ZERO idols!
  */
 export const POLYHAVEN_CURATED_MODELS: PolyHavenCuratedAsset[] = [
@@ -219,26 +239,15 @@ export const POLYHAVEN_CURATED_MODELS: PolyHavenCuratedAsset[] = [
     isCorePack: true,
   },
   {
-    id: "decorative_book_set_01",
-    type: "models",
-    labelBg: "Антични кожени томове (3D GLTF)",
-    labelEn: "Antique Leather Book Set",
-    usageBg: "Научни книги до рахлето в сцените за знание, аяти и хадиси.",
-    slot: "scholar_books",
-    targetHeightMeters: 0.65,
-    thumbnailUrl: getPolyHavenThumbUrl("decorative_book_set_01"),
-    isCorePack: false,
-  },
-  {
     id: "brass_candleholders",
     type: "models",
     labelBg: "Месингови свещници (3D GLTF)",
     labelEn: "Antique Brass Candleholders",
-    usageBg: "Топло осветление за вътрешни джамийски арки и нощна тишина.",
+    usageBg: "Топло осветление за вътрешни джамийски арки и уютната стая за Коран.",
     slot: "sanctuary_brass",
     targetHeightMeters: 0.85,
     thumbnailUrl: getPolyHavenThumbUrl("brass_candleholders"),
-    isCorePack: false,
+    isCorePack: true,
   },
   {
     id: "treasure_chest",
@@ -249,6 +258,28 @@ export const POLYHAVEN_CURATED_MODELS: PolyHavenCuratedAsset[] = [
     slot: "sadaqah_chest",
     targetHeightMeters: 0.95,
     thumbnailUrl: getPolyHavenThumbUrl("treasure_chest"),
+    isCorePack: true,
+  },
+  {
+    id: "tea_set_01",
+    type: "models",
+    labelBg: "Традиционен сервиз за гостоприемство (3D GLTF)",
+    labelEn: "Traditional Hospitality Tea Set",
+    usageBg: "Уютно ислямско гостоприемство в домашната стая за знание и размисъл.",
+    slot: "hospitality_tea",
+    targetHeightMeters: 0.42,
+    thumbnailUrl: getPolyHavenThumbUrl("tea_set_01"),
+    isCorePack: true,
+  },
+  {
+    id: "ship_pinnace",
+    type: "models",
+    labelBg: "Древен дървен кораб (3D GLTF)",
+    labelEn: "Historic Wooden Sailing Ship",
+    usageBg: "Реален 3D дървен кораб за бурно море, Тауаккул и историята за Ковчега.",
+    slot: "wooden_ark_ship",
+    targetHeightMeters: 3.6,
+    thumbnailUrl: getPolyHavenThumbUrl("ship_pinnace"),
     isCorePack: false,
   },
   {

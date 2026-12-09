@@ -74,6 +74,7 @@ export interface PolyHavenBlenderPack {
     >
   >;
   models: Record<string, string>;
+  allHdris?: Record<string, string>;
 }
 
 export interface PolyHavenSearchResult {
@@ -432,16 +433,17 @@ export async function getPolyHavenPackForBlenderDirect(
   let records = await readPolyHavenRegistryDirect();
 
   const hasPaletteHdri = records.some((r) => r.type === "hdris" && r.id === hdriId);
-  const hasCoreTex = records.filter((r) => r.type === "textures").length >= 3;
+  const hasCoreTex = records.filter((r) => r.type === "textures").length >= 4;
+  const hasCoreModels = records.filter((r) => r.type === "models").length >= 4;
 
-  if (options?.autoDownloadIfMissing && (!hasPaletteHdri || !hasCoreTex)) {
+  if (options?.autoDownloadIfMissing && (!hasPaletteHdri || !hasCoreTex || !hasCoreModels)) {
     try {
       await ensureCorePolyHavenPackDirect({
         paletteId,
-        includeAllHdris: false,
+        includeAllHdris: true,
         includeModels: true,
-        resolution: "2k",
-        timeoutMs: options.timeoutMs ?? 35000,
+        resolution: process.env.GITHUB_ACTIONS === "true" ? "1k" : "2k",
+        timeoutMs: options.timeoutMs ?? 85000,
       });
       records = await readPolyHavenRegistryDirect();
     } catch (err) {
@@ -473,11 +475,19 @@ export async function getPolyHavenPackForBlenderDirect(
     models[rec.id] = rec.localPath;
   }
 
+  const allHdris: Record<string, string> = {};
+  for (const rec of records.filter((r) => r.type === "hdris")) {
+    const slot = rec.slot || POLYHAVEN_CURATED_HDRIS.find((h) => h.id === rec.id)?.slot || rec.id;
+    allHdris[slot] = rec.localPath;
+    allHdris[rec.id] = rec.localPath;
+  }
+
   return {
     hdriPath: hdriRec?.localPath || null,
     hdriId: hdriRec?.id || null,
     textures,
     models,
+    allHdris,
   };
 }
 

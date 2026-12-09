@@ -12,6 +12,7 @@ import { acquireHeavyResourceSlot } from "./fortress-guards";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
 import { resolveShaykhStoryDirection } from "./story-literal-director";
 import { requiresSymbolicOnlyAction } from "./real-action-animator";
+import { getAvailableMixamoAnimationMapDirect } from "./mixamo-3d-plugin";
 
 export interface BlenderCropRect {
   x: number;
@@ -501,12 +502,13 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     // 2. Gather FREE Poly Haven CC0 pack (real HDRI sky + 2K PBR textures + Halal 3D GLTF models)
     //    AND all local uploaded / Meshy .glb 3D PBR assets (custom .glb takes priority per slot!)
     const paletteId = params.plan.paletteId || "midnight_sapphire";
-    const [meshyAssets, polyhavenPack] = await Promise.all([
+    const [meshyAssets, polyhavenPack, mixamoAnimations] = await Promise.all([
       getAvailableMeshyGlbMapDirect(),
       getPolyHavenPackForBlenderDirect(paletteId, {
         autoDownloadIfMissing: process.env.POLYHAVEN_AUTO_DOWNLOAD !== "false",
-        timeoutMs: 30000,
-      }).catch(() => ({ hdriPath: null, hdriId: null, textures: {}, models: {} })),
+        timeoutMs: 85000,
+      }).catch(() => ({ hdriPath: null, hdriId: null, textures: {}, models: {}, allHdris: {} })),
+      getAvailableMixamoAnimationMapDirect().catch(() => ({} as Record<string, string>)),
     ]);
 
     const combined3DModels: Record<string, string> = {
@@ -695,20 +697,36 @@ export async function renderMeshyBlender3DStoryBundle(params: {
           params.titleText || "",
           `${beat.scene.headlineTop || ""} ${beat.scene.headlineAccent || ""}`,
         );
+      const combinedText = [
+        beat.scene.spokenText,
+        beat.scene.actionSummaryBg,
+        beat.scene.headlineTop,
+        beat.scene.headlineAccent,
+      ]
+        .filter(Boolean)
+        .join(" ");
       const dir = resolveShaykhStoryDirection({
-        text: [
-          beat.scene.spokenText,
-          beat.scene.actionSummaryBg,
-          beat.scene.headlineTop,
-          beat.scene.headlineAccent,
-        ]
-          .filter(Boolean)
-          .join(" "),
+        text: combinedText,
         environmentHint: beat.storyScene,
         shotIndex: beat.index,
         videoSeed: procSeedVal || beat.index + 7,
         symbolicOnly: isBeatSymbolic,
       });
+      const txtLower = combinedText.toLowerCase();
+      const isDesertOrSummit =
+        beat.storyScene === "story_desert_well_oasis" ||
+        beat.storyScene === "story_desert_caravan_path" ||
+        beat.storyScene === "story_mountain_fajr_summit" ||
+        beat.storyScene === "story_cave_boulder_opening";
+      const isGateStory =
+        beat.storyScene === "story_sanctuary_gate_opening" ||
+        /врат|порт|отваря|дженнет|милост/iu.test(txtLower);
+      const isHorizonContemplation =
+        isDesertOrSummit ||
+        beat.storyScene === "story_starlit_observatory" ||
+        beat.storyScene === "story_ark_waves_tawakkul" ||
+        /небе|звезд|слънц|хоризонт|планин|пустин|море|размис|творени/iu.test(txtLower);
+
       const shaykhPose =
         dir.action === "symbolic_no_human" || dir.symbolicOnly
           ? "none"
@@ -716,17 +734,45 @@ export async function renderMeshyBlender3DStoryBundle(params: {
             ? "salah"
             : dir.action === "sit_read_mushaf"
               ? "sit_read"
-              : dir.action === "greet_brother_salam" || (dir.action === "walk_and_give_sadaqah" && dir.hasSecondBrother)
-                ? "two_brothers_salam"
-                : dir.action === "walk_and_give_sadaqah" || dir.action === "walk_lantern_sabr" || dir.action === "perform_wudu"
-                  ? "walk"
-                  : "dua";
+              : dir.action === "walk_and_give_sadaqah"
+                ? "give_sadaqah"
+                : dir.action === "greet_brother_salam"
+                  ? "two_brothers_salam"
+                  : dir.action === "perform_wudu"
+                    ? "perform_wudu"
+                    : isGateStory
+                      ? "open_gate"
+                      : isHorizonContemplation
+                        ? (beat.index % 2 === 0 ? "gaze_horizon" : "walk_staff")
+                        : dir.action === "walk_lantern_sabr"
+                          ? (isDesertOrSummit ? "walk_staff" : "walk_lantern")
+                          : "dua";
+
+      const pixarArchetype =
+        isDesertOrSummit || shaykhPose === "walk_staff" || shaykhPose === "gaze_horizon"
+          ? "traveler_hooded"
+          : shaykhPose === "sit_read" || shaykhPose === "perform_wudu" || beat.index % 3 === 1
+            ? "seeker_emerald"
+            : "elder_scholar";
+
+      const pixarShawlStyle =
+        pixarArchetype === "traveler_hooded"
+          ? "desert_hood"
+          : pixarArchetype === "seeker_emerald"
+            ? "kufi_seeker"
+            : (procSeedVal % 3 === 0 ? "shimagh_igal" : "imamah_turban");
+
       return {
         symbolicOnly: Boolean(dir.symbolicOnly || characterMode === "none"),
         shaykhPose,
+        pixarArchetype,
         bishtTheme: dir.bishtTheme,
-        shawlStyle: dir.shawlStyle,
-        hasSecondBrother: Boolean(dir.hasSecondBrother && !dir.symbolicOnly && characterMode === "shaykh_3d_halal"),
+        shawlStyle: pixarShawlStyle,
+        hasSecondBrother: Boolean(
+          (dir.hasSecondBrother || shaykhPose === "give_sadaqah" || shaykhPose === "two_brothers_salam") &&
+            !dir.symbolicOnly &&
+            characterMode === "shaykh_3d_halal",
+        ),
       };
     };
 
@@ -803,6 +849,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         characterMode,
         symbolicOnly: beatDir.symbolicOnly,
         shaykhPose: beatDir.shaykhPose,
+        pixarArchetype: beatDir.pixarArchetype,
         bishtTheme: beatDir.bishtTheme,
         shawlStyle: beatDir.shawlStyle,
         hasSecondBrother: beatDir.hasSecondBrother,
@@ -970,10 +1017,12 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         liveSeed: liveVideoNonce,
         disableWorldDiskCache: liveFreshMode,
         meshyAssets: combined3DModels,
+        mixamoAnimations,
         polyhaven: {
           hdriPath: polyhavenPack.hdriPath,
           hdriId: polyhavenPack.hdriId,
           textures: polyhavenPack.textures,
+          allHdris: polyhavenPack.allHdris || {},
         },
         scenes: scenesToRender,
         resX,

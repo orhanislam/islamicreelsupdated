@@ -1421,7 +1421,7 @@ type KnownVisualMode = (typeof KNOWN_VISUAL_MODES)[number];
 
 /**
  * Single source of truth for the visual mode of a render: explicit request -> autopilot
- * config -> "kids_cinema" (Pixar/UE5 Close-Up 3D Animated Film Engine + Depth-Anything-V2 3D Parallax) as default.
+ * config -> "meshy_blender_3d" (Blender 4.2 Real 3D Engine 2.0 + Poly Haven + 23-bone Pixar Rig + Mixamo) as default.
  */
 export async function resolveRequestedVisualModeEarly(data: any): Promise<KnownVisualMode> {
   const isKnown = (v: unknown): v is KnownVisualMode =>
@@ -1432,7 +1432,7 @@ export async function resolveRequestedVisualModeEarly(data: any): Promise<KnownV
     const apCfg: any = await readAutopilotConfigDirect();
     if (isKnown(apCfg?.visualMode)) return apCfg.visualMode;
   } catch {}
-  return "kids_cinema";
+  return "meshy_blender_3d";
 }
 
 async function persistKidsCinemaOnJob(jobId: string, summary: { plan: unknown; plates: unknown[] }): Promise<void> {
@@ -4093,10 +4093,10 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
       apCfg = mig.config;
     } catch {}
 
-    const targetVisualMode = apCfg?.visualMode || "kids_cinema";
-    const wantsCinema3dFilm = !apCfg || targetVisualMode === "kids_cinema";
+    const targetVisualMode = apCfg?.visualMode || "meshy_blender_3d";
+    const wantsBlender3dV2 = !apCfg || targetVisualMode === "meshy_blender_3d";
     const legacyEngines = new Set([
-      "meshy_blender_3d",
+      "kids_cinema",
       "live_tiktok_cinema",
       "motion_graphics",
       "tanzil_vector",
@@ -4114,14 +4114,14 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
         const isAutoJob = Boolean(j.isAutopilot || j.data?.isAutopilot);
 
         // 1. Auto-upgrade future scheduled pre-rendered Autopilot jobs that have NOT yet been uploaded to TikTok
-        //    and were rendered with legacy noisy Blender primitives or procedural engines (>= 10 min before publish).
+        //    and were rendered with pre-Blender-3D-Engine-2.0 modes (>= 10 min before publish).
         if (
           j.status === "completed" &&
           isAutoJob &&
-          wantsCinema3dFilm &&
+          wantsBlender3dV2 &&
           j.data &&
           !j.tiktokPublished &&
-          !j.data._upgradedToCinema3dFilm &&
+          !j.data._upgradedToBlender3dV2 &&
           typeof j.scheduledPublishAtMs === "number" &&
           j.scheduledPublishAtMs > Date.now() + 10 * 60 * 1000
         ) {
@@ -4141,7 +4141,7 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
 
             if (hasScriptOrAudio) {
               console.log(
-                `[server-recovery] 🔄 Upgrading pre-rendered scheduled Autopilot job ${j.id} ("${j.title}") -> kids_cinema (3D Animated Film + Depth-Anything-V2) before scheduled upload!`,
+                `[server-recovery] 🔄 Upgrading pre-rendered scheduled Autopilot job ${j.id} ("${j.title}") -> meshy_blender_3d (Blender 4.2 Real 3D Engine 2.0 + 23-bone Pixar Rig) before scheduled upload!`,
               );
               if (Array.isArray(j.data._preIntroWordTimings) && j.data._preIntroWordTimings.length > 0) {
                 j.data.bulgarianWordTimings = j.data._preIntroWordTimings.map((t: any) => ({ ...t }));
@@ -4149,15 +4149,15 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
               j.data = {
                 ...j.data,
                 isAutopilot: true,
-                visualMode: "kids_cinema",
+                visualMode: "meshy_blender_3d",
                 kidsCinemaStyle: "stylized_3d_pixar",
-                kidsCinemaCharacters: "none",
+                kidsCinemaCharacters: "shaykh_3d_halal",
                 forceReuseStoryboard: false,
                 motionStoryboard: undefined,
                 kidsCinemaPlan: undefined,
                 kidsCinemaPlates: undefined,
                 quranIntroMeta: undefined,
-                _upgradedToCinema3dFilm: true,
+                _upgradedToBlender3dV2: true,
               };
               if (hasDiskAudio && !j.data.audioFilePath) {
                 j.data.audioFilePath = diskAudioPath;
@@ -4182,21 +4182,21 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
             modified = true;
             recoveredCount++;
           }
-          if (isAutoJob && wantsCinema3dFilm && rtCur !== j.id && !j.data._upgradedToCinema3dFilm) {
+          if (isAutoJob && wantsBlender3dV2 && rtCur !== j.id && !j.data._upgradedToBlender3dV2) {
             const hasLegacyQueuedMode =
               !j.data.visualMode || legacyEngines.has(String(j.data.visualMode));
             if (hasLegacyQueuedMode) {
               j.data = {
                 ...j.data,
                 isAutopilot: true,
-                visualMode: "kids_cinema",
+                visualMode: "meshy_blender_3d",
                 kidsCinemaStyle: "stylized_3d_pixar",
-                kidsCinemaCharacters: "none",
+                kidsCinemaCharacters: "shaykh_3d_halal",
                 forceReuseStoryboard: false,
                 motionStoryboard: undefined,
                 kidsCinemaPlan: undefined,
                 kidsCinemaPlates: undefined,
-                _upgradedToCinema3dFilm: true,
+                _upgradedToBlender3dV2: true,
               };
               modified = true;
               upgradedLegacyCount++;

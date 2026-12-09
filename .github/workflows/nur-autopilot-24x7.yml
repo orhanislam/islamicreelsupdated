@@ -1,4 +1,4 @@
-name: Nur 24/7 Autopilot & 1080p60 Blender 3D + Sabr Story Renderer
+name: Nur 24/7 Autopilot & 1080p60 Blender 4.2 3D Engine 2.0
 
 on:
   schedule:
@@ -14,25 +14,25 @@ on:
       visual_mode:
         description: "Визуален Двигател"
         required: false
-        default: "kids_cinema"
+        default: "meshy_blender_3d"
         type: choice
         options:
-          - kids_cinema
           - meshy_blender_3d
+          - kids_cinema
           - live_tiktok_cinema
           - tanzil_vector
           - pexels_broll
       characters:
         description: "3D Герой в сцените"
         required: false
-        default: "none"
+        default: "shaykh_3d_halal"
         type: choice
         options:
-          - none
           - shaykh_3d_halal
+          - none
           - faceless_silhouettes
       style:
-        description: "Художествен стил (3D Филм / Kids-Cinema)"
+        description: "Художествен стил (при AI Kids-Cinema)"
         required: false
         default: "stylized_3d_pixar"
         type: choice
@@ -100,7 +100,7 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Restore 30-day Salafi memory & Autopilot slot state
+      - name: Restore 30-day Salafi memory, Poly Haven 3D pack & Autopilot state
         uses: actions/cache/restore@v4
         with:
           path: ~/.islamicreels_jobs
@@ -121,7 +121,7 @@ jobs:
           VAR_AUTOPILOT_AI_TIER: ${{ vars.AUTOPILOT_AI_TIER }}
         run: npx tsx scripts/run-github-autopilot.ts --check-schedule-only
 
-      - name: Restore Hugging Face AI Cache (Faster-Whisper + Depth-Anything-V2-Small 3D Parallax)
+      - name: Restore Hugging Face AI Cache (Faster-Whisper + Depth-Anything-V2-Small)
         if: steps.slot_check.outputs.SHOULD_RUN == 'true'
         uses: actions/cache@v4
         with:
@@ -131,19 +131,19 @@ jobs:
             nur-whisper-depth3d-hf-v2-
             nur-whisper-hf-v1-
 
-      - name: Restore Blender 4.2.9 LTS cache (legacy Blender mode only)
-        if: steps.slot_check.outputs.SHOULD_RUN == 'true' && (github.event.inputs.visual_mode == 'meshy_blender_3d' || vars.AUTOPILOT_VISUAL_MODE == 'meshy_blender_3d')
+      - name: Restore Blender 4.2.9 LTS cache (Real 3D Engine 2.0)
+        if: steps.slot_check.outputs.SHOULD_RUN == 'true' && (github.event.inputs.visual_mode == 'meshy_blender_3d' || (github.event.inputs.visual_mode == '' && (vars.AUTOPILOT_VISUAL_MODE == '' || vars.AUTOPILOT_VISUAL_MODE == 'meshy_blender_3d')))
         uses: actions/cache@v4
         with:
           path: ~/.local/blender-4.2
           key: nur-blender-4.2.9-linux-x64
 
-      - name: Install FFmpeg, Fonts, Faster-Whisper, Depth-Anything-V2 ONNX & Playwright Chrome
+      - name: Install FFmpeg, Fonts, Blender 4.2.9 LTS, Faster-Whisper & Playwright Chrome
         if: steps.slot_check.outputs.SHOULD_RUN == 'true'
         env:
           HAS_COOKIES: ${{ secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '' }}
           POST_MODE_IN: ${{ github.event.inputs.post_mode }}
-          VISUAL_MODE_IN: ${{ github.event.inputs.visual_mode || vars.AUTOPILOT_VISUAL_MODE || 'kids_cinema' }}
+          VISUAL_MODE_IN: ${{ github.event.inputs.visual_mode || vars.AUTOPILOT_VISUAL_MODE || 'meshy_blender_3d' }}
         run: |
           sudo apt-get update -y
           sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji xz-utils libxi6 libxrender1 libxfixes3 libxkbcommon0 libgl1 libsm6 libice6
@@ -163,7 +163,7 @@ jobs:
             python3 -m playwright install --with-deps chrome
           fi
 
-      - name: Run 1080p60 3D Animated Film Autopilot (Nano Banana 3 + Depth-Anything-V2 3D Parallax)
+      - name: Run 1080p60 Blender 4.2 Real 3D Engine 2.0 Autopilot (Poly Haven + 23-Bone Pixar Rig + Mixamo)
         if: steps.slot_check.outputs.SHOULD_RUN == 'true'
         env:
           TRIGGER_MODE: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
@@ -175,10 +175,11 @@ jobs:
           INPUT_CONTENT_MODE: ${{ github.event.inputs.content_mode }}
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode }}
           INPUT_COUNT: ${{ github.event.inputs.count }}
-          BLENDER_STORY_SAMPLES: "4"
-          BLENDER_STORY_FRAMES: "3"
+          BLENDER_STORY_SAMPLES: "12"
+          BLENDER_STORY_FRAMES: "6"
           BLENDER_STORY_MAX_SCENES: "10"
           BLENDER_STORY_MAX_EMBEDDED_SCENES: "4"
+          BLENDER_STORY_SOFT_BUDGET_SEC: "1800"
           VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
           VAR_AUTOPILOT_SCHEDULE_TIMES: ${{ vars.AUTOPILOT_SCHEDULE_TIMES }}
           VAR_AUTOPILOT_POST_MODE: ${{ vars.AUTOPILOT_POST_MODE }}
