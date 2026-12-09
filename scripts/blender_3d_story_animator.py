@@ -191,7 +191,7 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     scene.cycles.device = "CPU"
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.05
+    scene.cycles.adaptive_threshold = 0.06
     try:
         scene.cycles.use_denoising = True
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
@@ -200,12 +200,12 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     except Exception:
         scene.cycles.use_denoising = False
         scene.cycles.samples = max(int(samples), 12)
-    scene.cycles.max_bounces = 3
-    scene.cycles.diffuse_bounces = 2
+    scene.cycles.max_bounces = 2
+    scene.cycles.diffuse_bounces = 1
     scene.cycles.glossy_bounces = 2
-    scene.cycles.transmission_bounces = 1
+    scene.cycles.transmission_bounces = 0
     scene.cycles.volume_bounces = 0
-    scene.cycles.transparent_max_bounces = 6
+    scene.cycles.transparent_max_bounces = 4
     scene.cycles.caustics_reflective = False
     scene.cycles.caustics_refractive = False
     try:
@@ -3478,9 +3478,12 @@ def build_and_render_story_scene(
         bpy.ops.object.shade_smooth()
         cave_ring.data.materials.append(mat_rock)
 
-        # Deep night exterior + subtle golden dawn crescent glow behind boulder
-        bpy.ops.mesh.primitive_circle_add(vertices=48, radius=1.4, fill_type="NGON", location=(-0.5, 9.8, 2.4), rotation=(math.radians(90), 0, 0))
-        bpy.context.active_object.data.materials.append(mat_glow)
+        # Deep night exterior + warm golden light spilling through cave opening (ZERO flat white circle behind text!)
+        if not use_pixar_visible_sky:
+            bpy.ops.mesh.primitive_circle_add(vertices=48, radius=1.4, fill_type="NGON", location=(-0.5, 9.8, 2.4), rotation=(math.radians(90), 0, 0))
+            bpy.context.active_object.data.materials.append(mat_glow)
+        else:
+            add_area_light(scene, "CaveDawnSunbeam", (-0.6, 10.6, 2.6), (82, 0, 0), 420.0, 2.6, 2.2, (1.0, 0.78, 0.42), visible_glossy=False)
 
         boulder = import_meshy_glb(scene, meshy_assets.get("cave_boulder_arch"), "CaveBoulder", 3.9, (0.0, 8.2, 0.0))
         if not boulder:
@@ -3743,28 +3746,58 @@ def build_and_render_story_scene(
 
         rehal = import_meshy_glb(scene, meshy_assets.get("ornate_quran_rehal"), "QuranRehal", 1.65, (-2.15, 7.6, 0.32), rot_z_deg=20.0)
         if not rehal:
+            rehal_root = bpy.data.objects.new("SculptedQuranRehal", None)
+            rehal_root.location = (-2.15, 7.6, 0.32)
+            rehal_root.rotation_euler = (0.0, 0.0, math.radians(20.0))
+            scene.collection.objects.link(rehal_root)
             for ang in (-38.0, 38.0):
-                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(-2.15, 7.6, 0.88), rotation=(0.0, math.radians(ang), math.radians(20.0)))
+                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.54), rotation=(0.0, math.radians(ang), 0.0))
                 leg = bpy.context.active_object
-                leg.scale = (1.35, 0.85, 0.09)
+                leg.scale = (1.28, 0.78, 0.065)
                 leg.data.materials.append(mat_wood)
+                leg.parent = rehal_root
+            # Gold-rimmed carved leather binding boards resting cleanly in X-cradle
             for side in (-1, 1):
-                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(-2.15 + side * 0.44, 7.6, 1.36), rotation=(0.0, side * math.radians(-22.0), math.radians(20.0)))
-                pg = bpy.context.active_object
-                pg.scale = (0.92, 0.88, 0.09)
-                pg.data.materials.append(mat_page)
-            leaf_pivot = bpy.data.objects.new("PagePivot", None)
-            leaf_pivot.location = (-2.15, 7.6, 1.32)
-            scene.collection.objects.link(leaf_pivot)
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.42, 0.0, 0.04))
-            leaf = bpy.context.active_object
-            leaf.scale = (0.86, 0.82, 0.025)
-            leaf.data.materials.append(mat_page)
-            leaf.parent = leaf_pivot
-            leaf_pivot.rotation_euler = (0.0, math.radians(-20), math.radians(20))
-            leaf_pivot.keyframe_insert("rotation_euler", frame=1)
-            leaf_pivot.rotation_euler = (0.0, math.radians(-160), math.radians(20))
-            leaf_pivot.keyframe_insert("rotation_euler", frame=frame_count)
+                bpy.ops.mesh.primitive_cube_add(size=1.0, location=(side * 0.44, 0.0, 0.94), rotation=(0.0, side * math.radians(-26.0), 0.0))
+                board = bpy.context.active_object
+                board.scale = (0.94, 0.88, 0.028)
+                board.data.materials.append(mat_gold)
+                board.parent = rehal_root
+            # Gracefully arched curved open parchment pages (bmesh + SUBSURF — ZERO blocky flat cubes!)
+            bm_pg = bmesh.new()
+            nx, ny = 24, 10
+            p_grid = []
+            for iy in range(ny + 1):
+                vy = (iy / ny - 0.5) * 0.82
+                row = []
+                for ix in range(nx + 1):
+                    u = (ix / nx) * 2.0 - 1.0  # -1..+1 across spine
+                    au = abs(u)
+                    vx = u * 0.84
+                    # Natural open-book gull-wing arch rising softly from center gutter and sloping down
+                    vz = 0.86 + 0.32 * au + 0.095 * math.sin(au * math.pi)
+                    row.append(bm_pg.verts.new((vx, vy, vz)))
+                p_grid.append(row)
+            for iy in range(ny):
+                for ix in range(nx):
+                    bm_pg.faces.new((p_grid[iy][ix], p_grid[iy][ix + 1], p_grid[iy + 1][ix + 1], p_grid[iy + 1][ix]))
+            pm = bpy.data.meshes.new("ArchedMushafPages_M")
+            bm_pg.to_mesh(pm)
+            bm_pg.free()
+            po = bpy.data.objects.new("ArchedMushafPages", pm)
+            scene.collection.objects.link(po)
+            po.data.materials.append(mat_page)
+            for poly in po.data.polygons:
+                poly.use_smooth = True
+            sol = po.modifiers.new("PageStack", "SOLIDIFY")
+            sol.thickness = 0.055
+            sol.offset = -1.0
+            sub = po.modifiers.new("SmoothPages", "SUBSURF")
+            sub.levels = 1
+            sub.render_levels = 1
+            po.parent = rehal_root
+            # Subtle warm lantern light breathing over the open pages
+            add_point_light(scene, "RehalWarmGlow", (-2.15, 7.35, 1.85), 145.0, radius=0.45, color=(1.0, 0.80, 0.44))
 
         import_meshy_glb(scene, meshy_assets.get("scholar_books"), "ScholarBooks", 0.65, (2.35, 7.6, 0.0), rot_z_deg=-22.0)
         import_meshy_glb(scene, meshy_assets.get("sanctuary_brass"), "SanctuaryBrass", 0.90, (2.75, 6.8, 0.0), rot_z_deg=-15.0)
@@ -3851,18 +3884,21 @@ def build_and_render_story_scene(
             mon.data.materials.append(mat_obsidian)
 
         import_meshy_glb(scene, meshy_assets.get("islamic_fortress_shield"), "Shield", 2.0, (0.0, 8.2, 1.6))
-        # Animated 3D forged chain links snapping high in rear sanctuary chamber (y=7.2, z=2.8)
+        # Grounded carved stone anchor bollards + forged iron chains resting near courtyard floor (ZERO floating sky rings!)
         for side in (-1, 1):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.34, depth=0.72, location=(side * 2.15, 7.2, 0.36))
+            bol = bpy.context.active_object
+            bol.data.materials.append(mat_stone)
             chain_grp = bpy.data.objects.new(f"ChainHalf_{side}", None)
-            chain_grp.location = (side * 0.42, 7.2, 2.8)
+            chain_grp.location = (side * 0.28, 7.2, 0.78)
             scene.collection.objects.link(chain_grp)
             for idx in range(3):
                 bpy.ops.mesh.primitive_torus_add(
-                    major_segments=32,
-                    minor_segments=14,
-                    major_radius=0.40,
-                    minor_radius=0.095,
-                    location=(side * idx * 0.58, 0.0, 0.0),
+                    major_segments=28,
+                    minor_segments=12,
+                    major_radius=0.26,
+                    minor_radius=0.065,
+                    location=(side * idx * 0.38, 0.0, -idx * 0.08),
                     rotation=(math.radians(90 if idx % 2 == 0 else 0), 0, 0),
                 )
                 lk = bpy.context.active_object
@@ -3874,20 +3910,18 @@ def build_and_render_story_scene(
             chain_grp.keyframe_insert("rotation_euler", frame=1)
             snap_f = max(2, min(frame_count - 1, int(round(frame_count * word_peak_01))))
             chain_grp.keyframe_insert("location", frame=snap_f)
-            chain_grp.location = (side * 2.85, 7.5, 2.35)
-            chain_grp.rotation_euler = (0.0, side * math.radians(38.0), side * math.radians(24.0))
+            chain_grp.location = (side * 1.45, 7.3, 0.42)
+            chain_grp.rotation_euler = (0.0, side * math.radians(28.0), side * math.radians(16.0))
             chain_grp.keyframe_insert("location", frame=frame_count)
             chain_grp.keyframe_insert("rotation_euler", frame=frame_count)
 
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=0.36, location=(0.0, 7.2, 2.8))
-        burst = bpy.context.active_object
-        burst.data.materials.append(mat_slit)
-        burst.scale = (0.05, 0.05, 0.05)
-        burst.keyframe_insert("scale", frame=1)
-        burst.scale = (1.5, 1.5, 1.5)
-        burst.keyframe_insert("scale", frame=max(3, int(frame_count * 0.65)))
-        burst.scale = (0.80, 0.80, 0.80)
-        burst.keyframe_insert("scale", frame=frame_count)
+        # Warm golden relief light pulsing softly from floor level (ZERO blinding white circle behind upper headlines!)
+        burst_lt = add_point_light(scene, "FreedomWarmLight", (0.0, 6.8, 0.95), 90.0, radius=0.65, color=(1.0, 0.76, 0.34))
+        burst_lt.data.keyframe_insert("energy", frame=1)
+        burst_lt.data.energy = 320.0
+        burst_lt.data.keyframe_insert("energy", frame=max(3, int(frame_count * 0.65)))
+        burst_lt.data.energy = 210.0
+        burst_lt.data.keyframe_insert("energy", frame=frame_count)
 
         add_floating_gold_motes(scene, mat_gold, frame_count, count=16, y_center=6.0)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)

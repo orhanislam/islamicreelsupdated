@@ -246,7 +246,7 @@ async function main() {
   console.log(`🎬 Стартирани ${cycleRes.jobIds.length} задачи в 1080p60 рендер опашката: ${cycleRes.jobIds.join(", ")}`);
 
   // 4. Wait for backgroundRenderQueue (and any Post-Render QA in-place self-repair) to finish
-  const deadlineMs = Date.now() + 42 * 60 * 1000;
+  const deadlineMs = Date.now() + 52 * 60 * 1000;
   let finalJobs: any[] = [];
 
   while (Date.now() < deadlineMs) {
@@ -270,7 +270,7 @@ async function main() {
   }
 
   if (finalJobs.length === 0) {
-    throw new Error("Рендирането превиши максималното време за изчакване (42 мин).");
+    throw new Error("Рендирането превиши максималното време за изчакване (52 мин).");
   }
 
   // 5. Export MP4 + Cover + Caption artifacts into ./autopilot_artifacts/

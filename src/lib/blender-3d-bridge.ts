@@ -545,12 +545,22 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     const planScenes = params.plan.scenes || [];
     const allBeatChoices = planScenes.map((sc, idx) => {
       if (sc.blenderStoryScene) {
-        const safeStoryScene = sanitizeBlender3DStorySceneChoice(
+        let safeStoryScene = sanitizeBlender3DStorySceneChoice(
           sc.blenderStoryScene,
           `${sc.spokenText || ""} ${sc.actionSummaryBg || ""} ${sc.headlineTop || ""} ${sc.headlineAccent || ""}`,
           params.titleText || "",
           idx,
         );
+        if ((usedStoryCounts.get(safeStoryScene) || 0) >= 1 && usedStoryCounts.size < 20) {
+          const alt = pickBlender3DStorySceneForText(
+            `${sc.spokenText || ""} ${sc.actionSummaryBg || ""} ${sc.headlineTop || ""}`,
+            params.titleText || "",
+            idx,
+            prevStory,
+            usedStoryCounts,
+          );
+          safeStoryScene = alt.storyScene;
+        }
         prevStory = safeStoryScene;
         usedStoryCounts.set(safeStoryScene, (usedStoryCounts.get(safeStoryScene) || 0) + 1);
         return {
@@ -797,6 +807,9 @@ export async function renderMeshyBlender3DStoryBundle(params: {
           return;
         }
         const seenScenes = new Set<string>();
+        for (const b of pool) {
+          if (target.has(b.index)) seenScenes.add(b.storyScene);
+        }
         for (let k = 0; k < limit * 2 && target.size < limit; k++) {
           const pos = Math.min(pool.length - 1, Math.floor(((k + 0.5) * pool.length) / (limit * 2)));
           const cand = pool[pos];
