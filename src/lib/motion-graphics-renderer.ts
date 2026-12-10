@@ -4129,9 +4129,10 @@ function drawAnimatedBlender3DStoryLayer(
     }
   };
 
-  // Smooth crisp 0.32s cinema dissolve from previous animated 3D Cycles scene
-  const crossFade = prevScene && localT < 0.32 ? easeInOutCubic(localT / 0.32) : 1;
+  // Crisp 0.14s cinema dissolve ONLY between distinct animated 3D Cycles clips (NEVER self-dissolve same clip -> zero ghosting!)
   const prevSeq = prevScene ? assets.animatedStoryFramePaths.get(prevScene.index) : undefined;
+  const isDistinctPrevClip = Boolean(prevSeq && prevSeq.length > 0 && prevSeq !== framePaths && prevSeq[0] !== framePaths[0]);
+  const crossFade = isDistinctPrevClip && localT < 0.14 ? easeInOutCubic(localT / 0.14) : 1;
   if (crossFade < 1 && prevSeq && prevSeq.length > 0) {
     const prevLocked =
       assets.hybridCrispActorScenes.has(prevScene!.index) || assets.native1080pScenes.has(prevScene!.index);

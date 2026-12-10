@@ -284,7 +284,34 @@ async function runPrepareStage() {
     return;
   }
 
-  const shardIndices = Array.from({ length: sceneCount }, (_, idx) => idx);
+  const framesPerScene = Math.max(1, Number(manifestRaw?.framesPerScene || process.env.BLENDER_STORY_FRAMES || 24));
+  const requestedParts = Number(process.env.BLENDER_SHARD_PARTS || 0);
+  // Split each 24-frame 1080p Cycles scene across 2 parallel GitHub Actions runners (12 frames each -> 16 total jobs,
+  // comfortably inside public repo 20-job concurrency limit at $0/mo and cutting per-runner time in half!).
+  const partsPerScene =
+    Number.isInteger(requestedParts) && requestedParts >= 1 && requestedParts <= 4
+      ? requestedParts
+      : framesPerScene >= 16 && sceneCount * 2 <= 20
+        ? 2
+        : 1;
+
+  const shardTasks: Array<{ shard: number; part: number; start: number; end: number; id: string }> = [];
+  for (let idx = 0; idx < sceneCount; idx++) {
+    const padS = String(idx).padStart(2, "0");
+    for (let p = 0; p < partsPerScene; p++) {
+      const start = Math.floor((p * framesPerScene) / partsPerScene) + 1;
+      const end = Math.floor(((p + 1) * framesPerScene) / partsPerScene);
+      if (end < start) continue;
+      shardTasks.push({
+        shard: idx,
+        part: p,
+        start,
+        end,
+        id: `s${padS}-p${p}`,
+      });
+    }
+  }
+
   await fs.writeFile(
     path.join(preparedDir, "autopilot_meta.json"),
     JSON.stringify(
@@ -300,6 +327,8 @@ async function runPrepareStage() {
         tiktokPostMode: cfg.tiktokPostMode || "SELF_ONLY",
         aiQualityTier: resolvedAiTier,
         shardCount: sceneCount,
+        partsPerScene,
+        matrixTaskCount: shardTasks.length,
       },
       null,
       2,
@@ -307,9 +336,11 @@ async function runPrepareStage() {
     "utf-8",
   );
 
-  console.log(`✅ [Stage 1: Prepare] Exported ${sceneCount} native 1080×1920 3D shards: ${JSON.stringify(shardIndices)}`);
+  console.log(
+    `✅ [Stage 1: Prepare] Exported ${sceneCount} native 1080×1920 3D scenes × ${partsPerScene} part(s) = ${shardTasks.length} parallel matrix jobs (${Math.ceil(framesPerScene / partsPerScene)} frames/runner)!`,
+  );
   await writeGitHubOutput("USE_SHARD_MATRIX", "true");
-  await writeGitHubOutput("SHARDS_JSON", JSON.stringify(shardIndices));
+  await writeGitHubOutput("SHARDS_JSON", JSON.stringify(shardTasks));
 }
 
 async function runRenderShardStage() {
@@ -318,23 +349,44 @@ async function runRenderShardStage() {
   if (!Number.isInteger(shardIndex) || shardIndex < 0) {
     throw new Error(`Invalid --shard-index value: "${idxRaw}"`);
   }
+  const partRaw = parseArg("--part-index") ?? process.env.SHARD_PART_INDEX;
+  const partIndex = partRaw !== undefined && partRaw !== "" ? Number(partRaw) : undefined;
+  const startRaw = parseArg("--frame-start") ?? process.env.SHARD_FRAME_START;
+  const frameStart = startRaw !== undefined && startRaw !== "" ? Number(startRaw) : undefined;
+  const endRaw = parseArg("--frame-end") ?? process.env.SHARD_FRAME_END;
+  const frameEnd = endRaw !== undefined && endRaw !== "" ? Number(endRaw) : undefined;
+  const budgetRaw = parseArg("--shard-budget-sec") ?? process.env.SHARD_BUDGET_SEC;
+  const shardBudgetSec = budgetRaw !== undefined && budgetRaw !== "" ? Number(budgetRaw) : undefined;
+
+  const hasPart = typeof partIndex === "number" && Number.isInteger(partIndex) && partIndex >= 0;
+  const shardFolder = hasPart
+    ? `shard_${String(shardIndex).padStart(2, "0")}_p${partIndex}`
+    : `shard_${String(shardIndex).padStart(2, "0")}`;
 
   const preparedDir = path.resolve(process.cwd(), parseArg("--prepared-dir") || "prepared_plan");
   const manifestPath = path.join(preparedDir, "story_manifest_in.json");
   const shardOutDir = path.resolve(
     process.cwd(),
-    parseArg("--out-dir") || path.join("shard_out", `shard_${String(shardIndex).padStart(2, "0")}`),
+    parseArg("--out-dir") || path.join("shard_out", shardFolder),
   );
 
-  console.log(`🎬 [Stage 2: Render Shard #${shardIndex}] Rendering 1080×1920 Cycles Ultra 3.0 PNG sequence -> ${shardOutDir}`);
+  const rangeDesc =
+    typeof frameStart === "number" && typeof frameEnd === "number" ? `frames ${frameStart}..${frameEnd}` : "all frames";
+  console.log(
+    `🎬 [Stage 2: Render Shard #${shardIndex}${hasPart ? ` Part ${partIndex}` : ""}] Rendering 1080×1920 Cycles Ultra 3.0 PNGs (${rangeDesc}) -> ${shardOutDir}`,
+  );
   const { renderSingleBlender3DSceneShard } = await import("../src/lib/blender-3d-bridge");
   const res = await renderSingleBlender3DSceneShard({
     manifestPath,
     shardIndex,
+    partIndex: hasPart ? partIndex : undefined,
+    frameStart: typeof frameStart === "number" && Number.isFinite(frameStart) ? frameStart : undefined,
+    frameEnd: typeof frameEnd === "number" && Number.isFinite(frameEnd) ? frameEnd : undefined,
+    shardBudgetSec: typeof shardBudgetSec === "number" && Number.isFinite(shardBudgetSec) ? shardBudgetSec : undefined,
     outputDir: shardOutDir,
   });
   console.log(
-    `✅ [Stage 2: Render Shard #${shardIndex}] Done! scenes=${res.sceneCount}, manifest=${res.outManifestPath}, framesDir=${res.framesDir}`,
+    `✅ [Stage 2: Render Shard #${shardIndex}${hasPart ? ` Part ${partIndex}` : ""}] Done! scenes=${res.sceneCount}, frames=${res.frameCount}, manifest=${res.outManifestPath}, framesDir=${res.framesDir}`,
   );
 }
 
@@ -367,10 +419,22 @@ async function runAssembleStage() {
 
   const shardsMergedDir = path.resolve(process.cwd(), "shards_merged");
   await fs.mkdir(shardsMergedDir, { recursive: true });
-  // Ensure shard_beat_map.json is present inside shards_merged for exact beat-to-shard mapping
+  // Ensure shard_beat_map.json & story_manifest_in.json are present inside shards_merged for exact mapping + rescue
   await fs
     .copyFile(path.join(preparedDir, "shard_beat_map.json"), path.join(shardsMergedDir, "shard_beat_map.json"))
     .catch(() => {});
+  await fs
+    .copyFile(path.join(preparedDir, "story_manifest_in.json"), path.join(shardsMergedDir, "story_manifest_in.json"))
+    .catch(() => {});
+
+  const { hydratePreRenderedBlenderShards } = await import("../src/lib/blender-3d-bridge");
+  const preCheck = await hydratePreRenderedBlenderShards(shardsMergedDir).catch(() => null);
+  if (preCheck) {
+    const totalPngs = preCheck.scenes.reduce((acc, s) => acc + (s.frameFiles?.length || 0), 0);
+    console.log(
+      `📦 [Stage 3: Assemble] Pre-check hydrated ${preCheck.scenes.length}/${preCheck.expectedSceneCount || "?"} unique scenes (${totalPngs} native ${preCheck.resX}×${preCheck.resY} PNG frames) from ${shardsMergedDir}`,
+    );
+  }
 
   process.env.BLENDER_PRERENDERED_SHARDS_DIR = shardsMergedDir;
   delete process.env.BLENDER_EXPORT_SHARDS_DIR;
@@ -503,7 +567,7 @@ async function runAssembleStage() {
   const captionBundle = [
     `ЗАГЛАВИЕ: ${finalJob.title || ""}`,
     `SEO ЗАГЛАВИЕ: ${finalJob.seoTitle || ""}`,
-    `AI ОРКЕСТРАТОР: ${orchModel} | ENGINE: Blender 4.2 Ultra 3.0 (8-Way 1080p Matrix) | ГЕРОЙ: ${finalJob.data?.kidsCinemaCharacters || cfg.kidsCinemaCharacters}`,
+    `AI ОРКЕСТРАТОР: ${orchModel} | ENGINE: Blender 4.2 Ultra 3.0 (16-Way 1080p Matrix) | ГЕРОЙ: ${finalJob.data?.kidsCinemaCharacters || cfg.kidsCinemaCharacters}`,
     `QA ОДИТ: ${typeof qaScore === "number" ? `${qaScore}/100` : "n/a"}${qaSummary ? ` (${qaSummary})` : ""}`,
     `TIKTOK КАЧЕНО (${privacyMode}): ${finalJob.tiktokPublished ? `ДА (${finalJob.tiktokPublishRequestId || "OK"})` : "НЕ (Готово за ръчно/авто сваляне)"}`,
     "",

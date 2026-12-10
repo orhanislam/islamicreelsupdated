@@ -213,11 +213,11 @@ def _configure_cycles_compute_device(scene):
     return "CPU"
 
 
-def _setup_cinema_compositor(scene, focus_dist=3.4, enable_depth_bokeh=True, bokeh_size=10):
+def _setup_cinema_compositor(scene, focus_dist=3.4, enable_depth_bokeh=True, bokeh_size=5):
     """
-    Pin-sharp foreground + clean depth-masked background bokeh + highlight-only Fog Glow glare!
-    Runs strictly in Blender 4.2 Compositor so Cycles converges 4x faster without noisy raytraced DoF,
-    keeping the 3D hero, raised hands, turban, and lantern 100.0% razor-sharp!
+    Pin-sharp foreground + subtle deep-background optical separation + highlight-only Fog Glow glare!
+    Calibrated so foreground silhouettes (hero, hands, golden Mizan scales) have ZERO halo bleed
+    and architectural backgrounds remain crisp 1080p HD!
     """
     try:
         vl = scene.view_layers[0]
@@ -227,8 +227,8 @@ def _setup_cinema_compositor(scene, focus_dist=3.4, enable_depth_bokeh=True, bok
     try:
         if scene.world is not None:
             scene.world.mist_settings.use_mist = True
-            scene.world.mist_settings.start = max(2.2, float(focus_dist) + 1.85)
-            scene.world.mist_settings.depth = 13.0
+            scene.world.mist_settings.start = max(3.4, float(focus_dist) + 3.2)
+            scene.world.mist_settings.depth = 16.0
             scene.world.mist_settings.falloff = "QUADRATIC"
     except Exception:
         pass
@@ -244,23 +244,24 @@ def _setup_cinema_compositor(scene, focus_dist=3.4, enable_depth_bokeh=True, bok
     glare = nt.nodes.new("CompositorNodeGlare")
     glare.glare_type = "FOG_GLOW"
     glare.quality = "HIGH"
-    glare.threshold = 2.20
-    glare.mix = -0.80
+    glare.threshold = 2.40
+    glare.mix = -0.84
     glare.size = 6
 
+    eff_bokeh = max(2, min(5, int(bokeh_size)))
     if enable_depth_bokeh and "Mist" in rl.outputs:
         blur = nt.nodes.new("CompositorNodeBlur")
         blur.filter_type = "FAST_GAUSS"
         blur.use_relative = False
-        blur.size_x = int(bokeh_size)
-        blur.size_y = int(bokeh_size)
+        blur.size_x = eff_bokeh
+        blur.size_y = eff_bokeh
 
         mist_map = nt.nodes.new("CompositorNodeMapRange")
         mist_map.use_clamp = True
-        mist_map.inputs["From Min"].default_value = 0.20
-        mist_map.inputs["From Max"].default_value = 0.88
+        mist_map.inputs["From Min"].default_value = 0.42
+        mist_map.inputs["From Max"].default_value = 0.95
         mist_map.inputs["To Min"].default_value = 0.0
-        mist_map.inputs["To Max"].default_value = 0.62
+        mist_map.inputs["To Max"].default_value = 0.28
 
         mix_bokeh = nt.nodes.new("CompositorNodeMixRGB")
         mix_bokeh.blend_type = "MIX"
@@ -282,39 +283,42 @@ def configure_cycles_animation(scene, res_x, res_y, samples, frame_count):
     device_mode = _configure_cycles_compute_device(scene)
     is_gpu = (device_mode == "GPU")
     allow_fast_test = os.environ.get("BLENDER_ALLOW_FAST_TEST_SAMPLES") == "1"
-    eff_samples = int(samples) if allow_fast_test else (max(64, int(samples)) if is_gpu else max(24, int(samples)))
+    eff_samples = int(samples) if allow_fast_test else (max(64, int(samples)) if is_gpu else max(16, int(samples)))
 
     scene.cycles.samples = eff_samples
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.012 if is_gpu else 0.026
+    scene.cycles.adaptive_threshold = 0.012 if is_gpu else 0.055
     try:
-        scene.cycles.adaptive_min_samples = min(eff_samples, 16 if is_gpu else 10)
+        scene.cycles.adaptive_min_samples = min(eff_samples, 16 if is_gpu else 6)
     except Exception:
         pass
     try:
         scene.cycles.use_denoising = True
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
         scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        # FAST skips 2 extra CPU neural prefilter passes on Albedo+Normal (~22% faster/frame on GitHub CPU runners)
+        # while still feeding clean RGB+Albedo+Normal guides to OpenImageDenoise; GPU uses ACCURATE!
         scene.cycles.denoising_prefilter = "ACCURATE" if is_gpu else "FAST"
     except Exception:
         scene.cycles.use_denoising = False
         scene.cycles.samples = max(eff_samples, 32)
-    # Note: OpenPGL path guiding (`use_guiding`) adds ~3.5x CPU training overhead at 24-36 samples;
-    # keep disabled on CPU so 8-way GitHub Actions shards finish 1080p renders 3-4x faster!
+    # Note: OpenPGL path guiding (`use_guiding`) adds ~3.5x CPU training overhead at 16-36 samples;
+    # keep disabled on CPU so distributed GitHub Actions shards finish 1080p renders 3-4x faster!
     try:
         scene.cycles.use_guiding = False
     except Exception:
         pass
-    scene.cycles.max_bounces = 6 if is_gpu else 3
+    scene.cycles.max_bounces = 6 if is_gpu else 2
     scene.cycles.diffuse_bounces = 3 if is_gpu else 1
-    scene.cycles.glossy_bounces = 3 if is_gpu else 2
-    scene.cycles.transmission_bounces = 2 if is_gpu else 1
+    scene.cycles.glossy_bounces = 3 if is_gpu else 1
+    scene.cycles.transmission_bounces = 2 if is_gpu else 0
     scene.cycles.volume_bounces = 1 if is_gpu else 0
-    scene.cycles.transparent_max_bounces = 6 if is_gpu else 4
+    scene.cycles.transparent_max_bounces = 6 if is_gpu else 2
     scene.cycles.caustics_reflective = False
     scene.cycles.caustics_refractive = False
     try:
-        scene.cycles.sample_clamp_indirect = 6.0
+        scene.cycles.sample_clamp_direct = 10.0 if is_gpu else 6.5
+        scene.cycles.sample_clamp_indirect = 6.0 if is_gpu else 4.5
     except Exception:
         pass
     scene.render.use_persistent_data = True
@@ -358,6 +362,7 @@ def make_pbr_procedural_mat(
     emit_strength=0.0,
 ):
     """Creates a realistic multi-node procedural PBR material with Noise + Bump + Roughness variation."""
+    is_gpu = bool(bpy.context.scene.get("nur_is_gpu", False)) if bpy.context.scene else False
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -366,8 +371,8 @@ def make_pbr_procedural_mat(
     tc = nt.nodes.new("ShaderNodeTexCoord")
     noise = nt.nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = noise_scale
-    noise.inputs["Detail"].default_value = 3.0
-    noise.inputs["Roughness"].default_value = 0.58
+    noise.inputs["Detail"].default_value = 3.0 if is_gpu else 1.8
+    noise.inputs["Roughness"].default_value = 0.56
 
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.25
@@ -381,24 +386,30 @@ def make_pbr_procedural_mat(
     r_map.inputs["To Min"].default_value = roughness_low
     r_map.inputs["To Max"].default_value = roughness_high
 
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = bump_strength
-    bump.inputs["Distance"].default_value = 0.08
-
     nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
     nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(noise.outputs["Fac"], r_map.inputs["Value"])
     nt.links.new(r_map.outputs["Result"], bsdf.inputs["Roughness"])
-    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    if float(bump_strength) > 0.001:
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = bump_strength
+        bump.inputs["Distance"].default_value = 0.06
+        nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
     bsdf.inputs["Metallic"].default_value = metallic
     if "Coat Weight" in bsdf.inputs:
         bsdf.inputs["Coat Weight"].default_value = coat
-    if emit_rgb is not None and "Emission Color" in bsdf.inputs:
+    if emit_rgb is not None and float(emit_strength) > 0.0 and "Emission Color" in bsdf.inputs:
         bsdf.inputs["Emission Color"].default_value = (*emit_rgb, 1.0)
         bsdf.inputs["Emission Strength"].default_value = emit_strength
+        # Prevent decorative emissive surfaces from adding thousands of mesh lights into Cycles' Light Tree!
+        try:
+            m.cycles.emission_sampling = "NONE"
+        except Exception:
+            pass
     return m
 
 
@@ -588,6 +599,10 @@ def make_volumetric_beam_mat(name, glow_rgb=(1.0, 0.82, 0.40), strength=0.52):
     nt.links.new(trans.outputs["BSDF"], mix.inputs[1])
     nt.links.new(emit.outputs["Emission"], mix.inputs[2])
     nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    try:
+        m.cycles.emission_sampling = "NONE"
+    except Exception:
+        pass
     return m
 
 
@@ -630,13 +645,18 @@ def _build_dark_velvet_sky_tree(nt, pal, hdri_env_bg=None, strength=1.0):
     z_mask.inputs["To Max"].default_value = 1.0
     z_mask.clamp = True
 
+    lp_stars = nt.nodes.new("ShaderNodeLightPath")
+    star_cam_mask = nt.nodes.new("ShaderNodeMath")
+    star_cam_mask.operation = "MULTIPLY"
     star_mix = nt.nodes.new("ShaderNodeMix")
     star_mix.data_type = "RGBA"
     star_mix.blend_type = "ADD"
     nt.links.new(tc.outputs["Generated"], vor.inputs["Vector"])
     nt.links.new(vor.outputs["Distance"], star_ramp.inputs["Fac"])
     nt.links.new(sep.outputs["Z"], z_mask.inputs["Value"])
-    nt.links.new(z_mask.outputs["Result"], star_mix.inputs[0])
+    nt.links.new(z_mask.outputs["Result"], star_cam_mask.inputs[0])
+    nt.links.new(lp_stars.outputs["Is Camera Ray"], star_cam_mask.inputs[1])
+    nt.links.new(star_cam_mask.outputs["Value"], star_mix.inputs[0])
     nt.links.new(ramp.outputs["Color"], star_mix.inputs[6])
     nt.links.new(star_ramp.outputs["Color"], star_mix.inputs[7])
 
@@ -644,9 +664,8 @@ def _build_dark_velvet_sky_tree(nt, pal, hdri_env_bg=None, strength=1.0):
     cam_bg.inputs["Strength"].default_value = 0.85 * strength
 
     if hdri_env_bg is not None:
-        lp = nt.nodes.new("ShaderNodeLightPath")
         mix_world = nt.nodes.new("ShaderNodeMixShader")
-        nt.links.new(lp.outputs["Is Camera Ray"], mix_world.inputs["Fac"])
+        nt.links.new(lp_stars.outputs["Is Camera Ray"], mix_world.inputs["Fac"])
         nt.links.new(hdri_env_bg.outputs["Background"], mix_world.inputs[1])
         nt.links.new(cam_bg.outputs["Background"], mix_world.inputs[2])
         nt.links.new(mix_world.outputs["Shader"], out.inputs["Surface"])
@@ -764,8 +783,10 @@ def setup_world_sky(
             nt.links.new(mapping.outputs["Vector"], env.inputs["Vector"])
             nt.links.new(env.outputs["Color"], bg.inputs["Color"])
 
-            if visible_hdri_sky:
-                # Cinema-graded visible Poly Haven 360° HDRI sky with gentle zenith vignette (zero white blowout!)
+            hdri_base = os.path.basename(chosen_hdri).lower()
+            is_ground_clutter_night_hdri = ("rogland_clear_night" in hdri_base) or ("satara_night" in hdri_base)
+            if visible_hdri_sky and not is_ground_clutter_night_hdri:
+                # Cinema-graded visible Poly Haven 360° PureSky/Dawn HDRI with gentle zenith vignette (zero white blowout!)
                 out = nt.nodes.new("ShaderNodeOutputWorld")
                 cam_bg = nt.nodes.new("ShaderNodeBackground")
                 sep = nt.nodes.new("ShaderNodeSeparateXYZ")
@@ -794,6 +815,7 @@ def setup_world_sky(
                 nt.links.new(cam_bg.outputs["Background"], mix_world.inputs[2])
                 nt.links.new(mix_world.outputs["Shader"], out.inputs["Surface"])
             else:
+                # Keep 4K HDRI for 360° glossy reflections & lighting while Camera Rays see our crisp starry OLED sky!
                 _build_dark_velvet_sky_tree(nt, pal, hdri_env_bg=bg, strength=strength)
 
             scene.world = world
@@ -3177,10 +3199,16 @@ def dress_pixar_hero_stage(
     ornate sculpted Islamic prayer carpets, perforated Mashrabiya lattice screens, glowing hanging lanterns,
     volumetric god rays, and dramatic 3-point + practical cinema lighting!
     """
+    is_gpu = bool(scene.get("nur_is_gpu", False))
     for lt in wide_lights:
         try:
             if lt and lt.data:
-                lt.data.energy *= 0.18
+                if is_gpu:
+                    lt.data.energy *= 0.18
+                else:
+                    # Prune redundant wide-stage lights on CPU so Cycles doesn't sample 7-9 lights per bounce!
+                    lt.hide_render = True
+                    lt.data.energy = 0.0
         except Exception:
             pass
 
@@ -3292,7 +3320,7 @@ def dress_pixar_hero_stage(
 
         if is_two:
             _add_pixar_sun_light(scene, "PixarCourtyardSun", (66, 0, -52), 5.4, color=(1.0, 0.78, 0.44), angle_deg=2.5)
-            _add_pixar_aimed_area_light(scene, "PixarCourtyardFill", (0.0, -0.9, 2.4), focus, 86.0, 2.6, color=(0.66, 0.80, 1.0))
+            _add_pixar_aimed_area_light(scene, "PixarCourtyardFill", (0.0, -0.9, 2.4), focus, 118.0, 2.6, color=(0.66, 0.80, 1.0))
         else:
             # High-contrast golden sculpting key + crisp rim + cool twilight ambient fill (zero flat mud!)
             _add_pixar_aimed_area_light(
@@ -3300,7 +3328,7 @@ def dress_pixar_hero_stage(
                 "PixarHeroGoldenKey",
                 (-2.15 * side_sign, 2.85, 3.65),
                 focus,
-                390.0,
+                410.0,
                 1.1,
                 color=(1.0, 0.80, 0.44),
             )
@@ -3309,7 +3337,7 @@ def dress_pixar_hero_stage(
                 "PixarHeroRimBack",
                 (-1.25 * side_sign, 4.55, 2.65),
                 focus,
-                260.0,
+                275.0,
                 0.9,
                 color=(1.0, 0.86, 0.56),
             )
@@ -3318,7 +3346,7 @@ def dress_pixar_hero_stage(
                 "PixarHeroCoolFill",
                 (2.25 * side_sign, -0.65, 2.15),
                 focus,
-                84.0,
+                118.0,
                 2.4,
                 color=(0.56, 0.72, 1.0),
             )
@@ -3435,12 +3463,12 @@ def apply_pixar_closeup_camera(scene, cam, hero_info, story_id, frame_count, pro
     cam.data.dof.focus_object = target
     cam.data.dof.aperture_fstop = 5.6 if is_gpu else 8.0
 
-    # Configure pin-sharp foreground + depth-masked background bokeh + highlight Fog Glow in Blender Compositor!
+    # Configure pin-sharp foreground + subtle deep-background bokeh + highlight Fog Glow in Blender Compositor!
     _setup_cinema_compositor(
         scene,
         focus_dist=focus_dist,
         enable_depth_bokeh=(not is_gpu),
-        bokeh_size=9 if is_symbolic else 11,
+        bokeh_size=4 if is_symbolic else 5,
     )
 
     target.location = t_start
@@ -3483,6 +3511,9 @@ def build_and_render_story_scene(
     actor_card=None,
     live_3d_spec=None,
     mixamo_animations=None,
+    render_frame_start=None,
+    render_frame_end=None,
+    shard_budget_sec=None,
 ):
     base_pal = PALETTE_PRESETS.get(palette_id, PALETTE_PRESETS["midnight_sapphire"])
     pal = dict(base_pal)
@@ -3679,7 +3710,9 @@ def build_and_render_story_scene(
         tint_rgb=(0.24, 0.125, 0.058),
         tint_fac=0.30,
     )
-    mat_gold = make_pbr_procedural_mat("PBRGold", pal["gold"], (1.0, 0.88, 0.48), 0.86, 0.16, 0.32, 0.08, 14.0, emit_rgb=pal["gold"], emit_strength=0.20, coat=0.55)
+    # Pure physical brushed 24K gold (ZERO emission -> prevents thousands of gold triangles from entering Cycles Light Tree,
+    # and bump_strength=0.0 -> ZERO high-frequency metallic sparkle noise on scaled Mizan rods/chains!)
+    mat_gold = make_pbr_procedural_mat("PBRGold", pal["gold"], (1.0, 0.88, 0.48), 0.90, 0.18, 0.28, 0.0, 3.5, coat=0.15)
     mat_iron = make_pbr_procedural_mat("PBRIron", (0.04, 0.045, 0.055), (0.12, 0.13, 0.15), 0.88, 0.36, 0.62, 0.30, 14.0)
     mat_foliage = make_pbr_procedural_mat("PBRFoliage", (0.03, 0.10, 0.05), (0.08, 0.20, 0.09), 0.02, 0.45, 0.72, 0.24, 9.0)
     mat_page = make_pbr_procedural_mat("PBRPage", (0.82, 0.75, 0.60), (0.94, 0.90, 0.80), 0.0, 0.52, 0.72, 0.08, 18.0)
@@ -3998,10 +4031,13 @@ def build_and_render_story_scene(
         add_marble_floor()
         # Stepped dark obsidian circular dais under starry midnight sky
         bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=2.15, depth=0.22, location=(0.0, 7.6, 0.11))
+        bpy.ops.object.shade_smooth()
         bpy.context.active_object.data.materials.append(mat_obsidian)
         bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=1.55, depth=0.28, location=(0.0, 7.6, 0.34))
+        bpy.ops.object.shade_smooth()
         bpy.context.active_object.data.materials.append(mat_stone)
         bpy.ops.mesh.primitive_torus_add(major_segments=48, major_radius=1.56, minor_radius=0.03, location=(0.0, 7.6, 0.48))
+        bpy.ops.object.shade_smooth()
         bpy.context.active_object.data.materials.append(mat_gold)
 
         # Focused museum spotlight grazing ONLY the golden balance scale
@@ -4014,29 +4050,35 @@ def build_and_render_story_scene(
             imported.rotation_euler.z = math.radians(14.0)
             imported.keyframe_insert("rotation_euler", frame=frame_count)
         else:
-            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.72, depth=0.22, location=(0.0, 7.6, 0.58))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.72, depth=0.22, location=(0.0, 7.6, 0.58))
+            bpy.ops.object.shade_smooth()
             bpy.context.active_object.data.materials.append(mat_obsidian)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.10, depth=3.1, location=(0.0, 7.6, 2.12))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.10, depth=3.1, location=(0.0, 7.6, 2.12))
+            bpy.ops.object.shade_smooth()
             bpy.context.active_object.data.materials.append(mat_gold)
 
             beam_pivot = bpy.data.objects.new("BeamPivot", None)
             beam_pivot.location = (0.0, 7.6, 3.56)
             scene.collection.objects.link(beam_pivot)
-            bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.06, depth=3.4, location=(0.0, 0.0, 0.0), rotation=(0, math.radians(90), 0))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.06, depth=3.4, location=(0.0, 0.0, 0.0), rotation=(0, math.radians(90), 0))
+            bpy.ops.object.shade_smooth()
             beam = bpy.context.active_object
             beam.data.materials.append(mat_gold)
             beam.parent = beam_pivot
 
             for side in (-1, 1):
-                bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.018, depth=1.3, location=(side * 1.6, 0.0, -0.66))
+                bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.018, depth=1.3, location=(side * 1.6, 0.0, -0.66))
+                bpy.ops.object.shade_smooth()
                 ch = bpy.context.active_object
                 ch.data.materials.append(mat_gold)
                 ch.parent = beam_pivot
-                bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.56, depth=0.11, location=(side * 1.6, 0.0, -1.32))
+                bpy.ops.mesh.primitive_cylinder_add(vertices=36, radius=0.56, depth=0.11, location=(side * 1.6, 0.0, -1.32))
+                bpy.ops.object.shade_smooth()
                 pan = bpy.context.active_object
                 pan.data.materials.append(mat_gold if side == 1 else mat_stone)
                 pan.parent = beam_pivot
                 bpy.ops.mesh.primitive_torus_add(major_radius=0.56, minor_radius=0.032, location=(side * 1.6, 0.0, -1.27))
+                bpy.ops.object.shade_smooth()
                 rim = bpy.context.active_object
                 rim.data.materials.append(mat_gold)
                 rim.parent = beam_pivot
@@ -4699,15 +4741,58 @@ def build_and_render_story_scene(
     actor_screen_rect = compute_actor_screen_rect_telemetry(scene, cam, actor_obj, frame_count)
 
     # Render native lossless 1080p PNG frame sequence cleanly into frames_dir/frame_XXXX.png
+    # Supports distributed sub-range sharding (`render_frame_start..render_frame_end`) + Frame-1 Auto-Time-Governor!
     os.makedirs(frames_dir, exist_ok=True)
     scene.render.use_persistent_data = True
-    scene.render.filepath = os.path.join(frames_dir, "frame_")
-    bpy.ops.render.render(animation=True)
-    rendered_list = sorted([
-        os.path.join(frames_dir, f)
-        for f in os.listdir(frames_dir)
-        if f.lower().endswith((".jpg", ".jpeg", ".png"))
-    ])
+    r_start = max(1, int(render_frame_start)) if render_frame_start is not None else 1
+    r_end = min(max(1, int(frame_count)), int(render_frame_end)) if render_frame_end is not None else max(1, int(frame_count))
+    if r_end < r_start:
+        r_end = r_start
+
+    render_t0 = time.time()
+    eff_budget = float(shard_budget_sec) if (shard_budget_sec is not None and float(shard_budget_sec) > 30.0) else None
+    rendered_list = []
+
+    for f in range(r_start, r_end + 1):
+        elapsed_render = time.time() - render_t0
+        if eff_budget is not None and len(rendered_list) >= 1 and elapsed_render >= eff_budget * 0.92:
+            print(
+                f"[blender-story] ⏱️ Soft shard budget reached ({elapsed_render:.1f}s / {eff_budget:.0f}s) after {len(rendered_list)} frames — saving cleanly!",
+                flush=True,
+            )
+            break
+        f_t0 = time.time()
+        scene.frame_set(f)
+        out_fp = os.path.join(frames_dir, f"frame_{f:04d}.png")
+        scene.render.filepath = out_fp
+        bpy.ops.render.render(write_still=True)
+        if os.path.isfile(out_fp):
+            rendered_list.append(out_fp)
+        f_dt = time.time() - f_t0
+
+        # Auto-Calibrating Frame-1 Time Governor: guarantees all remaining frames fit comfortably inside shard budget!
+        if f == r_start and eff_budget is not None and r_end > r_start:
+            rem_frames = r_end - r_start
+            rem_budget = max(30.0, eff_budget - (time.time() - render_t0))
+            projected = f_dt * rem_frames
+            if projected > rem_budget * 0.84:
+                scale = max(0.45, min(0.92, (rem_budget * 0.78) / max(1.0, projected)))
+                old_spp = int(scene.cycles.samples)
+                new_spp = max(12, int(round(old_spp * scale)))
+                new_thresh = min(0.085, max(float(scene.cycles.adaptive_threshold), 0.072))
+                scene.cycles.samples = new_spp
+                scene.cycles.adaptive_threshold = new_thresh
+                print(
+                    f"[blender-story] ⏱️ Frame-1 Governor: f1={f_dt:.1f}s -> projected {projected:.0f}s > budget {rem_budget:.0f}s; tuned samples {old_spp}->{new_spp}, adaptive={new_thresh:.3f} for frames {r_start + 1}..{r_end}",
+                    flush=True,
+                )
+
+    if not rendered_list:
+        rendered_list = sorted([
+            os.path.join(frames_dir, fn)
+            for fn in os.listdir(frames_dir)
+            if fn.lower().endswith((".jpg", ".jpeg", ".png"))
+        ])
     return rendered_list, projected_floor, actor_screen_rect, native_3d_character
 
 
@@ -4715,16 +4800,37 @@ def main():
     argv = sys.argv
     if "--" not in argv:
         raise RuntimeError(
-            "Usage: blender --background --python scripts/blender_3d_story_animator.py -- <manifest_in.json> [--shard-index N]"
+            "Usage: blender --background --python scripts/blender_3d_story_animator.py -- <manifest_in.json> [--shard-index N] [--part-index P] [--frame-start A] [--frame-end B]"
         )
     user_args = argv[argv.index("--") + 1 :]
     manifest_path = user_args[0]
     cli_shard_index = None
+    cli_part_index = None
+    cli_frame_start = None
+    cli_frame_end = None
+    cli_shard_budget = None
     for idx_a, tok in enumerate(user_args[1:]):
-        if tok == "--shard-index" and (idx_a + 2) < len(user_args):
-            cli_shard_index = int(user_args[idx_a + 2])
+        nxt = user_args[idx_a + 2] if (idx_a + 2) < len(user_args) else None
+        if tok == "--shard-index" and nxt is not None:
+            cli_shard_index = int(nxt)
         elif tok.startswith("--shard-index="):
             cli_shard_index = int(tok.split("=", 1)[1])
+        elif tok == "--part-index" and nxt is not None:
+            cli_part_index = int(nxt)
+        elif tok.startswith("--part-index="):
+            cli_part_index = int(tok.split("=", 1)[1])
+        elif tok == "--frame-start" and nxt is not None:
+            cli_frame_start = int(nxt)
+        elif tok.startswith("--frame-start="):
+            cli_frame_start = int(tok.split("=", 1)[1])
+        elif tok == "--frame-end" and nxt is not None:
+            cli_frame_end = int(nxt)
+        elif tok.startswith("--frame-end="):
+            cli_frame_end = int(tok.split("=", 1)[1])
+        elif tok == "--shard-budget-sec" and nxt is not None:
+            cli_shard_budget = float(nxt)
+        elif tok.startswith("--shard-budget-sec="):
+            cli_shard_budget = float(tok.split("=", 1)[1])
 
     with open(manifest_path, "r", encoding="utf-8") as f:
         manifest = json.load(f)
@@ -4744,21 +4850,31 @@ def main():
     max_total_sec = float(manifest.get("maxTotalSec", 1800.0))
 
     shard_index = cli_shard_index if cli_shard_index is not None else manifest.get("shardIndex")
+    part_index = cli_part_index if cli_part_index is not None else manifest.get("partIndex")
+    frame_start = cli_frame_start if cli_frame_start is not None else manifest.get("frameStart")
+    frame_end = cli_frame_end if cli_frame_end is not None else manifest.get("frameEnd")
+    shard_budget_sec = cli_shard_budget if cli_shard_budget is not None else manifest.get("shardBudgetSec")
+
     if shard_index is not None:
         shard_index = int(shard_index)
         if shard_index < 0 or shard_index >= len(all_scenes):
             raise RuntimeError(f"Invalid --shard-index={shard_index} for {len(all_scenes)} scenes")
         scenes = [all_scenes[shard_index]]
+        if shard_budget_sec is None:
+            shard_budget_sec = 1380.0
     else:
         scenes = all_scenes
 
     t0 = time.time()
     out_scenes = []
     total = max(1, len(scenes))
-    manifest_out_path = os.path.join(
-        out_dir,
-        f"shard_{shard_index:02d}_out.json" if shard_index is not None else "story_manifest_out.json",
-    )
+    if shard_index is not None and part_index is not None:
+        manifest_out_name = f"shard_{shard_index:02d}_p{int(part_index)}_out.json"
+    elif shard_index is not None:
+        manifest_out_name = f"shard_{shard_index:02d}_out.json"
+    else:
+        manifest_out_name = "story_manifest_out.json"
+    manifest_out_path = os.path.join(out_dir, manifest_out_name)
 
     def write_manifest_atomic():
         payload = {
@@ -4769,6 +4885,9 @@ def main():
             "samples": samples,
             "framesPerScene": frames_per_scene,
             "shardIndex": shard_index,
+            "partIndex": int(part_index) if part_index is not None else None,
+            "frameStart": int(frame_start) if frame_start is not None else None,
+            "frameEnd": int(frame_end) if frame_end is not None else None,
             "meshyAssetsUsed": sorted(list(meshy_assets.keys())),
             "polyhavenHdriUsed": polyhaven.get("hdriId") if isinstance(polyhaven, dict) else None,
             "polyhavenTexturesUsed": sorted(list((polyhaven.get("textures") or {}).keys())) if isinstance(polyhaven, dict) else [],
@@ -4807,6 +4926,8 @@ def main():
         has_embedded_actor = isinstance(actor_card, dict) and bool(actor_card.get("frameFiles") or actor_card.get("framesDir"))
         sc_dir = os.path.join(out_dir, f"scene_{sc_idx:02d}")
         sc_frames = int(sc.get("frameCount") or frames_per_scene)
+        eff_r_start = max(1, int(frame_start)) if frame_start is not None else 1
+        eff_r_end = min(sc_frames, int(frame_end)) if frame_end is not None else sc_frames
         ts = time.time()
         spec_char_mode = str(live_3d_spec.get("characterMode") or "").strip().lower()
         mode_lbl = (
@@ -4814,9 +4935,10 @@ def main():
             if (spec_char_mode == "shaykh_3d_halal" and not live_3d_spec.get("symbolicOnly"))
             else ("3D+Actor" if has_embedded_actor else "3D-World")
         )
+        range_lbl = f"frames {eff_r_start}..{eff_r_end}/{sc_frames}" if (frame_start is not None or frame_end is not None) else f"{sc_frames} native PNG frames"
         report_progress(
             int((i / total) * 95),
-            f"Animating Cycles Ultra {mode_lbl} {i + 1}/{total}: {story_id} ({res_x}x{res_y} @ {samples}spp, {sc_frames} native PNG frames)",
+            f"Animating Cycles Ultra {mode_lbl} {i + 1}/{total}: {story_id} ({res_x}x{res_y} @ {samples}spp, {range_lbl})",
         )
         frames, projected_floor, actor_screen_rect, native_3d_character = build_and_render_story_scene(
             story_id=story_id,
@@ -4831,12 +4953,18 @@ def main():
             actor_card=actor_card if has_embedded_actor else None,
             live_3d_spec=live_3d_spec if isinstance(live_3d_spec, dict) else None,
             mixamo_animations=mixamo_animations,
+            render_frame_start=eff_r_start,
+            render_frame_end=eff_r_end,
+            shard_budget_sec=shard_budget_sec,
         )
         out_scenes.append({
             "index": sc_idx,
             "storyScene": story_id,
             "framesDir": sc_dir,
             "frameCount": len(frames),
+            "frameStart": eff_r_start,
+            "frameEnd": eff_r_end,
+            "partIndex": int(part_index) if part_index is not None else None,
             "nativeWidth": res_x,
             "nativeHeight": res_y,
             "embedded3DActor": has_embedded_actor,

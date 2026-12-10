@@ -1,4 +1,4 @@
-name: Nur 24/7 Autopilot & Cinema Ultra 3.0 (8-Way 1080p Blender 4.2 Matrix)
+name: Nur 24/7 Autopilot & Cinema Ultra 3.0 (16-Way 1080p Blender 4.2 Matrix)
 
 on:
   schedule:
@@ -210,18 +210,20 @@ jobs:
           retention-days: 1
 
   # ==========================================================================
-  # STAGE 2: 8-WAY PARALLEL 1080x1920 BLENDER 4.2 CYCLES ULTRA 3.0 MATRIX ($0)
+  # STAGE 2: 16-WAY PARALLEL 1080x1920 BLENDER 4.2 CYCLES ULTRA 3.0 MATRIX ($0)
+  #          (8 scenes × 2 parts = 12 native 1080p PNG frames/runner!)
   # ==========================================================================
   render-3d-shard:
+    name: Render 3D Shard ${{ matrix.task.id }} (Scene ${{ matrix.task.shard }} P${{ matrix.task.part }})
     needs: [prepare-plan]
     if: needs.prepare-plan.outputs.SHOULD_RUN == 'true' && needs.prepare-plan.outputs.USE_SHARD_MATRIX == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 32
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 16
       matrix:
-        shard_idx: ${{ fromJson(needs.prepare-plan.outputs.SHARDS_JSON) }}
+        task: ${{ fromJson(needs.prepare-plan.outputs.SHARDS_JSON) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -265,20 +267,22 @@ jobs:
           fi
           "$HOME/.local/blender-4.2/blender" --version
 
-      - name: Render Scene Shard #${{ matrix.shard_idx }} (Native 1080×1920 @ 36spp / 48 Lossless PNGs)
+      - name: Render Scene #${{ matrix.task.shard }} Part ${{ matrix.task.part }} (1080×1920 @ 28spp, Frames ${{ matrix.task.start }}..${{ matrix.task.end }})
         env:
           BLENDER_STORY_WIDTH: "1080"
           BLENDER_STORY_HEIGHT: "1920"
           BLENDER_STORY_SAMPLES: "28"
           BLENDER_STORY_FRAMES: "24"
           BLENDER_STORY_MAX_SCENES: "8"
-        run: npx tsx scripts/run-github-autopilot-stage.ts --stage=render-shard --shard-index=${{ matrix.shard_idx }}
+        run: npx tsx scripts/run-github-autopilot-stage.ts --stage=render-shard --shard-index=${{ matrix.task.shard }} --part-index=${{ matrix.task.part }} --frame-start=${{ matrix.task.start }} --frame-end=${{ matrix.task.end }}
 
-      - name: Upload Rendered 1080p Lossless PNG Shard #${{ matrix.shard_idx }}
+      - name: Upload Rendered 1080p Lossless PNG Shard #${{ matrix.task.shard }} Part ${{ matrix.task.part }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: blender-shard-${{ github.run_id }}-${{ matrix.shard_idx }}
+          name: blender-shard-${{ github.run_id }}-${{ matrix.task.shard }}-p${{ matrix.task.part }}
           path: shard_out/
+          if-no-files-found: ignore
           retention-days: 1
 
   # ==========================================================================
