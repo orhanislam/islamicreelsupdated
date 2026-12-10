@@ -3360,7 +3360,7 @@ async function executeSingleBackgroundTask(nextTask: BackgroundTaskRecord): Prom
         const topic = nextTask.payload?.topic || undefined;
         const sourcePreference = nextTask.payload?.sourcePreference || "mixed";
         const scheduleNote = nextTask.payload?.scheduleNote || "";
-        const requestedVisualMode = nextTask.payload?.visualMode || "meshy_blender_3d";
+        const requestedVisualMode = nextTask.payload?.visualMode || "sabr_stories_2d";
         const generatedMsgs: Array<{ role: string; text: string; proposal?: VideoProposal }> = [];
 
         for (let i = 0; i < totalToGenerate; i++) {
@@ -3379,8 +3379,11 @@ async function executeSingleBackgroundTask(nextTask: BackgroundTaskRecord): Prom
           });
           if (res.proposal) {
             (res.proposal as any).visualMode = requestedVisualMode;
-            if (requestedVisualMode === "kids_cinema" && !(res.proposal as any).kidsCinemaCharacters) {
-              (res.proposal as any).kidsCinemaCharacters = "shaykh_3d_halal";
+            if (
+              (requestedVisualMode === "sabr_stories_2d" || requestedVisualMode === "kids_cinema") &&
+              !(res.proposal as any).kidsCinemaCharacters
+            ) {
+              (res.proposal as any).kidsCinemaCharacters = "faceless_silhouettes";
             }
           }
 
@@ -3616,6 +3619,7 @@ export const startBackgroundExplainedProposal = createServerFn({ method: "POST" 
       sourcePreference?: "auto" | "mixed" | "quran" | "hadith";
       scheduleNote?: string;
       visualMode?:
+        | "sabr_stories_2d"
         | "kids_cinema"
         | "live_tiktok_cinema"
         | "meshy_blender_3d"
@@ -3635,7 +3639,7 @@ export const startBackgroundExplainedProposal = createServerFn({ method: "POST" 
         topic: data.topic,
         sourcePreference: data.sourcePreference || "mixed",
         scheduleNote: data.scheduleNote || "",
-        visualMode: data.visualMode || "meshy_blender_3d",
+        visualMode: data.visualMode || "sabr_stories_2d",
       },
     );
 

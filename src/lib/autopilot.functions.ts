@@ -40,12 +40,10 @@ export type AutopilotKidsCinemaStyle =
   | "auto_live_rotate";
 
 export const AUTOPILOT_KIDS_CINEMA_ROTATION_STYLES = [
-  "sabr_3d_diorama",
-  "safideen_velvet_gold",
-  "painterly_ghibli",
-  "storybook_cartoon_saloon",
-  "stylized_3d_pixar",
   "flat_vector_safideen",
+  "storybook_cartoon_saloon",
+  "painterly_ghibli",
+  "safideen_velvet_gold",
 ] as const;
 
 export function resolveAutopilotKidsCinemaStyle(
@@ -74,6 +72,7 @@ export interface AutopilotConfig {
   videosPerRun: number; // 1 to 5
   contentMode: "explained_mix" | "quran_only" | "hadith_only";
   visualMode?:
+    | "sabr_stories_2d"
     | "kids_cinema"
     | "live_tiktok_cinema"
     | "meshy_blender_3d"
@@ -83,9 +82,9 @@ export interface AutopilotConfig {
     | "open_higgsfield"
     | "ai_3d_animated"
     | "pexels_broll";
-  /** Kids-Cinema art style (supports all 6 styles + auto_live_rotate across consecutive runs) */
+  /** Kids-Cinema art style (supports 2D styles + auto_live_rotate across consecutive runs) */
   kidsCinemaStyle?: AutopilotKidsCinemaStyle;
-  /** Kids-Cinema characters (supports 3D Salafi Halal Shaykh acting out every sentence) */
+  /** Character mode (default Pure 2D faceless silhouettes; legacy shaykh_3d_halal kept in union for backward compat) */
   kidsCinemaCharacters?: "none" | "faceless_silhouettes" | "shaykh_3d_halal";
   /** AI Orchestrator tier: Gemini 4 Carbon Boss + Hydrogen Workers (default) vs Free Hydrogen only vs Ultra Pro */
   aiQualityTier?: "CARBON_ORCHESTRATOR" | "MAX_FREE_NO_EXTRA" | "ULTRA_PAID_PRO";
@@ -99,6 +98,8 @@ export interface AutopilotConfig {
   cinema3dFilmEngineMigrated?: boolean;
   /** Migration marker: Variant A — Blender 4.2 Real 3D Engine 2.0 (Poly Haven CC0 + 23-bone Pixar Rig + Mixamo) */
   blender3dEngineV2Migrated?: boolean;
+  /** One-time migration marker: legacy 3D Blender / shaykh_3d_halal -> 100% Pure 2D @sabr.stories4 engine */
+  pure2dSabrEngineMigrated?: boolean;
   motionPalette?:
     | "auto"
     | "emerald_royal"
@@ -156,15 +157,16 @@ export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   prepareInAdvanceMinutes: 120,
   videosPerRun: 1,
   contentMode: "explained_mix",
-  visualMode: "meshy_blender_3d",
-  kidsCinemaStyle: "stylized_3d_pixar",
-  kidsCinemaCharacters: "shaykh_3d_halal",
+  visualMode: "sabr_stories_2d",
+  kidsCinemaStyle: "flat_vector_safideen",
+  kidsCinemaCharacters: "faceless_silhouettes",
   aiQualityTier: "CARBON_ORCHESTRATOR",
   kidsCinemaMigrated: true,
   shaykh3dEngineMigrated: true,
   real3dSabrEngineMigrated: true,
   cinema3dFilmEngineMigrated: true,
   blender3dEngineV2Migrated: true,
+  pure2dSabrEngineMigrated: true,
   motionPalette: "auto",
   autoDownloadOnOpen: true,
   webhookUrl: "",
@@ -174,7 +176,7 @@ export const DEFAULT_AUTOPILOT_CONFIG: AutopilotConfig = {
   uploadPostPlatforms: ["tiktok"],
   tiktokPostMode: "SELF_ONLY",
   lastRunStatus: "idle",
-  lastRunMessage: "Готов за автоматично генериране с Blender 4.2 Истински 3D Engine 2.0 (Poly Haven + 23-костен Pixar Риг + Mixamo).",
+  lastRunMessage: "Автопилотът е готов (Sabr 2D Минималистична Анимация 1080p60 — 100% Халал 2D без 3D).",
   totalAutopilotVideos: 0,
   historyLog: [],
 };
@@ -220,11 +222,10 @@ async function getAutopilotConfigFilePath(): Promise<string> {
   return path.join(dir, "autopilot_config.json");
 }
 
-const LEGACY_PRE_BLENDER_V2_ENGINES = new Set([
-  "kids_cinema",
-  "live_tiktok_cinema",
-  "motion_graphics",
-  "tanzil_vector",
+const LEGACY_3D_VISUAL_MODES = new Set([
+  "meshy_blender_3d",
+  "ai_cinema_film",
+  "ai_3d_animated",
 ]);
 
 export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined): AutopilotConfig {
@@ -243,46 +244,55 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
       ? raw.contentMode
       : "explained_mix";
 
-  const needsBlender3dV2Migration = !raw.blender3dEngineV2Migrated;
-  const shouldMigrateToBlender3dV2 =
-    needsBlender3dV2Migration &&
-    (!raw.visualMode ||
-      raw.visualMode === "meshy_blender_3d" ||
-      LEGACY_PRE_BLENDER_V2_ENGINES.has(String(raw.visualMode)));
+  const rawVisualMode = raw.visualMode;
+  const rawCharacters = raw.kidsCinemaCharacters;
+  const needsPure2DSabrMigration = !raw.pure2dSabrEngineMigrated;
+  const shouldMigrateToPure2DSabr =
+    needsPure2DSabrMigration &&
+    (LEGACY_3D_VISUAL_MODES.has(String(rawVisualMode || "")) || rawCharacters === "shaykh_3d_halal");
 
   const resolvedVisualMode: NonNullable<AutopilotConfig["visualMode"]> =
-    shouldMigrateToBlender3dV2
-      ? "meshy_blender_3d"
-      : raw.visualMode === "kids_cinema" ||
-          raw.visualMode === "live_tiktok_cinema" ||
-          raw.visualMode === "pexels_broll" ||
-          raw.visualMode === "ai_3d_animated" ||
-          raw.visualMode === "motion_graphics" ||
-          raw.visualMode === "tanzil_vector" ||
-          raw.visualMode === "meshy_blender_3d" ||
-          raw.visualMode === "open_higgsfield"
-        ? raw.visualMode
-        : "meshy_blender_3d";
+    shouldMigrateToPure2DSabr
+      ? "sabr_stories_2d"
+      : rawVisualMode === "sabr_stories_2d" ||
+          rawVisualMode === "kids_cinema" ||
+          rawVisualMode === "live_tiktok_cinema" ||
+          rawVisualMode === "pexels_broll" ||
+          rawVisualMode === "ai_3d_animated" ||
+          rawVisualMode === "motion_graphics" ||
+          rawVisualMode === "tanzil_vector" ||
+          rawVisualMode === "meshy_blender_3d" ||
+          rawVisualMode === "ai_cinema_film" ||
+          rawVisualMode === "open_higgsfield"
+        ? rawVisualMode
+        : "sabr_stories_2d";
 
   const resolvedKidsStyle: AutopilotKidsCinemaStyle =
-    raw.kidsCinemaStyle === "storybook_cartoon_saloon" ||
-    raw.kidsCinemaStyle === "stylized_3d_pixar" ||
-    raw.kidsCinemaStyle === "flat_vector_safideen" ||
-    raw.kidsCinemaStyle === "painterly_ghibli" ||
-    raw.kidsCinemaStyle === "sabr_3d_diorama" ||
-    raw.kidsCinemaStyle === "safideen_velvet_gold" ||
-    raw.kidsCinemaStyle === "auto_live_rotate"
-      ? raw.kidsCinemaStyle
-      : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaStyle || "stylized_3d_pixar";
+    shouldMigrateToPure2DSabr
+      ? "flat_vector_safideen"
+      : raw.kidsCinemaStyle === "storybook_cartoon_saloon" ||
+          raw.kidsCinemaStyle === "stylized_3d_pixar" ||
+          raw.kidsCinemaStyle === "flat_vector_safideen" ||
+          raw.kidsCinemaStyle === "painterly_ghibli" ||
+          raw.kidsCinemaStyle === "sabr_3d_diorama" ||
+          raw.kidsCinemaStyle === "safideen_velvet_gold" ||
+          raw.kidsCinemaStyle === "auto_live_rotate"
+        ? raw.kidsCinemaStyle
+        : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaStyle || "flat_vector_safideen";
 
   const resolvedKidsCharacters: NonNullable<AutopilotConfig["kidsCinemaCharacters"]> =
-    shouldMigrateToBlender3dV2
-      ? "shaykh_3d_halal"
-      : raw.kidsCinemaCharacters === "shaykh_3d_halal" ||
-          raw.kidsCinemaCharacters === "faceless_silhouettes" ||
-          raw.kidsCinemaCharacters === "none"
-        ? raw.kidsCinemaCharacters
-        : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaCharacters || "shaykh_3d_halal";
+    shouldMigrateToPure2DSabr
+      ? "faceless_silhouettes"
+      : rawCharacters === "shaykh_3d_halal" ||
+          rawCharacters === "faceless_silhouettes" ||
+          rawCharacters === "none"
+        ? rawCharacters
+        : DEFAULT_AUTOPILOT_CONFIG.kidsCinemaCharacters || "faceless_silhouettes";
+
+  const resolvedLastRunMessage =
+    shouldMigrateToPure2DSabr && typeof raw.lastRunMessage === "string" && /blender|3d/i.test(raw.lastRunMessage)
+      ? DEFAULT_AUTOPILOT_CONFIG.lastRunMessage
+      : raw.lastRunMessage || DEFAULT_AUTOPILOT_CONFIG.lastRunMessage;
 
   return {
     enabled: typeof raw.enabled === "boolean" ? raw.enabled : DEFAULT_AUTOPILOT_CONFIG.enabled,
@@ -307,6 +317,7 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
     real3dSabrEngineMigrated: true,
     cinema3dFilmEngineMigrated: true,
     blender3dEngineV2Migrated: true,
+    pure2dSabrEngineMigrated: true,
     motionPalette:
       raw.motionPalette === "emerald_royal" ||
       raw.motionPalette === "midnight_sapphire" ||
@@ -357,7 +368,7 @@ export function normalizeConfig(raw: Partial<AutopilotConfig> | null | undefined
     lastAutopilotTikTokPublishAt:
       typeof raw.lastAutopilotTikTokPublishAt === "number" ? raw.lastAutopilotTikTokPublishAt : undefined,
     lastRunStatus: raw.lastRunStatus || "idle",
-    lastRunMessage: raw.lastRunMessage || DEFAULT_AUTOPILOT_CONFIG.lastRunMessage,
+    lastRunMessage: resolvedLastRunMessage,
     totalAutopilotVideos: Number(raw.totalAutopilotVideos) || 0,
     historyLog: Array.isArray(raw.historyLog) ? raw.historyLog.slice(0, 30) : [],
     timezone: "Europe/Sofia",
@@ -2262,9 +2273,9 @@ export async function runAutopilotCycleDirect(options?: {
         !config.kidsCinemaStyle || config.kidsCinemaStyle === "auto_live_rotate",
       );
       auditedProposal.liveRenderSeed = liveRenderSeed;
-      auditedProposal.visualMode = config.visualMode || "kids_cinema";
+      auditedProposal.visualMode = config.visualMode || "sabr_stories_2d";
       auditedProposal.kidsCinemaStyle = rotatedKidsStyle;
-      auditedProposal.kidsCinemaCharacters = config.kidsCinemaCharacters || "none";
+      auditedProposal.kidsCinemaCharacters = config.kidsCinemaCharacters || "faceless_silhouettes";
       auditedProposal.forceReuseStoryboard = false;
       auditedProposal.motionStoryboard = undefined;
       auditedProposal.kidsCinemaPlan = undefined;
@@ -2761,14 +2772,15 @@ export async function ensureAutopilotConfigMigratedOnDiskDirect(): Promise<{
     const normalized = normalizeConfig(rawCur);
     if (
       rawCur &&
-      (!rawCur.shaykh3dEngineMigrated ||
+      (!rawCur.pure2dSabrEngineMigrated ||
+        !rawCur.shaykh3dEngineMigrated ||
         !rawCur.real3dSabrEngineMigrated ||
         !rawCur.cinema3dFilmEngineMigrated ||
         !rawCur.blender3dEngineV2Migrated)
     ) {
       await writeJsonWithBackup(filePath, normalized);
       console.log(
-        `[autopilot-scheduler] ✅ Migrated autopilot_config.json (${String(rawCur.visualMode || "legacy")} -> ${normalized.visualMode}, characters=${normalized.kidsCinemaCharacters}, blender3dV2=true).`,
+        `[autopilot-scheduler] ✅ Migrated autopilot_config.json (${String(rawCur.visualMode || "legacy")} -> ${normalized.visualMode}, characters=${normalized.kidsCinemaCharacters}, style=${normalized.kidsCinemaStyle}, pure2dSabr=true).`,
       );
       const safeMirrorSnap = toClientSafeAutopilotConfig(normalized);
       scheduleSupabaseMirror("autopilot_config", async () => safeMirrorSnap);

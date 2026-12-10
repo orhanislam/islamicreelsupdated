@@ -69,16 +69,16 @@ sdk: static
 pinned: false
 ---
 
-# 🕌 Nur Islamic Reels — 24/7 Cloud Control Panel ($0 / 16 GB RAM Engine)
+# 🕌 Nur Islamic Reels — 24/7 Sabr 2D Cinema Cloud Panel ($0 / 16 GB RAM Engine)
 
-Web control panel for the 24/7 Blender 4.2 3D + @sabr.stories4 Real Story Animation 1080×1920 @ 60fps Autopilot & Render Server.
+Web control panel for the 24/7 Pure 2D @sabr.stories4 Minimalist Animation (1080×1920 @ 60fps, 100% Salafi Halal) Autopilot & Render Server.
 `;
 
   const ndjsonLines = [
     JSON.stringify({
       key: "header",
       value: {
-        summary: `Deploy Nur Islamic Reels Free Cloud Panel (${new Date().toISOString()})`,
+        summary: `Deploy Nur Islamic Reels Sabr 2D Cinema Control Panel (${new Date().toISOString()})`,
       },
     }),
     JSON.stringify({

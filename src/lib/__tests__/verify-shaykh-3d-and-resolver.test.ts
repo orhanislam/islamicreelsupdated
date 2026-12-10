@@ -98,16 +98,17 @@ async function main() {
   assert.equal(prophetDir.action, "symbolic_no_human");
   assert.equal(prophetDir.hasSecondBrother, false);
 
-  console.log("3) Verifying Studio & Autopilot defaults use Variant A Blender 4.2 3D Engine 2.0 + Nano Banana 3 ranking...");
+  console.log("3) Verifying Studio & Autopilot defaults use Pure 2D Sabr Cinema (sabr_stories_2d) + Nano Banana 3 ranking...");
   assert.ok(
     extractModelVersionScore("gemini-nano-banana-3") > extractModelVersionScore("gemini-nano-banana-2.1"),
     "gemini-nano-banana-3 must rank above nano-banana-2.1",
   );
-  assert.equal(DEFAULT_KIDS_CINEMA_SELECTION.styleMode, "stylized_3d_pixar");
-  assert.equal(DEFAULT_KIDS_CINEMA_SELECTION.characterMode, "none");
-  assert.equal(DEFAULT_AUTOPILOT_CONFIG.visualMode, "meshy_blender_3d");
-  assert.equal(DEFAULT_AUTOPILOT_CONFIG.kidsCinemaStyle, "stylized_3d_pixar");
-  assert.equal(DEFAULT_AUTOPILOT_CONFIG.kidsCinemaCharacters, "shaykh_3d_halal");
+  assert.equal(DEFAULT_KIDS_CINEMA_SELECTION.styleMode, "flat_vector_safideen");
+  assert.equal(DEFAULT_KIDS_CINEMA_SELECTION.characterMode, "faceless_silhouettes");
+  assert.equal(DEFAULT_AUTOPILOT_CONFIG.visualMode, "sabr_stories_2d");
+  assert.equal(DEFAULT_AUTOPILOT_CONFIG.kidsCinemaStyle, "flat_vector_safideen");
+  assert.equal(DEFAULT_AUTOPILOT_CONFIG.kidsCinemaCharacters, "faceless_silhouettes");
+  assert.equal(DEFAULT_AUTOPILOT_CONFIG.pure2dSabrEngineMigrated, true);
 
   console.log("4) Verifying 1080x1920 3D Salafi Halal Shaykh & Realistic 3D Props Renderer...");
   const scenarios = [

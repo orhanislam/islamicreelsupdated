@@ -133,8 +133,8 @@ function AssistantPage() {
   const [explainedTopic, setExplainedTopic] = useState<string>("");
   const [explainedSourcePref, setExplainedSourcePref] = useState<"auto" | "quran" | "hadith">("auto");
   const [explainedVisualMode, setExplainedVisualMode] = useState<
-    "kids_cinema" | "live_tiktok_cinema" | "meshy_blender_3d" | "ai_cinema_film" | "tanzil_vector" | "pexels_broll"
-  >("meshy_blender_3d");
+    "sabr_stories_2d" | "kids_cinema" | "live_tiktok_cinema" | "tanzil_vector" | "pexels_broll"
+  >("sabr_stories_2d");
   const [editingScriptMsgIdx, setEditingScriptMsgIdx] = useState<number | null>(null);
   const [refiningScriptTarget, setRefiningScriptTarget] = useState<{
     msgIdx: number;
@@ -1849,14 +1849,20 @@ function AssistantPage() {
               </div>
             </div>
 
-            {/* Visual Engine, 3D Shaykh & Auto-Download */}
+            {/* Visual Engine (Pure 2D Sabr Cinema), 2D Character & Auto-Download */}
             <div className="rounded-xl bg-background/70 border border-border/60 p-3 space-y-2.5">
               <div>
                 <label className="text-xs font-bold text-amber-300 block mb-1">
                   🎨 Визуален Двигател на Автопилота:
                 </label>
                 <select
-                  value={autopilotConfig.visualMode || "meshy_blender_3d"}
+                  value={
+                    !autopilotConfig.visualMode ||
+                    autopilotConfig.visualMode === "meshy_blender_3d" ||
+                    autopilotConfig.visualMode === "ai_cinema_film"
+                      ? "sabr_stories_2d"
+                      : autopilotConfig.visualMode
+                  }
                   onChange={(e) =>
                     handleUpdateAutopilot({
                       visualMode: e.target.value as AutopilotConfig["visualMode"],
@@ -1864,23 +1870,32 @@ function AssistantPage() {
                   }
                   className="w-full h-8 rounded-lg bg-background border border-amber-500/40 px-2 text-xs font-semibold text-foreground outline-hidden"
                 >
-                  <option value="meshy_blender_3d">🏛️ Blender 4.2 Ultra 3.0 — 1080p Кино Матрица ($0 — Препоръчан)</option>
-                  <option value="ai_cinema_film">🎬 AI Cinema Film (Nano Banana 3 + Veo 3 / Kling 3 — Премиум)</option>
-                  <option value="live_tiktok_cinema">✨ Sabr × SafiDeen 2.5D Кино ($0)</option>
+                  <option value="sabr_stories_2d">🎬 Sabr 2D Минималистична Анимация — 1080p60 ($0 — Препоръчан)</option>
                   <option value="kids_cinema">🎨 Kids-Cinema (AI Илюстрации)</option>
+                  <option value="live_tiktok_cinema">✨ Sabr × SafiDeen 2D Кино ($0)</option>
                   <option value="tanzil_vector">🎨 2D Tanzil Вектор</option>
                   <option value="pexels_broll">📹 Реални Pexels Кадри</option>
                 </select>
               </div>
 
-              {["kids_cinema", "meshy_blender_3d", "ai_cinema_film"].includes(autopilotConfig.visualMode || "meshy_blender_3d") && (
+              {["sabr_stories_2d", "kids_cinema"].includes(
+                !autopilotConfig.visualMode ||
+                  autopilotConfig.visualMode === "meshy_blender_3d" ||
+                  autopilotConfig.visualMode === "ai_cinema_film"
+                  ? "sabr_stories_2d"
+                  : autopilotConfig.visualMode,
+              ) && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   <div>
                     <label className="text-[11px] font-bold text-emerald-300 block mb-0.5">
-                      👳‍♂️ 3D Герой в сцените:
+                      🚶 2D Герой в сцените (Халал):
                     </label>
                     <select
-                      value={autopilotConfig.kidsCinemaCharacters || "shaykh_3d_halal"}
+                      value={
+                        autopilotConfig.kidsCinemaCharacters === "none"
+                          ? "none"
+                          : "faceless_silhouettes"
+                      }
                       onChange={(e) =>
                         handleUpdateAutopilot({
                           kidsCinemaCharacters: e.target.value as AutopilotConfig["kidsCinemaCharacters"],
@@ -1888,34 +1903,37 @@ function AssistantPage() {
                       }
                       className="w-full h-7 rounded-lg bg-background border border-emerald-500/40 px-1.5 text-[11px] font-semibold text-foreground outline-hidden"
                     >
-                      <option value="shaykh_3d_halal">🎬 3D Salafi Шейх (Халал)</option>
-                      <option value="faceless_silhouettes">👤 Силуети без лица</option>
-                      <option value="none">🕌 Без фигури (Само свят)</option>
+                      <option value="faceless_silhouettes">🚶 Безлик 2D Стикман (Халал @sabr.stories4)</option>
+                      <option value="none">✨ Чиста Символика (без хора)</option>
                     </select>
                   </div>
-                  {(autopilotConfig.visualMode || "meshy_blender_3d") === "kids_cinema" && (
+                  {(autopilotConfig.visualMode || "sabr_stories_2d") === "kids_cinema" && (
                     <div>
                       <label className="text-[11px] font-bold text-sky-300 block mb-0.5">
                         🖌️ Художествен стил:
                       </label>
-                    <select
-                      value={autopilotConfig.kidsCinemaStyle || "auto_live_rotate"}
-                      onChange={(e) =>
-                        handleUpdateAutopilot({
-                          kidsCinemaStyle: e.target.value as AutopilotConfig["kidsCinemaStyle"],
-                        })
-                      }
-                      className="w-full h-7 rounded-lg bg-background border border-sky-500/40 px-1.5 text-[11px] font-semibold text-foreground outline-hidden"
-                    >
-                      <option value="auto_live_rotate">🔄 Авто-ротация (6 стила)</option>
-                      <option value="sabr_3d_diorama">🕌 Sabr 3D Диорама</option>
-                      <option value="safideen_velvet_gold">✨ SafiDeen Кадифе & Злато</option>
-                      <option value="painterly_ghibli">🌿 Живописен (Ghibli)</option>
-                      <option value="stylized_3d_pixar">🎬 Стилизиран 3D</option>
-                      <option value="storybook_cartoon_saloon">📖 Илюстрована притча</option>
-                      <option value="flat_vector_safideen">🎨 Изчистен вектор</option>
-                    </select>
-                  </div>
+                      <select
+                        value={
+                          !autopilotConfig.kidsCinemaStyle ||
+                          autopilotConfig.kidsCinemaStyle === "stylized_3d_pixar" ||
+                          autopilotConfig.kidsCinemaStyle === "sabr_3d_diorama"
+                            ? "flat_vector_safideen"
+                            : autopilotConfig.kidsCinemaStyle
+                        }
+                        onChange={(e) =>
+                          handleUpdateAutopilot({
+                            kidsCinemaStyle: e.target.value as AutopilotConfig["kidsCinemaStyle"],
+                          })
+                        }
+                        className="w-full h-7 rounded-lg bg-background border border-sky-500/40 px-1.5 text-[11px] font-semibold text-foreground outline-hidden"
+                      >
+                        <option value="flat_vector_safideen">🎨 Изчистен 2D вектор (SafiDeen)</option>
+                        <option value="storybook_cartoon_saloon">📖 Илюстрована 2D притча</option>
+                        <option value="painterly_ghibli">🌿 Живописен 2D (Ghibli)</option>
+                        <option value="safideen_velvet_gold">✨ SafiDeen Кадифе & Злато</option>
+                        <option value="auto_live_rotate">🔄 Авто-ротация</option>
+                      </select>
+                    </div>
                   )}
                 </div>
               )}
@@ -2739,12 +2757,11 @@ function AssistantPage() {
               <span className="text-xs font-semibold text-muted-foreground">Визия:</span>
               <div className="inline-flex rounded-lg border border-amber-500/35 bg-black/40 p-0.5 flex-wrap">
                 {[
-                  { id: "meshy_blender_3d" as const, label: "🏛️ Blender 4.2 Ultra 3.0 — 1080p ($0)" },
-                  { id: "ai_cinema_film" as const, label: "🎬 AI Cinema Film (Veo 3 / Kling 3)" },
-                  { id: "live_tiktok_cinema" as const, label: "✨ Sabr × SafiDeen Кино ($0)" },
-                  { id: "kids_cinema" as const, label: "🎨 Детско кино (илюстрации)" },
-                  { id: "tanzil_vector" as const, label: "🎨 2D Tanzil" },
-                  { id: "pexels_broll" as const, label: "📹 Реални Кадри" },
+                  { id: "sabr_stories_2d" as const, label: "🎬 Sabr 2D Минималистична Анимация — 1080p60 ($0 — Препоръчан)" },
+                  { id: "kids_cinema" as const, label: "🎨 Kids-Cinema (AI Илюстрации)" },
+                  { id: "live_tiktok_cinema" as const, label: "✨ Sabr × SafiDeen 2D Кино ($0)" },
+                  { id: "tanzil_vector" as const, label: "🎨 2D Tanzil Вектор" },
+                  { id: "pexels_broll" as const, label: "📹 Реални Pexels Кадри" },
                 ].map((vm) => (
                   <button
                     key={vm.id}

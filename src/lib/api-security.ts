@@ -88,6 +88,7 @@ export const autopilotConfigUpdateSchema = z
     contentMode: z.enum(["explained_mix", "quran_only", "hadith_only"]).optional(),
     visualMode: z
       .enum([
+        "sabr_stories_2d",
         "kids_cinema",
         "live_tiktok_cinema",
         "meshy_blender_3d",
@@ -124,6 +125,7 @@ export const autopilotConfigUpdateSchema = z
     aiQualityTier: z.enum(["CARBON_ORCHESTRATOR", "MAX_FREE_NO_EXTRA", "ULTRA_PAID_PRO"]).optional(),
     kidsCinemaMigrated: z.boolean().optional(),
     shaykh3dEngineMigrated: z.boolean().optional(),
+    pure2dSabrEngineMigrated: z.boolean().optional(),
     autoDownloadOnOpen: z.boolean().optional(),
     webhookUrl: z.string().trim().max(1000).optional(),
     uploadPostEnabled: z.boolean().optional(),

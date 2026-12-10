@@ -31,8 +31,17 @@ import {
   planTikTokCinemaStoryboard,
   type TikTokCinemaPlan,
 } from "./tiktok-islamic-cinema-director";
+import { buildSabr2DStoryPlan } from "./sabr-2d-director";
+import type { Sabr2DStoryPlan } from "./sabr-2d-worlds";
 
-export type { RealActionId, TanzilWorldId, Blender3DStorySceneId, LiveFrameShotPrompt, TikTokCinemaPlan };
+export type {
+  RealActionId,
+  TanzilWorldId,
+  Blender3DStorySceneId,
+  LiveFrameShotPrompt,
+  TikTokCinemaPlan,
+  Sabr2DStoryPlan,
+};
 
 const FORBIDDEN_LIVE_CODE_TOKENS =
   /\b(process|require|import|global|globalThis|Function|eval|fetch|child_process|__proto__|constructor|prototype|setTimeout|setInterval|Proxy|Reflect)\b|while\s*\(\s*true\s*\)|for\s*\(\s*;\s*;\s*\)/;
@@ -347,8 +356,10 @@ export type Motion2DArtStyleId =
 export interface MotionStoryboardPlan {
   paletteId: MotionPaletteId;
   palette: MotionPaletteSpec;
-  /** Visual rendering engine: 6-layer 2.5D live TikTok cinema, @tanzil_quran flat-vector 2D, or legacy Blender 3D */
-  artEngine?: "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d";
+  /** Visual rendering engine: pure-2D @sabr.stories4, 6-layer 2.5D live TikTok cinema, @tanzil_quran flat-vector 2D, or legacy Blender 3D */
+  artEngine?: "sabr_stories_2d" | "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d";
+  /** Pre-planned pure-2D @sabr.stories4 storyboard plan when `artEngine === "sabr_stories_2d"` */
+  sabr2DPlan?: Sabr2DStoryPlan;
   /** Pre-planned 24-world cohesive 2.5D cinema beat plan when `artEngine === "live_tiktok_cinema"` */
   tiktokCinemaPlan?: TikTokCinemaPlan;
   atmosphereId?: MotionAtmosphereId;
@@ -885,8 +896,12 @@ export async function planSalafiMotionStoryboard(params: {
   totalDurationSec: number;
   title?: string;
   preferredPalette?: "auto" | MotionPaletteId;
-  artEngine?: "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d";
+  artEngine?: "sabr_stories_2d" | "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d";
   wordTimings?: Array<{ word: string; start: number; end: number }>;
+  /** Optional character mode passed through to pure-2D Sabr Stories planner (e.g. "none" enforces strict symbolic lock) */
+  characterMode?: "none" | "faceless_silhouettes" | "shaykh_3d_halal" | string;
+  /** Optional Arabic Quran calligraphy text for Sabr 2D void-stage headers */
+  quranArabic?: string;
   skipAi?: boolean;
   /** Skip the 2-Agent live per-sentence Prompt Director + Coder (e.g. during early pre-TTS proposal drafts) */
   skipLiveAgents?: boolean;
@@ -897,7 +912,8 @@ export async function planSalafiMotionStoryboard(params: {
   /** Explicit Post-Render QA repair directive when self-healing a video that failed visual QA */
   qaRepairFeedback?: string;
 }): Promise<MotionStoryboardPlan> {
-  const chosenArtEngine: "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d" = params.artEngine || "tanzil_vector";
+  const chosenArtEngine: "sabr_stories_2d" | "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d" =
+    params.artEngine || "tanzil_vector";
   const recentMem = await readRecentMotionMemory();
   const lastEntry = recentMem[recentMem.length - 1];
   const recentPalettes = recentMem.slice(-2).map((m) => m.paletteId);
@@ -933,7 +949,7 @@ export async function planSalafiMotionStoryboard(params: {
   let chosenPaletteId: MotionPaletteId = fallbackPalette;
   let aiScenes: any[] | null = null;
 
-  if (!params.skipAi) {
+  if (!params.skipAi && chosenArtEngine !== "sabr_stories_2d") {
     try {
       const segPrompt = timed
         .map((s, i) => `Scene ${i + 1} [${s.startSec.toFixed(2)}s -> ${s.endSec.toFixed(2)}s] (${s.durationSec}s): "${s.text.slice(0, 220)}"`)
@@ -1191,7 +1207,22 @@ export async function planSalafiMotionStoryboard(params: {
     totalDurationSec: params.totalDurationSec,
   });
   let tiktokCinemaPlan: TikTokCinemaPlan | undefined;
-  if (chosenArtEngine === "live_tiktok_cinema") {
+  let sabr2DPlan: Sabr2DStoryPlan | undefined;
+  if (chosenArtEngine === "sabr_stories_2d") {
+    sabr2DPlan = buildSabr2DStoryPlan({
+      scriptText: fullText,
+      totalDurationSec: params.totalDurationSec,
+      titleText: params.title,
+      quranArabic: params.quranArabic,
+      wordTimings: params.wordTimings?.map((w) => ({
+        word: w.word,
+        startSec: w.start,
+        endSec: w.end,
+      })),
+      characterMode: params.characterMode,
+      seedHint: `${params.title || ""}|${fullText.slice(0, 64)}`,
+    });
+  } else if (chosenArtEngine === "live_tiktok_cinema") {
     tiktokCinemaPlan = await planTikTokCinemaStoryboard({
       scenes: finalScenes,
       totalDurationSec: params.totalDurationSec,
@@ -1277,6 +1308,7 @@ export async function planSalafiMotionStoryboard(params: {
     paletteId: chosenPaletteId,
     palette: resolvedPalette,
     artEngine: chosenArtEngine,
+    sabr2DPlan,
     tiktokCinemaPlan,
     atmosphereId: chosenAtmosphereId,
     artStyleId: chosenArtStyleId,

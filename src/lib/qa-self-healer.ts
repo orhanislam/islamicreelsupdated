@@ -145,11 +145,11 @@ export async function buildInPlaceQaRepairPlan(params: {
       : undefined;
 
   const mentionsBlurOrGhosting =
-    /(?:размазан|острота|ря?зкост|ниска\s+ря?зкост|ghosting|двойни\s+контури|восъчен|замъглен|blur)/iu.test(
+    /(?:размазан|острота|ря?зкост|ниска\s+ря?зкост|ghosting|двойни\s+контури|пиксел|восъчен|замъглен|blur)/iu.test(
       issuesJoined,
     );
-  const mentions3DCharacterDefect =
-    /(?:mesh\s*clip|пробиван|наметало|гърба\s+на\s+героя|поза\s+в\s+гръб|3D\s+дефект|еднообразна\s+статична\s+поза)/iu.test(
+  const mentionsCharacterOrHalalDefect =
+    /(?:лицев|очи|вежди|нос|уста|жена|жени|реалистичн\w*\s+човек|човешк\w*\s+лиц|животн|птиц|пророк|ангел|музикал|инструмент|главата|застъпва\w*\s+.*?(?:глав|фигур|силует|геро)|силует|stickman|фигур|халал|героя|mesh\s*clip|пробиван|поза\s+в\s+гръб)/iu.test(
       issuesJoined,
     );
 
@@ -159,15 +159,15 @@ export async function buildInPlaceQaRepairPlan(params: {
     topic: cleanBodyTitle,
     reference: cleanBodyTitle,
     viralTitle: cleanBodyTitle,
-    // Force fresh storyboard + live-codegen guided by `qaRepairFeedback`
+    // Force fresh Pure-2D storyboard & beat choreography guided by `qaRepairFeedback`
     motionStoryboard: undefined,
     forceReuseStoryboard: false,
     _qaRepairFeedback: qaRepairDirective,
     _qaRepairAttempt: attemptNumber,
-    // CRITICAL: If QA flagged blur/ghosting/low sharpness, NEVER reuse cached frames — force native 1080p Ultra-Crisp re-render!
+    // Pure 2D @sabr.stories4 self-healing directives: fresh beat variation + deterministic symbolic-only fallback on figure/halal defects
+    _sabr2dRepairSeed: `heal_${Date.now()}`,
+    _sabr2dSymbolicFallback: mentionsCharacterOrHalalDefect,
     _fastQaRepairReuseCache: !mentionsBlurOrGhosting,
-    _forceUltraCrispBlenderPass: mentionsBlurOrGhosting,
-    _qaAvoidNative3DCharacterShards: mentions3DCharacterDefect,
     // Reset Quran intro marker & restore pre-intro timings so recitation is prepended cleanly ONCE!
     quranIntroMeta: undefined,
     bulgarianWordTimings: restoredTimings,

@@ -114,56 +114,24 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
       : "Ръчен Social Kit ZIP режим (добавете UPLOAD_POST_API_KEY за директно публикуване с 1 клик)",
   });
 
-  // 6. Blender 4.2 Cycles + Poly Haven CC0 + Meshy GLB
-  let blenderVersion = "";
+  // 6. Pure 2D Sabr Cinema Engine (@napi-rs/canvas Skia + FFmpeg 1080p60 — zero Blender needed)
+  let canvasReady = false;
   try {
-    const { execFile } = await import("node:child_process");
-    const { promisify } = await import("node:util");
-    const execFileAsync = promisify(execFile);
-    for (const bin of [process.env.BLENDER_PATH || "blender", "/usr/local/bin/blender"]) {
-      try {
-        const { stdout } = await execFileAsync(bin, ["--version"], { timeout: 3000 });
-        const m = String(stdout || "").match(/Blender\s+[\d.]+/i);
-        if (m) {
-          blenderVersion = m[0];
-          break;
-        }
-      } catch {
-        // try next binary path
-      }
-    }
+    const canvasMod = await import("@napi-rs/canvas");
+    canvasReady = typeof canvasMod.createCanvas === "function";
   } catch {
-    blenderVersion = "";
-  }
-  let phHdris = 0;
-  let phTextures = 0;
-  let phModels = 0;
-  try {
-    const { readPolyHavenRegistryDirect } = await import("./polyhaven-cc0.functions");
-    const phRecords = await readPolyHavenRegistryDirect();
-    phHdris = phRecords.filter((r) => r.type === "hdris").length;
-    phTextures = phRecords.filter((r) => r.type === "textures").length;
-    phModels = phRecords.filter((r) => r.type === "models").length;
-  } catch {
-    phHdris = 0;
-    phTextures = 0;
-    phModels = 0;
-  }
-  let meshyGlbCount = 0;
-  try {
-    const meshyDir = path.join(jobsDir, "meshy_3d_assets");
-    const mFiles = await fs.readdir(meshyDir).catch(() => []);
-    meshyGlbCount = mFiles.filter((f) => f.toLowerCase().endsWith(".glb")).length;
-  } catch {
-    meshyGlbCount = 0;
+    canvasReady = false;
   }
   checks.push({
     id: "blender_3d",
-    labelBg: "3D Blender 4.2 Cycles + Poly Haven CC0",
-    status: !blenderVersion ? "warning" : phHdris >= 1 && phTextures >= 3 ? "ready" : "fallback",
-    detailBg: blenderVersion
-      ? `${blenderVersion} • Poly Haven 2K: ${phHdris} HDRI, ${phTextures} PBR, ${phModels} GLTF • Meshy GLB: ${meshyGlbCount}`
-      : "Blender 3D не е открит в системата — използва се 2D/Canvas резервен режим",
+    labelBg: "Pure 2D Sabr Cinema (Skia/Canvas + FFmpeg)",
+    status: canvasReady && ffmpegReady ? "ready" : canvasReady || ffmpegReady ? "fallback" : "warning",
+    detailBg:
+      canvasReady && ffmpegReady
+        ? "Активен Pure 2D @sabr.stories4 Skia/Canvas + FFmpeg 1080p60 двигател (8 2D свята, безлик стикман, 0% Blender)"
+        : canvasReady
+          ? "Pure 2D Skia/Canvas активен (проверете FFmpeg за 1080p60 експорт)"
+          : "Проверете @napi-rs/canvas инсталацията за Pure 2D рендиране",
   });
 
   // 7. Faster-Whisper TTS Subtitle Alignment (100% Sync)
@@ -263,14 +231,11 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
         : `Работна директория активна (${renderedJobsCount} готови MP4 видеа в кеша, авто-защита ≤10 видеа)`,
   });
 
-  // 10. Nur Studio 4.0 Fortress 7-Gate Zero-Bug Shield & 3D Motion Cache
+  // 10. Nur Studio Fortress 7-Gate Zero-Bug Shield & Pure 2D Runtime
   try {
     const { getHeavyMutexSnapshot, inspectTikTokCookiesHealth } = await import("./fortress-guards");
     const mutex = getHeavyMutexSnapshot();
     const cookieHealth = await inspectTikTokCookiesHealth();
-    const cacheEntries = await fs
-      .readdir(path.join(jobsDir, "blender3d_story_cache", "v3"))
-      .catch(() => [] as string[]);
     const cookieNote = cookieHealth.exists
       ? cookieHealth.daysUntilExpiry !== null
         ? `TikTok сесия: ${cookieHealth.daysUntilExpiry} дни`
@@ -278,14 +243,14 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
       : "TikTok cookies: не са заредени";
     checks.push({
       id: "fortress_7gate",
-      labelBg: "Fortress 7-Gate Щит & 3D Кеш",
+      labelBg: "Fortress 7-Gate Щит & 2D Двигател",
       status: cookieHealth.exists && cookieHealth.daysUntilExpiry !== null && cookieHealth.daysUntilExpiry < 3 ? "warning" : "ready",
-      detailBg: `7/7 Защитни порти активни • 3D Motion Кеш: ${cacheEntries.length} свята • RAM Мютекс: ${mutex.activeHolder || "свободен"} • ${cookieNote}`,
+      detailBg: `7/7 Защитни порти активни • Pure 2D Sabr Cinema (8 свята) • RAM Мютекс: ${mutex.activeHolder || "свободен"} • ${cookieNote}`,
     });
   } catch {
     checks.push({
       id: "fortress_7gate",
-      labelBg: "Fortress 7-Gate Щит & 3D Кеш",
+      labelBg: "Fortress 7-Gate Щит & 2D Двигател",
       status: "ready",
       detailBg: "7/7 Защитни порти активни (WYSIWYG Далил, Граматика, 2D AABB Layout, 8-кадров QA)",
     });

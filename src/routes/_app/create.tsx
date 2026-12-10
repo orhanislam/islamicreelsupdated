@@ -403,7 +403,7 @@ function CreatePage() {
 
   /**
    * Visual mode for server render jobs. Without an explicit visualMode the server falls back to
-   * its default (meshy_blender_3d), silently ignoring the user's chosen stock (Pexels) background.
+   * its default (sabr_stories_2d), silently ignoring the user's chosen stock (Pexels) background.
    */
   const buildVisualModePayload = () => {
     const kc = kidsCinemaRef.current;
@@ -414,7 +414,7 @@ function CreatePage() {
         : undefined;
     const hasExplicitKidsPlates = Boolean(kc.storyboardId || kc.activePresetId || (plan && kc.lockedPlates?.length));
     return {
-      visualMode: hasExplicitKidsPlates ? ("kids_cinema" as const) : ("meshy_blender_3d" as const),
+      visualMode: hasExplicitKidsPlates ? ("kids_cinema" as const) : ("sabr_stories_2d" as const),
       kidsCinemaStyle: kc.styleMode,
       kidsCinemaCharacters: kc.characterMode,
       ...(kc.storyboardId ? { kidsCinemaStoryboardId: kc.storyboardId } : {}),
@@ -2872,10 +2872,10 @@ function CreatePage() {
               <p className="font-ui text-sm text-emerald-300/90 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 flex items-center gap-2">
                 <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
                 <span>
-                  Активен режим <strong>Sabr × SafiDeen Детско Кино 2.5D</strong>:{" "}
+                  Активен режим <strong>Sabr 2D Минималистична Анимация (1080p60 — 100% 2D Халал)</strong>:{" "}
                   {kidsCinema.plan
-                    ? `${kidsCinema.plan.shots.length} уникални кадъра и вашите реално-времеви визуални настройки ще се рендират директно на сървъра.`
-                    : "Уникалните 2.5D фонове без повторение ще се планират и рендират автоматично на сървъра."}
+                    ? `${kidsCinema.plan.shots.length} уникални 2D кадъра и вашите визуални настройки ще се рендират директно на сървъра.`
+                    : "Уникалните 2D @sabr.stories4 сцени с безлик стикман и чиста символика ще се планират и рендират автоматично на сървъра."}
                 </span>
               </p>
             ) : (

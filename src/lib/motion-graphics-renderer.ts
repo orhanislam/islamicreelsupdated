@@ -76,6 +76,12 @@ import {
 } from "./kids-cinema-renderer";
 import type { KidsCinemaRenderAssets } from "./kids-cinema-types";
 import { renderShaykh3DStoryLayer } from "./shaykh-3d-rig";
+import {
+  renderSabr2DWorldFrame,
+  type Sabr2DBeatPlan,
+  type Sabr2DStoryPlan,
+} from "./sabr-2d-worlds";
+import { buildSabr2DStoryPlan } from "./sabr-2d-director";
 
 const W = 1080;
 const H = 1920;
@@ -91,6 +97,9 @@ const STAGE_CY = 865;
 let fontsRegistered = false;
 let displayFont = '"SalafiDisplay", "DejaVu Sans", sans-serif';
 let bodyFont = '"SalafiBody", "DejaVu Sans", sans-serif';
+let sabrCondensedFont = '"SabrCondensed", "SalafiDisplay", "DejaVu Sans", sans-serif';
+let sabrSerifItalicFont = '"SabrSerifItalic", "DejaVu Serif", serif';
+let sabrDisplayItalicFont = '"SabrDisplayItalic", "DejaVu Serif", serif';
 let cachedCreateCanvas: ((w: number, h: number) => any) | null = null;
 let sharedStageFeatherCanvas: any = null;
 let sharedActorFallbackCanvas: any = null;
@@ -151,17 +160,33 @@ async function loadCanvasModule() {
       for (const dir of candidates) {
         const boldPath = path.join(dir, "Montserrat-ExtraBold.ttf");
         const semiPath = path.join(dir, "Montserrat-SemiBold.ttf");
+        const oswaldPath = path.join(dir, "Oswald-Bold.ttf");
+        const loraItalicPath = path.join(dir, "Lora-SemiBoldItalic.ttf");
+        const playfairItalicPath = path.join(dir, "PlayfairDisplay-SemiBoldItalic.ttf");
         if (fs.existsSync(boldPath)) {
           mod.GlobalFonts.registerFromPath(boldPath, "SalafiDisplay");
         }
         if (fs.existsSync(semiPath)) {
           mod.GlobalFonts.registerFromPath(semiPath, "SalafiBody");
         }
+        if (fs.existsSync(oswaldPath)) {
+          mod.GlobalFonts.registerFromPath(oswaldPath, "SabrCondensed");
+          mod.GlobalFonts.registerFromPath(oswaldPath, "Oswald");
+        }
+        if (fs.existsSync(loraItalicPath)) {
+          mod.GlobalFonts.registerFromPath(loraItalicPath, "SabrSerifItalic");
+        }
+        if (fs.existsSync(playfairItalicPath)) {
+          mod.GlobalFonts.registerFromPath(playfairItalicPath, "SabrDisplayItalic");
+        }
       }
     } catch (err) {
       console.warn("[motion-renderer] Custom font registration warning:", err);
       displayFont = '"DejaVu Sans", sans-serif';
       bodyFont = '"DejaVu Sans", sans-serif';
+      sabrCondensedFont = '"DejaVu Sans", sans-serif';
+      sabrSerifItalicFont = '"DejaVu Serif", serif';
+      sabrDisplayItalicFont = '"DejaVu Serif", serif';
     }
   }
   return mod;
@@ -2652,6 +2677,511 @@ function drawBlender3DTitleAndSubtitles(
   }
 }
 
+// ============================================================================
+// SABR 2D (@sabr.stories4) TWO-TONE CONDENSED & DARK-STAGE TYPOGRAPHY
+// ============================================================================
+
+const SABR_TEXT_CX = 490; // Balanced inside TikTok right-rail corridor (x = 140..840, strictly within 100..860)
+const SABR_TEXT_MAX_W = 700;
+const SABR_ARABIC_FONT = '"DejaVu Serif", "FreeSerif", "DejaVu Sans", serif';
+
+interface SabrCaptionToken {
+  text: string;
+  wordIdx: number;
+}
+
+/**
+ * Normalizes a cue's lines (or opening titleLines) into 1 or 2 visually balanced lines
+ * while preserving exact 1:1 `wordIdx` mapping into `Subtitle3DCue.words`.
+ */
+function normalizeSabrTwoLines(rawLines: string[], preferSingleLine: boolean): SabrCaptionToken[][] {
+  const perLineTokens: SabrCaptionToken[][] = [];
+  let cursor = 0;
+  for (const raw of rawLines) {
+    const clean = sanitizeCanvasCyrillicLabel(raw || "").toUpperCase();
+    const toks = clean.split(/\s+/).filter(Boolean);
+    if (toks.length === 0) continue;
+    const row: SabrCaptionToken[] = [];
+    for (const tok of toks) {
+      row.push({ text: tok, wordIdx: cursor++ });
+    }
+    perLineTokens.push(row);
+  }
+  const allTokens = perLineTokens.flat();
+  if (allTokens.length === 0) return [];
+
+  if (preferSingleLine && allTokens.length <= 3) {
+    return [allTokens];
+  }
+
+  // If already 2 balanced lines, preserve natural cue line break
+  if (perLineTokens.length === 2) {
+    return perLineTokens;
+  }
+
+  // If 1 short line (<= 3 words or <= 17 chars), keep punchy single-line layout
+  if (perLineTokens.length === 1) {
+    const joinedLen = allTokens.map((t) => t.text).join(" ").length;
+    if (allTokens.length <= 3 || joinedLen <= 17) {
+      return [allTokens];
+    }
+  }
+
+  // Rebalance 1 long line or 3+ lines into 2 crisp equal-weight lines (Line 1 white, Line 2 amber-gold)
+  const totalChars = allTokens.reduce((sum, t) => sum + t.text.length + 1, 0);
+  let bestSplit = Math.max(1, Math.floor(allTokens.length / 2));
+  let bestDiff = Infinity;
+  let running = 0;
+  for (let i = 1; i < allTokens.length; i++) {
+    running += allTokens[i - 1].text.length + 1;
+    const diff = Math.abs(totalChars - running * 2);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestSplit = i;
+    }
+  }
+  return [allTokens.slice(0, bestSplit), allTokens.slice(bestSplit)];
+}
+
+/**
+ * Draws a wide-tracked uppercase word-by-word line for `@sabr.stories4` `void_glow` dark stage
+ * (matches `step_47_shot_1.png` and `step_54_shot_2.png`).
+ */
+function drawSabrVoidTrackedLine(
+  ctx: any,
+  tokens: SabrCaptionToken[],
+  y: number,
+  fontSize: number,
+  trackingPx: number,
+  lineRole: "white" | "gold" | "split_last_gold",
+  activeWordIdx: number,
+  alpha: number,
+) {
+  if (tokens.length === 0 || alpha <= 0.01) return;
+
+  ctx.save();
+  ctx.font = `600 ${Math.round(fontSize)}px ${bodyFont}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+
+  const measureTrackedWord = (word: string, track: number): number => {
+    const chars = Array.from(word);
+    if (chars.length === 0) return 0;
+    let w = 0;
+    for (let i = 0; i < chars.length; i++) {
+      w += ctx.measureText(chars[i]).width;
+      if (i < chars.length - 1) w += track;
+    }
+    return w;
+  };
+
+  let track = trackingPx;
+  let spaceW = Math.max(12, fontSize * 0.34) + track * 1.1;
+  let wordWidths = tokens.map((t) => measureTrackedWord(t.text, track));
+  let totalW = wordWidths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, tokens.length - 1);
+
+  let scale = 1;
+  if (totalW > SABR_TEXT_MAX_W) {
+    track = Math.max(1.0, track * 0.45);
+    spaceW = Math.max(10, fontSize * 0.28) + track;
+    wordWidths = tokens.map((t) => measureTrackedWord(t.text, track));
+    totalW = wordWidths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, tokens.length - 1);
+    if (totalW > SABR_TEXT_MAX_W) {
+      scale = SABR_TEXT_MAX_W / totalW;
+    }
+  }
+
+  ctx.translate(SABR_TEXT_CX, y);
+  if (scale < 1) {
+    ctx.scale(scale, scale);
+  }
+  ctx.globalAlpha = clamp01(alpha);
+
+  let curX = -totalW / 2;
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    const isLast = i === tokens.length - 1;
+    const isGoldSlot =
+      lineRole === "gold" ||
+      (lineRole === "split_last_gold" && (tokens.length === 1 || isLast));
+    const isActive = activeWordIdx >= 0 && tok.wordIdx === activeWordIdx;
+
+    const fillColor = isGoldSlot
+      ? isActive
+        ? "#FFD268"
+        : "#E6A93B"
+      : isActive
+        ? "#FFF9E4"
+        : "#FFFFFF";
+
+    ctx.save();
+    ctx.fillStyle = fillColor;
+    if (isActive) {
+      ctx.shadowColor = isGoldSlot ? "rgba(255, 210, 104, 0.78)" : "rgba(255, 245, 210, 0.62)";
+      ctx.shadowBlur = 12;
+    } else if (isGoldSlot) {
+      ctx.shadowColor = "rgba(230, 169, 59, 0.28)";
+      ctx.shadowBlur = 8;
+    } else {
+      ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+      ctx.shadowBlur = 6;
+    }
+
+    let cxChar = curX;
+    const chars = Array.from(tok.text);
+    for (let c = 0; c < chars.length; c++) {
+      ctx.fillText(chars[c], cxChar, 0);
+      cxChar += ctx.measureText(chars[c]).width + track;
+    }
+    ctx.restore();
+
+    curX += wordWidths[i] + spaceW;
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draws glowing warm-gold Arabic calligraphy cleanly centered inside the TikTok top safe corridor.
+ */
+function drawSabrGlowingArabic(
+  ctx: any,
+  arabicText: string,
+  y: number,
+  fontSize: number,
+  alpha: number,
+  withThinOutline = false,
+) {
+  const clean = String(arabicText || "").trim();
+  if (!clean || alpha <= 0.01) return;
+
+  ctx.save();
+  let fs = fontSize;
+  ctx.font = `700 ${Math.round(fs)}px ${SABR_ARABIC_FONT}`;
+  const measured = ctx.measureText(clean).width;
+  if (measured > SABR_TEXT_MAX_W) {
+    fs = Math.max(26, Math.floor(fs * (SABR_TEXT_MAX_W / measured)));
+    ctx.font = `700 ${Math.round(fs)}px ${SABR_ARABIC_FONT}`;
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.globalAlpha = clamp01(alpha);
+
+  // Soft warm golden bloom pass
+  ctx.save();
+  ctx.shadowColor = "rgba(240, 192, 80, 0.82)";
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = "rgba(240, 192, 80, 0.42)";
+  ctx.fillText(clean, SABR_TEXT_CX, y, SABR_TEXT_MAX_W);
+  ctx.restore();
+
+  if (withThinOutline) {
+    ctx.strokeStyle = "#090C12";
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.strokeText(clean, SABR_TEXT_CX, y, SABR_TEXT_MAX_W);
+  }
+
+  ctx.shadowColor = "rgba(240, 192, 80, 0.65)";
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = "#F0C050";
+  ctx.fillText(clean, SABR_TEXT_CX, y, SABR_TEXT_MAX_W);
+  ctx.restore();
+}
+
+/**
+ * Renders `@sabr.stories4` signature two-tone typography, glowing Arabic calligraphy,
+ * kinetic emphasis tilt, and minimalist safe-zone chrome with ZERO 3D bevel extrusion,
+ * ZERO heavy 9px black outlines, and ZERO neon follow pills.
+ *
+ * Strictly TikTok 9:16 Safe-Zone Compliant: x = 140..840 (within 100..860), y = 270..1510.
+ */
+export function drawSabr2DTitleAndCaptions(
+  ctx: any,
+  text3d: Structured3DTextTrack | undefined,
+  tSec: number,
+  activeBeat: Sabr2DBeatPlan,
+  totalDurationSec: number,
+  headerArabic?: string,
+  brandHandle?: string,
+) {
+  const safeT = Number.isFinite(tSec) ? Math.max(0, tSec) : 0;
+  const safeTotal = Math.max(1, Number(totalDurationSec) || 30);
+  const progress = clamp01(safeT / safeTotal);
+
+  const qIntro = text3d?.quranIntro;
+  const qIntroActive = Boolean(
+    qIntro?.arabicText && safeT >= qIntro.startSec && safeT <= qIntro.endSec,
+  );
+
+  const cues = text3d?.cues || [];
+  const activeCue = !qIntroActive ? findActiveSubtitleCue(cues, safeT) : null;
+  const showOpeningTitle =
+    !qIntroActive &&
+    !activeCue &&
+    Boolean(text3d?.titleLines && text3d.titleLines.length > 0) &&
+    (safeT <= 2.6 || cues.length === 0);
+
+  // =========================================================================
+  // MODE A: DARK-STAGE VOID GLOW (matches step_47_shot_1.png & step_54_shot_2.png)
+  // =========================================================================
+  if (activeBeat.renderStyle === "void_glow") {
+    if (qIntroActive && qIntro) {
+      const localQ = Math.max(0, safeT - qIntro.startSec);
+      const fadeQ = Math.min(clamp01(localQ / 0.22), clamp01((qIntro.endSec - safeT) / 0.22));
+      drawSabrGlowingArabic(ctx, qIntro.arabicText, 330, 52, fadeQ, false);
+
+      // Subtle Bulgarian meaning below in clean wide-tracked white
+      const titleMeaningLines =
+        text3d?.titleLines && text3d.titleLines.length > 0
+          ? normalizeSabrTwoLines(text3d.titleLines, false)
+          : [];
+      if (titleMeaningLines.length > 0) {
+        const riseY = (1 - easeOutCubic(clamp01(localQ / 0.22))) * 6;
+        titleMeaningLines.forEach((lineTokens, idx) => {
+          drawSabrVoidTrackedLine(
+            ctx,
+            lineTokens,
+            408 + idx * 44 + riseY,
+            32,
+            2.8,
+            idx === 0 ? "white" : "gold",
+            -1,
+            fadeQ * 0.90,
+          );
+        });
+      }
+    } else {
+      const topArabic = (headerArabic || "").trim();
+      if (topArabic) {
+        const beatLocalT = Math.max(0, safeT - activeBeat.startSec);
+        const headerAlpha = clamp01(beatLocalT / 0.22);
+        drawSabrGlowingArabic(ctx, topArabic, 290, 42, headerAlpha * 0.96, false);
+      }
+
+      if (activeCue) {
+        const cueLocalT = Math.max(0, safeT - activeCue.startSec);
+        const cueAlpha = clamp01(cueLocalT / 0.12);
+        const riseY = (1 - easeOutCubic(clamp01(cueLocalT / 0.16))) * 6;
+        const activeWordIdx = findActiveSubtitleWordIndex(activeCue.words, safeT);
+        const lines = normalizeSabrTwoLines(activeCue.lines, false);
+        const fontSize = lines.length >= 2 ? 38 : 42;
+        const baseY = lines.length === 1 ? 404 : 384;
+        const lineStep = 52;
+
+        lines.forEach((lineTokens, idx) => {
+          const role: "white" | "gold" | "split_last_gold" =
+            lines.length === 1 ? "split_last_gold" : idx === 0 ? "white" : "gold";
+          drawSabrVoidTrackedLine(
+            ctx,
+            lineTokens,
+            baseY + idx * lineStep + riseY,
+            fontSize,
+            3.2,
+            role,
+            activeWordIdx,
+            cueAlpha,
+          );
+        });
+      } else if (showOpeningTitle && text3d?.titleLines) {
+        const titleAlpha = clamp01(safeT / 0.18);
+        const riseY = (1 - easeOutCubic(clamp01(safeT / 0.22))) * 6;
+        const lines = normalizeSabrTwoLines(text3d.titleLines, false);
+        const baseY = lines.length === 1 ? 404 : 384;
+        lines.forEach((lineTokens, idx) => {
+          const role: "white" | "gold" | "split_last_gold" =
+            lines.length === 1 ? "split_last_gold" : idx === 0 ? "white" : "gold";
+          drawSabrVoidTrackedLine(
+            ctx,
+            lineTokens,
+            baseY + idx * 52 + riseY,
+            38,
+            3.2,
+            role,
+            -1,
+            titleAlpha,
+          );
+        });
+      }
+    }
+
+    // Ultra-subtle wide-tracked low-opacity floor watermark at y = 1490
+    const watermarkLabel = (brandHandle?.trim() || "NUR ISLAM").toUpperCase();
+    ctx.save();
+    ctx.font = `600 18px ${bodyFont}`;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    drawTrackedText(ctx, watermarkLabel, SABR_TEXT_CX, 1490, 5.8, 620);
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // MODE B: CEL-OUTLINED CONDENSED TWO-TONE (step_34_shot_1, step_60_shot_1,
+  //         step_34_shot_2, step_36_shot_2)
+  // =========================================================================
+  if (qIntroActive && qIntro) {
+    const localQ = Math.max(0, safeT - qIntro.startSec);
+    const fadeQ = Math.min(clamp01(localQ / 0.22), clamp01((qIntro.endSec - safeT) / 0.22));
+    drawSabrGlowingArabic(ctx, qIntro.arabicText, 340, 52, fadeQ, true);
+  } else if (activeCue || showOpeningTitle) {
+    const rawLines = activeCue ? activeCue.lines : text3d!.titleLines;
+    const totalWordCount = rawLines.join(" ").trim().split(/\s+/).filter(Boolean).length;
+    const isPunchlineBeat = Boolean(activeBeat.kineticEmphasis) || totalWordCount <= 3;
+    const lines = normalizeSabrTwoLines(rawLines, isPunchlineBeat);
+
+    if (lines.length > 0) {
+      const localT = activeCue ? Math.max(0, safeT - activeCue.startSec) : safeT;
+      const alpha = clamp01(localT / 0.10);
+      const isSingleLine = lines.length === 1;
+      const useKineticTilt = isSingleLine && Boolean(activeBeat.kineticEmphasis);
+      const activeWordIdx = activeCue ? findActiveSubtitleWordIndex(activeCue.words, safeT) : -1;
+
+      // Tall bold condensed Oswald-Bold sizing (62–76px), auto-fitted strictly inside 700px safe width
+      const longestChars = Math.max(
+        1,
+        ...lines.map((row) => row.map((t) => t.text).join(" ").length),
+      );
+      let fontSize = isSingleLine
+        ? longestChars <= 12
+          ? 76
+          : longestChars <= 18
+            ? 72
+            : 66
+        : longestChars <= 16
+          ? 70
+          : longestChars <= 22
+            ? 66
+            : 62;
+
+      ctx.save();
+      ctx.font = `700 ${fontSize}px ${sabrCondensedFont}`;
+      const spaceRatio = 0.26;
+      const measureRowWidth = (row: SabrCaptionToken[], fs: number): number => {
+        ctx.font = `700 ${Math.round(fs)}px ${sabrCondensedFont}`;
+        const spW = Math.max(14, fs * spaceRatio);
+        return (
+          row.reduce((sum, tok) => sum + ctx.measureText(tok.text).width, 0) +
+          spW * Math.max(0, row.length - 1)
+        );
+      };
+      const widestRow = Math.max(...lines.map((row) => measureRowWidth(row, fontSize)));
+      if (widestRow > SABR_TEXT_MAX_W) {
+        fontSize = Math.max(46, Math.floor(fontSize * (SABR_TEXT_MAX_W / widestRow)));
+      }
+      ctx.restore();
+
+      const lineSpacing = fontSize * 1.08;
+      const blockCenterY = isSingleLine ? 378 : 382;
+      const firstLineY = blockCenterY - ((lines.length - 1) * lineSpacing) / 2;
+
+      const entranceScale = useKineticTilt
+        ? 0.84 + 0.16 * easeOutBack(clamp01(localT / 0.18))
+        : 0.96 + 0.04 * easeOutCubic(clamp01(localT / 0.12));
+      const settleOffsetY = useKineticTilt
+        ? (1 - easeOutBack(clamp01(localT / 0.18))) * 10
+        : (1 - easeOutCubic(clamp01(localT / 0.12))) * 4;
+      const tiltRad = useKineticTilt
+        ? (((activeBeat.emphasisTiltDeg ?? -2.2) * Math.PI) / 180)
+        : 0;
+
+      ctx.save();
+      ctx.globalAlpha = clamp01(alpha);
+      ctx.translate(SABR_TEXT_CX, blockCenterY + settleOffsetY);
+      if (tiltRad !== 0) {
+        ctx.rotate(tiltRad);
+      }
+      if (Math.abs(entranceScale - 1) > 0.001) {
+        ctx.scale(entranceScale, entranceScale);
+      }
+      ctx.translate(-SABR_TEXT_CX, -blockCenterY);
+
+      ctx.font = `700 ${Math.round(fontSize)}px ${sabrCondensedFont}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineJoin = "round";
+      ctx.miterLimit = 2;
+      const spaceW = Math.max(14, fontSize * spaceRatio);
+
+      for (let lIdx = 0; lIdx < lines.length; lIdx++) {
+        const row = lines[lIdx];
+        const wordWidths = row.map((tok) => ctx.measureText(tok.text).width);
+        const rowTotalW =
+          wordWidths.reduce((sum, w) => sum + w, 0) + spaceW * Math.max(0, row.length - 1);
+        const fitScale = rowTotalW > SABR_TEXT_MAX_W ? SABR_TEXT_MAX_W / rowTotalW : 1;
+        const scaledSpaceW = spaceW * fitScale;
+        let curX = SABR_TEXT_CX - (rowTotalW * fitScale) / 2;
+        const lineY = firstLineY + lIdx * lineSpacing;
+
+        for (let tIdx = 0; tIdx < row.length; tIdx++) {
+          const tok = row[tIdx];
+          const wScaled = wordWidths[tIdx] * fitScale;
+          const wordCx = curX + wScaled / 2;
+          curX += wScaled + scaledSpaceW;
+
+          const isGoldWord = isSingleLine
+            ? row.length === 1 || tIdx === row.length - 1
+            : lIdx >= 1;
+          const isActive = activeWordIdx >= 0 && tok.wordIdx === activeWordIdx;
+
+          const fillColor = isGoldWord
+            ? isActive
+              ? "#FFD670"
+              : "#F2B84B"
+            : isActive
+              ? "#FFF6D6"
+              : "#FFFFFF";
+
+          const wordScale = (isActive ? 1.04 : 1.0) * fitScale;
+
+          ctx.save();
+          ctx.translate(wordCx, lineY);
+          if (Math.abs(wordScale - 1) > 0.001) {
+            ctx.scale(wordScale, wordScale);
+          }
+
+          // Pass 1: Clean soft dark drop shadow + razor-crisp thin 2.5px #090C12 stroke (ZERO 3D bevel extrusion!)
+          ctx.save();
+          ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
+          ctx.shadowBlur = 14;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 4;
+          ctx.strokeStyle = "#090C12";
+          ctx.lineWidth = 2.5;
+          ctx.strokeText(tok.text, 0, 0);
+          ctx.restore();
+
+          // Pass 2: Flat crisp two-tone editorial fill
+          ctx.fillStyle = fillColor;
+          ctx.fillText(tok.text, 0, 0);
+
+          ctx.restore();
+        }
+      }
+
+      ctx.restore();
+    }
+  }
+
+  // Whisper-thin 2.5px gold progress line cleanly tucked along top safe-zone edge (y = 268, never crossing stickman legs!)
+  const barX = 180;
+  const barW = 620;
+  const barY = 268;
+  const barH = 2.5;
+  ctx.save();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+  drawRoundedRectPath(ctx, barX, barY, barW, barH, 1.25);
+  ctx.fill();
+
+  const fillW = Math.max(4, barW * progress);
+  ctx.fillStyle = "#F2B84B";
+  ctx.globalAlpha = 0.82;
+  drawRoundedRectPath(ctx, barX, barY, fillW, barH, 1.25);
+  ctx.fill();
+  ctx.restore();
+}
+
 const ALL_LIVE_25D_WORLDS: Motion2DArtStyleId[] = [
   "desert_dunes_horizon",
   "mosque_courtyard_night",
@@ -5066,6 +5596,72 @@ function getOrBuildAutoStageCache(
   return cached;
 }
 
+const autoSabr2DPlanCache = new WeakMap<MotionStoryboardPlan, Sabr2DStoryPlan>();
+
+function getOrBuildAutoSabr2DPlan(
+  plan: MotionStoryboardPlan,
+  options?: MotionRenderOptions,
+): Sabr2DStoryPlan {
+  const cached = autoSabr2DPlanCache.get(plan);
+  if (cached) return cached;
+  const effectiveTitle = options?.titleText || options?.text3d?.titleLines?.join(" ");
+  const scriptText =
+    plan.scenes
+      .map((s) => s.spokenText)
+      .filter(Boolean)
+      .join(" ") ||
+    options?.text3d?.cues
+      ?.map((c) => c.lines.join(" "))
+      .join(" ") ||
+    effectiveTitle ||
+    "Ислямско напомняне";
+  const mappedTimings = options?.wordTimings
+    ?.filter((w): w is { word: string; start: number; end: number } => typeof w?.word === "string" && w.word.trim().length > 0)
+    .map((w) => ({
+      word: w.word,
+      startSec: w.start,
+      endSec: w.end,
+    }));
+  const built = buildSabr2DStoryPlan({
+    scriptText,
+    totalDurationSec: plan.totalDurationSec,
+    titleText: effectiveTitle,
+    quranArabic: options?.text3d?.quranIntro?.arabicText,
+    wordTimings: mappedTimings && mappedTimings.length >= 4 ? mappedTimings : undefined,
+    characterMode: options?.characterMode,
+    seedHint: `${effectiveTitle || ""}|${options?.liveRenderSeed ?? 0}`,
+  });
+  autoSabr2DPlanCache.set(plan, built);
+  return built;
+}
+
+export interface MotionRenderOptions {
+  wordTimings?: Array<{ word?: string; start: number; end: number }>;
+  sceneWordControllers?: Map<number, WordSyncSceneController>;
+  prosodyTimeline?: TtsProsodyTimeline;
+  sceneActingCueSheets?: Map<number, SceneActingCueSheet>;
+  liveAccentStyle?: LiveVisualAccentStyle;
+  /** Cryptographic per-video live seed ensuring 100% unique worlds across videos & deterministic 60fps stability within a video */
+  liveRenderSeed?: number;
+  brandHandle?: string;
+  citationLabel?: string;
+  sceneImages?: Map<number, any>;
+  /** Pre-built pure-2D @sabr.stories4 story plan override */
+  sabr2DPlan?: Sabr2DStoryPlan;
+  /** Decoded Kids-Cinema plates: when present, replaces the fixed 42-world parallax backgrounds. */
+  kidsCinema?: DecodedKidsCinemaAssets | null;
+  compiledLiveShots?: Map<number, CompiledLiveShotFn>;
+  text3d?: Structured3DTextTrack;
+  blenderAssets?: LoadedBlender3DAssets;
+  characterMode?: "shaykh_3d_halal" | "faceless_silhouettes" | "none";
+  titleText?: string;
+  /** Reused 1080x1920 offscreen canvas for zero-allocation Hybrid Crisp 1080p60 VFX actor compositing */
+  actorOffscreenCanvas?: any;
+  /** Target main frame canvas for downscaled Cinema Film Finish bloom */
+  frameCanvas?: any;
+  createOffscreenCanvas?: (w: number, h: number) => any;
+}
+
 /**
  * Renders a single animation frame at timestamp `tSec` onto `ctx`.
  * Exported so unit tests and preview tools can also snapshot individual frames directly!
@@ -5074,31 +5670,40 @@ export function renderMotionFrame(
   ctx: any,
   plan: MotionStoryboardPlan,
   tSec: number,
-  options?: {
-    wordTimings?: Array<{ word?: string; start: number; end: number }>;
-    sceneWordControllers?: Map<number, WordSyncSceneController>;
-    prosodyTimeline?: TtsProsodyTimeline;
-    sceneActingCueSheets?: Map<number, SceneActingCueSheet>;
-    liveAccentStyle?: LiveVisualAccentStyle;
-    /** Cryptographic per-video live seed ensuring 100% unique worlds across videos & deterministic 60fps stability within a video */
-    liveRenderSeed?: number;
-    brandHandle?: string;
-    citationLabel?: string;
-    sceneImages?: Map<number, any>;
-    /** Decoded Kids-Cinema plates: when present, replaces the fixed 42-world parallax backgrounds. */
-    kidsCinema?: DecodedKidsCinemaAssets | null;
-    compiledLiveShots?: Map<number, CompiledLiveShotFn>;
-    text3d?: Structured3DTextTrack;
-    blenderAssets?: LoadedBlender3DAssets;
-    characterMode?: "shaykh_3d_halal" | "faceless_silhouettes" | "none";
-    titleText?: string;
-    /** Reused 1080x1920 offscreen canvas for zero-allocation Hybrid Crisp 1080p60 VFX actor compositing */
-    actorOffscreenCanvas?: any;
-    /** Target main frame canvas for downscaled Cinema Film Finish bloom */
-    frameCanvas?: any;
-    createOffscreenCanvas?: (w: number, h: number) => any;
-  },
+  options?: MotionRenderOptions,
 ) {
+  // =========================================================================
+  // SABR STORIES 2D (@sabr.stories4) — PURE 2D CEL-SHADED & DARK-STAGE ENGINE
+  // Native 1080x1920 @ 60fps ($0 video cost), ZERO 3D/Blender chrome, ZERO neon pills!
+  // =========================================================================
+  if (plan.artEngine === "sabr_stories_2d") {
+    const sabrProsody = options?.prosodyTimeline
+      ? sampleProsodyAt(options.prosodyTimeline, tSec)
+      : undefined;
+    const sabrVoiceEnergy = sabrProsody
+      ? Math.max(0.12, sabrProsody.rmsEnergy01)
+      : computeVoiceEnergy(tSec, options?.wordTimings);
+    const sabrPlan: Sabr2DStoryPlan =
+      options?.sabr2DPlan || plan.sabr2DPlan || getOrBuildAutoSabr2DPlan(plan, options);
+    const { beat: activeBeat } = renderSabr2DWorldFrame(
+      ctx,
+      sabrPlan,
+      tSec,
+      sabrVoiceEnergy,
+      options?.createOffscreenCanvas,
+    );
+    drawSabr2DTitleAndCaptions(
+      ctx,
+      options?.text3d,
+      tSec,
+      activeBeat,
+      plan.totalDurationSec,
+      sabrPlan.headerArabic,
+      options?.brandHandle,
+    );
+    return;
+  }
+
   const palette = plan.palette;
   const hasSpokenWordTokens = Boolean(
     options?.wordTimings?.some((w) => typeof w?.word === "string" && w.word.length > 0),
@@ -6324,6 +6929,8 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   characterMode?: "shaykh_3d_halal" | "faceless_silhouettes" | "none";
   titleText?: string;
   sceneImageBuffers?: Map<number, Buffer>;
+  /** Pre-built pure-2D @sabr.stories4 story plan override */
+  sabr2DPlan?: Sabr2DStoryPlan;
   /** Kids-Cinema per-shot plates (AI-painted or procedural). Only used with artEngine live_tiktok_cinema. */
   kidsCinema?: KidsCinemaRenderAssets | null;
   /**
@@ -6342,22 +6949,22 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   const { createCanvas, loadImage } = await loadCanvasModule();
   const { spawn } = await import("child_process");
 
-  const blenderAssets =
-    params.plan.artEngine === "live_tiktok_cinema"
-      ? undefined
-      : await decodeBlender3DAssets(params.blenderBundle, loadImage);
+  const isSabr2D = params.plan.artEngine === "sabr_stories_2d";
+  const skipLegacy3D = isSabr2D || params.plan.artEngine === "live_tiktok_cinema";
+  const blenderAssets = skipLegacy3D
+    ? undefined
+    : await decodeBlender3DAssets(params.blenderBundle, loadImage);
   const usesTanzilEngine =
     !blenderAssets &&
-    params.plan.artEngine !== "cinema_3d" &&
-    params.plan.artEngine !== "live_tiktok_cinema";
-  const compiledLiveShots =
-    params.plan.artEngine === "live_tiktok_cinema"
-      ? new Map<number, CompiledLiveShotFn>()
-      : await compileAllLiveShots(params.plan, {
-          overlayOn3DBackground: true,
-          titleText: params.titleText || params.text3d?.titleLines?.join(" "),
-          animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
-        });
+    !skipLegacy3D &&
+    params.plan.artEngine !== "cinema_3d";
+  const compiledLiveShots = skipLegacy3D
+    ? new Map<number, CompiledLiveShotFn>()
+    : await compileAllLiveShots(params.plan, {
+        overlayOn3DBackground: true,
+        titleText: params.titleText || params.text3d?.titleLines?.join(" "),
+        animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
+      });
 
   const decodedSceneImages = new Map<number, any>();
   if (params.sceneImageBuffers && params.sceneImageBuffers.size > 0) {
@@ -6390,8 +6997,15 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   const peakBufsizeKbps = peakMaxrateKbps * 2;
 
   const startMs = Date.now();
+  const engineLabel = isSabr2D
+    ? "SABR_STORIES_2D"
+    : blenderAssets
+      ? "BLENDER_4_CYCLES_3D"
+      : usesTanzilEngine
+        ? "TANZIL_FLAT_VECTOR_2D"
+        : "CANVAS_25D";
   console.log(
-    `[motion-renderer] Streaming ${totalFrames} frames (${targetDurSec.toFixed(2)}s @ ${FPS}fps, mode=${isMasterFinal ? "SINGLE_PASS_MASTER_1080P60" : "INTERMEDIATE"}, engine=${blenderAssets ? "BLENDER_4_CYCLES_3D" : usesTanzilEngine ? "TANZIL_FLAT_VECTOR_2D" : "CANVAS_25D"}, hybridCrispVfx=${blenderAssets?.hybridCrispActorScenes.size || 0}, palette=${params.plan.paletteId}, ${params.plan.scenes.length} scenes) -> FFmpeg...`,
+    `[motion-renderer] Streaming ${totalFrames} frames (${targetDurSec.toFixed(2)}s @ ${FPS}fps, mode=${isMasterFinal ? "SINGLE_PASS_MASTER_1080P60" : "INTERMEDIATE"}, engine=${engineLabel}, hybridCrispVfx=${blenderAssets?.hybridCrispActorScenes.size || 0}, palette=${params.plan.paletteId}, ${params.plan.scenes.length} scenes) -> FFmpeg...`,
   );
 
   const ffArgs = isMasterFinal
@@ -6530,7 +7144,7 @@ export async function renderMotionGraphicsVideoToMp4(params: {
 
   const hasWordStrings = Boolean(params.wordTimings?.some((w) => typeof w?.word === "string" && w.word.length > 0));
   let sceneWordControllers: Map<number, WordSyncSceneController> | undefined;
-  if (hasWordStrings) {
+  if (hasWordStrings && !isSabr2D) {
     const enrichedAll = buildEnrichedWordSyncTimeline(params.wordTimings, undefined, targetDurSec);
     sceneWordControllers = new Map();
     for (const sc of params.plan.scenes) {
@@ -6551,30 +7165,32 @@ export async function renderMotionGraphicsVideoToMp4(params: {
         fps: FPS,
       })
     : buildSyntheticProsodyTimelineFromWords(params.wordTimings, targetDurSec, FPS);
-  const sceneActingCueSheets = buildVideoActingCueSheets({
-    scenes: params.plan.scenes.map((sc) => ({
-      index: sc.index,
-      startSec: sc.startSec,
-      endSec: sc.endSec,
-      durationSec: sc.durationSec,
-      spokenText: sc.spokenText,
-      worldKey: sc.blenderStoryScene || sc.tanzilWorld || sc.customBlueprint?.world,
-      symbolicOnly:
-        requiresSymbolicOnlyAction(
-          sc.spokenText || "",
-          effectiveTitleForActing,
-          `${sc.headlineTop || ""} ${sc.headlineAccent || ""}`,
-        ) || sc.liveFramePrompt?.useCharacter === false,
-      preferredStartX: sc.liveFramePrompt?.startX,
-      preferredEndX: sc.liveFramePrompt?.endX,
-      preferredStartDepth: sc.liveFramePrompt?.startDepth,
-      preferredEndDepth: sc.liveFramePrompt?.endDepth,
-    })),
-    wordTimings: params.wordTimings,
-    totalDurationSec: targetDurSec,
-  });
+  const sceneActingCueSheets = isSabr2D
+    ? undefined
+    : buildVideoActingCueSheets({
+        scenes: params.plan.scenes.map((sc) => ({
+          index: sc.index,
+          startSec: sc.startSec,
+          endSec: sc.endSec,
+          durationSec: sc.durationSec,
+          spokenText: sc.spokenText,
+          worldKey: sc.blenderStoryScene || sc.tanzilWorld || sc.customBlueprint?.world,
+          symbolicOnly:
+            requiresSymbolicOnlyAction(
+              sc.spokenText || "",
+              effectiveTitleForActing,
+              `${sc.headlineTop || ""} ${sc.headlineAccent || ""}`,
+            ) || sc.liveFramePrompt?.useCharacter === false,
+          preferredStartX: sc.liveFramePrompt?.startX,
+          preferredEndX: sc.liveFramePrompt?.endX,
+          preferredStartDepth: sc.liveFramePrompt?.startDepth,
+          preferredEndDepth: sc.liveFramePrompt?.endDepth,
+        })),
+        wordTimings: params.wordTimings,
+        totalDurationSec: targetDurSec,
+      });
 
-  const frameOpts = {
+  const frameOpts: MotionRenderOptions = {
     wordTimings: params.wordTimings,
     sceneWordControllers,
     prosodyTimeline,
@@ -6588,6 +7204,7 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     characterMode: params.characterMode,
     titleText: params.titleText,
     sceneImages: decodedSceneImages.size > 0 ? decodedSceneImages : undefined,
+    sabr2DPlan: params.sabr2DPlan,
     kidsCinema: decodedKidsCinema,
     compiledLiveShots,
     actorOffscreenCanvas,
@@ -6645,23 +7262,26 @@ export async function renderMotionFrameToPngBuffer(
     wordTimings?: Array<{ word?: string; start: number; end: number }>;
     liveAccentStyle?: LiveVisualAccentStyle;
     liveRenderSeed?: number;
+    sabr2DPlan?: Sabr2DStoryPlan;
     kidsCinema?: KidsCinemaRenderAssets | null;
   },
 ): Promise<Buffer> {
   const { createCanvas, loadImage } = await loadCanvasModule();
-  const decodedKidsCinema = options?.kidsCinema ? await decodeKidsCinemaAssets(options.kidsCinema, loadImage) : null;
-  const blenderAssets =
-    plan.artEngine === "live_tiktok_cinema"
-      ? undefined
-      : await decodeBlender3DAssets(options?.blenderBundle, loadImage);
-  const compiledLiveShots =
-    plan.artEngine === "live_tiktok_cinema"
-      ? new Map<number, CompiledLiveShotFn>()
-      : await compileAllLiveShots(plan, {
-          overlayOn3DBackground: true,
-          titleText: options?.titleText || options?.text3d?.titleLines?.join(" "),
-          animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
-        });
+  const skipLegacy3D = plan.artEngine === "sabr_stories_2d" || plan.artEngine === "live_tiktok_cinema";
+  const decodedKidsCinema =
+    options?.kidsCinema && plan.artEngine === "live_tiktok_cinema"
+      ? await decodeKidsCinemaAssets(options.kidsCinema, loadImage)
+      : null;
+  const blenderAssets = skipLegacy3D
+    ? undefined
+    : await decodeBlender3DAssets(options?.blenderBundle, loadImage);
+  const compiledLiveShots = skipLegacy3D
+    ? new Map<number, CompiledLiveShotFn>()
+    : await compileAllLiveShots(plan, {
+        overlayOn3DBackground: true,
+        titleText: options?.titleText || options?.text3d?.titleLines?.join(" "),
+        animatedStorySceneIds: blenderAssets?.animatedStorySceneIds,
+      });
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
   const actorOffscreenCanvas =
@@ -6683,6 +7303,7 @@ export async function renderMotionFrameToPngBuffer(
     wordTimings: options?.wordTimings,
     liveAccentStyle: options?.liveAccentStyle,
     liveRenderSeed: options?.liveRenderSeed,
+    sabr2DPlan: options?.sabr2DPlan,
     kidsCinema: decodedKidsCinema,
   });
   return canvas.toBuffer("image/png");

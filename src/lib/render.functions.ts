@@ -22,6 +22,7 @@ import {
   scheduleSupabaseMirror,
   withCollectionLock,
 } from "./studio-db";
+import type { Sabr2DStoryPlan } from "./sabr-2d-worlds";
 
 
 /**
@@ -1408,6 +1409,7 @@ async function getRenderQueue() {
 export const kidsCinemaProgressMap = new Map<string, { done: number; total: number; updatedAt: number }>();
 
 const KNOWN_VISUAL_MODES = [
+  "sabr_stories_2d",
   "kids_cinema",
   "live_tiktok_cinema",
   "pexels_broll",
@@ -1422,18 +1424,25 @@ type KnownVisualMode = (typeof KNOWN_VISUAL_MODES)[number];
 
 /**
  * Single source of truth for the visual mode of a render: explicit request -> autopilot
- * config -> "meshy_blender_3d" (Blender 4.2 Real 3D Engine 2.0 + Poly Haven + 23-bone Pixar Rig + Mixamo) as default.
+ * config -> "sabr_stories_2d" (100% Pure 2D @sabr.stories4 Minimalist Editorial Engine) as default.
+ * Legacy 3D modes ("meshy_blender_3d" / "ai_cinema_film") are coerced to "sabr_stories_2d"
+ * unless process.env.NUR_ALLOW_LEGACY_3D === "true".
  */
 export async function resolveRequestedVisualModeEarly(data: any): Promise<KnownVisualMode> {
   const isKnown = (v: unknown): v is KnownVisualMode =>
     typeof v === "string" && (KNOWN_VISUAL_MODES as readonly string[]).includes(v);
-  if (isKnown(data?.visualMode)) return data.visualMode;
+  const allowLegacy3D = process.env.NUR_ALLOW_LEGACY_3D === "true";
+  const coerceIfLegacy3D = (mode: KnownVisualMode): KnownVisualMode =>
+    !allowLegacy3D && (mode === "meshy_blender_3d" || mode === "ai_cinema_film")
+      ? "sabr_stories_2d"
+      : mode;
+  if (isKnown(data?.visualMode)) return coerceIfLegacy3D(data.visualMode);
   try {
     const { readAutopilotConfigDirect } = await import("./autopilot.functions");
     const apCfg: any = await readAutopilotConfigDirect();
-    if (isKnown(apCfg?.visualMode)) return apCfg.visualMode;
+    if (isKnown(apCfg?.visualMode)) return coerceIfLegacy3D(apCfg.visualMode);
   } catch {}
-  return "meshy_blender_3d";
+  return "sabr_stories_2d";
 }
 
 async function persistKidsCinemaOnJob(jobId: string, summary: { plan: unknown; plates: unknown[] }): Promise<void> {
@@ -1592,10 +1601,10 @@ export async function executeRenderTask(opts: any): Promise<any> {
             }
           } catch {}
           if (!styleMode || styleMode === "auto_live_rotate") {
-            styleMode = "stylized_3d_pixar";
+            styleMode = "flat_vector_safideen";
           }
           if (!characterMode) {
-            characterMode = "none";
+            characterMode = "faceless_silhouettes";
           }
           const prepared = await prepareKidsCinemaPlates({
             jobId: kcJobId || undefined,
@@ -2016,7 +2025,8 @@ export async function executeRenderTask(opts: any): Promise<any> {
       const skipsEagerPexelsBgDownload =
         !isProductShowcase &&
         audioDur >= 4.0 &&
-        (earlyVisualMode === "meshy_blender_3d" ||
+        (earlyVisualMode === "sabr_stories_2d" ||
+          earlyVisualMode === "meshy_blender_3d" ||
           earlyVisualMode === "ai_cinema_film" ||
           earlyVisualMode === "kids_cinema" ||
           earlyVisualMode === "live_tiktok_cinema" ||
@@ -2180,16 +2190,18 @@ export async function executeRenderTask(opts: any): Promise<any> {
           audioDur,
         );
 
-        let resolvedVisualMode:
-          | "kids_cinema"
-          | "live_tiktok_cinema"
-          | "meshy_blender_3d"
-          | "ai_cinema_film"
-          | "tanzil_vector"
-          | "motion_graphics"
-          | "open_higgsfield"
-          | "ai_3d_animated"
-          | "pexels_broll" = earlyVisualMode;
+        let resolvedVisualMode: KnownVisualMode = earlyVisualMode;
+        const allowLegacy3D = process.env.NUR_ALLOW_LEGACY_3D === "true";
+        if (
+          !allowLegacy3D &&
+          (resolvedVisualMode === "meshy_blender_3d" || resolvedVisualMode === "ai_cinema_film")
+        ) {
+          console.log(
+            `[server-render] 🎨 Coercing legacy 3D visualMode "${resolvedVisualMode}" -> "sabr_stories_2d" (100% Pure 2D @sabr.stories4 mode).`,
+          );
+          resolvedVisualMode = "sabr_stories_2d";
+        }
+
         let resolvedMotionPalette:
           | "auto"
           | "emerald_royal"
@@ -2208,8 +2220,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
           } catch {}
         }
 
-        // Mode A: Blender 4.2 Ultra 3.0 / AI Cinema Film / Kids-Cinema / Live TikTok 2.5D Cinema / Tanzil Vector
+        // Mode A: Pure 2D @sabr.stories4 (Default) / Kids-Cinema / Live TikTok 2.5D / Tanzil Vector / Legacy 3D (opt-in via NUR_ALLOW_LEGACY_3D=true)
         const usesVectorOrMotionEngine =
+          resolvedVisualMode === "sabr_stories_2d" ||
           resolvedVisualMode === "kids_cinema" ||
           resolvedVisualMode === "live_tiktok_cinema" ||
           resolvedVisualMode === "meshy_blender_3d" ||
@@ -2217,29 +2230,65 @@ export async function executeRenderTask(opts: any): Promise<any> {
           resolvedVisualMode === "tanzil_vector" ||
           resolvedVisualMode === "motion_graphics" ||
           resolvedVisualMode === "open_higgsfield";
-        const resolvedArtEngine: "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d" =
-          resolvedVisualMode === "meshy_blender_3d" || resolvedVisualMode === "ai_cinema_film"
-            ? "cinema_3d"
-            : resolvedVisualMode === "live_tiktok_cinema" || resolvedVisualMode === "kids_cinema"
-              ? "live_tiktok_cinema"
-              : resolvedVisualMode === "tanzil_vector"
-                ? "tanzil_vector"
-                : data.artEngine === "cinema_3d"
-                  ? "cinema_3d"
-                  : "tanzil_vector";
+        const resolvedArtEngine: "sabr_stories_2d" | "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d" =
+          resolvedVisualMode === "sabr_stories_2d"
+            ? "sabr_stories_2d"
+            : allowLegacy3D && (resolvedVisualMode === "meshy_blender_3d" || resolvedVisualMode === "ai_cinema_film")
+              ? "cinema_3d"
+              : resolvedVisualMode === "live_tiktok_cinema" || resolvedVisualMode === "kids_cinema"
+                ? "live_tiktok_cinema"
+                : resolvedVisualMode === "tanzil_vector"
+                  ? "tanzil_vector"
+                  : allowLegacy3D && data.artEngine === "cinema_3d"
+                    ? "cinema_3d"
+                    : "tanzil_vector";
         if (usesVectorOrMotionEngine && audioDur >= 4.0) {
           try {
             const { planSalafiMotionStoryboard } = await import("./motion-graphics-director");
             const { renderMotionGraphicsVideoToMp4 } = await import("./motion-graphics-renderer");
+
+            const isSabr2DMode = resolvedArtEngine === "sabr_stories_2d";
+            const seriesTitleContext = [
+              data.reference,
+              data.scriptureReference,
+              data.topic,
+              data.title,
+            ]
+              .map((v) => String(v || "").trim())
+              .filter(Boolean)
+              .join(" • ");
+
+            let resolvedCharacterMode: "shaykh_3d_halal" | "faceless_silhouettes" | "none" =
+              (data.kidsCinemaCharacters || data.kidsCinema?.characterMode) as any;
+            if (!resolvedCharacterMode) {
+              try {
+                const { readAutopilotConfigDirect } = await import("./autopilot.functions");
+                const apCfg: any = await readAutopilotConfigDirect();
+                if (apCfg?.kidsCinemaCharacters) {
+                  resolvedCharacterMode = apCfg.kidsCinemaCharacters as any;
+                }
+              } catch {}
+            }
+            if (
+              resolvedCharacterMode !== "shaykh_3d_halal" &&
+              resolvedCharacterMode !== "faceless_silhouettes" &&
+              resolvedCharacterMode !== "none"
+            ) {
+              resolvedCharacterMode = "faceless_silhouettes";
+            }
+            if (isSabr2DMode && resolvedCharacterMode === "shaykh_3d_halal") {
+              resolvedCharacterMode = "faceless_silhouettes";
+            }
 
             const hasExactWordTimings =
               Array.isArray(data.bulgarianWordTimings) && data.bulgarianWordTimings.length >= 6;
             const preHasVerifiedLiveCode = Boolean(
               data.motionStoryboard?.scenes?.some((s: any) => Boolean(s?.liveCodeVerified && s?.liveCode)),
             );
-            // ALWAYS generate live per-sentence animations, live 3D scene specs & live SFX fresh at render time
+            // ALWAYS generate live per-sentence animations & live SFX fresh at render time
             // so NO two videos ever repeat (only reuse a pre-built storyboard when explicitly requested via forceReuseStoryboard!)
             const canReusePreStoryboard =
+              !isSabr2DMode &&
               Boolean(data.forceReuseStoryboard) &&
               Boolean(
                 data.motionStoryboard &&
@@ -2289,12 +2338,14 @@ export async function executeRenderTask(opts: any): Promise<any> {
                       ? resolvedMotionPalette
                       : ((data.motionStoryboard as any)?.paletteId || "auto"),
                   wordTimings: hasExactWordTimings ? data.bulgarianWordTimings : undefined,
-                  overlayOn3DBackground: true,
+                  overlayOn3DBackground: isSabr2DMode ? false : true,
                   skipLiveAgents: false,
                   skipLiveCoder:
-                    resolvedVisualMode === "meshy_blender_3d" &&
-                    (data.kidsCinemaCharacters || data.kidsCinema?.characterMode || "shaykh_3d_halal") !==
-                      "faceless_silhouettes",
+                    isSabr2DMode ||
+                    (allowLegacy3D &&
+                      resolvedVisualMode === "meshy_blender_3d" &&
+                      (data.kidsCinemaCharacters || data.kidsCinema?.characterMode || "faceless_silhouettes") !==
+                        "faceless_silhouettes"),
                   qaRepairFeedback:
                     typeof data._qaRepairFeedback === "string" && data._qaRepairFeedback.trim()
                       ? data._qaRepairFeedback.trim()
@@ -2302,78 +2353,122 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 });
 
             (motionPlan as any).liveSeed = liveRenderSeed;
-            try {
-              const {
-                generateLiveShotPromptsAndCode,
-                synthesizeUniqueLive3DSpecForSentence,
-              } = await import("./live-animation-agents");
-              const needsLiveCode =
-                resolvedVisualMode !== "meshy_blender_3d" ||
-                (data.kidsCinemaCharacters || data.kidsCinema?.characterMode || "shaykh_3d_halal") ===
-                  "faceless_silhouettes";
-              if (needsLiveCode && !canReusePreStoryboard && motionPlan.scenes.every((s: any) => !s?.liveCodeVerified)) {
-                const liveFallback = await generateLiveShotPromptsAndCode({
-                  title: data.title || "Ислямско напомняне",
-                  palette: motionPlan.palette,
-                  videoLiveNonce: liveRenderSeed,
-                  offline: true,
-                  segments: motionPlan.scenes.map((s: any) => ({
-                    text: s.spokenText || "",
-                    duration: s.durationSec,
-                  })),
+
+            let sabr2DPlan: Sabr2DStoryPlan | undefined;
+            if (isSabr2DMode) {
+              const hasSabr2DRepairOverride = Boolean(
+                (typeof data._sabr2dRepairSeed === "string" && data._sabr2dRepairSeed.trim().length > 0) ||
+                  data._sabr2dSymbolicFallback,
+              );
+              const directorSabrPlan = motionPlan.sabr2DPlan;
+              if (
+                directorSabrPlan &&
+                !hasSabr2DRepairOverride &&
+                Array.isArray(directorSabrPlan.beats) &&
+                directorSabrPlan.beats.length > 0
+              ) {
+                sabr2DPlan = directorSabrPlan;
+              } else {
+                const { buildSabr2DStoryPlan } = await import("./sabr-2d-director");
+                const spokenScriptForPlan =
+                  scriptText ||
+                  motionPlan.scenes
+                    .map((sc: any) => String(sc.spokenText || "").trim())
+                    .filter(Boolean)
+                    .join(" ") ||
+                  String(data.title || "Ислямско напомняне");
+                const quranArabicForPlan =
+                  String(data.quranIntroMeta?.arabicText || data.arabic || "").trim() || undefined;
+                sabr2DPlan = await buildSabr2DStoryPlan({
+                  scriptText: spokenScriptForPlan,
+                  totalDurationSec: audioDur,
+                  titleText: seriesTitleContext || String(data.title || data.topic || ""),
+                  quranArabic: quranArabicForPlan,
+                  wordTimings: hasExactWordTimings ? data.bulgarianWordTimings : undefined,
+                  characterMode: resolvedCharacterMode === "none" ? "none" : "faceless_silhouettes",
+                  seedHint: String(data._sabr2dRepairSeed || data.title || ""),
+                  symbolicOnlyOverride: Boolean(data._sabr2dSymbolicFallback),
                 });
-                for (const shot of liveFallback.shots) {
-                  const targetSc = motionPlan.scenes[shot.sceneIndex];
-                  if (!targetSc) continue;
-                  targetSc.liveFramePrompt = shot.framePrompt;
-                  if (shot.verified && shot.liveCode) {
-                    targetSc.liveCode = shot.liveCode;
-                    targetSc.liveCodeVerified = true;
-                  }
-                }
+                motionPlan.sabr2DPlan = sabr2DPlan;
               }
-              if (!(canReusePreStoryboard && Boolean(data._preparedShardStoryboard))) {
-                const usedSigs = new Set<string>();
-                for (const sc of motionPlan.scenes) {
-                  const remixedSpec = synthesizeUniqueLive3DSpecForSentence({
-                    spokenText: sc.spokenText || "",
-                    sceneIndex: sc.index,
-                    totalScenes: motionPlan.scenes.length,
-                    paletteId: motionPlan.paletteId,
+              console.log(
+                `[server-render] 🎨 Pure 2D @sabr.stories4 story plan ready (${sabr2DPlan?.beats?.length ?? 0} beats, characterMode=${resolvedCharacterMode}, symbolicFallback=${Boolean(data._sabr2dSymbolicFallback)}, zero 3D/Blender).`,
+              );
+            } else {
+              try {
+                const {
+                  generateLiveShotPromptsAndCode,
+                  synthesizeUniqueLive3DSpecForSentence,
+                } = await import("./live-animation-agents");
+                const needsLiveCode =
+                  !allowLegacy3D ||
+                  resolvedVisualMode !== "meshy_blender_3d" ||
+                  (data.kidsCinemaCharacters || data.kidsCinema?.characterMode || "faceless_silhouettes") ===
+                    "faceless_silhouettes";
+                if (needsLiveCode && !canReusePreStoryboard && motionPlan.scenes.every((s: any) => !s?.liveCodeVerified)) {
+                  const liveFallback = await generateLiveShotPromptsAndCode({
+                    title: data.title || "Ислямско напомняне",
+                    palette: motionPlan.palette,
                     videoLiveNonce: liveRenderSeed,
-                    usedSignatures: usedSigs,
-                    aiOverrides: sc.liveFramePrompt?.live3DSpec,
-                    storyScene: sc.blenderStoryScene,
-                    useCharacter: sc.liveFramePrompt?.useCharacter,
+                    offline: true,
+                    segments: motionPlan.scenes.map((s: any) => ({
+                      text: s.spokenText || "",
+                      duration: s.durationSec,
+                    })),
                   });
-                  if (sc.liveFramePrompt) {
-                    sc.liveFramePrompt = { ...sc.liveFramePrompt, live3DSpec: remixedSpec };
-                  } else {
-                    sc.liveFramePrompt = {
-                      sceneIndex: sc.index,
-                      shotTitleBg: `${sc.headlineTop || ""} ${sc.headlineAccent || ""}`.trim() || `СЦЕНА ${sc.index + 1}`,
-                      stageIntegrationNote: "Live procedural 1080p world",
-                      startX: 460,
-                      endX: 540,
-                      startDepth: 0.25,
-                      endDepth: 0.15,
-                      keyframes: {
-                        p00_start: sc.spokenText || "",
-                        p33_action: sc.spokenText || "",
-                        p66_climax: sc.spokenText || "",
-                        p100_resolve: sc.spokenText || "",
-                      },
-                      propsAndEffects: [],
-                      useCharacter: true,
-                      symbolicOnly: false,
-                      blenderStoryScene: sc.blenderStoryScene || "story_sanctuary_gate_opening",
-                      live3DSpec: remixedSpec,
-                    };
+                  for (const shot of liveFallback.shots) {
+                    const targetSc = motionPlan.scenes[shot.sceneIndex];
+                    if (!targetSc) continue;
+                    targetSc.liveFramePrompt = shot.framePrompt;
+                    if (shot.verified && shot.liveCode) {
+                      targetSc.liveCode = shot.liveCode;
+                      targetSc.liveCodeVerified = true;
+                    }
                   }
                 }
+                if (!(canReusePreStoryboard && Boolean(data._preparedShardStoryboard))) {
+                  const usedSigs = new Set<string>();
+                  for (const sc of motionPlan.scenes) {
+                    const remixedSpec = synthesizeUniqueLive3DSpecForSentence({
+                      spokenText: sc.spokenText || "",
+                      sceneIndex: sc.index,
+                      totalScenes: motionPlan.scenes.length,
+                      paletteId: motionPlan.paletteId,
+                      videoLiveNonce: liveRenderSeed,
+                      usedSignatures: usedSigs,
+                      aiOverrides: sc.liveFramePrompt?.live3DSpec,
+                      storyScene: sc.blenderStoryScene,
+                      useCharacter: sc.liveFramePrompt?.useCharacter,
+                    });
+                    if (sc.liveFramePrompt) {
+                      sc.liveFramePrompt = { ...sc.liveFramePrompt, live3DSpec: remixedSpec };
+                    } else {
+                      sc.liveFramePrompt = {
+                        sceneIndex: sc.index,
+                        shotTitleBg: `${sc.headlineTop || ""} ${sc.headlineAccent || ""}`.trim() || `СЦЕНА ${sc.index + 1}`,
+                        stageIntegrationNote: "Live procedural 1080p world",
+                        startX: 460,
+                        endX: 540,
+                        startDepth: 0.25,
+                        endDepth: 0.15,
+                        keyframes: {
+                          p00_start: sc.spokenText || "",
+                          p33_action: sc.spokenText || "",
+                          p66_climax: sc.spokenText || "",
+                          p100_resolve: sc.spokenText || "",
+                        },
+                        propsAndEffects: [],
+                        useCharacter: true,
+                        symbolicOnly: false,
+                        blenderStoryScene: sc.blenderStoryScene || "story_sanctuary_gate_opening",
+                        live3DSpec: remixedSpec,
+                      };
+                    }
+                  }
+                }
+              } catch (liveSpecErr) {
+                console.warn("[server-render] Live directive seed sync note:", liveSpecErr);
               }
-            } catch (liveSpecErr) {
-              console.warn("[server-render] Live 3D directive seed sync note:", liveSpecErr);
             }
 
             const motionBgPath = path.join(tmpDir, `motion_bg_${Date.now()}.mp4`);
@@ -2387,6 +2482,8 @@ export async function executeRenderTask(opts: any): Promise<any> {
             let renderedViaRemotion = false;
             const remotionMode = (process.env.REMOTION_RENDER_MODE || "blender").toLowerCase();
             if (
+              !isSabr2DMode &&
+              allowLegacy3D &&
               (remotionMode === "remotion" || remotionMode === "local") &&
               resolvedVisualMode !== "live_tiktok_cinema" &&
               resolvedVisualMode !== "kids_cinema"
@@ -2409,48 +2506,31 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   console.log(`[server-render] Rendered via Remotion 3D + 2D Silhouette + Herk Edit Kit -> ${motionBgPath}`);
                 }
               } catch (remErr) {
-                console.warn("[server-render] Remotion bridge error, falling back to Blender/Canvas:", remErr);
+                console.warn("[server-render] Remotion bridge error, falling back to Canvas:", remErr);
               }
             }
 
+            const wants1080pMaster = data.quality !== "720p" || Boolean(data.isAutopilot);
+            const motionRenderFps = wants1080pMaster
+              ? Math.max(
+                  30,
+                  Math.min(60, Number((typeof process !== "undefined" && process.env?.MOTION_RENDER_FPS) || 60)),
+                )
+              : 30;
+
             if (!renderedViaRemotion) {
-              // PRIMARY 3D ENGINE: Meshy PBR GLB + True Multi-Frame Animated Blender 4.2 Cycles 3D Story Engine!
-              // Falls back gracefully to @tanzil_quran 60fps flat-vector only if Blender binary is not installed locally.
+              // Legacy Blender 3D / AI Cinema Film engines stay strictly opt-in behind NUR_ALLOW_LEGACY_3D === "true".
+              // Pure 2D sabr_stories_2d skips all Blender 3D / Remotion 3D invocations completely.
               let blenderBundle: import("./blender-3d-bridge").Blender3DAssetBundle | null = null;
               let hostHasBlender = false;
-              try {
-                const { checkBlender4AvailabilityDirect } = await import("./blender-3d-bridge");
-                const blCheck = await checkBlender4AvailabilityDirect();
-                hostHasBlender = Boolean(blCheck.installed);
-              } catch {}
-              const seriesTitleContext = [
-                data.reference,
-                data.scriptureReference,
-                data.topic,
-                data.title,
-              ]
-                .map((v) => String(v || "").trim())
-                .filter(Boolean)
-                .join(" • ");
-              let resolvedCharacterMode: "shaykh_3d_halal" | "faceless_silhouettes" | "none" =
-                (data.kidsCinemaCharacters || data.kidsCinema?.characterMode) as any;
-              if (!resolvedCharacterMode) {
+              if (!isSabr2DMode && allowLegacy3D) {
                 try {
-                  const { readAutopilotConfigDirect } = await import("./autopilot.functions");
-                  const apCfg: any = await readAutopilotConfigDirect();
-                  if (apCfg?.kidsCinemaCharacters) {
-                    resolvedCharacterMode = apCfg.kidsCinemaCharacters as any;
-                  }
+                  const { checkBlender4AvailabilityDirect } = await import("./blender-3d-bridge");
+                  const blCheck = await checkBlender4AvailabilityDirect();
+                  hostHasBlender = Boolean(blCheck.installed);
                 } catch {}
               }
-              if (
-                resolvedCharacterMode !== "shaykh_3d_halal" &&
-                resolvedCharacterMode !== "faceless_silhouettes" &&
-                resolvedCharacterMode !== "none"
-              ) {
-                resolvedCharacterMode = "shaykh_3d_halal";
-              }
-              if (resolvedVisualMode === "meshy_blender_3d") {
+              if (!isSabr2DMode && allowLegacy3D && resolvedVisualMode === "meshy_blender_3d") {
                 const exportShardsDir = (process.env.BLENDER_EXPORT_SHARDS_DIR || "").trim();
                 try {
                   const { renderMeshyBlender3DStoryBundle } = await import("./blender-3d-bridge");
@@ -2528,7 +2608,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 if (!blenderBundle) {
                   motionPlan.artEngine = "live_tiktok_cinema";
                 }
-              } else if (resolvedVisualMode === "ai_cinema_film") {
+              } else if (!isSabr2DMode && allowLegacy3D && resolvedVisualMode === "ai_cinema_film") {
                 try {
                   const { renderAiCinemaFilmBundle } = await import("./ai-cinema-film-engine");
                   blenderBundle = await renderAiCinemaFilmBundle({
@@ -2549,7 +2629,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 if (!blenderBundle) {
                   motionPlan.artEngine = "live_tiktok_cinema";
                 }
-              } else if (motionPlan.artEngine === "cinema_3d") {
+              } else if (!isSabr2DMode && allowLegacy3D && motionPlan.artEngine === "cinema_3d") {
                 try {
                   const { renderBlender3DAssetsForVideo } = await import("./blender-3d-bridge");
                   blenderBundle = await renderBlender3DAssetsForVideo({
@@ -2570,8 +2650,6 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   console.warn("[server-render] Blender 3D Studio non-fatal fallback to Tanzil Vector 2D:", blErr);
                 }
               }
-
-              const wants1080pMaster = data.quality !== "720p" || Boolean(data.isAutopilot);
 
               // KIDS-CINEMA: await the prefetched plates and map shots onto the real word timings.
               let kidsCinemaAssets: import("./kids-cinema-types").KidsCinemaRenderAssets | null = null;
@@ -2609,15 +2687,30 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 (process.env.BLENDER_PRERENDERED_SHARDS_DIR || "").trim() ||
                   (process.env.BLENDER_GPU_WORKER_URL || "").trim(),
               );
-              data._renderQualityTelemetry = {
-                requested3DEngine:
-                  resolvedVisualMode === "meshy_blender_3d" && (hostHasBlender || hasPreRenderedOrGpu3D),
-                usedBlender3D: Boolean(blenderBundle),
-                animated3DSceneCount,
-                singlePassMaster: wants1080pMaster,
-                expectedFps: wants1080pMaster ? 60 : 30,
-                expectDynamicAnimation: resolvedVisualMode !== "kids_cinema",
-              };
+              data._renderQualityTelemetry = isSabr2DMode
+                ? {
+                    requested3DEngine: false,
+                    usedBlender3D: false,
+                    animated3DSceneCount: 0,
+                    engineKind: "sabr_stories_2d",
+                    rendered2DBeatCount: sabr2DPlan?.beats?.length ?? motionPlan.scenes.length,
+                    singlePassMaster: wants1080pMaster,
+                    expectedFps: motionRenderFps,
+                    expectDynamicAnimation: true,
+                  }
+                : {
+                    requested3DEngine:
+                      allowLegacy3D &&
+                      resolvedVisualMode === "meshy_blender_3d" &&
+                      (hostHasBlender || hasPreRenderedOrGpu3D),
+                    usedBlender3D: Boolean(blenderBundle),
+                    animated3DSceneCount,
+                    engineKind: Boolean(blenderBundle) ? "blender_3d" : "pure_2d",
+                    rendered2DBeatCount: motionPlan.scenes.length,
+                    singlePassMaster: wants1080pMaster,
+                    expectedFps: motionRenderFps,
+                    expectDynamicAnimation: resolvedVisualMode !== "kids_cinema",
+                  };
 
               try {
                 await renderMotionGraphicsVideoToMp4({
@@ -2633,8 +2726,11 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   text3d: text3dTrack,
                   blenderBundle,
                   kidsCinema: kidsCinemaAssets,
+                  sabr2DPlan,
                   characterMode:
-                    resolvedVisualMode === "meshy_blender_3d" || resolvedVisualMode === "ai_cinema_film"
+                    isSabr2DMode ||
+                    (allowLegacy3D &&
+                      (resolvedVisualMode === "meshy_blender_3d" || resolvedVisualMode === "ai_cinema_film"))
                       ? resolvedCharacterMode
                       : undefined,
                   titleText: seriesTitleContext || String(data.title || data.topic || ""),
@@ -2692,7 +2788,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
               console.warn("[server-render] Salafi Halal SFX WAV fallback to wind transitions:", sfxErr);
             }
             console.log(
-              `[server-render] Salafi 30fps Motion Graphics ready (palette=${motionPlan.paletteId}, ${motionPlan.scenes.length} live scenes):`,
+              isSabr2DMode
+                ? `[server-render] Pure 2D @sabr.stories4 master ready (${sabr2DPlan?.beats?.length ?? motionPlan.scenes.length} beats, ${motionRenderFps}fps, zero 3D/Blender):`
+                : `[server-render] Salafi Motion Graphics ready (palette=${motionPlan.paletteId}, ${motionPlan.scenes.length} live scenes):`,
               finalBgPath,
             );
           } catch (motionErr) {
@@ -4196,91 +4294,18 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
   let recoveredCount = 0;
   let upgradedLegacyCount = 0;
   try {
-    let apCfg: any = null;
     try {
       const { ensureAutopilotConfigMigratedOnDiskDirect } = await import("./autopilot.functions");
-      const mig = await ensureAutopilotConfigMigratedOnDiskDirect();
-      apCfg = mig.config;
+      await ensureAutopilotConfigMigratedOnDiskDirect();
     } catch {}
 
-    const targetVisualMode = apCfg?.visualMode || "meshy_blender_3d";
-    const wantsBlender3dV2 = !apCfg || targetVisualMode === "meshy_blender_3d";
-    const legacyEngines = new Set([
-      "kids_cinema",
-      "live_tiktok_cinema",
-      "motion_graphics",
-      "tanzil_vector",
-    ]);
-
-    const fs = (await import("fs")).promises;
-    const path = await import("path");
-    const jobsDir = await getJobsDir();
+    const allowLegacy3D = process.env.NUR_ALLOW_LEGACY_3D === "true";
 
     await withJobsLock(async () => {
       const jobs = await loadJobs();
       let modified = false;
       for (const j of jobs) {
         if (!j || cancelledRenderJobIds.has(j.id)) continue;
-        const isAutoJob = Boolean(j.isAutopilot || j.data?.isAutopilot);
-
-        // 1. Auto-upgrade future scheduled pre-rendered Autopilot jobs that have NOT yet been uploaded to TikTok
-        //    and were rendered with pre-Blender-3D-Engine-2.0 modes (>= 10 min before publish).
-        if (
-          j.status === "completed" &&
-          isAutoJob &&
-          wantsBlender3dV2 &&
-          j.data &&
-          !j.tiktokPublished &&
-          !j.data._upgradedToBlender3dV2 &&
-          typeof j.scheduledPublishAtMs === "number" &&
-          j.scheduledPublishAtMs > Date.now() + 10 * 60 * 1000
-        ) {
-          const wasLegacyEngine =
-            !j.data.visualMode || legacyEngines.has(String(j.data.visualMode));
-
-          if (wasLegacyEngine) {
-            const diskAudioPath = path.join(jobsDir, `${j.id}_audio.mp3`);
-            const hasDiskAudio = await fs
-              .stat(diskAudioPath)
-              .then((st) => st.size > 512)
-              .catch(() => false);
-            const hasScriptOrAudio =
-              hasDiskAudio ||
-              Boolean(j.data.audioUrl) ||
-              String(j.data.bulgarian || j.data.script || "").trim().length > 15;
-
-            if (hasScriptOrAudio) {
-              console.log(
-                `[server-recovery] 🔄 Upgrading pre-rendered scheduled Autopilot job ${j.id} ("${j.title}") -> meshy_blender_3d (Blender 4.2 Real 3D Engine 2.0 + 23-bone Pixar Rig) before scheduled upload!`,
-              );
-              if (Array.isArray(j.data._preIntroWordTimings) && j.data._preIntroWordTimings.length > 0) {
-                j.data.bulgarianWordTimings = j.data._preIntroWordTimings.map((t: any) => ({ ...t }));
-              }
-              j.data = {
-                ...j.data,
-                isAutopilot: true,
-                visualMode: "meshy_blender_3d",
-                kidsCinemaStyle: "stylized_3d_pixar",
-                kidsCinemaCharacters: "shaykh_3d_halal",
-                forceReuseStoryboard: false,
-                motionStoryboard: undefined,
-                kidsCinemaPlan: undefined,
-                kidsCinemaPlates: undefined,
-                quranIntroMeta: undefined,
-                _upgradedToBlender3dV2: true,
-              };
-              if (hasDiskAudio && !j.data.audioFilePath) {
-                j.data.audioFilePath = diskAudioPath;
-              }
-              j.status = "queued";
-              j.completedAt = undefined;
-              (j as any).qaReport = undefined;
-              modified = true;
-              recoveredCount++;
-              upgradedLegacyCount++;
-            }
-          }
-        }
 
         if ((j.status === "rendering" || j.status === "queued") && j.data) {
           const rtCur = getRenderRuntime().currentRenderingJobId;
@@ -4292,25 +4317,29 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
             modified = true;
             recoveredCount++;
           }
-          if (isAutoJob && wantsBlender3dV2 && rtCur !== j.id && !j.data._upgradedToBlender3dV2) {
-            const hasLegacyQueuedMode =
-              !j.data.visualMode || legacyEngines.has(String(j.data.visualMode));
-            if (hasLegacyQueuedMode) {
-              j.data = {
-                ...j.data,
-                isAutopilot: true,
-                visualMode: "meshy_blender_3d",
-                kidsCinemaStyle: "stylized_3d_pixar",
-                kidsCinemaCharacters: "shaykh_3d_halal",
-                forceReuseStoryboard: false,
-                motionStoryboard: undefined,
-                kidsCinemaPlan: undefined,
-                kidsCinemaPlates: undefined,
-                _upgradedToBlender3dV2: true,
-              };
-              modified = true;
-              upgradedLegacyCount++;
-            }
+          if (
+            !allowLegacy3D &&
+            rtCur !== j.id &&
+            (j.data.visualMode === "meshy_blender_3d" ||
+              j.data.visualMode === "ai_cinema_film" ||
+              j.data.kidsCinemaCharacters === "shaykh_3d_halal")
+          ) {
+            console.log(
+              `[server-recovery] 🎨 Migrating legacy 3D queued job ${j.id} ("${j.title}") -> sabr_stories_2d (100% Pure 2D @sabr.stories4).`,
+            );
+            j.data = {
+              ...j.data,
+              visualMode: "sabr_stories_2d",
+              kidsCinemaStyle: "flat_vector_safideen",
+              kidsCinemaCharacters: "faceless_silhouettes",
+              forceReuseStoryboard: false,
+              motionStoryboard: undefined,
+              kidsCinemaPlan: undefined,
+              kidsCinemaPlates: undefined,
+              _migratedToPure2DSabr: true,
+            };
+            modified = true;
+            upgradedLegacyCount++;
           }
           if (rtCur !== j.id && !backgroundRenderQueue.some((item) => item.id === j.id)) {
             backgroundRenderQueue.push({
@@ -4770,10 +4799,10 @@ export async function startServerRenderJobDirect(input: {
       );
       const apCfg = await readAutopilotConfigDirect();
       if (!enrichedData.visualMode) {
-        enrichedData.visualMode = apCfg.visualMode || "kids_cinema";
+        enrichedData.visualMode = apCfg.visualMode || "sabr_stories_2d";
       }
       if (!enrichedData.kidsCinemaCharacters) {
-        enrichedData.kidsCinemaCharacters = apCfg.kidsCinemaCharacters || "none";
+        enrichedData.kidsCinemaCharacters = apCfg.kidsCinemaCharacters || "faceless_silhouettes";
       }
       if (!enrichedData.kidsCinemaStyle || enrichedData.kidsCinemaStyle === "auto_live_rotate") {
         const g = globalThis as any;

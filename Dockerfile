@@ -10,7 +10,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     PATH="/opt/venv/bin:${PATH}"
 
-# 1. System multimedia, fontconfig & Python runtime (ffmpeg includes both ffmpeg & ffprobe)
+# 1. System multimedia, fontconfig & Python runtime (Pure 2D Skia/Canvas + FFmpeg 1080p60 — zero Blender)
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ffmpeg \
       python3 \
@@ -22,16 +22,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       fonts-noto-color-emoji \
       ca-certificates \
       curl \
-      xz-utils \
-      libxi6 \
-      libxrender1 \
-      libxfixes3 \
-      libxkbcommon0 \
-      libgl1 \
-      libsm6 \
-      libice6 \
-    && mkdir -p /opt/blender \
-    && curl -fsSL https://download.blender.org/release/Blender4.2/blender-4.2.9-linux-x64.tar.xz | tar -xJ --strip-components=1 -C /opt/blender \
     && python3 -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
     && /opt/venv/bin/pip install --no-cache-dir \
@@ -40,10 +30,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       uvicorn \
       pydantic \
       faster-whisper \
-      onnxruntime \
-      numpy \
-      pillow \
-      huggingface-hub \
       playwright \
     && /opt/venv/bin/playwright install --with-deps chromium \
     && chmod -R a+rX /ms-playwright /opt/venv \

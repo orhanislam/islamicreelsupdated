@@ -14,18 +14,20 @@ export const POST_RENDER_VISION_QA_SYSTEM_RULES = `ПРОВЕРИ СТРИКТН
 1. Дали някой кадър е напълно черен, празен или визуално счупен?
 2. Дали горното заглавие, баджът/етикетът (напр. „КОРАН НА БЪЛГАРСКИ“, „СЪКРОВИЩА ОТ СУННАТА“), подзаглавието, централната графика или долните субтитри се застъпват/припокриват нечетливо, или дума е грубо срязана наполовина (напр. „МУХАМ“ вместо „МУХАММАД“)? Ако има застъпване или срязано свещено име — ВЪРНИ passed: false!
 3. Дали горното заглавие влиза в най-горните 14% на екрана (зоната на TikTok Search бара) или дали някой текст докосва/излиза близо до левия или десния ръб на екрана (трябва да има чист отстъп отляво и отдясно!), или има счупени символи (квадратчета/??? вместо кирилица)?
-4. Дали има забранени реалистични човешки лица с лицеви черти (очи, вежди, нос или уста) или животни? (ВАЖНО ХАЛАЛ ПРАВИЛО: Стилизираният 3D Салафи Халал Шейх БЕЗ лицеви черти — гладък лик без очи, без нос и без уста, със Сунна брада, бял тоуб, шимаг и бишт — както и стилизираният безлик брат от @sabr.stories4 със ставно тяло в 3D Blender светове и плоските 2D силуети без лица са 100% ХАЛАЛ и ПОЗВОЛЕНИ! Върни passed: false САМО ако видиш реални очи/нос/уста или животно!)
+4. СТРИКТНИ 100% ЧИСТО-2D САЛАФИ ХАЛАЛ ПРАВИЛА: Провери за забранени изображения — каквито и да е лицеви черти (очи, вежди, нос или уста), жени, реалистични човешки фигури, животни или птици, изображения на Пророци или Ангели, както и музикални инструменти! (ВАЖНО ХАЛАЛ ПРАВИЛО: Минималистичните безлики 2D stickman / силуетни фигури в стил @sabr.stories4 с напълно празна гладка кръгла глава — 0 очи, 0 вежди, 0 нос, 0 уста — и куфи шапка, както и чистите 2D архитектурни, природни и калиграфски сцени са 100% ХАЛАЛ и ПОЗВОЛЕНИ! Върни passed: false при всякакви лицеви черти, жени, реалистични хора, животни/птици, изображения на Пророци/Ангели или музикални инструменти!)
 5. Дали има предмети, напомнящи магия, гадание или окултизъм (кристална топка, стъклена/светеща сфера на пиедестал, олтар, амулет, талисман, синьо око против уроки, окултен знак)? Ако има — ВЪРНИ passed: false!
 6. СМИСЛОВО ЕДИНСТВО (ЗАГЛАВИЕ СРЕЩУ ХАДИС/АЯТ): Провери дали горното заглавие на екрана отговаря на темата от изговорения текст/субтитрите! Ако заглавието горе обещава една тема (напр. „Защо отговорът на дуата Ви не закъснява“), а целият хадис/аят във видеото е за съвсем друга несвързана тема (напр. сражаване, зекят и неприкосновеност на имота) — ВЪРНИ passed: false!
 7. ЧИСТА БЪЛГАРСКА КИРИЛИЦА БЕЗ БЪГОВЕ (OCR ПРОВЕРКА): Провери абсолютно всички надписи в кадрите за слепени кирилско-латински думи или програмни грешки (напр. „УПОRESOURCE“, „LOADING“, „UNDEFINED“, английски етикети вместо български, сгрешени букви)! Единственият позволен латински надпис е водният знак „@ORHAN.ISLAM“ долу. Ако видиш дори 1 смесена кирилско-латинска дума — ВЪРНИ passed: false!
 8. РЕАЛНА СЮЖЕТНА ПРОМЯНА НА СЦЕНИТЕ: Провери дали сцените се сменят и развиват визуално между кадрите! Ако всички или повечето кадри показват една и съща повтаряща се сива каменна арка/коридор или замръзнала статична картинка без реална визуална промяна, свързана с изговореното — ВЪРНИ passed: false!
-9. ФИЛМОВО 1080p 3D КАЧЕСТВО И РЯЗКОСТ (НУЛА РАЗМАЗВАНЕ): Провери внимателно 1080p кадрите и 1:1 централния 540x540 детайлен кроп! Ако 3D сцената или героят изглеждат размазани, восъчни, с ниска резолюция, разтегнат замъглен фон/небе, плосък едноцветен зелен блок вместо килим, или груб зърнист 3D шум — ВЪРНИ passed: false!
-10. НУЛА ПРИЗРАЧНО РАЗДВОЯВАНЕ (GHOSTING) И ДУБЛИРАНИ НАДПИСИ: Провери ръцете, дрехите и контурите на героя за двойни призрачни очертания/размазани крайници от лоша интерполация, както и за дублирани/натрупани призиви (напр. „СПОДЕЛЕТЕ С БЛИЗКИТЕ“ + „+ ПОСЛЕДВАЙ“ през гърдите на героя + същия текст в субтитрите едновременно)! При ghosting или текст, режещ героя в средата — ВЪРНИ passed: false!`;
+9. 1080p ЧИСТО-2D МИНИМАЛИСТИЧНО РЕДАКЦИОННО КАЧЕСТВО (@sabr.stories4): Провери внимателно 1080p кадрите и 1:1 централния 540x540 детайлен кроп за остри, чисти 2D векторни линии, тъмен обсидианов или богат cel-shaded 2D фон, ясни висококонтрастни двуцветни бели + златисто-кехлибарени главни субтитри, нула пикселизация и нула празен едноцветен грешен кадър! ВАЖНО: НЕ наказвай минималистичните тъмни обсидианови сцени за умишлено тъмно негативно пространство — то е съзнателен стил на @sabr.stories4! Върни passed: false САМО при реално размазване, груба пикселизация или празен счупен кадър!
+10. ЧИСТА 2D КОМПОЗИЦИЯ, НУЛА ПРИЗРАЧНО РАЗДВОЯВАНЕ (GHOSTING) И ДУБЛИРАНИ НАДПИСИ: Провери субтитрите, баджовете и 2D композицията — субтитрите НЕ бива да застъпват главата на 2D силуета/stickman фигурата, не бива да има отрязан кирилски текст, дублирани/натрупани призиви (напр. „СПОДЕЛЕТЕ С БЛИЗКИТЕ“ + „+ ПОСЛЕДВАЙ“ едновременно върху фигурата), нито призрачно раздвояване (ghosting) по контурите! При застъпване на главата, отрязана кирилица, дублиран CTA или ghosting — ВЪРНИ passed: false!`;
 
 export interface RenderQualityTelemetry {
   requested3DEngine?: boolean;
   usedBlender3D?: boolean;
   animated3DSceneCount?: number;
+  engineKind?: "sabr_stories_2d" | "pure_2d" | "blender_3d";
+  rendered2DBeatCount?: number;
   singlePassMaster?: boolean;
   expectedFps?: number;
   expectDynamicAnimation?: boolean;
@@ -61,6 +63,8 @@ export interface PostRenderQAReport {
   durationSec: number;
   fileSizeBytes: number;
   videoBitrateKbps?: number;
+  engineKind?: "sabr_stories_2d" | "pure_2d" | "blender_3d";
+  rendered2DBeatCount?: number;
   usedBlender3D?: boolean;
   animated3DSceneCount?: number;
   stageLaplacianVariance?: number;
@@ -73,15 +77,16 @@ export interface PostRenderQAReport {
 }
 
 /**
- * Pure deterministic sharpness analyzer on the 3D stage center ROI (x: 12%..88%, y: 30%..60%),
+ * Pure deterministic sharpness analyzer on the center stage ROI (x: 12%..88%, y: 30%..60%),
  * strictly excluding top titles (y<28%) and bottom subtitles/follow pills (y>62%).
- * Calibrated empirically: blurry quarter-res/minterpolate frame (`IMG_6134.png`) scores
- * laplacianVariance ≈ 6.38, tenengradMean ≈ 18.55; crisp 1080p Cycles Ultra 3.0 scores >= 35..250+.
+ * Supports calibrated Pure-2D thresholds (minimalist obsidian dark-void / flat cel-shaded vectors
+ * naturally have smooth negative space) alongside legacy 3D PBR thresholds.
  */
 export function measureStageSharpnessMetrics(
   rgba: Uint8Array | Buffer,
   width: number,
   height: number,
+  options?: { isPure2D?: boolean },
 ): StageSharpnessMetrics {
   const W = Math.max(16, Math.floor(width));
   const H = Math.max(16, Math.floor(height));
@@ -142,8 +147,11 @@ export function measureStageSharpnessMetrics(
   const coarseEnergy = coarseN > 0 ? coarseLapSqSum / coarseN : 1;
   const highFreqRatio = coarseEnergy > 0.01 ? laplacianVariance / coarseEnergy : 0;
 
-  // Fail-closed blur threshold calibrated against real blurry renders (IMG_6134 = 6.38 / 18.55):
-  const isBlurry = laplacianVariance < 16.0 || (laplacianVariance < 24.0 && tenengradMean < 24.0);
+  // Calibrated blur threshold: Pure 2D minimalist obsidian/cel-shaded scenes have large intentional smooth regions,
+  // so only fail on genuinely empty/uniformly blurred frames (laplacianVariance < 1.5 && tenengradMean < 3.5).
+  const isBlurry = options?.isPure2D
+    ? laplacianVariance < 1.5 && tenengradMean < 3.5
+    : laplacianVariance < 16.0 || (laplacianVariance < 24.0 && tenengradMean < 24.0);
 
   return {
     laplacianVariance: Number(laplacianVariance.toFixed(2)),
@@ -532,8 +540,15 @@ export async function runPostRenderQAGate(params: {
   if (hasVideo && videoProfile && !videoProfile.toLowerCase().includes("high")) {
     issues.push(`Ниско качество H.264 профил (${videoProfile} вместо High).`);
   }
-  if (hasVideo && width >= 1080 && durationSec >= 8 && videoBitrateKbps > 0 && videoBitrateKbps < 2200) {
-    issues.push(`Твърде нисък видео битрейт за 1080p HD (${videoBitrateKbps} kbps < 2200 kbps).`);
+  const isPure2DEngine =
+    params.renderTelemetry?.engineKind === "sabr_stories_2d" ||
+    params.renderTelemetry?.engineKind === "pure_2d";
+  if (hasVideo && width >= 1080 && durationSec >= 8 && videoBitrateKbps > 0) {
+    if (isPure2DEngine && videoBitrateKbps < 600) {
+      issues.push(`Твърде нисък видео битрейт за 1080p 2D HD (${videoBitrateKbps} kbps < 600 kbps).`);
+    } else if (!isPure2DEngine && videoBitrateKbps < 2200) {
+      issues.push(`Твърде нисък видео битрейт за 1080p HD (${videoBitrateKbps} kbps < 2200 kbps).`);
+    }
   }
   if (
     hasVideo &&
@@ -546,13 +561,24 @@ export async function runPostRenderQAGate(params: {
   }
   // CRITICAL PERMANENT GUARD: Never silently publish a flat-2D fallback when Blender 4.2 Cycles 3D was requested!
   if (
-    params.renderTelemetry?.requested3DEngine &&
+    params.renderTelemetry?.requested3DEngine === true &&
     !params.renderTelemetry.usedBlender3D &&
     (params.renderTelemetry.animated3DSceneCount ?? 0) === 0
   ) {
     issues.push(
       "Критично: Blender 4.2 Cycles 3D двигателят не успя да генерира 3D сцени и видеото падна на плосък 2D fallback (спряно преди качване в TikTok!).",
     );
+  }
+  if (isPure2DEngine) {
+    const beatCount = params.renderTelemetry?.rendered2DBeatCount;
+    console.log(
+      `[post-render-qa] 🎨 Pure 2D Telemetry: engine=${params.renderTelemetry?.engineKind}, beats=${beatCount ?? "n/a"}, fps=${fps}, res=${width}x${height}`,
+    );
+    if (typeof beatCount === "number" && beatCount <= 0) {
+      issues.push(
+        "Критично: Чистият 2D двигател не генерира валидни сюжетни сцени (rendered2DBeatCount=0).",
+      );
+    }
   }
   if (durationSec < 3.5) {
     issues.push(`Видеото е срязано твърде рано (${durationSec.toFixed(1)}s).`);
@@ -609,6 +635,7 @@ export async function runPostRenderQAGate(params: {
       videoPath: params.videoPath,
       durationSec,
       ffmpegPath: ffmpegBin,
+      engineKind: params.renderTelemetry?.engineKind,
     });
     stageLaplacianVariance = sharpAudit.medianLaplacianVariance;
     stageTenengradMean = sharpAudit.medianTenengradMean;
@@ -655,6 +682,8 @@ export async function runPostRenderQAGate(params: {
     durationSec: Number(durationSec.toFixed(2)),
     fileSizeBytes,
     videoBitrateKbps: videoBitrateKbps > 0 ? videoBitrateKbps : undefined,
+    engineKind: params.renderTelemetry?.engineKind,
+    rendered2DBeatCount: params.renderTelemetry?.rendered2DBeatCount,
     usedBlender3D: params.renderTelemetry?.usedBlender3D,
     animated3DSceneCount: params.renderTelemetry?.animated3DSceneCount,
     stageLaplacianVariance,
@@ -670,12 +699,13 @@ export async function runPostRenderQAGate(params: {
 /**
  * Deterministic Full-HD 1080p Sharpness (Laplacian Variance + Tenengrad Sobel Energy)
  * and Inter-Frame Double-Edge Ghosting Audit across 4 strategic timestamps + 1 consecutive
- * 3-frame burst (`fps=24`) at mid-video. Fails closed if the 3D stage is blurry or ghosted!
+ * 3-frame burst (`fps=24`) at mid-video. Calibrated for both Pure-2D minimalist vectors and legacy 3D.
  */
 export async function runSharpnessAndGhostingAudit(params: {
   videoPath: string;
   durationSec: number;
   ffmpegPath: string;
+  engineKind?: "sabr_stories_2d" | "pure_2d" | "blender_3d";
 }): Promise<{
   passed: boolean;
   medianLaplacianVariance?: number;
@@ -683,6 +713,8 @@ export async function runSharpnessAndGhostingAudit(params: {
   ghostingDetected: boolean;
   issues: string[];
 }> {
+  const isPure2D =
+    params.engineKind === "sabr_stories_2d" || params.engineKind === "pure_2d";
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "qa_sharp_"));
   const issues: string[] = [];
   try {
@@ -705,7 +737,7 @@ export async function runSharpnessAndGhostingAudit(params: {
           .ensureAlpha()
           .raw()
           .toBuffer({ resolveWithObject: true });
-        const m = measureStageSharpnessMetrics(data, info.width, info.height);
+        const m = measureStageSharpnessMetrics(data, info.width, info.height, { isPure2D });
         lapVals.push(m.laplacianVariance);
         tenVals.push(m.tenengradMean);
         if (m.isBlurry) blurryCount++;
@@ -718,8 +750,9 @@ export async function runSharpnessAndGhostingAudit(params: {
     const medianTen = sortedTen.length > 0 ? sortedTen[Math.floor(sortedTen.length / 2)] : undefined;
 
     if (lapVals.length >= 2 && blurryCount >= Math.ceil(lapVals.length * 0.75)) {
+      const frameLabel = isPure2D ? "2D кадри" : "3D кадри";
       issues.push(
-        `Ниска рязкост: размазани 3D кадри в централната сцена (Laplacian=${medianLap}, Tenengrad=${medianTen}; ${blurryCount}/${lapVals.length} кадъра под прага за 1080p острота).`,
+        `Ниска рязкост: размазани ${frameLabel} в централната сцена (Laplacian=${medianLap}, Tenengrad=${medianTen}; ${blurryCount}/${lapVals.length} кадъра под прага за 1080p острота).`,
       );
     }
 

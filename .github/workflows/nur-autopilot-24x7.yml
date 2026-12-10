@@ -1,4 +1,4 @@
-name: Nur 24/7 Autopilot & Cinema Ultra 3.0 (8-Way 1080p Blender 4.2 Matrix)
+name: Nur 24/7 Autopilot — Sabr 2D Cinema (1080p60)
 
 on:
   schedule:
@@ -12,47 +12,35 @@ on:
         default: ""
         type: string
       visual_mode:
-        description: "Визуален Двигател"
+        description: "Визуален Двигател (Pure 2D @sabr.stories4)"
         required: false
-        default: "meshy_blender_3d"
+        default: "sabr_stories_2d"
         type: choice
         options:
-          - meshy_blender_3d
-          - ai_cinema_film
+          - sabr_stories_2d
           - kids_cinema
           - live_tiktok_cinema
           - tanzil_vector
           - pexels_broll
       characters:
-        description: "3D Герой в сцените (70/30 Халал баланс)"
+        description: "2D Герой в сцените (100% Салафи Халал — без лица)"
         required: false
-        default: "shaykh_3d_halal"
+        default: "faceless_silhouettes"
         type: choice
         options:
-          - shaykh_3d_halal
-          - none
           - faceless_silhouettes
-      rife_2x:
-        description: "Neural RIFE v4.25 (24 -> 48 crisp 1080p frames без FFmpeg размазване)"
-        required: false
-        default: "true"
-        type: choice
-        options:
-          - "true"
-          - "false"
+          - none
       style:
-        description: "Художествен стил (при AI Kids-Cinema)"
+        description: "Художествен стил (2D палитра / AI илюстрация)"
         required: false
-        default: "stylized_3d_pixar"
+        default: "flat_vector_safideen"
         type: choice
         options:
-          - stylized_3d_pixar
-          - sabr_3d_diorama
-          - auto_live_rotate
-          - safideen_velvet_gold
-          - painterly_ghibli
-          - storybook_cartoon_saloon
           - flat_vector_safideen
+          - storybook_cartoon_saloon
+          - painterly_ghibli
+          - safideen_velvet_gold
+          - auto_live_rotate
       ai_tier:
         description: "AI Оркестратор (Шеф & Изпълнители)"
         required: false
@@ -97,16 +85,11 @@ concurrency:
 
 jobs:
   # ==========================================================================
-  # STAGE 1: FAST 3-SEC SCHEDULE GATE + SCRIPT / TTS / WHISPER / 8-SHARD PLAN
+  # SINGLE-JOB PURE 2D SABR CINEMA PIPELINE (~2–3 min, $0, 1080x1920 @ 60fps)
   # ==========================================================================
-  prepare-plan:
+  autopilot-2d-render-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    outputs:
-      SHOULD_RUN: ${{ steps.slot_check.outputs.SHOULD_RUN }}
-      USE_SHARD_MATRIX: ${{ steps.prepare_stage.outputs.USE_SHARD_MATRIX || 'false' }}
-      SHARDS_JSON: ${{ steps.prepare_stage.outputs.SHARDS_JSON || '[]' }}
-      RESOLVED_VISUAL_MODE: ${{ steps.prepare_stage.outputs.RESOLVED_VISUAL_MODE || 'meshy_blender_3d' }}
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -129,256 +112,47 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Fast 3-second Bulgarian Schedule Gate (Europe/Sofia)
-        id: slot_check
+        id: gate
         env:
           TRIGGER_MODE: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
           INPUT_AI_TIER: ${{ github.event.inputs.ai_tier }}
           VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
           VAR_AUTOPILOT_SCHEDULE_TIMES: ${{ vars.AUTOPILOT_SCHEDULE_TIMES }}
           VAR_AUTOPILOT_AI_TIER: ${{ vars.AUTOPILOT_AI_TIER }}
+          NUR_DISABLE_SERVER_RECOVERY: "true"
         run: npx tsx scripts/run-github-autopilot.ts --check-schedule-only
 
-      - name: Restore immutable 4K Poly Haven HDRI & 2K Fabric/Stone PBR Cache
-        if: steps.slot_check.outputs.SHOULD_RUN == 'true'
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/nur_polyhaven_cc0
-          key: nur-polyhaven-4k-v3-cache-${{ runner.os }}
-          restore-keys: |
-            nur-polyhaven-4k-v3-cache-
-
-      - name: Restore Hugging Face AI Cache (Faster-Whisper + Depth-Anything-V2)
-        if: steps.slot_check.outputs.SHOULD_RUN == 'true'
+      - name: Restore Hugging Face Whisper Cache
+        if: steps.gate.outputs.SHOULD_RUN == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: nur-whisper-depth3d-hf-v2-${{ runner.os }}
+          key: nur-whisper-hf-v3-${{ runner.os }}
           restore-keys: |
-            nur-whisper-depth3d-hf-v2-
-            nur-whisper-hf-v1-
+            nur-whisper-hf-v3-
+            nur-whisper-hf-
 
-      - name: Install FFmpeg & Whisper for Stage 1 Prepare
-        if: steps.slot_check.outputs.SHOULD_RUN == 'true'
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core
-          python3 -m pip install --break-system-packages --quiet edge-tts faster-whisper
-
-      - name: Stage 1 — Prepare Script, Voiceover, Whisper Alignment & 8-Way 3D Shard Manifests
-        id: prepare_stage
-        if: steps.slot_check.outputs.SHOULD_RUN == 'true'
-        env:
-          TRIGGER_MODE: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
-          INPUT_TOPIC: ${{ github.event.inputs.topic }}
-          INPUT_VISUAL_MODE: ${{ github.event.inputs.visual_mode }}
-          INPUT_CHARACTERS: ${{ github.event.inputs.characters }}
-          INPUT_STYLE: ${{ github.event.inputs.style }}
-          INPUT_AI_TIER: ${{ github.event.inputs.ai_tier }}
-          INPUT_CONTENT_MODE: ${{ github.event.inputs.content_mode }}
-          INPUT_POST_MODE: ${{ github.event.inputs.post_mode }}
-          INPUT_COUNT: ${{ github.event.inputs.count }}
-          BLENDER_STORY_WIDTH: "1080"
-          BLENDER_STORY_HEIGHT: "1920"
-          BLENDER_STORY_SAMPLES: "28"
-          BLENDER_STORY_FRAMES: "24"
-          BLENDER_STORY_MAX_SCENES: "8"
-          BLENDER_SHARD_FRAME_SPLITS: "4"
-          NUR_POLYHAVEN_CACHE_DIR: ~/.cache/nur_polyhaven_cc0
-          BLENDER_GPU_WORKER_URL: ${{ secrets.BLENDER_GPU_WORKER_URL }}
-          BLENDER_GPU_WORKER_TOKEN: ${{ secrets.BLENDER_GPU_WORKER_TOKEN }}
-          VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
-          VAR_AUTOPILOT_SCHEDULE_TIMES: ${{ vars.AUTOPILOT_SCHEDULE_TIMES }}
-          VAR_AUTOPILOT_POST_MODE: ${{ vars.AUTOPILOT_POST_MODE }}
-          VAR_AUTOPILOT_VISUAL_MODE: ${{ vars.AUTOPILOT_VISUAL_MODE }}
-          VAR_AUTOPILOT_CHARACTERS: ${{ vars.AUTOPILOT_CHARACTERS }}
-          VAR_AUTOPILOT_STYLE: ${{ vars.AUTOPILOT_STYLE }}
-          VAR_AUTOPILOT_AI_TIER: ${{ vars.AUTOPILOT_AI_TIER }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
-          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
-          TIKTOK_COOKIES_TXT: ${{ secrets.TIKTOK_COOKIES_TXT }}
-          TIKTOK_COOKIES_BASE64: ${{ secrets.TIKTOK_COOKIES_BASE64 }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: npx tsx scripts/run-github-autopilot-stage.ts --stage=prepare
-
-      - name: Upload Prepared Shard Plan Artifact
-        if: steps.slot_check.outputs.SHOULD_RUN == 'true' && steps.prepare_stage.outputs.USE_SHARD_MATRIX == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: prepared-plan-${{ github.run_id }}
-          path: prepared_plan/
-          retention-days: 1
-
-  # ==========================================================================
-  # STAGE 2: PARALLEL 1080x1920 BLENDER 4.2 CYCLES ULTRA 3.0 MATRIX (4x FRAME-SPLIT, $0)
-  # ==========================================================================
-  render-3d-shard:
-    needs: [prepare-plan]
-    if: needs.prepare-plan.outputs.SHOULD_RUN == 'true' && needs.prepare-plan.outputs.USE_SHARD_MATRIX == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 32
-    strategy:
-      fail-fast: false
-      max-parallel: 20
-      matrix:
-        shard_idx: ${{ fromJson(needs.prepare-plan.outputs.SHARDS_JSON) }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-
-      - name: Install Node dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Download Prepared Shard Plan
-        uses: actions/download-artifact@v4
-        with:
-          name: prepared-plan-${{ github.run_id }}
-          path: prepared_plan/
-
-      - name: Restore Blender 4.2.9 LTS cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.local/blender-4.2
-          key: nur-blender-4.2.9-linux-x64
-
-      - name: Restore immutable 4K Poly Haven HDRI & 2K PBR Cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/nur_polyhaven_cc0
-          key: nur-polyhaven-4k-v3-cache-${{ runner.os }}
-          restore-keys: |
-            nur-polyhaven-4k-v3-cache-
-
-      - name: Install Blender 4.2.9 LTS & OpenGL Headless Libs
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y --no-install-recommends xz-utils libxi6 libxrender1 libxfixes3 libxkbcommon0 libgl1 libsm6 libice6
-          if [ ! -x "$HOME/.local/blender-4.2/blender" ]; then
-            mkdir -p "$HOME/.local/blender-4.2"
-            curl -fsSL https://download.blender.org/release/Blender4.2/blender-4.2.9-linux-x64.tar.xz | tar -xJ --strip-components=1 -C "$HOME/.local/blender-4.2"
-          fi
-          "$HOME/.local/blender-4.2/blender" --version
-
-      - name: Render Scene Shard #${{ matrix.shard_idx }} (Native 1080×1920 @ 28spp Lossless PNGs)
-        env:
-          BLENDER_STORY_WIDTH: "1080"
-          BLENDER_STORY_HEIGHT: "1920"
-          BLENDER_STORY_SAMPLES: "28"
-          BLENDER_STORY_FRAMES: "24"
-          BLENDER_STORY_MAX_SCENES: "8"
-          NUR_POLYHAVEN_CACHE_DIR: ~/.cache/nur_polyhaven_cc0
-        run: npx tsx scripts/run-github-autopilot-stage.ts --stage=render-shard --shard-index=${{ matrix.shard_idx }}
-
-      - name: Upload Rendered 1080p Lossless PNG Shard #${{ matrix.shard_idx }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: blender-shard-${{ github.run_id }}-${{ matrix.shard_idx }}
-          path: shard_out/
-          retention-days: 1
-
-  # ==========================================================================
-  # STAGE 3: EXACT 1:1 1080p60 COMPOSITING, FULL-HD SHARPNESS QA & PUBLISH
-  # ==========================================================================
-  assemble-qa-publish:
-    needs: [prepare-plan, render-3d-shard]
-    if: always() && needs.prepare-plan.result == 'success' && needs.prepare-plan.outputs.SHOULD_RUN == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 50
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-
-      - name: Restore 30-day Salafi memory & Autopilot state
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.islamicreels_jobs
-          key: nur-studio-state-${{ github.run_id }}
-          restore-keys: |
-            nur-studio-state-
-
-      - name: Restore immutable 4K Poly Haven HDRI & 2K PBR Cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/nur_polyhaven_cc0
-          key: nur-polyhaven-4k-v3-cache-${{ runner.os }}
-          restore-keys: |
-            nur-polyhaven-4k-v3-cache-
-
-      - name: Restore Hugging Face AI Cache (Faster-Whisper + Depth-Anything-V2 + RIFE)
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/huggingface
-          key: nur-whisper-depth3d-hf-v2-${{ runner.os }}
-          restore-keys: |
-            nur-whisper-depth3d-hf-v2-
-            nur-whisper-hf-v1-
-
-      - name: Restore Blender 4.2.9 LTS cache (for 3D typography / fallback / repair)
-        if: needs.prepare-plan.outputs.RESOLVED_VISUAL_MODE == 'meshy_blender_3d'
-        uses: actions/cache@v4
-        with:
-          path: ~/.local/blender-4.2
-          key: nur-blender-4.2.9-linux-x64
-
-      - name: Install Node dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Download Prepared Plan (Sharded Matrix Mode)
-        if: needs.prepare-plan.outputs.USE_SHARD_MATRIX == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: prepared-plan-${{ github.run_id }}
-          path: prepared_plan/
-
-      - name: Download All Parallel 1080p PNG Shards
-        if: needs.prepare-plan.outputs.USE_SHARD_MATRIX == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          pattern: blender-shard-${{ github.run_id }}-*
-          path: shards_merged/
-          merge-multiple: true
-
-      - name: Install FFmpeg, Fonts, Blender 4.2.9 LTS, Python AI & Playwright Chrome
+      - name: Install FFmpeg, Fonts, Python TTS/Whisper & Playwright Chrome
+        if: steps.gate.outputs.SHOULD_RUN == 'true'
         env:
           HAS_COOKIES: ${{ secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '' }}
-          POST_MODE_IN: ${{ github.event.inputs.post_mode }}
-          VISUAL_MODE_IN: ${{ needs.prepare-plan.outputs.RESOLVED_VISUAL_MODE }}
+          EFFECTIVE_POST_MODE: ${{ github.event.inputs.post_mode || vars.AUTOPILOT_POST_MODE || 'SELF_ONLY' }}
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji xz-utils libxi6 libxrender1 libxfixes3 libxkbcommon0 libgl1 libsm6 libice6
-          if [ "$VISUAL_MODE_IN" = "meshy_blender_3d" ]; then
-            if [ ! -x "$HOME/.local/blender-4.2/blender" ]; then
-              mkdir -p "$HOME/.local/blender-4.2"
-              curl -fsSL https://download.blender.org/release/Blender4.2/blender-4.2.9-linux-x64.tar.xz | tar -xJ --strip-components=1 -C "$HOME/.local/blender-4.2"
-            fi
-            "$HOME/.local/blender-4.2/blender" --version
-          fi
+          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
           sudo mkdir -p /usr/local/share/fonts/nur-studio
           sudo cp -f public/fonts/*.ttf /usr/local/share/fonts/nur-studio/ || true
           sudo fc-cache -f
-          python3 -m pip install --break-system-packages --quiet edge-tts faster-whisper fastapi uvicorn pydantic onnxruntime numpy pillow huggingface-hub
-          if [ "$POST_MODE_IN" != "RENDER_ONLY" ] && [ "$HAS_COOKIES" = "true" ]; then
+          python3 -m pip install --break-system-packages --quiet edge-tts faster-whisper fastapi uvicorn pydantic
+          if [ "$EFFECTIVE_POST_MODE" != "RENDER_ONLY" ] && [ "$HAS_COOKIES" = "true" ]; then
+            echo "🌐 Installing Playwright Chrome for TikTok direct upload (post_mode=$EFFECTIVE_POST_MODE)..."
             python3 -m pip install --break-system-packages --quiet playwright
             python3 -m playwright install --with-deps chrome
           fi
 
-      - name: Stage 3 — Assemble 1080p60 Cinema Ultra 3.0 Master, Run Full-HD QA & Publish
+      - name: Render 1080p60 Sabr 2D Cinema Video, Run QA & Publish to TikTok
+        if: steps.gate.outputs.SHOULD_RUN == 'true'
         env:
-          USE_SHARD_MATRIX: ${{ needs.prepare-plan.outputs.USE_SHARD_MATRIX }}
           TRIGGER_MODE: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
           INPUT_TOPIC: ${{ github.event.inputs.topic }}
           INPUT_VISUAL_MODE: ${{ github.event.inputs.visual_mode }}
@@ -388,17 +162,9 @@ jobs:
           INPUT_CONTENT_MODE: ${{ github.event.inputs.content_mode }}
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode }}
           INPUT_COUNT: ${{ github.event.inputs.count }}
-          BLENDER_ENABLE_RIFE_2X: ${{ github.event.inputs.rife_2x || 'true' }}
-          BLENDER_STORY_WIDTH: "1080"
-          BLENDER_STORY_HEIGHT: "1920"
-          BLENDER_STORY_SAMPLES: "28"
-          BLENDER_STORY_FRAMES: "24"
-          BLENDER_STORY_MAX_SCENES: "8"
-          BLENDER_REQUIRE_MATRIX_SHARDS: "true"
-          NUR_POLYHAVEN_CACHE_DIR: ~/.cache/nur_polyhaven_cc0
+          EFFECTIVE_POST_MODE: ${{ github.event.inputs.post_mode || vars.AUTOPILOT_POST_MODE || 'SELF_ONLY' }}
           TIKTOK_UPLOAD_TIMEOUT_SEC: "240"
-          BLENDER_GPU_WORKER_URL: ${{ secrets.BLENDER_GPU_WORKER_URL }}
-          BLENDER_GPU_WORKER_TOKEN: ${{ secrets.BLENDER_GPU_WORKER_TOKEN }}
+          NUR_DISABLE_SERVER_RECOVERY: "true"
           VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
           VAR_AUTOPILOT_SCHEDULE_TIMES: ${{ vars.AUTOPILOT_SCHEDULE_TIMES }}
           VAR_AUTOPILOT_POST_MODE: ${{ vars.AUTOPILOT_POST_MODE }}
@@ -432,11 +198,11 @@ jobs:
             pkill -f "uvicorn tiktok_uploader_api" 2>/dev/null || true
           }
           trap cleanup_daemon EXIT
-          if [ "$INPUT_POST_MODE" != "RENDER_ONLY" ] && { [ -n "$TIKTOK_COOKIES_TXT" ] || [ -n "$TIKTOK_COOKIES_BASE64" ]; }; then
-            echo "🚀 Starting local TikTok Direct Playwright daemon on 127.0.0.1:8787..."
+          if [ "$EFFECTIVE_POST_MODE" != "RENDER_ONLY" ] && { [ -n "$TIKTOK_COOKIES_TXT" ] || [ -n "$TIKTOK_COOKIES_BASE64" ]; }; then
+            echo "🚀 Starting local TikTok Direct Playwright daemon on 127.0.0.1:8787 (post_mode=$EFFECTIVE_POST_MODE)..."
             python3 -m uvicorn tiktok_uploader_api:app --app-dir scripts --host 127.0.0.1 --port 8787 </dev/null >/tmp/tiktok_api.log 2>&1 &
             UVICORN_PID=$!
-            for i in 1 2 3 4 5; do
+            for i in 1 2 3 4 5 6 7 8; do
               if curl -sf http://127.0.0.1:8787/health >/dev/null 2>&1; then
                 echo "✅ TikTok Direct Uploader daemon ready on 127.0.0.1:8787 (PID=$UVICORN_PID)"
                 break
@@ -444,10 +210,10 @@ jobs:
               sleep 1
             done
           fi
-          npx tsx scripts/run-github-autopilot-stage.ts --stage=assemble
+          npx tsx scripts/run-github-autopilot.ts
 
       - name: Prune heavy media & legacy nested caches before saving state
-        if: always()
+        if: always() && steps.gate.outputs.SHOULD_RUN == 'true'
         run: |
           rm -rf ~/.islamicreels_jobs/*.mp4 \
                  ~/.islamicreels_jobs/*_audio.mp3 \
@@ -458,7 +224,7 @@ jobs:
                  ~/.islamicreels_jobs/tiktok_cookies.txt
 
       - name: Save updated 30-day Salafi memory & Autopilot slot state
-        if: always()
+        if: always() && steps.gate.outputs.SHOULD_RUN == 'true'
         uses: actions/cache/save@v4
         with:
           path: |
@@ -470,10 +236,11 @@ jobs:
             ~/.islamicreels_jobs/*_thumbnail.jpg
           key: nur-studio-state-${{ github.run_id }}
 
-      - name: Upload 1080p60 Cinema Ultra 3.0 MP4, Cover & TikTok Caption Artifact
-        if: hashFiles('autopilot_artifacts/*.mp4') != ''
+      - name: Upload 1080p60 Sabr 2D Cinema MP4, Cover & TikTok Caption Artifact
+        if: always() && steps.gate.outputs.SHOULD_RUN == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: nur-1080p60-video-${{ github.run_number }}
+          name: nur-1080p60-2d-video-${{ github.run_number }}
           path: autopilot_artifacts/*
           retention-days: 14
+          if-no-files-found: ignore
