@@ -284,7 +284,27 @@ async function runPrepareStage() {
     return;
   }
 
-  const shardIndices = Array.from({ length: sceneCount }, (_, idx) => idx);
+  const framesPerScene = Math.max(1, Number(manifestRaw?.framesPerScene || process.env.BLENDER_STORY_FRAMES || 24));
+  const requestedSplits = Math.max(1, Math.min(4, Number(process.env.BLENDER_SHARD_FRAME_SPLITS || 4)));
+  // Ensure at least 4 frames per sub-shard (e.g. 24 frames / 4 splits = 6 frames/runner -> 32 jobs at max-parallel: 20 -> ~10m/job!)
+  const maxSafeSplits = Math.min(4, Math.max(1, Math.floor(framesPerScene / 4)));
+  const effSplits = framesPerScene >= 8 ? Math.min(requestedSplits, maxSafeSplits) : 1;
+
+  const shardSpecs: Array<number | string> = [];
+  if (effSplits <= 1) {
+    for (let idx = 0; idx < sceneCount; idx++) shardSpecs.push(idx);
+  } else {
+    for (let idx = 0; idx < sceneCount; idx++) {
+      for (let p = 0; p < effSplits; p++) {
+        const fStart = Math.floor((p * framesPerScene) / effSplits) + 1;
+        const fEnd = Math.floor(((p + 1) * framesPerScene) / effSplits);
+        if (fStart <= fEnd) {
+          shardSpecs.push(`${idx}_f${String(fStart).padStart(2, "0")}-${String(fEnd).padStart(2, "0")}`);
+        }
+      }
+    }
+  }
+
   await fs.writeFile(
     path.join(preparedDir, "autopilot_meta.json"),
     JSON.stringify(
@@ -300,6 +320,8 @@ async function runPrepareStage() {
         tiktokPostMode: cfg.tiktokPostMode || "SELF_ONLY",
         aiQualityTier: resolvedAiTier,
         shardCount: sceneCount,
+        matrixJobsCount: shardSpecs.length,
+        frameSplitsPerScene: effSplits,
       },
       null,
       2,
@@ -307,34 +329,55 @@ async function runPrepareStage() {
     "utf-8",
   );
 
-  console.log(`✅ [Stage 1: Prepare] Exported ${sceneCount} native 1080×1920 3D shards: ${JSON.stringify(shardIndices)}`);
+  console.log(
+    `✅ [Stage 1: Prepare] Exported ${sceneCount} native 1080×1920 3D scenes across ${shardSpecs.length} parallel matrix jobs (${effSplits}x frame split): ${JSON.stringify(shardSpecs)}`,
+  );
   await writeGitHubOutput("USE_SHARD_MATRIX", "true");
-  await writeGitHubOutput("SHARDS_JSON", JSON.stringify(shardIndices));
+  await writeGitHubOutput("SHARDS_JSON", JSON.stringify(shardSpecs));
 }
 
 async function runRenderShardStage() {
-  const idxRaw = parseArg("--shard-index") ?? process.env.SHARD_INDEX;
-  const shardIndex = Number(idxRaw);
+  const idxRaw = String(parseArg("--shard-index") ?? process.env.SHARD_INDEX ?? "").trim();
+  const splitMatch = idxRaw.match(/^(\d+)_f(\d+)-(\d+)$/i);
+  const shardIndex = splitMatch ? Number(splitMatch[1]) : Number(idxRaw);
+  const argStart = parseArg("--frame-start") ?? process.env.SHARD_FRAME_START;
+  const argEnd = parseArg("--frame-end") ?? process.env.SHARD_FRAME_END;
+  const frameStart = splitMatch ? Number(splitMatch[2]) : argStart !== undefined ? Number(argStart) : undefined;
+  const frameEnd = splitMatch ? Number(splitMatch[3]) : argEnd !== undefined ? Number(argEnd) : undefined;
+
   if (!Number.isInteger(shardIndex) || shardIndex < 0) {
     throw new Error(`Invalid --shard-index value: "${idxRaw}"`);
   }
+
+  const hasSlice =
+    Number.isInteger(frameStart) &&
+    Number.isInteger(frameEnd) &&
+    (frameStart as number) >= 1 &&
+    (frameEnd as number) >= (frameStart as number);
+
+  const shardTag = hasSlice
+    ? `shard_${String(shardIndex).padStart(2, "0")}_f${String(frameStart).padStart(2, "0")}-${String(frameEnd).padStart(2, "0")}`
+    : `shard_${String(shardIndex).padStart(2, "0")}`;
 
   const preparedDir = path.resolve(process.cwd(), parseArg("--prepared-dir") || "prepared_plan");
   const manifestPath = path.join(preparedDir, "story_manifest_in.json");
   const shardOutDir = path.resolve(
     process.cwd(),
-    parseArg("--out-dir") || path.join("shard_out", `shard_${String(shardIndex).padStart(2, "0")}`),
+    parseArg("--out-dir") || path.join("shard_out", shardTag),
   );
 
-  console.log(`🎬 [Stage 2: Render Shard #${shardIndex}] Rendering 1080×1920 Cycles Ultra 3.0 PNG sequence -> ${shardOutDir}`);
+  console.log(
+    `🎬 [Stage 2: Render ${shardTag}] Rendering native 1080×1920 Cycles Ultra 3.0 PNG frames${hasSlice ? ` (${frameStart}..${frameEnd})` : ""} -> ${shardOutDir}`,
+  );
   const { renderSingleBlender3DSceneShard } = await import("../src/lib/blender-3d-bridge");
   const res = await renderSingleBlender3DSceneShard({
     manifestPath,
     shardIndex,
     outputDir: shardOutDir,
+    ...(hasSlice ? { frameStart, frameEnd } : {}),
   });
   console.log(
-    `✅ [Stage 2: Render Shard #${shardIndex}] Done! scenes=${res.sceneCount}, manifest=${res.outManifestPath}, framesDir=${res.framesDir}`,
+    `✅ [Stage 2: Render ${shardTag}] Done! scenes=${res.sceneCount}, manifest=${res.outManifestPath}, framesDir=${res.framesDir}`,
   );
 }
 
@@ -373,12 +416,26 @@ async function runAssembleStage() {
     .catch(() => {});
 
   process.env.BLENDER_PRERENDERED_SHARDS_DIR = shardsMergedDir;
+  process.env.BLENDER_REQUIRE_MATRIX_SHARDS = "true";
   delete process.env.BLENDER_EXPORT_SHARDS_DIR;
 
   const preparedJob = JSON.parse(await fs.readFile(preparedJobPath, "utf-8"));
   const meta = JSON.parse(
     await fs.readFile(path.join(preparedDir, "autopilot_meta.json"), "utf-8").catch(() => "{}"),
   );
+
+  // Pre-flight shard verification (fail fast in <1s if 0 shards succeeded in Stage 2 instead of timing out 28m later!)
+  const { hydratePreRenderedBlenderShards } = await import("../src/lib/blender-3d-bridge");
+  const preCheck = await hydratePreRenderedBlenderShards(shardsMergedDir);
+  const totalPreFrames = preCheck.scenes.reduce((acc, s) => acc + (s.frameFiles?.length || 0), 0);
+  console.log(
+    `📦 [Stage 3: Pre-Flight] Discovered ${preCheck.scenes.length}/${meta.shardCount || "?"} rendered 1080p 3D scenes (${totalPreFrames} total lossless PNG frames) in ${shardsMergedDir}`,
+  );
+  if (preCheck.scenes.length === 0) {
+    throw new Error(
+      `Stage 3 Assemble aborted immediately: 0/${meta.shardCount || "?"} 3D shards succeeded in Stage 2 (check render-3d-shard logs).`,
+    );
+  }
 
   const {
     ensureEphemeralContainerBootHydrationDirect,
@@ -431,8 +488,6 @@ async function runAssembleStage() {
     meta.tiktokPostMode === "MEDIA_UPLOAD"
       ? { tiktokPostMode: meta.tiktokPostMode }
       : {}),
-    ...(meta.matchedPostSlotKey ? { lastRunScheduleSlot: meta.matchedPostSlotKey } : {}),
-    ...(nextDone ? { completedScheduleSlots: nextDone } : {}),
     ...(meta.triggerMode === "manual" && !meta.renderOnly ? { lastAutopilotTikTokPublishAt: 0 } : {}),
   });
 
@@ -473,6 +528,14 @@ async function runAssembleStage() {
     throw new Error(
       `Stage 3 Assemble failed (status=${finalJob?.status || "timeout"}, error=${finalJob?.error || "timeout"})`,
     );
+  }
+
+  // Only mark the scheduled Bulgarian slot as completed AFTER the video has actually succeeded!
+  if (meta.matchedPostSlotKey || nextDone) {
+    await writeAutopilotConfigDirect({
+      ...(meta.matchedPostSlotKey ? { lastRunScheduleSlot: meta.matchedPostSlotKey } : {}),
+      ...(nextDone ? { completedScheduleSlots: nextDone } : {}),
+    }).catch(() => {});
   }
 
   // Export MP4 + Cover + Caption + summary.json into ./autopilot_artifacts/

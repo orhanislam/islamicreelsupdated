@@ -182,6 +182,7 @@ jobs:
           BLENDER_STORY_SAMPLES: "28"
           BLENDER_STORY_FRAMES: "24"
           BLENDER_STORY_MAX_SCENES: "8"
+          BLENDER_SHARD_FRAME_SPLITS: "4"
           BLENDER_GPU_WORKER_URL: ${{ secrets.BLENDER_GPU_WORKER_URL }}
           BLENDER_GPU_WORKER_TOKEN: ${{ secrets.BLENDER_GPU_WORKER_TOKEN }}
           VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
@@ -201,7 +202,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: npx tsx scripts/run-github-autopilot-stage.ts --stage=prepare
 
-      - name: Upload Prepared 8-Way Shard Plan Artifact
+      - name: Upload Prepared Shard Plan Artifact
         if: steps.slot_check.outputs.SHOULD_RUN == 'true' && steps.prepare_stage.outputs.USE_SHARD_MATRIX == 'true'
         uses: actions/upload-artifact@v4
         with:
@@ -210,7 +211,7 @@ jobs:
           retention-days: 1
 
   # ==========================================================================
-  # STAGE 2: 8-WAY PARALLEL 1080x1920 BLENDER 4.2 CYCLES ULTRA 3.0 MATRIX ($0)
+  # STAGE 2: PARALLEL 1080x1920 BLENDER 4.2 CYCLES ULTRA 3.0 MATRIX (4x FRAME-SPLIT, $0)
   # ==========================================================================
   render-3d-shard:
     needs: [prepare-plan]
@@ -219,7 +220,7 @@ jobs:
     timeout-minutes: 32
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 20
       matrix:
         shard_idx: ${{ fromJson(needs.prepare-plan.outputs.SHARDS_JSON) }}
     steps:
@@ -265,7 +266,7 @@ jobs:
           fi
           "$HOME/.local/blender-4.2/blender" --version
 
-      - name: Render Scene Shard #${{ matrix.shard_idx }} (Native 1080×1920 @ 36spp / 48 Lossless PNGs)
+      - name: Render Scene Shard #${{ matrix.shard_idx }} (Native 1080×1920 @ 28spp Lossless PNGs)
         env:
           BLENDER_STORY_WIDTH: "1080"
           BLENDER_STORY_HEIGHT: "1920"
@@ -391,6 +392,7 @@ jobs:
           BLENDER_STORY_SAMPLES: "28"
           BLENDER_STORY_FRAMES: "24"
           BLENDER_STORY_MAX_SCENES: "8"
+          BLENDER_REQUIRE_MATRIX_SHARDS: "true"
           BLENDER_GPU_WORKER_URL: ${{ secrets.BLENDER_GPU_WORKER_URL }}
           BLENDER_GPU_WORKER_TOKEN: ${{ secrets.BLENDER_GPU_WORKER_TOKEN }}
           VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}

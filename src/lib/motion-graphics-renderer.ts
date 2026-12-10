@@ -4129,9 +4129,13 @@ function drawAnimatedBlender3DStoryLayer(
     }
   };
 
-  // Smooth crisp 0.32s cinema dissolve from previous animated 3D Cycles scene
-  const crossFade = prevScene && localT < 0.32 ? easeInOutCubic(localT / 0.32) : 1;
+  // Crisp cinema hard cut for native 1080p 3D shots (and identical sequences) so NO two 3D frames
+  // ever alpha-blend into double-exposure ghosting; legacy 2D/upscaled worlds keep subtle 0.24s dissolve.
   const prevSeq = prevScene ? assets.animatedStoryFramePaths.get(prevScene.index) : undefined;
+  const sameSequence =
+    Boolean(prevSeq && prevSeq.length > 0 && prevSeq[0] === framePaths[0]);
+  const allowCrossFade = !lockExact1To1Projection && !sameSequence;
+  const crossFade = allowCrossFade && prevScene && localT < 0.24 ? easeInOutCubic(localT / 0.24) : 1;
   if (crossFade < 1 && prevSeq && prevSeq.length > 0) {
     const prevLocked =
       assets.hybridCrispActorScenes.has(prevScene!.index) || assets.native1080pScenes.has(prevScene!.index);

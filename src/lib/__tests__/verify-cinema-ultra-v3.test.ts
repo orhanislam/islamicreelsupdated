@@ -243,8 +243,8 @@ async function runTests() {
     assert.equal(getConfiguredGpuWorkerUrl(), null, "Unset GPU worker URL returns null cleanly");
   });
 
-  // 7. Distributed 8-Way Shard Hydration + GitHub Actions Workflow verification
-  await check("8-Way Shard Hydration merges all 8 1080x1920 shards cleanly & workflow matrix is configured", async () => {
+  // 7. Distributed 8-Way & 4x Frame-Split Shard Hydration + GitHub Actions Workflow verification
+  await check("Distributed Shard Hydration merges both full and 4x frame-split 1080x1920 shards cleanly & workflow matrix is configured", async () => {
     const tmpShards = await fs.mkdtemp(path.join(os.tmpdir(), "nur_shards_test_"));
     try {
       const beatMap: Record<string, number> = {};
@@ -288,10 +288,82 @@ async function runTests() {
       await fs.rm(tmpShards, { recursive: true, force: true }).catch(() => {});
     }
 
+    // Also verify 4-way frame-range sub-sharding (8 scenes x 4 slices = 32 artifacts -> 8 scenes x 24 sorted frames!)
+    const tmpSplitShards = await fs.mkdtemp(path.join(os.tmpdir(), "nur_split_shards_test_"));
+    try {
+      const slices: Array<[number, number]> = [
+        [1, 6],
+        [7, 12],
+        [13, 18],
+        [19, 24],
+      ];
+      for (let i = 0; i < 8; i++) {
+        for (const [fStart, fEnd] of slices) {
+          const tag = `shard_${String(i).padStart(2, "0")}_f${String(fStart).padStart(2, "0")}-${String(fEnd).padStart(2, "0")}`;
+          const sDir = path.join(tmpSplitShards, tag);
+          const fDir = path.join(sDir, `scene_${String(i).padStart(2, "0")}`);
+          await fs.mkdir(fDir, { recursive: true });
+          for (let f = fStart; f <= fEnd; f++) {
+            await fs.writeFile(
+              path.join(fDir, `frame_${String(f).padStart(4, "0")}.png`),
+              Buffer.from([137, 80, 78, 71]),
+            );
+          }
+          await fs.writeFile(
+            path.join(sDir, `${tag}_out.json`),
+            JSON.stringify({
+              resX: 1080,
+              resY: 1920,
+              shardIndex: i,
+              frameStart: fStart,
+              frameEnd: fEnd,
+              scenes: [
+                {
+                  index: i,
+                  storyScene: "story_sanctuary_gate_opening",
+                  framesDir: `/nonexistent_runner_path/${tag}/scene_${String(i).padStart(2, "0")}`,
+                  frameCount: fEnd - fStart + 1,
+                  frameStart: fStart,
+                  frameEnd: fEnd,
+                  nativeWidth: 1080,
+                  nativeHeight: 1920,
+                  native3DCharacter: true,
+                },
+              ],
+            }),
+          );
+        }
+      }
+      const merged = await hydratePreRenderedBlenderShards(tmpSplitShards);
+      assert.equal(merged.scenes.length, 8, `Expected 8 merged scenes from 32 sub-shards, got ${merged.scenes.length}`);
+      for (const sc of merged.scenes) {
+        assert.equal(
+          sc.frameFiles?.length,
+          24,
+          `Scene #${sc.index} expected 24 merged frames, got ${sc.frameFiles?.length}`,
+        );
+        assert.ok(sc.frameFiles![0].endsWith("frame_0001.png"), "First merged frame must be frame_0001.png");
+        assert.ok(sc.frameFiles![23].endsWith("frame_0024.png"), "Last merged frame must be frame_0024.png");
+      }
+    } finally {
+      await fs.rm(tmpSplitShards, { recursive: true, force: true }).catch(() => {});
+    }
+
+    const storyPy = await fs.readFile(path.resolve(process.cwd(), "scripts/blender_3d_story_animator.py"), "utf-8");
+    assert.ok(storyPy.includes("--frame-start") && storyPy.includes("--frame-end"), "Story animator must support --frame-start/--frame-end sub-sharding");
+
+    const rendererSrc = await fs.readFile(path.resolve(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf-8");
+    assert.ok(
+      rendererSrc.includes("const allowCrossFade = !lockExact1To1Projection && !sameSequence"),
+      "Native 1080p 3D shots must use crisp hard cuts instead of semi-transparent dissolve ghosting",
+    );
+
     const wfSrc = await fs.readFile(path.resolve(process.cwd(), ".github/workflows/nur-autopilot-24x7.yml"), "utf-8");
     assert.ok(wfSrc.includes("prepare-plan:"), "Workflow missing prepare-plan job");
     assert.ok(wfSrc.includes("render-3d-shard:"), "Workflow missing render-3d-shard matrix job");
-    assert.ok(wfSrc.includes("max-parallel: 8"), "Workflow missing 8-way parallelism");
+    assert.ok(/max-parallel:\s*(8|16|20)/.test(wfSrc), "Workflow missing >=8-way parallelism");
+    assert.ok(wfSrc.includes('BLENDER_SHARD_FRAME_SPLITS: "4"'), "Workflow must configure 4-way frame sub-sharding");
+    assert.ok(wfSrc.includes('BLENDER_REQUIRE_MATRIX_SHARDS: "true"'), "Stage 3 must fail fast on empty/incomplete matrix shards");
     assert.ok(wfSrc.includes("assemble-qa-publish:"), "Workflow missing assemble-qa-publish job");
     assert.ok(wfSrc.includes('BLENDER_STORY_WIDTH: "1080"'), "Workflow must render native 1080 width");
     assert.ok(

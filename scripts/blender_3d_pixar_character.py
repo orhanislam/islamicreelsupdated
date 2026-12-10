@@ -54,76 +54,45 @@ def _make_pixar_cloth_mat(
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
+    is_gpu = bool(bpy.context.scene.get("nur_is_gpu", False)) if bpy.context.scene else False
 
     tc = nt.nodes.new("ShaderNodeTexCoord")
 
     # Macro cloth mottling & organic drape folds
     noise = nt.nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = 6.2
-    noise.inputs["Detail"].default_value = 5.0
+    noise.inputs["Detail"].default_value = 5.0 if is_gpu else 3.0
     noise.inputs["Roughness"].default_value = 0.64
     nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
 
-    # Secondary crisp cross-hatch linen/wool thread weave calibrated for 1080p visibility
-    eff_weave = max(24.0, min(72.0, float(weave_scale) * 0.36 if weave_scale > 80.0 else float(weave_scale)))
-    wave_x = nt.nodes.new("ShaderNodeTexWave")
-    wave_x.wave_type = "BANDS"
-    wave_x.bands_direction = "X"
-    wave_x.inputs["Scale"].default_value = eff_weave
-    wave_x.inputs["Distortion"].default_value = 1.4
-    nt.links.new(tc.outputs["Object"], wave_x.inputs["Vector"])
-
-    wave_y = nt.nodes.new("ShaderNodeTexWave")
-    wave_y.wave_type = "BANDS"
-    wave_y.bands_direction = "Y"
-    wave_y.inputs["Scale"].default_value = eff_weave
-    wave_y.inputs["Distortion"].default_value = 1.4
-    nt.links.new(tc.outputs["Object"], wave_y.inputs["Vector"])
-
-    weave_mix = nt.nodes.new("ShaderNodeMath")
-    weave_mix.operation = "MULTIPLY_ADD"
-    weave_mix.inputs[1].default_value = 0.5
-    nt.links.new(wave_x.outputs["Fac"], weave_mix.inputs[0])
-    nt.links.new(wave_y.outputs["Fac"], weave_mix.inputs[2])
-
-    bump_sum = nt.nodes.new("ShaderNodeMath")
-    bump_sum.operation = "MULTIPLY_ADD"
-    bump_sum.inputs[1].default_value = macro_fold_bump
-    nt.links.new(noise.outputs["Fac"], bump_sum.inputs[0])
-    nt.links.new(weave_mix.outputs["Value"], bump_sum.inputs[2])
-
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = bump_strength
-    bump.inputs["Distance"].default_value = 0.022
-    nt.links.new(bump_sum.outputs["Value"], bump.inputs["Height"])
-
-    # Optional real Poly Haven 2K photoscanned fabric Micro-Relief (disp/rough -> Bump) + Roughness maps
-    # Uses 100% UV-free BOX projection -> ShaderNodeBump (ZERO tangent-space artifacts on procedural bmesh drapes!)
+    # Real Poly Haven 2K photoscanned fabric Micro-Relief (100% UV-free BOX projection -> single ShaderNodeBump,
+    # ZERO double-bump chaining and ZERO tangent-space UV artifacts on procedural bmesh drapes!)
     has_pbr_disp = isinstance(pbr_tex_spec, dict) and bool(pbr_tex_spec.get("disp") and os.path.isfile(pbr_tex_spec["disp"]))
     has_pbr_rough = isinstance(pbr_tex_spec, dict) and bool(pbr_tex_spec.get("rough") and os.path.isfile(pbr_tex_spec["rough"]))
+
+    used_direct_pbr_normal = False
     if has_pbr_disp or has_pbr_rough:
         mapping = nt.nodes.new("ShaderNodeMapping")
         mapping.inputs["Scale"].default_value = (pbr_box_scale, pbr_box_scale, pbr_box_scale)
         nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
 
-        height_path = pbr_tex_spec["disp"] if has_pbr_disp else pbr_tex_spec["rough"]
-        if height_path:
+        height_path = pbr_tex_spec.get("disp") if has_pbr_disp else pbr_tex_spec.get("rough")
+        if height_path and os.path.isfile(height_path):
             try:
                 h_img = bpy.data.images.load(height_path, check_existing=True)
                 h_img.colorspace_settings.name = "Non-Color"
                 h_node = nt.nodes.new("ShaderNodeTexImage")
                 h_node.image = h_img
                 h_node.projection = "BOX"
-                h_node.projection_blend = 0.25
+                h_node.projection_blend = 0.25 if is_gpu else 0.12
                 nt.links.new(mapping.outputs["Vector"], h_node.inputs["Vector"])
 
                 pbr_bump = nt.nodes.new("ShaderNodeBump")
-                pbr_bump.inputs["Strength"].default_value = 0.28
-                pbr_bump.inputs["Distance"].default_value = 0.008
+                pbr_bump.inputs["Strength"].default_value = min(0.36, max(0.24, bump_strength))
+                pbr_bump.inputs["Distance"].default_value = 0.010
                 nt.links.new(h_node.outputs["Color"], pbr_bump.inputs["Height"])
-                # Chain real 2K fabric micro-relief INTO macro fold bump node for dual-scale realism!
-                nt.links.new(pbr_bump.outputs["Normal"], bump.inputs["Normal"])
-                bump.inputs["Strength"].default_value = min(0.16, bump_strength)
+                nt.links.new(pbr_bump.outputs["Normal"], bsdf.inputs["Normal"])
+                used_direct_pbr_normal = True
             except Exception:
                 pass
 
@@ -134,7 +103,7 @@ def _make_pixar_cloth_mat(
                 r_node = nt.nodes.new("ShaderNodeTexImage")
                 r_node.image = r_img
                 r_node.projection = "BOX"
-                r_node.projection_blend = 0.25
+                r_node.projection_blend = 0.25 if is_gpu else 0.12
                 nt.links.new(mapping.outputs["Vector"], r_node.inputs["Vector"])
 
                 r_map = nt.nodes.new("ShaderNodeMapRange")
@@ -152,7 +121,40 @@ def _make_pixar_cloth_mat(
     else:
         bsdf.inputs["Roughness"].default_value = roughness
 
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    # Procedural cross-hatch weave fallback when no Poly Haven fabric normal/height map is attached
+    if not used_direct_pbr_normal:
+        eff_weave = max(24.0, min(72.0, float(weave_scale) * 0.36 if weave_scale > 80.0 else float(weave_scale)))
+        wave_x = nt.nodes.new("ShaderNodeTexWave")
+        wave_x.wave_type = "BANDS"
+        wave_x.bands_direction = "X"
+        wave_x.inputs["Scale"].default_value = eff_weave
+        wave_x.inputs["Distortion"].default_value = 1.4 if is_gpu else 0.0
+        nt.links.new(tc.outputs["Object"], wave_x.inputs["Vector"])
+
+        wave_y = nt.nodes.new("ShaderNodeTexWave")
+        wave_y.wave_type = "BANDS"
+        wave_y.bands_direction = "Y"
+        wave_y.inputs["Scale"].default_value = eff_weave
+        wave_y.inputs["Distortion"].default_value = 1.4 if is_gpu else 0.0
+        nt.links.new(tc.outputs["Object"], wave_y.inputs["Vector"])
+
+        weave_mix = nt.nodes.new("ShaderNodeMath")
+        weave_mix.operation = "MULTIPLY_ADD"
+        weave_mix.inputs[1].default_value = 0.5
+        nt.links.new(wave_x.outputs["Fac"], weave_mix.inputs[0])
+        nt.links.new(wave_y.outputs["Fac"], weave_mix.inputs[2])
+
+        bump_sum = nt.nodes.new("ShaderNodeMath")
+        bump_sum.operation = "MULTIPLY_ADD"
+        bump_sum.inputs[1].default_value = macro_fold_bump
+        nt.links.new(noise.outputs["Fac"], bump_sum.inputs[0])
+        nt.links.new(weave_mix.outputs["Value"], bump_sum.inputs[2])
+
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = bump_strength
+        bump.inputs["Distance"].default_value = 0.022
+        nt.links.new(bump_sum.outputs["Value"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
     # Rich deeper cinema base color ramp (strong tonal variation across cloth threads)
     col_light = tuple(min(1.0, c * 1.22 + 0.012) for c in base_rgb)
@@ -164,7 +166,7 @@ def _make_pixar_cloth_mat(
     ramp.color_ramp.elements[1].color = (*col_light, 1.0)
     nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
 
-    # Crisp pleat crevice depth via Geometry Pointiness + Ambient Occlusion node (3-sample micro-AO)
+    # Crisp pleat crevice depth via zero-ray-cost Geometry Pointiness (+ Ambient Occlusion on GPU only!)
     geom = nt.nodes.new("ShaderNodeNewGeometry")
     pt_remap = nt.nodes.new("ShaderNodeMapRange")
     pt_remap.inputs["From Min"].default_value = 0.43
@@ -174,16 +176,18 @@ def _make_pixar_cloth_mat(
     pt_remap.clamp = True
     nt.links.new(geom.outputs["Pointiness"], pt_remap.inputs["Value"])
 
-    ao_node = nt.nodes.new("ShaderNodeAmbientOcclusion")
-    ao_node.samples = 1
-    ao_node.inputs["Distance"].default_value = 0.24
-    nt.links.new(ramp.outputs["Color"], ao_node.inputs["Color"])
-
     ao_mul = nt.nodes.new("ShaderNodeMix")
     ao_mul.data_type = "RGBA"
     ao_mul.blend_type = "MULTIPLY"
     ao_mul.inputs[0].default_value = 0.88
-    nt.links.new(ao_node.outputs["Color"], ao_mul.inputs[6])
+    if is_gpu:
+        ao_node = nt.nodes.new("ShaderNodeAmbientOcclusion")
+        ao_node.samples = 2
+        ao_node.inputs["Distance"].default_value = 0.24
+        nt.links.new(ramp.outputs["Color"], ao_node.inputs["Color"])
+        nt.links.new(ao_node.outputs["Color"], ao_mul.inputs[6])
+    else:
+        nt.links.new(ramp.outputs["Color"], ao_mul.inputs[6])
     nt.links.new(pt_remap.outputs["Result"], ao_mul.inputs[7])
     nt.links.new(ao_mul.outputs[2], bsdf.inputs["Base Color"])
 
@@ -208,18 +212,20 @@ def _make_stylized_halal_skin_mat(name, base_rgb=(0.36, 0.22, 0.14)):
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
+    is_gpu = bool(bpy.context.scene.get("nur_is_gpu", False)) if bpy.context.scene else False
     bsdf.inputs["Base Color"].default_value = (*base_rgb, 1.0)
     bsdf.inputs["Roughness"].default_value = 0.58
     if "Subsurface Weight" in bsdf.inputs:
-        bsdf.inputs["Subsurface Weight"].default_value = 0.16
+        # Random-Walk SSS adds heavy internal ray walks on CPU; keep matte satin clay on CPU and full SSS on GPU!
+        bsdf.inputs["Subsurface Weight"].default_value = 0.16 if is_gpu else 0.0
     if "Subsurface Scale" in bsdf.inputs:
         bsdf.inputs["Subsurface Scale"].default_value = 0.012
     if "Sheen Weight" in bsdf.inputs:
-        bsdf.inputs["Sheen Weight"].default_value = 0.16
+        bsdf.inputs["Sheen Weight"].default_value = 0.16 if is_gpu else 0.24
     tc = nt.nodes.new("ShaderNodeTexCoord")
     noise = nt.nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = 48.0
-    noise.inputs["Detail"].default_value = 4.0
+    noise.inputs["Detail"].default_value = 3.0
     bump = nt.nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 0.05
     bump.inputs["Distance"].default_value = 0.005

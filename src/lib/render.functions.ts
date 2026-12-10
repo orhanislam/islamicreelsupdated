@@ -2462,7 +2462,12 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     },
                   });
                 } catch (blErr) {
-                  if (String((blErr as any)?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+                  const blMsg = String((blErr as any)?.message || "");
+                  if (
+                    blMsg.includes("RENDER_ABORTED_BY_USER") ||
+                    blMsg.includes("MATRIX_SHARDS_EMPTY") ||
+                    blMsg.includes("MATRIX_SHARDS_INCOMPLETE")
+                  ) {
                     throw blErr;
                   }
                   console.warn("[server-render] Meshy+Blender 3D Story fallback to Noor Cinema 9.0 (@sabr.stories4):", blErr);
@@ -2681,7 +2686,12 @@ export async function executeRenderTask(opts: any): Promise<any> {
             );
           } catch (motionErr) {
             const mMsg = String((motionErr as any)?.message || "");
-            if (mMsg.includes("RENDER_ABORTED_BY_USER") || mMsg.includes("NUR_SHARDS_PREPARED")) {
+            if (
+              mMsg.includes("RENDER_ABORTED_BY_USER") ||
+              mMsg.includes("NUR_SHARDS_PREPARED") ||
+              mMsg.includes("MATRIX_SHARDS_EMPTY") ||
+              mMsg.includes("MATRIX_SHARDS_INCOMPLETE")
+            ) {
               throw motionErr;
             }
             console.warn(
