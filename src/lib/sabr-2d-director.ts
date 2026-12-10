@@ -76,6 +76,7 @@ interface ThemeProfile {
   heroWorld: Sabr2DWorldId;
   contrastWorld: Sabr2DWorldId;
   closingWorld: Sabr2DWorldId;
+  worldRotation: readonly Sabr2DWorldId[];
   kufiColor: Sabr2DKufiColor;
   headerArabic: string;
   defaultArabicFloat: string;
@@ -104,6 +105,24 @@ const QURAN_INTRO_BEAT_RE =
 const DIRECT_VIEWER_RE =
   /(^|\s)(ти|теб|твоят|твоята|твоето|твой|вие|вас|ви|вашият|вашия|вашата|вярващият|човекът|човек|направи|спри|стани|помоли се|прочети|започни|не отлагай|помни|когато ти|когато се)(\s|[.,!?:;—–]|$)/iu;
 
+/**
+ * Only allow `action: "cradle_light"` when the spoken beat explicitly mentions birth / newborn.
+ * All other reflective/opening beats use universally fitting Islamic stances (stand_humble, dua_raised, lantern_walk).
+ */
+const BIRTH_NEWBORN_RE =
+  /(роден|раждан|бебе|новороден|майк|деня.*роди|born|newborn|baby)/iu;
+
+const ALL_8_SABR_2D_WORLDS: readonly Sabr2DWorldId[] = [
+  "sabr_storm_meadow",
+  "sabr_mosque_courtyard",
+  "sabr_night_room",
+  "sabr_mountain_ascent",
+  "sabr_desert_lantern",
+  "sabr_scales_crossroads",
+  "sabr_departure_hall",
+  "sabr_void_stage",
+];
+
 const SYMBOLIC_SAFE_WORLDS: readonly Sabr2DWorldId[] = [
   "sabr_void_stage",
   "sabr_scales_crossroads",
@@ -121,8 +140,18 @@ const THEME_PROFILES: readonly ThemeProfile[] = [
     primaryThemeLabel: "prayer_salah",
     openingWorld: "sabr_void_stage",
     heroWorld: "sabr_mosque_courtyard",
-    contrastWorld: "sabr_void_stage",
+    contrastWorld: "sabr_night_room",
     closingWorld: "sabr_mosque_courtyard",
+    worldRotation: [
+      "sabr_mosque_courtyard",
+      "sabr_night_room",
+      "sabr_void_stage",
+      "sabr_desert_lantern",
+      "sabr_scales_crossroads",
+      "sabr_mountain_ascent",
+      "sabr_departure_hall",
+      "sabr_storm_meadow",
+    ],
     kufiColor: "emerald",
     headerArabic: "اللَّهُ أَكْبَرُ ، اللَّهُ أَكْبَرُ",
     defaultArabicFloat: "حَيَّ عَلَى الصَّلَاةِ",
@@ -134,8 +163,18 @@ const THEME_PROFILES: readonly ThemeProfile[] = [
     primaryThemeLabel: "sabr_hardship",
     openingWorld: "sabr_storm_meadow",
     heroWorld: "sabr_storm_meadow",
-    contrastWorld: "sabr_void_stage",
+    contrastWorld: "sabr_mountain_ascent",
     closingWorld: "sabr_void_stage",
+    worldRotation: [
+      "sabr_storm_meadow",
+      "sabr_mountain_ascent",
+      "sabr_desert_lantern",
+      "sabr_void_stage",
+      "sabr_mosque_courtyard",
+      "sabr_night_room",
+      "sabr_scales_crossroads",
+      "sabr_departure_hall",
+    ],
     kufiColor: "gold",
     headerArabic: "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ",
     defaultArabicFloat: "صَبْر",
@@ -147,8 +186,18 @@ const THEME_PROFILES: readonly ThemeProfile[] = [
     primaryThemeLabel: "procrastination_time",
     openingWorld: "sabr_departure_hall",
     heroWorld: "sabr_departure_hall",
-    contrastWorld: "sabr_void_stage",
-    closingWorld: "sabr_scales_crossroads",
+    contrastWorld: "sabr_scales_crossroads",
+    closingWorld: "sabr_void_stage",
+    worldRotation: [
+      "sabr_departure_hall",
+      "sabr_scales_crossroads",
+      "sabr_night_room",
+      "sabr_void_stage",
+      "sabr_mosque_courtyard",
+      "sabr_mountain_ascent",
+      "sabr_desert_lantern",
+      "sabr_storm_meadow",
+    ],
     kufiColor: "terracotta",
     headerArabic: "وَالْعَصْرِ",
     defaultArabicFloat: "اللَّهُ أَكْبَرُ",
@@ -160,8 +209,18 @@ const THEME_PROFILES: readonly ThemeProfile[] = [
     primaryThemeLabel: "night_tawbah",
     openingWorld: "sabr_night_room",
     heroWorld: "sabr_night_room",
-    contrastWorld: "sabr_void_stage",
-    closingWorld: "sabr_mosque_courtyard",
+    contrastWorld: "sabr_mosque_courtyard",
+    closingWorld: "sabr_void_stage",
+    worldRotation: [
+      "sabr_night_room",
+      "sabr_mosque_courtyard",
+      "sabr_void_stage",
+      "sabr_desert_lantern",
+      "sabr_scales_crossroads",
+      "sabr_storm_meadow",
+      "sabr_mountain_ascent",
+      "sabr_departure_hall",
+    ],
     kufiColor: "teal",
     headerArabic: "أَسْتَغْفِرُ اللَّهَ",
     defaultArabicFloat: "أَسْتَغْفِرُ اللَّهَ",
@@ -173,8 +232,18 @@ const THEME_PROFILES: readonly ThemeProfile[] = [
     primaryThemeLabel: "struggle_jannah",
     openingWorld: "sabr_mountain_ascent",
     heroWorld: "sabr_mountain_ascent",
-    contrastWorld: "sabr_void_stage",
-    closingWorld: "sabr_desert_lantern",
+    contrastWorld: "sabr_desert_lantern",
+    closingWorld: "sabr_void_stage",
+    worldRotation: [
+      "sabr_mountain_ascent",
+      "sabr_storm_meadow",
+      "sabr_desert_lantern",
+      "sabr_mosque_courtyard",
+      "sabr_void_stage",
+      "sabr_scales_crossroads",
+      "sabr_night_room",
+      "sabr_departure_hall",
+    ],
     kufiColor: "gold",
     headerArabic: "الْحَمْدُ لِلَّهِ",
     defaultArabicFloat: "الْحَمْدُ لِلَّهِ",
@@ -185,9 +254,19 @@ const THEME_PROFILES: readonly ThemeProfile[] = [
     id: "guidance_quran",
     primaryThemeLabel: "guidance_quran",
     openingWorld: "sabr_void_stage",
-    heroWorld: "sabr_desert_lantern",
-    contrastWorld: "sabr_mosque_courtyard",
+    heroWorld: "sabr_mosque_courtyard",
+    contrastWorld: "sabr_desert_lantern",
     closingWorld: "sabr_void_stage",
+    worldRotation: [
+      "sabr_mosque_courtyard",
+      "sabr_desert_lantern",
+      "sabr_night_room",
+      "sabr_mountain_ascent",
+      "sabr_scales_crossroads",
+      "sabr_storm_meadow",
+      "sabr_departure_hall",
+      "sabr_void_stage",
+    ],
     kufiColor: "emerald",
     headerArabic: "سُبْحَانَ اللَّهِ",
     defaultArabicFloat: "سُبْحَانَ اللَّهِ",
@@ -201,6 +280,16 @@ const THEME_PROFILES: readonly ThemeProfile[] = [
     heroWorld: "sabr_scales_crossroads",
     contrastWorld: "sabr_departure_hall",
     closingWorld: "sabr_void_stage",
+    worldRotation: [
+      "sabr_scales_crossroads",
+      "sabr_departure_hall",
+      "sabr_mosque_courtyard",
+      "sabr_desert_lantern",
+      "sabr_mountain_ascent",
+      "sabr_night_room",
+      "sabr_storm_meadow",
+      "sabr_void_stage",
+    ],
     kufiColor: "gold",
     headerArabic: "لَا إِلَٰهَ إِلَّا اللَّهُ",
     defaultArabicFloat: "سُبْحَانَ اللَّهِ",
@@ -661,89 +750,136 @@ function detectStrongSemanticWorld(text: string): Sabr2DWorldId | null {
   return null;
 }
 
+const WORLD_ACTION_ROSTER: Record<
+  Sabr2DWorldId,
+  ReadonlyArray<{ action: Sabr2DActionId; prop: Sabr2DPropId }>
+> = {
+  // Fix C: Strictly storm-appropriate actions in pouring rain (NEVER read_mushaf / salah / bench / cradle in rain!)
+  sabr_storm_meadow: [
+    { action: "walk_storm", prop: "umbrella_briefcase" },
+    { action: "shield_wind", prop: "none" },
+    { action: "dua_raised", prop: "none" },
+    { action: "stand_humble", prop: "none" },
+  ],
+  sabr_mosque_courtyard: [
+    { action: "salah_ruku_sujood", prop: "prayer_mat" },
+    { action: "dua_raised", prop: "none" },
+    { action: "read_mushaf", prop: "mushaf" },
+    { action: "stand_humble", prop: "none" },
+    { action: "lantern_walk", prop: "lantern" },
+  ],
+  sabr_night_room: [
+    { action: "read_mushaf", prop: "mushaf" },
+    { action: "turn_from_phone", prop: "phone_distraction" },
+    { action: "dua_raised", prop: "none" },
+    { action: "salah_ruku_sujood", prop: "prayer_mat" },
+    { action: "stand_humble", prop: "none" },
+  ],
+  sabr_mountain_ascent: [
+    { action: "climb_burden", prop: "burden_stone" },
+    { action: "dua_raised", prop: "none" },
+    { action: "stand_humble", prop: "none" },
+    { action: "lantern_walk", prop: "lantern" },
+  ],
+  sabr_desert_lantern: [
+    { action: "lantern_walk", prop: "lantern" },
+    { action: "stand_humble", prop: "lantern" },
+    { action: "dua_raised", prop: "none" },
+    { action: "read_mushaf", prop: "mushaf" },
+  ],
+  sabr_scales_crossroads: [
+    { action: "stand_humble", prop: "none" },
+    { action: "dua_raised", prop: "none" },
+    { action: "lantern_walk", prop: "lantern" },
+    { action: "read_mushaf", prop: "mushaf" },
+  ],
+  sabr_departure_hall: [
+    { action: "sit_bench_wait", prop: "suitcase" },
+    { action: "walk_suitcase", prop: "suitcase" },
+    { action: "stand_humble", prop: "none" },
+    { action: "dua_raised", prop: "none" },
+    { action: "turn_from_phone", prop: "phone_distraction" },
+  ],
+  // Fix B: void_stage uses universally fitting stances (cradle_light is ONLY unlocked when BIRTH_NEWBORN_RE matches!)
+  sabr_void_stage: [
+    { action: "stand_humble", prop: "none" },
+    { action: "dua_raised", prop: "none" },
+    { action: "lantern_walk", prop: "lantern" },
+    { action: "read_mushaf", prop: "mushaf" },
+    { action: "salah_ruku_sujood", prop: "prayer_mat" },
+  ],
+};
+
 function pickActionAndProp(
   text: string,
   worldId: Sabr2DWorldId,
   beatIndex: number,
   prevAction: Sabr2DActionId | "symbolic_only" | undefined,
+  seed: number,
 ): { action: Sabr2DActionId; prop: Sabr2DPropId } {
   const low = text.toLowerCase();
+  const roster = WORLD_ACTION_ROSTER[worldId];
 
-  // Direct semantic action hits
-  if (/(намаз|суджуд|руку|поклон|килимче|молитв|salah|sujood|prayer)/iu.test(low)) {
-    return { action: "salah_ruku_sujood", prop: "prayer_mat" };
-  }
-  if (/(дуа|вдигни ръце|помоли|молба|прошка|опрости|милост|призов|dua|supplicat|forgive)/iu.test(low)) {
-    return { action: "dua_raised", prop: "none" };
-  }
-  if (/(коран|аят|сура|чете|книга|мусхаф|знание|сунна|quran|mushaf|read)/iu.test(low)) {
-    return { action: "read_mushaf", prop: "mushaf" };
-  }
-  if (/(телефон|екран|скрол|изкушен|грях|навик|разсейв|phone|scroll|distract)/iu.test(low)) {
-    return { action: "turn_from_phone", prop: "phone_distraction" };
-  }
-  if (/(дълг|отхвърл|вятър|удар|натиск|едва|държиш|буря|debt|rejection|wind|gust|holding)/iu.test(low)) {
-    if (prevAction === "shield_wind" && worldId === "sabr_storm_meadow") {
-      return { action: "walk_storm", prop: "umbrella_briefcase" };
-    }
-    return { action: "shield_wind", prop: "umbrella_only" };
-  }
-  if (/(дъжд|чадър|изпитан|трудн|върви.*буря|уморен|rain|storm|umbrella|trial)/iu.test(low)) {
-    return { action: "walk_storm", prop: "umbrella_briefcase" };
-  }
-  if (/(отлага|по-късно|утре|чака|седи|пейка|възраст|догодина|уредя|waiting|bench|later|settled|age)/iu.test(low)) {
-    return { action: "sit_bench_wait", prop: "suitcase" };
-  }
-  if (/(хадж|пътув|куфар|мека|тръгв|замин|пътят|hajj|suitcase|travel|journey)/iu.test(low)) {
-    return { action: "walk_suitcase", prop: "suitcase" };
-  }
-  if (/(изкач|товар|бреме|скала|планин|връх|тежко|усилие|climb|burden|mountain|heavy)/iu.test(low)) {
-    return { action: "climb_burden", prop: "burden_stone" };
-  }
-  if (/(фенер|тъмнин|мрак|нощ|пустин|светлина в мрака|напътств|lantern|darkness|desert|guidance)/iu.test(low)) {
-    return { action: "lantern_walk", prop: "lantern" };
-  }
-  if (/(роден|бебе|прошепна|сърце|нур|надежда|душа|утеха|born|whispered|heart|light|cradle)/iu.test(low)) {
+  // Fix B: ONLY allow `cradle_light` when beat explicitly mentions birth/newborn (and NEVER inside pouring storm rain)
+  if (worldId !== "sabr_storm_meadow" && BIRTH_NEWBORN_RE.test(low)) {
     return { action: "cradle_light", prop: "glowing_light" };
   }
 
-  // World-coherent defaults with subtle non-repeating choreography
-  switch (worldId) {
-    case "sabr_storm_meadow":
-      return prevAction === "walk_storm"
-        ? { action: "shield_wind", prop: "umbrella_only" }
-        : { action: "walk_storm", prop: "umbrella_briefcase" };
-    case "sabr_departure_hall":
-      return prevAction === "sit_bench_wait"
-        ? { action: "walk_suitcase", prop: "suitcase" }
-        : { action: "sit_bench_wait", prop: "suitcase" };
-    case "sabr_mosque_courtyard":
-      if (prevAction === "salah_ruku_sujood") return { action: "dua_raised", prop: "none" };
-      if (prevAction === "dua_raised") return { action: "read_mushaf", prop: "mushaf" };
-      return { action: "salah_ruku_sujood", prop: "prayer_mat" };
-    case "sabr_night_room":
-      return prevAction === "turn_from_phone"
-        ? { action: "dua_raised", prop: "none" }
-        : { action: "turn_from_phone", prop: "phone_distraction" };
-    case "sabr_mountain_ascent":
-      return prevAction === "climb_burden"
-        ? { action: "dua_raised", prop: "none" }
-        : { action: "climb_burden", prop: "burden_stone" };
-    case "sabr_desert_lantern":
-      return prevAction === "lantern_walk"
-        ? { action: "stand_humble", prop: "lantern" }
-        : { action: "lantern_walk", prop: "lantern" };
-    case "sabr_scales_crossroads":
-      return prevAction === "stand_humble"
-        ? { action: "dua_raised", prop: "none" }
-        : { action: "stand_humble", prop: "none" };
-    case "sabr_void_stage":
-    default:
-      if (beatIndex === 0) return { action: "cradle_light", prop: "glowing_light" };
-      return prevAction === "cradle_light"
-        ? { action: "dua_raised", prop: "none" }
-        : { action: "stand_humble", prop: "glowing_light" };
+  // Fix C: Direct semantic action proposal, validated strictly against world harmony roster
+  let semanticCandidate: { action: Sabr2DActionId; prop: Sabr2DPropId } | null = null;
+  if (/(намаз|суджуд|руку|поклон|килимче|молитв|salah|sujood|prayer)/iu.test(low)) {
+    semanticCandidate = { action: "salah_ruku_sujood", prop: "prayer_mat" };
+  } else if (/(дуа|вдигни ръце|помоли|молба|прошка|опрости|милост|призов|dua|supplicat|forgive)/iu.test(low)) {
+    semanticCandidate = { action: "dua_raised", prop: "none" };
+  } else if (/(коран|аят|сура|чете|книга|мусхаф|знание|сунна|quran|mushaf|read)/iu.test(low)) {
+    semanticCandidate = { action: "read_mushaf", prop: "mushaf" };
+  } else if (/(телефон|екран|скрол|изкушен|грях|навик|разсейв|phone|scroll|distract)/iu.test(low)) {
+    semanticCandidate = { action: "turn_from_phone", prop: "phone_distraction" };
+  } else if (/(дълг|отхвърл|вятър|удар|натиск|едва|държиш|буря|debt|rejection|wind|gust|holding)/iu.test(low)) {
+    semanticCandidate =
+      prevAction === "shield_wind"
+        ? { action: "walk_storm", prop: "umbrella_briefcase" }
+        : { action: "shield_wind", prop: "none" };
+  } else if (/(дъжд|чадър|изпитан|трудн|върви.*буря|уморен|rain|storm|umbrella|trial)/iu.test(low)) {
+    semanticCandidate = { action: "walk_storm", prop: "umbrella_briefcase" };
+  } else if (/(отлага|по-късно|утре|чака|седи|пейка|възраст|догодина|уредя|waiting|bench|later|settled|age)/iu.test(low)) {
+    semanticCandidate = { action: "sit_bench_wait", prop: "suitcase" };
+  } else if (/(хадж|пътув|куфар|мека|тръгв|замин|пътят|hajj|suitcase|travel|journey)/iu.test(low)) {
+    semanticCandidate = { action: "walk_suitcase", prop: "suitcase" };
+  } else if (/(изкач|товар|бреме|скала|планин|връх|тежко|усилие|climb|burden|mountain|heavy)/iu.test(low)) {
+    semanticCandidate = { action: "climb_burden", prop: "burden_stone" };
+  } else if (/(фенер|тъмнин|мрак|нощ|пустин|светлина в мрака|напътств|lantern|darkness|desert|guidance)/iu.test(low)) {
+    semanticCandidate = { action: "lantern_walk", prop: "lantern" };
   }
+
+  // Only accept semantic candidate if it harmonizes with this world's roster (e.g. blocks read_mushaf in storm_meadow!)
+  if (semanticCandidate) {
+    const matched = roster.find((item) => item.action === semanticCandidate!.action);
+    if (matched && matched.action !== prevAction) {
+      return { action: matched.action, prop: matched.prop };
+    }
+  }
+
+  // Opening void_stage beat without birth/newborn: rotate among stand_humble, dua_raised, lantern_walk
+  if (worldId === "sabr_void_stage" && beatIndex === 0) {
+    const voidOpeners: ReadonlyArray<{ action: Sabr2DActionId; prop: Sabr2DPropId }> = [
+      { action: "stand_humble", prop: "none" },
+      { action: "dua_raised", prop: "none" },
+      { action: "lantern_walk", prop: "lantern" },
+    ];
+    const picked = voidOpeners[seed % voidOpeners.length];
+    return { action: picked.action, prop: picked.prop };
+  }
+
+  // World-coherent non-repeating choreography across this world's harmonious action roster
+  const startIdx = (beatIndex + (seed % roster.length)) % roster.length;
+  for (let offset = 0; offset < roster.length; offset++) {
+    const candidate = roster[(startIdx + offset) % roster.length];
+    if (candidate.action !== prevAction) {
+      return { action: candidate.action, prop: candidate.prop };
+    }
+  }
+  return { action: roster[0].action, prop: roster[0].prop };
 }
 
 function pickWeatherForBeat(worldId: Sabr2DWorldId, text: string): Sabr2DWeather {
@@ -773,6 +909,23 @@ function pickWeatherForBeat(worldId: Sabr2DWorldId, text: string): Sabr2DWeather
   }
 }
 
+const SCENIC_CAMERA_ROTATION: readonly Sabr2DCameraMove[] = [
+  "wide_to_hero",
+  "slow_push_in",
+  "parallax_drift",
+  "low_angle_rise",
+  "tilt_up_sky",
+  "steady_contemplate",
+  "dramatic_whip_pan",
+];
+
+const VOID_CAMERA_ROTATION: readonly Sabr2DCameraMove[] = [
+  "steady_contemplate",
+  "slow_push_in",
+  "tilt_up_sky",
+  "wide_to_hero",
+];
+
 function pickCameraMove(
   worldId: Sabr2DWorldId,
   text: string,
@@ -780,36 +933,59 @@ function pickCameraMove(
   totalBeats: number,
   isKineticEmphasis: boolean,
   hasCounterHud: boolean,
+  prevCameraMove: Sabr2DCameraMove | undefined,
+  seed: number,
 ): Sabr2DCameraMove {
   const low = text.toLowerCase();
+  let chosen: Sabr2DCameraMove;
+
   if (
     worldId === "sabr_departure_hall" &&
+    prevCameraMove !== "clock_punch_zoom" &&
     (hasCounterHud ||
       /(време|часовник|годин|възраст|отлага|по-късно|утре|закъсн|бързай|clock|age|time|years|later)/iu.test(low))
   ) {
-    return "clock_punch_zoom";
-  }
-  if (isKineticEmphasis) {
-    return beatIndex % 2 === 0 ? "dramatic_whip_pan" : "slow_push_in";
-  }
-  if (/(дуа|небе|аллах|рай|дженнет|зора|фаджр|светлин|милост|надежда|sky|dawn|jannah)/iu.test(low)) {
-    return "tilt_up_sky";
-  }
-  if (beatIndex === 0) {
-    return worldId === "sabr_void_stage" ? "steady_contemplate" : "wide_to_hero";
-  }
-  if (beatIndex === totalBeats - 1) {
-    return worldId === "sabr_void_stage" ? "steady_contemplate" : "low_angle_rise";
-  }
-  if (worldId === "sabr_storm_meadow" || worldId === "sabr_desert_lantern" || worldId === "sabr_mountain_ascent") {
+    chosen = "clock_punch_zoom";
+  } else if (isKineticEmphasis) {
+    chosen = beatIndex % 2 === 0 ? "dramatic_whip_pan" : "slow_push_in";
+  } else if (/(дуа|небе|аллах|рай|дженнет|зора|фаджр|светлин|милост|надежда|sky|dawn|jannah)/iu.test(low)) {
+    chosen = "tilt_up_sky";
+  } else if (beatIndex === 0) {
+    chosen = worldId === "sabr_void_stage" ? "steady_contemplate" : "wide_to_hero";
+  } else if (beatIndex === totalBeats - 1) {
+    chosen = worldId === "sabr_void_stage" ? "steady_contemplate" : "low_angle_rise";
+  } else if (
+    worldId === "sabr_storm_meadow" ||
+    worldId === "sabr_desert_lantern" ||
+    worldId === "sabr_mountain_ascent"
+  ) {
     const cycle: Sabr2DCameraMove[] = ["parallax_drift", "slow_push_in", "low_angle_rise", "wide_to_hero"];
-    return cycle[beatIndex % cycle.length];
+    chosen = cycle[(beatIndex + seed) % cycle.length];
+  } else if (worldId === "sabr_void_stage") {
+    chosen = VOID_CAMERA_ROTATION[(beatIndex + seed) % VOID_CAMERA_ROTATION.length];
+  } else {
+    const calmCycle: Sabr2DCameraMove[] = [
+      "slow_push_in",
+      "wide_to_hero",
+      "parallax_drift",
+      "low_angle_rise",
+      "steady_contemplate",
+    ];
+    chosen = calmCycle[(beatIndex + seed) % calmCycle.length];
   }
-  if (worldId === "sabr_void_stage") {
-    return beatIndex % 2 === 0 ? "steady_contemplate" : "slow_push_in";
+
+  // Rotate cleanly whenever the beat would repeat the exact previous cameraMove
+  if (prevCameraMove && chosen === prevCameraMove) {
+    const pool = worldId === "sabr_void_stage" ? VOID_CAMERA_ROTATION : SCENIC_CAMERA_ROTATION;
+    const start = (beatIndex + (seed % pool.length)) % pool.length;
+    for (let offset = 0; offset < pool.length; offset++) {
+      const candidate = pool[(start + offset) % pool.length];
+      if (candidate !== prevCameraMove) {
+        return candidate;
+      }
+    }
   }
-  const calmCycle: Sabr2DCameraMove[] = ["slow_push_in", "wide_to_hero", "parallax_drift", "steady_contemplate"];
-  return calmCycle[beatIndex % calmCycle.length];
+  return chosen;
 }
 
 function pickDepartureBoardBg(text: string, theme: SabrThemeId): { boardHeader: string; boardStatus: string } {
@@ -982,9 +1158,112 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
       ? params.quranArabic.trim()
       : theme.headerArabic;
 
-  // 3. Assign cohesive multi-act world sequence (prevent chaotic random jumping every 2s!)
+  // 3. Assign cohesive multi-act world sequence with STRICT ANTI-REPEAT VARIETY:
+  //    - NEVER more than 2 consecutive beats on the exact same `worldId`
+  //    - NEVER more than 35% of total beats (and NEVER more than 3 beats) on the exact same `worldId`
+  //    - Cleanly rotates across semantically fitting distinct worlds from all 8 Sabr 2D worlds
   const beatWorlds: Sabr2DWorldId[] = [];
   const beatSymbolicFlags: boolean[] = [];
+  const maxPerWorld = Math.min(3, Math.max(1, Math.floor(totalBeats * 0.35)));
+  const worldCounts = new Map<Sabr2DWorldId, number>();
+
+  // Keep theme's top 2 core worlds prioritized while deterministically rotating secondary worlds across all 8
+  const seededThemeRotation: Sabr2DWorldId[] = (() => {
+    const head = theme.worldRotation.slice(0, 2);
+    const tail = theme.worldRotation.slice(2);
+    const shift = tail.length > 0 ? seed % tail.length : 0;
+    const rotatedTail = [...tail.slice(shift), ...tail.slice(0, shift)];
+    const unique: Sabr2DWorldId[] = [];
+    for (const w of [...head, ...rotatedTail, ...ALL_8_SABR_2D_WORLDS]) {
+      if (!unique.includes(w)) unique.push(w);
+    }
+    return unique;
+  })();
+
+  const isWorldEligible = (w: Sabr2DWorldId, idx: number, relaxedCap = false): boolean => {
+    const count = worldCounts.get(w) ?? 0;
+    const cap = relaxedCap
+      ? Math.max(maxPerWorld, Math.ceil(totalBeats / ALL_8_SABR_2D_WORLDS.length))
+      : maxPerWorld;
+    if (count >= cap) return false;
+    if (idx >= 2 && beatWorlds[idx - 1] === w && beatWorlds[idx - 2] === w) return false;
+    return true;
+  };
+
+  const pickDistinctWorld = (
+    idx: number,
+    symbolicLocked: boolean,
+    avoidPrev: boolean,
+    preferredFirst?: Sabr2DWorldId[],
+  ): Sabr2DWorldId => {
+    const prev = idx > 0 ? beatWorlds[idx - 1] : undefined;
+    const candidates: Sabr2DWorldId[] = [];
+    const pushUnique = (list: readonly Sabr2DWorldId[]) => {
+      for (const w of list) {
+        if (!candidates.includes(w)) candidates.push(w);
+      }
+    };
+    if (preferredFirst && preferredFirst.length > 0) pushUnique(preferredFirst);
+    if (symbolicLocked) {
+      const symShift = (seed + idx) % SYMBOLIC_SAFE_WORLDS.length;
+      pushUnique([
+        ...SYMBOLIC_SAFE_WORLDS.slice(symShift),
+        ...SYMBOLIC_SAFE_WORLDS.slice(0, symShift),
+      ]);
+    }
+    pushUnique(seededThemeRotation);
+    pushUnique(ALL_8_SABR_2D_WORLDS);
+
+    const selectLowestCount = (predicate: (w: Sabr2DWorldId) => boolean): Sabr2DWorldId | null => {
+      let best: Sabr2DWorldId | null = null;
+      let bestCount = Infinity;
+      for (const w of candidates) {
+        if (!predicate(w)) continue;
+        const c = worldCounts.get(w) ?? 0;
+        if (c < bestCount) {
+          bestCount = c;
+          best = w;
+          if (c === 0) break;
+        }
+      }
+      return best;
+    };
+
+    if (avoidPrev && prev) {
+      const t1 = selectLowestCount((w) => w !== prev && isWorldEligible(w, idx, false));
+      if (t1) return t1;
+    }
+    const t2 = selectLowestCount((w) => isWorldEligible(w, idx, false));
+    if (t2) return t2;
+
+    // Edge-case swap guard (e.g. if 7 worlds already hit cap on beat 23 of 24 and only prev world remains):
+    // swap with an earlier compatible beat so BOTH <=2-consecutive AND <=maxPerWorld remain strictly satisfied!
+    const underCap = candidates.find((w) => (worldCounts.get(w) ?? 0) < maxPerWorld);
+    if (underCap && idx >= 3) {
+      for (let k = idx - 3; k >= 0; k--) {
+        const earlier = beatWorlds[k];
+        if (earlier === underCap) continue;
+        if (earlier === prev) continue;
+        if (beatSymbolicFlags[k] && !SYMBOLIC_SAFE_WORLDS.includes(underCap) && SYMBOLIC_SAFE_WORLDS.includes(earlier)) {
+          continue;
+        }
+        const createsTripleAtK =
+          (k >= 2 && beatWorlds[k - 1] === underCap && beatWorlds[k - 2] === underCap) ||
+          (k >= 1 && k + 1 < beatWorlds.length && beatWorlds[k - 1] === underCap && beatWorlds[k + 1] === underCap) ||
+          (k + 2 < beatWorlds.length && beatWorlds[k + 1] === underCap && beatWorlds[k + 2] === underCap);
+        if (!createsTripleAtK) {
+          beatWorlds[k] = underCap;
+          worldCounts.set(underCap, (worldCounts.get(underCap) ?? 0) + 1);
+          worldCounts.set(earlier, Math.max(0, (worldCounts.get(earlier) ?? 1) - 1));
+          return earlier;
+        }
+      }
+    }
+
+    const t3 = selectLowestCount((w) => w !== prev && isWorldEligible(w, idx, true));
+    if (t3) return t3;
+    return candidates.find((w) => w !== prev) || candidates[0];
+  };
 
   for (let i = 0; i < totalBeats; i++) {
     const slice = rawSlices[i];
@@ -993,71 +1272,76 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
       Boolean(slice.isQuranLeadIn) || isBeatSymbolicLocked(slice.text, titleText, globalSymbolicOnly);
     beatSymbolicFlags.push(symbolicLocked);
 
-    let chosenWorld: Sabr2DWorldId;
-    if (slice.isQuranLeadIn) {
-      chosenWorld = "sabr_void_stage";
-    } else if (i === 0) {
-      chosenWorld = theme.openingWorld;
-    } else if (i === totalBeats - 1) {
-      chosenWorld = theme.closingWorld;
-    } else if (progressFrac >= 0.68 && progressFrac <= 0.86) {
-      // Act 3 emotional turn / contrast beat(s)
-      const semantic = detectStrongSemanticWorld(slice.text);
-      chosenWorld = semantic || theme.contrastWorld;
-    } else {
-      // Act 2 storytelling body: stay anchored in heroWorld unless beat has an unmistakable semantic trigger
-      const semantic = detectStrongSemanticWorld(slice.text);
-      const prevWorld = beatWorlds[i - 1];
-      const prevPrevWorld = i >= 2 ? beatWorlds[i - 2] : undefined;
+    const prevWorld = i > 0 ? beatWorlds[i - 1] : undefined;
+    const prevPrevWorld = i >= 2 ? beatWorlds[i - 2] : undefined;
+    const isConsecutivePair = prevWorld !== undefined && prevWorld === prevPrevWorld;
+    const semantic = detectStrongSemanticWorld(slice.text);
 
-      if (semantic && (semantic === theme.heroWorld || semantic === theme.contrastWorld || semantic === theme.openingWorld)) {
-        chosenWorld = semantic;
-      } else if (semantic && prevWorld !== prevPrevWorld) {
-        // Only jump to an outside semantic world if we didn't just jump on the immediately prior beat
-        chosenWorld = semantic;
-      } else {
-        chosenWorld = theme.heroWorld;
-      }
+    let preferredWorld: Sabr2DWorldId | null = null;
+    if (slice.isQuranLeadIn) {
+      preferredWorld = "sabr_void_stage";
+    } else if (i === 0) {
+      preferredWorld = theme.openingWorld;
+    } else if (i === totalBeats - 1) {
+      preferredWorld = theme.closingWorld;
+    } else if (semantic && isWorldEligible(semantic, i) && !(semantic === prevWorld && isConsecutivePair)) {
+      preferredWorld = semantic;
+    } else if (
+      progressFrac >= 0.68 &&
+      progressFrac <= 0.86 &&
+      isWorldEligible(theme.contrastWorld, i) &&
+      theme.contrastWorld !== prevWorld
+    ) {
+      preferredWorld = theme.contrastWorld;
+    } else if (i === 1 && isWorldEligible(theme.heroWorld, i)) {
+      preferredWorld = theme.heroWorld;
+    } else if (
+      !isConsecutivePair &&
+      prevWorld &&
+      prevWorld !== "sabr_void_stage" &&
+      isWorldEligible(prevWorld, i) &&
+      (worldCounts.get(prevWorld) ?? 0) < Math.min(2, maxPerWorld)
+    ) {
+      // Allow a cohesive 2-beat shot on a scenic world's first appearance (with distinct action & camera move!)
+      preferredWorld = prevWorld;
     }
 
-    // Strict Salafi Symbolic World Lock: when symbolic_only, prefer atmospheric symbolic worlds
-    if (symbolicLocked && !SYMBOLIC_SAFE_WORLDS.includes(chosenWorld)) {
+    // Strict Salafi Symbolic World preference: prioritize atmospheric symbolic worlds first
+    if (symbolicLocked && preferredWorld && !SYMBOLIC_SAFE_WORLDS.includes(preferredWorld)) {
       const low = slice.text.toLowerCase();
       if (/(везна|мизан|съден|дунйа|ахира|избор|кръстопът)/iu.test(low)) {
-        chosenWorld = "sabr_scales_crossroads";
+        preferredWorld = "sabr_scales_crossroads";
       } else if (/(намаз|джами|езан|молитв|фаджр|суджуд)/iu.test(low)) {
-        chosenWorld = "sabr_mosque_courtyard";
+        preferredWorld = "sabr_mosque_courtyard";
       } else if (/(фенер|пустин|светлин|път|нощ|коран)/iu.test(low)) {
-        chosenWorld = "sabr_desert_lantern";
+        preferredWorld = "sabr_desert_lantern";
       } else {
-        chosenWorld = "sabr_void_stage";
+        preferredWorld = "sabr_void_stage";
       }
     }
+
+    const chosenWorld: Sabr2DWorldId =
+      preferredWorld && isWorldEligible(preferredWorld, i)
+        ? preferredWorld
+        : pickDistinctWorld(
+            i,
+            symbolicLocked,
+            true,
+            i === totalBeats - 1
+              ? [theme.closingWorld, "sabr_void_stage", "sabr_mosque_courtyard", "sabr_desert_lantern"]
+              : semantic
+                ? [semantic]
+                : undefined,
+          );
 
     beatWorlds.push(chosenWorld);
-  }
-
-  // Smooth out any accidental single-beat A -> B -> A ping-pong flicker in the middle body
-  for (let i = 1; i < beatWorlds.length - 1; i++) {
-    if (
-      !rawSlices[i].isQuranLeadIn &&
-      beatWorlds[i - 1] === beatWorlds[i + 1] &&
-      beatWorlds[i] !== beatWorlds[i - 1]
-    ) {
-      // Keep deliberate contrast beat only if it is an explicit clock/void/emphasis pivot
-      const hasStrongPivot =
-        beatWorlds[i] === "sabr_void_stage" ||
-        beatWorlds[i] === "sabr_departure_hall" ||
-        detectStrongSemanticWorld(rawSlices[i].text) === beatWorlds[i];
-      if (!hasStrongPivot) {
-        beatWorlds[i] = beatWorlds[i - 1];
-      }
-    }
+    worldCounts.set(chosenWorld, (worldCounts.get(chosenWorld) ?? 0) + 1);
   }
 
   // 4. Build final frame-accurate Sabr2DBeatPlan array
   const beats: Sabr2DBeatPlan[] = [];
   let prevAction: Sabr2DActionId | "symbolic_only" | undefined;
+  let prevCameraMove: Sabr2DCameraMove | undefined;
   let usedCounterCount = 0;
   let usedCardCount = 0;
 
@@ -1076,7 +1360,7 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
       action = "symbolic_only";
       prop = "none";
     } else {
-      const picked = pickActionAndProp(slice.text, worldId, i, prevAction);
+      const picked = pickActionAndProp(slice.text, worldId, i, prevAction, seed);
       action = picked.action;
       prop = picked.prop;
     }
@@ -1102,7 +1386,10 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
       totalBeats,
       kineticEmphasis,
       Boolean(counterHud),
+      prevCameraMove,
+      seed,
     );
+    prevCameraMove = cameraMove;
 
     let transition: Sabr2DTransition = "cut";
     if (i > 0 && prevWorld && prevWorld !== worldId) {

@@ -597,27 +597,26 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // 5. CRADLE_LIGHT: Tenderly cradling luminous light/swaddle (step_47)
+    // 5. CRADLE_LIGHT: Tenderly cradling a radiant golden sphere of Noor light
     // ------------------------------------------------------------------------
     case "cradle_light": {
       const rock = Math.sin(t * 1.65);
       const rockSlow = Math.sin(t * 0.82);
 
-      // Iconic curved silhouette matching step_47_shot_1.png
       const pelvisY = -(THIGH_LEN + SHIN_LEN - 10);
       pose = {
         pelvis: { x: -6, y: pelvisY },
         lowerSpineAngle: 0.04 + rockSlow * 0.02,
         upperSpineAngle: 0.31 + rock * 0.03 + breath * 0.015,
         headAngle: 0.38 + rock * 0.035 + voicePulse * 0.025,
-        // Graceful subtly flexed legs separated cleanly at the floor (exact step_47!)
+        // Graceful subtly flexed legs separated cleanly at the floor
         backThighAngle: 0.28 + rockSlow * 0.015,
         backShinAngle: -0.34,
         frontThighAngle: 0.14 + rockSlow * 0.01,
         frontShinAngle: -0.12,
         backFootPitch: 0.0,
         frontFootPitch: 0.0,
-        // Both arms curving softly downward then horizontally cradling the radiant bundle
+        // Both arms curving softly downward then cupping gently around the radiant golden Noor orb
         backUpperArmAngle: -0.16 + rock * 0.035,
         backForearmAngle: 1.46 + rock * 0.055 + voicePulse * 0.03,
         frontUpperArmAngle: -0.24 + rock * 0.03,
@@ -2302,8 +2301,10 @@ function drawUmbrella(
 }
 
 /**
- * Luminous warm glowing orb / wrapped light swaddle (matches step_47_shot_1.png!).
- * 100% faceless pure radiant light bundle with soft wrap folds & golden-cream aura.
+ * Radiant golden sphere of Noor (light) cradled gently in both hands.
+ * Universally Halal pure luminous orb with soft golden-amber bloom aura,
+ * subtle rotating light rays, and orbiting dust motes (fitting for faith, heart light,
+ * Quran light, mercy, and guidance).
  */
 function drawGlowingLight(
   ctx: any,
@@ -2316,97 +2317,109 @@ function drawGlowingLight(
   const f = sk.facing;
   const pulse = 1 + Math.sin(tSec * 2.4) * 0.06 + voiceEnergy * 0.14;
 
-  // Nested snugly atop the cradled forearms (matching step_47_shot_1.png!)
-  const cx = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 8 * s;
-  const cy = (sk.frontHand.y + sk.backHand.y) * 0.5 - 6 * s;
-  const tilt = -f * 0.1;
+  // Cradled gently right above the cupped forearms/hands
+  const cx = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 6 * s;
+  const cy = (sk.frontHand.y + sk.backHand.y) * 0.5 - 12 * s;
 
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(tilt);
 
-  // Multi-layered soft radiant bloom aura
-  const haloR = 88 * s * pulse;
-  const haloGrad = ctx.createRadialGradient(
-    f * 20 * s,
-    -5 * s,
-    4 * s,
-    f * 10 * s,
-    -2 * s,
-    haloR,
-  );
-  haloGrad.addColorStop(0, "rgba(255, 252, 236, 0.78)");
-  haloGrad.addColorStop(0.32, "rgba(255, 232, 176, 0.36)");
-  haloGrad.addColorStop(0.68, "rgba(245, 198, 108, 0.11)");
-  haloGrad.addColorStop(1, "rgba(245, 198, 108, 0.0)");
+  // 1. Multi-layered soft radiant golden Noor bloom aura
+  const haloR = 96 * s * pulse;
+  const haloGrad = ctx.createRadialGradient(0, 0, 4 * s, 0, 0, haloR);
+  haloGrad.addColorStop(0, "rgba(255, 250, 224, 0.84)");
+  haloGrad.addColorStop(0.28, "rgba(255, 226, 146, 0.44)");
+  haloGrad.addColorStop(0.62, "rgba(242, 184, 75, 0.15)");
+  haloGrad.addColorStop(1, "rgba(242, 184, 75, 0.0)");
   ctx.fillStyle = haloGrad;
   ctx.beginPath();
-  ctx.arc(f * 10 * s, -2 * s, haloR, 0, Math.PI * 2);
+  ctx.arc(0, 0, haloR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Gently tapered glowing cloth/light bundle (strictly faceless abstract swaddle + light core)
-  const bundleLen = 68 * s;
-  const bundleR = 18.5 * s;
-
-  ctx.shadowColor = "rgba(255, 245, 212, 0.82)";
-  ctx.shadowBlur = 22 * s * pulse;
-
-  ctx.beginPath();
-  ctx.ellipse(0, 0, bundleLen * 0.52, bundleR, 0, 0, Math.PI * 2);
-  const wrapGrad = ctx.createLinearGradient(-bundleLen * 0.5, 0, bundleLen * 0.5, 0);
-  if (f > 0) {
-    wrapGrad.addColorStop(0, "#E9E3D5");
-    wrapGrad.addColorStop(0.55, "#FFFDF7");
-    wrapGrad.addColorStop(1, "#FFFFFF");
-  } else {
-    wrapGrad.addColorStop(0, "#FFFFFF");
-    wrapGrad.addColorStop(0.45, "#FFFDF7");
-    wrapGrad.addColorStop(1, "#E9E3D5");
-  }
-  ctx.fillStyle = wrapGrad;
-  ctx.fill();
-
-  if (style === "cel_outlined") {
-    ctx.strokeStyle = INK_COLOR;
-    ctx.lineWidth = Math.max(1.8, 2.5 * s);
-    ctx.stroke();
-  }
-
-  // Subtle curved golden-cream linen wrap bands (just like step_47_shot_1.png!)
-  ctx.shadowBlur = 0;
+  // 2. Subtle rotating 8-ray ethereal golden light shimmer
   ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(0, 0, bundleLen * 0.52, bundleR, 0, 0, Math.PI * 2);
-  ctx.clip();
-
-  ctx.strokeStyle =
-    style === "void_glow"
-      ? "rgba(214, 194, 152, 0.55)"
-      : "rgba(176, 154, 118, 0.55)";
-  ctx.lineWidth = Math.max(1.3, 2.0 * s);
-  for (const bx of [-14 * s, -1 * s, 11 * s]) {
+  ctx.rotate(tSec * 0.32);
+  const rayLen = 48 * s * pulse;
+  const rayGrad = ctx.createRadialGradient(0, 0, 12 * s, 0, 0, rayLen);
+  rayGrad.addColorStop(0, "rgba(255, 244, 202, 0.48)");
+  rayGrad.addColorStop(0.55, "rgba(246, 202, 108, 0.18)");
+  rayGrad.addColorStop(1, "rgba(246, 202, 108, 0.0)");
+  ctx.strokeStyle = rayGrad;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI) / 4;
+    const len = i % 2 === 0 ? rayLen : rayLen * 0.72;
+    ctx.lineWidth = (i % 2 === 0 ? 3.2 : 2.1) * s;
     ctx.beginPath();
-    ctx.moveTo(bx - 3 * s, -bundleR * 1.1);
-    ctx.quadraticCurveTo(bx + f * 5 * s, 0, bx - 2 * s, bundleR * 1.1);
+    ctx.moveTo(Math.cos(ang) * 14 * s, Math.sin(ang) * 14 * s);
+    ctx.lineTo(Math.cos(ang) * len, Math.sin(ang) * len);
     ctx.stroke();
   }
   ctx.restore();
 
-  // Pure luminous orb crown at the front end (faceless glowing light core)
-  const orbX = f * (bundleLen * 0.44);
-  const orbY = -3 * s;
-  const orbR = 13.5 * s;
-  ctx.shadowColor = "rgba(255, 248, 224, 0.95)";
-  ctx.shadowBlur = 24 * s * pulse;
+  // 3. Clean radiant golden-cream Noor sphere (universally Halal luminous orb)
+  const orbR = 23 * s * (0.98 + Math.sin(tSec * 2.4) * 0.025 + voiceEnergy * 0.05);
+  ctx.save();
+  ctx.shadowColor = "rgba(255, 232, 162, 0.92)";
+  ctx.shadowBlur = 28 * s * pulse;
+
+  const orbGrad = ctx.createRadialGradient(
+    -f * 5 * s,
+    -6 * s,
+    2 * s,
+    0,
+    0,
+    orbR,
+  );
+  orbGrad.addColorStop(0, "#FFFFFF");
+  orbGrad.addColorStop(0.36, "#FFF4CC");
+  orbGrad.addColorStop(0.74, "#F4C25B");
+  orbGrad.addColorStop(1, "#D89328");
+
   ctx.beginPath();
-  ctx.arc(orbX, orbY, orbR, 0, Math.PI * 2);
-  ctx.fillStyle = "#FFFFFF";
+  ctx.arc(0, 0, orbR, 0, Math.PI * 2);
+  ctx.fillStyle = orbGrad;
   ctx.fill();
+
   if (style === "cel_outlined") {
     ctx.shadowBlur = 0;
     ctx.strokeStyle = INK_COLOR;
-    ctx.lineWidth = Math.max(1.6, 2.3 * s);
+    ctx.lineWidth = Math.max(1.6, 2.2 * s);
     ctx.stroke();
+  } else {
+    // Crisp luminous inner halo ring on dark void stage
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255, 252, 236, 0.78)";
+    ctx.lineWidth = Math.max(1.2, 1.8 * s);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 4. Soft incandescent core highlight inside the Noor sphere
+  ctx.beginPath();
+  ctx.ellipse(
+    -f * 5.5 * s,
+    -6.5 * s,
+    orbR * 0.34,
+    orbR * 0.24,
+    -0.45 * f,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.fill();
+
+  // 5. Four subtle deterministic orbiting golden Noor light motes
+  for (let m = 0; m < 4; m++) {
+    const orbitAng = tSec * (0.85 + m * 0.22) + m * 1.57;
+    const orbitR = (31 + (m % 2) * 9) * s;
+    const mx = Math.cos(orbitAng) * orbitR;
+    const my = Math.sin(orbitAng) * orbitR * 0.78 - 3 * s;
+    const mr = (2.1 + (m % 2) * 0.7) * s;
+    ctx.fillStyle = "rgba(255, 244, 198, 0.78)";
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   ctx.restore();

@@ -2744,6 +2744,96 @@ function normalizeSabrTwoLines(rawLines: string[], preferSingleLine: boolean): S
 }
 
 /**
+ * Bulgarian weak stopwords (prepositions, conjunctions, particles, short pronouns/auxiliaries)
+ * that must NEVER be selected as the warm amber-gold focal highlight word on 1-line Sabr captions.
+ */
+const BG_WEAK_STOPWORDS = new Set<string>([
+  "в",
+  "във",
+  "на",
+  "за",
+  "от",
+  "с",
+  "със",
+  "к",
+  "към",
+  "и",
+  "а",
+  "но",
+  "или",
+  "да",
+  "се",
+  "си",
+  "е",
+  "са",
+  "бе",
+  "по",
+  "до",
+  "през",
+  "над",
+  "под",
+  "при",
+  "че",
+  "като",
+  "който",
+  "която",
+  "което",
+  "които",
+  "тази",
+  "този",
+  "това",
+  "тези",
+  "ни",
+  "ви",
+  "му",
+  "й",
+  "им",
+  "го",
+  "ги",
+  "ме",
+  "те",
+  "не",
+  "ще",
+  "би",
+  "ли",
+  "ми",
+  "ти",
+]);
+
+function normalizeBgStopwordToken(raw: string): string {
+  return String(raw || "")
+    .toLowerCase()
+    .replace(/ѝ/g, "й")
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")
+    .trim();
+}
+
+/**
+ * Picks the focal gold highlight token index for a 1-line Sabr caption:
+ * - Last token in `row` whose normalized text is NOT in `BG_WEAK_STOPWORDS`
+ * - Fallback to the longest token in `row` if all tokens are stopwords
+ */
+function findSabrSingleLineGoldTokenIndex(row: SabrCaptionToken[]): number {
+  if (row.length <= 1) return 0;
+  for (let i = row.length - 1; i >= 0; i--) {
+    const norm = normalizeBgStopwordToken(row[i].text);
+    if (norm.length > 0 && !BG_WEAK_STOPWORDS.has(norm)) {
+      return i;
+    }
+  }
+  let bestIdx = row.length - 1;
+  let bestLen = -1;
+  for (let i = 0; i < row.length; i++) {
+    const len = normalizeBgStopwordToken(row[i].text).length || row[i].text.length;
+    if (len >= bestLen) {
+      bestLen = len;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+/**
  * Draws a wide-tracked uppercase word-by-word line for `@sabr.stories4` `void_glow` dark stage
  * (matches `step_47_shot_1.png` and `step_54_shot_2.png`).
  */
@@ -2797,13 +2887,15 @@ function drawSabrVoidTrackedLine(
   }
   ctx.globalAlpha = clamp01(alpha);
 
+  const singleLineGoldIdx =
+    lineRole === "split_last_gold" ? findSabrSingleLineGoldTokenIndex(tokens) : -1;
+
   let curX = -totalW / 2;
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
-    const isLast = i === tokens.length - 1;
     const isGoldSlot =
       lineRole === "gold" ||
-      (lineRole === "split_last_gold" && (tokens.length === 1 || isLast));
+      (lineRole === "split_last_gold" && (tokens.length === 1 || i === singleLineGoldIdx));
     const isActive = activeWordIdx >= 0 && tok.wordIdx === activeWordIdx;
 
     const fillColor = isGoldSlot
@@ -3005,14 +3097,15 @@ export function drawSabr2DTitleAndCaptions(
       }
     }
 
-    // Ultra-subtle wide-tracked low-opacity floor watermark at y = 1490
+    // Ultra-subtle wide-tracked low-opacity floor watermark cleanly in the glossy dark obsidian floor
+    // below HORIZON_Y = 1545 (ZERO overlap with the glowing stickman's ankles!)
     const watermarkLabel = (brandHandle?.trim() || "NUR ISLAM").toUpperCase();
     ctx.save();
     ctx.font = `600 18px ${bodyFont}`;
     ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    drawTrackedText(ctx, watermarkLabel, SABR_TEXT_CX, 1490, 5.8, 620);
+    drawTrackedText(ctx, watermarkLabel, SABR_TEXT_CX, 1605, 5.8, 620);
     ctx.restore();
     return;
   }
@@ -3113,6 +3206,7 @@ export function drawSabr2DTitleAndCaptions(
         const scaledSpaceW = spaceW * fitScale;
         let curX = SABR_TEXT_CX - (rowTotalW * fitScale) / 2;
         const lineY = firstLineY + lIdx * lineSpacing;
+        const singleLineGoldIdx = isSingleLine ? findSabrSingleLineGoldTokenIndex(row) : -1;
 
         for (let tIdx = 0; tIdx < row.length; tIdx++) {
           const tok = row[tIdx];
@@ -3121,7 +3215,7 @@ export function drawSabr2DTitleAndCaptions(
           curX += wScaled + scaledSpaceW;
 
           const isGoldWord = isSingleLine
-            ? row.length === 1 || tIdx === row.length - 1
+            ? row.length === 1 || tIdx === singleLineGoldIdx
             : lIdx >= 1;
           const isActive = activeWordIdx >= 0 && tok.wordIdx === activeWordIdx;
 
@@ -5648,6 +5742,10 @@ export interface MotionRenderOptions {
   sceneImages?: Map<number, any>;
   /** Pre-built pure-2D @sabr.stories4 story plan override */
   sabr2DPlan?: Sabr2DStoryPlan;
+  /** Optional per-beat Sabr 2D background plates (PNG/WebP Buffers keyed by beatIndex) */
+  sabr2DPlates?: Map<number, Buffer>;
+  /** Internal pre-decoded Skia Image plates keyed by beatIndex (decoded once before 60fps loop) */
+  decodedSabr2DPlates?: Map<number, any>;
   /** Decoded Kids-Cinema plates: when present, replaces the fixed 42-world parallax backgrounds. */
   kidsCinema?: DecodedKidsCinemaAssets | null;
   compiledLiveShots?: Map<number, CompiledLiveShotFn>;
@@ -5691,6 +5789,7 @@ export function renderMotionFrame(
       tSec,
       sabrVoiceEnergy,
       options?.createOffscreenCanvas,
+      options?.decodedSabr2DPlates,
     );
     drawSabr2DTitleAndCaptions(
       ctx,
@@ -6909,6 +7008,28 @@ async function compileAllLiveShots(
 export const MOTION_RENDER_FPS = FPS;
 
 /**
+ * Decodes per-beat Sabr 2D background plate buffers ONCE into Skia Image objects before the 60fps loop.
+ * Any unreadable/corrupt buffer is safely skipped so that beat falls back seamlessly to procedural 2D rendering.
+ */
+async function decodeSabr2DPlatesMap(
+  sabr2DPlates: Map<number, Buffer> | undefined,
+  loadImage: (input: any) => Promise<any>,
+): Promise<Map<number, any> | undefined> {
+  if (!sabr2DPlates || sabr2DPlates.size === 0) return undefined;
+  const decoded = new Map<number, any>();
+  for (const [beatIdx, buf] of sabr2DPlates.entries()) {
+    if (!buf || buf.length === 0) continue;
+    try {
+      const img = await loadImage(buf);
+      decoded.set(beatIdx, img);
+    } catch {
+      // Fallback smoothly to procedural 2D world rendering for this beat
+    }
+  }
+  return decoded.size > 0 ? decoded : undefined;
+}
+
+/**
  * Streams 60fps 1080x1920 RGBA frames directly from a single reused Skia canvas into FFmpeg stdin.
  * Zero temp PNG files on disk and flat ~140MB peak RAM (ideal for 1 vCPU / 1.9 GB RAM VPS).
  */
@@ -6931,6 +7052,8 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   sceneImageBuffers?: Map<number, Buffer>;
   /** Pre-built pure-2D @sabr.stories4 story plan override */
   sabr2DPlan?: Sabr2DStoryPlan;
+  /** Optional per-beat Sabr 2D background plates (PNG/WebP Buffers keyed by beatIndex) */
+  sabr2DPlates?: Map<number, Buffer>;
   /** Kids-Cinema per-shot plates (AI-painted or procedural). Only used with artEngine live_tiktok_cinema. */
   kidsCinema?: KidsCinemaRenderAssets | null;
   /**
@@ -6978,6 +7101,8 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     }
   }
 
+  const decodedSabr2DPlates = await decodeSabr2DPlatesMap(params.sabr2DPlates, loadImage);
+
   const targetDurSec = Math.max(1, params.exactDurationSec ?? params.plan.totalDurationSec);
   const decodedKidsCinema =
     params.kidsCinema && params.plan.artEngine === "live_tiktok_cinema"
@@ -7005,7 +7130,7 @@ export async function renderMotionGraphicsVideoToMp4(params: {
         ? "TANZIL_FLAT_VECTOR_2D"
         : "CANVAS_25D";
   console.log(
-    `[motion-renderer] Streaming ${totalFrames} frames (${targetDurSec.toFixed(2)}s @ ${FPS}fps, mode=${isMasterFinal ? "SINGLE_PASS_MASTER_1080P60" : "INTERMEDIATE"}, engine=${engineLabel}, hybridCrispVfx=${blenderAssets?.hybridCrispActorScenes.size || 0}, palette=${params.plan.paletteId}, ${params.plan.scenes.length} scenes) -> FFmpeg...`,
+    `[motion-renderer] Streaming ${totalFrames} frames (${targetDurSec.toFixed(2)}s @ ${FPS}fps, mode=${isMasterFinal ? "SINGLE_PASS_MASTER_1080P60" : "INTERMEDIATE"}, engine=${engineLabel}, sabr2DPlates=${decodedSabr2DPlates?.size || 0}, hybridCrispVfx=${blenderAssets?.hybridCrispActorScenes.size || 0}, palette=${params.plan.paletteId}, ${params.plan.scenes.length} scenes) -> FFmpeg...`,
   );
 
   const ffArgs = isMasterFinal
@@ -7205,6 +7330,8 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     titleText: params.titleText,
     sceneImages: decodedSceneImages.size > 0 ? decodedSceneImages : undefined,
     sabr2DPlan: params.sabr2DPlan,
+    sabr2DPlates: params.sabr2DPlates,
+    decodedSabr2DPlates,
     kidsCinema: decodedKidsCinema,
     compiledLiveShots,
     actorOffscreenCanvas,
@@ -7263,6 +7390,7 @@ export async function renderMotionFrameToPngBuffer(
     liveAccentStyle?: LiveVisualAccentStyle;
     liveRenderSeed?: number;
     sabr2DPlan?: Sabr2DStoryPlan;
+    sabr2DPlates?: Map<number, Buffer>;
     kidsCinema?: KidsCinemaRenderAssets | null;
   },
 ): Promise<Buffer> {
@@ -7272,6 +7400,7 @@ export async function renderMotionFrameToPngBuffer(
     options?.kidsCinema && plan.artEngine === "live_tiktok_cinema"
       ? await decodeKidsCinemaAssets(options.kidsCinema, loadImage)
       : null;
+  const decodedSabr2DPlates = await decodeSabr2DPlatesMap(options?.sabr2DPlates, loadImage);
   const blenderAssets = skipLegacy3D
     ? undefined
     : await decodeBlender3DAssets(options?.blenderBundle, loadImage);
@@ -7304,6 +7433,8 @@ export async function renderMotionFrameToPngBuffer(
     liveAccentStyle: options?.liveAccentStyle,
     liveRenderSeed: options?.liveRenderSeed,
     sabr2DPlan: options?.sabr2DPlan,
+    sabr2DPlates: options?.sabr2DPlates,
+    decodedSabr2DPlates,
     kidsCinema: decodedKidsCinema,
   });
   return canvas.toBuffer("image/png");

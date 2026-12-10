@@ -18,7 +18,7 @@ export const POST_RENDER_VISION_QA_SYSTEM_RULES = `ПРОВЕРИ СТРИКТН
 5. Дали има предмети, напомнящи магия, гадание или окултизъм (кристална топка, стъклена/светеща сфера на пиедестал, олтар, амулет, талисман, синьо око против уроки, окултен знак)? Ако има — ВЪРНИ passed: false!
 6. СМИСЛОВО ЕДИНСТВО (ЗАГЛАВИЕ СРЕЩУ ХАДИС/АЯТ): Провери дали горното заглавие на екрана отговаря на темата от изговорения текст/субтитрите! Ако заглавието горе обещава една тема (напр. „Защо отговорът на дуата Ви не закъснява“), а целият хадис/аят във видеото е за съвсем друга несвързана тема (напр. сражаване, зекят и неприкосновеност на имота) — ВЪРНИ passed: false!
 7. ЧИСТА БЪЛГАРСКА КИРИЛИЦА БЕЗ БЪГОВЕ (OCR ПРОВЕРКА): Провери абсолютно всички надписи в кадрите за слепени кирилско-латински думи или програмни грешки (напр. „УПОRESOURCE“, „LOADING“, „UNDEFINED“, английски етикети вместо български, сгрешени букви)! Единственият позволен латински надпис е водният знак „@ORHAN.ISLAM“ долу. Ако видиш дори 1 смесена кирилско-латинска дума — ВЪРНИ passed: false!
-8. РЕАЛНА СЮЖЕТНА ПРОМЯНА НА СЦЕНИТЕ: Провери дали сцените се сменят и развиват визуално между кадрите! Ако всички или повечето кадри показват една и съща повтаряща се сива каменна арка/коридор или замръзнала статична картинка без реална визуална промяна, свързана с изговореното — ВЪРНИ passed: false!
+8. РЕАЛНА СЮЖЕТНА ПРОМЯНА НА СЦЕНИТЕ: Провери дали в 2D видеото фоновете, композициите и визуалните сцени реално се сменят между кадрите и илюстрират изговорената история! Ако 5 или повече от 8 кадъра повтарят абсолютно един и същ шаблон (напр. една и съща пустиня, фенер, хълм, сива каменна арка/коридор или замръзнала статична картинка без реална визуална и сюжетна промяна, свързана с изговореното) — ВЪРНИ passed: false!
 9. 1080p ЧИСТО-2D МИНИМАЛИСТИЧНО РЕДАКЦИОННО КАЧЕСТВО (@sabr.stories4): Провери внимателно 1080p кадрите и 1:1 централния 540x540 детайлен кроп за остри, чисти 2D векторни линии, тъмен обсидианов или богат cel-shaded 2D фон, ясни висококонтрастни двуцветни бели + златисто-кехлибарени главни субтитри, нула пикселизация и нула празен едноцветен грешен кадър! ВАЖНО: НЕ наказвай минималистичните тъмни обсидианови сцени за умишлено тъмно негативно пространство — то е съзнателен стил на @sabr.stories4! Върни passed: false САМО при реално размазване, груба пикселизация или празен счупен кадър!
 10. ЧИСТА 2D КОМПОЗИЦИЯ, НУЛА ПРИЗРАЧНО РАЗДВОЯВАНЕ (GHOSTING) И ДУБЛИРАНИ НАДПИСИ: Провери субтитрите, баджовете и 2D композицията — субтитрите НЕ бива да застъпват главата на 2D силуета/stickman фигурата, не бива да има отрязан кирилски текст, дублирани/натрупани призиви (напр. „СПОДЕЛЕТЕ С БЛИЗКИТЕ“ + „+ ПОСЛЕДВАЙ“ едновременно върху фигурата), нито призрачно раздвояване (ghosting) по контурите! При застъпване на главата, отрязана кирилица, дублиран CTA или ghosting — ВЪРНИ passed: false!`;
 
@@ -28,6 +28,7 @@ export interface RenderQualityTelemetry {
   animated3DSceneCount?: number;
   engineKind?: "sabr_stories_2d" | "pure_2d" | "blender_3d";
   rendered2DBeatCount?: number;
+  unique2DPlateCount?: number;
   singlePassMaster?: boolean;
   expectedFps?: number;
   expectDynamicAnimation?: boolean;
@@ -65,6 +66,7 @@ export interface PostRenderQAReport {
   videoBitrateKbps?: number;
   engineKind?: "sabr_stories_2d" | "pure_2d" | "blender_3d";
   rendered2DBeatCount?: number;
+  unique2DPlateCount?: number;
   usedBlender3D?: boolean;
   animated3DSceneCount?: number;
   stageLaplacianVariance?: number;
@@ -572,7 +574,7 @@ export async function runPostRenderQAGate(params: {
   if (isPure2DEngine) {
     const beatCount = params.renderTelemetry?.rendered2DBeatCount;
     console.log(
-      `[post-render-qa] 🎨 Pure 2D Telemetry: engine=${params.renderTelemetry?.engineKind}, beats=${beatCount ?? "n/a"}, fps=${fps}, res=${width}x${height}`,
+      `[post-render-qa] 🎨 Pure 2D Telemetry: engine=${params.renderTelemetry?.engineKind}, beats=${beatCount ?? "n/a"}, plates=${params.renderTelemetry?.unique2DPlateCount ?? 0}, fps=${fps}, res=${width}x${height}`,
     );
     if (typeof beatCount === "number" && beatCount <= 0) {
       issues.push(
@@ -684,6 +686,7 @@ export async function runPostRenderQAGate(params: {
     videoBitrateKbps: videoBitrateKbps > 0 ? videoBitrateKbps : undefined,
     engineKind: params.renderTelemetry?.engineKind,
     rendered2DBeatCount: params.renderTelemetry?.rendered2DBeatCount,
+    unique2DPlateCount: params.renderTelemetry?.unique2DPlateCount,
     usedBlender3D: params.renderTelemetry?.usedBlender3D,
     animated3DSceneCount: params.renderTelemetry?.animated3DSceneCount,
     stageLaplacianVariance,

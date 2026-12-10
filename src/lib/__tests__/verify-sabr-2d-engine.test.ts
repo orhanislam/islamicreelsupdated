@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { DEFAULT_AUTOPILOT_CONFIG } from "../autopilot.functions";
 import { DEFAULT_KIDS_CINEMA_SELECTION } from "../../components/kids-cinema-selection";
+import { drawSabr2DTitleAndCaptions } from "../motion-graphics-renderer";
+import type { Structured3DTextTrack } from "../remotion-edl-director";
 import {
   renderSabr2DWorldFrame,
   type Sabr2DBeatPlan,
@@ -42,6 +45,39 @@ function measureNonEmptyPixels(ctx: any, width: number, height: number): {
     buckets.add(luma);
   }
   return { nonBlack, distinctLumaBuckets: buckets.size };
+}
+
+function hashCanvasPixels(ctx: any, width: number, height: number): {
+  sha256: string;
+  meanR: number;
+  meanG: number;
+  meanB: number;
+} {
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const hash = crypto.createHash("sha256");
+  const sampleBytes: number[] = [];
+  let sumR = 0;
+  let sumG = 0;
+  let sumB = 0;
+  let count = 0;
+  // Deterministic stride across full 1080x1920 frame
+  for (let i = 0; i < data.length; i += 256) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    sampleBytes.push(r, g, b);
+    sumR += r;
+    sumG += g;
+    sumB += b;
+    count++;
+  }
+  hash.update(Buffer.from(sampleBytes));
+  return {
+    sha256: hash.digest("hex"),
+    meanR: count > 0 ? sumR / count : 0,
+    meanG: count > 0 ? sumG / count : 0,
+    meanB: count > 0 ? sumB / count : 0,
+  };
 }
 
 async function main() {
@@ -362,6 +398,7 @@ async function main() {
     assert.ok(workflowText.includes("sabr_stories_2d"), "Workflow must default to sabr_stories_2d");
     assert.ok(workflowText.includes("faceless_silhouettes"), "Workflow must default to faceless_silhouettes");
     assert.ok(workflowText.includes("TIKTOK_UPLOAD_TIMEOUT_SEC"), "Workflow must keep TIKTOK_UPLOAD_TIMEOUT_SEC");
+    assert.ok(workflowText.includes("HF_TOKEN: ${{ secrets.HF_TOKEN }}"), "Workflow must pass HF_TOKEN for FLUX.1-schnell fallback");
     assert.ok(workflowText.includes("tiktok_uploader_api:app"), "Workflow must keep local TikTok Playwright uploader daemon");
     assert.ok(workflowText.includes("EFFECTIVE_POST_MODE"), "Workflow must resolve EFFECTIVE_POST_MODE for scheduled Playwright install");
 
@@ -389,6 +426,326 @@ async function main() {
     assert.ok(engineCheck, "Engine health check item must exist");
     assert.equal(engineCheck.status, "ready", `Expected Pure 2D engine check status 'ready', got '${engineCheck.status}' (${engineCheck.detailBg})`);
     assert.match(engineCheck.labelBg, /2D/i);
+  });
+
+  // 7. Anti-Repeat World Variety on 55-second reel + birth-only cradle_light guard
+  await test("Check 7 — Anti-Repeat World Variety: 55s script uses >=4 worlds, never >2 consecutive identical worlds, and never picks cradle_light without birth/newborn context", async () => {
+    const full55sScripts = [
+      {
+        label: "55s varied patience & Akhirah reel",
+        title: "Търпението и надеждата в милостта на Аллах",
+        scriptText:
+          "Когато тежестта на дните ти се струва непоносима, спомни си, че всяко изпитание е проверка на вярата. " +
+          "Светът около нас бърза без посока, а времето изтича като пясък между пръстите. " +
+          "Затова в тишината на нощта спри за миг, остави телефона и отвори Свещения Коран. " +
+          "Вдигни ръце за искрена дуа и потърси спокойствие в намаза в джамията. " +
+          "Пътят към успеха е стръмен като изкачване на планина, но Аллах никога не изоставя търпеливите. " +
+          "Дори в най-тъмната пустиня светлината на Таухид осветява стъпките на вярващия. " +
+          "Всеки наш избор днес ще бъде претеглен на везните в Деня на равносметката. " +
+          "Дръж се здраво за истината, пази сърцето си чисто и върви с увереност към вечната награда.",
+      },
+      {
+        label: "55s single-theme nocturnal reflection stress test",
+        title: "Тайната на сабъра в тихата нощ",
+        scriptText:
+          "В тихата нощ сърцето на вярващия търси спокойствие и близост до Всевишния Аллах. " +
+          "Мнозина се чувстват уморени и сами, когато тревогите на деня не стихват. " +
+          "Но точно в тези моменти на тишина се изгражда истинската духовна сила на сабъра. " +
+          "Не губи надежда, когато вратите изглеждат затворени и отговорът се бави. " +
+          "Помни, че Всевишният чува всяка скрита въздишка и знае всяка сълза в тъмнината. " +
+          "Продължавай да правиш дуа, пази петкратния намаз и уповавай се единствено на Аллах. " +
+          "След всяка дълга нощ неизбежно идва зората на облекчението и милостта. " +
+          "Остани твърд във вярата си и благодари за всяко благословение в живота си.",
+      },
+    ];
+
+    for (const tc of full55sScripts) {
+      const plan = await buildSabr2DStoryPlan({
+        scriptText: tc.scriptText,
+        totalDurationSec: 55,
+        titleText: tc.title,
+        characterMode: "faceless_silhouettes",
+        seedHint: tc.label,
+      });
+
+      assert.ok(
+        plan.beats.length >= 6,
+        `${tc.label}: expected >=6 beats for a 55s script, got ${plan.beats.length}`,
+      );
+
+      let maxConsecutive = 1;
+      let curRun = 1;
+      for (let i = 1; i < plan.beats.length; i++) {
+        if (plan.beats[i].worldId === plan.beats[i - 1].worldId) {
+          curRun++;
+          if (curRun > maxConsecutive) maxConsecutive = curRun;
+        } else {
+          curRun = 1;
+        }
+      }
+      assert.ok(
+        maxConsecutive <= 2,
+        `${tc.label}: found ${maxConsecutive} consecutive beats on the same worldId (max allowed is 2): [${plan.beats.map((b) => b.worldId).join(", ")}]`,
+      );
+
+      const distinctWorlds = new Set(plan.beats.map((b) => b.worldId));
+      assert.ok(
+        distinctWorlds.size >= 4,
+        `${tc.label}: expected at least 4 distinct worlds across 55s reel, got ${distinctWorlds.size}: [${Array.from(distinctWorlds).join(", ")}]`,
+      );
+
+      const cradleBeats = plan.beats.filter((b) => b.action === "cradle_light");
+      assert.equal(
+        cradleBeats.length,
+        0,
+        `${tc.label}: must NEVER pick cradle_light when birth/newborn is not mentioned, found ${cradleBeats.length}`,
+      );
+    }
+  });
+
+  // 8. Bespoke AI Plate Rendering Path (1242x2208 PNG plates + live weather + transitions)
+  await test("Check 8 — Bespoke AI Plate Rendering Path: mock 1242x2208 PNG plates render cleanly with distinct pixel hashes, weather, and transitions", async () => {
+    const createMockPlatePng = async (variant: "indigo_emerald" | "amber_terracotta") => {
+      const pCanvas = createCanvas(1242, 2208);
+      const pCtx = pCanvas.getContext("2d");
+      const grad = pCtx.createLinearGradient(0, 0, 0, 2208);
+      if (variant === "indigo_emerald") {
+        grad.addColorStop(0, "#091836");
+        grad.addColorStop(0.5, "#0F4C5C");
+        grad.addColorStop(1, "#082032");
+      } else {
+        grad.addColorStop(0, "#7C2D12");
+        grad.addColorStop(0.5, "#EA580C");
+        grad.addColorStop(1, "#FACC15");
+      }
+      pCtx.fillStyle = grad;
+      pCtx.fillRect(0, 0, 1242, 2208);
+
+      // Rich geometric architectural bands & textures so the two plates have distinct color + structure
+      if (variant === "indigo_emerald") {
+        pCtx.fillStyle = "#10B981";
+        for (let y = 320; y < 1850; y += 220) {
+          pCtx.fillRect(140, y, 962, 68);
+        }
+        pCtx.strokeStyle = "#38BDF8";
+        pCtx.lineWidth = 18;
+        pCtx.beginPath();
+        pCtx.arc(621, 1080, 360, 0, Math.PI * 2);
+        pCtx.stroke();
+      } else {
+        pCtx.fillStyle = "#FEF08A";
+        for (let x = 160; x < 1100; x += 240) {
+          pCtx.fillRect(x, 360, 110, 1400);
+        }
+        pCtx.fillStyle = "#9A3412";
+        pCtx.beginPath();
+        pCtx.moveTo(0, 1700);
+        pCtx.lineTo(420, 1180);
+        pCtx.lineTo(860, 1340);
+        pCtx.lineTo(1242, 1020);
+        pCtx.lineTo(1242, 2208);
+        pCtx.lineTo(0, 2208);
+        pCtx.closePath();
+        pCtx.fill();
+      }
+      const pngBuffer = pCanvas.toBuffer("image/png");
+      assert.ok(pngBuffer.length > 5000, `Mock plate ${variant} PNG must be valid and non-empty`);
+      return loadImage(pngBuffer);
+    };
+
+    const [plate0Img, plate1Img] = await Promise.all([
+      createMockPlatePng("indigo_emerald"),
+      createMockPlatePng("amber_terracotta"),
+    ]);
+    const decodedPlates = new Map<number, any>([
+      [0, plate0Img],
+      [1, plate1Img],
+    ]);
+
+    const platePlan: Sabr2DStoryPlan = {
+      version: "sabr_2d_v1",
+      totalDurationSec: 12,
+      primaryTheme: "bespoke_ai_plates_regression",
+      beats: [
+        {
+          beatIndex: 0,
+          startSec: 0,
+          endSec: 4,
+          spokenText: "Бурята на изпитанието проверява сърцето на вярващия.",
+          worldId: "sabr_storm_meadow",
+          renderStyle: "cel_outlined",
+          action: "walk_storm",
+          prop: "umbrella_briefcase",
+          kufiColor: "gold",
+          cameraMove: "slow_push_in",
+          transition: "cut",
+          weather: "rain_storm",
+          plateShotIndex: 0,
+        },
+        {
+          beatIndex: 1,
+          startSec: 4,
+          endSec: 8,
+          spokenText: "Милостта на Аллах озарява пътя като топла зора.",
+          worldId: "sabr_mosque_courtyard",
+          renderStyle: "cel_outlined",
+          action: "stand_humble",
+          prop: "none",
+          kufiColor: "emerald",
+          cameraMove: "wide_to_hero",
+          transition: "dissolve",
+          weather: "glow_motes",
+          plateShotIndex: 1,
+        },
+        {
+          beatIndex: 2,
+          startSec: 8,
+          endSec: 12,
+          spokenText: "Лъчите на надеждата водят търпеливия през нощта.",
+          worldId: "sabr_desert_lantern",
+          renderStyle: "cel_outlined",
+          action: "lantern_walk",
+          prop: "lantern",
+          kufiColor: "teal",
+          cameraMove: "parallax_drift",
+          transition: "whip_slide",
+          weather: "light_rays",
+          plateShotIndex: 0,
+        },
+      ],
+    };
+
+    const canvas = createCanvas(1080, 1920);
+    const ctx = canvas.getContext("2d");
+
+    // Beat 0 mid-frame (plateShotIndex: 0, rain_storm)
+    ctx.clearRect(0, 0, 1080, 1920);
+    const res0 = renderSabr2DWorldFrame(ctx, platePlan, 2.0, 0.7, (w, h) => createCanvas(w, h), decodedPlates);
+    assert.equal(res0.beat.plateShotIndex, 0);
+    const m0 = measureNonEmptyPixels(ctx, 1080, 1920);
+    const h0 = hashCanvasPixels(ctx, 1080, 1920);
+    assert.ok(m0.nonBlack > 2000, `Plate 0 frame rendered too few pixels (${m0.nonBlack})`);
+    assert.ok(m0.distinctLumaBuckets >= 3, `Plate 0 frame lacks tonal variety (${m0.distinctLumaBuckets})`);
+
+    // Beat 0 -> Beat 1 dissolve transition window
+    ctx.clearRect(0, 0, 1080, 1920);
+    renderSabr2DWorldFrame(ctx, platePlan, 4.12, 0.55, (w, h) => createCanvas(w, h), decodedPlates);
+    const mDissolve = measureNonEmptyPixels(ctx, 1080, 1920);
+    assert.ok(mDissolve.nonBlack > 1500, `Dissolve transition rendered too few pixels (${mDissolve.nonBlack})`);
+
+    // Beat 1 mid-frame (plateShotIndex: 1, glow_motes)
+    ctx.clearRect(0, 0, 1080, 1920);
+    const res1 = renderSabr2DWorldFrame(ctx, platePlan, 6.0, 0.65, (w, h) => createCanvas(w, h), decodedPlates);
+    assert.equal(res1.beat.plateShotIndex, 1);
+    const m1 = measureNonEmptyPixels(ctx, 1080, 1920);
+    const h1 = hashCanvasPixels(ctx, 1080, 1920);
+    assert.ok(m1.nonBlack > 2000, `Plate 1 frame rendered too few pixels (${m1.nonBlack})`);
+    assert.ok(m1.distinctLumaBuckets >= 3, `Plate 1 frame lacks tonal variety (${m1.distinctLumaBuckets})`);
+
+    assert.notEqual(
+      h0.sha256,
+      h1.sha256,
+      "Plate 0 and Plate 1 rendered frames must produce visibly distinct pixel hashes",
+    );
+    const rgbDelta =
+      Math.abs(h0.meanR - h1.meanR) +
+      Math.abs(h0.meanG - h1.meanG) +
+      Math.abs(h0.meanB - h1.meanB);
+    assert.ok(
+      rgbDelta > 25,
+      `Expected strong visual color separation between bespoke Plate 0 (cool) and Plate 1 (warm), got RGB delta=${rgbDelta.toFixed(1)}`,
+    );
+
+    // Beat 1 -> Beat 2 whip_slide transition window
+    ctx.clearRect(0, 0, 1080, 1920);
+    renderSabr2DWorldFrame(ctx, platePlan, 8.12, 0.55, (w, h) => createCanvas(w, h), decodedPlates);
+    const mWhip = measureNonEmptyPixels(ctx, 1080, 1920);
+    assert.ok(mWhip.nonBlack > 1500, `Whip-slide transition rendered too few pixels (${mWhip.nonBlack})`);
+
+    // Beat 2 mid-frame (plateShotIndex: 0, light_rays weather)
+    ctx.clearRect(0, 0, 1080, 1920);
+    const res2 = renderSabr2DWorldFrame(ctx, platePlan, 10.0, 0.6, (w, h) => createCanvas(w, h), decodedPlates);
+    assert.equal(res2.beat.weather, "light_rays");
+    const m2 = measureNonEmptyPixels(ctx, 1080, 1920);
+    assert.ok(m2.nonBlack > 2000, `Plate 2 (light_rays) frame rendered too few pixels (${m2.nonBlack})`);
+  });
+
+  // 9. Smart Bulgarian Caption Preposition Exclusion
+  await test("Check 9 — Smart Bulgarian Caption Preposition Exclusion: 1-line captions ending in 'В' / 'КЪМ' render cleanly and BG_WEAK_STOPWORDS excludes weak prepositions", () => {
+    const canvas = createCanvas(1080, 1920);
+    const ctx = canvas.getContext("2d");
+
+    const baseBeat: Sabr2DBeatPlan = {
+      beatIndex: 0,
+      startSec: 0,
+      endSec: 6,
+      spokenText: "СВЕТЛИНА В СЪРЦЕТО",
+      worldId: "sabr_mosque_courtyard",
+      renderStyle: "cel_outlined",
+      action: "symbolic_only",
+      prop: "none",
+      kufiColor: "none",
+      cameraMove: "steady_contemplate",
+      transition: "cut",
+      weather: "glow_motes",
+    };
+    const voidBeat: Sabr2DBeatPlan = {
+      ...baseBeat,
+      worldId: "sabr_void_stage",
+      renderStyle: "void_glow",
+    };
+
+    const captionCases = [
+      { label: "1-line ending in 'В'", line: "ВЯРАТА В", words: ["ВЯРАТА", "В"] },
+      { label: "1-line ending in 'КЪМ'", line: "ПЪТЯТ КЪМ", words: ["ПЪТЯТ", "КЪМ"] },
+      { label: "3-word 1-line ending in 'В'", line: "НАДЕЖДА СИЛА В", words: ["НАДЕЖДА", "СИЛА", "В"] },
+      { label: "3-word 1-line ending in 'КЪМ'", line: "ТЪРПЕНИЕ ВОДИ КЪМ", words: ["ТЪРПЕНИЕ", "ВОДИ", "КЪМ"] },
+    ];
+
+    for (const beat of [baseBeat, voidBeat]) {
+      for (const tc of captionCases) {
+        const track: Structured3DTextTrack = {
+          titleLines: [tc.line],
+          cues: [
+            {
+              startSec: 0,
+              endSec: 4,
+              lines: [tc.line],
+              words: tc.words.map((w, idx) => ({
+                word: w,
+                startSec: idx * 0.8,
+                endSec: (idx + 1) * 0.8,
+              })),
+            },
+          ],
+        };
+        ctx.clearRect(0, 0, 1080, 1920);
+        ctx.fillStyle = "#080B12";
+        ctx.fillRect(0, 0, 1080, 1920);
+        drawSabr2DTitleAndCaptions(ctx, track, 1.0, beat, 6, "الصَّبْرُ", "@orhan.islam");
+        const metrics = measureNonEmptyPixels(ctx, 1080, 1920);
+        assert.ok(
+          metrics.nonBlack > 100,
+          `Expected visible caption pixels for ${tc.label} (${beat.renderStyle}), got ${metrics.nonBlack}`,
+        );
+      }
+    }
+
+    const rendererPath = path.join(process.cwd(), "src", "lib", "motion-graphics-renderer.ts");
+    const rendererSrc = fs.readFileSync(rendererPath, "utf-8");
+    assert.ok(
+      rendererSrc.includes("BG_WEAK_STOPWORDS"),
+      "motion-graphics-renderer.ts must define BG_WEAK_STOPWORDS for smart Bulgarian caption gold-focus selection",
+    );
+    assert.ok(
+      /BG_WEAK_STOPWORDS[\s\S]{0,600}["']в["']/iu.test(rendererSrc) &&
+        /BG_WEAK_STOPWORDS[\s\S]{0,600}["']към["']/iu.test(rendererSrc),
+      "BG_WEAK_STOPWORDS must include weak Bulgarian prepositions 'в'/'В' and 'към'/'КЪМ'",
+    );
+    assert.ok(
+      rendererSrc.includes("findSabrSingleLineGoldTokenIndex"),
+      "motion-graphics-renderer.ts must use findSabrSingleLineGoldTokenIndex to skip weak trailing prepositions",
+    );
   });
 
   console.log(`\n✅ ALL ${passed} PURE 2D SABR CINEMA ENGINE & CI REGRESSION CHECKS PASSED!`);

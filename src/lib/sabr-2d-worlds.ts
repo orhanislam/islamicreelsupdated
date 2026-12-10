@@ -37,6 +37,9 @@ export type Sabr2DWorldId =
 
 export type Sabr2DCameraMove =
   | "slow_push_in"
+  | "dramatic_pull_out"
+  | "pan_left_reveal"
+  | "pan_right_reveal"
   | "clock_punch_zoom"
   | "dramatic_whip_pan"
   | "low_angle_rise"
@@ -52,7 +55,8 @@ export type Sabr2DWeather =
   | "wind_leaves"
   | "glow_motes"
   | "stars"
-  | "soundwaves";
+  | "soundwaves"
+  | "light_rays";
 
 export interface Sabr2DBeatPlan {
   beatIndex: number;
@@ -74,6 +78,9 @@ export interface Sabr2DBeatPlan {
   notificationCard?: { app: string; text: string };
   kineticEmphasis?: boolean;
   emphasisTiltDeg?: number;
+  plateShotIndex?: number;
+  platePromptSummary?: string;
+  framingHint?: string;
 }
 
 export interface Sabr2DStoryPlan {
@@ -102,7 +109,7 @@ const CLOCK_CX = 825;
 const CLOCK_CY = 760;
 const CLOCK_RADIUS = 118;
 
-const TRANSITION_SEC = 0.26;
+const TRANSITION_SEC = 0.28;
 
 const FONT_CONDENSED = '"Oswald", "SalafiDisplay", "DejaVu Sans", sans-serif';
 const FONT_DISPLAY = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';
@@ -126,6 +133,11 @@ function lerp(a: number, b: number, t: number): number {
 function smoothstep(t: number): number {
   const x = clamp01(t);
   return x * x * (3 - 2 * x);
+}
+
+function easeInOutQuad(t: number): number {
+  const x = clamp01(t);
+  return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
 }
 
 function easeOutCubic(t: number): number {
@@ -715,10 +727,11 @@ function drawSoundwaveRings(
   voiceEnergy: number,
   maxRadius = 460,
   colorRgb = "247, 207, 106",
+  alphaScale = 1,
 ): void {
   ctx.save();
   const count = 5;
-  const boost = 1 + clamp01(voiceEnergy) * 0.35;
+  const boost = (1 + clamp01(voiceEnergy) * 0.35) * alphaScale;
   for (let i = 0; i < count; i++) {
     const u = (tSec * 0.42 + i / count) % 1;
     const radius = 24 + easeOutCubic(u) * maxRadius;
@@ -738,6 +751,146 @@ function drawSoundwaveRings(
     ctx.arc(originX, originY, Math.max(8, radius - 10), -Math.PI * 0.78, Math.PI * 0.25);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+interface VolumetricRaySpec {
+  topX: number;
+  topWidth: number;
+  bottomSpread: number;
+  length: number;
+  angleRad: number;
+  swayAmpRad: number;
+  swaySpeed: number;
+  pulseSpeed: number;
+  phase: number;
+  baseAlpha: number;
+}
+
+const VOLUMETRIC_RAYS: readonly VolumetricRaySpec[] = [
+  {
+    topX: 260,
+    topWidth: 74,
+    bottomSpread: 195,
+    length: 1640,
+    angleRad: 0.32,
+    swayAmpRad: 0.018,
+    swaySpeed: 0.38,
+    pulseSpeed: 0.72,
+    phase: 0.4,
+    baseAlpha: 0.105,
+  },
+  {
+    topX: 480,
+    topWidth: 96,
+    bottomSpread: 250,
+    length: 1780,
+    angleRad: 0.35,
+    swayAmpRad: 0.022,
+    swaySpeed: 0.31,
+    pulseSpeed: 0.64,
+    phase: 1.7,
+    baseAlpha: 0.13,
+  },
+  {
+    topX: 710,
+    topWidth: 112,
+    bottomSpread: 275,
+    length: 1860,
+    angleRad: 0.38,
+    swayAmpRad: 0.016,
+    swaySpeed: 0.44,
+    pulseSpeed: 0.81,
+    phase: 3.1,
+    baseAlpha: 0.145,
+  },
+  {
+    topX: 930,
+    topWidth: 88,
+    bottomSpread: 230,
+    length: 1740,
+    angleRad: 0.4,
+    swayAmpRad: 0.02,
+    swaySpeed: 0.35,
+    pulseSpeed: 0.69,
+    phase: 4.5,
+    baseAlpha: 0.12,
+  },
+  {
+    topX: 1140,
+    topWidth: 78,
+    bottomSpread: 210,
+    length: 1660,
+    angleRad: 0.42,
+    swayAmpRad: 0.015,
+    swaySpeed: 0.41,
+    pulseSpeed: 0.77,
+    phase: 5.4,
+    baseAlpha: 0.1,
+  },
+];
+
+function drawLightRaysLayer(
+  ctx: any,
+  tSec: number,
+  voiceEnergy: number,
+  parallaxX = 0,
+): void {
+  const voiceBoost = 1 + clamp01(voiceEnergy) * 0.42;
+  ctx.save();
+  try {
+    ctx.globalCompositeOperation = "screen";
+  } catch {
+    // Fallback to standard alpha compositing when screen blend isn't supported
+  }
+
+  // Subtle celestial source bloom in the upper-right sky
+  const bloomAlpha = clamp01((0.13 + Math.sin(tSec * 0.9) * 0.028) * voiceBoost);
+  const bloomX = W * 0.76 + parallaxX * 0.45;
+  const bloomY = -40;
+  const bloom = ctx.createRadialGradient(bloomX, bloomY, 24, bloomX, bloomY, 620);
+  bloom.addColorStop(0, `rgba(255, 238, 182, ${bloomAlpha.toFixed(3)})`);
+  bloom.addColorStop(0.42, `rgba(248, 206, 108, ${(bloomAlpha * 0.44).toFixed(3)})`);
+  bloom.addColorStop(1, "rgba(248, 206, 108, 0)");
+  ctx.fillStyle = bloom;
+  ctx.fillRect(0, 0, W, 900);
+
+  // Soft translucent diagonal golden volumetric light beams breathing with voiceEnergy
+  for (let i = 0; i < VOLUMETRIC_RAYS.length; i++) {
+    const ray = VOLUMETRIC_RAYS[i];
+    const pulse = 0.72 + 0.28 * Math.sin(tSec * ray.pulseSpeed + ray.phase);
+    const peakAlpha = clamp01(ray.baseAlpha * pulse * voiceBoost);
+    if (peakAlpha < 0.015) continue;
+
+    const ang = ray.angleRad + Math.sin(tSec * ray.swaySpeed + ray.phase) * ray.swayAmpRad;
+    const ox = ray.topX + parallaxX * (0.35 + i * 0.1);
+    const oy = -120;
+
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(ang);
+
+    // Horizontally feathered soft volumetric cone (0 at left edge -> silky peak at center -> 0 at right edge)
+    const softAlpha = clamp01(peakAlpha * 0.42);
+    const halfSpread = Math.max(ray.topWidth, ray.bottomSpread) * 0.52;
+    const beamGrad = ctx.createLinearGradient(-halfSpread, 0, halfSpread, 0);
+    beamGrad.addColorStop(0, "rgba(255, 232, 158, 0)");
+    beamGrad.addColorStop(0.28, `rgba(255, 232, 158, ${(softAlpha * 0.42).toFixed(3)})`);
+    beamGrad.addColorStop(0.5, `rgba(255, 242, 194, ${softAlpha.toFixed(3)})`);
+    beamGrad.addColorStop(0.72, `rgba(255, 232, 158, ${(softAlpha * 0.42).toFixed(3)})`);
+    beamGrad.addColorStop(1, "rgba(255, 232, 158, 0)");
+
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(-ray.topWidth * 0.55, 0);
+    ctx.lineTo(ray.topWidth * 0.55, 0);
+    ctx.lineTo(ray.bottomSpread * 0.55, ray.length * 0.85);
+    ctx.lineTo(-ray.bottomSpread * 0.55, ray.length * 0.85);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -897,6 +1050,32 @@ function computeCameraState(
       focusY = 1140;
       screenTargetX = 505;
       screenTargetY = 1140;
+      break;
+    }
+
+    case "dramatic_pull_out": {
+      const e = easeInOutQuad(p);
+      zoom = lerp(1.13, 1.0, e);
+      focusX = W * 0.5;
+      focusY = H * 0.54;
+      screenTargetX = W * 0.5;
+      screenTargetY = H * 0.54;
+      break;
+    }
+
+    case "pan_left_reveal": {
+      const e = easeInOutQuad(p);
+      zoom = lerp(1.04, 1.08, e);
+      panX = lerp(55, -55, e);
+      parallaxNormX = lerp(1, -1, e);
+      break;
+    }
+
+    case "pan_right_reveal": {
+      const e = easeInOutQuad(p);
+      zoom = lerp(1.04, 1.08, e);
+      panX = lerp(-55, 55, e);
+      parallaxNormX = lerp(-1, 1, e);
       break;
     }
 
@@ -3087,9 +3266,9 @@ function drawWorldDesertLantern(
   ctx.fillStyle = sky;
   ctx.fillRect(-200, -200, W + 400, 1520);
 
-  // Twinkling desert starfield + crisp golden crescent moon
+  // Twinkling desert starfield + crisp golden crescent moon (positioned below upper caption zone)
   drawStarfield(ctx, tSec, 1100, 0.92, cam.parallaxNormX * 14);
-  drawCrescentMoon(ctx, 758 + cam.parallaxNormX * 16, 515, 42, "#F9DE8B", "#0B152B", 0.34);
+  drawCrescentMoon(ctx, 815 + cam.parallaxNormX * 16, 585, 42, "#F9DE8B", "#0B152B", 0.34);
 
   // 2. Distant Sanctuary Silhouette on the desert horizon crest (x = 772, y = 1108)
   const sancX = 772 + cam.parallaxNormX * 22;
@@ -3701,6 +3880,9 @@ function renderWorldAndWeather(
         drawSoundwaveRings(ctx, 520, 960, tSec, voiceEnergy, 440, "247, 207, 106");
       }
       break;
+    case "light_rays":
+      drawLightRaysLayer(ctx, tSec, voiceEnergy, cam.parallaxNormX * 40);
+      break;
     case "none":
     default:
       break;
@@ -3735,10 +3917,305 @@ function drawHorizontalWhipStreaks(ctx: any, alpha: number, dx: number): void {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// BESPOKE 2D AI PLATE COMPOSITOR (@sabr.stories4 — 60FPS OVERSCAN-SAFE CAMERA FX)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function getDecodedPlateForBeat(
+  beat: Sabr2DBeatPlan,
+  decodedPlates?: Map<number, any>,
+): any | null {
+  if (!decodedPlates || typeof beat.plateShotIndex !== "number") return null;
+  const img = decodedPlates.get(beat.plateShotIndex);
+  if (!img) return null;
+  const imgW = Number(img.naturalWidth || img.width || 0);
+  const imgH = Number(img.naturalHeight || img.height || 0);
+  if (!Number.isFinite(imgW) || !Number.isFinite(imgH) || imgW <= 0 || imgH <= 0) return null;
+  return img;
+}
+
+function drawOpticalEdgeVignette(ctx: any): void {
+  // Subtle optical perimeter vignette for luxury cinema depth without dimming central artwork
+  ctx.save();
+  ctx.translate(W * 0.5, H * 0.5);
+  ctx.scale(1, H / W);
+  const rInner = W * 0.42;
+  const rOuter = W * 0.78;
+  const vig = ctx.createRadialGradient(0, 0, rInner, 0, 0, rOuter);
+  vig.addColorStop(0, "rgba(4, 6, 12, 0)");
+  vig.addColorStop(0.62, "rgba(4, 6, 12, 0.08)");
+  vig.addColorStop(0.86, "rgba(4, 6, 12, 0.24)");
+  vig.addColorStop(1, "rgba(3, 5, 10, 0.44)");
+  ctx.fillStyle = vig;
+  ctx.fillRect(-W * 0.55, -W * 0.55, W * 1.1, W * 1.1);
+  ctx.restore();
+}
+
+function drawBespokeSabr2DPlate(
+  ctx: any,
+  plateImg: any,
+  beat: Sabr2DBeatPlan,
+  tSec: number,
+  progress01: number,
+  voiceEnergy: number,
+): void {
+  const imgW = Number(plateImg.naturalWidth || plateImg.width || W);
+  const imgH = Number(plateImg.naturalHeight || plateImg.height || H);
+  const p = clamp01(progress01);
+  const voice = clamp01(voiceEnergy);
+
+  // 14% overscan cover margin guarantees ±75px horizontal & ±130px vertical clean travel
+  const baseScale = Math.max(W / imgW, H / imgH) * 1.14;
+
+  let zoomMul = 1.0;
+  let panX = 0;
+  let panY = 0;
+  let rotDeg = 0;
+  let whipEchoAlpha = 0;
+  let whipDx = 0;
+
+  switch (beat.cameraMove) {
+    case "slow_push_in": {
+      const e = easeInOutQuad(p);
+      zoomMul = lerp(1.0, 1.1, e);
+      panY = lerp(0, -18, e);
+      break;
+    }
+
+    case "dramatic_pull_out": {
+      const e = easeInOutQuad(p);
+      zoomMul = lerp(1.11, 1.0, e);
+      panY = lerp(-10, 0, e);
+      break;
+    }
+
+    case "pan_left_reveal": {
+      const e = easeInOutQuad(p);
+      panX = lerp(55, -55, e);
+      zoomMul = lerp(1.02, 1.06, e);
+      break;
+    }
+
+    case "pan_right_reveal": {
+      const e = easeInOutQuad(p);
+      panX = lerp(-55, 55, e);
+      zoomMul = lerp(1.02, 1.06, e);
+      break;
+    }
+
+    case "low_angle_rise": {
+      const e = easeInOutQuad(p);
+      panY = lerp(65, -45, e);
+      zoomMul = lerp(1.03, 1.09, e);
+      break;
+    }
+
+    case "tilt_up_sky": {
+      const e = easeInOutQuad(p);
+      panY = lerp(-40, 60, e);
+      zoomMul = lerp(1.01, 1.05, e);
+      break;
+    }
+
+    case "clock_punch_zoom": {
+      const e = easeOutCubic(p);
+      zoomMul = lerp(1.0, 1.13, e);
+      panY = lerp(10, -14, e);
+      rotDeg = Math.sin(e * Math.PI) * 0.6;
+      break;
+    }
+
+    case "dramatic_whip_pan": {
+      const e = easeOutCubic(p);
+      const whipU = clamp01(p / 0.3);
+      const whipE = easeOutQuart(whipU);
+      zoomMul = lerp(1.0, 1.13, e);
+      panX = (1 - whipE) * 58;
+      rotDeg = (1 - whipE) * -0.6;
+      if (whipU < 0.92) {
+        whipEchoAlpha = Math.pow(1 - whipU, 1.65) * 0.36;
+        whipDx = (1 - whipU) * 40;
+      }
+      break;
+    }
+
+    case "wide_to_hero": {
+      const e = easeInOutQuad(p);
+      zoomMul = lerp(1.0, 1.07, e);
+      panX = Math.sin(tSec * 0.62) * 9.5 + Math.sin(tSec * 1.18) * 4.5;
+      panY = lerp(10, -10, e) + Math.cos(tSec * 0.54) * 6.5 + Math.sin(tSec * 1.02) * 3.5;
+      break;
+    }
+
+    case "parallax_drift": {
+      const e = easeInOutQuad(p);
+      zoomMul = lerp(1.0, 1.07, e);
+      panX = lerp(-20, 20, e) + Math.sin(tSec * 0.68) * 9.5 + Math.sin(tSec * 1.24) * 4.5;
+      panY = Math.cos(tSec * 0.56) * 6.5 + Math.sin(tSec * 1.08) * 3.5;
+      break;
+    }
+
+    case "steady_contemplate":
+    default: {
+      const e = easeInOutQuad(p);
+      zoomMul = lerp(1.0, 1.07, e);
+      panX = Math.sin(tSec * 0.58) * 9.5 + Math.sin(tSec * 1.14) * 4.5;
+      panY = Math.cos(tSec * 0.5) * 6.5 + Math.sin(tSec * 0.96) * 3.5;
+      break;
+    }
+  }
+
+  // Optional subtle framing bias when director provides framingHint
+  if (beat.framingHint) {
+    const hint = beat.framingHint.toLowerCase();
+    if (hint.includes("upper") || hint.includes("top") || hint.includes("sky")) panY += 20;
+    else if (hint.includes("lower") || hint.includes("bottom") || hint.includes("ground")) panY -= 20;
+    if (hint.includes("left")) panX += 16;
+    else if (hint.includes("right")) panX -= 16;
+    if (hint.includes("close") || hint.includes("tight")) zoomMul += 0.03;
+  }
+
+  // Voice-energy reactive micro-breathing (+0.008 * voiceEnergy) & sub-pixel organic floating drift
+  zoomMul += voice * 0.008 + Math.sin(tSec * 1.9) * 0.0028;
+  panX += Math.sin(tSec * 0.87 + beat.beatIndex * 1.7) * 2.8 + Math.sin(tSec * 1.73) * 1.1;
+  panY += Math.cos(tSec * 0.74 + beat.beatIndex * 2.3) * 2.2 + Math.sin(tSec * 1.41) * 0.9 - voice * 2.0;
+
+  // Kinetic emphasis pop & controlled dynamic tilt
+  if (beat.kineticEmphasis) {
+    const impact = Math.exp(-p * 7.5);
+    zoomMul += impact * 0.032;
+    const deg =
+      typeof beat.emphasisTiltDeg === "number" ? clamp(beat.emphasisTiltDeg, -1.2, 1.2) : 0.6;
+    rotDeg += deg * (0.35 + 0.65 * Math.sin(clamp01(p * 1.4) * Math.PI * 0.5));
+  }
+
+  // Exact overscan-safe bounding math: mathematically impossible to expose black edge gaps!
+  const rotRad = (rotDeg * Math.PI) / 180;
+  const cosR = Math.cos(rotRad);
+  const sinR = Math.sin(rotRad);
+  const absCos = Math.abs(cosR);
+  const absSin = Math.abs(sinR);
+  const reqHalfW = W * 0.5 * absCos + H * 0.5 * absSin;
+  const reqHalfH = W * 0.5 * absSin + H * 0.5 * absCos;
+
+  let totalScale = baseScale * Math.max(1.0, zoomMul);
+  const minSafeScale = Math.max(
+    (reqHalfW + 2) / (imgW * 0.5),
+    (reqHalfH + 2) / (imgH * 0.5),
+  );
+  if (totalScale < minSafeScale) {
+    totalScale = minSafeScale;
+  }
+
+  const halfDrawW = imgW * totalScale * 0.5;
+  const halfDrawH = imgH * totalScale * 0.5;
+  const availLocalX = Math.max(0, halfDrawW - reqHalfW - 2);
+  const availLocalY = Math.max(0, halfDrawH - reqHalfH - 2);
+
+  // Clamp pan cleanly in image-local space and rotate back to screen space
+  const localPanX = clamp(panX * cosR + panY * sinR, -availLocalX, availLocalX);
+  const localPanY = clamp(-panX * sinR + panY * cosR, -availLocalY, availLocalY);
+  const safeTx = localPanX * cosR - localPanY * sinR;
+  const safeTy = localPanX * sinR + localPanY * cosR;
+
+  ctx.save();
+  // Clip cleanly to viewport [0..W, 0..H] so whip_slide transitions never bleed overscan edges
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  ctx.clip();
+
+  ctx.fillStyle = "#06080D";
+  ctx.fillRect(0, 0, W, H);
+
+  // 1. Bespoke 2D plate with smooth sub-pixel camera choreography
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.translate(W * 0.5 + safeTx, H * 0.5 + safeTy);
+  if (Math.abs(rotRad) > 1e-5) {
+    ctx.rotate(rotRad);
+  }
+  ctx.scale(totalScale, totalScale);
+  ctx.drawImage(plateImg, -imgW * 0.5, -imgH * 0.5, imgW, imgH);
+  ctx.restore();
+
+  // 2. Subtle optical edge vignette around the outer frame perimeter
+  drawOpticalEdgeVignette(ctx);
+
+  // 3. Live 60fps atmospheric & weather overlays on top of the bespoke plate
+  const parallaxX = safeTx * 0.55;
+  switch (beat.weather) {
+    case "rain_storm":
+      drawDiagonalRainLayer(ctx, tSec, 0.94, false);
+      break;
+    case "glow_motes":
+      drawGlowMotesLayer(ctx, tSec, 0.72 + voice * 0.18, true, parallaxX);
+      break;
+    case "stars":
+      // Strictly in the top dark sky (y < 600) so stars never clutter subjects below
+      drawStarfield(ctx, tSec, 592, 0.85, parallaxX * 0.35);
+      break;
+    case "wind_leaves":
+      drawWindLeavesLayer(ctx, tSec, 0.95 + voice * 0.28);
+      break;
+    case "soundwaves":
+      drawSoundwaveRings(ctx, W * 0.5, 920, tSec, voice, 460, "247, 207, 106", 0.68);
+      break;
+    case "light_rays":
+      drawLightRaysLayer(ctx, tSec, voice, parallaxX);
+      break;
+    case "none":
+    default:
+      break;
+  }
+
+  // 4. Crisp kinetic directional whip streaks during dramatic_whip_pan onset
+  if (whipEchoAlpha > 0.02) {
+    drawHorizontalWhipStreaks(ctx, whipEchoAlpha, whipDx);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Routes a beat cleanly through bespoke 2D plate compositing when decodedPlates contains
+ * beat.plateShotIndex, or falls back seamlessly to the 8 handcrafted procedural 2D worlds.
+ * Returns `true` when rendered from a bespoke plate.
+ */
+function renderBeatToContext(
+  ctx: any,
+  beat: Sabr2DBeatPlan,
+  tSec: number,
+  progress01: number,
+  voiceEnergy: number,
+  decodedPlates?: Map<number, any>,
+): boolean {
+  const plateImg = getDecodedPlateForBeat(beat, decodedPlates);
+  if (plateImg) {
+    drawBespokeSabr2DPlate(ctx, plateImg, beat, tSec, progress01, voiceEnergy);
+    return true;
+  }
+  renderWorldAndWeather(ctx, beat, tSec, progress01, voiceEnergy);
+  return false;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // SCREEN-SPACE READABILITY VIGNETTE & DIEGETIC SAFE-ZONE HUD OVERLAYS
 // ═══════════════════════════════════════════════════════════════════════════════
 
-function drawTopReadabilityGradient(ctx: any, worldId: Sabr2DWorldId): void {
+function drawTopReadabilityGradient(
+  ctx: any,
+  worldId: Sabr2DWorldId,
+  hasBespokePlate = false,
+): void {
+  if (hasBespokePlate) {
+    const grad = ctx.createLinearGradient(0, 0, 0, 470);
+    grad.addColorStop(0, "rgba(5, 8, 14, 0.56)");
+    grad.addColorStop(0.55, "rgba(5, 8, 14, 0.18)");
+    grad.addColorStop(1, "rgba(5, 8, 14, 0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, 470);
+    return;
+  }
+
   const topAlpha =
     worldId === "sabr_void_stage"
       ? 0.44
@@ -3910,14 +4387,20 @@ function drawDiegeticArabicFloatOverlay(
   beat: Sabr2DBeatPlan,
   tSec: number,
   progress01: number,
+  hasBespokePlate = false,
 ): void {
-  // sabr_void_stage already draws its signature floating Arabic inside world space
-  if (beat.worldId === "sabr_void_stage") return;
+  // Procedural sabr_void_stage already draws its signature floating Arabic inside world space
+  if (!hasBespokePlate && beat.worldId === "sabr_void_stage") return;
   if (!beat.arabicFloat || !beat.arabicFloat.trim()) return;
 
   const fadeIn = smoothstep(progress01 * 4);
-  const baseY = beat.worldId === "sabr_scales_crossroads" ? 575 : 655;
-  const y = baseY + Math.sin(tSec * 1.25) * 8;
+  const hasNotifCard = Boolean(beat.notificationCard && beat.notificationCard.text);
+  const baseY = hasNotifCard
+    ? 685
+    : beat.worldId === "sabr_scales_crossroads"
+      ? 575
+      : 655;
+  const y = clamp(baseY + Math.sin(tSec * 1.25) * 8, SAFE_TOP + 60, SAFE_BOTTOM - 60);
   const x = clamp(480, SAFE_LEFT + 80, SAFE_RIGHT - 80);
 
   ctx.save();
@@ -3940,14 +4423,15 @@ function drawScreenOverlays(
   beatLocalSec: number,
   beatDur: number,
   progress01: number,
+  hasBespokePlate = false,
 ): void {
-  // 1. Subtle dark top readability gradient (y = 0..460) for crisp captions
-  drawTopReadabilityGradient(ctx, beat.worldId);
+  // 1. Subtle dark top readability gradient (y = 0..470 on bespoke plates, y = 0..460 on procedural)
+  drawTopReadabilityGradient(ctx, beat.worldId, hasBespokePlate);
 
-  // 2. Floating Arabic calligraphy on non-void worlds when requested
-  drawDiegeticArabicFloatOverlay(ctx, beat, tSec, progress01);
+  // 2. Floating Arabic calligraphy on bespoke plates & non-void procedural worlds when requested
+  drawDiegeticArabicFloatOverlay(ctx, beat, tSec, progress01, hasBespokePlate);
 
-  // 3. Diegetic AGE / metric counter HUD (strictly inside safe zone x=115, y=1272..1352)
+  // 3. Diegetic AGE / metric counter HUD (strictly inside safe zone x=100..860, y=265..1500)
   if (beat.counterHud) {
     drawCounterHud(
       ctx,
@@ -4026,6 +4510,7 @@ export function renderSabr2DWorldFrame(
   tSec: number,
   voiceEnergy: number,
   createOffscreenCanvas?: (w: number, h: number) => any,
+  decodedPlates?: Map<number, any>,
 ): { beat: Sabr2DBeatPlan; beatIndex: number; progress01: number } {
   const safeT = Number.isFinite(tSec) ? Math.max(0, tSec) : 0;
   const safeVoice = Number.isFinite(voiceEnergy) ? clamp01(voiceEnergy) : 0;
@@ -4042,8 +4527,8 @@ export function renderSabr2DWorldFrame(
     beatLocalSec < TRANSITION_SEC;
 
   if (!inTransition || !prevBeat) {
-    renderWorldAndWeather(ctx, beat, safeT, progress01, safeVoice);
-    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01);
+    const usedPlate = renderBeatToContext(ctx, beat, safeT, progress01, safeVoice, decodedPlates);
+    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
     return { beat, beatIndex, progress01 };
   }
 
@@ -4053,7 +4538,14 @@ export function renderSabr2DWorldFrame(
   if (beat.transition === "dip_black") {
     const dipAlpha = u < 0.5 ? easeInOutCubic(u * 2) * 0.96 : easeInOutCubic((1 - u) * 2) * 0.96;
     if (u < 0.5) {
-      renderWorldAndWeather(ctx, prevBeat, prevEndT, 1, safeVoice * 0.5);
+      const usedPrevPlate = renderBeatToContext(
+        ctx,
+        prevBeat,
+        prevEndT,
+        1,
+        safeVoice * 0.5,
+        decodedPlates,
+      );
       drawScreenOverlays(
         ctx,
         prevBeat,
@@ -4061,10 +4553,11 @@ export function renderSabr2DWorldFrame(
         Math.max(0, prevEndT - prevBeat.startSec),
         Math.max(0.05, prevBeat.endSec - prevBeat.startSec),
         1,
+        usedPrevPlate,
       );
     } else {
-      renderWorldAndWeather(ctx, beat, safeT, progress01, safeVoice);
-      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01);
+      const usedPlate = renderBeatToContext(ctx, beat, safeT, progress01, safeVoice, decodedPlates);
+      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
     }
     ctx.save();
     ctx.fillStyle = `rgba(4, 6, 10, ${dipAlpha.toFixed(3)})`;
@@ -4076,17 +4569,24 @@ export function renderSabr2DWorldFrame(
   if (beat.transition === "dissolve") {
     const off = getReusableOffscreen(createOffscreenCanvas);
     if (off) {
-      renderWorldAndWeather(ctx, prevBeat, prevEndT, 1, safeVoice * 0.5);
+      renderBeatToContext(ctx, prevBeat, prevEndT, 1, safeVoice * 0.5, decodedPlates);
       off.ctx.clearRect(0, 0, W, H);
-      renderWorldAndWeather(off.ctx, beat, safeT, progress01, safeVoice);
+      const usedPlate = renderBeatToContext(
+        off.ctx,
+        beat,
+        safeT,
+        progress01,
+        safeVoice,
+        decodedPlates,
+      );
       ctx.save();
       ctx.globalAlpha = easeInOutCubic(u);
       ctx.drawImage(off.canvas, 0, 0);
       ctx.restore();
-      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01);
+      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
     } else {
-      renderWorldAndWeather(ctx, beat, safeT, progress01, safeVoice);
-      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01);
+      const usedPlate = renderBeatToContext(ctx, beat, safeT, progress01, safeVoice, decodedPlates);
+      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
       ctx.save();
       ctx.fillStyle = `rgba(6, 8, 13, ${((1 - easeOutCubic(u)) * 0.65).toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
@@ -4099,17 +4599,25 @@ export function renderSabr2DWorldFrame(
     const e = easeInOutQuart(u);
     const speedPeak = Math.sin(u * Math.PI);
     const off = getReusableOffscreen(createOffscreenCanvas);
+    let usedPlate = false;
     if (off) {
       off.ctx.clearRect(0, 0, W, H);
-      renderWorldAndWeather(off.ctx, beat, safeT, progress01, safeVoice);
+      usedPlate = renderBeatToContext(
+        off.ctx,
+        beat,
+        safeT,
+        progress01,
+        safeVoice,
+        decodedPlates,
+      );
 
-      // Render previous world sliding out left
+      // Render previous beat (plate or procedural world) sliding out left
       ctx.save();
       ctx.translate(-e * W, 0);
-      renderWorldAndWeather(ctx, prevBeat, prevEndT, 1, safeVoice * 0.5);
+      renderBeatToContext(ctx, prevBeat, prevEndT, 1, safeVoice * 0.5, decodedPlates);
       ctx.restore();
 
-      // Composite incoming world sliding in from right
+      // Composite incoming beat sliding in from right
       ctx.save();
       ctx.drawImage(off.canvas, (1 - e) * W, 0);
       ctx.restore();
@@ -4118,17 +4626,17 @@ export function renderSabr2DWorldFrame(
       ctx.fillRect(0, 0, W, H);
       ctx.save();
       ctx.translate((1 - e) * 280, 0);
-      renderWorldAndWeather(ctx, beat, safeT, progress01, safeVoice);
+      usedPlate = renderBeatToContext(ctx, beat, safeT, progress01, safeVoice, decodedPlates);
       ctx.restore();
     }
 
     drawHorizontalWhipStreaks(ctx, speedPeak * 0.62, speedPeak * 60);
-    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01);
+    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
     return { beat, beatIndex, progress01 };
   }
 
   // Defensive fallback
-  renderWorldAndWeather(ctx, beat, safeT, progress01, safeVoice);
-  drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01);
+  const usedPlate = renderBeatToContext(ctx, beat, safeT, progress01, safeVoice, decodedPlates);
+  drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
   return { beat, beatIndex, progress01 };
 }

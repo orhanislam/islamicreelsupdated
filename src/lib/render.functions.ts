@@ -2355,7 +2355,15 @@ export async function executeRenderTask(opts: any): Promise<any> {
             (motionPlan as any).liveSeed = liveRenderSeed;
 
             let sabr2DPlan: Sabr2DStoryPlan | undefined;
+            let sabr2DPlates: Map<number, Buffer> | undefined;
             if (isSabr2DMode) {
+              const spokenScriptForPlan =
+                scriptText ||
+                motionPlan.scenes
+                  .map((sc: any) => String(sc.spokenText || "").trim())
+                  .filter(Boolean)
+                  .join(" ") ||
+                String(data.title || "Ислямско напомняне");
               const hasSabr2DRepairOverride = Boolean(
                 (typeof data._sabr2dRepairSeed === "string" && data._sabr2dRepairSeed.trim().length > 0) ||
                   data._sabr2dSymbolicFallback,
@@ -2370,13 +2378,6 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 sabr2DPlan = directorSabrPlan;
               } else {
                 const { buildSabr2DStoryPlan } = await import("./sabr-2d-director");
-                const spokenScriptForPlan =
-                  scriptText ||
-                  motionPlan.scenes
-                    .map((sc: any) => String(sc.spokenText || "").trim())
-                    .filter(Boolean)
-                    .join(" ") ||
-                  String(data.title || "Ислямско напомняне");
                 const quranArabicForPlan =
                   String(data.quranIntroMeta?.arabicText || data.arabic || "").trim() || undefined;
                 sabr2DPlan = await buildSabr2DStoryPlan({
@@ -2394,6 +2395,49 @@ export async function executeRenderTask(opts: any): Promise<any> {
               console.log(
                 `[server-render] 🎨 Pure 2D @sabr.stories4 story plan ready (${sabr2DPlan?.beats?.length ?? 0} beats, characterMode=${resolvedCharacterMode}, symbolicFallback=${Boolean(data._sabr2dSymbolicFallback)}, zero 3D/Blender).`,
               );
+
+              if (
+                sabr2DPlan &&
+                process.env.DISABLE_SABR_2D_AI_PLATES !== "true" &&
+                (process.env.GEMINI_API_KEY || process.env.HF_TOKEN)
+              ) {
+                try {
+                  const { generateSabr2DUniquePlates } = await import("./sabr-2d-ai-plates");
+                  const plateJobId = typeof data._activeJobId === "string" ? data._activeJobId : "";
+                  const plateResult = await generateSabr2DUniquePlates({
+                    plan: sabr2DPlan,
+                    scriptText: spokenScriptForPlan,
+                    titleText: seriesTitleContext || String(data.title || data.topic || ""),
+                    scriptureReference:
+                      String(data.scriptureReference || data.reference || "").trim() || undefined,
+                    characterMode: resolvedCharacterMode === "none" ? "none" : "faceless_silhouettes",
+                    symbolicOnlyOverride: Boolean(data._sabr2dSymbolicFallback),
+                    onProgress: (pct) => {
+                      if (plateJobId) {
+                        activeRenderProgressMap.set(
+                          plateJobId,
+                          Math.max(4, Math.min(14, Math.round(4 + pct * 0.10))),
+                        );
+                      }
+                    },
+                  });
+                  if (plateResult?.plan) {
+                    sabr2DPlan = plateResult.plan;
+                    motionPlan.sabr2DPlan = sabr2DPlan;
+                  }
+                  if (plateResult?.plates && plateResult.plates.size > 0) {
+                    sabr2DPlates = plateResult.plates;
+                  }
+                  console.log(
+                    `[server-render] 🎨 Sabr 2D Unique Plates ready: ${plateResult.generatedCount} bespoke 1242x2208 scenes (${plateResult.providerSummary})`,
+                  );
+                } catch (plateErr) {
+                  console.warn(
+                    "[server-render] Sabr 2D Unique Plates unavailable, gracefully falling back to anti-repeat 8 procedural 2D worlds:",
+                    plateErr,
+                  );
+                }
+              }
             } else {
               try {
                 const {
@@ -2694,6 +2738,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     animated3DSceneCount: 0,
                     engineKind: "sabr_stories_2d",
                     rendered2DBeatCount: sabr2DPlan?.beats?.length ?? motionPlan.scenes.length,
+                    unique2DPlateCount: sabr2DPlates?.size ?? 0,
                     singlePassMaster: wants1080pMaster,
                     expectedFps: motionRenderFps,
                     expectDynamicAnimation: true,
@@ -2707,6 +2752,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     animated3DSceneCount,
                     engineKind: Boolean(blenderBundle) ? "blender_3d" : "pure_2d",
                     rendered2DBeatCount: motionPlan.scenes.length,
+                    unique2DPlateCount: 0,
                     singlePassMaster: wants1080pMaster,
                     expectedFps: motionRenderFps,
                     expectDynamicAnimation: resolvedVisualMode !== "kids_cinema",
@@ -2727,6 +2773,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   blenderBundle,
                   kidsCinema: kidsCinemaAssets,
                   sabr2DPlan,
+                  sabr2DPlates,
                   characterMode:
                     isSabr2DMode ||
                     (allowLegacy3D &&
@@ -2742,8 +2789,8 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     if (activeJobId && proc) registerActiveJobProcess(activeJobId, () => proc.kill("SIGKILL"));
                   },
                   onProgress: (pct) => {
-                    const base = blenderBundle ? 44 : kidsCinemaAssets ? 10 : 4;
-                    const span = blenderBundle ? 50 : kidsCinemaAssets ? 84 : 90;
+                    const base = blenderBundle ? 44 : kidsCinemaAssets ? 10 : sabr2DPlates?.size ? 14 : 4;
+                    const span = blenderBundle ? 50 : kidsCinemaAssets ? 84 : sabr2DPlates?.size ? 80 : 90;
                     if (activeJobId) activeRenderProgressMap.set(activeJobId, Math.max(base, Math.min(94, Math.round(base + pct * (span / 100)))));
                   },
                 });
