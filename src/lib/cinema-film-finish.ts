@@ -45,10 +45,10 @@ function getGrainTiles(createOffscreenCanvas: (w: number, h: number) => any): an
     const data = img.data;
     const prng = makePrng(0x51a7001 + t * 7919);
     for (let i = 0; i < data.length; i += 4) {
-      // Translucent zero-mean grain speckles for fast single `source-over` bake
+      // Ultra-fine cinema grain (alpha ceiling <= 6/255 so crisp 1080p micro-detail is never veiled!)
       const n = prng() - prng(); // [-1..1] triangular
       const darkOrLight = n >= 0 ? 255 : 0;
-      const a = Math.min(24, Math.round(Math.abs(n) * 20));
+      const a = Math.min(6, Math.round(Math.abs(n) * 6));
       data[i] = darkOrLight;
       data[i + 1] = darkOrLight;
       data[i + 2] = darkOrLight;
@@ -79,17 +79,17 @@ function getPainterlyCanvas(
       const n3 = noise2d(x * 0.17 - 4.1, y * 0.21 + 9.2) * 0.25;
       const fbm = (n1 + n2 + n3) / 1.75; // ~ [-1..1]
       const idx = (y * 270 + x) * 4;
-      // Warm highlight strokes vs cool brush valley glaze via alpha-weighted wash
+      // Subtle atmospheric brush weave (reduced alpha so midtones stay crisp)
       if (fbm >= 0) {
         data[idx] = 250;
         data[idx + 1] = 236;
         data[idx + 2] = 205;
-        data[idx + 3] = Math.min(26, Math.round(fbm * 24));
+        data[idx + 3] = Math.min(14, Math.round(fbm * 13));
       } else {
         data[idx] = 10;
         data[idx + 1] = 16;
         data[idx + 2] = 30;
-        data[idx + 3] = Math.min(28, Math.round(-fbm * 26));
+        data[idx + 3] = Math.min(16, Math.round(-fbm * 15));
       }
     }
   }
@@ -101,8 +101,9 @@ function getOrBuildBakedFinishOverlays(
   shotKey: string | number,
   palette: TikTokOklchWorldPalette | undefined,
   createOffscreenCanvas: (w: number, h: number) => any,
+  native3DSharpMode = false,
 ): any[] {
-  const keyStr = `${shotKey}|${palette?.specularHighlight || ""}|${palette?.vignetteDark || ""}`;
+  const keyStr = `${shotKey}|${native3DSharpMode ? "3dsharp" : "2d"}|${palette?.specularHighlight || ""}|${palette?.vignetteDark || ""}`;
   if (sharedBakedOverlays && cachedFinishShotKey === keyStr) {
     return sharedBakedOverlays;
   }
@@ -116,34 +117,35 @@ function getOrBuildBakedFinishOverlays(
     typeof shotKey === "number"
       ? Math.abs(Math.floor(shotKey)) + 17
       : Array.from(String(shotKey)).reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 7);
-  const painterly = getPainterlyCanvas(seedNum, createOffscreenCanvas);
   const grains = getGrainTiles(createOffscreenCanvas);
 
-  // Build static Painterly + Split-Tone + Vignette onto overlay 0, then fan out to 1..3 + bake each grain tile
+  // Build static Split-Tone + Vignette (+ optional painterly glaze ONLY for 2D illustrated worlds)
   const baseOv = sharedBakedOverlays[0];
   const baseCtx = baseOv.getContext("2d");
   baseCtx.clearRect(0, 0, W, H);
 
-  // Pass 2: Painterly FBM gouache weave
-  baseCtx.drawImage(painterly, 0, 0, W, H);
+  if (!native3DSharpMode) {
+    const painterly = getPainterlyCanvas(seedNum, createOffscreenCanvas);
+    baseCtx.drawImage(painterly, 0, 0, W, H);
+  }
 
-  // Pass 3: Split-tone glaze (warm sky lift + cool shadow anchor)
+  // Pass 3: Subtle split-tone glaze (warm sky lift + cool shadow anchor)
   const splitGrad = baseCtx.createLinearGradient(0, 0, 0, H);
-  splitGrad.addColorStop(0, "rgba(252, 230, 184, 0.05)");
+  splitGrad.addColorStop(0, "rgba(252, 230, 184, 0.035)");
   splitGrad.addColorStop(0.48, "rgba(128, 128, 128, 0)");
-  splitGrad.addColorStop(1, "rgba(11, 22, 40, 0.11)");
+  splitGrad.addColorStop(1, "rgba(11, 22, 40, 0.09)");
   baseCtx.fillStyle = splitGrad;
   baseCtx.fillRect(0, 0, W, H);
 
-  // Pass 4: Optical cinema vignette (420 -> 1250)
-  const vig = baseCtx.createRadialGradient(W * 0.5, H * 0.46, 420, W * 0.5, H * 0.46, 1250);
+  // Pass 4: Optical cinema vignette (440 -> 1280)
+  const vig = baseCtx.createRadialGradient(W * 0.5, H * 0.46, 440, W * 0.5, H * 0.46, 1280);
   vig.addColorStop(0, "rgba(0, 0, 0, 0)");
-  vig.addColorStop(0.68, "rgba(4, 6, 12, 0.08)");
-  vig.addColorStop(1, "rgba(2, 4, 9, 0.42)");
+  vig.addColorStop(0.70, "rgba(4, 6, 12, 0.06)");
+  vig.addColorStop(1, "rgba(2, 4, 9, 0.36)");
   baseCtx.fillStyle = vig;
   baseCtx.fillRect(0, 0, W, H);
 
-  // Copy base glaze to slots 1..3 first, then stamp each deterministic grain tile across all 4
+  // Copy base glaze to slots 1..3 first, then stamp each subtle deterministic grain tile across all 4
   for (let t = 1; t < 4; t++) {
     const oCtx = sharedBakedOverlays[t].getContext("2d");
     oCtx.clearRect(0, 0, W, H);
@@ -169,44 +171,70 @@ export function applyCinemaFilmFinish(
     shotKey: string | number;
     createOffscreenCanvas: (w: number, h: number) => any;
     palette?: TikTokOklchWorldPalette;
+    native3DSharpMode?: boolean;
   },
 ): void {
-  const { frameCanvas, tSec, shotKey, createOffscreenCanvas, palette } = opts;
+  const { frameCanvas, tSec, shotKey, createOffscreenCanvas, palette, native3DSharpMode = false } = opts;
   if (!frameCanvas || !createOffscreenCanvas) return;
 
   if (!sharedBloom135A) sharedBloom135A = createOffscreenCanvas(135, 240);
   if (!sharedBloom135B) sharedBloom135B = createOffscreenCanvas(135, 240);
   if (!sharedBloom540) sharedBloom540 = createOffscreenCanvas(540, 960);
 
-  // 1. Fast Direct Bloom (`1080x1920 -> 135x240 -> blur(3.5px) -> 540x960 -> imageSmoothing=false screen [180..1620]`)
+  // 1. HIGHLIGHT-ONLY OPTICAL BLOOM:
+  //    Downscale -> threshold strictly bright lantern/sun highlights (luma > 225) BEFORE blurring,
+  //    so dark robes, carved sandstone arches, carpets & midtones suffer ZERO milky blur wash!
   const b135ACtx = sharedBloom135A.getContext("2d");
   b135ACtx.filter = "none";
   b135ACtx.clearRect(0, 0, 135, 240);
   b135ACtx.drawImage(frameCanvas, 0, 0, 135, 240);
 
-  const b135BCtx = sharedBloom135B.getContext("2d");
-  b135BCtx.clearRect(0, 0, 135, 240);
-  b135BCtx.filter = "blur(3.5px)";
-  b135BCtx.drawImage(sharedBloom135A, 0, 0, 135, 240);
-  b135BCtx.filter = "none";
+  const rawImg = b135ACtx.getImageData(0, 0, 135, 240);
+  const px = rawImg.data;
+  const lumaThreshold = 225;
+  const invSpan = 1 / (255 - lumaThreshold);
+  let brightCount = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const luma = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    if (luma <= lumaThreshold) {
+      px[i] = 0;
+      px[i + 1] = 0;
+      px[i + 2] = 0;
+      px[i + 3] = 0;
+    } else {
+      const k = Math.min(1, (luma - lumaThreshold) * invSpan);
+      px[i] = Math.round(px[i] * k);
+      px[i + 1] = Math.round(px[i + 1] * k);
+      px[i + 2] = Math.round(px[i + 2] * k);
+      px[i + 3] = Math.round(255 * k);
+      brightCount++;
+    }
+  }
+  b135ACtx.putImageData(rawImg, 0, 0);
 
-  const b540Ctx = sharedBloom540.getContext("2d");
-  b540Ctx.filter = "none";
-  b540Ctx.clearRect(0, 0, 540, 960);
-  b540Ctx.drawImage(sharedBloom135B, 0, 0, 540, 960);
+  if (brightCount > 12) {
+    const b135BCtx = sharedBloom135B.getContext("2d");
+    b135BCtx.clearRect(0, 0, 135, 240);
+    b135BCtx.filter = "blur(3.2px)";
+    b135BCtx.drawImage(sharedBloom135A, 0, 0, 135, 240);
+    b135BCtx.filter = "none";
 
-  ctx.save();
-  ctx.filter = "none";
-  // Full-frame, smoothed bloom: the former 180..1620 band left visible horizontal seams on
-  // smooth painted skies (Kids-Cinema plates) and blocky edges with smoothing disabled.
-  ctx.imageSmoothingEnabled = true;
-  ctx.globalCompositeOperation = "screen";
-  ctx.globalAlpha = 0.28;
-  ctx.drawImage(sharedBloom540, 0, 0, 540, 960, 0, 0, W, H);
-  ctx.restore();
+    const b540Ctx = sharedBloom540.getContext("2d");
+    b540Ctx.filter = "none";
+    b540Ctx.clearRect(0, 0, 540, 960);
+    b540Ctx.drawImage(sharedBloom135B, 0, 0, 540, 960);
+
+    ctx.save();
+    ctx.filter = "none";
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = native3DSharpMode ? 0.16 : 0.22;
+    ctx.drawImage(sharedBloom540, 0, 0, 540, 960, 0, 0, W, H);
+    ctx.restore();
+  }
 
   // Passes 2-5 combined in ONE fast cached 1080x1920 source-over overlay (selected at 24fps)
-  const overlays = getOrBuildBakedFinishOverlays(shotKey, palette, createOffscreenCanvas);
+  const overlays = getOrBuildBakedFinishOverlays(shotKey, palette, createOffscreenCanvas, native3DSharpMode);
   const grainIdx = Math.abs(Math.floor(tSec * 24)) % overlays.length;
   ctx.save();
   ctx.globalCompositeOperation = "source-over";

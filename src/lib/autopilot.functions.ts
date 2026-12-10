@@ -77,6 +77,7 @@ export interface AutopilotConfig {
     | "kids_cinema"
     | "live_tiktok_cinema"
     | "meshy_blender_3d"
+    | "ai_cinema_film"
     | "tanzil_vector"
     | "motion_graphics"
     | "open_higgsfield"

@@ -1415,6 +1415,7 @@ const KNOWN_VISUAL_MODES = [
   "motion_graphics",
   "tanzil_vector",
   "meshy_blender_3d",
+  "ai_cinema_film",
   "open_higgsfield",
 ] as const;
 type KnownVisualMode = (typeof KNOWN_VISUAL_MODES)[number];
@@ -2016,6 +2017,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
         !isProductShowcase &&
         audioDur >= 4.0 &&
         (earlyVisualMode === "meshy_blender_3d" ||
+          earlyVisualMode === "ai_cinema_film" ||
           earlyVisualMode === "kids_cinema" ||
           earlyVisualMode === "live_tiktok_cinema" ||
           earlyVisualMode === "tanzil_vector" ||
@@ -2182,6 +2184,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
           | "kids_cinema"
           | "live_tiktok_cinema"
           | "meshy_blender_3d"
+          | "ai_cinema_film"
           | "tanzil_vector"
           | "motion_graphics"
           | "open_higgsfield"
@@ -2205,16 +2208,17 @@ export async function executeRenderTask(opts: any): Promise<any> {
           } catch {}
         }
 
-        // Mode A: Kids-Cinema / Live TikTok 2.5D Cinema 7.0 ($0) / @tanzil_quran Flat-Vector 2D / Motion Graphics Engine
+        // Mode A: Blender 4.2 Ultra 3.0 / AI Cinema Film / Kids-Cinema / Live TikTok 2.5D Cinema / Tanzil Vector
         const usesVectorOrMotionEngine =
           resolvedVisualMode === "kids_cinema" ||
           resolvedVisualMode === "live_tiktok_cinema" ||
           resolvedVisualMode === "meshy_blender_3d" ||
+          resolvedVisualMode === "ai_cinema_film" ||
           resolvedVisualMode === "tanzil_vector" ||
           resolvedVisualMode === "motion_graphics" ||
           resolvedVisualMode === "open_higgsfield";
         const resolvedArtEngine: "live_tiktok_cinema" | "tanzil_vector" | "cinema_3d" =
-          resolvedVisualMode === "meshy_blender_3d"
+          resolvedVisualMode === "meshy_blender_3d" || resolvedVisualMode === "ai_cinema_film"
             ? "cinema_3d"
             : resolvedVisualMode === "live_tiktok_cinema" || resolvedVisualMode === "kids_cinema"
               ? "live_tiktok_cinema"
@@ -2243,8 +2247,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   data.motionStoryboard.scenes.length > 0 &&
                   data.motionStoryboard.palette,
               ) &&
-              preHasVerifiedLiveCode &&
-              (!hasExactWordTimings || Boolean((data.motionStoryboard as any).wordLocked));
+              (Boolean(data._preparedShardStoryboard) ||
+                (preHasVerifiedLiveCode &&
+                  (!hasExactWordTimings || Boolean((data.motionStoryboard as any).wordLocked))));
 
             const motionPlan = canReusePreStoryboard
               ? (() => {
@@ -2436,6 +2441,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 resolvedCharacterMode = "shaykh_3d_halal";
               }
               if (resolvedVisualMode === "meshy_blender_3d") {
+                const exportShardsDir = (process.env.BLENDER_EXPORT_SHARDS_DIR || "").trim();
                 try {
                   const { renderMeshyBlender3DStoryBundle } = await import("./blender-3d-bridge");
                   blenderBundle = await renderMeshyBlender3DStoryBundle({
@@ -2444,6 +2450,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     titleText: seriesTitleContext || String(data.title || data.topic || ""),
                     characterMode: resolvedCharacterMode,
                     fastQaRepairReuseCache: Boolean(data._fastQaRepairReuseCache),
+                    forceUltraCrispPass: Boolean(data._forceUltraCrispBlenderPass),
+                    exportShardsManifestDir: exportShardsDir || undefined,
+                    preRenderedShardsDir: (process.env.BLENDER_PRERENDERED_SHARDS_DIR || "").trim() || undefined,
                     shouldAbort: () => Boolean(activeJobId && cancelledRenderJobIds.has(activeJobId)),
                     onSpawnProcess: (proc) => {
                       if (activeJobId && proc) registerActiveJobProcess(activeJobId, () => proc.kill("SIGKILL"));
@@ -2457,6 +2466,69 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     throw blErr;
                   }
                   console.warn("[server-render] Meshy+Blender 3D Story fallback to Noor Cinema 9.0 (@sabr.stories4):", blErr);
+                }
+
+                if (exportShardsDir) {
+                  await fs.mkdir(exportShardsDir, { recursive: true });
+                  const preparedAudioPath = path.join(exportShardsDir, "prepared_audio.mp3");
+                  await fs.copyFile(audioPath, preparedAudioPath).catch(() => {});
+                  const sanitizedJobData = { ...data };
+                  delete sanitizedJobData.audioBase64;
+                  delete sanitizedJobData.backgroundBase64;
+                  if (typeof sanitizedJobData.audioUrl === "string" && sanitizedJobData.audioUrl.startsWith("data:")) {
+                    delete sanitizedJobData.audioUrl;
+                  }
+                  await fs.writeFile(
+                    path.join(exportShardsDir, "prepared_job.json"),
+                    JSON.stringify(
+                      {
+                        exportedAtIso: new Date().toISOString(),
+                        jobId: activeJobId || "",
+                        title: String(data.title || ""),
+                        audioFileName: "prepared_audio.mp3",
+                        audioDur: Number(audioDur),
+                        motionStoryboard: motionPlan,
+                        data: {
+                          ...sanitizedJobData,
+                          motionStoryboard: motionPlan,
+                          forceReuseStoryboard: true,
+                          _preparedShardStoryboard: true,
+                          whisperAligned: true,
+                          bulgarianWordTimings: Array.isArray(data.bulgarianWordTimings)
+                            ? data.bulgarianWordTimings
+                            : undefined,
+                          quranIntroMeta: data.quranIntroMeta,
+                          includeQuranRecitationIntro: false,
+                        },
+                      },
+                      null,
+                      2,
+                    ),
+                    "utf-8",
+                  );
+                  throw new Error("NUR_SHARDS_PREPARED");
+                }
+
+                if (!blenderBundle) {
+                  motionPlan.artEngine = "live_tiktok_cinema";
+                }
+              } else if (resolvedVisualMode === "ai_cinema_film") {
+                try {
+                  const { renderAiCinemaFilmBundle } = await import("./ai-cinema-film-engine");
+                  blenderBundle = await renderAiCinemaFilmBundle({
+                    plan: motionPlan,
+                    titleText: seriesTitleContext || String(data.title || data.topic || ""),
+                    characterMode: resolvedCharacterMode,
+                    shouldAbort: () => Boolean(activeJobId && cancelledRenderJobIds.has(activeJobId)),
+                    onProgress: (pct) => {
+                      if (activeJobId) activeRenderProgressMap.set(activeJobId, Math.max(4, Math.min(54, Math.round(4 + pct * 0.50))));
+                    },
+                  });
+                } catch (aiErr) {
+                  if (String((aiErr as any)?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+                    throw aiErr;
+                  }
+                  console.warn("[server-render] AI Cinema Film fallback to Noor Cinema 9.0:", aiErr);
                 }
                 if (!blenderBundle) {
                   motionPlan.artEngine = "live_tiktok_cinema";
@@ -2517,8 +2589,13 @@ export async function executeRenderTask(opts: any): Promise<any> {
               const animated3DSceneCount = blenderBundle?.animatedStoryScenes
                 ? Object.keys(blenderBundle.animatedStoryScenes).length
                 : 0;
+              const hasPreRenderedOrGpu3D = Boolean(
+                (process.env.BLENDER_PRERENDERED_SHARDS_DIR || "").trim() ||
+                  (process.env.BLENDER_GPU_WORKER_URL || "").trim(),
+              );
               data._renderQualityTelemetry = {
-                requested3DEngine: resolvedVisualMode === "meshy_blender_3d" && hostHasBlender,
+                requested3DEngine:
+                  resolvedVisualMode === "meshy_blender_3d" && (hostHasBlender || hasPreRenderedOrGpu3D),
                 usedBlender3D: Boolean(blenderBundle),
                 animated3DSceneCount,
                 singlePassMaster: wants1080pMaster,
@@ -2540,7 +2617,10 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   text3d: text3dTrack,
                   blenderBundle,
                   kidsCinema: kidsCinemaAssets,
-                  characterMode: resolvedVisualMode === "meshy_blender_3d" ? resolvedCharacterMode : undefined,
+                  characterMode:
+                    resolvedVisualMode === "meshy_blender_3d" || resolvedVisualMode === "ai_cinema_film"
+                      ? resolvedCharacterMode
+                      : undefined,
                   titleText: seriesTitleContext || String(data.title || data.topic || ""),
                   encodeMode: wants1080pMaster ? "master_final" : "intermediate",
                   exactDurationSec: Number(audioDur) + 0.1,
@@ -2600,7 +2680,8 @@ export async function executeRenderTask(opts: any): Promise<any> {
               finalBgPath,
             );
           } catch (motionErr) {
-            if (String((motionErr as any)?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+            const mMsg = String((motionErr as any)?.message || "");
+            if (mMsg.includes("RENDER_ABORTED_BY_USER") || mMsg.includes("NUR_SHARDS_PREPARED")) {
               throw motionErr;
             }
             console.warn(
@@ -3207,7 +3288,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
               `-keyint_min ${outputGop}`,
               "-sc_threshold 0",
               "-flags +cgop",
-              "-x264-params ref=3:bframes=2:b-adapt=2:aq-mode=3:aq-strength=0.95:psy-rd=1.05,0.15:deblock=-1,-1:rc-lookahead=30",
+              "-x264-params ref=3:bframes=2:b-adapt=2:aq-mode=3:aq-strength=0.95:psy-rd=1.10,0.15:deblock=-1,-1:rc-lookahead=30",
               "-c:a aac",
               "-profile:a aac_low",
               `-b:a ${audioBitrateKbps}k`,
@@ -4557,7 +4638,19 @@ async function processRenderQueue() {
         await aggressivelyCleanServerDisk(false);
       } catch (err: any) {
         const msg = String(err?.message || err);
-        if (msg.includes("RENDER_ABORTED_BY_USER") || cancelledRenderJobIds.has(item.id)) {
+        if (msg.includes("NUR_SHARDS_PREPARED")) {
+          console.log(`[server-queue] Job ${item.id} exported 8-way Blender 3D shard manifests cleanly (Stage 1 Prepare).`);
+          await withJobsLock(async () => {
+            const curJobs = await loadJobs();
+            const idx = curJobs.findIndex((j: any) => j.id === item.id);
+            if (idx !== -1) {
+              curJobs[idx].status = "completed";
+              curJobs[idx].error = "NUR_SHARDS_PREPARED";
+              await writeJobsFile(curJobs);
+            }
+          });
+          await fs.unlink(targetMp4).catch(() => {});
+        } else if (msg.includes("RENDER_ABORTED_BY_USER") || cancelledRenderJobIds.has(item.id)) {
           console.log(`[server-queue] Job ${item.id} was deleted/cancelled mid-render; moving immediately to next job.`);
           await fs.unlink(targetMp4).catch(() => {});
           await aggressivelyCleanServerDisk(false);

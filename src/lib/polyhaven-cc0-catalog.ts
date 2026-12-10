@@ -9,7 +9,18 @@
 
 export type PolyHavenAssetType = "hdris" | "textures" | "models";
 
-export type PolyHavenPbrSlot = "floor" | "stone" | "sand" | "wood" | "rock" | "garden" | "plaster" | "planks";
+export type PolyHavenPbrSlot =
+  | "floor"
+  | "stone"
+  | "sand"
+  | "wood"
+  | "rock"
+  | "garden"
+  | "plaster"
+  | "planks"
+  | "cloth_linen"
+  | "cloth_velvet"
+  | "carpet_woven";
 
 export interface PolyHavenCuratedAsset {
   id: string;
@@ -186,6 +197,36 @@ export const POLYHAVEN_CURATED_TEXTURES: PolyHavenCuratedAsset[] = [
     slot: "garden",
     thumbnailUrl: getPolyHavenThumbUrl("forrest_ground_01"),
     isCorePack: false,
+  },
+  {
+    id: "rough_linen",
+    type: "textures",
+    labelBg: "Тъкан пустинен лен (2K PBR)",
+    labelEn: "Rough Woven Linen PBR",
+    usageBg: "Реална тъкана нормална и roughness карта за тоуба, тюрбана и шала на 3D героя.",
+    slot: "cloth_linen",
+    thumbnailUrl: getPolyHavenThumbUrl("rough_linen"),
+    isCorePack: true,
+  },
+  {
+    id: "velour_velvet",
+    type: "textures",
+    labelBg: "Царски кадифен бишт (2K PBR)",
+    labelEn: "Velour Velvet Fabric PBR",
+    usageBg: "Богата кадифено-вълнена текстура с естествена нишка за наметалото и мантията.",
+    slot: "cloth_velvet",
+    thumbnailUrl: getPolyHavenThumbUrl("velour_velvet"),
+    isCorePack: true,
+  },
+  {
+    id: "fabric_pattern_07",
+    type: "textures",
+    labelBg: "Тъкан ориенталски килим (2K PBR)",
+    labelEn: "Woven Ornamental Carpet PBR",
+    usageBg: "Истинска тъкана шарка и релеф за молитвения килим в джамията (вместо плосък зелен куб).",
+    slot: "carpet_woven",
+    thumbnailUrl: getPolyHavenThumbUrl("fabric_pattern_07"),
+    isCorePack: true,
   },
 ];
 

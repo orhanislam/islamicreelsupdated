@@ -9,7 +9,6 @@ import { getAvailableMeshyGlbMapDirect } from "./meshy-3d.functions";
 import { getPolyHavenPackForBlenderDirect } from "./polyhaven-cc0.functions";
 import type { BlenderEmbeddedActorCardSpec } from "./blender-3d-actor-exporter";
 import { acquireHeavyResourceSlot } from "./fortress-guards";
-import { resolveFfmpegBin } from "./ffmpeg-bin";
 import { resolveShaykhStoryDirection } from "./story-literal-director";
 import { requiresSymbolicOnlyAction } from "./real-action-animator";
 import { getAvailableMixamoAnimationMapDirect } from "./mixamo-3d-plugin";
@@ -90,6 +89,10 @@ export interface Blender3DAssetBundle {
       embedded3DActor?: boolean;
       /** True when native 3D Salafi Halal Shaykh geometry (or characterless mode) is rendered directly inside Blender 3D Cycles */
       native3DCharacter?: boolean;
+      /** Native rendered pixel width from Blender 4.2 Ultra 3.0 (1080 = 1:1 zero-resample!) */
+      nativeWidth?: number;
+      /** Native rendered pixel height from Blender 4.2 Ultra 3.0 (1920 = 1:1 zero-resample!) */
+      nativeHeight?: number;
       /** Exact camera-projected 3D floor Y coordinates exported by Blender's `world_to_camera_view`! */
       projectedFloor?: BlenderProjectedFloorSync;
       /** Exact 4-corner screen projection of `ActorCard_3D` for razor-sharp 1080p60 hybrid VFX compositing! */
@@ -128,8 +131,16 @@ export async function checkBlender4AvailabilityDirect(): Promise<{
   }
 }
 
-export const BLENDER_WORLD_CACHE_SUBDIR = "blender3d_world_cache/v2";
-export const BLENDER_STORY_CACHE_SALT = "true_3d_shaykh_v4";
+export const BLENDER_WORLD_CACHE_SUBDIR = "blender3d_world_cache/v3";
+export const BLENDER_STORY_CACHE_SALT = "true_3d_ultra_v5";
+export const BLENDER_ULTRA_DEFAULTS = {
+  resX: 1080,
+  resY: 1920,
+  samples: 36,
+  framesPerScene: 48,
+  maxScenes: 8,
+  symbolicQuotaRatio: 0.3,
+} as const;
 export const LIVE_FRESH_3D_BACKGROUNDS_DEFAULT =
   (process.env.BLENDER_REUSE_STATIC_CACHE || "false").toLowerCase() === "true" ? false : true;
 
@@ -447,16 +458,30 @@ export async function renderMeshyBlender3DStoryBundle(params: {
   onSpawnProcess?: (proc: any) => void;
   onProgress?: (percent0to100: number) => void;
   timeoutMs?: number;
-  /** When true (during urgent Post-Render QA self-repair), reuses existing cached 1080p45 3D Cycles worlds in 0.1s! */
+  /** When true (during urgent Post-Render QA self-repair), reuses existing cached Ultra 3D worlds in 0.1s! */
   fastQaRepairReuseCache?: boolean;
+  /** Force full 1080p Ultra-Crisp pass (disables cache reuse and boosts Cycles samples on QA blur recovery). */
+  forceUltraCrispPass?: boolean;
+  /** Optional directory containing pre-rendered 8-way GitHub Actions matrix shards (Stage 3 Assemble). */
+  preRenderedShardsDir?: string;
+  /** Optional: when set, writes sharded manifest_in.json + beat map to this dir and returns early (Stage 1 Prepare). */
+  exportShardsManifestDir?: string;
 }): Promise<Blender3DAssetBundle | null> {
   if (!import.meta.env?.SSR && typeof process === "undefined") {
     return null;
   }
   const characterMode = params.characterMode || "shaykh_3d_halal";
+  const effectivePreRenderedShardsDir = (
+    params.preRenderedShardsDir ||
+    process.env.BLENDER_PRERENDERED_SHARDS_DIR ||
+    ""
+  ).trim();
+  const skipLocalBlenderCheck = Boolean(
+    effectivePreRenderedShardsDir || params.exportShardsManifestDir || process.env.BLENDER_GPU_WORKER_URL,
+  );
 
   const blenderBin = await resolveBlenderBinary();
-  if (!blenderBin) {
+  if (!blenderBin && !skipLocalBlenderCheck) {
     console.warn("[meshy-blender-3d] Blender 4.2 binary not installed locally; falling back cleanly.");
     return null;
   }
@@ -474,39 +499,49 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     return null;
   }
 
-  const liveFreshMode = LIVE_FRESH_3D_BACKGROUNDS_DEFAULT && !params.fastQaRepairReuseCache;
-  const liveVideoNonce = params.fastQaRepairReuseCache
-    ? 0
-    : (crypto.randomBytes(4).readUInt32LE(0) & 0x7fffffff) || 1;
+  const liveFreshMode =
+    (LIVE_FRESH_3D_BACKGROUNDS_DEFAULT && !params.fastQaRepairReuseCache) || Boolean(params.forceUltraCrispPass);
+  const liveVideoNonce =
+    params.fastQaRepairReuseCache && !params.forceUltraCrispPass
+      ? 0
+      : (crypto.randomBytes(4).readUInt32LE(0) & 0x7fffffff) || 1;
 
-  // 1. Render 3D Typography (Title + Headlines + Word-Synced 3D Subtitle Atlases) via existing Blender 3D Studio
-  const baseBundle = await renderBlender3DAssetsForVideo({
-    plan: params.plan,
-    text3d: params.text3d,
-    shouldAbort: params.shouldAbort,
-    onSpawnProcess: params.onSpawnProcess,
-    onProgress: (p) => params.onProgress?.(Math.round(p * 0.35)),
-    timeoutMs: params.timeoutMs,
-    liveVideoNonce,
-    fastQaRepairReuseCache: params.fastQaRepairReuseCache,
-    maxWorldsOverride: process.env.BLENDER_MAX_WORLDS ? Number(process.env.BLENDER_MAX_WORLDS) : 1,
-  });
+  // 1. Render 3D Typography (Title + Headlines + Word-Synced 3D Subtitle Atlases) via Blender 3D Studio
+  //    (Skipped during Stage 1 Prepare when only exporting the 3D scene shards manifest!)
+  const baseBundle =
+    params.exportShardsManifestDir || !blenderBin
+      ? null
+      : await renderBlender3DAssetsForVideo({
+          plan: params.plan,
+          text3d: params.text3d,
+          shouldAbort: params.shouldAbort,
+          onSpawnProcess: params.onSpawnProcess,
+          onProgress: (p) => params.onProgress?.(Math.round(p * 0.35)),
+          timeoutMs: params.timeoutMs,
+          liveVideoNonce,
+          fastQaRepairReuseCache: params.fastQaRepairReuseCache && !params.forceUltraCrispPass,
+          maxWorldsOverride: process.env.BLENDER_MAX_WORLDS ? Number(process.env.BLENDER_MAX_WORLDS) : 1,
+        });
 
-  const storyOutDir = await fs.mkdtemp(path.join(os.tmpdir(), "meshy_blender3d_story_"));
+  const storyOutDir = params.exportShardsManifestDir
+    ? path.resolve(params.exportShardsManifestDir)
+    : await fs.mkdtemp(path.join(os.tmpdir(), "meshy_blender3d_story_"));
+  await fs.mkdir(storyOutDir, { recursive: true });
   const cleanupAll = async () => {
-    await fs.rm(storyOutDir, { recursive: true, force: true }).catch(() => {});
+    if (!params.exportShardsManifestDir) {
+      await fs.rm(storyOutDir, { recursive: true, force: true }).catch(() => {});
+    }
     if (baseBundle) await baseBundle.cleanup().catch(() => {});
   };
 
   try {
-    // 2. Gather FREE Poly Haven CC0 pack (real HDRI sky + 2K PBR textures + Halal 3D GLTF models)
-    //    AND all local uploaded / Meshy .glb 3D PBR assets (custom .glb takes priority per slot!)
+    // 2. Gather FREE Poly Haven CC0 4K HDRI + 2K/4K PBR textures + Halal 3D GLTF models
     const paletteId = params.plan.paletteId || "midnight_sapphire";
     const [meshyAssets, polyhavenPack, mixamoAnimations] = await Promise.all([
       getAvailableMeshyGlbMapDirect(),
       getPolyHavenPackForBlenderDirect(paletteId, {
         autoDownloadIfMissing: process.env.POLYHAVEN_AUTO_DOWNLOAD !== "false",
-        timeoutMs: 85000,
+        timeoutMs: 120000,
       }).catch(() => ({ hdriPath: null, hdriId: null, textures: {}, models: {}, allHdris: {} })),
       getAvailableMixamoAnimationMapDirect().catch(() => ({} as Record<string, string>)),
     ]);
@@ -520,25 +555,33 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     const util = await import("util");
     const execFileAsync = util.promisify(execFile);
 
-    // 3. Map every storyboard beat to its exact 3D animated Cycles story scene (honoring the
-    //    pre-assigned `sc.blenderStoryScene` so Agent #1, Agent #2, Blender, and the 3D lighting
-    //    compositor are 100% synchronized on every single sentence!)
-    //    Quality-First Dark-Luxury Studio Profile (25-30 min budget OK on 1 vCPU):
-    //    4 Cycles keyframes @ 540x960 (EXACT 1/2 of 1080x1920), 6spp + OIDN RGB_ALBEDO_NORMAL +
-    //    native 3D Salafi Halal Shaykh inside Cycles (or Hybrid VFX 2D-in-3D only for faceless_silhouettes)!
+    // 3. Nur Cinema 10.0 — Theatrical 1080x1920 Native 24fps Profile (ZERO 540p blur, ZERO FFmpeg minterpolate!):
+    //    - Default: 1080x1920 native lossless PNG, 36+ Cycles spp + OpenPGL + OIDN RGB_ALBEDO_NORMAL + Mist Depth Bokeh
+    //    - 48 native frames/scene (true 24fps cinema motion) + optional Neural RIFE v4.25 (max 2x -> 48fps)
     const embedActorIn3D =
       characterMode === "faceless_silhouettes" &&
       !params.fastQaRepairReuseCache &&
       (process.env.BLENDER_EMBED_3D_ACTOR || "true").toLowerCase() !== "false";
-    const maxUniqueEmptyScenes = Math.max(1, Number(process.env.BLENDER_STORY_MAX_SCENES || 12));
+    const maxUniqueEmptyScenes = Math.max(
+      1,
+      Number(process.env.BLENDER_STORY_MAX_SCENES || BLENDER_ULTRA_DEFAULTS.maxScenes),
+    );
     const maxEmbeddedActorScenes = Math.max(0, Number(process.env.BLENDER_STORY_MAX_EMBEDDED_SCENES || 6));
-    const resX = Number(process.env.BLENDER_STORY_WIDTH || 540);
-    const resY = Number(process.env.BLENDER_STORY_HEIGHT || 960);
-    const samples = Number(process.env.BLENDER_STORY_SAMPLES || 6);
-    const framesPerScene = Number(process.env.BLENDER_STORY_FRAMES || (embedActorIn3D ? 4 : 5));
-    // Soft budget (default 1560s = 26 min) comfortably fits ALL 14-16 Cycles 3D scenes within the 60-min pre-render window;
-    // hard safety timeout below is mathematically guaranteed >= (maxTotalSec + 420s) so Python ALWAYS finishes cleanly!
-    const maxTotalSec = Number(process.env.BLENDER_STORY_SOFT_BUDGET_SEC || 1560);
+    const resX = Math.max(
+      810,
+      Number(process.env.BLENDER_STORY_WIDTH || BLENDER_ULTRA_DEFAULTS.resX),
+    );
+    const resY = Math.max(
+      1440,
+      Number(process.env.BLENDER_STORY_HEIGHT || BLENDER_ULTRA_DEFAULTS.resY),
+    );
+    const baseSamples = Number(process.env.BLENDER_STORY_SAMPLES || BLENDER_ULTRA_DEFAULTS.samples);
+    const samples = params.forceUltraCrispPass ? Math.max(48, baseSamples + 12) : Math.max(28, baseSamples);
+    const framesPerScene = Math.max(
+      16,
+      Number(process.env.BLENDER_STORY_FRAMES || BLENDER_ULTRA_DEFAULTS.framesPerScene),
+    );
+    const maxTotalSec = Number(process.env.BLENDER_STORY_SOFT_BUDGET_SEC || 1800);
 
     let prevStory: Blender3DStorySceneId | undefined;
     const usedStoryCounts = new Map<Blender3DStorySceneId, number>();
@@ -656,6 +699,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         frameFiles: string[];
         embedded3DActor: boolean;
         native3DCharacter?: boolean;
+        nativeWidth?: number;
+        nativeHeight?: number;
         projectedFloor?: BlenderProjectedFloorSync;
         actorScreenRect?: BlenderActorScreenRectSync;
         actorCropRect?: { x: number; y: number; w: number; h: number };
@@ -859,14 +904,17 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         const pixarCharacterPool = nonEmbedPool.filter(
           (b) => !resolveBeatDirection(b, (liveVideoNonce ^ Math.imul(b.index, 2654435761)) & 0x7fffffff).symbolicOnly,
         );
-        // Reserve at most 2 slots for dramatic character-free symbolic worlds (Prophets/Angels/Mizan/Quran)
-        // and dedicate the majority (~75%, e.g. 6 of 8 scenes) to living 3D Pixar character storytelling!
+        // Cinematic 70/30 balance: ~70% Pixar/Bilal Hero 3.0 scenes + ~30% monumental character-free symbolic worlds
+        // (Prophets ﷺ, Angels, Sahabah, Mizan, Quran, Parting Sea).
         const symbolicQuota =
           symbolicPool.length === 0
             ? 0
             : pixarCharacterPool.length === 0
               ? remainingBudget
-              : Math.min(symbolicPool.length, Math.max(1, Math.min(2, Math.floor(remainingBudget * 0.28))));
+              : Math.min(
+                  symbolicPool.length,
+                  Math.max(1, Math.min(3, Math.round(remainingBudget * BLENDER_ULTRA_DEFAULTS.symbolicQuotaRatio))),
+                );
         const pixarQuota = Math.max(0, remainingBudget - symbolicQuota);
         pickEvenDistinct(pixarCharacterPool, pixarQuota, selectedLiveEmptySet);
         pickEvenDistinct(symbolicPool, symbolicQuota, selectedLiveEmptySet);
@@ -1059,7 +1107,188 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       }
     }
 
-    if (scenesToRender.length > 0) {
+    // Helper: optionally apply strict <=2x Neural RIFE v4.25 (ONNX, lossless PNG) & lossless Lanczos3 upscale ONLY if < 1080p
+    const finalizeLosslessSceneFrames = async (
+      rawFramesDir: string,
+      outSceneDir: string,
+      nativeW: number,
+      nativeH: number,
+      label: string,
+    ): Promise<string[]> => {
+      const rawEntries = (await fs.readdir(rawFramesDir))
+        .filter((f) => /\.(jpe?g|png)$/i.test(f))
+        .sort();
+      if (rawEntries.length === 0) return [];
+      let currentDir = rawFramesDir;
+      let currentFiles = rawEntries.map((f) => path.join(rawFramesDir, f));
+
+      // 1. Optional Neural RIFE v4.25 max-2x frame doubling (STRICTLY <= 2x, ZERO block-matching minterpolate!)
+      const interpMode = (process.env.BLENDER_FRAME_INTERP_MODE || "none").trim().toLowerCase();
+      if (interpMode === "rife_2x" && currentFiles.length >= 2) {
+        const rifeScript = path.resolve(process.cwd(), "scripts", "rife_neural_interpolator.py");
+        const hasRife = await fs.access(rifeScript).then(() => true).catch(() => false);
+        if (hasRife) {
+          const rifeOutDir = path.join(outSceneDir, "rife_2x_png");
+          await fs.mkdir(rifeOutDir, { recursive: true });
+          try {
+            const tRife = Date.now();
+            await execFileAsync("python3", [rifeScript, currentDir, rifeOutDir, "--multiplier", "2"], {
+              timeout: 300_000,
+            });
+            const genPngs = (await fs.readdir(rifeOutDir))
+              .filter((f) => f.toLowerCase().endsWith(".png"))
+              .sort();
+            if (genPngs.length >= currentFiles.length) {
+              currentDir = rifeOutDir;
+              currentFiles = genPngs.map((f) => path.join(rifeOutDir, f));
+              console.log(
+                `[meshy-blender-3d] Neural RIFE 2x PNG (${label}): ${rawEntries.length} -> ${currentFiles.length} lossless frames in ${((Date.now() - tRife) / 1000).toFixed(1)}s`,
+              );
+            }
+          } catch (rifeErr) {
+            console.warn(`[meshy-blender-3d] RIFE 2x skipped for ${label}, preserving native 24fps PNGs:`, rifeErr);
+          }
+        }
+      }
+
+      // 2. If explicitly rendered below 1080x1920 (e.g. balanced 810x1440 mode), upscale losslessly to 1080x1920 PNG
+      //    via sharp Lanczos3 (ZERO JPEG compression, ZERO FFmpeg minterpolate ghosting!)
+      if (nativeW < 1080 || nativeH < 1920) {
+        try {
+          const sharp = (await import("sharp")).default;
+          const upDir = path.join(outSceneDir, "upscaled_1080p_png");
+          await fs.mkdir(upDir, { recursive: true });
+          const upFiles: string[] = [];
+          for (let i = 0; i < currentFiles.length; i++) {
+            const dst = path.join(upDir, `frame_${String(i + 1).padStart(4, "0")}.png`);
+            await sharp(currentFiles[i])
+              .resize(1080, 1920, { fit: "cover", kernel: "lanczos3" })
+              .sharpen({ sigma: 0.55 })
+              .png({ compressionLevel: 3 })
+              .toFile(dst);
+            upFiles.push(dst);
+          }
+          if (upFiles.length === currentFiles.length) {
+            currentFiles = upFiles;
+          }
+        } catch (upErr) {
+          console.warn(`[meshy-blender-3d] Lossless PNG Lanczos upscale note (${label}):`, upErr);
+        }
+      }
+
+      return currentFiles;
+    };
+
+    // STAGE 1 PREPARE EXPORT MODE: write `story_manifest_in.json` + `shard_beat_map.json` for 8-way GitHub Actions matrix!
+    if (params.exportShardsManifestDir) {
+      const manifestIn = {
+        outputDir: storyOutDir,
+        paletteId,
+        liveSeed: liveVideoNonce,
+        disableWorldDiskCache: liveFreshMode,
+        meshyAssets: combined3DModels,
+        mixamoAnimations,
+        polyhaven: {
+          hdriPath: polyhavenPack.hdriPath,
+          hdriId: polyhavenPack.hdriId,
+          textures: polyhavenPack.textures,
+          allHdris: polyhavenPack.allHdris || {},
+        },
+        scenes: scenesToRender,
+        resX,
+        resY,
+        samples,
+        framesPerScene,
+        maxTotalSec,
+      };
+      await fs.writeFile(
+        path.join(storyOutDir, "story_manifest_in.json"),
+        JSON.stringify(manifestIn, null, 2),
+        "utf-8",
+      );
+      await fs.writeFile(
+        path.join(storyOutDir, "shard_beat_map.json"),
+        JSON.stringify(
+          {
+            paletteId,
+            characterMode,
+            liveVideoNonce,
+            resX,
+            resY,
+            samples,
+            framesPerScene,
+            sceneCount: scenesToRender.length,
+            beatToRenderedIndex: Object.fromEntries(sceneToRenderedIndex.entries()),
+            beats: allBeatChoices.map((b) => ({ index: b.index, storyScene: b.storyScene })),
+          },
+          null,
+          2,
+        ),
+        "utf-8",
+      );
+      console.log(
+        `[meshy-blender-3d] Exported ${scenesToRender.length} shard specs (${resX}x${resY} @ ${samples}spp, ${framesPerScene} native PNG frames/scene) -> ${storyOutDir}`,
+      );
+      return {
+        outputDir: storyOutDir,
+        manifest: {
+          engine: "polyhaven_blender_4_cycles_ultra_v3_manifest",
+          paletteId,
+          title: null,
+          headlinesAtlas: null,
+          wordAtlases: [],
+          worlds: {},
+          timingsSec: {},
+        },
+        animatedStoryScenes: {},
+        meshyAssetsUsed: Object.keys(combined3DModels),
+        cleanup: async () => {},
+      };
+    }
+
+    // STAGE 3 ASSEMBLE MODE: Hydrate pre-rendered 1080p PNG shards from the 8-way GitHub Actions matrix (0s local Blender!)
+    let hydratedFromShards = false;
+    if (effectivePreRenderedShardsDir) {
+      const hydrated = await hydratePreRenderedBlenderShards(effectivePreRenderedShardsDir);
+      if (hydrated.scenes.length > 0) {
+        hydratedFromShards = true;
+        for (const sc of hydrated.scenes) {
+          const finalFiles = await finalizeLosslessSceneFrames(
+            sc.framesDir,
+            path.join(storyOutDir, `hydrated_${sc.index}`),
+            Number(sc.nativeWidth || hydrated.resX || 1080),
+            Number(sc.nativeHeight || hydrated.resY || 1920),
+            sc.storyScene,
+          );
+          if (finalFiles.length > 0) {
+            renderedByIdx.set(Number(sc.index), {
+              storyScene: sc.storyScene,
+              frameFiles: finalFiles,
+              embedded3DActor: Boolean(sc.embedded3DActor),
+              native3DCharacter: Boolean(sc.native3DCharacter),
+              nativeWidth: 1080,
+              nativeHeight: 1920,
+              projectedFloor: sc.projectedFloor || undefined,
+              actorScreenRect: sc.actorScreenRect || undefined,
+              actorCropRect: sc.actorCropRect || undefined,
+              hybridCrispOverlay: Boolean(sc.hybridCrispOverlay),
+            });
+          }
+        }
+        // Restore exact beat-to-shard mapping exported in Stage 1 if present
+        if (hydrated.beatToRenderedIndex) {
+          for (const [k, v] of Object.entries(hydrated.beatToRenderedIndex)) {
+            sceneToRenderedIndex.set(Number(k), Number(v));
+          }
+        }
+        console.log(
+          `[meshy-blender-3d] Hydrated ${renderedByIdx.size} pre-rendered 1080p native matrix shards from ${effectivePreRenderedShardsDir} (0s local render)!`,
+        );
+        params.onProgress?.(100);
+      }
+    }
+
+    if (!hydratedFromShards && scenesToRender.length > 0) {
       const manifestIn = {
         outputDir: storyOutDir,
         paletteId,
@@ -1083,218 +1312,196 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       const manifestPath = path.join(storyOutDir, "story_manifest_in.json");
       await fs.writeFile(manifestPath, JSON.stringify(manifestIn, null, 2), "utf-8");
 
-      // CRITICAL INVARIANT: Node hard-kill timeout MUST ALWAYS exceed Python's soft budget by >= +420s (+7 min)
-      // so Python's predictive soft-budget guard ALWAYS flushes `story_manifest_out.json` cleanly instead of getting SIGKILLed!
       const minSafeHardTimeoutMs = (maxTotalSec + 420) * 1000;
       const timeoutMs = Math.max(params.timeoutMs ?? 0, minSafeHardTimeoutMs);
-      console.log(
-        `[meshy-blender-3d] Animating ${scenesToRender.length} 3D Cycles scenes (${embeddedCount} with REAL embedded 2D-in-3D raytraced actors, ${renderedByIdx.size} cached worlds; ${framesPerScene} lossless PNG keyframes/scene @ ${resX}x${resY} ${samples}spp -> FFmpeg optical-flow + Lanczos 1080p 45fps, softBudget=${maxTotalSec}s, hardTimeout=${Math.round(timeoutMs / 1000)}s, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
-      );
 
-      let blenderRunError: Error | null = null;
-      const releaseHeavy = await acquireHeavyResourceSlot(
-        "blender_cycles",
-        `blender-story-${scenesToRender.length}sc`,
-        timeoutMs + 60_000,
-      );
-      try {
-        await new Promise<void>((resolve, reject) => {
-          const child = spawn(
-            blenderBin,
-            ["--background", "--factory-startup", "--python-exit-code", "1", "--python", storyScriptPath, "--", manifestPath],
-            { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } },
-          );
-          params.onSpawnProcess?.(child);
-          let stderrTail = "";
-          let stdoutTail = "";
+      // Engine 2 (Optional Turbo): Offload to Cloud GPU Cycles Worker if BLENDER_GPU_WORKER_URL is configured!
+      let outMeta: any = null;
+      if (process.env.BLENDER_GPU_WORKER_URL) {
+        const { tryOffloadBlenderStoryToGpuWorker } = await import("./gpu-render-client");
+        outMeta = await tryOffloadBlenderStoryToGpuWorker({
+          manifest: manifestIn,
+          storyOutDir,
+          timeoutMs,
+        });
+      }
 
-          child.stdout?.on("data", (chunk: Buffer) => {
-            const s = chunk.toString("utf-8");
-            stdoutTail = (stdoutTail + s).slice(-2000);
-            for (const rawLine of s.split(/\r?\n/)) {
-              const line = rawLine.trim();
-              if (line.startsWith("BLENDER_STORY_PROGRESS:")) {
-                const parts = line.split(":");
-                const pct = Number(parts[1]);
-                if (Number.isFinite(pct)) {
-                  params.onProgress?.(Math.min(92, 35 + Math.round(pct * 0.55)));
+      if (!outMeta) {
+        if (!blenderBin) {
+          throw new Error("Neither Cloud GPU worker nor local Blender 4.2 binary is available");
+        }
+        console.log(
+          `[meshy-blender-3d] Animating ${scenesToRender.length} 3D Cycles Ultra scenes (${framesPerScene} native lossless PNG frames/scene @ ${resX}x${resY} ${samples}spp, ZERO minterpolate, softBudget=${maxTotalSec}s, HDRI=${polyhavenPack.hdriId || "procedural"})...`,
+        );
+
+        let blenderRunError: Error | null = null;
+        const releaseHeavy = await acquireHeavyResourceSlot(
+          "blender_cycles",
+          `blender-story-${scenesToRender.length}sc`,
+          timeoutMs + 60_000,
+        );
+        try {
+          await new Promise<void>((resolve, reject) => {
+            const child = spawn(
+              blenderBin,
+              [
+                "--background",
+                "--factory-startup",
+                "--python-exit-code",
+                "1",
+                "--python",
+                storyScriptPath,
+                "--",
+                manifestPath,
+              ],
+              { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } },
+            );
+            params.onSpawnProcess?.(child);
+            let stderrTail = "";
+            let stdoutTail = "";
+
+            child.stdout?.on("data", (chunk: Buffer) => {
+              const s = chunk.toString("utf-8");
+              stdoutTail = (stdoutTail + s).slice(-2000);
+              for (const rawLine of s.split(/\r?\n/)) {
+                const line = rawLine.trim();
+                if (line.startsWith("BLENDER_STORY_PROGRESS:")) {
+                  const parts = line.split(":");
+                  const pct = Number(parts[1]);
+                  if (Number.isFinite(pct)) {
+                    params.onProgress?.(Math.min(92, 35 + Math.round(pct * 0.55)));
+                  }
+                  console.log(`[meshy-blender-3d] ${pct}% — ${parts.slice(2).join(":")}`);
+                } else if (line.startsWith("BLENDER_STORY_OK")) {
+                  console.log(`[meshy-blender-3d] ${line}`);
                 }
-                console.log(`[meshy-blender-3d] ${pct}% — ${parts.slice(2).join(":")}`);
-              } else if (line.startsWith("BLENDER_STORY_OK")) {
-                console.log(`[meshy-blender-3d] ${line}`);
               }
-            }
-          });
-          child.stderr?.on("data", (chunk: Buffer) => {
-            stderrTail = (stderrTail + chunk.toString("utf-8")).slice(-2000);
-          });
+            });
+            child.stderr?.on("data", (chunk: Buffer) => {
+              stderrTail = (stderrTail + chunk.toString("utf-8")).slice(-2000);
+            });
 
-          const abortPoll = setInterval(() => {
-            if (params.shouldAbort?.()) {
+            const abortPoll = setInterval(() => {
+              if (params.shouldAbort?.()) {
+                clearInterval(abortPoll);
+                clearTimeout(timer);
+                try {
+                  child.kill("SIGKILL");
+                } catch {}
+                reject(new Error("RENDER_ABORTED_BY_USER"));
+              }
+            }, 600);
+
+            const timer = setTimeout(() => {
               clearInterval(abortPoll);
-              clearTimeout(timer);
               try {
                 child.kill("SIGKILL");
               } catch {}
-              reject(new Error("RENDER_ABORTED_BY_USER"));
-            }
-          }, 600);
+              reject(new Error(`Meshy+Blender 3D Animator timed out after ${Math.round(timeoutMs / 1000)}s`));
+            }, timeoutMs);
 
-          const timer = setTimeout(() => {
-            clearInterval(abortPoll);
-            try {
-              child.kill("SIGKILL");
-            } catch {}
-            reject(new Error(`Meshy+Blender 3D Animator timed out after ${Math.round(timeoutMs / 1000)}s`));
-          }, timeoutMs);
-
-          child.on("error", (err) => {
-            clearInterval(abortPoll);
-            clearTimeout(timer);
-            reject(err);
+            child.on("error", (err) => {
+              clearInterval(abortPoll);
+              clearTimeout(timer);
+              reject(err);
+            });
+            child.on("close", (code) => {
+              clearInterval(abortPoll);
+              clearTimeout(timer);
+              if (params.shouldAbort?.()) reject(new Error("RENDER_ABORTED_BY_USER"));
+              else if (code === 0) resolve();
+              else reject(new Error(`Blender Story Animator exited with code ${code}: ${stderrTail || stdoutTail}`));
+            });
           });
-          child.on("close", (code) => {
-            clearInterval(abortPoll);
-            clearTimeout(timer);
-            if (params.shouldAbort?.()) reject(new Error("RENDER_ABORTED_BY_USER"));
-            else if (code === 0) resolve();
-            else reject(new Error(`Blender Story Animator exited with code ${code}: ${stderrTail || stdoutTail}`));
-          });
-        });
-      } catch (runErr: any) {
-        if (String(runErr?.message || "").includes("RENDER_ABORTED_BY_USER")) {
-          throw runErr;
-        }
-        blenderRunError = runErr instanceof Error ? runErr : new Error(String(runErr));
-        console.warn(`[meshy-blender-3d] Blender run interrupted (${blenderRunError.message}) — checking atomic manifest to salvage completed 3D scenes...`);
-      } finally {
-        releaseHeavy();
-      }
-
-      let outMeta: any = null;
-      try {
-        outMeta = JSON.parse(await fs.readFile(path.join(storyOutDir, "story_manifest_out.json"), "utf-8"));
-      } catch {
-        outMeta = null;
-      }
-      if (!outMeta || !Array.isArray(outMeta.scenes) || outMeta.scenes.length === 0) {
-        throw blenderRunError || new Error("Blender Story Animator produced 0 completed 3D scenes");
-      }
-      if (blenderRunError) {
-        console.warn(`[meshy-blender-3d] SALVAGED ${outMeta.scenes.length} completed 3D Cycles scenes despite interruption!`);
-      }
-      // 5. Run FFmpeg Real Bidirectional Optical-Flow Motion Interpolation (`minterpolate`)
-      //    + Dedicated Lanczos + Unsharp 1080x1920 upscale from lossless Cycles PNG keyframes!
-      //    Zero double-JPEG blur & zero text-haloing!
-      const ffmpegBin = resolveFfmpegBin();
-
-      const flowScenes = Array.isArray(outMeta.scenes) ? outMeta.scenes : [];
-      const flowConcurrency = Math.max(1, Math.min(4, os.cpus().length || 2, flowScenes.length || 1));
-      let flowCursor = 0;
-      const runFlowWorker = async () => {
-        while (flowCursor < flowScenes.length) {
-          const sc = flowScenes[flowCursor++];
-          const rawEntries = (await fs.readdir(sc.framesDir))
-            .filter((f) => /\.(jpe?g|png)$/i.test(f))
-            .sort();
-          if (rawEntries.length === 0) continue;
-
-          const isEmbeddedActor = Boolean(sc.embedded3DActor);
-          const ext = rawEntries[0].toLowerCase().endsWith(".png") ? "png" : "jpg";
-          const inSceneTask = scenesToRender.find((s) => Number(s.index) === Number(sc.index));
-          const permDir = cacheDirForScene(sc.storyScene, inSceneTask?.live3DSpec);
-          const tmpSmoothDir = path.join(storyOutDir, `smooth_${sc.index}`);
-          await fs.mkdir(tmpSmoothDir, { recursive: true });
-
-          let smoothFiles: string[] = [];
-          if (rawEntries.length >= 3) {
-            try {
-              const tFlow = Date.now();
-              // Spread N lossless Cycles PNG keyframes over a 2.4s virtual span -> ~108 crisp 1080x1920 45fps Lanczos+Unsharp frames @ Q99!
-              const inFps = Math.max(0.75, Math.min(4.0, (rawEntries.length - 1) / 2.4)).toFixed(3);
-              await execFileAsync(
-                ffmpegBin,
-                [
-                  "-y",
-                  "-framerate",
-                  inFps,
-                  "-i",
-                  path.join(sc.framesDir, `frame_%04d.${ext}`),
-                  "-vf",
-                  "minterpolate=fps=45:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=none,scale=1080:1920:flags=lanczos+accurate_rnd+full_chroma_int,unsharp=5:5:0.55:3:3:0.0",
-                  "-q:v",
-                  "1",
-                  "-qmin",
-                  "1",
-                  "-qmax",
-                  "1",
-                  path.join(tmpSmoothDir, "smooth_%04d.jpg"),
-                ],
-                { timeout: 180_000 },
-              );
-              const gen = (await fs.readdir(tmpSmoothDir))
-                .filter((f) => f.toLowerCase().endsWith(".jpg"))
-                .sort();
-              if (gen.length >= 48) {
-                if (!isEmbeddedActor && !liveFreshMode) {
-                  // Persist reusable empty 3D worlds into permanent cache ONLY when static cache reuse is explicitly enabled
-                  await fs.rm(permDir, { recursive: true, force: true }).catch(() => {});
-                  await fs.mkdir(permDir, { recursive: true });
-                  for (const f of gen) {
-                    await fs.copyFile(path.join(tmpSmoothDir, f), path.join(permDir, f));
-                  }
-                  if (sc.projectedFloor) {
-                    await fs
-                      .writeFile(
-                        path.join(permDir, "projectedFloor.json"),
-                        JSON.stringify(sc.projectedFloor),
-                        "utf-8",
-                      )
-                      .catch(() => {});
-                  }
-                  await fs
-                    .writeFile(
-                      path.join(permDir, "sceneMeta.json"),
-                      JSON.stringify({
-                        native3DCharacter: Boolean(sc.native3DCharacter),
-                        symbolicOnly: Boolean(inSceneTask?.live3DSpec?.symbolicOnly),
-                      }),
-                      "utf-8",
-                    )
-                    .catch(() => {});
-                  smoothFiles = gen.map((f) => path.join(permDir, f));
-                } else {
-                  // Live fresh mode & embedded actor clips stay in temp `storyOutDir` (cleaned up on cleanupAll() -> 0 GB VPS disk bloat!)
-                  smoothFiles = gen.map((f) => path.join(tmpSmoothDir, f));
-                }
-                console.log(
-                  `[meshy-blender-3d] Optical-flow + Lanczos 1080p smoothed ${sc.storyScene} (${sc.native3DCharacter ? "3D+Shaykh" : isEmbeddedActor ? "3D+HybridVFX" : "3D-World"}): ${rawEntries.length} Cycles keyframes -> ${smoothFiles.length} razor-sharp 1080p 45fps frames in ${((Date.now() - tFlow) / 1000).toFixed(1)}s`,
-                );
-              }
-            } catch (flowErr) {
-              console.warn(`[meshy-blender-3d] Optical-flow fallback for ${sc.storyScene}:`, flowErr);
-            }
+        } catch (runErr: any) {
+          if (String(runErr?.message || "").includes("RENDER_ABORTED_BY_USER")) {
+            throw runErr;
           }
-
-          const finalFiles =
-            smoothFiles.length > 0 ? smoothFiles : rawEntries.map((f) => path.join(sc.framesDir, f));
-          renderedByIdx.set(Number(sc.index), {
-            storyScene: sc.storyScene,
-            frameFiles: finalFiles,
-            embedded3DActor: isEmbeddedActor,
-            native3DCharacter: Boolean(sc.native3DCharacter),
-            projectedFloor: sc.projectedFloor || undefined,
-            actorScreenRect: sc.actorScreenRect || undefined,
-            actorCropRect: sc.actorCropRect || undefined,
-            hybridCrispOverlay: Boolean(sc.hybridCrispOverlay),
-          });
+          blenderRunError = runErr instanceof Error ? runErr : new Error(String(runErr));
+          console.warn(
+            `[meshy-blender-3d] Blender run interrupted (${blenderRunError.message}) — salvaging completed 3D scenes...`,
+          );
+        } finally {
+          releaseHeavy();
         }
-      };
-      await Promise.all(Array.from({ length: flowConcurrency }, () => runFlowWorker()));
+
+        try {
+          outMeta = JSON.parse(await fs.readFile(path.join(storyOutDir, "story_manifest_out.json"), "utf-8"));
+        } catch {
+          outMeta = null;
+        }
+        if (!outMeta || !Array.isArray(outMeta.scenes) || outMeta.scenes.length === 0) {
+          throw blenderRunError || new Error("Blender Story Animator produced 0 completed 3D scenes");
+        }
+        if (blenderRunError) {
+          console.warn(`[meshy-blender-3d] SALVAGED ${outMeta.scenes.length} completed 3D Cycles Ultra scenes!`);
+        }
+      }
+
+      // 5. Lossless 1080p PNG Native Handoff (+ optional strict <=2x Neural RIFE v4.25; ZERO FFmpeg minterpolate!)
+      const doneScenes = Array.isArray(outMeta.scenes) ? outMeta.scenes : [];
+      for (const sc of doneScenes) {
+        const isEmbeddedActor = Boolean(sc.embedded3DActor);
+        const nativeW = Number(sc.nativeWidth || outMeta.resX || resX);
+        const nativeH = Number(sc.nativeHeight || outMeta.resY || resY);
+        const finalFiles = await finalizeLosslessSceneFrames(
+          sc.framesDir,
+          path.join(storyOutDir, `final_${sc.index}`),
+          nativeW,
+          nativeH,
+          sc.storyScene,
+        );
+        if (finalFiles.length === 0) continue;
+
+        const inSceneTask = scenesToRender.find((s) => Number(s.index) === Number(sc.index));
+        const permDir = cacheDirForScene(sc.storyScene, inSceneTask?.live3DSpec);
+        let storedFiles = finalFiles;
+        if (!isEmbeddedActor && !liveFreshMode) {
+          await fs.rm(permDir, { recursive: true, force: true }).catch(() => {});
+          await fs.mkdir(permDir, { recursive: true });
+          const copied: string[] = [];
+          for (const fp of finalFiles) {
+            const dst = path.join(permDir, path.basename(fp));
+            await fs.copyFile(fp, dst);
+            copied.push(dst);
+          }
+          if (sc.projectedFloor) {
+            await fs
+              .writeFile(path.join(permDir, "projectedFloor.json"), JSON.stringify(sc.projectedFloor), "utf-8")
+              .catch(() => {});
+          }
+          await fs
+            .writeFile(
+              path.join(permDir, "sceneMeta.json"),
+              JSON.stringify({
+                native3DCharacter: Boolean(sc.native3DCharacter),
+                symbolicOnly: Boolean(inSceneTask?.live3DSpec?.symbolicOnly),
+                nativeWidth: 1080,
+                nativeHeight: 1920,
+              }),
+              "utf-8",
+            )
+            .catch(() => {});
+          storedFiles = copied;
+        }
+
+        renderedByIdx.set(Number(sc.index), {
+          storyScene: sc.storyScene,
+          frameFiles: storedFiles,
+          embedded3DActor: isEmbeddedActor,
+          native3DCharacter: Boolean(sc.native3DCharacter),
+          nativeWidth: 1080,
+          nativeHeight: 1920,
+          projectedFloor: sc.projectedFloor || undefined,
+          actorScreenRect: sc.actorScreenRect || undefined,
+          actorCropRect: sc.actorCropRect || undefined,
+          hybridCrispOverlay: Boolean(sc.hybridCrispOverlay),
+        });
+      }
       params.onProgress?.(100);
-    } else {
+    } else if (!hydratedFromShards) {
       console.log(
-        `[meshy-blender-3d] Instant cache hit! Reusing all ${renderedByIdx.size} smooth optical-flow Cycles 3D scenes (0s render time)!`,
+        `[meshy-blender-3d] Instant cache hit! Reusing all ${renderedByIdx.size} lossless 1080p Cycles 3D scenes (0s render time)!`,
       );
       params.onProgress?.(100);
     }
@@ -1306,6 +1513,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         frameFiles: string[];
         embedded3DActor?: boolean;
         native3DCharacter?: boolean;
+        nativeWidth?: number;
+        nativeHeight?: number;
         projectedFloor?: BlenderProjectedFloorSync;
         actorScreenRect?: BlenderActorScreenRectSync;
         actorCropRect?: { x: number; y: number; w: number; h: number };
@@ -1320,17 +1529,17 @@ export async function renderMeshyBlender3DStoryBundle(params: {
         animatedStoryScenes[beat.index] = direct;
         continue;
       }
-      // Graceful soft-budget overflow fallback: prefer same story world (& non-embedded for hybrid fallback)
       const sameWorld = renderedFallbackList.find((c) => c.storyScene === beat.storyScene && !c.embedded3DActor);
       const anyEmpty = renderedFallbackList.find((c) => !c.embedded3DActor);
-      const fallbackClip = sameWorld || anyEmpty || renderedFallbackList[beat.index % Math.max(1, renderedFallbackList.length)];
+      const fallbackClip =
+        sameWorld || anyEmpty || renderedFallbackList[beat.index % Math.max(1, renderedFallbackList.length)];
       if (fallbackClip) {
         animatedStoryScenes[beat.index] = fallbackClip;
       }
     }
 
     const fallbackManifest: Blender3DManifestOut = baseBundle?.manifest || {
-      engine: "polyhaven_blender_4_cycles_animated",
+      engine: "polyhaven_blender_4_cycles_ultra_v3",
       paletteId,
       title: null,
       headlinesAtlas: null,
@@ -1351,13 +1560,205 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       await cleanupAll();
       throw err;
     }
-    // NEVER wipe `baseBundle` (3D extruded Typography + 3D Cycles Worlds) if only the animated story pass failed!
-    await fs.rm(storyOutDir, { recursive: true, force: true }).catch(() => {});
+    if (!params.exportShardsManifestDir) {
+      await fs.rm(storyOutDir, { recursive: true, force: true }).catch(() => {});
+    }
     console.warn("[meshy-blender-3d] Animated story pass failed:", err);
     if (baseBundle) {
-      console.warn("[meshy-blender-3d] Preserving Blender 3D Typography + 3D Architectural Worlds bundle (zero flat-2D collapse)!");
+      console.warn(
+        "[meshy-blender-3d] Preserving Blender 3D Typography + 3D Architectural Worlds bundle (zero flat-2D collapse)!",
+      );
       return baseBundle;
     }
     return null;
   }
+}
+
+/**
+ * Renders a single 3D scene shard (`--shard-index N`) from a prepared `story_manifest_in.json`
+ * for the $0 8-way parallel GitHub Actions distributed render matrix.
+ */
+export async function renderSingleBlender3DSceneShard(params: {
+  manifestPath: string;
+  shardIndex: number;
+  outputDir: string;
+  timeoutMs?: number;
+}): Promise<{ outManifestPath: string; sceneCount: number; framesDir: string }> {
+  const path = await import("path");
+  const fs = (await import("fs")).promises;
+  const { spawn } = await import("child_process");
+
+  const blenderBin = await resolveBlenderBinary();
+  if (!blenderBin) {
+    throw new Error("Blender 4.2 binary not found for shard rendering");
+  }
+  const storyScriptPath = path.resolve(process.cwd(), "scripts", "blender_3d_story_animator.py");
+  const rawManifest = JSON.parse(await fs.readFile(params.manifestPath, "utf-8"));
+  await fs.mkdir(params.outputDir, { recursive: true });
+
+  // Refresh local Poly Haven 4K paths on the shard runner (so runner home paths always resolve!)
+  const paletteId = String(rawManifest.paletteId || "midnight_sapphire");
+  const polyhavenPack = await getPolyHavenPackForBlenderDirect(paletteId, {
+    autoDownloadIfMissing: true,
+    timeoutMs: 120000,
+  }).catch(() => rawManifest.polyhaven || {});
+
+  const shardManifest = {
+    ...rawManifest,
+    outputDir: path.resolve(params.outputDir),
+    shardIndex: params.shardIndex,
+    polyhaven: {
+      hdriPath: polyhavenPack?.hdriPath || rawManifest.polyhaven?.hdriPath || null,
+      hdriId: polyhavenPack?.hdriId || rawManifest.polyhaven?.hdriId || null,
+      textures: polyhavenPack?.textures || rawManifest.polyhaven?.textures || {},
+      allHdris: polyhavenPack?.allHdris || rawManifest.polyhaven?.allHdris || {},
+    },
+    meshyAssets: {
+      ...(polyhavenPack?.models || {}),
+      ...(rawManifest.meshyAssets || {}),
+    },
+  };
+  const localManifestPath = path.join(params.outputDir, `shard_${String(params.shardIndex).padStart(2, "0")}_in.json`);
+  await fs.writeFile(localManifestPath, JSON.stringify(shardManifest, null, 2), "utf-8");
+
+  const timeoutMs = params.timeoutMs ?? 28 * 60 * 1000;
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(
+      blenderBin,
+      [
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        storyScriptPath,
+        "--",
+        localManifestPath,
+        "--shard-index",
+        String(params.shardIndex),
+      ],
+      { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env } },
+    );
+    let stderrTail = "";
+    child.stdout?.on("data", (chunk: Buffer) => {
+      process.stdout.write(chunk);
+    });
+    child.stderr?.on("data", (chunk: Buffer) => {
+      stderrTail = (stderrTail + chunk.toString("utf-8")).slice(-2000);
+    });
+    const timer = setTimeout(() => {
+      try {
+        child.kill("SIGKILL");
+      } catch {}
+      reject(new Error(`Shard #${params.shardIndex} timed out after ${Math.round(timeoutMs / 1000)}s`));
+    }, timeoutMs);
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else reject(new Error(`Shard #${params.shardIndex} exited with code ${code}: ${stderrTail}`));
+    });
+  });
+
+  const outPath = path.join(params.outputDir, `shard_${String(params.shardIndex).padStart(2, "0")}_out.json`);
+  const parsed = JSON.parse(await fs.readFile(outPath, "utf-8"));
+  const firstScene = parsed?.scenes?.[0];
+  return {
+    outManifestPath: outPath,
+    sceneCount: Array.isArray(parsed?.scenes) ? parsed.scenes.length : 0,
+    framesDir: String(firstScene?.framesDir || ""),
+  };
+}
+
+/**
+ * Discovers and merges all completed `shard_XX_out.json` artifacts downloaded by Stage 3 Assemble.
+ */
+export async function hydratePreRenderedBlenderShards(shardsRootDir: string): Promise<{
+  resX: number;
+  resY: number;
+  beatToRenderedIndex?: Record<string, number>;
+  scenes: Array<{
+    index: number;
+    storyScene: Blender3DStorySceneId;
+    framesDir: string;
+    nativeWidth?: number;
+    nativeHeight?: number;
+    embedded3DActor?: boolean;
+    native3DCharacter?: boolean;
+    hybridCrispOverlay?: boolean;
+    actorScreenRect?: BlenderActorScreenRectSync;
+    actorCropRect?: { x: number; y: number; w: number; h: number };
+    projectedFloor?: BlenderProjectedFloorSync;
+  }>;
+}> {
+  const path = await import("path");
+  const fs = (await import("fs")).promises;
+  const root = path.resolve(shardsRootDir);
+
+  let beatToRenderedIndex: Record<string, number> | undefined;
+  try {
+    const bm = JSON.parse(await fs.readFile(path.join(root, "shard_beat_map.json"), "utf-8"));
+    if (bm?.beatToRenderedIndex && typeof bm.beatToRenderedIndex === "object") {
+      beatToRenderedIndex = bm.beatToRenderedIndex;
+    }
+  } catch {}
+
+  const shardJsonFiles: string[] = [];
+  const walk = async (dir: string, depth: number) => {
+    if (depth > 3) return;
+    const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const ent of entries) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        await walk(full, depth + 1);
+      } else if (ent.isFile() && /^shard_\d+_out\.json$/i.test(ent.name)) {
+        shardJsonFiles.push(full);
+      }
+    }
+  };
+  await walk(root, 0);
+  shardJsonFiles.sort();
+
+  let resX = 1080;
+  let resY = 1920;
+  const scenes: Array<any> = [];
+  const seenIdx = new Set<number>();
+
+  for (const jf of shardJsonFiles) {
+    try {
+      const parsed = JSON.parse(await fs.readFile(jf, "utf-8"));
+      if (parsed?.resX) resX = Number(parsed.resX);
+      if (parsed?.resY) resY = Number(parsed.resY);
+      const shardDir = path.dirname(jf);
+      for (const sc of parsed?.scenes || []) {
+        const scIdx = Number(sc.index);
+        if (seenIdx.has(scIdx)) continue;
+        // Resolve framesDir robustly whether paths came from another runner's filesystem or local
+        const candidateDirs = [
+          sc.framesDir,
+          path.join(shardDir, `scene_${String(scIdx).padStart(2, "0")}`),
+          path.join(shardDir, path.basename(String(sc.framesDir || ""))),
+        ].filter(Boolean);
+        let resolvedDir = "";
+        for (const cand of candidateDirs) {
+          const exists = await fs
+            .readdir(cand)
+            .then((ls) => ls.some((f) => /\.(png|jpe?g)$/i.test(f)))
+            .catch(() => false);
+          if (exists) {
+            resolvedDir = cand;
+            break;
+          }
+        }
+        if (!resolvedDir) continue;
+        seenIdx.add(scIdx);
+        scenes.push({ ...sc, framesDir: resolvedDir });
+      }
+    } catch {}
+  }
+
+  return { resX, resY, beatToRenderedIndex, scenes };
 }

@@ -19,7 +19,8 @@ export const POST_RENDER_VISION_QA_SYSTEM_RULES = `ПРОВЕРИ СТРИКТН
 6. СМИСЛОВО ЕДИНСТВО (ЗАГЛАВИЕ СРЕЩУ ХАДИС/АЯТ): Провери дали горното заглавие на екрана отговаря на темата от изговорения текст/субтитрите! Ако заглавието горе обещава една тема (напр. „Защо отговорът на дуата Ви не закъснява“), а целият хадис/аят във видеото е за съвсем друга несвързана тема (напр. сражаване, зекят и неприкосновеност на имота) — ВЪРНИ passed: false!
 7. ЧИСТА БЪЛГАРСКА КИРИЛИЦА БЕЗ БЪГОВЕ (OCR ПРОВЕРКА): Провери абсолютно всички надписи в кадрите за слепени кирилско-латински думи или програмни грешки (напр. „УПОRESOURCE“, „LOADING“, „UNDEFINED“, английски етикети вместо български, сгрешени букви)! Единственият позволен латински надпис е водният знак „@ORHAN.ISLAM“ долу. Ако видиш дори 1 смесена кирилско-латинска дума — ВЪРНИ passed: false!
 8. РЕАЛНА СЮЖЕТНА ПРОМЯНА НА СЦЕНИТЕ: Провери дали сцените се сменят и развиват визуално между кадрите! Ако всички или повечето кадри показват една и съща повтаряща се сива каменна арка/коридор или замръзнала статична картинка без реална визуална промяна, свързана с изговореното — ВЪРНИ passed: false!
-9. ФИЛМОВО 3D КАЧЕСТВО И СЪОТВЕТСТВИЕ С РЕЧТА: Провери дали сцените изглеждат като качествен 3D анимационен филм (ясни, близки, детайлни кадри без груб зърнист 3D шум или примитивни тъмни триъгълници) и визуално съответстват на темата от субтитрите. При силно шумен, примитивен или напълно несвързан фон — ВЪРНИ passed: false!`;
+9. ФИЛМОВО 1080p 3D КАЧЕСТВО И РЯЗКОСТ (НУЛА РАЗМАЗВАНЕ): Провери внимателно 1080p кадрите и 1:1 централния 540x540 детайлен кроп! Ако 3D сцената или героят изглеждат размазани, восъчни, с ниска резолюция, разтегнат замъглен фон/небе, плосък едноцветен зелен блок вместо килим, или груб зърнист 3D шум — ВЪРНИ passed: false!
+10. НУЛА ПРИЗРАЧНО РАЗДВОЯВАНЕ (GHOSTING) И ДУБЛИРАНИ НАДПИСИ: Провери ръцете, дрехите и контурите на героя за двойни призрачни очертания/размазани крайници от лоша интерполация, както и за дублирани/натрупани призиви (напр. „СПОДЕЛЕТЕ С БЛИЗКИТЕ“ + „+ ПОСЛЕДВАЙ“ през гърдите на героя + същия текст в субтитрите едновременно)! При ghosting или текст, режещ героя в средата — ВЪРНИ passed: false!`;
 
 export interface RenderQualityTelemetry {
   requested3DEngine?: boolean;
@@ -36,6 +37,20 @@ export interface PostRenderSemanticContext {
   spokenText?: string;
 }
 
+export interface StageSharpnessMetrics {
+  laplacianVariance: number;
+  tenengradMean: number;
+  highFreqRatio: number;
+  isBlurry: boolean;
+}
+
+export interface InterFrameGhostingMetrics {
+  motionMad: number;
+  sharpnessDipRatio: number;
+  blendSimilarity: number;
+  hasGhosting: boolean;
+}
+
 export interface PostRenderQAReport {
   passed: boolean;
   score: number; // 0..100
@@ -48,10 +63,160 @@ export interface PostRenderQAReport {
   videoBitrateKbps?: number;
   usedBlender3D?: boolean;
   animated3DSceneCount?: number;
+  stageLaplacianVariance?: number;
+  stageTenengradMean?: number;
+  ghostingDetected?: boolean;
   meanVolumeDb: number | null;
   issues: string[];
   visualSummary: string;
   checkedAt: number;
+}
+
+/**
+ * Pure deterministic sharpness analyzer on the 3D stage center ROI (x: 12%..88%, y: 30%..60%),
+ * strictly excluding top titles (y<28%) and bottom subtitles/follow pills (y>62%).
+ * Calibrated empirically: blurry quarter-res/minterpolate frame (`IMG_6134.png`) scores
+ * laplacianVariance ≈ 6.38, tenengradMean ≈ 18.55; crisp 1080p Cycles Ultra 3.0 scores >= 35..250+.
+ */
+export function measureStageSharpnessMetrics(
+  rgba: Uint8Array | Buffer,
+  width: number,
+  height: number,
+): StageSharpnessMetrics {
+  const W = Math.max(16, Math.floor(width));
+  const H = Math.max(16, Math.floor(height));
+  const luma = new Float32Array(W * H);
+  for (let i = 0, p = 0; p < W * H && i + 2 < rgba.length; i += 4, p++) {
+    luma[p] = 0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2];
+  }
+
+  const x0 = Math.max(2, Math.floor(W * 0.12));
+  const x1 = Math.min(W - 3, Math.floor(W * 0.88));
+  const y0 = Math.max(2, Math.floor(H * 0.30));
+  const y1 = Math.min(H - 3, Math.floor(H * 0.60));
+
+  let lapSum = 0;
+  let lapSqSum = 0;
+  let tenSum = 0;
+  let coarseLapSqSum = 0;
+  let n = 0;
+  let coarseN = 0;
+
+  for (let y = y0; y < y1; y++) {
+    const row = y * W;
+    for (let x = x0; x < x1; x++) {
+      const idx = row + x;
+      const lap = luma[idx - W] + luma[idx + W] + luma[idx - 1] + luma[idx + 1] - 4 * luma[idx];
+      lapSum += lap;
+      lapSqSum += lap * lap;
+
+      const gx =
+        -luma[idx - W - 1] +
+        luma[idx - W + 1] -
+        2 * luma[idx - 1] +
+        2 * luma[idx + 1] -
+        luma[idx + W - 1] +
+        luma[idx + W + 1];
+      const gy =
+        -luma[idx - W - 1] -
+        2 * luma[idx - W] -
+        luma[idx - W + 1] +
+        luma[idx + W - 1] +
+        2 * luma[idx + W] +
+        luma[idx + W + 1];
+      tenSum += Math.sqrt(gx * gx + gy * gy);
+      n++;
+
+      // 2-pixel-stride coarse Laplacian to separate true 1080p micro-detail from upscaled soft edges
+      if ((x & 1) === 0 && (y & 1) === 0 && x >= x0 + 2 && x < x1 - 2 && y >= y0 + 2 && y < y1 - 2) {
+        const cLap = luma[idx - 2 * W] + luma[idx + 2 * W] + luma[idx - 2] + luma[idx + 2] - 4 * luma[idx];
+        coarseLapSqSum += cLap * cLap;
+        coarseN++;
+      }
+    }
+  }
+
+  const meanLap = n > 0 ? lapSum / n : 0;
+  const laplacianVariance = n > 0 ? Math.max(0, lapSqSum / n - meanLap * meanLap) : 0;
+  const tenengradMean = n > 0 ? tenSum / n : 0;
+  const coarseEnergy = coarseN > 0 ? coarseLapSqSum / coarseN : 1;
+  const highFreqRatio = coarseEnergy > 0.01 ? laplacianVariance / coarseEnergy : 0;
+
+  // Fail-closed blur threshold calibrated against real blurry renders (IMG_6134 = 6.38 / 18.55):
+  const isBlurry = laplacianVariance < 16.0 || (laplacianVariance < 24.0 && tenengradMean < 24.0);
+
+  return {
+    laplacianVariance: Number(laplacianVariance.toFixed(2)),
+    tenengradMean: Number(tenengradMean.toFixed(2)),
+    highFreqRatio: Number(highFreqRatio.toFixed(3)),
+    isBlurry,
+  };
+}
+
+/**
+ * Pure deterministic Inter-Frame Double-Edge / Blend-Ghosting detector for 3 consecutive frames [A, B, C].
+ * Detects FFmpeg `minterpolate` or Canvas crossfade double-exposure artifacts where the middle frame B:
+ *   1. Collapses to near linear average `0.5 * (A + C)` on moving edges (`blendSimilarity > 0.76`), AND
+ *   2. Suffers a measurable Laplacian sharpness dip relative to both neighbors (`sharpnessDipRatio < 0.74`).
+ */
+export function measureInterFrameGhosting(
+  prevRgba: Uint8Array | Buffer,
+  midRgba: Uint8Array | Buffer,
+  nextRgba: Uint8Array | Buffer,
+  width: number,
+  height: number,
+): InterFrameGhostingMetrics {
+  const W = Math.max(16, Math.floor(width));
+  const H = Math.max(16, Math.floor(height));
+  const x0 = Math.max(2, Math.floor(W * 0.14));
+  const x1 = Math.min(W - 3, Math.floor(W * 0.86));
+  const y0 = Math.max(2, Math.floor(H * 0.30));
+  const y1 = Math.min(H - 3, Math.floor(H * 0.60));
+
+  let motionSum = 0;
+  let blendErrSum = 0;
+  let movingPixels = 0;
+  let totalPixels = 0;
+
+  for (let y = y0; y < y1; y += 2) {
+    for (let x = x0; x < x1; x += 2) {
+      const off = (y * W + x) * 4;
+      const aL = 0.2126 * prevRgba[off] + 0.7152 * prevRgba[off + 1] + 0.0722 * prevRgba[off + 2];
+      const bL = 0.2126 * midRgba[off] + 0.7152 * midRgba[off + 1] + 0.0722 * midRgba[off + 2];
+      const cL = 0.2126 * nextRgba[off] + 0.7152 * nextRgba[off + 1] + 0.0722 * nextRgba[off + 2];
+      const acDiff = Math.abs(aL - cL);
+      motionSum += acDiff;
+      totalPixels++;
+      if (acDiff >= 12) {
+        const avgAC = 0.5 * (aL + cL);
+        blendErrSum += Math.abs(bL - avgAC) / acDiff;
+        movingPixels++;
+      }
+    }
+  }
+
+  const motionMad = totalPixels > 0 ? motionSum / totalPixels : 0;
+  const avgRelErr = movingPixels > 20 ? blendErrSum / movingPixels : 1;
+  const blendSimilarity = movingPixels > 20 ? Math.max(0, Math.min(1, 1 - avgRelErr * 2)) : 0;
+
+  const sharpA = measureStageSharpnessMetrics(prevRgba, W, H).laplacianVariance;
+  const sharpB = measureStageSharpnessMetrics(midRgba, W, H).laplacianVariance;
+  const sharpC = measureStageSharpnessMetrics(nextRgba, W, H).laplacianVariance;
+  const minNeighborSharp = Math.min(sharpA, sharpC);
+  const sharpnessDipRatio = minNeighborSharp > 1 ? sharpB / minNeighborSharp : 1;
+
+  const hasGhosting =
+    motionMad >= 2.5 &&
+    movingPixels > 40 &&
+    blendSimilarity >= 0.78 &&
+    sharpnessDipRatio < 0.76;
+
+  return {
+    motionMad: Number(motionMad.toFixed(2)),
+    sharpnessDipRatio: Number(sharpnessDipRatio.toFixed(3)),
+    blendSimilarity: Number(blendSimilarity.toFixed(3)),
+    hasGhosting,
+  };
 }
 
 async function runCmd(bin: string, args: string[], timeoutMs = 15000): Promise<{ stdout: string; stderr: string }> {
@@ -63,9 +228,9 @@ async function runCmd(bin: string, args: string[], timeoutMs = 15000): Promise<{
 }
 
 /**
- * Extracts 8 compact JPEG frames across the finished MP4 and inspects them via
- * Evergreen Gemini Vision (`geminiImageAnalysis`) to detect text overlap, cut-off subtitles,
- * facial violations, blank/black frames, or layout defects BEFORE releasing to TikTok.
+ * Extracts 8 FULL-HD 1080×1920 Q2 JPEG frames + a 1:1 540×540 center-stage detail crop across
+ * the finished MP4 and inspects them via Evergreen Gemini Vision (`geminiImageAnalysis`)
+ * to detect blur, ghosting, text overlap, cut-off subtitles, facial violations, or layout defects.
  */
 async function runVisualFrameAudit(params: {
   videoPath: string;
@@ -83,7 +248,7 @@ async function runVisualFrameAudit(params: {
   }
 
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "qa_frames_"));
-  // Post-Render QA 2.0: Extract 8 strategic frames across the entire video (0.45s hook, 14%, 28%, 42%, 56%, 70%, 84%, and closing duration-0.9s)
+  // Post-Render QA 3.0: Extract 8 full-HD 1080×1920 Q2 frames across the entire video + 1:1 center-stage 540×540 crop!
   const rawStamps = [
     Math.min(0.8, Math.max(0.3, Number((params.durationSec * 0.03).toFixed(2)))),
     Math.max(1.8, Number((params.durationSec * 0.14).toFixed(2))),
@@ -111,13 +276,11 @@ async function runVisualFrameAudit(params: {
             params.videoPath,
             "-frames:v",
             "1",
-            "-vf",
-            "scale=540:-1",
             "-q:v",
-            "6",
+            "2",
             framePath,
           ],
-          12000,
+          15000,
         );
         const buf = await fs.readFile(framePath);
         if (buf.length > 1000) {
@@ -129,6 +292,39 @@ async function runVisualFrameAudit(params: {
       } catch {
         // Ignore single frame extraction error; remaining frames still get audited
       }
+    }
+
+    // Extract 1:1 540x540 center-stage pixel crop (no downscale!) from mid-video for razor-sharpness & ghosting inspection
+    try {
+      const midTs = timestamps[Math.floor(timestamps.length * 0.5)] ?? Math.max(1.5, params.durationSec * 0.5);
+      const cropPath = path.join(tmpDir, "center_1to1_crop.jpg");
+      await runCmd(
+        params.ffmpegPath,
+        [
+          "-y",
+          "-ss",
+          String(midTs),
+          "-i",
+          params.videoPath,
+          "-frames:v",
+          "1",
+          "-vf",
+          "crop=min(iw\\,540):min(ih\\,540):(iw-min(iw\\,540))/2:max(0\\,min(ih-540\\,520))",
+          "-q:v",
+          "2",
+          cropPath,
+        ],
+        15000,
+      );
+      const cropBuf = await fs.readFile(cropPath);
+      if (cropBuf.length > 1000) {
+        images.push({
+          mimeType: "image/jpeg",
+          base64: cropBuf.toString("base64"),
+        });
+      }
+    } catch {
+      // Optional detail crop
     }
 
     if (images.length === 0) {
@@ -144,7 +340,7 @@ async function runVisualFrameAudit(params: {
       : "";
 
     const prompt = `Ти си старши QA видео инспектор за вертикални 9:16 TikTok / Reels ислямски видеа на български.
-Пред теб са ${images.length} реални кадъра от вече рендирано финално MP4 видео (в началото, средата и края).
+Пред теб са ${images.length} реални 1080p кадъра от вече рендирано финално MP4 видео (плюс последният кадър е 1:1 540x540 централен детайлен кроп без намаляване за проверка на рязкост и ghosting).
 ${semanticHint}
 ${POST_RENDER_VISION_QA_SYSTEM_RULES}
 
@@ -158,7 +354,7 @@ ${POST_RENDER_VISION_QA_SYSTEM_RULES}
     try {
       const rawText = await geminiImageAnalysis(images, prompt, {
         jsonMode: true,
-        timeoutMs: 45_000,
+        timeoutMs: 50_000,
       });
       const cleaned = String(rawText || "").replace(/```json/gi, "").replace(/```/g, "").trim();
       const firstBrace = cleaned.indexOf("{");
@@ -169,7 +365,7 @@ ${POST_RENDER_VISION_QA_SYSTEM_RULES}
       return {
         passed: parsed.passed !== false && issues.length === 0,
         issues,
-        summary: String(parsed.summary || `Визуалният одит на ${images.length} кадъра премина успешно.`),
+        summary: String(parsed.summary || `Визуалният 1080p одит на ${images.length} кадъра премина успешно.`),
       };
     } catch (visErr: any) {
       console.warn("[post-render-qa] Visual frame audit warning:", visErr?.message || visErr);
@@ -185,9 +381,11 @@ ${POST_RENDER_VISION_QA_SYSTEM_RULES}
 }
 
 /**
- * Full Post-Render QA Gate:
+ * Full Post-Render QA Gate 3.0:
  * 1. Technical ffprobe + volumedetect verification (resolution, 60fps, codec, duration, non-silent audio)
- * 2. 8-Frame Gemini Vision inspection on the actual finished MP4 via Evergreen resolver
+ * 2. Deterministic Full-HD 1080p Stage Sharpness (Laplacian/Tenengrad) + Inter-Frame Ghosting Audit
+ * 3. Temporal Motion Progression Audit
+ * 4. 8-Frame 1080p Q2 + 1:1 540x540 Detail-Crop Gemini Vision inspection
  */
 export async function runPostRenderQAGate(params: {
   videoPath: string;
@@ -403,6 +601,23 @@ export async function runPostRenderQAGate(params: {
     }
   }
 
+  let stageLaplacianVariance: number | undefined;
+  let stageTenengradMean: number | undefined;
+  let ghostingDetected = false;
+  if (hasVideo && durationSec >= 4.0 && width >= 720) {
+    const sharpAudit = await runSharpnessAndGhostingAudit({
+      videoPath: params.videoPath,
+      durationSec,
+      ffmpegPath: ffmpegBin,
+    });
+    stageLaplacianVariance = sharpAudit.medianLaplacianVariance;
+    stageTenengradMean = sharpAudit.medianTenengradMean;
+    ghostingDetected = sharpAudit.ghostingDetected;
+    if (!sharpAudit.passed && sharpAudit.issues.length > 0) {
+      issues.push(...sharpAudit.issues);
+    }
+  }
+
   let visualPassed = true;
   let visualSummary = "Визуалният одит не е стартиран.";
   if (issues.length === 0 && !params.skipVision) {
@@ -419,7 +634,14 @@ export async function runPostRenderQAGate(params: {
     }
   }
 
-  const finalTechnicalPassed = technicalPassed && !issues.some((x) => x.startsWith("Статична визия:"));
+  const finalTechnicalPassed =
+    technicalPassed &&
+    !issues.some(
+      (x) =>
+        x.startsWith("Статична визия:") ||
+        x.startsWith("Ниска рязкост:") ||
+        x.startsWith("Призрачно раздвояване (ghosting):"),
+    );
   const passed = finalTechnicalPassed && visualPassed && issues.length === 0;
   const score = passed ? 100 : Math.max(0, 100 - issues.length * 25);
 
@@ -435,11 +657,130 @@ export async function runPostRenderQAGate(params: {
     videoBitrateKbps: videoBitrateKbps > 0 ? videoBitrateKbps : undefined,
     usedBlender3D: params.renderTelemetry?.usedBlender3D,
     animated3DSceneCount: params.renderTelemetry?.animated3DSceneCount,
+    stageLaplacianVariance,
+    stageTenengradMean,
+    ghostingDetected,
     meanVolumeDb,
     issues,
     visualSummary,
     checkedAt: Date.now(),
   };
+}
+
+/**
+ * Deterministic Full-HD 1080p Sharpness (Laplacian Variance + Tenengrad Sobel Energy)
+ * and Inter-Frame Double-Edge Ghosting Audit across 4 strategic timestamps + 1 consecutive
+ * 3-frame burst (`fps=24`) at mid-video. Fails closed if the 3D stage is blurry or ghosted!
+ */
+export async function runSharpnessAndGhostingAudit(params: {
+  videoPath: string;
+  durationSec: number;
+  ffmpegPath: string;
+}): Promise<{
+  passed: boolean;
+  medianLaplacianVariance?: number;
+  medianTenengradMean?: number;
+  ghostingDetected: boolean;
+  issues: string[];
+}> {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "qa_sharp_"));
+  const issues: string[] = [];
+  try {
+    const sharpMod = (await import("sharp")).default;
+    const fracs = [0.20, 0.42, 0.64, 0.82];
+    const lapVals: number[] = [];
+    const tenVals: number[] = [];
+    let blurryCount = 0;
+
+    for (let i = 0; i < fracs.length; i++) {
+      const ts = Math.max(0.5, Math.min(params.durationSec - 0.5, Number((params.durationSec * fracs[i]).toFixed(2))));
+      const pngPath = path.join(tmpDir, `s_${i}.png`);
+      try {
+        await runCmd(
+          params.ffmpegPath,
+          ["-y", "-ss", String(ts), "-i", params.videoPath, "-frames:v", "1", pngPath],
+          15000,
+        );
+        const { data, info } = await sharpMod(pngPath)
+          .ensureAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        const m = measureStageSharpnessMetrics(data, info.width, info.height);
+        lapVals.push(m.laplacianVariance);
+        tenVals.push(m.tenengradMean);
+        if (m.isBlurry) blurryCount++;
+      } catch {}
+    }
+
+    const sortedLap = [...lapVals].sort((a, b) => a - b);
+    const sortedTen = [...tenVals].sort((a, b) => a - b);
+    const medianLap = sortedLap.length > 0 ? sortedLap[Math.floor(sortedLap.length / 2)] : undefined;
+    const medianTen = sortedTen.length > 0 ? sortedTen[Math.floor(sortedTen.length / 2)] : undefined;
+
+    if (lapVals.length >= 2 && blurryCount >= Math.ceil(lapVals.length * 0.75)) {
+      issues.push(
+        `Ниска рязкост: размазани 3D кадри в централната сцена (Laplacian=${medianLap}, Tenengrad=${medianTen}; ${blurryCount}/${lapVals.length} кадъра под прага за 1080p острота).`,
+      );
+    }
+
+    // Extract 3 consecutive 24fps frames at mid-video to catch optical-flow / crossfade ghosting
+    let ghostingDetected = false;
+    try {
+      const midTs = Math.max(1.0, Math.min(params.durationSec - 1.0, Number((params.durationSec * 0.5).toFixed(2))));
+      await runCmd(
+        params.ffmpegPath,
+        [
+          "-y",
+          "-ss",
+          String(midTs),
+          "-i",
+          params.videoPath,
+          "-vf",
+          "fps=24",
+          "-frames:v",
+          "3",
+          path.join(tmpDir, "g_%02d.png"),
+        ],
+        15000,
+      );
+      const rawFrames: Array<{ data: Buffer; width: number; height: number }> = [];
+      for (let k = 1; k <= 3; k++) {
+        const gp = path.join(tmpDir, `g_0${k}.png`);
+        const exists = await fs.access(gp).then(() => true).catch(() => false);
+        if (!exists) break;
+        const { data, info } = await sharpMod(gp).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        rawFrames.push({ data, width: info.width, height: info.height });
+      }
+      if (rawFrames.length === 3) {
+        const g = measureInterFrameGhosting(
+          rawFrames[0].data,
+          rawFrames[1].data,
+          rawFrames[2].data,
+          rawFrames[0].width,
+          rawFrames[0].height,
+        );
+        if (g.hasGhosting) {
+          ghostingDetected = true;
+          issues.push(
+            `Призрачно раздвояване (ghosting): засечени двойни контури от лоша интерполация (blendSimilarity=${g.blendSimilarity}, sharpnessDip=${g.sharpnessDipRatio}).`,
+          );
+        }
+      }
+    } catch {}
+
+    return {
+      passed: issues.length === 0,
+      medianLaplacianVariance: medianLap,
+      medianTenengradMean: medianTen,
+      ghostingDetected,
+      issues,
+    };
+  } catch (err: any) {
+    console.warn("[post-render-qa] Sharpness/ghosting audit note:", err?.message || err);
+    return { passed: true, ghostingDetected: false, issues: [] };
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 /**

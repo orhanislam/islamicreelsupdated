@@ -3615,7 +3615,13 @@ export const startBackgroundExplainedProposal = createServerFn({ method: "POST" 
       topic?: string;
       sourcePreference?: "auto" | "mixed" | "quran" | "hadith";
       scheduleNote?: string;
-      visualMode?: "kids_cinema" | "live_tiktok_cinema" | "meshy_blender_3d" | "tanzil_vector" | "pexels_broll";
+      visualMode?:
+        | "kids_cinema"
+        | "live_tiktok_cinema"
+        | "meshy_blender_3d"
+        | "ai_cinema_film"
+        | "tanzil_vector"
+        | "pexels_broll";
     }) => input,
   )
   .handler(async ({ data }) => {

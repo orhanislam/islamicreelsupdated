@@ -28,21 +28,28 @@ from mathutils import Vector, Euler
 
 
 # ---------------------------------------------------------------------------
-# Pixar Fabric & Stylized Material Shaders (Fast 2-Sample AO + Velvet Sheen)
+# Pixar / Bilal Hero 3.0 Fabric & Stylized Material Shaders (2K PBR + Deep AO)
 # ---------------------------------------------------------------------------
 def _make_pixar_cloth_mat(
     name,
     base_rgb,
     roughness=0.68,
-    sheen=0.82,
+    sheen=0.88,
     sheen_tint=(1.0, 0.94, 0.82),
-    weave_scale=130.0,
-    bump_strength=0.14,
+    weave_scale=46.0,
+    bump_strength=0.26,
     coat=0.0,
-    ao_darken=0.45,
-    macro_fold_bump=0.10,
+    ao_darken=0.38,
+    macro_fold_bump=0.22,
+    pbr_tex_spec=None,
+    pbr_box_scale=4.5,
 ):
-    """Creates a rich Pixar/Disney woven cloth shader with deep AO crease contrast & fuzzy rim sheen."""
+    """
+    Creates a studio-grade Pixar/Bilal woven cloth shader:
+      - Uses genuine Poly Haven 2K photoscanned fabric Normal + Roughness maps when available
+      - Calibrates procedural weave scale to 36..58 (razor-sharp at 1080p instead of sub-pixel mud!)
+      - Layers Geometry Pointiness + macro drape bump + fuzzy velvet rim sheen for deep 3D sculptural folds.
+    """
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -50,26 +57,27 @@ def _make_pixar_cloth_mat(
 
     tc = nt.nodes.new("ShaderNodeTexCoord")
 
-    # Macro cloth mottling & soft folds
+    # Macro cloth mottling & organic drape folds
     noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 7.5
-    noise.inputs["Detail"].default_value = 4.0
-    noise.inputs["Roughness"].default_value = 0.62
+    noise.inputs["Scale"].default_value = 6.2
+    noise.inputs["Detail"].default_value = 5.0
+    noise.inputs["Roughness"].default_value = 0.64
     nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
 
-    # Fine cross-hatch woven linen/wool thread normal bump
+    # Secondary crisp cross-hatch linen/wool thread weave calibrated for 1080p visibility
+    eff_weave = max(24.0, min(72.0, float(weave_scale) * 0.36 if weave_scale > 80.0 else float(weave_scale)))
     wave_x = nt.nodes.new("ShaderNodeTexWave")
     wave_x.wave_type = "BANDS"
     wave_x.bands_direction = "X"
-    wave_x.inputs["Scale"].default_value = weave_scale
-    wave_x.inputs["Distortion"].default_value = 1.1
+    wave_x.inputs["Scale"].default_value = eff_weave
+    wave_x.inputs["Distortion"].default_value = 1.4
     nt.links.new(tc.outputs["Object"], wave_x.inputs["Vector"])
 
     wave_y = nt.nodes.new("ShaderNodeTexWave")
     wave_y.wave_type = "BANDS"
     wave_y.bands_direction = "Y"
-    wave_y.inputs["Scale"].default_value = weave_scale
-    wave_y.inputs["Distortion"].default_value = 1.1
+    wave_y.inputs["Scale"].default_value = eff_weave
+    wave_y.inputs["Distortion"].default_value = 1.4
     nt.links.new(tc.outputs["Object"], wave_y.inputs["Vector"])
 
     weave_mix = nt.nodes.new("ShaderNodeMath")
@@ -78,7 +86,6 @@ def _make_pixar_cloth_mat(
     nt.links.new(wave_x.outputs["Fac"], weave_mix.inputs[0])
     nt.links.new(wave_y.outputs["Fac"], weave_mix.inputs[2])
 
-    # Combine fine weave + macro soft cloth ripple bump
     bump_sum = nt.nodes.new("ShaderNodeMath")
     bump_sum.operation = "MULTIPLY_ADD"
     bump_sum.inputs[1].default_value = macro_fold_bump
@@ -87,44 +94,104 @@ def _make_pixar_cloth_mat(
 
     bump = nt.nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = bump_strength
-    bump.inputs["Distance"].default_value = 0.018
+    bump.inputs["Distance"].default_value = 0.022
     nt.links.new(bump_sum.outputs["Value"], bump.inputs["Height"])
+
+    # Optional real Poly Haven 2K photoscanned fabric Micro-Relief (disp/rough -> Bump) + Roughness maps
+    # Uses 100% UV-free BOX projection -> ShaderNodeBump (ZERO tangent-space artifacts on procedural bmesh drapes!)
+    has_pbr_disp = isinstance(pbr_tex_spec, dict) and bool(pbr_tex_spec.get("disp") and os.path.isfile(pbr_tex_spec["disp"]))
+    has_pbr_rough = isinstance(pbr_tex_spec, dict) and bool(pbr_tex_spec.get("rough") and os.path.isfile(pbr_tex_spec["rough"]))
+    if has_pbr_disp or has_pbr_rough:
+        mapping = nt.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Scale"].default_value = (pbr_box_scale, pbr_box_scale, pbr_box_scale)
+        nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+
+        height_path = pbr_tex_spec["disp"] if has_pbr_disp else pbr_tex_spec["rough"]
+        if height_path:
+            try:
+                h_img = bpy.data.images.load(height_path, check_existing=True)
+                h_img.colorspace_settings.name = "Non-Color"
+                h_node = nt.nodes.new("ShaderNodeTexImage")
+                h_node.image = h_img
+                h_node.projection = "BOX"
+                h_node.projection_blend = 0.25
+                nt.links.new(mapping.outputs["Vector"], h_node.inputs["Vector"])
+
+                pbr_bump = nt.nodes.new("ShaderNodeBump")
+                pbr_bump.inputs["Strength"].default_value = 0.28
+                pbr_bump.inputs["Distance"].default_value = 0.008
+                nt.links.new(h_node.outputs["Color"], pbr_bump.inputs["Height"])
+                # Chain real 2K fabric micro-relief INTO macro fold bump node for dual-scale realism!
+                nt.links.new(pbr_bump.outputs["Normal"], bump.inputs["Normal"])
+                bump.inputs["Strength"].default_value = min(0.16, bump_strength)
+            except Exception:
+                pass
+
+        if has_pbr_rough:
+            try:
+                r_img = bpy.data.images.load(pbr_tex_spec["rough"], check_existing=True)
+                r_img.colorspace_settings.name = "Non-Color"
+                r_node = nt.nodes.new("ShaderNodeTexImage")
+                r_node.image = r_img
+                r_node.projection = "BOX"
+                r_node.projection_blend = 0.25
+                nt.links.new(mapping.outputs["Vector"], r_node.inputs["Vector"])
+
+                r_map = nt.nodes.new("ShaderNodeMapRange")
+                r_map.inputs["From Min"].default_value = 0.0
+                r_map.inputs["From Max"].default_value = 1.0
+                r_map.inputs["To Min"].default_value = max(0.38, roughness - 0.14)
+                r_map.inputs["To Max"].default_value = min(0.95, roughness + 0.16)
+                r_map.clamp = True
+                nt.links.new(r_node.outputs["Color"], r_map.inputs["Value"])
+                nt.links.new(r_map.outputs["Result"], bsdf.inputs["Roughness"])
+            except Exception:
+                bsdf.inputs["Roughness"].default_value = roughness
+        else:
+            bsdf.inputs["Roughness"].default_value = roughness
+    else:
+        bsdf.inputs["Roughness"].default_value = roughness
+
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
-    # Rich deeper base color ramp (zero chalky pastel washout under AgX!)
-    col_light = tuple(min(1.0, c * 1.16 + 0.01) for c in base_rgb)
-    col_dark = tuple(max(0.0, c * 0.78) for c in base_rgb)
+    # Rich deeper cinema base color ramp (strong tonal variation across cloth threads)
+    col_light = tuple(min(1.0, c * 1.22 + 0.012) for c in base_rgb)
+    col_dark = tuple(max(0.0, c * 0.72) for c in base_rgb)
     ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.24
+    ramp.color_ramp.elements[0].position = 0.22
     ramp.color_ramp.elements[0].color = (*col_dark, 1.0)
     ramp.color_ramp.elements[1].position = 0.80
     ramp.color_ramp.elements[1].color = (*col_light, 1.0)
     nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
 
-    # Fast zero-ray-cost Geometry Pointiness crease depth (2x faster on CPU Cycles with crisp pleat depth!)
+    # Crisp pleat crevice depth via Geometry Pointiness + Ambient Occlusion node (3-sample micro-AO)
     geom = nt.nodes.new("ShaderNodeNewGeometry")
     pt_remap = nt.nodes.new("ShaderNodeMapRange")
-    pt_remap.inputs["From Min"].default_value = 0.44
-    pt_remap.inputs["From Max"].default_value = 0.55
+    pt_remap.inputs["From Min"].default_value = 0.43
+    pt_remap.inputs["From Max"].default_value = 0.56
     pt_remap.inputs["To Min"].default_value = ao_darken
-    pt_remap.inputs["To Max"].default_value = 1.05
+    pt_remap.inputs["To Max"].default_value = 1.08
     pt_remap.clamp = True
     nt.links.new(geom.outputs["Pointiness"], pt_remap.inputs["Value"])
+
+    ao_node = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao_node.samples = 1
+    ao_node.inputs["Distance"].default_value = 0.24
+    nt.links.new(ramp.outputs["Color"], ao_node.inputs["Color"])
 
     ao_mul = nt.nodes.new("ShaderNodeMix")
     ao_mul.data_type = "RGBA"
     ao_mul.blend_type = "MULTIPLY"
-    ao_mul.inputs[0].default_value = 0.82
-    nt.links.new(ramp.outputs["Color"], ao_mul.inputs[6])
+    ao_mul.inputs[0].default_value = 0.88
+    nt.links.new(ao_node.outputs["Color"], ao_mul.inputs[6])
     nt.links.new(pt_remap.outputs["Result"], ao_mul.inputs[7])
     nt.links.new(ao_mul.outputs[2], bsdf.inputs["Base Color"])
 
-    bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = 0.0
     if "Sheen Weight" in bsdf.inputs:
         bsdf.inputs["Sheen Weight"].default_value = sheen
     if "Sheen Roughness" in bsdf.inputs:
-        bsdf.inputs["Sheen Roughness"].default_value = 0.42
+        bsdf.inputs["Sheen Roughness"].default_value = 0.36
     if "Sheen Tint" in bsdf.inputs:
         try:
             bsdf.inputs["Sheen Tint"].default_value = (*sheen_tint, 1.0)
@@ -135,44 +202,93 @@ def _make_pixar_cloth_mat(
     return m
 
 
-def _make_stylized_halal_skin_mat(name, base_rgb=(0.38, 0.24, 0.16)):
-    """Warm tanned olive-bronze stylized matte Pixar clay shader (never pale pink!) for featureless head & palms."""
+def _make_stylized_halal_skin_mat(name, base_rgb=(0.36, 0.22, 0.14)):
+    """Warm tanned olive-bronze stylized matte Pixar clay shader with subtle micro-grain (never waxy plastic!)."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = (*base_rgb, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.56
+    bsdf.inputs["Roughness"].default_value = 0.58
     if "Subsurface Weight" in bsdf.inputs:
-        bsdf.inputs["Subsurface Weight"].default_value = 0.12
+        bsdf.inputs["Subsurface Weight"].default_value = 0.16
     if "Subsurface Scale" in bsdf.inputs:
-        bsdf.inputs["Subsurface Scale"].default_value = 0.015
+        bsdf.inputs["Subsurface Scale"].default_value = 0.012
     if "Sheen Weight" in bsdf.inputs:
-        bsdf.inputs["Sheen Weight"].default_value = 0.14
+        bsdf.inputs["Sheen Weight"].default_value = 0.16
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 48.0
+    noise.inputs["Detail"].default_value = 4.0
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.05
+    bump.inputs["Distance"].default_value = 0.005
+    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return m
 
 
-def _make_zari_gold_mat(name, gold_rgb=(0.86, 0.64, 0.22)):
-    """Antique brushed 24K woven Zari gold thread embroidery material."""
+def _make_beard_hair_mat(name, base_rgb=(0.065, 0.055, 0.048), silver_flecks=True):
+    """Sculpted Sunnah beard shader with vertical hair-strand bump & subtle elder silver sheen (never a smooth ball!)."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (22.0, 22.0, 3.2)  # Vertical hair-strand anisotropy!
+    nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 5.5
+    noise.inputs["Detail"].default_value = 6.0
+    noise.inputs["Roughness"].default_value = 0.72
+    nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.28
+    ramp.color_ramp.elements[0].color = (*base_rgb, 1.0)
+    tip_col = (0.28, 0.27, 0.26, 1.0) if silver_flecks else tuple(min(1.0, c * 1.65) for c in base_rgb) + (1.0,)
+    ramp.color_ramp.elements[1].position = 0.84
+    ramp.color_ramp.elements[1].color = tip_col
+    nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.34
+    bump.inputs["Distance"].default_value = 0.015
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    bsdf.inputs["Roughness"].default_value = 0.62
+    if "Sheen Weight" in bsdf.inputs:
+        bsdf.inputs["Sheen Weight"].default_value = 0.45
+    return m
+
+
+def _make_zari_gold_mat(name, gold_rgb=(0.88, 0.66, 0.22)):
+    """Antique brushed 24K woven Zari gold thread embroidery with diamond geometric micro-bump."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = (*gold_rgb, 1.0)
-    bsdf.inputs["Metallic"].default_value = 0.88
-    bsdf.inputs["Roughness"].default_value = 0.28
+    bsdf.inputs["Metallic"].default_value = 0.90
+    bsdf.inputs["Roughness"].default_value = 0.26
     if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.30
+        bsdf.inputs["Coat Weight"].default_value = 0.36
 
     tc = nt.nodes.new("ShaderNodeTexCoord")
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 180.0
-    noise.inputs["Detail"].default_value = 3.0
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.feature = "DISTANCE_TO_EDGE"
+    vor.inputs["Scale"].default_value = 58.0
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.14
-    bump.inputs["Distance"].default_value = 0.01
-    nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
-    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    bump.inputs["Strength"].default_value = 0.28
+    bump.inputs["Distance"].default_value = 0.012
+    nt.links.new(tc.outputs["Object"], vor.inputs["Vector"])
+    nt.links.new(vor.outputs["Distance"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return m
 
@@ -539,36 +655,36 @@ def _build_sculpted_waist_sash(scene, arm_obj, mat_sash, mat_gold, is_seated=Fal
 def _build_sculpted_bisht_cloak(
     scene, arm_obj, mat_bisht, mat_gold, is_seated=False, has_gold_zari=True, include_mantle=True, seed=1
 ):
-    """Layered open-front flowing outer cloak + seamless draped shoulder capelet hiding arm joints!"""
+    """Layered open-front flowing outer cloak with deep cascading Bilal/Pixar gravity pleats + shoulder mantle + gold tassels!"""
     bm = bmesh.new()
-    n_arc = 36
+    n_arc = 48
     ang_start = math.radians(-58.0)
     ang_end = math.radians(238.0)
 
     if is_seated:
         profile = [
-            (0.08, 0.48, 0.48, 0.06, 0.036),
-            (0.26, 0.42, 0.40, 0.07, 0.030),
-            (0.52, 0.33, 0.29, 0.06, 0.022),
-            (0.78, 0.262, 0.215, 0.045, 0.014),
-            (0.98, 0.244, 0.198, 0.036, 0.008),
-            (1.18, 0.278, 0.210, 0.026, 0.005),
-            (1.34, 0.300, 0.198, 0.016, 0.002),
-            (1.41, 0.186, 0.142, 0.014, 0.0),
-            (1.445, 0.112, 0.108, 0.008, 0.0),
+            (0.08, 0.49, 0.49, 0.06, 0.056),
+            (0.26, 0.43, 0.41, 0.07, 0.046),
+            (0.52, 0.34, 0.30, 0.06, 0.034),
+            (0.78, 0.266, 0.218, 0.045, 0.022),
+            (0.98, 0.246, 0.200, 0.036, 0.014),
+            (1.18, 0.280, 0.212, 0.026, 0.010),
+            (1.34, 0.302, 0.200, 0.016, 0.005),
+            (1.41, 0.188, 0.144, 0.014, 0.0),
+            (1.448, 0.114, 0.110, 0.008, 0.0),
         ]
     else:
         profile = [
-            (0.10, 0.420, 0.382, 0.090, 0.038),
-            (0.28, 0.386, 0.348, 0.080, 0.032),
-            (0.48, 0.348, 0.306, 0.068, 0.026),
-            (0.70, 0.304, 0.262, 0.056, 0.018),
-            (0.92, 0.252, 0.218, 0.044, 0.012),  # Generous rear clearance over waist & thobe!
-            (1.12, 0.272, 0.218, 0.034, 0.007),
-            (1.27, 0.302, 0.216, 0.024, 0.004),
-            (1.355, 0.304, 0.198, 0.016, 0.002),
-            (1.41, 0.184, 0.142, 0.012, 0.0),
-            (1.445, 0.110, 0.106, 0.008, 0.0),
+            (0.10, 0.468, 0.432, 0.098, 0.044),
+            (0.28, 0.428, 0.392, 0.088, 0.038),
+            (0.48, 0.384, 0.344, 0.075, 0.032),
+            (0.70, 0.330, 0.288, 0.060, 0.024),
+            (0.92, 0.272, 0.236, 0.046, 0.018),  # Generous rear clearance + pronounced cascading waist folds!
+            (1.12, 0.282, 0.226, 0.035, 0.014),
+            (1.27, 0.306, 0.220, 0.024, 0.009),
+            (1.355, 0.308, 0.202, 0.016, 0.004),
+            (1.41, 0.186, 0.144, 0.012, 0.0),
+            (1.448, 0.112, 0.108, 0.008, 0.0),
         ]
 
     phase = (seed % 11) * 0.43
@@ -580,13 +696,16 @@ def _build_sculpted_bisht_cloak(
         for i in range(n_arc + 1):
             u = i / n_arc
             ang = ang_start + u * (ang_end - ang_start)
-            back_fac = 0.55 + 0.45 * max(0.0, math.sin(ang))
-            pleat = (
-                math.sin(ang * 7.0 + phase) * 0.60
-                + math.cos(ang * 11.0 - phase) * 0.40
-            ) * f_amp * back_fac
+            back_fac = 0.60 + 0.40 * max(0.0, math.sin(ang))
+            # Multi-harmonic gravity drapery ridges biased strictly OUTWARD so inner thobe never pokes through!
+            pleat_raw = (
+                math.sin(ang * 7.0 + phase) * 0.50
+                + math.cos(ang * 13.0 - phase * 1.2 + z * 1.4) * 0.32
+                + math.sin(ang * 19.0 + phase * 0.7) * 0.18
+            )
+            pleat = (0.5 * (pleat_raw + 1.0)) * f_amp * back_fac
             px = (rx + pleat) * math.cos(ang)
-            py = (ry + pleat) * math.sin(ang) + y_off
+            py = (ry + pleat * 1.05) * math.sin(ang) + y_off
             v = bm.verts.new((px, py, z))
             ring.append(v)
             if i == 0:
@@ -601,22 +720,22 @@ def _build_sculpted_bisht_cloak(
             bm.faces.new((r0[i], r0[i + 1], r1[i + 1], r1[i]))
 
     _add_armature_mesh_from_bmesh(
-        scene, "PixarBishtCloak", bm, mat_bisht, arm_obj, _cloak_weights, subsurf=2, solidify=0.016
+        scene, "PixarBishtCloak", bm, mat_bisht, arm_obj, _cloak_weights, subsurf=2, solidify=0.018
     )
 
-    # Draped overlapping Shoulder Capelet / Shawl Mantle wrapping cleanly over BOTH shoulder joints!
+    # Draped overlapping Shoulder Capelet / Shawl Mantle with crisp sculpted shoulder drape folds!
     if include_mantle:
         bm_m = bmesh.new()
-        m_arc = 36
+        m_arc = 44
         m_start = math.radians(-68.0)
         m_end = math.radians(248.0)
         mantle_prof = [
-            (1.06, 0.345, 0.255, 0.055, 0.024),
-            (1.18, 0.335, 0.235, 0.036, 0.018),
-            (1.29, 0.320, 0.212, 0.020, 0.010),
-            (1.375, 0.295, 0.186, 0.010, 0.004),
-            (1.425, 0.165, 0.132, 0.008, 0.0),
-            (1.455, 0.106, 0.100, 0.004, 0.0),
+            (1.04, 0.352, 0.262, 0.056, 0.038),
+            (1.17, 0.340, 0.240, 0.038, 0.028),
+            (1.29, 0.324, 0.214, 0.022, 0.016),
+            (1.375, 0.298, 0.188, 0.010, 0.008),
+            (1.425, 0.168, 0.134, 0.008, 0.003),
+            (1.458, 0.108, 0.102, 0.004, 0.0),
         ]
         mrings = []
         for z, rx, ry, y_off, f_amp in mantle_prof:
@@ -624,8 +743,8 @@ def _build_sculpted_bisht_cloak(
             for i in range(m_arc + 1):
                 u = i / m_arc
                 ang = m_start + u * (m_end - m_start)
-                drop_z = -0.09 * max(0.0, math.sin(ang)) if z < 1.26 else 0.0
-                fold = math.sin(ang * 8.0 + 0.5) * f_amp
+                drop_z = -0.10 * max(0.0, math.sin(ang)) if z < 1.26 else 0.0
+                fold = (math.sin(ang * 9.0 + 0.5) * 0.65 + math.cos(ang * 15.0 - 0.3) * 0.35) * f_amp
                 px = (rx + fold) * math.cos(ang)
                 py = (ry + fold) * math.sin(ang) + y_off
                 ring.append(bm_m.verts.new((px, py, z + drop_z)))
@@ -634,7 +753,7 @@ def _build_sculpted_bisht_cloak(
             for i in range(m_arc):
                 bm_m.faces.new((mrings[r_i][i], mrings[r_i][i + 1], mrings[r_i + 1][i + 1], mrings[r_i + 1][i]))
         _add_armature_mesh_from_bmesh(
-            scene, "PixarShoulderMantle", bm_m, mat_bisht, arm_obj, _mantle_weights, subsurf=2, solidify=0.014
+            scene, "PixarShoulderMantle", bm_m, mat_bisht, arm_obj, _mantle_weights, subsurf=2, solidify=0.015
         )
 
     if has_gold_zari:
@@ -642,14 +761,42 @@ def _build_sculpted_bisht_cloak(
         for side_sign, pts in ((1.0, edge_right_pts), (-1.0, edge_left_pts)):
             strip = []
             for px, py, pz in pts:
-                v0 = bm_z.verts.new((px, py - 0.009, pz))
-                v1 = bm_z.verts.new((px + side_sign * 0.028, py - 0.004, pz))
+                v0 = bm_z.verts.new((px, py - 0.010, pz))
+                v1 = bm_z.verts.new((px + side_sign * 0.034, py - 0.004, pz))
                 strip.append((v0, v1))
             for k in range(len(strip) - 1):
                 bm_z.faces.new((strip[k][0], strip[k][1], strip[k + 1][1], strip[k + 1][0]))
         _add_armature_mesh_from_bmesh(
-            scene, "PixarBishtZariTrim", bm_z, mat_gold, arm_obj, _cloak_weights, subsurf=1, solidify=0.009
+            scene, "PixarBishtZariTrim", bm_z, mat_gold, arm_obj, _cloak_weights, subsurf=1, solidify=0.010
         )
+
+        # Hanging braided gold Zari collar cords & tassels at upper chest (iconic royal Islamic Bisht detail!)
+        for side_sign, lbl in ((-1.0, "L"), (1.0, "R")):
+            bpy.ops.mesh.primitive_cylinder_add(
+                vertices=12,
+                radius=0.006,
+                depth=0.14,
+                location=(side_sign * 0.082, -0.175, 1.29),
+                rotation=(math.radians(8.0), side_sign * math.radians(-10.0), 0.0),
+            )
+            cord = bpy.context.active_object
+            cord.name = f"PixarZariCord_{lbl}"
+            cord.data.materials.append(mat_gold)
+            _bind_mesh_to_armature(cord, arm_obj, lambda _co: {"mixamorig:Spine2": 0.75, "CloakBack": 0.25})
+            _smooth_and_subsurf(cord, levels=1)
+
+            bpy.ops.mesh.primitive_cone_add(
+                vertices=14,
+                radius1=0.016,
+                radius2=0.007,
+                depth=0.048,
+                location=(side_sign * 0.094, -0.184, 1.205),
+            )
+            tassel = bpy.context.active_object
+            tassel.name = f"PixarZariTassel_{lbl}"
+            tassel.data.materials.append(mat_gold)
+            _bind_mesh_to_armature(tassel, arm_obj, lambda _co: {"mixamorig:Spine2": 0.70, "CloakBack": 0.30})
+            _smooth_and_subsurf(tassel, levels=1)
 
 
 def _build_sculpted_arms(scene, arm_obj, mat_sleeve, mat_thobe, mat_gold, mat_skin):
@@ -1036,13 +1183,15 @@ def try_apply_mixamo_animation(scene, arm_obj, mixamo_path, frame_count):
     if not mixamo_path or not os.path.isfile(mixamo_path):
         return False
     ext = os.path.splitext(mixamo_path)[1].lower()
-    if ext not in (".fbx", ".glb", ".gltf"):
+    if ext not in (".fbx", ".glb", ".gltf", ".bvh"):
         return False
 
     before_objs = set(bpy.data.objects)
     try:
         if ext == ".fbx":
             bpy.ops.import_scene.fbx(filepath=mixamo_path, automatic_bone_orientation=True)
+        elif ext == ".bvh":
+            bpy.ops.import_anim.bvh(filepath=mixamo_path, axis_forward="-Z", axis_up="Y")
         else:
             bpy.ops.import_scene.gltf(filepath=mixamo_path)
     except Exception as exc:
@@ -1078,12 +1227,20 @@ def try_apply_mixamo_animation(scene, arm_obj, mixamo_path, frame_count):
             tpb.rotation_euler = Euler((rot.x * 0.85, rot.y * 0.85, rot.z * 0.85), "XYZ")
             tpb.keyframe_insert("rotation_euler", frame=f)
             applied_bones += 1
+        # Layer phase-lagged secondary breeze follow-through onto cloak drapery bones
+        wind = math.sin((prog - 0.14) * math.pi * 2.0)
+        for c_name, rx, rz in (("CloakBack", -(4.5 + 3.0 * wind), 3.0 * wind), ("CloakLeft", 2.5 * wind, -2.5), ("CloakRight", -2.5 * wind, 2.5)):
+            cpb = arm_obj.pose.bones.get(c_name)
+            if cpb:
+                cpb.rotation_euler = (math.radians(rx), 0.0, math.radians(rz))
+                cpb.keyframe_insert("rotation_euler", frame=f)
 
     for o in imported:
         bpy.data.objects.remove(o, do_unlink=True)
     scene.frame_set(1)
     if applied_bones > 0:
-        print(f"[mixamo-plugin] Applied Mixamo animation '{os.path.basename(mixamo_path)}' ({applied_bones} bone keys)", flush=True)
+        _apply_bezier_smooth_curves(arm_obj)
+        print(f"[mixamo-plugin] Applied Mixamo/BVH animation '{os.path.basename(mixamo_path)}' ({applied_bones} bone keys)", flush=True)
         return True
     return False
 
@@ -1473,11 +1630,12 @@ def spawn_pixar_3d_character(
     mixamo_clip_path=None,
     lantern_builder_fn=None,
     proc_seed=1,
+    pbr_textures=None,
 ):
     """
-    Spawns a continuous, Catmull-Clark subdivided, cloth-pleated Pixar 3D Muslim character
+    Spawns a continuous, Catmull-Clark subdivided, cloth-pleated Pixar/Bilal Hero 3.0 3D Muslim character
     bound to a 23-bone Mixamo-compatible Armature (`mixamorig:*`), strictly Salafi Halal
-    (ZERO facial features, ZERO separated fingers).
+    (ZERO facial features, ZERO separated fingers), using real 2K Poly Haven cloth PBR maps when available.
     """
     # Deep jewel-toned Pixar cinema wardrobe palettes (Bisht/Cloak, Inner Thobe, Waist Sash)
     wardrobe_palettes = {
@@ -1505,35 +1663,88 @@ def spawn_pixar_3d_character(
     else:
         headwear_style = "imamah_turban"
 
+    pbr_map = pbr_textures if isinstance(pbr_textures, dict) else {}
+    tex_linen = pbr_map.get("cloth_linen")
+    tex_velvet = pbr_map.get("cloth_velvet") or tex_linen
+
     mat_thobe = _make_pixar_cloth_mat(
-        f"PixarThobeMat_{suffix}", thobe_rgb, roughness=0.70, sheen=0.74, weave_scale=150.0, ao_darken=0.52
+        f"PixarThobeMat_{suffix}",
+        thobe_rgb,
+        roughness=0.72,
+        sheen=0.78,
+        weave_scale=48.0,
+        ao_darken=0.44,
+        pbr_tex_spec=tex_linen,
+        pbr_box_scale=4.2,
     )
     mat_bisht = _make_pixar_cloth_mat(
-        f"PixarBishtMat_{suffix}", bisht_rgb, roughness=0.60, sheen=0.88, coat=0.06, weave_scale=120.0, ao_darken=0.44
+        f"PixarBishtMat_{suffix}",
+        bisht_rgb,
+        roughness=0.62,
+        sheen=0.92,
+        coat=0.05,
+        weave_scale=42.0,
+        ao_darken=0.36,
+        pbr_tex_spec=tex_velvet,
+        pbr_box_scale=3.8,
     )
     mat_sash = _make_pixar_cloth_mat(
-        f"PixarSashMat_{suffix}", sash_rgb, roughness=0.68, sheen=0.72, weave_scale=140.0, ao_darken=0.45
+        f"PixarSashMat_{suffix}",
+        sash_rgb,
+        roughness=0.68,
+        sheen=0.78,
+        weave_scale=52.0,
+        ao_darken=0.40,
+        pbr_tex_spec=tex_linen,
+        pbr_box_scale=5.2,
     )
     if headwear_style == "desert_hood":
         mat_headwrap = mat_bisht
     elif headwear_style == "kufi_seeker":
         mat_headwrap = _make_pixar_cloth_mat(
-            f"PixarKufiMat_{suffix}", (0.80, 0.76, 0.68), roughness=0.62, sheen=0.70, weave_scale=180.0
+            f"PixarKufiMat_{suffix}",
+            (0.80, 0.76, 0.68),
+            roughness=0.64,
+            sheen=0.72,
+            weave_scale=56.0,
+            pbr_tex_spec=tex_linen,
+            pbr_box_scale=6.0,
         )
     elif headwear_style == "ghutrah_agal":
         mat_headwrap = _make_pixar_cloth_mat(
-            f"PixarGhutrahMat_{suffix}", (0.78, 0.73, 0.64), roughness=0.64, sheen=0.78, weave_scale=160.0
+            f"PixarGhutrahMat_{suffix}",
+            (0.78, 0.73, 0.64),
+            roughness=0.66,
+            sheen=0.80,
+            weave_scale=52.0,
+            pbr_tex_spec=tex_linen,
+            pbr_box_scale=5.4,
         )
     else:
         mat_headwrap = _make_pixar_cloth_mat(
-            f"PixarImamahMat_{suffix}", (0.82, 0.77, 0.67), roughness=0.64, sheen=0.82, weave_scale=150.0, ao_darken=0.46
+            f"PixarImamahMat_{suffix}",
+            (0.84, 0.79, 0.69),
+            roughness=0.66,
+            sheen=0.84,
+            weave_scale=50.0,
+            ao_darken=0.38,
+            pbr_tex_spec=tex_linen,
+            pbr_box_scale=5.6,
         )
 
-    mat_zari = _make_zari_gold_mat(f"PixarZari_{suffix}", pal.get("gold", (0.86, 0.64, 0.22)))
-    mat_skin = _make_stylized_halal_skin_mat(f"PixarHalalSkin_{suffix}", (0.38, 0.24, 0.16))
-    mat_beard = _make_pixar_cloth_mat(f"PixarHalalBeard_{suffix}", (0.09, 0.07, 0.06), roughness=0.80, sheen=0.32, weave_scale=220.0)
-    mat_agal = _make_pixar_cloth_mat(f"PixarAgalMat_{suffix}", (0.025, 0.027, 0.035), roughness=0.44, sheen=0.45, coat=0.16, weave_scale=240.0)
-    mat_leather = _make_pixar_cloth_mat(f"PixarLeatherMat_{suffix}", (0.12, 0.065, 0.035), roughness=0.48, sheen=0.20, coat=0.22, weave_scale=90.0)
+    mat_zari = _make_zari_gold_mat(f"PixarZari_{suffix}", pal.get("gold", (0.88, 0.66, 0.22)))
+    mat_skin = _make_stylized_halal_skin_mat(f"PixarHalalSkin_{suffix}", (0.36, 0.22, 0.14))
+    mat_beard = _make_beard_hair_mat(
+        f"PixarHalalBeard_{suffix}",
+        (0.065, 0.055, 0.048),
+        silver_flecks=(archetype == "elder_scholar"),
+    )
+    mat_agal = _make_pixar_cloth_mat(
+        f"PixarAgalMat_{suffix}", (0.025, 0.027, 0.035), roughness=0.44, sheen=0.48, coat=0.16, weave_scale=64.0
+    )
+    mat_leather = _make_pixar_cloth_mat(
+        f"PixarLeatherMat_{suffix}", (0.12, 0.065, 0.035), roughness=0.48, sheen=0.22, coat=0.22, weave_scale=36.0
+    )
 
     is_seated = pose_id == "sit_read"
     arm_obj = _create_mixamo_armature(scene, f"PixarCharacterRig_{suffix}")

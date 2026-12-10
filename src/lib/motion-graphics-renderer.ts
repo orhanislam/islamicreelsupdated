@@ -2468,24 +2468,24 @@ function drawViralSeriesAndFollowOverlays(
     }
   }
 
-  // 2. Final 2.6s Follow Micro-Cue (cleanly above subtitles at y=1256, strictly inside x=210..830)
+  // 2. Final 2.6s Follow Micro-Cue (cleanly parked in the quiet bottom rail y=1665 below subtitles, NEVER slicing across the 3D hero!)
   if (totalDurationSec >= 12 && tSec >= totalDurationSec - 2.6) {
     const closeAlpha = clamp01((tSec - (totalDurationSec - 2.6)) / 0.35);
     if (closeAlpha > 0.02) {
       const cueLabel = "+ ПОСЛЕДВАЙ ЗА СЛЕДВАЩАТА ЧАСТ";
       ctx.save();
       ctx.globalAlpha = closeAlpha * 0.94;
-      ctx.font = `800 20px ${bodyFont}`;
+      ctx.font = `800 19px ${bodyFont}`;
       const textW = ctx.measureText(cueLabel).width;
-      const pillW = Math.min(620, Math.max(320, textW + 52));
-      const pillH = 40;
-      const cueCenterY = 1256;
+      const pillW = Math.min(580, Math.max(300, textW + 48));
+      const pillH = 38;
+      const cueCenterY = 1665;
       const pillX = STAGE_CX - pillW / 2;
       const pillY = cueCenterY - pillH / 2;
 
       ctx.fillStyle = "rgba(5, 9, 18, 0.88)";
       ctx.beginPath();
-      ctx.roundRect(pillX, pillY, pillW, pillH, 20);
+      ctx.roundRect(pillX, pillY, pillW, pillH, 19);
       ctx.fill();
 
       ctx.strokeStyle = "rgba(245, 197, 66, 0.78)";
@@ -3865,6 +3865,8 @@ export interface LoadedBlender3DAssets {
   native3DCharacterScenes: Set<number>;
   /** Scene indices running in Hybrid VFX mode (Cycles rendered real shadows/reflections with visible_camera=False, Canvas composites crisp 1080p60 foreground!) */
   hybridCrispActorScenes: Set<number>;
+  /** Scene indices rendered at native 1080x1920 Full HD (locked to exact 1:1 pixel blit with ZERO secondary Canvas scaling blur!) */
+  native1080pScenes: Set<number>;
   /** Exact 4-corner camera-projected screen rects of `ActorCard_3D` per scene (from `world_to_camera_view`) */
   animatedStoryActorScreenRect: Map<number, BlenderActorScreenRectSync>;
   /** Exact source crop rect on 1080x1920 actor canvas mapped 1:1 to `actorScreenRect` */
@@ -3943,6 +3945,7 @@ async function decodeBlender3DAssets(
   const embedded3DActorScenes = new Set<number>();
   const native3DCharacterScenes = new Set<number>();
   const hybridCrispActorScenes = new Set<number>();
+  const native1080pScenes = new Set<number>();
   const animatedStoryActorScreenRect = new Map<number, BlenderActorScreenRectSync>();
   const animatedStoryActorCropRect = new Map<number, { x: number; y: number; w: number; h: number }>();
   const animatedStoryFloorSync = new Map<number, BlenderProjectedFloorSync>();
@@ -3964,6 +3967,9 @@ async function decodeBlender3DAssets(
         }
         if (info.hybridCrispOverlay && info.actorScreenRect) {
           hybridCrispActorScenes.add(idxNum);
+        }
+        if ((info.nativeWidth ?? 0) >= 1080 && (info.nativeHeight ?? 0) >= 1920) {
+          native1080pScenes.add(idxNum);
         }
         if (info.actorScreenRect) {
           animatedStoryActorScreenRect.set(idxNum, info.actorScreenRect);
@@ -3990,6 +3996,7 @@ async function decodeBlender3DAssets(
     embedded3DActorScenes,
     native3DCharacterScenes,
     hybridCrispActorScenes,
+    native1080pScenes,
     animatedStoryActorScreenRect,
     animatedStoryActorCropRect,
     animatedStoryFloorSync,
@@ -4071,29 +4078,38 @@ function drawAnimatedBlender3DStoryLayer(
   const framePaths = assets.animatedStoryFramePaths.get(active.index);
   if (!framePaths || framePaths.length === 0) return false;
 
-  const lockExact1To1Projection = assets.hybridCrispActorScenes.has(active.index);
+  // Lock EXACT 1:1 pixel blit (zoom = 1.000) for all native 1080x1920 Cinema Ultra 3.0 & AI Cinema scenes
+  // (and Hybrid VFX scenes): Blender/Veo already performs real 3D camera dolly -> ZERO secondary Canvas resampling blur!
+  const lockExact1To1Projection =
+    assets.hybridCrispActorScenes.has(active.index) || assets.native1080pScenes.has(active.index);
 
   const drawFrameWithCinemaMotion = (img: any, prog: number, alpha: number, lockZoom: boolean) => {
     if (!img) return;
-    // When Hybrid VFX Actor is pixel-locked via Blender's `world_to_camera_view`, keep zoom=1.000
-    // (EXACT 2.0x upscale from 540x960 -> 1080x1920 with ZERO resampling blur & 0.0px shadow/reflection drift!)
+    const isExactNative1080p = lockZoom && img.width === W && img.height === H;
     const zoom = lockZoom ? 1.0 : 1.0 + 0.025 * clamp01(prog);
     const dw = W * zoom;
     const dh = H * zoom;
-    const dx = (W - dw) * 0.5;
-    const dy = (H - dh) * 0.5;
+    const dx = isExactNative1080p ? 0 : (W - dw) * 0.5;
+    const dy = isExactNative1080p ? 0 : (H - dh) * 0.5;
     ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
+    ctx.imageSmoothingEnabled = !isExactNative1080p;
+    if (!isExactNative1080p) {
+      ctx.imageSmoothingQuality = "high";
+    }
     ctx.globalAlpha = clamp01(alpha);
-    ctx.drawImage(img, dx, dy, dw, dh);
+    if (isExactNative1080p) {
+      ctx.drawImage(img, 0, 0);
+    } else {
+      ctx.drawImage(img, dx, dy, dw, dh);
+    }
     ctx.restore();
   };
 
   const drawSeqAtProgress = (seq: string[], prog: number, alpha: number, lockZoom: boolean) => {
     const fPos = clamp01(prog) * Math.max(0, seq.length - 1);
-    if (seq.length >= 48) {
-      // High-density 45fps optical-flow Lanczos 1080p frames: snap cleanly to nearest frame (ZERO double-exposure ghosting!)
+    if (seq.length >= 24) {
+      // Native 24fps / RIFE 48fps lossless 1080p PNG sequences: snap cleanly to nearest frame!
+      // NEVER alpha-blend consecutive frames (eliminates 100% of double-exposure limb ghosting!).
       const nearest = Math.min(seq.length - 1, Math.max(0, Math.round(fPos)));
       const img =
         assets.animatedFrameCache.get(seq[nearest]) ||
@@ -4117,7 +4133,8 @@ function drawAnimatedBlender3DStoryLayer(
   const crossFade = prevScene && localT < 0.32 ? easeInOutCubic(localT / 0.32) : 1;
   const prevSeq = prevScene ? assets.animatedStoryFramePaths.get(prevScene.index) : undefined;
   if (crossFade < 1 && prevSeq && prevSeq.length > 0) {
-    const prevLocked = assets.hybridCrispActorScenes.has(prevScene!.index);
+    const prevLocked =
+      assets.hybridCrispActorScenes.has(prevScene!.index) || assets.native1080pScenes.has(prevScene!.index);
     drawSeqAtProgress(prevSeq, 1.0, 1.0, prevLocked);
     drawSeqAtProgress(framePaths, sceneProg, crossFade, lockExact1To1Projection);
   } else {
@@ -4385,6 +4402,26 @@ function tryDrawLiveCoded3DOverlay(
   }
 }
 
+function hasSignificantWordOverlap(headerText: string, subtitleText: string): boolean {
+  const norm = (s: string) =>
+    String(s || "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 3);
+  const hWords = norm(headerText);
+  if (hWords.length === 0) return false;
+  const subWords = norm(subtitleText);
+  if (subWords.length === 0) return false;
+  let hits = 0;
+  for (const hw of hWords) {
+    if (subWords.some((sw) => sw === hw || (hw.length >= 5 && sw.startsWith(hw.slice(0, 5))) || (sw.length >= 5 && hw.startsWith(sw.slice(0, 5))))) {
+      hits++;
+    }
+  }
+  return hits / hWords.length >= 0.5;
+}
+
 function drawBlender3DHeadlineAndSubLabel(
   ctx: any,
   _assets: LoadedBlender3DAssets,
@@ -4393,20 +4430,33 @@ function drawBlender3DHeadlineAndSubLabel(
   palette: MotionPaletteSpec,
   sceneAlpha: number,
   tSec = 99,
+  totalDurationSec = 999,
+  activeSubtitleText = "",
 ) {
   // Minimalist Dark-Luxury Editorial Micro-Header strictly BELOW the Top Title (y=474..512)
-  // AND mutually exclusive with the 0.0s..2.75s Opening Series Badge (fades in cleanly at tSec>=2.82s!)
-  // -> MATHEMATICALLY ZERO overlap between "КОРАН НА БЪЛГАРСКИ" / Series Pill and Scene Micro-Header!
+  // 1. Mutually exclusive with the 0.0s..2.75s Opening Series Badge (fades in cleanly at tSec>=2.82s!)
+  // 2. Automatically fades out during the closing 3.2s so closing CTA/Follow never stacks duplicate text!
+  // 3. Automatically suppressed when >=50% of its words duplicate the active spoken subtitle cue!
   const badgeClearAlpha = clamp01((tSec - 2.82) / 0.30);
   if (badgeClearAlpha <= 0.01) return;
+
+  const closingFadeAlpha =
+    totalDurationSec >= 10
+      ? clamp01((totalDurationSec - 3.2 - tSec) / 0.35)
+      : 1.0;
+  if (closingFadeAlpha <= 0.01) return;
 
   const enter = easeOutCubic(clamp01(localT / 0.34));
   const topLine = String(scene.headlineTop || "").trim().toUpperCase();
   const accLine = String(scene.headlineAccent || "").trim().toUpperCase();
   if (!topLine && !accLine) return;
 
+  if (activeSubtitleText && hasSignificantWordOverlap(`${topLine} ${accLine}`, activeSubtitleText)) {
+    return;
+  }
+
   ctx.save();
-  ctx.globalAlpha = clamp01(sceneAlpha * enter * badgeClearAlpha);
+  ctx.globalAlpha = clamp01(sceneAlpha * enter * badgeClearAlpha * closingFadeAlpha);
   const yBase = 474 + (1 - enter) * 8;
 
   if (topLine) {
@@ -5543,7 +5593,22 @@ export function renderMotionFrame(
           );
         }
       }
-      drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha, tSec);
+      const activeSubCueText =
+        options.text3d?.cues
+          ?.find((c) => tSec >= c.startSec && tSec <= c.endSec)
+          ?.words?.map((w) => w.word)
+          .join(" ") || "";
+      drawBlender3DHeadlineAndSubLabel(
+        ctx,
+        options.blenderAssets,
+        active,
+        localT,
+        palette,
+        sceneAlpha,
+        tSec,
+        plan.totalDurationSec,
+        activeSubCueText,
+      );
       drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
         ...options,
         citationLabel: undefined,
@@ -5657,7 +5722,22 @@ export function renderMotionFrame(
       }
     }
 
-    drawBlender3DHeadlineAndSubLabel(ctx, options.blenderAssets, active, localT, palette, sceneAlpha, tSec);
+    const activeSubCueTextWorld =
+      options.text3d?.cues
+        ?.find((c) => tSec >= c.startSec && tSec <= c.endSec)
+        ?.words?.map((w) => w.word)
+        .join(" ") || "";
+    drawBlender3DHeadlineAndSubLabel(
+      ctx,
+      options.blenderAssets,
+      active,
+      localT,
+      palette,
+      sceneAlpha,
+      tSec,
+      plan.totalDurationSec,
+      activeSubCueTextWorld,
+    );
 
     drawRetentionChrome(ctx, tSec, plan.totalDurationSec, palette, {
       ...options,
@@ -6285,7 +6365,7 @@ export async function renderMotionGraphicsVideoToMp4(params: {
         "-color_range",
         "tv",
         "-crf",
-        "14",
+        "13",
         "-maxrate",
         `${peakMaxrateKbps}k`,
         "-bufsize",
@@ -6307,7 +6387,7 @@ export async function renderMotionGraphicsVideoToMp4(params: {
         "-flags",
         "+cgop",
         "-x264-params",
-        "ref=3:bframes=2:b-adapt=2:aq-mode=3:aq-strength=0.95:psy-rd=1.05,0.15:deblock=-1,-1:rc-lookahead=30",
+        "ref=3:bframes=2:b-adapt=2:aq-mode=3:aq-strength=0.95:psy-rd=1.10,0.15:deblock=-1,-1:rc-lookahead=30",
         "-movflags",
         "+faststart",
         "-an",

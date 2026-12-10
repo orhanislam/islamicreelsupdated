@@ -144,6 +144,11 @@ export async function buildInPlaceQaRepairPlan(params: {
       ? jobData.bulgarianWordTimings.map((t: any) => ({ ...t }))
       : undefined;
 
+  const mentionsBlurOrGhosting =
+    /(?:размазан|острота|ря?зкост|ниска\s+ря?зкост|ghosting|двойни\s+контури|восъчен|замъглен|blur)/iu.test(
+      issuesJoined,
+    );
+
   const repairedJobData: Record<string, any> = {
     ...jobData,
     title: repairedFullTitle,
@@ -155,8 +160,9 @@ export async function buildInPlaceQaRepairPlan(params: {
     forceReuseStoryboard: false,
     _qaRepairFeedback: qaRepairDirective,
     _qaRepairAttempt: attemptNumber,
-    // Reuse already-cached 1080p45 Blender 3D worlds on disk so the repair finishes in ~3-5 min!
-    _fastQaRepairReuseCache: true,
+    // CRITICAL: If QA flagged blur/ghosting/low sharpness, NEVER reuse cached frames — force native 1080p Ultra-Crisp re-render!
+    _fastQaRepairReuseCache: !mentionsBlurOrGhosting,
+    _forceUltraCrispBlenderPass: mentionsBlurOrGhosting,
     // Reset Quran intro marker & restore pre-intro timings so recitation is prepended cleanly ONCE!
     quranIntroMeta: undefined,
     bulgarianWordTimings: restoredTimings,

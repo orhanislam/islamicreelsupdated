@@ -131,6 +131,21 @@ export async function readPolyHavenRegistryDirect(): Promise<PolyHavenCachedReco
   }
 }
 
+let polyHavenRegistryLockChain: Promise<void> = Promise.resolve();
+async function withPolyHavenRegistryLock<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = polyHavenRegistryLockChain;
+  let release!: () => void;
+  polyHavenRegistryLockChain = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await prev.catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
 async function writePolyHavenRegistryDirect(records: PolyHavenCachedRecord[]): Promise<void> {
   const { registryRelKey } = await ensurePolyHavenDirs();
   await mutateCollectionJson<PolyHavenCachedRecord[]>(registryRelKey, [], () => ({
@@ -335,9 +350,11 @@ export async function downloadPolyHavenAssetDirect(input: {
     downloadedAt: Date.now(),
   };
 
-  const existing = await readPolyHavenRegistryDirect();
-  const next = [rec, ...existing.filter((r) => !(r.id === id && r.type === type))];
-  await writePolyHavenRegistryDirect(next);
+  await withPolyHavenRegistryLock(async () => {
+    const existing = await readPolyHavenRegistryDirect();
+    const next = [rec, ...existing.filter((r) => !(r.id === id && r.type === type))];
+    await writePolyHavenRegistryDirect(next);
+  });
   return rec;
 }
 
@@ -351,48 +368,75 @@ export async function ensureCorePolyHavenPackDirect(options?: {
   paletteId?: string;
   includeAllHdris?: boolean;
   includeModels?: boolean;
-  resolution?: "1k" | "2k";
+  resolution?: "1k" | "2k" | "4k";
+  hdriResolution?: "2k" | "4k";
+  textureResolution?: "2k" | "4k";
   timeoutMs?: number;
 }): Promise<{
   downloaded: PolyHavenCachedRecord[];
   errors: string[];
 }> {
   const existing = await readPolyHavenRegistryDirect();
-  const hasKey = (id: string, type: PolyHavenAssetType) =>
-    existing.some((r) => r.id === id && r.type === type);
+  const hasKeyAtMinRes = (id: string, type: PolyHavenAssetType, minRes: "2k" | "4k") => {
+    const rec = existing.find((r) => r.id === id && r.type === type);
+    if (!rec) return false;
+    const rank = (resStr: string | undefined) => {
+      const s = String(resStr || "").toLowerCase();
+      if (s === "8k") return 8;
+      if (s === "4k") return 4;
+      if (s === "2k") return 2;
+      return 1;
+    };
+    return rank(rec.resolution) >= rank(minRes);
+  };
 
-  const targets: Array<{ id: string; type: PolyHavenAssetType; slot?: string; label?: string }> = [];
+  const hdriRes: "2k" | "4k" =
+    options?.hdriResolution ||
+    (process.env.POLYHAVEN_HDRI_RES === "2k" ? "2k" : "4k");
+  const texRes: "2k" | "4k" =
+    options?.textureResolution ||
+    (options?.resolution === "4k" || process.env.POLYHAVEN_TEXTURE_RES === "4k" ? "4k" : "2k");
+  const modelRes: "2k" | "4k" = options?.resolution === "4k" ? "4k" : "2k";
+
+  const targets: Array<{
+    id: string;
+    type: PolyHavenAssetType;
+    slot?: string;
+    label?: string;
+    targetRes: "1k" | "2k" | "4k";
+  }> = [];
 
   if (options?.includeAllHdris) {
     for (const h of POLYHAVEN_CURATED_HDRIS.filter((x) => x.isCorePack)) {
-      if (!hasKey(h.id, "hdris")) targets.push({ id: h.id, type: "hdris", slot: h.slot, label: h.labelBg });
+      if (!hasKeyAtMinRes(h.id, "hdris", hdriRes)) {
+        targets.push({ id: h.id, type: "hdris", slot: h.slot, label: h.labelBg, targetRes: hdriRes });
+      }
     }
   } else {
     const hdriId = pickHdriIdForPalette(options?.paletteId);
     const meta = POLYHAVEN_CURATED_HDRIS.find((h) => h.id === hdriId);
-    if (!hasKey(hdriId, "hdris")) {
-      targets.push({ id: hdriId, type: "hdris", slot: meta?.slot, label: meta?.labelBg });
+    if (!hasKeyAtMinRes(hdriId, "hdris", hdriRes)) {
+      targets.push({ id: hdriId, type: "hdris", slot: meta?.slot, label: meta?.labelBg, targetRes: hdriRes });
     }
   }
 
   for (const t of POLYHAVEN_CURATED_TEXTURES.filter((x) => x.isCorePack)) {
-    if (!hasKey(t.id, "textures")) {
-      targets.push({ id: t.id, type: "textures", slot: t.slot, label: t.labelBg });
+    if (!hasKeyAtMinRes(t.id, "textures", texRes)) {
+      targets.push({ id: t.id, type: "textures", slot: t.slot, label: t.labelBg, targetRes: texRes });
     }
   }
 
   if (options?.includeModels !== false) {
     for (const m of POLYHAVEN_CURATED_MODELS.filter((x) => x.isCorePack)) {
-      if (!hasKey(m.id, "models")) {
-        targets.push({ id: m.id, type: "models", slot: m.slot, label: m.labelBg });
+      if (!hasKeyAtMinRes(m.id, "models", "2k")) {
+        targets.push({ id: m.id, type: "models", slot: m.slot, label: m.labelBg, targetRes: modelRes });
       }
     }
   }
 
   const downloaded: PolyHavenCachedRecord[] = [];
   const errors: string[] = [];
-  const res = options?.resolution || "2k";
-  const deadline = Date.now() + (options?.timeoutMs ?? 90000);
+  const deadline = Date.now() + (options?.timeoutMs ?? 120000);
 
   // Download with polite concurrency of 3
   let cursor = 0;
@@ -404,10 +448,10 @@ export async function ensureCorePolyHavenPackDirect(options?: {
         const rec = await downloadPolyHavenAssetDirect({
           id: item.id,
           type: item.type,
-          resolution: res,
+          resolution: item.targetRes,
           slot: item.slot,
           label: item.label,
-          timeoutMs: Math.max(8000, Math.min(25000, deadline - Date.now())),
+          timeoutMs: Math.max(10000, Math.min(35000, deadline - Date.now())),
         });
         downloaded.push(rec);
       } catch (err: any) {
@@ -421,9 +465,8 @@ export async function ensureCorePolyHavenPackDirect(options?: {
 }
 
 /**
- * Returns the exact cached Poly Haven CC0 HDRI + PBR textures + 3D GLTF models ready for
- * `scripts/blender_3d_story_animator.py`. Optionally auto-downloads missing core HDRI + PBR
- * textures on the very first Blender 4.2 render so users immediately get $0 photorealism!
+ * Returns the exact cached Poly Haven CC0 4K HDRI + 2K/4K PBR textures + 3D GLTF models ready for
+ * `scripts/blender_3d_story_animator.py`. Never downgrades to 1K on GitHub Actions (kills 13.6x sky blur!).
  */
 export async function getPolyHavenPackForBlenderDirect(
   paletteId: string,
@@ -432,18 +475,31 @@ export async function getPolyHavenPackForBlenderDirect(
   const hdriId = pickHdriIdForPalette(paletteId);
   let records = await readPolyHavenRegistryDirect();
 
-  const hasPaletteHdri = records.some((r) => r.type === "hdris" && r.id === hdriId);
-  const hasCoreTex = records.filter((r) => r.type === "textures").length >= 4;
+  const desiredHdriRes: "2k" | "4k" = process.env.POLYHAVEN_HDRI_RES === "2k" ? "2k" : "4k";
+  const desiredTexRes: "2k" | "4k" = process.env.POLYHAVEN_TEXTURE_RES === "4k" ? "4k" : "2k";
+  const isAtLeast = (actual: string | undefined, min: "2k" | "4k") => {
+    const rank = (s: string | undefined) => (s === "8k" ? 8 : s === "4k" ? 4 : s === "2k" ? 2 : 1);
+    return rank(String(actual || "").toLowerCase()) >= rank(min);
+  };
+
+  const hasPaletteHdri = records.some(
+    (r) => r.type === "hdris" && r.id === hdriId && isAtLeast(r.resolution, desiredHdriRes),
+  );
+  const coreTexIds = POLYHAVEN_CURATED_TEXTURES.filter((t) => t.isCorePack).map((t) => t.id);
+  const hasAllCoreTex = coreTexIds.every((id) =>
+    records.some((r) => r.type === "textures" && r.id === id && isAtLeast(r.resolution, "2k")),
+  );
   const hasCoreModels = records.filter((r) => r.type === "models").length >= 4;
 
-  if (options?.autoDownloadIfMissing && (!hasPaletteHdri || !hasCoreTex || !hasCoreModels)) {
+  if (options?.autoDownloadIfMissing && (!hasPaletteHdri || !hasAllCoreTex || !hasCoreModels)) {
     try {
       await ensureCorePolyHavenPackDirect({
         paletteId,
         includeAllHdris: true,
         includeModels: true,
-        resolution: process.env.GITHUB_ACTIONS === "true" ? "1k" : "2k",
-        timeoutMs: options.timeoutMs ?? 85000,
+        hdriResolution: desiredHdriRes,
+        textureResolution: desiredTexRes,
+        timeoutMs: options.timeoutMs ?? 120000,
       });
       records = await readPolyHavenRegistryDirect();
     } catch (err) {
