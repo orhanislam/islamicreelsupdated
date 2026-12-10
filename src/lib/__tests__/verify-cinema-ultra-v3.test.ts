@@ -243,46 +243,69 @@ async function runTests() {
     assert.equal(getConfiguredGpuWorkerUrl(), null, "Unset GPU worker URL returns null cleanly");
   });
 
-  // 7. Distributed 8-Way Shard Hydration + GitHub Actions Workflow verification
-  await check("8-Way Shard Hydration merges all 8 1080x1920 shards cleanly & workflow matrix is configured", async () => {
+  // 7. Distributed 16-Way Multi-Part Shard Hydration + GitHub Actions Workflow verification
+  await check("16-Way Multi-Part Shard Hydration merges 8 scenes × 2 parts (24 sorted frames/scene) & workflow matrix is configured", async () => {
     const tmpShards = await fs.mkdtemp(path.join(os.tmpdir(), "nur_shards_test_"));
     try {
       const beatMap: Record<string, number> = {};
       for (let i = 0; i < 8; i++) {
-        const sDir = path.join(tmpShards, `shard_${String(i).padStart(2, "0")}`);
-        const fDir = path.join(sDir, `scene_${String(i).padStart(2, "0")}`);
-        await fs.mkdir(fDir, { recursive: true });
-        await fs.writeFile(path.join(fDir, "frame_0001.png"), Buffer.from([137, 80, 78, 71]));
-        await fs.writeFile(
-          path.join(sDir, `shard_${String(i).padStart(2, "0")}_out.json`),
-          JSON.stringify({
-            resX: 1080,
-            resY: 1920,
-            shardIndex: i,
-            scenes: [
-              {
-                index: i,
-                storyScene: "mosque_courtyard_dawn",
-                framesDir: `/nonexistent_runner_path/scene_${String(i).padStart(2, "0")}`,
-                nativeWidth: 1080,
-                nativeHeight: 1920,
-                embedded3DActor: true,
-                native3DCharacter: i % 3 !== 0,
-              },
-            ],
-          }),
-        );
+        // Test BOTH single-part legacy (scene 7) AND 2-part 16-way split (scenes 0..6, frames 1..12 + 13..24)
+        const parts = i < 7 ? [0, 1] : [null];
+        for (const p of parts) {
+          const folder = p === null ? `shard_${String(i).padStart(2, "0")}` : `shard_${String(i).padStart(2, "0")}_p${p}`;
+          const outName = p === null ? `shard_${String(i).padStart(2, "0")}_out.json` : `shard_${String(i).padStart(2, "0")}_p${p}_out.json`;
+          const sDir = path.join(tmpShards, folder);
+          const fDir = path.join(sDir, `scene_${String(i).padStart(2, "0")}`);
+          await fs.mkdir(fDir, { recursive: true });
+          const fStart = p === null ? 1 : p === 0 ? 1 : 13;
+          const fEnd = p === null ? 24 : p === 0 ? 12 : 24;
+          for (let f = fStart; f <= fEnd; f++) {
+            await fs.writeFile(
+              path.join(fDir, `frame_${String(f).padStart(4, "0")}.png`),
+              Buffer.from([137, 80, 78, 71]),
+            );
+          }
+          await fs.writeFile(
+            path.join(sDir, outName),
+            JSON.stringify({
+              resX: 1080,
+              resY: 1920,
+              shardIndex: i,
+              partIndex: p,
+              frameStart: fStart,
+              frameEnd: fEnd,
+              scenes: [
+                {
+                  index: i,
+                  storyScene: "story_mizan_scales_judgment",
+                  framesDir: `/nonexistent_runner_path/scene_${String(i).padStart(2, "0")}`,
+                  frameCount: fEnd - fStart + 1,
+                  nativeWidth: 1080,
+                  nativeHeight: 1920,
+                  embedded3DActor: false,
+                  native3DCharacter: i % 3 !== 0,
+                },
+              ],
+            }),
+          );
+        }
         beatMap[String(i)] = i;
       }
       await fs.writeFile(
         path.join(tmpShards, "shard_beat_map.json"),
-        JSON.stringify({ beatToRenderedIndex: beatMap }),
+        JSON.stringify({ sceneCount: 8, beatToRenderedIndex: beatMap }),
       );
 
       const hydrated = await hydratePreRenderedBlenderShards(tmpShards);
       assert.equal(hydrated.resX, 1080);
       assert.equal(hydrated.resY, 1920);
+      assert.equal(hydrated.expectedSceneCount, 8);
       assert.equal(hydrated.scenes.length, 8, `Expected 8 hydrated shards, got ${hydrated.scenes.length}`);
+      for (const sc of hydrated.scenes) {
+        assert.equal(sc.frameFiles?.length, 24, `Scene ${sc.index} must merge all 24 frames, got ${sc.frameFiles?.length}`);
+        assert.ok(sc.frameFiles![0].endsWith("frame_0001.png"), `Scene ${sc.index} must start at frame_0001.png`);
+        assert.ok(sc.frameFiles![23].endsWith("frame_0024.png"), `Scene ${sc.index} must end at frame_0024.png`);
+      }
       assert.equal(Object.keys(hydrated.beatToRenderedIndex || {}).length, 8);
     } finally {
       await fs.rm(tmpShards, { recursive: true, force: true }).catch(() => {});
@@ -291,7 +314,9 @@ async function runTests() {
     const wfSrc = await fs.readFile(path.resolve(process.cwd(), ".github/workflows/nur-autopilot-24x7.yml"), "utf-8");
     assert.ok(wfSrc.includes("prepare-plan:"), "Workflow missing prepare-plan job");
     assert.ok(wfSrc.includes("render-3d-shard:"), "Workflow missing render-3d-shard matrix job");
-    assert.ok(wfSrc.includes("max-parallel: 8"), "Workflow missing 8-way parallelism");
+    assert.ok(wfSrc.includes("max-parallel: 16"), "Workflow must use 16-way parallelism (8 scenes × 2 parts)");
+    assert.ok(wfSrc.includes("--part-index=${{ matrix.task.part }}"), "Workflow must pass --part-index to Stage 2 shard runner");
+    assert.ok(wfSrc.includes("--frame-start=${{ matrix.task.start }}"), "Workflow must pass --frame-start to Stage 2 shard runner");
     assert.ok(wfSrc.includes("assemble-qa-publish:"), "Workflow missing assemble-qa-publish job");
     assert.ok(wfSrc.includes('BLENDER_STORY_WIDTH: "1080"'), "Workflow must render native 1080 width");
     assert.ok(
@@ -303,6 +328,20 @@ async function runTests() {
       "Workflow must render >= 24 native lossless PNG frames per shard",
     );
     assert.ok(wfSrc.includes("nur-polyhaven-4k-v3"), "Workflow must cache 4K Poly Haven assets");
+  });
+
+  // 8. Run #13 Timeout & Visual Defect Regression Guards (CPU Cycles perf, clean night sky, anti-ghosting, RIFE wiring)
+  await check("Cycles CPU optimization, Frame-1 Time Governor, night HDRI sky split, RIFE wiring & self-dissolve anti-ghosting guards", async () => {
+    const storyPy = await fs.readFile(path.resolve(process.cwd(), "scripts/blender_3d_story_animator.py"), "utf-8");
+    const bridgeSrc = await fs.readFile(path.resolve(process.cwd(), "src/lib/blender-3d-bridge.ts"), "utf-8");
+    const mgSrc = await fs.readFile(path.resolve(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf-8");
+
+    assert.ok(storyPy.includes('emission_sampling = "NONE"'), "Decorative emissive shaders must disable mesh-light MIS sampling");
+    assert.ok(storyPy.includes("Frame-1 Governor"), "Missing Frame-1 Auto-Calibrating Time Governor in story animator");
+    assert.ok(storyPy.includes('Is Camera Ray'), "Night HDRI world must separate Camera Rays to clean dark starry sky");
+    assert.ok(storyPy.includes('denoising_prefilter = "ACCURATE" if is_gpu else "FAST"'), "CPU OIDN must use FAST prefilter");
+    assert.ok(bridgeSrc.includes("BLENDER_ENABLE_RIFE_2X"), "blender-3d-bridge.ts must honor BLENDER_ENABLE_RIFE_2X env var");
+    assert.ok(mgSrc.includes("isDistinctPrevClip"), "motion-graphics-renderer.ts must prevent same-clip self-dissolve ghosting");
   });
 
   console.log(`\n🎉 ALL ${passed} Cinema Ultra 3.0 verification checks PASSED!`);
