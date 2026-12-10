@@ -205,16 +205,21 @@ async def upload_tiktok(payload: UploadPayload):
                 stderr=asyncio.subprocess.PIPE,
                 start_new_session=True,
             )
+            upload_timeout_sec = max(60, int(os.environ.get("TIKTOK_UPLOAD_TIMEOUT_SEC", "300")))
             try:
-                stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=420)
+                stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=upload_timeout_sec)
             except asyncio.TimeoutError:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except Exception:
                     proc.kill()
+                try:
+                    await asyncio.wait_for(proc.wait(), timeout=5)
+                except Exception:
+                    pass
                 return {
                     "ok": False,
-                    "error": "Качването в TikTok превиши лимита от 7 минути (timeout).",
+                    "error": f"Качването в TikTok превиши лимита от {upload_timeout_sec}s (timeout).",
                 }
 
             out_txt = stdout_b.decode("utf-8", "replace")

@@ -890,6 +890,8 @@ export async function planSalafiMotionStoryboard(params: {
   skipAi?: boolean;
   /** Skip the 2-Agent live per-sentence Prompt Director + Coder (e.g. during early pre-TTS proposal drafts) */
   skipLiveAgents?: boolean;
+  /** Skip AI#2 2D-canvas Animation Coder when native 3D Blender Cycles scenes supply all visuals */
+  skipLiveCoder?: boolean;
   /** True when foreground live-coded animations will composite over a 3D Cycles / Tanzil world */
   overlayOn3DBackground?: boolean;
   /** Explicit Post-Render QA repair directive when self-healing a video that failed visual QA */
@@ -1206,6 +1208,7 @@ export async function planSalafiMotionStoryboard(params: {
         title: params.title || "Ислямско напомняне",
         palette: resolvedPalette,
         overlayOn3DBackground: liveOverlay,
+        skipLiveCoder: params.skipLiveCoder,
         qaRepairFeedback: params.qaRepairFeedback,
         sentences: finalScenes.map((sc) => {
           const cue = actingCueSheets.get(sc.index);

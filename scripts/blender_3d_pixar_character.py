@@ -326,10 +326,10 @@ BONE_REST_SPEC = [
     ("mixamorig:RightUpLeg", "mixamorig:Hips", (0.11, 0.0, 0.88), (0.12, 0.0, 0.46), False),
     ("mixamorig:RightLeg", "mixamorig:RightUpLeg", (0.12, 0.0, 0.46), (0.12, 0.0, 0.07), True),
     ("mixamorig:RightFoot", "mixamorig:RightLeg", (0.12, 0.0, 0.07), (0.12, -0.14, 0.02), True),
-    # Secondary cloth flow bones
-    ("CloakBack", "mixamorig:Spine2", (0.0, 0.14, 1.32), (0.0, 0.24, 0.16), False),
-    ("CloakLeft", "mixamorig:Spine1", (-0.18, 0.06, 1.18), (-0.28, 0.10, 0.16), False),
-    ("CloakRight", "mixamorig:Spine1", (0.18, 0.06, 1.18), (0.28, 0.10, 0.16), False),
+    # Secondary cloth flow bones (anchored to Hips so forward spine bows never yank the skirt hem upward!)
+    ("CloakBack", "mixamorig:Hips", (0.0, 0.20, 0.88), (0.0, 0.34, 0.12), False),
+    ("CloakLeft", "mixamorig:Hips", (-0.24, 0.06, 0.88), (-0.36, 0.12, 0.12), False),
+    ("CloakRight", "mixamorig:Hips", (0.24, 0.06, 0.88), (0.36, 0.12, 0.12), False),
 ]
 
 
@@ -404,98 +404,115 @@ def _add_armature_mesh_from_bmesh(scene, name, bm, mat, arm_obj, weight_fn, subs
 
 
 # ---------------------------------------------------------------------------
-# Smooth Analytical Skinning Weights
+# Smooth Analytical Skinning Weights (Lockstep Multi-Layer Spine Deformation)
 # ---------------------------------------------------------------------------
+def _spine_weights_at_z(z):
+    """
+    Shared monotonic Hips -> Spine -> Spine1 -> Spine2 -> Neck weight curve used identically
+    by inner thobe, waist sash, outer bisht cloak, shoulder mantle, and lower headwear drape
+    so nested cloth layers ALWAYS deform in exact rigid lockstep with ZERO mesh clipping!
+    """
+    if z < 0.88:
+        return {"mixamorig:Hips": 1.0}
+    if z < 1.05:
+        t = (z - 0.88) / 0.17
+        return {"mixamorig:Hips": 1.0 - t, "mixamorig:Spine": t}
+    if z < 1.22:
+        t = (z - 1.05) / 0.17
+        return {"mixamorig:Spine": 1.0 - t, "mixamorig:Spine1": t}
+    if z < 1.38:
+        t = (z - 1.22) / 0.16
+        return {"mixamorig:Spine1": 1.0 - t, "mixamorig:Spine2": t}
+    t = max(0.0, min(1.0, (z - 1.38) / 0.10))
+    return {"mixamorig:Spine2": 1.0 - 0.30 * t, "mixamorig:Neck": 0.30 * t}
+
+
 def _thobe_weights(co):
     z, x, y = co.z, co.x, co.y
-    w = {}
     if z < 0.88:
+        w = {}
         t_leg = max(0.0, min(1.0, (0.88 - z) / 0.78))
+        # Dampen leg influence on rear half (+Y) so backward walk strides never push thobe skirt through bisht!
+        back_damp = 1.0 - 0.62 * max(0.0, min(1.0, (y - 0.02) / 0.18))
+        eff_leg = t_leg * back_damp
         side_l = max(0.0, min(1.0, (-x + 0.14) / 0.28))
         side_r = 1.0 - side_l
         if z < 0.48:
-            w["mixamorig:LeftLeg"] = side_l * 0.52 * t_leg
-            w["mixamorig:RightLeg"] = side_r * 0.52 * t_leg
-            w["mixamorig:LeftUpLeg"] = side_l * 0.34 * t_leg
-            w["mixamorig:RightUpLeg"] = side_r * 0.34 * t_leg
-            w["mixamorig:Hips"] = 1.0 - 0.74 * t_leg
+            w["mixamorig:LeftLeg"] = side_l * 0.48 * eff_leg
+            w["mixamorig:RightLeg"] = side_r * 0.48 * eff_leg
+            w["mixamorig:LeftUpLeg"] = side_l * 0.32 * eff_leg
+            w["mixamorig:RightUpLeg"] = side_r * 0.32 * eff_leg
+            w["mixamorig:Hips"] = max(0.24, 1.0 - 0.72 * eff_leg)
         else:
-            w["mixamorig:LeftUpLeg"] = side_l * 0.60 * t_leg
-            w["mixamorig:RightUpLeg"] = side_r * 0.60 * t_leg
-            w["mixamorig:Hips"] = 1.0 - 0.52 * t_leg
-        if y > 0.04:
-            w["CloakBack"] = 0.16 * t_leg * min(1.0, (y - 0.04) / 0.18)
-    elif z < 1.05:
-        t = (z - 0.88) / 0.17
-        w["mixamorig:Hips"] = 1.0 - t
-        w["mixamorig:Spine"] = t
-    elif z < 1.22:
-        t = (z - 1.05) / 0.17
-        w["mixamorig:Spine"] = 1.0 - t
-        w["mixamorig:Spine1"] = t
-    elif z < 1.38:
-        t = (z - 1.22) / 0.16
-        w["mixamorig:Spine1"] = 1.0 - t
-        w["mixamorig:Spine2"] = t
-    else:
-        t = min(1.0, (z - 1.38) / 0.10)
-        w["mixamorig:Spine2"] = 1.0 - 0.55 * t
-        w["mixamorig:Neck"] = 0.55 * t
-    return w
+            w["mixamorig:LeftUpLeg"] = side_l * 0.56 * eff_leg
+            w["mixamorig:RightUpLeg"] = side_r * 0.56 * eff_leg
+            w["mixamorig:Hips"] = max(0.42, 1.0 - 0.50 * eff_leg)
+        return w
+    return _spine_weights_at_z(z)
 
 
 def _cloak_weights(co):
     """
-    Mirrors `_thobe_weights` across Hips -> Spine -> Spine1 -> Spine2 so the outer bisht cloak
-    ALWAYS bends in lockstep with the inner thobe (MATHEMATICALLY ZERO back clipping in any pose!),
-    blending gentle `CloakBack` breeze flare strictly on the lower trailing hem (`z < 0.72`).
+    Mirrors `_spine_weights_at_z` identically across Hips -> Spine -> Spine1 -> Spine2 -> Neck
+    so the outer bisht cloak ALWAYS bends in mathematical lockstep with the inner thobe,
+    blending subtle shoulder follow ONLY on outer lateral shoulders (`abs(x) > 0.16`, front/side)
+    and hip-anchored `CloakBack` breeze flare strictly on the lower trailing hem (`z < 0.72`).
     """
     z, x, y = co.z, co.x, co.y
-    w = {}
-    if z > 1.24:
-        sh_t = max(0.0, min(1.0, (abs(x) - 0.12) / 0.18))
-        w["mixamorig:Spine2"] = 1.0 - 0.36 * sh_t
-        if x < 0:
-            w["mixamorig:LeftShoulder"] = 0.24 * sh_t
-            w["mixamorig:LeftArm"] = 0.12 * sh_t
-        else:
-            w["mixamorig:RightShoulder"] = 0.24 * sh_t
-            w["mixamorig:RightArm"] = 0.12 * sh_t
-    elif z >= 1.05:
-        t = (z - 1.05) / 0.19
-        w["mixamorig:Spine"] = (1.0 - t) * 0.65
-        w["mixamorig:Spine1"] = 0.35 + 0.45 * t
-        w["mixamorig:Spine2"] = 0.20 * t
-    elif z >= 0.88:
-        t = (z - 0.88) / 0.17
-        w["mixamorig:Hips"] = 1.0 - t
-        w["mixamorig:Spine"] = t
-    else:
+    if z < 0.88:
+        w = {}
         t_hem = max(0.0, min(1.0, (0.88 - z) / 0.78))
         back_bias = max(0.0, min(1.0, (y - 0.04) / 0.22))
-        cloak_flare = 0.26 * t_hem * back_bias if z < 0.72 else 0.0
-        w["mixamorig:Hips"] = max(0.25, 1.0 - cloak_flare)
+        cloak_flare = 0.28 * t_hem * back_bias if z < 0.72 else 0.0
+        w["mixamorig:Hips"] = max(0.30, 1.0 - cloak_flare)
         if cloak_flare > 0.001:
             w["CloakBack"] = cloak_flare
-        if x < -0.10 and z < 0.72:
-            w["CloakLeft"] = 0.16 * t_hem * min(1.0, (-x - 0.10) / 0.22)
-        elif x > 0.10 and z < 0.72:
-            w["CloakRight"] = 0.16 * t_hem * min(1.0, (x - 0.10) / 0.22)
+        if x < -0.12 and z < 0.72:
+            w["CloakLeft"] = 0.14 * t_hem * min(1.0, (-x - 0.12) / 0.24)
+        elif x > 0.12 and z < 0.72:
+            w["CloakRight"] = 0.14 * t_hem * min(1.0, (x - 0.12) / 0.24)
+        return w
+
+    w = _spine_weights_at_z(z)
+    if z > 1.24 and abs(x) > 0.16:
+        # Lateral arm-socket follow only on outer sides (keeps center back 100% locked to spine!)
+        side_mask = max(0.0, min(1.0, (abs(x) - 0.16) / 0.16))
+        front_mask = max(0.0, min(1.0, (0.14 - y) / 0.16))
+        sh_t = side_mask * front_mask * max(0.0, min(1.0, (z - 1.24) / 0.12))
+        if sh_t > 0.001:
+            scale = 1.0 - 0.26 * sh_t
+            w = {k: v * scale for k, v in w.items()}
+            if x < 0:
+                w["mixamorig:LeftShoulder"] = 0.18 * sh_t
+                w["mixamorig:LeftArm"] = 0.08 * sh_t
+            else:
+                w["mixamorig:RightShoulder"] = 0.18 * sh_t
+                w["mixamorig:RightArm"] = 0.08 * sh_t
     return w
 
 
 def _mantle_weights(co):
-    """Smooth shoulder capelet / diagonal shawl skinning that seamlessly covers arm sockets!"""
+    """
+    Smooth shoulder capelet / diagonal shawl skinning that bends in exact lockstep with
+    `_spine_weights_at_z` along the entire back (so it NEVER detaches or clips in `salah` bows!)
+    while smoothly lifting over the lateral arm sockets (`abs(x) > 0.18`, `y < 0.12`).
+    """
     z, x, y = co.z, co.x, co.y
-    w = {}
-    arm_inf = max(0.0, min(1.0, (abs(x) - 0.15) / 0.16)) * max(0.0, min(1.0, (1.38 - z) / 0.22))
-    w["mixamorig:Spine2"] = max(0.25, 1.0 - arm_inf * 0.65)
-    if x < -0.10:
-        w["mixamorig:LeftShoulder"] = arm_inf * 0.35
-        w["mixamorig:LeftArm"] = arm_inf * 0.30
-    elif x > 0.10:
-        w["mixamorig:RightShoulder"] = arm_inf * 0.35
-        w["mixamorig:RightArm"] = arm_inf * 0.30
+    w = _spine_weights_at_z(z)
+    # Only apply shoulder/arm follow on lateral sides over the arms — keep rear capelet locked to spine!
+    side_mask = max(0.0, min(1.0, (abs(x) - 0.18) / 0.15))
+    front_mask = max(0.0, min(1.0, (0.12 - y) / 0.16))
+    z_mask = max(0.0, min(1.0, (1.39 - z) / 0.20)) * max(0.0, min(1.0, (z - 1.06) / 0.16))
+    arm_inf = side_mask * front_mask * z_mask
+    if arm_inf > 0.001:
+        scale = max(0.45, 1.0 - arm_inf * 0.45)
+        w = {k: v * scale for k, v in w.items()}
+        if x < -0.14:
+            w["mixamorig:LeftShoulder"] = arm_inf * 0.27
+            w["mixamorig:LeftArm"] = arm_inf * 0.18
+        elif x > 0.14:
+            w["mixamorig:RightShoulder"] = arm_inf * 0.27
+            w["mixamorig:RightArm"] = arm_inf * 0.18
     return w
 
 
@@ -503,39 +520,41 @@ def _mantle_weights(co):
 # Heroic Sculpted Meshes (V-Taper Thobe, Waist Sash, Layered Mantle, Seamless Arms, Turban/Hood)
 # ---------------------------------------------------------------------------
 def _build_sculpted_thobe(scene, arm_obj, mat_thobe, mat_gold, is_seated=False, seed=1):
-    """Heroic Pixar-proportioned tunic/thobe: cinched waist, broad athletic chest, deeply pleated skirt."""
+    """Heroic Pixar-proportioned tunic/thobe: cinched waist, broad athletic chest, deeply pleated front skirt & recessed rear for zero cloak clipping."""
     bm = bmesh.new()
     n_seg = 48
 
     if is_seated:
         profile = [
-            (0.04, 0.45, 0.43, -0.08, 0.036),
-            (0.14, 0.41, 0.38, -0.07, 0.030),
-            (0.28, 0.34, 0.31, -0.05, 0.024),
-            (0.46, 0.26, 0.22, -0.03, 0.015),
-            (0.68, 0.20, 0.16, -0.01, 0.008),
-            (0.92, 0.172, 0.136, 0.0, 0.005),  # Cinched waist
-            (1.08, 0.200, 0.150, 0.0, 0.003),
-            (1.22, 0.232, 0.164, 0.0, 0.002),  # Athletic chest
-            (1.33, 0.248, 0.152, 0.0, 0.001),  # Shoulders
-            (1.39, 0.175, 0.118, 0.0, 0.0),
-            (1.42, 0.088, 0.084, -0.004, 0.0),  # Crisp neck collar base
-            (1.465, 0.080, 0.080, -0.004, 0.0),
+            (0.06, 0.42, 0.39, -0.10, 0.032),
+            (0.16, 0.38, 0.35, -0.08, 0.026),
+            (0.30, 0.32, 0.29, -0.06, 0.020),
+            (0.48, 0.25, 0.21, -0.03, 0.014),
+            (0.70, 0.195, 0.155, -0.01, 0.008),
+            (0.92, 0.170, 0.132, 0.0, 0.005),   # Cinched waist (ring-aligned with cloak)
+            (1.04, 0.192, 0.144, 0.0, 0.003),
+            (1.16, 0.218, 0.156, 0.0, 0.002),
+            (1.27, 0.236, 0.160, 0.0, 0.001),   # Athletic chest
+            (1.35, 0.240, 0.146, 0.0, 0.001),   # Shoulders
+            (1.40, 0.166, 0.112, 0.0, 0.0),
+            (1.43, 0.086, 0.082, -0.004, 0.0),  # Crisp neck collar base
+            (1.465, 0.078, 0.078, -0.004, 0.0),
         ]
     else:
         profile = [
-            (0.05, 0.345, 0.280, 0.015, 0.034),
-            (0.18, 0.320, 0.258, 0.012, 0.030),
-            (0.36, 0.288, 0.230, 0.008, 0.025),
-            (0.56, 0.252, 0.200, 0.004, 0.018),
-            (0.76, 0.215, 0.168, 0.002, 0.011),
-            (0.94, 0.172, 0.135, 0.0, 0.006),   # Distinct cinched heroic waist!
-            (1.08, 0.202, 0.152, 0.0, 0.004),
-            (1.22, 0.234, 0.166, 0.0, 0.002),   # Broad sculpted chest
-            (1.33, 0.250, 0.154, 0.0, 0.001),   # Broad shoulders
-            (1.39, 0.175, 0.118, 0.0, 0.0),
-            (1.42, 0.088, 0.084, -0.004, 0.0),  # Crisp collar
-            (1.465, 0.080, 0.080, -0.004, 0.0),
+            (0.06, 0.330, 0.255, 0.0, 0.030),
+            (0.18, 0.308, 0.238, 0.0, 0.026),
+            (0.36, 0.276, 0.214, 0.0, 0.022),
+            (0.56, 0.242, 0.188, 0.0, 0.016),
+            (0.76, 0.208, 0.160, 0.0, 0.010),
+            (0.92, 0.170, 0.132, 0.0, 0.005),   # Distinct cinched heroic waist (ring-aligned with cloak)
+            (1.04, 0.194, 0.146, 0.0, 0.004),
+            (1.16, 0.220, 0.158, 0.0, 0.002),
+            (1.27, 0.238, 0.162, 0.0, 0.001),   # Broad sculpted chest
+            (1.35, 0.242, 0.148, 0.0, 0.001),   # Broad shoulders
+            (1.40, 0.166, 0.112, 0.0, 0.0),
+            (1.43, 0.086, 0.082, -0.004, 0.0),  # Crisp collar
+            (1.465, 0.078, 0.078, -0.004, 0.0),
         ]
 
     phase = (seed % 17) * 0.37
@@ -544,13 +563,20 @@ def _build_sculpted_thobe(scene, arm_obj, mat_thobe, mat_gold, is_seated=False, 
         ring = []
         for i in range(n_seg):
             ang = (2.0 * math.pi * i) / n_seg
+            s_ang = math.sin(ang)
+            back_fac = max(0.0, s_ang)
+            # Gently recess the rear half (+Y, hidden under the outer Bisht cloak) & quiet rear pleats
+            # so inner white thobe keeps full sculpted front volume while NEVER clipping through the dark back!
+            back_shrink_y = 1.0 - 0.18 * back_fac
+            back_shrink_x = 1.0 - 0.06 * back_fac
+            pleat_scale = 1.0 - 0.78 * back_fac
             pleat = (
                 math.sin(ang * 8.0 + phase) * 0.58
                 + math.sin(ang * 13.0 - phase * 1.3) * 0.28
                 + math.cos(ang * 5.0 + 0.7) * 0.14
-            ) * f_amp
-            px = (rx + pleat) * math.cos(ang)
-            py = (ry + pleat * 0.85) * math.sin(ang) + y_off
+            ) * f_amp * pleat_scale
+            px = (rx * back_shrink_x + pleat) * math.cos(ang)
+            py = (ry * back_shrink_y + pleat * 0.85) * s_ang + y_off
             ring.append(bm.verts.new((px, py, z)))
         rings.append(ring)
 
@@ -569,13 +595,13 @@ def _build_sculpted_thobe(scene, arm_obj, mat_thobe, mat_gold, is_seated=False, 
     # Embroidered subtle gold collar & chest placket (cleanly hugging outer chest curve)
     bm_pl = bmesh.new()
     pl_pts = [
-        (1.14, -0.172),
-        (1.20, -0.176),
-        (1.26, -0.174),
-        (1.32, -0.162),
-        (1.37, -0.136),
-        (1.41, -0.102),
-        (1.455, -0.088),
+        (1.14, -0.166),
+        (1.20, -0.170),
+        (1.26, -0.168),
+        (1.32, -0.156),
+        (1.37, -0.132),
+        (1.41, -0.098),
+        (1.455, -0.086),
     ]
     prev_l = prev_r = None
     for tz, ty in pl_pts:
@@ -595,21 +621,23 @@ def _build_sculpted_waist_sash(scene, arm_obj, mat_sash, mat_gold, is_seated=Fal
     n_seg = 40
     # 3 layered cloth bands cinching Z = 0.89..1.03m with soft undulating wrap ridges
     sash_profile = [
-        (0.895, 0.194, 0.155, 0.004),
-        (0.925, 0.198, 0.158, 0.006),
-        (0.950, 0.186, 0.148, 0.002),
-        (0.975, 0.200, 0.160, 0.006),
-        (1.000, 0.190, 0.152, 0.002),
-        (1.028, 0.202, 0.162, 0.005),
-        (1.045, 0.196, 0.156, 0.0),
+        (0.895, 0.192, 0.152, 0.004),
+        (0.925, 0.196, 0.155, 0.006),
+        (0.950, 0.184, 0.145, 0.002),
+        (0.975, 0.198, 0.157, 0.006),
+        (1.000, 0.188, 0.149, 0.002),
+        (1.028, 0.200, 0.159, 0.005),
+        (1.045, 0.194, 0.153, 0.0),
     ]
     rings = []
     for z, rx, ry, w_amp in sash_profile:
         ring = []
         for i in range(n_seg):
             ang = (2.0 * math.pi * i) / n_seg
-            ripple = math.sin(ang * 3.0 + z * 24.0) * w_amp
-            ring.append(bm.verts.new(((rx + ripple) * math.cos(ang), (ry + ripple) * math.sin(ang), z)))
+            s_ang = math.sin(ang)
+            back_shrink = 1.0 - 0.16 * max(0.0, s_ang)
+            ripple = math.sin(ang * 3.0 + z * 24.0) * w_amp * (1.0 - 0.7 * max(0.0, s_ang))
+            ring.append(bm.verts.new(((rx + ripple) * math.cos(ang), (ry * back_shrink + ripple) * s_ang, z)))
         rings.append(ring)
     for r_i in range(len(rings) - 1):
         for i in range(n_seg):
@@ -621,27 +649,27 @@ def _build_sculpted_waist_sash(scene, arm_obj, mat_sash, mat_gold, is_seated=Fal
         bm,
         mat_sash,
         arm_obj,
-        lambda co: {"mixamorig:Hips": 0.55, "mixamorig:Spine": 0.45},
+        lambda co: _spine_weights_at_z(co.z),
         subsurf=2,
-        solidify=0.014,
+        solidify=0.012,
     )
 
-    # Draped knotted cloth tail cascading softly down the left hip (iconic movie costume silhouette!)
+    # Draped knotted cloth tail cascading softly down the left front-hip (iconic movie costume silhouette!)
     bm_t = bmesh.new()
     tail_rows = [
-        (-0.185, -0.075, 0.94, 0.055),
-        (-0.215, -0.065, 0.80, 0.064),
-        (-0.242, -0.050, 0.64, 0.072),
-        (-0.268, -0.032, 0.48, 0.078),
-        (-0.288, -0.018, 0.36, 0.082),
+        (-0.180, -0.080, 0.94, 0.052),
+        (-0.205, -0.072, 0.80, 0.060),
+        (-0.228, -0.058, 0.64, 0.066),
+        (-0.248, -0.042, 0.48, 0.070),
+        (-0.264, -0.028, 0.36, 0.074),
     ]
     prev_row = None
     for cx, cy, cz, hw in tail_rows:
         row = []
         for k in range(5):
             u = (k / 4.0) - 0.5
-            pleat = math.sin(k * 1.9) * 0.010
-            row.append(bm_t.verts.new((cx - abs(u) * 0.018 + pleat, cy + u * hw * 2.0, cz)))
+            pleat = math.sin(k * 1.9) * 0.008
+            row.append(bm_t.verts.new((cx - abs(u) * 0.016 + pleat, cy + u * hw * 2.0, cz)))
         if prev_row is not None:
             for k in range(4):
                 bm_t.faces.new((prev_row[k], prev_row[k + 1], row[k + 1], row[k]))
@@ -652,9 +680,9 @@ def _build_sculpted_waist_sash(scene, arm_obj, mat_sash, mat_gold, is_seated=Fal
         bm_t,
         mat_sash,
         arm_obj,
-        lambda co: {"mixamorig:Hips": 0.5, "mixamorig:LeftUpLeg": 0.3, "CloakLeft": 0.2},
+        lambda co: {"mixamorig:Hips": 0.65, "mixamorig:LeftUpLeg": 0.25, "CloakLeft": 0.10},
         subsurf=2,
-        solidify=0.010,
+        solidify=0.009,
     )
 
 
@@ -669,36 +697,40 @@ def _build_sculpted_bisht_cloak(
 
     if is_seated:
         profile = [
-            (0.08, 0.49, 0.49, 0.06, 0.056),
-            (0.26, 0.43, 0.41, 0.07, 0.046),
-            (0.52, 0.34, 0.30, 0.06, 0.034),
-            (0.78, 0.266, 0.218, 0.045, 0.022),
-            (0.98, 0.246, 0.200, 0.036, 0.014),
-            (1.18, 0.280, 0.212, 0.026, 0.010),
-            (1.34, 0.302, 0.200, 0.016, 0.005),
-            (1.41, 0.188, 0.144, 0.014, 0.0),
-            (1.448, 0.114, 0.110, 0.008, 0.0),
+            (0.03, 0.50, 0.50, 0.070, 0.052),
+            (0.16, 0.46, 0.44, 0.074, 0.044),
+            (0.34, 0.40, 0.37, 0.068, 0.036),
+            (0.56, 0.33, 0.29, 0.058, 0.028),
+            (0.76, 0.275, 0.230, 0.048, 0.020),
+            (0.92, 0.258, 0.214, 0.040, 0.015),
+            (1.04, 0.268, 0.218, 0.034, 0.012),
+            (1.16, 0.284, 0.222, 0.028, 0.010),
+            (1.27, 0.300, 0.218, 0.022, 0.007),
+            (1.35, 0.302, 0.200, 0.016, 0.004),
+            (1.41, 0.184, 0.144, 0.012, 0.0),
+            (1.452, 0.110, 0.106, 0.008, 0.0),
         ]
     else:
         profile = [
-            (0.10, 0.468, 0.432, 0.098, 0.044),
-            (0.28, 0.428, 0.392, 0.088, 0.038),
-            (0.48, 0.384, 0.344, 0.075, 0.032),
-            (0.70, 0.330, 0.288, 0.060, 0.024),
-            (0.92, 0.272, 0.236, 0.046, 0.018),  # Generous rear clearance + pronounced cascading waist folds!
-            (1.12, 0.282, 0.226, 0.035, 0.014),
-            (1.27, 0.306, 0.220, 0.024, 0.009),
-            (1.355, 0.308, 0.202, 0.016, 0.004),
-            (1.41, 0.186, 0.144, 0.012, 0.0),
-            (1.448, 0.112, 0.108, 0.008, 0.0),
+            (0.08, 0.474, 0.442, 0.105, 0.044),
+            (0.24, 0.436, 0.402, 0.094, 0.038),
+            (0.46, 0.388, 0.352, 0.080, 0.032),
+            (0.70, 0.334, 0.294, 0.064, 0.024),
+            (0.92, 0.278, 0.242, 0.048, 0.018),  # Ring-aligned with thobe + generous rear clearance!
+            (1.04, 0.282, 0.236, 0.042, 0.015),
+            (1.16, 0.292, 0.228, 0.035, 0.012),
+            (1.27, 0.306, 0.222, 0.026, 0.008),
+            (1.35, 0.306, 0.204, 0.018, 0.004),
+            (1.41, 0.184, 0.144, 0.012, 0.0),
+            (1.452, 0.110, 0.106, 0.008, 0.0),
         ]
 
     phase = (seed % 11) * 0.43
     rings = []
-    edge_left_pts = []
-    edge_right_pts = []
+    ring_coords = []
     for z, rx, ry, y_off, f_amp in profile:
         ring = []
+        coords = []
         for i in range(n_arc + 1):
             u = i / n_arc
             ang = ang_start + u * (ang_end - ang_start)
@@ -714,11 +746,9 @@ def _build_sculpted_bisht_cloak(
             py = (ry + pleat * 1.05) * math.sin(ang) + y_off
             v = bm.verts.new((px, py, z))
             ring.append(v)
-            if i == 0:
-                edge_right_pts.append((px, py, z))
-            elif i == n_arc:
-                edge_left_pts.append((px, py, z))
+            coords.append((px, py, z, ang))
         rings.append(ring)
+        ring_coords.append(coords)
 
     for r_i in range(len(rings) - 1):
         r0, r1 = rings[r_i], rings[r_i + 1]
@@ -726,22 +756,24 @@ def _build_sculpted_bisht_cloak(
             bm.faces.new((r0[i], r0[i + 1], r1[i + 1], r1[i]))
 
     _add_armature_mesh_from_bmesh(
-        scene, "PixarBishtCloak", bm, mat_bisht, arm_obj, _cloak_weights, subsurf=2, solidify=0.018
+        scene, "PixarBishtCloak", bm, mat_bisht, arm_obj, _cloak_weights, subsurf=2, solidify=0.016
     )
 
     # Draped overlapping Shoulder Capelet / Shawl Mantle with crisp sculpted shoulder drape folds!
+    # Generously offset strictly OUTSIDE PixarBishtCloak at every Z-ring (outward-biased pleats only!)
+    # so zero cloak/mantle z-fighting and zero headwear poke-through occur in any pose.
     if include_mantle:
         bm_m = bmesh.new()
         m_arc = 44
         m_start = math.radians(-68.0)
         m_end = math.radians(248.0)
         mantle_prof = [
-            (1.04, 0.352, 0.262, 0.056, 0.038),
-            (1.17, 0.340, 0.240, 0.038, 0.028),
-            (1.29, 0.324, 0.214, 0.022, 0.016),
-            (1.375, 0.298, 0.188, 0.010, 0.008),
-            (1.425, 0.168, 0.134, 0.008, 0.003),
-            (1.458, 0.108, 0.102, 0.004, 0.0),
+            (1.04, 0.386, 0.288, 0.066, 0.032),
+            (1.16, 0.370, 0.268, 0.052, 0.024),
+            (1.27, 0.352, 0.246, 0.036, 0.016),
+            (1.355, 0.332, 0.222, 0.024, 0.010),
+            (1.415, 0.206, 0.166, 0.018, 0.004),
+            (1.460, 0.124, 0.120, 0.014, 0.0),
         ]
         mrings = []
         for z, rx, ry, y_off, f_amp in mantle_prof:
@@ -749,8 +781,10 @@ def _build_sculpted_bisht_cloak(
             for i in range(m_arc + 1):
                 u = i / m_arc
                 ang = m_start + u * (m_end - m_start)
-                drop_z = -0.10 * max(0.0, math.sin(ang)) if z < 1.26 else 0.0
-                fold = (math.sin(ang * 9.0 + 0.5) * 0.65 + math.cos(ang * 15.0 - 0.3) * 0.35) * f_amp
+                drop_z = -0.075 * max(0.0, math.sin(ang)) if z < 1.24 else 0.0
+                fold_raw = math.sin(ang * 9.0 + 0.5) * 0.65 + math.cos(ang * 15.0 - 0.3) * 0.35
+                # Strictly outward-biased folds so mantle valleys never dip inward into PixarBishtCloak!
+                fold = (0.5 * (fold_raw + 1.0)) * f_amp
                 px = (rx + fold) * math.cos(ang)
                 py = (ry + fold) * math.sin(ang) + y_off
                 ring.append(bm_m.verts.new((px, py, z + drop_z)))
@@ -759,21 +793,27 @@ def _build_sculpted_bisht_cloak(
             for i in range(m_arc):
                 bm_m.faces.new((mrings[r_i][i], mrings[r_i][i + 1], mrings[r_i + 1][i + 1], mrings[r_i + 1][i]))
         _add_armature_mesh_from_bmesh(
-            scene, "PixarShoulderMantle", bm_m, mat_bisht, arm_obj, _mantle_weights, subsurf=2, solidify=0.015
+            scene, "PixarShoulderMantle", bm_m, mat_bisht, arm_obj, _mantle_weights, subsurf=2, solidify=0.014
         )
 
     if has_gold_zari:
+        # Hugging woven Zari gold lapel trim directly following the open-front arc of PixarBishtCloak
+        # (offset radially outward by +0.011m with matched subsurf=2 -> ZERO floating fin at the hem!)
         bm_z = bmesh.new()
-        for side_sign, pts in ((1.0, edge_right_pts), (-1.0, edge_left_pts)):
+        for col_pair in ((0, 2), (n_arc - 2, n_arc)):
             strip = []
-            for px, py, pz in pts:
-                v0 = bm_z.verts.new((px, py - 0.010, pz))
-                v1 = bm_z.verts.new((px + side_sign * 0.034, py - 0.004, pz))
-                strip.append((v0, v1))
+            for r_coords in ring_coords:
+                row_verts = []
+                for idx in col_pair:
+                    px, py, pz, ang = r_coords[idx]
+                    nx = math.cos(ang)
+                    ny = math.sin(ang)
+                    row_verts.append(bm_z.verts.new((px + nx * 0.011, py + ny * 0.011, pz)))
+                strip.append(row_verts)
             for k in range(len(strip) - 1):
                 bm_z.faces.new((strip[k][0], strip[k][1], strip[k + 1][1], strip[k + 1][0]))
         _add_armature_mesh_from_bmesh(
-            scene, "PixarBishtZariTrim", bm_z, mat_gold, arm_obj, _cloak_weights, subsurf=1, solidify=0.010
+            scene, "PixarBishtZariTrim", bm_z, mat_gold, arm_obj, _cloak_weights, subsurf=2, solidify=0.006
         )
 
         # Hanging braided gold Zari collar cords & tassels at upper chest (iconic royal Islamic Bisht detail!)
@@ -788,7 +828,7 @@ def _build_sculpted_bisht_cloak(
             cord = bpy.context.active_object
             cord.name = f"PixarZariCord_{lbl}"
             cord.data.materials.append(mat_gold)
-            _bind_mesh_to_armature(cord, arm_obj, lambda _co: {"mixamorig:Spine2": 0.75, "CloakBack": 0.25})
+            _bind_mesh_to_armature(cord, arm_obj, lambda _co: {"mixamorig:Spine2": 0.85, "mixamorig:Spine1": 0.15})
             _smooth_and_subsurf(cord, levels=1)
 
             bpy.ops.mesh.primitive_cone_add(
@@ -801,7 +841,7 @@ def _build_sculpted_bisht_cloak(
             tassel = bpy.context.active_object
             tassel.name = f"PixarZariTassel_{lbl}"
             tassel.data.materials.append(mat_gold)
-            _bind_mesh_to_armature(tassel, arm_obj, lambda _co: {"mixamorig:Spine2": 0.70, "CloakBack": 0.30})
+            _bind_mesh_to_armature(tassel, arm_obj, lambda _co: {"mixamorig:Spine2": 0.80, "mixamorig:Spine1": 0.20})
             _smooth_and_subsurf(tassel, levels=1)
 
 
@@ -933,17 +973,18 @@ def _build_sculpted_head_and_headwear(
     `ghutrah_agal` (neck-contoured drape + Agal), or `kufi_seeker` (embroidered kufi).
     """
     def head_weight_fn(co):
-        if co.z < 1.47:
-            t = max(0.0, min(1.0, (co.z - 1.34) / 0.13))
-            if co.y > 0.04:
-                return {"mixamorig:Spine2": 0.48 * (1.0 - t), "CloakBack": 0.30 * (1.0 - t), "mixamorig:Head": 0.22 + 0.78 * t}
-            return {"mixamorig:Neck": 1.0 - t, "mixamorig:Head": t}
+        if co.z < 1.48:
+            t = max(0.0, min(1.0, (co.z - 1.38) / 0.10))
+            base = _spine_weights_at_z(co.z)
+            out = {k: v * (1.0 - t) for k, v in base.items()}
+            out["mixamorig:Head"] = out.get("mixamorig:Head", 0.0) + t
+            return out
         return {"mixamorig:Head": 1.0}
 
     # 1. Anatomically sculpted neck & smooth featureless Pixar head (ZERO eyes/nose/mouth!)
     bm_hd = bmesh.new()
     head_profile = [
-        (1.39, 0.066, 0.066, 0.0),
+        (1.39, 0.064, 0.064, 0.0),
         (1.47, 0.058, 0.060, -0.002),  # Crisp sculpted neck indentation!
         (1.52, 0.072, 0.078, -0.008),  # Jawline base
         (1.58, 0.098, 0.108, -0.012),  # Mid-head contour
@@ -982,7 +1023,7 @@ def _build_sculpted_head_and_headwear(
             scene, "PixarHalalBeard", bm_bd, mat_beard, arm_obj, lambda _co: {"mixamorig:Head": 1.0}, subsurf=2
         )
 
-    # 2. Iconic Authentic Headwear Silhouettes (NEVER stiff lampshade cones!)
+    # 2. Iconic Authentic Headwear Silhouettes (NEVER stiff lampshade cones, ZERO cloak clipping!)
     if headwear_style == "imamah_turban":
         # Sculpted multi-wrap authentic Islamic scholar turban (`Imamah`) + graceful back drape tail!
         bm_cap = bmesh.new()
@@ -1017,19 +1058,37 @@ def _build_sculpted_head_and_headwear(
             _bind_mesh_to_armature(wr, arm_obj, lambda _co: {"mixamorig:Head": 1.0})
             _smooth_and_subsurf(wr, levels=1)
 
-        # Graceful pleated cloth tail (Azaabah) trailing softly behind the neck (+Y) onto the upper back!
+        # Graceful pleated Sunnah turban tail (`Azaabah`) draping strictly OUTSIDE the collar & upper shoulder mantle!
+        # Lower drape (`z <= 1.44`) uses `_spine_weights_at_z` in lockstep with `PixarShoulderMantle` so upward head
+        # pitches (`dua`) or forward bows (`salah`) NEVER plunge the tail into the dark cloak!
+        def turban_tail_weight_fn(co):
+            if co.z >= 1.54:
+                return {"mixamorig:Head": 1.0}
+            if co.z <= 1.44:
+                return _spine_weights_at_z(co.z)
+            t = (co.z - 1.44) / 0.10
+            base = _spine_weights_at_z(co.z)
+            out = {k: v * (1.0 - t) for k, v in base.items()}
+            out["mixamorig:Head"] = out.get("mixamorig:Head", 0.0) + t
+            return out
+
         bm_tl = bmesh.new()
         tl_rows = [
-            (0.03, 0.120, 1.66, 0.052),
-            (0.04, 0.145, 1.54, 0.064),
-            (0.05, 0.175, 1.40, 0.078),
-            (0.06, 0.195, 1.24, 0.088),
-            (0.07, 0.210, 1.10, 0.094),
+            (0.030, 0.138, 1.66, 0.046),
+            (0.036, 0.168, 1.56, 0.054),
+            (0.042, 0.216, 1.46, 0.062),
+            (0.048, 0.274, 1.38, 0.070),
+            (0.054, 0.328, 1.29, 0.076),
+            (0.058, 0.356, 1.22, 0.078),
         ]
         prev = None
         for cx, cy, cz, hw in tl_rows:
             row = [
-                bm_tl.verts.new((cx + ((k / 4.0) - 0.5) * hw * 2.0, cy + math.sin(k * 1.8) * 0.012, cz))
+                bm_tl.verts.new((
+                    cx + ((k / 4.0) - 0.5) * hw * 2.0,
+                    cy + (0.5 * (math.sin(k * 1.8) + 1.0)) * 0.010,
+                    cz,
+                ))
                 for k in range(5)
             ]
             if prev is not None:
@@ -1037,31 +1096,42 @@ def _build_sculpted_head_and_headwear(
                     bm_tl.faces.new((prev[k], prev[k + 1], row[k + 1], row[k]))
             prev = row
         _add_armature_mesh_from_bmesh(
-            scene, "PixarTurbanTail", bm_tl, mat_headwrap, arm_obj, head_weight_fn, subsurf=2, solidify=0.010
+            scene, "PixarTurbanTail", bm_tl, mat_headwrap, arm_obj, turban_tail_weight_fn, subsurf=2, solidify=0.009
         )
 
     elif headwear_style == "desert_hood":
-        # Unified continuous Pixar desert traveler hood + draped shoulder capelet (ZERO horizontal seam!)
+        # Unified continuous Pixar desert traveler hood + draped shoulder capelet (ZERO horizontal seam, strictly outside cloak!)
         bm_h = bmesh.new()
-        n_arc = 34
+        n_arc = 38
         ang_s = math.radians(-58.0)
         ang_e = math.radians(238.0)
         hood_prof = [
-            (1.06, 0.348, 0.258, 0.055, 0.026),  # Deep flowing shoulder capelet edge
-            (1.19, 0.336, 0.236, 0.038, 0.020),
-            (1.31, 0.305, 0.210, 0.024, 0.014),  # Covers shoulder sockets seamlessly
-            (1.39, 0.215, 0.168, 0.020, 0.010),
-            (1.455, 0.124, 0.126, 0.012, 0.007), # Crisp neck indentation under cowl!
-            (1.545, 0.140, 0.156, 0.005, 0.006), # Curves gracefully out around head
-            (1.655, 0.146, 0.168, 0.003, 0.005), # Deep overhanging traveler hood brim
-            (1.745, 0.124, 0.158, 0.018, 0.003),
-            (1.808, 0.068, 0.126, 0.048, 0.0),   # Sculpted pointed hood crest
-            (1.828, 0.024, 0.088, 0.078, 0.0),
+            (1.04, 0.382, 0.284, 0.066, 0.028),  # Deep flowing shoulder capelet edge (+6.5cm outside cloak!)
+            (1.16, 0.366, 0.264, 0.052, 0.022),
+            (1.27, 0.348, 0.244, 0.036, 0.015),  # Covers shoulder sockets seamlessly
+            (1.355, 0.326, 0.220, 0.024, 0.010),
+            (1.415, 0.208, 0.168, 0.018, 0.006),
+            (1.460, 0.136, 0.134, 0.016, 0.005), # Crisp neck indentation under cowl (+2.4cm outside cloak collar!)
+            (1.545, 0.144, 0.158, 0.008, 0.005), # Curves gracefully out around head
+            (1.655, 0.148, 0.170, 0.005, 0.004), # Deep overhanging traveler hood brim
+            (1.745, 0.126, 0.160, 0.018, 0.003),
+            (1.808, 0.070, 0.128, 0.048, 0.0),   # Sculpted pointed hood crest
+            (1.828, 0.024, 0.090, 0.078, 0.0),
         ]
         def hood_cowl_weight(co):
-            if co.z < 1.38:
+            if co.z <= 1.42:
                 return _mantle_weights(co)
-            return head_weight_fn(co)
+            if co.z >= 1.50:
+                return head_weight_fn(co)
+            t = (co.z - 1.42) / 0.08
+            w_m = _mantle_weights(co)
+            w_h = head_weight_fn(co)
+            out = {}
+            for k, v in w_m.items():
+                out[k] = out.get(k, 0.0) + v * (1.0 - t)
+            for k, v in w_h.items():
+                out[k] = out.get(k, 0.0) + v * t
+            return out
 
         hrings = []
         for z, rx, ry, y_off, f_amp in hood_prof:
@@ -1069,8 +1139,9 @@ def _build_sculpted_head_and_headwear(
             for i in range(n_arc + 1):
                 u = i / n_arc
                 ang = ang_s + u * (ang_e - ang_s)
-                drop_z = -0.09 * max(0.0, math.sin(ang)) if z < 1.24 else 0.0
-                fold = math.sin(ang * 7.0 + 0.35) * f_amp
+                drop_z = -0.075 * max(0.0, math.sin(ang)) if z < 1.24 else 0.0
+                fold_raw = math.sin(ang * 7.0 + 0.35)
+                fold = (0.5 * (fold_raw + 1.0)) * f_amp
                 ring.append(bm_h.verts.new(((rx + fold) * math.cos(ang), (ry + fold) * math.sin(ang) + y_off, z + drop_z)))
             hrings.append(ring)
         for r_i in range(len(hrings) - 1):
@@ -1080,7 +1151,7 @@ def _build_sculpted_head_and_headwear(
         for i in range(n_arc):
             bm_h.faces.new((hrings[-1][i], hrings[-1][i + 1], peak))
         _add_armature_mesh_from_bmesh(
-            scene, "PixarDesertHood", bm_h, mat_headwrap, arm_obj, hood_cowl_weight, subsurf=2, solidify=0.016
+            scene, "PixarDesertHood", bm_h, mat_headwrap, arm_obj, hood_cowl_weight, subsurf=2, solidify=0.014
         )
 
     elif headwear_style == "kufi_seeker":
@@ -1118,19 +1189,32 @@ def _build_sculpted_head_and_headwear(
         )
 
     else:
-        # Neck-contoured flowing Ghutrah + double black Agal (cinches cleanly past the neck — ZERO cone look!)
+        # Neck-contoured sculpted Ghutrah + double black Agal tucked cleanly INSIDE the dark Bisht collar!
+        # Terminating neatly inside the collar cavity (`z=1.385..1.425`, recessed >7cm inside mantle/bisht)
+        # mathematically eliminates ANY white Ghutrah triangle poking through the back of the dark cloak!
+        def ghutrah_weight_fn(co):
+            if co.z <= 1.43:
+                return _spine_weights_at_z(co.z)
+            if co.z >= 1.51:
+                return {"mixamorig:Head": 1.0}
+            t = (co.z - 1.43) / 0.08
+            base = _spine_weights_at_z(co.z)
+            out = {k: v * (1.0 - t) for k, v in base.items()}
+            out["mixamorig:Head"] = out.get("mixamorig:Head", 0.0) + t
+            return out
+
         bm_g = bmesh.new()
-        n_arc = 32
+        n_arc = 36
         ang_s = math.radians(-42.0)
         ang_e = math.radians(222.0)
         gh_prof = [
-            (1.18, 0.275, 0.210, 0.068, 0.024),  # Soft back shoulder drape
-            (1.32, 0.240, 0.185, 0.048, 0.018),
-            (1.44, 0.132, 0.124, 0.022, 0.010),  # CRISP NECK CURVE!
-            (1.54, 0.122, 0.126, 0.012, 0.006),
-            (1.64, 0.124, 0.132, 0.006, 0.003),
-            (1.73, 0.120, 0.128, 0.004, 0.001),
-            (1.78, 0.092, 0.098, 0.004, 0.0),
+            (1.385, 0.088, 0.082, -0.002, 0.000),  # Tucked cleanly deep inside dark collar cavity
+            (1.425, 0.102, 0.094, 0.000, 0.002),   # Enters inside mantle/bisht collar (>6cm clearance!)
+            (1.468, 0.114, 0.112, 0.004, 0.006),   # Crisp sculpted neck drape immediately above collar
+            (1.535, 0.120, 0.124, 0.008, 0.008),   # Soft natural cloth drapery folds around neck & jaw
+            (1.635, 0.124, 0.132, 0.006, 0.005),   # Sculpted crown drape beneath Agal
+            (1.730, 0.120, 0.128, 0.004, 0.001),
+            (1.780, 0.092, 0.098, 0.004, 0.0),
             (1.805, 0.042, 0.046, 0.004, 0.0),
         ]
         grings = []
@@ -1149,7 +1233,7 @@ def _build_sculpted_head_and_headwear(
         for i in range(n_arc):
             bm_g.faces.new((grings[-1][i], grings[-1][i + 1], gc))
         _add_armature_mesh_from_bmesh(
-            scene, "PixarGhutrahDrape", bm_g, mat_headwrap, arm_obj, head_weight_fn, subsurf=2, solidify=0.012
+            scene, "PixarGhutrahDrape", bm_g, mat_headwrap, arm_obj, ghutrah_weight_fn, subsurf=2, solidify=0.010
         )
         for ag_i, ag_z in enumerate((1.732, 1.762)):
             bpy.ops.mesh.primitive_torus_add(
@@ -1234,8 +1318,9 @@ def try_apply_mixamo_animation(scene, arm_obj, mixamo_path, frame_count):
             tpb.keyframe_insert("rotation_euler", frame=f)
             applied_bones += 1
         # Layer phase-lagged secondary breeze follow-through onto cloak drapery bones
+        # (Strictly POSITIVE rx on downward CloakBack bone billows hem BACKWARD/+Y away from thobe!)
         wind = math.sin((prog - 0.14) * math.pi * 2.0)
-        for c_name, rx, rz in (("CloakBack", -(4.5 + 3.0 * wind), 3.0 * wind), ("CloakLeft", 2.5 * wind, -2.5), ("CloakRight", -2.5 * wind, 2.5)):
+        for c_name, rx, rz in (("CloakBack", 4.5 + 2.5 * abs(wind), 3.0 * wind), ("CloakLeft", 2.0 * abs(wind), 2.5), ("CloakRight", 2.0 * abs(wind), -2.5)):
             cpb = arm_obj.pose.bones.get(c_name)
             if cpb:
                 cpb.rotation_euler = (math.radians(rx), 0.0, math.radians(rz))
@@ -1334,30 +1419,34 @@ def _animate_pixar_skeleton(
         ring.parent = root_st
         return root_st
 
-    # NOTE ON BLENDER RIGHT-HAND RULE FOR DOWNWARD LIMB BONES (`head -> tail` along -Z):
-    # Local +Y = world -Z, local +X = world +X, local +Z = world +Y (BACK).
-    # Therefore NEGATIVE rx (-deg) swings arms/legs FORWARD (-Y toward front/chest/Mushaf)!
-    # Upward Spine/Head bones have local +Y = world +Z, so POSITIVE rx leans FORWARD (bow) & NEGATIVE rx looks UP!
+    # NOTE ON BLENDER RIGHT-HAND RULE FOR RIGGED BONES (VERIFIED IN BLENDER 4.2):
+    # - Upward Spine/Head bones (`head -> tail` along +Z): local +X = world +X, local +Y = world +Z (UP), local +Z = world -Y (FRONT).
+    #   POSITIVE rx bows FORWARD, NEGATIVE rx tilts head UP; `ry` is vertical YAW (turn left/right), `rz` is lateral ear-tilt.
+    # - Downward Arm/Leg/Cloak bones (`head -> tail` along -Z): local +X = world +X, local +Y = world -Z (DOWN), local +Z = world +Y (BACK).
+    #   NEGATIVE rx swings arms/legs FORWARD (-Y); POSITIVE rx swings BACKWARD (+Y).
+    #   Therefore `CloakBack` MUST ALWAYS use POSITIVE rx (+deg) so wind flare billows OUTWARD (+Y) away from the inner thobe!
+    #   For arms, `-rz` adducts LeftArm inward & abducts RightArm outward; `+rz` adducts RightArm inward & abducts LeftArm outward.
 
     if pose_id == "dua":
         for f in frames:
             t = (f - 1) / max(1, end_f - 1)
             breath = math.sin(t * math.pi)
             wind = math.sin(t * math.pi * 2.0)
-            _set_bone_rot(arm_obj, "mixamorig:Spine1", -2.5 - 3.0 * breath, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Spine2", -3.0 - 3.5 * breath, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Head", -12.0 - 6.0 * breath, 0.0, 3.0 * breath, f)
-            sh_lift = -(34.0 + 12.0 * breath)
-            el_bend = -(56.0 + 10.0 * breath)
-            _set_bone_rot(arm_obj, "mixamorig:LeftArm", sh_lift, 0.0, 8.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightArm", sh_lift, 0.0, -8.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine1", -2.0 - 2.5 * breath, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine2", -2.5 - 3.0 * breath, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Head", -12.0 - 6.0 * breath, 3.0 * breath, 0.0, f)
+            # Natural bent-elbow two-handed supplication (elbows comfortably close to ribs, cupped palms raised high!)
+            sh_lift = -(22.0 + 9.0 * breath)
+            el_bend = -(82.0 + 10.0 * breath)
+            _set_bone_rot(arm_obj, "mixamorig:LeftArm", sh_lift, 0.0, -4.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightArm", sh_lift, 0.0, 4.0, f)
             _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", el_bend, 0.0, -14.0, f)
             _set_bone_rot(arm_obj, "mixamorig:RightForeArm", el_bend, 0.0, 14.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftHand", -18.0, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightHand", -18.0, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "CloakBack", -(3.0 + 2.5 * wind), 0.0, 2.5 * wind, f)
-            _set_bone_rot(arm_obj, "CloakLeft", 2.0 * wind, 0.0, -3.0 * breath, f)
-            _set_bone_rot(arm_obj, "CloakRight", -2.0 * wind, 0.0, 3.0 * breath, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftHand", -14.0, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightHand", -14.0, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "CloakBack", 3.5 + 2.5 * abs(wind), 0.0, 2.5 * wind, f)
+            _set_bone_rot(arm_obj, "CloakLeft", 2.0 * abs(wind), 0.0, 2.5 * breath, f)
+            _set_bone_rot(arm_obj, "CloakRight", 2.0 * abs(wind), 0.0, -2.5 * breath, f)
 
     elif pose_id == "salah":
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.36, 0.012))
@@ -1376,15 +1465,16 @@ def _animate_pixar_skeleton(
         for f in frames:
             t = (f - 1) / max(1, end_f - 1)
             bow = math.sin(t * math.pi)
-            _set_bone_rot(arm_obj, "mixamorig:Spine", 10.0 + 28.0 * bow, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Spine1", 8.0 + 24.0 * bow, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Spine2", 6.0 + 16.0 * bow, 0.0, 0.0, f)
+            # Smooth distributed Qiyam -> respectful Ruku bow (hands folded over chest smoothly lowering toward knees!)
+            _set_bone_rot(arm_obj, "mixamorig:Spine", 6.0 + 16.0 * bow, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine1", 6.0 + 14.0 * bow, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine2", 4.0 + 10.0 * bow, 0.0, 0.0, f)
             _set_bone_rot(arm_obj, "mixamorig:Head", 8.0 + 6.0 * bow, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -(22.0 + 14.0 * bow), 0.0, 6.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(22.0 + 14.0 * bow), 0.0, -6.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -(34.0 - 16.0 * bow), 0.0, -18.0 * (1.0 - bow), f)
-            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(34.0 - 16.0 * bow), 0.0, 18.0 * (1.0 - bow), f)
-            _set_bone_rot(arm_obj, "CloakBack", -(4.0 + 4.0 * bow), 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -(18.0 + 18.0 * bow), 0.0, -6.0 * (1.0 - bow), f)
+            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(20.0 + 16.0 * bow), 0.0, 6.0 * (1.0 - bow), f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -(80.0 - 54.0 * bow), 0.0, -26.0 * (1.0 - bow), f)
+            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(84.0 - 58.0 * bow), 0.0, 28.0 * (1.0 - bow), f)
+            _set_bone_rot(arm_obj, "CloakBack", 3.5 + 3.0 * bow, 0.0, 0.0, f)
 
     elif pose_id == "sit_read":
         bpy.ops.mesh.primitive_cylinder_add(vertices=36, radius=0.46, depth=0.14, location=(0.0, -0.02, 0.07))
@@ -1430,19 +1520,21 @@ def _animate_pixar_skeleton(
             t = (f - 1) / max(1, end_f - 1)
             sway = math.sin(t * math.pi)
             _set_bone_loc(arm_obj, "mixamorig:Hips", (0.0, 0.0, -0.44), f)
-            _set_bone_rot(arm_obj, "mixamorig:Spine", 12.0 + 4.0 * sway, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Spine2", 10.0 + 4.0 * sway, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Head", 20.0 + 5.0 * sway, 0.0, -4.0 + 8.0 * t, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -36.0, 0.0, 8.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -40.0, 0.0, -14.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(40.0 + 10.0 * sway), 0.0, -8.0 + 10.0 * sway, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(42.0 + 8.0 * sway), 0.0, 12.0 + 12.0 * sway, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine", 10.0 + 3.0 * sway, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine1", 6.0 + 3.0 * sway, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine2", 6.0 + 3.0 * sway, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Head", 18.0 + 4.0 * sway, -5.0 + 10.0 * t, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -28.0, 0.0, -6.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -54.0, 0.0, -16.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(30.0 + 8.0 * sway), 0.0, 6.0 + 4.0 * sway, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(56.0 + 6.0 * sway), 0.0, 14.0 + 8.0 * sway, f)
+            _set_bone_rot(arm_obj, "CloakBack", 2.5, 0.0, 0.0, f)
 
     elif pose_id in ("walk", "walk_lantern", "walk_staff"):
         use_staff = pose_id == "walk_staff"
         if use_staff:
             staff = build_wooden_staff(f"TravelerStaff_{suffix}")
-            attach_to_bone(staff, "mixamorig:RightHand", (0.0, 0.04, 0.02), (math.radians(156.0), 0.0, 0.0))
+            attach_to_bone(staff, "mixamorig:RightHand", (0.0, 0.04, 0.02), (math.radians(174.0), 0.0, 0.0))
         elif lantern_builder_fn is not None:
             lantern = lantern_builder_fn(
                 scene,
@@ -1455,7 +1547,7 @@ def _animate_pixar_skeleton(
                 pal["glow"],
                 add_light=True,
             )
-            attach_to_bone(lantern, "mixamorig:RightHand", (0.0, 0.04, 0.02), (math.radians(42.0), 0.0, 0.0))
+            attach_to_bone(lantern, "mixamorig:RightHand", (0.0, 0.04, 0.02), (math.radians(82.0), 0.0, 0.0))
 
         stride_dist = 0.68
         for f in frames:
@@ -1469,24 +1561,26 @@ def _animate_pixar_skeleton(
             arm_obj.keyframe_insert("location", frame=f)
 
             swing = math.sin(phase)
-            _set_bone_rot(arm_obj, "mixamorig:Hips", 2.0, 2.5 * swing, -4.5 * swing, f)
-            _set_bone_rot(arm_obj, "mixamorig:Spine1", 3.0, -2.0 * swing, 5.5 * swing, f)
-            _set_bone_rot(arm_obj, "mixamorig:Head", -3.0, 0.0, -3.0 * swing, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftUpLeg", -22.0 * swing, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightUpLeg", 22.0 * swing, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftLeg", max(0.0, -swing) * 26.0, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightLeg", max(0.0, swing) * 26.0, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftArm", 18.0 * swing, 0.0, 5.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -(22.0 + 10.0 * max(0.0, -swing)), 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Hips", 2.0, 4.0 * swing, 1.5 * swing, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine1", 3.0, -5.0 * swing, -1.5 * swing, f)
+            _set_bone_rot(arm_obj, "mixamorig:Head", -3.0, 2.5 * swing, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftUpLeg", -20.0 * swing, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightUpLeg", 20.0 * swing, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftLeg", max(0.0, -swing) * 24.0, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightLeg", max(0.0, swing) * 24.0, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftArm", 16.0 * swing, 0.0, 3.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -(22.0 + 12.0 * max(0.0, -swing)), 0.0, -4.0, f)
             if use_staff:
-                _set_bone_rot(arm_obj, "mixamorig:RightArm", -(30.0 + 10.0 * swing), 0.0, -6.0, f)
-                _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(36.0 - 8.0 * swing), 0.0, 6.0, f)
+                # Grounded traveler stride: bent elbow holding vertical cedar staff comfortably beside body
+                _set_bone_rot(arm_obj, "mixamorig:RightArm", -(18.0 + 8.0 * swing), 0.0, 4.0, f)
+                _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(64.0 - 8.0 * swing), 0.0, 6.0, f)
             else:
-                _set_bone_rot(arm_obj, "mixamorig:RightArm", -(44.0 + 5.0 * swing), 0.0, -8.0, f)
-                _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(40.0 - 4.0 * swing), 0.0, 8.0, f)
-            _set_bone_rot(arm_obj, "CloakBack", -(8.0 + 4.0 * abs(swing)), 0.0, 4.0 * swing, f)
-            _set_bone_rot(arm_obj, "CloakLeft", 6.0 * swing, 0.0, -4.0, f)
-            _set_bone_rot(arm_obj, "CloakRight", -6.0 * swing, 0.0, 4.0, f)
+                # Classic bent-elbow lantern carry (95° natural forearm hold — never a stiff outstretched stick!)
+                _set_bone_rot(arm_obj, "mixamorig:RightArm", -(20.0 + 5.0 * swing), 0.0, 4.0, f)
+                _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(76.0 - 5.0 * swing), 0.0, 6.0, f)
+            _set_bone_rot(arm_obj, "CloakBack", 6.0 + 3.5 * abs(swing), 0.0, 3.5 * swing, f)
+            _set_bone_rot(arm_obj, "CloakLeft", 3.5 * abs(swing), 0.0, 3.5, f)
+            _set_bone_rot(arm_obj, "CloakRight", 3.5 * abs(swing), 0.0, -3.5, f)
 
     elif pose_id == "open_gate":
         for f in frames:
@@ -1496,30 +1590,38 @@ def _animate_pixar_skeleton(
             dy = -(t * 0.34) * math.cos(rot_z_rad)
             arm_obj.location = (root_loc[0] + dx, root_loc[1] + dy, root_loc[2])
             arm_obj.keyframe_insert("location", frame=f)
-            _set_bone_rot(arm_obj, "mixamorig:Spine1", 6.0 + 8.0 * push, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Head", -6.0 - 8.0 * push, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -(56.0 + 14.0 * push), 0.0, 8.0 + 16.0 * push, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(56.0 + 14.0 * push), 0.0, -(8.0 + 16.0 * push), f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -(24.0 - 12.0 * push), 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(24.0 - 12.0 * push), 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "CloakBack", -(6.0 + 6.0 * push), 0.0, 0.0, f)
+            # Dignified asymmetric gateway opening: torso turns gently toward the portal, right elbow bent
+            # gracefully pressing palm on the carved wooden door, left arm relaxed near waist (ZERO T-pose stick!)
+            _set_bone_rot(arm_obj, "mixamorig:Spine", 4.0 + 4.0 * push, -5.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine1", 4.0 + 5.0 * push, -7.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine2", 2.0 + 3.0 * push, -4.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Head", -6.0 - 6.0 * push, -4.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(26.0 + 10.0 * push), 0.0, 6.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(58.0 - 12.0 * push), 0.0, 14.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightHand", 22.0, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -(12.0 + 4.0 * push), 0.0, -4.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -(52.0 + 6.0 * push), 0.0, -18.0, f)
+            _set_bone_rot(arm_obj, "CloakBack", 4.5 + 3.5 * push, 0.0, 0.0, f)
 
     elif pose_id == "gaze_horizon":
         staff = build_wooden_staff(f"HorizonStaff_{suffix}")
-        attach_to_bone(staff, "mixamorig:RightHand", (0.0, 0.04, 0.02), (math.radians(156.0), 0.0, 0.0))
+        attach_to_bone(staff, "mixamorig:RightHand", (0.0, 0.04, 0.02), (math.radians(176.0), 0.0, 0.0))
 
         for f in frames:
             t = (f - 1) / max(1, end_f - 1)
             wind = math.sin(t * math.pi * 2.0)
-            _set_bone_rot(arm_obj, "mixamorig:Spine2", -3.0 + 2.0 * math.sin(t * math.pi), 0.0, 4.0 * t, f)
-            _set_bone_rot(arm_obj, "mixamorig:Head", -6.0 - 4.0 * t, 0.0, -5.0 + 12.0 * t, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -8.0, 0.0, 6.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -16.0, 0.0, -6.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightArm", -28.0, 0.0, -12.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -38.0, 0.0, 6.0, f)
-            _set_bone_rot(arm_obj, "CloakBack", -(9.0 + 5.5 * wind), 3.0 * wind, 6.0 * wind, f)
-            _set_bone_rot(arm_obj, "CloakLeft", 6.0 + 5.0 * wind, 0.0, -8.0 - 4.0 * wind, f)
-            _set_bone_rot(arm_obj, "CloakRight", 4.0 - 4.0 * wind, 0.0, 7.0 + 4.0 * wind, f)
+            # Contemplative horizon lookout: subtle torso/head yaw across vista, left hand folded near waist,
+            # right elbow comfortably bent holding vertical cedar staff planted beside shoulder!
+            _set_bone_rot(arm_obj, "mixamorig:Spine1", -1.5, 8.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine2", -2.5 + 1.5 * math.sin(t * math.pi), 6.0 + 4.0 * t, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Head", -7.0 - 4.0 * t, 8.0 + 10.0 * t, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -14.0, 0.0, -8.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -68.0, 0.0, -22.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightArm", -20.0, 0.0, 5.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -68.0, 0.0, 8.0, f)
+            _set_bone_rot(arm_obj, "CloakBack", 7.0 + 4.0 * abs(wind), 2.5 * wind, 4.5 * wind, f)
+            _set_bone_rot(arm_obj, "CloakLeft", 4.0 + 3.0 * abs(wind), 0.0, 5.5 + 2.5 * wind, f)
+            _set_bone_rot(arm_obj, "CloakRight", 3.0 + 2.5 * abs(wind), 0.0, -5.0 - 2.5 * wind, f)
 
     elif pose_id == "give_sadaqah":
         mat_pouch_cloth = _make_pixar_cloth_mat(
@@ -1579,37 +1681,40 @@ def _animate_pixar_skeleton(
         for f in frames:
             t = (f - 1) / max(1, end_f - 1)
             give = math.sin(t * math.pi * 0.65)
-            _set_bone_rot(arm_obj, "mixamorig:Spine1", 6.0 + 8.0 * give, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Head", 8.0 + 4.0 * give, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(34.0 + 22.0 * give), 0.0, -6.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(36.0 - 10.0 * give), 0.0, 8.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -(22.0 + 8.0 * give), 0.0, 6.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -44.0, 0.0, -22.0, f)
-            _set_bone_rot(arm_obj, "CloakBack", -(3.0 + 3.0 * give), 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine1", 5.0 + 7.0 * give, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Head", 7.0 + 4.0 * give, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(24.0 + 16.0 * give), 0.0, 5.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(60.0 - 12.0 * give), 0.0, 12.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -(18.0 + 6.0 * give), 0.0, -8.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -74.0, 0.0, -24.0, f)
+            _set_bone_rot(arm_obj, "CloakBack", 3.5 + 2.5 * give, 0.0, 0.0, f)
 
     elif pose_id == "perform_wudu":
         for f in frames:
             t = (f - 1) / max(1, end_f - 1)
             wash = math.sin(t * math.pi * 2.0)
-            _set_bone_rot(arm_obj, "mixamorig:Spine1", 14.0 + 5.0 * abs(wash), 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Head", 18.0 + 4.0 * abs(wash), 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -(34.0 + 8.0 * wash), 0.0, 6.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(34.0 - 8.0 * wash), 0.0, -6.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -(42.0 + 12.0 * wash), 0.0, -14.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(42.0 - 12.0 * wash), 0.0, 14.0, f)
-            _set_bone_rot(arm_obj, "CloakBack", -4.0, 0.0, 0.0, f)
+            # Distinct humble forward stoop over water basin with cupped inward-bent hands washing rhythmically
+            _set_bone_rot(arm_obj, "mixamorig:Spine", 10.0 + 3.0 * abs(wash), 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine1", 10.0 + 4.0 * abs(wash), 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine2", 6.0 + 2.0 * abs(wash), 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Head", 20.0 + 4.0 * abs(wash), 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -(24.0 + 7.0 * wash), 0.0, -9.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(24.0 - 7.0 * wash), 0.0, 9.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -(58.0 + 10.0 * wash), 0.0, -18.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(58.0 - 10.0 * wash), 0.0, 18.0, f)
+            _set_bone_rot(arm_obj, "CloakBack", 4.0, 0.0, 0.0, f)
 
     else:
         for f in frames:
             t = (f - 1) / max(1, end_f - 1)
             bow = math.sin(t * math.pi)
-            _set_bone_rot(arm_obj, "mixamorig:Spine1", 5.0 + 9.0 * bow, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Head", 6.0 + 8.0 * bow, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -12.0, 0.0, 6.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -22.0, 0.0, -10.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(32.0 + 12.0 * bow), 0.0, 14.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(62.0 + 12.0 * bow), 0.0, 30.0, f)
-            _set_bone_rot(arm_obj, "CloakBack", -(3.0 + 2.5 * bow), 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine1", 4.0 + 8.0 * bow, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Head", 6.0 + 7.0 * bow, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftArm", -10.0, 0.0, -4.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -28.0, 0.0, -10.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightArm", -(22.0 + 8.0 * bow), 0.0, 12.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(78.0 + 10.0 * bow), 0.0, 28.0, f)
+            _set_bone_rot(arm_obj, "CloakBack", 3.0 + 2.5 * bow, 0.0, 0.0, f)
 
     _apply_bezier_smooth_curves(arm_obj)
 

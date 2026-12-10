@@ -939,6 +939,9 @@ async function postToTikTokUploaderApi(payload: Record<string, any>): Promise<{ 
   const bodyStr = JSON.stringify(payload);
   const BufferMod = (await import("node:buffer")).Buffer;
 
+  const uploadTimeoutSec = Math.max(60, Number(process.env.TIKTOK_UPLOAD_TIMEOUT_SEC || 300));
+  const socketTimeoutMs = (uploadTimeoutSec + 30) * 1000;
+
   return await new Promise((resolve, reject) => {
     const req = httpMod.request(
       {
@@ -950,7 +953,7 @@ async function postToTikTokUploaderApi(payload: Record<string, any>): Promise<{ 
           "Content-Type": "application/json",
           "Content-Length": BufferMod.byteLength(bodyStr, "utf-8"),
         },
-        timeout: 450_000,
+        timeout: socketTimeoutMs,
       },
       (res) => {
         const chunks: any[] = [];
@@ -968,7 +971,7 @@ async function postToTikTokUploaderApi(payload: Record<string, any>): Promise<{ 
       },
     );
     req.on("timeout", () => {
-      req.destroy(new Error("Качването в TikTok превиши лимита от 7.5 минути (timeout)."));
+      req.destroy(new Error(`Качването в TikTok превиши лимита от ${Math.round(socketTimeoutMs / 1000)}s (timeout).`));
     });
     req.on("error", (err) => reject(err));
     req.write(bodyStr);

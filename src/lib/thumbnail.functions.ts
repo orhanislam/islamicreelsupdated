@@ -581,10 +581,10 @@ export async function generateViralThumbnailCore(
   }
 
   // Option 2: Sourcing via Pexels with 3-Tier Halal Guardrails & Multi-Page Deduplication
-  if (!chosenBuffer) {
+  const pexelsApiKey = (process.env.PEXELS_API_KEY || "").trim();
+  if (!chosenBuffer && pexelsApiKey) {
     try {
-      const apiKey = process.env.PEXELS_API_KEY;
-      if (!apiKey) throw new Error("No Pexels API Key");
+      const apiKey = pexelsApiKey;
 
       const baseTheme = getDiverseHalalThemeForThumbnail({
         title: finalTitle,
@@ -660,7 +660,10 @@ export async function generateViralThumbnailCore(
         }
       }
     } catch (err) {
-      console.warn("[thumbnail] Halal Pexels search encountered error:", err);
+      console.warn(
+        "[thumbnail] Halal Pexels search encountered error:",
+        err instanceof Error ? err.message : err,
+      );
     }
   }
 

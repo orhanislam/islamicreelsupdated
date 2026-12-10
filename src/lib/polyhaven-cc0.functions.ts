@@ -92,6 +92,31 @@ const catalogCache: Partial<Record<PolyHavenAssetType, { fetchedAt: number; data
 
 async function getPolyHavenPaths() {
   const path = await import("node:path");
+  const fs = (await import("node:fs")).promises;
+  const os = await import("node:os");
+  const customEnv = (process.env.NUR_POLYHAVEN_CACHE_DIR || "").trim();
+  if (customEnv) {
+    const expanded = customEnv.startsWith("~/") ? path.join(os.homedir(), customEnv.slice(2)) : customEnv;
+    const baseDir = path.resolve(expanded);
+    const hdrisDir = path.join(baseDir, "hdris");
+    const texturesDir = path.join(baseDir, "textures");
+    const modelsDir = path.join(baseDir, "models");
+    await Promise.all([
+      fs.mkdir(baseDir, { recursive: true }),
+      fs.mkdir(hdrisDir, { recursive: true }),
+      fs.mkdir(texturesDir, { recursive: true }),
+      fs.mkdir(modelsDir, { recursive: true }),
+    ]);
+    return {
+      baseDir,
+      hdrisDir,
+      texturesDir,
+      modelsDir,
+      registryPath: path.join(baseDir, "polyhaven_registry.json"),
+      registryRelKey: "polyhaven_cc0_cache/polyhaven_registry.json",
+      isExternalCacheDir: true,
+    };
+  }
   const [baseDir, hdrisDir, texturesDir, modelsDir] = await Promise.all([
     getStudioSubdirPath("polyhaven_cc0_cache"),
     getStudioSubdirPath("polyhaven_cc0_cache", "hdris"),
@@ -105,6 +130,7 @@ async function getPolyHavenPaths() {
     modelsDir,
     registryPath: path.join(baseDir, "polyhaven_registry.json"),
     registryRelKey: "polyhaven_cc0_cache/polyhaven_registry.json",
+    isExternalCacheDir: false,
   };
 }
 
@@ -114,9 +140,11 @@ async function ensurePolyHavenDirs() {
 
 export async function readPolyHavenRegistryDirect(): Promise<PolyHavenCachedRecord[]> {
   const fs = (await import("node:fs")).promises;
-  const { registryRelKey } = await getPolyHavenPaths();
+  const { registryRelKey, registryPath, isExternalCacheDir } = await getPolyHavenPaths();
   try {
-    const parsed = await readCollectionJson<PolyHavenCachedRecord[]>(registryRelKey, []);
+    const parsed = isExternalCacheDir
+      ? JSON.parse(await fs.readFile(registryPath, "utf-8").catch(() => "[]"))
+      : await readCollectionJson<PolyHavenCachedRecord[]>(registryRelKey, []);
     if (!Array.isArray(parsed)) return [];
     // Verify each cached entry still exists on disk
     const valid: PolyHavenCachedRecord[] = [];
@@ -147,11 +175,19 @@ async function withPolyHavenRegistryLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 async function writePolyHavenRegistryDirect(records: PolyHavenCachedRecord[]): Promise<void> {
-  const { registryRelKey } = await ensurePolyHavenDirs();
-  await mutateCollectionJson<PolyHavenCachedRecord[]>(registryRelKey, [], () => ({
-    next: Array.isArray(records) ? records : [],
-    mirrorKey: "polyhaven_registry",
-  }));
+  const fs = (await import("node:fs")).promises;
+  const { registryRelKey, registryPath, isExternalCacheDir } = await ensurePolyHavenDirs();
+  const nextArr = Array.isArray(records) ? records : [];
+  if (isExternalCacheDir) {
+    const tmpPath = `${registryPath}.tmp`;
+    await fs.writeFile(tmpPath, JSON.stringify(nextArr, null, 2), "utf-8");
+    await fs.rename(tmpPath, registryPath);
+  } else {
+    await mutateCollectionJson<PolyHavenCachedRecord[]>(registryRelKey, [], () => ({
+      next: nextArr,
+      mirrorKey: "polyhaven_registry",
+    }));
+  }
   emitStudioEvent({
     type: "meshy:updated",
     reason: "polyhaven_updated",

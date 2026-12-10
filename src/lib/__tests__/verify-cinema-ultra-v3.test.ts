@@ -375,6 +375,58 @@ async function runTests() {
       "Workflow must render >= 24 native lossless PNG frames per shard",
     );
     assert.ok(wfSrc.includes("nur-polyhaven-4k-v3"), "Workflow must cache 4K Poly Haven assets");
+    assert.ok(wfSrc.includes("NUR_POLYHAVEN_CACHE_DIR"), "Workflow must decouple Poly Haven cache from studio state");
+    assert.ok(wfSrc.includes("TIKTOK_UPLOAD_TIMEOUT_SEC"), "Workflow must bound TikTok Playwright upload timeout");
+    assert.ok(wfSrc.includes("Prune heavy media"), "Workflow must prune heavy MP4s before saving nur-studio-state");
+  });
+
+  // 8. Stage 3 Determinism, Reliability & 3D Clipping Regression Guards
+  await check("Stage 3 preserves prepared storyboard, fixes mutateStudioJobs cleanup, and remaps 3D character QA defects", async () => {
+    const renderFnSrc = await fs.readFile(path.resolve(process.cwd(), "src/lib/render.functions.ts"), "utf-8");
+    assert.ok(
+      renderFnSrc.includes("forceReuseStoryboard: Boolean(data?._preparedShardStoryboard && data?.forceReuseStoryboard)"),
+      "startServerRenderJobDirect must NOT clobber forceReuseStoryboard for Stage 1 prepared shard storyboards",
+    );
+    assert.ok(
+      renderFnSrc.includes("NUR_DISABLE_SERVER_RECOVERY"),
+      "scheduleServerMaintenance must honor NUR_DISABLE_SERVER_RECOVERY in one-shot CI runs",
+    );
+
+    const stageSrc = await fs.readFile(path.resolve(process.cwd(), "scripts/run-github-autopilot-stage.ts"), "utf-8");
+    assert.ok(
+      !stageSrc.includes("mutateStudioJobs((jobs)"),
+      "run-github-autopilot-stage.ts must pass ({ jobs, save }) to mutateStudioJobs, never (jobs)",
+    );
+    assert.ok(
+      stageSrc.includes("isTikTokDirectUploadBusy"),
+      "Stage 3 polling loop must include publish grace window while TikTok upload is active",
+    );
+
+    const clipPlan = await buildInPlaceQaRepairPlan({
+      jobId: "test_clip_1",
+      currentTitle: "[Сура Ал-Анбия 21:83] Дуата на Айюб",
+      jobData: { bulgarian: "Господи, сполетя ме беда, а Ти си Най-милосърдният.", visualMode: "meshy_blender_3d" },
+      qaReport: {
+        passed: false,
+        score: 75,
+        technicalPassed: true,
+        visualPassed: false,
+        resolution: "1080x1920",
+        fps: 60,
+        durationSec: 45,
+        fileSizeBytes: 85_000_000,
+        meanVolumeDb: -16,
+        issues: ["3D дефект (mesh clipping): бялата долна дреха пробива през гърба на тъмното наметало на героя."],
+        visualSummary: "Mesh clipping on back of cloak.",
+        checkedAt: Date.now(),
+      },
+      attemptNumber: 1,
+    });
+    assert.equal(clipPlan.repairedJobData._qaAvoidNative3DCharacterShards, true);
+
+    const charPy = await fs.readFile(path.resolve(process.cwd(), "scripts/blender_3d_pixar_character.py"), "utf-8");
+    assert.ok(charPy.includes("def _spine_weights_at_z"), "Character rig must use unified lockstep spine weights");
+    assert.ok(charPy.includes("def ghutrah_weight_fn"), "Ghutrah drape must share collar spine weights to eliminate back clipping");
   });
 
   console.log(`\n🎉 ALL ${passed} Cinema Ultra 3.0 verification checks PASSED!`);

@@ -2291,6 +2291,10 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   wordTimings: hasExactWordTimings ? data.bulgarianWordTimings : undefined,
                   overlayOn3DBackground: true,
                   skipLiveAgents: false,
+                  skipLiveCoder:
+                    resolvedVisualMode === "meshy_blender_3d" &&
+                    (data.kidsCinemaCharacters || data.kidsCinema?.characterMode || "shaykh_3d_halal") !==
+                      "faceless_silhouettes",
                   qaRepairFeedback:
                     typeof data._qaRepairFeedback === "string" && data._qaRepairFeedback.trim()
                       ? data._qaRepairFeedback.trim()
@@ -2303,7 +2307,11 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 generateLiveShotPromptsAndCode,
                 synthesizeUniqueLive3DSpecForSentence,
               } = await import("./live-animation-agents");
-              if (!canReusePreStoryboard && motionPlan.scenes.every((s: any) => !s?.liveCodeVerified)) {
+              const needsLiveCode =
+                resolvedVisualMode !== "meshy_blender_3d" ||
+                (data.kidsCinemaCharacters || data.kidsCinema?.characterMode || "shaykh_3d_halal") ===
+                  "faceless_silhouettes";
+              if (needsLiveCode && !canReusePreStoryboard && motionPlan.scenes.every((s: any) => !s?.liveCodeVerified)) {
                 const liveFallback = await generateLiveShotPromptsAndCode({
                   title: data.title || "Ислямско напомняне",
                   palette: motionPlan.palette,
@@ -2324,42 +2332,44 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   }
                 }
               }
-              const usedSigs = new Set<string>();
-              for (const sc of motionPlan.scenes) {
-                const remixedSpec = synthesizeUniqueLive3DSpecForSentence({
-                  spokenText: sc.spokenText || "",
-                  sceneIndex: sc.index,
-                  totalScenes: motionPlan.scenes.length,
-                  paletteId: motionPlan.paletteId,
-                  videoLiveNonce: liveRenderSeed,
-                  usedSignatures: usedSigs,
-                  aiOverrides: sc.liveFramePrompt?.live3DSpec,
-                  storyScene: sc.blenderStoryScene,
-                  useCharacter: sc.liveFramePrompt?.useCharacter,
-                });
-                if (sc.liveFramePrompt) {
-                  sc.liveFramePrompt = { ...sc.liveFramePrompt, live3DSpec: remixedSpec };
-                } else {
-                  sc.liveFramePrompt = {
+              if (!(canReusePreStoryboard && Boolean(data._preparedShardStoryboard))) {
+                const usedSigs = new Set<string>();
+                for (const sc of motionPlan.scenes) {
+                  const remixedSpec = synthesizeUniqueLive3DSpecForSentence({
+                    spokenText: sc.spokenText || "",
                     sceneIndex: sc.index,
-                    shotTitleBg: `${sc.headlineTop || ""} ${sc.headlineAccent || ""}`.trim() || `СЦЕНА ${sc.index + 1}`,
-                    stageIntegrationNote: "Live procedural 1080p world",
-                    startX: 460,
-                    endX: 540,
-                    startDepth: 0.25,
-                    endDepth: 0.15,
-                    keyframes: {
-                      p00_start: sc.spokenText || "",
-                      p33_action: sc.spokenText || "",
-                      p66_climax: sc.spokenText || "",
-                      p100_resolve: sc.spokenText || "",
-                    },
-                    propsAndEffects: [],
-                    useCharacter: true,
-                    symbolicOnly: false,
-                    blenderStoryScene: sc.blenderStoryScene || "story_sanctuary_gate_opening",
-                    live3DSpec: remixedSpec,
-                  };
+                    totalScenes: motionPlan.scenes.length,
+                    paletteId: motionPlan.paletteId,
+                    videoLiveNonce: liveRenderSeed,
+                    usedSignatures: usedSigs,
+                    aiOverrides: sc.liveFramePrompt?.live3DSpec,
+                    storyScene: sc.blenderStoryScene,
+                    useCharacter: sc.liveFramePrompt?.useCharacter,
+                  });
+                  if (sc.liveFramePrompt) {
+                    sc.liveFramePrompt = { ...sc.liveFramePrompt, live3DSpec: remixedSpec };
+                  } else {
+                    sc.liveFramePrompt = {
+                      sceneIndex: sc.index,
+                      shotTitleBg: `${sc.headlineTop || ""} ${sc.headlineAccent || ""}`.trim() || `СЦЕНА ${sc.index + 1}`,
+                      stageIntegrationNote: "Live procedural 1080p world",
+                      startX: 460,
+                      endX: 540,
+                      startDepth: 0.25,
+                      endDepth: 0.15,
+                      keyframes: {
+                        p00_start: sc.spokenText || "",
+                        p33_action: sc.spokenText || "",
+                        p66_climax: sc.spokenText || "",
+                        p100_resolve: sc.spokenText || "",
+                      },
+                      propsAndEffects: [],
+                      useCharacter: true,
+                      symbolicOnly: false,
+                      blenderStoryScene: sc.blenderStoryScene || "story_sanctuary_gate_opening",
+                      live3DSpec: remixedSpec,
+                    };
+                  }
                 }
               }
             } catch (liveSpecErr) {
@@ -2451,6 +2461,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     characterMode: resolvedCharacterMode,
                     fastQaRepairReuseCache: Boolean(data._fastQaRepairReuseCache),
                     forceUltraCrispPass: Boolean(data._forceUltraCrispBlenderPass),
+                    qaAvoidNative3DCharacterShards: Boolean(data._qaAvoidNative3DCharacterShards),
                     exportShardsManifestDir: exportShardsDir || undefined,
                     preRenderedShardsDir: (process.env.BLENDER_PRERENDERED_SHARDS_DIR || "").trim() || undefined,
                     shouldAbort: () => Boolean(activeJobId && cancelledRenderJobIds.has(activeJobId)),
@@ -3352,7 +3363,15 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   await fs.copyFile(outPath, dest);
                   await fs.unlink(outPath).catch(() => {});
                 });
-                resolve(JSON.stringify({ directWrite: true, filePath: dest, size: stat.size, auditReport }));
+                resolve(
+                  JSON.stringify({
+                    directWrite: true,
+                    filePath: dest,
+                    size: stat.size,
+                    auditReport,
+                    renderQualityTelemetry: (data as any)._renderQualityTelemetry,
+                  }),
+                );
               } else {
                 const buf = await fs.readFile(outPath);
                 resolve(buf.toString("base64"));
@@ -4425,6 +4444,9 @@ async function processRenderQueue() {
             if (parsed.auditReport) {
               parsedAuditReport = parsed.auditReport;
             }
+            if (parsed.renderQualityTelemetry) {
+              item.data = { ...(item.data || {}), _renderQualityTelemetry: parsed.renderQualityTelemetry };
+            }
           } catch {}
         }
 
@@ -4435,6 +4457,9 @@ async function processRenderQueue() {
 
         activeRenderProgressMap.set(item.id, 99);
         const MAX_IN_PLACE_QA_REPAIRS = 2;
+        const qaRepairDeadlineMs = Number(process.env.NUR_QA_REPAIR_DEADLINE_MS || 0);
+        const canStillAffordQaRepair = () =>
+          !qaRepairDeadlineMs || !Number.isFinite(qaRepairDeadlineMs) || Date.now() < qaRepairDeadlineMs;
         let inPlaceRepairAttempt = Number(item.data?._qaRepairAttempt || 0);
         let socialKit = await generateAndStorePostRenderSocialKit({
           jobId: item.id,
@@ -4443,12 +4468,13 @@ async function processRenderQueue() {
           isAutopilot: jobIsAutopilot,
           dispatchWebhook: true,
           mp4FilePath: targetMp4,
-          allowInPlaceQaDefer: inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS,
+          allowInPlaceQaDefer: inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS && canStillAffordQaRepair(),
         });
 
         while (
           (socialKit as any).qaBlockedNeedsRepair &&
           inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS &&
+          canStillAffordQaRepair() &&
           !cancelledRenderJobIds.has(item.id)
         ) {
           inPlaceRepairAttempt++;
@@ -4522,6 +4548,9 @@ async function processRenderQueue() {
               const parsedRep = JSON.parse(repairedResult);
               if (parsedRep.directWrite && parsedRep.filePath) repDirectWrite = true;
               if (parsedRep.auditReport) parsedAuditReport = parsedRep.auditReport;
+              if (parsedRep.renderQualityTelemetry) {
+                item.data = { ...(item.data || {}), _renderQualityTelemetry: parsedRep.renderQualityTelemetry };
+              }
             } catch {}
           }
           if (!repDirectWrite && typeof repairedResult === "string") {
@@ -4538,7 +4567,7 @@ async function processRenderQueue() {
             dispatchWebhook: true,
             skipExternalWebhookOnly: true,
             mp4FilePath: targetMp4,
-            allowInPlaceQaDefer: inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS,
+            allowInPlaceQaDefer: inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS && canStillAffordQaRepair(),
           });
 
           if ((socialKit as any).qaReport?.passed) {
@@ -4728,7 +4757,7 @@ export async function startServerRenderJobDirect(input: {
         ...data,
         isAutopilot: true,
         liveRenderSeed: jobLiveRenderSeed,
-        forceReuseStoryboard: false,
+        forceReuseStoryboard: Boolean(data?._preparedShardStoryboard && data?.forceReuseStoryboard),
       }
     : {
         ...data,
@@ -5185,22 +5214,24 @@ export function scheduleServerMaintenance() {
   rt.maintenanceTimerStarted = true;
   console.log("[server-maintenance] Automatic server health & temp cleanup worker initialized.");
 
-  const bootTimer = setTimeout(() => {
-    recoverInterruptedJobs().catch((e) =>
-      console.error("[server-maintenance] Boot recovery error:", e),
-    );
-  }, 3 * 1000);
-  bootTimer?.unref?.();
-
-  // 30-second self-healing queue watchdog: guarantees queued videos NEVER stay stuck idle
-  const queueWatchdog = setInterval(() => {
-    if (!getRenderRuntime().isQueueProcessing) {
+  if (process.env.NUR_DISABLE_SERVER_RECOVERY !== "true") {
+    const bootTimer = setTimeout(() => {
       recoverInterruptedJobs().catch((e) =>
-        console.error("[server-watchdog] Queue watchdog error:", e),
+        console.error("[server-maintenance] Boot recovery error:", e),
       );
-    }
-  }, 30 * 1000);
-  queueWatchdog?.unref?.();
+    }, 3 * 1000);
+    bootTimer?.unref?.();
+
+    // 30-second self-healing queue watchdog: guarantees queued videos NEVER stay stuck idle
+    const queueWatchdog = setInterval(() => {
+      if (!getRenderRuntime().isQueueProcessing) {
+        recoverInterruptedJobs().catch((e) =>
+          console.error("[server-watchdog] Queue watchdog error:", e),
+        );
+      }
+    }, 30 * 1000);
+    queueWatchdog?.unref?.();
+  }
 
   const maintInterval = setInterval(
     () => {
@@ -5208,9 +5239,11 @@ export function scheduleServerMaintenance() {
       aggressivelyCleanServerDisk(false).catch((e) =>
         console.error("[server-maintenance] Scheduled cleanup error:", e),
       );
-      recoverInterruptedJobs().catch((e) =>
-        console.error("[server-maintenance] Scheduled recovery error:", e),
-      );
+      if (process.env.NUR_DISABLE_SERVER_RECOVERY !== "true") {
+        recoverInterruptedJobs().catch((e) =>
+          console.error("[server-maintenance] Scheduled recovery error:", e),
+        );
+      }
     },
     6 * 60 * 60 * 1000,
   );

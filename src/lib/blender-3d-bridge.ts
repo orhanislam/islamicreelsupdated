@@ -214,6 +214,7 @@ export async function renderBlender3DAssetsForVideo(params: {
   liveVideoNonce?: number;
   fastQaRepairReuseCache?: boolean;
   maxWorldsOverride?: number;
+  skipWorlds?: boolean;
 }): Promise<Blender3DAssetBundle | null> {
   if (!import.meta.env?.SSR && typeof process === "undefined") {
     return null;
@@ -293,18 +294,20 @@ export async function renderBlender3DAssetsForVideo(params: {
       headlineAccent: sc.headlineAccent || "",
     }));
 
-    // 3. Collect distinct 3D worlds (cap at 3 unique Cycles worlds per video on 1-vCPU VPS for ~2 min total speed!)
+    // 3. Collect distinct 3D worlds (skipped completely when Stage 3 hydrates native 1080p animated shards!)
     const maxWorlds = params.maxWorldsOverride ?? Number(process.env.BLENDER_MAX_WORLDS || 3);
     const chosenWorlds: string[] = [];
-    for (let i = 0; i < (params.plan.scenes || []).length; i++) {
-      const sc = params.plan.scenes[i];
-      const wId = mapSceneWorldToBlenderWorldId(sc.customBlueprint?.world, i);
-      if (!chosenWorlds.includes(wId) && chosenWorlds.length < Math.max(1, maxWorlds)) {
-        chosenWorlds.push(wId);
+    if (!params.skipWorlds) {
+      for (let i = 0; i < (params.plan.scenes || []).length; i++) {
+        const sc = params.plan.scenes[i];
+        const wId = mapSceneWorldToBlenderWorldId(sc.customBlueprint?.world, i);
+        if (!chosenWorlds.includes(wId) && chosenWorlds.length < Math.max(1, maxWorlds)) {
+          chosenWorlds.push(wId);
+        }
       }
-    }
-    if (chosenWorlds.length === 0) {
-      chosenWorlds.push("mosque_courtyard_3d");
+      if (chosenWorlds.length === 0) {
+        chosenWorlds.push("mosque_courtyard_3d");
+      }
     }
 
     const { getStudioDataDir } = await import("./studio-storage");
@@ -329,6 +332,7 @@ export async function renderBlender3DAssetsForVideo(params: {
       titleLines: params.text3d?.titleLines || [],
       headlines,
       skipHeadlinesAtlas: true,
+      skipWorlds: Boolean(params.skipWorlds),
       words: Array.from(wordMap.values()),
       worlds: chosenWorlds,
       worldResX: Number(process.env.BLENDER_WORLD_WIDTH || 576),
@@ -462,6 +466,8 @@ export async function renderMeshyBlender3DStoryBundle(params: {
   fastQaRepairReuseCache?: boolean;
   /** Force full 1080p Ultra-Crisp pass (disables cache reuse and boosts Cycles samples on QA blur recovery). */
   forceUltraCrispPass?: boolean;
+  /** When true (during QA self-repair after a 3D character clipping/pose defect), remap beats onto clean symbolic Stage 2 shards. */
+  qaAvoidNative3DCharacterShards?: boolean;
   /** Optional directory containing pre-rendered 8-way GitHub Actions matrix shards (Stage 3 Assemble). */
   preRenderedShardsDir?: string;
   /** Optional: when set, writes sharded manifest_in.json + beat map to this dir and returns early (Stage 1 Prepare). */
@@ -499,15 +505,33 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     return null;
   }
 
+  // Read Stage 1 shard_beat_map.json up front so Stage 3 reuses Stage 1's exact liveVideoNonce & sceneCount!
+  let preRenderedBeatMapMeta: { liveVideoNonce?: number; sceneCount?: number } | null = null;
+  if (effectivePreRenderedShardsDir) {
+    try {
+      const bmRaw = JSON.parse(
+        await fs.readFile(path.join(path.resolve(effectivePreRenderedShardsDir), "shard_beat_map.json"), "utf-8"),
+      );
+      if (bmRaw && typeof bmRaw === "object") {
+        preRenderedBeatMapMeta = {
+          liveVideoNonce: typeof bmRaw.liveVideoNonce === "number" ? bmRaw.liveVideoNonce : undefined,
+          sceneCount: typeof bmRaw.sceneCount === "number" ? bmRaw.sceneCount : undefined,
+        };
+      }
+    } catch {}
+  }
+
   const liveFreshMode =
     (LIVE_FRESH_3D_BACKGROUNDS_DEFAULT && !params.fastQaRepairReuseCache) || Boolean(params.forceUltraCrispPass);
   const liveVideoNonce =
-    params.fastQaRepairReuseCache && !params.forceUltraCrispPass
-      ? 0
-      : (crypto.randomBytes(4).readUInt32LE(0) & 0x7fffffff) || 1;
+    typeof preRenderedBeatMapMeta?.liveVideoNonce === "number" && preRenderedBeatMapMeta.liveVideoNonce > 0
+      ? preRenderedBeatMapMeta.liveVideoNonce & 0x7fffffff
+      : params.fastQaRepairReuseCache && !params.forceUltraCrispPass
+        ? 0
+        : (crypto.randomBytes(4).readUInt32LE(0) & 0x7fffffff) || 1;
 
-  // 1. Render 3D Typography (Title + Headlines + Word-Synced 3D Subtitle Atlases) via Blender 3D Studio
-  //    (Skipped during Stage 1 Prepare when only exporting the 3D scene shards manifest!)
+  // 1. Render 3D Typography (Title + Word-Synced 3D Subtitle Atlases) via Blender 3D Studio
+  //    (Skipped during Stage 1 Prepare; skips unused static 576x1024 3D worlds when hydrating Stage 2 1080p shards!)
   const baseBundle =
     params.exportShardsManifestDir || !blenderBin
       ? null
@@ -521,6 +545,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
           liveVideoNonce,
           fastQaRepairReuseCache: params.fastQaRepairReuseCache && !params.forceUltraCrispPass,
           maxWorldsOverride: process.env.BLENDER_MAX_WORLDS ? Number(process.env.BLENDER_MAX_WORLDS) : 1,
+          skipWorlds: Boolean(effectivePreRenderedShardsDir),
         });
 
   const storyOutDir = params.exportShardsManifestDir
@@ -1079,31 +1104,36 @@ export async function renderMeshyBlender3DStoryBundle(params: {
               storyScene: s.storyScene,
               symbolicOnly: Boolean(s.live3DSpec?.symbolicOnly),
             }));
-      let rot = 0;
+      // Track usage counts per rendered shard so ALL 8 rendered scenes distribute evenly across 25 beats
+      // (fixes legacy shared-rot bug where symbolic length-2 pool reset rot to 0/1 and starved shards 8/10/12!)
+      const usageCount = new Map<number, number>();
+      for (const w of pool) usageCount.set(w.index, 0);
+      for (const targetIdx of sceneToRenderedIndex.values()) {
+        usageCount.set(targetIdx, (usageCount.get(targetIdx) || 0) + 1);
+      }
       for (const beat of deferredLiveOverflowBeats) {
         const prevIdx = sceneToRenderedIndex.get(beat.index - 1);
         const nextIdx = sceneToRenderedIndex.get(beat.index + 1);
         const sameSymPool = pool.filter((w) => w.symbolicOnly === beat.symbolicOnly);
         const matchPool = sameSymPool.length > 0 ? sameSymPool : pool;
-        const sameSceneMatch = matchPool.find(
-          (w) => w.storyScene === beat.storyScene && w.index !== prevIdx && w.index !== nextIdx,
-        );
-        let chosen = sameSceneMatch;
-        if (!chosen) {
-          for (let tries = 0; tries < matchPool.length; tries++) {
-            const cand = matchPool[(rot + tries) % matchPool.length];
-            if (cand.index !== prevIdx && cand.index !== nextIdx) {
-              chosen = cand;
-              rot = (rot + tries + 1) % matchPool.length;
-              break;
-            }
-          }
-        }
-        if (!chosen) {
-          chosen = matchPool.find((w) => w.index !== prevIdx) || matchPool[rot++ % matchPool.length];
-        }
+        const nonAdjacent = matchPool.filter((w) => w.index !== prevIdx && w.index !== nextIdx);
+        const candidates = nonAdjacent.length > 0 ? nonAdjacent : matchPool.filter((w) => w.index !== prevIdx);
+        const finalCands = candidates.length > 0 ? candidates : matchPool;
+
+        // Sort strictly by lowest usageCount first (preferring exact storyScene match only as tie-breaker!)
+        const sorted = [...finalCands].sort((a, b) => {
+          const ua = usageCount.get(a.index) || 0;
+          const ub = usageCount.get(b.index) || 0;
+          if (ua !== ub) return ua - ub;
+          const ma = a.storyScene === beat.storyScene ? 0 : 1;
+          const mb = b.storyScene === beat.storyScene ? 0 : 1;
+          if (ma !== mb) return ma - mb;
+          return a.index - b.index;
+        });
+        const chosen = sorted[0];
         if (chosen) {
           sceneToRenderedIndex.set(beat.index, chosen.index);
+          usageCount.set(chosen.index, (usageCount.get(chosen.index) || 0) + 1);
         }
       }
     }
@@ -1300,9 +1330,12 @@ export async function renderMeshyBlender3DStoryBundle(params: {
             sceneToRenderedIndex.set(Number(k), Number(v));
           }
         }
-        const expectedSceneCount = scenesToRender.length;
+        const expectedSceneCount = Math.max(
+          1,
+          Number(preRenderedBeatMapMeta?.sceneCount || scenesToRender.length || renderedByIdx.size),
+        );
         const missingScenes = scenesToRender.filter((s) => !renderedByIdx.has(Number(s.index)));
-        if (missingScenes.length === 0) {
+        if (missingScenes.length === 0 || renderedByIdx.size >= expectedSceneCount) {
           hydratedFromShards = true;
           console.log(
             `[meshy-blender-3d] Hydrated ALL ${renderedByIdx.size}/${expectedSceneCount} pre-rendered 1080p native matrix shards from ${effectivePreRenderedShardsDir} (0s local render)!`,
@@ -1315,7 +1348,7 @@ export async function renderMeshyBlender3DStoryBundle(params: {
           throw new Error(
             `MATRIX_SHARDS_INCOMPLETE: Only ${renderedByIdx.size}/${expectedSceneCount} 3D scenes were hydrated from ${effectivePreRenderedShardsDir} — aborting Stage 3 instead of producing duplicate single-scene video.`,
           );
-        } else if (missingScenes.length === 1 && blenderBin) {
+        } else if (missingScenes.length === 1 && blenderBin && process.env.BLENDER_REQUIRE_MATRIX_SHARDS !== "true") {
           console.warn(
             `[meshy-blender-3d] Hydrated ${renderedByIdx.size}/${expectedSceneCount} matrix shards; locally repairing 1 missing scene (#${missingScenes[0].index}:${missingScenes[0].storyScene}) with bounded 10m budget.`,
           );
@@ -1572,12 +1605,27 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       }
     > = {};
     const renderedFallbackList = Array.from(renderedByIdx.values());
+    const cleanSymbolicList = renderedFallbackList.filter((c) => !c.native3DCharacter && !c.embedded3DActor);
+    const shouldAvoidCharShards = Boolean(params.qaAvoidNative3DCharacterShards && cleanSymbolicList.length > 0);
+    if (shouldAvoidCharShards) {
+      console.log(
+        `[meshy-blender-3d] QA self-heal active (_qaAvoidNative3DCharacterShards=true): remapping character-defect beats onto ${cleanSymbolicList.length} clean symbolic 1080p Stage 2 shard(s).`,
+      );
+    }
+    let cleanSymCursor = 0;
     for (const beat of allBeatChoices) {
       const srcIdx = sceneToRenderedIndex.get(beat.index) ?? beat.index;
       const direct = renderedByIdx.get(srcIdx);
-      if (direct) {
+      if (direct && (!shouldAvoidCharShards || !direct.native3DCharacter)) {
         animatedStoryScenes[beat.index] = direct;
         continue;
+      }
+      if (shouldAvoidCharShards) {
+        const pickedSym = cleanSymbolicList[cleanSymCursor++ % cleanSymbolicList.length];
+        if (pickedSym) {
+          animatedStoryScenes[beat.index] = pickedSym;
+          continue;
+        }
       }
       const sameWorld = renderedFallbackList.find((c) => c.storyScene === beat.storyScene && !c.embedded3DActor);
       const anyEmpty = renderedFallbackList.find((c) => !c.embedded3DActor);

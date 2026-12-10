@@ -183,15 +183,19 @@ async function runPrepareStage() {
 
   // 3. Stage 1 Prepare: generate Script, TTS, Whisper alignment, Storyboard & 8-Shard Manifest!
   console.log("🎬 [Stage 1: Prepare] Generating script, voiceover, Whisper alignment & 8-way Blender 4.2 Ultra 3.0 shard manifests...");
-  await mutateStudioJobs((jobs) => {
+  await mutateStudioJobs(async ({ jobs, save }) => {
+    let changed = false;
     for (const j of jobs) {
       if (j && (j.status === "queued" || j.status === "rendering")) {
-        j.status = "failed";
+        j.status = "error";
         j.error = "Cleared stale interrupted job from previous CI cache";
+        changed = true;
       }
     }
-    return jobs;
-  }).catch(() => {});
+    if (changed) await save(jobs, { reason: "ci_stage1_clear_stale_jobs", skipEvent: true });
+  }).catch((err) => {
+    console.warn("[Stage 1: Cleanup] Failed to clear stale jobs:", err);
+  });
 
   const inputPostMode = (
     process.env.INPUT_POST_MODE ||
@@ -445,6 +449,7 @@ async function runAssembleStage() {
   const {
     ensureAutopilotConfigMigratedOnDiskDirect,
     getBulgarianTime,
+    isTikTokDirectUploadBusy,
     writeAutopilotConfigDirect,
   } = await import("../src/lib/autopilot.functions");
   const {
@@ -454,15 +459,19 @@ async function runAssembleStage() {
   } = await import("../src/lib/render.functions");
 
   await ensureEphemeralContainerBootHydrationDirect();
-  await mutateStudioJobs((jobs) => {
+  await mutateStudioJobs(async ({ jobs, save }) => {
+    let changed = false;
     for (const j of jobs) {
       if (j && (j.status === "queued" || j.status === "rendering")) {
-        j.status = "failed";
+        j.status = "error";
         j.error = "Cleared stale interrupted job before Stage 3 Assemble";
+        changed = true;
       }
     }
-    return jobs;
-  }).catch(() => {});
+    if (changed) await save(jobs, { reason: "ci_stage3_clear_stale_jobs", skipEvent: true });
+  }).catch((err) => {
+    console.warn("[Stage 3: Cleanup] Failed to clear stale jobs:", err);
+  });
 
   const { config: initialCfg } = await ensureAutopilotConfigMigratedOnDiskDirect();
   const nextDone =
@@ -501,8 +510,15 @@ async function runAssembleStage() {
     isAutopilot: true,
   };
 
+  const assembleStartMs = Date.now();
+  const baseTimeoutMin = Math.max(20, Number(process.env.STAGE3_ASSEMBLE_TIMEOUT_MIN || 38));
+  const baseDeadlineMs = assembleStartMs + baseTimeoutMin * 60 * 1000;
+  const hardDeadlineMs = assembleStartMs + Math.max(baseTimeoutMin + 6, 44) * 60 * 1000;
+  // Prevent starting a brand-new ~8m QA repair pass if fewer than 10 minutes remain in base budget
+  process.env.NUR_QA_REPAIR_DEADLINE_MS = String(baseDeadlineMs - 10 * 60 * 1000);
+
   console.log(
-    `🎬 [Stage 3: Assemble] Hydrating ${meta.shardCount || "?"} native 1080×1920 shards from ${shardsMergedDir} and compositing final 1080p60 master...`,
+    `🎬 [Stage 3: Assemble] Hydrating ${meta.shardCount || "?"} native 1080×1920 shards from ${shardsMergedDir} and compositing final 1080p60 master (budget=${baseTimeoutMin}m + publish grace)...`,
   );
   const enqueued = await startServerRenderJobDirect({
     title: preparedJob.title || jobData.title || "Nur 3D Cinema Reel",
@@ -510,124 +526,152 @@ async function runAssembleStage() {
     isAutopilot: true,
   });
 
-  const deadlineMs = Date.now() + 28 * 60 * 1000;
   let finalJob: any = null;
-  while (Date.now() < deadlineMs) {
-    const allJobs = await listServerRenderJobsDirect();
-    const job = allJobs.find((j) => j.id === enqueued.jobId);
-    if (job && job.status !== "queued" && job.status !== "rendering") {
-      finalJob = job;
-      break;
+  let loggedGraceOnce = false;
+  try {
+    while (Date.now() < hardDeadlineMs) {
+      const allJobs = await listServerRenderJobsDirect();
+      const job = allJobs.find((j) => j.id === enqueued.jobId);
+      if (job && job.status !== "queued" && job.status !== "rendering") {
+        finalJob = job;
+        break;
+      }
+      const pct = job?.progressPercent;
+      const activelyFinalizing = (typeof pct === "number" && pct >= 95) || isTikTokDirectUploadBusy();
+      if (Date.now() >= baseDeadlineMs) {
+        if (!activelyFinalizing) break;
+        if (!loggedGraceOnce) {
+          loggedGraceOnce = true;
+          console.log(
+            `⏳ [Stage 3: Assemble] Base ${baseTimeoutMin}m budget reached while job is finalizing/publishing (${pct ?? "?"}%, tiktokBusy=${isTikTokDirectUploadBusy()}) — extending grace window until completion...`,
+          );
+        }
+      }
+      console.log(`⏳ [Stage 3: Assemble] ${enqueued.jobId}: ${job?.status || "queued"}${typeof pct === "number" ? ` (${pct}%)` : ""}`);
+      await sleep(4000);
     }
-    const pct = job?.progressPercent;
-    console.log(`⏳ [Stage 3: Assemble] ${enqueued.jobId}: ${job?.status || "queued"}${typeof pct === "number" ? ` (${pct}%)` : ""}`);
-    await sleep(4000);
-  }
 
-  if (!finalJob || finalJob.status !== "completed") {
-    throw new Error(
-      `Stage 3 Assemble failed (status=${finalJob?.status || "timeout"}, error=${finalJob?.error || "timeout"})`,
+    if (!finalJob || finalJob.status !== "completed") {
+      throw new Error(
+        `Stage 3 Assemble failed (status=${finalJob?.status || "timeout"}, error=${finalJob?.error || "timeout"})`,
+      );
+    }
+
+    // Only mark the scheduled Bulgarian slot as completed AFTER the video has actually succeeded!
+    if (meta.matchedPostSlotKey || nextDone) {
+      await writeAutopilotConfigDirect({
+        ...(meta.matchedPostSlotKey ? { lastRunScheduleSlot: meta.matchedPostSlotKey } : {}),
+        ...(nextDone ? { completedScheduleSlots: nextDone } : {}),
+      }).catch(() => {});
+    }
+
+    // Export MP4 + Cover + Caption + summary.json into ./autopilot_artifacts/
+    const outDir = path.resolve(process.cwd(), "autopilot_artifacts");
+    await fs.mkdir(outDir, { recursive: true });
+    const jobsDir = await getJobsDir();
+    const srcMp4 = path.join(jobsDir, `${finalJob.id}.mp4`);
+    const srcThumb = path.join(jobsDir, `${finalJob.id}_thumbnail.jpg`);
+    const srcPinned = path.join(jobsDir, `${finalJob.id}_pinned_comment.txt`);
+
+    const safeSlug = String(finalJob.seoTitle || finalJob.title || finalJob.id)
+      .replace(/[^a-zA-Z0-9\u0400-\u04FF._-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 70);
+
+    const dstMp4 = path.join(outDir, `${safeSlug}_${finalJob.id}.mp4`);
+    const dstThumb = path.join(outDir, `${safeSlug}_${finalJob.id}_cover.jpg`);
+    const dstCaption = path.join(outDir, `${safeSlug}_${finalJob.id}_tiktok_caption.txt`);
+
+    await fs.copyFile(srcMp4, dstMp4);
+    await fs.copyFile(srcThumb, dstThumb).catch(() => {});
+
+    const pinnedTxt = await fs.readFile(srcPinned, "utf-8").catch(() => finalJob.pinnedComment || "");
+    const orchModel = finalJob.data?.orchestratorModel || cfg.aiQualityTier || "CARBON_ORCHESTRATOR";
+    const qaScore = finalJob.qaReport?.score;
+    const qaSummary = finalJob.qaReport?.visualSummary || "";
+    const privacyMode = meta.renderOnly ? "RENDER_ONLY" : cfg.tiktokPostMode || "SELF_ONLY";
+    const captionBundle = [
+      `ЗАГЛАВИЕ: ${finalJob.title || ""}`,
+      `SEO ЗАГЛАВИЕ: ${finalJob.seoTitle || ""}`,
+      `AI ОРКЕСТРАТОР: ${orchModel} | ENGINE: Blender 4.2 Ultra 3.0 (4x Frame-Split 1080p Matrix) | ГЕРОЙ: ${finalJob.data?.kidsCinemaCharacters || cfg.kidsCinemaCharacters}`,
+      `QA ОДИТ: ${typeof qaScore === "number" ? `${qaScore}/100` : "n/a"}${qaSummary ? ` (${qaSummary})` : ""}`,
+      `TIKTOK КАЧЕНО (${privacyMode}): ${finalJob.tiktokPublished ? `ДА (${finalJob.tiktokPublishRequestId || "OK"})` : "НЕ (Готово за ръчно/авто сваляне)"}`,
+      "",
+      "=== TIKTOK ОПИСАНИЕ И ХАШТАГОВЕ ===",
+      finalJob.viralCaption || "",
+      "",
+      "=== ПЪРВИ ЗАКАЧЕН КОМЕНТАР ===",
+      pinnedTxt,
+    ].join("\n");
+    await fs.writeFile(dstCaption, captionBundle, "utf-8");
+
+    const mp4Stat = await fs.stat(dstMp4);
+    const bgNow = getBulgarianTime();
+    await fs.writeFile(
+      path.join(outDir, "summary.json"),
+      JSON.stringify(
+        {
+          triggerMode: meta.triggerMode || "manual",
+          distributedShards: meta.shardCount || 0,
+          bulgarianTime: bgNow.fullText,
+          exportedItems: [
+            {
+              jobId: finalJob.id,
+              title: finalJob.title,
+              seoTitle: finalJob.seoTitle,
+              orchestratorModel: orchModel,
+              visualMode: "meshy_blender_3d",
+              qaScore,
+              qaVisualSummary: qaSummary,
+              sizeMb: Number((mp4Stat.size / (1024 * 1024)).toFixed(2)),
+              tiktokPublished: Boolean(finalJob.tiktokPublished),
+              privacyMode,
+              tiktokPublishError: finalJob.tiktokPublishError,
+              mp4File: path.basename(dstMp4),
+              coverFile: path.basename(dstThumb),
+              captionFile: path.basename(dstCaption),
+              completedAtIso: new Date().toISOString(),
+            },
+          ],
+        },
+        null,
+        2,
+      ),
+      "utf-8",
     );
-  }
 
-  // Only mark the scheduled Bulgarian slot as completed AFTER the video has actually succeeded!
-  if (meta.matchedPostSlotKey || nextDone) {
-    await writeAutopilotConfigDirect({
-      ...(meta.matchedPostSlotKey ? { lastRunScheduleSlot: meta.matchedPostSlotKey } : {}),
-      ...(nextDone ? { completedScheduleSlots: nextDone } : {}),
-    }).catch(() => {});
-  }
+    await syncStudioStateWithSupabaseDirect("push").catch(() => {});
 
-  // Export MP4 + Cover + Caption + summary.json into ./autopilot_artifacts/
-  const outDir = path.resolve(process.cwd(), "autopilot_artifacts");
-  await fs.mkdir(outDir, { recursive: true });
-  const jobsDir = await getJobsDir();
-  const srcMp4 = path.join(jobsDir, `${finalJob.id}.mp4`);
-  const srcThumb = path.join(jobsDir, `${finalJob.id}_thumbnail.jpg`);
-  const srcPinned = path.join(jobsDir, `${finalJob.id}_pinned_comment.txt`);
-
-  const safeSlug = String(finalJob.seoTitle || finalJob.title || finalJob.id)
-    .replace(/[^a-zA-Z0-9\u0400-\u04FF._-]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 70);
-
-  const dstMp4 = path.join(outDir, `${safeSlug}_${finalJob.id}.mp4`);
-  const dstThumb = path.join(outDir, `${safeSlug}_${finalJob.id}_cover.jpg`);
-  const dstCaption = path.join(outDir, `${safeSlug}_${finalJob.id}_tiktok_caption.txt`);
-
-  await fs.copyFile(srcMp4, dstMp4);
-  await fs.copyFile(srcThumb, dstThumb).catch(() => {});
-
-  const pinnedTxt = await fs.readFile(srcPinned, "utf-8").catch(() => finalJob.pinnedComment || "");
-  const orchModel = finalJob.data?.orchestratorModel || cfg.aiQualityTier || "CARBON_ORCHESTRATOR";
-  const qaScore = finalJob.qaReport?.score;
-  const qaSummary = finalJob.qaReport?.visualSummary || "";
-  const privacyMode = meta.renderOnly ? "RENDER_ONLY" : cfg.tiktokPostMode || "SELF_ONLY";
-  const captionBundle = [
-    `ЗАГЛАВИЕ: ${finalJob.title || ""}`,
-    `SEO ЗАГЛАВИЕ: ${finalJob.seoTitle || ""}`,
-    `AI ОРКЕСТРАТОР: ${orchModel} | ENGINE: Blender 4.2 Ultra 3.0 (8-Way 1080p Matrix) | ГЕРОЙ: ${finalJob.data?.kidsCinemaCharacters || cfg.kidsCinemaCharacters}`,
-    `QA ОДИТ: ${typeof qaScore === "number" ? `${qaScore}/100` : "n/a"}${qaSummary ? ` (${qaSummary})` : ""}`,
-    `TIKTOK КАЧЕНО (${privacyMode}): ${finalJob.tiktokPublished ? `ДА (${finalJob.tiktokPublishRequestId || "OK"})` : "НЕ (Готово за ръчно/авто сваляне)"}`,
-    "",
-    "=== TIKTOK ОПИСАНИЕ И ХАШТАГОВЕ ===",
-    finalJob.viralCaption || "",
-    "",
-    "=== ПЪРВИ ЗАКАЧЕН КОМЕНТАР ===",
-    pinnedTxt,
-  ].join("\n");
-  await fs.writeFile(dstCaption, captionBundle, "utf-8");
-
-  const mp4Stat = await fs.stat(dstMp4);
-  const bgNow = getBulgarianTime();
-  await fs.writeFile(
-    path.join(outDir, "summary.json"),
-    JSON.stringify(
-      {
-        triggerMode: meta.triggerMode || "manual",
-        distributedShards: meta.shardCount || 0,
-        bulgarianTime: bgNow.fullText,
-        exportedItems: [
-          {
-            jobId: finalJob.id,
-            title: finalJob.title,
-            seoTitle: finalJob.seoTitle,
-            orchestratorModel: orchModel,
-            visualMode: "meshy_blender_3d",
-            qaScore,
-            qaVisualSummary: qaSummary,
-            sizeMb: Number((mp4Stat.size / (1024 * 1024)).toFixed(2)),
-            tiktokPublished: Boolean(finalJob.tiktokPublished),
-            privacyMode,
-            tiktokPublishError: finalJob.tiktokPublishError,
-            mp4File: path.basename(dstMp4),
-            coverFile: path.basename(dstThumb),
-            captionFile: path.basename(dstCaption),
-            completedAtIso: new Date().toISOString(),
-          },
-        ],
-      },
-      null,
-      2,
-    ),
-    "utf-8",
-  );
-
-  // Clean bulky MP4s/MP3s inside ~/.islamicreels_jobs before GitHub Actions saves state cache
-  const dirEntries = await fs.readdir(jobsDir).catch(() => []);
-  for (const entry of dirEntries) {
-    if (entry.endsWith(".mp4") || entry.endsWith("_audio.mp3")) {
-      await fs.unlink(path.join(jobsDir, entry)).catch(() => {});
+    console.log(
+      `🎉 [Stage 3: Assemble] Completed Cinema Ultra 3.0 1080p60 Master: "${finalJob.title}" (${(mp4Stat.size / (1024 * 1024)).toFixed(1)} MB, QA=${qaScore ?? "?"}/100) -> ${path.basename(dstMp4)}`,
+    );
+  } finally {
+    // Never leave an incomplete CI job as "rendering" in saved state cache
+    if (!finalJob || finalJob.status !== "completed") {
+      await mutateStudioJobs(async ({ jobs, save }) => {
+        const target = jobs.find((j) => j && j.id === enqueued.jobId);
+        if (target && (target.status === "queued" || target.status === "rendering")) {
+          target.status = "error";
+          target.error = target.error || "Stage 3 Assemble aborted or timed out before completion";
+          await save(jobs, { reason: "ci_stage3_mark_aborted_job", skipEvent: true });
+        }
+      }).catch(() => {});
+    }
+    // Always clean bulky MP4s/MP3s inside ~/.islamicreels_jobs before GitHub Actions saves state cache
+    const jobsDir = await getJobsDir().catch(() => "");
+    if (jobsDir) {
+      const dirEntries = await fs.readdir(jobsDir).catch(() => []);
+      for (const entry of dirEntries) {
+        if (entry.endsWith(".mp4") || entry.endsWith("_audio.mp3")) {
+          await fs.unlink(path.join(jobsDir, entry)).catch(() => {});
+        }
+      }
     }
   }
-  await syncStudioStateWithSupabaseDirect("push").catch(() => {});
-
-  console.log(
-    `🎉 [Stage 3: Assemble] Completed Cinema Ultra 3.0 1080p60 Master: "${finalJob.title}" (${(mp4Stat.size / (1024 * 1024)).toFixed(1)} MB, QA=${qaScore ?? "?"}/100) -> ${path.basename(dstMp4)}`,
-  );
 }
 
 async function main() {
+  process.env.NUR_DISABLE_SERVER_RECOVERY = "true";
   const stage = (parseArg("--stage") || "").trim().toLowerCase();
   if (stage === "prepare") {
     await runPrepareStage();

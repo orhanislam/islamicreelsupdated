@@ -60,21 +60,27 @@ async function main() {
     writeAutopilotConfigDirect,
   } = await import("../src/lib/autopilot.functions");
 
+  process.env.NUR_DISABLE_SERVER_RECOVERY = "true";
+
   // 1. Hydrate cloud state & guarantee new Blender 4.2 Real 3D Engine 2.0 migration
   await ensureEphemeralContainerBootHydrationDirect();
   // Never re-run stale interrupted/queued jobs restored from a previous Actions cache run!
   if (!checkScheduleOnly) {
     let clearedStale = 0;
-    await mutateStudioJobs((jobs) => {
+    await mutateStudioJobs(async ({ jobs, save }) => {
       for (const j of jobs) {
         if (j && (j.status === "queued" || j.status === "rendering")) {
-          j.status = "failed";
+          j.status = "error";
           j.error = "Cleared stale interrupted job from previous GitHub Actions cache";
           clearedStale++;
         }
       }
-      return jobs;
-    }).catch(() => {});
+      if (clearedStale > 0) {
+        await save(jobs, { reason: "ci_clear_stale_jobs", skipEvent: true });
+      }
+    }).catch((err) => {
+      console.warn("[ci-cleanup] Failed to clear stale cached jobs:", err);
+    });
     if (clearedStale > 0) {
       console.log(`🧹 Изчистени ${clearedStale} незавършени кеширани задачи от предишен CI run (запазена история).`);
     }

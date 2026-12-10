@@ -142,10 +142,10 @@ jobs:
         if: steps.slot_check.outputs.SHOULD_RUN == 'true'
         uses: actions/cache@v4
         with:
-          path: ~/.islamicreels_jobs/polyhaven_cc0_cache
-          key: nur-polyhaven-4k-v3-${{ runner.os }}
+          path: ~/.cache/nur_polyhaven_cc0
+          key: nur-polyhaven-4k-v3-cache-${{ runner.os }}
           restore-keys: |
-            nur-polyhaven-4k-v3-
+            nur-polyhaven-4k-v3-cache-
 
       - name: Restore Hugging Face AI Cache (Faster-Whisper + Depth-Anything-V2)
         if: steps.slot_check.outputs.SHOULD_RUN == 'true'
@@ -183,6 +183,7 @@ jobs:
           BLENDER_STORY_FRAMES: "24"
           BLENDER_STORY_MAX_SCENES: "8"
           BLENDER_SHARD_FRAME_SPLITS: "4"
+          NUR_POLYHAVEN_CACHE_DIR: ~/.cache/nur_polyhaven_cc0
           BLENDER_GPU_WORKER_URL: ${{ secrets.BLENDER_GPU_WORKER_URL }}
           BLENDER_GPU_WORKER_TOKEN: ${{ secrets.BLENDER_GPU_WORKER_TOKEN }}
           VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
@@ -251,10 +252,10 @@ jobs:
       - name: Restore immutable 4K Poly Haven HDRI & 2K PBR Cache
         uses: actions/cache@v4
         with:
-          path: ~/.islamicreels_jobs/polyhaven_cc0_cache
-          key: nur-polyhaven-4k-v3-${{ runner.os }}
+          path: ~/.cache/nur_polyhaven_cc0
+          key: nur-polyhaven-4k-v3-cache-${{ runner.os }}
           restore-keys: |
-            nur-polyhaven-4k-v3-
+            nur-polyhaven-4k-v3-cache-
 
       - name: Install Blender 4.2.9 LTS & OpenGL Headless Libs
         run: |
@@ -273,6 +274,7 @@ jobs:
           BLENDER_STORY_SAMPLES: "28"
           BLENDER_STORY_FRAMES: "24"
           BLENDER_STORY_MAX_SCENES: "8"
+          NUR_POLYHAVEN_CACHE_DIR: ~/.cache/nur_polyhaven_cc0
         run: npx tsx scripts/run-github-autopilot-stage.ts --stage=render-shard --shard-index=${{ matrix.shard_idx }}
 
       - name: Upload Rendered 1080p Lossless PNG Shard #${{ matrix.shard_idx }}
@@ -289,7 +291,7 @@ jobs:
     needs: [prepare-plan, render-3d-shard]
     if: always() && needs.prepare-plan.result == 'success' && needs.prepare-plan.outputs.SHOULD_RUN == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -311,10 +313,10 @@ jobs:
       - name: Restore immutable 4K Poly Haven HDRI & 2K PBR Cache
         uses: actions/cache@v4
         with:
-          path: ~/.islamicreels_jobs/polyhaven_cc0_cache
-          key: nur-polyhaven-4k-v3-${{ runner.os }}
+          path: ~/.cache/nur_polyhaven_cc0
+          key: nur-polyhaven-4k-v3-cache-${{ runner.os }}
           restore-keys: |
-            nur-polyhaven-4k-v3-
+            nur-polyhaven-4k-v3-cache-
 
       - name: Restore Hugging Face AI Cache (Faster-Whisper + Depth-Anything-V2 + RIFE)
         uses: actions/cache@v4
@@ -393,6 +395,8 @@ jobs:
           BLENDER_STORY_FRAMES: "24"
           BLENDER_STORY_MAX_SCENES: "8"
           BLENDER_REQUIRE_MATRIX_SHARDS: "true"
+          NUR_POLYHAVEN_CACHE_DIR: ~/.cache/nur_polyhaven_cc0
+          TIKTOK_UPLOAD_TIMEOUT_SEC: "240"
           BLENDER_GPU_WORKER_URL: ${{ secrets.BLENDER_GPU_WORKER_URL }}
           BLENDER_GPU_WORKER_TOKEN: ${{ secrets.BLENDER_GPU_WORKER_TOKEN }}
           VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
@@ -442,11 +446,28 @@ jobs:
           fi
           npx tsx scripts/run-github-autopilot-stage.ts --stage=assemble
 
+      - name: Prune heavy media & legacy nested caches before saving state
+        if: always()
+        run: |
+          rm -rf ~/.islamicreels_jobs/*.mp4 \
+                 ~/.islamicreels_jobs/*_audio.mp3 \
+                 ~/.islamicreels_jobs/polyhaven_cc0_cache \
+                 ~/.islamicreels_jobs/blender3d_world_cache \
+                 ~/.islamicreels_jobs/blender3d_story_cache \
+                 ~/.islamicreels_jobs/video_cache \
+                 ~/.islamicreels_jobs/tiktok_cookies.txt
+
       - name: Save updated 30-day Salafi memory & Autopilot slot state
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: ~/.islamicreels_jobs
+          path: |
+            ~/.islamicreels_jobs/*.json
+            ~/.islamicreels_jobs/*.bak
+            ~/.islamicreels_jobs/*.bgdate
+            ~/.islamicreels_jobs/*_caption.txt
+            ~/.islamicreels_jobs/*_pinned_comment.txt
+            ~/.islamicreels_jobs/*_thumbnail.jpg
           key: nur-studio-state-${{ github.run_id }}
 
       - name: Upload 1080p60 Cinema Ultra 3.0 MP4, Cover & TikTok Caption Artifact

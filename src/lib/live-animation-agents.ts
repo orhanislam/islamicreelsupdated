@@ -1907,6 +1907,7 @@ export async function generateLivePerSentenceAnimations(params: {
   videoLiveNonce?: number;
   skipAi?: boolean;
   offline?: boolean;
+  skipLiveCoder?: boolean;
   qaRepairFeedback?: string;
 }): Promise<LiveAnimationPipelineSummary & { videoLiveNonce: number; framePrompts: LiveFrameShotPrompt[] }> {
   const t0 = Date.now();
@@ -1921,7 +1922,7 @@ export async function generateLivePerSentenceAnimations(params: {
   const recentHistory = isOffline ? [] : await loadRecentLiveVisualHistory();
 
   console.log(
-    `[live-agents] Launching 2-Agent Live Animation Pipeline for ${params.sentences.length} sentences (nonce=#${videoLiveNonce}, palette=${palette.id}, offline=${isOffline}, recentHistory=${recentHistory.length} videos, 3dOverlay=${overlayOn3DBackground}${params.qaRepairFeedback ? ", QA-REPAIR=true" : ""})...`,
+    `[live-agents] Launching ${params.skipLiveCoder ? "AI#1 Live 3D Director" : "2-Agent Live Animation Pipeline"} for ${params.sentences.length} sentences (nonce=#${videoLiveNonce}, palette=${palette.id}, offline=${isOffline}, recentHistory=${recentHistory.length} videos, 3dOverlay=${overlayOn3DBackground}${params.qaRepairFeedback ? ", QA-REPAIR=true" : ""})...`,
   );
 
   // Agent #1: Live Frame Prompt Director (with whole-video story arc & cross-video anti-repetition memory!)
@@ -1971,6 +1972,31 @@ export async function generateLivePerSentenceAnimations(params: {
     cameraStyles: Array.from(new Set(framePrompts.map((p) => p.live3DSpec?.cameraStyle || "").filter(Boolean))),
     floorStyles: Array.from(new Set(framePrompts.map((p) => p.live3DSpec?.floorStyle || "").filter(Boolean))),
   });
+
+  // In native 3D Blender Cycles mode (`shaykh_3d_halal` / `none`), 2D liveCode overlays are never drawn,
+  // so skip AI#2 Animation Coder (~45-55s saved!) while keeping all AI#1 3D shot directives intact.
+  if (params.skipLiveCoder) {
+    const promptOnlyShots: LiveAnimationAgentShotResult[] = framePrompts.map((fp) => ({
+      sceneIndex: fp.sceneIndex,
+      framePrompt: fp,
+      liveCode: "",
+      verified: false,
+      repaired: false,
+    }));
+    const elapsedMs = Date.now() - t0;
+    console.log(
+      `[live-agents] Skipped unused AI#2 2D-canvas coder (native 3D Blender Cycles mode) — ${promptOnlyShots.length} 3D shot directives ready in ${(elapsedMs / 1000).toFixed(1)}s.`,
+    );
+    return {
+      shots: promptOnlyShots,
+      framePrompts,
+      videoLiveNonce,
+      promptedCount: framePrompts.length,
+      verifiedCount: 0,
+      repairedCount: 0,
+      elapsedMs,
+    };
+  }
 
   // Agent #2: Live 30fps Animation Coder + 4-keyframe Canvas Verifier + Self-Repair
   const shots = await runLiveAnimationCoderAgent({

@@ -148,6 +148,10 @@ export async function buildInPlaceQaRepairPlan(params: {
     /(?:размазан|острота|ря?зкост|ниска\s+ря?зкост|ghosting|двойни\s+контури|восъчен|замъглен|blur)/iu.test(
       issuesJoined,
     );
+  const mentions3DCharacterDefect =
+    /(?:mesh\s*clip|пробиван|наметало|гърба\s+на\s+героя|поза\s+в\s+гръб|3D\s+дефект|еднообразна\s+статична\s+поза)/iu.test(
+      issuesJoined,
+    );
 
   const repairedJobData: Record<string, any> = {
     ...jobData,
@@ -163,6 +167,7 @@ export async function buildInPlaceQaRepairPlan(params: {
     // CRITICAL: If QA flagged blur/ghosting/low sharpness, NEVER reuse cached frames — force native 1080p Ultra-Crisp re-render!
     _fastQaRepairReuseCache: !mentionsBlurOrGhosting,
     _forceUltraCrispBlenderPass: mentionsBlurOrGhosting,
+    _qaAvoidNative3DCharacterShards: mentions3DCharacterDefect,
     // Reset Quran intro marker & restore pre-intro timings so recitation is prepended cleanly ONCE!
     quranIntroMeta: undefined,
     bulgarianWordTimings: restoredTimings,

@@ -1243,7 +1243,7 @@ def main():
     report_progress(48, f"Rendered 3D Word Atlases ({result['timingsSec'].get('words', 0)}s)")
 
     # 4. Real Blender 3D High-End Islamic Architectural Worlds (with persistent Cycles cache across renders!)
-    raw_worlds = manifest.get("worlds") or ["mosque_courtyard_3d"]
+    raw_worlds = [] if bool(manifest.get("skipWorlds", False)) else (manifest.get("worlds") or ["mosque_courtyard_3d"])
     unique_worlds = []
     for w_id in raw_worlds:
         if w_id not in unique_worlds:

@@ -3036,6 +3036,10 @@ def _add_pixar_aimed_area_light(scene, name, loc, target_loc, energy, size, colo
     lo = bpy.data.objects.new(name, ld)
     lo.location = Vector(loc)
     lo.rotation_euler = (Vector(target_loc) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    try:
+        lo.visible_glossy = False
+    except Exception:
+        pass
     scene.collection.objects.link(lo)
     return lo
 
