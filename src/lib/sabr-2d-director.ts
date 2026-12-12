@@ -860,6 +860,10 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_mosque_courtyard: [
     { action: "salah_ruku_sujood", prop: "prayer_mat" },
+    { action: "salah_sujood", prop: "prayer_mat" },
+    { action: "salah_ruku", prop: "prayer_mat" },
+    { action: "salah_qiyam", prop: "prayer_mat" },
+    { action: "salah_jalsah", prop: "prayer_mat" },
     { action: "dua_raised", prop: "none" },
     { action: "read_mushaf", prop: "mushaf" },
     { action: "stand_humble", prop: "none" },
@@ -869,6 +873,10 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "read_mushaf", prop: "mushaf" },
     { action: "turn_from_phone", prop: "phone_distraction" },
     { action: "dua_raised", prop: "none" },
+    { action: "salah_sujood", prop: "prayer_mat" },
+    { action: "salah_qiyam", prop: "prayer_mat" },
+    { action: "salah_ruku", prop: "prayer_mat" },
+    { action: "salah_jalsah", prop: "prayer_mat" },
     { action: "salah_ruku_sujood", prop: "prayer_mat" },
     { action: "stand_humble", prop: "none" },
   ],
@@ -902,6 +910,10 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "dua_raised", prop: "none" },
     { action: "lantern_walk", prop: "lantern" },
     { action: "read_mushaf", prop: "mushaf" },
+    { action: "salah_sujood", prop: "prayer_mat" },
+    { action: "salah_qiyam", prop: "prayer_mat" },
+    { action: "salah_ruku", prop: "prayer_mat" },
+    { action: "salah_jalsah", prop: "prayer_mat" },
     { action: "salah_ruku_sujood", prop: "prayer_mat" },
   ],
   // Pure inanimate living 60fps worlds (default to symbolic_only in buildSabr2DStoryPlan; fallback roster kept type-safe)
@@ -932,7 +944,15 @@ function pickActionAndProp(
 
   // Direct semantic action proposal, validated strictly against world harmony roster
   let semanticCandidate: { action: Sabr2DActionId; prop: Sabr2DPropId } | null = null;
-  if (/(намаз|суджуд|руку|поклон|килимче|молитв|salah|sujood|prayer)/iu.test(low)) {
+  if (/(суджуд|сежд|чело.*земя|sajdah|sujood|prostrat)/iu.test(low)) {
+    semanticCandidate = { action: "salah_sujood", prop: "prayer_mat" };
+  } else if (/(руку|поклони\s+се|ruku)/iu.test(low)) {
+    semanticCandidate = { action: "salah_ruku", prop: "prayer_mat" };
+  } else if (/(ташаххуд|между\s+двата|tashahhud|jalsah)/iu.test(low)) {
+    semanticCandidate = { action: "salah_jalsah", prop: "prayer_mat" };
+  } else if (/(стои\s+в\s+намаз|застан\w*\s+в\s+намаз|такбир|киям|qiyam)/iu.test(low)) {
+    semanticCandidate = { action: "salah_qiyam", prop: "prayer_mat" };
+  } else if (/(намаз|поклон|килимче|молитв|salah|prayer)/iu.test(low)) {
     semanticCandidate = { action: "salah_ruku_sujood", prop: "prayer_mat" };
   } else if (/(дуа|вдигни ръце|помоли|молба|прошка|опрости|милост|призов|dua|supplicat|forgive)/iu.test(low)) {
     semanticCandidate = { action: "dua_raised", prop: "none" };

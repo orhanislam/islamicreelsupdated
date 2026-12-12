@@ -340,6 +340,40 @@ function computeVoiceEnergy(
 }
 
 /**
+ * Kalima-Sync 60fps word-onset attack-decay pulse (0..1).
+ * Peaks smoothly 48ms into each spoken word and decays exponentially so live 2.5D lights,
+ * motes, and active caption words breathe frame-accurately with the narrator's speech.
+ */
+function computeKalimaWordPulse01(
+  tSec: number,
+  wordTimings?: Array<{ word?: string; start: number; end: number }>,
+): number {
+  if (!wordTimings || wordTimings.length === 0) {
+    return 0.25 + 0.45 * Math.pow(0.5 + 0.5 * Math.sin(tSec * 4.2), 2);
+  }
+  let peak = 0;
+  for (let i = 0; i < wordTimings.length; i++) {
+    const w = wordTimings[i];
+    const dt = tSec - w.start;
+    if (dt < -0.02 || dt > 0.55) continue;
+    const attack = 0.048;
+    let env = 0;
+    if (dt < 0) {
+      env = clamp01((dt + 0.02) / 0.02) * 0.25;
+    } else if (dt <= attack) {
+      env = 0.25 + 0.75 * Math.sin((dt / attack) * (Math.PI * 0.5));
+    } else {
+      env = Math.exp(-(dt - attack) * 6.2);
+    }
+    const wordLen = typeof w.word === "string" ? w.word.trim().length : 4;
+    const weight = wordLen >= 6 ? 1.0 : wordLen >= 4 ? 0.88 : 0.74;
+    const candidate = clamp01(env * weight);
+    if (candidate > peak) peak = candidate;
+  }
+  return peak;
+}
+
+/**
  * Continuous living background (moves smoothly across the entire video with zero abrupt cuts).
  */
 function drawLivingBackground(
@@ -3021,10 +3055,12 @@ export function drawSabr2DTitleAndCaptions(
   totalDurationSec: number,
   headerArabic?: string,
   brandHandle?: string,
+  wordPulse01 = 0,
 ) {
   const safeT = Number.isFinite(tSec) ? Math.max(0, tSec) : 0;
   const safeTotal = Math.max(1, Number(totalDurationSec) || 30);
   const progress = clamp01(safeT / safeTotal);
+  const pulse = Number.isFinite(wordPulse01) ? clamp01(wordPulse01) : 0;
 
   const qIntro = text3d?.quranIntro;
   const qIntroActive = Boolean(
@@ -3246,28 +3282,50 @@ export function drawSabr2DTitleAndCaptions(
 
           const fillColor = isGoldWord
             ? isActive
-              ? "#FFD670"
+              ? "#FFE082"
               : "#F2B84B"
             : isActive
-              ? "#FFF6D6"
+              ? "#FFF9E2"
               : "#FFFFFF";
 
-          const wordScale = (isActive ? 1.04 : 1.0) * fitScale;
+          const wordScale = (isActive ? 1.042 + pulse * 0.024 : 1.0) * fitScale;
+          const wordLiftY = isActive ? -1.8 - pulse * 1.6 : 0;
 
           ctx.save();
-          ctx.translate(wordCx, lineY);
+          ctx.translate(wordCx, lineY + wordLiftY);
           if (Math.abs(wordScale - 1) > 0.001) {
             ctx.scale(wordScale, wordScale);
           }
 
-          // Pass 1: Clean soft dark drop shadow + razor-crisp thin 2.5px #090C12 stroke (ZERO 3D bevel extrusion!)
+          // Subtle warm Kalima-Sync unclipped elliptical under-glow behind the active spoken word
+          if (isActive) {
+            const haloRx = Math.max(46, wordWidths[tIdx] * 0.68);
+            const haloRy = Math.max(24, fontSize * 0.68);
+            ctx.save();
+            ctx.scale(1, haloRy / haloRx);
+            const hg = ctx.createRadialGradient(0, 0, 4, 0, 0, haloRx);
+            hg.addColorStop(
+              0,
+              isGoldWord
+                ? `rgba(248, 200, 92, ${(0.22 + pulse * 0.12).toFixed(3)})`
+                : `rgba(255, 240, 196, ${(0.15 + pulse * 0.09).toFixed(3)})`,
+            );
+            hg.addColorStop(1, "rgba(248, 200, 92, 0)");
+            ctx.fillStyle = hg;
+            ctx.beginPath();
+            ctx.arc(0, 0, haloRx, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Pass 1: Deep broadcast soft drop shadow + razor-crisp 3px #090C12 editorial stroke (ZERO 3D bevel extrusion!)
           ctx.save();
-          ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
-          ctx.shadowBlur = 14;
+          ctx.shadowColor = "rgba(0, 0, 0, 0.80)";
+          ctx.shadowBlur = 17;
           ctx.shadowOffsetX = 0;
-          ctx.shadowOffsetY = 4;
+          ctx.shadowOffsetY = 5;
           ctx.strokeStyle = "#090C12";
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 3.0;
           ctx.strokeText(tok.text, 0, 0);
           ctx.restore();
 
@@ -3283,20 +3341,35 @@ export function drawSabr2DTitleAndCaptions(
     }
   }
 
-  // Whisper-thin 2.5px gold progress line cleanly tucked along top safe-zone edge (y = 268, never crossing stickman legs!)
+  // Whisper-thin 2.5px gold progress line cleanly tucked along top safe-zone edge (y = 268) with glowing spark tip
   const barX = 180;
   const barW = 620;
   const barY = 268;
-  const barH = 2.5;
+  const barH = 2.6;
   ctx.save();
   ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-  drawRoundedRectPath(ctx, barX, barY, barW, barH, 1.25);
+  drawRoundedRectPath(ctx, barX, barY, barW, barH, 1.3);
   ctx.fill();
 
   const fillW = Math.max(4, barW * progress);
-  ctx.fillStyle = "#F2B84B";
-  ctx.globalAlpha = 0.82;
-  drawRoundedRectPath(ctx, barX, barY, fillW, barH, 1.25);
+  const barGrad = ctx.createLinearGradient(barX, barY, barX + fillW, barY);
+  barGrad.addColorStop(0, "#C98D32");
+  barGrad.addColorStop(1, "#FFE085");
+  ctx.fillStyle = barGrad;
+  ctx.globalAlpha = 0.88;
+  drawRoundedRectPath(ctx, barX, barY, fillW, barH, 1.3);
+  ctx.fill();
+
+  // Subtle glowing golden spark tip at leading edge of progress line
+  const tipX = barX + fillW;
+  const tipY = barY + barH * 0.5;
+  const tipGlow = ctx.createRadialGradient(tipX, tipY, 0, tipX, tipY, 12 + pulse * 4);
+  tipGlow.addColorStop(0, "rgba(255, 244, 198, 0.90)");
+  tipGlow.addColorStop(0.45, "rgba(245, 192, 84, 0.42)");
+  tipGlow.addColorStop(1, "rgba(245, 192, 84, 0)");
+  ctx.fillStyle = tipGlow;
+  ctx.beginPath();
+  ctx.arc(tipX, tipY, 12 + pulse * 4, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -5808,6 +5881,7 @@ export function renderMotionFrame(
     const sabrVoiceEnergy = sabrProsody
       ? Math.max(0.12, sabrProsody.rmsEnergy01)
       : computeVoiceEnergy(tSec, options?.wordTimings);
+    const sabrWordPulse01 = computeKalimaWordPulse01(tSec, options?.wordTimings);
     const sabrPlan: Sabr2DStoryPlan =
       options?.sabr2DPlan || plan.sabr2DPlan || getOrBuildAutoSabr2DPlan(plan, options);
     const { beat: activeBeat } = renderSabr2DWorldFrame(
@@ -5818,6 +5892,7 @@ export function renderMotionFrame(
       options?.createOffscreenCanvas,
       options?.decodedSabr2DPlates,
       options?.sabr2DLiveScenes,
+      sabrWordPulse01,
     );
     drawSabr2DTitleAndCaptions(
       ctx,
@@ -5827,6 +5902,7 @@ export function renderMotionFrame(
       plan.totalDurationSec,
       sabrPlan.headerArabic,
       options?.brandHandle,
+      sabrWordPulse01,
     );
     return;
   }

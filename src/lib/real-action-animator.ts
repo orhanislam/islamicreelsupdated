@@ -2800,24 +2800,29 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       }
       ctx.restore();
 
-      // 4-phase prayer transition: Standing (0..0.18) -> Ruku bow (0.18..0.44) -> Kneeling (0.44..0.64) -> Sujood (0.64..1.0)
+      // Authentic Sunnah 6-phase prayer transition (NEVER skips upright Qawmah / I'tidal!):
+      // Qiyam (0..0.12) -> Ruku bow + hold (0.12..0.32) -> Rise to upright Qawmah / I'tidal + hold (0.32..0.54)
+      // -> Kneeling descent (0.54..0.68) -> Sujood prostration + tuma'ninah (0.68..1.0)
       let rig: PoseRig;
-      if (p < 0.18) {
-        const u = easeInOutCubic(p / 0.18);
+      if (p < 0.12) {
+        const u = easeInOutCubic(p / 0.12);
         rig = blendPoseRig(POSE_STAND_IDLE, POSE_HEART_HANDS, u);
-      } else if (p < 0.44) {
-        const u = easeInOutCubic((p - 0.18) / 0.26);
+      } else if (p < 0.32) {
+        const u = easeInOutCubic(clamp01((p - 0.12) / 0.12));
         rig = blendPoseRig(POSE_HEART_HANDS, POSE_RUKU_BOW, u);
-      } else if (p < 0.66) {
-        const u = easeInOutCubic((p - 0.44) / 0.22);
-        rig = blendPoseRig(POSE_RUKU_BOW, POSE_KNEEL_TASHAAHUD, u);
+      } else if (p < 0.54) {
+        const u = easeInOutCubic(clamp01((p - 0.32) / 0.12));
+        rig = blendPoseRig(POSE_RUKU_BOW, POSE_HEART_HANDS, u);
+      } else if (p < 0.68) {
+        const u = easeInOutCubic((p - 0.54) / 0.14);
+        rig = blendPoseRig(POSE_HEART_HANDS, POSE_KNEEL_TASHAAHUD, u);
       } else {
-        const u = easeInOutCubic((p - 0.66) / 0.24);
+        const u = easeInOutCubic(clamp01((p - 0.68) / 0.16));
         rig = blendPoseRig(POSE_KNEEL_TASHAAHUD, POSE_SUJOOD, u);
       }
 
       // Tranquil expanding golden sakina ripples when forehead reaches sujood!
-      if (p > 0.62) {
+      if (p > 0.72) {
         const sakinaAlpha = clamp01((p - 0.62) / 0.25) * sceneAlpha;
         drawFloorRipples(ctx, cx + 25, groundY + 2, 270, 4, localT, pal, sakinaAlpha * 0.78);
         drawVolumetricRay(ctx, cx + 10, 640, cx + 10, groundY, 75, 290, pal, sakinaAlpha * (0.24 + voiceEnergy * 0.12));

@@ -28,11 +28,14 @@
 import crypto from "node:crypto";
 import { geminiChat } from "./gemini";
 import {
+  applySabrStudioCinemaGrade,
   createSabrLiveCanvasApi,
   SABR_LIVE_API_PROMPT_REFERENCE,
   SABR_LIVE_H,
   SABR_LIVE_W,
+  type SabrLiveForegroundKind,
 } from "./sabr-2d-live-api";
+import type { Sabr2DGarmentColor } from "./sabr-2d-stickman-rig";
 import type { Sabr2DBeatPlan, Sabr2DStoryPlan } from "./sabr-2d-worlds";
 
 // ============================================================================
@@ -45,7 +48,15 @@ export type CompiledSabrLiveBeatFn = (
   t: number,
   voice: number,
   beat: Sabr2DBeatPlan,
+  wordPulse01?: number,
 ) => void;
+
+export type SabrLiveCameraShot =
+  | "wide_establishing"
+  | "medium_framed"
+  | "close_focal"
+  | "low_angle_monumental"
+  | "foreground_parallax";
 
 export interface SabrLiveBeatBlueprint {
   beatIndex: number;
@@ -54,6 +65,9 @@ export interface SabrLiveBeatBlueprint {
   focalSubject: string;
   customDrawnElement: string;
   motionArc: string;
+  cameraShot: SabrLiveCameraShot;
+  foregroundFraming: SabrLiveForegroundKind | "bokeh_only";
+  garmentColor: Sabr2DGarmentColor;
   skyColors: [string, string, string, string];
   usesActor: boolean;
 }
@@ -64,9 +78,11 @@ export interface SabrLiveVerificationResult {
   opaqueRatio: number;
   nonBlack: number;
   distinctLumaBuckets: number;
+  bottomLumaBuckets?: number;
   topAvgLuma: number;
   macroMad: number;
   shortMad: number;
+  microStepMad?: number;
   crossBeatMad?: number;
   midRgb?: Uint8Array;
 }
@@ -265,16 +281,25 @@ export async function compileSabrLiveCode(
     const invokeScript = new vm.Script("__fn(__ctx, __api, __p, __t, __voice);");
     sandbox.__fn = rawFn;
 
-    const compiledFn: CompiledSabrLiveBeatFn = (ctx, p, t, voice, beat) => {
+    const compiledFn: CompiledSabrLiveBeatFn = (ctx, p, t, voice, beat, wordPulse01) => {
       // Strictly gate actor rendering on Salafi spoken-text lock & explicit allowActor (NOT fallback 16-world inanimate flag!)
       const effectiveAllowActor =
         opts.allowActor &&
         !doesSabrBeatRequireSymbolicOnly({ spokenText: beat.spokenText });
 
+      const safeP = Math.max(0, Math.min(1, Number.isFinite(p) ? p : 0));
+      const safeT = Number.isFinite(t) ? t : 0;
+      const safeVoice = Math.max(0, Math.min(1, Number.isFinite(voice) ? voice : 0));
+      const safePulse = Math.max(
+        0,
+        Math.min(1, Number.isFinite(wordPulse01 as number) ? (wordPulse01 as number) : safeVoice * 0.6),
+      );
+
       const api = createSabrLiveCanvasApi(ctx, {
-        p,
-        t,
-        voice,
+        p: safeP,
+        t: safeT,
+        voice: safeVoice,
+        pulse: safePulse,
         beatSeed: (opts.beatSeed ?? 1) + beat.beatIndex * 37,
         allowActor: effectiveAllowActor,
         allowBirthTopic: opts.allowBirthTopic,
@@ -286,12 +311,20 @@ export async function compileSabrLiveCode(
         ctx.rect(0, 0, SABR_LIVE_W, SABR_LIVE_H);
         ctx.clip();
 
-        sandbox.__ctx = ctx;
-        sandbox.__api = api;
-        sandbox.__p = Math.max(0, Math.min(1, Number.isFinite(p) ? p : 0));
-        sandbox.__t = Number.isFinite(t) ? t : 0;
-        sandbox.__voice = Math.max(0, Math.min(1, Number.isFinite(voice) ? voice : 0));
-        invokeScript.runInContext(sandbox, { timeout: 400 });
+        ctx.save();
+        try {
+          sandbox.__ctx = ctx;
+          sandbox.__api = api;
+          sandbox.__p = safeP;
+          sandbox.__t = safeT;
+          sandbox.__voice = safeVoice;
+          invokeScript.runInContext(sandbox, { timeout: 400 });
+        } finally {
+          ctx.restore();
+        }
+
+        // Screen-space studio finishing pass (optical vignette, top caption veil, subtle Kalima-Sync glow)
+        applySabrStudioCinemaGrade(ctx, { voice: safeVoice, pulse: safePulse });
       } finally {
         ctx.restore();
       }
@@ -311,6 +344,7 @@ function sampleCanvasRgbGrid(data: Uint8ClampedArray | Buffer, step = 16): {
   opaqueRatio: number;
   nonBlack: number;
   distinctLumaBuckets: number;
+  bottomLumaBuckets: number;
   topAvgLuma: number;
 } {
   const W = SABR_LIVE_W;
@@ -319,6 +353,7 @@ function sampleCanvasRgbGrid(data: Uint8ClampedArray | Buffer, step = 16): {
   const rows = Math.ceil(H / step);
   const rgb = new Uint8Array(cols * rows * 3);
   const buckets = new Set<number>();
+  const bottomBuckets = new Set<number>();
 
   let j = 0;
   let total = 0;
@@ -341,7 +376,11 @@ function sampleCanvasRgbGrid(data: Uint8ClampedArray | Buffer, step = 16): {
       if (a >= 230) opaque++;
       if (a > 16 && r + g + b > 20) nonBlack++;
       const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-      buckets.add(Math.floor(luma / 16));
+      const bucket = Math.floor(luma / 16);
+      buckets.add(bucket);
+      if (y >= 1060 && y <= 1820) {
+        bottomBuckets.add(bucket);
+      }
       if (y >= 150 && y <= 440 && x >= 110 && x <= 970) {
         topLumaSum += luma;
         topCount++;
@@ -354,6 +393,7 @@ function sampleCanvasRgbGrid(data: Uint8ClampedArray | Buffer, step = 16): {
     opaqueRatio: total > 0 ? opaque / total : 0,
     nonBlack,
     distinctLumaBuckets: buckets.size,
+    bottomLumaBuckets: bottomBuckets.size,
     topAvgLuma: topCount > 0 ? topLumaSum / topCount : 0,
   };
 }
@@ -371,7 +411,7 @@ function computeRgbMad(a: Uint8Array, b: Uint8Array): number {
 export async function verifySabrLiveBeatFn(
   fn: CompiledSabrLiveBeatFn,
   beat: Sabr2DBeatPlan,
-  opts?: { previousMidRgb?: Uint8Array },
+  opts?: { previousMidRgb?: Uint8Array; recentMidRgbs?: Uint8Array[] },
 ): Promise<SabrLiveVerificationResult> {
   if (typeof window !== "undefined") {
     return {
@@ -379,9 +419,11 @@ export async function verifySabrLiveBeatFn(
       opaqueRatio: 1,
       nonBlack: 5000,
       distinctLumaBuckets: 8,
+      bottomLumaBuckets: 5,
       topAvgLuma: 60,
       macroMad: 8,
       shortMad: 2,
+      microStepMad: 0.4,
     };
   }
 
@@ -394,9 +436,9 @@ export async function verifySabrLiveBeatFn(
 
     // Boundary safety checks at p=0 and p=1 (catches divide-by-zero / negative radius errors)
     ctx.clearRect(0, 0, SABR_LIVE_W, SABR_LIVE_H);
-    fn(ctx, 0, beat.startSec, 0.25, beat);
+    fn(ctx, 0, beat.startSec, 0.25, beat, 0.2);
     ctx.clearRect(0, 0, SABR_LIVE_W, SABR_LIVE_H);
-    fn(ctx, 1, beat.endSec, 0.25, beat);
+    fn(ctx, 1, beat.endSec, 0.25, beat, 0.2);
 
     // 5 verification keyframes: early, pre-mid, mid, short-step (+0.08), late
     const probes = [0.08, 0.35, 0.50, 0.58, 0.92];
@@ -404,10 +446,23 @@ export async function verifySabrLiveBeatFn(
 
     for (const pVal of probes) {
       ctx.clearRect(0, 0, SABR_LIVE_W, SABR_LIVE_H);
-      fn(ctx, pVal, beat.startSec + pVal * beatDur, 0.55 + Math.sin(pVal * 6) * 0.2, beat);
+      const vVal = 0.55 + Math.sin(pVal * 6) * 0.2;
+      fn(ctx, pVal, beat.startSec + pVal * beatDur, vVal, beat, vVal * 0.75);
       const data = ctx.getImageData(0, 0, SABR_LIVE_W, SABR_LIVE_H).data;
       samples.push(sampleCanvasRgbGrid(data, 16));
     }
+
+    // 60fps 1-frame micro-step probe (dt = 1/60s from p=0.50) to guarantee silky frame-to-frame continuity (zero strobe flicker)
+    const dt60 = 1 / 60;
+    const pMicro = Math.min(0.99, 0.50 + dt60 / beatDur);
+    ctx.clearRect(0, 0, SABR_LIVE_W, SABR_LIVE_H);
+    const vMid = 0.55 + Math.sin(0.50 * 6) * 0.2;
+    fn(ctx, pMicro, beat.startSec + 0.50 * beatDur + dt60, vMid, beat, vMid * 0.75);
+    const microSample = sampleCanvasRgbGrid(
+      ctx.getImageData(0, 0, SABR_LIVE_W, SABR_LIVE_H).data,
+      16,
+    );
+    const microStepMad = computeRgbMad(samples[2].rgb, microSample.rgb);
 
     const mid = samples[2];
     if (mid.opaqueRatio < 0.90) {
@@ -417,35 +472,41 @@ export async function verifySabrLiveBeatFn(
         opaqueRatio: mid.opaqueRatio,
         nonBlack: mid.nonBlack,
         distinctLumaBuckets: mid.distinctLumaBuckets,
+        bottomLumaBuckets: mid.bottomLumaBuckets,
         topAvgLuma: mid.topAvgLuma,
         macroMad: 0,
         shortMad: 0,
+        microStepMad,
       };
     }
 
-    if (mid.nonBlack < 2000 || mid.distinctLumaBuckets < 4) {
+    if (mid.nonBlack < 2000 || mid.distinctLumaBuckets < 4 || mid.bottomLumaBuckets < 2) {
       return {
         ok: false,
-        reason: `Scene lacks visual depth/contrast (nonBlack=${mid.nonBlack}, lumaBuckets=${mid.distinctLumaBuckets}) — add richer layered foreground, focal object, and rim lighting!`,
+        reason: `Scene lacks layered 2.5D depth/grounding (nonBlack=${mid.nonBlack}, lumaBuckets=${mid.distinctLumaBuckets}, bottomBuckets=${mid.bottomLumaBuckets}) — add grounded api.ground(...), architectural/nature set-piece, focal object, and api.foreground(...)!`,
         opaqueRatio: mid.opaqueRatio,
         nonBlack: mid.nonBlack,
         distinctLumaBuckets: mid.distinctLumaBuckets,
+        bottomLumaBuckets: mid.bottomLumaBuckets,
         topAvgLuma: mid.topAvgLuma,
         macroMad: 0,
         shortMad: 0,
+        microStepMad,
       };
     }
 
-    if (mid.topAvgLuma > 218) {
+    if (mid.topAvgLuma > 195) {
       return {
         ok: false,
-        reason: `Top caption zone y=150..440 is too bright (avgLuma=${mid.topAvgLuma.toFixed(0)}) — use darker upper sky hex so white+gold captions stay readable!`,
+        reason: `Top caption zone y=150..440 is too bright (avgLuma=${mid.topAvgLuma.toFixed(0)} > 195) — use deeper upper sky topHex so white+gold Bulgarian captions stay razor-sharp!`,
         opaqueRatio: mid.opaqueRatio,
         nonBlack: mid.nonBlack,
         distinctLumaBuckets: mid.distinctLumaBuckets,
+        bottomLumaBuckets: mid.bottomLumaBuckets,
         topAvgLuma: mid.topAvgLuma,
         macroMad: 0,
         shortMad: 0,
+        microStepMad,
       };
     }
 
@@ -458,13 +519,15 @@ export async function verifySabrLiveBeatFn(
     if (macroMad < 1.8) {
       return {
         ok: false,
-        reason: `Scene is too static across beat (macroMAD=${macroMad.toFixed(2)} < 1.8) — add smooth camera zoom/pan + clear focal 60fps physical animation from p=0 to p=1!`,
+        reason: `Scene is too static across beat (macroMAD=${macroMad.toFixed(2)} < 1.8) — add smooth 2.5D camera zoom/pan + clear focal 60fps physical animation from p=0 to p=1!`,
         opaqueRatio: mid.opaqueRatio,
         nonBlack: mid.nonBlack,
         distinctLumaBuckets: mid.distinctLumaBuckets,
+        bottomLumaBuckets: mid.bottomLumaBuckets,
         topAvgLuma: mid.topAvgLuma,
         macroMad,
         shortMad,
+        microStepMad,
       };
     }
 
@@ -475,26 +538,56 @@ export async function verifySabrLiveBeatFn(
         opaqueRatio: mid.opaqueRatio,
         nonBlack: mid.nonBlack,
         distinctLumaBuckets: mid.distinctLumaBuckets,
+        bottomLumaBuckets: mid.bottomLumaBuckets,
         topAvgLuma: mid.topAvgLuma,
         macroMad,
         shortMad,
+        microStepMad,
       };
     }
 
+    if (microStepMad > 34) {
+      return {
+        ok: false,
+        reason: `Chaotic single-frame 60fps flicker detected (microStepMAD=${microStepMad.toFixed(2)} > 34) — remove high-frequency strobe/flicker and use smooth continuous functions of p and t!`,
+        opaqueRatio: mid.opaqueRatio,
+        nonBlack: mid.nonBlack,
+        distinctLumaBuckets: mid.distinctLumaBuckets,
+        bottomLumaBuckets: mid.bottomLumaBuckets,
+        topAvgLuma: mid.topAvgLuma,
+        macroMad,
+        shortMad,
+        microStepMad,
+      };
+    }
+
+    // Multi-beat anti-repetition check across up to the last 3 verified beats
+    const history: Uint8Array[] =
+      opts?.recentMidRgbs && opts.recentMidRgbs.length > 0
+        ? opts.recentMidRgbs
+        : opts?.previousMidRgb
+          ? [opts.previousMidRgb]
+          : [];
+
     let crossBeatMad: number | undefined;
-    if (opts?.previousMidRgb) {
-      crossBeatMad = computeRgbMad(opts.previousMidRgb, mid.rgb);
-      if (crossBeatMad < 4.5) {
+    for (let hIdx = 0; hIdx < history.length; hIdx++) {
+      const distFromCurrent = history.length - hIdx; // 1 = immediate prev, 2 = 2 beats ago, 3 = 3 beats ago
+      const mad = computeRgbMad(history[hIdx], mid.rgb);
+      if (distFromCurrent === 1) crossBeatMad = mad;
+      const minRequiredMad = distFromCurrent === 1 ? 4.5 : 3.6;
+      if (mad < minRequiredMad) {
         return {
           ok: false,
-          reason: `Too visually similar to previous beat (crossBeatMAD=${crossBeatMad.toFixed(2)} < 4.5) — use a clearly distinct composition, focal metaphor, and sky color palette!`,
+          reason: `Too visually similar to a recent beat (${distFromCurrent} beat(s) ago, MAD=${mad.toFixed(2)} < ${minRequiredMad}) — switch environment, camera angle, architectural/nature set-piece, and sky color palette!`,
           opaqueRatio: mid.opaqueRatio,
           nonBlack: mid.nonBlack,
           distinctLumaBuckets: mid.distinctLumaBuckets,
+          bottomLumaBuckets: mid.bottomLumaBuckets,
           topAvgLuma: mid.topAvgLuma,
           macroMad,
           shortMad,
-          crossBeatMad,
+          microStepMad,
+          crossBeatMad: mad,
         };
       }
     }
@@ -504,9 +597,11 @@ export async function verifySabrLiveBeatFn(
       opaqueRatio: mid.opaqueRatio,
       nonBlack: mid.nonBlack,
       distinctLumaBuckets: mid.distinctLumaBuckets,
+      bottomLumaBuckets: mid.bottomLumaBuckets,
       topAvgLuma: mid.topAvgLuma,
       macroMad,
       shortMad,
+      microStepMad,
       crossBeatMad,
       midRgb: mid.rgb,
     };
@@ -517,6 +612,7 @@ export async function verifySabrLiveBeatFn(
       opaqueRatio: 0,
       nonBlack: 0,
       distinctLumaBuckets: 0,
+      bottomLumaBuckets: 0,
       topAvgLuma: 0,
       macroMad: 0,
       shortMad: 0,
@@ -529,14 +625,18 @@ export async function verifySabrLiveBeatFn(
 // ============================================================================
 
 const AESTHETIC_ARCS: readonly string[] = [
-  "Fajr Indigo transitioning to Rose-Gold Dawn with warm sandstone arches and emerald accents",
-  "Deep Midnight Sapphire & Silver Moonlight transitioning to Amber Sanctuary Glow",
-  "Andalusian Dusk Plum & Terracotta transitioning to Clear Golden Horizon",
-  "Stormy Slate Teal & Cool Rain clearing into Radiant Warm Sunrise Gold",
-  "Obsidian Velvet Night & Warm Candlelit Copper transitioning to Emerald Courtyard Light",
-  "Desert Twilight Violet & Ochre Dunes transitioning to Crisp Starlit Turquoise",
-  "Cedar Valley Deep Forest & Cool Mist opening into Warm Sunbeam Amber",
-  "Starlit Sea Indigo & Pearl Horizon transitioning to Luminous Golden Dome Geometry",
+  "3-Act Andalusian Alhambra: Act I Terracotta Sunset (#1C1124/#56283E/#B25D3D) -> Act II Deep Starlit Sapphire (#0B182E/#1D3A58/#355874) -> Act III Fajr Rose-Gold (#1B1732/#6C3D52/#EAAC5D)",
+  "3-Act Cedar & Emerald Sanctuary: Act I Misty Forest Jade (#0A1E1B/#19423B/#366E5E) -> Act II Lantern Courtyard Teal (#0D222B/#1E4B52/#3A7070) -> Act III Warm Travertine Sunbeam (#152522/#3F6B52/#EBC26C)",
+  "3-Act Sahara Dusk to Oasis Dawn: Act I Desert Violet & Ochre (#1A1128/#4C284B/#A65F3A) -> Act II Turquoise Starlight (#091E2D/#154B5D/#2E737E) -> Act III Amber Horizon Radiance (#1B1930/#6F4334/#F2B958)",
+  "3-Act Stormy Sea to Harbor Sunrise: Act I Slate Storm & Cool Rain (#0E1824/#24394E/#46627A) -> Act II Lantern Harbor Indigo (#0B1930/#1E3B5F/#3B5D7C) -> Act III Pearl-Gold Sunrise (#172338/#4B637A/#F4C86A)",
+  "3-Act Scholar's Candlelit Library to Courtyard Fajr: Act I Warm Burgundy & Walnut (#1E1118/#49222C/#804735) -> Act II Quiet Marble Riwaq (#121D2E/#2A405A/#49627B) -> Act III Ivory-Gold Dawn (#1C1A2B/#5E463C/#F0C46F)",
+  "3-Act Atlas Highlands: Act I Copper & Plum Ridge (#1B1324/#4D2C43/#9E573B) -> Act II Crisp Astral Cobalt (#08162E/#183862/#315B85) -> Act III Golden Valley Mist (#162030/#4C5F64/#F1C366)",
+  "3-Act Ottoman Lapis & Turquoise: Act I Deep Teal Dusk (#081D28/#15475A/#2C7480) -> Act II Warm Brass Mihrab Glow (#131E30/#2D3F56/#55555E) -> Act III Rose-Amber Horizon (#1B1930/#6C404E/#F3BF64)",
+  "3-Act Revival of Dry Earth: Act I Umber & Charcoal Drought (#1B1614/#3E2F27/#6F513C) -> Act II Cleansing Rain Teal (#0D202B/#1F4B5A/#3B6F7A) -> Act III Lush Emerald Sprout Light (#0F2620/#295F49/#E9C569)",
+  "3-Act Damascus Velvet Plum: Act I Rose-Copper Twilight (#1F1024/#532445/#9F504B) -> Act II Silver Moonlit Courtyard (#101B2D/#263D5A/#46617D) -> Act III Radiant Gold Zenith (#1A1A30/#5D4739/#F6CA6E)",
+  "3-Act Red-Sea Horizon: Act I Coral & Mulberry Dusk (#1A1326/#4E2A3F/#9F5541) -> Act II Starlit Dhow Indigo (#08182E/#163B60/#2C5D82) -> Act III Warm Saffron Fajr (#181C32/#6C483A/#F4C05E)",
+  "3-Act Mamluk Sandstone & Olive: Act I Olive & Bronze Dusk (#191A16/#3B3E2F/#746947) -> Act II Jade Riwaq Lanterns (#0C2124/#1D4A4C/#376E6B) -> Act III Luminous Amber Courtyard (#172226/#4E5F49/#F0C66B)",
+  "3-Act Silver Mist to Sunbeam Sanctuary: Act I Highland Indigo & Mist (#0F1726/#283A54/#536983) -> Act II Hearth-Lit Stone (#181824/#3E3439/#6C5348) -> Act III Clear Golden Sunbeams (#152033/#505F6F/#F5CA6B)",
 ];
 
 function extractJsonObjectOrArray(raw: string): any {
@@ -569,6 +669,32 @@ function extractJsonObjectOrArray(raw: string): any {
   }
 }
 
+const CAMERA_SHOTS: readonly SabrLiveCameraShot[] = [
+  "wide_establishing",
+  "medium_framed",
+  "close_focal",
+  "low_angle_monumental",
+  "foreground_parallax",
+];
+
+const FOREGROUND_FRAMINGS: readonly (SabrLiveForegroundKind | "bokeh_only")[] = [
+  "mist_veil",
+  "arch_frame",
+  "olive_branches",
+  "cliff_silhouette",
+  "colonnade_pillars",
+  "desert_rocks",
+  "bokeh_only",
+];
+
+const GARMENT_COLORS: readonly Sabr2DGarmentColor[] = [
+  "ivory",
+  "sand",
+  "emerald",
+  "slate",
+  "navy",
+];
+
 async function planLiveBeatBlueprints(params: {
   beats: Sabr2DBeatPlan[];
   allowActorByBeat: Map<number, boolean>;
@@ -580,30 +706,34 @@ async function planLiveBeatBlueprints(params: {
   const { beats, allowActorByBeat, titleText, scriptureReference, videoNonce, aestheticArc } = params;
 
   const beatList = beats
-    .map((b) => {
+    .map((b, i) => {
       const allowActor = allowActorByBeat.get(b.beatIndex) === true;
       const dur = Math.max(0.8, b.endSec - b.startSec).toFixed(1);
-      return `Beat #${b.beatIndex} (${dur}s) | allowActor=${allowActor ? "TRUE" : "FALSE (STRICT ZERO HUMANS)"} | Spoken BG: "${b.spokenText}"`;
+      const actNum = i < beats.length * 0.34 ? "Act I" : i < beats.length * 0.68 ? "Act II" : "Act III";
+      return `Beat #${b.beatIndex} [${actNum}, ${dur}s] | allowActor=${allowActor ? "TRUE" : "FALSE (STRICT ZERO HUMANS)"} | Spoken BG: "${b.spokenText}"`;
     })
     .join("\n");
 
-  const systemPrompt = `You are a Master 2D Graphic-Novel Animation Director (@sabr.stories4 style) for authentic Salafi Islamic short-form 9:16 videos in Bulgarian.
+  const systemPrompt = `You are a Master 2.5D Graphic-Novel Cinema Director (@sabr.stories4 style) for authentic Salafi Islamic short-form 9:16 videos in Bulgarian.
 
-GOAL: Design a BRAND-NEW, NON-REPEATING visual storyboard where EVERY SINGLE BEAT literally illustrates WHAT IS BEING SPOKEN in that exact Bulgarian beat — so no two beats and no two videos ever repeat!
+GOAL: Design a BRAND-NEW, STUDIO-CINEMA visual storyboard where EVERY SINGLE BEAT literally illustrates WHAT IS BEING SPOKEN in that exact Bulgarian beat — with rich 3-Act color evolution, 4-plane 2.5D parallax depth, and ZERO repetitive compositions!
 
 STRICT SALAFI VISUAL RULES (NON-NEGOTIABLE):
-1. ZERO human silhouettes whenever allowActor=FALSE (Prophets, Bulgarian Salawat like "мир да бъде с него", Sahabah, Angels, Allah's Essence/Throne, Quran intros). Even when allowActor=TRUE, keep at least 60% of beats as PURE INANIMATE LIVING SCENES (architecture, nature, light, symbolic Islamic objects) and use the minimalist faceless silhouette ONLY when the spoken text directly describes a believer's human action (praying, making dua, walking through hardship, reading Mushaf).
+1. ZERO human silhouettes whenever allowActor=FALSE (Prophets, Bulgarian Salawat like "мир да бъде с него", Sahabah, Angels, Allah's Essence/Throne, Quran intros). Even when allowActor=TRUE, keep ~55–65% of beats as PURE INANIMATE LIVING SCENES (architecture, nature, light, symbolic Islamic objects) and use the dignified faceless cloaked believer silhouette ONLY when the spoken text directly describes a human believer's experience (praying, making dua, walking with lantern/umbrella/suitcase, sitting in reflection, reading Mushaf).
 2. ZERO faces, eyes, eyebrows, noses, mouths, ears, fingers, or realistic human anatomy.
 3. ZERO tasbih / prayer beads / misbaha / rosary beads.
 4. ZERO Aladdin / genie spouted magic oil lamps (ONLY vertical architectural hanging mosque lanterns or simple pillar candles!).
 5. ZERO animals, birds, insects, women/girls, musical instruments, skulls, crosses, evil-eye/nazar, amulets, or occult symbols.
 6. ZERO text or letters inside the artwork (Bulgarian captions are rendered separately at the top y=0..460!).
-7. Top sky zone (y=0..470) MUST use dark or deep-medium colors so white+gold top captions pop clearly!
+7. Top sky zone (y=0..465) MUST use deep/dark atmospheric colors (topHex luma < 70, e.g. deep plum, forest jade, midnight cobalt, warm umber, deep teal) so white+gold top captions pop with razor-sharp contrast!
 
-DIVERSITY & ANTI-REPETITION MANDATE:
-- Video Nonce: ${videoNonce} | Signature Aesthetic Arc: ${aestheticArc}
-- NEVER use the same focalSubject or identical sky palette on consecutive beats!
-- For EVERY beat, specify ONE unique \`customDrawnElement\` (bespoke custom-coded animated detail literally matching the spoken Bulgarian metaphor — e.g. cracked dry earth absorbing golden droplets, dark rust peeling off a glowing vessel, twin stone bridge arches joining over mist, falling golden embers rising from raised hands, distant lighthouse/minaret beacon sweeping through night clouds, diverging paths at a mountain ridge, ripples reflecting a crescent moon, storm clouds parting to unveil Fajr light, etc.).
+STUDIO CINEMATOGRAPHY & ANTI-REPETITION MANDATE:
+- Video Nonce: ${videoNonce} | 3-Act Color Script: ${aestheticArc}
+- EVOLVE THE SKY PALETTE across Act I -> Act II -> Act III following the 3-Act Color Script! Do NOT reuse generic #0B162C dark navy on every beat!
+- ROTATE CAMERA SHOTS & SET-PIECES:
+  * NEVER repeat the same \`cameraShot\`, \`foregroundFraming\`, or \`focalSubject\` on consecutive beats!
+  * Use single-doorway \`arch\` at most TWICE in the entire video! Rotate richly across: colonnaded \`courtyardArcade\`, marble \`fountain\` shadirvan, ornate \`mihrab\` Qibla niche, slender \`minaret\` against sky, carved \`lecternTable\` with \`qalamScroll\`/\`mushaf\`/\`candle\`, wind-swept \`oliveTree\` ridge, lateen \`boat\` on \`sea_waves\`, stone \`bridge\` over mist, desert \`tent\` & dunes, \`hourglass\`, \`sundial\`, \`scale\` of justice, purifying \`heartVessel\`, \`seedToSprout\` in cracked earth, glowing \`pathway\` into mountains!
+- For EVERY beat, specify ONE unique \`customDrawnElement\` (bespoke custom-coded animated detail literally matching the spoken Bulgarian metaphor — e.g. golden rain droplets soaking into cracked clay, dark rust dissolving off a radiant vessel, stone bridge keystone locking into place, warm footsteps of light trailing along a mountain path, storm clouds parting to reveal a golden horizon, etc.).
 
 Return ONLY valid JSON:
 {
@@ -611,11 +741,14 @@ Return ONLY valid JSON:
     {
       "beatIndex": 0,
       "literalConcept": "Concise visual scene literally depicting the exact Bulgarian spoken line",
-      "settingAndMood": "Specific environment, time of day, weather, and depth layers",
+      "settingAndMood": "Specific 4-plane environment, lighting, weather, and architectural/nature setting",
       "focalSubject": "Primary 60fps animated subject (must differ from adjacent beats)",
       "customDrawnElement": "One unique bespoke custom Canvas 2D animated detail for this sentence",
       "motionArc": "Exact 60fps progression from p=0.0 -> p=0.5 -> p=1.0",
-      "skyColors": ["#071226", "#162C4F", "#384E68", "#F5C96A"],
+      "cameraShot": "wide_establishing",
+      "foregroundFraming": "arch_frame",
+      "garmentColor": "ivory",
+      "skyColors": ["#1C1124", "#56283E", "#B25D3D", "#F5C96A"],
       "usesActor": false
     }
   ]
@@ -624,7 +757,7 @@ Return ONLY valid JSON:
   const userPrompt = `Title: "${titleText}"${scriptureReference ? ` | Source: ${scriptureReference}` : ""}
 Total Beats: ${beats.length}
 
-Plan a bespoke, non-repeating 60fps visual blueprint for EVERY beat below:
+Plan a bespoke, non-repeating 2.5D studio-cinema 60fps visual blueprint for EVERY beat below:
 ${beatList}`;
 
   const raw = await geminiChat(
@@ -645,19 +778,51 @@ ${beatList}`;
       ? parsed
       : [];
 
+  let prevShot: SabrLiveCameraShot | undefined;
+  let prevFg: (SabrLiveForegroundKind | "bokeh_only") | undefined;
+
   return beats.map((b, idx) => {
     const found = items.find((it) => Number(it?.beatIndex) === b.beatIndex) || items[idx] || {};
     const allowActor = allowActorByBeat.get(b.beatIndex) === true;
     const rawColors = Array.isArray(found.skyColors) && found.skyColors.length >= 4
-      ? found.skyColors.map((c: any) => (typeof c === "string" && /^#[0-9a-f]{3,6}$/i.test(c.trim()) ? c.trim() : "#0B162C"))
-      : ["#081326", "#183153", "#324E6D", "#F4C968"];
+      ? found.skyColors.map((c: any) => (typeof c === "string" && /^#[0-9a-f]{3,6}$/i.test(c.trim()) ? c.trim() : "#141D30"))
+      : ["#12182B", "#2C3E5B", "#5A5364", "#F4C968"];
+
+    let cameraShot: SabrLiveCameraShot = CAMERA_SHOTS.includes(found.cameraShot)
+      ? found.cameraShot
+      : CAMERA_SHOTS[(idx + videoNonce) % CAMERA_SHOTS.length];
+    if (cameraShot === prevShot) {
+      cameraShot = CAMERA_SHOTS[(CAMERA_SHOTS.indexOf(cameraShot) + 1) % CAMERA_SHOTS.length];
+    }
+    prevShot = cameraShot;
+
+    let foregroundFraming: SabrLiveForegroundKind | "bokeh_only" = FOREGROUND_FRAMINGS.includes(
+      found.foregroundFraming,
+    )
+      ? found.foregroundFraming
+      : FOREGROUND_FRAMINGS[(idx * 2 + videoNonce) % FOREGROUND_FRAMINGS.length];
+    if (foregroundFraming === prevFg) {
+      foregroundFraming =
+        FOREGROUND_FRAMINGS[
+          (FOREGROUND_FRAMINGS.indexOf(foregroundFraming) + 1) % FOREGROUND_FRAMINGS.length
+        ];
+    }
+    prevFg = foregroundFraming;
+
+    const garmentColor: Sabr2DGarmentColor = GARMENT_COLORS.includes(found.garmentColor)
+      ? found.garmentColor
+      : GARMENT_COLORS[(idx + videoNonce) % GARMENT_COLORS.length];
+
     return {
       beatIndex: b.beatIndex,
-      literalConcept: String(found.literalConcept || `Atmospheric symbolic scene illustrating: ${b.spokenText}`).slice(0, 260),
+      literalConcept: String(found.literalConcept || `Atmospheric 2.5D symbolic scene illustrating: ${b.spokenText}`).slice(0, 260),
       settingAndMood: String(found.settingAndMood || aestheticArc).slice(0, 180),
       focalSubject: String(found.focalSubject || `Living light and architecture beat ${b.beatIndex + 1}`).slice(0, 140),
       customDrawnElement: String(found.customDrawnElement || "Glowing rising geometric light ribbons and layered silhouettes").slice(0, 180),
-      motionArc: String(found.motionArc || "0->0.5 gradual camera push-in and light buildup, 0.5->1.0 smooth focal animation climax and rising motes").slice(0, 220),
+      motionArc: String(found.motionArc || "0->0.5 gradual 2.5D camera push-in and light buildup, 0.5->1.0 smooth focal animation climax and rising motes").slice(0, 220),
+      cameraShot,
+      foregroundFraming,
+      garmentColor,
       skyColors: [rawColors[0], rawColors[1], rawColors[2], rawColors[3]],
       usesActor: allowActor && found.usesActor === true,
     };
@@ -665,37 +830,40 @@ ${beatList}`;
 }
 
 function buildCoderSystemPrompt(): string {
-  return `You are a Master 60fps Canvas 2D Graphic-Novel Animator (@sabr.stories4 style) for Salafi Islamic 9:16 vertical videos.
+  return `You are a Master 2.5D 60fps Canvas Graphic-Novel Cinema Animator (@sabr.stories4 style) for Salafi Islamic 9:16 vertical videos.
 
 TASK:
-For each beat blueprint below, write clean, self-contained, 32–68 line JavaScript Canvas 2D animation code that renders a BREATHTAKING, fluid 60fps graphic-novel scene literally illustrating the spoken Bulgarian sentence!
+For each beat blueprint below, write clean, self-contained, 36–74 line JavaScript Canvas 2D animation code that renders a MUSEUM-GRADE, multi-plane 2.5D 60fps graphic-novel scene literally illustrating the spoken Bulgarian sentence!
 
 ${SABR_LIVE_API_PROMPT_REFERENCE}
 
-MANDATORY ARTISTIC & TECHNICAL RULES:
-1. ALWAYS call \`api.camera(...)\` ONCE near the top with smooth 60fps motion across \`p\` (e.g. zoom from 1.00 -> 1.08 or gentle panX/panY), then IMMEDIATELY call \`api.sky(topHex, midHex, botHex, accentHex, horizonY)\` so 100% of the 1080x1920 frame is opaque!
-2. TOP CAPTION READABILITY: Keep \`y = 0..470\` deep/dark atmospheric sky, stars, soft clouds, or dark arch ceiling (NEVER blinding pure white!) so the top white+gold Bulgarian captions stay razor-sharp. Place main visual storytelling across \`y = 520..1580\`.
-3. STUDIO VISUAL CRAFT (NO AMATEUR ARTIFACTS!):
-   - NEVER use \`api.inkShape()\` or \`ctx.stroke()\` on light beams, glows, shadows, fog, or clouds! Use \`api.lightShafts(...)\`, \`api.glow(...)\`, \`api.clouds(...)\`, or soft gradient \`ctx.fill()\` WITHOUT dark outlines for light, mist, and clouds!
-   - ALWAYS mount \`api.hangingLantern(x, topY, ...)\` from \`topY = 0\`, a visible ceiling beam, or an arch apex so chains NEVER float in empty sky!
-   - Keep custom light threads/rays smoothly faded at both ends with linear gradients — NEVER sharp clipped lines!
-   - When \`usesActor=TRUE\` (and \`allowActor=TRUE\`), place \`api.actor(x, floorY, scale, action, opts)\` cleanly grounded on the visible floor (\`floorY = 1280..1520\`, \`scale = 0.88..1.18\`) with smooth 60fps staging!
-4. GENUINE 60FPS ANIMATION (NEVER STATIC!):
-   - Combine 2–4 layered \`api.*\` primitives (celestial/clouds/horizon/ground/arch/focal prop/particles) WITH at least ONE bespoke custom-drawn animated detail using \`api.inkShape(() => { ctx.beginPath(); ... }, fillStyle, strokeWidth)\` or smooth Canvas2D Bezier paths tailored specifically to this sentence's \`customDrawnElement\`!
-   - Drive real physical motion continuously from BOTH \`p\` (0..1 narrative progression) AND \`t\` (continuous seconds for swaying trees/lanterns, ripples, flowing sand, rain, waves, turning pages, flickering flames, rising golden sparks, camera drift) + subtle \`voice\` glow pulse!
-5. STRICT SALAFI HALAL COMPLIANCE (INSTANT REJECTION IF VIOLATED!):
-   - If \`allowActor=FALSE\` -> NEVER call \`api.actor(...)\`! Render a rich, captivating 100% inanimate scene!
-   - Even if \`allowActor=TRUE\`, ONLY call \`api.actor(...)\` when \`usesActor=TRUE\`, and NEVER try to draw human body parts manually in \`ctx\`!
+MANDATORY 4-PLANE 2.5D STUDIO COMPOSITION PATTERN:
+1. PLANE 1 — CAMERA & SKY (TOP OF CODE):
+   - Call \`api.camera(zoom, panX, panY, rotDeg)\` ONCE at the top with smooth 60fps easing across \`p\` (e.g. \`api.camera(api.lerp(1.0, 1.10, api.easeInOut(p)), api.lerp(-20, 20, p), 0, 0)\`).
+   - Immediately call \`api.sky(topHex, midHex, botHex, accentHex, horizonY)\`. Keep \`topHex\` deep/dark so \`y = 0..465\` gives razor-sharp contrast for top white+gold Bulgarian captions!
+   - Add \`api.stars(...)\`, \`api.celestial(...)\` (keep moons at \`x <= 155\` or \`x >= 925\` when \`y < 465\`!), and/or \`api.clouds(...)\`.
+2. PLANE 2 — DISTANT HORIZON & VOLUMETRIC HAZE:
+   - Call \`api.horizon(...)\` and \`api.atmosphereHaze(horizonY, 220, accentHex, 0.20)\` so background melts cinematically into midground!
+3. PLANE 3 — GROUNDED STAGE, MUSEUM SET-PIECE, HERO METAPHOR & BESPOKE SPEECH DETAIL (\`y = 520..1620\`):
+   - Anchor the lower frame with \`api.ground(yTop, ...)\` (\`yTop = 1240..1460\`).
+   - Use the dedicated studio set-pieces instead of improvising crude shapes:
+     * NEVER draw crude trapezoid fountains, flat box tables, or multiple side-by-side \`api.arch\` lockers! Use \`api.fountain(...)\`, \`api.courtyardArcade(...)\`, \`api.mihrab(...)\`, \`api.minaret(...)\`, \`api.lecternTable(...)\`, \`api.qalamScroll(...)\`, or a single monumental \`api.arch(...)\`!
+     * GROUND ALL PROPS: If placing \`api.candle\`, \`api.mushaf\`, \`api.qalamScroll\`, or \`api.hourglass\` on a table, draw \`api.lecternTable(540, 1520, 460, 190)\` first (\`topY = 1520 - 190 - 12 = 1318\`), then place \`hourglass\` at \`cy = topY - 196 * scale\`, \`mushaf\` at \`cy = topY - 144 * scale\`, \`qalamScroll\` at \`cy = topY - 116 * scale\`, or \`candle\` at \`cy = topY - 66 * scale\` so its base sits cleanly ON TOP of the tabletop! Mount ceiling \`api.hangingLantern(x, 0, ...)\` at outer columns \`x <= 130\` or \`x >= 950\` so chains stay clear of top captions!
+   - Code at least ONE bespoke speech-specific animated detail using \`api.inkShape(...)\` or smooth gradient Bezier paths for the blueprint's \`customDrawnElement\`. NEVER put dark \`inkShape\`/\`ctx.stroke\` outlines around light beams, glows, fog, or shadows!
+   - When \`usesActor=TRUE\` (and \`allowActor=TRUE\`), stage the dignified cloaked faceless actor cleanly on the floor (\`floorY = 1340..1520\`, \`scale = 0.90..1.16\`, passing \`garmentColor\` & \`kufiColor\`). NEVER hand-draw human bodies with \`api.inkShape\` — ALWAYS use \`api.actor(...)\`! For prayer/namaz beats, match the exact Sunnah pillar: \`"salah_sujood"\` for sujood/prostration lines, \`"salah_ruku"\` for ruku/bowing lines, \`"salah_qiyam"\` for standing in prayer, \`"salah_jalsah"\` for seated tashahhud, or \`"salah_ruku_sujood"\` for full Ruku' -> upright Qawmah/I'tidal -> Sujood on longer >=4.2s beats ( keep \`x\` stationary around \`500..560\` during Salah so feet & prayer mat never slide!). If using a walking action (\`walk_storm\`, \`walk_suitcase\`, \`lantern_walk\`, \`climb_burden\`), translate \`x\` smoothly across the scene with \`api.lerp(...)\`!
+4. PLANE 4 — CLOSE 2.5D FOREGROUND FRAMING, PARTICLES & KALIMA-SYNC PULSE:
+   - Finish with \`api.foreground(...)\` (unless \`bokeh_only\`), \`api.particles(...)\`, and \`api.bokeh(...)\` for true cinema lens depth, using \`api.pulse\` subtly to breathe warm highlights in sync with spoken words!
+5. STRICT SALAFI HALAL & SANDBOX SAFETY (INSTANT REJECTION IF VIOLATED!):
+   - If \`allowActor=FALSE\` -> NEVER call \`api.actor(...)\`!
    - NEVER draw or name: tasbih/prayer beads/misbaha, Aladdin/genie oil lamps, faces/eyes/eyebrows/nose/mouth/ears/fingers, women/girls, animals/birds, musical instruments, evil-eye/nazar/amulets/skulls/crosses!
-   - NEVER call \`ctx.fillText\`, \`ctx.strokeText\`, or \`Math.random()\`! Use \`api.rand(i)\` for deterministic variation!
-6. SAFE STRICT-MODE JS: Declare all variables with \`const\` / \`let\`. Never divide by zero or pass negative radius to \`ctx.arc\`. Never use \`while(true)\`, \`process\`, \`require\`, \`eval\`, \`window\`, \`document\`.
+   - NEVER call \`ctx.fillText\`, \`ctx.strokeText\`, or \`Math.random()\`! Declare all variables with \`const\`/\`let\`.
 
 Return ONLY valid JSON:
 {
   "scenes": [
     {
       "beatIndex": 0,
-      "code": "const z = api.lerp(1.0, 1.09, api.easeInOut(p));\\napi.camera(z, api.lerp(-14, 14, p), 0, 0);\\n..."
+      "code": "const z = api.lerp(1.0, 1.10, api.easeInOut(p));\\napi.camera(z, api.lerp(-18, 18, p), 0, 0);\\n..."
     }
   ]
 }`;
@@ -713,7 +881,9 @@ async function codeLiveBeatBatch(params: {
         `=== BEAT #${beat.beatIndex} (${Math.max(0.8, beat.endSec - beat.startSec).toFixed(1)}s) ===`,
         `Spoken BG: "${beat.spokenText}"`,
         `allowActor: ${allowActor ? "TRUE" : "FALSE (FORBIDDEN: ZERO api.actor CALLS!)"}`,
-        `usesActor: ${allowActor && bp.usesActor ? "TRUE" : "FALSE"}`,
+        `usesActor: ${allowActor && bp.usesActor ? `TRUE (garmentColor="${bp.garmentColor}")` : "FALSE"}`,
+        `Camera Shot: ${bp.cameraShot}`,
+        `2.5D Foreground Framing: ${bp.foregroundFraming}`,
         `Literal Concept: ${bp.literalConcept}`,
         `Setting & Mood: ${bp.settingAndMood}`,
         `Focal Subject: ${bp.focalSubject}`,
@@ -730,7 +900,7 @@ async function codeLiveBeatBatch(params: {
       { role: "system", content: systemPrompt },
       {
         role: "user",
-        content: `Video: "${titleText}"\n\nWrite unique, fluid 60fps Canvas 2D JavaScript animation code for these ${batch.length} beats:\n\n${spec}`,
+        content: `Video: "${titleText}"\n\nWrite unique, 4-plane 2.5D 60fps Canvas 2D JavaScript animation code for these ${batch.length} beats:\n\n${spec}`,
       },
     ],
     true,
@@ -830,9 +1000,10 @@ export async function generateSabr2DLiveAnimations(
     }),
   );
 
-  // Stage C: Compile + 5-Keyframe Visual/Motion/Salafi/Distinctness Verification
+  // Stage C: Compile + 5-Keyframe + 60fps Micro-Step + 3-Beat Anti-Repetition Verification
   const compiledScenes = new Map<number, CompiledSabrLiveBeatFn>();
   const verifiedCodeByBeat = new Map<number, string>();
+  const verifiedMidRgbByBeat = new Map<number, Uint8Array>();
   const diagnostics: Array<{ beatIndex: number; ok: boolean; repaired?: boolean; reason?: string }> = [];
   const failedForRepair: Array<{
     beat: Sabr2DBeatPlan;
@@ -842,7 +1013,7 @@ export async function generateSabr2DLiveAnimations(
     reason: string;
   }> = [];
 
-  let prevMidRgb: Uint8Array | undefined;
+  const recentMidRgbs: Uint8Array[] = [];
   for (const beat of beats) {
     const bp = bpByBeat.get(beat.beatIndex)!;
     const allowActor = allowActorByBeat.get(beat.beatIndex) === true;
@@ -869,11 +1040,15 @@ export async function generateSabr2DLiveAnimations(
       continue;
     }
 
-    const check = await verifySabrLiveBeatFn(compiled.fn, beat, { previousMidRgb: prevMidRgb });
+    const check = await verifySabrLiveBeatFn(compiled.fn, beat, { recentMidRgbs });
     if (check.ok) {
       compiledScenes.set(beat.beatIndex, compiled.fn);
       verifiedCodeByBeat.set(beat.beatIndex, compiled.safeCode);
-      prevMidRgb = check.midRgb;
+      if (check.midRgb) {
+        verifiedMidRgbByBeat.set(beat.beatIndex, check.midRgb);
+        recentMidRgbs.push(check.midRgb);
+        if (recentMidRgbs.length > 3) recentMidRgbs.shift();
+      }
       diagnostics.push({ beatIndex: beat.beatIndex, ok: true });
     } else {
       failedForRepair.push({
@@ -909,6 +1084,8 @@ export async function generateSabr2DLiveAnimations(
                 `EXACT ERROR TO FIX: ${item.reason}`,
                 `Spoken BG: "${item.beat.spokenText}"`,
                 `allowActor: ${item.allowActor ? "TRUE" : "FALSE (ZERO api.actor calls!)"}`,
+                `usesActor: ${item.allowActor && item.bp.usesActor ? `TRUE (garmentColor="${item.bp.garmentColor}")` : "FALSE"}`,
+                `Camera Shot: ${item.bp.cameraShot} | Foreground Framing: ${item.bp.foregroundFraming}`,
                 `Literal Concept: ${item.bp.literalConcept}`,
                 `Focal Subject: ${item.bp.focalSubject}`,
                 `Custom Detail: ${item.bp.customDrawnElement}`,
@@ -924,7 +1101,7 @@ export async function generateSabr2DLiveAnimations(
               { role: "system", content: systemPrompt },
               {
                 role: "user",
-                content: `Fix EVERY error listed below so each beat compiles cleanly, obeys ALL Salafi rules (zero tasbih, zero Aladdin lamps, zero faces/animals/text/Math.random), uses api.sky(...) with a dark upper sky, and has vibrant continuous 60fps animation:\n\n${repairUser}`,
+                content: `Fix EVERY error listed below so each beat compiles cleanly, obeys ALL Salafi rules (zero tasbih, zero Aladdin lamps, zero faces/animals/text/Math.random), uses 4-plane 2.5D depth (api.sky with dark topHex + api.ground + set-piece + api.foreground), and has distinct vibrant continuous 60fps animation:\n\n${repairUser}`,
               },
             ],
             true,
@@ -959,10 +1136,16 @@ export async function generateSabr2DLiveAnimations(
               });
               continue;
             }
-            const check = await verifySabrLiveBeatFn(compiled.fn, item.beat);
+            const neighborRgbs: Uint8Array[] = [];
+            const prevNeighbor = verifiedMidRgbByBeat.get(item.beat.beatIndex - 1);
+            if (prevNeighbor) neighborRgbs.push(prevNeighbor);
+            const check = await verifySabrLiveBeatFn(compiled.fn, item.beat, {
+              recentMidRgbs: neighborRgbs,
+            });
             if (check.ok) {
               compiledScenes.set(item.beat.beatIndex, compiled.fn);
               verifiedCodeByBeat.set(item.beat.beatIndex, compiled.safeCode);
+              if (check.midRgb) verifiedMidRgbByBeat.set(item.beat.beatIndex, check.midRgb);
               repairedCount++;
               diagnostics.push({ beatIndex: item.beat.beatIndex, ok: true, repaired: true });
             } else {

@@ -152,7 +152,7 @@ const CLOCK_CX = 825;
 const CLOCK_CY = 760;
 const CLOCK_RADIUS = 118;
 
-const TRANSITION_SEC = 0.28;
+const TRANSITION_SEC = 0.36;
 
 const FONT_CONDENSED = '"Oswald", "SalafiDisplay", "DejaVu Sans", sans-serif';
 const FONT_DISPLAY = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';
@@ -984,8 +984,13 @@ function renderRigPrayerRow(
   tSec: number,
 ): void {
   if (beat.action === "symbolic_only") return;
-  const rowAction: "stand_humble" | "salah_ruku_sujood" =
-    beat.action === "salah_ruku_sujood" ? "salah_ruku_sujood" : "stand_humble";
+  const rowAction: "stand_humble" | "salah_ruku_sujood" | "salah_qiyam" | "salah_ruku" | "salah_sujood" =
+    beat.action === "salah_ruku_sujood" ||
+    beat.action === "salah_qiyam" ||
+    beat.action === "salah_ruku" ||
+    beat.action === "salah_sujood"
+      ? beat.action
+      : "stand_humble";
   const kufiColors: Sabr2DKufiColor[] =
     beat.renderStyle === "cel_outlined"
       ? [beat.kufiColor || "gold", "teal", "emerald", "terracotta", "gold"]
@@ -4295,11 +4300,12 @@ function renderBeatToContext(
   voiceEnergy: number,
   decodedPlates?: Map<number, any>,
   compiledLiveScenes?: Map<number, CompiledSabrLiveBeatFn>,
+  wordPulse01 = 0,
 ): boolean {
   const liveFn = compiledLiveScenes?.get(beat.beatIndex);
   if (liveFn) {
     try {
-      liveFn(ctx, progress01, tSec, voiceEnergy, beat);
+      liveFn(ctx, progress01, tSec, voiceEnergy, beat, wordPulse01);
       drawOpticalEdgeVignette(ctx);
       return true;
     } catch (err) {
@@ -4638,9 +4644,11 @@ export function renderSabr2DWorldFrame(
   createOffscreenCanvas?: (w: number, h: number) => any,
   decodedPlates?: Map<number, any>,
   compiledLiveScenes?: Map<number, CompiledSabrLiveBeatFn>,
+  wordPulse01 = 0,
 ): { beat: Sabr2DBeatPlan; beatIndex: number; progress01: number } {
   const safeT = Number.isFinite(tSec) ? Math.max(0, tSec) : 0;
   const safeVoice = Number.isFinite(voiceEnergy) ? clamp01(voiceEnergy) : 0;
+  const safePulse = Number.isFinite(wordPulse01) ? clamp01(wordPulse01) : 0;
 
   const { beat, beatIndex, prevBeat } = resolveBeatAtTime(plan, safeT);
   const beatDur = Math.max(0.05, beat.endSec - beat.startSec);
@@ -4664,6 +4672,7 @@ export function renderSabr2DWorldFrame(
       safeVoice,
       decodedPlates,
       compiledLiveScenes,
+      safePulse,
     );
     drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
     return { beat, beatIndex, progress01 };
@@ -4683,6 +4692,7 @@ export function renderSabr2DWorldFrame(
         safeVoice * 0.5,
         decodedPlates,
         compiledLiveScenes,
+        safePulse * 0.3,
       );
       drawScreenOverlays(
         ctx,
@@ -4703,11 +4713,16 @@ export function renderSabr2DWorldFrame(
         safeVoice,
         decodedPlates,
         compiledLiveScenes,
+        safePulse,
       );
       drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
     }
+    // Velvet radial cinema iris dip (outer vignette closes slightly ahead of center)
     ctx.save();
-    ctx.fillStyle = `rgba(4, 6, 10, ${dipAlpha.toFixed(3)})`;
+    const irisGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, H * 0.62);
+    irisGrad.addColorStop(0, `rgba(4, 6, 11, ${(dipAlpha * 0.88).toFixed(3)})`);
+    irisGrad.addColorStop(1, `rgba(3, 5, 10, ${Math.min(0.99, dipAlpha * 1.08).toFixed(3)})`);
+    ctx.fillStyle = irisGrad;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
     return { beat, beatIndex, progress01 };
@@ -4715,6 +4730,7 @@ export function renderSabr2DWorldFrame(
 
   if (beat.transition === "dissolve") {
     const off = getReusableOffscreen(createOffscreenCanvas);
+    const swell = Math.sin(u * Math.PI);
     if (off) {
       renderBeatToContext(
         ctx,
@@ -4724,6 +4740,7 @@ export function renderSabr2DWorldFrame(
         safeVoice * 0.5,
         decodedPlates,
         compiledLiveScenes,
+        safePulse * 0.3,
       );
       off.ctx.clearRect(0, 0, W, H);
       const usedPlate = renderBeatToContext(
@@ -4734,11 +4751,23 @@ export function renderSabr2DWorldFrame(
         safeVoice,
         decodedPlates,
         compiledLiveScenes,
+        safePulse,
       );
       ctx.save();
       ctx.globalAlpha = easeInOutCubic(u);
       ctx.drawImage(off.canvas, 0, 0);
       ctx.restore();
+
+      // Whisper-subtle warm golden anamorphic bloom swell peaking at mid-dissolve
+      if (swell > 0.02) {
+        ctx.save();
+        const bloom = ctx.createRadialGradient(W * 0.5, H * 0.52, 60, W * 0.5, H * 0.52, 760);
+        bloom.addColorStop(0, `rgba(255, 224, 152, ${(swell * 0.11).toFixed(3)})`);
+        bloom.addColorStop(1, "rgba(255, 224, 152, 0)");
+        ctx.fillStyle = bloom;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
       drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
     } else {
       const usedPlate = renderBeatToContext(
@@ -4749,6 +4778,7 @@ export function renderSabr2DWorldFrame(
         safeVoice,
         decodedPlates,
         compiledLiveScenes,
+        safePulse,
       );
       drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
       ctx.save();
@@ -4774,9 +4804,10 @@ export function renderSabr2DWorldFrame(
         safeVoice,
         decodedPlates,
         compiledLiveScenes,
+        safePulse,
       );
 
-      // Render previous beat (live scene, plate or procedural world) sliding out left
+      // Render previous beat sliding out left
       ctx.save();
       ctx.translate(-e * W, 0);
       renderBeatToContext(
@@ -4787,12 +4818,16 @@ export function renderSabr2DWorldFrame(
         safeVoice * 0.5,
         decodedPlates,
         compiledLiveScenes,
+        safePulse * 0.3,
       );
       ctx.restore();
 
-      // Composite incoming beat sliding in from right
+      // Composite incoming beat sliding in from right with subtle 2.5D scale settle
+      const inScale = lerp(1.032, 1.0, e);
       ctx.save();
-      ctx.drawImage(off.canvas, (1 - e) * W, 0);
+      ctx.translate((1 - e) * W + W * 0.5, H * 0.5);
+      ctx.scale(inScale, inScale);
+      ctx.drawImage(off.canvas, -W * 0.5, -H * 0.5);
       ctx.restore();
     } else {
       ctx.fillStyle = "#06080D";
@@ -4807,6 +4842,7 @@ export function renderSabr2DWorldFrame(
         safeVoice,
         decodedPlates,
         compiledLiveScenes,
+        safePulse,
       );
       ctx.restore();
     }
@@ -4825,6 +4861,7 @@ export function renderSabr2DWorldFrame(
     safeVoice,
     decodedPlates,
     compiledLiveScenes,
+    safePulse,
   );
   drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
   return { beat, beatIndex, progress01 };

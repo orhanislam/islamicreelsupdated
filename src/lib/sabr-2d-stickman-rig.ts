@@ -18,6 +18,7 @@
 
 export type Sabr2DRenderStyle = "void_glow" | "cel_outlined";
 export type Sabr2DKufiColor = "gold" | "terracotta" | "teal" | "emerald" | "none";
+export type Sabr2DGarmentColor = "ivory" | "sand" | "slate" | "emerald" | "navy";
 export type Sabr2DActionId =
   | "walk_storm"
   | "shield_wind"
@@ -26,6 +27,10 @@ export type Sabr2DActionId =
   | "cradle_light"
   | "stand_humble"
   | "salah_ruku_sujood"
+  | "salah_qiyam"
+  | "salah_ruku"
+  | "salah_sujood"
+  | "salah_jalsah"
   | "dua_raised"
   | "climb_burden"
   | "lantern_walk"
@@ -55,6 +60,8 @@ export interface Sabr2DActorDrawOptions {
   action: Sabr2DActionId;
   prop?: Sabr2DPropId;
   kufiColor?: Sabr2DKufiColor;
+  garmentColor?: Sabr2DGarmentColor;
+  garmentMode?: "flowing_thobe" | "classic_minimal";
   voiceEnergy?: number;
   walkCycle?: number;
   leanOverride?: number;
@@ -120,9 +127,11 @@ interface LocalPose {
   mushafTurn01?: number;
   sujoodBlend?: number;
   rukuBlend?: number;
+  kneelBlend?: number;
 }
 
-interface WorldSkeleton {
+export interface WorldSkeleton {
+  anchorX: number;
   pelvis: Vec2;
   chest: Vec2;
   shoulder: Vec2;
@@ -170,7 +179,10 @@ interface WorldSkeleton {
   mushafTurn01: number;
   sujoodBlend: number;
   rukuBlend: number;
+  kneelBlend: number;
 }
+
+export type Sabr2DSolvedSkeleton = WorldSkeleton;
 
 // ============================================================================
 // ANATOMICAL CONSTANTS (6.8 heads tall -> ~340px at scale = 1.0)
@@ -206,6 +218,69 @@ const CEL_PALETTE = {
   shoeSole: "#4A3529",
   shoeBackUpper: "#AE8F82",
   shoeBackSole: "#3A2920",
+  sockUpper: "#E7EDF5",
+  sockSole: "#C6D1E0",
+  sockBackUpper: "#CFD8E6",
+  sockBackSole: "#B2BED1",
+};
+
+const GARMENT_PALETTES: Record<
+  Sabr2DGarmentColor,
+  {
+    main: string;
+    shadow: string;
+    deepFold: string;
+    rim: string;
+    backSleeve: string;
+    backSleeveShadow: string;
+    trim: string;
+  }
+> = {
+  ivory: {
+    main: "#F2F4F9",
+    shadow: "#CFD9E7",
+    deepFold: "#B2C0D4",
+    rim: "#FFFDF6",
+    backSleeve: "#D3DCE9",
+    backSleeveShadow: "#B4C1D4",
+    trim: "#E5BE6B",
+  },
+  sand: {
+    main: "#EFE4CE",
+    shadow: "#CEBC9C",
+    deepFold: "#B29D79",
+    rim: "#FFF9EB",
+    backSleeve: "#D5C4A6",
+    backSleeveShadow: "#B5A180",
+    trim: "#DFAF53",
+  },
+  slate: {
+    main: "#DAE3EE",
+    shadow: "#B0BFCE",
+    deepFold: "#8FA1B5",
+    rim: "#F6FAFF",
+    backSleeve: "#BCCAD8",
+    backSleeveShadow: "#99AABF",
+    trim: "#E4BC68",
+  },
+  emerald: {
+    main: "#CEE2D9",
+    shadow: "#9ABBAE",
+    deepFold: "#7A9E90",
+    rim: "#F2FBF7",
+    backSleeve: "#ADCBC0",
+    backSleeveShadow: "#88AA9E",
+    trim: "#E8C26E",
+  },
+  navy: {
+    main: "#C6D2E6",
+    shadow: "#96A8C5",
+    deepFold: "#7689AA",
+    rim: "#EFF5FF",
+    backSleeve: "#A8B8D2",
+    backSleeveShadow: "#8698B6",
+    trim: "#ECC46E",
+  },
 };
 
 const VOID_PALETTE = {
@@ -288,6 +363,8 @@ function vecLerp(a: Vec2, b: Vec2, t: number): Vec2 {
   return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) };
 }
 
+const lerpVec = vecLerp;
+
 /**
  * Analytical 2-bone Inverse Kinematics solver in 2D.
  * `bendDir`: +1 bends the mid-joint to the right of the root->target ray (knees forward in +x),
@@ -359,6 +436,16 @@ function spineOffsetUp(angle: number, len: number): Vec2 {
 // DEFAULT PROPS PER ACTION
 // ============================================================================
 
+export function isSabrSalahAction(action: Sabr2DActionId): boolean {
+  return (
+    action === "salah_ruku_sujood" ||
+    action === "salah_qiyam" ||
+    action === "salah_ruku" ||
+    action === "salah_sujood" ||
+    action === "salah_jalsah"
+  );
+}
+
 function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId {
   if (prop !== undefined) return prop;
   switch (action) {
@@ -369,6 +456,10 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
     case "cradle_light":
       return "glowing_light";
     case "salah_ruku_sujood":
+    case "salah_qiyam":
+    case "salah_ruku":
+    case "salah_sujood":
+    case "salah_jalsah":
       return "prayer_mat";
     case "climb_burden":
       return "burden_stone";
@@ -388,7 +479,329 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
 }
 
 // ============================================================================
-// PROCEDURAL 60FPS POSE SOLVERS FOR ALL 12 ACTIONS
+// AUTHENTIC SUNNAH SALAH 6-KEYFRAME BIOMECHANICAL SOLVER (Sifat Salat an-Nabi)
+// ============================================================================
+
+interface SalahKeyframe {
+  pelvis: Vec2;
+  lowerSpine: number;
+  upperSpine: number;
+  headAngle: number;
+  backThigh: number;
+  backShin: number;
+  frontThigh: number;
+  frontShin: number;
+  backFootPitch: number;
+  frontFootPitch: number;
+  frontHand: Vec2;
+  backHand: Vec2;
+  upperArmScale: number;
+  forearmScale: number;
+  rukuBlend: number;
+  sujoodBlend: number;
+  kneelBlend: number;
+}
+
+const SALAH_KF_TAKBIR: SalahKeyframe = {
+  pelvis: { x: -66, y: -162.5 },
+  lowerSpine: 0.012,
+  upperSpine: 0.032,
+  headAngle: 0.14,
+  backThigh: 0.045,
+  backShin: -0.045,
+  frontThigh: 0.015,
+  frontShin: -0.015,
+  backFootPitch: 0,
+  frontFootPitch: 0,
+  // Sunnah Raf' al-Yadayn: palms raised respectfully beside shoulders/ears
+  frontHand: { x: -41, y: -266 },
+  backHand: { x: -44, y: -268 },
+  upperArmScale: 0.92,
+  forearmScale: 0.88,
+  rukuBlend: 0,
+  sujoodBlend: 0,
+  kneelBlend: 0,
+};
+
+const SALAH_KF_QIYAM: SalahKeyframe = {
+  pelvis: { x: -66, y: -162.5 },
+  lowerSpine: 0.015,
+  upperSpine: 0.045,
+  headAngle: 0.19,
+  backThigh: 0.045,
+  backShin: -0.045,
+  frontThigh: 0.015,
+  frontShin: -0.015,
+  backFootPitch: 0,
+  frontFootPitch: 0,
+  // Sunnah Wad' al-Yadayn 'ala as-Sadr: right hand folded gently over left on chest
+  frontHand: { x: -46, y: -214 },
+  backHand: { x: -48, y: -215 },
+  upperArmScale: 0.96,
+  forearmScale: 0.46,
+  rukuBlend: 0,
+  sujoodBlend: 0,
+  kneelBlend: 0,
+};
+
+const SALAH_KF_RUKU: SalahKeyframe = {
+  // Hips shift slightly back to balance 90° flat horizontal spine while keeping ankles locked at x=-66.1!
+  pelvis: { x: -79, y: -158.0 },
+  lowerSpine: 1.52,
+  upperSpine: 1.57, // Exact 90.0° level horizontal back
+  headAngle: 1.57, // Head straight in line with flat back (neither lifted nor drooping — Sahih Muslim 498)
+  backThigh: 0.27,
+  backShin: -0.12,
+  frontThigh: 0.24,
+  frontShin: -0.09,
+  backFootPitch: 0,
+  frontFootPitch: 0,
+  // Palms gripping kneecaps firmly with straight arms
+  frontHand: { x: -55.0, y: -77.5 },
+  backHand: { x: -53.0, y: -78.2 },
+  upperArmScale: 1.0,
+  forearmScale: 1.0,
+  rukuBlend: 1,
+  sujoodBlend: 0,
+  kneelBlend: 0,
+};
+
+const SALAH_KF_DESCENT_KNEEL: SalahKeyframe = {
+  // Natural mid-descent: toes stay planted at back of mat while knees bend forward toward mat
+  pelvis: { x: -52, y: -88.0 },
+  lowerSpine: 0.78,
+  upperSpine: 0.96,
+  headAngle: 1.12,
+  backThigh: 0.88,
+  backShin: -1.16,
+  frontThigh: 0.85,
+  frontShin: -1.13,
+  backFootPitch: 0.62,
+  frontFootPitch: 0.62,
+  frontHand: { x: 52.0, y: -46.0 },
+  backHand: { x: 49.0, y: -48.0 },
+  upperArmScale: 0.88,
+  forearmScale: 0.90,
+  rukuBlend: 0.12,
+  sujoodBlend: 0.45,
+  kneelBlend: 0.68,
+};
+
+const SALAH_KF_SUJOOD: SalahKeyframe = {
+  // Authentic 7-bone Sunnah Sujood (Bukhari 812 & 822):
+  // Upright Qibla-facing toes (+12.3), knees (+12.4), flat palms (+12.3), and forehead (+12.4)
+  // ALL rest on the exact same mat plane, while elbows stay clearly LIFTED off the mat (raf' al-mirfaqayn)!
+  pelvis: { x: -7, y: -78.0 },
+  lowerSpine: 1.94,
+  upperSpine: 2.11,
+  headAngle: 2.18,
+  backThigh: 0.30,
+  backShin: -1.845,
+  frontThigh: 0.27,
+  frontShin: -1.845,
+  backFootPitch: 1.04,
+  frontFootPitch: 1.04,
+  frontHand: { x: 99.0, y: 5.3 },
+  backHand: { x: 103.0, y: 4.8 },
+  upperArmScale: 0.66,
+  forearmScale: 0.78,
+  rukuBlend: 0,
+  sujoodBlend: 1,
+  kneelBlend: 1,
+};
+
+const SALAH_KF_JALSAH: SalahKeyframe = {
+  // Authentic Sunnah Iftirash sitting: left foot tucked flat horizontally, right foot upright on Qibla-facing toes
+  pelvis: { x: -58, y: -36.0 },
+  lowerSpine: 0.045,
+  upperSpine: 0.095,
+  headAngle: 0.22,
+  backThigh: 1.09,
+  backShin: -1.64,
+  frontThigh: 1.085,
+  frontShin: -1.845,
+  backFootPitch: 2.98,
+  frontFootPitch: 1.04,
+  frontHand: { x: 4.0, y: -9.0 },
+  backHand: { x: 7.0, y: -10.5 },
+  upperArmScale: 0.96,
+  forearmScale: 0.88,
+  rukuBlend: 0,
+  sujoodBlend: 0,
+  kneelBlend: 1,
+};
+
+function blendSalahKeyframes(
+  a: SalahKeyframe,
+  b: SalahKeyframe,
+  u: number,
+  forwardHandArcPx = 0,
+): SalahKeyframe {
+  const arc = Math.sin(clamp01(u) * Math.PI) * forwardHandArcPx;
+  return {
+    pelvis: { x: lerp(a.pelvis.x, b.pelvis.x, u), y: lerp(a.pelvis.y, b.pelvis.y, u) },
+    lowerSpine: lerp(a.lowerSpine, b.lowerSpine, u),
+    upperSpine: lerp(a.upperSpine, b.upperSpine, u),
+    headAngle: lerp(a.headAngle, b.headAngle, u),
+    backThigh: lerp(a.backThigh, b.backThigh, u),
+    backShin: lerp(a.backShin, b.backShin, u),
+    frontThigh: lerp(a.frontThigh, b.frontThigh, u),
+    frontShin: lerp(a.frontShin, b.frontShin, u),
+    backFootPitch: lerp(a.backFootPitch, b.backFootPitch, u),
+    frontFootPitch: lerp(a.frontFootPitch, b.frontFootPitch, u),
+    frontHand: {
+      x: lerp(a.frontHand.x, b.frontHand.x, u) + arc,
+      y: lerp(a.frontHand.y, b.frontHand.y, u),
+    },
+    backHand: {
+      x: lerp(a.backHand.x, b.backHand.x, u) + arc,
+      y: lerp(a.backHand.y, b.backHand.y, u),
+    },
+    upperArmScale: lerp(a.upperArmScale, b.upperArmScale, u),
+    forearmScale: lerp(a.forearmScale, b.forearmScale, u),
+    rukuBlend: lerp(a.rukuBlend, b.rukuBlend, u),
+    sujoodBlend: lerp(a.sujoodBlend, b.sujoodBlend, u),
+    kneelBlend: lerp(a.kneelBlend, b.kneelBlend, u),
+  };
+}
+
+function buildSunnahSalahPose(
+  action: "salah_ruku_sujood" | "salah_qiyam" | "salah_ruku" | "salah_sujood" | "salah_jalsah",
+  beat: number,
+  breath: number,
+): LocalPose {
+  let kf: SalahKeyframe;
+
+  if (action === "salah_qiyam") {
+    // 0.00..0.16: Raise hands for Takbirat al-Ihram -> 0.16..0.24: hold -> 0.24..0.44: fold on chest -> 0.44..1.00: tranquil Qiyam
+    const SALAH_KF_STAND_READY: SalahKeyframe = {
+      ...SALAH_KF_QIYAM,
+      frontHand: { x: -58, y: -154 },
+      backHand: { x: -61, y: -155 },
+      forearmScale: 0.96,
+    };
+    if (beat < 0.16) {
+      kf = blendSalahKeyframes(SALAH_KF_STAND_READY, SALAH_KF_TAKBIR, rangeT(beat, 0.0, 0.16), 18);
+    } else if (beat < 0.24) {
+      kf = SALAH_KF_TAKBIR;
+    } else if (beat < 0.44) {
+      kf = blendSalahKeyframes(SALAH_KF_TAKBIR, SALAH_KF_QIYAM, rangeT(beat, 0.24, 0.44), 10);
+    } else {
+      kf = SALAH_KF_QIYAM;
+    }
+  } else if (action === "salah_ruku") {
+    // Qiyam -> Raf' al-Yadayn -> Bow to 90° flat-back Ruku' (tuma'ninah) -> Rise with Raf' al-Yadayn to upright Qawmah/I'tidal!
+    if (beat < 0.14) {
+      kf = SALAH_KF_QIYAM;
+    } else if (beat < 0.23) {
+      kf = blendSalahKeyframes(SALAH_KF_QIYAM, SALAH_KF_TAKBIR, rangeT(beat, 0.14, 0.23), 12);
+    } else if (beat < 0.36) {
+      kf = blendSalahKeyframes(SALAH_KF_TAKBIR, SALAH_KF_RUKU, rangeT(beat, 0.23, 0.36), 68);
+    } else if (beat < 0.72) {
+      kf = SALAH_KF_RUKU;
+    } else if (beat < 0.84) {
+      kf = blendSalahKeyframes(SALAH_KF_RUKU, SALAH_KF_TAKBIR, rangeT(beat, 0.72, 0.84), 68);
+    } else if (beat < 0.93) {
+      kf = blendSalahKeyframes(SALAH_KF_TAKBIR, SALAH_KF_QIYAM, rangeT(beat, 0.84, 0.93), 12);
+    } else {
+      kf = SALAH_KF_QIYAM;
+    }
+  } else if (action === "salah_sujood") {
+    // Upright Qawmah/Qiyam (tuma'ninah) -> Biomechanical knee-first descent -> Tranquil 7-bone Sunnah Sujood!
+    if (beat < 0.16) {
+      kf = SALAH_KF_QIYAM;
+    } else if (beat < 0.30) {
+      kf = blendSalahKeyframes(SALAH_KF_QIYAM, SALAH_KF_DESCENT_KNEEL, rangeT(beat, 0.16, 0.30), 18);
+    } else if (beat < 0.44) {
+      kf = blendSalahKeyframes(SALAH_KF_DESCENT_KNEEL, SALAH_KF_SUJOOD, rangeT(beat, 0.30, 0.44), 8);
+    } else {
+      kf = SALAH_KF_SUJOOD;
+    }
+  } else if (action === "salah_jalsah") {
+    // Rise calmly from Sujood into Sunnah Iftirash Jalsah / Tashahhud sitting with tranquil tuma'ninah
+    if (beat < 0.22) {
+      kf = blendSalahKeyframes(SALAH_KF_SUJOOD, SALAH_KF_JALSAH, rangeT(beat, 0.0, 0.22), 10);
+    } else {
+      kf = SALAH_KF_JALSAH;
+    }
+  } else {
+    // Full authentic sequence (`salah_ruku_sujood`):
+    // NEVER skips Qawmah / I'tidal, and moves with unhurried dignity (waqar & tuma'ninah, <12px/frame at 60fps)!
+    // 0.00..0.09: Gentle final settle into 90° flat-back Ruku'
+    // 0.09..0.21: Hold Ruku' with tranquil Tuma'ninah (hands gripping knees)
+    // 0.21..0.37: Unhurried rise ALL THE WAY UP ("Sami'Allahu liman hamidah") with Sunnah Raf' al-Yadayn!
+    // 0.37..0.42: Settle hands calmly into upright Qawmah / I'tidal
+    // 0.42..0.52: Hold full upright Qawmah / I'tidal with Tuma'ninah ("Rabbana wa lakal-hamd")!
+    // 0.52..0.66: Smooth biomechanical knee-bend descent onto prayer mat (planted toes!)
+    // 0.66..0.80: Smoothly settle palms & forehead onto prayer mat (elbows lifted!)
+    // 0.80..1.00: Hold serene 7-bone Sunnah Sujood with Tuma'ninah
+    const SALAH_KF_RUKU_SETTLE: SalahKeyframe = {
+      ...SALAH_KF_RUKU,
+      lowerSpine: 1.38,
+      upperSpine: 1.44,
+      headAngle: 1.44,
+      frontHand: { x: -53.5, y: -88.0 },
+      backHand: { x: -51.5, y: -88.8 },
+    };
+    if (beat < 0.09) {
+      kf = blendSalahKeyframes(SALAH_KF_RUKU_SETTLE, SALAH_KF_RUKU, rangeT(beat, 0.0, 0.09), 6);
+    } else if (beat < 0.21) {
+      kf = SALAH_KF_RUKU;
+    } else if (beat < 0.37) {
+      kf = blendSalahKeyframes(SALAH_KF_RUKU, SALAH_KF_TAKBIR, rangeT(beat, 0.21, 0.37), 48);
+    } else if (beat < 0.42) {
+      kf = blendSalahKeyframes(SALAH_KF_TAKBIR, SALAH_KF_QIYAM, rangeT(beat, 0.37, 0.42), 8);
+    } else if (beat < 0.52) {
+      kf = SALAH_KF_QIYAM;
+    } else if (beat < 0.66) {
+      kf = blendSalahKeyframes(SALAH_KF_QIYAM, SALAH_KF_DESCENT_KNEEL, rangeT(beat, 0.52, 0.66), 14);
+    } else if (beat < 0.80) {
+      kf = blendSalahKeyframes(SALAH_KF_DESCENT_KNEEL, SALAH_KF_SUJOOD, rangeT(beat, 0.66, 0.80), 6);
+    } else {
+      kf = SALAH_KF_SUJOOD;
+    }
+  }
+
+  // Subtle 60fps khushu' physiological breathing damped during prostration so forehead stays rock-solid on mat
+  const breathScale = 1 - kf.sujoodBlend * 0.65;
+  const calmBreath = breath * 0.011 * breathScale;
+
+  return {
+    pelvis: {
+      x: kf.pelvis.x,
+      y: kf.pelvis.y - breath * 0.7 * kf.sujoodBlend,
+    },
+    lowerSpineAngle: kf.lowerSpine + calmBreath * 0.5,
+    upperSpineAngle: kf.upperSpine + calmBreath,
+    headAngle: kf.headAngle + calmBreath * 0.4,
+    backThighAngle: kf.backThigh,
+    backShinAngle: kf.backShin,
+    frontThighAngle: kf.frontThigh,
+    frontShinAngle: kf.frontShin,
+    backFootPitch: kf.backFootPitch,
+    frontFootPitch: kf.frontFootPitch,
+    backUpperArmAngle: 0,
+    backForearmAngle: 0,
+    frontUpperArmAngle: 0,
+    frontForearmAngle: 0,
+    backHandTarget: kf.backHand,
+    frontHandTarget: kf.frontHand,
+    backElbowBend: -1,
+    frontElbowBend: -1,
+    backUpperArmScale: kf.upperArmScale,
+    frontUpperArmScale: kf.upperArmScale,
+    backForearmScale: kf.forearmScale,
+    frontForearmScale: kf.forearmScale,
+    hipStaggerX: 4,
+    shoulderStaggerX: 4,
+    sujoodBlend: kf.sujoodBlend,
+    rukuBlend: kf.rukuBlend,
+    kneelBlend: kf.kneelBlend,
+  };
+}
+
+// ============================================================================
+// PROCEDURAL 60FPS POSE SOLVERS FOR ALL 16 ACTIONS
 // ============================================================================
 
 function buildActionPose(
@@ -435,8 +848,10 @@ function buildActionPose(
       const frontFootPitch = s > 0 ? -0.18 * s : 0.24 * Math.abs(s) * backLift;
       const backFootPitch = -s > 0 ? -0.18 * -s : 0.24 * Math.abs(s) * frontLift;
 
-      // Double-frequency hip dip
-      const hipDip = Math.abs(s) * 9.5;
+      // Richard Williams phase-shifted Contact -> Down weight absorption -> Passing -> Up push-off
+      const downCushion = 0.5 - 0.5 * Math.cos(phase * 2 - 0.52);
+      const hipDip = downCushion * 9.8;
+      const spineFollow = Math.sin(phase * 2 - 0.45) * 0.018;
       const hasUmbrella =
         prop === "umbrella_briefcase" || prop === "umbrella_only";
       const hasBriefcase =
@@ -445,25 +860,25 @@ function buildActionPose(
       const pelvisY = -(THIGH_LEN + SHIN_LEN - hipDip);
       pose = {
         pelvis: { x: 0, y: pelvisY },
-        lowerSpineAngle: 0.18 + gust * 0.03 + breath * 0.015,
-        upperSpineAngle: 0.28 + gust * 0.05 + breath * 0.02 + voicePulse * 0.02,
-        headAngle: 0.18 + gust * 0.035 + Math.sin(phase * 2) * 0.02,
+        lowerSpineAngle: 0.18 + gust * 0.03 + breath * 0.015 + spineFollow * 0.5,
+        upperSpineAngle: 0.28 + gust * 0.05 + breath * 0.02 + voicePulse * 0.02 + spineFollow,
+        headAngle: 0.18 + gust * 0.035 - spineFollow * 0.65,
         backThighAngle: backThigh,
         backShinAngle: backShin,
         frontThighAngle: frontThigh,
         frontShinAngle: frontShin,
         backFootPitch,
         frontFootPitch,
-        // Back arm trails clearly behind rear leg carrying leather briefcase
-        backUpperArmAngle: hasBriefcase ? -0.44 + s * 0.14 : -0.18 + s * 0.36,
-        backForearmAngle: hasBriefcase ? -0.32 + s * 0.1 : 0.12 + s * 0.42,
+        // Back arm trails clearly behind rear leg carrying leather briefcase with subtle inertia lag
+        backUpperArmAngle: hasBriefcase ? -0.44 + Math.sin(phase - 0.24) * 0.14 : -0.18 + Math.sin(phase - 0.2) * 0.36,
+        backForearmAngle: hasBriefcase ? -0.32 + Math.sin(phase - 0.35) * 0.1 : 0.12 + Math.sin(phase - 0.32) * 0.42,
         // Front arm holds umbrella shaft close/high in front so canopy shields head & torso
         frontUpperArmAngle: hasUmbrella
           ? 0.26 + gust * 0.04 - s * 0.04
-          : 0.16 - s * 0.36,
+          : 0.16 - Math.sin(phase - 0.2) * 0.36,
         frontForearmAngle: hasUmbrella
           ? 1.92 + gust * 0.06 - s * 0.04
-          : 0.44 - s * 0.3,
+          : 0.44 - Math.sin(phase - 0.32) * 0.3,
         frontHandTarget: hasUmbrella
           ? {
               x: 42 + gust * 3.5 - s * 2,
@@ -523,7 +938,7 @@ function buildActionPose(
     // 3. WALK_SUITCASE: Upright traveler walking through terminal (step_36)
     // ------------------------------------------------------------------------
     case "walk_suitcase": {
-      const cycle = walkCycle !== undefined ? walkCycle : t * 1.42;
+      const cycle = walkCycle !== undefined ? walkCycle : t * 1.38;
       const phase = cycle * Math.PI * 2;
       const s = Math.sin(phase);
       const c = Math.cos(phase);
@@ -536,27 +951,29 @@ function buildActionPose(
       const backThigh = -s * 0.38 + 0.04;
       const backShin = backThigh - 0.08 - backLift * 0.45;
 
-      const frontFootPitch = s > 0 ? -0.14 * s : 0.18 * Math.abs(s) * backLift;
-      const backFootPitch = -s > 0 ? -0.14 * -s : 0.18 * Math.abs(s) * frontLift;
-      const hipDip = Math.abs(s) * 7.5;
+      const frontFootPitch = s > 0 ? -0.15 * s : 0.19 * Math.abs(s) * backLift;
+      const backFootPitch = -s > 0 ? -0.15 * -s : 0.19 * Math.abs(s) * frontLift;
+      const downCushion = 0.5 - 0.5 * Math.cos(phase * 2 - 0.52);
+      const hipDip = downCushion * 7.8;
+      const spineFollow = Math.sin(phase * 2 - 0.45) * 0.015;
 
       pose = {
         pelvis: { x: 0, y: -(THIGH_LEN + SHIN_LEN - hipDip) },
-        lowerSpineAngle: 0.05 + breath * 0.012,
-        upperSpineAngle: 0.09 + breath * 0.016 + Math.sin(phase * 2) * 0.012,
-        headAngle: 0.04 + Math.sin(t * 0.9) * 0.03 + voicePulse * 0.02,
+        lowerSpineAngle: 0.05 + breath * 0.012 + spineFollow * 0.5,
+        upperSpineAngle: 0.09 + breath * 0.016 + spineFollow,
+        headAngle: 0.04 + Math.sin(t * 0.9) * 0.025 + voicePulse * 0.02 - spineFollow * 0.65,
         backThighAngle: backThigh,
         backShinAngle: backShin,
         frontThighAngle: frontThigh,
         frontShinAngle: frontShin,
         backFootPitch,
         frontFootPitch,
-        // Free back arm swings easily in counter-phase
-        backUpperArmAngle: s * 0.34,
-        backForearmAngle: s * 0.34 + 0.22,
+        // Free back arm swings easily in counter-phase with forearm follow-through lag
+        backUpperArmAngle: Math.sin(phase - 0.18) * 0.34,
+        backForearmAngle: Math.sin(phase - 0.34) * 0.36 + 0.22,
         // Front arm carries suitcase with steady weighted slight swing
-        frontUpperArmAngle: -0.06 - s * 0.12,
-        frontForearmAngle: 0.06 - s * 0.08,
+        frontUpperArmAngle: -0.06 - Math.sin(phase - 0.22) * 0.11,
+        frontForearmAngle: 0.06 - Math.sin(phase - 0.32) * 0.08,
         hipStaggerX: 4,
         shoulderStaggerX: 5,
         stridePhase: phase,
@@ -660,124 +1077,14 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // 7. SALAH_RUKU_SUJOOD: Reverent Qiyam -> Ruku -> Sujood -> Jalsa cycle
+    // 7. SUNNAH SALAH ACTIONS (100% Authentic Sifat Salat an-Nabi Fiqh & 7-Bone Sujood)
     // ------------------------------------------------------------------------
-    case "salah_ruku_sujood": {
-      // Smooth 4-stage Salah timeline across beatProgress01 in [0..1]
-      // 0.00-0.14: Qiyam | 0.14-0.28: -> Ruku | 0.28-0.44: Hold Ruku
-      // 0.44-0.58: -> Sujood | 0.58-0.84: Hold Sujood | 0.84-1.00: -> Jalsa (kneeling sit)
-      const toRuku = rangeT(beat, 0.14, 0.28);
-      const fromRukuToSujood = rangeT(beat, 0.44, 0.58);
-      const toJalsa = rangeT(beat, 0.84, 0.98);
-
-      const qiyamW = 1 - toRuku;
-      const rukuW = toRuku * (1 - fromRukuToSujood);
-      const sujoodW = fromRukuToSujood * (1 - toJalsa);
-      const jalsaW = toJalsa;
-
-      const calmBreath = breath * 0.014;
-
-      // Keyframe Pelvis Positions (ground is y = 0)
-      const qPelvis: Vec2 = { x: 0, y: -(THIGH_LEN + SHIN_LEN - 2) };
-      const rPelvis: Vec2 = { x: -16, y: -(THIGH_LEN + SHIN_LEN - 10) };
-      // Sujood: elevated hips above mat-flush knees & tucked shins
-      const sPelvis: Vec2 = { x: -42, y: -82 };
-      // Jalsa: sitting humbly upright on tucked heels
-      const jPelvis: Vec2 = { x: -24, y: -56 };
-
-      const pelvis: Vec2 = {
-        x: qiyamW * qPelvis.x + rukuW * rPelvis.x + sujoodW * sPelvis.x + jalsaW * jPelvis.x,
-        y: qiyamW * qPelvis.y + rukuW * rPelvis.y + sujoodW * sPelvis.y + jalsaW * jPelvis.y,
-      };
-
-      const lowerSpine =
-        qiyamW * 0.02 +
-        rukuW * 1.48 +
-        sujoodW * 1.98 +
-        jalsaW * 0.06 +
-        calmBreath * 0.5;
-      const upperSpine =
-        qiyamW * 0.06 +
-        rukuW * 1.56 +
-        sujoodW * 2.1 +
-        jalsaW * 0.12 +
-        calmBreath;
-      const headAng =
-        qiyamW * 0.2 +
-        rukuW * 1.54 +
-        sujoodW * 2.26 +
-        jalsaW * 0.24 +
-        calmBreath * 0.6;
-
-      // Legs: Qiyam straight | Ruku braced slightly | Sujood knees & shins flush ON mat | Jalsa kneeling
-      const backThigh =
-        qiyamW * 0.05 + rukuW * 0.11 + sujoodW * 0.24 + jalsaW * 1.12;
-      const backShin =
-        qiyamW * -0.05 + rukuW * -0.1 + sujoodW * -1.57 + jalsaW * -1.52;
-      const frontThigh =
-        qiyamW * 0.02 + rukuW * 0.07 + sujoodW * 0.18 + jalsaW * 1.06;
-      const frontShin =
-        qiyamW * -0.02 + rukuW * -0.06 + sujoodW * -1.56 + jalsaW * -1.5;
-
-      // Compute exact IK hand targets for ALL 4 pillars so hands NEVER float or dangle awkwardly!
-      // 1. Qiyam target: folded respectfully close against lower chest/navel
-      const qHand: Vec2 = { x: qPelvis.x + 22, y: qPelvis.y - 44 - breath * 1.5 };
-      // 2. Ruku target: gripping firmly right onto the knees!
-      const rKnee: Vec2 = vecAdd(rPelvis, limbOffsetDown(0.08, THIGH_LEN));
-      const rHand: Vec2 = { x: rKnee.x + 4, y: rKnee.y - 4 };
-      // 3. Sujood target: palms resting flat on the prayer mat beside forehead, elbows tucked gently beside ribs
-      const sKnee: Vec2 = vecAdd(sPelvis, limbOffsetDown(0.21, THIGH_LEN));
-      const sMatY = sKnee.y; // Flush with knee floor plane
-      const sChest: Vec2 = vecAdd(sPelvis, spineOffsetUp(1.98, LOWER_SPINE_LEN));
-      const sShoulder: Vec2 = vecAdd(sChest, spineOffsetUp(2.1, UPPER_SPINE_LEN));
-      const sHand: Vec2 = { x: sShoulder.x + 22, y: sMatY };
-      // 4. Jalsa target: hands resting humbly atop thighs/knees
-      const jKnee: Vec2 = vecAdd(jPelvis, limbOffsetDown(1.08, THIGH_LEN));
-      const jHand: Vec2 = { x: lerp(jPelvis.x, jKnee.x, 0.72), y: lerp(jPelvis.y, jKnee.y, 0.72) - 8 };
-
-      const frontHandTarget: Vec2 = {
-        x: qiyamW * qHand.x + rukuW * rHand.x + sujoodW * sHand.x + jalsaW * jHand.x,
-        y: qiyamW * qHand.y + rukuW * rHand.y + sujoodW * sHand.y + jalsaW * jHand.y,
-      };
-      const backHandTarget: Vec2 = {
-        x: frontHandTarget.x + (sujoodW > 0.3 ? 5 : 3),
-        y: frontHandTarget.y - (rukuW > 0.3 ? 1 : 2),
-      };
-
-      const upperArmScale = lerp(1.0, 0.5, sujoodW);
-      const forearmScale = lerp(1.0, 0.46, clamp01(qiyamW + sujoodW));
-
-      pose = {
-        pelvis,
-        lowerSpineAngle: lowerSpine,
-        upperSpineAngle: upperSpine,
-        headAngle: headAng,
-        backThighAngle: backThigh,
-        backShinAngle: backShin,
-        frontThighAngle: frontThigh,
-        frontShinAngle: frontShin,
-        backFootPitch: (sujoodW + jalsaW) * 1.15,
-        frontFootPitch: (sujoodW + jalsaW) * 1.15,
-        backUpperArmAngle: 0,
-        backForearmAngle: 0,
-        frontUpperArmAngle: 0,
-        frontForearmAngle: 0,
-        backHandTarget,
-        frontHandTarget,
-        backElbowBend: -1,
-        frontElbowBend: -1,
-        backUpperArmScale: upperArmScale,
-        frontUpperArmScale: upperArmScale,
-        backForearmScale: forearmScale,
-        frontForearmScale: forearmScale,
-        groundIncludeKnees: sujoodW + jalsaW > 0.18,
-        groundIncludeHead: sujoodW > 0.45,
-        groundIncludeHands: sujoodW > 0.45,
-        hipStaggerX: 4,
-        shoulderStaggerX: 4,
-        sujoodBlend: sujoodW,
-        rukuBlend: rukuW,
-      };
+    case "salah_ruku_sujood":
+    case "salah_qiyam":
+    case "salah_ruku":
+    case "salah_sujood":
+    case "salah_jalsah": {
+      pose = buildSunnahSalahPose(action, beat, breath);
       break;
     }
 
@@ -786,25 +1093,25 @@ function buildActionPose(
     // ------------------------------------------------------------------------
     case "dua_raised": {
       const raiseU = rangeT(beat, 0.0, 0.3);
-      const lift = Math.sin(t * 1.55) * 0.065 + voicePulse * 0.095;
-      const sway = Math.sin(t * 0.92) * 0.024;
+      const lift = Math.sin(t * 1.55) * 0.055 + voicePulse * 0.08;
+      const sway = Math.sin(t * 0.92) * 0.02;
 
       pose = {
-        pelvis: { x: Math.sin(t * 0.8) * 2.5, y: -(THIGH_LEN + SHIN_LEN - 4 - raiseU * 2.5) },
-        lowerSpineAngle: lerp(0.04, -0.025, raiseU) + sway * 0.5,
-        upperSpineAngle: lerp(0.06, -0.06, raiseU) - breath * 0.02 + sway,
-        headAngle: lerp(0.14, -0.26, raiseU) - lift * 0.48 + microBreath * 0.024,
-        backThighAngle: 0.08,
-        backShinAngle: -0.08,
-        frontThighAngle: 0.03,
-        frontShinAngle: -0.03,
+        pelvis: { x: Math.sin(t * 0.8) * 2.2, y: -(THIGH_LEN + SHIN_LEN - 4 - raiseU * 2.2) },
+        lowerSpineAngle: lerp(0.04, -0.015, raiseU) + sway * 0.5,
+        upperSpineAngle: lerp(0.06, -0.04, raiseU) - breath * 0.018 + sway,
+        headAngle: lerp(0.14, -0.22, raiseU) - lift * 0.42 + microBreath * 0.02,
+        backThighAngle: 0.07,
+        backShinAngle: -0.07,
+        frontThighAngle: 0.025,
+        frontShinAngle: -0.025,
         backFootPitch: 0.0,
         frontFootPitch: 0.0,
-        // Arms smoothly rise from humble resting stance into open raised Dua palms at 60fps
-        backUpperArmAngle: lerp(0.06, 0.44, raiseU) + lift * 0.55,
-        backForearmAngle: lerp(1.18, 2.02, raiseU) + lift,
-        frontUpperArmAngle: lerp(0.02, 0.36, raiseU) + lift * 0.55,
-        frontForearmAngle: lerp(1.12, 1.92, raiseU) + lift,
+        // Authentic Sunnah Dua: palms cupped humbly in front of chest/chin (not flung overhead)
+        backUpperArmAngle: lerp(0.06, 0.42, raiseU) + lift * 0.48,
+        backForearmAngle: lerp(1.18, 1.98, raiseU) + lift,
+        frontUpperArmAngle: lerp(0.02, 0.34, raiseU) + lift * 0.48,
+        frontForearmAngle: lerp(1.12, 1.90, raiseU) + lift,
         hipStaggerX: 5,
         shoulderStaggerX: 5,
       };
@@ -823,13 +1130,14 @@ function buildActionPose(
       const frontLift = Math.max(0, c);
       const backLift = Math.max(0, -c);
 
-      // Heavy, bent-knee uphill stride with distinct effort dip
+      // Heavy, bent-knee uphill stride with distinct phase-lagged weight absorption
       const frontThigh = s * 0.44 + 0.34;
       const frontShin = frontThigh - 0.36 - frontLift * 0.48;
       const backThigh = -s * 0.44 + 0.34;
       const backShin = backThigh - 0.36 - backLift * 0.48;
-      const strainDip = 18 + Math.abs(s) * 11;
-      const strainPulse = Math.sin(phase * 2) * 0.045;
+      const downCushion = 0.5 - 0.5 * Math.cos(phase * 2 - 0.55);
+      const strainDip = 18 + downCushion * 11.5;
+      const strainPulse = Math.sin(phase * 2 - 0.45) * 0.045;
 
       const pelvis: Vec2 = { x: 0, y: -(THIGH_LEN + SHIN_LEN - strainDip) };
       const lowerSpine = 0.46 + strainPulse;
@@ -843,7 +1151,7 @@ function buildActionPose(
         pelvis,
         lowerSpineAngle: lowerSpine,
         upperSpineAngle: upperSpine,
-        headAngle: 0.38 + strainPulse * 0.7 - voicePulse * 0.04,
+        headAngle: 0.38 + strainPulse * 0.55 - voicePulse * 0.04,
         backThighAngle: backThigh,
         backShinAngle: backShin,
         frontThighAngle: frontThigh,
@@ -869,7 +1177,7 @@ function buildActionPose(
     // 10. LANTERN_WALK: Contemplative night walk holding glowing brass lantern
     // ------------------------------------------------------------------------
     case "lantern_walk": {
-      const cycle = walkCycle !== undefined ? walkCycle : t * 1.18;
+      const cycle = walkCycle !== undefined ? walkCycle : t * 1.16;
       const phase = cycle * Math.PI * 2;
       const s = Math.sin(phase);
       const c = Math.cos(phase);
@@ -877,29 +1185,31 @@ function buildActionPose(
       const frontLift = Math.max(0, c);
       const backLift = Math.max(0, -c);
 
-      const frontThigh = s * 0.34 + 0.05;
-      const frontShin = frontThigh - 0.08 - frontLift * 0.4;
-      const backThigh = -s * 0.34 + 0.05;
-      const backShin = backThigh - 0.08 - backLift * 0.4;
-      const hipDip = Math.abs(s) * 6.5;
+      const frontThigh = s * 0.35 + 0.05;
+      const frontShin = frontThigh - 0.08 - frontLift * 0.42;
+      const backThigh = -s * 0.35 + 0.05;
+      const backShin = backThigh - 0.08 - backLift * 0.42;
+      const downCushion = 0.5 - 0.5 * Math.cos(phase * 2 - 0.52);
+      const hipDip = downCushion * 6.8;
+      const spineFollow = Math.sin(phase * 2 - 0.45) * 0.013;
 
       pose = {
         pelvis: { x: 0, y: -(THIGH_LEN + SHIN_LEN - hipDip) },
-        lowerSpineAngle: 0.06 + breath * 0.012,
-        upperSpineAngle: 0.11 + breath * 0.015,
-        headAngle: 0.06 + Math.sin(t * 0.85) * 0.03 + voicePulse * 0.02,
+        lowerSpineAngle: 0.06 + breath * 0.012 + spineFollow * 0.5,
+        upperSpineAngle: 0.11 + breath * 0.015 + spineFollow,
+        headAngle: 0.06 + Math.sin(t * 0.85) * 0.025 + voicePulse * 0.02 - spineFollow * 0.65,
         backThighAngle: backThigh,
         backShinAngle: backShin,
         frontThighAngle: frontThigh,
         frontShinAngle: frontShin,
-        backFootPitch: -s > 0 ? -0.12 * -s : 0.14 * frontLift,
-        frontFootPitch: s > 0 ? -0.12 * s : 0.14 * backLift,
-        // Back arm swings gently
-        backUpperArmAngle: s * 0.28,
-        backForearmAngle: s * 0.28 + 0.2,
+        backFootPitch: -s > 0 ? -0.13 * -s : 0.15 * frontLift,
+        frontFootPitch: s > 0 ? -0.13 * s : 0.15 * backLift,
+        // Back arm swings gently with forearm lag
+        backUpperArmAngle: Math.sin(phase - 0.18) * 0.28,
+        backForearmAngle: Math.sin(phase - 0.34) * 0.3 + 0.2,
         // Front arm held steadily forward-up carrying lantern to illuminate path
-        frontUpperArmAngle: 0.68 - s * 0.05 + breath * 0.018,
-        frontForearmAngle: 1.72 - s * 0.04 + breath * 0.02,
+        frontUpperArmAngle: 0.68 - Math.sin(phase - 0.25) * 0.045 + breath * 0.018,
+        frontForearmAngle: 1.72 - Math.sin(phase - 0.35) * 0.035 + breath * 0.02,
         hipStaggerX: 4,
         shoulderStaggerX: 5,
         stridePhase: phase,
@@ -912,7 +1222,7 @@ function buildActionPose(
     // ------------------------------------------------------------------------
     case "read_mushaf": {
       // Subtle authentic recitation sway
-      const reciteSway = Math.sin(t * 1.85) * 0.04 + voicePulse * 0.03;
+      const reciteSway = Math.sin(t * 1.85) * 0.035 + voicePulse * 0.028;
       // Periodic gentle page-turn gesture every ~4.5 seconds
       const turnCycle = (t % 4.5) / 4.5;
       const turnPulse =
@@ -920,35 +1230,35 @@ function buildActionPose(
           ? Math.sin(((turnCycle - 0.72) / 0.22) * Math.PI)
           : 0;
 
-      const pelvis: Vec2 = { x: -24, y: -32 };
-      // Grounded tucked kneeling/seated posture: knees low & flat, shins tucked neatly behind
+      // Grounded folded kneeling/seated posture: knees & tucked shins rest 100% flush on floorY (zero toe-tip float!)
+      const pelvis: Vec2 = { x: -34, y: -36 };
       pose = {
         pelvis,
         lowerSpineAngle: 0.12 + reciteSway * 0.45,
         upperSpineAngle: 0.28 + reciteSway + breath * 0.015,
-        headAngle: 0.46 + reciteSway * 0.85 + voicePulse * 0.025,
-        backThighAngle: 1.38,
-        backShinAngle: -1.48,
-        frontThighAngle: 1.32,
-        frontShinAngle: -1.42,
-        backFootPitch: 0.9,
-        frontFootPitch: 0.85,
+        headAngle: 0.44 + reciteSway * 0.8 + voicePulse * 0.025,
+        backThighAngle: 1.09,
+        backShinAngle: -1.64,
+        frontThighAngle: 1.085,
+        frontShinAngle: -1.64,
+        backFootPitch: 2.98,
+        frontFootPitch: 2.98,
         backUpperArmAngle: 0,
         backForearmAngle: 0,
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
-        // Hands resting gently right by the open Mushaf pages on the wooden rehal
-        backHandTarget: { x: pelvis.x + 62, y: pelvis.y - 16 },
+        // Hands resting gently right by the open Mushaf pages on the wooden rehal in front of grounded knees
+        backHandTarget: { x: pelvis.x + 82, y: pelvis.y - 10 },
         frontHandTarget: {
-          x: pelvis.x + 66 + turnPulse * 14,
-          y: pelvis.y - 14 - turnPulse * 24,
+          x: pelvis.x + 86 + turnPulse * 12,
+          y: pelvis.y - 8 - turnPulse * 20,
         },
         backElbowBend: -1,
         frontElbowBend: -1,
-        groundIncludeKnees: true,
         hipStaggerX: 6,
         shoulderStaggerX: 5,
         mushafTurn01: turnPulse,
+        kneelBlend: 1,
       };
       break;
     }
@@ -1071,10 +1381,11 @@ function computeWorldSkeleton(
     frontAnkle = vecAdd(frontKnee, limbOffsetDown(pose.frontShinAngle, SHIN_LEN));
   }
 
-  // Feet: sleek tapered rounded tips in void_glow (step_47), rounded footwear caps in cel_outlined
-  const heelBack = isVoid ? 1.5 : FOOT_HEEL_BACK;
-  const toeFwd = isVoid ? 4.5 : FOOT_TOE_FWD;
-  const footDrop = isVoid ? 1.0 : 2.5;
+  // Feet: proper grounded minimalist foot proportions so upright Sujood toes touch floorY in both cel_outlined and void_glow
+  const useVoidThobeFoot = isVoid && opts.garmentMode !== "classic_minimal";
+  const heelBack = isVoid ? (useVoidThobeFoot ? 4.5 : 1.5) : FOOT_HEEL_BACK;
+  const toeFwd = isVoid ? (useVoidThobeFoot ? FOOT_TOE_FWD + 2.2 : 4.5) : FOOT_TOE_FWD;
+  const footDrop = isVoid ? (useVoidThobeFoot ? 3.4 : 1.0) : 2.5;
   const computeFoot = (ankle: Vec2, pitch: number): { heel: Vec2; toe: Vec2 } => {
     const cosP = Math.cos(pitch);
     const sinP = Math.sin(pitch);
@@ -1155,39 +1466,31 @@ function computeWorldSkeleton(
 
   // Radii calibrated to style (in local unscaled pixels)
   const outlineLocal = isVoid ? 0 : 3.2;
-  const footRadiusLocal = isVoid ? 5.2 : 6.5;
+  const footRadiusLocal = isVoid ? (useVoidThobeFoot ? 6.4 : 5.2) : 6.5;
   const kneeRadiusLocal = isVoid ? 6.0 : 6.9;
   const handRadiusLocal = isVoid ? 4.2 : 5.4;
 
-  // EXACT GROUND-LOCK: find the lowest anatomical contact Y in local space
-  let lowestY = Math.max(
+  // EXACT C0-CONTINUOUS GROUND-LOCK: always compute the lowest anatomical contact Y
+  // across feet, knees, palms, and forehead so transitions NEVER pop vertically at boolean thresholds!
+  const headVertExtent =
+    Math.hypot(
+      HEAD_RX * Math.sin(pose.headAngle),
+      HEAD_RY * Math.cos(pose.headAngle),
+    ) +
+    outlineLocal * 0.5;
+  const lowestY = Math.max(
     backAnkle.y + FOOT_SOLE,
     frontAnkle.y + FOOT_SOLE,
     backFoot.heel.y + footRadiusLocal + outlineLocal * 0.5,
     backFoot.toe.y + footRadiusLocal + outlineLocal * 0.5,
     frontFoot.heel.y + footRadiusLocal + outlineLocal * 0.5,
     frontFoot.toe.y + footRadiusLocal + outlineLocal * 0.5,
+    backKnee.y + kneeRadiusLocal + outlineLocal * 0.5,
+    frontKnee.y + kneeRadiusLocal + outlineLocal * 0.5,
+    backHand.y + handRadiusLocal + outlineLocal * 0.5,
+    frontHand.y + handRadiusLocal + outlineLocal * 0.5,
+    headCenter.y + headVertExtent,
   );
-  if (pose.groundIncludeKnees) {
-    lowestY = Math.max(
-      lowestY,
-      backKnee.y + kneeRadiusLocal + outlineLocal * 0.5,
-      frontKnee.y + kneeRadiusLocal + outlineLocal * 0.5,
-    );
-  }
-  if (pose.groundIncludeHands) {
-    lowestY = Math.max(
-      lowestY,
-      backHand.y + handRadiusLocal + outlineLocal * 0.5,
-      frontHand.y + handRadiusLocal + outlineLocal * 0.5,
-    );
-  }
-  if (pose.groundIncludeHead) {
-    lowestY = Math.max(
-      lowestY,
-      headCenter.y + HEAD_RY + outlineLocal * 0.5,
-    );
-  }
 
   // Transform helper from local grounded space -> world pixels
   const toWorld = (p: Vec2): Vec2 => ({
@@ -1196,6 +1499,7 @@ function computeWorldSkeleton(
   });
 
   return {
+    anchorX: opts.x,
     pelvis: toWorld(pelvis),
     chest: toWorld(chest),
     shoulder: toWorld(shoulder),
@@ -1240,6 +1544,7 @@ function computeWorldSkeleton(
     mushafTurn01: pose.mushafTurn01 ?? 0,
     sujoodBlend: pose.sujoodBlend ?? 0,
     rukuBlend: pose.rukuBlend ?? 0,
+    kneelBlend: pose.kneelBlend ?? 0,
   };
 }
 
@@ -1419,9 +1724,22 @@ function drawCelFootwear(
   r: number,
   outlineW: number,
   isBack: boolean,
+  cleanMatSock = false,
 ): void {
-  const upperColor = isBack ? CEL_PALETTE.shoeBackUpper : CEL_PALETTE.shoeUpper;
-  const soleColor = isBack ? CEL_PALETTE.shoeBackSole : CEL_PALETTE.shoeSole;
+  const upperColor = cleanMatSock
+    ? isBack
+      ? CEL_PALETTE.sockBackUpper
+      : CEL_PALETTE.sockUpper
+    : isBack
+      ? CEL_PALETTE.shoeBackUpper
+      : CEL_PALETTE.shoeUpper;
+  const soleColor = cleanMatSock
+    ? isBack
+      ? CEL_PALETTE.sockBackSole
+      : CEL_PALETTE.sockSole
+    : isBack
+      ? CEL_PALETTE.shoeBackSole
+      : CEL_PALETTE.shoeSole;
 
   // Ink silhouette
   ctx.beginPath();
@@ -1429,19 +1747,19 @@ function drawCelFootwear(
   ctx.fillStyle = INK_COLOR;
   ctx.fill();
 
-  // Base shoe upper fill
+  // Base shoe / clean mosque-sock upper fill
   ctx.beginPath();
   appendTaperedCapsule(ctx, heel, r * 0.86, toe, r * 0.8);
   ctx.fillStyle = upperColor;
   ctx.fill();
 
-  // Subtle dark sole band clipped to bottom of footwear cap
+  // Subtle sole / underside shade band clipped to bottom of footwear cap
   ctx.save();
   ctx.beginPath();
   appendTaperedCapsule(ctx, heel, r * 0.86, toe, r * 0.8);
   ctx.clip();
 
-  const soleY = Math.max(heel.y, toe.y) + r * 0.28;
+  const soleY = Math.max(heel.y, toe.y) + r * (cleanMatSock ? 0.36 : 0.28);
   ctx.fillStyle = soleColor;
   ctx.fillRect(
     Math.min(heel.x, toe.x) - r * 1.4,
@@ -1454,7 +1772,7 @@ function drawCelFootwear(
   ctx.beginPath();
   ctx.moveTo(ankle.x, heel.y - r * 0.35);
   ctx.lineTo(toe.x, toe.y - r * 0.32);
-  ctx.strokeStyle = "rgba(255, 250, 244, 0.38)";
+  ctx.strokeStyle = "rgba(255, 252, 248, 0.42)";
   ctx.lineWidth = Math.max(1, r * 0.24);
   ctx.lineCap = "round";
   ctx.stroke();
@@ -1611,16 +1929,16 @@ function drawGroundShadow(
   sk: WorldSkeleton,
   action: Sabr2DActionId,
 ): void {
-  const minX = Math.min(sk.backHeel.x, sk.backToe.x, sk.frontHeel.x, sk.frontToe.x);
-  const maxX = Math.max(sk.backHeel.x, sk.backToe.x, sk.frontHeel.x, sk.frontToe.x);
+  const isSalah = isSabrSalahAction(action);
+  const minX = isSalah
+    ? Math.min(sk.backHeel.x, sk.backToe.x, sk.frontHeel.x, sk.frontToe.x, sk.frontKnee.x, sk.headCenter.x - sk.headRx * 0.6)
+    : Math.min(sk.backHeel.x, sk.backToe.x, sk.frontHeel.x, sk.frontToe.x);
+  const maxX = isSalah
+    ? Math.max(sk.backHeel.x, sk.backToe.x, sk.frontHeel.x, sk.frontToe.x, sk.frontKnee.x, sk.headCenter.x + sk.headRx * 0.6)
+    : Math.max(sk.backHeel.x, sk.backToe.x, sk.frontHeel.x, sk.frontToe.x);
   const cx = (minX + maxX) * 0.5;
-  const baseHalfW = Math.max(36 * sk.scale, (maxX - minX) * 0.62 + 20 * sk.scale);
-  const rx =
-    action === "sit_bench_wait"
-      ? baseHalfW * 1.35
-      : action === "salah_ruku_sujood"
-        ? baseHalfW * (1.1 + sk.sujoodBlend * 0.45)
-        : baseHalfW;
+  const baseHalfW = Math.max(36 * sk.scale, (maxX - minX) * 0.56 + 20 * sk.scale);
+  const rx = action === "sit_bench_wait" ? baseHalfW * 1.35 : baseHalfW;
   const ry = 9.5 * sk.scale;
 
   ctx.save();
@@ -1636,7 +1954,8 @@ function drawGroundShadow(
 }
 
 /**
- * Emerald & Gold Islamic Prayer Mat with geometric mihrab arch border along floorY.
+ * Stationary Emerald & Gold Islamic Prayer Mat anchored to `sk.anchorX` along `floorY`
+ * (NEVER slides, teleports, or stretches across Qiyam -> Ruku -> Qawmah -> Sujood -> Jalsah!).
  */
 function drawPrayerMat(
   ctx: any,
@@ -1645,35 +1964,14 @@ function drawPrayerMat(
 ): void {
   const s = sk.scale;
   const f = sk.facing;
-  const spanMinX = Math.min(
-    sk.backHeel.x,
-    sk.backToe.x,
-    sk.frontHeel.x,
-    sk.frontToe.x,
-    sk.backKnee.x,
-    sk.frontKnee.x,
-    sk.headCenter.x - sk.headRx,
-  );
-  const spanMaxX = Math.max(
-    sk.backHeel.x,
-    sk.backToe.x,
-    sk.frontHeel.x,
-    sk.frontToe.x,
-    sk.backKnee.x,
-    sk.frontKnee.x,
-    sk.headCenter.x + sk.headRx,
-  );
-  const matLen = Math.max(210 * s, spanMaxX - spanMinX + 54 * s);
-  const matH = 18 * s;
-  const cx =
-    sk.sujoodBlend > 0.2
-      ? (spanMinX + spanMaxX) * 0.5
-      : sk.pelvis.x + f * 34 * s;
+  const matLen = 296 * s;
+  const matH = 19 * s;
+  const cx = sk.anchorX + f * 12 * s;
   const y = sk.floorY;
 
   ctx.save();
   // Perspective trapezoid representing mat lying flat on floorY
-  const topW = matLen * 0.88;
+  const topW = matLen * 0.9;
   const botW = matLen;
   const topY = y - matH * 0.55;
   const botY = y + matH * 0.45;
@@ -1782,11 +2080,11 @@ function drawDepartureBench(
   const f = sk.facing;
   const seatY = sk.pelvis.y + sk.legHipR * 0.72;
   const floorY = sk.floorY;
-  const seatBackX = sk.pelvis.x - f * 22 * s;
-  const seatFrontX = sk.pelvis.x + f * 66 * s;
+  const seatBackX = sk.pelvis.x - f * 76 * s;
+  const seatFrontX = sk.pelvis.x + f * 94 * s;
   const minX = Math.min(seatBackX, seatFrontX);
   const benchW = Math.abs(seatFrontX - seatBackX);
-  const ow = Math.max(1.8, 2.6 * s);
+  const ow = Math.max(1.8, 2.8 * s);
 
   ctx.save();
 
@@ -1797,102 +2095,69 @@ function drawDepartureBench(
     ctx.shadowColor = "rgba(220, 232, 255, 0.26)";
     ctx.shadowBlur = 10 * s;
 
-    if (part === "back") {
-      // Slanted backrest strut + two clean slats
-      const topBackX = seatBackX - f * 12 * s;
-      const topBackY = seatY - 76 * s;
-      ctx.beginPath();
-      ctx.moveTo(seatBackX, seatY);
-      ctx.lineTo(topBackX, topBackY);
-      ctx.stroke();
-      traceRoundedRect(
-        ctx,
-        topBackX - 5 * s,
-        topBackY + 4 * s,
-        10 * s,
-        42 * s,
-        3 * s,
-      );
+    if (part === "seat") {
+      traceRoundedRect(ctx, minX, seatY, benchW, 14 * s, 4 * s);
       ctx.fill();
       ctx.stroke();
-    } else {
-      // Bench seat slab & legs
-      traceRoundedRect(ctx, minX, seatY, benchW, 12 * s, 4 * s);
-      ctx.fill();
-      ctx.stroke();
-      // Legs grounded cleanly at floorY
-      const legW = 8 * s;
-      const legH = Math.max(10 * s, floorY - (seatY + 12 * s));
-      ctx.fillRect(minX + 8 * s, seatY + 12 * s, legW, legH);
-      ctx.strokeRect(minX + 8 * s, seatY + 12 * s, legW, legH);
-      ctx.fillRect(minX + benchW - 16 * s, seatY + 12 * s, legW, legH);
-      ctx.strokeRect(minX + benchW - 16 * s, seatY + 12 * s, legW, legH);
+      const legW = 22 * s;
+      const legH = Math.max(10 * s, floorY - (seatY + 14 * s));
+      ctx.fillRect(minX + 16 * s, seatY + 14 * s, legW, legH);
+      ctx.strokeRect(minX + 16 * s, seatY + 14 * s, legW, legH);
+      ctx.fillRect(minX + benchW - 38 * s, seatY + 14 * s, legW, legH);
+      ctx.strokeRect(minX + benchW - 38 * s, seatY + 14 * s, legW, legH);
     }
     ctx.restore();
     return;
   }
 
-  // Cel-shaded rich walnut departure hall bench
+  // Dignified architectural carved stone & walnut courtyard bench (no flimsy stick chair!)
   if (part === "back") {
-    const topBackX = seatBackX - f * 14 * s;
-    const topBackY = seatY - 74 * s;
-
-    // Iron backrest support arm
-    ctx.beginPath();
-    ctx.moveTo(seatBackX + f * 3 * s, seatY + 4 * s);
-    ctx.lineTo(topBackX, topBackY);
+    // Low architectural stone-and-brass armrest rail behind the actor
+    const railY = seatY - 34 * s;
+    traceRoundedRect(ctx, minX + 10 * s, railY, benchW - 20 * s, 9 * s, 4 * s);
+    ctx.fillStyle = "#3E2F26";
+    ctx.fill();
     ctx.strokeStyle = INK_COLOR;
-    ctx.lineWidth = 9 * s;
-    ctx.lineCap = "round";
+    ctx.lineWidth = Math.max(1.5, ow * 0.85);
     ctx.stroke();
-    ctx.strokeStyle = "#2E2520";
-    ctx.lineWidth = 4.6 * s;
-    ctx.stroke();
-
-    // Two warm wood backrest planks
-    for (const frac of [0.18, 0.56]) {
-      const px = lerp(topBackX, seatBackX, frac);
-      const py = lerp(topBackY, seatY, frac);
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(-f * 0.16);
-      traceRoundedRect(ctx, -6 * s, -11 * s, 12 * s, 22 * s, 3 * s);
-      ctx.fillStyle = "#6F4423";
-      ctx.fill();
-      ctx.strokeStyle = INK_COLOR;
-      ctx.lineWidth = ow;
-      ctx.stroke();
-      ctx.restore();
-    }
   } else {
-    const legW = 10 * s;
-    const legTopY = seatY + 10 * s;
+    const legW = 24 * s;
+    const legTopY = seatY + 13 * s;
     const legH = Math.max(10 * s, floorY - legTopY);
 
-    // Rear and front dark legs planted squarely on floorY
-    for (const lx of [minX + 7 * s, minX + benchW - 17 * s]) {
-      traceRoundedRect(ctx, lx, legTopY, legW, legH, 2.5 * s);
-      ctx.fillStyle = "#29201B";
+    // Carved architectural stone pedestal supports planted squarely on floorY
+    for (const lx of [minX + 16 * s, minX + benchW - 40 * s]) {
+      const legGrad = ctx.createLinearGradient(lx, legTopY, lx + legW, legTopY);
+      legGrad.addColorStop(0, "#465164");
+      legGrad.addColorStop(0.6, "#2E3646");
+      legGrad.addColorStop(1, "#1D232E");
+      traceRoundedRect(ctx, lx, legTopY, legW, legH, 3 * s);
+      ctx.fillStyle = legGrad;
       ctx.fill();
       ctx.strokeStyle = INK_COLOR;
       ctx.lineWidth = ow;
       ctx.stroke();
+
+      // Base plinth foot
+      traceRoundedRect(ctx, lx - 5 * s, floorY - 9 * s, legW + 10 * s, 9 * s, 2.5 * s);
+      ctx.fillStyle = "#394355";
+      ctx.fill();
+      ctx.stroke();
     }
 
-    // Cross stretcher bar
-    const crossY = legTopY + legH * 0.58;
-    ctx.fillStyle = "#3E291A";
-    ctx.fillRect(minX + 16 * s, crossY, benchW - 32 * s, 6.5 * s);
+    // Recessed under-seat shadow beam
+    ctx.fillStyle = "#221A16";
+    ctx.fillRect(minX + 36 * s, legTopY + 4 * s, benchW - 72 * s, 10 * s);
     ctx.strokeStyle = INK_COLOR;
-    ctx.lineWidth = Math.max(1.5, ow * 0.8);
-    ctx.strokeRect(minX + 16 * s, crossY, benchW - 32 * s, 6.5 * s);
+    ctx.lineWidth = Math.max(1.4, ow * 0.8);
+    ctx.strokeRect(minX + 36 * s, legTopY + 4 * s, benchW - 72 * s, 10 * s);
 
-    // Warm wood seat plank with top highlight bevel
-    traceRoundedRect(ctx, minX - 4 * s, seatY - 1 * s, benchW + 8 * s, 14 * s, 4 * s);
-    const seatGrad = ctx.createLinearGradient(minX, seatY, minX, seatY + 13 * s);
-    seatGrad.addColorStop(0, "#8B572E");
-    seatGrad.addColorStop(0.55, "#693E1E");
-    seatGrad.addColorStop(1, "#4C2B13");
+    // Thick chamfered walnut/travertine bench slab with warm top highlight bevel
+    traceRoundedRect(ctx, minX - 4 * s, seatY - 2 * s, benchW + 8 * s, 16 * s, 5 * s);
+    const seatGrad = ctx.createLinearGradient(minX, seatY - 2 * s, minX, seatY + 14 * s);
+    seatGrad.addColorStop(0, "#9E6A3C");
+    seatGrad.addColorStop(0.45, "#744825");
+    seatGrad.addColorStop(1, "#4B2C15");
     ctx.fillStyle = seatGrad;
     ctx.fill();
     ctx.strokeStyle = INK_COLOR;
@@ -2553,8 +2818,8 @@ function drawMushafAndRehal(
   const ow = Math.max(1.6, 2.4 * s);
   const glowPulse = 1 + Math.sin(tSec * 2.1) * 0.06 + voiceEnergy * 0.14;
 
-  // Position either on a wooden rehal resting on floorY in front of seated reader, OR cradled in hands
-  const bookX = isSeated ? sk.pelvis.x + f * 78 * s : sk.frontHand.x + f * 6 * s;
+  // Position either on a wooden rehal resting on floorY in front of seated reader's grounded knees, OR cradled in hands
+  const bookX = isSeated ? sk.pelvis.x + f * 96 * s : sk.frontHand.x + f * 6 * s;
   const bookY = isSeated ? sk.floorY - 44 * s : sk.frontHand.y - 6 * s;
 
   ctx.save();
@@ -2649,21 +2914,26 @@ function drawMushafAndRehal(
     ctx.stroke();
   }
 
-  // Subtle animated turning page arc when mushafTurn01 > 0.02
+  // 3D foreshortened turning page leaf (zero vertical spike at mid-turn mushafTurn01=0.5!)
   if (sk.mushafTurn01 > 0.02) {
-    const turnAngle = lerp(-0.85, 0.85, sk.mushafTurn01) * f;
+    const turnCos = Math.cos(sk.mushafTurn01 * Math.PI) * f;
+    const turnLift = Math.sin(sk.mushafTurn01 * Math.PI);
+    const tipX = turnCos * spread * 0.86 + f * turnLift * 4 * s;
+    const tipY = -coverTilt - 4 * s - turnLift * 9 * s;
+    const ctrlX = turnCos * spread * 0.42 + f * turnLift * 6 * s;
+    const ctrlY = -coverTilt - 9 * s - turnLift * 7 * s;
     ctx.beginPath();
     ctx.moveTo(0, 1 * s);
-    ctx.quadraticCurveTo(
-      Math.sin(turnAngle) * 18 * s,
-      -26 * s,
-      Math.sin(turnAngle) * 28 * s,
-      -16 * s,
-    );
-    ctx.strokeStyle = "#FFFBF0";
-    ctx.lineWidth = Math.max(2, 3.2 * s);
-    ctx.lineCap = "round";
-    ctx.stroke();
+    ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+    ctx.quadraticCurveTo(ctrlX * 0.9, ctrlY + 3.5 * s, 0, 3.5 * s);
+    ctx.closePath();
+    ctx.fillStyle = "#FFFDF5";
+    ctx.fill();
+    if (style === "cel_outlined") {
+      ctx.strokeStyle = INK_COLOR;
+      ctx.lineWidth = Math.max(1.1, ow * 0.6);
+      ctx.stroke();
+    }
   }
 
   ctx.restore();
@@ -2827,32 +3097,442 @@ function drawPhoneDistraction(
 }
 
 // ============================================================================
+// FLOWING CEL-SHADED ISLAMIC THOBE & DRAPED SLEEVE GARMENT SYSTEM
+// ============================================================================
+
+function traceFlowingThobeSubpath(
+  ctx: any,
+  sk: WorldSkeleton,
+  action: Sabr2DActionId,
+  tSec: number,
+  openNewPath = false,
+): {
+  cBack: Vec2;
+  cFront: Vec2;
+  mBack: Vec2;
+  mFront: Vec2;
+  hemBack: Vec2;
+  hemFront: Vec2;
+} {
+  const s = sk.scale;
+  const f = sk.facing;
+
+  const svX = sk.pelvis.x - sk.shoulder.x;
+  const svY = sk.pelvis.y - sk.shoulder.y;
+  const svLen = Math.hypot(svX, svY) || 1;
+  const suX = svX / svLen;
+  const suY = svY / svLen;
+
+  // Orthogonal frame invariant to facing & spine bow (standing, ruku, sujood, sitting)
+  const frontN: Vec2 = { x: suY * f, y: -suX * f };
+  const backN: Vec2 = { x: -suY * f, y: suX * f };
+
+  const cBack: Vec2 = {
+    x: sk.shoulder.x + backN.x * sk.torsoShoulderR * 1.14,
+    y: sk.shoulder.y + backN.y * sk.torsoShoulderR * 1.14,
+  };
+  const cFront: Vec2 = {
+    x: sk.shoulder.x + frontN.x * sk.torsoShoulderR * 1.10,
+    y: sk.shoulder.y + frontN.y * sk.torsoShoulderR * 1.10,
+  };
+  const mBack: Vec2 = {
+    x: sk.chest.x + backN.x * sk.torsoChestR * 1.32,
+    y: sk.chest.y + backN.y * sk.torsoChestR * 1.32,
+  };
+  const mFront: Vec2 = {
+    x: sk.chest.x + frontN.x * sk.torsoChestR * 1.20,
+    y: sk.chest.y + frontN.y * sk.torsoChestR * 1.20,
+  };
+
+  const shin1: Vec2 = {
+    x: lerp(sk.backKnee.x, sk.backAnkle.x, 0.74),
+    y: lerp(sk.backKnee.y, sk.backAnkle.y, 0.74),
+  };
+  const shin2: Vec2 = {
+    x: lerp(sk.frontKnee.x, sk.frontAnkle.x, 0.74),
+    y: lerp(sk.frontKnee.y, sk.frontAnkle.y, 0.74),
+  };
+  const rearShin = shin1.x * f <= shin2.x * f ? shin1 : shin2;
+  const leadShin = shin1.x * f <= shin2.x * f ? shin2 : shin1;
+  const rearKnee = sk.backKnee.x * f <= sk.frontKnee.x * f ? sk.backKnee : sk.frontKnee;
+  const leadKnee = sk.backKnee.x * f <= sk.frontKnee.x * f ? sk.frontKnee : sk.backKnee;
+  const rearAnkle = sk.backAnkle.x * f <= sk.frontAnkle.x * f ? sk.backAnkle : sk.frontAnkle;
+
+  const windMag = Math.max(0, sk.windGust);
+  const strideAmp = Math.abs(Math.sin(sk.stridePhase - 0.55));
+  const clothSway =
+    (7 + windMag * 15 + strideAmp * 7.5 + Math.sin(tSec * 2.8 + sk.pelvis.x * 0.01) * 4.2) * s;
+  const hemWave1 = Math.sin(tSec * 3.4 + sk.stridePhase - 0.55) * 3.4 * s;
+  const hemWave2 = Math.cos(tSec * 3.0 - sk.stridePhase * 0.7) * 3.0 * s;
+
+  if (openNewPath) {
+    ctx.beginPath();
+  }
+
+  let hemBack: Vec2;
+  let hemFront: Vec2;
+
+  if (action === "sit_bench_wait") {
+    const seatRestBack: Vec2 = {
+      x: sk.pelvis.x - f * sk.torsoPelvisR * 1.28,
+      y: sk.pelvis.y + sk.legHipR * 0.58,
+    };
+    const underKnee: Vec2 = {
+      x: rearShin.x - f * (13 * s),
+      y: leadKnee.y + sk.legKneeR * 1.15,
+    };
+    const lapKneeTop: Vec2 = {
+      x: leadKnee.x + f * (sk.legKneeR * 1.48),
+      y: Math.min(sk.pelvis.y, leadKnee.y) - sk.legKneeR * 0.85,
+    };
+    hemBack = {
+      x: rearShin.x - f * (sk.legAnkleR * 1.7 + 7 * s + clothSway * 0.25),
+      y: Math.min(sk.floorY - 16 * s, rearShin.y),
+    };
+    hemFront = {
+      x: leadShin.x + f * (sk.legAnkleR * 1.85 + 8 * s),
+      y: Math.min(sk.floorY - 16 * s, leadShin.y),
+    };
+    const hemMid: Vec2 = {
+      x: (hemBack.x + hemFront.x) * 0.5,
+      y: (hemBack.y + hemFront.y) * 0.5 + 3.5 * s + hemWave1 * 0.5,
+    };
+
+    ctx.moveTo(cBack.x, cBack.y);
+    ctx.quadraticCurveTo(mBack.x, mBack.y, seatRestBack.x, seatRestBack.y);
+    ctx.quadraticCurveTo(
+      lerp(seatRestBack.x, underKnee.x, 0.55),
+      seatRestBack.y + 8 * s,
+      underKnee.x,
+      underKnee.y,
+    );
+    ctx.lineTo(hemBack.x, hemBack.y);
+    ctx.quadraticCurveTo(
+      lerp(hemBack.x, hemMid.x, 0.5),
+      hemBack.y + 4 * s + hemWave1,
+      hemMid.x,
+      hemMid.y,
+    );
+    ctx.quadraticCurveTo(
+      lerp(hemMid.x, hemFront.x, 0.5),
+      hemFront.y + 4 * s + hemWave2,
+      hemFront.x,
+      hemFront.y,
+    );
+    ctx.quadraticCurveTo(
+      hemFront.x + f * 3 * s,
+      lerp(hemFront.y, lapKneeTop.y, 0.52),
+      lapKneeTop.x,
+      lapKneeTop.y,
+    );
+    ctx.quadraticCurveTo(
+      lerp(lapKneeTop.x, mFront.x, 0.55),
+      Math.min(lapKneeTop.y, mFront.y + 18 * s),
+      mFront.x,
+      mFront.y,
+    );
+    ctx.quadraticCurveTo(lerp(mFront.x, cFront.x, 0.5), lerp(mFront.y, cFront.y, 0.5), cFront.x, cFront.y);
+    ctx.quadraticCurveTo(sk.shoulder.x - suX * 3 * s, sk.shoulder.y - suY * 3 * s, cBack.x, cBack.y);
+    ctx.closePath();
+  } else {
+    // Unified zero-snap continuous Bezier thobe topology morphing smoothly across:
+    // Standing (Qiyam / Qawmah / Dua) -> Walking -> 90° Flat-Back Ruku' -> Kneeling Descent -> 7-Bone Sujood -> Seated Jalsah / Mushaf!
+    const kneelW = clamp01(Math.max(sk.kneelBlend, action === "read_mushaf" ? 1 : 0));
+    const rukuW = clamp01(sk.rukuBlend);
+
+    const rearRefX =
+      f > 0 ? Math.min(rearShin.x, sk.pelvis.x - 6 * s) : Math.max(rearShin.x, sk.pelvis.x + 6 * s);
+    const leadRefX =
+      f > 0 ? Math.max(leadShin.x, sk.pelvis.x + 8 * s) : Math.min(leadShin.x, sk.pelvis.x - 8 * s);
+
+    const standHemBack: Vec2 = {
+      x: rearRefX - f * (18 * s + clothSway * (1 - rukuW * 0.55)),
+      y: Math.min(sk.floorY - 17 * s, rearShin.y + 4 * s),
+    };
+    const standHemFront: Vec2 = {
+      x: leadRefX + f * (17 * s + clothSway * 0.2),
+      y: Math.min(sk.floorY - 17 * s, leadShin.y + 3 * s),
+    };
+
+    const tuckedMid = lerpVec(rearKnee, rearAnkle, 0.54);
+    const kneelHemBack: Vec2 = {
+      x: tuckedMid.x - f * (10 * s + clothSway * 0.16),
+      y: clamp(Math.max(tuckedMid.y, rearKnee.y) + 2 * s, sk.pelvis.y - 4 * s, sk.floorY - 10 * s),
+    };
+    const kneelHemFront: Vec2 = {
+      x: leadKnee.x + f * 5 * s,
+      y: clamp(leadKnee.y + 4 * s, sk.pelvis.y - 4 * s, sk.floorY - 9.5 * s),
+    };
+
+    hemBack = lerpVec(standHemBack, kneelHemBack, kneelW);
+    hemFront = lerpVec(standHemFront, kneelHemFront, kneelW);
+
+    const minFloorClear = lerp(13, 8, kneelW) * s;
+    const hemMid: Vec2 = {
+      x: (hemBack.x + hemFront.x) * 0.5,
+      y: Math.min(
+        sk.floorY - minFloorClear,
+        (hemBack.y + hemFront.y) * 0.5 + lerp(5, 3, kneelW) * s + hemWave1 * lerp(0.5, 0.18, kneelW),
+      ),
+    };
+
+    const standHipBack: Vec2 = {
+      x: sk.pelvis.x + backN.x * sk.torsoPelvisR * 1.44 - f * (clothSway * 0.42 + rukuW * 10 * s),
+      y: sk.pelvis.y + backN.y * sk.torsoPelvisR * 1.44,
+    };
+    const kneelHipBack: Vec2 = {
+      x: sk.pelvis.x + backN.x * sk.torsoPelvisR * 1.46 - f * 9 * s,
+      y: Math.min(sk.floorY - 13 * s, sk.pelvis.y + backN.y * sk.torsoPelvisR * 1.46),
+    };
+    const hipBack = lerpVec(standHipBack, kneelHipBack, kneelW);
+
+    const frontKneeCtrl = lerpVec(
+      { x: leadKnee.x + f * 17 * s, y: leadKnee.y },
+      { x: leadKnee.x + f * 22 * s, y: Math.min(sk.floorY - 16 * s, leadKnee.y - 12 * s) },
+      kneelW,
+    );
+
+    const standWaist: Vec2 = {
+      x: sk.pelvis.x + frontN.x * sk.torsoPelvisR * 1.26,
+      y: sk.pelvis.y + frontN.y * sk.torsoPelvisR * 1.26,
+    };
+    const rukuWaist: Vec2 = {
+      x: leadKnee.x + f * 12 * s,
+      y: sk.pelvis.y + 13 * s,
+    };
+    const kneelWaist: Vec2 = {
+      x: lerp(sk.pelvis.x, sk.chest.x, 0.42) + frontN.x * 11 * s + f * 6 * s,
+      y: Math.min(sk.floorY - 13 * s, lerp(sk.pelvis.y, sk.chest.y, 0.42) + frontN.y * 11 * s),
+    };
+    const waistInseam = lerpVec(lerpVec(standWaist, rukuWaist, rukuW), kneelWaist, kneelW);
+
+    ctx.moveTo(cBack.x, cBack.y);
+    ctx.quadraticCurveTo(mBack.x, mBack.y, hipBack.x, hipBack.y);
+    ctx.quadraticCurveTo(
+      lerp(hipBack.x, hemBack.x, 0.52),
+      lerp(hipBack.y, hemBack.y, 0.56),
+      hemBack.x,
+      hemBack.y,
+    );
+    ctx.quadraticCurveTo(
+      lerp(hemBack.x, hemMid.x, 0.5),
+      Math.min(sk.floorY - minFloorClear + 1 * s, hemBack.y + lerp(6, 3, kneelW) * s + hemWave1 * (1 - kneelW * 0.6)),
+      hemMid.x,
+      hemMid.y,
+    );
+    ctx.quadraticCurveTo(
+      lerp(hemMid.x, hemFront.x, 0.5),
+      Math.min(sk.floorY - minFloorClear + 1 * s, hemFront.y + lerp(5, 3, kneelW) * s + hemWave2 * (1 - kneelW * 0.6)),
+      hemFront.x,
+      hemFront.y,
+    );
+    ctx.quadraticCurveTo(frontKneeCtrl.x, frontKneeCtrl.y, waistInseam.x, waistInseam.y);
+    ctx.quadraticCurveTo(lerp(waistInseam.x, mFront.x, 0.5), lerp(waistInseam.y, mFront.y, 0.5), mFront.x, mFront.y);
+    ctx.quadraticCurveTo(lerp(mFront.x, cFront.x, 0.5), lerp(mFront.y, cFront.y, 0.5), cFront.x, cFront.y);
+    ctx.quadraticCurveTo(sk.shoulder.x - suX * 3 * s, sk.shoulder.y - suY * 3 * s, cBack.x, cBack.y);
+    ctx.closePath();
+  }
+
+  return { cBack, cFront, mBack, mFront, hemBack, hemFront };
+}
+
+function drawFlowingThobeGarment(
+  ctx: any,
+  sk: WorldSkeleton,
+  opts: Sabr2DActorDrawOptions,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const pal = GARMENT_PALETTES[opts.garmentColor ?? "ivory"] || GARMENT_PALETTES.ivory;
+
+  ctx.save();
+  const anchors = traceFlowingThobeSubpath(ctx, sk, opts.action, opts.tSec, true);
+
+  // 1. Primary lit fabric fill
+  ctx.fillStyle = pal.main;
+  ctx.fill();
+
+  // 2. Clipped 3-tone graphic-novel cel shading & flowing fabric folds
+  ctx.save();
+  ctx.clip();
+
+  // Sculpted rear shadow panel along back third of cloak/thobe
+  ctx.beginPath();
+  ctx.moveTo(anchors.cBack.x - f * 24 * s, anchors.cBack.y - 20 * s);
+  ctx.lineTo(lerp(anchors.cBack.x, anchors.cFront.x, 0.44), anchors.cBack.y - 10 * s);
+  ctx.quadraticCurveTo(
+    lerp(anchors.mBack.x, anchors.mFront.x, 0.42),
+    (anchors.mBack.y + anchors.hemBack.y) * 0.5,
+    lerp(anchors.hemBack.x, anchors.hemFront.x, 0.42),
+    anchors.hemBack.y + 24 * s,
+  );
+  ctx.lineTo(anchors.hemBack.x - f * 30 * s, anchors.hemBack.y + 24 * s);
+  ctx.closePath();
+  ctx.fillStyle = pal.shadow;
+  ctx.fill();
+
+  // Deeper trailing edge shadow fold
+  ctx.beginPath();
+  ctx.moveTo(anchors.cBack.x - f * 24 * s, anchors.cBack.y);
+  ctx.lineTo(lerp(anchors.cBack.x, anchors.cFront.x, 0.22), anchors.cBack.y);
+  ctx.quadraticCurveTo(
+    lerp(anchors.mBack.x, anchors.mFront.x, 0.20),
+    (anchors.mBack.y + anchors.hemBack.y) * 0.5,
+    lerp(anchors.hemBack.x, anchors.hemFront.x, 0.22),
+    anchors.hemBack.y + 24 * s,
+  );
+  ctx.lineTo(anchors.hemBack.x - f * 30 * s, anchors.hemBack.y + 24 * s);
+  ctx.closePath();
+  ctx.fillStyle = pal.deepFold;
+  ctx.fill();
+
+  // Warm key-light rim highlight along front chest-to-hem edge
+  ctx.beginPath();
+  ctx.moveTo(anchors.cFront.x, anchors.cFront.y);
+  ctx.quadraticCurveTo(
+    anchors.mFront.x,
+    lerp(anchors.mFront.y, anchors.hemFront.y, 0.45),
+    anchors.hemFront.x,
+    anchors.hemFront.y,
+  );
+  ctx.strokeStyle = pal.rim;
+  ctx.lineWidth = 6.5 * s;
+  ctx.lineCap = "round";
+  ctx.stroke();
+
+  // Two delicate vertical fabric drape pleat lines
+  ctx.strokeStyle = pal.deepFold;
+  ctx.lineWidth = Math.max(1.4, 2.0 * s);
+  for (const u of [0.38, 0.62]) {
+    const sx = lerp(anchors.mBack.x, anchors.mFront.x, u);
+    const sy = lerp(anchors.mBack.y, anchors.mFront.y, u) + 12 * s;
+    const ex = lerp(anchors.hemBack.x, anchors.hemFront.x, u);
+    const ey = lerp(anchors.hemBack.y, anchors.hemFront.y, u) - 6 * s;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo((sx + ex) * 0.5 - f * 4 * s, (sy + ey) * 0.52, ex, ey);
+    ctx.stroke();
+  }
+
+  // Subtle woven golden hem trim band just above bottom edge
+  ctx.strokeStyle = pal.trim;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 2.6 * s;
+  ctx.beginPath();
+  ctx.moveTo(anchors.hemBack.x - f * 6 * s, anchors.hemBack.y - 7 * s);
+  ctx.quadraticCurveTo(
+    (anchors.hemBack.x + anchors.hemFront.x) * 0.5,
+    (anchors.hemBack.y + anchors.hemFront.y) * 0.5 - 2 * s,
+    anchors.hemFront.x + f * 6 * s,
+    anchors.hemFront.y - 7 * s,
+  );
+  ctx.stroke();
+
+  ctx.restore();
+
+  // 3. Crisp graphic-novel outer ink contour
+  traceFlowingThobeSubpath(ctx, sk, opts.action, opts.tSec, true);
+  ctx.strokeStyle = INK_COLOR;
+  ctx.lineWidth = ow;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDrapedThobeSleeve(
+  ctx: any,
+  shoulder: Vec2,
+  elbow: Vec2,
+  hand: Vec2,
+  sk: WorldSkeleton,
+  opts: Sabr2DActorDrawOptions,
+  isBack: boolean,
+): void {
+  const s = sk.scale;
+  const ow = sk.outlineW;
+  const pal = GARMENT_PALETTES[opts.garmentColor ?? "ivory"] || GARMENT_PALETTES.ivory;
+
+  // Slightly draped elbow point (+gravity sag) & wider flowing sleeve radii
+  const drapedElbow: Vec2 = { x: elbow.x, y: elbow.y + 4.2 * s };
+  const wrist: Vec2 = {
+    x: lerp(drapedElbow.x, hand.x, 0.84),
+    y: lerp(drapedElbow.y, hand.y, 0.84),
+  };
+
+  // Smooth rounded fingerless hand cap emerging cleanly from cuff (0 separated fingers — strict Salafi!)
+  drawCelTwoBoneLimb(
+    ctx,
+    wrist,
+    lerpVec(wrist, hand, 0.5),
+    hand,
+    sk.armHandR * 0.96,
+    sk.armHandR * 0.98,
+    sk.armHandR * 0.94,
+    ow,
+    isBack ? CEL_PALETTE.backFill : CEL_PALETTE.frontFill,
+    isBack ? CEL_PALETTE.backShadow : CEL_PALETTE.frontShadow,
+    isBack ? CEL_PALETTE.backHighlight : CEL_PALETTE.frontHighlight,
+    sk.facing,
+  );
+
+  // Wide flowing cel-shaded thobe sleeve from shoulder through draped elbow to wrist cuff
+  drawCelTwoBoneLimb(
+    ctx,
+    shoulder,
+    drapedElbow,
+    wrist,
+    sk.armShoulderR * 1.32,
+    sk.armElbowR * 1.46,
+    sk.armHandR * 1.24,
+    ow,
+    isBack ? pal.backSleeve : pal.main,
+    isBack ? pal.backSleeveShadow : pal.shadow,
+    pal.rim,
+    sk.facing,
+  );
+}
+
+// ============================================================================
 // VOID_GLOW UNIFIED SILHOUETTE & GLOSSY FLOOR REFLECTION
 // ============================================================================
 
 /**
- * Appends the entire character's tapered capsule silhouette (clockwise!) into a single path.
+ * Appends the entire character's silhouette into a single path.
  * Used for both crisp zero-seam reflections and unified bloom passes.
  */
-function appendFullSilhouettePath(ctx: any, sk: WorldSkeleton): void {
-  // Back arm
-  appendTaperedCapsule(ctx, sk.backShoulder, sk.armShoulderR, sk.backElbow, sk.armElbowR);
-  appendTaperedCapsule(ctx, sk.backElbow, sk.armElbowR, sk.backHand, sk.armHandR);
-  // Back leg & subtle tapered foot
-  appendTaperedCapsule(ctx, sk.backHip, sk.legHipR, sk.backKnee, sk.legKneeR);
-  appendTaperedCapsule(ctx, sk.backKnee, sk.legKneeR, sk.backAnkle, sk.legAnkleR);
-  appendTaperedCapsule(ctx, sk.backHeel, sk.legAnkleR * 0.85, sk.backToe, sk.legAnkleR * 0.65);
-  // 2-segment curved torso
-  appendTaperedCapsule(ctx, sk.pelvis, sk.torsoPelvisR, sk.chest, sk.torsoChestR);
-  appendTaperedCapsule(ctx, sk.chest, sk.torsoChestR, sk.shoulder, sk.torsoShoulderR);
-  // Front leg & subtle tapered foot
-  appendTaperedCapsule(ctx, sk.frontHip, sk.legHipR, sk.frontKnee, sk.legKneeR);
-  appendTaperedCapsule(ctx, sk.frontKnee, sk.legKneeR, sk.frontAnkle, sk.legAnkleR);
-  appendTaperedCapsule(ctx, sk.frontHeel, sk.legAnkleR * 0.85, sk.frontToe, sk.legAnkleR * 0.65);
-  // Front arm
-  appendTaperedCapsule(ctx, sk.frontShoulder, sk.armShoulderR, sk.frontElbow, sk.armElbowR);
-  appendTaperedCapsule(ctx, sk.frontElbow, sk.armElbowR, sk.frontHand, sk.armHandR);
-  // Perfectly round/oval blank head (faceless!)
+function appendFullSilhouettePath(
+  ctx: any,
+  sk: WorldSkeleton,
+  action: Sabr2DActionId = "stand_humble",
+  tSec = 0,
+  useThobe = true,
+): void {
+  if (useThobe) {
+    // Only trace lower ankles/feet below hem + thobe + arms + head so hidden torso/thigh capsules never subtract via winding rule!
+    const voidShinT = lerp(0.74, 0.30, clamp01(sk.kneelBlend));
+    const backLow = lerpVec(sk.backKnee, sk.backAnkle, voidShinT);
+    const frontLow = lerpVec(sk.frontKnee, sk.frontAnkle, voidShinT);
+    appendTaperedCapsule(ctx, backLow, sk.legAnkleR * 1.02, sk.backAnkle, sk.legAnkleR);
+    appendTaperedCapsule(ctx, sk.backHeel, sk.legAnkleR * 0.85, sk.backToe, sk.legAnkleR * 0.65);
+    appendTaperedCapsule(ctx, frontLow, sk.legAnkleR * 1.02, sk.frontAnkle, sk.legAnkleR);
+    appendTaperedCapsule(ctx, sk.frontHeel, sk.legAnkleR * 0.85, sk.frontToe, sk.legAnkleR * 0.65);
+    traceFlowingThobeSubpath(ctx, sk, action, tSec, false);
+  } else {
+    appendTaperedCapsule(ctx, sk.backHip, sk.legHipR, sk.backKnee, sk.legKneeR);
+    appendTaperedCapsule(ctx, sk.backKnee, sk.legKneeR, sk.backAnkle, sk.legAnkleR);
+    appendTaperedCapsule(ctx, sk.backHeel, sk.legAnkleR * 0.85, sk.backToe, sk.legAnkleR * 0.65);
+    appendTaperedCapsule(ctx, sk.pelvis, sk.torsoPelvisR, sk.chest, sk.torsoChestR);
+    appendTaperedCapsule(ctx, sk.chest, sk.torsoChestR, sk.shoulder, sk.torsoShoulderR);
+    appendTaperedCapsule(ctx, sk.frontHip, sk.legHipR, sk.frontKnee, sk.legKneeR);
+    appendTaperedCapsule(ctx, sk.frontKnee, sk.legKneeR, sk.frontAnkle, sk.legAnkleR);
+    appendTaperedCapsule(ctx, sk.frontHeel, sk.legAnkleR * 0.85, sk.frontToe, sk.legAnkleR * 0.65);
+  }
+  appendTaperedCapsule(ctx, sk.backShoulder, sk.armShoulderR * (useThobe ? 1.24 : 1), sk.backElbow, sk.armElbowR * (useThobe ? 1.34 : 1));
+  appendTaperedCapsule(ctx, sk.backElbow, sk.armElbowR * (useThobe ? 1.34 : 1), sk.backHand, sk.armHandR);
+  appendTaperedCapsule(ctx, sk.frontShoulder, sk.armShoulderR * (useThobe ? 1.24 : 1), sk.frontElbow, sk.armElbowR * (useThobe ? 1.34 : 1));
+  appendTaperedCapsule(ctx, sk.frontElbow, sk.armElbowR * (useThobe ? 1.34 : 1), sk.frontHand, sk.armHandR);
   ctx.moveTo(sk.headCenter.x + sk.headRx, sk.headCenter.y);
   ctx.ellipse(
     sk.headCenter.x,
@@ -2868,30 +3548,28 @@ function appendFullSilhouettePath(ctx: any, sk: WorldSkeleton): void {
 
 /**
  * Glossy obsidian floor mirror reflection directly beneath `floorY` (clipped to y >= floorY).
- * Uses a single unified non-zero winding fill with a vertical linear gradient (`0.22 -> 0.0`)
- * so there are ZERO joint double-alpha hotspots and ZERO offscreen allocations.
  */
 function drawFloorReflection(
   ctx: any,
   sk: WorldSkeleton,
   style: Sabr2DRenderStyle,
+  action: Sabr2DActionId = "stand_humble",
+  tSec = 0,
+  useThobe = true,
 ): void {
   const s = sk.scale;
   const reflH = 195 * s;
   const floorY = sk.floorY;
 
   ctx.save();
-  // Clip strictly below floorY
   ctx.beginPath();
   ctx.rect(sk.pelvis.x - 320 * s, floorY, 640 * s, reflH + 40 * s);
   ctx.clip();
 
-  // Mirror vertically across floorY with slight glossy compression (0.88x)
   ctx.translate(0, floorY);
   ctx.scale(1, -0.88);
   ctx.translate(0, -floorY);
 
-  // Compute gradient in the mirrored coordinate system: y = floorY maps to 0, y = floorY - reflH/0.88 maps to 1
   const grad = ctx.createLinearGradient(0, floorY, 0, floorY - reflH / 0.88);
   if (style === "void_glow") {
     grad.addColorStop(0.0, "rgba(255, 255, 255, 0.23)");
@@ -2905,16 +3583,15 @@ function drawFloorReflection(
   }
 
   ctx.beginPath();
-  appendFullSilhouettePath(ctx, sk);
+  appendFullSilhouettePath(ctx, sk, action, tSec, useThobe);
   ctx.fillStyle = grad;
   if (style === "void_glow") {
     ctx.shadowColor = "rgba(255, 255, 255, 0.18)";
     ctx.shadowBlur = 10 * s;
   }
-  ctx.fill();
+  ctx.fill("evenodd");
   ctx.restore();
 
-  // Ultra-subtle glossy floor specular pool directly beneath the feet in void_glow
   if (style === "void_glow") {
     const cx = (sk.backAnkle.x + sk.frontAnkle.x) * 0.5;
     const poolRx = 68 * s;
@@ -2946,10 +3623,12 @@ function drawVoidGlowActor(
   const s = sk.scale;
   const voice = clamp01(opts.voiceEnergy ?? 0);
   const bloomBlur = (24 + voice * 6) * s;
+  const useThobe = opts.garmentMode !== "classic_minimal";
+  const voidShinT = lerp(0.72, 0.30, clamp01(sk.kneelBlend));
 
   // 1. Optional glossy floor mirror reflection (default true in void_glow)
   if (opts.drawReflection !== false) {
-    drawFloorReflection(ctx, sk, "void_glow");
+    drawFloorReflection(ctx, sk, "void_glow", opts.action, opts.tSec, useThobe);
   }
 
   // 2. Floor-grounded staging props behind character
@@ -2960,27 +3639,76 @@ function drawVoidGlowActor(
     drawDepartureBench(ctx, sk, "void_glow", "back");
   }
 
-  // 3. Soft white outer bloom pass (After-Effects luminous glow)
+  // 3. Soft white outer bloom pass — fill each opaque component separately so overlapping subpaths NEVER punch winding holes!
+  const fillOpaqueBodyComponents = () => {
+    if (useThobe) {
+      ctx.beginPath();
+      traceFlowingThobeSubpath(ctx, sk, opts.action, opts.tSec, false);
+      ctx.fill();
+      const backLow = lerpVec(sk.backKnee, sk.backAnkle, voidShinT);
+      const frontLow = lerpVec(sk.frontKnee, sk.frontAnkle, voidShinT);
+      for (const [p0, r0, p1, r1] of [
+        [backLow, sk.legAnkleR * 1.04, sk.backAnkle, sk.legAnkleR],
+        [sk.backHeel, sk.legAnkleR * 0.85, sk.backToe, sk.legAnkleR * 0.65],
+        [frontLow, sk.legAnkleR * 1.04, sk.frontAnkle, sk.legAnkleR],
+        [sk.frontHeel, sk.legAnkleR * 0.85, sk.frontToe, sk.legAnkleR * 0.65],
+      ] as const) {
+        ctx.beginPath();
+        appendTaperedCapsule(ctx, p0, r0, p1, r1);
+        ctx.fill();
+      }
+    } else {
+      for (const [p0, r0, p1, r1] of [
+        [sk.backHip, sk.legHipR, sk.backKnee, sk.legKneeR],
+        [sk.backKnee, sk.legKneeR, sk.backAnkle, sk.legAnkleR],
+        [sk.backHeel, sk.legAnkleR * 0.85, sk.backToe, sk.legAnkleR * 0.65],
+        [sk.pelvis, sk.torsoPelvisR, sk.chest, sk.torsoChestR],
+        [sk.chest, sk.torsoChestR, sk.shoulder, sk.torsoShoulderR],
+        [sk.frontHip, sk.legHipR, sk.frontKnee, sk.legKneeR],
+        [sk.frontKnee, sk.legKneeR, sk.frontAnkle, sk.legAnkleR],
+        [sk.frontHeel, sk.legAnkleR * 0.85, sk.frontToe, sk.legAnkleR * 0.65],
+      ] as const) {
+        ctx.beginPath();
+        appendTaperedCapsule(ctx, p0, r0, p1, r1);
+        ctx.fill();
+      }
+    }
+    for (const [p0, r0, p1, r1] of [
+      [sk.backShoulder, sk.armShoulderR * (useThobe ? 1.24 : 1), sk.backElbow, sk.armElbowR * (useThobe ? 1.34 : 1)],
+      [sk.backElbow, sk.armElbowR * (useThobe ? 1.34 : 1), sk.backHand, sk.armHandR],
+      [sk.frontShoulder, sk.armShoulderR * (useThobe ? 1.24 : 1), sk.frontElbow, sk.armElbowR * (useThobe ? 1.34 : 1)],
+      [sk.frontElbow, sk.armElbowR * (useThobe ? 1.34 : 1), sk.frontHand, sk.armHandR],
+    ] as const) {
+      ctx.beginPath();
+      appendTaperedCapsule(ctx, p0, r0, p1, r1);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.ellipse(sk.headCenter.x, sk.headCenter.y, sk.headRx, sk.headRy, sk.headAngleWorld, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
   ctx.save();
   ctx.shadowColor = VOID_PALETTE.bloomColor;
   ctx.shadowBlur = bloomBlur;
   ctx.fillStyle = VOID_PALETTE.frontFill;
-  ctx.beginPath();
-  appendFullSilhouettePath(ctx, sk);
-  ctx.fill();
+  fillOpaqueBodyComponents();
   ctx.restore();
 
   // 4. Layered clean silhouette passes for crisp limb depth readability
   ctx.save();
-  // Back arm & back leg slightly cooler luminous ivory
   ctx.fillStyle = VOID_PALETTE.backFill;
-  ctx.beginPath();
-  appendTaperedCapsule(ctx, sk.backShoulder, sk.armShoulderR, sk.backElbow, sk.armElbowR);
-  appendTaperedCapsule(ctx, sk.backElbow, sk.armElbowR, sk.backHand, sk.armHandR);
-  appendTaperedCapsule(ctx, sk.backHip, sk.legHipR, sk.backKnee, sk.legKneeR);
-  appendTaperedCapsule(ctx, sk.backKnee, sk.legKneeR, sk.backAnkle, sk.legAnkleR);
-  appendTaperedCapsule(ctx, sk.backHeel, sk.legAnkleR * 0.85, sk.backToe, sk.legAnkleR * 0.65);
-  ctx.fill();
+  for (const [p0, r0, p1, r1] of [
+    [sk.backShoulder, sk.armShoulderR * (useThobe ? 1.24 : 1), sk.backElbow, sk.armElbowR * (useThobe ? 1.34 : 1)],
+    [sk.backElbow, sk.armElbowR * (useThobe ? 1.34 : 1), sk.backHand, sk.armHandR],
+    [useThobe ? lerpVec(sk.backKnee, sk.backAnkle, voidShinT) : sk.backHip, useThobe ? sk.legAnkleR * 1.04 : sk.legHipR, useThobe ? sk.backAnkle : sk.backKnee, useThobe ? sk.legAnkleR : sk.legKneeR],
+    ...(useThobe ? [] : [[sk.backKnee, sk.legKneeR, sk.backAnkle, sk.legAnkleR] as const]),
+    [sk.backHeel, sk.legAnkleR * 0.85, sk.backToe, sk.legAnkleR * 0.65],
+  ] as const) {
+    ctx.beginPath();
+    appendTaperedCapsule(ctx, p0, r0, p1, r1);
+    ctx.fill();
+  }
 
   // Back-hand prop
   if (prop === "briefcase" || prop === "umbrella_briefcase") {
@@ -2993,20 +3721,36 @@ function drawVoidGlowActor(
     drawDepartureBench(ctx, sk, "void_glow", "seat");
   }
 
-  // Burden stone behind upper shoulders
   if (prop === "burden_stone") {
     drawBurdenStone(ctx, sk, "void_glow");
   }
 
-  // Pure luminous white torso, front leg, head
+  // Pure luminous white flowing thobe (or classic torso) & front ankle/foot
   ctx.fillStyle = VOID_PALETTE.coreFill;
-  ctx.beginPath();
-  appendTaperedCapsule(ctx, sk.pelvis, sk.torsoPelvisR, sk.chest, sk.torsoChestR);
-  appendTaperedCapsule(ctx, sk.chest, sk.torsoChestR, sk.shoulder, sk.torsoShoulderR);
-  appendTaperedCapsule(ctx, sk.frontHip, sk.legHipR, sk.frontKnee, sk.legKneeR);
-  appendTaperedCapsule(ctx, sk.frontKnee, sk.legKneeR, sk.frontAnkle, sk.legAnkleR);
-  appendTaperedCapsule(ctx, sk.frontHeel, sk.legAnkleR * 0.85, sk.frontToe, sk.legAnkleR * 0.65);
-  ctx.fill();
+  if (useThobe) {
+    ctx.beginPath();
+    traceFlowingThobeSubpath(ctx, sk, opts.action, opts.tSec, false);
+    ctx.fill();
+    const frontLow = lerpVec(sk.frontKnee, sk.frontAnkle, voidShinT);
+    ctx.beginPath();
+    appendTaperedCapsule(ctx, frontLow, sk.legAnkleR * 1.04, sk.frontAnkle, sk.legAnkleR);
+    ctx.fill();
+    ctx.beginPath();
+    appendTaperedCapsule(ctx, sk.frontHeel, sk.legAnkleR * 0.85, sk.frontToe, sk.legAnkleR * 0.65);
+    ctx.fill();
+  } else {
+    for (const [p0, r0, p1, r1] of [
+      [sk.pelvis, sk.torsoPelvisR, sk.chest, sk.torsoChestR],
+      [sk.chest, sk.torsoChestR, sk.shoulder, sk.torsoShoulderR],
+      [sk.frontHip, sk.legHipR, sk.frontKnee, sk.legKneeR],
+      [sk.frontKnee, sk.legKneeR, sk.frontAnkle, sk.legAnkleR],
+      [sk.frontHeel, sk.legAnkleR * 0.85, sk.frontToe, sk.legAnkleR * 0.65],
+    ] as const) {
+      ctx.beginPath();
+      appendTaperedCapsule(ctx, p0, r0, p1, r1);
+      ctx.fill();
+    }
+  }
 
   // Head (pure glowing white blank circle/oval — zero facial features!)
   ctx.shadowColor = "rgba(255, 255, 255, 0.72)";
@@ -3051,11 +3795,13 @@ function drawVoidGlowActor(
     drawUmbrella(ctx, sk.frontHand, sk, "void_glow", "shaft");
   }
 
-  // Front arm cleanly over cradled prop / handle
+  // Front arm cleanly over cradled prop / handle (filled per-segment so bent elbow never self-subtracts!)
   ctx.fillStyle = VOID_PALETTE.coreFill;
   ctx.beginPath();
-  appendTaperedCapsule(ctx, sk.frontShoulder, sk.armShoulderR, sk.frontElbow, sk.armElbowR);
-  appendTaperedCapsule(ctx, sk.frontElbow, sk.armElbowR, sk.frontHand, sk.armHandR);
+  appendTaperedCapsule(ctx, sk.frontShoulder, sk.armShoulderR * (useThobe ? 1.24 : 1), sk.frontElbow, sk.armElbowR * (useThobe ? 1.34 : 1));
+  ctx.fill();
+  ctx.beginPath();
+  appendTaperedCapsule(ctx, sk.frontElbow, sk.armElbowR * (useThobe ? 1.34 : 1), sk.frontHand, sk.armHandR);
   ctx.fill();
 
   // Foreground props (umbrella dome, glowing lantern)
@@ -3094,10 +3840,11 @@ function drawCelOutlinedActor(
   const s = sk.scale;
   const ow = sk.outlineW;
   const voice = clamp01(opts.voiceEnergy ?? 0);
+  const useThobe = opts.garmentMode !== "classic_minimal";
 
   // 1. Optional reflection (only if explicitly requested in cel_outlined mode)
   if (opts.drawReflection === true) {
-    drawFloorReflection(ctx, sk, "cel_outlined");
+    drawFloorReflection(ctx, sk, "cel_outlined", opts.action, opts.tSec, useThobe);
   }
 
   // 2. Grounded contact shadow & floor staging props
@@ -3109,21 +3856,25 @@ function drawCelOutlinedActor(
     drawDepartureBench(ctx, sk, "cel_outlined", "back");
   }
 
-  // 3. Back arm (cooler cel tone `#CFD6E0`)
-  drawCelTwoBoneLimb(
-    ctx,
-    sk.backShoulder,
-    sk.backElbow,
-    sk.backHand,
-    sk.armShoulderR,
-    sk.armElbowR,
-    sk.armHandR,
-    ow,
-    CEL_PALETTE.backFill,
-    CEL_PALETTE.backShadow,
-    CEL_PALETTE.backHighlight,
-    sk.facing,
-  );
+  // 3. Back arm / draped thobe sleeve
+  if (useThobe) {
+    drawDrapedThobeSleeve(ctx, sk.backShoulder, sk.backElbow, sk.backHand, sk, opts, true);
+  } else {
+    drawCelTwoBoneLimb(
+      ctx,
+      sk.backShoulder,
+      sk.backElbow,
+      sk.backHand,
+      sk.armShoulderR,
+      sk.armElbowR,
+      sk.armHandR,
+      ow,
+      CEL_PALETTE.backFill,
+      CEL_PALETTE.backShadow,
+      CEL_PALETTE.backHighlight,
+      sk.facing,
+    );
+  }
 
   // 4. Back-hand props (briefcase / phone)
   if (prop === "briefcase" || prop === "umbrella_briefcase") {
@@ -3133,22 +3884,46 @@ function drawCelOutlinedActor(
     drawPhoneDistraction(ctx, sk.backHand, sk, opts.tSec, "cel_outlined");
   }
 
-  // 5. Back leg & footwear cap
-  drawCelFootwear(ctx, sk.backAnkle, sk.backHeel, sk.backToe, sk.footRadius, ow, true);
-  drawCelTwoBoneLimb(
-    ctx,
-    sk.backHip,
-    sk.backKnee,
-    sk.backAnkle,
-    sk.legHipR,
-    sk.legKneeR,
-    sk.legAnkleR,
-    ow,
-    CEL_PALETTE.backFill,
-    CEL_PALETTE.backShadow,
-    CEL_PALETTE.backHighlight,
-    sk.facing,
-  );
+  const cleanMatSock =
+    prop === "prayer_mat" ||
+    isSabrSalahAction(opts.action) ||
+    opts.action === "read_mushaf";
+  const shinStartT = lerp(0.45, 0.28, clamp01(sk.kneelBlend));
+
+  // 5. Back leg & footwear cap (tucked cleanly under flowing thobe when useThobe=true)
+  drawCelFootwear(ctx, sk.backAnkle, sk.backHeel, sk.backToe, sk.footRadius, ow, true, cleanMatSock);
+  if (useThobe) {
+    const backUpperShin = lerpVec(sk.backKnee, sk.backAnkle, shinStartT);
+    drawCelTwoBoneLimb(
+      ctx,
+      backUpperShin,
+      lerpVec(backUpperShin, sk.backAnkle, 0.5),
+      sk.backAnkle,
+      sk.legKneeR * 0.92,
+      sk.legAnkleR * 1.04,
+      sk.legAnkleR,
+      ow,
+      CEL_PALETTE.backFill,
+      CEL_PALETTE.backShadow,
+      CEL_PALETTE.backHighlight,
+      sk.facing,
+    );
+  } else {
+    drawCelTwoBoneLimb(
+      ctx,
+      sk.backHip,
+      sk.backKnee,
+      sk.backAnkle,
+      sk.legHipR,
+      sk.legKneeR,
+      sk.legAnkleR,
+      ow,
+      CEL_PALETTE.backFill,
+      CEL_PALETTE.backShadow,
+      CEL_PALETTE.backHighlight,
+      sk.facing,
+    );
+  }
 
   // Bench seat plank behind front thigh & torso when sitting
   if (opts.action === "sit_bench_wait") {
@@ -3160,21 +3935,41 @@ function drawCelOutlinedActor(
     drawBurdenStone(ctx, sk, "cel_outlined");
   }
 
-  // 6. Torso (2-segment seamless curved spine + short neck stub)
-  drawCelTwoBoneLimb(
-    ctx,
-    sk.pelvis,
-    sk.chest,
-    sk.shoulder,
-    sk.torsoPelvisR,
-    sk.torsoChestR,
-    sk.torsoShoulderR,
-    ow,
-    CEL_PALETTE.frontFill,
-    CEL_PALETTE.frontShadow,
-    CEL_PALETTE.frontHighlight,
-    sk.facing,
-  );
+  // 6. Front lower shin & footwear (drawn BEFORE flowing thobe skirt when useThobe=true so hem drapes naturally over shins!)
+  if (useThobe) {
+    drawCelFootwear(ctx, sk.frontAnkle, sk.frontHeel, sk.frontToe, sk.footRadius, ow, false, cleanMatSock);
+    const frontUpperShin = lerpVec(sk.frontKnee, sk.frontAnkle, shinStartT);
+    drawCelTwoBoneLimb(
+      ctx,
+      frontUpperShin,
+      lerpVec(frontUpperShin, sk.frontAnkle, 0.5),
+      sk.frontAnkle,
+      sk.legKneeR * 0.94,
+      sk.legAnkleR * 1.05,
+      sk.legAnkleR,
+      ow,
+      CEL_PALETTE.frontFill,
+      CEL_PALETTE.frontShadow,
+      CEL_PALETTE.frontHighlight,
+      sk.facing,
+    );
+    drawFlowingThobeGarment(ctx, sk, opts);
+  } else {
+    drawCelTwoBoneLimb(
+      ctx,
+      sk.pelvis,
+      sk.chest,
+      sk.shoulder,
+      sk.torsoPelvisR,
+      sk.torsoChestR,
+      sk.torsoShoulderR,
+      ow,
+      CEL_PALETTE.frontFill,
+      CEL_PALETTE.frontShadow,
+      CEL_PALETTE.frontHighlight,
+      sk.facing,
+    );
+  }
 
   // Subtle neck collar connector (keeps head gracefully seated on torso)
   ctx.beginPath();
@@ -3261,22 +4056,24 @@ function drawCelOutlinedActor(
   // 8. Fitted Dome Kufi Cap
   drawKufiCap(ctx, sk, kufiColor, "cel_outlined");
 
-  // 9. Front leg & footwear cap
-  drawCelFootwear(ctx, sk.frontAnkle, sk.frontHeel, sk.frontToe, sk.footRadius, ow, false);
-  drawCelTwoBoneLimb(
-    ctx,
-    sk.frontHip,
-    sk.frontKnee,
-    sk.frontAnkle,
-    sk.legHipR,
-    sk.legKneeR,
-    sk.legAnkleR,
-    ow,
-    CEL_PALETTE.frontFill,
-    CEL_PALETTE.frontShadow,
-    CEL_PALETTE.frontHighlight,
-    sk.facing,
-  );
+  // 9. Front leg when classic_minimal mode is explicitly selected
+  if (!useThobe) {
+    drawCelFootwear(ctx, sk.frontAnkle, sk.frontHeel, sk.frontToe, sk.footRadius, ow, false, cleanMatSock);
+    drawCelTwoBoneLimb(
+      ctx,
+      sk.frontHip,
+      sk.frontKnee,
+      sk.frontAnkle,
+      sk.legHipR,
+      sk.legKneeR,
+      sk.legAnkleR,
+      ow,
+      CEL_PALETTE.frontFill,
+      CEL_PALETTE.frontShadow,
+      CEL_PALETTE.frontHighlight,
+      sk.facing,
+    );
+  }
 
   // 10. Mid-layer held props (behind front hand grip)
   if (prop === "glowing_light") {
@@ -3299,21 +4096,25 @@ function drawCelOutlinedActor(
     drawUmbrella(ctx, sk.frontHand, sk, "cel_outlined", "shaft");
   }
 
-  // 11. Front arm & smooth rounded mitten hand
-  drawCelTwoBoneLimb(
-    ctx,
-    sk.frontShoulder,
-    sk.frontElbow,
-    sk.frontHand,
-    sk.armShoulderR,
-    sk.armElbowR,
-    sk.armHandR,
-    ow,
-    CEL_PALETTE.frontFill,
-    CEL_PALETTE.frontShadow,
-    CEL_PALETTE.frontHighlight,
-    sk.facing,
-  );
+  // 11. Front arm / draped thobe sleeve & smooth rounded fingerless hand
+  if (useThobe) {
+    drawDrapedThobeSleeve(ctx, sk.frontShoulder, sk.frontElbow, sk.frontHand, sk, opts, false);
+  } else {
+    drawCelTwoBoneLimb(
+      ctx,
+      sk.frontShoulder,
+      sk.frontElbow,
+      sk.frontHand,
+      sk.armShoulderR,
+      sk.armElbowR,
+      sk.armHandR,
+      ow,
+      CEL_PALETTE.frontFill,
+      CEL_PALETTE.frontShadow,
+      CEL_PALETTE.frontHighlight,
+      sk.facing,
+    );
+  }
 
   // 12. Foreground props (domed burnt-orange umbrella canopy & glowing brass lantern)
   if (prop === "umbrella_briefcase" || prop === "umbrella_only") {
@@ -3327,6 +4128,32 @@ function drawCelOutlinedActor(
 // ============================================================================
 // PUBLIC EXPORTED API
 // ============================================================================
+
+/**
+ * Pure kinematic solver exported for 60fps biomechanical & Salafi Salah fiqh verification tests.
+ */
+export function solveSabr2DStickmanSkeleton(opts: Sabr2DActorDrawOptions): Sabr2DSolvedSkeleton {
+  const safeScale = Number.isFinite(opts.scale) && opts.scale > 0 ? opts.scale : 1;
+  const safeOpts: Sabr2DActorDrawOptions = {
+    ...opts,
+    scale: safeScale,
+    facing: opts.facing === -1 ? -1 : 1,
+    tSec: Number.isFinite(opts.tSec) ? opts.tSec : 0,
+    beatProgress01: clamp01(Number.isFinite(opts.beatProgress01) ? opts.beatProgress01 : 0),
+    voiceEnergy: clamp01(Number.isFinite(opts.voiceEnergy ?? 0) ? (opts.voiceEnergy ?? 0) : 0),
+  };
+  const prop = resolveProp(safeOpts.action, safeOpts.prop);
+  const pose = buildActionPose(
+    safeOpts.action,
+    safeOpts.tSec,
+    safeOpts.beatProgress01,
+    safeOpts.voiceEnergy ?? 0,
+    safeOpts.walkCycle,
+    safeOpts.leanOverride,
+    prop,
+  );
+  return computeWorldSkeleton(pose, safeOpts);
+}
 
 /**
  * Draws a single 2D articulated faceless Sabr Stories stickman actor with exact ground-locking
@@ -3373,7 +4200,7 @@ export function drawSabr2DStickman(ctx: any, opts: Sabr2DActorDrawOptions): void
 
 /**
  * Draws a synchronized congregational Islamic prayer row (saff) of faceless Sabr Stories
- * stickmen standing in humble Qiyam or moving harmoniously through Salah (Ruku / Sujood).
+ * stickmen standing in humble Qiyam or moving harmoniously through Salah (Ruku -> Qawmah -> Sujood).
  */
 export function drawSabr2DPrayerRow(
   ctx: any,
@@ -3384,7 +4211,7 @@ export function drawSabr2DPrayerRow(
     tSec: number;
     style: Sabr2DRenderStyle;
     count?: number;
-    action?: "stand_humble" | "salah_ruku_sujood";
+    action?: "stand_humble" | "salah_ruku_sujood" | "salah_qiyam" | "salah_ruku" | "salah_sujood";
     kufiColors?: Sabr2DKufiColor[];
   },
 ): void {
@@ -3402,7 +4229,7 @@ export function drawSabr2DPrayerRow(
     opts.kufiColors && opts.kufiColors.length > 0 ? opts.kufiColors : defaultKufis;
 
   // Shoulder-to-shoulder authentic saff spacing (generously spaced during ruku/sujood so heads never overlap)
-  const spacing = (action === "salah_ruku_sujood" ? 192 : 104) * scale;
+  const spacing = (isSabrSalahAction(action) ? 228 : 104) * scale;
   const totalWidth = (count - 1) * spacing;
   const startX = opts.centerX - totalWidth * 0.5;
 

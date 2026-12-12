@@ -17,12 +17,21 @@ import {
   type Sabr2DWorldId,
 } from "../sabr-2d-worlds";
 import {
+  applySabrStudioCinemaGrade,
+  createSabrLiveCanvasApi,
+} from "../sabr-2d-live-api";
+import {
   compileSabrLiveCode,
   doesSabrBeatRequireSymbolicOnly,
   sanitizeSabrLiveCode,
   verifySabrLiveBeatFn,
   type CompiledSabrLiveBeatFn,
 } from "../sabr-2d-live-codegen";
+import {
+  drawSabr2DStickman,
+  solveSabr2DStickmanSkeleton,
+  type Sabr2DGarmentColor,
+} from "../sabr-2d-stickman-rig";
 import { buildSabr2DStoryPlan } from "../sabr-2d-director";
 import { getStudioSystemHealthDirect } from "../system-health.functions";
 
@@ -1160,6 +1169,384 @@ async function main() {
       workflowSrc.includes('ENABLE_SABR_2D_LIVE_CODEGEN: "true"'),
       "nur-autopilot-24x7.yml must set ENABLE_SABR_2D_LIVE_CODEGEN: \"true\"",
     );
+  });
+
+  // 13. Studio Cinema V2: Cloaked Flowing-Thobe Rig (5 garments + solid void_glow), 2.5D Multi-Plane Set-Pieces, Safe-Zone Auto-Framing, 3-Beat Anti-Repetition & Kalima-Sync Word Pulse
+  await test("Check 13 — Studio Cinema V2: flowing_thobe 5-garment rig & solid void_glow, 2.5D parallax set-pieces, caption safe-zone guards, 3-beat anti-repetition & Kalima-Sync pulse", async () => {
+    const canvas = createCanvas(1080, 1920);
+    const ctx = canvas.getContext("2d");
+
+    // 13a. Cloaked flowing_thobe rig across all 5 cel-shaded garment palettes + solid void_glow (zero winding holes)
+    const garments: Sabr2DGarmentColor[] = ["ivory", "sand", "slate", "emerald", "navy"];
+    const garmentHashes = new Set<string>();
+    for (const garmentColor of garments) {
+      ctx.fillStyle = "#0A0E18";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawSabr2DStickman(ctx, {
+        x: 540,
+        floorY: 1480,
+        scale: 1.08,
+        facing: 1,
+        tSec: 1.25,
+        beatProgress01: 0.45,
+        style: "cel_outlined",
+        action: "dua_raised",
+        prop: "none",
+        kufiColor: "gold",
+        garmentColor,
+        garmentMode: "flowing_thobe",
+        voiceEnergy: 0.6,
+        drawReflection: true,
+      });
+      const h = hashCanvasPixels(ctx, 1080, 1920);
+      garmentHashes.add(h.sha256);
+    }
+    assert.equal(
+      garmentHashes.size,
+      5,
+      `Expected 5 distinct rendered thobe palettes across Sabr2DGarmentColor, got ${garmentHashes.size}`,
+    );
+
+    // Verify void_glow flowing_thobe renders a 100% solid white torso with ZERO nonzero-winding subtraction holes
+    ctx.fillStyle = "#05070D";
+    ctx.fillRect(0, 0, 1080, 1920);
+    drawSabr2DStickman(ctx, {
+      x: 540,
+      floorY: 1480,
+      scale: 1.08,
+      facing: 1,
+      tSec: 0.8,
+      beatProgress01: 0.5,
+      style: "void_glow",
+      action: "dua_raised",
+      prop: "none",
+      kufiColor: "gold",
+      garmentMode: "flowing_thobe",
+      voiceEnergy: 0.7,
+      drawReflection: true,
+    });
+    const torsoPatch = ctx.getImageData(532, 1250, 16, 80).data;
+    let minTorsoLuma = 255;
+    for (let i = 0; i < torsoPatch.length; i += 4) {
+      const luma = 0.299 * torsoPatch[i] + 0.587 * torsoPatch[i + 1] + 0.114 * torsoPatch[i + 2];
+      if (luma < minTorsoLuma) minTorsoLuma = luma;
+    }
+    assert.ok(
+      minTorsoLuma > 200,
+      `Expected solid luminous white void_glow thobe torso (zero winding holes), got minTorsoLuma=${minTorsoLuma.toFixed(1)}`,
+    );
+
+    // 13b. 2.5D multi-plane parallax & museum-grade Islamic set-pieces + Mushaf 3D mid-turn (pageTurnCycle=0.50)
+    ctx.clearRect(0, 0, 1080, 1920);
+    const api = createSabrLiveCanvasApi(ctx, {
+      p: 0.5,
+      t: 3.4,
+      voice: 0.68,
+      pulse: 0.85,
+      beatSeed: 777,
+      allowActor: true,
+    });
+    assert.equal(api.pulse, 0.85);
+    assert.ok(api.breath >= 0 && api.breath <= 1);
+    api.camera(1.06, -18, 6, 0);
+    api.sky("#071326", "#142D4C", "#2A4D6E", "#F5C76B", 1220);
+    api.stars(45, 3, 880, 0.8);
+    api.horizon("mosque_skyline", 1180, "#0F2138", "#E6BE68", 5);
+    api.atmosphereHaze(1190, 180, "#F5C76B", 0.22);
+    api.ground(1220, "#13253D", "#E6BE68", "marble_tiles", 0.7);
+    api.layer(0.72, () => {
+      api.courtyardArcade(1220, 4, "#1C314E", "#E6BE68", "#FDE29B");
+      api.minaret(165, 1220, 560, 0.75);
+    });
+    api.mihrab(830, 1260, 0.85, 0.8);
+    api.fountain(250, 1430, 0.9, 0.85);
+    api.lecternTable(540, 1520, 420, 190, "#4B2E1E");
+    const topY = 1520 - 190 - 12;
+    api.mushaf(540, topY - 144 * 0.92, 0.92, 1.0, 0.5, false);
+    api.qalamScroll(760, 1460, 0.82, 0.65);
+    api.foreground("arch_frame", "#060B16", "#D9B25F");
+    api.bokeh(12, "#FCE39C", 0.22);
+    applySabrStudioCinemaGrade(ctx, { voice: 0.68, pulse: 0.85 });
+
+    const setPieceMetrics = measureNonEmptyPixels(ctx, 1080, 1920);
+    assert.ok(
+      setPieceMetrics.nonBlack > 3500 && setPieceMetrics.distinctLumaBuckets >= 6,
+      `Expected rich 2.5D studio set-piece rendering, got nonBlack=${setPieceMetrics.nonBlack}, buckets=${setPieceMetrics.distinctLumaBuckets}`,
+    );
+
+    // 13c. Top-caption safe-zone auto-framing guards for api.celestial & api.hangingLantern
+    const measureBoxLuma = (x: number, y: number, w: number, h: number) => {
+      const patch = ctx.getImageData(x, y, w, h).data;
+      let sum = 0;
+      let max = 0;
+      const pxCount = Math.max(1, patch.length / 4);
+      for (let i = 0; i < patch.length; i += 4) {
+        const l = 0.299 * patch[i] + 0.587 * patch[i + 1] + 0.114 * patch[i + 2];
+        sum += l;
+        if (l > max) max = l;
+      }
+      return { avg: sum / pxCount, max };
+    };
+
+    ctx.fillStyle = "#060913";
+    ctx.fillRect(0, 0, 1080, 1920);
+    const guardApi = createSabrLiveCanvasApi(ctx, {
+      p: 0.5,
+      t: 1.0,
+      voice: 0.4,
+      pulse: 0.3,
+      beatSeed: 42,
+      allowActor: false,
+    });
+    // Request a moon right inside the top caption corridor (540, 250) -> must auto-nudge to outer corner!
+    guardApi.celestial("crescent", 540, 250, 50, 1);
+    const captionCenterMoon = measureBoxLuma(390, 180, 300, 150);
+    const outerCornerMoon = measureBoxLuma(860, 170, 180, 180);
+    assert.ok(
+      captionCenterMoon.avg < 24 && outerCornerMoon.max > 150,
+      `Expected celestial moon at (540,250) to auto-nudge out of top caption zone (centerAvg=${captionCenterMoon.avg.toFixed(1)}, outerMax=${outerCornerMoon.max.toFixed(1)})`,
+    );
+
+    ctx.fillStyle = "#060913";
+    ctx.fillRect(0, 0, 1080, 1920);
+    // Request a ceiling lantern at (540, 0) -> must auto-nudge to outer margin so chain never slices top captions!
+    guardApi.hangingLantern(540, 0, 220, 1.0, 0);
+    const captionCenterLantern = measureBoxLuma(420, 30, 240, 280);
+    const outerMarginLantern = measureBoxLuma(880, 30, 180, 340);
+    assert.ok(
+      captionCenterLantern.avg < 18 && outerMarginLantern.max > 140,
+      `Expected ceiling hangingLantern at (540,0) to auto-nudge out of top caption zone (centerAvg=${captionCenterLantern.avg.toFixed(1)}, outerMax=${outerMarginLantern.max.toFixed(1)})`,
+    );
+
+    // 13d. 3-Beat rolling anti-repetition memory (rejects A -> B -> A duplicate 2 beats later) & Kalima-Sync wordPulse01
+    const sceneACode = `
+      api.camera(api.lerp(1.0, 1.09, api.easeInOut(p)), api.lerp(-20, 20, p), 0, 0);
+      api.sky("#071124", "#152B4E", "#2D4663", "#F4C96A", 1240);
+      api.horizon("mosque_skyline", 1180, "#0F1E36", "#E6BE68", 3);
+      api.ground(1220, "#122138", "#E6BE68", "marble_tiles");
+      api.hourglass(540, 960, 1.05, p);
+      api.foreground("arch_frame", "#050912", "#D9B25F");
+      api.particles("rising_motes", 26, "#FCE29B", 480, 1540);
+    `;
+    const sceneBCode = `
+      api.camera(api.lerp(1.02, 1.11, api.easeOut(p)), api.lerp(22, -16, p), 0, 0);
+      api.sky("#1A1026", "#3E2147", "#7A3E48", "#F9B86B", 1280);
+      api.clouds(4, 620, 28, "#4A2A52", "#F9B86B", 0.6);
+      api.horizon("dunes", 1220, "#3A1F2D", "#F4B266", 9);
+      api.ground(1240, "#4B2828", "#F4B266", "desert_sand");
+      api.oliveTree(250, 1280, 430, 1.1, 0.7);
+      api.fountain(620, 1440, 0.95, 0.85);
+      api.foreground("olive_branches", "#12091A", "#E9A95B");
+      api.particles("golden_sparks", 26, "#FDE29B", 480, 1520);
+    `;
+    const dummyBeat: Sabr2DBeatPlan = {
+      beatIndex: 0,
+      startSec: 0,
+      endSec: 3.5,
+      spokenText: "Светлината на търпението озарява пътя.",
+      worldId: "sabr_hourglass_sanctuary",
+      renderStyle: "cel_outlined",
+      action: "symbolic_only",
+      prop: "none",
+      kufiColor: "none",
+      cameraMove: "slow_push_in",
+      transition: "dissolve",
+      weather: "glow_motes",
+    };
+    const fnA = (await compileSabrLiveCode(sceneACode, { allowActor: false, beatSeed: 301 })).fn!;
+    const fnB = (await compileSabrLiveCode(sceneBCode, { allowActor: false, beatSeed: 302 })).fn!;
+    const verA = await verifySabrLiveBeatFn(fnA, dummyBeat);
+    assert.equal(verA.ok, true, `Scene A failed verification: ${verA.reason}`);
+    const verB = await verifySabrLiveBeatFn(fnB, { ...dummyBeat, beatIndex: 1, startSec: 3.5, endSec: 7 }, {
+      recentMidRgbs: [verA.midRgb!],
+    });
+    assert.equal(verB.ok, true, `Scene B failed verification: ${verB.reason}`);
+    const verDupA = await verifySabrLiveBeatFn(fnA, { ...dummyBeat, beatIndex: 2, startSec: 7, endSec: 10.5 }, {
+      recentMidRgbs: [verA.midRgb!, verB.midRgb!],
+    });
+    assert.equal(verDupA.ok, false, "Expected duplicate Scene A (2 beats after Scene A) to be rejected by 3-beat memory");
+    assert.match(verDupA.reason || "", /2 beat\(s\) ago/i);
+
+    // Verify Kalima-Sync wordPulse01 modulates live frame + active-word caption glow
+    const pulseTrack: Structured3DTextTrack = {
+      titleLines: ["ТЪРПЕНИЕ И СВЕТЛИНА"],
+      cues: [
+        {
+          startSec: 0,
+          endSec: 3.5,
+          lines: ["ТЪРПЕНИЕ И СВЕТЛИНА"],
+          words: [
+            { word: "ТЪРПЕНИЕ", startSec: 0, endSec: 1.2 },
+            { word: "И", startSec: 1.2, endSec: 1.8 },
+            { word: "СВЕТЛИНА", startSec: 1.8, endSec: 3.5 },
+          ],
+        },
+      ],
+    };
+    const pulsePlan: Sabr2DStoryPlan = {
+      version: "sabr_2d_v1",
+      totalDurationSec: 3.5,
+      primaryTheme: "kalima_pulse_test",
+      beats: [{ ...dummyBeat, liveCode: sceneACode }],
+    };
+    const pulseLiveMap = new Map<number, CompiledSabrLiveBeatFn>([[0, fnA]]);
+
+    ctx.clearRect(0, 0, 1080, 1920);
+    renderSabr2DWorldFrame(ctx, pulsePlan, 0.5, 0.6, (w, h) => createCanvas(w, h), undefined, pulseLiveMap, 0.0);
+    drawSabr2DTitleAndCaptions(ctx, pulseTrack, 0.5, dummyBeat, 3.5, "الصَّبْرُ", "@orhan.islam", 0.0);
+    const rgbNoPulse = captureSampledRgb(ctx, 1080, 1920);
+
+    ctx.clearRect(0, 0, 1080, 1920);
+    renderSabr2DWorldFrame(ctx, pulsePlan, 0.5, 0.6, (w, h) => createCanvas(w, h), undefined, pulseLiveMap, 0.95);
+    drawSabr2DTitleAndCaptions(ctx, pulseTrack, 0.5, dummyBeat, 3.5, "الصَّبْرُ", "@orhan.islam", 0.95);
+    const rgbWithPulse = captureSampledRgb(ctx, 1080, 1920);
+
+    const pulseMad = measureSampledMad(rgbNoPulse, rgbWithPulse);
+    assert.ok(
+      pulseMad > 0.05,
+      `Expected Kalima-Sync wordPulse01=0.95 to visibly modulate live glow & active word halo (MAD=${pulseMad.toFixed(4)})`,
+    );
+  });
+
+  // 14. Authentic Sunnah Salah Fiqh (Mandatory Upright Qawmah/I'tidal between Ruku & Sujood, 7-Bone Grounding, Lifted Elbows & 60fps Continuity)
+  await test("Check 14 — Sunnah Salah Fiqh & 60fps Biomechanics: mandatory upright Qawmah/I'tidal between Ruku & Sujood, 7-bone Sujood with lifted forearms, planted feet & 240-frame smoothness", () => {
+    const floorY = 1480;
+    const anchorX = 540;
+    const solveAt = (
+      action:
+        | "salah_ruku_sujood"
+        | "salah_qiyam"
+        | "salah_ruku"
+        | "salah_sujood"
+        | "salah_jalsah"
+        | "read_mushaf",
+      p: number,
+      style: "cel_outlined" | "void_glow" = "cel_outlined",
+    ) =>
+      solveSabr2DStickmanSkeleton({
+        x: anchorX,
+        floorY,
+        scale: 1.0,
+        facing: 1,
+        tSec: p * 4.0,
+        beatProgress01: p,
+        style,
+        action,
+      });
+
+    // 14a. Verify 90° flat-back Ruku' at p=0.16 -> MANDATORY full upright Qawmah / I'tidal at p=0.45 -> Sujood at p=0.88
+    const rukuSk = solveAt("salah_ruku_sujood", 0.16);
+    assert.ok(
+      Math.abs(rukuSk.shoulder.y - rukuSk.pelvis.y) < 12,
+      `Expected level 90° horizontal spine in Ruku' (p=0.16), got |shoulder.y - pelvis.y|=${Math.abs(rukuSk.shoulder.y - rukuSk.pelvis.y).toFixed(1)}px`,
+    );
+    assert.ok(
+      Math.abs(rukuSk.headCenter.y - rukuSk.shoulder.y) < 8,
+      `Expected head aligned level with spine in Ruku' (Sahih Muslim 498), got deltaY=${Math.abs(rukuSk.headCenter.y - rukuSk.shoulder.y).toFixed(1)}px`,
+    );
+    const handToKneeRuku = Math.hypot(
+      rukuSk.frontHand.x - rukuSk.frontKnee.x,
+      rukuSk.frontHand.y - rukuSk.frontKnee.y,
+    );
+    assert.ok(
+      handToKneeRuku < 12,
+      `Expected palms gripping kneecaps in Ruku', got dist=${handToKneeRuku.toFixed(1)}px`,
+    );
+
+    // Mandatory Qawmah / I'tidal check: character MUST rise ALL THE WAY UP to upright standing before descending to Sujood!
+    const qawmahSk = solveAt("salah_ruku_sujood", 0.45);
+    const qawmahTorsoRise = qawmahSk.pelvis.y - qawmahSk.shoulder.y;
+    const qawmahHeadHeight = floorY - qawmahSk.headCenter.y;
+    const qawmahSpineAngle = Math.atan2(
+      qawmahSk.shoulder.x - qawmahSk.pelvis.x,
+      qawmahSk.pelvis.y - qawmahSk.shoulder.y,
+    );
+    assert.ok(
+      qawmahTorsoRise > 102 && qawmahHeadHeight > 305 && Math.abs(qawmahSpineAngle) < 0.10,
+      `Character MUST stand completely upright in Qawmah/I'tidal between Ruku' and Sujood! Got torsoRise=${qawmahTorsoRise.toFixed(1)}px, headH=${qawmahHeadHeight.toFixed(1)}px, spineAng=${qawmahSpineAngle.toFixed(3)}rad`,
+    );
+
+    // 14b. Authentic 7-bone Sunnah Sujood (Bukhari 812 & 822): all 4 contact planes on floorY + elbows lifted off mat!
+    for (const [label, sk] of [
+      ["salah_ruku_sujood p=0.88", solveAt("salah_ruku_sujood", 0.88)],
+      ["salah_sujood p=0.75", solveAt("salah_sujood", 0.75)],
+    ] as const) {
+      const hw = sk.outlineW * 0.5;
+      const headBottom = sk.headCenter.y + Math.hypot(sk.headRx * Math.sin(sk.headAngleWorld), sk.headRy * Math.cos(sk.headAngleWorld)) + hw;
+      const palmBottom = sk.frontHand.y + sk.armHandR + hw;
+      const kneeBottom = sk.frontKnee.y + sk.legKneeR + hw;
+      const toeBottom = sk.frontToe.y + sk.footRadius + hw;
+      const elbowClearance = floorY - sk.frontElbow.y;
+
+      assert.ok(
+        Math.abs(floorY - headBottom) <= 3.5 &&
+          Math.abs(floorY - palmBottom) <= 3.5 &&
+          Math.abs(floorY - kneeBottom) <= 3.5 &&
+          Math.abs(floorY - toeBottom) <= 3.5,
+        `Expected all 7 Sunnah Sujood bones on floorY (${label}): headErr=${(floorY - headBottom).toFixed(1)}, palmErr=${(floorY - palmBottom).toFixed(1)}, kneeErr=${(floorY - kneeBottom).toFixed(1)}, toeErr=${(floorY - toeBottom).toFixed(1)}`,
+      );
+      assert.ok(
+        elbowClearance >= 16,
+        `Expected elbows/forearms lifted clearly OFF prayer mat in Sujood (Bukhari 822, ${label}), got elbowClearance=${elbowClearance.toFixed(1)}px`,
+      );
+      assert.ok(
+        Math.abs(qawmahSk.frontToe.x - sk.frontToe.x) < 16,
+        `Expected planted toes to stay anchored on back of prayer mat (zero backward ice-skating), got drift=${Math.abs(qawmahSk.frontToe.x - sk.frontToe.x).toFixed(1)}px`,
+      );
+    }
+
+    // Verify void_glow Sujood toes & grounded read_mushaf knees also touch floorY cleanly
+    const voidSujood = solveAt("salah_sujood", 0.75, "void_glow");
+    assert.ok(
+      Math.abs(floorY - (voidSujood.frontToe.y + voidSujood.footRadius)) <= 4.0,
+      `Expected void_glow Sujood upright toes grounded on floorY, got err=${(floorY - (voidSujood.frontToe.y + voidSujood.footRadius)).toFixed(1)}px`,
+    );
+    const mushafSk = solveAt("read_mushaf", 0.50);
+    assert.ok(
+      Math.abs(floorY - (mushafSk.frontKnee.y + mushafSk.legKneeR + mushafSk.outlineW * 0.5)) <= 3.5,
+      `Expected read_mushaf seated knees grounded flush on floorY (zero toe-tip floating)`,
+    );
+
+    // 14c. 240-frame 60fps continuity check across entire salah_ruku_sujood cycle (zero ground-lock threshold pops!)
+    let prevSk = solveAt("salah_ruku_sujood", 0);
+    let maxFrameStep = 0;
+    for (let f = 1; f <= 240; f++) {
+      const curSk = solveAt("salah_ruku_sujood", f / 240);
+      const step = Math.max(
+        Math.hypot(curSk.headCenter.x - prevSk.headCenter.x, curSk.headCenter.y - prevSk.headCenter.y),
+        Math.hypot(curSk.pelvis.x - prevSk.pelvis.x, curSk.pelvis.y - prevSk.pelvis.y),
+        Math.hypot(curSk.frontKnee.x - prevSk.frontKnee.x, curSk.frontKnee.y - prevSk.frontKnee.y),
+        Math.hypot(curSk.frontHand.x - prevSk.frontHand.x, curSk.frontHand.y - prevSk.frontHand.y),
+      );
+      if (step > maxFrameStep) maxFrameStep = step;
+      prevSk = curSk;
+    }
+    assert.ok(
+      maxFrameStep < 14,
+      `Expected silky 60fps joint continuity across all 240 frames of salah_ruku_sujood (zero ground-lock pops), got maxFrameStep=${maxFrameStep.toFixed(2)}px`,
+    );
+
+    // 14d. Render all 4 dedicated Salah pillars cleanly on canvas
+    const canvas = createCanvas(1080, 1920);
+    const ctx = canvas.getContext("2d");
+    for (const act of ["salah_qiyam", "salah_ruku", "salah_sujood", "salah_jalsah"] as const) {
+      ctx.fillStyle = "#080D18";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawSabr2DStickman(ctx, {
+        x: 540,
+        floorY: 1480,
+        scale: 1.05,
+        facing: 1,
+        tSec: 1.8,
+        beatProgress01: 0.65,
+        style: "cel_outlined",
+        action: act,
+        garmentColor: "ivory",
+        kufiColor: "gold",
+      });
+      const m = measureNonEmptyPixels(ctx, 1080, 1920);
+      assert.ok(m.nonBlack > 150, `Expected ${act} to render visible character + mat pixels`);
+    }
   });
 
   console.log(`\n✅ ALL ${passed} PURE 2D SABR CINEMA ENGINE & CI REGRESSION CHECKS PASSED!`);
