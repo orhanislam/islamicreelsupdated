@@ -11,7 +11,7 @@
 import { sanitizeTheologicalRespect, detectAndHealSalafiTheologicalDeviations } from "./theological-sanitizer";
 export { detectAndHealSalafiTheologicalDeviations };
 import { enrichUnfamiliarQuranicTerms } from "./islamic-glossary";
-import { convertBulgarianNumberWordsToDigits } from "./bulgarian-numbers";
+import { convertBulgarianNumberWordsToDigits, dedupeSpokenHadithStutter } from "./bulgarian-numbers";
 import verifiedSharhData from "./data/verified-hadith-sharh.json";
 import verifiedQuranData from "./data/verified-quran-verses.json";
 import { geminiChat } from "./gemini";
@@ -1555,6 +1555,8 @@ export function auditAndRefineNarrationScript(narrationText: string): {
     s = s.replace(/[-–—_━═─]{2,}/g, "");
     // First, convert any number symbols like "#1", "# 1", "№1", "№ 1", "No. 1", "N° 1" to "номер $1" so they are spoken naturally!
     s = s.replace(/(?:#\s*|№\s*|No\.\s*|No\s+|Nº\s*|N°\s*|Nr\.\s*|Nr\s+|nr\.\s*|nr\s+|ном\.\s*)(\d+)/gui, "номер $1");
+    // Deduplicate any spoken citation stutters ("• Хадис, хадис номер 935" -> ", хадис номер 935", "номер номер 1" -> "номер 1")
+    s = dedupeSpokenHadithStutter(s);
     // Only strip social media hashtags (which start with a letter, e.g. #islam, #ramadan), NEVER deleting numbers!
     s = s.replace(/#\p{L}[\p{L}\p{N}_]*/gu, "");
     s = s.replace(/(?:🔍\s*)?(?:tiktok\s*seo|ключови\s*думи)\s*:[^.\n]*(?:\.|\n|$)/gi, ""); // Strip any keyword headers

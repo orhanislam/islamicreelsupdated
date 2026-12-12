@@ -431,6 +431,49 @@ export function convertBulgarianNumberWordsToDigits(text: string): string {
 }
 
 /**
+ * Eliminates duplicate spoken citation stutters such as:
+ * - "Сахих ал-Бухари • Хадис, хадис номер 935" -> "Сахих ал-Бухари, хадис номер 935"
+ * - "Хадис, хадис номер 1" / "хадис хадис номер 27" -> "Хадис номер 1" / "хадис номер 27"
+ * - "хадис номер номер 1" -> "хадис номер 1"
+ */
+export function dedupeSpokenHadithStutter(text: string): string {
+  if (!text) return "";
+  let res = text;
+
+  // Replace decorative bullet separator before citation keywords ("• Хадис № 1" -> ", хадис № 1")
+  res = res.replace(
+    /[ \t]*•[ \t]*(хадии?с|номер|суу?ра|аяа?т)(?=[^\p{L}\p{N}]|$)/giu,
+    (_m, kw: string) => `, ${kw.toLowerCase()}`,
+  );
+
+  for (let pass = 0; pass < 3; pass++) {
+    const before = res;
+    res = res.replace(
+      /(?<=^|[^\p{L}\p{N}])(хадии?с\s+номер)(?:\s*[,•\-–—:;]\s*|\s+)хадии?с\s+номер(?=[^\p{L}\p{N}]|$)/giu,
+      "$1",
+    );
+    res = res.replace(
+      /(?<=^|[^\p{L}\p{N}])(хадии?с)(?:\s*[,•\-–—:;]\s*|\s+)(хадии?с)(?=[^\p{L}\p{N}]|$)/giu,
+      (_match, first: string, second: string, offset: number, full: string) => {
+        const prefixSlice = full.slice(Math.max(0, offset - 4), offset);
+        if (/,\s*$/.test(prefixSlice)) {
+          return second.toLowerCase();
+        }
+        return first;
+      },
+    );
+    res = res.replace(
+      /(?<=^|[^\p{L}\p{N}])(номер)(?:\s*[,•\-–—:;]\s*|\s+)номер(?=[^\p{L}\p{N}]|$)/giu,
+      "$1",
+    );
+    if (res === before) break;
+  }
+
+  res = res.replace(/,\s*,+/g, ", ");
+  return res;
+}
+
+/**
  * Normalizes all numbers and numerical expressions in Bulgarian text into
  * clean standard digits and direct numeric citations.
  * Fulfills the user requirement: "цифрите да се напишат направо като цифри, не със букви"
@@ -474,7 +517,10 @@ export function normalizeBulgarianNumbersForTts(text: string): string {
   // 5. Convert any spelled-out Bulgarian number words back into digits ("номер едно" -> "номер 1", "сура втора" -> "сура 2")
   res = convertBulgarianNumberWordsToDigits(res);
 
-  // 6. Clean multi-spaces
+  // 6. Collapse any duplicate spoken citation stutters ("хадис, хадис номер 1" -> "хадис номер 1", "номер номер 1" -> "номер 1")
+  res = dedupeSpokenHadithStutter(res);
+
+  // 7. Clean multi-spaces
   res = res.replace(/[ \t]{2,}/g, " ").trim();
 
   return res;
@@ -502,13 +548,13 @@ const ENUM_HEADS: Record<string, string> = {
  */
 export function convertBulgarianDigitsToWordsForTts(text: string): string {
   if (!text) return "";
-  let res = text;
+  let res = dedupeSpokenHadithStutter(text);
 
   // 0. Convert Eastern Arabic numerals (٠-٩) to standard digits
   res = res.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
 
   // 1. Quran citations: 'сура 2:255' or '2:255' or 'сура 2, аят 255'
-  res = res.replace(/(?:сура\s+)?(\d+):(\d+)(?:-(\d+))?/gi, (_m, s, a, aEnd) => {
+  res = res.replace(/(?:суу?ра\s+)?(\d+):(\d+)(?:-(\d+))?/gi, (_m, s, a, aEnd) => {
     const sWord = integerToBulgarianWords(Number(s), "feminine");
     const aWord = integerToBulgarianWords(Number(a), "masculine");
     if (aEnd) {
@@ -518,10 +564,12 @@ export function convertBulgarianDigitsToWordsForTts(text: string): string {
     return `сура ${sWord}, аят ${aWord}`;
   });
 
-  res = res.replace(/(сура)\s+(\d+),\s*(аят)\s+(\d+)/gi, (_m, sPref, s, aPref, a) => {
+  res = res.replace(/(суу?ра)\s+(\d+),\s*(аяа?т)\s+(\d+)/gi, (_m, sPref, s, aPref, a) => {
     const sCap = sPref[0] === sPref[0].toUpperCase();
     const aCap = aPref[0] === aPref[0].toUpperCase();
-    return `${sCap ? "Сура" : "сура"} ${integerToBulgarianWords(Number(s), "feminine")}, ${aCap ? "Аят" : "аят"} ${integerToBulgarianWords(Number(a), "masculine")}`;
+    const sNorm = sCap ? sPref[0].toUpperCase() + sPref.slice(1).toLowerCase() : sPref.toLowerCase();
+    const aNorm = aCap ? aPref[0].toUpperCase() + aPref.slice(1).toLowerCase() : aPref.toLowerCase();
+    return `${sNorm} ${integerToBulgarianWords(Number(s), "feminine")}, ${aNorm} ${integerToBulgarianWords(Number(a), "masculine")}`;
   });
 
   // 2. Hadith references & citations: '#1', '№1', 'номер 1', 'хадис 1'
@@ -529,12 +577,15 @@ export function convertBulgarianDigitsToWordsForTts(text: string): string {
     return `номер ${integerToBulgarianWords(Number(n), "neuter")}`;
   });
 
-  res = res.replace(/(?<=^|[^\p{L}\p{N}])(хадис|номер|аят|сура)\s+(\d+)(?=[^\p{L}\p{N}]|$)/giu, (_m, prefix, n) => {
-    const isHadith = prefix.toLowerCase() === "хадис";
+  res = dedupeSpokenHadithStutter(res);
+
+  res = res.replace(/(?<=^|[^\p{L}\p{N}])(хадии?с|номер|аяа?т|суу?ра)\s+(\d+)(?=[^\p{L}\p{N}]|$)/giu, (_m, prefix, n) => {
+    const lowerPref = prefix.toLowerCase();
+    const isHadith = lowerPref === "хадис" || lowerPref === "хадиис";
     const isCap = prefix[0] === prefix[0].toUpperCase();
-    const cleanPref = isCap ? prefix[0].toUpperCase() + prefix.slice(1).toLowerCase() : prefix.toLowerCase();
+    const cleanPref = isCap ? prefix[0].toUpperCase() + prefix.slice(1).toLowerCase() : lowerPref;
     const middle = isHadith ? " номер " : " ";
-    const gender = prefix.toLowerCase() === "сура" ? "feminine" : prefix.toLowerCase() === "аят" ? "masculine" : "neuter";
+    const gender = lowerPref.startsWith("су") ? "feminine" : lowerPref.startsWith("ая") ? "masculine" : "neuter";
     return `${cleanPref}${middle}${integerToBulgarianWords(Number(n), gender)}`;
   });
 
@@ -579,7 +630,7 @@ export function convertBulgarianDigitsToWordsForTts(text: string): string {
     return integerToBulgarianWords(Number(numStr), "neuter");
   });
 
-  return res.replace(/\s{2,}/g, " ").trim();
+  return dedupeSpokenHadithStutter(res).replace(/\s{2,}/g, " ").trim();
 }
 
 /**

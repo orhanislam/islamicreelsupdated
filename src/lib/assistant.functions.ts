@@ -2037,6 +2037,27 @@ export function formatSpokenCitation(rawRef: string, isQuran: boolean): string {
   let ref = localizeLatinSurahNamesToBulgarian(rawRef.trim());
   if (ref.startsWith("[") && ref.endsWith("]")) {
     ref = localizeLatinSurahNamesToBulgarian(ref.slice(1, -1).trim());
+  } else if (ref.startsWith("[")) {
+    const leadBracket = ref.match(/^\[([^\]]+)\]/);
+    if (leadBracket?.[1]) {
+      ref = localizeLatinSurahNamesToBulgarian(leadBracket[1].trim());
+    }
+  }
+
+  if (ref.includes("&")) {
+    const parts = ref
+      .split(/\s*&\s*/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const partIsQuran =
+          /\b\d{1,3}\s*[:.]\s*\d{1,3}\b/.test(part) &&
+          !/бухари|муслим|тирмизи|навауи|науауи|дауд|маджа|насаи|ахмад|хадис|bukhari|muslim|tirmidhi|nawawi|hadith/i.test(
+            part,
+          );
+        return formatSpokenCitation(part, partIsQuran);
+      });
+    if (parts.length > 1) return parts.join(" и ");
   }
 
   if (isQuran) {
@@ -2069,13 +2090,24 @@ export function formatSpokenCitation(rawRef: string, isQuran: boolean): string {
       if (parts.length > 0) return parts.join(", ");
     }
   } else {
-    // Hadith format: '40 Хадиса на ан-Навауи • Хадис № 27', '[40 Хадиса на ан-Науауи #27]', 'Сахих ал-Бухари #6424', 'Сахих Муслим № 1'
-    let cleanRef = ref.replace(/^[\[\(]+|[\]\)]+$/g, "").trim();
+    // Hadith format: '40 Хадиса на ан-Навауи • Хадис № 27', '[40 Хадиса на ан-Науауи #27]', 'Сахих ал-Бухари • Хадис № 6424', 'Сахих ал-Бухари #6424', 'Сахих Муслим № 1', 'Хадис № 1'
+    let cleanRef = ref.trim();
+    if (
+      (cleanRef.startsWith("[") && cleanRef.endsWith("]")) ||
+      (cleanRef.startsWith("(") && cleanRef.endsWith(")"))
+    ) {
+      cleanRef = cleanRef.slice(1, -1).trim();
+    }
+    cleanRef = cleanRef
+      .replace(/(?<=^|[^\p{L}\p{N}])(хадис\s+номер)(?:\s*[,•\-–—:;]\s*|\s+)хадис\s+номер(?=[^\p{L}\p{N}]|$)/giu, "$1")
+      .replace(/(?<=^|[^\p{L}\p{N}])(хадис)(?:\s*[,•\-–—:;]\s*|\s+)хадис(?=[^\p{L}\p{N}]|$)/giu, "$1")
+      .replace(/(?<=^|[^\p{L}\p{N}])(номер)(?:\s*[,•\-–—:;]\s*|\s+)номер(?=[^\p{L}\p{N}]|$)/giu, "$1")
+      .trim();
 
-    // 1. Nawawi 40 hadiths (contains number 40 in title, so match separately)
+    // 1. Nawawi 40 hadiths (contains number 40 in title, or "Хадис № 1 на Навауи", "Хадис на Ан-Науауи #1")
     const nawawiMatch =
-      cleanRef.match(/(40\s*хадиса(?:\s*на\s*(?:ан[- ])?на[ву]ау?и)?)(?:[•\-–—\s]+(?:хадис\s*)?(?:#|№|номер|no\.?)?\s*(\d+))/i) ||
-      cleanRef.match(/(40\s*хадиса(?:\s*на\s*(?:ан[- ])?на[ву]ау?и)?).*?(?:#|№|номер|no\.?|хадис)\s*(\d+)/i);
+      cleanRef.match(/(40(?:-те)?\s*хадиса(?:\s*на\s*(?:ан[- ])?на[ву]ау?и)?)(?:[,•\-–—\s]+(?:хадис\s*)?(?:#|№|номер|ном\.|no\.?|nr\.?)?\s*(\d+))/i) ||
+      cleanRef.match(/(40(?:-те)?\s*хадиса(?:\s*на\s*(?:ан[- ])?на[ву]ау?и)?).*?(?:#|№|номер|ном\.|no\.?|nr\.?|хадис)\s*(\d+)/i);
     if (nawawiMatch) {
       const collName = "40 Хадиса на ан-Навауи";
       const num = nawawiMatch[2];
@@ -2083,11 +2115,47 @@ export function formatSpokenCitation(rawRef: string, isQuran: boolean): string {
       return collName;
     }
 
-    const m2 = cleanRef.match(/^([^#№\d]+?)(?:\s*\(?(?:#|№|No\.|No|Nº|N°|Nr\.|Nr|номер|ном\.)\s*(\d+)\)?)?$/i);
+    const nawawiAltMatch =
+      cleanRef.match(
+        /^(?:сахих\s+)?хадис\s*\(?(?:#|№|номер|ном\.|no\.?|nr\.?)?\s*(\d+)\)?\s*(?:от\s*40(?:-те)?\s*хадиса\s*)?на\s*(?:имам\s*)?(?:ан[- ])?на[ву]ау?и(?=[^\p{L}\p{N}]|$)/iu,
+      ) ||
+      cleanRef.match(
+        /^(?:хадис\s+на\s+)?(?:имам\s*)?(?:ан[- ])?на[ву]ау?и\s*[,•\-–—\s]*\(?(?:хадис\s*)?(?:#|№|номер|ном\.|no\.?|nr\.?)?\s*(\d+)\)?(?=[^\p{L}\p{N}]|$)/iu,
+      );
+    if (nawawiAltMatch?.[1]) {
+      return `40 Хадиса на ан-Навауи, хадис номер ${nawawiAltMatch[1]}`;
+    }
+
+    // 2. Standalone "Хадис № 1", "Хадис #27", "Хадис номер 5", "Хадис 5", "Сахих хадис № 1" (no collection prefix)
+    const directHadithMatch = cleanRef.match(
+      /^((?:(?:сахих|достоверен|свещен)\s+)?хадис(?:\s+кудси)?)\s*\(?(?:#|№|No\.|No\b|Nº|N°|Nr\.|Nr\b|номер(?=\s|\d)|ном\.)?\s*(\d+)(?:(?:\s*[-–—][^)]*)?\)?(?:\s*\([^)]*\))?)?$/iu,
+    );
+    if (directHadithMatch) {
+      const prefix = directHadithMatch[1].trim();
+      const num = directHadithMatch[2];
+      return `${prefix} номер ${num}`;
+    }
+
+    // 3. Collection + optional "• Хадис" / ", хадис номер" + number (e.g. "Сахих ал-Бухари • Хадис № 6424", "Сахих ал-Бухари #6424")
+    const m2 = cleanRef.match(
+      /^([^#№\d]+?)(?:\s*\(?(?:(?:#|№|No\.|No\b|Nº|N°|Nr\.|Nr\b|номер(?=\s|\d)|ном\.)\s*(\d+)|(\d+))(?:(?:\s*[-–—][^)]*)?\)?(?:\s*\([^)]*\))?)?)?$/iu,
+    );
     if (m2) {
-      const coll = m2[1].trim().replace(/[-–—•\(\[\s]+$/, "");
-      const num = m2[2];
-      if (coll && num) return coll + ", хадис номер " + num;
+      const rawColl = m2[1].trim();
+      const num = m2[2] || m2[3];
+      const coll = rawColl
+        .replace(
+          /(?:[,•\-–—(\[\s]+(?:(?:сахих|достоверен)\s+)?(?:хадис|hadith)(?:\s+(?:номер|ном\.|no\.?|nr\.?|nº|n°))?|[,•\-–—(\[\s]+(?:номер|ном\.|no\.?|nr\.?|nº|n°))+[,•\-–—(\[\s]*$/iu,
+          "",
+        )
+        .replace(/[-–—•,(\[\s]+$/u, "")
+        .trim();
+      if (coll && num) {
+        if (/(?<=^|[^\p{L}\p{N}])(?:хадис|hadith)$/iu.test(coll)) {
+          return `${coll.replace(/(?<=^|[^\p{L}\p{N}])hadith$/iu, "хадис")} номер ${num}`;
+        }
+        return `${coll}, хадис номер ${num}`;
+      }
       if (coll) return coll;
     }
   }
@@ -2397,8 +2465,7 @@ export function buildExplainedNarrationText(params: {
     !intro ||
     intro === "Чуй какво казва Аллах Всевишният в Корана:" ||
     intro === "Пратеникът на Аллах ﷺ ни учи:" ||
-    intro.includes("сура") ||
-    intro.includes("хадис")
+    /сура|хадис/iu.test(intro)
   ) {
     if (effectiveIsQuran) {
       intro = "Чуй какво казва Аллах Всевишният в Корана:";
@@ -2648,7 +2715,7 @@ export async function confirmAndGenerateVideoDirect(input: {
       if (proposal.type === "explained_video" || proposal.scriptWorkflow) {
         bulgarian = buildExplainedNarrationText({
           viralTitle,
-          reference: proposal.title,
+          reference: proposal.scriptWorkflow?.dalilReference || proposal.title,
           quoteText: proposal.fullDalilText || proposal.scriptWorkflow?.dalilText || proposal.summaryBg || proposal.title,
           isQuran: false,
           scriptWorkflow: proposal.scriptWorkflow,
