@@ -5,27 +5,26 @@ import path from "node:path";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { DEFAULT_AUTOPILOT_CONFIG } from "../autopilot.functions";
 import { DEFAULT_KIDS_CINEMA_SELECTION } from "../../components/kids-cinema-selection";
-import { drawSabr2DTitleAndCaptions } from "../motion-graphics-renderer";
+import { drawSabr2DTitleAndCaptions, normalizeSabrTwoLines } from "../motion-graphics-renderer";
+import { POST_RENDER_VISION_QA_SYSTEM_RULES } from "../post-render-qa";
 import type { Structured3DTextTrack } from "../remotion-edl-director";
+import { parseSabr2DVisionAudit } from "../sabr-2d-ai-plates";
 import {
+  ALL_SABR_2D_WORLDS,
   renderSabr2DWorldFrame,
   type Sabr2DBeatPlan,
   type Sabr2DStoryPlan,
   type Sabr2DWorldId,
 } from "../sabr-2d-worlds";
+import {
+  compileSabrLiveCode,
+  doesSabrBeatRequireSymbolicOnly,
+  sanitizeSabrLiveCode,
+  verifySabrLiveBeatFn,
+  type CompiledSabrLiveBeatFn,
+} from "../sabr-2d-live-codegen";
 import { buildSabr2DStoryPlan } from "../sabr-2d-director";
 import { getStudioSystemHealthDirect } from "../system-health.functions";
-
-const ALL_8_SABR_2D_WORLDS: Sabr2DWorldId[] = [
-  "sabr_void_stage",
-  "sabr_storm_meadow",
-  "sabr_departure_hall",
-  "sabr_mosque_courtyard",
-  "sabr_night_room",
-  "sabr_mountain_ascent",
-  "sabr_desert_lantern",
-  "sabr_scales_crossroads",
-];
 
 function measureNonEmptyPixels(ctx: any, width: number, height: number): {
   nonBlack: number;
@@ -45,6 +44,29 @@ function measureNonEmptyPixels(ctx: any, width: number, height: number): {
     buckets.add(luma);
   }
   return { nonBlack, distinctLumaBuckets: buckets.size };
+}
+
+function captureSampledRgb(ctx: any, width: number, height: number): Uint8Array {
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const count = Math.ceil(data.length / 256);
+  const out = new Uint8Array(count * 3);
+  let j = 0;
+  for (let i = 0; i < data.length; i += 256) {
+    out[j++] = data[i];
+    out[j++] = data[i + 1];
+    out[j++] = data[i + 2];
+  }
+  return out;
+}
+
+function measureSampledMad(a: Uint8Array, b: Uint8Array): number {
+  const len = Math.min(a.length, b.length);
+  if (len === 0) return 0;
+  let sum = 0;
+  for (let i = 0; i < len; i++) {
+    sum += Math.abs(a[i] - b[i]);
+  }
+  return sum / len;
 }
 
 function hashCanvasPixels(ctx: any, width: number, height: number): {
@@ -123,7 +145,8 @@ async function main() {
       },
     ];
 
-    const worldSet = new Set<Sabr2DWorldId>(ALL_8_SABR_2D_WORLDS);
+    const worldSet = new Set<Sabr2DWorldId>(ALL_SABR_2D_WORLDS);
+    assert.equal(ALL_SABR_2D_WORLDS.length, 16, "ALL_SABR_2D_WORLDS must contain all 16 living worlds");
 
     for (const sample of themeScripts) {
       const plan = await buildSabr2DStoryPlan({
@@ -141,7 +164,7 @@ async function main() {
       let prevEnd = 0;
       for (let i = 0; i < plan.beats.length; i++) {
         const beat = plan.beats[i];
-        assert.ok(worldSet.has(beat.worldId), `Beat #${i} worldId "${beat.worldId}" must be one of the 8 Sabr 2D worlds`);
+        assert.ok(worldSet.has(beat.worldId), `Beat #${i} worldId "${beat.worldId}" must be one of the 16 Sabr 2D worlds`);
         assert.ok(beat.endSec > beat.startSec, `Beat #${i} must have positive duration`);
         assert.ok(beat.startSec >= prevEnd - 0.05, `Beat #${i} must not overlap previous beat`);
         assert.ok(beat.renderStyle === "void_glow" || beat.renderStyle === "cel_outlined");
@@ -150,15 +173,22 @@ async function main() {
     }
   });
 
-  // 3. Strict Salafi Halal Guardrail: Prophets, Angels, Allah's Essence -> action === "symbolic_only"
-  await test("buildSabr2DStoryPlan strictly locks action === 'symbolic_only' for Prophets, Angels & Allah's Essence", async () => {
+  // 3. Strict Salafi Halal Guardrail: Prophets, Bulgarian Salawat, Sahabah, Angels, Allah's Essence -> action === "symbolic_only"
+  await test("buildSabr2DStoryPlan strictly locks action === 'symbolic_only' for Prophets, Salawat honorifics, Sahabah, Angels & Allah's Essence", async () => {
     const sensitiveScripts = [
       {
-        label: "Prophet Muhammad ﷺ",
+        label: "Prophet Muhammad ﷺ + Bulgarian Salawat",
         titleText: "Пратеникът Мухаммед ﷺ",
-        matchRe: /(пратеник|мухаммед|ﷺ)/iu,
+        matchRe: /(пратеник|мухаммед|ﷺ|мир\s+да\s+бъде\s+с\s+него)/iu,
         scriptText:
-          "Пратеникът Мухаммед ﷺ е най-благородният пример за милост, справедливост и търпение в исляма.",
+          "Пратеникът на Аллах, мир да бъде с него, казва: търпението е светлина и милост за вярващия.",
+      },
+      {
+        label: "Sahabah honorific (Аллах да е доволен)",
+        titleText: "Сподвижниците на Пратеника",
+        matchRe: /(ебу\s+хурейра|аллах\s+да\s+е\s+доволен|сподвижни)/iu,
+        scriptText:
+          "Ебу Хурейра, Аллах да е доволен от него, предава благословен хадис за петъчния час.",
       },
       {
         label: "Angels (Джибрил / Ангелите)",
@@ -226,8 +256,8 @@ async function main() {
     assert.ok(overrideSymbolicPlan.beats.every((b: Sabr2DBeatPlan) => b.action === "symbolic_only"));
   });
 
-  // 4. All 8 Sabr 2D worlds + renderSabr2DWorldFrame render non-empty 1080x1920 frames on @napi-rs/canvas
-  await test("all 8 Sabr 2D worlds render rich non-empty 1080x1920 frames via renderSabr2DWorldFrame", () => {
+  // 4. All 16 Sabr 2D worlds render non-empty 1080x1920 frames AND exhibit real intra-scene 60fps animation
+  await test("all 16 Sabr 2D worlds render rich 1080x1920 frames with verified real-time intra-scene animation", () => {
     const sampleBeats: Sabr2DBeatPlan[] = [
       {
         beatIndex: 0,
@@ -346,17 +376,129 @@ async function main() {
         transition: "dip_black",
         weather: "soundwaves",
       },
+      {
+        beatIndex: 8,
+        startSec: 24,
+        endSec: 27,
+        spokenText: "Времето изтича като пясък в благословения час.",
+        worldId: "sabr_hourglass_sanctuary",
+        renderStyle: "cel_outlined",
+        action: "symbolic_only",
+        prop: "none",
+        kufiColor: "none",
+        cameraMove: "slow_push_in",
+        transition: "dissolve",
+        weather: "glow_motes",
+      },
+      {
+        beatIndex: 9,
+        startSec: 27,
+        endSec: 30,
+        spokenText: "Сянката на слънчевия часовник бележи петъчния час.",
+        worldId: "sabr_sundial_courtyard",
+        renderStyle: "cel_outlined",
+        action: "symbolic_only",
+        prop: "none",
+        kufiColor: "none",
+        cameraMove: "parallax_drift",
+        transition: "cut",
+        weather: "light_rays",
+      },
+      {
+        beatIndex: 10,
+        startSec: 30,
+        endSec: 33,
+        spokenText: "Свещеният Коран осветява сърцето на вярващия.",
+        worldId: "sabr_mushaf_rehal_light",
+        renderStyle: "cel_outlined",
+        action: "symbolic_only",
+        prop: "none",
+        kufiColor: "none",
+        cameraMove: "slow_push_in",
+        transition: "dissolve",
+        weather: "glow_motes",
+      },
+      {
+        beatIndex: 11,
+        startSec: 33,
+        endSec: 36,
+        spokenText: "Искреното покаяние разкъсва оковите на греха.",
+        worldId: "sabr_breaking_chains_void",
+        renderStyle: "void_glow",
+        action: "symbolic_only",
+        prop: "none",
+        kufiColor: "none",
+        cameraMove: "dramatic_pull_out",
+        transition: "dip_black",
+        weather: "glow_motes",
+      },
+      {
+        beatIndex: 12,
+        startSec: 36,
+        endSec: 39,
+        spokenText: "Вратите на милостта се отварят за искрената дуа.",
+        worldId: "sabr_opening_arch_doors",
+        renderStyle: "cel_outlined",
+        action: "symbolic_only",
+        prop: "none",
+        kufiColor: "none",
+        cameraMove: "wide_to_hero",
+        transition: "dissolve",
+        weather: "light_rays",
+      },
+      {
+        beatIndex: 13,
+        startSec: 39,
+        endSec: 42,
+        spokenText: "Нощното спокойствие носи мир и искрено поклонение.",
+        worldId: "sabr_fountain_ripples_night",
+        renderStyle: "cel_outlined",
+        action: "symbolic_only",
+        prop: "none",
+        kufiColor: "none",
+        cameraMove: "steady_contemplate",
+        transition: "dissolve",
+        weather: "stars",
+      },
+      {
+        beatIndex: 14,
+        startSec: 42,
+        endSec: 45,
+        spokenText: "След всяка нощ на изпитания идва зората на облекчението.",
+        worldId: "sabr_olive_cliff_dawn",
+        renderStyle: "cel_outlined",
+        action: "symbolic_only",
+        prop: "none",
+        kufiColor: "none",
+        cameraMove: "parallax_drift",
+        transition: "dissolve",
+        weather: "wind_leaves",
+      },
+      {
+        beatIndex: 15,
+        startSec: 45,
+        endSec: 48,
+        spokenText: "Пречистата хармония на сътворението свидетелства за Единия Аллах.",
+        worldId: "sabr_geometric_girih_dome",
+        renderStyle: "void_glow",
+        action: "symbolic_only",
+        prop: "none",
+        kufiColor: "none",
+        cameraMove: "slow_push_in",
+        transition: "dip_black",
+        weather: "glow_motes",
+      },
     ];
 
     assert.deepEqual(
       sampleBeats.map((b) => b.worldId),
-      ALL_8_SABR_2D_WORLDS,
-      "Test matrix must cover all 8 Sabr 2D worlds",
+      [...ALL_SABR_2D_WORLDS],
+      "Test matrix must cover all 16 Sabr 2D worlds",
     );
 
     const storyPlan: Sabr2DStoryPlan = {
       version: "sabr_2d_v1",
-      totalDurationSec: 24,
+      totalDurationSec: 48,
       primaryTheme: "sabr_and_akhirah",
       headerArabic: "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ",
       beats: sampleBeats,
@@ -366,11 +508,13 @@ async function main() {
     const ctx = canvas.getContext("2d");
 
     for (const beat of sampleBeats) {
-      // Test mid-beat frame
-      const midT = (beat.startSec + beat.endSec) * 0.5;
+      // Sample early and late intra-scene frames to prove genuine 60fps animation (not static photos)
+      const earlyT = beat.startSec + 0.75;
+      const lateT = beat.startSec + 2.25;
+
       ctx.clearRect(0, 0, 1080, 1920);
-      const res = renderSabr2DWorldFrame(ctx, storyPlan, midT, 0.72, (w, h) => createCanvas(w, h));
-      assert.equal(res.beat.worldId, beat.worldId);
+      const resEarly = renderSabr2DWorldFrame(ctx, storyPlan, earlyT, 0.72, (w, h) => createCanvas(w, h));
+      assert.equal(resEarly.beat.worldId, beat.worldId);
       const metrics = measureNonEmptyPixels(ctx, 1080, 1920);
       assert.ok(
         metrics.nonBlack > 1500,
@@ -379,6 +523,17 @@ async function main() {
       assert.ok(
         metrics.distinctLumaBuckets >= 3,
         `World "${beat.worldId}" lacks visual contrast/tonal variety (${metrics.distinctLumaBuckets} buckets)`,
+      );
+      const earlyRgb = captureSampledRgb(ctx, 1080, 1920);
+
+      ctx.clearRect(0, 0, 1080, 1920);
+      renderSabr2DWorldFrame(ctx, storyPlan, lateT, 0.72, (w, h) => createCanvas(w, h));
+      const lateRgb = captureSampledRgb(ctx, 1080, 1920);
+      const intraSceneMad = measureSampledMad(earlyRgb, lateRgb);
+      const minExpectedMad = beat.beatIndex >= 8 ? 2.0 : 0.8;
+      assert.ok(
+        intraSceneMad >= minExpectedMad,
+        `World "${beat.worldId}" appears too static between t=${earlyT.toFixed(2)}s and t=${lateT.toFixed(2)}s (MAD=${intraSceneMad.toFixed(2)}, min=${minExpectedMad})`,
       );
 
       // Also exercise beat transition window when beatIndex > 0
@@ -389,14 +544,18 @@ async function main() {
     }
   });
 
-  // 5. GitHub Actions Workflow & Dockerfile Pure 2D verification
-  await test(".github/workflows/nur-autopilot-24x7.yml and Dockerfile are 100% Pure 2D with TikTok upload intact", () => {
+  // 5. GitHub Actions Workflow, Default Live Animation Policy & Dockerfile Pure 2D verification
+  await test(".github/workflows/nur-autopilot-24x7.yml, render.functions.ts, and Dockerfile default to live 60fps 2D procedural animation without AI photo slideshows", () => {
     const repoRoot = process.cwd();
     const workflowPath = path.join(repoRoot, ".github", "workflows", "nur-autopilot-24x7.yml");
     const workflowText = fs.readFileSync(workflowPath, "utf-8");
 
     assert.ok(workflowText.includes("sabr_stories_2d"), "Workflow must default to sabr_stories_2d");
     assert.ok(workflowText.includes("faceless_silhouettes"), "Workflow must default to faceless_silhouettes");
+    assert.ok(
+      workflowText.includes('DISABLE_SABR_2D_AI_PLATES: "true"'),
+      "Workflow must explicitly disable static AI photo slideshows (DISABLE_SABR_2D_AI_PLATES: \"true\")",
+    );
     assert.ok(workflowText.includes("TIKTOK_UPLOAD_TIMEOUT_SEC"), "Workflow must keep TIKTOK_UPLOAD_TIMEOUT_SEC");
     assert.ok(workflowText.includes("HF_TOKEN: ${{ secrets.HF_TOKEN }}"), "Workflow must pass HF_TOKEN for FLUX.1-schnell fallback");
     assert.ok(workflowText.includes("tiktok_uploader_api:app"), "Workflow must keep local TikTok Playwright uploader daemon");
@@ -411,6 +570,13 @@ async function main() {
     assert.ok(!workflowText.includes("meshy_blender_3d"), "Workflow must have ZERO meshy_blender_3d choices");
     assert.ok(!workflowText.includes("shaykh_3d_halal"), "Workflow must have ZERO shaykh_3d_halal choices");
     assert.ok(!workflowText.includes("rife_2x"), "Workflow must have ZERO rife_2x inputs");
+
+    const renderFunctionsPath = path.join(repoRoot, "src", "lib", "render.functions.ts");
+    const renderFunctionsText = fs.readFileSync(renderFunctionsPath, "utf-8");
+    assert.ok(
+      renderFunctionsText.includes('process.env.ENABLE_SABR_2D_AI_PLATES === "true"'),
+      "render.functions.ts must gate static AI plates behind explicit ENABLE_SABR_2D_AI_PLATES opt-in",
+    );
 
     const dockerfilePath = path.join(repoRoot, "Dockerfile");
     const dockerfileText = fs.readFileSync(dockerfilePath, "utf-8");
@@ -745,6 +911,254 @@ async function main() {
     assert.ok(
       rendererSrc.includes("findSabrSingleLineGoldTokenIndex"),
       "motion-graphics-renderer.ts must use findSabrSingleLineGoldTokenIndex to skip weak trailing prepositions",
+    );
+  });
+
+  // 10. Friday Dua Hadith #935 Regression: >=8 distinct living worlds, zero AGE counters, pure inanimate & Prophet/Salawat beats locked symbolic_only
+  await test("Check 10 — Friday Dua Hadith #935 Regression: uses >=8 distinct living worlds, 0 AGE counters, and locks Prophet/Salawat + pure inanimate worlds to symbolic_only", async () => {
+    const fridayDuaScript =
+      "Има един благословен час в петъчния ден, в който никоя искрена дуа не остава без отговор. " +
+      "Пратеникът на Аллах, мир да бъде с него, казва: в петък има един час, който ако мюсюлманинът улучи, докато стои в намаз и моли Аллах за добро, Аллах непременно ще му го даде. " +
+      "Този достоверен хадис е записан в Сахих ал-Бухари, хадис номер 935. " +
+      "Учените от сунната посочват, че най-надеждното време за този благословен час е последният час след следобедния намаз Икиндия, точно преди залез слънце. " +
+      "Затова в петък привечер остави светските грижи, обърни се към Кибла и вдигни ръце с искрено сърце. " +
+      "Поискай прошка за греховете си, твърдост във вярата, здраве за семейството си и наградата на Рая. " +
+      "Помни, че вратите на милостта са широко отворени за всеки, който се обърне към Всевишния Аллах с тауаккул и смирение. " +
+      "Не пропускай този петъчен час и сподели напомнянето, за да бъде благословение и за другите.";
+
+    const plan = await buildSabr2DStoryPlan({
+      scriptText: fridayDuaScript,
+      totalDurationSec: 55,
+      titleText: "Благословеният петъчен час за дуа — Сахих ал-Бухари 935",
+      characterMode: "faceless_silhouettes",
+      seedHint: "friday_dua_bukhari_935",
+    });
+
+    const distinctWorlds = new Set(plan.beats.map((b) => b.worldId));
+    assert.ok(
+      distinctWorlds.size >= 8,
+      `Expected >=8 distinct living worlds on 55s Friday Dua script, got ${distinctWorlds.size}: [${Array.from(distinctWorlds).join(", ")}]`,
+    );
+
+    const ageCounters = plan.beats.filter(
+      (b) => b.counterHud && /(възраст|години|age|years)/iu.test(b.counterHud.label),
+    );
+    assert.equal(
+      ageCounters.length,
+      0,
+      `Friday Dua Hadith #935 must NEVER render spurious AGE/ВЪЗРАСТ counters, found ${ageCounters.length}`,
+    );
+
+    const pureInanimateWorlds = new Set<Sabr2DWorldId>([
+      "sabr_hourglass_sanctuary",
+      "sabr_sundial_courtyard",
+      "sabr_mushaf_rehal_light",
+      "sabr_breaking_chains_void",
+      "sabr_opening_arch_doors",
+      "sabr_fountain_ripples_night",
+      "sabr_olive_cliff_dawn",
+      "sabr_geometric_girih_dome",
+    ]);
+    for (const beat of plan.beats) {
+      if (pureInanimateWorlds.has(beat.worldId)) {
+        assert.equal(
+          beat.action,
+          "symbolic_only",
+          `Pure inanimate living world "${beat.worldId}" must ALWAYS be locked to action="symbolic_only"`,
+        );
+      }
+      if (/(пратеник|мир\s+да\s+бъде\s+с\s+него)/iu.test(beat.spokenText)) {
+        assert.equal(
+          beat.action,
+          "symbolic_only",
+          `Prophet/Salawat beat "${beat.spokenText}" must be locked to action="symbolic_only"`,
+        );
+      }
+    }
+  });
+
+  // 11. Duplicate Caption Stutter Deduplication + Strict Salafi & Temporal Motion QA Guards
+  await test("Check 11 — Caption stutter deduplication and strict Salafi/motion QA rules reject tasbih, magic lamps, realistic anatomy & frozen slideshows", () => {
+    const deduped = normalizeSabrTwoLines(["ХАДИС, ХАДИС НОМЕР 935."], false);
+    const flatWords = deduped.flat().map((t) => t.text);
+    assert.deepEqual(
+      flatWords,
+      ["ХАДИС", "НОМЕР", "935."],
+      `Expected stutter duplicate "ХАДИС, ХАДИС НОМЕР 935." to collapse cleanly without stray comma, got ${JSON.stringify(flatWords)}`,
+    );
+
+    // Verify Salafi vision plate audit rejects tasbih/prayer beads & Aladdin magic lamps
+    const auditTasbih = parseSabr2DVisionAudit(
+      JSON.stringify({
+        hasFacialFeatures: false,
+        hasHumanFigure: false,
+        hasWomanOrGirl: false,
+        hasInfantOrBaby: false,
+        hasAnimalOrBird: false,
+        hasMusicalInstrument: false,
+        hasOccultOrNonIslamicSymbol: false,
+        hasTasbihOrMagicLamp: true,
+        hasReadableTextOrLetters: false,
+        is3DPlasticOrPhotoreal: false,
+        isBrokenOrBlank: false,
+        notes: "prayer beads visible",
+      }),
+      { allowHumanFigure: true },
+    );
+    assert.equal(auditTasbih.ok, false);
+    assert.ok(
+      auditTasbih.reasons.includes("tasbih_or_magic_lamp"),
+      `Expected tasbih_or_magic_lamp rejection reason, got ${JSON.stringify(auditTasbih.reasons)}`,
+    );
+
+    // Verify post-render vision QA rules explicitly ban tasbih, genie lamps, duplicate caption words & static slideshows
+    assert.match(POST_RENDER_VISION_QA_SYSTEM_RULES, /(тасбих|броеница|tasbih)/iu);
+    assert.match(POST_RENDER_VISION_QA_SYSTEM_RULES, /(аладин|джин|aladdin)/iu);
+    assert.match(POST_RENDER_VISION_QA_SYSTEM_RULES, /(ХАДИС,\s*ХАДИС|дублирани)/iu);
+    assert.match(POST_RENDER_VISION_QA_SYSTEM_RULES, /(слайдшоу|статични)/iu);
+
+    // Verify post-render temporal motion audit includes intra-scene short-interval slideshow detection
+    const qaSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "post-render-qa.ts"), "utf-8");
+    assert.ok(
+      qaSrc.includes("intraSceneWindowSec") || qaSrc.includes("0.45"),
+      "post-render-qa.ts must include intra-scene short-interval temporal motion probes to reject static slideshows",
+    );
+  });
+
+  // 12. Live Speech-Driven 60fps 2D Animation Codegen (Sanitizer, Salafi Guards, VM Sandbox, 5-Keyframe Motion & Pipeline Wiring)
+  await test("Check 12 — Live Speech-Driven 60fps 2D Codegen enforces Salafi rules, compiles in VM sandbox, passes 5-keyframe motion/distinctness, and wires into pipeline", async () => {
+    // 12a. Salafi symbolic-only lock covers Prophet + Bulgarian Salawat + Sahabah + Angels
+    assert.equal(doesSabrBeatRequireSymbolicOnly({ spokenText: "Пратеникът на Аллах, мир да бъде с него, казва:" }), true);
+    assert.equal(doesSabrBeatRequireSymbolicOnly({ spokenText: "Ебу Хурейра, Аллах да е доволен от него, предава:" }), true);
+    assert.equal(doesSabrBeatRequireSymbolicOnly({ spokenText: "Ангел Джибрил донесе откровението." }), true);
+    assert.equal(doesSabrBeatRequireSymbolicOnly({ spokenText: "Вдигни ръце с искрено сърце за дуа." }), false);
+    assert.equal(
+      doesSabrBeatRequireSymbolicOnly({ spokenText: "Вдигни ръце с искрено сърце за дуа.", characterMode: "none" }),
+      true,
+    );
+
+    // 12b. Sanitizer accepts clean live 60fps code (including benign variable name `fs`) and blocks all Salafi/security violations
+    const cleanSymbolicCode = `
+      const fs = api.lerp(1.0, 1.09, api.easeInOut(p));
+      api.camera(fs, api.lerp(-18, 18, p), 0, 0);
+      api.sky("#071124", "#152B4E", "#2D4663", "#F4C96A", 1260);
+      api.stars(55, 7, 920, 0.85);
+      api.celestial("crescent", 820, 320, 48, 1);
+      api.horizon("mosque_skyline", 1180, "#0F1E36", "#E6BE68", 3);
+      api.ground(1220, "#122138", "#E6BE68", "marble_tiles");
+      api.hourglass(540, 960, 1.05, p);
+      api.particles("rising_motes", 28, "#FCE29B", 460, 1520);
+    `;
+    const cleanActorCode = `
+      const z = api.lerp(1.02, 1.10, api.easeOut(p));
+      api.camera(z, api.lerp(20, -14, p), 0, 0);
+      api.sky("#0A1D24", "#1B3F46", "#3E5D58", "#F9C76B", 1320);
+      api.clouds(4, 620, 26, "#27474E", "#F9C76B", 0.55);
+      api.horizon("hills", 1220, "#132E33", "#E9C46A", 9);
+      api.ground(1240, "#173332", "#E9C46A", "stone_courtyard");
+      api.oliveTree(220, 1260, 420, 1.1, 0.7);
+      api.actor(540, 1440, 1.05, "dua_raised", { facing: 1, kufiColor: "gold", style: "cel_outlined" });
+      api.lightShafts(540, 280, 560, 1180, 4, "#FDE29B", 0.24);
+      api.particles("golden_sparks", 26, "#FDE29B", 480, 1520);
+    `;
+    assert.equal(sanitizeSabrLiveCode(cleanSymbolicCode, { allowActor: false }).ok, true);
+    assert.equal(sanitizeSabrLiveCode(cleanActorCode, { allowActor: true }).ok, true);
+    assert.equal(
+      sanitizeSabrLiveCode(cleanActorCode, { allowActor: false }).reason,
+      "forbidden_actor_on_symbolic_only_beat",
+    );
+
+    const forbiddenSamples: Array<[string, string]> = [
+      [`api.sky("#000","#111","#222"); const tasbih = 1; api.glow(540,960,200,"#fff",0.5);`, "forbidden_tasbih_or_prayer_beads"],
+      [`api.sky("#000","#111","#222"); const aladdinLamp = 1; api.glow(540,960,200,"#fff",0.5);`, "forbidden_aladdin_or_magic_lamp"],
+      [`api.sky("#000","#111","#222"); const eyes = 2; api.glow(540,960,200,"#fff",0.5);`, "forbidden_facial_or_anatomical_feature"],
+      [`api.sky("#000","#111","#222"); const bird = 1; api.glow(540,960,200,"#fff",0.5);`, "forbidden_animal_or_bird"],
+      [`api.sky("#000","#111","#222"); const guitar = 1; api.glow(540,960,200,"#fff",0.5);`, "forbidden_musical_instrument"],
+      [`api.sky("#000","#111","#222"); const nazar = 1; api.glow(540,960,200,"#fff",0.5);`, "forbidden_occult_or_non_islamic_symbol"],
+      [`api.sky("#000","#111","#222"); ctx.fillText("AGE 31", 400, 500); api.glow(540,960,200,"#fff",0.5);`, "forbidden_in_art_text"],
+      [`api.sky("#000","#111","#222"); const x = Math.random(); api.glow(540,960,200,"#fff",0.5);`, "forbidden_math_random_use_api_rand"],
+      [`api.sky("#000","#111","#222"); const p2 = process.env; api.glow(540,960,200,"#fff",0.5);`, "forbidden_node_api"],
+    ];
+    for (const [badCode, expectedReason] of forbiddenSamples) {
+      const res = sanitizeSabrLiveCode(badCode, { allowActor: true });
+      assert.equal(res.ok, false, `Expected sanitizer to reject ${expectedReason}`);
+      assert.equal(res.reason, expectedReason);
+    }
+
+    // 12c. Compile in VM sandbox + verify 5 keyframes (opaque, contrast, macro & short-interval motion, cross-beat distinctness)
+    const beat0: Sabr2DBeatPlan = {
+      beatIndex: 0,
+      startSec: 0,
+      endSec: 3,
+      spokenText: "Пратеникът на Аллах, мир да бъде с него, казва: в петък има благословен час.",
+      worldId: "sabr_hourglass_sanctuary",
+      renderStyle: "cel_outlined",
+      action: "symbolic_only",
+      prop: "none",
+      kufiColor: "none",
+      cameraMove: "slow_push_in",
+      transition: "cut",
+      weather: "glow_motes",
+      liveCode: cleanSymbolicCode,
+    };
+    const beat1: Sabr2DBeatPlan = {
+      beatIndex: 1,
+      startSec: 3,
+      endSec: 6,
+      spokenText: "Вдигни ръце с искрено сърце за дуа.",
+      worldId: "sabr_olive_cliff_dawn",
+      renderStyle: "cel_outlined",
+      action: "symbolic_only",
+      prop: "none",
+      kufiColor: "gold",
+      cameraMove: "wide_to_hero",
+      transition: "dissolve",
+      weather: "light_rays",
+      liveCode: cleanActorCode,
+    };
+
+    const comp0 = await compileSabrLiveCode(cleanSymbolicCode, { allowActor: false, beatSeed: 101 });
+    assert.ok(comp0.fn, `Expected symbolic live code to compile: ${comp0.reason}`);
+    const check0 = await verifySabrLiveBeatFn(comp0.fn!, beat0);
+    assert.equal(check0.ok, true, `Beat 0 verification failed: ${check0.reason}`);
+    assert.ok(check0.macroMad >= 1.8 && check0.shortMad >= 0.3, `Expected strong live motion on beat 0`);
+
+    const comp1 = await compileSabrLiveCode(cleanActorCode, { allowActor: true, beatSeed: 202 });
+    assert.ok(comp1.fn, `Expected actor live code to compile: ${comp1.reason}`);
+    const check1 = await verifySabrLiveBeatFn(comp1.fn!, beat1, { previousMidRgb: check0.midRgb });
+    assert.equal(check1.ok, true, `Beat 1 verification failed: ${check1.reason}`);
+    assert.ok((check1.crossBeatMad ?? 0) >= 4.5, `Expected distinct visuals between beat 0 and beat 1`);
+
+    // 12d. Render through renderSabr2DWorldFrame (mid-beat + dissolve transition) with compiledLiveScenes
+    const liveMap = new Map<number, CompiledSabrLiveBeatFn>([
+      [0, comp0.fn!],
+      [1, comp1.fn!],
+    ]);
+    const livePlan: Sabr2DStoryPlan = {
+      version: "sabr_2d_v1",
+      totalDurationSec: 6,
+      primaryTheme: "live_speech_codegen_regression",
+      beats: [beat0, beat1],
+    };
+    const canvas = createCanvas(1080, 1920);
+    const ctx = canvas.getContext("2d");
+    for (const sampleT of [1.2, 3.12, 4.5]) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      renderSabr2DWorldFrame(ctx, livePlan, sampleT, 0.65, (w, h) => createCanvas(w, h), undefined, liveMap);
+      const m = measureNonEmptyPixels(ctx, 1080, 1920);
+      assert.ok(m.nonBlack > 2000 && m.distinctLumaBuckets >= 4, `Live frame at t=${sampleT}s rendered poorly`);
+    }
+
+    // 12e. Verify render.functions.ts & CI workflow default to live speech-driven 60fps codegen
+    const renderSrc = fs.readFileSync(path.join(process.cwd(), "src", "lib", "render.functions.ts"), "utf-8");
+    assert.ok(
+      renderSrc.includes("generateSabr2DLiveAnimations"),
+      "render.functions.ts must invoke generateSabr2DLiveAnimations for live speech-driven 60fps rendering",
+    );
+    const workflowSrc = fs.readFileSync(path.join(process.cwd(), ".github", "workflows", "nur-autopilot-24x7.yml"), "utf-8");
+    assert.ok(
+      workflowSrc.includes('ENABLE_SABR_2D_LIVE_CODEGEN: "true"'),
+      "nur-autopilot-24x7.yml must set ENABLE_SABR_2D_LIVE_CODEGEN: \"true\"",
     );
   });
 

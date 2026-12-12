@@ -163,6 +163,8 @@ jobs:
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode }}
           INPUT_COUNT: ${{ github.event.inputs.count }}
           EFFECTIVE_POST_MODE: ${{ github.event.inputs.post_mode || vars.AUTOPILOT_POST_MODE || 'SELF_ONLY' }}
+          DISABLE_SABR_2D_AI_PLATES: "true"
+          ENABLE_SABR_2D_LIVE_CODEGEN: "true"
           TIKTOK_UPLOAD_TIMEOUT_SEC: "240"
           NUR_DISABLE_SERVER_RECOVERY: "true"
           VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}

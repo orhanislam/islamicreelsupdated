@@ -2356,6 +2356,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
             let sabr2DPlan: Sabr2DStoryPlan | undefined;
             let sabr2DPlates: Map<number, Buffer> | undefined;
+            let sabr2DLiveScenes: Map<number, any> | undefined;
             if (isSabr2DMode) {
               const spokenScriptForPlan =
                 scriptText ||
@@ -2396,9 +2397,54 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 `[server-render] 🎨 Pure 2D @sabr.stories4 story plan ready (${sabr2DPlan?.beats?.length ?? 0} beats, characterMode=${resolvedCharacterMode}, symbolicFallback=${Boolean(data._sabr2dSymbolicFallback)}, zero 3D/Blender).`,
               );
 
-              if (
+              const allowStaticAiPlates =
+                process.env.ENABLE_SABR_2D_AI_PLATES === "true" &&
+                process.env.DISABLE_SABR_2D_AI_PLATES !== "true";
+              const allowLiveSpeechCodegen =
+                !allowStaticAiPlates &&
+                process.env.DISABLE_SABR_2D_LIVE_CODEGEN !== "true" &&
+                Boolean(process.env.GEMINI_API_KEY);
+
+              if (sabr2DPlan && allowLiveSpeechCodegen) {
+                try {
+                  const { generateSabr2DLiveAnimations } = await import("./sabr-2d-live-codegen");
+                  const liveJobId = typeof data._activeJobId === "string" ? data._activeJobId : "";
+                  const liveResult = await generateSabr2DLiveAnimations({
+                    plan: sabr2DPlan,
+                    scriptText: spokenScriptForPlan,
+                    titleText: seriesTitleContext || String(data.title || data.topic || ""),
+                    scriptureReference:
+                      String(data.scriptureReference || data.reference || "").trim() || undefined,
+                    characterMode: resolvedCharacterMode === "none" ? "none" : "faceless_silhouettes",
+                    symbolicOnlyOverride: Boolean(data._sabr2dSymbolicFallback),
+                    onProgress: (pct) => {
+                      if (liveJobId) {
+                        activeRenderProgressMap.set(
+                          liveJobId,
+                          Math.max(4, Math.min(16, Math.round(4 + pct * 0.12))),
+                        );
+                      }
+                    },
+                  });
+                  if (liveResult?.plan) {
+                    sabr2DPlan = liveResult.plan;
+                    motionPlan.sabr2DPlan = sabr2DPlan;
+                  }
+                  if (liveResult?.compiledScenes && liveResult.compiledScenes.size > 0) {
+                    sabr2DLiveScenes = liveResult.compiledScenes;
+                  }
+                  console.log(
+                    `[server-render] 🎬 Live Speech-Driven 60fps 2D Animation ready: ${liveResult.liveCodedCount}/${liveResult.totalBeats} unique bespoke beats verified (repaired=${liveResult.repairedCount}, nonce=${liveResult.videoNonce}, arc="${liveResult.aestheticArc}")`,
+                  );
+                } catch (liveErr) {
+                  console.warn(
+                    "[server-render] Live Speech-Driven 60fps 2D Codegen unavailable, gracefully falling back to 16 live 60fps procedural 2D worlds:",
+                    liveErr,
+                  );
+                }
+              } else if (
                 sabr2DPlan &&
-                process.env.DISABLE_SABR_2D_AI_PLATES !== "true" &&
+                allowStaticAiPlates &&
                 (process.env.GEMINI_API_KEY || process.env.HF_TOKEN)
               ) {
                 try {
@@ -2433,10 +2479,14 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   );
                 } catch (plateErr) {
                   console.warn(
-                    "[server-render] Sabr 2D Unique Plates unavailable, gracefully falling back to anti-repeat 8 procedural 2D worlds:",
+                    "[server-render] Sabr 2D Unique Plates unavailable, gracefully falling back to 16 live 60fps procedural 2D worlds:",
                     plateErr,
                   );
                 }
+              } else {
+                console.log(
+                  `[server-render] 🎬 Live 60fps 16-world pure-2D animation active (${new Set(sabr2DPlan?.beats?.map((b) => b.worldId) || []).size} distinct living worlds, ZERO static AI photo slideshows).`,
+                );
               }
             } else {
               try {
@@ -2774,6 +2824,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   kidsCinema: kidsCinemaAssets,
                   sabr2DPlan,
                   sabr2DPlates,
+                  sabr2DLiveScenes,
                   characterMode:
                     isSabr2DMode ||
                     (allowLegacy3D &&
@@ -2789,8 +2840,8 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     if (activeJobId && proc) registerActiveJobProcess(activeJobId, () => proc.kill("SIGKILL"));
                   },
                   onProgress: (pct) => {
-                    const base = blenderBundle ? 44 : kidsCinemaAssets ? 10 : sabr2DPlates?.size ? 14 : 4;
-                    const span = blenderBundle ? 50 : kidsCinemaAssets ? 84 : sabr2DPlates?.size ? 80 : 90;
+                    const base = blenderBundle ? 44 : kidsCinemaAssets ? 10 : sabr2DLiveScenes?.size ? 16 : sabr2DPlates?.size ? 14 : 4;
+                    const span = blenderBundle ? 50 : kidsCinemaAssets ? 84 : sabr2DLiveScenes?.size ? 78 : sabr2DPlates?.size ? 80 : 90;
                     if (activeJobId) activeRenderProgressMap.set(activeJobId, Math.max(base, Math.min(94, Math.round(base + pct * (span / 100)))));
                   },
                 });

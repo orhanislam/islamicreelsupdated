@@ -14,11 +14,11 @@ export const POST_RENDER_VISION_QA_SYSTEM_RULES = `ПРОВЕРИ СТРИКТН
 1. Дали някой кадър е напълно черен, празен или визуално счупен?
 2. Дали горното заглавие, баджът/етикетът (напр. „КОРАН НА БЪЛГАРСКИ“, „СЪКРОВИЩА ОТ СУННАТА“), подзаглавието, централната графика или долните субтитри се застъпват/припокриват нечетливо, или дума е грубо срязана наполовина (напр. „МУХАМ“ вместо „МУХАММАД“)? Ако има застъпване или срязано свещено име — ВЪРНИ passed: false!
 3. Дали горното заглавие влиза в най-горните 14% на екрана (зоната на TikTok Search бара) или дали някой текст докосва/излиза близо до левия или десния ръб на екрана (трябва да има чист отстъп отляво и отдясно!), или има счупени символи (квадратчета/??? вместо кирилица)?
-4. СТРИКТНИ 100% ЧИСТО-2D САЛАФИ ХАЛАЛ ПРАВИЛА: Провери за забранени изображения — каквито и да е лицеви черти (очи, вежди, нос или уста), жени, реалистични човешки фигури, животни или птици, изображения на Пророци или Ангели, както и музикални инструменти! (ВАЖНО ХАЛАЛ ПРАВИЛО: Минималистичните безлики 2D stickman / силуетни фигури в стил @sabr.stories4 с напълно празна гладка кръгла глава — 0 очи, 0 вежди, 0 нос, 0 уста — и куфи шапка, както и чистите 2D архитектурни, природни и калиграфски сцени са 100% ХАЛАЛ и ПОЗВОЛЕНИ! Върни passed: false при всякакви лицеви черти, жени, реалистични хора, животни/птици, изображения на Пророци/Ангели или музикални инструменти!)
-5. Дали има предмети, напомнящи магия, гадание или окултизъм (кристална топка, стъклена/светеща сфера на пиедестал, олтар, амулет, талисман, синьо око против уроки, окултен знак)? Ако има — ВЪРНИ passed: false!
+4. СТРИКТНИ 100% ЧИСТО-2D САЛАФИ ХАЛАЛ ПРАВИЛА: Провери за забранени изображения — каквито и да е лицеви черти (очи, вежди, нос, уста или уши), реалистични човешки фигури с анатомични детайли/пръсти, жени, животни или птици, изображения на Пророци, Ангели или Сподвижници, музикални инструменти, както и броеници (тасбих / мисбаха)! (ВАЖНО ХАЛАЛ ПРАВИЛО: Позволени са ЕДИНСТВЕНО минималистични безлики 2D силуети в стил @sabr.stories4 с напълно празна гладка кръгла глава — 0 очи, 0 вежди, 0 нос, 0 уста, 0 уши, 0 пръсти — и куфи шапка само на общи сцени, както и чисти 2D архитектурни, природни, геометрични и калиграфски сцени! Върни passed: false при реалистични човешки тела, лицеви черти, уши/пръсти, жени, животни/птици, изображения на Пророци/Ангели, броеници/тасбих или музикални инструменти!)
+5. Дали има предмети, напомнящи магия, фолклор, гадание или окултизъм („магическа“ лампа на Аладин / джинове, кристална топка, стъклена/светеща сфера на пиедестал, олтар, амулет, талисман, синьо око против уроки, броеница/тасбих, окултен знак)? (Бележка: класически висящи вертикални джамийски фенери на верига са позволени.) Ако има магическа лампа, броеница или окултен предмет — ВЪРНИ passed: false!
 6. СМИСЛОВО ЕДИНСТВО (ЗАГЛАВИЕ СРЕЩУ ХАДИС/АЯТ): Провери дали горното заглавие на екрана отговаря на темата от изговорения текст/субтитрите! Ако заглавието горе обещава една тема (напр. „Защо отговорът на дуата Ви не закъснява“), а целият хадис/аят във видеото е за съвсем друга несвързана тема (напр. сражаване, зекят и неприкосновеност на имота) — ВЪРНИ passed: false!
-7. ЧИСТА БЪЛГАРСКА КИРИЛИЦА БЕЗ БЪГОВЕ (OCR ПРОВЕРКА): Провери абсолютно всички надписи в кадрите за слепени кирилско-латински думи или програмни грешки (напр. „УПОRESOURCE“, „LOADING“, „UNDEFINED“, английски етикети вместо български, сгрешени букви)! Единственият позволен латински надпис е водният знак „@ORHAN.ISLAM“ долу. Ако видиш дори 1 смесена кирилско-латинска дума — ВЪРНИ passed: false!
-8. РЕАЛНА СЮЖЕТНА ПРОМЯНА НА СЦЕНИТЕ: Провери дали в 2D видеото фоновете, композициите и визуалните сцени реално се сменят между кадрите и илюстрират изговорената история! Ако 5 или повече от 8 кадъра повтарят абсолютно един и същ шаблон (напр. една и съща пустиня, фенер, хълм, сива каменна арка/коридор или замръзнала статична картинка без реална визуална и сюжетна промяна, свързана с изговореното) — ВЪРНИ passed: false!
+7. ЧИСТА БЪЛГАРСКА КИРИЛИЦА БЕЗ БЪГОВЕ (OCR ПРОВЕРКА): Провери абсолютно всички надписи в кадрите за слепени кирилско-латински думи, дублирани съседни думи (напр. „ХАДИС, ХАДИС“), неуместни случайни броячи (напр. „ВЪЗРАСТ 31“ върху видео за дуа) или програмни грешки („LOADING“, „UNDEFINED“, английски етикети вместо български, сгрешени букви)! Единственият позволен латински надпис е водният знак „@ORHAN.ISLAM“ долу. Ако видиш грешка — ВЪРНИ passed: false!
+8. РЕАЛНА ЖИВА АНИМАЦИЯ И СЮЖЕТНА ПРОМЯНА НА СЦЕНИТЕ: Провери дали в 2D видеото фоновете, композициите и визуалните сцени реално се сменят и илюстрират изговорената история! Ако 5 или повече от 8 кадъра повтарят един и същ шаблон или изглеждат като статично слайдшоу от замръзнали картинки без реална визуална и сюжетна промяна — ВЪРНИ passed: false!
 9. 1080p ЧИСТО-2D МИНИМАЛИСТИЧНО РЕДАКЦИОННО КАЧЕСТВО (@sabr.stories4): Провери внимателно 1080p кадрите и 1:1 централния 540x540 детайлен кроп за остри, чисти 2D векторни линии, тъмен обсидианов или богат cel-shaded 2D фон, ясни висококонтрастни двуцветни бели + златисто-кехлибарени главни субтитри, нула пикселизация и нула празен едноцветен грешен кадър! ВАЖНО: НЕ наказвай минималистичните тъмни обсидианови сцени за умишлено тъмно негативно пространство — то е съзнателен стил на @sabr.stories4! Върни passed: false САМО при реално размазване, груба пикселизация или празен счупен кадър!
 10. ЧИСТА 2D КОМПОЗИЦИЯ, НУЛА ПРИЗРАЧНО РАЗДВОЯВАНЕ (GHOSTING) И ДУБЛИРАНИ НАДПИСИ: Провери субтитрите, баджовете и 2D композицията — субтитрите НЕ бива да застъпват главата на 2D силуета/stickman фигурата, не бива да има отрязан кирилски текст, дублирани/натрупани призиви (напр. „СПОДЕЛЕТЕ С БЛИЗКИТЕ“ + „+ ПОСЛЕДВАЙ“ едновременно върху фигурата), нито призрачно раздвояване (ghosting) по контурите! При застъпване на главата, отрязана кирилица, дублиран CTA или ghosting — ВЪРНИ passed: false!`;
 
@@ -668,6 +668,7 @@ export async function runPostRenderQAGate(params: {
     !issues.some(
       (x) =>
         x.startsWith("Статична визия:") ||
+        x.startsWith("Замръзнало слайдшоу:") ||
         x.startsWith("Ниска рязкост:") ||
         x.startsWith("Призрачно раздвояване (ghosting):"),
     );
@@ -820,9 +821,11 @@ export async function runSharpnessAndGhostingAudit(params: {
 }
 
 /**
- * Extracts 6 frames across [10%, 26%, 42%, 58%, 74%, 90%] at 360x640 and measures
- * center-stage pixel progression (x=12%..88%, y=26%..66%, excluding top title & bottom subtitles).
- * Fails closed if >= 4 of 5 consecutive intervals have MAD < 1.8 (static unchanging slide).
+ * Extracts 6 macro frames across [10%, 26%, 42%, 58%, 74%, 90%] plus 3 short-interval
+ * intra-scene pairs (t vs t + 0.45s) at 360x640 and measures center-stage pixel progression
+ * (x=12%..88%, y=26%..66%, excluding top title & bottom subtitles).
+ * Fails closed if >= 4 of 5 macro intervals are static (MAD < 1.8) OR all 3 intra-scene
+ * 0.45s intervals are frozen (MAD < 0.65 — catches static photo slideshows!).
  */
 async function runTemporalMotionAudit(params: {
   videoPath: string;
@@ -836,17 +839,16 @@ async function runTemporalMotionAudit(params: {
     const { createCanvas, loadImage } = await import(/* @vite-ignore */ canvasPkg);
     const W = 360;
     const H = 640;
-    const stagePixels: Buffer[] = [];
 
-    for (let i = 0; i < fracs.length; i++) {
-      const ts = Math.max(0.2, Math.min(params.durationSec - 0.2, Number((params.durationSec * fracs[i]).toFixed(2))));
-      const imgPath = path.join(tmpDir, `m_${i}.png`);
+    const sampleAt = async (ts: number, tag: string): Promise<Buffer> => {
+      const clampedTs = Math.max(0.15, Math.min(params.durationSec - 0.15, Number(ts.toFixed(2))));
+      const imgPath = path.join(tmpDir, `${tag}.png`);
       await runCmd(
         params.ffmpegPath,
         [
           "-y",
           "-ss",
-          String(ts),
+          String(clampedTs),
           "-i",
           params.videoPath,
           "-frames:v",
@@ -861,30 +863,40 @@ async function runTemporalMotionAudit(params: {
       const c = createCanvas(W, H);
       const cx = c.getContext("2d");
       cx.drawImage(img, 0, 0, W, H);
-      stagePixels.push(Buffer.from(cx.getImageData(0, 0, W, H).data));
-    }
+      return Buffer.from(cx.getImageData(0, 0, W, H).data);
+    };
 
     const x0 = Math.floor(W * 0.12);
     const x1 = Math.floor(W * 0.88);
     const y0 = Math.floor(H * 0.26);
     const y1 = Math.floor(H * 0.66);
 
-    const intervalMads: number[] = [];
-    let staticIntervals = 0;
-    for (let i = 1; i < stagePixels.length; i++) {
-      const a = stagePixels[i - 1];
-      const b = stagePixels[i];
+    const computeStageMad = (a: Buffer, b: Buffer): number => {
       let sumAbs = 0;
       let count = 0;
       for (let y = y0; y < y1; y += 2) {
         for (let x = x0; x < x1; x += 2) {
           const off = (y * W + x) * 4;
-          sumAbs += Math.abs(a[off] - b[off]) + Math.abs(a[off + 1] - b[off + 1]) + Math.abs(a[off + 2] - b[off + 2]);
+          sumAbs +=
+            Math.abs(a[off] - b[off]) +
+            Math.abs(a[off + 1] - b[off + 1]) +
+            Math.abs(a[off + 2] - b[off + 2]);
           count += 3;
         }
       }
-      const mad = count > 0 ? sumAbs / count : 0;
-      intervalMads.push(Number(mad.toFixed(2)));
+      return count > 0 ? Number((sumAbs / count).toFixed(2)) : 0;
+    };
+
+    const stagePixels: Buffer[] = [];
+    for (let i = 0; i < fracs.length; i++) {
+      stagePixels.push(await sampleAt(params.durationSec * fracs[i], `m_${i}`));
+    }
+
+    const intervalMads: number[] = [];
+    let staticIntervals = 0;
+    for (let i = 1; i < stagePixels.length; i++) {
+      const mad = computeStageMad(stagePixels[i - 1], stagePixels[i]);
+      intervalMads.push(mad);
       if (mad < 1.8) staticIntervals++;
     }
 
@@ -895,6 +907,29 @@ async function runTemporalMotionAudit(params: {
         intervalMads,
       };
     }
+
+    // Intra-scene live animation check (3 probes of t vs t + 0.45s): catches frozen photo slideshows!
+    if (params.durationSec >= 5) {
+      const probeFracs = [0.22, 0.50, 0.78];
+      const intraMads: number[] = [];
+      let frozenProbes = 0;
+      for (let p = 0; p < probeFracs.length; p++) {
+        const t0 = params.durationSec * probeFracs[p];
+        const fA = await sampleAt(t0, `intra_${p}_a`);
+        const fB = await sampleAt(t0 + 0.45, `intra_${p}_b`);
+        const mad = computeStageMad(fA, fB);
+        intraMads.push(mad);
+        if (mad < 0.65) frozenProbes++;
+      }
+      if (frozenProbes >= 3) {
+        return {
+          passed: false,
+          issue: `Замръзнало слайдшоу: и 3-те вътрешносценни проверки (0.45s) нямат реална анимация (intraMAD=[${intraMads.join(", ")}]).`,
+          intervalMads,
+        };
+      }
+    }
+
     return { passed: true, intervalMads };
   } catch (err: any) {
     console.warn("[post-render-qa] Temporal motion audit note:", err?.message || err);

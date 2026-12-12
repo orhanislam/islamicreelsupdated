@@ -20,6 +20,18 @@ import {
   type Sabr2DActionId,
   type Sabr2DPropId,
 } from "./sabr-2d-stickman-rig";
+import {
+  drawWorldBreakingChainsVoid,
+  drawWorldFountainRipplesNight,
+  drawWorldGeometricGirihDome,
+  drawWorldHourglassSanctuary,
+  drawWorldMushafRehalLight,
+  drawWorldOliveCliffDawn,
+  drawWorldOpeningArchDoors,
+  drawWorldSundialCourtyard,
+  type LivingWorldSharedHelpers,
+} from "./sabr-2d-living-worlds";
+import type { CompiledSabrLiveBeatFn } from "./sabr-2d-live-codegen";
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // PUBLIC CONTRACT TYPES
@@ -33,7 +45,34 @@ export type Sabr2DWorldId =
   | "sabr_night_room"
   | "sabr_mountain_ascent"
   | "sabr_desert_lantern"
-  | "sabr_scales_crossroads";
+  | "sabr_scales_crossroads"
+  | "sabr_hourglass_sanctuary"
+  | "sabr_sundial_courtyard"
+  | "sabr_mushaf_rehal_light"
+  | "sabr_breaking_chains_void"
+  | "sabr_opening_arch_doors"
+  | "sabr_fountain_ripples_night"
+  | "sabr_olive_cliff_dawn"
+  | "sabr_geometric_girih_dome";
+
+export const ALL_SABR_2D_WORLDS: readonly Sabr2DWorldId[] = [
+  "sabr_void_stage",
+  "sabr_storm_meadow",
+  "sabr_departure_hall",
+  "sabr_mosque_courtyard",
+  "sabr_night_room",
+  "sabr_mountain_ascent",
+  "sabr_desert_lantern",
+  "sabr_scales_crossroads",
+  "sabr_hourglass_sanctuary",
+  "sabr_sundial_courtyard",
+  "sabr_mushaf_rehal_light",
+  "sabr_breaking_chains_void",
+  "sabr_opening_arch_doors",
+  "sabr_fountain_ripples_night",
+  "sabr_olive_cliff_dawn",
+  "sabr_geometric_girih_dome",
+];
 
 export type Sabr2DCameraMove =
   | "slow_push_in"
@@ -81,6 +120,10 @@ export interface Sabr2DBeatPlan {
   plateShotIndex?: number;
   platePromptSummary?: string;
   framingHint?: string;
+  /** Bespoke live-generated 60fps Canvas 2D JavaScript animation code for this exact spoken beat */
+  liveCode?: string;
+  /** Concise summary of the live-generated visual metaphor illustrating spokenText */
+  liveConceptSummary?: string;
 }
 
 export interface Sabr2DStoryPlan {
@@ -994,6 +1037,22 @@ function getWorldFocalPoint(worldId: Sabr2DWorldId): { x: number; y: number } {
       return { x: 540, y: 1280 };
     case "sabr_scales_crossroads":
       return { x: 540, y: 1060 };
+    case "sabr_hourglass_sanctuary":
+      return { x: 540, y: 1100 };
+    case "sabr_sundial_courtyard":
+      return { x: 540, y: 985 };
+    case "sabr_mushaf_rehal_light":
+      return { x: 540, y: 1210 };
+    case "sabr_breaking_chains_void":
+      return { x: 540, y: 1090 };
+    case "sabr_opening_arch_doors":
+      return { x: 540, y: 1140 };
+    case "sabr_fountain_ripples_night":
+      return { x: 540, y: 1240 };
+    case "sabr_olive_cliff_dawn":
+      return { x: 420, y: 1080 };
+    case "sabr_geometric_girih_dome":
+      return { x: 540, y: 1090 };
     case "sabr_void_stage":
     default:
       return { x: 510, y: 1180 };
@@ -1554,31 +1613,34 @@ function drawGrassTufts(
   windGust: number,
   parallaxX: number,
 ): void {
-  const fills = ["#133D0E", "#1F5E15", "#2E7B1D"];
+  const fills = ["#0F3314", "#184A1E", "#246428"];
   ctx.save();
   ctx.lineJoin = "round";
-  // Batch all grass blades by tone into 3 single draw calls (huge CPU Skia speedup!)
+  // Batch organic slender curved blades by tone into 3 single draw calls (fast CPU Skia!)
   for (let tone = 0; tone < 3; tone++) {
     ctx.beginPath();
     for (let i = 0; i < blades.length; i++) {
       const b = blades[i];
       if (b.tone !== tone) continue;
       const bx = b.x + parallaxX;
-      const sway = Math.sin(tSec * 3.1 + b.phase) * 12 - windGust * 22;
-      const tipX = bx + b.lean + sway;
-      const tipY = b.y - b.h;
-      const ctrlX = bx + (b.lean + sway) * 0.42;
-      const ctrlY = b.y - b.h * 0.56;
+      const wave = Math.sin(tSec * 2.8 + bx * 0.0085 + b.phase) * 14;
+      const sway = wave - windGust * 26;
+      const bladeH = b.h * 0.78;
+      const halfBaseW = Math.min(b.w * 0.28, 7.5);
+      const tipX = bx + b.lean * 0.8 + sway;
+      const tipY = b.y - bladeH + Math.abs(sway) * 0.16;
+      const ctrlX = bx + (b.lean + sway) * 0.34;
+      const ctrlY = b.y - bladeH * 0.62;
 
-      ctx.moveTo(bx - b.w * 0.46, b.y + 12);
-      ctx.quadraticCurveTo(ctrlX - b.w * 0.22, ctrlY, tipX, tipY);
-      ctx.quadraticCurveTo(ctrlX + b.w * 0.22, ctrlY, bx + b.w * 0.46, b.y + 12);
+      ctx.moveTo(bx - halfBaseW, b.y + 10);
+      ctx.quadraticCurveTo(ctrlX - halfBaseW * 0.35, ctrlY, tipX, tipY);
+      ctx.quadraticCurveTo(ctrlX + halfBaseW * 0.35, ctrlY, bx + halfBaseW, b.y + 10);
       ctx.closePath();
     }
     ctx.fillStyle = fills[tone];
     ctx.fill();
-    ctx.strokeStyle = "rgba(7, 22, 6, 0.42)";
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "rgba(6, 18, 9, 0.32)";
+    ctx.lineWidth = 1.2;
     ctx.stroke();
   }
   ctx.restore();
@@ -3803,6 +3865,14 @@ function drawWorldScalesCrossroads(
 // WORLD DISPATCH + WEATHER OVERLAY + WHIP-PAN MOTION ECHO
 // ═══════════════════════════════════════════════════════════════════════════════
 
+const LIVING_WORLD_HELPERS: LivingWorldSharedHelpers = {
+  drawStarfield,
+  drawCrescentMoon,
+  drawLightRaysLayer,
+  drawGlowMotesLayer,
+  traceRoundedRect,
+};
+
 function renderWorldAndWeather(
   ctx: any,
   beat: Sabr2DBeatPlan,
@@ -3844,9 +3914,33 @@ function renderWorldAndWeather(
     case "sabr_scales_crossroads":
       drawWorldScalesCrossroads(ctx, beat, tSec, progress01, voiceEnergy, cam);
       break;
+    case "sabr_hourglass_sanctuary":
+      drawWorldHourglassSanctuary(ctx, beat, tSec, progress01, voiceEnergy, cam, LIVING_WORLD_HELPERS);
+      break;
+    case "sabr_sundial_courtyard":
+      drawWorldSundialCourtyard(ctx, beat, tSec, progress01, voiceEnergy, cam, LIVING_WORLD_HELPERS);
+      break;
+    case "sabr_mushaf_rehal_light":
+      drawWorldMushafRehalLight(ctx, beat, tSec, progress01, voiceEnergy, cam, LIVING_WORLD_HELPERS);
+      break;
+    case "sabr_breaking_chains_void":
+      drawWorldBreakingChainsVoid(ctx, beat, tSec, progress01, voiceEnergy, cam, LIVING_WORLD_HELPERS);
+      break;
+    case "sabr_opening_arch_doors":
+      drawWorldOpeningArchDoors(ctx, beat, tSec, progress01, voiceEnergy, cam, LIVING_WORLD_HELPERS);
+      break;
+    case "sabr_fountain_ripples_night":
+      drawWorldFountainRipplesNight(ctx, beat, tSec, progress01, voiceEnergy, cam, LIVING_WORLD_HELPERS);
+      break;
+    case "sabr_olive_cliff_dawn":
+      drawWorldOliveCliffDawn(ctx, beat, tSec, progress01, voiceEnergy, cam, LIVING_WORLD_HELPERS);
+      break;
+    case "sabr_geometric_girih_dome":
+      drawWorldGeometricGirihDome(ctx, beat, tSec, progress01, voiceEnergy, cam, LIVING_WORLD_HELPERS);
+      break;
   }
 
-  // Additional beat-requested weather effects (avoiding double rain in storm_meadow)
+  // Additional beat-requested weather effects (avoiding double overlays on worlds with native weather/particles)
   switch (beat.weather) {
     case "rain_storm":
       if (beat.worldId !== "sabr_storm_meadow") {
@@ -3854,14 +3948,18 @@ function renderWorldAndWeather(
       }
       break;
     case "wind_leaves":
-      drawWindLeavesLayer(ctx, tSec, 1.0 + clamp01(voiceEnergy) * 0.35);
+      if (beat.worldId !== "sabr_olive_cliff_dawn") {
+        drawWindLeavesLayer(ctx, tSec, 1.0 + clamp01(voiceEnergy) * 0.35);
+      }
       break;
     case "glow_motes":
       if (
         beat.worldId !== "sabr_void_stage" &&
         beat.worldId !== "sabr_mountain_ascent" &&
         beat.worldId !== "sabr_desert_lantern" &&
-        beat.worldId !== "sabr_scales_crossroads"
+        beat.worldId !== "sabr_scales_crossroads" &&
+        beat.worldId !== "sabr_opening_arch_doors" &&
+        beat.worldId !== "sabr_geometric_girih_dome"
       ) {
         drawGlowMotesLayer(ctx, tSec, 0.65, true, cam.parallaxNormX * 40);
       }
@@ -3870,7 +3968,12 @@ function renderWorldAndWeather(
       if (
         beat.worldId !== "sabr_desert_lantern" &&
         beat.worldId !== "sabr_mosque_courtyard" &&
-        beat.worldId !== "sabr_mountain_ascent"
+        beat.worldId !== "sabr_mountain_ascent" &&
+        beat.worldId !== "sabr_hourglass_sanctuary" &&
+        beat.worldId !== "sabr_mushaf_rehal_light" &&
+        beat.worldId !== "sabr_fountain_ripples_night" &&
+        beat.worldId !== "sabr_olive_cliff_dawn" &&
+        beat.worldId !== "sabr_geometric_girih_dome"
       ) {
         drawStarfield(ctx, tSec, 820, 0.72, cam.parallaxNormX * 14);
       }
@@ -3881,7 +3984,9 @@ function renderWorldAndWeather(
       }
       break;
     case "light_rays":
-      drawLightRaysLayer(ctx, tSec, voiceEnergy, cam.parallaxNormX * 40);
+      if (beat.worldId !== "sabr_opening_arch_doors") {
+        drawLightRaysLayer(ctx, tSec, voiceEnergy, cam.parallaxNormX * 40);
+      }
       break;
     case "none":
     default:
@@ -4176,9 +4281,11 @@ function drawBespokeSabr2DPlate(
 }
 
 /**
- * Routes a beat cleanly through bespoke 2D plate compositing when decodedPlates contains
- * beat.plateShotIndex, or falls back seamlessly to the 8 handcrafted procedural 2D worlds.
- * Returns `true` when rendered from a bespoke plate.
+ * Routes a beat cleanly through:
+ *   1. Live speech-driven 60fps compiled scene (`compiledLiveScenes`, default when GEMINI_API_KEY is active)
+ *   2. Optional bespoke 2D plate (`decodedPlates`, only on explicit opt-in)
+ *   3. 16 handcrafted living procedural 60fps 2D worlds (`renderWorldAndWeather`)
+ * Returns `true` when rendered from a live-coded scene or bespoke plate (enabling top caption scrim).
  */
 function renderBeatToContext(
   ctx: any,
@@ -4187,7 +4294,21 @@ function renderBeatToContext(
   progress01: number,
   voiceEnergy: number,
   decodedPlates?: Map<number, any>,
+  compiledLiveScenes?: Map<number, CompiledSabrLiveBeatFn>,
 ): boolean {
+  const liveFn = compiledLiveScenes?.get(beat.beatIndex);
+  if (liveFn) {
+    try {
+      liveFn(ctx, progress01, tSec, voiceEnergy, beat);
+      drawOpticalEdgeVignette(ctx);
+      return true;
+    } catch (err) {
+      console.warn(
+        `[sabr-2d-worlds] Live beat #${beat.beatIndex} runtime fallback -> ${beat.worldId}:`,
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
   const plateImg = getDecodedPlateForBeat(beat, decodedPlates);
   if (plateImg) {
     drawBespokeSabr2DPlate(ctx, plateImg, beat, tSec, progress01, voiceEnergy);
@@ -4424,9 +4545,14 @@ function drawScreenOverlays(
   beatDur: number,
   progress01: number,
   hasBespokePlate = false,
+  isLiveCodedScene = false,
 ): void {
-  // 1. Subtle dark top readability gradient (y = 0..470 on bespoke plates, y = 0..460 on procedural)
-  drawTopReadabilityGradient(ctx, beat.worldId, hasBespokePlate);
+  // 1. Subtle dark top readability gradient (y = 0..470 on bespoke plates/live scenes, y = 0..460 on procedural)
+  drawTopReadabilityGradient(ctx, beat.worldId, hasBespokePlate || isLiveCodedScene);
+
+  // Bespoke live speech-driven 60fps scenes are self-contained graphic-novel art — keep them
+  // 100% free of fallback notification cards, AGE counters, or floating Arabic badges that clash with art.
+  if (isLiveCodedScene) return;
 
   // 2. Floating Arabic calligraphy on bespoke plates & non-void procedural worlds when requested
   drawDiegeticArabicFloatOverlay(ctx, beat, tSec, progress01, hasBespokePlate);
@@ -4511,6 +4637,7 @@ export function renderSabr2DWorldFrame(
   voiceEnergy: number,
   createOffscreenCanvas?: (w: number, h: number) => any,
   decodedPlates?: Map<number, any>,
+  compiledLiveScenes?: Map<number, CompiledSabrLiveBeatFn>,
 ): { beat: Sabr2DBeatPlan; beatIndex: number; progress01: number } {
   const safeT = Number.isFinite(tSec) ? Math.max(0, tSec) : 0;
   const safeVoice = Number.isFinite(voiceEnergy) ? clamp01(voiceEnergy) : 0;
@@ -4519,6 +4646,8 @@ export function renderSabr2DWorldFrame(
   const beatDur = Math.max(0.05, beat.endSec - beat.startSec);
   const beatLocalSec = Math.max(0, safeT - beat.startSec);
   const progress01 = clamp01(beatLocalSec / beatDur);
+  const beatIsLive = Boolean(compiledLiveScenes?.has(beat.beatIndex));
+  const prevBeatIsLive = Boolean(prevBeat && compiledLiveScenes?.has(prevBeat.beatIndex));
 
   const inTransition =
     Boolean(prevBeat) &&
@@ -4527,8 +4656,16 @@ export function renderSabr2DWorldFrame(
     beatLocalSec < TRANSITION_SEC;
 
   if (!inTransition || !prevBeat) {
-    const usedPlate = renderBeatToContext(ctx, beat, safeT, progress01, safeVoice, decodedPlates);
-    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
+    const usedPlate = renderBeatToContext(
+      ctx,
+      beat,
+      safeT,
+      progress01,
+      safeVoice,
+      decodedPlates,
+      compiledLiveScenes,
+    );
+    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
     return { beat, beatIndex, progress01 };
   }
 
@@ -4545,6 +4682,7 @@ export function renderSabr2DWorldFrame(
         1,
         safeVoice * 0.5,
         decodedPlates,
+        compiledLiveScenes,
       );
       drawScreenOverlays(
         ctx,
@@ -4554,10 +4692,19 @@ export function renderSabr2DWorldFrame(
         Math.max(0.05, prevBeat.endSec - prevBeat.startSec),
         1,
         usedPrevPlate,
+        prevBeatIsLive,
       );
     } else {
-      const usedPlate = renderBeatToContext(ctx, beat, safeT, progress01, safeVoice, decodedPlates);
-      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
+      const usedPlate = renderBeatToContext(
+        ctx,
+        beat,
+        safeT,
+        progress01,
+        safeVoice,
+        decodedPlates,
+        compiledLiveScenes,
+      );
+      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
     }
     ctx.save();
     ctx.fillStyle = `rgba(4, 6, 10, ${dipAlpha.toFixed(3)})`;
@@ -4569,7 +4716,15 @@ export function renderSabr2DWorldFrame(
   if (beat.transition === "dissolve") {
     const off = getReusableOffscreen(createOffscreenCanvas);
     if (off) {
-      renderBeatToContext(ctx, prevBeat, prevEndT, 1, safeVoice * 0.5, decodedPlates);
+      renderBeatToContext(
+        ctx,
+        prevBeat,
+        prevEndT,
+        1,
+        safeVoice * 0.5,
+        decodedPlates,
+        compiledLiveScenes,
+      );
       off.ctx.clearRect(0, 0, W, H);
       const usedPlate = renderBeatToContext(
         off.ctx,
@@ -4578,15 +4733,24 @@ export function renderSabr2DWorldFrame(
         progress01,
         safeVoice,
         decodedPlates,
+        compiledLiveScenes,
       );
       ctx.save();
       ctx.globalAlpha = easeInOutCubic(u);
       ctx.drawImage(off.canvas, 0, 0);
       ctx.restore();
-      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
+      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
     } else {
-      const usedPlate = renderBeatToContext(ctx, beat, safeT, progress01, safeVoice, decodedPlates);
-      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
+      const usedPlate = renderBeatToContext(
+        ctx,
+        beat,
+        safeT,
+        progress01,
+        safeVoice,
+        decodedPlates,
+        compiledLiveScenes,
+      );
+      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
       ctx.save();
       ctx.fillStyle = `rgba(6, 8, 13, ${((1 - easeOutCubic(u)) * 0.65).toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
@@ -4609,12 +4773,21 @@ export function renderSabr2DWorldFrame(
         progress01,
         safeVoice,
         decodedPlates,
+        compiledLiveScenes,
       );
 
-      // Render previous beat (plate or procedural world) sliding out left
+      // Render previous beat (live scene, plate or procedural world) sliding out left
       ctx.save();
       ctx.translate(-e * W, 0);
-      renderBeatToContext(ctx, prevBeat, prevEndT, 1, safeVoice * 0.5, decodedPlates);
+      renderBeatToContext(
+        ctx,
+        prevBeat,
+        prevEndT,
+        1,
+        safeVoice * 0.5,
+        decodedPlates,
+        compiledLiveScenes,
+      );
       ctx.restore();
 
       // Composite incoming beat sliding in from right
@@ -4626,17 +4799,33 @@ export function renderSabr2DWorldFrame(
       ctx.fillRect(0, 0, W, H);
       ctx.save();
       ctx.translate((1 - e) * 280, 0);
-      usedPlate = renderBeatToContext(ctx, beat, safeT, progress01, safeVoice, decodedPlates);
+      usedPlate = renderBeatToContext(
+        ctx,
+        beat,
+        safeT,
+        progress01,
+        safeVoice,
+        decodedPlates,
+        compiledLiveScenes,
+      );
       ctx.restore();
     }
 
     drawHorizontalWhipStreaks(ctx, speedPeak * 0.62, speedPeak * 60);
-    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
+    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
     return { beat, beatIndex, progress01 };
   }
 
   // Defensive fallback
-  const usedPlate = renderBeatToContext(ctx, beat, safeT, progress01, safeVoice, decodedPlates);
-  drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate);
+  const usedPlate = renderBeatToContext(
+    ctx,
+    beat,
+    safeT,
+    progress01,
+    safeVoice,
+    decodedPlates,
+    compiledLiveScenes,
+  );
+  drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
   return { beat, beatIndex, progress01 };
 }

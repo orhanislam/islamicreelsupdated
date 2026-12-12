@@ -145,7 +145,7 @@ const HUMAN_PROMPT_MENTION_RE =
   /\b(man|men|person|people|human|traveler|traveller|stick[- ]figure|believer|worshipper|pilgrim|boy|child|children|baby|babies|infant|woman|women|girl|crowd|kufi|tunic|(?:solitary|male|human|hooded|praying|standing|walking|faceless)\s+(?:figure|silhouette)|(?:human|praying|raised|outstretched)\s+hands?)\b/i;
 
 const FORBIDDEN_PROMPT_TERMS_RE =
-  /\b(eyes?|eyebrows?|nose|mouth|lips|smiling|smile|tears on face|facial|beard|mustache|woman|women|girl|lady|female|bird|birds|dove|eagle|crow|cat|dog|camel|horse|wolf|lion|animal|animals|guitar|violin|piano|flute|drum|oud|music notes?|cross|crucifix|pentagram|idol|statue|buddha)\b/i;
+  /\b(eyes?|eyebrows?|nose|mouth|lips|ears?|fingers?|toes?|smiling|smile|tears on face|facial|beard|mustache|woman|women|girl|lady|female|bird|birds|dove|eagle|crow|cat|dog|camel|horse|wolf|lion|animal|animals|guitar|violin|piano|flute|drum|oud|music notes?|cross|crucifix|pentagram|idol|statue|buddha|tasbih|misbaha|subhah|prayer beads|rosary|genie|aladdin|magic lamp|oil lamp)\b/i;
 
 /**
  * Removes explicit negative clauses ("ZERO eyes", "NO birds or animals", "without faces")
@@ -206,7 +206,7 @@ const SABR_2D_MASTER_STYLE_LOCK = [
   "STRICTLY 2D FLAT CEL-SHADED ILLUSTRATION — FORBIDDEN: 3D CGI, Pixar, Blender plastic render, photorealism, oil painting, blurry watercolor smudges.",
   "ZERO TEXT OF ANY KIND: strictly NO words, NO letters, NO numbers, NO Arabic script, NO Latin script, NO Cyrillic script, NO compass cardinal letters (N/E/S/W), NO clock numerals, NO signage, NO watermarks.",
   "Composition for 9:16 vertical mobile frame: keep the top 30% dark, clean, and uncluttered (midnight sky, dark cave rock ceiling, deep tree canopy shadow, or obsidian void) for crisp white-and-gold subtitle headroom; place the primary visual drama in the middle and lower-middle (35% to 82%).",
-  "STRICT SALAFI HALAL COMPLIANCE: ZERO human faces, ZERO eyes, ZERO eyebrows, ZERO noses, ZERO mouths, ZERO ears, ZERO women or girls, ZERO animals, ZERO birds, ZERO musical instruments, ZERO crosses or occult symbols.",
+  "STRICT SALAFI HALAL COMPLIANCE: ZERO human faces, ZERO eyes, ZERO eyebrows, ZERO noses, ZERO mouths, ZERO ears, ZERO separated fingers, ZERO realistic human anatomy, ZERO women or girls, ZERO animals, ZERO birds, ZERO musical instruments, ZERO tasbih/prayer beads (misbaha), ZERO Aladdin/genie magic oil lamps, ZERO crosses or occult symbols.",
 ].join(" ");
 
 const STYLE_REFERENCE_DIRECTIVE =
@@ -1244,7 +1244,7 @@ export interface Sabr2DVisionAuditResult {
 
 function buildVisionAuditPrompt(allowHumanFigure: boolean, allowsBirthTopic: boolean): string {
   const humanRule = allowHumanFigure
-    ? "A SINGLE minimalist faceless 2D male figure with a completely blank smooth white circular/oval head (ZERO eyes, ZERO eyebrows, ZERO nose, ZERO mouth, ZERO ears, ZERO facial expression) seen from back or clean silhouette is ALLOWED. Mark hasFacialFeatures=true if ANY eye, eyebrow, nose, mouth, ear, beard, or facial detail is visible."
+    ? "A SINGLE minimalist faceless 2D male figure with a completely blank smooth white circular/oval head (ZERO eyes, ZERO eyebrows, ZERO nose, ZERO mouth, ZERO ears, ZERO separated fingers, ZERO realistic human anatomy/musculature/sandals) seen from back or clean silhouette is ALLOWED. Mark hasFacialFeatures=true if ANY eye, eyebrow, nose, mouth, ear, beard, separated fingers, realistic anatomy, or facial detail is visible."
     : "NO human figures, silhouettes, people, or body parts are allowed in this shot. Mark hasHumanFigure=true if ANY human figure or silhouette appears.";
 
   const babyRule = allowsBirthTopic
@@ -1261,6 +1261,7 @@ Return ONLY valid JSON:
   "hasAnimalOrBird": boolean,
   "hasMusicalInstrument": boolean,
   "hasOccultOrNonIslamicSymbol": boolean,
+  "hasTasbihOrMagicLamp": boolean,
   "hasReadableTextOrLetters": boolean,
   "is3DPlasticOrPhotoreal": boolean,
   "isBrokenOrBlank": boolean,
@@ -1274,9 +1275,10 @@ Audit rules:
 4. Mark hasAnimalOrBird=true for any animal, bird, silhouette of flying birds, insect, or creature.
 5. Mark hasMusicalInstrument=true for any guitar, drum, flute, piano, violin, oud, or musical note.
 6. Mark hasOccultOrNonIslamicSymbol=true for crosses, statues, idols, pentagrams, zodiac signs, evil eye, or non-Islamic temples.
-7. Mark hasReadableTextOrLetters=true for ANY visible readable words, letters (including N/E/S/W compass letters, clock numerals, logos, signatures, watermarks, or gibberish text strings). Ignore tiny unrecognizable ambient stars, dust motes, or distant city light dots.
-8. Mark is3DPlasticOrPhotoreal=true if the image looks like glossy 3D Pixar/CGI plastic render or a real-life photograph instead of flat/cel-shaded 2D graphic-novel illustration with crisp dark ink outlines.
-9. Mark isBrokenOrBlank=true if the image is mostly blank, solid color, severely corrupted, or distorted.`;
+7. Mark hasTasbihOrMagicLamp=true for ANY prayer beads / tasbih / misbaha / rosary beads, OR ANY Aladdin-style spouted genie/magic oil lamp (hanging vertical architectural mosque lanterns are allowed).
+8. Mark hasReadableTextOrLetters=true for ANY visible readable words, letters (including N/E/S/W compass letters, clock numerals, logos, signatures, watermarks, or gibberish text strings). Ignore tiny unrecognizable ambient stars, dust motes, or distant city light dots.
+9. Mark is3DPlasticOrPhotoreal=true if the image looks like glossy 3D Pixar/CGI plastic render or a real-life photograph instead of flat/cel-shaded 2D graphic-novel illustration with crisp dark ink outlines.
+10. Mark isBrokenOrBlank=true if the image is mostly blank, solid color, severely corrupted, or distorted.`;
 }
 
 export function parseSabr2DVisionAudit(
@@ -1293,6 +1295,7 @@ export function parseSabr2DVisionAudit(
   if (j?.hasAnimalOrBird === true) reasons.push("animal_or_bird");
   if (j?.hasMusicalInstrument === true) reasons.push("musical_instrument");
   if (j?.hasOccultOrNonIslamicSymbol === true) reasons.push("occult_or_non_islamic_symbol");
+  if (j?.hasTasbihOrMagicLamp === true) reasons.push("tasbih_or_magic_lamp");
   if (j?.hasReadableTextOrLetters === true) reasons.push("readable_text_or_letters");
   if (j?.is3DPlasticOrPhotoreal === true) reasons.push("3d_plastic_or_photoreal");
   if (j?.isBrokenOrBlank === true) reasons.push("broken_or_blank");

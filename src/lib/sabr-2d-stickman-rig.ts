@@ -628,30 +628,31 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // 6. STAND_HUMBLE: Reverent Qiyam stance with folded chest hands (step_24)
+    // 6. STAND_HUMBLE: Reverent Qiyam stance with folded chest hands & smooth breath sway
     // ------------------------------------------------------------------------
     case "stand_humble": {
-      const sway = Math.sin(t * 0.95) * 0.016;
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 2);
+      const arrive = rangeT(beat, 0.0, 0.26);
+      const sway = Math.sin(t * 1.15) * 0.022;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 2 - Math.sin(t * 1.85) * 1.4);
       pose = {
-        pelvis: { x: 0, y: pelvisY },
-        lowerSpineAngle: 0.015 + sway * 0.5,
-        upperSpineAngle: 0.055 + breath * 0.016 + sway,
-        headAngle: 0.2 + breath * 0.018 + voicePulse * 0.03,
+        pelvis: { x: Math.sin(t * 0.85) * 3.0, y: pelvisY },
+        lowerSpineAngle: 0.015 + sway * 0.55,
+        upperSpineAngle: lerp(0.01, 0.06, arrive) + breath * 0.02 + sway,
+        headAngle: lerp(0.06, 0.21, arrive) + breath * 0.022 + voicePulse * 0.036,
         // Dignified straight stance with soft organic knee ease
-        backThighAngle: 0.05,
-        backShinAngle: -0.05,
-        frontThighAngle: 0.02,
-        frontShinAngle: -0.02,
+        backThighAngle: 0.055 + sway * 0.4,
+        backShinAngle: -0.055 - sway * 0.4,
+        frontThighAngle: 0.02 + sway * 0.3,
+        frontShinAngle: -0.02 - sway * 0.3,
         backFootPitch: 0.0,
         frontFootPitch: 0.0,
         // Upper arms hang naturally along torso sides; foreshortened forearms fold neatly over chest/navel
-        backUpperArmAngle: -0.02 + breath * 0.012,
-        backForearmAngle: 1.62 + breath * 0.02,
-        frontUpperArmAngle: -0.06 + breath * 0.012,
-        frontForearmAngle: 1.56 + breath * 0.02 + voicePulse * 0.02,
-        backForearmScale: 0.42,
-        frontForearmScale: 0.4,
+        backUpperArmAngle: lerp(-0.08, -0.02, arrive) + breath * 0.016,
+        backForearmAngle: lerp(1.18, 1.62, arrive) + breath * 0.026,
+        frontUpperArmAngle: lerp(-0.12, -0.06, arrive) + breath * 0.016,
+        frontForearmAngle: lerp(1.12, 1.56, arrive) + breath * 0.026 + voicePulse * 0.028,
+        backForearmScale: lerp(0.62, 0.42, arrive),
+        frontForearmScale: lerp(0.6, 0.4, arrive),
         hipStaggerX: 5,
         shoulderStaggerX: 4,
       };
@@ -781,28 +782,29 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // 8. DUA_RAISED: Standing supplication with open raised palms & lifted gaze
+    // 8. DUA_RAISED: Smooth 60fps raising of palms into open supplication & lifted gaze
     // ------------------------------------------------------------------------
     case "dua_raised": {
-      const lift = Math.sin(t * 1.35) * 0.05 + voicePulse * 0.08;
-      const sway = Math.sin(t * 0.8) * 0.018;
+      const raiseU = rangeT(beat, 0.0, 0.3);
+      const lift = Math.sin(t * 1.55) * 0.065 + voicePulse * 0.095;
+      const sway = Math.sin(t * 0.92) * 0.024;
 
       pose = {
-        pelvis: { x: 0, y: -(THIGH_LEN + SHIN_LEN - 4) },
-        lowerSpineAngle: -0.02 + sway * 0.5,
-        upperSpineAngle: -0.05 - breath * 0.018 + sway,
-        headAngle: -0.24 - lift * 0.45 + microBreath * 0.02,
+        pelvis: { x: Math.sin(t * 0.8) * 2.5, y: -(THIGH_LEN + SHIN_LEN - 4 - raiseU * 2.5) },
+        lowerSpineAngle: lerp(0.04, -0.025, raiseU) + sway * 0.5,
+        upperSpineAngle: lerp(0.06, -0.06, raiseU) - breath * 0.02 + sway,
+        headAngle: lerp(0.14, -0.26, raiseU) - lift * 0.48 + microBreath * 0.024,
         backThighAngle: 0.08,
         backShinAngle: -0.08,
         frontThighAngle: 0.03,
         frontShinAngle: -0.03,
         backFootPitch: 0.0,
         frontFootPitch: 0.0,
-        // Elbows tucked comfortably, forearms lifted forward-upward in open Dua
-        backUpperArmAngle: 0.42 + lift * 0.5,
-        backForearmAngle: 1.98 + lift,
-        frontUpperArmAngle: 0.34 + lift * 0.5,
-        frontForearmAngle: 1.88 + lift,
+        // Arms smoothly rise from humble resting stance into open raised Dua palms at 60fps
+        backUpperArmAngle: lerp(0.06, 0.44, raiseU) + lift * 0.55,
+        backForearmAngle: lerp(1.18, 2.02, raiseU) + lift,
+        frontUpperArmAngle: lerp(0.02, 0.36, raiseU) + lift * 0.55,
+        frontForearmAngle: lerp(1.12, 1.92, raiseU) + lift,
         hipStaggerX: 5,
         shoulderStaggerX: 5,
       };

@@ -81,6 +81,11 @@ import {
   type Sabr2DBeatPlan,
   type Sabr2DStoryPlan,
 } from "./sabr-2d-worlds";
+import {
+  compileSabrLiveCode,
+  doesSabrBeatRequireSymbolicOnly,
+  type CompiledSabrLiveBeatFn,
+} from "./sabr-2d-live-codegen";
 import { buildSabr2DStoryPlan } from "./sabr-2d-director";
 
 const W = 1080;
@@ -2694,18 +2699,38 @@ interface SabrCaptionToken {
  * Normalizes a cue's lines (or opening titleLines) into 1 or 2 visually balanced lines
  * while preserving exact 1:1 `wordIdx` mapping into `Subtitle3DCue.words`.
  */
-function normalizeSabrTwoLines(rawLines: string[], preferSingleLine: boolean): SabrCaptionToken[][] {
+export function normalizeSabrTwoLines(rawLines: string[], preferSingleLine: boolean): SabrCaptionToken[][] {
   const perLineTokens: SabrCaptionToken[][] = [];
   let cursor = 0;
+  let lastNormWord = "";
   for (const raw of rawLines) {
     const clean = sanitizeCanvasCyrillicLabel(raw || "").toUpperCase();
     const toks = clean.split(/\s+/).filter(Boolean);
     if (toks.length === 0) continue;
     const row: SabrCaptionToken[] = [];
     for (const tok of toks) {
-      row.push({ text: tok, wordIdx: cursor++ });
+      const norm = tok.replace(/[.,!?;:„“"«»()—–-]+/g, "").trim();
+      const idx = cursor++;
+      if (norm.length >= 2 && norm === lastNormWord) {
+        const prevRow = row.length > 0 ? row : perLineTokens[perLineTokens.length - 1];
+        if (prevRow && prevRow.length > 0) {
+          const prevTok = prevRow[prevRow.length - 1];
+          prevTok.text = prevTok.text.replace(/[,;:]+$/u, "");
+          const trailingPunct = tok.match(/[.!?]+$/u)?.[0];
+          if (trailingPunct && !/[.!?]+$/u.test(prevTok.text)) {
+            prevTok.text += trailingPunct;
+          }
+        }
+        continue;
+      }
+      if (norm.length > 0) {
+        lastNormWord = norm;
+      }
+      row.push({ text: tok, wordIdx: idx });
     }
-    perLineTokens.push(row);
+    if (row.length > 0) {
+      perLineTokens.push(row);
+    }
   }
   const allTokens = perLineTokens.flat();
   if (allTokens.length === 0) return [];
@@ -5746,6 +5771,8 @@ export interface MotionRenderOptions {
   sabr2DPlates?: Map<number, Buffer>;
   /** Internal pre-decoded Skia Image plates keyed by beatIndex (decoded once before 60fps loop) */
   decodedSabr2DPlates?: Map<number, any>;
+  /** Pre-compiled live speech-driven 60fps Canvas 2D functions keyed by beatIndex */
+  sabr2DLiveScenes?: Map<number, CompiledSabrLiveBeatFn>;
   /** Decoded Kids-Cinema plates: when present, replaces the fixed 42-world parallax backgrounds. */
   kidsCinema?: DecodedKidsCinemaAssets | null;
   compiledLiveShots?: Map<number, CompiledLiveShotFn>;
@@ -5790,6 +5817,7 @@ export function renderMotionFrame(
       sabrVoiceEnergy,
       options?.createOffscreenCanvas,
       options?.decodedSabr2DPlates,
+      options?.sabr2DLiveScenes,
     );
     drawSabr2DTitleAndCaptions(
       ctx,
@@ -7054,6 +7082,8 @@ export async function renderMotionGraphicsVideoToMp4(params: {
   sabr2DPlan?: Sabr2DStoryPlan;
   /** Optional per-beat Sabr 2D background plates (PNG/WebP Buffers keyed by beatIndex) */
   sabr2DPlates?: Map<number, Buffer>;
+  /** Pre-compiled live speech-driven 60fps Canvas 2D functions keyed by beatIndex */
+  sabr2DLiveScenes?: Map<number, CompiledSabrLiveBeatFn>;
   /** Kids-Cinema per-shot plates (AI-painted or procedural). Only used with artEngine live_tiktok_cinema. */
   kidsCinema?: KidsCinemaRenderAssets | null;
   /**
@@ -7103,6 +7133,28 @@ export async function renderMotionGraphicsVideoToMp4(params: {
 
   const decodedSabr2DPlates = await decodeSabr2DPlatesMap(params.sabr2DPlates, loadImage);
 
+  // Merge pre-compiled Sabr 2D live scenes with any persisted beat.liveCode strings on the plan
+  const compiledSabr2DLiveScenes = new Map<number, CompiledSabrLiveBeatFn>(
+    params.sabr2DLiveScenes ? Array.from(params.sabr2DLiveScenes.entries()) : [],
+  );
+  const effectiveSabrPlan = params.sabr2DPlan || params.plan.sabr2DPlan;
+  if (isSabr2D && effectiveSabrPlan?.beats?.length) {
+    for (const beat of effectiveSabrPlan.beats) {
+      if (compiledSabr2DLiveScenes.has(beat.beatIndex) || !beat.liveCode) continue;
+      const lockedSymbolic = doesSabrBeatRequireSymbolicOnly({
+        spokenText: beat.spokenText,
+        characterMode: params.characterMode === "none" ? "none" : "faceless_silhouettes",
+      });
+      const compiled = await compileSabrLiveCode(beat.liveCode, {
+        allowActor: !lockedSymbolic,
+        beatSeed: (params.liveRenderSeed ?? 1) + beat.beatIndex * 997,
+      });
+      if (compiled.fn) {
+        compiledSabr2DLiveScenes.set(beat.beatIndex, compiled.fn);
+      }
+    }
+  }
+
   const targetDurSec = Math.max(1, params.exactDurationSec ?? params.plan.totalDurationSec);
   const decodedKidsCinema =
     params.kidsCinema && params.plan.artEngine === "live_tiktok_cinema"
@@ -7130,7 +7182,7 @@ export async function renderMotionGraphicsVideoToMp4(params: {
         ? "TANZIL_FLAT_VECTOR_2D"
         : "CANVAS_25D";
   console.log(
-    `[motion-renderer] Streaming ${totalFrames} frames (${targetDurSec.toFixed(2)}s @ ${FPS}fps, mode=${isMasterFinal ? "SINGLE_PASS_MASTER_1080P60" : "INTERMEDIATE"}, engine=${engineLabel}, sabr2DPlates=${decodedSabr2DPlates?.size || 0}, hybridCrispVfx=${blenderAssets?.hybridCrispActorScenes.size || 0}, palette=${params.plan.paletteId}, ${params.plan.scenes.length} scenes) -> FFmpeg...`,
+    `[motion-renderer] Streaming ${totalFrames} frames (${targetDurSec.toFixed(2)}s @ ${FPS}fps, mode=${isMasterFinal ? "SINGLE_PASS_MASTER_1080P60" : "INTERMEDIATE"}, engine=${engineLabel}, sabr2DLiveScenes=${compiledSabr2DLiveScenes.size}, sabr2DPlates=${decodedSabr2DPlates?.size || 0}, hybridCrispVfx=${blenderAssets?.hybridCrispActorScenes.size || 0}, palette=${params.plan.paletteId}, ${params.plan.scenes.length} scenes) -> FFmpeg...`,
   );
 
   const ffArgs = isMasterFinal
@@ -7332,6 +7384,7 @@ export async function renderMotionGraphicsVideoToMp4(params: {
     sabr2DPlan: params.sabr2DPlan,
     sabr2DPlates: params.sabr2DPlates,
     decodedSabr2DPlates,
+    sabr2DLiveScenes: compiledSabr2DLiveScenes.size > 0 ? compiledSabr2DLiveScenes : undefined,
     kidsCinema: decodedKidsCinema,
     compiledLiveShots,
     actorOffscreenCanvas,
@@ -7391,6 +7444,7 @@ export async function renderMotionFrameToPngBuffer(
     liveRenderSeed?: number;
     sabr2DPlan?: Sabr2DStoryPlan;
     sabr2DPlates?: Map<number, Buffer>;
+    sabr2DLiveScenes?: Map<number, CompiledSabrLiveBeatFn>;
     kidsCinema?: KidsCinemaRenderAssets | null;
   },
 ): Promise<Buffer> {
@@ -7435,6 +7489,7 @@ export async function renderMotionFrameToPngBuffer(
     sabr2DPlan: options?.sabr2DPlan,
     sabr2DPlates: options?.sabr2DPlates,
     decodedSabr2DPlates,
+    sabr2DLiveScenes: options?.sabr2DLiveScenes,
     kidsCinema: decodedKidsCinema,
   });
   return canvas.toBuffer("image/png");
