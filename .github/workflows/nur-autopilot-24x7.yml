@@ -112,9 +112,43 @@ jobs:
   autopilot-2d-render-publish:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      # Cache-independent anti-duplicate guard: the schedule can be fired by GitHub cron,
+      # the external cron-job.org dispatcher and the HF panel at the same time. If another
+      # *scheduled* run already rendered & published within the last 90 minutes, skip.
+      # Manual starts (no scheduled_slot) are never blocked.
+      - name: Anti-duplicate slot guard (GitHub API)
+        id: dup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGER_MODE: ${{ (github.event_name == 'schedule' || github.event.inputs.scheduled_slot != '') && 'schedule' || 'manual' }}
+        run: |
+          if [ "$TRIGGER_MODE" != "schedule" ]; then
+            echo "⚡ Manual start -> guard skipped"
+            echo "SKIP=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          RECENT=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/nur-autopilot-24x7.yml/runs?per_page=20" \
+            --jq '[.workflow_runs[]
+                    | select(.id != '"${GITHUB_RUN_ID}"')
+                    | select(.status == "completed" and .conclusion == "success")
+                    | select((.display_title | test("БГ График|Автопилот по график")))
+                    | select((now - (.created_at | fromdateiso8601)) < 5400)
+                    | select(((.updated_at | fromdateiso8601) - (.run_started_at | fromdateiso8601)) >= 180)
+                  ] | length' 2>/dev/null || echo 0)
+          if [ "${RECENT:-0}" -gt 0 ]; then
+            echo "✅ Scheduled video already published in the last 90 min -> SKIP duplicate"
+            echo "SKIP=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "🟢 No recent scheduled publish -> continue to schedule gate"
+            echo "SKIP=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -135,6 +169,7 @@ jobs:
 
       - name: Fast 3-second Bulgarian Schedule Gate (Europe/Sofia)
         id: gate
+        if: steps.dup.outputs.SKIP != 'true'
         env:
           TRIGGER_MODE: ${{ (github.event_name == 'schedule' || github.event.inputs.scheduled_slot != '') && 'schedule' || 'manual' }}
           INPUT_SCHEDULED_SLOT: ${{ github.event.inputs.scheduled_slot }}
