@@ -156,10 +156,19 @@ jobs:
           node-version: "22"
           cache: "npm"
 
+      # NOTE: path list MUST be identical to the "Save updated ... state" step below —
+      # actions/cache keys the cache version on the exact path list, otherwise the newest
+      # state is never matched and a stale snapshot is restored on every run.
       - name: Restore 30-day Salafi memory & Autopilot state
         uses: actions/cache/restore@v4
         with:
-          path: ~/.islamicreels_jobs
+          path: |
+            ~/.islamicreels_jobs/*.json
+            ~/.islamicreels_jobs/*.bak
+            ~/.islamicreels_jobs/*.bgdate
+            ~/.islamicreels_jobs/*_caption.txt
+            ~/.islamicreels_jobs/*_pinned_comment.txt
+            ~/.islamicreels_jobs/*_thumbnail.jpg
           key: nur-studio-state-${{ github.run_id }}
           restore-keys: |
             nur-studio-state-
