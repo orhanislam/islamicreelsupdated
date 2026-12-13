@@ -484,20 +484,15 @@ def apply_visibility_setting(page, privacy_level: str, t0: float) -> bool:
     """
     Explicitly selects TikTok Studio's 'Who can see this post' / 'Who can watch this video' dropdown option:
     - SELF_ONLY -> 'Only you' (fail-closed if unable to leave 'Everyone'!)
-    - PUBLIC_TO_EVERYONE -> 'Everyone'
+    - PUBLIC_TO_EVERYONE -> 'Everyone' (actively leaves sticky 'Only you' from prior draft runs!)
     """
     want_self_only = privacy_level == "SELF_ONLY"
-    target_tokens = (
-        ["only you", "only me", "private", "само вие", "само аз"]
-        if want_self_only
-        else ["everyone", "public", "всички"]
-    )
-    try:
-        cur_state = page.evaluate("""(targets) => {
-            const matchesTarget = (txt) => {
-                const low = (txt || '').trim().toLowerCase();
-                return targets.some(tok => low === tok || low.includes(tok));
-            };
+    private_tokens = ["only you", "only me", "private", "само вие", "само аз", "само за мен"]
+    public_tokens = ["everyone", "public", "всички"]
+    target_tokens = private_tokens if want_self_only else public_tokens
+
+    find_trigger_js = """
+        const findVisibilityTrigger = () => {
             const container =
                 document.querySelector('[data-e2e="video_visibility_container"]') ||
                 document.querySelector('.view-auth-container') ||
@@ -505,92 +500,115 @@ def apply_visibility_setting(page, privacy_level: str, t0: float) -> bool:
                 Array.from(document.querySelectorAll('div, section')).find(el => {
                     const t = (el.innerText || '').trim().toLowerCase();
                     return (
-                        (t.startsWith('who can see this post') || t.startsWith('who can watch this video')) &&
-                        t.length < 220 &&
+                        (t.startsWith('who can see this post') ||
+                         t.startsWith('who can watch this video') ||
+                         t.startsWith('кой може да')) &&
+                        t.length < 240 &&
                         el.querySelector('[role="combobox"], button.Select__trigger, button')
                     );
                 });
-            const trigger = container
+            return container
                 ? container.querySelector('button[role="combobox"], button.Select__trigger, [role="combobox"], button, [class*="Select__trigger"]')
                 : null;
-            if (!trigger) return { found: false, alreadySet: false, text: '' };
-            const curText = (trigger.innerText || trigger.textContent || '').trim();
-            if (matchesTarget(curText)) {
-                return { found: true, alreadySet: true, text: curText };
-            }
-            trigger.scrollIntoView({ block: 'center' });
-            const r = trigger.getBoundingClientRect();
-            trigger.click();
-            return {
-                found: true,
-                alreadySet: false,
-                text: curText,
-                rect: r.width > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null,
-            };
-        }""", target_tokens)
+        };
+    """
 
-        if cur_state.get("alreadySet"):
-            log_step(t0, f"Visibility already matches {privacy_level} ('{cur_state.get('text')}').")
-            return True
+    try:
+        for attempt in range(1, 3):
+            cur_state = page.evaluate(f"""(targets) => {{
+                {find_trigger_js}
+                const matchesTarget = (txt) => {{
+                    const low = (txt || '').trim().toLowerCase();
+                    return targets.some(tok => low === tok || low.includes(tok));
+                }};
+                const trigger = findVisibilityTrigger();
+                if (!trigger) return {{ found: false, alreadySet: false, text: '' }};
+                const curText = (trigger.innerText || trigger.textContent || '').trim();
+                if (matchesTarget(curText)) {{
+                    return {{ found: true, alreadySet: true, text: curText }};
+                }}
+                trigger.scrollIntoView({{ block: 'center' }});
+                const r = trigger.getBoundingClientRect();
+                trigger.click();
+                return {{
+                    found: true,
+                    alreadySet: false,
+                    text: curText,
+                    rect: r.width > 0 ? {{ x: r.x + r.width / 2, y: r.y + r.height / 2 }} : null,
+                }};
+            }}""", target_tokens)
 
-        if not cur_state.get("found"):
-            log_step(t0, f"Visibility dropdown not located for {privacy_level}.")
-            return not want_self_only
+            if cur_state.get("alreadySet"):
+                log_step(t0, f"Visibility already matches {privacy_level} ('{cur_state.get('text')}').")
+                return True
 
-        page.wait_for_timeout(450)
-        # If React Floating UI didn't open from synthetic DOM .click(), click via real mouse coordinates
-        has_listbox = page.evaluate("""() => !!document.querySelector('[role="listbox"] [role="option"], [role="option"].Select__item, [role="option"]')""")
-        if not has_listbox and cur_state.get("rect"):
-            page.mouse.click(cur_state["rect"]["x"], cur_state["rect"]["y"])
+            if not cur_state.get("found"):
+                log_step(t0, f"Visibility dropdown not located for {privacy_level}.")
+                return not want_self_only
+
             page.wait_for_timeout(450)
+            has_listbox = page.evaluate("""() => !!document.querySelector('[role="listbox"] [role="option"], [role="option"].Select__item, [role="option"]')""")
+            if not has_listbox and cur_state.get("rect"):
+                page.mouse.click(cur_state["rect"]["x"], cur_state["rect"]["y"])
+                page.wait_for_timeout(450)
 
-        selected = page.evaluate("""(targets) => {
-            const opts = Array.from(document.querySelectorAll('[role="listbox"] [role="option"], [role="option"].Select__item, [role="option"], [data-floating-ui-portal] [class*="select-option"]'));
-            for (const opt of opts) {
-                const txt = (opt.innerText || opt.textContent || '').trim();
-                const low = txt.toLowerCase();
-                if (!low || low.length > 60) continue;
-                const r = opt.getBoundingClientRect();
-                if (r.width === 0 || r.height === 0) continue;
-                if (targets.some(tok => low === tok || low.startsWith(tok) || low.includes(tok))) {
-                    opt.scrollIntoView({ block: 'center' });
-                    const r2 = opt.getBoundingClientRect();
-                    opt.click();
-                    return {
-                        clicked: true,
-                        chosen: txt,
-                        rect: r2.width > 0 ? { x: r2.x + r2.width / 2, y: r2.y + r2.height / 2 } : null,
-                    };
+            selected = page.evaluate("""(targets) => {
+                const opts = Array.from(document.querySelectorAll('[role="listbox"] [role="option"], [role="option"].Select__item, [role="option"], [data-floating-ui-portal] [class*="select-option"]'));
+                for (const opt of opts) {
+                    const txt = (opt.innerText || opt.textContent || '').trim();
+                    const low = txt.toLowerCase();
+                    if (!low || low.length > 70) continue;
+                    const r = opt.getBoundingClientRect();
+                    if (r.width === 0 || r.height === 0) continue;
+                    if (targets.some(tok => low === tok || low.startsWith(tok) || low.includes(tok))) {
+                        opt.scrollIntoView({ block: 'center' });
+                        const r2 = opt.getBoundingClientRect();
+                        opt.click();
+                        return {
+                            clicked: true,
+                            chosen: txt,
+                            rect: r2.width > 0 ? { x: r2.x + r2.width / 2, y: r2.y + r2.height / 2 } : null,
+                        };
+                    }
                 }
-            }
-            return { clicked: false };
-        }""", target_tokens)
-
-        if selected.get("clicked") and selected.get("rect"):
-            page.wait_for_timeout(150)
-            # Re-verify trigger text; if still not updated, click via real mouse coordinates
-            still_old = page.evaluate("""(targets) => {
-                const container = document.querySelector('[data-e2e="video_visibility_container"], .view-auth-container, [data-e2e*="view_auth"], [data-e2e*="visibility"], [data-e2e*="privacy"]');
-                const trigger = container ? container.querySelector('button[role="combobox"], button.Select__trigger, [role="combobox"], button') : null;
-                const curText = (trigger?.innerText || trigger?.textContent || '').trim().toLowerCase();
-                return !targets.some(tok => curText === tok || curText.includes(tok));
+                return { clicked: false };
             }""", target_tokens)
-            if still_old:
-                page.mouse.click(selected["rect"]["x"], selected["rect"]["y"])
 
-        page.wait_for_timeout(450)
-        verified_state = page.evaluate("""(targets) => {
-            const container = document.querySelector('[data-e2e="video_visibility_container"], .view-auth-container, [data-e2e*="view_auth"], [data-e2e*="visibility"], [data-e2e*="privacy"]');
-            const trigger = container ? container.querySelector('button[role="combobox"], button.Select__trigger, [role="combobox"], button') : null;
-            const curText = (trigger?.innerText || trigger?.textContent || '').trim();
-            const low = curText.toLowerCase();
-            return {
-                text: curText,
-                verified: targets.some(tok => low === tok || low.includes(tok)),
-            };
-        }""", target_tokens)
-        log_step(t0, f"Visibility post-verify for {privacy_level}: verified={verified_state.get('verified')} triggerText='{verified_state.get('text')}'")
-        return bool(verified_state.get("verified")) or (not want_self_only)
+            if selected.get("clicked") and selected.get("rect"):
+                page.wait_for_timeout(180)
+                still_old = page.evaluate(f"""(targets) => {{
+                    {find_trigger_js}
+                    const trigger = findVisibilityTrigger();
+                    const curText = (trigger?.innerText || trigger?.textContent || '').trim().toLowerCase();
+                    return !targets.some(tok => curText === tok || curText.includes(tok));
+                }}""", target_tokens)
+                if still_old:
+                    page.mouse.click(selected["rect"]["x"], selected["rect"]["y"])
+
+            page.wait_for_timeout(450)
+            verified_state = page.evaluate(f"""(args) => {{
+                {find_trigger_js}
+                const trigger = findVisibilityTrigger();
+                const curText = (trigger?.innerText || trigger?.textContent || '').trim();
+                const low = curText.toLowerCase();
+                return {{
+                    text: curText,
+                    verified: args.targets.some(tok => low === tok || low.includes(tok)),
+                    stuckPrivate: args.privates.some(tok => low === tok || low.includes(tok)),
+                }};
+            }}""", {"targets": target_tokens, "privates": private_tokens})
+
+            log_step(
+                t0,
+                f"Visibility post-verify (attempt {attempt}) for {privacy_level}: verified={verified_state.get('verified')} triggerText='{verified_state.get('text')}'",
+            )
+            if verified_state.get("verified"):
+                return True
+            if not want_self_only and not verified_state.get("stuckPrivate"):
+                return True
+            page.wait_for_timeout(350)
+
+        return False if want_self_only else True
     except Exception as exc:
         log_step(t0, f"Visibility selection note ({privacy_level}): {exc}")
         return not want_self_only
@@ -1005,7 +1023,7 @@ def main():
             while time.time() < confirm_deadline:
                 # Handle optional "Post now" / "Continue to post" confirmation modal dynamically during wait
                 confirm_clicked = page.evaluate("""() => {
-                    const targets = ['post now', 'continue to post'];
+                    const targets = ['post now', 'continue to post', 'post anyway', 'публикувай сега', 'продължи с публикуването'];
                     for (const b of Array.from(document.querySelectorAll('button'))) {
                         const t = (b.innerText || '').trim().toLowerCase();
                         if (targets.includes(t)) {

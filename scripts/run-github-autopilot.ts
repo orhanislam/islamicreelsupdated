@@ -106,6 +106,7 @@ async function main() {
     ensureAutopilotConfigMigratedOnDiskDirect,
     getBulgarianTime,
     isTikTokDirectUploadBusy,
+    publishVideoViaUploadPostDirect,
     resolveAutopilotSlotTargetDate,
     runAutopilotCycleDirect,
     writeAutopilotConfigDirect,
@@ -138,14 +139,32 @@ async function main() {
   }
   const { config: initialCfg } = await ensureAutopilotConfigMigratedOnDiskDirect();
 
+  function normalizeHmSlot(raw: string | undefined | null): string | null {
+    const m = String(raw || "")
+      .trim()
+      .match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    const hh = Number(m[1]);
+    const mm = Number(m[2]);
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+  }
+
   // 2. Apply GitHub Repository Variables / workflow_dispatch overrides (coercing legacy 3D values -> Pure 2D)
+  const inputScheduledSlot = normalizeHmSlot(process.env.INPUT_SCHEDULED_SLOT) || undefined;
+  const isScheduledExecution = triggerMode === "schedule" || Boolean(inputScheduledSlot);
+
   const envEnabledRaw = (process.env.VAR_AUTOPILOT_ENABLED || "").trim().toLowerCase();
   const envScheduleRaw = (process.env.VAR_AUTOPILOT_SCHEDULE_TIMES || "").trim();
   const envScheduleList = envScheduleRaw
-    ? envScheduleRaw
-        .split(/[,\s]+/)
-        .map((s) => s.trim())
-        .filter((s) => /^\d{2}:\d{2}$/.test(s))
+    ? Array.from(
+        new Set(
+          envScheduleRaw
+            .split(/[,\s;]+/)
+            .map((s) => normalizeHmSlot(s))
+            .filter(Boolean) as string[],
+        ),
+      ).sort((a, b) => a.localeCompare(b))
     : null;
 
   const inputTopic = (process.env.INPUT_TOPIC || "").trim() || undefined;
@@ -175,11 +194,17 @@ async function main() {
   ) as "CARBON_ORCHESTRATOR" | "MAX_FREE_NO_EXTRA" | "ULTRA_PAID_PRO";
   process.env.AI_QUALITY_TIER = resolvedAiTier;
 
+  // On scheduled autopilot runs, prioritize VAR_AUTOPILOT_POST_MODE (defaulting to DIRECT_POST so videos publish publicly)
   const inputPostMode = (
-    process.env.INPUT_POST_MODE ||
-    process.env.VAR_AUTOPILOT_POST_MODE ||
-    initialCfg.tiktokPostMode ||
-    "SELF_ONLY"
+    isScheduledExecution
+      ? process.env.VAR_AUTOPILOT_POST_MODE ||
+        process.env.INPUT_POST_MODE ||
+        initialCfg.tiktokPostMode ||
+        "DIRECT_POST"
+      : process.env.INPUT_POST_MODE ||
+        process.env.VAR_AUTOPILOT_POST_MODE ||
+        initialCfg.tiktokPostMode ||
+        "DIRECT_POST"
   ).trim();
   const inputCount = Math.min(3, Math.max(1, Number(process.env.INPUT_COUNT) || initialCfg.videosPerRun || 1));
 
@@ -191,11 +216,60 @@ async function main() {
       initialCfg.hasUploadPostApiKey,
   );
 
+  function findActiveAutopilotSlot(
+    bgTime: ReturnType<typeof getBulgarianTime>,
+    scheduleTimes: string[],
+    doneSet: Set<string>,
+  ):
+    | {
+        slot: string;
+        canonicalKey: string;
+        prepSlotKey: string;
+        postSlotKey: string;
+      }
+    | undefined {
+    if (inputScheduledSlot) {
+      const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(
+        bgTime,
+        inputScheduledSlot,
+        25,
+      );
+      const canonicalKey = `${targetDateKey}_slot_${inputScheduledSlot}`;
+      if (doneSet.has(canonicalKey) || doneSet.has(prepSlotKey) || doneSet.has(postSlotKey)) {
+        return undefined;
+      }
+      return { slot: inputScheduledSlot, canonicalKey, prepSlotKey, postSlotKey };
+    }
+
+    const sortedSlots = [...scheduleTimes]
+      .map((s) => normalizeHmSlot(s))
+      .filter(Boolean)
+      .sort((a, b) => (a as string).localeCompare(b as string)) as string[];
+
+    for (const slot of sortedSlots) {
+      const [sH, sM] = slot.split(":").map(Number);
+      if (Number.isNaN(sH) || Number.isNaN(sM)) continue;
+      const slotMin = sH * 60 + sM;
+      let signedDiff = bgTime.totalMinutes - slotMin;
+      if (signedDiff > 720) signedDiff -= 1440;
+      if (signedDiff < -720) signedDiff += 1440;
+
+      const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(bgTime, slot, 25);
+      const canonicalKey = `${targetDateKey}_slot_${slot}`;
+      if (doneSet.has(canonicalKey) || doneSet.has(prepSlotKey) || doneSet.has(postSlotKey)) continue;
+      // Match [-20 min, +240 min] so delayed GitHub Actions schedule runs still catch up and publish missed daily slots!
+      if (signedDiff >= -20 && signedDiff <= 240) {
+        return { slot, canonicalKey, prepSlotKey, postSlotKey };
+      }
+    }
+    return undefined;
+  }
+
   // Fast pre-check path for GitHub Actions workflow before installing FFmpeg / Whisper / Chrome
   if (checkScheduleOnly) {
-    if (triggerMode !== "schedule") {
+    if (!isScheduledExecution) {
       console.log(
-        `⚡ Manual trigger detected -> SHOULD_RUN=true (Engine=${resolvedVisualMode}, AI tier=${resolvedAiTier})`,
+        `⚡ Manual trigger detected -> SHOULD_RUN=true (Engine=${resolvedVisualMode}, PostMode=${inputPostMode}, AI tier=${resolvedAiTier})`,
       );
       await writeGitHubOutput("SHOULD_RUN", "true");
       return;
@@ -212,30 +286,16 @@ async function main() {
     const doneSet = new Set<string>(initialCfg.completedScheduleSlots || []);
     if (initialCfg.lastRunScheduleSlot) doneSet.add(initialCfg.lastRunScheduleSlot);
 
-    let activeSlot: string | undefined;
-    for (const slot of effectiveTimes) {
-      const [sH, sM] = slot.split(":").map(Number);
-      if (Number.isNaN(sH) || Number.isNaN(sM)) continue;
-      const slotMin = sH * 60 + sM;
-      let signedDiff = bgNow.totalMinutes - slotMin;
-      if (signedDiff > 720) signedDiff -= 1440;
-      if (signedDiff < -720) signedDiff += 1440;
-
-      const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(bgNow, slot, 35);
-      const canonicalKey = `${targetDateKey}_slot_${slot}`;
-      if (doneSet.has(canonicalKey) || doneSet.has(prepSlotKey) || doneSet.has(postSlotKey)) continue;
-      if (signedDiff >= -35 && signedDiff <= 35) {
-        activeSlot = slot;
-        break;
-      }
-    }
-
-    if (activeSlot) {
-      console.log(`⏰ Активен БГ слот (${bgNow.timeHm} ≈ ${activeSlot}) -> SHOULD_RUN=true`);
+    const matched = findActiveAutopilotSlot(bgNow, effectiveTimes, doneSet);
+    if (matched) {
+      console.log(`⏰ Активен БГ слот (${bgNow.timeHm} ≈ ${matched.slot}, ${matched.canonicalKey}) -> SHOULD_RUN=true`);
       await writeGitHubOutput("SHOULD_RUN", "true");
+    } else if (inputScheduledSlot) {
+      console.log(`✅ БГ слот ${inputScheduledSlot} ч. вече е изпълнен за днес -> SHOULD_RUN=false`);
+      await writeGitHubOutput("SHOULD_RUN", "false");
     } else {
       console.log(
-        `⏱️ Извън часовите прозорци (${bgNow.timeHm} ч., график: ${effectiveTimes.join(", ")}) -> SHOULD_RUN=false`,
+        `⏱️ Няма неизпълнен активен слот (${bgNow.timeHm} ч., график: ${effectiveTimes.join(", ")}) -> SHOULD_RUN=false`,
       );
       await writeGitHubOutput("SHOULD_RUN", "false");
     }
@@ -268,7 +328,8 @@ async function main() {
     ...(inputPostMode === "DIRECT_POST" || inputPostMode === "SELF_ONLY" || inputPostMode === "MEDIA_UPLOAD"
       ? { tiktokPostMode: inputPostMode }
       : {}),
-    ...(triggerMode === "manual" && !renderOnly ? { lastAutopilotTikTokPublishAt: 0 } : {}),
+    // Clear 75-min in-process anti-spam timer because CI runs already enforce strict per-slot deduplication
+    ...(!renderOnly ? { lastAutopilotTikTokPublishAt: 0 } : {}),
   });
 
   const bgNow = getBulgarianTime();
@@ -288,7 +349,7 @@ async function main() {
   let matchedPrepSlotKey: string | undefined;
   let matchedPostSlotKey: string | undefined;
 
-  if (triggerMode === "schedule") {
+  if (isScheduledExecution) {
     if (!cfg.enabled) {
       console.log("⏸️ Автопилотът е изключен (AUTOPILOT_ENABLED=false). Приключване.");
       return;
@@ -297,39 +358,21 @@ async function main() {
     const doneSet = new Set<string>(cfg.completedScheduleSlots || []);
     if (cfg.lastRunScheduleSlot) doneSet.add(cfg.lastRunScheduleSlot);
 
-    // Match any configured Bulgarian slot within [-35 min, +35 min] of current Europe/Sofia time
-    // NOTE: Slot completion is persisted ONLY AFTER the video renders & exports successfully!
-    for (const slot of cfg.scheduleTimes) {
-      const [sH, sM] = slot.split(":").map(Number);
-      if (Number.isNaN(sH) || Number.isNaN(sM)) continue;
-      const slotMin = sH * 60 + sM;
-      let signedDiff = bgNow.totalMinutes - slotMin;
-      if (signedDiff > 720) signedDiff -= 1440;
-      if (signedDiff < -720) signedDiff += 1440;
-
-      const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(bgNow, slot, 35);
-      const canonicalKey = `${targetDateKey}_slot_${slot}`;
-      if (doneSet.has(canonicalKey) || doneSet.has(prepSlotKey) || doneSet.has(postSlotKey)) {
-        continue;
-      }
-      if (signedDiff >= -35 && signedDiff <= 35) {
-        matchedSlot = slot;
-        matchedCanonicalKey = canonicalKey;
-        matchedPrepSlotKey = prepSlotKey;
-        matchedPostSlotKey = postSlotKey;
-        console.log(
-          `⏰ Активен български слот по график: ${slot} ч. (${canonicalKey}) -> стартиране на Sabr 2D Cinema (1080p60) рендер!`,
-        );
-        break;
-      }
-    }
-
-    if (!matchedSlot) {
+    const matched = findActiveAutopilotSlot(bgNow, cfg.scheduleTimes, doneSet);
+    if (!matched) {
       console.log(
-        `⏱️ Текущо БГ време ${bgNow.timeHm} ч. е извън прозорците за публикуване (${cfg.scheduleTimes.join(", ")}). Всичко е наред.`,
+        `⏱️ Текущо БГ време ${bgNow.timeHm} ч. — няма активен неизпълнен слот (${cfg.scheduleTimes.join(", ")}). Всичко е наред.`,
       );
       return;
     }
+
+    matchedSlot = matched.slot;
+    matchedCanonicalKey = matched.canonicalKey;
+    matchedPrepSlotKey = matched.prepSlotKey;
+    matchedPostSlotKey = matched.postSlotKey;
+    console.log(
+      `⏰ Активен български слот по график: ${matchedSlot} ч. (${matchedCanonicalKey}) -> стартиране на Sabr 2D Cinema (1080p60) рендер и TikTok публикуване!`,
+    );
   }
 
   // 3. Configure safe timeouts & QA repair deadline (fits comfortably inside 25m CI job timeout)
@@ -345,13 +388,13 @@ async function main() {
 
   // 4. Execute Autopilot generation + enqueue 1080x1920 @ 60fps Sabr 2D render
   const cycleRes = await runAutopilotCycleDirect({
-    count: triggerMode === "manual" ? inputCount : cfg.videosPerRun || 1,
+    count: isScheduledExecution ? cfg.videosPerRun || 1 : inputCount,
     topic: inputTopic,
     contentMode:
       inputContentMode === "quran_only" || inputContentMode === "hadith_only" || inputContentMode === "explained_mix"
         ? inputContentMode
         : cfg.contentMode,
-    triggerSource: triggerMode,
+    triggerSource: isScheduledExecution ? "schedule" : "manual",
     targetScheduledSlot: matchedSlot,
     canonicalSlotKey: matchedCanonicalKey,
   });
@@ -414,7 +457,7 @@ async function main() {
       );
     }
 
-    // 6. Export MP4 + Cover + Caption artifacts into ./autopilot_artifacts/
+    // 6. Export MP4 + Cover + Caption artifacts into ./autopilot_artifacts/ (and retry TikTok upload once if needed)
     const outDir = path.resolve(process.cwd(), "autopilot_artifacts");
     await fs.mkdir(outDir, { recursive: true });
     const jobsDir = await getJobsDir();
@@ -429,6 +472,37 @@ async function main() {
       const srcMp4 = path.join(jobsDir, `${job.id}.mp4`);
       const srcThumb = path.join(jobsDir, `${job.id}_thumbnail.jpg`);
       const srcPinned = path.join(jobsDir, `${job.id}_pinned_comment.txt`);
+
+      if (!renderOnly && hasTikTokCredentials && !job.tiktokPublished) {
+        const prevErr = String(job.tiktokPublishError || "");
+        const unsafeToRetry = /Бутонът Post беше натиснат|15\/15|daily posting cap|CAPTCHA/i.test(prevErr);
+        if (!unsafeToRetry) {
+          console.log(
+            `🔄 Повторен опит за директно TikTok публикуване на ${job.id} (режим=${cfg.tiktokPostMode || "DIRECT_POST"})...`,
+          );
+          const retryUp = await publishVideoViaUploadPostDirect({
+            jobId: job.id,
+            mp4FilePath: srcMp4,
+            title: job.title || "Ислямско напомняне",
+            caption: job.viralCaption || job.title || "",
+            coverImagePath: srcThumb,
+            force: true,
+          }).catch((err: any) => ({
+            published: false,
+            error: String(err?.message || err),
+            requestId: undefined,
+          }));
+          if (retryUp.published) {
+            job.tiktokPublished = true;
+            job.tiktokPublishRequestId = retryUp.requestId || `retry_${Date.now()}`;
+            job.tiktokPublishError = undefined;
+            console.log(`✅ Повторният опит за TikTok публикуване на ${job.id} успя!`);
+          } else if (retryUp.error) {
+            job.tiktokPublishError = retryUp.error;
+            console.error(`⚠️ TikTok публикуване за ${job.id} върна грешка: ${retryUp.error}`);
+          }
+        }
+      }
 
       const safeSlug = String(job.seoTitle || job.title || job.id)
         .replace(/[^a-zA-Z0-9\u0400-\u04FF._-]+/g, "_")
@@ -446,13 +520,13 @@ async function main() {
       const orchModel = job.data?.orchestratorModel || cfg.aiQualityTier || "CARBON_ORCHESTRATOR";
       const qaScore = job.qaReport?.score;
       const qaSummary = job.qaReport?.visualSummary || "";
-      const privacyMode = renderOnly ? "RENDER_ONLY" : cfg.tiktokPostMode || "SELF_ONLY";
+      const privacyMode = renderOnly ? "RENDER_ONLY" : cfg.tiktokPostMode || "DIRECT_POST";
       const captionBundle = [
         `ЗАГЛАВИЕ: ${job.title || ""}`,
         `SEO ЗАГЛАВИЕ: ${job.seoTitle || ""}`,
         `ENGINE: Sabr 2D Cinema (1080p60) [${job.data?.visualMode || cfg.visualMode}] | AI ОРКЕСТРАТОР: ${orchModel} | ГЕРОЙ: ${job.data?.kidsCinemaCharacters || cfg.kidsCinemaCharacters} | СТИЛ: ${job.data?.kidsCinemaStyle || cfg.kidsCinemaStyle || "flat_vector_safideen"}`,
         `QA ОДИТ: ${typeof qaScore === "number" ? `${qaScore}/100` : "n/a"}${qaSummary ? ` (${qaSummary})` : ""}`,
-        `TIKTOK КАЧЕНО (${privacyMode}): ${job.tiktokPublished ? `ДА (${job.tiktokPublishRequestId || "OK"})` : "НЕ (Готово за ръчно/авто сваляне)"}`,
+        `TIKTOK КАЧЕНО (${privacyMode}): ${job.tiktokPublished ? `ДА (${job.tiktokPublishRequestId || "OK"})` : `НЕ (${job.tiktokPublishError || "Готово за сваляне"})`}`,
         "",
         "=== TIKTOK ОПИСАНИЕ И ХАШТАГОВЕ ===",
         job.viralCaption || "",
@@ -486,7 +560,7 @@ async function main() {
         completedAtIso: new Date().toISOString(),
       });
       console.log(
-        `✅ Готово Sabr 2D Cinema (1080p60) видео: "${job.title}" (${(mp4Stat.size / (1024 * 1024)).toFixed(1)} MB, QA=${qaScore ?? "?"}/100, Orchestrator=${orchModel}) -> ${path.basename(dstMp4)}`,
+        `✅ Готово Sabr 2D Cinema (1080p60) видео: "${job.title}" (${(mp4Stat.size / (1024 * 1024)).toFixed(1)} MB, QA=${qaScore ?? "?"}/100, TikTok=${job.tiktokPublished ? privacyMode : "NOT_PUBLISHED"}) -> ${path.basename(dstMp4)}`,
       );
     }
 
@@ -503,7 +577,8 @@ async function main() {
       JSON.stringify(
         {
           engine: "Sabr 2D Cinema (1080p60)",
-          triggerMode,
+          triggerMode: isScheduledExecution ? "schedule" : "manual",
+          scheduledSlot: matchedSlot,
           bulgarianTime: bgNow.fullText,
           exportedItems,
         },
@@ -517,8 +592,15 @@ async function main() {
       throw new Error("Нито едно видео не завърши успешно рендирането.");
     }
 
-    // 7. Mark the scheduled Bulgarian slot as completed ONLY AFTER at least one video succeeded!
-    if (triggerMode === "schedule" && matchedCanonicalKey) {
+    const anyTikTokPublished = exportedItems.some((it) => it.tiktokPublished);
+    const hitDailyCap = exportedItems.some((it) => /15\/15|daily posting cap/i.test(String(it.tiktokPublishError || "")));
+
+    // 7. Mark the scheduled Bulgarian slot as completed ONLY when render (& TikTok publish, if enabled) succeeded!
+    if (
+      isScheduledExecution &&
+      matchedCanonicalKey &&
+      (renderOnly || !hasTikTokCredentials || anyTikTokPublished || hitDailyCap)
+    ) {
       const nextDone = Array.from(
         new Set(
           [
@@ -539,6 +621,11 @@ async function main() {
 
     // Sync updated history & memory to Supabase Cloud Mirror if configured
     await syncStudioStateWithSupabaseDirect("push").catch(() => {});
+
+    if (!renderOnly && hasTikTokCredentials && !anyTikTokPublished && !hitDailyCap) {
+      const firstErr = exportedItems.map((it) => it.tiktokPublishError).find(Boolean) || "неизвестна грешка при TikTok качване";
+      throw new Error(`MP4 видеото е рендирано и качено за сваляне, но TikTok публикуването не успя: ${firstErr}`);
+    }
 
     console.log(
       `\n🎉 Успешно завършени ${exportedItems.length} видеа със Sabr 2D Cinema (1080p60) Pure 2D двигател!`,

@@ -30,4 +30,9 @@ jobs:
             echo "HF_TOKEN secret not configured; skipping."
             exit 0
           fi
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $HF_TOKEN" https://huggingface.co/api/whoami-v2 || echo "000")
+          if [ "$STATUS" != "200" ]; then
+            echo "ℹ️ Repository HF_TOKEN secret returned HTTP $STATUS (panel already deployed directly); skipping CI sync."
+            exit 0
+          fi
           node scripts/deploy-huggingface.mjs

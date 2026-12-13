@@ -227,10 +227,10 @@
           <div>
             <label>📤 Качване в TikTok:</label>
             <select id="postMode">
-              <option value="RENDER_ONLY">📥 Само рендер за сваляне (Тест без TikTok)</option>
-              <option value="SELF_ONLY" selected>🔒 TikTok Чернова (Само за мен)</option>
-              <option value="DIRECT_POST">🚀 TikTok Директно Публично</option>
+              <option value="DIRECT_POST" selected>🚀 TikTok Директно Публично</option>
+              <option value="SELF_ONLY">🔒 TikTok Чернова (Само за мен)</option>
               <option value="MEDIA_UPLOAD">📱 TikTok Inbox Чернова</option>
+              <option value="RENDER_ONLY">📥 Само рендер за сваляне (Тест без TikTok)</option>
             </select>
           </div>
         </div>
@@ -281,8 +281,8 @@
 
         <label>🎯 Режим на автоматично качване в TikTok:</label>
         <select id="apPostMode">
-          <option value="SELF_ONLY" selected>🔒 Чернова (Само за мен — SELF_ONLY)</option>
-          <option value="DIRECT_POST">🚀 Директно Публично (PUBLIC)</option>
+          <option value="DIRECT_POST" selected>🚀 Директно Публично (PUBLIC)</option>
+          <option value="SELF_ONLY">🔒 Чернова (Само за мен — SELF_ONLY)</option>
           <option value="RENDER_ONLY">📥 Само рендер за сваляне в панела</option>
         </select>
 
@@ -290,6 +290,9 @@
           💾 Запази 24/7 Автопилот Графика
         </button>
         <div id="apToast" class="toast"></div>
+        <div id="clockEngineStatus" style="margin-top:10px; padding:9px 11px; border-radius:10px; font-size:11.5px; background:rgba(16,185,129,0.09); border:1px solid rgba(16,185,129,0.3); color:#a7f3d0; line-height:1.45;">
+          ⏱️ Проверка на 24/7 Автопилот часовника...
+        </div>
 
         <p class="hint" style="margin-top:14px;">
           🎬 <strong>Sabr 2D Cinema (1080p60 — $0 завинаги):</strong> 100% Pure 2D Skia/Canvas + FFmpeg двигател с <strong>8 атмосферни 2D свята</strong>, безлик 2D стикман (стил <code>@sabr.stories4</code>), чиста символика при пророци/ангели и ~2–3 мин рендер — 0% Blender, 100% Салафи Халал!
@@ -541,53 +544,230 @@
       return h;
     }
 
+    let isSavingAutopilot = false;
+    let lastLocalAutopilotEditAt = 0;
+    let manualPostModeTouched = false;
+    const browserAssistedSlots = new Set();
+
     function setConnectedUi(isConnected) {
       el("connectedBar").style.display = isConnected ? "flex" : "none";
       el("tokenInputWrap").style.display = isConnected ? "none" : "flex";
     }
 
-    async function verifyAuthAndLoadVars() {
+    function normalizeScheduleTimes(raw) {
+      const seen = new Set();
+      const out = [];
+      for (const part of String(raw || "").split(/[,\s;]+/)) {
+        const m = part.trim().match(/^(\d{1,2}):(\d{2})$/);
+        if (!m) continue;
+        const hh = Number(m[1]);
+        const mm = Number(m[2]);
+        if (hh < 0 || hh > 23 || mm < 0 || mm > 59) continue;
+        const norm = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+        if (!seen.has(norm)) {
+          seen.add(norm);
+          out.push(norm);
+        }
+      }
+      return out.join(",");
+    }
+
+    function applyAutopilotStatusUi(rawEnabled) {
+      const isEnabled = String(rawEnabled ?? "true").trim().toLowerCase() !== "false";
+      el("apEnabled").value = isEnabled ? "true" : "false";
+      el("apStatusBadge").textContent = isEnabled ? "24/7 Активен" : "На пауза";
+      el("apStatusBadge").className = "badge " + (isEnabled ? "ok" : "err");
+      refreshClockEngineBanner();
+    }
+
+    function getBgClockParts() {
+      const now = new Date();
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Europe/Sofia",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).formatToParts(now);
+      const pick = (t) => parts.find((p) => p.type === t)?.value || "00";
+      const hh = pick("hour") === "24" ? "00" : pick("hour");
+      const mm = pick("minute");
+      return {
+        dateKey: `${pick("year")}-${pick("month")}-${pick("day")}`,
+        curTotal: Number(hh) * 60 + Number(mm),
+      };
+    }
+
+    function computeNextBgSlotLabel(timesCsv) {
+      try {
+        const slots = normalizeScheduleTimes(timesCsv).split(",").filter(Boolean);
+        if (!slots.length) return "";
+        const { curTotal } = getBgClockParts();
+        const sorted = slots
+          .map((s) => {
+            const [h, m] = s.split(":").map(Number);
+            return { s, total: h * 60 + m };
+          })
+          .sort((a, b) => a.total - b.total);
+        const upcomingToday = sorted.find((x) => x.total > curTotal);
+        return upcomingToday ? `днес в ${upcomingToday.s} ч.` : `утре в ${sorted[0].s} ч.`;
+      } catch {
+        return "";
+      }
+    }
+
+    async function maybeAssistExactBgSlot(timesCsv, postMode) {
+      try {
+        if (!getToken() || el("apEnabled").value === "false") return;
+        const slots = normalizeScheduleTimes(timesCsv).split(",").filter(Boolean);
+        const { dateKey, curTotal } = getBgClockParts();
+        for (const slot of slots) {
+          const [h, m] = slot.split(":").map(Number);
+          const diff = curTotal - (h * 60 + m);
+          const slotKey = `${dateKey}_${slot}`;
+          if (diff >= 0 && diff <= 8 && !browserAssistedSlots.has(slotKey)) {
+            browserAssistedSlots.add(slotKey);
+            const r = await fetch(
+              `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/runs?per_page=5&_=${Date.now()}`,
+              { headers: ghHeaders(true), cache: "no-store" }
+            );
+            if (!r.ok) return;
+            const data = await r.json();
+            const runs = data.workflow_runs || [];
+            const recentOrActive = runs.some((run) => {
+              if (run.status !== "completed") return true;
+              const ageMin = (Date.now() - new Date(run.created_at).getTime()) / 60000;
+              const durSec = (new Date(run.updated_at || run.created_at).getTime() - new Date(run.created_at).getTime()) / 1000;
+              return run.conclusion === "success" && ageMin < 55 && durSec >= 120;
+            });
+            if (!recentOrActive) {
+              await fetch(
+                `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`,
+                {
+                  method: "POST",
+                  headers: { ...ghHeaders(true), "Content-Type": "application/json" },
+                  cache: "no-store",
+                  body: JSON.stringify({
+                    ref: "main",
+                    inputs: {
+                      topic: "",
+                      scheduled_slot: slot,
+                      visual_mode: el("visualMode").value,
+                      characters: el("characters").value,
+                      style: el("style").value,
+                      ai_tier: el("aiTierInput").value,
+                      content_mode: el("contentMode").value,
+                      post_mode: postMode,
+                      count: "1",
+                    },
+                  }),
+                }
+              );
+              setTimeout(loadRuns, 4000);
+            }
+          }
+        }
+      } catch {}
+    }
+
+    function refreshClockEngineBanner() {
+      const box = el("clockEngineStatus");
+      if (!box) return;
+      const isEnabled = el("apEnabled").value !== "false";
+      const times = normalizeScheduleTimes(el("apScheduleTimes").value) || "12:00,17:30,20:00";
+      const postMode = el("apPostMode").value;
+      const modeLabel =
+        postMode === "DIRECT_POST"
+          ? "🚀 Директно Публично в TikTok"
+          : postMode === "SELF_ONLY"
+          ? "🔒 TikTok Чернова (Само за мен)"
+          : "📥 Само рендер за сваляне";
+      const nextLabel = computeNextBgSlotLabel(times);
+
+      if (!isEnabled) {
+        box.style.background = "rgba(239,68,68,0.10)";
+        box.style.borderColor = "rgba(239,68,68,0.35)";
+        box.style.color = "#fecaca";
+        box.innerHTML = "⏸️ <strong>Автопилотът е на ПАУЗА.</strong> Избери <strong>„✅ ВКЛЮЧЕН“</strong> по-горе, за да качва и публикува сам в TikTok.";
+        return;
+      }
+
+      box.style.background = "rgba(16,185,129,0.09)";
+      box.style.borderColor = "rgba(16,185,129,0.35)";
+      box.style.color = "#a7f3d0";
+      box.innerHTML = `🟢 <strong>24/7 Облачен Автопилот (16 GB Сървър): АКТИВЕН</strong><br/>📅 Следващо автоматично видео: <strong>${nextLabel || times + " ч."}</strong> • Режим: <strong>${modeLabel}</strong>`;
+      maybeAssistExactBgSlot(times, postMode);
+    }
+
+    async function verifyAuthAndLoadVars(opts = {}) {
+      const force = Boolean(opts && opts.force);
       const t = getToken();
       if (!t) {
         setConnectedUi(false);
         el("authBadge").className = "badge err";
         el("authBadge").textContent = "Само преглед (въведи GitHub Token)";
+        refreshClockEngineBanner(false);
         return;
       }
       el("ghTokenInput").value = t;
       try {
-        const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/variables`, {
-          headers: ghHeaders(true),
-        });
+        // CRITICAL: Bypass GitHub REST API's 60-second Cache-Control so Safari/iOS never reverts freshly saved variables!
+        const r = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/actions/variables?per_page=30&_=${Date.now()}`,
+          {
+            headers: ghHeaders(true),
+            cache: "no-store",
+          }
+        );
         if (r.ok) {
           setConnectedUi(true);
           el("authBadge").className = "badge ok";
           el("authBadge").textContent = "✅ Свързан завинаги (5 слоя)";
           updateVaultStatusLabel();
+
+          // Never overwrite user selections while a save is in progress or right after a local change
+          if (!force && (isSavingAutopilot || Date.now() - lastLocalAutopilotEditAt < 15000)) {
+            return;
+          }
+
           const data = await r.json();
           const vars = {};
           for (const v of data.variables || []) vars[v.name] = v.value;
-          if (vars.AUTOPILOT_ENABLED) {
-            el("apEnabled").value = vars.AUTOPILOT_ENABLED;
-            el("apStatusBadge").textContent = vars.AUTOPILOT_ENABLED === "false" ? "На пауза" : "24/7 Активен";
-            el("apStatusBadge").className = "badge " + (vars.AUTOPILOT_ENABLED === "false" ? "err" : "ok");
+
+          const activeId = document.activeElement ? document.activeElement.id : "";
+          if (vars.AUTOPILOT_ENABLED !== undefined && activeId !== "apEnabled") {
+            applyAutopilotStatusUi(vars.AUTOPILOT_ENABLED);
           }
-          if (vars.AUTOPILOT_SCHEDULE_TIMES) el("apScheduleTimes").value = vars.AUTOPILOT_SCHEDULE_TIMES;
-          if (vars.AUTOPILOT_POST_MODE) el("apPostMode").value = vars.AUTOPILOT_POST_MODE;
-          if (vars.AUTOPILOT_AI_TIER) el("aiTierInput").value = vars.AUTOPILOT_AI_TIER;
-          if (vars.AUTOPILOT_VISUAL_MODE) {
+          if (vars.AUTOPILOT_SCHEDULE_TIMES && activeId !== "apScheduleTimes") {
+            el("apScheduleTimes").value = vars.AUTOPILOT_SCHEDULE_TIMES;
+          }
+          if (vars.AUTOPILOT_POST_MODE && activeId !== "apPostMode") {
+            const validApModes = ["DIRECT_POST", "SELF_ONLY", "RENDER_ONLY"];
+            const pm = validApModes.includes(vars.AUTOPILOT_POST_MODE) ? vars.AUTOPILOT_POST_MODE : "DIRECT_POST";
+            el("apPostMode").value = pm;
+            if (!manualPostModeTouched && activeId !== "postMode") {
+              el("postMode").value = pm;
+            }
+          }
+          if (vars.AUTOPILOT_AI_TIER && activeId !== "aiTierInput") {
+            el("aiTierInput").value = vars.AUTOPILOT_AI_TIER;
+          }
+          if (vars.AUTOPILOT_VISUAL_MODE && activeId !== "visualMode") {
             const vm = vars.AUTOPILOT_VISUAL_MODE;
             const validVms = ["sabr_stories_2d", "kids_cinema", "live_tiktok_cinema", "tanzil_vector", "pexels_broll"];
             el("visualMode").value = validVms.includes(vm) ? vm : "sabr_stories_2d";
           }
-          if (vars.AUTOPILOT_CHARACTERS) {
+          if (vars.AUTOPILOT_CHARACTERS && activeId !== "characters") {
             el("characters").value = vars.AUTOPILOT_CHARACTERS === "none" ? "none" : "faceless_silhouettes";
           }
-          if (vars.AUTOPILOT_STYLE) {
+          if (vars.AUTOPILOT_STYLE && activeId !== "style") {
             const st = vars.AUTOPILOT_STYLE;
             const validSt = ["flat_vector_safideen", "storybook_cartoon_saloon", "painterly_ghibli", "safideen_velvet_gold", "auto_live_rotate"];
             el("style").value = validSt.includes(st) ? st : "flat_vector_safideen";
           }
+          refreshClockEngineBanner(false);
         } else {
           setConnectedUi(false);
           el("authBadge").className = "badge err";
@@ -602,7 +782,7 @@
       if (val) {
         showToast("authToast", "🔒 Заключено завинаги в 5 постоянни слоя на браузъра!", true);
       }
-      await verifyAuthAndLoadVars();
+      await verifyAuthAndLoadVars({ force: true });
       loadRuns();
     });
 
@@ -633,12 +813,14 @@
       const patchRes = await fetch(url, {
         method: "PATCH",
         headers: { ...ghHeaders(true), "Content-Type": "application/json" },
+        cache: "no-store",
         body: JSON.stringify({ name, value: String(value) }),
       });
       if (patchRes.status === 404) {
         const postRes = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/variables`, {
           method: "POST",
           headers: { ...ghHeaders(true), "Content-Type": "application/json" },
+          cache: "no-store",
           body: JSON.stringify({ name, value: String(value) }),
         });
         if (!postRes.ok) throw new Error(`HTTP ${postRes.status} при запис на ${name}`);
@@ -647,35 +829,103 @@
       }
     }
 
-    el("saveAutopilotBtn").addEventListener("click", async () => {
+    let pendingAutopilotResave = false;
+
+    async function saveAutopilotSettings() {
+      const enabled = el("apEnabled").value === "false" ? "false" : "true";
+      lastLocalAutopilotEditAt = Date.now();
+      applyAutopilotStatusUi(enabled);
+
       if (!getToken()) {
         showToast("apToast", "Първо постави и запази своя GitHub Token най-горе!", false);
         return;
       }
+      if (isSavingAutopilot) {
+        pendingAutopilotResave = true;
+        return;
+      }
+
       const btn = el("saveAutopilotBtn");
+      isSavingAutopilot = true;
       btn.disabled = true;
       try {
-        const enabled = el("apEnabled").value;
-        const times = el("apScheduleTimes").value
-          .split(/[,\s]+/)
-          .map((s) => s.trim())
-          .filter((s) => /^\d{2}:\d{2}$/.test(s))
-          .join(",");
-        if (!times) throw new Error("Въведи поне един валиден час във формат ЧЧ:ММ (напр. 12:00, 17:30, 20:00)");
-        await upsertRepoVar("AUTOPILOT_ENABLED", enabled);
-        await upsertRepoVar("AUTOPILOT_SCHEDULE_TIMES", times);
-        await upsertRepoVar("AUTOPILOT_POST_MODE", el("apPostMode").value);
-        await upsertRepoVar("AUTOPILOT_VISUAL_MODE", el("visualMode").value);
-        await upsertRepoVar("AUTOPILOT_CHARACTERS", el("characters").value);
-        await upsertRepoVar("AUTOPILOT_STYLE", el("style").value);
-        await upsertRepoVar("AUTOPILOT_AI_TIER", el("aiTierInput").value);
-        showToast("apToast", `✅ Запазено! 24/7 Автопилотът следи часовете: ${times} (БГ време).`, true);
-        verifyAuthAndLoadVars();
+        const times = normalizeScheduleTimes(el("apScheduleTimes").value);
+        if (!times) {
+          throw new Error("Въведи поне един валиден час във формат ЧЧ:ММ (напр. 12:00, 17:30, 20:00)");
+        }
+        el("apScheduleTimes").value = times;
+        const apPostMode = el("apPostMode").value;
+        if (!manualPostModeTouched) {
+          el("postMode").value = apPostMode;
+        }
+
+        await Promise.all([
+          upsertRepoVar("AUTOPILOT_ENABLED", enabled),
+          upsertRepoVar("AUTOPILOT_SCHEDULE_TIMES", times),
+          upsertRepoVar("AUTOPILOT_POST_MODE", apPostMode),
+          upsertRepoVar("AUTOPILOT_VISUAL_MODE", el("visualMode").value),
+          upsertRepoVar("AUTOPILOT_CHARACTERS", el("characters").value),
+          upsertRepoVar("AUTOPILOT_STYLE", el("style").value),
+          upsertRepoVar("AUTOPILOT_AI_TIER", el("aiTierInput").value),
+        ]);
+
+        lastLocalAutopilotEditAt = Date.now();
+        applyAutopilotStatusUi(enabled);
+
+        const modeText =
+          apPostMode === "DIRECT_POST"
+            ? "🚀 Директно Публично в TikTok"
+            : apPostMode === "SELF_ONLY"
+            ? "🔒 Чернова (Само за мен)"
+            : "📥 Само рендер";
+
+        if (enabled === "true") {
+          showToast(
+            "apToast",
+            `✅ ВКЛЮЧЕНО! 24/7 Автопилотът е активен (${modeText}) за часовете: ${times} ч. (БГ време).`,
+            true
+          );
+        } else {
+          showToast("apToast", "⏸️ Автопилотът е запазен на ПАУЗА (само ръчно пускане).", true);
+        }
+        refreshClockEngineBanner(true);
       } catch (e) {
-        showToast("apToast", "❌ Грешка: " + (e.message || e), false);
+        showToast("apToast", "❌ Грешка при запис: " + (e.message || e), false);
       } finally {
+        isSavingAutopilot = false;
         btn.disabled = false;
+        if (pendingAutopilotResave) {
+          pendingAutopilotResave = false;
+          saveAutopilotSettings();
+        }
       }
+    }
+
+    el("postMode").addEventListener("change", () => {
+      manualPostModeTouched = true;
+    });
+
+    // Auto-save immediately on mobile/desktop whenever Autopilot status or TikTok publish mode is switched!
+    el("apEnabled").addEventListener("change", () => {
+      lastLocalAutopilotEditAt = Date.now();
+      applyAutopilotStatusUi(el("apEnabled").value);
+      saveAutopilotSettings();
+    });
+
+    el("apPostMode").addEventListener("change", () => {
+      lastLocalAutopilotEditAt = Date.now();
+      if (!manualPostModeTouched) {
+        el("postMode").value = el("apPostMode").value;
+      }
+      saveAutopilotSettings();
+    });
+
+    el("apScheduleTimes").addEventListener("input", () => {
+      lastLocalAutopilotEditAt = Date.now();
+    });
+
+    el("saveAutopilotBtn").addEventListener("click", () => {
+      saveAutopilotSettings();
     });
 
     el("startRenderBtn").addEventListener("click", async () => {
@@ -686,11 +936,13 @@
       const btn = el("startRenderBtn");
       btn.disabled = true;
       try {
+        const chosenPostMode = el("postMode").value;
         const res = await fetch(
           `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/dispatches`,
           {
             method: "POST",
             headers: { ...ghHeaders(true), "Content-Type": "application/json" },
+            cache: "no-store",
             body: JSON.stringify({
               ref: "main",
               inputs: {
@@ -700,7 +952,7 @@
                 style: el("style").value,
                 ai_tier: el("aiTierInput").value,
                 content_mode: el("contentMode").value,
-                post_mode: el("postMode").value,
+                post_mode: chosenPostMode,
                 count: el("countInput").value,
               },
             }),
@@ -710,9 +962,15 @@
           const txt = await res.text();
           throw new Error(`HTTP ${res.status}: ${txt.slice(0, 140)}`);
         }
+        const postLabel =
+          chosenPostMode === "DIRECT_POST"
+            ? " + Директно Публично публикуване в TikTok"
+            : chosenPostMode === "SELF_ONLY"
+            ? " + TikTok Чернова (Само за мен)"
+            : "";
         showToast(
           "renderToast",
-          "🚀 Стартирано! 16 GB облачният сървър вече рендира Sabr 2D Минималистична Анимация (1080p60, ~2–3 мин, 100% Pure 2D)!",
+          `🚀 Стартирано! 16 GB сървърът рендира 1080p60 Sabr 2D Анимация${postLabel}!`,
           true
         );
         setTimeout(loadRuns, 4500);
@@ -734,7 +992,7 @@
       try {
         const r = await fetch(
           `https://api.github.com/repos/${OWNER}/${REPO}/actions/artifacts/${artifactId}/zip`,
-          { headers: ghHeaders(true) }
+          { headers: ghHeaders(true), cache: "no-store" }
         );
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const blob = await r.blob();
@@ -760,8 +1018,8 @@
       try {
         const hasTok = Boolean(getToken());
         const r = await fetch(
-          `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/runs?per_page=8`,
-          { headers: ghHeaders(hasTok) }
+          `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WORKFLOW}/runs?per_page=8&_=${Date.now()}`,
+          { headers: ghHeaders(hasTok), cache: "no-store" }
         );
         if (!r.ok) {
           box.innerHTML = `<div class="hint">Сървърният workflow се активира при първото качване... (HTTP ${r.status})</div>`;
@@ -780,7 +1038,7 @@
             const isOk = run.conclusion === "success";
             const badgeClass = isRunning ? "run" : isOk ? "ok" : "err";
             const badgeText = isRunning
-              ? "🟡 Рендира се (1080p60 Sabr 2D)..."
+              ? "🟡 Рендира се и качва в TikTok (1080p60)..."
               : isOk
               ? "🟢 Завършено"
               : `🔴 ${run.conclusion || "Грешка"}`;
@@ -791,12 +1049,17 @@
               hour: "2-digit",
               minute: "2-digit",
             }).format(new Date(run.created_at));
-            const triggerLabel = run.event === "schedule" ? "🤖 Автопилот по график" : "⚡ Ръчен старт от панела";
+            const titleStr = String(run.display_title || "");
+            const isAutoSlot = run.event === "schedule" || /автопилот|slot|график/i.test(titleStr);
+            const triggerLabel = isAutoSlot ? "🤖 24/7 Автопилот по график" : "⚡ Старт от панела / Автопилот";
 
             let artifactBtn = "";
             if (run.status === "completed" && isOk) {
               try {
-                const arRes = await fetch(run.artifacts_url, { headers: ghHeaders(hasTok) });
+                const arRes = await fetch(`${run.artifacts_url}?_=${Date.now()}`, {
+                  headers: ghHeaders(hasTok),
+                  cache: "no-store",
+                });
                 if (arRes.ok) {
                   const arData = await arRes.json();
                   const art = (arData.artifacts || []).find((a) => !a.expired);
@@ -832,7 +1095,7 @@
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         hydrateTokenForever().then(() => {
-          verifyAuthAndLoadVars();
+          verifyAuthAndLoadVars({ force: false });
           loadRuns();
         });
       }
@@ -840,9 +1103,10 @@
 
     (async function boot() {
       await hydrateTokenForever();
-      await verifyAuthAndLoadVars();
+      await verifyAuthAndLoadVars({ force: true });
       loadRuns();
-      setInterval(loadRuns, 10000);
+      setInterval(loadRuns, 12000);
+      setInterval(() => refreshClockEngineBanner(false), 45000);
     })();
   </script>
 </body>

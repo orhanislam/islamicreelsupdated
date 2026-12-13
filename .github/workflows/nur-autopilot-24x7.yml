@@ -1,13 +1,35 @@
 name: Nur 24/7 Autopilot — Sabr 2D Cinema (1080p60)
+run-name: "Nur 24/7 Autopilot — ${{ github.event.inputs.scheduled_slot != '' && format('БГ График {0} ч.', github.event.inputs.scheduled_slot) || (github.event_name == 'schedule' && 'Автопилот по график' || 'Ръчен старт (1080p60)') }}"
 
 on:
   schedule:
-    # Checks every 30 min 24/7 (fast 3-sec check exits immediately unless inside an active Europe/Sofia slot)
-    - cron: "15,45 * * * *"
+    # Independent off-peak UTC cron timers (avoiding :00/:15/:30/:45 GitHub congestion)
+    # 12:00 BG slot (09:00 UTC summer / 10:00 UTC winter) + redundant catch-up ticks
+    - cron: "4 9 * * *"
+    - cron: "4 10 * * *"
+    - cron: "27 10 * * *"
+    - cron: "52 10 * * *"
+    # 17:30 BG slot (14:30 UTC summer / 15:30 UTC winter) + redundant catch-up ticks
+    - cron: "34 14 * * *"
+    - cron: "34 15 * * *"
+    - cron: "56 15 * * *"
+    - cron: "21 16 * * *"
+    # 20:00 BG slot (17:00 UTC summer / 18:00 UTC winter) + redundant catch-up ticks
+    - cron: "4 17 * * *"
+    - cron: "4 18 * * *"
+    - cron: "28 18 * * *"
+    - cron: "53 18 * * *"
+    # Custom-hour coverage across all other active Bulgarian hours (08:00–23:59 BG)
+    - cron: "19 6,7,8,11,12,13,19,20,21 * * *"
   workflow_dispatch:
     inputs:
       topic:
         description: "Тема по избор (остави празно за автоматичен Салафи Таухид избор)"
+        required: false
+        default: ""
+        type: string
+      scheduled_slot:
+        description: "Автоматичен БГ слот по график (напр. 12:00)"
         required: false
         default: ""
         type: string
@@ -62,13 +84,13 @@ on:
       post_mode:
         description: "Качване в TikTok или само рендер за сваляне"
         required: false
-        default: "SELF_ONLY"
+        default: "DIRECT_POST"
         type: choice
         options:
-          - RENDER_ONLY
-          - SELF_ONLY
           - DIRECT_POST
+          - SELF_ONLY
           - MEDIA_UPLOAD
+          - RENDER_ONLY
       count:
         description: "Брой видеа (1-3)"
         required: false
@@ -114,7 +136,8 @@ jobs:
       - name: Fast 3-second Bulgarian Schedule Gate (Europe/Sofia)
         id: gate
         env:
-          TRIGGER_MODE: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
+          TRIGGER_MODE: ${{ (github.event_name == 'schedule' || github.event.inputs.scheduled_slot != '') && 'schedule' || 'manual' }}
+          INPUT_SCHEDULED_SLOT: ${{ github.event.inputs.scheduled_slot }}
           INPUT_AI_TIER: ${{ github.event.inputs.ai_tier }}
           VAR_AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED }}
           VAR_AUTOPILOT_SCHEDULE_TIMES: ${{ vars.AUTOPILOT_SCHEDULE_TIMES }}
@@ -136,7 +159,7 @@ jobs:
         if: steps.gate.outputs.SHOULD_RUN == 'true'
         env:
           HAS_COOKIES: ${{ secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '' }}
-          EFFECTIVE_POST_MODE: ${{ github.event.inputs.post_mode || vars.AUTOPILOT_POST_MODE || 'SELF_ONLY' }}
+          EFFECTIVE_POST_MODE: ${{ github.event.inputs.post_mode || vars.AUTOPILOT_POST_MODE || 'DIRECT_POST' }}
         run: |
           sudo apt-get update -y
           sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
@@ -153,7 +176,8 @@ jobs:
       - name: Render 1080p60 Sabr 2D Cinema Video, Run QA & Publish to TikTok
         if: steps.gate.outputs.SHOULD_RUN == 'true'
         env:
-          TRIGGER_MODE: ${{ github.event_name == 'schedule' && 'schedule' || 'manual' }}
+          TRIGGER_MODE: ${{ (github.event_name == 'schedule' || github.event.inputs.scheduled_slot != '') && 'schedule' || 'manual' }}
+          INPUT_SCHEDULED_SLOT: ${{ github.event.inputs.scheduled_slot }}
           INPUT_TOPIC: ${{ github.event.inputs.topic }}
           INPUT_VISUAL_MODE: ${{ github.event.inputs.visual_mode }}
           INPUT_CHARACTERS: ${{ github.event.inputs.characters }}
@@ -162,7 +186,7 @@ jobs:
           INPUT_CONTENT_MODE: ${{ github.event.inputs.content_mode }}
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode }}
           INPUT_COUNT: ${{ github.event.inputs.count }}
-          EFFECTIVE_POST_MODE: ${{ github.event.inputs.post_mode || vars.AUTOPILOT_POST_MODE || 'SELF_ONLY' }}
+          EFFECTIVE_POST_MODE: ${{ github.event.inputs.post_mode || vars.AUTOPILOT_POST_MODE || 'DIRECT_POST' }}
           DISABLE_SABR_2D_AI_PLATES: "true"
           ENABLE_SABR_2D_LIVE_CODEGEN: "true"
           TIKTOK_UPLOAD_TIMEOUT_SEC: "240"
