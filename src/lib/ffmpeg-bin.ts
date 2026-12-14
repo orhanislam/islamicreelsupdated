@@ -243,6 +243,8 @@ export function getH264VideoEncoderArgs(opts: H264EncoderArgsOptions): string[] 
     return [
       "-c:v",
       "libx264",
+      "-threads",
+      "0",
       "-preset",
       opts.x264Preset || "ultrafast",
       "-profile:v",
@@ -257,6 +259,8 @@ export function getH264VideoEncoderArgs(opts: H264EncoderArgsOptions): string[] 
     return [
       "-c:v",
       "libx264",
+      "-threads",
+      "0",
       "-preset",
       opts.x264Preset || "veryfast",
       "-crf",
@@ -269,10 +273,12 @@ export function getH264VideoEncoderArgs(opts: H264EncoderArgsOptions): string[] 
   const args: string[] = [
     "-c:v",
     "libx264",
+    "-threads",
+    "0",
     "-tag:v",
     "avc1",
     "-preset",
-    opts.x264Preset || (opts.mode === "master" ? "medium" : "fast"),
+    opts.x264Preset || (opts.mode === "master" ? "veryfast" : "veryfast"),
     "-profile:v",
     "high",
     "-level",

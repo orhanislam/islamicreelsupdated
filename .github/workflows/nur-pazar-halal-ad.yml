@@ -66,7 +66,15 @@ jobs:
           node-version: "22"
           cache: "npm"
 
+      - name: Cache Node modules
+        id: cache-node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nur-node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+
       - name: Install Node dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm install --no-audit --no-fund
 
       - name: Verify ad prices match nurpazar.com (9 € / 14 € / −2 €)
@@ -81,21 +89,44 @@ jobs:
             nur-whisper-hf-v3-
             nur-whisper-hf-
 
-      - name: Install FFmpeg, Cyrillic Fonts, Whisper, Edge-TTS & Optional Playwright Chrome
+      - name: Cache Python AI/TTS/Playwright Venv
+        id: cache-py-venv
+        uses: actions/cache@v4
+        with:
+          path: ~/.nur-py-venv
+          key: nur-py-venv-v1-${{ runner.os }}
+
+      - name: Setup FFmpeg, Cyrillic Fonts, Cached Python Venv & Playwright Chrome
         env:
           HAS_COOKIES: ${{ secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '' }}
           POST_MODE: ${{ github.event.inputs.post_mode || 'RENDER_ONLY' }}
+          PY_VENV_HIT: ${{ steps.cache-py-venv.outputs.cache-hit }}
         run: |
-          sudo apt-get update -y
-          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
+          MISSING_PKGS=""
+          command -v ffmpeg >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS ffmpeg"
+          command -v fc-cache >/dev/null 2>&1 || MISSING_PKGS="$MISSING_PKGS fontconfig"
+          fc-list 2>/dev/null | grep -qi "DejaVu" || MISSING_PKGS="$MISSING_PKGS fonts-dejavu-core"
+          fc-list 2>/dev/null | grep -qi "Noto" || MISSING_PKGS="$MISSING_PKGS fonts-noto-core fonts-noto-color-emoji"
+          if [ -n "$MISSING_PKGS" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends $MISSING_PKGS
+          fi
           sudo mkdir -p /usr/local/share/fonts/nur-studio
           sudo cp -f public/fonts/*.ttf /usr/local/share/fonts/nur-studio/ || true
           sudo fc-cache -f
-          python3 -m pip install --break-system-packages --quiet edge-tts faster-whisper fastapi uvicorn pydantic
+          if [ "$PY_VENV_HIT" != "true" ] || ! "$HOME/.nur-py-venv/bin/python3" -c "import faster_whisper, edge_tts, fastapi, uvicorn, playwright" 2>/dev/null; then
+            rm -rf "$HOME/.nur-py-venv"
+            python3 -m venv "$HOME/.nur-py-venv"
+            "$HOME/.nur-py-venv/bin/pip" install --quiet edge-tts faster-whisper fastapi uvicorn pydantic playwright
+          fi
+          echo "$HOME/.nur-py-venv/bin" >> "$GITHUB_PATH"
           if [ "$POST_MODE" != "RENDER_ONLY" ] && [ "$HAS_COOKIES" = "true" ]; then
-            echo "🌐 Инсталиране на Playwright Chrome за директно качване в TikTok..."
-            python3 -m pip install --break-system-packages --quiet playwright
-            python3 -m playwright install --with-deps chrome
+            if [ -x /usr/bin/google-chrome ] || [ -x /opt/google/chrome/chrome ]; then
+              echo "✅ Системният Google Chrome вече е наличен (прескачаме 40s сваляне)"
+            else
+              echo "🌐 Инсталиране на Playwright Chrome за директно качване в TikTok..."
+              "$HOME/.nur-py-venv/bin/python3" -m playwright install --with-deps chrome
+            fi
           fi
 
       - name: Render 1080p60 Nur Pazar Halal 2D Story Ad (& Optional TikTok Upload)

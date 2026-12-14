@@ -1,0 +1,59 @@
+name: Deploy 24/7 Free Serverless GPU (Modal T4)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy-modal-t4-gpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Modal CLI
+        run: python3 -m pip install --break-system-packages --quiet modal requests pynacl
+
+      - name: Configure Modal Secret & Deploy 24/7 Auto-Sleeping T4 GPU Worker
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          WORKER_TOKEN: ${{ secrets.COLAB_GPU_WORKER_TOKEN || secrets.BLENDER_GPU_WORKER_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$MODAL_TOKEN_ID" ] || [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "❌ Липсват MODAL_TOKEN_ID и MODAL_TOKEN_SECRET в GitHub Secrets."
+            echo "   1) Влез в https://modal.com (Starter план = $30/мес безплатни GPU кредити)"
+            echo "   2) Settings -> API Tokens -> New Token"
+            echo "   3) Добави MODAL_TOKEN_ID и MODAL_TOKEN_SECRET в GitHub Repository Secrets"
+            exit 1
+          fi
+
+          # Create/update Modal secret so the worker shares the same auth token & Gemini key
+          if [ -n "$WORKER_TOKEN" ]; then
+            modal secret create nur-gpu-worker-secrets --force \
+              "COLAB_GPU_WORKER_TOKEN=$WORKER_TOKEN" \
+              "BLENDER_GPU_WORKER_TOKEN=$WORKER_TOKEN" \
+              "GEMINI_API_KEY=${GEMINI_API_KEY:-}"
+          else
+            modal secret create nur-gpu-worker-secrets --force \
+              "GEMINI_API_KEY=${GEMINI_API_KEY:-}"
+          fi
+
+          DEPLOY_OUT=$(modal deploy scripts/modal_gpu_worker.py 2>&1)
+          echo "$DEPLOY_OUT"
+
+          MODAL_URL=$(echo "$DEPLOY_OUT" | grep -Eo 'https://[a-zA-Z0-9._-]+\.modal\.run' | head -1 || true)
+          if [ -z "$MODAL_URL" ]; then
+            echo "⚠️ Не открих автоматично modal.run URL в лога по-горе."
+            exit 1
+          fi
+
+          echo "✅ Permanent 24/7 Serverless T4 GPU URL: $MODAL_URL"
+          echo "MODAL_URL=$MODAL_URL" >> "$GITHUB_ENV"
+          echo "### ⚡ 24/7 Serverless NVIDIA T4 GPU е деплойнат!" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Постоянен GPU URL:** \`$MODAL_URL\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Постави този URL веднъж в **HF Панела → ⚡ Google Colab GPU → Запази GPU URL** (или като GitHub Variable \`COLAB_GPU_WORKER_URL\`)." >> "$GITHUB_STEP_SUMMARY"
+
+          echo "🔎 Проверка на /health..."
+          curl -fsS "$MODAL_URL/health" || true

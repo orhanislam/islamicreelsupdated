@@ -645,15 +645,13 @@ async function ensureHighProfileMasterForUploadPost(
       ...getH264VideoEncoderArgs({
         ffmpegBin: ffmpegPath,
         mode: "master",
-        x264Preset: "medium",
-        crf: 14,
+        x264Preset: "veryfast",
+        crf: 15,
         maxrateKbps: 16000,
         bufsizeKbps: 32000,
-        refs: 3,
+        refs: 2,
         bframes: 2,
         includeMovflagsFaststart: true,
-        x264Params:
-          "ref=3:bframes=2:aq-mode=3:aq-strength=0.95:psy-rd=1.05,0.12:deblock=-1,-1:rc-lookahead=30",
       }),
       "-c:a",
       "aac",

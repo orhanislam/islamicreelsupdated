@@ -85,8 +85,10 @@ export async function checkGpuWorkerHealthDirect(opts?: {
 
   let status: GpuWorkerHealthStatus = { configured: true, reachable: false, url };
   try {
+    const isServerlessWake = /\.modal\.run$/i.test(new URL(url).hostname);
+    const defaultTimeoutMs = isServerlessWake ? 18_000 : 6_000;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), opts?.timeoutMs ?? 6000);
+    const timer = setTimeout(() => ctrl.abort(), opts?.timeoutMs ?? defaultTimeoutMs);
     const res = await fetch(`${url}/health`, { method: "GET", signal: ctrl.signal }).finally(() =>
       clearTimeout(timer),
     );

@@ -2707,7 +2707,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       ...getH264VideoEncoderArgs({
         ffmpegBin: ffmpeg,
         mode: "fast",
-        x264Preset: "fast",
+        x264Preset: "veryfast",
         crf: 18,
       }),
       silentVideoMp4,
