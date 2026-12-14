@@ -840,7 +840,7 @@ Function body receives: (ctx, api, p, t, voice)
     }, { facing: 1 | -1, outfitId: "espresso_gold"|"navy_sand"|"olive_cream"|"charcoal_amber"|"terracotta_slate", hasKufi: false | true });
     // Returns hero = { x, floorY, head: {x,y,r}, shoulder, chest, pelvis, frontHand: {x,y}, backHand: {x,y} }!
     // You can call api.poseHero TWICE for 2 interacting characters (colleague, friend)!
-    // HAND RULES: hands stay at CHEST height (never above the head / shoulder line!). Arm reach is only ~115px, so characters handing over an object MUST stand close (centres ~220-260px apart, e.g. x=340 & x=580).
+    // HAND RULES: total arm length is ~120px (shoulder dy=0, chest dy=+20..+45, hip/resting side dy=+95..+108). Hands stay at CHEST/WAIST height (never above the head!). When only one hand holds a prop and the other arm is resting at the side, OMIT backHand completely (never pass behind-back targets like { dx: -15, dy: 30 }). Characters handing over an object MUST stand close (centres ~220-260px apart, e.g. x=340 & x=580).
     // GIFT HANDOVER: pick ONE boxX/boxY (boxY ≈ 1240-1260), aim BOTH hands with worldX/worldY at the LEFT/RIGHT edges of the box (boxX ∓ 40) and draw api.giftBox(boxX, boxY) at exactly that point — the box must NEVER float apart from the hands!
   - Live Props & Custom Art (attach directly to hero.frontHand.x, hero.frontHand.y!):
     api.rollOnBottle(x, y, scale?, tiltRad?)

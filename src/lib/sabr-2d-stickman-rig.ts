@@ -430,6 +430,108 @@ function solveTwoBoneIK(
   return { mid, end };
 }
 
+function normalizeRad(a: number): number {
+  let r = a;
+  while (r > Math.PI) r -= Math.PI * 2;
+  while (r < -Math.PI) r += Math.PI * 2;
+  return r;
+}
+
+/**
+ * Anatomical 2-bone arm IK for upright/walking/live side-profile characters (+x forward, +y down).
+ * Guarantees:
+ *   1. Elbow NEVER folds upward above the shoulder->hand line or sticks behind the head.
+ *   2. Elbow NEVER flares horizontally straight behind the shoulder ("chicken-wing" / broken arm)
+ *      when an AI live pose places a resting backHand near the waist/armpit/spine (e.g. dx:-15, dy:30).
+ *   3. Close-to-chest front targets use smooth 2.5D foreshortening so props stay locked to the hand
+ *      while the elbow stays tucked naturally below the shoulder.
+ */
+function solveAnatomicalArmIK(
+  root: Vec2,
+  target: Vec2,
+  len1: number,
+  len2: number,
+): { mid: Vec2; end: Vec2 } {
+  const dx = target.x - root.x;
+  const dy = target.y - root.y;
+  const rawDist = Math.hypot(dx, dy);
+  const maxReach = Math.max(1e-3, (len1 + len2) * 0.996);
+  const minReach = Math.abs(len1 - len2) + 0.5;
+
+  // Natural human side-profile upper-arm cone (+x=0, +y=+PI/2):
+  // -49° (raised forward) through +116° (gently angled down-and-slightly-back).
+  const MIN_UPPER_ANGLE = -0.85;
+  const MAX_UPPER_ANGLE = 2.02;
+
+  // 1. Behind-spine / behind-head guard:
+  // A human elbow can ONLY bend forward (+x), never hyperextend backwards behind the arm!
+  // - If target is low-and-back (dx < -22, dy >= 45): render a natural straight/gently-flexed back-swing
+  //   (max ~33° behind vertical, forearm continuing slightly forward — zero backward elbow bend!).
+  // - Otherwise for any behind-spine / behind-head target (dx < 8, dy < 0.68*(len1+len2)):
+  //   gracefully hang the arm at the character's side (blended smoothly across dx in [-4..+8]).
+  if (dx < -22 && dy >= 45) {
+    const backSwing = clamp(Math.atan2(dy, dx), Math.PI * 0.5 + 0.08, Math.PI * 0.5 + 0.56);
+    const mid: Vec2 = { x: root.x + Math.cos(backSwing) * len1, y: root.y + Math.sin(backSwing) * len1 };
+    const foreA = backSwing - 0.16; // gentle natural forward elbow flex (never backward!)
+    const end: Vec2 = { x: mid.x + Math.cos(foreA) * len2, y: mid.y + Math.sin(foreA) * len2 };
+    return { mid, end };
+  }
+  if (dx < 8 && dy < (len1 + len2) * 0.68) {
+    // Graceful, calm arm hanging naturally at the character's side (blended smoothly near dx=8)
+    const restElbow: Vec2 = { x: root.x - 4.0, y: root.y + len1 * 0.99 };
+    const restHand: Vec2 = { x: restElbow.x + 7.5, y: restElbow.y + len2 * 0.985 };
+    if (dx <= -4 || dy < 0) {
+      return { mid: restElbow, end: restHand };
+    }
+    // Smooth blend zone dx in (-4 .. +8) with dy >= 0 so animations never pop crossing the spine
+    const blend = smoothstep((dx + 4) / 12);
+    const chestTarget: Vec2 = { x: root.x + 12, y: Math.max(target.y, root.y + 18) };
+    const chestSol = solveAnatomicalArmIK(root, chestTarget, len1, len2);
+    return {
+      mid: { x: lerp(restElbow.x, chestSol.mid.x, blend), y: lerp(restElbow.y, chestSol.mid.y, blend) },
+      end: { x: lerp(restHand.x, chestSol.end.x, blend), y: lerp(restHand.y, chestSol.end.y, blend) },
+    };
+  }
+
+  const dist = clamp(rawDist, minReach, maxReach);
+  const baseAngle = Math.atan2(dy, dx);
+  const cosA = clamp((len1 * len1 + dist * dist - len2 * len2) / (2 * len1 * dist), -1, 1);
+  const angleA = Math.acos(cosA);
+
+  const aA = normalizeRad(baseAngle + angleA); // elbow back/down for forward targets
+  const aB = normalizeRad(baseAngle - angleA); // mirrored elbow
+  const midA: Vec2 = { x: root.x + Math.cos(aA) * len1, y: root.y + Math.sin(aA) * len1 };
+  const midB: Vec2 = { x: root.x + Math.cos(aB) * len1, y: root.y + Math.sin(aB) * len1 };
+
+  const inConeA = aA >= MIN_UPPER_ANGLE && aA <= MAX_UPPER_ANGLE;
+  const inConeB = aB >= MIN_UPPER_ANGLE && aB <= MAX_UPPER_ANGLE;
+
+  const end: Vec2 =
+    rawDist > maxReach && rawDist > 1e-4
+      ? { x: root.x + (dx / rawDist) * maxReach, y: root.y + (dy / rawDist) * maxReach }
+      : { x: target.x, y: target.y };
+
+  if (inConeA && !inConeB) return { mid: midA, end };
+  if (inConeB && !inConeA) return { mid: midB, end };
+  if (inConeA && inConeB) {
+    // Forward target: prefer natural backward/down elbow (midA); backward target: pick lower elbow
+    if (dx >= 0) return { mid: midA.y >= midB.y - 6 ? midA : midB, end };
+    return { mid: midB.y >= midA.y ? midB : midA, end };
+  }
+
+  // Neither rigid-length solution fits the anatomical cone (e.g. hand close to chest/ribcage):
+  // use 2.5D foreshortening with elbow clamped inside the natural downward cone so props stay locked!
+  const clampedAngle = clamp(dx >= 0 ? aA : aB, MIN_UPPER_ANGLE, MAX_UPPER_ANGLE);
+  const foreshortenLen = clamp(rawDist * 0.72, len1 * 0.56, len1);
+  return {
+    mid: {
+      x: root.x + Math.cos(clampedAngle) * foreshortenLen,
+      y: root.y + Math.sin(clampedAngle) * foreshortenLen,
+    },
+    end,
+  };
+}
+
 /**
  * Compute forward-kinematics segment pointing DOWN at angle 0, rotating FORWARD (+x) for positive angles.
  */
@@ -1869,16 +1971,28 @@ function computeWorldSkeleton(
   const backForearmLen = FOREARM_LEN * (pose.backForearmScale ?? 1);
   const frontForearmLen = FOREARM_LEN * (pose.frontForearmScale ?? 1);
 
+  const isSalahPosture =
+    isSabrSalahAction(opts.action) ||
+    (pose.rukuBlend ?? 0) > 0.05 ||
+    (pose.sujoodBlend ?? 0) > 0.05;
+
   let backElbow: Vec2;
   let backHand: Vec2;
   if (pose.backHandTarget) {
-    const ik = solveTwoBoneIK(
-      backShoulder,
-      pose.backHandTarget,
-      backUpperArmLen,
-      backForearmLen,
-      pose.backElbowBend ?? -1,
-    );
+    const ik = isSalahPosture
+      ? solveTwoBoneIK(
+          backShoulder,
+          pose.backHandTarget,
+          backUpperArmLen,
+          backForearmLen,
+          pose.backElbowBend ?? -1,
+        )
+      : solveAnatomicalArmIK(
+          backShoulder,
+          pose.backHandTarget,
+          backUpperArmLen,
+          backForearmLen,
+        );
     backElbow = ik.mid;
     backHand = ik.end;
   } else {
@@ -1895,13 +2009,20 @@ function computeWorldSkeleton(
   let frontElbow: Vec2;
   let frontHand: Vec2;
   if (pose.frontHandTarget) {
-    const ik = solveTwoBoneIK(
-      frontShoulder,
-      pose.frontHandTarget,
-      frontUpperArmLen,
-      frontForearmLen,
-      pose.frontElbowBend ?? -1,
-    );
+    const ik = isSalahPosture
+      ? solveTwoBoneIK(
+          frontShoulder,
+          pose.frontHandTarget,
+          frontUpperArmLen,
+          frontForearmLen,
+          pose.frontElbowBend ?? -1,
+        )
+      : solveAnatomicalArmIK(
+          frontShoulder,
+          pose.frontHandTarget,
+          frontUpperArmLen,
+          frontForearmLen,
+        );
     frontElbow = ik.mid;
     frontHand = ik.end;
   } else {
@@ -6174,7 +6295,7 @@ export function drawSabr2DLiveKinematicActor(
         y: shoulderLocal.y + clamp(fh.dy ?? 18, MAX_HAND_RAISE_ABOVE_SHOULDER, 124),
       };
     }
-    pose.frontElbowBend = fh.elbowBend === 1 ? 1 : -1;
+    pose.frontElbowBend = -1;
   }
 
   if (live.backHand) {
@@ -6183,11 +6304,11 @@ export function drawSabr2DLiveKinematicActor(
       pose.backHandTarget = limitHandRaise(worldToLocal(bh.worldX as number, bh.worldY as number), shoulderLocal);
     } else if (Number.isFinite(bh.dx) || Number.isFinite(bh.dy)) {
       pose.backHandTarget = {
-        x: shoulderLocal.x + clamp(bh.dx ?? 24, -118, 124),
-        y: shoulderLocal.y + clamp(bh.dy ?? 28, MAX_HAND_RAISE_ABOVE_SHOULDER, 124),
+        x: shoulderLocal.x + clamp(bh.dx ?? 4, -118, 124),
+        y: shoulderLocal.y + clamp(bh.dy ?? 102, MAX_HAND_RAISE_ABOVE_SHOULDER, 124),
       };
     }
-    pose.backElbowBend = bh.elbowBend === 1 ? 1 : -1;
+    pose.backElbowBend = -1;
   }
 
   const sk = computeWorldSkeleton(pose, baseActorOpts);

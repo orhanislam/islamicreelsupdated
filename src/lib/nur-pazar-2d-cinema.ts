@@ -336,18 +336,66 @@ export function solveCinemaTwoBoneIK(
     y: root.y + Math.sin(jointAngle) * len1,
   };
 
-  // ANATOMICAL ELBOW GUARD (arms use bendDir = -1; legs use +1 and are untouched):
-  // a human elbow never folds UPWARD above the shoulder->hand line. Pick whichever of the two
-  // mirrored IK solutions leaves the elbow lower (+y is down); keep requested side on near-ties.
+  // ANATOMICAL ARM GUARD (arms use bendDir = -1; legs use +1 and are untouched):
+  // Prevents BOTH upward-folded elbows AND horizontal behind-the-back "chicken-wing" arms
+  // when a hand target sits close behind/beside the torso.
   if (bendDir === -1) {
-    const altAngle = baseAngle - angleA;
-    const alt: Vec2 = {
-      x: root.x + Math.cos(altAngle) * len1,
-      y: root.y + Math.sin(altAngle) * len1,
+    const normRad = (a: number): number => {
+      let r = a;
+      while (r > Math.PI) r -= Math.PI * 2;
+      while (r < -Math.PI) r += Math.PI * 2;
+      return r;
     };
-    if (alt.y > mid.y + 2) {
-      jointAngle = altAngle;
-      mid = alt;
+    const MIN_UPPER_ANGLE = -0.85; // -49° (raised forward)
+    const MAX_UPPER_ANGLE = 2.02;  // +116° (down-and-slightly-back; never horizontal behind shoulder)
+
+    if (dx < -22 && dy >= 45) {
+      const backSwing = clamp(Math.atan2(dy, dx), Math.PI * 0.5 + 0.08, Math.PI * 0.5 + 0.56);
+      const bMid: Vec2 = { x: root.x + Math.cos(backSwing) * len1, y: root.y + Math.sin(backSwing) * len1 };
+      const foreA = backSwing - 0.16;
+      const bEnd: Vec2 = { x: bMid.x + Math.cos(foreA) * len2, y: bMid.y + Math.sin(foreA) * len2 };
+      return { mid: bMid, end: bEnd };
+    }
+    if (dx < 8 && dy < (len1 + len2) * 0.68) {
+      const restElbow: Vec2 = { x: root.x - 4.0, y: root.y + len1 * 0.99 };
+      const restHand: Vec2 = { x: restElbow.x + 7.5, y: restElbow.y + len2 * 0.985 };
+      if (dx <= -4 || dy < 0) {
+        return { mid: restElbow, end: restHand };
+      }
+      const blend = smoothstep((dx + 4) / 12);
+      const chestSol = solveCinemaTwoBoneIK(
+        root,
+        { x: root.x + 12, y: Math.max(target.y, root.y + 18) },
+        len1,
+        len2,
+        -1,
+      );
+      return {
+        mid: { x: lerp(restElbow.x, chestSol.mid.x, blend), y: lerp(restElbow.y, chestSol.mid.y, blend) },
+        end: { x: lerp(restHand.x, chestSol.end.x, blend), y: lerp(restHand.y, chestSol.end.y, blend) },
+      };
+    }
+
+    const aA = normRad(baseAngle + angleA);
+    const aB = normRad(baseAngle - angleA);
+    const midA: Vec2 = { x: root.x + Math.cos(aA) * len1, y: root.y + Math.sin(aA) * len1 };
+    const midB: Vec2 = { x: root.x + Math.cos(aB) * len1, y: root.y + Math.sin(aB) * len1 };
+    const inConeA = aA >= MIN_UPPER_ANGLE && aA <= MAX_UPPER_ANGLE;
+    const inConeB = aB >= MIN_UPPER_ANGLE && aB <= MAX_UPPER_ANGLE;
+
+    if (inConeA && !inConeB) {
+      mid = midA;
+    } else if (inConeB && !inConeA) {
+      mid = midB;
+    } else if (inConeA && inConeB) {
+      mid = dx >= 0 ? (midA.y >= midB.y - 6 ? midA : midB) : (midB.y >= midA.y ? midB : midA);
+    } else {
+      const clampedAngle = clamp(dx >= 0 ? aA : aB, MIN_UPPER_ANGLE, MAX_UPPER_ANGLE);
+      const foreshortenLen = clamp(rawDist * 0.72, len1 * 0.56, len1);
+      mid = {
+        x: root.x + Math.cos(clampedAngle) * foreshortenLen,
+        y: root.y + Math.sin(clampedAngle) * foreshortenLen,
+      };
     }
   }
   const end: Vec2 =
@@ -3595,10 +3643,13 @@ export function drawNurLiveKinematicHero(
     const backShoulder: Vec2 = { x: shoulder.x - shSpread, y: shoulder.y + 4 };
     const frontShoulder: Vec2 = { x: shoulder.x + shSpread, y: shoulder.y + 4 };
 
-    const defaultFrontTarget: Vec2 = { x: frontShoulder.x + 36, y: frontShoulder.y + 28 };
-    const defaultBackTarget: Vec2 = { x: backShoulder.x + 18, y: backShoulder.y + 42 };
-    const backArm = solveCinemaTwoBoneIK(backShoulder, defaultBackTarget, UPPER_ARM_LEN, FOREARM_LEN, -1);
-    const frontArm = solveCinemaTwoBoneIK(frontShoulder, defaultFrontTarget, UPPER_ARM_LEN, FOREARM_LEN, -1);
+    const fkArm = (sh: Vec2, a1: number, a2: number): { mid: Vec2; end: Vec2 } => {
+      const mid: Vec2 = { x: sh.x + Math.sin(a1) * UPPER_ARM_LEN, y: sh.y + Math.cos(a1) * UPPER_ARM_LEN };
+      const end: Vec2 = { x: mid.x + Math.sin(a2) * FOREARM_LEN, y: mid.y + Math.cos(a2) * FOREARM_LEN };
+      return { mid, end };
+    };
+    const backArm = fkArm(backShoulder, -0.06, 0.14);
+    const frontArm = fkArm(frontShoulder, 0.08, 0.28);
 
     rigLocal = {
       pelvis,
@@ -3659,8 +3710,8 @@ export function drawNurLiveKinematicHero(
       Number.isFinite(bh.worldX) && Number.isFinite(bh.worldY)
         ? limitHandRaise(worldToLocal(bh.worldX as number, bh.worldY as number), rigLocal.backShoulder)
         : {
-            x: rigLocal.backShoulder.x + clamp(bh.dx ?? 24, -115, 118),
-            y: rigLocal.backShoulder.y + clamp(bh.dy ?? 16, MAX_HAND_RAISE_ABOVE_SHOULDER, 118),
+            x: rigLocal.backShoulder.x + clamp(bh.dx ?? 4, -115, 118),
+            y: rigLocal.backShoulder.y + clamp(bh.dy ?? 100, MAX_HAND_RAISE_ABOVE_SHOULDER, 118),
           };
     const solvedArm = solveCinemaTwoBoneIK(
       rigLocal.backShoulder,
