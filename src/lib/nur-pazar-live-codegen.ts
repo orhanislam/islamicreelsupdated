@@ -712,19 +712,25 @@ const u = api.easeInOut(p);
 api.camera(api.lerp(1.42, 1.50, u), 510, 1190, 1430);
 api.backdrop("elevator_office_lobby", 0);
 const reach = api.smoothstep(p * 1.4);
-const hero = api.poseHero(350, 1495, 1.28, {
+// Both characters stand CLOSE (gap ~ one box width) and BOTH hands grip the LEFT/RIGHT edges of the gift box at chest height.
+const boxX = 455;
+const boxY = 1215;
+const boxHalfW = 42 * 0.96;
+const hero = api.poseHero(api.lerp(330, 345, reach), 1495, 1.28, {
   locomotion: "stand",
   torsoLean: 0.06,
   headTilt: 0.05,
-  frontHand: { dx: api.lerp(28, 66, reach), dy: api.lerp(20, -14, reach) },
+  frontHand: { worldX: boxX - boxHalfW + 4, worldY: boxY },
+  backHand: { worldX: boxX - boxHalfW + 4, worldY: boxY + 10 },
 }, { facing: 1, outfitId: "${outfitId}", hasKufi: ${hasKufi} });
-const friend = api.poseHero(665, 1495, 1.25, {
+const friend = api.poseHero(api.lerp(590, 575, reach), 1495, 1.25, {
   locomotion: "stand",
   torsoLean: 0.08,
   headTilt: 0.06,
-  frontHand: { dx: api.lerp(22, 58, reach), dy: api.lerp(24, -18, reach) },
+  frontHand: { worldX: boxX + boxHalfW - 4, worldY: boxY },
+  backHand: { worldX: boxX + boxHalfW - 4, worldY: boxY + 10 },
 }, { facing: -1, outfitId: "${altOutfit}", hasKufi: ${!hasKufi} });
-api.giftBox(api.lerp(hero.frontHand.x + 14, (hero.frontHand.x + friend.frontHand.x) * 0.5, reach), hero.frontHand.y - 18, 0.96, reach * 0.25);
+api.giftBox(boxX, boxY, 0.96, reach * 0.25);
 api.aromaMotes(hero.shoulder.x + 22, hero.shoulder.y - 14, 1, 6);
 api.comicBadge(510, Math.min(hero.head.y, friend.head.y) - 94, "КАКЪВ Е ТОЗИ АРОМАТ?!", api.easeOutBack(api.clamp01((p - 0.15) * 3)), "cream_warm");
 `.trim();
@@ -834,6 +840,8 @@ Function body receives: (ctx, api, p, t, voice)
     }, { facing: 1 | -1, outfitId: "espresso_gold"|"navy_sand"|"olive_cream"|"charcoal_amber"|"terracotta_slate", hasKufi: false | true });
     // Returns hero = { x, floorY, head: {x,y,r}, shoulder, chest, pelvis, frontHand: {x,y}, backHand: {x,y} }!
     // You can call api.poseHero TWICE for 2 interacting characters (colleague, friend)!
+    // HAND RULES: hands stay at CHEST height (never above the head / shoulder line!). Arm reach is only ~115px, so characters handing over an object MUST stand close (centres ~220-260px apart, e.g. x=340 & x=580).
+    // GIFT HANDOVER: pick ONE boxX/boxY (boxY ≈ 1240-1260), aim BOTH hands with worldX/worldY at the LEFT/RIGHT edges of the box (boxX ∓ 40) and draw api.giftBox(boxX, boxY) at exactly that point — the box must NEVER float apart from the hands!
   - Live Props & Custom Art (attach directly to hero.frontHand.x, hero.frontHand.y!):
     api.rollOnBottle(x, y, scale?, tiltRad?)
     api.giftBox(x, y, scale?, lidLift01?)

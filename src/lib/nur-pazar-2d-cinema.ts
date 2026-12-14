@@ -2068,12 +2068,16 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "hand_over_gift_box_friend" && friendRig) {
-    const reach = smoothstep(progress01 / 0.48);
-    const gx = lerp(rig.frontHand.x + 14, (rig.frontHand.x + friendRig.frontHand.x) * 0.5, reach);
-    const gy = lerp(rig.frontHand.y - 22, (rig.frontHand.y + friendRig.frontHand.y) * 0.5 - 24, reach);
+    // Box rides exactly between both hands (synced with the friend's receive timing),
+    // so both hands visibly grip the left/right edges instead of the box floating above them.
+    const reach = smoothstep((progress01 - 0.24) / 0.42);
+    const midX = (rig.frontHand.x + friendRig.frontHand.x) * 0.5;
+    const midY = (rig.frontHand.y + friendRig.frontHand.y) * 0.5;
+    const gx = lerp(rig.frontHand.x + 38, midX, reach);
+    const gy = lerp(rig.frontHand.y, midY, reach);
     ctx.save();
     ctx.translate(gx, gy);
-    roundedRectPath(ctx, -44, -34, 88, 68, 10);
+    roundedRectPath(ctx, -38, -34, 76, 68, 10);
     ctx.fillStyle = "#241B14";
     ctx.fill();
     ctx.lineWidth = 3.2;
@@ -2081,7 +2085,7 @@ function drawActionPropsAndGags(
     ctx.stroke();
     ctx.fillStyle = "#E6BC73";
     ctx.fillRect(-7, -34, 14, 68);
-    ctx.fillRect(-44, -6, 88, 12);
+    ctx.fillRect(-38, -6, 76, 12);
     ctx.restore();
 
     const pop = easeOutBack(clamp01((progress01 - 0.24) / 0.22));
@@ -3275,7 +3279,8 @@ export function renderNurCinemaStoryFrame(params: {
         progress01,
         voiceEnergy,
       });
-      const friendX = active.actionId === "hand_over_gift_box_friend" ? 645 : 675;
+      // Gift handover: friend stands close enough that BOTH hands meet the box edges (no floating gap)
+      const friendX = active.actionId === "hand_over_gift_box_friend" ? 575 : 675;
       friendRig = toWorldRig(friendLocal, friendX, floorY, heroScale * 0.98, 0, -1);
     }
   }
@@ -3377,6 +3382,15 @@ export function renderNurCinemaStoryFrame(params: {
 // 100% LIVE PARAMETRIC 2-BONE IK COMMERCIAL HERO & LIVE SET-PIECES
 // (ZERO PRE-RECORDED ACTIONS!)
 // ============================================================================
+
+/**
+ * Hands may never be raised more than ~45 local px above the shoulder line (no "hands up over the head"
+ * glitches when handing over a gift box / holding props) — AI-written dy/worldY targets are clamped here.
+ */
+const MAX_HAND_RAISE_ABOVE_SHOULDER = -45;
+function limitHandRaise(target: Vec2, shoulder: Vec2): Vec2 {
+  return { x: target.x, y: Math.max(target.y, shoulder.y + MAX_HAND_RAISE_ABOVE_SHOULDER) };
+}
 
 export interface NurLiveHandTarget {
   dx?: number;
@@ -3605,10 +3619,10 @@ export function drawNurLiveKinematicHero(
     const fh = live.frontHand;
     const targetLocal: Vec2 =
       Number.isFinite(fh.worldX) && Number.isFinite(fh.worldY)
-        ? worldToLocal(fh.worldX as number, fh.worldY as number)
+        ? limitHandRaise(worldToLocal(fh.worldX as number, fh.worldY as number), rigLocal.frontShoulder)
         : {
             x: rigLocal.frontShoulder.x + clamp(fh.dx ?? 44, -115, 118),
-            y: rigLocal.frontShoulder.y + clamp(fh.dy ?? -8, -118, 118),
+            y: rigLocal.frontShoulder.y + clamp(fh.dy ?? -8, MAX_HAND_RAISE_ABOVE_SHOULDER, 118),
           };
     const solvedArm = solveCinemaTwoBoneIK(
       rigLocal.frontShoulder,
@@ -3628,10 +3642,10 @@ export function drawNurLiveKinematicHero(
     const bh = live.backHand;
     const targetLocal: Vec2 =
       Number.isFinite(bh.worldX) && Number.isFinite(bh.worldY)
-        ? worldToLocal(bh.worldX as number, bh.worldY as number)
+        ? limitHandRaise(worldToLocal(bh.worldX as number, bh.worldY as number), rigLocal.backShoulder)
         : {
             x: rigLocal.backShoulder.x + clamp(bh.dx ?? 24, -115, 118),
-            y: rigLocal.backShoulder.y + clamp(bh.dy ?? 16, -118, 118),
+            y: rigLocal.backShoulder.y + clamp(bh.dy ?? 16, MAX_HAND_RAISE_ABOVE_SHOULDER, 118),
           };
     const solvedArm = solveCinemaTwoBoneIK(
       rigLocal.backShoulder,
