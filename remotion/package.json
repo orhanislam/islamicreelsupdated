@@ -10,7 +10,7 @@
   "dependencies": {
     "@react-three/fiber": "^9.1.2",
     "@remotion/bundler": "^4.0.286",
-    "@remotion/cli": "^4.0.286",
+    "@remotion/cli": "^4.0.549",
     "@remotion/renderer": "^4.0.286",
     "@remotion/three": "^4.0.286",
     "react": "^19.1.0",
