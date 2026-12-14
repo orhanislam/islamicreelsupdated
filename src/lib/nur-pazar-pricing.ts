@@ -45,7 +45,10 @@ export interface NurPazarPricingSnapshot {
 }
 
 export const NUR_PAZAR_SITE_ORIGIN = "https://nurpazar.com";
-export const NUR_PAZAR_BACKEND_ORIGIN = "https://orhanislam-nur-parfums-bg.hf.space";
+export const NUR_PAZAR_VAULT_CATALOG_URL =
+  "https://raw.githubusercontent.com/orhanislam/nur-parfums-bg/orders-vault/encrypted_vault.json";
+export const NUR_PAZAR_NTFY_CATALOG_URL =
+  "https://ntfy.sh/nur_butik_cat_pub_4f8a2d1c9e73b605a128/json?poll=1&since=12h";
 
 const PERFUME_IDS = [
   "al-rehab-choco-musk",
@@ -227,30 +230,68 @@ export async function fetchNurPazarLivePricing(opts?: {
     const byId: Record<string, NurPazarPricedProduct> = {};
     for (const p of parsed.products) byId[p.id] = { ...p };
 
-    // Admin overrides (same merge logic as getAllProducts() in nurpazar.com/app.js)
+    // Admin overrides (same merge order as getPublicCatalog() + getAllProducts() in nurpazar.com)
     let usedOverrides = false;
-    const catRaw = await fetchTextWithTimeout(`${NUR_PAZAR_BACKEND_ORIGIN}/api/catalog`, timeoutMs);
-    if (catRaw) {
+    let bestOverridesUpdatedAt = 0;
+    let activeOverrides: Record<string, any> = {};
+
+    const [vaultRaw, ntfyRaw] = await Promise.all([
+      fetchTextWithTimeout(`${NUR_PAZAR_VAULT_CATALOG_URL}?t=${Math.floor(Date.now() / 30000)}`, timeoutMs),
+      fetchTextWithTimeout(NUR_PAZAR_NTFY_CATALOG_URL, timeoutMs),
+    ]);
+
+    if (vaultRaw) {
       try {
-        const cat = JSON.parse(catRaw);
-        const overrides: Record<string, any> =
-          cat && typeof cat.productOverrides === "object" ? cat.productOverrides : {};
-        for (const [id, ov] of Object.entries(overrides)) {
-          const base = byId[id];
-          if (!base || !ov || typeof ov !== "object") continue;
-          usedOverrides = true;
-          if (ov.hidden) base.hidden = true;
-          if (isSanePrice(Number(ov.priceEur))) {
-            base.priceEur = Number(ov.priceEur);
-            base.oldPriceEur = isSanePrice(Number(ov.oldPriceEur))
-              ? Number(ov.oldPriceEur)
-              : round2(Number(ov.priceEur) + productDiscountEur);
-          } else if (isSanePrice(Number(ov.oldPriceEur))) {
-            base.oldPriceEur = Number(ov.oldPriceEur);
-          }
+        const vault = JSON.parse(vaultRaw);
+        const pubCat = vault?.publicCatalog;
+        if (pubCat && typeof pubCat.productOverrides === "object") {
+          activeOverrides = { ...pubCat.productOverrides };
+          bestOverridesUpdatedAt = Number(pubCat.updatedAt || 0);
         }
       } catch {
-        /* backend offline / non-JSON → ignore overrides */
+        /* ignore malformed vault */
+      }
+    }
+
+    if (ntfyRaw) {
+      for (const line of ntfyRaw.split("\n")) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        try {
+          const outer = JSON.parse(trimmed);
+          if (outer?.event && outer.event !== "message") continue;
+          const msgStr = typeof outer?.message === "string" ? outer.message : trimmed;
+          const upd = JSON.parse(msgStr);
+          const updTs = Number(upd?.updatedAt || upd?.ts || 0);
+          if (upd?.type === "catalog_snapshot" && upd?.catalog?.productOverrides && updTs >= bestOverridesUpdatedAt) {
+            activeOverrides = { ...upd.catalog.productOverrides };
+            bestOverridesUpdatedAt = updTs;
+          } else if (upd?.type === "catalog_overrides" && upd?.productOverrides && updTs > bestOverridesUpdatedAt) {
+            activeOverrides = { ...upd.productOverrides };
+            bestOverridesUpdatedAt = updTs;
+          }
+        } catch {
+          /* skip non-JSON line */
+        }
+      }
+    }
+
+    for (const [id, ov] of Object.entries(activeOverrides)) {
+      const base = byId[id];
+      if (!base || !ov || typeof ov !== "object") continue;
+      if (ov.hidden) {
+        base.hidden = true;
+        usedOverrides = true;
+      }
+      if (isSanePrice(Number(ov.priceEur))) {
+        base.priceEur = Number(ov.priceEur);
+        base.oldPriceEur = isSanePrice(Number(ov.oldPriceEur))
+          ? Number(ov.oldPriceEur)
+          : round2(Number(ov.priceEur) + productDiscountEur);
+        usedOverrides = true;
+      } else if (isSanePrice(Number(ov.oldPriceEur))) {
+        base.oldPriceEur = Number(ov.oldPriceEur);
+        usedOverrides = true;
       }
     }
 
