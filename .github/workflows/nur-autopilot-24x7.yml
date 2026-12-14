@@ -242,6 +242,10 @@ jobs:
           VAR_AUTOPILOT_CHARACTERS: ${{ vars.AUTOPILOT_CHARACTERS }}
           VAR_AUTOPILOT_STYLE: ${{ vars.AUTOPILOT_STYLE }}
           VAR_AUTOPILOT_AI_TIER: ${{ vars.AUTOPILOT_AI_TIER }}
+          # Google Colab GPU Blender worker (set automatically by colab/nur_gpu_worker_colab.ipynb).
+          # Empty / unreachable => seamless fallback to the CPU pipeline.
+          BLENDER_GPU_WORKER_URL: ${{ vars.BLENDER_GPU_WORKER_URL }}
+          BLENDER_GPU_WORKER_TOKEN: ${{ secrets.BLENDER_GPU_WORKER_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
