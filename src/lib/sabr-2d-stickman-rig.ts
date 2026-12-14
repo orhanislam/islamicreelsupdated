@@ -1341,8 +1341,8 @@ function buildActionPose(
         frontFootPitch: wk.frontFootPitch,
         backUpperArmAngle: -wk.armWave * 0.34,
         backForearmAngle: -wk.forearmLagWave * 0.34 + 0.22,
-        frontUpperArmAngle: 0.68 + wk.armWave * 0.05 + breath * 0.018,
-        frontForearmAngle: 1.72 + wk.forearmLagWave * 0.04 + breath * 0.02,
+        frontUpperArmAngle: 0.40 + wk.armWave * 0.05 + breath * 0.018,
+        frontForearmAngle: 1.22 + wk.forearmLagWave * 0.04 + breath * 0.02, // gentle elbow bend (no rigid 90° arm while walking)
         hipStaggerX: 5,
         shoulderStaggerX: 5,
         stridePhase: wk.stridePhase,
@@ -1447,8 +1447,8 @@ function buildActionPose(
         frontFootPitch: wk.frontFootPitch,
         backUpperArmAngle: -wk.armWave * 0.44 + 0.03,
         backForearmAngle: -wk.forearmLagWave * 0.42 + 0.28,
-        frontUpperArmAngle: carriesStaff ? 0.46 + wk.armWave * 0.14 : wk.armWave * 0.46 + 0.03,
-        frontForearmAngle: carriesStaff ? 1.18 + wk.forearmLagWave * 0.10 : wk.forearmLagWave * 0.44 + 0.30,
+        frontUpperArmAngle: carriesStaff ? 0.30 + wk.armWave * 0.10 : wk.armWave * 0.46 + 0.03,
+        frontForearmAngle: carriesStaff ? 0.84 + wk.forearmLagWave * 0.08 : wk.forearmLagWave * 0.44 + 0.30,
         hipStaggerX: 5,
         shoulderStaggerX: 6,
         stridePhase: wk.stridePhase,
@@ -5881,6 +5881,15 @@ export interface Sabr2DLiveActorAnchors {
 }
 
 /**
+ * Live-coded hands may never go more than ~60 local px above the shoulder line (face/chin level for a
+ * dua gesture) — no "hands up over the head" glitches from AI-written dy/worldY targets.
+ */
+const MAX_HAND_RAISE_ABOVE_SHOULDER = -60;
+function limitHandRaise(target: Vec2, shoulder: Vec2): Vec2 {
+  return { x: target.x, y: Math.max(target.y, shoulder.y + MAX_HAND_RAISE_ABOVE_SHOULDER) };
+}
+
+/**
  * Solves and renders a 100% live-choreographed faceless Sabr 2D character directly from
  * continuous mathematical pose parameters (zero canned/recorded action presets required),
  * while guaranteeing:
@@ -6158,11 +6167,11 @@ export function drawSabr2DLiveKinematicActor(
   if (live.frontHand) {
     const fh = live.frontHand;
     if (Number.isFinite(fh.worldX) && Number.isFinite(fh.worldY)) {
-      pose.frontHandTarget = worldToLocal(fh.worldX as number, fh.worldY as number);
+      pose.frontHandTarget = limitHandRaise(worldToLocal(fh.worldX as number, fh.worldY as number), shoulderLocal);
     } else if (Number.isFinite(fh.dx) || Number.isFinite(fh.dy)) {
       pose.frontHandTarget = {
         x: shoulderLocal.x + clamp(fh.dx ?? 42, -118, 124),
-        y: shoulderLocal.y + clamp(fh.dy ?? 18, -124, 124),
+        y: shoulderLocal.y + clamp(fh.dy ?? 18, MAX_HAND_RAISE_ABOVE_SHOULDER, 124),
       };
     }
     pose.frontElbowBend = fh.elbowBend === 1 ? 1 : -1;
@@ -6171,11 +6180,11 @@ export function drawSabr2DLiveKinematicActor(
   if (live.backHand) {
     const bh = live.backHand;
     if (Number.isFinite(bh.worldX) && Number.isFinite(bh.worldY)) {
-      pose.backHandTarget = worldToLocal(bh.worldX as number, bh.worldY as number);
+      pose.backHandTarget = limitHandRaise(worldToLocal(bh.worldX as number, bh.worldY as number), shoulderLocal);
     } else if (Number.isFinite(bh.dx) || Number.isFinite(bh.dy)) {
       pose.backHandTarget = {
         x: shoulderLocal.x + clamp(bh.dx ?? 24, -118, 124),
-        y: shoulderLocal.y + clamp(bh.dy ?? 28, -124, 124),
+        y: shoulderLocal.y + clamp(bh.dy ?? 28, MAX_HAND_RAISE_ABOVE_SHOULDER, 124),
       };
     }
     pose.backElbowBend = bh.elbowBend === 1 ? 1 : -1;
