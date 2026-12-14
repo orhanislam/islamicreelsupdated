@@ -1,0 +1,117 @@
+name: Nur Pazar — Halal 2D Story Ad (1080p60 • Separate from Dawah)
+run-name: "🛍️ Нур Пазар 2D Реклама — ${{ github.event.inputs.campaign || 'musk_collection' }} (${{ github.event.inputs.post_mode || 'RENDER_ONLY' }})"
+
+on:
+  workflow_dispatch:
+    inputs:
+      campaign:
+        description: "Продукт / 2D Стори Кампания (0% Коран/Хадис • 0% Музика • 0% Лица)"
+        required: false
+        default: "musk_collection"
+        type: choice
+        options:
+          - musk_collection
+          - choco_madinah
+          - velvet_rug
+          - gift_combo
+          - choco_musk_solo
+          - musk_al_madinah_solo
+          - zahrat_hawaii_solo
+          - strovolos_blue_fresh
+          - diwan_diala_oriental
+      post_mode:
+        description: "Режим (Сваляне на MP4, TikTok Чернова или Публично)"
+        required: false
+        default: "RENDER_ONLY"
+        type: choice
+        options:
+          - RENDER_ONLY
+          - SELF_ONLY
+          - DIRECT_POST
+      custom_note:
+        description: "Допълнителен фокус по желание (остави празно за проверения сценарий)"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: nur-pazar-halal-2d-ad
+  cancel-in-progress: false
+
+jobs:
+  render-nur-pazar-halal-ad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Node dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install FFmpeg, Cyrillic Fonts, Edge-TTS & Optional Playwright Chrome
+        env:
+          HAS_COOKIES: ${{ secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '' }}
+          POST_MODE: ${{ github.event.inputs.post_mode || 'RENDER_ONLY' }}
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-color-emoji
+          sudo mkdir -p /usr/local/share/fonts/nur-studio
+          sudo cp -f public/fonts/*.ttf /usr/local/share/fonts/nur-studio/ || true
+          sudo fc-cache -f
+          python3 -m pip install --break-system-packages --quiet edge-tts fastapi uvicorn pydantic
+          if [ "$POST_MODE" != "RENDER_ONLY" ] && [ "$HAS_COOKIES" = "true" ]; then
+            echo "🌐 Инсталиране на Playwright Chrome за директно качване в TikTok..."
+            python3 -m pip install --break-system-packages --quiet playwright
+            python3 -m playwright install --with-deps chrome
+          fi
+
+      - name: Render 1080p60 Nur Pazar Halal 2D Story Ad (& Optional TikTok Upload)
+        env:
+          INPUT_CAMPAIGN: ${{ github.event.inputs.campaign || 'musk_collection' }}
+          INPUT_POST_MODE: ${{ github.event.inputs.post_mode || 'RENDER_ONLY' }}
+          INPUT_CUSTOM_NOTE: ${{ github.event.inputs.custom_note || '' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TIKTOK_COOKIES_TXT: ${{ secrets.TIKTOK_COOKIES_TXT }}
+          TIKTOK_COOKIES_BASE64: ${{ secrets.TIKTOK_COOKIES_BASE64 }}
+        run: |
+          UVICORN_PID=""
+          cleanup_daemon() {
+            if [ -f /tmp/tiktok_ad_api.log ]; then
+              echo "--- TikTok Uploader Daemon Log Tail ---"
+              tail -n 25 /tmp/tiktok_ad_api.log || true
+            fi
+            if [ -n "$UVICORN_PID" ]; then
+              kill "$UVICORN_PID" 2>/dev/null || true
+            fi
+          }
+          trap cleanup_daemon EXIT
+          if [ "$INPUT_POST_MODE" != "RENDER_ONLY" ] && { [ -n "$TIKTOK_COOKIES_TXT" ] || [ -n "$TIKTOK_COOKIES_BASE64" ]; }; then
+            python3 -m uvicorn tiktok_uploader_api:app --app-dir scripts --host 127.0.0.1 --port 8787 </dev/null >/tmp/tiktok_ad_api.log 2>&1 &
+            UVICORN_PID=$!
+            for i in 1 2 3 4 5 6 7 8; do
+              if curl -sf http://127.0.0.1:8787/health >/dev/null 2>&1; then
+                echo "✅ TikTok Uploader daemon ready on 127.0.0.1:8787"
+                break
+              fi
+              sleep 1
+            done
+          fi
+          npx tsx scripts/run-nur-pazar-halal-ad.ts
+
+      - name: Upload 1080p60 Nur Pazar Halal 2D Ad MP4, Cover & Caption Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nur-pazar-1080p60-halal-ad-${{ github.run_number }}
+          path: nur_pazar_ad_artifacts/*
+          retention-days: 30
+          if-no-files-found: ignore

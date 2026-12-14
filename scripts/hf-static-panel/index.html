@@ -308,10 +308,87 @@
       </section>
     </div>
 
-    <!-- Live Renders & Direct MP4 Downloads -->
+    <!-- =========================================================================
+         SEPARATE NUR PAZAR (nurpazar.com) HALAL 2D STORY AD STUDIO (VARIANT 2)
+         ========================================================================= -->
+    <section class="card" style="border: 1.5px solid rgba(245, 199, 107, 0.48); background: linear-gradient(145deg, rgba(31, 25, 20, 0.92), rgba(11, 18, 34, 0.96));">
+      <div class="card-title" style="flex-wrap:wrap;">
+        <span>🛍️ НУР ПАЗАР (nurpazar.com) — Халал 2D Стори Реклама (1080p60)</span>
+        <span class="pill gold">🛡️ Вариант 2: 0% Коран/Хадис • 0% Музика • 0% Лица • Отделно от Да'уата</span>
+      </div>
+      <p class="hint" style="margin-top:0; margin-bottom:10px; color:#e2e8f0;">
+        Напълно отделен генератор по Салафи фикх: <strong>не засяга 24/7 Да'уа Автопилота</strong> и не смесва аяти/хадиси с търговия. Създава 2D житейско стори с безликия герой + анимирана витрина с <strong>реалните снимки и цени от nurpazar.com</strong> (Муск 6 ml рол-он <strong>10 €</strong> • Кадифен килим <strong>15 €</strong> • Еконт/Спиди с Преглед).
+      </p>
+
+      <div class="row">
+        <div>
+          <label>🧴 Избери Продукт / 2D Стори Кампания:</label>
+          <select id="npCampaignSelect">
+            <option value="musk_collection" data-link="https://nurpazar.com/?ref=tiktok&utm_campaign=musk_collection_2d&p=perfumes" selected>💧 Колекция Безалкохолни Муск Парфюми Al-Rehab (10 €)</option>
+            <option value="choco_madinah" data-link="https://nurpazar.com/?ref=tiktok&utm_campaign=choco_madinah_2d&p=choco-musk">🍫 Choco Musk &amp; Musk Al Madinah — Топ Аромати (10 €)</option>
+            <option value="velvet_rug" data-link="https://nurpazar.com/?ref=tiktok&utm_campaign=velvet_rug_2d&p=rug">🕌 Кадифен Килим с Противоплъзгащ Гръб ~70×110 см (15 €)</option>
+            <option value="gift_combo" data-link="https://nurpazar.com/?ref=tiktok&utm_campaign=gift_combo_2d">🎁 Практичен Подарък: Кадифен Килим (15 €) + Муск (10 €)</option>
+            <option value="choco_musk_solo" data-link="https://nurpazar.com/?ref=tiktok&utm_campaign=choco_musk_solo_2d&p=choco-musk">🍫 Само Al-Rehab Choco Musk — Шоколад &amp; Ванилия (10 €)</option>
+            <option value="musk_al_madinah_solo" data-link="https://nurpazar.com/?ref=tiktok&utm_campaign=musk_madinah_solo_2d&p=madinah">🌿 Само Al-Rehab Musk Al Madinah — Бял Мускус &amp; Сандал (10 €)</option>
+            <option value="zahrat_hawaii_solo" data-link="https://nurpazar.com/?ref=tiktok&utm_campaign=zahrat_hawaii_2d&p=hawaii">🌴 Само Al-Rehab Zahrat Hawaii — Кокос &amp; Ананас (10 €)</option>
+            <option value="strovolos_blue_fresh" data-link="https://nurpazar.com/?ref=tiktok&utm_campaign=strovolos_blue_2d&p=strovolos">🌊 Свежи Аромати: Strovolos &amp; Al-Rehab Blue (10 €)</option>
+            <option value="diwan_diala_oriental" data-link="https://nurpazar.com/?ref=tiktok&utm_campaign=diwan_diala_2d&p=diwan">✨ Ориенталска Класика: Diwan &amp; Diala (10 €)</option>
+          </select>
+        </div>
+        <div>
+          <label>📤 Качване или Преглед:</label>
+          <select id="npPostModeSelect">
+            <option value="RENDER_ONLY" selected>📥 Само рендер на MP4 за преглед и сваляне (Препоръчано)</option>
+            <option value="SELF_ONLY">🔒 Качи като TikTok Чернова (Само за мен)</option>
+            <option value="DIRECT_POST">🚀 Качи Директно Публично в TikTok</option>
+          </select>
+        </div>
+      </div>
+
+      <label>✍️ Допълнителен житейски акцент по желание (без Коран/хадиси):</label>
+      <input
+        type="text"
+        id="npCustomNoteInput"
+        placeholder="Остави празно за готовия проверен български стори сценарий..."
+      />
+
+      <button
+        class="btn btn-primary"
+        id="startNurPazarAdBtn"
+        type="button"
+        style="background: linear-gradient(90deg, #d9a45b, #f5c76b); color: #1a120b;"
+      >
+        🛍️ Генерирай 1080p60 Халал 2D Стори Реклама за Нур Пазар (~2 мин)
+      </button>
+      <div id="npAdToast" class="toast"></div>
+
+      <div style="margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <button class="btn btn-emerald" id="copyNpBioTextBtn" type="button">
+          📋 Копирай Честен Текст за TikTok Био
+        </button>
+        <button class="btn btn-outline" id="copyNpCampaignLinkBtn" type="button">
+          🔗 Копирай Проследяващ TikTok Линк за Сайта
+        </button>
+        <a class="btn btn-outline" href="https://nurpazar.com/admin.html" target="_blank" rel="noopener noreferrer">
+          📊 Отвори Админ Панела на Нур Пазар ↗
+        </a>
+      </div>
+
+      <div style="margin-top:14px; border-top:1px solid rgba(245,199,107,0.18); padding-top:12px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <strong style="font-size:13px; color:#fde68a;">📥 Готови 1080p60 Рекламни Видеа за Нур Пазар:</strong>
+          <button class="btn btn-outline" id="refreshNpAdsBtn" type="button">🔄 Обнови</button>
+        </div>
+        <div id="npAdRunsContainer" class="runs-list">
+          <div class="hint">Готовите 2D стори реклами ще се появят тук за 1-клик сваляне...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Renders & Direct MP4 Downloads (Da'wah) -->
     <section class="card">
       <div class="card-title">
-        <span>📥 Последни 1080p60 Рендери & Директно Сваляне на Видеа</span>
+        <span>📥 Последни 1080p60 Да'уа Рендери &amp; Директно Сваляне на Видеа</span>
         <button class="btn btn-outline" id="refreshRunsBtn" type="button">🔄 Обнови</button>
       </div>
       <div id="runsContainer" class="runs-list">
@@ -324,6 +401,7 @@
     const OWNER = "orhanislam";
     const REPO = "islamicreelsupdated";
     const WORKFLOW = "nur-autopilot-24x7.yml";
+    const NUR_PAZAR_AD_WORKFLOW = "nur-pazar-halal-ad.yml";
     const TOKEN_KEY = "nur_studio_gh_token";
     const TOKEN_BACKUP_KEY = "nur_studio_gh_token_v2";
     const COOKIE_NAME = "nur_gh_forever_v1";
@@ -1091,12 +1169,158 @@
       }
     }
 
+    async function loadNurPazarAdRuns() {
+      const box = el("npAdRunsContainer");
+      if (!box) return;
+      try {
+        const hasTok = Boolean(getToken());
+        const r = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${NUR_PAZAR_AD_WORKFLOW}/runs?per_page=5&_=${Date.now()}`,
+          { headers: ghHeaders(hasTok), cache: "no-store" }
+        );
+        if (!r.ok) {
+          box.innerHTML = `<div class="hint">Натисни <strong>„🛍️ Генерирай 1080p60 Халал 2D Стори Реклама“</strong> по-горе, за да създадеш първото рекламно видео за Нур Пазар.</div>`;
+          return;
+        }
+        const data = await r.json();
+        const runs = data.workflow_runs || [];
+        if (runs.length === 0) {
+          box.innerHTML = `<div class="hint">Все още няма генерирани рекламни сторита. Избери продукт горе и натисни бутона!</div>`;
+          return;
+        }
+
+        const htmlRows = await Promise.all(
+          runs.map(async (run) => {
+            const isRunning = run.status !== "completed";
+            const isOk = run.conclusion === "success";
+            const badgeClass = isRunning ? "run" : isOk ? "ok" : "err";
+            const badgeText = isRunning
+              ? "🟡 Рендира 1080p60 2D Стори Реклама..."
+              : isOk
+              ? "🟢 Готово за сваляне"
+              : `🔴 ${run.conclusion || "Грешка"}`;
+            const startedBg = new Intl.DateTimeFormat("bg-BG", {
+              timeZone: "Europe/Sofia",
+              day: "2-digit",
+              month: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+            }).format(new Date(run.created_at));
+            const titleStr = String(run.display_title || "🛍️ Нур Пазар 2D Реклама");
+
+            let artifactBtn = "";
+            if (run.status === "completed" && isOk) {
+              try {
+                const arRes = await fetch(`${run.artifacts_url}?_=${Date.now()}`, {
+                  headers: ghHeaders(hasTok),
+                  cache: "no-store",
+                });
+                if (arRes.ok) {
+                  const arData = await arRes.json();
+                  const art = (arData.artifacts || []).find((a) => !a.expired);
+                  if (art) {
+                    const mb = (art.size_in_bytes / (1024 * 1024)).toFixed(1);
+                    artifactBtn = hasTok
+                      ? `<button class="btn btn-emerald" onclick="window.__dlArtifact(${art.id}, '${art.name}', this)">📥 Свали MP4 + Корица + Описание (${mb} MB)</button>`
+                      : `<a class="btn btn-emerald" href="${run.html_url}" target="_blank" rel="noopener">📥 Отвори за сваляне (${mb} MB)</a>`;
+                  }
+                }
+              } catch {}
+            }
+
+            return `<div class="run-item">
+              <div>
+                <div class="run-title">#${run.run_number} • ${titleStr} <span class="badge ${badgeClass}">${badgeText}</span></div>
+                <div class="run-meta">🕒 Старт: ${startedBg} ч. (БГ време) • 100% Салафи Халал (0% Коран/Хадис в реклама)</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                ${artifactBtn}
+                <a class="btn btn-outline" href="${run.html_url}" target="_blank" rel="noopener">📜 Лог</a>
+              </div>
+            </div>`;
+          })
+        );
+        box.innerHTML = htmlRows.join("");
+      } catch (e) {
+        box.innerHTML = `<div class="hint">Временна грешка при зареждане: ${e.message || e}</div>`;
+      }
+    }
+
+    el("startNurPazarAdBtn")?.addEventListener("click", async () => {
+      if (!getToken()) {
+        showToast("npAdToast", "Първо постави и запази своя GitHub Token най-горе!", false);
+        return;
+      }
+      const btn = el("startNurPazarAdBtn");
+      btn.disabled = true;
+      try {
+        const campaign = el("npCampaignSelect").value;
+        const postMode = el("npPostModeSelect").value;
+        const customNote = el("npCustomNoteInput").value.trim();
+
+        const res = await fetch(
+          `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${NUR_PAZAR_AD_WORKFLOW}/dispatches`,
+          {
+            method: "POST",
+            headers: { ...ghHeaders(true), "Content-Type": "application/json" },
+            cache: "no-store",
+            body: JSON.stringify({
+              ref: "main",
+              inputs: {
+                campaign,
+                post_mode: postMode,
+                custom_note: customNote,
+              },
+            }),
+          }
+        );
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error(`HTTP ${res.status}: ${txt.slice(0, 140)}`);
+        }
+        showToast(
+          "npAdToast",
+          "🛍️ Стартирано! 16 GB сървърът рендира 1080p60 Халал 2D Стори Реклама за Нур Пазар (~2 мин)!",
+          true
+        );
+        setTimeout(loadNurPazarAdRuns, 4500);
+      } catch (e) {
+        showToast("npAdToast", "❌ Грешка при стартиране: " + (e.message || e), false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    el("copyNpBioTextBtn")?.addEventListener("click", async () => {
+      const bio = "Напомняния от Коран и Сунна | Магазин Нур Пазар (безалкохолен муск 10 € & килими 15 €): nurpazar.com/?ref=tiktok";
+      try {
+        await navigator.clipboard.writeText(bio);
+        showToast("npAdToast", "✅ Копиран честен текст за TikTok Био (Салафи Халал Вариант 2)!", true);
+      } catch {
+        prompt("Копирай текста за TikTok Био:", bio);
+      }
+    });
+
+    el("copyNpCampaignLinkBtn")?.addEventListener("click", async () => {
+      const sel = el("npCampaignSelect");
+      const opt = sel?.options?.[sel.selectedIndex];
+      const url = opt?.getAttribute("data-link") || "https://nurpazar.com/?ref=tiktok";
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("npAdToast", `✅ Копиран проследяващ линк за Нур Пазар: ${url}`, true);
+      } catch {
+        prompt("Копирай проследяващия линк:", url);
+      }
+    });
+
+    el("refreshNpAdsBtn")?.addEventListener("click", loadNurPazarAdRuns);
     el("refreshRunsBtn").addEventListener("click", loadRuns);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         hydrateTokenForever().then(() => {
           verifyAuthAndLoadVars({ force: false });
           loadRuns();
+          loadNurPazarAdRuns();
         });
       }
     });
@@ -1105,7 +1329,11 @@
       await hydrateTokenForever();
       await verifyAuthAndLoadVars({ force: true });
       loadRuns();
-      setInterval(loadRuns, 12000);
+      loadNurPazarAdRuns();
+      setInterval(() => {
+        loadRuns();
+        loadNurPazarAdRuns();
+      }, 14000);
       setInterval(() => refreshClockEngineBanner(false), 45000);
     })();
   </script>
