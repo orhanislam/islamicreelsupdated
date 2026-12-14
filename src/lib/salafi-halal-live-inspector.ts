@@ -98,7 +98,7 @@ const UNIVERSAL_CODE_HARAM_RULES: ReadonlyArray<{
       "Remove ALL female figures or references. Only modest faceless male silhouettes (or pure inanimate nature/architecture) are permitted.",
   },
   {
-    re: /\b(?:bird|birds|eagle|dove|pigeon|owl|crow|raven|hawk|falcon|butterfly|butterflies|animal|animals|horse|camel|lion|wolf|cat|cats|dog|dogs|sheep|goat|fish|fishes|snake|serpent|dragon|deer|gazelle|insect|bee|spider)\b|(?:птица|птици|гълъб|орел|пеперуд|животн|камила|кон|котка|куче|риба|змия)/iu,
+    re: /\b(?:bird|birds|eagle|dove|pigeon|owl|crow|raven|hawk|falcon|butterfly|butterflies|animal|animals|horse|camel|lion|wolf|cat|cats|dog|dogs|sheep|goat|fish|fishes|snake|serpent|dragon|deer|gazelle|insect|bee|spider)\b|(?<!\p{L})(?:птиц|гълъб|орел|орли|пеперуд|животн|камил|котк|куче|змия|змии|змият|(?:кон|коне|коня|конят|конче|риба|риби|рибата|рибите|рибка)(?!\p{L}))/iu,
     category: "animate_animal_or_bird",
     violationBg: "Засечено е изобразяване на животно, птица или насекомо (същество с душа).",
     fixInstructionEn:

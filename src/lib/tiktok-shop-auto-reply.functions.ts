@@ -4,6 +4,12 @@ import { z } from "zod";
 import { readJsonWithBackupRecovery, writeJsonWithBackup } from "./fortress-guards";
 import { emitStudioEvent } from "./studio-events";
 import { getStudioFilePath } from "./studio-storage";
+import {
+  NUR_PAZAR_STATIC_PRICING,
+  formatBgnText,
+  formatEurFull,
+  formatEurShort,
+} from "./nur-pazar-pricing";
 import { scheduleSupabaseMirror, withCollectionLock } from "./studio-db";
 
 export interface ShopAutoReplyRule {
@@ -39,40 +45,60 @@ export interface ShopAutoReplyConfig {
   recentLogs: ShopAutoReplyLogEntry[];
 }
 
+const MUSK_P = NUR_PAZAR_STATIC_PRICING.byType.perfume;
+const RUG_P = NUR_PAZAR_STATIC_PRICING.byType.rug;
+const EXTRA_P = NUR_PAZAR_STATIC_PRICING.extraItemDiscountEur;
+
+// Prices come from nur-pazar-pricing.ts (same as nurpazar.com: 9 € вместо 10 € / 14 € вместо 15 € / −2 € за всеки следващ).
 export const DEFAULT_SHOP_AUTO_REPLY_RULES: ShopAutoReplyRule[] = [
   {
     id: "musk",
-    labelBg: "💧 Арабски Муск Парфюми Al-Rehab (10 €)",
+    labelBg: `💧 Арабски Муск Парфюми Al-Rehab (${formatEurShort(MUSK_P.priceEur)})`,
     enabled: true,
     keywords: ["муск", "мускус", "атар", "парфюм", "аромат", "шоко", "choco", "al-rehab", "musk"],
-    replyTemplate:
-      "Здравейте! Оригиналните ни безалкохолни рол-он муск парфюми за мазане Al-Rehab (6 ml — 10.00 € / 19.56 лв.) са в линка в профила (@{handle} → nurpazar.com) с доставка по Еконт/Спиди и Преглед.",
+    replyTemplate: `Здравейте! Оригиналните ни безалкохолни рол-он муск парфюми за мазане Al-Rehab (6 ml — ${formatEurFull(MUSK_P.priceEur)} / ${formatBgnText(MUSK_P.priceEur)} вместо ${formatEurFull(MUSK_P.oldPriceEur)}, и −${formatEurShort(EXTRA_P)} за всеки следващ продукт в количката) са в линка в профила (@{handle} → nurpazar.com) с доставка по Еконт/Спиди и Преглед.`,
   },
   {
     id: "rug",
-    labelBg: "🕌 Кадифен Килим / Сеждаде с Противоплъзгащ Гръб (15 €)",
+    labelBg: `🕌 Кадифен Килим / Сеждаде с Противоплъзгащ Гръб (${formatEurShort(RUG_P.priceEur)})`,
     enabled: true,
     keywords: ["килим", "сеждад", "противоплъзг", "микроплюш", "кадифе"],
-    replyTemplate:
-      "Здравейте! Мекият кадифен килим (~70×110 см с противоплъзгащ гръб със силиконови точки — 15.00 € / 29.34 лв.) е наличен в линка в профила (@{handle} → nurpazar.com) с Еконт/Спиди и Преглед.",
+    replyTemplate: `Здравейте! Мекият кадифен килим (~70×110 см с противоплъзгащ гръб със силиконови точки — ${formatEurFull(RUG_P.priceEur)} / ${formatBgnText(RUG_P.priceEur)} вместо ${formatEurFull(RUG_P.oldPriceEur)}) е наличен в линка в профила (@{handle} → nurpazar.com) с Еконт/Спиди и Преглед.`,
   },
   {
     id: "gift_box",
-    labelBg: "🎁 Подарък (Килим 15 € + Муск 10 €)",
+    labelBg: `🎁 Подарък (Килим ${formatEurShort(RUG_P.priceEur)} + Муск ${formatEurShort(MUSK_P.priceEur)})`,
     enabled: true,
     keywords: ["подарък", "комплект", "сет", "подаръч"],
-    replyTemplate:
-      "Здравейте! В магазина ни в линка в профила (@{handle} → nurpazar.com) можете да комбинирате мек кадифен килим (15 €) и безалкохолен муск парфюм Al-Rehab (10 €) — изпращаме с Еконт и Спиди с Преглед.",
+    replyTemplate: `Здравейте! В магазина ни в линка в профила (@{handle} → nurpazar.com) можете да комбинирате мек кадифен килим (${formatEurShort(RUG_P.priceEur)}) и безалкохолен муск парфюм Al-Rehab (${formatEurShort(MUSK_P.priceEur)}), а за втория продукт количката автоматично сваля още −${formatEurShort(EXTRA_P)} — изпращаме с Еконт и Спиди с Преглед.`,
   },
   {
     id: "price_link",
     labelBg: "💬 Общо: Цена / Поръчка / Линк / Доставка",
     enabled: true,
     keywords: ["цена", "цени", "колко струва", "поръч", "линк", "сайт", "откъде", "доставка", "еконт", "спиди", "нур пазар"],
-    replyTemplate:
-      "Здравейте! Всички наличности и бърза поръчка (муск рол-он 6 ml: 10 € • кадифен килим: 15 € • Еконт/Спиди с Преглед) са в кликаемия линк в профила ни (@{handle} → nurpazar.com).",
+    replyTemplate: `Здравейте! Всички наличности и бърза поръчка (муск рол-он 6 ml: ${formatEurShort(MUSK_P.priceEur)} • кадифен килим: ${formatEurShort(RUG_P.priceEur)} • −${formatEurShort(EXTRA_P)} за всеки следващ продукт • Еконт/Спиди с Преглед) са в кликаемия линк в профила ни (@{handle} → nurpazar.com).`,
   },
 ];
+
+/** Old built-in replies with stale prices (10 € / 15 €) — auto-upgraded in saved configs. */
+const LEGACY_DEFAULT_REPLY_TEMPLATES: Record<string, string[]> = {
+  musk: ["Здравейте! Оригиналните ни безалкохолни рол-он муск парфюми за мазане Al-Rehab (6 ml — 10.00 € / 19.56 лв.) са в линка в профила (@{handle} → nurpazar.com) с доставка по Еконт/Спиди и Преглед."],
+  rug: ["Здравейте! Мекият кадифен килим (~70×110 см с противоплъзгащ гръб със силиконови точки — 15.00 € / 29.34 лв.) е наличен в линка в профила (@{handle} → nurpazar.com) с Еконт/Спиди и Преглед."],
+  gift_box: ["Здравейте! В магазина ни в линка в профила (@{handle} → nurpazar.com) можете да комбинирате мек кадифен килим (15 €) и безалкохолен муск парфюм Al-Rehab (10 €) — изпращаме с Еконт и Спиди с Преглед."],
+  price_link: ["Здравейте! Всички наличности и бърза поръчка (муск рол-он 6 ml: 10 € • кадифен килим: 15 € • Еконт/Спиди с Преглед) са в кликаемия линк в профила ни (@{handle} → nurpazar.com)."],
+};
+
+function upgradeLegacyShopRules(rules: ShopAutoReplyRule[]): ShopAutoReplyRule[] {
+  return rules.map((r) => {
+    const legacy = LEGACY_DEFAULT_REPLY_TEMPLATES[r.id];
+    const fresh = DEFAULT_SHOP_AUTO_REPLY_RULES.find((d) => d.id === r.id);
+    if (legacy && fresh && legacy.includes(String(r.replyTemplate || "").trim())) {
+      return { ...r, labelBg: fresh.labelBg, replyTemplate: fresh.replyTemplate };
+    }
+    return r;
+  });
+}
 
 export const DEFAULT_SHOP_AUTO_REPLY_CONFIG: ShopAutoReplyConfig = {
   enabled: false, // Stays OFF by default so Da'wah comments are never touched unless explicitly enabled
@@ -142,7 +168,7 @@ function normalizeShopAutoReplyConfig(
     totalRepliesSent: Math.max(0, Number(parsed.totalRepliesSent) || 0),
     rules:
       Array.isArray(parsed.rules) && parsed.rules.length > 0
-        ? parsed.rules
+        ? upgradeLegacyShopRules(parsed.rules)
         : [...DEFAULT_SHOP_AUTO_REPLY_RULES],
     recentLogs: Array.isArray(parsed.recentLogs) ? parsed.recentLogs.slice(0, 40) : [],
   };

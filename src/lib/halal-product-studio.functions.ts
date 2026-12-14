@@ -6,6 +6,18 @@ import {
 } from "./api-security";
 import { geminiChat } from "./gemini";
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
+import {
+  NUR_PAZAR_STATIC_PRICING,
+  eurToBulgarianWords,
+  formatBgnText,
+  formatEurFull,
+  formatEurShort,
+} from "./nur-pazar-pricing";
+
+// Real nurpazar.com prices (single source: nur-pazar-pricing.ts) — never hardcode 10 € / 15 € again.
+const MUSK_P = NUR_PAZAR_STATIC_PRICING.byType.perfume;
+const RUG_P = NUR_PAZAR_STATIC_PRICING.byType.rug;
+const EXTRA_P = NUR_PAZAR_STATIC_PRICING.extraItemDiscountEur;
 
 export type HalalProductCategoryId =
   | "musk_attar"
@@ -29,9 +41,9 @@ export const HALAL_PRODUCT_PRESETS: readonly HalalProductPreset[] = [
   {
     id: "musk_attar",
     labelBg: "Арабски Муск Парфюми Al-Rehab (6 ml • 0% алкохол)",
-    badgeBg: "💧 0% Алкохол • 10.00 €",
+    badgeBg: `💧 0% Алкохол • ${formatEurFull(MUSK_P.priceEur)}`,
     defaultProductName: "Al-Rehab Choco Musk & Musk Al Madinah (6 ml рол-он)",
-    defaultPriceBgn: "10.00 € (19.56 лв.)",
+    defaultPriceBgn: `${formatEurFull(MUSK_P.priceEur)} (${formatBgnText(MUSK_P.priceEur)})`,
     defaultKeyBenefit: "100% концентрирано безалкохолно парфюмно масло в стъклено рол-он шишенце 6 ml",
     filmingTipBg:
       "Заснеми 15–20 сек. на тъмно дърво: бавно отваряне на рол-он шишенцето само с ръка и близък план на опаковката. 0% музика, 0% Коран/хадиси в реклама.",
@@ -41,9 +53,9 @@ export const HALAL_PRODUCT_PRESETS: readonly HalalProductPreset[] = [
   {
     id: "orthopedic_rug",
     labelBg: "Кадифен Килим (Сеждаде) с Противоплъзгащ Гръб",
-    badgeBg: "🕌 Противоплъзгащ гръб • 15.00 €",
+    badgeBg: `🕌 Противоплъзгащ гръб • ${formatEurFull(RUG_P.priceEur)}`,
     defaultProductName: "Кадифен Килим (~70×110 см) с противоплъзгаща основа",
-    defaultPriceBgn: "15.00 € (29.34 лв.)",
+    defaultPriceBgn: `${formatEurFull(RUG_P.priceEur)} (${formatBgnText(RUG_P.priceEur)})`,
     defaultKeyBenefit: "Мек кремав микроплюш отгоре и противоплъзгащ гръб със силиконови точки против хлъзгане върху паркет и плочки",
     filmingTipBg:
       "Заснеми 15–20 сек.: разгъване на килима, докосване на мекия микроплюш и показване на долната противоплъзгаща основа със силиконови точки. 0% музика, 0% лица.",
@@ -52,10 +64,10 @@ export const HALAL_PRODUCT_PRESETS: readonly HalalProductPreset[] = [
   },
   {
     id: "gift_box",
-    labelBg: "Практичен Подарък: Кадифен Килим (15 €) + Муск Рол-он (10 €)",
+    labelBg: `Практичен Подарък: Кадифен Килим (${formatEurShort(RUG_P.priceEur)}) + Муск Рол-он (${formatEurShort(MUSK_P.priceEur)})`,
     badgeBg: "🎁 Подарък от Нур Пазар",
-    defaultProductName: "Кадифен Килим (15 €) + Безалкохолен Муск Al-Rehab 6 ml (10 €)",
-    defaultPriceBgn: "25.00 € (общо за двата)",
+    defaultProductName: `Кадифен Килим (${formatEurShort(RUG_P.priceEur)}) + Безалкохолен Муск Al-Rehab 6 ml (${formatEurShort(MUSK_P.priceEur)})`,
+    defaultPriceBgn: `${formatEurFull(RUG_P.priceEur + MUSK_P.priceEur - EXTRA_P)} (общо за двата)`,
     defaultKeyBenefit: "Практичен и чист подарък за близък човек или дома — мек неплъзгащ се килим и траен рол-он муск без алкохол",
     filmingTipBg:
       "Заснеми 18–22 сек. тип „Опаковаме поръчка“: внимателно сгъване на килима и поставяне на рол-он шишенцето Al-Rehab. Само ръце, 0% музика.",
@@ -64,10 +76,10 @@ export const HALAL_PRODUCT_PRESETS: readonly HalalProductPreset[] = [
   },
   {
     id: "modest_apparel",
-    labelBg: "Свежи Унисекс Муск Аромати: Strovolos & Blue (10 €)",
-    badgeBg: "🌊 Свежа Линия • 10.00 €",
+    labelBg: `Свежи Унисекс Муск Аромати: Strovolos & Blue (${formatEurShort(MUSK_P.priceEur)})`,
+    badgeBg: `🌊 Свежа Линия • ${formatEurFull(MUSK_P.priceEur)}`,
     defaultProductName: "Al-Rehab Strovolos & Al-Rehab Blue (6 ml рол-он, 0% алкохол)",
-    defaultPriceBgn: "10.00 € (19.56 лв.)",
+    defaultPriceBgn: `${formatEurFull(MUSK_P.priceEur)} (${formatBgnText(MUSK_P.priceEur)})`,
     defaultKeyBenefit: "Свежи цитрусови, кедрови и морски нотки с чист мускус без спирт за всеки ден",
     filmingTipBg:
       "Близък кадър на стъкленото 6 ml шишенце със сребриста капачка и триъгълната кутийка Al-Rehab. 0% музика, 0% лица.",
@@ -100,13 +112,13 @@ function buildFallbackProductScript(input: {
 
   let scriptText = "";
   if (input.categoryId === "musk_attar") {
-    scriptText = `Търсите чист и траен аромат без капка спирт? ${name} в магазин Нур Пазар предлага ${benefit}, на ясна цена десет евро. Разгледайте всички седем аромата от линка в профила ни Нур Пазар точка ком с доставка по Еконт и Спиди с преглед.`;
+    scriptText = `Търсите чист и траен аромат без капка спирт? ${name} в магазин Нур Пазар предлага ${benefit}, сега на цена ${eurToBulgarianWords(MUSK_P.priceEur)} вместо ${eurToBulgarianWords(MUSK_P.oldPriceEur)}, и още ${eurToBulgarianWords(EXTRA_P)} отстъпка за всеки следващ продукт. Разгледайте всички седем аромата от линка в профила ни Нур Пазар точка ком с доставка по Еконт и Спиди с преглед.`;
   } else if (input.categoryId === "orthopedic_rug") {
-    scriptText = `Малките детайли у дома създават истинско удобство и спокойствие. ${name} съчетава ${benefit}, на цена петнадесет евро в Нур Пазар. Вижте реалните снимки и поръчайте от линка в профила ни Нур Пазар точка ком с Еконт или Спиди и преглед.`;
+    scriptText = `Малките детайли у дома създават истинско удобство и спокойствие. ${name} съчетава ${benefit}, сега на цена ${eurToBulgarianWords(RUG_P.priceEur)} вместо ${eurToBulgarianWords(RUG_P.oldPriceEur)} в Нур Пазар. Вижте реалните снимки и поръчайте от линка в профила ни Нур Пазар точка ком с Еконт или Спиди и преглед.`;
   } else if (input.categoryId === "gift_box") {
-    scriptText = `Когато избирате подарък за близък човек, най-ценно е нещо практично за всеки ден. В Нур Пазар можете да съчетаете ${name} — ${benefit}. Поръчайте лесно от линка в профила ни Нур Пазар точка ком с доставка по Еконт и Спиди с преглед.`;
+    scriptText = `Когато избирате подарък за близък човек, най-ценно е нещо практично за всеки ден. В Нур Пазар можете да съчетаете ${name} — ${benefit}, а за втория продукт количката сваля още ${eurToBulgarianWords(EXTRA_P)}. Поръчайте лесно от линка в профила ни Нур Пазар точка ком с доставка по Еконт и Спиди с преглед.`;
   } else {
-    scriptText = `За любителите на прохладните и свежи аромати без спирт: ${name} носи ${benefit}, на цена десет евро. Открийте ги в линка в профила ни Нур Пазар точка ком с изпращане по Еконт и Спиди с опция преглед.`;
+    scriptText = `За любителите на прохладните и свежи аромати без спирт: ${name} носи ${benefit}, сега на цена ${eurToBulgarianWords(MUSK_P.priceEur)} вместо ${eurToBulgarianWords(MUSK_P.oldPriceEur)}. Открийте ги в линка в профила ни Нур Пазар точка ком с изпращане по Еконт и Спиди с опция преглед.`;
   }
 
   const cleanScript = sanitizeTheologicalRespect(scriptText);

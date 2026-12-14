@@ -18,6 +18,7 @@
 
 import crypto from "node:crypto";
 import { geminiChat } from "./gemini";
+import { auditNurPazarAdPrices, type NurPazarPricingSnapshot } from "./nur-pazar-pricing";
 import {
   drawNurAromaMotesProp,
   drawNurComicPillBadgeProp,
@@ -69,6 +70,8 @@ export interface GenerateNurPazarLiveScenesParams {
   hasKufi: boolean;
   seedNonce?: number;
   maxSalafiRepairRounds?: number;
+  /** Real store prices — any price text drawn inside generated scene code must match them. */
+  pricing?: NurPazarPricingSnapshot;
   customVisionInspector?: CustomSalafiVisionInspectorFn;
   customInitialCodeByShot?: Map<number, string>;
   customRepairCoder?: (params: {
@@ -1043,6 +1046,28 @@ export async function generateNurPazarLiveStoryScenes(
           reason: ver.reason || "Motion/pixel verification failed",
         });
         continue;
+      }
+
+      if (params.pricing) {
+        // Only string literals can be drawn as text — coordinates/numbers in code are ignored.
+        const literals = (compiled.safeCode.match(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g) || []).join("\n");
+        const priceAudit = auditNurPazarAdPrices(literals, params.pricing);
+        if (!priceAudit.valid) {
+          roundViolations.push({
+            beatIndex: shotIdx,
+            haramCategory: "visual_or_motion_defect",
+            isHaram: false,
+            source: "code_firewall",
+            violationBg: `Грешна цена в надпис на сцената: ${priceAudit.violations.join("; ")}`,
+            fixInstructionEn: "Remove any price text from the scene or use the exact real store price.",
+          });
+          failedForNextRound.push({
+            shot,
+            prevCode: rawCode,
+            reason: `Wrong price text in scene (${priceAudit.wrongAmounts.join(", ")}) — remove price text from the scene`,
+          });
+          continue;
+        }
       }
 
       compiledShots.set(shotIdx, compiled.fn);

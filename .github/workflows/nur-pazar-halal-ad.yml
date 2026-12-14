@@ -68,6 +68,9 @@ jobs:
       - name: Install Node dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Verify ad prices match nurpazar.com (9 € / 14 € / −2 €)
+        run: npm run test:nur-pazar-prices
+
       - name: Install FFmpeg, Cyrillic Fonts, Edge-TTS & Optional Playwright Chrome
         env:
           HAS_COOKIES: ${{ secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '' }}

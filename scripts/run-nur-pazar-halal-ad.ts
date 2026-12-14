@@ -6,7 +6,7 @@
  * - Изпълнява се САМО ръчно (workflow_dispatch) когато собственикът пожелае да пусне продуктова реклама.
  * - НЕ докосва Да'уа графика, НЕ докосва 30-дневната памет с Коран и хадиси.
  * - Минава през строгия Salafi Halal Commercial Ad Firewall (0% Коран/Хадис, 0% музика, 0% лица, 0% клетви).
- * - Генерира 1080×1920 @ 60fps 2D стори + витрина с реалните снимки и цени на Нур Пазар (10 € / 15 €).
+ * - Генерира 1080×1920 @ 60fps 2D стори + витрина с реалните снимки и ЖИВИТЕ цени от nurpazar.com (сега 9 € / 14 € + −2 € за следващ продукт).
  * - По избор качва в TikTok (DIRECT_POST публично, SELF_ONLY чернова) или само рендира MP4 за сваляне (RENDER_ONLY).
  */
 
@@ -141,6 +141,22 @@ async function main() {
         salafiInspectorSummaryBg: res.salafiReport.summaryBg,
         campaignId: res.plan.campaign.id,
         campaignLabel: res.plan.campaign.labelBg,
+        realPrices: {
+          source: res.plan.pricing.source,
+          fetchedAtIso: res.plan.pricing.fetchedAtIso,
+          muskEur: res.plan.pricing.byType.perfume.priceEur,
+          muskOldEur: res.plan.pricing.byType.perfume.oldPriceEur,
+          rugEur: res.plan.pricing.byType.rug.priceEur,
+          rugOldEur: res.plan.pricing.byType.rug.oldPriceEur,
+          extraItemDiscountEur: res.plan.pricing.extraItemDiscountEur,
+        },
+        spokenPriceCheck: {
+          checked: res.spokenPriceCheck.checked,
+          valid: res.spokenPriceCheck.valid,
+          violations: res.spokenPriceCheck.violations,
+          transcript: res.spokenPriceCheck.transcript,
+        },
+        spokenScript: res.plan.fullSpokenScriptBg,
         storyArchetypeId: res.plan.storyArchetypeId,
         shotCount: res.shotCount,
         liveCodedShots: res.liveCodedShots,

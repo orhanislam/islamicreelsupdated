@@ -14,8 +14,9 @@
  *        модерно скромно яке + панталон с видими стави, 6 цветни ежедневни сцени и 7–8 динамични кадъра!
  *      - РАЗЛИЧНО СТОРИ ВСЕКИ ПЪТ: динамичен избор на сюжет и чист житейски хумор (0% лъжа, 0% подигравки).
  *   3. ПЪЛНА ТЪРГОВСКА ЧЕСТНОСТ (Ас-Сидк уал-Баян):
- *      - Реални наличности и цени: Al-Rehab 6 ml рол-он 0% алкохол (10.00 € / 19.56 лв.) и
- *        Кадифен килим ~70×110 см с противоплъзгащ гръб със силиконови точки (15.00 € / 29.34 лв.).
+ *      - Реални наличности и цени, взети НА ЖИВО от nurpazar.com при всеки рендер (nur-pazar-pricing.ts):
+ *        Al-Rehab 6 ml рол-он 0% алкохол (9 € вместо 10 €), кадифен килим ~70×110 см (14 € вместо 15 €)
+ *        + −2 € за всеки следващ продукт. Ценова защита отхвърля всяка грешна цена в глас/текст/кадър.
  *      - Ясно условие за доставка: Изпращане с Еконт и Спиди с опция Преглед (доставка за сметка на купувача).
  */
 
@@ -43,6 +44,18 @@ import {
   generateNurPazarLiveStoryScenes,
   type NurLiveShotSpec,
 } from "./nur-pazar-live-codegen";
+import {
+  NUR_PAZAR_STATIC_PRICING,
+  auditNurPazarAdPrices,
+  eurToBulgarianWords,
+  fetchNurPazarLivePricing,
+  formatBgnText,
+  formatEurFull,
+  formatEurShort,
+  resolveNurPazarPrice,
+  type NurPazarPricingSnapshot,
+  type NurPazarProductType,
+} from "./nur-pazar-pricing";
 import type { SalafiLiveInspectionReport } from "./salafi-halal-live-inspector";
 
 const execFileAsync = promisify(execFile);
@@ -82,6 +95,8 @@ export interface NurPazarProductSpec {
   shortTitleBg: string;
   badgeBg: string;
   priceEur: number;
+  /** Real crossed-out store price (e.g. 10 € → now 9 €). */
+  oldPriceEur: number;
   priceBgnText: string;
   imageFile: string;
   extraImages?: string[];
@@ -105,111 +120,117 @@ function formatBgn(eur: number): string {
   return (eur * BGN_PER_EUR).toFixed(2);
 }
 
+// Real store prices (9 € from 10 € musk / 14 € from 15 € rug) come from ONE place:
+// `nur-pazar-pricing.ts` — refreshed from the live nurpazar.com catalog on every render.
+const STATIC_MUSK = NUR_PAZAR_STATIC_PRICING.byType.perfume;
+const STATIC_RUG = NUR_PAZAR_STATIC_PRICING.byType.rug;
+
+function perfumeSpec(
+  id: string,
+  nameBg: string,
+  shortTitleBg: string,
+  badgeBg: string,
+  imageFile: string,
+  notesBg: string,
+  deepLinkParam: string,
+): NurPazarProductSpec {
+  return {
+    id,
+    type: "perfume",
+    nameBg,
+    shortTitleBg,
+    badgeBg,
+    priceEur: STATIC_MUSK.priceEur,
+    oldPriceEur: STATIC_MUSK.oldPriceEur,
+    priceBgnText: `${formatBgn(STATIC_MUSK.priceEur)} лв.`,
+    imageFile,
+    notesBg,
+    deepLinkParam,
+  };
+}
+
 export const NUR_PAZAR_PRODUCTS: Record<string, NurPazarProductSpec> = {
-  "al-rehab-choco-musk": {
-    id: "al-rehab-choco-musk",
-    type: "perfume",
-    nameBg: "Al-Rehab Choco Musk",
-    shortTitleBg: "Choco Musk • 6 ml Рол-он",
-    badgeBg: "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
-    priceEur: 10,
-    priceBgnText: `${formatBgn(10)} лв.`,
-    imageFile: "choco-musk.jpg",
-    notesBg: "Млечен шоколад, бурбонска ванилия и мек бял мускус",
-    deepLinkParam: "choco-musk",
-  },
-  "al-rehab-musk-al-madinah": {
-    id: "al-rehab-musk-al-madinah",
-    type: "perfume",
-    nameBg: "Al-Rehab Musk Al Madinah",
-    shortTitleBg: "Musk Al Madinah • 6 ml Рол-он",
-    badgeBg: "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
-    priceEur: 10,
-    priceBgnText: `${formatBgn(10)} лв.`,
-    imageFile: "musk-al-madinah.jpg",
-    notesBg: "Чист бял мускус, благородно сандалово дърво и лека свежест",
-    deepLinkParam: "madinah",
-  },
-  "al-rehab-zahrat-hawaii": {
-    id: "al-rehab-zahrat-hawaii",
-    type: "perfume",
-    nameBg: "Al-Rehab Zahrat Hawaii",
-    shortTitleBg: "Zahrat Hawaii • 6 ml Рол-он",
-    badgeBg: "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
-    priceEur: 10,
-    priceBgnText: `${formatBgn(10)} лв.`,
-    imageFile: "zahrat-hawaii.jpg",
-    notesBg: "Тропически кокос, сочен ананас, екзотични цветя и мускус",
-    deepLinkParam: "hawaii",
-  },
-  "al-rehab-diala": {
-    id: "al-rehab-diala",
-    type: "perfume",
-    nameBg: "Al-Rehab Diala",
-    shortTitleBg: "Diala • 6 ml Рол-он",
-    badgeBg: "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
-    priceEur: 10,
-    priceBgnText: `${formatBgn(10)} лв.`,
-    imageFile: "diala.jpg",
-    notesBg: "Бели цветя, пудрена ванилия и копринен розов мускус",
-    deepLinkParam: "diala",
-  },
-  "al-rehab-strovolos": {
-    id: "al-rehab-strovolos",
-    type: "perfume",
-    nameBg: "Al-Rehab Strovolos",
-    shortTitleBg: "Strovolos • 6 ml Рол-он",
-    badgeBg: "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
-    priceEur: 10,
-    priceBgnText: `${formatBgn(10)} лв.`,
-    imageFile: "strovolos.jpg",
-    notesBg: "Свежи цитруси, лавандула, кедрово дърво и чист мускус",
-    deepLinkParam: "strovolos",
-  },
-  "al-rehab-diwan": {
-    id: "al-rehab-diwan",
-    type: "perfume",
-    nameBg: "Al-Rehab Diwan",
-    shortTitleBg: "Diwan • 6 ml Рол-он",
-    badgeBg: "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
-    priceEur: 10,
-    priceBgnText: `${formatBgn(10)} лв.`,
-    imageFile: "diwan.jpg",
-    notesBg: "Топъл ориенталски мускус, кехлибар и фини подправки",
-    deepLinkParam: "diwan",
-  },
-  "al-rehab-blue": {
-    id: "al-rehab-blue",
-    type: "perfume",
-    nameBg: "Al-Rehab Blue",
-    shortTitleBg: "Al-Rehab Blue • 6 ml Рол-он",
-    badgeBg: "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
-    priceEur: 10,
-    priceBgnText: `${formatBgn(10)} лв.`,
-    imageFile: "al-rehab-blue.jpg",
-    notesBg: "Хладна морска свежест, бергамот, амбър и чист мускус",
-    deepLinkParam: "blue",
-  },
-  "hero-musk-collection": {
-    id: "hero-musk-collection",
-    type: "perfume",
-    nameBg: "Колекция Al-Rehab Crown Perfumes",
-    shortTitleBg: "7 Арабски Муск Аромата • 6 ml",
-    badgeBg: "0% АЛКОХОЛ • КОНЦЕНТРИРАНО МАСЛО",
-    priceEur: 10,
-    priceBgnText: `${formatBgn(10)} лв.`,
-    imageFile: "hero-musk-collection.jpg",
-    notesBg: "Стъклено рол-он шишенце 6 ml със сребриста капачка и кутийка",
-    deepLinkParam: "perfumes",
-  },
+  "al-rehab-choco-musk": perfumeSpec(
+    "al-rehab-choco-musk",
+    "Al-Rehab Choco Musk",
+    "Choco Musk • 6 ml Рол-он",
+    "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
+    "choco-musk.jpg",
+    "Млечен шоколад, бурбонска ванилия и мек бял мускус",
+    "choco-musk",
+  ),
+  "al-rehab-musk-al-madinah": perfumeSpec(
+    "al-rehab-musk-al-madinah",
+    "Al-Rehab Musk Al Madinah",
+    "Musk Al Madinah • 6 ml Рол-он",
+    "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
+    "musk-al-madinah.jpg",
+    "Чист бял мускус, благородно сандалово дърво и лека свежест",
+    "madinah",
+  ),
+  "al-rehab-zahrat-hawaii": perfumeSpec(
+    "al-rehab-zahrat-hawaii",
+    "Al-Rehab Zahrat Hawaii",
+    "Zahrat Hawaii • 6 ml Рол-он",
+    "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
+    "zahrat-hawaii.jpg",
+    "Тропически кокос, сочен ананас, екзотични цветя и мускус",
+    "hawaii",
+  ),
+  "al-rehab-diala": perfumeSpec(
+    "al-rehab-diala",
+    "Al-Rehab Diala",
+    "Diala • 6 ml Рол-он",
+    "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
+    "diala.jpg",
+    "Бели цветя, пудрена ванилия и копринен розов мускус",
+    "diala",
+  ),
+  "al-rehab-strovolos": perfumeSpec(
+    "al-rehab-strovolos",
+    "Al-Rehab Strovolos",
+    "Strovolos • 6 ml Рол-он",
+    "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
+    "strovolos.jpg",
+    "Свежи цитруси, лавандула, кедрово дърво и чист мускус",
+    "strovolos",
+  ),
+  "al-rehab-diwan": perfumeSpec(
+    "al-rehab-diwan",
+    "Al-Rehab Diwan",
+    "Diwan • 6 ml Рол-он",
+    "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
+    "diwan.jpg",
+    "Топъл ориенталски мускус, кехлибар и фини подправки",
+    "diwan",
+  ),
+  "al-rehab-blue": perfumeSpec(
+    "al-rehab-blue",
+    "Al-Rehab Blue",
+    "Al-Rehab Blue • 6 ml Рол-он",
+    "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
+    "al-rehab-blue.jpg",
+    "Хладна морска свежест, бергамот, амбър и чист мускус",
+    "blue",
+  ),
+  "hero-musk-collection": perfumeSpec(
+    "hero-musk-collection",
+    "Колекция Al-Rehab Crown Perfumes",
+    "7 Арабски Муск Аромата • 6 ml",
+    "0% АЛКОХОЛ • КОНЦЕНТРИРАНО МАСЛО",
+    "hero-musk-collection.jpg",
+    "Стъклено рол-он шишенце 6 ml със сребриста капачка и кутийка",
+    "perfumes",
+  ),
   "rug-cream-copper-gold": {
     id: "rug-cream-copper-gold",
     type: "rug",
     nameBg: "Кадифен Килим с Противоплъзгащ Гръб",
     shortTitleBg: "Кадифен Килим • ~70 × 110 см",
     badgeBg: "ПРОТИВОПЛЪЗГАЩ ГРЪБ • МИКРОПЛЮШ",
-    priceEur: 15,
-    priceBgnText: `${formatBgn(15)} лв.`,
+    priceEur: STATIC_RUG.priceEur,
+    oldPriceEur: STATIC_RUG.oldPriceEur,
+    priceBgnText: `${formatBgn(STATIC_RUG.priceEur)} лв.`,
     imageFile: "rug-real-main.jpg",
     extraImages: ["rug-real-detail.jpg", "rug-real-backing.jpg"],
     notesBg: "Мек кремав микроплюш, силиконови точки против хлъзгане и златни ресни",
@@ -217,11 +238,19 @@ export const NUR_PAZAR_PRODUCTS: Record<string, NurPazarProductSpec> = {
   },
 };
 
-export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
+/**
+ * Campaign copy uses PRICE PLACEHOLDERS that are filled in from the live store prices:
+ *   {MUSK_EUR} → "9 €"          {MUSK_OLD_EUR} → "10 €"      {MUSK_WORDS} → "девет евро"
+ *   {RUG_EUR}  → "14 €"         {RUG_OLD_EUR}  → "15 €"      {RUG_WORDS}  → "четиринадесет евро"
+ *   {MUSK_OLD_WORDS} / {RUG_OLD_WORDS} → "десет евро" / "петнадесет евро"
+ *   {EXTRA_EUR} → "2 €"          {EXTRA_WORDS} → "две евро"   (−2 € for every next item in the cart)
+ * Never write a literal price in this table — that is how the old 10 € / 15 € ads went stale.
+ */
+const NUR_PAZAR_AD_CAMPAIGN_TEMPLATES: readonly NurPazarAdCampaignPreset[] = [
   {
     id: "musk_collection",
-    labelBg: "💧 Колекция Безалкохолни Муск Парфюми Al-Rehab (10 €)",
-    topHeadlineBg: "АРАБСКИ МУСК ЗА МАЗАНЕ • 0% АЛКОХОЛ",
+    labelBg: "💧 Колекция Безалкохолни Муск Парфюми Al-Rehab ({MUSK_EUR})",
+    topHeadlineBg: "АРАБСКИ МУСК ЗА МАЗАНЕ • 0% АЛКОХОЛ • {MUSK_EUR}",
     utmCampaign: "musk_collection_2d",
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=musk_collection_2d&p=perfumes",
     productIds: ["hero-musk-collection", "al-rehab-choco-musk", "al-rehab-musk-al-madinah"],
@@ -231,15 +260,15 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
       "С концентрираното парфюмно масло в джоба едно леко докосване по китката остава меко и трайно с часове.",
     ],
     defaultProductBeatsBg: [
-      "В Нур Пазар ще откриете седем оригинални безалкохолни муск парфюма за мазане Ал Рехаб от шест милилитра, на ясна цена от десет евро за брой.",
-      "Разгледайте ароматите от линка в профила ни Нур Пазар точка ком, с бърза доставка по Еконт и Спиди с опция преглед.",
+      "В Нур Пазар има седем оригинални безалкохолни муск парфюма Ал Рехаб от шест милилитра, сега по {MUSK_WORDS} вместо {MUSK_OLD_WORDS}.",
+      "За всеки следващ продукт в количката получаваш още {EXTRA_WORDS} отстъпка, а поръчката е от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед.",
     ],
     hashtags: "#нурпазар #муск #арабскипарфюм #парфюмбезалкохол #подарък #българия",
   },
   {
     id: "choco_madinah",
-    labelBg: "🍫 Choco Musk & Musk Al Madinah — Два Любими Аромата (10 €)",
-    topHeadlineBg: "CHOCO MUSK & MUSK AL MADINAH • 10 €",
+    labelBg: "🍫 Choco Musk & Musk Al Madinah — Два Любими Аромата ({MUSK_EUR})",
+    topHeadlineBg: "CHOCO MUSK & MUSK AL MADINAH • {MUSK_EUR}",
     utmCampaign: "choco_madinah_2d",
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=choco_madinah_2d&p=choco-musk",
     productIds: ["al-rehab-choco-musk", "al-rehab-musk-al-madinah"],
@@ -249,15 +278,15 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
       "Две малки рол-он шишенца в джоба покриват всяко настроение от сутринта чак до вечерта.",
     ],
     defaultProductBeatsBg: [
-      "Шоко Муск и Муск Ал Медина на Ал Рехаб са в стъклени рол-он шишенца от шест милилитра, по десет евро за брой в магазин Нур Пазар.",
-      "Поръчайте лесно от линка в профила ни Нур Пазар точка ком с доставка по Еконт или Спиди и преглед преди плащане.",
+      "Шоко Муск и Муск Ал Медина на Ал Рехаб са в рол-он шишенца от шест милилитра, сега по {MUSK_WORDS} вместо {MUSK_OLD_WORDS} в Нур Пазар.",
+      "Вземи и двата и вторият идва с още {EXTRA_WORDS} отстъпка в количката, поръчка от линка в профила Нур Пазар точка ком с Еконт или Спиди и преглед.",
     ],
     hashtags: "#chocomusk #шокомуск #арабскипарфюм #нурпазар #муск #парфюмибг",
   },
   {
     id: "velvet_rug",
-    labelBg: "🕌 Кадифен Килим с Противоплъзгащ Гръб (15 €)",
-    topHeadlineBg: "МЕК КАДИФЕН КИЛИМ • ПРОТИВОПЛЪЗГАЩ ГРЪБ",
+    labelBg: "🕌 Кадифен Килим с Противоплъзгащ Гръб ({RUG_EUR})",
+    topHeadlineBg: "МЕК КАДИФЕН КИЛИМ • ПРОТИВОПЛЪЗГАЩ ГРЪБ • {RUG_EUR}",
     utmCampaign: "velvet_rug_2d",
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=velvet_rug_2d&p=rug",
     productIds: ["rug-cream-copper-gold"],
@@ -267,15 +296,15 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
       "Когато отгоре имаш плътен кадифен микроплюш, а отдолу силиконови точки против хлъзгане, килимът стои точно там, където си го сложил.",
     ],
     defaultProductBeatsBg: [
-      "Кадифеният килим в Нур Пазар е с размер седемдесет на сто и десет сантиметра, мек кремав микроплюш и противоплъзгащ гръб, на цена петнадесет евро.",
-      "Вижте реалните му снимки отблизо в линка в профила ни Нур Пазар точка ком, с изпращане по Еконт и Спиди с преглед.",
+      "Кадифеният килим в Нур Пазар е седемдесет на сто и десет сантиметра, с мек микроплюш и противоплъзгащ гръб, сега за {RUG_WORDS} вместо {RUG_OLD_WORDS}.",
+      "Добави и муск парфюм и получаваш още {EXTRA_WORDS} отстъпка в количката, поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед.",
     ],
     hashtags: "#нурпазар #килим #сеждаде #дом #уют #подаръкбг",
   },
   {
     id: "gift_combo",
-    labelBg: "🎁 Практичен Подарък: Кадифен Килим (15 €) + Муск Рол-он (10 €)",
-    topHeadlineBg: "ИДЕЯ ЗА ЧИСТ И ПРАКТИЧЕН ПОДАРЪК",
+    labelBg: "🎁 Практичен Подарък: Кадифен Килим ({RUG_EUR}) + Муск Рол-он ({MUSK_EUR})",
+    topHeadlineBg: "ПОДАРЪК: КИЛИМ {RUG_EUR} + МУСК {MUSK_EUR} • −{EXTRA_EUR} ЗА ВТОРИЯ",
     utmCampaign: "gift_combo_2d",
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=gift_combo_2d",
     productIds: ["rug-cream-copper-gold", "al-rehab-choco-musk", "al-rehab-musk-al-madinah"],
@@ -285,15 +314,15 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
       "Мек неплъзгащ се кадифен килим и чисто безалкохолно парфюмно масло са внимание, което се ползва с усмивка всеки ден.",
     ],
     defaultProductBeatsBg: [
-      "В Нур Пазар можете да съчетаете мек кадифен килим с противоплъзгащ гръб за петнадесет евро и оригинален рол-он муск Ал Рехаб за десет евро.",
-      "Разгледайте всички налични модели от линка в профила ни Нур Пазар точка ком, с доставка по Еконт и Спиди с опция преглед.",
+      "В Нур Пазар кадифеният килим е {RUG_WORDS}, а оригиналният муск Ал Рехаб е {MUSK_WORDS}, и за втория продукт в количката получаваш още {EXTRA_WORDS} отстъпка.",
+      "Разгледай всички модели от линка в профила Нур Пазар точка ком, с доставка по Еконт и Спиди и опция преглед.",
     ],
     hashtags: "#подарък #идеязаподарък #нурпазар #муск #арабскипарфюм #килим",
   },
   {
     id: "choco_musk_solo",
-    labelBg: "🍫 Al-Rehab Choco Musk — Шоколад, Ванилия и Бял Мускус (10 €)",
-    topHeadlineBg: "AL-REHAB CHOCO MUSK • 6 ML РОЛ-ОН (10 €)",
+    labelBg: "🍫 Al-Rehab Choco Musk — Шоколад, Ванилия и Бял Мускус ({MUSK_EUR})",
+    topHeadlineBg: "AL-REHAB CHOCO MUSK • 6 ML РОЛ-ОН • {MUSK_EUR}",
     utmCampaign: "choco_musk_solo_2d",
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=choco_musk_solo_2d&p=choco-musk",
     productIds: ["al-rehab-choco-musk"],
@@ -303,15 +332,15 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
       "Нотките на млечен шоколад, бурбонска ванилия и бял мускус остават ненатрапчиво с теб през целия ден.",
     ],
     defaultProductBeatsBg: [
-      "Оригиналният Ал Рехаб Шоко Муск в стъклено рол-он шишенце от шест милилитра без алкохол е наличен в Нур Пазар на цена десет евро.",
-      "Поръчайте от линка в профила ни Нур Пазар точка ком с Еконт или Спиди и преглед преди плащане.",
+      "Оригиналният Ал Рехаб Шоко Муск в рол-он шишенце от шест милилитра без алкохол е в Нур Пазар, сега за {MUSK_WORDS} вместо {MUSK_OLD_WORDS}.",
+      "С всеки следващ аромат в количката печелиш още {EXTRA_WORDS} отстъпка, поръчка от линка в профила Нур Пазар точка ком с Еконт или Спиди и преглед.",
     ],
     hashtags: "#chocomusk #шокомуск #ванилия #арабскипарфюм #нурпазар #парфюм",
   },
   {
     id: "musk_al_madinah_solo",
-    labelBg: "🌿 Al-Rehab Musk Al Madinah — Чист Бял Мускус и Сандал (10 €)",
-    topHeadlineBg: "MUSK AL MADINAH • 0% АЛКОХОЛ (10 €)",
+    labelBg: "🌿 Al-Rehab Musk Al Madinah — Чист Бял Мускус и Сандал ({MUSK_EUR})",
+    topHeadlineBg: "MUSK AL MADINAH • 0% АЛКОХОЛ • {MUSK_EUR}",
     utmCampaign: "musk_madinah_solo_2d",
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=musk_madinah_solo_2d&p=madinah",
     productIds: ["al-rehab-musk-al-madinah"],
@@ -321,15 +350,15 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
       "Чистият бял мускус и сандаловото дърво дават спокойна свежест без нито капка алкохол.",
     ],
     defaultProductBeatsBg: [
-      "Ал Рехаб Муск Ал Медина е наличен в онлайн магазин Нур Пазар в оригинална опаковка на цена десет евро.",
-      "Поръчайте бързо от линка в профила ни Нур Пазар точка ком с доставка по Еконт и Спиди с преглед.",
+      "Ал Рехаб Муск Ал Медина е в онлайн магазин Нур Пазар в оригинална опаковка, сега за {MUSK_WORDS} вместо {MUSK_OLD_WORDS}.",
+      "За всеки следващ продукт в количката има още {EXTRA_WORDS} отстъпка, поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед.",
     ],
     hashtags: "#муск #арабскипарфюм #нурпазар #парфюмбезалкохол #свежест #българия",
   },
   {
     id: "zahrat_hawaii_solo",
-    labelBg: "🌴 Al-Rehab Zahrat Hawaii — Кокос, Ананас и Мускус (10 €)",
-    topHeadlineBg: "ZAHRAT HAWAII • СВЕЖ БЕЗАЛКОХОЛЕН РОЛ-ОН",
+    labelBg: "🌴 Al-Rehab Zahrat Hawaii — Кокос, Ананас и Мускус ({MUSK_EUR})",
+    topHeadlineBg: "ZAHRAT HAWAII • СВЕЖ БЕЗАЛКОХОЛЕН РОЛ-ОН • {MUSK_EUR}",
     utmCampaign: "zahrat_hawaii_2d",
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=zahrat_hawaii_2d&p=hawaii",
     productIds: ["al-rehab-zahrat-hawaii"],
@@ -339,15 +368,15 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
       "Концентрираното масло без спирт запазва тропическата си мекота от сутрешното излизане чак до вечерта.",
     ],
     defaultProductBeatsBg: [
-      "Ал Рехаб Захрат Хавай в стъклено рол-он шишенце от шест милилитра е наличен в Нур Пазар на цена десет евро.",
-      "Открийте го в линка в профила ни Нур Пазар точка ком с доставка по Еконт и Спиди с преглед.",
+      "Ал Рехаб Захрат Хавай в рол-он шишенце от шест милилитра е в Нур Пазар, сега за {MUSK_WORDS} вместо {MUSK_OLD_WORDS}.",
+      "Добави още един аромат и получаваш {EXTRA_WORDS} отстъпка в количката, поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди и преглед.",
     ],
     hashtags: "#zahrathawaii #кокос #арабскипарфюм #нурпазар #муск #парфюми",
   },
   {
     id: "strovolos_blue_fresh",
-    labelBg: "🌊 Свежи Мъжки & Унисекс Аромати: Strovolos & Blue (10 €)",
-    topHeadlineBg: "STROVOLOS & BLUE • ЦИТРУС, КЕДЪР И СВЕЖЕСТ",
+    labelBg: "🌊 Свежи Мъжки & Унисекс Аромати: Strovolos & Blue ({MUSK_EUR})",
+    topHeadlineBg: "STROVOLOS & BLUE • ЦИТРУС, КЕДЪР И СВЕЖЕСТ • {MUSK_EUR}",
     utmCampaign: "strovolos_blue_2d",
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=strovolos_blue_2d&p=strovolos",
     productIds: ["al-rehab-strovolos", "al-rehab-blue"],
@@ -357,15 +386,15 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
       "Зелените цитруси, кедърът и морският бергамот в чисто рол-он масло дават класна и дълготрайна бодрост през целия ден.",
     ],
     defaultProductBeatsBg: [
-      "Ал Рехаб Струволос и Ал Рехаб Блу са в шест милилитрови рол-он шишенца без алкохол, по десет евро за брой в Нур Пазар.",
-      "Разгледайте ги в линка в профила ни Нур Пазар точка ком с изпращане по Еконт и Спиди с преглед.",
+      "Ал Рехаб Струволос и Ал Рехаб Блу са в шест милилитрови рол-он шишенца без алкохол, сега по {MUSK_WORDS} вместо {MUSK_OLD_WORDS} в Нур Пазар.",
+      "Вземи и двата и вторият идва с още {EXTRA_WORDS} отстъпка в количката, поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди и преглед.",
     ],
     hashtags: "#мъжкипарфюм #свежаромат #арабскипарфюм #нурпазар #муск #българия",
   },
   {
     id: "diwan_diala_oriental",
-    labelBg: "✨ Ориенталска Класика и Нежност: Diwan & Diala (10 €)",
-    topHeadlineBg: "DIWAN & DIALA • ОРИЕНТАЛСКИ МУСК 6 ML",
+    labelBg: "✨ Ориенталска Класика и Нежност: Diwan & Diala ({MUSK_EUR})",
+    topHeadlineBg: "DIWAN & DIALA • ОРИЕНТАЛСКИ МУСК 6 ML • {MUSK_EUR}",
     utmCampaign: "diwan_diala_2d",
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=diwan_diala_2d&p=diwan",
     productIds: ["al-rehab-diwan", "al-rehab-diala"],
@@ -375,17 +404,88 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
       "Едно дискретно нанасяне от шест милилитровия рол-он остава меко, чисто и устойчиво с часове.",
     ],
     defaultProductBeatsBg: [
-      "Оригиналните рол-он парфюми Диван и Диала от шест милилитра без алкохол са налични в Нур Пазар по десет евро за брой.",
-      "Поръчайте от линка в профила ни Нур Пазар точка ком с доставка по Еконт или Спиди и опция преглед.",
+      "Оригиналните рол-он парфюми Диван и Диала от шест милилитра без алкохол са в Нур Пазар, сега по {MUSK_WORDS} вместо {MUSK_OLD_WORDS}.",
+      "Вземи и двата и вторият идва с още {EXTRA_WORDS} отстъпка в количката, поръчка от линка в профила Нур Пазар точка ком с Еконт или Спиди и преглед.",
     ],
     hashtags: "#арабскипарфюм #ориенталскипарфюм #муск #нурпазар #подарък #българия",
   },
 ] as const;
 
+/** Fills all {PRICE} placeholders with the given store prices. */
+export function fillNurPazarPricePlaceholders(text: string, snap: NurPazarPricingSnapshot): string {
+  const musk = snap.byType.perfume;
+  const rug = snap.byType.rug;
+  const map: Record<string, string> = {
+    MUSK_EUR: formatEurShort(musk.priceEur),
+    MUSK_OLD_EUR: formatEurShort(musk.oldPriceEur),
+    MUSK_WORDS: eurToBulgarianWords(musk.priceEur),
+    MUSK_OLD_WORDS: eurToBulgarianWords(musk.oldPriceEur),
+    RUG_EUR: formatEurShort(rug.priceEur),
+    RUG_OLD_EUR: formatEurShort(rug.oldPriceEur),
+    RUG_WORDS: eurToBulgarianWords(rug.priceEur),
+    RUG_OLD_WORDS: eurToBulgarianWords(rug.oldPriceEur),
+    EXTRA_EUR: formatEurShort(snap.extraItemDiscountEur),
+    EXTRA_WORDS: eurToBulgarianWords(snap.extraItemDiscountEur),
+  };
+  return String(text).replace(/\{([A-Z_]+)\}/g, (all, key) => map[key] ?? all);
+}
+
+/** Returns a copy of the campaign with every price placeholder filled from `snap`. */
+export function materializeNurPazarCampaign(
+  campaign: NurPazarAdCampaignPreset,
+  snap: NurPazarPricingSnapshot,
+): NurPazarAdCampaignPreset {
+  const f = (s: string) => fillNurPazarPricePlaceholders(s, snap);
+  const hasPromo = snap.extraItemDiscountEur > 0;
+  const productBeats = campaign.defaultProductBeatsBg.map((s) => {
+    // If the store ever turns off the −X € extra-item promo, drop that clause instead of lying.
+    if (!hasPromo && s.includes("{EXTRA_")) {
+      return "Поръчай от линка в профила Нур Пазар точка ком с доставка по Еконт и Спиди и опция преглед.";
+    }
+    return f(s);
+  }) as [string, string];
+  return {
+    ...campaign,
+    labelBg: f(campaign.labelBg),
+    topHeadlineBg: hasPromo ? f(campaign.topHeadlineBg) : f(campaign.topHeadlineBg.replace(/\s*•\s*−\{EXTRA_EUR\}[^•]*$/u, "")),
+    defaultStoryBeatsBg: campaign.defaultStoryBeatsBg.map(f) as [string, string, string],
+    defaultProductBeatsBg: productBeats,
+  };
+}
+
+/** Product specs re-priced from the live store snapshot. */
+export function priceNurPazarProducts(
+  products: NurPazarProductSpec[],
+  snap: NurPazarPricingSnapshot,
+): NurPazarProductSpec[] {
+  return products.map((p) => {
+    const lookupId = p.id === "hero-musk-collection" ? "__collection__" : p.id;
+    const pp = resolveNurPazarPrice(snap, lookupId, p.type);
+    return {
+      ...p,
+      priceEur: pp.priceEur,
+      oldPriceEur: pp.oldPriceEur,
+      priceBgnText: `${formatBgn(pp.priceEur)} лв.`,
+    };
+  });
+}
+
+/** Campaigns materialized with the last verified store prices (used by UIs, panel & tests). */
+export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] =
+  NUR_PAZAR_AD_CAMPAIGN_TEMPLATES.map((c) => materializeNurPazarCampaign(c, NUR_PAZAR_STATIC_PRICING));
+
 export function getNurPazarCampaignPreset(rawId?: string | null): NurPazarAdCampaignPreset {
   const clean = String(rawId || "").trim().toLowerCase();
   return (
     NUR_PAZAR_AD_CAMPAIGNS.find((c) => c.id === clean) || NUR_PAZAR_AD_CAMPAIGNS[0]
+  );
+}
+
+/** Raw (placeholder) template for a campaign — materialize it with live prices before use. */
+export function getNurPazarCampaignTemplate(rawId?: string | null): NurPazarAdCampaignPreset {
+  const clean = String(rawId || "").trim().toLowerCase();
+  return (
+    NUR_PAZAR_AD_CAMPAIGN_TEMPLATES.find((c) => c.id === clean) || NUR_PAZAR_AD_CAMPAIGN_TEMPLATES[0]
   );
 }
 
@@ -975,17 +1075,86 @@ export interface NurPazarPreparedAdPlan {
   pinnedCommentBg: string;
   auditPassed: boolean;
   usedCustomAi: boolean;
+  /** Real store prices used for this ad (live from nurpazar.com when reachable). */
+  pricing: NurPazarPricingSnapshot;
+  /** Product categories in this ad (their real price must be spoken). */
+  priceTypes: NurPazarProductType[];
+  /** True when the AI product sentences were replaced by the verified price template. */
+  usedVerifiedPriceTemplate: boolean;
+}
+
+function campaignPriceTypes(products: NurPazarProductSpec[]): NurPazarProductType[] {
+  const types = new Set<NurPazarProductType>();
+  for (const p of products) types.add(p.type);
+  return [...types];
+}
+
+/** Human-readable price facts for the AI script writer (exact spoken phrases). */
+function buildPriceFactsForPrompt(
+  snap: NurPazarPricingSnapshot,
+  types: NurPazarProductType[],
+): string {
+  const lines: string[] = [];
+  if (types.includes("perfume")) {
+    const m = snap.byType.perfume;
+    lines.push(
+      `- Муск парфюм Ал Рехаб 6 ml рол-он без алкохол: ТОЧНО „${eurToBulgarianWords(m.priceEur)}“ (${formatEurShort(m.priceEur)}) за брой. Старата цена беше ${eurToBulgarianWords(m.oldPriceEur)} — може да кажеш „${eurToBulgarianWords(m.priceEur)} вместо ${eurToBulgarianWords(m.oldPriceEur)}“, но НИКОГА старата цена сама.`,
+    );
+  }
+  if (types.includes("rug")) {
+    const r = snap.byType.rug;
+    lines.push(
+      `- Кадифен килим седемдесет на сто и десет сантиметра с противоплъзгащ гръб: ТОЧНО „${eurToBulgarianWords(r.priceEur)}“ (${formatEurShort(r.priceEur)}). Старата цена беше ${eurToBulgarianWords(r.oldPriceEur)} — може „${eurToBulgarianWords(r.priceEur)} вместо ${eurToBulgarianWords(r.oldPriceEur)}“, но НИКОГА старата цена сама.`,
+    );
+  }
+  if (snap.extraItemDiscountEur > 0) {
+    lines.push(
+      `- Промоция в количката: за всеки следващ (втори, трети…) продукт автоматично още ${eurToBulgarianWords(snap.extraItemDiscountEur)} отстъпка.`,
+    );
+  }
+  lines.push(
+    "- Доставката е за сметка на купувача. НЕ измисляй други цени, сборове, проценти, безплатна доставка или подаръци.",
+  );
+  return lines.join("\n");
+}
+
+/** Full honest audit: Salafi commercial firewall + real-price guard. */
+function auditAdCopy(
+  storyBeats: string[],
+  productBeats: string[],
+  snap: NurPazarPricingSnapshot,
+  types: NurPazarProductType[],
+): { valid: boolean; violations: string[] } {
+  const violations: string[] = [];
+  const joined = [...storyBeats, ...productBeats].join(" ");
+  const halal = auditSalafiHalalCommercialAdText(joined);
+  violations.push(...halal.violations);
+  // Story sentences: any price there must also be real.
+  const storyPrice = auditNurPazarAdPrices(storyBeats.join(" "), snap);
+  violations.push(...storyPrice.violations);
+  // Product sentences: real prices only + the real price of every category must be spoken.
+  const prodPrice = auditNurPazarAdPrices(productBeats.join(" "), snap, { requireTypes: types });
+  violations.push(...prodPrice.violations);
+  return { valid: violations.length === 0, violations };
 }
 
 export async function buildNurPazarHalalAdScriptPlan(params: {
   campaignId?: string;
   customNote?: string;
   voiceChoice?: NurPremiumVoiceChoice | string;
+  /** Inject prices (tests). Default: live fetch from nurpazar.com with verified fallback. */
+  pricing?: NurPazarPricingSnapshot;
 }): Promise<NurPazarPreparedAdPlan> {
-  const campaign = getNurPazarCampaignPreset(params.campaignId);
-  const products = campaign.productIds
-    .map((id) => NUR_PAZAR_PRODUCTS[id])
-    .filter(Boolean);
+  const pricing = params.pricing ?? (await fetchNurPazarLivePricing());
+  const campaign = materializeNurPazarCampaign(getNurPazarCampaignTemplate(params.campaignId), pricing);
+  const products = priceNurPazarProducts(
+    campaign.productIds.map((id) => NUR_PAZAR_PRODUCTS[id]).filter(Boolean),
+    pricing,
+  );
+  const priceTypes = campaignPriceTypes(products);
+  console.log(
+    `💶 [nur-pazar-halal-ad] Реални цени (${pricing.source}): муск ${formatEurShort(pricing.byType.perfume.priceEur)} (от ${formatEurShort(pricing.byType.perfume.oldPriceEur)}) • килим ${formatEurShort(pricing.byType.rug.priceEur)} (от ${formatEurShort(pricing.byType.rug.oldPriceEur)}) • −${formatEurShort(pricing.extraItemDiscountEur)} за всеки следващ продукт`,
+  );
 
   const { archetype, outfitId, hasKufi, seedNonce } = pickFreshStoryArchetype(campaign, products);
 
@@ -997,40 +1166,48 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
   let storyBeatsBg: string[] = [...archetype.fallbackStoryBeatsBg];
   let productBeatsBg: [string, string] = [...campaign.defaultProductBeatsBg];
   let usedCustomAi = false;
+  let usedVerifiedPriceTemplate = true;
 
   const customNote = String(params.customNote || "").trim();
 
-  // ALWAYS generate a brand-new witty everyday story via Gemini 2.5 Flash whenever GEMINI_API_KEY is available!
+  // ALWAYS generate a brand-new witty everyday story via Gemini whenever GEMINI_API_KEY is available!
   if (process.env.GEMINI_API_KEY) {
     try {
       const prodSummary = products
-        .map((p) => `${p.nameBg} (${p.priceEur.toFixed(2)} € / ${p.priceBgnText} — ${p.notesBg})`)
+        .map(
+          (p) =>
+            `${p.nameBg} (${formatEurFull(p.priceEur)} / ${p.priceBgnText}, преди ${formatEurFull(p.oldPriceEur)} — ${p.notesBg})`,
+        )
         .join("; ");
 
       const sysPrompt = `Ти си креативен сценарист на кратки 2D анимирани стори реклами с тънък, чист и свеж ежедневен хумор за българския онлайн магазин „Нур Пазар“ (nurpazar.com).
 УНИКАЛЕН СЮЖЕТЕН SEED #${seedNonce}: Всеки път измисляй НАПЪЛНО НОВА, свежа и различна формулировка по зададената комична житейска ситуация!
 ПРОДУКТИ В КАМПАНИЯТА: ${prodSummary}.
 СЮЖЕТ И КОМИЧЕН ЪГЪЛ ЗА ТОЗИ ЕПИЗОД: ${archetype.humorPromptAngleBg}
-ДОСТАВКА: Еконт и Спиди с опция Преглед преди плащане. Линкът е в профила: nurpazar.com.
+ДОСТАВКА: Еконт и Спиди с опция Преглед преди плащане (за сметка на купувача). Линкът е в профила: nurpazar.com.
+
+РЕАЛНИ ЦЕНИ ОТ САЙТА (ЗАДЪЛЖИТЕЛНО ТОЧНО ТАКА — всяка грешна цена се отхвърля автоматично):
+${buildPriceFactsForPrompt(pricing, priceTypes)}
 
 СТРОГИ САЛАФИ ХАЛАЛ ПРАВИЛА (ЗАДЪЛЖИТЕЛНИ — 100% ФИЛТЪР):
 1. СТРОГО ЗАБРАНЕНО е използването на аяти от Корана, хадиси, името на Пророка, сподвижници, ангели, джамия, молитва, намаз, арабски думи, „по Сунната“, „садака джария“ или каквито и да е религиозни думи в търговска реклама!
-2. СТРОГО ЗАБРАНЕНИ са клетви („Валлахи“, „кълна се“, „Бога ми“) и фалшиви трикове („само днес“, „последна бройка“).
+2. СТРОГО ЗАБРАНЕНИ са клетви („Валлахи“, „кълна се“, „Бога ми“) и фалшиви трикове („само днес“, „последна бройка“, измислени таймери).
 3. ЧИСТ ХАЛАЛ ХУМОР: Използвай остроумен, симпатичен наблюдателен хумор от реалното ежедневие („Знаеш ли онзи момент, когато...“, „Всеки е виждал как...“, „Представи си...“) — БЕЗ лъжи, БЕЗ подигравки към хора и БЕЗ груб език!
-4. Напиши ТОЧНО 4 кратки динамични изречения за историята (storyBeats — общо ~44-58 думи, за да се сменят бързо 5 различни анимационни кадъра!) + ТОЧНО 2 ясни и честни изречения за продукта (productBeats — с точната цена: десет евро за муск шест милилитра без алкохол / петнадесет евро за кадифен килим седемдесет на сто и десет сантиметра с противоплъзгащ гръб, и поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед).
-5. Пиши числата с думи на естествен книжовен български за перфектна студийна дикция (без тирета и без емоджита в текста за четене).
+4. Напиши ТОЧНО 4 кратки динамични изречения за историята (storyBeats — общо ~44-58 думи, БЕЗ цени) + ТОЧНО 2 ясни и честни изречения за продукта (productBeats): изречение 5 с продукта и ТОЧНАТА цена от горния списък${priceTypes.length > 1 ? " (за ВСЕКИ вид продукт)" : ""}; изречение 6 с ${pricing.extraItemDiscountEur > 0 ? `промоцията „още ${eurToBulgarianWords(pricing.extraItemDiscountEur)} отстъпка за всеки следващ продукт в количката“ и ` : ""}поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед.
+5. Пиши ВСИЧКИ числа и цени с думи на естествен книжовен български (напр. „${eurToBulgarianWords(pricing.byType.perfume.priceEur)}“) за перфектна студийна дикция — без цифри, без знака €, без тирета и без емоджита.
 
 Върни САМО валиден JSON:
 {
   "storyBeats": ["Забавно изречение 1 (кукичка)", "Изречение 2 (комичният ежедневен проблем)", "Изречение 3 (умният обрат)", "Изречение 4 (усещането с решението)"],
-  "productBeats": ["Изречение 5 с точния продукт и цена в евро", "Изречение 6 за поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед"]
+  "productBeats": ["Изречение 5 с точния продукт и реалната цена в евро", "Изречение 6 с отстъпката за следващ продукт и поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед"]
 }`;
 
       let nextUserPrompt = customNote
         ? `Създай нов забавен сценарий (Seed #${seedNonce}) с този допълнителен акцент от собственика: ${customNote}`
         : `Създай нов, свеж и различен сценарий с лек ежедневен хумор за Seed #${seedNonce}.`;
 
-      for (let scriptAttempt = 1; scriptAttempt <= 3; scriptAttempt++) {
+      let bestCleanStory: string[] | null = null;
+      for (let scriptAttempt = 1; scriptAttempt <= 4; scriptAttempt++) {
         const raw = await geminiChat(
           "gemini-2.5-flash",
           [
@@ -1042,37 +1219,60 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
         const clean = raw.replace(/```json\s*|\s*```/g, "").trim();
         const sIdx = clean.indexOf("{");
         const eIdx = clean.lastIndexOf("}");
-        if (sIdx !== -1 && eIdx > sIdx) {
-          const parsed = JSON.parse(clean.slice(sIdx, eIdx + 1));
-          if (
-            Array.isArray(parsed.storyBeats) &&
-            parsed.storyBeats.length >= 3 &&
-            parsed.storyBeats.length <= 5 &&
-            Array.isArray(parsed.productBeats) &&
-            parsed.productBeats.length === 2
-          ) {
-            const candStory = parsed.storyBeats
-              .map((s: any) => String(s || "").trim())
-              .filter((s: string) => s.length >= 14);
-            const candProd = parsed.productBeats.map((s: any) => String(s || "").trim()) as [
-              string,
-              string,
-            ];
-            const joinedCand = [...candStory, ...candProd].join(" ");
-            const audit = auditSalafiHalalCommercialAdText(joinedCand);
-            if (audit.valid && candStory.length >= 3 && candProd.every((s) => s.length >= 20)) {
-              storyBeatsBg = candStory;
-              productBeatsBg = candProd;
-              usedCustomAi = true;
-              break;
-            } else {
-              console.warn(
-                `🛡️ [Нур Пазар Салафи Скрипт Инспектор — Кръг ${scriptAttempt}/3] Засечени нарушения (${audit.violations.join("; ")}) -> автоматична поправка...`,
-              );
-              nextUserPrompt = `Предишният сценарий беше върнат от Салафи Халал Инспектора заради: ${audit.violations.join("; ")}. Пренапиши сценария напълно ЧИСТО без нито една забранена дума (0% музика/танци/песни, 0% религия/джамии/клетви), като запазиш свежия ежедневен хумор!\nПредишен вариант:\n${joinedCand}`;
-            }
-          }
+        if (sIdx === -1 || eIdx <= sIdx) continue;
+        let parsed: any;
+        try {
+          parsed = JSON.parse(clean.slice(sIdx, eIdx + 1));
+        } catch {
+          continue;
         }
+        if (
+          !Array.isArray(parsed.storyBeats) ||
+          parsed.storyBeats.length < 3 ||
+          parsed.storyBeats.length > 5 ||
+          !Array.isArray(parsed.productBeats) ||
+          parsed.productBeats.length !== 2
+        ) {
+          continue;
+        }
+        const candStory = parsed.storyBeats
+          .map((s: any) => String(s || "").trim())
+          .filter((s: string) => s.length >= 14);
+        const candProd = parsed.productBeats.map((s: any) => String(s || "").trim()) as [string, string];
+        if (candStory.length < 3 || !candProd.every((s) => s.length >= 20)) continue;
+
+        const audit = auditAdCopy(candStory, candProd, pricing, priceTypes);
+        if (audit.valid) {
+          storyBeatsBg = candStory;
+          productBeatsBg = candProd;
+          usedCustomAi = true;
+          usedVerifiedPriceTemplate = false;
+          break;
+        }
+
+        // Remember a clean, funny story even if the price sentences were wrong.
+        const storyOnly = auditAdCopy(candStory, [], pricing, []);
+        if (storyOnly.valid) bestCleanStory = candStory;
+
+        console.warn(
+          `🛡️ [Нур Пазар Скрипт Инспектор — Кръг ${scriptAttempt}/4] Засечени нарушения (${audit.violations.join("; ")}) -> автоматична поправка...`,
+        );
+        nextUserPrompt = `Предишният сценарий беше върнат от инспектора заради: ${audit.violations.join("; ")}.
+Пренапиши сценария напълно ЧИСТО (0% музика/танци/песни, 0% религия/джамии/клетви) и с ТОЧНИТЕ реални цени:
+${buildPriceFactsForPrompt(pricing, priceTypes)}
+Запази свежия ежедневен хумор!
+Предишен вариант:
+${[...candStory, ...candProd].join(" ")}`;
+      }
+
+      if (!usedCustomAi && bestCleanStory) {
+        // Keep the AI humor, but speak the verified real-price product sentences.
+        storyBeatsBg = bestCleanStory;
+        usedCustomAi = true;
+        usedVerifiedPriceTemplate = true;
+        console.warn(
+          "💶 [nur-pazar-halal-ad] AI цените не минаха проверката → използвам AI историята + проверените изречения с реалните цени.",
+        );
       }
     } catch (err) {
       console.warn("[nur-pazar-halal-ad] AI story generation skipped, using audited archetype:", err);
@@ -1080,16 +1280,22 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
   }
 
   const fullSpokenScriptBg = [...storyBeatsBg, ...productBeatsBg].join(" ");
-  const finalAudit = auditSalafiHalalCommercialAdText(fullSpokenScriptBg);
+  const finalAudit = auditAdCopy(storyBeatsBg, productBeatsBg, pricing, priceTypes);
   if (!finalAudit.valid) {
     throw new Error(
-      `Салафи Халал защитата блокира рекламния скрипт: ${finalAudit.violations.join("; ")}`,
+      `Защитата блокира рекламния скрипт (халал/цени): ${finalAudit.violations.join("; ")}`,
     );
   }
 
-  const priceSummaryLines = products.map(
-    (p) => `• ${p.nameBg} — ${p.priceEur.toFixed(2)} € (${p.priceBgnText}) • ${p.notesBg}`,
-  );
+  const promoLine =
+    pricing.extraItemDiscountEur > 0
+      ? `🎁 −${formatEurFull(pricing.extraItemDiscountEur)} допълнителна отстъпка за всеки следващ продукт в количката (автоматично).`
+      : "";
+
+  const priceSummaryLines = products.map((p) => {
+    const was = p.oldPriceEur > p.priceEur ? ` вместо ${formatEurFull(p.oldPriceEur)}` : "";
+    return `• ${p.nameBg} — ${formatEurFull(p.priceEur)} (${p.priceBgnText})${was} • ${p.notesBg}`;
+  });
 
   const hookTeaserLine = storyBeatsBg[0] || "";
   const captionBg = [
@@ -1097,21 +1303,37 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
     `🛍️ НУР ПАЗАР — ${campaign.labelBg.replace(/^[^\p{L}\p{N}]+\s*/u, "")}`,
     "",
     ...priceSummaryLines,
+    ...(promoLine ? [promoLine] : []),
     "📦 Изпращане с Еконт и Спиди с опция Преглед (доставката е за сметка на купувача).",
     "🔗 Поръчайте директно от линка в профила → nurpazar.com",
     "",
     campaign.hashtags,
   ].join("\n");
 
+  const musk = pricing.byType.perfume;
+  const rug = pricing.byType.rug;
+  const wasTxt = (pp: { priceEur: number; oldPriceEur: number }) =>
+    pp.oldPriceEur > pp.priceEur ? ` вместо ${formatEurFull(pp.oldPriceEur)}` : "";
   const pinnedCommentBg = [
     `Здравейте! Всички налични модели и бърза поръчка с Еконт или Спиди (с опция Преглед) са в линка в профила ни → nurpazar.com`,
-    `• Муск парфюми за мазане Al-Rehab (6 ml рол-он, 0% алкохол): 10.00 € (19.56 лв.)`,
-    `• Кадифен килим с противоплъзгащ гръб (~70×110 см): 15.00 € (29.34 лв.)`,
+    `• Муск парфюми за мазане Al-Rehab (6 ml рол-он, 0% алкохол): ${formatEurFull(musk.priceEur)} (${formatBgnText(musk.priceEur)})${wasTxt(musk)}`,
+    `• Кадифен килим с противоплъзгащ гръб (~70×110 см): ${formatEurFull(rug.priceEur)} (${formatBgnText(rug.priceEur)})${wasTxt(rug)}`,
+    ...(promoLine ? [promoLine] : []),
   ].join("\n");
 
   const capAudit = auditSalafiHalalCommercialAdText(captionBg);
   if (!capAudit.valid) {
     throw new Error(`Салафи Халал защитата блокира описанието: ${capAudit.violations.join("; ")}`);
+  }
+  for (const [label, txt] of [
+    ["описанието", captionBg],
+    ["закачения коментар", pinnedCommentBg],
+    ["заглавието", `${campaign.labelBg}\n${campaign.topHeadlineBg}`],
+  ] as const) {
+    const pa = auditNurPazarAdPrices(txt, pricing);
+    if (!pa.valid) {
+      throw new Error(`Ценовата защита блокира ${label}: ${pa.violations.join("; ")}`);
+    }
   }
 
   return {
@@ -1129,6 +1351,9 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
     pinnedCommentBg,
     auditPassed: true,
     usedCustomAi,
+    pricing,
+    priceTypes,
+    usedVerifiedPriceTemplate,
   };
 }
 
@@ -1364,6 +1589,92 @@ async function synthesizeCleanBulgarianVoiceover(params: {
 }
 
 // ============================================================================
+// LISTEN-BACK PRICE CHECK: transcribe the narration and verify spoken prices
+// ============================================================================
+
+export interface SpokenPriceCheckResult {
+  checked: boolean;
+  valid: boolean;
+  transcript: string;
+  violations: string[];
+  wrongAmounts: string[];
+}
+
+export async function transcribeNarrationWithGemini(audioPath: string): Promise<string | null> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || !fs.existsSync(audioPath)) return null;
+  const audioB64 = (await fsp.readFile(audioPath)).toString("base64");
+  const mimeType = audioPath.endsWith(".m4a") ? "audio/mp4" : "audio/mpeg";
+  const preferred = process.env.NUR_PAZAR_TRANSCRIBE_MODEL?.trim();
+  const models = [
+    ...(preferred ? [preferred] : []),
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash",
+  ];
+  for (const model of models) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 60_000);
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    text: "Транскрибирай ДОСЛОВНО този български запис. Пиши всички числа и цени С ДУМИ точно както са изговорени (напр. „девет евро“). Върни само текста, без коментари.",
+                  },
+                  { inlineData: { mimeType, data: audioB64 } },
+                ],
+              },
+            ],
+            generationConfig: { temperature: 0 },
+          }),
+        },
+      ).finally(() => clearTimeout(timer));
+      if (!res.ok) continue;
+      const json: any = await res.json();
+      const text = (json?.candidates?.[0]?.content?.parts || [])
+        .filter((p: any) => typeof p?.text === "string" && !p?.thought)
+        .map((p: any) => p.text)
+        .join("")
+        .trim();
+      if (text.length > 20) return text;
+    } catch {
+      /* try next model */
+    }
+  }
+  return null;
+}
+
+async function verifySpokenPricesInNarration(params: {
+  audioPath: string;
+  pricing: NurPazarPricingSnapshot;
+  priceTypes: NurPazarProductType[];
+}): Promise<SpokenPriceCheckResult> {
+  const transcript = await transcribeNarrationWithGemini(params.audioPath);
+  if (!transcript) {
+    return { checked: false, valid: true, transcript: "", violations: [], wrongAmounts: [] };
+  }
+  const audit = auditNurPazarAdPrices(transcript, params.pricing, {
+    requireTypes: params.priceTypes,
+  });
+  return {
+    checked: true,
+    valid: audit.valid,
+    transcript,
+    violations: audit.violations,
+    wrongAmounts: audit.wrongAmounts,
+  };
+}
+
+// ============================================================================
 // MULTI-SHOT EDL BUILDER (7–8 DYNAMIC SHOTS SYNCED TO SENTENCE TIMESTAMPS!)
 // ============================================================================
 
@@ -1450,6 +1761,10 @@ function buildDynamicCinemaShots(params: {
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
+}
+
+function round2Eur(n: number): number {
+  return Math.round(n * 100) / 100;
 }
 
 function clamp01(v: number): number {
@@ -1736,6 +2051,7 @@ function drawBoutiqueProductShowcaseAct2(params: {
   totalDurationSec: number;
   displayFont: string;
   bodyFont: string;
+  pricing: NurPazarPricingSnapshot;
 }) {
   const {
     ctx,
@@ -1746,6 +2062,7 @@ function drawBoutiqueProductShowcaseAct2(params: {
     totalDurationSec,
     displayFont,
     bodyFont,
+    pricing,
   } = params;
   const actLocalT = Math.max(0, tSec - act2StartSec);
   const actDur = Math.max(3, totalDurationSec - act2StartSec);
@@ -1824,28 +2141,67 @@ function drawBoutiqueProductShowcaseAct2(params: {
   drawRoundedRect(ctx, imgX, imgY, imgW, imgH, 20);
   ctx.stroke();
 
-  const pricePillW = 248;
-  const pricePillH = 74;
+  // REAL PRICE PILL: crossed-out old store price + discount chip + current price + BGN
+  const hasOldPrice = heroProd.oldPriceEur > heroProd.priceEur + 0.001;
+  const pricePillW = 268;
+  const pricePillH = hasOldPrice ? 112 : 78;
   const pricePillX = imgX + imgW - pricePillW - 14;
   const pricePillY = imgY + imgH - pricePillH - 14;
+  const pillPop = easeOutBackSoft(clamp01((actLocalT - 0.18) / 0.42));
+  ctx.save();
+  ctx.translate(pricePillX + pricePillW / 2, pricePillY + pricePillH / 2);
+  ctx.scale(0.86 + 0.14 * pillPop, 0.86 + 0.14 * pillPop);
+  ctx.translate(-(pricePillX + pricePillW / 2), -(pricePillY + pricePillH / 2));
   drawRoundedRect(ctx, pricePillX, pricePillY, pricePillW, pricePillH, 16);
-  ctx.fillStyle = "rgba(24, 18, 14, 0.95)";
+  ctx.fillStyle = "rgba(24, 18, 14, 0.96)";
   ctx.fill();
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2.4;
   ctx.strokeStyle = "#E7BE7E";
   ctx.stroke();
 
   ctx.textAlign = "center";
-  ctx.font = `900 31px ${displayFont}`;
+  ctx.textBaseline = "middle";
+  const pillCx = pricePillX + pricePillW / 2;
+  let rowY = pricePillY + 22;
+  if (hasOldPrice) {
+    const oldTxt = formatEurFull(heroProd.oldPriceEur);
+    const diffTxt = `-${formatEurShort(round2Eur(heroProd.oldPriceEur - heroProd.priceEur))}`;
+    ctx.font = `700 19px ${bodyFont}`;
+    const oldW = ctx.measureText(oldTxt).width;
+    ctx.font = `900 16px ${displayFont}`;
+    const chipW = ctx.measureText(diffTxt).width + 18;
+    const rowW = oldW + 12 + chipW;
+    const oldX = pillCx - rowW / 2;
+    ctx.font = `700 19px ${bodyFont}`;
+    ctx.fillStyle = "rgba(245, 234, 218, 0.62)";
+    ctx.textAlign = "left";
+    ctx.fillText(oldTxt, oldX, rowY);
+    ctx.strokeStyle = "rgba(232, 92, 72, 0.95)";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(oldX - 2, rowY + 1);
+    ctx.lineTo(oldX + oldW + 2, rowY - 1);
+    ctx.stroke();
+    const chipX = oldX + oldW + 12;
+    drawRoundedRect(ctx, chipX, rowY - 13, chipW, 26, 13);
+    ctx.fillStyle = "#C9443A";
+    ctx.fill();
+    ctx.font = `900 16px ${displayFont}`;
+    ctx.fillStyle = "#FFF6EA";
+    ctx.textAlign = "center";
+    ctx.fillText(diffTxt, chipX + chipW / 2, rowY + 1);
+    rowY += 34;
+  } else {
+    rowY += 6;
+  }
+  ctx.textAlign = "center";
+  ctx.font = `900 36px ${displayFont}`;
   ctx.fillStyle = "#FFE0A3";
-  ctx.fillText(
-    `${heroProd.priceEur.toFixed(2)} €`,
-    pricePillX + pricePillW / 2,
-    pricePillY + 28,
-  );
+  ctx.fillText(formatEurFull(heroProd.priceEur), pillCx, rowY);
   ctx.font = `700 17px ${bodyFont}`;
   ctx.fillStyle = "rgba(255, 248, 237, 0.88)";
-  ctx.fillText(heroProd.priceBgnText, pricePillX + pricePillW / 2, pricePillY + 55);
+  ctx.fillText(heroProd.priceBgnText, pillCx, rowY + 30);
+  ctx.restore();
 
   if (products.length > 1) {
     const thumbSize = 62;
@@ -1873,6 +2229,28 @@ function drawBoutiqueProductShowcaseAct2(params: {
   noteLines.forEach((ln, lIdx) => {
     ctx.fillText(ln, cardLeft + 30, imgY + imgH + 84 + lIdx * 28);
   });
+
+  // Real cart promo from nurpazar.com: -2 € for every next product in the cart
+  if (pricing.extraItemDiscountEur > 0) {
+    const promoY = cardY + cardH - 60;
+    const promoGlow = 0.5 + 0.5 * Math.sin(actLocalT * 2.6);
+    drawRoundedRect(ctx, cardLeft + 26, promoY, cardWidth - 52, 42, 12);
+    ctx.fillStyle = `rgba(201, 68, 58, ${(0.78 + 0.12 * promoGlow).toFixed(3)})`;
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "rgba(255, 226, 190, 0.85)";
+    ctx.stroke();
+    ctx.font = `900 19px ${displayFont}`;
+    ctx.fillStyle = "#FFF6EA";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(
+      `ОЩЕ -${formatEurShort(pricing.extraItemDiscountEur)} ЗА ВСЕКИ СЛЕДВАЩ ПРОДУКТ В КОЛИЧКАТА`,
+      cardLeft + cardWidth / 2,
+      promoY + 22,
+    );
+    ctx.textAlign = "left";
+  }
 
   // Progressive 3-step delivery & Bio-Link CTA Card (Act 2B)
   const ctaDelay = 0.22;
@@ -1945,7 +2323,11 @@ function drawBoutiqueProductShowcaseAct2(params: {
 
     ctx.font = `800 22px ${displayFont}`;
     ctx.fillStyle = "#2C1E12";
-    ctx.fillText("nurpazar.com  •  Муск 10 € | Килими 15 €", cardLeft + cardWidth / 2, btnY + 66);
+    ctx.fillText(
+      `nurpazar.com  •  Муск ${formatEurShort(pricing.byType.perfume.priceEur)}  |  Килим ${formatEurShort(pricing.byType.rug.priceEur)}`,
+      cardLeft + cardWidth / 2,
+      btnY + 66,
+    );
   }
 
   ctx.restore();
@@ -1965,6 +2347,7 @@ export interface RenderNurPazarHalalAdResult {
   voiceUsed: string;
   plan: NurPazarPreparedAdPlan;
   usedEdgeTts: boolean;
+  spokenPriceCheck: SpokenPriceCheckResult;
 }
 
 export async function renderNurPazarHalalStoryAdToMp4(params: {
@@ -1989,11 +2372,49 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
     });
 
     // 2. Synthesize Studio-Grade Bulgarian Male Voiceover via Gemini Studio TTS (0% music)
-    const ttsRes = await synthesizeCleanBulgarianVoiceover({
-      spokenText: adPlan.fullSpokenScriptBg,
-      preferredVoice: adPlan.preferredVoice,
-      workDir,
-    });
+    //    + LISTEN BACK: transcribe the voice and verify the real prices are actually spoken.
+    let ttsRes: Awaited<ReturnType<typeof synthesizeCleanBulgarianVoiceover>> | null = null;
+    let spokenPriceCheck: SpokenPriceCheckResult = {
+      checked: false,
+      valid: true,
+      transcript: "",
+      violations: [],
+      wrongAmounts: [],
+    };
+    const voiceRotation = [
+      adPlan.preferredVoice,
+      ...VERIFIED_MALE_PREMIUM_VOICES.filter((v) => v !== adPlan.preferredVoice),
+    ];
+    for (let ttsAttempt = 1; ttsAttempt <= 3; ttsAttempt++) {
+      const attemptDir = path.join(workDir, `tts_${ttsAttempt}`);
+      await fsp.mkdir(attemptDir, { recursive: true });
+      ttsRes = await synthesizeCleanBulgarianVoiceover({
+        spokenText: adPlan.fullSpokenScriptBg,
+        preferredVoice: voiceRotation[(ttsAttempt - 1) % voiceRotation.length],
+        workDir: attemptDir,
+      });
+      if (ttsRes.ttsEngineUsed === "silent_offline_fallback") break;
+      spokenPriceCheck = await verifySpokenPricesInNarration({
+        audioPath: ttsRes.audioPath,
+        pricing: adPlan.pricing,
+        priceTypes: adPlan.priceTypes,
+      });
+      if (!spokenPriceCheck.checked || spokenPriceCheck.valid) break;
+      console.warn(
+        `🎧 [Ценова проверка на гласа — опит ${ttsAttempt}/3] Чута грешна/липсваща цена: ${spokenPriceCheck.violations.join("; ")} → нов запис...`,
+      );
+    }
+    if (!ttsRes) throw new Error("TTS не върна аудио");
+    if (spokenPriceCheck.checked && spokenPriceCheck.wrongAmounts.length > 0) {
+      throw new Error(
+        `Гласът изговаря грешна цена (${spokenPriceCheck.wrongAmounts.join(", ")}) — рекламата НЕ се публикува. Транскрипция: ${spokenPriceCheck.transcript}`,
+      );
+    }
+    if (spokenPriceCheck.checked) {
+      console.log(
+        `🎧 [nur-pazar-halal-ad] Ценова проверка на гласа: ${spokenPriceCheck.valid ? "✅ реалните цени са изговорени правилно" : `⚠️ ${spokenPriceCheck.violations.join("; ")}`}`,
+      );
+    }
 
     const totalDurationSec = Number((ttsRes.audioDurationSec + 1.15).toFixed(2));
     const storyWordCount = adPlan.storyBeatsBg.join(" ").split(/\s+/).filter(Boolean).length;
@@ -2033,7 +2454,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
     });
 
     const productSummaryBg = adPlan.products
-      .map((p) => `${p.nameBg} (${p.priceEur.toFixed(2)} € — ${p.notesBg})`)
+      .map((p) => `${p.nameBg} (${formatEurFull(p.priceEur)} — ${p.notesBg})`)
       .join("; ");
 
     const liveScenes = await generateNurPazarLiveStoryScenes({
@@ -2043,6 +2464,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       primaryOutfitId: adPlan.outfitId,
       hasKufi: adPlan.hasKufi,
       maxSalafiRepairRounds: 4,
+      pricing: adPlan.pricing,
     });
     console.log(`🛡️ [nur-pazar-halal-ad] ${liveScenes.salafiReport.summaryBg}`);
 
@@ -2207,6 +2629,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
                 totalDurationSec,
                 displayFont,
                 bodyFont,
+                pricing: adPlan.pricing,
               });
             }
 
@@ -2303,6 +2726,9 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       `ЖИВ КОД НА АНИМАЦИЯТА: ${liveScenes.liveCodedCount}/${act1CinemaShots.length} живи 60fps сцени (0 записани действия!)`,
       `САЛАФИ ХАЛАЛ ИНСПЕКТОР: ${liveScenes.salafiReport.summaryBg}`,
       `ПРЕМИУМ ГЛАС: ${ttsRes.ttsEngineUsed} (${ttsRes.voiceUsed})`,
+      `РЕАЛНИ ЦЕНИ (${adPlan.pricing.source}, ${adPlan.pricing.fetchedAtIso}): муск ${formatEurShort(adPlan.pricing.byType.perfume.priceEur)} вместо ${formatEurShort(adPlan.pricing.byType.perfume.oldPriceEur)} • килим ${formatEurShort(adPlan.pricing.byType.rug.priceEur)} вместо ${formatEurShort(adPlan.pricing.byType.rug.oldPriceEur)} • -${formatEurShort(adPlan.pricing.extraItemDiscountEur)} за всеки следващ продукт`,
+      `ЦЕНОВА ПРОВЕРКА НА ГЛАСА: ${spokenPriceCheck.checked ? (spokenPriceCheck.valid ? "✅ ИЗГОВОРЕНИ ПРАВИЛНО" : `⚠️ ${spokenPriceCheck.violations.join("; ")}`) : "не е проверено (транскрипцията не беше налична)"}`,
+      `ИЗГОВОРЕН ТЕКСТ: ${adPlan.fullSpokenScriptBg}`,
       `БРОЙ СЦЕНИ / КАДРИ: ${totalShotCount} динамични кадъра + Zero-Slip IK филмова походка`,
       `САЛАФИ ХАЛАЛ ОДИТ: 100% ИЗПЪЛНЕН (0% Коран/Хадис в реклама • 0% Музика • 0% Лица • 0% Клетви)`,
     ].join("\n");
@@ -2325,6 +2751,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       voiceUsed: ttsRes.voiceUsed,
       plan: adPlan,
       usedEdgeTts: ttsRes.usedEdgeTts,
+      spokenPriceCheck,
     };
   } finally {
     await fsp.rm(workDir, { recursive: true, force: true }).catch(() => {});
