@@ -40,6 +40,14 @@ async function runTests() {
     const res = auditSalafiHalalCommercialAdText(bad);
     assert.equal(res.valid, false, `Firewall трябваше да блокира: "${bad}"`);
   }
+  const cleanCyrillicSample =
+    "Чистите парфюмни масла на Нур Пазар ухаят нежно от сутринта до краят на деня, дори докато пиеш чаят си.";
+  const cleanRes = auditSalafiHalalCommercialAdText(cleanCyrillicSample);
+  assert.equal(
+    cleanRes.valid,
+    true,
+    `Firewall не трябва да блокира обикновени думи като 'ухаят'/'чаят': ${cleanRes.violations.join(", ")}`,
+  );
   console.log("✅ 2/6: Салафи Халал защитната стена блокира 100% смесването на Коран/хадиси/клетви с реклама.");
 
   // 3. Biomechanical Zero-Slip IK Film Walk Cycle verification (0.00px moonwalking, real Contact->Down->Passing->Up)
@@ -74,7 +82,7 @@ async function runTests() {
   );
   console.log("✅ 3/6: Филмовата 2-Bone IK походка премина биомеханичния тест (0.00 px плъзгане, Contact→Down→Passing→Up).");
 
-  // 4. Consecutive renders produce DIFFERENT stories & archetypes every single time!
+  // 4. Consecutive renders produce DIFFERENT stories & archetypes + >=3 camera framings & >=5 actions!
   const savedGeminiKey = process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_API_KEY;
   try {
@@ -95,11 +103,21 @@ async function runTests() {
       assert.ok(plan.fullSpokenScriptBg.length > 110);
       assert.ok(plan.captionBg.includes("nurpazar.com"));
       assert.ok(plan.captionBg.includes("Еконт и Спиди"));
+      const distinctFramings = new Set(plan.shotTemplates.map((s) => s.framing).filter(Boolean));
+      const distinctActions = new Set(plan.shotTemplates.map((s) => s.action));
+      assert.ok(
+        distinctFramings.size >= 3,
+        `Очаквани поне 3 различни ракурса на камерата в ${camp.id}, получени: ${[...distinctFramings].join(", ")}`,
+      );
+      assert.ok(
+        distinctActions.size >= 5,
+        `Очаквани поне 5 различни действия на героя в ${camp.id}, получени: ${[...distinctActions].join(", ")}`,
+      );
     }
   } finally {
     if (savedGeminiKey) process.env.GEMINI_API_KEY = savedGeminiKey;
   }
-  console.log("✅ 4/6: Всеки следващ рендер избира различно забавно стори и преминава Салафи Халал одита.");
+  console.log("✅ 4/6: Всеки следващ рендер избира различно забавно стори с >=3 ракурса и >=5 действия.");
 
   // 5. Real Live AI Story + Premium Gemini Studio TTS + 1080×1920 @ 60fps MP4 Render Test!
   const tmpOut = path.resolve(os.tmpdir(), "nur-pazar-premium-film-test");

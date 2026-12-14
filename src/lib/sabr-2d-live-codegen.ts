@@ -281,6 +281,19 @@ export async function compileSabrLiveCode(
     const invokeScript = new vm.Script("__fn(__ctx, __api, __p, __t, __voice);");
     sandbox.__fn = rawFn;
 
+    // Static analysis of api.actor(...) first argument to guarantee 0.00px foot-slip whether static x or api.lerp(x0, x1, p) is used!
+    const lerpActorMatch =
+      /\bapi\s*\.\s*actor\s*\(\s*api\s*\.\s*lerp\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,/.exec(
+        sanitized.code,
+      );
+    const detectedWalkSpan = lerpActorMatch
+      ? { startX: Number(lerpActorMatch[1]), endX: Number(lerpActorMatch[2]) }
+      : undefined;
+    const actorCallMatch = /\bapi\s*\.\s*actor\s*\(([^,]+),/.exec(sanitized.code);
+    const staticActorX = actorCallMatch
+      ? !/\b(?:p|t)\b/.test(actorCallMatch[1])
+      : false;
+
     const compiledFn: CompiledSabrLiveBeatFn = (ctx, p, t, voice, beat, wordPulse01) => {
       // Strictly gate actor rendering on Salafi spoken-text lock & explicit allowActor (NOT fallback 16-world inanimate flag!)
       const effectiveAllowActor =
@@ -294,6 +307,7 @@ export async function compileSabrLiveCode(
         0,
         Math.min(1, Number.isFinite(wordPulse01 as number) ? (wordPulse01 as number) : safeVoice * 0.6),
       );
+      const beatDurationSec = Math.max(1.2, (Number(beat.endSec) || 3.1) - (Number(beat.startSec) || 0));
 
       const api = createSabrLiveCanvasApi(ctx, {
         p: safeP,
@@ -303,6 +317,9 @@ export async function compileSabrLiveCode(
         beatSeed: (opts.beatSeed ?? 1) + beat.beatIndex * 37,
         allowActor: effectiveAllowActor,
         allowBirthTopic: opts.allowBirthTopic,
+        beatDurationSec,
+        staticActorX,
+        detectedWalkSpan,
       });
 
       ctx.save();
@@ -719,7 +736,7 @@ async function planLiveBeatBlueprints(params: {
 GOAL: Design a BRAND-NEW, STUDIO-CINEMA visual storyboard where EVERY SINGLE BEAT literally illustrates WHAT IS BEING SPOKEN in that exact Bulgarian beat — with rich 3-Act color evolution, 4-plane 2.5D parallax depth, and ZERO repetitive compositions!
 
 STRICT SALAFI VISUAL RULES (NON-NEGOTIABLE):
-1. ZERO human silhouettes whenever allowActor=FALSE (Prophets, Bulgarian Salawat like "мир да бъде с него", Sahabah, Angels, Allah's Essence/Throne, Quran intros). Even when allowActor=TRUE, keep ~55–65% of beats as PURE INANIMATE LIVING SCENES (architecture, nature, light, symbolic Islamic objects) and use the dignified faceless cloaked believer silhouette ONLY when the spoken text directly describes a human believer's experience (praying, making dua, walking with lantern/umbrella/suitcase, sitting in reflection, reading Mushaf).
+1. ZERO human silhouettes whenever allowActor=FALSE (Prophets, Bulgarian Salawat like "мир да бъде с него", Sahabah, Angels, Allah's Essence/Throne, Quran intros). When allowActor=TRUE, mix ~45–55% PURE INANIMATE LIVING SCENES (architecture, nature, light, symbolic Islamic objects) with ~45–55% RICH VARIED BELIEVER ACTIVITIES so the character performs many distinct, meaningful Islamic & everyday actions across different camera angles (making Wudu at a shadirvan spout, placing golden Sadaqah charity into a carved chest, comforting a seated Muslim brother on the shoulder, writing reflections with a reed qalam at a candlelit walnut desk, pouring warm hospitality tea, setting down a heavy stone burden in relief, planting a young olive sapling, pushing open sanctuary doors, gazing at the dawn horizon with a wooden traveler's staff, walking briskly across a mosque courtyard, walking with lantern/umbrella/suitcase, reading Mushaf, turning away from a phone, or performing authentic Sunnah Salah pillars) — NEVER repeating the same actor action twice in one video!
 2. ZERO faces, eyes, eyebrows, noses, mouths, ears, fingers, or realistic human anatomy.
 3. ZERO tasbih / prayer beads / misbaha / rosary beads.
 4. ZERO Aladdin / genie spouted magic oil lamps (ONLY vertical architectural hanging mosque lanterns or simple pillar candles!).
@@ -730,8 +747,8 @@ STRICT SALAFI VISUAL RULES (NON-NEGOTIABLE):
 STUDIO CINEMATOGRAPHY & ANTI-REPETITION MANDATE:
 - Video Nonce: ${videoNonce} | 3-Act Color Script: ${aestheticArc}
 - EVOLVE THE SKY PALETTE across Act I -> Act II -> Act III following the 3-Act Color Script! Do NOT reuse generic #0B162C dark navy on every beat!
-- ROTATE CAMERA SHOTS & SET-PIECES:
-  * NEVER repeat the same \`cameraShot\`, \`foregroundFraming\`, or \`focalSubject\` on consecutive beats!
+- ROTATE CAMERA SHOTS & SET-PIECES DRAMATICALLY:
+  * NEVER repeat the same \`cameraShot\`, \`foregroundFraming\`, or \`focalSubject\` on consecutive beats! Cut dynamically between \`wide_establishing\`, \`medium_framed\` (knee-up character/prop framing), \`close_focal\` (tight dramatic detail on hands/water/coin/qalam/tea/mushaf/hourglass), \`low_angle_monumental\`, and \`foreground_parallax\` (lateral tracking follow)!
   * Use single-doorway \`arch\` at most TWICE in the entire video! Rotate richly across: colonnaded \`courtyardArcade\`, marble \`fountain\` shadirvan, ornate \`mihrab\` Qibla niche, slender \`minaret\` against sky, carved \`lecternTable\` with \`qalamScroll\`/\`mushaf\`/\`candle\`, wind-swept \`oliveTree\` ridge, lateen \`boat\` on \`sea_waves\`, stone \`bridge\` over mist, desert \`tent\` & dunes, \`hourglass\`, \`sundial\`, \`scale\` of justice, purifying \`heartVessel\`, \`seedToSprout\` in cracked earth, glowing \`pathway\` into mountains!
 - For EVERY beat, specify ONE unique \`customDrawnElement\` (bespoke custom-coded animated detail literally matching the spoken Bulgarian metaphor — e.g. golden rain droplets soaking into cracked clay, dark rust dissolving off a radiant vessel, stone bridge keystone locking into place, warm footsteps of light trailing along a mountain path, storm clouds parting to reveal a golden horizon, etc.).
 
@@ -838,8 +855,13 @@ For each beat blueprint below, write clean, self-contained, 36–74 line JavaScr
 ${SABR_LIVE_API_PROMPT_REFERENCE}
 
 MANDATORY 4-PLANE 2.5D STUDIO COMPOSITION PATTERN:
-1. PLANE 1 — CAMERA & SKY (TOP OF CODE):
-   - Call \`api.camera(zoom, panX, panY, rotDeg)\` ONCE at the top with smooth 60fps easing across \`p\` (e.g. \`api.camera(api.lerp(1.0, 1.10, api.easeInOut(p)), api.lerp(-20, 20, p), 0, 0)\`).
+1. PLANE 1 — MULTI-ANGLE CAMERA & SKY (TOP OF CODE):
+   - Call \`api.camera(zoom, panX, panY, rotDeg)\` ONCE at the top matching the blueprint's \`Camera Shot\` so consecutive beats look like real multi-camera film cuts:
+     * \`wide_establishing\`: \`zoom = api.lerp(0.97, 1.06, api.easeInOut(p))\`
+     * \`medium_framed\`: \`zoom = api.lerp(1.18, 1.28, api.easeInOut(p))\`, \`panY = -70\` (frames knee-up character & interactive prop!)
+     * \`close_focal\`: \`zoom = api.lerp(1.32, 1.44, api.easeInOut(p))\`, \`panY = -110\` (dramatic close-up on hands/water/coin/qalam/tea/mushaf/hourglass!)
+     * \`low_angle_monumental\`: \`zoom = api.lerp(1.05, 1.15, api.easeInOut(p))\`, \`panY = api.lerp(-50, 35, p)\`
+     * \`foreground_parallax\`: \`zoom = api.lerp(1.08, 1.16, api.easeInOut(p))\`, \`panX = api.lerp(-45, 45, p)\` (smooth lateral tracking shot!)
    - Immediately call \`api.sky(topHex, midHex, botHex, accentHex, horizonY)\`. Keep \`topHex\` deep/dark so \`y = 0..465\` gives razor-sharp contrast for top white+gold Bulgarian captions!
    - Add \`api.stars(...)\`, \`api.celestial(...)\` (keep moons at \`x <= 155\` or \`x >= 925\` when \`y < 465\`!), and/or \`api.clouds(...)\`.
 2. PLANE 2 — DISTANT HORIZON & VOLUMETRIC HAZE:
@@ -850,7 +872,9 @@ MANDATORY 4-PLANE 2.5D STUDIO COMPOSITION PATTERN:
      * NEVER draw crude trapezoid fountains, flat box tables, or multiple side-by-side \`api.arch\` lockers! Use \`api.fountain(...)\`, \`api.courtyardArcade(...)\`, \`api.mihrab(...)\`, \`api.minaret(...)\`, \`api.lecternTable(...)\`, \`api.qalamScroll(...)\`, or a single monumental \`api.arch(...)\`!
      * GROUND ALL PROPS: If placing \`api.candle\`, \`api.mushaf\`, \`api.qalamScroll\`, or \`api.hourglass\` on a table, draw \`api.lecternTable(540, 1520, 460, 190)\` first (\`topY = 1520 - 190 - 12 = 1318\`), then place \`hourglass\` at \`cy = topY - 196 * scale\`, \`mushaf\` at \`cy = topY - 144 * scale\`, \`qalamScroll\` at \`cy = topY - 116 * scale\`, or \`candle\` at \`cy = topY - 66 * scale\` so its base sits cleanly ON TOP of the tabletop! Mount ceiling \`api.hangingLantern(x, 0, ...)\` at outer columns \`x <= 130\` or \`x >= 950\` so chains stay clear of top captions!
    - Code at least ONE bespoke speech-specific animated detail using \`api.inkShape(...)\` or smooth gradient Bezier paths for the blueprint's \`customDrawnElement\`. NEVER put dark \`inkShape\`/\`ctx.stroke\` outlines around light beams, glows, fog, or shadows!
-   - When \`usesActor=TRUE\` (and \`allowActor=TRUE\`), stage the dignified cloaked faceless actor cleanly on the floor (\`floorY = 1340..1520\`, \`scale = 0.90..1.16\`, passing \`garmentColor\` & \`kufiColor\`). NEVER hand-draw human bodies with \`api.inkShape\` — ALWAYS use \`api.actor(...)\`! For prayer/namaz beats, match the exact Sunnah pillar: \`"salah_sujood"\` for sujood/prostration lines, \`"salah_ruku"\` for ruku/bowing lines, \`"salah_qiyam"\` for standing in prayer, \`"salah_jalsah"\` for seated tashahhud, or \`"salah_ruku_sujood"\` for full Ruku' -> upright Qawmah/I'tidal -> Sujood on longer >=4.2s beats ( keep \`x\` stationary around \`500..560\` during Salah so feet & prayer mat never slide!). If using a walking action (\`walk_storm\`, \`walk_suitcase\`, \`lantern_walk\`, \`climb_burden\`), translate \`x\` smoothly across the scene with \`api.lerp(...)\`!
+   - When \`usesActor=TRUE\` (and \`allowActor=TRUE\`), stage the dignified cloaked faceless actor cleanly on the floor (\`floorY = 1340..1520\`, \`scale = 0.96..1.24\`, passing \`garmentColor\` & \`kufiColor\`). NEVER hand-draw human bodies with \`api.inkShape\` — ALWAYS use \`api.actor(...)\`!
+     * VARIED ACTIONS: Choose the exact physical action matching the spoken line from all 25 actions: \`"make_wudu_shadirvan"\` (washing hands under ablution spout), \`"give_sadaqah_chest"\` (placing golden coin in ornate charity chest), \`"console_brother_shoulder"\` (comforting a 2nd seated Muslim brother!), \`"write_reflection_qalam"\` (writing with reed qalam at candlelit low desk), \`"pour_tea_hospitality"\` (pouring warm amber tea onto brass tray), \`"set_down_burden_relief"\` (setting heavy boulder onto ground & standing tall in relief), \`"plant_olive_sapling"\` (kneeling to plant & tend young olive sapling), \`"open_sanctuary_doors"\` (pushing open tall doors), \`"gaze_horizon_contemplate"\` (standing with carved wooden traveler's staff), \`"walk_courtyard_brisk"\`, \`"walk_storm"\`, \`"walk_suitcase"\`, \`"lantern_walk"\`, \`"climb_burden"\`, \`"read_mushaf"\`, \`"turn_from_phone"\`, \`"sit_bench_wait"\`, \`"shield_wind"\`, \`"dua_raised"\`, \`"stand_humble"\`, or Sunnah Salah (\`"salah_qiyam"\`, \`"salah_ruku"\`, \`"salah_sujood"\`, \`"salah_jalsah"\`, \`"salah_ruku_sujood"\`).
+     * ZERO-SLIP WALKING: For ANY walking action (\`walk_storm\`, \`walk_suitcase\`, \`lantern_walk\`, \`climb_burden\`, \`walk_courtyard_brisk\`), simply pass center \`baseX\` (e.g. \`api.actor(500, 1440, 1.12, "walk_courtyard_brisk", ...)\`) and \`api.actor\` automatically translates the character across the ground at exact 1:1 foot-to-floor stride with ZERO moonwalking!
 4. PLANE 4 — CLOSE 2.5D FOREGROUND FRAMING, PARTICLES & KALIMA-SYNC PULSE:
    - Finish with \`api.foreground(...)\` (unless \`bokeh_only\`), \`api.particles(...)\`, and \`api.bokeh(...)\` for true cinema lens depth, using \`api.pulse\` subtly to breathe warm highlights in sync with spoken words!
 5. STRICT SALAFI HALAL & SANDBOX SAFETY (INSTANT REJECTION IF VIOLATED!):

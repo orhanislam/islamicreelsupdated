@@ -15,6 +15,8 @@
 import {
   drawSabr2DStickman,
   drawSabr2DPrayerRow,
+  computeSabrZeroSlipWalkPlacement,
+  isSabrWalkingAction,
   type Sabr2DRenderStyle,
   type Sabr2DKufiColor,
   type Sabr2DActionId,
@@ -85,7 +87,10 @@ export type Sabr2DCameraMove =
   | "steady_contemplate"
   | "wide_to_hero"
   | "tilt_up_sky"
-  | "parallax_drift";
+  | "parallax_drift"
+  | "hero_medium_focus"
+  | "action_closeup_frame"
+  | "tracking_stride_follow";
 
 export type Sabr2DTransition = "cut" | "dissolve" | "dip_black" | "whip_slide";
 export type Sabr2DWeather =
@@ -947,6 +952,32 @@ interface HeroPlacement {
   scale: number;
   facing: 1 | -1;
   drawReflection?: boolean;
+  walkCycle?: number;
+}
+
+function resolveWorldHeroWalk(
+  beat: Sabr2DBeatPlan,
+  baseX: number,
+  scale: number,
+  progress01: number,
+  minX = 165,
+  maxX = 875,
+): { x: number; walkCycle?: number } {
+  if (beat.action === "symbolic_only" || !isSabrWalkingAction(beat.action)) {
+    return { x: baseX };
+  }
+  const beatDur = Math.max(1.5, (Number(beat.endSec) || 3.1) - (Number(beat.startSec) || 0));
+  const wp = computeSabrZeroSlipWalkPlacement({
+    baseX,
+    progress01,
+    beatDurationSec: beatDur,
+    scale,
+    facing: 1,
+    action: beat.action,
+    minX,
+    maxX,
+  });
+  return { x: wp.x, walkCycle: wp.walkCycle };
 }
 
 function renderRigStickman(
@@ -971,6 +1002,7 @@ function renderRigStickman(
     kufiColor: beat.kufiColor,
     voiceEnergy,
     drawReflection: placement.drawReflection,
+    walkCycle: placement.walkCycle,
   });
 }
 
@@ -1008,7 +1040,7 @@ function renderRigPrayerRow(
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// VIRTUAL 2D CINEMA CAMERA ENGINE (8 CAMERA MOVES + VOICE MICRO-BREATHING)
+// VIRTUAL 2D CINEMA CAMERA ENGINE (14 CAMERA MOVES + MULTI-ANGLE FRAMINGS)
 // ═══════════════════════════════════════════════════════════════════════════════
 
 interface CameraState {
@@ -1061,6 +1093,32 @@ function getWorldFocalPoint(worldId: Sabr2DWorldId): { x: number; y: number } {
     case "sabr_void_stage":
     default:
       return { x: 510, y: 1180 };
+  }
+}
+
+function getWorldHeroFocusPoint(beat: Sabr2DBeatPlan): { x: number; y: number } {
+  if (beat.action === "symbolic_only") {
+    return getWorldFocalPoint(beat.worldId);
+  }
+  switch (beat.worldId) {
+    case "sabr_void_stage":
+      return { x: 515, y: 1250 };
+    case "sabr_storm_meadow":
+      return { x: 485, y: 1305 };
+    case "sabr_departure_hall":
+      return beat.action === "sit_bench_wait" ? { x: 505, y: 1195 } : { x: 610, y: 1185 };
+    case "sabr_mosque_courtyard":
+      return { x: 530, y: 1345 };
+    case "sabr_night_room":
+      return { x: 525, y: 1320 };
+    case "sabr_mountain_ascent":
+      return { x: 505, y: 1185 };
+    case "sabr_desert_lantern":
+      return { x: 510, y: 1310 };
+    case "sabr_scales_crossroads":
+      return { x: 465, y: 1295 };
+    default:
+      return getWorldFocalPoint(beat.worldId);
   }
 }
 
@@ -1203,6 +1261,41 @@ function computeCameraState(
       parallaxNormX = lerp(-1, 1, e);
       break;
     }
+
+    case "hero_medium_focus": {
+      const heroPt = getWorldHeroFocusPoint(beat);
+      const e = easeInOutCubic(p);
+      zoom = lerp(1.24, 1.33, e);
+      focusX = heroPt.x;
+      focusY = heroPt.y;
+      screenTargetX = W * 0.5;
+      screenTargetY = 1165;
+      parallaxNormX = lerp(-0.25, 0.25, e);
+      break;
+    }
+
+    case "action_closeup_frame": {
+      const heroPt = getWorldHeroFocusPoint(beat);
+      const e = easeInOutCubic(p);
+      zoom = lerp(1.42, 1.52, e);
+      focusX = beat.action === "symbolic_only" ? heroPt.x : heroPt.x + 26;
+      focusY = beat.action === "symbolic_only" ? heroPt.y : heroPt.y + 22;
+      screenTargetX = W * 0.5;
+      screenTargetY = 1185;
+      parallaxNormX = lerp(-0.18, 0.18, e);
+      break;
+    }
+
+    case "tracking_stride_follow": {
+      const heroPt = getWorldHeroFocusPoint(beat);
+      zoom = lerp(1.09, 1.15, easeInOutQuad(p));
+      focusX = lerp(heroPt.x - 85, heroPt.x + 85, p);
+      focusY = heroPt.y;
+      screenTargetX = W * 0.5;
+      screenTargetY = 1170;
+      parallaxNormX = lerp(-0.85, 0.85, p);
+      break;
+    }
   }
 
   // Subtle organic voice-energy micro-breathing
@@ -1279,9 +1372,8 @@ function drawWorldVoidStage(
     String(beat.prop).includes("quran") ||
     String(beat.prop).includes("mushaf") ||
     String(beat.prop).includes("light") ||
-    String(beat.prop).includes("baby") ||
-    String(beat.prop).includes("heart") ||
-    String(beat.prop).includes("swaddle");
+    String(beat.prop).includes("sadaqah") ||
+    String(beat.prop).includes("scholar");
   if (hasWarmProp && beat.action !== "symbolic_only") {
     const aura = ctx.createRadialGradient(545, 1120, 8, 545, 1120, 230);
     aura.addColorStop(0, "rgba(255, 248, 224, 0.22)");
@@ -1302,7 +1394,7 @@ function drawWorldVoidStage(
   floorGrad.addColorStop(0.4, "#030406");
   floorGrad.addColorStop(1, "#010203");
   ctx.fillStyle = floorGrad;
-  ctx.fillRect(-160, HORIZON_Y, W + 320, H - HORIZON_Y + 260);
+  ctx.fillRect(-160, HORIZON_Y, W + 320, H - HORIZON_Y + 340);
 
   // Subtle floor specular sheen band right beneath the horizon
   const sheen = ctx.createLinearGradient(0, HORIZON_Y, 0, HORIZON_Y + 55);
@@ -1320,16 +1412,19 @@ function drawWorldVoidStage(
   ctx.lineTo(W + 160, HORIZON_Y);
   ctx.stroke();
 
-  // 5. Stickman hero + glossy mirrored reflection below y = 1545 (exact step_47_shot_1!)
-  const heroPlacement: HeroPlacement = {
-    x: 495,
-    floorY: HORIZON_Y,
-    scale: 1.82,
-    facing: 1,
-    drawReflection: true,
-  };
-
+  // 5. Stickman hero + glossy mirrored reflection below y = 1545 (zero-slip stride when walking!)
   if (beat.action !== "symbolic_only") {
+    const voidScale = isSabrWalkingAction(beat.action) ? 1.48 : 1.82;
+    const walkState = resolveWorldHeroWalk(beat, 495, voidScale, progress01, 150, 880);
+    const heroPlacement: HeroPlacement = {
+      x: walkState.x,
+      floorY: HORIZON_Y,
+      scale: voidScale,
+      facing: 1,
+      drawReflection: true,
+      walkCycle: walkState.walkCycle,
+    };
+
     // Subtle contact grounding shadow right along the glossy horizon
     ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
     ctx.beginPath();
@@ -1811,9 +1906,11 @@ function drawWorldStormMeadow(
   // 8. Animated flexible green sapling right beside the stickman!
   drawBendingGreenSapling(ctx, 645, 1562, tSec, voiceEnergy);
 
-  // 9. Hero stickman grounded cleanly on the dirt path
+  // 9. Hero stickman grounded cleanly on the dirt path (100% zero-slip stride!)
   if (beat.action !== "symbolic_only") {
-    const heroX = 465 + (String(beat.action).includes("walk") ? lerp(-36, 42, progress01) : 0);
+    const stormScale = 1.44;
+    const walkState = resolveWorldHeroWalk(beat, 465, stormScale, progress01, 145, 865);
+    const heroX = walkState.x;
     const heroGroundY = 1615 - (heroX / W) * 115;
 
     // Ground contact shadow on dirt path
@@ -1828,9 +1925,10 @@ function drawWorldStormMeadow(
       {
         x: heroX,
         floorY: heroGroundY,
-        scale: 1.48,
+        scale: stormScale,
         facing: 1,
         drawReflection: false,
+        walkCycle: walkState.walkCycle,
       },
       tSec,
       progress01,
@@ -2410,8 +2508,10 @@ function drawWorldDepartureHall(
   } else {
     drawSlattedWoodenBench(ctx, 298, 1138);
     if (beat.action !== "symbolic_only") {
-      const walkShift = actStr.includes("walk") ? lerp(-42, 46, progress01) : 0;
-      const hx = 735 + walkShift;
+      const hallScale = 1.04;
+      const baseX = isSabrWalkingAction(beat.action) ? 595 : 705;
+      const walkState = resolveWorldHeroWalk(beat, baseX, hallScale, progress01, 185, 885);
+      const hx = walkState.x;
       const hy = 1368;
       ctx.fillStyle = "rgba(35, 22, 10, 0.34)";
       ctx.beginPath();
@@ -2424,9 +2524,10 @@ function drawWorldDepartureHall(
         {
           x: hx,
           floorY: hy,
-          scale: 1.04,
+          scale: hallScale,
           facing: 1,
           drawReflection: false,
+          walkCycle: walkState.walkCycle,
         },
         tSec,
         progress01,
@@ -2728,19 +2829,23 @@ function drawWorldMosqueCourtyard(
       actLower.includes("pray") ||
       actLower.includes("sujood") ||
       actLower.includes("ruku") ||
-      actLower.includes("kneel") ||
+      actLower.includes("jalsah") ||
       actLower.includes("dua") ||
       actLower.includes("salah") ||
       actLower.includes("qiyam");
 
-    // Background congregation saf row aligned along the sunlit marble courtyard!
-    ctx.save();
-    ctx.globalAlpha = isPrayerAct ? 0.94 : 0.78;
-    renderRigPrayerRow(ctx, beat, 520, 1478, 0.72, 5, tSec);
-    ctx.restore();
+    // Background congregation saff row only during Salah / Dua acts (keeps Wudu, Sadaqah, Brotherhood & Courtyard walks clean!)
+    if (isPrayerAct) {
+      ctx.save();
+      ctx.globalAlpha = 0.94;
+      renderRigPrayerRow(ctx, beat, 520, 1478, 0.72, 5, tSec);
+      ctx.restore();
+    }
 
-    // Foreground hero stickman
-    const heroX = 495;
+    // Foreground hero stickman (zero-slip stride when walking!)
+    const courtyardScale = 1.25;
+    const walkState = resolveWorldHeroWalk(beat, 485, courtyardScale, progress01, 155, 875);
+    const heroX = walkState.x;
     const heroY = 1620;
     ctx.fillStyle = "rgba(4, 7, 14, 0.5)";
     ctx.beginPath();
@@ -2753,9 +2858,10 @@ function drawWorldMosqueCourtyard(
       {
         x: heroX,
         floorY: heroY,
-        scale: 1.25,
+        scale: courtyardScale,
         facing: 1,
         drawReflection: beat.renderStyle === "void_glow",
+        walkCycle: walkState.walkCycle,
       },
       tSec,
       progress01,
@@ -2965,103 +3071,107 @@ function drawWorldNightRoom(
   ctx.restore();
 
   // 6. Right side: Emerald Prayer Mat (Sajjadah) + Glowing Open Mushaf on Wooden Rehal!
-  ctx.save();
-  // Perspective emerald prayer mat
-  ctx.beginPath();
-  ctx.moveTo(575, 1412);
-  ctx.lineTo(862, 1412);
-  ctx.lineTo(935, 1588);
-  ctx.lineTo(505, 1588);
-  ctx.closePath();
-  const matGrad = ctx.createLinearGradient(0, 1412, 0, 1588);
-  matGrad.addColorStop(0, "#156F49");
-  matGrad.addColorStop(1, "#0E4C31");
-  ctx.fillStyle = matGrad;
-  ctx.fill();
-  ctx.strokeStyle = INK_DARK;
-  ctx.lineWidth = 4;
-  ctx.stroke();
-
-  // Gold woven mihrab border inside prayer mat
-  ctx.strokeStyle = "#E4BA5B";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(594, 1428);
-  ctx.lineTo(843, 1428);
-  ctx.lineTo(906, 1570);
-  ctx.lineTo(534, 1570);
-  ctx.closePath();
-  ctx.stroke();
-
-  // Subtle gold fringe tassels on right/top edges
-  ctx.strokeStyle = "rgba(228, 186, 91, 0.72)";
-  ctx.lineWidth = 2;
-  for (let f = 0; f < 9; f++) {
-    const fx = lerp(586, 852, f / 8);
+  if (beat.prop !== "scholar_desk" && beat.prop !== "hospitality_tray") {
+    ctx.save();
+    // Perspective emerald prayer mat
     ctx.beginPath();
-    ctx.moveTo(fx, 1411);
-    ctx.lineTo(fx, 1397);
-    ctx.stroke();
-  }
-
-  // Warm golden tranquility glow from open Mushaf on Rehal (skip if actor already holds a Mushaf to avoid duplicate!)
-  if (beat.prop !== "mushaf") {
-    const rx = 742;
-    const ry = 1430;
-    const mushafPulse = 0.30 + 0.06 * Math.sin(tSec * 1.9);
-    const mushafGlow = ctx.createRadialGradient(rx, ry - 26, 8, rx, ry - 26, 225);
-    mushafGlow.addColorStop(0, `rgba(255, 226, 142, ${mushafPulse.toFixed(3)})`);
-    mushafGlow.addColorStop(0.5, `rgba(242, 188, 82, ${(mushafPulse * 0.38).toFixed(3)})`);
-    mushafGlow.addColorStop(1, "rgba(242, 188, 82, 0)");
-    ctx.fillStyle = mushafGlow;
-    ctx.beginPath();
-    ctx.arc(rx, ry - 26, 225, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Carved walnut wooden Rehal (X-frame Quran stand)
-    ctx.strokeStyle = INK_DARK;
-    ctx.lineWidth = 3.5;
-    ctx.fillStyle = "#54321B";
-    ctx.beginPath();
-    ctx.moveTo(rx - 44, ry + 12);
-    ctx.lineTo(rx + 28, ry - 32);
-    ctx.lineTo(rx + 36, ry - 22);
-    ctx.lineTo(rx - 32, ry + 18);
+    ctx.moveTo(575, 1412);
+    ctx.lineTo(862, 1412);
+    ctx.lineTo(935, 1588);
+    ctx.lineTo(505, 1588);
     ctx.closePath();
+    const matGrad = ctx.createLinearGradient(0, 1412, 0, 1588);
+    matGrad.addColorStop(0, "#156F49");
+    matGrad.addColorStop(1, "#0E4C31");
+    ctx.fillStyle = matGrad;
     ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#683F23";
-    ctx.beginPath();
-    ctx.moveTo(rx + 44, ry + 12);
-    ctx.lineTo(rx - 28, ry - 32);
-    ctx.lineTo(rx - 36, ry - 22);
-    ctx.lineTo(rx + 32, ry + 18);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Open luminous Mushaf pages resting cleanly on Rehal
-    ctx.fillStyle = "#FFF5DA";
     ctx.strokeStyle = INK_DARK;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Gold woven mihrab border inside prayer mat
+    ctx.strokeStyle = "#E4BA5B";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(rx, ry - 26);
-    ctx.quadraticCurveTo(rx - 28, ry - 48, rx - 58, ry - 34);
-    ctx.lineTo(rx - 46, ry - 12);
-    ctx.quadraticCurveTo(rx - 22, ry - 20, rx, ry - 10);
-    ctx.quadraticCurveTo(rx + 22, ry - 20, rx + 46, ry - 12);
-    ctx.lineTo(rx + 58, ry - 34);
-    ctx.quadraticCurveTo(rx + 28, ry - 48, rx, ry - 26);
+    ctx.moveTo(594, 1428);
+    ctx.lineTo(843, 1428);
+    ctx.lineTo(906, 1570);
+    ctx.lineTo(534, 1570);
     ctx.closePath();
-    ctx.fill();
     ctx.stroke();
+
+    // Subtle gold fringe tassels on right/top edges
+    ctx.strokeStyle = "rgba(228, 186, 91, 0.72)";
+    ctx.lineWidth = 2;
+    for (let f = 0; f < 9; f++) {
+      const fx = lerp(586, 852, f / 8);
+      ctx.beginPath();
+      ctx.moveTo(fx, 1411);
+      ctx.lineTo(fx, 1397);
+      ctx.stroke();
+    }
+
+    // Warm golden tranquility glow from open Mushaf on Rehal (skip if actor already uses Mushaf!)
+    if (beat.prop !== "mushaf") {
+      const rx = 742;
+      const ry = 1430;
+      const mushafPulse = 0.30 + 0.06 * Math.sin(tSec * 1.9);
+      const mushafGlow = ctx.createRadialGradient(rx, ry - 26, 8, rx, ry - 26, 225);
+      mushafGlow.addColorStop(0, `rgba(255, 226, 142, ${mushafPulse.toFixed(3)})`);
+      mushafGlow.addColorStop(0.5, `rgba(242, 188, 82, ${(mushafPulse * 0.38).toFixed(3)})`);
+      mushafGlow.addColorStop(1, "rgba(242, 188, 82, 0)");
+      ctx.fillStyle = mushafGlow;
+      ctx.beginPath();
+      ctx.arc(rx, ry - 26, 225, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Carved walnut wooden Rehal (X-frame Quran stand)
+      ctx.strokeStyle = INK_DARK;
+      ctx.lineWidth = 3.5;
+      ctx.fillStyle = "#54321B";
+      ctx.beginPath();
+      ctx.moveTo(rx - 44, ry + 12);
+      ctx.lineTo(rx + 28, ry - 32);
+      ctx.lineTo(rx + 36, ry - 22);
+      ctx.lineTo(rx - 32, ry + 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#683F23";
+      ctx.beginPath();
+      ctx.moveTo(rx + 44, ry + 12);
+      ctx.lineTo(rx - 28, ry - 32);
+      ctx.lineTo(rx - 36, ry - 22);
+      ctx.lineTo(rx + 32, ry + 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Open luminous Mushaf pages resting cleanly on Rehal
+      ctx.fillStyle = "#FFF5DA";
+      ctx.strokeStyle = INK_DARK;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry - 26);
+      ctx.quadraticCurveTo(rx - 28, ry - 48, rx - 58, ry - 34);
+      ctx.lineTo(rx - 46, ry - 12);
+      ctx.quadraticCurveTo(rx - 22, ry - 20, rx, ry - 10);
+      ctx.quadraticCurveTo(rx + 22, ry - 20, rx + 46, ry - 12);
+      ctx.lineTo(rx + 58, ry - 34);
+      ctx.quadraticCurveTo(rx + 28, ry - 48, rx, ry - 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
-  ctx.restore();
 
   // 7. Hero stickman positioned cleanly inside the quiet moonlit room
   if (beat.action !== "symbolic_only") {
-    const hx = 490;
+    const roomScale = 1.35;
+    const walkState = resolveWorldHeroWalk(beat, 490, roomScale, progress01, 180, 860);
+    const hx = walkState.x;
     const hy = 1545;
     ctx.fillStyle = "rgba(4, 6, 12, 0.48)";
     ctx.beginPath();
@@ -3074,9 +3184,10 @@ function drawWorldNightRoom(
       {
         x: hx,
         floorY: hy,
-        scale: 1.35,
+        scale: roomScale,
         facing: 1,
         drawReflection: false,
+        walkCycle: walkState.walkCycle,
       },
       tSec,
       progress01,
@@ -3283,9 +3394,11 @@ function drawWorldMountainAscent(
   ctx.stroke();
   ctx.restore();
 
-  // 6. Hero stickman climbing dynamically along the diagonal trail
+  // 6. Hero stickman climbing dynamically along the diagonal trail (0.00px foot-slip!)
   if (beat.action !== "symbolic_only") {
-    const climbX = lerp(415, 555, easeInOutCubic(progress01));
+    const mountainScale = 1.24;
+    const walkState = resolveWorldHeroWalk(beat, 485, mountainScale, progress01, 165, 845);
+    const climbX = walkState.x;
     const climbY = getMountainTrailY(climbX) + 18;
 
     ctx.fillStyle = "rgba(8, 10, 16, 0.45)";
@@ -3299,9 +3412,10 @@ function drawWorldMountainAscent(
       {
         x: climbX,
         floorY: climbY,
-        scale: 1.24,
+        scale: mountainScale,
         facing: 1,
         drawReflection: false,
+        walkCycle: walkState.walkCycle,
       },
       tSec,
       progress01,
@@ -3488,8 +3602,10 @@ function drawWorldDesertLantern(
   ctx.fill();
   ctx.restore();
 
-  // 5. Warm Amber Ground Light Pool around hero's lantern & feet
-  const heroX = 485 + (String(beat.action).includes("walk") ? lerp(-24, 34, progress01) : 0);
+  // 5. Warm Amber Ground Light Pool around hero's lantern & feet (zero-slip stride!)
+  const desertScale = 1.32;
+  const walkState = resolveWorldHeroWalk(beat, 485, desertScale, progress01, 155, 865);
+  const heroX = walkState.x;
   const heroY = 1560;
   const flicker = 0.34 + 0.05 * Math.sin(tSec * 5.2) + 0.03 * Math.sin(tSec * 11.3);
   const poolGrad = ctx.createRadialGradient(heroX + 18, heroY - 12, 16, heroX + 18, heroY - 12, 315);
@@ -3514,9 +3630,10 @@ function drawWorldDesertLantern(
       {
         x: heroX,
         floorY: heroY,
-        scale: 1.32,
+        scale: desertScale,
         facing: 1,
         drawReflection: false,
+        walkCycle: walkState.walkCycle,
       },
       tSec,
       progress01,
@@ -3838,9 +3955,12 @@ function drawWorldScalesCrossroads(
     drawGoldenMizanScale(ctx, 540, FLOOR_Y, tSec, progress01, voiceEnergy);
   }
 
-  // 4. Optional hero stickman contemplating before the scales / sanctuary doorway
+  // 4. Optional hero stickman contemplating or striding before the scales / sanctuary doorway
   if (beat.action !== "symbolic_only") {
-    const hx = useArchway ? 515 : 315;
+    const scalesScale = 1.24;
+    const baseHx = useArchway ? 515 : 315;
+    const walkState = resolveWorldHeroWalk(beat, baseHx, scalesScale, progress01, 155, 865);
+    const hx = walkState.x;
     const hy = FLOOR_Y + 25;
     ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
     ctx.beginPath();
@@ -3853,9 +3973,10 @@ function drawWorldScalesCrossroads(
       {
         x: hx,
         floorY: hy,
-        scale: 1.24,
+        scale: scalesScale,
         facing: 1,
         drawReflection: true,
+        walkCycle: walkState.walkCycle,
       },
       tSec,
       progress01,
@@ -4161,6 +4282,27 @@ function drawBespokeSabr2DPlate(
       zoomMul = lerp(1.0, 1.07, e);
       panX = lerp(-20, 20, e) + Math.sin(tSec * 0.68) * 9.5 + Math.sin(tSec * 1.24) * 4.5;
       panY = Math.cos(tSec * 0.56) * 6.5 + Math.sin(tSec * 1.08) * 3.5;
+      break;
+    }
+
+    case "hero_medium_focus": {
+      const e = easeInOutQuad(p);
+      zoomMul = lerp(1.10, 1.18, e);
+      panY = lerp(-8, -22, e);
+      break;
+    }
+
+    case "action_closeup_frame": {
+      const e = easeInOutQuad(p);
+      zoomMul = lerp(1.16, 1.24, e);
+      panY = lerp(-14, -28, e);
+      break;
+    }
+
+    case "tracking_stride_follow": {
+      const e = easeInOutQuad(p);
+      zoomMul = lerp(1.04, 1.10, e);
+      panX = lerp(34, -34, e);
       break;
     }
 

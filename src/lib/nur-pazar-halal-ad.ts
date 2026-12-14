@@ -33,6 +33,7 @@ import { geminiChat } from "./gemini";
 import { synthesizeBulgarianGeminiTts } from "./gemini-tts";
 import {
   renderNurCinemaStoryFrame,
+  type NurCameraFramingId,
   type NurCinemaActionId,
   type NurCinemaSceneId,
   type NurCinemaShotPlan,
@@ -395,6 +396,7 @@ export interface StoryArchetypeTemplate {
   shots: Array<{
     scene: NurCinemaSceneId;
     action: NurCinemaActionId;
+    framing?: NurCameraFramingId;
     gagBadgeBg?: string;
   }>;
   fallbackStoryBeatsBg: string[];
@@ -405,244 +407,454 @@ const STORY_ARCHETYPE_BANK: readonly StoryArchetypeTemplate[] = [
     id: "vanishing_3sec_corridor_spray",
     appliesTo: ["perfume"],
     humorPromptAngleBg:
-      "Забавна реална ситуация: пръскаш се 4 пъти с обикновен спиртен парфюм пред огледалото, правиш голям облак, но докато слезеш на улицата и помиришеш китката си, ароматът вече е останал само в коридора.",
+      "Забавна реална ситуация: пръскаш се 4 пъти с обикновен спиртен парфюм пред огледалото, правиш голям облак, бързаш по улицата, помирисваш китката отблизо — ароматът вече го няма, докато 6 ml безалкохолно масло остава до вечерта и дори колегата пита какъв е този аромат.",
     preferredVoice: "Puck",
     shots: [
       {
         scene: "hallway_mirror_morning",
         action: "spray_puff_cough",
+        framing: "wide_establishing",
         gagBadgeBg: "💨 Спиртен облак в коридора!",
       },
       {
         scene: "sunny_boulevard_walk",
-        action: "film_walk_brisk",
+        action: "check_watch_late_walk",
+        framing: "dynamic_tracking",
+        gagBadgeBg: "⌚ 3 минути по-късно на булеварда...",
       },
       {
         scene: "sunny_boulevard_walk",
-        action: "walk_sniff_wrist_question",
-        gagBadgeBg: "⏱️ След 3 мин: Къде изчезна?!",
+        action: "sniff_wrist_vanished_closeup",
+        framing: "closeup_wrist_prop",
+        gagBadgeBg: "⏱️ Къде изчезна ароматът?!",
       },
       {
         scene: "park_avenue_breeze",
-        action: "apply_rollon_golden_aura",
+        action: "apply_rollon_wrist_closeup",
+        framing: "closeup_wrist_prop",
         gagBadgeBg: "✨ 0% Алкохол • Концентрирано масло",
       },
       {
         scene: "park_avenue_breeze",
         action: "film_walk_brisk",
-        gagBadgeBg: "⏳ Остава с часове!",
+        framing: "dynamic_tracking",
+        gagBadgeBg: "⏳ Плавно и трайно с часове!",
+      },
+      {
+        scene: "modern_cafe_terrace",
+        action: "colleague_greet_compliment",
+        framing: "medium_knee_up",
+        gagBadgeBg: "✨ „Чакай... какъв е този аромат?!“",
       },
     ],
     fallbackStoryBeatsBg: [
       "Знаеш ли онзи момент, в който се напръскаш щедро пред огледалото, но докато излезеш на улицата, ароматът вече е останал само в коридора?",
       "Обикновените спрейове правят огромен спиртен облак за три секунди и после мистериозно изчезват.",
-      "Вместо да носиш половин литър въздух и спирт, чистото парфюмно масло за мазане работи спокойно и дълготрайно.",
-      "Само едно леко докосване с компактния рол-он ти дава мек и приятен аромат през целия ден.",
+      "Вместо половин литър въздух и спирт, чистото парфюмно масло с рол-он се нанася леко по китката за секунда.",
+      "И остава толкова меко и трайно през целия ден, че приятелите винаги питат какъв е този аромат.",
     ],
   },
   {
-    id: "heavy_brick_bottle_in_pocket",
+    id: "cafe_bakery_choco_illusion",
     appliesTo: ["perfume"],
     humorPromptAngleBg:
-      "Лек хумор: опитваш се да вземеш голям 100-милилитров стъклен парфюм в джоба на якето си за излизане и джобът висва като с тухла, докато 6-милилитровият рол-он е по-малък от химикалка.",
+      "Весел градски хумор: сядаш на слънчева тераса на кафене с капка безалкохолен муск (ванилия/шоколад или свеж муск), пиеш еспресо, а приятелят отсреща се оглежда къде наблизо са отворили френска пекарна за гофрети и сладкиши.",
+    preferredVoice: "Puck",
+    shots: [
+      {
+        scene: "hallway_mirror_morning",
+        action: "apply_rollon_wrist_closeup",
+        framing: "closeup_wrist_prop",
+        gagBadgeBg: "💧 Само една капка преди излизане",
+      },
+      {
+        scene: "sunny_boulevard_walk",
+        action: "film_walk_brisk",
+        framing: "dynamic_tracking",
+      },
+      {
+        scene: "modern_cafe_terrace",
+        action: "sip_coffee_cafe_table",
+        framing: "medium_knee_up",
+        gagBadgeBg: "☕ Сутрешно кафе на терасата",
+      },
+      {
+        scene: "modern_cafe_terrace",
+        action: "colleague_greet_compliment",
+        framing: "medium_knee_up",
+        gagBadgeBg: "🥐 „Тук пекарна за ванилия ли има?!“",
+      },
+      {
+        scene: "park_avenue_breeze",
+        action: "film_walk_carrying_bag",
+        framing: "dynamic_tracking",
+        gagBadgeBg: "✨ Мек безалкохолен шлейф цял ден",
+      },
+      {
+        scene: "boutique_gift_lounge",
+        action: "apply_rollon_golden_aura",
+        framing: "wide_establishing",
+        gagBadgeBg: "👌 6 ml Рол-он • 0% Спирт",
+      },
+    ],
+    fallbackStoryBeatsBg: [
+      "Слагаш една малка капка безалкохолен муск сутринта и сядаш спокойно за кафе на терасата.",
+      "След две минути приятелят ти започва да се оглежда къде наблизо са отворили пекарна за топли гофрети и ванилия.",
+      "Без остър спиртен облак, гъстото парфюмно масло се разгръща меко, уютно и ненатрапчиво.",
+      "Едно компактно рол-он шишенце в джоба ти стига за седмици наред от сутрин до вечер.",
+    ],
+  },
+  {
+    id: "car_keyfob_pocket_brick_rescue",
+    appliesTo: ["perfume"],
+    humorPromptAngleBg:
+      "Лек автомобилен и градски хумор: опитваш се да вземеш голям 100-милилитров стъклен парфюм в джоба на якето и тежи като паве, докато до колата отключваш с дистанционното и вадиш 6-милилитровия рол-он, по-малък от ключа за колата.",
     preferredVoice: "Orus",
     shots: [
       {
         scene: "hallway_mirror_morning",
         action: "heavy_pocket_brick_vs_mini",
-        gagBadgeBg: "✨ 6 ml в джоба — нула тежест!",
+        framing: "medium_knee_up",
+        gagBadgeBg: "🧱 100 ml тухла срещу 6 ml рол-он!",
+      },
+      {
+        scene: "parked_car_street",
+        action: "car_unlock_pocket_rollon",
+        framing: "wide_establishing",
+        gagBadgeBg: "🚗 По-компактен дори от ключа за колата!",
+      },
+      {
+        scene: "parked_car_street",
+        action: "apply_rollon_wrist_closeup",
+        framing: "closeup_wrist_prop",
+        gagBadgeBg: "✨ 2 секунди и си готов за среща",
       },
       {
         scene: "sunny_boulevard_walk",
         action: "film_walk_brisk",
+        framing: "dynamic_tracking",
+      },
+      {
+        scene: "home_office_desk",
+        action: "type_laptop_desk_refresh",
+        framing: "medium_knee_up",
+        gagBadgeBg: "💻 Свежест и фокус през целия ден",
       },
       {
         scene: "elevator_office_lobby",
-        action: "apply_rollon_golden_aura",
-        gagBadgeBg: "💧 Чисто масло без капка спирт",
-      },
-      {
-        scene: "park_avenue_breeze",
-        action: "film_walk_brisk",
-        gagBadgeBg: "🌿 Свежест от сутрин до вечер",
+        action: "colleague_greet_compliment",
+        framing: "medium_knee_up",
+        gagBadgeBg: "✨ Чист и класен аромат отблизо!",
       },
     ],
     fallbackStoryBeatsBg: [
-      "Опитвал ли си да прибереш стандартен стъклен парфюм в джоба на якето си, без да изглеждаш сякаш пренасяш паве?",
-      "Големите флакони са тежки, неудобни за път и се изпаряват точно когато най-много ти трябват.",
-      "Шест милилитровото стъклено рол-он шишенце се побира във всеки малък джоб и съдържа само чисто концентрирано масло.",
-      "Едно дискретно движение по китката ти осигурява траен и ненатрапчив аромат за целия ден.",
+      "Опитвал ли си да носиш голям стъклен парфюм в джоба на якето си, без да изглеждаш сякаш пренасяш паве към колата?",
+      "Големите флакони заемат място, тежат и винаги остават вкъщи точно когато ти трябват преди среща.",
+      "Шест милилитровият рол-он е по-малък дори от ключа за колата и съдържа сто процента чисто парфюмно масло без спирт.",
+      "Държиш го в малкия джоб и имаш свеж, траен и класен аромат навсякъде с теб.",
     ],
   },
   {
-    id: "elevator_alcohol_cloud_rescue",
+    id: "elevator_alcohol_cloud_vs_office_class",
     appliesTo: ["perfume"],
     humorPromptAngleBg:
-      "Наблюдателен градски хумор: влизаш в тесен асансьор след човек, който е изпразнил половин флакон остър спиртен парфюм и всички задържат дъх, докато безалкохолният муск рол-он е деликатен, мек и класен.",
+      "Наблюдателен офис хумор: влизаш в асансьора след човек, който е изпразнил половин флакон остър спиртен одеколон, после сядаш в офиса на лаптопа и нанасяш деликатен безалкохолен муск рол-он, а колегата веднага прави комплимент.",
     preferredVoice: "Puck",
     shots: [
       {
         scene: "elevator_office_lobby",
         action: "spray_puff_cough",
-        gagBadgeBg: "🛗 Остър спиртен облак в асансьора!",
+        framing: "wide_establishing",
+        gagBadgeBg: "🛗 Спиртен облак в асансьора!",
       },
       {
         scene: "sunny_boulevard_walk",
         action: "film_walk_brisk",
+        framing: "dynamic_tracking",
+      },
+      {
+        scene: "home_office_desk",
+        action: "type_laptop_desk_refresh",
+        framing: "medium_knee_up",
+        gagBadgeBg: "💼 Дискретно масло без остър спирт",
+      },
+      {
+        scene: "home_office_desk",
+        action: "apply_rollon_wrist_closeup",
+        framing: "closeup_wrist_prop",
+        gagBadgeBg: "✨ Чист муск • 0% Алкохол",
       },
       {
         scene: "park_avenue_breeze",
-        action: "apply_rollon_golden_aura",
-        gagBadgeBg: "✨ Мек безалкохолен муск отблизо",
+        action: "film_walk_brisk",
+        framing: "dynamic_tracking",
       },
       {
-        scene: "sunny_boulevard_walk",
-        action: "film_walk_brisk",
-        gagBadgeBg: "👌 Класа без излишен спирт",
+        scene: "modern_cafe_terrace",
+        action: "colleague_greet_compliment",
+        framing: "medium_knee_up",
+        gagBadgeBg: "👌 Колегите усещат разликата!",
       },
     ],
     fallbackStoryBeatsBg: [
       "Всеки е попадал в асансьор с човек, който току-що е изпразнил половин флакон остър спиртен одеколон и всички броят етажите без да дишат.",
-      "Добрият аромат не трябва да люти на очите от пет метра разстояние и да изветрява след половин час.",
-      "Безалкохолното парфюмно масло стои меко, чисто и естествено близо до теб, без никакъв спиртен облак.",
-      "И най-хубавото е, че няколко капки с рол-она издържат спокойно от сутринта до вечерта.",
+      "Добрият аромат в офиса не трябва да люти на очите от пет метра и да изветрява преди обяд.",
+      "Концентрираното безалкохолно масло с рол-он стои меко, чисто и естествено близо до теб.",
+      "Нанасяш го дискретно за секунда и оставаш свеж от първата задача чак до края на деня.",
+    ],
+  },
+  {
+    id: "monday_rain_sunny_mood_escape",
+    appliesTo: ["perfume"],
+    humorPromptAngleBg:
+      "Свеж хумор срещу мрачен понеделник: навън вали дъжд, вървиш с чадър през сивия град и бързаш по часовник, но едно нанасяне на свежо безалкохолно парфюмно масло сменя настроението като слънчева почивка.",
+    preferredVoice: "Iapetus",
+    shots: [
+      {
+        scene: "rainy_city_umbrella",
+        action: "rain_umbrella_stroll",
+        framing: "dynamic_tracking",
+        gagBadgeBg: "🌧️ Мрачен понеделник и сиви облаци...",
+      },
+      {
+        scene: "elevator_office_lobby",
+        action: "sniff_wrist_vanished_closeup",
+        framing: "closeup_wrist_prop",
+        gagBadgeBg: "⏱️ Обикновеният спрей вече се предаде!",
+      },
+      {
+        scene: "home_office_desk",
+        action: "apply_rollon_wrist_closeup",
+        framing: "closeup_wrist_prop",
+        gagBadgeBg: "🌴 Слънчево настроение в 6 ml масло!",
+      },
+      {
+        scene: "modern_cafe_terrace",
+        action: "sip_coffee_cafe_table",
+        framing: "medium_knee_up",
+        gagBadgeBg: "☕ Обедна пауза с мек и чист аромат",
+      },
+      {
+        scene: "sunny_boulevard_walk",
+        action: "film_walk_brisk",
+        framing: "dynamic_tracking",
+        gagBadgeBg: "☀️ Трайност от сутринта до вечерта!",
+      },
+      {
+        scene: "park_avenue_breeze",
+        action: "colleague_greet_compliment",
+        framing: "medium_knee_up",
+        gagBadgeBg: "✨ Свежест без нито капка спирт!",
+      },
+    ],
+    fallbackStoryBeatsBg: [
+      "Понякога прогнозата навън казва дъждовен понеделник и сиви улици, а обикновеният парфюм се предава още до първата спирка.",
+      "Никой обаче не ти пречи да носиш слънчево настроение в малкия джоб на якето си.",
+      "Едно леко движение с безалкохолния рол-он разгръща мек, свеж и наситен аромат върху кожата.",
+      "И дори най-дългият работен ден минава по-приятно, от сутрешното кафе чак до вечерта.",
     ],
   },
   {
     id: "busy_day_marathon_endurance",
     appliesTo: ["perfume"],
     humorPromptAngleBg:
-      "Свежа градска история с усмивка: сутринта тръгваш бодър, минаваш през трафик, задачи, разходка и срещи — обикновеният спрей се предава още на първото кафе, но концентрираното масло остава до вечерта.",
+      "Градски маратон с усмивка: сутринта поглеждаш часовника и бързаш през задачи, офис, кола и кафе — обикновеният спрей си взима отпуска на обяд, но концентрираното масло без алкохол работи извънредно до вечерта.",
     preferredVoice: "Orus",
     shots: [
       {
         scene: "sunny_boulevard_walk",
-        action: "film_walk_brisk",
-        gagBadgeBg: "🕗 08:30 ч. — Пълен график със задачи",
+        action: "check_watch_late_walk",
+        framing: "dynamic_tracking",
+        gagBadgeBg: "🕗 08:30 ч. — Маратон от задачи!",
       },
       {
-        scene: "elevator_office_lobby",
-        action: "walk_sniff_wrist_question",
-        gagBadgeBg: "🕚 11:00 ч. — Обикновеният спрей се предаде!",
+        scene: "parked_car_street",
+        action: "car_unlock_pocket_rollon",
+        framing: "wide_establishing",
+        gagBadgeBg: "🚗 Винаги в джоба между срещите",
+      },
+      {
+        scene: "home_office_desk",
+        action: "type_laptop_desk_refresh",
+        framing: "medium_knee_up",
+        gagBadgeBg: "🕑 14:00 ч. — Още ухае чисто и меко",
       },
       {
         scene: "park_avenue_breeze",
-        action: "apply_rollon_golden_aura",
-        gagBadgeBg: "✨ 6 ml Масло за мазане (0% спирт)",
+        action: "apply_rollon_wrist_closeup",
+        framing: "closeup_wrist_prop",
+        gagBadgeBg: "✨ Гъсто парфюмно масло • 0% Спирт",
+      },
+      {
+        scene: "modern_cafe_terrace",
+        action: "sip_coffee_cafe_table",
+        framing: "medium_knee_up",
+        gagBadgeBg: "🕔 17:30 ч. — Следобедно еспресо",
       },
       {
         scene: "boutique_gift_lounge",
         action: "film_walk_brisk",
-        gagBadgeBg: "🕖 19:00 ч. — Още ухае меко и чисто!",
+        framing: "wide_establishing",
+        gagBadgeBg: "🕖 20:00 ч. — Същата свежест и вечерта!",
       },
     ],
     fallbackStoryBeatsBg: [
-      "Сутрин излизаш от вкъщи подреден като от реклама, но след три задачи и половин час трафик обикновеният парфюм вече е в историята.",
-      "Когато един аромат е разреден със спирт, той си взима почивка много преди края на работния ти ден.",
-      "Плътното парфюмно масло без алкохол се нанася за две секунди с рол-он и се освобождава плавно с часове.",
-      "Така вечерта се прибираш със същото усещане за чистота и свежест, с което си тръгнал сутринта.",
+      "Сутрин поглеждаш часовника и тръгваш на пълен оборот през трафик, офис задачи и срещи.",
+      "Обикновените разредени спрейове си взимат почивка още преди обедното кафе.",
+      "Плътното парфюмно масло без алкохол се нанася за две секунди и се освобождава плавно през целия ден.",
+      "Така вечерта се прибираш със същата чиста и спокойна свежест, с която си излязъл сутринта.",
     ],
   },
   {
     id: "parquet_skating_rug_comedy",
     appliesTo: ["rug"],
     humorPromptAngleBg:
-      "Весел домашен хумор: стъпваш върху обикновено тънко килимче на гладък ламинат или плочки и изведнъж правиш акробатичен шпагат като на ледена пързалка, докато кадифеният килим със силиконови точки стои закован на място.",
+      "Весел домашен хумор: стъпваш върху обикновено тънко килимче на гладък ламинат и правиш акробатично пързаляне, после разпъваш новия плътен кадифен килим със силиконови точки и проверяваш как стои закован на място.",
     preferredVoice: "Puck",
     shots: [
       {
         scene: "cozy_parquet_living_room",
         action: "rug_slip_whoa",
+        framing: "wide_establishing",
         gagBadgeBg: "⛸️ Обикновено килимче върху ламинат!",
       },
       {
         scene: "hallway_mirror_morning",
-        action: "film_walk_brisk",
+        action: "film_walk_carrying_bag",
+        framing: "wide_establishing",
+        gagBadgeBg: "🛍️ Време за истински стабилен килим!",
+      },
+      {
+        scene: "cozy_parquet_living_room",
+        action: "unroll_velvet_rug_smooth",
+        framing: "medium_knee_up",
+        gagBadgeBg: "✨ Разпъваш мекия кадифен микроплюш",
       },
       {
         scene: "cozy_parquet_living_room",
         action: "rug_solid_step_check",
+        framing: "medium_knee_up",
         gagBadgeBg: "✓ Силиконови точки • 0% Плъзгане!",
       },
       {
-        scene: "boutique_gift_lounge",
+        scene: "sunny_boulevard_walk",
         action: "film_walk_brisk",
-        gagBadgeBg: "✨ Мек кремав микроплюш ~70×110 см",
+        framing: "dynamic_tracking",
+      },
+      {
+        scene: "boutique_gift_lounge",
+        action: "hand_over_gift_box_friend",
+        framing: "medium_knee_up",
+        gagBadgeBg: "🎁 Топъл уют за всеки дом (~70×110 см)",
       },
     ],
     fallbackStoryBeatsBg: [
-      "Стъпваш спокойно върху тънко килимче на гладък ламинат и в следващата секунда се чувстваш като участник по фигурно пързаляне в собствения си хол.",
-      "Плъзгащите се килимчета върху паркет и плочки са малък, но ежедневен домашен капан.",
-      "Когато долната страна е покрита със специални силиконови точки против хлъзгане, килимът остава стабилно на мястото си.",
-      "А мекият кадифен микроплюш със златисти детайли добавя истински уют и топлина във всяка стая.",
+      "Стъпваш спокойно върху тънко килимче на гладък ламинат и изведнъж ставаш неволен шампион по фигурно пързаляне в хола.",
+      "Килимче, което пътува по паркета при всяка крачка, е малък, но ежедневен домашен капан.",
+      "Когато разпънеш плътен кадифен микроплюш със специални силиконови точки отдолу, той остава закован точно на мястото си.",
+      "А меката кремава текстура със златисти ресни веднага носи топлина и уют във всяка стая.",
     ],
   },
   {
     id: "cozy_barefoot_home_upgrade",
     appliesTo: ["rug"],
     humorPromptAngleBg:
-      "Топъл хумор за дома: ставаш сутрин, стъпваш на студения под и подскачаш от изненада, вместо да стъпиш върху плътен мек кадифен микроплюш със стабилен неплъзгащ се гръб.",
+      "Топъл домашен хумор: сутрин стъпваш на студен и хлъзгав под, после разпъваш мекия кадифен килим със силиконови точки против хлъзгане и проверяваш стабилността и мекотата му в хола.",
     preferredVoice: "Charon",
     shots: [
       {
         scene: "hallway_mirror_morning",
         action: "rug_slip_whoa",
-        gagBadgeBg: "🥶 Студен и хлъзгав под сутрин!",
+        framing: "wide_establishing",
+        gagBadgeBg: "🥶 Студен и хлъзгав под рано сутрин!",
+      },
+      {
+        scene: "sunny_boulevard_walk",
+        action: "film_walk_carrying_bag",
+        framing: "dynamic_tracking",
+        gagBadgeBg: "🛍️ Пратката от Нур Пазар пристигна!",
+      },
+      {
+        scene: "cozy_parquet_living_room",
+        action: "unroll_velvet_rug_smooth",
+        framing: "wide_establishing",
+        gagBadgeBg: "☁️ Плътен кремав микроплюш ~70×110 см",
       },
       {
         scene: "cozy_parquet_living_room",
         action: "rug_solid_step_check",
-        gagBadgeBg: "☁️ Плътен кадифен микроплюш!",
+        framing: "medium_knee_up",
+        gagBadgeBg: "✓ Закован върху паркет и плочки!",
       },
       {
-        scene: "park_avenue_breeze",
+        scene: "boutique_gift_lounge",
         action: "film_walk_brisk",
+        framing: "wide_establishing",
+        gagBadgeBg: "✨ Уют и златни детайли у дома",
       },
       {
         scene: "cozy_parquet_living_room",
         action: "rug_solid_step_check",
-        gagBadgeBg: "✓ Не мърда върху паркет и плочки",
+        framing: "wide_establishing",
+        gagBadgeBg: "✓ Мекота при всяка стъпка!",
       },
     ],
     fallbackStoryBeatsBg: [
-      "Първата крачка върху студен и гладък под рано сутрин събужда по-бързо дори от двойно кафе.",
-      "Още по-досадно е когато лекото килимче се мачка и бяга по паркета всеки път, когато минеш покрай него.",
-      "Плътният кадифен микроплюш дава мека топлина под краката, а противоплъзгащият гръб със силиконови точки го държи стабилен.",
-      "Един малък и красив детайл в кремаво и златисто веднага променя уюта в цялата стая.",
+      "Първата крачка върху студен и хлъзгав под рано сутрин събужда по-бързо дори от двойно еспресо.",
+      "Още по-досадно е когато лекото килимче се събира и бяга по ламината всеки път, щом минеш покрай него.",
+      "Кадифеният микроплюш дава мека топлина, а гърбът със силиконови точки го държи напълно неподвижен.",
+      "Разпъваш го за секунда и стаята веднага придобива чист, светъл и уютен вид.",
     ],
   },
   {
     id: "gift_socks_and_mug47_dilemma",
     appliesTo: ["gift", "perfume", "rug"],
     humorPromptAngleBg:
-      "Забавна история за избор на подарък: стоиш и мислиш дали пак да подариш чорапи или 47-мата чаша за кафе, която събира прах, и изведнъж откриваш истински стилен и практичен подарък от Нур Пазар.",
+      "Забавна история за подарък: чудиш се дали пак да подариш чорапи или 47-мата чаша за кафе, взимаш стилен подарък от Нур Пазар, вървиш с бутиковата торбичка по булеварда и лично подаряваш кутията на зарадван приятел!",
     preferredVoice: "Puck",
     shots: [
       {
         scene: "boutique_gift_lounge",
         action: "gift_bubbles_eureka",
-        gagBadgeBg: "💡 Практичен подарък вместо сувенир!",
+        framing: "medium_knee_up",
+        gagBadgeBg: "💡 Стига с чорапите и чаша №47!",
       },
       {
         scene: "sunny_boulevard_walk",
-        action: "film_walk_brisk",
+        action: "film_walk_carrying_bag",
+        framing: "dynamic_tracking",
+        gagBadgeBg: "🛍️ Готов стилен подарък от Нур Пазар",
       },
       {
         scene: "cozy_parquet_living_room",
-        action: "rug_solid_step_check",
-        gagBadgeBg: "🎁 Уют за дома + Чист безалкохолен аромат",
+        action: "unroll_velvet_rug_smooth",
+        framing: "wide_establishing",
+        gagBadgeBg: "☁️ Мек неплъзгащ се кадифен килим",
       },
       {
         scene: "park_avenue_breeze",
-        action: "apply_rollon_golden_aura",
-        gagBadgeBg: "✨ Ползва се с усмивка всеки ден!",
+        action: "apply_rollon_wrist_closeup",
+        framing: "closeup_wrist_prop",
+        gagBadgeBg: "✨ + Чист безалкохолен муск рол-он",
+      },
+      {
+        scene: "modern_cafe_terrace",
+        action: "hand_over_gift_box_friend",
+        framing: "medium_knee_up",
+        gagBadgeBg: "🎁 Подарък, който се ползва всеки ден!",
+      },
+      {
+        scene: "park_avenue_breeze",
+        action: "colleague_greet_compliment",
+        framing: "wide_establishing",
+        gagBadgeBg: "✨ Истинско внимание с вкус!",
       },
     ],
     fallbackStoryBeatsBg: [
-      "Идва повод за подарък на близък човек и в главата ти пак се въртят двата вечни заподозрени: чифт чорапи или четиридесет и седмата чаша за шкафа.",
-      "Всички имаме рафт със симпатични сувенири, които никой никога не е използвал.",
-      "Истински добрият подарък е нещо чисто, стилно и практично, към което човек посяга с удоволствие всеки ден.",
-      "Топъл уют за дома или нежен безалкохолен муск в компактно шишенце винаги показват лично внимание и вкус.",
+      "Идва повод за подарък и в главата ти пак изскачат двата вечни заподозрени: чифт чорапи или четиридесет и седмата чаша за шкафа.",
+      "Всички имаме рафт със симпатични сувенири, които само събират прах от години.",
+      "Истински добрият подарък е нещо чисто, стилно и практично, което човек отваря и използва с усмивка всеки ден.",
+      "Мек кадифен уют за дома или безалкохолен муск в елегантна опаковка винаги оставят топъл спомен.",
     ],
   },
 ] as const;
@@ -699,7 +911,7 @@ function pickFreshStoryArchetype(campaign: NurPazarAdCampaignPreset, products: N
 // ============================================================================
 
 const FORBIDDEN_SACRED_IN_COMMERCIAL_AD_RE =
-  /(коран|сура\b|аят|хадис|бухари|муслим|тирмизи|навауи|пророк|пратеник|пейгамбер|мухаммед|мухаммад|ﷺ|с\.а\.с\.|саллаллаху|сподвижни|сахаб|ангел|джибрил|садака\s+джария|ахирет|дженет|джанна|джаханнам|таухид|ширк|бид'а|бида|сунна\s+благоухание|по\s+сунната)/iu;
+  /(коран|(?<!\p{L})сура(?:та)?(?!\p{L})|(?<!\p{L})аят(?:а|ът|и|ите)?(?!\p{L})|хадис|бухари|муслим|тирмизи|навауи|пророк|пратеник|пейгамбер|мухаммед|мухаммад|ﷺ|с\.а\.с\.|саллаллаху|сподвижни|сахаб|ангел|джибрил|садака\s+джария|ахирет|дженет|джанна|джаханнам|таухид|ширк|бид'а|бида|сунна\s+благоухание|по\s+сунната)/iu;
 
 const FORBIDDEN_COMMERCIAL_OATH_OR_TRICK_RE =
   /(валлахи|уаллахи|кълна\s+се|бога\s+ми|ей\s+аллах|само\s+днес|последна\s+бройка|спешно\s+купи|чудодей|100%\s+гарантирано\s+изцеление)/iu;
@@ -1155,9 +1367,9 @@ function buildDynamicCinemaShots(params: {
 }): NurCinemaShotPlan[] {
   const { adPlan, wordTimings, act2StartSec, totalDurationSec } = params;
   const templates = adPlan.shotTemplates;
-  const numAct1Shots = Math.max(4, templates.length);
+  const numAct1Shots = Math.max(5, templates.length);
 
-  // Compute sentence-aligned or evenly paced boundaries across Act 1 (each shot ~2.0s - 3.1s!)
+  // Compute brisk rhythmic boundaries across Act 1 (~1.8s - 2.6s per shot!)
   const boundaries: number[] = [0];
   let cursorWords = 0;
   if (adPlan.storyBeatsBg.length === numAct1Shots && wordTimings.length > 8) {
@@ -1165,7 +1377,7 @@ function buildDynamicCinemaShots(params: {
       cursorWords += adPlan.storyBeatsBg[i].split(/\s+/).filter(Boolean).length;
       const w = wordTimings[Math.min(wordTimings.length - 1, cursorWords)];
       const prev = boundaries[boundaries.length - 1];
-      const nextT = w ? clamp(w.start - 0.08, prev + 1.4, act2StartSec - 1.2) : prev + 2.4;
+      const nextT = w ? clamp(w.start - 0.08, prev + 1.3, act2StartSec - 1.1) : prev + 2.2;
       boundaries.push(Number(nextT.toFixed(2)));
     }
   } else {
@@ -1185,25 +1397,40 @@ function buildDynamicCinemaShots(params: {
       endSec: boundaries[i + 1],
       sceneId: tpl.scene,
       actionId: tpl.action,
+      framing: tpl.framing,
       outfitId: adPlan.outfitId,
       hasKufi: adPlan.hasKufi,
-      cameraZoomStart: zoomIn ? 1.0 : 1.06,
+      cameraZoomStart: zoomIn ? 0.99 : 1.06,
       cameraZoomEnd: zoomIn ? 1.065 : 1.0,
       gagBadgeBg: tpl.gagBadgeBg,
     });
   }
 
-  // Keep a vibrant living background walking scene subtly moving behind Act 2 Boutique Showcase too!
+  // Keep vibrant living background scenes subtly moving behind Act 2 Boutique Showcase too!
+  const act2Mid = Number(((act2StartSec + totalDurationSec) * 0.5).toFixed(2));
   shots.push({
     shotIndex: numAct1Shots,
     startSec: Number(act2StartSec.toFixed(2)),
-    endSec: totalDurationSec,
+    endSec: act2Mid,
     sceneId: "sunny_boulevard_walk",
-    actionId: "film_walk_brisk",
+    actionId: "film_walk_carrying_bag",
+    framing: "dynamic_tracking",
     outfitId: adPlan.outfitId,
     hasKufi: adPlan.hasKufi,
     cameraZoomStart: 1.0,
     cameraZoomEnd: 1.04,
+  });
+  shots.push({
+    shotIndex: numAct1Shots + 1,
+    startSec: act2Mid,
+    endSec: totalDurationSec,
+    sceneId: "park_avenue_breeze",
+    actionId: "film_walk_brisk",
+    framing: "dynamic_tracking",
+    outfitId: adPlan.outfitId,
+    hasKufi: adPlan.hasKufi,
+    cameraZoomStart: 1.02,
+    cameraZoomEnd: 1.06,
   });
 
   return shots;

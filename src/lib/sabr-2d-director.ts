@@ -799,6 +799,15 @@ function detectStrongSemanticWorld(text: string): Sabr2DWorldId | null {
   if (/(петъч.*час|слънчев.*часовник|благословен.*час|час.*дуа|часът|залез|икиндия|асър|friday.*hour|sundial)/iu.test(low)) {
     return "sabr_sundial_courtyard";
   }
+  if (/(абдест|уду|шадърван|измива.*ръце|садака|милостин|утеш.*брат|помогн.*брат|рамото на брат|wudu|ablution|sadaqah|charity)/iu.test(low)) {
+    return "sabr_mosque_courtyard";
+  }
+  if (/(записва|пише.*перо|калем|дневник|гостоприем|налива.*чай|семейна топлина|qalam|hospitality)/iu.test(low)) {
+    return "sabr_night_room";
+  }
+  if (/(свали.*товар|остави.*бреме|посад.*фиданк|посад.*дърв|тояга.*хоризонт|set down.*burden|plant.*sapling)/iu.test(low)) {
+    return "sabr_mountain_ascent";
+  }
   if (/(пясъч.*часовник|изтича|пясък|кратък живот|миг|секунд|бързо минава|hourglass|fleeting)/iu.test(low)) {
     return "sabr_hourglass_sanctuary";
   }
@@ -829,7 +838,7 @@ function detectStrongSemanticWorld(text: string): Sabr2DWorldId | null {
   if (/(буря|дъжд|вятър|чадър|отхвърл|изпитан|рухва|натиск|прегърбен|гръмотев|storm|rain|umbrella|rejection)/iu.test(low)) {
     return "sabr_storm_meadow";
   }
-  if (/(намаз|джами|суджуд|руку|езан|азан|кибла|михраб|фаджр|абдест|килимче|молитв|salah|masjid|mosque|sujood|adhan)/iu.test(low)) {
+  if (/(намаз|джами|суджуд|руку|езан|азан|кибла|михраб|фаджр|килимче|молитв|salah|masjid|mosque|sujood|adhan)/iu.test(low)) {
     return "sabr_mosque_courtyard";
   }
   if (/(планин|връх|изкач|стръм|тежък товар|скала|стъпал|рай|дженнет|mountain|climb|summit|burden|jannah)/iu.test(low)) {
@@ -855,11 +864,17 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_storm_meadow: [
     { action: "walk_storm", prop: "umbrella_briefcase" },
     { action: "shield_wind", prop: "none" },
+    { action: "set_down_burden_relief", prop: "burden_stone" },
+    { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "dua_raised", prop: "none" },
     { action: "stand_humble", prop: "none" },
   ],
   sabr_mosque_courtyard: [
     { action: "salah_ruku_sujood", prop: "prayer_mat" },
+    { action: "make_wudu_shadirvan", prop: "wudu_basin" },
+    { action: "walk_courtyard_brisk", prop: "none" },
+    { action: "give_sadaqah_chest", prop: "sadaqah_box" },
+    { action: "console_brother_shoulder", prop: "brother_companion" },
     { action: "salah_sujood", prop: "prayer_mat" },
     { action: "salah_ruku", prop: "prayer_mat" },
     { action: "salah_qiyam", prop: "prayer_mat" },
@@ -872,6 +887,8 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_night_room: [
     { action: "read_mushaf", prop: "mushaf" },
     { action: "turn_from_phone", prop: "phone_distraction" },
+    { action: "write_reflection_qalam", prop: "scholar_desk" },
+    { action: "pour_tea_hospitality", prop: "hospitality_tray" },
     { action: "dua_raised", prop: "none" },
     { action: "salah_sujood", prop: "prayer_mat" },
     { action: "salah_qiyam", prop: "prayer_mat" },
@@ -882,17 +899,27 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_mountain_ascent: [
     { action: "climb_burden", prop: "burden_stone" },
+    { action: "set_down_burden_relief", prop: "burden_stone" },
+    { action: "gaze_horizon_contemplate", prop: "walking_staff" },
+    { action: "plant_olive_sapling", prop: "olive_sapling" },
     { action: "dua_raised", prop: "none" },
     { action: "stand_humble", prop: "none" },
     { action: "lantern_walk", prop: "lantern" },
   ],
   sabr_desert_lantern: [
     { action: "lantern_walk", prop: "lantern" },
+    { action: "gaze_horizon_contemplate", prop: "walking_staff" },
+    { action: "console_brother_shoulder", prop: "brother_companion" },
+    { action: "plant_olive_sapling", prop: "olive_sapling" },
     { action: "stand_humble", prop: "lantern" },
     { action: "dua_raised", prop: "none" },
     { action: "read_mushaf", prop: "mushaf" },
   ],
   sabr_scales_crossroads: [
+    { action: "open_sanctuary_doors", prop: "none" },
+    { action: "give_sadaqah_chest", prop: "sadaqah_box" },
+    { action: "set_down_burden_relief", prop: "burden_stone" },
+    { action: "walk_courtyard_brisk", prop: "none" },
     { action: "stand_humble", prop: "none" },
     { action: "dua_raised", prop: "none" },
     { action: "lantern_walk", prop: "lantern" },
@@ -901,6 +928,9 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_departure_hall: [
     { action: "sit_bench_wait", prop: "suitcase" },
     { action: "walk_suitcase", prop: "suitcase" },
+    { action: "console_brother_shoulder", prop: "brother_companion" },
+    { action: "give_sadaqah_chest", prop: "sadaqah_box" },
+    { action: "walk_courtyard_brisk", prop: "none" },
     { action: "stand_humble", prop: "none" },
     { action: "dua_raised", prop: "none" },
     { action: "turn_from_phone", prop: "phone_distraction" },
@@ -909,6 +939,10 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
     { action: "dua_raised", prop: "none" },
     { action: "lantern_walk", prop: "lantern" },
+    { action: "set_down_burden_relief", prop: "burden_stone" },
+    { action: "open_sanctuary_doors", prop: "none" },
+    { action: "write_reflection_qalam", prop: "scholar_desk" },
+    { action: "console_brother_shoulder", prop: "brother_companion" },
     { action: "read_mushaf", prop: "mushaf" },
     { action: "salah_sujood", prop: "prayer_mat" },
     { action: "salah_qiyam", prop: "prayer_mat" },
@@ -944,7 +978,27 @@ function pickActionAndProp(
 
   // Direct semantic action proposal, validated strictly against world harmony roster
   let semanticCandidate: { action: Sabr2DActionId; prop: Sabr2DPropId } | null = null;
-  if (/(суджуд|сежд|чело.*земя|sajdah|sujood|prostrat)/iu.test(low)) {
+  if (/(абдест|уду|измий|измива|шадърван|чиста вода|wudu|ablution|wash)/iu.test(low)) {
+    semanticCandidate = { action: "make_wudu_shadirvan", prop: "wudu_basin" };
+  } else if (/(садака|милостин|дарени|щедрост|зекят|помощ.*бедн|раздав|sadaqah|charity|zakat|generous)/iu.test(low)) {
+    semanticCandidate = { action: "give_sadaqah_chest", prop: "sadaqah_box" };
+  } else if (/(брат|ближн|приятел|утеш|подкреп|доброт|заедно|умм[аъ]|brother|friend|console|kindness|ummah)/iu.test(low)) {
+    semanticCandidate = { action: "console_brother_shoulder", prop: "brother_companion" };
+  } else if (/(запис|пиш[еи]|перо|калем|равносметк|дневник|тетрадк|qalam|write|journal|pen)/iu.test(low)) {
+    semanticCandidate = { action: "write_reflection_qalam", prop: "scholar_desk" };
+  } else if (/(облекчен|олекн|свали.*товар|остави.*бреме|леснот|след трудността|relief|set down|ease after|unburden)/iu.test(low)) {
+    semanticCandidate = { action: "set_down_burden_relief", prop: "burden_stone" };
+  } else if (/(отвори.*врат|прекрач|влез|порта|стъпка към|open.*door|step through|threshold)/iu.test(low)) {
+    semanticCandidate = { action: "open_sanctuary_doors", prop: "none" };
+  } else if (/(гостоприем|дом|семейств|трапез|чай|топлин|сподел|уют|hospitality|tea|family|home|guest)/iu.test(low)) {
+    semanticCandidate = { action: "pour_tea_hospitality", prop: "hospitality_tray" };
+  } else if (/(посад|фиданк|дърв|семе|плод|расте|садака джария|маслин|plant|sapling|seed|tree|grow)/iu.test(low)) {
+    semanticCandidate = { action: "plant_olive_sapling", prop: "olive_sapling" };
+  } else if (/(хоризонт|далеч|наблюдав|размишляв|пътник|тояг|horizon|gaze|contemplate|traveler)/iu.test(low)) {
+    semanticCandidate = { action: "gaze_horizon_contemplate", prop: "walking_staff" };
+  } else if (/(върви към джамия|крачк|бърза.*намаз|стъпки|тръгни сега|walk.*mosque|footsteps|stride)/iu.test(low)) {
+    semanticCandidate = { action: "walk_courtyard_brisk", prop: "none" };
+  } else if (/(суджуд|сежд|чело.*земя|sajdah|sujood|prostrat)/iu.test(low)) {
     semanticCandidate = { action: "salah_sujood", prop: "prayer_mat" };
   } else if (/(руку|поклони\s+се|ruku)/iu.test(low)) {
     semanticCandidate = { action: "salah_ruku", prop: "prayer_mat" };
@@ -1052,6 +1106,9 @@ function pickWeatherForBeat(worldId: Sabr2DWorldId, text: string): Sabr2DWeather
 
 const SCENIC_CAMERA_ROTATION: readonly Sabr2DCameraMove[] = [
   "wide_to_hero",
+  "hero_medium_focus",
+  "action_closeup_frame",
+  "tracking_stride_follow",
   "slow_push_in",
   "parallax_drift",
   "low_angle_rise",
@@ -1062,10 +1119,37 @@ const SCENIC_CAMERA_ROTATION: readonly Sabr2DCameraMove[] = [
 
 const VOID_CAMERA_ROTATION: readonly Sabr2DCameraMove[] = [
   "steady_contemplate",
+  "hero_medium_focus",
   "slow_push_in",
+  "action_closeup_frame",
   "tilt_up_sky",
   "wide_to_hero",
 ];
+
+const WALKING_ACTIONS_SET: ReadonlySet<string> = new Set([
+  "walk_storm",
+  "walk_suitcase",
+  "climb_burden",
+  "lantern_walk",
+  "walk_courtyard_brisk",
+]);
+
+const INTIMATE_PROP_ACTIONS_SET: ReadonlySet<string> = new Set([
+  "make_wudu_shadirvan",
+  "give_sadaqah_chest",
+  "write_reflection_qalam",
+  "pour_tea_hospitality",
+  "plant_olive_sapling",
+  "read_mushaf",
+  "turn_from_phone",
+]);
+
+const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
+  "console_brother_shoulder",
+  "set_down_burden_relief",
+  "open_sanctuary_doors",
+  "gaze_horizon_contemplate",
+]);
 
 function pickCameraMove(
   worldId: Sabr2DWorldId,
@@ -1076,6 +1160,7 @@ function pickCameraMove(
   hasCounterHud: boolean,
   prevCameraMove: Sabr2DCameraMove | undefined,
   seed: number,
+  action?: Sabr2DActionId | "symbolic_only",
 ): Sabr2DCameraMove {
   const low = text.toLowerCase();
   let chosen: Sabr2DCameraMove;
@@ -1087,8 +1172,17 @@ function pickCameraMove(
       /(време|часовник|годин|възраст|отлага|по-късно|утре|закъсн|бързай|clock|age|time|years|later)/iu.test(low))
   ) {
     chosen = "clock_punch_zoom";
+  } else if (action && WALKING_ACTIONS_SET.has(action)) {
+    const walkCams: Sabr2DCameraMove[] = ["tracking_stride_follow", "parallax_drift", "wide_to_hero"];
+    chosen = walkCams[(beatIndex + seed) % walkCams.length];
+  } else if (action && INTIMATE_PROP_ACTIONS_SET.has(action)) {
+    const propCams: Sabr2DCameraMove[] = ["action_closeup_frame", "hero_medium_focus", "slow_push_in"];
+    chosen = propCams[(beatIndex + seed) % propCams.length];
+  } else if (action && MEDIUM_INTERACTION_ACTIONS_SET.has(action)) {
+    const medCams: Sabr2DCameraMove[] = ["hero_medium_focus", "wide_to_hero", "low_angle_rise"];
+    chosen = medCams[(beatIndex + seed) % medCams.length];
   } else if (isKineticEmphasis) {
-    chosen = beatIndex % 2 === 0 ? "dramatic_whip_pan" : "slow_push_in";
+    chosen = beatIndex % 2 === 0 ? "dramatic_whip_pan" : "hero_medium_focus";
   } else if (/(дуа|небе|аллах|рай|дженнет|зора|фаджр|светлин|милост|надежда|sky|dawn|jannah)/iu.test(low)) {
     chosen = "tilt_up_sky";
   } else if (beatIndex === 0) {
@@ -1100,14 +1194,16 @@ function pickCameraMove(
     worldId === "sabr_desert_lantern" ||
     worldId === "sabr_mountain_ascent"
   ) {
-    const cycle: Sabr2DCameraMove[] = ["parallax_drift", "slow_push_in", "low_angle_rise", "wide_to_hero"];
+    const cycle: Sabr2DCameraMove[] = ["parallax_drift", "hero_medium_focus", "low_angle_rise", "wide_to_hero"];
     chosen = cycle[(beatIndex + seed) % cycle.length];
   } else if (worldId === "sabr_void_stage") {
     chosen = VOID_CAMERA_ROTATION[(beatIndex + seed) % VOID_CAMERA_ROTATION.length];
   } else {
     const calmCycle: Sabr2DCameraMove[] = [
       "slow_push_in",
+      "hero_medium_focus",
       "wide_to_hero",
+      "action_closeup_frame",
       "parallax_drift",
       "low_angle_rise",
       "steady_contemplate",
@@ -1540,6 +1636,7 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
       Boolean(counterHud),
       prevCameraMove,
       seed,
+      action,
     );
     prevCameraMove = cameraMove;
 

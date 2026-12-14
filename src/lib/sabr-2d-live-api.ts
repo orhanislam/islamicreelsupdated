@@ -16,8 +16,13 @@
 import {
   drawSabr2DStickman,
   isSabrSalahAction,
+  isSabrWalkingAction,
+  computeSabrZeroSlipWalkPlacement,
+  getSabrDefaultStepHz,
+  SABR_STEP_STRIDE_LOCAL,
   type Sabr2DActionId,
   type Sabr2DGarmentColor,
+  type Sabr2DGarmentMode,
   type Sabr2DKufiColor,
   type Sabr2DPropId,
   type Sabr2DRenderStyle,
@@ -77,6 +82,9 @@ export interface SabrLiveApiOptions {
   beatSeed: number;
   allowActor: boolean;
   allowBirthTopic?: boolean;
+  beatDurationSec?: number;
+  staticActorX?: boolean;
+  detectedWalkSpan?: { startX: number; endX: number };
   onCameraApplied?: () => void;
 }
 
@@ -360,6 +368,9 @@ export interface SabrLiveCanvasApi {
       prop?: Sabr2DPropId;
       kufiColor?: Sabr2DKufiColor;
       garmentColor?: Sabr2DGarmentColor;
+      garmentMode?: Sabr2DGarmentMode;
+      walkStartX?: number;
+      walkEndX?: number;
       style?: Sabr2DRenderStyle;
       drawReflection?: boolean;
     },
@@ -474,6 +485,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
   const beatSeed = Math.floor(opts.beatSeed || 1);
   const allowActor = Boolean(opts.allowActor);
   const allowBirthTopic = Boolean(opts.allowBirthTopic);
+  const beatDurationSec = Math.max(1.2, Number(opts.beatDurationSec) || 3.1);
   let cameraApplied = false;
   let camZoom = 1;
   let camPanX = 0;
@@ -588,9 +600,9 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       cameraApplied = true;
       const floatX = Math.sin(t * 0.74 + beatSeed * 0.31) * 3.2;
       const floatY = Math.cos(t * 0.61 + beatSeed * 0.47) * 2.2;
-      const z = clampNum(zoom, 0.88, 1.32);
-      const px = clampNum(panX, -220, 220) + floatX;
-      const py = clampNum(panY, -220, 220) + floatY;
+      const z = clampNum(zoom, 0.88, 1.52);
+      const px = clampNum(panX, -260, 260) + floatX;
+      const py = clampNum(panY, -260, 260) + floatY;
       const rot = clampNum(rotDeg, -4.5, 4.5) * (Math.PI / 180);
       camZoom = z;
       camPanX = px;
@@ -3500,18 +3512,61 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           (actorOpts.prop === undefined && isSabrSalahAction(safeAction)))
           ? "none"
           : actorOpts.prop;
+
+      const clampedScale = clampNum(scaleVal, 0.55, 1.48);
+      const facing: 1 | -1 = actorOpts.facing === -1 ? -1 : 1;
+      let finalX = clampNum(x, 120, W - 120);
+      let finalWalkCycle: number | undefined;
+
+      if (isSabrWalkingAction(safeAction)) {
+        const stepWorldPx = SABR_STEP_STRIDE_LOCAL * clampedScale;
+        if (
+          Number.isFinite(actorOpts.walkStartX) &&
+          Number.isFinite(actorOpts.walkEndX)
+        ) {
+          const sx = clampNum(actorOpts.walkStartX as number, 110, W - 110);
+          const ex = clampNum(actorOpts.walkEndX as number, 110, W - 110);
+          finalX = lerpNum(sx, ex, p);
+          const totalSteps = Math.max(0.5, Math.abs(ex - sx) / stepWorldPx);
+          finalWalkCycle = p * totalSteps * 0.5;
+        } else if (opts.detectedWalkSpan) {
+          const sx = clampNum(opts.detectedWalkSpan.startX, 110, W - 110);
+          const ex = clampNum(opts.detectedWalkSpan.endX, 110, W - 110);
+          finalX = lerpNum(sx, ex, p);
+          const totalSteps = Math.max(0.5, Math.abs(ex - sx) / stepWorldPx);
+          finalWalkCycle = p * totalSteps * 0.5;
+        } else if (opts.staticActorX) {
+          const wp = computeSabrZeroSlipWalkPlacement({
+            baseX: finalX,
+            progress01: p,
+            beatDurationSec,
+            scale: clampedScale,
+            facing,
+            action: safeAction,
+            minX: 135,
+            maxX: W - 135,
+          });
+          finalX = wp.x;
+          finalWalkCycle = wp.walkCycle;
+        } else {
+          finalWalkCycle = p * beatDurationSec * getSabrDefaultStepHz(safeAction) * 0.5;
+        }
+      }
+
       drawSabr2DStickman(ctx, {
-        x: clampNum(x, 120, W - 120),
+        x: finalX,
         floorY: clampNum(floorY, 920, H - 140),
-        scale: clampNum(scaleVal, 0.55, 1.48),
-        facing: actorOpts.facing === -1 ? -1 : 1,
+        scale: clampedScale,
+        facing,
         tSec: t,
         beatProgress01: p,
+        walkCycle: finalWalkCycle,
         style: actorOpts.style || "cel_outlined",
         action: safeAction,
         prop: resolvedProp,
         kufiColor: actorOpts.kufiColor || "gold",
         garmentColor: actorOpts.garmentColor,
+        garmentMode: actorOpts.garmentMode,
         voiceEnergy: Math.min(1, voice * 0.75 + pulse * 0.35),
         drawReflection: Boolean(actorOpts.drawReflection),
       });
@@ -3581,7 +3636,7 @@ MATH & DETERMINISTIC PRNG (NEVER use Math.random()!):
   api.clamp(v,lo,hi), api.clamp01(v), api.lerp(a,b,u), api.smoothstep(u), api.easeOut(u), api.easeInOut(u), api.easeOutBack(u), api.range(p,start,end), api.sin(x), api.cos(x), api.rand(idx)
 
 2.5D MULTI-PLANE CAMERA & PARALLAX LAYERS:
-  api.camera(zoom, panX, panY, rotDeg)  // Call ONCE at top! e.g. api.camera(api.lerp(1.0, 1.10, api.easeInOut(p)), api.lerp(-22, 22, p), 0, 0)
+  api.camera(zoom, panX, panY, rotDeg)  // Call ONCE at top! Supports multi-angle zooms 0.95..1.48x (wide 1.0, medium knee-up 1.24, close-up detail 1.38, tracking panX -45..45)!
   api.layer(depth, () => { ... })       // Optional explicit 2.5D parallax plane: 0.25 far background, 0.72 midground, 1.0 hero stage, 1.32 close foreground!
 
 PLANE 1 & 2 — SKIES, CELESTIAL, HORIZONS, HAZE & GROUNDS (ALWAYS call api.sky(...) first!):
@@ -3636,7 +3691,8 @@ PLANE 4 — FOREGROUND 2.5D FRAMING, BOKEH, WEATHER & CUSTOM BESPOKE ART:
   api.inkShape(() => { ctx.beginPath(); ... }, fillStyle, strokeWidth?, rimHex?) // Draw bespoke custom cel-shaded speech-specific details with bold #15141A graphic-novel outlines!
 
 MINIMALIST FACELESS CLOAKED 2D ACTOR (ONLY when allowActor === TRUE! NEVER call when allowActor === FALSE! NEVER hand-draw custom human silhouettes with inkShape!):
-  api.actor(x, floorY, scale, "walk_storm"|"shield_wind"|"walk_suitcase"|"sit_bench_wait"|"stand_humble"|"salah_qiyam"|"salah_ruku"|"salah_sujood"|"salah_jalsah"|"salah_ruku_sujood"|"dua_raised"|"climb_burden"|"lantern_walk"|"read_mushaf"|"turn_from_phone", { facing?: 1|-1, prop?: "none"|"umbrella_briefcase"|"umbrella_only"|"briefcase"|"suitcase"|"glowing_light"|"lantern"|"mushaf"|"prayer_mat"|"burden_stone"|"phone_distraction", kufiColor?: "gold"|"terracotta"|"teal"|"emerald"|"none", garmentColor?: "ivory"|"sand"|"slate"|"emerald"|"navy", style?: "cel_outlined"|"void_glow", drawReflection?: boolean })
+  api.actor(x, floorY, scale, "walk_storm"|"shield_wind"|"walk_suitcase"|"sit_bench_wait"|"stand_humble"|"salah_qiyam"|"salah_ruku"|"salah_sujood"|"salah_jalsah"|"salah_ruku_sujood"|"dua_raised"|"climb_burden"|"lantern_walk"|"read_mushaf"|"turn_from_phone"|"walk_courtyard_brisk"|"make_wudu_shadirvan"|"give_sadaqah_chest"|"console_brother_shoulder"|"write_reflection_qalam"|"set_down_burden_relief"|"open_sanctuary_doors"|"gaze_horizon_contemplate"|"pour_tea_hospitality"|"plant_olive_sapling", { facing?: 1|-1, prop?: "none"|"umbrella_briefcase"|"umbrella_only"|"briefcase"|"suitcase"|"glowing_light"|"lantern"|"mushaf"|"prayer_mat"|"burden_stone"|"phone_distraction"|"wudu_basin"|"sadaqah_box"|"brother_companion"|"scholar_desk"|"walking_staff"|"hospitality_tray"|"olive_sapling", kufiColor?: "gold"|"terracotta"|"teal"|"emerald"|"none", garmentColor?: "ivory"|"sand"|"slate"|"emerald"|"navy", style?: "cel_outlined"|"void_glow", drawReflection?: boolean })
+  // ZERO-SLIP WALKING: For walking actions ("walk_storm"|"walk_suitcase"|"lantern_walk"|"climb_burden"|"walk_courtyard_brisk"), pass center x (e.g. 500) and api.actor automatically translates the character with exact 1:1 foot-to-ground stride!
   // AUTHENTIC SUNNAH SALAH SELECTION: pick "salah_qiyam" (Takbir -> folded hands standing), "salah_ruku" (Qiyam -> 90° flat-back Ruku' -> upright Qawmah/I'tidal), "salah_sujood" (upright Qawmah -> smooth knee-first descent -> 7-bone Sujood with lifted forearms), "salah_jalsah" (seated Tashahhud/Iftirash), or "salah_ruku_sujood" (full Ruku' -> mandatory upright Qawmah/I'tidal pause -> knee-first descent -> Sujood on >=4.2s beats)!
 `.trim();
 

@@ -28,6 +28,7 @@ import {
   type CompiledSabrLiveBeatFn,
 } from "../sabr-2d-live-codegen";
 import {
+  computeSabrZeroSlipWalkPlacement,
   drawSabr2DStickman,
   solveSabr2DStickmanSkeleton,
   type Sabr2DGarmentColor,
@@ -1547,6 +1548,144 @@ async function main() {
       const m = measureNonEmptyPixels(ctx, 1080, 1920);
       assert.ok(m.nonBlack > 150, `Expected ${act} to render visible character + mat pixels`);
     }
+  });
+
+  // 15. Zero-Slip 2-Bone IK Walking (0.000px flat & push-off slip), 10 New Actions, 3 New Camera Framings & Live Codegen Auto-Walk
+  await test("Check 15 — Zero-Slip Animated-Film Walking (0.000px foot-slip across all 5 walk actions), 10 new believer actions, 3 new multi-angle camera moves & Live Codegen auto-walk", async () => {
+    const walkActions = [
+      "walk_storm",
+      "walk_suitcase",
+      "climb_burden",
+      "lantern_walk",
+      "walk_courtyard_brisk",
+    ] as const;
+
+    for (const act of walkActions) {
+      const beatDur = 3.2;
+      const scale = 0.875;
+      const wpEnd = computeSabrZeroSlipWalkPlacement({
+        baseX: 485,
+        progress01: 1,
+        beatDurationSec: beatDur,
+        scale,
+        facing: 1,
+        action: act,
+      });
+      assert.ok(wpEnd.tau >= 2.0, `Expected >=2 steps in ${act}, got tau=${wpEnd.tau}`);
+
+      const pA = 0.18 / wpEnd.tau;
+      const pFlat = 0.62 / wpEnd.tau;
+      const pPush = 0.88 / wpEnd.tau;
+      const [wA, wFlat, wPush] = [pA, pFlat, pPush].map((pr) =>
+        computeSabrZeroSlipWalkPlacement({
+          baseX: 485,
+          progress01: pr,
+          beatDurationSec: beatDur,
+          scale,
+          facing: 1,
+          action: act,
+        }),
+      );
+      const [skA, skFlat, skPush] = [
+        [pA, wA],
+        [pFlat, wFlat],
+        [pPush, wPush],
+      ].map(([pr, ww]: any) =>
+        solveSabr2DStickmanSkeleton({
+          x: ww.x,
+          floorY: 1600,
+          scale,
+          facing: 1,
+          tSec: pr * beatDur,
+          beatProgress01: pr,
+          walkCycle: ww.walkCycle,
+          style: "cel_outlined",
+          action: act,
+        }),
+      );
+
+      const flatAnkleSlipPx = Math.abs(skFlat.frontAnkle.x - skA.frontAnkle.x);
+      const pushToeSlipPx = Math.abs(skPush.frontToe.x - skA.frontToe.x);
+      assert.ok(
+        flatAnkleSlipPx < 0.001 && pushToeSlipPx < 0.001,
+        `Expected 0.000px foot-slip for ${act}, got flatAnkle=${flatAnkleSlipPx.toFixed(6)}px, pushToe=${pushToeSlipPx.toFixed(6)}px`,
+      );
+    }
+
+    // Render all 10 new believer actions across the 3 new multi-angle camera framings
+    const canvas = createCanvas(1080, 1920);
+    const ctx = canvas.getContext("2d");
+    const newActionBeats: Array<{
+      worldId: Sabr2DWorldId;
+      action: Sabr2DBeatPlan["action"];
+      prop: Sabr2DBeatPlan["prop"];
+      cameraMove: Sabr2DBeatPlan["cameraMove"];
+    }> = [
+      { worldId: "sabr_mosque_courtyard", action: "walk_courtyard_brisk", prop: "lantern", cameraMove: "tracking_stride_follow" },
+      { worldId: "sabr_mosque_courtyard", action: "make_wudu_shadirvan", prop: "wudu_basin", cameraMove: "action_closeup_frame" },
+      { worldId: "sabr_mosque_courtyard", action: "give_sadaqah_chest", prop: "sadaqah_box", cameraMove: "action_closeup_frame" },
+      { worldId: "sabr_mosque_courtyard", action: "console_brother_shoulder", prop: "brother_companion", cameraMove: "hero_medium_focus" },
+      { worldId: "sabr_night_room", action: "write_reflection_qalam", prop: "scholar_desk", cameraMove: "action_closeup_frame" },
+      { worldId: "sabr_night_room", action: "pour_tea_hospitality", prop: "hospitality_tray", cameraMove: "action_closeup_frame" },
+      { worldId: "sabr_mountain_ascent", action: "set_down_burden_relief", prop: "burden_stone", cameraMove: "hero_medium_focus" },
+      { worldId: "sabr_mountain_ascent", action: "gaze_horizon_contemplate", prop: "walking_staff", cameraMove: "hero_medium_focus" },
+      { worldId: "sabr_desert_lantern", action: "plant_olive_sapling", prop: "olive_sapling", cameraMove: "action_closeup_frame" },
+      { worldId: "sabr_void_stage", action: "open_sanctuary_doors", prop: "glowing_light", cameraMove: "hero_medium_focus" },
+    ];
+
+    for (let i = 0; i < newActionBeats.length; i++) {
+      const spec = newActionBeats[i];
+      const beat: Sabr2DBeatPlan = {
+        beatIndex: 0,
+        startSec: 0,
+        endSec: 3.4,
+        spokenText: "Доброто дело носи светлина.",
+        worldId: spec.worldId,
+        renderStyle: "cel_outlined",
+        action: spec.action,
+        prop: spec.prop,
+        kufiColor: "emerald",
+        cameraMove: spec.cameraMove,
+        transition: "cut",
+        weather: "glow_motes",
+      };
+      const plan: Sabr2DStoryPlan = {
+        version: "sabr_2d_v1",
+        totalDurationSec: 3.4,
+        primaryTheme: "sabr_and_good_deeds",
+        headerArabic: "وَافْعَلُوا الْخَيْرَ",
+        beats: [beat],
+      };
+      ctx.clearRect(0, 0, 1080, 1920);
+      renderSabr2DWorldFrame(ctx, plan, 1.8, 0.55, (w: number, h: number) => createCanvas(w, h));
+      const m = measureNonEmptyPixels(ctx, 1080, 1920);
+      assert.ok(m.nonBlack > 1500, `Expected ${spec.action} (${spec.cameraMove}) to render full scene (${m.nonBlack} px)`);
+    }
+
+    // Verify Live Codegen static-X api.actor walk automatically translates smoothly across frames (zero moonwalking!)
+    const compiledWalk = await compileSabrLiveCode(
+      `api.sky("#12182B", "#263D5A", "#46617D", "#F4C968", 1360);
+       api.ground(1380, "#1D2A3F", "#E9C46A", "marble_tiles", 0.7);
+       api.actor(520, 1520, 1.15, "walk_courtyard_brisk", { garmentColor: "ivory", kufiColor: "emerald" });`,
+      { allowActor: true, beatSeed: 91 },
+    );
+    assert.ok(compiledWalk.fn, `Expected static-X live walk code to compile cleanly: ${compiledWalk.reason}`);
+    const walkBeat: Sabr2DBeatPlan = {
+      beatIndex: 0,
+      startSec: 0,
+      endSec: 3.4,
+      spokenText: "Върви с търпение към светлината.",
+      worldId: "sabr_mosque_courtyard",
+      renderStyle: "cel_outlined",
+      action: "walk_courtyard_brisk",
+      prop: "none",
+      kufiColor: "emerald",
+      cameraMove: "tracking_stride_follow",
+      transition: "cut",
+      weather: "glow_motes",
+    };
+    const verifyRes = await verifySabrLiveBeatFn(compiledWalk.fn!, walkBeat);
+    assert.equal(verifyRes.ok, true, `Expected static-X live walk verification to pass: ${verifyRes.reason}`);
   });
 
   console.log(`\n✅ ALL ${passed} PURE 2D SABR CINEMA ENGINE & CI REGRESSION CHECKS PASSED!`);
