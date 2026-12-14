@@ -732,10 +732,40 @@ def align_character_level(expected_words, whisper_words, audio_dur, env=None):
     return word_timings
 
 
+def _has_cuda_gpu() -> bool:
+    forced = os.environ.get("NUR_WHISPER_DEVICE", "").strip().lower()
+    if forced == "cpu":
+        return False
+    try:
+        import ctranslate2
+        if hasattr(ctranslate2, "get_cuda_device_count") and ctranslate2.get_cuda_device_count() > 0:
+            return True
+    except Exception:
+        pass
+    try:
+        import torch
+        if torch.cuda.is_available():
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def load_best_whisper_model(cpu_threads: int):
     explicit = os.environ.get("NUR_WHISPER_MODEL", "").strip()
+    use_cuda = _has_cuda_gpu()
     candidates = [explicit, "base"] if explicit and explicit != "base" else ["base"]
     last_err = None
+    if use_cuda:
+        for name in candidates:
+            for ctype in ("float16", "int8_float16"):
+                try:
+                    model = WhisperModel(name, device="cuda", compute_type=ctype)
+                    print(f"[whisper_align] ⚡ NVIDIA CUDA GPU active ({name}, {ctype})", file=sys.stderr, flush=True)
+                    return model
+                except Exception as err:
+                    last_err = err
+        print(f"[whisper_align] CUDA init failed ({last_err}); falling back cleanly to CPU int8.", file=sys.stderr, flush=True)
     for name in candidates:
         try:
             return WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=cpu_threads)

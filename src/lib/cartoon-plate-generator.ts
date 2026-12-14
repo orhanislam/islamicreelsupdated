@@ -631,39 +631,53 @@ async function enrichAiPlatesWithTrue3DDepthLayers(plates: KidsCinemaPlateRecord
 
   const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), "nur_depth3d_"));
   try {
-    const manifest = targets.map((p, idx) => ({
-      inputPath: p.filePath,
-      outputDir: path.join(tmpRoot, `shot_${idx}`),
-    }));
-    const manifestPath = path.join(tmpRoot, "batch.json");
-    await fs.writeFile(manifestPath, JSON.stringify(manifest), "utf-8");
-
-    const pyCandidates = ["/opt/venv/bin/python3", "python3", "python"];
-    let stdout = "";
-    let ran = false;
-    for (const pyBin of pyCandidates) {
-      try {
-        const res = await execFileAsync(pyBin, [scriptPath, "--batch", manifestPath], {
-          timeout: Math.max(90_000, targets.length * 14_000),
-          maxBuffer: 8 * 1024 * 1024,
-        });
-        stdout = String(res.stdout || "");
-        ran = true;
-        break;
-      } catch {
-        continue;
+    let results: any[] = [];
+    try {
+      const { tryOffloadDepthSplitToGpuWorker } = await import("./gpu-render-client");
+      const gpuBatch = await tryOffloadDepthSplitToGpuWorker({
+        images: targets.map((p, idx) => ({ id: `shot_${idx}`, filePath: p.filePath })),
+        outRootDir: tmpRoot,
+      });
+      if (Array.isArray(gpuBatch) && gpuBatch.length > 0) {
+        results = gpuBatch;
       }
-    }
-    if (!ran || !stdout.trim()) return;
+    } catch {}
 
-    const jsonLine = stdout
-      .trim()
-      .split(/\r?\n/)
-      .reverse()
-      .find((line) => line.trim().startsWith("{"));
-    if (!jsonLine) return;
-    const parsed = JSON.parse(jsonLine);
-    const results = Array.isArray(parsed?.results) ? parsed.results : [];
+    if (results.length === 0) {
+      const manifest = targets.map((p, idx) => ({
+        inputPath: p.filePath,
+        outputDir: path.join(tmpRoot, `shot_${idx}`),
+      }));
+      const manifestPath = path.join(tmpRoot, "batch.json");
+      await fs.writeFile(manifestPath, JSON.stringify(manifest), "utf-8");
+
+      const pyCandidates = ["/opt/venv/bin/python3", "python3", "python"];
+      let stdout = "";
+      let ran = false;
+      for (const pyBin of pyCandidates) {
+        try {
+          const res = await execFileAsync(pyBin, [scriptPath, "--batch", manifestPath], {
+            timeout: Math.max(90_000, targets.length * 14_000),
+            maxBuffer: 8 * 1024 * 1024,
+          });
+          stdout = String(res.stdout || "");
+          ran = true;
+          break;
+        } catch {
+          continue;
+        }
+      }
+      if (!ran || !stdout.trim()) return;
+
+      const jsonLine = stdout
+        .trim()
+        .split(/\r?\n/)
+        .reverse()
+        .find((line) => line.trim().startsWith("{"));
+      if (!jsonLine) return;
+      const parsed = JSON.parse(jsonLine);
+      results = Array.isArray(parsed?.results) ? parsed.results : [];
+    }
 
     for (let i = 0; i < targets.length; i++) {
       const rec = targets[i];

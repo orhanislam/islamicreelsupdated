@@ -104,6 +104,10 @@ jobs:
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode || 'RENDER_ONLY' }}
           INPUT_CUSTOM_NOTE: ${{ github.event.inputs.custom_note || '' }}
           INPUT_VOICE: ${{ github.event.inputs.voice_choice || 'auto_premium' }}
+          COLAB_GPU_WORKER_URL: ${{ vars.COLAB_GPU_WORKER_URL || vars.BLENDER_GPU_WORKER_URL }}
+          COLAB_GPU_WORKER_TOKEN: ${{ secrets.COLAB_GPU_WORKER_TOKEN || secrets.BLENDER_GPU_WORKER_TOKEN }}
+          BLENDER_GPU_WORKER_URL: ${{ vars.COLAB_GPU_WORKER_URL || vars.BLENDER_GPU_WORKER_URL }}
+          BLENDER_GPU_WORKER_TOKEN: ${{ secrets.COLAB_GPU_WORKER_TOKEN || secrets.BLENDER_GPU_WORKER_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TIKTOK_COOKIES_TXT: ${{ secrets.TIKTOK_COOKIES_TXT }}
           TIKTOK_COOKIES_BASE64: ${{ secrets.TIKTOK_COOKIES_BASE64 }}

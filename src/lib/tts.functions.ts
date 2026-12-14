@@ -649,8 +649,21 @@ export async function synthesizeHadithNarrationDirect(
       const util = await import("util");
       const execFileAsync = util.promisify(execFile);
 
+      // 0. Prefer Google Colab CUDA GPU Whisper if configured & reachable
+      try {
+        const { tryOffloadWhisperAlignToGpuWorker } = await import("./gpu-render-client");
+        const gpuTimings = await tryOffloadWhisperAlignToGpuWorker({
+          audioBuffer,
+          expectedText: cleanSpokenForEngine,
+        });
+        if (Array.isArray(gpuTimings) && gpuTimings.length > 0) {
+          exactWordTimings = gpuTimings;
+          console.log(`[tts] ⚡ Colab CUDA Whisper aligned ${gpuTimings.length} words to Gemini TTS audio (±25ms).`);
+        }
+      } catch {}
+
       const whisperScript = path.resolve(process.cwd(), "scripts", "whisper_align.py");
-      const hasScript = await fs.access(whisperScript).then(() => true).catch(() => false);
+      const hasScript = !exactWordTimings && (await fs.access(whisperScript).then(() => true).catch(() => false));
       if (hasScript) {
         const tmpBase = `walign-${Date.now()}-${Math.random().toString(36).slice(2)}`;
         const tmpMp3 = path.join(os.tmpdir(), `${tmpBase}.mp3`);

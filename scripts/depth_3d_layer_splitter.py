@@ -57,6 +57,18 @@ def load_depth_session():
     sess_opts.intra_op_num_threads = max(1, min(4, os.cpu_count() or 2))
     sess_opts.inter_op_num_threads = 1
     sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    avail = ort.get_available_providers()
+    if "CUDAExecutionProvider" in avail and os.environ.get("NUR_DISABLE_ONNX_CUDA", "").strip() != "1":
+        try:
+            sess = ort.InferenceSession(
+                model_path,
+                sess_options=sess_opts,
+                providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
+            )
+            print("[depth-3d] ⚡ ONNX CUDAExecutionProvider active", file=sys.stderr, flush=True)
+            return sess
+        except Exception as exc:
+            print(f"[depth-3d] CUDA provider unavailable ({exc}); falling back to CPU.", file=sys.stderr, flush=True)
     return ort.InferenceSession(model_path, sess_options=sess_opts, providers=["CPUExecutionProvider"])
 
 

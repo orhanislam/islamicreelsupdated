@@ -29,17 +29,21 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
 
   const checks: SystemHealthCheckItem[] = [];
 
-  // 1. FFmpeg Broadcast Mastering Engine
+  // 1. FFmpeg Broadcast Mastering Engine (+ auto NVIDIA NVENC GPU detection)
   let ffmpegReady = false;
+  let nvencActive = false;
   let ffmpegDetail = "Системен FFmpeg";
   try {
-    const { resolveFfmpegBin } = await import("./ffmpeg-bin");
+    const { resolveFfmpegBin, detectNvencSupport } = await import("./ffmpeg-bin");
     const resolvedBin = resolveFfmpegBin();
     const { execFile } = await import("node:child_process");
     const { promisify } = await import("node:util");
     await promisify(execFile)(resolvedBin, ["-version"]);
     ffmpegReady = true;
-    ffmpegDetail = `Активен 1080p 60 FPS libx264 + libass двигател (${resolvedBin}, -crf 14, ≤280MB, -14 LUFS)`;
+    nvencActive = detectNvencSupport(resolvedBin);
+    ffmpegDetail = nvencActive
+      ? `⚡ Активен NVIDIA h264_nvenc GPU 1080p60 двигател (${resolvedBin}, хардуерно ускорение)`
+      : `Активен 1080p 60 FPS libx264 + libass двигател (${resolvedBin}, -crf 14, ≤280MB, -14 LUFS)`;
   } catch {
     ffmpegReady = false;
   }
@@ -51,6 +55,22 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
       ? ffmpegDetail
       : "FFmpeg не е открит — проверете @ffmpeg-installer/ffmpeg",
   });
+
+  // 1b. Google Colab Universal GPU Worker (All Renders: 2D + 3D + Whisper + Depth + RIFE + NVENC)
+  try {
+    const { checkGpuWorkerHealthDirect } = await import("./gpu-render-client");
+    const gpuHealth = await checkGpuWorkerHealthDirect({ timeoutMs: 2500 });
+    checks.push({
+      id: "colab_gpu",
+      labelBg: "Google Colab GPU Двигател (Всички рендери)",
+      status: gpuHealth.reachable ? "ready" : "fallback",
+      detailBg: gpuHealth.reachable
+        ? `⚡ Онлайн: ${gpuHealth.gpuSummary || "NVIDIA GPU"} (NVENC=${gpuHealth.nvencAvailable ? "ДА" : "НЕ"}, CUDA-Whisper=${gpuHealth.cudaWhisper ? "ДА" : "НЕ"}, режими=${(gpuHealth.capabilities || []).join(", ")})`
+        : gpuHealth.configured
+          ? "Colab GPU worker не отговаря в момента — автоматично ползва CPU резерв"
+          : "Не е свързан Colab GPU (автоматичен CPU режим; пусни colab/nur_gpu_worker_colab.ipynb за T4 GPU)",
+    });
+  } catch {}
 
   // 2. Gemini AI Script & Salafi Tafsir Engine
   const hasGemini = Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 10);

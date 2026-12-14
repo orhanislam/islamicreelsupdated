@@ -61,7 +61,14 @@ def _try_load_rife_session():
     sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     providers = ort.get_available_providers()
     preferred = [p for p in ("CUDAExecutionProvider", "CPUExecutionProvider") if p in providers] or ["CPUExecutionProvider"]
-    return ort.InferenceSession(model_path, sess_options=sess_opts, providers=preferred)
+    try:
+        sess = ort.InferenceSession(model_path, sess_options=sess_opts, providers=preferred)
+        if "CUDAExecutionProvider" in sess.get_providers():
+            print("[rife-2x] ⚡ ONNX CUDAExecutionProvider active", flush=True)
+        return sess
+    except Exception as exc:
+        print(f"[rife-2x] CUDA session failed ({exc}); falling back cleanly to CPUExecutionProvider.", flush=True)
+        return ort.InferenceSession(model_path, sess_options=sess_opts, providers=["CPUExecutionProvider"])
 
 
 def _pad_to_32(arr_chw: np.ndarray):

@@ -322,13 +322,23 @@ export const alignAudioTimestamps = createServerFn({ method: "POST" })
           .trim();
 
         if (spokenAlignText.length > 3) {
-          await fs.writeFile(tmpTxt, spokenAlignText, "utf-8");
-          await execFileAsync(
-            "python3",
-            [whisperScript, "--audio", staged.filePath, "--text-file", tmpTxt, "--out-json", tmpOut],
-            { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
-          );
-          const parsed = JSON.parse(await fs.readFile(tmpOut, "utf-8"));
+          let parsed: any = null;
+          try {
+            const { tryOffloadWhisperAlignToGpuWorker } = await import("./gpu-render-client");
+            parsed = await tryOffloadWhisperAlignToGpuWorker({
+              audioPath: staged.filePath,
+              expectedText: spokenAlignText,
+            });
+          } catch {}
+          if (!Array.isArray(parsed) || parsed.length === 0) {
+            await fs.writeFile(tmpTxt, spokenAlignText, "utf-8");
+            await execFileAsync(
+              "python3",
+              [whisperScript, "--audio", staged.filePath, "--text-file", tmpTxt, "--out-json", tmpOut],
+              { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
+            );
+            parsed = JSON.parse(await fs.readFile(tmpOut, "utf-8"));
+          }
           if (Array.isArray(parsed) && parsed.length > 0) {
             let remapped = remapSalawatTimingsToBulgarian(parsed);
             remapped = alignSpokenTimingsToDisplayTokens(remapped, displayRefText);

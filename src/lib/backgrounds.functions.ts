@@ -374,12 +374,31 @@ export async function ensureFallbackVideoExists(asset: CuratedHalalVideoAsset): 
   try {
     const stat = await fs.stat(sourceImageAbs).catch(() => null);
     if (stat) {
-      const { exec } = await import("child_process");
+      const { execFile } = await import("child_process");
       const { promisify } = await import("util");
-      const execAsync = promisify(exec);
+      const execFileAsync = promisify(execFile);
+      const { resolveFfmpegBin, getH264VideoEncoderArgs } = await import("./ffmpeg-bin");
+      const ffmpegBin = resolveFfmpegBin();
       const tmpPath = `${targetPath}.tmp.${Date.now()}.mp4`;
-      const cmd = `ffmpeg -y -loop 1 -i "${sourceImageAbs}" -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0006,1.06)':d=240:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=30" -t 8 -c:v libx264 -pix_fmt yuv420p -an "${tmpPath}"`;
-      await execAsync(cmd);
+      await execFileAsync(ffmpegBin, [
+        "-y",
+        "-loop",
+        "1",
+        "-i",
+        sourceImageAbs,
+        "-vf",
+        "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,zoompan=z='min(zoom+0.0006,1.06)':d=240:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=1080x1920:fps=30",
+        "-t",
+        "8",
+        ...getH264VideoEncoderArgs({
+          ffmpegBin,
+          mode: "fast",
+          crf: 18,
+          includeColorMetadata: false,
+        }),
+        "-an",
+        tmpPath,
+      ]);
       await fs.rename(tmpPath, targetPath);
       return targetPath;
     }

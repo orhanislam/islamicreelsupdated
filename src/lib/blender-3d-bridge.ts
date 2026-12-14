@@ -483,7 +483,10 @@ export async function renderMeshyBlender3DStoryBundle(params: {
     ""
   ).trim();
   const skipLocalBlenderCheck = Boolean(
-    effectivePreRenderedShardsDir || params.exportShardsManifestDir || process.env.BLENDER_GPU_WORKER_URL,
+    effectivePreRenderedShardsDir ||
+      params.exportShardsManifestDir ||
+      process.env.COLAB_GPU_WORKER_URL ||
+      process.env.BLENDER_GPU_WORKER_URL,
   );
 
   const blenderBin = await resolveBlenderBinary();
@@ -1181,9 +1184,17 @@ export async function renderMeshyBlender3DStoryBundle(params: {
               inputDirForRife = rifeInDir;
             }
             const tRife = Date.now();
-            await execFileAsync("python3", [rifeScript, inputDirForRife, rifeOutDir, "--multiplier", "2"], {
-              timeout: 300_000,
-            });
+            const { tryOffloadRifeToGpuWorker } = await import("./gpu-render-client");
+            const offloadedRife = await tryOffloadRifeToGpuWorker({
+              inputDir: inputDirForRife,
+              outputDir: rifeOutDir,
+              multiplier: 2,
+            }).catch(() => false);
+            if (!offloadedRife) {
+              await execFileAsync("python3", [rifeScript, inputDirForRife, rifeOutDir, "--multiplier", "2"], {
+                timeout: 300_000,
+              });
+            }
             const genPngs = (await fs.readdir(rifeOutDir))
               .filter((f) => f.toLowerCase().endsWith(".png"))
               .sort();
@@ -1398,9 +1409,9 @@ export async function renderMeshyBlender3DStoryBundle(params: {
       const minSafeHardTimeoutMs = (maxTotalSec + 420) * 1000;
       const timeoutMs = Math.max(params.timeoutMs ?? 0, minSafeHardTimeoutMs);
 
-      // Engine 2 (Optional Turbo): Offload to Cloud GPU Cycles Worker if BLENDER_GPU_WORKER_URL is configured!
+      // Engine 2 (Optional Turbo): Offload to Cloud/Colab GPU Cycles Worker if configured!
       let outMeta: any = null;
-      if (process.env.BLENDER_GPU_WORKER_URL) {
+      if (process.env.COLAB_GPU_WORKER_URL || process.env.BLENDER_GPU_WORKER_URL) {
         const { tryOffloadBlenderStoryToGpuWorker } = await import("./gpu-render-client");
         outMeta = await tryOffloadBlenderStoryToGpuWorker({
           manifest: manifestIn,

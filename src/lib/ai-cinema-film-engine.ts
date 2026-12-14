@@ -413,15 +413,30 @@ async function renderDepthParallax1080pFrames(params: {
       await fs.mkdir(splitDir, { recursive: true });
       const plateTmp = path.join(splitDir, "master.png");
       await fs.writeFile(plateTmp, masterBuf);
-      await execFileAsync(
-        "python3",
-        [splitterScript, "--input", plateTmp, "--out-dir", splitDir],
-        { timeout: 35_000, maxBuffer: 4 * 1024 * 1024 },
-      );
-      const fgCandidate = path.join(splitDir, "layer_fg.png");
-      const fgExists = await fs.access(fgCandidate).then(() => true).catch(() => false);
-      if (fgExists) {
-        fgBuf = await fs.readFile(fgCandidate);
+      let gpuDepthOk = false;
+      try {
+        const { tryOffloadDepthSplitToGpuWorker } = await import("./gpu-render-client");
+        const gpuRes = await tryOffloadDepthSplitToGpuWorker({
+          images: [{ id: `shot_${params.shotIndex}`, pngBuffer: masterBuf }],
+          outRootDir: splitDir,
+        });
+        const fgLayer = gpuRes?.[0]?.layers?.find((l) => l.filePath.includes("layer_fg") || l.depth >= 0.85);
+        if (fgLayer?.filePath) {
+          fgBuf = await fs.readFile(fgLayer.filePath).catch(() => null);
+          gpuDepthOk = Boolean(fgBuf);
+        }
+      } catch {}
+      if (!gpuDepthOk) {
+        await execFileAsync(
+          "python3",
+          [splitterScript, "--input", plateTmp, "--out-dir", splitDir],
+          { timeout: 35_000, maxBuffer: 4 * 1024 * 1024 },
+        );
+        const fgCandidate = path.join(splitDir, "layer_fg.png");
+        const fgExists = await fs.access(fgCandidate).then(() => true).catch(() => false);
+        if (fgExists) {
+          fgBuf = await fs.readFile(fgCandidate);
+        }
       }
     } catch {
       fgBuf = null;

@@ -32,7 +32,7 @@ import {
   alignSpokenTimingsToDisplayTokens,
   convertBulgarianDigitsToWordsForTts,
 } from "./bulgarian-numbers";
-import { resolveFfmpegBin, resolveFfprobeBin } from "./ffmpeg-bin";
+import { getH264VideoEncoderArgs, resolveFfmpegBin, resolveFfprobeBin } from "./ffmpeg-bin";
 import { geminiChat } from "./gemini";
 import { synthesizeBulgarianGeminiTts } from "./gemini-tts";
 import { verifyAndCorrectSubtitleSync } from "./subtitle-sync.functions";
@@ -1507,13 +1507,23 @@ async function synthesizeCleanBulgarianVoiceover(params: {
             const wTxtPath = path.join(params.workDir, "whisper_spoken.txt");
             const wOutPath = path.join(params.workDir, "whisper_words.json");
             try {
-              await fsp.writeFile(wTxtPath, normalizedText, "utf-8");
-              await execFileAsync(
-                "python3",
-                [whisperScript, "--audio", mp3File, "--text-file", wTxtPath, "--out-json", wOutPath],
-                { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
-              );
-              const parsedWhisper = JSON.parse(await fsp.readFile(wOutPath, "utf-8"));
+              let parsedWhisper: any = null;
+              try {
+                const { tryOffloadWhisperAlignToGpuWorker } = await import("./gpu-render-client");
+                parsedWhisper = await tryOffloadWhisperAlignToGpuWorker({
+                  audioPath: mp3File,
+                  expectedText: normalizedText,
+                });
+              } catch {}
+              if (!Array.isArray(parsedWhisper) || parsedWhisper.length === 0) {
+                await fsp.writeFile(wTxtPath, normalizedText, "utf-8");
+                await execFileAsync(
+                  "python3",
+                  [whisperScript, "--audio", mp3File, "--text-file", wTxtPath, "--out-json", wOutPath],
+                  { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
+                );
+                parsedWhisper = JSON.parse(await fsp.readFile(wOutPath, "utf-8"));
+              }
               if (Array.isArray(parsedWhisper) && parsedWhisper.length > 0) {
                 const displayAligned = alignSpokenTimingsToDisplayTokens(
                   parsedWhisper,
@@ -2488,6 +2498,30 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
 }): Promise<RenderNurPazarHalalAdResult> {
   const fps = params.fps || 60;
   await fsp.mkdir(params.outputDir, { recursive: true });
+
+  // Universal Google Colab GPU Offload (CUDA Whisper + NVIDIA h264_nvenc + fast Skia/Canvas)
+  try {
+    const { getConfiguredGpuWorkerUrl, tryOffloadNurPazarAdToGpuWorker } = await import(
+      "./gpu-render-client"
+    );
+    if (getConfiguredGpuWorkerUrl()) {
+      const remote = await tryOffloadNurPazarAdToGpuWorker({
+        campaignId: params.campaignId || "musk_collection",
+        customNote: params.customNote,
+        voiceChoice: params.voiceChoice,
+        outputDir: params.outputDir,
+        filePrefix: params.filePrefix,
+        fps,
+        onProgress: params.onProgress,
+      });
+      if (remote) {
+        return remote as RenderNurPazarHalalAdResult;
+      }
+    }
+  } catch (colabErr) {
+    console.warn("[nur-pazar-halal-ad] Colab GPU offload unavailable, rendering locally:", colabErr);
+  }
+
   const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), "nur-pazar-2d-ad-"));
 
   try {
@@ -2670,26 +2704,12 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       "pipe:0",
       "-vf",
       "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p",
-      "-c:v",
-      "libx264",
-      "-tag:v",
-      "avc1",
-      "-preset",
-      "fast",
-      "-crf",
-      "18",
-      "-profile:v",
-      "high",
-      "-level",
-      "4.2",
-      "-pix_fmt",
-      "yuv420p",
-      "-colorspace",
-      "bt709",
-      "-color_trc",
-      "bt709",
-      "-color_primaries",
-      "bt709",
+      ...getH264VideoEncoderArgs({
+        ffmpegBin: ffmpeg,
+        mode: "fast",
+        x264Preset: "fast",
+        crf: 18,
+      }),
       silentVideoMp4,
     ];
 

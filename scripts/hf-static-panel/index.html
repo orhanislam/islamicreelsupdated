@@ -309,6 +309,50 @@
     </div>
 
     <!-- =========================================================================
+         GOOGLE COLAB UNIVERSAL GPU RENDER ENGINE (ALL RENDERS: 2D + 3D + ADS)
+         ========================================================================= -->
+    <section class="card" style="border: 1.5px solid rgba(56, 189, 248, 0.42); background: linear-gradient(145deg, rgba(12, 24, 44, 0.94), rgba(11, 18, 34, 0.96));">
+      <div class="card-title" style="flex-wrap:wrap;">
+        <span>⚡ Google Colab GPU Двигател (Всички рендери: Автопилот + Нур Пазар + 3D)</span>
+        <span id="colabGpuPill" class="pill">⚪ Проверка на Colab GPU...</span>
+      </div>
+      <p class="hint" style="margin-top:0; margin-bottom:10px; color:#cbd5e1;">
+        Когато Colab GPU е пуснат, <strong>ВСИЧКИ рендери</strong> (24/7 Автопилот, Sabr 2D, Нур Пазар 2D Реклами, Карусели, Whisper субтитри, Depth 3D, RIFE и Blender 3D) автоматично ползват <strong>NVIDIA T4/L4 GPU (h264_nvenc + CUDA)</strong>. Ако Colab е затворен — автоматично падат на CPU без спиране.
+      </p>
+      <div class="row">
+        <div>
+          <label>🌐 Colab GPU Worker URL (попълва се автоматично или го постави тук):</label>
+          <input
+            type="url"
+            id="colabGpuUrlInput"
+            placeholder="https://xxxx.trycloudflare.com"
+          />
+        </div>
+        <div style="display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-emerald" id="saveColabGpuUrlBtn" type="button" style="flex:1; min-width:140px;">
+            💾 Запази GPU URL
+          </button>
+          <button class="btn btn-outline" id="checkColabGpuBtn" type="button">
+            🔄 Провери GPU
+          </button>
+          <a
+            class="btn btn-primary"
+            href="https://colab.research.google.com/github/orhanislam/islamicreelsupdated/blob/main/colab/nur_gpu_worker_colab.ipynb"
+            target="_blank"
+            rel="noopener noreferrer"
+            style="text-decoration:none;"
+          >
+            🚀 Отвори Google Colab GPU ↗
+          </a>
+        </div>
+      </div>
+      <div id="colabGpuDetail" style="margin-top:10px; padding:9px 11px; border-radius:10px; font-size:11.5px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.28); color:#bae6fd; line-height:1.45;">
+        💡 Кликни <strong>„🚀 Отвори Google Colab GPU“</strong> → <strong>Runtime → T4 GPU</strong> → <strong>Run all (Ctrl+F9)</strong>.
+      </div>
+      <div id="colabGpuToast" class="toast"></div>
+    </section>
+
+    <!-- =========================================================================
          SEPARATE NUR PAZAR (nurpazar.com) HALAL 2D STORY AD STUDIO (VARIANT 2)
          ========================================================================= -->
     <section class="card" style="border: 1.5px solid rgba(245, 199, 107, 0.48); background: linear-gradient(145deg, rgba(31, 25, 20, 0.92), rgba(11, 18, 34, 0.96));">
@@ -860,6 +904,11 @@
             const validSt = ["flat_vector_safideen", "storybook_cartoon_saloon", "painterly_ghibli", "safideen_velvet_gold", "auto_live_rotate"];
             el("style").value = validSt.includes(st) ? st : "flat_vector_safideen";
           }
+          const gpuVarUrl = (vars.COLAB_GPU_WORKER_URL || vars.BLENDER_GPU_WORKER_URL || "").trim();
+          if (activeId !== "colabGpuUrlInput") {
+            el("colabGpuUrlInput").value = gpuVarUrl;
+          }
+          probeColabGpuHealth(gpuVarUrl);
           refreshClockEngineBanner(false);
         } else {
           setConnectedUi(false);
@@ -868,6 +917,108 @@
         }
       } catch {}
     }
+
+    async function probeColabGpuHealth(rawUrl) {
+      const pill = el("colabGpuPill");
+      const detail = el("colabGpuDetail");
+      const cleanUrl = String(rawUrl || el("colabGpuUrlInput").value || "").trim().replace(/\/+$/, "");
+      if (!/^https?:\/\//i.test(cleanUrl)) {
+        pill.textContent = "⚪ CPU Резерв (Colab изключен)";
+        pill.style.background = "rgba(148,163,184,0.16)";
+        pill.style.color = "#cbd5e1";
+        detail.innerHTML =
+          '💡 Няма активен Colab GPU адрес (рендерите вървят на CPU). Кликни <strong>„🚀 Отвори Google Colab GPU“</strong> → <strong>Runtime → T4 GPU</strong> → <strong>Run all</strong>.';
+        return;
+      }
+      pill.textContent = "⏳ Проверка на GPU...";
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 6000);
+        const res = await fetch(`${cleanUrl}/health`, { cache: "no-store", signal: ctrl.signal }).finally(() =>
+          clearTimeout(t)
+        );
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const h = await res.json();
+        if (h && h.ok) {
+          const gpuName = h.gpuSummary || "NVIDIA GPU";
+          const flags = [
+            h.nvencAvailable ? "NVENC" : null,
+            h.cudaWhisper ? "CUDA Whisper" : null,
+            h.onnxCuda ? "ONNX CUDA" : null,
+            h.blender && h.blender !== "unavailable" ? "Blender 3D" : null,
+          ].filter(Boolean);
+          pill.textContent = h.busy
+            ? `🎬 GPU РЕНДИРА (${gpuName})`
+            : `🟢 ОНЛАЙН • ${gpuName}`;
+          pill.style.background = "rgba(16,185,129,0.22)";
+          pill.style.color = "#6ee7b7";
+          detail.innerHTML =
+            `⚡ <strong>Google Colab GPU е активен за ВСИЧКИ рендери!</strong> ` +
+            `Модули: <code>${flags.join(" + ") || "GPU"}</code>` +
+            (h.busy && h.activeJob ? ` • Активна задача: <code>${h.activeJob}</code>` : " • Готов за мигновен рендер");
+          return;
+        }
+        throw new Error("Worker not ready");
+      } catch {
+        pill.textContent = "⚪ Colab Офлайн (CPU резерв)";
+        pill.style.background = "rgba(245,158,11,0.18)";
+        pill.style.color = "#fde68a";
+        const safeUrl = cleanUrl.replace(/[<>&"]/g, "");
+        detail.innerHTML =
+          `⚠️ Последният адрес (<code>${safeUrl}</code>) не отговаря (Colab сесията е спряна). Рендерите автоматично ще ползват CPU, докато не стартираш отново <strong>Google Colab GPU</strong>.`;
+      }
+    }
+
+    async function deleteRepoVarIfExists(name) {
+      const url = `https://api.github.com/repos/${OWNER}/${REPO}/actions/variables/${name}`;
+      const r = await fetch(url, { method: "DELETE", headers: ghHeaders(true), cache: "no-store" });
+      if (!r.ok && r.status !== 404) {
+        throw new Error(`HTTP ${r.status} при изтриване на ${name}`);
+      }
+    }
+
+    el("checkColabGpuBtn").addEventListener("click", () => {
+      probeColabGpuHealth(el("colabGpuUrlInput").value);
+    });
+
+    el("saveColabGpuUrlBtn").addEventListener("click", async () => {
+      if (!getToken()) {
+        showToast("colabGpuToast", "⚠️ Първо свържи GitHub токена най-горе.", false);
+        return;
+      }
+      const btn = el("saveColabGpuUrlBtn");
+      const rawUrl = el("colabGpuUrlInput").value.trim().replace(/\/+$/, "");
+      if (rawUrl && !/^https?:\/\//i.test(rawUrl)) {
+        showToast("colabGpuToast", "⚠️ Адресът трябва да започва с https://...", false);
+        return;
+      }
+      btn.disabled = true;
+      try {
+        if (rawUrl) {
+          await Promise.all([
+            upsertRepoVar("COLAB_GPU_WORKER_URL", rawUrl),
+            upsertRepoVar("BLENDER_GPU_WORKER_URL", rawUrl),
+          ]);
+        } else {
+          await Promise.all([
+            deleteRepoVarIfExists("COLAB_GPU_WORKER_URL"),
+            deleteRepoVarIfExists("BLENDER_GPU_WORKER_URL"),
+          ]);
+        }
+        showToast(
+          "colabGpuToast",
+          rawUrl
+            ? "✅ Colab GPU адресът е запазен за ВСИЧКИ GitHub Actions рендери!"
+            : "✅ Colab GPU адресът е изчистен (чист CPU режим).",
+          true
+        );
+        await probeColabGpuHealth(rawUrl);
+      } catch (e) {
+        showToast("colabGpuToast", "❌ Грешка при запис: " + (e.message || e), false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
 
     el("saveTokenBtn").addEventListener("click", async () => {
       const val = el("ghTokenInput").value.trim();

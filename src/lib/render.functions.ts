@@ -1494,9 +1494,53 @@ export async function executeRenderTask(opts: any): Promise<any> {
         : cryptoMod.randomInt(1, 0x7fffffff);
     data.liveRenderSeed = liveRenderSeed;
 
+    // Universal Google Colab GPU Offload: when COLAB_GPU_WORKER_URL (or BLENDER_GPU_WORKER_URL) is online,
+    // render the ENTIRE job on NVIDIA GPU (h264_nvenc + CUDA Whisper + CUDA ONNX + GPU Blender + GPU Remotion)
+    // and stream the finished MP4 directly back. Falls back seamlessly to local rendering if Colab is offline.
+    try {
+      const { getConfiguredGpuWorkerUrl, tryOffloadFullRenderTaskToGpuWorker } = await import(
+        "./gpu-render-client"
+      );
+      if (getConfiguredGpuWorkerUrl()) {
+        const remote = await tryOffloadFullRenderTaskToGpuWorker({
+          data,
+          targetOutputPath:
+            typeof data?.targetOutputPath === "string" && data.targetOutputPath.trim()
+              ? data.targetOutputPath
+              : undefined,
+          onProgress: (pct) => {
+            if (data?._activeJobId) {
+              activeRenderProgressMap.set(String(data._activeJobId), pct);
+            }
+          },
+        });
+        if (remote) {
+          if (remote.renderQualityTelemetry) {
+            (data as any)._renderQualityTelemetry = remote.renderQualityTelemetry;
+          }
+          if (remote.mp4Path) {
+            return JSON.stringify({
+              directWrite: true,
+              filePath: remote.mp4Path,
+              size: remote.size,
+              auditReport: remote.auditReport,
+              renderQualityTelemetry: remote.renderQualityTelemetry,
+              renderedOnColabGpu: true,
+              gpuWorkerSec: remote.gpuWorkerSec,
+            });
+          }
+          if (remote.mp4Buffer) {
+            return remote.mp4Buffer.toString("base64");
+          }
+        }
+      }
+    } catch (colabErr) {
+      console.warn("[server-render] Colab GPU offload skipped, continuing locally:", colabErr);
+    }
+
     const ffmpegMod = await import("fluent-ffmpeg");
     const ffmpeg = ffmpegMod.default || ffmpegMod;
-    const { resolveFfmpegBin } = await import("./ffmpeg-bin");
+    const { resolveFfmpegBin, getFluentFfmpegH264Options } = await import("./ffmpeg-bin");
     const ffmpegPath = resolveFfmpegBin();
     console.log(`[server-render] Using ffmpeg at: ${ffmpegPath}`);
     ffmpeg.setFfmpegPath(ffmpegPath);
@@ -1775,20 +1819,30 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 .trim();
 
               if (spokenAlignText.length > 5) {
-                const { execFile } = await import("child_process");
-                const util = await import("util");
-                const execFileAsync = util.promisify(execFile);
-                const wTxtPath = path.join(tempDir, `w_align_${sessionId}.txt`);
-                const wOutPath = path.join(tempDir, `w_align_${sessionId}.json`);
-                sessionTempFiles.add(wTxtPath);
-                sessionTempFiles.add(wOutPath);
-                await fs.writeFile(wTxtPath, spokenAlignText, "utf-8");
-                await execFileAsync(
-                  "python3",
-                  [whisperScript, "--audio", audioPath, "--text-file", wTxtPath, "--out-json", wOutPath],
-                  { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
-                );
-                const alignedRaw = JSON.parse(await fs.readFile(wOutPath, "utf-8"));
+                let alignedRaw: any = null;
+                try {
+                  const { tryOffloadWhisperAlignToGpuWorker } = await import("./gpu-render-client");
+                  alignedRaw = await tryOffloadWhisperAlignToGpuWorker({
+                    audioPath,
+                    expectedText: spokenAlignText,
+                  });
+                } catch {}
+                if (!Array.isArray(alignedRaw) || alignedRaw.length === 0) {
+                  const { execFile } = await import("child_process");
+                  const util = await import("util");
+                  const execFileAsync = util.promisify(execFile);
+                  const wTxtPath = path.join(tempDir, `w_align_${sessionId}.txt`);
+                  const wOutPath = path.join(tempDir, `w_align_${sessionId}.json`);
+                  sessionTempFiles.add(wTxtPath);
+                  sessionTempFiles.add(wOutPath);
+                  await fs.writeFile(wTxtPath, spokenAlignText, "utf-8");
+                  await execFileAsync(
+                    "python3",
+                    [whisperScript, "--audio", audioPath, "--text-file", wTxtPath, "--out-json", wOutPath],
+                    { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
+                  );
+                  alignedRaw = JSON.parse(await fs.readFile(wOutPath, "utf-8"));
+                }
                 if (Array.isArray(alignedRaw) && alignedRaw.length > 0) {
                   let remapped = remapSalawatTimingsToBulgarian(alignedRaw);
                   remapped = alignSpokenTimingsToDisplayTokens(remapped, displayRefText);
@@ -2816,6 +2870,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 : 0;
               const hasPreRenderedOrGpu3D = Boolean(
                 (process.env.BLENDER_PRERENDERED_SHARDS_DIR || "").trim() ||
+                  (process.env.COLAB_GPU_WORKER_URL || "").trim() ||
                   (process.env.BLENDER_GPU_WORKER_URL || "").trim(),
               );
               data._renderQualityTelemetry = isSabr2DMode
@@ -2982,11 +3037,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     .outputOptions([
                       `-t ${sc.duration.toFixed(2)}`,
                       `-vf ${vf}`,
-                      "-c:v libx264",
-                      "-preset ultrafast",
-                      "-profile:v high444",
-                      "-qp 0",
-                      "-pix_fmt yuv420p",
+                      ...getFluentFfmpegH264Options({ ffmpegBin: ffmpegPath, mode: "lossless" }),
                       "-an",
                     ])
                     .output(clipPath)
@@ -3019,11 +3070,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                       .outputOptions([
                         `-t ${sc.duration.toFixed(2)}`,
                         `-vf scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=1080:1920,fps=30,setsar=1,format=yuv420p${fadeSuffix}`,
-                        "-c:v libx264",
-                        "-preset ultrafast",
-                        "-profile:v high444",
-                        "-qp 0",
-                        "-pix_fmt yuv420p",
+                        ...getFluentFfmpegH264Options({ ffmpegBin: ffmpegPath, mode: "lossless" }),
                         "-an",
                       ])
                       .output(clipPath)
@@ -3263,11 +3310,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
                       .outputOptions([
                         `-t ${seg.duration.toFixed(2)}`,
                         `-vf scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos+accurate_rnd+full_chroma_int,crop=1080:1920,fps=30,setsar=1,format=yuv420p${fadeFilterSuffix}`,
-                        "-c:v libx264",
-                        "-preset ultrafast",
-                        "-profile:v high444",
-                        "-qp 0",
-                        "-pix_fmt yuv420p",
+                        ...getFluentFfmpegH264Options({ ffmpegBin: ffmpegPath, mode: "lossless" }),
                         "-an",
                       ])
                       .output(normPath)
@@ -3520,29 +3563,21 @@ export async function executeRenderTask(opts: any): Promise<any> {
               "-map [v]",
               "-map [a]",
               "-sws_dither ed",
-              "-c:v libx264",
-              "-tag:v avc1",
-              "-preset medium",
-              "-profile:v high",
-              "-level 4.2",
-              "-pix_fmt yuv420p",
-              "-colorspace bt709",
-              "-color_trc bt709",
-              "-color_primaries bt709",
-              "-color_range tv",
-              "-movflags +faststart",
-              `-crf ${targetCrf}`,
-              `-maxrate ${targetMaxrateKbps}k`,
-              `-bufsize ${targetBufsizeKbps}k`,
-              "-refs 3",
-              "-bf 2",
-              `-r ${outputFps}`,
-              "-vsync cfr",
-              `-g ${outputGop}`,
-              `-keyint_min ${outputGop}`,
-              "-sc_threshold 0",
-              "-flags +cgop",
-              "-x264-params ref=3:bframes=2:b-adapt=2:aq-mode=3:aq-strength=0.95:psy-rd=1.10,0.15:deblock=-1,-1:rc-lookahead=30",
+              ...getFluentFfmpegH264Options({
+                ffmpegBin: ffmpegPath,
+                mode: "master",
+                x264Preset: "medium",
+                crf: Number(targetCrf),
+                maxrateKbps: Number(targetMaxrateKbps),
+                bufsizeKbps: Number(targetBufsizeKbps),
+                refs: 3,
+                bframes: 2,
+                fps: Number(outputFps),
+                gop: Number(outputGop),
+                includeMovflagsFaststart: true,
+                x264Params:
+                  "ref=3:bframes=2:b-adapt=2:aq-mode=3:aq-strength=0.95:psy-rd=1.10,0.15:deblock=-1,-1:rc-lookahead=30",
+              }),
               "-c:a aac",
               "-profile:a aac_low",
               `-b:a ${audioBitrateKbps}k`,
