@@ -102,6 +102,8 @@ const LOWER_SPINE = 50.0;
 const UPPER_SPINE = 54.0;
 const THIGH_LEN = 86.0;
 const SHIN_LEN = 84.0; // Total leg = 170px
+// Arm roots sit INSIDE the jacket (well below the neck line) so sleeves never sprout from the chin/neck.
+const SHOULDER_DROP = 20.0;
 const UPPER_ARM_LEN = 62.0;
 const FOREARM_LEN = 58.0;
 const SHOE_HEEL_BACK = 11.0;
@@ -562,7 +564,8 @@ export function solveZeroSlipFilmWalkLocal(params: {
   const swingBallX = lerp(prevBallX, nextBallX, swingAdvance);
 
   // Asymmetric animated-film swing clearance curve: crisp knee lift peaking at u=0.45 (32px clearance)
-  const liftBell = Math.sin(Math.pow(clamp01(u), 0.86) * Math.PI);
+  // (peak shifted later: u^1.25 keeps the trailing leg long during toe-off instead of a deep hamstring-curl knee)
+  const liftBell = Math.sin(Math.pow(clamp01(u), 1.25) * Math.PI);
   const swingLiftY = Math.pow(Math.max(0, liftBell), 1.15) * 32.0;
 
   let swingPitch = 0;
@@ -578,13 +581,17 @@ export function solveZeroSlipFilmWalkLocal(params: {
   // 3. Pelvis trajectory: smooth horizontal advance + Richard Williams Contact -> Down -> Passing -> Up vertical bounce!
   const pelvisWalkX = (k - 0.46 + u + 0.022 * Math.sin(u * Math.PI * 2)) * STEP_STRIDE_LOCAL;
 
+  // Highest point is at PASSING (u≈0.5, stance leg nearly straight under the hip) — like a real walker —
+  // so the stance knee is not stuck in a permanent deep bend (that looked like a crouched, stiff walk).
   let pelvisY = -170.5;
   if (u < 0.22) {
     pelvisY = lerp(-170.5, -161.5, Math.sin((u / 0.22) * (Math.PI * 0.5)));
-  } else if (u < 0.76) {
-    pelvisY = lerp(-161.5, -179.0, smoothstep((u - 0.22) / 0.54));
+  } else if (u < 0.52) {
+    pelvisY = lerp(-161.5, -177.5, smoothstep((u - 0.22) / 0.30));
+  } else if (u < 0.62) {
+    pelvisY = -177.5;
   } else {
-    pelvisY = lerp(-179.0, -170.5, smoothstep((u - 0.76) / 0.24));
+    pelvisY = lerp(-177.5, -170.5, smoothstep((u - 0.62) / 0.38));
   }
 
   const frontFootRaw = frontIsStance ? stanceFoot : swingFoot;
@@ -645,16 +652,17 @@ export function solveZeroSlipFilmWalkLocal(params: {
   const chestTwist = armWave; // [-1..1] drives 2.5D lapel & shoulder counter-rotation!
 
   const shoulderSpread = 4.5 + armWave * 3.2;
-  const backShoulder: Vec2 = { x: shoulder.x - shoulderSpread, y: shoulder.y + 4 };
-  const frontShoulder: Vec2 = { x: shoulder.x + shoulderSpread, y: shoulder.y + 4 };
+  const backShoulder: Vec2 = { x: shoulder.x - shoulderSpread, y: shoulder.y + SHOULDER_DROP };
+  const frontShoulder: Vec2 = { x: shoulder.x + shoulderSpread, y: shoulder.y + SHOULDER_DROP };
 
   // Natural arm swing: shoulder swing ±~25° and ONLY a gentle elbow flex (max ~35° forward) —
   // never a rigid 90° forearm sticking straight out while walking.
-  const backUpperA = -armWave * 0.42 + 0.04;
-  const backForeA = backUpperA + 0.14 + Math.max(0, -forearmLagWave) * 0.24;
+  // Elbow flexion grows when the arm swings FORWARD (like a real walker) and relaxes (~9°) when it swings back.
+  const backUpperA = -armWave * 0.48 + 0.05;
+  const backForeA = backUpperA + 0.16 + Math.max(0, -armWave) * 0.30 + Math.max(0, -forearmLagWave) * 0.12;
 
-  let frontUpperA = armWave * 0.42 + 0.04;
-  let frontForeA = frontUpperA + 0.14 + Math.max(0, forearmLagWave) * 0.24;
+  let frontUpperA = armWave * 0.48 + 0.05;
+  let frontForeA = frontUpperA + 0.16 + Math.max(0, armWave) * 0.30 + Math.max(0, forearmLagWave) * 0.12;
 
   const fkLimb = (orig: Vec2, a1: number, l1: number, a2: number, l2: number) => {
     const mid = { x: orig.x + Math.sin(a1) * l1, y: orig.y + Math.cos(a1) * l1 };
@@ -676,7 +684,8 @@ export function solveZeroSlipFilmWalkLocal(params: {
   } else if (carry === "check_watch") {
     frontArm = solveCinemaTwoBoneIK(
       frontShoulder,
-      { x: shoulder.x + 32, y: shoulder.y + 18 + Math.sin(u * Math.PI * 2) * 2.5 },
+      // Relaxed ~100° elbow, forearm raised forward so the wristwatch is readable (not a crushed, folded arm)
+      { x: frontShoulder.x + 52, y: frontShoulder.y + 34 + Math.sin(u * Math.PI * 2) * 2.5 },
       UPPER_ARM_LEN,
       FOREARM_LEN,
       -1,
@@ -684,7 +693,8 @@ export function solveZeroSlipFilmWalkLocal(params: {
   } else if (carry === "umbrella") {
     frontArm = solveCinemaTwoBoneIK(
       frontShoulder,
-      { x: shoulder.x + 32, y: shoulder.y + 12 + Math.sin(u * Math.PI * 2) * 2.0 },
+      // Umbrella handle gripped at belly height with a comfortable ~110° elbow
+      { x: frontShoulder.x + 50, y: frontShoulder.y + 38 + Math.sin(u * Math.PI * 2) * 2.0 },
       UPPER_ARM_LEN,
       FOREARM_LEN,
       -1,
@@ -798,8 +808,8 @@ function solveActingPoseLocal(params: {
     };
 
     const twist = cfg.chestTwist ?? 0.15;
-    const backShoulder: Vec2 = { x: shoulder.x - 4 - twist * 2, y: shoulder.y + 4 };
-    const frontShoulder: Vec2 = { x: shoulder.x + 4 + twist * 2, y: shoulder.y + 4 };
+    const backShoulder: Vec2 = { x: shoulder.x - 4 - twist * 2, y: shoulder.y + SHOULDER_DROP };
+    const frontShoulder: Vec2 = { x: shoulder.x + 4 + twist * 2, y: shoulder.y + SHOULDER_DROP };
 
     let backElbow: Vec2;
     let backHand: Vec2;
@@ -3601,8 +3611,8 @@ export function drawNurLiveKinematicHero(
         head,
         headPitch: headTilt + voice * 0.025,
         chestTwist: twist,
-        backShoulder: { x: shoulder.x - spread, y: shoulder.y + 4 },
-        frontShoulder: { x: shoulder.x + spread, y: shoulder.y + 4 },
+        backShoulder: { x: shoulder.x - spread, y: shoulder.y + SHOULDER_DROP },
+        frontShoulder: { x: shoulder.x + spread, y: shoulder.y + SHOULDER_DROP },
       };
     }
   } else {
@@ -3640,8 +3650,8 @@ export function drawNurLiveKinematicHero(
     };
     const twist = clamp(Number.isFinite(live.chestTwist) ? (live.chestTwist as number) : 0.28, -1, 1);
     const shSpread = 4.6 + twist * 2.8;
-    const backShoulder: Vec2 = { x: shoulder.x - shSpread, y: shoulder.y + 4 };
-    const frontShoulder: Vec2 = { x: shoulder.x + shSpread, y: shoulder.y + 4 };
+    const backShoulder: Vec2 = { x: shoulder.x - shSpread, y: shoulder.y + SHOULDER_DROP };
+    const frontShoulder: Vec2 = { x: shoulder.x + shSpread, y: shoulder.y + SHOULDER_DROP };
 
     const fkArm = (sh: Vec2, a1: number, a2: number): { mid: Vec2; end: Vec2 } => {
       const mid: Vec2 = { x: sh.x + Math.sin(a1) * UPPER_ARM_LEN, y: sh.y + Math.cos(a1) * UPPER_ARM_LEN };
