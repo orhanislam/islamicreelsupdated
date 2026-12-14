@@ -585,13 +585,13 @@ export function solveZeroSlipFilmWalkLocal(params: {
   const backShoulder: Vec2 = { x: shoulder.x - shoulderSpread, y: shoulder.y + 4 };
   const frontShoulder: Vec2 = { x: shoulder.x + shoulderSpread, y: shoulder.y + 4 };
 
-  const backUpperA = -armWave * 0.46 + 0.04;
-  const backForeA =
-    backUpperA + 0.28 + Math.max(0, -forearmLagWave) * 0.34 - forearmLagWave * 0.18;
+  // Natural arm swing: shoulder swing ±~25° and ONLY a gentle elbow flex (max ~35° forward) —
+  // never a rigid 90° forearm sticking straight out while walking.
+  const backUpperA = -armWave * 0.42 + 0.04;
+  const backForeA = backUpperA + 0.14 + Math.max(0, -forearmLagWave) * 0.24;
 
-  let frontUpperA = armWave * 0.48 + 0.04;
-  let frontForeA =
-    frontUpperA + 0.30 + Math.max(0, forearmLagWave) * 0.36 + forearmLagWave * 0.18;
+  let frontUpperA = armWave * 0.42 + 0.04;
+  let frontForeA = frontUpperA + 0.14 + Math.max(0, forearmLagWave) * 0.24;
 
   const fkLimb = (orig: Vec2, a1: number, l1: number, a2: number, l2: number) => {
     const mid = { x: orig.x + Math.sin(a1) * l1, y: orig.y + Math.cos(a1) * l1 };
@@ -607,13 +607,13 @@ export function solveZeroSlipFilmWalkLocal(params: {
     frontForeA = 0.28 + forearmLagWave * 0.09;
     frontArm = fkLimb(frontShoulder, frontUpperA, UPPER_ARM_LEN, frontForeA, FOREARM_LEN);
   } else if (carry === "rollon_glow") {
-    frontUpperA = 0.34 + armWave * 0.10;
-    frontForeA = 1.16 + forearmLagWave * 0.12;
+    frontUpperA = 0.26 + armWave * 0.08;
+    frontForeA = 0.80 + forearmLagWave * 0.08;
     frontArm = fkLimb(frontShoulder, frontUpperA, UPPER_ARM_LEN, frontForeA, FOREARM_LEN);
   } else if (carry === "check_watch") {
     frontArm = solveCinemaTwoBoneIK(
       frontShoulder,
-      { x: shoulder.x + 36, y: shoulder.y - 4 + Math.sin(u * Math.PI * 2) * 2.5 },
+      { x: shoulder.x + 32, y: shoulder.y + 18 + Math.sin(u * Math.PI * 2) * 2.5 },
       UPPER_ARM_LEN,
       FOREARM_LEN,
       -1,
@@ -621,7 +621,7 @@ export function solveZeroSlipFilmWalkLocal(params: {
   } else if (carry === "umbrella") {
     frontArm = solveCinemaTwoBoneIK(
       frontShoulder,
-      { x: shoulder.x + 34, y: shoulder.y - 18 + Math.sin(u * Math.PI * 2) * 2.0 },
+      { x: shoulder.x + 32, y: shoulder.y + 12 + Math.sin(u * Math.PI * 2) * 2.0 },
       UPPER_ARM_LEN,
       FOREARM_LEN,
       -1,
