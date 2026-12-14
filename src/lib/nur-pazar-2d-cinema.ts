@@ -329,12 +329,27 @@ export function solveCinemaTwoBoneIK(
   const baseAngle = Math.atan2(dy, dx);
   const cosA = clamp((len1 * len1 + dist * dist - len2 * len2) / (2 * len1 * dist), -1, 1);
   const angleA = Math.acos(cosA);
-  const jointAngle = baseAngle - bendDir * angleA;
+  let jointAngle = baseAngle - bendDir * angleA;
 
-  const mid: Vec2 = {
+  let mid: Vec2 = {
     x: root.x + Math.cos(jointAngle) * len1,
     y: root.y + Math.sin(jointAngle) * len1,
   };
+
+  // ANATOMICAL ELBOW GUARD (arms use bendDir = -1; legs use +1 and are untouched):
+  // a human elbow never folds UPWARD above the shoulder->hand line. Pick whichever of the two
+  // mirrored IK solutions leaves the elbow lower (+y is down); keep requested side on near-ties.
+  if (bendDir === -1) {
+    const altAngle = baseAngle - angleA;
+    const alt: Vec2 = {
+      x: root.x + Math.cos(altAngle) * len1,
+      y: root.y + Math.sin(altAngle) * len1,
+    };
+    if (alt.y > mid.y + 2) {
+      jointAngle = altAngle;
+      mid = alt;
+    }
+  }
   const end: Vec2 =
     rawDist > maxReach && rawDist > 1e-4
       ? { x: root.x + (dx / rawDist) * maxReach, y: root.y + (dy / rawDist) * maxReach }
@@ -3629,7 +3644,7 @@ export function drawNurLiveKinematicHero(
       targetLocal,
       UPPER_ARM_LEN,
       FOREARM_LEN,
-      fh.elbowBend === 1 ? 1 : -1,
+      -1, // anatomical: elbow always hangs down (AI elbowBend flips caused broken arms)
     );
     rigLocal = {
       ...rigLocal,
@@ -3652,7 +3667,7 @@ export function drawNurLiveKinematicHero(
       targetLocal,
       UPPER_ARM_LEN,
       FOREARM_LEN,
-      bh.elbowBend === 1 ? 1 : -1,
+      -1, // anatomical: elbow always hangs down (AI elbowBend flips caused broken arms)
     );
     rigLocal = {
       ...rigLocal,
