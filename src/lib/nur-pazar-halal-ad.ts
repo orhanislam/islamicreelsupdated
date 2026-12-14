@@ -84,6 +84,7 @@ export type NurPazarCampaignId =
   | "gift_combo"
   | "choco_musk_solo"
   | "musk_al_madinah_solo"
+  | "white_musk_solo"
   | "zahrat_hawaii_solo"
   | "strovolos_blue_fresh"
   | "diwan_diala_oriental";
@@ -168,6 +169,15 @@ export const NUR_PAZAR_PRODUCTS: Record<string, NurPazarProductSpec> = {
     "Чист бял мускус, благородно сандалово дърво и лека свежест",
     "madinah",
   ),
+  "al-rehab-white-musk": perfumeSpec(
+    "al-rehab-white-musk",
+    "Al-Rehab White Musk",
+    "White Musk • 6 ml Рол-он",
+    "0% АЛКОХОЛ • 6 ML РОЛ-ОН",
+    "white-musk.jpg",
+    "Кристално чист бял мускус, памучна свежест и мека пудра",
+    "white-musk",
+  ),
   "al-rehab-zahrat-hawaii": perfumeSpec(
     "al-rehab-zahrat-hawaii",
     "Al-Rehab Zahrat Hawaii",
@@ -216,7 +226,7 @@ export const NUR_PAZAR_PRODUCTS: Record<string, NurPazarProductSpec> = {
   "hero-musk-collection": perfumeSpec(
     "hero-musk-collection",
     "Колекция Al-Rehab Crown Perfumes",
-    "7 Арабски Муск Аромата • 6 ml",
+    "8 Арабски Муск Аромата • 6 ml",
     "0% АЛКОХОЛ • КОНЦЕНТРИРАНО МАСЛО",
     "hero-musk-collection.jpg",
     "Стъклено рол-он шишенце 6 ml със сребриста капачка и кутийка",
@@ -253,14 +263,14 @@ const NUR_PAZAR_AD_CAMPAIGN_TEMPLATES: readonly NurPazarAdCampaignPreset[] = [
     topHeadlineBg: "АРАБСКИ МУСК ЗА МАЗАНЕ • 0% АЛКОХОЛ • {MUSK_EUR}",
     utmCampaign: "musk_collection_2d",
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=musk_collection_2d&p=perfumes",
-    productIds: ["hero-musk-collection", "al-rehab-choco-musk", "al-rehab-musk-al-madinah"],
+    productIds: ["hero-musk-collection", "al-rehab-choco-musk", "al-rehab-white-musk", "al-rehab-musk-al-madinah"],
     defaultStoryBeatsBg: [
       "Знаеш ли онзи момент, в който се напръскаш щедро пред огледалото, но докато заключиш вратата, ароматът вече е останал само в коридора?",
       "Обикновените спрейове с деветдесет процента спирт правят голям облак за три секунди и после изчезват без следа.",
       "С концентрираното парфюмно масло в джоба едно леко докосване по китката остава меко и трайно с часове.",
     ],
     defaultProductBeatsBg: [
-      "В Нур Пазар има седем оригинални безалкохолни муск парфюма Ал Рехаб от шест милилитра, сега по {MUSK_WORDS} вместо {MUSK_OLD_WORDS}.",
+      "В Нур Пазар има осем оригинални безалкохолни муск парфюма Ал Рехаб от шест милилитра, сега по {MUSK_WORDS} вместо {MUSK_OLD_WORDS}.",
       "За всеки следващ продукт в количката получаваш още {EXTRA_WORDS} отстъпка, а поръчката е от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед.",
     ],
     hashtags: "#нурпазар #муск #арабскипарфюм #парфюмбезалкохол #подарък #българия",
@@ -354,6 +364,24 @@ const NUR_PAZAR_AD_CAMPAIGN_TEMPLATES: readonly NurPazarAdCampaignPreset[] = [
       "За всеки следващ продукт в количката има още {EXTRA_WORDS} отстъпка, поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед.",
     ],
     hashtags: "#муск #арабскипарфюм #нурпазар #парфюмбезалкохол #свежест #българия",
+  },
+  {
+    id: "white_musk_solo",
+    labelBg: "🤍 Al-Rehab White Musk — Кристално Чист Бял Муск ({MUSK_EUR})",
+    topHeadlineBg: "AL-REHAB WHITE MUSK • 0% АЛКОХОЛ • {MUSK_EUR}",
+    utmCampaign: "white_musk_solo_2d",
+    deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=white_musk_solo_2d&p=white-musk",
+    productIds: ["al-rehab-white-musk"],
+    defaultStoryBeatsBg: [
+      "Има два вида аромати: едните влизат в стаята пет минути преди теб и лютят на носа, а другите ухаят просто на чиста и свежа дреха.",
+      "Кристално чистият бял мускус в малко рол-он шишенце дава мека памучна свежест без нито капка спирт.",
+      "Едно леко докосване по китката остава ефирно, спокойно и дълготрайно от сутринта чак до вечерта.",
+    ],
+    defaultProductBeatsBg: [
+      "Оригиналният Ал Рехаб Уайт Муск от шест милилитра без алкохол е в Нур Пазар, сега за {MUSK_WORDS} вместо {MUSK_OLD_WORDS}.",
+      "За всеки следващ аромат в количката получаваш още {EXTRA_WORDS} отстъпка, поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед.",
+    ],
+    hashtags: "#whitemusk #бялмуск #муск #арабскипарфюм #нурпазар #парфюмбезалкохол",
   },
   {
     id: "zahrat_hawaii_solo",

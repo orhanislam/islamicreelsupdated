@@ -93,7 +93,7 @@ async function run() {
       const res = auditNurPazarAdPrices(blob, snap);
       assert.ok(res.valid, `${c.id}: ${res.violations.join("; ")}`);
     }
-    console.log("✅ 3/7 Всички 9 кампании показват реалните цени в заглавия и изречения.");
+    console.log(`✅ 3/7 Всички ${NUR_PAZAR_AD_CAMPAIGNS.length} кампании показват реалните цени в заглавия и изречения.`);
 
     // 4. Full offline plans: spoken script, caption & pinned comment are price-correct
     for (const c of NUR_PAZAR_AD_CAMPAIGNS) {

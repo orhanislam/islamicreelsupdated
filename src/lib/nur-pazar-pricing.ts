@@ -53,6 +53,7 @@ export const NUR_PAZAR_NTFY_CATALOG_URL =
 const PERFUME_IDS = [
   "al-rehab-choco-musk",
   "al-rehab-musk-al-madinah",
+  "al-rehab-white-musk",
   "al-rehab-zahrat-hawaii",
   "al-rehab-diala",
   "al-rehab-strovolos",

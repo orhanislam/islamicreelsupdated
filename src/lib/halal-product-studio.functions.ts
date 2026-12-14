@@ -112,7 +112,7 @@ function buildFallbackProductScript(input: {
 
   let scriptText = "";
   if (input.categoryId === "musk_attar") {
-    scriptText = `Търсите чист и траен аромат без капка спирт? ${name} в магазин Нур Пазар предлага ${benefit}, сега на цена ${eurToBulgarianWords(MUSK_P.priceEur)} вместо ${eurToBulgarianWords(MUSK_P.oldPriceEur)}, и още ${eurToBulgarianWords(EXTRA_P)} отстъпка за всеки следващ продукт. Разгледайте всички седем аромата от линка в профила ни Нур Пазар точка ком с доставка по Еконт и Спиди с преглед.`;
+    scriptText = `Търсите чист и траен аромат без капка спирт? ${name} в магазин Нур Пазар предлага ${benefit}, сега на цена ${eurToBulgarianWords(MUSK_P.priceEur)} вместо ${eurToBulgarianWords(MUSK_P.oldPriceEur)}, и още ${eurToBulgarianWords(EXTRA_P)} отстъпка за всеки следващ продукт. Разгледайте всички осем аромата от линка в профила ни Нур Пазар точка ком с доставка по Еконт и Спиди с преглед.`;
   } else if (input.categoryId === "orthopedic_rug") {
     scriptText = `Малките детайли у дома създават истинско удобство и спокойствие. ${name} съчетава ${benefit}, сега на цена ${eurToBulgarianWords(RUG_P.priceEur)} вместо ${eurToBulgarianWords(RUG_P.oldPriceEur)} в Нур Пазар. Вижте реалните снимки и поръчайте от линка в профила ни Нур Пазар точка ком с Еконт или Спиди и преглед.`;
   } else if (input.categoryId === "gift_box") {
