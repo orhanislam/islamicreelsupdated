@@ -572,6 +572,9 @@ async function main() {
       );
     }
 
+    const { formatGeminiUsageSummaryBg, getGeminiUsageSummary } = await import("../src/lib/gemini");
+    console.log(formatGeminiUsageSummaryBg());
+
     await fs.writeFile(
       path.join(outDir, "summary.json"),
       JSON.stringify(
@@ -580,6 +583,7 @@ async function main() {
           triggerMode: isScheduledExecution ? "schedule" : "manual",
           scheduledSlot: matchedSlot,
           bulgarianTime: bgNow.fullText,
+          geminiUsage: getGeminiUsageSummary(),
           exportedItems,
         },
         null,

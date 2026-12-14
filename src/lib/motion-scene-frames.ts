@@ -1,3 +1,8 @@
+import {
+  detectServedServiceTier,
+  postGeminiGenerateContentWithFlexFallback,
+  recordGeminiUsage,
+} from "./gemini";
 import type {
   Motion2DArtStyleId,
   MotionPaletteSpec,
@@ -39,29 +44,27 @@ async function generateSingleSceneImage(promptText: string): Promise<Buffer | nu
 
   for (const model of IMAGE_MODELS) {
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 32_000);
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: promptText }] }],
-            generationConfig: {
-              responseModalities: ["IMAGE"],
-            },
-          }),
+      const attempt = await postGeminiGenerateContentWithFlexFallback({
+        model,
+        apiKey,
+        timeoutMs: 32_000,
+        flexMinTimeoutMs: 80_000,
+        body: {
+          contents: [{ parts: [{ text: promptText }] }],
+          generationConfig: {
+            responseModalities: ["IMAGE"],
+          },
         },
-      ).finally(() => clearTimeout(timer));
-
-      if (!res.ok) {
-        if (res.status === 402) return null;
+      });
+      const res = attempt.res;
+      if (!res || !res.ok) {
+        if (res?.status === 402) return null;
         continue;
       }
 
       const json: any = await res.json();
+      const servedTier = detectServedServiceTier(res, json, attempt.requestedTier);
+      recordGeminiUsage(model, servedTier, json?.usageMetadata);
       const imgPart = json?.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data);
       if (imgPart?.inlineData?.data) {
         const buf = Buffer.from(imgPart.inlineData.data, "base64");

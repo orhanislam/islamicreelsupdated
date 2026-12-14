@@ -48,6 +48,295 @@ export async function fetchWithTimeout(
   }
 }
 
+export type GeminiServiceTier = "flex" | "standard";
+
+/**
+ * Resolves the active Gemini API service tier (`flex` by default = 50% off Standard
+ * with identical model weights/quality and automatic same-model fallback to `standard`
+ * on 503/429/400/timeout). Set `GEMINI_SERVICE_TIER=standard` to force Standard directly.
+ */
+export function getGeminiServiceTier(): GeminiServiceTier {
+  const raw =
+    (typeof process !== "undefined" && process.env?.GEMINI_SERVICE_TIER?.trim().toLowerCase()) || "";
+  if (raw === "standard" || raw === "default" || raw === "off" || raw === "false") {
+    return "standard";
+  }
+  return "flex";
+}
+
+export interface GeminiUsageCallRecord {
+  model: string;
+  tier: GeminiServiceTier;
+  promptTokens: number;
+  cachedTokens: number;
+  outputTokens: number;
+  thoughtTokens: number;
+  costUsd: number;
+  standardCostUsd: number;
+}
+
+export interface GeminiUsageSummary {
+  totalCalls: number;
+  flexCalls: number;
+  standardCalls: number;
+  promptTokens: number;
+  cachedTokens: number;
+  outputTokens: number;
+  thoughtTokens: number;
+  totalUsd: number;
+  totalEur: number;
+  savedByFlexUsd: number;
+  savedByFlexEur: number;
+  byModel: Record<string, { calls: number; flexCalls: number; costUsd: number }>;
+}
+
+const USD_TO_EUR_RATE = 0.93;
+const geminiUsageCalls: GeminiUsageCallRecord[] = [];
+
+function getModelStandardRatesPerMillionUsd(model: string): {
+  input: number;
+  cachedInput: number;
+  output: number;
+} {
+  const id = model.toLowerCase();
+  const is2027OrLater = new Date().getUTCFullYear() >= 2027;
+  if (id.includes("gemini-4-carbon") || id.includes("gemini-4-argon")) {
+    return { input: 4.0, cachedInput: 0.2, output: 20.0 };
+  }
+  if (id.includes("gemini-4-neon")) {
+    return { input: 3.0, cachedInput: 0.15, output: 15.0 };
+  }
+  if (id.includes("gemini-4-hydrogen")) {
+    return { input: 1.5, cachedInput: 0.075, output: 7.5 };
+  }
+  if (id.includes("3.8-flash-lite-tts")) {
+    return is2027OrLater
+      ? { input: 1.0, cachedInput: 0.1, output: 12.0 }
+      : { input: 0.5, cachedInput: 0.05, output: 6.0 };
+  }
+  if (id.includes("3.8-flash-tts") || id.includes("flash-tts") || id.includes("preview-tts")) {
+    return is2027OrLater
+      ? { input: 1.0, cachedInput: 0.1, output: 18.0 }
+      : { input: 0.5, cachedInput: 0.05, output: 9.0 };
+  }
+  if (id.includes("3.8-flash") || id.includes("3.7-flash") || id.includes("3.6-flash")) {
+    return is2027OrLater
+      ? { input: 1.5, cachedInput: 0.15, output: 7.5 }
+      : { input: 0.75, cachedInput: 0.075, output: 3.75 };
+  }
+  if (id.includes("3.5-flash-lite") || id.includes("2.5-flash") && !id.includes("lite")) {
+    return { input: 0.3, cachedInput: 0.03, output: 2.5 };
+  }
+  if (id.includes("3.1-flash-lite")) {
+    return { input: 0.25, cachedInput: 0.025, output: 1.5 };
+  }
+  if (id.includes("2.5-flash-lite")) {
+    return { input: 0.1, cachedInput: 0.01, output: 0.4 };
+  }
+  return { input: 1.5, cachedInput: 0.075, output: 7.5 };
+}
+
+export function detectServedServiceTier(
+  res: Response | null,
+  json: any,
+  requestedTier: GeminiServiceTier,
+): GeminiServiceTier {
+  const hdr = res?.headers?.get?.("x-gemini-service-tier")?.trim().toLowerCase() || "";
+  if (hdr === "flex") return "flex";
+  if (hdr === "standard" || hdr === "priority" || hdr === "default") return "standard";
+  const metaTier = String(json?.usageMetadata?.serviceTier || "").trim().toLowerCase();
+  if (metaTier === "flex") return "flex";
+  if (metaTier === "standard" || metaTier === "priority") return "standard";
+  return requestedTier;
+}
+
+export function recordGeminiUsage(
+  model: string,
+  tier: GeminiServiceTier,
+  usageMetadata: any,
+): GeminiUsageCallRecord | null {
+  if (!usageMetadata || typeof usageMetadata !== "object") return null;
+  const promptTokens = Number(usageMetadata.promptTokenCount || 0);
+  const cachedTokens = Number(usageMetadata.cachedContentTokenCount || 0);
+  const candidatesTokens = Number(usageMetadata.candidatesTokenCount || 0);
+  const thoughtTokens = Number(usageMetadata.thoughtsTokenCount || 0);
+  const uncachedPrompt = Math.max(0, promptTokens - cachedTokens);
+  const billableOutput = candidatesTokens + thoughtTokens;
+
+  const rates = getModelStandardRatesPerMillionUsd(model);
+  const standardCostUsd =
+    (uncachedPrompt * rates.input + cachedTokens * rates.cachedInput + billableOutput * rates.output) /
+    1_000_000;
+  // Flex tier gives 50% off Standard input & output rates (cached input stays at its discounted rate).
+  const flexCostUsd =
+    (uncachedPrompt * rates.input * 0.5 +
+      cachedTokens * rates.cachedInput +
+      billableOutput * rates.output * 0.5) /
+    1_000_000;
+  const costUsd = tier === "flex" ? flexCostUsd : standardCostUsd;
+
+  const rec: GeminiUsageCallRecord = {
+    model,
+    tier,
+    promptTokens,
+    cachedTokens,
+    outputTokens: candidatesTokens,
+    thoughtTokens,
+    costUsd,
+    standardCostUsd,
+  };
+  geminiUsageCalls.push(rec);
+  return rec;
+}
+
+export function resetGeminiUsageSummary(): void {
+  geminiUsageCalls.length = 0;
+}
+
+export function getGeminiUsageSummary(): GeminiUsageSummary {
+  const byModel: Record<string, { calls: number; flexCalls: number; costUsd: number }> = {};
+  let flexCalls = 0;
+  let standardCalls = 0;
+  let promptTokens = 0;
+  let cachedTokens = 0;
+  let outputTokens = 0;
+  let thoughtTokens = 0;
+  let totalUsd = 0;
+  let totalStandardUsd = 0;
+
+  for (const r of geminiUsageCalls) {
+    if (r.tier === "flex") flexCalls++;
+    else standardCalls++;
+    promptTokens += r.promptTokens;
+    cachedTokens += r.cachedTokens;
+    outputTokens += r.outputTokens;
+    thoughtTokens += r.thoughtTokens;
+    totalUsd += r.costUsd;
+    totalStandardUsd += r.standardCostUsd;
+    const m = byModel[r.model] || { calls: 0, flexCalls: 0, costUsd: 0 };
+    m.calls++;
+    if (r.tier === "flex") m.flexCalls++;
+    m.costUsd += r.costUsd;
+    byModel[r.model] = m;
+  }
+
+  const savedByFlexUsd = Math.max(0, totalStandardUsd - totalUsd);
+  return {
+    totalCalls: geminiUsageCalls.length,
+    flexCalls,
+    standardCalls,
+    promptTokens,
+    cachedTokens,
+    outputTokens,
+    thoughtTokens,
+    totalUsd: Number(totalUsd.toFixed(5)),
+    totalEur: Number((totalUsd * USD_TO_EUR_RATE).toFixed(5)),
+    savedByFlexUsd: Number(savedByFlexUsd.toFixed(5)),
+    savedByFlexEur: Number((savedByFlexUsd * USD_TO_EUR_RATE).toFixed(5)),
+    byModel,
+  };
+}
+
+export function formatGeminiUsageSummaryBg(): string {
+  const s = getGeminiUsageSummary();
+  if (s.totalCalls === 0) return "💰 [Gemini API] 0 заявки (0.000 €)";
+  const outTotal = s.outputTokens + s.thoughtTokens;
+  const savedPct =
+    s.totalUsd + s.savedByFlexUsd > 0
+      ? Math.round((s.savedByFlexUsd / (s.totalUsd + s.savedByFlexUsd)) * 100)
+      : 0;
+  return (
+    `💰 [Gemini Flex Telemetry] ${s.totalCalls} заявки (flex=${s.flexCalls}, standard=${s.standardCalls}) | ` +
+    `токени: in=${s.promptTokens} (cached=${s.cachedTokens}), out+think=${outTotal} | ` +
+    `цена: ~${s.totalEur.toFixed(4)} € ($${s.totalUsd.toFixed(4)}) | ` +
+    `спестено от Flex: ~${s.savedByFlexEur.toFixed(4)} € (${savedPct}%)`
+  );
+}
+
+/**
+ * Sends a Gemini `v1beta/models/{model}:generateContent` POST request using the Flex service tier
+ * (-50% cost, identical model quality) when enabled, and automatically retries the SAME model on
+ * Standard tier if Flex is temporarily unavailable (503/429/400/timeout) so quality & uptime never drop.
+ */
+export async function postGeminiGenerateContentWithFlexFallback(params: {
+  model: string;
+  apiKey: string;
+  body: Record<string, any>;
+  timeoutMs: number;
+  flexMinTimeoutMs?: number;
+  serviceTier?: GeminiServiceTier;
+  onTimeout?: (tier: GeminiServiceTier, ms: number) => void;
+}): Promise<{ res: Response | null; requestedTier: GeminiServiceTier }> {
+  const { model, apiKey, body, timeoutMs } = params;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const desiredTier = params.serviceTier ?? getGeminiServiceTier();
+
+  if (desiredTier === "flex") {
+    const isTestEnv = typeof process !== "undefined" && process.env?.NODE_ENV === "test";
+    const envFlexTimeout = Number(
+      (typeof process !== "undefined" && process.env?.GEMINI_FLEX_TIMEOUT_MS) || 0,
+    );
+    const flexTimeoutMs = isTestEnv
+      ? timeoutMs
+      : envFlexTimeout >= 5_000
+        ? envFlexTimeout
+        : Math.max(timeoutMs, params.flexMinTimeoutMs ?? 80_000);
+
+    const flexBody = { ...body, serviceTier: "flex" };
+    let flexTimedOut = false;
+    const flexRes = await fetchWithTimeout(
+      url,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(flexBody),
+      },
+      flexTimeoutMs,
+      () => {
+        flexTimedOut = true;
+        params.onTimeout?.("flex", flexTimeoutMs);
+      },
+    );
+
+    if (flexRes && flexRes.ok) {
+      return { res: flexRes, requestedTier: "flex" };
+    }
+    // Fail fast on HTTP 402 (depleted prepayment credits) — standard tier on same key will also return 402.
+    if (flexRes && flexRes.status === 402) {
+      return { res: flexRes, requestedTier: "flex" };
+    }
+    // Fail fast on 401/403 (bad key / forbidden) or 404 (model does not exist) — skip redundant standard retry.
+    if (flexRes && (flexRes.status === 401 || flexRes.status === 403 || flexRes.status === 404)) {
+      return { res: flexRes, requestedTier: "flex" };
+    }
+
+    const reason = flexRes
+      ? `HTTP ${flexRes.status}`
+      : flexTimedOut
+        ? `timeout ${Math.round(flexTimeoutMs / 1000)}s`
+        : "network error";
+    // Drain rejected response body if any before retrying same model on Standard tier.
+    if (flexRes) {
+      await flexRes.text().catch(() => {});
+    }
+    console.warn(`[gemini-flex] ${model} flex unavailable (${reason}) -> fallback to standard`);
+  }
+
+  const stdRes = await fetchWithTimeout(
+    url,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    timeoutMs,
+    () => {
+      params.onTimeout?.("standard", timeoutMs);
+    },
+  );
+  return { res: stdRes, requestedTier: "standard" };
+}
+
 export type ChatMessage = { role: "system" | "user" | "assistant" | "model"; content: string };
 
 function extractNonThoughtText(json: any): string {
@@ -75,6 +364,7 @@ export async function geminiChat(
     models?: string[];
     role?: "orchestrator" | "executor";
     thinkingLevel?: "low" | "medium" | "high";
+    serviceTier?: GeminiServiceTier;
   },
 ): Promise<string> {
   const apiKeys = getApiKeys();
@@ -116,7 +406,11 @@ export async function geminiChat(
     });
   }
 
-  const fetchWithModel = async (modelName: string, apiKey: string) => {
+  const fetchWithModel = async (
+    modelName: string,
+    apiKey: string,
+    overrideTier?: GeminiServiceTier,
+  ) => {
     const body: any = { contents };
     const resolvedTemp =
       typeof options?.temperature === "number"
@@ -137,18 +431,19 @@ export async function geminiChat(
     }
     if (systemInstruction) body.system_instruction = systemInstruction;
 
-    return fetchWithTimeout(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+    const isOrchestratorModel =
+      options?.role === "orchestrator" || /carbon|neon|argon/i.test(modelName);
+    return postGeminiGenerateContentWithFlexFallback({
+      model: modelName,
+      apiKey,
+      body,
+      timeoutMs: options?.timeoutMs ?? GEMINI_CHAT_TIMEOUT_MS,
+      flexMinTimeoutMs: isOrchestratorModel ? 95_000 : 80_000,
+      serviceTier: overrideTier ?? options?.serviceTier,
+      onTimeout: (tier, ms) => {
+        lastErrorMsg = `[${modelName}/${tier}] timeout ${ms}ms`;
       },
-      options?.timeoutMs ?? GEMINI_CHAT_TIMEOUT_MS,
-      () => {
-        lastErrorMsg = `[${modelName}] timeout ${options?.timeoutMs ?? GEMINI_CHAT_TIMEOUT_MS}ms`;
-      },
-    );
+    });
   };
 
   // Evergreen Auto-Latest Resolver: automatically discovers the newest available Gemini release
@@ -162,12 +457,15 @@ export async function geminiChat(
     ? Array.from(new Set([...options.models, ...autoModels]))
     : autoModels;
 
-  // Pass 1: Try each API key and each model immediately
+  // Pass 1: Try each API key and each model (Flex first -> automatic same-model Standard fallback)
   for (const currentKey of apiKeys) {
     for (const currentModel of uniqueModels) {
-      const res = await fetchWithModel(currentModel, currentKey).catch(() => null);
+      const attempt = await fetchWithModel(currentModel, currentKey).catch(() => null);
+      const res = attempt?.res ?? null;
       if (res && res.ok) {
         const json = await res.json();
+        const servedTier = detectServedServiceTier(res, json, attempt!.requestedTier);
+        recordGeminiUsage(currentModel, servedTier, json?.usageMetadata);
         const content = extractNonThoughtText(json);
         if (content) return content;
       }
@@ -184,14 +482,21 @@ export async function geminiChat(
     }
   }
 
-  // Pass 2: Wait 2 seconds and retry top fallback model
+  // Pass 2: Wait 2 seconds and retry top fallback model on Standard tier directly
   await new Promise((r) => setTimeout(r, 2000));
   const fallbackRetryModel = uniqueModels.includes("gemini-4-hydrogen")
     ? "gemini-4-hydrogen"
     : uniqueModels[0] || "gemini-4-hydrogen";
-  const retryRes = await fetchWithModel(fallbackRetryModel, apiKeys[apiKeys.length - 1]).catch(() => null);
+  const retryAttempt = await fetchWithModel(
+    fallbackRetryModel,
+    apiKeys[apiKeys.length - 1],
+    "standard",
+  ).catch(() => null);
+  const retryRes = retryAttempt?.res ?? null;
   if (retryRes && retryRes.ok) {
     const json = await retryRes.json();
+    const servedTier = detectServedServiceTier(retryRes, json, retryAttempt!.requestedTier);
+    recordGeminiUsage(fallbackRetryModel, servedTier, json?.usageMetadata);
     const content = extractNonThoughtText(json);
     if (content) return content;
   }
@@ -209,7 +514,7 @@ export async function geminiChat(
 export async function geminiImageAnalysis(
   images: { base64: string; mimeType: string }[],
   prompt: string,
-  options?: { jsonMode?: boolean; timeoutMs?: number },
+  options?: { jsonMode?: boolean; timeoutMs?: number; serviceTier?: GeminiServiceTier },
 ): Promise<string> {
   const apiKeys = getApiKeys();
   if (!apiKeys.length) throw new Error("GEMINI_API_KEY не е конфигуриран в .env");
@@ -240,15 +545,15 @@ export async function geminiImageAnalysis(
             ? { temperature: 0.1, responseMimeType: "application/json" }
             : { temperature: 0.1 },
         };
-        const res = await fetchWithTimeout(
-          `https://generativelanguage.googleapis.com/v1beta/models/${vModel}:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-          },
-          options?.timeoutMs ?? GEMINI_VISION_TIMEOUT_MS,
-        );
+        const attempt = await postGeminiGenerateContentWithFlexFallback({
+          model: vModel,
+          apiKey,
+          body,
+          timeoutMs: options?.timeoutMs ?? GEMINI_VISION_TIMEOUT_MS,
+          flexMinTimeoutMs: 80_000,
+          serviceTier: options?.serviceTier,
+        });
+        const res = attempt.res;
         if (!res) {
           lastErrorMsg = `${vModel}: timeout/network`;
           continue;
@@ -265,6 +570,8 @@ export async function geminiImageAnalysis(
           continue;
         }
         const json = await res.json();
+        const servedTier = detectServedServiceTier(res, json, attempt.requestedTier);
+        recordGeminiUsage(vModel, servedTier, json?.usageMetadata);
         const content = extractNonThoughtText(json);
         if (content) return content;
       } catch (e: any) {
@@ -288,6 +595,7 @@ export async function geminiGenerateImage(
     /** Requested output size; silently retried without it if the model rejects the field. */
     imageSize?: "1K" | "2K";
     timeoutMs?: number;
+    serviceTier?: GeminiServiceTier;
   },
 ): Promise<{ base64: string; mimeType: string; model: string }> {
   const apiKeys = getApiKeys();
@@ -304,36 +612,45 @@ export async function geminiGenerateImage(
   }));
   const timeoutMs = options?.timeoutMs ?? GEMINI_IMAGE_TIMEOUT_MS;
 
-  const buildBody = (withSize: boolean) =>
-    JSON.stringify({
-      contents: [
-        {
-          role: "user",
-          parts: [...refParts, { text: finalPrompt }],
-        },
-      ],
-      generationConfig: {
-        responseModalities: ["IMAGE"],
-        imageConfig: {
-          aspectRatio: options?.aspectRatio || "9:16",
-          ...(withSize && options?.imageSize ? { imageSize: options.imageSize } : {}),
-        },
+  const buildBody = (withSize: boolean): Record<string, any> => ({
+    contents: [
+      {
+        role: "user",
+        parts: [...refParts, { text: finalPrompt }],
       },
-    });
+    ],
+    generationConfig: {
+      responseModalities: ["IMAGE"],
+      imageConfig: {
+        aspectRatio: options?.aspectRatio || "9:16",
+        ...(withSize && options?.imageSize ? { imageSize: options.imageSize } : {}),
+      },
+    },
+  });
 
   for (const apiKey of apiKeys) {
     for (const imgModel of imageModels) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${imgModel}:generateContent?key=${apiKey}`;
-      const init = (withSize: boolean): RequestInit => ({
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: buildBody(withSize),
+      let attempt = await postGeminiGenerateContentWithFlexFallback({
+        model: imgModel,
+        apiKey,
+        body: buildBody(true),
+        timeoutMs,
+        flexMinTimeoutMs: 95_000,
+        serviceTier: options?.serviceTier,
       });
-      let res = await fetchWithTimeout(url, init(true), timeoutMs);
       // Some model revisions reject `imageSize` with INVALID_ARGUMENT — retry once without it.
-      if (res && res.status === 400 && options?.imageSize) {
-        res = await fetchWithTimeout(url, init(false), timeoutMs);
+      if (attempt.res && attempt.res.status === 400 && options?.imageSize) {
+        await attempt.res.text().catch(() => {});
+        attempt = await postGeminiGenerateContentWithFlexFallback({
+          model: imgModel,
+          apiKey,
+          body: buildBody(false),
+          timeoutMs,
+          flexMinTimeoutMs: 95_000,
+          serviceTier: options?.serviceTier,
+        });
       }
+      const res = attempt.res;
       if (!res) {
         lastError = `[${imgModel}] timeout/network (${Math.round(timeoutMs / 1000)}s)`;
         continue;
@@ -341,6 +658,8 @@ export async function geminiGenerateImage(
 
       if (res && res.ok) {
         const json = await res.json();
+        const servedTier = detectServedServiceTier(res, json, attempt.requestedTier);
+        recordGeminiUsage(imgModel, servedTier, json?.usageMetadata);
         const parts = json.candidates?.[0]?.content?.parts ?? [];
         for (const p of parts) {
           if (p.inlineData?.data) {

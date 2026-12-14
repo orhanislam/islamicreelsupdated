@@ -12,6 +12,11 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
+import {
+  formatGeminiUsageSummaryBg,
+  getGeminiUsageSummary,
+  resetGeminiUsageSummary,
+} from "../src/lib/gemini";
 import { renderNurPazarHalalStoryAdToMp4 } from "../src/lib/nur-pazar-halal-ad";
 
 async function uploadToLocalTikTokDaemon(params: {
@@ -67,6 +72,7 @@ async function uploadToLocalTikTokDaemon(params: {
 }
 
 async function main() {
+  resetGeminiUsageSummary();
   const campaignId = (process.env.INPUT_CAMPAIGN || "musk_collection").trim();
   const customNote = (process.env.INPUT_CUSTOM_NOTE || "").trim() || undefined;
   const voiceChoice = (process.env.INPUT_VOICE || "auto_premium").trim();
@@ -104,6 +110,7 @@ async function main() {
   console.log(
     `✅ Рендирано MP4 видео: ${path.basename(res.mp4Path)} (${res.sizeMb} MB, ${res.durationSec}s @ ${res.fps}fps, ${res.shotCount} кадъра, глас=${res.ttsEngineUsed}/${res.voiceUsed})`,
   );
+  console.log(formatGeminiUsageSummaryBg());
 
   let tiktokPublished = false;
   let tiktokError: string | undefined;
@@ -172,6 +179,7 @@ async function main() {
         mp4File: path.basename(res.mp4Path),
         coverFile: path.basename(res.coverPath),
         captionFile: path.basename(res.captionPath),
+        geminiUsage: getGeminiUsageSummary(),
         completedAtIso: new Date().toISOString(),
       },
       null,

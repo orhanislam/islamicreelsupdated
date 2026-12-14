@@ -33,7 +33,12 @@ import {
   convertBulgarianDigitsToWordsForTts,
 } from "./bulgarian-numbers";
 import { getH264VideoEncoderArgs, resolveFfmpegBin, resolveFfprobeBin } from "./ffmpeg-bin";
-import { geminiChat } from "./gemini";
+import {
+  detectServedServiceTier,
+  geminiChat,
+  postGeminiGenerateContentWithFlexFallback,
+  recordGeminiUsage,
+} from "./gemini";
 import { synthesizeBulgarianGeminiTts } from "./gemini-tts";
 import { verifyAndCorrectSubtitleSync } from "./subtitle-sync.functions";
 import {
@@ -1699,31 +1704,30 @@ export async function transcribeNarrationWithGemini(audioPath: string): Promise<
   ];
   for (const model of models) {
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 60_000);
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  {
-                    text: "Транскрибирай ДОСЛОВНО този български запис. Пиши всички числа и цени С ДУМИ точно както са изговорени (напр. „девет евро“). Върни само текста, без коментари.",
-                  },
-                  { inlineData: { mimeType, data: audioB64 } },
-                ],
-              },
-            ],
-            generationConfig: { temperature: 0 },
-          }),
+      const attempt = await postGeminiGenerateContentWithFlexFallback({
+        model,
+        apiKey,
+        timeoutMs: 60_000,
+        flexMinTimeoutMs: 85_000,
+        body: {
+          contents: [
+            {
+              parts: [
+                {
+                  text: "Транскрибирай ДОСЛОВНО този български запис. Пиши всички числа и цени С ДУМИ точно както са изговорени (напр. „девет евро“). Върни само текста, без коментари.",
+                },
+                { inlineData: { mimeType, data: audioB64 } },
+              ],
+            },
+          ],
+          generationConfig: { temperature: 0 },
         },
-      ).finally(() => clearTimeout(timer));
-      if (!res.ok) continue;
+      });
+      const res = attempt.res;
+      if (!res || !res.ok) continue;
       const json: any = await res.json();
+      const servedTier = detectServedServiceTier(res, json, attempt.requestedTier);
+      recordGeminiUsage(model, servedTier, json?.usageMetadata);
       const text = (json?.candidates?.[0]?.content?.parts || [])
         .filter((p: any) => typeof p?.text === "string" && !p?.thought)
         .map((p: any) => p.text)

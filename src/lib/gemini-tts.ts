@@ -5,6 +5,11 @@ import path from "path";
 import { promisify } from "util";
 import { resolveLatestGeminiModels } from "./model-resolver";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
+import {
+  detectServedServiceTier,
+  postGeminiGenerateContentWithFlexFallback,
+  recordGeminiUsage,
+} from "./gemini";
 
 const execFileAsync = promisify(execFile);
 
@@ -40,27 +45,28 @@ export async function synthesizeBulgarianGeminiTts(params: {
   const ffmpegBin = resolveFfmpegBin();
   for (const model of ttsModels) {
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 55_000);
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: cleanText }] }],
-            generationConfig: {
-              responseModalities: ["AUDIO"],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName },
-                },
+      const attempt = await postGeminiGenerateContentWithFlexFallback({
+        model,
+        apiKey,
+        timeoutMs: 55_000,
+        flexMinTimeoutMs: 90_000,
+        body: {
+          contents: [{ parts: [{ text: cleanText }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName },
               },
             },
-          }),
+          },
         },
-      ).finally(() => clearTimeout(timer));
+      });
+      const res = attempt.res;
+      if (!res) {
+        console.warn(`[gemini-tts] ${model} timeout/network`);
+        continue;
+      }
 
       if (!res.ok) {
         const errTxt = await res.text().catch(() => "");
@@ -70,6 +76,8 @@ export async function synthesizeBulgarianGeminiTts(params: {
       }
 
       const json: any = await res.json();
+      const servedTier = detectServedServiceTier(res, json, attempt.requestedTier);
+      recordGeminiUsage(model, servedTier, json?.usageMetadata);
       const inlineData = json?.candidates?.[0]?.content?.parts?.find((p: any) => p?.inlineData?.data)?.inlineData;
       if (!inlineData?.data) {
         console.warn(`[gemini-tts] ${model} returned no audio payload`);
@@ -118,7 +126,7 @@ export async function synthesizeBulgarianGeminiTts(params: {
         const mp3Buffer = await fs.readFile(outPath);
         if (mp3Buffer.length > 2000) {
           console.log(
-            `[gemini-tts] ✔ Synthesized Bulgarian studio audio via ${model} (voice=${voiceName}, ${(mp3Buffer.length / 1024).toFixed(1)} KB MP3)`,
+            `[gemini-tts] ✔ Synthesized Bulgarian studio audio via ${model} [${servedTier}] (voice=${voiceName}, ${(mp3Buffer.length / 1024).toFixed(1)} KB MP3)`,
           );
           return { mp3Buffer, modelUsed: model, voiceName };
         }
