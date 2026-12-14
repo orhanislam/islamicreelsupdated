@@ -175,6 +175,8 @@ export async function synthesizeHadithNarrationDirect(
   base64: string;
   mimeType: string;
   wordTimings: WordTiming[];
+  whisperAligned: boolean;
+  durationSec: number;
 }> {
   if (typeof window !== "undefined" && !import.meta.env?.SSR) {
     throw new Error("synthesizeHadithNarrationDirect is a server-only function");
@@ -711,6 +713,8 @@ export async function synthesizeHadithNarrationDirect(
     base64: audioBuffer.toString("base64"),
     mimeType: "audio/mpeg",
     wordTimings,
+    whisperAligned: Boolean(exactWordTimings && exactWordTimings.length > 0),
+    durationSec: Number(duration.toFixed(3)),
   };
 }
 

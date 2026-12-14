@@ -3114,8 +3114,8 @@ export function drawSabr2DTitleAndCaptions(
 
       if (activeCue) {
         const cueLocalT = Math.max(0, safeT - activeCue.startSec);
-        const cueAlpha = clamp01(cueLocalT / 0.12);
-        const riseY = (1 - easeOutCubic(clamp01(cueLocalT / 0.16))) * 6;
+        const cueAlpha = clamp01(cueLocalT / 0.05);
+        const riseY = (1 - easeOutCubic(clamp01(cueLocalT / 0.10))) * 4;
         const activeWordIdx = findActiveSubtitleWordIndex(activeCue.words, safeT);
         const lines = normalizeSabrTwoLines(activeCue.lines, false);
         const fontSize = lines.length >= 2 ? 38 : 42;
@@ -3187,7 +3187,7 @@ export function drawSabr2DTitleAndCaptions(
 
     if (lines.length > 0) {
       const localT = activeCue ? Math.max(0, safeT - activeCue.startSec) : safeT;
-      const alpha = clamp01(localT / 0.10);
+      const alpha = clamp01(localT / 0.05);
       const isSingleLine = lines.length === 1;
       const useKineticTilt = isSingleLine && Boolean(activeBeat.kineticEmphasis);
       const activeWordIdx = activeCue ? findActiveSubtitleWordIndex(activeCue.words, safeT) : -1;

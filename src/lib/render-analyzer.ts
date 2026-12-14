@@ -600,6 +600,7 @@ export async function analyzeAndFixRenderPayload(
         data.audioUrl = `data:${narr.mimeType || "audio/mp3"};base64,${narr.base64}`;
         if (narr.wordTimings && narr.wordTimings.length > 0) {
           data.bulgarianWordTimings = narr.wordTimings;
+          data.whisperAligned = Boolean(narr.whisperAligned);
           // Recalculate Zero Dead Air duration with the new timings
           const maxEnd = Math.max(...narr.wordTimings.map((t: any) => Number(t.end) || 0));
           if (maxEnd > 0) {

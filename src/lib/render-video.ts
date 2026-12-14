@@ -1605,9 +1605,8 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; mim
           // Use audio clock exclusively — it's locked to real playback
           elapsed = Math.min(duration, audioElapsed);
         } else {
-          const clockElapsed =
-            hasAudio && audioElapsed > 0.05 && !audioClockStale ? audioElapsed : wall;
-          // Use audio clock as the sole authority for subtitle timing.
+          const clockElapsed = hasAudio && !audioClockStale ? audioElapsed : wall;
+          // Use audio clock as the sole authority for subtitle timing from t=0.000s.
           // Never let wall clock race ahead of audio — that causes subtitles to
           // appear before the speaker actually pronounces the word.
           elapsed = Math.min(duration, clockElapsed);

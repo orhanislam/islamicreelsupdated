@@ -72,7 +72,16 @@ jobs:
       - name: Verify ad prices match nurpazar.com (9 € / 14 € / −2 €)
         run: npm run test:nur-pazar-prices
 
-      - name: Install FFmpeg, Cyrillic Fonts, Edge-TTS & Optional Playwright Chrome
+      - name: Restore Hugging Face Whisper Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: nur-whisper-hf-v3-${{ runner.os }}
+          restore-keys: |
+            nur-whisper-hf-v3-
+            nur-whisper-hf-
+
+      - name: Install FFmpeg, Cyrillic Fonts, Whisper, Edge-TTS & Optional Playwright Chrome
         env:
           HAS_COOKIES: ${{ secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '' }}
           POST_MODE: ${{ github.event.inputs.post_mode || 'RENDER_ONLY' }}
@@ -82,7 +91,7 @@ jobs:
           sudo mkdir -p /usr/local/share/fonts/nur-studio
           sudo cp -f public/fonts/*.ttf /usr/local/share/fonts/nur-studio/ || true
           sudo fc-cache -f
-          python3 -m pip install --break-system-packages --quiet edge-tts fastapi uvicorn pydantic
+          python3 -m pip install --break-system-packages --quiet edge-tts faster-whisper fastapi uvicorn pydantic
           if [ "$POST_MODE" != "RENDER_ONLY" ] && [ "$HAS_COOKIES" = "true" ]; then
             echo "🌐 Инсталиране на Playwright Chrome за директно качване в TikTok..."
             python3 -m pip install --break-system-packages --quiet playwright

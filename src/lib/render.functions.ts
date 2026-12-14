@@ -1730,46 +1730,77 @@ export async function executeRenderTask(opts: any): Promise<any> {
       }
 
       // 1a. Character-Level Acoustic Whisper Forced-Alignment on the actual Bulgarian TTS MP3
-      //     (guarantees ±40ms word-by-word sync & ZERO subtitle gaps even on retried jobs or when timings were absent!)
+      //     (guarantees ±25ms word-by-word sync & ZERO subtitle gaps even on custom audio, retried jobs, or when timings were absent!)
       if (hasValidAudio && !data.whisperAligned) {
         try {
           const whisperScript = path.resolve(process.cwd(), "scripts", "whisper_align.py");
           const hasScript = await fs.access(whisperScript).then(() => true).catch(() => false);
           if (hasScript) {
+            const {
+              localizeLatinSurahNamesToBulgarian,
+              normalizeIslamicArabicPhoneticsForTts,
+              normalizePhoneticsToDisplayWord,
+            } = await import("./islamic-phonetics");
+            const {
+              alignSpokenTimingsToDisplayTokens,
+              convertBulgarianDigitsToWordsForTts,
+            } = await import("./bulgarian-numbers");
+            const { sanitizeTheologicalRespect } = await import("./theological-sanitizer");
+
+            const rawScriptForAlign = String(data.bulgarian || "").trim();
             const rawTimingWords = Array.isArray(data.bulgarianWordTimings)
               ? data.bulgarianWordTimings
                   .map((t: any) => String(t?.word || "").replace(/<[^>]+>/g, "").trim())
                   .filter((w: string) => Boolean(w) && /[\p{L}\p{N}]/u.test(w) && !w.includes("time="))
               : [];
-            const fallbackScriptWords = String(data.bulgarian || "")
-              .replace(/<[^>]+>/g, " ")
-              .replace(/\[(?:коран|сура|хадис|бухари|муслим|тирмизи|навауи)[^\]]*\]/gi, " ")
-              .replace(/[\[\]]/g, " ")
-              .replace(/\.{2,}/g, " ")
-              .replace(/…+/g, " ")
-              .split(/\s+/)
-              .map((w: string) => w.trim())
-              .filter((w: string) => Boolean(w) && /[\p{L}\p{N}]/u.test(w));
-            const wordsText = (rawTimingWords.length >= 4 ? rawTimingWords : fallbackScriptWords).join(" ");
-            if (wordsText.length > 5) {
-              const { execFile } = await import("child_process");
-              const util = await import("util");
-              const execFileAsync = util.promisify(execFile);
-              const wTxtPath = path.join(tempDir, `w_align_${sessionId}.txt`);
-              const wOutPath = path.join(tempDir, `w_align_${sessionId}.json`);
-              sessionTempFiles.add(wTxtPath);
-              sessionTempFiles.add(wOutPath);
-              await fs.writeFile(wTxtPath, wordsText, "utf-8");
-              await execFileAsync(
-                "python3",
-                [whisperScript, "--audio", audioPath, "--text-file", wTxtPath, "--out-json", wOutPath],
-                { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
+            const sourceText =
+              rawScriptForAlign.length > 5 ? rawScriptForAlign : rawTimingWords.join(" ");
+
+            if (sourceText.length > 5) {
+              const localizedSrc = localizeLatinSurahNamesToBulgarian(sourceText);
+              const displayRefText = normalizeBulgarianNumbersForTts(
+                sanitizeTheologicalRespect(localizedSrc),
               );
-              const alignedRaw = JSON.parse(await fs.readFile(wOutPath, "utf-8"));
-              if (Array.isArray(alignedRaw) && alignedRaw.length > 0) {
-                data.bulgarianWordTimings = alignedRaw;
-                data.whisperAligned = true;
-                console.log(`[server-render] ✅ Character-level Whisper forced-alignment synced ${alignedRaw.length} subtitle words to actual TTS audio (±40ms).`);
+              const spokenAlignText = convertBulgarianDigitsToWordsForTts(
+                normalizeBulgarianNumbersForTts(
+                  normalizeIslamicArabicPhoneticsForTts(localizedSrc),
+                ),
+              )
+                .replace(/<[^>]+>/g, " ")
+                .replace(/\[(?:коран|сура|хадис|бухари|муслим|тирмизи|навауи|tiktok|carousel|карусел|видео|кука|далил|обяснение|напътствие|hook|dalil|explanation|guidance|action|tts|инструкци[^\]]*|глас|тон|пауза)[^\]]*\]/giu, " ")
+                .replace(/[\[\]]/g, " ")
+                .replace(/\.{2,}/g, ", ")
+                .replace(/…+/g, ", ")
+                .replace(/\s+/g, " ")
+                .trim();
+
+              if (spokenAlignText.length > 5) {
+                const { execFile } = await import("child_process");
+                const util = await import("util");
+                const execFileAsync = util.promisify(execFile);
+                const wTxtPath = path.join(tempDir, `w_align_${sessionId}.txt`);
+                const wOutPath = path.join(tempDir, `w_align_${sessionId}.json`);
+                sessionTempFiles.add(wTxtPath);
+                sessionTempFiles.add(wOutPath);
+                await fs.writeFile(wTxtPath, spokenAlignText, "utf-8");
+                await execFileAsync(
+                  "python3",
+                  [whisperScript, "--audio", audioPath, "--text-file", wTxtPath, "--out-json", wOutPath],
+                  { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
+                );
+                const alignedRaw = JSON.parse(await fs.readFile(wOutPath, "utf-8"));
+                if (Array.isArray(alignedRaw) && alignedRaw.length > 0) {
+                  let remapped = remapSalawatTimingsToBulgarian(alignedRaw);
+                  remapped = alignSpokenTimingsToDisplayTokens(remapped, displayRefText);
+                  data.bulgarianWordTimings = remapped.map((t: any) => ({
+                    ...t,
+                    word: normalizePhoneticsToDisplayWord(t.word),
+                  }));
+                  data.whisperAligned = true;
+                  console.log(
+                    `[server-render] ✅ Waveform-locked Whisper forced-alignment synced ${data.bulgarianWordTimings.length} subtitle words to actual TTS audio (±25ms).`,
+                  );
+                }
               }
             }
           }

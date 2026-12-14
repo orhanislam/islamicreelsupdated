@@ -28,10 +28,14 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { alignTimestampsToSpeech, detectSpeechIntervals } from "./audio-align.functions";
-import { convertBulgarianDigitsToWordsForTts } from "./bulgarian-numbers";
+import {
+  alignSpokenTimingsToDisplayTokens,
+  convertBulgarianDigitsToWordsForTts,
+} from "./bulgarian-numbers";
 import { resolveFfmpegBin, resolveFfprobeBin } from "./ffmpeg-bin";
 import { geminiChat } from "./gemini";
 import { synthesizeBulgarianGeminiTts } from "./gemini-tts";
+import { verifyAndCorrectSubtitleSync } from "./subtitle-sync.functions";
 import {
   renderNurCinemaStoryFrame,
   type NurCameraFramingId,
@@ -1495,15 +1499,50 @@ async function synthesizeCleanBulgarianVoiceover(params: {
         const probedDur = await probeMediaDurationSec(mp3File);
 
         if (probedDur >= 4.0) {
-          let wordTimings = buildFallbackWordTimings(params.spokenText, probedDur);
-          // Lock every word & sentence pause tightly to actual acoustic speech intervals via FFmpeg silencedetect!
-          try {
-            const intervals = await detectSpeechIntervals(mp3File, -34, 0.13);
-            if (intervals.length > 0) {
-              wordTimings = alignTimestampsToSpeech(wordTimings, intervals);
+          let wordTimings: AdWordTiming[] | null = null;
+
+          // Primary acoustic forced alignment: faster-whisper + 10ms PCM speech-envelope onset lock (±25ms)
+          const whisperScript = path.resolve(process.cwd(), "scripts", "whisper_align.py");
+          if (fs.existsSync(whisperScript)) {
+            const wTxtPath = path.join(params.workDir, "whisper_spoken.txt");
+            const wOutPath = path.join(params.workDir, "whisper_words.json");
+            try {
+              await fsp.writeFile(wTxtPath, normalizedText, "utf-8");
+              await execFileAsync(
+                "python3",
+                [whisperScript, "--audio", mp3File, "--text-file", wTxtPath, "--out-json", wOutPath],
+                { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
+              );
+              const parsedWhisper = JSON.parse(await fsp.readFile(wOutPath, "utf-8"));
+              if (Array.isArray(parsedWhisper) && parsedWhisper.length > 0) {
+                const displayAligned = alignSpokenTimingsToDisplayTokens(
+                  parsedWhisper,
+                  params.spokenText,
+                );
+                wordTimings = verifyAndCorrectSubtitleSync(
+                  displayAligned,
+                  probedDur,
+                ).correctedTimings;
+                console.log(
+                  `🎯 [nur-pazar-halal-ad] Whisper акустичен синхрон заключи ${wordTimings.length} думи към реалния глас (±25ms).`,
+                );
+              }
+            } catch (wErr) {
+              console.warn("[nur-pazar-halal-ad] Whisper forced-alignment fallback to silencedetect:", wErr);
             }
-          } catch (alignErr) {
-            console.warn("[nur-pazar-halal-ad] Silencedetect alignment fallback:", alignErr);
+          }
+
+          if (!wordTimings || wordTimings.length === 0) {
+            wordTimings = buildFallbackWordTimings(params.spokenText, probedDur);
+            try {
+              const intervals = await detectSpeechIntervals(mp3File, -34, 0.13);
+              if (intervals.length > 0) {
+                wordTimings = alignTimestampsToSpeech(wordTimings, intervals);
+              }
+            } catch (alignErr) {
+              console.warn("[nur-pazar-halal-ad] Silencedetect alignment fallback:", alignErr);
+            }
+            wordTimings = verifyAndCorrectSubtitleSync(wordTimings, probedDur).correctedTimings;
           }
 
           console.log(
@@ -1556,12 +1595,19 @@ async function synthesizeCleanBulgarianVoiceover(params: {
         const displayTokens = params.spokenText.split(/\s+/).filter(Boolean);
         let wordTimings: AdWordTiming[] = [];
 
-        if (Array.isArray(rawWords) && rawWords.length > 0 && rawWords.length === displayTokens.length) {
-          wordTimings = rawWords.map((rw: any, i: number) => ({
-            word: displayTokens[i],
-            start: Number(rw.start) || 0,
-            end: Math.max(Number(rw.start) + 0.08, Number(rw.end) || 0.1),
-          }));
+        if (Array.isArray(rawWords) && rawWords.length > 0) {
+          if (rawWords.length === displayTokens.length) {
+            wordTimings = rawWords.map((rw: any, i: number) => ({
+              word: displayTokens[i],
+              start: Number(rw.start) || 0,
+              end: Math.max(Number(rw.start) + 0.08, Number(rw.end) || 0.1),
+            }));
+          } else {
+            wordTimings = alignSpokenTimingsToDisplayTokens(rawWords, params.spokenText);
+          }
+          if (probedDur > 0) {
+            wordTimings = verifyAndCorrectSubtitleSync(wordTimings, probedDur).correctedTimings;
+          }
         } else {
           wordTimings = buildFallbackWordTimings(params.spokenText, probedDur || 20);
         }
@@ -1901,38 +1947,87 @@ function wrapTextLines(ctx: any, text: string, maxWidth: number, maxLines = 2): 
   return trimmed;
 }
 
-interface CaptionChunk {
+export interface CaptionChunk {
   startSec: number;
   endSec: number;
   words: AdWordTiming[];
 }
 
-function groupWordsIntoCaptionChunks(words: AdWordTiming[]): CaptionChunk[] {
+export function groupWordsIntoCaptionChunks(words: AdWordTiming[]): CaptionChunk[] {
   const chunks: CaptionChunk[] = [];
   let buf: AdWordTiming[] = [];
   let charCount = 0;
 
+  const flushBuf = () => {
+    if (buf.length === 0) return;
+    chunks.push({
+      startSec: buf[0].start,
+      endSec: buf[buf.length - 1].end + 0.22,
+      words: buf,
+    });
+    buf = [];
+    charCount = 0;
+  };
+
   for (let i = 0; i < words.length; i++) {
     const w = words[i];
+    if (buf.length > 0) {
+      const prev = buf[buf.length - 1];
+      const pauseGap = w.start - prev.end;
+      // Split before a genuine speaker breath pause so a new clause never pops up before the breath finishes
+      if (pauseGap >= 0.42 || (buf.length >= 3 && pauseGap >= 0.26)) {
+        flushBuf();
+      }
+    }
+
     buf.push(w);
     charCount += w.word.length + 1;
-    const endsSentence = /[.!?;:]$/.test(w.word);
-    if (buf.length >= 6 || charCount >= 35 || endsSentence || i === words.length - 1) {
-      chunks.push({
-        startSec: buf[0].start,
-        endSec: buf[buf.length - 1].end + 0.18,
-        words: buf,
-      });
-      buf = [];
-      charCount = 0;
+    const endsSentence = /[.!?…]$/.test(w.word);
+    const endsClause = /[,;:—–]$/.test(w.word) && (buf.length >= 3 || charCount >= 20);
+    if (buf.length >= 6 || charCount >= 35 || endsSentence || endsClause || i === words.length - 1) {
+      flushBuf();
     }
   }
+  flushBuf();
+
   for (let i = 0; i < chunks.length - 1; i++) {
-    if (chunks[i].endSec > chunks[i + 1].startSec) {
-      chunks[i].endSec = chunks[i + 1].startSec;
+    const nextStart = chunks[i + 1].startSec;
+    const lastWordEnd = chunks[i].words[chunks[i].words.length - 1].end;
+    const gapToNext = nextStart - lastWordEnd;
+    // Bridge short intra-sentence transitions seamlessly while respecting longer breath pauses (>0.95s)
+    if (chunks[i].endSec > nextStart || gapToNext <= 0.95) {
+      chunks[i].endSec = nextStart;
     }
   }
   return chunks;
+}
+
+/**
+ * Resolves the single active spoken word index inside a caption chunk at timestamp `tSec`.
+ * Uses half-open [start, nextStart) intervals so NEVER can two words highlight at the same time.
+ */
+export function findActiveAdCaptionWordIndex(words: AdWordTiming[], tSec: number): number {
+  if (!words || words.length === 0) return -1;
+  if (tSec < words[0].start - 0.03) return -1;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const isLast = i === words.length - 1;
+    const nextStart = !isLast ? words[i + 1].start : w.end + 0.14;
+    const winEnd = !isLast ? Math.min(nextStart, w.end + 0.22) : w.end + 0.14;
+    if (tSec >= w.start - 0.02 && tSec < winEnd) {
+      return i;
+    }
+  }
+  // Between two words in the same chunk (micro articulation seam <= 220ms), hold the word just spoken
+  let latest = -1;
+  for (let i = 0; i < words.length; i++) {
+    if (tSec >= words[i].start - 0.02) latest = i;
+    else break;
+  }
+  if (latest >= 0 && tSec <= words[latest].end + 0.22) {
+    return latest;
+  }
+  return -1;
 }
 
 function drawTopTransparentBoutiqueBadge(
@@ -1986,31 +2081,35 @@ function drawSynchronizedStoryCaptions(
   isShowcaseAct: boolean,
   displayFont: string,
 ) {
-  const active = chunks.find((c) => tSec >= c.startSec && tSec <= c.endSec);
+  const active = chunks.find((c, idx) =>
+    tSec >= c.startSec && (idx === chunks.length - 1 ? tSec <= c.endSec : tSec < c.endSec),
+  );
   if (!active || active.words.length === 0) return;
 
   const localT = Math.max(0, tSec - active.startSec);
-  const alpha = clamp01(localT / 0.11);
-  const riseY = (1 - easeOutCubic(clamp01(localT / 0.16))) * 8;
+  const alpha = clamp01(localT / 0.05);
+  const riseY = (1 - easeOutCubic(clamp01(localT / 0.10))) * 5;
+  const activeWordIdx = findActiveAdCaptionWordIndex(active.words, tSec);
 
   ctx.save();
   const fontSize = isShowcaseAct ? 33 : 37;
   ctx.font = `800 ${fontSize}px ${displayFont}`;
 
-  const lines: AdWordTiming[][] = [];
-  let curLine: AdWordTiming[] = [];
+  const lines: Array<Array<{ timing: AdWordTiming; chunkIdx: number }>> = [];
+  let curLine: Array<{ timing: AdWordTiming; chunkIdx: number }> = [];
   let curWidth = 0;
   const spaceW = ctx.measureText(" ").width;
   const maxW = 750;
 
-  for (const w of active.words) {
+  for (let wi = 0; wi < active.words.length; wi++) {
+    const w = active.words[wi];
     const ww = ctx.measureText(w.word).width;
     if (curLine.length > 0 && curWidth + spaceW + ww > maxW) {
       lines.push(curLine);
-      curLine = [w];
+      curLine = [{ timing: w, chunkIdx: wi }];
       curWidth = ww;
     } else {
-      curLine.push(w);
+      curLine.push({ timing: w, chunkIdx: wi });
       curWidth += (curLine.length > 1 ? spaceW : 0) + ww;
     }
   }
@@ -2033,14 +2132,14 @@ function drawSynchronizedStoryCaptions(
   ctx.textAlign = "left";
 
   lines.forEach((lineWords, lineIdx) => {
-    const widths = lineWords.map((w) => ctx.measureText(w.word).width);
+    const widths = lineWords.map((item) => ctx.measureText(item.timing.word).width);
     const totalLineW =
       widths.reduce((a, b) => a + b, 0) + Math.max(0, lineWords.length - 1) * spaceW;
     let cursorX = centerX - totalLineW / 2;
     const y = baseY + lineIdx * lineH;
 
-    lineWords.forEach((w, wIdx) => {
-      const isSpokenNow = tSec >= w.start - 0.04 && tSec <= w.end + 0.08;
+    lineWords.forEach((item, wIdx) => {
+      const isSpokenNow = item.chunkIdx === activeWordIdx;
       if (isSpokenNow) {
         const padX = 7;
         const padY = 4;
@@ -2058,10 +2157,10 @@ function drawSynchronizedStoryCaptions(
 
       ctx.lineWidth = 5;
       ctx.strokeStyle = "rgba(12, 9, 7, 0.94)";
-      ctx.strokeText(w.word, cursorX, y);
+      ctx.strokeText(item.timing.word, cursorX, y);
 
       ctx.fillStyle = isSpokenNow ? "#F7D58B" : "#FFFDF9";
-      ctx.fillText(w.word, cursorX, y);
+      ctx.fillText(item.timing.word, cursorX, y);
 
       cursorX += widths[wIdx] + spaceW;
     });

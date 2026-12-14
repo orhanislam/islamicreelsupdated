@@ -2569,6 +2569,7 @@ export async function confirmAndGenerateVideoDirect(input: {
       | undefined = undefined;
     let bulgarianWordTimings: Array<{ start: number; end: number; word: string }> | undefined =
       undefined;
+    let whisperAligned = false;
     let arabicWordCount: number | undefined = undefined;
 
     const topic = extractTopic(proposal);
@@ -2688,6 +2689,7 @@ export async function confirmAndGenerateVideoDirect(input: {
           if (narr && narr.base64 && narr.wordTimings && narr.wordTimings.length > 0) {
             audioUrl = `data:${narr.mimeType || "audio/mp3"};base64,${narr.base64}`;
             bulgarianWordTimings = narr.wordTimings;
+            whisperAligned = Boolean(narr.whisperAligned);
             hadithTtsSuccess = true;
             break;
           }
@@ -2743,6 +2745,7 @@ export async function confirmAndGenerateVideoDirect(input: {
           if (narr && narr.base64 && narr.wordTimings && narr.wordTimings.length > 0) {
             audioUrl = `data:${narr.mimeType || "audio/mp3"};base64,${narr.base64}`;
             bulgarianWordTimings = narr.wordTimings;
+            whisperAligned = Boolean(narr.whisperAligned);
             hadithTtsSuccess = true;
             break;
           }
@@ -2899,6 +2902,7 @@ export async function confirmAndGenerateVideoDirect(input: {
             if (narr && narr.base64 && narr.wordTimings && narr.wordTimings.length > 0) {
               audioUrl = `data:${narr.mimeType || "audio/mp3"};base64,${narr.base64}`;
               bulgarianWordTimings = narr.wordTimings;
+              whisperAligned = Boolean(narr.whisperAligned);
               quranTtsSuccess = true;
               break;
             }
@@ -3026,6 +3030,7 @@ export async function confirmAndGenerateVideoDirect(input: {
         ayahBounds: undefined, // undefined to force punchy mode
         arabicWordCount: undefined,
         bulgarianWordTimings,
+        whisperAligned,
         quality: "1080p",
         bRollUrls,
         bRollSegments,

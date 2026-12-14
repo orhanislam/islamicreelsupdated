@@ -992,10 +992,12 @@ function CreatePage() {
         },
       });
       if (res.alignedItems && res.alignedItems.length > 0) {
-        const verified = verifyAndCorrectSubtitleSync(
-          res.alignedItems,
-          res.intervals?.length ? res.intervals[res.intervals.length - 1].end : 15,
-        );
+        const lastAlignedEnd = Number(res.alignedItems[res.alignedItems.length - 1]?.end) || 0;
+        const intervalEnd = res.intervals?.length
+          ? Number(res.intervals[res.intervals.length - 1].end) || 0
+          : 0;
+        const effectiveMaxDur = Math.max(lastAlignedEnd + 0.2, intervalEnd, 1);
+        const verified = verifyAndCorrectSubtitleSync(res.alignedItems, effectiveMaxDur);
         setNarrationTimings(verified.correctedTimings);
         toast.success("Субтитрите са синхронизирани с милисекундна точност!");
       } else {

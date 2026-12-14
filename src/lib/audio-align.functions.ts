@@ -12,43 +12,102 @@ export type TimedItem = {
 };
 
 /**
- * Runs acoustic silence detection on an audio file or data/remote URL
+ * Resolves any audio input (`data:audio/...`, `/api/studio/media/...`, `http(s)://...`, or local path)
+ * into a local file path on disk, returning `{ filePath, cleanup }`.
+ */
+async function stageAudioInputToFile(
+  audioUrlOrBase64: string,
+): Promise<{ filePath: string; cleanup: () => Promise<void> }> {
+  const fs = (await import("node:fs/promises")).default;
+  const os = (await import("node:os")).default;
+  const path = (await import("node:path")).default;
+  const BufferMod = (await import("node:buffer")).Buffer;
+
+  const raw = String(audioUrlOrBase64 || "").trim();
+  if (!raw) {
+    throw new Error("Empty audio input");
+  }
+
+  if (raw.startsWith("data:")) {
+    const base64Data = raw.split(",")[1] || "";
+    const buf = BufferMod.from(base64Data, "base64");
+    const tmpPath = path.join(
+      os.tmpdir(),
+      `align_audio_${Date.now()}_${Math.random().toString(36).slice(2)}.mp3`,
+    );
+    await fs.writeFile(tmpPath, buf);
+    return {
+      filePath: tmpPath,
+      cleanup: async () => {
+        await fs.unlink(tmpPath).catch(() => {});
+      },
+    };
+  }
+
+  if (raw.startsWith("/api/studio/media/")) {
+    const rawMediaId = decodeURIComponent(raw.slice("/api/studio/media/".length)).trim();
+    if (!/^media_[a-zA-Z0-9_-]+\.[a-z0-9]{2,5}$/i.test(rawMediaId)) {
+      throw new Error("Invalid studio media reference");
+    }
+    const { getJobsDir } = await import("./render.functions");
+    const jobsDir = await getJobsDir();
+    const uploadedAudioPath = path.join(jobsDir, "studio_media_uploads", rawMediaId);
+    return { filePath: uploadedAudioPath, cleanup: async () => {} };
+  }
+
+  if (/^https?:\/\//i.test(raw)) {
+    const res = await fetch(raw, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} fetching audio`);
+    }
+    const arrayBuf = await res.arrayBuffer();
+    const tmpPath = path.join(
+      os.tmpdir(),
+      `align_remote_${Date.now()}_${Math.random().toString(36).slice(2)}.mp3`,
+    );
+    await fs.writeFile(tmpPath, BufferMod.from(arrayBuf));
+    return {
+      filePath: tmpPath,
+      cleanup: async () => {
+        await fs.unlink(tmpPath).catch(() => {});
+      },
+    };
+  }
+
+  return { filePath: raw, cleanup: async () => {} };
+}
+
+/**
+ * Runs acoustic silence detection on an audio file or data/remote/studio URL
  * and returns precisely detected active speech intervals (excluding silent gaps).
  */
 export async function detectSpeechIntervals(
   audioUrlOrBase64: string,
   silenceThresholdDb = -33,
-  minSilenceDurationSec = 0.15
+  minSilenceDurationSec = 0.15,
 ): Promise<SpeechInterval[]> {
-  const fs = (await import("node:fs/promises")).default;
-  const os = (await import("node:os")).default;
-  const path = (await import("node:path")).default;
   const { execFile } = await import("node:child_process");
   const { promisify } = await import("node:util");
   const { resolveFfmpegBin } = await import("./ffmpeg-bin");
   const execFileAsync = promisify(execFile);
   const ffmpegPath = resolveFfmpegBin();
 
-  let tmpPath = "";
-  let isTemp = false;
+  let staged: { filePath: string; cleanup: () => Promise<void> } | null = null;
 
   try {
-    if (audioUrlOrBase64.startsWith("data:audio/")) {
-      const base64Data = audioUrlOrBase64.split(",")[1];
-      const BufferMod = (await import("node:buffer")).Buffer;
-      const buf = BufferMod.from(base64Data, "base64");
-      tmpPath = path.join(os.tmpdir(), `align_audio_${Date.now()}_${Math.random().toString(36).slice(2)}.mp3`);
-      await fs.writeFile(tmpPath, buf);
-      isTemp = true;
-    } else {
-      tmpPath = audioUrlOrBase64;
-    }
+    staged = await stageAudioInputToFile(audioUrlOrBase64);
 
     const { stderr } = await execFileAsync(ffmpegPath, [
-      "-i", tmpPath,
-      "-af", `silencedetect=noise=${silenceThresholdDb}dB:d=${minSilenceDurationSec}`,
-      "-f", "null",
-      "-"
+      "-i",
+      staged.filePath,
+      "-af",
+      `silencedetect=noise=${silenceThresholdDb}dB:d=${minSilenceDurationSec}`,
+      "-f",
+      "null",
+      "-",
     ]);
 
     const silenceStarts: number[] = [];
@@ -85,7 +144,7 @@ export async function detectSpeechIntervals(
       if (sStart > currentSpeechStart + 0.05) {
         speechIntervals.push({
           start: Math.round(currentSpeechStart * 1000) / 1000,
-          end: Math.round(sStart * 1000) / 1000
+          end: Math.round(sStart * 1000) / 1000,
         });
       }
       currentSpeechStart = silenceEnds[i] || sStart;
@@ -94,7 +153,7 @@ export async function detectSpeechIntervals(
     if (totalDuration > currentSpeechStart + 0.05) {
       speechIntervals.push({
         start: Math.round(currentSpeechStart * 1000) / 1000,
-        end: Math.round(totalDuration * 1000) / 1000
+        end: Math.round(totalDuration * 1000) / 1000,
       });
     }
 
@@ -103,8 +162,8 @@ export async function detectSpeechIntervals(
     console.error("[audio-align] Failed to detect speech intervals:", err);
     return [];
   } finally {
-    if (isTemp && tmpPath) {
-      await fs.unlink(tmpPath).catch(() => {});
+    if (staged) {
+      await staged.cleanup().catch(() => {});
     }
   }
 }
@@ -115,13 +174,13 @@ export async function detectSpeechIntervals(
  */
 export function alignTimestampsToSpeech<T extends TimedItem>(
   items: T[],
-  speechIntervals: SpeechInterval[]
+  speechIntervals: SpeechInterval[],
 ): T[] {
   if (!items.length || !speechIntervals.length) return items;
 
   const totalSpeechDuration = speechIntervals.reduce(
     (acc, int) => acc + Math.max(0, int.end - int.start),
-    0
+    0,
   );
   if (totalSpeechDuration <= 0) return items;
 
@@ -165,7 +224,7 @@ export function alignTimestampsToSpeech<T extends TimedItem>(
     return {
       ...item,
       start,
-      end
+      end,
     };
   });
 }
@@ -175,14 +234,13 @@ export function alignTimestampsToSpeech<T extends TimedItem>(
  */
 export function clampToSpeechIntervals<T extends TimedItem>(
   items: T[],
-  speechIntervals: SpeechInterval[]
+  speechIntervals: SpeechInterval[],
 ): T[] {
   if (!items.length || !speechIntervals.length) return items;
 
   return items.map((item) => {
     let { start, end } = item;
 
-    // Check if start falls inside an interval
     const inStartInterval = speechIntervals.some((int) => start >= int.start && start <= int.end);
     if (!inStartInterval) {
       const nextInterval = speechIntervals.find((int) => int.start >= start);
@@ -206,10 +264,100 @@ export function clampToSpeechIntervals<T extends TimedItem>(
 export const alignAudioTimestamps = createServerFn({ method: "POST" })
   .validator((input: { audioUrl: string; items: TimedItem[]; text?: string }) => input)
   .handler(async ({ data }) => {
+    const fs = (await import("node:fs/promises")).default;
+    const os = (await import("node:os")).default;
+    const path = (await import("node:path")).default;
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    const execFileAsync = promisify(execFile);
+
+    const rawText =
+      String(data.text || "").trim() ||
+      (Array.isArray(data.items)
+        ? data.items
+            .map((it) => String(it?.word || "").trim())
+            .filter(Boolean)
+            .join(" ")
+        : "");
+
+    // 1. Primary Studio Aligner: Waveform-Locked Whisper Forced Alignment (±25ms)
+    const whisperScript = path.resolve(process.cwd(), "scripts", "whisper_align.py");
+    const hasWhisperScript = await fs
+      .access(whisperScript)
+      .then(() => true)
+      .catch(() => false);
+
+    if (hasWhisperScript && rawText.length > 3) {
+      let staged: { filePath: string; cleanup: () => Promise<void> } | null = null;
+      const tmpBase = `ui_walign_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      const tmpTxt = path.join(os.tmpdir(), `${tmpBase}.txt`);
+      const tmpOut = path.join(os.tmpdir(), `${tmpBase}.json`);
+      try {
+        staged = await stageAudioInputToFile(data.audioUrl);
+        const {
+          localizeLatinSurahNamesToBulgarian,
+          normalizeIslamicArabicPhoneticsForTts,
+          normalizePhoneticsToDisplayWord,
+        } = await import("./islamic-phonetics");
+        const {
+          alignSpokenTimingsToDisplayTokens,
+          convertBulgarianDigitsToWordsForTts,
+          normalizeBulgarianNumbersForTts,
+        } = await import("./bulgarian-numbers");
+        const { remapSalawatTimingsToBulgarian } = await import("./salawat-timings");
+        const { sanitizeTheologicalRespect } = await import("./theological-sanitizer");
+
+        const localizedSrc = localizeLatinSurahNamesToBulgarian(rawText);
+        const displayRefText = normalizeBulgarianNumbersForTts(
+          sanitizeTheologicalRespect(localizedSrc),
+        );
+        const spokenAlignText = convertBulgarianDigitsToWordsForTts(
+          normalizeBulgarianNumbersForTts(normalizeIslamicArabicPhoneticsForTts(localizedSrc)),
+        )
+          .replace(/<[^>]+>/g, " ")
+          .replace(/[\[\]]/g, " ")
+          .replace(/\.{2,}/g, ", ")
+          .replace(/…+/g, ", ")
+          .replace(/\s+/g, " ")
+          .trim();
+
+        if (spokenAlignText.length > 3) {
+          await fs.writeFile(tmpTxt, spokenAlignText, "utf-8");
+          await execFileAsync(
+            "python3",
+            [whisperScript, "--audio", staged.filePath, "--text-file", tmpTxt, "--out-json", tmpOut],
+            { timeout: 120_000, maxBuffer: 8 * 1024 * 1024 },
+          );
+          const parsed = JSON.parse(await fs.readFile(tmpOut, "utf-8"));
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            let remapped = remapSalawatTimingsToBulgarian(parsed);
+            remapped = alignSpokenTimingsToDisplayTokens(remapped, displayRefText);
+            const alignedItems = remapped.map((t) => ({
+              ...t,
+              word: normalizePhoneticsToDisplayWord(t.word),
+            }));
+            const lastEnd = alignedItems[alignedItems.length - 1]?.end || 15;
+            return {
+              alignedItems,
+              intervals: [{ start: alignedItems[0]?.start || 0, end: lastEnd }],
+              whisperAligned: true,
+            };
+          }
+        }
+      } catch (err) {
+        console.warn("[audio-align] Whisper UI align fallback to silencedetect:", err);
+      } finally {
+        await fs.unlink(tmpTxt).catch(() => {});
+        await fs.unlink(tmpOut).catch(() => {});
+        if (staged) await staged.cleanup().catch(() => {});
+      }
+    }
+
+    // 2. Fallback: Acoustic silencedetect interval alignment
     const intervals = await detectSpeechIntervals(data.audioUrl);
     if (!intervals.length) {
-      return { alignedItems: data.items, intervals: [] };
+      return { alignedItems: data.items, intervals: [], whisperAligned: false };
     }
     const alignedItems = alignTimestampsToSpeech(data.items, intervals);
-    return { alignedItems, intervals };
+    return { alignedItems, intervals, whisperAligned: false };
   });

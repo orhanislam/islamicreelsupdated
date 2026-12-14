@@ -84,9 +84,13 @@ export function verifyAndCorrectSubtitleSync(
         if (drift > maxDriftMs) maxDriftMs = drift;
         start = prev.end;
         if (end <= start) end = start + 0.16;
-      } else if (start - prev.end > 0 && start - prev.end <= 0.35) {
-        // PRO STUDIO GAP SMOOTHING: Bridge micro articulation gaps (<= 350ms) to eliminate flicker
-        // while preserving genuine speaker breath/sentence pauses (> 350ms) for natural phrase boundaries!
+      } else if (
+        start - prev.end > 0 &&
+        start - prev.end <= 0.12 &&
+        !/[.,;:!?…—–]$/.test(prev.word)
+      ) {
+        // Bridge tiny intra-phrase micro-articulation seams (<= 120ms) while preserving
+        // all punctuation & genuine speaker breath pauses (> 120ms) for natural phrase splitting!
         prev.end = Number(start.toFixed(3));
       }
     }

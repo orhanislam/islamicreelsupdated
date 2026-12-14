@@ -296,6 +296,7 @@ export const uploadAndRenderHalalProductVideoFn = createServerFn({ method: "POST
         topic: String(data.title || "Халал Продукт").trim(),
         bulgarian: scriptText,
         bulgarianWordTimings: narr.wordTimings,
+        whisperAligned: Boolean(narr.whisperAligned),
         audioUrl,
         customCaption: String(data.caption || "").trim(),
         customPinnedComment: String(data.pinnedComment || "").trim(),

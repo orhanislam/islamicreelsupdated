@@ -133,6 +133,7 @@ export const buildCarouselVideo = createServerFn({ method: "POST" })
       bRollUrls: bRollClips.length > 1 ? bRollClips : undefined,
       bulgarian: narrationText,
       bulgarianWordTimings: narr.wordTimings,
+      whisperAligned: Boolean(narr.whisperAligned),
       reference: displayTitle,
       viralTitle: displayTitle,
       subtitlePosition: "middle",
