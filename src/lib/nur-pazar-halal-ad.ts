@@ -39,6 +39,11 @@ import {
   type NurCinemaShotPlan,
   type NurOutfitPaletteId,
 } from "./nur-pazar-2d-cinema";
+import {
+  generateNurPazarLiveStoryScenes,
+  type NurLiveShotSpec,
+} from "./nur-pazar-live-codegen";
+import type { SalafiLiveInspectionReport } from "./salafi-halal-live-inspector";
 
 const execFileAsync = promisify(execFile);
 
@@ -1021,48 +1026,51 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
   "productBeats": ["Изречение 5 с точния продукт и цена в евро", "Изречение 6 за поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед"]
 }`;
 
-      const userPrompt = customNote
+      let nextUserPrompt = customNote
         ? `Създай нов забавен сценарий (Seed #${seedNonce}) с този допълнителен акцент от собственика: ${customNote}`
         : `Създай нов, свеж и различен сценарий с лек ежедневен хумор за Seed #${seedNonce}.`;
 
-      const raw = await geminiChat(
-        "gemini-2.5-flash",
-        [
-          { role: "system", content: sysPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        true,
-      );
-      const clean = raw.replace(/```json\s*|\s*```/g, "").trim();
-      const sIdx = clean.indexOf("{");
-      const eIdx = clean.lastIndexOf("}");
-      if (sIdx !== -1 && eIdx > sIdx) {
-        const parsed = JSON.parse(clean.slice(sIdx, eIdx + 1));
-        if (
-          Array.isArray(parsed.storyBeats) &&
-          parsed.storyBeats.length >= 3 &&
-          parsed.storyBeats.length <= 5 &&
-          Array.isArray(parsed.productBeats) &&
-          parsed.productBeats.length === 2
-        ) {
-          const candStory = parsed.storyBeats
-            .map((s: any) => String(s || "").trim())
-            .filter((s: string) => s.length >= 14);
-          const candProd = parsed.productBeats.map((s: any) => String(s || "").trim()) as [
-            string,
-            string,
-          ];
-          const joinedCand = [...candStory, ...candProd].join(" ");
-          const audit = auditSalafiHalalCommercialAdText(joinedCand);
-          if (audit.valid && candStory.length >= 3 && candProd.every((s) => s.length >= 20)) {
-            storyBeatsBg = candStory;
-            productBeatsBg = candProd;
-            usedCustomAi = true;
-          } else {
-            console.warn(
-              "[nur-pazar-halal-ad] AI story filtered by Salafi Halal Firewall, using audited archetype:",
-              audit.violations,
-            );
+      for (let scriptAttempt = 1; scriptAttempt <= 3; scriptAttempt++) {
+        const raw = await geminiChat(
+          "gemini-2.5-flash",
+          [
+            { role: "system", content: sysPrompt },
+            { role: "user", content: nextUserPrompt },
+          ],
+          true,
+        );
+        const clean = raw.replace(/```json\s*|\s*```/g, "").trim();
+        const sIdx = clean.indexOf("{");
+        const eIdx = clean.lastIndexOf("}");
+        if (sIdx !== -1 && eIdx > sIdx) {
+          const parsed = JSON.parse(clean.slice(sIdx, eIdx + 1));
+          if (
+            Array.isArray(parsed.storyBeats) &&
+            parsed.storyBeats.length >= 3 &&
+            parsed.storyBeats.length <= 5 &&
+            Array.isArray(parsed.productBeats) &&
+            parsed.productBeats.length === 2
+          ) {
+            const candStory = parsed.storyBeats
+              .map((s: any) => String(s || "").trim())
+              .filter((s: string) => s.length >= 14);
+            const candProd = parsed.productBeats.map((s: any) => String(s || "").trim()) as [
+              string,
+              string,
+            ];
+            const joinedCand = [...candStory, ...candProd].join(" ");
+            const audit = auditSalafiHalalCommercialAdText(joinedCand);
+            if (audit.valid && candStory.length >= 3 && candProd.every((s) => s.length >= 20)) {
+              storyBeatsBg = candStory;
+              productBeatsBg = candProd;
+              usedCustomAi = true;
+              break;
+            } else {
+              console.warn(
+                `🛡️ [Нур Пазар Салафи Скрипт Инспектор — Кръг ${scriptAttempt}/3] Засечени нарушения (${audit.violations.join("; ")}) -> автоматична поправка...`,
+              );
+              nextUserPrompt = `Предишният сценарий беше върнат от Салафи Халал Инспектора заради: ${audit.violations.join("; ")}. Пренапиши сценария напълно ЧИСТО без нито една забранена дума (0% музика/танци/песни, 0% религия/джамии/клетви), като запазиш свежия ежедневен хумор!\nПредишен вариант:\n${joinedCand}`;
+            }
           }
         }
       }
@@ -1951,6 +1959,8 @@ export interface RenderNurPazarHalalAdResult {
   fps: number;
   sizeMb: number;
   shotCount: number;
+  liveCodedShots: number;
+  salafiReport: SalafiLiveInspectionReport;
   ttsEngineUsed: string;
   voiceUsed: string;
   plan: NurPazarPreparedAdPlan;
@@ -1971,7 +1981,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
   const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), "nur-pazar-2d-ad-"));
 
   try {
-    // 1. Build & Audit Fresh Comedic Everyday 2D Story Plan (Different Story Every Render!)
+    // 1. Build & Audit Fresh Comedic Everyday 2D Story Plan (with 3-Round Salafi Script Repair!)
     const adPlan = await buildNurPazarHalalAdScriptPlan({
       campaignId: params.campaignId,
       customNote: params.customNote,
@@ -1999,8 +2009,42 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       totalDurationSec,
     });
     // Total distinct visual shots = Act 1 animated shots + 2 Act 2 showcase beats (Product Reveal + Delivery Checklist)
-    const totalShotCount = cinemaShots.length - 1 + 2;
+    const act1CinemaShots = cinemaShots.slice(0, Math.max(1, cinemaShots.length - 1));
+    const totalShotCount = act1CinemaShots.length + 2;
     const captionChunks = groupWordsIntoCaptionChunks(ttsRes.wordTimings);
+
+    // 2b. 100% LIVE 60FPS SCENE CODEGEN + REAL-TIME SALAFI HALAL INSPECTOR & AUTO-REPAIR LOOP!
+    const liveShotSpecs: NurLiveShotSpec[] = act1CinemaShots.map((sh, idx) => {
+      const wordsInWindow = ttsRes.wordTimings
+        .filter((w) => w.end > sh.startSec && w.start < sh.endSec)
+        .map((w) => w.word)
+        .join(" ")
+        .trim();
+      const fallbackSentence =
+        adPlan.storyBeatsBg[Math.min(adPlan.storyBeatsBg.length - 1, Math.floor((idx / Math.max(1, act1CinemaShots.length)) * adPlan.storyBeatsBg.length))] ||
+        adPlan.storyBeatsBg[0] ||
+        "Чист и дълготраен аромат без алкохол за всеки ден.";
+      return {
+        shotIndex: sh.shotIndex,
+        startSec: sh.startSec,
+        endSec: sh.endSec,
+        spokenTextBg: wordsInWindow.length >= 6 ? wordsInWindow : fallbackSentence,
+      };
+    });
+
+    const productSummaryBg = adPlan.products
+      .map((p) => `${p.nameBg} (${p.priceEur.toFixed(2)} € — ${p.notesBg})`)
+      .join("; ");
+
+    const liveScenes = await generateNurPazarLiveStoryScenes({
+      campaignLabelBg: adPlan.campaign.labelBg,
+      productSummaryBg,
+      shots: liveShotSpecs,
+      primaryOutfitId: adPlan.outfitId,
+      hasKufi: adPlan.hasKufi,
+      maxSalafiRepairRounds: 4,
+    });
+    console.log(`🛡️ [nur-pazar-halal-ad] ${liveScenes.salafiReport.summaryBg}`);
 
     // 3. Load @napi-rs/canvas, Cyrillic Fonts & Real Nur Pazar Product Photos
     const canvasMod = await import("@napi-rs/canvas");
@@ -2122,16 +2166,36 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
             const voiceEnergy = isSpoken ? 0.72 : 0.16;
 
             const inShowcaseAct = tSec >= act2StartSec;
+            const activeShotIdx = cinemaShots.findIndex(
+              (s) => tSec >= s.startSec && tSec < s.endSec,
+            );
+            const activeShot =
+              activeShotIdx >= 0 ? cinemaShots[activeShotIdx] : cinemaShots[cinemaShots.length - 1];
+            const liveFn = !inShowcaseAct
+              ? liveScenes.compiledShots.get(activeShot.shotIndex)
+              : undefined;
 
-            // Render Film-Grade 2D Everyday Cartoon World + Zero-Slip IK Walk Hero + Visual Gags
-            renderNurCinemaStoryFrame({
-              ctx,
-              shots: cinemaShots,
-              tSec,
-              voiceEnergy,
-              displayFont,
-              hideHero: inShowcaseAct,
-            });
+            if (liveFn) {
+              // 100% LIVE GENERATED & SALAFI-CERTIFIED 60FPS SCENE (zero canned actions!)
+              const shotDur = Math.max(0.25, activeShot.endSec - activeShot.startSec);
+              const shotLocalSec = Math.max(0, tSec - activeShot.startSec);
+              const shotProgress01 = Math.max(0, Math.min(1, shotLocalSec / shotDur));
+              liveFn(ctx, shotProgress01, tSec, voiceEnergy, displayFont);
+              if (activeShot.shotIndex > 0 && shotLocalSec < 0.12) {
+                const flash = (1 - shotLocalSec / 0.12) * 0.16;
+                ctx.fillStyle = `rgba(255, 248, 236, ${flash.toFixed(3)})`;
+                ctx.fillRect(0, 0, W, H);
+              }
+            } else {
+              renderNurCinemaStoryFrame({
+                ctx,
+                shots: cinemaShots,
+                tSec,
+                voiceEnergy,
+                displayFont,
+                hideHero: inShowcaseAct,
+              });
+            }
 
             if (inShowcaseAct) {
               drawBoutiqueProductShowcaseAct2({
@@ -2146,9 +2210,6 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
               });
             }
 
-            const activeShotIdx = cinemaShots.findIndex(
-              (s) => tSec >= s.startSec && tSec < s.endSec,
-            );
             const shotBadge = !inShowcaseAct && activeShotIdx >= 0
               ? `СЦЕНА ${activeShotIdx + 1}/${cinemaShots.length - 1}`
               : "";
@@ -2239,7 +2300,8 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       adPlan.campaign.deepLinkUrl,
       "",
       `--- СТУДИЕН РЕЖИСЬОРСКИ ДОКЛАД ---`,
-      `СЮЖЕТЕН АРХЕТИП: ${adPlan.storyArchetypeId} (AI Сценарий: ${adPlan.usedCustomAi ? "ДА" : "Архетип"})`,
+      `ЖИВ КОД НА АНИМАЦИЯТА: ${liveScenes.liveCodedCount}/${act1CinemaShots.length} живи 60fps сцени (0 записани действия!)`,
+      `САЛАФИ ХАЛАЛ ИНСПЕКТОР: ${liveScenes.salafiReport.summaryBg}`,
       `ПРЕМИУМ ГЛАС: ${ttsRes.ttsEngineUsed} (${ttsRes.voiceUsed})`,
       `БРОЙ СЦЕНИ / КАДРИ: ${totalShotCount} динамични кадъра + Zero-Slip IK филмова походка`,
       `САЛАФИ ХАЛАЛ ОДИТ: 100% ИЗПЪЛНЕН (0% Коран/Хадис в реклама • 0% Музика • 0% Лица • 0% Клетви)`,
@@ -2257,6 +2319,8 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       fps,
       sizeMb: Number((stat.size / (1024 * 1024)).toFixed(2)),
       shotCount: totalShotCount,
+      liveCodedShots: liveScenes.liveCodedCount,
+      salafiReport: liveScenes.salafiReport,
       ttsEngineUsed: ttsRes.ttsEngineUsed,
       voiceUsed: ttsRes.voiceUsed,
       plan: adPlan,

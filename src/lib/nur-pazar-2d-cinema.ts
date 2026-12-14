@@ -3372,3 +3372,433 @@ export function renderNurCinemaStoryFrame(params: {
     ctx.fillRect(0, 0, W, H);
   }
 }
+
+// ============================================================================
+// 100% LIVE PARAMETRIC 2-BONE IK COMMERCIAL HERO & LIVE SET-PIECES
+// (ZERO PRE-RECORDED ACTIONS!)
+// ============================================================================
+
+export interface NurLiveHandTarget {
+  dx?: number;
+  dy?: number;
+  worldX?: number;
+  worldY?: number;
+  elbowBend?: 1 | -1;
+}
+
+export interface NurLiveKinematicPose {
+  locomotion?: "stand" | "walk" | "crouch" | "sit_chair";
+  crouch?: number;
+  strideSpread?: number;
+  torsoLean?: number;
+  headTilt?: number;
+  chestTwist?: number;
+  frontHand?: NurLiveHandTarget;
+  backHand?: NurLiveHandTarget;
+  walk?: {
+    startX?: number;
+    endX?: number;
+    stepHz?: number;
+  };
+}
+
+export interface NurLiveHeroAnchors {
+  x: number;
+  floorY: number;
+  scale: number;
+  facing: 1 | -1;
+  head: { x: number; y: number; r: number };
+  shoulder: { x: number; y: number };
+  chest: { x: number; y: number };
+  pelvis: { x: number; y: number };
+  frontHand: { x: number; y: number };
+  backHand: { x: number; y: number };
+  walkWorldPx: number;
+}
+
+export function drawNurLiveKinematicHero(
+  ctx: any,
+  opts: {
+    x: number;
+    floorY: number;
+    scale?: number;
+    facing?: 1 | -1;
+    tSec: number;
+    progress01: number;
+    shotDurationSec?: number;
+    voiceEnergy?: number;
+    outfitId?: NurOutfitPaletteId;
+    hasKufi?: boolean;
+    pose: NurLiveKinematicPose;
+  },
+): NurLiveHeroAnchors {
+  const scale = clamp(Number.isFinite(opts.scale) ? (opts.scale as number) : 1.28, 0.72, 2.25);
+  const floorY = clamp(Number.isFinite(opts.floorY) ? opts.floorY : 1495, 950, 1820);
+  const tSec = Number.isFinite(opts.tSec) ? opts.tSec : 0;
+  const p = clamp01(Number.isFinite(opts.progress01) ? opts.progress01 : 0);
+  const dur = Math.max(0.8, Number.isFinite(opts.shotDurationSec) ? (opts.shotDurationSec as number) : 2.8);
+  const voice = clamp01(Number.isFinite(opts.voiceEnergy ?? 0) ? (opts.voiceEnergy ?? 0) : 0.35);
+  const outfitId: NurOutfitPaletteId = opts.outfitId || "espresso_gold";
+  const hasKufi = Boolean(opts.hasKufi);
+  const live = opts.pose || {};
+  const loco = live.locomotion || "stand";
+
+  let facing: 1 | -1 = opts.facing === -1 ? -1 : 1;
+  let originX = clamp(Number.isFinite(opts.x) ? opts.x : 460, 80, W - 80);
+  let walkWorldPx = 0;
+
+  let rigLocal: Omit<SolvedCinemaRig, "walkDistanceWorldPx" | "facing">;
+
+  const lean = clamp(Number.isFinite(live.torsoLean) ? (live.torsoLean as number) : 0.05, -0.36, 0.86);
+  const headTilt = clamp(
+    Number.isFinite(live.headTilt) ? (live.headTilt as number) : lean * 0.55,
+    -0.50,
+    0.58,
+  );
+  const crouch01 = clamp01(
+    Number.isFinite(live.crouch) ? (live.crouch as number) : loco === "crouch" ? 0.58 : 0,
+  );
+  const breath = Math.sin(tSec * 2.5);
+
+  if (loco === "walk") {
+    const stepWorld = STEP_STRIDE_LOCAL * scale;
+    let tau: number;
+    if (
+      live.walk &&
+      Number.isFinite(live.walk.startX) &&
+      Number.isFinite(live.walk.endX) &&
+      Math.abs((live.walk.endX as number) - (live.walk.startX as number)) > 10
+    ) {
+      const sx = live.walk.startX as number;
+      const ex = live.walk.endX as number;
+      facing = ex >= sx ? 1 : -1;
+      const totalSteps = Math.abs(ex - sx) / Math.max(16, stepWorld);
+      tau = p * totalSteps;
+      const solvedWalk = solveZeroSlipFilmWalkLocal({ tau, voiceEnergy: voice, carryMode: "none" });
+      walkWorldPx = tau * stepWorld;
+      originX = sx + facing * walkWorldPx;
+      rigLocal = solvedWalk.rigLocal;
+    } else {
+      const stepHz = clamp(live.walk?.stepHz ?? DEFAULT_STEP_HZ, 1.0, 2.7);
+      tau = p * dur * stepHz;
+      const solvedWalk = solveZeroSlipFilmWalkLocal({ tau, voiceEnergy: voice, carryMode: "none" });
+      walkWorldPx = solvedWalk.pelvisLocalX * scale;
+      const totalSpan = dur * stepHz * stepWorld;
+      const startX = clamp(originX - facing * totalSpan * 0.42, 140, W - 140);
+      originX = clamp(startX + facing * walkWorldPx, 110, W - 110);
+      rigLocal = solvedWalk.rigLocal;
+    }
+
+    // Apply live upper-body spine & head overrides cleanly onto zero-slip lower body
+    if (Number.isFinite(live.torsoLean) || Number.isFinite(live.headTilt) || Number.isFinite(live.chestTwist)) {
+      const lowerA = lean * 0.6;
+      const upperA = lean;
+      const chest: Vec2 = {
+        x: rigLocal.pelvis.x + Math.sin(lowerA) * LOWER_SPINE,
+        y: rigLocal.pelvis.y - Math.cos(lowerA) * LOWER_SPINE,
+      };
+      const shoulder: Vec2 = {
+        x: chest.x + Math.sin(upperA) * UPPER_SPINE,
+        y: chest.y - Math.cos(upperA) * UPPER_SPINE,
+      };
+      const neckA = lerp(upperA, headTilt, 0.5);
+      const neck: Vec2 = {
+        x: shoulder.x + Math.sin(neckA) * 11,
+        y: shoulder.y - Math.cos(neckA) * 11,
+      };
+      const head: Vec2 = {
+        x: shoulder.x + Math.sin(neckA) * NECK_LEN,
+        y: shoulder.y - Math.cos(neckA) * NECK_LEN,
+      };
+      const twist = clamp(
+        Number.isFinite(live.chestTwist) ? (live.chestTwist as number) : rigLocal.chestTwist,
+        -1,
+        1,
+      );
+      const spread = 4.5 + twist * 3.2;
+      rigLocal = {
+        ...rigLocal,
+        chest,
+        shoulder,
+        neck,
+        head,
+        headPitch: headTilt + voice * 0.025,
+        chestTwist: twist,
+        backShoulder: { x: shoulder.x - spread, y: shoulder.y + 4 },
+        frontShoulder: { x: shoulder.x + spread, y: shoulder.y + 4 },
+      };
+    }
+  } else {
+    const spread = clamp(Number.isFinite(live.strideSpread) ? (live.strideSpread as number) : 30, 10, 62);
+    const isSeated = loco === "sit_chair";
+    const pelvis: Vec2 = isSeated
+      ? { x: -16, y: -116 + breath * 0.8 }
+      : { x: -crouch01 * 12, y: lerp(-171, -110, crouch01) + breath * 1.1 };
+
+    const backFoot = buildRollingFootFromGroundContact(isSeated ? 30 : -spread * 0.45, 0, 0);
+    const frontFoot = buildRollingFootFromGroundContact(isSeated ? 48 : spread * 0.55, 0, 0);
+    const backHip: Vec2 = { x: pelvis.x - 3.8, y: pelvis.y };
+    const frontHip: Vec2 = { x: pelvis.x + 3.8, y: pelvis.y };
+    const backLeg = solveCinemaTwoBoneIK(backHip, backFoot.ankle, THIGH_LEN, SHIN_LEN, 1);
+    const frontLeg = solveCinemaTwoBoneIK(frontHip, frontFoot.ankle, THIGH_LEN, SHIN_LEN, 1);
+
+    const lowerA = lean * 0.58;
+    const upperA = lean + breath * 0.015;
+    const chest: Vec2 = {
+      x: pelvis.x + Math.sin(lowerA) * LOWER_SPINE,
+      y: pelvis.y - Math.cos(lowerA) * LOWER_SPINE,
+    };
+    const shoulder: Vec2 = {
+      x: chest.x + Math.sin(upperA) * UPPER_SPINE,
+      y: chest.y - Math.cos(upperA) * UPPER_SPINE,
+    };
+    const neckA = lerp(upperA, headTilt, 0.52);
+    const neck: Vec2 = {
+      x: shoulder.x + Math.sin(neckA) * 11,
+      y: shoulder.y - Math.cos(neckA) * 11,
+    };
+    const head: Vec2 = {
+      x: shoulder.x + Math.sin(neckA) * NECK_LEN,
+      y: shoulder.y - Math.cos(neckA) * NECK_LEN,
+    };
+    const twist = clamp(Number.isFinite(live.chestTwist) ? (live.chestTwist as number) : 0.28, -1, 1);
+    const shSpread = 4.6 + twist * 2.8;
+    const backShoulder: Vec2 = { x: shoulder.x - shSpread, y: shoulder.y + 4 };
+    const frontShoulder: Vec2 = { x: shoulder.x + shSpread, y: shoulder.y + 4 };
+
+    const defaultFrontTarget: Vec2 = { x: frontShoulder.x + 36, y: frontShoulder.y + 28 };
+    const defaultBackTarget: Vec2 = { x: backShoulder.x + 18, y: backShoulder.y + 42 };
+    const backArm = solveCinemaTwoBoneIK(backShoulder, defaultBackTarget, UPPER_ARM_LEN, FOREARM_LEN, -1);
+    const frontArm = solveCinemaTwoBoneIK(frontShoulder, defaultFrontTarget, UPPER_ARM_LEN, FOREARM_LEN, -1);
+
+    rigLocal = {
+      pelvis,
+      chest,
+      shoulder,
+      neck,
+      head,
+      headPitch: headTilt + voice * 0.025,
+      backHip,
+      backKnee: backLeg.mid,
+      backFoot,
+      frontHip,
+      frontKnee: frontLeg.mid,
+      frontFoot,
+      backShoulder,
+      backElbow: backArm.mid,
+      backHand: backArm.end,
+      frontShoulder,
+      frontElbow: frontArm.mid,
+      frontHand: frontArm.end,
+      coatTailSwing: Math.sin(tSec * 2.1) * 0.04,
+      chestTwist: twist,
+    };
+  }
+
+  // Apply live 2-bone IK frontHand / backHand targets (either relative dx/dy or exact canvas worldX/worldY!)
+  const worldToLocal = (wx: number, wy: number): Vec2 => ({
+    x: (wx - originX) / (scale * facing),
+    y: (wy - floorY) / scale,
+  });
+
+  if (live.frontHand) {
+    const fh = live.frontHand;
+    const targetLocal: Vec2 =
+      Number.isFinite(fh.worldX) && Number.isFinite(fh.worldY)
+        ? worldToLocal(fh.worldX as number, fh.worldY as number)
+        : {
+            x: rigLocal.frontShoulder.x + clamp(fh.dx ?? 44, -115, 118),
+            y: rigLocal.frontShoulder.y + clamp(fh.dy ?? -8, -118, 118),
+          };
+    const solvedArm = solveCinemaTwoBoneIK(
+      rigLocal.frontShoulder,
+      targetLocal,
+      UPPER_ARM_LEN,
+      FOREARM_LEN,
+      fh.elbowBend === 1 ? 1 : -1,
+    );
+    rigLocal = {
+      ...rigLocal,
+      frontElbow: solvedArm.mid,
+      frontHand: solvedArm.end,
+    };
+  }
+
+  if (live.backHand) {
+    const bh = live.backHand;
+    const targetLocal: Vec2 =
+      Number.isFinite(bh.worldX) && Number.isFinite(bh.worldY)
+        ? worldToLocal(bh.worldX as number, bh.worldY as number)
+        : {
+            x: rigLocal.backShoulder.x + clamp(bh.dx ?? 24, -115, 118),
+            y: rigLocal.backShoulder.y + clamp(bh.dy ?? 16, -118, 118),
+          };
+    const solvedArm = solveCinemaTwoBoneIK(
+      rigLocal.backShoulder,
+      targetLocal,
+      UPPER_ARM_LEN,
+      FOREARM_LEN,
+      bh.elbowBend === 1 ? 1 : -1,
+    );
+    rigLocal = {
+      ...rigLocal,
+      backElbow: solvedArm.mid,
+      backHand: solvedArm.end,
+    };
+  }
+
+  const worldRig = toWorldRig(rigLocal, originX, floorY, scale, walkWorldPx, facing);
+  if (ctx) {
+    drawCinemaHeroCharacter(ctx, worldRig, scale, outfitId, hasKufi);
+  }
+
+  return {
+    x: originX,
+    floorY,
+    scale,
+    facing,
+    head: { x: worldRig.head.x, y: worldRig.head.y, r: Math.max(HEAD_RX, HEAD_RY) * scale },
+    shoulder: worldRig.shoulder,
+    chest: worldRig.chest,
+    pelvis: worldRig.pelvis,
+    frontHand: worldRig.frontHand,
+    backHand: worldRig.backHand,
+    walkWorldPx,
+  };
+}
+
+export function drawNurLiveBackdrop(
+  ctx: any,
+  sceneKind: NurCinemaSceneId,
+  floorY: number,
+  scrollWorldX: number,
+  tSec: number,
+  progress01: number,
+): void {
+  switch (sceneKind) {
+    case "hallway_mirror_morning":
+      drawHallwayMirrorMorning(ctx, floorY);
+      break;
+    case "sunny_boulevard_walk":
+      drawSunnyBoulevardWalk(ctx, floorY, scrollWorldX, tSec);
+      break;
+    case "cozy_parquet_living_room":
+      drawCozyParquetLivingRoom(
+        ctx,
+        floorY,
+        {
+          shotIndex: 0,
+          startSec: 0,
+          endSec: 3,
+          sceneId: "cozy_parquet_living_room",
+          actionId: "film_walk_brisk",
+          outfitId: "espresso_gold",
+          hasKufi: false,
+          cameraZoomStart: 1,
+          cameraZoomEnd: 1,
+        },
+        progress01,
+      );
+      break;
+    case "elevator_office_lobby":
+      drawElevatorOfficeLobby(ctx, floorY, scrollWorldX);
+      break;
+    case "modern_cafe_terrace":
+      drawModernCafeTerrace(ctx, floorY, false, 450);
+      break;
+    case "park_avenue_breeze":
+      drawParkAvenueBreeze(ctx, floorY, scrollWorldX, tSec);
+      break;
+    case "home_office_desk":
+      drawHomeOfficeDeskBg(ctx, floorY, false, 450);
+      break;
+    case "parked_car_street":
+      drawParkedCarStreet(ctx, floorY, scrollWorldX, tSec, false, progress01);
+      break;
+    case "rainy_city_umbrella":
+      drawRainyCityUmbrella(ctx, floorY, scrollWorldX, tSec);
+      break;
+    case "boutique_gift_lounge":
+    default:
+      drawBoutiqueGiftLounge(ctx, floorY, tSec);
+      break;
+  }
+}
+
+export function drawNurRollOnBottleProp(
+  ctx: any,
+  x: number,
+  y: number,
+  scale = 1.15,
+  tiltRad = 0,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  if (Math.abs(tiltRad) > 1e-4) ctx.rotate(tiltRad);
+  draw6mlRollOnBottle(ctx, 0, 0, scale);
+  ctx.restore();
+}
+
+export function drawNurAromaMotesProp(
+  ctx: any,
+  originX: number,
+  originY: number,
+  tSec: number,
+  dirX = 1,
+  count = 6,
+): void {
+  drawGoldenAromaMotes(ctx, originX, originY, tSec, dirX, count);
+}
+
+export function drawNurComicPillBadgeProp(
+  ctx: any,
+  cx: number,
+  cy: number,
+  text: string,
+  scalePop = 1,
+  displayFont = '"NurAdDisplay", "DejaVu Sans", sans-serif',
+  theme: "gold_dark" | "cream_warm" | "alert_coral" = "gold_dark",
+): void {
+  const clean = String(text || "").trim().slice(0, 46);
+  if (!clean) return;
+  const colors =
+    theme === "alert_coral"
+      ? { bg: "#FFF5F0", fg: "#7A2414", border: "#D96040" }
+      : theme === "cream_warm"
+        ? { bg: "#FFFDF8", fg: "#1F1914", border: "#D49B4B" }
+        : { bg: "#1F1914", fg: "#FFE0A3", border: "#E6BC73" };
+  drawComicPillBadge(ctx, cx, cy, clean, colors.bg, colors.fg, colors.border, scalePop, displayFont);
+}
+
+export function drawNurGiftBoxProp(
+  ctx: any,
+  cx: number,
+  cy: number,
+  scale = 1,
+  lidLift01 = 0,
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  roundedRectPath(ctx, -42, -26, 84, 58, 9);
+  ctx.fillStyle = "#241B14";
+  ctx.fill();
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = "#E6BC73";
+  ctx.stroke();
+  ctx.fillStyle = "#E6BC73";
+  ctx.fillRect(-6, -26, 12, 58);
+
+  const liftY = -clamp01(lidLift01) * 26;
+  ctx.save();
+  ctx.translate(0, liftY);
+  roundedRectPath(ctx, -46, -36, 92, 16, 6);
+  ctx.fillStyle = "#2E2219";
+  ctx.fill();
+  ctx.strokeStyle = "#E6BC73";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+

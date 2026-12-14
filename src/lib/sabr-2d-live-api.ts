@@ -15,6 +15,8 @@
 
 import {
   drawSabr2DStickman,
+  drawSabr2DLiveKinematicActor,
+  solveSabr2DStickmanSkeleton,
   isSabrSalahAction,
   isSabrWalkingAction,
   computeSabrZeroSlipWalkPlacement,
@@ -24,6 +26,8 @@ import {
   type Sabr2DGarmentColor,
   type Sabr2DGarmentMode,
   type Sabr2DKufiColor,
+  type Sabr2DLiveActorAnchors,
+  type Sabr2DLiveKinematicPose,
   type Sabr2DPropId,
   type Sabr2DRenderStyle,
 } from "./sabr-2d-stickman-rig";
@@ -86,6 +90,13 @@ export interface SabrLiveApiOptions {
   staticActorX?: boolean;
   detectedWalkSpan?: { startX: number; endX: number };
   onCameraApplied?: () => void;
+  onActorHeadRendered?: (headBox: {
+    x: number;
+    y: number;
+    r: number;
+    hasKufi?: boolean;
+    style?: string;
+  }) => void;
 }
 
 export interface SabrLiveCanvasApi {
@@ -375,6 +386,26 @@ export interface SabrLiveCanvasApi {
       drawReflection?: boolean;
     },
   ) => void;
+
+  /**
+   * 100% LIVE parametric 2-bone IK faceless actor (ZERO canned/pre-recorded actions!).
+   * Returns exact world joint anchors (`frontHand`, `backHand`, `shoulder`, `head`, `pelvis`)
+   * so custom live-drawn props lock directly onto the character's hands!
+   */
+  poseActor: (
+    x: number,
+    floorY: number,
+    scale: number,
+    pose: Sabr2DLiveKinematicPose,
+    opts?: {
+      facing?: 1 | -1;
+      kufiColor?: Sabr2DKufiColor;
+      garmentColor?: Sabr2DGarmentColor;
+      garmentMode?: Sabr2DGarmentMode;
+      style?: Sabr2DRenderStyle;
+      drawReflection?: boolean;
+    },
+  ) => Sabr2DLiveActorAnchors | null;
 }
 
 // ============================================================================
@@ -571,7 +602,31 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
     ctx.restore();
   };
 
+  let camRot = 0;
   let drewScenePrayerMat = false;
+
+  const reportHeadToScreen = (
+    wx: number,
+    wy: number,
+    wr: number,
+    kufiColor?: string,
+    style?: string,
+  ) => {
+    if (!opts.onActorHeadRendered) return;
+    const dx = (wx - W * 0.5) * camZoom;
+    const dy = (wy - H * 0.5) * camZoom;
+    const cosR = Math.cos(camRot);
+    const sinR = Math.sin(camRot);
+    const sx = W * 0.5 + camPanX + dx * cosR - dy * sinR;
+    const sy = H * 0.5 + camPanY + dx * sinR + dy * cosR;
+    opts.onActorHeadRendered({
+      x: sx,
+      y: sy,
+      r: wr * camZoom,
+      hasKufi: Boolean(kufiColor && kufiColor !== "none"),
+      style,
+    });
+  };
 
   const api: SabrLiveCanvasApi = {
     W,
@@ -607,6 +662,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       camZoom = z;
       camPanX = px;
       camPanY = py;
+      camRot = rot;
       ctx.translate(W * 0.5 + px, H * 0.5 + py);
       if (Math.abs(rot) > 1e-5) ctx.rotate(rot);
       ctx.scale(z, z);
@@ -3553,23 +3609,70 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         }
       }
 
-      drawSabr2DStickman(ctx, {
+      const resolvedFloorY = clampNum(floorY, 920, H - 140);
+      const resolvedStyle = actorOpts.style || "cel_outlined";
+      const resolvedKufi = actorOpts.kufiColor || "gold";
+      const drawOpts = {
         x: finalX,
-        floorY: clampNum(floorY, 920, H - 140),
+        floorY: resolvedFloorY,
         scale: clampedScale,
         facing,
         tSec: t,
         beatProgress01: p,
         walkCycle: finalWalkCycle,
-        style: actorOpts.style || "cel_outlined",
+        style: resolvedStyle,
         action: safeAction,
         prop: resolvedProp,
-        kufiColor: actorOpts.kufiColor || "gold",
+        kufiColor: resolvedKufi,
         garmentColor: actorOpts.garmentColor,
         garmentMode: actorOpts.garmentMode,
         voiceEnergy: Math.min(1, voice * 0.75 + pulse * 0.35),
         drawReflection: Boolean(actorOpts.drawReflection),
+      };
+      drawSabr2DStickman(ctx, drawOpts);
+      if (opts.onActorHeadRendered) {
+        const sk = solveSabr2DStickmanSkeleton(drawOpts);
+        reportHeadToScreen(
+          sk.headCenter.x,
+          sk.headCenter.y,
+          Math.max(sk.headRx, sk.headRy),
+          resolvedKufi,
+          resolvedStyle,
+        );
+      }
+    },
+
+    poseActor(x, floorY, scaleVal, livePose, actorOpts = {}) {
+      // HARD SALAFI RUNTIME LOCK: never render any human silhouette on symbolic-only beats!
+      if (!allowActor) return null;
+      const clampedScale = clampNum(scaleVal, 0.55, 1.48);
+      const resolvedFloorY = clampNum(floorY, 920, H - 140);
+      const resolvedStyle = actorOpts.style || "cel_outlined";
+      const resolvedKufi = actorOpts.kufiColor || "gold";
+      const anchors = drawSabr2DLiveKinematicActor(ctx, {
+        x: clampNum(x, 110, W - 110),
+        floorY: resolvedFloorY,
+        scale: clampedScale,
+        facing: actorOpts.facing === -1 ? -1 : 1,
+        tSec: t,
+        beatProgress01: p,
+        beatDurationSec,
+        voiceEnergy: Math.min(1, voice * 0.75 + pulse * 0.35),
+        style: resolvedStyle,
+        kufiColor: resolvedKufi,
+        garmentColor: actorOpts.garmentColor,
+        garmentMode: actorOpts.garmentMode,
+        drawReflection: Boolean(actorOpts.drawReflection),
+        pose: livePose || {},
       });
+      reportHeadToScreen(
+        anchors.head.x,
+        anchors.head.y,
+        anchors.head.r,
+        resolvedKufi,
+        resolvedStyle,
+      );
+      return anchors;
     },
   };
 
@@ -3648,13 +3751,13 @@ PLANE 1 & 2 — SKIES, CELESTIAL, HORIZONS, HAZE & GROUNDS (ALWAYS call api.sky(
   api.atmosphereHaze(yCenter, height?, colorHex?, alpha?)  // Soft volumetric mist separating horizon from midground!
   api.ground(yTop, fillHex, accentHex?, "meadow_grass"|"desert_sand"|"stone_courtyard"|"marble_tiles"|"water_mirror"|"dark_void"|"mountain_path"|"cracked_earth", vitality01?)
 
-PLANE 3 — ARCHITECTURAL & NATURE SET-PIECES (Museum-grade 3D Islamic architecture — NEVER draw crude custom trapezoids for fountains/tables/arches!):
-  api.arch(cx, baseY, w, h, { wallHex?, trimHex?, innerTopHex?, innerBotHex?, doorOpen01?, glowHex?, glowAlpha?, fullWall? }) // Monumental 3D sanctuary portal with courtyard walls, coffered doors & floor light spill!
-  api.courtyardArcade(yBase, archCount?, wallHex?, trimHex?, glowHex?) // Full-width colonnaded Islamic riwaq arcade (3..5 linked arches + marble pillars + hanging lamps). Use this instead of placing multiple api.arch side-by-side!
-  api.mihrab(cx, baseY, scale?, glow01?)       // Ornate Qibla prayer niche with colonnettes, scalloped shell & hanging lamp
-  api.minaret(x, baseY, height?, glow01?)      // Slender fluted stone minaret with balcony, spire, crescent & light rings
-  api.fountain(cx, baseY, scale?, flow01?)     // Carved tiered marble shadirvan fountain with 60fps parabolic water jets & ripples
-  api.lecternTable(cx, baseY, width?, height?, woodHex?) // Perspective carved walnut scholar's table! Top surface is topY = baseY - height - 12: place hourglass at cy = topY - 196*scale, mushaf at cy = topY - 144*scale, qalamScroll at cy = topY - 116*scale, candle at cy = topY - 66*scale so props sit ON TOP of the tabletop!
+PLANE 3 — ARCHITECTURAL & NATURE SET-PIECES (Museum-grade 3D Islamic architecture):
+  api.arch(cx, baseY, w, h, { wallHex?, trimHex?, innerTopHex?, innerBotHex?, doorOpen01?, glowHex?, glowAlpha?, fullWall? })
+  api.courtyardArcade(yBase, archCount?, wallHex?, trimHex?, glowHex?)
+  api.mihrab(cx, baseY, scale?, glow01?)
+  api.minaret(x, baseY, height?, glow01?)
+  api.fountain(cx, baseY, scale?, flow01?)
+  api.lecternTable(cx, baseY, width?, height?, woodHex?) // Top surface is topY = baseY - height - 12: place hourglass at cy = topY - 196*scale, mushaf at cy = topY - 144*scale, qalamScroll at cy = topY - 116*scale, candle at cy = topY - 66*scale!
   api.pillar(x, baseY, w, h, fillHex?, rimHex?)
   api.hangingLantern(x, topY, chainLen, scale?, swayAmp?)   // Vertical mosque lantern (keep topY=0 lanterns at x<=130 or x>=950; NEVER Aladdin oil lamp!)
   api.oliveTree(x, baseY, height, windStrength?, leafFall01?)
@@ -3667,14 +3770,14 @@ LIVING 60FPS FOCAL METAPHORS (100% Salafi Halal):
   api.hourglass(cx, cy, scale?, drain01?)
   api.sundial(cx, cy, scale?, shadowAngleRad?)
   api.mushaf(cx, cy, scale?, open01?, pageTurnCycle?, showPlinth?)
-  api.qalamScroll(cx, cy, scale?, write01?)    // Illuminated parchment on lectern with animated reed qalam pen gliding across golden lines!
+  api.qalamScroll(cx, cy, scale?, write01?)
   api.scale(cx, cy, scale?, tiltRad?)
   api.chains(x1, y1, x2, y2, break01?)
   api.waterRipples(cx, cy, maxR?, count?, dropProgress01?)
   api.scroll(cx, cy, scale?, unroll01?)
   api.geometricStar(cx, cy, radius, rotRad?, unfold01?, colorHex?)
   api.shield(cx, cy, scale?, pulse01?)
-  api.heartVessel(cx, cy, scale?, purify01?)   // Dark rusted iron -> glowing golden purity
+  api.heartVessel(cx, cy, scale?, purify01?)
   api.seedToSprout(cx, baseY, scale?, grow01?)
   api.boat(x, waterY, scale?, bobPhase?, sailFill01?)
   api.key(cx, cy, scale?, turn01?)
@@ -3682,17 +3785,36 @@ LIVING 60FPS FOCAL METAPHORS (100% Salafi Halal):
   api.candle(cx, cy, scale?, flickerPhase?)
 
 PLANE 4 — FOREGROUND 2.5D FRAMING, BOKEH, WEATHER & CUSTOM BESPOKE ART:
-  api.foreground("arch_frame"|"olive_branches"|"cliff_silhouette"|"colonnade_pillars"|"desert_rocks"|"mist_veil", darkHex?, rimHex?) // Close 1.36x-parallax foreground framing silhouette for instant cinema depth!
-  api.bokeh(count?, colorHex?, alpha?)         // Soft out-of-focus 1.48x-parallax foreground lens orbs
+  api.foreground("arch_frame"|"olive_branches"|"cliff_silhouette"|"colonnade_pillars"|"desert_rocks"|"mist_veil", darkHex?, rimHex?)
+  api.bokeh(count?, colorHex?, alpha?)
   api.rain(intensity?, angleRad?, colorHex?)
   api.lightning(progress01, x?)
   api.particles("rising_motes"|"golden_sparks"|"wind_leaves"|"dust_drift"|"rain_mist", count?, colorHex?, yMin?, yMax?)
   api.glow(x, y, radius, colorHex, alpha?)
-  api.inkShape(() => { ctx.beginPath(); ... }, fillStyle, strokeWidth?, rimHex?) // Draw bespoke custom cel-shaded speech-specific details with bold #15141A graphic-novel outlines!
+  api.inkShape(() => { ctx.beginPath(); ... }, fillStyle, strokeWidth?, rimHex?) // Draw bespoke custom cel-shaded speech-specific props & details with bold #15141A graphic-novel outlines!
 
-MINIMALIST FACELESS CLOAKED 2D ACTOR (ONLY when allowActor === TRUE! NEVER call when allowActor === FALSE! NEVER hand-draw custom human silhouettes with inkShape!):
-  api.actor(x, floorY, scale, "walk_storm"|"shield_wind"|"walk_suitcase"|"sit_bench_wait"|"stand_humble"|"salah_qiyam"|"salah_ruku"|"salah_sujood"|"salah_jalsah"|"salah_ruku_sujood"|"dua_raised"|"climb_burden"|"lantern_walk"|"read_mushaf"|"turn_from_phone"|"walk_courtyard_brisk"|"make_wudu_shadirvan"|"give_sadaqah_chest"|"console_brother_shoulder"|"write_reflection_qalam"|"set_down_burden_relief"|"open_sanctuary_doors"|"gaze_horizon_contemplate"|"pour_tea_hospitality"|"plant_olive_sapling", { facing?: 1|-1, prop?: "none"|"umbrella_briefcase"|"umbrella_only"|"briefcase"|"suitcase"|"glowing_light"|"lantern"|"mushaf"|"prayer_mat"|"burden_stone"|"phone_distraction"|"wudu_basin"|"sadaqah_box"|"brother_companion"|"scholar_desk"|"walking_staff"|"hospitality_tray"|"olive_sapling", kufiColor?: "gold"|"terracotta"|"teal"|"emerald"|"none", garmentColor?: "ivory"|"sand"|"slate"|"emerald"|"navy", style?: "cel_outlined"|"void_glow", drawReflection?: boolean })
-  // ZERO-SLIP WALKING: For walking actions ("walk_storm"|"walk_suitcase"|"lantern_walk"|"climb_burden"|"walk_courtyard_brisk"), pass center x (e.g. 500) and api.actor automatically translates the character with exact 1:1 foot-to-ground stride!
-  // AUTHENTIC SUNNAH SALAH SELECTION: pick "salah_qiyam" (Takbir -> folded hands standing), "salah_ruku" (Qiyam -> 90° flat-back Ruku' -> upright Qawmah/I'tidal), "salah_sujood" (upright Qawmah -> smooth knee-first descent -> 7-bone Sujood with lifted forearms), "salah_jalsah" (seated Tashahhud/Iftirash), or "salah_ruku_sujood" (full Ruku' -> mandatory upright Qawmah/I'tidal pause -> knee-first descent -> Sujood on >=4.2s beats)!
+100% LIVE PARAMETRIC 2-BONE IK FACELESS ACTOR — ZERO PRE-RECORDED ACTIONS!
+(ONLY when allowActor === TRUE! NEVER call when allowActor === FALSE! NEVER hand-draw human heads/bodies with inkShape!):
+  const rig = api.poseActor(x, floorY, scale, {
+    locomotion: "stand" | "walk" | "kneel" | "sit" | "salah_qiyam" | "salah_ruku" | "salah_sujood" | "salah_jalsah",
+    crouch: 0..1,          // Continuous smooth knee/hip bend (0 = upright, 0.5 = bending, 1 = deep crouch/kneel)
+    seatHeight: 0..90,     // When locomotion === "sit": 0 = seated on floor/rug, 60 = seated on bench/chair
+    strideSpread: 16..42,  // Foot stance width when standing
+    torsoLean: -0.25..0.75,// Spine forward/back lean in radians (+ = lean forward, - = lean back)
+    headTilt: -0.45..0.55, // Head pitch in radians (- = gaze up at sky/light, + = look down at hands/book/water)
+    walk: { startX: 280, endX: 680, stepHz: 1.85 }, // Automatic 0.000px ZERO-SLIP 2-bone IK stride when locomotion === "walk"!
+    frontHand: { dx: 52, dy: -24 } /* OR { worldX: 610, worldY: 1320 } */, // Live 2-bone IK front hand target! (+dx forward, -dy up, +dy down from shoulder, OR exact canvas worldX/worldY!)
+    backHand:  { dx: 34, dy: -10 } /* OR { worldX: 575, worldY: 1335 } */, // Live 2-bone IK back hand target!
+  }, {
+    facing: 1 | -1,
+    kufiColor: "gold" | "terracotta" | "teal" | "emerald" | "none",
+    garmentColor: "ivory" | "sand" | "slate" | "emerald" | "navy",
+    garmentMode: "travel_tunic" | "flowing_thobe",
+    style: "cel_outlined" | "void_glow",
+    drawReflection: false,
+  });
+  // Returns rig = { x, floorY, head: {x,y,r}, shoulder: {x,y}, chest: {x,y}, pelvis: {x,y}, frontHand: {x,y}, backHand: {x,y} } (or null if allowActor=false)!
+  // ATTACH LIVE-CODED PROPS DIRECTLY TO HANDS: Use rig.frontHand.x, rig.frontHand.y (after checking if (rig)) with api.inkShape(...) to animate ANY brand-new live interaction (cup, scroll, pen, coin, sapling, lantern, key, staff, stone, water drops) or call api.poseActor TWICE for 2 interacting Muslim brothers (e.g. hero's frontHand worldX/worldY resting gently on companion.shoulder.x, companion.shoulder.y)!
+  // AUTHENTIC SUNNAH SALAH: When depicting Islamic prayer pillars, set locomotion to "salah_qiyam", "salah_ruku", "salah_sujood", or "salah_jalsah" so Bukhari 822 Sunnah bone alignment is 100% preserved!
 `.trim();
 

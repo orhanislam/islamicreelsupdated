@@ -2417,6 +2417,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
                       String(data.scriptureReference || data.reference || "").trim() || undefined,
                     characterMode: resolvedCharacterMode === "none" ? "none" : "faceless_silhouettes",
                     symbolicOnlyOverride: Boolean(data._sabr2dSymbolicFallback),
+                    maxSalafiRepairRounds: 4,
+                    qaRepairFeedback:
+                      typeof data._qaRepairFeedback === "string" ? data._qaRepairFeedback : undefined,
                     onProgress: (pct) => {
                       if (liveJobId) {
                         activeRenderProgressMap.set(
@@ -2436,6 +2439,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   console.log(
                     `[server-render] 🎬 Live Speech-Driven 60fps 2D Animation ready: ${liveResult.liveCodedCount}/${liveResult.totalBeats} unique bespoke beats verified (repaired=${liveResult.repairedCount}, nonce=${liveResult.videoNonce}, arc="${liveResult.aestheticArc}")`,
                   );
+                  if (liveResult.salafiReport) {
+                    console.log(`[server-render] 🛡️ ${liveResult.salafiReport.summaryBg}`);
+                  }
                 } catch (liveErr) {
                   console.warn(
                     "[server-render] Live Speech-Driven 60fps 2D Codegen unavailable, gracefully falling back to 16 live 60fps procedural 2D worlds:",
