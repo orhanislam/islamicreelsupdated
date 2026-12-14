@@ -1,17 +1,18 @@
 /**
- * НУР ПАЗАР (nurpazar.com) — 100% САЛАФИ ХАЛАЛ 2D СТОРИ РЕКЛАМЕН ДВИГАТЕЛ (1080×1920 @ 60fps)
+ * НУР ПАЗАР (nurpazar.com) — 100% САЛАФИ ХАЛАЛ 2D ФИЛМОВ СТОРИ РЕКЛАМЕН ДВИГАТЕЛ (1080×1920 @ 60fps)
  *
  * Архитектурно и шариатски 100% РАЗДЕЛЕН от Да'уа автопилота (Вариант 2 по Салафи фикх):
- *   1. СТРОГА СТЕНA МЕЖДУ ДА'УА И ТЪРГОВИЯ (Постоянният комитет за фетви 4/58, IslamQA #327696 & #7834):
+ *   1. СТРОГА СТЕНА МЕЖДУ ДА'УА И ТЪРГОВИЯ (Постоянният комитет за фетви 4/58, IslamQA #327696 & #7834):
  *      - 0% аяти от Свещения Коран, 0% хадиси на Пратеника ﷺ, 0% арабски религиозни калиграфии,
  *        0% обещания за религиозна награда („садака джария“ и др.) като средство за продажба на стока.
  *      - 0% търговски клетви („Валлахи“, „кълна се“) и 0% фалшиви маркетингови трикове/таймери.
  *      - Още от кадър 0 (0.0 сек) горе стои ясна и честна табела: „НУР ПАЗАР • NURPAZAR.COM“.
- *   2. 100% ХАЛАЛ ВИЗИЯ И ЗВУК:
- *      - 0% музика и музикални инструменти (само чист български дикторски глас + 100% тишина зад него).
- *      - 0% лица, 0% очи/черти, 0% жени — използва Pure 2D безлик силует (@sabr.stories4) в спокойни
- *        ежедневни 2D светове (стая с прозорец, слънчев двор, фенер, дървени врати — без интериор на джамия)
- *        + реалните снимки на неодушевените продукти от nurpazar.com.
+ *   2. ПРЕМИУМ СТУДИЕН ГЛАС + ФИЛМОВА 2D АНИМАЦИЯ + ЧИСТ ЕЖЕДНЕВЕН ХУМОР:
+ *      - Премиум мъжки глас от Google Gemini Studio TTS (`Orus`, `Puck`, `Charon`, `Iapetus`)
+ *        със звукова синхронизация по реалните речеви интервали (0% музика, 0% женски гласове).
+ *      - Истинска филмова 2D походка (Zero-Slip 2-Bone IK Walk Cycle — пета→стъпало→пръсти без плъзгане),
+ *        модерно скромно яке + панталон с видими стави, 6 цветни ежедневни сцени и 7–8 динамични кадъра!
+ *      - РАЗЛИЧНО СТОРИ ВСЕКИ ПЪТ: динамичен избор на сюжет и чист житейски хумор (0% лъжа, 0% подигравки).
  *   3. ПЪЛНА ТЪРГОВСКА ЧЕСТНОСТ (Ас-Сидк уал-Баян):
  *      - Реални наличности и цени: Al-Rehab 6 ml рол-он 0% алкохол (10.00 € / 19.56 лв.) и
  *        Кадифен килим ~70×110 см с противоплъзгащ гръб със силиконови точки (15.00 € / 29.34 лв.).
@@ -19,26 +20,43 @@
  */
 
 import { execFile } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { alignTimestampsToSpeech, detectSpeechIntervals } from "./audio-align.functions";
 import { convertBulgarianDigitsToWordsForTts } from "./bulgarian-numbers";
 import { resolveFfmpegBin, resolveFfprobeBin } from "./ffmpeg-bin";
 import { geminiChat } from "./gemini";
+import { synthesizeBulgarianGeminiTts } from "./gemini-tts";
 import {
-  renderSabr2DWorldFrame,
-  type Sabr2DBeatPlan,
-  type Sabr2DStoryPlan,
-  type Sabr2DWorldId,
-} from "./sabr-2d-worlds";
+  renderNurCinemaStoryFrame,
+  type NurCinemaActionId,
+  type NurCinemaSceneId,
+  type NurCinemaShotPlan,
+  type NurOutfitPaletteId,
+} from "./nur-pazar-2d-cinema";
 
 const execFileAsync = promisify(execFile);
 
 const W = 1080;
 const H = 1920;
 const BGN_PER_EUR = 1.95583;
+
+// Strict Salafi Halal Male-Only Premium Gemini Studio Voices
+export const VERIFIED_MALE_PREMIUM_VOICES = [
+  "Orus",
+  "Puck",
+  "Charon",
+  "Iapetus",
+  "Alnilam",
+] as const;
+
+export type NurPremiumVoiceChoice =
+  | "auto_premium"
+  | (typeof VERIFIED_MALE_PREMIUM_VOICES)[number];
 
 export type NurPazarCampaignId =
   | "musk_collection"
@@ -72,7 +90,6 @@ export interface NurPazarAdCampaignPreset {
   utmCampaign: string;
   deepLinkUrl: string;
   productIds: string[];
-  /** Default 100%-audited Salafi Halal everyday 2D story + honest product presentation (0% Quran/Hadith) */
   defaultStoryBeatsBg: [string, string, string];
   defaultProductBeatsBg: [string, string];
   hashtags: string;
@@ -203,9 +220,9 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=musk_collection_2d&p=perfumes",
     productIds: ["hero-musk-collection", "al-rehab-choco-musk", "al-rehab-musk-al-madinah"],
     defaultStoryBeatsBg: [
-      "В забързаното ежедневие често търсим аромат, който е чист, ненатрапчив и наистина траен.",
-      "Обикновените спрейове с алкохол изветряват бързо, но концентрираното парфюмно масло остава с часове.",
-      "Едно малко стъклено рол-он шишенце в джоба ти дава свежест и спокойствие през целия ден.",
+      "Знаеш ли онзи момент, в който се напръскаш щедро пред огледалото, но докато заключиш вратата, ароматът вече е останал само в коридора?",
+      "Обикновените спрейове с деветдесет процента спирт правят голям облак за три секунди и после изчезват без следа.",
+      "С концентрираното парфюмно масло в джоба едно леко докосване по китката остава меко и трайно с часове.",
     ],
     defaultProductBeatsBg: [
       "В Нур Пазар ще откриете седем оригинални безалкохолни муск парфюма за мазане Ал Рехаб от шест милилитра, на ясна цена от десет евро за брой.",
@@ -221,9 +238,9 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=choco_madinah_2d&p=choco-musk",
     productIds: ["al-rehab-choco-musk", "al-rehab-musk-al-madinah"],
     defaultStoryBeatsBg: [
-      "Всеки ден носи различно настроение и заслужава аромат, който му подхожда естествено.",
-      "Понякога искаш топлия уют на ванилия и млечен шоколад, а друг път чистата прохлада на бял мускус и сандалово дърво.",
-      "И в двата случая само едно леко докосване с рол-она е достатъчно, без капка спирт.",
+      "Влизаш в стаята с капка Шоко Муск и всички се оглеждат кой е донесъл пресни ванилови сладкиши.",
+      "А когато денят иска чиста прохлада, Муск Ал Медина носи бял мускус и благородно сандалово дърво без никакъв остър спирт.",
+      "Две малки рол-он шишенца в джоба покриват всяко настроение от сутринта чак до вечерта.",
     ],
     defaultProductBeatsBg: [
       "Шоко Муск и Муск Ал Медина на Ал Рехаб са в стъклени рол-он шишенца от шест милилитра, по десет евро за брой в магазин Нур Пазар.",
@@ -239,12 +256,12 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=velvet_rug_2d&p=rug",
     productIds: ["rug-cream-copper-gold"],
     defaultStoryBeatsBg: [
-      "Когато се прибереш у дома след дълъг ден, малките детайли създават истинското удобство и тишина.",
-      "Всеки знае колко е неприятно тънкото килимче да се плъзга върху гладък паркет, ламинат или плочки.",
-      "Затова меката материя отгоре и стабилната основа отдолу правят огромна разлика всеки ден.",
+      "Стъпваш уверено върху обикновено тънко килимче на гладък ламинат и изведнъж ставаш неволен шампион по фигурно пързаляне в хола.",
+      "Никой не обича килим, който пътува из стаята при всяка крачка върху паркет или плочки.",
+      "Когато отгоре имаш плътен кадифен микроплюш, а отдолу силиконови точки против хлъзгане, килимът стои точно там, където си го сложил.",
     ],
     defaultProductBeatsBg: [
-      "Кадифеният килим в Нур Пазар е със стандартен размер седемдесет на сто и десет сантиметра, мек кремав микроплюш и противоплъзгащ гръб със силиконови точки, на цена петнадесет евро.",
+      "Кадифеният килим в Нур Пазар е с размер седемдесет на сто и десет сантиметра, мек кремав микроплюш и противоплъзгащ гръб, на цена петнадесет евро.",
       "Вижте реалните му снимки отблизо в линка в профила ни Нур Пазар точка ком, с изпращане по Еконт и Спиди с преглед.",
     ],
     hashtags: "#нурпазар #килим #сеждаде #дом #уют #подаръкбг",
@@ -257,9 +274,9 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=gift_combo_2d",
     productIds: ["rug-cream-copper-gold", "al-rehab-choco-musk", "al-rehab-musk-al-madinah"],
     defaultStoryBeatsBg: [
-      "Когато избираме подарък за близък човек или родител, искаме да е нещо, което наистина ще се ползва с радост.",
-      "Не поредната вещ, която събира прах на рафта, а нещо меко, чисто и практично за всеки ден.",
-      "Съчетанието от уют за дома и нежен безалкохолен аромат винаги оставя топъл спомен.",
+      "Търсиш подарък за близък човек и пак се чудиш между комплект чорапи и четиридесет и седмата чаша за кафе в шкафа.",
+      "Вместо поредния сувенир за прах на рафта, практичният подарък се познава още с първото отваряне.",
+      "Мек неплъзгащ се кадифен килим и чисто безалкохолно парфюмно масло са внимание, което се ползва с усмивка всеки ден.",
     ],
     defaultProductBeatsBg: [
       "В Нур Пазар можете да съчетаете мек кадифен килим с противоплъзгащ гръб за петнадесет евро и оригинален рол-он муск Ал Рехаб за десет евро.",
@@ -275,9 +292,9 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=choco_musk_solo_2d&p=choco-musk",
     productIds: ["al-rehab-choco-musk"],
     defaultStoryBeatsBg: [
-      "Има аромати, които веднага носят усещане за топлина, спокойствие и домашен уют.",
-      "Вместо остър спиртен облак, нежното парфюмно масло се разгръща меко и естествено върху кожата.",
-      "Топли нотки на млечен шоколад, бурбонска ванилия и чист бял мускус остават с теб през целия ден.",
+      "Познаваш ли онзи странен ефект, когато сложиш малко Шоко Муск и хората около теб започват да питат къде има пекарна за гофрети и ванилия?",
+      "Вместо облак от спирт, който щипе носа, мекото парфюмно масло се разгръща топло и уютно върху кожата.",
+      "Нотките на млечен шоколад, бурбонска ванилия и бял мускус остават ненатрапчиво с теб през целия ден.",
     ],
     defaultProductBeatsBg: [
       "Оригиналният Ал Рехаб Шоко Муск в стъклено рол-он шишенце от шест милилитра без алкохол е наличен в Нур Пазар на цена десет евро.",
@@ -293,9 +310,9 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=musk_madinah_solo_2d&p=madinah",
     productIds: ["al-rehab-musk-al-madinah"],
     defaultStoryBeatsBg: [
-      "Класическата чистота никога не излиза от мода, особено когато започваш нов ден.",
-      "Лекият дървесен тон на сандалово дърво и чист бял мускус създава усещане за свежест и подреденост.",
-      "Удобното рол-он шишенце от шест милилитра се побира във всеки джоб и не съдържа капка алкохол.",
+      "Опитваш се да вземеш голям стъклен парфюм в джоба на якето си и изглеждаш така, сякаш носиш тухла на разходка.",
+      "Малкият шест милилитров рол-он решава проблема за секунда и не заема повече място от една химикалка.",
+      "Чистият бял мускус и сандаловото дърво дават спокойна свежест без нито капка алкохол.",
     ],
     defaultProductBeatsBg: [
       "Ал Рехаб Муск Ал Медина е наличен в онлайн магазин Нур Пазар в оригинална опаковка на цена десет евро.",
@@ -311,9 +328,9 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=zahrat_hawaii_2d&p=hawaii",
     productIds: ["al-rehab-zahrat-hawaii"],
     defaultStoryBeatsBg: [
-      "Дори в най-обикновения и сив ден малко слънчево настроение променя цялата атмосфера.",
-      "Свежите плодови нотки на кокос, ананас и нежни цветя носят лекота без да бъдат тежки.",
-      "Концентрираната безалкохолна формула запазва мекия си аромат от сутринта до вечерта.",
+      "Календарът казва работен понеделник и сиви облаци, но никой не ти забранява да ухаеш на слънчева почивка с кокос и ананас.",
+      "Леката плодова свежест веднага сменя настроението, без да бъде тежка или натрапчива за околните.",
+      "Концентрираното масло без спирт запазва тропическата си мекота от сутрешното излизане чак до вечерта.",
     ],
     defaultProductBeatsBg: [
       "Ал Рехаб Захрат Хавай в стъклено рол-он шишенце от шест милилитра е наличен в Нур Пазар на цена десет евро.",
@@ -329,9 +346,9 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=strovolos_blue_2d&p=strovolos",
     productIds: ["al-rehab-strovolos", "al-rehab-blue"],
     defaultStoryBeatsBg: [
-      "Не всеки харесва сладки аромати — много хора предпочитат чиста, прохладна и свежа линия.",
-      "Зелените цитруси, лавандулата, кедровото дърво и морският бергамот дават точно тази бодрост за работния ден.",
-      "А когато ароматът е концентрирано масло без спирт, няколко капки с рол-она стигат за цял ден.",
+      "Всеки е попадал в асансьор с човек, който току-що е изпразнил половин флакон тежък спиртен одеколон и всички броят етажите без да дишат.",
+      "Истинската мъжка свежест не трябва да обявява пристигането ти от три пресечки разстояние.",
+      "Зелените цитруси, кедърът и морският бергамот в чисто рол-он масло дават класна и дълготрайна бодрост през целия ден.",
     ],
     defaultProductBeatsBg: [
       "Ал Рехаб Струволос и Ал Рехаб Блу са в шест милилитрови рол-он шишенца без алкохол, по десет евро за брой в Нур Пазар.",
@@ -347,9 +364,9 @@ export const NUR_PAZAR_AD_CAMPAIGNS: readonly NurPazarAdCampaignPreset[] = [
     deepLinkUrl: "https://nurpazar.com/?ref=tiktok&utm_campaign=diwan_diala_2d&p=diwan",
     productIds: ["al-rehab-diwan", "al-rehab-diala"],
     defaultStoryBeatsBg: [
-      "Красотата на източната парфюмерия е в нейната мекота и дълбочина без излишна показност.",
-      "Диван съчетава топъл кехлибар и благородни дървесини, а Диала носи нежни бели цветя и пудрена ванилия.",
-      "Чисти парфюмни масла за мазане в компактна стъклена опаковка, удобна за всеки ден.",
+      "Сутрин бързаш през пет задачи, градски трафик и срещи, а обикновеният парфюм се предава още преди обедната почивка.",
+      "Топлият кехлибар на Диван и нежната пудрена ванилия на Диала работят по съвсем друг начин благодарение на гъстото парфюмно масло.",
+      "Едно дискретно нанасяне от шест милилитровия рол-он остава меко, чисто и устойчиво с часове.",
     ],
     defaultProductBeatsBg: [
       "Оригиналните рол-он парфюми Диван и Диала от шест милилитра без алкохол са налични в Нур Пазар по десет евро за брой.",
@@ -364,6 +381,317 @@ export function getNurPazarCampaignPreset(rawId?: string | null): NurPazarAdCamp
   return (
     NUR_PAZAR_AD_CAMPAIGNS.find((c) => c.id === clean) || NUR_PAZAR_AD_CAMPAIGNS[0]
   );
+}
+
+// ============================================================================
+// DYNAMIC MULTI-STORY HUMOR ARCHETYPE ENGINE (DIFFERENT STORY EVERY TIME!)
+// ============================================================================
+
+export interface StoryArchetypeTemplate {
+  id: string;
+  appliesTo: ("perfume" | "rug" | "gift")[];
+  humorPromptAngleBg: string;
+  preferredVoice: "Puck" | "Orus" | "Charon" | "Iapetus";
+  shots: Array<{
+    scene: NurCinemaSceneId;
+    action: NurCinemaActionId;
+    gagBadgeBg?: string;
+  }>;
+  fallbackStoryBeatsBg: string[];
+}
+
+const STORY_ARCHETYPE_BANK: readonly StoryArchetypeTemplate[] = [
+  {
+    id: "vanishing_3sec_corridor_spray",
+    appliesTo: ["perfume"],
+    humorPromptAngleBg:
+      "Забавна реална ситуация: пръскаш се 4 пъти с обикновен спиртен парфюм пред огледалото, правиш голям облак, но докато слезеш на улицата и помиришеш китката си, ароматът вече е останал само в коридора.",
+    preferredVoice: "Puck",
+    shots: [
+      {
+        scene: "hallway_mirror_morning",
+        action: "spray_puff_cough",
+        gagBadgeBg: "💨 Спиртен облак в коридора!",
+      },
+      {
+        scene: "sunny_boulevard_walk",
+        action: "film_walk_brisk",
+      },
+      {
+        scene: "sunny_boulevard_walk",
+        action: "walk_sniff_wrist_question",
+        gagBadgeBg: "⏱️ След 3 мин: Къде изчезна?!",
+      },
+      {
+        scene: "park_avenue_breeze",
+        action: "apply_rollon_golden_aura",
+        gagBadgeBg: "✨ 0% Алкохол • Концентрирано масло",
+      },
+      {
+        scene: "park_avenue_breeze",
+        action: "film_walk_brisk",
+        gagBadgeBg: "⏳ Остава с часове!",
+      },
+    ],
+    fallbackStoryBeatsBg: [
+      "Знаеш ли онзи момент, в който се напръскаш щедро пред огледалото, но докато излезеш на улицата, ароматът вече е останал само в коридора?",
+      "Обикновените спрейове правят огромен спиртен облак за три секунди и после мистериозно изчезват.",
+      "Вместо да носиш половин литър въздух и спирт, чистото парфюмно масло за мазане работи спокойно и дълготрайно.",
+      "Само едно леко докосване с компактния рол-он ти дава мек и приятен аромат през целия ден.",
+    ],
+  },
+  {
+    id: "heavy_brick_bottle_in_pocket",
+    appliesTo: ["perfume"],
+    humorPromptAngleBg:
+      "Лек хумор: опитваш се да вземеш голям 100-милилитров стъклен парфюм в джоба на якето си за излизане и джобът висва като с тухла, докато 6-милилитровият рол-он е по-малък от химикалка.",
+    preferredVoice: "Orus",
+    shots: [
+      {
+        scene: "hallway_mirror_morning",
+        action: "heavy_pocket_brick_vs_mini",
+        gagBadgeBg: "✨ 6 ml в джоба — нула тежест!",
+      },
+      {
+        scene: "sunny_boulevard_walk",
+        action: "film_walk_brisk",
+      },
+      {
+        scene: "elevator_office_lobby",
+        action: "apply_rollon_golden_aura",
+        gagBadgeBg: "💧 Чисто масло без капка спирт",
+      },
+      {
+        scene: "park_avenue_breeze",
+        action: "film_walk_brisk",
+        gagBadgeBg: "🌿 Свежест от сутрин до вечер",
+      },
+    ],
+    fallbackStoryBeatsBg: [
+      "Опитвал ли си да прибереш стандартен стъклен парфюм в джоба на якето си, без да изглеждаш сякаш пренасяш паве?",
+      "Големите флакони са тежки, неудобни за път и се изпаряват точно когато най-много ти трябват.",
+      "Шест милилитровото стъклено рол-он шишенце се побира във всеки малък джоб и съдържа само чисто концентрирано масло.",
+      "Едно дискретно движение по китката ти осигурява траен и ненатрапчив аромат за целия ден.",
+    ],
+  },
+  {
+    id: "elevator_alcohol_cloud_rescue",
+    appliesTo: ["perfume"],
+    humorPromptAngleBg:
+      "Наблюдателен градски хумор: влизаш в тесен асансьор след човек, който е изпразнил половин флакон остър спиртен парфюм и всички задържат дъх, докато безалкохолният муск рол-он е деликатен, мек и класен.",
+    preferredVoice: "Puck",
+    shots: [
+      {
+        scene: "elevator_office_lobby",
+        action: "spray_puff_cough",
+        gagBadgeBg: "🛗 Остър спиртен облак в асансьора!",
+      },
+      {
+        scene: "sunny_boulevard_walk",
+        action: "film_walk_brisk",
+      },
+      {
+        scene: "park_avenue_breeze",
+        action: "apply_rollon_golden_aura",
+        gagBadgeBg: "✨ Мек безалкохолен муск отблизо",
+      },
+      {
+        scene: "sunny_boulevard_walk",
+        action: "film_walk_brisk",
+        gagBadgeBg: "👌 Класа без излишен спирт",
+      },
+    ],
+    fallbackStoryBeatsBg: [
+      "Всеки е попадал в асансьор с човек, който току-що е изпразнил половин флакон остър спиртен одеколон и всички броят етажите без да дишат.",
+      "Добрият аромат не трябва да люти на очите от пет метра разстояние и да изветрява след половин час.",
+      "Безалкохолното парфюмно масло стои меко, чисто и естествено близо до теб, без никакъв спиртен облак.",
+      "И най-хубавото е, че няколко капки с рол-она издържат спокойно от сутринта до вечерта.",
+    ],
+  },
+  {
+    id: "busy_day_marathon_endurance",
+    appliesTo: ["perfume"],
+    humorPromptAngleBg:
+      "Свежа градска история с усмивка: сутринта тръгваш бодър, минаваш през трафик, задачи, разходка и срещи — обикновеният спрей се предава още на първото кафе, но концентрираното масло остава до вечерта.",
+    preferredVoice: "Orus",
+    shots: [
+      {
+        scene: "sunny_boulevard_walk",
+        action: "film_walk_brisk",
+        gagBadgeBg: "🕗 08:30 ч. — Пълен график със задачи",
+      },
+      {
+        scene: "elevator_office_lobby",
+        action: "walk_sniff_wrist_question",
+        gagBadgeBg: "🕚 11:00 ч. — Обикновеният спрей се предаде!",
+      },
+      {
+        scene: "park_avenue_breeze",
+        action: "apply_rollon_golden_aura",
+        gagBadgeBg: "✨ 6 ml Масло за мазане (0% спирт)",
+      },
+      {
+        scene: "boutique_gift_lounge",
+        action: "film_walk_brisk",
+        gagBadgeBg: "🕖 19:00 ч. — Още ухае меко и чисто!",
+      },
+    ],
+    fallbackStoryBeatsBg: [
+      "Сутрин излизаш от вкъщи подреден като от реклама, но след три задачи и половин час трафик обикновеният парфюм вече е в историята.",
+      "Когато един аромат е разреден със спирт, той си взима почивка много преди края на работния ти ден.",
+      "Плътното парфюмно масло без алкохол се нанася за две секунди с рол-он и се освобождава плавно с часове.",
+      "Така вечерта се прибираш със същото усещане за чистота и свежест, с което си тръгнал сутринта.",
+    ],
+  },
+  {
+    id: "parquet_skating_rug_comedy",
+    appliesTo: ["rug"],
+    humorPromptAngleBg:
+      "Весел домашен хумор: стъпваш върху обикновено тънко килимче на гладък ламинат или плочки и изведнъж правиш акробатичен шпагат като на ледена пързалка, докато кадифеният килим със силиконови точки стои закован на място.",
+    preferredVoice: "Puck",
+    shots: [
+      {
+        scene: "cozy_parquet_living_room",
+        action: "rug_slip_whoa",
+        gagBadgeBg: "⛸️ Обикновено килимче върху ламинат!",
+      },
+      {
+        scene: "hallway_mirror_morning",
+        action: "film_walk_brisk",
+      },
+      {
+        scene: "cozy_parquet_living_room",
+        action: "rug_solid_step_check",
+        gagBadgeBg: "✓ Силиконови точки • 0% Плъзгане!",
+      },
+      {
+        scene: "boutique_gift_lounge",
+        action: "film_walk_brisk",
+        gagBadgeBg: "✨ Мек кремав микроплюш ~70×110 см",
+      },
+    ],
+    fallbackStoryBeatsBg: [
+      "Стъпваш спокойно върху тънко килимче на гладък ламинат и в следващата секунда се чувстваш като участник по фигурно пързаляне в собствения си хол.",
+      "Плъзгащите се килимчета върху паркет и плочки са малък, но ежедневен домашен капан.",
+      "Когато долната страна е покрита със специални силиконови точки против хлъзгане, килимът остава стабилно на мястото си.",
+      "А мекият кадифен микроплюш със златисти детайли добавя истински уют и топлина във всяка стая.",
+    ],
+  },
+  {
+    id: "cozy_barefoot_home_upgrade",
+    appliesTo: ["rug"],
+    humorPromptAngleBg:
+      "Топъл хумор за дома: ставаш сутрин, стъпваш на студения под и подскачаш от изненада, вместо да стъпиш върху плътен мек кадифен микроплюш със стабилен неплъзгащ се гръб.",
+    preferredVoice: "Charon",
+    shots: [
+      {
+        scene: "hallway_mirror_morning",
+        action: "rug_slip_whoa",
+        gagBadgeBg: "🥶 Студен и хлъзгав под сутрин!",
+      },
+      {
+        scene: "cozy_parquet_living_room",
+        action: "rug_solid_step_check",
+        gagBadgeBg: "☁️ Плътен кадифен микроплюш!",
+      },
+      {
+        scene: "park_avenue_breeze",
+        action: "film_walk_brisk",
+      },
+      {
+        scene: "cozy_parquet_living_room",
+        action: "rug_solid_step_check",
+        gagBadgeBg: "✓ Не мърда върху паркет и плочки",
+      },
+    ],
+    fallbackStoryBeatsBg: [
+      "Първата крачка върху студен и гладък под рано сутрин събужда по-бързо дори от двойно кафе.",
+      "Още по-досадно е когато лекото килимче се мачка и бяга по паркета всеки път, когато минеш покрай него.",
+      "Плътният кадифен микроплюш дава мека топлина под краката, а противоплъзгащият гръб със силиконови точки го държи стабилен.",
+      "Един малък и красив детайл в кремаво и златисто веднага променя уюта в цялата стая.",
+    ],
+  },
+  {
+    id: "gift_socks_and_mug47_dilemma",
+    appliesTo: ["gift", "perfume", "rug"],
+    humorPromptAngleBg:
+      "Забавна история за избор на подарък: стоиш и мислиш дали пак да подариш чорапи или 47-мата чаша за кафе, която събира прах, и изведнъж откриваш истински стилен и практичен подарък от Нур Пазар.",
+    preferredVoice: "Puck",
+    shots: [
+      {
+        scene: "boutique_gift_lounge",
+        action: "gift_bubbles_eureka",
+        gagBadgeBg: "💡 Практичен подарък вместо сувенир!",
+      },
+      {
+        scene: "sunny_boulevard_walk",
+        action: "film_walk_brisk",
+      },
+      {
+        scene: "cozy_parquet_living_room",
+        action: "rug_solid_step_check",
+        gagBadgeBg: "🎁 Уют за дома + Чист безалкохолен аромат",
+      },
+      {
+        scene: "park_avenue_breeze",
+        action: "apply_rollon_golden_aura",
+        gagBadgeBg: "✨ Ползва се с усмивка всеки ден!",
+      },
+    ],
+    fallbackStoryBeatsBg: [
+      "Идва повод за подарък на близък човек и в главата ти пак се въртят двата вечни заподозрени: чифт чорапи или четиридесет и седмата чаша за шкафа.",
+      "Всички имаме рафт със симпатични сувенири, които никой никога не е използвал.",
+      "Истински добрият подарък е нещо чисто, стилно и практично, към което човек посяга с удоволствие всеки ден.",
+      "Топъл уют за дома или нежен безалкохолен муск в компактно шишенце винаги показват лично внимание и вкус.",
+    ],
+  },
+] as const;
+
+const OUTFIT_ROTATION: readonly NurOutfitPaletteId[] = [
+  "espresso_gold",
+  "navy_sand",
+  "olive_cream",
+  "charcoal_amber",
+  "terracotta_slate",
+];
+
+// Ring-buffer memory so consecutive renders in the same process never repeat an archetype or outfit
+const recentArchetypeIds: string[] = [];
+let renderSequenceCounter = 0;
+
+function pickFreshStoryArchetype(campaign: NurPazarAdCampaignPreset, products: NurPazarProductSpec[]): {
+  archetype: StoryArchetypeTemplate;
+  outfitId: NurOutfitPaletteId;
+  hasKufi: boolean;
+  seedNonce: number;
+} {
+  renderSequenceCounter++;
+  const seedNonce = crypto.randomInt(100_000, 999_999);
+  const hasRug = products.some((p) => p.type === "rug");
+  const hasPerfume = products.some((p) => p.type === "perfume");
+  const targetKind: "gift" | "rug" | "perfume" =
+    campaign.id === "gift_combo" || (hasRug && hasPerfume)
+      ? "gift"
+      : hasRug
+        ? "rug"
+        : "perfume";
+
+  const matching = STORY_ARCHETYPE_BANK.filter((a) => a.appliesTo.includes(targetKind));
+  const unvisited = matching.filter((a) => !recentArchetypeIds.includes(a.id));
+  const pool = unvisited.length > 0 ? unvisited : matching;
+
+  const chosenIdx = (seedNonce + renderSequenceCounter) % pool.length;
+  const archetype = pool[chosenIdx] || STORY_ARCHETYPE_BANK[0];
+
+  recentArchetypeIds.push(archetype.id);
+  while (recentArchetypeIds.length > Math.max(1, matching.length - 1)) {
+    recentArchetypeIds.shift();
+  }
+
+  const outfitId = OUTFIT_ROTATION[(seedNonce + renderSequenceCounter) % OUTFIT_ROTATION.length];
+  const hasKufi = (seedNonce + renderSequenceCounter) % 2 === 0;
+
+  return { archetype, outfitId, hasKufi, seedNonce };
 }
 
 // ============================================================================
@@ -384,11 +712,6 @@ export interface SalafiCommercialAdAuditResult {
   violations: string[];
 }
 
-/**
- * Verifies that a commercial ad script or caption maintains a 100% wall of separation
- * between sacred Islamic texts (Quran/Hadith/Prophets/religious reward promises) and trade,
- * and contains zero commercial oaths or deceptive urgency tricks.
- */
 export function auditSalafiHalalCommercialAdText(text: string): SalafiCommercialAdAuditResult {
   const violations: string[] = [];
   const norm = String(text || "").trim();
@@ -411,7 +734,6 @@ export function auditSalafiHalalCommercialAdText(text: string): SalafiCommercial
   if (mHaram) {
     violations.push(`Забранен елемент ("${mHaram[0]}")`);
   }
-  // Reject any Arabic script inside commercial ad narration/captions so sacred dhikr/ayat are never mixed with sales
   if (/[\u0600-\u06FF]/u.test(norm)) {
     violations.push("Арабски текст/калиграфия не се допуска в търговска реклама");
   }
@@ -424,7 +746,12 @@ export function auditSalafiHalalCommercialAdText(text: string): SalafiCommercial
 export interface NurPazarPreparedAdPlan {
   campaign: NurPazarAdCampaignPreset;
   products: NurPazarProductSpec[];
-  storyBeatsBg: [string, string, string];
+  storyArchetypeId: string;
+  outfitId: NurOutfitPaletteId;
+  hasKufi: boolean;
+  preferredVoice: string;
+  shotTemplates: StoryArchetypeTemplate["shots"];
+  storyBeatsBg: string[];
   productBeatsBg: [string, string];
   fullSpokenScriptBg: string;
   captionBg: string;
@@ -436,45 +763,61 @@ export interface NurPazarPreparedAdPlan {
 export async function buildNurPazarHalalAdScriptPlan(params: {
   campaignId?: string;
   customNote?: string;
+  voiceChoice?: NurPremiumVoiceChoice | string;
 }): Promise<NurPazarPreparedAdPlan> {
   const campaign = getNurPazarCampaignPreset(params.campaignId);
   const products = campaign.productIds
     .map((id) => NUR_PAZAR_PRODUCTS[id])
     .filter(Boolean);
 
-  let storyBeatsBg: [string, string, string] = [...campaign.defaultStoryBeatsBg];
+  const { archetype, outfitId, hasKufi, seedNonce } = pickFreshStoryArchetype(campaign, products);
+
+  const requestedVoice = String(params.voiceChoice || "auto_premium").trim();
+  const preferredVoice = (VERIFIED_MALE_PREMIUM_VOICES as readonly string[]).includes(requestedVoice)
+    ? requestedVoice
+    : archetype.preferredVoice;
+
+  let storyBeatsBg: string[] = [...archetype.fallbackStoryBeatsBg];
   let productBeatsBg: [string, string] = [...campaign.defaultProductBeatsBg];
   let usedCustomAi = false;
 
   const customNote = String(params.customNote || "").trim();
-  if (customNote && process.env.GEMINI_API_KEY) {
+
+  // ALWAYS generate a brand-new witty everyday story via Gemini 2.5 Flash whenever GEMINI_API_KEY is available!
+  if (process.env.GEMINI_API_KEY) {
     try {
       const prodSummary = products
         .map((p) => `${p.nameBg} (${p.priceEur.toFixed(2)} € / ${p.priceBgnText} — ${p.notesBg})`)
         .join("; ");
-      const sysPrompt = `Ти си честен копирайтър за българския онлайн магазин „Нур Пазар“ (nurpazar.com).
-Пишеш кратък сценарий за 2D анимирана житейска история + представяне на реален продукт (общо ~50-68 думи, 5 кратки изречения).
-ПРОДУКТИ В КАМПАНИЯТА: ${prodSummary}.
-ДОСТАВКА: Еконт и Спиди с опция Преглед (доставката е за сметка на купувача). Линкът е в профила: nurpazar.com.
 
-СТРОГИ САЛАФИ ХАЛАЛ ПРАВИЛА ЗА ТЪРГОВСКА РЕКЛАМА (ЗАДЪЛЖИТЕЛНИ):
-1. СТРОГО ЗАБРАНЕНО е използването на аяти от Корана, хадиси, името на Пророка, сподвижници, ангели, арабски думи, „по Сунната“, „садака джария“ или каквито и да е религиозни обещания за продажба на стока!
-2. СТРОГО ЗАБРАНЕНИ са клетви („Валлахи“, „кълна се“) и фалшиви трикове („само днес“, „последни бройки“).
-3. Първите 3 изречения (storyBeats): топла, спокойна ЕЖЕДНЕВНА ЖИТЕЙСКА история (уют у дома, чистота, приятен аромат след работа, внимание към близък човек).
-4. Последните 2 изречения (productBeats): точно и честно представяне на продукта с реалната цена в евро (10 евро за муск 6 мл без алкохол / 15 евро за кадифен килим 70 на 110 см с противоплъзгащ гръб) + поръчка от линка в профила nurpazar.com с Еконт и Спиди с преглед.
-5. Пиши числата с думи на книжовен български за ясна дикция и без тирета или емоджита в изреченията.
+      const sysPrompt = `Ти си креативен сценарист на кратки 2D анимирани стори реклами с тънък, чист и свеж ежедневен хумор за българския онлайн магазин „Нур Пазар“ (nurpazar.com).
+УНИКАЛЕН СЮЖЕТЕН SEED #${seedNonce}: Всеки път измисляй НАПЪЛНО НОВА, свежа и различна формулировка по зададената комична житейска ситуация!
+ПРОДУКТИ В КАМПАНИЯТА: ${prodSummary}.
+СЮЖЕТ И КОМИЧЕН ЪГЪЛ ЗА ТОЗИ ЕПИЗОД: ${archetype.humorPromptAngleBg}
+ДОСТАВКА: Еконт и Спиди с опция Преглед преди плащане. Линкът е в профила: nurpazar.com.
+
+СТРОГИ САЛАФИ ХАЛАЛ ПРАВИЛА (ЗАДЪЛЖИТЕЛНИ — 100% ФИЛТЪР):
+1. СТРОГО ЗАБРАНЕНО е използването на аяти от Корана, хадиси, името на Пророка, сподвижници, ангели, джамия, молитва, намаз, арабски думи, „по Сунната“, „садака джария“ или каквито и да е религиозни думи в търговска реклама!
+2. СТРОГО ЗАБРАНЕНИ са клетви („Валлахи“, „кълна се“, „Бога ми“) и фалшиви трикове („само днес“, „последна бройка“).
+3. ЧИСТ ХАЛАЛ ХУМОР: Използвай остроумен, симпатичен наблюдателен хумор от реалното ежедневие („Знаеш ли онзи момент, когато...“, „Всеки е виждал как...“, „Представи си...“) — БЕЗ лъжи, БЕЗ подигравки към хора и БЕЗ груб език!
+4. Напиши ТОЧНО 4 кратки динамични изречения за историята (storyBeats — общо ~44-58 думи, за да се сменят бързо 5 различни анимационни кадъра!) + ТОЧНО 2 ясни и честни изречения за продукта (productBeats — с точната цена: десет евро за муск шест милилитра без алкохол / петнадесет евро за кадифен килим седемдесет на сто и десет сантиметра с противоплъзгащ гръб, и поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед).
+5. Пиши числата с думи на естествен книжовен български за перфектна студийна дикция (без тирета и без емоджита в текста за четене).
 
 Върни САМО валиден JSON:
 {
-  "storyBeats": ["Изречение 1", "Изречение 2", "Изречение 3"],
-  "productBeats": ["Изречение 4 с точен продукт и цена", "Изречение 5 за линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед"]
+  "storyBeats": ["Забавно изречение 1 (кукичка)", "Изречение 2 (комичният ежедневен проблем)", "Изречение 3 (умният обрат)", "Изречение 4 (усещането с решението)"],
+  "productBeats": ["Изречение 5 с точния продукт и цена в евро", "Изречение 6 за поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед"]
 }`;
+
+      const userPrompt = customNote
+        ? `Създай нов забавен сценарий (Seed #${seedNonce}) с този допълнителен акцент от собственика: ${customNote}`
+        : `Създай нов, свеж и различен сценарий с лек ежедневен хумор за Seed #${seedNonce}.`;
 
       const raw = await geminiChat(
         "gemini-2.5-flash",
         [
           { role: "system", content: sysPrompt },
-          { role: "user", content: `Допълнителен фокус от собственика: ${customNote}` },
+          { role: "user", content: userPrompt },
         ],
         true,
       );
@@ -485,35 +828,34 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
         const parsed = JSON.parse(clean.slice(sIdx, eIdx + 1));
         if (
           Array.isArray(parsed.storyBeats) &&
-          parsed.storyBeats.length === 3 &&
+          parsed.storyBeats.length >= 3 &&
+          parsed.storyBeats.length <= 5 &&
           Array.isArray(parsed.productBeats) &&
           parsed.productBeats.length === 2
         ) {
-          const candStory = parsed.storyBeats.map((s: any) => String(s || "").trim()) as [
-            string,
-            string,
-            string,
-          ];
+          const candStory = parsed.storyBeats
+            .map((s: any) => String(s || "").trim())
+            .filter((s: string) => s.length >= 14);
           const candProd = parsed.productBeats.map((s: any) => String(s || "").trim()) as [
             string,
             string,
           ];
           const joinedCand = [...candStory, ...candProd].join(" ");
           const audit = auditSalafiHalalCommercialAdText(joinedCand);
-          if (audit.valid && candStory.every((s) => s.length >= 18) && candProd.every((s) => s.length >= 22)) {
+          if (audit.valid && candStory.length >= 3 && candProd.every((s) => s.length >= 20)) {
             storyBeatsBg = candStory;
             productBeatsBg = candProd;
             usedCustomAi = true;
           } else {
             console.warn(
-              "[nur-pazar-halal-ad] Custom AI script rejected by Salafi Halal Firewall, using audited preset:",
+              "[nur-pazar-halal-ad] AI story filtered by Salafi Halal Firewall, using audited archetype:",
               audit.violations,
             );
           }
         }
       }
     } catch (err) {
-      console.warn("[nur-pazar-halal-ad] Custom AI generation skipped, using audited preset:", err);
+      console.warn("[nur-pazar-halal-ad] AI story generation skipped, using audited archetype:", err);
     }
   }
 
@@ -529,7 +871,9 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
     (p) => `• ${p.nameBg} — ${p.priceEur.toFixed(2)} € (${p.priceBgnText}) • ${p.notesBg}`,
   );
 
+  const hookTeaserLine = storyBeatsBg[0] || "";
   const captionBg = [
+    `🎬 ${hookTeaserLine}`,
     `🛍️ НУР ПАЗАР — ${campaign.labelBg.replace(/^[^\p{L}\p{N}]+\s*/u, "")}`,
     "",
     ...priceSummaryLines,
@@ -553,6 +897,11 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
   return {
     campaign,
     products,
+    storyArchetypeId: archetype.id,
+    outfitId,
+    hasKufi,
+    preferredVoice,
+    shotTemplates: archetype.shots,
     storyBeatsBg,
     productBeatsBg,
     fullSpokenScriptBg,
@@ -564,7 +913,7 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
 }
 
 // ============================================================================
-// TTS AUDIO + WORD-BOUNDARY ALIGNMENT (0% MUSIC, CLEAN BULGARIAN MALE VOICE)
+// PREMIUM GEMINI STUDIO TTS + ACOUSTIC SILENCE-LOCKED WORD SYNC (0% MUSIC)
 // ============================================================================
 
 export interface AdWordTiming {
@@ -592,6 +941,26 @@ async function probeMediaDurationSec(filePath: string): Promise<number> {
     const val = parseFloat(String(stdout || "").trim());
     if (Number.isFinite(val) && val > 0.5) return val;
   } catch {}
+
+  // Universal fallback using `ffmpeg -i` (works even when only @ffmpeg-installer/ffmpeg is present without ffprobe!)
+  const ffmpeg = resolveFfmpegBin();
+  try {
+    const { stderr } = await execFileAsync(ffmpeg, ["-i", filePath, "-f", "null", "-"], {
+      timeout: 15000,
+    });
+    const m = String(stderr || "").match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
+    if (m) {
+      const dur = parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseFloat(m[3]);
+      if (Number.isFinite(dur) && dur > 0.5) return dur;
+    }
+  } catch (err: any) {
+    const m = String(err?.stderr || "").match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
+    if (m) {
+      const dur = parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseFloat(m[3]);
+      if (Number.isFinite(dur) && dur > 0.5) return dur;
+    }
+  }
+
   return 0;
 }
 
@@ -600,17 +969,17 @@ function buildFallbackWordTimings(text: string, totalDurSec: number): AdWordTimi
   if (tokens.length === 0) return [];
   const weights = tokens.map((w) => {
     let c = 1 + w.replace(/[^\p{L}\p{N}]/gu, "").length * 0.52;
-    if (/[.!?]$/.test(w)) c += 3.0;
-    else if (/[,;:]$/.test(w)) c += 1.5;
+    if (/[.!?]$/.test(w)) c += 2.8;
+    else if (/[,;:]$/.test(w)) c += 1.4;
     return c;
   });
   const totalW = weights.reduce((a, b) => a + b, 0) || 1;
-  const usable = Math.max(1, totalDurSec - 0.25);
+  const usable = Math.max(1, totalDurSec - 0.18);
   let acc = 0;
   return tokens.map((word, idx) => {
-    const s = 0.08 + (acc / totalW) * usable;
+    const s = 0.06 + (acc / totalW) * usable;
     acc += weights[idx];
-    const e = 0.08 + (acc / totalW) * usable;
+    const e = 0.06 + (acc / totalW) * usable;
     return {
       word,
       start: Math.round(s * 1000) / 1000,
@@ -621,16 +990,69 @@ function buildFallbackWordTimings(text: string, totalDurSec: number): AdWordTimi
 
 async function synthesizeCleanBulgarianVoiceover(params: {
   spokenText: string;
+  preferredVoice: string;
   workDir: string;
 }): Promise<{
   audioPath: string;
   audioDurationSec: number;
   wordTimings: AdWordTiming[];
+  ttsEngineUsed: string;
+  voiceUsed: string;
   usedEdgeTts: boolean;
 }> {
   const normalizedText = convertBulgarianDigitsToWordsForTts(params.spokenText);
-  const txtFile = path.join(params.workDir, "narration.txt");
   const mp3File = path.join(params.workDir, "narration.mp3");
+
+  // 1. PRIMARY PREMIUM ENGINE: Google Gemini Studio TTS (192kbps Broadcast Mastered Male Voice!)
+  const safeVoice = (VERIFIED_MALE_PREMIUM_VOICES as readonly string[]).includes(
+    params.preferredVoice,
+  )
+    ? params.preferredVoice
+    : "Orus";
+
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      const geminiAudio = await synthesizeBulgarianGeminiTts({
+        text: normalizedText,
+        voiceName: safeVoice,
+      });
+
+      if (geminiAudio && geminiAudio.mp3Buffer.length > 3000) {
+        await fsp.writeFile(mp3File, geminiAudio.mp3Buffer);
+        const probedDur = await probeMediaDurationSec(mp3File);
+
+        if (probedDur >= 4.0) {
+          let wordTimings = buildFallbackWordTimings(params.spokenText, probedDur);
+          // Lock every word & sentence pause tightly to actual acoustic speech intervals via FFmpeg silencedetect!
+          try {
+            const intervals = await detectSpeechIntervals(mp3File, -34, 0.13);
+            if (intervals.length > 0) {
+              wordTimings = alignTimestampsToSpeech(wordTimings, intervals);
+            }
+          } catch (alignErr) {
+            console.warn("[nur-pazar-halal-ad] Silencedetect alignment fallback:", alignErr);
+          }
+
+          console.log(
+            `🎙️ [nur-pazar-halal-ad] Премиум глас готов: ${geminiAudio.modelUsed} (${geminiAudio.voiceName}, ${probedDur.toFixed(2)}s)`,
+          );
+          return {
+            audioPath: mp3File,
+            audioDurationSec: probedDur,
+            wordTimings,
+            ttsEngineUsed: geminiAudio.modelUsed,
+            voiceUsed: geminiAudio.voiceName,
+            usedEdgeTts: false,
+          };
+        }
+      }
+    } catch (gemErr) {
+      console.warn("[nur-pazar-halal-ad] Gemini Studio TTS fallback to Edge-TTS:", gemErr);
+    }
+  }
+
+  // 2. SECONDARY FALLBACK: Edge-TTS Neural Male Voice (only if GEMINI_API_KEY is absent/offline)
+  const txtFile = path.join(params.workDir, "narration.txt");
   const jsonFile = path.join(params.workDir, "narration_words.json");
   await fsp.writeFile(txtFile, normalizedText, "utf-8");
 
@@ -645,8 +1067,8 @@ async function synthesizeCleanBulgarianVoiceover(params: {
           txtFile,
           "--voice",
           "bg-BG-BorislavNeural",
-          "--rate=-4%",
-          "--pitch=-2Hz",
+          "--rate=-2%",
+          "--pitch=-1Hz",
           "--write-media",
           mp3File,
           "--write-json",
@@ -661,20 +1083,12 @@ async function synthesizeCleanBulgarianVoiceover(params: {
         const displayTokens = params.spokenText.split(/\s+/).filter(Boolean);
         let wordTimings: AdWordTiming[] = [];
 
-        if (Array.isArray(rawWords) && rawWords.length > 0) {
-          if (rawWords.length === displayTokens.length) {
-            wordTimings = rawWords.map((rw: any, i: number) => ({
-              word: displayTokens[i],
-              start: Number(rw.start) || 0,
-              end: Math.max(Number(rw.start) + 0.08, Number(rw.end) || 0.1),
-            }));
-          } else {
-            const lastEnd = Math.max(
-              probedDur,
-              Number(rawWords[rawWords.length - 1]?.end) || 18,
-            );
-            wordTimings = buildFallbackWordTimings(params.spokenText, lastEnd);
-          }
+        if (Array.isArray(rawWords) && rawWords.length > 0 && rawWords.length === displayTokens.length) {
+          wordTimings = rawWords.map((rw: any, i: number) => ({
+            word: displayTokens[i],
+            start: Number(rw.start) || 0,
+            end: Math.max(Number(rw.start) + 0.08, Number(rw.end) || 0.1),
+          }));
         } else {
           wordTimings = buildFallbackWordTimings(params.spokenText, probedDur || 20);
         }
@@ -687,6 +1101,8 @@ async function synthesizeCleanBulgarianVoiceover(params: {
           audioPath: mp3File,
           audioDurationSec: effectiveDur,
           wordTimings,
+          ttsEngineUsed: "edge-tts",
+          voiceUsed: "bg-BG-BorislavNeural",
           usedEdgeTts: true,
         };
       }
@@ -695,9 +1111,9 @@ async function synthesizeCleanBulgarianVoiceover(params: {
     }
   }
 
-  // Deterministic offline fallback (e.g. sandboxed CI test without internet): silent clean AAC track
+  // 3. DETERMINISTIC OFFLINE CI FALLBACK: Silent AAC track
   const ffmpeg = resolveFfmpegBin();
-  const estDur = Math.max(16, Math.round(params.spokenText.split(/\s+/).length * 0.38));
+  const estDur = Math.max(16, Math.round(params.spokenText.split(/\s+/).length * 0.36));
   const silentM4a = path.join(params.workDir, "silent_fallback.m4a");
   await execFileAsync(
     ffmpeg,
@@ -721,13 +1137,85 @@ async function synthesizeCleanBulgarianVoiceover(params: {
     audioPath: silentM4a,
     audioDurationSec: estDur,
     wordTimings: buildFallbackWordTimings(params.spokenText, estDur),
+    ttsEngineUsed: "silent_offline_fallback",
+    voiceUsed: "none",
     usedEdgeTts: false,
   };
 }
 
 // ============================================================================
+// MULTI-SHOT EDL BUILDER (7–8 DYNAMIC SHOTS SYNCED TO SENTENCE TIMESTAMPS!)
+// ============================================================================
+
+function buildDynamicCinemaShots(params: {
+  adPlan: NurPazarPreparedAdPlan;
+  wordTimings: AdWordTiming[];
+  act2StartSec: number;
+  totalDurationSec: number;
+}): NurCinemaShotPlan[] {
+  const { adPlan, wordTimings, act2StartSec, totalDurationSec } = params;
+  const templates = adPlan.shotTemplates;
+  const numAct1Shots = Math.max(4, templates.length);
+
+  // Compute sentence-aligned or evenly paced boundaries across Act 1 (each shot ~2.0s - 3.1s!)
+  const boundaries: number[] = [0];
+  let cursorWords = 0;
+  if (adPlan.storyBeatsBg.length === numAct1Shots && wordTimings.length > 8) {
+    for (let i = 0; i < numAct1Shots - 1; i++) {
+      cursorWords += adPlan.storyBeatsBg[i].split(/\s+/).filter(Boolean).length;
+      const w = wordTimings[Math.min(wordTimings.length - 1, cursorWords)];
+      const prev = boundaries[boundaries.length - 1];
+      const nextT = w ? clamp(w.start - 0.08, prev + 1.4, act2StartSec - 1.2) : prev + 2.4;
+      boundaries.push(Number(nextT.toFixed(2)));
+    }
+  } else {
+    for (let i = 1; i < numAct1Shots; i++) {
+      boundaries.push(Number(((act2StartSec * i) / numAct1Shots).toFixed(2)));
+    }
+  }
+  boundaries.push(Number(act2StartSec.toFixed(2)));
+
+  const shots: NurCinemaShotPlan[] = [];
+  for (let i = 0; i < numAct1Shots; i++) {
+    const tpl = templates[i % templates.length];
+    const zoomIn = i % 2 === 0;
+    shots.push({
+      shotIndex: i,
+      startSec: boundaries[i],
+      endSec: boundaries[i + 1],
+      sceneId: tpl.scene,
+      actionId: tpl.action,
+      outfitId: adPlan.outfitId,
+      hasKufi: adPlan.hasKufi,
+      cameraZoomStart: zoomIn ? 1.0 : 1.06,
+      cameraZoomEnd: zoomIn ? 1.065 : 1.0,
+      gagBadgeBg: tpl.gagBadgeBg,
+    });
+  }
+
+  // Keep a vibrant living background walking scene subtly moving behind Act 2 Boutique Showcase too!
+  shots.push({
+    shotIndex: numAct1Shots,
+    startSec: Number(act2StartSec.toFixed(2)),
+    endSec: totalDurationSec,
+    sceneId: "sunny_boulevard_walk",
+    actionId: "film_walk_brisk",
+    outfitId: adPlan.outfitId,
+    hasKufi: adPlan.hasKufi,
+    cameraZoomStart: 1.0,
+    cameraZoomEnd: 1.04,
+  });
+
+  return shots;
+}
+
+// ============================================================================
 // 60FPS CANVAS STORY + LUXURY BOUTIQUE PRODUCT SHOWCASE COMPOSITOR
 // ============================================================================
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -777,7 +1265,6 @@ function drawCoverImageInRoundedRect(
 
   if (img && img.width > 0 && img.height > 0) {
     if (containFullProduct) {
-      // 1. Warm darkened ambient backdrop fill so there are never ugly black bars
       const bgScale = Math.max(w / img.width, h / img.height) * 1.12;
       const bgW = img.width * bgScale;
       const bgH = img.height * bgScale;
@@ -785,7 +1272,6 @@ function drawCoverImageInRoundedRect(
       ctx.fillStyle = "rgba(28, 21, 16, 0.72)";
       ctx.fillRect(x, y, w, h);
 
-      // 2. Full uncropped product photo centered cleanly on the left-center stage (leaving room for price badge on right)
       const pad = 12;
       const fitScale = Math.min((w - pad * 2) / img.width, (h - pad * 2) / img.height) * zoom;
       const dw = img.width * fitScale;
@@ -853,7 +1339,7 @@ function groupWordsIntoCaptionChunks(words: AdWordTiming[]): CaptionChunk[] {
     buf.push(w);
     charCount += w.word.length + 1;
     const endsSentence = /[.!?;:]$/.test(w.word);
-    if (buf.length >= 6 || charCount >= 36 || endsSentence || i === words.length - 1) {
+    if (buf.length >= 6 || charCount >= 35 || endsSentence || i === words.length - 1) {
       chunks.push({
         startSec: buf[0].start,
         endSec: buf[buf.length - 1].end + 0.18,
@@ -871,139 +1357,30 @@ function groupWordsIntoCaptionChunks(words: AdWordTiming[]): CaptionChunk[] {
   return chunks;
 }
 
-function buildCommercialSabr2DStoryPlan(params: {
-  storyBeatsBg: [string, string, string];
-  productBeatsBg: [string, string];
-  act2StartSec: number;
-  totalDurationSec: number;
-}): Sabr2DStoryPlan {
-  const { storyBeatsBg, productBeatsBg, act2StartSec, totalDurationSec } = params;
-  const beat1End = Number((act2StartSec * 0.34).toFixed(2));
-  const beat2End = Number((act2StartSec * 0.68).toFixed(2));
-  const beat3End = Number(act2StartSec.toFixed(2));
-  const beat4End = Number((act2StartSec + (totalDurationSec - act2StartSec) * 0.54).toFixed(2));
-
-  const worlds: [
-    Sabr2DWorldId,
-    Sabr2DWorldId,
-    Sabr2DWorldId,
-    Sabr2DWorldId,
-    Sabr2DWorldId,
-  ] = [
-    "sabr_mountain_ascent",
-    "sabr_night_room",
-    "sabr_desert_lantern",
-    "sabr_opening_arch_doors",
-    "sabr_olive_cliff_dawn",
-  ];
-
-  const beats: Sabr2DBeatPlan[] = [
-    {
-      beatIndex: 0,
-      startSec: 0,
-      endSec: beat1End,
-      spokenText: storyBeatsBg[0],
-      worldId: worlds[0],
-      renderStyle: "cel_outlined",
-      action: "walk_suitcase",
-      prop: "briefcase",
-      kufiColor: "gold",
-      cameraMove: "slow_push_in",
-      transition: "cut",
-      weather: "glow_motes",
-    },
-    {
-      beatIndex: 1,
-      startSec: beat1End,
-      endSec: beat2End,
-      spokenText: storyBeatsBg[1],
-      worldId: worlds[1],
-      renderStyle: "cel_outlined",
-      action: "turn_from_phone",
-      prop: "none",
-      kufiColor: "gold",
-      cameraMove: "parallax_drift",
-      transition: "dissolve",
-      weather: "glow_motes",
-    },
-    {
-      beatIndex: 2,
-      startSec: beat2End,
-      endSec: beat3End,
-      spokenText: storyBeatsBg[2],
-      worldId: worlds[2],
-      renderStyle: "cel_outlined",
-      action: "lantern_walk",
-      prop: "lantern",
-      kufiColor: "gold",
-      cameraMove: "wide_to_hero",
-      transition: "dissolve",
-      weather: "stars",
-    },
-    {
-      beatIndex: 3,
-      startSec: beat3End,
-      endSec: beat4End,
-      spokenText: productBeatsBg[0],
-      worldId: worlds[3],
-      renderStyle: "cel_outlined",
-      action: "symbolic_only",
-      prop: "none",
-      kufiColor: "none",
-      cameraMove: "slow_push_in",
-      transition: "dissolve",
-      weather: "light_rays",
-    },
-    {
-      beatIndex: 4,
-      startSec: beat4End,
-      endSec: totalDurationSec,
-      spokenText: productBeatsBg[1],
-      worldId: worlds[4],
-      renderStyle: "cel_outlined",
-      action: "symbolic_only",
-      prop: "none",
-      kufiColor: "none",
-      cameraMove: "steady_contemplate",
-      transition: "dissolve",
-      weather: "glow_motes",
-    },
-  ];
-
-  return {
-    version: "sabr_2d_v1",
-    totalDurationSec,
-    primaryTheme: "nur_pazar_halal_story",
-    headerArabic: "", // STRICT: ZERO Arabic religious header on commercial ads!
-    beats,
-  };
-}
-
 function drawTopTransparentBoutiqueBadge(
   ctx: any,
   headlineBg: string,
+  shotCounterText: string,
   tSec: number,
   displayFont: string,
   bodyFont: string,
 ) {
-  // Strictly inside TIKTOK_SAFE_ZONE (y >= 265px, x within 90..920px)
   const enter = easeOutCubic(clamp01(tSec / 0.35));
   const yOffset = (1 - enter) * -14;
 
   ctx.save();
   ctx.globalAlpha = 0.96 * enter;
 
-  // Top dark espresso pill with warm gold border: НУР ПАЗАР • NURPAZAR.COM
-  const pillW = 470;
+  const pillW = 486;
   const pillH = 48;
   const pillX = 500 - pillW / 2;
   const pillY = 268 + yOffset;
 
   drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 24);
-  ctx.fillStyle = "rgba(24, 18, 14, 0.88)";
+  ctx.fillStyle = "rgba(24, 18, 14, 0.90)";
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = "rgba(197, 155, 95, 0.85)";
+  ctx.strokeStyle = "rgba(197, 155, 95, 0.88)";
   ctx.stroke();
 
   ctx.font = `800 20px ${displayFont}`;
@@ -1012,11 +1389,14 @@ function drawTopTransparentBoutiqueBadge(
   ctx.textBaseline = "middle";
   ctx.fillText("НУР ПАЗАР  •  NURPAZAR.COM", 500, pillY + pillH / 2 + 1);
 
-  // Clean campaign subtitle line right below pill
   if (headlineBg) {
-    ctx.font = `700 18px ${bodyFont}`;
-    ctx.fillStyle = "rgba(255, 248, 237, 0.86)";
-    ctx.fillText(headlineBg, 500, pillY + pillH + 22);
+    const subText = shotCounterText ? `${headlineBg}  •  ${shotCounterText}` : headlineBg;
+    drawRoundedRect(ctx, 130, pillY + pillH + 6, 740, 30, 15);
+    ctx.fillStyle = "rgba(24, 18, 14, 0.62)";
+    ctx.fill();
+    ctx.font = `700 16px ${bodyFont}`;
+    ctx.fillStyle = "#FFF8ED";
+    ctx.fillText(subText, 500, pillY + pillH + 22);
   }
   ctx.restore();
 }
@@ -1032,12 +1412,11 @@ function drawSynchronizedStoryCaptions(
   if (!active || active.words.length === 0) return;
 
   const localT = Math.max(0, tSec - active.startSec);
-  const alpha = clamp01(localT / 0.12);
-  const riseY = (1 - easeOutCubic(clamp01(localT / 0.18))) * 8;
+  const alpha = clamp01(localT / 0.11);
+  const riseY = (1 - easeOutCubic(clamp01(localT / 0.16))) * 8;
 
-  // Split chunk words into 1 or 2 balanced lines within safe width 760px (x = 120..880)
   ctx.save();
-  const fontSize = isShowcaseAct ? 33 : 38;
+  const fontSize = isShowcaseAct ? 33 : 37;
   ctx.font = `800 ${fontSize}px ${displayFont}`;
 
   const lines: AdWordTiming[][] = [];
@@ -1060,15 +1439,17 @@ function drawSynchronizedStoryCaptions(
   if (curLine.length > 0) lines.push(curLine);
 
   const centerX = 500;
-  const baseY = (isShowcaseAct ? 372 : 395) + riseY;
+  const baseY = (isShowcaseAct ? 378 : 400) + riseY;
   const lineH = fontSize + 13;
 
-  // Subtle dark scrim behind caption lines for 100% legibility across all worlds
   const boxH = lines.length * lineH + 24;
   drawRoundedRect(ctx, 92, baseY - 28, 816, boxH, 18);
-  ctx.fillStyle = isShowcaseAct ? "rgba(20, 15, 11, 0.78)" : "rgba(15, 12, 10, 0.56)";
+  ctx.fillStyle = isShowcaseAct ? "rgba(20, 15, 11, 0.84)" : "rgba(18, 14, 11, 0.74)";
   ctx.globalAlpha = alpha;
   ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(197, 155, 95, 0.42)";
+  ctx.stroke();
 
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
@@ -1093,12 +1474,12 @@ function drawSynchronizedStoryCaptions(
           fontSize + padY * 2,
           10,
         );
-        ctx.fillStyle = "rgba(197, 155, 95, 0.32)";
+        ctx.fillStyle = "rgba(197, 155, 95, 0.36)";
         ctx.fill();
       }
 
       ctx.lineWidth = 5;
-      ctx.strokeStyle = "rgba(12, 9, 7, 0.92)";
+      ctx.strokeStyle = "rgba(12, 9, 7, 0.94)";
       ctx.strokeText(w.word, cursorX, y);
 
       ctx.fillStyle = isSpokenNow ? "#F7D58B" : "#FFFDF9";
@@ -1133,19 +1514,15 @@ function drawBoutiqueProductShowcaseAct2(params: {
   } = params;
   const actLocalT = Math.max(0, tSec - act2StartSec);
   const actDur = Math.max(3, totalDurationSec - act2StartSec);
-  const enterAlpha = easeOutCubic(clamp01(actLocalT / 0.42));
+  const enterAlpha = easeOutCubic(clamp01(actLocalT / 0.38));
 
   ctx.save();
-
-  // Warm dark espresso backdrop scrim over the living 2D courtyard world
-  ctx.fillStyle = `rgba(22, 17, 13, ${(0.64 * enterAlpha).toFixed(3)})`;
+  ctx.fillStyle = `rgba(22, 17, 13, ${(0.68 * enterAlpha).toFixed(3)})`;
   ctx.fillRect(0, 0, W, H);
 
-  // Strictly obey TIKTOK_SAFE_ZONE: x in [82..918] (clear of right rail x=940+), y in [485..1445] (clear of bottom captions y=1480+)
   const cardLeft = 82;
-  const cardWidth = 836; // right edge = 918px (< 940px TikTok right icon rail!)
+  const cardWidth = 836; // strictly left of x=940 TikTok right icon rail!
 
-  // Determine active featured product (rotates smoothly if multiple products, or shows rug 3-photo gallery!)
   const isSingleRug = products.length === 1 && products[0].type === "rug";
   let heroProd = products[0];
   let heroImgKey = heroProd.imageFile;
@@ -1174,11 +1551,10 @@ function drawBoutiqueProductShowcaseAct2(params: {
     photoStepLabel = heroProd.badgeBg;
   }
 
-  const cardSpring = easeOutBackSoft(clamp01(actLocalT / 0.52));
-  const cardY = 492 + (1 - cardSpring) * 42;
+  const cardSpring = easeOutBackSoft(clamp01(actLocalT / 0.48));
+  const cardY = 492 + (1 - cardSpring) * 40;
   const cardH = 684;
 
-  // Main luxury travertine-espresso showcase card
   ctx.globalAlpha = enterAlpha;
   drawRoundedRect(ctx, cardLeft, cardY, cardWidth, cardH, 28);
   const grad = ctx.createLinearGradient(cardLeft, cardY, cardLeft, cardY + cardH);
@@ -1187,10 +1563,9 @@ function drawBoutiqueProductShowcaseAct2(params: {
   ctx.fillStyle = grad;
   ctx.fill();
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "rgba(197, 155, 95, 0.88)";
+  ctx.strokeStyle = "rgba(197, 155, 95, 0.90)";
   ctx.stroke();
 
-  // Top gold accent bar
   drawRoundedRect(ctx, cardLeft + 26, cardY + 20, cardWidth - 52, 42, 12);
   ctx.fillStyle = "rgba(197, 155, 95, 0.18)";
   ctx.fill();
@@ -1200,28 +1575,26 @@ function drawBoutiqueProductShowcaseAct2(params: {
   ctx.textBaseline = "middle";
   ctx.fillText(photoStepLabel, cardLeft + cardWidth / 2, cardY + 41);
 
-  // Real product image frame with gentle 60fps float zoom (uncropped bottle+box for perfumes, full edge-to-edge for wide rug shots)
   const imgX = cardLeft + 26;
   const imgY = cardY + 76;
   const imgW = cardWidth - 52;
   const imgH = 398;
-  const subtleZoom = 1.0 + 0.025 * Math.sin(actLocalT * 0.85);
+  const subtleZoom = 1.0 + 0.03 * Math.sin(actLocalT * 1.15);
   const loadedHero = loadedImages.get(heroImgKey);
   const useContain = heroProd.type === "perfume" && heroProd.id !== "hero-musk-collection";
   drawCoverImageInRoundedRect(ctx, loadedHero, imgX, imgY, imgW, imgH, 20, subtleZoom, useContain);
 
   ctx.lineWidth = 1.6;
-  ctx.strokeStyle = "rgba(245, 212, 155, 0.42)";
+  ctx.strokeStyle = "rgba(245, 212, 155, 0.45)";
   drawRoundedRect(ctx, imgX, imgY, imgW, imgH, 20);
   ctx.stroke();
 
-  // Honest Price Pill floating cleanly at bottom-right of image
   const pricePillW = 248;
   const pricePillH = 74;
   const pricePillX = imgX + imgW - pricePillW - 14;
   const pricePillY = imgY + imgH - pricePillH - 14;
   drawRoundedRect(ctx, pricePillX, pricePillY, pricePillW, pricePillH, 16);
-  ctx.fillStyle = "rgba(24, 18, 14, 0.94)";
+  ctx.fillStyle = "rgba(24, 18, 14, 0.95)";
   ctx.fill();
   ctx.lineWidth = 2.2;
   ctx.strokeStyle = "#E7BE7E";
@@ -1236,10 +1609,9 @@ function drawBoutiqueProductShowcaseAct2(params: {
     pricePillY + 28,
   );
   ctx.font = `700 17px ${bodyFont}`;
-  ctx.fillStyle = "rgba(255, 248, 237, 0.86)";
+  ctx.fillStyle = "rgba(255, 248, 237, 0.88)";
   ctx.fillText(heroProd.priceBgnText, pricePillX + pricePillW / 2, pricePillY + 55);
 
-  // Thumbnail mini-strip when multiple products exist
   if (products.length > 1) {
     const thumbSize = 62;
     const gap = 10;
@@ -1255,7 +1627,6 @@ function drawBoutiqueProductShowcaseAct2(params: {
     });
   }
 
-  // Product Name + Honest Specs below image
   ctx.textAlign = "left";
   ctx.font = `800 29px ${displayFont}`;
   ctx.fillStyle = "#FFFDF9";
@@ -1268,54 +1639,68 @@ function drawBoutiqueProductShowcaseAct2(params: {
     ctx.fillText(ln, cardLeft + 30, imgY + imgH + 84 + lIdx * 28);
   });
 
-  // Honest Delivery & Bio Link CTA Card (inside y = 1196..1430, strictly above y = 1480 bottom caption rail!)
-  const ctaDelay = 0.25;
-  const ctaEnter = easeOutBackSoft(clamp01((actLocalT - ctaDelay) / 0.48));
+  // Progressive 3-step delivery & Bio-Link CTA Card (Act 2B)
+  const ctaDelay = 0.22;
+  const ctaEnter = easeOutBackSoft(clamp01((actLocalT - ctaDelay) / 0.45));
   if (ctaEnter > 0.01) {
     const ctaY = 1196 + (1 - ctaEnter) * 28;
-    const ctaH = 224;
-    ctx.globalAlpha = enterAlpha * clamp01((actLocalT - ctaDelay) / 0.32);
+    const ctaH = 228;
+    ctx.globalAlpha = enterAlpha * clamp01((actLocalT - ctaDelay) / 0.30);
 
     drawRoundedRect(ctx, cardLeft, ctaY, cardWidth, ctaH, 24);
     ctx.fillStyle = "rgba(28, 21, 16, 0.96)";
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = "rgba(197, 155, 95, 0.82)";
+    ctx.strokeStyle = "rgba(197, 155, 95, 0.84)";
     ctx.stroke();
 
-    ctx.textAlign = "center";
-    ctx.font = `700 21px ${bodyFont}`;
-    ctx.fillStyle = "#F8EFE2";
-    ctx.fillText(
-      "✦  Еконт & Спиди с опция ПРЕГЛЕД преди плащане  ✦",
-      cardLeft + cardWidth / 2,
-      ctaY + 42,
-    );
+    // Animated 3-pill step progression (① nurpazar.com -> ② Еконт & Спиди -> ③ Опция Преглед)
+    const steps = ["① Избери в сайта", "② Еконт & Спиди", "③ Преглед на място"];
+    const stepW = 248;
+    const stepGap = 16;
+    const startStepX = cardLeft + (cardWidth - (stepW * 3 + stepGap * 2)) / 2;
+    const activeStep = Math.floor((actLocalT * 1.4) % 3);
+    steps.forEach((st, idx) => {
+      const sx = startStepX + idx * (stepW + stepGap);
+      const sy = ctaY + 20;
+      const isLit = idx === activeStep || actLocalT > actDur * 0.55;
+      drawRoundedRect(ctx, sx, sy, stepW, 42, 12);
+      ctx.fillStyle = isLit ? "rgba(197, 155, 95, 0.26)" : "rgba(255, 255, 255, 0.06)";
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = isLit ? "#E7BE7E" : "rgba(255,255,255,0.18)";
+      ctx.stroke();
+      ctx.font = `700 17px ${bodyFont}`;
+      ctx.fillStyle = isLit ? "#FFE3AD" : "#E5D6C3";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(st, sx + stepW / 2, sy + 21);
+    });
 
-    ctx.font = `600 17px ${bodyFont}`;
+    ctx.textAlign = "center";
+    ctx.font = `600 16px ${bodyFont}`;
     ctx.fillStyle = "rgba(226, 210, 188, 0.82)";
     ctx.fillText(
       "(куриерската доставка е за сметка на купувача)",
       cardLeft + cardWidth / 2,
-      ctaY + 74,
+      ctaY + 86,
     );
 
-    // Highlighted Gold Button Banner pointing to Profile Bio Link
     const btnX = cardLeft + 34;
-    const btnY = ctaY + 106;
+    const btnY = ctaY + 112;
     const btnW = cardWidth - 68;
     const btnH = 92;
-    const pulse = 0.5 + 0.5 * Math.sin(actLocalT * 3.1);
+    const pulse = 0.5 + 0.5 * Math.sin(actLocalT * 3.3);
 
     drawRoundedRect(ctx, btnX, btnY, btnW, btnH, 18);
     const btnGrad = ctx.createLinearGradient(btnX, btnY, btnX + btnW, btnY);
     btnGrad.addColorStop(0, "#B8894A");
-    btnGrad.addColorStop(0.5, "#DFB574");
+    btnGrad.addColorStop(0.5, "#E4BB7A");
     btnGrad.addColorStop(1, "#B8894A");
     ctx.fillStyle = btnGrad;
     ctx.fill();
 
-    ctx.lineWidth = 2 + pulse * 1.2;
+    ctx.lineWidth = 2 + pulse * 1.3;
     ctx.strokeStyle = "#FFF2D6";
     ctx.stroke();
 
@@ -1338,6 +1723,9 @@ export interface RenderNurPazarHalalAdResult {
   durationSec: number;
   fps: number;
   sizeMb: number;
+  shotCount: number;
+  ttsEngineUsed: string;
+  voiceUsed: string;
   plan: NurPazarPreparedAdPlan;
   usedEdgeTts: boolean;
 }
@@ -1345,6 +1733,7 @@ export interface RenderNurPazarHalalAdResult {
 export async function renderNurPazarHalalStoryAdToMp4(params: {
   campaignId?: string;
   customNote?: string;
+  voiceChoice?: NurPremiumVoiceChoice | string;
   outputDir: string;
   filePrefix?: string;
   fps?: 30 | 60;
@@ -1355,15 +1744,17 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
   const workDir = await fsp.mkdtemp(path.join(os.tmpdir(), "nur-pazar-2d-ad-"));
 
   try {
-    // 1. Build & Audit 100% Salafi Halal Commercial Story Plan (0% Quran/Hadith, 0% oaths)
+    // 1. Build & Audit Fresh Comedic Everyday 2D Story Plan (Different Story Every Render!)
     const adPlan = await buildNurPazarHalalAdScriptPlan({
       campaignId: params.campaignId,
       customNote: params.customNote,
+      voiceChoice: params.voiceChoice,
     });
 
-    // 2. Synthesize Clean Bulgarian Male Voiceover (0% music) + Word Timings
+    // 2. Synthesize Studio-Grade Bulgarian Male Voiceover via Gemini Studio TTS (0% music)
     const ttsRes = await synthesizeCleanBulgarianVoiceover({
       spokenText: adPlan.fullSpokenScriptBg,
+      preferredVoice: adPlan.preferredVoice,
       workDir,
     });
 
@@ -1371,15 +1762,17 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
     const storyWordCount = adPlan.storyBeatsBg.join(" ").split(/\s+/).filter(Boolean).length;
     const act2Word = ttsRes.wordTimings[Math.min(ttsRes.wordTimings.length - 1, storyWordCount)];
     const act2StartSec = act2Word
-      ? Math.max(6.5, Math.min(totalDurationSec - 6.0, act2Word.start - 0.15))
-      : Number((totalDurationSec * 0.58).toFixed(2));
+      ? Math.max(7.2, Math.min(totalDurationSec - 6.2, act2Word.start - 0.12))
+      : Number((totalDurationSec * 0.60).toFixed(2));
 
-    const sabrStoryPlan = buildCommercialSabr2DStoryPlan({
-      storyBeatsBg: adPlan.storyBeatsBg,
-      productBeatsBg: adPlan.productBeatsBg,
+    const cinemaShots = buildDynamicCinemaShots({
+      adPlan,
+      wordTimings: ttsRes.wordTimings,
       act2StartSec,
       totalDurationSec,
     });
+    // Total distinct visual shots = Act 1 animated shots + 2 Act 2 showcase beats (Product Reveal + Delivery Checklist)
+    const totalShotCount = cinemaShots.length - 1 + 2;
     const captionChunks = groupWordsIntoCaptionChunks(ttsRes.wordTimings);
 
     // 3. Load @napi-rs/canvas, Cyrillic Fonts & Real Nur Pazar Product Photos
@@ -1420,7 +1813,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       }
     }
 
-    // 4. Stream 1080×1920 @ 60fps RGBA frames directly into FFmpeg + Mux clean voiceover
+    // 4. Stream 1080×1920 @ 60fps RGBA frames directly into FFmpeg + Mux studio voiceover
     const ffmpeg = resolveFfmpegBin();
     const { spawn } = await import("node:child_process");
     const safePrefix =
@@ -1440,7 +1833,6 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
 
     const canvas = canvasMod.createCanvas(W, H);
     const ctx = canvas.getContext("2d");
-    const offscreenFactory = (w: number, h: number) => canvasMod.createCanvas(w, h);
 
     const ffArgs = [
       "-y",
@@ -1500,18 +1892,20 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
             const isSpoken = ttsRes.wordTimings.some(
               (w) => tSec >= w.start && tSec <= w.end,
             );
-            const voiceEnergy = isSpoken ? 0.68 : 0.16;
-
-            // Render Pure 2D @sabr.stories4 living background + faceless 2D character (Act 1)
-            renderSabr2DWorldFrame(
-              ctx,
-              sabrStoryPlan,
-              tSec,
-              voiceEnergy,
-              offscreenFactory,
-            );
+            const voiceEnergy = isSpoken ? 0.72 : 0.16;
 
             const inShowcaseAct = tSec >= act2StartSec;
+
+            // Render Film-Grade 2D Everyday Cartoon World + Zero-Slip IK Walk Hero + Visual Gags
+            renderNurCinemaStoryFrame({
+              ctx,
+              shots: cinemaShots,
+              tSec,
+              voiceEnergy,
+              displayFont,
+              hideHero: inShowcaseAct,
+            });
+
             if (inShowcaseAct) {
               drawBoutiqueProductShowcaseAct2({
                 ctx,
@@ -1525,10 +1919,17 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
               });
             }
 
-            // Always render transparent top Nur Pazar boutique badge from 0.0s + synced Bulgarian captions
+            const activeShotIdx = cinemaShots.findIndex(
+              (s) => tSec >= s.startSec && tSec < s.endSec,
+            );
+            const shotBadge = !inShowcaseAct && activeShotIdx >= 0
+              ? `СЦЕНА ${activeShotIdx + 1}/${cinemaShots.length - 1}`
+              : "";
+
             drawTopTransparentBoutiqueBadge(
               ctx,
               adPlan.campaign.topHeadlineBg,
+              shotBadge,
               tSec,
               displayFont,
               bodyFont,
@@ -1564,7 +1965,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       })();
     });
 
-    // 5. Mux clean voiceover MP3/M4A with 1080p60 H.264 stream (-c:v copy, 0% background music!)
+    // 5. Mux Clean Studio Bulgarian Voiceover + Faststart MP4 (0% music)
     await execFileAsync(
       ffmpeg,
       [
@@ -1585,33 +1986,40 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
         "192k",
         "-ar",
         "44100",
-        "-t",
-        String(totalDurationSec),
+        "-ac",
+        "2",
         "-movflags",
         "+faststart",
+        "-t",
+        String(totalDurationSec),
         finalMp4Path,
       ],
-      { timeout: 45000 },
+      { timeout: 60000 },
     );
 
-    const metadataText = [
-      `МАГАЗИН: НУР ПАЗАР (https://nurpazar.com)`,
-      `КАМПАНИЯ: ${adPlan.campaign.labelBg}`,
-      `САЛАФИ ХАЛАЛ ОДИТ: 100% ИЗПЪЛНЕН (0% Коран/Хадис в реклама • 0% Музика • 0% Лица • 0% Клетви)`,
-      `ПРОСЛЕДЯВАЩ ЛИНК ЗА TIKTOK БИО: ${adPlan.campaign.deepLinkUrl}`,
-      "",
-      "=== TIKTOK ОПИСАНИЕ И ХАШТАГОВЕ ===",
+    if (!fs.existsSync(coverPath)) {
+      const jpgBuf = await canvas.encode("jpeg", 90);
+      await fsp.writeFile(coverPath, jpgBuf);
+    }
+
+    const fullCaptionDoc = [
       adPlan.captionBg,
       "",
-      "=== ПЪРВИ ЗАКАЧЕН КОМЕНТАР ===",
+      "--- ПЪРВИ КОМЕНТАР (ЗА ЗАКАЧАНЕ / PIN) ---",
       adPlan.pinnedCommentBg,
       "",
-      "=== ОЗВУЧЕН ТЕКСТ (100% БЪЛГАРСКИ ГЛАС БЕЗ МУЗИКА) ===",
-      adPlan.fullSpokenScriptBg,
+      `--- ПРОСЛЕДЯВАЩ ЛИНК ЗА БИОТО НА ПРОФИЛА ---`,
+      adPlan.campaign.deepLinkUrl,
+      "",
+      `--- СТУДИЕН РЕЖИСЬОРСКИ ДОКЛАД ---`,
+      `СЮЖЕТЕН АРХЕТИП: ${adPlan.storyArchetypeId} (AI Сценарий: ${adPlan.usedCustomAi ? "ДА" : "Архетип"})`,
+      `ПРЕМИУМ ГЛАС: ${ttsRes.ttsEngineUsed} (${ttsRes.voiceUsed})`,
+      `БРОЙ СЦЕНИ / КАДРИ: ${totalShotCount} динамични кадъра + Zero-Slip IK филмова походка`,
+      `САЛАФИ ХАЛАЛ ОДИТ: 100% ИЗПЪЛНЕН (0% Коран/Хадис в реклама • 0% Музика • 0% Лица • 0% Клетви)`,
     ].join("\n");
-    await fsp.writeFile(captionPath, metadataText, "utf-8");
+    await fsp.writeFile(captionPath, fullCaptionDoc, "utf-8");
 
-    if (params.onProgress) params.onProgress(100);
+    params.onProgress?.(100);
     const stat = await fsp.stat(finalMp4Path);
 
     return {
@@ -1621,6 +2029,9 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       durationSec: totalDurationSec,
       fps,
       sizeMb: Number((stat.size / (1024 * 1024)).toFixed(2)),
+      shotCount: totalShotCount,
+      ttsEngineUsed: ttsRes.ttsEngineUsed,
+      voiceUsed: ttsRes.voiceUsed,
       plan: adPlan,
       usedEdgeTts: ttsRes.usedEdgeTts,
     };

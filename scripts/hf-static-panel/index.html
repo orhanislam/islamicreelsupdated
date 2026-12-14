@@ -317,7 +317,7 @@
         <span class="pill gold">🛡️ Вариант 2: 0% Коран/Хадис • 0% Музика • 0% Лица • Отделно от Да'уата</span>
       </div>
       <p class="hint" style="margin-top:0; margin-bottom:10px; color:#e2e8f0;">
-        Напълно отделен генератор по Салафи фикх: <strong>не засяга 24/7 Да'уа Автопилота</strong> и не смесва аяти/хадиси с търговия. Създава 2D житейско стори с безликия герой + анимирана витрина с <strong>реалните снимки и цени от nurpazar.com</strong> (Муск 6 ml рол-он <strong>10 €</strong> • Кадифен килим <strong>15 €</strong> • Еконт/Спиди с Преглед).
+        <strong>Всеки път РАЗЛИЧНО ново 2D стори с чист ежедневен хумор!</strong> Включва <strong>премиум глас от Google Gemini Studio TTS</strong>, 6–7 динамични кадъра, <strong>истинска филмова IK походка без плъзгане</strong> и витрина с реалните снимки и цени от <strong>nurpazar.com</strong> (10 € / 15 €).
       </p>
 
       <div class="row">
@@ -336,6 +336,27 @@
           </select>
         </div>
         <div>
+          <label>🎙️ Премиум Глас (Gemini Studio TTS):</label>
+          <select id="npVoiceSelect">
+            <option value="auto_premium" selected>✨ Автоматичен Премиум Глас (според сторито)</option>
+            <option value="Puck">😄 Puck — Жив и забавен разказвач с хумор</option>
+            <option value="Orus">🎙️ Orus — Топъл и уверен рекламен глас</option>
+            <option value="Charon">🎬 Charon — Дълбок филмов баритон</option>
+            <option value="Iapetus">🔊 Iapetus — Кристално чист студиен диктор</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>✍️ Идея за шега / житейски акцент по желание:</label>
+          <input
+            type="text"
+            id="npCustomNoteInput"
+            placeholder="Автоматично: всеки път измисля различно ново забавно стори..."
+          />
+        </div>
+        <div>
           <label>📤 Качване или Преглед:</label>
           <select id="npPostModeSelect">
             <option value="RENDER_ONLY" selected>📥 Само рендер на MP4 за преглед и сваляне (Препоръчано)</option>
@@ -345,20 +366,13 @@
         </div>
       </div>
 
-      <label>✍️ Допълнителен житейски акцент по желание (без Коран/хадиси):</label>
-      <input
-        type="text"
-        id="npCustomNoteInput"
-        placeholder="Остави празно за готовия проверен български стори сценарий..."
-      />
-
       <button
         class="btn btn-primary"
         id="startNurPazarAdBtn"
         type="button"
         style="background: linear-gradient(90deg, #d9a45b, #f5c76b); color: #1a120b;"
       >
-        🛍️ Генерирай 1080p60 Халал 2D Стори Реклама за Нур Пазар (~2 мин)
+        🛍️ Генерирай Ново 1080p60 2D Стори с Премиум Глас (~2 мин)
       </button>
       <div id="npAdToast" class="toast"></div>
 
@@ -369,8 +383,8 @@
         <button class="btn btn-outline" id="copyNpCampaignLinkBtn" type="button">
           🔗 Копирай Проследяващ TikTok Линк за Сайта
         </button>
-        <a class="btn btn-outline" href="https://nurpazar.com/admin.html" target="_blank" rel="noopener noreferrer">
-          📊 Отвори Админ Панела на Нур Пазар ↗
+        <a class="btn btn-outline" href="https://nurpazar.com/admin.html#ads" target="_blank" rel="noopener noreferrer">
+          📊 Отвори 2D Реклами в Админ Панела на Нур Пазар ↗
         </a>
       </div>
 
@@ -1255,6 +1269,7 @@
       btn.disabled = true;
       try {
         const campaign = el("npCampaignSelect").value;
+        const voiceChoice = el("npVoiceSelect")?.value || "auto_premium";
         const postMode = el("npPostModeSelect").value;
         const customNote = el("npCustomNoteInput").value.trim();
 
@@ -1270,6 +1285,7 @@
                 campaign,
                 post_mode: postMode,
                 custom_note: customNote,
+                voice_choice: voiceChoice,
               },
             }),
           }

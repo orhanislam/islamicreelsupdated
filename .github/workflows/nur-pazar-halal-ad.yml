@@ -29,10 +29,21 @@ on:
           - SELF_ONLY
           - DIRECT_POST
       custom_note:
-        description: "Допълнителен фокус по желание (остави празно за проверения сценарий)"
+        description: "Допълнителен фокус по желание (остави празно за различно ново AI стори с хумор)"
         required: false
         default: ""
         type: string
+      voice_choice:
+        description: "Премиум мъжки студиен глас (Google Gemini Studio TTS)"
+        required: false
+        default: "auto_premium"
+        type: choice
+        options:
+          - auto_premium
+          - Orus
+          - Puck
+          - Charon
+          - Iapetus
 
 concurrency:
   group: nur-pazar-halal-2d-ad
@@ -79,6 +90,7 @@ jobs:
           INPUT_CAMPAIGN: ${{ github.event.inputs.campaign || 'musk_collection' }}
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode || 'RENDER_ONLY' }}
           INPUT_CUSTOM_NOTE: ${{ github.event.inputs.custom_note || '' }}
+          INPUT_VOICE: ${{ github.event.inputs.voice_choice || 'auto_premium' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TIKTOK_COOKIES_TXT: ${{ secrets.TIKTOK_COOKIES_TXT }}
           TIKTOK_COOKIES_BASE64: ${{ secrets.TIKTOK_COOKIES_BASE64 }}

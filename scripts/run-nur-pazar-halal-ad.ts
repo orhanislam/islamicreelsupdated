@@ -69,6 +69,7 @@ async function uploadToLocalTikTokDaemon(params: {
 async function main() {
   const campaignId = (process.env.INPUT_CAMPAIGN || "musk_collection").trim();
   const customNote = (process.env.INPUT_CUSTOM_NOTE || "").trim() || undefined;
+  const voiceChoice = (process.env.INPUT_VOICE || "auto_premium").trim();
   const postModeRaw = (process.env.INPUT_POST_MODE || "RENDER_ONLY").trim().toUpperCase();
   const postMode =
     postModeRaw === "DIRECT_POST" || postModeRaw === "SELF_ONLY" || postModeRaw === "MEDIA_UPLOAD"
@@ -80,9 +81,10 @@ async function main() {
   await fs.mkdir(outDir, { recursive: true });
 
   console.log("==================================================================");
-  console.log("🛍️ НУР ПАЗАР (nurpazar.com) — Халал 2D Стори Реклама (1080p60)");
+  console.log("🛍️ НУР ПАЗАР (nurpazar.com) — Халал 2D Филмова Стори Реклама (1080p60)");
   console.log("   🛡️ Салафи Халал Защита: 0% Коран/Хадис • 0% Музика • 0% Лица • 0% Клетви");
   console.log(`   📦 Кампания: ${campaignId}`);
+  console.log(`   🎙️ Премиум Глас: ${voiceChoice}`);
   if (customNote) console.log(`   ✍️ Допълнителна бележка: ${customNote}`);
   console.log(`   📤 Режим: ${postMode}`);
   console.log("==================================================================");
@@ -90,6 +92,7 @@ async function main() {
   const res = await renderNurPazarHalalStoryAdToMp4({
     campaignId,
     customNote,
+    voiceChoice,
     outputDir: outDir,
     filePrefix: `nurpazar_${campaignId}`,
     fps: fpsNum,
@@ -99,7 +102,7 @@ async function main() {
   });
 
   console.log(
-    `✅ Рендирано MP4 видео: ${path.basename(res.mp4Path)} (${res.sizeMb} MB, ${res.durationSec}s @ ${res.fps}fps)`,
+    `✅ Рендирано MP4 видео: ${path.basename(res.mp4Path)} (${res.sizeMb} MB, ${res.durationSec}s @ ${res.fps}fps, ${res.shotCount} кадъра, глас=${res.ttsEngineUsed}/${res.voiceUsed})`,
   );
 
   let tiktokPublished = false;
@@ -135,6 +138,10 @@ async function main() {
         salafiHalalFirewall: "PASSED (0% Quran/Hadith in commercial ad, 0% music, 0% faces, 0% oaths)",
         campaignId: res.plan.campaign.id,
         campaignLabel: res.plan.campaign.labelBg,
+        storyArchetypeId: res.plan.storyArchetypeId,
+        shotCount: res.shotCount,
+        ttsEngineUsed: res.ttsEngineUsed,
+        voiceUsed: res.voiceUsed,
         deepLinkUrl: res.plan.campaign.deepLinkUrl,
         durationSec: res.durationSec,
         fps: res.fps,
