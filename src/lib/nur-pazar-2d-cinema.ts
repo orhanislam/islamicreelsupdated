@@ -339,66 +339,132 @@ export function solveCinemaTwoBoneIK(
   };
 
   // ANATOMICAL ARM GUARD (arms use bendDir = -1; legs use +1 and are untouched):
-  // Prevents BOTH upward-folded elbows AND horizontal behind-the-back "chicken-wing" arms
-  // when a hand target sits close behind/beside the torso.
+  // Guarantees zero inverted forward-sticking elbows (`u × f <= 0` always — NEVER Solution B `baseAngle - angleA`),
+  // zero horizontal behind-the-back chicken-wings, exact hand lock for forward targets, and C1-smooth 2.5D
+  // Z-foreshortening when a hand rests close to the chest/heart/belly/waist/hip.
   if (bendDir === -1) {
-    const normRad = (a: number): number => {
-      let r = a;
-      while (r > Math.PI) r -= Math.PI * 2;
-      while (r < -Math.PI) r += Math.PI * 2;
-      return r;
-    };
-    const MIN_UPPER_ANGLE = -0.85; // -49° (raised forward)
-    const MAX_UPPER_ANGLE = 2.02;  // +116° (down-and-slightly-back; never horizontal behind shoulder)
+    const MIN_UPPER_ANGLE = -1.15; // -66° (raised high forward-up)
+    const MAX_UPPER_ANGLE = 1.80;  // +103° (hanging down to 13° slightly behind vertical)
+    const MAX_BACK_SWING = Math.PI * 0.5 + 0.52; // +120° max natural walking back-swing
+    const restTarget: Vec2 = { x: root.x + 3.5, y: root.y + (len1 + len2) * 0.985 };
 
-    if (dx < -22 && dy >= 45) {
-      const backSwing = clamp(Math.atan2(dy, dx), Math.PI * 0.5 + 0.08, Math.PI * 0.5 + 0.56);
-      const bMid: Vec2 = { x: root.x + Math.cos(backSwing) * len1, y: root.y + Math.sin(backSwing) * len1 };
-      const foreA = backSwing - 0.16;
-      const bEnd: Vec2 = { x: bMid.x + Math.cos(foreA) * len2, y: bMid.y + Math.sin(foreA) * len2 };
+    const behindX = smoothstep(-dx / 18);
+    const upperY = 1 - smoothstep((dy - 44) / 28);
+    const restBlend = behindX * upperY;
+    const arcFwd = Math.sin(restBlend * Math.PI) * 36;
+    const tx = lerp(target.x, restTarget.x, restBlend) + arcFwd;
+    const ty = lerp(target.y, restTarget.y, restBlend);
+
+    const tdx = tx - root.x;
+    const tdy = ty - root.y;
+    const tRawDist = Math.hypot(tdx, tdy);
+
+    if (tRawDist < 1e-4) {
+      return {
+        mid: {
+          x: root.x + Math.cos(MAX_UPPER_ANGLE) * (len1 * 0.84),
+          y: root.y + Math.sin(MAX_UPPER_ANGLE) * (len1 * 0.84),
+        },
+        end: { x: root.x, y: root.y },
+      };
+    }
+
+    const tDist = clamp(tRawDist, minReach, maxReach);
+    const clampedEnd: Vec2 =
+      tRawDist > maxReach
+        ? { x: root.x + (tdx / tRawDist) * maxReach, y: root.y + (tdy / tRawDist) * maxReach }
+        : { x: tx, y: ty };
+
+    const tBaseAngle = Math.atan2(tdy, tdx);
+    const tCosA = clamp((len1 * len1 + tDist * tDist - len2 * len2) / (2 * len1 * tDist), -1, 1);
+    const tAngleA = Math.acos(tCosA);
+    const unwrappedA = tBaseAngle + tAngleA; // ONLY Solution A (strictly forward-flexing elbow)
+
+    if (unwrappedA >= MIN_UPPER_ANGLE && unwrappedA <= MAX_UPPER_ANGLE) {
+      const closeFaceTuck =
+        smoothstep((len1 * 0.82 - tDist) / (len1 * 0.42)) *
+        smoothstep((0.75 - unwrappedA) / 0.75) *
+        smoothstep((tRawDist - minReach) / 10);
+      if (closeFaceTuck > 1e-4) {
+        const L1Min = Math.max(len1 * 0.74, len2 - tDist + 1.0);
+        const L1Eff = lerp(len1, Math.min(len1, L1Min), closeFaceTuck);
+        const cosAEff = clamp((L1Eff * L1Eff + tDist * tDist - len2 * len2) / (2 * L1Eff * tDist), -1, 1);
+        const aEff = Math.min(MAX_UPPER_ANGLE, tBaseAngle + Math.acos(cosAEff));
+        return {
+          mid: {
+            x: root.x + Math.cos(aEff) * L1Eff,
+            y: root.y + Math.sin(aEff) * L1Eff,
+          },
+          end: clampedEnd,
+        };
+      }
+      const nearScale = tRawDist < minReach ? lerp(0.84, 1.0, tRawDist / minReach) : 1.0;
+      const L1 = len1 * nearScale;
+      return {
+        mid: {
+          x: root.x + Math.cos(unwrappedA) * L1,
+          y: root.y + Math.sin(unwrappedA) * L1,
+        },
+        end: clampedEnd,
+      };
+    }
+
+    if (unwrappedA > MAX_UPPER_ANGLE) {
+      const excess = unwrappedA - MAX_UPPER_ANGLE;
+      const tFore = smoothstep(excess / 0.55);
+      const targetScale = clamp(0.80 + (tDist / maxReach) * 0.20, 0.80, 1.0);
+      const L1Boundary = len1 * lerp(1.0, targetScale, tFore);
+
+      if (tBaseAngle <= MAX_UPPER_ANGLE) {
+        return {
+          mid: {
+            x: root.x + Math.cos(MAX_UPPER_ANGLE) * L1Boundary,
+            y: root.y + Math.sin(MAX_UPPER_ANGLE) * L1Boundary,
+          },
+          end: clampedEnd,
+        };
+      }
+
+      const backExcess = tBaseAngle - MAX_UPPER_ANGLE;
+      const w = smoothstep(backExcess / 0.22);
+      const backSwingA = clamp(tBaseAngle, MAX_UPPER_ANGLE, MAX_BACK_SWING);
+      const flex = 0.14 * w;
+      const upperA = Math.min(backSwingA + flex * 0.55, MAX_BACK_SWING + 0.06);
+      const foreA = upperA - flex;
+      const safeL1Start = Math.min(L1Boundary, Math.max(len1 * 0.78, tDist * 0.65));
+      const L1 = lerp(safeL1Start, len1, w);
+      const L2 = lerp(clamp(tDist - safeL1Start, len2 * 0.35, len2), len2, w);
+      const bMid: Vec2 = {
+        x: root.x + Math.cos(upperA) * L1,
+        y: root.y + Math.sin(upperA) * L1,
+      };
+      const bEnd: Vec2 = {
+        x: bMid.x + Math.cos(foreA) * L2,
+        y: bMid.y + Math.sin(foreA) * L2,
+      };
       return { mid: bMid, end: bEnd };
     }
-    if (dx < 8 && dy < (len1 + len2) * 0.68) {
-      const restElbow: Vec2 = { x: root.x - 4.0, y: root.y + len1 * 0.99 };
-      const restHand: Vec2 = { x: restElbow.x + 7.5, y: restElbow.y + len2 * 0.985 };
-      if (dx <= -4 || dy < 0) {
-        return { mid: restElbow, end: restHand };
-      }
-      const blend = smoothstep((dx + 4) / 12);
-      const chestSol = solveCinemaTwoBoneIK(
-        root,
-        { x: root.x + 12, y: Math.max(target.y, root.y + 18) },
-        len1,
-        len2,
-        -1,
-      );
-      return {
-        mid: { x: lerp(restElbow.x, chestSol.mid.x, blend), y: lerp(restElbow.y, chestSol.mid.y, blend) },
-        end: { x: lerp(restHand.x, chestSol.end.x, blend), y: lerp(restHand.y, chestSol.end.y, blend) },
-      };
-    }
 
-    const aA = normRad(baseAngle + angleA);
-    const aB = normRad(baseAngle - angleA);
-    const midA: Vec2 = { x: root.x + Math.cos(aA) * len1, y: root.y + Math.sin(aA) * len1 };
-    const midB: Vec2 = { x: root.x + Math.cos(aB) * len1, y: root.y + Math.sin(aB) * len1 };
-    const inConeA = aA >= MIN_UPPER_ANGLE && aA <= MAX_UPPER_ANGLE;
-    const inConeB = aB >= MIN_UPPER_ANGLE && aB <= MAX_UPPER_ANGLE;
-
-    if (inConeA && !inConeB) {
-      mid = midA;
-    } else if (inConeB && !inConeA) {
-      mid = midB;
-    } else if (inConeA && inConeB) {
-      mid = dx >= 0 ? (midA.y >= midB.y - 6 ? midA : midB) : (midB.y >= midA.y ? midB : midA);
-    } else {
-      const clampedAngle = clamp(dx >= 0 ? aA : aB, MIN_UPPER_ANGLE, MAX_UPPER_ANGLE);
-      const foreshortenLen = clamp(rawDist * 0.72, len1 * 0.56, len1);
-      mid = {
-        x: root.x + Math.cos(clampedAngle) * foreshortenLen,
-        y: root.y + Math.sin(clampedAngle) * foreshortenLen,
-      };
+    const highMid: Vec2 = {
+      x: root.x + Math.cos(MIN_UPPER_ANGLE) * len1,
+      y: root.y + Math.sin(MIN_UPPER_ANGLE) * len1,
+    };
+    const fx = clampedEnd.x - highMid.x;
+    const fy = clampedEnd.y - highMid.y;
+    const fDist = Math.hypot(fx, fy);
+    let highEnd = clampedEnd;
+    if (fDist > len2 && fDist > 1e-4) {
+      const fAng = Math.atan2(fy, fx);
+      highEnd = { x: highMid.x + Math.cos(fAng) * len2, y: highMid.y + Math.sin(fAng) * len2 };
     }
+    const ux = highMid.x - root.x;
+    const uy = highMid.y - root.y;
+    if (ux * (highEnd.y - highMid.y) - uy * (highEnd.x - highMid.x) > 0) {
+      const foreA = MIN_UPPER_ANGLE - 0.12;
+      const fLen = Math.min(len2, Math.max(fDist, len2 * 0.7));
+      highEnd = { x: highMid.x + Math.cos(foreA) * fLen, y: highMid.y + Math.sin(foreA) * fLen };
+    }
+    return { mid: highMid, end: highEnd };
   }
   const end: Vec2 =
     rawDist > maxReach && rawDist > 1e-4
