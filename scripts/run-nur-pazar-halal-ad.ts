@@ -71,9 +71,44 @@ async function uploadToLocalTikTokDaemon(params: {
   };
 }
 
+const NUR_WEEKLY_ROTATION_SCHEDULE = [
+  "choco_musk_solo",      // Пон — Бестселър кука (9 €)
+  "velvet_rug",           // Вт — Кадифен килим 14 € (тест за хлъзгане)
+  "musk_al_madinah_solo", // Ср — Musk Al Madinah (9 €)
+  "gift_combo",           // Чет — Пакетна отстъпка −2 € калкулатор
+  "musk_collection",      // Пет — Цялата колекция 8 аромата Al-Rehab
+  "choco_madinah",        // Съб — Двойно комбо (Choco + Madinah, −2 €)
+  "white_musk_solo",      // Нед (седм. 1)
+  "zahrat_hawaii_solo",   // Доп. слот / седм. 2
+  "strovolos_blue_fresh", // Доп. слот / седм. 3
+  "diwan_diala_oriental", // Доп. слот / седм. 4
+] as const;
+
+function resolveAutoRotatedNurCampaign(now: Date = new Date()): string {
+  // Deterministic Bulgaria (Europe/Sofia) day + slot rotation so every scheduled ad showcases a fresh product!
+  const sofiaDateStr = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Sofia",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hour12: false,
+  }).format(now);
+  const [datePart, hourPart] = sofiaDateStr.split(", ");
+  const epochDay = Math.floor(Date.parse(`${datePart}T00:00:00Z`) / 86400000);
+  const hour = Number(hourPart || 19);
+  const slotOffset = hour < 16 ? 5 : 0; // Weekend afternoon slot picks a distinct campaign from evening slot!
+  const idx = Math.abs(epochDay + slotOffset) % NUR_WEEKLY_ROTATION_SCHEDULE.length;
+  return NUR_WEEKLY_ROTATION_SCHEDULE[idx];
+}
+
 async function main() {
   resetGeminiUsageSummary();
-  const campaignId = (process.env.INPUT_CAMPAIGN || "musk_collection").trim();
+  const rawCampaign = (process.env.INPUT_CAMPAIGN || "auto_rotate").trim();
+  const campaignId =
+    !rawCampaign || rawCampaign === "auto_rotate"
+      ? resolveAutoRotatedNurCampaign()
+      : rawCampaign;
   const customNote = (process.env.INPUT_CUSTOM_NOTE || "").trim() || undefined;
   const voiceChoice = (process.env.INPUT_VOICE || "auto_premium").trim();
   const postModeRaw = (process.env.INPUT_POST_MODE || "RENDER_ONLY").trim().toUpperCase();
@@ -88,6 +123,9 @@ async function main() {
 
   console.log("==================================================================");
   console.log("🛍️ НУР ПАЗАР (nurpazar.com) — Халал 2D Филмова Стори Реклама (1080p60)");
+  if (rawCampaign === "auto_rotate" || !rawCampaign) {
+    console.log(`🔄 Автоматична ротация (Europe/Sofia): избрана кампания → ${campaignId}`);
+  }
   console.log("   🛡️ Салафи Халал Защита: 0% Коран/Хадис • 0% Музика • 0% Лица • 0% Клетви");
   console.log(`   📦 Кампания: ${campaignId}`);
   console.log(`   🎙️ Премиум Глас: ${voiceChoice}`);

@@ -7,9 +7,10 @@ on:
       campaign:
         description: "Продукт / 2D Стори Кампания (0% Коран/Хадис • 0% Музика • 0% Лица)"
         required: false
-        default: "musk_collection"
+        default: "auto_rotate"
         type: choice
         options:
+          - auto_rotate
           - musk_collection
           - choco_madinah
           - velvet_rug
@@ -131,7 +132,7 @@ jobs:
 
       - name: Render 1080p60 Nur Pazar Halal 2D Story Ad (& Optional TikTok Upload)
         env:
-          INPUT_CAMPAIGN: ${{ github.event.inputs.campaign || 'musk_collection' }}
+          INPUT_CAMPAIGN: ${{ github.event.inputs.campaign || 'auto_rotate' }}
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode || 'RENDER_ONLY' }}
           INPUT_CUSTOM_NOTE: ${{ github.event.inputs.custom_note || '' }}
           INPUT_VOICE: ${{ github.event.inputs.voice_choice || 'auto_premium' }}
