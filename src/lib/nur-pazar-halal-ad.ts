@@ -65,6 +65,7 @@ import {
   type NurPazarPricingSnapshot,
   type NurPazarProductType,
 } from "./nur-pazar-pricing";
+import { synthesizeNurPazarHalalFoleyWav } from "./nur-pazar-halal-sfx";
 import type { SalafiLiveInspectionReport } from "./salafi-halal-live-inspector";
 
 const execFileAsync = promisify(execFile);
@@ -2277,6 +2278,22 @@ function drawBoutiqueProductShowcaseAct2(params: {
   const useContain = heroProd.type === "perfume" && heroProd.id !== "hero-musk-collection";
   drawCoverImageInRoundedRect(ctx, loadedHero, imgX, imgY, imgW, imgH, 20, subtleZoom, useContain);
 
+  // 2.5D Specular Light Sweep across the real product photo (subtle premium cinema shine)
+  ctx.save();
+  drawRoundedRect(ctx, imgX, imgY, imgW, imgH, 20);
+  ctx.clip();
+  const sweepCycle = (actLocalT * 0.42) % 1.4;
+  if (sweepCycle <= 1.0) {
+    const sweepX = imgX - imgW * 0.35 + sweepCycle * (imgW * 1.7);
+    const sweepGrad = ctx.createLinearGradient(sweepX - 95, imgY, sweepX + 95, imgY + imgH);
+    sweepGrad.addColorStop(0, "rgba(255, 245, 224, 0)");
+    sweepGrad.addColorStop(0.5, "rgba(255, 245, 224, 0.22)");
+    sweepGrad.addColorStop(1, "rgba(255, 245, 224, 0)");
+    ctx.fillStyle = sweepGrad;
+    ctx.fillRect(imgX, imgY, imgW, imgH);
+  }
+  ctx.restore();
+
   ctx.lineWidth = 1.6;
   ctx.strokeStyle = "rgba(245, 212, 155, 0.45)";
   drawRoundedRect(ctx, imgX, imgY, imgW, imgH, 20);
@@ -2371,25 +2388,37 @@ function drawBoutiqueProductShowcaseAct2(params: {
     ctx.fillText(ln, cardLeft + 30, imgY + imgH + 84 + lIdx * 28);
   });
 
-  // Real cart promo from nurpazar.com: -2 € for every next product in the cart
+  // Real animated cart bundle calculator from nurpazar.com: -2 € for every next product in the cart!
   if (pricing.extraItemDiscountEur > 0) {
-    const promoY = cardY + cardH - 60;
+    const promoY = cardY + cardH - 64;
     const promoGlow = 0.5 + 0.5 * Math.sin(actLocalT * 2.6);
-    drawRoundedRect(ctx, cardLeft + 26, promoY, cardWidth - 52, 42, 12);
-    ctx.fillStyle = `rgba(201, 68, 58, ${(0.78 + 0.12 * promoGlow).toFixed(3)})`;
+    const nextItemEur = Math.max(0, round2Eur(heroProd.priceEur - pricing.extraItemDiscountEur));
+    const showAnimatedMath = actLocalT >= 1.15;
+
+    drawRoundedRect(ctx, cardLeft + 26, promoY, cardWidth - 52, 46, 12);
+    ctx.fillStyle = `rgba(201, 68, 58, ${(0.80 + 0.12 * promoGlow).toFixed(3)})`;
     ctx.fill();
     ctx.lineWidth = 1.6;
-    ctx.strokeStyle = "rgba(255, 226, 190, 0.85)";
+    ctx.strokeStyle = "rgba(255, 226, 190, 0.88)";
     ctx.stroke();
-    ctx.font = `900 19px ${displayFont}`;
+    ctx.font = `900 18px ${displayFont}`;
     ctx.fillStyle = "#FFF6EA";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(
-      `ОЩЕ -${formatEurShort(pricing.extraItemDiscountEur)} ЗА ВСЕКИ СЛЕДВАЩ ПРОДУКТ В КОЛИЧКАТА`,
-      cardLeft + cardWidth / 2,
-      promoY + 22,
-    );
+
+    if (showAnimatedMath) {
+      const stage3 = actLocalT >= 1.75;
+      const calcText = stage3
+        ? `1-ви: ${formatEurShort(heroProd.priceEur)}  →  2-ри: ${formatEurShort(nextItemEur)} (-${formatEurShort(pricing.extraItemDiscountEur)})  →  3-ти: ${formatEurShort(nextItemEur)}!`
+        : `1-ви: ${formatEurShort(heroProd.priceEur)}  →  2-ри: ${formatEurShort(nextItemEur)} (ОЩЕ -${formatEurShort(pricing.extraItemDiscountEur)} В КОЛИЧКАТА!)`;
+      ctx.fillText(calcText, cardLeft + cardWidth / 2, promoY + 23);
+    } else {
+      ctx.fillText(
+        `ОЩЕ -${formatEurShort(pricing.extraItemDiscountEur)} ЗА ВСЕКИ СЛЕДВАЩ ПРОДУКТ В КОЛИЧКАТА`,
+        cardLeft + cardWidth / 2,
+        promoY + 23,
+      );
+    }
     ctx.textAlign = "left";
   }
 
@@ -2827,37 +2856,95 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       })();
     });
 
-    // 5. Mux Clean Studio Bulgarian Voiceover + Faststart MP4 (0% music)
-    await execFileAsync(
-      ffmpeg,
-      [
-        "-y",
-        "-i",
-        silentVideoMp4,
-        "-i",
-        ttsRes.audioPath,
-        "-map",
-        "0:v:0",
-        "-map",
-        "1:a:0",
-        "-c:v",
-        "copy",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-ar",
-        "44100",
-        "-ac",
-        "2",
-        "-movflags",
-        "+faststart",
-        "-t",
-        String(totalDurationSec),
-        finalMp4Path,
-      ],
-      { timeout: 60000 },
-    );
+    // 5. Synthesize 100% Salafi Halal 48kHz Commercial Foley (0% music) & Mux with Studio Voiceover
+    let foleyWavPath: string | null = null;
+    let foleyEventsCount = 0;
+    try {
+      const candidateFoleyPath = path.join(workDir, "nur_pazar_halal_foley.wav");
+      const foleyRes = await synthesizeNurPazarHalalFoleyWav({
+        outputWavPath: candidateFoleyPath,
+        shots: cinemaShots,
+        wordTimings: ttsRes.wordTimings,
+        act2StartSec,
+        totalDurationSec,
+        hasBundleDiscount: adPlan.pricing.extraItemDiscountEur > 0,
+      });
+      foleyWavPath = foleyRes.wavPath;
+      foleyEventsCount = foleyRes.plan.events.length;
+      console.log(
+        `🔊 [nur-pazar-halal-ad] 100% Халал комерсиален фоли (${foleyRes.plan.ambienceBed}, ${foleyEventsCount} ефекта, ${foleyRes.rmsDb} dBFS, 0% музика)`,
+      );
+    } catch (foleyErr) {
+      console.warn("[nur-pazar-halal-ad] Foley synthesis skipped, continuing with pure studio voiceover:", foleyErr);
+    }
+
+    if (foleyWavPath && fs.existsSync(foleyWavPath)) {
+      await execFileAsync(
+        ffmpeg,
+        [
+          "-y",
+          "-i",
+          silentVideoMp4,
+          "-i",
+          ttsRes.audioPath,
+          "-i",
+          foleyWavPath,
+          "-filter_complex",
+          "[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=1.0[v];[2:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.62[f];[v][f]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]",
+          "-map",
+          "0:v:0",
+          "-map",
+          "[aout]",
+          "-c:v",
+          "copy",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          "-ar",
+          "48000",
+          "-ac",
+          "2",
+          "-movflags",
+          "+faststart",
+          "-t",
+          String(totalDurationSec),
+          finalMp4Path,
+        ],
+        { timeout: 60000 },
+      );
+    } else {
+      await execFileAsync(
+        ffmpeg,
+        [
+          "-y",
+          "-i",
+          silentVideoMp4,
+          "-i",
+          ttsRes.audioPath,
+          "-map",
+          "0:v:0",
+          "-map",
+          "1:a:0",
+          "-c:v",
+          "copy",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          "-ar",
+          "48000",
+          "-ac",
+          "2",
+          "-movflags",
+          "+faststart",
+          "-t",
+          String(totalDurationSec),
+          finalMp4Path,
+        ],
+        { timeout: 60000 },
+      );
+    }
 
     if (!fs.existsSync(coverPath)) {
       const jpgBuf = await canvas.encode("jpeg", 90);
@@ -2877,6 +2964,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       `ЖИВ КОД НА АНИМАЦИЯТА: ${liveScenes.liveCodedCount}/${act1CinemaShots.length} живи 60fps сцени (0 записани действия!)`,
       `САЛАФИ ХАЛАЛ ИНСПЕКТОР: ${liveScenes.salafiReport.summaryBg}`,
       `ПРЕМИУМ ГЛАС: ${ttsRes.ttsEngineUsed} (${ttsRes.voiceUsed})`,
+      `ХАЛАЛ ФОЛИ ЗВУК: ${foleyEventsCount} органични ежедневни ефекта (48kHz Stereo • 0% музика • Auto-Ducking)`,
       `РЕАЛНИ ЦЕНИ (${adPlan.pricing.source}, ${adPlan.pricing.fetchedAtIso}): муск ${formatEurShort(adPlan.pricing.byType.perfume.priceEur)} вместо ${formatEurShort(adPlan.pricing.byType.perfume.oldPriceEur)} • килим ${formatEurShort(adPlan.pricing.byType.rug.priceEur)} вместо ${formatEurShort(adPlan.pricing.byType.rug.oldPriceEur)} • -${formatEurShort(adPlan.pricing.extraItemDiscountEur)} за всеки следващ продукт`,
       `ЦЕНОВА ПРОВЕРКА НА ГЛАСА: ${spokenPriceCheck.checked ? (spokenPriceCheck.valid ? "✅ ИЗГОВОРЕНИ ПРАВИЛНО" : `⚠️ ${spokenPriceCheck.violations.join("; ")}`) : "не е проверено (транскрипцията не беше налична)"}`,
       `ИЗГОВОРЕН ТЕКСТ: ${adPlan.fullSpokenScriptBg}`,

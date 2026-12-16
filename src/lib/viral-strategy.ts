@@ -2137,3 +2137,119 @@ export const SALAFI_PROFILE_BIO_AND_PINNED_MATRIX = {
     },
   ],
 } as const;
+
+export type ViralTrackMode = "dawah" | "commercial_ad";
+
+export interface ViralABHookVariant {
+  id: "A_curiosity_question" | "B_contrast_interrupt" | "C_relatable_pain";
+  labelBg: string;
+  hookLineBg: string;
+  visualInterruptCueBg: string;
+  seamlessLoopTailBg: string;
+  mode: ViralTrackMode;
+}
+
+/**
+ * A/B Hook Multiplier (Phase 2 P1):
+ * Generates 3 distinct 0–2.5s scroll-stopping Halal hooks + Seamless Rewatch Loop tails
+ * for either the Da'wah channel (@orhan.islam) or the Nur Pazar store (nurpazar.com),
+ * enforcing the strict Salafi wall (0% religious references in commercial_ad mode!).
+ */
+export function generateViralABHookVariants(params: {
+  mode: ViralTrackMode;
+  topicOrProductBg: string;
+  productType?: "perfume" | "rug" | "combo";
+}): ViralABHookVariant[] {
+  const cleanSubject = String(params.topicOrProductBg || "").trim() || (
+    params.mode === "dawah" ? "покоя на сърцето" : "Al-Rehab Choco Musk 6 ml"
+  );
+
+  if (params.mode === "commercial_ad") {
+    const isRug = params.productType === "rug" || /килим|сеждаде|кадиф|паркет/i.test(cleanSubject);
+    if (isRug) {
+      return [
+        {
+          id: "A_curiosity_question",
+          labelBg: "Вариант A — Директен въпрос (Висок 3s Hold)",
+          hookLineBg: "Писна ли ти обикновеното килимче да се плъзга по паркета при всяка стъпка?",
+          visualInterruptCueBg: "0.0–0.4s: Бърз close-up на подхлъзване по паркета + комикс бадж „Пак ли?!“",
+          seamlessLoopTailBg: "И следващия път, когато тънкото килимче се събере под краката ти — запитай се...",
+          mode: "commercial_ad",
+        },
+        {
+          id: "B_contrast_interrupt",
+          labelBg: "Вариант B — Визуален контраст (Split-Screen)",
+          hookLineBg: "Ето разликата между обикновена тънка постилка и кадифен килим със силиконови точки.",
+          visualInterruptCueBg: "0.0–0.4s: Рязко разгъване на кремавия кадифен килим + macro zoom към силиконовите точки",
+          seamlessLoopTailBg: "А когато видиш колко стабилно стои на гладък паркет, веднага разбираш...",
+          mode: "commercial_ad",
+        },
+        {
+          id: "C_relatable_pain",
+          labelBg: "Вариант C — Сметка & Пакетна отстъпка (−2 €)",
+          hookLineBg: "Знаеш ли как кадифеният килим и любимият аромат ти свалят още две евро в количката?",
+          visualInterruptCueBg: "0.0–0.4s: Анимиран ценови чип с дървен клик: 14 € → −2 € за всеки следващ продукт",
+          seamlessLoopTailBg: "Затова повечето хора не спират само на един продукт, а веднага проверяват...",
+          mode: "commercial_ad",
+        },
+      ];
+    }
+
+    return [
+      {
+        id: "A_curiosity_question",
+        labelBg: "Вариант A — Тестът на 20-тата минута (Висок 3s Hold)",
+        hookLineBg: "Защо ароматът на скъпия спиртен спрей изчезва само двадесет минути след като излезеш?",
+        visualInterruptCueBg: "0.0–0.4s: Героят пръска голям спрей в облак спирт + рязък zoom към часовника",
+        seamlessLoopTailBg: "И следващия път, когато се чудиш къде изчезна ароматът ти още до вратата...",
+        mode: "commercial_ad",
+      },
+      {
+        id: "B_contrast_interrupt",
+        labelBg: "Вариант B — Джобен формат vs Тежка бутилка",
+        hookLineBg: "Спри да носиш тежка стъклена бутилка, когато 6 милилитра чисто масло влизат във всеки джоб.",
+        visualInterruptCueBg: "0.0–0.4s: Джобът увисва комично от тежко шише → изваждане на елегантен 6 ml рол-он",
+        seamlessLoopTailBg: "И щом веднъж усетиш удобството на компактния рол-он без алкохол...",
+        mode: "commercial_ad",
+      },
+      {
+        id: "C_relatable_pain",
+        labelBg: "Вариант C — Сметката в количката (−2 €)",
+        hookLineBg: "Знаеш ли защо никой не поръчва само един аромат от Нур Пазар?",
+        visualInterruptCueBg: "0.0–0.4s: Калкулатор на живо: 1-ви 9 € → 2-ри 7 € (−2 €) → 3-ти 7 €!",
+        seamlessLoopTailBg: "А когато видиш как цената пада с по две евро за всеки следващ продукт...",
+        mode: "commercial_ad",
+      },
+    ];
+  }
+
+  // Da'wah track (@orhan.islam) — 100% Salafi Muhasabah & Authentic Truth-Gap
+  const safeTopic = sanitizeTheologicalRespect(cleanSubject);
+  return [
+    {
+      id: "A_curiosity_question",
+      labelBg: "Вариант A — Мухасаба Въпрос (Watch Time)",
+      hookLineBg: `Защо сърцето ти губи покой за ${safeTopic}, дори когато външно всичко изглежда наред?`,
+      visualInterruptCueBg: "0.0–0.4s: Нощни облаци се разкъсват от златен лъч + безлик силует спира в профил",
+      seamlessLoopTailBg: "И точно затова, когато отново усетиш необяснима тежест в гърдите си, си спомни...",
+      mode: "dawah",
+    },
+    {
+      id: "B_contrast_interrupt",
+      labelBg: "Вариант B — Отрезвяващ Контраст (Shares)",
+      hookLineBg: `Повечето хора търсят решение за ${safeTopic} навсякъде, освен там, където го е поставил Създателят.`,
+      visualInterruptCueBg: "0.0–0.4s: Herk comparison_split карта (Временна суета vs Вечен покой) + дълбок вятър",
+      seamlessLoopTailBg: "Защото в мига, в който обърнеш сърцето си към Единствения Творец, разбираш...",
+      mode: "dawah",
+    },
+    {
+      id: "C_relatable_pain",
+      labelBg: "Вариант C — Съкровище от Сунната (Saves 7%+)",
+      hookLineBg: `Запази това кратко напомняне за ${safeTopic} — отнема секунди, но носи огромен покой.`,
+      visualInterruptCueBg: "0.0–0.4s: Отворен Мусхаф на дървено рахле под издигащи се златни прашинки (Sacred Lock)",
+      seamlessLoopTailBg: "И всеки път, когато ежедневието те притисне, върни се към тези думи...",
+      mode: "dawah",
+    },
+  ];
+}
+

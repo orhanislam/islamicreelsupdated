@@ -117,7 +117,7 @@ export interface HerkRemotionEDL {
     cardBorder: string;
   };
   beats: HerkRemotionBeat[];
-  actorStyle?: "shaykh_3d_halal" | "flat_2d_silhouette";
+  actorStyle?: "flat_2d_silhouette" | "pure_inanimate_3d" | "shaykh_3d_halal";
   text3d?: Structured3DTextTrack;
 }
 
@@ -220,16 +220,21 @@ export function buildHerkRemotionEDL(
     title?: string;
     brandHandle?: string;
     citationLabel?: string;
-    actorStyle?: "shaykh_3d_halal" | "flat_2d_silhouette";
+    actorStyle?: "flat_2d_silhouette" | "pure_inanimate_3d" | "shaykh_3d_halal";
     text3d?: Structured3DTextTrack;
   },
 ): HerkRemotionEDL {
   const beats: HerkRemotionBeat[] = plan.scenes.map((sc, idx) => {
     const txt = `${sc.spokenText || ""}`.toLowerCase();
     let herkCard: HerkCardType = HERK_CARD_CYCLE[idx % HERK_CARD_CYCLE.length];
-    if (/(дунйа|ахира|сравн|разлик|време|вечно)/i.test(txt)) herkCard = "comparison_split";
-    else if (/(първо|второ|трето|стъпк|три неща)/i.test(txt)) herkCard = "steps_ladder";
-    else if (idx === 0) herkCard = "glass_quote";
+    if (idx === 0) herkCard = "kinetic_stat";
+    else if (/(коран|сура|аят|хадис|бухари|муслим|тирмизи|каза\s+пратеник|всевишният\s+каза)/i.test(txt)) {
+      herkCard = "glass_quote";
+    } else if (/(дунйа|дуня|ахира|ахирет|сравн|разлик|време|вечно)/i.test(txt)) {
+      herkCard = "comparison_split";
+    } else if (/(първо|второ|трето|стъпк|три неща|3 неща|запази)/i.test(txt)) {
+      herkCard = "steps_ladder";
+    }
 
     const resolvedRealAction = resolveRealActionForScene({
       aiAction: sc.realAction,
@@ -263,6 +268,10 @@ export function buildHerkRemotionEDL(
     };
   });
 
+  // Strict Salafi Halal guardrail: never default to 3D humanoid actor; legacy requests downgrade to flat_2d_silhouette.
+  const safeActorStyle: "flat_2d_silhouette" | "pure_inanimate_3d" =
+    meta?.actorStyle === "pure_inanimate_3d" ? "pure_inanimate_3d" : "flat_2d_silhouette";
+
   return {
     title: meta?.title,
     brandHandle: meta?.brandHandle || "@orhan.islam",
@@ -283,7 +292,7 @@ export function buildHerkRemotionEDL(
       cardBorder: plan.palette.cardBorder,
     },
     beats,
-    actorStyle: meta?.actorStyle ?? "shaykh_3d_halal",
+    actorStyle: safeActorStyle,
     text3d: meta?.text3d,
   };
 }

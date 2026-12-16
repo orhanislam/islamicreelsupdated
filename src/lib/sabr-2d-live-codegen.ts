@@ -95,6 +95,7 @@ export interface SabrLiveVerificationResult {
   macroMad: number;
   shortMad: number;
   microStepMad?: number;
+  hookEarlyMad?: number;
   crossBeatMad?: number;
   midRgb?: Uint8Array;
 }
@@ -484,6 +485,10 @@ export async function verifySabrLiveBeatFn(
     // Boundary safety checks at p=0 and p=1 (catches divide-by-zero / negative radius errors)
     ctx.clearRect(0, 0, SABR_LIVE_W, SABR_LIVE_H);
     fn(ctx, 0, beat.startSec, 0.25, beat, 0.2);
+    const hookStartSample =
+      beat.beatIndex === 0
+        ? sampleCanvasRgbGrid(ctx.getImageData(0, 0, SABR_LIVE_W, SABR_LIVE_H).data, 16)
+        : null;
     ctx.clearRect(0, 0, SABR_LIVE_W, SABR_LIVE_H);
     fn(ctx, 1, beat.endSec, 0.25, beat, 0.2);
 
@@ -591,6 +596,7 @@ export async function verifySabrLiveBeatFn(
     const madEarlyLate = computeRgbMad(samples[0].rgb, samples[4].rgb);
     const macroMad = Math.max(madEarlyMid, madMidLate, madEarlyLate);
     const shortMad = computeRgbMad(samples[2].rgb, samples[3].rgb);
+    const hookEarlyMad = hookStartSample ? computeRgbMad(hookStartSample.rgb, samples[0].rgb) : undefined;
 
     if (macroMad < 1.8) {
       return {
@@ -604,6 +610,7 @@ export async function verifySabrLiveBeatFn(
         macroMad,
         shortMad,
         microStepMad,
+        hookEarlyMad,
       };
     }
 
@@ -619,6 +626,23 @@ export async function verifySabrLiveBeatFn(
         macroMad,
         shortMad,
         microStepMad,
+        hookEarlyMad,
+      };
+    }
+
+    if (beat.beatIndex === 0 && hookEarlyMad !== undefined && hookEarlyMad < 0.25) {
+      return {
+        ok: false,
+        reason: `Hook beat 0 opens too statically in frames 0..18 (hookEarlyMAD=${hookEarlyMad.toFixed(2)} < 0.25) — add immediate parallax camera push, breaking light shafts, or silhouette motion starting right at p=0!`,
+        opaqueRatio: mid.opaqueRatio,
+        nonBlack: mid.nonBlack,
+        distinctLumaBuckets: mid.distinctLumaBuckets,
+        bottomLumaBuckets: mid.bottomLumaBuckets,
+        topAvgLuma: mid.topAvgLuma,
+        macroMad,
+        shortMad,
+        microStepMad,
+        hookEarlyMad,
       };
     }
 
@@ -634,6 +658,7 @@ export async function verifySabrLiveBeatFn(
         macroMad,
         shortMad,
         microStepMad,
+        hookEarlyMad,
       };
     }
 
@@ -678,6 +703,7 @@ export async function verifySabrLiveBeatFn(
       macroMad,
       shortMad,
       microStepMad,
+      hookEarlyMad,
       crossBeatMad,
       midRgb: mid.rgb,
     };

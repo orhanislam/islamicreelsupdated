@@ -118,8 +118,8 @@ export interface HerkRemotionEDL {
   totalDurationSec: number;
   palette: RemotionPalette;
   beats: HerkRemotionBeat[];
-  /** Default: "shaykh_3d_halal" (3D Salafi Halal Shaykh + Photoreal PBR Worlds & Props) */
-  actorStyle?: "shaykh_3d_halal" | "flat_2d_silhouette";
+  /** Default: "flat_2d_silhouette" (100% Salafi Halal 2D faceless silhouette or pure inanimate 3D; legacy "shaykh_3d_halal" downgrades to no 3D human) */
+  actorStyle?: "flat_2d_silhouette" | "pure_inanimate_3d" | "shaykh_3d_halal";
   /** Native Blender-style 3D extruded Title + Word-Synced 3D Subtitles */
   text3d?: Structured3DTextTrack;
 }

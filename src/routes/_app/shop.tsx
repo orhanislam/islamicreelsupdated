@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   STUDIO_QUERY_KEYS,
@@ -17,6 +17,8 @@ import {
   type ShopAutoReplyConfig,
   type ShopAutoReplyLogEntry,
 } from "@/lib/tiktok-shop-auto-reply.functions";
+import { generateViralABHookVariants } from "@/lib/viral-strategy";
+import { evaluateViralHalalScorecard } from "@/lib/viral-halal-scorecard";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +35,8 @@ import {
   Film,
   MessageSquareText,
   ShieldCheck,
+  ShieldAlert,
+  Zap,
   Loader2,
   Send,
   SearchCheck,
@@ -168,9 +172,72 @@ function HalalShopStudioPage() {
     xhr.send(file);
   };
 
+  const productTypeForHooks: "perfume" | "rug" =
+    categoryId === "orthopedic_rug" || /килим|сеждаде/i.test(productName) ? "rug" : "perfume";
+
+  const abHookVariants = useMemo(
+    () =>
+      generateViralABHookVariants({
+        mode: "commercial_ad",
+        topicOrProductBg: productName,
+        productType: productTypeForHooks,
+      }),
+    [productName, productTypeForHooks],
+  );
+
+  const liveScorecard = useMemo(() => {
+    const trimmed = scriptText.trim();
+    if (!trimmed) return null;
+    const words = trimmed.split(/\s+/).filter(Boolean).length;
+    const estDuration = Math.max(12, Number((words / 2.25).toFixed(1)));
+    const beatCount = Math.max(4, Math.round(estDuration / 3.2));
+    const beatDur = estDuration / beatCount;
+    const beats = Array.from({ length: beatCount }, (_, i) => ({
+      startSec: Number((i * beatDur).toFixed(2)),
+      endSec: Number(((i + 1) * beatDur).toFixed(2)),
+    }));
+    return evaluateViralHalalScorecard({
+      mode: "commercial_ad",
+      durationSec: estDuration,
+      width: 1080,
+      height: 1920,
+      scriptTextBg: trimmed,
+      captionTextBg: caption,
+      pinnedCommentBg: pinnedComment,
+      beats,
+      firstWordStartSec: 0.05,
+      hookEarlyMad: 0.9,
+      foleyEventsCount: 8,
+      zeroMusicVerified: true,
+      maleVoiceOnlyVerified: true,
+      has3DHumanActor: false,
+      salafiReport: { certifiedHalal: true, finalHaramCount: 0 },
+      topTitleY: 270,
+      captionBottomY: 1460,
+      rightMostInteractiveX: 940,
+    });
+  }, [scriptText, caption, pinnedComment]);
+
+  const handleApplyHookVariant = (hookLineBg: string, loopTailBg: string) => {
+    const trimmed = scriptText.trim();
+    if (!trimmed) {
+      setScriptText(`${hookLineBg} ${loopTailBg}`);
+      toast.success("Приложена е 0–2.5s кука + Seamless Loop мост!");
+      return;
+    }
+    const sentences = trimmed.split(/(?<=[.!?])\s+/).filter(Boolean);
+    const body = sentences.length > 1 ? sentences.slice(1).join(" ") : trimmed;
+    setScriptText(`${hookLineBg} ${body}`);
+    toast.success("Първата кука (0–2.5s) е сменена успешно!");
+  };
+
   const handleRenderProductVideo = async () => {
     if (!scriptText.trim()) {
       toast.error("Първо генерирай или напиши сценарий за озвучаване.");
+      return;
+    }
+    if (liveScorecard && !liveScorecard.halalGatePassed) {
+      toast.error(liveScorecard.blockersBg[0] || "Сценарият е блокиран от Салафи Халал одитора.");
       return;
     }
     if (uploadingClip) {
@@ -347,6 +414,76 @@ function HalalShopStudioPage() {
                 className="bg-zinc-900 border-zinc-800 text-sm"
               />
             </div>
+
+            {/* PRO A/B/C Viral Hook Multiplier (0–2.5s Scroll-Stop) */}
+            <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                  <Zap className="size-3.5" />
+                  A/B/C Вайръл Куки (0–2.5s) — 100% Халал (0% религиозни думи)
+                </span>
+                <span className="text-[11px] text-zinc-400">Кликни, за да смениш началото</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                {abHookVariants.map((hv) => (
+                  <button
+                    key={hv.id}
+                    type="button"
+                    onClick={() => handleApplyHookVariant(hv.hookLineBg, hv.seamlessLoopTailBg)}
+                    className="text-left rounded-lg border border-zinc-800 bg-zinc-950/80 hover:border-amber-400/60 p-2.5 transition-all cursor-pointer space-y-1"
+                  >
+                    <div className="text-[11px] font-bold text-amber-400">{hv.labelBg}</div>
+                    <div className="text-xs text-zinc-200 leading-snug">„{hv.hookLineBg}“</div>
+                    <div className="text-[10px] text-zinc-400 leading-tight">{hv.visualInterruptCueBg}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Live Pre-Publish Viral & Salafi Halal Scorecard (0–100) */}
+            {liveScorecard && (
+              <div
+                className={`rounded-xl border p-3 space-y-1.5 text-xs ${
+                  liveScorecard.halalGatePassed
+                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-100"
+                    : "border-rose-500/50 bg-rose-500/10 text-rose-100"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                  <span className="flex items-center gap-1.5">
+                    {liveScorecard.halalGatePassed ? (
+                      <ShieldCheck className="size-4 text-emerald-400" />
+                    ) : (
+                      <ShieldAlert className="size-4 text-rose-400" />
+                    )}
+                    {liveScorecard.summaryBg}
+                  </span>
+                  <Badge
+                    className={
+                      liveScorecard.halalGatePassed
+                        ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/40"
+                        : "bg-rose-500/25 text-rose-200 border-rose-400/50"
+                    }
+                  >
+                    {liveScorecard.totalScore}/100 • {liveScorecard.grade}
+                  </Badge>
+                </div>
+                {liveScorecard.blockersBg.length > 0 && (
+                  <ul className="list-disc pl-4 space-y-0.5 text-rose-200">
+                    {liveScorecard.blockersBg.map((b, idx) => (
+                      <li key={idx}>{b}</li>
+                    ))}
+                  </ul>
+                )}
+                {liveScorecard.halalGatePassed && liveScorecard.recommendationsBg.length > 0 && (
+                  <ul className="list-disc pl-4 space-y-0.5 text-emerald-200/90 text-[11px]">
+                    {liveScorecard.recommendationsBg.slice(0, 2).map((r, idx) => (
+                      <li key={idx}>{r}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">

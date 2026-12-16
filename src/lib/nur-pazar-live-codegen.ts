@@ -556,6 +556,7 @@ export async function verifyNurPazarLiveShotFn(
   reason?: string;
   salafiViolation?: SalafiBeatViolation;
   macroMad: number;
+  hookEarlyMad?: number;
 }> {
   try {
     const canvasPkg = "@napi-rs/" + "canvas";
@@ -564,7 +565,7 @@ export async function verifyNurPazarLiveShotFn(
     const ctx = canvas.getContext("2d");
     const dur = Math.max(0.9, shot.endSec - shot.startSec);
 
-    const probes = [0.12, 0.50, 0.88];
+    const probes = shot.shotIndex === 0 ? [0.0, 0.12, 0.50, 0.88] : [0.12, 0.50, 0.88];
     const sampledGrids: Uint8Array[] = [];
 
     for (const pVal of probes) {
@@ -629,10 +630,16 @@ export async function verifyNurPazarLiveShotFn(
       for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
       return a.length > 0 ? s / a.length : 0;
     };
+
+    const gEarly = shot.shotIndex === 0 ? sampledGrids[1] : sampledGrids[0];
+    const gMid = shot.shotIndex === 0 ? sampledGrids[2] : sampledGrids[1];
+    const gLate = shot.shotIndex === 0 ? sampledGrids[3] : sampledGrids[2];
+    const hookEarlyMad = shot.shotIndex === 0 ? madDiff(sampledGrids[0], sampledGrids[1]) : undefined;
+
     const macroMad = Math.max(
-      madDiff(sampledGrids[0], sampledGrids[1]),
-      madDiff(sampledGrids[1], sampledGrids[2]),
-      madDiff(sampledGrids[0], sampledGrids[2]),
+      madDiff(gEarly, gMid),
+      madDiff(gMid, gLate),
+      madDiff(gEarly, gLate),
     );
 
     if (macroMad < 0.85) {
@@ -640,10 +647,21 @@ export async function verifyNurPazarLiveShotFn(
         ok: false,
         reason: `Shot is too static (macroMAD=${macroMad.toFixed(2)} < 0.85) — animate camera zoom/pan and live poseHero hands/stride continuously with p and t!`,
         macroMad,
+        hookEarlyMad,
       };
     }
 
-    return { ok: true, macroMad };
+    // Hook Velocity Guard (0.0s -> 0.3s): prevents dead static first frames on TikTok scroll-stop!
+    if (shot.shotIndex === 0 && hookEarlyMad !== undefined && hookEarlyMad < 0.28) {
+      return {
+        ok: false,
+        reason: `Hook shot 0 opens too statically in frames 0..18 (hookEarlyMAD=${hookEarlyMad.toFixed(2)} < 0.28) — trigger immediate camera push-in, walking stride, or prop motion starting right at p=0!`,
+        macroMad,
+        hookEarlyMad,
+      };
+    }
+
+    return { ok: true, macroMad, hookEarlyMad };
   } catch (err) {
     return {
       ok: false,

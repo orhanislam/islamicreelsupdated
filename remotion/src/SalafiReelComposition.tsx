@@ -29,43 +29,45 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
   const beatDurFrames = Math.max(15, Math.round(activeBeat.durationSec * fps));
   const localFrame = Math.max(0, frame - startFrame);
 
+  const isSymbolicBeat = String(activeBeat.realAction || "").startsWith("symbolic_");
+  const showFlat2DActor = edl.actorStyle !== "pure_inanimate_3d" && !isSymbolicBeat;
+
   return (
     <AbsoluteFill style={{ backgroundColor: edl.palette.bgOuter, overflow: "hidden" }}>
+      {/* Layer 1: 100% Pure Inanimate 3D World Stage (ZERO 3D human/animal anatomy) */}
       {edl.actorStyle === "flat_2d_silhouette" ? (
-        <>
-          {/* Legacy Layer 1: 3D World via @remotion/three */}
-          <ThreeDWorldStage
-            world={activeBeat.world3d}
-            cameraMove={activeBeat.cameraMove}
-            palette={edl.palette}
-            localFrame={localFrame}
-            durationInFrames={beatDurFrames}
-          />
-
-          {/* Legacy Layer 2: Flat 2D Faceless Silhouette Storyteller */}
-          <Flat2DSilhouettePerson
-            startPose={activeBeat.actor.startPose}
-            endPose={activeBeat.actor.endPose}
-            startX={activeBeat.actor.startX}
-            endX={activeBeat.actor.endX}
-            facing={activeBeat.actor.facing}
-            hasSecondPerson={activeBeat.actor.hasSecondPerson}
-            secondPersonPose={activeBeat.actor.secondPersonPose}
-            secondPersonX={activeBeat.actor.secondPersonX}
-            hasLantern={activeBeat.actor.hasLantern}
-            hasBook={activeBeat.actor.hasBook}
-            realAction={activeBeat.realAction}
-            leftLabel={activeBeat.leftLabel}
-            rightLabel={activeBeat.rightLabel}
-            palette={edl.palette}
-            localFrame={localFrame}
-            durationInFrames={beatDurFrames}
-          />
-        </>
+        <ThreeDWorldStage
+          world={activeBeat.world3d}
+          cameraMove={activeBeat.cameraMove}
+          palette={edl.palette}
+          localFrame={localFrame}
+          durationInFrames={beatDurFrames}
+        />
       ) : (
-        /* Default Layer 1+2: Photoreal PBR 3D World, Props & 3D Salafi Halal Shaykh */
         <PhotorealPbrWorldStage
           beat={activeBeat}
+          palette={edl.palette}
+          localFrame={localFrame}
+          durationInFrames={beatDurFrames}
+        />
+      )}
+
+      {/* Layer 2: Strict Salafi Halal Flat 2D Faceless Silhouette Storyteller (skipped on Sacred Lock / pure_inanimate_3d) */}
+      {showFlat2DActor && (
+        <Flat2DSilhouettePerson
+          startPose={activeBeat.actor.startPose}
+          endPose={activeBeat.actor.endPose}
+          startX={activeBeat.actor.startX}
+          endX={activeBeat.actor.endX}
+          facing={activeBeat.actor.facing}
+          hasSecondPerson={activeBeat.actor.hasSecondPerson}
+          secondPersonPose={activeBeat.actor.secondPersonPose}
+          secondPersonX={activeBeat.actor.secondPersonX}
+          hasLantern={activeBeat.actor.hasLantern}
+          hasBook={activeBeat.actor.hasBook}
+          realAction={activeBeat.realAction}
+          leftLabel={activeBeat.leftLabel}
+          rightLabel={activeBeat.rightLabel}
           palette={edl.palette}
           localFrame={localFrame}
           durationInFrames={beatDurFrames}

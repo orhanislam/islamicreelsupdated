@@ -2,7 +2,6 @@ import React, { useMemo } from "react";
 import { ThreeCanvas } from "@remotion/three";
 import { AbsoluteFill, interpolate, useVideoConfig } from "remotion";
 import * as THREE from "three";
-import { Shaykh3DHalalActor } from "../actors/Shaykh3DHalalActor";
 import type { HerkRemotionBeat, RemotionPalette } from "../types";
 
 export interface PhotorealPbrWorldStageProps {
@@ -267,46 +266,14 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
           </group>
         )}
 
-        {/* 3D Salafi Halal Shaykh (& Second Brother on Street) */}
-        {!isSymbolicOnly && (
-          <>
-            {isStreet ? (
-              <>
-                <Shaykh3DHalalActor
-                  position={[-0.45 + Math.sin(tSec * 0.8) * 0.12, 0.16, -0.55]}
-                  rotationY={Math.PI * 0.4}
-                  pose="walk_give"
-                  shawlStyle="shimagh_scholar"
-                  tSec={tSec}
-                />
-                <Shaykh3DHalalActor
-                  position={[0.55, 0.16, -0.55]}
-                  rotationY={-Math.PI * 0.42}
-                  bishtColor="#B4936B"
-                  pose="wave"
-                  shawlStyle="kufi"
-                  isShaykh={false}
-                  tSec={tSec}
-                />
-              </>
-            ) : isStudy ? (
-              <Shaykh3DHalalActor
-                position={[-0.22, 0.01, -0.52]}
-                rotationY={Math.PI * 0.42}
-                pose="sit_read"
-                shawlStyle="shimagh_scholar"
-                tSec={tSec}
-              />
-            ) : (
-              <Shaykh3DHalalActor
-                position={[0, 0.01, -0.85]}
-                rotationY={-0.36}
-                pose={beat.actor.endPose === "sujood" ? "salah" : "dua"}
-                shawlStyle="shimagh_scholar"
-                tSec={tSec}
-              />
-            )}
-          </>
+        {/* Strict Salafi Halal Guardrail: PhotorealPbrWorldStage renders 100% pure inanimate 3D architecture/nature (ZERO 3D human/animal anatomy). Any permitted human storyteller is composited as a flat 2D faceless silhouette in SalafiReelComposition. */}
+        {isSymbolicOnly && (
+          <pointLight
+            position={[0, 2.35, -1.8]}
+            intensity={1.6 + Math.sin(tSec * 2.2) * 0.25}
+            color="#F5D37A"
+            distance={10}
+          />
         )}
       </ThreeCanvas>
     </AbsoluteFill>
