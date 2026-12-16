@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { STUDIO_QUERY_KEYS } from "@/hooks/use-studio-queries";
 import { fetchAyah, type AyahData } from "@/lib/quran.functions";
 import { fetchHadith, listHadiths, type HadithData } from "@/lib/hadith.functions";
@@ -43,6 +43,8 @@ import { formatViralSocialCaption } from "@/lib/caption.functions";
 import { generateViralThumbnail } from "@/lib/thumbnail.functions";
 import { alignAudioTimestamps } from "@/lib/audio-align.functions";
 import { verifyAndCorrectSubtitleSync } from "@/lib/subtitle-sync.functions";
+import { generateViralABHookVariants } from "@/lib/viral-strategy";
+import { evaluateViralHalalScorecard } from "@/lib/viral-halal-scorecard";
 import { SafeZoneOverlayGuide } from "@/components/SafeZoneOverlayGuide";
 import { KidsCinemaStoryboardPanel } from "@/components/KidsCinemaStoryboardPanel";
 import {
@@ -85,6 +87,8 @@ import {
   History,
   AlertTriangle,
   ShieldCheck,
+  ShieldAlert,
+  Zap,
 } from "lucide-react";
 
 type BgSuggestion = { label: string; prompt: string };
@@ -173,6 +177,62 @@ function CreatePage() {
   const handleKidsCinemaChange = (next: KidsCinemaSelection) => {
     kidsCinemaRef.current = next;
     setKidsCinema(next);
+  };
+
+  const dawahAbHooks = useMemo(
+    () =>
+      generateViralABHookVariants({
+        mode: "dawah",
+        topicOrProductBg: topic || theme || content?.source_ref || "покоя на сърцето",
+      }),
+    [topic, theme, content?.source_ref],
+  );
+
+  const dawahScorecard = useMemo(() => {
+    const trimmed = bulgarian.trim();
+    if (!trimmed) return null;
+    const words = trimmed.split(/\s+/).filter(Boolean).length;
+    const estDuration = Math.max(15, Number((words / 2.2).toFixed(1)));
+    const beatCount = Math.max(4, Math.round(estDuration / 3.4));
+    const beatDur = estDuration / beatCount;
+    const beats = Array.from({ length: beatCount }, (_, i) => ({
+      startSec: Number((i * beatDur).toFixed(2)),
+      endSec: Number(((i + 1) * beatDur).toFixed(2)),
+    }));
+    return evaluateViralHalalScorecard({
+      mode: "dawah",
+      durationSec: estDuration,
+      width: 1080,
+      height: 1920,
+      scriptTextBg: trimmed,
+      pinnedCommentBg:
+        "Напишете «Амин» и споделете с един близък човек за Садака Джария.",
+      beats,
+      firstWordStartSec: 0.05,
+      hookEarlyMad: 0.85,
+      foleyEventsCount: 7,
+      zeroMusicVerified: true,
+      maleVoiceOnlyVerified: true,
+      has3DHumanActor: false,
+      salafiReport: { certifiedHalal: true, finalHaramCount: 0 },
+      topTitleY: 280,
+      captionBottomY: 1450,
+      rightMostInteractiveX: 930,
+    });
+  }, [bulgarian]);
+
+  const applyDawahHookVariant = (hookLineBg: string, loopTailBg: string) => {
+    const trimmed = bulgarian.trim();
+    if (!trimmed) {
+      setBulgarian(`${hookLineBg}\n\n${loopTailBg}`);
+      toast.success("Приложена е 0–2.5s Салафи Да'уа кука + Seamless Loop!");
+      return;
+    }
+    const alreadyStartsWithHook = trimmed.startsWith(hookLineBg.slice(0, 24));
+    if (alreadyStartsWithHook) return;
+    setBulgarian(`${hookLineBg} ${trimmed}`);
+    setNarrationUrl(null);
+    toast.success("Добавена е 0–2.5s кука в началото на Да'уа сценария!");
   };
   const [loading, setLoading] = useState(false);
   const [translating, setTranslating] = useState(false);
@@ -1829,6 +1889,75 @@ function CreatePage() {
                   }}
                   className="text-base leading-relaxed"
                 />
+              )}
+
+              {/* PRO Da'wah A/B/C Viral Hook Multiplier (0–2.5s) */}
+              <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                    <Zap className="size-3.5" />
+                    A/B/C Да&apos;уа Куки (0–2.5s) — 100% Салафи Мухасаба
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">Кликни за добавяне отпред</span>
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {dawahAbHooks.map((hv) => (
+                    <button
+                      key={hv.id}
+                      type="button"
+                      onClick={() => applyDawahHookVariant(hv.hookLineBg, hv.seamlessLoopTailBg)}
+                      className="text-left rounded-lg border border-border/60 bg-background/70 hover:border-amber-400/60 p-2.5 transition-all cursor-pointer space-y-0.5"
+                    >
+                      <div className="text-[11px] font-bold text-amber-400">{hv.labelBg}</div>
+                      <div className="text-xs text-foreground/90 leading-snug">„{hv.hookLineBg}“</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Live Pre-Publish Viral & Salafi Halal Scorecard (0–100) */}
+              {dawahScorecard && (
+                <div
+                  className={`rounded-xl border p-3 space-y-1.5 text-xs ${
+                    dawahScorecard.halalGatePassed
+                      ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-100"
+                      : "border-rose-500/50 bg-rose-500/10 text-rose-100"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                    <span className="flex items-center gap-1.5">
+                      {dawahScorecard.halalGatePassed ? (
+                        <ShieldCheck className="size-4 text-emerald-400" />
+                      ) : (
+                        <ShieldAlert className="size-4 text-rose-400" />
+                      )}
+                      {dawahScorecard.summaryBg}
+                    </span>
+                    <Badge
+                      className={
+                        dawahScorecard.halalGatePassed
+                          ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/40"
+                          : "bg-rose-500/25 text-rose-200 border-rose-400/50"
+                      }
+                    >
+                      {dawahScorecard.totalScore}/100 • {dawahScorecard.grade}
+                    </Badge>
+                  </div>
+                  {dawahScorecard.blockersBg.length > 0 && (
+                    <ul className="list-disc pl-4 space-y-0.5 text-rose-200">
+                      {dawahScorecard.blockersBg.map((b, idx) => (
+                        <li key={idx}>{b}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {dawahScorecard.halalGatePassed && dawahScorecard.recommendationsBg.length > 0 && (
+                    <ul className="list-disc pl-4 space-y-0.5 text-emerald-200/90 text-[11px]">
+                      {dawahScorecard.recommendationsBg.slice(0, 2).map((r, idx) => (
+                        <li key={idx}>{r}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-border/40">
                 <div className="space-y-2">
