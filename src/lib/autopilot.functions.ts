@@ -1263,6 +1263,17 @@ export async function publishVideoViaUploadPostDirect(params: {
         });
       }
 
+      const exactTargetSlotBg = (process.env.NUR_EXACT_PUBLISH_SLOT_BG || "").trim();
+      if (exactTargetSlotBg) {
+        const { waitUntilExactBulgarianPublishTime } = await import("./exact-publish-timer");
+        await waitUntilExactBulgarianPublishTime({
+          targetHmBg: exactTargetSlotBg,
+          uploadLeadSec: 25,
+          maxWaitSec: 1680,
+          label: "Da'wah Exact-Time Publish",
+        });
+      }
+
       const { acquireHeavyResourceSlot } = await import("./fortress-guards");
       const releaseUploadSlot = await acquireHeavyResourceSlot(
         "playwright_upload",

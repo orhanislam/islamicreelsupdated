@@ -3,24 +3,16 @@ run-name: "Nur 24/7 Autopilot — ${{ github.event.inputs.scheduled_slot != '' &
 
 on:
   schedule:
-    # Independent off-peak UTC cron timers (avoiding :00/:15/:30/:45 GitHub congestion)
-    # 12:00 BG slot (09:00 UTC summer / 10:00 UTC winter) + redundant catch-up ticks
-    - cron: "4 9 * * *"
-    - cron: "4 10 * * *"
-    - cron: "27 10 * * *"
-    - cron: "52 10 * * *"
-    # 17:30 BG slot (14:30 UTC summer / 15:30 UTC winter) + redundant catch-up ticks
-    - cron: "34 14 * * *"
-    - cron: "34 15 * * *"
-    - cron: "56 15 * * *"
-    - cron: "21 16 * * *"
-    # 20:00 BG slot (17:00 UTC summer / 18:00 UTC winter) + redundant catch-up ticks
-    - cron: "4 17 * * *"
-    - cron: "4 18 * * *"
-    - cron: "28 18 * * *"
-    - cron: "53 18 * * *"
-    # Custom-hour coverage across all other active Bulgarian hours (08:00–23:59 BG)
-    - cron: "19 6,7,8,11,12,13,19,20,21 * * *"
+    # Variant 1 Anti-Shadowban Schedule (5h exact spacing: Da'wah 11:00 & 21:00 BG, Nur Pazar 16:00 BG)
+    # Pre-render ~20 min early so videos hold & publish on TikTok right at HH:00:00 Europe/Sofia!
+    # 11:00 BG slot (07:40 UTC summer / 08:40 UTC winter) + safe catch-up ticks
+    - cron: "40 7 * * *"
+    - cron: "40 8 * * *"
+    - cron: "12 9 * * *"
+    # 21:00 BG slot (17:40 UTC summer / 18:40 UTC winter) + safe catch-up ticks
+    - cron: "40 17 * * *"
+    - cron: "40 18 * * *"
+    - cron: "12 19 * * *"
   workflow_dispatch:
     inputs:
       topic:
@@ -111,7 +103,7 @@ jobs:
   # ==========================================================================
   autopilot-2d-render-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     permissions:
       contents: read
       actions: read

@@ -46,6 +46,11 @@ on:
           - Puck
           - Charon
           - Iapetus
+      target_publish_bg:
+        description: "Точен час за качване в TikTok БГ време (напр. 16:00 — остави празно за веднага)"
+        required: false
+        default: ""
+        type: string
 
 concurrency:
   group: nur-pazar-halal-2d-ad
@@ -54,7 +59,7 @@ concurrency:
 jobs:
   render-nur-pazar-halal-ad:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 28
     permissions:
       contents: read
     steps:
@@ -136,6 +141,7 @@ jobs:
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode || 'RENDER_ONLY' }}
           INPUT_CUSTOM_NOTE: ${{ github.event.inputs.custom_note || '' }}
           INPUT_VOICE: ${{ github.event.inputs.voice_choice || 'auto_premium' }}
+          INPUT_TARGET_PUBLISH_BG: ${{ github.event.inputs.target_publish_bg || '' }}
           COLAB_GPU_WORKER_URL: ${{ vars.COLAB_GPU_WORKER_URL || vars.BLENDER_GPU_WORKER_URL }}
           COLAB_GPU_WORKER_TOKEN: ${{ secrets.COLAB_GPU_WORKER_TOKEN || secrets.BLENDER_GPU_WORKER_TOKEN }}
           BLENDER_GPU_WORKER_URL: ${{ vars.COLAB_GPU_WORKER_URL || vars.BLENDER_GPU_WORKER_URL }}

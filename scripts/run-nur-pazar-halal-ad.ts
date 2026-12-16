@@ -154,6 +154,16 @@ async function main() {
   let tiktokError: string | undefined;
 
   if (postMode !== "RENDER_ONLY") {
+    const targetPublishBg = (process.env.INPUT_TARGET_PUBLISH_BG || "").trim();
+    if (targetPublishBg) {
+      const { waitUntilExactBulgarianPublishTime } = await import("../src/lib/exact-publish-timer");
+      await waitUntilExactBulgarianPublishTime({
+        targetHmBg: targetPublishBg,
+        uploadLeadSec: 25,
+        maxWaitSec: 1680,
+        label: "Nur Pazar Exact-Time Publish",
+      });
+    }
     console.log(`🚀 Качване на продуктовото видео в TikTok (режим=${postMode})...`);
     const up = await uploadToLocalTikTokDaemon({
       mp4Path: res.mp4Path,

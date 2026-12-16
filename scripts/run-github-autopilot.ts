@@ -257,8 +257,8 @@ async function main() {
       const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(bgTime, slot, 25);
       const canonicalKey = `${targetDateKey}_slot_${slot}`;
       if (doneSet.has(canonicalKey) || doneSet.has(prepSlotKey) || doneSet.has(postSlotKey)) continue;
-      // Match [-20 min, +240 min] so delayed GitHub Actions schedule runs still catch up and publish missed daily slots!
-      if (signedDiff >= -20 && signedDiff <= 240) {
+      // Match [-25 min, +240 min] so pre-render triggers (20 min early) and delayed catch-up runs both match cleanly!
+      if (signedDiff >= -25 && signedDiff <= 240) {
         return { slot, canonicalKey, prepSlotKey, postSlotKey };
       }
     }
@@ -370,19 +370,20 @@ async function main() {
     matchedCanonicalKey = matched.canonicalKey;
     matchedPrepSlotKey = matched.prepSlotKey;
     matchedPostSlotKey = matched.postSlotKey;
+    process.env.NUR_EXACT_PUBLISH_SLOT_BG = matchedSlot;
     console.log(
-      `⏰ Активен български слот по график: ${matchedSlot} ч. (${matchedCanonicalKey}) -> стартиране на Sabr 2D Cinema (1080p60) рендер и TikTok публикуване!`,
+      `⏰ Активен български слот по график: ${matchedSlot} ч. (${matchedCanonicalKey}) -> ранен рендер (1080p60) + точно качване в TikTok в ${matchedSlot}:00 ч. БГ!`,
     );
   }
 
-  // 3. Configure safe timeouts & QA repair deadline (fits comfortably inside 25m CI job timeout)
+  // 3. Configure safe timeouts & QA repair deadline (fits comfortably inside 35m CI job timeout incl. exact-time wait)
   const runStartMs = Date.now();
   const baseTimeoutMin = Math.max(
-    10,
-    Number(process.env.AUTOPILOT_RENDER_TIMEOUT_MIN || 16),
+    14,
+    Number(process.env.AUTOPILOT_RENDER_TIMEOUT_MIN || 20),
   );
   const baseDeadlineMs = runStartMs + baseTimeoutMin * 60 * 1000;
-  const hardDeadlineMs = runStartMs + Math.max(baseTimeoutMin + 6, 22) * 60 * 1000;
+  const hardDeadlineMs = runStartMs + Math.max(baseTimeoutMin + 10, 30) * 60 * 1000;
   // Prevent starting a brand-new QA self-repair pass if fewer than 6 minutes remain in base budget
   process.env.NUR_QA_REPAIR_DEADLINE_MS = String(baseDeadlineMs - 6 * 60 * 1000);
 

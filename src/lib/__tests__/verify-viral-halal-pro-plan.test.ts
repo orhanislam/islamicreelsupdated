@@ -20,6 +20,7 @@ import {
 import { NUR_PAZAR_STATIC_PRICING } from "../nur-pazar-pricing";
 import { buildHerkRemotionEDL } from "../remotion-edl-director";
 import { inspectSalafiCodeAndTextDeterministically } from "../salafi-halal-live-inspector";
+import { computeExactPublishWaitSeconds } from "../exact-publish-timer";
 import { evaluateViralHalalScorecard } from "../viral-halal-scorecard";
 import { generateViralABHookVariants } from "../viral-strategy";
 
@@ -345,8 +346,42 @@ async function run() {
     assert.equal(blockedWrongPrice.grade, "BLOCKED_HARAM");
 
     console.log(
-      `✅ 4/4 Pre-Publish Viral & Halal Scorecard verified (Da'wah=${proDawah.totalScore}/100, Shop=${proShop.totalScore}/100, 3 fail-closed blocks passed).`,
+      `✅ 4/5 Pre-Publish Viral & Halal Scorecard verified (Da'wah=${proDawah.totalScore}/100, Shop=${proShop.totalScore}/100, 3 fail-closed blocks passed).`,
     );
+  }
+
+  // 5. Exact Bulgarian Time Publish Gate (Pre-Render -> Exact On-The-Dot TikTok Upload)
+  {
+    // 2026-12-16 08:52:00 UTC == 10:52:00 Europe/Sofia (EET, UTC+2) -> target 11:00 with 25s lead = 10:59:35 -> wait 455s
+    const earlyWait = computeExactPublishWaitSeconds({
+      targetHmBg: "11:00",
+      now: new Date("2026-12-16T08:52:00Z"),
+      uploadLeadSec: 25,
+    });
+    assert.equal(earlyWait.validTarget, true);
+    assert.equal(earlyWait.shouldWait, true);
+    assert.equal(earlyWait.waitSec, 455);
+    assert.equal(earlyWait.uploadStartHmBg, "10:59:35");
+
+    // Already past 10:59:40 -> upload immediately (0 wait)
+    const pastTarget = computeExactPublishWaitSeconds({
+      targetHmBg: "11:00",
+      now: new Date("2026-12-16T08:59:45Z"),
+      uploadLeadSec: 25,
+    });
+    assert.equal(pastTarget.shouldWait, false);
+    assert.equal(pastTarget.waitSec, 0);
+
+    // Far away manual run (07:00 Sofia for 16:00 target) -> safety cap prevents hanging!
+    const farManual = computeExactPublishWaitSeconds({
+      targetHmBg: "16:00",
+      now: new Date("2026-12-16T05:00:00Z"),
+      uploadLeadSec: 25,
+    });
+    assert.equal(farManual.shouldWait, false);
+    assert.equal(farManual.waitSec, 0);
+
+    console.log("✅ 5/5 Exact Bulgarian Time Publish Gate verified (10:52:00 -> 10:59:35 hold = 455s for 11:00:00 publish).");
   }
 }
 
