@@ -98,6 +98,7 @@ export const autopilotConfigUpdateSchema = z
         "open_higgsfield",
         "ai_3d_animated",
         "pexels_broll",
+        "google_flow_clips",
       ])
       .optional(),
     motionPalette: z

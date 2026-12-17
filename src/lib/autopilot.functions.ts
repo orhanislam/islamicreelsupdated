@@ -81,7 +81,8 @@ export interface AutopilotConfig {
     | "motion_graphics"
     | "open_higgsfield"
     | "ai_3d_animated"
-    | "pexels_broll";
+    | "pexels_broll"
+    | "google_flow_clips";
   /** Kids-Cinema art style (supports 2D styles + auto_live_rotate across consecutive runs) */
   kidsCinemaStyle?: AutopilotKidsCinemaStyle;
   /** Character mode (default Pure 2D faceless silhouettes; legacy shaykh_3d_halal kept in union for backward compat) */

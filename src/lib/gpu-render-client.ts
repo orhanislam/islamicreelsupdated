@@ -352,6 +352,24 @@ export async function tryOffloadFullRenderTaskToGpuWorker(params: {
     }
   }
 
+  // Local uploaded Google Flow / studio media video clips live on this server's disk;
+  // render locally with FFmpeg so multi-clip uploads never fail on a remote Colab worker.
+  const usesLocalStudioVideoBg =
+    payloadData.visualMode === "google_flow_clips" ||
+    (typeof payloadData.backgroundVideoUrl === "string" &&
+      payloadData.backgroundVideoUrl.startsWith("/api/studio/media/")) ||
+    (typeof payloadData.backgroundUrl === "string" &&
+      payloadData.backgroundUrl.startsWith("/api/studio/media/")) ||
+    (Array.isArray(payloadData.bRollUrls) &&
+      payloadData.bRollUrls.some((u: unknown) => typeof u === "string" && u.startsWith("/api/studio/media/"))) ||
+    (Array.isArray(payloadData.bRollSegments) &&
+      payloadData.bRollSegments.some(
+        (seg: any) => typeof seg?.url === "string" && seg.url.startsWith("/api/studio/media/"),
+      ));
+  if (usesLocalStudioVideoBg) {
+    return null;
+  }
+
   // Inline local background video if small enough (<= 35 MB)
   let inlinedBackgroundVideoBase64: string | undefined;
   let inlinedBackgroundVideoExt: string | undefined;

@@ -153,6 +153,11 @@ export function isBackgroundUrlOrMetadataHaram(target: string): {
     return { isHaram: false, detectedTokens: [] };
   }
 
+  // User-uploaded studio clips (e.g. Google Flow imports via /api/studio/media/media_...) are local trusted media
+  if (target.startsWith("/api/studio/media/")) {
+    return { isHaram: false, detectedTokens: [] };
+  }
+
   // Check if it's already an asset from our curated halal pool
   const isCuratedPoolAsset = LOCAL_HALAL_VIDEO_POOL.some(
     (asset) =>

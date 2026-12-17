@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { STUDIO_QUERY_KEYS } from "@/hooks/use-studio-queries";
 import { fetchAyah, type AyahData } from "@/lib/quran.functions";
 import { fetchHadith, listHadiths, type HadithData } from "@/lib/hadith.functions";
@@ -46,6 +46,10 @@ import { verifyAndCorrectSubtitleSync } from "@/lib/subtitle-sync.functions";
 import { generateViralABHookVariants } from "@/lib/viral-strategy";
 import { evaluateViralHalalScorecard } from "@/lib/viral-halal-scorecard";
 import { SafeZoneOverlayGuide } from "@/components/SafeZoneOverlayGuide";
+import {
+  GoogleFlowWorkflowPanel,
+  type GoogleFlowWorkflowState,
+} from "@/components/GoogleFlowWorkflowPanel";
 import { KidsCinemaStoryboardPanel } from "@/components/KidsCinemaStoryboardPanel";
 import {
   DEFAULT_KIDS_CINEMA_SELECTION,
@@ -89,6 +93,8 @@ import {
   ShieldCheck,
   ShieldAlert,
   Zap,
+  Clapperboard,
+  ExternalLink,
 } from "lucide-react";
 
 type BgSuggestion = { label: string; prompt: string };
@@ -106,11 +112,16 @@ type Content = {
 };
 
 export const Route = createFileRoute("/_app/create")({
+  validateSearch: (search: Record<string, unknown>): { flow?: string } => ({
+    flow: typeof search.flow === "string" ? search.flow : undefined,
+  }),
   head: () => ({ meta: [{ title: "Създай — Nur Studio" }] }),
   component: CreatePage,
 });
 
 function CreatePage() {
+  const { flow: flowSearchParam } = Route.useSearch();
+  const openGoogleFlowByDefault = flowSearchParam === "1" || flowSearchParam === "true";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const runFetchAyah = useServerFn(fetchAyah);
@@ -178,6 +189,37 @@ function CreatePage() {
     kidsCinemaRef.current = next;
     setKidsCinema(next);
   };
+
+  const [googleFlowState, setGoogleFlowState] = useState<GoogleFlowWorkflowState>({
+    active: false,
+    slots: [],
+    payload: null,
+  });
+  const googleFlowStateRef = useRef<GoogleFlowWorkflowState>(googleFlowState);
+  googleFlowStateRef.current = googleFlowState;
+  const handleGoogleFlowChange = useCallback((next: GoogleFlowWorkflowState) => {
+    const prev = googleFlowStateRef.current;
+    googleFlowStateRef.current = next;
+    setGoogleFlowState(next);
+    if (next.active && next.payload) {
+      const nextPrimary = next.payload.backgroundVideoUrl;
+      const prevPrimary = prev.active ? prev.payload?.backgroundVideoUrl : null;
+      const nextUrlsKey = next.payload.bRollUrls.join("|");
+      const prevUrlsKey = prev.active && prev.payload ? prev.payload.bRollUrls.join("|") : "";
+      if (nextPrimary !== prevPrimary || nextUrlsKey !== prevUrlsKey) {
+        setBgVideoUrl(nextPrimary);
+        setBgUrl(null);
+        setMultiSceneUrls(next.payload.bRollUrls);
+        setMultiSceneSegments(next.payload.bRollSegments);
+        setBgPrompt(
+          next.payload.singleFullClip
+            ? "Google Flow клип (цяло видео)"
+            : `Google Flow (${next.payload.uploadedCount} клипа / ${next.payload.totalScenes} сцени)`,
+        );
+        setFormat("video");
+      }
+    }
+  }, []);
 
   const dawahAbHooks = useMemo(
     () =>
@@ -447,6 +489,10 @@ function CreatePage() {
     setPexelsTried([]);
     setPexelsAvoid([]);
     setCooldownWarning(null);
+    setGoogleFlowState({ active: false, slots: [], payload: null });
+    googleFlowStateRef.current = { active: false, slots: [], payload: null };
+    setMultiSceneUrls([]);
+    setMultiSceneSegments([]);
     // New source text -> previous Kids-Cinema storyboard no longer matches (keep style prefs).
     setKidsCinema((k) => {
       const next = {
@@ -462,10 +508,17 @@ function CreatePage() {
   };
 
   /**
-   * Visual mode for server render jobs. Without an explicit visualMode the server falls back to
-   * its default (sabr_stories_2d), silently ignoring the user's chosen stock (Pexels) background.
+   * Visual mode for server render jobs. Prioritizes active Google Flow uploaded clips
+   * (and custom uploaded studio media backgrounds) so they are never silently overridden by 2D templates.
    */
   const buildVisualModePayload = () => {
+    const gf = googleFlowStateRef.current;
+    if (gf.active && gf.payload) {
+      return { visualMode: "google_flow_clips" as const };
+    }
+    if (typeof bgVideoUrl === "string" && bgVideoUrl.startsWith("/api/studio/media/")) {
+      return { visualMode: "google_flow_clips" as const };
+    }
     const kc = kidsCinemaRef.current;
     if (!kc.enabled) return { visualMode: "pexels_broll" as const };
     const plan =
@@ -997,7 +1050,7 @@ function CreatePage() {
     e.target.value = "";
     if (!f) return;
     const isVideo = f.type.startsWith("video/") || /\.(mp4|mov|webm|m4v)$/i.test(f.name);
-    const maxMb = isVideo ? 50 : 15;
+    const maxMb = isVideo ? 100 : 15;
     if (f.size > maxMb * 1024 * 1024) {
       toast.error(`Файлът надвишава лимита от ${maxMb} MB.`);
       return;
@@ -1148,11 +1201,20 @@ function CreatePage() {
         toast.message("Рендирам видео в реално време — изчакай края на аудиото.");
 
         const activeTimings = timings && timings.length > 0 ? timings : undefined;
-        let activeSegments = multiSceneSegments;
-        if (multiSceneUrls.length > 1 && activeSegments.length === 0 && bulgarian.trim()) {
+        const activeFlowPayload =
+          googleFlowStateRef.current.active && googleFlowStateRef.current.payload
+            ? googleFlowStateRef.current.payload
+            : null;
+        let activeSegments = activeFlowPayload
+          ? activeFlowPayload.bRollSegments
+          : multiSceneSegments;
+        const activeMultiUrlsList = activeFlowPayload
+          ? activeFlowPayload.bRollUrls
+          : multiSceneUrls;
+        if (!activeFlowPayload && activeMultiUrlsList.length > 1 && activeSegments.length === 0 && bulgarian.trim()) {
           const rawScenes = segmentScriptIntoSemanticScenes(bulgarian, activeTimings);
           activeSegments = rawScenes.map((s, idx) => ({
-            url: multiSceneUrls[idx % multiSceneUrls.length],
+            url: activeMultiUrlsList[idx % activeMultiUrlsList.length],
             start: s.start,
             end: s.end,
             duration: s.duration,
@@ -1163,8 +1225,8 @@ function CreatePage() {
           }));
         }
         const opts = {
-          backgroundUrl: bgUrl,
-          backgroundVideoUrl: bgVideoUrl,
+          backgroundUrl: activeFlowPayload ? null : bgUrl,
+          backgroundVideoUrl: activeFlowPayload ? activeFlowPayload.backgroundVideoUrl : bgVideoUrl,
           arabic: content.arabic,
           bulgarian,
           reference: displayRef,
@@ -1187,7 +1249,7 @@ function CreatePage() {
           arabicWordCount: customAudioUrl || narration ? undefined : content.arabicWordCount,
           bulgarianWordTimings: activeTimings,
           quality: videoQuality,
-          bRollUrls: multiSceneUrls.length > 1 ? multiSceneUrls : undefined,
+          bRollUrls: activeMultiUrlsList.length > 1 ? activeMultiUrlsList : undefined,
           bRollSegments: activeSegments.length > 0 ? activeSegments : undefined,
         };
 
@@ -1427,17 +1489,43 @@ function CreatePage() {
             Избери източник, преведи, добави фон и каптион, рендирай.
           </p>
         </div>
-        <Link to="/history">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-2 border-primary/30 hover:bg-primary/10 self-start sm:self-auto shadow-sm"
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <a
+            href="https://flow.google.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/45 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition shadow-sm"
           >
-            <History className="size-4 text-primary" />
-            <span>История на генериранията</span>
-          </Button>
-        </Link>
+            <Clapperboard className="size-3.5 text-sky-300" />
+            <span>Google Flow</span>
+            <ExternalLink className="size-3" />
+          </a>
+          <Link to="/history">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 border-primary/30 hover:bg-primary/10 shadow-sm"
+            >
+              <History className="size-4 text-primary" />
+              <span>История на генериранията</span>
+            </Button>
+          </Link>
+        </div>
       </div>
+
+      {openGoogleFlowByDefault && !content && (
+        <div className="mt-4 mb-4 rounded-xl border border-sky-400/40 bg-sky-500/10 p-4 flex items-start gap-3 text-sky-100 shadow-sm">
+          <Clapperboard className="size-5 text-sky-300 shrink-0 mt-0.5" />
+          <div className="space-y-1 text-xs font-ui">
+            <p className="font-semibold text-sm text-sky-200">
+              Google Flow Поток е готов — избери Аят, Хадис или AI идея по-долу
+            </p>
+            <p className="text-sky-100/85 leading-relaxed">
+              Веднага щом заредиш текст, автоматично ще подготвим 100% Халал 9:16 промптове за Google Flow по сцени и полета за масово качване на свалените .mp4 клипове (аудиото на клиповете се премахва автоматично с -an, без музика и без блър).
+            </p>
+          </div>
+        </div>
+      )}
 
       {cooldownWarning && cooldownWarning.isBlocked && (
         <div className="mt-4 mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex items-start gap-3 text-amber-200 shadow-sm">
@@ -2236,6 +2324,23 @@ function CreatePage() {
             </Card>
           </div>
         </>
+      )}
+
+      {content && (
+        <GoogleFlowWorkflowPanel
+          title={topic.trim() || content.source_ref || ""}
+          script={bulgarian}
+          wordTimings={narrationTimings}
+          totalDurationSec={
+            narrationTimings && narrationTimings.length > 0
+              ? narrationTimings[narrationTimings.length - 1].end
+              : undefined
+          }
+          initialOpen={true}
+          rendering={rendering}
+          onChange={handleGoogleFlowChange}
+          onQuickRender={onRender}
+        />
       )}
 
       {content && (

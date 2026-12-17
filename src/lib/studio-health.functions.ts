@@ -195,7 +195,16 @@ export async function runAutoDiskHygieneDirect(maxAgeDays = 7): Promise<{
           if (typeof localClip === "string" && localClip.trim()) {
             activeReferencedUploadNames.add(path.basename(localClip.trim()));
           }
-          for (const urlField of [j.data?.audioUrl, j.data?.backgroundUrl, j.data?.backgroundVideoUrl]) {
+          const candidateMediaUrls: unknown[] = [
+            j.data?.audioUrl,
+            j.data?.backgroundUrl,
+            j.data?.backgroundVideoUrl,
+            ...(Array.isArray(j.data?.bRollUrls) ? j.data.bRollUrls : []),
+            ...(Array.isArray(j.data?.bRollSegments)
+              ? j.data.bRollSegments.map((seg: any) => seg?.url)
+              : []),
+          ];
+          for (const urlField of candidateMediaUrls) {
             if (typeof urlField === "string" && urlField.startsWith("/api/studio/media/")) {
               activeReferencedUploadNames.add(
                 decodeURIComponent(urlField.slice("/api/studio/media/".length)).trim(),

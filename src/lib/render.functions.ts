@@ -1419,6 +1419,7 @@ const KNOWN_VISUAL_MODES = [
   "meshy_blender_3d",
   "ai_cinema_film",
   "open_higgsfield",
+  "google_flow_clips",
 ] as const;
 type KnownVisualMode = (typeof KNOWN_VISUAL_MODES)[number];
 
@@ -2124,6 +2125,16 @@ export async function executeRenderTask(opts: any): Promise<any> {
           ? data.localBackgroundVideoPath.trim()
           : "";
       const bgUrl = data.backgroundVideoUrl || data.backgroundUrl;
+      const isGoogleFlowClips = earlyVisualMode === "google_flow_clips";
+      const hasUserUploadedVideoBg =
+        isGoogleFlowClips ||
+        (typeof bgUrl === "string" && bgUrl.startsWith("/api/studio/media/")) ||
+        (Array.isArray(data.bRollSegments) &&
+          data.bRollSegments.some(
+            (s: any) => typeof s?.url === "string" && s.url.startsWith("/api/studio/media/"),
+          )) ||
+        (Array.isArray(data.bRollUrls) &&
+          data.bRollUrls.some((u: unknown) => typeof u === "string" && u.startsWith("/api/studio/media/")));
       if (!localBgPath && !bgUrl && !skipsEagerPexelsBgDownload) {
         throw new Error("No background provided");
       }
@@ -3138,8 +3149,13 @@ export async function executeRenderTask(opts: any): Promise<any> {
           Array.isArray(data.bRollSegments) && data.bRollSegments.length > 1;
         const hasMultipleBRollUrls =
           Array.isArray(data.bRollUrls) && data.bRollUrls.length > 1;
+        const isUserUploadedSingleClip =
+          (isGoogleFlowClips || (typeof bgUrl === "string" && bgUrl.startsWith("/api/studio/media/"))) &&
+          !hasExplicitSegments &&
+          !hasMultipleBRollUrls;
         const shouldUseSemanticMultiScene =
           !builtAi3DStoryboard &&
+          !isUserUploadedSingleClip &&
           (hasExplicitSegments ||
             hasMultipleBRollUrls ||
             (semanticScenes.length > 1 && audioDur >= 6.0));
@@ -3179,11 +3195,16 @@ export async function executeRenderTask(opts: any): Promise<any> {
             }
           } else if (semanticScenes.length > 1) {
             const providedUrls = hasMultipleBRollUrls ? (data.bRollUrls as string[]) : [];
+            const preferProvidedUploads =
+              isGoogleFlowClips ||
+              providedUrls.some((u) => typeof u === "string" && u.startsWith("/api/studio/media/"));
             for (let i = 0; i < semanticScenes.length; i++) {
               const sc = semanticScenes[i];
               const explicitMatch = matchTheologicalConcept(sc.text);
               let chosenUrl = "";
-              if (providedUrls.length === semanticScenes.length && providedUrls[i]) {
+              if (preferProvidedUploads && providedUrls.length > 0) {
+                chosenUrl = providedUrls[i % providedUrls.length];
+              } else if (providedUrls.length === semanticScenes.length && providedUrls[i]) {
                 chosenUrl = providedUrls[i];
               } else if (explicitMatch) {
                 chosenUrl = getHalalVideoByConceptId(explicitMatch.id, i).url;
@@ -3210,8 +3231,10 @@ export async function executeRenderTask(opts: any): Promise<any> {
             }
           }
 
-          // Coalesce schedule to balanced 5-8s semantic scenes so clips neither switch frantically nor stretch to 19s loops
-          const MAX_BROLL_SCENES = Math.max(8, Math.min(12, Math.ceil(audioDur / 5.5)));
+          // Coalesce schedule to balanced 5-8s semantic scenes (preserve up to 16 explicit Google Flow scenes untouched)
+          const MAX_BROLL_SCENES = isGoogleFlowClips
+            ? 16
+            : Math.max(8, Math.min(12, Math.ceil(audioDur / 5.5)));
           while (schedule.length > MAX_BROLL_SCENES) {
             let shortestIdx = 0;
             let shortestDur = Infinity;
@@ -3234,7 +3257,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
           if (schedule.length > 1) {
             console.log(
-              `[server-render] Building semantic text-synced B-Roll sequence (${schedule.length} scenes across ${audioDur.toFixed(2)}s):`,
+              `[server-render] Building ${isGoogleFlowClips ? "Google Flow cinema" : "semantic text-synced B-Roll"} sequence (${schedule.length} scenes across ${audioDur.toFixed(2)}s):`,
               schedule.map((s) => `${s.theme} (${s.duration}s)`).join(" -> "),
             );
 
@@ -3243,6 +3266,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
             const normalizedPaths: string[] = [];
             const concatListPath = path.join(tmpDir, `concat_${Date.now()}.txt`);
             sessionTempFiles.add(concatListPath);
+            const jobsDirForMedia = await getJobsDir();
 
             const PIXELATION_PRONE_URL_RE =
               /(\/(39772880|28635672|35901385|29999653|15088644|34474109|38226014|33942245|32679329|36078797|13723991|9831984|32320169|39731443|30875569|9920799|38857411|38182932|35212859|5969139|34142319|13443135|36296502|17582441|15593080|31907443|35297740|35495654|35072872|39054616)(\/|-))|([_-](50|60|120)fps\.mp4)/i;
@@ -3250,7 +3274,10 @@ export async function executeRenderTask(opts: any): Promise<any> {
             for (let i = 0; i < schedule.length; i++) {
               const seg = schedule[i];
               let targetSegUrl = seg.url;
-              if (
+              let isUserUploadedClip = false;
+              if (typeof targetSegUrl === "string" && targetSegUrl.startsWith("/api/studio/media/")) {
+                isUserUploadedClip = true;
+              } else if (
                 !targetSegUrl ||
                 targetSegUrl.includes("images.pexels.com/videos/") ||
                 PIXELATION_PRONE_URL_RE.test(targetSegUrl)
@@ -3259,32 +3286,59 @@ export async function executeRenderTask(opts: any): Promise<any> {
               }
               let rawClipPath = downloadedByUrl.get(targetSegUrl);
               if (!rawClipPath) {
-                const p = path.join(tmpDir, `broll_${i}_${Date.now()}.mp4`);
-                let r = await fetch(targetSegUrl, { headers: { "User-Agent": "Mozilla/5.0" } }).catch(() => null);
-                if (!r || !r.ok) {
-                  const fbUrl = getHalalVideoByConceptId(undefined, i).url;
-                  targetSegUrl = fbUrl;
-                  r = await fetch(fbUrl, { headers: { "User-Agent": "Mozilla/5.0" } }).catch(() => null);
-                }
-                if (r && r.ok) {
-                  const buf = await r.arrayBuffer();
-                  await fs.writeFile(p, BufferMod.from(buf));
-                  if (!(await isTrueFullHdVideoFile(p))) {
-                    const fbUrl = getHalalVideoByConceptId(undefined, i).url;
-                    console.warn(
-                      `[server-render] B-Roll scene ${i} (${targetSegUrl}) is sub-1080p! Replacing with True 1080p Halal clip ${fbUrl}`,
+                if (isUserUploadedClip) {
+                  const rawMediaId = decodeURIComponent(
+                    targetSegUrl.slice("/api/studio/media/".length),
+                  ).trim();
+                  if (/^media_[a-zA-Z0-9_-]+\.[a-z0-9]{2,5}$/i.test(rawMediaId)) {
+                    const uploadedSegPath = path.join(
+                      jobsDirForMedia,
+                      "studio_media_uploads",
+                      rawMediaId,
                     );
-                    const fbRes = await fetch(fbUrl, { headers: { "User-Agent": "Mozilla/5.0" } }).catch(() => null);
-                    if (fbRes && fbRes.ok) {
-                      const fbBuf = await fbRes.arrayBuffer();
-                      await fs.writeFile(p, BufferMod.from(fbBuf));
-                      targetSegUrl = fbUrl;
+                    const ext = path.extname(rawMediaId).toLowerCase() || ".mp4";
+                    const p = path.join(tmpDir, `flow_clip_${i}_${Date.now()}${ext}`);
+                    try {
+                      await fs.copyFile(uploadedSegPath, p);
+                      rawClipPath = p;
+                      downloadedByUrl.set(targetSegUrl, p);
+                      bRollFiles.push(p);
+                      sessionTempFiles.add(p);
+                    } catch (copyErr) {
+                      console.warn(
+                        `[server-render] Missing uploaded studio clip ${rawMediaId} for scene ${i}:`,
+                        copyErr,
+                      );
                     }
                   }
-                  rawClipPath = p;
-                  downloadedByUrl.set(targetSegUrl, p);
-                  bRollFiles.push(p);
-                  sessionTempFiles.add(p);
+                } else {
+                  const p = path.join(tmpDir, `broll_${i}_${Date.now()}.mp4`);
+                  let r = await fetch(targetSegUrl, { headers: { "User-Agent": "Mozilla/5.0" } }).catch(() => null);
+                  if (!r || !r.ok) {
+                    const fbUrl = getHalalVideoByConceptId(undefined, i).url;
+                    targetSegUrl = fbUrl;
+                    r = await fetch(fbUrl, { headers: { "User-Agent": "Mozilla/5.0" } }).catch(() => null);
+                  }
+                  if (r && r.ok) {
+                    const buf = await r.arrayBuffer();
+                    await fs.writeFile(p, BufferMod.from(buf));
+                    if (!(await isTrueFullHdVideoFile(p))) {
+                      const fbUrl = getHalalVideoByConceptId(undefined, i).url;
+                      console.warn(
+                        `[server-render] B-Roll scene ${i} (${targetSegUrl}) is sub-1080p! Replacing with True 1080p Halal clip ${fbUrl}`,
+                      );
+                      const fbRes = await fetch(fbUrl, { headers: { "User-Agent": "Mozilla/5.0" } }).catch(() => null);
+                      if (fbRes && fbRes.ok) {
+                        const fbBuf = await fbRes.arrayBuffer();
+                        await fs.writeFile(p, BufferMod.from(fbBuf));
+                        targetSegUrl = fbUrl;
+                      }
+                    }
+                    rawClipPath = p;
+                    downloadedByUrl.set(targetSegUrl, p);
+                    bRollFiles.push(p);
+                    sessionTempFiles.add(p);
+                  }
                 }
               }
 
@@ -3321,11 +3375,14 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
                 await runLosslessNormalize(rawClipPath);
 
-                // Automatic Empirical Entropy Circuit-Breaker:
-                // If lossless -qp 0 output exceeds 42 MB/sec, the clip has extreme full-frame spatial/temporal chaos
-                // (e.g. close-up raindrop splashes or whitewater rapids) that would starve TikTok's 2 Mbps encoder.
+                // Automatic Empirical Entropy Circuit-Breaker (skip for user-uploaded Google Flow clips so they are never swapped for Pexels stock)
                 const normStat = await fs.stat(normPath).catch(() => null);
-                if (normStat && seg.duration >= 2.0 && normStat.size / seg.duration > 42_000_000) {
+                if (
+                  !isUserUploadedClip &&
+                  normStat &&
+                  seg.duration >= 2.0 &&
+                  normStat.size / seg.duration > 42_000_000
+                ) {
                   const safeFbUrl = getHalalVideoByConceptId(undefined, i).url;
                   console.warn(
                     `[server-render] B-Roll scene ${i} (${targetSegUrl}) exceeded lossless entropy gate (${(normStat.size / seg.duration / 1e6).toFixed(1)} MB/s)! Swapping with calm Halal master ${safeFbUrl}`,
@@ -3459,7 +3516,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
           ? "unsharp=3:3:0.25:3:3:0.0"
           : isProductShowcase
             ? "unsharp=5:5:0.45:3:3:0.0,eq=brightness=-0.02:contrast=1.04:saturation=1.05"
-            : "hqdn3d=3.2:2.6:4.8:3.8,gblur=sigma=1.85,eq=brightness=-0.05:contrast=0.94:saturation=0.98";
+            : hasUserUploadedVideoBg
+              ? "unsharp=3:3:0.30:3:3:0.0,eq=brightness=-0.03:contrast=1.03:saturation=1.03"
+              : "hqdn3d=3.2:2.6:4.8:3.8,gblur=sigma=1.85,eq=brightness=-0.05:contrast=0.94:saturation=0.98";
         const subtitleFilterSuffix = hasNative3DText ? "" : `,subtitles='${escapedAssPath}'`;
         const videoFilterChain =
           isPreNormalized1080p && is1080p
@@ -3484,9 +3543,16 @@ export async function executeRenderTask(opts: any): Promise<any> {
           4500,
           Math.floor((maxIosTikTokMb * 8 * 1024) / Math.max(10, Number(audioDur) || 60) - audioBitrateKbps - 180),
         );
-        const targetMaxrateKbps = Math.min(isVectorMotionGraphics || isProductShowcase ? 16000 : 12000, maxVideoBitrateForSizeKbps);
+        const targetMaxrateKbps = Math.min(
+          isVectorMotionGraphics || isProductShowcase
+            ? 16000
+            : hasUserUploadedVideoBg
+              ? 14000
+              : 12000,
+          maxVideoBitrateForSizeKbps,
+        );
         const targetBufsizeKbps = targetMaxrateKbps * 2;
-        const targetCrf = isVectorMotionGraphics || isProductShowcase ? 14 : 16;
+        const targetCrf = isVectorMotionGraphics || isProductShowcase ? 14 : hasUserUploadedVideoBg ? 15 : 16;
 
         // Build audio filter: Broadcast Voice Mastering + 100% Salafi Halal organic foley & ambience SFX track
         // (0% music, 0% instruments, 0% bells/chimes — uses universal amix + volume=N compensation instead of FFmpeg 5+ normalize=0 so FFmpeg 4.x/2018 static builds work & TTS keeps full -14 LUFS!)

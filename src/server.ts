@@ -692,7 +692,7 @@ export default {
         const MAX_BYTES_BY_KIND: Record<"audio" | "image" | "video", number> = {
           audio: 26 * 1024 * 1024, // ~25 MB
           image: 16 * 1024 * 1024, // ~15 MB
-          video: 52 * 1024 * 1024, // ~50 MB
+          video: 105 * 1024 * 1024, // ~100 MB (supports Google Flow 1080p/4K & SceneBuilder MP4 exports)
         };
         const preliminaryKind =
           requestedKind === "audio" || requestedKind === "image" || requestedKind === "video"
