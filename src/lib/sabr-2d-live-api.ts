@@ -3687,37 +3687,63 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
  */
 export function applySabrStudioCinemaGrade(
   ctx: any,
-  opts: { voice?: number; pulse?: number } = {},
+  opts: { voice?: number; pulse?: number; tSec?: number } = {},
 ): void {
   const W = SABR_LIVE_W;
   const H = SABR_LIVE_H;
   const pulse = clamp01Num(opts.pulse ?? 0);
   const voice = clamp01Num(opts.voice ?? 0);
+  const tSec = Number.isFinite(opts.tSec) ? (opts.tSec as number) : 0;
 
   ctx.save();
-  // 1. Top caption readability contrast veil (y = 0..450)
+  // 1. Top caption readability contrast veil (y = 0..465)
   const topVeil = ctx.createLinearGradient(0, 0, 0, 465);
-  topVeil.addColorStop(0, "rgba(5, 8, 16, 0.28)");
-  topVeil.addColorStop(0.68, "rgba(5, 8, 16, 0.14)");
-  topVeil.addColorStop(1, "rgba(5, 8, 16, 0)");
+  topVeil.addColorStop(0, "rgba(4, 7, 15, 0.32)");
+  topVeil.addColorStop(0.65, "rgba(4, 7, 15, 0.14)");
+  topVeil.addColorStop(1, "rgba(4, 7, 15, 0)");
   ctx.fillStyle = topVeil;
   ctx.fillRect(0, 0, W, 465);
 
-  // 2. Optical cinema lens vignette
-  const vig = ctx.createRadialGradient(W * 0.5, H * 0.52, W * 0.38, W * 0.5, H * 0.52, H * 0.64);
+  // 2. Theatrical split-tone optical cinema lens vignette (cool midnight indigo outer corners)
+  const vig = ctx.createRadialGradient(W * 0.5, H * 0.52, W * 0.36, W * 0.5, H * 0.52, H * 0.65);
   vig.addColorStop(0, "rgba(0, 0, 0, 0)");
-  vig.addColorStop(0.72, "rgba(4, 7, 15, 0.08)");
-  vig.addColorStop(1, "rgba(4, 7, 15, 0.36)");
+  vig.addColorStop(0.68, "rgba(4, 8, 18, 0.09)");
+  vig.addColorStop(1, "rgba(3, 6, 15, 0.42)");
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, W, H);
 
-  // 3. Subtle warm anamorphic Kalima-Sync glow breath
-  const bloomA = 0.018 + voice * 0.018 + pulse * 0.028;
-  const bloom = ctx.createRadialGradient(W * 0.5, H * 0.54, 40, W * 0.5, H * 0.54, 680);
-  bloom.addColorStop(0, `rgba(255, 224, 150, ${bloomA.toFixed(3)})`);
-  bloom.addColorStop(1, "rgba(255, 224, 150, 0)");
+  // 3. Subtle warm golden anamorphic Kalima-Sync glow breath across center hero stage
+  const bloomA = 0.022 + voice * 0.020 + pulse * 0.032;
+  const bloom = ctx.createRadialGradient(W * 0.5, H * 0.54, 40, W * 0.5, H * 0.54, 700);
+  bloom.addColorStop(0, `rgba(255, 226, 154, ${bloomA.toFixed(3)})`);
+  bloom.addColorStop(0.55, `rgba(244, 188, 92, ${(bloomA * 0.45).toFixed(3)})`);
+  bloom.addColorStop(1, "rgba(244, 188, 92, 0)");
   ctx.fillStyle = bloom;
   ctx.fillRect(0, 0, W, H);
+
+  // 4. Whisper-subtle bottom cinema frame grounding gradient (keeps TikTok UI zone anchored)
+  const botVeil = ctx.createLinearGradient(0, H - 220, 0, H);
+  botVeil.addColorStop(0, "rgba(3, 6, 14, 0)");
+  botVeil.addColorStop(1, "rgba(3, 6, 14, 0.28)");
+  ctx.fillStyle = botVeil;
+  ctx.fillRect(0, H - 220, W, 220);
+
+  // 5. Delicate foreground depth dust motes when tSec is supplied (1.4x parallax studio air)
+  if (tSec > 0) {
+    for (let i = 0; i < 6; i++) {
+      const mx = (((i * 211 + tSec * (14 + (i % 3) * 5)) % (W + 100)) + (W + 100)) % (W + 100) - 50;
+      const my = 540 + ((i * 187) % 1020) + Math.sin(tSec * 1.1 + i * 2.1) * 20;
+      const r = 3.2 + (i % 3) * 1.8;
+      const a = (0.14 + pulse * 0.08) * (0.65 + 0.35 * Math.sin(tSec * 1.9 + i));
+      const mg = ctx.createRadialGradient(mx, my, 0, mx, my, r * 3.0);
+      mg.addColorStop(0, `rgba(255, 236, 178, ${a.toFixed(3)})`);
+      mg.addColorStop(1, "rgba(255, 236, 178, 0)");
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(mx, my, r * 3.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.restore();
 }
 

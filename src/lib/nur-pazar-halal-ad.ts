@@ -42,6 +42,7 @@ import {
 import { synthesizeBulgarianGeminiTts } from "./gemini-tts";
 import { verifyAndCorrectSubtitleSync } from "./subtitle-sync.functions";
 import {
+  applyNurStudioCinemaGrade,
   renderNurCinemaStoryFrame,
   type NurCameraFramingId,
   type NurCinemaActionId,
@@ -2720,6 +2721,9 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
 
     const canvas = canvasMod.createCanvas(W, H);
     const ctx = canvas.getContext("2d");
+    const transitionCanvas = canvasMod.createCanvas(W, H);
+    const transitionCtx = transitionCanvas.getContext("2d");
+    const createOffscreen = (w: number, h: number) => canvasMod.createCanvas(w, h);
 
     const ffArgs = [
       "-y",
@@ -2771,8 +2775,9 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
             const activeShotIdx = cinemaShots.findIndex(
               (s) => tSec >= s.startSec && tSec < s.endSec,
             );
-            const activeShot =
-              activeShotIdx >= 0 ? cinemaShots[activeShotIdx] : cinemaShots[cinemaShots.length - 1];
+            const resolvedIdx = activeShotIdx >= 0 ? activeShotIdx : cinemaShots.length - 1;
+            const activeShot = cinemaShots[resolvedIdx];
+            const prevShot = resolvedIdx > 0 ? cinemaShots[resolvedIdx - 1] : null;
             const liveFn = !inShowcaseAct
               ? liveScenes.compiledShots.get(activeShot.shotIndex)
               : undefined;
@@ -2782,12 +2787,48 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
               const shotDur = Math.max(0.25, activeShot.endSec - activeShot.startSec);
               const shotLocalSec = Math.max(0, tSec - activeShot.startSec);
               const shotProgress01 = Math.max(0, Math.min(1, shotLocalSec / shotDur));
-              liveFn(ctx, shotProgress01, tSec, voiceEnergy, displayFont);
-              if (activeShot.shotIndex > 0 && shotLocalSec < 0.12) {
-                const flash = (1 - shotLocalSec / 0.12) * 0.16;
-                ctx.fillStyle = `rgba(255, 248, 236, ${flash.toFixed(3)})`;
-                ctx.fillRect(0, 0, W, H);
+              const transitionSec = 0.26;
+              const isDarkScene =
+                activeShot.sceneId === "boutique_gift_lounge" ||
+                activeShot.sceneId === "rainy_city_umbrella";
+
+              if (prevShot && shotLocalSec < transitionSec) {
+                const u = Math.max(0, Math.min(1, shotLocalSec / transitionSec));
+                const blend = u * u * (3 - 2 * u);
+                const prevLiveFn = liveScenes.compiledShots.get(prevShot.shotIndex);
+                const prevEndT = Math.max(prevShot.startSec, prevShot.endSec - 0.002);
+                if (prevLiveFn) {
+                  prevLiveFn(ctx, 1, prevEndT, voiceEnergy * 0.5, displayFont);
+                } else {
+                  renderNurCinemaStoryFrame({
+                    ctx,
+                    shots: cinemaShots,
+                    tSec: prevEndT,
+                    voiceEnergy: voiceEnergy * 0.5,
+                    displayFont,
+                    hideHero: false,
+                  });
+                }
+
+                transitionCtx.clearRect(0, 0, W, H);
+                liveFn(transitionCtx, shotProgress01, tSec, voiceEnergy, displayFont);
+                ctx.save();
+                ctx.globalAlpha = blend;
+                ctx.drawImage(transitionCanvas, 0, 0);
+                ctx.restore();
+
+                const swell = Math.sin(u * Math.PI);
+                if (swell > 0.02) {
+                  const warmKiss = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, 740);
+                  warmKiss.addColorStop(0, `rgba(255, 236, 186, ${(swell * 0.09).toFixed(3)})`);
+                  warmKiss.addColorStop(1, "rgba(255, 236, 186, 0)");
+                  ctx.fillStyle = warmKiss;
+                  ctx.fillRect(0, 0, W, H);
+                }
+              } else {
+                liveFn(ctx, shotProgress01, tSec, voiceEnergy, displayFont);
               }
+              applyNurStudioCinemaGrade(ctx, { tSec, voiceEnergy, isDarkScene });
             } else {
               renderNurCinemaStoryFrame({
                 ctx,
@@ -2796,6 +2837,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
                 voiceEnergy,
                 displayFont,
                 hideHero: inShowcaseAct,
+                createOffscreenCanvas: createOffscreen,
               });
             }
 
@@ -2890,7 +2932,8 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
           "-i",
           foleyWavPath,
           "-filter_complex",
-          "[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=1.0[v];[2:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.62[f];[v][f]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.95[aout]",
+          // Universal amix + volume=2.0 compensation (works on both FFmpeg 4.x static builds and FFmpeg 5/6/7+ while preserving full voice loudness)
+          "[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=1.0[v];[2:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.62[f];[v][f]amix=inputs=2:duration=first:dropout_transition=0,volume=2.0,alimiter=limit=0.95:attack=3:release=40[aout]",
           "-map",
           "0:v:0",
           "-map",

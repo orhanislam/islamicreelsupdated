@@ -92,7 +92,10 @@ interface Vec2 {
 
 const W = 1080;
 const H = 1920;
-const INK = "#12151C";
+const INK = "#181519";
+const BG_INK = "rgba(48, 36, 26, 0.36)";
+const BG_INK_STRONG = "rgba(32, 24, 18, 0.52)";
+const WARM_RIM = "rgba(255, 244, 218, 0.34)";
 
 // Anatomical proportions (in unscaled character units; scale=1.28 -> ~460px tall hero)
 const HEAD_RX = 23.5;
@@ -1346,27 +1349,57 @@ function drawTwoSegmentTrouserOrSleeve(
   fillMain: string,
   fillShadow: string,
   facing: 1 | -1,
+  withRimLight = true,
 ): void {
+  // 1. Refined dark-espresso ink silhouette
   ctx.beginPath();
   appendTaperedCapsule(ctx, p0, r0 + outlineW, p1, r1 + outlineW);
   appendTaperedCapsule(ctx, p1, r1 + outlineW, p2, r2 + outlineW);
   ctx.fillStyle = INK;
   ctx.fill();
 
+  // 2. Shadow base tone
   ctx.beginPath();
   appendTaperedCapsule(ctx, p0, r0, p1, r1);
   appendTaperedCapsule(ctx, p1, r1, p2, r2);
   ctx.fillStyle = fillShadow;
   ctx.fill();
 
+  // 3. Clipped volumetric cel-lit primary form + warm leading rim highlight + subtle joint crease
   ctx.save();
   ctx.clip();
-  ctx.translate(3.2 * facing, -1.6);
+
+  ctx.save();
+  ctx.translate(3.4 * facing, -1.8);
   ctx.beginPath();
-  appendTaperedCapsule(ctx, p0, r0, p1, r1);
-  appendTaperedCapsule(ctx, p1, r1, p2, r2);
+  appendTaperedCapsule(ctx, p0, r0 * 0.98, p1, r1 * 0.98);
+  appendTaperedCapsule(ctx, p1, r1 * 0.98, p2, r2 * 0.98);
   ctx.fillStyle = fillMain;
   ctx.fill();
+  ctx.restore();
+
+  if (withRimLight) {
+    // Crisp warm sunlit rim along the front leading contour of the sleeve/trouser
+    ctx.strokeStyle = WARM_RIM;
+    ctx.lineWidth = Math.max(2.0, r1 * 0.34);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(p0.x + facing * r0 * 0.68, p0.y - r0 * 0.12);
+    ctx.lineTo(p1.x + facing * r1 * 0.72, p1.y - r1 * 0.08);
+    ctx.lineTo(p2.x + facing * r2 * 0.65, p2.y);
+    ctx.stroke();
+  }
+
+  // Subtle fabric fold accent on the inner bend of knee / elbow
+  ctx.strokeStyle = "rgba(18, 14, 12, 0.16)";
+  ctx.lineWidth = Math.max(1.4, r1 * 0.18);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(p1.x - facing * r1 * 0.45, p1.y - r1 * 0.18);
+  ctx.quadraticCurveTo(p1.x, p1.y + r1 * 0.14, p1.x + facing * r1 * 0.28, p1.y + r1 * 0.06);
+  ctx.stroke();
+
   ctx.restore();
 }
 
@@ -1390,7 +1423,7 @@ function drawArticulatedShoe(
   const rearLen = Math.hypot(dxRear, dyRear);
   const toeLen = Math.max(10 * scale, Math.hypot(foot.toe.x - foot.ball.x, foot.toe.y - foot.ball.y));
   const h = 15.5 * scale;
-  const soleH = 4.6 * scale;
+  const soleH = 4.8 * scale;
 
   ctx.save();
   ctx.translate(foot.heel.x, foot.heel.y);
@@ -1398,7 +1431,6 @@ function drawArticulatedShoe(
 
   if (foot.isPlanted && foot.pitchRad > 0.04) {
     // 2-PIECE BENT PUSH-OFF SHOE: Rear heel segment rotated by `rearAngle`, front toe-box flat on floor!
-    // 1. Rear heel -> ball segment
     ctx.save();
     ctx.rotate(rearAngle);
     roundedRectPath(
@@ -1420,6 +1452,15 @@ function drawArticulatedShoe(
     ctx.closePath();
     ctx.fillStyle = upperColor;
     ctx.fill();
+
+    // Subtle leather sheen highlight along vamp ridge
+    ctx.strokeStyle = "rgba(255, 248, 232, 0.24)";
+    ctx.lineWidth = 2.0 * scale;
+    ctx.beginPath();
+    ctx.moveTo(2 * scale, -h * 0.80);
+    ctx.quadraticCurveTo(rearLen * 0.5, -h * 0.88, rearLen, -h * 0.55);
+    ctx.stroke();
+
     ctx.lineWidth = outlineW * 0.72;
     ctx.strokeStyle = INK;
     ctx.stroke();
@@ -1427,9 +1468,10 @@ function drawArticulatedShoe(
     roundedRectPath(ctx, -3.5 * scale, -soleH, rearLen + 6 * scale, soleH, 2.2 * scale);
     ctx.fillStyle = soleColor;
     ctx.fill();
+    ctx.fillStyle = "rgba(24, 18, 14, 0.18)";
+    ctx.fillRect(-3 * scale, -soleH * 0.36, rearLen + 5 * scale, soleH * 0.36);
     ctx.restore();
 
-    // 2. Front planted flat toe-box anchored at `(foot.ball - foot.heel)`!
     const bx = (foot.ball.x - foot.heel.x) * facing;
     const by = foot.ball.y - foot.heel.y;
     ctx.save();
@@ -1448,6 +1490,12 @@ function drawArticulatedShoe(
 
     roundedRectPath(ctx, -3 * scale, -th, toeLen + 5 * scale, th - soleH * 0.5, 5 * scale);
     ctx.fillStyle = upperColor;
+    ctx.fill();
+
+    // Toe-cap specular glint
+    ctx.fillStyle = "rgba(255, 248, 235, 0.22)";
+    ctx.beginPath();
+    ctx.ellipse(toeLen * 0.55, -th * 0.72, toeLen * 0.32, 2.1 * scale, -0.1, 0, Math.PI * 2);
     ctx.fill();
 
     roundedRectPath(ctx, -3.5 * scale, -soleH, toeLen + 5.5 * scale, soleH, 2.2 * scale);
@@ -1478,13 +1526,20 @@ function drawArticulatedShoe(
     ctx.closePath();
     ctx.fillStyle = upperColor;
     ctx.fill();
+
+    // Upper leather / suede directional sheen highlight
+    ctx.fillStyle = "rgba(255, 248, 235, 0.20)";
+    ctx.beginPath();
+    ctx.ellipse(w * 0.68, -h * 0.52, w * 0.20, 2.4 * scale, 0.12, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.lineWidth = outlineW * 0.75;
     ctx.strokeStyle = INK;
     ctx.stroke();
 
-    // Subtle sneaker side accent stripe
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
-    ctx.lineWidth = 2.0 * scale;
+    // Crisp minimalist sneaker / loafer quarter stitch accent
+    ctx.strokeStyle = "rgba(255, 250, 240, 0.28)";
+    ctx.lineWidth = 1.9 * scale;
     ctx.beginPath();
     ctx.moveTo(w * 0.24, -h * 0.62);
     ctx.lineTo(w * 0.56, -soleH - 2 * scale);
@@ -1493,6 +1548,8 @@ function drawArticulatedShoe(
     roundedRectPath(ctx, -3.5 * scale, -soleH, w + 1.5 * scale, soleH, 2.4 * scale);
     ctx.fillStyle = soleColor;
     ctx.fill();
+    ctx.fillStyle = "rgba(24, 18, 14, 0.18)";
+    ctx.fillRect(-3 * scale, -soleH * 0.36, w, soleH * 0.36);
   }
 
   ctx.restore();
@@ -1522,19 +1579,19 @@ function drawTailoredJacketTorso(
   const topY = -torsoLen - 4 * scale;
   const botY = 14 * scale;
   const twistExpand = Math.abs(chestTwist) * 2.2 * scale;
-  const halfShoulder = 22 * scale + twistExpand;
-  const halfHip = 19.5 * scale;
+  const halfShoulder = 22.5 * scale + twistExpand;
+  const halfHip = 19.8 * scale;
   const tailLag = coatTailSwing * 28 * scale;
   const shirtShiftX = chestTwist * 3.2 * scale;
 
   const traceJacket = (pad: number) => {
     ctx.beginPath();
     ctx.moveTo(-halfShoulder - pad, topY - pad);
-    ctx.quadraticCurveTo(0, topY - 6 * scale - pad, halfShoulder + pad, topY - pad);
-    ctx.lineTo(halfHip + 3 * scale + pad, botY + pad);
+    ctx.quadraticCurveTo(0, topY - 6.5 * scale - pad, halfShoulder + pad, topY - pad);
+    ctx.lineTo(halfHip + 3.2 * scale + pad, botY + pad);
     ctx.quadraticCurveTo(
       0,
-      botY + 5 * scale + pad,
+      botY + 5.5 * scale + pad,
       -halfHip - tailLag - pad,
       botY + 4 * scale + pad,
     );
@@ -1551,35 +1608,83 @@ function drawTailoredJacketTorso(
 
   ctx.save();
   ctx.clip();
-  ctx.fillStyle = palette.jacketMain;
+
+  // Lit primary jacket body with subtle top-to-hem volumetric cloth gradient
+  const jacketGrad = ctx.createLinearGradient(0, topY - 8 * scale, 0, botY + 12 * scale);
+  jacketGrad.addColorStop(0, palette.jacketMain);
+  jacketGrad.addColorStop(0.76, palette.jacketMain);
+  jacketGrad.addColorStop(1, palette.jacketShadow);
+  ctx.fillStyle = jacketGrad;
   ctx.fillRect(
-    -halfShoulder + 5 * scale,
+    -halfShoulder + 6.5 * scale,
     topY - 10 * scale,
     halfShoulder * 2.1,
-    torsoLen + 35 * scale,
+    torsoLen + 36 * scale,
   );
+
+  // Subtle ambient shadow fold sweeping diagonally from rear shoulder to hem
+  ctx.fillStyle = "rgba(12, 10, 14, 0.14)";
+  ctx.beginPath();
+  ctx.moveTo(-halfShoulder, topY + 6 * scale);
+  ctx.quadraticCurveTo(-2 * scale, topY + torsoLen * 0.55, -halfHip * 0.25, botY + 8 * scale);
+  ctx.lineTo(-halfHip - tailLag - 8 * scale, botY + 8 * scale);
+  ctx.closePath();
+  ctx.fill();
 
   // Inner crisp shirt V-panel shifting subtly with 2.5D chest counter-twist!
   ctx.beginPath();
-  ctx.moveTo(2 * scale + shirtShiftX, topY - 2 * scale);
-  ctx.lineTo(halfShoulder * 0.80 + shirtShiftX * 0.5, topY + 2 * scale);
+  ctx.moveTo(2.4 * scale + shirtShiftX, topY - 2 * scale);
+  ctx.lineTo(halfShoulder * 0.82 + shirtShiftX * 0.5, topY + 2 * scale);
   ctx.lineTo(halfHip * 0.58 + shirtShiftX * 0.4, botY + 4 * scale);
-  ctx.lineTo(4 * scale + shirtShiftX, botY + 4 * scale);
+  ctx.lineTo(4.4 * scale + shirtShiftX, botY + 4 * scale);
   ctx.closePath();
-  ctx.fillStyle = palette.shirtInner;
+  const shirtGrad = ctx.createLinearGradient(0, topY, 0, botY);
+  shirtGrad.addColorStop(0, palette.shirtInner);
+  shirtGrad.addColorStop(1, "rgba(215, 206, 192, 0.92)");
+  ctx.fillStyle = shirtGrad;
   ctx.fill();
 
-  // Dynamic lapel accent stripe
+  // Soft collar cast-shadow under the neck line
+  ctx.fillStyle = "rgba(24, 18, 14, 0.18)";
   ctx.beginPath();
-  ctx.moveTo(0.8 * scale + shirtShiftX, topY);
-  ctx.lineTo(6.6 * scale + shirtShiftX, topY);
-  ctx.lineTo(8.2 * scale + shirtShiftX * 0.6, botY + 4 * scale);
+  ctx.ellipse(halfShoulder * 0.26 + shirtShiftX * 0.5, topY + 4 * scale, 12 * scale, 5 * scale, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sculpted notched lapel stripe with subtle highlight edge
+  ctx.beginPath();
+  ctx.moveTo(0.8 * scale + shirtShiftX, topY - 1 * scale);
+  ctx.lineTo(7.4 * scale + shirtShiftX, topY + 1 * scale);
+  ctx.lineTo(10.2 * scale + shirtShiftX * 0.8, topY + torsoLen * 0.34);
+  ctx.lineTo(8.0 * scale + shirtShiftX * 0.6, botY + 4 * scale);
   ctx.lineTo(2.4 * scale + shirtShiftX * 0.6, botY + 4 * scale);
   ctx.closePath();
   ctx.fillStyle = palette.jacketLapel;
   ctx.fill();
-  ctx.restore();
 
+  // Tailored pocket welt & subtle wooden/horn jacket buttons
+  ctx.strokeStyle = "rgba(255, 245, 224, 0.22)";
+  ctx.lineWidth = 1.8 * scale;
+  ctx.beginPath();
+  ctx.moveTo(-9 * scale, topY + torsoLen * 0.36);
+  ctx.lineTo(-1 * scale, topY + torsoLen * 0.36);
+  ctx.stroke();
+
+  ctx.fillStyle = palette.jacketShadow;
+  for (const by of [0.56, 0.78]) {
+    ctx.beginPath();
+    ctx.arc(4.8 * scale + shirtShiftX * 0.6, topY + torsoLen * by, 2.2 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Warm key-light rim edge along the leading front silhouette
+  ctx.strokeStyle = WARM_RIM;
+  ctx.lineWidth = 3.6 * scale;
+  ctx.beginPath();
+  ctx.moveTo(halfShoulder - 1.5 * scale, topY + 2 * scale);
+  ctx.lineTo(halfHip + 1.8 * scale, botY - 2 * scale);
+  ctx.stroke();
+
+  ctx.restore();
   ctx.restore();
 }
 
@@ -1595,6 +1700,7 @@ function drawFacelessCinemaHead(
   palette: OutfitColors,
   facing: 1 | -1,
 ): void {
+  // Grounded tapered neck with subtle jaw-cast shadow
   ctx.beginPath();
   appendTaperedCapsule(ctx, shoulder, 7.5 * scale + outlineW, neck, 6.8 * scale + outlineW);
   ctx.fillStyle = INK;
@@ -1604,7 +1710,7 @@ function drawFacelessCinemaHead(
   ctx.fillStyle = palette.headShadow;
   ctx.fill();
 
-  // Smooth 100% faceless oval head (ZERO eyes, ZERO nose, ZERO mouth, ZERO ears)
+  // Smooth 100% faceless oval head (ZERO eyes, ZERO nose, ZERO mouth, ZERO ears — bright smooth luma > 185!)
   const rx = HEAD_RX * scale;
   const ry = HEAD_RY * scale;
   ctx.save();
@@ -1624,28 +1730,67 @@ function drawFacelessCinemaHead(
 
   ctx.save();
   ctx.clip();
+
+  // Lit primary dome shifted smoothly toward front-upper key light
+  const headGrad = ctx.createRadialGradient(rx * 0.32, -ry * 0.24, rx * 0.08, rx * 0.14, -ry * 0.08, rx * 1.18);
+  headGrad.addColorStop(0, "#FFFDF9");
+  headGrad.addColorStop(0.58, palette.headFill);
+  headGrad.addColorStop(1, palette.headShadow);
   ctx.beginPath();
-  ctx.ellipse(rx * 0.22, -ry * 0.14, rx * 0.95, ry * 0.94, 0, 0, Math.PI * 2);
-  ctx.fillStyle = palette.headFill;
+  ctx.ellipse(rx * 0.22, -ry * 0.14, rx * 0.96, ry * 0.95, 0, 0, Math.PI * 2);
+  ctx.fillStyle = headGrad;
   ctx.fill();
+
+  // Subtle luminous studio rim highlight along the front-upper temple edge (bright ivory, 0 dark marks!)
+  ctx.strokeStyle = "rgba(255, 252, 244, 0.72)";
+  ctx.lineWidth = 3.2 * scale;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx - 1.6 * scale, ry - 1.6 * scale, 0, -Math.PI * 0.42, Math.PI * 0.18);
+  ctx.stroke();
+
   ctx.restore();
 
   if (hasKufi) {
+    ctx.save();
     ctx.beginPath();
-    ctx.ellipse(0, -ry * 0.36, rx * 1.02, ry * 0.68, -0.05, Math.PI * 1.03, Math.PI * 1.97);
+    ctx.ellipse(0, -ry * 0.36, rx * 1.03, ry * 0.70, -0.05, Math.PI * 1.03, Math.PI * 1.97);
     ctx.closePath();
-    ctx.fillStyle = palette.kufiMain;
+    const kufiGrad = ctx.createLinearGradient(-rx, -ry, rx, -ry * 0.25);
+    kufiGrad.addColorStop(0, palette.kufiBand);
+    kufiGrad.addColorStop(0.45, palette.kufiMain);
+    kufiGrad.addColorStop(1, palette.kufiMain);
+    ctx.fillStyle = kufiGrad;
     ctx.fill();
-    ctx.lineWidth = outlineW * 0.9;
+
+    ctx.save();
+    ctx.clip();
+    // Subtle sunlit top crown highlight & woven rib accents on Kufi
+    ctx.fillStyle = "rgba(255, 248, 228, 0.24)";
+    ctx.beginPath();
+    ctx.ellipse(rx * 0.28, -ry * 0.72, rx * 0.46, ry * 0.24, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.lineWidth = outlineW * 0.92;
     ctx.strokeStyle = INK;
     ctx.stroke();
 
+    // Embroidered kufi trim band with delicate highlight thread
     ctx.beginPath();
     ctx.moveTo(-rx * 0.98, -ry * 0.34);
-    ctx.quadraticCurveTo(0, -ry * 0.24, rx * 0.98, -ry * 0.38);
-    ctx.lineWidth = 4.5 * scale;
+    ctx.quadraticCurveTo(0, -ry * 0.23, rx * 0.98, -ry * 0.38);
+    ctx.lineWidth = 5.0 * scale;
     ctx.strokeStyle = palette.kufiBand;
     ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-rx * 0.92, -ry * 0.36);
+    ctx.quadraticCurveTo(0, -ry * 0.26, rx * 0.92, -ry * 0.40);
+    ctx.lineWidth = 1.6 * scale;
+    ctx.strokeStyle = "rgba(255, 240, 198, 0.52)";
+    ctx.stroke();
+    ctx.restore();
   }
 
   ctx.restore();
@@ -1658,14 +1803,19 @@ function drawRoundedMittenHand(
   outlineW: number,
   fill: string,
 ): void {
-  // Smooth fingerless capsule hand (100% Halal: zero separated fingers)
+  // Smooth fingerless capsule hand (100% Halal: zero separated fingers) with soft cel highlight
+  const r = 6.4 * scale;
   ctx.beginPath();
-  ctx.arc(hand.x, hand.y, 6.4 * scale + outlineW, 0, Math.PI * 2);
+  ctx.arc(hand.x, hand.y, r + outlineW, 0, Math.PI * 2);
   ctx.fillStyle = INK;
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(hand.x, hand.y, 6.4 * scale, 0, Math.PI * 2);
+  ctx.arc(hand.x, hand.y, r, 0, Math.PI * 2);
   ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(hand.x + r * 0.18, hand.y - r * 0.2, r * 0.44, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255, 252, 245, 0.35)";
   ctx.fill();
 }
 
@@ -1722,12 +1872,12 @@ function drawCinemaHeroCharacter(
   hasKufi: boolean,
 ): void {
   const pal = OUTFIT_PALETTES[outfitId] || OUTFIT_PALETTES.espresso_gold;
-  const ow = 3.2 * scale;
+  const ow = 2.85 * scale;
   const f = rig.facing;
 
   const shadowCx = (rig.backFoot.ball.x + rig.frontFoot.ball.x) * 0.5;
   const footSpan = Math.abs(rig.frontFoot.ball.x - rig.backFoot.ball.x);
-  const shadowRx = clamp(46 * scale + footSpan * 0.34, 42 * scale, 96 * scale);
+  const shadowRx = clamp(50 * scale + footSpan * 0.36, 46 * scale, 106 * scale);
   const floorY = Math.max(
     rig.backFoot.ball.y,
     rig.frontFoot.ball.y,
@@ -1736,10 +1886,35 @@ function drawCinemaHeroCharacter(
   );
 
   ctx.save();
-  ctx.fillStyle = "rgba(18, 16, 14, 0.28)";
+  // Dual-layer studio contact shadow: soft ambient penumbra + tight per-foot ground occlusion
+  const ambGrad = ctx.createRadialGradient(
+    shadowCx,
+    floorY + 3 * scale,
+    shadowRx * 0.14,
+    shadowCx,
+    floorY + 3 * scale,
+    shadowRx,
+  );
+  ambGrad.addColorStop(0, "rgba(22, 16, 12, 0.24)");
+  ambGrad.addColorStop(0.62, "rgba(22, 16, 12, 0.11)");
+  ambGrad.addColorStop(1, "rgba(22, 16, 12, 0)");
+  ctx.fillStyle = ambGrad;
   ctx.beginPath();
-  ctx.ellipse(shadowCx, floorY + 3 * scale, shadowRx, 10.5 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(shadowCx, floorY + 3 * scale, shadowRx, 12.5 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  for (const ft of [rig.backFoot, rig.frontFoot]) {
+    const liftPx = Math.max(0, floorY - Math.max(ft.ball.y, ft.heel.y));
+    const groundFactor = clamp01(1 - liftPx / (52 * scale));
+    if (groundFactor <= 0.05) continue;
+    const fx = (ft.heel.x + ft.toe.x) * 0.5;
+    const frx = (24 + (1 - groundFactor) * 10) * scale;
+    const fry = 5.4 * scale;
+    ctx.fillStyle = `rgba(18, 13, 10, ${(0.34 * groundFactor * groundFactor).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(fx, floorY + 2 * scale, frx, fry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // 1. Back arm + hand
   drawTwoSegmentTrouserOrSleeve(
@@ -1752,8 +1927,9 @@ function drawCinemaHeroCharacter(
     5.8 * scale,
     ow,
     pal.jacketShadow,
-    "#14171D",
+    "#17141A",
     f,
+    false,
   );
   drawRoundedMittenHand(ctx, rig.backHand, scale, ow, pal.headShadow);
 
@@ -1770,6 +1946,7 @@ function drawCinemaHeroCharacter(
     pal.trouserBack,
     pal.trouserBack,
     f,
+    false,
   );
   drawArticulatedShoe(ctx, rig.backFoot, scale, ow, pal.shoeBack, pal.shoeSole, f);
 
@@ -1786,6 +1963,7 @@ function drawCinemaHeroCharacter(
     pal.trouserFront,
     pal.trouserFrontShadow,
     f,
+    true,
   );
   drawArticulatedShoe(ctx, rig.frontFoot, scale, ow, pal.shoeMain, pal.shoeSole, f);
 
@@ -1829,6 +2007,7 @@ function drawCinemaHeroCharacter(
     pal.jacketMain,
     pal.jacketShadow,
     f,
+    true,
   );
   drawRoundedMittenHand(ctx, rig.frontHand, scale, ow, pal.headFill);
 
@@ -1856,14 +2035,40 @@ function drawComicPillBadge(
   ctx.scale(scalePop, scalePop);
   ctx.font = `800 22px ${displayFont}`;
   const tw = ctx.measureText(text).width;
-  const pw = tw + 36;
-  const ph = 48;
-  roundedRectPath(ctx, -pw / 2, -ph / 2, pw, ph, 24);
+  const pw = tw + 42;
+  const ph = 52;
+
+  // Elevated soft studio drop shadow
+  roundedRectPath(ctx, -pw / 2, -ph / 2 + 6, pw, ph, 26);
+  ctx.fillStyle = "rgba(18, 12, 8, 0.26)";
+  ctx.fill();
+
+  // Pill body + delicate top highlight sheen
+  roundedRectPath(ctx, -pw / 2, -ph / 2, pw, ph, 26);
   ctx.fillStyle = bg;
   ctx.fill();
+
+  ctx.save();
+  ctx.clip();
+  const sheen = ctx.createLinearGradient(0, -ph / 2, 0, ph / 2);
+  sheen.addColorStop(0, "rgba(255, 255, 255, 0.16)");
+  sheen.addColorStop(0.5, "rgba(255, 255, 255, 0)");
+  sheen.addColorStop(1, "rgba(0, 0, 0, 0.08)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+  ctx.restore();
+
+  // Outer metallic/accent border + subtle inner hairline
+  roundedRectPath(ctx, -pw / 2, -ph / 2, pw, ph, 26);
   ctx.lineWidth = 3;
   ctx.strokeStyle = borderColor;
   ctx.stroke();
+
+  roundedRectPath(ctx, -pw / 2 + 3.5, -ph / 2 + 3.5, pw - 7, ph - 7, 22.5);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(255, 240, 200, 0.24)";
+  ctx.stroke();
+
   ctx.fillStyle = fg;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -1875,15 +2080,51 @@ function draw6mlRollOnBottle(ctx: any, hx: number, hy: number, scale = 1.0): voi
   ctx.save();
   ctx.translate(hx, hy);
   ctx.scale(scale, scale);
-  roundedRectPath(ctx, -7, -20, 14, 32, 4);
-  ctx.fillStyle = "#F5C97B";
+
+  // Warm luxury amber aura radiating softly from pure concentrated perfume oil
+  const aura = ctx.createRadialGradient(0, -6, 3, 0, -6, 36);
+  aura.addColorStop(0, "rgba(255, 214, 118, 0.44)");
+  aura.addColorStop(0.55, "rgba(236, 174, 72, 0.16)");
+  aura.addColorStop(1, "rgba(236, 174, 72, 0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, -6, 36, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glass bottle body with rich liquid amber oil gradient
+  roundedRectPath(ctx, -8, -20, 16, 34, 4.5);
+  const oilGrad = ctx.createLinearGradient(-8, -20, 8, 14);
+  oilGrad.addColorStop(0, "#FFE299");
+  oilGrad.addColorStop(0.45, "#E8A948");
+  oilGrad.addColorStop(1, "#A86920");
+  ctx.fillStyle = oilGrad;
+  ctx.fill();
+
+  // Vertical glass specular gleam + luxury boutique gold label band
+  ctx.fillStyle = "rgba(255, 252, 240, 0.62)";
+  ctx.fillRect(-5.2, -17, 2.8, 28);
+  ctx.fillStyle = "#1E1712";
+  ctx.fillRect(-7.2, -9, 14.4, 12);
+  ctx.fillStyle = "#E6BC73";
+  ctx.fillRect(-5, -4, 10, 2.2);
+
+  roundedRectPath(ctx, -8, -20, 16, 34, 4.5);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  // Brushed metallic gold/champagne roller cap with vertical specular band
+  const capGrad = ctx.createLinearGradient(-6.5, -35, 6.5, -35);
+  capGrad.addColorStop(0, "#B8904E");
+  capGrad.addColorStop(0.38, "#FCE5AE");
+  capGrad.addColorStop(0.75, "#CFA45A");
+  capGrad.addColorStop(1, "#8A6732");
+  roundedRectPath(ctx, -6.5, -35, 13, 15, 2.5);
+  ctx.fillStyle = capGrad;
   ctx.fill();
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.1;
   ctx.stroke();
-  ctx.fillStyle = "#DCE3EC";
-  ctx.fillRect(-6, -34, 12, 14);
-  ctx.strokeRect(-6, -34, 12, 14);
   ctx.restore();
 }
 
@@ -1895,16 +2136,53 @@ function drawGoldenAromaMotes(
   dirX = -1,
   count = 7,
 ): void {
-  for (let i = 0; i < count; i++) {
-    const phase = localSec * 2.2 + i * 0.95;
-    const ox = originX + dirX * (22 + ((phase * 36) % 145));
-    const oy = originY - 12 + Math.sin(phase * 1.9 + i) * 28 - i * 8;
-    const r = 4.5 + (i % 3) * 2.2;
-    ctx.fillStyle = "rgba(242, 196, 108, 0.80)";
+  ctx.save();
+  // Delicate silky golden scent ribbons curling gently into the air
+  for (let w = 0; w < 2; w++) {
+    const shift = localSec * 2.1 + w * 1.7;
+    const x0 = originX + dirX * (16 + w * 14);
+    const y0 = originY - 6 - w * 14;
+    const x1 = x0 + dirX * 48;
+    const y1 = y0 - 24 + Math.sin(shift) * 14;
+    const x2 = x0 + dirX * 98;
+    const y2 = y0 - 46 + Math.cos(shift * 1.2) * 18;
+    const ribGrad = ctx.createLinearGradient(x0, y0, x2, y2);
+    ribGrad.addColorStop(0, "rgba(255, 224, 140, 0.56)");
+    ribGrad.addColorStop(0.65, "rgba(242, 194, 98, 0.28)");
+    ribGrad.addColorStop(1, "rgba(242, 194, 98, 0)");
+    ctx.strokeStyle = ribGrad;
+    ctx.lineWidth = 3.2 - w * 0.7;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.arc(ox, oy, r, 0, Math.PI * 2);
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(x1, y1, x2, y2);
+    ctx.stroke();
+  }
+
+  // Luminous golden aroma motes with soft bokeh halos
+  for (let i = 0; i < count; i++) {
+    const phase = localSec * 2.1 + i * 0.95;
+    const life = ((phase * 0.28) % 1 + 1) % 1;
+    const ox = originX + dirX * (18 + life * 148);
+    const oy = originY - 8 + Math.sin(phase * 1.9 + i) * 26 - life * 54 - i * 4;
+    const fade = Math.sin(life * Math.PI);
+    const r = (3.6 + (i % 3) * 1.8) * (0.7 + fade * 0.45);
+
+    const halo = ctx.createRadialGradient(ox, oy, 0, ox, oy, r * 3.1);
+    halo.addColorStop(0, `rgba(255, 236, 174, ${(0.55 * fade).toFixed(3)})`);
+    halo.addColorStop(0.5, `rgba(242, 192, 94, ${(0.22 * fade).toFixed(3)})`);
+    halo.addColorStop(1, "rgba(242, 192, 94, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(ox, oy, r * 3.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(255, 246, 212, ${(0.88 * fade).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(ox, oy, r * 0.56, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
 }
 
 function drawActionPropsAndGags(
@@ -2122,7 +2400,7 @@ function drawActionPropsAndGags(
       drawComicPillBadge(
         ctx,
         clamp(rig.head.x + 40, 260, 720),
-        rig.head.y - 165,
+        rig.head.y - 236,
         shot.gagBadgeBg,
         "rgba(28, 21, 16, 0.94)",
         "#FFE0A3",
@@ -2239,15 +2517,61 @@ function drawActionPropsAndGags(
     const gy = lerp(rig.frontHand.y, midY, reach);
     ctx.save();
     ctx.translate(gx, gy);
-    roundedRectPath(ctx, -38, -34, 76, 68, 10);
-    ctx.fillStyle = "#241B14";
+    // Warm luxury gift glow behind box
+    const gGlow = ctx.createRadialGradient(0, 0, 8, 0, 0, 68);
+    gGlow.addColorStop(0, "rgba(255, 214, 128, 0.32)");
+    gGlow.addColorStop(1, "rgba(255, 214, 128, 0)");
+    ctx.fillStyle = gGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 68, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 3.2;
+
+    // Satin espresso box body with vertical lighting gradient
+    roundedRectPath(ctx, -38, -32, 76, 66, 9);
+    const boxGrad = ctx.createLinearGradient(-38, -32, 38, 34);
+    boxGrad.addColorStop(0, "#38291E");
+    boxGrad.addColorStop(0.55, "#231912");
+    boxGrad.addColorStop(1, "#17100B");
+    ctx.fillStyle = boxGrad;
+    ctx.fill();
+    ctx.lineWidth = 2.8;
     ctx.strokeStyle = "#E6BC73";
     ctx.stroke();
-    ctx.fillStyle = "#E6BC73";
-    ctx.fillRect(-7, -34, 14, 68);
+
+    // Beveled overhanging lid
+    roundedRectPath(ctx, -42, -36, 84, 15, 5);
+    ctx.fillStyle = "#3E2D20";
+    ctx.fill();
+    ctx.stroke();
+
+    // Metallic brushed-gold cross ribbons
+    const ribV = ctx.createLinearGradient(-7, -36, 7, -36);
+    ribV.addColorStop(0, "#B8893D");
+    ribV.addColorStop(0.45, "#FCE1A2");
+    ribV.addColorStop(1, "#A6772E");
+    ctx.fillStyle = ribV;
+    ctx.fillRect(-7, -36, 14, 70);
+    const ribH = ctx.createLinearGradient(0, -6, 0, 6);
+    ribH.addColorStop(0, "#FCE1A2");
+    ribH.addColorStop(1, "#B8893D");
+    ctx.fillStyle = ribH;
     ctx.fillRect(-38, -6, 76, 12);
+
+    // Sculpted satin bow loops resting cleanly on lid
+    ctx.strokeStyle = "#F5D287";
+    ctx.fillStyle = "#E6BC73";
+    ctx.lineWidth = 2.4;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(0, -36);
+      ctx.bezierCurveTo(s * 18, -56, s * 28, -38, 0, -34);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, -36, 5.2, 0, Math.PI * 2);
+    ctx.fillStyle = "#FFF0C2";
+    ctx.fill();
     ctx.restore();
 
     const pop = easeOutBack(clamp01((progress01 - 0.24) / 0.22));
@@ -2445,183 +2769,608 @@ function drawLockedPerspectiveFloorSeams(
   }
 }
 
+function drawSculptedCloud(
+  ctx: any,
+  cx: number,
+  cy: number,
+  scale = 1,
+  topHex = "#FFFDF7",
+  shadowHex = "#E4D3BE",
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+
+  // Soft shaded under-belly
+  ctx.fillStyle = shadowHex;
+  ctx.beginPath();
+  ctx.moveTo(-78, 22);
+  ctx.bezierCurveTo(-92, -4, -56, -24, -26, -18);
+  ctx.bezierCurveTo(-6, -48, 52, -46, 68, -12);
+  ctx.bezierCurveTo(100, -14, 114, 16, 86, 26);
+  ctx.closePath();
+  ctx.fill();
+
+  // Warm sunlit top puffs
+  const cGrad = ctx.createLinearGradient(0, -44, 0, 22);
+  cGrad.addColorStop(0, topHex);
+  cGrad.addColorStop(0.75, "#FFF7EA");
+  cGrad.addColorStop(1, shadowHex);
+  ctx.fillStyle = cGrad;
+  ctx.beginPath();
+  ctx.moveTo(-72, 16);
+  ctx.bezierCurveTo(-86, -8, -50, -28, -22, -20);
+  ctx.bezierCurveTo(-2, -52, 50, -48, 66, -16);
+  ctx.bezierCurveTo(96, -16, 106, 10, 82, 18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawStudioTree(
+  ctx: any,
+  tx: number,
+  baseY: number,
+  trunkH: number,
+  canopyR: number,
+  shadowBaseY?: number,
+): void {
+  // Grounded tree shadow pool
+  if (shadowBaseY !== undefined) {
+    const shGrad = ctx.createRadialGradient(tx, shadowBaseY + 6, 8, tx, shadowBaseY + 6, canopyR * 1.15);
+    shGrad.addColorStop(0, "rgba(32, 24, 16, 0.22)");
+    shGrad.addColorStop(1, "rgba(32, 24, 16, 0)");
+    ctx.fillStyle = shGrad;
+    ctx.beginPath();
+    ctx.ellipse(tx, shadowBaseY + 6, canopyR * 1.15, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Sculpted tapered bark trunk with sunlit edge & branching fork
+  const trunkW = Math.max(16, canopyR * 0.22);
+  const tGrad = ctx.createLinearGradient(tx - trunkW, 0, tx + trunkW, 0);
+  tGrad.addColorStop(0, "#4A3221");
+  tGrad.addColorStop(0.55, "#6A4932");
+  tGrad.addColorStop(1, "#7F593E");
+  ctx.fillStyle = tGrad;
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(tx - trunkW * 0.68, baseY);
+  ctx.quadraticCurveTo(tx - trunkW * 0.42, baseY - trunkH * 0.55, tx - trunkW * 0.36, baseY - trunkH);
+  ctx.lineTo(tx + trunkW * 0.36, baseY - trunkH);
+  ctx.quadraticCurveTo(tx + trunkW * 0.42, baseY - trunkH * 0.55, tx + trunkW * 0.68, baseY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Layered multi-tone painterly canopy clusters (deep underside -> mid emerald -> sunlit golden-green crown)
+  const cy = baseY - trunkH - canopyR * 0.32;
+  const clusters: Array<[number, number, number, string]> = [
+    [-canopyR * 0.56, canopyR * 0.34, canopyR * 0.64, "#2F5B3F"],
+    [canopyR * 0.58, canopyR * 0.30, canopyR * 0.62, "#2B543A"],
+    [0, canopyR * 0.22, canopyR * 0.84, "#3B6F4B"],
+    [-canopyR * 0.36, -canopyR * 0.10, canopyR * 0.66, "#4A8558"],
+    [canopyR * 0.38, -canopyR * 0.14, canopyR * 0.64, "#4E8B5C"],
+    [0, -canopyR * 0.30, canopyR * 0.72, "#5D9E69"],
+    [canopyR * 0.18, -canopyR * 0.44, canopyR * 0.44, "#79B87A"],
+  ];
+
+  // Soft outer rim behind whole canopy
+  ctx.fillStyle = "rgba(24, 46, 32, 0.34)";
+  for (const [dx, dy, r] of clusters.slice(0, 5)) {
+    ctx.beginPath();
+    ctx.arc(tx + dx, cy + dy, r + 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (const [dx, dy, r, col] of clusters) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(tx + dx, cy + dy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Sunlit rim dapples along upper right crown
+  ctx.fillStyle = "rgba(235, 246, 198, 0.28)";
+  ctx.beginPath();
+  ctx.arc(tx + canopyR * 0.22, cy - canopyR * 0.48, canopyR * 0.26, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawWindowGlassSheen(
+  ctx: any,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  alpha = 0.26,
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.fillStyle = `rgba(255, 253, 246, ${alpha.toFixed(2)})`;
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.14, y);
+  ctx.lineTo(x + w * 0.34, y);
+  ctx.lineTo(x - w * 0.04, y + h);
+  ctx.lineTo(x - w * 0.24, y + h);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.44, y);
+  ctx.lineTo(x + w * 0.52, y);
+  ctx.lineTo(x + w * 0.14, y + h);
+  ctx.lineTo(x + w * 0.06, y + h);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawInteriorWainscoting(
+  ctx: any,
+  floorY: number,
+  panelHex: string,
+  trimHex: string,
+  baseboardHex: string,
+): void {
+  // Subtle dado rail & recessed wall wainscot panels
+  const dadoY = floorY - 310;
+  ctx.fillStyle = panelHex;
+  ctx.fillRect(-160, dadoY, W + 320, 310);
+
+  ctx.strokeStyle = trimHex;
+  ctx.lineWidth = 2.4;
+  for (let px = -40; px <= W + 80; px += 220) {
+    roundedRectPath(ctx, px + 18, dadoY + 26, 184, 224, 6);
+    ctx.stroke();
+  }
+
+  // Chair rail molding with subtle drop shadow
+  ctx.fillStyle = "rgba(28, 20, 14, 0.10)";
+  ctx.fillRect(-160, dadoY + 12, W + 320, 10);
+  ctx.fillStyle = baseboardHex;
+  ctx.fillRect(-160, dadoY - 4, W + 320, 16);
+  ctx.fillStyle = "rgba(255, 252, 244, 0.38)";
+  ctx.fillRect(-160, dadoY - 4, W + 320, 3);
+
+  // Crisp baseboard skirting
+  ctx.fillStyle = baseboardHex;
+  ctx.fillRect(-160, floorY - 34, W + 320, 34);
+  ctx.fillStyle = "rgba(255, 250, 240, 0.35)";
+  ctx.fillRect(-160, floorY - 34, W + 320, 4);
+  ctx.strokeStyle = BG_INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-160, floorY - 34);
+  ctx.lineTo(W + 160, floorY - 34);
+  ctx.stroke();
+}
+
+function drawSculptedPottedPlant(ctx: any, cx: number, floorY: number, scale = 1): void {
+  ctx.save();
+  ctx.translate(cx, floorY);
+  ctx.scale(scale, scale);
+
+  // Floor contact shadow under planter
+  ctx.fillStyle = "rgba(26, 18, 12, 0.24)";
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 62, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Foliage leaves behind rim (painterly multi-tone olive/ficus leaves)
+  const leaves: Array<[number, number, number, number, number, string]> = [
+    [-34, -172, 24, 62, -0.52, "#2F6644"],
+    [36, -168, 22, 58, 0.56, "#2A5B3D"],
+    [-16, -214, 24, 72, -0.22, "#3E7D54"],
+    [20, -206, 22, 66, 0.28, "#478A5D"],
+    [0, -236, 24, 74, 0.04, "#569C6B"],
+  ];
+  for (const [lx, ly, rx, ry, ang, col] of leaves) {
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(ang);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = BG_INK;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    // Leaf central rib highlight
+    ctx.strokeStyle = "rgba(220, 245, 210, 0.34)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, ry * 0.78);
+    ctx.lineTo(0, -ry * 0.65);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Tapered terracotta / ceramic artisan pot with rim highlight
+  const potGrad = ctx.createLinearGradient(-48, -130, 48, 0);
+  potGrad.addColorStop(0, "#D99166");
+  potGrad.addColorStop(0.55, "#BE744A");
+  potGrad.addColorStop(1, "#8F5130");
+  ctx.fillStyle = potGrad;
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-48, -124);
+  ctx.lineTo(48, -124);
+  ctx.lineTo(36, 0);
+  ctx.lineTo(-36, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Rolled top pot lip
+  roundedRectPath(ctx, -54, -138, 108, 22, 8);
+  ctx.fillStyle = "#D48A5F";
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255, 242, 224, 0.30)";
+  ctx.fillRect(-46, -134, 42, 5);
+  ctx.restore();
+}
+
 function drawHallwayMirrorMorning(ctx: any, floorY: number): void {
+  // 1. Warm sunlit plaster entryway wall + subtle architectural wainscoting
   const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
-  wallGrad.addColorStop(0, "#F4E9D8");
-  wallGrad.addColorStop(1, "#E5D3B8");
+  wallGrad.addColorStop(0, "#F6ECDC");
+  wallGrad.addColorStop(0.55, "#EDE0CA");
+  wallGrad.addColorStop(1, "#DFCCB0");
   ctx.fillStyle = wallGrad;
   ctx.fillRect(-160, -160, W + 320, floorY + 200);
 
-  ctx.fillStyle = "rgba(255, 248, 224, 0.38)";
+  drawInteriorWainscoting(
+    ctx,
+    floorY,
+    "rgba(208, 187, 158, 0.36)",
+    "rgba(155, 130, 98, 0.38)",
+    "#F3E8D8",
+  );
+
+  // 2. Soft feathered golden morning sunlight streaming diagonally across hallway
+  const sunBeam = ctx.createLinearGradient(120, 120, 740, floorY);
+  sunBeam.addColorStop(0, "rgba(255, 245, 210, 0)");
+  sunBeam.addColorStop(0.28, "rgba(255, 244, 206, 0.34)");
+  sunBeam.addColorStop(0.75, "rgba(255, 234, 184, 0.22)");
+  sunBeam.addColorStop(1, "rgba(255, 234, 184, 0)");
+  ctx.fillStyle = sunBeam;
   ctx.beginPath();
-  ctx.moveTo(140, 0);
-  ctx.lineTo(540, 0);
-  ctx.lineTo(820, floorY);
+  ctx.moveTo(80, 140);
+  ctx.lineTo(520, 140);
+  ctx.lineTo(900, floorY);
   ctx.lineTo(390, floorY);
   ctx.closePath();
   ctx.fill();
 
-  // Arched brass-framed hallway mirror (stationary room camera: 0.00px slip!)
-  roundedRectPath(ctx, 210, 640, 230, 410, 115);
-  ctx.fillStyle = "#C59B5F";
+  // 3. Arched brushed-brass hallway mirror with drop shadow & glossy glass sheen
+  ctx.fillStyle = "rgba(44, 30, 18, 0.14)";
+  roundedRectPath(ctx, 218, 650, 230, 412, 115);
   ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = INK;
+
+  roundedRectPath(ctx, 210, 640, 230, 410, 115);
+  const brassGrad = ctx.createLinearGradient(210, 640, 440, 1050);
+  brassGrad.addColorStop(0, "#E8C37B");
+  brassGrad.addColorStop(0.5, "#C59B5F");
+  brassGrad.addColorStop(1, "#9A723A");
+  ctx.fillStyle = brassGrad;
+  ctx.fill();
+  ctx.lineWidth = 2.8;
+  ctx.strokeStyle = BG_INK_STRONG;
   ctx.stroke();
 
-  roundedRectPath(ctx, 226, 656, 198, 378, 99);
-  const mirGrad = ctx.createLinearGradient(226, 656, 424, 1034);
-  mirGrad.addColorStop(0, "#D9EAF5");
-  mirGrad.addColorStop(0.5, "#F2F8FC");
-  mirGrad.addColorStop(1, "#BFD7E8");
+  roundedRectPath(ctx, 224, 654, 202, 382, 101);
+  const mirGrad = ctx.createLinearGradient(224, 654, 426, 1036);
+  mirGrad.addColorStop(0, "#DCEBF5");
+  mirGrad.addColorStop(0.45, "#F6FAFD");
+  mirGrad.addColorStop(0.75, "#DCE8F0");
+  mirGrad.addColorStop(1, "#BDD2E0");
   ctx.fillStyle = mirGrad;
   ctx.fill();
-
-  roundedRectPath(ctx, 175, 1110, 300, 32, 8);
-  ctx.fillStyle = "#8C5E3C";
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.5;
+  ctx.save();
+  ctx.clip();
+  drawWindowGlassSheen(ctx, 224, 654, 202, 382, 0.48);
+  ctx.restore();
+  roundedRectPath(ctx, 224, 654, 202, 382, 101);
+  ctx.strokeStyle = "rgba(110, 82, 42, 0.45)";
+  ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.fillStyle = "#6B452A";
-  ctx.fillRect(202, 1142, 18, floorY - 1142);
-  ctx.fillRect(430, 1142, 18, floorY - 1142);
 
-  roundedRectPath(ctx, 725, floorY - 130, 96, 130, 14);
-  ctx.fillStyle = "#C67D53";
+  // 4. Mid-century walnut console table with drawers, brass pulls & grounded floor shadow
+  ctx.fillStyle = "rgba(32, 22, 14, 0.22)";
+  ctx.beginPath();
+  ctx.ellipse(325, floorY + 4, 158, 12, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#3E7A56";
-  for (const [lx, ly, lr, ang] of [
-    [740, -185, 58, -0.45],
-    [777, -210, 66, 0.05],
-    [810, -178, 54, 0.5],
-  ]) {
-    ctx.beginPath();
-    ctx.ellipse(lx, floorY + ly, 26, lr, ang, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
 
-  ctx.fillStyle = "#C9B393";
-  ctx.fillRect(-160, floorY - 22, W + 320, 22);
-  ctx.fillStyle = "#D9C7AC";
+  ctx.fillStyle = "#5C3B22";
+  ctx.fillRect(198, 1154, 16, floorY - 1154);
+  ctx.fillRect(436, 1154, 16, floorY - 1154);
+
+  roundedRectPath(ctx, 172, 1106, 306, 52, 8);
+  const consGrad = ctx.createLinearGradient(172, 1106, 172, 1158);
+  consGrad.addColorStop(0, "#9E6C46");
+  consGrad.addColorStop(1, "#744B2D");
+  ctx.fillStyle = consGrad;
+  ctx.fill();
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  // Two recessed drawer fronts + brass knobs
+  ctx.strokeStyle = "rgba(38, 22, 12, 0.35)";
+  ctx.lineWidth = 1.8;
+  ctx.strokeRect(186, 1116, 132, 32);
+  ctx.strokeRect(332, 1116, 132, 32);
+  ctx.fillStyle = "#E6BC73";
+  ctx.beginPath();
+  ctx.arc(252, 1132, 4.5, 0, Math.PI * 2);
+  ctx.arc(398, 1132, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Decorative amber glass fragrance bottle resting on brass tray on console
+  roundedRectPath(ctx, 240, 1098, 84, 8, 4);
+  ctx.fillStyle = "#D4A75F";
+  ctx.fill();
+  roundedRectPath(ctx, 270, 1058, 24, 40, 5);
+  ctx.fillStyle = "#E6A94A";
+  ctx.fill();
+  ctx.strokeStyle = BG_INK;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = "#2A1F18";
+  ctx.fillRect(275, 1044, 14, 14);
+
+  // 5. Sculpted ceramic terracotta planter on right
+  drawSculptedPottedPlant(ctx, 785, floorY, 1.0);
+
+  // 6. Travertine marble floor with soft morning sun reflection pool
+  const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
+  floorGrad.addColorStop(0, "#DECDB3");
+  floorGrad.addColorStop(0.55, "#CEB99A");
+  floorGrad.addColorStop(1, "#B89F7D");
+  ctx.fillStyle = floorGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.5;
+
+  // Reflected sunlight patch on floor
+  const sunPatch = ctx.createRadialGradient(640, floorY + 55, 20, 640, floorY + 55, 280);
+  sunPatch.addColorStop(0, "rgba(255, 248, 224, 0.34)");
+  sunPatch.addColorStop(1, "rgba(255, 248, 224, 0)");
+  ctx.fillStyle = sunPatch;
+  ctx.beginPath();
+  ctx.ellipse(640, floorY + 55, 280, 62, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(-160, floorY);
   ctx.lineTo(W + 160, floorY);
   ctx.stroke();
 
-  // Stationary room travertine tile seams so planted feet lock visibly to exact tiles!
-  drawLockedPerspectiveFloorSeams(ctx, floorY, 0, 136, "rgba(75, 58, 40, 0.24)", 2.5);
+  drawLockedPerspectiveFloorSeams(ctx, floorY, 0, 136, "rgba(82, 62, 42, 0.22)", 2.2);
 }
 
 function drawSunnyBoulevardWalk(ctx: any, floorY: number, cameraWorldX: number, tSec: number): void {
-  const sky = ctx.createLinearGradient(0, 0, 0, floorY - 180);
-  sky.addColorStop(0, "#7FB5D9");
-  sky.addColorStop(0.58, "#C9DFEC");
-  sky.addColorStop(1, "#F7E1BE");
+  // 1. Radiant golden-hour European boulevard sky with warm atmospheric sun glow
+  const sky = ctx.createLinearGradient(0, -140, 0, floorY - 140);
+  sky.addColorStop(0, "#689FC9");
+  sky.addColorStop(0.42, "#A8CFE3");
+  sky.addColorStop(0.76, "#EADBC4");
+  sky.addColorStop(1, "#F7D9AC");
   ctx.fillStyle = sky;
   ctx.fillRect(-160, -160, W + 320, floorY + 200);
 
-  const cloudScroll = -((cameraWorldX * 0.12 + tSec * 12) % 900);
-  ctx.fillStyle = "rgba(255, 252, 245, 0.84)";
+  // Soft sunlit glow bloom on upper-right horizon
+  const sunGlow = ctx.createRadialGradient(840, 620, 20, 840, 620, 480);
+  sunGlow.addColorStop(0, "rgba(255, 246, 212, 0.56)");
+  sunGlow.addColorStop(0.5, "rgba(255, 224, 165, 0.22)");
+  sunGlow.addColorStop(1, "rgba(255, 224, 165, 0)");
+  ctx.fillStyle = sunGlow;
+  ctx.fillRect(-160, 140, W + 320, 960);
+
+  // 2. Sculpted painterly sunlit clouds (0.10x parallax)
+  const cloudScroll = -(((cameraWorldX * 0.10 + tSec * 10) % 960 + 960) % 960);
   for (let c = -1; c <= 2; c++) {
-    const cx = c * 450 + cloudScroll + 200;
-    const cy = 530 + (c % 2) * 55;
-    for (const [dx, dy, r] of [
-      [0, 0, 46],
-      [42, -12, 56],
-      [90, 4, 42],
-    ]) {
-      ctx.beginPath();
-      ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const cx = c * 480 + cloudScroll + 210;
+    const cy = 540 + (Math.abs(c) % 2) * 58;
+    drawSculptedCloud(ctx, cx, cy, Math.abs(c) % 2 === 0 ? 1.05 : 0.84, "#FFFDF8", "#E5D5C0");
   }
 
-  const bldgPeriod = 520;
+  // 3. Far Parallax European City Skyline Silhouette (0.18x parallax, misty warm depth!)
+  const farPeriod = 460;
+  const farOff = -(((cameraWorldX * 0.18) % farPeriod + farPeriod) % farPeriod);
+  ctx.fillStyle = "rgba(176, 178, 192, 0.48)";
+  for (let f = -1; f <= 3; f++) {
+    const fx = f * farPeriod + farOff;
+    ctx.fillRect(fx, 760, 148, floorY - 760);
+    // Classical pitched roofline & subtle distant cupola
+    ctx.beginPath();
+    ctx.moveTo(fx - 6, 760);
+    ctx.lineTo(fx + 74, 712);
+    ctx.lineTo(fx + 154, 760);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillRect(fx + 158, 810, 134, floorY - 810);
+    ctx.fillRect(fx + 302, 745, 146, floorY - 745);
+  }
+  // Soft atmospheric mist veil separating distant skyline from foreground boutiques
+  const mistGrad = ctx.createLinearGradient(0, 740, 0, floorY - 40);
+  mistGrad.addColorStop(0, "rgba(246, 224, 194, 0.08)");
+  mistGrad.addColorStop(1, "rgba(246, 224, 194, 0.34)");
+  ctx.fillStyle = mistGrad;
+  ctx.fillRect(-160, 740, W + 320, floorY - 780);
+
+  // 4. Midground European Boutique Facades (0.48x parallax) with cornices, striped awnings, glass sheen & trees
+  const bldgPeriod = 540;
   const bldgOffset = -(((cameraWorldX * 0.48) % bldgPeriod + bldgPeriod) % bldgPeriod);
   for (let i = -1; i <= 3; i++) {
     const bx = i * bldgPeriod + bldgOffset;
     const isAlt = Math.abs(i) % 2 === 1;
-    ctx.fillStyle = isAlt ? "#E9D6BC" : "#DFC7A7";
-    ctx.fillRect(bx + 12, 690, bldgPeriod - 24, floorY - 730);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(bx + 12, 690, bldgPeriod - 24, floorY - 730);
+    const facadeX = bx + 14;
+    const facadeW = bldgPeriod - 28;
+    const facadeTop = isAlt ? 675 : 705;
+    const facadeH = floorY - 38 - facadeTop;
 
-    roundedRectPath(ctx, bx + 165, 760, 150, 155, 75);
-    ctx.fillStyle = "#D4E4EF";
-    ctx.fill();
-    ctx.stroke();
+    // Warm plaster facade vertical gradient
+    const bGrad = ctx.createLinearGradient(facadeX, facadeTop, facadeX, floorY - 38);
+    if (isAlt) {
+      bGrad.addColorStop(0, "#F0DFC7");
+      bGrad.addColorStop(1, "#DFC7A7");
+    } else {
+      bGrad.addColorStop(0, "#E7CDB1");
+      bGrad.addColorStop(1, "#D4B491");
+    }
+    ctx.fillStyle = bGrad;
+    ctx.fillRect(facadeX, facadeTop, facadeW, facadeH);
 
-    roundedRectPath(ctx, bx + 58, 980, bldgPeriod - 140, 290, 14);
-    ctx.fillStyle = "#FFF4DC";
-    ctx.fill();
-    ctx.stroke();
+    // Subtle right-edge architectural side shadow for 3D building block depth
+    ctx.fillStyle = "rgba(86, 58, 36, 0.12)";
+    ctx.fillRect(facadeX + facadeW - 22, facadeTop, 22, facadeH);
 
-    ctx.fillStyle = "rgba(197, 155, 95, 0.35)";
-    ctx.fillRect(bx + 92, 1185, bldgPeriod - 208, 10);
-    for (let b = 0; b < 3; b++) {
-      roundedRectPath(ctx, bx + 128 + b * 76, 1132, 26, 52, 6);
-      ctx.fillStyle = b === 1 ? "#C59B5F" : "#9A7B56";
+    ctx.strokeStyle = BG_INK;
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(facadeX, facadeTop, facadeW, facadeH);
+
+    // Sculpted rooftop cornice ledge with under-shadow
+    ctx.fillStyle = "#F6ECDC";
+    ctx.fillRect(facadeX - 8, facadeTop - 16, facadeW + 16, 18);
+    ctx.strokeRect(facadeX - 8, facadeTop - 16, facadeW + 16, 18);
+    ctx.fillStyle = "rgba(62, 42, 26, 0.16)";
+    ctx.fillRect(facadeX, facadeTop + 2, facadeW, 12);
+
+    // Twin classical upper arched windows with sky glass reflection + Juliet balcony rail
+    for (const wx of [facadeX + 86, facadeX + facadeW - 208]) {
+      roundedRectPath(ctx, wx, facadeTop + 66, 118, 152, 58);
+      const uWin = ctx.createLinearGradient(wx, facadeTop + 66, wx, facadeTop + 218);
+      uWin.addColorStop(0, "#A3C7DC");
+      uWin.addColorStop(1, "#DDEBF2");
+      ctx.fillStyle = uWin;
       ctx.fill();
+      ctx.save();
+      ctx.clip();
+      drawWindowGlassSheen(ctx, wx, facadeTop + 66, 118, 152, 0.42);
+      ctx.restore();
+      roundedRectPath(ctx, wx, facadeTop + 66, 118, 152, 58);
+      ctx.strokeStyle = "#F7EFE2";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.strokeStyle = BG_INK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Delicate wrought-iron Juliet balcony rail
+      ctx.strokeStyle = "rgba(42, 36, 34, 0.62)";
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(wx - 6, facadeTop + 174, 130, 44);
+      for (let r = 1; r <= 5; r++) {
+        ctx.beginPath();
+        ctx.moveTo(wx - 6 + r * 21.5, facadeTop + 174);
+        ctx.lineTo(wx - 6 + r * 21.5, facadeTop + 218);
+        ctx.stroke();
+      }
     }
 
-    ctx.fillStyle = isAlt ? "#355245" : "#7C3F2C";
+    // Ground-floor warm illuminated boutique storefront window
+    const winX = facadeX + 46;
+    const winY = 985;
+    const winW = facadeW - 116;
+    const winH = floorY - 38 - winY - 26;
+    roundedRectPath(ctx, winX, winY, winW, winH, 12);
+    const shopGrad = ctx.createLinearGradient(winX, winY, winX, winY + winH);
+    shopGrad.addColorStop(0, "#FFF5DC");
+    shopGrad.addColorStop(0.55, "#F9E6BC");
+    shopGrad.addColorStop(1, "#E5C68E");
+    ctx.fillStyle = shopGrad;
+    ctx.fill();
+
+    // Warm interior display shelf + luxury amber flacon silhouettes + specular glass reflection
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = "rgba(56, 38, 22, 0.16)";
+    ctx.fillRect(winX, winY, winW, 56); // Awning cast shadow across top of shop glass!
+    ctx.fillStyle = "rgba(176, 132, 74, 0.42)";
+    ctx.fillRect(winX + 34, winY + winH - 72, winW - 68, 9);
+    for (let b = 0; b < 4; b++) {
+      const flX = winX + 64 + b * 66;
+      roundedRectPath(ctx, flX, winY + winH - 122, 24, 50, 6);
+      ctx.fillStyle = b % 2 === 1 ? "#C99B52" : "#8E693F";
+      ctx.fill();
+      ctx.fillStyle = "#2E221A";
+      ctx.fillRect(flX + 5, winY + winH - 134, 14, 12);
+    }
+    drawWindowGlassSheen(ctx, winX, winY, winW, winH, 0.34);
+    ctx.restore();
+
+    roundedRectPath(ctx, winX, winY, winW, winH, 12);
+    ctx.strokeStyle = "#4A3525";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Striped boutique canvas awning with scalloped valance & cast shadow
+    const awX = winX - 18;
+    const awW = winW + 36;
+    const stripeCount = 7;
+    const stripeW = awW / stripeCount;
+    const primaryAwning = isAlt ? "#2F5043" : "#7D3E2B";
+    for (let s = 0; s < stripeCount; s++) {
+      const sx0 = awX + s * stripeW;
+      ctx.fillStyle = s % 2 === 0 ? primaryAwning : "#FAF3E6";
+      ctx.beginPath();
+      ctx.moveTo(sx0 + 6, winY - 4);
+      ctx.lineTo(sx0 + stripeW + 6, winY - 4);
+      ctx.lineTo(sx0 + stripeW, winY + 48);
+      ctx.lineTo(sx0, winY + 48);
+      ctx.closePath();
+      ctx.fill();
+      // Scalloped bottom hem flap
+      ctx.beginPath();
+      ctx.arc(sx0 + stripeW * 0.5, winY + 48, stripeW * 0.5, 0, Math.PI);
+      ctx.fill();
+    }
+    ctx.strokeStyle = BG_INK_STRONG;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(bx + 44, 980);
-    ctx.lineTo(bx + bldgPeriod - 110, 980);
-    ctx.lineTo(bx + bldgPeriod - 92, 1034);
-    ctx.lineTo(bx + 26, 1034);
+    ctx.moveTo(awX + 6, winY - 4);
+    ctx.lineTo(awX + awW + 6, winY - 4);
+    ctx.lineTo(awX + awW, winY + 48);
+    ctx.lineTo(awX, winY + 48);
     ctx.closePath();
-    ctx.fill();
     ctx.stroke();
 
-    const tx = bx + bldgPeriod - 48;
-    ctx.fillStyle = INK;
-    ctx.fillRect(tx - 13, floorY - 260, 26, 224);
-    ctx.fillStyle = "#5C402B";
-    ctx.fillRect(tx - 10, floorY - 260, 20, 220);
-
-    const treePuffs: [number, number, number][] = [
-      [tx, floorY - 296, 74],
-      [tx - 40, floorY - 260, 54],
-      [tx + 42, floorY - 260, 54],
-    ];
-    ctx.fillStyle = INK;
-    for (const [px, py, pr] of treePuffs) {
-      ctx.beginPath();
-      ctx.arc(px, py, pr + 3.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = "#48845A";
-    for (const [px, py, pr] of treePuffs) {
-      ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = "#5E9E70";
-    ctx.beginPath();
-    ctx.arc(tx - 12, floorY - 314, 42, 0, Math.PI * 2);
-    ctx.fill();
+    // Lush sculpted boulevard tree between boutiques
+    drawStudioTree(ctx, bx + bldgPeriod - 32, floorY - 38, 224, 72, floorY - 22);
   }
 
-  ctx.fillStyle = "#DED4C3";
-  ctx.fillRect(-160, floorY - 40, W + 320, 40);
-  ctx.fillStyle = "#CFC2AE";
+  // 5. Elevated stone sidewalk curb + warm sunlit stone promenade tiles (1:1 locked!)
+  const curbGrad = ctx.createLinearGradient(0, floorY - 38, 0, floorY);
+  curbGrad.addColorStop(0, "#E4D9C8");
+  curbGrad.addColorStop(1, "#CEC0AA");
+  ctx.fillStyle = curbGrad;
+  ctx.fillRect(-160, floorY - 38, W + 320, 38);
+
+  const paveGrad = ctx.createLinearGradient(0, floorY, 0, H);
+  paveGrad.addColorStop(0, "#D4C6B0");
+  paveGrad.addColorStop(0.55, "#C4B49C");
+  paveGrad.addColorStop(1, "#AE9D84");
+  ctx.fillStyle = paveGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.8;
+
+  // Subtle sunlit sidewalk highlight strip
+  ctx.fillStyle = "rgba(255, 246, 222, 0.24)";
+  ctx.fillRect(-160, floorY + 2, W + 320, 14);
+
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.moveTo(-160, floorY);
   ctx.lineTo(W + 160, floorY);
   ctx.stroke();
 
-  drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 132, "rgba(42, 35, 28, 0.34)", 3);
+  drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 132, "rgba(58, 46, 34, 0.26)", 2.5);
 }
 
 function drawCozyParquetLivingRoom(
@@ -2630,57 +3379,227 @@ function drawCozyParquetLivingRoom(
   shot: NurCinemaShotPlan,
   progress01: number,
 ): void {
+  // 1. Warm plaster living-room wall with subtle sunlit gradient & architectural wainscoting
   const wall = ctx.createLinearGradient(0, 0, 0, floorY);
-  wall.addColorStop(0, "#EFE4D4");
-  wall.addColorStop(1, "#DECBB2");
+  wall.addColorStop(0, "#F3E8D8");
+  wall.addColorStop(0.6, "#E8D8C2");
+  wall.addColorStop(1, "#DAC5A8");
   ctx.fillStyle = wall;
   ctx.fillRect(-160, -160, W + 320, floorY + 200);
 
-  roundedRectPath(ctx, 620, 620, 290, 420, 16);
-  ctx.fillStyle = "#FFFDF6";
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.fillStyle = "#CFE6F5";
-  ctx.fillRect(638, 638, 120, 184);
-  ctx.fillRect(772, 638, 120, 184);
-  ctx.fillRect(638, 836, 120, 184);
-  ctx.fillRect(772, 836, 120, 184);
+  drawInteriorWainscoting(
+    ctx,
+    floorY,
+    "rgba(202, 180, 152, 0.34)",
+    "rgba(154, 128, 98, 0.34)",
+    "#F6EFE2",
+  );
 
-  roundedRectPath(ctx, 70, floorY - 250, 390, 190, 28);
-  ctx.fillStyle = "#C7B299";
+  // 2. Framed minimalist geometric gold-on-linen wall art above sofa (100% Halal: pure geometry!)
+  ctx.save();
+  ctx.fillStyle = "rgba(38, 26, 16, 0.14)";
+  roundedRectPath(ctx, 186, 676, 174, 212, 8);
+  ctx.fill();
+  roundedRectPath(ctx, 178, 668, 174, 212, 8);
+  ctx.fillStyle = "#8C623B";
+  ctx.fill();
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.fillStyle = "#FAF3E6";
+  ctx.fillRect(190, 680, 150, 188);
+  // Subtle geometric 8-point star / nested diamond gold art motif
+  ctx.strokeStyle = "#C89B54";
+  ctx.lineWidth = 2.6;
+  ctx.strokeRect(210, 702, 110, 144);
+  ctx.beginPath();
+  ctx.moveTo(265, 720);
+  ctx.lineTo(304, 774);
+  ctx.lineTo(265, 828);
+  ctx.lineTo(226, 774);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.fillStyle = "rgba(200, 155, 84, 0.22)";
+  ctx.fill();
+  ctx.restore();
+
+  // 3. Tall Sunlit French Window (right) with distant sky, garden foliage, mullions & linen sheer curtains!
+  const wx = 605;
+  const wy = 595;
+  const ww = 315;
+  const wh = 465;
+
+  // Window drop shadow & crisp outer cream casing
+  ctx.fillStyle = "rgba(42, 30, 18, 0.12)";
+  roundedRectPath(ctx, wx + 8, wy + 10, ww, wh, 14);
+  ctx.fill();
+
+  roundedRectPath(ctx, wx, wy, ww, wh, 14);
+  ctx.fillStyle = "#FAF6EE";
+  ctx.fill();
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  // Exterior sunlit morning sky & soft garden tree canopy inside window frame
+  ctx.save();
+  roundedRectPath(ctx, wx + 16, wy + 16, ww - 32, wh - 32, 8);
+  ctx.clip();
+  const outSky = ctx.createLinearGradient(wx, wy + 16, wx, wy + wh - 16);
+  outSky.addColorStop(0, "#9CC8E4");
+  outSky.addColorStop(0.6, "#DAECF6");
+  outSky.addColorStop(1, "#FBE5BD");
+  ctx.fillStyle = outSky;
+  ctx.fillRect(wx + 16, wy + 16, ww - 32, wh - 32);
+
+  // Soft distant garden tree silhouette visible through lower window panes
+  ctx.fillStyle = "#6DA078";
+  ctx.beginPath();
+  ctx.arc(wx + 88, wy + wh - 55, 78, 0, Math.PI * 2);
+  ctx.arc(wx + 225, wy + wh - 40, 88, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#86B88D";
+  ctx.beginPath();
+  ctx.arc(wx + 162, wy + wh - 86, 62, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawWindowGlassSheen(ctx, wx + 16, wy + 16, ww - 32, wh - 32, 0.36);
+
+  // Crisp interior window mullions
+  ctx.fillStyle = "#FAF6EE";
+  ctx.fillRect(wx + ww * 0.5 - 6, wy + 14, 12, wh - 28);
+  ctx.fillRect(wx + 14, wy + wh * 0.5 - 6, ww - 28, 12);
+  ctx.restore();
+
+  // Curtain rod + flowing cream linen curtains flanking the French window
+  ctx.fillStyle = "#9C7540";
+  roundedRectPath(ctx, wx - 48, wy - 20, ww + 96, 10, 5);
+  ctx.fill();
+  for (const side of [-1, 1] as const) {
+    const cx0 = side < 0 ? wx - 36 : wx + ww - 28;
+    const cGrad = ctx.createLinearGradient(cx0, wy, cx0 + 64, wy);
+    cGrad.addColorStop(0, "#EFE4D1");
+    cGrad.addColorStop(0.5, "#FBF6EC");
+    cGrad.addColorStop(1, "#DDD0BA");
+    ctx.fillStyle = cGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx0, wy - 12);
+    ctx.lineTo(cx0 + 64, wy - 12);
+    ctx.quadraticCurveTo(cx0 + (side < 0 ? 52 : 76), wy + wh * 0.55, cx0 + 68, floorY - 38);
+    ctx.lineTo(cx0 - 4, floorY - 38);
+    ctx.quadraticCurveTo(cx0 + (side < 0 ? -12 : 12), wy + wh * 0.55, cx0, wy - 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(130, 108, 82, 0.30)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // 4. Sculpted mid-century sofa (left) with plush seat cushions, accent pillow, tapered oak legs & floor shadow
+  ctx.fillStyle = "rgba(32, 22, 14, 0.24)";
+  ctx.beginPath();
+  ctx.ellipse(265, floorY + 4, 215, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tapered oak legs
+  ctx.fillStyle = "#6E492B";
+  ctx.fillRect(88, floorY - 46, 14, 46);
+  ctx.fillRect(426, floorY - 46, 14, 46);
+
+  // Backrest with soft cloth gradient
+  roundedRectPath(ctx, 72, floorY - 252, 386, 165, 28);
+  const sofaBackGrad = ctx.createLinearGradient(72, floorY - 252, 72, floorY - 87);
+  sofaBackGrad.addColorStop(0, "#D3BE9F");
+  sofaBackGrad.addColorStop(1, "#B69C7B");
+  ctx.fillStyle = sofaBackGrad;
+  ctx.fill();
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  // Two plush accent throw pillows
+  roundedRectPath(ctx, 102, floorY - 220, 74, 72, 16);
+  ctx.fillStyle = "#486B58";
   ctx.fill();
   ctx.stroke();
-  roundedRectPath(ctx, 54, floorY - 155, 422, 115, 22);
-  ctx.fillStyle = "#DFCCB4";
+  roundedRectPath(ctx, 344, floorY - 216, 70, 68, 16);
+  ctx.fillStyle = "#C99652";
   ctx.fill();
   ctx.stroke();
 
+  // Sculpted sofa base & dual seat cushions
+  roundedRectPath(ctx, 56, floorY - 152, 418, 110, 22);
+  const sofaSeatGrad = ctx.createLinearGradient(56, floorY - 152, 56, floorY - 42);
+  sofaSeatGrad.addColorStop(0, "#E7D5BC");
+  sofaSeatGrad.addColorStop(0.65, "#D3BD9E");
+  sofaSeatGrad.addColorStop(1, "#B89E7E");
+  ctx.fillStyle = sofaSeatGrad;
+  ctx.fill();
+  ctx.stroke();
+
+  // Cushion divider line & rounded armrests
+  ctx.strokeStyle = "rgba(88, 66, 44, 0.34)";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(265, floorY - 150);
+  ctx.lineTo(265, floorY - 68);
+  ctx.stroke();
+  roundedRectPath(ctx, 52, floorY - 178, 42, 126, 18);
+  ctx.fillStyle = "#CBB596";
+  ctx.fill();
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.stroke();
+  roundedRectPath(ctx, 436, floorY - 178, 42, 126, 18);
+  ctx.fill();
+  ctx.stroke();
+
+  // Potted olive/ficus plant tucked warmly in the right corner
+  drawSculptedPottedPlant(ctx, 922, floorY, 0.92);
+
+  // 5. Warm honey-oak parquet floor with herringbone/plank luster & diagonal sunbeam reflection!
   const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
-  floorGrad.addColorStop(0, "#BA8856");
-  floorGrad.addColorStop(1, "#8F6339");
+  floorGrad.addColorStop(0, "#C4915C");
+  floorGrad.addColorStop(0.45, "#AC7A48");
+  floorGrad.addColorStop(1, "#845930");
   ctx.fillStyle = floorGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.moveTo(-160, floorY);
-  ctx.lineTo(W + 160, floorY);
-  ctx.stroke();
 
-  ctx.strokeStyle = "rgba(64, 38, 18, 0.28)";
-  ctx.lineWidth = 2.2;
-  for (let row = 1; row <= 4; row++) {
-    const py = floorY + row * 56;
+  // Subtle horizontal parquet plank courses + perspective plank seams
+  ctx.strokeStyle = "rgba(68, 40, 18, 0.24)";
+  ctx.lineWidth = 2;
+  for (let row = 1; row <= 5; row++) {
+    const py = floorY + row * 54;
     ctx.beginPath();
     ctx.moveTo(-140, py);
     ctx.lineTo(W + 140, py);
     ctx.stroke();
   }
-  drawLockedPerspectiveFloorSeams(ctx, floorY, 0, 148, "rgba(64, 38, 18, 0.22)", 2.2);
+  drawLockedPerspectiveFloorSeams(ctx, floorY, 0, 148, "rgba(68, 40, 18, 0.20)", 2.0);
 
-  // Interactive Rug on the parquet floor!
+  // Volumetric golden sunbeam streaming diagonally from the right French window onto the parquet floor!
+  ctx.save();
+  const beamGrad = ctx.createLinearGradient(860, 620, 420, floorY + 190);
+  beamGrad.addColorStop(0, "rgba(255, 245, 206, 0.28)");
+  beamGrad.addColorStop(0.55, "rgba(255, 236, 182, 0.16)");
+  beamGrad.addColorStop(1, "rgba(255, 224, 152, 0)");
+  ctx.fillStyle = beamGrad;
+  ctx.beginPath();
+  ctx.moveTo(wx + 24, wy + 30);
+  ctx.lineTo(wx + ww - 20, wy + wh - 20);
+  ctx.lineTo(660, floorY + 210);
+  ctx.lineTo(295, floorY + 165);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-160, floorY);
+  ctx.lineTo(W + 160, floorY);
+  ctx.stroke();
+
+  // 6. Interactive Luxury Velvet Rug on the parquet floor (with woven border, fringe & cast shadow!)
   const isSlipGag = shot.actionId === "rug_slip_whoa";
   const isUnrolling = shot.actionId === "unroll_velvet_rug_smooth";
   const slipShift = isSlipGag ? smoothstep((progress01 - 0.16) / 0.26) * 105 : 0;
@@ -2689,34 +3608,86 @@ function drawCozyParquetLivingRoom(
   const rugX = 365 + slipShift;
   const rugY = floorY - 6;
   const rugW = 365 * unrollFrac;
-  const rugH = 34;
+  const rugH = 38;
 
   ctx.save();
+  // Soft floor shadow directly underneath rug thickness
+  ctx.fillStyle = "rgba(38, 22, 10, 0.26)";
+  ctx.beginPath();
+  ctx.moveTo(rugX + 16, rugY + 6);
+  ctx.lineTo(rugX + rugW + 18, rugY + rugH + 5);
+  ctx.lineTo(rugX - 18, rugY + rugH + 5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Main plush velvet rug body
   ctx.beginPath();
   ctx.moveTo(rugX + 20, rugY);
   ctx.lineTo(rugX + Math.max(30, rugW - 20), rugY);
   ctx.lineTo(rugX + rugW + 14, rugY + rugH);
   ctx.lineTo(rugX - 14, rugY + rugH);
   ctx.closePath();
-  ctx.fillStyle = isSlipGag ? "#8C99A6" : "#EFE3CE";
+  const rugGrad = ctx.createLinearGradient(rugX, rugY, rugX, rugY + rugH);
+  if (isSlipGag) {
+    rugGrad.addColorStop(0, "#99A6B3");
+    rugGrad.addColorStop(1, "#798694");
+  } else {
+    rugGrad.addColorStop(0, "#F6ECDC");
+    rugGrad.addColorStop(0.55, "#EAD8BC");
+    rugGrad.addColorStop(1, "#D8C09B");
+  }
+  ctx.fillStyle = rugGrad;
   ctx.fill();
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 3;
   ctx.strokeStyle = isSlipGag ? INK : "#C59B5F";
   ctx.stroke();
 
   if (isUnrolling && unrollFrac < 0.98) {
-    // Rolled plush cylinder at leading edge as rug unrolls!
-    const rollR = 22 * (1.15 - unrollFrac * 0.65);
+    // Rolled plush velvet cylinder at leading edge as rug unrolls!
+    const rollR = 23 * (1.15 - unrollFrac * 0.65);
+    const rollGrad = ctx.createLinearGradient(
+      rugX + rugW - rollR,
+      rugY,
+      rugX + rugW + rollR,
+      rugY + rugH,
+    );
+    rollGrad.addColorStop(0, "#F5E7CF");
+    rollGrad.addColorStop(0.6, "#D8BE96");
+    rollGrad.addColorStop(1, "#B4905E");
     ctx.beginPath();
-    ctx.ellipse(rugX + rugW, rugY + rugH * 0.45, rollR * 0.75, rollR, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#DFC9A6";
+    ctx.ellipse(rugX + rugW, rugY + rugH * 0.45, rollR * 0.78, rollR, 0, 0, Math.PI * 2);
+    ctx.fillStyle = rollGrad;
     ctx.fill();
-    ctx.strokeStyle = "#B87C44";
+    ctx.strokeStyle = "#9C703B";
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    // Spiral core swirl inside rolled cylinder
+    ctx.beginPath();
+    ctx.arc(rugX + rugW, rugY + rugH * 0.45, rollR * 0.36, 0, Math.PI * 1.65);
     ctx.stroke();
   } else if (!isSlipGag) {
-    ctx.strokeStyle = "#B87C44";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(rugX + 22, rugY + 8, Math.max(20, rugW - 44), rugH - 16);
+    // Ornate golden geometric inner border & delicate tassels along left/right edges
+    ctx.strokeStyle = "#B88443";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(rugX + 34, rugY + 8);
+    ctx.lineTo(rugX + rugW - 34, rugY + 8);
+    ctx.lineTo(rugX + rugW - 8, rugY + rugH - 8);
+    ctx.lineTo(rugX + 8, rugY + rugH - 8);
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.strokeStyle = "#E6D5B8";
+    ctx.lineWidth = 2;
+    for (let f = 0; f < 5; f++) {
+      const fy = rugY + 6 + f * 6.5;
+      ctx.beginPath();
+      ctx.moveTo(rugX - 2 - f * 2.4, fy);
+      ctx.lineTo(rugX - 16 - f * 2.4, fy);
+      ctx.moveTo(rugX + rugW + 2 + f * 2.4, fy);
+      ctx.lineTo(rugX + rugW + 16 + f * 2.4, fy);
+      ctx.stroke();
+    }
   } else if (slipShift > 8) {
     ctx.strokeStyle = "#FFF8EB";
     ctx.lineWidth = 3.5;
@@ -2731,196 +3702,456 @@ function drawCozyParquetLivingRoom(
 }
 
 function drawElevatorOfficeLobby(ctx: any, floorY: number, cameraWorldX: number): void {
-  const px = -(((cameraWorldX * 0.45) % 440 + 440) % 440);
+  const px = -(((cameraWorldX * 0.45) % 460 + 460) % 460);
+
+  // 1. Sleek warm-slate architectural marble wall panels
   const wall = ctx.createLinearGradient(0, 0, 0, floorY);
-  wall.addColorStop(0, "#DCE4EC");
-  wall.addColorStop(1, "#C4D0DC");
+  wall.addColorStop(0, "#D3DCE5");
+  wall.addColorStop(0.6, "#C1CDD8");
+  wall.addColorStop(1, "#AEBCCB");
   ctx.fillStyle = wall;
   ctx.fillRect(-160, -160, W + 320, floorY + 200);
 
-  ctx.fillStyle = "#7D8B9B";
-  ctx.fillRect(-160, floorY - 36, W + 320, 36);
-
-  for (let e = -1; e <= 2; e++) {
-    const ex = 190 + e * 440 + px;
-    roundedRectPath(ctx, ex, 720, 270, floorY - 720, 8);
-    ctx.fillStyle = "#9BA8B8";
-    ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = INK;
-    ctx.stroke();
-    ctx.fillStyle = "#B5C2D1";
-    ctx.fillRect(ex + 14, 736, 116, floorY - 738);
-    ctx.fillRect(ex + 140, 736, 116, floorY - 738);
-
-    roundedRectPath(ctx, ex + 85, 662, 100, 38, 10);
-    ctx.fillStyle = "#18202B";
-    ctx.fill();
-    ctx.fillStyle = "#F5B95F";
+  // Architectural wall panel seams + brushed aluminum skirting
+  ctx.strokeStyle = "rgba(62, 76, 94, 0.18)";
+  ctx.lineWidth = 2;
+  for (let p = -1; p <= 4; p++) {
+    const sx = p * 230 + px * 0.5;
     ctx.beginPath();
-    ctx.arc(ex + 135, 681, 7, 0, Math.PI * 2);
+    ctx.moveTo(sx, 480);
+    ctx.lineTo(sx, floorY - 36);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#6F7E8F";
+  ctx.fillRect(-160, floorY - 36, W + 320, 36);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+  ctx.fillRect(-160, floorY - 36, W + 320, 4);
+
+  // 2. Brushed stainless-steel elevator bays with warm overhead downlight cones!
+  for (let e = -1; e <= 2; e++) {
+    const ex = 190 + e * 460 + px;
+
+    // Warm architectural ceiling downlight cone above each elevator
+    const cone = ctx.createRadialGradient(ex + 135, 650, 12, ex + 135, 760, 260);
+    cone.addColorStop(0, "rgba(255, 236, 184, 0.34)");
+    cone.addColorStop(0.6, "rgba(255, 224, 152, 0.10)");
+    cone.addColorStop(1, "rgba(255, 224, 152, 0)");
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.arc(ex + 135, 760, 260, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brushed bronze-slate surround frame
+    roundedRectPath(ctx, ex, 718, 272, floorY - 718, 8);
+    ctx.fillStyle = "#6F7D8E";
+    ctx.fill();
+    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = BG_INK_STRONG;
+    ctx.stroke();
+
+    // Brushed metallic double elevator doors with vertical reflection sheen
+    for (const dx of [14, 140]) {
+      const doorGrad = ctx.createLinearGradient(ex + dx, 734, ex + dx + 118, 734);
+      doorGrad.addColorStop(0, "#A9B7C7");
+      doorGrad.addColorStop(0.35, "#D1DCE8");
+      doorGrad.addColorStop(0.7, "#B5C3D2");
+      doorGrad.addColorStop(1, "#98A7B8");
+      ctx.fillStyle = doorGrad;
+      ctx.fillRect(ex + dx, 734, 118, floorY - 736);
+      drawWindowGlassSheen(ctx, ex + dx, 734, 118, floorY - 736, 0.16);
+    }
+    // Crisp dark center seam between doors
+    ctx.fillStyle = "#2E3845";
+    ctx.fillRect(ex + 134, 734, 4, floorY - 736);
+
+    // Illuminated digital floor indicator panel with warm amber arrow
+    roundedRectPath(ctx, ex + 84, 656, 104, 40, 10);
+    ctx.fillStyle = "#171F2A";
+    ctx.fill();
+    ctx.strokeStyle = "#C59B5F";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#F7C362";
+    ctx.beginPath();
+    ctx.moveTo(ex + 136, 667);
+    ctx.lineTo(ex + 146, 684);
+    ctx.lineTo(ex + 126, 684);
+    ctx.closePath();
+    ctx.fill();
+
+    // Call button panel on right frame
+    roundedRectPath(ctx, ex + 292, 1080, 26, 68, 6);
+    ctx.fillStyle = "#8C9AAB";
+    ctx.fill();
+    ctx.strokeStyle = BG_INK;
+    ctx.stroke();
+    ctx.fillStyle = "#F5C466";
+    ctx.beginPath();
+    ctx.arc(ex + 305, 1104, 5, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  ctx.fillStyle = "#E7E2D8";
+  // 3. Polished cream travertine marble lobby floor with subtle mirrored reflections!
+  const fGrad = ctx.createLinearGradient(0, floorY, 0, H);
+  fGrad.addColorStop(0, "#E8E2D7");
+  fGrad.addColorStop(0.55, "#DAD2C5");
+  fGrad.addColorStop(1, "#C4BAA9");
+  ctx.fillStyle = fGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.5;
+
+  // Subtle reflected light columns beneath elevator doors
+  for (let e = -1; e <= 2; e++) {
+    const ex = 190 + e * 460 + px;
+    const refGrad = ctx.createLinearGradient(0, floorY, 0, floorY + 180);
+    refGrad.addColorStop(0, "rgba(255, 244, 212, 0.24)");
+    refGrad.addColorStop(1, "rgba(255, 244, 212, 0)");
+    ctx.fillStyle = refGrad;
+    ctx.fillRect(ex + 14, floorY, 244, 180);
+  }
+
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(-160, floorY);
   ctx.lineTo(W + 160, floorY);
   ctx.stroke();
 
-  drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 140, "rgba(40, 50, 65, 0.25)", 2.6);
+  drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 140, "rgba(44, 54, 68, 0.20)", 2.2);
 }
 
 function drawParkAvenueBreeze(ctx: any, floorY: number, cameraWorldX: number, tSec: number): void {
-  const sky = ctx.createLinearGradient(0, 0, 0, floorY);
-  sky.addColorStop(0, "#8EC5C0");
-  sky.addColorStop(0.55, "#DCEAD6");
-  sky.addColorStop(1, "#F7E6C4");
+  // 1. Fresh morning-gold park sky with soft sunlit haze
+  const sky = ctx.createLinearGradient(0, -120, 0, floorY);
+  sky.addColorStop(0, "#7AB9BC");
+  sky.addColorStop(0.45, "#C7E2D4");
+  sky.addColorStop(0.82, "#F2E2BE");
+  sky.addColorStop(1, "#F7D9A8");
   ctx.fillStyle = sky;
   ctx.fillRect(-160, -160, W + 320, floorY + 200);
 
-  const hillShift = -((cameraWorldX * 0.25) % 700);
-  ctx.fillStyle = "#8BB58A";
-  ctx.beginPath();
-  ctx.moveTo(-200, floorY);
-  for (let hx = -200; hx <= W + 400; hx += 180) {
-    ctx.quadraticCurveTo(hx + 90 + hillShift * 0.2, floorY - 260, hx + 180, floorY - 160);
+  const sunBloom = ctx.createRadialGradient(810, 660, 20, 810, 660, 440);
+  sunBloom.addColorStop(0, "rgba(255, 248, 218, 0.56)");
+  sunBloom.addColorStop(1, "rgba(255, 248, 218, 0)");
+  ctx.fillStyle = sunBloom;
+  ctx.fillRect(-160, 200, W + 320, 920);
+
+  const cloudOff = -(((cameraWorldX * 0.08 + tSec * 8) % 920 + 920) % 920);
+  for (let c = -1; c <= 2; c++) {
+    drawSculptedCloud(ctx, c * 460 + cloudOff + 180, 560 + (Math.abs(c) % 2) * 48, 0.9, "#FFFDF7", "#E3D9C4");
   }
-  ctx.lineTo(W + 400, floorY);
+
+  // 2. Two Parallax Layers of Misty Rolling Park Hills (0.14x far, 0.28x mid)
+  const farHillOff = -(((cameraWorldX * 0.14) % 720 + 720) % 720);
+  ctx.fillStyle = "#95BCA0";
+  ctx.beginPath();
+  ctx.moveTo(-240, floorY);
+  for (let hx = -240; hx <= W + 720; hx += 240) {
+    ctx.quadraticCurveTo(hx + 120 + farHillOff * 0.3, floorY - 340, hx + 240, floorY - 220);
+  }
+  ctx.lineTo(W + 720, floorY);
   ctx.closePath();
   ctx.fill();
 
-  const period = 480;
+  const midHillOff = -(((cameraWorldX * 0.26) % 720 + 720) % 720);
+  const hillGrad = ctx.createLinearGradient(0, floorY - 260, 0, floorY);
+  hillGrad.addColorStop(0, "#77A87D");
+  hillGrad.addColorStop(1, "#5C8E64");
+  ctx.fillStyle = hillGrad;
+  ctx.beginPath();
+  ctx.moveTo(-240, floorY);
+  for (let hx = -240; hx <= W + 720; hx += 200) {
+    ctx.quadraticCurveTo(hx + 100 + midHillOff * 0.25, floorY - 235, hx + 200, floorY - 140);
+  }
+  ctx.lineTo(W + 720, floorY);
+  ctx.closePath();
+  ctx.fill();
+
+  // 3. Sculpted Avenue Trees, Vintage Park Lampposts & Slatted Park Benches (0.55x parallax)
+  const period = 520;
   const midOff = -(((cameraWorldX * 0.55) % period + period) % period);
   for (let i = -1; i <= 3; i++) {
-    const tx = i * period + midOff + 120;
-    ctx.fillStyle = INK;
-    ctx.fillRect(tx - 16, floorY - 330, 32, 330);
-    ctx.fillStyle = "#5B402D";
-    ctx.fillRect(tx - 13, floorY - 330, 26, 330);
+    const tx = i * period + midOff + 115;
+    drawStudioTree(ctx, tx, floorY - 22, 315, 92, floorY - 12);
 
-    const parkPuffs: [number, number, number][] = [
-      [tx, floorY - 370, 94],
-      [tx - 54, floorY - 325, 66],
-      [tx + 56, floorY - 325, 66],
-    ];
-    ctx.fillStyle = INK;
-    for (const [px, py, pr] of parkPuffs) {
-      ctx.beginPath();
-      ctx.arc(px, py, pr + 3.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = "#487F56";
-    for (const [px, py, pr] of parkPuffs) {
-      ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = "#5E9A6C";
+    // Vintage wrought-iron park lamppost
+    const lx = tx + 132;
+    ctx.fillStyle = "#2A333A";
+    ctx.fillRect(lx - 4, floorY - 350, 8, 328);
+    ctx.fillRect(lx - 10, floorY - 48, 20, 26);
+    const lampHalo = ctx.createRadialGradient(lx, floorY - 365, 4, lx, floorY - 365, 58);
+    lampHalo.addColorStop(0, "rgba(255, 232, 165, 0.55)");
+    lampHalo.addColorStop(1, "rgba(255, 232, 165, 0)");
+    ctx.fillStyle = lampHalo;
     ctx.beginPath();
-    ctx.arc(tx - 18, floorY - 392, 52, 0, Math.PI * 2);
+    ctx.arc(lx, floorY - 365, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#FFF4CE";
+    ctx.strokeStyle = "#2A333A";
+    ctx.lineWidth = 2.4;
+    roundedRectPath(ctx, lx - 12, floorY - 382, 24, 30, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sculpted slatted park bench with floor shadow
+    const bx = tx + 215;
+    ctx.fillStyle = "rgba(32, 24, 16, 0.22)";
+    ctx.beginPath();
+    ctx.ellipse(bx + 82, floorY - 12, 92, 9, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const bx = tx + 190;
-    ctx.fillStyle = "#8C5835";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    roundedRectPath(ctx, bx, floorY - 115, 165, 24, 6);
-    ctx.fill();
-    ctx.stroke();
-    roundedRectPath(ctx, bx - 6, floorY - 76, 177, 18, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#2A3038";
-    ctx.fillRect(bx + 16, floorY - 58, 10, 58);
-    ctx.fillRect(bx + 138, floorY - 58, 10, 58);
+    ctx.fillStyle = "#293038";
+    ctx.fillRect(bx + 16, floorY - 110, 9, 88);
+    ctx.fillRect(bx + 138, floorY - 110, 9, 88);
+    ctx.strokeStyle = BG_INK_STRONG;
+    ctx.lineWidth = 2.2;
+    for (const [ry, rh, col] of [
+      [floorY - 120, 18, "#9C643C"],
+      [floorY - 96, 16, "#895632"],
+      [floorY - 72, 16, "#A66E44"],
+    ] as const) {
+      roundedRectPath(ctx, bx - 4, ry, 174, rh, 5);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
-  ctx.fillStyle = "#7BA479";
-  ctx.fillRect(-160, floorY - 22, W + 320, 22);
-  ctx.fillStyle = "#D4C6B0";
+  // 4. Manicured lawn curb & sunlit gravel-stone avenue pathway
+  ctx.fillStyle = "#6B996D";
+  ctx.fillRect(-160, floorY - 24, W + 320, 24);
+  const pathGrad = ctx.createLinearGradient(0, floorY, 0, H);
+  pathGrad.addColorStop(0, "#DDD0BA");
+  pathGrad.addColorStop(0.55, "#CCBCA4");
+  pathGrad.addColorStop(1, "#B5A38A");
+  ctx.fillStyle = pathGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.8;
+
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.moveTo(-160, floorY);
   ctx.lineTo(W + 160, floorY);
   ctx.stroke();
 
-  drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 128, "rgba(55, 45, 34, 0.30)", 2.8);
+  drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 128, "rgba(62, 50, 36, 0.24)", 2.4);
 
-  ctx.fillStyle = "#D99B4E";
-  for (let l = 0; l < 5; l++) {
-    const lx = (((l * 240 - tSec * 55) % (W + 120)) + (W + 120)) % (W + 120) - 60;
-    const ly = 640 + l * 130 + Math.sin(tSec * 2.5 + l) * 28;
+  // Drifting sunlit golden breeze leaves
+  for (let l = 0; l < 6; l++) {
+    const lx = (((l * 210 - tSec * 62) % (W + 140)) + (W + 140)) % (W + 140) - 70;
+    const ly = 630 + l * 124 + Math.sin(tSec * 2.4 + l * 1.3) * 28;
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(tSec * 1.9 + l);
+    ctx.fillStyle = l % 2 === 0 ? "#E0A44B" : "#C9853A";
     ctx.beginPath();
-    ctx.ellipse(lx, ly, 11, 5.5, tSec * 1.8 + l, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 12, 5.2, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
 }
 
 function drawBoutiqueGiftLounge(ctx: any, floorY: number, tSec: number): void {
-  const wall = ctx.createLinearGradient(0, 0, 0, floorY);
-  wall.addColorStop(0, "#2B221B");
-  wall.addColorStop(1, "#453427");
+  // 1. Rich warm walnut & espresso luxury perfumery lounge wall
+  const wall = ctx.createLinearGradient(0, -120, 0, floorY);
+  wall.addColorStop(0, "#1E1712");
+  wall.addColorStop(0.55, "#2F231A");
+  wall.addColorStop(1, "#443225");
   ctx.fillStyle = wall;
   ctx.fillRect(-160, -160, W + 320, floorY + 200);
 
-  const glow = ctx.createRadialGradient(800, 960, 20, 800, 960, 440);
-  glow.addColorStop(0, "rgba(255, 214, 138, 0.42)");
-  glow.addColorStop(1, "rgba(255, 214, 138, 0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(280, 500, 780, 960);
+  // Architectural walnut wall paneling & subtle brass dado inlay trim
+  ctx.strokeStyle = "rgba(197, 155, 95, 0.20)";
+  ctx.lineWidth = 2;
+  for (let px = 40; px <= 920; px += 230) {
+    roundedRectPath(ctx, px, 560, 195, floorY - 620, 8);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#2A1F17";
+  ctx.fillRect(-160, floorY - 36, W + 320, 36);
+  ctx.fillStyle = "rgba(218, 174, 102, 0.42)";
+  ctx.fillRect(-160, floorY - 36, W + 320, 3);
 
-  roundedRectPath(ctx, 135, 650, 260, 390, 18);
-  ctx.fillStyle = "#1B2940";
+  // 2. Recessed backlit perfumery display arch (center-back) with warm glowing shelves!
+  ctx.save();
+  roundedRectPath(ctx, 435, 640, 235, 455, 118);
+  const nicheGrad = ctx.createLinearGradient(435, 640, 435, 1095);
+  nicheGrad.addColorStop(0, "#4B3522");
+  nicheGrad.addColorStop(0.5, "#382618");
+  nicheGrad.addColorStop(1, "#251910");
+  ctx.fillStyle = nicheGrad;
   ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = "#C59B5F";
+  ctx.strokeStyle = "rgba(218, 174, 102, 0.56)";
+  ctx.lineWidth = 3;
   ctx.stroke();
-  for (let b = 0; b < 6; b++) {
-    ctx.fillStyle = `rgba(255, 216, 135, ${(0.35 + 0.15 * Math.sin(tSec * 2 + b)).toFixed(2)})`;
+
+  ctx.clip();
+  // Warm golden backlight inside the boutique arch
+  const nicheGlow = ctx.createRadialGradient(552, 820, 12, 552, 820, 190);
+  nicheGlow.addColorStop(0, "rgba(255, 212, 128, 0.34)");
+  nicheGlow.addColorStop(1, "rgba(255, 212, 128, 0)");
+  ctx.fillStyle = nicheGlow;
+  ctx.fillRect(435, 640, 235, 455);
+
+  // Illuminated brass display shelves holding tiny golden perfume flacon silhouettes
+  for (const sy of [830, 965]) {
+    ctx.fillStyle = "#C59B5F";
+    ctx.fillRect(455, sy, 195, 7);
+    for (let f = 0; f < 3; f++) {
+      const fx = 492 + f * 52;
+      roundedRectPath(ctx, fx, sy - 42, 20, 42, 5);
+      ctx.fillStyle = f === 1 ? "#E8B65C" : "#B8843F";
+      ctx.fill();
+      ctx.fillStyle = "#231912";
+      ctx.fillRect(fx + 5, sy - 52, 10, 10);
+    }
+  }
+  ctx.restore();
+
+  // 3. Evening twilight city window (left) with soft out-of-focus golden bokeh lights & velvet drape
+  roundedRectPath(ctx, 115, 635, 255, 420, 16);
+  const nightGlass = ctx.createLinearGradient(115, 635, 115, 1055);
+  nightGlass.addColorStop(0, "#101B2E");
+  nightGlass.addColorStop(0.6, "#1A2B45");
+  nightGlass.addColorStop(1, "#2A3950");
+  ctx.fillStyle = nightGlass;
+  ctx.fill();
+
+  ctx.save();
+  ctx.clip();
+  // Soft distant evening city bokeh orbs (organic, varying warmth & sizes)
+  const bokehSpecs = [
+    [168, 745, 24, 0],
+    [255, 710, 18, 1.4],
+    [322, 785, 28, 2.3],
+    [192, 868, 22, 3.1],
+    [298, 910, 26, 4.2],
+    [232, 975, 16, 5.0],
+    [156, 980, 14, 0.7],
+  ];
+  for (const [bx, by, br, ph] of bokehSpecs) {
+    const pulse = 0.28 + 0.14 * Math.sin(tSec * 1.8 + ph);
+    const bg = ctx.createRadialGradient(bx, by, 1, bx, by, br);
+    bg.addColorStop(0, `rgba(255, 224, 148, ${(pulse * 1.4).toFixed(3)})`);
+    bg.addColorStop(0.55, `rgba(244, 182, 86, ${(pulse * 0.65).toFixed(3)})`);
+    bg.addColorStop(1, "rgba(244, 182, 86, 0)");
+    ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.arc(175 + (b % 3) * 82, 730 + Math.floor(b / 3) * 145, 14 + (b % 2) * 7, 0, Math.PI * 2);
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
     ctx.fill();
   }
+  drawWindowGlassSheen(ctx, 115, 635, 255, 420, 0.14);
+  // Crisp brass window mullion crossbars
+  ctx.strokeStyle = "rgba(197, 155, 95, 0.68)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(242, 635);
+  ctx.lineTo(242, 1055);
+  ctx.moveTo(115, 845);
+  ctx.lineTo(370, 845);
+  ctx.stroke();
+  ctx.restore();
 
-  roundedRectPath(ctx, 735, 1120, 180, floorY - 1120, 10);
-  ctx.fillStyle = "#69462C";
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.5;
+  roundedRectPath(ctx, 115, 635, 255, 420, 16);
+  ctx.lineWidth = 4.5;
+  ctx.strokeStyle = "#C59B5F";
   ctx.stroke();
 
-  ctx.fillStyle = "#F5D79C";
+  // 4. Designer Walnut Side Console & Warm Glowing Brass Boutique Table Lamp (right)
+  const lampX = 835;
+  const lampPulse = 0.44 + 0.04 * Math.sin(tSec * 2.3);
+  const glow = ctx.createRadialGradient(lampX, 970, 24, lampX, 980, 490);
+  glow.addColorStop(0, `rgba(255, 220, 142, ${lampPulse.toFixed(3)})`);
+  glow.addColorStop(0.42, `rgba(240, 174, 82, ${(lampPulse * 0.36).toFixed(3)})`);
+  glow.addColorStop(1, "rgba(240, 174, 82, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(320, 480, 760, 1020);
+
+  // Console cast shadow on floor
+  ctx.fillStyle = "rgba(10, 6, 4, 0.46)";
   ctx.beginPath();
-  ctx.moveTo(785, 920);
-  ctx.lineTo(855, 920);
-  ctx.lineTo(880, 1005);
-  ctx.lineTo(760, 1005);
+  ctx.ellipse(835, floorY + 5, 115, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sculpted walnut side table with top bevel & brass legs
+  ctx.fillStyle = "#C59B5F";
+  ctx.fillRect(762, 1154, 10, floorY - 1154);
+  ctx.fillRect(898, 1154, 10, floorY - 1154);
+  roundedRectPath(ctx, 738, 1118, 194, 44, 9);
+  const tblGrad = ctx.createLinearGradient(738, 1118, 738, 1162);
+  tblGrad.addColorStop(0, "#7C5234");
+  tblGrad.addColorStop(1, "#523520");
+  ctx.fillStyle = tblGrad;
+  ctx.fill();
+  ctx.strokeStyle = "#20140C";
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255, 224, 158, 0.25)";
+  ctx.fillRect(746, 1121, 178, 4);
+
+  // Brass lamp pedestal + pleated warm cream lamp shade casting downward light cone
+  ctx.fillStyle = "#D4A75F";
+  roundedRectPath(ctx, lampX - 28, 1106, 56, 12, 5);
+  ctx.fill();
+  ctx.fillRect(lampX - 5, 1006, 10, 102);
+
+  // Soft downward light cone under lamp shade
+  const shadeCone = ctx.createLinearGradient(lampX, 1004, lampX, 1130);
+  shadeCone.addColorStop(0, "rgba(255, 232, 168, 0.56)");
+  shadeCone.addColorStop(1, "rgba(255, 210, 120, 0)");
+  ctx.fillStyle = shadeCone;
+  ctx.beginPath();
+  ctx.moveTo(lampX - 56, 1004);
+  ctx.lineTo(lampX + 56, 1004);
+  ctx.lineTo(lampX + 94, 1122);
+  ctx.lineTo(lampX - 94, 1122);
   ctx.closePath();
   ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#C59B5F";
-  ctx.fillRect(814, 1005, 12, 115);
 
-  ctx.fillStyle = "#593C27";
+  const shadeGrad = ctx.createLinearGradient(lampX - 60, 916, lampX + 60, 1004);
+  shadeGrad.addColorStop(0, "#EED198");
+  shadeGrad.addColorStop(0.5, "#FFF0CA");
+  shadeGrad.addColorStop(1, "#D8B06F");
+  ctx.fillStyle = shadeGrad;
+  ctx.beginPath();
+  ctx.moveTo(lampX - 40, 916);
+  ctx.lineTo(lampX + 40, 916);
+  ctx.lineTo(lampX + 64, 1006);
+  ctx.lineTo(lampX - 64, 1006);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#5A3E24";
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  // 5. Polished dark walnut herringbone lounge floor with warm lamp specular sheen!
+  const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
+  floorGrad.addColorStop(0, "#5B3D27");
+  floorGrad.addColorStop(0.5, "#422B1B");
+  floorGrad.addColorStop(1, "#27180F");
+  ctx.fillStyle = floorGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.5;
+
+  // Warm lamp light pool reflected across polished lounge floor
+  const floorSheen = ctx.createRadialGradient(lampX - 40, floorY + 75, 20, lampX - 40, floorY + 75, 340);
+  floorSheen.addColorStop(0, "rgba(255, 214, 134, 0.24)");
+  floorSheen.addColorStop(1, "rgba(255, 214, 134, 0)");
+  ctx.fillStyle = floorSheen;
+  ctx.beginPath();
+  ctx.ellipse(lampX - 40, floorY + 75, 340, 74, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "#18100A";
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(-160, floorY);
   ctx.lineTo(W + 160, floorY);
   ctx.stroke();
 
-  drawLockedPerspectiveFloorSeams(ctx, floorY, 0, 140, "rgba(255, 218, 155, 0.14)", 2.4);
+  drawLockedPerspectiveFloorSeams(ctx, floorY, 0, 140, "rgba(255, 218, 155, 0.12)", 2.2);
 }
 
 /**
- * NEW SCENE 7: `modern_cafe_terrace` — Sunlit Bulgarian café terrace with bistro umbrella, chair & table!
+ * NEW SCENE 7: `modern_cafe_terrace` — Sunlit Bulgarian café terrace with bistro awning, wrought-iron chair & marble table!
  */
 function drawModernCafeTerrace(
   ctx: any,
@@ -2928,91 +4159,176 @@ function drawModernCafeTerrace(
   isSeatedAtTable: boolean,
   heroX: number,
 ): void {
-  const sky = ctx.createLinearGradient(0, 0, 0, floorY);
-  sky.addColorStop(0, "#8FC1D8");
-  sky.addColorStop(0.55, "#F3E4CE");
-  sky.addColorStop(1, "#EAD1B0");
+  const sky = ctx.createLinearGradient(0, -100, 0, floorY);
+  sky.addColorStop(0, "#75B1CE");
+  sky.addColorStop(0.45, "#DCE8EC");
+  sky.addColorStop(0.8, "#F5E2C3");
+  sky.addColorStop(1, "#EBCBA4");
   ctx.fillStyle = sky;
   ctx.fillRect(-160, -160, W + 320, floorY + 200);
 
-  // Café warm brick & glass bakery/coffee storefront backdrop
-  ctx.fillStyle = "#F7EFE2";
-  ctx.fillRect(60, 660, 960, floorY - 660);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.5;
-  ctx.strokeRect(60, 660, 960, floorY - 660);
+  // Warm sunlit European bistro stucco & timber storefront backdrop
+  const wallGrad = ctx.createLinearGradient(0, 645, 0, floorY);
+  wallGrad.addColorStop(0, "#F9F2E6");
+  wallGrad.addColorStop(1, "#E8D7BE");
+  ctx.fillStyle = wallGrad;
+  ctx.fillRect(46, 645, 988, floorY - 645);
+  ctx.strokeStyle = BG_INK;
+  ctx.lineWidth = 2.6;
+  ctx.strokeRect(46, 645, 988, floorY - 645);
 
-  roundedRectPath(ctx, 130, 770, 340, 340, 16);
-  ctx.fillStyle = "#FFF5DC";
-  ctx.fill();
-  ctx.stroke();
+  // Warm timber wainscot plinth along storefront base
+  ctx.fillStyle = "#6F492E";
+  ctx.fillRect(46, floorY - 210, 988, 210);
+  ctx.fillStyle = "rgba(255, 240, 212, 0.16)";
+  ctx.fillRect(46, floorY - 210, 988, 6);
 
-  roundedRectPath(ctx, 560, 770, 360, 340, 16);
-  ctx.fillStyle = "#FFF5DC";
-  ctx.fill();
-  ctx.stroke();
-
-  // Striped café canopy awning
-  for (let s = 0; s < 8; s++) {
-    ctx.fillStyle = s % 2 === 0 ? "#7A3E26" : "#FFF8EC";
-    ctx.beginPath();
-    ctx.moveTo(50 + s * 122, 660);
-    ctx.lineTo(172 + s * 122, 660);
-    ctx.lineTo(160 + s * 122, 735);
-    ctx.lineTo(38 + s * 122, 735);
-    ctx.closePath();
+  // Two large glowing café glass bays with interior pendant bulbs & specular glass sheen
+  for (const [wx, ww] of [
+    [118, 360],
+    [556, 386],
+  ]) {
+    roundedRectPath(ctx, wx, 760, ww, 480, 14);
+    const cg = ctx.createLinearGradient(wx, 760, wx, 1240);
+    cg.addColorStop(0, "#FFF8E4");
+    cg.addColorStop(0.6, "#F7E2B4");
+    cg.addColorStop(1, "#DFBF84");
+    ctx.fillStyle = cg;
     ctx.fill();
+
+    ctx.save();
+    ctx.clip();
+    // Soft cast shadow under scalloped canopy awning
+    ctx.fillStyle = "rgba(56, 36, 20, 0.18)";
+    ctx.fillRect(wx, 760, ww, 42);
+    // Glowing warm brass café pendant bulbs inside window
+    for (const px of [wx + ww * 0.3, wx + ww * 0.7]) {
+      ctx.strokeStyle = "#4A3526";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(px, 760);
+      ctx.lineTo(px, 856);
+      ctx.stroke();
+      const bg = ctx.createRadialGradient(px, 872, 4, px, 872, 54);
+      bg.addColorStop(0, "rgba(255, 244, 198, 0.85)");
+      bg.addColorStop(1, "rgba(255, 212, 120, 0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(px, 872, 54, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#C59B5F";
+      ctx.beginPath();
+      ctx.arc(px, 864, 15, Math.PI, 0);
+      ctx.fill();
+    }
+    drawWindowGlassSheen(ctx, wx, 760, ww, 480, 0.34);
+    ctx.restore();
+
+    roundedRectPath(ctx, wx, 760, ww, 480, 14);
+    ctx.strokeStyle = "#523522";
+    ctx.lineWidth = 4.2;
     ctx.stroke();
   }
 
-  // Warm terracotta patio tiles (stationary camera)
-  ctx.fillStyle = "#C8A482";
+  // Striped bistro awning with scalloped valance & crisp brass endcaps
+  for (let s = 0; s < 8; s++) {
+    const sx = 42 + s * 124;
+    ctx.fillStyle = s % 2 === 0 ? "#7E3F29" : "#FFF8EC";
+    ctx.beginPath();
+    ctx.moveTo(sx + 10, 645);
+    ctx.lineTo(sx + 134, 645);
+    ctx.lineTo(sx + 124, 730);
+    ctx.lineTo(sx, 730);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(sx + 62, 730, 62, 0, Math.PI);
+    ctx.fill();
+    ctx.strokeStyle = BG_INK;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Decorative olive/ficus café planter flanking right side
+  drawSculptedPottedPlant(ctx, 945, floorY, 0.86);
+
+  // Warm sunlit terracotta patio tiles with gentle café window reflection
+  const patioGrad = ctx.createLinearGradient(0, floorY, 0, H);
+  patioGrad.addColorStop(0, "#D1AB86");
+  patioGrad.addColorStop(0.55, "#BE956F");
+  patioGrad.addColorStop(1, "#A07955");
+  ctx.fillStyle = patioGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.8;
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.moveTo(-160, floorY);
   ctx.lineTo(W + 160, floorY);
   ctx.stroke();
-  drawLockedPerspectiveFloorSeams(ctx, floorY, 0, 136, "rgba(68, 44, 24, 0.25)", 2.6);
+  drawLockedPerspectiveFloorSeams(ctx, floorY, 0, 136, "rgba(72, 46, 24, 0.22)", 2.3);
 
   if (isSeatedAtTable) {
-    // Wrought-iron café chair behind seated hero
+    // Sculpted Parisian wrought-iron café chair behind seated hero with floor shadow
     const chairX = heroX - 18;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 8;
+    ctx.fillStyle = "rgba(28, 18, 10, 0.24)";
+    ctx.beginPath();
+    ctx.ellipse(chairX, floorY + 3, 52, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#22262E";
+    ctx.lineWidth = 7.5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.beginPath();
     ctx.moveTo(chairX - 42, floorY);
     ctx.lineTo(chairX - 32, floorY - 140);
-    ctx.lineTo(chairX - 42, floorY - 290);
+    ctx.lineTo(chairX - 42, floorY - 292);
     ctx.moveTo(chairX + 36, floorY);
     ctx.lineTo(chairX + 28, floorY - 140);
     ctx.moveTo(chairX - 40, floorY - 140);
-    ctx.lineTo(chairX + 36, floorY - 140);
+    ctx.lineTo(chairX + 38, floorY - 140);
     ctx.stroke();
+    // Warm woven bistro cushion on seat
+    roundedRectPath(ctx, chairX - 36, floorY - 150, 72, 12, 5);
+    ctx.fillStyle = "#C99652";
+    ctx.fill();
   }
 }
 
 function drawModernCafeForegroundTable(ctx: any, floorY: number, tableX: number): void {
-  // Bistro round table drawn in foreground over seated knees!
+  // Bistro marble-and-brass round table drawn in foreground over seated knees!
   ctx.save();
+  ctx.fillStyle = "rgba(28, 18, 10, 0.28)";
+  ctx.beginPath();
+  ctx.ellipse(tableX, floorY + 4, 88, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = "#232830";
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.5;
+  ctx.lineWidth = 3;
   ctx.fillRect(tableX - 8, floorY - 192, 16, 192);
   roundedRectPath(ctx, tableX - 58, floorY - 14, 116, 14, 6);
   ctx.fill();
   ctx.stroke();
 
-  roundedRectPath(ctx, tableX - 125, floorY - 208, 250, 24, 12);
-  ctx.fillStyle = "#F5EDE0";
+  // Marble tabletop with brushed-brass rim bevel
+  roundedRectPath(ctx, tableX - 126, floorY - 208, 252, 24, 12);
+  const marbleGrad = ctx.createLinearGradient(tableX - 126, floorY - 208, tableX + 126, floorY - 184);
+  marbleGrad.addColorStop(0, "#FAF4EA");
+  marbleGrad.addColorStop(0.55, "#F0E6D6");
+  marbleGrad.addColorStop(1, "#DDD0BC");
+  ctx.fillStyle = marbleGrad;
   ctx.fill();
+  ctx.strokeStyle = "#B88C4A";
+  ctx.lineWidth = 3.2;
   ctx.stroke();
 
-  // Small saucer & pastry plate on café table
-  roundedRectPath(ctx, tableX + 18, floorY - 222, 68, 14, 6);
+  // Small brass saucer & pastry plate on café table
+  roundedRectPath(ctx, tableX + 18, floorY - 221, 68, 13, 6);
   ctx.fillStyle = "#E6BC73";
   ctx.fill();
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 2.2;
   ctx.stroke();
   ctx.restore();
 }
@@ -3027,79 +4343,184 @@ function drawHomeOfficeDeskBg(
   heroX: number,
 ): void {
   const wall = ctx.createLinearGradient(0, 0, 0, floorY);
-  wall.addColorStop(0, "#E4ECF2");
-  wall.addColorStop(1, "#CFDCE6");
+  wall.addColorStop(0, "#E5EDF4");
+  wall.addColorStop(0.6, "#D6E2EC");
+  wall.addColorStop(1, "#C3D2DF");
   ctx.fillStyle = wall;
   ctx.fillRect(-160, -160, W + 320, floorY + 200);
 
-  // Floating oak bookshelves with books
+  drawInteriorWainscoting(
+    ctx,
+    floorY,
+    "rgba(182, 198, 212, 0.36)",
+    "rgba(128, 148, 166, 0.34)",
+    "#F0F4F8",
+  );
+
+  // Floating walnut bookshelves with cast wall shadows, books & miniature ceramic planter
   for (let sh = 0; sh < 2; sh++) {
-    const sy = 690 + sh * 155;
-    roundedRectPath(ctx, 130, sy, 320, 20, 6);
-    ctx.fillStyle = "#8C5E3C";
+    const sy = 695 + sh * 158;
+    // Soft cast shadow beneath floating shelf
+    ctx.fillStyle = "rgba(32, 44, 58, 0.14)";
+    ctx.fillRect(136, sy + 20, 314, 12);
+
+    roundedRectPath(ctx, 130, sy, 326, 20, 6);
+    const shGrad = ctx.createLinearGradient(130, sy, 130, sy + 20);
+    shGrad.addColorStop(0, "#A06E47");
+    shGrad.addColorStop(1, "#744D30");
+    ctx.fillStyle = shGrad;
     ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = BG_INK_STRONG;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
 
-    const bookColors = ["#2E476B", "#C59B5F", "#487F56", "#8F4A32"];
-    for (let b = 0; b < 4; b++) {
-      roundedRectPath(ctx, 155 + b * 34, sy - 68 + (b % 2) * 10, 26, 68 - (b % 2) * 10, 4);
-      ctx.fillStyle = bookColors[(b + sh) % bookColors.length];
+    const bookColors = ["#2E476B", "#C59B5F", "#3F7454", "#8F4A32", "#4E5B6E"];
+    for (let b = 0; b < 5; b++) {
+      const bh = 68 - (b % 3) * 8;
+      const bx = 152 + b * 32;
+      roundedRectPath(ctx, bx, sy - bh, 26, bh, 4);
+      ctx.fillStyle = bookColors[(b + sh * 2) % bookColors.length];
+      ctx.fill();
+      ctx.stroke();
+      // Spine gold foil stripe
+      ctx.fillStyle = "rgba(255, 232, 175, 0.48)";
+      ctx.fillRect(bx + 3, sy - bh + 12, 20, 4);
+    }
+    // Small ceramic pot with green sprig on shelf right end
+    if (sh === 0) {
+      ctx.fillStyle = "#3E7A54";
+      ctx.beginPath();
+      ctx.arc(388, sy - 42, 20, 0, Math.PI * 2);
+      ctx.arc(406, sy - 38, 15, 0, Math.PI * 2);
+      ctx.fill();
+      roundedRectPath(ctx, 374, sy - 30, 40, 30, 6);
+      ctx.fillStyle = "#F4ECE0";
       ctx.fill();
       ctx.stroke();
     }
   }
 
-  // Sunlit office window on right
-  roundedRectPath(ctx, 630, 640, 280, 380, 14);
-  ctx.fillStyle = "#F8FCFF";
+  // Sunlit architectural study window on right with sky gradient, mullions & diagonal sunlight beam!
+  const wx = 625;
+  const wy = 625;
+  const ww = 290;
+  const wh = 400;
+  roundedRectPath(ctx, wx, wy, ww, wh, 14);
+  ctx.fillStyle = "#FAFBFD";
   ctx.fill();
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 2.6;
   ctx.stroke();
-  ctx.fillStyle = "#D4E9F7";
-  ctx.fillRect(648, 658, 244, 344);
 
-  // Warm oak floor
-  ctx.fillStyle = "#C59B6D";
+  ctx.save();
+  roundedRectPath(ctx, wx + 16, wy + 16, ww - 32, wh - 32, 8);
+  ctx.clip();
+  const winSky = ctx.createLinearGradient(wx, wy + 16, wx, wy + wh - 16);
+  winSky.addColorStop(0, "#9BC6E4");
+  winSky.addColorStop(0.65, "#D9ECF7");
+  winSky.addColorStop(1, "#F8E7C9");
+  ctx.fillStyle = winSky;
+  ctx.fillRect(wx + 16, wy + 16, ww - 32, wh - 32);
+  drawWindowGlassSheen(ctx, wx + 16, wy + 16, ww - 32, wh - 32, 0.36);
+  ctx.fillStyle = "#FAFBFD";
+  ctx.fillRect(wx + ww * 0.5 - 5, wy + 14, 10, wh - 28);
+  ctx.fillRect(wx + 14, wy + wh * 0.55 - 5, ww - 28, 10);
+  ctx.restore();
+
+  // Warm sunlit oak study floor + soft diagonal window sunlight shaft
+  const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
+  floorGrad.addColorStop(0, "#C99F71");
+  floorGrad.addColorStop(0.55, "#B08456");
+  floorGrad.addColorStop(1, "#8C633B");
+  ctx.fillStyle = floorGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.5;
+
+  const studyBeam = ctx.createLinearGradient(880, 640, 420, floorY + 180);
+  studyBeam.addColorStop(0, "rgba(255, 248, 224, 0.24)");
+  studyBeam.addColorStop(1, "rgba(255, 240, 200, 0)");
+  ctx.fillStyle = studyBeam;
+  ctx.beginPath();
+  ctx.moveTo(wx + 24, wy + 24);
+  ctx.lineTo(wx + ww - 18, wy + wh - 16);
+  ctx.lineTo(660, floorY + 190);
+  ctx.lineTo(310, floorY + 150);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = BG_INK_STRONG;
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(-160, floorY);
   ctx.lineTo(W + 160, floorY);
   ctx.stroke();
-  drawLockedPerspectiveFloorSeams(ctx, floorY, 0, 142, "rgba(60, 38, 18, 0.22)", 2.4);
+  drawLockedPerspectiveFloorSeams(ctx, floorY, 0, 142, "rgba(64, 40, 18, 0.20)", 2.2);
 
   if (isSeated) {
-    // Ergonomic office chair backrest behind hero
+    // Sculpted ergonomic office chair backrest behind hero with cast shadow
     const cx = heroX - 24;
+    ctx.fillStyle = "rgba(24, 18, 14, 0.24)";
+    ctx.beginPath();
+    ctx.ellipse(cx, floorY + 4, 58, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
     roundedRectPath(ctx, cx - 38, floorY - 310, 62, 165, 18);
     ctx.fillStyle = "#2E3642";
     ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
     ctx.stroke();
     ctx.fillStyle = "#1E232B";
     ctx.fillRect(cx - 10, floorY - 145, 16, 145);
+    roundedRectPath(ctx, cx - 44, floorY - 10, 88, 10, 5);
+    ctx.fill();
   }
 }
 
 function drawHomeOfficeDeskForeground(ctx: any, floorY: number, deskX: number): void {
   ctx.save();
-  // Sleek walnut desk + open silver laptop
-  roundedRectPath(ctx, deskX - 130, floorY - 204, 310, 24, 8);
-  ctx.fillStyle = "#7C5233";
+  // Soft floor contact shadow beneath walnut desk
+  ctx.fillStyle = "rgba(28, 18, 10, 0.24)";
+  ctx.beginPath();
+  ctx.ellipse(deskX + 25, floorY + 4, 168, 12, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.5;
-  ctx.stroke();
 
+  // Matte steel desk legs + thick walnut desktop with top edge sheen
   ctx.fillStyle = "#2B313B";
   ctx.fillRect(deskX - 105, floorY - 180, 18, 180);
   ctx.fillRect(deskX + 140, floorY - 180, 18, 180);
 
-  // Laptop base + tilted screen facing hero (left)
-  ctx.fillStyle = "#B8C4D0";
+  roundedRectPath(ctx, deskX - 130, floorY - 204, 310, 24, 8);
+  const dGrad = ctx.createLinearGradient(deskX - 130, floorY - 204, deskX - 130, floorY - 180);
+  dGrad.addColorStop(0, "#966540");
+  dGrad.addColorStop(1, "#6C4529");
+  ctx.fillStyle = dGrad;
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Warm glowing brass architect desk lamp on far right of desk
+  const lx = deskX + 132;
+  const lampGlow = ctx.createRadialGradient(lx - 18, floorY - 265, 8, lx - 18, floorY - 265, 110);
+  lampGlow.addColorStop(0, "rgba(255, 234, 174, 0.42)");
+  lampGlow.addColorStop(1, "rgba(255, 234, 174, 0)");
+  ctx.fillStyle = lampGlow;
+  ctx.beginPath();
+  ctx.arc(lx - 18, floorY - 265, 110, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#C59B5F";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(lx + 10, floorY - 204);
+  ctx.lineTo(lx + 18, floorY - 295);
+  ctx.lineTo(lx - 16, floorY - 318);
+  ctx.stroke();
+
+  // Sleek anodized aluminum laptop base + tilted screen facing hero (left)
+  ctx.fillStyle = "#C4CFD9";
   roundedRectPath(ctx, deskX - 45, floorY - 216, 115, 12, 4);
   ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
   ctx.stroke();
 
   ctx.beginPath();
@@ -3108,14 +4529,17 @@ function drawHomeOfficeDeskForeground(ctx: any, floorY: number, deskX: number): 
   ctx.lineTo(deskX + 98, floorY - 314);
   ctx.lineTo(deskX + 66, floorY - 216);
   ctx.closePath();
-  ctx.fillStyle = "#8FA0B2";
+  const lidGrad = ctx.createLinearGradient(deskX + 52, floorY - 318, deskX + 98, floorY - 216);
+  lidGrad.addColorStop(0, "#BAC7D4");
+  lidGrad.addColorStop(1, "#7F90A2");
+  ctx.fillStyle = lidGrad;
   ctx.fill();
   ctx.stroke();
   ctx.restore();
 }
 
 /**
- * NEW SCENE 9: `parked_car_street` — Sleek modern cel-shaded sedan parked by boulevard curb!
+ * NEW SCENE 9: `parked_car_street` — Sleek modern metallic coupe parked by sunlit boulevard curb!
  */
 function drawParkedCarStreet(
   ctx: any,
@@ -3127,19 +4551,23 @@ function drawParkedCarStreet(
 ): void {
   drawSunnyBoulevardWalk(ctx, floorY, cameraWorldX, tSec);
 
-  // Sleek cel-shaded modern navy-slate coupe parked on right half of street
+  // Sleek cel-shaded metallic navy-slate coupe parked on right half of street
   const carX = 555 - cameraWorldX * 0.85;
   const carY = floorY - 12;
   ctx.save();
   ctx.translate(carX, carY);
 
-  // Car ground shadow
-  ctx.fillStyle = "rgba(15, 18, 24, 0.32)";
+  // Layered ambient occlusion car shadow
+  const carSh = ctx.createRadialGradient(216, 6, 30, 216, 6, 245);
+  carSh.addColorStop(0, "rgba(12, 16, 22, 0.44)");
+  carSh.addColorStop(0.7, "rgba(12, 16, 22, 0.24)");
+  carSh.addColorStop(1, "rgba(12, 16, 22, 0)");
+  ctx.fillStyle = carSh;
   ctx.beginPath();
-  ctx.ellipse(210, 6, 235, 18, 0, 0, Math.PI * 2);
+  ctx.ellipse(216, 6, 245, 22, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Lower body + roofline
+  // Lower body + fastback roofline with metallic sky reflection gradient!
   ctx.beginPath();
   ctx.moveTo(0, -52);
   ctx.quadraticCurveTo(8, -112, 68, -122);
@@ -3148,117 +4576,267 @@ function drawParkedCarStreet(
   ctx.lineTo(396, -122);
   ctx.quadraticCurveTo(432, -108, 436, -52);
   ctx.closePath();
-  ctx.fillStyle = "#2A3E59";
+  const bodyGrad = ctx.createLinearGradient(0, -205, 0, -52);
+  bodyGrad.addColorStop(0, "#4B688D");
+  bodyGrad.addColorStop(0.38, "#2C425E");
+  bodyGrad.addColorStop(0.68, "#1E2E44");
+  bodyGrad.addColorStop(1, "#142030");
+  ctx.fillStyle = bodyGrad;
   ctx.fill();
-  ctx.lineWidth = 4.2;
+  ctx.lineWidth = 3.6;
   ctx.strokeStyle = INK;
   ctx.stroke();
 
-  // Tinted side windows
+  // Metallic sculpted shoulder crease highlight along doors
+  ctx.strokeStyle = "rgba(218, 236, 255, 0.42)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(32, -108);
+  ctx.lineTo(408, -104);
+  ctx.stroke();
+
+  // Tinted side windows with B-pillar divider & diagonal sky sheen
   ctx.beginPath();
   ctx.moveTo(156, -190);
   ctx.lineTo(306, -190);
   ctx.lineTo(366, -125);
   ctx.lineTo(95, -125);
   ctx.closePath();
-  ctx.fillStyle = "#BFD6E8";
+  const glassGrad = ctx.createLinearGradient(156, -190, 260, -125);
+  glassGrad.addColorStop(0, "#A9C9DF");
+  glassGrad.addColorStop(0.55, "#DCEBF5");
+  glassGrad.addColorStop(1, "#8FB1C9");
+  ctx.fillStyle = glassGrad;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  drawWindowGlassSheen(ctx, 95, -190, 271, 65, 0.45);
+  ctx.fillStyle = "#1A2433";
+  ctx.fillRect(228, -192, 12, 70);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.moveTo(156, -190);
+  ctx.lineTo(306, -190);
+  ctx.lineTo(366, -125);
+  ctx.lineTo(95, -125);
+  ctx.closePath();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Chrome door handle & side mirror
+  ctx.fillStyle = "#DCE4EE";
+  roundedRectPath(ctx, 248, -114, 24, 6, 3);
+  ctx.fill();
+  roundedRectPath(ctx, 118, -132, 22, 14, 5);
+  ctx.fillStyle = "#2E4564";
   ctx.fill();
   ctx.stroke();
 
-  // Headlight amber unlock blink!
+  // Modern LED headlight optic + amber unlock blink!
   const blinkOn = isUnlockBlink && progress01 < 0.46 && Math.sin(tSec * 22) > -0.2;
-  roundedRectPath(ctx, 4, -98, 26, 20, 6);
-  ctx.fillStyle = blinkOn ? "#FFD15C" : "#F5E9CE";
+  roundedRectPath(ctx, 4, -98, 28, 20, 6);
+  ctx.fillStyle = blinkOn ? "#FFD35C" : "#F8EFE0";
   ctx.fill();
   ctx.stroke();
   if (blinkOn) {
-    const hg = ctx.createRadialGradient(12, -88, 4, 12, -88, 95);
-    hg.addColorStop(0, "rgba(255, 212, 92, 0.78)");
-    hg.addColorStop(1, "rgba(255, 212, 92, 0)");
+    const hg = ctx.createRadialGradient(12, -88, 4, 12, -88, 105);
+    hg.addColorStop(0, "rgba(255, 214, 96, 0.85)");
+    hg.addColorStop(0.5, "rgba(255, 198, 72, 0.32)");
+    hg.addColorStop(1, "rgba(255, 198, 72, 0)");
     ctx.fillStyle = hg;
     ctx.beginPath();
-    ctx.arc(12, -88, 95, 0, Math.PI * 2);
+    ctx.arc(12, -88, 105, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Wheels + alloy rims
+  // Deep wheel wells + sculpted alloy rims with spokes
   for (const wx of [92, 344]) {
     ctx.beginPath();
     ctx.arc(wx, -42, 44, 0, Math.PI * 2);
-    ctx.fillStyle = "#1E2229";
+    ctx.fillStyle = "#1A1E24";
     ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.4;
     ctx.stroke();
+
     ctx.beginPath();
-    ctx.arc(wx, -42, 24, 0, Math.PI * 2);
-    ctx.fillStyle = "#D4DCE6";
+    ctx.arc(wx, -42, 25, 0, Math.PI * 2);
+    const rimGrad = ctx.createRadialGradient(wx - 6, -48, 3, wx, -42, 25);
+    rimGrad.addColorStop(0, "#EEF3F8");
+    rimGrad.addColorStop(1, "#9BA8B8");
+    ctx.fillStyle = rimGrad;
     ctx.fill();
     ctx.stroke();
+
+    // 5-spoke star accents
+    ctx.strokeStyle = "#485464";
+    ctx.lineWidth = 2.6;
+    for (let sp = 0; sp < 5; sp++) {
+      const a = (sp * Math.PI * 2) / 5;
+      ctx.beginPath();
+      ctx.moveTo(wx, -42);
+      ctx.lineTo(wx + Math.cos(a) * 22, -42 + Math.sin(a) * 22);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(wx, -42, 6, 0, Math.PI * 2);
+    ctx.fillStyle = "#2E3744";
+    ctx.fill();
   }
   ctx.restore();
 }
 
 /**
- * NEW SCENE 10: `rainy_city_umbrella` — Cozy rainy city avenue with warm glowing windows & reflections!
+ * NEW SCENE 10: `rainy_city_umbrella` — Atmospheric twilight rainy avenue with shimmering golden reflections & rain ripples!
  */
 function drawRainyCityUmbrella(ctx: any, floorY: number, cameraWorldX: number, tSec: number): void {
-  const sky = ctx.createLinearGradient(0, 0, 0, floorY);
-  sky.addColorStop(0, "#3D5166");
-  sky.addColorStop(0.58, "#62798F");
-  sky.addColorStop(1, "#8BA0B2");
+  // 1. Moody twilight indigo-slate rain sky
+  const sky = ctx.createLinearGradient(0, -120, 0, floorY);
+  sky.addColorStop(0, "#243547");
+  sky.addColorStop(0.52, "#3E546A");
+  sky.addColorStop(1, "#697F94");
   ctx.fillStyle = sky;
   ctx.fillRect(-160, -160, W + 320, floorY + 200);
 
-  const bldgPeriod = 500;
+  // Far misty city silhouette layer (0.18x parallax)
+  const farPeriod = 420;
+  const farOff = -(((cameraWorldX * 0.18) % farPeriod + farPeriod) % farPeriod);
+  ctx.fillStyle = "rgba(44, 58, 74, 0.56)";
+  for (let f = -1; f <= 3; f++) {
+    const fx = f * farPeriod + farOff;
+    ctx.fillRect(fx, 720, 165, floorY - 720);
+    ctx.fillRect(fx + 185, 780, 145, floorY - 780);
+  }
+
+  // 2. Midground rain-washed boutiques with cozy golden-amber windows & vintage streetlamps
+  const bldgPeriod = 520;
   const bldgOff = -(((cameraWorldX * 0.46) % bldgPeriod + bldgPeriod) % bldgPeriod);
   for (let i = -1; i <= 3; i++) {
     const bx = i * bldgPeriod + bldgOff;
-    ctx.fillStyle = i % 2 === 0 ? "#526375" : "#465668";
-    ctx.fillRect(bx + 14, 680, bldgPeriod - 28, floorY - 710);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(bx + 14, 680, bldgPeriod - 28, floorY - 710);
+    const fGrad = ctx.createLinearGradient(bx, 665, bx, floorY - 34);
+    fGrad.addColorStop(0, i % 2 === 0 ? "#495B6E" : "#3E4E60");
+    fGrad.addColorStop(1, "#2D3947");
+    ctx.fillStyle = fGrad;
+    ctx.fillRect(bx + 14, 665, bldgPeriod - 28, floorY - 699);
+    ctx.strokeStyle = "rgba(18, 24, 32, 0.52)";
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(bx + 14, 665, bldgPeriod - 28, floorY - 699);
 
-    // Warm golden lit café/shop windows contrasting cozily against the rain!
-    roundedRectPath(ctx, bx + 64, 960, bldgPeriod - 148, 285, 14);
-    ctx.fillStyle = "#FFE5A8";
+    // Warm golden glowing café/boutique window contrasting cozily against the cool rain!
+    const winX = bx + 64;
+    const winY = 955;
+    const winW = bldgPeriod - 152;
+    const winH = 295;
+    const winHalo = ctx.createRadialGradient(winX + winW * 0.5, winY + winH * 0.5, 24, winX + winW * 0.5, winY + winH * 0.5, winW * 0.85);
+    winHalo.addColorStop(0, "rgba(255, 212, 126, 0.34)");
+    winHalo.addColorStop(1, "rgba(255, 212, 126, 0)");
+    ctx.fillStyle = winHalo;
+    ctx.fillRect(winX - 70, winY - 70, winW + 140, winH + 140);
+
+    roundedRectPath(ctx, winX, winY, winW, winH, 14);
+    const wg = ctx.createLinearGradient(winX, winY, winX, winY + winH);
+    wg.addColorStop(0, "#FFF1C4");
+    wg.addColorStop(0.6, "#F8CF78");
+    wg.addColorStop(1, "#D49B44");
+    ctx.fillStyle = wg;
     ctx.fill();
+    ctx.save();
+    ctx.clip();
+    drawWindowGlassSheen(ctx, winX, winY, winW, winH, 0.24);
+    ctx.restore();
+    roundedRectPath(ctx, winX, winY, winW, winH, 14);
+    ctx.strokeStyle = "#1E2530";
+    ctx.lineWidth = 3.2;
     ctx.stroke();
+
+    // Glowing vintage rainy streetlamp between facades
+    const lampX = bx + bldgPeriod - 26;
+    ctx.fillStyle = "#1C232D";
+    ctx.fillRect(lampX - 4, 755, 8, floorY - 789);
+    const lGlow = ctx.createRadialGradient(lampX, 745, 5, lampX, 745, 95);
+    lGlow.addColorStop(0, "rgba(255, 232, 162, 0.72)");
+    lGlow.addColorStop(0.45, "rgba(255, 206, 114, 0.24)");
+    lGlow.addColorStop(1, "rgba(255, 206, 114, 0)");
+    ctx.fillStyle = lGlow;
+    ctx.beginPath();
+    ctx.arc(lampX, 745, 95, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#FFF4CE";
+    ctx.beginPath();
+    ctx.arc(lampX, 745, 11, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // Wet glossy slate pavement + warm window reflections + 1:1 locked tile seams!
-  ctx.fillStyle = "#5B6B7C";
+  // 3. Wet glossy rain-slicked slate pavement with shimmering golden window reflections!
+  ctx.fillStyle = "#485869";
   ctx.fillRect(-160, floorY - 34, W + 320, 34);
   const wetGrad = ctx.createLinearGradient(0, floorY, 0, H);
-  wetGrad.addColorStop(0, "#4B5A6B");
-  wetGrad.addColorStop(1, "#323D4A");
+  wetGrad.addColorStop(0, "#3D4C5C");
+  wetGrad.addColorStop(0.5, "#2C3846");
+  wetGrad.addColorStop(1, "#1D2632");
   ctx.fillStyle = wetGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
 
-  ctx.fillStyle = "rgba(255, 224, 150, 0.16)";
+  // Shimmering vertical amber reflections across wet pavement
   for (let i = -1; i <= 3; i++) {
     const bx = i * bldgPeriod + bldgOff;
-    ctx.fillRect(bx + 80, floorY + 8, bldgPeriod - 180, 140);
+    const rx = bx + 68;
+    const rw = bldgPeriod - 160;
+    const refGrad = ctx.createLinearGradient(0, floorY, 0, floorY + 230);
+    refGrad.addColorStop(0, "rgba(255, 218, 134, 0.28)");
+    refGrad.addColorStop(0.55, "rgba(244, 186, 86, 0.12)");
+    refGrad.addColorStop(1, "rgba(244, 186, 86, 0)");
+    ctx.fillStyle = refGrad;
+    ctx.fillRect(rx, floorY + 2, rw, 230);
+
+    // Fine water-ripple shimmer bands breaking the reflection naturally
+    for (let s = 0; s < 5; s++) {
+      const sy = floorY + 24 + s * 34;
+      const wave = Math.sin(tSec * 4.2 + s * 1.4 + i) * 14;
+      ctx.fillStyle = `rgba(255, 236, 178, ${(0.18 - s * 0.025).toFixed(3)})`;
+      ctx.fillRect(rx + 20 + wave, sy, rw - 40, 4);
+    }
   }
 
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 3.8;
+  ctx.strokeStyle = "#141A22";
+  ctx.lineWidth = 3.4;
   ctx.beginPath();
   ctx.moveTo(-160, floorY);
   ctx.lineTo(W + 160, floorY);
   ctx.stroke();
 
-  drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 132, "rgba(20, 26, 34, 0.36)", 3);
+  drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 132, "rgba(18, 24, 32, 0.34)", 2.6);
 
-  // Diagonal animated rain streaks
-  ctx.strokeStyle = "rgba(225, 238, 250, 0.46)";
-  ctx.lineWidth = 2.2;
-  for (let r = 0; r < 52; r++) {
-    const rx = (((r * 97 - tSec * 320) % (W + 240)) + (W + 240)) % (W + 240) - 120;
-    const ry = (((r * 173 + tSec * 1150) % (H + 200)) + (H + 200)) % (H + 200) - 100;
+  // Subtle puddle splash rings dancing on the wet pavement
+  ctx.strokeStyle = "rgba(218, 235, 248, 0.28)";
+  ctx.lineWidth = 1.6;
+  for (let sp = 0; sp < 7; sp++) {
+    const phase = ((tSec * 1.6 + sp * 0.37) % 1 + 1) % 1;
+    const sx = ((sp * 193 - cameraWorldX * 0.9) % W + W) % W;
+    const sy = floorY + 38 + (sp % 3) * 58;
+    ctx.globalAlpha = (1 - phase) * 0.45;
     ctx.beginPath();
-    ctx.moveTo(rx, ry);
-    ctx.lineTo(rx - 18, ry + 58);
+    ctx.ellipse(sx, sy, 6 + phase * 26, 2 + phase * 7, 0, 0, Math.PI * 2);
     ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Two-layer depth diagonal rain streaks (far fine mist + near bright rain)
+  for (let layer = 0; layer < 2; layer++) {
+    ctx.strokeStyle = layer === 0 ? "rgba(215, 232, 248, 0.26)" : "rgba(232, 244, 255, 0.50)";
+    ctx.lineWidth = layer === 0 ? 1.4 : 2.3;
+    const count = layer === 0 ? 38 : 34;
+    const speedY = layer === 0 ? 920 : 1280;
+    const len = layer === 0 ? 40 : 64;
+    for (let r = 0; r < count; r++) {
+      const rx = (((r * 97 + layer * 43 - tSec * (260 + layer * 100)) % (W + 240)) + (W + 240)) % (W + 240) - 120;
+      const ry = (((r * 173 + layer * 89 + tSec * speedY) % (H + 200)) + (H + 200)) % (H + 200) - 100;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - len * 0.30, ry + len);
+      ctx.stroke();
+    }
   }
 }
 
@@ -3342,25 +4920,92 @@ function resolveCameraFramingTransform(
   };
 }
 
-export function renderNurCinemaStoryFrame(params: {
+let _nurCachedOffscreen: { canvas: any; ctx: any } | null = null;
+function getNurReusableOffscreen(
+  createOffscreenCanvas?: (w: number, h: number) => any,
+): { canvas: any; ctx: any } | null {
+  if (!createOffscreenCanvas) return null;
+  if (_nurCachedOffscreen) return _nurCachedOffscreen;
+  try {
+    const canvas = createOffscreenCanvas(W, H);
+    const ctx = canvas?.getContext?.("2d");
+    if (canvas && ctx) {
+      _nurCachedOffscreen = { canvas, ctx };
+      return _nurCachedOffscreen;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/**
+ * Cohesive studio finishing grade applied in screen-space to every Nur Pazar 2D Cinema frame
+ * (both live-coded and deterministic story shots):
+ *   - Gentle warm sunlight / boutique key-light bloom breath
+ *   - Crisp floating foreground ambient dust motes (depth parallax)
+ *   - Subtle optical cinema lens vignette & gentle top readability veil
+ */
+export function applyNurStudioCinemaGrade(
+  ctx: any,
+  opts: { tSec?: number; voiceEnergy?: number; isDarkScene?: boolean } = {},
+): void {
+  const tSec = Number.isFinite(opts.tSec) ? (opts.tSec as number) : 0;
+  const voice = clamp01(opts.voiceEnergy ?? 0.25);
+  const isDark = Boolean(opts.isDarkScene);
+
+  ctx.save();
+  // 1. Subtle floating foreground ambient dust motes (adds cinematic 2.5D air!)
+  const moteCount = 9;
+  for (let i = 0; i < moteCount; i++) {
+    const mx = (((i * 157 + tSec * (16 + (i % 3) * 6)) % (W + 120)) + (W + 120)) % (W + 120) - 60;
+    const my = 480 + ((i * 193) % 1080) + Math.sin(tSec * 1.15 + i * 1.7) * 24;
+    const mr = 2.6 + (i % 3) * 1.5;
+    const ma = (isDark ? 0.26 : 0.18) * (0.65 + 0.35 * Math.sin(tSec * 2.1 + i * 2.3));
+    const mg = ctx.createRadialGradient(mx, my, 0, mx, my, mr * 2.8);
+    mg.addColorStop(0, `rgba(255, 240, 198, ${ma.toFixed(3)})`);
+    mg.addColorStop(1, "rgba(255, 240, 198, 0)");
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr * 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 2. Motivated warm sunlight / boutique lamp corner bloom
+  const bloomA = (isDark ? 0.075 : 0.085) + voice * 0.025;
+  const keyBloom = ctx.createRadialGradient(W * 0.84, 520, 30, W * 0.84, 520, 620);
+  keyBloom.addColorStop(0, `rgba(255, 234, 178, ${bloomA.toFixed(3)})`);
+  keyBloom.addColorStop(1, "rgba(255, 234, 178, 0)");
+  ctx.fillStyle = keyBloom;
+  ctx.fillRect(0, 0, W, H);
+
+  // 3. Gentle top readability veil so top brand header & captions pop cleanly on bright skies
+  const topVeil = ctx.createLinearGradient(0, 0, 0, 300);
+  topVeil.addColorStop(0, isDark ? "rgba(12, 9, 7, 0.22)" : "rgba(26, 20, 14, 0.18)");
+  topVeil.addColorStop(1, "rgba(26, 20, 14, 0)");
+  ctx.fillStyle = topVeil;
+  ctx.fillRect(0, 0, W, 300);
+
+  // 4. Refined optical cinema lens vignette framing the hero stage
+  const vig = ctx.createRadialGradient(W * 0.5, H * 0.54, W * 0.40, W * 0.5, H * 0.54, H * 0.66);
+  vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+  vig.addColorStop(0.74, isDark ? "rgba(10, 8, 6, 0.08)" : "rgba(24, 18, 12, 0.05)");
+  vig.addColorStop(1, isDark ? "rgba(10, 8, 6, 0.34)" : "rgba(24, 18, 12, 0.22)");
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+function renderSingleNurShotToContext(params: {
   ctx: any;
-  shots: NurCinemaShotPlan[];
+  active: NurCinemaShotPlan;
   tSec: number;
   voiceEnergy: number;
   displayFont: string;
-  hideHero?: boolean;
+  hideHero: boolean;
+  entrySettleBoost?: number;
 }): void {
-  const { ctx, shots, tSec, voiceEnergy, displayFont, hideHero = false } = params;
-  if (!shots.length) return;
-
-  let active = shots[shots.length - 1];
-  for (const s of shots) {
-    if (tSec >= s.startSec && tSec < s.endSec) {
-      active = s;
-      break;
-    }
-  }
-
+  const { ctx, active, tSec, voiceEnergy, displayFont, hideHero, entrySettleBoost = 0 } = params;
   const localSec = Math.max(0, tSec - active.startSec);
   const dur = Math.max(0.25, active.endSec - active.startSec);
   const progress01 = clamp01(localSec / dur);
@@ -3448,10 +5093,14 @@ export function renderNurCinemaStoryFrame(params: {
   }
 
   const cam = resolveCameraFramingTransform(active, rig, friendRig, progress01);
+  // Subtle organic cinema lens micro-breathing + smooth shot-entry zoom settle
+  const driftX = Math.sin(tSec * 0.72 + active.shotIndex * 1.4) * 2.4;
+  const driftY = Math.cos(tSec * 0.56 + active.shotIndex * 0.9) * 1.6;
+  const zoomSettled = cam.zoom * (1 + entrySettleBoost * 0.032);
 
   ctx.save();
-  ctx.translate(cam.screenX, cam.screenY);
-  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(cam.screenX + driftX, cam.screenY + driftY);
+  ctx.scale(zoomSettled, zoomSettled);
   ctx.translate(-cam.focusX, -cam.focusY);
 
   const isSeatedCafe = active.actionId === "sip_coffee_cafe_table";
@@ -3532,12 +5181,108 @@ export function renderNurCinemaStoryFrame(params: {
   }
 
   ctx.restore();
+}
 
-  if (active.shotIndex > 0 && localSec < 0.12) {
-    const flash = (1 - localSec / 0.12) * 0.16;
-    ctx.fillStyle = `rgba(255, 248, 236, ${flash.toFixed(3)})`;
-    ctx.fillRect(0, 0, W, H);
+export function renderNurCinemaStoryFrame(params: {
+  ctx: any;
+  shots: NurCinemaShotPlan[];
+  tSec: number;
+  voiceEnergy: number;
+  displayFont: string;
+  hideHero?: boolean;
+  createOffscreenCanvas?: (w: number, h: number) => any;
+}): void {
+  const {
+    ctx,
+    shots,
+    tSec,
+    voiceEnergy,
+    displayFont,
+    hideHero = false,
+    createOffscreenCanvas,
+  } = params;
+  if (!shots.length) return;
+
+  let activeIdx = shots.length - 1;
+  for (let i = 0; i < shots.length; i++) {
+    if (tSec >= shots[i].startSec && tSec < shots[i].endSec) {
+      activeIdx = i;
+      break;
+    }
   }
+  const active = shots[activeIdx];
+  const prevShot = activeIdx > 0 ? shots[activeIdx - 1] : null;
+  const localSec = Math.max(0, tSec - active.startSec);
+  const transitionSec = 0.26;
+  const entrySettle = activeIdx > 0 ? Math.pow(1 - clamp01(localSec / 0.36), 2) : 0;
+
+  if (prevShot && localSec < transitionSec) {
+    const u = clamp01(localSec / transitionSec);
+    const blend = smoothstep(u);
+    const off = getNurReusableOffscreen(createOffscreenCanvas);
+    if (off) {
+      renderSingleNurShotToContext({
+        ctx,
+        active: prevShot,
+        tSec: Math.max(prevShot.startSec, prevShot.endSec - 0.002),
+        voiceEnergy: voiceEnergy * 0.5,
+        displayFont,
+        hideHero,
+        entrySettleBoost: 0,
+      });
+      off.ctx.clearRect(0, 0, W, H);
+      renderSingleNurShotToContext({
+        ctx: off.ctx,
+        active,
+        tSec,
+        voiceEnergy,
+        displayFont,
+        hideHero,
+        entrySettleBoost: entrySettle,
+      });
+      ctx.save();
+      ctx.globalAlpha = blend;
+      ctx.drawImage(off.canvas, 0, 0);
+      ctx.restore();
+
+      // Whisper-subtle warm golden exposure kiss at midpoint of dissolve
+      const swell = Math.sin(u * Math.PI);
+      if (swell > 0.02) {
+        const warmKiss = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, 740);
+        warmKiss.addColorStop(0, `rgba(255, 236, 186, ${(swell * 0.09).toFixed(3)})`);
+        warmKiss.addColorStop(1, "rgba(255, 236, 186, 0)");
+        ctx.fillStyle = warmKiss;
+        ctx.fillRect(0, 0, W, H);
+      }
+    } else {
+      renderSingleNurShotToContext({
+        ctx,
+        active,
+        tSec,
+        voiceEnergy,
+        displayFont,
+        hideHero,
+        entrySettleBoost: entrySettle,
+      });
+      const swell = Math.sin(u * Math.PI) * 0.11;
+      ctx.fillStyle = `rgba(255, 240, 206, ${swell.toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  } else {
+    renderSingleNurShotToContext({
+      ctx,
+      active,
+      tSec,
+      voiceEnergy,
+      displayFont,
+      hideHero,
+      entrySettleBoost: entrySettle,
+    });
+  }
+
+  const isDarkScene =
+    active.sceneId === "boutique_gift_lounge" || active.sceneId === "rainy_city_umbrella";
+  applyNurStudioCinemaGrade(ctx, { tSec, voiceEnergy, isDarkScene });
 }
 
 // ============================================================================
@@ -3989,24 +5734,58 @@ export function drawNurGiftBoxProp(
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
-  roundedRectPath(ctx, -42, -26, 84, 58, 9);
-  ctx.fillStyle = "#241B14";
+
+  const gGlow = ctx.createRadialGradient(0, 0, 8, 0, 0, 72);
+  gGlow.addColorStop(0, "rgba(255, 214, 128, 0.34)");
+  gGlow.addColorStop(1, "rgba(255, 214, 128, 0)");
+  ctx.fillStyle = gGlow;
+  ctx.beginPath();
+  ctx.arc(0, 0, 72, 0, Math.PI * 2);
   ctx.fill();
-  ctx.lineWidth = 3.2;
+
+  roundedRectPath(ctx, -42, -26, 84, 58, 9);
+  const boxGrad = ctx.createLinearGradient(-42, -26, 42, 32);
+  boxGrad.addColorStop(0, "#38291E");
+  boxGrad.addColorStop(0.55, "#231912");
+  boxGrad.addColorStop(1, "#17100B");
+  ctx.fillStyle = boxGrad;
+  ctx.fill();
+  ctx.lineWidth = 3;
   ctx.strokeStyle = "#E6BC73";
   ctx.stroke();
-  ctx.fillStyle = "#E6BC73";
+
+  const ribV = ctx.createLinearGradient(-6, -26, 6, -26);
+  ribV.addColorStop(0, "#B8893D");
+  ribV.addColorStop(0.45, "#FCE1A2");
+  ribV.addColorStop(1, "#A6772E");
+  ctx.fillStyle = ribV;
   ctx.fillRect(-6, -26, 12, 58);
 
   const liftY = -clamp01(lidLift01) * 26;
   ctx.save();
   ctx.translate(0, liftY);
   roundedRectPath(ctx, -46, -36, 92, 16, 6);
-  ctx.fillStyle = "#2E2219";
+  ctx.fillStyle = "#3E2D20";
   ctx.fill();
   ctx.strokeStyle = "#E6BC73";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.8;
   ctx.stroke();
+
+  // Satin gold ribbon bow on lid
+  ctx.strokeStyle = "#F5D287";
+  ctx.fillStyle = "#E6BC73";
+  ctx.lineWidth = 2.4;
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(0, -36);
+    ctx.bezierCurveTo(s * 18, -56, s * 28, -38, 0, -34);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(0, -36, 5.2, 0, Math.PI * 2);
+  ctx.fillStyle = "#FFF0C2";
+  ctx.fill();
   ctx.restore();
   ctx.restore();
 }

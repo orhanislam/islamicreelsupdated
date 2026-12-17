@@ -217,8 +217,10 @@ export function createNurPazarLiveCanvasApi(
       camZoom = clamp(zoom, 0.94, 2.32);
       camFocusX = clamp(focusX, 240, 840);
       camFocusY = clamp(focusY, 920, 1360);
-      camScreenX = 515;
-      camScreenY = clamp(screenY, 1080, 1480);
+      const breathX = Math.sin(t * 0.72 + opts.shotSeed * 0.41) * 2.2;
+      const breathY = Math.cos(t * 0.58 + opts.shotSeed * 0.37) * 1.5;
+      camScreenX = 515 + breathX;
+      camScreenY = clamp(screenY, 1080, 1480) + breathY;
       ctx.translate(camScreenX, camScreenY);
       ctx.scale(camZoom, camZoom);
       ctx.translate(-camFocusX, -camFocusY);
@@ -239,10 +241,23 @@ export function createNurPazarLiveCanvasApi(
       ctx.fillStyle = wg;
       ctx.fillRect(-320, -320, W + 640, fy + 320);
 
-      ctx.fillStyle = floorHex || "#C5A882";
+      // Architectural baseboard & warm sunlit corner gradient
+      const sunCorner = ctx.createRadialGradient(840, 560, 20, 840, 560, 560);
+      sunCorner.addColorStop(0, "rgba(255, 246, 214, 0.24)");
+      sunCorner.addColorStop(1, "rgba(255, 246, 214, 0)");
+      ctx.fillStyle = sunCorner;
+      ctx.fillRect(-320, 120, W + 640, fy - 120);
+
+      ctx.fillStyle = "rgba(250, 244, 232, 0.72)";
+      ctx.fillRect(-320, fy - 30, W + 640, 30);
+
+      const fg = ctx.createLinearGradient(0, fy, 0, H + 100);
+      fg.addColorStop(0, floorHex || "#C5A882");
+      fg.addColorStop(1, "#7F6344");
+      ctx.fillStyle = fg;
       ctx.fillRect(-320, fy, W + 640, H - fy + 420);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(32, 24, 18, 0.56)";
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.moveTo(-320, fy);
       ctx.lineTo(W + 320, fy);
@@ -293,18 +308,31 @@ export function createNurPazarLiveCanvasApi(
 
     velvetRug(cx: number, floorY = 1495, unroll01 = 1) {
       const u = clamp01(unroll01);
-      const rw = lerp(34, 240, u);
+      const rw = lerp(38, 280, u);
       ctx.save();
-      ctx.fillStyle = "#E8D5B7";
+      ctx.fillStyle = "rgba(36, 22, 12, 0.25)";
+      ctx.fillRect(cx - rw * 0.5 - 4, floorY + 2, rw + 8, 6);
+
+      const rg = ctx.createLinearGradient(cx, floorY - 16, cx, floorY + 2);
+      rg.addColorStop(0, "#F5EBDA");
+      rg.addColorStop(1, "#DEC7A4");
+      ctx.fillStyle = rg;
       ctx.strokeStyle = "#B6864C";
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.rect(cx - rw * 0.5, floorY - 12, rw, 14);
+      ctx.roundRect(cx - rw * 0.5, floorY - 14, rw, 16, 4);
       ctx.fill();
       ctx.stroke();
+
+      if (rw > 72) {
+        ctx.strokeStyle = "#C59B5F";
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(cx - rw * 0.5 + 12, floorY - 10, rw - 24, 8);
+      }
       if (u < 0.96) {
+        const rollR = 13 * (1 - u * 0.45);
         ctx.beginPath();
-        ctx.arc(cx + rw * 0.5, floorY - 7, 11 * (1 - u * 0.5), 0, Math.PI * 2);
+        ctx.arc(cx + rw * 0.5, floorY - 7, rollR, 0, Math.PI * 2);
         ctx.fillStyle = "#D4B88E";
         ctx.fill();
         ctx.stroke();
@@ -317,20 +345,32 @@ export function createNurPazarLiveCanvasApi(
       ctx.save();
       ctx.translate(x, y);
       ctx.scale(s, s);
-      ctx.fillStyle = "#FFFDF8";
+      const cg = ctx.createLinearGradient(-13, -11, 13, 11);
+      cg.addColorStop(0, "#FFFDF9");
+      cg.addColorStop(0.7, "#EFE7DC");
+      cg.addColorStop(1, "#D4C6B4");
+      ctx.fillStyle = cg;
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.8;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.roundRect(-13, -11, 26, 22, 5);
       ctx.fill();
       ctx.stroke();
+      // Porcelain handle
+      ctx.beginPath();
+      ctx.arc(13, 0, 6.5, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.stroke();
+      // Subtle gold rim accent
+      ctx.fillStyle = "#D4A75F";
+      ctx.fillRect(-12, -9, 24, 2.6);
       if (steam01 > 0.05) {
-        ctx.strokeStyle = `rgba(230, 188, 115, ${(0.55 * clamp01(steam01)).toFixed(2)})`;
-        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = `rgba(244, 206, 138, ${(0.58 * clamp01(steam01)).toFixed(2)})`;
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = "round";
         for (let i = -1; i <= 1; i += 2) {
           ctx.beginPath();
           ctx.moveTo(i * 5, -15);
-          ctx.quadraticCurveTo(i * 9 + Math.sin(t * 5 + i) * 4, -27, i * 4, -38);
+          ctx.quadraticCurveTo(i * 9 + Math.sin(t * 5 + i) * 4, -27, i * 4, -40);
           ctx.stroke();
         }
       }
@@ -343,20 +383,29 @@ export function createNurPazarLiveCanvasApi(
       ctx.translate(x, y);
       ctx.rotate(clamp(swingRad, -0.45, 0.45));
       ctx.scale(s, s);
-      ctx.strokeStyle = "#C59B5F";
-      ctx.lineWidth = 3.4;
+      ctx.strokeStyle = "#D4A75F";
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.arc(0, 4, 13, Math.PI, 0);
       ctx.stroke();
-      ctx.fillStyle = "#231A14";
+
+      const bg = ctx.createLinearGradient(-30, 6, 30, 78);
+      bg.addColorStop(0, "#33251B");
+      bg.addColorStop(0.6, "#211711");
+      bg.addColorStop(1, "#150F0B");
+      ctx.fillStyle = bg;
       ctx.strokeStyle = "#E6BC73";
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.roundRect(-30, 6, 60, 72, 8);
       ctx.fill();
       ctx.stroke();
+
+      // Satin gold boutique emblem band & fold crease
       ctx.fillStyle = "#E6BC73";
-      ctx.fillRect(-16, 34, 32, 9);
+      ctx.fillRect(-18, 34, 36, 9);
+      ctx.fillStyle = "rgba(255, 240, 200, 0.35)";
+      ctx.fillRect(-26, 12, 52, 2);
       ctx.restore();
     },
 
@@ -366,17 +415,26 @@ export function createNurPazarLiveCanvasApi(
       ctx.translate(x, y);
       ctx.rotate(clamp(tiltRad, -0.35, 0.35));
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 4.8;
+      ctx.lineWidth = 4.6;
       ctx.beginPath();
       ctx.moveTo(0, 12);
-      ctx.lineTo(0, -146 * s);
+      ctx.lineTo(0, -148 * s);
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(0, -136 * s, 116 * s, Math.PI, 0);
       ctx.closePath();
-      ctx.fillStyle = "#2E476B";
+      const ug = ctx.createLinearGradient(0, -252 * s, 0, -136 * s);
+      ug.addColorStop(0, "#3D5B85");
+      ug.addColorStop(1, "#223652");
+      ctx.fillStyle = ug;
       ctx.fill();
-      ctx.lineWidth = 3.8;
+      ctx.lineWidth = 3.4;
+      ctx.stroke();
+      // Subtle golden piping trim along umbrella dome
+      ctx.strokeStyle = "#E6BC73";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, -136 * s, 110 * s, Math.PI * 1.06, Math.PI * 1.94);
       ctx.stroke();
       ctx.restore();
     },
@@ -869,7 +927,13 @@ Function body receives: (ctx, api, p, t, voice)
     api.umbrella(x, y, scale?, tiltRad?)
     api.aromaMotes(x, y, dirX?, count?)
     api.comicBadge(x, hero.head.y - 94, "КРАТЪК БГ НАДПИС", pop01, "gold_dark"|"cream_warm"|"alert_coral") // ALWAYS place y <= hero.head.y - 88 so it NEVER overlaps hero.head!
-    api.inkShape(() => { ... }, fillHex, strokeWidth?) // Draw any custom everyday object (watch, laptop, key-fob, puff cloud, giant brick bottle, desk, table) — NEVER draw over hero.head!
+    api.inkShape(() => { ... }, fillHex, strokeWidth?) // Draw any custom everyday object (watch, laptop, key-fob, puff cloud, giant brick bottle, desk, table) — ALWAYS pair custom floor/table props with a subtle contact shadow ellipse underneath and NEVER draw over hero.head!
+
+STUDIO ANIMATION CRAFT DIRECTIVES (BROADCAST COMMERCIAL QUALITY):
+- MOTION PRINCIPLES: Never animate linearly! Use \`api.easeInOut(p)\`, \`api.easeOut(p)\`, and \`api.easeOutBack(...)\` for snappy anticipation, crisp hold, and smooth settle on every gesture and prop reveal!
+- MOTIVATED ACTING & SECONDARY MOTION: Pair every main gesture with natural head tilt (\`headTilt\`), subtle torso lean (\`torsoLean\`), and 2.5D chest counter-twist (\`chestTwist\`) so characters feel alive at 60fps.
+- MULTI-ANGLE CINEMA PACING: Alternate framing across consecutive shots (wide establishing -> medium 2-shot -> 2.15x wrist/bottle close-up -> dynamic tracking walk) with smooth gentle zoom drift.
+- GROUNDED STAGING: Every custom table/prop/box drawn with \`api.inkShape\` MUST sit solidly on the floor (\`y = 1495\`) or lock cleanly to \`hero.frontHand.x, hero.frontHand.y\` — zero floating props!
 
 STRICT SALAFI HALAL COMMERCIAL AD FIREWALL (AUDITED LIVE BY SALAFI INSPECTOR — INSTANT REJECTION IF VIOLATED!):
 1. 100% SEPARATION OF RELIGION & COMMERCE: ZERO mosques, ZERO mihrabs/minarets, ZERO Quran/Mushaf, ZERO Arabic text, ZERO prayer/dua poses, ZERO religious words or oaths ("Валлахи")!
