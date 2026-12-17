@@ -363,6 +363,74 @@ async function main() {
       }
     });
 
+    // 6. Midnight Rollover & Delayed GitHub Cron Protection Regression Test (00:48 BG vs 21:00 BG)
+    await test("prevents post-midnight delayed cron double-uploads and auto-heals poisoned future slot keys", () => {
+      const {
+        getBulgarianTime,
+        resolveAutopilotSlotTargetDate,
+        findActiveGitHubAutopilotSlot,
+        evaluateAutopilotScheduleTrigger,
+        pruneImpossibleFutureSlotKeys,
+      } = autopilotMod;
+
+      // Exact incident reproduction: 2026-12-17T22:48:00Z = 2026-12-18 00:48 EET (Sofia)
+      const bgAfterMidnight = getBulgarianTime(new Date("2026-12-17T22:48:00Z"));
+      assert.equal(bgAfterMidnight.dateKey, "2026-12-18");
+      assert.equal(bgAfterMidnight.timeHm, "00:48");
+
+      // Previous-evening slot 21:00 checked at 00:48 MUST resolve to YESTERDAY (2026-12-17), NEVER tomorrow (2026-12-18)!
+      const postMidnightTarget = resolveAutopilotSlotTargetDate(bgAfterMidnight, "21:00", 25);
+      assert.equal(postMidnightTarget.isCrossMidnightPost, true);
+      assert.equal(postMidnightTarget.isCrossMidnightPrep, false);
+      assert.equal(postMidnightTarget.targetDateKey, "2026-12-17");
+
+      // And findActiveGitHubAutopilotSlot MUST reject 00:48 BG (228 min after 21:00 > 75 min window) even if doneSet is empty!
+      const matchEmptyDone = findActiveGitHubAutopilotSlot({
+        bgTime: bgAfterMidnight,
+        scheduleTimes: ["11:00", "21:00"],
+        doneSet: new Set<string>(),
+      });
+      assert.equal(matchEmptyDone, undefined, "Delayed 00:48 BG cron must NEVER trigger 21:00 slot");
+
+      // Cross-midnight post-window (00:15 BG vs 23:30 slot, +45m) MUST resolve to yesterday and skip if yesterday ran
+      const bg0015 = getBulgarianTime(new Date("2026-12-17T22:15:00Z"));
+      const lateEval = evaluateAutopilotScheduleTrigger({
+        bgNow: bg0015,
+        scheduleTimes: ["23:30"],
+        advanceMinutes: 60,
+        completedSlots: ["2026-12-17_slot_23:30"],
+      });
+      assert.equal(lateEval, null, "Already-completed 23:30 slot from yesterday must not re-fire at 00:15");
+
+      // Pre-midnight prep for 00:00 slot (23:05 on Nov 28 -> target Nov 29) MUST continue working
+      const bg2305 = getBulgarianTime(new Date("2026-11-28T21:05:00Z"));
+      const prepMidnight = resolveAutopilotSlotTargetDate(bg2305, "00:00", 60);
+      assert.equal(prepMidnight.isCrossMidnightPrep, true);
+      assert.equal(prepMidnight.isCrossMidnightPost, false);
+      assert.equal(prepMidnight.targetDateKey, "2026-11-29");
+
+      // Self-healing: at 10:40 BG on Dec 18, poisoned future slot 2026-12-18_slot_21:00 is pruned while valid 11:00 stays
+      const bgMorning = getBulgarianTime(new Date("2026-12-18T08:40:00Z")); // 10:40 EET
+      const cleaned = pruneImpossibleFutureSlotKeys(
+        ["2026-12-17_slot_21:00", "2026-12-18_slot_11:00", "2026-12-18_slot_21:00", "2026-12-18_prep_21:00", "2026-12-18_21:00"],
+        bgMorning,
+        150,
+      );
+      assert.deepEqual(cleaned.kept, ["2026-12-17_slot_21:00", "2026-12-18_slot_11:00"]);
+      assert.deepEqual(cleaned.pruned, ["2026-12-18_slot_21:00", "2026-12-18_prep_21:00", "2026-12-18_21:00"]);
+
+      // Normal on-time 20:40 BG trigger for 21:00 slot matches 2026-12-18_slot_21:00 cleanly
+      const bgEvening = getBulgarianTime(new Date("2026-12-18T18:40:00Z")); // 20:40 EET
+      const matchEvening = findActiveGitHubAutopilotSlot({
+        bgTime: bgEvening,
+        scheduleTimes: ["11:00", "21:00"],
+        doneSet: new Set<string>(["2026-12-17_slot_21:00", "2026-12-18_slot_11:00"]),
+      });
+      assert.ok(matchEvening);
+      assert.equal(matchEvening.slot, "21:00");
+      assert.equal(matchEvening.canonicalKey, "2026-12-18_slot_21:00");
+    });
+
     console.log(`\n✅ ALL ${passed} PURE 2D SABR ENGINE MIGRATION & E2E MP4 RENDER CHECKS PASSED!`);
   } finally {
     fs.rmSync(sandbox, { recursive: true, force: true });

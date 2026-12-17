@@ -2466,6 +2466,7 @@ export function resolveAutopilotSlotTargetDate(
   prepSlotKey: string;
   postSlotKey: string;
   isCrossMidnightPrep: boolean;
+  isCrossMidnightPost: boolean;
 } {
   const [sH, sM] = slotHm.split(":").map(Number);
   const slotMinutes = sH * 60 + sM;
@@ -2473,18 +2474,29 @@ export function resolveAutopilotSlotTargetDate(
   const isCrossMidnightPrep =
     advanceMinutes > 0 && slotMinutes < advanceMinutes && bgNow.totalMinutes >= prepMinutes;
 
+  let signedDiff = bgNow.totalMinutes - slotMinutes;
+  if (signedDiff > 720) signedDiff -= 1440;
+  if (signedDiff < -720) signedDiff += 1440;
+
+  // Post-midnight catch-up for a previous-evening slot (e.g. 00:20..01:00 checking 21:00 or 23:30)
+  // MUST resolve to YESTERDAY's calendar date so an already-completed evening slot is never mistaken
+  // for tomorrow's brand-new slot after midnight!
+  const isCrossMidnightPost =
+    !isCrossMidnightPrep && signedDiff > 0 && signedDiff <= 360 && bgNow.totalMinutes < slotMinutes;
+
   let targetYear = bgNow.year;
   let targetMonth = bgNow.month;
   let targetDay = bgNow.day;
   let targetDateKey = bgNow.dateKey;
 
-  if (isCrossMidnightPrep) {
-    const nextUtc = new Date(
-      Date.UTC(Number(bgNow.year), Number(bgNow.month) - 1, Number(bgNow.day) + 1),
+  if (isCrossMidnightPrep || isCrossMidnightPost) {
+    const dayDelta = isCrossMidnightPrep ? 1 : -1;
+    const shiftedUtc = new Date(
+      Date.UTC(Number(bgNow.year), Number(bgNow.month) - 1, Number(bgNow.day) + dayDelta),
     );
-    targetYear = String(nextUtc.getUTCFullYear()).padStart(4, "0");
-    targetMonth = String(nextUtc.getUTCMonth() + 1).padStart(2, "0");
-    targetDay = String(nextUtc.getUTCDate()).padStart(2, "0");
+    targetYear = String(shiftedUtc.getUTCFullYear()).padStart(4, "0");
+    targetMonth = String(shiftedUtc.getUTCMonth() + 1).padStart(2, "0");
+    targetDay = String(shiftedUtc.getUTCDate()).padStart(2, "0");
     targetDateKey = `${targetYear}-${targetMonth}-${targetDay}`;
   }
 
@@ -2496,7 +2508,138 @@ export function resolveAutopilotSlotTargetDate(
     prepSlotKey: `${targetDateKey}_prep_${slotHm}`,
     postSlotKey: `${targetDateKey}_${slotHm}`,
     isCrossMidnightPrep,
+    isCrossMidnightPost,
   };
+}
+
+/**
+ * Removes impossible future slot keys (e.g., `2026-12-18_slot_21:00` stamped at 00:48 BG by a
+ * cross-midnight rollover bug when the slot is still >150 minutes in the future).
+ */
+export function pruneImpossibleFutureSlotKeys(
+  slotKeys: Iterable<string>,
+  bgNow: ReturnType<typeof getBulgarianTime>,
+  maxAdvanceMinutes = 150,
+): { kept: string[]; pruned: string[] } {
+  const nowUtcMs = Date.UTC(
+    Number(bgNow.year),
+    Number(bgNow.month) - 1,
+    Number(bgNow.day),
+    Number(bgNow.hour),
+    Number(bgNow.minute),
+  );
+  const kept: string[] = [];
+  const pruned: string[] = [];
+
+  for (const rawKey of slotKeys) {
+    const key = String(rawKey || "").trim();
+    if (!key) continue;
+    const m = key.match(/^(\d{4})-(\d{2})-(\d{2})_(?:slot_|prep_)?(\d{1,2}):(\d{2})$/);
+    if (!m) {
+      kept.push(key);
+      continue;
+    }
+    const slotUtcMs = Date.UTC(
+      Number(m[1]),
+      Number(m[2]) - 1,
+      Number(m[3]),
+      Number(m[4]),
+      Number(m[5]),
+    );
+    const minutesInFuture = (slotUtcMs - nowUtcMs) / 60000;
+    if (minutesInFuture > maxAdvanceMinutes) {
+      pruned.push(key);
+    } else {
+      kept.push(key);
+    }
+  }
+
+  return { kept, pruned };
+}
+
+/**
+ * Deterministic GitHub Actions schedule slot matcher (strict [-25 min, +75 min] window).
+ * Never matches 3-4h delayed GitHub Actions crons after midnight (e.g. 00:48 BG vs 21:00 BG).
+ */
+export function findActiveGitHubAutopilotSlot(params: {
+  bgTime: ReturnType<typeof getBulgarianTime>;
+  scheduleTimes: string[];
+  doneSet: Set<string>;
+  inputScheduledSlot?: string;
+  preWindowMinutes?: number;
+  postWindowMinutes?: number;
+}):
+  | {
+      slot: string;
+      canonicalKey: string;
+      prepSlotKey: string;
+      postSlotKey: string;
+    }
+  | undefined {
+  const preWindow = params.preWindowMinutes ?? 25;
+  const postWindow = params.postWindowMinutes ?? 75;
+
+  const normalizeSlot = (raw: string | undefined | null): string | null => {
+    const m = String(raw || "")
+      .trim()
+      .match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    const hh = Number(m[1]);
+    const mm = Number(m[2]);
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+    return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+  };
+
+  const explicitSlot = normalizeSlot(params.inputScheduledSlot);
+  if (explicitSlot) {
+    const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(
+      params.bgTime,
+      explicitSlot,
+      preWindow,
+    );
+    const canonicalKey = `${targetDateKey}_slot_${explicitSlot}`;
+    if (
+      params.doneSet.has(canonicalKey) ||
+      params.doneSet.has(prepSlotKey) ||
+      params.doneSet.has(postSlotKey)
+    ) {
+      return undefined;
+    }
+    return { slot: explicitSlot, canonicalKey, prepSlotKey, postSlotKey };
+  }
+
+  const sortedSlots = [...params.scheduleTimes]
+    .map((s) => normalizeSlot(s))
+    .filter(Boolean)
+    .sort((a, b) => (a as string).localeCompare(b as string)) as string[];
+
+  for (const slot of sortedSlots) {
+    const [sH, sM] = slot.split(":").map(Number);
+    if (Number.isNaN(sH) || Number.isNaN(sM)) continue;
+    const slotMin = sH * 60 + sM;
+    let signedDiff = params.bgTime.totalMinutes - slotMin;
+    if (signedDiff > 720) signedDiff -= 1440;
+    if (signedDiff < -720) signedDiff += 1440;
+
+    if (signedDiff < -preWindow || signedDiff > postWindow) continue;
+
+    const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(
+      params.bgTime,
+      slot,
+      preWindow,
+    );
+    const canonicalKey = `${targetDateKey}_slot_${slot}`;
+    if (
+      params.doneSet.has(canonicalKey) ||
+      params.doneSet.has(prepSlotKey) ||
+      params.doneSet.has(postSlotKey)
+    ) {
+      continue;
+    }
+    return { slot, canonicalKey, prepSlotKey, postSlotKey };
+  }
+
+  return undefined;
 }
 
 /**

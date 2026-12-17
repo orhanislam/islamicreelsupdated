@@ -104,10 +104,11 @@ async function main() {
   } = await import("../src/lib/studio-db");
   const {
     ensureAutopilotConfigMigratedOnDiskDirect,
+    findActiveGitHubAutopilotSlot,
     getBulgarianTime,
     isTikTokDirectUploadBusy,
+    pruneImpossibleFutureSlotKeys,
     publishVideoViaUploadPostDirect,
-    resolveAutopilotSlotTargetDate,
     runAutopilotCycleDirect,
     writeAutopilotConfigDirect,
   } = await import("../src/lib/autopilot.functions");
@@ -216,53 +217,27 @@ async function main() {
       initialCfg.hasUploadPostApiKey,
   );
 
-  function findActiveAutopilotSlot(
+  function buildCleanDoneSet(
     bgTime: ReturnType<typeof getBulgarianTime>,
-    scheduleTimes: string[],
-    doneSet: Set<string>,
-  ):
-    | {
-        slot: string;
-        canonicalKey: string;
-        prepSlotKey: string;
-        postSlotKey: string;
-      }
-    | undefined {
-    if (inputScheduledSlot) {
-      const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(
-        bgTime,
-        inputScheduledSlot,
-        25,
+    completedSlots: string[] | undefined,
+    lastRunSlot: string | undefined,
+  ) {
+    const rawKeys = [...(completedSlots || [])];
+    if (lastRunSlot) rawKeys.push(lastRunSlot);
+    const { kept, pruned } = pruneImpossibleFutureSlotKeys(rawKeys, bgTime, 150);
+    if (pruned.length > 0) {
+      console.log(
+        `🧹 Автоматично изчистени невалидни бъдещи слот-ключове от кеша (>150 мин напред): ${pruned.join(", ")}`,
       );
-      const canonicalKey = `${targetDateKey}_slot_${inputScheduledSlot}`;
-      if (doneSet.has(canonicalKey) || doneSet.has(prepSlotKey) || doneSet.has(postSlotKey)) {
-        return undefined;
-      }
-      return { slot: inputScheduledSlot, canonicalKey, prepSlotKey, postSlotKey };
     }
-
-    const sortedSlots = [...scheduleTimes]
-      .map((s) => normalizeHmSlot(s))
-      .filter(Boolean)
-      .sort((a, b) => (a as string).localeCompare(b as string)) as string[];
-
-    for (const slot of sortedSlots) {
-      const [sH, sM] = slot.split(":").map(Number);
-      if (Number.isNaN(sH) || Number.isNaN(sM)) continue;
-      const slotMin = sH * 60 + sM;
-      let signedDiff = bgTime.totalMinutes - slotMin;
-      if (signedDiff > 720) signedDiff -= 1440;
-      if (signedDiff < -720) signedDiff += 1440;
-
-      const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(bgTime, slot, 25);
-      const canonicalKey = `${targetDateKey}_slot_${slot}`;
-      if (doneSet.has(canonicalKey) || doneSet.has(prepSlotKey) || doneSet.has(postSlotKey)) continue;
-      // Match [-25 min, +240 min] so pre-render triggers (20 min early) and delayed catch-up runs both match cleanly!
-      if (signedDiff >= -25 && signedDiff <= 240) {
-        return { slot, canonicalKey, prepSlotKey, postSlotKey };
-      }
-    }
-    return undefined;
+    return {
+      doneSet: new Set<string>(kept),
+      keptCompleted: pruneImpossibleFutureSlotKeys(completedSlots || [], bgTime, 150).kept,
+      lastRunWasPruned: Boolean(
+        lastRunSlot && pruneImpossibleFutureSlotKeys([lastRunSlot], bgTime, 150).pruned.length > 0,
+      ),
+      prunedCount: pruned.length,
+    };
   }
 
   // Fast pre-check path for GitHub Actions workflow before installing FFmpeg / Whisper / Chrome
@@ -283,10 +258,18 @@ async function main() {
     }
     const bgNow = getBulgarianTime();
     const effectiveTimes = envScheduleList && envScheduleList.length > 0 ? envScheduleList : initialCfg.scheduleTimes;
-    const doneSet = new Set<string>(initialCfg.completedScheduleSlots || []);
-    if (initialCfg.lastRunScheduleSlot) doneSet.add(initialCfg.lastRunScheduleSlot);
+    const { doneSet } = buildCleanDoneSet(
+      bgNow,
+      initialCfg.completedScheduleSlots,
+      initialCfg.lastRunScheduleSlot,
+    );
 
-    const matched = findActiveAutopilotSlot(bgNow, effectiveTimes, doneSet);
+    const matched = findActiveGitHubAutopilotSlot({
+      bgTime: bgNow,
+      scheduleTimes: effectiveTimes,
+      doneSet,
+      inputScheduledSlot,
+    });
     if (matched) {
       console.log(`⏰ Активен БГ слот (${bgNow.timeHm} ≈ ${matched.slot}, ${matched.canonicalKey}) -> SHOULD_RUN=true`);
       await writeGitHubOutput("SHOULD_RUN", "true");
@@ -315,6 +298,13 @@ async function main() {
     );
   }
 
+  const bgNow = getBulgarianTime();
+  const initialClean = buildCleanDoneSet(
+    bgNow,
+    initialCfg.completedScheduleSlots,
+    initialCfg.lastRunScheduleSlot,
+  );
+
   const cfg = await writeAutopilotConfigDirect({
     ...(envEnabledRaw === "true" || envEnabledRaw === "false"
       ? { enabled: envEnabledRaw === "true" }
@@ -328,11 +318,16 @@ async function main() {
     ...(inputPostMode === "DIRECT_POST" || inputPostMode === "SELF_ONLY" || inputPostMode === "MEDIA_UPLOAD"
       ? { tiktokPostMode: inputPostMode }
       : {}),
+    ...(initialClean.prunedCount > 0
+      ? {
+          completedScheduleSlots: initialClean.keptCompleted,
+          ...(initialClean.lastRunWasPruned ? { lastRunScheduleSlot: undefined } : {}),
+        }
+      : {}),
     // Clear 75-min in-process anti-spam timer because CI runs already enforce strict per-slot deduplication
     ...(!renderOnly ? { lastAutopilotTikTokPublishAt: 0 } : {}),
   });
 
-  const bgNow = getBulgarianTime();
   console.log("==================================================================");
   console.log("🎬 Nur Islamic Reels — Sabr 2D Cinema (1080p60) • 100% Pure 2D Халал");
   console.log(`   🇧🇬 Българско време: ${bgNow.fullText}`);
@@ -355,10 +350,18 @@ async function main() {
       return;
     }
 
-    const doneSet = new Set<string>(cfg.completedScheduleSlots || []);
-    if (cfg.lastRunScheduleSlot) doneSet.add(cfg.lastRunScheduleSlot);
+    const { doneSet } = buildCleanDoneSet(
+      bgNow,
+      cfg.completedScheduleSlots,
+      cfg.lastRunScheduleSlot,
+    );
 
-    const matched = findActiveAutopilotSlot(bgNow, cfg.scheduleTimes, doneSet);
+    const matched = findActiveGitHubAutopilotSlot({
+      bgTime: bgNow,
+      scheduleTimes: cfg.scheduleTimes,
+      doneSet,
+      inputScheduledSlot,
+    });
     if (!matched) {
       console.log(
         `⏱️ Текущо БГ време ${bgNow.timeHm} ч. — няма активен неизпълнен слот (${cfg.scheduleTimes.join(", ")}). Всичко е наред.`,

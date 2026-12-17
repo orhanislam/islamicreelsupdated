@@ -4,15 +4,12 @@ run-name: "Nur 24/7 Autopilot — ${{ github.event.inputs.scheduled_slot != '' &
 on:
   schedule:
     # Variant 1 Anti-Shadowban Schedule (5h exact spacing: Da'wah 11:00 & 21:00 BG, Nur Pazar 16:00 BG)
-    # Pre-render ~20 min early so videos hold & publish on TikTok right at HH:00:00 Europe/Sofia!
-    # 11:00 BG slot (07:40 UTC summer / 08:40 UTC winter) + safe catch-up ticks
+    # Primary exact-second triggers run via cron-job.org (Europe/Sofia DST-aware: 10:40 & 20:40 BG).
+    # Keep 1 backup pre-render tick per slot (summer/winter UTC); catch-up is strictly bounded to [-25, +75] min.
     - cron: "40 7 * * *"
     - cron: "40 8 * * *"
-    - cron: "12 9 * * *"
-    # 21:00 BG slot (17:40 UTC summer / 18:40 UTC winter) + safe catch-up ticks
     - cron: "40 17 * * *"
     - cron: "40 18 * * *"
-    - cron: "12 19 * * *"
   workflow_dispatch:
     inputs:
       topic:
@@ -113,7 +110,8 @@ jobs:
 
       # Cache-independent anti-duplicate guard: the schedule can be fired by GitHub cron,
       # the external cron-job.org dispatcher and the HF panel at the same time. If another
-      # *scheduled* run already rendered & published within the last 90 minutes, skip.
+      # *scheduled* run already rendered & published within the last 4 hours (240 min), skip
+      # (Da'wah slots are 10 hours apart: 11:00 & 21:00 BG, so 4h safely blocks any delayed cron).
       # Manual starts (no scheduled_slot) are never blocked.
       - name: Anti-duplicate slot guard (GitHub API)
         id: dup
@@ -131,11 +129,11 @@ jobs:
                     | select(.id != '"${GITHUB_RUN_ID}"')
                     | select(.status == "completed" and .conclusion == "success")
                     | select((.display_title | test("БГ График|Автопилот по график")))
-                    | select((now - (.created_at | fromdateiso8601)) < 5400)
+                    | select((now - (.updated_at | fromdateiso8601)) < 14400)
                     | select(((.updated_at | fromdateiso8601) - (.run_started_at | fromdateiso8601)) >= 180)
                   ] | length' 2>/dev/null || echo 0)
           if [ "${RECENT:-0}" -gt 0 ]; then
-            echo "✅ Scheduled video already published in the last 90 min -> SKIP duplicate"
+            echo "✅ Scheduled video already published in the last 4 hours -> SKIP duplicate"
             echo "SKIP=true" >> "$GITHUB_OUTPUT"
           else
             echo "🟢 No recent scheduled publish -> continue to schedule gate"
