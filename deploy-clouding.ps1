@@ -1,6 +1,6 @@
 param(
     [string]$ServerUser = "root",
-    [string]$ServerIP = "93.189.88.228",
+    [string]$ServerIP = $env:DEPLOY_SERVER_IP,
     [string]$RemoteDir = "/var/www/islamicreelsupdated"
 )
 

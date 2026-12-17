@@ -60,6 +60,8 @@ interface GoogleFlowWorkflowPanelProps {
   wordTimings?: Array<{ word?: string; start: number; end: number }> | null;
   totalDurationSec?: number;
   initialOpen?: boolean;
+  /** Increment only when a brand-new Ayah/Hadith/source is loaded so uploaded clips reset cleanly without losing clips during text/title edits. */
+  resetKey?: number;
   rendering?: boolean;
   onChange: (state: GoogleFlowWorkflowState) => void;
   onQuickRender?: () => void;
@@ -145,6 +147,7 @@ export function GoogleFlowWorkflowPanel({
   wordTimings,
   totalDurationSec,
   initialOpen = false,
+  resetKey = 0,
   rendering = false,
   onChange,
   onQuickRender,
@@ -162,7 +165,7 @@ export function GoogleFlowWorkflowPanel({
   const [dragOverSlotId, setDragOverSlotId] = useState<string | null>(null);
 
   const bulkFileInputRef = useRef<HTMLInputElement>(null);
-  const lastScriptSignatureRef = useRef<string>("");
+  const lastResetKeyRef = useRef<number>(resetKey);
 
   const rebuildSlots = useCallback(
     (preserveUploadedClips: boolean) => {
@@ -175,26 +178,48 @@ export function GoogleFlowWorkflowPanel({
         halalMode,
         targetClipSec,
       });
-      setSlots((prev) =>
-        generated.map((scene, idx) => ({
+      setSlots((prev) => {
+        const next: GoogleFlowSceneSlot[] = generated.map((scene, idx) => ({
           ...scene,
           uploadedClip: preserveUploadedClips ? prev[idx]?.uploadedClip ?? null : null,
-        })),
-      );
+        }));
+        // Preserve any extra uploaded slots added via "+ Сцена" or bulk multi-clip drop beyond generated.length
+        if (preserveUploadedClips && prev.length > generated.length) {
+          for (let i = generated.length; i < prev.length && next.length < 16; i++) {
+            const extra = prev[i];
+            if (!extra?.uploadedClip) continue;
+            const prevEnd = next.length > 0 ? next[next.length - 1].endSec : 0;
+            const dur = Math.max(
+              1.5,
+              extra.uploadedClip.durationSec && extra.uploadedClip.durationSec >= 2
+                ? extra.uploadedClip.durationSec
+                : extra.durationSec || targetClipSec,
+            );
+            const newIdx = next.length;
+            next.push({
+              ...extra,
+              index: newIdx,
+              startSec: Number(prevEnd.toFixed(2)),
+              endSec: Number((prevEnd + dur).toFixed(2)),
+              durationSec: Number(dur.toFixed(2)),
+            });
+          }
+        }
+        return next;
+      });
     },
     [script, title, wordTimings, totalDurationSec, styleId, halalMode, targetClipSec],
   );
 
-  // Sync slots automatically when script/timings/settings change (preserving any uploaded clips on style tweaks)
+  // Sync slots when script/timings/settings change; preserve uploaded clips across text/title edits and only wipe on explicit source resetKey change
   useEffect(() => {
-    const scriptKey = `${title.trim()}::${script.trim().slice(0, 120)}::${script.trim().length}`;
-    const isNewScript = lastScriptSignatureRef.current !== "" && lastScriptSignatureRef.current !== scriptKey;
-    lastScriptSignatureRef.current = scriptKey;
-    rebuildSlots(!isNewScript);
-    if (isNewScript) {
+    const isExplicitSourceReset = lastResetKeyRef.current !== resetKey;
+    lastResetKeyRef.current = resetKey;
+    rebuildSlots(!isExplicitSourceReset);
+    if (isExplicitSourceReset) {
       setActive(false);
     }
-  }, [rebuildSlots, script, title]);
+  }, [rebuildSlots, resetKey]);
 
   useEffect(() => {
     if (initialOpen) setExpanded(true);

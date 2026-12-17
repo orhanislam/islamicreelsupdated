@@ -282,7 +282,7 @@ export function sanitizeTheologicalRespect(text: string): string {
     .replace(/💡/gu, "💎")
     .replace(/💥/gu, "✨")
     .replace(/❤️/gu, "🤍")
-    .replace(/[🤲👉👆✍️👏🤝🙏🎶🎵🎼🕋]/gu, "")
+    .replace(/(?:✍️|[🤲👉👆✍👏🤝🙏🎶🎵🎼🕋])/gu, "")
     .replace(/[ \t]{2,}/g, " ");
 
   return s;

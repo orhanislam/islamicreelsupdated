@@ -161,6 +161,64 @@ async function main() {
     assert.strictEqual(upJson.ok, true);
     assert.ok(upJson.url.startsWith("/api/studio/media/media_"));
 
+    // Verify HTTP Range (206 Partial Content) streaming on /api/studio/media/ (required by iOS Safari <video>)
+    const rangeRes = await serverEntry.fetch(
+      new Request(`https://nur.studio${upJson.url}`, {
+        method: "GET",
+        headers: {
+          cookie,
+          range: "bytes=0-15",
+        },
+      }),
+      {},
+      {},
+    );
+    assert.strictEqual(rangeRes.status, 206, "/api/studio/media/ must support HTTP 206 Partial Content for Safari");
+    assert.strictEqual(rangeRes.headers.get("accept-ranges"), "bytes");
+    assert.strictEqual(rangeRes.headers.get("content-range"), "bytes 0-15/512");
+    const rangeChunk = new Uint8Array(await rangeRes.arrayBuffer());
+    assert.strictEqual(rangeChunk.byteLength, 16);
+
+    // Verify extensionless MP4 upload infers `.mp4` from magic bytes (never `.bin`)
+    const extlessRes = await serverEntry.fetch(
+      new Request("https://nur.studio/api/studio/upload-media?kind=video&filename=flow_clip_no_ext", {
+        method: "POST",
+        headers: {
+          cookie,
+          origin: "https://nur.studio",
+          "content-type": "video/mp4",
+        },
+        body: fakeMp4,
+      }),
+      {},
+      {},
+    );
+    assert.strictEqual(extlessRes.status, 200);
+    const extlessJson = (await extlessRes.json()) as { ok: boolean; mediaId: string };
+    assert.ok(extlessJson.mediaId.endsWith(".mp4"), `Expected .mp4 inferred extension, got ${extlessJson.mediaId}`);
+
+    // Verify spoofed loopback proxy headers cannot bypass rate limiting on non-loopback requests
+    const { getClientIpFromRequest } = await import("../api-security");
+    const spoofedReq = new Request("https://nur.studio/api/studio-auth", {
+      headers: {
+        "cf-connecting-ip": "127.0.0.1",
+        "x-forwarded-for": "127.0.0.1, 203.0.113.77",
+      },
+    });
+    assert.strictEqual(
+      getClientIpFromRequest(spoofedReq),
+      "203.0.113.77",
+      "Unverified CF-Connecting-IP without CF-Ray must be ignored and rightmost XFF hop used",
+    );
+    const spoofedLoopbackOnly = new Request("https://nur.studio/api/studio-auth", {
+      headers: { "x-forwarded-for": "127.0.0.1" },
+    });
+    assert.strictEqual(
+      getClientIpFromRequest(spoofedLoopbackOnly),
+      "spoofed-loopback",
+      "Spoofed 127.0.0.1 on public URL must never map to rate-limit-exempt loopback",
+    );
+
     // Create a queued job referencing this uploaded clip ONLY inside bRollSegments
     await fs.writeFile(
       path.join(sandboxDir, "jobs.json"),
@@ -192,7 +250,7 @@ async function main() {
       true,
       "Disk hygiene MUST preserve uploaded Google Flow clips referenced by queued job bRollSegments!",
     );
-    console.log("✅ [4/4] MP4 upload & queued bRollSegments protection passed.");
+    console.log("✅ [4/4] MP4 upload, Range 206, extension inference, IP-spoof guard & hygiene passed.");
   } finally {
     if (prevDataDir === undefined) delete process.env.NUR_STUDIO_DATA_DIR;
     else process.env.NUR_STUDIO_DATA_DIR = prevDataDir;

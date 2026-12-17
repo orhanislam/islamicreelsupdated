@@ -235,6 +235,8 @@ export function mergeMaskedSecret(
 
 const ENCRYPTED_SECRET_PREFIX = "ENCv1:";
 
+let warnedDefaultVaultPassphrase = false;
+
 function resolveVaultPassphrase(explicitPassphrase?: string): string {
   const explicit = String(explicitPassphrase || "").trim();
   if (explicit.length >= 6) return explicit;
@@ -243,6 +245,12 @@ function resolveVaultPassphrase(explicitPassphrase?: string): string {
     if (salt.length >= 6) return salt;
     const gate = String(process.env?.STUDIO_ACCESS_KEY || "").trim();
     if (gate.length >= 6) return gate;
+    if (process.env?.NODE_ENV === "production" && !warnedDefaultVaultPassphrase) {
+      warnedDefaultVaultPassphrase = true;
+      console.warn(
+        "[api-security] ⚠️ Neither STUDIO_SECRET_SALT nor STUDIO_ACCESS_KEY is configured in production; falling back to default at-rest encryption passphrase. Set STUDIO_SECRET_SALT in .env!",
+      );
+    }
   }
   return "nur-studio-local-vault-v4-default-key";
 }
@@ -561,14 +569,62 @@ const AUTH_MAX_FAILURES = 8;
 const MAX_TRACKED_IPS = 1000;
 const authFailureTimestampsByIp = new Map<string, number[]>();
 
+function isLoopbackIpValue(ip: string): boolean {
+  const low = ip.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  return (
+    low === "local" ||
+    low === "localhost" ||
+    low === "127.0.0.1" ||
+    low === "::1" ||
+    low === "::ffff:127.0.0.1" ||
+    low.startsWith("127.")
+  );
+}
+
 export function getClientIpFromRequest(request: Request): string {
+  let reqHost = "";
+  try {
+    reqHost = new URL(request.url).hostname.toLowerCase();
+  } catch {
+    reqHost = "";
+  }
+  const isLoopbackRequest = reqHost === "localhost" || reqHost === "127.0.0.1" || reqHost === "::1";
+
+  const sanitizeCandidate = (raw: string): string => {
+    const cleaned = raw.trim().slice(0, 80);
+    if (!cleaned) return "";
+    if (!isLoopbackRequest && isLoopbackIpValue(cleaned)) {
+      return "spoofed-loopback";
+    }
+    return cleaned;
+  };
+
+  // Only trust CF-Connecting-IP when Cloudflare actually stamped CF-Ray (prevents trivial header spoofing)
   const cfIp = (request.headers.get("cf-connecting-ip") || "").trim();
-  if (cfIp) return cfIp.slice(0, 80);
+  const cfRay = (request.headers.get("cf-ray") || "").trim();
+  if (cfIp && (cfRay || process.env?.TRUST_CF_HEADER === "1")) {
+    return sanitizeCandidate(cfIp) || "unknown";
+  }
+
   const realIp = (request.headers.get("x-real-ip") || "").trim();
-  if (realIp) return realIp.slice(0, 80);
-  const xff = (request.headers.get("x-forwarded-for") || "").split(",")[0]?.trim();
-  if (xff) return xff.slice(0, 80);
-  return "local";
+  if (realIp) {
+    return sanitizeCandidate(realIp) || "unknown";
+  }
+
+  // Use the rightmost X-Forwarded-For entry (appended by the edge proxy, not the client-spoofable leftmost value)
+  const xffRaw = request.headers.get("x-forwarded-for") || "";
+  if (xffRaw.trim()) {
+    const hops = xffRaw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const rightmost = hops[hops.length - 1] || "";
+    if (rightmost) {
+      return sanitizeCandidate(rightmost) || "unknown";
+    }
+  }
+
+  return isLoopbackRequest ? "local" : "unknown";
 }
 
 function pruneWindow(ip: string, nowMs: number): number[] {

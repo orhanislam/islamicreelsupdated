@@ -3,6 +3,15 @@ const { Client } = require('ssh2');
 const conn = new Client();
 console.log('Connecting to Clouding.io server...');
 
+const host = (process.env.DEPLOY_SERVER_HOST || '').trim();
+const username = (process.env.DEPLOY_SERVER_USER || 'root').trim();
+const password = process.env.DEPLOY_SERVER_PASSWORD || '';
+
+if (!host || !password) {
+  console.error('Missing DEPLOY_SERVER_HOST or DEPLOY_SERVER_PASSWORD environment variables.');
+  process.exit(1);
+}
+
 conn.on('ready', () => {
   console.log('Client :: ready');
   const cmds = 'pm2 flush && journalctl --vacuum-size=20M && npm cache clean --force && rm -rf /tmp/* /var/tmp/* ~/.cache/* ~/.npm/* ~/.pm2/logs/*.log && cd ~/islamicreelsupdated && git pull origin main && npm install && npm run build && pm2 restart all';
@@ -22,8 +31,8 @@ conn.on('ready', () => {
 }).on('error', (err) => {
   console.error('Connection error:', err.message);
 }).connect({
-  host: '93.189.88.228',
-  port: 22,
-  username: 'root',
-  password: 'j20022002j!'
+  host,
+  port: Number(process.env.DEPLOY_SERVER_PORT || 22),
+  username,
+  password,
 });

@@ -119,8 +119,11 @@ async function main() {
     process.env.NODE_ENV = prevNodeEnv;
   }
 
-  console.log("6) Verifying Post-Render Vision QA prompt explicitly allows faceless 3D Salafi Shaykh...");
-  assert.ok(POST_RENDER_VISION_QA_SYSTEM_RULES.includes("3D Салафи Халал Шейх БЕЗ лицеви черти"));
+  console.log("6) Verifying Post-Render Vision QA prompt explicitly allows Pure 2D faceless Salafi silhouettes...");
+  assert.ok(
+    POST_RENDER_VISION_QA_SYSTEM_RULES.includes("безлики 2D силуети") &&
+      POST_RENDER_VISION_QA_SYSTEM_RULES.includes("0 очи, 0 вежди, 0 нос, 0 уста"),
+  );
   assert.ok(POST_RENDER_VISION_QA_SYSTEM_RULES.includes("passed: false"));
 
   // Check exported Carbon resolver default in test env

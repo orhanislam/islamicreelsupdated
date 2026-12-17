@@ -241,7 +241,6 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
     case "perform_wudu_wash":
       return "symbolic_rain_revival";
     case "carry_burden_to_relief":
-    case "perform_wudu_wash":
     case "raise_hands_dua":
     case "purify_heart_clarity":
     default:

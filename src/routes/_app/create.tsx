@@ -195,8 +195,10 @@ function CreatePage() {
     slots: [],
     payload: null,
   });
+  const [googleFlowResetKey, setGoogleFlowResetKey] = useState<number>(0);
   const googleFlowStateRef = useRef<GoogleFlowWorkflowState>(googleFlowState);
   googleFlowStateRef.current = googleFlowState;
+  const googleFlowOwnedBgRef = useRef<boolean>(false);
   const handleGoogleFlowChange = useCallback((next: GoogleFlowWorkflowState) => {
     const prev = googleFlowStateRef.current;
     googleFlowStateRef.current = next;
@@ -207,6 +209,7 @@ function CreatePage() {
       const nextUrlsKey = next.payload.bRollUrls.join("|");
       const prevUrlsKey = prev.active && prev.payload ? prev.payload.bRollUrls.join("|") : "";
       if (nextPrimary !== prevPrimary || nextUrlsKey !== prevUrlsKey) {
+        googleFlowOwnedBgRef.current = true;
         setBgVideoUrl(nextPrimary);
         setBgUrl(null);
         setMultiSceneUrls(next.payload.bRollUrls);
@@ -218,6 +221,13 @@ function CreatePage() {
         );
         setFormat("video");
       }
+    } else if (googleFlowOwnedBgRef.current) {
+      // User paused or cleared Google Flow clips — clear Flow-owned background so standard render mode resumes cleanly
+      googleFlowOwnedBgRef.current = false;
+      setBgVideoUrl(null);
+      setMultiSceneUrls([]);
+      setMultiSceneSegments([]);
+      setBgPrompt("");
     }
   }, []);
 
@@ -491,6 +501,8 @@ function CreatePage() {
     setCooldownWarning(null);
     setGoogleFlowState({ active: false, slots: [], payload: null });
     googleFlowStateRef.current = { active: false, slots: [], payload: null };
+    googleFlowOwnedBgRef.current = false;
+    setGoogleFlowResetKey((k) => k + 1);
     setMultiSceneUrls([]);
     setMultiSceneSegments([]);
     // New source text -> previous Kids-Cinema storyboard no longer matches (keep style prefs).
@@ -509,15 +521,21 @@ function CreatePage() {
 
   /**
    * Visual mode for server render jobs. Prioritizes active Google Flow uploaded clips
-   * (and custom uploaded studio media backgrounds) so they are never silently overridden by 2D templates.
+   * (and manually uploaded studio media backgrounds) so they are never silently overridden by 2D templates.
    */
-  const buildVisualModePayload = () => {
-    const gf = googleFlowStateRef.current;
-    if (gf.active && gf.payload) {
-      return { visualMode: "google_flow_clips" as const };
-    }
-    if (typeof bgVideoUrl === "string" && bgVideoUrl.startsWith("/api/studio/media/")) {
-      return { visualMode: "google_flow_clips" as const };
+  const buildVisualModePayload = (opts?: { ignoreGoogleFlow?: boolean }) => {
+    if (!opts?.ignoreGoogleFlow) {
+      const gf = googleFlowStateRef.current;
+      if (gf.active && gf.payload) {
+        return { visualMode: "google_flow_clips" as const };
+      }
+      if (
+        !googleFlowOwnedBgRef.current &&
+        typeof bgVideoUrl === "string" &&
+        bgVideoUrl.startsWith("/api/studio/media/")
+      ) {
+        return { visualMode: "google_flow_clips" as const };
+      }
     }
     const kc = kidsCinemaRef.current;
     if (!kc.enabled) return { visualMode: "pexels_broll" as const };
@@ -1060,6 +1078,7 @@ function CreatePage() {
       toast.message("Качване на собствен Халал фон...");
       const uploaded = await uploadStudioMediaStream(f, isVideo ? "video" : "image");
       clearRendered();
+      googleFlowOwnedBgRef.current = false;
       setMultiSceneUrls([]);
       setMultiSceneSegments([]);
       setBgPrompt(`Собствен Халал фон: ${f.name}`);
@@ -1440,9 +1459,10 @@ function CreatePage() {
         bRollSegments: activeMultiSegments.length > 0 ? activeMultiSegments : undefined,
       };
 
+      googleFlowOwnedBgRef.current = false;
       await startServerRenderJob({
         data: {
-          data: { ...opts, ...buildVisualModePayload() },
+          data: { ...opts, ...buildVisualModePayload({ ignoreGoogleFlow: true }) },
           title: effectiveTopic || content.source_ref || "Ислямско видео",
         },
       });
@@ -2336,7 +2356,8 @@ function CreatePage() {
               ? narrationTimings[narrationTimings.length - 1].end
               : undefined
           }
-          initialOpen={true}
+          initialOpen={openGoogleFlowByDefault}
+          resetKey={googleFlowResetKey}
           rendering={rendering}
           onChange={handleGoogleFlowChange}
           onQuickRender={onRender}
