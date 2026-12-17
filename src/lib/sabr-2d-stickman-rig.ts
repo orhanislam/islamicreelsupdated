@@ -1236,8 +1236,8 @@ function buildActionPose(
         frontForearmAngle: hasUmbrella ? 1.92 + gust * 0.06 : wk.forearmLagWave * 0.42 + 0.30,
         frontHandTarget: hasUmbrella
           ? {
-              x: 42 + gust * 3.5 - wk.armWave * 2,
-              y: wk.pelvisY - 94 + gust * 2.5,
+              x: 74 + gust * 3.5 - wk.armWave * 2,
+              y: wk.pelvisY - 82 + gust * 2.5,
             }
           : undefined,
         frontElbowBend: -1,
@@ -1269,8 +1269,8 @@ function buildActionPose(
         frontShinAngle: -0.34 - gust * 0.015,
         backFootPitch: 0.0,
         frontFootPitch: 0.0,
-        backUpperArmAngle: -0.96 - gust * 0.06,
-        backForearmAngle: 0.25 - gust * 0.04,
+        backUpperArmAngle: -0.34 - gust * 0.05,
+        backForearmAngle: 0.42 - gust * 0.04,
         frontUpperArmAngle: 1.08 + gust * 0.06,
         frontForearmAngle: 2.74 + gust * 0.05,
         frontHandTarget: {
@@ -1477,10 +1477,10 @@ function buildActionPose(
         backForearmAngle: 0,
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
-        backHandTarget: { x: stoneCenter.x + 12, y: stoneCenter.y - 26 },
-        frontHandTarget: { x: stoneCenter.x + 2, y: stoneCenter.y - 18 },
-        backElbowBend: 1,
-        frontElbowBend: 1,
+        backHandTarget: { x: stoneCenter.x + 14, y: stoneCenter.y - 32 },
+        frontHandTarget: { x: stoneCenter.x + 6, y: stoneCenter.y - 28 },
+        backElbowBend: -1,
+        frontElbowBend: -1,
         hipStaggerX: 6,
         shoulderStaggerX: 6,
         stridePhase: wk.stridePhase,
@@ -1810,8 +1810,8 @@ function buildActionPose(
         backForearmAngle: 0,
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
-        backHandTarget: { x: lerp(22, 68, push), y: pelvisY - lerp(86, 104, push) },
-        frontHandTarget: { x: lerp(28, 76, push), y: pelvisY - lerp(82, 98, push) },
+        backHandTarget: { x: lerp(36, 86, push), y: pelvisY - lerp(74, 88, push) },
+        frontHandTarget: { x: lerp(42, 94, push), y: pelvisY - lerp(70, 84, push) },
         backElbowBend: -1,
         frontElbowBend: -1,
         hipStaggerX: 7,
@@ -2038,15 +2038,16 @@ function computeWorldSkeleton(
   const backForearmLen = FOREARM_LEN * (pose.backForearmScale ?? 1);
   const frontForearmLen = FOREARM_LEN * (pose.frontForearmScale ?? 1);
 
-  const isSalahPosture =
+  const useDirectArmIK =
     isSabrSalahAction(opts.action) ||
+    opts.action === "climb_burden" ||
     (pose.rukuBlend ?? 0) > 0.05 ||
     (pose.sujoodBlend ?? 0) > 0.05;
 
   let backElbow: Vec2;
   let backHand: Vec2;
   if (pose.backHandTarget) {
-    const ik = isSalahPosture
+    const ik = useDirectArmIK
       ? solveTwoBoneIK(
           backShoulder,
           pose.backHandTarget,
@@ -2076,7 +2077,7 @@ function computeWorldSkeleton(
   let frontElbow: Vec2;
   let frontHand: Vec2;
   if (pose.frontHandTarget) {
-    const ik = isSalahPosture
+    const ik = useDirectArmIK
       ? solveTwoBoneIK(
           frontShoulder,
           pose.frontHandTarget,
@@ -6259,8 +6260,10 @@ export function drawSabr2DLiveKinematicActor(
   } else if (loco === "sit") {
     const seatH = clamp(Number.isFinite(live.seatHeight) ? (live.seatHeight as number) : 0, 0, 95);
     if (seatH > 18) {
-      // Seated on bench / chair / ledge with feet flat on floorY
+      // Seated on bench / chair / ledge with thighs horizontal forward and shins dropping cleanly vertical to floorY
       const pelvisY = -78 - seatH * 0.55;
+      const sitDy = Math.max(40, -pelvisY - FOOT_SOLE);
+      const sitForward = clamp(Math.sqrt(Math.max(0, 134 * 134 - sitDy * sitDy)), 42, 78);
       pose = {
         pelvis: { x: -16, y: pelvisY },
         lowerSpineAngle: lean * 0.55,
@@ -6270,34 +6273,34 @@ export function drawSabr2DLiveKinematicActor(
         backShinAngle: 0,
         frontThighAngle: 0,
         frontShinAngle: 0,
-        backAnkleTarget: { x: 24, y: -FOOT_SOLE },
-        frontAnkleTarget: { x: 38, y: -FOOT_SOLE },
+        backAnkleTarget: { x: -16 + sitForward - 14, y: -FOOT_SOLE },
+        frontAnkleTarget: { x: -16 + sitForward, y: -FOOT_SOLE },
         backFootPitch: 0,
         frontFootPitch: 0,
-        backUpperArmAngle: 0.12,
-        backForearmAngle: 0.72,
+        backUpperArmAngle: 0.14,
+        backForearmAngle: 0.92,
         frontUpperArmAngle: 0.24,
-        frontForearmAngle: 0.85,
+        frontForearmAngle: 1.04,
         hipStaggerX: 5,
         shoulderStaggerX: 5,
       };
     } else {
-      // Seated humbly on floor / rug / cushion
+      // Seated humbly on floor / rug / cushion (clean folded shins resting along floor — never piercing thighs!)
       pose = {
-        pelvis: { x: -24, y: -36 },
+        pelvis: { x: -28, y: -36 },
         lowerSpineAngle: lean * 0.55,
         upperSpineAngle: lean + breath * 0.018,
         headAngle: headTilt + voice * 0.02,
-        backThighAngle: 1.24,
-        backShinAngle: -2.52,
-        frontThighAngle: 1.30,
-        frontShinAngle: -2.56,
-        backFootPitch: 1.35,
-        frontFootPitch: 1.38,
+        backThighAngle: 1.09,
+        backShinAngle: -1.64,
+        frontThighAngle: 1.085,
+        frontShinAngle: -1.64,
+        backFootPitch: 2.98,
+        frontFootPitch: 2.98,
         backUpperArmAngle: 0.18,
-        backForearmAngle: 0.82,
+        backForearmAngle: 0.88,
         frontUpperArmAngle: 0.28,
-        frontForearmAngle: 0.92,
+        frontForearmAngle: 0.98,
         hipStaggerX: 4,
         shoulderStaggerX: 4,
         kneelBlend: 1,

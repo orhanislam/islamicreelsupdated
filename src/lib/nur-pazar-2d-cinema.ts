@@ -839,7 +839,7 @@ function solveActingPoseLocal(params: {
     coatSwing?: number;
     chestTwist?: number;
   }) => {
-    const pelvis: Vec2 = { x: 0, y: (cfg.pelvisY ?? -175) + breath * 1.1 };
+    const rawPelvisY = (cfg.pelvisY ?? -175) + breath * 1.1;
     const backFoot = buildRollingFootFromGroundContact(
       cfg.backFootX,
       cfg.backLiftY ?? 0,
@@ -850,6 +850,19 @@ function solveActingPoseLocal(params: {
       cfg.frontLiftY ?? 0,
       cfg.frontPitch ?? 0,
     );
+    // Keep planted standing pelvis strictly within anatomical 2-bone leg reach so ankles never detach from shoes
+    const maxSafeLegReach = (THIGH_LEN + SHIN_LEN) * 0.990; // 168.3 < 168.98 IK clamp
+    let safePelvisY = rawPelvisY;
+    if ((cfg.backLiftY ?? 0) < 0.5 && (cfg.frontLiftY ?? 0) < 0.5) {
+      const bDx = Math.abs(backFoot.ankle.x - -4);
+      const fDx = Math.abs(frontFoot.ankle.x - 4);
+      const maxMinY = Math.max(
+        backFoot.ankle.y - Math.sqrt(Math.max(100 * 100, maxSafeLegReach * maxSafeLegReach - bDx * bDx)),
+        frontFoot.ankle.y - Math.sqrt(Math.max(100 * 100, maxSafeLegReach * maxSafeLegReach - fDx * fDx)),
+      );
+      if (safePelvisY < maxMinY) safePelvisY = maxMinY;
+    }
+    const pelvis: Vec2 = { x: 0, y: safePelvisY };
     const backHip: Vec2 = { x: -4, y: pelvis.y };
     const frontHip: Vec2 = { x: 4, y: pelvis.y };
     const bLeg = solveCinemaTwoBoneIK(backHip, backFoot.ankle, THIGH_LEN, SHIN_LEN, 1);
@@ -985,11 +998,10 @@ function solveActingPoseLocal(params: {
         headPitch: lerp(0.04, 0.34, raise) - shrug * 0.28 + Math.sin(t * 4.5) * 0.04,
         backFootX: -14,
         frontFootX: 28,
-        backHandIK:
-          shrug > 0.05
-            ? { x: lerp(-12, -34, shrug), y: lerp(-172, -238, shrug) }
-            : undefined,
-        backArmAngles: [-0.14, 0.18],
+        backHandIK: {
+          x: lerp(2, 26, shrug),
+          y: lerp(-148, -216, shrug),
+        },
         frontHandIK: {
           x: lerp(28, 56, shrug),
           y: lerp(lerp(-182, -272 + sniffBob, raise), -242, shrug),
@@ -1003,6 +1015,8 @@ function solveActingPoseLocal(params: {
       const recover = smoothstep((p - 0.68) / 0.24);
       const wobble = Math.sin(t * 13.0) * slip * (1 - recover * 0.7);
       const slideX = slip * 68 - recover * 14;
+      const backUpperA = clamp(-1.02 - wobble * 0.35, -1.35, -0.45);
+      const frontUpperA = clamp(1.12 + wobble * 0.35, 0.55, 1.55);
       return buildFromTargets({
         offsetX: slideX * 0.45,
         pelvisY: -172 + slip * 18 - recover * 10,
@@ -1014,8 +1028,9 @@ function solveActingPoseLocal(params: {
         backPitch: 0.25 * slip,
         frontFootX: 28 + slip * 48 - recover * 16,
         frontPitch: -0.36 * slip * (1 - recover * 0.6),
-        backArmAngles: [-1.05 - wobble * 0.55, -1.55 - wobble * 0.65],
-        frontArmAngles: [1.18 + wobble * 0.55, 1.85 + wobble * 0.65],
+        // Both elbows flex strictly forward (a2 > a1) even during comedic slip flail
+        backArmAngles: [backUpperA, backUpperA + 0.64 + Math.abs(wobble) * 0.22],
+        frontArmAngles: [frontUpperA, frontUpperA + 0.58 + Math.abs(wobble) * 0.20],
         coatSwing: 0.36 * slip,
       });
     }
@@ -1071,8 +1086,14 @@ function solveActingPoseLocal(params: {
         headPitch: lerp(0.14 + scratch * 0.04, -0.08, eureka),
         backFootX: -10,
         frontFootX: 26,
-        backHandIK: eureka > 0.4 ? { x: 42, y: -230 } : { x: -16, y: -170 },
-        frontHandIK: eureka > 0.4 ? { x: 48, y: -228 } : { x: 18, y: -286 + scratch * 4 },
+        backHandIK: {
+          x: lerp(4, 42, eureka),
+          y: lerp(-158, -230, eureka),
+        },
+        frontHandIK: {
+          x: lerp(18, 48, eureka),
+          y: lerp(-286 + scratch * 4, -228, eureka),
+        },
       });
     }
 
@@ -1104,8 +1125,9 @@ function solveActingPoseLocal(params: {
         lowerSpine: 0.05 - liftCup * 0.03,
         upperSpine: 0.09 - liftCup * 0.04,
         headPitch: lerp(0.10, -0.06, liftCup),
-        backFootX: 26,
-        frontFootX: 46,
+        // Ball X accounts for SHOE_BALL_FWD (+22px) so seated shins drop cleanly vertical to the floor
+        backFootX: 84,
+        frontFootX: 100,
         backHandIK: { x: 44, y: -154 }, // Resting on café tabletop
         frontHandIK: {
           x: lerp(54, 34, liftCup),
@@ -1127,8 +1149,9 @@ function solveActingPoseLocal(params: {
         lowerSpine: lerp(0.10, 0.03, refresh),
         upperSpine: lerp(0.16, 0.07, refresh),
         headPitch: lerp(0.22, 0.14, refresh),
-        backFootX: 24,
-        frontFootX: 44,
+        // Ball X accounts for SHOE_BALL_FWD (+22px) so seated shins drop cleanly vertical under desk
+        backFootX: 82,
+        frontFootX: 98,
         backHandIK: {
           x: lerp(48, 36, refresh),
           y: lerp(-156 + typeBob1, -184, refresh),
@@ -3669,6 +3692,12 @@ export function drawNurLiveKinematicHero(
         1,
       );
       const spread = 4.5 + twist * 3.2;
+      const newBackShoulder: Vec2 = { x: shoulder.x - spread, y: shoulder.y + SHOULDER_DROP };
+      const newFrontShoulder: Vec2 = { x: shoulder.x + spread, y: shoulder.y + SHOULDER_DROP };
+      const backShiftX = newBackShoulder.x - rigLocal.backShoulder.x;
+      const backShiftY = newBackShoulder.y - rigLocal.backShoulder.y;
+      const frontShiftX = newFrontShoulder.x - rigLocal.frontShoulder.x;
+      const frontShiftY = newFrontShoulder.y - rigLocal.frontShoulder.y;
       rigLocal = {
         ...rigLocal,
         chest,
@@ -3677,19 +3706,38 @@ export function drawNurLiveKinematicHero(
         head,
         headPitch: headTilt + voice * 0.025,
         chestTwist: twist,
-        backShoulder: { x: shoulder.x - spread, y: shoulder.y + SHOULDER_DROP },
-        frontShoulder: { x: shoulder.x + spread, y: shoulder.y + SHOULDER_DROP },
+        backShoulder: newBackShoulder,
+        backElbow: { x: rigLocal.backElbow.x + backShiftX, y: rigLocal.backElbow.y + backShiftY },
+        backHand: { x: rigLocal.backHand.x + backShiftX, y: rigLocal.backHand.y + backShiftY },
+        frontShoulder: newFrontShoulder,
+        frontElbow: { x: rigLocal.frontElbow.x + frontShiftX, y: rigLocal.frontElbow.y + frontShiftY },
+        frontHand: { x: rigLocal.frontHand.x + frontShiftX, y: rigLocal.frontHand.y + frontShiftY },
       };
     }
   } else {
     const spread = clamp(Number.isFinite(live.strideSpread) ? (live.strideSpread as number) : 30, 10, 62);
     const isSeated = loco === "sit_chair";
+
+    // buildRollingFootFromGroundContact takes groundBallX (which is SHOE_BALL_FWD=+22px ahead of ankle).
+    // Compensate by +SHOE_BALL_FWD so standing ankles straddle the pelvis naturally and seated shins drop vertically!
+    const backBallX = isSeated ? 72 : -spread * 0.45 + SHOE_BALL_FWD;
+    const frontBallX = isSeated ? 88 : spread * 0.55 + SHOE_BALL_FWD;
+    const backFoot = buildRollingFootFromGroundContact(backBallX, 0, 0);
+    const frontFoot = buildRollingFootFromGroundContact(frontBallX, 0, 0);
+
+    // Upright stand pelvis height sits cleanly just under full leg extension (~16° relaxed knee micro-bend)
+    // and automatically adapts to wide strideSpread so neither leg ever exceeds 2-bone IK reach.
+    const maxStandDx = Math.max(
+      Math.abs(backFoot.ankle.x - -3.8),
+      Math.abs(frontFoot.ankle.x - 3.8),
+    );
+    const targetStandReach = (THIGH_LEN + SHIN_LEN) * 0.986; // 167.62 < 168.98 maxReach
+    const standPelvisY =
+      -SHOE_SOLE_H - Math.sqrt(Math.max(130 * 130, targetStandReach * targetStandReach - maxStandDx * maxStandDx));
     const pelvis: Vec2 = isSeated
       ? { x: -16, y: -116 + breath * 0.8 }
-      : { x: -crouch01 * 12, y: lerp(-171, -110, crouch01) + breath * 1.1 };
+      : { x: -crouch01 * 12, y: lerp(standPelvisY, -112, crouch01) + breath * 0.65 };
 
-    const backFoot = buildRollingFootFromGroundContact(isSeated ? 30 : -spread * 0.45, 0, 0);
-    const frontFoot = buildRollingFootFromGroundContact(isSeated ? 48 : spread * 0.55, 0, 0);
     const backHip: Vec2 = { x: pelvis.x - 3.8, y: pelvis.y };
     const frontHip: Vec2 = { x: pelvis.x + 3.8, y: pelvis.y };
     const backLeg = solveCinemaTwoBoneIK(backHip, backFoot.ankle, THIGH_LEN, SHIN_LEN, 1);
@@ -3724,8 +3772,13 @@ export function drawNurLiveKinematicHero(
       const end: Vec2 = { x: mid.x + Math.sin(a2) * FOREARM_LEN, y: mid.y + Math.cos(a2) * FOREARM_LEN };
       return { mid, end };
     };
-    const backArm = fkArm(backShoulder, -0.06, 0.14);
-    const frontArm = fkArm(frontShoulder, 0.08, 0.28);
+    // Seated default arms rest comfortably forward on lap/thighs (never dangling down under the chair seat!)
+    const backArm = isSeated
+      ? fkArm(backShoulder, 0.12, 1.18)
+      : fkArm(backShoulder, lerp(-0.06, clamp(lean * 0.45, -0.06, 0.28), crouch01), lerp(0.14, clamp(lean * 0.55 + 0.28, 0.18, 0.65), crouch01));
+    const frontArm = isSeated
+      ? fkArm(frontShoulder, 0.20, 1.22)
+      : fkArm(frontShoulder, lerp(0.08, clamp(lean * 0.5 + 0.08, 0.08, 0.40), crouch01), lerp(0.28, clamp(lean * 0.6 + 0.36, 0.28, 0.80), crouch01));
 
     rigLocal = {
       pelvis,
@@ -3736,10 +3789,10 @@ export function drawNurLiveKinematicHero(
       headPitch: headTilt + voice * 0.025,
       backHip,
       backKnee: backLeg.mid,
-      backFoot,
+      backFoot: { ...backFoot, ankle: backLeg.end },
       frontHip,
       frontKnee: frontLeg.mid,
-      frontFoot,
+      frontFoot: { ...frontFoot, ankle: frontLeg.end },
       backShoulder,
       backElbow: backArm.mid,
       backHand: backArm.end,

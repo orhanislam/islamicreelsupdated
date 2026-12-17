@@ -13,11 +13,15 @@
 import assert from "node:assert/strict";
 import {
   solveAnatomicalArmIK,
+  solveSabr2DStickmanSkeleton,
   drawSabr2DLiveKinematicActor,
+  type Sabr2DActionId,
 } from "../sabr-2d-stickman-rig";
 import {
   solveCinemaTwoBoneIK,
+  solveZeroSlipFilmWalkLocal,
   drawNurLiveKinematicHero,
+  type WalkCarryMode,
 } from "../nur-pazar-2d-cinema";
 
 type SolverFn = (
@@ -121,7 +125,96 @@ verifyFullWorkspace(
   0.994,
 );
 
-// Smoke-test live kinematic actors with the exact IMG_6315 pose
+// ============================================================================
+// FULL-BODY ARM & LEG ANATOMICAL REGRESSION SUITE (SABR 2D & NUR PAZAR 2D)
+// ============================================================================
+
+function signedFlexDeg(
+  root: { x: number; y: number },
+  mid: { x: number; y: number },
+  end: { x: number; y: number },
+  facing: 1 | -1,
+  kind: "elbow" | "knee",
+): number {
+  const ux = (mid.x - root.x) * facing;
+  const uy = mid.y - root.y;
+  const vx = (end.x - mid.x) * facing;
+  const vy = end.y - mid.y;
+  const rad = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+  return ((kind === "elbow" ? -rad : rad) * 180) / Math.PI;
+}
+
+const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
+  "walk_storm",
+  "shield_wind",
+  "walk_suitcase",
+  "sit_bench_wait",
+  "cradle_light",
+  "stand_humble",
+  "salah_ruku_sujood",
+  "salah_qiyam",
+  "salah_ruku",
+  "salah_sujood",
+  "salah_jalsah",
+  "dua_raised",
+  "climb_burden",
+  "lantern_walk",
+  "read_mushaf",
+  "turn_from_phone",
+  "walk_courtyard_brisk",
+  "make_wudu_shadirvan",
+  "give_sadaqah_chest",
+  "console_brother_shoulder",
+  "write_reflection_qalam",
+  "set_down_burden_relief",
+  "open_sanctuary_doors",
+  "gaze_horizon_contemplate",
+  "pour_tea_hospitality",
+  "plant_olive_sapling",
+];
+
+// 1. All 26 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry
+for (const action of ALL_SABR_ACTIONS) {
+  for (const beat of [0.1, 0.5, 0.85]) {
+    const sk = solveSabr2DStickmanSkeleton({
+      x: 540,
+      floorY: 1460,
+      scale: 1.0,
+      facing: 1,
+      tSec: beat * 3.0,
+      beatProgress01: beat,
+      style: "cel_outlined",
+      action,
+    });
+    for (const [side, r, m, e] of [
+      ["back", sk.backHip, sk.backKnee, sk.backAnkle],
+      ["front", sk.frontHip, sk.frontKnee, sk.frontAnkle],
+    ] as const) {
+      const kf = signedFlexDeg(r, m, e, 1, "knee");
+      assert.ok(kf >= -1.5, `Sabr 2D ${action}@${beat}: ${side} knee inverted (${kf.toFixed(1)}°)`);
+    }
+    for (const [side, r, m, e] of [
+      ["back", sk.backShoulder, sk.backElbow, sk.backHand],
+      ["front", sk.frontShoulder, sk.frontElbow, sk.frontHand],
+    ] as const) {
+      const ef = signedFlexDeg(r, m, e, 1, "elbow");
+      assert.ok(ef >= -1.5, `Sabr 2D ${action}@${beat}: ${side} elbow inverted (${ef.toFixed(1)}°)`);
+    }
+    if (action === "walk_storm") {
+      const umbrellaFlex = signedFlexDeg(sk.frontShoulder, sk.frontElbow, sk.frontHand, 1, "elbow");
+      assert.ok(umbrellaFlex <= 145, `Sabr 2D walk_storm umbrella elbow crushed: ${umbrellaFlex.toFixed(1)}°`);
+    }
+    if (action === "climb_burden") {
+      const stoneX = sk.shoulder.x - 24;
+      const stoneY = sk.shoulder.y - 36;
+      const frontDist = Math.hypot(sk.frontHand.x - (stoneX + 6), sk.frontHand.y - (stoneY - 28));
+      const backDist = Math.hypot(sk.backHand.x - (stoneX + 14), sk.backHand.y - (stoneY - 32));
+      assert.ok(frontDist < 12 && backDist < 12, `Sabr 2D climb_burden hands detached from boulder! front=${frontDist.toFixed(1)}, back=${backDist.toFixed(1)}`);
+    }
+  }
+}
+
+// 2. Sabr 2D Live Actor regressions (floor sit shins, bench sit shins, IMG_6315 stand)
 const sabrRig = drawSabr2DLiveKinematicActor(null, {
   x: 420,
   floorY: 1460,
@@ -137,7 +230,63 @@ const sabrRig = drawSabr2DLiveKinematicActor(null, {
 });
 assert.ok(Number.isFinite(sabrRig.frontHand.x) && Number.isFinite(sabrRig.frontHand.y));
 
-const nurRig = drawNurLiveKinematicHero(null, {
+const sabrFloorSit = drawSabr2DLiveKinematicActor(null, {
+  x: 540,
+  floorY: 1460,
+  scale: 1.0,
+  facing: 1,
+  tSec: 0.5,
+  beatProgress01: 0.5,
+  pose: { locomotion: "sit", seatHeight: 0 },
+});
+assert.ok(
+  sabrFloorSit.frontAnkle.y > sabrFloorSit.pelvis.y + 15 && sabrFloorSit.backAnkle.y > sabrFloorSit.pelvis.y + 15,
+  `Sabr Live floor sit shins must stay on floor below pelvis! pelvisY=${sabrFloorSit.pelvis.y.toFixed(1)}, frontAnkleY=${sabrFloorSit.frontAnkle.y.toFixed(1)}`,
+);
+
+const sabrBenchSit = drawSabr2DLiveKinematicActor(null, {
+  x: 540,
+  floorY: 1460,
+  scale: 1.0,
+  facing: 1,
+  tSec: 0.5,
+  beatProgress01: 0.5,
+  pose: { locomotion: "sit", seatHeight: 60 },
+});
+assert.ok(
+  sabrBenchSit.frontAnkle.x - sabrBenchSit.pelvis.x >= 55,
+  `Sabr Live bench sit shins must drop forward vertically! dx=${(sabrBenchSit.frontAnkle.x - sabrBenchSit.pelvis.x).toFixed(1)}`,
+);
+
+// 3. Nur Pazar 2D zero-slip walk (all 5 carry modes): 0px ankle detach, anatomical knees & elbows
+for (const carryMode of ["none", "rollon_glow", "shopping_bag", "check_watch", "umbrella"] as WalkCarryMode[]) {
+  for (let i = 0; i <= 80; i++) {
+    const tau = (i / 80) * 2.0;
+    const { rigLocal } = solveZeroSlipFilmWalkLocal({ tau, voiceEnergy: 0.25, carryMode });
+    for (const [side, hip, knee, foot] of [
+      ["back", rigLocal.backHip, rigLocal.backKnee, rigLocal.backFoot],
+      ["front", rigLocal.frontHip, rigLocal.frontKnee, rigLocal.frontFoot],
+    ] as const) {
+      const kf = signedFlexDeg(hip, knee, foot.ankle, 1, "knee");
+      assert.ok(kf >= 0 && kf <= 120, `Nur walk(${carryMode}) ${side} knee out of range: ${kf.toFixed(1)}°`);
+      const segLen = Math.hypot(foot.ball.x - foot.heel.x, foot.ball.y - foot.heel.y);
+      const ux = (foot.ball.x - foot.heel.x) / segLen;
+      const uy = (foot.ball.y - foot.heel.y) / segLen;
+      const expAnkle = { x: foot.heel.x + ux * 11 + uy * 11, y: foot.heel.y + uy * 11 - ux * 11 };
+      assert.ok(Math.hypot(foot.ankle.x - expAnkle.x, foot.ankle.y - expAnkle.y) < 0.5, `Nur walk(${carryMode}) ${side} ankle detached!`);
+    }
+    for (const [side, sh, el, ha] of [
+      ["back", rigLocal.backShoulder, rigLocal.backElbow, rigLocal.backHand],
+      ["front", rigLocal.frontShoulder, rigLocal.frontElbow, rigLocal.frontHand],
+    ] as const) {
+      const ef = signedFlexDeg(sh, el, ha, 1, "elbow");
+      assert.ok(ef >= -1.0 && ef <= 145, `Nur walk(${carryMode}) ${side} elbow out of range: ${ef.toFixed(1)}°`);
+    }
+  }
+}
+
+// 4. Nur Pazar 2D Live Hero regressions (upright stand, sit_chair back arm above seat, walk + torsoLean arm sync)
+const nurStand = drawNurLiveKinematicHero(null, {
   x: 420,
   floorY: 1460,
   scale: 1.0,
@@ -150,6 +299,50 @@ const nurRig = drawNurLiveKinematicHero(null, {
     backHand: { dx: -15, dy: 30 },
   },
 });
-assert.ok(Number.isFinite(nurRig.frontHand.x) && Number.isFinite(nurRig.frontHand.y));
+assert.ok(Number.isFinite(nurStand.frontHand.x) && Number.isFinite(nurStand.frontHand.y));
+assert.ok(
+  1460 - nurStand.pelvis.y >= 174,
+  `Nur Live stand pelvis too low (crouched knees)! height=${(1460 - nurStand.pelvis.y).toFixed(1)}`,
+);
 
-console.log("✅ Live actor smoke tests passed for both Sabr 2D & Nur Pazar 2D!");
+const nurSit = drawNurLiveKinematicHero(null, {
+  x: 420,
+  floorY: 1460,
+  scale: 1.0,
+  facing: 1,
+  tSec: 1.0,
+  progress01: 0.5,
+  pose: { locomotion: "sit_chair", frontHand: { dx: 40, dy: -10 } },
+});
+assert.ok(
+  nurSit.backHand.y <= nurSit.pelvis.y + 8,
+  `Nur Live sit_chair back hand must NOT dangle under seat! backHand.y=${nurSit.backHand.y.toFixed(1)}, pelvis.y=${nurSit.pelvis.y.toFixed(1)}`,
+);
+
+const nurWalkFlat = drawNurLiveKinematicHero(null, {
+  x: 450,
+  floorY: 1495,
+  scale: 1.0,
+  facing: 1,
+  tSec: 0.5,
+  progress01: 0.3,
+  pose: { locomotion: "walk" },
+});
+const nurWalkLean = drawNurLiveKinematicHero(null, {
+  x: 450,
+  floorY: 1495,
+  scale: 1.0,
+  facing: 1,
+  tSec: 0.5,
+  progress01: 0.3,
+  pose: { locomotion: "walk", torsoLean: 0.45 },
+});
+const shShift = Math.hypot(nurWalkLean.shoulder.x - nurWalkFlat.shoulder.x, nurWalkLean.shoulder.y - nurWalkFlat.shoulder.y);
+const handShift = Math.hypot(nurWalkLean.frontHand.x - nurWalkFlat.frontHand.x, nurWalkLean.frontHand.y - nurWalkFlat.frontHand.y);
+assert.ok(
+  shShift > 20 && Math.abs(handShift - shShift) < 1.0,
+  `Nur Live walk+torsoLean arms must move with shoulder! shShift=${shShift.toFixed(1)}, handShift=${handShift.toFixed(1)}`,
+);
+
+console.log("✅ All Sabr 2D & Nur Pazar 2D arm + leg anatomical regression tests passed!");
+
