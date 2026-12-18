@@ -15,6 +15,7 @@ import {
   Menu,
   Globe,
   Loader2,
+  Clapperboard,
 } from "lucide-react";
 import { StudioCommandAndHealthBar } from "@/components/StudioCommandAndHealthBar";
 import { GlobalRenderDock } from "@/components/GlobalRenderDock";
@@ -196,6 +197,15 @@ function AppShell() {
                     Специализирани Студиа
                   </p>
                   <Link
+                    to="/create"
+                    search={{ flow: "1" }}
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg px-3 py-2 flex items-center gap-2.5 hover:bg-secondary [&.active]:bg-secondary [&.active]:text-sky-300 font-medium"
+                  >
+                    <Clapperboard className="size-4 text-sky-400" />
+                    <span>Google Flow Поток</span>
+                  </Link>
+                  <Link
                     to="/meshy"
                     onClick={() => setMobileOpen(false)}
                     className="rounded-lg px-3 py-2 flex items-center gap-2.5 hover:bg-secondary [&.active]:bg-secondary [&.active]:text-emerald-300 font-medium"
@@ -347,6 +357,16 @@ function AppShell() {
                   Специализирани 3D & Халал Модули
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => navigate({ to: "/create", search: { flow: "1" } })}
+                  className="cursor-pointer py-2"
+                >
+                  <Clapperboard className="mr-2.5 size-4 text-sky-400 shrink-0" />
+                  <div>
+                    <div className="text-xs font-semibold">Google Flow Поток</div>
+                    <div className="text-[11px] text-muted-foreground">Промптове + качване на Flow клипове</div>
+                  </div>
+                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => navigate({ to: "/meshy" })} className="cursor-pointer py-2">
                   <Box className="mr-2.5 size-4 text-emerald-400 shrink-0" />
                   <div>

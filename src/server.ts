@@ -545,7 +545,12 @@ export default {
 
         const decodedSlug = tryDecodeURIComponent(url.pathname.slice("/api/public/videos/".length));
         if (decodedSlug === null) {
-          return withSec(new Response("Malformed video slug", { status: 400 }));
+          return withSec(
+            new Response(JSON.stringify({ ok: false, error: "Invalid slug encoding" }), {
+              status: 400,
+              headers: { "content-type": "application/json; charset=utf-8" },
+            }),
+          );
         }
         const slug = decodedSlug.trim();
         const item = await getPublicSeoVideoBySlugDirect(slug);
@@ -596,7 +601,7 @@ export default {
         }
         const decodedSlide = tryDecodeURIComponent(url.pathname.slice("/api/public/slide/".length));
         if (decodedSlide === null) {
-          return withSec(new Response("Malformed slide ID", { status: 400 }));
+          return withSec(new Response("Invalid slide ID encoding", { status: 400 }));
         }
         const rawSlide = decodedSlide.trim();
         if (!/^slide_[a-zA-Z0-9_-]+\.(png|jpg|webp)$/i.test(rawSlide)) {
@@ -806,7 +811,7 @@ export default {
         const MAX_BYTES_BY_KIND: Record<"audio" | "image" | "video", number> = {
           audio: 26 * 1024 * 1024, // ~25 MB
           image: 16 * 1024 * 1024, // ~15 MB
-          video: 52 * 1024 * 1024, // ~50 MB
+          video: 105 * 1024 * 1024, // ~100 MB (supports Google Flow 1080p/4K & SceneBuilder MP4 exports)
         };
         const preliminaryKind =
           requestedKind === "audio" || requestedKind === "image" || requestedKind === "video"
@@ -839,9 +844,10 @@ export default {
         const dataDir = await getStudioDataDir();
         const mediaDir = path.join(dataDir, "studio_media_uploads");
         await fsPromises.mkdir(mediaDir, { recursive: true });
-        const safeExt = extRaw && allowedExtToKind[extRaw] ? extRaw : ".bin";
-        const mediaId = `media_${Date.now()}_${Math.random().toString(36).slice(2, 8)}${safeExt}`;
-        const destPath = path.join(mediaDir, mediaId);
+        const initialExt = extRaw && allowedExtToKind[extRaw] ? extRaw : ".part";
+        const baseMediaId = `media_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        let mediaId = `${baseMediaId}${initialExt}`;
+        let destPath = path.join(mediaDir, mediaId);
 
         const { writtenBytes, exceeded, headBytes } = await streamRequestBodyToFile(
           request.body,
@@ -895,6 +901,28 @@ export default {
           );
         }
 
+        // If client uploaded without an extension, infer the real extension from verified magic bytes
+        if (initialExt === ".part") {
+          const extByMime: Record<string, string> = {
+            "video/mp4": requestedKind === "audio" ? ".m4a" : ".mp4",
+            "video/quicktime": ".mov",
+            "video/webm": ".webm",
+            "audio/mpeg": ".mp3",
+            "audio/wav": ".wav",
+            "audio/ogg": ".ogg",
+            "audio/mp4": ".m4a",
+            "image/png": ".png",
+            "image/jpeg": ".jpg",
+            "image/webp": ".webp",
+          };
+          const inferredExt = extByMime[sig.mimeType] || ".mp4";
+          const finalMediaId = `${baseMediaId}${inferredExt}`;
+          const finalDestPath = path.join(mediaDir, finalMediaId);
+          await fsPromises.rename(destPath, finalDestPath);
+          mediaId = finalMediaId;
+          destPath = finalDestPath;
+        }
+
         return withSec(
           new Response(
             JSON.stringify({
@@ -910,7 +938,7 @@ export default {
         );
       }
 
-      // Authenticated Studio Media Preview Endpoint (serves files uploaded to `studio_media_uploads`)
+      // Authenticated Studio Media Preview Endpoint with Range (206) + ETag support for Safari/iOS video scrubbing
       if (
         url.pathname.startsWith("/api/studio/media/") &&
         (request.method === "GET" || request.method === "HEAD")
@@ -921,7 +949,7 @@ export default {
 
         const decodedId = tryDecodeURIComponent(url.pathname.slice("/api/studio/media/".length));
         if (decodedId === null) {
-          return withSec(new Response("Malformed media ID", { status: 400 }));
+          return withSec(new Response("Malformed media ID encoding", { status: 400 }));
         }
         const rawId = decodedId.trim();
         if (!/^media_[a-zA-Z0-9_-]+\.[a-z0-9]{2,5}$/i.test(rawId)) {
@@ -950,26 +978,62 @@ export default {
           ".m4v": "video/mp4",
         };
         const contentType = mimeByExt[ext] || "application/octet-stream";
-        if (request.method === "HEAD") {
+        const totalSize = stat.size;
+        const etag = `W/"media-${totalSize.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+        const rangeHeader = request.headers.get("range");
+        const isHead = request.method === "HEAD";
+
+        const baseHeaders: Record<string, string> = {
+          "content-type": contentType,
+          "accept-ranges": "bytes",
+          ETag: etag,
+          "cache-control": "private, max-age=3600",
+        };
+
+        if (!rangeHeader && request.headers.get("if-none-match") === etag) {
+          return withSec(new Response(null, { status: 304, headers: baseHeaders }));
+        }
+
+        if (rangeHeader && rangeHeader.startsWith("bytes=")) {
+          const [startStr, endStr] = rangeHeader.slice(6).split("-");
+          let start = startStr === "" ? NaN : parseInt(startStr, 10);
+          let end = endStr === "" ? totalSize - 1 : parseInt(endStr, 10);
+          // Support suffix-byte-range-spec (`bytes=-500`)
+          if (startStr === "" && !Number.isNaN(end) && end > 0) {
+            start = Math.max(0, totalSize - end);
+            end = totalSize - 1;
+          }
+          if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || end >= totalSize || start > end) {
+            return withSec(
+              new Response(isHead ? null : "Requested Range Not Satisfiable", {
+                status: 416,
+                headers: { ...baseHeaders, "content-range": `bytes */${totalSize}` },
+              }),
+            );
+          }
+          const chunkLen = end - start + 1;
+          const rangeStream = isHead
+            ? null
+            : await createNodeFileWebStream(fullPath, request.signal, { start, end });
           return withSec(
-            new Response(null, {
-              status: 200,
+            new Response(rangeStream, {
+              status: 206,
               headers: {
-                "content-type": contentType,
-                "content-length": String(stat.size),
-                "cache-control": "private, max-age=3600",
+                ...baseHeaders,
+                "content-range": `bytes ${start}-${end}/${totalSize}`,
+                "content-length": String(chunkLen),
               },
             }),
           );
         }
-        const stream = await createNodeFileWebStream(fullPath, request.signal);
+
+        const fullStream = isHead ? null : await createNodeFileWebStream(fullPath, request.signal);
         return withSec(
-          new Response(stream, {
+          new Response(fullStream, {
             status: 200,
             headers: {
-              "content-type": contentType,
-              "content-length": String(stat.size),
-              "cache-control": "private, max-age=3600",
+              ...baseHeaders,
+              "content-length": String(totalSize),
             },
           }),
         );
@@ -1108,7 +1172,7 @@ export default {
           url.pathname.slice("/api/studio/higgsfield-media/".length),
         );
         if (decodedFile === null) {
-          return withSec(new Response("Malformed Higgsfield media filename", { status: 400 }));
+          return withSec(new Response("Invalid Higgsfield media encoding", { status: 400 }));
         }
         const rawFile = decodedFile.trim();
         if (!/^[a-zA-Z0-9._-]+\.(png|jpg|jpeg|webp|mp4|webm)$/i.test(rawFile) || rawFile.includes("..")) {

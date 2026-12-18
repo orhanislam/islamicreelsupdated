@@ -1067,31 +1067,61 @@ export function drawWorldMushafRehalLight(
   cam: LivingWorldCameraHint,
   helpers: LivingWorldSharedHelpers,
 ): void {
-  // 1. Peaceful nocturnal stone sanctuary interior
+  // 1. Peaceful nocturnal stone sanctuary interior with subtle ashlar stone depth
   const bg = ctx.createLinearGradient(0, -140, 0, H + 120);
-  bg.addColorStop(0, "#070B14");
-  bg.addColorStop(0.5, "#111B2B");
-  bg.addColorStop(1, "#090F1A");
+  bg.addColorStop(0, "#060A13");
+  bg.addColorStop(0.48, "#101B2D");
+  bg.addColorStop(1, "#080E18");
   ctx.fillStyle = bg;
   ctx.fillRect(-180, -180, W + 360, H + 360);
 
-  // 2. Tall arched mashrabiya stone window on left casting live diagonal silver-gold moonlight
+  // Subtle ambient stone masonry block courses catching soft reflected moonlight
+  ctx.save();
+  ctx.strokeStyle = "rgba(130, 165, 210, 0.055)";
+  ctx.lineWidth = 2;
+  for (let row = 0; row < 12; row++) {
+    const ry = 460 + row * 86;
+    ctx.beginPath();
+    ctx.moveTo(-160, ry);
+    ctx.lineTo(W + 160, ry);
+    ctx.stroke();
+    const xOff = (row % 2) * 95;
+    for (let col = -1; col <= 7; col++) {
+      const cx = col * 190 + xOff + cam.parallaxNormX * 8;
+      ctx.beginPath();
+      ctx.moveTo(cx, ry);
+      ctx.lineTo(cx, ry + 86);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  // 2. Tall arched mashrabiya stone window on left casting live multi-shaft moonlight
   const winCx = 310 + cam.parallaxNormX * 18;
   const winBaseY = 1230;
   ctx.save();
+  // Soft ambient moonlight halo spilling onto inner stone reveal around window
+  const revealGlow = ctx.createRadialGradient(winCx, 900, 90, winCx, 900, 420);
+  revealGlow.addColorStop(0, "rgba(182, 216, 255, 0.16)");
+  revealGlow.addColorStop(1, "rgba(182, 216, 255, 0)");
+  ctx.fillStyle = revealGlow;
+  ctx.beginPath();
+  ctx.arc(winCx, 900, 420, 0, Math.PI * 2);
+  ctx.fill();
+
   tracePointedIslamicArch(ctx, winCx, winBaseY, 210, 740);
   ctx.save();
   ctx.clip();
   const nightSky = ctx.createLinearGradient(0, 480, 0, winBaseY);
-  nightSky.addColorStop(0, "#0A1730");
-  nightSky.addColorStop(0.6, "#183052");
-  nightSky.addColorStop(1, "#374F66");
+  nightSky.addColorStop(0, "#09152B");
+  nightSky.addColorStop(0.58, "#173154");
+  nightSky.addColorStop(1, "#3B5670");
   ctx.fillStyle = nightSky;
   ctx.fillRect(winCx - 240, 460, 480, 800);
-  helpers.drawStarfield(ctx, tSec, 940, 0.8, cam.parallaxNormX * 12);
-  helpers.drawCrescentMoon(ctx, winCx + 52, 680, 30, "#F9E29A", "#10213D", -0.2);
+  helpers.drawStarfield(ctx, tSec, 940, 0.85, cam.parallaxNormX * 12);
+  helpers.drawCrescentMoon(ctx, winCx + 52, 680, 32, "#FCE59D", "#10213D", -0.2);
 
-  // Geometric wooden mashrabiya lattice bars
+  // Sculpted wooden mashrabiya geometric lattice bars + diagonal diamond tracery
   ctx.strokeStyle = "#141D2B";
   ctx.lineWidth = 7;
   for (let gx = winCx - 180; gx <= winCx + 180; gx += 72) {
@@ -1106,51 +1136,105 @@ export function drawWorldMushafRehalLight(
     ctx.lineTo(winCx + 220, gy);
     ctx.stroke();
   }
+  ctx.strokeStyle = "rgba(198, 224, 255, 0.14)";
+  ctx.lineWidth = 2;
+  for (let gy = 560; gy <= winBaseY - 92; gy += 92) {
+    for (let gx = winCx - 180; gx <= winCx + 108; gx += 72) {
+      ctx.beginPath();
+      ctx.moveTo(gx + 36, gy + 8);
+      ctx.lineTo(gx + 64, gy + 46);
+      ctx.lineTo(gx + 36, gy + 84);
+      ctx.lineTo(gx + 8, gy + 46);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
   ctx.restore();
-  // Re-trace the pointed Islamic arch path before stroking stone frame!
+
+  // Recessed stone arch frame with moonlit inner edge highlight & beveled window sill
   tracePointedIslamicArch(ctx, winCx, winBaseY, 210, 740);
-  ctx.strokeStyle = "#2C3A4E";
-  ctx.lineWidth = 14;
+  ctx.strokeStyle = "#34455E";
+  ctx.lineWidth = 16;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(210, 232, 255, 0.32)";
+  ctx.lineWidth = 3;
   ctx.stroke();
   ctx.strokeStyle = INK_DARK;
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 4.5;
   ctx.stroke();
+
+  // Carved stone window sill ledge
+  ctx.fillStyle = "#29374B";
+  ctx.fillRect(winCx - 232, winBaseY - 6, 464, 24);
+  ctx.fillStyle = "rgba(216, 236, 255, 0.30)";
+  ctx.fillRect(winCx - 232, winBaseY - 6, 464, 4);
+  ctx.strokeStyle = INK_DARK;
+  ctx.lineWidth = 3.5;
+  ctx.strokeRect(winCx - 232, winBaseY - 6, 464, 24);
   ctx.restore();
 
-  // Softly feathered diagonal volumetric moonbeam spilling from the arched window onto the Mushaf!
-  const beamSway = Math.sin(tSec * 0.7) * 18;
-  const moonGrad = ctx.createLinearGradient(winCx - 80, 520, 760 + beamSway, 1540);
-  moonGrad.addColorStop(0, "rgba(210, 232, 255, 0)");
-  moonGrad.addColorStop(0.24, "rgba(210, 232, 255, 0.16)");
-  moonGrad.addColorStop(0.62, "rgba(255, 224, 146, 0.14)");
-  moonGrad.addColorStop(1, "rgba(255, 210, 110, 0)");
-  ctx.fillStyle = moonGrad;
-  ctx.beginPath();
-  ctx.moveTo(winCx - 185, 680);
-  ctx.quadraticCurveTo(winCx, 515, winCx + 185, 680);
-  ctx.lineTo(1040 + beamSway, 1520);
-  ctx.lineTo(310 + beamSway, 1620);
-  ctx.closePath();
-  ctx.fill();
+  // Layered volumetric diagonal moonlight god-rays spilling from the mashrabiya window onto the Mushaf!
+  const beamSway = Math.sin(tSec * 0.7) * 16;
+  for (let b = 0; b < 3; b++) {
+    const xShift = (b - 1) * 74;
+    const alphaScale = b === 1 ? 1.0 : 0.56;
+    const moonGrad = ctx.createLinearGradient(winCx - 70 + xShift, 520, 740 + xShift + beamSway, 1560);
+    moonGrad.addColorStop(0, "rgba(210, 232, 255, 0)");
+    moonGrad.addColorStop(0.24, `rgba(210, 234, 255, ${(0.14 * alphaScale).toFixed(3)})`);
+    moonGrad.addColorStop(0.62, `rgba(255, 224, 146, ${(0.12 * alphaScale).toFixed(3)})`);
+    moonGrad.addColorStop(1, "rgba(255, 210, 110, 0)");
+    ctx.fillStyle = moonGrad;
+    ctx.beginPath();
+    ctx.moveTo(winCx - 110 + xShift, 640);
+    ctx.lineTo(winCx + 45 + xShift, 600);
+    ctx.lineTo(860 + xShift * 1.4 + beamSway, 1540);
+    ctx.lineTo(420 + xShift * 1.3 + beamSway, 1620);
+    ctx.closePath();
+    ctx.fill();
+  }
 
-  // 3. Dark polished wooden sanctuary table / floor surface (clean — ZERO tasbih beads!)
+  // 3. Dark polished walnut sanctuary floor surface with subtle plank sheen (ZERO tasbih beads!)
   const floorY = 1445;
   const floorGrad = ctx.createLinearGradient(0, floorY, 0, H + 120);
-  floorGrad.addColorStop(0, "#241C16");
-  floorGrad.addColorStop(0.35, "#1A1410");
-  floorGrad.addColorStop(1, "#0C0907");
+  floorGrad.addColorStop(0, "#2A2018");
+  floorGrad.addColorStop(0.35, "#1C1510");
+  floorGrad.addColorStop(1, "#0B0806");
   ctx.fillStyle = floorGrad;
   ctx.fillRect(-180, floorY, W + 360, H - floorY + 200);
+
+  // Subtle golden light reflection pool on the dark wood floor beneath the glowing Mushaf
+  const floorPool = ctx.createRadialGradient(540, floorY + 85, 25, 540, floorY + 85, 360);
+  floorPool.addColorStop(0, "rgba(255, 214, 128, 0.22)");
+  floorPool.addColorStop(0.55, "rgba(210, 226, 255, 0.08)");
+  floorPool.addColorStop(1, "rgba(210, 226, 255, 0)");
+  ctx.fillStyle = floorPool;
+  ctx.beginPath();
+  ctx.ellipse(540, floorY + 85, 360, 88, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.strokeStyle = INK_DARK;
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 4.5;
   ctx.beginPath();
   ctx.moveTo(-180, floorY);
   ctx.lineTo(W + 180, floorY);
   ctx.stroke();
 
-  // Subtle woven deep-emerald prayer mat resting neatly on floor (zero tasbih beads!)
+  // Ornate deep-emerald prayer mat resting neatly on floor with geometric diamond corner accents & tassels
   ctx.save();
-  ctx.fillStyle = "#16503B";
+  ctx.fillStyle = "rgba(4, 6, 10, 0.45)";
+  ctx.beginPath();
+  ctx.moveTo(156, 1628);
+  ctx.lineTo(924, 1628);
+  ctx.lineTo(1030, 1820);
+  ctx.lineTo(50, 1820);
+  ctx.closePath();
+  ctx.fill();
+
+  const matGrad = ctx.createLinearGradient(0, 1620, 0, 1810);
+  matGrad.addColorStop(0, "#1C5E45");
+  matGrad.addColorStop(0.55, "#144935");
+  matGrad.addColorStop(1, "#0E3626");
+  ctx.fillStyle = matGrad;
   ctx.strokeStyle = INK_DARK;
   ctx.lineWidth = 4;
   ctx.beginPath();
@@ -1161,37 +1245,79 @@ export function drawWorldMushafRehalLight(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.strokeStyle = "#D4A84E";
-  ctx.lineWidth = 3.5;
+
+  // Double gold ornamental woven border
+  ctx.strokeStyle = "#DFB356";
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
-  ctx.moveTo(205, 1644);
-  ctx.lineTo(875, 1644);
-  ctx.lineTo(955, 1785);
-  ctx.lineTo(125, 1785);
+  ctx.moveTo(202, 1642);
+  ctx.lineTo(878, 1642);
+  ctx.lineTo(958, 1788);
+  ctx.lineTo(122, 1788);
   ctx.closePath();
   ctx.stroke();
+
+  ctx.strokeStyle = "rgba(244, 206, 118, 0.55)";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(222, 1654);
+  ctx.lineTo(858, 1654);
+  ctx.lineTo(928, 1775);
+  ctx.lineTo(152, 1775);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Delicate ivory-gold woven fringe along left & right rug edges
+  ctx.strokeStyle = "rgba(232, 205, 148, 0.72)";
+  ctx.lineWidth = 2.2;
+  for (let f = 0; f < 8; f++) {
+    const u = f / 7;
+    const lx = lerp(160, 60, u);
+    const rx = lerp(920, 1020, u);
+    const fy = lerp(1624, 1806, u);
+    ctx.beginPath();
+    ctx.moveTo(lx, fy);
+    ctx.lineTo(lx - 18, fy + 2);
+    ctx.moveTo(rx, fy);
+    ctx.lineTo(rx + 18, fy + 2);
+    ctx.stroke();
+  }
   ctx.restore();
 
   // 4. CARVED DARK-WALNUT REHAL STAND & OPEN MUSHAF WITH LIVE 60FPS TURNING PAGE!
   const mx = 540;
   const spineY = 1235;
 
+  // Grounded contact shadow directly beneath carved Rehal feet
+  const rehalSh = ctx.createRadialGradient(mx, floorY + 56, 30, mx, floorY + 56, 265);
+  rehalSh.addColorStop(0, "rgba(4, 3, 2, 0.62)");
+  rehalSh.addColorStop(0.65, "rgba(4, 3, 2, 0.28)");
+  rehalSh.addColorStop(1, "rgba(4, 3, 2, 0)");
+  ctx.fillStyle = rehalSh;
+  ctx.beginPath();
+  ctx.ellipse(mx, floorY + 56, 265, 34, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   // Radiant golden spiritual light rising gently from the open Mushaf
-  const glowR = 320 + Math.sin(tSec * 2.1) * 24 + voiceEnergy * 70;
-  const bookGlow = ctx.createRadialGradient(mx, spineY - 55, 14, mx, spineY - 55, glowR);
-  bookGlow.addColorStop(0, `rgba(255, 236, 170, ${(0.44 + voiceEnergy * 0.16).toFixed(3)})`);
-  bookGlow.addColorStop(0.5, "rgba(244, 186, 76, 0.16)");
+  const glowR = 340 + Math.sin(tSec * 2.1) * 24 + voiceEnergy * 75;
+  const bookGlow = ctx.createRadialGradient(mx, spineY - 60, 16, mx, spineY - 60, glowR);
+  bookGlow.addColorStop(0, `rgba(255, 240, 178, ${(0.48 + voiceEnergy * 0.16).toFixed(3)})`);
+  bookGlow.addColorStop(0.45, "rgba(244, 186, 76, 0.20)");
   bookGlow.addColorStop(1, "rgba(244, 186, 76, 0)");
   ctx.fillStyle = bookGlow;
   ctx.beginPath();
-  ctx.arc(mx, spineY - 55, glowR, 0, Math.PI * 2);
+  ctx.arc(mx, spineY - 60, glowR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Carved wooden X-rehal legs
-  ctx.fillStyle = "#4D2F1C";
+  // Carved walnut X-rehal legs with wood bevel shading & central brass rosette inlay
   ctx.strokeStyle = INK_DARK;
-  ctx.lineWidth = 5.5;
+  ctx.lineWidth = 5;
   // Back leg
+  const backWood = ctx.createLinearGradient(mx - 235, spineY - 72, mx + 225, floorY + 55);
+  backWood.addColorStop(0, "#5E3A22");
+  backWood.addColorStop(0.55, "#422716");
+  backWood.addColorStop(1, "#2A180D");
+  ctx.fillStyle = backWood;
   ctx.beginPath();
   ctx.moveTo(mx - 235, spineY - 45);
   ctx.lineTo(mx - 175, spineY - 72);
@@ -1200,8 +1326,13 @@ export function drawWorldMushafRehalLight(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  // Front leg
-  ctx.fillStyle = "#623C24";
+
+  // Front leg with warm key-lit walnut grain bevel
+  const frontWood = ctx.createLinearGradient(mx + 235, spineY - 72, mx - 225, floorY + 55);
+  frontWood.addColorStop(0, "#7E5031");
+  frontWood.addColorStop(0.5, "#5B3720");
+  frontWood.addColorStop(1, "#382112");
+  ctx.fillStyle = frontWood;
   ctx.beginPath();
   ctx.moveTo(mx + 235, spineY - 45);
   ctx.lineTo(mx + 175, spineY - 72);
@@ -1211,8 +1342,30 @@ export function drawWorldMushafRehalLight(
   ctx.fill();
   ctx.stroke();
 
+  // Carved golden inlay edge & central brass hinge diamond on X-rehal intersection
+  ctx.strokeStyle = "rgba(232, 186, 98, 0.44)";
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(mx + 196, spineY - 52);
+  ctx.lineTo(mx - 180, floorY + 46);
+  ctx.stroke();
+  ctx.fillStyle = "#D4A346";
+  ctx.beginPath();
+  ctx.moveTo(mx, spineY + 64);
+  ctx.lineTo(mx + 16, spineY + 80);
+  ctx.lineTo(mx, spineY + 96);
+  ctx.lineTo(mx - 16, spineY + 80);
+  ctx.closePath();
+  ctx.fill();
+
   // Dark emerald-and-gold embossed leather book covers
-  ctx.fillStyle = "#124231";
+  const coverGrad = ctx.createLinearGradient(mx - 285, spineY - 122, mx + 285, spineY + 14);
+  coverGrad.addColorStop(0, "#1A5741");
+  coverGrad.addColorStop(0.5, "#0F3829");
+  coverGrad.addColorStop(1, "#184F3B");
+  ctx.fillStyle = coverGrad;
+  ctx.strokeStyle = INK_DARK;
+  ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.moveTo(mx, spineY + 14);
   ctx.lineTo(mx - 285, spineY - 96);
@@ -1224,16 +1377,16 @@ export function drawWorldMushafRehalLight(
   ctx.fill();
   ctx.stroke();
 
-  // Static left & right stacked cream parchment page blocks
+  // Static left & right stacked cream parchment page blocks with gilded leaf striations
   const drawPageWing = (side: -1 | 1) => {
     const grad = ctx.createLinearGradient(mx, spineY, mx + side * 260, spineY - 120);
-    grad.addColorStop(0, "#D9C79E");
-    grad.addColorStop(0.22, "#F9F0D6");
-    grad.addColorStop(0.85, "#F2E4BE");
-    grad.addColorStop(1, "#DFCCA0");
+    grad.addColorStop(0, "#D3BE92");
+    grad.addColorStop(0.22, "#FCF4DD");
+    grad.addColorStop(0.84, "#F3E4BE");
+    grad.addColorStop(1, "#DCC695");
     ctx.fillStyle = grad;
     ctx.strokeStyle = INK_DARK;
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 4.2;
     ctx.beginPath();
     ctx.moveTo(mx, spineY - 10);
     ctx.bezierCurveTo(
@@ -1244,21 +1397,39 @@ export function drawWorldMushafRehalLight(
       mx + side * 260,
       spineY - 134,
     );
-    ctx.lineTo(mx + side * 268, spineY - 110);
+    ctx.lineTo(mx + side * 268, spineY - 108);
     ctx.bezierCurveTo(
       mx + side * 178,
-      spineY - 102,
+      spineY - 100,
       mx + side * 78,
-      spineY - 52,
+      spineY - 50,
       mx,
-      spineY + 6,
+      spineY + 8,
     );
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
+    // Fine gilded stacked page-edge thickness striations (gives authentic multi-hundred-page depth!)
+    ctx.strokeStyle = "rgba(176, 134, 62, 0.45)";
+    ctx.lineWidth = 1.6;
+    for (let p = 1; p <= 3; p++) {
+      const d = p * 5.2;
+      ctx.beginPath();
+      ctx.moveTo(mx + side * 12, spineY - 10 + d);
+      ctx.bezierCurveTo(
+        mx + side * 84,
+        spineY - 68 + d,
+        mx + side * 178,
+        spineY - 122 + d,
+        mx + side * 263,
+        spineY - 126 + d,
+      );
+      ctx.stroke();
+    }
+
     // Pure geometric gold ornamental border lines (ZERO fake letters/gibberish text!)
-    ctx.strokeStyle = "rgba(196, 146, 52, 0.72)";
+    ctx.strokeStyle = "rgba(202, 152, 54, 0.78)";
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(mx + side * 34, spineY - 36);
@@ -1269,17 +1440,35 @@ export function drawWorldMushafRehalLight(
   drawPageWing(1);
 
   // LIVE 60FPS CURVED BEZIER TURNING PARCHMENT PAGE!
-  // Smoothly arches from right page stack (+258, -134) cleanly over to left page stack (-258, -134)
   const cycleSec = 3.0;
   const rawPhase = (tSec % cycleSec) / cycleSec;
   const turnU = rawPhase < 0.78 ? easeInOutCubic(rawPhase / 0.78) : 1;
-  const pageAngle = lerp(0.46, Math.PI - 0.46, turnU); // rests exactly along the V-wings at both ends!
+  const pageAngle = lerp(0.46, Math.PI - 0.46, turnU);
   const pageLen = 286;
   const tipX = mx + Math.cos(pageAngle) * pageLen;
   const tipY = spineY - 10 - Math.sin(pageAngle) * pageLen * 0.92;
   const curlArc = Math.sin(turnU * Math.PI);
   const ctrlX = mx + Math.cos(pageAngle - 0.28 * curlArc) * (pageLen * 0.56);
   const ctrlY = spineY - 10 - Math.sin(pageAngle - 0.22 * curlArc) * (pageLen * 0.98) - curlArc * 64;
+
+  // Dynamic soft shadow thrown by the curling page onto the underlying parchment wing!
+  if (curlArc > 0.04) {
+    ctx.save();
+    const shSide = turnU < 0.5 ? 1 : -1;
+    const shReach = lerp(180, 65, curlArc);
+    const shGrad = ctx.createLinearGradient(mx, spineY - 10, mx + shSide * shReach, spineY - 95);
+    shGrad.addColorStop(0, `rgba(62, 42, 18, ${(0.28 * curlArc).toFixed(3)})`);
+    shGrad.addColorStop(1, "rgba(62, 42, 18, 0)");
+    ctx.fillStyle = shGrad;
+    ctx.beginPath();
+    ctx.moveTo(mx, spineY - 10);
+    ctx.lineTo(mx + shSide * shReach, spineY - 95);
+    ctx.lineTo(mx + shSide * shReach, spineY - 72);
+    ctx.lineTo(mx, spineY + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
 
   // Dynamic turning leaf shading (bright golden edge catches moonlight at apex!)
   const leafGrad = ctx.createLinearGradient(mx, spineY - 10, tipX, tipY);
@@ -1289,7 +1478,7 @@ export function drawWorldMushafRehalLight(
   ctx.save();
   ctx.fillStyle = leafGrad;
   ctx.strokeStyle = INK_DARK;
-  ctx.lineWidth = 3.8;
+  ctx.lineWidth = 3.6;
   ctx.beginPath();
   ctx.moveTo(mx, spineY - 10);
   ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
@@ -1300,7 +1489,7 @@ export function drawWorldMushafRehalLight(
   ctx.stroke();
 
   // Golden shimmer edge along the crest of the curling page
-  ctx.strokeStyle = `rgba(255, 240, 182, ${(0.45 + curlArc * 0.52).toFixed(3)})`;
+  ctx.strokeStyle = `rgba(255, 242, 188, ${(0.52 + curlArc * 0.45).toFixed(3)})`;
   ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.moveTo(mx, spineY - 10);
@@ -1308,15 +1497,19 @@ export function drawWorldMushafRehalLight(
   ctx.stroke();
   ctx.restore();
 
-  // Rising golden light ribbons & motes gently floating up from the turning page
-  for (let i = 0; i < 16; i++) {
-    const u = ((tSec * 0.32 + i * 0.19) % 1 + 1) % 1;
-    const px = mx + Math.sin(tSec * 1.4 + i * 1.9) * (95 + u * 120);
-    const py = spineY - 40 - u * 440;
-    const alpha = Math.sin(u * Math.PI) * (0.45 + voiceEnergy * 0.35);
-    ctx.fillStyle = `rgba(255, 224, 134, ${alpha.toFixed(3)})`;
+  // Rising golden spiritual light motes + floating moonbeam dust bokeh
+  for (let i = 0; i < 20; i++) {
+    const u = ((tSec * 0.30 + i * 0.17) % 1 + 1) % 1;
+    const px = mx + Math.sin(tSec * 1.35 + i * 1.9) * (95 + u * 135);
+    const py = spineY - 36 - u * 470;
+    const alpha = Math.sin(u * Math.PI) * (0.48 + voiceEnergy * 0.34);
+    const r = 2.4 + (i % 3) * 1.6;
+    const mg = ctx.createRadialGradient(px, py, 0, px, py, r * 3.2);
+    mg.addColorStop(0, `rgba(255, 236, 174, ${alpha.toFixed(3)})`);
+    mg.addColorStop(1, "rgba(255, 212, 118, 0)");
+    ctx.fillStyle = mg;
     ctx.beginPath();
-    ctx.arc(px, py, 2.5 + (i % 3) * 1.6, 0, Math.PI * 2);
+    ctx.arc(px, py, r * 3.2, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -1555,30 +1748,58 @@ export function drawWorldOpeningArchDoors(
   ctx.clip();
 
   const dawnSky = ctx.createLinearGradient(0, floorY - doorH, 0, floorY);
-  dawnSky.addColorStop(0, "#1C3554");
-  dawnSky.addColorStop(0.45, "#B06D32");
-  dawnSky.addColorStop(0.82, "#F6CA70");
-  dawnSky.addColorStop(1, "#FFF7D4");
+  dawnSky.addColorStop(0, "#152B4A");
+  dawnSky.addColorStop(0.38, "#8F542A");
+  dawnSky.addColorStop(0.75, "#F4BE62");
+  dawnSky.addColorStop(1, "#FFF8D8");
   ctx.fillStyle = dawnSky;
   ctx.fillRect(cx - doorHalfW - 20, floorY - doorH - 20, doorHalfW * 2 + 40, doorH + 40);
 
-  // Rising sunrise disc
-  const sunY = lerp(floorY - 40, floorY - 190, openU);
-  const sGlow = ctx.createRadialGradient(cx, sunY, 16, cx, sunY, 240);
+  // Rising sunrise disc & radiating volumetric sunrise rays inside doorway
+  const sunY = lerp(floorY - 45, floorY - 210, openU);
+  for (let r = -3; r <= 3; r++) {
+    const rayA = -Math.PI * 0.5 + r * 0.24 + Math.sin(tSec * 0.4 + r) * 0.02;
+    const rg = ctx.createLinearGradient(cx, sunY, cx + Math.cos(rayA) * 420, sunY + Math.sin(rayA) * 420);
+    rg.addColorStop(0, "rgba(255, 248, 214, 0.34)");
+    rg.addColorStop(1, "rgba(255, 224, 146, 0)");
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.moveTo(cx, sunY);
+    ctx.lineTo(cx + Math.cos(rayA - 0.06) * 440, sunY + Math.sin(rayA - 0.06) * 440);
+    ctx.lineTo(cx + Math.cos(rayA + 0.06) * 440, sunY + Math.sin(rayA + 0.06) * 440);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  const sGlow = ctx.createRadialGradient(cx, sunY, 18, cx, sunY, 260);
   sGlow.addColorStop(0, "#FFFFFF");
-  sGlow.addColorStop(0.32, "rgba(255, 232, 162, 0.85)");
+  sGlow.addColorStop(0.32, "rgba(255, 236, 174, 0.88)");
+  sGlow.addColorStop(0.68, "rgba(255, 198, 92, 0.32)");
   sGlow.addColorStop(1, "rgba(255, 198, 92, 0)");
   ctx.fillStyle = sGlow;
   ctx.beginPath();
-  ctx.arc(cx, sunY, 240, 0, Math.PI * 2);
+  ctx.arc(cx, sunY, 260, 0, Math.PI * 2);
   ctx.fill();
 
-  // Serene distant layered emerald hills beyond doorway
-  ctx.fillStyle = "#1F4F42";
+  // Layered misty distant dawn mountains & foreground emerald cypress hills
+  ctx.fillStyle = "rgba(86, 98, 108, 0.56)";
   ctx.beginPath();
   ctx.moveTo(cx - 240, floorY);
-  ctx.quadraticCurveTo(cx - 90, floorY - 110, cx + 20, floorY - 58);
-  ctx.quadraticCurveTo(cx + 125, floorY - 125, cx + 240, floorY - 40);
+  ctx.quadraticCurveTo(cx - 115, floorY - 190, cx + 10, floorY - 115);
+  ctx.quadraticCurveTo(cx + 120, floorY - 185, cx + 240, floorY - 95);
+  ctx.lineTo(cx + 240, floorY + 20);
+  ctx.lineTo(cx - 240, floorY + 20);
+  ctx.closePath();
+  ctx.fill();
+
+  const hillGrad = ctx.createLinearGradient(0, floorY - 130, 0, floorY);
+  hillGrad.addColorStop(0, "#245C4C");
+  hillGrad.addColorStop(1, "#12352C");
+  ctx.fillStyle = hillGrad;
+  ctx.beginPath();
+  ctx.moveTo(cx - 240, floorY);
+  ctx.quadraticCurveTo(cx - 90, floorY - 115, cx + 20, floorY - 60);
+  ctx.quadraticCurveTo(cx + 125, floorY - 128, cx + 240, floorY - 42);
   ctx.lineTo(cx + 240, floorY + 20);
   ctx.lineTo(cx - 240, floorY + 20);
   ctx.closePath();
@@ -1594,12 +1815,13 @@ export function drawWorldOpeningArchDoors(
     const innerEdgeX = hingeX - side * leafProjW;
 
     const woodGrad = ctx.createLinearGradient(hingeX, 0, innerEdgeX, 0);
-    woodGrad.addColorStop(0, "#2E1C11");
-    woodGrad.addColorStop(0.55, "#4E301D");
-    woodGrad.addColorStop(1, "#70482A");
+    woodGrad.addColorStop(0, "#27170E");
+    woodGrad.addColorStop(0.5, "#4A2D1B");
+    woodGrad.addColorStop(0.88, "#6E4527");
+    woodGrad.addColorStop(1, "#9B683A");
     ctx.fillStyle = woodGrad;
     ctx.strokeStyle = INK_DARK;
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 4.2;
 
     ctx.beginPath();
     ctx.moveTo(hingeX, floorY - doorH);
@@ -1610,35 +1832,45 @@ export function drawWorldOpeningArchDoors(
     ctx.fill();
     ctx.stroke();
 
-    // Brass geometric door boss panels & circular brass pull ring
+    // Warm golden backlit edge rim catching sunrise along the opening inner door thickness!
+    ctx.strokeStyle = `rgba(255, 224, 146, ${(0.45 + openU * 0.45).toFixed(3)})`;
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(innerEdgeX, floorY - doorH + perspectiveDip);
+    ctx.lineTo(innerEdgeX, floorY - perspectiveDip * 0.45);
+    ctx.stroke();
+
+    // Carved recessed panels, geometric star bosses & 3D gleaming brass pull ring
     if (leafProjW > 42) {
-      ctx.strokeStyle = "#D4A346";
-      ctx.lineWidth = 3;
       const midX = lerp(hingeX, innerEdgeX, 0.5);
-      const insetW = leafProjW * 0.3;
-      ctx.strokeRect(
-        Math.min(midX - insetW, midX + insetW),
-        floorY - 430 + perspectiveDip * 0.5,
-        insetW * 2,
-        150,
-      );
-      ctx.strokeRect(
-        Math.min(midX - insetW, midX + insetW),
-        floorY - 240 + perspectiveDip * 0.25,
-        insetW * 2,
-        165,
-      );
-      // Brass ring pull
+      const insetW = leafProjW * 0.30;
+      const pLeft = Math.min(midX - insetW, midX + insetW);
+      for (const [py, ph] of [
+        [floorY - 432 + perspectiveDip * 0.5, 152],
+        [floorY - 242 + perspectiveDip * 0.25, 166],
+      ]) {
+        // Recessed shadow bevel
+        ctx.fillStyle = "rgba(18, 10, 6, 0.34)";
+        ctx.fillRect(pLeft, py, insetW * 2, ph);
+        ctx.strokeStyle = "#D4A346";
+        ctx.lineWidth = 2.6;
+        ctx.strokeRect(pLeft, py, insetW * 2, ph);
+        ctx.strokeStyle = "rgba(255, 232, 168, 0.34)";
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(pLeft + 6, py + 6, Math.max(4, insetW * 2 - 12), ph - 12);
+      }
+
+      // Gleaming brass backplate & circular brass ring pull
+      const ringX = lerp(hingeX, innerEdgeX, 0.78);
+      const ringRx = Math.max(4.5, leafProjW * 0.085);
+      ctx.fillStyle = "#B88836";
       ctx.beginPath();
-      ctx.ellipse(
-        lerp(hingeX, innerEdgeX, 0.78),
-        floorY - 265,
-        Math.max(4, leafProjW * 0.08),
-        14,
-        0,
-        0,
-        Math.PI * 2,
-      );
+      ctx.ellipse(ringX, floorY - 278, ringRx * 0.72, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#FFE296";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.ellipse(ringX, floorY - 262, ringRx, 15, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
   }
@@ -1650,7 +1882,7 @@ export function drawWorldOpeningArchDoors(
   ctx.stroke();
   ctx.restore();
 
-  // 4. Receding vaulted corridor pointed stone arches framing depth!
+  // 4. Receding vaulted corridor pointed stone arches with voussoir joints catching dawn rim light!
   const archLayers = [
     { hw: 268, h: 730, col: "#172030" },
     { hw: 365, h: 900, col: "#111826" },
@@ -1690,23 +1922,36 @@ export function drawWorldOpeningArchDoors(
     ctx.closePath();
     ctx.fill("evenodd");
 
+    // Subtle stone masonry voussoir joints flanking inner arch piers
+    ctx.strokeStyle = `rgba(246, 200, 96, ${(0.07 + openU * 0.14 * (1 - i * 0.25)).toFixed(3)})`;
+    ctx.lineWidth = 1.8;
+    for (let k = 1; k <= 5; k++) {
+      const jy = floorY - k * (a.h * 0.11);
+      ctx.beginPath();
+      ctx.moveTo(acx - a.hw, jy);
+      ctx.lineTo(acx - a.hw - 28, jy);
+      ctx.moveTo(acx + a.hw, jy);
+      ctx.lineTo(acx + a.hw + 28, jy);
+      ctx.stroke();
+    }
+
     tracePointedIslamicArch(ctx, acx, floorY, a.hw, a.h);
-    ctx.strokeStyle = `rgba(246, 200, 96, ${(0.12 + openU * 0.32 * (1 - i * 0.22)).toFixed(3)})`;
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = `rgba(248, 206, 108, ${(0.16 + openU * 0.36 * (1 - i * 0.22)).toFixed(3)})`;
+    ctx.lineWidth = 4.2;
     ctx.stroke();
     ctx.restore();
   }
 
-  // 5. Polished dark marble corridor floor with EXPANDING GOLDEN LIGHT FAN!
+  // 5. Polished dark marble corridor floor with EXPANDING GOLDEN LIGHT FAN & specular core!
   const floorGrad = ctx.createLinearGradient(0, floorY, 0, H + 120);
-  floorGrad.addColorStop(0, "#1A2232");
+  floorGrad.addColorStop(0, "#1D2638");
   floorGrad.addColorStop(0.5, "#101622");
   floorGrad.addColorStop(1, "#070A10");
   ctx.fillStyle = floorGrad;
   ctx.fillRect(-180, floorY, W + 360, H - floorY + 200);
 
-  // Perspective marble floor tiles
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+  // Perspective marble floor tiles + horizontal reflection courses
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
   ctx.lineWidth = 2;
   for (let gx = -4; gx <= 4; gx++) {
     ctx.beginPath();
@@ -1714,13 +1959,19 @@ export function drawWorldOpeningArchDoors(
     ctx.lineTo(cx + gx * 265, H + 120);
     ctx.stroke();
   }
+  for (const ty of [1510, 1580, 1685, 1815]) {
+    ctx.beginPath();
+    ctx.moveTo(-160, ty);
+    ctx.lineTo(W + 160, ty);
+    ctx.stroke();
+  }
 
   // Expanding trapezoid of radiant dawn light spilling across the marble floor
   const spillTopHalfW = lerp(34, doorHalfW - 8, openU);
   const spillBotHalfW = lerp(110, 520, openU);
   const floorLight = ctx.createLinearGradient(0, floorY, 0, H + 40);
-  floorLight.addColorStop(0, `rgba(255, 238, 178, ${(0.36 + openU * 0.44 + voiceEnergy * 0.1).toFixed(3)})`);
-  floorLight.addColorStop(0.5, `rgba(246, 198, 88, ${(0.14 + openU * 0.24).toFixed(3)})`);
+  floorLight.addColorStop(0, `rgba(255, 244, 198, ${(0.42 + openU * 0.44 + voiceEnergy * 0.1).toFixed(3)})`);
+  floorLight.addColorStop(0.42, `rgba(248, 202, 98, ${(0.18 + openU * 0.24).toFixed(3)})`);
   floorLight.addColorStop(1, "rgba(246, 180, 68, 0)");
   ctx.fillStyle = floorLight;
   ctx.beginPath();
@@ -1731,30 +1982,43 @@ export function drawWorldOpeningArchDoors(
   ctx.closePath();
   ctx.fill();
 
-  // Feathered radial volumetric dawn glow streaming softly through the opening gap (zero flat top edge!)
-  const rayAlpha = 0.14 + openU * 0.22 + voiceEnergy * 0.08;
-  const rayGrad = ctx.createLinearGradient(cx, floorY - 520, cx, floorY + 340);
-  rayGrad.addColorStop(0, "rgba(255, 238, 182, 0)");
-  rayGrad.addColorStop(0.32, `rgba(255, 238, 182, ${rayAlpha.toFixed(3)})`);
+  // Bright central specular sunrise reflection streak on polished marble threshold
+  const specCore = ctx.createLinearGradient(0, floorY, 0, floorY + 280);
+  specCore.addColorStop(0, `rgba(255, 252, 232, ${(0.28 + openU * 0.36).toFixed(3)})`);
+  specCore.addColorStop(1, "rgba(255, 238, 178, 0)");
+  ctx.fillStyle = specCore;
+  ctx.beginPath();
+  ctx.moveTo(cx - spillTopHalfW * 0.38, floorY);
+  ctx.lineTo(cx + spillTopHalfW * 0.38, floorY);
+  ctx.lineTo(cx + spillBotHalfW * 0.32, floorY + 280);
+  ctx.lineTo(cx - spillBotHalfW * 0.32, floorY + 280);
+  ctx.closePath();
+  ctx.fill();
+
+  // Feathered volumetric dawn god-beam streaming softly through the opening gap
+  const rayAlpha = 0.16 + openU * 0.24 + voiceEnergy * 0.08;
+  const rayGrad = ctx.createLinearGradient(cx, floorY - 520, cx, floorY + 360);
+  rayGrad.addColorStop(0, "rgba(255, 240, 188, 0)");
+  rayGrad.addColorStop(0.30, `rgba(255, 240, 188, ${rayAlpha.toFixed(3)})`);
   rayGrad.addColorStop(0.72, `rgba(255, 218, 130, ${(rayAlpha * 0.52).toFixed(3)})`);
   rayGrad.addColorStop(1, "rgba(255, 210, 110, 0)");
   ctx.fillStyle = rayGrad;
   ctx.beginPath();
   ctx.moveTo(cx - spillTopHalfW * 0.85, floorY - 520);
   ctx.lineTo(cx + spillTopHalfW * 0.85, floorY - 520);
-  ctx.lineTo(cx + spillBotHalfW * 0.9, floorY + 340);
-  ctx.lineTo(cx - spillBotHalfW * 0.9, floorY + 340);
+  ctx.lineTo(cx + spillBotHalfW * 0.9, floorY + 360);
+  ctx.lineTo(cx - spillBotHalfW * 0.9, floorY + 360);
   ctx.closePath();
   ctx.fill();
 
-  // Two gently swaying architectural mosque lanterns anchored seamlessly to the vaulted arch ribs (clear of top captions!)
+  // Two gently swaying architectural mosque lanterns anchored seamlessly to the vaulted arch ribs
   drawHangingMosqueLantern(ctx, 218 + cam.parallaxNormX * 32, 540, 115, 0.85, tSec, 0.3, voiceEnergy);
   drawHangingMosqueLantern(ctx, 862 + cam.parallaxNormX * 32, 540, 115, 0.85, tSec, 2.1, voiceEnergy);
-  helpers.drawGlowMotesLayer(ctx, tSec, 0.45 + openU * 0.4, true, cam.parallaxNormX * 28);
+  helpers.drawGlowMotesLayer(ctx, tSec, 0.48 + openU * 0.42, true, cam.parallaxNormX * 28);
 }
 
 // ============================================================================
-// WORLD 14: SABR_FOUNTAIN_RIPPLES_NIGHT (Real 60fps droplets, ripples & mosque lantern!)
+// WORLD 14: SABR_FOUNTAIN_RIPPLES_NIGHT (Real 60fps droplets, silky water caustics & mosque lantern!)
 // ============================================================================
 
 export function drawWorldFountainRipplesNight(
@@ -1773,46 +2037,81 @@ export function drawWorldFountainRipplesNight(
   const bg = ctx.createLinearGradient(0, -140, 0, waterHorizonY);
   bg.addColorStop(0, "#050912");
   bg.addColorStop(0.55, "#0D1A2B");
-  bg.addColorStop(1, "#13293A");
+  bg.addColorStop(1, "#142D40");
   ctx.fillStyle = bg;
   ctx.fillRect(-180, -180, W + 360, waterHorizonY + 220);
 
-  helpers.drawStarfield(ctx, tSec, 720, 0.65, cam.parallaxNormX * 14);
+  helpers.drawStarfield(ctx, tSec, 720, 0.68, cam.parallaxNormX * 14);
 
-  // Subtle shadowed courtyard stone arcade behind basin
+  // Sculpted shadowed courtyard stone arcade behind basin catching subtle golden lantern rim light
   ctx.save();
   ctx.translate(cam.parallaxNormX * 20, 0);
   for (let i = -1; i <= 3; i++) {
     const ax = 180 + i * 240;
     tracePointedIslamicArch(ctx, ax, waterHorizonY, 102, 410);
-    ctx.fillStyle = "#09111E";
+    ctx.fillStyle = "#08101C";
     ctx.fill();
-    ctx.strokeStyle = "#1E3044";
+    ctx.strokeStyle = "#22384E";
     ctx.lineWidth = 6;
+    ctx.stroke();
+    // Delicate warm inner arch edge catching lantern reflection
+    tracePointedIslamicArch(ctx, ax, waterHorizonY, 96, 402);
+    ctx.strokeStyle = "rgba(246, 206, 118, 0.14)";
+    ctx.lineWidth = 2;
     ctx.stroke();
   }
   // Overhead sculpted courtyard stone arch framing the lantern mount cleanly below the caption zone
-  ctx.strokeStyle = "#1B2A3E";
-  ctx.lineWidth = 14;
+  ctx.strokeStyle = "#1D2E42";
+  ctx.lineWidth = 15;
   ctx.beginPath();
   ctx.moveTo(140, 740);
   ctx.quadraticCurveTo(cx, 560, 940, 740);
   ctx.stroke();
+  ctx.strokeStyle = "rgba(245, 206, 118, 0.24)";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(148, 746);
+  ctx.quadraticCurveTo(cx, 568, 932, 746);
+  ctx.stroke();
   ctx.restore();
 
-  // 2. Carved basalt octagonal water basin rim & shimmering deep-teal reflection pool
+  // 2. Carved basalt octagonal water basin rim & deep reflective nocturnal teal pool
   const poolGrad = ctx.createLinearGradient(0, waterHorizonY, 0, H + 120);
-  poolGrad.addColorStop(0, "#0E2D3B");
-  poolGrad.addColorStop(0.35, "#0A212E");
-  poolGrad.addColorStop(0.75, "#071722");
-  poolGrad.addColorStop(1, "#040C14");
+  poolGrad.addColorStop(0, "#103242");
+  poolGrad.addColorStop(0.32, "#0B2330");
+  poolGrad.addColorStop(0.72, "#071722");
+  poolGrad.addColorStop(1, "#030A12");
   ctx.fillStyle = poolGrad;
   ctx.fillRect(-180, waterHorizonY, W + 360, H - waterHorizonY + 200);
 
-  // Carved stone basin coping edges framing left/right foreground
-  ctx.fillStyle = "#1A2533";
+  // Subtle softly rippled inverted reflections of the courtyard arches across the dark pool!
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-180, waterHorizonY + 34, W + 360, H - waterHorizonY);
+  ctx.clip();
+  ctx.globalAlpha = 0.24;
+  ctx.translate(cam.parallaxNormX * 20, waterHorizonY + 34);
+  ctx.scale(1, -0.58);
+  ctx.translate(0, -waterHorizonY);
+  for (let i = -1; i <= 3; i++) {
+    const ax = 180 + i * 240 + Math.sin(tSec * 1.4 + i) * 5;
+    tracePointedIslamicArch(ctx, ax, waterHorizonY, 102, 410);
+    ctx.fillStyle = "#04080E";
+    ctx.fill();
+    ctx.strokeStyle = "#2E4F69";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Carved beveled stone basin coping ledge framing horizon edge
+  const copeGrad = ctx.createLinearGradient(0, waterHorizonY, 0, waterHorizonY + 34);
+  copeGrad.addColorStop(0, "#2A394C");
+  copeGrad.addColorStop(0.35, "#1C2837");
+  copeGrad.addColorStop(1, "#101824");
+  ctx.fillStyle = copeGrad;
   ctx.strokeStyle = INK_DARK;
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 4.5;
   ctx.beginPath();
   ctx.moveTo(-180, waterHorizonY);
   ctx.lineTo(W + 180, waterHorizonY);
@@ -1821,8 +2120,10 @@ export function drawWorldFountainRipplesNight(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = "rgba(255, 224, 148, 0.22)";
+  ctx.fillRect(-180, waterHorizonY + 2, W + 360, 3);
 
-  // 3. HANGING GEOMETRIC PIERCED-BRASS MOSQUE LANTERN MOUNTED TO THE OVERHEAD ARCH (Zero Aladdin lamp, clear of captions!)
+  // 3. HANGING GEOMETRIC PIERCED-BRASS MOSQUE LANTERN MOUNTED TO THE OVERHEAD ARCH
   const lantern = drawHangingMosqueLantern(
     ctx,
     cx + cam.parallaxNormX * 20,
@@ -1834,21 +2135,60 @@ export function drawWorldFountainRipplesNight(
     voiceEnergy,
   );
 
-  // Shimmering broken water reflection of the lantern & crescent moon on the pool surface!
+  // 4. SILKY CINEMA NIGHT WATER REFLECTION:
+  // Soft vertical amber-gold glow column + 36 fine sinusoidal caustic shimmer threads (NO chunky flat bars!)
   const poolCenterY = 1455;
   ctx.save();
-  for (let s = 0; s < 16; s++) {
-    const sy = waterHorizonY + 65 + s * 36;
-    const wave = Math.sin(tSec * 3.4 - s * 0.65) * (18 + s * 2.2);
-    const halfW = Math.max(22, 130 - Math.abs(s - 6) * 14);
-    const alpha = Math.max(0.05, 0.34 - Math.abs(s - 6) * 0.035) * (0.85 + voiceEnergy * 0.3);
-    ctx.fillStyle = `rgba(255, 208, 104, ${alpha.toFixed(3)})`;
-    helpers.traceRoundedRect(ctx, lantern.bulbX + wave - halfW, sy, halfW * 2, 11, 5);
-    ctx.fill();
-  }
+  ctx.beginPath();
+  ctx.rect(-180, waterHorizonY + 34, W + 360, H - waterHorizonY);
+  ctx.clip();
+
+  // Soft vertical volumetric glow reflected in deep water directly under the swaying lantern (seamless zero-edge feather!)
+  ctx.save();
+  ctx.translate(lantern.bulbX, poolCenterY - 25);
+  ctx.scale(0.62, 1.0);
+  const refColGrad = ctx.createRadialGradient(0, -15, 16, 0, 0, 380);
+  refColGrad.addColorStop(0, `rgba(255, 224, 138, ${(0.34 + voiceEnergy * 0.12).toFixed(3)})`);
+  refColGrad.addColorStop(0.45, "rgba(240, 178, 72, 0.14)");
+  refColGrad.addColorStop(0.82, "rgba(240, 178, 72, 0.03)");
+  refColGrad.addColorStop(1, "rgba(240, 178, 72, 0)");
+  ctx.fillStyle = refColGrad;
+  ctx.fillRect(-420, -420, 840, 840);
   ctx.restore();
 
-  // 4. LIVE 60FPS FALLING WATER DROPLETS & CONCENTRIC EXPANDING RIPPLE RINGS!
+  // 36 fine, organically undulating caustic shimmer ribbons tapering smoothly toward edges
+  for (let s = 0; s < 36; s++) {
+    const u = s / 35; // 0 (near stone rim) -> 1 (foreground pool)
+    const sy = waterHorizonY + 48 + Math.pow(u, 1.18) * 610;
+    const distFromCenter = Math.abs(u - 0.42);
+    const envelope = Math.exp(-distFromCenter * distFromCenter * 8.5);
+    const wave1 = Math.sin(tSec * 3.1 - s * 0.58) * (10 + u * 26);
+    const wave2 = Math.cos(tSec * 2.2 + s * 1.15) * (6 + u * 12);
+    const halfW = (28 + envelope * 112) * (0.76 + 0.24 * Math.sin(tSec * 2.7 + s * 1.3));
+    const coreA = (0.08 + envelope * 0.44) * (0.86 + voiceEnergy * 0.24);
+    const lineH = 2.0 + u * 2.6;
+    const rx = lantern.bulbX + wave1 + wave2 * 0.4;
+
+    const shimGrad = ctx.createLinearGradient(rx - halfW, sy, rx + halfW, sy);
+    shimGrad.addColorStop(0, "rgba(255, 204, 96, 0)");
+    shimGrad.addColorStop(0.28, `rgba(255, 214, 118, ${(coreA * 0.62).toFixed(3)})`);
+    shimGrad.addColorStop(0.5, `rgba(255, 244, 198, ${coreA.toFixed(3)})`);
+    shimGrad.addColorStop(0.72, `rgba(255, 214, 118, ${(coreA * 0.62).toFixed(3)})`);
+    shimGrad.addColorStop(1, "rgba(255, 204, 96, 0)");
+
+    ctx.fillStyle = shimGrad;
+    ctx.fillRect(rx - halfW, sy - lineH * 0.5, halfW * 2, lineH);
+  }
+
+  // Subtle cool silvery-teal mist hovering gently along the stone water basin edge
+  const mistGrad = ctx.createLinearGradient(0, waterHorizonY + 34, 0, waterHorizonY + 135);
+  mistGrad.addColorStop(0, "rgba(130, 204, 224, 0.14)");
+  mistGrad.addColorStop(1, "rgba(130, 204, 224, 0)");
+  ctx.fillStyle = mistGrad;
+  ctx.fillRect(-180, waterHorizonY + 34, W + 360, 105);
+  ctx.restore();
+
+  // 5. LIVE 60FPS FALLING WATER DROPLETS & CONCENTRIC EXPANDING RIPPLE RINGS!
   const dropPeriod = 1.65;
   const dropPhase = (tSec % dropPeriod) / dropPeriod;
 
@@ -1856,31 +2196,51 @@ export function drawWorldFountainRipplesNight(
   if (dropPhase < 0.28) {
     const fallU = dropPhase / 0.28;
     const dy = lerp(waterHorizonY - 210, poolCenterY, fallU * fallU);
-    ctx.fillStyle = "#DFF7FF";
+    const dropGrad = ctx.createRadialGradient(cx - 2, dy, 1, cx, dy, 14);
+    dropGrad.addColorStop(0, "#FFFFFF");
+    dropGrad.addColorStop(0.5, "#DCF6FF");
+    dropGrad.addColorStop(1, "rgba(160, 226, 245, 0.6)");
+    ctx.fillStyle = dropGrad;
     ctx.beginPath();
-    ctx.moveTo(cx, dy - 16);
+    ctx.moveTo(cx, dy - 18);
     ctx.quadraticCurveTo(cx + 9, dy + 4, cx, dy + 11);
-    ctx.quadraticCurveTo(cx - 9, dy + 4, cx, dy - 16);
+    ctx.quadraticCurveTo(cx - 9, dy + 4, cx, dy - 18);
     ctx.fill();
   }
 
-  // 5 overlapping concentric ripples continuously expanding across the pool surface!
+  // 5 overlapping concentric ripples continuously expanding across the pool surface with bright crest glints!
   for (let r = 0; r < 5; r++) {
-    const rawCycles = (tSec - 0.28 * dropPeriod) / dropPeriod - r * 0.2;
-    const age = ((rawCycles % 1) + 1) % 1;
-    const u = age;
-    const rx = 28 + easeOutCubic(u) * 440;
+    const rawCycles = (tSec - 0.28 * dropPeriod) / dropPeriod - r * 0.28;
+    const age = ((rawCycles % 1.4) + 1.4) % 1.4;
+    if (age > 1.35) continue;
+    const u = age / 1.35;
+    const rx = 28 + easeOutCubic(u) * 455;
     const ry = rx * 0.31;
-    const alpha = Math.pow(1 - u, 1.45) * (0.68 + voiceEnergy * 0.2);
+    const alpha = Math.pow(1 - u, 1.42) * (0.72 + voiceEnergy * 0.2);
 
     ctx.save();
+    // Subtle dark trough shadow just outside ripple crest for realistic 3D water relief
+    ctx.strokeStyle = `rgba(2, 8, 14, ${(alpha * 0.45).toFixed(3)})`;
+    ctx.lineWidth = Math.max(1.5, (1 - u) * 7.5);
+    ctx.beginPath();
+    ctx.ellipse(cx, poolCenterY + 3, rx + 2, ry + 1.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Luminous golden / silver-teal crest ring
     ctx.strokeStyle =
       r % 2 === 0
-        ? `rgba(248, 214, 128, ${alpha.toFixed(3)})`
-        : `rgba(148, 224, 240, ${(alpha * 0.82).toFixed(3)})`;
-    ctx.lineWidth = Math.max(1.5, (1 - u) * 5.5);
+        ? `rgba(255, 224, 138, ${alpha.toFixed(3)})`
+        : `rgba(162, 232, 246, ${(alpha * 0.85).toFixed(3)})`;
+    ctx.lineWidth = Math.max(1.4, (1 - u) * 4.8);
     ctx.beginPath();
     ctx.ellipse(cx, poolCenterY, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Bright specular catch-light on front & back crests directly beneath lantern
+    ctx.strokeStyle = `rgba(255, 250, 220, ${(alpha * 0.82).toFixed(3)})`;
+    ctx.lineWidth = Math.max(1.2, (1 - u) * 3.2);
+    ctx.beginPath();
+    ctx.ellipse(cx, poolCenterY, rx, ry, 0, Math.PI * 0.38, Math.PI * 0.62);
     ctx.stroke();
     ctx.restore();
   }
@@ -1891,10 +2251,10 @@ export function drawWorldFountainRipplesNight(
     const spAlpha = 1 - spU;
     for (let k = -2; k <= 2; k++) {
       const sx = cx + k * (14 + spU * 28);
-      const sy = poolCenterY - Math.sin(spU * Math.PI) * (28 - Math.abs(k) * 5);
-      ctx.fillStyle = `rgba(255, 244, 206, ${spAlpha.toFixed(3)})`;
+      const sy = poolCenterY - Math.sin(spU * Math.PI) * (30 - Math.abs(k) * 5);
+      ctx.fillStyle = `rgba(255, 246, 212, ${spAlpha.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(sx, sy, 4 * (1 - spU * 0.5), 0, Math.PI * 2);
+      ctx.arc(sx, sy, 4.2 * (1 - spU * 0.5), 0, Math.PI * 2);
       ctx.fill();
     }
   }

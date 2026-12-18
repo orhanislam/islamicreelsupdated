@@ -2702,8 +2702,16 @@ function drawWorldMosqueCourtyard(
     ctx.fill();
     ctx.stroke();
 
-    // Subtle twilight rim highlight on left dome edge
-    ctx.strokeStyle = "rgba(130, 168, 215, 0.25)";
+    // Sculptural fluted dome ribs & twilight specular rim highlight
+    ctx.strokeStyle = "rgba(130, 168, 215, 0.16)";
+    ctx.lineWidth = 2.2;
+    for (const rOff of [-0.52, -0.22, 0.22, 0.52]) {
+      ctx.beginPath();
+      ctx.moveTo(dx + rx * rOff * 0.92, dy - 4);
+      ctx.quadraticCurveTo(dx + rx * rOff * 0.65, dy - ry * 0.62, dx, dy - ry * 1.12);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(155, 195, 240, 0.34)";
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(dx - rx + 10, dy - 8);
@@ -2719,6 +2727,15 @@ function drawWorldMosqueCourtyard(
 
     if (withFinial) {
       const tipY = dy - ry * 1.15;
+      // Soft golden aura around central dome crescent finial
+      const finGlow = ctx.createRadialGradient(dx, tipY - 52, 4, dx, tipY - 52, 56);
+      finGlow.addColorStop(0, "rgba(255, 224, 134, 0.42)");
+      finGlow.addColorStop(1, "rgba(255, 224, 134, 0)");
+      ctx.fillStyle = finGlow;
+      ctx.beginPath();
+      ctx.arc(dx, tipY - 52, 56, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.strokeStyle = "#F5CB69";
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -2735,15 +2752,22 @@ function drawWorldMosqueCourtyard(
   drawDome(720, 1135, 92, 86, false);
   drawDome(540, 1125, 188, 178, true);
 
-  // Mosque facade base wall
+  // Mosque facade base wall with carved cornice parapet trim
   const wallGrad = ctx.createLinearGradient(0, 1120, 0, FLOOR_Y);
-  wallGrad.addColorStop(0, "#192438");
+  wallGrad.addColorStop(0, "#1E2C44");
   wallGrad.addColorStop(1, "#0E1524");
   ctx.fillStyle = wallGrad;
   ctx.strokeStyle = INK_DARK;
   ctx.lineWidth = 4.6;
   ctx.fillRect(150, 1120, 780, FLOOR_Y - 1120);
   ctx.strokeRect(150, 1120, 780, FLOOR_Y - 1120);
+
+  // Subtle carved stone cornice band catching warm amber dusk rim light
+  ctx.fillStyle = "#293B58";
+  ctx.fillRect(142, 1114, 796, 16);
+  ctx.fillStyle = "rgba(248, 206, 112, 0.26)";
+  ctx.fillRect(142, 1114, 796, 3);
+  ctx.strokeRect(142, 1114, 796, 16);
 
   // Glowing amber arched windows along the mosque courtyard arcade!
   const windowXs = [245, 345, 442, 540, 638, 735, 835];
@@ -2755,44 +2779,72 @@ function drawWorldMosqueCourtyard(
     const wb = isCenterPortal ? FLOOR_Y : 1320;
 
     // Warm golden window halo
-    const wg = ctx.createRadialGradient(wx, wb - hh * 0.45, 8, wx, wb - hh * 0.45, hw * 3.1);
-    wg.addColorStop(0, "rgba(255, 206, 98, 0.34)");
+    const wg = ctx.createRadialGradient(wx, wb - hh * 0.45, 8, wx, wb - hh * 0.45, hw * 3.4);
+    wg.addColorStop(0, "rgba(255, 212, 112, 0.38)");
     wg.addColorStop(1, "rgba(255, 185, 70, 0)");
     ctx.fillStyle = wg;
     ctx.beginPath();
-    ctx.arc(wx, wb - hh * 0.45, hw * 3.1, 0, Math.PI * 2);
+    ctx.arc(wx, wb - hh * 0.45, hw * 3.4, 0, Math.PI * 2);
     ctx.fill();
 
-    // Glowing arched window glass
+    // Recessed architectural arch surround frame
+    drawPointedIslamicArchPath(ctx, wx, wb + 2, hw + 7, hh + 9);
+    ctx.fillStyle = "#101829";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(246, 204, 108, 0.34)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Glowing arched window glass with subtle gothic/islamic mullion tracery
     drawPointedIslamicArchPath(ctx, wx, wb, hw, hh);
     const glassGrad = ctx.createLinearGradient(wx, wb - hh, wx, wb);
-    glassGrad.addColorStop(0, "#FFE596");
+    glassGrad.addColorStop(0, "#FFF0B5");
     glassGrad.addColorStop(0.55, "#F2B64C");
-    glassGrad.addColorStop(1, "#C97D28");
+    glassGrad.addColorStop(1, "#C47824");
     ctx.fillStyle = glassGrad;
     ctx.fill();
     ctx.strokeStyle = INK_DARK;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3.8;
+    ctx.stroke();
+
+    // Delicate inner window transom bar
+    ctx.strokeStyle = "rgba(38, 22, 10, 0.38)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(wx, wb - hh + 12);
+    ctx.lineTo(wx, wb);
+    ctx.moveTo(wx - hw + 4, wb - hh * 0.48);
+    ctx.lineTo(wx + hw - 4, wb - hh * 0.48);
     ctx.stroke();
   }
   ctx.restore();
 
   // 4. Clean reflective marble courtyard tiles (y = 1385..1920)
   const tileGrad = ctx.createLinearGradient(0, FLOOR_Y, 0, H + 160);
-  tileGrad.addColorStop(0, "#1A2236");
+  tileGrad.addColorStop(0, "#1C263B");
   tileGrad.addColorStop(0.45, "#111726");
   tileGrad.addColorStop(1, "#080C15");
   ctx.fillStyle = tileGrad;
   ctx.fillRect(-200, FLOOR_Y, W + 400, H - FLOOR_Y + 220);
 
-  // Soft warm amber light reflections of the arched windows across the polished tiles
+  // Silky mirrored amber reflections of arched windows across polished marble tiles!
   for (let i = 0; i < windowXs.length; i++) {
     const wx = windowXs[i] + cam.parallaxNormX * 28;
-    const rg = ctx.createLinearGradient(wx, FLOOR_Y, wx, FLOOR_Y + 235);
-    rg.addColorStop(0, i === 3 ? "rgba(246, 188, 80, 0.28)" : "rgba(240, 175, 70, 0.14)");
+    const isPortal = i === 3;
+    const rw = isPortal ? 96 : 52;
+    const rh = isPortal ? 275 : 225;
+    const rg = ctx.createLinearGradient(wx, FLOOR_Y, wx, FLOOR_Y + rh);
+    rg.addColorStop(0, isPortal ? "rgba(255, 212, 110, 0.34)" : "rgba(246, 188, 82, 0.18)");
+    rg.addColorStop(0.45, isPortal ? "rgba(246, 184, 72, 0.16)" : "rgba(240, 175, 70, 0.08)");
     rg.addColorStop(1, "rgba(17, 23, 38, 0)");
     ctx.fillStyle = rg;
-    ctx.fillRect(wx - (i === 3 ? 42 : 24), FLOOR_Y, i === 3 ? 84 : 48, 235);
+    ctx.beginPath();
+    ctx.moveTo(wx - rw * 0.44, FLOOR_Y);
+    ctx.lineTo(wx + rw * 0.44, FLOOR_Y);
+    ctx.lineTo(wx + rw * 0.68, FLOOR_Y + rh);
+    ctx.lineTo(wx - rw * 0.68, FLOOR_Y + rh);
+    ctx.closePath();
+    ctx.fill();
   }
 
   // Perspective courtyard tile grout lines
@@ -3512,7 +3564,7 @@ function drawWorldDesertLantern(
   ctx.fill();
   ctx.restore();
 
-  // 3. Three Layered Cel-Shaded Sweeping Desert Dunes with Crisp Ink Contours
+  // 3. Three Layered Cel-Shaded Sweeping Desert Dunes with Lunar Rim Highlights & Atmospheric Depth
   // Layer A: Far moonlit dune ridge
   ctx.save();
   ctx.translate(cam.parallaxNormX * 22, 0);
@@ -3524,14 +3576,31 @@ function drawWorldDesertLantern(
   ctx.lineTo(W + 220, 1450);
   ctx.closePath();
   const d1 = ctx.createLinearGradient(0, 1085, 0, 1340);
-  d1.addColorStop(0, "#293854");
+  d1.addColorStop(0, "#2D3F5E");
   d1.addColorStop(1, "#162035");
   ctx.fillStyle = d1;
   ctx.fill();
   ctx.strokeStyle = "#0A0E18";
   ctx.lineWidth = 3.8;
   ctx.stroke();
+
+  // Crisp silver-blue lunar moonlight catching far dune crest
+  ctx.strokeStyle = "rgba(182, 214, 252, 0.28)";
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(-200, 1168);
+  ctx.bezierCurveTo(160, 1088, 420, 1178, 680, 1121);
+  ctx.bezierCurveTo(855, 1087, 995, 1125, W + 220, 1151);
+  ctx.stroke();
   ctx.restore();
+
+  // Soft atmospheric twilight mist band separating far dune from midground ridge
+  const desertHaze = ctx.createLinearGradient(0, 1160, 0, 1340);
+  desertHaze.addColorStop(0, "rgba(110, 146, 196, 0)");
+  desertHaze.addColorStop(0.55, "rgba(130, 162, 206, 0.14)");
+  desertHaze.addColorStop(1, "rgba(110, 146, 196, 0)");
+  ctx.fillStyle = desertHaze;
+  ctx.fillRect(-200, 1160, W + 400, 180);
 
   // Layer B: Mid S-curve desert dune
   ctx.save();
@@ -3544,7 +3613,7 @@ function drawWorldDesertLantern(
   ctx.lineTo(W + 220, 1650);
   ctx.closePath();
   const d2 = ctx.createLinearGradient(0, 1220, 0, 1540);
-  d2.addColorStop(0, "#3A3447");
+  d2.addColorStop(0, "#413A52");
   d2.addColorStop(0.55, "#252437");
   d2.addColorStop(1, "#181828");
   ctx.fillStyle = d2;
@@ -3552,9 +3621,18 @@ function drawWorldDesertLantern(
   ctx.strokeStyle = INK_DARK;
   ctx.lineWidth = 4.2;
   ctx.stroke();
+
+  // Subtle moonlight-to-amber ridge rim along mid dune
+  ctx.strokeStyle = "rgba(218, 202, 168, 0.24)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-200, 1288);
+  ctx.bezierCurveTo(120, 1221, 410, 1275, 690, 1351);
+  ctx.bezierCurveTo(875, 1399, 1005, 1323, W + 220, 1298);
+  ctx.stroke();
   ctx.restore();
 
-  // Layer C: Foreground warm lantern-lit sand dune
+  // Layer C: Foreground warm lantern-lit sand dune with wind-sculpted ripples
   ctx.save();
   ctx.translate(cam.parallaxNormX * 56, 0);
   ctx.beginPath();
@@ -3565,14 +3643,33 @@ function drawWorldDesertLantern(
   ctx.lineTo(W + 220, H + 220);
   ctx.closePath();
   const d3 = ctx.createLinearGradient(0, 1415, 0, H + 120);
-  d3.addColorStop(0, "#4E3A28");
-  d3.addColorStop(0.42, "#32251D");
-  d3.addColorStop(1, "#181312");
+  d3.addColorStop(0, "#59422D");
+  d3.addColorStop(0.42, "#35271E");
+  d3.addColorStop(1, "#161110");
   ctx.fillStyle = d3;
   ctx.fill();
   ctx.strokeStyle = INK_DARK;
   ctx.lineWidth = 4.6;
   ctx.stroke();
+
+  // Warm golden lantern rim catching foreground dune crest + delicate wind ripples
+  ctx.strokeStyle = "rgba(255, 216, 132, 0.28)";
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(-220, 1483);
+  ctx.bezierCurveTo(180, 1421, 520, 1413, 825, 1498);
+  ctx.bezierCurveTo(960, 1535, W + 80, 1523, W + 220, 1501);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255, 210, 132, 0.08)";
+  ctx.lineWidth = 2.2;
+  for (let r = 0; r < 4; r++) {
+    const ry = 1585 + r * 68;
+    ctx.beginPath();
+    ctx.moveTo(-140, ry);
+    ctx.bezierCurveTo(220, ry - 22, 620, ry + 26, W + 140, ry - 8);
+    ctx.stroke();
+  }
   ctx.restore();
 
   // 4. Perspective-tapered Winding Golden Glowing Path extending smoothly from bottom to sanctuary!
@@ -4071,6 +4168,9 @@ function renderWorldAndWeather(
     case "sabr_geometric_girih_dome":
       drawWorldGeometricGirihDome(ctx, beat, tSec, progress01, voiceEnergy, cam, LIVING_WORLD_HELPERS);
       break;
+    default:
+      drawWorldDesertLantern(ctx, beat, tSec, progress01, voiceEnergy, cam);
+      break;
   }
 
   // Additional beat-requested weather effects (avoiding double overlays on worlds with native weather/particles)
@@ -4470,6 +4570,18 @@ function renderBeatToContext(
     return { usedPlate: true, usedLive: false };
   }
   renderWorldAndWeather(ctx, beat, tSec, progress01, voiceEnergy);
+  // Cohesive theatrical finishing grade on procedural worlds (matches live-coded cinema scenes!)
+  drawOpticalEdgeVignette(ctx);
+  const procBloomA = 0.016 + clamp01(voiceEnergy) * 0.016 + clamp01(wordPulse01) * 0.024;
+  if (procBloomA > 0.005) {
+    ctx.save();
+    const pBloom = ctx.createRadialGradient(W * 0.5, H * 0.54, 50, W * 0.5, H * 0.54, 680);
+    pBloom.addColorStop(0, `rgba(255, 224, 152, ${procBloomA.toFixed(3)})`);
+    pBloom.addColorStop(1, "rgba(255, 224, 152, 0)");
+    ctx.fillStyle = pBloom;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
   return { usedPlate: false, usedLive: false };
 }
 

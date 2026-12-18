@@ -722,7 +722,9 @@ function resolveEffectiveGarmentMode(
 }
 
 function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId {
-  if (prop !== undefined) return prop;
+  if (prop !== undefined && prop !== "none") return prop;
+  // Preserve explicit prop="none" on Sunnah Salah (drawSabr2DPrayerRow draws a shared mosque carpet underneath)
+  if (prop === "none" && isSabrSalahAction(action)) return "none";
   switch (action) {
     case "walk_storm":
       return "umbrella_briefcase";
@@ -1937,23 +1939,23 @@ function buildActionPose(
     }
 
     default: {
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4);
+      const pelvis: Vec2 = { x: 0, y: -(THIGH_LEN + SHIN_LEN - 4) + breath * 1.1 };
       pose = {
-        pelvis: { x: 0, y: pelvisY },
+        pelvis,
         lowerSpineAngle: 0.03 + breath * 0.012,
         upperSpineAngle: 0.05 + breath * 0.015,
-        headAngle: 0.04 + breath * 0.01,
-        backThighAngle: 0.06,
-        backShinAngle: -0.06,
-        frontThighAngle: 0.10,
-        frontShinAngle: -0.08,
+        headAngle: 0.06 + voice * 0.02,
+        backThighAngle: -0.05,
+        backShinAngle: 0.06,
+        frontThighAngle: 0.08,
+        frontShinAngle: -0.06,
         backFootPitch: 0,
         frontFootPitch: 0,
-        backUpperArmAngle: -0.06,
-        backForearmAngle: 0.24,
+        backUpperArmAngle: -0.04,
+        backForearmAngle: 0.14,
         frontUpperArmAngle: 0.08,
-        frontForearmAngle: 0.32,
-        hipStaggerX: 5,
+        frontForearmAngle: 0.24,
+        hipStaggerX: 6,
         shoulderStaggerX: 4,
       };
       break;
@@ -2617,19 +2619,39 @@ function drawGroundShadow(
     ? Math.max(sk.backHeel.x, sk.backToe.x, sk.frontHeel.x, sk.frontToe.x, sk.frontKnee.x, sk.headCenter.x + sk.headRx * 0.6)
     : Math.max(sk.backHeel.x, sk.backToe.x, sk.frontHeel.x, sk.frontToe.x);
   const cx = (minX + maxX) * 0.5;
-  const baseHalfW = Math.max(36 * sk.scale, (maxX - minX) * 0.56 + 20 * sk.scale);
+  const baseHalfW = Math.max(40 * sk.scale, (maxX - minX) * 0.58 + 24 * sk.scale);
   const rx = action === "sit_bench_wait" ? baseHalfW * 1.35 : baseHalfW;
-  const ry = 9.5 * sk.scale;
+  const ry = 11.0 * sk.scale;
 
   ctx.save();
-  const grad = ctx.createRadialGradient(cx, sk.floorY, rx * 0.1, cx, sk.floorY, rx);
-  grad.addColorStop(0, "rgba(8, 12, 20, 0.34)");
-  grad.addColorStop(0.65, "rgba(8, 12, 20, 0.16)");
-  grad.addColorStop(1, "rgba(8, 12, 20, 0.0)");
+  // Layer 1: Wide soft ambient floor shadow penumbra
+  const grad = ctx.createRadialGradient(cx, sk.floorY + 1.5 * sk.scale, rx * 0.12, cx, sk.floorY + 1.5 * sk.scale, rx);
+  grad.addColorStop(0, "rgba(6, 9, 16, 0.38)");
+  grad.addColorStop(0.62, "rgba(6, 9, 16, 0.18)");
+  grad.addColorStop(1, "rgba(6, 9, 16, 0.0)");
   ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.ellipse(cx, sk.floorY + 1.5 * sk.scale, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // Layer 2: Tight per-foot ground-contact occlusion ellipses (soften naturally when a foot lifts mid-stride!)
+  const feet = [
+    { heel: sk.backHeel, toe: sk.backToe },
+    { heel: sk.frontHeel, toe: sk.frontToe },
+  ];
+  for (const ft of feet) {
+    const lowY = Math.max(ft.heel.y, ft.toe.y);
+    const liftPx = Math.max(0, sk.floorY - lowY);
+    const groundContact = clamp01(1 - liftPx / (46 * sk.scale));
+    if (groundContact <= 0.05) continue;
+    const fx = (ft.heel.x + ft.toe.x) * 0.5;
+    const frx = (19 + (1 - groundContact) * 9) * sk.scale;
+    const fry = 4.6 * sk.scale;
+    ctx.fillStyle = `rgba(4, 7, 13, ${(0.36 * groundContact * groundContact).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(fx, sk.floorY + 1.5 * sk.scale, frx, fry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -4767,8 +4789,12 @@ function drawFlowingThobeGarment(
   ctx.save();
   const anchors = traceFlowingThobeSubpath(ctx, sk, opts.action, opts.tSec, true);
 
-  // 1. Primary lit fabric fill
-  ctx.fillStyle = pal.main;
+  // 1. Primary lit fabric fill with subtle top-to-hem volumetric cloth shading
+  const thobeGrad = ctx.createLinearGradient(0, anchors.cFront.y - 12 * s, 0, anchors.hemFront.y + 12 * s);
+  thobeGrad.addColorStop(0, pal.main);
+  thobeGrad.addColorStop(0.76, pal.main);
+  thobeGrad.addColorStop(1, pal.shadow);
+  ctx.fillStyle = thobeGrad;
   ctx.fill();
 
   // 2. Clipped 3-tone graphic-novel cel shading & flowing fabric folds
@@ -4805,7 +4831,7 @@ function drawFlowingThobeGarment(
   ctx.fillStyle = pal.deepFold;
   ctx.fill();
 
-  // Warm key-light rim highlight along front chest-to-hem edge
+  // Warm lantern/dawn key-light rim highlight along front chest-to-hem edge
   ctx.beginPath();
   ctx.moveTo(anchors.cFront.x, anchors.cFront.y);
   ctx.quadraticCurveTo(
@@ -4818,6 +4844,20 @@ function drawFlowingThobeGarment(
   ctx.lineWidth = 6.5 * s;
   ctx.lineCap = "round";
   ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255, 224, 148, 0.42)";
+  ctx.lineWidth = 3.2 * s;
+  ctx.stroke();
+
+  // Subtle woven golden collar-to-chest thobe placket
+  ctx.strokeStyle = pal.trim;
+  ctx.globalAlpha = 0.52;
+  ctx.lineWidth = 2.4 * s;
+  ctx.beginPath();
+  ctx.moveTo(lerp(anchors.cBack.x, anchors.cFront.x, 0.78), anchors.cFront.y + 3 * s);
+  ctx.lineTo(lerp(anchors.mBack.x, anchors.mFront.x, 0.78), anchors.mFront.y + 18 * s);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
 
   // Two delicate vertical fabric drape pleat lines
   ctx.strokeStyle = pal.deepFold;
@@ -4835,7 +4875,7 @@ function drawFlowingThobeGarment(
 
   // Subtle woven golden hem trim band just above bottom edge
   ctx.strokeStyle = pal.trim;
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = 0.58;
   ctx.lineWidth = 2.6 * s;
   ctx.beginPath();
   ctx.moveTo(anchors.hemBack.x - f * 6 * s, anchors.hemBack.y - 7 * s);
@@ -5738,8 +5778,19 @@ function drawCelOutlinedActor(
   ctx.ellipse(0, 0, sk.headRx * 1.05, sk.headRy * 1.05, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Lit primary dome shifted toward key light (front-upper)
-  ctx.fillStyle = CEL_PALETTE.frontFill;
+  // Lit primary dome shifted toward key light (front-upper) with warm ambient blend
+  const headDomeGrad = ctx.createRadialGradient(
+    sk.facing * sk.headRx * 0.34,
+    -sk.headRy * 0.24,
+    sk.headRx * 0.08,
+    sk.facing * sk.headRx * 0.16,
+    -sk.headRy * 0.10,
+    sk.headRx * 1.15,
+  );
+  headDomeGrad.addColorStop(0, "#FFFDF7");
+  headDomeGrad.addColorStop(0.56, CEL_PALETTE.frontFill);
+  headDomeGrad.addColorStop(1, CEL_PALETTE.frontShadow);
+  ctx.fillStyle = headDomeGrad;
   ctx.beginPath();
   ctx.ellipse(
     sk.facing * sk.headRx * 0.24,
@@ -5752,13 +5803,25 @@ function drawCelOutlinedActor(
   );
   ctx.fill();
 
-  // Subtle specular rim highlight arc on front-upper temple
+  // Warm golden edge rim arc catching lantern / dawn ambient light on outer front temple (0 dark pixels!)
+  ctx.strokeStyle = "rgba(255, 232, 168, 0.52)";
+  ctx.lineWidth = Math.max(2.2, 3.2 * sk.scale);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  if (sk.facing > 0) {
+    ctx.ellipse(0, 0, sk.headRx - 1.6 * sk.scale, sk.headRy - 1.6 * sk.scale, 0, -Math.PI * 0.42, Math.PI * 0.22);
+  } else {
+    ctx.ellipse(0, 0, sk.headRx - 1.6 * sk.scale, sk.headRy - 1.6 * sk.scale, 0, Math.PI * 0.78, Math.PI * 1.42);
+  }
+  ctx.stroke();
+
+  // Subtle specular highlight sheen on front-upper temple
   ctx.beginPath();
   ctx.ellipse(
     sk.facing * sk.headRx * 0.46,
     -sk.headRy * 0.28,
-    sk.headRx * 0.24,
-    sk.headRy * 0.34,
+    sk.headRx * 0.22,
+    sk.headRy * 0.30,
     sk.facing * -0.25,
     0,
     Math.PI * 2,

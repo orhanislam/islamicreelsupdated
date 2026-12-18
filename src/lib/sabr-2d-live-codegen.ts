@@ -509,8 +509,8 @@ export async function compileSabrLiveCode(
           ctx.restore();
         }
 
-        // Screen-space studio finishing pass (optical vignette, top caption veil, subtle Kalima-Sync glow)
-        applySabrStudioCinemaGrade(ctx, { voice: safeVoice, pulse: safePulse });
+        // Screen-space studio finishing pass (optical vignette, top caption veil, subtle Kalima-Sync glow & air motes)
+        applySabrStudioCinemaGrade(ctx, { voice: safeVoice, pulse: safePulse, tSec: safeT });
       } finally {
         ctx.restore();
       }
@@ -1113,6 +1113,10 @@ MANDATORY 4-PLANE 2.5D STUDIO COMPOSITION PATTERN (ZERO PRE-RECORDED ACTIONS!):
      * For Sunnah Salah pillars ONLY, set \`locomotion\` to \`"salah_qiyam"\`, \`"salah_ruku"\`, \`"salah_sujood"\`, or \`"salah_jalsah"\` so authentic Bukhari 822 Salah fiqh is preserved!
 4. PLANE 4 — CLOSE 2.5D FOREGROUND FRAMING, PARTICLES & KALIMA-SYNC PULSE:
    - Finish with \`api.foreground(...)\` (unless \`bokeh_only\`), \`api.particles(...)\`, and \`api.bokeh(...)\`, using \`api.pulse\` subtly to breathe warm highlights in sync with spoken words!
+   - STUDIO CINEMA CRAFT STANDARDS:
+     * MOTIVATED LIGHTING & RIM CONTRAST: Every focal prop or architecture MUST connect to a clear light source (\`api.celestial\`, \`api.lightShafts\`, \`api.hangingLantern\`, \`api.candle\`, or \`api.glow\`) with \`rimHex\` edge highlights and zero flat unshaded polygons!
+     * GROUNDED WEIGHT: Every custom floor/table prop drawn via \`api.inkShape\` MUST include a soft translucent dark contact shadow ellipse directly underneath it!
+     * SMOOTH C1 EASING & ANTICIPATION: Always drive camera and focal motion with \`api.easeInOut(p)\`, \`api.easeOut(p)\`, or \`api.smoothstep(...)\` — never stiff robotic linear jumps!
 5. STRICT SALAFI HALAL & SANDBOX SAFETY (AUDITED LIVE BY SALAFI INSPECTOR — INSTANT REJECTION IF VIOLATED!):
    - If \`allowActor=FALSE\` -> NEVER call \`api.poseActor(...)\` or \`api.actor(...)\`!
    - NEVER hand-draw human heads or bodies with \`api.inkShape\`/\`ctx.arc\`!

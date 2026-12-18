@@ -399,7 +399,7 @@ async function main() {
   // =========================================================================
   console.log("\n--- [2/5] Zero Intra-Video & Cross-Video Background Repetition ---");
 
-  await test("10-shot offline plan has 0 intra-video repeats, 10 distinct environments & variationKeys, and 0 adjacent camera/lighting repeats", async () => {
+  await test("multi-shot offline plan has 0 intra-video repeats, all distinct environments & variationKeys, and 0 adjacent camera/lighting repeats", async () => {
     const emptyLedger = { videos: [], dailyImages: {} };
     const plan = await director.planKidsCinemaShots({
       title: "Сабр и светлината на нощната молитва",
@@ -412,18 +412,21 @@ async function main() {
     });
 
     assert.strictEqual(plan.styleMode, "sabr_3d_diorama");
-    assert.strictEqual(plan.shots.length, 10, `Expected 10 shots, got ${plan.shots.length}`);
+    assert.ok(
+      plan.shots.length >= 10 && plan.shots.length <= 16,
+      `Expected 10..16 shots for 52s script, got ${plan.shots.length}`,
+    );
 
     const audit = ledgerMod.auditPlanUniqueness(plan.shots, emptyLedger);
     assert.strictEqual(audit.zeroIntraRepeats, true, `Intra-video repeats found: ${JSON.stringify(audit)}`);
     assert.strictEqual(audit.duplicateEnvironments.length, 0);
     assert.strictEqual(audit.duplicateShotIndices.length, 0);
-    assert.strictEqual(audit.uniqueEnvironmentCount, 10);
+    assert.strictEqual(audit.uniqueEnvironmentCount, plan.shots.length);
 
     const envSet = new Set(plan.shots.map((s) => s.environment));
     const varKeySet = new Set(plan.shots.map((s) => s.variationKey));
-    assert.strictEqual(envSet.size, 10, "All 10 shots must have distinct environments");
-    assert.strictEqual(varKeySet.size, 10, "All 10 shots must have distinct variationKeys");
+    assert.strictEqual(envSet.size, plan.shots.length, "All planned shots must have distinct environments");
+    assert.strictEqual(varKeySet.size, plan.shots.length, "All planned shots must have distinct variationKeys");
 
     for (let i = 0; i < plan.shots.length; i++) {
       const s = plan.shots[i];

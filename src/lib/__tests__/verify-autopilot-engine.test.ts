@@ -267,15 +267,19 @@ async function testViralCoverGenerationAndVideoEmbedding() {
     throw new Error(`MP4 container does not contain attached_pic cover stream: ${probeOut}`);
   }
 
-  // 3. Test Upload-Post cover staging via MCP
-  const testApiKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6Im5heWRlbnRhc2hrb3ZAZ21haWwuY29tIiwiZXhwIjo0OTQ2NTcwMTE5LCJqdGkiOiJkY2U1Yzg3Yi03NzQ2LTRlOWEtYjg2ZS1lYzdkNjk1MjBjOTcifQ.SQviBwJALtBFxyEG7pL2Aou09bRpE2LqRyySdJ7gVlE";
-  const stagedUrl = await stageCoverImageViaUploadPostDirect({
-    coverBuffer: thumb.buffer,
-    apiKey: testApiKey,
-  });
+  // 3. Test Upload-Post cover staging via MCP (requires UPLOAD_POST_API_KEY env var)
+  const testApiKey = (process.env.UPLOAD_POST_API_KEY || "").trim();
+  if (testApiKey) {
+    const stagedUrl = await stageCoverImageViaUploadPostDirect({
+      coverBuffer: thumb.buffer,
+      apiKey: testApiKey,
+    });
 
-  if (!stagedUrl || !stagedUrl.startsWith("https://")) {
-    throw new Error(`Expected valid HTTPS staged cover URL, got: ${stagedUrl}`);
+    if (!stagedUrl || !stagedUrl.startsWith("https://")) {
+      throw new Error(`Expected valid HTTPS staged cover URL, got: ${stagedUrl}`);
+    }
+  } else {
+    console.log("  ℹ️ Skipping live Upload-Post cover staging test (UPLOAD_POST_API_KEY not set).");
   }
 
   // Cleanup test artifacts

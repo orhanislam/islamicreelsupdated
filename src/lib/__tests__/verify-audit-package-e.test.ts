@@ -172,7 +172,7 @@ async function runPackageEVerification() {
       const spoofedIp = getClientIpFromRequest(spoofedCfReq);
       assert.notStrictEqual(spoofedIp, "127.0.0.1");
       assert.notStrictEqual(spoofedIp, "local");
-      assert.ok(spoofedIp.startsWith("hdr-loopback:"), `Expected hdr-loopback prefix, got ${spoofedIp}`);
+      assert.strictEqual(spoofedIp, "spoofed-loopback", `Expected spoofed-loopback sentinel, got ${spoofedIp}`);
 
       resetPublicApiRateLimit();
       let blockedSpoofed = false;

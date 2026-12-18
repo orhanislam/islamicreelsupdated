@@ -190,7 +190,7 @@ const BG_CONJUNCTIONS = new Set(["И", "ИЛИ", "А", "НО", "ДА", "ЧЕ"]);
  *  - Tier 3 (`climaxGold`): Tall condensed brushed-gold climax keyword(s), e.g. "БЛАГОДАРНОСТ"
  */
 export function splitEditorialCoverTitle(rawTitle: string): EditorialCoverTiers {
-  let clean = String(rawTitle || "")
+  const clean = String(rawTitle || "")
     .replace(/^["„“”'«»\s:\-–—•✦✨📖📜]+|["„“”'«»\s:\-–—•✦✨📖📜]+$/gu, "")
     .replace(/^\s*\[[^\]]*\]\s*/g, "")
     .replace(/^["„“”'«»\s:\-–—•✦✨📖📜]+|["„“”'«»\s:\-–—•✦✨📖📜]+$/gu, "")
