@@ -490,17 +490,6 @@ const FORBIDDEN_STORE_JS_PATTERNS: ReadonlyArray<{ re: RegExp; label: string }> 
   { re: /\b(?:fillText|strokeText)\s*\(/, label: "forbidden_raw_text_use_api_comicBadge" },
 ];
 
-function createSafeMath(): Record<string, unknown> {
-  const m: Record<string, unknown> = Object.create(null);
-  for (const k of Object.getOwnPropertyNames(Math)) {
-    if (k === "random" || k === "constructor" || k === "__proto__") continue;
-    m[k] = (Math as any)[k];
-  }
-  return Object.freeze(m);
-}
-
-const SAFE_MATH = createSafeMath();
-
 const BLOCKED_STORE_SANDBOX_PROPS = new Set<string | symbol>([
   "constructor",
   "__proto__",
@@ -538,6 +527,8 @@ function wrapStoreSandboxValue<T>(value: T, seen = new WeakMap<object, any>()): 
       if (BLOCKED_STORE_SANDBOX_PROPS.has(prop)) return undefined;
       const v = Reflect.get(target, prop, target);
       if (typeof v === "function") {
+        // Avoid double-wrapping already-proxied functions and preserve Proxy invariants on frozen targets (e.g. SAFE_MATH)
+        if (storeSandboxProxyToRaw.has(v)) return v;
         return wrapStoreSandboxValue(
           function (...args: any[]) {
             const ret = v.apply(target, args.map(unwrapStoreSandboxValue));
@@ -547,6 +538,7 @@ function wrapStoreSandboxValue<T>(value: T, seen = new WeakMap<object, any>()): 
         );
       }
       if (v && typeof v === "object") {
+        if (storeSandboxProxyToRaw.has(v)) return v;
         return wrapStoreSandboxValue(v, seen);
       }
       return v;
@@ -568,6 +560,18 @@ function wrapStoreSandboxValue<T>(value: T, seen = new WeakMap<object, any>()): 
   storeSandboxProxyToRaw.set(proxy, obj);
   return proxy as unknown as T;
 }
+
+function createSafeMath(): Record<string, unknown> {
+  const m: Record<string, unknown> = Object.create(null);
+  for (const k of Object.getOwnPropertyNames(Math)) {
+    if (k === "random" || k === "constructor" || k === "__proto__") continue;
+    const val = (Math as any)[k];
+    m[k] = typeof val === "function" ? wrapStoreSandboxValue(val) : val;
+  }
+  return Object.freeze(m);
+}
+
+const SAFE_MATH = createSafeMath();
 
 function createGuardedStoreCanvasCtx(rawCtx: any): { ctx: any; unwindSaves: () => void } {
   let localSaveDepth = 0;

@@ -181,7 +181,95 @@ async function runTests() {
     assert.equal(stdRes.requestedTier, "standard");
     assert.equal(calls5.length, 1);
     assert.equal(calls5[0].body.serviceTier, undefined);
-    console.log("✅ 5/5: GEMINI_SERVICE_TIER=standard override verified.");
+    console.log("✅ 5/7: GEMINI_SERVICE_TIER=standard override verified.");
+
+    // 7. Per-model Flex circuit breaker: 2 consecutive 503s pause Flex for that model only
+    delete process.env.GEMINI_SERVICE_TIER;
+    resetGeminiUsageSummary();
+    const calls6: Array<{ url: string; body: any }> = [];
+    globalThis.fetch = (async (url: any, init: any) => {
+      const parsed = JSON.parse(String(init?.body || "{}"));
+      calls6.push({ url: String(url), body: parsed });
+      if (String(url).includes("gemini-4-hydrogen") && parsed.serviceTier === "flex") {
+        return makeJsonResponse(503, { error: { message: "Flex overloaded" } });
+      }
+      return makeJsonResponse(200, { ok: true });
+    }) as any;
+
+    // Calls 1 & 2 hit Flex 503 -> fallback to Standard (4 total fetch calls)
+    await postGeminiGenerateContentWithFlexFallback({
+      model: "gemini-4-hydrogen",
+      apiKey: "test-key",
+      body: { contents: [{ parts: [{ text: "1" }] }] },
+      timeoutMs: 2000,
+    });
+    await postGeminiGenerateContentWithFlexFallback({
+      model: "gemini-4-hydrogen",
+      apiKey: "test-key",
+      body: { contents: [{ parts: [{ text: "2" }] }] },
+      timeoutMs: 2000,
+    });
+    assert.equal(calls6.length, 4, "First two 503s should try Flex then Standard");
+
+    // Call 3 on same model must bypass Flex completely (only 1 fetch, standard directly)
+    const call3Res = await postGeminiGenerateContentWithFlexFallback({
+      model: "gemini-4-hydrogen",
+      apiKey: "test-key",
+      body: { contents: [{ parts: [{ text: "3" }] }] },
+      timeoutMs: 2000,
+    });
+    assert.equal(call3Res.requestedTier, "standard");
+    assert.equal(calls6.length, 5, "Circuit-open model must skip Flex and issue only 1 Standard request");
+    assert.equal(calls6[4].body.serviceTier, undefined);
+
+    // Different model (e.g. TTS) must STILL use Flex and save 50%
+    const ttsRes = await postGeminiGenerateContentWithFlexFallback({
+      model: "gemini-3.8-flash-tts",
+      apiKey: "test-key",
+      body: { contents: [{ parts: [{ text: "tts" }] }] },
+      timeoutMs: 2000,
+    });
+    assert.equal(ttsRes.requestedTier, "flex", "Circuit breaker must be per-model, leaving TTS Flex active");
+    assert.equal(calls6.length, 6);
+    assert.equal(calls6[5].body.serviceTier, "flex");
+    console.log("✅ 6/7: Per-model Flex circuit breaker on repeated 503s verified.");
+
+    // 8. Single Flex timeout opens circuit immediately for that model
+    resetGeminiUsageSummary();
+    const calls7: Array<{ body: any }> = [];
+    globalThis.fetch = (async (_url: any, init: any) => {
+      const parsed = JSON.parse(String(init?.body || "{}"));
+      calls7.push({ body: parsed });
+      if (parsed.serviceTier === "flex") {
+        // Wait until AbortController aborts the Flex request
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        });
+      }
+      return makeJsonResponse(200, { ok: true });
+    }) as any;
+
+    const to1 = await postGeminiGenerateContentWithFlexFallback({
+      model: "gemini-4-carbon",
+      apiKey: "test-key",
+      body: { contents: [{ parts: [{ text: "slow" }] }] },
+      timeoutMs: 1000,
+      flexTimeoutMs: 1000,
+    });
+    assert.equal(to1.requestedTier, "standard");
+    assert.equal(calls7.length, 2, "First timeout should try Flex then Standard");
+
+    const to2 = await postGeminiGenerateContentWithFlexFallback({
+      model: "gemini-4-carbon",
+      apiKey: "test-key",
+      body: { contents: [{ parts: [{ text: "next" }] }] },
+      timeoutMs: 1000,
+      flexTimeoutMs: 1000,
+    });
+    assert.equal(to2.requestedTier, "standard");
+    assert.equal(calls7.length, 3, "After a Flex timeout, next call on same model must go directly to Standard");
+    assert.equal(calls7[2].body.serviceTier, undefined);
+    console.log("✅ 7/7: Per-model Flex circuit breaker on timeout verified.");
 
     console.log("\n🎉 ALL GEMINI FLEX TIER TESTS PASSED!");
   } finally {

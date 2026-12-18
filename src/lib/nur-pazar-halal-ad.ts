@@ -1710,7 +1710,7 @@ export async function transcribeNarrationWithGemini(audioPath: string): Promise<
         model,
         apiKey,
         timeoutMs: 60_000,
-        flexMinTimeoutMs: 85_000,
+        flexTimeoutMs: 30_000,
         body: {
           contents: [
             {

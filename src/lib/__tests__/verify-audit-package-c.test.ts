@@ -32,16 +32,25 @@ async function runTests() {
     const canvas = createCanvas(1080, 1920);
     const ctx = canvas.getContext("2d");
 
-    // 1a. Sabr live code: host constructor escape via api/ctx/gradient MUST be blocked
+    // 1a. Sabr live code: host constructor escape via api/ctx/gradient/Math MUST be blocked, while Math.sin/cos/PI work cleanly
     const sabrCompiled = await compileSabrLiveCode(
       `
       const c1 = api.lerp["const" + "ructor"];
       const c2 = ctx["const" + "ructor"];
       const grad = ctx.createLinearGradient(0, 0, 0, 200);
       const c3 = grad["const" + "ructor"];
+      const c4 = Math["const" + "ructor"];
+      const c5 = Math.cos["const" + "ructor"];
       const protoApi = Object.getPrototypeOf(api);
-      if (c1 || c2 || c3 || protoApi !== null) {
-        throw new Error("SANDBOX_ESCAPE_EXPOSED:" + [Boolean(c1), Boolean(c2), Boolean(c3), String(protoApi)].join(","));
+      const protoMath = Object.getPrototypeOf(Math);
+      const protoCos = Object.getPrototypeOf(Math.cos);
+      if (c1 || c2 || c3 || c4 || c5 || protoApi !== null || protoMath !== null || protoCos !== null) {
+        throw new Error("SANDBOX_ESCAPE_EXPOSED:" + [Boolean(c1), Boolean(c2), Boolean(c3), Boolean(c4), Boolean(c5), String(protoApi), String(protoMath), String(protoCos)].join(","));
+      }
+      const { cos, sin, PI } = Math;
+      const trigCheck = Math.abs(Math.cos(0) - 1) + Math.abs(Math.sin(PI / 2) - 1) + Math.abs(cos(PI) + 1) + Math.abs(sin(0));
+      if (trigCheck > 1e-6) {
+        throw new Error("MATH_PROXY_BROKEN:" + trigCheck);
       }
       // Verify native @napi-rs/canvas gradient works through proxy unwrapping
       grad.addColorStop(0, "#102030");
@@ -76,15 +85,19 @@ async function runTests() {
     assert.equal(afterTransform.e, beforeTransform.e, "Leaked ctx.save() + translate must be unwound in Sabr sandbox");
     assert.equal(afterTransform.f, beforeTransform.f, "Leaked ctx.save() + translate Y must be unwound in Sabr sandbox");
 
-    // 1b. Nur Pazar live code: same sandbox escape checks + native gradient + leaked save unwind
+    // 1b. Nur Pazar live code: same sandbox escape checks + Math.sin/cos + native gradient + leaked save unwind
     const nurCompiled = await compileNurPazarLiveShotCode(
       `
       const c1 = api.lerp["const" + "ructor"];
       const c2 = ctx["const" + "ructor"];
       const g = ctx.createLinearGradient(0, 0, 100, 100);
       const c3 = g["const" + "ructor"];
-      if (c1 || c2 || c3) {
+      const c4 = Math.sin["const" + "ructor"];
+      if (c1 || c2 || c3 || c4 || Object.getPrototypeOf(Math.sin) !== null) {
         throw new Error("NUR_SANDBOX_ESCAPE_EXPOSED");
+      }
+      if (Math.abs(Math.sin(Math.PI / 2) - 1) > 1e-6 || Math.abs(Math.cos(0) - 1) > 1e-6) {
+        throw new Error("NUR_MATH_PROXY_BROKEN");
       }
       g.addColorStop(0, "#201810");
       g.addColorStop(1, "#806030");
@@ -110,7 +123,7 @@ async function runTests() {
     assert.equal(afterNur.e, beforeNur.e, "Leaked ctx.save() must be unwound in Nur Pazar sandbox");
     assert.equal(afterNur.f, beforeNur.f, "Leaked ctx.save() Y must be unwound in Nur Pazar sandbox");
 
-    console.log("  [OK] 1. Sabr & Nur Pazar VM sandboxes block constructor escape, unwrap gradients, and unwind ctx.save()");
+    console.log("  [OK] 1. Sabr & Nur Pazar VM sandboxes allow Math.sin/cos, block constructor escape, unwrap gradients, and unwind ctx.save()");
   }
 
   // ---------------------------------------------------------------------------

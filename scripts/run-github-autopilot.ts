@@ -394,10 +394,10 @@ async function main() {
   const runStartMs = Date.now();
   const baseTimeoutMin = Math.max(
     14,
-    Number(process.env.AUTOPILOT_RENDER_TIMEOUT_MIN || 20),
+    Number(process.env.AUTOPILOT_RENDER_TIMEOUT_MIN || 24),
   );
   const baseDeadlineMs = runStartMs + baseTimeoutMin * 60 * 1000;
-  const hardDeadlineMs = runStartMs + Math.max(baseTimeoutMin + 10, 30) * 60 * 1000;
+  const hardDeadlineMs = runStartMs + Math.max(baseTimeoutMin + 7, 31) * 60 * 1000;
   // Prevent starting a brand-new QA self-repair pass if fewer than 6 minutes remain in base budget
   process.env.NUR_QA_REPAIR_DEADLINE_MS = String(baseDeadlineMs - 6 * 60 * 1000);
 
@@ -424,9 +424,11 @@ async function main() {
 
   let finalJobs: any[] = [];
   let loggedGraceOnce = false;
+  let lastProgressSignature = "";
+  let lastProgressChangeMs = Date.now();
 
   try {
-    // 5. Wait for backgroundRenderQueue (and Post-Render QA + TikTok upload) with publish grace window
+    // 5. Wait for backgroundRenderQueue (and Post-Render QA + TikTok upload) with active-progress & publish grace window
     while (Date.now() < hardDeadlineMs) {
       const allJobs = await listServerRenderJobsDirect();
       const tracked = cycleRes.jobIds.map((id) => allJobs.find((j) => j.id === id)).filter(Boolean);
@@ -437,21 +439,33 @@ async function main() {
         break;
       }
 
+      const progressSignature = tracked
+        .map((j) => `${j.id}:${j.status}:${typeof j?.progressPercent === "number" ? j.progressPercent : -1}`)
+        .join("|");
+      if (progressSignature !== lastProgressSignature) {
+        lastProgressSignature = progressSignature;
+        lastProgressChangeMs = Date.now();
+      }
+
+      const activelyProgressing =
+        pending.some((j) => typeof j?.progressPercent === "number" && j.progressPercent >= 25) &&
+        Date.now() - lastProgressChangeMs <= 90_000;
       const activelyFinalizing =
         isTikTokDirectUploadBusy() ||
-        pending.some((j) => typeof j?.progressPercent === "number" && j.progressPercent >= 95);
+        pending.some((j) => typeof j?.progressPercent === "number" && j.progressPercent >= 90) ||
+        activelyProgressing;
 
       if (Date.now() >= baseDeadlineMs) {
         if (!activelyFinalizing) {
           console.warn(
-            `⚠️ Base ${baseTimeoutMin}m timeout reached and no job is finalizing/publishing -> stopping poll.`,
+            `⚠️ Base ${baseTimeoutMin}m timeout reached and no job is actively progressing/finalizing/publishing -> stopping poll.`,
           );
           break;
         }
         if (!loggedGraceOnce) {
           loggedGraceOnce = true;
           console.log(
-            `⏳ Base ${baseTimeoutMin}m budget reached while job is finalizing/publishing (tiktokBusy=${isTikTokDirectUploadBusy()}) — extending grace window until completion (up to ${Math.round((hardDeadlineMs - runStartMs) / 60000)}m)...`,
+            `⏳ Base ${baseTimeoutMin}m budget reached while job is actively rendering/publishing (tiktokBusy=${isTikTokDirectUploadBusy()}, progressing=${activelyProgressing}) — extending grace window until completion (up to ${Math.round((hardDeadlineMs - runStartMs) / 60000)}m)...`,
           );
         }
       }

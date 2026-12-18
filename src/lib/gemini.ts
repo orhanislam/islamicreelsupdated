@@ -195,8 +195,24 @@ export function recordGeminiUsage(
   return rec;
 }
 
+const GEMINI_FLEX_COOLDOWN_MS = 10 * 60_000;
+const GEMINI_FLEX_CONSECUTIVE_FAIL_THRESHOLD = 2;
+
+interface GeminiFlexCircuitState {
+  consecutiveFailures: number;
+  openUntilMs: number;
+  loggedOpenUntilMs: number;
+}
+
+const geminiFlexCircuitByModel = new Map<string, GeminiFlexCircuitState>();
+
+export function resetGeminiFlexCircuitBreakerForTests(): void {
+  geminiFlexCircuitByModel.clear();
+}
+
 export function resetGeminiUsageSummary(): void {
   geminiUsageCalls.length = 0;
+  geminiFlexCircuitByModel.clear();
 }
 
 export function getGeminiUsageSummary(): GeminiUsageSummary {
@@ -263,12 +279,15 @@ export function formatGeminiUsageSummaryBg(): string {
  * Sends a Gemini `v1beta/models/{model}:generateContent` POST request using the Flex service tier
  * (-50% cost, identical model quality) when enabled, and automatically retries the SAME model on
  * Standard tier if Flex is temporarily unavailable (503/429/400/timeout) so quality & uptime never drop.
+ * Uses a per-model circuit breaker so a stalled Flex tier (e.g. repeated timeouts or 503s on chat models)
+ * pauses Flex for that model while still allowing healthy Flex models (e.g. TTS) to save 50%.
  */
 export async function postGeminiGenerateContentWithFlexFallback(params: {
   model: string;
   apiKey: string;
   body: Record<string, any>;
   timeoutMs: number;
+  flexTimeoutMs?: number;
   flexMinTimeoutMs?: number;
   serviceTier?: GeminiServiceTier;
   onTimeout?: (tier: GeminiServiceTier, ms: number) => void;
@@ -278,54 +297,88 @@ export async function postGeminiGenerateContentWithFlexFallback(params: {
   const desiredTier = params.serviceTier ?? getGeminiServiceTier();
 
   if (desiredTier === "flex") {
-    const isTestEnv = typeof process !== "undefined" && process.env?.NODE_ENV === "test";
-    const envFlexTimeout = Number(
-      (typeof process !== "undefined" && process.env?.GEMINI_FLEX_TIMEOUT_MS) || 0,
-    );
-    const flexTimeoutMs = isTestEnv
-      ? timeoutMs
-      : envFlexTimeout >= 5_000
-        ? envFlexTimeout
-        : Math.max(timeoutMs, params.flexMinTimeoutMs ?? 80_000);
+    const now = Date.now();
+    const existingCircuit = geminiFlexCircuitByModel.get(model);
+    if (existingCircuit && existingCircuit.openUntilMs > now) {
+      if (existingCircuit.loggedOpenUntilMs !== existingCircuit.openUntilMs) {
+        existingCircuit.loggedOpenUntilMs = existingCircuit.openUntilMs;
+        const remainSec = Math.max(1, Math.ceil((existingCircuit.openUntilMs - now) / 1000));
+        console.warn(
+          `[gemini-flex] ${model} circuit open (${remainSec}s left) -> using standard directly`,
+        );
+      }
+    } else {
+      const isTestEnv = typeof process !== "undefined" && process.env?.NODE_ENV === "test";
+      const envFlexTimeout = Number(
+        (typeof process !== "undefined" && process.env?.GEMINI_FLEX_TIMEOUT_MS) || 0,
+      );
+      const configuredFlexMs = params.flexTimeoutMs ?? Math.min(params.flexMinTimeoutMs ?? 25_000, 45_000);
+      const flexTimeoutMs = isTestEnv
+        ? Math.min(timeoutMs, params.flexTimeoutMs ?? timeoutMs)
+        : envFlexTimeout >= 5_000
+          ? envFlexTimeout
+          : configuredFlexMs;
 
-    const flexBody = { ...body, serviceTier: "flex" };
-    let flexTimedOut = false;
-    const flexRes = await fetchWithTimeout(
-      url,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(flexBody),
-      },
-      flexTimeoutMs,
-      () => {
-        flexTimedOut = true;
-        params.onTimeout?.("flex", flexTimeoutMs);
-      },
-    );
+      const flexBody = { ...body, serviceTier: "flex" };
+      let flexTimedOut = false;
+      const flexRes = await fetchWithTimeout(
+        url,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(flexBody),
+        },
+        flexTimeoutMs,
+        () => {
+          flexTimedOut = true;
+          params.onTimeout?.("flex", flexTimeoutMs);
+        },
+      );
 
-    if (flexRes && flexRes.ok) {
-      return { res: flexRes, requestedTier: "flex" };
-    }
-    // Fail fast on HTTP 402 (depleted prepayment credits) — standard tier on same key will also return 402.
-    if (flexRes && flexRes.status === 402) {
-      return { res: flexRes, requestedTier: "flex" };
-    }
-    // Fail fast on 401/403 (bad key / forbidden) or 404 (model does not exist) — skip redundant standard retry.
-    if (flexRes && (flexRes.status === 401 || flexRes.status === 403 || flexRes.status === 404)) {
-      return { res: flexRes, requestedTier: "flex" };
-    }
+      if (flexRes && flexRes.ok) {
+        geminiFlexCircuitByModel.delete(model);
+        return { res: flexRes, requestedTier: "flex" };
+      }
+      // Fail fast on HTTP 402 (depleted prepayment credits) — standard tier on same key will also return 402.
+      if (flexRes && flexRes.status === 402) {
+        return { res: flexRes, requestedTier: "flex" };
+      }
+      // Fail fast on 401/403 (bad key / forbidden) or 404 (model does not exist) — skip redundant standard retry.
+      if (flexRes && (flexRes.status === 401 || flexRes.status === 403 || flexRes.status === 404)) {
+        return { res: flexRes, requestedTier: "flex" };
+      }
 
-    const reason = flexRes
-      ? `HTTP ${flexRes.status}`
-      : flexTimedOut
-        ? `timeout ${Math.round(flexTimeoutMs / 1000)}s`
-        : "network error";
-    // Drain rejected response body if any before retrying same model on Standard tier.
-    if (flexRes) {
-      await flexRes.text().catch(() => {});
+      const reason = flexRes
+        ? `HTTP ${flexRes.status}`
+        : flexTimedOut
+          ? `timeout ${Math.round(flexTimeoutMs / 1000)}s`
+          : "network error";
+      // Drain rejected response body if any before retrying same model on Standard tier.
+      if (flexRes) {
+        await flexRes.text().catch(() => {});
+      }
+
+      const state = existingCircuit ?? {
+        consecutiveFailures: 0,
+        openUntilMs: 0,
+        loggedOpenUntilMs: 0,
+      };
+      state.consecutiveFailures += 1;
+      const shouldOpenCircuit =
+        flexTimedOut ||
+        (flexRes !== null && flexRes.status === 400) ||
+        state.consecutiveFailures >= GEMINI_FLEX_CONSECUTIVE_FAIL_THRESHOLD;
+      if (shouldOpenCircuit) {
+        state.openUntilMs = Date.now() + GEMINI_FLEX_COOLDOWN_MS;
+        state.loggedOpenUntilMs = state.openUntilMs;
+        console.warn(
+          `[gemini-flex] ${model} flex unavailable (${reason}) -> fallback to standard (Flex paused ${Math.round(GEMINI_FLEX_COOLDOWN_MS / 60_000)}m for ${model})`,
+        );
+      } else {
+        console.warn(`[gemini-flex] ${model} flex unavailable (${reason}) -> fallback to standard`);
+      }
+      geminiFlexCircuitByModel.set(model, state);
     }
-    console.warn(`[gemini-flex] ${model} flex unavailable (${reason}) -> fallback to standard`);
   }
 
   const stdRes = await fetchWithTimeout(
@@ -450,7 +503,7 @@ export async function geminiChat(
       apiKey,
       body,
       timeoutMs: options?.timeoutMs ?? GEMINI_CHAT_TIMEOUT_MS,
-      flexMinTimeoutMs: isOrchestratorModel ? 95_000 : 80_000,
+      flexTimeoutMs: isOrchestratorModel ? 35_000 : 25_000,
       serviceTier: overrideTier ?? options?.serviceTier,
       onTimeout: (tier, ms) => {
         lastErrorMsg = `[${modelName}/${tier}] timeout ${ms}ms`;
@@ -573,7 +626,7 @@ export async function geminiImageAnalysis(
           apiKey,
           body,
           timeoutMs: options?.timeoutMs ?? GEMINI_VISION_TIMEOUT_MS,
-          flexMinTimeoutMs: 80_000,
+          flexTimeoutMs: 25_000,
           serviceTier: options?.serviceTier,
         });
         const res = attempt.res;
@@ -661,7 +714,7 @@ export async function geminiGenerateImage(
         apiKey,
         body: buildBody(true),
         timeoutMs,
-        flexMinTimeoutMs: 95_000,
+        flexTimeoutMs: 40_000,
         serviceTier: options?.serviceTier,
       });
       // Some model revisions reject `imageSize` with INVALID_ARGUMENT — retry once without it.
@@ -672,7 +725,7 @@ export async function geminiGenerateImage(
           apiKey,
           body: buildBody(false),
           timeoutMs,
-          flexMinTimeoutMs: 95_000,
+          flexTimeoutMs: 40_000,
           serviceTier: options?.serviceTier,
         });
       }

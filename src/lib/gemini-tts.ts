@@ -49,7 +49,7 @@ export async function synthesizeBulgarianGeminiTts(params: {
         model,
         apiKey,
         timeoutMs: 55_000,
-        flexMinTimeoutMs: 90_000,
+        flexTimeoutMs: 45_000,
         body: {
           contents: [{ parts: [{ text: cleanText }] }],
           generationConfig: {

@@ -270,17 +270,6 @@ export function sanitizeSabrLiveCode(
 // ISOLATED NODE VM COMPILER & 5-KEYFRAME @napi-rs/canvas VERIFIER
 // ============================================================================
 
-function createSafeMathObject(): Record<string, unknown> {
-  const safeMath: Record<string, unknown> = Object.create(null);
-  for (const key of Object.getOwnPropertyNames(Math)) {
-    if (key === "random" || key === "constructor" || key === "__proto__") continue;
-    safeMath[key] = (Math as any)[key];
-  }
-  return Object.freeze(safeMath);
-}
-
-const SAFE_MATH = createSafeMathObject();
-
 const BLOCKED_SANDBOX_PROPS = new Set<string | symbol>([
   "constructor",
   "__proto__",
@@ -319,6 +308,8 @@ function wrapSandboxValue<T>(value: T, seen = new WeakMap<object, any>()): T {
       if (BLOCKED_SANDBOX_PROPS.has(prop)) return undefined;
       const v = Reflect.get(target, prop, target);
       if (typeof v === "function") {
+        // Avoid double-wrapping already-proxied functions and preserve Proxy invariants on frozen targets (e.g. SAFE_MATH)
+        if (sandboxProxyToRaw.has(v)) return v;
         return wrapSandboxValue(
           function (...args: any[]) {
             const ret = v.apply(target, args.map(unwrapSandboxValue));
@@ -328,6 +319,7 @@ function wrapSandboxValue<T>(value: T, seen = new WeakMap<object, any>()): T {
         );
       }
       if (v && typeof v === "object") {
+        if (sandboxProxyToRaw.has(v)) return v;
         return wrapSandboxValue(v, seen);
       }
       return v;
@@ -349,6 +341,18 @@ function wrapSandboxValue<T>(value: T, seen = new WeakMap<object, any>()): T {
   sandboxProxyToRaw.set(proxy, obj);
   return proxy as unknown as T;
 }
+
+function createSafeMathObject(): Record<string, unknown> {
+  const safeMath: Record<string, unknown> = Object.create(null);
+  for (const key of Object.getOwnPropertyNames(Math)) {
+    if (key === "random" || key === "constructor" || key === "__proto__") continue;
+    const val = (Math as any)[key];
+    safeMath[key] = typeof val === "function" ? wrapSandboxValue(val) : val;
+  }
+  return Object.freeze(safeMath);
+}
+
+const SAFE_MATH = createSafeMathObject();
 
 function createGuardedCanvasCtx(rawCtx: any): { ctx: any; unwindSaves: () => void } {
   let localSaveDepth = 0;
