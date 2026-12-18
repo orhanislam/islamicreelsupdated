@@ -188,52 +188,9 @@ function CreatePage() {
     [topic, theme, content?.source_ref],
   );
 
-  const dawahScorecard = useMemo(() => {
-    const trimmed = bulgarian.trim();
-    if (!trimmed) return null;
-    const words = trimmed.split(/\s+/).filter(Boolean).length;
-    const estDuration = Math.max(15, Number((words / 2.2).toFixed(1)));
-    const beatCount = Math.max(4, Math.round(estDuration / 3.4));
-    const beatDur = estDuration / beatCount;
-    const beats = Array.from({ length: beatCount }, (_, i) => ({
-      startSec: Number((i * beatDur).toFixed(2)),
-      endSec: Number(((i + 1) * beatDur).toFixed(2)),
-    }));
-    return evaluateViralHalalScorecard({
-      mode: "dawah",
-      durationSec: estDuration,
-      width: 1080,
-      height: 1920,
-      scriptTextBg: trimmed,
-      pinnedCommentBg:
-        "Напишете «Амин» и споделете с един близък човек за Садака Джария.",
-      beats,
-      firstWordStartSec: 0.05,
-      hookEarlyMad: 0.85,
-      foleyEventsCount: 7,
-      zeroMusicVerified: true,
-      maleVoiceOnlyVerified: true,
-      has3DHumanActor: false,
-      salafiReport: { certifiedHalal: true, finalHaramCount: 0 },
-      topTitleY: 280,
-      captionBottomY: 1450,
-      rightMostInteractiveX: 930,
-    });
-  }, [bulgarian]);
+  const appliedDawahHookRef = useRef<string | null>(null);
+  const renderedUrlRef = useRef<string | null>(null);
 
-  const applyDawahHookVariant = (hookLineBg: string, loopTailBg: string) => {
-    const trimmed = bulgarian.trim();
-    if (!trimmed) {
-      setBulgarian(`${hookLineBg}\n\n${loopTailBg}`);
-      toast.success("Приложена е 0–2.5s Салафи Да'уа кука + Seamless Loop!");
-      return;
-    }
-    const alreadyStartsWithHook = trimmed.startsWith(hookLineBg.slice(0, 24));
-    if (alreadyStartsWithHook) return;
-    setBulgarian(`${hookLineBg} ${trimmed}`);
-    setNarrationUrl(null);
-    toast.success("Добавена е 0–2.5s кука в началото на Да'уа сценария!");
-  };
   const [loading, setLoading] = useState(false);
   const [translating, setTranslating] = useState(false);
 
@@ -299,6 +256,122 @@ function CreatePage() {
   const [autoViralRunning, setAutoViralRunning] = useState(false);
   const [autoViralStep, setAutoViralStep] = useState<string>("");
 
+  renderedUrlRef.current = renderedUrl;
+  useEffect(() => {
+    return () => {
+      if (renderedUrlRef.current) {
+        URL.revokeObjectURL(renderedUrlRef.current);
+      }
+    };
+  }, []);
+
+  const clearRendered = () => {
+    setRenderedUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
+    setRenderedBlob(null);
+  };
+
+  const dawahScorecard = useMemo(() => {
+    const trimmed = bulgarian.trim();
+    if (!trimmed) return null;
+    const words = trimmed.split(/\s+/).filter(Boolean).length;
+    const timedEnd =
+      narrationTimings && narrationTimings.length > 0
+        ? Math.max(...narrationTimings.map((t) => Number(t.end) || 0))
+        : 0;
+    const estDuration = timedEnd > 0 ? Number(timedEnd.toFixed(1)) : Math.max(8, Number((words / 2.2).toFixed(1)));
+    const firstWordStartSec =
+      narrationTimings && narrationTimings.length > 0
+        ? Math.max(0, Number(narrationTimings[0]?.start) || 0)
+        : 0.12;
+    const plannedBeats =
+      kidsCinema.plan?.shots?.length
+        ? (() => {
+            const totalPlanWords = Math.max(1, kidsCinema.plan.totalWords || words);
+            return kidsCinema.plan.shots.map((s) => ({
+              startSec: Number(((Math.max(0, s.wordStart) / totalPlanWords) * estDuration).toFixed(2)),
+              endSec: Number(((Math.min(totalPlanWords, s.wordEnd + 1) / totalPlanWords) * estDuration).toFixed(2)),
+            }));
+          })()
+        : multiSceneSegments.length > 0
+          ? multiSceneSegments.map((s) => ({ startSec: s.start, endSec: s.end }))
+          : (() => {
+              const beatCount = Math.max(3, Math.round(estDuration / 3.4));
+              const beatDur = estDuration / beatCount;
+              return Array.from({ length: beatCount }, (_, i) => ({
+                startSec: Number((i * beatDur).toFixed(2)),
+                endSec: Number(((i + 1) * beatDur).toFixed(2)),
+              }));
+            })();
+    const width = videoQuality === "720p" ? 720 : 1080;
+    const height = videoQuality === "720p" ? 1280 : 1920;
+    const has3DHumanActor = kidsCinema.characterMode === "shaykh_3d_halal";
+    return evaluateViralHalalScorecard({
+      mode: "dawah",
+      durationSec: estDuration,
+      width,
+      height,
+      scriptTextBg: trimmed,
+      pinnedCommentBg:
+        "Напишете «Амин» и споделете с един близък човек за Садака Джария.",
+      beats: plannedBeats,
+      firstWordStartSec,
+      hookEarlyMad: multiSceneUrls.length > 1 || kidsCinema.enabled ? 0.82 : 0.45,
+      foleyEventsCount: Math.max(plannedBeats.length, multiSceneUrls.length),
+      zeroMusicVerified: true,
+      maleVoiceOnlyVerified: useBgNarration || !customAudioUrl,
+      has3DHumanActor,
+      topTitleY: subtitlePosition === "tiktok" ? 280 : 240,
+      captionBottomY: subtitlePosition === "center" ? 1320 : 1450,
+      rightMostInteractiveX: 930,
+    });
+  }, [
+    bulgarian,
+    narrationTimings,
+    kidsCinema.plan,
+    kidsCinema.characterMode,
+    kidsCinema.enabled,
+    multiSceneSegments,
+    multiSceneUrls.length,
+    videoQuality,
+    useBgNarration,
+    customAudioUrl,
+    subtitlePosition,
+  ]);
+
+  const applyDawahHookVariant = (hookLineBg: string, loopTailBg: string) => {
+    const trimmed = bulgarian.trim();
+    if (!trimmed) {
+      appliedDawahHookRef.current = hookLineBg;
+      setBulgarian(`${hookLineBg}\n\n${loopTailBg}`);
+      setNarrationUrl(null);
+      setNarrationTimings(null);
+      clearRendered();
+      toast.success("Приложена е 0–2.5s Салафи Да'уа кука + Seamless Loop!");
+      return;
+    }
+    // Strip any previously applied A/B/C hook so clicking variants replaces instead of stacking
+    let baseBody = trimmed;
+    const candidatePriorHooks = [
+      appliedDawahHookRef.current,
+      ...dawahAbHooks.map((h) => h.hookLineBg),
+    ].filter((h): h is string => Boolean(h));
+    for (const prior of candidatePriorHooks) {
+      if (baseBody.startsWith(prior)) {
+        baseBody = baseBody.slice(prior.length).trim();
+        break;
+      }
+    }
+    appliedDawahHookRef.current = hookLineBg;
+    setBulgarian(baseBody ? `${hookLineBg} ${baseBody}` : hookLineBg);
+    setNarrationUrl(null);
+    setNarrationTimings(null);
+    clearRendered();
+    toast.success("Приложена е 0–2.5s кука в началото на Да'уа сценария!");
+  };
+
   const fileRef = useRef<HTMLInputElement>(null);
   const customBgFileRef = useRef<HTMLInputElement>(null);
   const [uploadingMediaPct, setUploadingMediaPct] = useState<number | null>(null);
@@ -314,6 +387,35 @@ function CreatePage() {
       try {
         const proposal = JSON.parse(saved);
         console.log("Loaded proposal from storage:", proposal);
+        if (proposal.source === "open-higgsfield-halal-studio") {
+          const mediaUrl = String(proposal.higgsfieldMediaUrl || "").trim();
+          const isVideoMedia =
+            proposal.higgsfieldSurface === "video" ||
+            /\.(mp4|mov|webm|m4v)(?:[?#]|$)/i.test(mediaUrl);
+          const handoffTitle = String(proposal.title || proposal.themeBg || "Халал сцена").trim();
+          if (handoffTitle) setTopic(handoffTitle);
+          if (proposal.searchQuery) setPexelsQuery(String(proposal.searchQuery));
+          setBgPrompt(String(proposal.higgsfieldHalalPrompt || proposal.themeBg || handoffTitle));
+          if (mediaUrl) {
+            if (isVideoMedia) {
+              setBgVideoUrl(mediaUrl);
+              setBgUrl(null);
+              setFormat("video");
+            } else {
+              setBgUrl(mediaUrl);
+              setBgVideoUrl(null);
+            }
+          }
+          setContent({
+            source_type: "ayah",
+            arabic: "",
+            english: String(proposal.themeBg || handoffTitle),
+            source_ref: handoffTitle,
+          });
+          localStorage.removeItem("open_higgsfield_handoff");
+          toast.success("Сцената от Open-Higgsfield е заредена в Reel Studio!");
+          return;
+        }
         if (proposal.tiktokTheme) setTiktokTheme(proposal.tiktokTheme);
         if (proposal.quality) {
           setVideoQuality(proposal.quality === "720p" ? "720p" : "1080p");
@@ -421,14 +523,6 @@ function CreatePage() {
       }
     }
   }, []);
-
-  const clearRendered = () => {
-    setRenderedUrl((current) => {
-      if (current) URL.revokeObjectURL(current);
-      return null;
-    });
-    setRenderedBlob(null);
-  };
 
   const reset = () => {
     setContent(null);
@@ -765,7 +859,7 @@ function CreatePage() {
     }
   };
 
-  const onPexelsVideoSearch = async (overrideQuery?: string) => {
+  const onPexelsVideoSearch = async (overrideQuery?: string, overrideAvoid?: string[]) => {
     if (!content) return;
     const textToSearch = `${content.english}${bulgarian ? `\n${bulgarian}` : ""}`;
     setPexelsVideosLoading(true);
@@ -774,7 +868,7 @@ function CreatePage() {
         data: {
           text: textToSearch,
           query: overrideQuery ?? pexelsQuery,
-          avoid: pexelsAvoid,
+          avoid: overrideAvoid ?? pexelsAvoid,
           minDuration: minPexelsDuration,
         },
       });
@@ -823,9 +917,7 @@ function CreatePage() {
   const onRotateTheme = () => {
     const next = pexelsTheme ? [...new Set([...pexelsAvoid, pexelsTheme])].slice(-5) : pexelsAvoid;
     setPexelsAvoid(next);
-    setTimeout(() => {
-      onPexelsVideoSearch();
-    }, 0);
+    void onPexelsVideoSearch(undefined, next);
   };
 
   const handleFetchMultiScene = async () => {
@@ -1072,6 +1164,13 @@ function CreatePage() {
 
   const onRender = async () => {
     if (!content || !bulgarian) return;
+    if (dawahScorecard && !dawahScorecard.halalGatePassed) {
+      toast.error(
+        dawahScorecard.blockersBg[0] ||
+          "Рендирането е блокирано от Салафи Халал стената. Поправете текста или настройките преди рендер.",
+      );
+      return;
+    }
     setRendering(true);
     try {
       const effectiveTopic = topic.trim() || undefined;
@@ -1885,6 +1984,7 @@ function CreatePage() {
                   onChange={(e) => {
                     setBulgarian(e.target.value);
                     setNarrationUrl(null);
+                    setNarrationTimings(null);
                     clearRendered();
                   }}
                   className="text-base leading-relaxed"
@@ -2654,7 +2754,7 @@ function CreatePage() {
                             }
                             return multiSceneUrls.map((url, idx) => (
                               <video
-                                key={url}
+                                key={`${url}-${idx}`}
                                 id={`bg-preview-video-${idx}`}
                                 className={`bg-preview-video absolute inset-0 size-full object-cover transition-opacity duration-500 ${activeIdx === idx ? "opacity-100 z-10" : "opacity-0 z-0"}`}
                                 src={url}

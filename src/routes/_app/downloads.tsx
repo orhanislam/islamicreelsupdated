@@ -409,7 +409,7 @@ function DownloadsPage() {
     const cachedFile = readyShareFiles[job.id];
     if (cachedFile && nav && typeof nav.share === "function") {
       try {
-        copyToClipboardFallback(formatViralSocialCaption(job.title || "Ислямска мъдрост"));
+        copyToClipboardFallback(getJobCaption(job));
         await nav.share({ files: [cachedFile], title: filename });
         toast.success("📱 Избери 'Save Video' (Запази видеото), за да влезе в iPhone Снимки с максимално качество за TikTok!");
         return;
@@ -420,7 +420,7 @@ function DownloadsPage() {
 
     setSavingToIphoneId(job.id);
     try {
-      copyToClipboardFallback(formatViralSocialCaption(job.title || "Ислямска мъдрост"));
+      copyToClipboardFallback(getJobCaption(job));
       toast.message("📱 Подготвям оригиналния 1080p MP4 файл за iPhone Галерия (TikTok)...");
       const res = await fetch(`/api/download/${job.id}?inline=1&filename=${encodeURIComponent(filename)}`, {
         cache: "no-store",
@@ -711,11 +711,15 @@ function DownloadsPage() {
   };
 
   const handleRemoveServerJob = async (id: string) => {
-    await deleteServerRenderJob({ data: { id } });
-    queryClient.setQueryData<ServerJob[]>(STUDIO_QUERY_KEYS.serverJobs, (prev) =>
-      prev ? prev.filter((x) => x.id !== id) : [],
-    );
-    toast.success("Фоновият запис е изтрит от сървъра");
+    try {
+      await deleteServerRenderJob({ data: { id } });
+      queryClient.setQueryData<ServerJob[]>(STUDIO_QUERY_KEYS.serverJobs, (prev) =>
+        prev ? prev.filter((x) => x.id !== id) : [],
+      );
+      toast.success("Фоновият запис е изтрит от сървъра");
+    } catch (e: any) {
+      toast.error(e?.message || "Неуспешно изтриване на записа от сървъра");
+    }
   };
 
   const handleRetryServerJob = async (id: string) => {
@@ -730,14 +734,37 @@ function DownloadsPage() {
   };
 
   const handleClearAll = async () => {
-    await clearAllBackgroundTasks();
-    await clearDownloadsQueue();
-    for (const j of serverJobs) {
-      await deleteServerRenderJob({ data: { id: j.id } });
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        `Сигурни ли сте, че искате да изтриете всички ${items.length + serverJobs.length} видеа и фонови задачи? Действието е необратимо.`,
+      )
+    ) {
+      return;
     }
-    setItems([]);
-    queryClient.setQueryData<ServerJob[]>(STUDIO_QUERY_KEYS.serverJobs, []);
-    toast.success("Всички видеа са изчистени");
+    try {
+      await clearAllBackgroundTasks();
+      await clearDownloadsQueue();
+      const failedIds: string[] = [];
+      for (const j of serverJobs) {
+        try {
+          await deleteServerRenderJob({ data: { id: j.id } });
+        } catch {
+          failedIds.push(j.id);
+        }
+      }
+      setItems([]);
+      queryClient.setQueryData<ServerJob[]>(STUDIO_QUERY_KEYS.serverJobs, (prev) =>
+        prev ? prev.filter((x) => failedIds.includes(x.id)) : [],
+      );
+      if (failedIds.length > 0) {
+        toast.warning(`Изчистени повечето видеа (${failedIds.length} не можаха да се изтрият).`);
+      } else {
+        toast.success("Всички видеа са изчистени");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Грешка при изчистване на видеата");
+    }
   };
 
   const totalCount = items.length + serverJobs.length;

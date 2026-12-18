@@ -147,16 +147,27 @@ export function buildBulgarianScheduledIso(params: {
   const finalMinute = targetMinute % 60;
   const finalHour = (params.hour + extraHours) % 24;
 
-  const probeDate =
-    params.referenceDate ||
-    new Date(`${y}-${mo}-${d}T${String(finalHour).padStart(2, "0")}:${String(finalMinute).padStart(2, "0")}:00Z`);
-  const offset = getBulgarianUtcOffset(probeDate);
+  const extraDays = Math.floor((params.hour + extraHours) / 24);
+  const utcDayBase = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d) + extraDays));
+  const effY = String(utcDayBase.getUTCFullYear()).padStart(4, "0");
+  const effMo = String(utcDayBase.getUTCMonth() + 1).padStart(2, "0");
+  const effD = String(utcDayBase.getUTCDate()).padStart(2, "0");
+  const wallIso = `${effY}-${effMo}-${effD}T${String(finalHour).padStart(2, "0")}:${String(finalMinute).padStart(2, "0")}:00`;
 
-  const baseDate = new Date(
-    `${y}-${mo}-${d}T${String(finalHour).padStart(2, "0")}:${String(finalMinute).padStart(2, "0")}:00${offset}`,
-  );
-  if (params.hour + extraHours >= 24) {
-    baseDate.setUTCDate(baseDate.getUTCDate() + Math.floor((params.hour + extraHours) / 24));
+  let baseDate: Date;
+  if (params.referenceDate) {
+    const offset = getBulgarianUtcOffset(params.referenceDate);
+    baseDate = new Date(`${wallIso}${offset}`);
+  } else {
+    // 2-step fixed-point resolution: guess UTC by subtracting standard EET (+2h),
+    // compute Europe/Sofia offset at that instant, construct candidate, and re-verify once.
+    const roughUtc = new Date(
+      Date.UTC(Number(effY), Number(effMo) - 1, Number(effD), finalHour, finalMinute, 0) - 2 * 3600_000,
+    );
+    const offset1 = getBulgarianUtcOffset(roughUtc);
+    const candidate1 = new Date(`${wallIso}${offset1}`);
+    const offset2 = getBulgarianUtcOffset(candidate1);
+    baseDate = offset2 === offset1 ? candidate1 : new Date(`${wallIso}${offset2}`);
   }
   return baseDate.toISOString();
 }

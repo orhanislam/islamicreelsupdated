@@ -1,8 +1,26 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useLayoutEffect, useMemo } from "react";
 import { ThreeCanvas } from "@remotion/three";
+import { useThree } from "@react-three/fiber";
 import { AbsoluteFill, interpolate, useVideoConfig } from "remotion";
 import * as THREE from "three";
 import type { HerkRemotionBeat, RemotionPalette } from "../types";
+
+const PbrCameraRig: React.FC<{
+  position: [number, number, number];
+  lookAt: [number, number, number];
+}> = ({ position, lookAt }) => {
+  const { camera } = useThree();
+  const [px, py, pz] = position;
+  const [lx, ly, lz] = lookAt;
+
+  useLayoutEffect(() => {
+    camera.position.set(px, py, pz);
+    camera.lookAt(lx, ly, lz);
+    camera.updateProjectionMatrix();
+  }, [camera, px, py, pz, lx, ly, lz]);
+
+  return null;
+};
 
 export interface PhotorealPbrWorldStageProps {
   beat: HerkRemotionBeat;
@@ -95,6 +113,16 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
   const parquetTex = useMemo(() => createProceduralPbrTexture("parquet"), []);
   const zelligeTex = useMemo(() => createProceduralPbrTexture("zellige"), []);
 
+  useEffect(() => {
+    return () => {
+      marbleTex.dispose();
+      carpetTex.dispose();
+      cobbleTex.dispose();
+      parquetTex.dispose();
+      zelligeTex.dispose();
+    };
+  }, [marbleTex, carpetTex, cobbleTex, parquetTex, zelligeTex]);
+
   const act = String(beat.realAction || "");
   const isSymbolicOnly = act.startsWith("symbolic_");
   const isStreet = beat.actor.hasSecondPerson || /give|sadaqah|salam|brothers/.test(act);
@@ -127,6 +155,7 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
         height={height}
         camera={{ fov: 43, near: 0.1, far: 60, position: camPos }}
       >
+        <PbrCameraRig position={camPos} lookAt={[0, 1.05, -0.65]} />
         <fog attach="fog" args={[skyBg, 6, 22]} />
         <ambientLight intensity={isStreet ? 0.72 : 0.52} />
         <directionalLight position={[-4, 7, 4]} intensity={1.35} color="#FFF1D0" />

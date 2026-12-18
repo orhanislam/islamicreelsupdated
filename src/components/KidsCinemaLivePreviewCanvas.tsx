@@ -2109,7 +2109,7 @@ export function KidsCinemaLivePreviewCanvas({
       drawLiveLightingRecipe(targetCtx, spec, layout, controls, globalSec);
 
       const atmoKinds =
-        spec.atmosphere && spec.atmosphere.length > 0
+        spec.atmosphere !== undefined
           ? spec.atmosphere
           : deriveDefaultAtmosphere(spec);
       const bank = st.particleBanks.get(spec.shotIndex) ?? { stars: [], particles: [] };

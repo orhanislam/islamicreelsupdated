@@ -199,6 +199,31 @@ function AssistantPage() {
   const [memory, setMemory] = useState<AiMemory | null>(null);
   const [newInstruction, setNewInstruction] = useState("");
   const [messages, setMessages] = useState<ChatMsg[]>(DEFAULT_MESSAGES);
+  const messagesRef = useRef<ChatMsg[]>(messages);
+  messagesRef.current = messages;
+  const scriptSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (scriptSaveTimerRef.current) clearTimeout(scriptSaveTimerRef.current);
+    };
+  }, []);
+  const updateMessagesAndPersist = (
+    updater: (prev: ChatMsg[]) => ChatMsg[],
+    debounceMs = 0,
+  ) => {
+    const next = updater(messagesRef.current);
+    messagesRef.current = next;
+    setMessages(next);
+    if (debounceMs > 0) {
+      if (scriptSaveTimerRef.current) clearTimeout(scriptSaveTimerRef.current);
+      scriptSaveTimerRef.current = setTimeout(() => {
+        scriptSaveTimerRef.current = null;
+        saveAssistantHistory({ data: { messages: messagesRef.current } }).catch(() => {});
+      }, debounceMs);
+    } else {
+      saveAssistantHistory({ data: { messages: next } }).catch(() => {});
+    }
+  };
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const prevMsgCountRef = useRef<number>(DEFAULT_MESSAGES.length);
@@ -281,7 +306,7 @@ function AssistantPage() {
     const selected = pool[Math.floor(Math.random() * pool.length)];
     const key = `quran:${selected.surah}:${selected.ayah}`;
 
-    const updated = unpicked.length === 1 ? [key] : [...usedQuranKeys, key];
+    const updated = unpicked.length <= 1 ? [key] : [...usedQuranKeys, key];
     setUsedQuranKeys(updated);
     if (typeof window !== "undefined" && window.localStorage) {
       try {
@@ -311,7 +336,7 @@ function AssistantPage() {
     const selected = pool[Math.floor(Math.random() * pool.length)];
     const key = `hadith:${selected.collection}:${selected.number}`;
 
-    const updated = unpicked.length === 1 ? [key] : [...usedHadithKeys, key];
+    const updated = unpicked.length <= 1 ? [key] : [...usedHadithKeys, key];
     setUsedHadithKeys(updated);
     if (typeof window !== "undefined" && window.localStorage) {
       try {
@@ -322,25 +347,42 @@ function AssistantPage() {
     toast.message(`📜 Избран нов хадис: ${selected.title}`);
   };
 
-  const handleNextCarouselQuickAction = async () => {
+  const handleNextCarouselQuickAction = async (overrideCount?: number) => {
     if (loading) return;
+    const countToMake = Math.max(1, Math.min(10, typeof overrideCount === "number" ? overrideCount : carouselCount));
+    const scheduledIso =
+      carouselSchedule === "scheduled" && carouselScheduleDate && !Number.isNaN(Date.parse(carouselScheduleDate))
+        ? new Date(carouselScheduleDate).toISOString()
+        : undefined;
     try {
       if (typeof playStudioClick === "function") playStudioClick("start");
       setLoading(true);
 
-      const nextTopic = getNextTawheedTopic(usedCarouselTopics);
-      const updatedUsed = [...usedCarouselTopics, nextTopic.id];
-      const boundedUsed = updatedUsed.length > 30 ? updatedUsed.slice(-30) : updatedUsed;
-      setUsedCarouselTopics(boundedUsed);
-      if (typeof window !== "undefined" && window.localStorage) {
-        try {
-          window.localStorage.setItem("islamic_used_carousel_topics", JSON.stringify(boundedUsed));
-        } catch {}
-      }
+      let workingUsed = [...usedCarouselTopics];
+      const baseHistory = messages.slice(1).map((m) => ({
+        role: m.role === "user" ? "user" : "assistant",
+        content: m.text,
+      }));
+      const generatedMsgs: ChatMsg[] = [];
 
-      toast.message(`🕌 Избрана Таухид тема: ${nextTopic.titleBg}`);
+      for (let cIdx = 0; cIdx < countToMake; cIdx++) {
+        const nextTopic = getNextTawheedTopic(workingUsed);
+        workingUsed = [...workingUsed, nextTopic.id];
+        if (workingUsed.length > 30) workingUsed = workingUsed.slice(-30);
+        setUsedCarouselTopics(workingUsed);
+        if (typeof window !== "undefined" && window.localStorage) {
+          try {
+            window.localStorage.setItem("islamic_used_carousel_topics", JSON.stringify(workingUsed));
+          } catch {}
+        }
 
-      const carouselPrompt = `Генерирай ми TikTok карусел от ТОЧНО 4 слайда по рамката за вирусни карусели (Viral Carousel Framework) на тема: "${nextTopic.pillarBg} - ${nextTopic.titleBg}".
+        toast.message(
+          countToMake > 1
+            ? `🕌 Карусел ${cIdx + 1}/${countToMake} • Тема: ${nextTopic.titleBg}`
+            : `🕌 Избрана Таухид тема: ${nextTopic.titleBg}`,
+        );
+
+        const carouselPrompt = `Генерирай ми TikTok карусел от ТОЧНО 4 слайда по рамката за вирусни карусели (Viral Carousel Framework) на тема: "${nextTopic.pillarBg} - ${nextTopic.titleBg}".
 ВАЖНО:
 1) Слайд 1 (Куката): Използвай curiosity gap, въпрос или контраинтуитивно твърдение, свързано с: "${nextTopic.hookAngleBg}". СТРИКТНО ЗАБРАНЕНО Е да използваш общи заглавия и клишета като 'Защо си тук?', 'Какъв е смисълът на живота?' или 'Защо си създаден?'.
 2) Слайдове 2 и 3 (Тяло): Сбит текст (макс 2-3 изречения), структуриран за бързо четене и завършващ с интригуващ клифхенгър или преход към следващия слайд.
@@ -350,25 +392,28 @@ function AssistantPage() {
 6) imagePrompt: фотореалистични вертикални природни кадри 8k (dark cinematic -> golden divine light), БЕЗ ХОРА, БЕЗ ЛИЦА И БЕЗ ЖИВОТНИ.
 Използвай типа 'carousel'.`;
 
-      const history = messages.slice(1).map((m) => ({
-        role: m.role === "user" ? "user" : "assistant",
-        content: m.text,
-      }));
+        const res = await chatWithAssistant({
+          data: {
+            prompt: carouselPrompt,
+            history: baseHistory,
+          },
+        });
+        const proposalWithSchedule =
+          res.proposal && scheduledIso
+            ? ({ ...res.proposal, scheduledDate: scheduledIso } as VideoProposal)
+            : res.proposal;
+        const scheduleSuffix = scheduledIso
+          ? `\n\n📅 **Планиран час за публикуване:** ${new Date(scheduledIso).toLocaleString("bg-BG", { timeZone: "Europe/Sofia" })} (Българско време)`
+          : "";
+        generatedMsgs.push({
+          role: "assistant" as const,
+          text: `${res.reply}${scheduleSuffix}`,
+          proposal: proposalWithSchedule,
+        });
+      }
 
-      const res = await chatWithAssistant({
-        data: {
-          prompt: carouselPrompt,
-          history,
-        },
-      });
       if (typeof playStudioClick === "function") playStudioClick("success");
-      
-      const newMsg = {
-        role: "assistant" as const,
-        text: res.reply,
-        proposal: res.proposal,
-      };
-      setMessages((prev) => [...prev, newMsg]);
+      setMessages((prev) => [...prev, ...generatedMsgs]);
     } catch (err: any) {
       if (typeof playStudioClick === "function") playStudioClick("click");
       toast.error(err.message || "Грешка при генериране на карусел.");
@@ -620,10 +665,12 @@ function AssistantPage() {
       try {
         const cfg = queriedAutopilotCfg ?? autopilotConfig;
         const jobs = queriedServerJobs ?? [];
-        const shouldAutoDownload = cfg ? cfg.autoDownloadOnOpen : true;
-        if (!shouldAutoDownload || typeof window === "undefined" || jobs.length === 0) return;
+        // Wait until autopilot config has loaded before triggering automatic downloads
+        if (!cfg || !cfg.autoDownloadOnOpen || typeof window === "undefined" || jobs.length === 0) return;
 
-        const completedJobs = jobs.filter((j) => j.status === "completed");
+        const completedJobs = jobs.filter(
+          (j) => j.status === "completed" && (j as any).mp4AvailableOnDisk !== false,
+        );
         if (completedJobs.length === 0) return;
 
         let alreadyDownloaded: string[] = [];
@@ -795,11 +842,7 @@ function AssistantPage() {
         text: res.reply,
         proposal: res.proposal,
       };
-      setMessages((prev) => {
-        const next = [...prev, newMsg];
-        saveAssistantHistory({ data: { messages: next } }).catch(() => {});
-        return next;
-      });
+      updateMessagesAndPersist((prev) => [...prev, newMsg]);
     } catch (e: any) {
       toast.error(e?.message || "Грешка при генериране на карусел");
     } finally {
@@ -814,11 +857,12 @@ function AssistantPage() {
     toast.message("🛡️ Вграден Salafi Engine: Проверявам Далил, Тафсир, Напътствие и Граматика...");
 
     try {
+      const scheduledDate = (proposal as any)?.scheduledDate;
       const res = await confirmAndGenerateVideo({
-        data: { proposal },
+        data: { proposal, ...(scheduledDate ? { scheduledDate } : {}) },
       });
 
-      setMessages((prev) => {
+      updateMessagesAndPersist((prev) => {
         const next = [...prev];
         if (res.proposal && next[msgIdx]) {
           next[msgIdx] = {
@@ -832,7 +876,6 @@ function AssistantPage() {
           jobId: res.jobId,
           reference: res.reference,
         });
-        saveAssistantHistory({ data: { messages: next } }).catch(() => {});
         return next;
       });
 
@@ -911,7 +954,7 @@ function AssistantPage() {
       await recordRejectedProposalToHistory({ data: { proposal } });
       refreshCooldownSummary();
 
-      setMessages((prev) => {
+      updateMessagesAndPersist((prev) => {
         const next = [...prev];
         if (next[msgIdx]) {
           next[msgIdx] = { ...next[msgIdx], isRejected: true };
@@ -920,7 +963,6 @@ function AssistantPage() {
           role: "assistant",
           text: `❌ **Предложението е отказано:**\n\n📖 **Цитат:** ${cleanProposalTitle(proposal.title)}\n\n🛡️ **Записано в Историята:** Този аят/хадис вече има **30-дневен период на охлаждане** (сякаш е бил използван). AI няма да го предлага отново за 1 месец, освен ако не го изтриете ръчно от страницата [📜 История](/history).`,
         });
-        saveAssistantHistory({ data: { messages: next } }).catch(() => {});
         return next;
       });
 
@@ -1130,22 +1172,28 @@ function AssistantPage() {
 
   const handleStartBatchSeries = async (customCount?: number | React.MouseEvent) => {
     const countToRun = typeof customCount === "number" ? customCount : batchCount;
+    const scheduledIso =
+      quranSchedule === "scheduled" && quranScheduleDate && !Number.isNaN(Date.parse(quranScheduleDate))
+        ? new Date(quranScheduleDate).toISOString()
+        : undefined;
     try {
       playStudioClick("start");
       setBatchLoading(true);
       toast.message(`Генериране на план с ${countToRun} вайръл видеа от Корана...`);
       const res = await suggestBatchViralProposals({ data: { count: countToRun, topic: "САМО Коран (ИЗБЯГВАЙ ПОВТОРЕНИЯ)" } });
       playStudioClick("success");
+      const proposalsWithSchedule = scheduledIso
+        ? res.proposals.map((p) => ({ ...p, scheduledDate: scheduledIso } as VideoProposal))
+        : res.proposals;
+      const scheduleSuffix = scheduledIso
+        ? `\n\n📅 **Планиран час за публикуване:** ${new Date(scheduledIso).toLocaleString("bg-BG", { timeZone: "Europe/Sofia" })} (Българско време)`
+        : "";
       const newMsg = {
         role: "assistant" as const,
-        text: res.reply,
-        proposals: res.proposals,
+        text: `${res.reply}${scheduleSuffix}`,
+        proposals: proposalsWithSchedule,
       };
-      setMessages((prev) => {
-        const next = [...prev, newMsg];
-        saveAssistantHistory({ data: { messages: next } }).catch(() => {});
-        return next;
-      });
+      updateMessagesAndPersist((prev) => [...prev, newMsg]);
     } catch (e: any) {
       toast.error(e?.message || "Грешка при генериране на плана");
     } finally {
@@ -1155,22 +1203,28 @@ function AssistantPage() {
 
   const handleStartHadithBatchSeries = async (customCount?: number | React.MouseEvent) => {
     const countToRun = typeof customCount === "number" ? customCount : hadithBatchCount;
+    const scheduledIso =
+      hadithSchedule === "scheduled" && hadithScheduleDate && !Number.isNaN(Date.parse(hadithScheduleDate))
+        ? new Date(hadithScheduleDate).toISOString()
+        : undefined;
     try {
       playStudioClick("start");
       setBatchLoading(true);
       toast.message(`Генериране на план с ${countToRun} вайръл видеа с хадиси...`);
       const res = await suggestBatchViralProposals({ data: { count: countToRun, topic: "САМО Сахих Хадиси (ИЗБЯГВАЙ ПОВТОРЕНИЯ)" } });
       playStudioClick("success");
+      const proposalsWithSchedule = scheduledIso
+        ? res.proposals.map((p) => ({ ...p, scheduledDate: scheduledIso } as VideoProposal))
+        : res.proposals;
+      const scheduleSuffix = scheduledIso
+        ? `\n\n📅 **Планиран час за публикуване:** ${new Date(scheduledIso).toLocaleString("bg-BG", { timeZone: "Europe/Sofia" })} (Българско време)`
+        : "";
       const newMsg = {
         role: "assistant" as const,
-        text: res.reply,
-        proposals: res.proposals,
+        text: `${res.reply}${scheduleSuffix}`,
+        proposals: proposalsWithSchedule,
       };
-      setMessages((prev) => {
-        const next = [...prev, newMsg];
-        saveAssistantHistory({ data: { messages: next } }).catch(() => {});
-        return next;
-      });
+      updateMessagesAndPersist((prev) => [...prev, newMsg]);
     } catch (e: any) {
       toast.error(e?.message || "Грешка при генериране на плана");
     } finally {
@@ -1213,8 +1267,12 @@ function AssistantPage() {
       playStudioClick("start");
       setExplainedLoading(true);
       const totalToGenerate = Math.max(1, Math.min(10, explainedCount));
-      const scheduleNote = explainedSchedule === "scheduled" && explainedScheduleDate
-        ? `\n\n📅 **Планирано време за рендиране:** ${new Date(explainedScheduleDate).toLocaleString("bg-BG")}`
+      const scheduledIso =
+        explainedSchedule === "scheduled" && explainedScheduleDate && !Number.isNaN(Date.parse(explainedScheduleDate))
+          ? new Date(explainedScheduleDate).toISOString()
+          : undefined;
+      const scheduleNote = scheduledIso
+        ? `\n\n📅 **Планирано време за публикуване:** ${new Date(scheduledIso).toLocaleString("bg-BG", { timeZone: "Europe/Sofia" })}`
         : "";
 
       // Runs 100% in the background on the VPS server so iOS Safari can be closed/locked immediately!
@@ -1224,6 +1282,7 @@ function AssistantPage() {
           topic: explainedTopic.trim() || undefined,
           sourcePreference: explainedSourcePref,
           scheduleNote,
+          scheduledDate: scheduledIso,
           visualMode: explainedVisualMode,
         },
       });
@@ -1271,19 +1330,20 @@ function AssistantPage() {
         },
       });
 
-      setMessages((prev) => {
-        const next = [...prev];
-        const targetMsg = next[msgIdx];
-        if (targetMsg && targetMsg.proposal) {
-          targetMsg.proposal = {
-            ...targetMsg.proposal,
-            scriptWorkflow: res.scriptWorkflow,
-            summaryBg: res.summaryBg,
-          };
-        }
-        saveAssistantHistory({ data: { messages: next } }).catch(() => {});
-        return next;
-      });
+      updateMessagesAndPersist((prev) =>
+        prev.map((m, idx) =>
+          idx === msgIdx && m.proposal
+            ? {
+                ...m,
+                proposal: {
+                  ...m.proposal,
+                  scriptWorkflow: res.scriptWorkflow,
+                  summaryBg: res.summaryBg,
+                },
+              }
+            : m,
+        ),
+      );
       playStudioClick("success");
       toast.success(
         target === "hook"
@@ -1312,15 +1372,16 @@ function AssistantPage() {
       });
 
       if (res && res.proposal) {
-        setMessages((prev) => {
-          const next = [...prev];
-          next[msgIdx] = {
-            ...next[msgIdx],
-            proposal: res.proposal,
-          };
-          saveAssistantHistory({ data: { messages: next } }).catch(() => {});
-          return next;
-        });
+        updateMessagesAndPersist((prev) =>
+          prev.map((m, idx) =>
+            idx === msgIdx
+              ? {
+                  ...m,
+                  proposal: res.proposal,
+                }
+              : m,
+          ),
+        );
 
         playStudioClick("success");
         const count = res.report?.correctionsApplied?.length || 0;
@@ -1366,34 +1427,36 @@ function AssistantPage() {
     field: keyof ExplainedVideoScript,
     value: string,
   ) => {
-    setMessages((prev) => {
-      const next = [...prev];
-      const targetMsg = next[msgIdx];
-      if (targetMsg && targetMsg.proposal) {
-        const prevSw = targetMsg.proposal.scriptWorkflow || {
-          hookQuestion: "",
-          hookContext: "",
-          dalilIntro: targetMsg.proposal.surah
-            ? "В Свещения Коран, Аллах Всевишният повелява:"
-            : "Пратеникът на Аллах ﷺ ни учи:",
-          dalilText: targetMsg.proposal.fullDalilText || targetMsg.proposal.title,
-          explanation: targetMsg.proposal.summaryBg || "",
-          actionStep: "",
-        };
-        const updatedSw = {
-          ...prevSw,
-          [field]: value,
-        };
-        targetMsg.proposal = {
-          ...targetMsg.proposal,
-          scriptWorkflow: updatedSw,
-          fullDalilText: field === "dalilText" ? value : targetMsg.proposal.fullDalilText,
-          summaryBg: field === "explanation" ? value : targetMsg.proposal.summaryBg,
-        };
-      }
-      saveAssistantHistory({ data: { messages: next } }).catch(() => {});
-      return next;
-    });
+    updateMessagesAndPersist(
+      (prev) =>
+        prev.map((targetMsg, idx) => {
+          if (idx !== msgIdx || !targetMsg?.proposal) return targetMsg;
+          const prevSw = targetMsg.proposal.scriptWorkflow || {
+            hookQuestion: "",
+            hookContext: "",
+            dalilIntro: targetMsg.proposal.surah
+              ? "В Свещения Коран, Аллах Всевишният повелява:"
+              : "Пратеникът на Аллах ﷺ ни учи:",
+            dalilText: targetMsg.proposal.fullDalilText || targetMsg.proposal.title,
+            explanation: targetMsg.proposal.summaryBg || "",
+            actionStep: "",
+          };
+          const updatedSw = {
+            ...prevSw,
+            [field]: value,
+          };
+          return {
+            ...targetMsg,
+            proposal: {
+              ...targetMsg.proposal,
+              scriptWorkflow: updatedSw,
+              fullDalilText: field === "dalilText" ? value : targetMsg.proposal.fullDalilText,
+              summaryBg: field === "explanation" ? value : targetMsg.proposal.summaryBg,
+            },
+          };
+        }),
+      500,
+    );
   };
 
   const handleClearChat = async () => {
@@ -1413,10 +1476,18 @@ function AssistantPage() {
     try {
       playStudioClick("start");
       setViralLoading(true);
+      const scheduledIso =
+        planSchedule === "scheduled" && planScheduleDate && !Number.isNaN(Date.parse(planScheduleDate))
+          ? new Date(planScheduleDate).toISOString()
+          : undefined;
       toast.message(`📋 Стартирам изготвяне на план с ${countToSuggest} ислямски теми... Може да затворите браузъра.`);
-      const userText = `📋 Изготви ми план с точно ${countToSuggest} ислямски теми (Коран, Хадиси и TikTok теми) за одобрение.`;
+      const userText = `📋 Изготви ми план с точно ${countToSuggest} ислямски теми (Коран, Хадиси и TikTok теми) за одобрение.${
+        scheduledIso
+          ? ` (📅 Планирано за ${new Date(scheduledIso).toLocaleString("bg-BG", { timeZone: "Europe/Sofia" })})`
+          : ""
+      }`;
       await startBackgroundPlanGeneration({
-        data: { count: countToSuggest, userMsgText: userText },
+        data: { count: countToSuggest, userMsgText: userText, ...(scheduledIso ? { scheduledDate: scheduledIso } : {}) },
       });
       playStudioClick("success");
       toast.success(`⏳ Планът се изготвя във фонов режим! Може да затворите браузъра на телефона! Когато се върнете, предложенията ще са тук.`);
@@ -1448,7 +1519,18 @@ function AssistantPage() {
     const msg = messages[msgIdx];
     if (!msg || !msg.proposals) return;
     const selectedIndices = msg.selectedProposalIndices || msg.proposals.map((_, i) => i);
-    const chosen = selectedIndices.map((i) => msg.proposals![i]).filter(Boolean);
+    const fallbackScheduledIso =
+      planSchedule === "scheduled" && planScheduleDate && !Number.isNaN(Date.parse(planScheduleDate))
+        ? new Date(planScheduleDate).toISOString()
+        : undefined;
+    const chosen = selectedIndices
+      .map((i) => msg.proposals![i])
+      .filter(Boolean)
+      .map((p) =>
+        fallbackScheduledIso && !(p as any)?.scheduledDate
+          ? ({ ...p, scheduledDate: fallbackScheduledIso } as VideoProposal)
+          : p,
+      );
     if (chosen.length === 0) {
       toast.error("Моля, отбележете поне 1 предложение с чекбокс!");
       return;

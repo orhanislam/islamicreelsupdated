@@ -631,6 +631,22 @@ export function KidsCinemaStoryboardPanel({
     const targetShotIndex = scope === "shot" ? (selectedShot?.shotIndex ?? 0) : undefined;
     const clamped = clampShotControls(preset.controls);
 
+    // Clear pending debounced control saves for affected shot(s) so stale sliders cannot overwrite the preset
+    if (targetShotIndex !== undefined) {
+      const pendingTimer = debounceTimersRef.current.get(targetShotIndex);
+      if (pendingTimer !== undefined) {
+        window.clearTimeout(pendingTimer);
+        debounceTimersRef.current.delete(targetShotIndex);
+      }
+      dirtyPatchesRef.current.delete(targetShotIndex);
+    } else {
+      for (const timerId of debounceTimersRef.current.values()) {
+        window.clearTimeout(timerId);
+      }
+      debounceTimersRef.current.clear();
+      dirtyPatchesRef.current.clear();
+    }
+
     // 1. Optimistic 0ms client update
     const updatedShots = curPlan.shots.map((s) => {
       if (targetShotIndex !== undefined && s.shotIndex !== targetShotIndex) return s;
@@ -646,7 +662,7 @@ export function KidsCinemaStoryboardPanel({
       return {
         ...s,
         controls: { ...clamped },
-        ...(preset.atmosphere ? { atmosphere: [...preset.atmosphere] } : {}),
+        ...(preset.atmosphere !== undefined ? { atmosphere: [...preset.atmosphere] } : {}),
         lighting: nextLighting,
       };
     });
@@ -718,6 +734,9 @@ export function KidsCinemaStoryboardPanel({
       startPolling(r.storyboardId);
       void refreshUniquenessReport(r.storyboardId);
     } catch (e) {
+      if (mountedRef.current) {
+        setPlates((prev) => prev.map((p) => ({ ...p, running: false })));
+      }
       toast.error(errMsg(e, "Неуспешно планиране на кадрите"));
     } finally {
       if (mountedRef.current) setPlanning(false);
@@ -931,7 +950,7 @@ export function KidsCinemaStoryboardPanel({
   const activeControls = clampShotControls(selectedShot?.controls);
   const activeAtmosphere: KidsCinemaAtmosphereKind[] = useMemo(() => {
     if (!selectedShot) return [];
-    return selectedShot.atmosphere && selectedShot.atmosphere.length > 0
+    return selectedShot.atmosphere !== undefined
       ? selectedShot.atmosphere
       : deriveDefaultAtmosphere(selectedShot);
   }, [selectedShot]);

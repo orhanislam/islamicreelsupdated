@@ -13,11 +13,24 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
   const tSec = frame / fps;
 
   const beats = edl.beats && edl.beats.length > 0 ? edl.beats : [];
-  let activeBeat = beats[beats.length - 1];
-  for (let i = 0; i < beats.length; i++) {
-    if (tSec >= beats[i].startSec && tSec < beats[i].endSec) {
-      activeBeat = beats[i];
-      break;
+  let activeBeat = beats[0];
+  if (beats.length > 0) {
+    if (tSec < beats[0].startSec) {
+      activeBeat = beats[0];
+    } else if (tSec >= beats[beats.length - 1].endSec) {
+      activeBeat = beats[beats.length - 1];
+    } else {
+      activeBeat = beats[beats.length - 1];
+      for (let i = 0; i < beats.length; i++) {
+        if (tSec >= beats[i].startSec && tSec < beats[i].endSec) {
+          activeBeat = beats[i];
+          break;
+        }
+        if (i < beats.length - 1 && tSec >= beats[i].endSec && tSec < beats[i + 1].startSec) {
+          activeBeat = beats[i];
+          break;
+        }
+      }
     }
   }
 
@@ -29,13 +42,13 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
   const beatDurFrames = Math.max(15, Math.round(activeBeat.durationSec * fps));
   const localFrame = Math.max(0, frame - startFrame);
 
-  const isSymbolicBeat = String(activeBeat.realAction || "").startsWith("symbolic_");
-  const showFlat2DActor = edl.actorStyle !== "pure_inanimate_3d" && !isSymbolicBeat;
+  const effectiveActorStyle = edl.actorStyle ?? "flat_2d_silhouette";
+  const showFlat2DActor = effectiveActorStyle !== "pure_inanimate_3d";
 
   return (
     <AbsoluteFill style={{ backgroundColor: edl.palette.bgOuter, overflow: "hidden" }}>
       {/* Layer 1: 100% Pure Inanimate 3D World Stage (ZERO 3D human/animal anatomy) */}
-      {edl.actorStyle === "flat_2d_silhouette" ? (
+      {effectiveActorStyle === "flat_2d_silhouette" ? (
         <ThreeDWorldStage
           world={activeBeat.world3d}
           cameraMove={activeBeat.cameraMove}
@@ -52,7 +65,7 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
         />
       )}
 
-      {/* Layer 2: Strict Salafi Halal Flat 2D Faceless Silhouette Storyteller (skipped on Sacred Lock / pure_inanimate_3d) */}
+      {/* Layer 2: Strict Salafi Halal Flat 2D Faceless Silhouette Storyteller (or pure inanimate 2D symbolic SVG on symbolic_* beats) */}
       {showFlat2DActor && (
         <Flat2DSilhouettePerson
           startPose={activeBeat.actor.startPose}

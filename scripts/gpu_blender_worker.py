@@ -25,10 +25,18 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 app = FastAPI(title="Nur Cinema 10.0 GPU Blender 4.2 Cycles Worker", version="3.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 BLENDER_BIN = os.environ.get("BLENDER_PATH") or shutil.which("blender") or "/opt/blender/blender"
 STORY_SCRIPT = str(Path(__file__).resolve().parent / "blender_3d_story_animator.py")
@@ -69,10 +77,12 @@ def health():
         blender_ver = subprocess.check_output([BLENDER_BIN, "--version"], timeout=5).decode("utf-8").splitlines()[0]
     except Exception:
         blender_ver = "unavailable"
+    ok = os.path.isfile(STORY_SCRIPT) and blender_ver != "unavailable"
     return {
-        "ok": os.path.isfile(STORY_SCRIPT) and blender_ver != "unavailable",
+        "ok": ok,
         "engine": "nur_cinema_10_gpu_cycles_v3",
         "blender": blender_ver,
+        "capabilities": ["blender_3d"] if ok else [],
         **gpu,
     }
 

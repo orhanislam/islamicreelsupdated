@@ -98,12 +98,19 @@ export function rankDiscoveredModels(
 
   if (surface === "tts") {
     const tts = clean.filter((n) => /tts/i.test(n));
-    const filtered =
-      tier === "MAX_FREE_NO_EXTRA" || role !== "orchestrator"
-        ? tts.filter((n) => !/\bpro\b|\bultra\b/i.test(n)).concat(tts.filter((n) => /\bpro\b/i.test(n)))
-        : tts;
-    filtered.sort((a, b) => extractModelVersionScore(b) - extractModelVersionScore(a));
-    return Array.from(new Set([...filtered, ...FALLBACK_TTS]));
+    let ordered: string[];
+    if (tier === "MAX_FREE_NO_EXTRA" || role !== "orchestrator") {
+      const nonPro = tts
+        .filter((n) => !/\bpro\b|\bultra\b/i.test(n))
+        .sort((a, b) => extractModelVersionScore(b) - extractModelVersionScore(a));
+      const pro = tts
+        .filter((n) => /\bpro\b/i.test(n))
+        .sort((a, b) => extractModelVersionScore(b) - extractModelVersionScore(a));
+      ordered = [...nonPro, ...pro];
+    } else {
+      ordered = [...tts].sort((a, b) => extractModelVersionScore(b) - extractModelVersionScore(a));
+    }
+    return Array.from(new Set([...ordered, ...FALLBACK_TTS]));
   }
 
   if (surface === "image") {
@@ -158,7 +165,7 @@ async function fetchModelCatalogOnce(apiKey: string): Promise<string[]> {
   const timer = setTimeout(() => controller.abort(), 3500);
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${apiKey}`,
       { method: "GET", signal: controller.signal },
     );
     if (!res.ok) return cached?.models ?? [];

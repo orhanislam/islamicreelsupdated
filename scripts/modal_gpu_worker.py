@@ -63,7 +63,7 @@ gpu_image = (
     )
     .add_local_file(str(REPO_LOCAL_ROOT / "package.json"), "/app/package.json", copy=True)
     .add_local_file(str(REPO_LOCAL_ROOT / "package-lock.json"), "/app/package-lock.json", copy=True)
-    .run_commands("cd /app && npm ci --no-audit --no-fund --loglevel=error || npm install --no-audit --no-fund --loglevel=error")
+    .run_commands("cd /app && (npm ci --no-audit --no-fund --loglevel=error || npm install --no-audit --no-fund --loglevel=error) && npm install -g --no-audit --no-fund --loglevel=error tsx")
     .add_local_dir(str(REPO_LOCAL_ROOT / "public"), "/app/public", copy=True)
     .run_commands(
         "mkdir -p /usr/local/share/fonts/nur-studio && cp -f /app/public/fonts/*.ttf /usr/local/share/fonts/nur-studio/ || true && fc-cache -f"
@@ -85,7 +85,7 @@ model_cache_vol = modal.Volume.from_name("nur-gpu-model-cache", create_if_missin
     memory=16384,
     timeout=1200,
     scaledown_window=60,
-    max_containers=2,
+    max_containers=1,
     volumes={"/root/.cache/huggingface": model_cache_vol},
     secrets=[modal.Secret.from_name("nur-gpu-worker-secrets")],
 )

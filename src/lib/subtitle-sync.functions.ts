@@ -95,13 +95,17 @@ export function verifyAndCorrectSubtitleSync(
       }
     }
 
-    // Strictly clamp within audio bounds
+    // Strictly clamp within audio bounds while preserving strict monotonicity
     if (start >= safeMaxDur) {
-      start = Math.max(0, safeMaxDur - 0.2);
+      const prevEnd = correctedTimings.length > 0 ? correctedTimings[correctedTimings.length - 1].end : 0;
+      start = Math.min(safeMaxDur, Math.max(prevEnd, Math.max(0, safeMaxDur - 0.2)));
       end = safeMaxDur;
     }
     if (end > safeMaxDur) {
       end = safeMaxDur;
+    }
+    if (end < start) {
+      end = start;
     }
 
     correctedTimings.push({
@@ -109,6 +113,29 @@ export function verifyAndCorrectSubtitleSync(
       start: Number(start.toFixed(3)),
       end: Number(end.toFixed(3)),
     });
+  }
+
+  // If multiple trailing words were squashed to safeMaxDur, spread them monotonically across the final tail window
+  if (correctedTimings.length >= 2) {
+    let tailStartIdx = correctedTimings.length;
+    while (tailStartIdx > 0 && correctedTimings[tailStartIdx - 1].start >= safeMaxDur - 0.001) {
+      tailStartIdx--;
+    }
+    const squashedCount = correctedTimings.length - tailStartIdx;
+    if (squashedCount >= 2) {
+      const anchor =
+        tailStartIdx > 0
+          ? Math.min(correctedTimings[tailStartIdx - 1].end, Math.max(0, safeMaxDur - 0.05))
+          : Math.max(0, safeMaxDur - Math.min(0.4, squashedCount * 0.08));
+      const available = Math.max(0.01, safeMaxDur - anchor);
+      const step = available / squashedCount;
+      for (let k = 0; k < squashedCount; k++) {
+        const wStart = anchor + k * step;
+        const wEnd = k === squashedCount - 1 ? safeMaxDur : anchor + (k + 1) * step;
+        correctedTimings[tailStartIdx + k].start = Number(wStart.toFixed(3));
+        correctedTimings[tailStartIdx + k].end = Number(Math.max(wStart, wEnd).toFixed(3));
+      }
+    }
   }
 
   return {
@@ -228,12 +255,19 @@ export function parseSRT(content: string): ValidatedWordTiming[] {
     if (match) {
       const start = parseToSec(match[1]);
       const end = parseToSec(match[2]);
-      // Next non-empty line is the word/text
+      // Next non-empty lines belong to this cue until a blank line, another timestamp,
+      // or a numeric SRT cue index immediately followed by a timestamp line.
       let textLine = "";
       let j = i + 1;
-      while (j < lines.length && lines[j].trim() !== "" && !/^[0-9]+$/.test(lines[j].trim())) {
+      while (j < lines.length) {
+        const cur = lines[j].trim();
+        if (cur === "") break;
+        if (timeRegex.test(cur)) break;
+        if (/^[0-9]+$/.test(cur) && j + 1 < lines.length && timeRegex.test(lines[j + 1].trim())) {
+          break;
+        }
         if (textLine) textLine += " ";
-        textLine += lines[j].trim();
+        textLine += cur;
         j++;
       }
       if (textLine) {

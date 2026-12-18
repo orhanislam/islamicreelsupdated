@@ -3382,6 +3382,14 @@ async function executeSingleBackgroundTask(nextTask: BackgroundTaskRecord): Prom
           },
         });
 
+        const scheduledDateIso =
+          typeof nextTask.payload?.scheduledDate === "string" && nextTask.payload.scheduledDate.trim()
+            ? nextTask.payload.scheduledDate.trim()
+            : undefined;
+        const proposalsWithSchedule = scheduledDateIso
+          ? res.proposals.map((p) => ({ ...p, scheduledDate: scheduledDateIso } as VideoProposal))
+          : res.proposals;
+
         await updateTask(nextTask.id, {
           progress: 80,
           message: "Записване в историята на чата...",
@@ -3393,8 +3401,8 @@ async function executeSingleBackgroundTask(nextTask: BackgroundTaskRecord): Prom
           const readyMsg = {
             role: "assistant",
             text: res.reply,
-            proposals: res.proposals,
-            selectedProposalIndices: res.proposals.map((_, i: number) => i),
+            proposals: proposalsWithSchedule,
+            selectedProposalIndices: proposalsWithSchedule.map((_, i: number) => i),
             jobId: nextTask.id,
           };
           if (idx !== -1) next[idx] = readyMsg;
@@ -3406,7 +3414,7 @@ async function executeSingleBackgroundTask(nextTask: BackgroundTaskRecord): Prom
           status: "completed",
           progress: 100,
           message: "Планът е готов за одобрение!",
-          result: res,
+          result: { ...res, proposals: proposalsWithSchedule },
         });
       } catch (err: unknown) {
         console.error(`[task-engine] Plan generation error:`, err);
@@ -3432,6 +3440,10 @@ async function executeSingleBackgroundTask(nextTask: BackgroundTaskRecord): Prom
         const topic = nextTask.payload?.topic || undefined;
         const sourcePreference = nextTask.payload?.sourcePreference || "mixed";
         const scheduleNote = nextTask.payload?.scheduleNote || "";
+        const scheduledDateIso =
+          typeof nextTask.payload?.scheduledDate === "string" && nextTask.payload.scheduledDate.trim()
+            ? nextTask.payload.scheduledDate.trim()
+            : undefined;
         const requestedVisualMode = nextTask.payload?.visualMode || "sabr_stories_2d";
         const generatedMsgs: Array<{ role: string; text: string; proposal?: VideoProposal }> = [];
 
@@ -3451,6 +3463,9 @@ async function executeSingleBackgroundTask(nextTask: BackgroundTaskRecord): Prom
           });
           if (res.proposal) {
             (res.proposal as any).visualMode = requestedVisualMode;
+            if (scheduledDateIso) {
+              (res.proposal as any).scheduledDate = scheduledDateIso;
+            }
             if (
               (requestedVisualMode === "sabr_stories_2d" || requestedVisualMode === "kids_cinema") &&
               !(res.proposal as any).kidsCinemaCharacters
@@ -3530,7 +3545,10 @@ async function executeSingleBackgroundTask(nextTask: BackgroundTaskRecord): Prom
             progress: pct,
             message: `Обработка на видео ${i + 1} от ${proposals.length}: ${prop.title}`,
           });
-          await confirmAndGenerateVideoDirect({ proposal: prop });
+          await confirmAndGenerateVideoDirect({
+            proposal: prop,
+            scheduledDate: (prop as any)?.scheduledDate,
+          });
         }
         await updateTask(nextTask.id, {
           status: "completed",
@@ -3651,6 +3669,7 @@ export const startBackgroundPlanGeneration = createServerFn({ method: "POST" })
       topic?: string;
       userMsgText?: string;
       targetType?: "carousel" | "video" | "mixed";
+      scheduledDate?: string;
     }) => input,
   )
   .handler(async ({ data }) => {
@@ -3663,6 +3682,7 @@ export const startBackgroundPlanGeneration = createServerFn({ method: "POST" })
         topic: data.topic,
         userMsgText: data.userMsgText,
         targetType: data.targetType,
+        scheduledDate: data.scheduledDate,
       },
     );
 
@@ -3690,6 +3710,7 @@ export const startBackgroundExplainedProposal = createServerFn({ method: "POST" 
       topic?: string;
       sourcePreference?: "auto" | "mixed" | "quran" | "hadith";
       scheduleNote?: string;
+      scheduledDate?: string;
       visualMode?:
         | "sabr_stories_2d"
         | "kids_cinema"
@@ -3711,6 +3732,7 @@ export const startBackgroundExplainedProposal = createServerFn({ method: "POST" 
         topic: data.topic,
         sourcePreference: data.sourcePreference || "mixed",
         scheduleNote: data.scheduleNote || "",
+        scheduledDate: data.scheduledDate,
         visualMode: data.visualMode || "sabr_stories_2d",
       },
     );

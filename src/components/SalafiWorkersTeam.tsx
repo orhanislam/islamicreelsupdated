@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   STUDIO_QUERY_KEYS,
@@ -142,19 +142,33 @@ export function SalafiWorkersTeam({ onStartRender, className = "" }: SalafiWorke
     }
   };
 
+  const stepTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearStepTimers = () => {
+    for (const t of stepTimersRef.current) clearTimeout(t);
+    stepTimersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => clearStepTimers();
+  }, []);
+
   // Run full collaborative pipeline
   const handleStartPipeline = async (overrideTopic?: string) => {
     const topicToUse = overrideTopic || topicInput || "Чистият Таухид и покой на сърцето";
+    clearStepTimers();
     setIsProcessing(true);
     setPipelineResult(null);
     setActiveStep(1);
 
     try {
       // Visual step progression
-      const stepTimer1 = setTimeout(() => setActiveStep(2), 1500);
-      const stepTimer2 = setTimeout(() => setActiveStep(3), 3200);
-      const stepTimer3 = setTimeout(() => setActiveStep(4), 5000);
-      const stepTimer4 = setTimeout(() => setActiveStep(5), 6800);
+      stepTimersRef.current = [
+        setTimeout(() => setActiveStep(2), 1500),
+        setTimeout(() => setActiveStep(3), 3200),
+        setTimeout(() => setActiveStep(4), 5000),
+        setTimeout(() => setActiveStep(5), 6800),
+      ];
 
       const res = await runMultiWorkerPipeline({
         data: {
@@ -163,18 +177,16 @@ export function SalafiWorkersTeam({ onStartRender, className = "" }: SalafiWorke
         },
       });
 
-      clearTimeout(stepTimer1);
-      clearTimeout(stepTimer2);
-      clearTimeout(stepTimer3);
-      clearTimeout(stepTimer4);
-
+      clearStepTimers();
       setPipelineResult(res);
       setActiveStep(6);
       toast.success("Всички работници и Управителят завършиха съвместния цикъл на 100%! 🌿🏆");
     } catch (err: any) {
+      clearStepTimers();
       toast.error(err?.message || "Грешка при изпълнение на съвместната работа.");
       setActiveStep(0);
     } finally {
+      clearStepTimers();
       setIsProcessing(false);
     }
   };
@@ -633,10 +645,17 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}${pinnedBlock}
                     <h3 className="text-sm sm:text-base font-extrabold text-white flex items-center gap-1.5">
                       24/7 Автономен Автопилот на Екипа (Zero-Click)
                     </h3>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono">
-                      <span className="size-1.5 rounded-full bg-emerald-400 animate-ping" />
-                      <span>АКТИВЕН 24/7 НА СЪРВЪРА</span>
-                    </span>
+                    {autopilotConfig?.enabled === false ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-700/40 text-zinc-300 border border-zinc-600/50 font-mono">
+                        <span className="size-1.5 rounded-full bg-zinc-400" />
+                        <span>СПРЯН</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono">
+                        <span className="size-1.5 rounded-full bg-emerald-400 animate-ping" />
+                        <span>АКТИВЕН 24/7 НА СЪРВЪРА</span>
+                      </span>
+                    )}
                   </div>
                   <p className="text-xs text-neutral-300 mt-0.5">
                     Сървърът денонощно наблюдава зададените часове. Когато настъпи час, AI екипът автономно твори, рендира и качва в TikTok без нужда от отворен браузър.
@@ -672,7 +691,7 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}${pinnedBlock}
                   ⏰ Зададени часове за автоматично качване:
                 </span>
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {(autopilotConfig?.scheduleTimes || ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00"]).map((t) => (
+                  {(autopilotConfig?.scheduleTimes || ["12:00", "17:30", "20:00"]).map((t) => (
                     <span
                       key={t}
                       className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
@@ -703,7 +722,7 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}${pinnedBlock}
                   @orhan.islam • {autopilotConfig?.tiktokPostMode || "DIRECT_POST"}
                 </p>
                 <span className="text-[10px] text-neutral-400 block truncate">
-                  Общо създадени: {autopilotConfig?.totalAutopilotVideos || 26} видеа
+                  Общо създадени: {autopilotConfig?.totalAutopilotVideos ?? 0} видеа
                 </span>
               </div>
             </div>
@@ -1426,22 +1445,30 @@ ${pipelineResult.seoWorker.hashtags.join(" ")}${pinnedBlock}
                     Резултат от одита на Салафи Ходжата
                   </span>
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                    Оценка: {hodjaAuditResult.report?.theologyScore ?? 100}%
+                    Оценка: {hodjaAuditResult.theologyScore ?? hodjaAuditResult.report?.theologyScore ?? 100}%
                   </span>
                 </div>
                 <div className="rounded-lg bg-background/60 p-2.5 text-xs text-foreground font-mono">
                   {hodjaAuditResult.refinedText || hodjaTextToAudit}
                 </div>
-                {hodjaAuditResult.report?.correctionsApplied?.length > 0 && (
-                  <div className="space-y-1 text-xs text-amber-300">
-                    <span className="font-bold">Нанесени богословски корекции:</span>
-                    <ul className="list-disc pl-5 space-y-0.5 text-[11px]">
-                      {hodjaAuditResult.report.correctionsApplied.map((c: string, idx: number) => (
-                        <li key={idx}>{c}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                {(() => {
+                  const allFixes: string[] = [
+                    ...(Array.isArray(hodjaAuditResult.theologicalFixes) ? hodjaAuditResult.theologicalFixes : []),
+                    ...(Array.isArray(hodjaAuditResult.grammarFixes) ? hodjaAuditResult.grammarFixes : []),
+                    ...(Array.isArray(hodjaAuditResult.report?.correctionsApplied) ? hodjaAuditResult.report.correctionsApplied : []),
+                  ];
+                  if (allFixes.length === 0) return null;
+                  return (
+                    <div className="space-y-1 text-xs text-amber-300">
+                      <span className="font-bold">Нанесени богословски и езикови корекции ({allFixes.length}):</span>
+                      <ul className="list-disc pl-5 space-y-0.5 text-[11px]">
+                        {allFixes.map((c: string, idx: number) => (
+                          <li key={idx}>{c}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>

@@ -741,7 +741,12 @@ export async function renderCarouselSlide(
     ctx.shadowBlur = 8;
     ctx.shadowOffsetY = 2;
     ctx.fillStyle = "#FFFFFF";
-    ctx.fillText(badgeClean, centerX, pillY + pillH / 2);
+    ctx.fillText(
+      badgeClean,
+      centerX,
+      pillY + pillH / 2,
+      Math.max(40, pillW - REFERENCE_PILL_STANDARDS.PAD_X * 2),
+    );
     ctx.restore();
   }
 

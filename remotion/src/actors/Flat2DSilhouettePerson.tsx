@@ -648,7 +648,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           <ellipse cx={cx + 20} cy={groundY} rx={60 + (p - 0.6) * 420} ry={18 + (p - 0.6) * 90} fill="none" stroke={rim} strokeWidth={3} opacity={0.68} />
         )}
         {(hasBook || realAction === "read_open_quran") && (
-          <g transform={`translate(${cx + 105}, ${groundY}) scale(1.1)`}>
+          <g transform={`translate(${curX + curFacing * 160}, ${groundY}) scale(1.1)`}>
             <ellipse cx={0} cy={-50} rx={78} ry={52} fill={rim} opacity={0.22} />
             <line x1={-36} y1={0} x2={32} y2={-48} stroke={rim} strokeWidth={6} strokeLinecap="round" />
             <line x1={36} y1={0} x2={-32} y2={-48} stroke={rim} strokeWidth={6} strokeLinecap="round" />
@@ -658,7 +658,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
         {realAction === "shield_deflect_trials" && (
           <g>
             <path
-              d={`M ${skMain.rHand.x + 18} ${skMain.rHand.y - 78} Q ${skMain.rHand.x + 62} ${skMain.rHand.y - 45} ${skMain.rHand.x + 58} ${skMain.rHand.y + 15} Q ${skMain.rHand.x + 48} ${skMain.rHand.y + 70} ${skMain.rHand.x + 18} ${skMain.rHand.y + 88} Q ${skMain.rHand.x - 10} ${skMain.rHand.y + 66} ${skMain.rHand.x - 8} ${skMain.rHand.y + 15} Q ${skMain.rHand.x - 8} ${skMain.rHand.y - 45} ${skMain.rHand.x + 18} ${skMain.rHand.y - 78} Z`}
+              d={`M ${skMain.rHand.x + curFacing * 18} ${skMain.rHand.y - 78} Q ${skMain.rHand.x + curFacing * 62} ${skMain.rHand.y - 45} ${skMain.rHand.x + curFacing * 58} ${skMain.rHand.y + 15} Q ${skMain.rHand.x + curFacing * 48} ${skMain.rHand.y + 70} ${skMain.rHand.x + curFacing * 18} ${skMain.rHand.y + 88} Q ${skMain.rHand.x - curFacing * 10} ${skMain.rHand.y + 66} ${skMain.rHand.x - curFacing * 8} ${skMain.rHand.y + 15} Q ${skMain.rHand.x - curFacing * 8} ${skMain.rHand.y - 45} ${skMain.rHand.x + curFacing * 18} ${skMain.rHand.y - 78} Z`}
               fill={palette.cardBg}
               stroke={rim}
               strokeWidth={5.5}

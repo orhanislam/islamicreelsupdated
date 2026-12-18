@@ -144,10 +144,11 @@ def interpolate_directory(input_dir: str, output_dir: str, multiplier: int = 2) 
         curr_arr = np.asarray(Image.open(next_fp).convert("RGB"), dtype=np.uint8)
         try:
             mid_arr = _infer_midpoint(session, prev_arr, curr_arr)
-            Image.fromarray(mid_arr, mode="RGB").save(out_path / f"frame_{out_idx:04d}.png", format="PNG", compress_level=3)
-            out_idx += 1
         except Exception as exc:
             print(f"[rife-2x] Inference fallback on pair {out_idx}: {exc}", flush=True)
+            mid_arr = ((prev_arr.astype(np.uint16) + curr_arr.astype(np.uint16)) >> 1).astype(np.uint8)
+        Image.fromarray(mid_arr, mode="RGB").save(out_path / f"frame_{out_idx:04d}.png", format="PNG", compress_level=3)
+        out_idx += 1
         Image.fromarray(curr_arr, mode="RGB").save(out_path / f"frame_{out_idx:04d}.png", format="PNG", compress_level=3)
         out_idx += 1
         prev_arr = curr_arr

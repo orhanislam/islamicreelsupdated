@@ -548,9 +548,27 @@ def render_title_3d(scene, cam_data, font, mats, title_lines, out_path):
     cam_data.ortho_scale = 12.2
     # Guarantee 0% horizontal or vertical clipping inside the 12.2 x 3.23 ortho viewport!
     try:
+        from mathutils import Vector
         bpy.context.view_layer.update()
-        dim_x = float(tobj.dimensions.x)
-        dim_z = float(tobj.dimensions.y if tobj.dimensions.y > tobj.dimensions.z else tobj.dimensions.z)
+        candidates = [
+            obj for obj in ([tobj] + list(getattr(tobj, "children_recursive", [])))
+            if getattr(obj, "type", None) in ("FONT", "MESH", "CURVE")
+        ]
+        if candidates:
+            xs, ys, zs = [], [], []
+            for child in candidates:
+                for corner in child.bound_box:
+                    wc = child.matrix_world @ Vector(corner)
+                    xs.append(float(wc.x))
+                    ys.append(float(wc.y))
+                    zs.append(float(wc.z))
+            dim_x = (max(xs) - min(xs)) if xs else 0.0
+            span_y = (max(ys) - min(ys)) if ys else 0.0
+            span_z = (max(zs) - min(zs)) if zs else 0.0
+            dim_z = max(span_y, span_z)
+        else:
+            dim_x = float(tobj.dimensions.x)
+            dim_z = float(tobj.dimensions.y if tobj.dimensions.y > tobj.dimensions.z else tobj.dimensions.z)
         fit_factor = 1.0
         if dim_x > 11.2:
             fit_factor = min(fit_factor, 11.2 / dim_x)

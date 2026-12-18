@@ -124,7 +124,13 @@ if (fs.existsSync(serverIndexFile)) {
 const __triggerAutopilotTick = async () => {
   try {
     if (globalThis.__nitro_vite_envs__ && globalThis.__nitro_vite_envs__["ssr"]) {
-      await globalThis.__nitro_vite_envs__["ssr"].fetch(new Request("http://127.0.0.1/api/autopilot-bootstrap"));
+      const __headers = {};
+      if (process.env && process.env.STUDIO_ACCESS_KEY) {
+        __headers["x-studio-key"] = String(process.env.STUDIO_ACCESS_KEY).trim();
+      }
+      await globalThis.__nitro_vite_envs__["ssr"].fetch(
+        new Request("http://127.0.0.1/api/autopilot-bootstrap", { headers: __headers }),
+      );
     }
   } catch (err) {
     // non-fatal

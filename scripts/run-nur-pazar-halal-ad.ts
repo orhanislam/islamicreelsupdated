@@ -46,28 +46,62 @@ async function uploadToLocalTikTokDaemon(params: {
     return { published: false, error: `Грешка при зареждане на TikTok cookies (${cookieRes.status}): ${errTxt}` };
   }
 
-  // 2. Upload MP4 + Cover + Honest Nur Pazar Commercial Description
-  const privacyLevel = params.postMode === "SELF_ONLY" ? "SELF_ONLY" : "PUBLIC_TO_EVERYONE";
-  const upRes = await fetch("http://127.0.0.1:8787/api/upload-tiktok", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      video_path: params.mp4Path,
-      cover_path: params.coverPath,
-      description: params.description,
-      privacy_level: privacyLevel,
-      first_comment: params.firstComment,
-      headless: true,
-    }),
+  // 2. Upload MP4 + Cover + Honest Nur Pazar Commercial Description via node:http (avoids undici 300s headersTimeout race)
+  const privacyLevel = params.postMode === "DIRECT_POST" ? "PUBLIC_TO_EVERYONE" : "SELF_ONLY";
+  const httpMod = await import("node:http");
+  const bodyStr = JSON.stringify({
+    video_path: params.mp4Path,
+    cover_path: params.coverPath,
+    description: params.description,
+    privacy_level: privacyLevel,
+    first_comment: params.firstComment,
+    headless: true,
+  });
+  const uploadTimeoutSec = Math.max(60, Number(process.env.TIKTOK_UPLOAD_TIMEOUT_SEC || 360));
+  const socketTimeoutMs = (uploadTimeoutSec + 30) * 1000;
+
+  const { statusCode, upJson } = await new Promise<{ statusCode: number; upJson: any }>((resolve, reject) => {
+    const req = httpMod.request(
+      {
+        hostname: "127.0.0.1",
+        port: 8787,
+        path: "/api/upload-tiktok",
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(bodyStr, "utf-8"),
+        },
+        timeout: socketTimeoutMs,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+        res.on("end", () => {
+          const raw = Buffer.concat(chunks).toString("utf-8");
+          let parsed: any = {};
+          try {
+            parsed = JSON.parse(raw);
+          } catch {
+            parsed = { ok: false, error: raw.slice(0, 300) };
+          }
+          resolve({ statusCode: res.statusCode || 500, upJson: parsed });
+        });
+      },
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error(`TikTok upload timed out after ${Math.round(socketTimeoutMs / 1000)}s`));
+    });
+    req.on("error", reject);
+    req.write(bodyStr);
+    req.end();
   });
 
-  const upJson: any = await upRes.json().catch(() => ({}));
-  if (upRes.ok && upJson?.ok) {
+  if (statusCode >= 200 && statusCode < 300 && upJson?.ok) {
     return { published: true };
   }
   return {
     published: false,
-    error: String(upJson?.error || `HTTP ${upRes.status}`),
+    error: String(upJson?.error || `HTTP ${statusCode}`),
   };
 }
 
@@ -84,20 +118,34 @@ const NUR_WEEKLY_ROTATION_SCHEDULE = [
   "diwan_diala_oriental", // Доп. слот / седм. 4
 ] as const;
 
-function resolveAutoRotatedNurCampaign(now: Date = new Date()): string {
-  // Deterministic Bulgaria (Europe/Sofia) day + slot rotation so every scheduled ad showcases a fresh product!
-  const sofiaDateStr = new Intl.DateTimeFormat("en-CA", {
+export function resolveAutoRotatedNurCampaign(
+  now: Date = new Date(),
+  targetPublishBg?: string,
+): string {
+  // Deterministic Bulgaria (Europe/Sofia) day + slot rotation using formatToParts
+  // (never splits locale strings and stays stable across the 15:40 pre-render -> 16:00 publish boundary!).
+  const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Sofia",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     hour12: false,
-  }).format(now);
-  const [datePart, hourPart] = sofiaDateStr.split(", ");
-  const epochDay = Math.floor(Date.parse(`${datePart}T00:00:00Z`) / 86400000);
-  const hour = Number(hourPart || 19);
-  const slotOffset = hour < 16 ? 5 : 0; // Weekend afternoon slot picks a distinct campaign from evening slot!
+  }).formatToParts(now);
+  const y = parts.find((p) => p.type === "year")?.value || "2026";
+  const mo = parts.find((p) => p.type === "month")?.value || "01";
+  const d = parts.find((p) => p.type === "day")?.value || "01";
+  const nowHour = Number(parts.find((p) => p.type === "hour")?.value || 16) % 24;
+  const epochDay = Math.floor(Date.parse(`${y}-${mo}-${d}T00:00:00Z`) / 86400000);
+
+  let effectiveHour = nowHour;
+  const targetMatch = String(targetPublishBg || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (targetMatch) {
+    effectiveHour = Number(targetMatch[1]) % 24;
+  }
+  // Primary afternoon 16:00 slot (including 15:30-15:59 pre-renders) uses slotOffset=0;
+  // earlier morning/midday (<15:00) or late-evening (>=19:00) bonus slots use slotOffset=5.
+  const slotOffset = effectiveHour < 15 || effectiveHour >= 19 ? 5 : 0;
   const idx = Math.abs(epochDay + slotOffset) % NUR_WEEKLY_ROTATION_SCHEDULE.length;
   return NUR_WEEKLY_ROTATION_SCHEDULE[idx];
 }
@@ -105,9 +153,10 @@ function resolveAutoRotatedNurCampaign(now: Date = new Date()): string {
 async function main() {
   resetGeminiUsageSummary();
   const rawCampaign = (process.env.INPUT_CAMPAIGN || "auto_rotate").trim();
+  const targetPublishBgEarly = (process.env.INPUT_TARGET_PUBLISH_BG || "").trim();
   const campaignId =
     !rawCampaign || rawCampaign === "auto_rotate"
-      ? resolveAutoRotatedNurCampaign()
+      ? resolveAutoRotatedNurCampaign(new Date(), targetPublishBgEarly)
       : rawCampaign;
   const customNote = (process.env.INPUT_CUSTOM_NOTE || "").trim() || undefined;
   const voiceChoice = (process.env.INPUT_VOICE || "auto_premium").trim();
@@ -249,9 +298,21 @@ async function main() {
   console.log("\n🎉 Нур Пазар 1080p60 Халал 2D Стори Рекламата е напълно готова!");
 }
 
-main()
-  .then(() => process.exit(0))
-  .catch((err) => {
-    console.error("❌ Грешка в Нур Пазар 2D Реклама:", err);
-    process.exit(1);
-  });
+const isDirectCliEntry = (() => {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return path.resolve(entry).endsWith(path.join("scripts", "run-nur-pazar-halal-ad.ts"));
+  } catch {
+    return false;
+  }
+})();
+
+if (isDirectCliEntry) {
+  main()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error("❌ Грешка в Нур Пазар 2D Реклама:", err);
+      process.exit(1);
+    });
+}

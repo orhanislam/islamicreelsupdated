@@ -4866,15 +4866,16 @@ def main():
             "scenes": out_scenes,
             "totalSec": round(time.time() - t0, 2),
         }
-        tmp_path = manifest_out_path + ".tmp"
+        tmp_path = f"{manifest_out_path}.{os.getpid()}.tmp"
         with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
         os.replace(tmp_path, manifest_out_path)
         if shard_index is not None:
             std_path = os.path.join(out_dir, "story_manifest_out.json")
-            with open(std_path + ".tmp", "w", encoding="utf-8") as f2:
+            std_tmp = f"{std_path}.{os.getpid()}.shard{shard_index}.tmp"
+            with open(std_tmp, "w", encoding="utf-8") as f2:
                 json.dump(payload, f2, ensure_ascii=False, indent=2)
-            os.replace(std_path + ".tmp", std_path)
+            os.replace(std_tmp, std_path)
         return payload
 
     for i, sc in enumerate(scenes):

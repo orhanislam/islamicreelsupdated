@@ -151,7 +151,33 @@ function isMissingStudioCollectionsTableError(err: unknown): boolean {
   );
 }
 
+function canonicalizeJsonValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => canonicalizeJsonValue(item));
+  }
+  if (value && typeof value === "object") {
+    const src = value as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(src).sort()) {
+      const v = src[key];
+      if (v !== undefined) {
+        sorted[key] = canonicalizeJsonValue(v);
+      }
+    }
+    return sorted;
+  }
+  return value;
+}
+
 export async function computePayloadChecksumSha256(payload: unknown): Promise<string> {
+  const crypto = await import("node:crypto");
+  return crypto
+    .createHash("sha256")
+    .update(JSON.stringify(canonicalizeJsonValue(payload ?? null)), "utf8")
+    .digest("hex");
+}
+
+async function computeLegacyPayloadChecksumSha256(payload: unknown): Promise<string> {
   const crypto = await import("node:crypto");
   return crypto
     .createHash("sha256")
@@ -182,12 +208,16 @@ export async function pullCollectionFromSupabaseDirect<T = unknown>(
       if (!nativeErr) {
         st.supabaseTableMode = "studio_collections";
         if (nativeRow && nativeRow.payload !== undefined && nativeRow.payload !== null) {
-          // Verify SHA-256 payload checksum on Cloud Pull if stored
+          // Verify SHA-256 payload checksum on Cloud Pull if stored (supports canonical JSONB + legacy checksum)
           if (typeof nativeRow.checksum === "string" && /^[a-f0-9]{64}$/i.test(nativeRow.checksum)) {
-            const expected = await computePayloadChecksumSha256(nativeRow.payload);
-            if (expected !== nativeRow.checksum.toLowerCase()) {
-              st.lastSupabaseMirrorOk = false;
-              return { found: false };
+            const storedChecksum = nativeRow.checksum.toLowerCase();
+            const expectedCanonical = await computePayloadChecksumSha256(nativeRow.payload);
+            if (expectedCanonical !== storedChecksum) {
+              const expectedLegacy = await computeLegacyPayloadChecksumSha256(nativeRow.payload);
+              if (expectedLegacy !== storedChecksum) {
+                st.lastSupabaseMirrorOk = false;
+                return { found: false };
+              }
             }
           }
           st.lastSupabasePullAt = Date.now();
@@ -345,7 +375,7 @@ export function compactStudioJobForDisk<T extends Record<string, any>>(job: T): 
   return copy as T;
 }
 
-function capStudioJobsList(jobs: any[], maxJobs = MAX_PERSISTED_STUDIO_JOBS): any[] {
+export function capStudioJobsList(jobs: any[], maxJobs = MAX_PERSISTED_STUDIO_JOBS): any[] {
   if (!Array.isArray(jobs)) return [];
   if (jobs.length <= maxJobs) return jobs.map((j) => compactStudioJobForDisk(j));
 
@@ -394,7 +424,7 @@ async function writeJobsUnlocked(
   }
 
   scheduleSupabaseMirror("jobs_meta", async () => {
-    const latest = await readJobsUnlocked();
+    const latest = await readStudioJobs<any>();
     return latest.slice(0, 60).map((j) => ({
       id: j.id,
       title: j.title,

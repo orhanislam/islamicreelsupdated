@@ -475,6 +475,7 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; mim
   let audioCtx: AudioContext | null = null;
   let audioSource: AudioBufferSourceNode | null = null;
   let audioEndedAtWall: number | null = null;
+  let videoStream: MediaStream | null = null;
   const multiBgScenes: Array<{ video: HTMLVideoElement; start: number; end: number }> = [];
 
   try {
@@ -676,12 +677,15 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; mim
         );
       } catch (err) {
         console.error("[render-video] AUDIO FAILED - silent video:", err);
+        if (audioCtx) {
+          await audioCtx.close().catch(() => undefined);
+          audioCtx = null;
+        }
         if (opts.requireAudio) {
           throw new Error(
             "Аудиото не можа да се зареди за видеото. Опитай пак с бутона 'Чуй гласа' и после рендирай.",
           );
         }
-        audioCtx = null;
         audioDest = null;
         audioSource = null;
       }
@@ -694,7 +698,6 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; mim
     // recorder never produce a playable final file. We still call requestFrame()
     // every draw as an extra nudge where browsers support it.
     const manualCanvasCapture = false;
-    let videoStream: MediaStream;
     try {
       videoStream = canvas.captureStream(manualCanvasCapture ? 0 : fps);
     } catch {
@@ -1739,12 +1742,25 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; mim
     }
     if (multiBgScenes.length > 0) {
       for (const sc of multiBgScenes) {
+        sc.video.onpause = null;
+        sc.video.onended = null;
         sc.video.pause();
         sc.video.src = "";
       }
     } else if (bgVideo) {
+      bgVideo.onpause = null;
+      bgVideo.onended = null;
       bgVideo.pause();
       bgVideo.src = "";
+    }
+    if (videoStream) {
+      videoStream.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {
+          /* ignore */
+        }
+      });
     }
     if (audioCtx) await audioCtx.close().catch(() => undefined);
     detachCanvas();

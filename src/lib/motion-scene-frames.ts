@@ -58,6 +58,7 @@ async function generateSingleSceneImage(promptText: string): Promise<Buffer | nu
       });
       const res = attempt.res;
       if (!res || !res.ok) {
+        if (res) await res.text().catch(() => {});
         if (res?.status === 402) return null;
         continue;
       }

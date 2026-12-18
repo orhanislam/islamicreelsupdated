@@ -1,5 +1,5 @@
 name: Nur Pazar — Halal 2D Story Ad (1080p60 • Separate from Dawah)
-run-name: "🛍️ Нур Пазар 2D Реклама — ${{ github.event.inputs.campaign || 'musk_collection' }} (${{ github.event.inputs.post_mode || 'RENDER_ONLY' }})"
+run-name: "🛍️ Нур Пазар 2D Реклама — ${{ github.event.inputs.campaign || 'auto_rotate' }} (${{ github.event.inputs.post_mode || 'RENDER_ONLY' }})"
 
 on:
   workflow_dispatch:
@@ -59,14 +59,41 @@ concurrency:
 jobs:
   render-nur-pazar-halal-ad:
     runs-on: ubuntu-latest
-    timeout-minutes: 28
+    timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
+      - name: Anti-duplicate scheduled slot guard (GitHub API)
+        id: dup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_BG: ${{ github.event.inputs.target_publish_bg }}
+        run: |
+          if [ -z "$TARGET_BG" ]; then
+            echo "SKIP=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          RECENT=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/nur-pazar-halal-ad.yml/runs?per_page=15" \
+            --jq '[.workflow_runs[]
+                    | select(.id != '"${GITHUB_RUN_ID}"')
+                    | select(.status == "completed" and .conclusion == "success")
+                    | select((now - (.created_at | fromdateiso8601)) < 5400)
+                    | select(((.updated_at | fromdateiso8601) - (.run_started_at | fromdateiso8601)) >= 60)
+                  ] | length' 2>/dev/null || echo 0)
+          if [ "${RECENT:-0}" -gt 0 ]; then
+            echo "✅ Scheduled Nur Pazar ad already completed within last 90 min -> SKIP duplicate"
+            echo "SKIP=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "SKIP=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout repository
+        if: steps.dup.outputs.SKIP != 'true'
         uses: actions/checkout@v4
 
       - name: Setup Node.js 22
+        if: steps.dup.outputs.SKIP != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -74,19 +101,22 @@ jobs:
 
       - name: Cache Node modules
         id: cache-node-modules
+        if: steps.dup.outputs.SKIP != 'true'
         uses: actions/cache@v4
         with:
           path: node_modules
           key: nur-node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
 
       - name: Install Node dependencies
-        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        if: steps.dup.outputs.SKIP != 'true' && steps.cache-node-modules.outputs.cache-hit != 'true'
         run: npm install --no-audit --no-fund
 
       - name: Verify ad prices match nurpazar.com (9 € / 14 € / −2 €)
+        if: steps.dup.outputs.SKIP != 'true'
         run: npm run test:nur-pazar-prices
 
       - name: Restore Hugging Face Whisper Cache
+        if: steps.dup.outputs.SKIP != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
@@ -97,12 +127,14 @@ jobs:
 
       - name: Cache Python AI/TTS/Playwright Venv
         id: cache-py-venv
+        if: steps.dup.outputs.SKIP != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.nur-py-venv
           key: nur-py-venv-v1-${{ runner.os }}
 
       - name: Setup FFmpeg, Cyrillic Fonts, Cached Python Venv & Playwright Chrome
+        if: steps.dup.outputs.SKIP != 'true'
         env:
           HAS_COOKIES: ${{ secrets.TIKTOK_COOKIES_TXT != '' || secrets.TIKTOK_COOKIES_BASE64 != '' }}
           POST_MODE: ${{ github.event.inputs.post_mode || 'RENDER_ONLY' }}
@@ -136,17 +168,20 @@ jobs:
           fi
 
       - name: Render 1080p60 Nur Pazar Halal 2D Story Ad (& Optional TikTok Upload)
+        if: steps.dup.outputs.SKIP != 'true'
         env:
           INPUT_CAMPAIGN: ${{ github.event.inputs.campaign || 'auto_rotate' }}
           INPUT_POST_MODE: ${{ github.event.inputs.post_mode || 'RENDER_ONLY' }}
           INPUT_CUSTOM_NOTE: ${{ github.event.inputs.custom_note || '' }}
           INPUT_VOICE: ${{ github.event.inputs.voice_choice || 'auto_premium' }}
           INPUT_TARGET_PUBLISH_BG: ${{ github.event.inputs.target_publish_bg || '' }}
+          TIKTOK_UPLOAD_TIMEOUT_SEC: "360"
           COLAB_GPU_WORKER_URL: ${{ vars.COLAB_GPU_WORKER_URL || vars.BLENDER_GPU_WORKER_URL }}
           COLAB_GPU_WORKER_TOKEN: ${{ secrets.COLAB_GPU_WORKER_TOKEN || secrets.BLENDER_GPU_WORKER_TOKEN }}
           BLENDER_GPU_WORKER_URL: ${{ vars.COLAB_GPU_WORKER_URL || vars.BLENDER_GPU_WORKER_URL }}
           BLENDER_GPU_WORKER_TOKEN: ${{ secrets.COLAB_GPU_WORKER_TOKEN || secrets.BLENDER_GPU_WORKER_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           TIKTOK_COOKIES_TXT: ${{ secrets.TIKTOK_COOKIES_TXT }}
           TIKTOK_COOKIES_BASE64: ${{ secrets.TIKTOK_COOKIES_BASE64 }}
         run: |
@@ -175,7 +210,7 @@ jobs:
           npx tsx scripts/run-nur-pazar-halal-ad.ts
 
       - name: Upload 1080p60 Nur Pazar Halal 2D Ad MP4, Cover & Caption Artifact
-        if: always()
+        if: always() && steps.dup.outputs.SKIP != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: nur-pazar-1080p60-halal-ad-${{ github.run_number }}

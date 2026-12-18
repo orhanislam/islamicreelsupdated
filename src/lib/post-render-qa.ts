@@ -601,8 +601,8 @@ export async function runPostRenderQAGate(params: {
     try {
       const { stderr } = await runCmd(
         ffmpegBin,
-        ["-i", params.videoPath, "-t", "12", "-af", "volumedetect", "-f", "null", "-"],
-        12000,
+        ["-i", params.videoPath, "-af", "volumedetect", "-f", "null", "-"],
+        25000,
       );
       const m = stderr.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/i);
       if (m) {

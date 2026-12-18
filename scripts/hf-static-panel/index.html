@@ -277,7 +277,7 @@
         </select>
 
         <label>⏰ Часове за автоматично рендиране и качване (БГ време):</label>
-        <input type="text" id="apScheduleTimes" value="12:00, 17:30, 20:00" placeholder="12:00, 17:30, 20:00" />
+        <input type="text" id="apScheduleTimes" value="11:00, 21:00" placeholder="11:00, 21:00" />
 
         <label>🎯 Режим на автоматично качване в TikTok:</label>
         <select id="apPostMode">
@@ -813,7 +813,7 @@
       const box = el("clockEngineStatus");
       if (!box) return;
       const isEnabled = el("apEnabled").value !== "false";
-      const times = normalizeScheduleTimes(el("apScheduleTimes").value) || "12:00,17:30,20:00";
+      const times = normalizeScheduleTimes(el("apScheduleTimes").value) || "11:00,21:00";
       const postMode = el("apPostMode").value;
       const modeLabel =
         postMode === "DIRECT_POST"
@@ -933,7 +933,8 @@
       pill.textContent = "⏳ Проверка на GPU...";
       try {
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 6000);
+        const isModalWake = /\.modal\.run$/i.test(new URL(cleanUrl).hostname);
+        const t = setTimeout(() => ctrl.abort(), isModalWake ? 20000 : 6000);
         const res = await fetch(`${cleanUrl}/health`, { cache: "no-store", signal: ctrl.signal }).finally(() =>
           clearTimeout(t)
         );

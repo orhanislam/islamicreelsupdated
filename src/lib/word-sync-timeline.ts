@@ -127,7 +127,7 @@ const BG_NUMBER_WORDS: Record<string, number> = {
   четиридесет: 40,
   петдесет: 50,
   седемдесет: 70,
-  деветдесет: 99,
+  деветдесет: 90,
   сто: 100,
   стотици: 100,
   хиляда: 1000,
@@ -845,7 +845,7 @@ export function createSceneWordSyncController(
   const formatForAiPrompt = (): string => {
     if (sceneWords.length === 0) return "(няма точни времеви отметки по думи)";
     const highlights = sceneWords
-      .filter((w) => w.category !== "connector" || w.index === 0 || w.index === sceneWords.length - 1)
+      .filter((w, idx) => w.category !== "connector" || idx === 0 || idx === sceneWords.length - 1)
       .slice(0, 14)
       .map((w) => {
         const rel = Math.max(0, w.start - sceneStartSec).toFixed(2);

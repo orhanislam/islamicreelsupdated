@@ -1241,7 +1241,7 @@ export async function publishVideoViaUploadPostDirect(params: {
     try {
       const cfgForPrivacy = await readAutopilotConfigDirect().catch(() => DEFAULT_AUTOPILOT_CONFIG);
       const desiredPrivacy =
-        (cfgForPrivacy.tiktokPostMode || "SELF_ONLY") === "SELF_ONLY" ? "SELF_ONLY" : "PUBLIC_TO_EVERYONE";
+        (cfgForPrivacy.tiktokPostMode || "SELF_ONLY") === "DIRECT_POST" ? "PUBLIC_TO_EVERYONE" : "SELF_ONLY";
 
       let directFirstComment = "";
       try {
@@ -1282,19 +1282,36 @@ export async function publishVideoViaUploadPostDirect(params: {
       );
       let directStatus = 0;
       let directJson: any = null;
+      const uploadPayload = {
+        video_path: uploadVideoPath,
+        cover_path: cover.coverPath,
+        cover_data_url: cover.coverPath ? undefined : cover.coverDataUrl,
+        description: params.caption || formatViralSocialCaption(params.title || "Ислямска мъдрост"),
+        privacy_level: desiredPrivacy,
+        first_comment: directFirstComment,
+        headless: true,
+      };
       try {
         console.log(
           `[tiktok-direct] Uploading ${uploadVideoPath} directly via Python FastAPI /api/upload-tiktok (privacy=${desiredPrivacy}, cover=${cover.coverPath ? "file" : cover.coverDataUrl ? "dataUrl" : "none"})...`,
         );
-        const resUp = await postToTikTokUploaderApi({
-          video_path: uploadVideoPath,
-          cover_path: cover.coverPath,
-          cover_data_url: cover.coverPath ? undefined : cover.coverDataUrl,
-          description: params.caption || formatViralSocialCaption(params.title || "Ислямска мъдрост"),
-          privacy_level: desiredPrivacy,
-          first_comment: directFirstComment,
-          headless: true,
-        });
+        let resUp = await postToTikTokUploaderApi(uploadPayload);
+        if (resUp.json?.needsCookies) {
+          const savedCookies = await readDecryptedTikTokCookiesDirect().catch(() => null);
+          if (savedCookies) {
+            const hydrateRes = await fetch(`${TIKTOK_UPLOADER_API_URL}/api/cookies`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ cookies_content: savedCookies }),
+            }).catch(() => null);
+            if (hydrateRes?.ok) {
+              console.log(
+                "[tiktok-direct] Re-hydrated persisted TikTok cookies into FastAPI daemon -> retrying upload...",
+              );
+              resUp = await postToTikTokUploaderApi(uploadPayload);
+            }
+          }
+        }
         directStatus = resUp.status;
         directJson = resUp.json;
       } finally {
@@ -1427,6 +1444,7 @@ export async function publishVideoViaUploadPostDirect(params: {
           const upJson: any = await upRes.json().catch(() => null);
           if (upRes.ok && (!upJson || upJson.success !== false)) {
             console.log(`[upload-post-fallback] Successfully published ${params.jobId} via Upload-Post API!`);
+            writeAutopilotConfigDirect({ lastAutopilotTikTokPublishAt: Date.now() }).catch(() => {});
             scheduleTikTokAutoFirstComment({
               apiKey: rawKey,
               user: userHandle,
@@ -1869,16 +1887,52 @@ export const publishServerJobViaDirectTikTok = createServerFn({ method: "POST" }
       caption: jobCaption,
     });
 
+    const cfg = await readAutopilotConfigDirect().catch(() => DEFAULT_AUTOPILOT_CONFIG);
+    const desiredPrivacy =
+      (cfg.tiktokPostMode || "DIRECT_POST") === "DIRECT_POST" ? "PUBLIC_TO_EVERYONE" : "SELF_ONLY";
+
+    let directFirstComment = "";
+    try {
+      directFirstComment = await fs
+        .readFile(path.join(dir, `${data.jobId}_pinned_comment.txt`), "utf-8")
+        .then((s) => s.trim())
+        .catch(() => "");
+    } catch {}
+    if (!directFirstComment) {
+      directFirstComment = generatePinnedFirstComment({
+        title: jobTitle,
+        dalilReference: jobTitle,
+        explanation: jobCaption,
+      });
+    }
+
+    const uploadPayload = {
+      video_path: mp4Path,
+      cover_path: cover.coverPath,
+      cover_data_url: cover.coverPath ? undefined : cover.coverDataUrl,
+      description: jobCaption,
+      privacy_level: desiredPrivacy,
+      first_comment: directFirstComment,
+      headless: true,
+    };
+
     activePublishingJobIds.add(data.jobId);
     let j: any;
     try {
-      const resp = await postToTikTokUploaderApi({
-        video_path: mp4Path,
-        cover_path: cover.coverPath,
-        cover_data_url: cover.coverPath ? undefined : cover.coverDataUrl,
-        description: jobCaption,
-        headless: true,
-      });
+      let resp = await postToTikTokUploaderApi(uploadPayload);
+      if (resp.json?.needsCookies) {
+        const savedCookies = await readDecryptedTikTokCookiesDirect().catch(() => null);
+        if (savedCookies) {
+          const hydrateRes = await fetch(`${TIKTOK_UPLOADER_API_URL}/api/cookies`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cookies_content: savedCookies }),
+          }).catch(() => null);
+          if (hydrateRes?.ok) {
+            resp = await postToTikTokUploaderApi(uploadPayload);
+          }
+        }
+      }
       j = resp.json;
     } finally {
       activePublishingJobIds.delete(data.jobId);
@@ -2457,6 +2511,7 @@ export function resolveAutopilotSlotTargetDate(
   bgNow: ReturnType<typeof getBulgarianTime>,
   slotHm: string,
   advanceMinutes: number,
+  postWindowMinutes = 45,
 ): {
   targetYear: string;
   targetMonth: string;
@@ -2465,12 +2520,20 @@ export function resolveAutopilotSlotTargetDate(
   prepSlotKey: string;
   postSlotKey: string;
   isCrossMidnightPrep: boolean;
+  isCrossMidnightPost: boolean;
 } {
   const [sH, sM] = slotHm.split(":").map(Number);
   const slotMinutes = sH * 60 + sM;
   const prepMinutes = (slotMinutes - advanceMinutes + 1440) % 1440;
   const isCrossMidnightPrep =
     advanceMinutes > 0 && slotMinutes < advanceMinutes && bgNow.totalMinutes >= prepMinutes;
+  const diffPost = (bgNow.totalMinutes - slotMinutes + 1440) % 1440;
+  const isCrossMidnightPost =
+    !isCrossMidnightPrep &&
+    postWindowMinutes > 0 &&
+    bgNow.totalMinutes < slotMinutes &&
+    diffPost > 0 &&
+    diffPost <= postWindowMinutes;
 
   let targetYear = bgNow.year;
   let targetMonth = bgNow.month;
@@ -2485,6 +2548,14 @@ export function resolveAutopilotSlotTargetDate(
     targetMonth = String(nextUtc.getUTCMonth() + 1).padStart(2, "0");
     targetDay = String(nextUtc.getUTCDate()).padStart(2, "0");
     targetDateKey = `${targetYear}-${targetMonth}-${targetDay}`;
+  } else if (isCrossMidnightPost) {
+    const prevUtc = new Date(
+      Date.UTC(Number(bgNow.year), Number(bgNow.month) - 1, Number(bgNow.day) - 1),
+    );
+    targetYear = String(prevUtc.getUTCFullYear()).padStart(4, "0");
+    targetMonth = String(prevUtc.getUTCMonth() + 1).padStart(2, "0");
+    targetDay = String(prevUtc.getUTCDate()).padStart(2, "0");
+    targetDateKey = `${targetYear}-${targetMonth}-${targetDay}`;
   }
 
   return {
@@ -2495,6 +2566,7 @@ export function resolveAutopilotSlotTargetDate(
     prepSlotKey: `${targetDateKey}_prep_${slotHm}`,
     postSlotKey: `${targetDateKey}_${slotHm}`,
     isCrossMidnightPrep,
+    isCrossMidnightPost,
   };
 }
 
@@ -2540,7 +2612,7 @@ export function evaluateAutopilotScheduleTrigger(params: {
     const diffPost = (params.bgNow.totalMinutes - slotMinutes + 1440) % 1440;
 
     const { targetYear, targetMonth, targetDay, targetDateKey, prepSlotKey, postSlotKey } =
-      resolveAutopilotSlotTargetDate(params.bgNow, slot, params.advanceMinutes);
+      resolveAutopilotSlotTargetDate(params.bgNow, slot, params.advanceMinutes, 45);
     const canonicalSlotKey = `${targetDateKey}_slot_${slot}`;
 
     const alreadyRanThisSlot =
@@ -2548,7 +2620,8 @@ export function evaluateAutopilotScheduleTrigger(params: {
     if (alreadyRanThisSlot) continue;
 
     // 1. Advance Preparation Window (e.g. 19:00..19:59 for 20:00 slot)
-    const isInPrepWindow = diffPrep >= 0 && diffPrep < Math.max(15, params.advanceMinutes);
+    const isInPrepWindow =
+      params.advanceMinutes > 0 && diffPrep >= 0 && diffPrep < Math.max(15, params.advanceMinutes);
     if (isInPrepWindow) {
       return {
         kind: "prep",

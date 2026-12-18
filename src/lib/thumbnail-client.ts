@@ -191,8 +191,9 @@ const BG_CONJUNCTIONS = new Set(["И", "ИЛИ", "А", "НО", "ДА", "ЧЕ"]);
  */
 export function splitEditorialCoverTitle(rawTitle: string): EditorialCoverTiers {
   let clean = String(rawTitle || "")
+    .replace(/^["„“”'«»\s:\-–—•✦✨📖📜]+|["„“”'«»\s:\-–—•✦✨📖📜]+$/gu, "")
     .replace(/^\s*\[[^\]]*\]\s*/g, "")
-    .replace(/^["„“”'«»\s:\-–—•✦✨📖📜]+|["„“”'«»\s:\-–—•✦✨📖📜]+$/g, "")
+    .replace(/^["„“”'«»\s:\-–—•✦✨📖📜]+|["„“”'«»\s:\-–—•✦✨📖📜]+$/gu, "")
     .replace(/\s+/g, " ")
     .trim()
     .toUpperCase();

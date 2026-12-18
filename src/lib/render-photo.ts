@@ -167,7 +167,12 @@ function drawReferencePill(ctx: CanvasRenderingContext2D, text: string, sz: Safe
   ctx.fillStyle = "#FFFFFF";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, clamped.x + clamped.width / 2, clamped.y + clamped.height / 2 + 1);
+  ctx.fillText(
+    text,
+    clamped.x + clamped.width / 2,
+    clamped.y + clamped.height / 2 + 1,
+    Math.max(40, clamped.width - padX * 2),
+  );
   ctx.restore();
 }
 
@@ -394,7 +399,10 @@ export async function renderPhoto(opts: RenderOptions): Promise<Blob> {
       const remHeight = sz.BOTTOM_MAX_Y - arabicBottomY;
       const idealGap = Math.round((remHeight - bg.totalHeight) / 2);
       const extraGap = Math.max(minGapBetweenArabicAndBg, idealGap);
-      const bgTopY = Math.min(arabicBottomY + extraGap, sz.BOTTOM_MAX_Y - bg.totalHeight);
+      const bgTopY = Math.max(
+        arabicBottomY + minGapBetweenArabicAndBg,
+        Math.min(arabicBottomY + extraGap, sz.BOTTOM_MAX_Y - bg.totalHeight),
+      );
       drawText(ctx, bg.lines, bgTopY, bg.lineHeight, "#fff", centerX);
     } else {
       ctx.font = `700 ${bg.fontSize}px 'Cormorant Garamond', Georgia, serif`;

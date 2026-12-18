@@ -84,6 +84,7 @@ function scheduleTelemetryDiskFlush(): void {
   state.flushTimer = setTimeout(() => {
     state.flushTimer = null;
     withCollectionLock("studio_telemetry.json", async () => {
+      await ensureHydratedFromDisk();
       const filePath = await getStudioFilePath("studio_telemetry.json");
       await writeJsonWithBackup(filePath, state.entries.slice(0, MAX_TELEMETRY_ENTRIES));
     }).catch(() => {});

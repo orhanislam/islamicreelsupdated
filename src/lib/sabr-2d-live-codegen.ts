@@ -271,15 +271,145 @@ export function sanitizeSabrLiveCode(
 // ============================================================================
 
 function createSafeMathObject(): Record<string, unknown> {
-  const safeMath: Record<string, unknown> = {};
+  const safeMath: Record<string, unknown> = Object.create(null);
   for (const key of Object.getOwnPropertyNames(Math)) {
-    if (key === "random") continue;
+    if (key === "random" || key === "constructor" || key === "__proto__") continue;
     safeMath[key] = (Math as any)[key];
   }
   return Object.freeze(safeMath);
 }
 
 const SAFE_MATH = createSafeMathObject();
+
+const BLOCKED_SANDBOX_PROPS = new Set<string | symbol>([
+  "constructor",
+  "__proto__",
+  "prototype",
+  "caller",
+  "arguments",
+]);
+
+const sandboxProxyToRaw = new WeakMap<object, object>();
+
+function unwrapSandboxValue<T>(value: T): T {
+  if (value && (typeof value === "object" || typeof value === "function")) {
+    const raw = sandboxProxyToRaw.get(value as unknown as object);
+    if (raw) return raw as unknown as T;
+  }
+  return value;
+}
+
+function wrapSandboxValue<T>(value: T, seen = new WeakMap<object, any>()): T {
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) {
+    return value;
+  }
+  const obj = value as unknown as object;
+  if (sandboxProxyToRaw.has(obj)) return value;
+  const cached = seen.get(obj);
+  if (cached) return cached;
+
+  const proxy = new Proxy(obj, {
+    getPrototypeOf() {
+      return null;
+    },
+    setPrototypeOf() {
+      return false;
+    },
+    get(target, prop) {
+      if (BLOCKED_SANDBOX_PROPS.has(prop)) return undefined;
+      const v = Reflect.get(target, prop, target);
+      if (typeof v === "function") {
+        return wrapSandboxValue(
+          function (...args: any[]) {
+            const ret = v.apply(target, args.map(unwrapSandboxValue));
+            return wrapSandboxValue(ret, seen);
+          },
+          seen,
+        );
+      }
+      if (v && typeof v === "object") {
+        return wrapSandboxValue(v, seen);
+      }
+      return v;
+    },
+    set(target, prop, val) {
+      if (BLOCKED_SANDBOX_PROPS.has(prop)) return false;
+      return Reflect.set(target, prop, unwrapSandboxValue(val), target);
+    },
+    apply(target, thisArg, argArray) {
+      const ret = Reflect.apply(
+        target as unknown as (...a: any[]) => any,
+        unwrapSandboxValue(thisArg),
+        argArray.map(unwrapSandboxValue),
+      );
+      return wrapSandboxValue(ret, seen);
+    },
+  });
+  seen.set(obj, proxy);
+  sandboxProxyToRaw.set(proxy, obj);
+  return proxy as unknown as T;
+}
+
+function createGuardedCanvasCtx(rawCtx: any): { ctx: any; unwindSaves: () => void } {
+  let localSaveDepth = 0;
+  const seen = new WeakMap<object, any>();
+  const proxy = new Proxy(rawCtx, {
+    getPrototypeOf() {
+      return null;
+    },
+    setPrototypeOf() {
+      return false;
+    },
+    get(target, prop) {
+      if (BLOCKED_SANDBOX_PROPS.has(prop)) return undefined;
+      if (prop === "save") {
+        return wrapSandboxValue(() => {
+          localSaveDepth++;
+          return target.save();
+        }, seen);
+      }
+      if (prop === "restore") {
+        return wrapSandboxValue(() => {
+          if (localSaveDepth <= 0) return;
+          localSaveDepth--;
+          return target.restore();
+        }, seen);
+      }
+      const v = Reflect.get(target, prop, target);
+      if (typeof v === "function") {
+        return wrapSandboxValue(
+          function (...args: any[]) {
+            const ret = v.apply(target, args.map(unwrapSandboxValue));
+            return wrapSandboxValue(ret, seen);
+          },
+          seen,
+        );
+      }
+      if (v && typeof v === "object") {
+        return wrapSandboxValue(v, seen);
+      }
+      return v;
+    },
+    set(target, prop, val) {
+      if (BLOCKED_SANDBOX_PROPS.has(prop)) return false;
+      return Reflect.set(target, prop, unwrapSandboxValue(val), target);
+    },
+  });
+  sandboxProxyToRaw.set(proxy, rawCtx);
+  return {
+    ctx: proxy,
+    unwindSaves: () => {
+      while (localSaveDepth > 0) {
+        localSaveDepth--;
+        try {
+          rawCtx.restore();
+        } catch {
+          break;
+        }
+      }
+    },
+  };
+}
 
 export async function compileSabrLiveCode(
   rawCode: string,
@@ -294,7 +424,11 @@ export async function compileSabrLiveCode(
     const vm = await import("vm");
     const wrapped = `(function(ctx, api, p, t, voice) {\n"use strict";\n${sanitized.code}\n})`;
     const script = new vm.Script(wrapped, { filename: "sabr_2d_live_beat.js" });
-    const sandbox = vm.createContext({ Math: SAFE_MATH });
+    const sandboxObj = Object.create(null);
+    sandboxObj.Math = wrapSandboxValue(SAFE_MATH);
+    const sandbox = vm.createContext(sandboxObj, {
+      codeGeneration: { strings: false, wasm: false },
+    });
     const rawFn = script.runInContext(sandbox, { timeout: 280 });
     if (typeof rawFn !== "function") {
       return { fn: null, reason: "compiled_body_not_a_function" };
@@ -360,14 +494,18 @@ export async function compileSabrLiveCode(
         ctx.clip();
 
         ctx.save();
+        const guarded = createGuardedCanvasCtx(ctx);
         try {
-          sandbox.__ctx = ctx;
-          sandbox.__api = api;
+          sandbox.__ctx = guarded.ctx;
+          sandbox.__api = wrapSandboxValue(api);
           sandbox.__p = safeP;
           sandbox.__t = safeT;
           sandbox.__voice = safeVoice;
           invokeScript.runInContext(sandbox, { timeout: 400 });
         } finally {
+          sandbox.__ctx = undefined;
+          sandbox.__api = undefined;
+          guarded.unwindSaves();
           ctx.restore();
         }
 
@@ -880,11 +1018,18 @@ ${beatList}`;
       ? parsed
       : [];
 
+  const itemByBeatIndex = new Map<number, any>();
+  for (const it of items) {
+    if (it && Number.isFinite(Number(it.beatIndex))) {
+      itemByBeatIndex.set(Number(it.beatIndex), it);
+    }
+  }
+
   let prevShot: SabrLiveCameraShot | undefined;
   let prevFg: (SabrLiveForegroundKind | "bokeh_only") | undefined;
 
   return beats.map((b, idx) => {
-    const found = items.find((it) => Number(it?.beatIndex) === b.beatIndex) || items[idx] || {};
+    const found = itemByBeatIndex.get(b.beatIndex) || {};
     const allowActor = allowActorByBeat.get(b.beatIndex) === true;
     const rawColors = Array.isArray(found.skyColors) && found.skyColors.length >= 4
       ? found.skyColors.map((c: any) => (typeof c === "string" && /^#[0-9a-f]{3,6}$/i.test(c.trim()) ? c.trim() : "#141D30"))
@@ -1135,10 +1280,19 @@ async function codeLiveBeatBatch(params: {
       ? parsed
       : [];
 
+  const sceneByBeatIndex = new Map<number, any>();
+  for (const s of scenes) {
+    const idx = Number(s?.beatIndex);
+    if (Number.isFinite(idx) && !sceneByBeatIndex.has(idx)) {
+      sceneByBeatIndex.set(idx, s);
+    }
+  }
+  const allUnindexed = scenes.length === batch.length && sceneByBeatIndex.size === 0;
+
   const out = new Map<number, string>();
   for (let i = 0; i < batch.length; i++) {
     const targetIdx = batch[i].beat.beatIndex;
-    const item = scenes.find((s) => Number(s?.beatIndex) === targetIdx) || scenes[i];
+    const item = sceneByBeatIndex.get(targetIdx) ?? (allUnindexed ? scenes[i] : undefined);
     if (item && typeof item.code === "string" && item.code.trim().length >= 40) {
       out.set(targetIdx, item.code.trim());
     }

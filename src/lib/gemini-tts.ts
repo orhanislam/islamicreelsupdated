@@ -71,7 +71,13 @@ export async function synthesizeBulgarianGeminiTts(params: {
       if (!res.ok) {
         const errTxt = await res.text().catch(() => "");
         console.warn(`[gemini-tts] ${model} HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
-        if (res.status === 402) return null; // Fail fast if billing credits depleted
+        if (res.status === 402) {
+          const billingErr = new Error(
+            `Gemini TTS HTTP 402 (depleted billing credits): ${errTxt.slice(0, 140)}`,
+          );
+          (billingErr as any).isGeminiBilling402 = true;
+          throw billingErr;
+        }
         continue;
       }
 
@@ -102,14 +108,14 @@ export async function synthesizeBulgarianGeminiTts(params: {
           ? ["-f", "s16le", "-ar", String(sampleRate), "-ac", "1", "-i", inPath]
           : ["-i", inPath];
 
-        // Clean studio broadcast mastering (Shure SM7B warmth + crisp clarity + trim leading dead air)
+        // Clean studio broadcast mastering (Shure SM7B warmth + crisp clarity + peak limiter + trim leading dead air)
         await execFileAsync(
           ffmpegBin,
           [
             "-y",
             ...inputArgs,
             "-af",
-            "silenceremove=start_periods=1:start_silence=0.06:start_threshold=-45dB,highpass=f=65,equalizer=f=125:t=q:w=1.0:g=2.2,equalizer=f=3200:t=q:w=1.2:g=1.4",
+            "silenceremove=start_periods=1:start_silence=0.06:start_threshold=-45dB,highpass=f=65,equalizer=f=125:t=q:w=1.0:g=2.2,equalizer=f=3200:t=q:w=1.2:g=1.4,alimiter=limit=0.95",
             "-ar",
             "44100",
             "-ac",
@@ -134,6 +140,7 @@ export async function synthesizeBulgarianGeminiTts(params: {
         await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
       }
     } catch (err: any) {
+      if (err?.isGeminiBilling402) throw err;
       console.warn(`[gemini-tts] ${model} failed:`, err?.message || err);
     }
   }

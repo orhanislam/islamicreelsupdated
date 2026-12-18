@@ -205,8 +205,8 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_rain_storm_mercy: {
     id: "scene_rain_storm_mercy",
     patterns: [
-      { re: /\b(дъжд\w*|завал\w*|вали|валя\w*|порой\w*|капк\w*|роса\w*|облац\w*|буря\w*|гръм\w*)/giu, weight: 14 },
-      { re: /(небесн\w*\s+вод\w*|съживява\s+земят\w*|след\s+бурят\w*|мокр\w*\s+зем\w*)/giu, weight: 16 },
+      { re: /(?<!\p{L})(дъжд\p{L}*|завал\p{L}*|вали|валя\p{L}*|порой\p{L}*|капк\p{L}*|роса\p{L}*|облац\p{L}*|буря\p{L}*|гръм\p{L}*)/giu, weight: 14 },
+      { re: /(небесн\p{L}*\s+вод\p{L}*|съживява\s+земят\p{L}*|след\s+бурят\p{L}*|мокр\p{L}*\s+зем\p{L}*)/giu, weight: 16 },
     ],
     defaultWeather: "pouring_rain",
     defaultCamera: "cinematic_push_in",
@@ -235,8 +235,8 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_reading_book_sanctuary: {
     id: "scene_reading_book_sanctuary",
     patterns: [
-      { re: /\b(чет\w*|прочет\w*|книг\w*|коран\w*|мусхаф\w*|страниц\w*|отвор\w*\s+книг\w*)/giu, weight: 16 },
-      { re: /\b(аят\w*|сура\w*|хадис\w*|знани\w*|учен\w*|писани\w*|откровени\w*|слово\w*|мъдрост\w*|науч\w*)/giu, weight: 11 },
+      { re: /(?<!\p{L})(чет\p{L}*|прочет\p{L}*|книг\p{L}*|коран\p{L}*|мусхаф\p{L}*|страниц\p{L}*|отвор\p{L}*\s+книг\p{L}*)/giu, weight: 16 },
+      { re: /(?<!\p{L})(аят\p{L}*|сура\p{L}*|хадис\p{L}*|знани\p{L}*|учен\p{L}*|писани\p{L}*|откровени\p{L}*|слово\p{L}*|мъдрост\p{L}*|науч\p{L}*)/giu, weight: 11 },
     ],
     defaultWeather: "warm_dust_motes",
     defaultCamera: "cinematic_push_in",
@@ -265,8 +265,8 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_epic_halal_battle: {
     id: "scene_epic_halal_battle",
     patterns: [
-      { re: /\b(битк\w*|сражени\w*|сражав\w*|бой\w*|бойн\w*|войн\w*|войск\w*|арми\w*|враг\w*)/giu, weight: 17 },
-      { re: /\b(щит\w*|стрел\w*|меч\w*|копи\w*|знамен\w*|знаме\w*|побед\w*|смелост\w*|отбран\w*|удърж\w*)/giu, weight: 13 },
+      { re: /(?<!\p{L})(битк\p{L}*|сражени\p{L}*|сражав\p{L}*|бой(?!\p{L})|бойн\p{L}*|войн\p{L}*|войск\p{L}*|арми\p{L}*|враг\p{L}*)/giu, weight: 17 },
+      { re: /(?<!\p{L})(щит\p{L}*|стрел\p{L}*|меч\p{L}*|копи\p{L}*|знамен\p{L}*|знаме\p{L}*|побед\p{L}*|смелост\p{L}*|отбран\p{L}*|удърж\p{L}*)/giu, weight: 13 },
     ],
     defaultWeather: "battle_smoke_embers",
     defaultCamera: "epic_impact_track",
@@ -295,8 +295,8 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_trial_clouds_parting_beam: {
     id: "scene_trial_clouds_parting_beam",
     patterns: [
-      { re: /\b(изпитани\w*|изпитв\w*|тежко\w*|тежък|тежест\w*|трудност\w*|беда\w*|болка\w*|скръб\w*|тъга\w*)/giu, weight: 13 },
-      { re: /(скритат\w*\s+милост|зад\s+тежкото|след\s+всяка\s+трудност|милост\w*|търпени\w*|сабр|уповани\w*)/giu, weight: 12 },
+      { re: /(?<!\p{L})(изпитани\p{L}*|изпитв\p{L}*|тежко\p{L}*|тежък|тежест\p{L}*|трудност\p{L}*|беда\p{L}*|болка\p{L}*|скръб\p{L}*|тъга\p{L}*)/giu, weight: 13 },
+      { re: /(скритат\p{L}*\s+милост|зад\s+тежкото|след\s+всяка\s+трудност|милост\p{L}*|търпени\p{L}*|сабр|уповани\p{L}*)/giu, weight: 12 },
     ],
     defaultWeather: "parting_storm_sunbeam",
     defaultCamera: "crane_ascend_hope",
@@ -325,8 +325,8 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_autumn_tree_forgiving_leaves: {
     id: "scene_autumn_tree_forgiving_leaves",
     patterns: [
-      { re: /\b(лист\w*|рони\w*|опадв\w*|клони\w*|болест\w*|треск\w*|умор\w*|страдани\w*)/giu, weight: 13 },
-      { re: /(изтрива\s+грех\w*|падат\s+грех\w*|опрощава\s+грех\w*|пречиств\w*|прошк\w*|опрощени\w*)/giu, weight: 15 },
+      { re: /(?<!\p{L})(лист\p{L}*|рони\p{L}*|опадв\p{L}*|клони\p{L}*|болест\p{L}*|треск\p{L}*|умор\p{L}*|страдани\p{L}*)/giu, weight: 13 },
+      { re: /(изтрива\s+грех\p{L}*|падат\s+грех\p{L}*|опрощава\s+грех\p{L}*|пречиств\p{L}*|прошк\p{L}*|опрощени\p{L}*)/giu, weight: 15 },
     ],
     defaultWeather: "falling_golden_leaves",
     defaultCamera: "parallax_pan_right",
@@ -355,7 +355,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_ocean_tempest_ark: {
     id: "scene_ocean_tempest_ark",
     patterns: [
-      { re: /\b(море\w*|морск\w*|океан\w*|вълн\w*|кораб\w*|ковчег\w*|потоп\w*|дълбин\w*|бряг\w*|брег\w*)/giu, weight: 16 },
+      { re: /(?<!\p{L})(море\p{L}*|морск\p{L}*|океан\p{L}*|вълн\p{L}*|кораб\p{L}*|ковчег\p{L}*|потоп\p{L}*|дълбин\p{L}*|бряг\p{L}*|брег\p{L}*)/giu, weight: 16 },
     ],
     defaultWeather: "sea_spray_lightning",
     defaultCamera: "dramatic_pull_back",
@@ -384,8 +384,8 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_desert_dunes_footsteps: {
     id: "scene_desert_dunes_footsteps",
     patterns: [
-      { re: /\b(пустин\w*|пясъ\w*|дюни\w*|керван\w*|оазис\w*|жажд\w*|странник\w*|пътник\w*)/giu, weight: 15 },
-      { re: /\b(дуня\w*|този\s+свят|пътуван\w*|стъпк\w*|крачк\w*|преходен)/giu, weight: 12 },
+      { re: /(?<!\p{L})(пустин\p{L}*|пясъ\p{L}*|дюни\p{L}*|керван\p{L}*|оазис\p{L}*|жажд\p{L}*|странник\p{L}*|пътник\p{L}*)/giu, weight: 15 },
+      { re: /(?<!\p{L})(дуня\p{L}*|този\s+свят|пътуван\p{L}*|стъпк\p{L}*|крачк\p{L}*|преходен)/giu, weight: 12 },
     ],
     defaultWeather: "desert_sand_breeze",
     defaultCamera: "parallax_pan_right",
@@ -414,7 +414,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_shattering_iron_chains: {
     id: "scene_shattering_iron_chains",
     patterns: [
-      { re: /\b(вериг\w*|оков\w*|робств\w*|плен\w*|освобод\w*|свобод\w*|разкъс\w*|счуп\w*\s+оков\w*|капан\w*)/giu, weight: 16 },
+      { re: /(?<!\p{L})(вериг\p{L}*|оков\p{L}*|робств\p{L}*|плен\p{L}*|освобод\p{L}*|свобод\p{L}*|разкъс\p{L}*|счуп\p{L}*\s+оков\p{L}*|капан\p{L}*)/giu, weight: 16 },
     ],
     defaultWeather: "rising_fire_sparks",
     defaultCamera: "dramatic_pull_back",
@@ -443,8 +443,8 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_raging_fire_warning: {
     id: "scene_raging_fire_warning",
     patterns: [
-      { re: /\b(огън\w*|огнен\w*|пламъ\w*|ад\b|ада\b|джаханнам\w*|изгаря\w*|изгор\w*|жарав\w*|пепел\w*)/giu, weight: 17 },
-      { re: /(пазете\s+се\s+от\s+огън\w*|тежко\s+наказани\w*|гнев\w*\s+на\s+аллах)/giu, weight: 15 },
+      { re: /(?<!\p{L})(огън\p{L}*|огнен\p{L}*|пламъ\p{L}*|ад(?!\p{L})|ада(?!\p{L})|джаханнам\p{L}*|джехеннем\p{L}*|изгаря\p{L}*|изгор\p{L}*|жарав\p{L}*|пепел\p{L}*)/giu, weight: 17 },
+      { re: /(пазете\s+се\s+от\s+огън\p{L}*|тежко\s+наказани\p{L}*|гнев\p{L}*\s+на\s+аллах)/giu, weight: 15 },
     ],
     defaultWeather: "rising_fire_sparks",
     defaultCamera: "dramatic_pull_back",
@@ -473,7 +473,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_jannah_waterfall_oasis: {
     id: "scene_jannah_waterfall_oasis",
     patterns: [
-      { re: /\b(дженнет\w*|рай\b|рая\b|райск\w*|градин\w*|водопад\w*|реки\w*|река\w*|извор\w*|блаженств\w*)/giu, weight: 16 },
+      { re: /(?<!\p{L})(дженнет\p{L}*|рай(?!\p{L})|рая(?!\p{L})|райск\p{L}*|градин\p{L}*|водопад\p{L}*|реки\p{L}*|река\p{L}*|извор\p{L}*|блаженств\p{L}*)/giu, weight: 16 },
     ],
     defaultWeather: "oasis_mist_rays",
     defaultCamera: "crane_ascend_hope",
@@ -502,7 +502,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_mizan_scales_judgment: {
     id: "scene_mizan_scales_judgment",
     patterns: [
-      { re: /\b(везн\w*|мизан\w*|претегл\w*|тежат|тежи|съдния\s+ден|съдният\s+ден|възкресени\w*|равносметк\w*|справедливост\w*)/giu, weight: 16 },
+      { re: /(?<!\p{L})(везн\p{L}*|мизан\p{L}*|претегл\p{L}*|тежат|тежи|съдния\s+ден|съдният\s+ден|възкресени\p{L}*|равносметк\p{L}*|справедливост\p{L}*)/giu, weight: 16 },
     ],
     defaultWeather: "warm_dust_motes",
     defaultCamera: "cinematic_push_in",
@@ -531,7 +531,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_sanctuary_doors_opening: {
     id: "scene_sanctuary_doors_opening",
     patterns: [
-      { re: /\b(врат\w*|порт\w*|отвар\w*|отворен\w*|ключ\w*|покаяни\w*|тауба\w*|приема|завърн\w*\s+се)/giu, weight: 15 },
+      { re: /(?<!\p{L})(врат\p{L}*|порт\p{L}*|отвар\p{L}*|отворен\p{L}*|ключ\p{L}*|покаяни\p{L}*|тауба\p{L}*|приема|завърн\p{L}*\s+се)/giu, weight: 15 },
     ],
     defaultWeather: "oasis_mist_rays",
     defaultCamera: "cinematic_push_in",
@@ -560,7 +560,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_hourglass_passing_time: {
     id: "scene_hourglass_passing_time",
     patterns: [
-      { re: /\b(време\w*|часовник\w*|секунд\w*|минут\w*|часът|аср\b|смърт\w*|животът\s+е\s+кратък|отлага\w*|преди\s+да\s+е\s+късно)/giu, weight: 15 },
+      { re: /(?<!\p{L})(време\p{L}*|часовник\p{L}*|секунд\p{L}*|минут\p{L}*|часът|аср(?!\p{L})|смърт\p{L}*|животът\s+е\s+кратък|отлага\p{L}*|преди\s+да\s+е\s+късно)/giu, weight: 15 },
     ],
     defaultWeather: "desert_sand_breeze",
     defaultCamera: "cinematic_push_in",
@@ -589,8 +589,8 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_olive_seed_barakah: {
     id: "scene_olive_seed_barakah",
     patterns: [
-      { re: /\b(семе\w*|зрънц\w*|покъл\w*|расте\w*|израст\w*|плод\w*|маслин\w*|дърво\w*|корен\w*)/giu, weight: 14 },
-      { re: /\b(садака\w*|милостин\w*|дари\w*|даряв\w*|умножав\w*|барака\w*|благодат\w*|препитани\w*|ризк)/giu, weight: 13 },
+      { re: /(?<!\p{L})(семе\p{L}*|зрънц\p{L}*|покъл\p{L}*|расте\p{L}*|израст\p{L}*|плод\p{L}*|маслин\p{L}*|дърво\p{L}*|корен\p{L}*)/giu, weight: 14 },
+      { re: /(?<!\p{L})(садака\p{L}*|милостин\p{L}*|дари\p{L}*|даряв\p{L}*|умножав\p{L}*|барака\p{L}*|благодат\p{L}*|препитани\p{L}*|ризк)/giu, weight: 13 },
     ],
     defaultWeather: "oasis_mist_rays",
     defaultCamera: "crane_ascend_hope",
@@ -619,7 +619,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_mountain_fajr_sunrise: {
     id: "scene_mountain_fajr_sunrise",
     patterns: [
-      { re: /\b(планин\w*|връх|върх\w*|скали\w*|изгрев\w*|зора\w*|фаджр\w*|утро\w*|утрин\w*|нов\s+ден|надежд\w*)/giu, weight: 14 },
+      { re: /(?<!\p{L})(планин\p{L}*|връх|върх\p{L}*|скали\p{L}*|изгрев\p{L}*|зора\p{L}*|фаджр\p{L}*|утро\p{L}*|утрин\p{L}*|нов\s+ден|надежд\p{L}*)/giu, weight: 14 },
     ],
     defaultWeather: "oasis_mist_rays",
     defaultCamera: "crane_ascend_hope",
@@ -648,7 +648,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_night_masjid_tahajjud: {
     id: "scene_night_masjid_tahajjud",
     patterns: [
-      { re: /\b(джами\w*|минаре\w*|намаз\w*|суджуд\w*|руку\w*|поклонени\w*|тахаджуд\w*|езан\w*|кибла\w*)/giu, weight: 16 },
+      { re: /(?<!\p{L})(джами\p{L}*|минаре\p{L}*|намаз\p{L}*|суджуд\p{L}*|руку\p{L}*|поклонени\p{L}*|тахаджуд\p{L}*|езан\p{L}*|кибла\p{L}*)/giu, weight: 16 },
     ],
     defaultWeather: "starry_shimmer",
     defaultCamera: "cinematic_push_in",
@@ -677,7 +677,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_starry_courtyard_dua: {
     id: "scene_starry_courtyard_dua",
     patterns: [
-      { re: /\b(дуа\w*|молб\w*|помоли\w*|моли\b|зова\w*|позов\w*|вдигн\w*\s+ръце|сълз\w*|плач\w*|нощт\w*)/giu, weight: 15 },
+      { re: /(?<!\p{L})(дуа\p{L}*|молб\p{L}*|помоли\p{L}*|моли(?!\p{L})|зова\p{L}*|позов\p{L}*|вдигн\p{L}*\s+ръце|сълз\p{L}*|плач\p{L}*|нощт\p{L}*)/giu, weight: 15 },
     ],
     defaultWeather: "starry_shimmer",
     defaultCamera: "crane_ascend_hope",
@@ -706,7 +706,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_cave_boulder_relief: {
     id: "scene_cave_boulder_relief",
     patterns: [
-      { re: /\b(пещер\w*|скала\w*|камък\w*|безизходиц\w*|притиснат\w*|затворен\w*|отмест\w*|изход\w*)/giu, weight: 15 },
+      { re: /(?<!\p{L})(пещер\p{L}*|скала\p{L}*|камък\p{L}*|безизходиц\p{L}*|притиснат\p{L}*|затворен\p{L}*|отмест\p{L}*|изход\p{L}*)/giu, weight: 15 },
     ],
     defaultWeather: "parting_storm_sunbeam",
     defaultCamera: "cinematic_push_in",
@@ -735,7 +735,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_serene_lake_reflection: {
     id: "scene_serene_lake_reflection",
     patterns: [
-      { re: /\b(сърц\w*|душ\w*|покой\w*|спокойстви\w*|тишин\w*|мир\b|зикр\w*|споменаван\w*|искреност\w*|чистот\w*)/giu, weight: 13 },
+      { re: /(?<!\p{L})(сърц\p{L}*|душ\p{L}*|покой\p{L}*|спокойстви\p{L}*|тишин\p{L}*|мир(?!\p{L})|зикр\p{L}*|споменаван\p{L}*|искреност\p{L}*|чистот\p{L}*)/giu, weight: 13 },
     ],
     defaultWeather: "starry_shimmer",
     defaultCamera: "parallax_pan_left",
@@ -764,7 +764,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_lantern_dark_corridor: {
     id: "scene_lantern_dark_corridor",
     patterns: [
-      { re: /\b(мрак\w*|тъмнин\w*|заблуд\w*|фенер\w*|ламп\w*|светилни\w*|светлин\w*|напътстви\w*|хидая\w*|иман\w*|вяр\w*)/giu, weight: 13 },
+      { re: /(?<!\p{L})(мрак\p{L}*|тъмнин\p{L}*|заблуд\p{L}*|фенер\p{L}*|ламп\p{L}*|светилни\p{L}*|светлин\p{L}*|напътстви\p{L}*|хидая\p{L}*|иман\p{L}*|вяр\p{L}*)/giu, weight: 13 },
     ],
     defaultWeather: "warm_dust_motes",
     defaultCamera: "cinematic_push_in",
@@ -793,7 +793,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_compass_crossroads_path: {
     id: "scene_compass_crossroads_path",
     patterns: [
-      { re: /\b(път\b|пътя\b|пътищ\w*|кръстопът\w*|избор\w*|посок\w*|сират\w*|правия\s+път|следва\w*)/giu, weight: 13 },
+      { re: /(?<!\p{L})(път(?!\p{L})|пътя(?!\p{L})|пътищ\p{L}*|кръстопът\p{L}*|избор\p{L}*|посок\p{L}*|сират\p{L}*|правия\s+път|следва\p{L}*)/giu, weight: 13 },
     ],
     defaultWeather: "oasis_mist_rays",
     defaultCamera: "cinematic_push_in",
@@ -822,7 +822,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_fortress_shield_citadel: {
     id: "scene_fortress_shield_citadel",
     patterns: [
-      { re: /\b(крепост\w*|цитадел\w*|закрил\w*|пази|опаз\w*|защит\w*|убежищ\w*|шейтан\w*|зло\w*|азкар\w*)/giu, weight: 14 },
+      { re: /(?<!\p{L})(крепост\p{L}*|цитадел\p{L}*|закрил\p{L}*|пази|опаз\p{L}*|защит\p{L}*|убежищ\p{L}*|шейтан\p{L}*|зло\p{L}*|азкар\p{L}*)/giu, weight: 14 },
     ],
     defaultWeather: "parting_storm_sunbeam",
     defaultCamera: "crane_ascend_hope",
@@ -851,7 +851,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_celestial_cosmos_ayat: {
     id: "scene_celestial_cosmos_ayat",
     patterns: [
-      { re: /\b(вселен\w*|космос\w*|небеса\w*|звезд\w*|слънц\w*|луна\w*|творени\w*|знамени\w*|създал\w*|величи\w*|всемогъщ\w*)/giu, weight: 13 },
+      { re: /(?<!\p{L})(вселен\p{L}*|космос\p{L}*|небеса\p{L}*|звезд\p{L}*|слънц\p{L}*|луна\p{L}*|творени\p{L}*|знамени\p{L}*|създал\p{L}*|величи\p{L}*|всемогъщ\p{L}*)/giu, weight: 13 },
     ],
     defaultWeather: "starry_shimmer",
     defaultCamera: "dramatic_pull_back",
@@ -880,7 +880,7 @@ const SCENE_CATALOG: Record<TikTokCinemaSceneId, RawSceneRule> = {
   scene_warm_home_hearth_mercy: {
     id: "scene_warm_home_hearth_mercy",
     patterns: [
-      { re: /\b(майк\w*|баща\w*|родител\w*|семейств\w*|дом\b|дома\b|деца\w*|дете\w*|доброт\w*|усмивк\w*|ближн\w*|съсед\w*|брат\w*)/giu, weight: 15 },
+      { re: /(?<!\p{L})(майк\p{L}*|баща\p{L}*|родител\p{L}*|семейств\p{L}*|дом(?!\p{L})|дома(?!\p{L})|деца\p{L}*|дете\p{L}*|доброт\p{L}*|усмивк\p{L}*|ближн\p{L}*|съсед\p{L}*|брат\p{L}*)/giu, weight: 15 },
     ],
     defaultWeather: "warm_dust_motes",
     defaultCamera: "parallax_pan_right",

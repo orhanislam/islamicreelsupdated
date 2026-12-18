@@ -1016,11 +1016,18 @@ function renderRigPrayerRow(
   tSec: number,
 ): void {
   if (beat.action === "symbolic_only") return;
-  const rowAction: "stand_humble" | "salah_ruku_sujood" | "salah_qiyam" | "salah_ruku" | "salah_sujood" =
+  const rowAction:
+    | "stand_humble"
+    | "salah_ruku_sujood"
+    | "salah_qiyam"
+    | "salah_ruku"
+    | "salah_sujood"
+    | "salah_jalsah" =
     beat.action === "salah_ruku_sujood" ||
     beat.action === "salah_qiyam" ||
     beat.action === "salah_ruku" ||
-    beat.action === "salah_sujood"
+    beat.action === "salah_sujood" ||
+    beat.action === "salah_jalsah"
       ? beat.action
       : "stand_humble";
   const kufiColors: Sabr2DKufiColor[] =
@@ -1517,6 +1524,11 @@ function drawScallopedStormCloud(
   ctx.fillStyle = grad;
   ctx.fill();
 
+  ctx.strokeStyle = "#080D16";
+  ctx.lineWidth = 4.2;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+
   // Cel highlight along top puffy scallops
   ctx.strokeStyle = "rgba(85, 118, 160, 0.28)";
   ctx.lineWidth = 4;
@@ -1524,11 +1536,6 @@ function drawScallopedStormCloud(
   ctx.moveTo(-132, -24);
   ctx.bezierCurveTo(-115, -62, -62, -78, -26, -56);
   ctx.bezierCurveTo(8, -88, 76, -82, 104, -44);
-  ctx.stroke();
-
-  ctx.strokeStyle = "#080D16";
-  ctx.lineWidth = 4.2;
-  ctx.lineJoin = "round";
   ctx.stroke();
   ctx.restore();
 }
@@ -4443,13 +4450,13 @@ function renderBeatToContext(
   decodedPlates?: Map<number, any>,
   compiledLiveScenes?: Map<number, CompiledSabrLiveBeatFn>,
   wordPulse01 = 0,
-): boolean {
+): { usedPlate: boolean; usedLive: boolean } {
   const liveFn = compiledLiveScenes?.get(beat.beatIndex);
   if (liveFn) {
     try {
       liveFn(ctx, progress01, tSec, voiceEnergy, beat, wordPulse01);
       drawOpticalEdgeVignette(ctx);
-      return true;
+      return { usedPlate: true, usedLive: true };
     } catch (err) {
       console.warn(
         `[sabr-2d-worlds] Live beat #${beat.beatIndex} runtime fallback -> ${beat.worldId}:`,
@@ -4460,10 +4467,10 @@ function renderBeatToContext(
   const plateImg = getDecodedPlateForBeat(beat, decodedPlates);
   if (plateImg) {
     drawBespokeSabr2DPlate(ctx, plateImg, beat, tSec, progress01, voiceEnergy);
-    return true;
+    return { usedPlate: true, usedLive: false };
   }
   renderWorldAndWeather(ctx, beat, tSec, progress01, voiceEnergy);
-  return false;
+  return { usedPlate: false, usedLive: false };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -4796,8 +4803,6 @@ export function renderSabr2DWorldFrame(
   const beatDur = Math.max(0.05, beat.endSec - beat.startSec);
   const beatLocalSec = Math.max(0, safeT - beat.startSec);
   const progress01 = clamp01(beatLocalSec / beatDur);
-  const beatIsLive = Boolean(compiledLiveScenes?.has(beat.beatIndex));
-  const prevBeatIsLive = Boolean(prevBeat && compiledLiveScenes?.has(prevBeat.beatIndex));
 
   const inTransition =
     Boolean(prevBeat) &&
@@ -4806,7 +4811,7 @@ export function renderSabr2DWorldFrame(
     beatLocalSec < TRANSITION_SEC;
 
   if (!inTransition || !prevBeat) {
-    const usedPlate = renderBeatToContext(
+    const { usedPlate, usedLive } = renderBeatToContext(
       ctx,
       beat,
       safeT,
@@ -4816,7 +4821,7 @@ export function renderSabr2DWorldFrame(
       compiledLiveScenes,
       safePulse,
     );
-    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
+    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
     return { beat, beatIndex, progress01 };
   }
 
@@ -4826,7 +4831,7 @@ export function renderSabr2DWorldFrame(
   if (beat.transition === "dip_black") {
     const dipAlpha = u < 0.5 ? easeInOutCubic(u * 2) * 0.96 : easeInOutCubic((1 - u) * 2) * 0.96;
     if (u < 0.5) {
-      const usedPrevPlate = renderBeatToContext(
+      const { usedPlate: usedPrevPlate, usedLive: usedPrevLive } = renderBeatToContext(
         ctx,
         prevBeat,
         prevEndT,
@@ -4844,10 +4849,10 @@ export function renderSabr2DWorldFrame(
         Math.max(0.05, prevBeat.endSec - prevBeat.startSec),
         1,
         usedPrevPlate,
-        prevBeatIsLive,
+        usedPrevLive,
       );
     } else {
-      const usedPlate = renderBeatToContext(
+      const { usedPlate, usedLive } = renderBeatToContext(
         ctx,
         beat,
         safeT,
@@ -4857,7 +4862,7 @@ export function renderSabr2DWorldFrame(
         compiledLiveScenes,
         safePulse,
       );
-      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
+      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
     }
     // Velvet radial cinema iris dip (outer vignette closes slightly ahead of center)
     ctx.save();
@@ -4885,7 +4890,7 @@ export function renderSabr2DWorldFrame(
         safePulse * 0.3,
       );
       off.ctx.clearRect(0, 0, W, H);
-      const usedPlate = renderBeatToContext(
+      const { usedPlate, usedLive } = renderBeatToContext(
         off.ctx,
         beat,
         safeT,
@@ -4910,9 +4915,9 @@ export function renderSabr2DWorldFrame(
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
       }
-      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
+      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
     } else {
-      const usedPlate = renderBeatToContext(
+      const { usedPlate, usedLive } = renderBeatToContext(
         ctx,
         beat,
         safeT,
@@ -4922,7 +4927,7 @@ export function renderSabr2DWorldFrame(
         compiledLiveScenes,
         safePulse,
       );
-      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
+      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
       ctx.save();
       ctx.fillStyle = `rgba(6, 8, 13, ${((1 - easeOutCubic(u)) * 0.65).toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
@@ -4936,9 +4941,10 @@ export function renderSabr2DWorldFrame(
     const speedPeak = Math.sin(u * Math.PI);
     const off = getReusableOffscreen(createOffscreenCanvas);
     let usedPlate = false;
+    let usedLive = false;
     if (off) {
       off.ctx.clearRect(0, 0, W, H);
-      usedPlate = renderBeatToContext(
+      ({ usedPlate, usedLive } = renderBeatToContext(
         off.ctx,
         beat,
         safeT,
@@ -4947,7 +4953,7 @@ export function renderSabr2DWorldFrame(
         decodedPlates,
         compiledLiveScenes,
         safePulse,
-      );
+      ));
 
       // Render previous beat sliding out left
       ctx.save();
@@ -4976,7 +4982,7 @@ export function renderSabr2DWorldFrame(
       ctx.fillRect(0, 0, W, H);
       ctx.save();
       ctx.translate((1 - e) * 280, 0);
-      usedPlate = renderBeatToContext(
+      ({ usedPlate, usedLive } = renderBeatToContext(
         ctx,
         beat,
         safeT,
@@ -4985,17 +4991,17 @@ export function renderSabr2DWorldFrame(
         decodedPlates,
         compiledLiveScenes,
         safePulse,
-      );
+      ));
       ctx.restore();
     }
 
     drawHorizontalWhipStreaks(ctx, speedPeak * 0.62, speedPeak * 60);
-    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
+    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
     return { beat, beatIndex, progress01 };
   }
 
   // Defensive fallback
-  const usedPlate = renderBeatToContext(
+  const { usedPlate, usedLive } = renderBeatToContext(
     ctx,
     beat,
     safeT,
@@ -5005,6 +5011,6 @@ export function renderSabr2DWorldFrame(
     compiledLiveScenes,
     safePulse,
   );
-  drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, beatIsLive);
+  drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
   return { beat, beatIndex, progress01 };
 }

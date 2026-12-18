@@ -1054,7 +1054,7 @@ function pickFreshStoryArchetype(campaign: NurPazarAdCampaignPreset, products: N
 // ============================================================================
 
 const FORBIDDEN_SACRED_IN_COMMERCIAL_AD_RE =
-  /(коран|(?<!\p{L})сура(?:та)?(?!\p{L})|(?<!\p{L})аят(?:а|ът|и|ите)?(?!\p{L})|хадис|бухари|муслим|тирмизи|навауи|пророк|пратеник|пейгамбер|мухаммед|мухаммад|ﷺ|с\.а\.с\.|саллаллаху|сподвижни|сахаб|ангел|джибрил|садака\s+джария|ахирет|дженет|джанна|джаханнам|таухид|ширк|бид'а|бида|сунна\s+благоухание|по\s+сунната)/iu;
+  /(коран|(?<!\p{L})сура(?:та)?(?!\p{L})|(?<!\p{L})аят(?:а|ът|и|ите)?(?!\p{L})|хадис|бухари|муслим|тирмизи|навауи|пророк|пратеник|пейгамбер|мухаммед|мухаммад|аллах|иншааллах|машааллах|субханаллах|алхамдулиллах|джамия|мечеть|михраб|минаре|намаз|(?<!\p{L})дуа(?:та)?(?!\p{L})|садака|ﷺ|с\.а\.с\.|саллаллаху|сподвижни|сахаб|ангел|джибрил|ахирет|дженет|джанна|джехеннем|джаханнам|таухид|ширк|бид['’]?а|бида|сунна|шариат|\b(?:quran|hadith|prophet|allah|mosque|mihrab|minaret|salah|mushaf|wallahi)\b|[\u0600-\u06FF])/iu;
 
 const FORBIDDEN_COMMERCIAL_OATH_OR_TRICK_RE =
   /(валлахи|уаллахи|кълна\s+се|бога\s+ми|ей\s+аллах|само\s+днес|последна\s+бройка|спешно\s+купи|чудодей|100%\s+гарантирано\s+изцеление)/iu;
@@ -1725,7 +1725,11 @@ export async function transcribeNarrationWithGemini(audioPath: string): Promise<
         },
       });
       const res = attempt.res;
-      if (!res || !res.ok) continue;
+      if (!res || !res.ok) {
+        if (res) await res.text().catch(() => {});
+        if (res?.status === 402) return null;
+        continue;
+      }
       const json: any = await res.json();
       const servedTier = detectServedServiceTier(res, json, attempt.requestedTier);
       recordGeminiUsage(model, servedTier, json?.usageMetadata);
@@ -2624,7 +2628,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       totalDurationSec,
     });
     // Total distinct visual shots = Act 1 animated shots + 2 Act 2 showcase beats (Product Reveal + Delivery Checklist)
-    const act1CinemaShots = cinemaShots.slice(0, Math.max(1, cinemaShots.length - 1));
+    const act1CinemaShots = cinemaShots.slice(0, Math.max(1, cinemaShots.length - 2));
     const totalShotCount = act1CinemaShots.length + 2;
     const captionChunks = groupWordsIntoCaptionChunks(ttsRes.wordTimings);
 
@@ -2814,7 +2818,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
             }
 
             const shotBadge = !inShowcaseAct && activeShotIdx >= 0
-              ? `СЦЕНА ${activeShotIdx + 1}/${cinemaShots.length - 1}`
+              ? `СЦЕНА ${Math.min(activeShotIdx + 1, act1CinemaShots.length)}/${act1CinemaShots.length}`
               : "";
 
             drawTopTransparentBoutiqueBadge(

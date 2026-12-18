@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   SALAFI_WORKERS_ROSTER,
   runMultiWorkerPipeline,
@@ -71,6 +71,17 @@ export function VirtualStudioOffice({ onStartRender, className = "" }: VirtualSt
   >({});
   const [customSkillQueries, setCustomSkillQueries] = useState<Record<string, string>>({});
 
+  const stepTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const clearStepTimers = () => {
+    for (const t of stepTimersRef.current) clearTimeout(t);
+    stepTimersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => clearStepTimers();
+  }, []);
+
   // Auto-focus on active desk during production
   useEffect(() => {
     if (!isProducing) return;
@@ -84,15 +95,18 @@ export function VirtualStudioOffice({ onStartRender, className = "" }: VirtualSt
 
   const handleStartProduction = async (overrideTopic?: string) => {
     const topicToUse = overrideTopic || topicInput || "Чистият Таухид и покой на сърцето";
+    clearStepTimers();
     setIsProducing(true);
     setPipelineResult(null);
     setActiveStep(1);
 
     try {
-      const stepTimer1 = setTimeout(() => setActiveStep(2), 1500);
-      const stepTimer2 = setTimeout(() => setActiveStep(3), 3200);
-      const stepTimer3 = setTimeout(() => setActiveStep(4), 5000);
-      const stepTimer4 = setTimeout(() => setActiveStep(5), 6800);
+      stepTimersRef.current = [
+        setTimeout(() => setActiveStep(2), 1500),
+        setTimeout(() => setActiveStep(3), 3200),
+        setTimeout(() => setActiveStep(4), 5000),
+        setTimeout(() => setActiveStep(5), 6800),
+      ];
 
       const res = await runMultiWorkerPipeline({
         data: {
@@ -101,19 +115,17 @@ export function VirtualStudioOffice({ onStartRender, className = "" }: VirtualSt
         },
       });
 
-      clearTimeout(stepTimer1);
-      clearTimeout(stepTimer2);
-      clearTimeout(stepTimer3);
-      clearTimeout(stepTimer4);
-
+      clearStepTimers();
       setPipelineResult(res);
       setActiveStep(6);
       toast.success("Всички работници в офиса приключиха успешно! Резултатът е готов при Директора 🏆");
     } catch (err: any) {
+      clearStepTimers();
       toast.error(err?.message || "Грешка при изпълнение на продукцията в студиото.");
       setActiveStep(0);
       setSelectedDesk("overview");
     } finally {
+      clearStepTimers();
       setIsProducing(false);
     }
   };

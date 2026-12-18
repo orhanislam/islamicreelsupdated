@@ -241,7 +241,6 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
     case "perform_wudu_wash":
       return "symbolic_rain_revival";
     case "carry_burden_to_relief":
-    case "perform_wudu_wash":
     case "raise_hands_dua":
     case "purify_heart_clarity":
     default:
@@ -923,20 +922,26 @@ export function computeSkeleton(
     const hx = px + hipOffX;
     const hy = py + 4;
     const kx = hx + Math.sin(hipA) * thighLen;
-    const ky = Math.min(-4, hy + Math.cos(hipA) * thighLen);
+    const ky = hy + Math.cos(hipA) * thighLen;
     const shinA = hipA - kneeBend;
     const fx = kx + Math.sin(shinA) * shinLen;
-    const fy = Math.min(0, ky + Math.cos(shinA) * shinLen);
+    const fy = ky + Math.cos(shinA) * shinLen;
     return { knee: { x: kx, y: ky }, foot: { x: fx, y: fy } };
   };
   const lLeg = calcLeg(-6, rig.lHip, rig.lKnee);
   const rLeg = calcLeg(6, rig.rHip, rig.rKnee);
 
-  // 2-Bone Foot-Ground IK Contact Pinning: when standing/striding (pelvisDrop < 32),
-  // shift skeleton vertically so the lowest planted foot locks onto groundY (0.0px hover/slip)!
+  // Uniform 2-Bone Ground-Pinning: lift the whole skeleton if any knee/foot penetrates below y=0
+  // (preserving exact thigh & shin lengths), or drop slightly to pin stance foot onto groundY when standing/striding.
+  const lowestLegY = Math.max(lLeg.foot.y, rLeg.foot.y, lLeg.knee.y, rLeg.knee.y);
   const stanceFootY = Math.max(lLeg.foot.y, rLeg.foot.y);
-  const ikGroundOffset = rig.pelvisDrop < 32 && stanceFootY < 0 ? Math.min(6, -stanceFootY) : 0;
-  const toPinnedWorld = (lx: number, ly: number) => toWorld(lx, Math.min(0, ly + ikGroundOffset));
+  const ikGroundOffset =
+    lowestLegY > 0
+      ? -lowestLegY
+      : rig.pelvisDrop < 32 && stanceFootY < 0
+        ? Math.min(6, -stanceFootY)
+        : 0;
+  const toPinnedWorld = (lx: number, ly: number) => toWorld(lx, ly + ikGroundOffset);
 
   // Arms (angle 0 = straight down, positive shoulder swings forward/up, positive elbow bends forearm forward/up)
   const calcArm = (sx: number, sy: number, shA: number, elBend: number) => {
@@ -1197,7 +1202,7 @@ export function evaluateActingCueSheetAt(
 
   let idx = 0;
   for (let i = 0; i < beats.length; i++) {
-    if (tSecGlobal >= beats[i].startSec - 0.08) {
+    if (tSecGlobal >= beats[i].startSec) {
       idx = i;
     }
   }
@@ -1209,25 +1214,32 @@ export function evaluateActingCueSheetAt(
 
   const fromX = prev ? prev.targetX : cueSheet.entryX;
   const fromD = prev ? prev.targetDepth : cueSheet.entryDepth;
-  const isMoving = Math.abs(cur.targetX - fromX) > 18 || Math.abs(cur.targetDepth - fromD) > 0.05;
+  const moveDx = cur.targetX - fromX;
+  const isMoving = Math.abs(moveDx) > 18 || Math.abs(cur.targetDepth - fromD) > 0.05;
   const moveU = clamp01(localP / 0.72);
   const smoothMove = moveU * moveU * (3 - 2 * moveU);
   const curX = lerp(fromX, cur.targetX, smoothMove);
   const curD = lerp(fromD, cur.targetDepth, smoothMove);
+  const dynamicFacing: 1 | -1 =
+    isMoving && moveU < 0.98 && Math.abs(moveDx) > 18
+      ? moveDx >= 0
+        ? 1
+        : -1
+      : cueSheet.facing;
 
   const walkPhase = (tSecGlobal - cueSheet.startSec) * 6.2;
   const curRig =
-    isMoving && moveU < 0.65 && cur.kind !== "prostrate_sujood" && cur.kind !== "open_mushaf"
+    isMoving && moveU < 0.98 && cur.kind !== "prostrate_sujood" && cur.kind !== "open_mushaf"
       ? blendPoseRig(
           buildWalkPoseRig(walkPhase, { speed: 0.92 }),
           mapBeatKindToBasePoseRig(cur.kind, walkPhase, smoothP),
-          clamp01((moveU - 0.25) / 0.45),
+          clamp01((moveU - 0.72) / 0.26),
         )
       : mapBeatKindToBasePoseRig(cur.kind, walkPhase, smoothP);
 
   let finalRig = curRig;
-  if (prev && tSecGlobal - cur.startSec < 0.26) {
-    const crossU = clamp01((tSecGlobal - (cur.startSec - 0.08)) / 0.34);
+  if (prev && tSecGlobal >= cur.startSec && tSecGlobal - cur.startSec < 0.26) {
+    const crossU = clamp01((tSecGlobal - cur.startSec) / 0.26);
     const prevRig = mapBeatKindToBasePoseRig(prev.kind, walkPhase, 1);
     finalRig = blendPoseRig(prevRig, curRig, crossU * crossU * (3 - 2 * crossU));
   }
@@ -1238,7 +1250,7 @@ export function evaluateActingCueSheetAt(
   return {
     x: curX,
     depth01: curD,
-    facing: cueSheet.facing,
+    facing: dynamicFacing,
     rig: finalRig,
     activeBeat: cur,
     ikTarget: cur.ikHandTarget
@@ -2021,19 +2033,21 @@ function drawArticulatedKinematicsPersonImpl(
   }
 
   // B. Dynamic 3D Perspective Floor Contact Shadow (adapts width to stride/sujood!)
-  const minFootX = Math.min(sk.lFoot.x, sk.rFoot.x, sk.head.x);
-  const maxFootX = Math.max(sk.lFoot.x, sk.rFoot.x, sk.head.x);
-  const shadowCx = (minFootX + maxFootX) * 0.5;
-  const shadowRx = Math.max(46 * scale, (maxFootX - minFootX) * 0.65 + 28 * scale);
-  ctx.globalAlpha = alpha;
-  const shGrad = ctx.createRadialGradient(shadowCx, opts.groundY + 7, 4, shadowCx, opts.groundY + 7, shadowRx);
-  shGrad.addColorStop(0, "rgba(0,0,0,0.58)");
-  shGrad.addColorStop(0.65, "rgba(0,0,0,0.22)");
-  shGrad.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = shGrad;
-  ctx.beginPath();
-  ctx.ellipse(shadowCx, opts.groundY + 7, shadowRx, 13 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (!opts.suppressFloorShadow) {
+    const minFootX = Math.min(sk.lFoot.x, sk.rFoot.x, sk.head.x);
+    const maxFootX = Math.max(sk.lFoot.x, sk.rFoot.x, sk.head.x);
+    const shadowCx = (minFootX + maxFootX) * 0.5;
+    const shadowRx = Math.max(46 * scale, (maxFootX - minFootX) * 0.65 + 28 * scale);
+    ctx.globalAlpha = alpha;
+    const shGrad = ctx.createRadialGradient(shadowCx, opts.groundY + 7, 4, shadowCx, opts.groundY + 7, shadowRx);
+    shGrad.addColorStop(0, "rgba(0,0,0,0.58)");
+    shGrad.addColorStop(0.65, "rgba(0,0,0,0.22)");
+    shGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = shGrad;
+    ctx.beginPath();
+    ctx.ellipse(shadowCx, opts.groundY + 7, shadowRx, 13 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // C. Optional Mirror Reflection on Blender Reflective Marble Floor (exact pivot at groundY!)
   if (opts.floorReflection) {
@@ -3093,6 +3107,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
     case "carry_burden_to_relief": {
       const carryEnd = 0.42;
       const shatterStart = 0.46;
+      const kneelEnd = shatterStart + 0.14;
       const shatterP = clamp01((p - shatterStart) / 0.34);
 
       let curX: number;
@@ -3101,12 +3116,16 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
         const u = p / carryEnd;
         curX = lerp(285, cx, easeOutCubic(u));
         rig = buildWalkPoseRig(localT * 4.0, { speed: 0.72, hunched: true });
-      } else if (p < shatterStart + 0.14) {
+      } else if (p < kneelEnd) {
         curX = cx;
-        rig = blendPoseRig(POSE_HUNCHED_BURDEN, POSE_KNEEL_TASHAAHUD, easeInOutCubic((p - carryEnd) / 0.18));
+        rig = blendPoseRig(
+          POSE_HUNCHED_BURDEN,
+          POSE_KNEEL_TASHAAHUD,
+          easeInOutCubic(clamp01((p - carryEnd) / (kneelEnd - carryEnd))),
+        );
       } else {
         curX = cx;
-        const riseP = easeOutBack(clamp01((p - (shatterStart + 0.12)) / 0.36));
+        const riseP = easeOutBack(clamp01((p - kneelEnd) / (1 - kneelEnd)));
         rig = blendPoseRig(POSE_KNEEL_TASHAAHUD, POSE_VICTORY_FREE, riseP);
       }
 
@@ -3205,8 +3224,13 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       });
 
       // Heavy iron chains physically anchored to ground stones -> pull taut -> violently snap!
+      // Once snapped, freeze the broken chain endpoints at the strain break point so fallen links never track the walking hands.
       const leftAnchorX = cx - 235;
       const rightAnchorX = cx + 235;
+      const snapOriginSk =
+        snapP > 0.02 ? computeSkeleton(cx, groundY, 1.14, 1, POSE_CHAIN_STRAIN) : sk;
+      const chainLeftEnd = snapP > 0.02 ? snapOriginSk.lHand : sk.lHand;
+      const chainRightEnd = snapP > 0.02 ? snapOriginSk.rHand : sk.rHand;
       ctx.save();
       ctx.strokeStyle = snapP > 0.02 ? pal.accent : "#64748B";
       ctx.lineWidth = 6.5;
@@ -3218,8 +3242,8 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
           const frac = (i + 0.5) / links;
           if (broken > 0.05 && i >= 3) continue; // Broken end flies away
           const lx = lerp(x1, x2, frac);
-          const ly = lerp(y1, y2, frac) + broken * i * 22;
-          const ang = Math.atan2(y2 - y1, x2 - x1);
+          const ly = Math.min(groundY - 6, lerp(y1, y2, frac) + broken * broken * (i + 1) * 34);
+          const ang = lerp(Math.atan2(y2 - y1, x2 - x1), 0, Math.min(1, broken * 1.1));
           ctx.save();
           ctx.translate(lx, ly);
           ctx.rotate(ang);
@@ -3230,8 +3254,8 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
         }
       };
 
-      drawChainLine(leftAnchorX, groundY - 8, sk.lHand.x, sk.lHand.y, snapP);
-      drawChainLine(rightAnchorX, groundY - 8, sk.rHand.x, sk.rHand.y, snapP);
+      drawChainLine(leftAnchorX, groundY - 8, chainLeftEnd.x, chainLeftEnd.y, snapP);
+      drawChainLine(rightAnchorX, groundY - 8, chainRightEnd.x, chainRightEnd.y, snapP);
 
       // Explosive golden flash & flying chain shards on exact snap moment!
       if (snapP > 0.02) {
@@ -3636,8 +3660,9 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
     // 13. CALM ANGER & BREATHE (Sunnah: tense embers -> exhales -> sits calmly!)
     // =========================================================================
     case "calm_anger_breathe": {
-      const calmP = easeInOutCubic(clamp01((p - 0.32) / 0.42));
-      const shake = p < 0.35 ? Math.sin(localT * 38) * 3.5 * (1 - p / 0.35) : 0;
+      const calmStart = 0.35;
+      const calmP = easeInOutCubic(clamp01((p - calmStart) / 0.42));
+      const shake = p < calmStart ? Math.sin(localT * 38) * 3.5 * (1 - p / calmStart) : 0;
 
       const tenseRig: PoseRig = {
         ...POSE_STAND_IDLE,
@@ -3648,7 +3673,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
         lElbow: 1.15,
       };
       const rig =
-        p < 0.36
+        p < calmStart
           ? tenseRig
           : blendPoseRig(tenseRig, POSE_KNEEL_TASHAAHUD, calmP);
 

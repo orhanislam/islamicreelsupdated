@@ -198,10 +198,11 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
   const titleFontSize =
     longestTitleChars > 24 ? 44 : longestTitleChars > 19 ? 49 : longestTitleChars > 14 ? 54 : 58;
 
-  // 2. Active Subtitle Cue at current timestamp
+  // 2. Active Subtitle Cue at current timestamp (half-open [startSec, endSec) prevents boundary flicker)
   let activeCue: Subtitle3DCue | null = null;
   for (let i = 0; i < cues.length; i++) {
-    if (tSec >= cues[i].startSec && tSec <= cues[i].endSec) {
+    const isLast = i === cues.length - 1;
+    if (tSec >= cues[i].startSec && (isLast ? tSec <= cues[i].endSec : tSec < cues[i].endSec)) {
       activeCue = cues[i];
       break;
     }
@@ -230,12 +231,12 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
   const showQuranIntro =
     Boolean(quranIntro?.arabicText) &&
     tSec >= (quranIntro?.startSec ?? 0) &&
-    tSec <= (quranIntro?.endSec ?? 0);
+    tSec < (quranIntro?.endSec ?? 0);
 
   return (
     <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
-      {/* TOP ZONE: CLEAN BLENDER 3D EXTRUDED TITLE (no top pill clutter) */}
-      {titleLines.length > 0 && (
+      {/* TOP ZONE: CLEAN BLENDER 3D EXTRUDED TITLE + OPTIONAL CITATION BADGE */}
+      {(titleLines.length > 0 || citationBadge) && (
         <div
           style={{
             position: "absolute",
@@ -271,6 +272,24 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 letterSpacing={1.8}
               />
             ))}
+            {citationBadge && (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: "4px 16px",
+                  borderRadius: 999,
+                  background: "rgba(9, 13, 24, 0.72)",
+                  border: `1.5px solid ${palette.accent}`,
+                  color: palette.accent,
+                  fontSize: 22,
+                  fontWeight: 800,
+                  letterSpacing: 1.2,
+                  textShadow: "0 2px 8px rgba(0,0,0,0.65)",
+                }}
+              >
+                {citationBadge}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -354,10 +373,12 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   >
                     {tokens.map((tok, tokIdx) => {
                       const wMeta = activeCue.words[wordCursor];
+                      const isLastWord = wordCursor === activeCue.words.length - 1;
                       wordCursor++;
                       const isActive =
                         wMeta != null
-                          ? tSec >= wMeta.startSec && tSec <= wMeta.endSec
+                          ? tSec >= wMeta.startSec &&
+                            (isLastWord ? tSec <= wMeta.endSec : tSec < wMeta.endSec)
                           : activeCue.words.length <= 1;
                       const wordLocalF =
                         isActive && wMeta

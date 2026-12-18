@@ -522,8 +522,8 @@ export function drawWorldHourglassSanctuary(
   const bulbHalfW = 166;
   const waistHalfW = 17;
 
-  // Continuous smooth drain cycle combined with beat progress so sand ALWAYS visibly flows
-  const drainFrac = clamp(0.18 + progress01 * 0.54 + ((tSec * 0.035) % 0.18), 0.14, 0.88);
+  // Smooth strictly monotonic drain progression across the beat (never jumping backwards!)
+  const drainFrac = clamp(0.16 + smoothstep(progress01) * 0.68, 0.14, 0.88);
   const topRemaining = 1 - drainFrac;
 
   // Warm ambient brass glow behind hourglass
@@ -999,8 +999,9 @@ export function drawWorldSundialCourtyard(
     ctx.stroke();
   }
 
-  // LIVE 60FPS SWEEPING GNOMON SHADOW rotating smoothly across the brass dial!
-  const shadowAngle = lerp(-2.35, -0.35, sunProg) + Math.sin(tSec * 0.8) * 0.03;
+  // LIVE 60FPS SWEEPING GNOMON SHADOW pointing physically AWAY from the moving sun across the brass dial!
+  const awayFromSunAngle = Math.atan2(dialCy - sunY, cx - sunX) - tilt;
+  const shadowAngle = awayFromSunAngle + Math.sin(tSec * 0.8) * 0.025;
   const shadowLenX = Math.cos(shadowAngle) * 202;
   const shadowLenY = Math.sin(shadowAngle) * 172;
   ctx.save();
@@ -1865,9 +1866,9 @@ export function drawWorldFountainRipplesNight(
 
   // 5 overlapping concentric ripples continuously expanding across the pool surface!
   for (let r = 0; r < 5; r++) {
-    const age = ((tSec - 0.28 * dropPeriod) / dropPeriod - r * 0.28 + 10) % 1.4;
-    if (age < 0 || age > 1.35) continue;
-    const u = age / 1.35;
+    const rawCycles = (tSec - 0.28 * dropPeriod) / dropPeriod - r * 0.2;
+    const age = ((rawCycles % 1) + 1) % 1;
+    const u = age;
     const rx = 28 + easeOutCubic(u) * 440;
     const ry = rx * 0.31;
     const alpha = Math.pow(1 - u, 1.45) * (0.68 + voiceEnergy * 0.2);
@@ -2093,7 +2094,7 @@ export function drawWorldOliveCliffDawn(
   for (let i = 0; i < OLIVE_LEAVES.length; i++) {
     const lf = OLIVE_LEAVES[i];
     const age = (tSec + lf.phase) % 4.6;
-    const x = lf.bx + age * lf.speedX * (0.85 + wind * 0.25);
+    const x = lf.bx + age * lf.speedX * 1.05 + Math.sin(tSec * 2.15 + lf.phase) * 10;
     if (x > W + 120) continue;
     const y = lf.by + age * lf.speedY + Math.sin(age * 3.8 + lf.phase) * 34;
     const rot = age * lf.spin;

@@ -15,12 +15,14 @@ Google Colab NVIDIA GPU (T4 / L4 / A100) via Cloudflare Tunnel:
   - POST /rife-interpolate     -> ONNX CUDA RIFE v4.25 2x lossless PNG frame doubler
 """
 
+import asyncio
 import base64
 import io
 import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -169,7 +171,8 @@ def _get_static_probes() -> Dict[str, Any]:
         onnx_cuda = _probe_onnx_cuda()
         node_ver = _probe_node()
         blender_ver = _probe_blender()
-        has_node = node_ver != "unavailable" and (REPO_ROOT / "node_modules").is_dir()
+        has_tsx = (REPO_ROOT / "node_modules" / ".bin" / "tsx").is_file() or bool(shutil.which("tsx"))
+        has_node = node_ver != "unavailable" and (REPO_ROOT / "node_modules").is_dir() and has_tsx
 
         caps: List[str] = []
         if blender_ver != "unavailable" and os.path.isfile(STORY_SCRIPT):
@@ -194,6 +197,7 @@ def _get_static_probes() -> Dict[str, Any]:
                 "cudaWhisper": cuda_whisper,
                 "onnxCuda": onnx_cuda,
                 "nodeVersion": node_ver,
+                "tsxAvailable": has_tsx,
                 "blender": blender_ver,
                 "capabilities": caps,
             }
@@ -205,6 +209,9 @@ def _build_tsx_cmd(script_path: str, *extra_args: str) -> List[str]:
     local_tsx = REPO_ROOT / "node_modules" / ".bin" / "tsx"
     if local_tsx.is_file():
         return [str(local_tsx), script_path, *extra_args]
+    global_tsx = shutil.which("tsx")
+    if global_tsx:
+        return [global_tsx, script_path, *extra_args]
     npx_bin = shutil.which("npx") or "npx"
     return [npx_bin, "--no-install", "tsx", script_path, *extra_args]
 
@@ -364,7 +371,7 @@ def whisper_align(req: WhisperAlignRequest, authorization: Optional[str] = Heade
 
         t0 = time.time()
         proc = subprocess.run(
-            ["python3", WHISPER_SCRIPT, "--audio", str(audio_path), "--text-file", str(text_path), "--out-json", str(out_path)],
+            [sys.executable, WHISPER_SCRIPT, "--audio", str(audio_path), "--text-file", str(text_path), "--out-json", str(out_path)],
             env=env,
             capture_output=True,
             text=True,
@@ -412,7 +419,7 @@ def depth_split(req: DepthSplitRequest, authorization: Optional[str] = Header(de
         env["NUR_IS_COLAB_WORKER"] = "1"
         t0 = time.time()
         proc = subprocess.run(
-            ["python3", DEPTH_SCRIPT, "--batch", str(manifest_path)],
+            [sys.executable, DEPTH_SCRIPT, "--batch", str(manifest_path)],
             env=env,
             capture_output=True,
             text=True,
@@ -449,20 +456,7 @@ def depth_split(req: DepthSplitRequest, authorization: Optional[str] = Header(de
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-@app.post("/rife-interpolate")
-async def rife_interpolate(
-    request: Request,
-    multiplier: int = 2,
-    authorization: Optional[str] = Header(default=None),
-):
-    _check_auth(authorization)
-    if not os.path.isfile(RIFE_SCRIPT):
-        raise HTTPException(status_code=500, detail="rife_neural_interpolator.py missing on GPU worker")
-
-    body = await request.body()
-    if not body:
-        raise HTTPException(status_code=400, detail="Empty ZIP payload")
-
+def _run_rife_interpolate_blocking(body: bytes, multiplier: int) -> tuple[io.BytesIO, float]:
     tmp_dir = Path(tempfile.mkdtemp(prefix="nur_gpu_rife_"))
     try:
         in_dir = tmp_dir / "in"
@@ -484,7 +478,7 @@ async def rife_interpolate(
             ACTIVE_JOB_STATE.update({"busy": True, "activeJob": "rife_interpolate", "startedAt": t0})
             try:
                 proc = subprocess.run(
-                    ["python3", RIFE_SCRIPT, str(in_dir), str(out_dir), "--multiplier", str(max(1, min(2, multiplier)))],
+                    [sys.executable, RIFE_SCRIPT, str(in_dir), str(out_dir), "--multiplier", str(max(1, min(2, multiplier)))],
                     env=env,
                     capture_output=True,
                     text=True,
@@ -501,13 +495,31 @@ async def rife_interpolate(
 
         elapsed = round(time.time() - t0, 2)
         buf = _zip_directory_to_bytes(out_dir)
-        return StreamingResponse(
-            buf,
-            media_type="application/zip",
-            headers={"X-Nur-GPU-Sec": str(elapsed)},
-        )
+        return buf, elapsed
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+@app.post("/rife-interpolate")
+async def rife_interpolate(
+    request: Request,
+    multiplier: int = 2,
+    authorization: Optional[str] = Header(default=None),
+):
+    _check_auth(authorization)
+    if not os.path.isfile(RIFE_SCRIPT):
+        raise HTTPException(status_code=500, detail="rife_neural_interpolator.py missing on GPU worker")
+
+    body = await request.body()
+    if not body:
+        raise HTTPException(status_code=400, detail="Empty ZIP payload")
+
+    buf, elapsed = await asyncio.to_thread(_run_rife_interpolate_blocking, body, multiplier)
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={"X-Nur-GPU-Sec": str(elapsed)},
+    )
 
 
 @app.post("/render-nur-pazar-ad")

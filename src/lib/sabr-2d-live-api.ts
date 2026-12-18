@@ -525,6 +525,10 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
 
   const rand = (index: number) => hash01(beatSeed * 131.7 + index * 17.31 + 0.5);
 
+  let activeLayerOffsetX = 0;
+  let activeLayerOffsetY = 0;
+  let activeLayerZoom = 1;
+
   /**
    * Multi-plane 2.5D parallax depth helper relative to the active `depth = 1.0` hero stage.
    * `depth < 1` = distant background (moves slower), `depth = 1` = hero stage, `depth > 1` = close foreground (glides faster).
@@ -532,6 +536,9 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
   const withParallaxDepth = (depth: number, drawFn: () => void, isExplicit = false) => {
     const d = clampNum(depth, 0, 1.75);
     const prevExplicit = inExplicitLayer;
+    const prevLayerOffsetX = activeLayerOffsetX;
+    const prevLayerOffsetY = activeLayerOffsetY;
+    const prevLayerZoom = activeLayerZoom;
     if (isExplicit) inExplicitLayer = true;
     ctx.save();
     if (Math.abs(d - 1) > 0.01) {
@@ -549,12 +556,18 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       ctx.translate(W * 0.5 + offsetX, H * 0.5 + offsetY);
       ctx.scale(relZoom, relZoom);
       ctx.translate(-W * 0.5, -H * 0.5);
+      activeLayerOffsetX = prevLayerOffsetX + offsetX * prevLayerZoom;
+      activeLayerOffsetY = prevLayerOffsetY + offsetY * prevLayerZoom;
+      activeLayerZoom = prevLayerZoom * relZoom;
     }
     try {
       drawFn();
     } finally {
       ctx.restore();
       inExplicitLayer = prevExplicit;
+      activeLayerOffsetX = prevLayerOffsetX;
+      activeLayerOffsetY = prevLayerOffsetY;
+      activeLayerZoom = prevLayerZoom;
     }
   };
 
@@ -583,20 +596,20 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
+    ctx.beginPath();
     drawPathFn();
     if (fillStyle) {
       ctx.fillStyle = fillStyle;
       ctx.fill();
     }
-    if (rimHex) {
-      ctx.strokeStyle = rgbaOf(rimHex, 0.55);
-      ctx.lineWidth = Math.max(1.5, strokeWidth * 0.6);
-      ctx.stroke();
-    }
     if (strokeWidth > 0) {
-      drawPathFn();
       ctx.strokeStyle = INK;
       ctx.lineWidth = clampNum(strokeWidth, 1, 14);
+      ctx.stroke();
+    }
+    if (rimHex) {
+      ctx.strokeStyle = rgbaOf(rimHex, 0.55);
+      ctx.lineWidth = Math.max(1.5, strokeWidth * 0.55);
       ctx.stroke();
     }
     ctx.restore();
@@ -613,8 +626,11 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
     style?: string,
   ) => {
     if (!opts.onActorHeadRendered) return;
-    const dx = (wx - W * 0.5) * camZoom;
-    const dy = (wy - H * 0.5) * camZoom;
+    // Apply active parallax layer transform first, then camera transform
+    const lx = W * 0.5 + activeLayerOffsetX + (wx - W * 0.5) * activeLayerZoom;
+    const ly = H * 0.5 + activeLayerOffsetY + (wy - H * 0.5) * activeLayerZoom;
+    const dx = (lx - W * 0.5) * camZoom;
+    const dy = (ly - H * 0.5) * camZoom;
     const cosR = Math.cos(camRot);
     const sinR = Math.sin(camRot);
     const sx = W * 0.5 + camPanX + dx * cosR - dy * sinR;
@@ -622,7 +638,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
     opts.onActorHeadRendered({
       x: sx,
       y: sy,
-      r: wr * camZoom,
+      r: wr * activeLayerZoom * camZoom,
       hasKufi: Boolean(kufiColor && kufiColor !== "none"),
       style,
     });
@@ -804,7 +820,8 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         for (let i = 0; i < n; i++) {
           const span = W + 660;
           const baseX = rand(i * 11 + 31) * span;
-          const drift = ((baseX + t * speed * (0.7 + rand(i * 11 + 32) * 0.6)) % span) - 330;
+          const rawDrift = baseX + t * speed * (0.7 + rand(i * 11 + 32) * 0.6);
+          const drift = (((rawDrift % span) + span) % span) - 330;
           const cy = yBase + (rand(i * 11 + 33) - 0.5) * 220;
           const cw = lerpNum(240, 480, rand(i * 11 + 34));
           const ch = cw * lerpNum(0.28, 0.38, rand(i * 11 + 35));
@@ -2145,7 +2162,8 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       // Drifting detached olive leaves
       const leafCount = Math.floor(14 * clamp01Num(leafFall01));
       for (let i = 0; i < leafCount; i++) {
-        const cycle = (t * (0.28 + rand(i * 5 + 1) * 0.24) + rand(i * 5 + 2)) % 1;
+        const rawCycle = t * (0.28 + rand(i * 5 + 1) * 0.24) + rand(i * 5 + 2);
+        const cycle = ((rawCycle % 1) + 1) % 1;
         const lx = x + sway + cycle * 420 * windStrength + (rand(i * 5 + 3) - 0.3) * 120;
         const ly = baseY - h * 0.72 + cycle * h * 0.55 + Math.sin(t * 4.5 + i * 2) * 18;
         ctx.save();
@@ -3468,14 +3486,16 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       const count = Math.floor(clampNum(intensity, 0.1, 1.5) * 90);
       const dx = Math.sin(angleRad) * 62;
       const dy = Math.cos(angleRad) * 62;
+      const spanX = W + 400;
+      const spanY = H + 300;
       ctx.save();
       ctx.strokeStyle = rgbaOf(colorHex, 0.44);
       ctx.lineWidth = 2.2;
       ctx.lineCap = "round";
       for (let i = 0; i < count; i++) {
         const speed = 1300 + rand(i * 5 + 1) * 700;
-        const rx = ((rand(i * 5 + 2) * (W + 400) + t * speed * Math.sin(angleRad)) % (W + 400)) - 200;
-        const ry = ((rand(i * 5 + 3) * (H + 300) + t * speed) % (H + 300)) - 150;
+        const rx = ((((rand(i * 5 + 2) * spanX + t * speed * Math.sin(angleRad)) % spanX) + spanX) % spanX) - 200;
+        const ry = ((((rand(i * 5 + 3) * spanY + t * speed) % spanY) + spanY) % spanY) - 150;
         ctx.beginPath();
         ctx.moveTo(rx, ry);
         ctx.lineTo(rx + dx, ry + dy);
@@ -3527,8 +3547,9 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           ctx.arc(px, py, rad * 0.65, 0, Math.PI * 2);
           ctx.fill();
         } else if (kind === "wind_leaves") {
-          px = (((r1 * (W + 300) + t * (160 + r3 * 140)) % (W + 300)) - 150);
-          py = yMin + ((r2 * spanY + Math.sin(t * 2.8 + i) * 64 + spanY) % spanY);
+          const leafSpanX = W + 300;
+          px = ((((r1 * leafSpanX + t * (160 + r3 * 140)) % leafSpanX) + leafSpanX) % leafSpanX) - 150;
+          py = yMin + ((((r2 * spanY + Math.sin(t * 2.8 + i) * 64) % spanY) + spanY) % spanY);
           ctx.save();
           ctx.translate(px, py);
           ctx.rotate(t * 2.5 + i);
@@ -3542,7 +3563,8 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           ctx.restore();
         } else {
           // dust_drift / rain_mist
-          px = (((r1 * (W + 240) + t * (28 + r3 * 36)) % (W + 240)) - 120);
+          const dustSpanX = W + 240;
+          px = ((((r1 * dustSpanX + t * (28 + r3 * 36)) % dustSpanX) + dustSpanX) % dustSpanX) - 120;
           py += Math.sin(t * 1.1 + i) * 24;
           const rad = lerpNum(4, 14, r3);
           ctx.fillStyle = rgbaOf(colorHex, 0.22);
@@ -3663,6 +3685,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         garmentColor: actorOpts.garmentColor,
         garmentMode: actorOpts.garmentMode,
         drawReflection: Boolean(actorOpts.drawReflection),
+        suppressPrayerMat: drewScenePrayerMat,
         pose: livePose || {},
       });
       reportHeadToScreen(

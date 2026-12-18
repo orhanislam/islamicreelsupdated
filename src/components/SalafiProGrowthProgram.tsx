@@ -308,8 +308,14 @@ export function SalafiProGrowthProgram({
     setProducedResults((prev) => {
       const existing = prev[itemId];
       if (!existing) return prev;
+      const immutableBaseTitle =
+        (existing.finalProposal as any)?._baseAbTitle ||
+        existing.finalProposal?.title ||
+        existing.seoWorker?.seoTitle ||
+        "";
       const updatedProposal = {
         ...existing.finalProposal,
+        _baseAbTitle: immutableBaseTitle,
         title: variant.bannerTitleBg,
         scriptWorkflow: existing.finalProposal.scriptWorkflow
           ? {
@@ -337,7 +343,7 @@ export function SalafiProGrowthProgram({
     setRenderingId(itemId);
     try {
       if (onStartRender) {
-        onStartRender(proposal);
+        await onStartRender(proposal);
       } else {
         const res = await confirmAndGenerateVideo({ data: { proposal } });
         toast.success(
@@ -497,8 +503,12 @@ export function SalafiProGrowthProgram({
     const result = producedResults[itemId];
     if (!result) return null;
     const isRendering = renderingId === itemId;
+    const baseAbTitle =
+      (result.finalProposal as any)?._baseAbTitle ||
+      result.finalProposal?.title ||
+      result.seoWorker.seoTitle;
     const abVariants = generateAbcHookVariants({
-      topicOrTitle: result.finalProposal?.title || result.seoWorker.seoTitle,
+      topicOrTitle: baseAbTitle,
       scriptureRef: scriptureRefHint,
     });
     const activeVar = selectedAbVariantByKey[itemId];

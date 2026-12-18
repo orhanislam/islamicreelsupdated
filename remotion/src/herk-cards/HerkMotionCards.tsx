@@ -245,7 +245,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
           </div>
         )}
 
-        {(beat.herkCard === "kinetic_stat" || beat.herkCard === "none") && (
+        {beat.herkCard === "kinetic_stat" && (
           <div style={{ textAlign: "center" }}>
             <div
               style={{

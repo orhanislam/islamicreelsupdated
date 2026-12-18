@@ -31,9 +31,15 @@ function HeadlessRenderPage() {
           setStatus("Error: " + msg);
           if (window.onRenderError) window.onRenderError(msg);
         };
-        reader.onloadend = () => {
+        reader.onload = () => {
+          if (typeof reader.result !== "string" || !reader.result.includes(",")) {
+            const msg = "FileReader produced an invalid data URL";
+            setStatus("Error: " + msg);
+            if (window.onRenderError) window.onRenderError(msg);
+            return;
+          }
           setStatus("Sending back to Node...");
-          const base64data = (reader.result as string).split(',')[1];
+          const base64data = reader.result.split(",")[1];
           if (window.onVideoRendered) {
             window.onVideoRendered(base64data);
           } else {

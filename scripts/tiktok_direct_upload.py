@@ -39,7 +39,13 @@ def load_netscape_cookies(path: str):
     with open(path, "r", encoding="utf-8", errors="ignore") as f:
         for line in f:
             s = line.strip()
-            if not s or s.startswith("#"):
+            if not s:
+                continue
+            http_only = False
+            if s.startswith("#HttpOnly_"):
+                http_only = True
+                s = s[len("#HttpOnly_"):]
+            elif s.startswith("#"):
                 continue
             parts = s.split("\t")
             if len(parts) < 7:
@@ -53,6 +59,7 @@ def load_netscape_cookies(path: str):
                 "domain": domain,
                 "path": cpath or "/",
                 "secure": secure.upper() == "TRUE",
+                "httpOnly": http_only,
             }
             try:
                 exp_int = int(float(exp))
@@ -514,6 +521,7 @@ def apply_visibility_setting(page, privacy_level: str, t0: float) -> bool:
     """
 
     try:
+        last_stuck_private = False
         for attempt in range(1, 3):
             cur_state = page.evaluate(f"""(targets) => {{
                 {find_trigger_js}
@@ -606,9 +614,12 @@ def apply_visibility_setting(page, privacy_level: str, t0: float) -> bool:
                 return True
             if not want_self_only and not verified_state.get("stuckPrivate"):
                 return True
+            last_stuck_private = bool(verified_state.get("stuckPrivate"))
             page.wait_for_timeout(350)
 
-        return False if want_self_only else True
+        if want_self_only:
+            return False
+        return not last_stuck_private
     except Exception as exc:
         log_step(t0, f"Visibility selection note ({privacy_level}): {exc}")
         return not want_self_only
@@ -635,15 +646,17 @@ def post_first_comment_best_effort(page, first_comment: str, description: str, t
                 const links = Array.from(document.querySelectorAll('a[href*="/video/"]'));
                 if (!links.length) return null;
                 if (matchPrefix && matchPrefix.length >= 6) {
-                    for (const a of links.slice(0, 4)) {
+                    const needle = matchPrefix.slice(0, 14);
+                    for (const a of links.slice(0, 5)) {
                         const row = a.closest('tr, [class*="row"], [class*="Row"], [class*="item"], [class*="Item"], div');
                         const rowTxt = (row?.innerText || a.innerText || '').toLowerCase();
-                        if (rowTxt.includes(matchPrefix.slice(0, 14))) {
+                        if (rowTxt.includes(needle)) {
                             return a.href;
                         }
                     }
                 }
-                return links[0].href || null;
+                // Never blindly fall back to links[0] (which may be an older unrelated Da'wah or Ad video)
+                return null;
             }""", first_line)
             if found and "/video/" in str(found):
                 target_href = str(found)
@@ -985,20 +998,32 @@ def main():
                     "error": "Защита: Не успяхме да превключим видимостта на 'Only you' (SELF_ONLY) — качването е спряно, за да не се публикува публично!",
                 }))
                 return
+            effective_privacy = privacy_level
+            if privacy_level == "PUBLIC_TO_EVERYONE" and not visibility_ok:
+                safe_screenshot(page)
+                log_step(t0, "ABORT GUARD: TikTok Studio visibility stayed stuck on 'Only you' while PUBLIC_TO_EVERYONE was requested!")
+                print("__UPLOAD_RESULT__:" + json.dumps({
+                    "ok": False,
+                    "dryRun": dry_run,
+                    "privacyApplied": "SELF_ONLY",
+                    "error": "Защита: TikTok Studio остана на 'Only you' вместо 'Everyone' (PUBLIC_TO_EVERYONE) — качването е спряно, за да не се публикува скрито.",
+                }))
+                return
 
             if dry_run:
                 safe_screenshot(page)
-                log_step(t0, f"DRY RUN SUCCESS! Upload 100%, coverApplied={cover_applied}, privacy={privacy_level}, 0 modals, Post button enabled & clear!")
+                log_step(t0, f"DRY RUN SUCCESS! Upload 100%, coverApplied={cover_applied}, privacy={effective_privacy}, 0 modals, Post button enabled & clear!")
                 print("__UPLOAD_RESULT__:" + json.dumps({
                     "ok": True,
                     "dryRun": True,
                     "coverApplied": cover_applied,
-                    "privacyApplied": privacy_level,
+                    "privacyApplied": effective_privacy,
                     "firstCommentPosted": False,
                 }))
                 return
 
             log_step(t0, "Upload 100% & 0 modals! Clicking Post via Playwright locator + mouse/DOM fallback...")
+            print("__POST_CLICKED__", flush=True)
             post_btn = page.locator('button[data-e2e="post_video_button"]').first
             try:
                 post_btn.scroll_into_view_if_needed(timeout=4000)
@@ -1015,7 +1040,10 @@ def main():
                     return r.width > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
                 }""")
                 if post_coords:
-                    page.mouse.click(post_coords["x"], post_coords["y"])
+                    page.wait_for_timeout(300)
+                    still_visible = page.evaluate("() => !!document.querySelector('button[data-e2e=\"post_video_button\"]')")
+                    if still_visible:
+                        page.mouse.click(post_coords["x"], post_coords["y"])
 
             confirmed = False
             confirm_deadline = time.time() + 45
@@ -1028,23 +1056,17 @@ def main():
                         const t = (b.innerText || '').trim().toLowerCase();
                         if (targets.includes(t)) {
                             const r = b.getBoundingClientRect();
-                            if (r.width > 0) { b.click(); return { label: t, x: r.x + r.width / 2, y: r.y + r.height / 2 }; }
+                            if (r.width > 0) { b.click(); return { label: t }; }
                         }
                     }
                     const dlgBtn = document.querySelector('div[role="dialog"] button[data-e2e="post_video_button"]');
                     if (dlgBtn) {
                         const r = dlgBtn.getBoundingClientRect();
-                        dlgBtn.click();
-                        return { label: 'dialog-post', x: r.x + r.width / 2, y: r.y + r.height / 2 };
+                        if (r.width > 0) { dlgBtn.click(); return { label: 'dialog-post' }; }
                     }
                     return null;
                 }""")
                 if confirm_clicked:
-                    if confirm_clicked.get("x") and confirm_clicked.get("y"):
-                        try:
-                            page.mouse.click(confirm_clicked["x"], confirm_clicked["y"])
-                        except Exception:
-                            pass
                     log_step(t0, f"Clicked confirm modal button: {confirm_clicked.get('label')}")
 
                 cur_url = page.url

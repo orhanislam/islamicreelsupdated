@@ -313,7 +313,18 @@ export function sampleLocomotion(
 
   const cur = sampleScalarHermite(pArr, xArr, p);
   const vx = cur.dxdp / dur;
-  const distance = Math.abs(cur.x - xArr[0]);
+
+  // Integrate true cumulative horizontal arc-length from 0..p so turning/pacing paths never rewind gait phase
+  let distance = 0;
+  if (p > 0) {
+    const steps = Math.max(16, Math.ceil(p * 64));
+    let prevX = sampleScalarHermite(pArr, xArr, 0).x;
+    for (let i = 1; i <= steps; i++) {
+      const sampleX = sampleScalarHermite(pArr, xArr, (p * i) / steps).x;
+      distance += Math.abs(sampleX - prevX);
+      prevX = sampleX;
+    }
+  }
 
   const dLocal = distance / Math.max(0.25, scale);
   const walkPhase =
@@ -375,13 +386,11 @@ export function plantWalkFeet(rig: PoseRig, loco: LocomotionSample, scale: numbe
     return { x, y: -lift * sn * sn };
   };
 
-  const fkFootX = (hipOffX: number, hip: number, knee: number) =>
-    rig.pelvisShiftX + hipOffX + L * Math.sin(hip) + L * Math.sin(hip - knee);
-
   const solve = (hipOffX: number, gait: { x: number; y: number }, hip0: number, knee0: number) => {
     const hx = rig.pelvisShiftX + hipOffX;
-    const tx = fkFootX(hipOffX, hip0, knee0) + (hipOffX + gait.x - fkFootX(hipOffX, hip0, knee0)) * w;
-    const ty = gait.y * w;
+    // Target foot position in the shifted pelvis coordinate frame, solved with exact 2-bone IK and blended once by w
+    const tx = rig.pelvisShiftX + hipOffX + gait.x;
+    const ty = gait.y;
     const dx = tx - hx;
     const dy = ty - hipY;
     const d = Math.min(2 * L - 0.5, Math.max(4, Math.hypot(dx, dy)));

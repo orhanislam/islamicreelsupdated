@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 
 export interface Shaykh3DHalalActorProps {
@@ -316,6 +316,22 @@ export const Shaykh3DHalalActor: React.FC<Shaykh3DHalalActorProps> = ({
       shimaghGeo: buildLoftedBufferGeometry(gGrid, false, false),
     };
   }, [yHem, yShoulder, yCollar, headY, headZ]);
+
+  useEffect(() => {
+    return () => {
+      shimaghTex.dispose();
+    };
+  }, [shimaghTex]);
+
+  useEffect(() => {
+    return () => {
+      thobeGeo.dispose();
+      bishtGeo.dispose();
+      headGeo.dispose();
+      beardGeo.dispose();
+      shimaghGeo.dispose();
+    };
+  }, [thobeGeo, bishtGeo, headGeo, beardGeo, shimaghGeo]);
 
   const duaLift = pose === "dua" || pose === "salah" ? 0.55 + 0.45 * Math.sin(tSec * 1.05) : 0.4;
 

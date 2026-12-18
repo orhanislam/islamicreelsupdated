@@ -15,6 +15,7 @@ import { formatCompleteTopTitleLines, sanitizeCanvasCyrillicLabel } from "./fort
 import { assertSafeJobId, rerenderJobInputSchema } from "./api-security";
 import { emitStudioEvent } from "./studio-events";
 import {
+  capStudioJobsList,
   compactStudioJobForDisk,
   MAX_PERSISTED_STUDIO_JOBS,
   mutateStudioJobs,
@@ -342,16 +343,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   }
 
   if (data.bulgarian) {
-    const bulgarianClean = String(data.bulgarian || "");
-    data.bulgarian = convertBulgarianNumberWordsToDigits(data.bulgarian || "");
-    data.bulgarian = data.bulgarian
+    const cleanedBulgarian = convertBulgarianNumberWordsToDigits(String(data.bulgarian || ""))
       .replace(/<[^>]+>/g, "")
       .replace(/\[(?:коран|сура|хадис|бухари|муслим|тирмизи|навауи)[^\]]*\]/gi, "")
       .replace(/[\[\]]/g, "")
       .replace(/\.{2,}/g, "")
       .replace(/…+/g, "")
       .trim();
-    let words = data.bulgarian
+    let words = cleanedBulgarian
       .replace(/[()]/g, "")
       .split(/\s+/)
       .map((w: string) => w.toUpperCase())
@@ -414,7 +413,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       if (timings.length > 0) {
         // Re-attach trailing sentence/clause punctuation (e.g. from "(зекят)." where Edge TTS stripped ").")
         // so subtitle phrase boundaries NEVER merge two separate sentences onto one line!
-        const rawPunctSource = bulgarianClean || String(data.bulgarian || "");
+        const rawPunctSource = cleanedBulgarian || String(data.bulgarian || "");
         const refPunctWords = rawPunctSource
           .replace(/[()\[\]]/g, "")
           .split(/\s+/)
@@ -1494,6 +1493,25 @@ export async function executeRenderTask(opts: any): Promise<any> {
         : cryptoMod.randomInt(1, 0x7fffffff);
     data.liveRenderSeed = liveRenderSeed;
 
+    const isPathContainedInRoots = (candidate: string, allowedRoots: string[]): boolean => {
+      if (!candidate || candidate.includes("\0")) return false;
+      const resolvedCand = path.resolve(candidate);
+      return allowedRoots.some((root) => {
+        const resolvedRoot = path.resolve(root);
+        const prefix = resolvedRoot.endsWith(path.sep) ? resolvedRoot : `${resolvedRoot}${path.sep}`;
+        return resolvedCand.startsWith(prefix);
+      });
+    };
+    const jobsRootDir = await getJobsDir();
+    const allowedLocalRoots = [jobsRootDir, os.tmpdir()];
+    if (typeof data.targetOutputPath === "string" && data.targetOutputPath.trim()) {
+      if (!isPathContainedInRoots(data.targetOutputPath.trim(), allowedLocalRoots)) {
+        throw new Error(
+          `Blocked unsafe targetOutputPath outside studio/temp dirs: ${data.targetOutputPath}`,
+        );
+      }
+    }
+
     // Universal Google Colab GPU Offload: when COLAB_GPU_WORKER_URL (or BLENDER_GPU_WORKER_URL) is online,
     // render the ENTIRE job on NVIDIA GPU (h264_nvenc + CUDA Whisper + CUDA ONNX + GPU Blender + GPU Remotion)
     // and stream the finished MP4 directly back. Falls back seamlessly to local rendering if Colab is offline.
@@ -1687,50 +1705,45 @@ export async function executeRenderTask(opts: any): Promise<any> {
       bgPath + ".mp4",
       bgPath + ".jpg",
     ]);
+    const trackSessionTempFile = (fp: string) => {
+      if (!fp) return;
+      sessionTempFiles.add(fp);
+      activeRenderSessionFiles.add(fp);
+    };
     for (const p of sessionTempFiles) activeRenderSessionFiles.add(p);
+
+    let localBgPath = "";
+    let ownsFinalBgPath = false;
+    let finalBgPath = bgPath;
 
     try {
       console.log("[server-render] Starting pure FFmpeg render...");
 
       // 1. Download/Save Audio or Generate Silent Fallback
+      // Explicit data.audioUrl takes priority over cached `${_activeJobId}_audio.mp3` so
+      // newly edited/synthesized narration is never shadowed by a stale job audio file.
       let hasValidAudio = false;
-      if (!data.audioUrl && data.audioFilePath && typeof data.audioFilePath === "string") {
-        try {
-          await fs.copyFile(data.audioFilePath, audioPath);
-          hasValidAudio = true;
-        } catch {}
-      }
-      if (!hasValidAudio && typeof data._activeJobId === "string" && data._activeJobId.trim()) {
-        try {
-          const jobsDir = await getJobsDir();
-          const persistedJobAudio = path.join(jobsDir, `${data._activeJobId.trim()}_audio.mp3`);
-          await fs.copyFile(persistedJobAudio, audioPath);
-          data.audioFilePath = persistedJobAudio;
-          hasValidAudio = true;
-        } catch {}
-      }
-      if (!hasValidAudio && data.audioUrl) {
+      if (data.audioUrl && typeof data.audioUrl === "string") {
         try {
           if (data.audioUrl.startsWith("data:")) {
             const b64 = data.audioUrl.split(",")[1];
             await fs.writeFile(audioPath, BufferMod.from(b64, "base64"));
             hasValidAudio = true;
           } else if (data.audioUrl.startsWith("/api/studio/media/")) {
-            const rawMediaId = decodeURIComponent(
-              data.audioUrl.slice("/api/studio/media/".length),
-            ).trim();
+            let rawMediaId = "";
+            try {
+              rawMediaId = decodeURIComponent(data.audioUrl.slice("/api/studio/media/".length)).trim();
+            } catch {
+              rawMediaId = "";
+            }
             if (/^media_[a-zA-Z0-9_-]+\.[a-z0-9]{2,5}$/i.test(rawMediaId)) {
-              const jobsDir = await getJobsDir();
-              const uploadedAudioPath = path.join(jobsDir, "studio_media_uploads", rawMediaId);
+              const uploadedAudioPath = path.join(jobsRootDir, "studio_media_uploads", rawMediaId);
               await fs.copyFile(uploadedAudioPath, audioPath);
               hasValidAudio = true;
             }
           } else if (data.audioUrl.startsWith("/") || /^[A-Za-z]:[\\/]/.test(data.audioUrl)) {
-            const jobsDir = await getJobsDir();
-            const resolvedCand = path.resolve(data.audioUrl);
-            const allowedRoots = [path.resolve(jobsDir), path.resolve(os.tmpdir())];
-            if (allowedRoots.some((root) => resolvedCand.startsWith(root))) {
-              await fs.copyFile(resolvedCand, audioPath);
+            if (isPathContainedInRoots(data.audioUrl, allowedLocalRoots)) {
+              await fs.copyFile(path.resolve(data.audioUrl), audioPath);
               hasValidAudio = true;
             } else {
               console.warn(`[server-render] Blocked unsafe local audioUrl outside studio dirs: ${data.audioUrl}`);
@@ -1749,9 +1762,32 @@ export async function executeRenderTask(opts: any): Promise<any> {
           }
         } catch (err) {
           console.warn(
-            "[server-render] Could not load audioUrl, generating silent audio track:",
+            "[server-render] Could not load audioUrl, falling back to cached audio or silent track:",
             err,
           );
+        }
+      }
+      if (!hasValidAudio && data.audioFilePath && typeof data.audioFilePath === "string") {
+        if (isPathContainedInRoots(data.audioFilePath, allowedLocalRoots)) {
+          try {
+            await fs.copyFile(path.resolve(data.audioFilePath), audioPath);
+            hasValidAudio = true;
+          } catch {}
+        } else {
+          console.warn(
+            `[server-render] Blocked unsafe audioFilePath outside studio/temp dirs: ${data.audioFilePath}`,
+          );
+        }
+      }
+      if (!hasValidAudio && typeof data._activeJobId === "string" && data._activeJobId.trim()) {
+        const cleanJobId = data._activeJobId.trim();
+        if (/^[a-zA-Z0-9_-]+$/.test(cleanJobId)) {
+          try {
+            const persistedJobAudio = path.join(jobsRootDir, `${cleanJobId}_audio.mp3`);
+            await fs.copyFile(persistedJobAudio, audioPath);
+            data.audioFilePath = persistedJobAudio;
+            hasValidAudio = true;
+          } catch {}
         }
       }
 
@@ -1882,19 +1918,20 @@ export async function executeRenderTask(opts: any): Promise<any> {
               const recRawPath = path.join(tempDir, `qrec_${sessionId}.mp3`);
               const recTrimPath = path.join(tempDir, `qrec_trim_${sessionId}.mp3`);
               const mergedAudioPath = path.join(tempDir, `audio_merged_${sessionId}.mp3`);
-              sessionTempFiles.add(recRawPath);
-              sessionTempFiles.add(recTrimPath);
-              sessionTempFiles.add(mergedAudioPath);
+              trackSessionTempFile(recRawPath);
+              trackSessionTempFile(recTrimPath);
+              trackSessionTempFile(mergedAudioPath);
               await fs.writeFile(recRawPath, BufferMod.from(recBuf));
 
-              // Cap intro recitation to 7.2s with gentle 0.30s fade-out + 0.30s contemplative pause
+              // Cap intro recitation to 7.15s with gentle 0.30s fade-out + 0.30s contemplative pause
+              // (atrim BEFORE apad so -t does not cut off the trailing contemplative silence)
               await new Promise<void>((resolve, reject) => {
                 ffmpeg()
                   .setFfmpegPath(ffmpegPath)
                   .input(recRawPath)
                   .outputOptions([
-                    "-t 7.20",
-                    "-af aformat=sample_rates=44100:channel_layouts=stereo,afade=t=out:st=6.85:d=0.30,apad=pad_dur=0.30",
+                    "-af atrim=0:7.15,asetpts=PTS-STARTPTS,aformat=sample_rates=44100:channel_layouts=stereo,afade=t=out:st=6.85:d=0.30,apad=pad_dur=0.30",
+                    "-t 7.50",
                     "-c:a libmp3lame",
                     "-b:a 192k",
                   ])
@@ -1903,7 +1940,8 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   .on("error", reject);
               });
 
-              const mp3Duration = (await import("mp3-duration")).default;
+              const mp3DurMod: any = await import("mp3-duration");
+              const mp3Duration = mp3DurMod.default || mp3DurMod;
               const trimBuf = await fs.readFile(recTrimPath);
               const introOffsetSec = Number(await mp3Duration(trimBuf)) || 0;
 
@@ -1965,6 +2003,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
         }
       }
 
+      const { resolveFfprobeBin } = await import("./ffmpeg-bin");
+      const ffprobeBin = resolveFfprobeBin();
+
       let audioDur = 15;
       try {
         // 1. Direct ffprobe probe (fastest and most accurate for Edge-TTS, ElevenLabs, VBR MP3)
@@ -1972,12 +2013,16 @@ export async function executeRenderTask(opts: any): Promise<any> {
           const { execFile } = await import("child_process");
           const util = await import("util");
           const execFileAsync = util.promisify(execFile);
-          const { stdout } = await execFileAsync("ffprobe", [
-            "-v", "error",
-            "-show_entries", "format=duration",
-            "-of", "default=noprint_wrappers=1:nokey=1",
-            audioPath,
-          ]);
+          const { stdout } = await execFileAsync(
+            ffprobeBin,
+            [
+              "-v", "error",
+              "-show_entries", "format=duration",
+              "-of", "default=noprint_wrappers=1:nokey=1",
+              audioPath,
+            ],
+            { timeout: 15_000 },
+          );
           const parsed = parseFloat(stdout.trim());
           if (!isNaN(parsed) && parsed > 0) {
             audioDur = parsed;
@@ -2025,7 +2070,8 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
         // 3. Fallback to mp3Duration if neither ffprobe nor ffmpeg worked
         if (!audioDur || audioDur <= 0 || audioDur === 15) {
-          const mp3Duration = (await import("mp3-duration")).default;
+          const mp3DurMod: any = await import("mp3-duration");
+          const mp3Duration = mp3DurMod.default || mp3DurMod;
           const audioBuf = await fs.readFile(audioPath);
           audioDur = await mp3Duration(audioBuf);
         }
@@ -2079,17 +2125,21 @@ export async function executeRenderTask(opts: any): Promise<any> {
           const { execFile } = await import("child_process");
           const util = await import("util");
           const execFileAsync = util.promisify(execFile);
-          const { stdout } = await execFileAsync("ffprobe", [
-            "-v",
-            "error",
-            "-select_streams",
-            "v:0",
-            "-show_entries",
-            "stream=width,height",
-            "-of",
-            "json",
-            clipPath,
-          ]);
+          const { stdout } = await execFileAsync(
+            ffprobeBin,
+            [
+              "-v",
+              "error",
+              "-select_streams",
+              "v:0",
+              "-show_entries",
+              "stream=width,height",
+              "-of",
+              "json",
+              clipPath,
+            ],
+            { timeout: 15_000 },
+          );
           const parsed = JSON.parse(stdout || "{}");
           const s = parsed?.streams?.[0];
           if (s && Number(s.width) > 0 && Number(s.height) > 0) {
@@ -2104,7 +2154,6 @@ export async function executeRenderTask(opts: any): Promise<any> {
       // 2. Download/Save Background (lazy for synthetic 3D / motion engines; 12s network timeout + local fallback)
       let isVideoBg = false;
       let isPreNormalized1080p = false;
-      let finalBgPath = bgPath;
       const isProductShowcase = Boolean(data.isProductShowcase);
       const earlyVisualMode = await resolveRequestedVisualModeEarly(data);
       const skipsEagerPexelsBgDownload =
@@ -2119,10 +2168,19 @@ export async function executeRenderTask(opts: any): Promise<any> {
           earlyVisualMode === "motion_graphics" ||
           earlyVisualMode === "open_higgsfield");
 
-      const localBgPath =
+      const rawLocalBgPath =
         typeof data.localBackgroundVideoPath === "string" && data.localBackgroundVideoPath.trim()
           ? data.localBackgroundVideoPath.trim()
           : "";
+      localBgPath =
+        rawLocalBgPath && isPathContainedInRoots(rawLocalBgPath, allowedLocalRoots)
+          ? path.resolve(rawLocalBgPath)
+          : "";
+      if (rawLocalBgPath && !localBgPath) {
+        console.warn(
+          `[server-render] Blocked unsafe localBackgroundVideoPath outside studio/temp dirs: ${rawLocalBgPath}`,
+        );
+      }
       const bgUrl = data.backgroundVideoUrl || data.backgroundUrl;
       if (!localBgPath && !bgUrl && !skipsEagerPexelsBgDownload) {
         throw new Error("No background provided");
@@ -2138,7 +2196,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
           ["-y", "-f", "lavfi", "-i", "color=c=0x070d1a:s=1080x1920", "-frames:v", "1", pngFallbackPath],
           { timeout: 15_000 },
         );
-        sessionTempFiles.add(pngFallbackPath);
+        trackSessionTempFile(pngFallbackPath);
         return pngFallbackPath;
       };
 
@@ -2149,18 +2207,19 @@ export async function executeRenderTask(opts: any): Promise<any> {
         if (!localBgPath && !bgUrl) {
           isVideoBg = false;
           finalBgPath = await synthesizeLocalDarkBgPng();
+          ownsFinalBgPath = true;
           return;
         }
         if (localBgPath) {
           isVideoBg = true;
           finalBgPath = localBgPath;
+          ownsFinalBgPath = false;
         } else if (typeof bgUrl === "string" && bgUrl.startsWith("/api/studio/media/")) {
           const rawMediaId = decodeURIComponent(bgUrl.slice("/api/studio/media/".length)).trim();
           if (!/^media_[a-zA-Z0-9_-]+\.[a-z0-9]{2,5}$/i.test(rawMediaId)) {
             throw new Error("Invalid studio media background reference");
           }
-          const jobsDir = await getJobsDir();
-          const uploadedBgPath = path.join(jobsDir, "studio_media_uploads", rawMediaId);
+          const uploadedBgPath = path.join(jobsRootDir, "studio_media_uploads", rawMediaId);
           const ext = path.extname(rawMediaId).toLowerCase();
           if (ext === ".mp4" || ext === ".mov" || ext === ".webm" || ext === ".m4v") {
             isVideoBg = true;
@@ -2169,7 +2228,8 @@ export async function executeRenderTask(opts: any): Promise<any> {
             finalBgPath += ext || ".jpg";
           }
           await fs.copyFile(uploadedBgPath, finalBgPath);
-          sessionTempFiles.add(finalBgPath);
+          trackSessionTempFile(finalBgPath);
+          ownsFinalBgPath = true;
         } else if (typeof bgUrl === "string" && bgUrl.startsWith("data:")) {
           const b64 = bgUrl.split(",")[1];
           const mime = bgUrl.split(";")[0].split(":")[1];
@@ -2179,6 +2239,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
           } else {
             finalBgPath += ".jpg";
           }
+          ownsFinalBgPath = true;
           await fs.writeFile(finalBgPath, BufferMod.from(b64, "base64"));
           sessionTempFiles.add(finalBgPath);
         } else {
@@ -3506,9 +3567,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
           motionTransitionTimestamps.slice(0, 14).forEach((ts, idx) => {
             const delayMs = Math.max(0, Math.round((ts - 0.14) * 1000));
             const lbl = `sfx${idx}`;
-            // Pure sculpted pink-noise cinema air-whoosh (0% musical notes/pitch/instruments/rhythm, native 48kHz)
+            // Pure sculpted pink-noise cinema air-whoosh (0% musical notes/pitch/instruments/rhythm, native 48kHz stereo)
             audioComplexFilters.push(
-              `anoisesrc=d=0.42:c=pink:r=48000:a=0.38,bandpass=f=750:w=900,highpass=f=180,lowpass=f=2400,afade=t=in:st=0:d=0.14,afade=t=out:st=0.22:d=0.20,adelay=${delayMs}|${delayMs},apad[${lbl}]`,
+              `anoisesrc=d=0.42:c=pink:r=48000:a=0.38,aformat=sample_rates=48000:channel_layouts=stereo,bandpass=f=750:w=900,highpass=f=180,lowpass=f=2400,afade=t=in:st=0:d=0.14,afade=t=out:st=0.22:d=0.20,adelay=${delayMs}|${delayMs},apad[${lbl}]`,
             );
             sfxLabels.push(`[${lbl}]`);
           });
@@ -3636,6 +3697,10 @@ export async function executeRenderTask(opts: any): Promise<any> {
                     size: stat.size,
                     auditReport,
                     renderQualityTelemetry: (data as any)._renderQualityTelemetry,
+                    audioDurationSec: data.audioDurationSec,
+                    quranIntroMeta: data.quranIntroMeta,
+                    _preIntroWordTimings: data._preIntroWordTimings,
+                    bulgarianWordTimings: data.bulgarianWordTimings,
                   }),
                 );
               } else {
@@ -3645,21 +3710,35 @@ export async function executeRenderTask(opts: any): Promise<any> {
             } catch (e) {
               reject(e);
             } finally {
-              // Cleanup all temporary files created during this render session
+              // Cleanup all temporary files created during this render session (NEVER unlink caller-owned localBgPath!)
               for (const fp of sessionTempFiles) {
+                if (localBgPath && path.resolve(fp) === localBgPath) continue;
                 await fs.unlink(fp).catch(() => {});
               }
-              await fs.unlink(finalBgPath).catch(() => {});
+              if (
+                finalBgPath &&
+                (!localBgPath || path.resolve(finalBgPath) !== localBgPath) &&
+                (ownsFinalBgPath || sessionTempFiles.has(finalBgPath))
+              ) {
+                await fs.unlink(finalBgPath).catch(() => {});
+              }
             }
           })
           .on("error", async (err: any) => {
             console.error("[server-render] FFmpeg Error:", err.message);
             if (ffmpegStderr) console.error("[server-render] FFmpeg stderr log:\n", ffmpegStderr);
-            // Cleanup all temporary files created during this render session
+            // Cleanup all temporary files created during this render session (NEVER unlink caller-owned localBgPath!)
             for (const fp of sessionTempFiles) {
+              if (localBgPath && path.resolve(fp) === localBgPath) continue;
               await fs.unlink(fp).catch(() => {});
             }
-            await fs.unlink(finalBgPath).catch(() => {});
+            if (
+              finalBgPath &&
+              (!localBgPath || path.resolve(finalBgPath) !== localBgPath) &&
+              (ownsFinalBgPath || sessionTempFiles.has(finalBgPath))
+            ) {
+              await fs.unlink(finalBgPath).catch(() => {});
+            }
             const errLines = ffmpegStderr
               .split("\n")
               .filter(
@@ -3679,13 +3758,30 @@ export async function executeRenderTask(opts: any): Promise<any> {
       console.error("[server-render] Critical failure:", err);
       throw new Error(String(err));
     } finally {
-      for (const p of sessionTempFiles) activeRenderSessionFiles.delete(p);
+      for (const fp of sessionTempFiles) {
+        if (!localBgPath || path.resolve(fp) !== localBgPath) {
+          await fs.unlink(fp).catch(() => {});
+        }
+        activeRenderSessionFiles.delete(fp);
+      }
     }
   });
 }
 
 export const runServerRender = createServerFn({ method: "POST" })
-  .validator((opts: any) => opts)
+  .validator((opts: any) => {
+    // Reject/strip any client-supplied targetOutputPath on the public RPC endpoint to prevent arbitrary file overwrite
+    if (opts && typeof opts === "object") {
+      const sanitized = { ...opts };
+      if ("targetOutputPath" in sanitized) delete sanitized.targetOutputPath;
+      if (sanitized.data && typeof sanitized.data === "object" && "targetOutputPath" in sanitized.data) {
+        sanitized.data = { ...sanitized.data };
+        delete sanitized.data.targetOutputPath;
+      }
+      return sanitized;
+    }
+    return opts;
+  })
   .handler(async ({ data }) => {
     return await executeRenderTask(data);
   });
@@ -3835,9 +3931,18 @@ async function aggressivelyCleanServerDisk(forceAll = false) {
           if (
             jf.endsWith(".json") ||
             jf.endsWith(".bak") ||
+            jf.endsWith(".bgdate") ||
+            jf.endsWith(".enc") ||
             jf.includes(".json.tmp.") ||
             jf.endsWith("_thumbnail.jpg") ||
+            jf === "tiktok_cookies.enc" ||
+            jf === "tiktok_cookies.txt" ||
             jf === "video_cache" ||
+            jf === "generated_plates" ||
+            jf === "studio_media_uploads" ||
+            jf === "open_higgsfield_media" ||
+            jf === "webhook_slides" ||
+            jf === "mixamo_3d_animations" ||
             jf === "blender3d_world_cache" ||
             jf === "blender3d_story_cache" ||
             jf === "polyhaven_cc0_cache" ||
@@ -4102,22 +4207,9 @@ export async function generateAndStorePostRenderSocialKit(params: {
         publishVideoViaUploadPostDirect,
       } = await import("./autopilot.functions");
       const cleanName = (rawTitle || "islamic-reel").replace(/[^a-z0-9._-]+/gi, "_") + ".mp4";
-      if (!params.skipExternalWebhookOnly) {
-        const whRes = await dispatchAutopilotWebhookDirect({
-          event: "video_completed",
-          jobId: params.jobId,
-          title: rawTitle,
-          seoTitle,
-          caption: viralCaption,
-          downloadUrl: `/api/download/${params.jobId}?filename=${encodeURIComponent(cleanName)}`,
-          videoUrl: `/api/download/${params.jobId}?inline=1`,
-          isAutopilot: Boolean(params.isAutopilot ?? params.jobData?.isAutopilot),
-          completedAt: Date.now(),
-        });
-        webhookDispatched = whRes.sent;
-      }
 
       // Package A: Automatic Post-Render QA Gate (ffprobe + volumedetect + 3-frame Gemini Vision)
+      // MUST execute BEFORE dispatching external "video_completed" webhook or TikTok upload!
       if (params.mp4FilePath) {
         try {
           const { runPostRenderQAGate } = await import("./post-render-qa");
@@ -4129,10 +4221,15 @@ export async function generateAndStorePostRenderSocialKit(params: {
             try {
               const { execFile } = await import("child_process");
               const util = await import("util");
-              const { stdout } = await util.promisify(execFile)("ffprobe", [
-                "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1",
-                params.jobData.audioFilePath,
-              ]);
+              const { resolveFfprobeBin } = await import("./ffmpeg-bin");
+              const { stdout } = await util.promisify(execFile)(
+                resolveFfprobeBin(),
+                [
+                  "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1",
+                  params.jobData.audioFilePath,
+                ],
+                { timeout: 15_000 },
+              );
               const pDur = parseFloat(stdout.trim());
               if (!isNaN(pDur) && pDur > 0) expectedDur = pDur;
             } catch {}
@@ -4163,13 +4260,13 @@ export async function generateAndStorePostRenderSocialKit(params: {
       const qaBlocked = qaReport && qaReport.passed === false;
       if (qaBlocked && params.allowInPlaceQaDefer) {
         console.warn(
-          `[qa-self-heal] Deferring publish for ${params.jobId} (score=${qaReport.score}) -> launching fast IN-PLACE repair on this exact video: ${(qaReport.issues || []).join("; ")}`,
+          `[qa-self-heal] Deferring publish & webhook for ${params.jobId} (score=${qaReport.score}) -> launching fast IN-PLACE repair on this exact video: ${(qaReport.issues || []).join("; ")}`,
         );
         return {
           seoTitle,
           viralCaption,
           pinnedComment,
-          webhookDispatched,
+          webhookDispatched: false,
           tiktokPublished: false,
           thumbnailDataUrl,
           stagedCoverUrl,
@@ -4177,6 +4274,21 @@ export async function generateAndStorePostRenderSocialKit(params: {
           awaitingApproval: false,
           qaBlockedNeedsRepair: true,
         } as any;
+      }
+
+      if (!qaBlocked && !params.skipExternalWebhookOnly) {
+        const whRes = await dispatchAutopilotWebhookDirect({
+          event: "video_completed",
+          jobId: params.jobId,
+          title: rawTitle,
+          seoTitle,
+          caption: viralCaption,
+          downloadUrl: `/api/download/${params.jobId}?filename=${encodeURIComponent(cleanName)}`,
+          videoUrl: `/api/download/${params.jobId}?inline=1`,
+          isAutopilot: Boolean(params.isAutopilot ?? params.jobData?.isAutopilot),
+          completedAt: Date.now(),
+        });
+        webhookDispatched = whRes.sent;
       }
 
       if (qaBlocked) {
@@ -4339,9 +4451,7 @@ async function writeJobsFile(jobs: any[]) {
   const dir = await getJobsDir();
   const file = path.join(dir, "jobs.json");
   const { writeJsonWithBackup } = await import("./fortress-guards");
-  const compacted = Array.isArray(jobs)
-    ? jobs.slice(0, MAX_PERSISTED_STUDIO_JOBS).map((j) => compactStudioJobForDisk(j))
-    : [];
+  const compacted = Array.isArray(jobs) ? capStudioJobsList(jobs, MAX_PERSISTED_STUDIO_JOBS) : [];
   await writeJsonWithBackup(file, compacted);
   emitStudioEvent({ type: "jobs:changed", timestamp: Date.now() });
   import("./public-videos-seo.functions")
@@ -4641,9 +4751,23 @@ async function processRenderQueue() {
             if (parsed.auditReport) {
               parsedAuditReport = parsed.auditReport;
             }
+            const nextItemData: Record<string, any> = { ...(item.data || {}) };
             if (parsed.renderQualityTelemetry) {
-              item.data = { ...(item.data || {}), _renderQualityTelemetry: parsed.renderQualityTelemetry };
+              nextItemData._renderQualityTelemetry = parsed.renderQualityTelemetry;
             }
+            if (typeof parsed.audioDurationSec === "number" && parsed.audioDurationSec > 0) {
+              nextItemData.audioDurationSec = parsed.audioDurationSec;
+            }
+            if (parsed.quranIntroMeta) {
+              nextItemData.quranIntroMeta = parsed.quranIntroMeta;
+            }
+            if (Array.isArray(parsed._preIntroWordTimings) && parsed._preIntroWordTimings.length > 0) {
+              nextItemData._preIntroWordTimings = parsed._preIntroWordTimings;
+            }
+            if (Array.isArray(parsed.bulgarianWordTimings) && parsed.bulgarianWordTimings.length > 0) {
+              nextItemData.bulgarianWordTimings = parsed.bulgarianWordTimings;
+            }
+            item.data = nextItemData;
           } catch {}
         }
 
@@ -4745,9 +4869,23 @@ async function processRenderQueue() {
               const parsedRep = JSON.parse(repairedResult);
               if (parsedRep.directWrite && parsedRep.filePath) repDirectWrite = true;
               if (parsedRep.auditReport) parsedAuditReport = parsedRep.auditReport;
+              const nextRepData: Record<string, any> = { ...(item.data || {}) };
               if (parsedRep.renderQualityTelemetry) {
-                item.data = { ...(item.data || {}), _renderQualityTelemetry: parsedRep.renderQualityTelemetry };
+                nextRepData._renderQualityTelemetry = parsedRep.renderQualityTelemetry;
               }
+              if (typeof parsedRep.audioDurationSec === "number" && parsedRep.audioDurationSec > 0) {
+                nextRepData.audioDurationSec = parsedRep.audioDurationSec;
+              }
+              if (parsedRep.quranIntroMeta) {
+                nextRepData.quranIntroMeta = parsedRep.quranIntroMeta;
+              }
+              if (Array.isArray(parsedRep._preIntroWordTimings) && parsedRep._preIntroWordTimings.length > 0) {
+                nextRepData._preIntroWordTimings = parsedRep._preIntroWordTimings;
+              }
+              if (Array.isArray(parsedRep.bulgarianWordTimings) && parsedRep.bulgarianWordTimings.length > 0) {
+                nextRepData.bulgarianWordTimings = parsedRep.bulgarianWordTimings;
+              }
+              item.data = nextRepData;
             } catch {}
           }
           if (!repDirectWrite && typeof repairedResult === "string") {
@@ -5208,6 +5346,15 @@ export const updateAndRerenderServerJob = createServerFn({ method: "POST" })
         nextData.motionStoryboard = undefined;
         nextData.audioUrl = undefined;
         nextData.audioFilePath = undefined;
+        nextData.quranIntroMeta = undefined;
+        nextData._preIntroWordTimings = undefined;
+        nextData.audioDurationSec = undefined;
+        try {
+          const fsPromises = (await import("fs")).promises;
+          const pathMod = await import("path");
+          const jobsDir = await getJobsDir();
+          await fsPromises.unlink(pathMod.join(jobsDir, `${input.id}_audio.mp3`)).catch(() => {});
+        } catch {}
       }
       if (input.motionPalette) {
         nextData.motionPalette = input.motionPalette;

@@ -232,14 +232,19 @@ export function createNurPazarLiveCanvasApi(
     },
 
     customRoom(wallTopHex: string, wallBotHex: string, floorHex: string, floorY = 1495) {
+      const safeCss = (c: unknown, fb: string) =>
+        typeof c === "string" &&
+        /^(?:#[0-9a-f]{3,8}|(?:rgb|rgba|hsl|hsla)\([^)]{3,40}\))$/i.test(c.trim())
+          ? c.trim()
+          : fb;
       const fy = clamp(floorY, 1280, 1680);
       const wg = ctx.createLinearGradient(0, 0, 0, fy);
-      wg.addColorStop(0, wallTopHex || "#F4ECE1");
-      wg.addColorStop(1, wallBotHex || "#E2D4C1");
+      wg.addColorStop(0, safeCss(wallTopHex, "#F4ECE1"));
+      wg.addColorStop(1, safeCss(wallBotHex, "#E2D4C1"));
       ctx.fillStyle = wg;
       ctx.fillRect(-320, -320, W + 640, fy + 320);
 
-      ctx.fillStyle = floorHex || "#C5A882";
+      ctx.fillStyle = safeCss(floorHex, "#C5A882");
       ctx.fillRect(-320, fy, W + 640, H - fy + 420);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 4;
@@ -418,9 +423,9 @@ export function createNurPazarLiveCanvasApi(
 const FORBIDDEN_STORE_JS_PATTERNS: ReadonlyArray<{ re: RegExp; label: string }> = [
   { re: /\b(?:process|require|import|export|module|exports)\b/, label: "forbidden_node_api" },
   { re: /\b(?:eval|Function|AsyncFunction|GeneratorFunction)\b/, label: "forbidden_eval" },
-  { re: /\b(?:fetch|XMLHttpRequest|WebSocket|http|https|child_process)\b/, label: "forbidden_io" },
+  { re: /\b(?:fetch|XMLHttpRequest|WebSocket|http|https|child_process)\b|\bfs\s*\.\s*(?:read|write|append|unlink|rm|mkdir|readdir|stat|exists|open|create)/, label: "forbidden_io" },
   { re: /\b(?:global|globalThis|window|document|self|navigator|location)\b/, label: "forbidden_global" },
-  { re: /\b(?:setTimeout|setInterval|setImmediate|Buffer)\b/, label: "forbidden_timer_or_buffer" },
+  { re: /\b(?:setTimeout|setInterval|setImmediate|queueMicrotask|Buffer)\b/, label: "forbidden_timer_or_buffer" },
   { re: /\b(?:__proto__|prototype|constructor)\b/, label: "forbidden_prototype_access" },
   { re: /\bwhile\s*\(\s*true\s*\)|for\s*\(\s*;\s*;\s*\)/, label: "forbidden_infinite_loop" },
   { re: /\bMath\s*\.\s*random\b/, label: "forbidden_math_random_use_api_rand" },
@@ -428,15 +433,144 @@ const FORBIDDEN_STORE_JS_PATTERNS: ReadonlyArray<{ re: RegExp; label: string }> 
 ];
 
 function createSafeMath(): Record<string, unknown> {
-  const m: Record<string, unknown> = {};
+  const m: Record<string, unknown> = Object.create(null);
   for (const k of Object.getOwnPropertyNames(Math)) {
-    if (k === "random") continue;
+    if (k === "random" || k === "constructor" || k === "__proto__") continue;
     m[k] = (Math as any)[k];
   }
   return Object.freeze(m);
 }
 
 const SAFE_MATH = createSafeMath();
+
+const BLOCKED_STORE_SANDBOX_PROPS = new Set<string | symbol>([
+  "constructor",
+  "__proto__",
+  "prototype",
+  "caller",
+  "arguments",
+]);
+const storeSandboxProxyToRaw = new WeakMap<object, object>();
+
+function unwrapStoreSandboxValue<T>(value: T): T {
+  if (value && (typeof value === "object" || typeof value === "function")) {
+    const raw = storeSandboxProxyToRaw.get(value as unknown as object);
+    if (raw) return raw as unknown as T;
+  }
+  return value;
+}
+
+function wrapStoreSandboxValue<T>(value: T, seen = new WeakMap<object, any>()): T {
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) {
+    return value;
+  }
+  const obj = value as unknown as object;
+  if (storeSandboxProxyToRaw.has(obj)) return value;
+  const cached = seen.get(obj);
+  if (cached) return cached;
+
+  const proxy = new Proxy(obj, {
+    getPrototypeOf() {
+      return null;
+    },
+    setPrototypeOf() {
+      return false;
+    },
+    get(target, prop) {
+      if (BLOCKED_STORE_SANDBOX_PROPS.has(prop)) return undefined;
+      const v = Reflect.get(target, prop, target);
+      if (typeof v === "function") {
+        return wrapStoreSandboxValue(
+          function (...args: any[]) {
+            const ret = v.apply(target, args.map(unwrapStoreSandboxValue));
+            return wrapStoreSandboxValue(ret, seen);
+          },
+          seen,
+        );
+      }
+      if (v && typeof v === "object") {
+        return wrapStoreSandboxValue(v, seen);
+      }
+      return v;
+    },
+    set(target, prop, val) {
+      if (BLOCKED_STORE_SANDBOX_PROPS.has(prop)) return false;
+      return Reflect.set(target, prop, unwrapStoreSandboxValue(val), target);
+    },
+    apply(target, thisArg, argArray) {
+      const ret = Reflect.apply(
+        target as unknown as (...a: any[]) => any,
+        unwrapStoreSandboxValue(thisArg),
+        argArray.map(unwrapStoreSandboxValue),
+      );
+      return wrapStoreSandboxValue(ret, seen);
+    },
+  });
+  seen.set(obj, proxy);
+  storeSandboxProxyToRaw.set(proxy, obj);
+  return proxy as unknown as T;
+}
+
+function createGuardedStoreCanvasCtx(rawCtx: any): { ctx: any; unwindSaves: () => void } {
+  let localSaveDepth = 0;
+  const seen = new WeakMap<object, any>();
+  const proxy = new Proxy(rawCtx, {
+    getPrototypeOf() {
+      return null;
+    },
+    setPrototypeOf() {
+      return false;
+    },
+    get(target, prop) {
+      if (BLOCKED_STORE_SANDBOX_PROPS.has(prop)) return undefined;
+      if (prop === "save") {
+        return wrapStoreSandboxValue(() => {
+          localSaveDepth++;
+          return target.save();
+        }, seen);
+      }
+      if (prop === "restore") {
+        return wrapStoreSandboxValue(() => {
+          if (localSaveDepth <= 0) return;
+          localSaveDepth--;
+          return target.restore();
+        }, seen);
+      }
+      const v = Reflect.get(target, prop, target);
+      if (typeof v === "function") {
+        return wrapStoreSandboxValue(
+          function (...args: any[]) {
+            const ret = v.apply(target, args.map(unwrapStoreSandboxValue));
+            return wrapStoreSandboxValue(ret, seen);
+          },
+          seen,
+        );
+      }
+      if (v && typeof v === "object") {
+        return wrapStoreSandboxValue(v, seen);
+      }
+      return v;
+    },
+    set(target, prop, val) {
+      if (BLOCKED_STORE_SANDBOX_PROPS.has(prop)) return false;
+      return Reflect.set(target, prop, unwrapStoreSandboxValue(val), target);
+    },
+  });
+  storeSandboxProxyToRaw.set(proxy, rawCtx);
+  return {
+    ctx: proxy,
+    unwindSaves: () => {
+      while (localSaveDepth > 0) {
+        localSaveDepth--;
+        try {
+          rawCtx.restore();
+        } catch {
+          break;
+        }
+      }
+    },
+  };
+}
 
 export async function compileNurPazarLiveShotCode(
   rawCode: string,
@@ -491,7 +625,11 @@ export async function compileNurPazarLiveShotCode(
     const vm = await import("vm");
     const wrapped = `(function(ctx, api, p, t, voice) {\n"use strict";\n${cleaned}\n})`;
     const script = new vm.Script(wrapped, { filename: `nur_live_shot_${opts.shotIndex}.js` });
-    const sandbox = vm.createContext({ Math: SAFE_MATH });
+    const sandboxObj = Object.create(null);
+    sandboxObj.Math = wrapStoreSandboxValue(SAFE_MATH);
+    const sandbox = vm.createContext(sandboxObj, {
+      codeGeneration: { strings: false, wasm: false },
+    });
     const rawFn = script.runInContext(sandbox, { timeout: 250 });
     if (typeof rawFn !== "function") {
       return { fn: null, reason: "compiled_body_not_a_function" };
@@ -524,17 +662,21 @@ export async function compileNurPazarLiveShotCode(
       });
 
       ctx.save();
+      const guarded = createGuardedStoreCanvasCtx(ctx);
       try {
         ctx.beginPath();
         ctx.rect(0, 0, NUR_LIVE_W, NUR_LIVE_H);
         ctx.clip();
-        sandbox.__ctx = ctx;
-        sandbox.__api = api;
+        sandbox.__ctx = guarded.ctx;
+        sandbox.__api = wrapStoreSandboxValue(api);
         sandbox.__p = safeP;
         sandbox.__t = safeT;
         sandbox.__voice = safeV;
         invokeScript.runInContext(sandbox, { timeout: 350 });
       } finally {
+        sandbox.__ctx = undefined;
+        sandbox.__api = undefined;
+        guarded.unwindSaves();
         ctx.restore();
       }
     };
@@ -715,7 +857,7 @@ const scrollX = p * 360;
 api.backdrop("sunny_boulevard_walk", scrollX);
 const hero = api.poseHero(450, 1495, 1.28, {
   locomotion: "walk",
-  walk: { startX: 390, endX: 465, stepHz: 1.88 },
+  walk: { startX: 390, endX: 465, stepHz: 1.88, worldScrollPx: 360 },
   torsoLean: 0.07,
   headTilt: 0.04,
   frontHand: { dx: 26 + api.sin(t * 5.6) * 10, dy: 44 },
@@ -798,7 +940,7 @@ api.camera(api.lerp(1.05, 1.13, u), 540, 1165, 1185);
 api.backdrop("rainy_city_umbrella", p * 340);
 const hero = api.poseHero(450, 1495, 1.28, {
   locomotion: "walk",
-  walk: { startX: 395, endX: 465, stepHz: 1.84 },
+  walk: { startX: 395, endX: 465, stepHz: 1.84, worldScrollPx: 340 },
   torsoLean: 0.06,
   headTilt: 0.02,
   frontHand: { dx: 36, dy: -22 },
@@ -852,7 +994,7 @@ Function body receives: (ctx, api, p, t, voice)
       torsoLean: -0.25..0.70,
       headTilt: -0.40..0.50,
       chestTwist: -1..1,
-      walk: { startX: 250, endX: 620, stepHz: 1.86 }, // 0.000px ZERO-SLIP 2-bone IK stride when locomotion === "walk"! (On stationary rooms pass scrollWorldX=0 and startX:240->endX:640; on outdoor streets pass scrollWorldX = p*340 and startX:395->endX:465!)
+      walk: { startX: 250, endX: 620, stepHz: 1.86, worldScrollPx: 0 }, // 0.000px ZERO-SLIP 2-bone IK stride when locomotion === "walk"! (On stationary rooms pass scrollWorldX=0 and worldScrollPx: 0; on outdoor streets pass scrollWorldX = p*340 and worldScrollPx: 340!)
       frontHand: { dx: 48, dy: -22 } /* OR { worldX: 560, worldY: 1210 } */,
       backHand:  { dx: 26, dy: 14 }  /* OR { worldX: 520, worldY: 1240 } */,
     }, { facing: 1 | -1, outfitId: "espresso_gold"|"navy_sand"|"olive_cream"|"charcoal_amber"|"terracotta_slate", hasKufi: false | true });
@@ -966,9 +1108,15 @@ export async function generateNurPazarLiveStoryScenes(
         : Array.isArray(parsed)
           ? parsed
           : [];
+      const byShotIndex = new Map<number, any>();
+      for (const it of list) {
+        if (it && Number.isFinite(Number(it.shotIndex))) {
+          byShotIndex.set(Number(it.shotIndex), it);
+        }
+      }
       for (let i = 0; i < shots.length; i++) {
         const idx = shots[i].shotIndex;
-        const found = list.find((it) => Number(it?.shotIndex) === idx) || list[i];
+        const found = byShotIndex.get(idx);
         if (found && typeof found.code === "string" && found.code.trim().length >= 35) {
           candidateCodeByShot.set(idx, found.code.trim());
         }
@@ -1251,7 +1399,7 @@ export async function generateNurPazarLiveStoryScenes(
       });
       const safeComp = await compileNurPazarLiveShotCode(safeCode, {
         shotIndex: shot.shotIndex,
-        spokenTextBg: shot.spokenTextBg,
+        spokenTextBg: "",
         shotDurationSec: Math.max(0.9, shot.endSec - shot.startSec),
         shotSeed: seedNonce + shot.shotIndex * 577 + 999,
         defaultOutfitId: primaryOutfitId,

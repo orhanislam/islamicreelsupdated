@@ -199,7 +199,6 @@ async function main() {
     isScheduledExecution
       ? process.env.VAR_AUTOPILOT_POST_MODE ||
         process.env.INPUT_POST_MODE ||
-        initialCfg.tiktokPostMode ||
         "DIRECT_POST"
       : process.env.INPUT_POST_MODE ||
         process.env.VAR_AUTOPILOT_POST_MODE ||
@@ -213,7 +212,7 @@ async function main() {
     (process.env.UPLOAD_POST_API_KEY || "").trim() ||
       (process.env.TIKTOK_COOKIES_TXT || "").trim() ||
       (process.env.TIKTOK_COOKIES_BASE64 || "").trim() ||
-      initialCfg.hasUploadPostApiKey,
+      (initialCfg.uploadPostApiKey || "").trim(),
   );
 
   function findActiveAutopilotSlot(
@@ -233,6 +232,7 @@ async function main() {
         bgTime,
         inputScheduledSlot,
         25,
+        240,
       );
       const canonicalKey = `${targetDateKey}_slot_${inputScheduledSlot}`;
       if (doneSet.has(canonicalKey) || doneSet.has(prepSlotKey) || doneSet.has(postSlotKey)) {
@@ -254,7 +254,7 @@ async function main() {
       if (signedDiff > 720) signedDiff -= 1440;
       if (signedDiff < -720) signedDiff += 1440;
 
-      const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(bgTime, slot, 25);
+      const { targetDateKey, prepSlotKey, postSlotKey } = resolveAutopilotSlotTargetDate(bgTime, slot, 25, 240);
       const canonicalKey = `${targetDateKey}_slot_${slot}`;
       if (doneSet.has(canonicalKey) || doneSet.has(prepSlotKey) || doneSet.has(postSlotKey)) continue;
       // Match [-25 min, +240 min] so pre-render triggers (20 min early) and delayed catch-up runs both match cleanly!
@@ -282,7 +282,13 @@ async function main() {
       return;
     }
     const bgNow = getBulgarianTime();
-    const effectiveTimes = envScheduleList && envScheduleList.length > 0 ? envScheduleList : initialCfg.scheduleTimes;
+    const ciDefaultSlots = ["11:00", "21:00"];
+    const effectiveTimes =
+      envScheduleList && envScheduleList.length > 0
+        ? envScheduleList
+        : initialCfg.scheduleTimes.join(",") === "12:00,17:30,20:00"
+          ? ciDefaultSlots
+          : initialCfg.scheduleTimes;
     const doneSet = new Set<string>(initialCfg.completedScheduleSlots || []);
     if (initialCfg.lastRunScheduleSlot) doneSet.add(initialCfg.lastRunScheduleSlot);
 
@@ -315,11 +321,18 @@ async function main() {
     );
   }
 
+  const ciScheduleOverride =
+    envScheduleList && envScheduleList.length > 0
+      ? envScheduleList
+      : isScheduledExecution && initialCfg.scheduleTimes.join(",") === "12:00,17:30,20:00"
+        ? ["11:00", "21:00"]
+        : undefined;
+
   const cfg = await writeAutopilotConfigDirect({
     ...(envEnabledRaw === "true" || envEnabledRaw === "false"
       ? { enabled: envEnabledRaw === "true" }
       : {}),
-    ...(envScheduleList && envScheduleList.length > 0 ? { scheduleTimes: envScheduleList } : {}),
+    ...(ciScheduleOverride ? { scheduleTimes: ciScheduleOverride } : {}),
     visualMode: resolvedVisualMode as any,
     kidsCinemaCharacters: resolvedCharacters as any,
     kidsCinemaStyle: resolvedStyle as any,
@@ -474,9 +487,10 @@ async function main() {
       const srcThumb = path.join(jobsDir, `${job.id}_thumbnail.jpg`);
       const srcPinned = path.join(jobsDir, `${job.id}_pinned_comment.txt`);
 
-      if (!renderOnly && hasTikTokCredentials && !job.tiktokPublished) {
+      const blockedByQaOrApproval = Boolean(job.awaitingApproval) || job.qaReport?.passed === false;
+      if (!renderOnly && hasTikTokCredentials && !job.tiktokPublished && !blockedByQaOrApproval) {
         const prevErr = String(job.tiktokPublishError || "");
-        const unsafeToRetry = /Бутонът Post беше натиснат|15\/15|daily posting cap|CAPTCHA/i.test(prevErr);
+        const unsafeToRetry = /Бутонът Post беше натиснат|15\/15|daily posting cap|CAPTCHA|Спряно от Post-Render QA|Анти-спам защита/i.test(prevErr);
         if (!unsafeToRetry) {
           console.log(
             `🔄 Повторен опит за директно TikTok публикуване на ${job.id} (режим=${cfg.tiktokPostMode || "DIRECT_POST"})...`,
@@ -497,12 +511,22 @@ async function main() {
             job.tiktokPublished = true;
             job.tiktokPublishRequestId = retryUp.requestId || `retry_${Date.now()}`;
             job.tiktokPublishError = undefined;
+            const { updateStudioJobById } = await import("../src/lib/studio-db");
+            await updateStudioJobById(job.id, (j) => {
+              j.tiktokPublished = true;
+              j.tiktokPublishRequestId = job.tiktokPublishRequestId;
+              j.tiktokPublishError = undefined;
+              j.tiktokPublishedAt = Date.now();
+              j.awaitingApproval = false;
+            }).catch(() => {});
             console.log(`✅ Повторният опит за TikTok публикуване на ${job.id} успя!`);
           } else if (retryUp.error) {
             job.tiktokPublishError = retryUp.error;
             console.error(`⚠️ TikTok публикуване за ${job.id} върна грешка: ${retryUp.error}`);
           }
         }
+      } else if (blockedByQaOrApproval) {
+        console.warn(`🛡️ Пропускам повторен опит за TikTok качване на ${job.id} — блокирано от Post-Render QA / изчаква одобрение.`);
       }
 
       const safeSlug = String(job.seoTitle || job.title || job.id)

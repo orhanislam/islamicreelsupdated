@@ -242,7 +242,7 @@ export const KNOWN_FABRICATED_HADITHS: FabricatedHadithEntry[] = [
     },
   },
   {
-    pattern: /родина.*вяра|вяра.*родина|хубб.*ватан/i,
+    pattern: /(?:любов\p{L}*\s+към\s+родин\p{L}*.{0,35}вяр\p{L}*|родин\p{L}*\W{0,25}(?:е\s+от\s+|от\s+)?вяр\p{L}*|вяр\p{L}*\W{0,25}родин\p{L}*|хубб.{0,12}ватан)/iu,
     name: "Любовта към родината е от вярата",
     reason: "Мауду' (измислен хадис според Ал-Албани в ад-Да'ифа #36 и Ас-Сагани)",
     healedProposal: {
@@ -451,11 +451,15 @@ export function validateAndHealHadithDaleel(proposal: AuditedProposalInput): {
   if (hashMatch) {
     extractedTitleNum = parseInt(hashMatch[1], 10);
   } else {
-    // Numbers inside [ ... ] or anywhere that are not 40
-    const bracketNums = Array.from(titleStr.matchAll(/\b(\d+)\b/g)).map((m) => parseInt(m[1], 10));
-    const candidate = bracketNums.find((n) => n !== 40);
-    if (candidate) extractedTitleNum = candidate;
-    else if (bracketNums.length > 0) extractedTitleNum = bracketNums[0];
+    // Only extract bare numbers inside explicit [...] citation brackets (e.g. "[Бухари 13]"),
+    // NEVER misreading listicle title counts like "7 неща..." as a hadith number!
+    const bracketMatch = titleStr.match(/\[([^\]]+)\]/);
+    if (bracketMatch) {
+      const bracketNums = Array.from(bracketMatch[1].matchAll(/\b(\d+)\b/g)).map((m) => parseInt(m[1], 10));
+      const candidate = bracketNums.find((n) => n !== 40);
+      if (candidate) extractedTitleNum = candidate;
+      else if (bracketNums.length > 0) extractedTitleNum = bracketNums[0];
+    }
   }
 
   // If num is missing, or if num is 1 while title explicitly requested another hadith (e.g. #27):
@@ -636,7 +640,9 @@ export async function auditScriptWithSalafiScholarAI(params: {
 Върни САМО валиден JSON без маркдаун кавички.`;
 
   try {
-    const raw = await geminiChat("gemini-3.1-pro", [{ role: "user", content: prompt }], true);
+    const raw = await geminiChat("gemini-3.1-pro", [{ role: "user", content: prompt }], true, false, {
+      role: "orchestrator",
+    });
     let clean = raw.replace(/```json\s*|\s*```/g, "").trim();
     const firstBrace = clean.indexOf("{");
     const lastBrace = clean.lastIndexOf("}");
@@ -717,7 +723,9 @@ export async function verifyScriptureTranslationAndMeaningWithAI<T extends Recor
 }`;
 
   try {
-    const raw = await geminiChat("gemini-4-neon", [{ role: "user", content: prompt }], true);
+    const raw = await geminiChat("gemini-4-neon", [{ role: "user", content: prompt }], true, false, {
+      role: "orchestrator",
+    });
     let clean = raw.replace(/```json\s*|\s*```/gi, "").trim();
     const first = clean.indexOf("{");
     const last = clean.lastIndexOf("}");
@@ -1045,7 +1053,10 @@ export function auditAndRefineBulgarianGrammar(
   s = s.replace(/\.{3,}/g, ".");
   s = s.replace(/[-–—_━═─]{2,}/g, "");
   s = s.replace(/\s+([.,!?:;])/g, "$1");
-  s = s.replace(/([.,!?:;])(?=[а-яА-ЯёЁa-zA-Z])/g, "$1 ");
+  // Insert space after sentence punctuation before Cyrillic/Latin letters, EXCEPT inside handles/domains
+  // (@orhan.islam, nurpazar.com) or short Cyrillic abbreviations (т.е., н.е., с.а.с., р.а.).
+  s = s.replace(/(?<!@[a-zA-Z0-9_.-]{0,40})([,!?:;])(?=[а-яА-ЯёЁa-zA-Z])/g, "$1 ");
+  s = s.replace(/(?<=[а-яА-ЯёЁ]{2,})\.(?=[А-ЯЁ])/gu, ". ");
   if (s !== beforePunct) {
     fixes.push("Изчистена пунктуация, забранена за рендиране на субтитри");
   }
@@ -1085,7 +1096,7 @@ export function validateAndEnforceFourStepArchitecture(
     // Clean any accidental double punctuation like ".?" or "!?"
     hookQ = hookQ.replace(/[.!,;:]+\?$/g, "?").replace(/\?+\.$/g, "?").trim();
     const isInterrogative =
-      /^(?:защо|как|какво|какъв|каква|какви|кой|коя|кое|кои|кога|къде|колко|нима|дали|ами\s+ако)\b/iu.test(hookQ) ||
+      /^(?:защо|как|какво|какъв|каква|какви|кой|коя|кое|кои|кога|къде|колко|нима|дали|ами\s+ако)(?!\p{L})/iu.test(hookQ) ||
       /(?:^|\s)ли(?:\s|[.,!?:;]|$)/iu.test(hookQ);
     if (isInterrogative && !hookQ.endsWith("?")) {
       hookQ = `${hookQ.replace(/[.!,;:]+$/g, "").trim()}?`;
@@ -1560,7 +1571,7 @@ export function auditAndRefineNarrationScript(narrationText: string): {
     // Only strip social media hashtags (which start with a letter, e.g. #islam, #ramadan), NEVER deleting numbers!
     s = s.replace(/#\p{L}[\p{L}\p{N}_]*/gu, "");
     s = s.replace(/(?:🔍\s*)?(?:tiktok\s*seo|ключови\s*думи)\s*:[^.\n]*(?:\.|\n|$)/gi, ""); // Strip any keyword headers
-    s = s.replace(/\b(?:tiktok\s*seo|seo\s*ключови\s*думи)\b/gi, "");
+    s = s.replace(/(?<!\p{L})(?:tiktok\s*seo|seo\s*ключови\s*думи)(?!\p{L})/giu, "");
     if (s !== beforePunct) {
       fixesApplied.push("Премахнати неподходящи за гласово четене символи и маркери");
     }

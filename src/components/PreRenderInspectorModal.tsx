@@ -427,7 +427,10 @@ export function PreRenderInspectorModal({
           : "text-amber-300";
 
   const handleAutoHealText = () => {
+    setTitle((v) => detectAndHealSalafiTheologicalDeviations(v).healedText);
     setHookQuestion((v) => detectAndHealSalafiTheologicalDeviations(v).healedText);
+    setHookContext((v) => detectAndHealSalafiTheologicalDeviations(v).healedText);
+    setDalilText((v) => detectAndHealSalafiTheologicalDeviations(v).healedText);
     setExplanation((v) => detectAndHealSalafiTheologicalDeviations(v).healedText);
     setActionStep((v) => detectAndHealSalafiTheologicalDeviations(v).healedText);
   };
@@ -448,6 +451,7 @@ export function PreRenderInspectorModal({
       quranReciter,
       ...({ liveAccentStyle } as any),
       scriptWorkflow: {
+        ...(proposal.scriptWorkflow || {}),
         hookQuestion: hookQuestion.trim(),
         hookContext: hookContext.trim(),
         dalilIntro:

@@ -37,6 +37,151 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+function tryDecodeURIComponent(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function streamRequestBodyToFile(
+  body: ReadableStream<Uint8Array>,
+  destPath: string,
+  maxBytes: number,
+  captureHeadLen = 0,
+): Promise<{ writtenBytes: number; exceeded: boolean; headBytes: Uint8Array }> {
+  const fs = await import("node:fs");
+  const fsPromises = await import("node:fs/promises");
+  const writeStream = fs.createWriteStream(destPath);
+  const reader = body.getReader();
+
+  let streamErr: Error | null = null;
+  let streamClosed = false;
+  writeStream.on("error", (err) => {
+    streamErr = err instanceof Error ? err : new Error(String(err));
+  });
+  writeStream.once("close", () => {
+    streamClosed = true;
+  });
+
+  const waitForDrainOrFail = () =>
+    new Promise<void>((resolve, reject) => {
+      if (streamErr) return reject(streamErr);
+      if (streamClosed) return reject(new Error("WriteStream closed unexpectedly during upload"));
+      const cleanup = () => {
+        writeStream.off("drain", onDrain);
+        writeStream.off("error", onError);
+        writeStream.off("close", onClose);
+      };
+      const onDrain = () => {
+        cleanup();
+        resolve();
+      };
+      const onError = (err: Error) => {
+        cleanup();
+        reject(err);
+      };
+      const onClose = () => {
+        cleanup();
+        reject(streamErr || new Error("WriteStream closed before drain"));
+      };
+      writeStream.once("drain", onDrain);
+      writeStream.once("error", onError);
+      writeStream.once("close", onClose);
+    });
+
+  let writtenBytes = 0;
+  let exceeded = false;
+  let headBytes = new Uint8Array(0);
+
+  try {
+    while (true) {
+      if (streamErr) throw streamErr;
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        if (captureHeadLen > 0 && headBytes.byteLength < captureHeadLen) {
+          const combined = new Uint8Array(
+            Math.min(captureHeadLen, headBytes.byteLength + value.byteLength),
+          );
+          combined.set(headBytes, 0);
+          combined.set(
+            value.subarray(0, combined.byteLength - headBytes.byteLength),
+            headBytes.byteLength,
+          );
+          headBytes = combined;
+        }
+        writtenBytes += value.byteLength;
+        if (writtenBytes > maxBytes) {
+          exceeded = true;
+          await reader.cancel().catch(() => {});
+          break;
+        }
+        const canContinue = writeStream.write(value);
+        if (!canContinue) {
+          await waitForDrainOrFail();
+        }
+      }
+    }
+
+    if (exceeded) {
+      writeStream.destroy();
+      await fsPromises.unlink(destPath).catch(() => {});
+      return { writtenBytes, exceeded: true, headBytes };
+    }
+
+    if (streamErr) throw streamErr;
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const doneResolve = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      const doneReject = (err: Error) => {
+        if (settled) return;
+        settled = true;
+        reject(err);
+      };
+      writeStream.once("finish", doneResolve);
+      writeStream.once("error", doneReject);
+      writeStream.once("close", () => {
+        if (!settled) doneReject(streamErr || new Error("WriteStream closed before finish"));
+      });
+      writeStream.end();
+    });
+    return { writtenBytes, exceeded: false, headBytes };
+  } catch (err) {
+    await reader.cancel().catch(() => {});
+    writeStream.destroy();
+    await fsPromises.unlink(destPath).catch(() => {});
+    throw err;
+  }
+}
+
+async function createNodeFileWebStream(
+  fullPath: string,
+  signal?: AbortSignal | null,
+  opts?: { start: number; end: number },
+): Promise<ReadableStream<Uint8Array>> {
+  const fs = await import("node:fs");
+  const { Readable } = await import("node:stream");
+  const rs = fs.createReadStream(fullPath, opts);
+  const onAbort = () => {
+    if (!rs.destroyed) rs.destroy();
+  };
+  if (signal) {
+    if (signal.aborted) {
+      rs.destroy();
+    } else {
+      signal.addEventListener("abort", onAbort, { once: true });
+      rs.once("close", () => signal.removeEventListener("abort", onAbort));
+    }
+  }
+  return Readable.toWeb(rs) as unknown as ReadableStream<Uint8Array>;
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const reqStartMs = typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -398,7 +543,11 @@ export default {
           );
         }
 
-        const slug = decodeURIComponent(url.pathname.slice("/api/public/videos/".length)).trim();
+        const decodedSlug = tryDecodeURIComponent(url.pathname.slice("/api/public/videos/".length));
+        if (decodedSlug === null) {
+          return withSec(new Response("Malformed video slug", { status: 400 }));
+        }
+        const slug = decodedSlug.trim();
         const item = await getPublicSeoVideoBySlugDirect(slug);
         const status = item.video ? 200 : 404;
         const bodyStr = JSON.stringify(item);
@@ -445,11 +594,14 @@ export default {
             }),
           );
         }
-        const rawSlide = decodeURIComponent(url.pathname.slice("/api/public/slide/".length)).trim();
+        const decodedSlide = tryDecodeURIComponent(url.pathname.slice("/api/public/slide/".length));
+        if (decodedSlide === null) {
+          return withSec(new Response("Malformed slide ID", { status: 400 }));
+        }
+        const rawSlide = decodedSlide.trim();
         if (!/^slide_[a-zA-Z0-9_-]+\.(png|jpg|webp)$/i.test(rawSlide)) {
           return withSec(new Response("Invalid slide ID", { status: 400 }));
         }
-        const fs = await import("node:fs");
         const fsPromises = await import("node:fs/promises");
         const path = await import("node:path");
         const { getStudioSubdirPath } = await import("./lib/studio-storage");
@@ -484,19 +636,7 @@ export default {
             }),
           );
         }
-        const stream = new ReadableStream<Uint8Array>({
-          start(controller) {
-            const rs = fs.createReadStream(fullPath);
-            rs.on("data", (chunk: Buffer | string) => {
-              controller.enqueue(
-                typeof chunk === "string" ? new TextEncoder().encode(chunk) : new Uint8Array(chunk),
-              );
-            });
-            rs.once("end", () => controller.close());
-            rs.once("error", (e) => controller.error(e));
-            request.signal?.addEventListener("abort", () => rs.destroy(), { once: true });
-          },
-        });
+        const stream = await createNodeFileWebStream(fullPath, request.signal);
         return withSec(
           new Response(stream, {
             status: 200,
@@ -586,38 +726,13 @@ export default {
         const clipId = `prod_${Date.now()}_${Math.random().toString(36).slice(2, 8)}${safeExt}`;
         const destPath = path.join(uploadsDir, clipId);
 
-        const writeStream = fs.createWriteStream(destPath);
-        const reader = request.body.getReader();
-        let writtenBytes = 0;
-        let exceeded = false;
-
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (value && value.byteLength > 0) {
-              writtenBytes += value.byteLength;
-              if (writtenBytes > MAX_CLIP_BYTES) {
-                exceeded = true;
-                break;
-              }
-              const canContinue = writeStream.write(value);
-              if (!canContinue) {
-                await new Promise<void>((resolve) => writeStream.once("drain", () => resolve()));
-              }
-            }
-          }
-          await new Promise<void>((resolve, reject) => {
-            writeStream.end((err?: Error | null) => (err ? reject(err) : resolve()));
-          });
-        } catch (streamErr) {
-          writeStream.destroy();
-          await fsPromises.unlink(destPath).catch(() => {});
-          throw streamErr;
-        }
+        const { writtenBytes, exceeded } = await streamRequestBodyToFile(
+          request.body,
+          destPath,
+          MAX_CLIP_BYTES,
+        );
 
         if (exceeded) {
-          await fsPromises.unlink(destPath).catch(() => {});
           return applySecurityHeaders(
             new Response(
               JSON.stringify({
@@ -653,7 +768,6 @@ export default {
 
       // Universal Magic-Byte-Validated Binary Streaming Media Upload (/create & /shop)
       if (url.pathname === "/api/studio/upload-media" && request.method === "POST") {
-        const fs = await import("node:fs");
         const fsPromises = await import("node:fs/promises");
         const path = await import("node:path");
         const { getStudioDataDir } = await import("./lib/studio-storage");
@@ -729,45 +843,14 @@ export default {
         const mediaId = `media_${Date.now()}_${Math.random().toString(36).slice(2, 8)}${safeExt}`;
         const destPath = path.join(mediaDir, mediaId);
 
-        const writeStream = fs.createWriteStream(destPath);
-        const reader = request.body.getReader();
-        let writtenBytes = 0;
-        let exceeded = false;
-        let headBytes = new Uint8Array(0);
-
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (value && value.byteLength > 0) {
-              if (headBytes.byteLength < 16) {
-                const combined = new Uint8Array(Math.min(16, headBytes.byteLength + value.byteLength));
-                combined.set(headBytes, 0);
-                combined.set(value.subarray(0, combined.byteLength - headBytes.byteLength), headBytes.byteLength);
-                headBytes = combined;
-              }
-              writtenBytes += value.byteLength;
-              if (writtenBytes > maxBytes) {
-                exceeded = true;
-                break;
-              }
-              const canContinue = writeStream.write(value);
-              if (!canContinue) {
-                await new Promise<void>((resolve) => writeStream.once("drain", () => resolve()));
-              }
-            }
-          }
-          await new Promise<void>((resolve, reject) => {
-            writeStream.end((err?: Error | null) => (err ? reject(err) : resolve()));
-          });
-        } catch (streamErr) {
-          writeStream.destroy();
-          await fsPromises.unlink(destPath).catch(() => {});
-          throw streamErr;
-        }
+        const { writtenBytes, exceeded, headBytes } = await streamRequestBodyToFile(
+          request.body,
+          destPath,
+          maxBytes,
+          16,
+        );
 
         if (exceeded) {
-          await fsPromises.unlink(destPath).catch(() => {});
           return withSec(
             new Response(
               JSON.stringify({
@@ -832,12 +915,15 @@ export default {
         url.pathname.startsWith("/api/studio/media/") &&
         (request.method === "GET" || request.method === "HEAD")
       ) {
-        const fs = await import("node:fs");
         const fsPromises = await import("node:fs/promises");
         const path = await import("node:path");
         const { getStudioDataDir } = await import("./lib/studio-storage");
 
-        const rawId = decodeURIComponent(url.pathname.slice("/api/studio/media/".length)).trim();
+        const decodedId = tryDecodeURIComponent(url.pathname.slice("/api/studio/media/".length));
+        if (decodedId === null) {
+          return withSec(new Response("Malformed media ID", { status: 400 }));
+        }
+        const rawId = decodedId.trim();
         if (!/^media_[a-zA-Z0-9_-]+\.[a-z0-9]{2,5}$/i.test(rawId)) {
           return withSec(new Response("Invalid media ID", { status: 400 }));
         }
@@ -876,19 +962,7 @@ export default {
             }),
           );
         }
-        const stream = new ReadableStream<Uint8Array>({
-          start(controller) {
-            const rs = fs.createReadStream(fullPath);
-            rs.on("data", (chunk: Buffer | string) => {
-              controller.enqueue(
-                typeof chunk === "string" ? new TextEncoder().encode(chunk) : new Uint8Array(chunk),
-              );
-            });
-            rs.once("end", () => controller.close());
-            rs.once("error", (e) => controller.error(e));
-            request.signal?.addEventListener("abort", () => rs.destroy(), { once: true });
-          },
-        });
+        const stream = await createNodeFileWebStream(fullPath, request.signal);
         return withSec(
           new Response(stream, {
             status: 200,
@@ -903,7 +977,6 @@ export default {
 
       // Zero-RAM-Spike Binary Streaming 3D .GLB Upload (`glTF` Magic Bytes Guarded, up to 64 MB)
       if (url.pathname === "/api/studio/upload-glb" && request.method === "POST") {
-        const fs = await import("node:fs");
         const fsPromises = await import("node:fs/promises");
         const path = await import("node:path");
         const { getStudioSubdirPath } = await import("./lib/studio-storage");
@@ -941,50 +1014,14 @@ export default {
           assetDir,
           `.upload_glb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.part`,
         );
-        const writeStream = fs.createWriteStream(tmpPath);
-        const reader = request.body.getReader();
-        let writtenBytes = 0;
-        let exceeded = false;
-        let headBytes = new Uint8Array(0);
-
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (value && value.byteLength > 0) {
-              if (headBytes.byteLength < 16) {
-                const combined = new Uint8Array(
-                  Math.min(16, headBytes.byteLength + value.byteLength),
-                );
-                combined.set(headBytes, 0);
-                combined.set(
-                  value.subarray(0, combined.byteLength - headBytes.byteLength),
-                  headBytes.byteLength,
-                );
-                headBytes = combined;
-              }
-              writtenBytes += value.byteLength;
-              if (writtenBytes > MAX_GLB_BYTES) {
-                exceeded = true;
-                break;
-              }
-              const canContinue = writeStream.write(value);
-              if (!canContinue) {
-                await new Promise<void>((resolve) => writeStream.once("drain", () => resolve()));
-              }
-            }
-          }
-          await new Promise<void>((resolve, reject) => {
-            writeStream.end((err?: Error | null) => (err ? reject(err) : resolve()));
-          });
-        } catch (streamErr) {
-          writeStream.destroy();
-          await fsPromises.unlink(tmpPath).catch(() => {});
-          throw streamErr;
-        }
+        const { writtenBytes, exceeded, headBytes } = await streamRequestBodyToFile(
+          request.body,
+          tmpPath,
+          MAX_GLB_BYTES,
+          16,
+        );
 
         if (exceeded) {
-          await fsPromises.unlink(tmpPath).catch(() => {});
           return withSec(
             new Response(
               JSON.stringify({
@@ -1063,14 +1100,17 @@ export default {
         url.pathname.startsWith("/api/studio/higgsfield-media/") &&
         (request.method === "GET" || request.method === "HEAD")
       ) {
-        const fs = await import("node:fs");
         const fsPromises = await import("node:fs/promises");
         const path = await import("node:path");
         const { getStudioSubdirPath } = await import("./lib/studio-storage");
 
-        const rawFile = decodeURIComponent(
+        const decodedFile = tryDecodeURIComponent(
           url.pathname.slice("/api/studio/higgsfield-media/".length),
-        ).trim();
+        );
+        if (decodedFile === null) {
+          return withSec(new Response("Malformed Higgsfield media filename", { status: 400 }));
+        }
+        const rawFile = decodedFile.trim();
         if (!/^[a-zA-Z0-9._-]+\.(png|jpg|jpeg|webp|mp4|webm)$/i.test(rawFile) || rawFile.includes("..")) {
           return withSec(new Response("Invalid Higgsfield media filename", { status: 400 }));
         }
@@ -1108,21 +1148,6 @@ export default {
           return withSec(new Response(null, { status: 304, headers: baseHeaders }));
         }
 
-        const makeFileStream = (opts?: { start: number; end: number }) =>
-          new ReadableStream<Uint8Array>({
-            start(controller) {
-              const rs = fs.createReadStream(fullPath, opts);
-              rs.on("data", (chunk: Buffer | string) => {
-                controller.enqueue(
-                  typeof chunk === "string" ? new TextEncoder().encode(chunk) : new Uint8Array(chunk),
-                );
-              });
-              rs.once("end", () => controller.close());
-              rs.once("error", (e) => controller.error(e));
-              request.signal?.addEventListener("abort", () => rs.destroy(), { once: true });
-            },
-          });
-
         if (rangeHeader && rangeHeader.startsWith("bytes=")) {
           const [startStr, endStr] = rangeHeader.slice(6).split("-");
           const start = parseInt(startStr || "0", 10);
@@ -1137,19 +1162,22 @@ export default {
           }
           const chunkLen = end - start + 1;
           return withSec(
-            new Response(isHead ? null : makeFileStream({ start, end }), {
-              status: 206,
-              headers: {
-                ...baseHeaders,
-                "content-range": `bytes ${start}-${end}/${totalSize}`,
-                "content-length": String(chunkLen),
+            new Response(
+              isHead ? null : await createNodeFileWebStream(fullPath, request.signal, { start, end }),
+              {
+                status: 206,
+                headers: {
+                  ...baseHeaders,
+                  "content-range": `bytes ${start}-${end}/${totalSize}`,
+                  "content-length": String(chunkLen),
+                },
               },
-            }),
+            ),
           );
         }
 
         return withSec(
-          new Response(isHead ? null : makeFileStream(), {
+          new Response(isHead ? null : await createNodeFileWebStream(fullPath, request.signal), {
             status: 200,
             headers: {
               ...baseHeaders,

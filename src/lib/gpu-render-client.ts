@@ -79,7 +79,8 @@ export async function checkGpuWorkerHealthDirect(opts?: {
   if (!url) return { configured: false, reachable: false };
 
   const now = Date.now();
-  if (!opts?.bypassCache && cachedHealthProbe && cachedHealthProbe.url === url && now - cachedHealthProbe.ts < 20_000) {
+  const cacheTtlMs = cachedHealthProbe?.status.reachable ? 20_000 : 3_000;
+  if (!opts?.bypassCache && cachedHealthProbe && cachedHealthProbe.url === url && now - cachedHealthProbe.ts < cacheTtlMs) {
     return cachedHealthProbe.status;
   }
 

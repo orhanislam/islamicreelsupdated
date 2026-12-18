@@ -74,6 +74,8 @@ function HalalShopStudioPage() {
 
   // Tab 2: TikTok Buyer-Comment Auto-Reply
   const [autoCfg, setAutoCfg] = useState<ShopAutoReplyConfig | null>(null);
+  const [autoCfgDirty, setAutoCfgDirty] = useState(false);
+  const [keywordDrafts, setKeywordDrafts] = useState<Record<string, string>>({});
   const [savingAuto, setSavingAuto] = useState(false);
   const [sweeping, setSweeping] = useState(false);
   const [sweepPreview, setSweepPreview] = useState<{
@@ -82,10 +84,15 @@ function HalalShopStudioPage() {
   } | null>(null);
 
   useEffect(() => {
-    if (queriedAutoCfg && !savingAuto) {
+    if (queriedAutoCfg && !savingAuto && !autoCfgDirty) {
       setAutoCfg(queriedAutoCfg);
+      const nextDrafts: Record<string, string> = {};
+      for (const r of queriedAutoCfg.rules || []) {
+        nextDrafts[r.id] = r.keywords.join(", ");
+      }
+      setKeywordDrafts(nextDrafts);
     }
-  }, [queriedAutoCfg, savingAuto]);
+  }, [queriedAutoCfg, savingAuto, autoCfgDirty]);
 
   const handleSelectCategory = (id: HalalProductCategoryId) => {
     setCategoryId(id);
@@ -270,10 +277,29 @@ function HalalShopStudioPage() {
     if (!autoCfg) return;
     setSavingAuto(true);
     try {
+      const mergedRules = autoCfg.rules.map((r) => {
+        const draft = keywordDrafts[r.id];
+        if (typeof draft === "string") {
+          return {
+            ...r,
+            keywords: draft
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean),
+          };
+        }
+        return r;
+      });
       const saved = await saveShopAutoReplyConfigFn({
-        data: { ...autoCfg, ...(nextPatch || {}) },
+        data: { ...autoCfg, rules: mergedRules, ...(nextPatch || {}) },
       });
       setAutoCfg(saved);
+      const savedDrafts: Record<string, string> = {};
+      for (const r of saved.rules || []) {
+        savedDrafts[r.id] = r.keywords.join(", ");
+      }
+      setKeywordDrafts(savedDrafts);
+      setAutoCfgDirty(false);
       queryClient.setQueryData(STUDIO_QUERY_KEYS.shopAutoReplyConfig, saved);
       toast.success("Настройките за авто-отговор на купувачи са запазени!");
     } catch (err: any) {
@@ -600,7 +626,10 @@ function HalalShopStudioPage() {
                     <Label className="text-xs">Име на магазина</Label>
                     <Input
                       value={autoCfg.storeName}
-                      onChange={(e) => setAutoCfg({ ...autoCfg, storeName: e.target.value })}
+                      onChange={(e) => {
+                        setAutoCfgDirty(true);
+                        setAutoCfg({ ...autoCfg, storeName: e.target.value });
+                      }}
                       placeholder="Напр. Nur Halal Boutique"
                       className="bg-zinc-900 border-zinc-800"
                     />
@@ -609,7 +638,10 @@ function HalalShopStudioPage() {
                     <Label className="text-xs">Уебсайт (за справка / Bio)</Label>
                     <Input
                       value={autoCfg.storeUrl}
-                      onChange={(e) => setAutoCfg({ ...autoCfg, storeUrl: e.target.value })}
+                      onChange={(e) => {
+                        setAutoCfgDirty(true);
+                        setAutoCfg({ ...autoCfg, storeUrl: e.target.value });
+                      }}
                       placeholder="https://твоятсайт.bg"
                       className="bg-zinc-900 border-zinc-800"
                     />
@@ -618,7 +650,10 @@ function HalalShopStudioPage() {
                     <Label className="text-xs">TikTok профил</Label>
                     <Input
                       value={autoCfg.tiktokHandle}
-                      onChange={(e) => setAutoCfg({ ...autoCfg, tiktokHandle: e.target.value })}
+                      onChange={(e) => {
+                        setAutoCfgDirty(true);
+                        setAutoCfg({ ...autoCfg, tiktokHandle: e.target.value });
+                      }}
                       className="bg-zinc-900 border-zinc-800"
                     />
                   </div>
@@ -638,6 +673,7 @@ function HalalShopStudioPage() {
                         <Switch
                           checked={rule.enabled}
                           onCheckedChange={(checked) => {
+                            setAutoCfgDirty(true);
                             const rules = autoCfg.rules.map((r, i) =>
                               i === idx ? { ...r, enabled: checked } : r,
                             );
@@ -646,9 +682,12 @@ function HalalShopStudioPage() {
                         />
                       </div>
                       <Input
-                        value={rule.keywords.join(", ")}
+                        value={keywordDrafts[rule.id] ?? rule.keywords.join(", ")}
                         onChange={(e) => {
-                          const kw = e.target.value
+                          const rawVal = e.target.value;
+                          setAutoCfgDirty(true);
+                          setKeywordDrafts((prev) => ({ ...prev, [rule.id]: rawVal }));
+                          const kw = rawVal
                             .split(",")
                             .map((s) => s.trim())
                             .filter(Boolean);
@@ -664,6 +703,7 @@ function HalalShopStudioPage() {
                         rows={2}
                         value={rule.replyTemplate}
                         onChange={(e) => {
+                          setAutoCfgDirty(true);
                           const rules = autoCfg.rules.map((r, i) =>
                             i === idx ? { ...r, replyTemplate: e.target.value } : r,
                           );

@@ -1762,14 +1762,22 @@ function buildActionPose(
     // 18. SET_DOWN_BURDEN_RELIEF: Setting heavy stone onto ground & standing tall in relief!
     // ------------------------------------------------------------------------
     case "set_down_burden_relief": {
-      const setDown = rangeT(beat, 0.0, 0.44);
-      const riseFree = rangeT(beat, 0.46, 0.84);
-      const crouch = Math.sin(clamp01(beat / 0.62) * Math.PI) * 36 * (1 - riseFree * 0.7);
+      const drop01 = smoothstep(clamp01((beat - 0.14) / 0.44));
+      const riseFree = rangeT(beat, 0.56, 0.88);
+      const crouch = Math.sin(clamp01(beat / 0.68) * Math.PI) * 44 * (1 - riseFree * 0.85);
       const pelvisY = -(THIGH_LEN + SHIN_LEN - 10 - crouch);
+      const lowerSpineAngle = lerp(0.44, -0.02, riseFree) + (1 - riseFree) * drop01 * 0.22;
+      const upperSpineAngle = lerp(0.60, -0.05, riseFree) + (1 - riseFree) * drop01 * 0.24;
+      // Approximate shoulder in local coords so stone-grip IK stays locked onto the lowering boulder
+      const shApproxX = Math.sin(lowerSpineAngle) * LOWER_SPINE_LEN + Math.sin(upperSpineAngle) * UPPER_SPINE_LEN;
+      const shApproxY = pelvisY - Math.cos(lowerSpineAngle) * LOWER_SPINE_LEN - Math.cos(upperSpineAngle) * UPPER_SPINE_LEN;
+      const stoneX = lerp(shApproxX - 18, 64, drop01);
+      const stoneY = lerp(shApproxY - 26, -43, drop01);
+      const gripActive = beat < 0.64;
       pose = {
         pelvis: { x: 0, y: pelvisY },
-        lowerSpineAngle: lerp(0.42, -0.02, riseFree) + (1 - riseFree) * setDown * 0.15,
-        upperSpineAngle: lerp(0.58, -0.05, riseFree) + (1 - riseFree) * setDown * 0.18,
+        lowerSpineAngle,
+        upperSpineAngle,
         headAngle: lerp(0.36, -0.20, riseFree),
         backThighAngle: lerp(0.28, 0.05, riseFree) + crouch * 0.006,
         backShinAngle: lerp(-0.30, -0.05, riseFree) - crouch * 0.006,
@@ -1781,10 +1789,18 @@ function buildActionPose(
         backForearmAngle: lerp(0.85, 1.88, riseFree),
         frontUpperArmAngle: lerp(0.40, 0.34, riseFree),
         frontForearmAngle: lerp(0.92, 1.82, riseFree),
+        ...(gripActive
+          ? {
+              backHandTarget: { x: stoneX - 16, y: stoneY + 12 },
+              frontHandTarget: { x: stoneX + 18, y: stoneY + 10 },
+              backElbowBend: -1 as const,
+              frontElbowBend: -1 as const,
+            }
+          : {}),
         hipStaggerX: 6,
         shoulderStaggerX: 5,
         // Carry relief progress in phoneDim01 [0..1] so drawBurdenStone places rock on floor!
-        phoneDim01: smoothstep(clamp01((beat - 0.22) / 0.32)),
+        phoneDim01: drop01,
       };
       break;
     }
@@ -1890,31 +1906,55 @@ function buildActionPose(
     case "plant_olive_sapling": {
       const tend = Math.sin(t * 2.8) * 5;
       const grow = rangeT(beat, 0.05, 0.85);
-      const pelvis: Vec2 = { x: -24, y: -64 };
+      // Geometrically locked one-knee stance: backKnee (y=-7.6 + kneeR) and frontAnkle (y=-8.5 + sole) rest flush on floorY!
+      const pelvis: Vec2 = { x: -24, y: -92 };
       pose = {
         pelvis,
-        lowerSpineAngle: 0.28 + breath * 0.014,
-        upperSpineAngle: 0.46 + breath * 0.018,
+        lowerSpineAngle: 0.30 + breath * 0.014,
+        upperSpineAngle: 0.48 + breath * 0.018,
         headAngle: 0.44 - grow * 0.10,
-        // One-knee planting stance: back knee grounded near floor, front foot planted forward!
-        backThighAngle: 0.42,
-        backShinAngle: -1.48,
-        frontThighAngle: 1.18,
-        frontShinAngle: -0.22,
-        backFootPitch: 1.02,
+        backThighAngle: -0.12,
+        backShinAngle: -1.56,
+        frontThighAngle: 1.54,
+        frontShinAngle: -0.05,
+        backFootPitch: 0.08,
         frontFootPitch: 0,
         backUpperArmAngle: 0,
         backForearmAngle: 0,
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
-        backHandTarget: { x: 48, y: -22 + tend * 0.5 },
-        frontHandTarget: { x: 56, y: -28 - tend * 0.5 },
+        backHandTarget: { x: 54, y: -14 + tend * 0.4 },
+        frontHandTarget: { x: 64, y: -18 - tend * 0.4 },
         backElbowBend: -1,
         frontElbowBend: -1,
         hipStaggerX: 7,
         shoulderStaggerX: 5,
+        groundIncludeKnees: true,
         kneelBlend: 0.65,
         mushafTurn01: grow,
+      };
+      break;
+    }
+
+    default: {
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4);
+      pose = {
+        pelvis: { x: 0, y: pelvisY },
+        lowerSpineAngle: 0.03 + breath * 0.012,
+        upperSpineAngle: 0.05 + breath * 0.015,
+        headAngle: 0.04 + breath * 0.01,
+        backThighAngle: 0.06,
+        backShinAngle: -0.06,
+        frontThighAngle: 0.10,
+        frontShinAngle: -0.08,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: -0.06,
+        backForearmAngle: 0.24,
+        frontUpperArmAngle: 0.08,
+        frontForearmAngle: 0.32,
+        hipStaggerX: 5,
+        shoulderStaggerX: 4,
       };
       break;
     }
@@ -3892,10 +3932,11 @@ function drawSadaqahBoxProp(
   const dropPhase = clamp01((beatProgress01 - 0.46) / 0.28);
   if (dropPhase < 0.98) {
     const coinX = lerp(sk.frontHand.x + f * 6 * s, chestX, smoothstep(clamp01(beatProgress01 / 0.48)));
+    const coinStartY = sk.frontHand.y - 2 * s;
     const coinY =
       beatProgress01 < 0.46
-        ? sk.frontHand.y - 2 * s
-        : lerp(slotY - 14 * s, slotY + 14 * s, dropPhase * dropPhase);
+        ? coinStartY
+        : lerp(coinStartY, slotY + 14 * s, dropPhase * dropPhase);
     const glowR = 26 * s;
     const g = ctx.createRadialGradient(coinX, coinY, 2 * s, coinX, coinY, glowR);
     g.addColorStop(0, "rgba(255, 238, 164, 0.72)");
@@ -4008,12 +4049,14 @@ function drawBrotherCompanionProp(
     ctx.fillStyle = "rgba(8, 12, 20, 0.28)";
     ctx.fill();
   }
-  traceRoundedRect(ctx, seatX - benchW * 0.45, benchTopY + 10 * s, 14 * s, 66 * s, 3 * s);
-  traceRoundedRect(ctx, seatX + benchW * 0.32, benchTopY + 10 * s, 14 * s, 66 * s, 3 * s);
   ctx.fillStyle = isVoid ? "rgba(200, 214, 236, 0.25)" : "#8C857B";
-  ctx.fill();
   ctx.strokeStyle = isVoid ? "rgba(232, 242, 255, 0.55)" : INK_COLOR;
   ctx.lineWidth = Math.max(1.5, ow * 0.85);
+  traceRoundedRect(ctx, seatX - benchW * 0.45, benchTopY + 10 * s, 14 * s, 66 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, seatX + benchW * 0.32, benchTopY + 10 * s, 14 * s, 66 * s, 3 * s);
+  ctx.fill();
   ctx.stroke();
 
   traceRoundedRect(ctx, seatX - benchW * 0.55, benchTopY, benchW * 1.1, 13 * s, 4 * s);
@@ -4165,12 +4208,14 @@ function drawScholarDeskProp(
   ctx.fill();
 
   // 2. Carved walnut low floor desk grounded on floorY
-  traceRoundedRect(ctx, deskX - deskW * 0.44, deskTopY + 9 * s, 12 * s, 45 * s, 3 * s);
-  traceRoundedRect(ctx, deskX + deskW * 0.32, deskTopY + 9 * s, 12 * s, 45 * s, 3 * s);
   ctx.fillStyle = isVoid ? "rgba(182, 144, 102, 0.46)" : "#56351E";
-  ctx.fill();
   ctx.strokeStyle = isVoid ? "rgba(236, 206, 152, 0.72)" : INK_COLOR;
   ctx.lineWidth = ow;
+  traceRoundedRect(ctx, deskX - deskW * 0.44, deskTopY + 9 * s, 12 * s, 45 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, deskX + deskW * 0.32, deskTopY + 9 * s, 12 * s, 45 * s, 3 * s);
+  ctx.fill();
   ctx.stroke();
 
   traceRoundedRect(ctx, deskX - deskW * 0.5, deskTopY, deskW, 11 * s, 3.5 * s);
@@ -4277,13 +4322,17 @@ function drawHospitalityTrayProp(
   ctx.save();
 
   // 1. Low brass tray stand on floorY
-  traceRoundedRect(ctx, trayX - 30 * s, trayY + 6 * s, 8 * s, 10 * s, 2 * s);
-  traceRoundedRect(ctx, trayX + 22 * s, trayY + 6 * s, 8 * s, 10 * s, 2 * s);
-  traceRoundedRect(ctx, trayX - 38 * s, trayY, 76 * s, 7 * s, 3 * s);
   ctx.fillStyle = isVoid ? "rgba(238, 204, 124, 0.65)" : "#D59F3B";
-  ctx.fill();
   ctx.strokeStyle = isVoid ? "rgba(255, 236, 178, 0.85)" : INK_COLOR;
   ctx.lineWidth = ow;
+  traceRoundedRect(ctx, trayX - 30 * s, trayY + 6 * s, 8 * s, 10 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, trayX + 22 * s, trayY + 6 * s, 8 * s, 10 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, trayX - 38 * s, trayY, 76 * s, 7 * s, 3 * s);
+  ctx.fill();
   ctx.stroke();
 
   // 2. Two delicate clear tea glasses (`istikan`) on the tray
@@ -5126,7 +5175,10 @@ function appendFullSilhouettePath(
   appendTaperedCapsule(ctx, sk.backElbow, sk.armElbowR * (hasSleeves ? 1.34 : 1), sk.backHand, sk.armHandR);
   appendTaperedCapsule(ctx, sk.frontShoulder, sk.armShoulderR * (hasSleeves ? 1.24 : 1), sk.frontElbow, sk.armElbowR * (hasSleeves ? 1.34 : 1));
   appendTaperedCapsule(ctx, sk.frontElbow, sk.armElbowR * (hasSleeves ? 1.34 : 1), sk.frontHand, sk.armHandR);
-  ctx.moveTo(sk.headCenter.x + sk.headRx, sk.headCenter.y);
+  ctx.moveTo(
+    sk.headCenter.x + sk.headRx * Math.cos(sk.headAngleWorld),
+    sk.headCenter.y + sk.headRx * Math.sin(sk.headAngleWorld),
+  );
   ctx.ellipse(
     sk.headCenter.x,
     sk.headCenter.y,
@@ -5182,7 +5234,7 @@ function drawFloorReflection(
     ctx.shadowColor = "rgba(255, 255, 255, 0.18)";
     ctx.shadowBlur = 10 * s;
   }
-  ctx.fill("evenodd");
+  ctx.fill("nonzero");
   ctx.restore();
 
   if (style === "void_glow") {
@@ -5902,7 +5954,13 @@ export function drawSabr2DPrayerRow(
     tSec: number;
     style: Sabr2DRenderStyle;
     count?: number;
-    action?: "stand_humble" | "salah_ruku_sujood" | "salah_qiyam" | "salah_ruku" | "salah_sujood";
+    action?:
+      | "stand_humble"
+      | "salah_ruku_sujood"
+      | "salah_qiyam"
+      | "salah_ruku"
+      | "salah_sujood"
+      | "salah_jalsah";
     kufiColors?: Sabr2DKufiColor[];
   },
 ): void {
@@ -6103,6 +6161,7 @@ export function drawSabr2DLiveKinematicActor(
     garmentColor?: Sabr2DGarmentColor;
     garmentMode?: Sabr2DGarmentMode;
     drawReflection?: boolean;
+    suppressPrayerMat?: boolean;
     pose: Sabr2DLiveKinematicPose;
   },
 ): Sabr2DLiveActorAnchors {
@@ -6125,6 +6184,7 @@ export function drawSabr2DLiveKinematicActor(
     loco === "salah_sujood" ||
     loco === "salah_jalsah"
   ) {
+    const salahProp: Sabr2DPropId = opts.suppressPrayerMat ? "none" : "prayer_mat";
     const salahOpts: Sabr2DActorDrawOptions = {
       x: opts.x,
       floorY: opts.floorY,
@@ -6134,20 +6194,20 @@ export function drawSabr2DLiveKinematicActor(
       beatProgress01: p,
       style,
       action: loco,
-      prop: "prayer_mat",
+      prop: salahProp,
       kufiColor,
       garmentColor: opts.garmentColor,
       garmentMode: "flowing_thobe",
       voiceEnergy: voice,
       drawReflection: opts.drawReflection,
     };
-    const salahPose = buildActionPose(loco, t, p, voice, undefined, undefined, "prayer_mat");
+    const salahPose = buildActionPose(loco, t, p, voice, undefined, undefined, salahProp);
     const sk = computeWorldSkeleton(salahPose, salahOpts);
     if (ctx) {
       ctx.save();
       try {
-        if (style === "void_glow") drawVoidGlowActor(ctx, sk, salahOpts, "prayer_mat", kufiColor);
-        else drawCelOutlinedActor(ctx, sk, salahOpts, "prayer_mat", kufiColor);
+        if (style === "void_glow") drawVoidGlowActor(ctx, sk, salahOpts, salahProp, kufiColor);
+        else drawCelOutlinedActor(ctx, sk, salahOpts, salahProp, kufiColor);
       } finally {
         ctx.restore();
       }
@@ -6178,6 +6238,10 @@ export function drawSabr2DLiveKinematicActor(
     0.65,
   );
   const spread = clamp(Number.isFinite(live.strideSpread) ? (live.strideSpread as number) : 22, 6, 56);
+  const seatH =
+    loco === "sit"
+      ? clamp(Number.isFinite(live.seatHeight) ? (live.seatHeight as number) : 0, 0, 95)
+      : 0;
 
   let resolvedX = opts.x;
   let resolvedFacing: 1 | -1 = facing;
@@ -6237,17 +6301,17 @@ export function drawSabr2DLiveKinematicActor(
     };
   } else if (loco === "kneel") {
     const k = clamp01(live.crouch !== undefined ? live.crouch : 1);
-    const pelvisY = lerp(-167, -86, k);
+    const pelvisY = lerp(-167, -92, k);
     pose = {
       pelvis: { x: lerp(0, -14, k), y: pelvisY },
       lowerSpineAngle: lean * 0.65,
       upperSpineAngle: lean + breath * 0.018,
       headAngle: headTilt + voice * 0.02,
-      backThighAngle: lerp(-0.10, -0.05, k),
-      backShinAngle: lerp(-0.08, -1.48, k),
-      frontThighAngle: lerp(0.12, 1.18, k),
-      frontShinAngle: lerp(0.10, -0.05, k),
-      backFootPitch: lerp(0, 1.12, k),
+      backThighAngle: lerp(0.06, -0.12, k),
+      backShinAngle: lerp(-0.08, -1.56, k),
+      frontThighAngle: lerp(0.14, 1.54, k),
+      frontShinAngle: lerp(-0.10, -0.05, k),
+      backFootPitch: lerp(0, 0.08, k),
       frontFootPitch: 0,
       backUpperArmAngle: 0.16,
       backForearmAngle: 0.62,
@@ -6256,9 +6320,9 @@ export function drawSabr2DLiveKinematicActor(
       hipStaggerX: 6,
       shoulderStaggerX: 5,
       kneelBlend: k * 0.65,
+      groundIncludeKnees: k > 0.5,
     };
   } else if (loco === "sit") {
-    const seatH = clamp(Number.isFinite(live.seatHeight) ? (live.seatHeight as number) : 0, 0, 95);
     if (seatH > 18) {
       // Seated on bench / chair / ledge with thighs horizontal forward and shins dropping cleanly vertical to floorY
       const pelvisY = -78 - seatH * 0.55;
@@ -6340,7 +6404,7 @@ export function drawSabr2DLiveKinematicActor(
     tSec: t,
     beatProgress01: p,
     style,
-    action: "stand_humble",
+    action: loco === "sit" && seatH > 18 ? "sit_bench_wait" : "stand_humble",
     prop: "none",
     kufiColor,
     garmentColor: opts.garmentColor,

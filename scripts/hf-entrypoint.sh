@@ -26,6 +26,13 @@ if [ -f "/app/scripts/tiktok_uploader_api.py" ] && command -v uvicorn >/dev/null
     done
   ) &
   echo "✅ Started local TikTok Direct Uploader daemon (127.0.0.1:8787)"
+  for i in 1 2 3 4 5 6 7 8; do
+    if command -v curl >/dev/null 2>&1 && curl -sf http://127.0.0.1:8787/health >/dev/null 2>&1; then
+      echo "✅ TikTok Direct Uploader daemon healthy on 127.0.0.1:8787"
+      break
+    fi
+    sleep 1
+  done
 fi
 
 exec node /app/.output/server/index.mjs

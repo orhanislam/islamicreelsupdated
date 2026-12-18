@@ -436,26 +436,29 @@ export async function acquireHeavyResourceSlot(
     st.activeHolder = null;
   }
 
-  const grant = (): (() => void) => {
-    const holder = { kind, label, acquiredAt: Date.now() };
+  const grant = (grantKind: HeavyWorkloadKind, grantLabel: string): (() => void) => {
+    const holder = { kind: grantKind, label: grantLabel, acquiredAt: Date.now() };
     st.activeHolder = holder;
     st.totalAcquisitions++;
     let released = false;
     return () => {
       if (released) return;
       released = true;
-      if (st.activeHolder === holder) {
-        st.activeHolder = null;
+      // If this lock was already auto-evicted due to maxHoldMs, do NOT release
+      // or hand off another active holder's lock (prevents concurrent OOM).
+      if (st.activeHolder !== holder) {
+        return;
       }
+      st.activeHolder = null;
       const next = st.queue.shift();
       if (next) {
-        next.resolve(grant());
+        next.resolve(grant(next.kind, next.label));
       }
     };
   };
 
   if (!st.activeHolder) {
-    return grant();
+    return grant(kind, label);
   }
 
   console.log(
@@ -914,8 +917,13 @@ export async function inspectTikTokCookiesHealth(customPath?: string): Promise<T
   let earliestAuthExpSec = Infinity;
 
   for (const line of raw.split(/\r?\n/)) {
-    const s = line.trim();
-    if (!s || s.startsWith("#")) continue;
+    let s = line.trim();
+    if (!s) continue;
+    if (s.startsWith("#HttpOnly_")) {
+      s = s.slice("#HttpOnly_".length);
+    } else if (s.startsWith("#")) {
+      continue;
+    }
     const parts = s.split("\t");
     if (parts.length < 7) continue;
     cookieCount++;

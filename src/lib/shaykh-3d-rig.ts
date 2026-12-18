@@ -488,7 +488,7 @@ function enqueue3DShaykhActor(
     draw: () => {
       if (reflectiveFloor) {
         ctx.save();
-        ctx.globalAlpha = 0.14;
+        ctx.globalAlpha *= 0.14;
         drawShadedCapsule(
           ctx,
           proj(wx, -0.05, wz),
@@ -796,8 +796,8 @@ function enqueue3DShaykhActor(
       const h1 = proj(...bPt(Math.sin(a1) * 0.345, hemY(a1), Math.cos(a1) * 0.225 + 0.01));
       const m1 = proj(...bPt(Math.sin(a1) * 0.285, 0.585, Math.cos(a1) * 0.192 + 0.02));
       const m0 = proj(...bPt(Math.sin(a0) * 0.285, 0.585, Math.cos(a0) * 0.192 + 0.02));
-      const c1 = proj(...bPt(Math.sin(a1 * 0.4) * 0.115, headY + 0.125, headZ + Math.cos(a1) * 0.122));
-      const c0 = proj(...bPt(Math.sin(a0 * 0.4) * 0.115, headY + 0.125, headZ + Math.cos(a0) * 0.122));
+      const c1 = proj(...bPt(Math.sin(a1) * 0.115, headY + 0.125, headZ + Math.cos(a1) * 0.122));
+      const c0 = proj(...bPt(Math.sin(a0) * 0.115, headY + 0.125, headZ + Math.cos(a0) * 0.122));
 
       const shade = Math.sin(aM + yaw - 0.6) > -0.2 ? bodyBase : "#E2D6D8";
 

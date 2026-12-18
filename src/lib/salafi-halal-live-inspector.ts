@@ -74,8 +74,8 @@ export interface SalafiLiveInspectionReport {
 const PROPHET_ANGEL_SAHABAH_DIVINE_RE =
   /(пророк|пратеник|пейгамбер|мухаммед|мухаммад|ибрахим|муса|иса|юсуф|нух|адам|дауд|сюлейман|сулейман|юнус|якуб|аюб|айюб|исмаил|исхак|закария|яхя|лут|шуайб|салих|худ|иляс|идри[сз]|ﷺ|с\.а\.с\.|мир\s+да\s+бъде\s+с\s+него|мир\s+нему|саллаллаху|алейхи\s+(?:ва|ве|уа)\s+селлем|ангел|джибрил|микаил|мелек|меляик|исрафил|азраил|маляик|арш|тронът\s+на\s+аллах|трона\s+на\s+аллах|ликът\s+на\s+аллах|лика\s+на\s+аллах|лицето\s+на\s+аллах|ръката\s+на\s+аллах|същността\s+на\s+аллах|сподвижни|радияллаху|аллах\s+да\s+е\s+доволен|(?:а|е)бу\s+(?:бакр|бекр|хур[ае]йра)|умар\s+ибн|усман\s+ибн|али\s+ибн|ибн\s+умар|ибн\s+аббас|ибн\s+масуд|анас\s+ибн|муаз\s+ибн|аиша|хадиджа|фатима|\[КОРАН_ИНТРО\])/iu;
 
-const COMMERCIAL_FORBIDDEN_RELIGION_OR_OATH_RE =
-  /(коран|(?<!\p{L})сура(?:та)?(?!\p{L})|(?<!\p{L})аят(?:а|ът|и|ите)?(?!\p{L})|хадис|бухари|муслим|тирмизи|пророк|пратеник|аллах|иншааллах|машааллах|субханаллах|алхамдулиллах|валлахи|биллахи|кълна\s+се|бога\s+ми|джамия|мечеть|михраб|минаре|намаз|дуа|садака|ахирет|дженет|дженнем|сунна|шариат|ﷺ|\b(?:quran|hadith|prophet|allah|mosque|mihrab|minaret|salah|mushaf|wallahi)\b|[\u0600-\u06FF])/iu;
+export const COMMERCIAL_FORBIDDEN_RELIGION_OR_OATH_RE =
+  /(коран|(?<!\p{L})сура(?:та)?(?!\p{L})|(?<!\p{L})аят(?:а|ът|и|ите)?(?!\p{L})|хадис|бухари|муслим|тирмизи|навауи|пророк|пратеник|пейгамбер|мухаммед|мухаммад|аллах|иншааллах|машааллах|субханаллах|алхамдулиллах|валлахи|уаллахи|биллахи|кълна\s+се|бога\s+ми|джамия|мечеть|михраб|минаре|намаз|(?<!\p{L})дуа(?:та)?(?!\p{L})|садака|сподвижни|сахаб|ангел|джибрил|ахирет|дженет|джанна|джехеннем|джаханнам|дженнем|таухид|ширк|бид['’]?а|сунна|шариат|ﷺ|с\.а\.с\.|саллаллаху|\b(?:quran|hadith|prophet|allah|mosque|mihrab|minaret|salah|mushaf|wallahi)\b|[\u0600-\u06FF])/iu;
 
 const UNIVERSAL_CODE_HARAM_RULES: ReadonlyArray<{
   re: RegExp;
@@ -84,14 +84,14 @@ const UNIVERSAL_CODE_HARAM_RULES: ReadonlyArray<{
   fixInstructionEn: string;
 }> = [
   {
-    re: /\b(?:eye|eyes|eyebrow|eyebrows|eyelash|pupil|pupils|iris|nostril|nose|mouth|lips|smile|smiling|ear|ears|finger|fingers|toes|facial|face|faces|beard|mustache|portrait)\b|(?:очи|вежди|мигли|зениц|устни|усмивк|пръсти\s+на\s+ръце)/iu,
+    re: /\b(?:eye|eyes|eyebrow|eyebrows|eyelash|pupil|pupils|iris|nostril|nose|mouth|lips|smile|smiling|ear|ears|finger|fingers|toes|facial|face|faces|beard|mustache|portrait)\b|(?<!\p{L})(?:очи(?:те)?|вежди(?:те)?|мигли(?:те)?|зениц\p{L}*|устни(?:те)?|усмивк\p{L}*|пръсти\s+на\s+ръце(?:те)?)(?!\p{L})/iu,
     category: "facial_or_anatomical_taswir",
     violationBg: "Засечени са забранени лицеви черти или анатомични детайли (тасуир).",
     fixInstructionEn:
       "Remove ALL facial features, eyes, eyebrows, nose, mouth, lips, smile, ears, beard, or fingers. Characters MUST be rendered ONLY via api.poseActor / api.poseHero with a 100% blank smooth faceless head!",
   },
   {
-    re: /\b(?:woman|women|girl|girls|female|lady|ladies|princess|queen|bride|hijab|niqab|bikini|skirt|dress_female|girlfriend|wife_figure)\b|(?:жена|жени|момиче|дами|булка)/iu,
+    re: /\b(?:woman|women|girl|girls|female|lady|ladies|princess|queen|bride|hijab|niqab|bikini|skirt|dress_female|girlfriend|wife_figure)\b|(?<!\p{L})(?:жена(?:та)?|жени(?:те)?|момиче(?:то|та|тата)?|дами(?:те)?|булка(?:та)?)(?!\p{L})/iu,
     category: "female_or_awrah",
     violationBg: "Засечено е изобразяване на женска фигура.",
     fixInstructionEn:
@@ -105,25 +105,43 @@ const UNIVERSAL_CODE_HARAM_RULES: ReadonlyArray<{
       "Remove ALL animals, birds, butterflies, fish, or insects. Replace with inanimate nature such as wind-swept olive leaves, light motes, rain droplets, stars, or clouds.",
   },
   {
-    re: /(?:tasbih|tasbeeh|misbaha|subhah|rosary|prayer_?beads?|beads_?chain|worry_?beads?|тасбих|мисбаха|броениц)/iu,
+    re: /(?:tasbih|tasbeeh|misbaha|subhah|rosary|prayer_?beads?|beads_?chain|worry_?beads?|(?<!\p{L})(?:тасбих|мисбаха|броениц\p{L}*)(?!\p{L}))/iu,
     category: "bidah_tasbih_beads",
     violationBg: "Засечена е броеница (тасбих / мисбаха).",
     fixInstructionEn:
       "Remove ALL prayer beads, tasbih, misbaha, or chains of small beads. Replace with raised open faceless hands in Dua, an open Mushaf on a wooden rehal, or rising golden light motes.",
   },
   {
-    re: /(?:aladdin|genie|magic_?lamp|oil_?lamp|jinn_?lamp|evil_?eye|nazar|amulet|talisman|pentagram|zodiac|horoscope|tarot|crucifix|christian_?cross|buddha|idol|idols|statue|skull|skeleton|аладин|вълшебна\s+лампа|назар|синьо\s+око|амулет|талисман|зодия|хороскоп|кръст|идол|статуя|череп)/iu,
+    re: /(?:aladdin|genie|magic_?lamp|oil_?lamp|jinn_?lamp|evil_?eye|nazar|amulet|talisman|pentagram|zodiac|horoscope|tarot|crucifix|christian_?cross|buddha|idol|idols|statue|skull|skeleton|аладин|вълшебна\s+лампа|(?<!\p{L})(?:назар|синьо\s+око|амулет\p{L}*|талисман\p{L}*|зодия\p{L}*|хороскоп\p{L}*|кръст(?:ът|а|ове|че)?|идол\p{L}*|статуя\p{L}*|череп\p{L}*)(?!\p{L}))/iu,
     category: "shirk_magic_or_non_islamic",
     violationBg: "Засечен е окултен, магически или неислямски символ (ширк/суеверие).",
     fixInstructionEn:
       "Remove ALL magic/Aladdin lamps, evil-eye/nazar, amulets, crosses, statues/idols, zodiac symbols, or skulls. Use ONLY clean architectural hanging mosque lanterns, geometric Islamic stars, olive trees, or clean everyday objects.",
   },
   {
-    re: /\b(?:guitar|violin|piano|drum|drums|flute|oud|lute|harp|trumpet|saxophone|music_?note|musical_?note|treble_?clef|disco|dancing|dancer)\b|(?:китара|цигулка|пиано|барабан|флейта|музикални?\s+нот|танцува)/iu,
+    re: /\b(?:guitar|violin|piano|drum|drums|flute|oud_?instrument|arabic_?oud|lute|harp|trumpet|saxophone|music_?note|musical_?note|treble_?clef|disco|dancing|dancer)\b|(?<!\p{L})(?:китара\p{L}*|цигулк\p{L}*|пиано|барабан\p{L}*|флейт\p{L}*|музикални?\s+нот\p{L}*|танцува\p{L}*)(?!\p{L})/iu,
     category: "music_or_dance",
     violationBg: "Засечени са музикални инструменти, ноти или танци.",
     fixInstructionEn:
       "Remove ALL musical instruments, musical notes, clefs, or dancing motions. Keep all visuals dignified, calm, and 100% free of music references.",
+  },
+];
+
+// Spoken/caption text rules must NEVER false-positive on legitimate Bulgarian Salafi Da'wah vocabulary
+// (e.g. anti-shirk warnings about "амулет/синьо око", verbal dhikr "тасбих", Sahih hadiths about
+// "птиците" or "усмивката е садака", or unrelated substrings like "почивка", "очистване", "положена", "кръстопът").
+const UNIVERSAL_TEXT_HARAM_RULES: ReadonlyArray<{
+  re: RegExp;
+  category: SalafiHaramCategory;
+  violationBg: string;
+  fixInstructionEn: string;
+}> = [
+  {
+    re: /\b(?:guitar|violin|piano|drum|drums|flute|lute|harp|trumpet|saxophone|music_?note|musical_?note|treble_?clef|disco|dancing|dancer)\b|(?<!\p{L})(?:китара\p{L}*|цигулк\p{L}*|пиано|барабан\p{L}*|флейт\p{L}*|музикални?\s+нот\p{L}*|танцува\p{L}*)(?!\p{L})/iu,
+    category: "music_or_dance",
+    violationBg: "Засечени са музикални инструменти, ноти или танци в текста.",
+    fixInstructionEn:
+      "Remove ALL musical instruments, musical notes, clefs, or dancing references from captions and narration.",
   },
 ];
 
@@ -137,17 +155,35 @@ export function inspectSalafiCodeAndTextDeterministically(params: {
 }): SalafiBeatViolation[] {
   const { mode, beatIndex, code, spokenText = "", badgeOrCaptionText = "", allowActor } = params;
   const violations: SalafiBeatViolation[] = [];
+  const hasCode = code.trim().length > 0;
 
-  for (const rule of UNIVERSAL_CODE_HARAM_RULES) {
-    if (rule.re.test(code) || (badgeOrCaptionText && rule.re.test(badgeOrCaptionText))) {
-      violations.push({
-        beatIndex,
-        haramCategory: rule.category,
-        isHaram: true,
-        source: "code_firewall",
-        violationBg: rule.violationBg,
-        fixInstructionEn: rule.fixInstructionEn,
-      });
+  if (hasCode) {
+    for (const rule of UNIVERSAL_CODE_HARAM_RULES) {
+      if (rule.re.test(code)) {
+        violations.push({
+          beatIndex,
+          haramCategory: rule.category,
+          isHaram: true,
+          source: "code_firewall",
+          violationBg: rule.violationBg,
+          fixInstructionEn: rule.fixInstructionEn,
+        });
+      }
+    }
+  }
+
+  if (badgeOrCaptionText) {
+    for (const rule of UNIVERSAL_TEXT_HARAM_RULES) {
+      if (rule.re.test(badgeOrCaptionText) && !violations.some((v) => v.haramCategory === rule.category)) {
+        violations.push({
+          beatIndex,
+          haramCategory: rule.category,
+          isHaram: true,
+          source: "code_firewall",
+          violationBg: rule.violationBg,
+          fixInstructionEn: rule.fixInstructionEn,
+        });
+      }
     }
   }
 

@@ -246,7 +246,7 @@ export function drawSabrMinimalistFigure(
   }
 
   ctx.save();
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha *= alpha;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -582,7 +582,7 @@ export function drawSafiDeenWhiteThobeBeliever(
   const h = 235 * scale;
 
   ctx.save();
-  ctx.globalAlpha = clamp01(opts.alpha ?? 1);
+  ctx.globalAlpha *= clamp01(opts.alpha ?? 1);
   ctx.translate(cx + sway, groundY);
 
   const shGrad = ctx.createRadialGradient(0, 4 * scale, 8 * scale, 0, 4 * scale, 72 * scale);

@@ -177,8 +177,9 @@ async def upload_tiktok(payload: UploadPayload):
         first_ln, rest_ln = body_paragraphs.split("\n", 1)
         body_paragraphs = f"{first_ln.strip()}\n\n✦ ✦ ✦\n\n{rest_ln.strip()}"
 
-    body_paragraphs = body_paragraphs[:2000].strip()
     tags_line = " ".join(hashtags)
+    max_body_len = max(200, 2190 - (len(tags_line) + 2 if tags_line else 0))
+    body_paragraphs = body_paragraphs[:max_body_len].strip()
     desc = f"{body_paragraphs}\n\n{tags_line}".strip() if tags_line else body_paragraphs
 
     async with upload_lock:
@@ -206,8 +207,25 @@ async def upload_tiktok(payload: UploadPayload):
                 start_new_session=True,
             )
             upload_timeout_sec = max(60, int(os.environ.get("TIKTOK_UPLOAD_TIMEOUT_SEC", "300")))
+            stdout_chunks: list[bytes] = []
+            stderr_chunks: list[bytes] = []
+
+            async def _drain(stream, bucket: list[bytes]):
+                if not stream:
+                    return
+                while True:
+                    chunk = await stream.readline()
+                    if not chunk:
+                        break
+                    bucket.append(chunk)
+
+            drain_out = asyncio.create_task(_drain(proc.stdout, stdout_chunks))
+            drain_err = asyncio.create_task(_drain(proc.stderr, stderr_chunks))
             try:
-                stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=upload_timeout_sec)
+                await asyncio.wait_for(
+                    asyncio.gather(proc.wait(), drain_out, drain_err),
+                    timeout=upload_timeout_sec,
+                )
             except asyncio.TimeoutError:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
@@ -217,13 +235,25 @@ async def upload_tiktok(payload: UploadPayload):
                     await asyncio.wait_for(proc.wait(), timeout=5)
                 except Exception:
                     pass
+                for t_task in (drain_out, drain_err):
+                    if not t_task.done():
+                        t_task.cancel()
+                partial_out = b"".join(stdout_chunks).decode("utf-8", "replace")
+                if "__POST_CLICKED__" in partial_out:
+                    return {
+                        "ok": False,
+                        "error": (
+                            f"Бутонът Post беше натиснат, но качването в TikTok превиши лимита от "
+                            f"{upload_timeout_sec}s (timeout) — спирам повторен опит за да няма дублиране."
+                        ),
+                    }
                 return {
                     "ok": False,
                     "error": f"Качването в TikTok превиши лимита от {upload_timeout_sec}s (timeout).",
                 }
 
-            out_txt = stdout_b.decode("utf-8", "replace")
-            err_txt = stderr_b.decode("utf-8", "replace")
+            out_txt = b"".join(stdout_chunks).decode("utf-8", "replace")
+            err_txt = b"".join(stderr_chunks).decode("utf-8", "replace")
             if out_txt.strip():
                 print("[tiktok-direct STDOUT]", out_txt[-1200:], flush=True)
             if err_txt.strip():

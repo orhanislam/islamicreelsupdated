@@ -209,8 +209,10 @@ function PublicVideosArchivePage() {
                     <Clock className="h-3 w-3 text-amber-400" />
                     {v.durationSec} сек.
                   </span>
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-400/60 bg-black/65 text-amber-300 shadow-lg transition group-hover:scale-110">
-                    <Play className="h-5 w-5 fill-current" />
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-400/60 bg-black/65 text-amber-300 shadow-lg transition group-hover:scale-110">
+                      <Play className="h-5 w-5 fill-current" />
+                    </div>
                   </div>
                 </Link>
 

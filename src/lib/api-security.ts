@@ -557,16 +557,55 @@ export function detectMediaMagicBytes(
 
 const AUTH_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const AUTH_MAX_FAILURES = 8;
+const AUTH_GLOBAL_MAX_FAILURES = 40;
 const MAX_TRACKED_IPS = 1000;
 const authFailureTimestampsByIp = new Map<string, number[]>();
 
+function isLoopbackLikeIp(raw: string): boolean {
+  const ip = raw.trim().toLowerCase();
+  return (
+    ip === "local" ||
+    ip === "localhost" ||
+    ip === "127.0.0.1" ||
+    ip === "::1" ||
+    ip === "::ffff:127.0.0.1" ||
+    ip.startsWith("127.")
+  );
+}
+
 export function getClientIpFromRequest(request: Request): string {
   const cfIp = (request.headers.get("cf-connecting-ip") || "").trim();
-  if (cfIp) return cfIp.slice(0, 80);
+  const hasCfRay = Boolean((request.headers.get("cf-ray") || "").trim());
   const realIp = (request.headers.get("x-real-ip") || "").trim();
-  if (realIp) return realIp.slice(0, 80);
-  const xff = (request.headers.get("x-forwarded-for") || "").split(",")[0]?.trim();
-  if (xff) return xff.slice(0, 80);
+  const xffRaw = (request.headers.get("x-forwarded-for") || "").trim();
+  const xffHops = xffRaw
+    ? xffRaw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+  // Prefer rightmost hop appended by the trusted proxy; single-hop headers keep exact value
+  const xffIp = xffHops.length > 0 ? xffHops[xffHops.length - 1] : "";
+
+  let headerIp = "";
+  if (cfIp && hasCfRay) {
+    headerIp = cfIp.slice(0, 80);
+  } else if (realIp) {
+    headerIp = realIp.slice(0, 80);
+  } else if (xffIp) {
+    headerIp = xffIp.slice(0, 80);
+  } else if (cfIp) {
+    // Untrusted/standalone CF-Connecting-IP without cf-ray: never treat as exempt loopback
+    headerIp = cfIp.slice(0, 80);
+  }
+
+  if (headerIp) {
+    // Never allow client-supplied proxy headers to masquerade as exempt local/loopback IPs
+    if (isLoopbackLikeIp(headerIp)) {
+      return `hdr-loopback:${headerIp}`;
+    }
+    return headerIp;
+  }
   return "local";
 }
 
@@ -597,6 +636,26 @@ export function checkStudioAuthRateLimit(
       remainingAttempts: 0,
     };
   }
+
+  // Global sliding-window ceiling across distinct IPs to defeat header-spoofed IP rotation
+  let globalRecentCount = 0;
+  let globalOldest = nowMs;
+  for (const [trackedIp] of authFailureTimestampsByIp) {
+    const fresh = pruneWindow(trackedIp, nowMs);
+    globalRecentCount += fresh.length;
+    if (fresh.length > 0 && fresh[0] < globalOldest) {
+      globalOldest = fresh[0];
+    }
+  }
+  if (globalRecentCount >= AUTH_GLOBAL_MAX_FAILURES) {
+    const retryAfterSec = Math.max(1, Math.ceil((AUTH_WINDOW_MS - (nowMs - globalOldest)) / 1000));
+    return {
+      allowed: false,
+      retryAfterSec,
+      remainingAttempts: 0,
+    };
+  }
+
   return {
     allowed: true,
     retryAfterSec: 0,
@@ -869,8 +928,17 @@ export async function verifyStudioRequestAccess(request: Request): Promise<boole
   if (configuredKey.length < 6) return true;
 
   const url = new URL(request.url);
-  // Always allow internal loopback heartbeat calls (e.g. 127.0.0.1 /api/autopilot-bootstrap)
+  // Allow ONLY in-process synthetic loopback ticks (never external HTTP requests carrying Host/proxy headers)
+  const hasNetworkOrProxyHeader =
+    request.headers.has("host") ||
+    request.headers.has("x-forwarded-for") ||
+    request.headers.has("x-forwarded-host") ||
+    request.headers.has("x-forwarded-proto") ||
+    request.headers.has("cf-connecting-ip") ||
+    request.headers.has("x-real-ip") ||
+    request.headers.has("forwarded");
   if (
+    !hasNetworkOrProxyHeader &&
     (url.hostname === "127.0.0.1" || url.hostname === "localhost") &&
     url.pathname === "/api/autopilot-bootstrap"
   ) {

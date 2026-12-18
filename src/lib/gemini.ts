@@ -91,6 +91,7 @@ export interface GeminiUsageSummary {
 }
 
 const USD_TO_EUR_RATE = 0.93;
+const MAX_GEMINI_USAGE_CALLS = 2000;
 const geminiUsageCalls: GeminiUsageCallRecord[] = [];
 
 function getModelStandardRatesPerMillionUsd(model: string): {
@@ -141,12 +142,14 @@ export function detectServedServiceTier(
   json: any,
   requestedTier: GeminiServiceTier,
 ): GeminiServiceTier {
-  const hdr = res?.headers?.get?.("x-gemini-service-tier")?.trim().toLowerCase() || "";
+  const normalizeTier = (raw: string) =>
+    raw.trim().toLowerCase().replace(/^service_tier_/, "");
+  const hdr = normalizeTier(res?.headers?.get?.("x-gemini-service-tier") || "");
   if (hdr === "flex") return "flex";
   if (hdr === "standard" || hdr === "priority" || hdr === "default") return "standard";
-  const metaTier = String(json?.usageMetadata?.serviceTier || "").trim().toLowerCase();
+  const metaTier = normalizeTier(String(json?.usageMetadata?.serviceTier || ""));
   if (metaTier === "flex") return "flex";
-  if (metaTier === "standard" || metaTier === "priority") return "standard";
+  if (metaTier === "standard" || metaTier === "priority" || metaTier === "default") return "standard";
   return requestedTier;
 }
 
@@ -186,6 +189,9 @@ export function recordGeminiUsage(
     standardCostUsd,
   };
   geminiUsageCalls.push(rec);
+  if (geminiUsageCalls.length > MAX_GEMINI_USAGE_CALLS) {
+    geminiUsageCalls.splice(0, geminiUsageCalls.length - MAX_GEMINI_USAGE_CALLS);
+  }
   return rec;
 }
 
@@ -371,11 +377,15 @@ export async function geminiChat(
   if (!apiKeys.length) throw new Error("GEMINI_API_KEY не е конфигуриран в .env");
   let lastErrorMsg = "";
 
-  // Convert OpenAI messages to Gemini format
-  let systemInstruction: any = undefined;
+  // Convert OpenAI messages to Gemini format (preserve ALL system prompts instead of overwriting)
+  const systemParts: string[] = [];
   let contents = messages
     .filter((m) => {
-      if (m.role === "system") { systemInstruction = { parts: [{ text: m.content }] }; return false; }
+      if (m.role === "system") {
+        const sTxt = String(m.content || "").trim();
+        if (sTxt) systemParts.push(sTxt);
+        return false;
+      }
       return true;
     })
     .map((m) => {
@@ -385,6 +395,8 @@ export async function geminiChat(
         parts: [{ text: textContent }],
       };
     });
+  const systemInstruction =
+    systemParts.length > 0 ? { parts: [{ text: systemParts.join("\n\n") }] } : undefined;
 
   // Gemini requires strictly alternating roles. Collapse consecutive same-role messages.
   const collapsedContents: any[] = [];
@@ -463,13 +475,17 @@ export async function geminiChat(
       const attempt = await fetchWithModel(currentModel, currentKey).catch(() => null);
       const res = attempt?.res ?? null;
       if (res && res.ok) {
-        const json = await res.json();
-        const servedTier = detectServedServiceTier(res, json, attempt!.requestedTier);
-        recordGeminiUsage(currentModel, servedTier, json?.usageMetadata);
-        const content = extractNonThoughtText(json);
-        if (content) return content;
-      }
-      if (res) {
+        try {
+          const json = await res.json();
+          const servedTier = detectServedServiceTier(res, json, attempt!.requestedTier);
+          recordGeminiUsage(currentModel, servedTier, json?.usageMetadata);
+          const content = extractNonThoughtText(json);
+          if (content) return content;
+          lastErrorMsg = `[${currentModel}] empty response content`;
+        } catch (parseErr: any) {
+          lastErrorMsg = `[${currentModel}] invalid JSON: ${String(parseErr?.message || parseErr).slice(0, 120)}`;
+        }
+      } else if (res) {
         const txt = await res.text().catch(() => "");
         lastErrorMsg = `[${currentModel} статус ${res.status}] ${txt.slice(0, 150)}`;
         // Fail fast on HTTP 402 (depleted prepayment credits) — trying other models on the same key will also return 402
@@ -494,11 +510,18 @@ export async function geminiChat(
   ).catch(() => null);
   const retryRes = retryAttempt?.res ?? null;
   if (retryRes && retryRes.ok) {
-    const json = await retryRes.json();
-    const servedTier = detectServedServiceTier(retryRes, json, retryAttempt!.requestedTier);
-    recordGeminiUsage(fallbackRetryModel, servedTier, json?.usageMetadata);
-    const content = extractNonThoughtText(json);
-    if (content) return content;
+    try {
+      const json = await retryRes.json();
+      const servedTier = detectServedServiceTier(retryRes, json, retryAttempt!.requestedTier);
+      recordGeminiUsage(fallbackRetryModel, servedTier, json?.usageMetadata);
+      const content = extractNonThoughtText(json);
+      if (content) return content;
+    } catch (parseErr: any) {
+      lastErrorMsg = `[${fallbackRetryModel}] invalid retry JSON: ${String(parseErr?.message || parseErr).slice(0, 120)}`;
+    }
+  } else if (retryRes) {
+    const txt = await retryRes.text().catch(() => "");
+    lastErrorMsg = `[${fallbackRetryModel} статус ${retryRes.status}] ${txt.slice(0, 150)}`;
   }
 
   if (lastErrorMsg.includes("429") || lastErrorMsg.includes("quota") || lastErrorMsg.includes("ResourceExhausted")) {
@@ -563,9 +586,11 @@ export async function geminiImageAnalysis(
           const errTxt = await res.text().catch(() => "");
           lastErrorMsg = `${vModel}: ${res.status} ${res.statusText} - ${errTxt.slice(0, 150)}`;
           if (res.status === 402) {
-            throw new Error(
+            const billingErr = new Error(
               `Изчерпани са кредитите за Gemini API в Google AI Studio (статус 402). Заредете кредити на https://ai.studio/projects. (${lastErrorMsg})`,
             );
+            (billingErr as any).isGeminiBilling402 = true;
+            throw billingErr;
           }
           continue;
         }
@@ -575,7 +600,8 @@ export async function geminiImageAnalysis(
         const content = extractNonThoughtText(json);
         if (content) return content;
       } catch (e: any) {
-        lastErrorMsg = e.message;
+        if (e?.isGeminiBilling402) throw e;
+        lastErrorMsg = e?.message || String(e);
       }
     }
   }
@@ -656,22 +682,26 @@ export async function geminiGenerateImage(
         continue;
       }
 
-      if (res && res.ok) {
-        const json = await res.json();
-        const servedTier = detectServedServiceTier(res, json, attempt.requestedTier);
-        recordGeminiUsage(imgModel, servedTier, json?.usageMetadata);
-        const parts = json.candidates?.[0]?.content?.parts ?? [];
-        for (const p of parts) {
-          if (p.inlineData?.data) {
-            return {
-              base64: p.inlineData.data,
-              mimeType: p.inlineData.mimeType || "image/jpeg",
-              model: imgModel,
-            };
+      if (res.ok) {
+        try {
+          const json = await res.json();
+          const servedTier = detectServedServiceTier(res, json, attempt.requestedTier);
+          recordGeminiUsage(imgModel, servedTier, json?.usageMetadata);
+          const parts = json.candidates?.[0]?.content?.parts ?? [];
+          for (const p of parts) {
+            if (p.inlineData?.data) {
+              return {
+                base64: p.inlineData.data,
+                mimeType: p.inlineData.mimeType || "image/jpeg",
+                model: imgModel,
+              };
+            }
           }
+          lastError = `[${imgModel}] no image inlineData in response`;
+        } catch (parseErr: any) {
+          lastError = `[${imgModel}] invalid JSON: ${String(parseErr?.message || parseErr).slice(0, 120)}`;
         }
-      }
-      if (res) {
+      } else {
         const errTxt = await res.text().catch(() => "");
         lastError = `[${imgModel} статус ${res.status}] ${errTxt.slice(0, 150)}`;
         if (res.status === 402) {
@@ -718,11 +748,23 @@ ${ayahBounds.map(a => `
 `;
 
   try {
-    const rawResponse = await geminiChat("gemini-3.1-pro", [
-      { role: "user", content: promptText }
-    ], false);
-    
-    const jsonStr = rawResponse.replace(/```json/g, "").replace(/```/g, "").trim();
+    const rawResponse = await geminiChat(
+      "gemini-3.1-pro",
+      [{ role: "user", content: promptText }],
+      true,
+      false,
+      { role: "orchestrator" },
+    );
+
+    const fenced = rawResponse.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    let jsonStr = (fenced ? fenced[1] : rawResponse).trim();
+    if (!jsonStr.startsWith("[")) {
+      const startIdx = jsonStr.indexOf("[");
+      const endIdx = jsonStr.lastIndexOf("]");
+      if (startIdx !== -1 && endIdx > startIdx) {
+        jsonStr = jsonStr.slice(startIdx, endIdx + 1);
+      }
+    }
     const timings = JSON.parse(jsonStr);
     return Array.isArray(timings) ? timings : [];
   } catch (e) {

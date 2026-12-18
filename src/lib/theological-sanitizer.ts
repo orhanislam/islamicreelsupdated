@@ -80,7 +80,7 @@ export function sanitizeTheologicalRespect(text: string): string {
 
   // 5. Reverence for Allah: strictly eliminate casual "оня" when referring to the Creator
   s = s
-    .replace(/(?:търси|иска|зове|напомня\s+за)\s+оня\b/gi, "$1 своя Създател")
+    .replace(/(търси|иска|зове|напомня\s+за)\s+оня(?![\p{L}\p{N}])/giu, "$1 своя Създател")
     .replace(/(?<=^|[^\p{L}\p{N}])оня(?=[^\p{L}\p{N}]|$)/gui, "Аллах Всевишният")
     .replace(/(?<=^|[^\p{L}\p{N}])тоя(?=[^\p{L}\p{N}]|$)/gui, "този");
 
@@ -233,7 +233,7 @@ export function sanitizeTheologicalRespect(text: string): string {
   );
   s = s.replace(
     new RegExp(
-      `(\\bда\\s+(?:те|ти|Ви|ви|го|я|ги|ни|ми|му|й)\\s+)(${pluralVerbsPattern})${bEnd}`,
+      `(${bStart}да\\s+(?:те|ти|Ви|ви|го|я|ги|ни|ми|му|й)\\s+)(${pluralVerbsPattern})${bEnd}`,
       "gui",
     ),
     (_, prefix, v) => `${prefix}${verb3rdPersonMap[v.toLowerCase()] || "пази"}`,
@@ -282,7 +282,7 @@ export function sanitizeTheologicalRespect(text: string): string {
     .replace(/💡/gu, "💎")
     .replace(/💥/gu, "✨")
     .replace(/❤️/gu, "🤍")
-    .replace(/[🤲👉👆✍️👏🤝🙏🎶🎵🎼🕋]/gu, "")
+    .replace(/(?:✍\uFE0F?|[🤲👉👆👏🤝🙏🎶🎵🎼🕋])/gu, "")
     .replace(/[ \t]{2,}/g, " ");
 
   return s;

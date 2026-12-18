@@ -1258,21 +1258,15 @@ function solveFriendCharacterLocal(params: {
   const { actionId, localSec: t, progress01: p, voiceEnergy } = params;
   if (actionId === "hand_over_gift_box_friend") {
     const receive = smoothstep((p - 0.24) / 0.42);
-    return solveActingPoseLocal({
-      actionId: "gift_bubbles_eureka",
+    const base = solveActingPoseLocal({
+      actionId: "apply_rollon_golden_aura",
       localSec: t,
-      progress01: 0.75,
+      progress01: 0.2,
       voiceEnergy,
-    }).rigLocal && (() => {
-      const base = solveActingPoseLocal({
-        actionId: "apply_rollon_golden_aura",
-        localSec: t,
-        progress01: 0.2,
-        voiceEnergy,
-      }).rigLocal;
-      const fShoulder = base.frontShoulder;
-      const bShoulder = base.backShoulder;
-      const fArm = solveCinemaTwoBoneIK(
+    }).rigLocal;
+    const fShoulder = base.frontShoulder;
+    const bShoulder = base.backShoulder;
+    const fArm = solveCinemaTwoBoneIK(
         fShoulder,
         { x: lerp(26, 56, receive), y: lerp(-196, -218, receive) },
         UPPER_ARM_LEN,
@@ -1294,7 +1288,6 @@ function solveFriendCharacterLocal(params: {
         backElbow: bArm.mid,
         backHand: bArm.end,
       };
-    })();
   }
 
   // colleague_greet_compliment: Friend turns happily, leans in slightly & gives an impressed gesture!
@@ -3354,10 +3347,24 @@ export function renderNurCinemaStoryFrame(params: {
   if (!shots.length) return;
 
   let active = shots[shots.length - 1];
-  for (const s of shots) {
-    if (tSec >= s.startSec && tSec < s.endSec) {
-      active = s;
-      break;
+  if (tSec < shots[0].startSec) {
+    active = shots[0];
+  } else {
+    let matched = false;
+    for (const s of shots) {
+      if (tSec >= s.startSec && tSec < s.endSec) {
+        active = s;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      for (let i = 0; i < shots.length - 1; i++) {
+        if (tSec >= shots[i].endSec && tSec < shots[i + 1].startSec) {
+          active = shots[i];
+          break;
+        }
+      }
     }
   }
 
@@ -3387,7 +3394,11 @@ export function renderNurCinemaStoryFrame(params: {
               ? "rollon_glow"
               : "none";
 
-    const tau = localSec * stepHz;
+    const rawTau = localSec * stepHz;
+    const maxRoomTau = stationaryRoom
+      ? Math.max(0.5, (W - 180 - 215) / (STEP_STRIDE_LOCAL * heroScale))
+      : Infinity;
+    const tau = Math.min(rawTau, maxRoomTau);
     const solved = solveZeroSlipFilmWalkLocal({
       tau,
       voiceEnergy,
@@ -3396,9 +3407,9 @@ export function renderNurCinemaStoryFrame(params: {
     const worldWalkPx = solved.pelvisLocalX * heroScale;
 
     if (stationaryRoom) {
-      // STATIONARY ROOM CAMERA: cameraWorldX = 0, hero crosses room at EXACT 100% 1:1 world stride (0.00px slip!)
+      // STATIONARY ROOM CAMERA: cameraWorldX = 0, hero crosses room at EXACT 100% 1:1 world stride (0.00px slip!) within [180, W-180]
       cameraWorldX = 0;
-      screenHeroX = 215 + worldWalkPx;
+      screenHeroX = clamp(215 + worldWalkPx, 180, W - 180);
     } else {
       // OUTDOOR / CORRIDOR TRACKING CAMERA: floor tiles scroll at EXACT 100% 1:1 (worldWalkPx - deltaScreenX)!
       screenHeroX = 395 + Math.min(220, worldWalkPx * 0.16);
@@ -3575,6 +3586,8 @@ export interface NurLiveKinematicPose {
     startX?: number;
     endX?: number;
     stepHz?: number;
+    /** Optional simultaneous world backdrop scroll distance (px over beat p=0..1) so outdoor scrolling walks maintain 0.000px foot slip! */
+    worldScrollPx?: number;
   };
 }
 
@@ -3639,20 +3652,26 @@ export function drawNurLiveKinematicHero(
   if (loco === "walk") {
     const stepWorld = STEP_STRIDE_LOCAL * scale;
     let tau: number;
-    if (
-      live.walk &&
-      Number.isFinite(live.walk.startX) &&
-      Number.isFinite(live.walk.endX) &&
-      Math.abs((live.walk.endX as number) - (live.walk.startX as number)) > 10
-    ) {
-      const sx = live.walk.startX as number;
-      const ex = live.walk.endX as number;
-      facing = ex >= sx ? 1 : -1;
-      const totalSteps = Math.abs(ex - sx) / Math.max(16, stepWorld);
+    const scrollPx = Number.isFinite(live.walk?.worldScrollPx)
+      ? Math.abs(live.walk?.worldScrollPx as number)
+      : 0;
+    const hasExplicitSpan =
+      Boolean(live.walk) &&
+      ((Number.isFinite(live.walk?.startX) &&
+        Number.isFinite(live.walk?.endX) &&
+        Math.abs((live.walk?.endX as number) - (live.walk?.startX as number)) + scrollPx > 10) ||
+        scrollPx > 10);
+    if (hasExplicitSpan) {
+      const sx = Number.isFinite(live.walk?.startX) ? (live.walk?.startX as number) : originX;
+      const ex = Number.isFinite(live.walk?.endX) ? (live.walk?.endX as number) : sx;
+      if (Math.abs(ex - sx) > 1) {
+        facing = ex >= sx ? 1 : -1;
+      }
+      const totalSteps = (Math.abs(ex - sx) + scrollPx) / Math.max(16, stepWorld);
       tau = p * totalSteps;
       const solvedWalk = solveZeroSlipFilmWalkLocal({ tau, voiceEnergy: voice, carryMode: "none" });
-      walkWorldPx = tau * stepWorld;
-      originX = sx + facing * walkWorldPx;
+      walkWorldPx = solvedWalk.pelvisLocalX * scale;
+      originX = sx + facing * (walkWorldPx - p * scrollPx);
       rigLocal = solvedWalk.rigLocal;
     } else {
       const stepHz = clamp(live.walk?.stepHz ?? DEFAULT_STEP_HZ, 1.0, 2.7);

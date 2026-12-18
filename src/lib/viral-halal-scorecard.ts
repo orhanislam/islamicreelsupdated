@@ -145,9 +145,13 @@ export function evaluateViralHalalScorecard(
   }
 
   const firstSentence = (input.scriptTextBg.split(/[.!?…\n]+/)[0] || "").trim();
+  const isClicheHook = /^(?:знаете\s+ли|замисляли\s+ли\s+сте\s+се)/iu.test(firstSentence);
   const hasStrongHookPattern =
-    /[?]/.test(input.scriptTextBg.slice(0, 140)) ||
-    /(защо|знаеш ли|знаете ли|писна ли|спри|ами ако|никой|само|скрит|тайна|разлика)/i.test(firstSentence);
+    !isClicheHook &&
+    (/[?]/.test(input.scriptTextBg.slice(0, 140)) ||
+      /(?:защо|знаеш\s+ли|писна\s+ли|спри|спрете|преди\s+да|само\s+за|един\s+аят|една\s+дуа|ами\s+ако|никой|само|скрит|тайна|разлика|истината\s+за|чувал\s+ли\s+си)/iu.test(
+        firstSentence,
+      ));
   if (hasStrongHookPattern) hookScore += 15;
   else recommendationsBg.push("Започнете първите 2.5s с остър въпрос, контраст или любопитна кука (Curiosity Gap).");
 
@@ -163,9 +167,12 @@ export function evaluateViralHalalScorecard(
     const maxBeat = Math.max(...durs);
     if (avgBeat >= 1.8 && avgBeat <= 4.2 && maxBeat <= 6.0) {
       beatPacing = 100;
-    } else if (avgBeat <= 5.5) {
+    } else if (avgBeat >= 1.2 && avgBeat <= 5.5 && maxBeat <= 8.0) {
       beatPacing = 78;
       recommendationsBg.push(`Средната дължина на бийт е ${avgBeat.toFixed(1)}s — стремете се към 2.2–3.8s за по-висок Watch Time.`);
+    } else if (avgBeat < 1.2) {
+      beatPacing = 52;
+      recommendationsBg.push(`Твърде бързи и накъсани смени (средно ${avgBeat.toFixed(1)}s) — дръжте бийтовете между 2.0–3.8s.`);
     } else {
       beatPacing = 52;
       recommendationsBg.push(`Твърде бавна смяна на кадрите (средно ${avgBeat.toFixed(1)}s, макс ${maxBeat.toFixed(1)}s) — добавете визуален бийт на всеки 2.5–3.5s.`);
@@ -189,13 +196,14 @@ export function evaluateViralHalalScorecard(
     safeZone -= 25;
     recommendationsBg.push(`Горното заглавие (y=${input.topTitleY}px) влиза в TikTok Search Bar (под y=${TIKTOK_SAFE_ZONE.SAFE_TOP}px).`);
   }
-  if (input.rightMostInteractiveX !== undefined && input.rightMostInteractiveX > 950) {
+  const maxSafeRightX = TIKTOK_SAFE_ZONE.W - TIKTOK_SAFE_ZONE.SAFE_RIGHT;
+  if (input.rightMostInteractiveX !== undefined && input.rightMostInteractiveX > maxSafeRightX) {
     safeZone -= 20;
-    recommendationsBg.push(`Дясната граница (x=${input.rightMostInteractiveX}px) се покрива от TikTok бутоните (дръжте <= 950px).`);
+    recommendationsBg.push(`Дясната граница (x=${input.rightMostInteractiveX}px) се покрива от TikTok бутоните (дръжте <= ${maxSafeRightX}px).`);
   }
-  if (input.captionBottomY !== undefined && input.captionBottomY > 1520) {
+  if (input.captionBottomY !== undefined && input.captionBottomY > TIKTOK_SAFE_ZONE.BOTTOM_MAX_Y) {
     safeZone -= 25;
-    recommendationsBg.push(`Субтитрите (y=${input.captionBottomY}px) влизат в зоната на описанието (дръжте <= 1500px).`);
+    recommendationsBg.push(`Субтитрите (y=${input.captionBottomY}px) влизат в зоната на описанието (дръжте <= ${TIKTOK_SAFE_ZONE.BOTTOM_MAX_Y}px).`);
   }
   safeZone = Math.max(0, safeZone);
 

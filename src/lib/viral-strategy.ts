@@ -11,6 +11,12 @@
  */
 
 import { getBulgarianTime } from "./bulgarian-time";
+import {
+  NUR_PAZAR_STATIC_PRICING,
+  eurToBulgarianWords,
+  formatEurShort,
+  type NurPazarPricingSnapshot,
+} from "./nur-pazar-pricing";
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
 import verifiedSharhData from "./data/verified-hadith-sharh.json";
 import verifiedQuranVerses from "./data/verified-quran-verses.json";
@@ -410,17 +416,37 @@ export function evaluateViralRetentionScore(params: {
   const fullText = [hookQ, hookC, dalil, expl, action].filter(Boolean).join(" ");
   const words = fullText.split(/\s+/).filter(Boolean);
   const wordCount = words.length;
-  const estimatedDurationSec = Math.max(25, Math.round(wordCount * 0.42));
-
   const archetype = selectViralArchetypeForTopic(`${title} ${hookQ} ${expl}`);
+
+  if (wordCount === 0) {
+    return {
+      totalScore: 0,
+      hookScore: 0,
+      pacingScore: 0,
+      dalilAuthorityScore: 0,
+      saveShareLoopScore: 0,
+      estimatedDurationSec: 0,
+      wordCount: 0,
+      sweetSpotStatus: "short_punchy",
+      archetype,
+      strengths: [],
+      optimizations: [
+        "Добавете 0–2s кука (Hook), автентичен Далил (Коран или Сахих хадис), обяснение и практическа стъпка.",
+      ],
+    };
+  }
+
+  const estimatedDurationSec = Math.max(1, Math.round(wordCount * 0.42));
   const strengths: string[] = [];
   const optimizations: string[] = [];
 
   // 1. Hook Score (0-25): Pattern-interrupt non-cliché hook + ultra-fast arrival (<= 22 words before Dalil)
-  let hookScore = 18;
+  let hookScore = hookQ ? 18 : 6;
   const preDalilWords = `${hookQ} ${hookC}`.split(/\s+/).filter(Boolean).length;
   const isClicheOpener = /^(?:знаете\s+ли|замисляли\s+ли\s+сте\s+се|изпитвате\s+ли|случва\s+ли\s+ви\s+се)/i.test(hookQ);
-  if (isClicheOpener) {
+  if (!hookQ) {
+    optimizations.push("Липсва въвеждаща 0–2s кука (Hook) — добавете кратък 5–10 думен въпрос или контраст.");
+  } else if (isClicheOpener) {
     hookScore -= 3;
     optimizations.push("Избягвайте шаблонното начало „Знаете ли / Замисляли ли сте се“ — започнете с директна 5–10 думна кука");
   } else if (hookQ.split(/\s+/).filter(Boolean).length <= 12) {
@@ -2059,11 +2085,11 @@ export function diagnoseVideoMetrics(params: {
   completionRatePct: number;
   savesAndSharesCount: number;
 }): VideoAnalyticsDiagnosis {
-  const views = Math.max(1, params.views || 300);
-  const dur = Math.max(15, params.durationSec || 45);
-  const avgWatch = Math.max(1, params.avgWatchSec || 18);
-  const comp = Math.max(0, Math.min(100, params.completionRatePct || 28));
-  const savesShares = Math.max(0, params.savesAndSharesCount || 5);
+  const views = Math.max(1, Number.isFinite(params.views) ? params.views : 300);
+  const dur = Math.max(15, Number.isFinite(params.durationSec) && params.durationSec > 0 ? params.durationSec : 45);
+  const avgWatch = Math.max(0, Number.isFinite(params.avgWatchSec) ? params.avgWatchSec : 18);
+  const comp = Math.max(0, Math.min(100, Number.isFinite(params.completionRatePct) ? params.completionRatePct : 28));
+  const savesShares = Math.max(0, Number.isFinite(params.savesAndSharesCount) ? params.savesAndSharesCount : 5);
 
   const watchRatioPct = Math.round((avgWatch / dur) * 100);
   const engagementShareSavePct = Number(((savesShares / views) * 100).toFixed(2));
@@ -2159,12 +2185,20 @@ export function generateViralABHookVariants(params: {
   mode: ViralTrackMode;
   topicOrProductBg: string;
   productType?: "perfume" | "rug" | "combo";
+  pricing?: NurPazarPricingSnapshot;
 }): ViralABHookVariant[] {
   const cleanSubject = String(params.topicOrProductBg || "").trim() || (
     params.mode === "dawah" ? "покоя на сърцето" : "Al-Rehab Choco Musk 6 ml"
   );
 
   if (params.mode === "commercial_ad") {
+    const snap = params.pricing || NUR_PAZAR_STATIC_PRICING;
+    const perfPrice = snap.byType.perfume.priceEur;
+    const rugPrice = snap.byType.rug.priceEur;
+    const extraDisc = snap.extraItemDiscountEur;
+    const extraDiscShort = formatEurShort(extraDisc);
+    const extraDiscWords = eurToBulgarianWords(extraDisc);
+    const perfExtraShort = formatEurShort(Math.max(0.5, perfPrice - extraDisc));
     const isRug = params.productType === "rug" || /килим|сеждаде|кадиф|паркет/i.test(cleanSubject);
     if (isRug) {
       return [
@@ -2186,9 +2220,9 @@ export function generateViralABHookVariants(params: {
         },
         {
           id: "C_relatable_pain",
-          labelBg: "Вариант C — Сметка & Пакетна отстъпка (−2 €)",
-          hookLineBg: "Знаеш ли как кадифеният килим и любимият аромат ти свалят още две евро в количката?",
-          visualInterruptCueBg: "0.0–0.4s: Анимиран ценови чип с дървен клик: 14 € → −2 € за всеки следващ продукт",
+          labelBg: `Вариант C — Сметка & Пакетна отстъпка (−${extraDiscShort})`,
+          hookLineBg: `Знаеш ли как кадифеният килим и любимият аромат ти свалят още ${extraDiscWords} в количката?`,
+          visualInterruptCueBg: `0.0–0.4s: Анимиран ценови чип с дървен клик: ${formatEurShort(rugPrice)} → −${extraDiscShort} за всеки следващ продукт`,
           seamlessLoopTailBg: "Затова повечето хора не спират само на един продукт, а веднага проверяват...",
           mode: "commercial_ad",
         },
@@ -2214,10 +2248,10 @@ export function generateViralABHookVariants(params: {
       },
       {
         id: "C_relatable_pain",
-        labelBg: "Вариант C — Сметката в количката (−2 €)",
+        labelBg: `Вариант C — Сметката в количката (−${extraDiscShort})`,
         hookLineBg: "Знаеш ли защо никой не поръчва само един аромат от Нур Пазар?",
-        visualInterruptCueBg: "0.0–0.4s: Калкулатор на живо: 1-ви 9 € → 2-ри 7 € (−2 €) → 3-ти 7 €!",
-        seamlessLoopTailBg: "А когато видиш как цената пада с по две евро за всеки следващ продукт...",
+        visualInterruptCueBg: `0.0–0.4s: Калкулатор на живо: 1-ви ${formatEurShort(perfPrice)} → 2-ри ${perfExtraShort} (−${extraDiscShort}) → 3-ти ${perfExtraShort}!`,
+        seamlessLoopTailBg: `А когато видиш как цената пада с по ${extraDiscWords} за всеки следващ продукт...`,
         mode: "commercial_ad",
       },
     ];

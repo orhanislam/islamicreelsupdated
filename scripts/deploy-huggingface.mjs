@@ -39,7 +39,7 @@ async function main() {
     },
     body: JSON.stringify({
       type: "space",
-      organization: owner !== defaultOwner ? owner : undefined,
+      organization: owner.toLowerCase() !== String(defaultOwner || "").toLowerCase() ? owner : undefined,
       name: spaceName,
       sdk: "static",
       private: false,

@@ -128,9 +128,9 @@ function chooseSceneFoley(scene: MotionScenePlan, idx: number): {
     action = fp.sfxHint;
   } else if (/(дъжд|завал|вали|порой|роса)/i.test(txt)) {
     action = "pouring_rain_shower";
-  } else if (/(битк|сражени|сражав|бой\b|бойн|войн|стрел|щит|меч|знамен)/i.test(txt)) {
+  } else if (/(битк|сражени|сражав|(?<!\p{L})бой(?!\p{L})|бойн|войн|стрел|щит|меч|знамен)/iu.test(txt)) {
     action = "battle_wind_and_shield";
-  } else if (/(огън|огнен|пламъ|ад\b|ада\b|джаханнам|изгаря|жарав)/i.test(txt)) {
+  } else if (/(огън|огнен|пламъ|(?<!\p{L})ад(?:а|ът)?(?!\p{L})|джаханнам|джехеннем|изгаря|жарав)/iu.test(txt)) {
     action = "fire_embers_crackle";
   } else if (/(прошк|опрощ|милост|сълз|вода|абдест|изми|чистот|пречист|оазис|кладенец|реки)/i.test(txt) || story === "story_wudu_courtyard_water" || story === "story_desert_well_oasis") {
     action = "water_mercy_ripple";
@@ -476,7 +476,8 @@ function mixFoleyEvent(
     // Crisp dry non-metallic snap + falling stone/dust scatter (zero ringing bell harmonics!)
     const dur = 0.42;
     const n = Math.floor(dur * SAMPLE_RATE);
-    const svfImpact = new SvfFilter();
+    const svfImpactBp = new SvfFilter();
+    const svfImpactLp = new SvfFilter();
     const svfScatter = new SvfFilter();
     for (let i = 0; i < n; i++) {
       const u = i / n;
@@ -484,7 +485,7 @@ function mixFoleyEvent(
       const snapEnv = Math.exp(-u * 26) * Math.min(1, u * 120);
       const scatterGate = Math.abs(Math.sin(u * 48)) > 0.65 ? 1 : 0.25;
       const scatterEnv = Math.max(0, u - 0.06) * Math.exp(-(u - 0.06) * 6.5) * 4.5 * scatterGate;
-      const imp = svfImpact.step(w * 2.2, 420, 0.85).bp + svfImpact.step(w * 1.8, 130, 0.8).lp * 0.6;
+      const imp = svfImpactBp.step(w * 2.2, 420, 0.85).bp + svfImpactLp.step(w * 1.8, 130, 0.8).lp * 0.6;
       const scat = svfScatter.step(w * 0.7, 2600, 1.1).bp;
       const pan = ev.panStart + (ev.panEnd - ev.panStart) * u;
       addStereoSample(bufL, bufR, startIdx + i, (imp * snapEnv + scat * scatterEnv * 0.55) * ev.gain, pan);

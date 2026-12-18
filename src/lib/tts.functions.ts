@@ -71,7 +71,7 @@ function estimateWordTimings(text: string, totalDuration: number): WordTiming[] 
   return timings;
 }
 
-function parseElevenLabsTimings(
+export function parseElevenLabsTimings(
   alignment: {
     characters: string[];
     character_start_times_seconds: number[];
@@ -87,6 +87,24 @@ function parseElevenLabsTimings(
   let curStart: number | null = null;
   let curEnd = 0;
 
+  const flushWord = () => {
+    if (curWord.length > 0 && curStart !== null && Number.isFinite(curStart)) {
+      const cleanWord = curWord.replace(/^[\s.,:;!?…\-—–'"„“”«»]+|[\s.,:;!?…\-—–'"„“”«»]+$/g, "").trim();
+      if (cleanWord.length > 0) {
+        // Keep 1-char Bulgarian clitics ("и", "в", "с", "у", "а", "о") even when ElevenLabs reports curEnd === curStart
+        const safeEnd = Number.isFinite(curEnd) && curEnd > curStart ? curEnd : curStart + 0.04;
+        timings.push({
+          start: Math.round(curStart * 1000) / 1000,
+          end: Math.round(safeEnd * 1000) / 1000,
+          word: curWord,
+        });
+      }
+    }
+    curWord = "";
+    curStart = null;
+    curEnd = 0;
+  };
+
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i];
     if (/\S/.test(ch)) {
@@ -94,46 +112,28 @@ function parseElevenLabsTimings(
       curWord += ch;
       curEnd = ends[i];
     } else if (curWord.length > 0) {
-      if (curStart !== null && curEnd > curStart) {
-        const cleanWord = curWord.replace(/^[\s.,:;!?…\-—–'"„“”«»]+|[\s.,:;!?…\-—–'"„“”«»]+$/g, "").trim();
-        if (cleanWord.length > 0) {
-          timings.push({
-            start: Math.round(curStart * 1000) / 1000,
-            end: Math.round(curEnd * 1000) / 1000,
-            word: curWord,
-          });
-        }
-      }
-      curWord = "";
-      curStart = null;
+      flushWord();
     }
   }
-  if (curWord.length > 0 && curStart !== null && curEnd > curStart) {
-    const cleanWord = curWord.replace(/^[\s.,:;!?…\-—–'"„“”«»]+|[\s.,:;!?…\-—–'"„“”«»]+$/g, "").trim();
-    if (cleanWord.length > 0) {
-      timings.push({
-        start: Math.round(curStart * 1000) / 1000,
-        end: Math.round(curEnd * 1000) / 1000,
-        word: curWord,
-      });
-    }
-  }
+  flushWord();
 
   return timings;
 }
 
-function parseVttTimings(vttText: string): WordTiming[] {
+export function parseVttTimings(vttText: string): WordTiming[] {
   const timings: WordTiming[] = [];
   const cues = vttText.split(/\r?\n\r?\n/);
   const parseTime = (str: string) => {
-    const parts = str.trim().replace(",", ".").split(":");
+    // Strip WebVTT cue settings (e.g. "00:00:02.500 align:start position:0%") before parsing timestamp
+    const timeToken = str.trim().split(/\s+/)[0] || "";
+    const parts = timeToken.replace(",", ".").split(":");
     if (parts.length === 3) {
       return Number(parts[0]) * 3600 + Number(parts[1]) * 60 + Number(parts[2]);
     }
     if (parts.length === 2) {
       return Number(parts[0]) * 60 + Number(parts[1]);
     }
-    return 0;
+    return NaN;
   };
 
   for (const cue of cues) {
@@ -141,8 +141,8 @@ function parseVttTimings(vttText: string): WordTiming[] {
     for (let i = 0; i < lines.length; i++) {
       if (lines[i].includes("-->")) {
         const [startStr, endStr] = lines[i].split("-->");
-        const start = parseTime(startStr);
-        const end = parseTime(endStr);
+        const start = parseTime(startStr || "");
+        const end = parseTime(endStr || "");
         const text = lines.slice(i + 1).join(" ").trim();
         const words = text.split(/\s+/).filter(Boolean);
         // Exclude standalone dots/punctuation tokens (e.g. "...", "....", ",")
@@ -150,7 +150,7 @@ function parseVttTimings(vttText: string): WordTiming[] {
           const stripped = w.replace(/^[\s.,:;!?…\-—–'"„“”«»]+|[\s.,:;!?…\-—–'"„“”«»]+$/g, "").trim();
           return stripped.length > 0;
         });
-        if (validWords.length > 0 && end > start) {
+        if (validWords.length > 0 && Number.isFinite(start) && Number.isFinite(end) && end > start) {
           const dur = end - start;
           for (let w = 0; w < validWords.length; w++) {
             const wStart = start + (w / validWords.length) * dur;
@@ -234,12 +234,16 @@ export async function synthesizeHadithNarrationDirect(
       const tmpP = path.join(os.tmpdir(), `tts_chk_${Date.now()}_${Math.random().toString(36).slice(2)}.mp3`);
       await fs.writeFile(tmpP, buf);
       try {
-        const { stdout } = await execFileAsync(resolveFfprobeBin(), [
-          "-v", "error",
-          "-show_entries", "format=duration",
-          "-of", "default=noprint_wrappers=1:nokey=1",
-          tmpP,
-        ]);
+        const { stdout } = await execFileAsync(
+          resolveFfprobeBin(),
+          [
+            "-v", "error",
+            "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1",
+            tmpP,
+          ],
+          { timeout: 15_000 },
+        );
         const d = parseFloat(stdout.trim());
         if (!isNaN(d) && d > 0) return d;
       } finally {
@@ -345,6 +349,7 @@ export async function synthesizeHadithNarrationDirect(
               similarity_boost: 0.8,
             },
           }),
+          signal: AbortSignal.timeout(45_000),
         });
         if (!res.ok) {
           console.warn(`[tts] ElevenLabs API error ${res.status} on chunk ${cIdx + 1}: ${await res.text()}, falling back to EdgeTTS`);
@@ -409,11 +414,15 @@ export async function synthesizeHadithNarrationDirect(
               chunkFiles.map((f) => `file '${f.replace(/\\/g, "/")}'`).join("\n"),
               "utf-8",
             );
-            await execFileAsync(ffBin, [
-              "-y", "-f", "concat", "-safe", "0", "-i", listPath,
-              "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "1",
-              outMp3,
-            ]);
+            await execFileAsync(
+              ffBin,
+              [
+                "-y", "-f", "concat", "-safe", "0", "-i", listPath,
+                "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "1",
+                outMp3,
+              ],
+              { timeout: 30_000 },
+            );
             finalElBuf = await fs.readFile(outMp3);
           } finally {
             for (const cf of chunkFiles) await fs.unlink(cf).catch(() => {});
@@ -459,6 +468,7 @@ export async function synthesizeHadithNarrationDirect(
     const tmpPyPath = path.join(os.tmpdir(), `${tmpBase}.mp3`);
     const tmpJsonPath = path.join(os.tmpdir(), `${tmpBase}.json`);
     const tmpVttPath = path.join(os.tmpdir(), `${tmpBase}.vtt`);
+    const tmpNodePath = path.join(os.tmpdir(), `node-${tmpBase}.mp3`);
 
     try {
       await fs.writeFile(tmpTxtPath, cleanForEdge, "utf-8");
@@ -492,7 +502,7 @@ export async function synthesizeHadithNarrationDirect(
       let alignOk = false;
       for (const [bin, bArgs] of binariesToTry) {
         try {
-          await execFileAsync(bin, bArgs);
+          await execFileAsync(bin, bArgs, { timeout: 60_000 });
           const st = await fs.stat(tmpPyPath).catch(() => null);
           if (st && st.size > 0) {
             alignOk = true;
@@ -542,7 +552,7 @@ export async function synthesizeHadithNarrationDirect(
         let cliErrLast: any = null;
         for (const [bin, bArgs] of cliBinaries) {
           try {
-            await execFileAsync(bin, bArgs);
+            await execFileAsync(bin, bArgs, { timeout: 60_000 });
             const st = await fs.stat(tmpPyPath).catch(() => null);
             if (st && st.size > 0) {
               cliErrLast = null;
@@ -584,10 +594,8 @@ export async function synthesizeHadithNarrationDirect(
           rate: "-5%",
           pitch: "-2Hz",
         });
-        const tmpNodePath = path.join(os.tmpdir(), `node-${tmpBase}.mp3`);
         await tts.ttsPromise(cleanForEdge, tmpNodePath);
         audioBuffer = await fs.readFile(tmpNodePath);
-        await fs.unlink(tmpNodePath).catch(() => {});
       } catch (nodeErr) {
         console.error("[tts] Both Python edge-tts and node-edge-tts failed:", nodeErr);
         throw new Error(
@@ -600,6 +608,7 @@ export async function synthesizeHadithNarrationDirect(
       await fs.unlink(tmpPyPath).catch(() => {});
       await fs.unlink(tmpJsonPath).catch(() => {});
       await fs.unlink(tmpVttPath).catch(() => {});
+      await fs.unlink(tmpNodePath).catch(() => {});
     }
   }
 
@@ -615,12 +624,16 @@ export async function synthesizeHadithNarrationDirect(
     const tmpProbe = path.join(os.tmpdir(), `probe-${Date.now()}-${Math.random().toString(36).slice(2)}.mp3`);
     await fs.writeFile(tmpProbe, audioBuffer);
     try {
-      const { stdout } = await execFileAsync(resolveFfprobeBin(), [
-        "-v", "error",
-        "-show_entries", "format=duration",
-        "-of", "default=noprint_wrappers=1:nokey=1",
-        tmpProbe,
-      ]);
+      const { stdout } = await execFileAsync(
+        resolveFfprobeBin(),
+        [
+          "-v", "error",
+          "-show_entries", "format=duration",
+          "-of", "default=noprint_wrappers=1:nokey=1",
+          tmpProbe,
+        ],
+        { timeout: 15_000 },
+      );
       const parsed = parseFloat(stdout.trim());
       if (!isNaN(parsed) && parsed > 0) {
         duration = parsed;

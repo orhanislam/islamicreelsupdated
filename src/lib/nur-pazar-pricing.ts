@@ -398,6 +398,9 @@ function tokenize(sentence: string): string[] {
   return sentence
     .replace(/(\d)\s*([€])/g, "$1 $2")
     .replace(/([€])\s*(\d)/g, "$1 $2")
+    .replace(/(\d)(?=(?:евро|eur|лв\.?|лева|лев|цента|цент|евроцента|стотинки|стотинка|ст\.?)(?!\p{L}))/giu, "$1 ")
+    .replace(/(?<![\p{L}\d])(eur)(?=\d)/giu, "$1 ")
+    .replace(/(\d)\s*[-–—]\s*(\d)/g, "$1 $2")
     .replace(/(\d),(\d{1,2})(?!\d)/g, "$1.$2")
     .split(/[\s"„“”«»()\[\]!?;:—–]+/u)
     .map((t) => t.replace(/^[,.\-−+]+|[,.\-]+$/g, ""))
@@ -448,9 +451,11 @@ export function extractNurPazarMoneyMentions(text: string): NurPazarMoneyMention
       const isBgn = BGN_WORD_RE.test(t);
       if (!isEur && !isBgn) continue;
       let num = readNumberBackwards(tokens, i);
-      // "€ 9" / "€9" prefix form
+      let rawEndExclusive = i + 1;
+      // "€ 9" / "€9" / "EUR 9" prefix form
       if (!num && isEur && i + 1 < tokens.length && /^\d+(?:\.\d+)?$/.test(tokens[i + 1])) {
         num = { value: Number(tokens[i + 1]), start: i };
+        rawEndExclusive = i + 2;
       }
       if (!num) continue;
       let amount = num.value;
@@ -481,12 +486,13 @@ export function extractNurPazarMoneyMentions(text: string): NurPazarMoneyMention
         }
         if (anyCent && j < tokens.length && CENT_WORD_RE.test(tokens[j].toLowerCase())) {
           amount = round2(amount + cents / 100);
+          rawEndExclusive = j + 1;
         }
       }
       out.push({
         amount: round2(amount),
         currency: isEur ? "EUR" : "BGN",
-        raw: tokens.slice(num.start, i + 1).join(" "),
+        raw: tokens.slice(num.start, rawEndExclusive).join(" "),
         sentenceIdx,
       });
     }
@@ -508,7 +514,8 @@ const near = (a: number, b: number, tol = 0.011) => Math.abs(a - b) <= tol;
 
 /**
  * Проверява, че всяка цена в текста съвпада с реалните цени в nurpazar.com.
- *  - Позволени: текущите цени, отстъпките (−1 € / −2 €), левовите им равностойности.
+ *  - Позволени: текущите цени, отстъпките (−1 € / −2 €), изчислените промо цени за 2-ри продукт
+ *    и 2-продуктов комплект (−extraItemDiscountEur), както и левовите им равностойности.
  *  - Старата (зачеркната) цена е позволена САМО в изречение, което съдържа и новата цена
  *    („девет евро вместо десет“), за да не звучи като актуална цена.
  *  - `requireTypes`: за всяка от тези категории текущата цена трябва да се спомене поне веднъж.
@@ -537,6 +544,28 @@ export function auditNurPazarAdPrices(
   const discountEur = new Set<number>(
     [snap.productDiscountEur, snap.extraItemDiscountEur].filter((d) => d > 0).map(round2),
   );
+  const derivedPromoEur = new Set<number>();
+  const extraDisc = round2(snap.extraItemDiscountEur || 0);
+  if (extraDisc > 0) {
+    const unitPrices = [...currentEur];
+    for (const u of unitPrices) {
+      const extraUnit = round2(u - extraDisc);
+      if (extraUnit > 0 && ![...oldEur].some((ov) => near(extraUnit, ov))) {
+        derivedPromoEur.add(extraUnit);
+      }
+    }
+    const perfP = round2(snap.byType.perfume.priceEur);
+    const rugP = round2(snap.byType.rug.priceEur);
+    for (const combo of [
+      round2(perfP + rugP - extraDisc),
+      round2(perfP * 2 - extraDisc),
+      round2(rugP * 2 - extraDisc),
+    ]) {
+      if (combo > 0 && ![...oldEur].some((ov) => near(combo, ov))) {
+        derivedPromoEur.add(combo);
+      }
+    }
+  }
 
   const toEur = (m: NurPazarMoneyMention) => (m.currency === "EUR" ? m.amount : m.amount / BGN_PER_EUR);
   const matchesSet = (m: NurPazarMoneyMention, set: Set<number>) =>
@@ -545,7 +574,7 @@ export function auditNurPazarAdPrices(
     );
 
   for (const m of mentions) {
-    if (matchesSet(m, currentEur) || matchesSet(m, discountEur)) continue;
+    if (matchesSet(m, currentEur) || matchesSet(m, discountEur) || matchesSet(m, derivedPromoEur)) continue;
     if (matchesSet(m, oldEur)) {
       // old price must be paired with a current price in the same sentence
       const paired = mentions.some(

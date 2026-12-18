@@ -40,7 +40,10 @@ jobs:
               "GEMINI_API_KEY=${GEMINI_API_KEY:-}"
           fi
 
-          DEPLOY_OUT=$(modal deploy scripts/modal_gpu_worker.py 2>&1)
+          DEPLOY_OUT=$(modal deploy scripts/modal_gpu_worker.py 2>&1) || {
+            echo "$DEPLOY_OUT"
+            exit 1
+          }
           echo "$DEPLOY_OUT"
 
           MODAL_URL=$(echo "$DEPLOY_OUT" | grep -Eo 'https://[a-zA-Z0-9._-]+\.modal\.run' | head -1 || true)
