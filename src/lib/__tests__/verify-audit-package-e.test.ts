@@ -383,6 +383,17 @@ async function runPackageEVerification() {
         blockedErr.includes("Blocked unsafe targetOutputPath"),
         `Expected targetOutputPath containment error, got: "${blockedErr}"`,
       );
+
+      // Regression guard: executeRenderTask MUST await its FFmpeg Promise inside try/finally;
+      // returning an unawaited Promise runs `finally` immediately and unlinks /tmp/motion_bg_*.mp4 while FFmpeg is opening it!
+      const renderSrc = await fs.readFile(
+        path.resolve(process.cwd(), "src/lib/render.functions.ts"),
+        "utf-8",
+      );
+      assert.ok(
+        renderSrc.includes("return await new Promise<string>((resolve, reject) => {"),
+        "executeRenderTask must `return await new Promise<string>` inside try/finally so sessionTempFiles are not deleted before FFmpeg finishes",
+      );
     }
 
     console.log("\n✅ ALL 9 PACKAGE E VERIFICATION CHECKS PASSED!");

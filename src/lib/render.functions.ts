@@ -2730,6 +2730,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
 
             const motionBgPath = path.join(tmpDir, `motion_bg_${Date.now()}.mp4`);
             sessionTempFiles.add(motionBgPath);
+            activeRenderSessionFiles.add(motionBgPath);
 
             const text3dTrack = buildStructured3DTextTrack(
               { ...data, style: "lower-third", subtitlePosition: "tiktok", motionGraphicsLayout: true },
@@ -3548,7 +3549,9 @@ export async function executeRenderTask(opts: any): Promise<any> {
         }
       }
 
-      return new Promise<string>((resolve, reject) => {
+      // CRITICAL: MUST `await` inside `try/finally` so the `finally` temp-file cleanup
+      // never unlinks `/tmp/motion_bg_*.mp4` or audio inputs while FFmpeg is still starting/running!
+      return await new Promise<string>((resolve, reject) => {
         let cmd = ffmpeg();
 
         const is1080p = data.quality !== "720p" || Boolean(data.isAutopilot);
@@ -3822,7 +3825,7 @@ export async function executeRenderTask(opts: any): Promise<any> {
       });
     } catch (err: unknown) {
       console.error("[server-render] Critical failure:", err);
-      throw new Error(String(err));
+      throw err instanceof Error ? err : new Error(String(err));
     } finally {
       for (const fp of sessionTempFiles) {
         if (!localBgPath || path.resolve(fp) !== localBgPath) {
