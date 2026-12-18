@@ -12,7 +12,7 @@ Fast, low-RAM Playwright TikTok Studio uploader (1080p direct).
 - Never attempts to bypass CAPTCHAs; reports clearly if manual verification is requested.
 
 Usage:
-  python3 scripts/tiktok_direct_upload.py <video_path> <description> <cookies_path> <headless_0_or_1> [--cover <cover_path>] [--dry-run]
+  python3 scripts/tiktok_direct_upload.py <video_path> <description> <cookies_path> <headless_0_or_1> [--cover <cover_path>] [--privacy SELF_ONLY|PUBLIC_TO_EVERYONE] [--first-comment <text>] [--disclose-commercial] [--brand-organic] [--brand-content] [--ad-authorization] [--only-show-as-ads] [--dry-run]
 """
 import base64
 import json
@@ -625,6 +625,405 @@ def apply_visibility_setting(page, privacy_level: str, t0: float) -> bool:
         return not want_self_only
 
 
+def apply_content_disclosure_setting(
+    page,
+    disclose_commercial: bool,
+    brand_organic: bool,
+    brand_content: bool,
+    ad_authorization: bool,
+    only_show_as_ads: bool,
+    t0: float,
+) -> dict:
+    """
+    Configures TikTok Studio's 'Disclose post content' / 'Disclosure and ads setting' controls:
+    - Expands 'Show more' (`[data-e2e="advanced_settings_container"]`) so disclosure controls mount.
+    - When `disclose_commercial=True` (e.g. Nur Pazar commercial ads):
+        * Turns ON 'Disclose post content' (`[data-e2e="disclose_content_container"]`).
+        * Checks/unchecks 'Your brand' (`brand_organic`) and 'Branded content' (`brand_content`).
+        * Ensures 'Ad authorization' (`ad_authorization`) and 'Only show as ads' (`only_show_as_ads`)
+          match requested booleans if rendered in the current Web Studio UI (default OFF).
+        * Re-reads and strictly verifies every state from the live DOM (fail-closed if unverified).
+    - When `disclose_commercial=False` (e.g. Da'wah videos):
+        * Verifies 'Disclose post content' is OFF (actively disables it if TikTok kept it sticky ON).
+    """
+    if disclose_commercial and not (brand_organic or brand_content):
+        return {
+            "ok": False,
+            "error": "Commercial disclosure requires brand_organic=True or brand_content=True.",
+            "discloseCommercialContent": False,
+            "yourBrand": False,
+            "brandedContent": False,
+            "adAuthorization": False,
+            "onlyShowAsAds": False,
+        }
+
+    def _expand_show_more() -> bool:
+        res = page.evaluate("""() => {
+            const box = document.querySelector('[data-e2e="disclose_content_container"]');
+            const adv = document.querySelector('[data-e2e="advanced_settings_container"]');
+            const advTxt = (adv?.innerText || '').trim().toLowerCase();
+            const isCollapsed = !!(
+                adv &&
+                (adv.classList.contains('collapsed') ||
+                 advTxt.includes('show more') ||
+                 advTxt.includes('see more') ||
+                 advTxt.includes('покажи повече'))
+            );
+            const boxRect = box ? box.getBoundingClientRect() : null;
+            const boxVisible = !!(boxRect && boxRect.width > 0 && boxRect.height > 0);
+            if (boxVisible && !isCollapsed) {
+                return { alreadyOpen: true, clicked: false };
+            }
+            if (adv && isCollapsed) {
+                adv.scrollIntoView({ block: 'center' });
+                const r = adv.getBoundingClientRect();
+                adv.click();
+                return { alreadyOpen: false, clicked: true, rect: r.width > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null };
+            }
+            const candidates = Array.from(document.querySelectorAll('button, div, span'));
+            for (const el of candidates) {
+                const txt = (el.innerText || '').trim().toLowerCase();
+                if ((txt === 'show more' || txt === 'see more' || txt === 'покажи повече') && el.getBoundingClientRect().width > 0) {
+                    el.scrollIntoView({ block: 'center' });
+                    const r = el.getBoundingClientRect();
+                    el.click();
+                    return { alreadyOpen: false, clicked: true, rect: { x: r.x + r.width / 2, y: r.y + r.height / 2 } };
+                }
+            }
+            return { alreadyOpen: boxVisible, clicked: false };
+        }""")
+        if res.get("alreadyOpen"):
+            return True
+        if res.get("clicked"):
+            page.wait_for_timeout(700)
+            expanded_ok = page.evaluate("""() => {
+                const box = document.querySelector('[data-e2e="disclose_content_container"]');
+                const adv = document.querySelector('[data-e2e="advanced_settings_container"]');
+                const advTxt = (adv?.innerText || '').trim().toLowerCase();
+                const stillCollapsed = !!(adv && (adv.classList.contains('collapsed') || advTxt.includes('show more') || advTxt.includes('see more')));
+                const r = box ? box.getBoundingClientRect() : null;
+                return !!(r && r.width > 0 && r.height > 0 && !stillCollapsed);
+            }""")
+            if not expanded_ok and res.get("rect"):
+                try:
+                    page.mouse.click(res["rect"]["x"], res["rect"]["y"])
+                    page.wait_for_timeout(700)
+                except Exception:
+                    pass
+            return bool(page.evaluate("""() => {
+                const box = document.querySelector('[data-e2e="disclose_content_container"]');
+                const r = box ? box.getBoundingClientRect() : null;
+                return !!(r && r.width > 0 && r.height > 0);
+            }"""))
+        return False
+
+    read_state_js = """() => {
+        const findDiscloseContainer = () => {
+            const direct = document.querySelector('[data-e2e="disclose_content_container"]');
+            if (direct) return direct;
+            const els = Array.from(document.querySelectorAll('div, section, label'));
+            for (const el of els) {
+                const t = (el.innerText || '').trim().toLowerCase();
+                if (
+                    (t.startsWith('disclose post content') ||
+                     t.startsWith('disclose commercial content') ||
+                     t.startsWith('disclose video content')) &&
+                    t.length < 220 &&
+                    el.querySelector('input[role="switch"], input[type="checkbox"], [role="switch"]')
+                ) {
+                    return el;
+                }
+            }
+            return null;
+        };
+
+        const isSwitchChecked = (sw) => {
+            if (!sw) return false;
+            const wrapper = sw.closest('.Switch__content, [role="switch"]');
+            if (sw.tagName === 'INPUT') {
+                if (sw.checked) return true;
+                if (wrapper && (wrapper.getAttribute('aria-checked') === 'true' || wrapper.getAttribute('data-state') === 'checked')) {
+                    return true;
+                }
+                return false;
+            }
+            return sw.getAttribute('aria-checked') === 'true' || sw.getAttribute('data-state') === 'checked';
+        };
+
+        const findOptionCheckbox = (scope, tokens) => {
+            if (!scope) return null;
+            const nodes = Array.from(scope.querySelectorAll('div, label'));
+            const matches = nodes.filter(el => {
+                const t = (el.innerText || '').trim().toLowerCase();
+                if (!t || t.length > 240) return false;
+                if (!tokens.some(tok => t === tok || t.startsWith(tok))) return false;
+                const cbs = el.querySelectorAll('input[type="checkbox"]');
+                return cbs.length === 1;
+            });
+            const best = matches[matches.length - 1];
+            if (!best) return null;
+            const cb = best.querySelector('input[type="checkbox"]');
+            if (!cb) return null;
+            const lbl = cb.closest('label');
+            const checked = !!cb.checked || cb.getAttribute('aria-checked') === 'true' || lbl?.getAttribute('data-checked') === 'true';
+            const disabled = !!cb.disabled || cb.getAttribute('aria-disabled') === 'true' || lbl?.getAttribute('data-disabled') === 'true';
+            return { container: best, input: cb, label: lbl, checked, disabled };
+        };
+
+        const findNamedSwitch = (scope, tokens) => {
+            if (!scope) return null;
+            const nodes = Array.from(scope.querySelectorAll('div, section, label'));
+            const matches = nodes.filter(el => {
+                const t = (el.innerText || '').trim().toLowerCase();
+                if (!t || t.length > 260) return false;
+                if (!tokens.some(tok => t.startsWith(tok))) return false;
+                const sws = el.querySelectorAll('input[role="switch"], input[type="checkbox"], [role="switch"]');
+                return sws.length === 1;
+            });
+            const best = matches[matches.length - 1];
+            if (!best) return null;
+            const sw = best.querySelector('input[role="switch"], input[type="checkbox"], [role="switch"]');
+            if (!sw) return null;
+            return { container: best, sw, checked: isSwitchChecked(sw) };
+        };
+
+        const box = findDiscloseContainer();
+        const scope = box ? (box.parentElement || document) : document;
+        const sw = box ? box.querySelector('input[role="switch"], input[type="checkbox"], [role="switch"]') : null;
+        const discloseOn = isSwitchChecked(sw);
+        const yb = findOptionCheckbox(scope, ['your brand', 'вашата марка']);
+        const bc = findOptionCheckbox(scope, ['branded content', 'брандирано съдържание']);
+        const adAuth = findNamedSwitch(document, ['ad authorization', 'разрешение за реклама']);
+        const onlyAds = findNamedSwitch(document, ['only show as ads', 'показвай само като реклама']);
+
+        return {
+            found: !!sw,
+            discloseOn,
+            yourBrandFound: !!yb,
+            yourBrandChecked: yb ? yb.checked : false,
+            brandedContentFound: !!bc,
+            brandedContentChecked: bc ? bc.checked : false,
+            adAuthPresent: !!adAuth,
+            adAuthOn: adAuth ? adAuth.checked : false,
+            onlyAdsPresent: !!onlyAds,
+            onlyAdsOn: onlyAds ? onlyAds.checked : false,
+        };
+    }"""
+
+    def _toggle_switch_to(tokens, desired: bool, use_disclose_container: bool = False, state_key: str = "discloseOn"):
+        info = page.evaluate("""(args) => {
+            let sw = null;
+            let clickTarget = null;
+            if (args.useDiscloseContainer) {
+                const box = document.querySelector('[data-e2e="disclose_content_container"]');
+                if (box) {
+                    sw = box.querySelector('input[role="switch"], input[type="checkbox"], [role="switch"]');
+                    clickTarget = box.querySelector('.Switch__content') || sw;
+                }
+            }
+            if (!sw) {
+                const nodes = Array.from(document.querySelectorAll('div, section, label'));
+                const matches = nodes.filter(el => {
+                    const t = (el.innerText || '').trim().toLowerCase();
+                    if (!t || t.length > 260) return false;
+                    if (!args.tokens.some(tok => t.startsWith(tok))) return false;
+                    return el.querySelectorAll('input[role="switch"], input[type="checkbox"], [role="switch"]').length === 1;
+                });
+                const best = matches[matches.length - 1];
+                if (best) {
+                    sw = best.querySelector('input[role="switch"], input[type="checkbox"], [role="switch"]');
+                    clickTarget = best.querySelector('.Switch__content') || sw;
+                }
+            }
+            if (!sw) return { found: false };
+            const wrapper = sw.closest('.Switch__content, [role="switch"]');
+            const cur = sw.tagName === 'INPUT'
+                ? (!!sw.checked || wrapper?.getAttribute('aria-checked') === 'true' || wrapper?.getAttribute('data-state') === 'checked')
+                : (sw.getAttribute('aria-checked') === 'true' || sw.getAttribute('data-state') === 'checked');
+            if (cur === args.desired) return { found: true, changed: false, cur };
+            (clickTarget || sw).scrollIntoView({ block: 'center' });
+            const r = (clickTarget || sw).getBoundingClientRect();
+            sw.click();
+            return {
+                found: true,
+                changed: true,
+                rect: r.width > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null,
+            };
+        }""", {"tokens": tokens, "desired": desired, "useDiscloseContainer": use_disclose_container})
+        if info.get("changed"):
+            page.wait_for_timeout(300)
+            after = page.evaluate(read_state_js)
+            actual = after.get(state_key)
+            if actual is not None and actual != desired and info.get("rect"):
+                try:
+                    page.mouse.click(info["rect"]["x"], info["rect"]["y"])
+                except Exception:
+                    pass
+            page.wait_for_timeout(700)
+
+    def _set_disclosure_checkbox(tokens, desired: bool):
+        info = page.evaluate("""(args) => {
+            const box = document.querySelector('[data-e2e="disclose_content_container"]');
+            const scope = box ? (box.parentElement || document) : document;
+            const nodes = Array.from(scope.querySelectorAll('div, label'));
+            const matches = nodes.filter(el => {
+                const t = (el.innerText || '').trim().toLowerCase();
+                if (!t || t.length > 240) return false;
+                if (!args.tokens.some(tok => t === tok || t.startsWith(tok))) return false;
+                return el.querySelectorAll('input[type="checkbox"]').length === 1;
+            });
+            const best = matches[matches.length - 1];
+            if (!best) return { found: false };
+            const cb = best.querySelector('input[type="checkbox"]');
+            const lbl = cb.closest('label') || best;
+            const cur = !!cb.checked || cb.getAttribute('aria-checked') === 'true' || lbl?.getAttribute('data-checked') === 'true';
+            if (cur === args.desired) return { found: true, changed: false, cur };
+            lbl.scrollIntoView({ block: 'center' });
+            const r = lbl.getBoundingClientRect();
+            cb.click();
+            return {
+                found: true,
+                changed: true,
+                rect: r.width > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null,
+            };
+        }""", {"tokens": tokens, "desired": desired})
+        if info.get("changed"):
+            page.wait_for_timeout(250)
+            # Mouse fallback if React checkbox state did not respond to synthetic input.click()
+            check_now = page.evaluate("""(args) => {
+                const box = document.querySelector('[data-e2e="disclose_content_container"]');
+                const scope = box ? (box.parentElement || document) : document;
+                const nodes = Array.from(scope.querySelectorAll('div, label'));
+                const matches = nodes.filter(el => {
+                    const t = (el.innerText || '').trim().toLowerCase();
+                    return t && t.length <= 240 && args.tokens.some(tok => t === tok || t.startsWith(tok)) && el.querySelectorAll('input[type="checkbox"]').length === 1;
+                });
+                const best = matches[matches.length - 1];
+                const cb = best?.querySelector('input[type="checkbox"]');
+                const lbl = cb?.closest('label');
+                return !!(cb?.checked || cb?.getAttribute('aria-checked') === 'true' || lbl?.getAttribute('data-checked') === 'true');
+            }""", {"tokens": tokens})
+            if check_now != desired and info.get("rect"):
+                try:
+                    page.mouse.click(info["rect"]["x"], info["rect"]["y"])
+                except Exception:
+                    pass
+            page.wait_for_timeout(450)
+
+    try:
+        _expand_show_more()
+        last_state = {}
+        for attempt in range(1, 3):
+            cur = page.evaluate(read_state_js)
+            if not cur.get("found"):
+                _expand_show_more()
+                page.wait_for_timeout(500)
+                cur = page.evaluate(read_state_js)
+
+            if not cur.get("found"):
+                if not disclose_commercial:
+                    log_step(t0, "Content disclosure section not shown; non-commercial post keeps default OFF.")
+                    return {
+                        "ok": True,
+                        "found": False,
+                        "discloseCommercialContent": False,
+                        "yourBrand": False,
+                        "brandedContent": False,
+                        "adAuthorization": False,
+                        "onlyShowAsAds": False,
+                    }
+                last_state = cur
+                page.wait_for_timeout(500)
+                continue
+
+            # 1. Master switch: Disclose post content / Disclose commercial content
+            if cur.get("discloseOn") != disclose_commercial:
+                _toggle_switch_to(
+                    ["disclose post content", "disclose commercial content", "disclose video content"],
+                    disclose_commercial,
+                    use_disclose_container=True,
+                    state_key="discloseOn",
+                )
+
+            # 2. Sub-options when Disclose commercial content is ON
+            if disclose_commercial:
+                _set_disclosure_checkbox(["your brand", "вашата марка"], brand_organic)
+                _set_disclosure_checkbox(["branded content", "брандирано съдържание"], brand_content)
+
+            # 3. Optional Ad settings toggles (if rendered in Web Studio UI variant)
+            cur_mid = page.evaluate(read_state_js)
+            if cur_mid.get("adAuthPresent") and cur_mid.get("adAuthOn") != ad_authorization:
+                _toggle_switch_to(
+                    ["ad authorization", "разрешение за реклама"],
+                    ad_authorization,
+                    use_disclose_container=False,
+                    state_key="adAuthOn",
+                )
+            if cur_mid.get("onlyAdsPresent") and cur_mid.get("onlyAdsOn") != only_show_as_ads:
+                _toggle_switch_to(
+                    ["only show as ads", "показвай само като реклама"],
+                    only_show_as_ads,
+                    use_disclose_container=False,
+                    state_key="onlyAdsOn",
+                )
+
+            page.wait_for_timeout(400)
+            final = page.evaluate(read_state_js)
+            last_state = final
+
+            if disclose_commercial:
+                yb_ok = final.get("yourBrandFound") and (final.get("yourBrandChecked") == brand_organic)
+                bc_ok = (
+                    (final.get("brandedContentFound") and final.get("brandedContentChecked") is True)
+                    if brand_content
+                    else (not final.get("brandedContentChecked"))
+                )
+                ad_auth_ok = (not final.get("adAuthPresent")) or (final.get("adAuthOn") == ad_authorization)
+                only_ads_ok = (not final.get("onlyAdsPresent")) or (final.get("onlyAdsOn") == only_show_as_ads)
+                verified = bool(final.get("discloseOn")) and yb_ok and bc_ok and ad_auth_ok and only_ads_ok
+            else:
+                verified = not bool(final.get("discloseOn"))
+
+            log_step(
+                t0,
+                f"Content disclosure post-verify (attempt {attempt}): verified={verified} "
+                f"disclose={final.get('discloseOn')} yourBrand={final.get('yourBrandChecked')} "
+                f"brandedContent={final.get('brandedContentChecked')} adAuth={final.get('adAuthOn')} onlyAds={final.get('onlyAdsOn')}",
+            )
+            if verified:
+                return {
+                    "ok": True,
+                    "found": True,
+                    "discloseCommercialContent": bool(final.get("discloseOn")),
+                    "yourBrand": bool(final.get("yourBrandChecked")),
+                    "brandedContent": bool(final.get("brandedContentChecked")),
+                    "adAuthorization": bool(final.get("adAuthOn")),
+                    "onlyShowAsAds": bool(final.get("onlyAdsOn")),
+                }
+            page.wait_for_timeout(500)
+
+        return {
+            "ok": False,
+            "found": bool(last_state.get("found")),
+            "discloseCommercialContent": bool(last_state.get("discloseOn")),
+            "yourBrand": bool(last_state.get("yourBrandChecked")),
+            "brandedContent": bool(last_state.get("brandedContentChecked")),
+            "adAuthorization": bool(last_state.get("adAuthOn")),
+            "onlyShowAsAds": bool(last_state.get("onlyAdsOn")),
+        }
+    except Exception as exc:
+        log_step(t0, f"Content disclosure error: {exc}")
+        return {
+            "ok": False,
+            "error": str(exc),
+            "discloseCommercialContent": False,
+            "yourBrand": False,
+            "brandedContent": False,
+            "adAuthorization": False,
+            "onlyShowAsAds": False,
+        }
+
+
 def post_first_comment_best_effort(page, first_comment: str, description: str, t0: float) -> bool:
     """
     Safely posts the creator's first Salafi reflection comment on the just-uploaded video
@@ -719,6 +1118,18 @@ def main():
         fc_idx = extra_args.index("--first-comment")
         if fc_idx + 1 < len(extra_args):
             first_comment = extra_args[fc_idx + 1]
+
+    disclose_commercial = "--disclose-commercial" in extra_args
+    brand_organic = "--brand-organic" in extra_args
+    brand_content = "--brand-content" in extra_args
+    ad_authorization = "--ad-authorization" in extra_args
+    only_show_as_ads = "--only-show-as-ads" in extra_args
+    if disclose_commercial and not (brand_organic or brand_content):
+        print("__UPLOAD_RESULT__:" + json.dumps({
+            "ok": False,
+            "error": "Невалидни флагове за рекламно съдържание: при --disclose-commercial трябва --brand-organic или --brand-content.",
+        }))
+        sys.exit(0)
 
     cookies = load_netscape_cookies(cookies_path)
     if not cookies:
@@ -1010,14 +1421,57 @@ def main():
                 }))
                 return
 
+            disclosure_state = apply_content_disclosure_setting(
+                page,
+                disclose_commercial=disclose_commercial,
+                brand_organic=brand_organic,
+                brand_content=brand_content,
+                ad_authorization=ad_authorization,
+                only_show_as_ads=only_show_as_ads,
+                t0=t0,
+            )
+            if disclose_commercial and not disclosure_state.get("ok"):
+                safe_screenshot(page)
+                log_step(
+                    t0,
+                    f"ABORT GUARD: Could not verify commercial disclosure settings ({disclosure_state}) — refusing to post undisclosed commercial ad!",
+                )
+                print("__UPLOAD_RESULT__:" + json.dumps({
+                    "ok": False,
+                    "dryRun": dry_run,
+                    "privacyApplied": effective_privacy,
+                    "disclosureApplied": disclosure_state,
+                    "error": "Защита: Не успяхме да активираме 'Disclose post content → Your brand' в TikTok Studio — рекламата не бе публикувана без задължителното обозначение!",
+                }))
+                return
+            if not disclose_commercial and disclosure_state.get("discloseCommercialContent"):
+                safe_screenshot(page)
+                log_step(
+                    t0,
+                    f"ABORT GUARD: Commercial disclosure stayed stuck ON for non-commercial video ({disclosure_state}) — aborting!",
+                )
+                print("__UPLOAD_RESULT__:" + json.dumps({
+                    "ok": False,
+                    "dryRun": dry_run,
+                    "privacyApplied": effective_privacy,
+                    "disclosureApplied": disclosure_state,
+                    "error": "Защита: TikTok Studio остави 'Disclose post content' включено за некомерсиално видео — качването е спряно!",
+                }))
+                return
+
             if dry_run:
                 safe_screenshot(page)
-                log_step(t0, f"DRY RUN SUCCESS! Upload 100%, coverApplied={cover_applied}, privacy={effective_privacy}, 0 modals, Post button enabled & clear!")
+                log_step(
+                    t0,
+                    f"DRY RUN SUCCESS! Upload 100%, coverApplied={cover_applied}, privacy={effective_privacy}, "
+                    f"disclosure={disclosure_state}, 0 modals, Post button enabled & clear!",
+                )
                 print("__UPLOAD_RESULT__:" + json.dumps({
                     "ok": True,
                     "dryRun": True,
                     "coverApplied": cover_applied,
                     "privacyApplied": effective_privacy,
+                    "disclosureApplied": disclosure_state,
                     "firstCommentPosted": False,
                 }))
                 return
@@ -1051,7 +1505,7 @@ def main():
             while time.time() < confirm_deadline:
                 # Handle optional "Post now" / "Continue to post" confirmation modal dynamically during wait
                 confirm_clicked = page.evaluate("""() => {
-                    const targets = ['post now', 'continue to post', 'post anyway', 'публикувай сега', 'продължи с публикуването'];
+                    const targets = ['post now', 'continue to post', 'post anyway', 'agree and post', 'публикувай сега', 'продължи с публикуването'];
                     for (const b of Array.from(document.querySelectorAll('button'))) {
                         const t = (b.innerText || '').trim().toLowerCase();
                         if (targets.includes(t)) {
@@ -1108,11 +1562,16 @@ def main():
             safe_screenshot(page)
             if confirmed:
                 fc_posted = post_first_comment_best_effort(page, first_comment, description, t0) if first_comment else False
-                log_step(t0, f"SUCCESS! Video published to TikTok! (coverApplied={cover_applied}, privacy={privacy_level}, firstComment={fc_posted})")
+                log_step(
+                    t0,
+                    f"SUCCESS! Video published to TikTok! (coverApplied={cover_applied}, privacy={privacy_level}, "
+                    f"disclosure={disclosure_state}, firstComment={fc_posted})",
+                )
                 print("__UPLOAD_RESULT__:" + json.dumps({
                     "ok": True,
                     "coverApplied": cover_applied,
                     "privacyApplied": privacy_level,
+                    "disclosureApplied": disclosure_state,
                     "firstCommentPosted": fc_posted,
                     "message": "Качено директно в TikTok (1080p с корица)!" if cover_applied else "Качено директно в TikTok (1080p)!",
                 }))
@@ -1120,6 +1579,7 @@ def main():
                 log_step(t0, f"Post clicked, no confirmation within 45s (URL: {page.url})")
                 print("__UPLOAD_RESULT__:" + json.dumps({
                     "ok": False,
+                    "disclosureApplied": disclosure_state,
                     "error": f"Бутонът Post беше натиснат, но TikTok не върна потвърждение за 45s (URL: {page.url}). Проверете @orhan.islam.",
                 }))
         finally:

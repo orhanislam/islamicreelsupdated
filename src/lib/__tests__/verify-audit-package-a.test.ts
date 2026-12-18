@@ -7,11 +7,15 @@ import path from "node:path";
 import {
   evaluateAutopilotScheduleTrigger,
   resolveAutopilotSlotTargetDate,
+  resolveTikTokCommercialDisclosure,
 } from "../autopilot.functions";
 import { buildBulgarianScheduledIso, getBulgarianTime } from "../bulgarian-time";
 import { inspectTikTokCookiesHealth } from "../fortress-guards";
 import { computePayloadChecksumSha256 } from "../studio-db";
-import { resolveAutoRotatedNurCampaign } from "../../../scripts/run-nur-pazar-halal-ad";
+import {
+  NUR_PAZAR_TIKTOK_DISCLOSURE_SETTINGS,
+  resolveAutoRotatedNurCampaign,
+} from "../../../scripts/run-nur-pazar-halal-ad";
 
 let passed = 0;
 async function test(name: string, fn: () => Promise<void> | void) {
@@ -159,6 +163,71 @@ async function main() {
     // Morning slot 10:00 vs afternoon slot 16:00 should rotate cleanly
     const morning = resolveAutoRotatedNurCampaign(new Date("2026-04-06T07:00:00Z"), "10:00");
     assert.notEqual(morning, atSlot);
+  });
+
+  await test("NUR_PAZAR_TIKTOK_DISCLOSURE_SETTINGS enables Disclose commercial content + Your brand only", () => {
+    assert.deepEqual(NUR_PAZAR_TIKTOK_DISCLOSURE_SETTINGS, {
+      disclose_commercial_content: true,
+      brand_organic: true,
+      brand_content: false,
+      ad_authorization: false,
+      only_show_as_ads: false,
+    });
+  });
+
+  await test("resolveTikTokCommercialDisclosure enables Your brand for Nur Pazar ads and stays OFF for Da'wah", () => {
+    const productShowcase = resolveTikTokCommercialDisclosure({
+      isProductShowcase: true,
+      title: "🛍️ Al-Rehab Choco Musk",
+      caption: "Безалкохолен парфюм 6 ml",
+    });
+    assert.deepEqual(productShowcase, NUR_PAZAR_TIKTOK_DISCLOSURE_SETTINGS);
+
+    const byUrl = resolveTikTokCommercialDisclosure({
+      title: "Арабски муск",
+      caption: "Поръчайте от nurpazar.com #нурпазар",
+    });
+    assert.deepEqual(byUrl, NUR_PAZAR_TIKTOK_DISCLOSURE_SETTINGS);
+
+    const byHashtag = resolveTikTokCommercialDisclosure({
+      title: "Парфюм",
+      caption: "Нов аромат #нурпазар днес",
+    });
+    assert.deepEqual(byHashtag, NUR_PAZAR_TIKTOK_DISCLOSURE_SETTINGS);
+
+    const dawah = resolveTikTokCommercialDisclosure({
+      isProductShowcase: false,
+      title: "[Сахих ал-Бухари #6340] Силата на искрената дуа",
+      caption: "Търпението и упованието в Аллах Всевишният #ислям #дуа #българия",
+    });
+    assert.deepEqual(dawah, {
+      disclose_commercial_content: false,
+      brand_organic: false,
+      brand_content: false,
+      ad_authorization: false,
+      only_show_as_ads: false,
+    });
+  });
+
+  await test("Python TikTok uploader fails closed when --disclose-commercial lacks --brand-organic/--brand-content", () => {
+    const out = execFileSync(
+      "python3",
+      [
+        "scripts/tiktok_direct_upload.py",
+        "/tmp/nonexistent.mp4",
+        "test",
+        "/tmp/nonexistent_cookies.txt",
+        "1",
+        "--disclose-commercial",
+        "--dry-run",
+      ],
+      { cwd: process.cwd(), encoding: "utf-8" },
+    );
+    const line = out.split("\n").find((l) => l.startsWith("__UPLOAD_RESULT__:"));
+    assert.ok(line, `Expected __UPLOAD_RESULT__ JSON, got: ${out}`);
+    const parsed = JSON.parse(line.split("__UPLOAD_RESULT__:")[1]);
+    assert.equal(parsed.ok, false);
+    assert.match(String(parsed.error || ""), /brand-organic|brand-content/i);
   });
 
   console.log(`\n✅ Package A tests passed: ${passed}/${passed}`);

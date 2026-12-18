@@ -59,6 +59,11 @@ class UploadPayload(BaseModel):
     privacy_level: str = "SELF_ONLY"
     first_comment: str = ""
     headless: bool = True
+    disclose_commercial_content: bool = False
+    brand_organic: bool = False
+    brand_content: bool = False
+    ad_authorization: bool = False
+    only_show_as_ads: bool = False
 
 
 def _json_cookies_to_netscape(raw: str) -> Optional[str]:
@@ -182,6 +187,12 @@ async def upload_tiktok(payload: UploadPayload):
     body_paragraphs = body_paragraphs[:max_body_len].strip()
     desc = f"{body_paragraphs}\n\n{tags_line}".strip() if tags_line else body_paragraphs
 
+    if payload.disclose_commercial_content and not (payload.brand_organic or payload.brand_content):
+        return {
+            "ok": False,
+            "error": "Невалидна настройка за рекламно съдържание: при disclose_commercial_content=True трябва brand_organic=True или brand_content=True.",
+        }
+
     async with upload_lock:
         proc = None
         try:
@@ -200,6 +211,16 @@ async def upload_tiktok(payload: UploadPayload):
                 cmd_args.extend(["--cover", str(target_cover)])
             if (payload.first_comment or "").strip():
                 cmd_args.extend(["--first-comment", payload.first_comment.strip()])
+            if payload.disclose_commercial_content:
+                cmd_args.append("--disclose-commercial")
+                if payload.brand_organic:
+                    cmd_args.append("--brand-organic")
+                if payload.brand_content:
+                    cmd_args.append("--brand-content")
+                if payload.ad_authorization:
+                    cmd_args.append("--ad-authorization")
+                if payload.only_show_as_ads:
+                    cmd_args.append("--only-show-as-ads")
             proc = await asyncio.create_subprocess_exec(
                 *cmd_args,
                 stdout=asyncio.subprocess.PIPE,

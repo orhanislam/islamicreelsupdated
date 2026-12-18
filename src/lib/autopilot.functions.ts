@@ -1145,6 +1145,49 @@ function scheduleTikTokAutoFirstComment(params: {
   }
 }
 
+export interface TikTokCommercialDisclosureSettings {
+  disclose_commercial_content: boolean;
+  brand_organic: boolean;
+  brand_content: boolean;
+  ad_authorization: boolean;
+  only_show_as_ads: boolean;
+}
+
+/**
+ * Resolves TikTok "Disclosure and ads setting" flags for a post:
+ * - Nur Pazar commercial / product showcase ads: Disclose commercial content = ON, Your brand = ON,
+ *   Branded content = OFF, Ad authorization = OFF, Only show as ads = OFF.
+ * - Da'wah / non-commercial videos: all OFF.
+ */
+export function resolveTikTokCommercialDisclosure(input?: {
+  isProductShowcase?: boolean;
+  isCommercialAd?: boolean;
+  title?: string;
+  caption?: string;
+}): TikTokCommercialDisclosureSettings {
+  const combined = `${input?.title || ""}\n${input?.caption || ""}`;
+  const isNurPazarAd =
+    Boolean(input?.isCommercialAd) ||
+    Boolean(input?.isProductShowcase) ||
+    /(?:\bnurpazar\.com\b|#нурпазар(?![\p{L}\p{N}_])|магазин\s+нур\s+пазар)/iu.test(combined);
+  if (isNurPazarAd) {
+    return {
+      disclose_commercial_content: true,
+      brand_organic: true,
+      brand_content: false,
+      ad_authorization: false,
+      only_show_as_ads: false,
+    };
+  }
+  return {
+    disclose_commercial_content: false,
+    brand_organic: false,
+    brand_content: false,
+    ad_authorization: false,
+    only_show_as_ads: false,
+  };
+}
+
 /**
  * Direct Upload-Post.com API Integration (https://app.upload-post.com)
  * Sends the rendered MP4 video file + full TikTok caption directly to TikTok / Instagram / YouTube,
@@ -1163,6 +1206,7 @@ export async function publishVideoViaUploadPostDirect(params: {
   scheduledDate?: string | Date | number;
   timezone?: string;
   force?: boolean;
+  isProductShowcase?: boolean;
 }): Promise<{
   published: boolean;
   status?: number;
@@ -1237,6 +1281,12 @@ export async function publishVideoViaUploadPostDirect(params: {
       uploadVideoPath = params.mp4FilePath;
     }
 
+    const commercialDisclosure = resolveTikTokCommercialDisclosure({
+      isProductShowcase: params.isProductShowcase,
+      title: params.title,
+      caption: params.caption,
+    });
+
     let primaryError = "";
     let primaryStatus = 0;
     try {
@@ -1291,10 +1341,11 @@ export async function publishVideoViaUploadPostDirect(params: {
         privacy_level: desiredPrivacy,
         first_comment: directFirstComment,
         headless: true,
+        ...commercialDisclosure,
       };
       try {
         console.log(
-          `[tiktok-direct] Uploading ${uploadVideoPath} directly via Python FastAPI /api/upload-tiktok (privacy=${desiredPrivacy}, cover=${cover.coverPath ? "file" : cover.coverDataUrl ? "dataUrl" : "none"})...`,
+          `[tiktok-direct] Uploading ${uploadVideoPath} directly via Python FastAPI /api/upload-tiktok (privacy=${desiredPrivacy}, commercial=${commercialDisclosure.disclose_commercial_content}, cover=${cover.coverPath ? "file" : cover.coverDataUrl ? "dataUrl" : "none"})...`,
         );
         let resUp = await postToTikTokUploaderApi(uploadPayload);
         if (resUp.json?.needsCookies) {
@@ -1417,6 +1468,8 @@ export async function publishVideoViaUploadPostDirect(params: {
           form.append("disable_duet", "false");
           form.append("disable_comment", "false");
           form.append("disable_stitch", "false");
+          form.append("brand_organic_toggle", commercialDisclosure.brand_organic ? "true" : "false");
+          form.append("brand_content_toggle", commercialDisclosure.brand_content ? "true" : "false");
           form.append("cover_timestamp", "0");
           form.append("video_cover_timestamp_ms", "0");
 
@@ -1518,6 +1571,7 @@ export const publishServerJobToUploadPost = createServerFn({ method: "POST" })
     let jobTitle = "Ислямска мъдрост";
     let jobCaption = "";
     let isAlreadyPublished = false;
+    let isProductShowcase = false;
     let existingRequestId: string | undefined;
 
     try {
@@ -1526,6 +1580,7 @@ export const publishServerJobToUploadPost = createServerFn({ method: "POST" })
       if (found) {
         jobTitle = found.title || jobTitle;
         jobCaption = found.viralCaption || "";
+        isProductShowcase = Boolean(found.data?.isProductShowcase);
         if (found.tiktokPublished || found.tiktokPublishRequestId) {
           isAlreadyPublished = true;
           existingRequestId = found.tiktokPublishRequestId;
@@ -1559,6 +1614,7 @@ export const publishServerJobToUploadPost = createServerFn({ method: "POST" })
       user: data.user,
       platforms: data.platforms,
       force: data.force,
+      isProductShowcase,
     });
 
     if (res.published) {
@@ -1858,6 +1914,7 @@ export const publishServerJobViaDirectTikTok = createServerFn({ method: "POST" }
     let jobTitle = "Ислямска мъдрост";
     let jobCaption = data.description || "";
     let isAlreadyPublished = false;
+    let isProductShowcase = false;
 
     try {
       const jobs = JSON.parse(await fs.readFile(jobsFile, "utf-8"));
@@ -1865,6 +1922,7 @@ export const publishServerJobViaDirectTikTok = createServerFn({ method: "POST" }
       if (found) {
         jobTitle = found.title || jobTitle;
         if (!jobCaption) jobCaption = found.viralCaption || "";
+        isProductShowcase = Boolean(found.data?.isProductShowcase);
         if (found.tiktokPublished) isAlreadyPublished = true;
       }
     } catch {}
@@ -1907,6 +1965,12 @@ export const publishServerJobViaDirectTikTok = createServerFn({ method: "POST" }
       });
     }
 
+    const commercialDisclosure = resolveTikTokCommercialDisclosure({
+      isProductShowcase,
+      title: jobTitle,
+      caption: jobCaption,
+    });
+
     const uploadPayload = {
       video_path: mp4Path,
       cover_path: cover.coverPath,
@@ -1915,6 +1979,7 @@ export const publishServerJobViaDirectTikTok = createServerFn({ method: "POST" }
       privacy_level: desiredPrivacy,
       first_comment: directFirstComment,
       headless: true,
+      ...commercialDisclosure,
     };
 
     activePublishingJobIds.add(data.jobId);
@@ -2022,6 +2087,7 @@ export async function processScheduledJobUploadsDirect(): Promise<{ uploaded: nu
         mp4FilePath: mp4Path,
         title: job.title || "Ислямска мъдрост",
         caption,
+        isProductShowcase: Boolean(job.data?.isProductShowcase),
       });
 
       try {

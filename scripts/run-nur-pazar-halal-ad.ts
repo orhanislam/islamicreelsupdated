@@ -19,13 +19,21 @@ import {
 } from "../src/lib/gemini";
 import { renderNurPazarHalalStoryAdToMp4 } from "../src/lib/nur-pazar-halal-ad";
 
+export const NUR_PAZAR_TIKTOK_DISCLOSURE_SETTINGS = {
+  disclose_commercial_content: true,
+  brand_organic: true,
+  brand_content: false,
+  ad_authorization: false,
+  only_show_as_ads: false,
+} as const;
+
 async function uploadToLocalTikTokDaemon(params: {
   mp4Path: string;
   coverPath: string;
   description: string;
   firstComment: string;
   postMode: "DIRECT_POST" | "SELF_ONLY" | "MEDIA_UPLOAD";
-}): Promise<{ published: boolean; error?: string }> {
+}): Promise<{ published: boolean; disclosureApplied?: Record<string, any>; error?: string }> {
   const rawTxt = (process.env.TIKTOK_COOKIES_TXT || "").trim();
   const rawB64 = (process.env.TIKTOK_COOKIES_BASE64 || "").trim();
   const cookiesContent =
@@ -56,6 +64,7 @@ async function uploadToLocalTikTokDaemon(params: {
     privacy_level: privacyLevel,
     first_comment: params.firstComment,
     headless: true,
+    ...NUR_PAZAR_TIKTOK_DISCLOSURE_SETTINGS,
   });
   const uploadTimeoutSec = Math.max(60, Number(process.env.TIKTOK_UPLOAD_TIMEOUT_SEC || 360));
   const socketTimeoutMs = (uploadTimeoutSec + 30) * 1000;
@@ -97,10 +106,11 @@ async function uploadToLocalTikTokDaemon(params: {
   });
 
   if (statusCode >= 200 && statusCode < 300 && upJson?.ok) {
-    return { published: true };
+    return { published: true, disclosureApplied: upJson?.disclosureApplied };
   }
   return {
     published: false,
+    disclosureApplied: upJson?.disclosureApplied,
     error: String(upJson?.error || `HTTP ${statusCode}`),
   };
 }
@@ -200,6 +210,7 @@ async function main() {
   console.log(formatGeminiUsageSummaryBg());
 
   let tiktokPublished = false;
+  let tiktokDisclosure: Record<string, any> | undefined;
   let tiktokError: string | undefined;
 
   if (postMode !== "RENDER_ONLY") {
@@ -213,7 +224,9 @@ async function main() {
         label: "Nur Pazar Exact-Time Publish",
       });
     }
-    console.log(`🚀 Качване на продуктовото видео в TikTok (режим=${postMode})...`);
+    console.log(
+      `🚀 Качване на продуктовото видео в TikTok (режим=${postMode}, Disclose commercial content=ON • Your brand=ON • Branded content=OFF • Ad authorization=OFF • Only show as ads=OFF)...`,
+    );
     const up = await uploadToLocalTikTokDaemon({
       mp4Path: res.mp4Path,
       coverPath: res.coverPath,
@@ -222,13 +235,15 @@ async function main() {
       postMode,
     }).catch((err: any) => ({
       published: false,
+      disclosureApplied: undefined,
       error: String(err?.message || err),
     }));
 
     tiktokPublished = up.published;
+    tiktokDisclosure = up.disclosureApplied;
     tiktokError = up.error;
     if (tiktokPublished) {
-      console.log(`✅ Успешно качено в TikTok (${postMode})!`);
+      console.log(`✅ Успешно качено в TikTok (${postMode}) с активно обозначение 'Your brand'!`);
     } else {
       console.warn(`⚠️ TikTok качването не се изпълни (${tiktokError}) — MP4 файлът е готов за директно сваляне!`);
     }
@@ -272,6 +287,9 @@ async function main() {
         sizeMb: res.sizeMb,
         postMode,
         tiktokPublished,
+        tiktokDisclosure: tiktokDisclosure || {
+          configured: NUR_PAZAR_TIKTOK_DISCLOSURE_SETTINGS,
+        },
         tiktokError,
         mp4File: path.basename(res.mp4Path),
         coverFile: path.basename(res.coverPath),

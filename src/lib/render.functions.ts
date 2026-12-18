@@ -4454,6 +4454,7 @@ export async function generateAndStorePostRenderSocialKit(params: {
             caption: viralCaption,
             coverImagePath: thumbnailFilePath,
             scheduledDate: rawScheduledDate,
+            isProductShowcase: Boolean(params.jobData?.isProductShowcase),
           });
           tiktokPublished = upRes.published;
           tiktokPublishRequestId = upRes.requestId;
