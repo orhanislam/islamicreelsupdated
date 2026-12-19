@@ -504,20 +504,20 @@ async function runSafeZoneVerification() {
   test("T8.1: TikTok Lower-Third Subtitle placement", () => {
     const ttAss = getASSSubtitlePlacement("tiktok", "lower-third");
     assert(ttAss.alignment === 2, "ASS lower-third alignment is 2");
-    assert(ttAss.posX === 480, "TikTok ASS posX is 480 (clearing right buttons)");
+    assert(ttAss.posX === 540, "TikTok ASS posX is 540 (true center avoiding left mobile zoom clipping)");
     assert(ttAss.posY === 1420, "TikTok ASS posY is 1420");
-    assert(ttAss.marginL === 100, "TikTok ASS marginL is 100");
-    assert(ttAss.marginR === 220, "TikTok ASS marginR is 220");
+    assert(ttAss.marginL === 200, "TikTok ASS marginL is 200");
+    assert(ttAss.marginR === 200, "TikTok ASS marginR is 200");
     assert(ttAss.marginV === 500, "TikTok ASS marginV is 500");
   });
 
   test("T8.2: Instagram Reels Lower-Third Subtitle placement", () => {
     const reelsAss = getASSSubtitlePlacement("reels", "lower-third");
     assert(reelsAss.alignment === 2, "Reels ASS alignment is 2");
-    assert(reelsAss.posX === 500, "Reels ASS posX is 500");
+    assert(reelsAss.posX === 540, "Reels ASS posX is 540");
     assert(reelsAss.posY === 1421, "Reels ASS posY is 1421");
-    assert(reelsAss.marginL === 80, "Reels ASS marginL is 80");
-    assert(reelsAss.marginR === 160, "Reels ASS marginR is 160");
+    assert(reelsAss.marginL === 200, "Reels ASS marginL is 200");
+    assert(reelsAss.marginR === 200, "Reels ASS marginR is 200");
     assert(reelsAss.marginV === 499, "Reels ASS marginV is 499");
   });
 

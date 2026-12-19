@@ -479,13 +479,13 @@ print(json.dumps(report))
   // =========================================================================
   assert.strictEqual(
     BLENDER_WORLD_CACHE_SUBDIR,
-    "blender3d_world_cache/v2",
-    "BLENDER_WORLD_CACHE_SUBDIR must be bumped to blender3d_world_cache/v2",
+    "blender3d_world_cache/v3",
+    "BLENDER_WORLD_CACHE_SUBDIR must be bumped to blender3d_world_cache/v3",
   );
   assert.strictEqual(
     BLENDER_STORY_CACHE_SALT,
-    "true_3d_shaykh_v4",
-    "BLENDER_STORY_CACHE_SALT must be bumped to true_3d_shaykh_v4",
+    "true_3d_ultra_v5",
+    "BLENDER_STORY_CACHE_SALT must be bumped to true_3d_ultra_v5",
   );
   assert(
     bridgeTsSrc.includes("BLENDER_WORLD_CACHE_SUBDIR") &&

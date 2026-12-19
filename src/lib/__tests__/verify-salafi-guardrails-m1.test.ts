@@ -255,12 +255,15 @@ async function runSalafiGuardrailsM1Suite() {
   // ============================================================================
   console.log("\n--- Suite 5: Theological Concept Map & Progression Stages ---");
 
-  // T5.1: 11 Core Theological Concepts Registered
+  // T5.1: 16 Core Theological Concepts Registered
   assert(
-    THEOLOGICAL_CONCEPT_MAP.length === 11,
-    `Expected exactly 11 concepts, got ${THEOLOGICAL_CONCEPT_MAP.length}`,
+    THEOLOGICAL_CONCEPT_MAP.length === 16,
+    `Expected exactly 16 concepts, got ${THEOLOGICAL_CONCEPT_MAP.length}`,
   );
   const expectedConceptIds = [
+    "jahannam",
+    "sakina",
+    "dunya",
     "jannah",
     "sabr",
     "tahajjud",
@@ -272,12 +275,14 @@ async function runSalafiGuardrailsM1Suite() {
     "ikhlas",
     "shukr",
     "dua",
+    "noor",
+    "bahr",
   ];
   for (const id of expectedConceptIds) {
     const found = THEOLOGICAL_CONCEPT_MAP.some((c) => c.id === id);
     assert(found, `Concept map missing id: '${id}'`);
   }
-  recordPass("T5.1: All 11 authentic theological concepts registered");
+  recordPass("T5.1: All 16 authentic theological concepts registered");
 
   // T5.2: 4-Slide Progression Roles in each concept
   for (const concept of THEOLOGICAL_CONCEPT_MAP) {
