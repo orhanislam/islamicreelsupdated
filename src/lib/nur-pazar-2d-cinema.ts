@@ -2206,37 +2206,84 @@ function drawActionPropsAndGags(
     const puffFade = 1 - smoothstep((progress01 - 0.62) / 0.34);
     const puffAlpha = puffAppear * Math.max(0.14, puffFade);
     if (puffAlpha > 0.02) {
-      const cloudCx = h.x + 115 + progress01 * 55;
-      const cloudCy = rig.head.y + 10 - progress01 * 45;
-      const expand = 0.65 + progress01 * 0.85;
-      ctx.globalAlpha = puffAlpha * 0.88;
+      const nozzleX = h.x + 12;
+      const nozzleY = h.y - 44;
+      const cloudCx = h.x + 118 + progress01 * 62;
+      const cloudCy = rig.head.y + 8 - progress01 * 48;
+      const expand = 0.68 + progress01 * 0.92;
+      ctx.save();
+
+      // Soft translucent mist cone fanning out directly from the spray nozzle
+      const coneGrad = ctx.createLinearGradient(nozzleX, nozzleY, cloudCx + 42 * expand, cloudCy - 24 * expand);
+      coneGrad.addColorStop(0, `rgba(232, 244, 255, ${(puffAlpha * 0.42).toFixed(3)})`);
+      coneGrad.addColorStop(0.55, `rgba(218, 236, 252, ${(puffAlpha * 0.24).toFixed(3)})`);
+      coneGrad.addColorStop(1, "rgba(218, 236, 252, 0)");
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.moveTo(nozzleX, nozzleY);
+      ctx.lineTo(cloudCx + 36 * expand, cloudCy - 68 * expand);
+      ctx.lineTo(cloudCx + 52 * expand, cloudCy + 54 * expand);
+      ctx.closePath();
+      ctx.fill();
+
+      // Layered feathery translucent vapor puffs (no harsh dark cartoon rim!)
       const puffs = [
-        { dx: 0, dy: 0, r: 62 },
-        { dx: -44, dy: 14, r: 44 },
-        { dx: 46, dy: 10, r: 48 },
-        { dx: -18, dy: -36, r: 42 },
-        { dx: 28, dy: -32, r: 38 },
+        { dx: 0, dy: 0, r: 74, a: 0.44 },
+        { dx: -44, dy: 14, r: 54, a: 0.34 },
+        { dx: 48, dy: 8, r: 58, a: 0.36 },
+        { dx: -16, dy: -38, r: 52, a: 0.32 },
+        { dx: 30, dy: -34, r: 48, a: 0.30 },
+        { dx: 76, dy: -18, r: 40, a: 0.22 },
       ];
-      ctx.fillStyle = "#96B7D1";
       for (const pf of puffs) {
+        const px = cloudCx + pf.dx * expand;
+        const py = cloudCy + pf.dy * expand;
+        const pr = pf.r * expand;
+        const mistGrad = ctx.createRadialGradient(px - pr * 0.12, py - pr * 0.14, pr * 0.08, px, py, pr);
+        mistGrad.addColorStop(0, `rgba(248, 252, 255, ${(puffAlpha * pf.a).toFixed(3)})`);
+        mistGrad.addColorStop(0.52, `rgba(214, 234, 248, ${(puffAlpha * pf.a * 0.68).toFixed(3)})`);
+        mistGrad.addColorStop(1, "rgba(196, 222, 242, 0)");
+        ctx.fillStyle = mistGrad;
         ctx.beginPath();
-        ctx.arc(cloudCx + pf.dx * expand, cloudCy + pf.dy * expand, pf.r * expand + 3.2, 0, Math.PI * 2);
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = "#EDF6FC";
-      for (const pf of puffs) {
+
+      // Delicate curling alcohol-evaporation wisps + fine drifting mist droplets
+      ctx.lineCap = "round";
+      for (let w = 0; w < 3; w++) {
+        const wy = cloudCy - 24 + w * 24;
+        const wave = Math.sin(localSec * 4.2 + w * 1.9) * 14;
+        const wGrad = ctx.createLinearGradient(cloudCx - 45 * expand, wy, cloudCx + 82 * expand, wy - 28);
+        wGrad.addColorStop(0, "rgba(244, 250, 255, 0)");
+        wGrad.addColorStop(0.45, `rgba(244, 250, 255, ${(puffAlpha * 0.36).toFixed(3)})`);
+        wGrad.addColorStop(1, "rgba(244, 250, 255, 0)");
+        ctx.strokeStyle = wGrad;
+        ctx.lineWidth = 3.2 - w * 0.5;
         ctx.beginPath();
-        ctx.arc(cloudCx + pf.dx * expand, cloudCy + pf.dy * expand, pf.r * expand, 0, Math.PI * 2);
+        ctx.moveTo(cloudCx - 38 * expand, wy + 8);
+        ctx.quadraticCurveTo(cloudCx + 22 * expand, wy - 18 + wave, cloudCx + 80 * expand, wy - 30 - wave * 0.4);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = `rgba(248, 252, 255, ${(puffAlpha * 0.62).toFixed(3)})`;
+      for (let d = 0; d < 9; d++) {
+        const ang = (d * 2.17) + localSec * 0.9;
+        const dist = (18 + ((d * 17) % 58)) * expand;
+        const dx = cloudCx + Math.cos(ang) * dist;
+        const dy = cloudCy + Math.sin(ang) * dist * 0.72 - progress01 * 18;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.0 + (d % 3) * 0.9, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.globalAlpha = 1;
+      ctx.restore();
     }
 
     const badgePop = easeOutBack(clamp01((progress01 - 0.34) / 0.20));
     drawComicPillBadge(
       ctx,
       clamp(rig.head.x + 135, 240, 730),
-      rig.head.y - 96,
+      rig.head.y - 108,
       shot.gagBadgeBg || "💨 Спиртен облак: 3 сек и го няма!",
       "#FFF8EC",
       "#231A14",

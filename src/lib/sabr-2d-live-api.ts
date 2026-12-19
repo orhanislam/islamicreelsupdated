@@ -984,26 +984,39 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
             ctx.stroke();
           }
         } else if (kind === "cliff_ridge") {
+          // Far atmospheric mesa silhouette fading softly into horizon mist
           ctx.beginPath();
           ctx.moveTo(-280, H + 260);
-          ctx.lineTo(-280, y0 - 40);
-          ctx.lineTo(240, y0 - 20);
-          ctx.lineTo(430, y0 + 42);
-          ctx.lineTo(540, y0 + 220);
-          ctx.lineTo(580, H + 260);
+          ctx.lineTo(-280, y0 - 85);
+          ctx.bezierCurveTo(60, y0 - 115, 290, y0 - 65, 520, y0 - 20);
+          ctx.bezierCurveTo(760, y0 + 18, 960, y0 - 48, W + 280, y0 - 60);
+          ctx.lineTo(W + 280, H + 260);
           ctx.closePath();
-          ctx.fillStyle = fillHex;
+          ctx.fillStyle = rgbaOf(fillHex, 0.48);
           ctx.fill();
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 4.5;
-          ctx.stroke();
+
+          // Near sculpted canyon terrace with smooth Bezier crest and gradient depth (no harsh ink cut line!)
+          const cliffGrad = ctx.createLinearGradient(0, y0 - 60, 0, H);
+          cliffGrad.addColorStop(0, fillHex);
+          cliffGrad.addColorStop(0.6, rgbaOf(fillHex, 0.88));
+          cliffGrad.addColorStop(1, rgbaOf("#0B101B", 0.92));
+          ctx.beginPath();
+          ctx.moveTo(-280, H + 260);
+          ctx.lineTo(-280, y0 - 38);
+          ctx.bezierCurveTo(40, y0 - 52, 220, y0 - 24, 385, y0 + 28);
+          ctx.bezierCurveTo(560, y0 + 82, 790, y0 + 68, W + 280, y0 + 18);
+          ctx.lineTo(W + 280, H + 260);
+          ctx.closePath();
+          ctx.fillStyle = cliffGrad;
+          ctx.fill();
+
           if (rimHex) {
-            ctx.strokeStyle = rgbaOf(rimHex, 0.58);
-            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = rgbaOf(rimHex, 0.44);
+            ctx.lineWidth = 3.2;
             ctx.beginPath();
-            ctx.moveTo(-220, y0 - 40);
-            ctx.lineTo(240, y0 - 20);
-            ctx.lineTo(430, y0 + 42);
+            ctx.moveTo(-260, y0 - 38);
+            ctx.bezierCurveTo(40, y0 - 52, 220, y0 - 24, 385, y0 + 28);
+            ctx.bezierCurveTo(560, y0 + 82, 790, y0 + 68, W + 260, y0 + 18);
             ctx.stroke();
           }
         } else {
@@ -1860,47 +1873,74 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         3.6,
       );
 
-      // 3. Living 60fps parabolic water jets + cascading droplets
+      // 3. Living 60fps silky parabolic water ribbons, splash mist & sparkling caustics
       if (fl > 0.05) {
-        const jets = [-1, -0.58, -0.24, 0.24, 0.58, 1];
+        // Luminous mist bloom at nozzle & splash crest
+        glow(0, -176, 62 * fl, "#DDFBFF", 0.34 * fl);
+        const jets = [-1, -0.62, -0.26, 0.26, 0.62, 1];
         for (let j = 0; j < jets.length; j++) {
           const dir = jets[j];
-          const peakH = (58 + (1 - Math.abs(dir)) * 32) * fl;
-          const endX = dir * 84;
+          const peakH = (62 + (1 - Math.abs(dir)) * 36) * fl + Math.sin(t * 5.2 + j) * 3.5;
+          const endX = dir * 86;
           const endY = -118;
-          const shimmer = 0.65 + 0.35 * Math.sin(t * 7 + j * 1.4);
+          const shimmer = 0.68 + 0.32 * Math.sin(t * 6.5 + j * 1.4);
 
-          ctx.strokeStyle = rgbaOf("#DDFBFF", 0.78 * shimmer);
-          ctx.lineWidth = 3.4;
+          // Soft translucent aqua outer ribbon
+          ctx.strokeStyle = rgbaOf("#7FEAF5", 0.36 * shimmer);
+          ctx.lineWidth = 7.2;
           ctx.lineCap = "round";
           ctx.beginPath();
-          ctx.moveTo(dir * 5, -172);
+          ctx.moveTo(dir * 4, -172);
           ctx.quadraticCurveTo(dir * 46, -172 - peakH, endX, endY);
           ctx.stroke();
 
-          // Travelling water droplets along parabolic arc + overflow cascade into outer pool
-          for (let d = 0; d < 3; d++) {
-            const u = ((t * 1.65 + j * 0.21 + d / 3) % 1 + 1) % 1;
-            const p0x = dir * 5;
+          // Crisp luminous inner water thread
+          ctx.strokeStyle = rgbaOf("#ECFDFF", 0.86 * shimmer);
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(dir * 4, -172);
+          ctx.quadraticCurveTo(dir * 46, -172 - peakH, endX, endY);
+          ctx.stroke();
+
+          // Travelling glistening droplets + upper splash ring
+          for (let d = 0; d < 4; d++) {
+            const u = ((t * 1.85 + j * 0.19 + d / 4) % 1 + 1) % 1;
+            const p0x = dir * 4;
             const p0y = -172;
             const p1x = dir * 46;
             const p1y = -172 - peakH;
             const dx = (1 - u) * (1 - u) * p0x + 2 * (1 - u) * u * p1x + u * u * endX;
             const dy = (1 - u) * (1 - u) * p0y + 2 * (1 - u) * u * p1y + u * u * endY;
-            ctx.fillStyle = "#FFFFFF";
+            ctx.fillStyle = rgbaOf("#FFFFFF", 0.72 + 0.28 * (1 - u));
             ctx.beginPath();
-            ctx.arc(dx, dy, 3.0, 0, Math.PI * 2);
+            ctx.arc(dx, dy, 2.2 + (1 - u) * 1.4, 0, Math.PI * 2);
             ctx.fill();
           }
 
-          // Overflow stream from upper basin rim down into lower pool
+          // Splash foam crown where arc hits upper basin
+          const splashPulse = 0.55 + 0.45 * Math.sin(t * 9 + j * 2.1);
+          ctx.fillStyle = rgbaOf("#E8FFFF", 0.58 * splashPulse * fl);
+          ctx.beginPath();
+          ctx.ellipse(endX, endY + 1, 10 * splashPulse, 3.6 * splashPulse, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Silky overflow waterfall ribbon down into lower pool + foam splash
           const overX = dir * 96;
-          ctx.strokeStyle = rgbaOf("#B9F6FF", 0.52 * shimmer);
-          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = rgbaOf("#94F0F7", 0.34 * shimmer);
+          ctx.lineWidth = 5.4;
           ctx.beginPath();
           ctx.moveTo(overX, -108);
-          ctx.quadraticCurveTo(overX * 1.15, -62, overX * 1.24, -14);
+          ctx.quadraticCurveTo(overX * 1.16, -62, overX * 1.26, -14);
           ctx.stroke();
+
+          ctx.strokeStyle = rgbaOf("#E6FDFF", 0.72 * shimmer);
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+
+          ctx.fillStyle = rgbaOf("#E8FFFF", 0.48 * splashPulse * fl);
+          ctx.beginPath();
+          ctx.ellipse(overX * 1.26, -13, 12 * splashPulse, 4.2 * splashPulse, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
       ctx.restore();
@@ -2105,75 +2145,163 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
 
     oliveTree(x, baseY, height, windStrength = 1, leafFall01 = 0.6) {
       const h = clampNum(height, 140, 820);
-      const sway = Math.sin(t * 1.9 + x * 0.01) * 16 * windStrength;
+      const sway = (Math.sin(t * 1.7 + x * 0.01) * 14 + Math.sin(t * 3.1 + x * 0.02) * 4) * windStrength;
       ctx.save();
-      // Curved organic trunk
+
+      // Grounded dappled contact shadow beneath canopy
+      ctx.fillStyle = "rgba(8, 12, 18, 0.34)";
+      ctx.beginPath();
+      ctx.ellipse(x + h * 0.03, baseY + 6, h * 0.42, h * 0.055, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sculpted gnarled Mediterranean olive trunk + forked main boughs
+      const trunkGrad = ctx.createLinearGradient(x - h * 0.10, baseY, x + h * 0.11, baseY - h * 0.72);
+      trunkGrad.addColorStop(0, "#2A1C13");
+      trunkGrad.addColorStop(0.55, "#4E3524");
+      trunkGrad.addColorStop(1, "#6C4C35");
       inkShape(
         () => {
           ctx.beginPath();
-          ctx.moveTo(x - h * 0.085, baseY);
-          ctx.quadraticCurveTo(x - h * 0.04, baseY - h * 0.45, x - h * 0.025 + sway * 0.4, baseY - h * 0.72);
-          ctx.lineTo(x + h * 0.032 + sway * 0.4, baseY - h * 0.72);
-          ctx.quadraticCurveTo(x + h * 0.02, baseY - h * 0.45, x + h * 0.095, baseY);
+          ctx.moveTo(x - h * 0.11, baseY + 2);
+          ctx.bezierCurveTo(x - h * 0.06, baseY - h * 0.24, x - h * 0.045, baseY - h * 0.46, x - h * 0.03 + sway * 0.32, baseY - h * 0.60);
+          // Left fork bough
+          ctx.quadraticCurveTo(x - h * 0.12 + sway * 0.45, baseY - h * 0.68, x - h * 0.22 + sway * 0.58, baseY - h * 0.73);
+          ctx.lineTo(x - h * 0.19 + sway * 0.58, baseY - h * 0.76);
+          ctx.quadraticCurveTo(x - h * 0.07 + sway * 0.45, baseY - h * 0.70, x - h * 0.005 + sway * 0.38, baseY - h * 0.66);
+          // Central crown limb
+          ctx.lineTo(x + h * 0.015 + sway * 0.48, baseY - h * 0.80);
+          ctx.lineTo(x + h * 0.042 + sway * 0.48, baseY - h * 0.79);
+          // Right fork bough
+          ctx.quadraticCurveTo(x + h * 0.07 + sway * 0.42, baseY - h * 0.69, x + h * 0.20 + sway * 0.55, baseY - h * 0.73);
+          ctx.lineTo(x + h * 0.22 + sway * 0.55, baseY - h * 0.69);
+          ctx.quadraticCurveTo(x + h * 0.09 + sway * 0.40, baseY - h * 0.63, x + h * 0.042 + sway * 0.30, baseY - h * 0.56);
+          ctx.bezierCurveTo(x + h * 0.04, baseY - h * 0.34, x + h * 0.07, baseY - h * 0.14, x + h * 0.115, baseY + 2);
           ctx.closePath();
         },
-        "#3A2618",
-        4.2,
+        trunkGrad,
+        3.8,
+        "#8D6A4A",
       );
 
-      // Clean scalloped foliage puffs (no angle-wrap notch!)
-      const puffs = [
-        { dx: -h * 0.24, dy: -h * 0.68, rx: h * 0.24, ry: h * 0.14 },
-        { dx: h * 0.22, dy: -h * 0.66, rx: h * 0.23, ry: h * 0.13 },
-        { dx: -h * 0.10, dy: -h * 0.84, rx: h * 0.27, ry: h * 0.15 },
-        { dx: h * 0.14, dy: -h * 0.81, rx: h * 0.24, ry: h * 0.14 },
+      // Subtle bark grain grooves
+      ctx.strokeStyle = "rgba(24, 15, 9, 0.42)";
+      ctx.lineWidth = Math.max(1.6, h * 0.006);
+      ctx.beginPath();
+      ctx.moveTo(x - h * 0.03, baseY - h * 0.08);
+      ctx.quadraticCurveTo(x - h * 0.015, baseY - h * 0.32, x + sway * 0.18, baseY - h * 0.52);
+      ctx.stroke();
+
+      // Helper to trace organic irregular foliage cluster
+      const drawCanopyCluster = (
+        cx0: number,
+        cy0: number,
+        rx: number,
+        ry: number,
+        fill: any,
+        seedOff: number,
+        strokeAlpha = 0.85,
+      ) => {
+        const lobes = 11;
+        ctx.save();
+        ctx.beginPath();
+        for (let k = 0; k < lobes; k++) {
+          const a0 = (k / lobes) * Math.PI * 2;
+          const a1 = ((k + 1) / lobes) * Math.PI * 2;
+          const aMid = (a0 + a1) * 0.5;
+          const rVar0 = 0.90 + rand(seedOff + k * 3) * 0.20;
+          const rVar1 = 0.90 + rand(seedOff + ((k + 1) % lobes) * 3) * 0.20;
+          const rMid = 1.12 + rand(seedOff + k * 7 + 2) * 0.14;
+          const x0 = cx0 + Math.cos(a0) * rx * rVar0;
+          const y0 = cy0 + Math.sin(a0) * ry * rVar0;
+          const xm = cx0 + Math.cos(aMid) * rx * rMid;
+          const ym = cy0 + Math.sin(aMid) * ry * rMid;
+          const x1 = cx0 + Math.cos(a1) * rx * rVar1;
+          const y1 = cy0 + Math.sin(a1) * ry * rVar1;
+          if (k === 0) ctx.moveTo(x0, y0);
+          ctx.quadraticCurveTo(xm, ym, x1, y1);
+        }
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (strokeAlpha > 0) {
+          ctx.strokeStyle = rgbaOf(INK, strokeAlpha);
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      // Tier 1 (Deep shadowed back foliage silhouette for volume)
+      const backClusters = [
+        { dx: -h * 0.28, dy: -h * 0.72, rx: h * 0.21, ry: h * 0.13 },
+        { dx: h * 0.27, dy: -h * 0.70, rx: h * 0.22, ry: h * 0.13 },
+        { dx: 0, dy: -h * 0.86, rx: h * 0.30, ry: h * 0.16 },
       ];
-      for (let i = 0; i < puffs.length; i++) {
-        const pf = puffs[i];
-        const px = x + pf.dx + sway * (0.65 + i * 0.1);
-        const py = baseY + pf.dy + Math.cos(t * 2.1 + i) * 3;
-        const lobes = 10;
-        const grad = ctx.createRadialGradient(px + pf.rx * 0.35, py - pf.ry * 0.25, 10, px, py, pf.rx * 1.2);
-        grad.addColorStop(0, "#3D7048");
-        grad.addColorStop(1, "#1C3B29");
-        inkShape(
-          () => {
-            ctx.beginPath();
-            for (let k = 0; k < lobes; k++) {
-              const a0 = (k / lobes) * Math.PI * 2;
-              const a1 = ((k + 1) / lobes) * Math.PI * 2;
-              const aMid = (a0 + a1) * 0.5;
-              const x0 = px + Math.cos(a0) * pf.rx;
-              const y0 = py + Math.sin(a0) * pf.ry;
-              const xm = px + Math.cos(aMid) * pf.rx * 1.15;
-              const ym = py + Math.sin(aMid) * pf.ry * 1.15;
-              const x1 = px + Math.cos(a1) * pf.rx;
-              const y1 = py + Math.sin(a1) * pf.ry;
-              if (k === 0) ctx.moveTo(x0, y0);
-              ctx.quadraticCurveTo(xm, ym, x1, y1);
-            }
-            ctx.closePath();
-          },
-          grad,
-          4,
+      for (let i = 0; i < backClusters.length; i++) {
+        const pf = backClusters[i];
+        drawCanopyCluster(
+          x + pf.dx + sway * 0.55,
+          baseY + pf.dy + Math.cos(t * 1.9 + i) * 2.5,
+          pf.rx,
+          pf.ry,
+          "#173326",
+          40 + i * 17,
+          0.75,
         );
       }
 
-      // Drifting detached olive leaves
+      // Tier 2 (Rich olive-sage mid-crown with warm upper-right directional shading)
+      const midClusters = [
+        { dx: -h * 0.22, dy: -h * 0.75, rx: h * 0.22, ry: h * 0.135 },
+        { dx: h * 0.21, dy: -h * 0.74, rx: h * 0.22, ry: h * 0.135 },
+        { dx: -h * 0.06, dy: -h * 0.89, rx: h * 0.25, ry: h * 0.145 },
+        { dx: h * 0.11, dy: -h * 0.85, rx: h * 0.22, ry: h * 0.135 },
+      ];
+      for (let i = 0; i < midClusters.length; i++) {
+        const pf = midClusters[i];
+        const px = x + pf.dx + sway * (0.68 + i * 0.08);
+        const py = baseY + pf.dy + Math.cos(t * 2.1 + i * 1.3) * 3;
+        const grad = ctx.createRadialGradient(px + pf.rx * 0.32, py - pf.ry * 0.36, 8, px, py, pf.rx * 1.25);
+        grad.addColorStop(0, "#5C915F");
+        grad.addColorStop(0.55, "#366543");
+        grad.addColorStop(1, "#1D3C2B");
+        drawCanopyCluster(px, py, pf.rx, pf.ry, grad, 110 + i * 19, 0.85);
+      }
+
+      // Tier 3 (Sunlit warm golden-olive highlight tufts catching sky light — Studio Ghibli depth!)
+      const hiClusters = [
+        { dx: -h * 0.14, dy: -h * 0.81, rx: h * 0.12, ry: h * 0.065 },
+        { dx: h * 0.15, dy: -h * 0.80, rx: h * 0.13, ry: h * 0.070 },
+        { dx: h * 0.02, dy: -h * 0.94, rx: h * 0.15, ry: h * 0.072 },
+      ];
+      for (let i = 0; i < hiClusters.length; i++) {
+        const pf = hiClusters[i];
+        const px = x + pf.dx + sway * (0.82 + i * 0.06);
+        const py = baseY + pf.dy + Math.cos(t * 2.4 + i) * 2.2;
+        const hiGrad = ctx.createRadialGradient(px + pf.rx * 0.2, py - pf.ry * 0.2, 4, px, py, pf.rx * 1.1);
+        hiGrad.addColorStop(0, "rgba(182, 214, 128, 0.62)");
+        hiGrad.addColorStop(1, "rgba(104, 156, 98, 0)");
+        drawCanopyCluster(px, py, pf.rx, pf.ry, hiGrad, 210 + i * 13, 0);
+      }
+
+      // Drifting pointed olive leaves gently tumbling on wind currents
       const leafCount = Math.floor(14 * clamp01Num(leafFall01));
       for (let i = 0; i < leafCount; i++) {
-        const rawCycle = t * (0.28 + rand(i * 5 + 1) * 0.24) + rand(i * 5 + 2);
+        const rawCycle = t * (0.26 + rand(i * 5 + 1) * 0.22) + rand(i * 5 + 2);
         const cycle = ((rawCycle % 1) + 1) % 1;
         const lx = x + sway + cycle * 420 * windStrength + (rand(i * 5 + 3) - 0.3) * 120;
-        const ly = baseY - h * 0.72 + cycle * h * 0.55 + Math.sin(t * 4.5 + i * 2) * 18;
+        const ly = baseY - h * 0.74 + cycle * h * 0.56 + Math.sin(t * 4.2 + i * 2) * 18;
         ctx.save();
         ctx.translate(lx, ly);
-        ctx.rotate(t * 2.2 + i * 1.3);
-        ctx.fillStyle = i % 2 === 0 ? "#E6B450" : "#56A368";
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2;
+        ctx.rotate(t * 2.1 + i * 1.3);
+        ctx.fillStyle = i % 3 === 0 ? "#E6BD63" : i % 2 === 0 ? "#7BB576" : "#4E8958";
+        ctx.strokeStyle = rgbaOf(INK, 0.7);
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.ellipse(0, 0, 11, 5, 0, 0, Math.PI * 2);
+        ctx.moveTo(-11, 0);
+        ctx.quadraticCurveTo(0, -5.5, 11, 0);
+        ctx.quadraticCurveTo(0, 5.5, -11, 0);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
         ctx.restore();
@@ -2223,21 +2351,72 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       const b = easeOutCubic(clamp01Num(build01));
       const curX2 = lerpNum(x1, x2, b);
       const midX = (x1 + curX2) * 0.5;
+      const deckApexY = yBase - archH * b;
       ctx.save();
+
+      // Subtle golden mist glow beneath arch keystone
+      glow(midX, deckApexY + 55, 220 * b, "#F6CA72", 0.24 * b);
+
+      // Carved stone abutment piers grounding left & right ends
+      const pierGrad = ctx.createLinearGradient(0, deckApexY, 0, yBase + 220);
+      pierGrad.addColorStop(0, fillHex);
+      pierGrad.addColorStop(1, "#1C2332");
       inkShape(
         () => {
           ctx.beginPath();
-          ctx.moveTo(x1, yBase + 60);
-          ctx.lineTo(x1, yBase);
-          ctx.quadraticCurveTo(midX, yBase - archH * b, curX2, yBase);
-          ctx.lineTo(curX2, yBase + 60);
-          ctx.quadraticCurveTo(midX, yBase - archH * b + 64, x1, yBase + 60);
+          ctx.moveTo(x1, yBase + 190);
+          ctx.lineTo(x1, yBase - 14);
+          ctx.quadraticCurveTo(midX, deckApexY - 14, curX2, yBase - 14);
+          ctx.lineTo(curX2, yBase + 190);
+          ctx.lineTo(lerpNum(x1, curX2, 0.88), yBase + 190);
+          ctx.quadraticCurveTo(midX, deckApexY + 58, lerpNum(x1, curX2, 0.12), yBase + 190);
           ctx.closePath();
         },
-        fillHex,
-        4.2,
+        pierGrad,
+        4.0,
         "#E5B95C",
       );
+
+      // Decorative stone arch voussoir ring & parapet balustrade railing
+      ctx.strokeStyle = rgbaOf("#F3CE7A", 0.52);
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(x1, yBase - 24);
+      ctx.quadraticCurveTo(midX, deckApexY - 24, curX2, yBase - 24);
+      ctx.stroke();
+
+      // Carved stone balusters & twin warm bridge lanterns along parapet
+      const postCount = 9;
+      for (let i = 1; i < postCount; i++) {
+        const u = i / postCount;
+        const bx = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * midX + u * u * curX2;
+        const by = (1 - u) * (1 - u) * yBase + 2 * (1 - u) * u * deckApexY + u * u * yBase;
+        ctx.strokeStyle = rgbaOf("#E5C073", 0.55);
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(bx, by - 24);
+        ctx.lineTo(bx, by - 4);
+        ctx.stroke();
+        if (i === 3 || i === 6) {
+          // Slender bridge lamp post with warm glowing brass lantern
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(bx, by - 24);
+          ctx.lineTo(bx, by - 78);
+          ctx.stroke();
+          glow(bx, by - 88, 64, "#FFCF70", 0.48 + voice * 0.1);
+          inkShape(
+            () => {
+              ctx.beginPath();
+              ctx.roundRect(bx - 10, by - 98, 20, 24, 5);
+            },
+            "#FFE59C",
+            2.6,
+            "#FFF4CE",
+          );
+        }
+      }
       ctx.restore();
     },
 
@@ -2308,89 +2487,125 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(s, s);
-      glow(0, 0, 260, "#F5CA68", 0.24 + voice * 0.08);
+      glow(0, 0, 275, "#F5CA68", 0.28 + voice * 0.08);
 
-      // Ornate top & bottom brass caps
-      const brass = ctx.createLinearGradient(-120, 0, 120, 0);
-      brass.addColorStop(0, "#8C6322");
-      brass.addColorStop(0.45, "#F2CF78");
-      brass.addColorStop(1, "#7A5218");
-      inkShape(() => { ctx.beginPath(); ctx.roundRect(-124, -196, 248, 28, 10); }, brass, 4);
-      inkShape(() => { ctx.beginPath(); ctx.roundRect(-124, 168, 248, 28, 10); }, brass, 4);
-      // Side pillars
-      inkShape(() => { ctx.beginPath(); ctx.rect(-104, -168, 14, 336); }, brass, 3.4);
-      inkShape(() => { ctx.beginPath(); ctx.rect(90, -168, 14, 336); }, brass, 3.4);
+      // Grounded contact shadow beneath base plate
+      ctx.fillStyle = "rgba(8, 10, 16, 0.36)";
+      ctx.beginPath();
+      ctx.ellipse(0, 200, 132, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Glass bulbs
+      // Ornate top & bottom beveled brass caps with decorative corner finials
+      const brass = ctx.createLinearGradient(-126, 0, 126, 0);
+      brass.addColorStop(0, "#754E18");
+      brass.addColorStop(0.28, "#D6A348");
+      brass.addColorStop(0.5, "#FBE08C");
+      brass.addColorStop(0.75, "#B6822E");
+      brass.addColorStop(1, "#624012");
+      // Fluted side columns with top/bottom brass collars
+      for (const colX of [-104, 90]) {
+        inkShape(() => { ctx.beginPath(); ctx.rect(colX, -168, 14, 336); }, brass, 3.2);
+        inkShape(() => { ctx.beginPath(); ctx.roundRect(colX - 4, -166, 22, 12, 4); }, brass, 2.4);
+        inkShape(() => { ctx.beginPath(); ctx.roundRect(colX - 4, 154, 22, 12, 4); }, brass, 2.4);
+      }
+      // Sculpted tiered base & crown caps
+      inkShape(() => { ctx.beginPath(); ctx.roundRect(-128, -198, 256, 24, 9); }, brass, 3.8, "#FFF1BC");
+      inkShape(() => { ctx.beginPath(); ctx.roundRect(-114, -174, 228, 10, 4); }, "#9C6E25", 2.8);
+      inkShape(() => { ctx.beginPath(); ctx.roundRect(-114, 164, 228, 10, 4); }, "#9C6E25", 2.8);
+      inkShape(() => { ctx.beginPath(); ctx.roundRect(-128, 174, 256, 24, 9); }, brass, 3.8, "#FFF1BC");
+
+      // Hand-blown glass bulbs seated cleanly into the collars
       const traceGlass = () => {
         ctx.beginPath();
-        ctx.moveTo(-82, -166);
-        ctx.bezierCurveTo(-82, -46, -14, -18, -8, 0);
-        ctx.bezierCurveTo(-14, 18, -82, 46, -82, 166);
-        ctx.lineTo(82, 166);
-        ctx.bezierCurveTo(82, 46, 14, 18, 8, 0);
-        ctx.bezierCurveTo(14, -18, 82, -46, 82, -166);
+        ctx.moveTo(-80, -164);
+        ctx.bezierCurveTo(-80, -48, -13, -18, -7, 0);
+        ctx.bezierCurveTo(-13, 18, -80, 48, -80, 164);
+        ctx.lineTo(80, 164);
+        ctx.bezierCurveTo(80, 48, 13, 18, 7, 0);
+        ctx.bezierCurveTo(13, -18, 80, -48, 80, -164);
         ctx.closePath();
       };
       ctx.save();
       traceGlass();
-      ctx.fillStyle = "rgba(186, 224, 255, 0.14)";
+      const glassTint = ctx.createLinearGradient(-80, 0, 80, 0);
+      glassTint.addColorStop(0, "rgba(186, 226, 255, 0.24)");
+      glassTint.addColorStop(0.5, "rgba(220, 242, 255, 0.08)");
+      glassTint.addColorStop(1, "rgba(160, 206, 245, 0.20)");
+      ctx.fillStyle = glassTint;
       ctx.fill();
       ctx.clip();
 
-      // Top remaining sand
-      const topH = lerpNum(138, 12, d);
-      ctx.fillStyle = "#E8B64D";
+      // Top remaining golden sand with funnel depression
+      const topH = lerpNum(138, 10, d);
+      const topSandGrad = ctx.createLinearGradient(-70, -topH, 70, 0);
+      topSandGrad.addColorStop(0, "#C9922F");
+      topSandGrad.addColorStop(0.45, "#F9D677");
+      topSandGrad.addColorStop(1, "#BA8224");
+      ctx.fillStyle = topSandGrad;
       ctx.beginPath();
       ctx.moveTo(-82, -topH);
-      ctx.quadraticCurveTo(0, -topH + 14 * d, 82, -topH);
-      ctx.lineTo(8, 0);
-      ctx.lineTo(-8, 0);
+      ctx.quadraticCurveTo(0, -topH + 16 * d, 82, -topH);
+      ctx.lineTo(7, 0);
+      ctx.lineTo(-7, 0);
       ctx.closePath();
       ctx.fill();
 
-      // Accumulating bottom sand mound
-      const botH = lerpNum(16, 134, d);
-      const moundPeakY = 166 - botH * 0.74;
+      // Accumulating bottom sand cone
+      const botH = lerpNum(16, 136, d);
+      const moundPeakY = 164 - botH * 0.78;
 
-      // Live falling golden sand stream connecting cleanly into mound peak
+      // Smooth silky continuous golden sand stream + tiny luminous sparkle dust
       if (d < 0.99) {
-        const streamEndY = Math.min(165, moundPeakY + 10);
-        ctx.strokeStyle = "#FBE08C";
-        ctx.lineWidth = 4.6;
+        const streamEndY = Math.min(163, moundPeakY + 8);
+        ctx.strokeStyle = "rgba(255, 232, 152, 0.45)";
+        ctx.lineWidth = 7.5;
+        ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(0, -2);
         ctx.lineTo(0, streamEndY);
         ctx.stroke();
+
+        ctx.strokeStyle = "#FFF1B8";
+        ctx.lineWidth = 3.0;
+        ctx.stroke();
+
         const streamLen = Math.max(24, streamEndY);
-        for (let i = 0; i < 12; i++) {
-          const gy = ((t * 230 + i * (streamLen / 12)) % streamLen);
-          ctx.fillStyle = "#FFF1B8";
+        for (let i = 0; i < 10; i++) {
+          const gy = (t * 240 + i * (streamLen / 10)) % streamLen;
+          ctx.fillStyle = "#FFFDF0";
           ctx.beginPath();
-          ctx.arc(Math.sin(t * 14 + i) * 2.8, gy, 2.5, 0, Math.PI * 2);
+          ctx.arc(Math.sin(t * 16 + i * 2.1) * 1.8, gy, 1.8, 0, Math.PI * 2);
           ctx.fill();
         }
-        glow(0, moundPeakY + 2, 22, "#FFE596", 0.55);
+        glow(0, moundPeakY + 2, 26, "#FFE89C", 0.58);
       }
 
-      ctx.fillStyle = "#E4AE42";
+      const botSandGrad = ctx.createLinearGradient(-76, moundPeakY, 76, 164);
+      botSandGrad.addColorStop(0, "#F9D472");
+      botSandGrad.addColorStop(0.55, "#E2AA3E");
+      botSandGrad.addColorStop(1, "#A6731E");
+      ctx.fillStyle = botSandGrad;
       ctx.beginPath();
-      ctx.moveTo(-82, 166);
-      ctx.quadraticCurveTo(0, 166 - botH * 1.45, 82, 166);
+      ctx.moveTo(-82, 164);
+      ctx.quadraticCurveTo(-24, 164 - botH * 0.45, 0, moundPeakY);
+      ctx.quadraticCurveTo(24, 164 - botH * 0.45, 82, 164);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
 
-      // Re-trace glass outline + specular reflection
+      // Re-trace glass outline + dual curved optical glass reflections
       traceGlass();
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 4.2;
+      ctx.lineWidth = 3.8;
       ctx.stroke();
-      ctx.strokeStyle = "rgba(255,255,255,0.42)";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(255,255,255,0.52)";
+      ctx.lineWidth = 3.4;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(-64, -145);
-      ctx.quadraticCurveTo(-56, -64, -18, -24);
+      ctx.moveTo(-64, -146);
+      ctx.quadraticCurveTo(-56, -64, -18, -22);
+      ctx.moveTo(-62, 144);
+      ctx.quadraticCurveTo(-54, 72, -19, 28);
       ctx.stroke();
       ctx.restore();
     },
@@ -2548,20 +2763,58 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         3.6,
       );
 
-      // Pure decorative golden ornamental frame lines (ZERO gibberish letters!)
-      ctx.strokeStyle = "rgba(196, 148, 52, 0.60)";
-      ctx.lineWidth = 2.4;
+      // Symmetric illuminated Tezhip golden geometric border & ornamental horizontal rules on BOTH pages (0 gibberish text!)
+      // Subtle parchment spine crease shadow
+      const spineGrad = ctx.createLinearGradient(-28, 0, 28, 0);
+      spineGrad.addColorStop(0, "rgba(74, 48, 22, 0)");
+      spineGrad.addColorStop(0.5, "rgba(56, 35, 14, 0.24)");
+      spineGrad.addColorStop(1, "rgba(74, 48, 22, 0)");
+      ctx.fillStyle = spineGrad;
+      ctx.fillRect(-28, -96, 56, 112);
+
       for (const side of [-1, 1]) {
-        for (let r = 0; r < 4; r++) {
-          const ry = -80 + r * 18;
+        // Outer golden Tezhip frame inset on each open page
+        ctx.strokeStyle = "rgba(196, 146, 48, 0.72)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(side * 14, 2);
+        ctx.quadraticCurveTo(side * spread * 0.52, -36, side * (spread - 12), -20);
+        ctx.lineTo(side * (spread - 22), -88);
+        ctx.quadraticCurveTo(side * spread * 0.52, -106, side * 14, -58);
+        ctx.closePath();
+        ctx.stroke();
+
+        // Delicate illuminated horizontal verse-guide bands inside each frame
+        ctx.strokeStyle = "rgba(182, 134, 44, 0.45)";
+        ctx.lineWidth = 2.0;
+        for (let r = 0; r < 5; r++) {
+          const ry = -78 + r * 14.5;
           ctx.beginPath();
-          ctx.moveTo(side * 22, ry + 8);
-          ctx.quadraticCurveTo(side * spread * 0.52, ry - 12, side * (spread - 24), ry - 2);
+          ctx.moveTo(side * 24, ry + 7);
+          ctx.quadraticCurveTo(side * spread * 0.52, ry - 11, side * (spread - 28), ry - 2);
           ctx.stroke();
         }
       }
 
-      // True 3D foreshortened turning page arc (NEVER collapses into a 1D vertical spike at turnE=0.5!)
+      // Crimson-and-gold silk bookmark ribbon draping gently over wooden rehal
+      const ribbonSway = Math.sin(t * 1.9) * 5;
+      inkShape(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(-6, 12);
+          ctx.lineTo(6, 12);
+          ctx.quadraticCurveTo(10 + ribbonSway * 0.5, 56, 14 + ribbonSway, 102);
+          ctx.lineTo(4 + ribbonSway, 92);
+          ctx.lineTo(-4 + ribbonSway, 104);
+          ctx.quadraticCurveTo(-4 + ribbonSway * 0.4, 56, -6, 12);
+          ctx.closePath();
+        },
+        "#9B2C32",
+        2.0,
+        "#E9BE62",
+      );
+
+      // True 3D foreshortened turning page arc with matching golden Tezhip border!
       if (op > 0.4) {
         const angle = lerpNum(0.10, Math.PI - 0.10, turnE);
         const cosA = Math.cos(angle);
@@ -2609,6 +2862,22 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           pageGrad,
           3.1,
         );
+
+        // Matching golden rule lines on the turning page so it never looks like a blank sheet!
+        if (Math.abs(cosA) > 0.22) {
+          ctx.strokeStyle = `rgba(186, 138, 48, ${(0.52 * Math.abs(cosA)).toFixed(3)})`;
+          ctx.lineWidth = 1.8;
+          for (let r = 0; r < 4; r++) {
+            const f = (r + 1) / 5;
+            const sy0 = lerpNum(-56, 2, f);
+            const sy1 = lerpNum(freeTopY + 12, freeBotY - 8, f);
+            const sx1 = lerpNum(freeTopX, freeBotX, f) * 0.84;
+            ctx.beginPath();
+            ctx.moveTo(cosA * 14, sy0);
+            ctx.quadraticCurveTo(sx1 * 0.52 + bellyBowX * 0.7, (sy0 + sy1) * 0.5 - 12 * sinA, sx1, sy1);
+            ctx.stroke();
+          }
+        }
       }
 
       // Subtle rising Noor motes above open Mushaf
@@ -3068,40 +3337,105 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(s, s);
-      glow(0, 0, lerpNum(120, 320, clean), "#FCD977", lerpNum(0.12, 0.62, clean) + voice * 0.1);
 
-      // Ornate Islamic teardrop/medallion mirror-heart vessel
-      const traceVessel = () => {
+      // Wide ambient golden radiance expanding smoothly as purification progresses
+      glow(0, 0, lerpNum(140, 340, clean), "#FCD977", lerpNum(0.16, 0.64, clean) + voice * 0.1);
+
+      // Ornate Islamic ogee-arch filigree mirror-medallion (NOT a plain brown almond!)
+      const traceMedallion = (scaleR = 1) => {
         ctx.beginPath();
-        ctx.moveTo(0, -155);
-        ctx.bezierCurveTo(135, -75, 138, 70, 0, 158);
-        ctx.bezierCurveTo(-138, 70, -135, -75, 0, -155);
+        ctx.moveTo(0, -148 * scaleR);
+        ctx.bezierCurveTo(38 * scaleR, -118 * scaleR, 118 * scaleR, -74 * scaleR, 118 * scaleR, 2 * scaleR);
+        ctx.bezierCurveTo(118 * scaleR, 82 * scaleR, 52 * scaleR, 126 * scaleR, 0, 148 * scaleR);
+        ctx.bezierCurveTo(-52 * scaleR, 126 * scaleR, -118 * scaleR, 82 * scaleR, -118 * scaleR, 2 * scaleR);
+        ctx.bezierCurveTo(-118 * scaleR, -74 * scaleR, -38 * scaleR, -118 * scaleR, 0, -148 * scaleR);
         ctx.closePath();
       };
 
-      // Blend from dark rusted iron -> radiant polished gold
-      const g = ctx.createRadialGradient(-24, -40, 18, 0, 0, 165);
-      g.addColorStop(0, clean > 0.4 ? "#FFF2BE" : "#6D5446");
-      g.addColorStop(0.55, clean > 0.4 ? "#E5B44D" : "#3E2D28");
-      g.addColorStop(1, clean > 0.4 ? "#8B5E1A" : "#1F1818");
-      inkShape(traceVessel, g, 4.8, "#F8D57A");
+      // Carved golden top finial & grounded pedestal foot
+      const goldFrame = ctx.createLinearGradient(-126, -160, 126, 160);
+      goldFrame.addColorStop(0, "#7E561C");
+      goldFrame.addColorStop(0.32, "#F6D580");
+      goldFrame.addColorStop(0.55, "#FFF0B8");
+      goldFrame.addColorStop(0.78, "#C99338");
+      goldFrame.addColorStop(1, "#6C4815");
 
-      // Dissolving rust patches retreating downward as purify01 rises
-      if (clean < 0.94) {
+      // Top finial ornament
+      inkShape(
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(0, -182);
+          ctx.quadraticCurveTo(14, -164, 10, -146);
+          ctx.lineTo(-10, -146);
+          ctx.quadraticCurveTo(-14, -164, 0, -182);
+          ctx.closePath();
+        },
+        goldFrame,
+        3.2,
+      );
+      // Outer sculpted brass bevel frame
+      inkShape(() => traceMedallion(1.09), goldFrame, 4.0, "#FFF0B8");
+
+      // Inner faceted mirror crystal blending smoothly from shadowed indigo-bronze -> luminous sunlit gold
+      const innerGrad = ctx.createRadialGradient(-22, -32, 12, 0, 0, 152);
+      innerGrad.addColorStop(0, clean > 0.35 ? "#FFFDF2" : "#7B8CA8");
+      innerGrad.addColorStop(0.45, clean > 0.35 ? "#FCE08D" : "#3E4B63");
+      innerGrad.addColorStop(0.85, clean > 0.35 ? "#D49B38" : "#222B3D");
+      innerGrad.addColorStop(1, clean > 0.35 ? "#7C5214" : "#121826");
+      inkShape(() => traceMedallion(0.95), innerGrad, 3.0);
+
+      // Subtle 8-point Rub el Hizb geometric filigree inscribed inside the mirror crystal
+      ctx.save();
+      traceMedallion(0.93);
+      ctx.clip();
+
+      ctx.strokeStyle = rgbaOf("#FFF4C8", lerpNum(0.18, 0.56, clean));
+      ctx.lineWidth = 2.0;
+      for (const rot of [0, Math.PI / 4]) {
         ctx.save();
-        traceVessel();
-        ctx.clip();
-        ctx.fillStyle = rgbaOf("#4A2C22", (1 - clean) * 0.85);
-        const rustTop = lerpNum(-160, 165, clean);
-        ctx.fillRect(-160, rustTop, 320, 340);
-        // Glowing cleansing wave line
-        ctx.strokeStyle = "#FFF1B8";
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(-150, rustTop);
-        ctx.quadraticCurveTo(0, rustTop - 22 + Math.sin(t * 6) * 8, 150, rustTop);
-        ctx.stroke();
+        ctx.rotate(rot + t * 0.08 * clean);
+        ctx.strokeRect(-54, -54, 108, 108);
         ctx.restore();
+      }
+
+      // Soft dissolving twilight veil receding smoothly downward with luminous golden cleansing wave
+      if (clean < 0.96) {
+        const veilTop = lerpNum(-152, 162, clean);
+        const veilGrad = ctx.createLinearGradient(0, veilTop - 26, 0, veilTop + 140);
+        veilGrad.addColorStop(0, "rgba(18, 22, 34, 0)");
+        veilGrad.addColorStop(0.28, rgbaOf("#1A2033", (1 - clean) * 0.86));
+        veilGrad.addColorStop(1, rgbaOf("#101422", (1 - clean) * 0.92));
+        ctx.fillStyle = veilGrad;
+        ctx.beginPath();
+        ctx.moveTo(-140, veilTop + 200);
+        ctx.lineTo(-140, veilTop);
+        ctx.bezierCurveTo(-55, veilTop - 16 + Math.sin(t * 4.2) * 8, 55, veilTop + 14 + Math.cos(t * 3.8) * 8, 140, veilTop);
+        ctx.lineTo(140, veilTop + 200);
+        ctx.closePath();
+        ctx.fill();
+
+        // Soft glowing purification ribbon (no harsh flat box!)
+        ctx.strokeStyle = rgbaOf("#FFF2BE", (1 - clean * 0.5) * 0.9);
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(-125, veilTop);
+        ctx.bezierCurveTo(-55, veilTop - 16 + Math.sin(t * 4.2) * 8, 55, veilTop + 14 + Math.cos(t * 3.8) * 8, 125, veilTop);
+        ctx.stroke();
+      }
+
+      // Specular glass sheen arc across upper left crystal facet
+      ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+      ctx.beginPath();
+      ctx.ellipse(-42, -52, 22, 54, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Rising golden purification sparks as mirror becomes radiant
+      for (let i = 0; i < 6; i++) {
+        const mf = ((t * 0.45 + i * 0.17) % 1 + 1) % 1;
+        const sx = Math.sin(i * 2.1 + t * 1.4) * 76;
+        const sy = 50 - mf * 170;
+        glow(sx, sy, 12, "#FFF0B5", (1 - mf) * clean * 0.72);
       }
       ctx.restore();
     },
@@ -3109,59 +3443,149 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
     seedToSprout(cx, baseY, scaleVal = 1, grow01 = p) {
       const s = clampNum(scaleVal, 0.4, 2.2);
       const g = clamp01Num(grow01);
-      const stemH = lerpNum(12, 230, easeOutCubic(g)) * s;
-      const sway = Math.sin(t * 2.2) * 10 * s * g;
+      const stemH = lerpNum(14, 245, easeOutCubic(g)) * s;
+      const sway = (Math.sin(t * 2.1) * 11 + Math.sin(t * 3.8) * 3) * s * g;
       ctx.save();
-      glow(cx, baseY - stemH * 0.6, 170 * s * g, "#6EE7B7", 0.32 * g);
-      // Soil mound
+
+      // Warm emerald & dawn halo radiating from new life
+      glow(cx, baseY - stemH * 0.55, 195 * s * (0.35 + 0.65 * g), "#86EFAC", 0.30 * g);
+      glow(cx, baseY - 12 * s, 140 * s, "#F9D87C", 0.18 * g);
+
+      // Layered rich earth mound with warm rim highlight & contact shadow
+      ctx.fillStyle = "rgba(8, 10, 14, 0.38)";
+      ctx.beginPath();
+      ctx.ellipse(cx, baseY + 12 * s, 126 * s, 22 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const soilGrad = ctx.createRadialGradient(cx - 18 * s, baseY - 12 * s, 10 * s, cx, baseY + 6 * s, 118 * s);
+      soilGrad.addColorStop(0, "#6E4B33");
+      soilGrad.addColorStop(0.6, "#442D1F");
+      soilGrad.addColorStop(1, "#251710");
       inkShape(
         () => {
           ctx.beginPath();
-          ctx.ellipse(cx, baseY + 8 * s, 96 * s, 28 * s, 0, Math.PI, Math.PI * 2);
+          ctx.moveTo(cx - 110 * s, baseY + 10 * s);
+          ctx.bezierCurveTo(cx - 86 * s, baseY - 26 * s, cx - 28 * s, baseY - 34 * s, cx, baseY - 28 * s);
+          ctx.bezierCurveTo(cx + 32 * s, baseY - 34 * s, cx + 88 * s, baseY - 24 * s, cx + 112 * s, baseY + 10 * s);
           ctx.closePath();
         },
-        "#3D2B1F",
-        4,
+        soilGrad,
+        3.6,
+        "#A37752",
       );
-      // Growing curved stem
+
+      // Gracefully curved tapered S-stem (thicker at root, slender at crown tip)
+      const tipX = cx + sway;
+      const tipY = baseY - 18 * s - stemH;
+      const midCtrlX = cx - 12 * s * g + sway * 0.42;
+      const midCtrlY = baseY - 18 * s - stemH * 0.52;
+
+      const stemGrad = ctx.createLinearGradient(cx, baseY - 18 * s, tipX, tipY);
+      stemGrad.addColorStop(0, "#2B6B3E");
+      stemGrad.addColorStop(0.55, "#4EAB62");
+      stemGrad.addColorStop(1, "#8AD87B");
+
       ctx.strokeStyle = INK;
       ctx.lineWidth = 11 * s;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(cx, baseY);
-      ctx.quadraticCurveTo(cx + sway * 0.5, baseY - stemH * 0.5, cx + sway, baseY - stemH);
-      ctx.stroke();
-      ctx.strokeStyle = "#48B56A";
-      ctx.lineWidth = 6 * s;
+      ctx.moveTo(cx, baseY - 16 * s);
+      ctx.quadraticCurveTo(midCtrlX, midCtrlY, tipX, tipY);
       ctx.stroke();
 
-      // Unfurling leaves
-      const leafP = clamp01Num((g - 0.25) / 0.75);
+      ctx.strokeStyle = stemGrad;
+      ctx.lineWidth = 6.2 * s;
+      ctx.stroke();
+
+      // Helper to evaluate point along quadratic stem curve
+      const stemPoint = (u: number) => {
+        const iu = 1 - u;
+        return {
+          x: iu * iu * cx + 2 * iu * u * midCtrlX + u * u * tipX,
+          y: iu * iu * (baseY - 16 * s) + 2 * iu * u * midCtrlY + u * u * tipY,
+        };
+      };
+
+      // Asymmetrically staggered botanical leaves with midrib veins & golden sunlit edges
+      const leafP = clamp01Num((g - 0.18) / 0.82);
       if (leafP > 0.02) {
-        const pairs = [0.48, 0.78, 0.98];
-        for (let i = 0; i < pairs.length; i++) {
-          const lp = clamp01Num((leafP - i * 0.18) / 0.55);
+        const leafDefs = [
+          { u: 0.38, dir: -1, size: 68, tilt: 0.42, delay: 0.0 },
+          { u: 0.52, dir: 1, size: 64, tilt: 0.48, delay: 0.12 },
+          { u: 0.72, dir: -1, size: 58, tilt: 0.56, delay: 0.24 },
+          { u: 0.84, dir: 1, size: 52, tilt: 0.62, delay: 0.34 },
+        ];
+        for (let i = 0; i < leafDefs.length; i++) {
+          const ld = leafDefs[i];
+          const lp = clamp01Num((leafP - ld.delay) / 0.52);
           if (lp <= 0.01) continue;
-          const ly = baseY - stemH * pairs[i];
-          const lx = cx + sway * pairs[i];
-          const lw = (54 - i * 8) * s * easeOutBackNum(lp);
+          const pt = stemPoint(ld.u);
+          const lw = ld.size * s * easeOutBackNum(lp);
+          const lh = lw * 0.44;
+          const flutter = Math.sin(t * 3.1 + i * 1.4) * 0.06;
+
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(ld.dir * (ld.tilt - lp * 0.16) + flutter);
+
+          const lGrad = ctx.createLinearGradient(0, -lh, ld.dir * lw, lh);
+          lGrad.addColorStop(0, "#2E7847");
+          lGrad.addColorStop(0.55, "#5CC273");
+          lGrad.addColorStop(1, "#A6E68A");
+          inkShape(
+            () => {
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.bezierCurveTo(ld.dir * lw * 0.28, -lh * 1.18, ld.dir * lw * 0.74, -lh * 0.82, ld.dir * lw, -lh * 0.15);
+              ctx.bezierCurveTo(ld.dir * lw * 0.68, lh * 0.78, ld.dir * lw * 0.24, lh * 0.55, 0, 0);
+              ctx.closePath();
+            },
+            lGrad,
+            2.8,
+            "#C8F5A4",
+          );
+
+          // Delicate leaf midrib vein + glistening morning dewdrop on larger leaves
+          ctx.strokeStyle = "rgba(220, 255, 200, 0.55)";
+          ctx.lineWidth = Math.max(1.2, 1.8 * s);
+          ctx.beginPath();
+          ctx.moveTo(ld.dir * 4 * s, 0);
+          ctx.quadraticCurveTo(ld.dir * lw * 0.48, -lh * 0.18, ld.dir * lw * 0.84, -lh * 0.14);
+          ctx.stroke();
+
+          if (i <= 1 && lp > 0.7) {
+            ctx.fillStyle = "rgba(235, 255, 255, 0.85)";
+            ctx.beginPath();
+            ctx.arc(ld.dir * lw * 0.58, -lh * 0.24, 3.2 * s, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Unfurling radiant crown bud at the apex
+        const budP = clamp01Num((leafP - 0.45) / 0.55);
+        if (budP > 0.05) {
+          const budR = 26 * s * easeOutBackNum(budP);
+          ctx.save();
+          ctx.translate(tipX, tipY);
           for (const dir of [-1, 1]) {
             ctx.save();
-            ctx.translate(lx, ly);
-            ctx.rotate(dir * (0.48 - lp * 0.14));
+            ctx.rotate(dir * lerpNum(0.18, 0.52, budP));
             inkShape(
               () => {
                 ctx.beginPath();
                 ctx.moveTo(0, 0);
-                ctx.quadraticCurveTo(dir * lw * 0.55, -lw * 0.45, dir * lw, -lw * 0.12);
-                ctx.quadraticCurveTo(dir * lw * 0.52, lw * 0.32, 0, 0);
+                ctx.quadraticCurveTo(dir * budR * 0.7, -budR * 0.8, 0, -budR * 1.35);
+                ctx.quadraticCurveTo(-dir * budR * 0.35, -budR * 0.6, 0, 0);
                 ctx.closePath();
               },
-              "#54C276",
-              3.2,
+              "#8EE689",
+              2.4,
             );
             ctx.restore();
           }
+          glow(0, -budR * 0.7, 36 * s, "#FFF2B2", 0.52 * budP);
+          ctx.restore();
         }
       }
       ctx.restore();
@@ -3298,31 +3722,108 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
 
     candle(cx, cy, scaleVal = 1, flickerPhase = t * 8.5) {
       const s = clampNum(scaleVal, 0.4, 2.2);
-      const flick = Math.sin(flickerPhase) * 4 * s;
+      const flick = (Math.sin(flickerPhase) * 3.6 + Math.sin(flickerPhase * 1.7 + 1.1) * 1.6) * s;
+      const flameH = (64 + Math.sin(flickerPhase * 0.9) * 5) * s;
       ctx.save();
-      glow(cx, cy - 88 * s, 210 * s, "#FFCE67", 0.46 + voice * 0.12);
-      // Wax pillar candle
+      // Warm wide candlelight aura + intimate flame bloom
+      glow(cx, cy - 86 * s, 235 * s, "#FFCB64", 0.44 + voice * 0.12);
+      glow(cx + flick * 0.3, cy - 84 * s, 72 * s, "#FFE9A8", 0.52);
+
+      // Carved brass candle saucer dish grounding the pillar
+      const dishGrad = ctx.createLinearGradient(cx - 46 * s, cy + 56 * s, cx + 46 * s, cy + 72 * s);
+      dishGrad.addColorStop(0, "#7C561F");
+      dishGrad.addColorStop(0.5, "#F1CB76");
+      dishGrad.addColorStop(1, "#624115");
       inkShape(
         () => {
           ctx.beginPath();
-          ctx.roundRect(cx - 26 * s, cy - 52 * s, 52 * s, 118 * s, 8 * s);
+          ctx.ellipse(cx, cy + 68 * s, 46 * s, 11 * s, 0, 0, Math.PI * 2);
         },
-        "#F5E8CE",
-        3.8,
+        dishGrad,
+        3.0,
+        "#FBE09B",
       );
-      // Flame teardrop
+
+      // Sculpted ivory beeswax pillar with warm translucent subsurface top glow
+      const waxGrad = ctx.createLinearGradient(cx - 26 * s, cy - 52 * s, cx + 26 * s, cy + 66 * s);
+      waxGrad.addColorStop(0, "#FFF3D4");
+      waxGrad.addColorStop(0.35, "#F6E4BE");
+      waxGrad.addColorStop(1, "#C9B087");
       inkShape(
         () => {
           ctx.beginPath();
-          ctx.moveTo(cx, cy - 54 * s);
-          ctx.bezierCurveTo(cx + 22 * s, cy - 72 * s, cx + 14 * s + flick, cy - 104 * s, cx + flick * 0.8, cy - 122 * s);
-          ctx.bezierCurveTo(cx - 14 * s + flick, cy - 104 * s, cx - 22 * s, cy - 72 * s, cx, cy - 54 * s);
-          ctx.closePath();
+          ctx.roundRect(cx - 25 * s, cy - 50 * s, 50 * s, 116 * s, 8 * s);
         },
-        "#FFD56B",
-        2.8,
+        waxGrad,
+        3.4,
       );
-      glow(cx + flick * 0.3, cy - 84 * s, 18 * s, "#FFFFFF", 0.85);
+      // Warm melted wax drip lobes & concave rim pool
+      ctx.fillStyle = "#FFF5DD";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 49 * s, 24 * s, 6 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#F7E5C0";
+      ctx.beginPath();
+      ctx.moveTo(cx - 18 * s, cy - 48 * s);
+      ctx.quadraticCurveTo(cx - 14 * s, cy - 16 * s, cx - 10 * s, cy - 26 * s);
+      ctx.quadraticCurveTo(cx - 5 * s, cy - 36 * s, cx - 2 * s, cy - 46 * s);
+      ctx.moveTo(cx + 8 * s, cy - 48 * s);
+      ctx.quadraticCurveTo(cx + 12 * s, cy - 22 * s, cx + 17 * s, cy - 34 * s);
+      ctx.lineTo(cx + 19 * s, cy - 48 * s);
+      ctx.fill();
+
+      // Dark woven wick
+      ctx.strokeStyle = "#2A1F18";
+      ctx.lineWidth = Math.max(2, 2.8 * s);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 50 * s);
+      ctx.lineTo(cx + flick * 0.15, cy - 60 * s);
+      ctx.stroke();
+
+      // 3-layer organic luminous flame (NO harsh black outline around fire!)
+      const flameGrad = ctx.createRadialGradient(
+        cx + flick * 0.25,
+        cy - 78 * s,
+        3 * s,
+        cx + flick * 0.35,
+        cy - 86 * s,
+        flameH * 0.65,
+      );
+      flameGrad.addColorStop(0, "#FFFFFF");
+      flameGrad.addColorStop(0.35, "#FFE88A");
+      flameGrad.addColorStop(0.75, "#F59A2B");
+      flameGrad.addColorStop(1, "rgba(232, 102, 24, 0.05)");
+      ctx.fillStyle = flameGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 56 * s);
+      ctx.bezierCurveTo(
+        cx + 21 * s,
+        cy - 70 * s,
+        cx + 13 * s + flick,
+        cy - 56 * s - flameH * 0.72,
+        cx + flick * 0.9,
+        cy - 56 * s - flameH,
+      );
+      ctx.bezierCurveTo(
+        cx - 13 * s + flick,
+        cy - 56 * s - flameH * 0.72,
+        cx - 21 * s,
+        cy - 70 * s,
+        cx,
+        cy - 56 * s,
+      );
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle cool sapphire base core + incandescent white heart
+      ctx.fillStyle = "rgba(120, 175, 255, 0.55)";
+      ctx.beginPath();
+      ctx.ellipse(cx + flick * 0.1, cy - 62 * s, 5.5 * s, 6.5 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#FFFDF2";
+      ctx.beginPath();
+      ctx.ellipse(cx + flick * 0.25, cy - 76 * s, 5.5 * s, 12 * s, flick * 0.015, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     },
 
@@ -3379,38 +3880,82 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
             ctx.stroke();
           }
         } else if (kind === "olive_branches") {
-          const sway = Math.sin(t * 1.85) * 14;
+          // Graceful Studio-Ghibli style foreground Mediterranean olive boughs framing the outer margins
+          const sway = Math.sin(t * 1.55) * 10;
+          ctx.globalAlpha = 0.86;
           for (const side of [-1, 1]) {
-            const rootX = side < 0 ? -45 : W + 45;
-            const rootY = side < 0 ? 545 : 610;
-            const tipX = side < 0 ? 185 + sway * 0.5 : W - 185 + sway * 0.5;
-            const tipY = rootY + 95 + sway * 0.7;
+            const rootX = side < 0 ? -42 : W + 42;
+            const rootY = side < 0 ? 495 : 548;
+            const tipX = side < 0 ? 225 + sway * 0.45 : W - 225 + sway * 0.45;
+            const tipY = rootY + 96 + sway * 0.65;
+            const ctrlX = (rootX + tipX) * 0.5;
+            const ctrlY = rootY + 14;
 
-            ctx.strokeStyle = darkHex;
-            ctx.lineWidth = 14;
-            ctx.beginPath();
-            ctx.moveTo(rootX, rootY);
-            ctx.quadraticCurveTo((rootX + tipX) * 0.5, rootY + 18, tipX, tipY);
-            ctx.stroke();
+            // Main sweeping olive bough + secondary side sprig
+            const branches = [
+              { rx: rootX, ry: rootY, cx: ctrlX, cy: ctrlY, tx: tipX, ty: tipY, w: 7.2, leaves: 7 },
+              {
+                rx: rootX,
+                ry: rootY + 34,
+                cx: lerpNum(rootX, tipX, 0.42),
+                cy: rootY + 76,
+                tx: lerpNum(rootX, tipX, 0.72),
+                ty: tipY + 62 + sway * 0.4,
+                w: 5.0,
+                leaves: 5,
+              },
+            ];
 
-            for (let k = 0; k < 7; k++) {
-              const f = (k + 1) / 7.5;
-              const lx = lerpNum(rootX, tipX, f);
-              const ly = lerpNum(rootY, tipY, f) + (k % 2 === 0 ? -18 : 22);
-              const lRot = (side < 0 ? 0.45 : Math.PI - 0.45) + (k % 2 === 0 ? -0.38 : 0.42) + sway * 0.012;
-              ctx.save();
-              ctx.translate(lx, ly);
-              ctx.rotate(lRot);
-              ctx.fillStyle = darkHex;
+            for (const br of branches) {
+              ctx.strokeStyle = "#261E18";
+              ctx.lineWidth = br.w;
               ctx.beginPath();
-              ctx.ellipse(20, 0, 26, 9.5, 0, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.strokeStyle = rgbaOf(rimHex, 0.38);
-              ctx.lineWidth = 2;
+              ctx.moveTo(br.rx, br.ry);
+              ctx.quadraticCurveTo(br.cx, br.cy, br.tx, br.ty);
               ctx.stroke();
-              ctx.restore();
+
+              ctx.strokeStyle = rgbaOf(rimHex, 0.30);
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+
+              for (let k = 0; k < br.leaves; k++) {
+                const f = (k + 0.8) / (br.leaves + 0.5);
+                const u1 = 1 - f;
+                const lx = u1 * u1 * br.rx + 2 * u1 * f * br.cx + f * f * br.tx;
+                const ly = u1 * u1 * br.ry + 2 * u1 * f * br.cy + f * f * br.ty;
+                const alt = k % 2 === 0 ? -1 : 1;
+                const leafLen = lerpNum(62, 36, f);
+                const leafW = leafLen * 0.25;
+                const lRot = (side < 0 ? 0.42 : Math.PI - 0.42) + alt * 0.58 + sway * 0.008;
+                ctx.save();
+                ctx.translate(lx, ly);
+                ctx.rotate(lRot);
+                const lg = ctx.createLinearGradient(0, -leafW, leafLen, leafW);
+                lg.addColorStop(0, "#1E3529");
+                lg.addColorStop(0.65, "#2F4E3C");
+                lg.addColorStop(1, "#456850");
+                ctx.fillStyle = lg;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(leafLen * 0.48, -leafW, leafLen, 0);
+                ctx.quadraticCurveTo(leafLen * 0.48, leafW, 0, 0);
+                ctx.closePath();
+                ctx.fill();
+                // Warm sunlit edge highlight + subtle center midrib
+                ctx.strokeStyle = rgbaOf(rimHex, 0.36);
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+                ctx.strokeStyle = "rgba(182, 214, 168, 0.26)";
+                ctx.lineWidth = 1.1;
+                ctx.beginPath();
+                ctx.moveTo(4, 0);
+                ctx.lineTo(leafLen * 0.84, 0);
+                ctx.stroke();
+                ctx.restore();
+              }
             }
           }
+          ctx.globalAlpha = 1;
         } else if (kind === "cliff_silhouette" || kind === "desert_rocks") {
           for (const side of [-1, 1]) {
             ctx.beginPath();

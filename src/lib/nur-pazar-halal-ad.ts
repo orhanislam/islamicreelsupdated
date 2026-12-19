@@ -2219,6 +2219,26 @@ function drawBoutiqueProductShowcaseAct2(params: {
   ctx.fillStyle = `rgba(22, 17, 13, ${(0.68 * enterAlpha).toFixed(3)})`;
   ctx.fillRect(0, 0, W, H);
 
+  // Subtle ambient rising warm golden fragrance bokeh motes behind the boutique showcase card
+  ctx.save();
+  for (let m = 0; m < 11; m++) {
+    const seedX = ((m * 193 + 97) % 860) + 60;
+    const cycle = ((actLocalT * (0.11 + (m % 4) * 0.028) + m * 0.19) % 1 + 1) % 1;
+    const my = 1540 - cycle * 1140;
+    const mx = seedX + Math.sin(actLocalT * 1.15 + m * 1.7) * 26;
+    const mFade = Math.sin(cycle * Math.PI) * enterAlpha;
+    const mr = 5 + (m % 3) * 3.5;
+    const mHalo = ctx.createRadialGradient(mx, my, 0, mx, my, mr * 3.2);
+    mHalo.addColorStop(0, `rgba(255, 232, 170, ${(0.34 * mFade).toFixed(3)})`);
+    mHalo.addColorStop(0.5, `rgba(228, 176, 86, ${(0.14 * mFade).toFixed(3)})`);
+    mHalo.addColorStop(1, "rgba(228, 176, 86, 0)");
+    ctx.fillStyle = mHalo;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr * 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
   const cardLeft = 82;
   const cardWidth = 836; // strictly left of x=940 TikTok right icon rail!
 
@@ -2255,14 +2275,21 @@ function drawBoutiqueProductShowcaseAct2(params: {
   const cardH = 684;
 
   ctx.globalAlpha = enterAlpha;
+  // Soft luxury golden rim shadow behind showcase card
+  ctx.save();
+  ctx.shadowColor = "rgba(224, 174, 92, 0.20)";
+  ctx.shadowBlur = 28;
   drawRoundedRect(ctx, cardLeft, cardY, cardWidth, cardH, 28);
   const grad = ctx.createLinearGradient(cardLeft, cardY, cardLeft, cardY + cardH);
-  grad.addColorStop(0, "rgba(38, 29, 22, 0.96)");
-  grad.addColorStop(1, "rgba(24, 18, 14, 0.98)");
+  grad.addColorStop(0, "rgba(42, 32, 24, 0.96)");
+  grad.addColorStop(1, "rgba(22, 16, 12, 0.98)");
   ctx.fillStyle = grad;
   ctx.fill();
+  ctx.restore();
+
+  drawRoundedRect(ctx, cardLeft, cardY, cardWidth, cardH, 28);
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "rgba(197, 155, 95, 0.90)";
+  ctx.strokeStyle = "rgba(218, 174, 106, 0.92)";
   ctx.stroke();
 
   drawRoundedRect(ctx, cardLeft + 26, cardY + 20, cardWidth - 52, 42, 12);
@@ -2311,13 +2338,23 @@ function drawBoutiqueProductShowcaseAct2(params: {
   const pricePillX = imgX + imgW - pricePillW - 14;
   const pricePillY = imgY + imgH - pricePillH - 14;
   const pillPop = easeOutBackSoft(clamp01((actLocalT - 0.18) / 0.42));
+  const pillBreath = 1 + 0.014 * Math.sin(actLocalT * 2.8) * clamp01((actLocalT - 0.55) / 0.4);
+  const pillGlow = 0.5 + 0.5 * Math.sin(actLocalT * 2.8);
   ctx.save();
   ctx.translate(pricePillX + pricePillW / 2, pricePillY + pricePillH / 2);
-  ctx.scale(0.86 + 0.14 * pillPop, 0.86 + 0.14 * pillPop);
+  ctx.scale((0.86 + 0.14 * pillPop) * pillBreath, (0.86 + 0.14 * pillPop) * pillBreath);
   ctx.translate(-(pricePillX + pricePillW / 2), -(pricePillY + pricePillH / 2));
+
+  // Warm breathing champagne glow behind the price pill
+  ctx.save();
+  ctx.shadowColor = `rgba(244, 198, 114, ${(0.30 + 0.24 * pillGlow).toFixed(3)})`;
+  ctx.shadowBlur = 18 + 10 * pillGlow;
   drawRoundedRect(ctx, pricePillX, pricePillY, pricePillW, pricePillH, 16);
   ctx.fillStyle = "rgba(24, 18, 14, 0.96)";
   ctx.fill();
+  ctx.restore();
+
+  drawRoundedRect(ctx, pricePillX, pricePillY, pricePillW, pricePillH, 16);
   ctx.lineWidth = 2.4;
   ctx.strokeStyle = "#E7BE7E";
   ctx.stroke();
@@ -2488,6 +2525,23 @@ function drawBoutiqueProductShowcaseAct2(params: {
     ctx.fillStyle = btnGrad;
     ctx.fill();
 
+    // Luxury diagonal champagne sheen sweeping periodically across the CTA button
+    const btnSweep = ((actLocalT + 0.5) * 0.45) % 1.5;
+    if (btnSweep <= 1.0) {
+      ctx.save();
+      drawRoundedRect(ctx, btnX, btnY, btnW, btnH, 18);
+      ctx.clip();
+      const sx = btnX - 140 + btnSweep * (btnW + 280);
+      const sheenG = ctx.createLinearGradient(sx - 70, btnY, sx + 70, btnY + btnH);
+      sheenG.addColorStop(0, "rgba(255, 250, 232, 0)");
+      sheenG.addColorStop(0.5, "rgba(255, 250, 232, 0.34)");
+      sheenG.addColorStop(1, "rgba(255, 250, 232, 0)");
+      ctx.fillStyle = sheenG;
+      ctx.fillRect(btnX, btnY, btnW, btnH);
+      ctx.restore();
+    }
+
+    drawRoundedRect(ctx, btnX, btnY, btnW, btnH, 18);
     ctx.lineWidth = 2 + pulse * 1.3;
     ctx.strokeStyle = "#FFF2D6";
     ctx.stroke();

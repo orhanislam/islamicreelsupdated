@@ -149,6 +149,70 @@ const VALID_OUTFITS: readonly NurOutfitPaletteId[] = [
   "terracotta_slate",
 ];
 
+export interface NurTopObstacle {
+  x: number;
+  topY: number;
+  botY: number;
+  halfW: number;
+}
+
+export function resolveNurComicBadgePlacement(params: {
+  reqX: number;
+  reqY: number;
+  textBg: string;
+  obstacles: readonly NurTopObstacle[];
+  camZoom: number;
+  camFocusX: number;
+  camFocusY: number;
+  camScreenX: number;
+  camScreenY: number;
+}): { x: number; y: number } {
+  const { reqX, reqY, textBg, obstacles, camZoom, camFocusX, camFocusY, camScreenX, camScreenY } = params;
+  const cleanLen = String(textBg || "").trim().slice(0, 46).length;
+  const estHalfW = clamp(cleanLen * 7.4 + 34, 86, 250);
+  const pillHalfH = 28;
+  const zoom = Math.max(0.85, camZoom);
+
+  // Keep badges strictly below the top Bulgarian caption bar (screenY >= 505) and left of TikTok icon rail (screenX <= 932)
+  const minSafeWorldY = camFocusY + (505 - camScreenY) / zoom;
+  const maxSafeWorldY = camFocusY + (1460 - camScreenY) / zoom;
+  const minSafeWorldX = camFocusX + (54 - camScreenX) / zoom + estHalfW;
+  const maxSafeWorldX = camFocusX + (932 - camScreenX) / zoom - estHalfW;
+
+  let bx = minSafeWorldX <= maxSafeWorldX ? clamp(reqX, minSafeWorldX, maxSafeWorldX) : reqX;
+  let by = clamp(reqY, minSafeWorldY, maxSafeWorldY);
+
+  const overlapsObstacle = (cx: number, cy: number, obs: NurTopObstacle) =>
+    Math.abs(cx - obs.x) < obs.halfW + estHalfW * 0.88 &&
+    cy + pillHalfH + 14 > obs.topY &&
+    cy - pillHalfH - 10 < obs.botY;
+
+  for (let pass = 0; pass < 3; pass++) {
+    let adjusted = false;
+    for (const obs of obstacles) {
+      if (!overlapsObstacle(bx, by, obs)) continue;
+      const liftedY = obs.topY - pillHalfH - 22;
+      if (liftedY >= minSafeWorldY) {
+        by = Math.min(by, liftedY);
+        adjusted = true;
+      } else {
+        const rightCandidate = obs.x + obs.halfW + estHalfW + 18;
+        const leftCandidate = obs.x - obs.halfW - estHalfW - 18;
+        const clampedRight =
+          minSafeWorldX <= maxSafeWorldX ? clamp(rightCandidate, minSafeWorldX, maxSafeWorldX) : rightCandidate;
+        const clampedLeft =
+          minSafeWorldX <= maxSafeWorldX ? clamp(leftCandidate, minSafeWorldX, maxSafeWorldX) : leftCandidate;
+        bx = Math.abs(clampedRight - obs.x) >= Math.abs(clampedLeft - obs.x) ? clampedRight : clampedLeft;
+        by = Math.max(minSafeWorldY, Math.min(by, obs.topY + 18));
+        adjusted = true;
+      }
+    }
+    if (!adjusted) break;
+  }
+
+  return { x: bx, y: clamp(by, minSafeWorldY, maxSafeWorldY) };
+}
+
 export function createNurPazarLiveCanvasApi(
   ctx: any,
   opts: {
@@ -176,8 +240,15 @@ export function createNurPazarLiveCanvasApi(
   let camFocusY = 1160;
   let camScreenX = W * 0.5;
   let camScreenY = 1160;
+  const occupiedTopObstacles: NurTopObstacle[] = [];
 
   const reportHead = (wx: number, wy: number, wr: number, hasKufi: boolean) => {
+    occupiedTopObstacles.push({
+      x: wx,
+      topY: wy - wr - (hasKufi ? 22 : 10),
+      botY: wy + wr + 16,
+      halfW: wr + 36,
+    });
     if (!opts.onActorHeadRendered) return;
     const sx = camScreenX + (wx - camFocusX) * camZoom;
     const sy = camScreenY + (wy - camFocusY) * camZoom;
@@ -416,31 +487,141 @@ export function createNurPazarLiveCanvasApi(
 
     umbrella(x: number, y: number, scale = 1.25, tiltRad = 0) {
       const s = clamp(scale, 0.7, 2.0);
+      const tilt = clamp(tiltRad, -0.35, 0.35);
+      // Register canopy dome in occupiedTopObstacles so comicBadge never overlaps the umbrella
+      occupiedTopObstacles.push({
+        x: x + Math.sin(tilt) * 198 * s,
+        topY: y - Math.cos(tilt) * 268 * s,
+        botY: y - Math.cos(tilt) * 124 * s,
+        halfW: 126 * s,
+      });
+
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(clamp(tiltRad, -0.35, 0.35));
+      ctx.rotate(tilt);
+
+      const R = 118 * s;
+      const cy = -136 * s;
+      const apexY = cy - R * 1.02;
+
+      // Brushed dark-steel umbrella shaft + brass top ferrule tip
+      ctx.strokeStyle = "#2A3240";
+      ctx.lineWidth = 4.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.lineTo(0, apexY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#E6BC73";
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(0, apexY + 2);
+      ctx.lineTo(0, apexY - 14 * s);
+      ctx.stroke();
+
+      // Lacquered mahogany curved J-handle + brass collar
       ctx.strokeStyle = INK;
+      ctx.lineWidth = 8.4;
+      ctx.beginPath();
+      ctx.moveTo(0, 12);
+      ctx.lineTo(0, 24 * s);
+      ctx.arc(-9.5 * s, 24 * s, 9.5 * s, 0, Math.PI, false);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#7D4A2A";
       ctx.lineWidth = 4.6;
       ctx.beginPath();
       ctx.moveTo(0, 12);
-      ctx.lineTo(0, -148 * s);
+      ctx.lineTo(0, 24 * s);
+      ctx.arc(-9.5 * s, 24 * s, 9.5 * s, 0, Math.PI, false);
       ctx.stroke();
+
+      ctx.fillStyle = "#E6BC73";
+      ctx.fillRect(-4, 9, 8, 5);
+
+      // Subtle underside canopy shadow for 3D dome depth
+      ctx.fillStyle = "rgba(14, 21, 34, 0.34)";
       ctx.beginPath();
-      ctx.arc(0, -136 * s, 116 * s, Math.PI, 0);
-      ctx.closePath();
-      const ug = ctx.createLinearGradient(0, -252 * s, 0, -136 * s);
-      ug.addColorStop(0, "#3D5B85");
-      ug.addColorStop(1, "#223652");
+      ctx.ellipse(0, cy + 4 * s, R * 0.94, 13 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sculpted 4-panel scalloped luxury sapphire-navy canopy path
+      const traceCanopy = () => {
+        ctx.beginPath();
+        ctx.moveTo(-R, cy);
+        ctx.bezierCurveTo(-R, cy - R * 0.72, -R * 0.48, apexY, 0, apexY);
+        ctx.bezierCurveTo(R * 0.48, apexY, R, cy - R * 0.72, R, cy);
+        // 4 graceful upward scallops along lower canopy rim
+        ctx.quadraticCurveTo(R * 0.76, cy - 13 * s, R * 0.50, cy + 1 * s);
+        ctx.quadraticCurveTo(R * 0.25, cy - 12 * s, 0, cy + 2 * s);
+        ctx.quadraticCurveTo(-R * 0.25, cy - 12 * s, -R * 0.50, cy + 1 * s);
+        ctx.quadraticCurveTo(-R * 0.76, cy - 13 * s, -R, cy);
+        ctx.closePath();
+      };
+
+      traceCanopy();
+      const ug = ctx.createLinearGradient(-R * 0.3, apexY, R * 0.3, cy + 6 * s);
+      ug.addColorStop(0, "#4A6F9E");
+      ug.addColorStop(0.48, "#2C486E");
+      ug.addColorStop(1, "#192C46");
       ctx.fillStyle = ug;
       ctx.fill();
-      ctx.lineWidth = 3.4;
+
+      // Soft skylight specular highlight clipped inside canopy
+      ctx.save();
+      traceCanopy();
+      ctx.clip();
+      const sheen = ctx.createRadialGradient(-R * 0.38, apexY + R * 0.34, 6 * s, -R * 0.32, apexY + R * 0.42, R * 0.85);
+      sheen.addColorStop(0, "rgba(216, 236, 255, 0.26)");
+      sheen.addColorStop(0.55, "rgba(182, 212, 245, 0.08)");
+      sheen.addColorStop(1, "rgba(182, 212, 245, 0)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(-R, apexY - 8, R * 2, R + 24);
+
+      // Curved panel rib seams radiating from apex to lower scallop points
+      ctx.strokeStyle = "rgba(16, 26, 42, 0.52)";
+      ctx.lineWidth = 2.0;
+      for (const ribX of [-R * 0.50, 0, R * 0.50]) {
+        ctx.beginPath();
+        ctx.moveTo(0, apexY);
+        ctx.quadraticCurveTo(ribX * 0.72, cy - R * 0.56, ribX, cy + 2 * s);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Crisp cel outline + champagne gold trim piping along lower scallops
+      traceCanopy();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.2;
+      ctx.lineJoin = "round";
       ctx.stroke();
-      // Subtle golden piping trim along umbrella dome
+
       ctx.strokeStyle = "#E6BC73";
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(0, -136 * s, 110 * s, Math.PI * 1.06, Math.PI * 1.94);
+      ctx.moveTo(-R + 4 * s, cy - 2 * s);
+      ctx.quadraticCurveTo(-R * 0.76, cy - 15 * s, -R * 0.50, cy - 1 * s);
+      ctx.quadraticCurveTo(-R * 0.25, cy - 14 * s, 0, cy);
+      ctx.quadraticCurveTo(R * 0.25, cy - 14 * s, R * 0.50, cy - 1 * s);
+      ctx.quadraticCurveTo(R * 0.76, cy - 15 * s, R - 4 * s, cy - 2 * s);
       ctx.stroke();
+
+      // Subtle animated raindrop bounce pearls hopping off the canopy dome
+      for (let d = 0; d < 3; d++) {
+        const phase = ((t * 2.4 + d * 0.37) % 1 + 1) % 1;
+        const rx = (-0.52 + d * 0.52) * R;
+        const arcY = apexY + R * (0.28 + Math.abs(rx / R) * 0.42);
+        const hopY = arcY - Math.sin(phase * Math.PI) * 14 * s;
+        const alpha = Math.sin(phase * Math.PI) * 0.72;
+        if (alpha > 0.05) {
+          ctx.fillStyle = `rgba(218, 238, 255, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(rx + (phase - 0.5) * 12 * s, hopY, 2.3 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
       ctx.restore();
     },
 
@@ -455,7 +636,25 @@ export function createNurPazarLiveCanvasApi(
       pop01 = 1,
       theme: "gold_dark" | "cream_warm" | "alert_coral" = "gold_dark",
     ) {
-      drawNurComicPillBadgeProp(ctx, x, y, textBg, clamp(pop01, 0, 1.3), opts.displayFont, theme);
+      const placed = resolveNurComicBadgePlacement({
+        reqX: x,
+        reqY: y,
+        textBg,
+        obstacles: occupiedTopObstacles,
+        camZoom,
+        camFocusX,
+        camFocusY,
+        camScreenX,
+        camScreenY,
+      });
+      const cleanLen = String(textBg || "").trim().slice(0, 46).length;
+      occupiedTopObstacles.push({
+        x: placed.x,
+        topY: placed.y - 28,
+        botY: placed.y + 28,
+        halfW: clamp(cleanLen * 7.4 + 34, 86, 250),
+      });
+      drawNurComicPillBadgeProp(ctx, placed.x, placed.y, textBg, clamp(pop01, 0, 1.3), opts.displayFont, theme);
     },
 
     inkShape(drawPathFn: () => void, fillStyle: string, strokeWidth = 3.4) {
@@ -1072,8 +1271,8 @@ Function body receives: (ctx, api, p, t, voice)
     api.shoppingBag(x, y, scale?, swingRad?)
     api.umbrella(x, y, scale?, tiltRad?)
     api.aromaMotes(x, y, dirX?, count?)
-    api.comicBadge(x, hero.head.y - 94, "КРАТЪК БГ НАДПИС", pop01, "gold_dark"|"cream_warm"|"alert_coral") // ALWAYS place y <= hero.head.y - 88 so it NEVER overlaps hero.head!
-    api.inkShape(() => { ... }, fillHex, strokeWidth?) // Draw any custom everyday object (watch, laptop, key-fob, puff cloud, giant brick bottle, desk, table) — ALWAYS pair custom floor/table props with a subtle contact shadow ellipse underneath and NEVER draw over hero.head!
+    api.comicBadge(x, hero.head.y - 96, "КРАТЪК БГ НАДПИС", pop01, "gold_dark"|"cream_warm"|"alert_coral") // ALWAYS place cleanly above hero.head (and above umbrella dome when holding an umbrella) so it NEVER overlaps head or umbrella!
+    api.inkShape(() => { ... }, fillHex, strokeWidth?) // Draw custom everyday objects (watch, laptop, key-fob, giant brick bottle, desk, table) — ALWAYS pair floor/table props with a subtle contact shadow ellipse underneath, NEVER draw heavy black-outlined puff clouds at street level (use api.aromaMotes or soft translucent strokeWidth=0 mist instead), and NEVER draw over hero.head!
 
 STUDIO ANIMATION CRAFT DIRECTIVES (BROADCAST COMMERCIAL QUALITY):
 - MOTION PRINCIPLES: Never animate linearly! Use \`api.easeInOut(p)\`, \`api.easeOut(p)\`, and \`api.easeOutBack(...)\` for snappy anticipation, crisp hold, and smooth settle on every gesture and prop reveal!

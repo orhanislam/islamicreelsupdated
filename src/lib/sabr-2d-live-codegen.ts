@@ -1047,15 +1047,25 @@ ${beatList}`;
     }
     prevShot = cameraShot;
 
-    let foregroundFraming: SabrLiveForegroundKind | "bokeh_only" = FOREGROUND_FRAMINGS.includes(
+    const settingDesc = `${found.literalConcept || ""} ${found.settingAndMood || ""} ${found.focalSubject || ""}`;
+    const isIndoorOrArchitectural =
+      /\b(mihrab|indoor|interior|study|desk|table|lectern|hourglass|mushaf|scroll|qalam|candle|sanctuary|arch|colonnade|courtyard|arcade|scale|justice|heart|vessel|mosque|hall|room|chest|sadaqah|charity|fountain|shadirvan)\b/i.test(
+        settingDesc,
+      ) && !/\b(desert|dune|mountain|cliff|olive tree|forest|sea|ocean|boat|valley|meadow|hill|ridge)\b/i.test(settingDesc);
+
+    const allowedForegrounds: readonly (SabrLiveForegroundKind | "bokeh_only")[] = isIndoorOrArchitectural
+      ? ["mist_veil", "arch_frame", "colonnade_pillars", "bokeh_only"]
+      : FOREGROUND_FRAMINGS;
+
+    let foregroundFraming: SabrLiveForegroundKind | "bokeh_only" = allowedForegrounds.includes(
       found.foregroundFraming,
     )
       ? found.foregroundFraming
-      : FOREGROUND_FRAMINGS[(idx * 2 + videoNonce) % FOREGROUND_FRAMINGS.length];
+      : allowedForegrounds[(idx * 2 + videoNonce) % allowedForegrounds.length];
     if (foregroundFraming === prevFg) {
       foregroundFraming =
-        FOREGROUND_FRAMINGS[
-          (FOREGROUND_FRAMINGS.indexOf(foregroundFraming) + 1) % FOREGROUND_FRAMINGS.length
+        allowedForegrounds[
+          (allowedForegrounds.indexOf(foregroundFraming) + 1) % allowedForegrounds.length
         ];
     }
     prevFg = foregroundFraming;
@@ -1102,21 +1112,22 @@ MANDATORY 4-PLANE 2.5D STUDIO COMPOSITION PATTERN (ZERO PRE-RECORDED ACTIONS!):
    - Immediately call \`api.sky(topHex, midHex, botHex, accentHex, horizonY)\`. Keep \`topHex\` deep/dark so \`y = 0..465\` gives razor-sharp contrast for top white+gold Bulgarian captions!
    - Add \`api.stars(...)\`, \`api.celestial(...)\` (keep moons at \`x <= 155\` or \`x >= 925\` when \`y < 465\`!), and/or \`api.clouds(...)\`.
 2. PLANE 2 — DISTANT HORIZON & VOLUMETRIC HAZE:
-   - Call \`api.horizon(...)\` and \`api.atmosphereHaze(horizonY, 220, accentHex, 0.20)\` so background melts cinematically into midground!
+   - Call \`api.horizon(...)\` and \`api.atmosphereHaze(horizonY, 220, accentHex, 0.20)\` so background melts cinematically into midground! NEVER use \`cliff_ridge\` behind indoor desk/hourglass/mushaf/mihrab scenes — use \`mosque_skyline\`, \`courtyardArcade\`, or soft \`atmosphereHaze\` for interior/courtyard scenes!
 3. PLANE 3 — GROUNDED STAGE, MUSEUM SET-PIECE & 100% LIVE KINEMATIC ACTING (\`y = 520..1620\`):
    - Anchor the lower frame with \`api.ground(yTop, ...)\` (\`yTop = 1240..1460\`).
    - Use the dedicated studio set-pieces (\`api.fountain\`, \`api.courtyardArcade\`, \`api.mihrab\`, \`api.minaret\`, \`api.lecternTable\`, \`api.qalamScroll\`, \`api.oliveTree\`, \`api.bridge\`, \`api.pathway\`, \`api.tent\`, or a single \`api.arch\`). Ground table props on \`topY = baseY - height - 12\`.
    - Code at least ONE bespoke speech-specific animated detail using \`api.inkShape(...)\` or smooth gradient Bezier paths for \`customDrawnElement\`. NEVER outline light beams, glows, fog, or shadows!
    - 100% LIVE UNRECORDED CHARACTER CHOREOGRAPHY (\`api.poseActor\`):
      * When \`usesActor=TRUE\` (and \`allowActor=TRUE\`), DO NOT rely on canned presets — choreograph the faceless believer LIVE for this exact sentence using \`const rig = api.poseActor(x, floorY, scale, livePose, opts)\`!
-     * Animate \`torsoLean\`, \`crouch\`, \`headTilt\`, \`frontHand: { dx, dy }\` or \`{ worldX, worldY }\`, and \`backHand: { dx, dy }\` or \`{ worldX, worldY }\` smoothly over \`p\` and \`t\`!
-     * For walking across the scene, set \`locomotion: "walk", walk: { startX: 280, endX: 690, stepHz: 1.85 }\` — the rig automatically locks 0.000px zero-slip 2-bone IK foot-planting while your live \`frontHand\`/\`backHand\`/\`torsoLean\`/\`headTilt\` expressions animate the upper body!
+     * ACTIVE 60FPS MOTION MANDATE: NEVER leave an actor frozen in a single static pose! Smoothly animate \`torsoLean\`, \`headTilt\`, \`frontHand\`, and/or \`backHand\` over BOTH \`p\` (clear Start -> Mid -> End gesture arc, e.g. scooping water into hands, lowering a golden coin into the sadaqah chest, writing fluid strokes with qalam, raising both hands smoothly to chest-level du'a, stepping forward) AND \`Math.sin(t * 2.6)\` micro-life!
+     * PROP CLEARANCE RULE: NEVER place an actor's feet on top of a fountain rim, table leg, or chest! \`api.fountain(fx, fy, s)\` has outer basin radius \`204 * s\`, so place a washing actor cleanly beside it at \`x = fx - 245 * s\` (or \`fx + 245 * s\`) with \`torsoLean: 0.22..0.34\` reaching comfortably toward the upper basin water stream!
+     * For walking across the scene, set \`locomotion: "walk", walk: { startX: 280, endX: 690, stepHz: 1.85 }\` — the rig automatically locks 0.000px zero-slip 2-bone IK foot-planting in a full flowing thobe while your live \`frontHand\`/\`backHand\`/\`torsoLean\`/\`headTilt\` expressions animate the upper body!
      * Check \`if (rig)\` and draw bespoke live interactive props (water drops, golden charity coin, warm tea glass, reed qalam, lantern, olive sapling, key, traveler's staff, scroll) attached directly to \`rig.frontHand.x, rig.frontHand.y\` — NEVER touching \`rig.head.x, rig.head.y\` so the faceless head stays 100% blank!
      * You may call \`api.poseActor\` TWICE for two interacting Muslim brothers (e.g. standing brother gently placing \`frontHand: { worldX: seated.shoulder.x, worldY: seated.shoulder.y }\`)!
-     * HAND RULES: total arm length is ~122px (shoulder dy=0, chest dy=+25..+45, hip/resting side dy=+95..+110). Keep hands at chest/waist height — NEVER above the head (clamped to ~60px above shoulder). When one hand holds a prop (staff, lantern, scroll, cup) and the other arm is resting at the side, OMIT \`backHand\` completely (do NOT pass behind-back coordinates like \`{ dx: -15, dy: 30 }\` which fold the elbow backwards!). Arm reach is ~120px, so when two brothers exchange/hold an object they MUST stand close (centres ~220-260px apart), pick ONE object point (objX/objY at chest height) and aim BOTH hands with \`worldX/worldY\` at the LEFT/RIGHT edges of the object, drawing the prop at exactly that point — the object must NEVER float apart from the hands! While walking let the free arm swing naturally (do NOT override both hands with rigid 90° forward arms).
+     * HAND RULES: total arm length is ~122px (shoulder dy=0, chest dy=+25..+45, hip/resting side dy=+95..+110). Keep hands at chest/waist height — NEVER above the head or cramped directly over the chin/face (keep du'a hands cleanly forward at \`dx: 48..66, dy: 8..22\`). When one hand holds a prop (staff, lantern, scroll, cup) and the other arm is resting at the side, OMIT \`backHand\` completely (do NOT pass behind-back coordinates like \`{ dx: -15, dy: 30 }\` which fold the elbow backwards!). Arm reach is ~120px, so when two brothers exchange/hold an object they MUST stand close (centres ~220-260px apart), pick ONE object point (objX/objY at chest height) and aim BOTH hands with \`worldX/worldY\` at the LEFT/RIGHT edges of the object, drawing the prop at exactly that point — the object must NEVER float apart from the hands! While walking let the free arm swing naturally (do NOT override both hands with rigid 90° forward arms).
      * For Sunnah Salah pillars ONLY, set \`locomotion\` to \`"salah_qiyam"\`, \`"salah_ruku"\`, \`"salah_sujood"\`, or \`"salah_jalsah"\` so authentic Bukhari 822 Salah fiqh is preserved!
 4. PLANE 4 — CLOSE 2.5D FOREGROUND FRAMING, PARTICLES & KALIMA-SYNC PULSE:
-   - Finish with \`api.foreground(...)\` (unless \`bokeh_only\`), \`api.particles(...)\`, and \`api.bokeh(...)\`, using \`api.pulse\` subtly to breathe warm highlights in sync with spoken words!
+   - Finish with \`api.foreground(...)\` (unless \`bokeh_only\`; NEVER use \`olive_branches\` on indoor/architectural scenes!), \`api.particles(...)\`, and \`api.bokeh(...)\`, using \`api.pulse\` subtly to breathe warm highlights in sync with spoken words!
    - STUDIO CINEMA CRAFT STANDARDS:
      * MOTIVATED LIGHTING & RIM CONTRAST: Every focal prop or architecture MUST connect to a clear light source (\`api.celestial\`, \`api.lightShafts\`, \`api.hangingLantern\`, \`api.candle\`, or \`api.glow\`) with \`rimHex\` edge highlights and zero flat unshaded polygons!
      * GROUNDED WEIGHT: Every custom floor/table prop drawn via \`api.inkShape\` MUST include a soft translucent dark contact shadow ellipse directly underneath it!

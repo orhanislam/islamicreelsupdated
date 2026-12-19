@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { createCanvas } from "@napi-rs/canvas";
 import { compileSabrLiveCode } from "../sabr-2d-live-codegen";
-import { compileNurPazarLiveShotCode } from "../nur-pazar-live-codegen";
+import { compileNurPazarLiveShotCode, resolveNurComicBadgePlacement } from "../nur-pazar-live-codegen";
 import {
   solveSabr2DStickmanSkeleton,
   drawSabr2DLiveKinematicActor,
@@ -358,7 +358,65 @@ async function runTests() {
     console.log("  [OK] 6. Sabr Motion Engine: cumulative arc-length & pelvisShiftX-invariant foot planting");
   }
 
-  console.log("\nALL 6 AUDIT PACKAGE C REGRESSION TESTS PASSED!");
+  // ---------------------------------------------------------------------------
+  // 7. Nur Pazar 2D Cinema: comicBadge Auto-Clears Hero Head & Umbrella Dome
+  // ---------------------------------------------------------------------------
+  {
+    const obstacles = [
+      { x: 450, topY: 920, botY: 1020, halfW: 78 },
+      { x: 462, topY: 880, botY: 1028, halfW: 132 },
+    ];
+    const placed = resolveNurComicBadgePlacement({
+      reqX: 460,
+      reqY: 945,
+      textBg: "КАПКА МАСЛО • ЦЯЛ ДЕН АРОМАТ",
+      obstacles,
+      camZoom: 1.05,
+      camFocusX: 540,
+      camFocusY: 1165,
+      camScreenX: 515,
+      camScreenY: 1185,
+    });
+    assert.ok(
+      placed.y + 28 <= 880 - 16,
+      `Badge must lift cleanly above umbrella dome top (y<=836), got y=${placed.y.toFixed(1)}`,
+    );
+    const screenY = 1185 + (placed.y - 1165) * 1.05;
+    assert.ok(
+      screenY >= 500,
+      `Badge must stay below top subtitle band (screenY>=500), got ${screenY.toFixed(1)}`,
+    );
+
+    // Live compile + render smoke check with umbrella + overlapping badge request
+    const liveRes = await compileNurPazarLiveShotCode(
+      `
+      api.camera(1.05, 540, 1165, 1185);
+      api.backdrop("rainy_city_umbrella", p * 260);
+      const hero = api.poseHero(450, 1495, 1.28, {
+        locomotion: "walk",
+        walk: { startX: 410, endX: 470, stepHz: 1.84, worldScrollPx: 260 },
+        frontHand: { dx: 36, dy: -22 },
+      }, { outfitId: "navy_sand", hasKufi: true });
+      api.umbrella(hero.frontHand.x + 6, hero.frontHand.y, 1.08, 0.05);
+      api.comicBadge(hero.head.x, hero.head.y, "НУР ПАЗАР • 9 €", 1, "gold_dark");
+      `,
+      {
+        shotIndex: 0,
+        spokenTextBg: "Капка чисто масло държи цял ден дори в дъжда.",
+        shotSeed: 77,
+        shotDurationSec: 3.0,
+        defaultOutfitId: "navy_sand",
+        defaultHasKufi: true,
+      },
+    );
+    assert.ok(liveRes.fn, `Nur umbrella + auto-cleared badge must compile: ${liveRes.reason}`);
+    const canvas = createCanvas(1080, 1920);
+    const ctx = canvas.getContext("2d");
+    liveRes.fn!(ctx as any, 0.5, 1.5, 0.5, '"DejaVu Sans", sans-serif');
+    console.log("  [OK] 7. Nur Pazar comicBadge auto-clears hero head & umbrella dome cleanly");
+  }
+
+  console.log("\nALL 7 AUDIT PACKAGE C REGRESSION TESTS PASSED!");
 }
 
 runTests().catch((err) => {

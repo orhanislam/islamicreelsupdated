@@ -157,7 +157,7 @@ const CLOCK_CX = 825;
 const CLOCK_CY = 760;
 const CLOCK_RADIUS = 118;
 
-const TRANSITION_SEC = 0.36;
+const TRANSITION_SEC = 0.22;
 
 const FONT_CONDENSED = '"Oswald", "SalafiDisplay", "DejaVu Sans", sans-serif';
 const FONT_DISPLAY = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';

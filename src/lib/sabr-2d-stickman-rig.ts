@@ -710,12 +710,7 @@ function resolveEffectiveGarmentMode(
   explicitMode?: Sabr2DGarmentMode,
 ): Sabr2DGarmentMode {
   if (explicitMode) return explicitMode;
-  if (
-    isSabrWalkingAction(action) ||
-    action === "set_down_burden_relief" ||
-    action === "plant_olive_sapling" ||
-    action === "open_sanctuary_doors"
-  ) {
+  if (action === "plant_olive_sapling") {
     return "travel_tunic";
   }
   return "flowing_thobe";
@@ -4942,20 +4937,68 @@ function drawDrapedThobeSleeve(
     drapedElbow,
     wrist,
     sk.armShoulderR * 1.32,
-    sk.armElbowR * 1.46,
-    sk.armHandR * 1.24,
+    sk.armElbowR * 1.48,
+    sk.armHandR * 1.28,
     ow,
     isBack ? pal.backSleeve : pal.main,
     isBack ? pal.backSleeveShadow : pal.shadow,
     pal.rim,
     sk.facing,
   );
+
+  // Tailored woven cuff trim & delicate elbow cloth fold for studio graphic-novel sleeve finish
+  const faDx = wrist.x - drapedElbow.x;
+  const faDy = wrist.y - drapedElbow.y;
+  const faLen = Math.hypot(faDx, faDy) || 1;
+  const faUx = faDx / faLen;
+  const faUy = faDy / faLen;
+  const perpX = -faUy;
+  const perpY = faUx;
+  const cuffHalfW = sk.armHandR * 1.18;
+  const cuffCx = wrist.x - faUx * 4.5 * s;
+  const cuffCy = wrist.y - faUy * 4.5 * s;
+
+  ctx.save();
+  ctx.lineCap = "round";
+  // Soft inner shadow just before cuff edge
+  ctx.strokeStyle = isBack ? pal.backSleeveShadow : pal.deepFold;
+  ctx.globalAlpha = 0.42;
+  ctx.lineWidth = Math.max(1.8, 2.6 * s);
+  ctx.beginPath();
+  ctx.moveTo(wrist.x - perpX * cuffHalfW * 0.82, wrist.y - perpY * cuffHalfW * 0.82);
+  ctx.lineTo(wrist.x + perpX * cuffHalfW * 0.82, wrist.y + perpY * cuffHalfW * 0.82);
+  ctx.stroke();
+
+  // Woven golden cuff accent band
+  ctx.strokeStyle = pal.trim;
+  ctx.globalAlpha = isBack ? 0.52 : 0.78;
+  ctx.lineWidth = Math.max(2.0, 2.8 * s);
+  ctx.beginPath();
+  ctx.moveTo(cuffCx - perpX * cuffHalfW * 0.86, cuffCy - perpY * cuffHalfW * 0.86);
+  ctx.lineTo(cuffCx + perpX * cuffHalfW * 0.86, cuffCy + perpY * cuffHalfW * 0.86);
+  ctx.stroke();
+
+  // Subtle fabric crease line inside elbow bend
+  const creaseX = lerp(drapedElbow.x, shoulder.x, 0.14);
+  const creaseY = lerp(drapedElbow.y, shoulder.y, 0.14);
+  ctx.strokeStyle = isBack ? pal.backSleeveShadow : pal.deepFold;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = Math.max(1.3, 1.8 * s);
+  ctx.beginPath();
+  ctx.moveTo(creaseX - perpX * sk.armElbowR * 0.55, creaseY - perpY * sk.armElbowR * 0.55);
+  ctx.quadraticCurveTo(
+    drapedElbow.x + faUx * 2.5 * s,
+    drapedElbow.y + faUy * 2.5 * s,
+    creaseX + perpX * sk.armElbowR * 0.52,
+    creaseY + perpY * sk.armElbowR * 0.52,
+  );
+  ctx.stroke();
+  ctx.restore();
 }
 
 /**
  * Traces a modest knee-length split Islamic traveler's tunic / jubbah coat (`travel_tunic`)
- * covering torso, waist, and upper-mid thighs while leaving articulated lower thighs, knees,
- * shins, and rolling feet clearly readable on walking & active physical shots.
+ * covering torso, waist, and thighs down to the knees with tailored trousers underneath.
  */
 function traceTravelTunicSubpath(
   ctx: any,
@@ -5008,8 +5051,8 @@ function traceTravelTunicSubpath(
     y: sk.pelvis.y + frontN.y * sk.torsoPelvisR * 1.28,
   };
 
-  const thigh1 = lerpVec(sk.backHip, sk.backKnee, 0.56);
-  const thigh2 = lerpVec(sk.frontHip, sk.frontKnee, 0.56);
+  const thigh1 = lerpVec(sk.backHip, sk.backKnee, 0.84);
+  const thigh2 = lerpVec(sk.frontHip, sk.frontKnee, 0.84);
   const rearThigh = thigh1.x * f <= thigh2.x * f ? thigh1 : thigh2;
   const leadThigh = thigh1.x * f <= thigh2.x * f ? thigh2 : thigh1;
 
@@ -5024,16 +5067,16 @@ function traceTravelTunicSubpath(
     f > 0 ? Math.max(leadThigh.x, sk.pelvis.x + 6 * s) : Math.min(leadThigh.x, sk.pelvis.x - 6 * s);
 
   const hemBack: Vec2 = {
-    x: rearRefX - f * (13 * s + coatSway * 0.65),
-    y: Math.min(sk.floorY - 22 * s, Math.max(rearThigh.y, sk.pelvis.y + 34 * s)),
+    x: rearRefX - f * (15 * s + coatSway * 0.65),
+    y: Math.min(sk.floorY - 22 * s, Math.max(rearThigh.y + 4 * s, sk.pelvis.y + 48 * s)),
   };
   const hemFront: Vec2 = {
-    x: leadRefX + f * (11 * s + coatSway * 0.16),
-    y: Math.min(sk.floorY - 22 * s, Math.max(leadThigh.y - 2 * s, sk.pelvis.y + 30 * s)),
+    x: leadRefX + f * (13 * s + coatSway * 0.16),
+    y: Math.min(sk.floorY - 22 * s, Math.max(leadThigh.y + 2 * s, sk.pelvis.y + 44 * s)),
   };
   const splitNotch: Vec2 = {
     x: lerp(hemBack.x, hemFront.x, 0.56),
-    y: Math.min(hemBack.y, hemFront.y) - (4.5 + strideAmp * 4.5) * s,
+    y: Math.min(hemBack.y, hemFront.y) - (3.5 + strideAmp * 4.0) * s,
   };
 
   if (openNewPath) {
@@ -5648,6 +5691,21 @@ function drawCelOutlinedActor(
       CEL_PALETTE.backHighlight,
       sk.facing,
     );
+  } else if (isTravelTunic) {
+    drawCelTwoBoneLimb(
+      ctx,
+      sk.backHip,
+      sk.backKnee,
+      sk.backAnkle,
+      sk.legHipR * 1.22,
+      sk.legKneeR * 1.24,
+      sk.legAnkleR * 1.14,
+      ow,
+      "#232C3D",
+      "#151B27",
+      "#3B4963",
+      sk.facing,
+    );
   } else {
     drawCelTwoBoneLimb(
       ctx,
@@ -5693,20 +5751,20 @@ function drawCelOutlinedActor(
     );
     drawFlowingThobeGarment(ctx, sk, opts);
   } else if (isTravelTunic) {
-    // Full two-bone front trouser leg drawn BEFORE knee-length split tunic so striding knees & thighs read crisply!
+    // Full two-bone modest dark-slate sirwal trouser leg drawn BEFORE knee-length jubbah tunic
     drawCelFootwear(ctx, sk.frontAnkle, sk.frontHeel, sk.frontToe, sk.footRadius, ow, false, cleanMatSock);
     drawCelTwoBoneLimb(
       ctx,
       sk.frontHip,
       sk.frontKnee,
       sk.frontAnkle,
-      sk.legHipR,
-      sk.legKneeR,
-      sk.legAnkleR,
+      sk.legHipR * 1.24,
+      sk.legKneeR * 1.26,
+      sk.legAnkleR * 1.16,
       ow,
-      CEL_PALETTE.frontFill,
-      CEL_PALETTE.frontShadow,
-      CEL_PALETTE.frontHighlight,
+      "#2E3A50",
+      "#1B2435",
+      "#4B5D7C",
       sk.facing,
     );
     if (prop === "burden_stone") {
@@ -6309,8 +6367,7 @@ export function drawSabr2DLiveKinematicActor(
   let resolvedX = opts.x;
   let resolvedFacing: 1 | -1 = facing;
   let resolvedGarmentMode: Sabr2DGarmentMode =
-    opts.garmentMode ??
-    (loco === "walk" || loco === "kneel" || crouch01 > 0.18 ? "travel_tunic" : "flowing_thobe");
+    opts.garmentMode ?? (loco === "kneel" ? "travel_tunic" : "flowing_thobe");
 
   let pose: LocalPose;
 
