@@ -699,9 +699,26 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       grad.addColorStop(1, botHex || "#274060");
       ctx.fillStyle = grad;
       ctx.fillRect(-380, -380, W + 760, H + 760);
+
+      // Subtle drifting translucent high-altitude cirrus veil bands for living cinema air
+      const veilColor = horizonGlowHex || "#F4D59A";
+      for (let v = 0; v < 3; v++) {
+        const vx = 180 + v * 340 + p * (52 + v * 16);
+        const vy = 490 + v * 175 + Math.sin(p * Math.PI * 2 + v * 1.6) * 10;
+        const vr = 250 + v * 50;
+        const vg = ctx.createRadialGradient(vx, vy, 12, vx, vy, vr);
+        vg.addColorStop(0, rgbaOf(veilColor, 0.06));
+        vg.addColorStop(0.55, rgbaOf(veilColor, 0.022));
+        vg.addColorStop(1, rgbaOf(veilColor, 0));
+        ctx.fillStyle = vg;
+        ctx.beginPath();
+        ctx.ellipse(vx, vy, vr * 1.45, vr * 0.24, -0.05 + v * 0.04, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       if (horizonGlowHex) {
         const hy = clampNum(horizonY, 440, 1750);
-        glow(W * 0.5, hy, 820, horizonGlowHex, 0.42 + voice * 0.08 + pulse * 0.06);
+        glow(W * 0.5, hy, 860, horizonGlowHex, 0.44 + voice * 0.08 + pulse * 0.06);
       }
       ctx.restore();
     },
@@ -709,11 +726,12 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
     celestial(kind, x, y, r, alpha = 1) {
       const a = clamp01Num(alpha);
       const rad = clampNum(r, 14, 280);
+      const isSunKind = kind === "dawn_sun" || (kind as string) === "sun";
       // Caption Safe-Zone Auto-Guard: NEVER place moons/suns directly behind top Bulgarian captions (x=185..895, y<460)
       let cx = x;
       let cy = y;
       if (cx > 185 && cx < 895 && cy < 465) {
-        if (kind === "dawn_sun" || kind === "zenith_radiance" || rad > 76) {
+        if (isSunKind || kind === "zenith_radiance" || rad > 76) {
           cy = Math.max(515, cy);
         } else {
           cx = cx < W * 0.5 ? Math.min(cx, 156) : Math.max(cx, 924);
@@ -726,14 +744,14 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         ctx.globalAlpha = a;
         const pulseBoost = pulse * 0.06 + voice * 0.06;
         if (kind === "crescent") {
-          glow(cx, cy, rad * 3.4, "#FBE59B", 0.34 + pulseBoost);
+          glow(cx, cy, rad * 3.8, "#FBE59B", 0.38 + pulseBoost);
           ctx.save();
           ctx.translate(cx, cy);
           ctx.rotate(-0.26);
           const startA = -Math.PI * 0.38;
           const endA = Math.PI * 0.38;
           const cg = ctx.createLinearGradient(-rad, -rad, rad * 0.5, rad);
-          cg.addColorStop(0, "#FFF9DF");
+          cg.addColorStop(0, "#FFFDF0");
           cg.addColorStop(0.65, "#F9DE8E");
           cg.addColorStop(1, "#E3B857");
           ctx.beginPath();
@@ -750,26 +768,63 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           ctx.fillStyle = cg;
           ctx.fill();
           ctx.strokeStyle = INK;
-          ctx.lineWidth = Math.max(2, rad * 0.045);
+          ctx.lineWidth = Math.max(1.8, rad * 0.04);
           ctx.stroke();
           ctx.restore();
         } else if (kind === "full_moon") {
-          glow(cx, cy, rad * 3.9, "#E8F0FF", 0.36 + pulseBoost);
-          const mg = ctx.createRadialGradient(cx - rad * 0.25, cy - rad * 0.25, rad * 0.1, cx, cy, rad);
-          mg.addColorStop(0, "#FFFDF5");
-          mg.addColorStop(0.75, "#E8DEC0");
+          glow(cx, cy, rad * 4.4, "#E8F0FF", 0.42 + pulseBoost);
+          const mg = ctx.createRadialGradient(cx - rad * 0.28, cy - rad * 0.28, rad * 0.1, cx, cy, rad);
+          mg.addColorStop(0, "#FFFFFF");
+          mg.addColorStop(0.7, "#EDE4C8");
           mg.addColorStop(1, "#C9B98E");
           ctx.fillStyle = mg;
           ctx.beginPath();
           ctx.arc(cx, cy, rad, 0, Math.PI * 2);
           ctx.fill();
-        } else if (kind === "dawn_sun") {
-          glow(cx, cy, rad * 5.2, "#FFBD59", 0.52 + pulseBoost);
-          glow(cx, cy, rad * 2.4, "#FFF0B3", 0.65);
+          // Subtle pearlescent lunar maria shading
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.fillStyle = "rgba(148, 138, 114, 0.16)";
+          ctx.beginPath();
+          ctx.arc(cx + rad * 0.22, cy - rad * 0.14, rad * 0.34, 0, Math.PI * 2);
+          ctx.arc(cx - rad * 0.28, cy + rad * 0.24, rad * 0.25, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (isSunKind) {
+          // Volumetric golden crepuscular sunbeams radiating smoothly from solar core
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(p * 0.22);
+          for (let ray = 0; ray < 8; ray++) {
+            const ang = (ray / 8) * Math.PI * 2;
+            const rayLen = rad * (4.4 + (ray % 2) * 1.4);
+            const rayW = rad * (0.42 + (ray % 3) * 0.14);
+            ctx.save();
+            ctx.rotate(ang);
+            const rg = ctx.createLinearGradient(0, 0, rayLen, 0);
+            rg.addColorStop(0, `rgba(255, 240, 186, ${(0.18 + pulseBoost * 0.4).toFixed(3)})`);
+            rg.addColorStop(0.55, `rgba(255, 206, 118, ${(0.07 + pulseBoost * 0.2).toFixed(3)})`);
+            rg.addColorStop(1, "rgba(255, 206, 118, 0)");
+            ctx.fillStyle = rg;
+            ctx.beginPath();
+            ctx.moveTo(0, -rayW * 0.22);
+            ctx.lineTo(rayLen, -rayW);
+            ctx.lineTo(rayLen, rayW);
+            ctx.lineTo(0, rayW * 0.22);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.restore();
+
+          glow(cx, cy, rad * 5.6, "#FFBD59", 0.54 + pulseBoost);
+          glow(cx, cy, rad * 2.5, "#FFF3C4", 0.68);
           const sg = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-          sg.addColorStop(0, "#FFFDF0");
-          sg.addColorStop(0.65, "#FFD670");
-          sg.addColorStop(1, "#F59E0B");
+          sg.addColorStop(0, "#FFFFF6");
+          sg.addColorStop(0.62, "#FFE088");
+          sg.addColorStop(1, "#F5A623");
           ctx.fillStyle = sg;
           ctx.beginPath();
           ctx.arc(cx, cy, rad, 0, Math.PI * 2);
@@ -1105,7 +1160,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
 
       if (style === "stone_courtyard" || style === "marble_tiles") {
         const vpX = W * 0.5;
-        // Subtle tonal stone slab shading
+        // Subtle warm tonal stone slab shading
         for (let r = 0; r < 6; r++) {
           const f0 = (r * r) / 36;
           const f1 = ((r + 1) * (r + 1)) / 36;
@@ -1117,7 +1172,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
             const x1Top = vpX + lerpNum((c + 1) * 78, (c + 1) * 265, f0);
             const x1Bot = vpX + lerpNum((c + 1) * 78, (c + 1) * 265, f1);
             const x0Bot = vpX + lerpNum(c * 78, c * 265, f1);
-            ctx.fillStyle = rgbaOf(accentHex, style === "marble_tiles" ? 0.065 : 0.038);
+            ctx.fillStyle = rgbaOf(accentHex, style === "marble_tiles" ? 0.085 : 0.052);
             ctx.beginPath();
             ctx.moveTo(x0Top, y0);
             ctx.lineTo(x1Top, y0);
@@ -1128,7 +1183,34 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           }
         }
 
-        ctx.strokeStyle = rgbaOf(accentHex, style === "marble_tiles" ? 0.25 : 0.16);
+        // Subtle sunlit warm specular reflection pool across central courtyard tiles
+        const sheenPool = ctx.createRadialGradient(vpX, gy + 110, 24, vpX, gy + 135, 440);
+        sheenPool.addColorStop(0, rgbaOf(accentHex, style === "marble_tiles" ? 0.24 : 0.14));
+        sheenPool.addColorStop(0.55, rgbaOf(accentHex, style === "marble_tiles" ? 0.09 : 0.05));
+        sheenPool.addColorStop(1, rgbaOf(accentHex, 0));
+        ctx.fillStyle = sheenPool;
+        ctx.beginPath();
+        ctx.ellipse(vpX, gy + 135, 460, 140, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Delicate perspective Andalusian octagonal geometric inlay medallion in foreground stone
+        ctx.save();
+        ctx.translate(vpX, gy + 185);
+        ctx.scale(1, 0.28);
+        ctx.strokeStyle = rgbaOf(accentHex, 0.24);
+        ctx.lineWidth = 3.2;
+        for (const rot of [0, Math.PI / 4]) {
+          ctx.save();
+          ctx.rotate(rot);
+          ctx.strokeRect(-145, -145, 290, 290);
+          ctx.restore();
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, 215, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.strokeStyle = rgbaOf(accentHex, style === "marble_tiles" ? 0.26 : 0.18);
         ctx.lineWidth = 2.0;
         for (let i = -6; i <= 6; i++) {
           ctx.beginPath();
@@ -1144,46 +1226,163 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           ctx.lineTo(W + 280, ry);
           ctx.stroke();
         }
-        if (style === "marble_tiles") {
-          glow(W * 0.5, gy + 130, 460, accentHex, 0.18);
-        }
       } else if (style === "meadow_grass") {
-        const blades = 56;
-        for (let i = 0; i < blades; i++) {
-          const gx = lerpNum(-60, W + 60, i / (blades - 1)) + (rand(i * 7 + 1) - 0.5) * 18;
-          const baseY = gy + rand(i * 7 + 2) * 210;
-          const bh = lerpNum(28, 76, rand(i * 7 + 3));
-          const wave = Math.sin(t * 2.8 + gx * 0.012 + i * 0.4) * (12 + voice * 8);
-          ctx.strokeStyle = i % 3 === 0 ? accentHex : fillHex;
-          ctx.lineWidth = 3.2;
-          ctx.lineCap = "round";
+        // Layered rolling emerald meadow swells for lush depth
+        for (let swell = 0; swell < 3; swell++) {
+          const sy = gy + 24 + swell * 118;
+          const sg = ctx.createLinearGradient(0, sy - 40, 0, sy + 140);
+          sg.addColorStop(0, swell % 2 === 0 ? "rgba(116, 166, 94, 0.26)" : "rgba(42, 76, 52, 0.30)");
+          sg.addColorStop(1, "rgba(18, 34, 24, 0)");
+          ctx.fillStyle = sg;
           ctx.beginPath();
-          ctx.moveTo(gx, baseY);
-          ctx.quadraticCurveTo(gx + wave * 0.45, baseY - bh * 0.55, gx + wave, baseY - bh);
-          ctx.stroke();
+          ctx.moveTo(-220, sy + 160);
+          ctx.bezierCurveTo(
+            240,
+            sy - 34 + (swell % 2) * 24,
+            780,
+            sy + 28 - (swell % 2) * 28,
+            W + 220,
+            sy - 12,
+          );
+          ctx.lineTo(W + 220, H + 140);
+          ctx.lineTo(-220, H + 140);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Warm dappled sunlight pools glowing across the meadow
+        for (let pIdx = 0; pIdx < 4; pIdx++) {
+          const px = 170 + pIdx * 245 + Math.sin(t * 0.45 + pIdx) * 16;
+          const py = gy + 56 + (pIdx % 2) * 92;
+          const dp = ctx.createRadialGradient(px, py, 8, px, py, 165);
+          dp.addColorStop(0, rgbaOf(accentHex, 0.20));
+          dp.addColorStop(1, rgbaOf(accentHex, 0));
+          ctx.fillStyle = dp;
+          ctx.beginPath();
+          ctx.ellipse(px, py, 165, 42, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Painterly curved 3-blade swaying grass tufts (zero harsh uniform ticks!)
+        const tuftCount = 36;
+        ctx.lineCap = "round";
+        for (let i = 0; i < tuftCount; i++) {
+          const gx = lerpNum(-40, W + 40, i / (tuftCount - 1)) + (rand(i * 7 + 1) - 0.5) * 32;
+          const baseY = gy + 12 + rand(i * 7 + 2) * 275;
+          const depthScale = lerpNum(0.65, 1.35, clamp01Num((baseY - gy) / 280));
+          const bh = lerpNum(24, 58, rand(i * 7 + 3)) * depthScale;
+          const wind = Math.sin(t * 2.5 + gx * 0.011 + i * 0.45) * (10 + voice * 6) * depthScale;
+          for (let b = -1; b <= 1; b++) {
+            const spread = b * 11 * depthScale;
+            const bladeH = bh * (b === 0 ? 1.0 : 0.78);
+            ctx.strokeStyle =
+              b === 1 && i % 2 === 0
+                ? rgbaOf(accentHex, 0.48)
+                : b === -1
+                  ? "rgba(24, 48, 32, 0.62)"
+                  : rgbaOf("#8FC476", 0.54);
+            ctx.lineWidth = (b === 0 ? 3.2 : 2.3) * depthScale;
+            ctx.beginPath();
+            ctx.moveTo(gx + b * 3 * depthScale, baseY);
+            ctx.quadraticCurveTo(
+              gx + spread * 0.5 + wind * 0.45,
+              baseY - bladeH * 0.55,
+              gx + spread + wind,
+              baseY - bladeH,
+            );
+            ctx.stroke();
+          }
+          // Occasional tiny sunlit wildflower speck
+          if (i % 6 === 2) {
+            ctx.fillStyle = rgbaOf("#FFF4CC", 0.68);
+            ctx.beginPath();
+            ctx.arc(gx + wind * 0.85, baseY - bh * 0.92, 3.2 * depthScale, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       } else if (style === "desert_sand") {
-        for (let i = 0; i < 8; i++) {
-          const sy = gy + 36 + i * 72;
-          ctx.strokeStyle = rgbaOf(accentHex, 0.24 - i * 0.02);
-          ctx.lineWidth = 3;
+        // 3 sweeping sculpted sunlit sand dunes (bright golden crest + warm shaded windward face)
+        for (let d = 0; d < 4; d++) {
+          const sy = gy + 26 + d * 114;
+          const crestShift = (d % 2 === 0 ? 1 : -1) * 140;
+          const duneGrad = ctx.createLinearGradient(0, sy - 38, 0, sy + 120);
+          duneGrad.addColorStop(0, d === 0 ? "rgba(255, 232, 178, 0.34)" : "rgba(238, 198, 132, 0.26)");
+          duneGrad.addColorStop(0.32, "rgba(156, 110, 62, 0.22)");
+          duneGrad.addColorStop(1, "rgba(44, 28, 16, 0.38)");
+          ctx.fillStyle = duneGrad;
           ctx.beginPath();
-          ctx.moveTo(-180, sy);
-          ctx.bezierCurveTo(280, sy - 24, 680, sy + 26, W + 180, sy - 10);
+          ctx.moveTo(-220, sy + 16);
+          ctx.bezierCurveTo(
+            260 + crestShift,
+            sy - 36,
+            720 + crestShift * 0.6,
+            sy + 34,
+            W + 220,
+            sy - 14,
+          );
+          ctx.lineTo(W + 220, H + 140);
+          ctx.lineTo(-220, H + 140);
+          ctx.closePath();
+          ctx.fill();
+
+          // Luminous golden ridge highlight tracing each dune crest
+          ctx.strokeStyle = rgbaOf(accentHex, 0.42 - d * 0.06);
+          ctx.lineWidth = 3.2 - d * 0.35;
+          ctx.beginPath();
+          ctx.moveTo(-220, sy + 16);
+          ctx.bezierCurveTo(
+            260 + crestShift,
+            sy - 36,
+            720 + crestShift * 0.6,
+            sy + 34,
+            W + 220,
+            sy - 14,
+          );
+          ctx.stroke();
+        }
+
+        // Animated translucent golden wind-blown sand drift ribbons skimming low over dunes
+        ctx.lineCap = "round";
+        for (let w = 0; w < 5; w++) {
+          const driftX = (((w * 290 + t * (88 + w * 14)) % (W + 420)) + (W + 420)) % (W + 420) - 210;
+          const wy = gy + 24 + w * 68 + Math.sin(t * 1.8 + w) * 8;
+          const wg = ctx.createLinearGradient(driftX - 110, wy, driftX + 110, wy);
+          wg.addColorStop(0, "rgba(255, 236, 186, 0)");
+          wg.addColorStop(0.5, "rgba(255, 236, 186, 0.24)");
+          wg.addColorStop(1, "rgba(255, 236, 186, 0)");
+          ctx.strokeStyle = wg;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(driftX - 110, wy + 4);
+          ctx.quadraticCurveTo(driftX, wy - 8, driftX + 110, wy + 2);
           ctx.stroke();
         }
       } else if (style === "water_mirror") {
-        glow(W * 0.5, gy + 90, 460, accentHex, 0.24);
-        for (let i = 0; i < 12; i++) {
-          const ry = gy + 24 + i * 44;
-          const shift = Math.sin(t * 1.9 + i * 1.1) * 34;
-          const rw = lerpNum(120, 420, rand(i * 5 + 1));
-          ctx.strokeStyle = rgbaOf(accentHex, 0.28 - i * 0.015);
-          ctx.lineWidth = 3;
+        glow(W * 0.5, gy + 90, 520, accentHex, 0.30);
+        for (let i = 0; i < 14; i++) {
+          const ry = gy + 20 + i * 38;
+          const shift = Math.sin(t * 2.0 + i * 1.1) * 38;
+          const rw = lerpNum(130, 460, rand(i * 5 + 1));
+          const wg = ctx.createLinearGradient(W * 0.5 - rw * 0.5 + shift, ry, W * 0.5 + rw * 0.5 + shift, ry);
+          wg.addColorStop(0, rgbaOf(accentHex, 0));
+          wg.addColorStop(0.5, rgbaOf(accentHex, 0.34 - i * 0.016));
+          wg.addColorStop(1, rgbaOf(accentHex, 0));
+          ctx.strokeStyle = wg;
+          ctx.lineWidth = 3.4 - i * 0.08;
           ctx.beginPath();
           ctx.moveTo(W * 0.5 - rw * 0.5 + shift, ry);
           ctx.lineTo(W * 0.5 + rw * 0.5 + shift, ry);
           ctx.stroke();
+        }
+        // Twinkling water specular sparkles
+        for (let sp = 0; sp < 10; sp++) {
+          const sx = 180 + rand(sp * 11 + 3) * 720 + Math.sin(t * 1.5 + sp) * 14;
+          const sy = gy + 28 + rand(sp * 11 + 7) * 260;
+          const tw = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(t * 4.8 + sp * 2.1), 2);
+          ctx.fillStyle = `rgba(255, 250, 224, ${(0.55 * tw).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.2 + tw * 1.8, 0, Math.PI * 2);
+          ctx.fill();
         }
       } else if (style === "cracked_earth") {
         const vit = clamp01Num(vitality01);
@@ -1572,74 +1771,133 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       const mh = 510 * s;
       ctx.save();
 
-      // Sculpted outer Qibla frame with geometric tile border
-      const frameW = mw * 1.46;
-      const frameH = mh * 1.18;
-      const fg = ctx.createLinearGradient(cx - frameW * 0.5, baseY - frameH, cx + frameW * 0.5, baseY);
-      fg.addColorStop(0, "#1E383B");
-      fg.addColorStop(0.55, "#152831");
-      fg.addColorStop(1, "#0E1922");
+      // Sculpted outer Qibla frame with ceramic geometric tile border
+      const frameW = mw * 1.48;
+      const frameH = mh * 1.20;
+      const fx0 = cx - frameW * 0.5;
+      const fy0 = baseY - frameH;
+      const fg = ctx.createLinearGradient(fx0, fy0, cx + frameW * 0.5, baseY);
+      fg.addColorStop(0, "#213E42");
+      fg.addColorStop(0.55, "#152B34");
+      fg.addColorStop(1, "#0D1821");
       inkShape(
         () => {
           ctx.beginPath();
-          ctx.roundRect(cx - frameW * 0.5, baseY - frameH, frameW, frameH, 10 * s);
+          ctx.roundRect(fx0, fy0, frameW, frameH, 10 * s);
         },
         fg,
-        4.2,
+        4.0,
         "#E6BD62",
       );
 
-      // Inner geometric border frame
-      ctx.strokeStyle = rgbaOf("#F0CA70", 0.52);
-      ctx.lineWidth = 3 * s;
+      // Ornate Islamic geometric diamond-star ceramic tile border along top & side friezes
+      ctx.save();
+      ctx.strokeStyle = rgbaOf("#F4CF76", 0.42);
+      ctx.fillStyle = rgbaOf("#F4CF76", 0.14);
+      ctx.lineWidth = 1.6 * s;
+      const tileStep = 28 * s;
+      // Top frieze diamonds
+      for (let tx = fx0 + 26 * s; tx <= fx0 + frameW - 26 * s; tx += tileStep) {
+        const ty = fy0 + 18 * s;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty - 7 * s);
+        ctx.lineTo(tx + 9 * s, ty);
+        ctx.lineTo(tx, ty + 7 * s);
+        ctx.lineTo(tx - 9 * s, ty);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      // Side frieze diamonds
+      for (const sideX of [fx0 + 18 * s, fx0 + frameW - 18 * s]) {
+        for (let ty = fy0 + 46 * s; ty <= baseY - 26 * s; ty += tileStep) {
+          ctx.beginPath();
+          ctx.moveTo(sideX, ty - 8 * s);
+          ctx.lineTo(sideX + 7 * s, ty);
+          ctx.lineTo(sideX, ty + 8 * s);
+          ctx.lineTo(sideX - 7 * s, ty);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // Inner geometric gold hairline frame
+      ctx.strokeStyle = rgbaOf("#F0CA70", 0.58);
+      ctx.lineWidth = 2.8 * s;
       ctx.strokeRect(
-        cx - frameW * 0.44,
-        baseY - frameH + 22 * s,
-        frameW * 0.88,
-        frameH - 32 * s,
+        cx - frameW * 0.43,
+        fy0 + 32 * s,
+        frameW * 0.86,
+        frameH - 40 * s,
       );
 
-      // Concave Qibla niche recess
+      // Concave Qibla niche recess with luminous volumetric warmth
       ctx.save();
       tracePointedArchPath(ctx, cx, baseY, mw, mh);
       ctx.clip();
-      const ng = ctx.createRadialGradient(cx, baseY - mh * 0.56, 18 * s, cx, baseY - mh * 0.4, mw * 0.95);
-      ng.addColorStop(0, "#FFE9A6");
-      ng.addColorStop(0.38, "#C98F39");
-      ng.addColorStop(0.78, "#293E52");
-      ng.addColorStop(1, "#101B2B");
+      const flicker = 1 + Math.sin(t * 5.2) * 0.04;
+      const ng = ctx.createRadialGradient(cx, baseY - mh * 0.58, 16 * s, cx, baseY - mh * 0.4, mw * 0.98);
+      ng.addColorStop(0, "#FFF2C2");
+      ng.addColorStop(0.32, "#D89E44");
+      ng.addColorStop(0.72, "#294054");
+      ng.addColorStop(1, "#0E1A2A");
       ctx.fillStyle = ng;
       ctx.fillRect(cx - mw * 0.6, baseY - mh - 10, mw * 1.2, mh + 20);
-      glow(cx, baseY - mh * 0.5, mw * 0.75, "#FFE18C", 0.42 * g + pulse * 0.08);
+      glow(cx, baseY - mh * 0.52, mw * 0.82 * flicker, "#FFE498", 0.48 * g + pulse * 0.08);
 
-      // Concentric scalloped shell ribs radiating from niche apex
-      ctx.strokeStyle = rgbaOf("#FFF4CC", 0.28);
-      ctx.lineWidth = 2.2 * s;
-      for (let k = -3; k <= 3; k++) {
+      // Concentric scalloped muqarnas shell ribs radiating from niche apex
+      ctx.strokeStyle = rgbaOf("#FFF6D6", 0.32);
+      ctx.lineWidth = 2.1 * s;
+      for (let k = -4; k <= 4; k++) {
         ctx.beginPath();
-        ctx.moveTo(cx, baseY - mh * 0.92);
-        ctx.quadraticCurveTo(cx + k * 42 * s, baseY - mh * 0.65, cx + k * 54 * s, baseY - mh * 0.42);
+        ctx.moveTo(cx, baseY - mh * 0.93);
+        ctx.quadraticCurveTo(cx + k * 36 * s, baseY - mh * 0.66, cx + k * 48 * s, baseY - mh * 0.42);
         ctx.stroke();
       }
-      api.hangingLantern(cx, baseY - mh + 12 * s, mh * 0.26, 0.72 * s, 0.05);
+
+      // Subtle diagonal sacred dawn light shaft slanting inside the Qibla arch
+      const beamG = ctx.createLinearGradient(cx - mw * 0.42, baseY - mh, cx + mw * 0.35, baseY);
+      beamG.addColorStop(0, rgbaOf("#FFF5CF", 0.24 * g));
+      beamG.addColorStop(0.65, rgbaOf("#F8D482", 0.11 * g));
+      beamG.addColorStop(1, "rgba(248, 212, 130, 0)");
+      ctx.fillStyle = beamG;
+      ctx.beginPath();
+      ctx.moveTo(cx - mw * 0.28, baseY - mh);
+      ctx.lineTo(cx + mw * 0.04, baseY - mh);
+      ctx.lineTo(cx + mw * 0.56, baseY);
+      ctx.lineTo(cx - mw * 0.04, baseY);
+      ctx.closePath();
+      ctx.fill();
+
+      api.hangingLantern(cx, baseY - mh + 12 * s, mh * 0.26, 0.76 * s, 0.05);
       ctx.restore();
 
-      // Twin marble colonnettes supporting the Mihrab arch
-      api.pillar(cx - mw * 0.49, baseY, 26 * s, mh * 0.56, "#D9CBB0", "#F0CA70");
-      api.pillar(cx + mw * 0.49, baseY, 26 * s, mh * 0.56, "#D9CBB0", "#F0CA70");
+      // Twin warm marble colonnettes supporting the Mihrab arch
+      api.pillar(cx - mw * 0.49, baseY, 26 * s, mh * 0.56, "#E2D5BC", "#F4CE74");
+      api.pillar(cx + mw * 0.49, baseY, 26 * s, mh * 0.56, "#E2D5BC", "#F4CE74");
 
       tracePointedArchPath(ctx, cx, baseY, mw, mh);
-      ctx.strokeStyle = "#F0C96E";
-      ctx.lineWidth = 8 * s;
+      ctx.strokeStyle = "#F4CE74";
+      ctx.lineWidth = 8.2 * s;
       ctx.stroke();
       tracePointedArchPath(ctx, cx, baseY, mw, mh);
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 4 * s;
+      ctx.lineWidth = 3.6 * s;
       ctx.stroke();
 
-      // Warm floor sanctuary spill
+      // Warm sanctuary floor spill & gentle light pool reflecting off stone floor
       if (g > 0.05) {
-        glow(cx, baseY + 24 * s, 210 * s, "#FAD77E", 0.28 * g);
+        glow(cx, baseY + 26 * s, 265 * s, "#FCE092", 0.34 * g);
+        const floorPool = ctx.createRadialGradient(cx, baseY + 42 * s, 18 * s, cx, baseY + 48 * s, 230 * s);
+        floorPool.addColorStop(0, rgbaOf("#FFF1BD", 0.28 * g));
+        floorPool.addColorStop(0.55, rgbaOf("#EBB95E", 0.12 * g));
+        floorPool.addColorStop(1, "rgba(235, 185, 94, 0)");
+        ctx.fillStyle = floorPool;
+        ctx.beginPath();
+        ctx.ellipse(cx, baseY + 48 * s, 230 * s, 56 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     },

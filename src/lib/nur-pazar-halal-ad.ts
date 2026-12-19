@@ -2245,7 +2245,12 @@ function drawBoutiqueProductShowcaseAct2(params: {
   const isSingleRug = products.length === 1 && products[0].type === "rug";
   let heroProd = products[0];
   let heroImgKey = heroProd.imageFile;
+  let prevImgKey: string | null = null;
+  let prevUseContain = false;
   let photoStepLabel = heroProd.badgeBg;
+  let slotIdx = 0;
+  let slotLocalT = actLocalT;
+  let slotDur = actDur;
 
   if (isSingleRug && heroProd.extraImages && heroProd.extraImages.length >= 2) {
     const galleryFiles = [heroProd.imageFile, ...heroProd.extraImages];
@@ -2254,21 +2259,28 @@ function drawBoutiqueProductShowcaseAct2(params: {
       "2/3 • МЕК КРЕМАВ МИКРОПЛЮШ И ЗЛАТНИ РЕСНИ",
       "3/3 • ПРОТИВОПЛЪЗГАЩ ГРЪБ СЪС СИЛИКОНОВИ ТОЧКИ",
     ];
-    const slotIdx = Math.min(
-      galleryFiles.length - 1,
-      Math.floor((actLocalT / actDur) * galleryFiles.length),
-    );
+    slotDur = actDur / galleryFiles.length;
+    slotIdx = Math.min(galleryFiles.length - 1, Math.floor((actLocalT / actDur) * galleryFiles.length));
+    slotLocalT = Math.max(0, actLocalT - slotIdx * slotDur);
     heroImgKey = galleryFiles[slotIdx];
+    prevImgKey = slotIdx > 0 ? galleryFiles[slotIdx - 1] : null;
+    prevUseContain = false;
     photoStepLabel = galleryLabels[slotIdx] || heroProd.badgeBg;
   } else if (products.length > 1) {
-    const slotIdx = Math.min(
-      products.length - 1,
-      Math.floor((actLocalT / actDur) * products.length),
-    );
+    slotDur = actDur / products.length;
+    slotIdx = Math.min(products.length - 1, Math.floor((actLocalT / actDur) * products.length));
+    slotLocalT = Math.max(0, actLocalT - slotIdx * slotDur);
     heroProd = products[slotIdx];
     heroImgKey = heroProd.imageFile;
+    if (slotIdx > 0) {
+      const prevProd = products[slotIdx - 1];
+      prevImgKey = prevProd.imageFile;
+      prevUseContain = prevProd.type === "perfume" && prevProd.id !== "hero-musk-collection";
+    }
     photoStepLabel = heroProd.badgeBg;
   }
+  const slotProgress01 = clamp01(slotLocalT / Math.max(0.25, slotDur));
+  const slideCrossfade01 = slotIdx > 0 ? easeOutCubic(clamp01(slotLocalT / 0.36)) : 1;
 
   const cardSpring = easeOutBackSoft(clamp01(actLocalT / 0.48));
   const cardY = 492 + (1 - cardSpring) * 40;
@@ -2308,7 +2320,28 @@ function drawBoutiqueProductShowcaseAct2(params: {
   const subtleZoom = 1.0 + 0.03 * Math.sin(actLocalT * 1.15);
   const loadedHero = loadedImages.get(heroImgKey);
   const useContain = heroProd.type === "perfume" && heroProd.id !== "hero-musk-collection";
-  drawCoverImageInRoundedRect(ctx, loadedHero, imgX, imgY, imgW, imgH, 20, subtleZoom, useContain);
+
+  // Smooth 0.36s cross-fade + zoom settle when switching between product gallery slides
+  if (prevImgKey && slideCrossfade01 < 0.995) {
+    const loadedPrev = loadedImages.get(prevImgKey);
+    drawCoverImageInRoundedRect(ctx, loadedPrev, imgX, imgY, imgW, imgH, 20, subtleZoom, prevUseContain);
+    ctx.save();
+    ctx.globalAlpha = enterAlpha * slideCrossfade01;
+    drawCoverImageInRoundedRect(
+      ctx,
+      loadedHero,
+      imgX,
+      imgY,
+      imgW,
+      imgH,
+      20,
+      subtleZoom * (1.045 - 0.045 * slideCrossfade01),
+      useContain,
+    );
+    ctx.restore();
+  } else {
+    drawCoverImageInRoundedRect(ctx, loadedHero, imgX, imgY, imgW, imgH, 20, subtleZoom, useContain);
+  }
 
   // 2.5D Specular Light Sweep across the real product photo (subtle premium cinema shine)
   ctx.save();
@@ -2410,11 +2443,29 @@ function drawBoutiqueProductShowcaseAct2(params: {
       const tx = imgX + 14 + idx * (thumbSize + gap);
       const ty = imgY + imgH - thumbSize - 14;
       const tImg = loadedImages.get(p.imageFile);
+      const isActive = p.id === heroProd.id;
+      ctx.save();
+      if (isActive) {
+        ctx.shadowColor = "rgba(255, 220, 142, 0.55)";
+        ctx.shadowBlur = 12;
+      }
       drawCoverImageInRoundedRect(ctx, tImg, tx, ty, thumbSize, thumbSize, 12, 1.0);
-      ctx.lineWidth = p.id === heroProd.id ? 3 : 1.2;
-      ctx.strokeStyle = p.id === heroProd.id ? "#FFE0A3" : "rgba(255,255,255,0.35)";
+      ctx.lineWidth = isActive ? 3 : 1.2;
+      ctx.strokeStyle = isActive ? "#FFE0A3" : "rgba(255,255,255,0.35)";
       drawRoundedRect(ctx, tx, ty, thumbSize, thumbSize, 12);
       ctx.stroke();
+      ctx.restore();
+
+      // Animated golden progress strip along active thumbnail bottom edge
+      if (isActive) {
+        const barW = Math.max(8, (thumbSize - 12) * slotProgress01);
+        ctx.fillStyle = "rgba(20, 14, 10, 0.62)";
+        drawRoundedRect(ctx, tx + 6, ty + thumbSize - 9, thumbSize - 12, 4.5, 2.2);
+        ctx.fill();
+        ctx.fillStyle = "#FFE0A3";
+        drawRoundedRect(ctx, tx + 6, ty + thumbSize - 9, barW, 4.5, 2.2);
+        ctx.fill();
+      }
     });
   }
 

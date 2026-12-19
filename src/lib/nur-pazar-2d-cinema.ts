@@ -1654,12 +1654,20 @@ function drawTailoredJacketTorso(
   ctx.fillStyle = palette.jacketLapel;
   ctx.fill();
 
-  // Tailored pocket welt & subtle wooden/horn jacket buttons
-  ctx.strokeStyle = "rgba(255, 245, 224, 0.22)";
-  ctx.lineWidth = 1.8 * scale;
+  // Tailored pocket welt with crisp folded champagne silk pocket square & subtle jacket buttons
+  ctx.fillStyle = "rgba(248, 226, 178, 0.86)";
   ctx.beginPath();
-  ctx.moveTo(-9 * scale, topY + torsoLen * 0.36);
-  ctx.lineTo(-1 * scale, topY + torsoLen * 0.36);
+  ctx.moveTo(-8.5 * scale, topY + torsoLen * 0.355);
+  ctx.lineTo(-5.2 * scale, topY + torsoLen * 0.305);
+  ctx.lineTo(-1.4 * scale, topY + torsoLen * 0.355);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(255, 245, 224, 0.32)";
+  ctx.lineWidth = 2.0 * scale;
+  ctx.beginPath();
+  ctx.moveTo(-9.5 * scale, topY + torsoLen * 0.36);
+  ctx.lineTo(-0.5 * scale, topY + torsoLen * 0.36);
   ctx.stroke();
 
   ctx.fillStyle = palette.jacketShadow;
@@ -1987,7 +1995,7 @@ function drawCinemaHeroCharacter(
     f,
   );
 
-  // 6. Front arm + hand
+  // 6. Front arm + tailored shirt cuff + subtle brushed gold wristwatch + hand
   drawTwoSegmentTrouserOrSleeve(
     ctx,
     rig.frontShoulder,
@@ -2002,6 +2010,23 @@ function drawCinemaHeroCharacter(
     f,
     true,
   );
+  // Crisp peeking inner shirt cuff + brushed gold wristwatch band on front wrist
+  {
+    const ang = Math.atan2(rig.frontHand.y - rig.frontElbow.y, rig.frontHand.x - rig.frontElbow.x);
+    const cuffDist = 8.4 * scale;
+    const cx = rig.frontHand.x - Math.cos(ang) * cuffDist;
+    const cy = rig.frontHand.y - Math.sin(ang) * cuffDist;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    ctx.fillStyle = pal.shirtInner;
+    ctx.fillRect(-2.2 * scale, -5.8 * scale, 4.2 * scale, 11.6 * scale);
+    ctx.fillStyle = "#E6BC73";
+    ctx.fillRect(0.6 * scale, -5.4 * scale, 2.8 * scale, 10.8 * scale);
+    ctx.fillStyle = "rgba(255, 248, 224, 0.72)";
+    ctx.fillRect(1.2 * scale, -4.4 * scale, 1.3 * scale, 4.6 * scale);
+    ctx.restore();
+  }
   drawRoundedMittenHand(ctx, rig.frontHand, scale, ow, pal.headFill);
 
   ctx.restore();
@@ -3237,12 +3262,28 @@ function drawSunnyBoulevardWalk(ctx: any, floorY: number, cameraWorldX: number, 
     ctx.fillRect(fx + 158, 810, 134, floorY - 810);
     ctx.fillRect(fx + 302, 745, 146, floorY - 745);
   }
-  // Soft atmospheric mist veil separating distant skyline from foreground boutiques
+  // Soft atmospheric mist veil + warm golden-hour diagonal sunlight rays separating skyline from boutiques
   const mistGrad = ctx.createLinearGradient(0, 740, 0, floorY - 40);
   mistGrad.addColorStop(0, "rgba(246, 224, 194, 0.08)");
-  mistGrad.addColorStop(1, "rgba(246, 224, 194, 0.34)");
+  mistGrad.addColorStop(1, "rgba(246, 224, 194, 0.36)");
   ctx.fillStyle = mistGrad;
   ctx.fillRect(-160, 740, W + 320, floorY - 780);
+
+  for (let ray = 0; ray < 2; ray++) {
+    const rx0 = 760 + ray * 190 + Math.sin(tSec * 0.35 + ray) * 16;
+    const rg = ctx.createLinearGradient(rx0, 460, rx0 - 310, floorY - 40);
+    rg.addColorStop(0, "rgba(255, 244, 204, 0.24)");
+    rg.addColorStop(0.65, "rgba(255, 224, 158, 0.09)");
+    rg.addColorStop(1, "rgba(255, 224, 158, 0)");
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.moveTo(rx0, 440);
+    ctx.lineTo(rx0 + 115, 440);
+    ctx.lineTo(rx0 - 175, floorY - 40);
+    ctx.lineTo(rx0 - 320, floorY - 40);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   // 4. Midground European Boutique Facades (0.48x parallax) with cornices, striped awnings, glass sheen & trees
   const bldgPeriod = 540;
@@ -3956,6 +3997,25 @@ function drawParkAvenueBreeze(ctx: any, floorY: number, cameraWorldX: number, tS
     }
   }
 
+  // Diagonal morning golden sunbeams slanting softly across the park avenue
+  ctx.save();
+  for (let b = 0; b < 3; b++) {
+    const bx0 = 620 + b * 175 + Math.sin(tSec * 0.4 + b) * 14;
+    const beamG = ctx.createLinearGradient(bx0, 480, bx0 - 260, floorY);
+    beamG.addColorStop(0, "rgba(255, 246, 206, 0.22)");
+    beamG.addColorStop(0.65, "rgba(255, 232, 168, 0.08)");
+    beamG.addColorStop(1, "rgba(255, 232, 168, 0)");
+    ctx.fillStyle = beamG;
+    ctx.beginPath();
+    ctx.moveTo(bx0, 460);
+    ctx.lineTo(bx0 + 92, 460);
+    ctx.lineTo(bx0 - 150, floorY);
+    ctx.lineTo(bx0 - 270, floorY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
   // 4. Manicured lawn curb & sunlit gravel-stone avenue pathway
   ctx.fillStyle = "#6B996D";
   ctx.fillRect(-160, floorY - 24, W + 320, 24);
@@ -3965,6 +4025,19 @@ function drawParkAvenueBreeze(ctx: any, floorY: number, cameraWorldX: number, tS
   pathGrad.addColorStop(1, "#B5A38A");
   ctx.fillStyle = pathGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
+
+  // Dappled sunlit ovals dancing gently across the gravel park path
+  for (let d = 0; d < 4; d++) {
+    const dx = (((d * 310 + 140 - cameraWorldX * 0.65) % (W + 240)) + (W + 240)) % (W + 240) - 120;
+    const dy = floorY + 58 + (d % 2) * 76;
+    const dg = ctx.createRadialGradient(dx, dy, 6, dx, dy, 125);
+    dg.addColorStop(0, "rgba(255, 244, 204, 0.26)");
+    dg.addColorStop(1, "rgba(255, 244, 204, 0)");
+    ctx.fillStyle = dg;
+    ctx.beginPath();
+    ctx.ellipse(dx, dy, 125, 32, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.strokeStyle = BG_INK_STRONG;
   ctx.lineWidth = 3.2;
@@ -4025,24 +4098,55 @@ function drawBoutiqueGiftLounge(ctx: any, floorY: number, tSec: number): void {
   ctx.stroke();
 
   ctx.clip();
-  // Warm golden backlight inside the boutique arch
-  const nicheGlow = ctx.createRadialGradient(552, 820, 12, 552, 820, 190);
-  nicheGlow.addColorStop(0, "rgba(255, 212, 128, 0.34)");
-  nicheGlow.addColorStop(1, "rgba(255, 212, 128, 0)");
+  // Warm golden backlight + recessed top spotlight cone inside the boutique arch
+  const nicheGlow = ctx.createRadialGradient(552, 820, 12, 552, 820, 210);
+  nicheGlow.addColorStop(0, "rgba(255, 218, 138, 0.42)");
+  nicheGlow.addColorStop(1, "rgba(255, 218, 138, 0)");
   ctx.fillStyle = nicheGlow;
   ctx.fillRect(435, 640, 235, 455);
 
-  // Illuminated brass display shelves holding tiny golden perfume flacon silhouettes
+  const spotCone = ctx.createLinearGradient(552, 650, 552, 1085);
+  spotCone.addColorStop(0, "rgba(255, 240, 192, 0.34)");
+  spotCone.addColorStop(0.55, "rgba(255, 216, 132, 0.14)");
+  spotCone.addColorStop(1, "rgba(255, 216, 132, 0)");
+  ctx.fillStyle = spotCone;
+  ctx.beginPath();
+  ctx.moveTo(524, 646);
+  ctx.lineTo(580, 646);
+  ctx.lineTo(665, 1090);
+  ctx.lineTo(440, 1090);
+  ctx.closePath();
+  ctx.fill();
+
+  // Illuminated brass display shelves holding luxury golden perfume flacons with glass specular sheen
   for (const sy of [830, 965]) {
-    ctx.fillStyle = "#C59B5F";
+    // Under-shelf warm LED strip glow
+    const ledG = ctx.createLinearGradient(0, sy - 26, 0, sy);
+    ledG.addColorStop(0, "rgba(255, 224, 148, 0)");
+    ledG.addColorStop(1, "rgba(255, 224, 148, 0.24)");
+    ctx.fillStyle = ledG;
+    ctx.fillRect(455, sy - 26, 195, 26);
+
+    ctx.fillStyle = "#D4A766";
     ctx.fillRect(455, sy, 195, 7);
+    ctx.fillStyle = "rgba(255, 244, 210, 0.48)";
+    ctx.fillRect(455, sy, 195, 2);
+
     for (let f = 0; f < 3; f++) {
       const fx = 492 + f * 52;
       roundedRectPath(ctx, fx, sy - 42, 20, 42, 5);
-      ctx.fillStyle = f === 1 ? "#E8B65C" : "#B8843F";
+      const flGrad = ctx.createLinearGradient(fx, sy - 42, fx + 20, sy);
+      flGrad.addColorStop(0, f === 1 ? "#FCE09A" : "#D69E52");
+      flGrad.addColorStop(1, f === 1 ? "#C48A34" : "#8E6024");
+      ctx.fillStyle = flGrad;
       ctx.fill();
+      // Crisp crystal vertical glass gleam & gold cap neck
+      ctx.fillStyle = "rgba(255, 252, 240, 0.56)";
+      ctx.fillRect(fx + 3, sy - 38, 3.2, 32);
       ctx.fillStyle = "#231912";
       ctx.fillRect(fx + 5, sy - 52, 10, 10);
+      ctx.fillStyle = "#E6BC73";
+      ctx.fillRect(fx + 6, sy - 44, 8, 2.5);
     }
   }
   ctx.restore();
@@ -4289,6 +4393,35 @@ function drawModernCafeTerrace(
     ctx.stroke();
   }
 
+  // Warm Parisian bistro Edison string lights draped gracefully under the awning
+  ctx.save();
+  ctx.strokeStyle = "rgba(38, 28, 22, 0.72)";
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(56, 766);
+  ctx.quadraticCurveTo(300, 816, 540, 772);
+  ctx.quadraticCurveTo(780, 816, 1024, 766);
+  ctx.stroke();
+
+  const bulbXs = [132, 232, 332, 436, 540, 644, 748, 848, 948];
+  for (const bx of bulbXs) {
+    const segU = bx < 540 ? (bx - 56) / (540 - 56) : (bx - 540) / (1024 - 540);
+    const by = 769 + 4 * segU * (1 - segU) * 34;
+    const bHalo = ctx.createRadialGradient(bx, by + 7, 2, bx, by + 7, 34);
+    bHalo.addColorStop(0, "rgba(255, 240, 186, 0.76)");
+    bHalo.addColorStop(0.5, "rgba(255, 210, 120, 0.24)");
+    bHalo.addColorStop(1, "rgba(255, 210, 120, 0)");
+    ctx.fillStyle = bHalo;
+    ctx.beginPath();
+    ctx.arc(bx, by + 7, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#FFF6D4";
+    ctx.beginPath();
+    ctx.arc(bx, by + 7, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
   // Decorative olive/ficus café planter flanking right side
   drawSculptedPottedPlant(ctx, 945, floorY, 0.86);
 
@@ -4299,6 +4432,16 @@ function drawModernCafeTerrace(
   patioGrad.addColorStop(1, "#A07955");
   ctx.fillStyle = patioGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
+
+  // Warm diagonal sunlit reflection spill across terracotta terrace floor
+  const sunSpill = ctx.createRadialGradient(520, floorY + 95, 20, 520, floorY + 110, 420);
+  sunSpill.addColorStop(0, "rgba(255, 236, 186, 0.26)");
+  sunSpill.addColorStop(1, "rgba(255, 236, 186, 0)");
+  ctx.fillStyle = sunSpill;
+  ctx.beginPath();
+  ctx.ellipse(520, floorY + 110, 440, 120, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.strokeStyle = BG_INK_STRONG;
   ctx.lineWidth = 3.2;
   ctx.beginPath();
@@ -4790,19 +4933,32 @@ function drawRainyCityUmbrella(ctx: any, floorY: number, cameraWorldX: number, t
     ctx.lineWidth = 3.2;
     ctx.stroke();
 
-    // Glowing vintage rainy streetlamp between facades
+    // Glowing vintage rainy streetlamp with volumetric misty light cone
     const lampX = bx + bldgPeriod - 26;
     ctx.fillStyle = "#1C232D";
     ctx.fillRect(lampX - 4, 755, 8, floorY - 789);
-    const lGlow = ctx.createRadialGradient(lampX, 745, 5, lampX, 745, 95);
-    lGlow.addColorStop(0, "rgba(255, 232, 162, 0.72)");
-    lGlow.addColorStop(0.45, "rgba(255, 206, 114, 0.24)");
+    const coneGrad = ctx.createLinearGradient(lampX, 745, lampX, floorY);
+    coneGrad.addColorStop(0, "rgba(255, 226, 152, 0.24)");
+    coneGrad.addColorStop(0.55, "rgba(255, 206, 118, 0.08)");
+    coneGrad.addColorStop(1, "rgba(255, 206, 118, 0)");
+    ctx.fillStyle = coneGrad;
+    ctx.beginPath();
+    ctx.moveTo(lampX - 10, 752);
+    ctx.lineTo(lampX + 10, 752);
+    ctx.lineTo(lampX + 128, floorY);
+    ctx.lineTo(lampX - 128, floorY);
+    ctx.closePath();
+    ctx.fill();
+
+    const lGlow = ctx.createRadialGradient(lampX, 745, 5, lampX, 745, 102);
+    lGlow.addColorStop(0, "rgba(255, 236, 174, 0.78)");
+    lGlow.addColorStop(0.45, "rgba(255, 206, 114, 0.28)");
     lGlow.addColorStop(1, "rgba(255, 206, 114, 0)");
     ctx.fillStyle = lGlow;
     ctx.beginPath();
-    ctx.arc(lampX, 745, 95, 0, Math.PI * 2);
+    ctx.arc(lampX, 745, 102, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#FFF4CE";
+    ctx.fillStyle = "#FFF6D6";
     ctx.beginPath();
     ctx.arc(lampX, 745, 11, 0, Math.PI * 2);
     ctx.fill();
@@ -4824,8 +4980,8 @@ function drawRainyCityUmbrella(ctx: any, floorY: number, cameraWorldX: number, t
     const rx = bx + 68;
     const rw = bldgPeriod - 160;
     const refGrad = ctx.createLinearGradient(0, floorY, 0, floorY + 230);
-    refGrad.addColorStop(0, "rgba(255, 218, 134, 0.28)");
-    refGrad.addColorStop(0.55, "rgba(244, 186, 86, 0.12)");
+    refGrad.addColorStop(0, "rgba(255, 218, 134, 0.30)");
+    refGrad.addColorStop(0.55, "rgba(244, 186, 86, 0.14)");
     refGrad.addColorStop(1, "rgba(244, 186, 86, 0)");
     ctx.fillStyle = refGrad;
     ctx.fillRect(rx, floorY + 2, rw, 230);
@@ -4848,17 +5004,24 @@ function drawRainyCityUmbrella(ctx: any, floorY: number, cameraWorldX: number, t
 
   drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 132, "rgba(18, 24, 32, 0.34)", 2.6);
 
-  // Subtle puddle splash rings dancing on the wet pavement
-  ctx.strokeStyle = "rgba(218, 235, 248, 0.28)";
+  // Double-ring concentric raindrop puddle splash ripples dancing on the wet pavement
+  ctx.strokeStyle = "rgba(222, 238, 252, 0.36)";
   ctx.lineWidth = 1.6;
-  for (let sp = 0; sp < 7; sp++) {
-    const phase = ((tSec * 1.6 + sp * 0.37) % 1 + 1) % 1;
-    const sx = ((sp * 193 - cameraWorldX * 0.9) % W + W) % W;
-    const sy = floorY + 38 + (sp % 3) * 58;
-    ctx.globalAlpha = (1 - phase) * 0.45;
+  for (let sp = 0; sp < 9; sp++) {
+    const phase = ((tSec * 1.65 + sp * 0.31) % 1 + 1) % 1;
+    const sx = ((sp * 167 - cameraWorldX * 0.9) % W + W) % W;
+    const sy = floorY + 34 + (sp % 3) * 62;
+    ctx.globalAlpha = (1 - phase) * 0.52;
     ctx.beginPath();
-    ctx.ellipse(sx, sy, 6 + phase * 26, 2 + phase * 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(sx, sy, 6 + phase * 30, 2 + phase * 8.2, 0, 0, Math.PI * 2);
     ctx.stroke();
+    if (phase > 0.24) {
+      const p2 = phase - 0.24;
+      ctx.globalAlpha = (1 - phase) * 0.34;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, 4 + p2 * 22, 1.5 + p2 * 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha = 1;
 

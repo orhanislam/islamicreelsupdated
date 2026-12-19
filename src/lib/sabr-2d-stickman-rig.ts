@@ -223,7 +223,7 @@ const FOREARM_LEN = 59.0;
 // COLOR PALETTES (Matched directly to @sabr.stories4 screenshots)
 // ============================================================================
 
-const INK_COLOR = "#0B0E14";
+const INK_COLOR = "#141B29";
 
 const CEL_PALETTE = {
   frontFill: "#EFF2F7",
@@ -2536,45 +2536,81 @@ function drawKufiCap(
   traceKufiPath();
   ctx.clip();
 
+  // Smooth radial woven dome light gradient on Kufi
+  const domeGrad = ctx.createRadialGradient(
+    sk.facing * capW * 0.36,
+    crownY + ry * 0.24,
+    capW * 0.08,
+    0,
+    crownY + ry * 0.45,
+    capW * 1.25,
+  );
+  domeGrad.addColorStop(0, palette.highlight);
+  domeGrad.addColorStop(0.45, palette.base);
+  domeGrad.addColorStop(1, palette.shade);
+  ctx.fillStyle = domeGrad;
+  ctx.fillRect(-capW * 1.15, crownY - ry * 0.25, capW * 2.3, ry * 1.3);
+
   // Back-side directional cel shade
   const shadeSide = -sk.facing;
   ctx.fillStyle = palette.shade;
+  ctx.globalAlpha = 0.56;
   ctx.beginPath();
   ctx.rect(
-    shadeSide > 0 ? capW * 0.12 : -capW * 1.15,
+    shadeSide > 0 ? capW * 0.16 : -capW * 1.15,
     crownY - ry * 0.25,
-    capW * 1.05,
+    capW * 1.0,
     ry * 1.2,
   );
   ctx.fill();
+  ctx.globalAlpha = 1;
 
   // Lower kufi stitched band strip
   ctx.beginPath();
-  ctx.moveTo(-capW * 1.05, brimY - ry * 0.12);
-  ctx.quadraticCurveTo(0, brimY + brimSag - ry * 0.12, capW * 1.05, brimY - ry * 0.12);
+  ctx.moveTo(-capW * 1.05, brimY - ry * 0.14);
+  ctx.quadraticCurveTo(0, brimY + brimSag - ry * 0.14, capW * 1.05, brimY - ry * 0.14);
   ctx.lineTo(capW * 1.05, brimY + ry * 0.25);
   ctx.lineTo(-capW * 1.05, brimY + ry * 0.25);
   ctx.closePath();
   ctx.fillStyle = palette.band;
-  ctx.globalAlpha = 0.72;
+  ctx.globalAlpha = 0.78;
   ctx.fill();
 
-  // Subtle woven rim stitch line
+  // Delicate Islamic geometric diamond-stitch embroidery curving along the kufi brim
+  ctx.strokeStyle = palette.highlight;
+  ctx.globalAlpha = 0.58;
+  ctx.lineWidth = Math.max(0.9, 1.25 * sk.scale);
+  for (let d = -3; d <= 3; d++) {
+    const f = d / 3.4;
+    const dx = f * capW * 0.84;
+    const dy = brimY + brimSag * (1 - f * f) - ry * 0.04;
+    const dr = 3.0 * sk.scale;
+    ctx.beginPath();
+    ctx.moveTo(dx, dy - dr);
+    ctx.lineTo(dx + dr * 1.1, dy);
+    ctx.lineTo(dx, dy + dr);
+    ctx.lineTo(dx - dr * 1.1, dy);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  // Subtle woven rim stitch hairline
+  ctx.globalAlpha = 1;
   ctx.beginPath();
-  ctx.moveTo(-capW * 0.92, brimY - ry * 0.08);
-  ctx.quadraticCurveTo(0, brimY + brimSag - ry * 0.08, capW * 0.92, brimY - ry * 0.08);
-  ctx.strokeStyle = "rgba(11, 14, 20, 0.26)";
-  ctx.lineWidth = Math.max(1, 1.3 * sk.scale);
+  ctx.moveTo(-capW * 0.92, brimY - ry * 0.12);
+  ctx.quadraticCurveTo(0, brimY + brimSag - ry * 0.12, capW * 0.92, brimY - ry * 0.12);
+  ctx.strokeStyle = "rgba(18, 22, 32, 0.28)";
+  ctx.lineWidth = Math.max(1, 1.25 * sk.scale);
   ctx.stroke();
 
   // Crisp top specular rim highlight on the lit side
-  ctx.globalAlpha = 0.62;
+  ctx.globalAlpha = 0.68;
   ctx.beginPath();
-  ctx.moveTo(sk.facing * capW * 0.05, crownY + ry * 0.06);
+  ctx.moveTo(sk.facing * capW * 0.04, crownY + ry * 0.06);
   ctx.quadraticCurveTo(
     sk.facing * capW * 0.48,
     crownY + ry * 0.02,
-    sk.facing * capW * 0.76,
+    sk.facing * capW * 0.78,
     crownY + ry * 0.22,
   );
   ctx.strokeStyle = palette.highlight;
@@ -4784,26 +4820,32 @@ function drawFlowingThobeGarment(
   ctx.save();
   const anchors = traceFlowingThobeSubpath(ctx, sk, opts.action, opts.tSec, true);
 
-  // 1. Primary lit fabric fill with subtle top-to-hem volumetric cloth shading
-  const thobeGrad = ctx.createLinearGradient(0, anchors.cFront.y - 12 * s, 0, anchors.hemFront.y + 12 * s);
-  thobeGrad.addColorStop(0, pal.main);
+  // 1. Primary lit fabric fill with warm directional key-light gradient across front drape
+  const thobeGrad = ctx.createLinearGradient(
+    anchors.cFront.x + f * 14 * s,
+    anchors.cFront.y - 12 * s,
+    anchors.hemBack.x - f * 18 * s,
+    anchors.hemFront.y + 16 * s,
+  );
+  thobeGrad.addColorStop(0, pal.rim);
+  thobeGrad.addColorStop(0.28, pal.main);
   thobeGrad.addColorStop(0.76, pal.main);
   thobeGrad.addColorStop(1, pal.shadow);
   ctx.fillStyle = thobeGrad;
   ctx.fill();
 
-  // 2. Clipped 3-tone graphic-novel cel shading & flowing fabric folds
+  // 2. Clipped 3-tone studio-anime cel shading & flowing fabric folds
   ctx.save();
   ctx.clip();
 
   // Sculpted rear shadow panel along back third of cloak/thobe
   ctx.beginPath();
   ctx.moveTo(anchors.cBack.x - f * 24 * s, anchors.cBack.y - 20 * s);
-  ctx.lineTo(lerp(anchors.cBack.x, anchors.cFront.x, 0.44), anchors.cBack.y - 10 * s);
+  ctx.lineTo(lerp(anchors.cBack.x, anchors.cFront.x, 0.45), anchors.cBack.y - 10 * s);
   ctx.quadraticCurveTo(
-    lerp(anchors.mBack.x, anchors.mFront.x, 0.42),
+    lerp(anchors.mBack.x, anchors.mFront.x, 0.43),
     (anchors.mBack.y + anchors.hemBack.y) * 0.5,
-    lerp(anchors.hemBack.x, anchors.hemFront.x, 0.42),
+    lerp(anchors.hemBack.x, anchors.hemFront.x, 0.43),
     anchors.hemBack.y + 24 * s,
   );
   ctx.lineTo(anchors.hemBack.x - f * 30 * s, anchors.hemBack.y + 24 * s);
@@ -4811,7 +4853,7 @@ function drawFlowingThobeGarment(
   ctx.fillStyle = pal.shadow;
   ctx.fill();
 
-  // Deeper trailing edge shadow fold
+  // Deeper trailing edge core shadow fold (separates back silhouette cinematically)
   ctx.beginPath();
   ctx.moveTo(anchors.cBack.x - f * 24 * s, anchors.cBack.y);
   ctx.lineTo(lerp(anchors.cBack.x, anchors.cFront.x, 0.22), anchors.cBack.y);
@@ -4826,6 +4868,37 @@ function drawFlowingThobeGarment(
   ctx.fillStyle = pal.deepFold;
   ctx.fill();
 
+  // Soft sunlit highlight fold crest down the front-center drapery (shifts subtly with breeze/stride)
+  const pleatSway = Math.sin(opts.tSec * 2.2) * 2.4 * s;
+  ctx.beginPath();
+  ctx.moveTo(lerp(anchors.cBack.x, anchors.cFront.x, 0.72), anchors.cFront.y + 8 * s);
+  ctx.quadraticCurveTo(
+    lerp(anchors.mBack.x, anchors.mFront.x, 0.74) + pleatSway,
+    (anchors.mFront.y + anchors.hemFront.y) * 0.5,
+    lerp(anchors.hemBack.x, anchors.hemFront.x, 0.76) + pleatSway * 1.4,
+    anchors.hemFront.y - 10 * s,
+  );
+  ctx.strokeStyle = "rgba(255, 253, 245, 0.42)";
+  ctx.lineWidth = 7.5 * s;
+  ctx.lineCap = "round";
+  ctx.stroke();
+
+  // Subtle warm lantern/ground bounce light kissing the lower thobe skirt
+  const hemCenterX = (anchors.hemBack.x + anchors.hemFront.x) * 0.5;
+  const hemCenterY = (anchors.hemBack.y + anchors.hemFront.y) * 0.5;
+  const bounceGrad = ctx.createRadialGradient(
+    hemCenterX + f * 10 * s,
+    hemCenterY + 6 * s,
+    4 * s,
+    hemCenterX,
+    hemCenterY,
+    68 * s,
+  );
+  bounceGrad.addColorStop(0, "rgba(255, 224, 152, 0.22)");
+  bounceGrad.addColorStop(1, "rgba(255, 224, 152, 0)");
+  ctx.fillStyle = bounceGrad;
+  ctx.fillRect(hemCenterX - 95 * s, hemCenterY - 82 * s, 190 * s, 110 * s);
+
   // Warm lantern/dawn key-light rim highlight along front chest-to-hem edge
   ctx.beginPath();
   ctx.moveTo(anchors.cFront.x, anchors.cFront.y);
@@ -4836,31 +4909,53 @@ function drawFlowingThobeGarment(
     anchors.hemFront.y,
   );
   ctx.strokeStyle = pal.rim;
-  ctx.lineWidth = 6.5 * s;
+  ctx.lineWidth = 7.2 * s;
   ctx.lineCap = "round";
   ctx.stroke();
 
-  ctx.strokeStyle = "rgba(255, 224, 148, 0.42)";
-  ctx.lineWidth = 3.2 * s;
+  ctx.strokeStyle = "rgba(255, 226, 148, 0.54)";
+  ctx.lineWidth = 3.6 * s;
   ctx.stroke();
 
-  // Subtle woven golden collar-to-chest thobe placket
+  // Tailored mandarin thobe collar band & embroidered golden front placket with subtle knots
   ctx.strokeStyle = pal.trim;
-  ctx.globalAlpha = 0.52;
-  ctx.lineWidth = 2.4 * s;
+  ctx.globalAlpha = 0.72;
+  ctx.lineWidth = 2.8 * s;
   ctx.beginPath();
-  ctx.moveTo(lerp(anchors.cBack.x, anchors.cFront.x, 0.78), anchors.cFront.y + 3 * s);
-  ctx.lineTo(lerp(anchors.mBack.x, anchors.mFront.x, 0.78), anchors.mFront.y + 18 * s);
+  ctx.moveTo(lerp(anchors.cBack.x, anchors.cFront.x, 0.36), anchors.cBack.y + 4 * s);
+  ctx.quadraticCurveTo(
+    lerp(anchors.cBack.x, anchors.cFront.x, 0.68),
+    anchors.cFront.y + 9 * s,
+    anchors.cFront.x,
+    anchors.cFront.y + 3 * s,
+  );
   ctx.stroke();
+
+  const placketTopX = lerp(anchors.cBack.x, anchors.cFront.x, 0.80);
+  const placketTopY = anchors.cFront.y + 4 * s;
+  const placketBotX = lerp(anchors.mBack.x, anchors.mFront.x, 0.80);
+  const placketBotY = anchors.mFront.y + 20 * s;
+  ctx.lineWidth = 2.6 * s;
+  ctx.beginPath();
+  ctx.moveTo(placketTopX, placketTopY);
+  ctx.lineTo(placketBotX, placketBotY);
+  ctx.stroke();
+
+  ctx.fillStyle = pal.trim;
+  for (const knotT of [0.34, 0.68]) {
+    ctx.beginPath();
+    ctx.arc(lerp(placketTopX, placketBotX, knotT), lerp(placketTopY, placketBotY, knotT), 1.8 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.globalAlpha = 1;
 
-  // Two delicate vertical fabric drape pleat lines
+  // Two delicate vertical fabric drape pleat lines with soft inner shade
   ctx.strokeStyle = pal.deepFold;
   ctx.lineWidth = Math.max(1.4, 2.0 * s);
   for (const u of [0.38, 0.62]) {
     const sx = lerp(anchors.mBack.x, anchors.mFront.x, u);
     const sy = lerp(anchors.mBack.y, anchors.mFront.y, u) + 12 * s;
-    const ex = lerp(anchors.hemBack.x, anchors.hemFront.x, u);
+    const ex = lerp(anchors.hemBack.x, anchors.hemFront.x, u) + pleatSway * 0.6;
     const ey = lerp(anchors.hemBack.y, anchors.hemFront.y, u) - 6 * s;
     ctx.beginPath();
     ctx.moveTo(sx, sy);
@@ -4868,19 +4963,32 @@ function drawFlowingThobeGarment(
     ctx.stroke();
   }
 
-  // Subtle woven golden hem trim band just above bottom edge
+  // Refined double-line woven golden hem trim band just above bottom edge
   ctx.strokeStyle = pal.trim;
-  ctx.globalAlpha = 0.58;
-  ctx.lineWidth = 2.6 * s;
+  ctx.globalAlpha = 0.68;
+  ctx.lineWidth = 2.8 * s;
   ctx.beginPath();
-  ctx.moveTo(anchors.hemBack.x - f * 6 * s, anchors.hemBack.y - 7 * s);
+  ctx.moveTo(anchors.hemBack.x - f * 6 * s, anchors.hemBack.y - 7.5 * s);
   ctx.quadraticCurveTo(
     (anchors.hemBack.x + anchors.hemFront.x) * 0.5,
-    (anchors.hemBack.y + anchors.hemFront.y) * 0.5 - 2 * s,
+    (anchors.hemBack.y + anchors.hemFront.y) * 0.5 - 2.5 * s,
     anchors.hemFront.x + f * 6 * s,
-    anchors.hemFront.y - 7 * s,
+    anchors.hemFront.y - 7.5 * s,
   );
   ctx.stroke();
+
+  ctx.globalAlpha = 0.42;
+  ctx.lineWidth = 1.3 * s;
+  ctx.beginPath();
+  ctx.moveTo(anchors.hemBack.x - f * 6 * s, anchors.hemBack.y - 12.5 * s);
+  ctx.quadraticCurveTo(
+    (anchors.hemBack.x + anchors.hemFront.x) * 0.5,
+    (anchors.hemBack.y + anchors.hemFront.y) * 0.5 - 7.5 * s,
+    anchors.hemFront.x + f * 6 * s,
+    anchors.hemFront.y - 12.5 * s,
+  );
+  ctx.stroke();
+  ctx.globalAlpha = 1;
 
   ctx.restore();
 
