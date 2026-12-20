@@ -1,0 +1,1224 @@
+/**
+ * UNIFIED CREATIVE GENOME LEDGER — Cross-Engine Visual & Script Uniqueness Engine
+ *
+ * Enforces strict non-repetition across ALL animation & script engines:
+ *   - Track A ("dawah"): Sabr 2D Worlds, Sabr Live Codegen, Dawah Autopilot, Google Flow
+ *   - Track B ("nur_pazar"): Nur Pazar 2D Cinema, Nur Pazar Live Codegen, Nur Pazar Ad Composer
+ *
+ * Strictly separates namespaces (`creative_genome_dawah.json` vs `creative_genome_nur_pazar.json`)
+ * to preserve the iron Shariah wall between Dawah and Commerce.
+ */
+
+import { mutateCollectionJson, readCollectionJson } from "./studio-db";
+import { hammingHex } from "./generated-asset-cache";
+
+export type CreativeChannel = "dawah" | "nur_pazar";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 6-AXIS VISUAL SHOT DNA TYPES
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type DawahLightingMoodId =
+  | "fajr_indigo_gold"
+  | "amber_desert_dusk"
+  | "obsidian_emerald_night"
+  | "misty_dawn_silver"
+  | "warm_sandstone_noon"
+  | "storm_cobalt_break";
+
+export type NurPazarLightingMoodId =
+  | "crisp_morning_latte"
+  | "golden_hour_boulevard"
+  | "cool_rainy_editorial"
+  | "warm_boutique_amber";
+
+export type LightingMoodId = DawahLightingMoodId | NurPazarLightingMoodId;
+
+export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
+  "fajr_indigo_gold",
+  "amber_desert_dusk",
+  "obsidian_emerald_night",
+  "misty_dawn_silver",
+  "warm_sandstone_noon",
+  "storm_cobalt_break",
+] as const;
+
+export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
+  "crisp_morning_latte",
+  "golden_hour_boulevard",
+  "cool_rainy_editorial",
+  "warm_boutique_amber",
+] as const;
+
+export interface LightingMoodGrade {
+  id: LightingMoodId;
+  labelBg: string;
+  skyTopTint: string;
+  skyBottomTint: string;
+  accentGlow: string;
+  shadowTint: string;
+  fogColor: string;
+  overlayBlend: "multiply" | "screen" | "soft-light" | "overlay";
+  overlayAlpha: number;
+  sunAngleRad: number;
+  warmthShift: number; // -1 (cool) .. +1 (warm)
+}
+
+export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
+  // Dawah 6 cinema moods
+  fajr_indigo_gold: {
+    id: "fajr_indigo_gold",
+    labelBg: "Предразсъмване (Индиго & Злато)",
+    skyTopTint: "#0D1533",
+    skyBottomTint: "#E5A852",
+    accentGlow: "#F8D27A",
+    shadowTint: "#0B1024",
+    fogColor: "rgba(230, 174, 98, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: -0.35,
+    warmthShift: 0.25,
+  },
+  amber_desert_dusk: {
+    id: "amber_desert_dusk",
+    labelBg: "Кехлибарен Пустинен Залез",
+    skyTopTint: "#2C1829",
+    skyBottomTint: "#E07A3A",
+    accentGlow: "#FFB562",
+    shadowTint: "#1E0F18",
+    fogColor: "rgba(224, 122, 58, 0.20)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.28,
+    sunAngleRad: 0.42,
+    warmthShift: 0.72,
+  },
+  obsidian_emerald_night: {
+    id: "obsidian_emerald_night",
+    labelBg: "Смарагдова Нощна Тишина",
+    skyTopTint: "#040E12",
+    skyBottomTint: "#0E3436",
+    accentGlow: "#6BE0B8",
+    shadowTint: "#02080A",
+    fogColor: "rgba(38, 128, 114, 0.15)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.65,
+    warmthShift: -0.45,
+  },
+  misty_dawn_silver: {
+    id: "misty_dawn_silver",
+    labelBg: "Сребърна Утринна Мъгла",
+    skyTopTint: "#263344",
+    skyBottomTint: "#A7B9C9",
+    accentGlow: "#E8F1F8",
+    shadowTint: "#18222E",
+    fogColor: "rgba(205, 220, 232, 0.22)",
+    overlayBlend: "screen",
+    overlayAlpha: 0.14,
+    sunAngleRad: -0.2,
+    warmthShift: -0.3,
+  },
+  warm_sandstone_noon: {
+    id: "warm_sandstone_noon",
+    labelBg: "Топъл Пясъчник & Остри Сенки",
+    skyTopTint: "#3B4F6B",
+    skyBottomTint: "#EBD2A8",
+    accentGlow: "#FFF0C7",
+    shadowTint: "#3A2B1D",
+    fogColor: "rgba(242, 214, 168, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.2,
+    sunAngleRad: 0.08,
+    warmthShift: 0.55,
+  },
+  storm_cobalt_break: {
+    id: "storm_cobalt_break",
+    labelBg: "Кобалтова Буря с Пробиващ Лъч",
+    skyTopTint: "#0B162C",
+    skyBottomTint: "#284B6E",
+    accentGlow: "#F9D976",
+    shadowTint: "#070E1C",
+    fogColor: "rgba(48, 86, 126, 0.22)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.26,
+    sunAngleRad: -0.52,
+    warmthShift: -0.55,
+  },
+
+  // Nur Pazar 4 secular lifestyle moods
+  crisp_morning_latte: {
+    id: "crisp_morning_latte",
+    labelBg: "Свежа Сутрин (Лате & Слънце)",
+    skyTopTint: "#D8E8F5",
+    skyBottomTint: "#FFF3E0",
+    accentGlow: "#FFE2B2",
+    shadowTint: "#3C322A",
+    fogColor: "rgba(255, 241, 218, 0.14)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.16,
+    sunAngleRad: -0.25,
+    warmthShift: 0.35,
+  },
+  golden_hour_boulevard: {
+    id: "golden_hour_boulevard",
+    labelBg: "Златен Час на Булеварда",
+    skyTopTint: "#7A5478",
+    skyBottomTint: "#F7B267",
+    accentGlow: "#FFD280",
+    shadowTint: "#3A232E",
+    fogColor: "rgba(247, 178, 103, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.38,
+    warmthShift: 0.7,
+  },
+  cool_rainy_editorial: {
+    id: "cool_rainy_editorial",
+    labelBg: "Дъждовен Градски Минимализъм",
+    skyTopTint: "#2E3E52",
+    skyBottomTint: "#8AA0B5",
+    accentGlow: "#D2E8FF",
+    shadowTint: "#1C2735",
+    fogColor: "rgba(148, 176, 202, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.2,
+    sunAngleRad: -0.42,
+    warmthShift: -0.5,
+  },
+  warm_boutique_amber: {
+    id: "warm_boutique_amber",
+    labelBg: "Луксозен Кехлибарен Интериор",
+    skyTopTint: "#3E2A20",
+    skyBottomTint: "#D7A46B",
+    accentGlow: "#F8D794",
+    shadowTint: "#22150E",
+    fogColor: "rgba(222, 168, 102, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.2,
+    sunAngleRad: 0.22,
+    warmthShift: 0.62,
+  },
+};
+
+export type CinemaFramingGrammarId =
+  | "rule_of_thirds_left"
+  | "rule_of_thirds_right"
+  | "extreme_low_heroic"
+  | "high_angle_isolation"
+  | "over_shoulder_horizon"
+  | "macro_object_foreground"
+  | "architectural_frame_within_frame"
+  | "split_diopter_contrast";
+
+export const ALL_CINEMA_FRAMINGS: readonly CinemaFramingGrammarId[] = [
+  "rule_of_thirds_left",
+  "rule_of_thirds_right",
+  "extreme_low_heroic",
+  "high_angle_isolation",
+  "over_shoulder_horizon",
+  "macro_object_foreground",
+  "architectural_frame_within_frame",
+  "split_diopter_contrast",
+] as const;
+
+export type ForegroundDepthLayerId =
+  | "none"
+  | "olive_branch_bokeh"
+  | "stone_arch_edge"
+  | "rain_drops_glass"
+  | "drifting_leaves_depth"
+  | "sun_dust_bokeh"
+  | "cafe_cup_foreground"
+  | "doorway_frame_edge"
+  | "car_window_frame";
+
+export const DAWAH_FOREGROUND_LAYERS: readonly ForegroundDepthLayerId[] = [
+  "none",
+  "olive_branch_bokeh",
+  "stone_arch_edge",
+  "rain_drops_glass",
+  "drifting_leaves_depth",
+  "sun_dust_bokeh",
+] as const;
+
+export const NUR_PAZAR_FOREGROUND_LAYERS: readonly ForegroundDepthLayerId[] = [
+  "none",
+  "doorway_frame_edge",
+  "cafe_cup_foreground",
+  "rain_drops_glass",
+  "car_window_frame",
+  "sun_dust_bokeh",
+  "drifting_leaves_depth",
+] as const;
+
+export type CinemaTransitionId =
+  | "cut"
+  | "dissolve"
+  | "dip_black"
+  | "whip_slide"
+  | "match_cut_circle"
+  | "arch_door_wipe"
+  | "light_flare_bloom"
+  | "shadow_curtain_sweep"
+  | "whip_vertical_rise"
+  | "ink_paper_dissolve";
+
+export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
+  "cut",
+  "dissolve",
+  "dip_black",
+  "whip_slide",
+  "match_cut_circle",
+  "arch_door_wipe",
+  "light_flare_bloom",
+  "shadow_curtain_sweep",
+  "whip_vertical_rise",
+  "ink_paper_dissolve",
+] as const;
+
+export interface ShotVisualDNA {
+  environmentId: string;
+  architectureSeed: number;
+  lightingMood: LightingMoodId;
+  framing: CinemaFramingGrammarId;
+  foregroundLayer: ForegroundDepthLayerId;
+  transition: CinemaTransitionId;
+  metaphorKey?: string;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// NARRATIVE & SCRIPT GENOME TYPES
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type DawahNarrativeArcId =
+  | "paradox_reversal"
+  | "single_quran_word_tafsir"
+  | "hidden_trap_rescue"
+  | "inner_muhasabah_mirror"
+  | "time_scale_contrast"
+  | "three_signs_diagnostic"
+  | "nature_parable_symbol"
+  | "night_refuge_letter";
+
+export const DAWAH_NARRATIVE_ARCS: readonly DawahNarrativeArcId[] = [
+  "paradox_reversal",
+  "single_quran_word_tafsir",
+  "hidden_trap_rescue",
+  "inner_muhasabah_mirror",
+  "time_scale_contrast",
+  "three_signs_diagnostic",
+  "nature_parable_symbol",
+  "night_refuge_letter",
+] as const;
+
+export type DawahHookFormulaId =
+  | "contrast_question"
+  | "inverted_belief"
+  | "concrete_number_time"
+  | "moment_recognition"
+  | "unfinished_parable"
+  | "quiet_command"
+  | "myth_debunk"
+  | "scale_comparison"
+  | "hidden_single_word"
+  | "what_if_reframe"
+  | "direct_habit_question"
+  | "sunnah_riddle";
+
+export const DAWAH_HOOK_FORMULAS: readonly DawahHookFormulaId[] = [
+  "contrast_question",
+  "inverted_belief",
+  "concrete_number_time",
+  "moment_recognition",
+  "unfinished_parable",
+  "quiet_command",
+  "myth_debunk",
+  "scale_comparison",
+  "hidden_single_word",
+  "what_if_reframe",
+  "direct_habit_question",
+  "sunnah_riddle",
+] as const;
+
+export type NurPazarNarrativeFormatId =
+  | "myth_vs_reality"
+  | "mini_detective"
+  | "smart_buyer_math"
+  | "real_life_stress_test"
+  | "zero_fail_gift"
+  | "scent_profile_25s";
+
+export const NUR_PAZAR_NARRATIVE_FORMATS: readonly NurPazarNarrativeFormatId[] = [
+  "myth_vs_reality",
+  "mini_detective",
+  "smart_buyer_math",
+  "real_life_stress_test",
+  "zero_fail_gift",
+  "scent_profile_25s",
+] as const;
+
+export type NurPazarOfferAngleId =
+  | "single_accessible"
+  | "bundle_minus2_math"
+  | "combo_rug_plus_musk"
+  | "risk_free_preview"
+  | "pocket_value_longevity";
+
+export const NUR_PAZAR_OFFER_ANGLES: readonly NurPazarOfferAngleId[] = [
+  "single_accessible",
+  "bundle_minus2_math",
+  "combo_rug_plus_musk",
+  "risk_free_preview",
+  "pocket_value_longevity",
+] as const;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LEDGER RECORD SCHEMA & COOLDOWN CONSTANTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const MAX_GENOME_VIDEOS = 60;
+export const OPENING_WORLD_LIGHTING_COOLDOWN = 10;
+export const NARRATIVE_ARC_COOLDOWN = 6;
+export const HOOK_FORMULA_COOLDOWN = 6;
+export const METAPHOR_COOLDOWN = 15;
+export const TOPIC_COOLDOWN = 60;
+export const NUR_COMBO_COOLDOWN = 12;
+export const OPENING_NGRAM_WINDOW = 30;
+export const OPENING_NGRAM_SIMILARITY_LIMIT = 0.35;
+export const FRAME_PHASH_WINDOW = 40;
+export const FRAME_PHASH_MIN_HAMMING = 12;
+
+export interface CreativeGenomeEntry {
+  jobId: string;
+  channel: CreativeChannel;
+  createdAt: number;
+  /** Opening beat visual identity */
+  openingWorld: string;
+  openingLighting: LightingMoodId;
+  openingFraming?: CinemaFramingGrammarId;
+  /** All worlds/scenes used across beats in order */
+  worlds: string[];
+  lightingMoods: LightingMoodId[];
+  transitions?: CinemaTransitionId[];
+  /** Script & narrative genome */
+  topicId?: string;
+  scriptureId?: string;
+  narrativeArcId?: string;
+  hookFormulaId?: string;
+  metaphorKeys: string[];
+  openingText: string;
+  openingNgrams: string[];
+  /** Perceptual dHash64 hex strings of key rendered frames (0%, 25%, 50%, 75%) */
+  framePHashes: string[];
+  /** Nur Pazar specific (always empty for Dawah) */
+  nurSituationId?: string;
+  nurProductId?: string;
+  nurOutfitPalette?: string;
+  nurOfferAngleId?: string;
+  nurComboKey?: string;
+  /** Google Flow metadata */
+  flowStyleId?: string;
+  flowLensId?: string;
+}
+
+export interface CreativeGenomeLedgerState {
+  channel: CreativeChannel;
+  entries: CreativeGenomeEntry[];
+}
+
+function ledgerFileForChannel(channel: CreativeChannel): string {
+  return channel === "dawah" ? "creative_genome_dawah.json" : "creative_genome_nur_pazar.json";
+}
+
+export function createEmptyGenomeLedger(channel: CreativeChannel): CreativeGenomeLedgerState {
+  return { channel, entries: [] };
+}
+
+export async function readCreativeGenomeLedger(
+  channel: CreativeChannel,
+): Promise<CreativeGenomeLedgerState> {
+  const empty = createEmptyGenomeLedger(channel);
+  const raw = await readCollectionJson<CreativeGenomeLedgerState>(
+    ledgerFileForChannel(channel),
+    empty,
+  );
+  return {
+    channel,
+    entries: Array.isArray(raw?.entries) ? raw.entries : [],
+  };
+}
+
+export async function recordCreativeGenomeEntry(
+  entry: Omit<CreativeGenomeEntry, "createdAt" | "openingNgrams"> & {
+    openingNgrams?: string[];
+  },
+): Promise<void> {
+  const normalizedNgrams =
+    Array.isArray(entry.openingNgrams) && entry.openingNgrams.length > 0
+      ? entry.openingNgrams
+      : extractNormalizedNgrams(entry.openingText, 3);
+
+  const empty = createEmptyGenomeLedger(entry.channel);
+  await mutateCollectionJson<CreativeGenomeLedgerState, void>(
+    ledgerFileForChannel(entry.channel),
+    empty,
+    (cur) => {
+      const existing = Array.isArray(cur?.entries) ? cur.entries : [];
+      const filtered = existing.filter((e) => e.jobId !== entry.jobId);
+      const nextEntry: CreativeGenomeEntry = {
+        ...entry,
+        openingNgrams: normalizedNgrams,
+        metaphorKeys: Array.isArray(entry.metaphorKeys) ? entry.metaphorKeys : [],
+        framePHashes: Array.isArray(entry.framePHashes) ? entry.framePHashes : [],
+        createdAt: Date.now(),
+      };
+      filtered.unshift(nextEntry);
+      filtered.sort((a, b) => b.createdAt - a.createdAt);
+      return {
+        next: {
+          channel: entry.channel,
+          entries: filtered.slice(0, MAX_GENOME_VIDEOS),
+        },
+      };
+    },
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// N-GRAM SIMILARITY & PERCEPTUAL FRAME HASHING
+// ─────────────────────────────────────────────────────────────────────────────
+
+const BG_EN_STOPWORDS = new Set([
+  "и",
+  "в",
+  "на",
+  "за",
+  "с",
+  "от",
+  "до",
+  "по",
+  "не",
+  "да",
+  "че",
+  "се",
+  "е",
+  "са",
+  "си",
+  "ти",
+  "ви",
+  "го",
+  "я",
+  "ги",
+  "му",
+  "им",
+  "the",
+  "and",
+  "for",
+  "with",
+  "that",
+  "this",
+  "you",
+]);
+
+export function tokenizeNormalizedWords(text: string, maxWords = 14): string[] {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2)
+    .slice(0, maxWords);
+}
+
+/**
+ * Extracts normalized word n-grams (default bigrams + trigrams) from the opening hook text
+ * so near-duplicate sentence openings are caught deterministically.
+ */
+export function extractNormalizedNgrams(text: string, n = 3): string[] {
+  const words = tokenizeNormalizedWords(text, 12);
+  if (words.length === 0) return [];
+  const grams = new Set<string>();
+  // Include meaningful unigrams/bigrams when opening is short
+  const contentWords = words.filter((w) => !BG_EN_STOPWORDS.has(w));
+  for (let i = 0; i <= words.length - 2; i++) {
+    grams.add(`${words[i]}_${words[i + 1]}`);
+  }
+  for (let i = 0; i <= words.length - n; i++) {
+    grams.add(words.slice(i, i + n).join("_"));
+  }
+  for (let i = 0; i <= contentWords.length - 2; i++) {
+    grams.add(`c:${contentWords[i]}_${contentWords[i + 1]}`);
+  }
+  if (grams.size === 0) {
+    for (const w of words) grams.add(w);
+  }
+  return Array.from(grams);
+}
+
+export function ngramJaccard(a: string[], b: string[]): number {
+  if (!a.length || !b.length) return 0;
+  const setA = new Set(a);
+  const setB = new Set(b);
+  let inter = 0;
+  for (const x of setA) if (setB.has(x)) inter++;
+  const union = setA.size + setB.size - inter;
+  return union > 0 ? inter / union : 0;
+}
+
+export interface OpeningNoveltyResult {
+  isUnique: boolean;
+  maxSimilarity: number;
+  closestJobId?: string;
+  closestOpening?: string;
+}
+
+export function checkOpeningNgramNovelty(
+  candidateOpening: string,
+  state: CreativeGenomeLedgerState,
+  windowSize = OPENING_NGRAM_WINDOW,
+  limit = OPENING_NGRAM_SIMILARITY_LIMIT,
+): OpeningNoveltyResult {
+  const candGrams = extractNormalizedNgrams(candidateOpening, 3);
+  if (candGrams.length === 0) {
+    return { isUnique: true, maxSimilarity: 0 };
+  }
+  const recent = [...state.entries]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, windowSize);
+
+  let maxSimilarity = 0;
+  let closestJobId: string | undefined;
+  let closestOpening: string | undefined;
+
+  for (const e of recent) {
+    const refGrams =
+      e.openingNgrams && e.openingNgrams.length > 0
+        ? e.openingNgrams
+        : extractNormalizedNgrams(e.openingText, 3);
+    const sim = ngramJaccard(candGrams, refGrams);
+    if (sim > maxSimilarity) {
+      maxSimilarity = sim;
+      closestJobId = e.jobId;
+      closestOpening = e.openingText;
+    }
+  }
+
+  return {
+    isUnique: maxSimilarity <= limit,
+    maxSimilarity: Number(maxSimilarity.toFixed(3)),
+    closestJobId,
+    closestOpening,
+  };
+}
+
+/**
+ * Pure 64-bit perceptual difference hash (dHash 9×8) over an RGBA pixel buffer.
+ * Works directly with `@napi-rs/canvas` `ctx.getImageData(0, 0, w, h).data` with zero extra deps.
+ */
+export function computeRgbaDHash64(
+  rgba: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number,
+): string {
+  if (!rgba || width <= 0 || height <= 0) return "0000000000000000";
+  const cols = 9;
+  const rows = 8;
+  const luma = new Float32Array(cols * rows);
+
+  for (let r = 0; r < rows; r++) {
+    const y0 = Math.floor((r / rows) * height);
+    const y1 = Math.max(y0 + 1, Math.floor(((r + 1) / rows) * height));
+    for (let c = 0; c < cols; c++) {
+      const x0 = Math.floor((c / cols) * width);
+      const x1 = Math.max(x0 + 1, Math.floor(((c + 1) / cols) * width));
+      let sum = 0;
+      let count = 0;
+      const stepY = Math.max(1, Math.floor((y1 - y0) / 4));
+      const stepX = Math.max(1, Math.floor((x1 - x0) / 4));
+      for (let y = y0; y < y1; y += stepY) {
+        for (let x = x0; x < x1; x += stepX) {
+          const idx = (y * width + x) * 4;
+          sum += 0.299 * rgba[idx] + 0.587 * rgba[idx + 1] + 0.114 * rgba[idx + 2];
+          count++;
+        }
+      }
+      luma[r * cols + c] = count > 0 ? sum / count : 0;
+    }
+  }
+
+  let hex = "";
+  let nibble = 0;
+  let bitInNibble = 0;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < 8; c++) {
+      const bit = luma[r * cols + c] > luma[r * cols + c + 1] ? 1 : 0;
+      nibble = (nibble << 1) | bit;
+      bitInNibble++;
+      if (bitInNibble === 4) {
+        hex += nibble.toString(16);
+        nibble = 0;
+        bitInNibble = 0;
+      }
+    }
+  }
+  return hex.padStart(16, "0");
+}
+
+export function isNearDuplicateFramePHash(
+  pHashHex: string,
+  state: CreativeGenomeLedgerState,
+  minHamming = FRAME_PHASH_MIN_HAMMING,
+  windowSize = FRAME_PHASH_WINDOW,
+  excludeJobId?: string,
+): { isDuplicate: boolean; minDistance: number; matchedJobId?: string } {
+  const recent = [...state.entries]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, windowSize);
+
+  let minDistance = 64;
+  let matchedJobId: string | undefined;
+  for (const e of recent) {
+    if (excludeJobId && e.jobId === excludeJobId) continue;
+    for (const h of e.framePHashes || []) {
+      const d = hammingHex(pHashHex, h);
+      if (d < minDistance) {
+        minDistance = d;
+        matchedJobId = e.jobId;
+      }
+    }
+  }
+  return {
+    isDuplicate: minDistance < minHamming,
+    minDistance,
+    matchedJobId,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DETERMINISTIC COOLDOWN ROTATION & CONSTRAINT BUILDERS
+// ─────────────────────────────────────────────────────────────────────────────
+
+function hashStringSeed(input: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+/**
+ * Selects an item from `pool` that has NOT appeared in `recentUsed` (within `cooldown`),
+ * falling back to the least-recently-used item if the entire pool was exhausted.
+ */
+export function selectUniqueFromPool<T extends string>(
+  pool: readonly T[],
+  recentUsed: readonly string[],
+  cooldown: number,
+  seedStr: string,
+): T {
+  if (pool.length === 0) {
+    throw new Error("selectUniqueFromPool called with empty pool");
+  }
+  const windowItems = recentUsed.slice(0, Math.max(0, cooldown));
+  const blocked = new Set(windowItems);
+  const fresh = pool.filter((item) => !blocked.has(item));
+  const seed = hashStringSeed(seedStr);
+
+  if (fresh.length > 0) {
+    return fresh[seed % fresh.length];
+  }
+
+  // Fallback: pick item with largest last-used index (oldest)
+  let best = pool[0];
+  let bestAge = -1;
+  for (let i = 0; i < pool.length; i++) {
+    const item = pool[(seed + i) % pool.length];
+    const idx = recentUsed.indexOf(item);
+    const age = idx === -1 ? Number.MAX_SAFE_INTEGER : idx;
+    if (age > bestAge) {
+      bestAge = age;
+      best = item;
+    }
+  }
+  return best;
+}
+
+export interface UniquenessConstraints {
+  channel: CreativeChannel;
+  recentOpeningPairs: string[];
+  recentOpeningWorlds: string[];
+  recentLightingMoods: LightingMoodId[];
+  recentNarrativeArcs: string[];
+  recentHookFormulas: string[];
+  recentMetaphors: string[];
+  recentTopics: string[];
+  recentOpenings: string[];
+  recentNurCombos: string[];
+  recentNurOutfits: string[];
+  recentNurSituations: string[];
+  recentFlowStyles: string[];
+  recentFlowLenses: string[];
+  recommendedLightingMood: LightingMoodId;
+  recommendedFraming: CinemaFramingGrammarId;
+  recommendedForeground: ForegroundDepthLayerId;
+  recommendedNarrativeArc: string;
+  recommendedHookFormula?: DawahHookFormulaId;
+  recommendedOfferAngle?: NurPazarOfferAngleId;
+  promptAvoidBlockBg: string;
+}
+
+export function buildUniquenessConstraints(
+  state: CreativeGenomeLedgerState,
+  seedStr = `seed_${Date.now()}`,
+): UniquenessConstraints {
+  const sorted = [...state.entries].sort((a, b) => b.createdAt - a.createdAt);
+
+  const recentOpeningPairs = sorted
+    .slice(0, OPENING_WORLD_LIGHTING_COOLDOWN)
+    .map((e) => `${e.openingWorld}::${e.openingLighting}`);
+  const recentOpeningWorlds = sorted
+    .slice(0, OPENING_WORLD_LIGHTING_COOLDOWN)
+    .map((e) => e.openingWorld)
+    .filter(Boolean);
+  const recentLightingMoods = sorted
+    .slice(0, 6)
+    .map((e) => e.openingLighting)
+    .filter(Boolean);
+  const recentFramings = sorted
+    .slice(0, 6)
+    .map((e) => e.openingFraming || "")
+    .filter(Boolean);
+  const recentNarrativeArcs = sorted
+    .slice(0, NARRATIVE_ARC_COOLDOWN)
+    .map((e) => e.narrativeArcId || "")
+    .filter(Boolean);
+  const recentHookFormulas = sorted
+    .slice(0, HOOK_FORMULA_COOLDOWN)
+    .map((e) => e.hookFormulaId || "")
+    .filter(Boolean);
+  const recentMetaphors = Array.from(
+    new Set(sorted.slice(0, METAPHOR_COOLDOWN).flatMap((e) => e.metaphorKeys || [])),
+  ).slice(0, 24);
+  const recentTopics = sorted
+    .slice(0, TOPIC_COOLDOWN)
+    .map((e) => e.topicId || "")
+    .filter(Boolean);
+  const recentOpenings = sorted
+    .slice(0, 12)
+    .map((e) => e.openingText)
+    .filter(Boolean);
+  const recentNurCombos = sorted
+    .slice(0, NUR_COMBO_COOLDOWN)
+    .map((e) => e.nurComboKey || "")
+    .filter(Boolean);
+  const recentNurOutfits = sorted
+    .slice(0, 5)
+    .map((e) => e.nurOutfitPalette || "")
+    .filter(Boolean);
+  const recentNurSituations = sorted
+    .slice(0, NUR_COMBO_COOLDOWN)
+    .map((e) => e.nurSituationId || "")
+    .filter(Boolean);
+  const recentNurOffers = sorted
+    .slice(0, 4)
+    .map((e) => e.nurOfferAngleId || "")
+    .filter(Boolean);
+  const recentFlowStyles = sorted
+    .slice(0, 6)
+    .map((e) => e.flowStyleId || "")
+    .filter(Boolean);
+  const recentFlowLenses = sorted
+    .slice(0, 4)
+    .map((e) => e.flowLensId || "")
+    .filter(Boolean);
+
+  const lightingPool =
+    state.channel === "dawah" ? DAWAH_LIGHTING_MOODS : NUR_PAZAR_LIGHTING_MOODS;
+  const fgPool =
+    state.channel === "dawah" ? DAWAH_FOREGROUND_LAYERS : NUR_PAZAR_FOREGROUND_LAYERS;
+
+  const recommendedLightingMood = selectUniqueFromPool(
+    lightingPool,
+    recentLightingMoods,
+    Math.min(4, lightingPool.length - 1),
+    `${seedStr}:light`,
+  );
+  const recommendedFraming = selectUniqueFromPool(
+    ALL_CINEMA_FRAMINGS,
+    recentFramings,
+    5,
+    `${seedStr}:framing`,
+  );
+  const recommendedForeground = selectUniqueFromPool(
+    fgPool,
+    [],
+    0,
+    `${seedStr}:fg`,
+  );
+
+  const recommendedNarrativeArc =
+    state.channel === "dawah"
+      ? selectUniqueFromPool(
+          DAWAH_NARRATIVE_ARCS,
+          recentNarrativeArcs,
+          NARRATIVE_ARC_COOLDOWN,
+          `${seedStr}:arc`,
+        )
+      : selectUniqueFromPool(
+          NUR_PAZAR_NARRATIVE_FORMATS,
+          recentNarrativeArcs,
+          Math.min(NUR_PAZAR_NARRATIVE_FORMATS.length - 1, NARRATIVE_ARC_COOLDOWN),
+          `${seedStr}:nur_arc`,
+        );
+
+  const recommendedHookFormula =
+    state.channel === "dawah"
+      ? selectUniqueFromPool(
+          DAWAH_HOOK_FORMULAS,
+          recentHookFormulas,
+          HOOK_FORMULA_COOLDOWN,
+          `${seedStr}:hook`,
+        )
+      : undefined;
+
+  const recommendedOfferAngle =
+    state.channel === "nur_pazar"
+      ? selectUniqueFromPool(
+          NUR_PAZAR_OFFER_ANGLES,
+          recentNurOffers,
+          3,
+          `${seedStr}:offer`,
+        )
+      : undefined;
+
+  const lines: string[] = [
+    "═══ UNIQUENESS GENOME GUARD (0% REPETITION ACROSS VIDEOS) ═══",
+    `• Препоръчана светлинна атмосфера: ${recommendedLightingMood} (${LIGHTING_MOOD_GRADES[recommendedLightingMood].labelBg})`,
+    `• Препоръчана кино-композиция за кадър 1: ${recommendedFraming}`,
+    `• Препоръчана драматургична структура: ${recommendedNarrativeArc}`,
+  ];
+  if (recommendedHookFormula) {
+    lines.push(`• Препоръчана Hook ДНК формула: ${recommendedHookFormula}`);
+  }
+  if (recommendedOfferAngle) {
+    lines.push(`• Препоръчан офертен ъгъл: ${recommendedOfferAngle}`);
+  }
+  if (recentOpeningWorlds.length > 0) {
+    lines.push(
+      `• ЗАБРАНЕНИ откриващи светове (използвани наскоро): ${Array.from(new Set(recentOpeningWorlds)).slice(0, 8).join(", ")}`,
+    );
+  }
+  if (recentMetaphors.length > 0) {
+    lines.push(
+      `• ЗАБРАНЕНИ клише-метафори (вече показани): ${recentMetaphors.slice(0, 12).join(", ")}`,
+    );
+  }
+  if (recentOpenings.length > 0) {
+    lines.push(
+      `• НИКОГА не започвай с подобна фраза на последните хукове:\n  - ${recentOpenings.slice(0, 6).join("\n  - ")}`,
+    );
+  }
+
+  return {
+    channel: state.channel,
+    recentOpeningPairs,
+    recentOpeningWorlds,
+    recentLightingMoods,
+    recentNarrativeArcs,
+    recentHookFormulas,
+    recentMetaphors,
+    recentTopics,
+    recentOpenings,
+    recentNurCombos,
+    recentNurOutfits,
+    recentNurSituations,
+    recentFlowStyles,
+    recentFlowLenses,
+    recommendedLightingMood,
+    recommendedFraming,
+    recommendedForeground,
+    recommendedNarrativeArc,
+    recommendedHookFormula,
+    recommendedOfferAngle,
+    promptAvoidBlockBg: lines.join("\n"),
+  };
+}
+
+/**
+ * Picks an opening `(world, lightingMood)` pair that has NEVER appeared in the last 10 videos,
+ * preferring a world not used as an opener recently.
+ */
+export function selectUniqueOpeningWorldAndLighting<W extends string>(
+  worldPool: readonly W[],
+  lightingPool: readonly LightingMoodId[],
+  state: CreativeGenomeLedgerState,
+  seedStr: string,
+  preferredWorld?: W,
+): { world: W; lightingMood: LightingMoodId; pairKey: string } {
+  const recentEntries = [...state.entries]
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, OPENING_WORLD_LIGHTING_COOLDOWN);
+
+  const usedPairs = new Set(recentEntries.map((e) => `${e.openingWorld}::${e.openingLighting}`));
+  const usedWorlds = recentEntries.map((e) => e.openingWorld);
+  const usedLights = recentEntries.map((e) => e.openingLighting);
+
+  const seed = hashStringSeed(seedStr);
+
+  // If preferredWorld is given and not in recent opening worlds, try pairing it with a fresh light
+  if (preferredWorld && !usedWorlds.includes(preferredWorld)) {
+    const light = selectUniqueFromPool(
+      lightingPool,
+      usedLights,
+      Math.min(4, lightingPool.length - 1),
+      `${seedStr}:prefLight`,
+    );
+    const pairKey = `${preferredWorld}::${light}`;
+    if (!usedPairs.has(pairKey)) {
+      return { world: preferredWorld, lightingMood: light, pairKey };
+    }
+  }
+
+  // First try completely fresh world + fresh lighting
+  const freshWorld = selectUniqueFromPool(
+    worldPool,
+    usedWorlds,
+    Math.min(worldPool.length - 1, OPENING_WORLD_LIGHTING_COOLDOWN),
+    `${seedStr}:world`,
+  );
+  const freshLight = selectUniqueFromPool(
+    lightingPool,
+    usedLights,
+    Math.min(lightingPool.length - 1, 4),
+    `${seedStr}:light`,
+  );
+  if (!usedPairs.has(`${freshWorld}::${freshLight}`)) {
+    return {
+      world: freshWorld,
+      lightingMood: freshLight,
+      pairKey: `${freshWorld}::${freshLight}`,
+    };
+  }
+
+  // Brute-force guaranteed unused pair
+  for (let wi = 0; wi < worldPool.length; wi++) {
+    const w = worldPool[(seed + wi) % worldPool.length];
+    for (let li = 0; li < lightingPool.length; li++) {
+      const l = lightingPool[(seed + wi * 3 + li) % lightingPool.length];
+      const pairKey = `${w}::${l}`;
+      if (!usedPairs.has(pairKey)) {
+        return { world: w, lightingMood: l, pairKey };
+      }
+    }
+  }
+
+  return {
+    world: freshWorld,
+    lightingMood: freshLight,
+    pairKey: `${freshWorld}::${freshLight}`,
+  };
+}
+
+/**
+ * Mutates a ShotVisualDNA deterministically when a collision or near-duplicate pHash is detected.
+ */
+export function autoMutateShotDNA<W extends string>(
+  current: ShotVisualDNA,
+  channel: CreativeChannel,
+  worldPool: readonly W[],
+  attempt: number,
+  seedStr: string,
+): ShotVisualDNA {
+  const lightingPool = channel === "dawah" ? DAWAH_LIGHTING_MOODS : NUR_PAZAR_LIGHTING_MOODS;
+  const fgPool = channel === "dawah" ? DAWAH_FOREGROUND_LAYERS : NUR_PAZAR_FOREGROUND_LAYERS;
+  const h = hashStringSeed(`${seedStr}:mut:${attempt}:${current.environmentId}`);
+
+  const altWorlds = worldPool.filter((w) => w !== current.environmentId);
+  const nextEnv =
+    altWorlds.length > 0 ? altWorlds[h % altWorlds.length] : (current.environmentId as W);
+
+  const altLights = lightingPool.filter((l) => l !== current.lightingMood);
+  const nextLight =
+    altLights.length > 0 ? altLights[(h >>> 3) % altLights.length] : current.lightingMood;
+
+  const altFramings = ALL_CINEMA_FRAMINGS.filter((f) => f !== current.framing);
+  const nextFraming = altFramings[(h >>> 6) % altFramings.length] || current.framing;
+
+  const altFg = fgPool.filter((f) => f !== current.foregroundLayer);
+  const nextFg = altFg[(h >>> 9) % altFg.length] || current.foregroundLayer;
+
+  const altTrans = ALL_CINEMA_TRANSITIONS.filter((t) => t !== current.transition);
+  const nextTrans = altTrans[(h >>> 12) % altTrans.length] || current.transition;
+
+  return {
+    ...current,
+    environmentId: nextEnv,
+    architectureSeed: (current.architectureSeed + 7919 * (attempt + 1)) >>> 0,
+    lightingMood: nextLight,
+    framing: nextFraming,
+    foregroundLayer: nextFg,
+    transition: nextTrans,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UNIQUENESS AUDIT & SCORING (0..100)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface CreativeUniquenessAuditInput {
+  channel: CreativeChannel;
+  openingWorld: string;
+  openingLighting: LightingMoodId;
+  worlds: string[];
+  cameraMoves?: string[];
+  transitions?: string[];
+  narrativeArcId?: string;
+  hookFormulaId?: string;
+  metaphorKeys?: string[];
+  openingText?: string;
+  framePHashes?: string[];
+  nurComboKey?: string;
+}
+
+export interface CreativeUniquenessAuditReport {
+  score: number; // 0..100
+  passed: boolean;
+  intraVideoDiversityScore: number; // 0..30
+  crossVideoVisualScore: number; // 0..30
+  scriptNoveltyScore: number; // 0..25
+  framePHashScore: number; // 0..15
+  violations: string[];
+  warnings: string[];
+}
+
+export function auditCreativeUniqueness(
+  input: CreativeUniquenessAuditInput,
+  state: CreativeGenomeLedgerState,
+): CreativeUniquenessAuditReport {
+  const violations: string[] = [];
+  const warnings: string[] = [];
+  const sorted = [...state.entries].sort((a, b) => b.createdAt - a.createdAt);
+
+  // 1) Intra-Video Diversity (30 pts)
+  let intraPts = 30;
+  let adjWorldRepeats = 0;
+  for (let i = 1; i < input.worlds.length; i++) {
+    if (input.worlds[i] === input.worlds[i - 1]) adjWorldRepeats++;
+  }
+  if (adjWorldRepeats > 0) {
+    intraPts -= Math.min(18, adjWorldRepeats * 9);
+    violations.push(`Adjacent world repeat detected (${adjWorldRepeats}x inside video)`);
+  }
+  const uniqueWorldsRatio =
+    input.worlds.length > 0 ? new Set(input.worlds).size / input.worlds.length : 1;
+  if (input.worlds.length >= 4 && uniqueWorldsRatio < 0.65) {
+    intraPts -= 8;
+    warnings.push(`Low intra-video world diversity (${Math.round(uniqueWorldsRatio * 100)}%)`);
+  }
+  if (input.cameraMoves && input.cameraMoves.length > 1) {
+    let adjCam = 0;
+    for (let i = 1; i < input.cameraMoves.length; i++) {
+      if (input.cameraMoves[i] === input.cameraMoves[i - 1]) adjCam++;
+    }
+    if (adjCam > 0) {
+      intraPts -= Math.min(8, adjCam * 4);
+      warnings.push(`Adjacent camera move repeat (${adjCam}x)`);
+    }
+  }
+  intraPts = Math.max(0, intraPts);
+
+  // 2) Cross-Video Visual Novelty (30 pts)
+  let crossVisualPts = 30;
+  const recent10 = sorted.slice(0, OPENING_WORLD_LIGHTING_COOLDOWN);
+  const openingPair = `${input.openingWorld}::${input.openingLighting}`;
+  if (recent10.some((e) => `${e.openingWorld}::${e.openingLighting}` === openingPair)) {
+    crossVisualPts -= 18;
+    violations.push(
+      `Opening (world+lighting) pair "${openingPair}" repeated within last ${OPENING_WORLD_LIGHTING_COOLDOWN} videos`,
+    );
+  }
+  if (input.nurComboKey) {
+    const recent12 = sorted.slice(0, NUR_COMBO_COOLDOWN);
+    if (recent12.some((e) => e.nurComboKey === input.nurComboKey)) {
+      crossVisualPts -= 14;
+      violations.push(
+        `Nur Pazar combo "${input.nurComboKey}" repeated within last ${NUR_COMBO_COOLDOWN} videos`,
+      );
+    }
+  }
+  if (input.metaphorKeys && input.metaphorKeys.length > 0) {
+    const recentMetaphors = new Set(
+      sorted.slice(0, METAPHOR_COOLDOWN).flatMap((e) => e.metaphorKeys || []),
+    );
+    const dupMeta = input.metaphorKeys.filter((m) => recentMetaphors.has(m));
+    if (dupMeta.length > 0) {
+      crossVisualPts -= Math.min(12, dupMeta.length * 6);
+      warnings.push(`Visual metaphor(s) reused within cooldown: ${dupMeta.join(", ")}`);
+    }
+  }
+  crossVisualPts = Math.max(0, crossVisualPts);
+
+  // 3) Script & Narrative Novelty (25 pts)
+  let scriptPts = 25;
+  if (input.narrativeArcId) {
+    const recentArcs = sorted
+      .slice(0, NARRATIVE_ARC_COOLDOWN)
+      .map((e) => e.narrativeArcId)
+      .filter(Boolean);
+    if (recentArcs.includes(input.narrativeArcId)) {
+      scriptPts -= 10;
+      violations.push(
+        `Narrative arc "${input.narrativeArcId}" repeated within last ${NARRATIVE_ARC_COOLDOWN} videos`,
+      );
+    }
+  }
+  if (input.hookFormulaId) {
+    const recentHooks = sorted
+      .slice(0, HOOK_FORMULA_COOLDOWN)
+      .map((e) => e.hookFormulaId)
+      .filter(Boolean);
+    if (recentHooks.includes(input.hookFormulaId)) {
+      scriptPts -= 8;
+      violations.push(
+        `Hook formula "${input.hookFormulaId}" repeated within last ${HOOK_FORMULA_COOLDOWN} videos`,
+      );
+    }
+  }
+  if (input.openingText) {
+    const ngramCheck = checkOpeningNgramNovelty(input.openingText, state);
+    if (!ngramCheck.isUnique) {
+      scriptPts -= 12;
+      violations.push(
+        `Opening hook n-gram similarity ${(ngramCheck.maxSimilarity * 100).toFixed(0)}% exceeds ${OPENING_NGRAM_SIMILARITY_LIMIT * 100}%`,
+      );
+    }
+  }
+  scriptPts = Math.max(0, scriptPts);
+
+  // 4) Frame pHash Distance (15 pts)
+  let pHashPts = 15;
+  if (input.framePHashes && input.framePHashes.length > 0) {
+    let dupFrames = 0;
+    for (const h of input.framePHashes) {
+      const check = isNearDuplicateFramePHash(h, state);
+      if (check.isDuplicate) dupFrames++;
+    }
+    if (dupFrames > 0) {
+      pHashPts -= Math.min(15, dupFrames * 8);
+      violations.push(`${dupFrames} rendered keyframe(s) had pHash Hamming distance < ${FRAME_PHASH_MIN_HAMMING}`);
+    }
+  }
+  pHashPts = Math.max(0, pHashPts);
+
+  const score = Math.min(100, Math.max(0, intraPts + crossVisualPts + scriptPts + pHashPts));
+  return {
+    score,
+    passed: violations.length === 0 && score >= 75,
+    intraVideoDiversityScore: intraPts,
+    crossVideoVisualScore: crossVisualPts,
+    scriptNoveltyScore: scriptPts,
+    framePHashScore: pHashPts,
+    violations,
+    warnings,
+  };
+}

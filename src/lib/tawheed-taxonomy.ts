@@ -8,6 +8,8 @@
  * 3. Tawheed Al-Asma was-Sifat (Единственост в Имената и Качествата)
  */
 
+import { EXTENDED_SALAF_DAWAH_TOPICS } from "./dawah-script-genome";
+
 export type TawheedPillar = "rububiyyah" | "uluhiyyah" | "asma_was_sifat";
 
 export interface TawheedTopic {
@@ -409,6 +411,7 @@ export const TAWHEED_TAXONOMY: TawheedTopic[] = [
     suggestedVisualMood:
       "pure white morning light breaking through heavy storm clouds over tranquil ocean",
   },
+  ...EXTENDED_SALAF_DAWAH_TOPICS,
 ];
 
 /**

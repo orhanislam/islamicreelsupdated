@@ -1,0 +1,557 @@
+/**
+ * CINEMA ATMOSPHERE FX — Deterministic 60fps 2D Lighting LUTs, Framing Grammar,
+ * 35mm Foreground Depth Parallax, and Signature Cinema Transitions.
+ *
+ * Shared between Sabr 2D (Dawah) and Nur Pazar 2D (Commerce).
+ * 100% deterministic (zero Math.random()), 100% Salafi Halal (zero faces, zero animals/birds).
+ */
+
+import {
+  LIGHTING_MOOD_GRADES,
+  type CinemaFramingGrammarId,
+  type CinemaTransitionId,
+  type ForegroundDepthLayerId,
+  type LightingMoodId,
+} from "./creative-genome-ledger";
+
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function easeInOutCubic(t: number): number {
+  const u = clamp01(t);
+  return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+}
+
+function easeInOutQuart(t: number): number {
+  const u = clamp01(t);
+  return u < 0.5 ? 8 * u * u * u * u : 1 - Math.pow(-2 * u + 2, 4) / 2;
+}
+
+function seeded01(seed: number, idx: number): number {
+  let x = (seed ^ Math.imul(idx + 1, 2654435761)) >>> 0;
+  x = Math.imul(x ^ (x >>> 15), 2246822519) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 3266489917) >>> 0;
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. DYNAMIC LIGHTING MOOD & ATMOSPHERIC LUT GRADING
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function applyLightingMoodGrade(
+  ctx: any,
+  W: number,
+  H: number,
+  moodId: LightingMoodId | undefined,
+  tSec: number,
+  architectureSeed = 1,
+): void {
+  if (!moodId) return;
+  const grade = LIGHTING_MOOD_GRADES[moodId];
+  if (!grade) return;
+
+  ctx.save();
+  try {
+    // 1) Sky-to-horizon atmospheric tint wash
+    ctx.globalCompositeOperation = grade.overlayBlend;
+    ctx.globalAlpha = grade.overlayAlpha;
+    const skyWash = ctx.createLinearGradient(0, 0, 0, H);
+    skyWash.addColorStop(0, grade.skyTopTint);
+    skyWash.addColorStop(0.58, grade.skyBottomTint);
+    skyWash.addColorStop(1, grade.shadowTint);
+    ctx.fillStyle = skyWash;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2) Directional volumetric light shaft (rotates slightly by architectureSeed & time)
+    ctx.globalCompositeOperation = "screen";
+    const shaftPhase = Math.sin(tSec * 0.45 + (architectureSeed % 17)) * 0.04;
+    const angle = grade.sunAngleRad + shaftPhase;
+    const anchorX = W * (0.5 + Math.sin(angle) * 0.42);
+    const anchorY = H * 0.08;
+    const beamGrad = ctx.createRadialGradient(anchorX, anchorY, 20, anchorX, anchorY, H * 0.85);
+    beamGrad.addColorStop(0, grade.accentGlow);
+    beamGrad.addColorStop(0.35, grade.fogColor);
+    beamGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 3) Subtle horizon atmospheric fog band for 3D depth separation
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 0.85;
+    const fogY = H * (0.58 + (seeded01(architectureSeed, 3) - 0.5) * 0.06);
+    const fogGrad = ctx.createLinearGradient(0, fogY - 140, 0, fogY + 180);
+    fogGrad.addColorStop(0, "rgba(0,0,0,0)");
+    fogGrad.addColorStop(0.5, grade.fogColor);
+    fogGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = fogGrad;
+    ctx.fillRect(0, fogY - 140, W, 320);
+  } finally {
+    ctx.restore();
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. CINEMA FRAMING GRAMMAR (SAFE-ZONE RESPECTING COMPOSITION OFFSETS)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface FramingTransform {
+  offsetX: number;
+  offsetY: number;
+  scaleMul: number;
+  tiltRad: number;
+  vignetteFrame: boolean;
+}
+
+export function computeFramingGrammarTransform(
+  framing: CinemaFramingGrammarId | undefined,
+  W: number,
+  H: number,
+  progress01: number,
+): FramingTransform {
+  const p = clamp01(progress01);
+  switch (framing) {
+    case "rule_of_thirds_left":
+      return {
+        offsetX: -W * 0.065 + p * 18,
+        offsetY: -H * 0.01,
+        scaleMul: 1.07,
+        tiltRad: 0,
+        vignetteFrame: false,
+      };
+    case "rule_of_thirds_right":
+      return {
+        offsetX: W * 0.055 - p * 16, // stays clear of TikTok right rail (x > 950)
+        offsetY: -H * 0.01,
+        scaleMul: 1.07,
+        tiltRad: 0,
+        vignetteFrame: false,
+      };
+    case "extreme_low_heroic":
+      return {
+        offsetX: 0,
+        offsetY: -H * 0.045 + p * 22,
+        scaleMul: 1.11,
+        tiltRad: -0.008 * (1 - p),
+        vignetteFrame: false,
+      };
+    case "high_angle_isolation":
+      return {
+        offsetX: (p - 0.5) * 20,
+        offsetY: H * 0.035,
+        scaleMul: 1.03,
+        tiltRad: 0.007 * p,
+        vignetteFrame: false,
+      };
+    case "over_shoulder_horizon":
+      return {
+        offsetX: -W * 0.04 + p * 28,
+        offsetY: -H * 0.02,
+        scaleMul: 1.09,
+        tiltRad: 0,
+        vignetteFrame: false,
+      };
+    case "macro_object_foreground":
+      return {
+        offsetX: 0,
+        offsetY: H * 0.015,
+        scaleMul: 1.14 + p * 0.04,
+        tiltRad: 0,
+        vignetteFrame: false,
+      };
+    case "architectural_frame_within_frame":
+      return {
+        offsetX: (p - 0.5) * 14,
+        offsetY: 0,
+        scaleMul: 1.05,
+        tiltRad: 0,
+        vignetteFrame: true,
+      };
+    case "split_diopter_contrast":
+      return {
+        offsetX: -W * 0.035 + p * 24,
+        offsetY: 0,
+        scaleMul: 1.08,
+        tiltRad: 0.005 * Math.sin(p * Math.PI),
+        vignetteFrame: false,
+      };
+    default:
+      return { offsetX: 0, offsetY: 0, scaleMul: 1.0, tiltRad: 0, vignetteFrame: false };
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. 35MM FOREGROUND DEPTH PARALLAX LAYERS (100% HALAL — ZERO ANIMALS/FACES)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function drawForegroundDepthLayer(
+  ctx: any,
+  W: number,
+  H: number,
+  layerId: ForegroundDepthLayerId | undefined,
+  tSec: number,
+  seed = 1,
+  moodId?: LightingMoodId,
+): void {
+  if (!layerId || layerId === "none") return;
+  const grade = moodId ? LIGHTING_MOOD_GRADES[moodId] : null;
+  const accent = grade?.accentGlow || "#F3D179";
+  const darkTint = grade?.shadowTint || "#0B0E16";
+
+  ctx.save();
+  try {
+    if (layerId === "olive_branch_bokeh") {
+      // Soft swaying olive branch silhouette in upper-left & lower-left corner (clear of safe zone center)
+      const sway = Math.sin(tSec * 1.15 + seed) * 10;
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = darkTint;
+      ctx.fillStyle = darkTint;
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-20, H * 0.22);
+      ctx.quadraticCurveTo(110 + sway, H * 0.25, 225 + sway * 1.4, H * 0.30);
+      ctx.stroke();
+
+      for (let i = 0; i < 7; i++) {
+        const frac = (i + 1) / 8;
+        const lx = -10 + frac * (220 + sway * 1.3);
+        const ly = H * 0.22 + frac * H * 0.075 + Math.sin(i * 1.7) * 6;
+        const ang = (i % 2 === 0 ? -0.55 : 0.65) + sway * 0.006;
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.ellipse(18, 0, 24, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (layerId === "stone_arch_edge") {
+      // Dark architectural foreground arch pillar framing left & top edges
+      ctx.globalAlpha = 0.52;
+      ctx.fillStyle = darkTint;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W, 0);
+      ctx.lineTo(W, H * 0.08);
+      ctx.quadraticCurveTo(W * 0.5, H * 0.02, 72, H * 0.24);
+      ctx.lineTo(54, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fill();
+    } else if (layerId === "rain_drops_glass") {
+      // Soft translucent raindrops sliding slowly down foreground lens glass
+      ctx.globalAlpha = 0.34;
+      for (let i = 0; i < 18; i++) {
+        const rx = seeded01(seed, i * 3 + 1) * W;
+        const speed = 28 + seeded01(seed, i * 3 + 2) * 55;
+        const ry = ((seeded01(seed, i * 3 + 3) * H + tSec * speed) % (H + 60)) - 30;
+        const rad = 5 + seeded01(seed, i * 5 + 7) * 9;
+        const grad = ctx.createRadialGradient(rx - rad * 0.3, ry - rad * 0.3, 1, rx, ry, rad * 1.4);
+        grad.addColorStop(0, "rgba(255,255,255,0.75)");
+        grad.addColorStop(0.6, "rgba(180,210,240,0.22)");
+        grad.addColorStop(1, "rgba(180,210,240,0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, rad * 0.85, rad * 1.35, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (layerId === "drifting_leaves_depth") {
+      // Out-of-focus warm drifting botanical leaves crossing foreground parallax plane
+      for (let i = 0; i < 9; i++) {
+        const speed = 75 + seeded01(seed, i * 4 + 1) * 90;
+        const x = ((seeded01(seed, i * 4 + 2) * (W + 240) + tSec * speed) % (W + 240)) - 120;
+        const baseY = H * (0.15 + seeded01(seed, i * 4 + 3) * 0.72);
+        const y = baseY + Math.sin(tSec * 1.7 + i * 2.1) * 34;
+        const rot = tSec * 0.9 + i * 1.3;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+        ctx.globalAlpha = 0.24 + seeded01(seed, i * 4 + 4) * 0.16;
+        ctx.fillStyle = i % 2 === 0 ? accent : darkTint;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 22, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (layerId === "sun_dust_bokeh") {
+      // Soft 35mm golden bokeh orbs floating lazily in foreground
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 14; i++) {
+        const bx = seeded01(seed, i * 7 + 1) * W + Math.sin(tSec * 0.5 + i) * 26;
+        const by =
+          ((seeded01(seed, i * 7 + 2) * H - tSec * (14 + (i % 4) * 7)) % H + H) % H;
+        const r = 14 + seeded01(seed, i * 7 + 3) * 34;
+        const grad = ctx.createRadialGradient(bx, by, 1, bx, by, r);
+        grad.addColorStop(0, accent);
+        grad.addColorStop(0.55, "rgba(255, 232, 178, 0.18)");
+        grad.addColorStop(1, "rgba(255, 232, 178, 0)");
+        ctx.globalAlpha = 0.22 + 0.12 * Math.sin(tSec * 1.4 + i * 1.9);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(bx, by, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (layerId === "cafe_cup_foreground") {
+      // Warm blurred coffee cup & rising steam wisps at bottom-left edge (secular lifestyle depth)
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = "#2A1C15";
+      ctx.beginPath();
+      ctx.roundRect(-24, H * 0.78, 175, 210, 28);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 245, 232, 0.24)";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      for (let s = 0; s < 3; s++) {
+        const sx = 35 + s * 36;
+        const wave = Math.sin(tSec * 1.6 + s * 1.4) * 16;
+        ctx.beginPath();
+        ctx.moveTo(sx, H * 0.77);
+        ctx.quadraticCurveTo(sx + wave, H * 0.70, sx - wave * 0.6, H * 0.63);
+        ctx.stroke();
+      }
+    } else if (layerId === "doorway_frame_edge") {
+      // Subtle foreground doorway vertical frame edge for voyeuristic cinema depth
+      ctx.globalAlpha = 0.38;
+      ctx.fillStyle = darkTint;
+      ctx.fillRect(0, 0, 56, H);
+      ctx.fillRect(0, 0, W, 32);
+    } else if (layerId === "car_window_frame") {
+      // Angled car A-pillar silhouette on left edge for roadtrip/commute shots
+      ctx.globalAlpha = 0.44;
+      ctx.fillStyle = "#161B24";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(135, 0);
+      ctx.lineTo(52, H * 0.62);
+      ctx.lineTo(0, H * 0.62);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } finally {
+    ctx.restore();
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 4. SIX NEW SIGNATURE CINEMA TRANSITIONS
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): boolean {
+  return (
+    t === "match_cut_circle" ||
+    t === "arch_door_wipe" ||
+    t === "light_flare_bloom" ||
+    t === "shadow_curtain_sweep" ||
+    t === "whip_vertical_rise" ||
+    t === "ink_paper_dissolve"
+  );
+}
+
+/**
+ * Composites an extended cinema transition between `prevCanvas` (or direct draw callback)
+ * and `nextCanvas` at normalized progress `u` in [0, 1].
+ */
+export function compositeExtendedCinemaTransition(params: {
+  ctx: any;
+  W: number;
+  H: number;
+  transition: CinemaTransitionId;
+  u: number;
+  drawPrev: () => void;
+  nextCanvas?: any;
+  drawNextDirect: () => void;
+  accentColor?: string;
+}): void {
+  const { ctx, W, H, transition, u, drawPrev, nextCanvas, drawNextDirect } = params;
+  const accent = params.accentColor || "#F3D179";
+  const t = clamp01(u);
+
+  const drawNext = () => {
+    if (nextCanvas) {
+      ctx.drawImage(nextCanvas, 0, 0);
+    } else {
+      drawNextDirect();
+    }
+  };
+
+  if (transition === "match_cut_circle") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const maxR = Math.hypot(W * 0.5, H * 0.52) * 1.06;
+    const r = Math.max(8, e * maxR);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W * 0.5, H * 0.46, r, 0, Math.PI * 2);
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    // Glowing ring rim peaking mid-transition
+    const rimAlpha = Math.sin(t * Math.PI) * 0.72;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = rimAlpha;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(W * 0.5, H * 0.46, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "arch_door_wipe") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const archW = W * (0.08 + e * 1.25);
+    const archH = H * (0.2 + e * 1.15);
+    const cx = W * 0.5;
+    const baseY = H * 0.92;
+    const topY = baseY - archH;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - archW * 0.5, baseY + 120);
+    ctx.lineTo(cx - archW * 0.5, topY + archW * 0.42);
+    ctx.quadraticCurveTo(cx - archW * 0.48, topY + archW * 0.1, cx, topY);
+    ctx.quadraticCurveTo(cx + archW * 0.48, topY + archW * 0.1, cx + archW * 0.5, topY + archW * 0.42);
+    ctx.lineTo(cx + archW * 0.5, baseY + 120);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const edgeAlpha = Math.sin(t * Math.PI) * 0.55;
+    if (edgeAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = edgeAlpha;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(cx - archW * 0.5, baseY + 120);
+      ctx.lineTo(cx - archW * 0.5, topY + archW * 0.42);
+      ctx.quadraticCurveTo(cx - archW * 0.48, topY + archW * 0.1, cx, topY);
+      ctx.quadraticCurveTo(cx + archW * 0.48, topY + archW * 0.1, cx + archW * 0.5, topY + archW * 0.42);
+      ctx.lineTo(cx + archW * 0.5, baseY + 120);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "light_flare_bloom") {
+    const swell = Math.sin(t * Math.PI);
+    if (t < 0.5) {
+      drawPrev();
+    } else {
+      drawNext();
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const flare = ctx.createRadialGradient(
+      W * (0.25 + t * 0.5),
+      H * 0.42,
+      20,
+      W * 0.5,
+      H * 0.46,
+      H * 0.72,
+    );
+    flare.addColorStop(0, `rgba(255, 246, 214, ${Math.min(0.95, swell * 0.96).toFixed(3)})`);
+    flare.addColorStop(0.45, `rgba(243, 209, 121, ${(swell * 0.58).toFixed(3)})`);
+    flare.addColorStop(1, "rgba(243, 209, 121, 0)");
+    ctx.fillStyle = flare;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    return;
+  }
+
+  if (transition === "shadow_curtain_sweep") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const sweepX = -W * 0.35 + e * (W * 1.75);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(sweepX, 0);
+    ctx.lineTo(sweepX - W * 0.28, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    // Soft dark shadow band traveling along the diagonal cut
+    const bandAlpha = Math.sin(t * Math.PI) * 0.62;
+    if (bandAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(6, 9, 16, ${bandAlpha.toFixed(3)})`;
+      ctx.lineWidth = 96;
+      ctx.beginPath();
+      ctx.moveTo(sweepX, -40);
+      ctx.lineTo(sweepX - W * 0.28, H + 40);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "whip_vertical_rise") {
+    const e = easeInOutQuart(t);
+    const speedPeak = Math.sin(t * Math.PI);
+    ctx.save();
+    ctx.translate(0, -e * H);
+    drawPrev();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(0, (1 - e) * H);
+    drawNext();
+    ctx.restore();
+
+    if (speedPeak > 0.05) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 240, 205, ${(speedPeak * 0.22).toFixed(3)})`;
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 12; i++) {
+        const sx = (i + 0.5) * (W / 12);
+        const sy = (i * 173) % H;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx, sy + 180 * speedPeak);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "ink_paper_dissolve") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const bands = 12;
+    const bandH = H / bands;
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < bands; i++) {
+      const stagger = (i % 3) * 0.09 + Math.floor(i / 3) * 0.04;
+      const localE = clamp01((e - stagger * 0.45) / (1 - stagger * 0.45));
+      const bw = W * localE;
+      const bx = i % 2 === 0 ? 0 : W - bw;
+      ctx.rect(bx, i * bandH - 1, bw, bandH + 2);
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+    return;
+  }
+
+  // Fallback dissolve
+  drawPrev();
+  ctx.save();
+  ctx.globalAlpha = easeInOutCubic(t);
+  drawNext();
+  ctx.restore();
+}

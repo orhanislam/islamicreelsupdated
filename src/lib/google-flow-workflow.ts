@@ -7,7 +7,11 @@ export type GoogleFlowStyleId =
   | "islamic_cinema_realism"
   | "pixar_bilal_3d"
   | "desert_night_atmosphere"
-  | "tranquil_nature_halal";
+  | "tranquil_nature_halal"
+  | "andalusian_architectural_macro"
+  | "ottoman_ink_gold_miniature"
+  | "nordic_mist_contemplation"
+  | "handcrafted_ceramic_sunlight";
 
 export type GoogleFlowHalalMode = "symbolic_only" | "faceless_rear_silhouette";
 
@@ -93,6 +97,42 @@ export const GOOGLE_FLOW_STYLES: readonly GoogleFlowStylePreset[] = [
     lightingEn:
       "soft natural dawn and golden-hour sunlight, crisp atmospheric haze, calm organic motion, peaceful spiritual tone",
   },
+  {
+    id: "andalusian_architectural_macro",
+    labelBg: "Андалуска Архитектура (Макро)",
+    shortDescBg: "Резбовани арки, шадърван от бял мрамор, тихи водни отражения",
+    aestheticEn:
+      "Fine-art architectural cinema inspired by historic Andalusian courtyards, horseshoe carved limestone arches, tranquil reflecting marble water channels, symmetrical stucco arabesques, tactile stone grain",
+    lightingEn:
+      "crisp diagonal afternoon sunlight casting rhythmic geometric shadows across cool white marble and serene turquoise water",
+  },
+  {
+    id: "ottoman_ink_gold_miniature",
+    labelBg: "Злато & Пергамент (Класика)",
+    shortDescBg: "Благородна геометрия, златен лист, дървено рахле, тъмносин фон",
+    aestheticEn:
+      "Elevated painterly 2.5D animated art film inspired by classical illuminated geometric manuscripts (pure non-figurative tezhip), deep lapis-lazuli parchment textures, subtle brushed gold leaf geometric stars, carved walnut lectern",
+    lightingEn:
+      "soft museum gallery spotlight and warm candlelit amber glow revealing delicate gold shimmer without clutter",
+  },
+  {
+    id: "nordic_mist_contemplation",
+    labelBg: "Утринна Мъгла & Скали",
+    shortDescBg: "Сребърна утринна мъгла, високи борове, огледални езера, тишина",
+    aestheticEn:
+      "Minimalist contemplative 65mm nature cinema, quiet mist drifting over dark mirror-like alpine lakes, tall wind-steady cedar ridges, soft rain droplets on granite stone",
+    lightingEn:
+      "cool silver-indigo dawn light pierced by a single warm golden sunray breaking along the horizon",
+  },
+  {
+    id: "handcrafted_ceramic_sunlight",
+    labelBg: "Ръчна Керамика & Светлина",
+    shortDescBg: "Тюркоазени и кобалтови плочки, топли сенки, сутрешна тишина",
+    aestheticEn:
+      "Tactile macro cinema showcasing handcrafted turquoise, cobalt, and ivory geometric ceramic tilework inside a quiet traditional courtyard, sunlit brass lattice shadows gliding gently across glazed tiles",
+    lightingEn:
+      "luminous early-morning Mediterranean sunbeams, warm highlights against deep calm architectural shadows",
+  },
 ] as const;
 
 const SACRED_SYMBOLIC_ONLY_RE =
@@ -105,6 +145,15 @@ const CAMERA_MOTIONS = [
   "Smooth floating wide-angle drift with subtle parallax depth",
   "Graceful slow push-in focusing softly on architectural light and shadow",
   "Calm gliding pull-back unveiling the peaceful surrounding sanctuary",
+] as const;
+
+export const FLOW_CINEMA_LENSES = [
+  "24mm wide anamorphic cinema lens with subtle horizontal bokeh",
+  "50mm prime lens with creamy shallow depth of field",
+  "85mm crisp architectural macro lens isolating fine textures",
+  "35mm calm editorial cinema lens with natural foreground framing",
+  "18mm monumental low-angle lens emphasizing sky and arches",
+  "70mm telephoto compressed-perspective lens capturing layered mist",
 ] as const;
 
 const CONCEPT_SCENE_VISUALS: Record<string, string> = {
@@ -313,9 +362,14 @@ export function buildSingleGoogleFlowPrompt(params: {
   symbolicOnly: boolean;
   sceneIndex: number;
   recommendedDurationSec: GoogleFlowClipLengthSec;
+  lensOffset?: number;
 }): string {
   const style = getStylePreset(params.styleId);
   const camera = CAMERA_MOTIONS[Math.abs(params.sceneIndex) % CAMERA_MOTIONS.length];
+  const lens =
+    FLOW_CINEMA_LENSES[
+      Math.abs(params.sceneIndex * 2 + (params.lensOffset ?? 0)) % FLOW_CINEMA_LENSES.length
+    ];
 
   const subjectLine =
     params.symbolicOnly || params.halalMode === "symbolic_only"
@@ -325,7 +379,7 @@ export function buildSingleGoogleFlowPrompt(params: {
   return [
     `Vertical 9:16 portrait cinematic video (${params.recommendedDurationSec}s, 24fps).`,
     `Scene: ${params.sceneVisualEn}.`,
-    `Camera motion: ${camera}.`,
+    `Camera & lens: ${camera}, shot on ${lens}.`,
     `Visual style: ${style.aestheticEn}.`,
     `Lighting & mood: ${style.lightingEn}.`,
     `Framing: clean calm uncluttered center-lower third and upper headroom to leave space for vertical captions.`,

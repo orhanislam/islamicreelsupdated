@@ -20,6 +20,7 @@ import {
 import { sanitizeTheologicalRespect } from "./theological-sanitizer";
 import verifiedSharhData from "./data/verified-hadith-sharh.json";
 import verifiedQuranVerses from "./data/verified-quran-verses.json";
+import { selectUniqueDawahScriptGenome } from "./dawah-script-genome";
 
 export type SalafiViralArchetypeId =
   | "heart_diagnosis"
@@ -339,6 +340,7 @@ export function buildProMarketingPromptBlock(
   topic?: string,
   seed: number = 0,
   referenceDate: Date = new Date(),
+  genomeLedger?: import("./creative-genome-ledger").CreativeGenomeLedgerState,
 ): string {
   const archetype = selectViralArchetypeForTopic(topic, seed);
   const timeStrategy = getSalafiTimeAwareStrategy(referenceDate);
@@ -346,12 +348,18 @@ export function buildProMarketingPromptBlock(
   const durationRule = deepSlot
     ? "ДЪЛБОК ПЕТЪЧЕН/НЕДЕЛЕН ТЕФСИР СЛОТ (55–68 СЕКУНДИ / 125–155 ДУМИ ОБЩО; explanation: 48–65 думи; actionStep: 14–22 думи)"
     : "ВИРУСЕН ВИСОК COMPLETION СЛОТ (28–42 СЕКУНДИ / 70–105 ДУМИ ОБЩО; explanation: 25–40 думи; actionStep: 10–18 думи)";
+  const genome = selectUniqueDawahScriptGenome(
+    genomeLedger,
+    `${topic || archetype.id}:${seed}:${referenceDate.toISOString().slice(0, 10)}`,
+  );
 
   return `
 === PRO MARKETING STRATEGIST & SALAFI DAWAH ENGINE (АЛГОРИТЪМ ЗА МАКСИМАЛНИ ГЛЕДАНИЯ 2026) ===
 Избран Вирален Архетип за темата: "${archetype.nameBg}" (Цел: ${archetype.targetAlgorithmMetric})
 Текущ часови контекст в България: ${timeStrategy.slotNameBg}
 Целева аудитория на профила: 75% България (София, Варна, Родопи), 65% жени, възраст 25–44 г. — търсят покой на сърцето, защита на дома по Сунната, препитание (ризк), търпение в изпитания и чиста връзка с Аллах.
+
+${genome.promptBlockBg}
 
 ПРИЛОЖИ БЕЗКОМПРОМИСНО СЛЕДНИТЕ 6 ПРАВИЛА ЗА ВИСОКИ ГЛЕДАНИЯ, ЛАЙКОВЕ И ПОСЛЕДОВАТЕЛИ (100% САЛАФИ ХАЛАЛ, 0% ЛЪЖЛИВ КЛИКБЕЙТ):
 1. ЗАГЛАВИЕ-МАГНИТ ЗА ГОРНИЯ БАНЕР И КОРИЦАТА (CTR МАКСИМИЗАЦИЯ):
@@ -361,7 +369,7 @@ export function buildProMarketingPromptBlock(
 
 2. 0–2 СЕКУНДИ PATTERN-INTERRUPT КУКА (СТРИКТНА ЗАБРАНА НА КЛИШЕТА):
    - КАТЕГОРИЧНО ЗАБРАНЕНО е да започваш с бавни шаблонни клишета като „Знаете ли...“, „Замисляли ли сте се...“, „Изпитвате ли...“ или „Случва ли Ви се...“!
-   - "hookQuestion": Започни ДИРЕКТНО в 0.0-та секунда с 5–10 пронизващи думи, които спират пръста веднага (напр. „Спрете за 15 секунди, ако сърцето Ви е тежко днес.“, „Един аят от Корана, който премахва страха от утрешния ден.“, „Тези 2 кратки думи натежават повече от целия свят.“). Механизъм: ${archetype.psychologicalMechanismBg}
+   - "hookQuestion": Започни ДИРЕКТНО в 0.0-та секунда с 5–10 пронизващи думи, които спират пръста веднага, следвайки Hook ДНК формулата "${genome.hookFormula.labelBg}". Механизъм: ${archetype.psychologicalMechanismBg}
    - "hookContext": Само 1 светкавично изречение-мост (6–12 думи), за да прозвучи свещеният Далил още преди 5-тата секунда!
 
 3. СТРОГ ВРЕМЕВИ БЮДЖЕТ ЗА 35–55% ПЪЛНО ДОГЛЕЖДАНЕ (COMPLETION RATE):

@@ -33,6 +33,7 @@
     "test:nur-pazar-prices": "NUR_PAZAR_PRICING_OFFLINE=1 npx tsx src/lib/__tests__/verify-nur-pazar-ad-prices.test.ts",
     "test:sabr-safideen-v5": "npx tsx src/lib/__tests__/verify-sabr-safideen-v5.test.ts",
     "test:google-flow": "npx tsx src/lib/__tests__/verify-google-flow-workflow.test.ts",
+    "test:uniqueness-genome": "npx tsx src/lib/__tests__/verify-creative-uniqueness-genome.test.ts",
     "test": "jiti src/lib/__tests__/verify-big-letters-text.test.ts && jiti src/lib/__tests__/verify-tawheed-carousel.test.ts && jiti src/lib/__tests__/verify-sync.test.ts && jiti src/lib/__tests__/verify-goal-fixes.test.ts && npx tsx --test src/lib/__tests__/verify-salawat-phonetics.test.ts && npx tsx src/lib/__tests__/verify-fullstack-upgrade.test.ts && npx tsx src/lib/__tests__/verify-fullstack-v2.test.ts && npx tsx src/lib/__tests__/verify-fullstack-v3.test.ts && npx tsx src/lib/__tests__/verify-fullstack-v4.test.ts && npx tsx src/lib/__tests__/verify-kids-cinema.test.ts"
   },
   "dependencies": {

@@ -34,6 +34,27 @@ import {
   type LivingWorldSharedHelpers,
 } from "./sabr-2d-living-worlds";
 import type { CompiledSabrLiveBeatFn } from "./sabr-2d-live-codegen";
+import {
+  applyLightingMoodGrade,
+  compositeExtendedCinemaTransition,
+  computeFramingGrammarTransform,
+  drawForegroundDepthLayer,
+  isExtendedCinemaTransition,
+} from "./cinema-atmosphere-fx";
+import {
+  LIGHTING_MOOD_GRADES,
+  type CinemaFramingGrammarId,
+  type CinemaTransitionId,
+  type ForegroundDepthLayerId,
+  type LightingMoodId,
+} from "./creative-genome-ledger";
+
+import {
+  EXTENDED_SABR_2D_WORLDS,
+  isExtendedSabr2DWorld,
+  renderExtendedSabr2DWorld,
+  type Sabr2DExtendedWorldId,
+} from "./sabr-2d-extended-worlds";
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // PUBLIC CONTRACT TYPES
@@ -55,7 +76,8 @@ export type Sabr2DWorldId =
   | "sabr_opening_arch_doors"
   | "sabr_fountain_ripples_night"
   | "sabr_olive_cliff_dawn"
-  | "sabr_geometric_girih_dome";
+  | "sabr_geometric_girih_dome"
+  | Sabr2DExtendedWorldId;
 
 export const ALL_SABR_2D_WORLDS: readonly Sabr2DWorldId[] = [
   "sabr_void_stage",
@@ -74,6 +96,7 @@ export const ALL_SABR_2D_WORLDS: readonly Sabr2DWorldId[] = [
   "sabr_fountain_ripples_night",
   "sabr_olive_cliff_dawn",
   "sabr_geometric_girih_dome",
+  ...EXTENDED_SABR_2D_WORLDS,
 ];
 
 export type Sabr2DCameraMove =
@@ -92,7 +115,7 @@ export type Sabr2DCameraMove =
   | "action_closeup_frame"
   | "tracking_stride_follow";
 
-export type Sabr2DTransition = "cut" | "dissolve" | "dip_black" | "whip_slide";
+export type Sabr2DTransition = CinemaTransitionId;
 export type Sabr2DWeather =
   | "none"
   | "rain_storm"
@@ -115,6 +138,12 @@ export interface Sabr2DBeatPlan {
   cameraMove: Sabr2DCameraMove;
   transition: Sabr2DTransition;
   weather: Sabr2DWeather;
+  /** 6-axis ShotVisualDNA fields for guaranteed cross-video visual uniqueness */
+  lightingMood?: LightingMoodId;
+  framingGrammar?: CinemaFramingGrammarId;
+  foregroundLayer?: ForegroundDepthLayerId;
+  architectureSeed?: number;
+  metaphorKey?: string;
   boardHeader?: string;
   boardStatus?: string;
   arabicFloat?: string;
@@ -4169,7 +4198,18 @@ function renderWorldAndWeather(
       drawWorldGeometricGirihDome(ctx, beat, tSec, progress01, voiceEnergy, cam, LIVING_WORLD_HELPERS);
       break;
     default:
-      drawWorldDesertLantern(ctx, beat, tSec, progress01, voiceEnergy, cam);
+      if (isExtendedSabr2DWorld(beat.worldId)) {
+        renderExtendedSabr2DWorld(
+          ctx,
+          beat.worldId,
+          tSec,
+          progress01,
+          voiceEnergy,
+          beat.architectureSeed ?? beat.beatIndex + 17,
+        );
+      } else {
+        drawWorldDesertLantern(ctx, beat, tSec, progress01, voiceEnergy, cam);
+      }
       break;
   }
 
@@ -4569,7 +4609,44 @@ function renderBeatToContext(
     drawBespokeSabr2DPlate(ctx, plateImg, beat, tSec, progress01, voiceEnergy);
     return { usedPlate: true, usedLive: false };
   }
-  renderWorldAndWeather(ctx, beat, tSec, progress01, voiceEnergy);
+  const fgTransform = computeFramingGrammarTransform(beat.framingGrammar, W, H, progress01);
+  if (
+    fgTransform.scaleMul !== 1 ||
+    fgTransform.offsetX !== 0 ||
+    fgTransform.offsetY !== 0 ||
+    fgTransform.tiltRad !== 0
+  ) {
+    ctx.save();
+    ctx.translate(W * 0.5 + fgTransform.offsetX, H * 0.5 + fgTransform.offsetY);
+    if (fgTransform.tiltRad !== 0) ctx.rotate(fgTransform.tiltRad);
+    ctx.scale(fgTransform.scaleMul, fgTransform.scaleMul);
+    ctx.translate(-W * 0.5, -H * 0.5);
+    renderWorldAndWeather(ctx, beat, tSec, progress01, voiceEnergy);
+    ctx.restore();
+  } else {
+    renderWorldAndWeather(ctx, beat, tSec, progress01, voiceEnergy);
+  }
+  if (beat.lightingMood) {
+    applyLightingMoodGrade(
+      ctx,
+      W,
+      H,
+      beat.lightingMood,
+      tSec,
+      beat.architectureSeed ?? beat.beatIndex + 1,
+    );
+  }
+  if (beat.foregroundLayer && beat.foregroundLayer !== "none") {
+    drawForegroundDepthLayer(
+      ctx,
+      W,
+      H,
+      beat.foregroundLayer,
+      tSec,
+      beat.architectureSeed ?? beat.beatIndex + 1,
+      beat.lightingMood,
+    );
+  }
   // Cohesive theatrical finishing grade on procedural worlds (matches live-coded cinema scenes!)
   drawOpticalEdgeVignette(ctx);
   const procBloomA = 0.016 + clamp01(voiceEnergy) * 0.016 + clamp01(wordPulse01) * 0.024;
@@ -5108,6 +5185,63 @@ export function renderSabr2DWorldFrame(
     }
 
     drawHorizontalWhipStreaks(ctx, speedPeak * 0.62, speedPeak * 60);
+    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
+    return { beat, beatIndex, progress01 };
+  }
+
+  if (isExtendedCinemaTransition(beat.transition)) {
+    const off = getReusableOffscreen(createOffscreenCanvas);
+    let usedPlate = false;
+    let usedLive = false;
+    if (off) {
+      off.ctx.clearRect(0, 0, W, H);
+      ({ usedPlate, usedLive } = renderBeatToContext(
+        off.ctx,
+        beat,
+        safeT,
+        progress01,
+        safeVoice,
+        decodedPlates,
+        compiledLiveScenes,
+        safePulse,
+      ));
+    }
+    const accentColor = beat.lightingMood
+      ? LIGHTING_MOOD_GRADES[beat.lightingMood]?.accentGlow
+      : "#F3D179";
+    compositeExtendedCinemaTransition({
+      ctx,
+      W,
+      H,
+      transition: beat.transition,
+      u,
+      accentColor,
+      nextCanvas: off?.canvas,
+      drawPrev: () => {
+        renderBeatToContext(
+          ctx,
+          prevBeat,
+          prevEndT,
+          1,
+          safeVoice * 0.5,
+          decodedPlates,
+          compiledLiveScenes,
+          safePulse * 0.3,
+        );
+      },
+      drawNextDirect: () => {
+        ({ usedPlate, usedLive } = renderBeatToContext(
+          ctx,
+          beat,
+          safeT,
+          progress01,
+          safeVoice,
+          decodedPlates,
+          compiledLiveScenes,
+          safePulse,
+        ));
+      },
+    });
     drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
     return { beat, beatIndex, progress01 };
   }

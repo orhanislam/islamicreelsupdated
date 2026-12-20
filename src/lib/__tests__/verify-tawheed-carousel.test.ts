@@ -329,9 +329,10 @@ async function testMultiCycleCarouselGeneration() {
     new Set(generatedHooks).size === SIMULATION_CYCLES,
     "0% duplicate hooks assertion failed!",
   );
+  const expectedUniqueTopics = Math.min(SIMULATION_CYCLES, getTawheedTaxonomy().length);
   assert(
-    new Set(generatedTopics).size === 23,
-    "All 23 Tawheed taxonomy topics must be utilized across 30 cycles!",
+    new Set(generatedTopics).size === expectedUniqueTopics,
+    `All ${expectedUniqueTopics} cycles must use distinct Tawheed taxonomy topics (got ${new Set(generatedTopics).size})!`,
   );
   assert(
     new Set(generatedPillars).size >= 3,

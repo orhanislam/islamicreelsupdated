@@ -21,14 +21,25 @@ import type {
   Sabr2DPropId,
   Sabr2DRenderStyle,
 } from "./sabr-2d-stickman-rig";
-import type {
-  Sabr2DBeatPlan,
-  Sabr2DCameraMove,
-  Sabr2DStoryPlan,
-  Sabr2DTransition,
-  Sabr2DWeather,
-  Sabr2DWorldId,
+import {
+  ALL_SABR_2D_WORLDS,
+  type Sabr2DBeatPlan,
+  type Sabr2DCameraMove,
+  type Sabr2DStoryPlan,
+  type Sabr2DTransition,
+  type Sabr2DWeather,
+  type Sabr2DWorldId,
 } from "./sabr-2d-worlds";
+import {
+  ALL_CINEMA_FRAMINGS,
+  DAWAH_FOREGROUND_LAYERS,
+  DAWAH_LIGHTING_MOODS,
+  selectUniqueOpeningWorldAndLighting,
+  type CinemaFramingGrammarId,
+  type CreativeGenomeLedgerState,
+  type DawahLightingMoodId,
+  type ForegroundDepthLayerId,
+} from "./creative-genome-ledger";
 
 export type {
   Sabr2DActionId,
@@ -58,6 +69,9 @@ export interface BuildSabr2DStoryPlanParams {
   characterMode?: "none" | "faceless_silhouettes" | "shaykh_3d_halal" | string;
   seedHint?: string;
   symbolicOnlyOverride?: boolean;
+  /** Optional cross-video Creative Genome Ledger to guarantee 0% opening world+lighting repeats */
+  genomeLedger?: CreativeGenomeLedgerState;
+  preferredLightingMood?: DawahLightingMoodId;
 }
 
 type SabrThemeId =
@@ -144,6 +158,14 @@ const PURE_INANIMATE_WORLDS: ReadonlySet<Sabr2DWorldId> = new Set<Sabr2DWorldId>
   "sabr_fountain_ripples_night",
   "sabr_olive_cliff_dawn",
   "sabr_geometric_girih_dome",
+  "sabr_rain_window_contemplation",
+  "sabr_oasis_reflection_mirror",
+  "sabr_ancient_library_scrolls",
+  "sabr_bridge_over_mist_valley",
+  "sabr_lighthouse_dark_sea",
+  "sabr_cedar_roots_storm",
+  "sabr_starry_compass_dunes",
+  "sabr_candle_to_dawn_arch",
 ]);
 
 const SYMBOLIC_SAFE_WORLDS: readonly Sabr2DWorldId[] = [
@@ -155,6 +177,14 @@ const SYMBOLIC_SAFE_WORLDS: readonly Sabr2DWorldId[] = [
   "sabr_hourglass_sanctuary",
   "sabr_olive_cliff_dawn",
   "sabr_breaking_chains_void",
+  "sabr_rain_window_contemplation",
+  "sabr_oasis_reflection_mirror",
+  "sabr_ancient_library_scrolls",
+  "sabr_bridge_over_mist_valley",
+  "sabr_lighthouse_dark_sea",
+  "sabr_cedar_roots_storm",
+  "sabr_starry_compass_dunes",
+  "sabr_candle_to_dawn_arch",
   "sabr_void_stage",
   "sabr_scales_crossroads",
   "sabr_mosque_courtyard",
@@ -959,6 +989,14 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_fountain_ripples_night: [{ action: "dua_raised", prop: "none" }],
   sabr_olive_cliff_dawn: [{ action: "stand_humble", prop: "none" }],
   sabr_geometric_girih_dome: [{ action: "stand_humble", prop: "none" }],
+  sabr_rain_window_contemplation: [{ action: "stand_humble", prop: "none" }],
+  sabr_oasis_reflection_mirror: [{ action: "dua_raised", prop: "none" }],
+  sabr_ancient_library_scrolls: [{ action: "read_mushaf", prop: "mushaf" }],
+  sabr_bridge_over_mist_valley: [{ action: "stand_humble", prop: "none" }],
+  sabr_lighthouse_dark_sea: [{ action: "stand_humble", prop: "none" }],
+  sabr_cedar_roots_storm: [{ action: "stand_humble", prop: "none" }],
+  sabr_starry_compass_dunes: [{ action: "stand_humble", prop: "none" }],
+  sabr_candle_to_dawn_arch: [{ action: "dua_raised", prop: "none" }],
 };
 
 function pickActionAndProp(
@@ -1101,6 +1139,22 @@ function pickWeatherForBeat(worldId: Sabr2DWorldId, text: string): Sabr2DWeather
       return "wind_leaves";
     case "sabr_geometric_girih_dome":
       return "glow_motes";
+    case "sabr_rain_window_contemplation":
+      return "none";
+    case "sabr_oasis_reflection_mirror":
+      return "stars";
+    case "sabr_ancient_library_scrolls":
+      return "glow_motes";
+    case "sabr_bridge_over_mist_valley":
+      return "light_rays";
+    case "sabr_lighthouse_dark_sea":
+      return "rain_storm";
+    case "sabr_cedar_roots_storm":
+      return "wind_leaves";
+    case "sabr_starry_compass_dunes":
+      return "stars";
+    case "sabr_candle_to_dawn_arch":
+      return "light_rays";
   }
 }
 
@@ -1512,6 +1566,22 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     return candidates.find((w) => w !== prev) || candidates[0];
   };
 
+  // Pre-compute cross-video unique opening (world, lightingMood) when genomeLedger is supplied
+  const openingUniqueSelection = params.genomeLedger
+    ? selectUniqueOpeningWorldAndLighting(
+        ALL_SABR_2D_WORLDS,
+        DAWAH_LIGHTING_MOODS,
+        params.genomeLedger,
+        `${params.seedHint || titleText}:${seed}`,
+        theme.openingWorld,
+      )
+    : null;
+
+  const baseLightingMood: DawahLightingMoodId =
+    params.preferredLightingMood ||
+    (openingUniqueSelection?.lightingMood as DawahLightingMoodId | undefined) ||
+    DAWAH_LIGHTING_MOODS[Math.abs(seed) % DAWAH_LIGHTING_MOODS.length];
+
   for (let i = 0; i < totalBeats; i++) {
     const slice = rawSlices[i];
     const progressFrac = totalBeats > 1 ? i / (totalBeats - 1) : 0;
@@ -1526,7 +1596,7 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     if (slice.isQuranLeadIn) {
       preferredWorld = "sabr_geometric_girih_dome";
     } else if (i === 0) {
-      preferredWorld = theme.openingWorld;
+      preferredWorld = openingUniqueSelection ? openingUniqueSelection.world : theme.openingWorld;
     } else if (i === totalBeats - 1) {
       preferredWorld = theme.closingWorld;
     } else if (semantic && semantic !== prevWorld && isWorldEligible(semantic, i)) {
@@ -1589,8 +1659,23 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
   const beats: Sabr2DBeatPlan[] = [];
   let prevAction: Sabr2DActionId | "symbolic_only" | undefined;
   let prevCameraMove: Sabr2DCameraMove | undefined;
+  let prevFraming: CinemaFramingGrammarId | undefined;
+  let prevTransition: Sabr2DTransition | undefined;
   let usedCounterCount = 0;
   let usedCardCount = 0;
+
+  const SIGNATURE_TRANSITIONS: readonly Sabr2DTransition[] = [
+    "arch_door_wipe",
+    "light_flare_bloom",
+    "shadow_curtain_sweep",
+    "match_cut_circle",
+    "whip_vertical_rise",
+    "ink_paper_dissolve",
+    "dissolve",
+    "whip_slide",
+  ];
+
+  const baseMoodIdx = Math.max(0, DAWAH_LIGHTING_MOODS.indexOf(baseLightingMood));
 
   for (let i = 0; i < totalBeats; i++) {
     const slice = rawSlices[i];
@@ -1649,11 +1734,38 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
       ) {
         transition = "dip_black";
       } else if (kineticEmphasis || cameraMove === "dramatic_whip_pan") {
-        transition = "whip_slide";
+        transition = prevTransition === "whip_slide" ? "whip_vertical_rise" : "whip_slide";
       } else {
-        transition = "dissolve";
+        const candidateIdx = (Math.abs(seed) + i * 3) % SIGNATURE_TRANSITIONS.length;
+        const cand = SIGNATURE_TRANSITIONS[candidateIdx];
+        transition =
+          cand === prevTransition
+            ? SIGNATURE_TRANSITIONS[(candidateIdx + 1) % SIGNATURE_TRANSITIONS.length]
+            : cand;
       }
+      prevTransition = transition;
     }
+
+    // 6-axis ShotVisualDNA: cohesive 3-Act lighting progression + varied framing + 35mm foreground depth
+    const actShift = i === 0 ? 0 : i < totalBeats * 0.4 ? 0 : i < totalBeats * 0.78 ? 1 : 2;
+    const lightingMood: DawahLightingMoodId =
+      i === 0
+        ? baseLightingMood
+        : DAWAH_LIGHTING_MOODS[(baseMoodIdx + actShift) % DAWAH_LIGHTING_MOODS.length];
+
+    let framingGrammar: CinemaFramingGrammarId =
+      ALL_CINEMA_FRAMINGS[(Math.abs(seed) + i * 3) % ALL_CINEMA_FRAMINGS.length];
+    if (framingGrammar === prevFraming) {
+      framingGrammar =
+        ALL_CINEMA_FRAMINGS[(Math.abs(seed) + i * 3 + 1) % ALL_CINEMA_FRAMINGS.length];
+    }
+    prevFraming = framingGrammar;
+
+    const foregroundLayer: ForegroundDepthLayerId =
+      worldId === "sabr_void_stage"
+        ? "none"
+        : DAWAH_FOREGROUND_LAYERS[(Math.abs(seed) + i * 2) % DAWAH_FOREGROUND_LAYERS.length];
+    const architectureSeed = ((seed ^ Math.imul(i + 1, 2654435761)) >>> 0) % 100_000;
 
     const departureBoard =
       worldId === "sabr_departure_hall" ? pickDepartureBoardBg(slice.text, theme.id) : undefined;
@@ -1680,6 +1792,10 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
       cameraMove,
       transition,
       weather,
+      lightingMood,
+      framingGrammar,
+      foregroundLayer,
+      architectureSeed,
       ...(departureBoard ? { boardHeader: departureBoard.boardHeader, boardStatus: departureBoard.boardStatus } : {}),
       ...(arabicFloat ? { arabicFloat } : {}),
       ...(counterHud ? { counterHud } : {}),

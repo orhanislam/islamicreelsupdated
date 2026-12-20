@@ -946,8 +946,17 @@ async function planLiveBeatBlueprints(params: {
   scriptureReference?: string;
   videoNonce: number;
   aestheticArc: string;
+  uniquenessAvoidBlock?: string;
 }): Promise<SabrLiveBeatBlueprint[]> {
-  const { beats, allowActorByBeat, titleText, scriptureReference, videoNonce, aestheticArc } = params;
+  const {
+    beats,
+    allowActorByBeat,
+    titleText,
+    scriptureReference,
+    videoNonce,
+    aestheticArc,
+    uniquenessAvoidBlock,
+  } = params;
 
   const beatList = beats
     .map((b, i) => {
@@ -978,7 +987,8 @@ STUDIO CINEMATOGRAPHY & ANTI-REPETITION MANDATE:
   * NEVER repeat the same \`cameraShot\`, \`foregroundFraming\`, or \`focalSubject\` on consecutive beats! Cut dynamically between \`wide_establishing\`, \`medium_framed\` (knee-up character/prop framing), \`close_focal\` (tight dramatic detail on hands/water/coin/qalam/tea/mushaf/hourglass), \`low_angle_monumental\`, and \`foreground_parallax\` (lateral tracking follow)!
   * Use single-doorway \`arch\` at most TWICE in the entire video! Rotate richly across: colonnaded \`courtyardArcade\`, marble \`fountain\` shadirvan, ornate \`mihrab\` Qibla niche, slender \`minaret\` against sky, carved \`lecternTable\` with \`qalamScroll\`/\`mushaf\`/\`candle\`, wind-swept \`oliveTree\` ridge, lateen \`boat\` on \`sea_waves\`, stone \`bridge\` over mist, desert \`tent\` & dunes, \`hourglass\`, \`sundial\`, \`scale\` of justice, purifying \`heartVessel\`, \`seedToSprout\` in cracked earth, glowing \`pathway\` into mountains!
 - For EVERY beat, specify ONE unique \`customDrawnElement\` (bespoke custom-coded animated detail literally matching the spoken Bulgarian metaphor — e.g. golden rain droplets soaking into cracked clay, dark rust dissolving off a radiant vessel, stone bridge keystone locking into place, warm footsteps of light trailing along a mountain path, storm clouds parting to reveal a golden horizon, etc.).
-
+- MANDATORY MOTION PROGRESSION: Every beat MUST have an unmistakable Start State -> Transform -> End State animation arc (never static drawings).
+${uniquenessAvoidBlock ? `\n${uniquenessAvoidBlock}\n` : ""}
 Return ONLY valid JSON:
 {
   "blueprints": [
@@ -1356,6 +1366,17 @@ export async function generateSabr2DLiveAnimations(
   onProgress?.(8);
 
   // Stage A: Full-script non-repeating visual blueprints
+  let uniquenessAvoidBlock = "";
+  try {
+    const { buildUniquenessConstraints, readCreativeGenomeLedger } = await import(
+      "./creative-genome-ledger"
+    );
+    const ledger = await readCreativeGenomeLedger("dawah");
+    uniquenessAvoidBlock = buildUniquenessConstraints(ledger, `sabr_live_${videoNonce}`).promptAvoidBlockBg;
+  } catch {
+    // Offline / test environment fallback
+  }
+
   let blueprints: SabrLiveBeatBlueprint[];
   if (customInitialCodeByBeat) {
     blueprints = beats.map((b, idx) => ({
@@ -1379,6 +1400,7 @@ export async function generateSabr2DLiveAnimations(
       scriptureReference,
       videoNonce,
       aestheticArc,
+      uniquenessAvoidBlock,
     });
   }
   const bpByBeat = new Map(blueprints.map((bp) => [bp.beatIndex, bp]));

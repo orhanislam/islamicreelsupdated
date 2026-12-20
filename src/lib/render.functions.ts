@@ -2536,6 +2536,15 @@ export async function executeRenderTask(opts: any): Promise<any> {
                 sabr2DPlan = directorSabrPlan;
               } else {
                 const { buildSabr2DStoryPlan } = await import("./sabr-2d-director");
+                const { readCreativeGenomeLedger, recordCreativeGenomeEntry } = await import(
+                  "./creative-genome-ledger"
+                );
+                let dawahGenomeLedger: Awaited<ReturnType<typeof readCreativeGenomeLedger>> | undefined;
+                try {
+                  dawahGenomeLedger = await readCreativeGenomeLedger("dawah");
+                } catch {
+                  // non-fatal offline fallback
+                }
                 const quranArabicForPlan =
                   String(data.quranIntroMeta?.arabicText || data.arabic || "").trim() || undefined;
                 sabr2DPlan = await buildSabr2DStoryPlan({
@@ -2547,8 +2556,29 @@ export async function executeRenderTask(opts: any): Promise<any> {
                   characterMode: resolvedCharacterMode === "none" ? "none" : "faceless_silhouettes",
                   seedHint: String(data._sabr2dRepairSeed || data.title || ""),
                   symbolicOnlyOverride: Boolean(data._sabr2dSymbolicFallback),
+                  genomeLedger: dawahGenomeLedger,
                 });
                 motionPlan.sabr2DPlan = sabr2DPlan;
+                if (sabr2DPlan?.beats?.length) {
+                  const firstBeat = sabr2DPlan.beats[0];
+                  void recordCreativeGenomeEntry({
+                    jobId: String(data._activeJobId || `dawah_${Date.now()}`),
+                    channel: "dawah",
+                    openingWorld: firstBeat.worldId,
+                    openingLighting: firstBeat.lightingMood || "fajr_indigo_gold",
+                    openingFraming: firstBeat.framingGrammar,
+                    worlds: sabr2DPlan.beats.map((b) => b.worldId),
+                    lightingMoods: sabr2DPlan.beats.map((b) => b.lightingMood || "fajr_indigo_gold"),
+                    transitions: sabr2DPlan.beats.map((b) => b.transition),
+                    topicId: String(data.topic || data.title || "").slice(0, 80) || undefined,
+                    scriptureId: String(data.scriptureReference || data.reference || "").slice(0, 80) || undefined,
+                    metaphorKeys: sabr2DPlan.beats
+                      .map((b) => b.metaphorKey)
+                      .filter((m): m is string => Boolean(m)),
+                    openingText: String(firstBeat.spokenText || spokenScriptForPlan).slice(0, 180),
+                    framePHashes: [],
+                  }).catch(() => {});
+                }
               }
               console.log(
                 `[server-render] 🎨 Pure 2D @sabr.stories4 story plan ready (${sabr2DPlan?.beats?.length ?? 0} beats, characterMode=${resolvedCharacterMode}, symbolicFallback=${Boolean(data._sabr2dSymbolicFallback)}, zero 3D/Blender).`,

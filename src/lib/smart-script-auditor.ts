@@ -15,6 +15,7 @@ import { convertBulgarianNumberWordsToDigits, dedupeSpokenHadithStutter } from "
 import verifiedSharhData from "./data/verified-hadith-sharh.json";
 import verifiedQuranData from "./data/verified-quran-verses.json";
 import { geminiChat } from "./gemini";
+import { checkOpeningNgramNovelty } from "./creative-genome-ledger";
 
 /**
  * Checks if a text string is empty, too short, or merely an intro formula
@@ -1604,3 +1605,50 @@ export function auditAndRefineNarrationScript(narrationText: string): {
     },
   };
 }
+
+export interface ScriptNoveltyGateResult {
+  passed: boolean;
+  maxOpeningSimilarity: number;
+  isBannedClicheOpening: boolean;
+  closestPreviousOpening?: string;
+  reasons: string[];
+}
+
+const BANNED_OPENING_CLICHE_PATTERNS: readonly RegExp[] = [
+  /^\s*(?:знаете ли|знаеш ли|замисляли ли сте се|замислял ли си се)/iu,
+  /^\s*(?:изпитвате ли|случва ли ви се|защо си тук|защо сме на този свят)/iu,
+  /^\s*(?:какъв е смисълът на живота|защо си създаден)/iu,
+];
+
+/**
+ * Checks a candidate script's opening hook against both banned cliché openers and
+ * the last 30 video hooks stored in the Unified Creative Genome Ledger (3-gram Jaccard <= 0.35).
+ */
+export function checkScriptNoveltyGate(
+  openingHookText: string,
+  ledgerState: import("./creative-genome-ledger").CreativeGenomeLedgerState,
+  similarityLimit = 0.35,
+): ScriptNoveltyGateResult {
+  const cleaned = String(openingHookText || "").trim();
+  const reasons: string[] = [];
+  const isBannedClicheOpening = BANNED_OPENING_CLICHE_PATTERNS.some((re) => re.test(cleaned));
+  if (isBannedClicheOpening) {
+    reasons.push("Opening hook starts with a banned cliché opener.");
+  }
+
+  const ngramResult = checkOpeningNgramNovelty(cleaned, ledgerState, 30, similarityLimit);
+  if (!ngramResult.isUnique) {
+    reasons.push(
+      `Opening hook 3-gram similarity ${(ngramResult.maxSimilarity * 100).toFixed(0)}% exceeds ${(similarityLimit * 100).toFixed(0)}% limit.`,
+    );
+  }
+
+  return {
+    passed: !isBannedClicheOpening && ngramResult.isUnique,
+    maxOpeningSimilarity: ngramResult.maxSimilarity,
+    isBannedClicheOpening,
+    closestPreviousOpening: ngramResult.closestOpening,
+    reasons,
+  };
+}
+

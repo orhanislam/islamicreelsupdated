@@ -41,6 +41,17 @@ import {
 } from "./gemini";
 import { synthesizeBulgarianGeminiTts } from "./gemini-tts";
 import { verifyAndCorrectSubtitleSync } from "./subtitle-sync.functions";
+import { composeUniqueNurPazarEpisode } from "./nur-pazar-story-composer";
+import {
+  checkOpeningNgramNovelty,
+  readCreativeGenomeLedger,
+  recordCreativeGenomeEntry,
+  type CinemaFramingGrammarId,
+  type CinemaTransitionId,
+  type CreativeGenomeLedgerState,
+  type ForegroundDepthLayerId,
+  type LightingMoodId,
+} from "./creative-genome-ledger";
 import {
   applyNurStudioCinemaGrade,
   renderNurCinemaStoryFrame,
@@ -542,6 +553,12 @@ export interface StoryArchetypeTemplate {
     action: NurCinemaActionId;
     framing?: NurCameraFramingId;
     gagBadgeBg?: string;
+    lightingMood?: LightingMoodId;
+    framingGrammar?: CinemaFramingGrammarId;
+    foregroundLayer?: ForegroundDepthLayerId;
+    transition?: CinemaTransitionId;
+    architectureSeed?: number;
+    scentWorldSlug?: string;
   }>;
   fallbackStoryBeatsBg: string[];
 }
@@ -1120,6 +1137,12 @@ export interface NurPazarPreparedAdPlan {
   priceTypes: NurPazarProductType[];
   /** True when the AI product sentences were replaced by the verified price template. */
   usedVerifiedPriceTemplate: boolean;
+  /** Modular Story Composer & Creative Genome metadata */
+  comboKey?: string;
+  lightingMood?: LightingMoodId;
+  scentWorldSlug?: string;
+  narrativeFormatId?: string;
+  offerAngleId?: string;
 }
 
 function campaignPriceTypes(products: NurPazarProductSpec[]): NurPazarProductType[] {
@@ -1183,6 +1206,10 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
   voiceChoice?: NurPremiumVoiceChoice | string;
   /** Inject prices (tests). Default: live fetch from nurpazar.com with verified fallback. */
   pricing?: NurPazarPricingSnapshot;
+  /** Inject ledger state (tests/batch simulation). Default: read creative_genome_nur_pazar.json. */
+  genomeLedger?: CreativeGenomeLedgerState;
+  seedNonce?: number;
+  skipAi?: boolean;
 }): Promise<NurPazarPreparedAdPlan> {
   const pricing = params.pricing ?? (await fetchNurPazarLivePricing());
   const campaign = materializeNurPazarCampaign(getNurPazarCampaignTemplate(params.campaignId), pricing);
@@ -1195,14 +1222,41 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
     `💶 [nur-pazar-halal-ad] Реални цени (${pricing.source}): муск ${formatEurShort(pricing.byType.perfume.priceEur)} (от ${formatEurShort(pricing.byType.perfume.oldPriceEur)}) • килим ${formatEurShort(pricing.byType.rug.priceEur)} (от ${formatEurShort(pricing.byType.rug.oldPriceEur)}) • −${formatEurShort(pricing.extraItemDiscountEur)} за всеки следващ продукт`,
   );
 
-  const { archetype, outfitId, hasKufi, seedNonce } = pickFreshStoryArchetype(campaign, products);
+  let nurLedger = params.genomeLedger;
+  if (!nurLedger) {
+    try {
+      nurLedger = await readCreativeGenomeLedger("nur_pazar");
+    } catch {
+      // Offline / sandbox fallback
+    }
+  }
+
+  const { seedNonce: randomSeedNonce } = pickFreshStoryArchetype(campaign, products);
+  const seedNonce = params.seedNonce ?? randomSeedNonce;
+  const composerProductTypes: ("perfume" | "rug" | "gift")[] =
+    campaign.id === "gift_combo"
+      ? ["gift", ...priceTypes]
+      : priceTypes.length > 0
+        ? [...priceTypes]
+        : ["perfume"];
+  const primaryProductSlug = products[0]?.id || campaign.id;
+
+  const composed = composeUniqueNurPazarEpisode({
+    productTypes: composerProductTypes,
+    primaryProductSlug,
+    seedNonce,
+    ledger: nurLedger,
+  });
+
+  const outfitId = composed.outfitId;
+  const hasKufi = composed.hasKufi;
 
   const requestedVoice = String(params.voiceChoice || "auto_premium").trim();
   const preferredVoice = (VERIFIED_MALE_PREMIUM_VOICES as readonly string[]).includes(requestedVoice)
     ? requestedVoice
-    : archetype.preferredVoice;
+    : composed.preferredVoice;
 
-  let storyBeatsBg: string[] = [...archetype.fallbackStoryBeatsBg];
+  let storyBeatsBg: string[] = [...composed.fallbackStoryBeatsBg];
   let productBeatsBg: [string, string] = [...campaign.defaultProductBeatsBg];
   let usedCustomAi = false;
   let usedVerifiedPriceTemplate = true;
@@ -1210,7 +1264,7 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
   const customNote = String(params.customNote || "").trim();
 
   // ALWAYS generate a brand-new witty everyday story via Gemini whenever GEMINI_API_KEY is available!
-  if (process.env.GEMINI_API_KEY) {
+  if (!params.skipAi && process.env.GEMINI_API_KEY) {
     try {
       const prodSummary = products
         .map(
@@ -1222,7 +1276,7 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
       const sysPrompt = `Ти си креативен сценарист на кратки 2D анимирани стори реклами с тънък, чист и свеж ежедневен хумор за българския онлайн магазин „Нур Пазар“ (nurpazar.com).
 УНИКАЛЕН СЮЖЕТЕН SEED #${seedNonce}: Всеки път измисляй НАПЪЛНО НОВА, свежа и различна формулировка по зададената комична житейска ситуация!
 ПРОДУКТИ В КАМПАНИЯТА: ${prodSummary}.
-СЮЖЕТ И КОМИЧЕН ЪГЪЛ ЗА ТОЗИ ЕПИЗОД: ${archetype.humorPromptAngleBg}
+${composed.composerPromptBlockBg}
 ДОСТАВКА: Еконт и Спиди с опция Преглед преди плащане (за сметка на купувача). Линкът е в профила: nurpazar.com.
 
 РЕАЛНИ ЦЕНИ ОТ САЙТА (ЗАДЪЛЖИТЕЛНО ТОЧНО ТАКА — всяка грешна цена се отхвърля автоматично):
@@ -1231,7 +1285,7 @@ ${buildPriceFactsForPrompt(pricing, priceTypes)}
 СТРОГИ САЛАФИ ХАЛАЛ ПРАВИЛА (ЗАДЪЛЖИТЕЛНИ — 100% ФИЛТЪР):
 1. СТРОГО ЗАБРАНЕНО е използването на аяти от Корана, хадиси, името на Пророка, сподвижници, ангели, джамия, молитва, намаз, арабски думи, „по Сунната“, „садака джария“ или каквито и да е религиозни думи в търговска реклама!
 2. СТРОГО ЗАБРАНЕНИ са клетви („Валлахи“, „кълна се“, „Бога ми“) и фалшиви трикове („само днес“, „последна бройка“, измислени таймери).
-3. ЧИСТ ХАЛАЛ ХУМОР: Използвай остроумен, симпатичен наблюдателен хумор от реалното ежедневие („Знаеш ли онзи момент, когато...“, „Всеки е виждал как...“, „Представи си...“) — БЕЗ лъжи, БЕЗ подигравки към хора и БЕЗ груб език!
+3. ЧИСТ ХАЛАЛ ХУМОР: Използвай остроумен, симпатичен наблюдателен хумор от реалното ежедневие — БЕЗ лъжи, БЕЗ подигравки към хора, БЕЗ клишета и БЕЗ груб език!
 4. Напиши ТОЧНО 4 кратки динамични изречения за историята (storyBeats — общо ~44-58 думи, БЕЗ цени) + ТОЧНО 2 ясни и честни изречения за продукта (productBeats): изречение 5 с продукта и ТОЧНАТА цена от горния списък${priceTypes.length > 1 ? " (за ВСЕКИ вид продукт)" : ""}; изречение 6 с ${pricing.extraItemDiscountEur > 0 ? `промоцията „още ${eurToBulgarianWords(pricing.extraItemDiscountEur)} отстъпка за всеки следващ продукт в количката“ и ` : ""}поръчка от линка в профила Нур Пазар точка ком с Еконт и Спиди с преглед.
 5. Пиши ВСИЧКИ числа и цени с думи на естествен книжовен български (напр. „${eurToBulgarianWords(pricing.byType.perfume.priceEur)}“) за перфектна студийна дикция — без цифри, без знака €, без тирета и без емоджита.
 
@@ -1281,7 +1335,10 @@ ${buildPriceFactsForPrompt(pricing, priceTypes)}
         if (candStory.length < 3 || !candProd.every((s) => s.length >= 20)) continue;
 
         const audit = auditAdCopy(candStory, candProd, pricing, priceTypes);
-        if (audit.valid) {
+        const novelty = nurLedger
+          ? checkOpeningNgramNovelty(candStory[0] || "", nurLedger)
+          : { isUnique: true, maxSimilarity: 0 };
+        if (audit.valid && novelty.isUnique) {
           storyBeatsBg = candStory;
           productBeatsBg = candProd;
           usedCustomAi = true;
@@ -1291,13 +1348,17 @@ ${buildPriceFactsForPrompt(pricing, priceTypes)}
 
         // Remember a clean, funny story even if the price sentences were wrong.
         const storyOnly = auditAdCopy(candStory, [], pricing, []);
-        if (storyOnly.valid) bestCleanStory = candStory;
+        if (storyOnly.valid && novelty.isUnique) bestCleanStory = candStory;
 
+        const extraViolation = !novelty.isUnique
+          ? [`Повтаряща се начална фраза (${Math.round(novelty.maxSimilarity * 100)}% сходство с минало видео)`]
+          : [];
+        const allViolations = [...audit.violations, ...extraViolation];
         console.warn(
-          `🛡️ [Нур Пазар Скрипт Инспектор — Кръг ${scriptAttempt}/4] Засечени нарушения (${audit.violations.join("; ")}) -> автоматична поправка...`,
+          `🛡️ [Нур Пазар Скрипт Инспектор — Кръг ${scriptAttempt}/4] Засечени нарушения (${allViolations.join("; ")}) -> автоматична поправка...`,
         );
-        nextUserPrompt = `Предишният сценарий беше върнат от инспектора заради: ${audit.violations.join("; ")}.
-Пренапиши сценария напълно ЧИСТО (0% музика/танци/песни, 0% религия/джамии/клетви) и с ТОЧНИТЕ реални цени:
+        nextUserPrompt = `Предишният сценарий беше върнат от инспектора заради: ${allViolations.join("; ")}.
+Пренапиши сценария напълно ЧИСТО (0% музика/танци/песни, 0% религия/джамии/клетви), с напълно различно първо изречение и с ТОЧНИТЕ реални цени:
 ${buildPriceFactsForPrompt(pricing, priceTypes)}
 Запази свежия ежедневен хумор!
 Предишен вариант:
@@ -1314,7 +1375,7 @@ ${[...candStory, ...candProd].join(" ")}`;
         );
       }
     } catch (err) {
-      console.warn("[nur-pazar-halal-ad] AI story generation skipped, using audited archetype:", err);
+      console.warn("[nur-pazar-halal-ad] AI story generation skipped, using audited modular composer:", err);
     }
   }
 
@@ -1375,14 +1436,37 @@ ${[...candStory, ...candProd].join(" ")}`;
     }
   }
 
+  // Record in Nur Pazar Creative Genome Ledger (skip disk write when an explicit dry-run ledger was injected)
+  if (!params.genomeLedger) {
+    void recordCreativeGenomeEntry({
+      jobId: `nur_${campaign.id}_${seedNonce}`,
+      channel: "nur_pazar",
+      openingWorld: composed.shots[0].scene,
+      openingLighting: composed.lightingMood,
+      openingFraming: composed.shots[0].framingGrammar,
+      worlds: composed.shots.map((s) => s.scene),
+      lightingMoods: composed.shots.map((s) => s.lightingMood),
+      transitions: composed.shots.map((s) => s.transition),
+      narrativeArcId: composed.narrativeFormat.id,
+      metaphorKeys: [composed.scentWorldSlug],
+      openingText: storyBeatsBg[0] || "",
+      framePHashes: [],
+      nurSituationId: composed.situation.id,
+      nurProductId: primaryProductSlug,
+      nurOutfitPalette: outfitId,
+      nurOfferAngleId: composed.offerAngle.id,
+      nurComboKey: composed.comboKey,
+    }).catch(() => {});
+  }
+
   return {
     campaign,
     products,
-    storyArchetypeId: archetype.id,
+    storyArchetypeId: composed.situation.id,
     outfitId,
     hasKufi,
     preferredVoice,
-    shotTemplates: archetype.shots,
+    shotTemplates: composed.shots,
     storyBeatsBg,
     productBeatsBg,
     fullSpokenScriptBg,
@@ -1393,6 +1477,11 @@ ${[...candStory, ...candProd].join(" ")}`;
     pricing,
     priceTypes,
     usedVerifiedPriceTemplate,
+    comboKey: composed.comboKey,
+    lightingMood: composed.lightingMood,
+    scentWorldSlug: composed.scentWorldSlug,
+    narrativeFormatId: composed.narrativeFormat.id,
+    offerAngleId: composed.offerAngle.id,
   };
 }
 
@@ -1816,6 +1905,12 @@ function buildDynamicCinemaShots(params: {
       cameraZoomStart: zoomIn ? 0.99 : 1.06,
       cameraZoomEnd: zoomIn ? 1.065 : 1.0,
       gagBadgeBg: tpl.gagBadgeBg,
+      lightingMood: tpl.lightingMood ?? adPlan.lightingMood,
+      framingGrammar: tpl.framingGrammar,
+      foregroundLayer: tpl.foregroundLayer,
+      transition: tpl.transition,
+      architectureSeed: tpl.architectureSeed,
+      scentWorldSlug: tpl.scentWorldSlug ?? adPlan.scentWorldSlug,
     });
   }
 

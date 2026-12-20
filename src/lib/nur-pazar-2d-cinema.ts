@@ -24,6 +24,17 @@
  *      - Zero sacred symbols/mosques/calligraphy mixed into commercial advertising.
  */
 
+import {
+  drawExtendedNurCinemaScene,
+  drawNurScentWorldBackdrop,
+  EXTENDED_NUR_CINEMA_ACTIONS,
+  EXTENDED_NUR_CINEMA_SCENES,
+  isExtendedNurScene,
+  isExtendedNurStationaryScene,
+  type NurCinemaExtendedActionId,
+  type NurCinemaExtendedSceneId,
+} from "./nur-pazar-extended-scenes";
+
 export type NurCinemaSceneId =
   | "hallway_mirror_morning"
   | "sunny_boulevard_walk"
@@ -34,7 +45,22 @@ export type NurCinemaSceneId =
   | "modern_cafe_terrace"
   | "home_office_desk"
   | "parked_car_street"
-  | "rainy_city_umbrella";
+  | "rainy_city_umbrella"
+  | NurCinemaExtendedSceneId;
+
+export const ALL_NUR_CINEMA_SCENES: readonly NurCinemaSceneId[] = [
+  "hallway_mirror_morning",
+  "sunny_boulevard_walk",
+  "cozy_parquet_living_room",
+  "elevator_office_lobby",
+  "park_avenue_breeze",
+  "boutique_gift_lounge",
+  "modern_cafe_terrace",
+  "home_office_desk",
+  "parked_car_street",
+  "rainy_city_umbrella",
+  ...EXTENDED_NUR_CINEMA_SCENES,
+];
 
 export type NurCinemaActionId =
   | "film_walk_brisk"
@@ -55,7 +81,25 @@ export type NurCinemaActionId =
   | "type_laptop_desk_refresh"
   | "car_unlock_pocket_rollon"
   | "colleague_greet_compliment"
-  | "hand_over_gift_box_friend";
+  | "hand_over_gift_box_friend"
+  | NurCinemaExtendedActionId;
+
+export { EXTENDED_NUR_CINEMA_ACTIONS, EXTENDED_NUR_CINEMA_SCENES, drawNurScentWorldBackdrop };
+
+import {
+  applyLightingMoodGrade,
+  compositeExtendedCinemaTransition,
+  computeFramingGrammarTransform,
+  drawForegroundDepthLayer,
+  isExtendedCinemaTransition,
+} from "./cinema-atmosphere-fx";
+import {
+  LIGHTING_MOOD_GRADES,
+  type CinemaFramingGrammarId,
+  type CinemaTransitionId,
+  type ForegroundDepthLayerId,
+  type LightingMoodId,
+} from "./creative-genome-ledger";
 
 export type NurCameraFramingId =
   | "wide_establishing"
@@ -83,6 +127,13 @@ export interface NurCinemaShotPlan {
   cameraZoomStart: number;
   cameraZoomEnd: number;
   gagBadgeBg?: string;
+  /** 6-axis ShotVisualDNA fields for guaranteed cross-video uniqueness */
+  lightingMood?: LightingMoodId;
+  framingGrammar?: CinemaFramingGrammarId;
+  foregroundLayer?: ForegroundDepthLayerId;
+  transition?: CinemaTransitionId;
+  architectureSeed?: number;
+  scentWorldSlug?: string;
 }
 
 interface Vec2 {
@@ -127,7 +178,7 @@ const STATIONARY_ROOM_SCENES: ReadonlySet<NurCinemaSceneId> = new Set<NurCinemaS
 ]);
 
 export function isNurStationaryRoomScene(sceneId: NurCinemaSceneId): boolean {
-  return STATIONARY_ROOM_SCENES.has(sceneId);
+  return STATIONARY_ROOM_SCENES.has(sceneId) || isExtendedNurStationaryScene(sceneId);
 }
 
 interface OutfitColors {
@@ -5300,13 +5351,15 @@ function renderSingleNurShotToContext(params: {
   }
 
   const cam = resolveCameraFramingTransform(active, rig, friendRig, progress01);
+  const fgGram = computeFramingGrammarTransform(active.framingGrammar, W, H, progress01);
   // Subtle organic cinema lens micro-breathing + smooth shot-entry zoom settle
-  const driftX = Math.sin(tSec * 0.72 + active.shotIndex * 1.4) * 2.4;
-  const driftY = Math.cos(tSec * 0.56 + active.shotIndex * 0.9) * 1.6;
-  const zoomSettled = cam.zoom * (1 + entrySettleBoost * 0.032);
+  const driftX = Math.sin(tSec * 0.72 + active.shotIndex * 1.4) * 2.4 + fgGram.offsetX * 0.45;
+  const driftY = Math.cos(tSec * 0.56 + active.shotIndex * 0.9) * 1.6 + fgGram.offsetY * 0.45;
+  const zoomSettled = cam.zoom * (1 + entrySettleBoost * 0.032) * (1 + (fgGram.scaleMul - 1) * 0.35);
 
   ctx.save();
   ctx.translate(cam.screenX + driftX, cam.screenY + driftY);
+  if (fgGram.tiltRad !== 0) ctx.rotate(fgGram.tiltRad * 0.6);
   ctx.scale(zoomSettled, zoomSettled);
   ctx.translate(-cam.focusX, -cam.focusY);
 
@@ -5349,8 +5402,21 @@ function renderSingleNurShotToContext(params: {
       drawRainyCityUmbrella(ctx, floorY, cameraWorldX, tSec);
       break;
     case "boutique_gift_lounge":
-    default:
       drawBoutiqueGiftLounge(ctx, floorY, tSec);
+      break;
+    default:
+      if (isExtendedNurScene(active.sceneId)) {
+        drawExtendedNurCinemaScene(ctx, active.sceneId, floorY, cameraWorldX, tSec);
+      } else if (active.scentWorldSlug) {
+        drawNurScentWorldBackdrop(
+          ctx,
+          active.scentWorldSlug,
+          tSec,
+          active.architectureSeed ?? active.shotIndex + 7,
+        );
+      } else {
+        drawBoutiqueGiftLounge(ctx, floorY, tSec);
+      }
       break;
   }
 
@@ -5388,6 +5454,28 @@ function renderSingleNurShotToContext(params: {
   }
 
   ctx.restore();
+
+  if (active.lightingMood) {
+    applyLightingMoodGrade(
+      ctx,
+      W,
+      H,
+      active.lightingMood,
+      tSec,
+      active.architectureSeed ?? active.shotIndex + 1,
+    );
+  }
+  if (active.foregroundLayer && active.foregroundLayer !== "none") {
+    drawForegroundDepthLayer(
+      ctx,
+      W,
+      H,
+      active.foregroundLayer,
+      tSec,
+      active.architectureSeed ?? active.shotIndex + 1,
+      active.lightingMood,
+    );
+  }
 }
 
 export function renderNurCinemaStoryFrame(params: {
@@ -5434,14 +5522,61 @@ export function renderNurCinemaStoryFrame(params: {
   const active = shots[activeIdx];
   const prevShot = activeIdx > 0 ? shots[activeIdx - 1] : null;
   const localSec = Math.max(0, tSec - active.startSec);
-  const transitionSec = 0.26;
+  const transitionSec = 0.28;
   const entrySettle = activeIdx > 0 ? Math.pow(1 - clamp01(localSec / 0.36), 2) : 0;
 
-  if (prevShot && localSec < transitionSec) {
+  if (prevShot && localSec < transitionSec && active.transition !== "cut") {
     const u = clamp01(localSec / transitionSec);
     const blend = smoothstep(u);
     const off = getNurReusableOffscreen(createOffscreenCanvas);
-    if (off) {
+    if (active.transition && isExtendedCinemaTransition(active.transition)) {
+      if (off) {
+        off.ctx.clearRect(0, 0, W, H);
+        renderSingleNurShotToContext({
+          ctx: off.ctx,
+          active,
+          tSec,
+          voiceEnergy,
+          displayFont,
+          hideHero,
+          entrySettleBoost: entrySettle,
+        });
+      }
+      const accentColor = active.lightingMood
+        ? LIGHTING_MOOD_GRADES[active.lightingMood]?.accentGlow
+        : "#F8D794";
+      compositeExtendedCinemaTransition({
+        ctx,
+        W,
+        H,
+        transition: active.transition,
+        u,
+        accentColor,
+        nextCanvas: off?.canvas,
+        drawPrev: () => {
+          renderSingleNurShotToContext({
+            ctx,
+            active: prevShot,
+            tSec: Math.max(prevShot.startSec, prevShot.endSec - 0.002),
+            voiceEnergy: voiceEnergy * 0.5,
+            displayFont,
+            hideHero,
+            entrySettleBoost: 0,
+          });
+        },
+        drawNextDirect: () => {
+          renderSingleNurShotToContext({
+            ctx,
+            active,
+            tSec,
+            voiceEnergy,
+            displayFont,
+            hideHero,
+            entrySettleBoost: entrySettle,
+          });
+        },
+      });
+    } else if (off) {
       renderSingleNurShotToContext({
         ctx,
         active: prevShot,

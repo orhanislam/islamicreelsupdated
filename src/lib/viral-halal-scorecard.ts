@@ -11,6 +11,13 @@ import {
   type SalafiLiveInspectionReport,
 } from "./salafi-halal-live-inspector";
 
+import {
+  auditCreativeUniqueness,
+  type CreativeGenomeLedgerState,
+  type CreativeUniquenessAuditInput,
+  type CreativeUniquenessAuditReport,
+} from "./creative-genome-ledger";
+
 /**
  * PRE-PUBLISH VIRAL & SALAFI HALAL SCORECARD (0–100)
  *
@@ -51,6 +58,9 @@ export interface ViralHalalScorecardInput {
   topTitleY?: number;
   captionBottomY?: number;
   rightMostInteractiveX?: number;
+  /** Optional cross-video & intra-video Creative Uniqueness audit */
+  uniquenessInput?: Omit<CreativeUniquenessAuditInput, "channel">;
+  genomeLedger?: CreativeGenomeLedgerState;
 }
 
 export interface ViralHalalScoreDimensions {
@@ -60,6 +70,7 @@ export interface ViralHalalScoreDimensions {
   safeZone: number; // 0..100
   halalAudioFoley: number; // 0..100
   engagementAndLoop: number; // 0..100
+  uniquenessScore: number; // 0..100
 }
 
 export interface ViralHalalScorecardResult {
@@ -69,6 +80,7 @@ export interface ViralHalalScorecardResult {
   totalScore: number;
   grade: "PRO_VIRAL" | "GOOD" | "NEEDS_FIX" | "BLOCKED_HARAM";
   dimensions: ViralHalalScoreDimensions;
+  uniquenessReport?: CreativeUniquenessAuditReport;
   blockersBg: string[];
   recommendationsBg: string[];
   summaryBg: string;
@@ -245,13 +257,45 @@ export function evaluateViralHalalScorecard(
   if (hasCtaOrLoop) engagementAndLoop += 10;
   else recommendationsBg.push("Добавете ясен финал (CTA за Save/Share/линк в профила или Seamless Loop преход).");
 
+  // -------------------------------------------------------------------------
+  // 7. CREATIVE UNIQUENESS SCORE (INTRA-VIDEO + CROSS-VIDEO LEDGER)
+  // -------------------------------------------------------------------------
+  let uniquenessScore = 100;
+  let uniquenessReport: CreativeUniquenessAuditReport | undefined;
+  if (input.uniquenessInput) {
+    const channel = input.mode === "dawah" ? "dawah" : "nur_pazar";
+    const ledger = input.genomeLedger ?? { channel, entries: [] };
+    uniquenessReport = auditCreativeUniqueness(
+      {
+        ...input.uniquenessInput,
+        channel,
+        openingText: input.uniquenessInput.openingText ?? firstSentence,
+      },
+      ledger,
+    );
+    uniquenessScore = uniquenessReport.score;
+    for (const v of uniquenessReport.violations) {
+      recommendationsBg.push(`УНИКАЛНОСТ: ${v}`);
+    }
+    for (const w of uniquenessReport.warnings) {
+      recommendationsBg.push(`Уникалност (съвет): ${w}`);
+    }
+  }
+
   // Weighted viral score (Halal Gate is a mandatory hard multiplier!)
   const weightedViral = Math.round(
-    hookVelocity * 0.28 +
-      beatPacing * 0.22 +
-      halalAudioFoley * 0.20 +
-      safeZone * 0.14 +
-      engagementAndLoop * 0.16,
+    input.uniquenessInput
+      ? hookVelocity * 0.24 +
+          beatPacing * 0.19 +
+          halalAudioFoley * 0.18 +
+          safeZone * 0.12 +
+          engagementAndLoop * 0.14 +
+          uniquenessScore * 0.13
+      : hookVelocity * 0.28 +
+          beatPacing * 0.22 +
+          halalAudioFoley * 0.20 +
+          safeZone * 0.14 +
+          engagementAndLoop * 0.16,
   );
   const totalScore = halalGatePassed ? weightedViral : 0;
 
@@ -278,7 +322,9 @@ export function evaluateViralHalalScorecard(
       safeZone,
       halalAudioFoley,
       engagementAndLoop,
+      uniquenessScore,
     },
+    ...(uniquenessReport ? { uniquenessReport } : {}),
     blockersBg,
     recommendationsBg,
     summaryBg,

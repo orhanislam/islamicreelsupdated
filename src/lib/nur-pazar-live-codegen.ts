@@ -1333,6 +1333,17 @@ export async function generateNurPazarLiveStoryScenes(
   const isRugCampaign = /килим|rug/iu.test(`${campaignLabelBg} ${productSummaryBg}`);
   const shotByIndex = new Map(shots.map((s) => [s.shotIndex, s]));
 
+  let uniquenessAvoidBlock = "";
+  try {
+    const { buildUniquenessConstraints, readCreativeGenomeLedger } = await import(
+      "./creative-genome-ledger"
+    );
+    const ledger = await readCreativeGenomeLedger("nur_pazar");
+    uniquenessAvoidBlock = buildUniquenessConstraints(ledger, `nur_live_${seedNonce}`).promptAvoidBlockBg;
+  } catch {
+    // Offline / test environment fallback
+  }
+
   const candidateCodeByShot = new Map<number, string>();
 
   if (customInitialCodeByShot) {
@@ -1361,7 +1372,7 @@ export async function generateNurPazarLiveStoryScenes(
           { role: "system", content: NUR_PAZAR_LIVE_CODER_PROMPT },
           {
             role: "user",
-            content: `Store Campaign: "${campaignLabelBg}"\nProducts: ${productSummaryBg}\nUnique Seed: #${seedNonce}\n\nWrite 100% LIVE, non-recorded 60fps Canvas 2D animation code (using api.poseHero + live props & varied camera angles so consecutive shots look completely different!) for all ${shots.length} shots:\n\n${shotManifest}`,
+            content: `Store Campaign: "${campaignLabelBg}"\nProducts: ${productSummaryBg}\nUnique Seed: #${seedNonce}${uniquenessAvoidBlock ? `\n\n${uniquenessAvoidBlock}` : ""}\n\nWrite 100% LIVE, non-recorded 60fps Canvas 2D animation code (using api.poseHero + live props & varied camera angles so consecutive shots look completely different, with clear Start State -> Transform -> End State motion!) for all ${shots.length} shots:\n\n${shotManifest}`,
           },
         ],
         true,
