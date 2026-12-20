@@ -6183,6 +6183,7 @@ export function drawSabr2DPrayerRow(
     tSec: number;
     style: Sabr2DRenderStyle;
     count?: number;
+    beatProgress01?: number;
     action?:
       | "stand_humble"
       | "salah_ruku_sujood"
@@ -6263,17 +6264,21 @@ export function drawSabr2DPrayerRow(
   }
   ctx.restore();
 
-  // Shared slow prayer cycle (10s cycle) with subtle 0.04s organic congregational wave
-  const baseBeat = (tSec % 10.0) / 10.0;
+  // Synchronize congregation to the Imam's exact beatProgress01 when provided (zero pillar mismatch!)
+  const hasSyncedProgress =
+    typeof opts.beatProgress01 === "number" && Number.isFinite(opts.beatProgress01);
+  const baseBeat = hasSyncedProgress ? clamp(opts.beatProgress01!, 0, 1) : (tSec % 10.0) / 10.0;
   // Deterministic subtle height variations per worshipper (zero randomness)
   const heightFactors = [0.96, 1.02, 1.0, 0.98, 1.03, 0.97, 1.01];
 
-  // Draw from back-to-front (right-to-left or left-to-right; facing right so left overlaps nicely behind right)
+  // Draw from back-to-front (facing right toward the Imam & Qibla)
   for (let i = 0; i < count; i++) {
     const x = startX + i * spacing;
     const hFactor = heightFactors[i % heightFactors.length];
-    const phaseLag = i * 0.015;
-    const localBeat = ((baseBeat - phaseLag) % 1 + 1) % 1;
+    const phaseLag = hasSyncedProgress ? (count - 1 - i) * 0.006 : i * 0.015;
+    const localBeat = hasSyncedProgress
+      ? clamp(baseBeat - phaseLag, 0, 1)
+      : ((baseBeat - phaseLag) % 1 + 1) % 1;
     const kufiColor = kufiPalette[i % kufiPalette.length];
 
     drawSabr2DStickman(ctx, {
@@ -6281,7 +6286,7 @@ export function drawSabr2DPrayerRow(
       floorY: opts.floorY,
       scale: scale * hFactor,
       facing: 1,
-      tSec: tSec + i * 0.27,
+      tSec: hasSyncedProgress ? tSec : tSec + i * 0.27,
       beatProgress01: localBeat,
       style: opts.style,
       action,

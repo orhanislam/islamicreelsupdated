@@ -1043,6 +1043,7 @@ function renderRigPrayerRow(
   scale: number,
   count: number,
   tSec: number,
+  beatProgress01?: number,
 ): void {
   if (beat.action === "symbolic_only") return;
   const rowAction:
@@ -1070,6 +1071,7 @@ function renderRigPrayerRow(
     tSec,
     style: beat.renderStyle,
     count,
+    beatProgress01,
     action: rowAction,
     kufiColors,
   });
@@ -2910,31 +2912,33 @@ function drawWorldMosqueCourtyard(
   ctx.lineTo(W + 200, FLOOR_Y);
   ctx.stroke();
 
-  // 5. Congregation Prayer Row & Hero (when action !== "symbolic_only")
+  // 5. Congregation Prayer Row & Imam / Hero (when action !== "symbolic_only")
   if (beat.action !== "symbolic_only") {
     const actLower = String(beat.action).toLowerCase();
-    const isPrayerAct =
+    const isSalahAct =
       actLower.includes("pray") ||
       actLower.includes("sujood") ||
       actLower.includes("ruku") ||
       actLower.includes("jalsah") ||
-      actLower.includes("dua") ||
       actLower.includes("salah") ||
       actLower.includes("qiyam");
 
-    // Background congregation saff row only during Salah / Dua acts (keeps Wudu, Sadaqah, Brotherhood & Courtyard walks clean!)
-    if (isPrayerAct) {
+    // Authentic Fiqh of Salah al-Jama'ah:
+    // - Imam stands strictly IN FRONT (towards Qibla on the right, x = 780, facing right +1).
+    // - Congregation (Ma'mumeen) stand BEHIND the Imam (left, centerX = 335, facing right +1 toward Imam's back),
+    //   synchronized to the EXACT same `progress01` so everyone performs the same Salah pillar together!
+    if (isSalahAct) {
       ctx.save();
       ctx.globalAlpha = 0.94;
-      renderRigPrayerRow(ctx, beat, 520, 1478, 0.72, 5, tSec);
+      renderRigPrayerRow(ctx, beat, 335, 1530, 0.86, 3, tSec, progress01);
       ctx.restore();
     }
 
-    // Foreground hero stickman (zero-slip stride when walking!)
-    const courtyardScale = 1.25;
+    // Foreground Imam (in front during Salah) or lone believer (when walking / Dua / Mushaf)
+    const courtyardScale = isSalahAct ? 1.14 : 1.25;
     const walkState = resolveWorldHeroWalk(beat, 485, courtyardScale, progress01, 155, 875);
-    const heroX = walkState.x;
-    const heroY = 1620;
+    const heroX = isSalahAct ? 780 : walkState.x;
+    const heroY = isSalahAct ? 1565 : 1620;
     ctx.fillStyle = "rgba(4, 7, 14, 0.5)";
     ctx.beginPath();
     ctx.ellipse(heroX, heroY + 4, 68, 13, 0, 0, Math.PI * 2);
