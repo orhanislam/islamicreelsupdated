@@ -2924,20 +2924,20 @@ function drawWorldMosqueCourtyard(
       actLower.includes("qiyam");
 
     // Authentic Fiqh of Salah al-Jama'ah:
-    // - Imam stands strictly IN FRONT (towards Qibla on the right, x = 780, facing right +1).
-    // - Congregation (Ma'mumeen) stand BEHIND the Imam (left, centerX = 335, facing right +1 toward Imam's back),
+    // - Imam stands strictly IN FRONT (towards Qibla on the right, x = 835, facing right +1).
+    // - Congregation (5 Ma'mumeen in one straight saff) stand BEHIND the Imam (left, centerX = 330, scale = 0.70),
     //   synchronized to the EXACT same `progress01` so everyone performs the same Salah pillar together!
     if (isSalahAct) {
       ctx.save();
       ctx.globalAlpha = 0.94;
-      renderRigPrayerRow(ctx, beat, 335, 1530, 0.86, 3, tSec, progress01);
+      renderRigPrayerRow(ctx, beat, 330, 1530, 0.70, 5, tSec, progress01);
       ctx.restore();
     }
 
     // Foreground Imam (in front during Salah) or lone believer (when walking / Dua / Mushaf)
-    const courtyardScale = isSalahAct ? 1.14 : 1.25;
+    const courtyardScale = isSalahAct ? 1.08 : 1.25;
     const walkState = resolveWorldHeroWalk(beat, 485, courtyardScale, progress01, 155, 875);
-    const heroX = isSalahAct ? 780 : walkState.x;
+    const heroX = isSalahAct ? 835 : walkState.x;
     const heroY = isSalahAct ? 1565 : 1620;
     ctx.fillStyle = "rgba(4, 7, 14, 0.5)";
     ctx.beginPath();
