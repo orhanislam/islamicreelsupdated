@@ -1,5 +1,5 @@
 /**
- * DAWAH SCRIPT GENOME — 60+ Extended Authentic Salafi Topics (total 83 with core taxonomy),
+ * DAWAH SCRIPT GENOME — 160 Extended Authentic Salafi Topics (total 183 with core taxonomy),
  * 8 Distinct Dramatic Narrative Arcs, 12 Anti-Cliché Hook DNA Formulas, and 42 Halal Visual Metaphors.
  *
  * Strictly orthodox Salafi methodology (Quran & Sahih Bukhari / Sahih Muslim, Tafsir As-Sa'di & Salafi Shaykh AI).
@@ -19,6 +19,7 @@ import {
   selectUniqueFromPool,
 } from "./creative-genome-ledger";
 import type { TawheedTopic } from "./tawheed-taxonomy";
+import { DAWAH_TOPICS_PACK2 } from "./dawah-topics-pack2";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. EIGHT DISTINCT DRAMATIC NARRATIVE ARCS
@@ -1433,6 +1434,7 @@ export const EXTENDED_SALAF_DAWAH_TOPICS: readonly TawheedTopic[] = [
     dalilTextBg: "„Превисок е Аллах, Истинският Владетел (Ал-Малик)! Няма друг бог освен Него!“",
     suggestedVisualMood: "majestic stained-glass mihrab arches radiating royal emerald and gold rays",
   },
+  ...DAWAH_TOPICS_PACK2,
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -1,9 +1,18 @@
 /**
- * SABR 2D EXTENDED LIVING WORLDS (+24 Signature 60fps Salafi Halal Worlds -> 40 Total)
+ * SABR 2D EXTENDED LIVING WORLDS (+48 Signature 60fps Salafi Halal Worlds -> 64 Total)
  *
  * 100% deterministic (zero Math.random()), 100% inanimate sacred-safe worlds
  * (zero faces, zero animals/birds/insects, dark top safe-zone band y=0..460 for crisp captions).
  */
+
+import {
+  isSabr2DPack2World,
+  renderSabr2DPack2World,
+  SABR_2D_PACK2_WORLDS,
+  type Sabr2DPack2WorldId,
+} from "./sabr-2d-worlds-pack2";
+
+export { SABR_2D_PACK2_WORLDS, type Sabr2DPack2WorldId };
 
 const W = 1080;
 const H = 1920;
@@ -32,7 +41,8 @@ export type Sabr2DExtendedWorldId =
   | "sabr_stone_steps_clouds"
   | "sabr_lantern_bridge_dusk"
   | "sabr_marble_basin_wudu"
-  | "sabr_dawn_clouds_parting";
+  | "sabr_dawn_clouds_parting"
+  | Sabr2DPack2WorldId;
 
 export const EXTENDED_SABR_2D_WORLDS: readonly Sabr2DExtendedWorldId[] = [
   "sabr_rain_window_contemplation",
@@ -59,6 +69,7 @@ export const EXTENDED_SABR_2D_WORLDS: readonly Sabr2DExtendedWorldId[] = [
   "sabr_lantern_bridge_dusk",
   "sabr_marble_basin_wudu",
   "sabr_dawn_clouds_parting",
+  ...SABR_2D_PACK2_WORLDS,
 ] as const;
 
 export function isExtendedSabr2DWorld(id: string): id is Sabr2DExtendedWorldId {
@@ -99,6 +110,10 @@ export function renderExtendedSabr2DWorld(
   voiceEnergy: number,
   seed = 17,
 ): void {
+  if (isSabr2DPack2World(worldId)) {
+    renderSabr2DPack2World(ctx, worldId, tSec, progress01, voiceEnergy, seed);
+    return;
+  }
   const pulse = 1 + voiceEnergy * 0.08;
 
   if (worldId === "sabr_rain_window_contemplation") {

@@ -349,7 +349,13 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "split_shutter_open" ||
     t === "diagonal_light_slice" ||
     t === "zoom_portal_dive" ||
-    t === "vertical_blinds_reveal"
+    t === "vertical_blinds_reveal" ||
+    t === "radial_clock_sweep" ||
+    t === "checker_mosaic_fade" ||
+    t === "curtain_drop_reveal" ||
+    t === "horizon_split_lift" ||
+    t === "diamond_iris_open" ||
+    t === "wave_ripple_wipe"
   );
 }
 
@@ -659,6 +665,160 @@ export function compositeExtendedCinemaTransition(params: {
       const w = slatW * localE;
       ctx.rect(i * slatW, 0, w + 1, H);
     }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+    return;
+  }
+
+  if (transition === "radial_clock_sweep") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const maxR = Math.hypot(W, H);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5, H * 0.5);
+    ctx.arc(W * 0.5, H * 0.5, maxR, -Math.PI / 2, -Math.PI / 2 + e * Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const edgeAlpha = Math.sin(t * Math.PI) * 0.65;
+    if (edgeAlpha > 0.02) {
+      const ang = -Math.PI / 2 + e * Math.PI * 2;
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = edgeAlpha;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5, H * 0.5);
+      ctx.lineTo(W * 0.5 + Math.cos(ang) * maxR, H * 0.5 + Math.sin(ang) * maxR);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "checker_mosaic_fade") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cols = 6;
+    const rows = 10;
+    const cw = W / cols;
+    const ch = H / rows;
+    ctx.save();
+    ctx.beginPath();
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const order = ((r + c) / (rows + cols - 2)) * 0.55;
+        const localE = clamp01((e - order) / (1 - order));
+        if (localE > 0.01) {
+          const w = cw * localE;
+          const h = ch * localE;
+          ctx.rect(c * cw + (cw - w) * 0.5, r * ch + (ch - h) * 0.5, w + 1, h + 1);
+        }
+      }
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+    return;
+  }
+
+  if (transition === "curtain_drop_reveal") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const dropH = e * H;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, dropH);
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.72;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = rimAlpha;
+      ctx.fillRect(0, dropH - 6, W, 12);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "horizon_split_lift") {
+    const e = easeInOutQuart(t);
+    drawNext();
+    const halfH = (H * 0.5) * (1 - e);
+    if (halfH > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, halfH);
+      ctx.clip();
+      ctx.translate(0, -e * H * 0.5);
+      drawPrev();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, H - halfH, W, halfH);
+      ctx.clip();
+      ctx.translate(0, e * H * 0.5);
+      drawPrev();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "diamond_iris_open") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const rx = e * W * 1.15;
+    const ry = e * H * 1.15;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5, H * 0.5 - ry);
+    ctx.lineTo(W * 0.5 + rx, H * 0.5);
+    ctx.lineTo(W * 0.5, H * 0.5 + ry);
+    ctx.lineTo(W * 0.5 - rx, H * 0.5);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.7;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = rimAlpha;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5, H * 0.5 - ry);
+      ctx.lineTo(W * 0.5 + rx, H * 0.5);
+      ctx.lineTo(W * 0.5, H * 0.5 + ry);
+      ctx.lineTo(W * 0.5 - rx, H * 0.5);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "wave_ripple_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const frontX = -160 + e * (W + 320);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let y = 0; y <= H; y += 64) {
+      const wave = Math.sin(y * 0.0085 + t * Math.PI * 3) * 85;
+      ctx.lineTo(frontX + wave, y);
+    }
+    ctx.lineTo(0, H);
+    ctx.closePath();
     ctx.clip();
     drawNext();
     ctx.restore();
