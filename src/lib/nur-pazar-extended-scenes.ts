@@ -639,7 +639,7 @@ export function drawExtendedNurCinemaScene(
   }
 
   if (sceneId === "autumn_park_bench") {
-    // Golden-ochre European park walkway with drifting autumn maple leaves & wrought iron lamps
+    // Golden-ochre European park walkway with grounded autumn trees, slatted park bench & drifting maple leaves
     const sky = ctx.createLinearGradient(0, 0, 0, floorY);
     sky.addColorStop(0, "#4B5D75");
     sky.addColorStop(0.55, "#CE8A54");
@@ -647,15 +647,36 @@ export function drawExtendedNurCinemaScene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Autumn canopy foliage silhouettes
+    // Distant warm park lawn
+    ctx.fillStyle = "#5B6E46";
+    ctx.fillRect(0, floorY - 110, W, 110);
+
+    // Autumn trees with grounded dark trunks + layered foliage canopies
     const treeCols = ["#B4532A", "#D9772B", "#8F3B24", "#E2A03F"];
-    for (let i = 0; i < 6; i++) {
-      const tx = 90 + i * 195 - (scroll * 0.3);
+    for (let i = 0; i < 5; i++) {
+      const tx = 110 + i * 225 - (scroll * 0.25);
+      const crownY = 760 + (i % 2) * 75;
+      ctx.fillStyle = "#4A2E20";
+      ctx.fillRect(tx - 18, crownY + 80, 36, floorY - crownY - 80);
       ctx.fillStyle = treeCols[i % treeCols.length];
       ctx.beginPath();
-      ctx.arc(tx, 760 + (i % 2) * 90, 175, 0, Math.PI * 2);
+      ctx.arc(tx, crownY, 155, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = treeCols[(i + 1) % treeCols.length];
+      ctx.beginPath();
+      ctx.arc(tx + 55, crownY + 35, 110, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Classic European wooden slatted park bench with dark iron legs (right-center background)
+    const bx = 640;
+    ctx.fillStyle = "#262626";
+    ctx.fillRect(bx + 24, floorY - 125, 14, 125);
+    ctx.fillRect(bx + 292, floorY - 125, 14, 125);
+    ctx.fillStyle = "#8C522E";
+    ctx.fillRect(bx, floorY - 155, 330, 26);
+    ctx.fillRect(bx, floorY - 118, 330, 26);
+    ctx.fillRect(bx - 10, floorY - 76, 350, 22);
 
     // Drifting golden autumn leaves
     for (let l = 0; l < 24; l++) {

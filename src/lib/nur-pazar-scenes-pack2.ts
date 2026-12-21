@@ -87,20 +87,49 @@ export function drawNurCinemaPack2Scene(
 
   if (sceneId === "bakery_croissant_morning") {
     const wall = ctx.createLinearGradient(0, 0, 0, floorY);
-    wall.addColorStop(0, "#FFF3E0");
-    wall.addColorStop(1, "#F2D4B2");
+    wall.addColorStop(0, "#FFF6E9");
+    wall.addColorStop(1, "#F0D5B6");
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Striped bakery awning & brass pastry vitrine
+    // Warm brass pendant lamps over bakery counter
+    for (const lx of [260, 540, 820]) {
+      ctx.strokeStyle = "#5C3D28";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(lx, 0);
+      ctx.lineTo(lx, 560);
+      ctx.stroke();
+      const lg = ctx.createRadialGradient(lx, 600, 12, lx, 600, 165);
+      lg.addColorStop(0, "rgba(255, 224, 152, 0.72)");
+      lg.addColorStop(1, "rgba(255, 224, 152, 0)");
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(lx, 600, 165, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#C97D45";
+      ctx.beginPath();
+      ctx.arc(lx, 580, 44, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Striped Parisian awning framing the pastry showcase
     for (let i = 0; i < 9; i++) {
       ctx.fillStyle = i % 2 === 0 ? "#B85D3B" : "#FAF3EA";
-      ctx.fillRect(i * 120, 320, 120, 120);
+      ctx.fillRect(i * 120, 460, 120, 82);
     }
-    ctx.fillStyle = "#D4A373";
-    ctx.fillRect(100, floorY - 340, W - 200, 340);
-    ctx.fillStyle = "rgba(255, 250, 240, 0.72)";
-    ctx.fillRect(140, floorY - 300, W - 280, 180);
+    // Oak counter + illuminated glass pastry display with golden croissants
+    ctx.fillStyle = "#A46B43";
+    ctx.fillRect(70, floorY - 340, W - 140, 340);
+    ctx.fillStyle = "rgba(255, 250, 240, 0.78)";
+    ctx.fillRect(110, floorY - 305, W - 220, 175);
+    ctx.fillStyle = "#D98A3C";
+    for (let c = 0; c < 6; c++) {
+      ctx.beginPath();
+      ctx.ellipse(190 + c * 138, floorY - 175, 42, 20, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = "#8B5E3C";
     ctx.fillRect(0, floorY, W, H - floorY);
     return;
@@ -172,17 +201,31 @@ export function drawNurCinemaPack2Scene(
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Warm backlit walnut slatted wall panels
-    for (let i = 0; i < 12; i++) {
-      ctx.fillStyle = "#8C6D53";
-      ctx.fillRect(70 + i * 82, 420, 44, floorY - 420);
+    // Sculptural arched travertine cove framing warm walnut acoustic slats
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W * 0.5, 760, 340, Math.PI, 0);
+    ctx.lineTo(W * 0.5 + 340, floorY);
+    ctx.lineTo(W * 0.5 - 340, floorY);
+    ctx.closePath();
+    ctx.fillStyle = "#7D5E45";
+    ctx.fill();
+    ctx.clip();
+    for (let i = 0; i < 14; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "#967458" : "#6E513A";
+      ctx.fillRect(W * 0.5 - 340 + i * 52, 420, 28, floorY - 420);
     }
-    // Soft ambient recessed glow
-    const glow = ctx.createRadialGradient(W * 0.5, 920, 40, W * 0.5, 920, 440);
-    glow.addColorStop(0, "rgba(255, 232, 178, 0.45)");
+    ctx.restore();
+
+    // Soft ambient warm arch rim glow & cream marble lounge bench
+    const glow = ctx.createRadialGradient(W * 0.5, 860, 40, W * 0.5, 860, 420);
+    glow.addColorStop(0, "rgba(255, 232, 178, 0.44)");
     glow.addColorStop(1, "rgba(255, 232, 178, 0)");
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 460, W, 900);
+    ctx.fillRect(0, 440, W, 860);
+
+    ctx.fillStyle = "#E5DED5";
+    ctx.fillRect(210, floorY - 120, W - 420, 42);
     ctx.fillStyle = "#C2B8AC";
     ctx.fillRect(0, floorY, W, H - floorY);
     return;
@@ -204,12 +247,37 @@ export function drawNurCinemaPack2Scene(
       ctx.stroke();
       ctx.strokeRect(i * 360, 740, 360, floorY - 740);
     }
-    // Lush emerald botanical foliage accents
-    ctx.fillStyle = "#2E6F52";
-    for (let p = 0; p < 7; p++) {
-      const px = 90 + p * 150;
+    // Varied terracotta planters with layered swaying botanical fronds
+    const pots = [
+      { x: 140, h: 210 },
+      { x: 460, h: 155 },
+      { x: 860, h: 240 },
+    ];
+    for (let p = 0; p < pots.length; p++) {
+      const pot = pots[p];
+      const sway = Math.sin(tSec * 1.4 + p) * 14;
+      for (let f = -2; f <= 2; f++) {
+        ctx.fillStyle = f % 2 === 0 ? "#2E6F52" : "#3E8E68";
+        ctx.beginPath();
+        ctx.ellipse(
+          pot.x + f * 36 + sway,
+          floorY - 130 - pot.h * 0.55 - Math.abs(f) * 10,
+          36,
+          96,
+          f * 0.34,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
+      // Terracotta pot
+      ctx.fillStyle = "#C46B48";
       ctx.beginPath();
-      ctx.ellipse(px, floorY - 120, 78, 130, Math.sin(tSec + p) * 0.08, 0, Math.PI * 2);
+      ctx.moveTo(pot.x - 62, floorY - 135);
+      ctx.lineTo(pot.x + 62, floorY - 135);
+      ctx.lineTo(pot.x + 48, floorY);
+      ctx.lineTo(pot.x - 48, floorY);
+      ctx.closePath();
       ctx.fill();
     }
     ctx.fillStyle = "#BFA98E";
@@ -363,11 +431,30 @@ export function drawNurCinemaPack2Scene(
   }
 
   if (sceneId === "midcentury_walnut_lounge") {
-    ctx.fillStyle = "#2E4037";
+    ctx.fillStyle = "#263830";
     ctx.fillRect(0, 0, W, floorY);
-    // Warm walnut cabinetry & glowing frosted amber globe lamps
+    // Mid-century fluted walnut credenza with tapered legs, brass pulls & warm ceramic vases
     ctx.fillStyle = "#7D4E31";
-    ctx.fillRect(90, floorY - 460, W - 180, 460);
+    ctx.beginPath();
+    ctx.roundRect(90, floorY - 320, W - 180, 260, 14);
+    ctx.fill();
+    ctx.fillStyle = "#5A351E";
+    for (let d = 0; d < 4; d++) {
+      const dx = 114 + d * 214;
+      ctx.fillRect(dx, floorY - 296, 194, 212);
+      ctx.fillStyle = "#E6B85C";
+      ctx.fillRect(dx + 160, floorY - 210, 10, 44);
+      ctx.fillStyle = "#5A351E";
+    }
+    // Tapered legs
+    ctx.fillStyle = "#462816";
+    ctx.fillRect(150, floorY - 60, 22, 60);
+    ctx.fillRect(W - 172, floorY - 60, 22, 60);
+    // Warm ceramic vessel & amber frosted globe sconces
+    ctx.fillStyle = "#E8D5B8";
+    ctx.beginPath();
+    ctx.ellipse(240, floorY - 365, 36, 52, 0, 0, Math.PI * 2);
+    ctx.fill();
     for (const gx of [240, 840]) {
       const g = ctx.createRadialGradient(gx, 660, 18, gx, 660, 220);
       g.addColorStop(0, "rgba(255, 232, 168, 0.85)");
@@ -471,12 +558,34 @@ export function drawNurCinemaPack2Scene(
   if (sceneId === "sunlit_kitchen_marble_island") {
     ctx.fillStyle = "#F4EFE6";
     ctx.fillRect(0, 0, W, floorY);
-    // Warm cream cabinetry & sunlit window
-    ctx.fillStyle = "#DCEAF2";
-    ctx.fillRect(280, 420, 520, 420);
+    // Framed sunlit kitchen window with crisp mullions & soft sky view
+    const wSky = ctx.createLinearGradient(240, 400, 240, 820);
+    wSky.addColorStop(0, "#8BC6E6");
+    wSky.addColorStop(1, "#EBF7FD");
+    ctx.fillStyle = wSky;
+    ctx.fillRect(240, 400, 600, 420);
+    ctx.strokeStyle = "#8C7A68";
+    ctx.lineWidth = 14;
+    ctx.strokeRect(240, 400, 600, 420);
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(540, 400);
+    ctx.lineTo(540, 820);
+    ctx.moveTo(240, 610);
+    ctx.lineTo(840, 610);
+    ctx.stroke();
+
+    // Cream cabinetry with shaker door panels & brass pulls + Carrara marble island
     ctx.fillStyle = "#E6DCCB";
     ctx.fillRect(0, floorY - 380, W, 380);
-    // Veined white marble countertop edge
+    ctx.strokeStyle = "#C9BBA6";
+    ctx.lineWidth = 6;
+    for (let c = 0; c < 4; c++) {
+      const cx = 36 + c * 260;
+      ctx.strokeRect(cx, floorY - 332, 228, 300);
+      ctx.fillStyle = "#C99A49";
+      ctx.fillRect(cx + 102, floorY - 306, 26, 10);
+    }
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, floorY - 398, W, 32);
     ctx.fillStyle = "#C4A784";

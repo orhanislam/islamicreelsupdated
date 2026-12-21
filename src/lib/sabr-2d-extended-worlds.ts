@@ -724,48 +724,54 @@ export function renderExtendedSabr2DWorld(
       [1, "#081C22"],
     ]);
 
-    // Sweeping sunlit mist rays across gorge
+    // Soft volumetric sunlit mist rays fading smoothly from y=0 (zero hard horizontal top cut!)
     ctx.save();
     for (let i = 0; i < 4; i++) {
       const shift = Math.sin(tSec * 0.75 + i * 1.4) * 140;
-      const g = ctx.createLinearGradient(160 + i * 220 + shift, 360, 300 + i * 200 + shift, 1450);
-      g.addColorStop(0, "rgba(182, 240, 232, 0.24)");
+      const g = ctx.createLinearGradient(160 + i * 220 + shift, 0, 300 + i * 200 + shift, 1480);
+      g.addColorStop(0, "rgba(182, 240, 232, 0)");
+      g.addColorStop(0.32, "rgba(182, 240, 232, 0.20)");
+      g.addColorStop(0.75, "rgba(182, 240, 232, 0.08)");
       g.addColorStop(1, "rgba(182, 240, 232, 0)");
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.moveTo(120 + i * 220 + shift, 360);
-      ctx.lineTo(260 + i * 220 + shift, 360);
+      ctx.moveTo(80 + i * 220 + shift, 0);
+      ctx.lineTo(260 + i * 220 + shift, 0);
       ctx.lineTo(440 + i * 190 + shift, 1520);
       ctx.lineTo(180 + i * 190 + shift, 1520);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Left & right basalt cliff silhouettes
-    ctx.fillStyle = "#0A171E";
+    // Left & right stepped basalt canyon cliffs framing the waterfall
+    ctx.fillStyle = "#09151C";
     ctx.beginPath();
-    ctx.moveTo(0, 560);
-    ctx.lineTo(360, 620);
-    ctx.lineTo(310, 1460);
+    ctx.moveTo(0, 500);
+    ctx.lineTo(240, 540);
+    ctx.lineTo(390, 625);
+    ctx.lineTo(330, 1460);
     ctx.lineTo(0, 1480);
     ctx.closePath();
     ctx.fill();
 
     ctx.beginPath();
-    ctx.moveTo(W, 540);
-    ctx.lineTo(720, 620);
-    ctx.lineTo(770, 1460);
+    ctx.moveTo(W, 480);
+    ctx.lineTo(840, 530);
+    ctx.lineTo(690, 625);
+    ctx.lineTo(750, 1460);
     ctx.lineTo(W, 1480);
     ctx.closePath();
     ctx.fill();
 
     // Flowing central waterfall column + high-velocity falling foam ribbons
-    const fallGrad = ctx.createLinearGradient(350, 600, 730, 1480);
+    const fallGrad = ctx.createLinearGradient(350, 610, 730, 1480);
     fallGrad.addColorStop(0, "#64C8D0");
     fallGrad.addColorStop(0.5, "#B6F0F2");
     fallGrad.addColorStop(1, "#E8FEFF");
     ctx.fillStyle = fallGrad;
-    ctx.fillRect(380, 620, 320, 840);
+    ctx.beginPath();
+    ctx.roundRect(380, 612, 320, 848, 22);
+    ctx.fill();
 
     for (let i = 0; i < 24; i++) {
       const fx = 395 + seeded01(seed, i * 3 + 1) * 290;
@@ -782,7 +788,7 @@ export function renderExtendedSabr2DWorld(
     for (let m = 0; m < 10; m++) {
       const mx = ((m * 165 + tSec * (55 + (m % 3) * 28)) % (W + 300)) - 150;
       const my = 1430 + Math.sin(tSec * 1.4 + m) * 55;
-      const rad = 140 + (m % 3) * 55;
+      const rad = 160 + (m % 3) * 55;
       const mg = ctx.createRadialGradient(mx, my, 15, mx, my, rad);
       mg.addColorStop(0, "rgba(220, 250, 252, 0.52)");
       mg.addColorStop(1, "rgba(220, 250, 252, 0)");
@@ -805,18 +811,22 @@ export function renderExtendedSabr2DWorld(
       [1, "#2A181F"],
     ]);
 
-    // Sweeping illuminated Fajr cloud banks across sky
+    // Soft feathered Fajr cloud strata (scaled full circles so zero clipped oval edges!)
     ctx.save();
-    for (let c = 0; c < 8; c++) {
-      const cx = ((c * 240 + tSec * (72 + (c % 3) * 34)) % (W + 520)) - 260;
-      const cy = 620 + (c % 4) * 155;
-      const cg = ctx.createRadialGradient(cx, cy, 20, cx, cy, 240);
-      cg.addColorStop(0, c % 2 === 0 ? "rgba(255, 214, 134, 0.42)" : "rgba(235, 130, 102, 0.36)");
+    for (let c = 0; c < 7; c++) {
+      const cx = ((c * 260 + tSec * (72 + (c % 3) * 34)) % (W + 640)) - 320;
+      const cy = 660 + (c % 4) * 145;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(2.8, 0.65);
+      const cg = ctx.createRadialGradient(0, 0, 10, 0, 0, 120);
+      cg.addColorStop(0, c % 2 === 0 ? "rgba(255, 214, 134, 0.34)" : "rgba(235, 130, 102, 0.28)");
       cg.addColorStop(1, "rgba(255, 214, 134, 0)");
       ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 280, 72, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, 120, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
     // Rising dawn solar halo pulsing behind minaret
@@ -848,13 +858,17 @@ export function renderExtendedSabr2DWorld(
     ctx.closePath();
     ctx.fill();
 
-    // Glowing golden crescent finial with pulsing glint
-    const glint = 0.65 + 0.35 * Math.sin(tSec * 4.5);
+    // Gracefully upright golden crescent finial with pulsing glint
+    const glint = 0.72 + 0.28 * Math.sin(tSec * 4.5);
+    ctx.save();
+    ctx.translate(768, 594);
+    ctx.rotate(-Math.PI * 0.52);
     ctx.strokeStyle = `rgba(255, 232, 148, ${glint.toFixed(3)})`;
     ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.arc(768, 595, 28, 0.45, Math.PI * 1.85);
+    ctx.arc(0, 0, 26, 0.45, Math.PI * 1.65);
     ctx.stroke();
+    ctx.restore();
     ctx.restore();
     return;
   }
@@ -1388,17 +1402,21 @@ export function renderExtendedSabr2DWorld(
     ctx.closePath();
     ctx.fill();
 
-    // Rapidly rolling valley mist & cloud ribbons
+    // Soft seamless rolling valley mist & cloud ribbons (scaled circles = zero clipped edges!)
     for (let f = 0; f < 10; f++) {
-      const fx = ((f * 230 + tSec * (115 + (f % 3) * 42)) % (W + 520)) - 260;
-      const fy = 1020 + (f % 4) * 165;
-      const fg = ctx.createRadialGradient(fx, fy, 20, fx, fy, 260);
-      fg.addColorStop(0, "rgba(218, 238, 246, 0.54)");
+      const fx = ((f * 230 + tSec * (115 + (f % 3) * 42)) % (W + 640)) - 320;
+      const fy = 1040 + (f % 4) * 165;
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.scale(2.6, 0.72);
+      const fg = ctx.createRadialGradient(0, 0, 12, 0, 0, 145);
+      fg.addColorStop(0, "rgba(218, 238, 246, 0.44)");
       fg.addColorStop(1, "rgba(218, 238, 246, 0)");
       ctx.fillStyle = fg;
       ctx.beginPath();
-      ctx.ellipse(fx, fy, 320, 95, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, 145, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
     // Foreground swaying dark pine ridge
@@ -1478,16 +1496,17 @@ export function renderExtendedSabr2DWorld(
     ]);
 
     ctx.save();
-    // Vertical crepuscular light shafts fanning from top-center sky
+    // Vertical crepuscular light shafts fanning softly from y=0 (zero hard top cutoff!)
     for (let r = 0; r < 5; r++) {
       const sway = Math.sin(tSec * 0.8 + r * 1.1) * 95;
-      const rg = ctx.createLinearGradient(W * 0.5, 420, W * 0.5 + sway, 1580);
-      rg.addColorStop(0, "rgba(255, 236, 174, 0.42)");
+      const rg = ctx.createLinearGradient(W * 0.5, 0, W * 0.5 + sway, 1580);
+      rg.addColorStop(0, "rgba(255, 236, 174, 0)");
+      rg.addColorStop(0.28, "rgba(255, 236, 174, 0.36)");
       rg.addColorStop(1, "rgba(255, 236, 174, 0)");
       ctx.fillStyle = rg;
       ctx.beginPath();
-      ctx.moveTo(W * 0.5 - 60 + (r - 2) * 55, 420);
-      ctx.lineTo(W * 0.5 + 60 + (r - 2) * 55, 420);
+      ctx.moveTo(W * 0.5 - 50 + (r - 2) * 48, 0);
+      ctx.lineTo(W * 0.5 + 50 + (r - 2) * 48, 0);
       ctx.lineTo(W * 0.5 + 260 + (r - 2) * 180 + sway, 1650);
       ctx.lineTo(W * 0.5 - 260 + (r - 2) * 180 + sway, 1650);
       ctx.closePath();
@@ -1506,19 +1525,23 @@ export function renderExtendedSabr2DWorld(
       ctx.fillRect(W * 0.5 - sw * 0.5, sy + sh, sw, 10 + frac * 14);
     }
 
-    // Parting illuminated cloud banks drifting outward left & right
+    // Soft feathered parting illuminated clouds drifting outward left & right
     for (let c = 0; c < 8; c++) {
       const side = c % 2 === 0 ? -1 : 1;
       const drift = ((tSec * (78 + (c % 3) * 28) + c * 95) % 440);
       const cx = W * 0.5 + side * (160 + drift);
       const cy = 860 + (c % 4) * 210;
-      const cg = ctx.createRadialGradient(cx, cy, 18, cx, cy, 230);
-      cg.addColorStop(0, "rgba(255, 240, 212, 0.62)");
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(2.3, 0.78);
+      const cg = ctx.createRadialGradient(0, 0, 12, 0, 0, 130);
+      cg.addColorStop(0, "rgba(255, 240, 212, 0.56)");
       cg.addColorStop(1, "rgba(255, 240, 212, 0)");
       ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 250, 95, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, 130, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
     ctx.restore();
     return;
@@ -1680,18 +1703,29 @@ export function renderExtendedSabr2DWorld(
     ctx.fill();
   }
 
-  // Heavy dark storm cloud curtains sliding steadily apart left & right
-  const slideOffset = openAmt * 310 + Math.sin(tSec * 0.8) * 36;
-  for (let c = 0; c < 6; c++) {
-    const cy = 620 + c * 155;
-    // Left retreating cloud mass
-    ctx.fillStyle = c % 2 === 0 ? "rgba(18, 24, 42, 0.92)" : "rgba(28, 36, 58, 0.86)";
+  // Heavy organic storm cloud banks parting cleanly left & right (feathered volumetric clouds)
+  const slideOffset = openAmt * 290 + Math.sin(tSec * 0.8) * 36;
+  for (let c = 0; c < 5; c++) {
+    const cy = 540 + c * 190;
+    const rad = 290 + (c % 2) * 70;
+    const lx = 170 - slideOffset - (c % 2) * 45;
+    const lg = ctx.createRadialGradient(lx, cy, 40, lx, cy, rad);
+    lg.addColorStop(0, "rgba(15, 21, 38, 0.95)");
+    lg.addColorStop(0.65, "rgba(22, 30, 52, 0.78)");
+    lg.addColorStop(1, "rgba(22, 30, 52, 0)");
+    ctx.fillStyle = lg;
     ctx.beginPath();
-    ctx.ellipse(220 - slideOffset, cy, 340, 118, 0, 0, Math.PI * 2);
+    ctx.arc(lx, cy, rad, 0, Math.PI * 2);
     ctx.fill();
-    // Right retreating cloud mass
+
+    const rx = W - 170 + slideOffset + (c % 2) * 45;
+    const rg = ctx.createRadialGradient(rx, cy, 40, rx, cy, rad);
+    rg.addColorStop(0, "rgba(15, 21, 38, 0.95)");
+    rg.addColorStop(0.65, "rgba(22, 30, 52, 0.78)");
+    rg.addColorStop(1, "rgba(22, 30, 52, 0)");
+    ctx.fillStyle = rg;
     ctx.beginPath();
-    ctx.ellipse(W - 220 + slideOffset, cy, 340, 118, 0, 0, Math.PI * 2);
+    ctx.arc(rx, cy, rad, 0, Math.PI * 2);
     ctx.fill();
   }
 
