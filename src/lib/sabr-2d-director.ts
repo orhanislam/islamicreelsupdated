@@ -166,6 +166,22 @@ const PURE_INANIMATE_WORLDS: ReadonlySet<Sabr2DWorldId> = new Set<Sabr2DWorldId>
   "sabr_cedar_roots_storm",
   "sabr_starry_compass_dunes",
   "sabr_candle_to_dawn_arch",
+  "sabr_mountain_waterfall_mist",
+  "sabr_crescent_minaret_dawn",
+  "sabr_courtyard_colonnade_sun",
+  "sabr_cracked_earth_spring",
+  "sabr_desert_caravan_horizon",
+  "sabr_copper_mirror_clearing",
+  "sabr_qalam_ink_parchment",
+  "sabr_cypress_avenue_rain",
+  "sabr_stained_mihrab_rays",
+  "sabr_night_sea_moonpath",
+  "sabr_alpine_pines_fog",
+  "sabr_sand_dunes_wind_sweep",
+  "sabr_stone_steps_clouds",
+  "sabr_lantern_bridge_dusk",
+  "sabr_marble_basin_wudu",
+  "sabr_dawn_clouds_parting",
 ]);
 
 const SYMBOLIC_SAFE_WORLDS: readonly Sabr2DWorldId[] = [
@@ -185,6 +201,22 @@ const SYMBOLIC_SAFE_WORLDS: readonly Sabr2DWorldId[] = [
   "sabr_cedar_roots_storm",
   "sabr_starry_compass_dunes",
   "sabr_candle_to_dawn_arch",
+  "sabr_mountain_waterfall_mist",
+  "sabr_crescent_minaret_dawn",
+  "sabr_courtyard_colonnade_sun",
+  "sabr_cracked_earth_spring",
+  "sabr_desert_caravan_horizon",
+  "sabr_copper_mirror_clearing",
+  "sabr_qalam_ink_parchment",
+  "sabr_cypress_avenue_rain",
+  "sabr_stained_mihrab_rays",
+  "sabr_night_sea_moonpath",
+  "sabr_alpine_pines_fog",
+  "sabr_sand_dunes_wind_sweep",
+  "sabr_stone_steps_clouds",
+  "sabr_lantern_bridge_dusk",
+  "sabr_marble_basin_wudu",
+  "sabr_dawn_clouds_parting",
   "sabr_void_stage",
   "sabr_scales_crossroads",
   "sabr_mosque_courtyard",
@@ -997,6 +1029,22 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_cedar_roots_storm: [{ action: "stand_humble", prop: "none" }],
   sabr_starry_compass_dunes: [{ action: "stand_humble", prop: "none" }],
   sabr_candle_to_dawn_arch: [{ action: "dua_raised", prop: "none" }],
+  sabr_mountain_waterfall_mist: [{ action: "stand_humble", prop: "none" }],
+  sabr_crescent_minaret_dawn: [{ action: "dua_raised", prop: "none" }],
+  sabr_courtyard_colonnade_sun: [{ action: "stand_humble", prop: "none" }],
+  sabr_cracked_earth_spring: [{ action: "dua_raised", prop: "none" }],
+  sabr_desert_caravan_horizon: [{ action: "stand_humble", prop: "none" }],
+  sabr_copper_mirror_clearing: [{ action: "stand_humble", prop: "none" }],
+  sabr_qalam_ink_parchment: [{ action: "read_mushaf", prop: "mushaf" }],
+  sabr_cypress_avenue_rain: [{ action: "stand_humble", prop: "none" }],
+  sabr_stained_mihrab_rays: [{ action: "dua_raised", prop: "none" }],
+  sabr_night_sea_moonpath: [{ action: "stand_humble", prop: "none" }],
+  sabr_alpine_pines_fog: [{ action: "stand_humble", prop: "none" }],
+  sabr_sand_dunes_wind_sweep: [{ action: "stand_humble", prop: "none" }],
+  sabr_stone_steps_clouds: [{ action: "dua_raised", prop: "none" }],
+  sabr_lantern_bridge_dusk: [{ action: "stand_humble", prop: "none" }],
+  sabr_marble_basin_wudu: [{ action: "dua_raised", prop: "none" }],
+  sabr_dawn_clouds_parting: [{ action: "dua_raised", prop: "none" }],
 };
 
 function pickActionAndProp(
@@ -1154,6 +1202,38 @@ function pickWeatherForBeat(worldId: Sabr2DWorldId, text: string): Sabr2DWeather
     case "sabr_starry_compass_dunes":
       return "stars";
     case "sabr_candle_to_dawn_arch":
+      return "light_rays";
+    case "sabr_mountain_waterfall_mist":
+      return "light_rays";
+    case "sabr_crescent_minaret_dawn":
+      return "glow_motes";
+    case "sabr_courtyard_colonnade_sun":
+      return "light_rays";
+    case "sabr_cracked_earth_spring":
+      return "glow_motes";
+    case "sabr_desert_caravan_horizon":
+      return "stars";
+    case "sabr_copper_mirror_clearing":
+      return "glow_motes";
+    case "sabr_qalam_ink_parchment":
+      return "glow_motes";
+    case "sabr_cypress_avenue_rain":
+      return "rain_storm";
+    case "sabr_stained_mihrab_rays":
+      return "light_rays";
+    case "sabr_night_sea_moonpath":
+      return "stars";
+    case "sabr_alpine_pines_fog":
+      return "wind_leaves";
+    case "sabr_sand_dunes_wind_sweep":
+      return "wind_leaves";
+    case "sabr_stone_steps_clouds":
+      return "light_rays";
+    case "sabr_lantern_bridge_dusk":
+      return "glow_motes";
+    case "sabr_marble_basin_wudu":
+      return "glow_motes";
+    case "sabr_dawn_clouds_parting":
       return "light_rays";
   }
 }
@@ -1671,6 +1751,10 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "match_cut_circle",
     "whip_vertical_rise",
     "ink_paper_dissolve",
+    "split_shutter_open",
+    "diagonal_light_slice",
+    "zoom_portal_dive",
+    "vertical_blinds_reveal",
     "dissolve",
     "whip_slide",
   ];

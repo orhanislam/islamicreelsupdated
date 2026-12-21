@@ -24,13 +24,21 @@ export type DawahLightingMoodId =
   | "obsidian_emerald_night"
   | "misty_dawn_silver"
   | "warm_sandstone_noon"
-  | "storm_cobalt_break";
+  | "storm_cobalt_break"
+  | "deep_sapphire_tahajjud"
+  | "crimson_maghrib_glow"
+  | "jade_sanctuary_calm"
+  | "golden_asr_shadows";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
   | "golden_hour_boulevard"
   | "cool_rainy_editorial"
-  | "warm_boutique_amber";
+  | "warm_boutique_amber"
+  | "pastel_spring_breeze"
+  | "espresso_velvet_evening"
+  | "ocean_mint_daylight"
+  | "nordic_clean_studio";
 
 export type LightingMoodId = DawahLightingMoodId | NurPazarLightingMoodId;
 
@@ -41,6 +49,10 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "misty_dawn_silver",
   "warm_sandstone_noon",
   "storm_cobalt_break",
+  "deep_sapphire_tahajjud",
+  "crimson_maghrib_glow",
+  "jade_sanctuary_calm",
+  "golden_asr_shadows",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -48,6 +60,10 @@ export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
   "golden_hour_boulevard",
   "cool_rainy_editorial",
   "warm_boutique_amber",
+  "pastel_spring_breeze",
+  "espresso_velvet_evening",
+  "ocean_mint_daylight",
+  "nordic_clean_studio",
 ] as const;
 
 export interface LightingMoodGrade {
@@ -65,7 +81,7 @@ export interface LightingMoodGrade {
 }
 
 export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
-  // Dawah 6 cinema moods
+  // Dawah 10 cinema moods
   fajr_indigo_gold: {
     id: "fajr_indigo_gold",
     labelBg: "Предразсъмване (Индиго & Злато)",
@@ -144,8 +160,60 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.52,
     warmthShift: -0.55,
   },
+  deep_sapphire_tahajjud: {
+    id: "deep_sapphire_tahajjud",
+    labelBg: "Сапфирена Нощ (Тахаджуд)",
+    skyTopTint: "#050A1F",
+    skyBottomTint: "#142959",
+    accentGlow: "#C8DEFF",
+    shadowTint: "#030612",
+    fogColor: "rgba(72, 118, 196, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.25,
+    sunAngleRad: -0.72,
+    warmthShift: -0.65,
+  },
+  crimson_maghrib_glow: {
+    id: "crimson_maghrib_glow",
+    labelBg: "Пурпурен Магриб & Златен Хоризонт",
+    skyTopTint: "#230E24",
+    skyBottomTint: "#B84743",
+    accentGlow: "#FFD08A",
+    shadowTint: "#140814",
+    fogColor: "rgba(204, 96, 78, 0.19)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.26,
+    sunAngleRad: 0.55,
+    warmthShift: 0.68,
+  },
+  jade_sanctuary_calm: {
+    id: "jade_sanctuary_calm",
+    labelBg: "Нефритен Покой (Сакина)",
+    skyTopTint: "#081C1B",
+    skyBottomTint: "#1D5950",
+    accentGlow: "#B8F2D6",
+    shadowTint: "#051211",
+    fogColor: "rgba(62, 162, 140, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.18,
+    warmthShift: -0.25,
+  },
+  golden_asr_shadows: {
+    id: "golden_asr_shadows",
+    labelBg: "Златен Следобед (Аср)",
+    skyTopTint: "#29324A",
+    skyBottomTint: "#E5AF58",
+    accentGlow: "#FFE69C",
+    shadowTint: "#1C1810",
+    fogColor: "rgba(235, 182, 92, 0.20)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.25,
+    sunAngleRad: 0.32,
+    warmthShift: 0.65,
+  },
 
-  // Nur Pazar 4 secular lifestyle moods
+  // Nur Pazar 8 secular lifestyle moods
   crisp_morning_latte: {
     id: "crisp_morning_latte",
     labelBg: "Свежа Сутрин (Лате & Слънце)",
@@ -197,6 +265,58 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     overlayAlpha: 0.2,
     sunAngleRad: 0.22,
     warmthShift: 0.62,
+  },
+  pastel_spring_breeze: {
+    id: "pastel_spring_breeze",
+    labelBg: "Пролетен Пастелен Бриз",
+    skyTopTint: "#CBE4F2",
+    skyBottomTint: "#FBE5D6",
+    accentGlow: "#FFF0D6",
+    shadowTint: "#3D4754",
+    fogColor: "rgba(246, 224, 212, 0.15)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.17,
+    sunAngleRad: -0.15,
+    warmthShift: 0.25,
+  },
+  espresso_velvet_evening: {
+    id: "espresso_velvet_evening",
+    labelBg: "Кадифена Вечер (Еспресо & Злато)",
+    skyTopTint: "#211612",
+    skyBottomTint: "#7A4C32",
+    accentGlow: "#F5CA7B",
+    shadowTint: "#140D0A",
+    fogColor: "rgba(182, 118, 68, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.45,
+    warmthShift: 0.58,
+  },
+  ocean_mint_daylight: {
+    id: "ocean_mint_daylight",
+    labelBg: "Морска Свежест & Светлина",
+    skyTopTint: "#5CA4C4",
+    skyBottomTint: "#D7F3F2",
+    accentGlow: "#ECFFFF",
+    shadowTint: "#1B3B4B",
+    fogColor: "rgba(180, 234, 236, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.18,
+    sunAngleRad: -0.3,
+    warmthShift: -0.35,
+  },
+  nordic_clean_studio: {
+    id: "nordic_clean_studio",
+    labelBg: "Чисто Скандинавско Студио",
+    skyTopTint: "#BFCAD6",
+    skyBottomTint: "#F1F5F9",
+    accentGlow: "#FFFFFF",
+    shadowTint: "#334155",
+    fogColor: "rgba(226, 234, 242, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.15,
+    sunAngleRad: 0.05,
+    warmthShift: -0.15,
   },
 };
 
@@ -261,7 +381,11 @@ export type CinemaTransitionId =
   | "light_flare_bloom"
   | "shadow_curtain_sweep"
   | "whip_vertical_rise"
-  | "ink_paper_dissolve";
+  | "ink_paper_dissolve"
+  | "split_shutter_open"
+  | "diagonal_light_slice"
+  | "zoom_portal_dive"
+  | "vertical_blinds_reveal";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -274,6 +398,10 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "shadow_curtain_sweep",
   "whip_vertical_rise",
   "ink_paper_dissolve",
+  "split_shutter_open",
+  "diagonal_light_slice",
+  "zoom_portal_dive",
+  "vertical_blinds_reveal",
 ] as const;
 
 export interface ShotVisualDNA {

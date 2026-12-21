@@ -1,6 +1,6 @@
 /**
- * NUR PAZAR EXTENDED EVERYDAY SCENES (+8 Secular Lifestyle Locations)
- * & 8 SCENT-WORLD 2.5D MACRO BACKDROPS (for Al-Rehab 6ml & Velvet Rug)
+ * NUR PAZAR EXTENDED EVERYDAY SCENES (+20 Secular Lifestyle Locations -> 30 Total)
+ * & 9 SCENT-WORLD 2.5D MACRO BACKDROPS (for Al-Rehab 6ml & Velvet Rug)
  *
  * Strictly 0% religious imagery/text/mosques. 100% deterministic 60fps cel-shaded Canvas 2D.
  */
@@ -16,7 +16,19 @@ export type NurCinemaExtendedSceneId =
   | "barbershop_fresh_cut"
   | "cozy_winter_coat_pocket"
   | "unboxing_courier_doorstep"
-  | "weekend_roadtrip_highway";
+  | "weekend_roadtrip_highway"
+  | "coffee_roastery_counter"
+  | "city_tram_stop_morning"
+  | "rooftop_sunset_lounge"
+  | "modern_bookstore_aisle"
+  | "hotel_lobby_check_in"
+  | "seaside_promenade_breeze"
+  | "coworking_glass_studio"
+  | "autumn_park_bench"
+  | "underground_garage_car"
+  | "minimalist_wardrobe_room"
+  | "weekend_mountain_chalet"
+  | "gift_wrapping_atelier";
 
 export const EXTENDED_NUR_CINEMA_SCENES: readonly NurCinemaExtendedSceneId[] = [
   "gym_locker_refresh",
@@ -27,6 +39,18 @@ export const EXTENDED_NUR_CINEMA_SCENES: readonly NurCinemaExtendedSceneId[] = [
   "cozy_winter_coat_pocket",
   "unboxing_courier_doorstep",
   "weekend_roadtrip_highway",
+  "coffee_roastery_counter",
+  "city_tram_stop_morning",
+  "rooftop_sunset_lounge",
+  "modern_bookstore_aisle",
+  "hotel_lobby_check_in",
+  "seaside_promenade_breeze",
+  "coworking_glass_studio",
+  "autumn_park_bench",
+  "underground_garage_car",
+  "minimalist_wardrobe_room",
+  "weekend_mountain_chalet",
+  "gift_wrapping_atelier",
 ] as const;
 
 export type NurCinemaExtendedActionId =
@@ -59,7 +83,14 @@ export function isExtendedNurStationaryScene(id: string): boolean {
     id === "gym_locker_refresh" ||
     id === "barbershop_fresh_cut" ||
     id === "unboxing_courier_doorstep" ||
-    id === "evening_dinner_terrace"
+    id === "evening_dinner_terrace" ||
+    id === "coffee_roastery_counter" ||
+    id === "rooftop_sunset_lounge" ||
+    id === "hotel_lobby_check_in" ||
+    id === "coworking_glass_studio" ||
+    id === "minimalist_wardrobe_room" ||
+    id === "weekend_mountain_chalet" ||
+    id === "gift_wrapping_atelier"
   );
 }
 
@@ -282,32 +313,477 @@ export function drawExtendedNurCinemaScene(
     return;
   }
 
-  // weekend_roadtrip_highway — sunlit scenic highway vista with passing mountain silhouettes
-  const sky = ctx.createLinearGradient(0, 0, 0, floorY);
-  sky.addColorStop(0, "#1E4470");
-  sky.addColorStop(0.55, "#6CA6CD");
-  sky.addColorStop(1, "#FCE1B4");
-  ctx.fillStyle = sky;
+  if (sceneId === "weekend_roadtrip_highway") {
+    // Sunlit scenic highway vista with passing mountain silhouettes
+    const sky = ctx.createLinearGradient(0, 0, 0, floorY);
+    sky.addColorStop(0, "#1E4470");
+    sky.addColorStop(0.55, "#6CA6CD");
+    sky.addColorStop(1, "#FCE1B4");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Rolling hills
+    ctx.fillStyle = "#3E6B5C";
+    ctx.beginPath();
+    ctx.moveTo(0, floorY);
+    for (let x = 0; x <= W; x += 120) {
+      ctx.lineTo(x, floorY - 190 - Math.sin((x + cameraWorldX * 0.25) * 0.005) * 90);
+    }
+    ctx.lineTo(W, floorY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Clean asphalt road & scrolling dashed road stripe
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    ctx.fillStyle = "#F8FAFC";
+    for (let x = -scroll; x < W + 360; x += 180) {
+      ctx.fillRect(x, floorY + 90, 90, 14);
+    }
+    return;
+  }
+
+  if (sceneId === "coffee_roastery_counter") {
+    // Warm artisan espresso bar with copper pendant lights, brick backsplash & marble counter
+    const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+    wall.addColorStop(0, "#2B1E19");
+    wall.addColorStop(1, "#4D3429");
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, W, floorY);
+
+    // 3 glowing copper pendant lamps
+    for (let i = 0; i < 3; i++) {
+      const lx = 210 + i * 330;
+      ctx.strokeStyle = "#18100C";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(lx, 0);
+      ctx.lineTo(lx, 480);
+      ctx.stroke();
+
+      const glow = ctx.createRadialGradient(lx, 540, 18, lx, 540, 210);
+      glow.addColorStop(0, "rgba(255, 224, 152, 0.72)");
+      glow.addColorStop(1, "rgba(255, 224, 152, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(lx, 540, 210, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#C97D45";
+      ctx.beginPath();
+      ctx.arc(lx, 520, 62, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Walnut shelves & espresso machine silhouette + rising steam
+    ctx.fillStyle = "#3A241A";
+    ctx.fillRect(80, 740, W - 160, 28);
+    ctx.fillStyle = "#94A3B8";
+    ctx.fillRect(160, floorY - 340, 270, 220);
+    ctx.strokeStyle = "rgba(255, 246, 232, 0.42)";
+    ctx.lineWidth = 8;
+    for (let s = 0; s < 3; s++) {
+      const sx = 240 + s * 46;
+      const wave = Math.sin(tSec * 2.2 + s) * 18;
+      ctx.beginPath();
+      ctx.moveTo(sx, floorY - 350);
+      ctx.quadraticCurveTo(sx + wave, floorY - 430, sx - wave, floorY - 520);
+      ctx.stroke();
+    }
+
+    // Cream marble bar counter & warm oak floor
+    ctx.fillStyle = "#EFE6D8";
+    ctx.fillRect(0, floorY - 120, W, 120);
+    ctx.fillStyle = "#7D5438";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    return;
+  }
+
+  if (sceneId === "city_tram_stop_morning") {
+    // Bright European morning avenue with glass tram shelter & passing golden tram silhouette
+    const sky = ctx.createLinearGradient(0, 0, 0, floorY);
+    sky.addColorStop(0, "#386896");
+    sky.addColorStop(0.6, "#93C2DE");
+    sky.addColorStop(1, "#FBE0B4");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Classic European pastel building facades scrolling gently
+    const facades = ["#E8D5C4", "#D8C2B0", "#CBD8E2", "#E4CEB5"];
+    for (let i = -1; i < 5; i++) {
+      const bx = i * 320 - (scroll * 0.6);
+      ctx.fillStyle = facades[((i % 4) + 4) % 4];
+      ctx.fillRect(bx, 540, 305, floorY - 540);
+      ctx.fillStyle = "#5B748C";
+      for (let r = 0; r < 3; r++) {
+        ctx.fillRect(bx + 42, 620 + r * 170, 74, 110);
+        ctx.fillRect(bx + 178, 620 + r * 170, 74, 110);
+      }
+    }
+
+    // Passing sleek yellow city tram across street background
+    const tramX = ((tSec * 260) % (W + 840)) - 420;
+    ctx.fillStyle = "#F4C244";
+    ctx.beginPath();
+    ctx.roundRect(tramX, floorY - 310, 460, 260, 26);
+    ctx.fill();
+    ctx.fillStyle = "#1E3A54";
+    for (let w = 0; w < 4; w++) {
+      ctx.fillRect(tramX + 32 + w * 102, floorY - 265, 82, 112);
+    }
+
+    // Cobblestone sidewalk
+    ctx.fillStyle = "#6B7280";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    return;
+  }
+
+  if (sceneId === "rooftop_sunset_lounge") {
+    // Sleek urban rooftop terrace at coral-amber sunset with glowing overhead string lights
+    const sky = ctx.createLinearGradient(0, 0, 0, floorY);
+    sky.addColorStop(0, "#1C1B3D");
+    sky.addColorStop(0.45, "#873957");
+    sky.addColorStop(0.82, "#EB8252");
+    sky.addColorStop(1, "#FCD281");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Distant city skyline silhouette
+    ctx.fillStyle = "#221A32";
+    const heights = [320, 480, 290, 540, 380, 450, 310, 490];
+    for (let i = 0; i < heights.length; i++) {
+      ctx.fillRect(i * 140, floorY - heights[i], 128, heights[i]);
+    }
+
+    // Glass terrace balustrade & festoon string bulbs
+    ctx.strokeStyle = "#1E1A2A";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 520);
+    ctx.quadraticCurveTo(W * 0.5, 650, W, 520);
+    ctx.stroke();
+    for (let b = 0; b < 9; b++) {
+      const f = b / 8;
+      const bx = f * W;
+      const by = 520 + Math.sin(f * Math.PI) * 68;
+      const glow = 0.72 + 0.28 * Math.sin(tSec * 3.1 + b);
+      ctx.fillStyle = `rgba(255, 232, 152, ${glow.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(bx, by, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Warm timber terrace decking
+    ctx.fillStyle = "#4A3228";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    return;
+  }
+
+  if (sceneId === "modern_bookstore_aisle") {
+    // Warm sunlit oak bookstore shelves with colorful contemporary book spines & brass sconces
+    ctx.fillStyle = "#F4ECE1";
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Tall oak bookcases
+    const spineCols = ["#2F5D62", "#C96F4B", "#D9A441", "#3D4E6B", "#7A4B52", "#52796F"];
+    for (let shelf = 0; shelf < 5; shelf++) {
+      const sy = 440 + shelf * 195;
+      ctx.fillStyle = "#8C5E3C";
+      ctx.fillRect(40, sy + 140, W - 80, 24);
+      for (let b = 0; b < 18; b++) {
+        const bx = 70 + b * 52;
+        const bh = 96 + ((b * 17 + shelf * 23) % 44);
+        ctx.fillStyle = spineCols[(b + shelf) % spineCols.length];
+        ctx.fillRect(bx, sy + 140 - bh, 42, bh);
+      }
+    }
+
+    // Warm reading lamp glow & oak parquet floor
+    const lamp = ctx.createRadialGradient(W * 0.5, 620, 20, W * 0.5, 620, 420);
+    lamp.addColorStop(0, "rgba(255, 224, 150, 0.38)");
+    lamp.addColorStop(1, "rgba(255, 224, 150, 0)");
+    ctx.fillStyle = lamp;
+    ctx.fillRect(0, 200, W, 920);
+    ctx.fillStyle = "#A97B50";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    return;
+  }
+
+  if (sceneId === "hotel_lobby_check_in") {
+    // Contemporary boutique hotel lobby with travertine marble panels & warm brass chandelier
+    const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+    wall.addColorStop(0, "#2C2824");
+    wall.addColorStop(0.55, "#6E6254");
+    wall.addColorStop(1, "#D8CEBE");
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Vertical travertine columns with gold inlays
+    for (let c = 0; c < 4; c++) {
+      const cx = 80 + c * 285;
+      ctx.fillStyle = "#E6DFD3";
+      ctx.fillRect(cx, 320, 120, floorY - 320);
+      ctx.fillStyle = "#D4A852";
+      ctx.fillRect(cx + 56, 320, 8, floorY - 320);
+    }
+
+    // Sculptural chandelier glow
+    const ch = ctx.createRadialGradient(W * 0.5, 440, 24, W * 0.5, 440, 340);
+    ch.addColorStop(0, "rgba(255, 236, 178, 0.78)");
+    ch.addColorStop(1, "rgba(255, 236, 178, 0)");
+    ctx.fillStyle = ch;
+    ctx.beginPath();
+    ctx.arc(W * 0.5, 440, 340, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Polished marble floor
+    ctx.fillStyle = "#C5BCB0";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    return;
+  }
+
+  if (sceneId === "seaside_promenade_breeze") {
+    // Crisp Mediterranean coastal boardwalk with turquoise ocean waves & bright sky
+    const sky = ctx.createLinearGradient(0, 0, 0, floorY);
+    sky.addColorStop(0, "#1E6F9F");
+    sky.addColorStop(0.58, "#7AD2E8");
+    sky.addColorStop(1, "#E4F8FC");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Animated turquoise ocean horizon & rolling foam waves
+    ctx.fillStyle = "#1985A1";
+    ctx.fillRect(0, floorY - 360, W, 360);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+    ctx.lineWidth = 6;
+    for (let w = 0; w < 5; w++) {
+      const wy = floorY - 310 + w * 62;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 60) {
+        const y = wy + Math.sin(x * 0.012 + tSec * 2.4 + w) * 10;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // White coastal handrail & warm cedar boardwalk planks
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fillRect(0, floorY - 140, W, 18);
+    for (let p = -scroll * 0.5; p < W + 180; p += 180) {
+      ctx.fillRect(p, floorY - 140, 14, 140);
+    }
+    ctx.fillStyle = "#C89B6E";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    return;
+  }
+
+  if (sceneId === "coworking_glass_studio") {
+    // Minimalist Scandinavian bright glass studio with botanical greenery & sunlit windows
+    const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+    wall.addColorStop(0, "#DCE6EE");
+    wall.addColorStop(1, "#F5F7FA");
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Floor-to-ceiling black steel loft window grid
+    ctx.fillStyle = "#B8D9EC";
+    ctx.fillRect(90, 380, W - 180, floorY - 380);
+    ctx.strokeStyle = "#1E293B";
+    ctx.lineWidth = 10;
+    for (let gx = 90; gx <= W - 90; gx += 225) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 380);
+      ctx.lineTo(gx, floorY);
+      ctx.stroke();
+    }
+    for (let gy = 380; gy <= floorY; gy += 240) {
+      ctx.beginPath();
+      ctx.moveTo(90, gy);
+      ctx.lineTo(W - 90, gy);
+      ctx.stroke();
+    }
+
+    // Diagonal bright morning sunbeam across studio
+    ctx.fillStyle = "rgba(255, 248, 212, 0.34)";
+    ctx.beginPath();
+    ctx.moveTo(140, 380);
+    ctx.lineTo(480, 380);
+    ctx.lineTo(840, floorY);
+    ctx.lineTo(390, floorY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Pale birch wood studio floor
+    ctx.fillStyle = "#D8C7AE";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    return;
+  }
+
+  if (sceneId === "autumn_park_bench") {
+    // Golden-ochre European park walkway with drifting autumn maple leaves & wrought iron lamps
+    const sky = ctx.createLinearGradient(0, 0, 0, floorY);
+    sky.addColorStop(0, "#4B5D75");
+    sky.addColorStop(0.55, "#CE8A54");
+    sky.addColorStop(1, "#F5CA82");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Autumn canopy foliage silhouettes
+    const treeCols = ["#B4532A", "#D9772B", "#8F3B24", "#E2A03F"];
+    for (let i = 0; i < 6; i++) {
+      const tx = 90 + i * 195 - (scroll * 0.3);
+      ctx.fillStyle = treeCols[i % treeCols.length];
+      ctx.beginPath();
+      ctx.arc(tx, 760 + (i % 2) * 90, 175, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Drifting golden autumn leaves
+    for (let l = 0; l < 24; l++) {
+      const lx = ((seeded01(31, l * 2) * W + tSec * (65 + (l % 4) * 20)) % (W + 80)) - 40;
+      const ly = ((seeded01(31, l * 2 + 1) * floorY + tSec * (70 + (l % 3) * 25)) % floorY);
+      ctx.fillStyle = l % 2 === 0 ? "#E06D32" : "#F3B649";
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, 14, 7, tSec + l, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Park stone pathway
+    ctx.fillStyle = "#78716C";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    return;
+  }
+
+  if (sceneId === "underground_garage_car") {
+    // Clean architectural concrete parking deck with cool white LED ceiling strips
+    ctx.fillStyle = "#1E242D";
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Concrete structural pillars & overhead LED light bars
+    for (let i = 0; i < 4; i++) {
+      const lx = 110 + i * 260;
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(lx, 360, 84, floorY - 360);
+      ctx.fillStyle = "#F59E0B";
+      ctx.fillRect(lx, floorY - 240, 84, 38);
+    }
+    for (let b = 0; b < 3; b++) {
+      const by = 420 + b * 110;
+      ctx.fillStyle = "#E2F2FF";
+      ctx.fillRect(140 + b * 70, by, W - 280 - b * 140, 18);
+    }
+
+    // Sleek glossy dark epoxy garage floor with reflections
+    ctx.fillStyle = "#2A323E";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    ctx.fillStyle = "rgba(226, 242, 255, 0.16)";
+    ctx.fillRect(210, floorY + 38, W - 420, 26);
+    return;
+  }
+
+  if (sceneId === "minimalist_wardrobe_room") {
+    // Warm beige boutique walk-in closet with illuminated walnut shelves & soft linen drapes
+    ctx.fillStyle = "#EAE2D6";
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Illuminated walnut shelving niches
+    for (let col = 0; col < 3; col++) {
+      const cx = 75 + col * 320;
+      ctx.fillStyle = "#5C4030";
+      ctx.fillRect(cx, 380, 290, floorY - 380);
+      for (let row = 0; row < 4; row++) {
+        const ry = 430 + row * 225;
+        ctx.fillStyle = "#FFF4DB";
+        ctx.fillRect(cx + 16, ry, 258, 12);
+        // Neatly folded knitwear blocks
+        ctx.fillStyle = row % 2 === 0 ? "#D6C5B3" : "#475569";
+        ctx.beginPath();
+        ctx.roundRect(cx + 46, ry + 110, 198, 72, 12);
+        ctx.fill();
+      }
+    }
+
+    // Soft cream wool rug over oak floor
+    ctx.fillStyle = "#C7B299";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    return;
+  }
+
+  if (sceneId === "weekend_mountain_chalet") {
+    // Cozy Nordic timber cabin with panoramic snowy alpine window & warm fireplace glow
+    ctx.fillStyle = "#5A3A28";
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Wide panoramic mountain window
+    const winSky = ctx.createLinearGradient(140, 420, 140, 1180);
+    winSky.addColorStop(0, "#244C74");
+    winSky.addColorStop(0.65, "#9AC7E4");
+    winSky.addColorStop(1, "#F2F7FA");
+    ctx.fillStyle = winSky;
+    ctx.fillRect(120, 420, W - 240, 740);
+
+    // Snowy mountain peaks inside window
+    ctx.fillStyle = "#E2EDF5";
+    ctx.beginPath();
+    ctx.moveTo(120, 1160);
+    ctx.lineTo(360, 720);
+    ctx.lineTo(580, 960);
+    ctx.lineTo(790, 680);
+    ctx.lineTo(W - 120, 1160);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "#3A2216";
+    ctx.lineWidth = 18;
+    ctx.strokeRect(120, 420, W - 240, 740);
+
+    // Pulsing warm hearth light wash along cabin floor
+    const hearth = ctx.createRadialGradient(W * 0.5, floorY, 20, W * 0.5, floorY, 480);
+    hearth.addColorStop(0, `rgba(255, 182, 92, ${(0.34 + 0.08 * Math.sin(tSec * 4.5)).toFixed(3)})`);
+    hearth.addColorStop(1, "rgba(255, 182, 92, 0)");
+    ctx.fillStyle = hearth;
+    ctx.fillRect(0, floorY - 260, W, 520);
+
+    ctx.fillStyle = "#7D5236";
+    ctx.fillRect(0, floorY, W, H - floorY);
+    return;
+  }
+
+  // gift_wrapping_atelier — boutique cream & pastel ribbon gift studio (perfect for -2€ gift bundle promos!)
+  const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+  wall.addColorStop(0, "#F7EDE2");
+  wall.addColorStop(1, "#EDD9C4");
+  ctx.fillStyle = wall;
   ctx.fillRect(0, 0, W, floorY);
 
-  // Rolling hills
-  ctx.fillStyle = "#3E6B5C";
-  ctx.beginPath();
-  ctx.moveTo(0, floorY);
-  for (let x = 0; x <= W; x += 120) {
-    ctx.lineTo(x, floorY - 190 - Math.sin((x + cameraWorldX * 0.25) * 0.005) * 90);
+  // Wall rack of satin ribbon spools
+  const ribbonCols = ["#D4A373", "#84A98C", "#B5838D", "#52796F", "#E9C46A", "#457B9D"];
+  ctx.fillStyle = "#6F4E37";
+  ctx.fillRect(110, 620, W - 220, 16);
+  ctx.fillRect(110, 840, W - 220, 16);
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = ribbonCols[i];
+    ctx.beginPath();
+    ctx.roundRect(145 + i * 135, 540, 96, 150, 18);
+    ctx.fill();
+    ctx.fillStyle = ribbonCols[(i + 2) % ribbonCols.length];
+    ctx.beginPath();
+    ctx.roundRect(145 + i * 135, 760, 96, 150, 18);
+    ctx.fill();
   }
-  ctx.lineTo(W, floorY);
-  ctx.closePath();
-  ctx.fill();
 
-  // Clean asphalt road & scrolling dashed road stripe
-  ctx.fillStyle = "#334155";
+  // Warm craft table & linen gift box silhouettes
+  ctx.fillStyle = "#C9A27B";
+  ctx.fillRect(0, floorY - 120, W, 120);
+  ctx.fillStyle = "#FAF3EB";
+  ctx.fillRect(140, floorY - 250, 190, 130);
+  ctx.fillStyle = "#D4A373";
+  ctx.fillRect(225, floorY - 250, 20, 130);
+
+  ctx.fillStyle = "#9C7A5B";
   ctx.fillRect(0, floorY, W, H - floorY);
-  ctx.fillStyle = "#F8FAFC";
-  for (let x = -scroll; x < W + 360; x += 180) {
-    ctx.fillRect(x, floorY + 90, 90, 14);
-  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

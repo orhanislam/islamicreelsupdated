@@ -1,5 +1,5 @@
 /**
- * SABR 2D EXTENDED LIVING WORLDS (+8 Signature 60fps Salafi Halal Worlds)
+ * SABR 2D EXTENDED LIVING WORLDS (+24 Signature 60fps Salafi Halal Worlds -> 40 Total)
  *
  * 100% deterministic (zero Math.random()), 100% inanimate sacred-safe worlds
  * (zero faces, zero animals/birds/insects, dark top safe-zone band y=0..460 for crisp captions).
@@ -16,7 +16,23 @@ export type Sabr2DExtendedWorldId =
   | "sabr_lighthouse_dark_sea"
   | "sabr_cedar_roots_storm"
   | "sabr_starry_compass_dunes"
-  | "sabr_candle_to_dawn_arch";
+  | "sabr_candle_to_dawn_arch"
+  | "sabr_mountain_waterfall_mist"
+  | "sabr_crescent_minaret_dawn"
+  | "sabr_courtyard_colonnade_sun"
+  | "sabr_cracked_earth_spring"
+  | "sabr_desert_caravan_horizon"
+  | "sabr_copper_mirror_clearing"
+  | "sabr_qalam_ink_parchment"
+  | "sabr_cypress_avenue_rain"
+  | "sabr_stained_mihrab_rays"
+  | "sabr_night_sea_moonpath"
+  | "sabr_alpine_pines_fog"
+  | "sabr_sand_dunes_wind_sweep"
+  | "sabr_stone_steps_clouds"
+  | "sabr_lantern_bridge_dusk"
+  | "sabr_marble_basin_wudu"
+  | "sabr_dawn_clouds_parting";
 
 export const EXTENDED_SABR_2D_WORLDS: readonly Sabr2DExtendedWorldId[] = [
   "sabr_rain_window_contemplation",
@@ -27,6 +43,22 @@ export const EXTENDED_SABR_2D_WORLDS: readonly Sabr2DExtendedWorldId[] = [
   "sabr_cedar_roots_storm",
   "sabr_starry_compass_dunes",
   "sabr_candle_to_dawn_arch",
+  "sabr_mountain_waterfall_mist",
+  "sabr_crescent_minaret_dawn",
+  "sabr_courtyard_colonnade_sun",
+  "sabr_cracked_earth_spring",
+  "sabr_desert_caravan_horizon",
+  "sabr_copper_mirror_clearing",
+  "sabr_qalam_ink_parchment",
+  "sabr_cypress_avenue_rain",
+  "sabr_stained_mihrab_rays",
+  "sabr_night_sea_moonpath",
+  "sabr_alpine_pines_fog",
+  "sabr_sand_dunes_wind_sweep",
+  "sabr_stone_steps_clouds",
+  "sabr_lantern_bridge_dusk",
+  "sabr_marble_basin_wudu",
+  "sabr_dawn_clouds_parting",
 ] as const;
 
 export function isExtendedSabr2DWorld(id: string): id is Sabr2DExtendedWorldId {
@@ -594,74 +626,1071 @@ export function renderExtendedSabr2DWorld(
     return;
   }
 
-  // Default: sabr_candle_to_dawn_arch — trembling candle giving way to golden Fajr sunrise through arch
-  const dawnMix = Math.min(1, progress01 * 0.85 + 0.15);
+  if (worldId === "sabr_candle_to_dawn_arch") {
+    // Trembling candle giving way to golden Fajr sunrise through arch
+    const dawnMix = Math.min(1, progress01 * 0.85 + 0.15);
+    fillSky(ctx, [
+      [0, "#0A0E1E"],
+      [0.45, dawnMix > 0.5 ? "#352C4D" : "#181B33"],
+      [0.75, dawnMix > 0.5 ? "#DF944E" : "#6E4A39"],
+      [1, "#161114"],
+    ]);
+
+    // Dawn glow surging through central arch
+    const dawnGlow = ctx.createRadialGradient(
+      W * 0.5,
+      1180,
+      40,
+      W * 0.5,
+      1180,
+      440 + dawnMix * 280,
+    );
+    dawnGlow.addColorStop(0, `rgba(255, 232, 168, ${(0.35 + dawnMix * 0.5).toFixed(3)})`);
+    dawnGlow.addColorStop(0.55, `rgba(236, 154, 78, ${(0.18 + dawnMix * 0.25).toFixed(3)})`);
+    dawnGlow.addColorStop(1, "rgba(236, 154, 78, 0)");
+    ctx.fillStyle = dawnGlow;
+    ctx.fillRect(0, 560, W, 1180);
+
+    // Stone sanctuary arch framing the radiant Fajr sunrise opening
+    ctx.save();
+    ctx.fillStyle = "#110E14";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(W, 0);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    {
+      const cx = W * 0.5;
+      const baseY = 1480;
+      const halfW = 310;
+      const archH = 820;
+      const topY = baseY - archH;
+      const shoulderY = topY + archH * 0.36;
+      ctx.moveTo(cx + halfW, baseY);
+      ctx.lineTo(cx + halfW, shoulderY);
+      ctx.quadraticCurveTo(cx + halfW * 0.92, topY + archH * 0.1, cx, topY);
+      ctx.quadraticCurveTo(cx - halfW * 0.92, topY + archH * 0.1, cx - halfW, shoulderY);
+      ctx.lineTo(cx - halfW, baseY);
+      ctx.closePath();
+    }
+    ctx.fill("evenodd");
+
+    // Warm stone floor reflection
+    ctx.fillStyle = "#1D161A";
+    ctx.fillRect(0, 1475, W, H - 1475);
+    ctx.fillStyle = `rgba(255, 214, 134, ${(0.14 + dawnMix * 0.18).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5 - 260, 1475);
+    ctx.lineTo(W * 0.5 + 260, 1475);
+    ctx.lineTo(W * 0.5 + 420, H);
+    ctx.lineTo(W * 0.5 - 420, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Small pillar candle in foreground niche
+    ctx.fillStyle = "#F0DEC0";
+    ctx.fillRect(W * 0.5 - 18, 1390, 36, 86);
+    const f = Math.sin(tSec * 10.2) * 2.8;
+    ctx.fillStyle = "#FFE28A";
+    ctx.beginPath();
+    ctx.ellipse(W * 0.5 + f * 0.3, 1372, 9, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_mountain_waterfall_mist") {
+    // Cascading turquoise alpine waterfall plunging between dark basalt cliffs into billowing mist
+    fillSky(ctx, [
+      [0, "#07141C"],
+      [0.36, "#0F2B38"],
+      [0.68, "#1B4B59"],
+      [1, "#081C22"],
+    ]);
+
+    // Sweeping sunlit mist rays across gorge
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const shift = Math.sin(tSec * 0.75 + i * 1.4) * 140;
+      const g = ctx.createLinearGradient(160 + i * 220 + shift, 360, 300 + i * 200 + shift, 1450);
+      g.addColorStop(0, "rgba(182, 240, 232, 0.24)");
+      g.addColorStop(1, "rgba(182, 240, 232, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(120 + i * 220 + shift, 360);
+      ctx.lineTo(260 + i * 220 + shift, 360);
+      ctx.lineTo(440 + i * 190 + shift, 1520);
+      ctx.lineTo(180 + i * 190 + shift, 1520);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Left & right basalt cliff silhouettes
+    ctx.fillStyle = "#0A171E";
+    ctx.beginPath();
+    ctx.moveTo(0, 560);
+    ctx.lineTo(360, 620);
+    ctx.lineTo(310, 1460);
+    ctx.lineTo(0, 1480);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(W, 540);
+    ctx.lineTo(720, 620);
+    ctx.lineTo(770, 1460);
+    ctx.lineTo(W, 1480);
+    ctx.closePath();
+    ctx.fill();
+
+    // Flowing central waterfall column + high-velocity falling foam ribbons
+    const fallGrad = ctx.createLinearGradient(350, 600, 730, 1480);
+    fallGrad.addColorStop(0, "#64C8D0");
+    fallGrad.addColorStop(0.5, "#B6F0F2");
+    fallGrad.addColorStop(1, "#E8FEFF");
+    ctx.fillStyle = fallGrad;
+    ctx.fillRect(380, 620, 320, 840);
+
+    for (let i = 0; i < 24; i++) {
+      const fx = 395 + seeded01(seed, i * 3 + 1) * 290;
+      const speed = 380 + (i % 5) * 95;
+      const fy = 620 + ((seeded01(seed, i * 3 + 2) * 840 + tSec * speed) % 840);
+      const fh = 75 + (i % 4) * 35;
+      ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.68)" : "rgba(120,218,228,0.52)";
+      ctx.fillRect(fx, fy, 12 + (i % 3) * 6, Math.min(fh, 1460 - fy));
+    }
+
+    // Swirling pool & billowing rising mist clouds at waterfall base
+    ctx.fillStyle = "#0B2933";
+    ctx.fillRect(0, 1440, W, H - 1440);
+    for (let m = 0; m < 10; m++) {
+      const mx = ((m * 165 + tSec * (55 + (m % 3) * 28)) % (W + 300)) - 150;
+      const my = 1430 + Math.sin(tSec * 1.4 + m) * 55;
+      const rad = 140 + (m % 3) * 55;
+      const mg = ctx.createRadialGradient(mx, my, 15, mx, my, rad);
+      mg.addColorStop(0, "rgba(220, 250, 252, 0.52)");
+      mg.addColorStop(1, "rgba(220, 250, 252, 0)");
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(mx, my, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_crescent_minaret_dawn") {
+    // Carved stone minaret & dome silhouette rising into sweeping amber-violet Fajr clouds
+    fillSky(ctx, [
+      [0, "#090D24"],
+      [0.34, "#1E224A"],
+      [0.64, "#A84E44"],
+      [0.84, "#F2AE5C"],
+      [1, "#2A181F"],
+    ]);
+
+    // Sweeping illuminated Fajr cloud banks across sky
+    ctx.save();
+    for (let c = 0; c < 8; c++) {
+      const cx = ((c * 240 + tSec * (72 + (c % 3) * 34)) % (W + 520)) - 260;
+      const cy = 620 + (c % 4) * 155;
+      const cg = ctx.createRadialGradient(cx, cy, 20, cx, cy, 240);
+      cg.addColorStop(0, c % 2 === 0 ? "rgba(255, 214, 134, 0.42)" : "rgba(235, 130, 102, 0.36)");
+      cg.addColorStop(1, "rgba(255, 214, 134, 0)");
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 280, 72, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Rising dawn solar halo pulsing behind minaret
+    const sunY = 1360 - progress01 * 180;
+    const sunG = ctx.createRadialGradient(W * 0.5, sunY, 30, W * 0.5, sunY, 520 * pulse);
+    sunG.addColorStop(0, "rgba(255, 244, 198, 0.82)");
+    sunG.addColorStop(0.45, "rgba(246, 174, 84, 0.34)");
+    sunG.addColorStop(1, "rgba(246, 174, 84, 0)");
+    ctx.fillStyle = sunG;
+    ctx.fillRect(0, 500, W, 1200);
+
+    // Mosque dome & slender carved minaret silhouette
+    ctx.fillStyle = "#120D1A";
+    ctx.beginPath();
+    ctx.arc(340, 1520, 260, Math.PI, 0);
+    ctx.lineTo(600, H);
+    ctx.lineTo(80, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Minaret tower (right-center)
+    ctx.fillRect(720, 790, 96, 1130);
+    ctx.fillRect(694, 980, 148, 36);
+    ctx.fillRect(700, 1200, 136, 34);
+    ctx.beginPath();
+    ctx.moveTo(720, 790);
+    ctx.lineTo(768, 635);
+    ctx.lineTo(816, 790);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing golden crescent finial with pulsing glint
+    const glint = 0.65 + 0.35 * Math.sin(tSec * 4.5);
+    ctx.strokeStyle = `rgba(255, 232, 148, ${glint.toFixed(3)})`;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(768, 595, 28, 0.45, Math.PI * 1.85);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_courtyard_colonnade_sun") {
+    // Andalusian sandstone colonnade with sweeping diagonal golden sunbeams & shifting floor light
+    fillSky(ctx, [
+      [0, "#121018"],
+      [0.32, "#291E1A"],
+      [0.65, "#6E4A2E"],
+      [1, "#1C1410"],
+    ]);
+
+    ctx.save();
+    // Repeating sunlit stone arches in perspective
+    const slide = Math.sin(tSec * 0.65) * 44;
+    for (let i = 0; i < 4; i++) {
+      const ax = 120 + i * 280;
+      const archG = ctx.createLinearGradient(ax, 540, ax, 1440);
+      archG.addColorStop(0, "#E7B46A");
+      archG.addColorStop(1, "#FBE0A4");
+      ctx.fillStyle = archG;
+      drawPointedArchPath(ctx, ax + 110, 1430, 102, 760);
+      ctx.fill();
+
+      // Diagonal sunbeam shaft sweeping across marble floor
+      const beamG = ctx.createLinearGradient(ax + 80, 760, ax + 240 + slide, H);
+      beamG.addColorStop(0, "rgba(255, 235, 168, 0.44)");
+      beamG.addColorStop(1, "rgba(255, 212, 128, 0.05)");
+      ctx.fillStyle = beamG;
+      ctx.beginPath();
+      ctx.moveTo(ax + 30, 740);
+      ctx.lineTo(ax + 190, 740);
+      ctx.lineTo(ax + 360 + slide * 2.2, H);
+      ctx.lineTo(ax + 120 + slide * 2.2, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Marble floor with animated geometric light tiles
+    ctx.fillStyle = "#261B16";
+    ctx.fillRect(0, 1430, W, H - 1430);
+    for (let i = 0; i < 6; i++) {
+      const fx = ((i * 220 + tSec * 70) % (W + 240)) - 120;
+      ctx.fillStyle = "rgba(255, 224, 152, 0.28)";
+      ctx.beginPath();
+      ctx.moveTo(fx, 1430);
+      ctx.lineTo(fx + 140, 1430);
+      ctx.lineTo(fx + 290, H);
+      ctx.lineTo(fx + 90, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_cracked_earth_spring") {
+    // Dry cracked desert earth opening into a crystal turquoise spring with expanding ripples & emerald leaves
+    fillSky(ctx, [
+      [0, "#0D131E"],
+      [0.36, "#2A2422"],
+      [0.64, "#5E432C"],
+      [1, "#2A1E15"],
+    ]);
+
+    ctx.save();
+    // Parched desert floor
+    ctx.fillStyle = "#4A3321";
+    ctx.fillRect(0, 900, W, H - 900);
+    ctx.strokeStyle = "#24160D";
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5, 1340);
+      ctx.lineTo(W * 0.5 + Math.cos(ang) * 580, 1340 + Math.sin(ang) * 320);
+      ctx.stroke();
+    }
+
+    // Expanding crystal turquoise spring pool at center
+    const poolR = 160 + ((tSec * 85) % 280);
+    const waterG = ctx.createRadialGradient(W * 0.5, 1340, 20, W * 0.5, 1340, 380);
+    waterG.addColorStop(0, "#9CF6F0");
+    waterG.addColorStop(0.55, "#2FA8B0");
+    waterG.addColorStop(1, "rgba(28, 122, 132, 0)");
+    ctx.fillStyle = waterG;
+    ctx.beginPath();
+    ctx.ellipse(W * 0.5, 1340, 390, 200, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated concentric ripple rings
+    for (let r = 0; r < 6; r++) {
+      const prog = ((tSec * 0.58 + r / 6) % 1);
+      ctx.strokeStyle = `rgba(218, 255, 252, ${((1 - prog) * 0.78).toFixed(3)})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(W * 0.5, 1340, 60 + prog * 360, 32 + prog * 185, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Rising water shimmer column & sprouting emerald botanical stems around spring
+    const mistG = ctx.createRadialGradient(W * 0.5, 1180, 10, W * 0.5, 1180, poolR);
+    mistG.addColorStop(0, "rgba(170, 250, 240, 0.34)");
+    mistG.addColorStop(1, "rgba(170, 250, 240, 0)");
+    ctx.fillStyle = mistG;
+    ctx.fillRect(0, 600, W, 900);
+
+    ctx.strokeStyle = "#3BC984";
+    ctx.fillStyle = "#52E09B";
+    ctx.lineWidth = 6;
+    for (let s = -3; s <= 3; s++) {
+      if (s === 0) continue;
+      const bx = W * 0.5 + s * 105;
+      const sway = Math.sin(tSec * 2.2 + s) * 22;
+      const hGrow = 120 + 60 * Math.sin(tSec * 1.1 + Math.abs(s));
+      ctx.beginPath();
+      ctx.moveTo(bx, 1400);
+      ctx.quadraticCurveTo(bx + sway, 1400 - hGrow * 0.5, bx + sway * 1.4, 1400 - hGrow);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(bx + sway * 1.4, 1400 - hGrow, 22, 10, sway * 0.02, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_desert_caravan_horizon") {
+    // Vast amber twilight desert ridges with sweeping warm cloud strata and distant glowing sanctuary beacons (0 animals/people)
+    fillSky(ctx, [
+      [0, "#0A0C20"],
+      [0.36, "#2D1D3B"],
+      [0.66, "#B65A3C"],
+      [0.85, "#F2B362"],
+      [1, "#2A150E"],
+    ]);
+
+    ctx.save();
+    // Moving glowing twilight dust & cloud bands
+    for (let i = 0; i < 8; i++) {
+      const bx = ((i * 260 + tSec * (80 + (i % 3) * 35)) % (W + 600)) - 300;
+      const by = 580 + (i % 4) * 140;
+      const bg = ctx.createRadialGradient(bx, by, 15, bx, by, 260);
+      bg.addColorStop(0, "rgba(255, 206, 132, 0.34)");
+      bg.addColorStop(1, "rgba(255, 206, 132, 0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.ellipse(bx, by, 300, 62, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Layered rolling desert dunes shifting gently in parallax
+    const duneColors = ["#7A3E24", "#552816", "#2D140B"];
+    for (let layer = 0; layer < 3; layer++) {
+      const baseY = 1220 + layer * 185;
+      const phase = tSec * (0.45 + layer * 0.35);
+      ctx.fillStyle = duneColors[layer];
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 36) {
+        const y = baseY + Math.sin(x * 0.0055 + phase + layer * 2.1) * (54 + layer * 22);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Distant warm brass lantern beacons glowing along the ridge
+    for (let b = 0; b < 5; b++) {
+      const lx = 180 + b * 185;
+      const ly = 1215 + Math.sin(lx * 0.0055 + tSec * 0.45) * 44;
+      const rad = 52 + 24 * Math.sin(tSec * 3.4 + b * 1.2);
+      const lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, rad);
+      lg.addColorStop(0, "rgba(255, 240, 172, 0.92)");
+      lg.addColorStop(1, "rgba(255, 190, 90, 0)");
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(lx, ly, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_copper_mirror_clearing") {
+    // Octagonal ornate brass mirror clearing of mist to reflect pure golden dawn light
+    fillSky(ctx, [
+      [0, "#0A0C16"],
+      [0.45, "#191F2E"],
+      [0.8, "#2E2520"],
+      [1, "#0E0B0D"],
+    ]);
+
+    ctx.save();
+    const cx = W * 0.5;
+    const cy = 1120;
+    const r = 340;
+
+    // Radiant golden aura behind octagonal frame
+    const aura = ctx.createRadialGradient(cx, cy, 80, cx, cy, 520 * pulse);
+    aura.addColorStop(0, "rgba(248, 206, 114, 0.48)");
+    aura.addColorStop(1, "rgba(248, 206, 114, 0)");
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 560, W, 1140);
+
+    // Draw octagonal mirror clip
+    const drawOctagon = (radius: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        const px = cx + Math.cos(a) * radius;
+        const py = cy + Math.sin(a) * radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    // Copper outer rim
+    ctx.fillStyle = "#B87A3E";
+    drawOctagon(r + 24);
+    ctx.fill();
+
+    // Inner gleaming mirror surface + sweeping specular sheen
+    ctx.save();
+    drawOctagon(r);
+    ctx.clip();
+    const mGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    mGrad.addColorStop(0, "#1D3648");
+    mGrad.addColorStop(0.5, "#74B8C4");
+    mGrad.addColorStop(1, "#F7DCA0");
+    ctx.fillStyle = mGrad;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+    // Sweeping light sheen bar & dissipating fog clouds inside mirror
+    const sweep = ((tSec * 290) % (r * 3)) - r * 1.5;
+    ctx.fillStyle = "rgba(255, 250, 224, 0.52)";
+    ctx.beginPath();
+    ctx.moveTo(cx + sweep - 90, cy - r);
+    ctx.lineTo(cx + sweep + 50, cy - r);
+    ctx.lineTo(cx + sweep - 120, cy + r);
+    ctx.lineTo(cx + sweep - 260, cy + r);
+    ctx.closePath();
+    ctx.fill();
+
+    for (let m = 0; m < 6; m++) {
+      const mx = cx - r + ((m * 160 + tSec * (95 + m * 18)) % (r * 2.5));
+      const my = cy - 190 + (m % 3) * 185;
+      const mg = ctx.createRadialGradient(mx, my, 12, mx, my, 150);
+      mg.addColorStop(0, "rgba(22, 26, 36, 0.56)");
+      mg.addColorStop(1, "rgba(22, 26, 36, 0)");
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(mx, my, 150, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_qalam_ink_parchment") {
+    // Illuminated antique parchment scroll with golden geometric margin & floating luminous ink sparks (zero hands)
+    fillSky(ctx, [
+      [0, "#0D0A0B"],
+      [0.42, "#221712"],
+      [0.78, "#3B261B"],
+      [1, "#160E0A"],
+    ]);
+
+    ctx.save();
+    // Warm candlelight pool sweeping gently across parchment desk
+    const glowX = W * 0.5 + Math.sin(tSec * 1.2) * 140;
+    const deskGlow = ctx.createRadialGradient(glowX, 1140, 40, glowX, 1140, 560);
+    deskGlow.addColorStop(0, "rgba(255, 218, 132, 0.55)");
+    deskGlow.addColorStop(0.55, "rgba(204, 134, 60, 0.22)");
+    deskGlow.addColorStop(1, "rgba(204, 134, 60, 0)");
+    ctx.fillStyle = deskGlow;
+    ctx.fillRect(0, 520, W, 1240);
+
+    // Parchment sheet with ornate gold double border
+    ctx.fillStyle = "#EAD6B0";
+    ctx.beginPath();
+    ctx.roundRect(140, 680, 800, 940, 22);
+    ctx.fill();
+    ctx.strokeStyle = "#B88432";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(174, 714, 732, 872);
+
+    // Animated golden calligraphic-style light strokes unfolding smoothly line by line
+    for (let line = 0; line < 7; line++) {
+      const ly = 820 + line * 102;
+      const linePhase = ((tSec * 0.55 + line * 0.14) % 1);
+      const lineW = 180 + linePhase * 420;
+      const grad = ctx.createLinearGradient(840 - lineW, ly, 840, ly);
+      grad.addColorStop(0, "rgba(184, 132, 50, 0.18)");
+      grad.addColorStop(0.7, "#3A2312");
+      grad.addColorStop(1, "#D89A38");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(840 - lineW, ly, lineW, 18, 9);
+      ctx.fill();
+    }
+
+    // Rising golden motes above parchment
+    for (let i = 0; i < 22; i++) {
+      const mx = 160 + seeded01(seed, i * 3 + 1) * 760;
+      const my = 1580 - ((seeded01(seed, i * 3 + 2) * 900 + tSec * (110 + (i % 4) * 32)) % 920);
+      ctx.fillStyle = "rgba(255, 232, 152, 0.72)";
+      ctx.beginPath();
+      ctx.arc(mx, my, 4 + (i % 4) * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_cypress_avenue_rain") {
+    // Wind-swaying dark emerald cypress trees along a wet stone path under diagonal silver rainfall
+    fillSky(ctx, [
+      [0, "#071017"],
+      [0.38, "#10242E"],
+      [0.72, "#1D3B46"],
+      [1, "#0B161C"],
+    ]);
+
+    ctx.save();
+    // Perspective wet cobblestone avenue
+    ctx.fillStyle = "#16242C";
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5 - 90, 960);
+    ctx.lineTo(W * 0.5 + 90, 960);
+    ctx.lineTo(W * 0.5 + 460, H);
+    ctx.lineTo(W * 0.5 - 460, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Expanding raindrop puddle ripples on stone path
+    for (let p = 0; p < 8; p++) {
+      const prog = (tSec * 0.75 + p * 0.17) % 1;
+      const px = W * 0.5 + (seeded01(seed, p * 4 + 1) - 0.5) * 420;
+      const py = 1140 + seeded01(seed, p * 4 + 2) * 620;
+      ctx.strokeStyle = `rgba(176, 224, 240, ${((1 - prog) * 0.58).toFixed(3)})`;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.ellipse(px, py, 12 + prog * 92, 5 + prog * 34, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Swaying left & right cypress tree silhouettes
+    for (let i = 0; i < 5; i++) {
+      const depth = i / 4;
+      const treeH = 260 + depth * 420;
+      const treeW = 48 + depth * 64;
+      const baseY = 1040 + depth * 560;
+      const sway = Math.sin(tSec * 2.1 + i * 0.9) * (16 + depth * 28);
+      for (const side of [-1, 1]) {
+        const tx = W * 0.5 + side * (145 + depth * 330);
+        ctx.fillStyle = i % 2 === 0 ? "#091B19" : "#0E2924";
+        ctx.beginPath();
+        ctx.moveTo(tx - treeW, baseY);
+        ctx.quadraticCurveTo(tx - treeW * 0.7 + sway * 0.5, baseY - treeH * 0.55, tx + sway, baseY - treeH);
+        ctx.quadraticCurveTo(tx + treeW * 0.7 + sway * 0.5, baseY - treeH * 0.55, tx + treeW, baseY);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Diagonal sweeping silver rainfall sheets
+    ctx.strokeStyle = "rgba(195, 232, 248, 0.44)";
+    ctx.lineWidth = 3;
+    for (let r = 0; r < 68; r++) {
+      const rx = seeded01(seed, r * 3 + 1) * (W + 200);
+      const ry = ((seeded01(seed, r * 3 + 2) * H + tSec * (780 + (r % 5) * 110)) % (H + 220)) - 110;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 44, ry + 110);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_stained_mihrab_rays") {
+    // Jewel-toned geometric stained-glass mihrab casting sweeping emerald/sapphire/gold sunbeams
+    fillSky(ctx, [
+      [0, "#090B14"],
+      [0.45, "#141826"],
+      [0.8, "#1F1B24"],
+      [1, "#0B0A10"],
+    ]);
+
+    ctx.save();
+    const cx = W * 0.5;
+    // Glowing stained-glass pointed arch window
+    const winG = ctx.createLinearGradient(cx, 560, cx, 1340);
+    winG.addColorStop(0, "#1E78B4");
+    winG.addColorStop(0.5, "#1CA684");
+    winG.addColorStop(1, "#F0B64A");
+    ctx.fillStyle = winG;
+    drawPointedArchPath(ctx, cx, 1340, 260, 760);
+    ctx.fill();
+
+    // Rotating 8-point rosette stained glass lattice inside arch
+    ctx.save();
+    ctx.translate(cx, 920);
+    ctx.rotate(tSec * 0.25);
+    ctx.strokeStyle = "rgba(14, 16, 26, 0.85)";
+    ctx.lineWidth = 10;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * 230, Math.sin(a) * 230);
+      ctx.stroke();
+    }
+    ctx.strokeRect(-140, -140, 280, 280);
+    ctx.rotate(Math.PI / 4);
+    ctx.strokeRect(-140, -140, 280, 280);
+    ctx.restore();
+
+    // Sweeping jewel-toned volumetric light rays pouring onto prayer hall floor
+    const rayColors = [
+      "rgba(66, 178, 245, 0.36)",
+      "rgba(42, 214, 168, 0.36)",
+      "rgba(255, 206, 98, 0.42)",
+    ];
+    ctx.globalCompositeOperation = "screen";
+    for (let i = 0; i < 3; i++) {
+      const swing = Math.sin(tSec * 0.85 + i * 1.3) * 170;
+      const rg = ctx.createLinearGradient(cx, 820, cx + swing, H);
+      rg.addColorStop(0, rayColors[i]);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(cx - 120 + i * 80, 780);
+      ctx.lineTo(cx - 20 + i * 80, 780);
+      ctx.lineTo(cx + 220 + swing + i * 95, H);
+      ctx.lineTo(cx - 180 + swing + i * 95, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_night_sea_moonpath") {
+    // Deep sapphire ocean under crescent moonlight with rolling waves and shimmering silver moonpath
+    fillSky(ctx, [
+      [0, "#050A18"],
+      [0.42, "#0C1B38"],
+      [0.62, "#17345E"],
+      [1, "#061124"],
+    ]);
+
+    ctx.save();
+    // Twinkling stars
+    for (let s = 0; s < 40; s++) {
+      const sx = seeded01(seed, s * 2 + 1) * W;
+      const sy = 440 + seeded01(seed, s * 2 + 2) * 520;
+      const a = 0.35 + 0.55 * Math.sin(tSec * 2.8 + s * 1.4);
+      ctx.fillStyle = `rgba(225, 240, 255, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.5 + (s % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Glowing moon orb above horizon
+    const moonG = ctx.createRadialGradient(W * 0.5, 860, 24, W * 0.5, 860, 260 * pulse);
+    moonG.addColorStop(0, "rgba(242, 249, 255, 0.96)");
+    moonG.addColorStop(0.35, "rgba(148, 198, 245, 0.36)");
+    moonG.addColorStop(1, "rgba(148, 198, 245, 0)");
+    ctx.fillStyle = moonG;
+    ctx.beginPath();
+    ctx.arc(W * 0.5, 860, 260 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rolling layered dark-blue ocean swells
+    const waveCols = ["#0F2C52", "#0B2242", "#081933", "#051024"];
+    for (let w = 0; w < 4; w++) {
+      const wy = 1090 + w * 195;
+      ctx.fillStyle = waveCols[w];
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 30) {
+        const y = wy + Math.sin(x * 0.011 + tSec * (1.8 + w * 0.55) + w * 1.7) * (26 + w * 10);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Dancing liquid-silver moonpath shimmer bars across ocean surface
+    for (let b = 0; b < 24; b++) {
+      const frac = b / 24;
+      const by = 1090 + frac * 790;
+      const bw = 90 + frac * 340 + Math.sin(tSec * 3.5 + b * 0.9) * 58;
+      const bx = W * 0.5 - bw * 0.5 + Math.sin(tSec * 2.4 + b * 1.3) * 45;
+      ctx.fillStyle = `rgba(220, 242, 255, ${(0.22 + 0.36 * (1 - frac * 0.4)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, 10 + frac * 12, 6);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_alpine_pines_fog") {
+    // Layered misty mountain peaks and swaying pine silhouettes with rolling silver valley fog
+    fillSky(ctx, [
+      [0, "#0A121C"],
+      [0.38, "#1A2E3F"],
+      [0.68, "#45687C"],
+      [1, "#0E1A22"],
+    ]);
+
+    ctx.save();
+    // Distant mountain range
+    ctx.fillStyle = "#162A38";
+    ctx.beginPath();
+    ctx.moveTo(0, 1260);
+    ctx.lineTo(240, 820);
+    ctx.lineTo(520, 1040);
+    ctx.lineTo(810, 760);
+    ctx.lineTo(W, 1080);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Rapidly rolling valley mist & cloud ribbons
+    for (let f = 0; f < 10; f++) {
+      const fx = ((f * 230 + tSec * (115 + (f % 3) * 42)) % (W + 520)) - 260;
+      const fy = 1020 + (f % 4) * 165;
+      const fg = ctx.createRadialGradient(fx, fy, 20, fx, fy, 260);
+      fg.addColorStop(0, "rgba(218, 238, 246, 0.54)");
+      fg.addColorStop(1, "rgba(218, 238, 246, 0)");
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, 320, 95, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Foreground swaying dark pine ridge
+    ctx.fillStyle = "#08141A";
+    for (let p = 0; p < 11; p++) {
+      const px = p * 108;
+      const ph = 280 + (p % 3) * 110;
+      const sway = Math.sin(tSec * 1.9 + p * 0.8) * 20;
+      ctx.beginPath();
+      ctx.moveTo(px - 68, H);
+      ctx.lineTo(px + sway, H - ph - 140);
+      ctx.lineTo(px + 68, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_sand_dunes_wind_sweep") {
+    // Sculpted sunlit Sahara dunes with high-speed streaming golden sand ribbons across crests
+    fillSky(ctx, [
+      [0, "#101222"],
+      [0.34, "#3A2C35"],
+      [0.62, "#C87A3E"],
+      [0.82, "#F2BA68"],
+      [1, "#4A2712"],
+    ]);
+
+    ctx.save();
+    // Layered warm dunes
+    const layers = [
+      { y: 1120, amp: 80, col: "#B96E36" },
+      { y: 1340, amp: 95, col: "#8E4A20" },
+      { y: 1580, amp: 70, col: "#54270F" },
+    ];
+    for (let i = 0; i < layers.length; i++) {
+      const L = layers[i];
+      ctx.fillStyle = L.col;
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 36) {
+        const y = L.y + Math.sin(x * 0.0045 + i * 2.2 + tSec * 0.35) * L.amp;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Dramatic wind-swept golden sand ribbons streaming horizontally
+    for (let s = 0; s < 18; s++) {
+      const sx = ((s * 145 + tSec * (340 + (s % 4) * 90)) % (W + 460)) - 230;
+      const sy = 960 + seeded01(seed, s * 3 + 1) * 760;
+      const sg = ctx.createLinearGradient(sx, sy, sx + 320, sy);
+      sg.addColorStop(0, "rgba(255, 224, 152, 0)");
+      sg.addColorStop(0.5, "rgba(255, 224, 152, 0.56)");
+      sg.addColorStop(1, "rgba(255, 224, 152, 0)");
+      ctx.strokeStyle = sg;
+      ctx.lineWidth = 10 + (s % 3) * 6;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + 160, sy - 24 * Math.sin(tSec * 2 + s), sx + 320, sy + 8);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_stone_steps_clouds") {
+    // Monumental ascending stone stairway rising into radiant parting golden clouds
+    fillSky(ctx, [
+      [0, "#0A1024"],
+      [0.36, "#1E3056"],
+      [0.68, "#82645E"],
+      [1, "#2A1E24"],
+    ]);
+
+    ctx.save();
+    // Vertical crepuscular light shafts fanning from top-center sky
+    for (let r = 0; r < 5; r++) {
+      const sway = Math.sin(tSec * 0.8 + r * 1.1) * 95;
+      const rg = ctx.createLinearGradient(W * 0.5, 420, W * 0.5 + sway, 1580);
+      rg.addColorStop(0, "rgba(255, 236, 174, 0.42)");
+      rg.addColorStop(1, "rgba(255, 236, 174, 0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 - 60 + (r - 2) * 55, 420);
+      ctx.lineTo(W * 0.5 + 60 + (r - 2) * 55, 420);
+      ctx.lineTo(W * 0.5 + 260 + (r - 2) * 180 + sway, 1650);
+      ctx.lineTo(W * 0.5 - 260 + (r - 2) * 180 + sway, 1650);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Ascending marble/sandstone steps in central perspective
+    for (let step = 0; step < 12; step++) {
+      const frac = step / 11;
+      const sy = 960 + frac * 840;
+      const sw = 180 + frac * 760;
+      const sh = 24 + frac * 42;
+      ctx.fillStyle = step % 2 === 0 ? "#D8C6A8" : "#BFA886";
+      ctx.fillRect(W * 0.5 - sw * 0.5, sy, sw, sh);
+      ctx.fillStyle = "#4A3D32";
+      ctx.fillRect(W * 0.5 - sw * 0.5, sy + sh, sw, 10 + frac * 14);
+    }
+
+    // Parting illuminated cloud banks drifting outward left & right
+    for (let c = 0; c < 8; c++) {
+      const side = c % 2 === 0 ? -1 : 1;
+      const drift = ((tSec * (78 + (c % 3) * 28) + c * 95) % 440);
+      const cx = W * 0.5 + side * (160 + drift);
+      const cy = 860 + (c % 4) * 210;
+      const cg = ctx.createRadialGradient(cx, cy, 18, cx, cy, 230);
+      cg.addColorStop(0, "rgba(255, 240, 212, 0.62)");
+      cg.addColorStop(1, "rgba(255, 240, 212, 0)");
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 250, 95, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_lantern_bridge_dusk") {
+    // Stone arch bridge over a rushing Maghrib river lined with glowing swaying brass lanterns
+    fillSky(ctx, [
+      [0, "#0A0C1D"],
+      [0.36, "#2A1B3A"],
+      [0.64, "#8E3E44"],
+      [0.82, "#DF8B4C"],
+      [1, "#0C1829"],
+    ]);
+
+    ctx.save();
+    // Flowing dusk river below bridge
+    ctx.fillStyle = "#10233A";
+    ctx.fillRect(0, 1280, W, H - 1280);
+    for (let r = 0; r < 18; r++) {
+      const rx = ((r * 135 + tSec * (160 + (r % 4) * 45)) % (W + 300)) - 150;
+      const ry = 1320 + (r % 6) * 95;
+      ctx.fillStyle = r % 2 === 0 ? "rgba(248, 178, 98, 0.42)" : "rgba(130, 188, 230, 0.28)";
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, 180 + (r % 3) * 70, 12, 6);
+      ctx.fill();
+    }
+
+    // Arched stone bridge silhouette
+    ctx.fillStyle = "#14111A";
+    ctx.beginPath();
+    ctx.moveTo(0, 1080);
+    ctx.quadraticCurveTo(W * 0.5, 920, W, 1080);
+    ctx.lineTo(W, 1340);
+    ctx.lineTo(840, 1340);
+    ctx.arc(W * 0.5, 1340, 300, 0, Math.PI, true);
+    ctx.lineTo(0, 1340);
+    ctx.closePath();
+    ctx.fill();
+
+    // 5 glowing warm brass lanterns along bridge parapet + dancing river reflections
+    for (let i = 0; i < 5; i++) {
+      const lx = 150 + i * 195;
+      const ly = 995 - Math.sin((i / 4) * Math.PI) * 75;
+      const sway = Math.sin(tSec * 2.4 + i) * 14;
+      const halo = ctx.createRadialGradient(lx + sway, ly, 8, lx + sway, ly, 125 * pulse);
+      halo.addColorStop(0, "rgba(255, 236, 156, 0.92)");
+      halo.addColorStop(0.5, "rgba(245, 162, 66, 0.36)");
+      halo.addColorStop(1, "rgba(245, 162, 66, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(lx + sway, ly, 125 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Shimmering vertical water reflection column
+      ctx.fillStyle = "rgba(255, 206, 114, 0.34)";
+      ctx.beginPath();
+      ctx.roundRect(lx - 18 + sway * 1.4, 1350, 36, 460, 18);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (worldId === "sabr_marble_basin_wudu") {
+    // Carved white marble shadirvan fountain with pouring arching turquoise water stream & expanding ripples
+    fillSky(ctx, [
+      [0, "#081218"],
+      [0.42, "#132930"],
+      [0.74, "#1F424A"],
+      [1, "#0B191E"],
+    ]);
+
+    ctx.save();
+    // Carved marble courtyard wall backdrop
+    ctx.fillStyle = "#172E34";
+    ctx.fillRect(0, 560, W, 860);
+
+    // Sculpted white marble octagonal shadirvan basin
+    ctx.fillStyle = "#E4E8E6";
+    ctx.beginPath();
+    ctx.ellipse(W * 0.5, 1430, 420, 180, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1E7484";
+    ctx.beginPath();
+    ctx.ellipse(W * 0.5, 1425, 365, 145, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Central marble spout pedestal
+    ctx.fillStyle = "#D4DCD8";
+    ctx.fillRect(W * 0.5 - 52, 920, 104, 480);
+
+    // 4 continuously arching glistening turquoise water jets pouring into basin
+    ctx.strokeStyle = "rgba(182, 248, 252, 0.85)";
+    ctx.lineWidth = 14;
+    ctx.lineCap = "round";
+    for (const dir of [-1, 1]) {
+      for (const tier of [0, 1]) {
+        const y0 = 980 + tier * 120;
+        const spread = 170 + tier * 95 + Math.sin(tSec * 5 + tier) * 14;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5 + dir * 48, y0);
+        ctx.quadraticCurveTo(W * 0.5 + dir * (spread * 0.72), y0 - 20, W * 0.5 + dir * spread, 1420);
+        ctx.stroke();
+      }
+    }
+
+    // Animated falling glistening droplets & concentric basin ripples
+    for (let d = 0; d < 24; d++) {
+      const side = d % 2 === 0 ? -1 : 1;
+      const frac = ((tSec * 1.15 + d * 0.13) % 1);
+      const dx = W * 0.5 + side * (52 + frac * 220);
+      const dy = 980 + frac * frac * 440;
+      ctx.fillStyle = "rgba(232, 255, 255, 0.9)";
+      ctx.beginPath();
+      ctx.arc(dx, dy, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (let r = 0; r < 6; r++) {
+      const prog = ((tSec * 0.72 + r / 6) % 1);
+      ctx.strokeStyle = `rgba(218, 255, 254, ${((1 - prog) * 0.76).toFixed(3)})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(W * 0.5, 1425, 45 + prog * 315, 18 + prog * 122, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Default: sabr_dawn_clouds_parting — dark slate storm clouds parting horizontally to reveal blazing Fajr sunrise
+  const openAmt = Math.min(1, 0.25 + progress01 * 0.75);
   fillSky(ctx, [
-    [0, "#0A0E1E"],
-    [0.45, dawnMix > 0.5 ? "#352C4D" : "#181B33"],
-    [0.75, dawnMix > 0.5 ? "#DF944E" : "#6E4A39"],
-    [1, "#161114"],
+    [0, "#090F20"],
+    [0.36, "#202A4A"],
+    [0.64, "#DE8744"],
+    [0.82, "#FFE08C"],
+    [1, "#18141E"],
   ]);
 
-  // Dawn glow surging through central arch
-  const dawnGlow = ctx.createRadialGradient(
-    W * 0.5,
-    1180,
-    40,
-    W * 0.5,
-    1180,
-    440 + dawnMix * 280,
-  );
-  dawnGlow.addColorStop(0, `rgba(255, 232, 168, ${(0.35 + dawnMix * 0.5).toFixed(3)})`);
-  dawnGlow.addColorStop(0.55, `rgba(236, 154, 78, ${(0.18 + dawnMix * 0.25).toFixed(3)})`);
-  dawnGlow.addColorStop(1, "rgba(236, 154, 78, 0)");
-  ctx.fillStyle = dawnGlow;
-  ctx.fillRect(0, 560, W, 1180);
-
-  // Stone sanctuary arch framing the radiant Fajr sunrise opening
   ctx.save();
-  ctx.fillStyle = "#110E14";
+  // Blazing golden sunrise crepuscular fan
+  const burst = ctx.createRadialGradient(W * 0.5, 1280, 30, W * 0.5, 1280, 620 * pulse);
+  burst.addColorStop(0, "rgba(255, 248, 206, 0.96)");
+  burst.addColorStop(0.45, "rgba(248, 178, 84, 0.45)");
+  burst.addColorStop(1, "rgba(248, 178, 84, 0)");
+  ctx.fillStyle = burst;
+  ctx.fillRect(0, 520, W, 1260);
+
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI * 0.88 + (i / 6) * (Math.PI * 0.76) + Math.sin(tSec * 0.9 + i) * 0.05;
+    ctx.fillStyle = "rgba(255, 236, 166, 0.24)";
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5, 1280);
+    ctx.lineTo(W * 0.5 + Math.cos(a - 0.06) * 980, 1280 + Math.sin(a - 0.06) * 980);
+    ctx.lineTo(W * 0.5 + Math.cos(a + 0.06) * 980, 1280 + Math.sin(a + 0.06) * 980);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Heavy dark storm cloud curtains sliding steadily apart left & right
+  const slideOffset = openAmt * 310 + Math.sin(tSec * 0.8) * 36;
+  for (let c = 0; c < 6; c++) {
+    const cy = 620 + c * 155;
+    // Left retreating cloud mass
+    ctx.fillStyle = c % 2 === 0 ? "rgba(18, 24, 42, 0.92)" : "rgba(28, 36, 58, 0.86)";
+    ctx.beginPath();
+    ctx.ellipse(220 - slideOffset, cy, 340, 118, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Right retreating cloud mass
+    ctx.beginPath();
+    ctx.ellipse(W - 220 + slideOffset, cy, 340, 118, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Dark mountain horizon silhouette at bottom
+  ctx.fillStyle = "#100E18";
   ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(W, 0);
+  ctx.moveTo(0, 1520);
+  ctx.lineTo(290, 1410);
+  ctx.lineTo(560, 1490);
+  ctx.lineTo(840, 1390);
+  ctx.lineTo(W, 1510);
   ctx.lineTo(W, H);
   ctx.lineTo(0, H);
   ctx.closePath();
-  {
-    const cx = W * 0.5;
-    const baseY = 1480;
-    const halfW = 310;
-    const archH = 820;
-    const topY = baseY - archH;
-    const shoulderY = topY + archH * 0.36;
-    ctx.moveTo(cx + halfW, baseY);
-    ctx.lineTo(cx + halfW, shoulderY);
-    ctx.quadraticCurveTo(cx + halfW * 0.92, topY + archH * 0.1, cx, topY);
-    ctx.quadraticCurveTo(cx - halfW * 0.92, topY + archH * 0.1, cx - halfW, shoulderY);
-    ctx.lineTo(cx - halfW, baseY);
-    ctx.closePath();
-  }
-  ctx.fill("evenodd");
-
-  // Warm stone floor reflection
-  ctx.fillStyle = "#1D161A";
-  ctx.fillRect(0, 1475, W, H - 1475);
-  ctx.fillStyle = `rgba(255, 214, 134, ${(0.14 + dawnMix * 0.18).toFixed(3)})`;
-  ctx.beginPath();
-  ctx.moveTo(W * 0.5 - 260, 1475);
-  ctx.lineTo(W * 0.5 + 260, 1475);
-  ctx.lineTo(W * 0.5 + 420, H);
-  ctx.lineTo(W * 0.5 - 420, H);
-  ctx.closePath();
-  ctx.fill();
-
-  // Small pillar candle in foreground niche
-  ctx.fillStyle = "#F0DEC0";
-  ctx.fillRect(W * 0.5 - 18, 1390, 36, 86);
-  const f = Math.sin(tSec * 10.2) * 2.8;
-  ctx.fillStyle = "#FFE28A";
-  ctx.beginPath();
-  ctx.ellipse(W * 0.5 + f * 0.3, 1372, 9, 19, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }

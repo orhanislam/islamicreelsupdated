@@ -42,20 +42,23 @@ import { evaluateViralHalalScorecard } from "../viral-halal-scorecard";
 async function run() {
   console.log("🧪 Starting PRO Creative Uniqueness Genome 50-Video Verification Suite...");
 
-  // 1. Verify expanded Dawah Taxonomy (80+ authentic Salafi topics, zero Ibn Uthaymeen)
+  // 1. Verify expanded Dawah Taxonomy (120+ authentic Salafi topics, zero Ibn Uthaymeen)
   const taxonomy = getTawheedTaxonomy();
-  assert.ok(taxonomy.length >= 80, `Expected >= 80 Salafi topics, got ${taxonomy.length}`);
+  assert.ok(taxonomy.length >= 120, `Expected >= 120 Salafi topics, got ${taxonomy.length}`);
   const taxonomyJson = JSON.stringify(taxonomy);
   assert.ok(
     !/усеймин|uthaymeen/i.test(taxonomyJson),
     "Taxonomy must respect user rule: zero Ibn Uthaymeen references",
   );
-  assert.equal(ALL_SABR_2D_WORLDS.length, 24, "Expected 24 total Sabr 2D worlds (16 + 8 new)");
-  assert.equal(ALL_NUR_CINEMA_SCENES.length, 18, "Expected 18 total Nur Pazar scenes (10 + 8 new)");
+  assert.equal(ALL_SABR_2D_WORLDS.length, 40, "Expected 40 total Sabr 2D worlds (16 + 24 extended)");
+  assert.equal(ALL_NUR_CINEMA_SCENES.length, 30, "Expected 30 total Nur Pazar scenes (10 + 20 extended)");
+  assert.equal(DAWAH_LIGHTING_MOODS.length, 10, "Expected 10 Dawah cinema lighting moods");
+  assert.equal(NUR_PAZAR_LIGHTING_MOODS.length, 8, "Expected 8 Nur Pazar lighting moods");
+  assert.equal(ALL_CINEMA_TRANSITIONS.length, 14, "Expected 14 total cinema transitions");
   assert.equal(GOOGLE_FLOW_STYLES.length, 8, "Expected 8 Google Flow Salafi styles");
   assert.ok(FLOW_CINEMA_LENSES.length >= 6, "Expected >= 6 optical cinema lenses");
   console.log(
-    `✅ 1. Inventory verified: ${taxonomy.length} Salafi topics, ${ALL_SABR_2D_WORLDS.length} Sabr 2D worlds, ${ALL_NUR_CINEMA_SCENES.length} Nur Pazar scenes, ${GOOGLE_FLOW_STYLES.length} Flow styles.`,
+    `✅ 1. Inventory verified: ${taxonomy.length} Salafi topics, ${ALL_SABR_2D_WORLDS.length} Sabr 2D worlds, ${ALL_NUR_CINEMA_SCENES.length} Nur Pazar scenes, ${DAWAH_LIGHTING_MOODS.length}+${NUR_PAZAR_LIGHTING_MOODS.length} lighting moods, ${ALL_CINEMA_TRANSITIONS.length} transitions.`,
   );
 
   // 2. Simulate 30 consecutive Dawah videos with rolling ledger
@@ -276,7 +279,7 @@ async function run() {
     "✅ 4. 20 consecutive Nur Pazar commercial videos passed: 0% religion, 100% honest live prices, 0 opening/combo collisions!",
   );
 
-  // 5. Pixel-render all 8 new Sabr 2D worlds + extended transitions & compute distinct pHashes
+  // 5. Pixel-render all 24 extended Sabr 2D worlds + all 10 extended transitions & compute distinct pHashes
   const canvas = createCanvas(1080, 1920);
   const ctx = canvas.getContext("2d");
   const sabrHashes = new Set<string>();
@@ -284,7 +287,7 @@ async function run() {
   for (let i = 0; i < EXTENDED_SABR_2D_WORLDS.length; i++) {
     const wId = EXTENDED_SABR_2D_WORLDS[i];
     const prevWorld = EXTENDED_SABR_2D_WORLDS[(i + EXTENDED_SABR_2D_WORLDS.length - 1) % EXTENDED_SABR_2D_WORLDS.length];
-    const transition = ALL_CINEMA_TRANSITIONS[4 + (i % 6)]; // test all 6 new extended transitions!
+    const transition = ALL_CINEMA_TRANSITIONS[4 + (i % (ALL_CINEMA_TRANSITIONS.length - 4))]; // test all 10 extended transitions!
     const mood = DAWAH_LIGHTING_MOODS[i % DAWAH_LIGHTING_MOODS.length];
 
     const plan = {
@@ -341,14 +344,14 @@ async function run() {
     sabrHashes.add(hash);
   }
   assert.ok(
-    sabrHashes.size >= 7,
-    `Expected distinct perceptual hashes across 8 new Sabr worlds, got ${sabrHashes.size}`,
+    sabrHashes.size >= 22,
+    `Expected >= 22 distinct perceptual hashes across 24 extended Sabr worlds, got ${sabrHashes.size}`,
   );
   console.log(
-    `✅ 5. All 8 new Sabr 2D worlds + 6 extended transitions pixel-rendered cleanly (${sabrHashes.size}/8 distinct pHashes).`,
+    `✅ 5. All ${EXTENDED_SABR_2D_WORLDS.length} extended Sabr 2D worlds + 10 extended transitions pixel-rendered cleanly (${sabrHashes.size}/${EXTENDED_SABR_2D_WORLDS.length} distinct pHashes).`,
   );
 
-  // 6. Pixel-render all 8 new Nur Pazar scenes + Scent-World backdrops
+  // 6. Pixel-render all 20 extended Nur Pazar scenes + Scent-World backdrops
   const nurHashes = new Set<string>();
   for (let i = 0; i < EXTENDED_NUR_CINEMA_SCENES.length; i++) {
     const sceneId = EXTENDED_NUR_CINEMA_SCENES[i];
@@ -383,13 +386,16 @@ async function run() {
     assert.notEqual(hash, "0000000000000000", `Nur scene ${sceneId} rendered blank`);
     nurHashes.add(hash);
   }
-  assert.ok(nurHashes.size >= 7, `Expected distinct pHashes across 8 new Nur scenes, got ${nurHashes.size}`);
+  assert.ok(
+    nurHashes.size >= 18,
+    `Expected >= 18 distinct pHashes across 20 extended Nur scenes, got ${nurHashes.size}`,
+  );
 
   drawNurScentWorldBackdrop(ctx, "choco_musk", 1.5, 42);
   const scentHash = computeRgbaDHash64(ctx.getImageData(0, 0, 1080, 1920).data, 1080, 1920);
   assert.notEqual(scentHash, "0000000000000000", "Scent world backdrop rendered blank");
   console.log(
-    `✅ 6. All 8 new Nur Pazar scenes + Scent-World 2.5D backdrops rendered cleanly (${nurHashes.size}/8 distinct pHashes).`,
+    `✅ 6. All ${EXTENDED_NUR_CINEMA_SCENES.length} extended Nur Pazar scenes + Scent-World 2.5D backdrops rendered cleanly (${nurHashes.size}/${EXTENDED_NUR_CINEMA_SCENES.length} distinct pHashes).`,
   );
 
   // 7. Verify autoMutateShotDNA, buildUniquenessConstraints & Google Flow rotating lenses

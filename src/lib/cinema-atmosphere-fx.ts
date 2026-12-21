@@ -345,7 +345,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "light_flare_bloom" ||
     t === "shadow_curtain_sweep" ||
     t === "whip_vertical_rise" ||
-    t === "ink_paper_dissolve"
+    t === "ink_paper_dissolve" ||
+    t === "split_shutter_open" ||
+    t === "diagonal_light_slice" ||
+    t === "zoom_portal_dive" ||
+    t === "vertical_blinds_reveal"
   );
 }
 
@@ -541,6 +545,119 @@ export function compositeExtendedCinemaTransition(params: {
       const bw = W * localE;
       const bx = i % 2 === 0 ? 0 : W - bw;
       ctx.rect(bx, i * bandH - 1, bw, bandH + 2);
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+    return;
+  }
+
+  if (transition === "split_shutter_open") {
+    const e = easeInOutQuart(t);
+    drawNext();
+    const halfW = (W * 0.5) * (1 - e);
+    if (halfW > 1) {
+      // Left curtain sliding left
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, halfW, H);
+      ctx.clip();
+      ctx.translate(-e * W * 0.5, 0);
+      drawPrev();
+      ctx.restore();
+
+      // Right curtain sliding right
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(W - halfW, 0, halfW, H);
+      ctx.clip();
+      ctx.translate(e * W * 0.5, 0);
+      drawPrev();
+      ctx.restore();
+    }
+    const seamAlpha = Math.sin(t * Math.PI) * 0.65;
+    if (seamAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = seamAlpha;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(halfW, 0);
+      ctx.lineTo(halfW, H);
+      ctx.moveTo(W - halfW, 0);
+      ctx.lineTo(W - halfW, H);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "diagonal_light_slice") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const diagSpan = W + H * 0.55;
+    const cutX = -H * 0.55 + e * (diagSpan + 120);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(cutX + H * 0.55, 0);
+    ctx.lineTo(cutX, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const beamAlpha = Math.sin(t * Math.PI) * 0.85;
+    if (beamAlpha > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = beamAlpha;
+      ctx.lineWidth = 24;
+      ctx.beginPath();
+      ctx.moveTo(cutX + H * 0.55, -20);
+      ctx.lineTo(cutX, H + 20);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "zoom_portal_dive") {
+    const e = easeInOutQuart(t);
+    // Outgoing scene zooms forward and fades, incoming scene emerges cleanly from focal center
+    const prevScale = 1 + e * 0.42;
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.5);
+    ctx.scale(prevScale, prevScale);
+    ctx.translate(-W * 0.5, -H * 0.5);
+    drawPrev();
+    ctx.restore();
+
+    const nextScale = 0.86 + e * 0.14;
+    ctx.save();
+    ctx.globalAlpha = easeInOutCubic(t);
+    ctx.translate(W * 0.5, H * 0.5);
+    ctx.scale(nextScale, nextScale);
+    ctx.translate(-W * 0.5, -H * 0.5);
+    drawNext();
+    ctx.restore();
+    return;
+  }
+
+  if (transition === "vertical_blinds_reveal") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const slats = 8;
+    const slatW = W / slats;
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < slats; i++) {
+      const delay = (i / slats) * 0.34;
+      const localE = clamp01((e - delay) / (1 - delay));
+      const w = slatW * localE;
+      ctx.rect(i * slatW, 0, w + 1, H);
     }
     ctx.clip();
     drawNext();
