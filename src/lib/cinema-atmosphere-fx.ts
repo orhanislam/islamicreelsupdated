@@ -419,7 +419,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "octagonal_star_iris" ||
     t === "double_arch_portal_open" ||
     t === "diagonal_prism_shutter" ||
-    t === "sand_wind_drift_wipe"
+    t === "sand_wind_drift_wipe" ||
+    t === "pointed_mihrab_arch_iris" ||
+    t === "hexagonal_girih_lattice_wipe" ||
+    t === "twin_curtain_pillar_parting" ||
+    t === "radial_sunbeam_fan_wipe"
   );
 }
 
@@ -449,6 +453,160 @@ export function compositeExtendedCinemaTransition(params: {
       drawNextDirect();
     }
   };
+
+  if (transition === "pointed_mihrab_arch_iris") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const archHalfW = Math.max(16, e * W * 1.22);
+    const archTopY = cy - e * H * 0.92;
+    const archBottomY = cy + e * H * 0.88;
+    const shoulderY = archTopY + (archBottomY - archTopY) * 0.36;
+
+    const buildMihrabPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx - archHalfW, archBottomY);
+      ctx.lineTo(cx - archHalfW, shoulderY);
+      ctx.quadraticCurveTo(cx - archHalfW * 0.92, archTopY + (shoulderY - archTopY) * 0.25, cx, archTopY);
+      ctx.quadraticCurveTo(cx + archHalfW * 0.92, archTopY + (shoulderY - archTopY) * 0.25, cx + archHalfW, shoulderY);
+      ctx.lineTo(cx + archHalfW, archBottomY);
+      ctx.closePath();
+    };
+
+    ctx.save();
+    buildMihrabPath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.76;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = rimAlpha;
+      ctx.lineWidth = 8;
+      buildMihrabPath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "hexagonal_girih_lattice_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cols = 6;
+    const rows = 10;
+    const cellW = W / cols;
+    const cellH = H / rows;
+    const maxR = Math.hypot(cellW, cellH) * 0.76;
+
+    ctx.save();
+    ctx.beginPath();
+    for (let r = 0; r <= rows; r++) {
+      for (let c = 0; c <= cols; c++) {
+        const cx = c * cellW + (r % 2 === 1 ? cellW * 0.5 : 0);
+        const cy = r * cellH;
+        const waveDelay = (c / cols) * 0.24 + (r / rows) * 0.22;
+        const localE = clamp01((e - waveDelay) / (1 - 0.46));
+        if (localE <= 0.01) continue;
+        const rad = localE * maxR;
+        for (let k = 0; k < 6; k++) {
+          const ang = -Math.PI / 2 + (k * Math.PI) / 3;
+          const px = cx + Math.cos(ang) * rad;
+          const py = cy + Math.sin(ang) * rad;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      }
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+    return;
+  }
+
+  if (transition === "twin_curtain_pillar_parting") {
+    const e = easeInOutQuart(t);
+    drawNext();
+    const split = e * W * 0.56;
+    if (split < W * 0.52) {
+      const leftW = Math.max(0, W * 0.5 - split);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, leftW, H);
+      ctx.clip();
+      ctx.translate(-split * 0.65, 0);
+      drawPrev();
+      ctx.restore();
+
+      const rightX = Math.min(W, W * 0.5 + split);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rightX, 0, Math.max(0, W - rightX), H);
+      ctx.clip();
+      ctx.translate(split * 0.65, 0);
+      drawPrev();
+      ctx.restore();
+
+      const trimAlpha = Math.sin(t * Math.PI) * 0.82;
+      if (trimAlpha > 0.02) {
+        ctx.save();
+        ctx.fillStyle = `rgba(12, 16, 28, ${(trimAlpha * 0.7).toFixed(3)})`;
+        ctx.fillRect(leftW - 18, 0, 18, H);
+        ctx.fillRect(rightX, 0, 18, H);
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = trimAlpha;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(leftW, 0);
+        ctx.lineTo(leftW, H);
+        ctx.moveTo(rightX, 0);
+        ctx.lineTo(rightX, H);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    return;
+  }
+
+  if (transition === "radial_sunbeam_fan_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const blades = 8;
+    const stepAng = (Math.PI * 2) / blades;
+    const maxR = Math.hypot(W, H) * 1.15;
+    const cx = W * 0.5;
+    const cy = H * 0.62;
+
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < blades; i++) {
+      const a0 = i * stepAng - Math.PI * 0.5;
+      const sweep = stepAng * e * 1.04;
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, maxR, a0, a0 + sweep);
+      ctx.closePath();
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const flareAlpha = Math.sin(t * Math.PI) * 0.52;
+    if (flareAlpha > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createRadialGradient(cx, cy, 12, cx, cy, W * 0.65);
+      g.addColorStop(0, `rgba(255, 242, 198, ${flareAlpha.toFixed(3)})`);
+      g.addColorStop(1, "rgba(255, 242, 198, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+    return;
+  }
 
   if (transition === "match_cut_circle") {
     const e = easeInOutCubic(t);

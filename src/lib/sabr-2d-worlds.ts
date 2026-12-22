@@ -4210,6 +4210,7 @@ function renderWorldAndWeather(
           progress01,
           voiceEnergy,
           beat.architectureSeed ?? beat.beatIndex + 17,
+          beat,
         );
       } else {
         drawWorldDesertLantern(ctx, beat, tSec, progress01, voiceEnergy, cam);

@@ -156,7 +156,7 @@ async function main() {
     ];
 
     const worldSet = new Set<Sabr2DWorldId>(ALL_SABR_2D_WORLDS);
-    assert.equal(ALL_SABR_2D_WORLDS.length, 88, "ALL_SABR_2D_WORLDS must contain all 88 living worlds");
+    assert.equal(ALL_SABR_2D_WORLDS.length, 112, "ALL_SABR_2D_WORLDS must contain all 112 living worlds");
 
     for (const sample of themeScripts) {
       const plan = await buildSabr2DStoryPlan({
@@ -857,8 +857,12 @@ async function main() {
             "double_arch_portal_open",
             "diagonal_prism_shutter",
             "sand_wind_drift_wipe",
+            "pointed_mihrab_arch_iris",
+            "hexagonal_girih_lattice_wipe",
+            "twin_curtain_pillar_parting",
+            "radial_sunbeam_fan_wipe",
           ] as const
-        )[idx % 10],
+        )[idx % 14],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];
@@ -866,12 +870,12 @@ async function main() {
     assert.deepEqual(
       sampleBeats.map((b) => b.worldId),
       [...ALL_SABR_2D_WORLDS],
-      "Test matrix must cover all 88 Sabr 2D worlds",
+      "Test matrix must cover all 112 Sabr 2D worlds",
     );
 
     const storyPlan: Sabr2DStoryPlan = {
       version: "sabr_2d_v1",
-      totalDurationSec: 264,
+      totalDurationSec: sampleBeats.length * 3,
       primaryTheme: "sabr_and_akhirah",
       headerArabic: "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ",
       beats: sampleBeats,

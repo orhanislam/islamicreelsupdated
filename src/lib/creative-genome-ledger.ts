@@ -36,7 +36,9 @@ export type DawahLightingMoodId =
   | "bronze_mosque_lantern"
   | "silver_frost_fajr"
   | "turquoise_andalus_noon"
-  | "amethyst_pre_fajr_horizon";
+  | "amethyst_pre_fajr_horizon"
+  | "lapis_iznik_twilight"
+  | "warm_olive_harvest_gold";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -52,7 +54,9 @@ export type NurPazarLightingMoodId =
   | "midnight_urban_neon"
   | "lavender_dusk_terrace"
   | "warm_travertine_daylight"
-  | "cobalt_twilight_boulevard";
+  | "cobalt_twilight_boulevard"
+  | "sage_botanical_daylight"
+  | "warm_walnut_lounge_glow";
 
 export type LightingMoodId = DawahLightingMoodId | NurPazarLightingMoodId;
 
@@ -75,6 +79,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "silver_frost_fajr",
   "turquoise_andalus_noon",
   "amethyst_pre_fajr_horizon",
+  "lapis_iznik_twilight",
+  "warm_olive_harvest_gold",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -92,6 +98,8 @@ export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
   "lavender_dusk_terrace",
   "warm_travertine_daylight",
   "cobalt_twilight_boulevard",
+  "sage_botanical_daylight",
+  "warm_walnut_lounge_glow",
 ] as const;
 
 export interface LightingMoodGrade {
@@ -344,8 +352,34 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.44,
     warmthShift: -0.15,
   },
+  lapis_iznik_twilight: {
+    id: "lapis_iznik_twilight",
+    labelBg: "Лазурен Изник Здрач",
+    skyTopTint: "#06142E",
+    skyBottomTint: "#1C5D7D",
+    accentGlow: "#7BE8DC",
+    shadowTint: "#040B1A",
+    fogColor: "rgba(44, 146, 178, 0.19)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.28,
+    warmthShift: -0.32,
+  },
+  warm_olive_harvest_gold: {
+    id: "warm_olive_harvest_gold",
+    labelBg: "Златна Маслинова Светлина",
+    skyTopTint: "#1F261A",
+    skyBottomTint: "#C99642",
+    accentGlow: "#FFE394",
+    shadowTint: "#12170E",
+    fogColor: "rgba(212, 166, 82, 0.20)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.34,
+    warmthShift: 0.62,
+  },
 
-  // Nur Pazar 14 secular lifestyle moods
+  // Nur Pazar 16 secular lifestyle moods
   crisp_morning_latte: {
     id: "crisp_morning_latte",
     labelBg: "Свежа Сутрин (Лате & Слънце)",
@@ -528,6 +562,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.32,
     warmthShift: -0.22,
   },
+  sage_botanical_daylight: {
+    id: "sage_botanical_daylight",
+    labelBg: "Ботаническа Салвия & Светлина",
+    skyTopTint: "#C4D6CA",
+    skyBottomTint: "#F3F7EE",
+    accentGlow: "#FFF7DB",
+    shadowTint: "#28362D",
+    fogColor: "rgba(216, 232, 218, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.17,
+    sunAngleRad: -0.18,
+    warmthShift: 0.12,
+  },
+  warm_walnut_lounge_glow: {
+    id: "warm_walnut_lounge_glow",
+    labelBg: "Топъл Орехов Салон",
+    skyTopTint: "#3C2A1E",
+    skyBottomTint: "#C28B56",
+    accentGlow: "#FFE0A8",
+    shadowTint: "#1E140D",
+    fogColor: "rgba(206, 152, 98, 0.19)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.28,
+    warmthShift: 0.64,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -614,7 +674,11 @@ export type CinemaTransitionId =
   | "octagonal_star_iris"
   | "double_arch_portal_open"
   | "diagonal_prism_shutter"
-  | "sand_wind_drift_wipe";
+  | "sand_wind_drift_wipe"
+  | "pointed_mihrab_arch_iris"
+  | "hexagonal_girih_lattice_wipe"
+  | "twin_curtain_pillar_parting"
+  | "radial_sunbeam_fan_wipe";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -641,6 +705,10 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "double_arch_portal_open",
   "diagonal_prism_shutter",
   "sand_wind_drift_wipe",
+  "pointed_mihrab_arch_iris",
+  "hexagonal_girih_lattice_wipe",
+  "twin_curtain_pillar_parting",
+  "radial_sunbeam_fan_wipe",
 ] as const;
 
 export interface ShotVisualDNA {

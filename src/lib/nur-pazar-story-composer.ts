@@ -895,6 +895,174 @@ export const NUR_MODULAR_SITUATIONS: readonly NurSituationSpec[] = [
     ],
     gagBadgesBg: ["🛗 20 сек в асансьора", "🤫 Дискретно без спрей", "✨ Чист муск от джоба", "🤝 Уверено впечатление"],
   },
+  {
+    id: "watchmaker_precision_rollon_touch",
+    appliesTo: ["perfume"],
+    labelBg: "Прецизен детайл в часовникарското ателие",
+    openingScene: "artisan_watchmaker_workbench",
+    openingAction: "type_laptop_desk_refresh",
+    midScene: "artisan_watchmaker_workbench",
+    midAction: "apply_rollon_wrist_closeup",
+    resolveScene: "covered_glass_arcade_promenade",
+    resolveAction: "film_walk_brisk",
+    closingScene: "botanical_orangery_cafe",
+    closingAction: "colleague_greet_compliment",
+    humorAngleBg: "Както при добрия механичен часовник, така и при парфюмното масло истинското качество е в чистата концентрация без излишен спирт и вода.",
+    fallbackStoryBeatsBg: [
+      "Когато работиш с фини детайли през целия ден, цениш нещата, които са направени прецизно.",
+      "Обикновеният спиртен спрей вдига шумен облак за пет минути и после изчезва безследно.",
+      "Шест милилитра чисто концентрирано масло нанасят точната доза аромат директно върху пулса.",
+      "Остава меко, стабилно и ненатрапчиво от сутрешното ателие до следобедното кафе.",
+    ],
+    gagBadgesBg: ["⌚ Точна прецизност", "💧 0% спирт и вода", "✨ Директно върху китката", "☕ Трайност до вечерта"],
+  },
+  {
+    id: "highspeed_train_pocket_freshness",
+    appliesTo: ["perfume", "gift"],
+    labelBg: "Пътуване с експресния влак",
+    openingScene: "modern_highspeed_train_aisle",
+    openingAction: "zip_backpack_drop_6ml",
+    midScene: "modern_highspeed_train_aisle",
+    midAction: "apply_rollon_wrist_closeup",
+    resolveScene: "urban_canal_stone_embankment",
+    resolveAction: "film_walk_carrying_bag",
+    closingScene: "specialty_tea_ceramics_bar",
+    closingAction: "colleague_greet_compliment",
+    humorAngleBg: "В купето на бързия влак никой не обича съседът да разпръсква тежък аерозол — компактният рол-он се нанася безшумно и не заема място в багажа.",
+    fallbackStoryBeatsBg: [
+      "Дълго пътуване с влак — искаш да слезеш свеж, без да носиш тежки стъклени флакони.",
+      "Да пръскаш спрей в пълния вагон е неудобно за всички пътници наоколо.",
+      "Изваждаш мини рол-она от джоба и освежаваш китките за две секунди без никакъв облак.",
+      "Слизаш в града отпочинал, а вторият аромат в количката идва с две евро отстъпка.",
+    ],
+    gagBadgesBg: ["🚄 Удобно във влака", "🤫 Без облак в купето", "🎒 Мини размер 6 ml", "💶 −2 € за втори брой"],
+  },
+  {
+    id: "tailor_atelier_bespoke_finishing_touch",
+    appliesTo: ["perfume", "gift"],
+    labelBg: "Финален щрих в шивашкото ателие",
+    openingScene: "luxury_menswear_tailor_atelier",
+    openingAction: "car_mirror_glance_confident",
+    midScene: "walnut_dressing_island_wardrobe",
+    midAction: "compare_two_bottles_scale",
+    resolveScene: "walnut_dressing_island_wardrobe",
+    resolveAction: "apply_rollon_golden_aura",
+    closingScene: "covered_glass_arcade_promenade",
+    closingAction: "film_walk_brisk",
+    humorAngleBg: "Добре ушитото сако не търпи издут джоб от сто-милилитров флакон — малкият шест-милилитров рол-он стои невидимо във вътрешния джоб.",
+    fallbackStoryBeatsBg: [
+      "Избираш изчистено сако пред огледалото и искаш линията му да остане безупречна.",
+      "Големият стъклен парфюм тежи и разваля формата на всеки джоб.",
+      "Компактният безалкохолен рол-он влиза леко във вътрешния джоб и е винаги под ръка.",
+      "Един чист щрих преди излизане завършва стила ти за целия ден.",
+    ],
+    gagBadgesBg: ["🧥 Изчистена линия", "🪶 Не тежи в сакото", "✨ Плътно масло 9 €", "👌 Безупречен стил"],
+  },
+  {
+    id: "entry_console_non_slip_welcome",
+    appliesTo: ["rug"],
+    labelBg: "Стилно антре без плъзгане",
+    openingScene: "minimalist_home_entry_console",
+    openingAction: "rug_slip_whoa",
+    midScene: "minimalist_home_entry_console",
+    midAction: "unroll_velvet_rug_smooth",
+    resolveScene: "minimalist_home_entry_console",
+    resolveAction: "rug_corner_silicone_zoom_flip",
+    closingScene: "sunlit_conservatory_reading_nook",
+    closingAction: "rug_solid_step_check",
+    humorAngleBg: "Първата крачка у дома не бива да е пързалка по гладкия паркет — релефното кадифе със силиконови точки стои стабилно още от прага.",
+    fallbackStoryBeatsBg: [
+      "Влизаш бързо с покупките в антрето, а обикновената пътека тръгва да се пързаля по пода.",
+      "Заменяш я с плътно релефно кадифе със специална противоплъзгаща силиконова основа.",
+      "Прилепва стабилно върху паркет и гранитогрес, без да се набира по ъглите.",
+      "Вземи два за антрето и дневната с автоматични две евро отстъпка за втория.",
+    ],
+    gagBadgesBg: ["🚪 Още от прага", "🛡️ Силиконов захват", "✨ Меко релефно кадифе", "💶 −2 € за втори брой"],
+  },
+  {
+    id: "cable_car_mountain_breeze_musk",
+    appliesTo: ["perfume"],
+    labelBg: "Панорамен кабинков лифт в планината",
+    openingScene: "mountain_cable_car_panorama",
+    openingAction: "check_watch_late_walk",
+    midScene: "mountain_cable_car_panorama",
+    midAction: "apply_rollon_wrist_closeup",
+    resolveScene: "wooden_boardwalk_pine_dunes",
+    resolveAction: "film_walk_brisk",
+    closingScene: "rooftop_padel_sunset_terrace",
+    closingAction: "colleague_greet_compliment",
+    humorAngleBg: "В затворената кабина на лифта спиртният спрей е твърде остър, а чистото масло дава мек и топъл аромат през целия планински ден.",
+    fallbackStoryBeatsBg: [
+      "Качваш се в кабинковия лифт за ден сред природата и чистия планински въздух.",
+      "В малката кабина никой не иска остър спиртен облак от стандартен парфюм.",
+      "С рол-она нанасяш капка топъл аромат дискретно и без никакъв алкохол.",
+      "Остава свеж и плътен от сутрешния връх чак до залеза на терасата.",
+    ],
+    gagBadgesBg: ["🚡 Панорамна кабина", "🌿 Меко масло без спирт", "🏔️ Издържа цял ден", "📦 Преглед преди плащане"],
+  },
+  {
+    id: "architect_loft_combo_gift_box",
+    appliesTo: ["gift", "perfume"],
+    labelBg: "Подаръчен сет в архитектурното студио",
+    openingScene: "architect_drafting_loft",
+    openingAction: "gift_bubbles_eureka",
+    midScene: "architect_drafting_loft",
+    midAction: "cart_tap_minus2_drop",
+    resolveScene: "cobblestone_bookshop_lane",
+    resolveAction: "film_walk_carrying_bag",
+    closingScene: "botanical_orangery_cafe",
+    closingAction: "hand_over_gift_box_friend",
+    humorAngleBg: "Когато избираш подарък за колега от студиото, три различни парфюмни масла дават възможност за избор според настроението и спестяват четири евро в количката.",
+    fallbackStoryBeatsBg: [
+      "Колега от студиото има повод, а стандартните подаръчни ваучери звучат скучно.",
+      "Подбираш сет от три характерни парфюмни масла — свежо, дървесно и топло гурме.",
+      "Количката автоматично сваля по две евро от втория и третия продукт в поръчката.",
+      "Пристига бързо с преглед при куриера и се превръща в любим ежедневен жест.",
+    ],
+    gagBadgesBg: ["📐 Идея с характер", "💶 −2 € за всеки следващ", "🎁 3 различни аромата", "🚚 Еконт и Спиди с Преглед"],
+  },
+  {
+    id: "conservatory_nook_velvet_upgrade",
+    appliesTo: ["rug", "gift"],
+    labelBg: "Слънчев кът за почивка с меко кадифе",
+    openingScene: "sunlit_conservatory_reading_nook",
+    openingAction: "unroll_velvet_rug_smooth",
+    midScene: "sunlit_conservatory_reading_nook",
+    midAction: "rug_solid_step_check",
+    resolveScene: "minimalist_home_entry_console",
+    resolveAction: "cart_tap_minus2_drop",
+    closingScene: "sunlit_conservatory_reading_nook",
+    closingAction: "open_parcel_smile_nod",
+    humorAngleBg: "Слънчевият кът до прозореца изглежда двойно по-уютен с релефно кадифе за четиринадесет евро, което се пере лесно и не мърда от мястото си.",
+    fallbackStoryBeatsBg: [
+      "Слънчевата стая до градината има нужда от топъл акцент върху дървения под.",
+      "Разстилаш релефното кадифе и веднага усещаш меката плътност под стъпалата.",
+      "Силиконовият гръб държи килима стабилен, а поддръжката отнема само минути.",
+      "Комбинирай с втори цвят или аромат от сайта с минус две евро автоматична отстъпка.",
+    ],
+    gagBadgesBg: ["☀️ Уют до прозореца", "✨ Плътно кадифе 14 €", "🛡️ Не мърда по паркета", "💶 −2 € в количката"],
+  },
+  {
+    id: "airport_pod_carryon_6ml_rule",
+    appliesTo: ["perfume"],
+    labelBg: "Ръчен багаж в бизнес салона",
+    openingScene: "business_airport_lounge_pod",
+    openingAction: "zip_backpack_drop_6ml",
+    midScene: "business_airport_lounge_pod",
+    midAction: "apply_rollon_wrist_closeup",
+    resolveScene: "urban_canal_stone_embankment",
+    resolveAction: "film_walk_brisk",
+    closingScene: "specialty_tea_ceramics_bar",
+    closingAction: "sip_coffee_cafe_table",
+    humorAngleBg: "Пътуваш само с малка раница и без чекиран куфар — шест милилитра минават всяка проверка за секунди и стигат за месеци употреба.",
+    fallbackStoryBeatsBg: [
+      "Пътуваш само с ръчен багаж за уикенда и всеки кубичен сантиметър в раницата е ценен.",
+      "Вместо обемист флакон, пускаш компактния шест-милилитров рол-он в предния джоб.",
+      "Минаваш контрола без грижи и се освежаваш дискретно в салона преди полета.",
+      "Концентрираното масло без спирт държи чист аромат от излитането до вечерната разходка.",
+    ],
+    gagBadgesBg: ["✈️ Идеален за ръчен багаж", "🧴 Компактен 6 ml флакон", "✨ 0% спирт, висока трайност", "💶 От 9 € в nurpazar.com"],
+  },
 ];
 
 export interface NurNarrativeFormatSpec {
@@ -1150,6 +1318,41 @@ export function composeUniqueNurPazarEpisode(params: {
   ];
   const preferredVoice = voices[h % voices.length];
 
+  const bonusActionsPool: readonly NurCinemaActionId[] = params.productTypes.includes("rug")
+    ? [
+        "rug_corner_silicone_zoom_flip",
+        "rug_solid_step_check",
+        "unroll_velvet_rug_smooth",
+        "cart_tap_minus2_drop",
+        "open_parcel_smile_nod",
+        "film_walk_carrying_bag",
+      ]
+    : [
+        "apply_rollon_golden_aura",
+        "apply_rollon_wrist_closeup",
+        "cart_tap_minus2_drop",
+        "film_walk_brisk",
+        "film_walk_carrying_bag",
+        "colleague_greet_compliment",
+        "open_parcel_smile_nod",
+      ];
+
+  const usedActions = new Set<NurCinemaActionId>();
+  const pickDistinctAction = (preferred: NurCinemaActionId, idxOffset: number): NurCinemaActionId => {
+    if (!usedActions.has(preferred)) {
+      usedActions.add(preferred);
+      return preferred;
+    }
+    for (let k = 0; k < bonusActionsPool.length; k++) {
+      const cand = bonusActionsPool[(h + idxOffset + k) % bonusActionsPool.length];
+      if (!usedActions.has(cand)) {
+        usedActions.add(cand);
+        return cand;
+      }
+    }
+    return preferred;
+  };
+
   const baseShotsRaw: Array<{
     scene: NurCinemaSceneId;
     action: NurCinemaActionId;
@@ -1157,22 +1360,27 @@ export function composeUniqueNurPazarEpisode(params: {
   }> = [
     {
       scene: situation.openingScene,
-      action: situation.openingAction,
+      action: pickDistinctAction(situation.openingAction, 0),
       gagBadgeBg: situation.gagBadgesBg[0],
     },
     {
       scene: situation.midScene,
-      action: situation.midAction,
+      action: pickDistinctAction(situation.midAction, 1),
       gagBadgeBg: situation.gagBadgesBg[1],
     },
     {
       scene: situation.resolveScene,
-      action: situation.resolveAction,
+      action: pickDistinctAction(situation.resolveAction, 2),
       gagBadgeBg: situation.gagBadgesBg[2],
     },
     {
+      scene: situation.resolveScene === situation.closingScene ? situation.midScene : situation.resolveScene,
+      action: pickDistinctAction(bonusActionsPool[h % bonusActionsPool.length], 3),
+      gagBadgeBg: "💶 −2 € за всеки следващ",
+    },
+    {
       scene: situation.closingScene,
-      action: situation.closingAction,
+      action: pickDistinctAction(situation.closingAction, 4),
       gagBadgeBg: situation.gagBadgesBg[3],
     },
   ];
@@ -1197,6 +1405,10 @@ export function composeUniqueNurPazarEpisode(params: {
     "double_arch_portal_open",
     "diagonal_prism_shutter",
     "sand_wind_drift_wipe",
+    "pointed_mihrab_arch_iris",
+    "hexagonal_girih_lattice_wipe",
+    "twin_curtain_pillar_parting",
+    "radial_sunbeam_fan_wipe",
     "dissolve",
   ];
 
