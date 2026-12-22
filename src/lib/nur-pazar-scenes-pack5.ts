@@ -144,22 +144,28 @@ export function drawNurCinemaPack5Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Animated vertical ascent offset (buildings descend smoothly as cabin rises)
-    const rise = (tSec * 95) % 320;
+    // Smooth continuous vertical ascent (towers descend monotonically with zero teleport snap; window rows loop seamlessly every 64px)
+    const towerRise = Math.min(240, tSec * 28);
+    const winScroll = (tSec * 72) % 64;
     const towers = [
-      { x: 90, w: 185, top: 560, col: "#47698A" },
-      { x: 310, w: 220, top: 470, col: "#355370" },
-      { x: 565, w: 195, top: 610, col: "#527696" },
-      { x: 790, w: 210, top: 510, col: "#3C5C7A" },
+      { x: 90, w: 185, top: 520, col: "#47698A" },
+      { x: 310, w: 220, top: 440, col: "#355370" },
+      { x: 565, w: 195, top: 560, col: "#527696" },
+      { x: 790, w: 210, top: 480, col: "#3C5C7A" },
     ];
     for (const tw of towers) {
-      const yTop = tw.top + rise * 0.45;
+      const yTop = tw.top + towerRise;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(tw.x, yTop, tw.w, floorY - yTop);
+      ctx.clip();
       ctx.fillStyle = tw.col;
       ctx.fillRect(tw.x, yTop, tw.w, floorY - yTop);
       ctx.fillStyle = "rgba(255, 246, 218, 0.38)";
-      for (let wy = yTop + 36; wy < floorY - 40; wy += 64) {
+      for (let wy = yTop - 64 + winScroll; wy < floorY - 24; wy += 64) {
         ctx.fillRect(tw.x + 24, wy, tw.w - 48, 22);
       }
+      ctx.restore();
     }
 
     // Brushed steel panoramic elevator cabin mullions & safety handrail
@@ -319,12 +325,22 @@ export function drawNurCinemaPack5Scene(
       ctx.arc(tx + 65 + sway * 0.25, 730, 84, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = "#4D8B55";
-      ctx.lineWidth = 10;
+      // Graceful curved cascading weeping-willow vine tendrils
       for (let f = -4; f <= 4; f++) {
+        ctx.strokeStyle = f % 2 === 0 ? "#4D8B55" : "#62A368";
+        ctx.lineWidth = f % 2 === 0 ? 7 : 5;
+        const len = 340 + (Math.abs(f) % 3) * 52;
+        const bend = f * 18 + sway * (1.1 + (Math.abs(f) % 2) * 0.35);
         ctx.beginPath();
-        ctx.moveTo(tx + f * 24, 725);
-        ctx.quadraticCurveTo(tx + f * 34 + sway, 945, tx + f * 38 + sway * 1.4, 1170);
+        ctx.moveTo(tx + f * 24, 735);
+        ctx.bezierCurveTo(
+          tx + f * 30 + bend * 0.45,
+          735 + len * 0.38,
+          tx + f * 22 + bend * 0.9,
+          735 + len * 0.72,
+          tx + f * 26 + bend * 1.15,
+          735 + len,
+        );
         ctx.stroke();
       }
     }
@@ -420,11 +436,26 @@ export function drawNurCinemaPack5Scene(
     ctx.roundRect(95, 510, W - 190, 520, 28);
     ctx.stroke();
 
-    // Grounded crisp white-linen side table & warm pleated brass table lamp on right
-    ctx.fillStyle = "#3B2316";
-    ctx.fillRect(745, floorY - 260, 26, 260);
+    // Grounded crisp white-linen side table with high-contrast mahogany & brass pedestal base + warm lamp glow
+    const lampGlow = ctx.createRadialGradient(757, floorY - 390, 10, 757, floorY - 360, 210);
+    lampGlow.addColorStop(0, "rgba(255, 232, 160, 0.52)");
+    lampGlow.addColorStop(1, "rgba(255, 232, 160, 0)");
+    ctx.fillStyle = lampGlow;
+    ctx.beginPath();
+    ctx.arc(757, floorY - 360, 210, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#7D4F32";
+    ctx.fillRect(740, floorY - 260, 34, 260);
+    ctx.fillStyle = "#C89D52";
+    ctx.fillRect(746, floorY - 260, 8, 240);
+    ctx.beginPath();
+    ctx.roundRect(675, floorY - 22, 164, 22, [10, 10, 0, 0]);
+    ctx.fill();
     ctx.fillStyle = "#F8FAFC";
     ctx.fillRect(610, floorY - 285, 310, 44);
+    ctx.fillStyle = "#E2E8F0";
+    ctx.fillRect(610, floorY - 245, 310, 12);
     ctx.fillStyle = "#D4AF63";
     ctx.fillRect(750, floorY - 380, 14, 95);
     ctx.fillStyle = "#FEF3C7";
@@ -663,13 +694,29 @@ export function drawNurCinemaPack5Scene(
       ctx.fill();
     }
 
-    // Grounded black-steel stringer & solid oak staircase treads ascending on right
+    // Grounded black-steel stringer, handrail, balusters & solid oak staircase treads ascending on right
     ctx.strokeStyle = "#1E293B";
     ctx.lineWidth = 18;
     ctx.beginPath();
     ctx.moveTo(460, floorY);
     ctx.lineTo(W, 680);
     ctx.stroke();
+
+    // Matte-black steel top handrail + vertical balusters anchored to stair treads
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(460, floorY - 190);
+    ctx.lineTo(W, 490);
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    for (let s = 0; s < 9; s++) {
+      const sx = 470 + s * 66;
+      const sy = floorY - 36 - s * 82;
+      ctx.beginPath();
+      ctx.moveTo(sx + 20, sy);
+      ctx.lineTo(sx + 20, sy - 165);
+      ctx.stroke();
+    }
 
     for (let s = 0; s < 9; s++) {
       const sx = 470 + s * 66;
@@ -742,49 +789,55 @@ export function drawNurCinemaPack5Scene(
       ctx.strokeRect(cx - 105, 470, 210, 120);
     }
 
-    // Sleek parked dark grand-tourer coupe silhouette with glass cabin & LED taillight bar
-    ctx.fillStyle = "#283548";
-    ctx.beginPath();
-    ctx.moveTo(430, floorY - 82);
-    ctx.lineTo(445, floorY - 190);
-    ctx.lineTo(565, floorY - 210);
-    ctx.quadraticCurveTo(685, floorY - 315, 835, floorY - 305);
-    ctx.lineTo(955, floorY - 215);
-    ctx.lineTo(995, floorY - 185);
-    ctx.lineTo(995, floorY - 82);
-    ctx.closePath();
-    ctx.fill();
-
-    // Tinted coupe side glass window + crisp specular roof highlight
-    ctx.fillStyle = "#64748B";
-    ctx.beginPath();
-    ctx.moveTo(588, floorY - 206);
-    ctx.quadraticCurveTo(690, floorY - 288, 822, floorY - 282);
-    ctx.lineTo(918, floorY - 206);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#EF4444";
-    ctx.fillRect(972, floorY - 178, 23, 18);
-
-    ctx.fillStyle = "#0F172A";
-    ctx.beginPath();
-    ctx.arc(555, floorY - 68, 66, 0, Math.PI * 2);
-    ctx.arc(875, floorY - 68, 66, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#CBD5E1";
-    ctx.beginPath();
-    ctx.arc(555, floorY - 68, 36, 0, Math.PI * 2);
-    ctx.arc(875, floorY - 68, 36, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Glossy epoxy studio floor with crisp white LED reflection strips
+    // Glossy epoxy studio floor with crisp white LED reflection strips (drawn before grounded car shadow!)
     ctx.fillStyle = "#1F2733";
     ctx.fillRect(0, floorY, W, H - floorY);
     ctx.fillStyle = "rgba(226, 242, 255, 0.22)";
     for (let i = 0; i < 3; i++) {
       ctx.fillRect(150 + i * 310, floorY + 42, 160, 20);
     }
+    // Grounded under-car contact shadow directly on epoxy floor
+    ctx.fillStyle = "rgba(4, 7, 12, 0.65)";
+    ctx.beginPath();
+    ctx.ellipse(715, floorY + 4, 305, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sleek parked dark grand-tourer coupe silhouette with glass cabin & LED taillight bar
+    ctx.fillStyle = "#283548";
+    ctx.beginPath();
+    ctx.moveTo(430, floorY - 74);
+    ctx.lineTo(445, floorY - 182);
+    ctx.lineTo(565, floorY - 202);
+    ctx.quadraticCurveTo(685, floorY - 307, 835, floorY - 297);
+    ctx.lineTo(955, floorY - 207);
+    ctx.lineTo(995, floorY - 177);
+    ctx.lineTo(995, floorY - 74);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tinted coupe side glass window + crisp specular roof highlight
+    ctx.fillStyle = "#64748B";
+    ctx.beginPath();
+    ctx.moveTo(588, floorY - 198);
+    ctx.quadraticCurveTo(690, floorY - 280, 822, floorY - 274);
+    ctx.lineTo(918, floorY - 198);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#EF4444";
+    ctx.fillRect(972, floorY - 170, 23, 18);
+
+    // Tires seated flush on floorY (center = floorY - 64, radius = 64 -> bottom exactly at floorY)
+    ctx.fillStyle = "#0F172A";
+    ctx.beginPath();
+    ctx.arc(555, floorY - 64, 64, 0, Math.PI * 2);
+    ctx.arc(875, floorY - 64, 64, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#CBD5E1";
+    ctx.beginPath();
+    ctx.arc(555, floorY - 64, 35, 0, Math.PI * 2);
+    ctx.arc(875, floorY - 64, 35, 0, Math.PI * 2);
+    ctx.fill();
     return;
   }
 

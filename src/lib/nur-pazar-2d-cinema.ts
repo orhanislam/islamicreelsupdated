@@ -1275,6 +1275,153 @@ function solveActingPoseLocal(params: {
       });
     }
 
+    case "zip_backpack_drop_6ml": {
+      // Hero leans slightly toward open backpack, drops compact 6ml roll-on inside & zips shut smoothly!
+      const drop = smoothstep(clamp01(p / 0.55));
+      const zipSweep = smoothstep(clamp01((p - 0.52) / 0.36));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -172 + Math.sin(drop * Math.PI) * 8,
+        lowerSpine: lerp(0.10, 0.05, zipSweep),
+        upperSpine: lerp(0.18, 0.08, zipSweep),
+        headPitch: lerp(0.28, 0.14, zipSweep),
+        backFootX: -18,
+        frontFootX: 28,
+        backHandIK: { x: 46, y: -206 },
+        frontHandIK: {
+          x: lerp(54, 48 + zipSweep * 24, drop),
+          y: lerp(-252, -204, drop),
+        },
+        chestTwist: 0.24,
+      });
+    }
+
+    case "open_parcel_smile_nod": {
+      // Hero opens courier gift parcel in front of him and gives a pleased, assured nod (100% faceless!)
+      const openU = smoothstep(clamp01(p / 0.45));
+      const nod = Math.sin(t * 5.2) * 0.07 * smoothstep(clamp01((p - 0.38) / 0.25));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -174,
+        lowerSpine: 0.08,
+        upperSpine: 0.14,
+        headPitch: 0.22 + nod,
+        backFootX: -14,
+        frontFootX: 26,
+        backHandIK: { x: lerp(38, 22, openU), y: lerp(-216, -242, openU) },
+        frontHandIK: { x: lerp(48, 68, openU), y: lerp(-216, -246, openU) },
+        chestTwist: 0.2,
+      });
+    }
+
+    case "pour_rain_coat_shake": {
+      // Hero briskly shakes rain droplets off jacket collar & lapel, then checks crisp musk scent on cuff
+      const shake = Math.sin(t * 14) * (1 - smoothstep(clamp01((p - 0.55) / 0.3)));
+      const checkU = smoothstep(clamp01((p - 0.55) / 0.3));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -174 + Math.abs(shake) * 3,
+        lowerSpine: 0.04 + shake * 0.04,
+        upperSpine: 0.07 + shake * 0.06,
+        headPitch: lerp(0.06, 0.18, checkU),
+        backFootX: -18,
+        frontFootX: 24,
+        backHandIK: { x: -24 + shake * 10, y: -195 + shake * 8 },
+        frontHandIK: {
+          x: lerp(42 + shake * 14, 34, checkU),
+          y: lerp(-218 + shake * 10, -252, checkU),
+        },
+        chestTwist: 0.28 + shake * 0.1,
+      });
+    }
+
+    case "desk_stretch_midday_boost": {
+      // Hero lifts both arms overhead in a refreshing midday stretch, then lowers wrist smoothly
+      const stretchPeak = Math.sin(clamp01(p / 0.68) * Math.PI);
+      const settle = smoothstep(clamp01((p - 0.68) / 0.28));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -176 - stretchPeak * 7,
+        lowerSpine: lerp(-0.06 * stretchPeak, 0.03, settle),
+        upperSpine: lerp(-0.10 * stretchPeak, 0.05, settle),
+        headPitch: lerp(-0.16 * stretchPeak, 0.06, settle),
+        backFootX: -16,
+        frontFootX: 24,
+        backHandIK: { x: lerp(24, 16, stretchPeak), y: lerp(-222, -318, stretchPeak) },
+        frontHandIK: { x: lerp(46, 38, stretchPeak), y: lerp(-234, -324, stretchPeak) },
+        chestTwist: 0.16,
+      });
+    }
+
+    case "car_mirror_glance_confident": {
+      // Hero adjusts jacket lapel with confident posture, checking crisp grooming before stepping out
+      const adjust = Math.sin(t * 4.5) * 6;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -176,
+        lowerSpine: 0.02,
+        upperSpine: 0.04,
+        headPitch: -0.02 + Math.sin(t * 2.4) * 0.04,
+        backFootX: -16,
+        frontFootX: 26,
+        backHandIK: { x: 18, y: -236 + adjust * 0.5 },
+        frontHandIK: { x: 38 + adjust * 0.4, y: -252 - adjust * 0.4 },
+        chestTwist: 0.28,
+      });
+    }
+
+    case "rug_corner_silicone_zoom_flip": {
+      // Hero crouches smoothly to peel back a corner of the velvet prayer rug, revealing non-slip silicone grip dots!
+      const kneel = smoothstep(clamp01(p / 0.34));
+      const flip = Math.sin(clamp01((p - 0.30) / 0.60) * Math.PI);
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: lerp(-174, -108, kneel),
+        lowerSpine: lerp(0.08, 0.36, kneel),
+        upperSpine: lerp(0.14, 0.44, kneel),
+        headPitch: lerp(0.14, 0.36, kneel),
+        backFootX: -28,
+        frontFootX: 22,
+        backHandIK: { x: 46, y: lerp(-180, -48, kneel) },
+        frontHandIK: { x: 64 + flip * 10, y: lerp(-180, -56 - flip * 28, kneel) },
+        chestTwist: 0.18,
+      });
+    }
+
+    case "cart_tap_minus2_drop": {
+      // Hero holds smartphone with one hand and taps checkout cart with the other as −2 € savings pop up!
+      const tapPulse = Math.pow(Math.max(0, Math.sin(t * 6.2)), 4);
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.05,
+        upperSpine: 0.10,
+        headPitch: 0.22,
+        backFootX: -14,
+        frontFootX: 26,
+        backHandIK: { x: 44, y: -232 },
+        frontHandIK: { x: 48 - tapPulse * 5, y: -230 - tapPulse * 4 },
+        chestTwist: 0.22,
+      });
+    }
+
+    case "compare_two_bottles_scale": {
+      // Hero holds bulky spray bottle low in back hand vs featherlight 6ml roll-on high in front hand like a living balance!
+      const sway = Math.sin(t * 3.4) * 10;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.03,
+        upperSpine: 0.05 + sway * 0.003,
+        headPitch: 0.06,
+        backFootX: -18,
+        frontFootX: 28,
+        backHandIK: { x: -34, y: -196 + sway },
+        frontHandIK: { x: 62, y: -252 - sway },
+        chestTwist: 0.30,
+      });
+    }
+
     case "apply_rollon_wrist_closeup":
     case "apply_rollon_golden_aura":
     default: {
@@ -2372,17 +2519,21 @@ function drawActionPropsAndGags(
     actionId === "sniff_wrist_vanished_closeup"
   ) {
     const pop = easeOutBack(clamp01((progress01 - 0.24) / 0.20));
-    ctx.strokeStyle = "rgba(95, 110, 130, 0.75)";
+    // Draw vanishing-scent wisps strictly IN FRONT of the wrist (well clear of the smooth blank faceless head!)
+    const wispBaseX = Math.max(rig.frontHand.x + 36, rig.head.x + 54);
+    const wispBaseY = rig.frontHand.y - 6;
+    ctx.strokeStyle = "rgba(95, 110, 130, 0.72)";
     ctx.lineWidth = 3;
     ctx.setLineDash([6, 6]);
-    for (let i = -1; i <= 1; i++) {
+    for (let i = 0; i < 3; i++) {
+      const ox = wispBaseX + i * 16;
       ctx.beginPath();
-      ctx.moveTo(rig.frontHand.x + i * 14, rig.frontHand.y - 14);
+      ctx.moveTo(ox, wispBaseY);
       ctx.quadraticCurveTo(
-        rig.frontHand.x + i * 20 + Math.sin(localSec * 6 + i) * 6,
-        rig.frontHand.y - 40,
-        rig.frontHand.x + i * 15,
-        rig.frontHand.y - 64,
+        ox + 10 + Math.sin(localSec * 6 + i) * 5,
+        wispBaseY - 26,
+        ox + 6,
+        wispBaseY - 52,
       );
       ctx.stroke();
     }
@@ -2849,6 +3000,289 @@ function drawActionPropsAndGags(
       clamp(rig.head.x + 55, 260, 720),
       rig.head.y - 98,
       shot.gagBadgeBg || "✓ Силиконови точки • 0% Плъзгане!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "zip_backpack_drop_6ml") {
+    // Sleek dark-olive travel backpack + compact golden 6ml roll-on dropping neatly into side pocket
+    const bx = rig.frontHand.x + 12;
+    const by = rig.pelvis.y + 8;
+    ctx.save();
+    ctx.fillStyle = "#334139";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.roundRect(bx - 34, by - 58, 68, 92, 18);
+    ctx.fill();
+    ctx.stroke();
+    // Pocket & brass zipper line
+    ctx.fillStyle = "#26312B";
+    ctx.beginPath();
+    ctx.roundRect(bx - 24, by - 14, 48, 38, 10);
+    ctx.fill();
+    ctx.strokeStyle = "#E5B95C";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bx - 22, by - 14);
+    ctx.lineTo(bx + 22, by - 14);
+    ctx.stroke();
+    // Mini 6ml roll-on bottle held by front hand
+    ctx.fillStyle = "#D4A359";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(rig.frontHand.x - 7, rig.frontHand.y - 24, 14, 34, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.22) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 55, 260, 720),
+      rig.head.y - 102,
+      shot.gagBadgeBg || "🎒 6 ml рол-он • пасва във всеки джоб!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "open_parcel_smile_nod") {
+    // Grounded warm kraft courier delivery box with open flaps & warm golden glow rising inside
+    const openU = smoothstep(clamp01(progress01 / 0.45));
+    const px = (rig.backHand.x + rig.frontHand.x) * 0.5 + 8;
+    const py = rig.frontHand.y + 22;
+    ctx.save();
+    const glow = ctx.createRadialGradient(px, py - 16, 4, px, py - 16, 75 * openU);
+    glow.addColorStop(0, "rgba(255, 224, 142, 0.72)");
+    glow.addColorStop(1, "rgba(255, 224, 142, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(px, py - 16, 75 * openU, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#C6955E";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(px - 42, py - 24, 84, 58, 6);
+    ctx.fill();
+    ctx.stroke();
+    // Open box lid flaps
+    ctx.fillStyle = "#DDA96E";
+    ctx.beginPath();
+    ctx.moveTo(px - 42, py - 24);
+    ctx.lineTo(px - 56, py - 44 - openU * 14);
+    ctx.lineTo(px - 8, py - 40 - openU * 10);
+    ctx.lineTo(px, py - 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(px + 42, py - 24);
+    ctx.lineTo(px + 56, py - 44 - openU * 14);
+    ctx.lineTo(px + 8, py - 40 - openU * 10);
+    ctx.lineTo(px, py - 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.24) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 55, 260, 720),
+      rig.head.y - 102,
+      shot.gagBadgeBg || "📦 Бърза доставка с преглед!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "pour_rain_coat_shake") {
+    // Crisp rain droplets flying cleanly outward off the coat as hero shakes it (well clear of blank head!)
+    ctx.save();
+    ctx.fillStyle = "rgba(154, 210, 248, 0.85)";
+    for (let d = 0; d < 8; d++) {
+      const u = (localSec * 1.8 + d * 0.14) % 1;
+      const side = d % 2 === 0 ? 1 : -1;
+      const dx = rig.chest.x + side * (46 + u * 68);
+      const dy = rig.chest.y - 10 + (d % 4) * 26 + u * u * 65;
+      ctx.beginPath();
+      ctx.ellipse(dx, dy, 4, 7, side * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.24) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 55, 260, 720),
+      rig.head.y - 102,
+      shot.gagBadgeBg || "🌧️ В дъжд и вятър ароматът остава!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "desk_stretch_midday_boost") {
+    // Rising golden refreshment arcs around raised arms (clear of head)
+    ctx.save();
+    ctx.strokeStyle = "rgba(244, 198, 92, 0.78)";
+    ctx.lineWidth = 4;
+    for (let s = 0; s < 3; s++) {
+      const r = 36 + s * 22 + Math.sin(localSec * 4 + s) * 6;
+      ctx.beginPath();
+      ctx.arc(rig.frontHand.x + 14, rig.frontHand.y - 8, r, -Math.PI * 0.85, -Math.PI * 0.15);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.20) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 65, 260, 720),
+      rig.head.y - 118,
+      shot.gagBadgeBg || "✨ Свеж рестарт по средата на деня!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "car_mirror_glance_confident") {
+    // Sleek framed vanity/car mirror floating cleanly on right with subtle golden sparkle
+    const mx = rig.head.x + 142;
+    const my = rig.head.y + 12;
+    ctx.save();
+    ctx.fillStyle = "#D6E8F2";
+    ctx.strokeStyle = "#C89D5C";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(mx - 44, my - 58, 88, 116, 18);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(mx - 24, my - 38);
+    ctx.lineTo(mx + 22, my + 24);
+    ctx.stroke();
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.22) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 55, 260, 720),
+      rig.head.y - 102,
+      shot.gagBadgeBg || "✨ Готов за среща за 2 секунди!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "rug_corner_silicone_zoom_flip") {
+    // Plush velvet rug on the floor with peeled-up corner exposing non-slip silicone grip dots!
+    const rx = rig.frontHand.x + 18;
+    const ry = rig.frontFoot.ball.y;
+    const flip = Math.sin(clamp01((progress01 - 0.25) / 0.65) * Math.PI);
+    ctx.save();
+    ctx.fillStyle = "#7D303A";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(rx - 40, ry - 14, 210, 22, 6);
+    ctx.fill();
+    ctx.stroke();
+    // Peeled triangular underside revealing crisp non-slip white/gold silicone dots
+    ctx.fillStyle = "#2A2422";
+    ctx.beginPath();
+    ctx.moveTo(rx - 36, ry - 12);
+    ctx.lineTo(rx + 28, ry - 12);
+    ctx.lineTo(rx - 14, ry - 58 - flip * 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#F5E2B8";
+    for (let d = 0; d < 6; d++) {
+      ctx.beginPath();
+      ctx.arc(rx - 14 + (d % 3) * 14, ry - 22 - Math.floor(d / 3) * 14 - flip * 8, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.22) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 55, 260, 720),
+      rig.head.y - 98,
+      shot.gagBadgeBg || "✓ Силиконова подложка • 0% Плъзгане!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "cart_tap_minus2_drop") {
+    // Sleek smartphone in hand showing −2 € instant discount pop-up pill!
+    const sx = rig.backHand.x + 12;
+    const sy = rig.backHand.y - 16;
+    ctx.save();
+    ctx.fillStyle = "#1E293B";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(sx - 18, sy - 30, 36, 60, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#38BDF8";
+    ctx.fillRect(sx - 13, sy - 22, 26, 42);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.20));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 65, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🛒 −2 € автоматично за всеки следващ!",
+      "#102B20",
+      "#86EFAC",
+      "#22C55E",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "compare_two_bottles_scale") {
+    // Heavy oversized generic glass spray bottle weighed down in back hand vs featherlight golden 6ml roll-on held high in front hand!
+    ctx.save();
+    // Heavy generic bulky spray bottle in back hand
+    ctx.fillStyle = "#64748B";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(rig.backHand.x - 24, rig.backHand.y - 24, 48, 66, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#94A3B8";
+    ctx.fillRect(rig.backHand.x - 10, rig.backHand.y - 38, 20, 14);
+    // Featherlight golden 6ml roll-on with warm radiant aura in front hand
+    const aura = ctx.createRadialGradient(rig.frontHand.x, rig.frontHand.y - 10, 4, rig.frontHand.x, rig.frontHand.y - 10, 56);
+    aura.addColorStop(0, "rgba(255, 224, 138, 0.85)");
+    aura.addColorStop(1, "rgba(255, 224, 138, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(rig.frontHand.x, rig.frontHand.y - 10, 56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#D4A359";
+    ctx.beginPath();
+    ctx.roundRect(rig.frontHand.x - 8, rig.frontHand.y - 28, 16, 38, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.22) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 55, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "⚖️ 100 ml спрей vs 6 ml концентрат!",
       "#1F1914",
       "#FFE0A3",
       "#C59B5F",

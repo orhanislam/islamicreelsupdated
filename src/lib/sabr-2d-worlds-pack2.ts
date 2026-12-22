@@ -310,7 +310,27 @@ export function renderSabr2DPack2World(
       ctx.roundRect(wx, wy, 200, 12, 6);
       ctx.fill();
     }
-    // Swaying date palm silhouettes on left & right banks
+    // Grounded sandy oasis shore banks on left & right framing the lagoon
+    ctx.fillStyle = "#3E2C1E";
+    ctx.beginPath();
+    ctx.moveTo(0, 1345);
+    ctx.quadraticCurveTo(210, 1340, 310, 1465);
+    ctx.quadraticCurveTo(240, 1560, 0, 1595);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(W, 1345);
+    ctx.quadraticCurveTo(W - 210, 1340, W - 310, 1465);
+    ctx.quadraticCurveTo(W - 240, 1560, W, 1595);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#5C4029";
+    ctx.beginPath();
+    ctx.ellipse(145, 1455, 135, 32, 0.08, 0, Math.PI * 2);
+    ctx.ellipse(W - 145, 1455, 135, 32, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Swaying date palm silhouettes grounded on left & right oasis banks
     for (const side of [-1, 1]) {
       const baseX = side === -1 ? 150 : W - 150;
       const sway = Math.sin(tSec * 2.0 + side) * 34;

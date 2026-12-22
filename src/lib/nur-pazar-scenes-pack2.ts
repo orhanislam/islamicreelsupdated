@@ -503,18 +503,51 @@ export function drawNurCinemaPack2Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Marina water & distant white sail triangles
+    // Marina water & moored sailboats with sleek navy hulls, vertical masts & crisp white sails
     ctx.fillStyle = "#1B5E8A";
     ctx.fillRect(0, floorY - 380, W, 380);
     for (let s = 0; s < 4; s++) {
-      const sx = 160 + s * 240 + Math.sin(tSec + s) * 14;
+      const sx = 140 + s * 240 + Math.sin(tSec * 1.4 + s) * 14;
+      const bob = Math.sin(tSec * 2.0 + s * 1.3) * 5;
+      const hullY = floorY - 210 + bob;
+      // Vertical mast
+      ctx.strokeStyle = "#E2E8F0";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(sx + 58, hullY);
+      ctx.lineTo(sx + 58, hullY - 215);
+      ctx.stroke();
+      // Main sail + jib
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
-      ctx.moveTo(sx, floorY - 220);
-      ctx.lineTo(sx + 60, floorY - 420);
-      ctx.lineTo(sx + 92, floorY - 220);
+      ctx.moveTo(sx + 4, hullY - 12);
+      ctx.lineTo(sx + 56, hullY - 210);
+      ctx.lineTo(sx + 56, hullY - 12);
       ctx.closePath();
       ctx.fill();
+      ctx.fillStyle = "#E6F2FA";
+      ctx.beginPath();
+      ctx.moveTo(sx + 62, hullY - 12);
+      ctx.lineTo(sx + 62, hullY - 185);
+      ctx.lineTo(sx + 102, hullY - 12);
+      ctx.closePath();
+      ctx.fill();
+      // Sleek boat hull sitting cleanly on water
+      ctx.fillStyle = s % 2 === 0 ? "#0F2942" : "#7C3F28";
+      ctx.beginPath();
+      ctx.moveTo(sx - 10, hullY);
+      ctx.lineTo(sx + 118, hullY);
+      ctx.lineTo(sx + 98, hullY + 28);
+      ctx.lineTo(sx + 10, hullY + 28);
+      ctx.closePath();
+      ctx.fill();
+      // Water ripple below hull
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx - 6, hullY + 34);
+      ctx.lineTo(sx + 112, hullY + 34);
+      ctx.stroke();
     }
     ctx.fillStyle = "#A47551";
     ctx.fillRect(0, floorY, W, H - floorY);

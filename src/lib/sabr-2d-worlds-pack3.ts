@@ -812,8 +812,8 @@ export function renderSabr2DPack3World(
       ctx.fill();
     }
 
-    // Sweeping crisp dark gnomon shadow rotating smoothly across the marble dial
-    const shadowAng = -2.45 + ((tSec * 0.45) % (Math.PI * 1.15));
+    // Sweeping crisp dark gnomon shadow rotating smoothly across the marble dial (0 discontinuous jump)
+    const shadowAng = -2.45 + progress01 * Math.PI * 0.92 + Math.sin(tSec * 0.45) * 0.03;
     ctx.fillStyle = "rgba(24, 18, 14, 0.68)";
     ctx.beginPath();
     ctx.moveTo(cx - 24, cy);
@@ -865,6 +865,16 @@ export function renderSabr2DPack3World(
     ctx.closePath();
     ctx.fill();
 
+    // Stone overhead alleyway buttress arch spanning between the two medina walls (anchors center lantern)
+    ctx.fillStyle = "#1A2336";
+    ctx.beginPath();
+    ctx.moveTo(280, 790);
+    ctx.lineTo(W - 280, 790);
+    ctx.lineTo(W - 280, 915);
+    ctx.quadraticCurveTo(W * 0.5, 830, 280, 915);
+    ctx.closePath();
+    ctx.fill();
+
     // Wet stepped cobblestone alley descending toward viewer
     for (let st = 0; st < 8; st++) {
       const sy = 1280 + st * 80;
@@ -877,20 +887,34 @@ export function renderSabr2DPack3World(
       ctx.fillRect(W * 0.5 - shW * 0.5, sy + 12, shW, 14);
     }
 
-    // Three swaying wrought-iron architectural hanging lanterns
+    // Three swaying wrought-iron architectural hanging lanterns anchored to wall brackets & overhead arch
     const lanterns = [
-      { x: 250, y: 760, s: 1.0 },
-      { x: W - 250, y: 860, s: 0.92 },
-      { x: W * 0.5, y: 980, s: 0.72 },
+      { x: 250, y: 760, s: 1.0, anchorX: 110, anchorY: 640 },
+      { x: W - 250, y: 860, s: 0.92, anchorX: W - 110, anchorY: 745 },
+      { x: W * 0.5, y: 980, s: 0.72, anchorX: W * 0.5, anchorY: 865 },
     ];
     for (let l = 0; l < lanterns.length; l++) {
       const lt = lanterns[l];
-      const sway = Math.sin(tSec * 1.9 + l * 1.6) * 18 * lt.s;
+      const sway = Math.sin(tSec * 1.9 + l * 1.6) * 16 * lt.s;
       const lx = lt.x + sway;
-      ctx.strokeStyle = "#0A0D14";
-      ctx.lineWidth = 5;
+
+      // Grounded wrought-iron wall bracket (for side lanterns)
+      if (l < 2) {
+        ctx.strokeStyle = "#485870";
+        ctx.lineWidth = 9 * lt.s;
+        ctx.beginPath();
+        ctx.moveTo(lt.anchorX, lt.anchorY);
+        ctx.lineTo(lt.x, lt.anchorY);
+        ctx.moveTo(lt.anchorX, lt.anchorY + 54 * lt.s);
+        ctx.lineTo(lt.x - (l === 0 ? 45 : -45) * lt.s, lt.anchorY);
+        ctx.stroke();
+      }
+
+      // Visible forged brass hanging chain
+      ctx.strokeStyle = "#B89452";
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(lt.x, lt.y - 130 * lt.s);
+      ctx.moveTo(lt.x, lt.anchorY);
       ctx.lineTo(lx, lt.y);
       ctx.stroke();
 

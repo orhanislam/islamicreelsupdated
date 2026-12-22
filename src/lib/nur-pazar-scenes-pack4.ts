@@ -134,8 +134,18 @@ export function drawNurCinemaPack4Scene(
     ctx.beginPath();
     ctx.moveTo(860, floorY - 260);
     ctx.lineTo(830, floorY - 410);
-    ctx.lineTo(755, floorY - 395);
+    ctx.lineTo(760, floorY - 395);
     ctx.stroke();
+    // Grounded brass lamp base & conical lamp shade
+    ctx.fillStyle = "#A87C38";
+    ctx.fillRect(830, floorY - 274, 62, 14);
+    ctx.fillStyle = "#D4A857";
+    ctx.beginPath();
+    ctx.moveTo(760, floorY - 404);
+    ctx.lineTo(796, floorY - 376);
+    ctx.lineTo(724, floorY - 376);
+    ctx.closePath();
+    ctx.fill();
 
     ctx.fillStyle = "#2C1E14";
     ctx.fillRect(0, floorY, W, H - floorY);
@@ -222,11 +232,11 @@ export function drawNurCinemaPack4Scene(
     ctx.fillStyle = outSky;
     ctx.fillRect(90, 560, W - 180, 470);
 
-    const hillShift = (tSec * 280) % 420;
+    const hillShift = tSec * 280;
     ctx.fillStyle = "#22C55E";
     ctx.beginPath();
     ctx.moveTo(90, 1030);
-    for (let x = 50; x <= W + 420; x += 60) {
+    for (let x = 50; x <= W + 120; x += 48) {
       const y = 890 + Math.sin((x + hillShift) * 0.014) * 42;
       ctx.lineTo(x, y);
     }
@@ -512,25 +522,27 @@ export function drawNurCinemaPack4Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Slowly gliding alpine snow peaks in background
-    const drift = (tSec * 42) % 360;
+    // Slowly gliding alpine snow peaks in background (720px = exact 2-peak period for seamless wrap!)
+    const drift = (tSec * 42) % 720;
     ctx.fillStyle = "#64748B";
     ctx.beginPath();
-    ctx.moveTo(0, floorY);
-    for (let i = -1; i < 5; i++) {
+    ctx.moveTo(-360, floorY);
+    for (let i = -1; i < 6; i++) {
       const px = i * 360 - drift;
-      ctx.lineTo(px + 180, 720 + (i % 2) * 80);
+      const parity = Math.abs(i) % 2;
+      ctx.lineTo(px + 180, 720 + parity * 80);
       ctx.lineTo(px + 360, 1080);
     }
-    ctx.lineTo(W, floorY);
+    ctx.lineTo(W + 360, floorY);
     ctx.closePath();
     ctx.fill();
 
     // Crisp white snowcaps
     ctx.fillStyle = "#F8FAFC";
-    for (let i = -1; i < 5; i++) {
+    for (let i = -1; i < 6; i++) {
       const px = i * 360 - drift;
-      const topY = 720 + (i % 2) * 80;
+      const parity = Math.abs(i) % 2;
+      const topY = 720 + parity * 80;
       ctx.beginPath();
       ctx.moveTo(px + 180, topY);
       ctx.lineTo(px + 255, topY + 150);
@@ -694,17 +706,26 @@ export function drawNurCinemaPack4Scene(
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Tall sunny garden window panels with gentle swaying greenery outside
+    // Tall sunny garden window panels with gentle swaying greenery strictly clipped inside each window pane
     for (const wx of [110, 570]) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(wx, 500, 390, 660);
+      ctx.clip();
+
       ctx.fillStyle = "#D8F3DC";
       ctx.fillRect(wx, 500, 390, 660);
 
       const sway = Math.sin(tSec * 1.3 + wx) * 12;
+      ctx.fillStyle = "#40916C";
+      ctx.fillRect(wx + 132 + sway * 0.2, 990, 20, 170);
+      ctx.fillRect(wx + 268 + sway * 0.2, 960, 20, 200);
       ctx.fillStyle = "#52B788";
       ctx.beginPath();
-      ctx.arc(wx + 140 + sway, 960, 130, 0, Math.PI * 2);
-      ctx.arc(wx + 280 + sway, 920, 145, 0, Math.PI * 2);
+      ctx.arc(wx + 140 + sway, 960, 118, 0, Math.PI * 2);
+      ctx.arc(wx + 275 + sway, 920, 128, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
       ctx.strokeStyle = "#FAF8F5";
       ctx.lineWidth = 16;

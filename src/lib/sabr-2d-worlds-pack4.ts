@@ -933,18 +933,26 @@ export function renderSabr2DPack4World(
     ctx.closePath();
     ctx.fill();
 
-    // Stone bridge parapet wall
-    ctx.fillStyle = "#435164";
-    ctx.fillRect(0, bridgeY - 46, W, 46);
+    // Rear waist-high stone bridge parapet wall with coping cap behind the walkway
+    ctx.fillStyle = "#3E4C5E";
+    ctx.fillRect(0, bridgeY - 104, W, 104);
+    ctx.fillStyle = "#526377";
+    ctx.fillRect(0, bridgeY - 116, W, 16);
     ctx.strokeStyle = "#1E2631";
     ctx.lineWidth = 3;
-    for (let x = 0; x < W; x += 68) {
-      ctx.strokeRect(x, bridgeY - 46, 68, 46);
+    for (let x = 0; x < W; x += 72) {
+      ctx.strokeRect(x, bridgeY - 100, 72, 50);
+      ctx.strokeRect(x + 36, bridgeY - 50, 72, 50);
     }
+    // Paved bridge road deck band
+    ctx.fillStyle = "#26303D";
+    ctx.fillRect(0, bridgeY - 4, W, 38);
+    ctx.fillStyle = "#5A6C82";
+    ctx.fillRect(0, bridgeY + 32, W, 6);
 
     drawPack4Hero(ctx, beat, tSec, progress01, voiceEnergy, {
       baseX: 460,
-      floorY: bridgeY,
+      floorY: bridgeY + 14,
       scale: 1.02,
       facing: 1,
       garmentColor: "slate",
@@ -1436,18 +1444,47 @@ export function renderSabr2DPack4World(
     const rightX = cx + Math.cos(tilt) * 320;
     const rightY = fulcrumY - Math.sin(tilt) * 320 + 280;
 
-    // Suspension chains & pans
+    // Huge jagged granite boulder resting inside right pan (drawn before front chains so chains never vanish!)
+    const rockG = ctx.createLinearGradient(rightX - 90, rightY - 165, rightX + 90, rightY);
+    rockG.addColorStop(0, "#64748B");
+    rockG.addColorStop(0.55, "#475569");
+    rockG.addColorStop(1, "#2D3748");
+    ctx.fillStyle = rockG;
+    ctx.beginPath();
+    ctx.moveTo(rightX - 82, rightY);
+    ctx.lineTo(rightX - 92, rightY - 105);
+    ctx.lineTo(rightX - 30, rightY - 165);
+    ctx.lineTo(rightX + 58, rightY - 145);
+    ctx.lineTo(rightX + 88, rightY - 72);
+    ctx.lineTo(rightX + 78, rightY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#94A3B8";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Chiseled shadow facet on right half of boulder
+    ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
+    ctx.beginPath();
+    ctx.moveTo(rightX - 18, rightY - 155);
+    ctx.lineTo(rightX + 58, rightY - 145);
+    ctx.lineTo(rightX + 88, rightY - 72);
+    ctx.lineTo(rightX + 78, rightY);
+    ctx.lineTo(rightX + 8, rightY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Suspension chains & pans (drawn in front of boulder so both sides visibly hang from tilted brass beam)
     for (const [px, py, beamY] of [
       [leftX, leftY, fulcrumY + Math.sin(tilt) * 320],
       [rightX, rightY, fulcrumY - Math.sin(tilt) * 320],
     ]) {
-      ctx.strokeStyle = "#D4AF63";
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#E5C16E";
+      ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(px, beamY);
-      ctx.lineTo(px - 95, py);
+      ctx.lineTo(px - 102, py);
       ctx.moveTo(px, beamY);
-      ctx.lineTo(px + 95, py);
+      ctx.lineTo(px + 102, py);
       ctx.stroke();
 
       ctx.fillStyle = "#B88B3B";
@@ -1455,6 +1492,8 @@ export function renderSabr2DPack4World(
       ctx.arc(px, py, 110, 0, Math.PI, false);
       ctx.closePath();
       ctx.fill();
+      ctx.fillStyle = "#E8C16D";
+      ctx.fillRect(px - 110, py - 5, 220, 10);
     }
 
     // Tiny radiant golden seed of sincerity on left pan with massive warm aura
@@ -1469,18 +1508,6 @@ export function renderSabr2DPack4World(
     ctx.fillStyle = "#FFF8D6";
     ctx.beginPath();
     ctx.ellipse(leftX, leftY - 18, 16, 24, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Huge dark jagged granite boulder lifted effortlessly on right pan
-    ctx.fillStyle = "#2A303D";
-    ctx.beginPath();
-    ctx.moveTo(rightX - 95, rightY);
-    ctx.lineTo(rightX - 110, rightY - 115);
-    ctx.lineTo(rightX - 35, rightY - 185);
-    ctx.lineTo(rightX + 68, rightY - 160);
-    ctx.lineTo(rightX + 105, rightY - 75);
-    ctx.lineTo(rightX + 88, rightY);
-    ctx.closePath();
     ctx.fill();
 
     ctx.restore();

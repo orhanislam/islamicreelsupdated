@@ -502,7 +502,18 @@ export function renderSabr2DPack5World(
     ctx.fillStyle = "#1D1614";
     ctx.fillRect(0, floorY, W, H - floorY);
 
-    drawHangingBrassLantern(ctx, 180, 480, 150, 0.95, tSec, 0.6);
+    // Grounded cedar pergola post & overhanging timber beam anchoring the hanging brass lantern
+    ctx.fillStyle = "#2E1F16";
+    ctx.fillRect(46, 468, 34, floorY - 468);
+    ctx.fillRect(0, 468, 250, 26);
+    ctx.strokeStyle = "#4A3425";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(80, 560);
+    ctx.lineTo(155, 494);
+    ctx.stroke();
+
+    drawHangingBrassLantern(ctx, 180, 494, 136, 0.95, tSec, 0.6);
 
     drawPack5Hero(ctx, beat, tSec, progress01, voiceEnergy, {
       baseX: 390,
@@ -1063,7 +1074,13 @@ export function renderSabr2DPack5World(
     ctx.fillStyle = "#3E2A1C";
     ctx.fillRect(mx - 12, floorY - 320, 24, 215);
 
-    drawHangingBrassLantern(ctx, 490, 520, 145, 0.95, tSec, 0.8);
+    // Grounded dark-cedar courtyard pergola beam & side posts anchoring the hanging lantern
+    ctx.fillStyle = "#2A1C15";
+    ctx.fillRect(0, 508, W, 28);
+    ctx.fillRect(36, 536, 32, floorY - 536);
+    ctx.fillRect(W - 68, 536, 32, floorY - 536);
+
+    drawHangingBrassLantern(ctx, 490, 536, 130, 0.95, tSec, 0.8);
 
     ctx.fillStyle = "#1C1513";
     ctx.fillRect(0, floorY, W, H - floorY);
