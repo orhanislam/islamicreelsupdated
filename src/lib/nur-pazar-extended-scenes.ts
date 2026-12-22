@@ -1,5 +1,5 @@
 /**
- * NUR PAZAR EXTENDED EVERYDAY SCENES (+38 Secular Lifestyle Locations -> 48 Total)
+ * NUR PAZAR EXTENDED EVERYDAY SCENES (+54 Secular Lifestyle Locations -> 64 Total)
  * & 9 SCENT-WORLD 2.5D MACRO BACKDROPS (for Al-Rehab 6ml & Velvet Rug)
  *
  * Strictly 0% religious imagery/text/mosques. 100% deterministic 60fps cel-shaded Canvas 2D.
@@ -12,8 +12,20 @@ import {
   NUR_CINEMA_PACK2_SCENES,
   type NurCinemaPack2SceneId,
 } from "./nur-pazar-scenes-pack2";
+import {
+  drawNurCinemaPack3Scene,
+  isNurCinemaPack3Scene,
+  isNurPack3StationaryScene,
+  NUR_CINEMA_PACK3_SCENES,
+  type NurCinemaPack3SceneId,
+} from "./nur-pazar-scenes-pack3";
 
-export { NUR_CINEMA_PACK2_SCENES, type NurCinemaPack2SceneId };
+export {
+  NUR_CINEMA_PACK2_SCENES,
+  NUR_CINEMA_PACK3_SCENES,
+  type NurCinemaPack2SceneId,
+  type NurCinemaPack3SceneId,
+};
 
 const W = 1080;
 const H = 1920;
@@ -39,7 +51,8 @@ export type NurCinemaExtendedSceneId =
   | "minimalist_wardrobe_room"
   | "weekend_mountain_chalet"
   | "gift_wrapping_atelier"
-  | NurCinemaPack2SceneId;
+  | NurCinemaPack2SceneId
+  | NurCinemaPack3SceneId;
 
 export const EXTENDED_NUR_CINEMA_SCENES: readonly NurCinemaExtendedSceneId[] = [
   "gym_locker_refresh",
@@ -63,6 +76,7 @@ export const EXTENDED_NUR_CINEMA_SCENES: readonly NurCinemaExtendedSceneId[] = [
   "weekend_mountain_chalet",
   "gift_wrapping_atelier",
   ...NUR_CINEMA_PACK2_SCENES,
+  ...NUR_CINEMA_PACK3_SCENES,
 ] as const;
 
 export type NurCinemaExtendedActionId =
@@ -92,6 +106,7 @@ export function isExtendedNurScene(id: string): id is NurCinemaExtendedSceneId {
 
 export function isExtendedNurStationaryScene(id: string): boolean {
   if (isNurPack2StationaryScene(id)) return true;
+  if (isNurPack3StationaryScene(id)) return true;
   return (
     id === "gym_locker_refresh" ||
     id === "barbershop_fresh_cut" ||
@@ -123,6 +138,10 @@ export function drawExtendedNurCinemaScene(
 ): void {
   if (isNurCinemaPack2Scene(sceneId)) {
     drawNurCinemaPack2Scene(ctx, sceneId, floorY, cameraWorldX, tSec);
+    return;
+  }
+  if (isNurCinemaPack3Scene(sceneId)) {
+    drawNurCinemaPack3Scene(ctx, sceneId, floorY, cameraWorldX, tSec);
     return;
   }
   const scroll = ((cameraWorldX % 360) + 360) % 360;

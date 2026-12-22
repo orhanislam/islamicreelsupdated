@@ -328,6 +328,66 @@ export function drawForegroundDepthLayer(
       ctx.lineTo(0, H * 0.62);
       ctx.closePath();
       ctx.fill();
+    } else if (layerId === "mashrabiya_corner_shadow") {
+      // Out-of-focus carved wooden mashrabiya geometric lattice corner vignette (clear of safe zone)
+      const drift = Math.sin(tSec * 0.85 + seed) * 8;
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = darkTint;
+      ctx.lineWidth = 10;
+      for (let i = 0; i < 4; i++) {
+        const span = 75 + i * 48 + drift;
+        ctx.beginPath();
+        ctx.moveTo(0, span);
+        ctx.lineTo(span, 0);
+        ctx.stroke();
+      }
+    } else if (layerId === "hanging_lantern_chain_edge") {
+      // Foreground wrought-iron lantern chain & soft warm rim bokeh on far upper-left edge (x < 95)
+      const sway = Math.sin(tSec * 1.3 + seed) * 9;
+      ctx.globalAlpha = 0.48;
+      ctx.strokeStyle = darkTint;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(58, 0);
+      ctx.quadraticCurveTo(58 + sway * 0.5, H * 0.12, 58 + sway, H * 0.24);
+      ctx.stroke();
+
+      const rimG = ctx.createRadialGradient(58 + sway, H * 0.26, 4, 58 + sway, H * 0.26, 72);
+      rimG.addColorStop(0, accent);
+      rimG.addColorStop(1, "rgba(255, 224, 150, 0)");
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = rimG;
+      ctx.beginPath();
+      ctx.arc(58 + sway, H * 0.26, 72, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (layerId === "glass_reflection_shimmer") {
+      // Subtle diagonal architectural glass reflection sheen gliding slowly across outer frame edge
+      const glide = ((tSec * 42 + (seed % 200)) % (W * 0.65)) - 120;
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.moveTo(glide, 0);
+      ctx.lineTo(glide + 74, 0);
+      ctx.lineTo(glide - 140, H * 0.68);
+      ctx.lineTo(glide - 214, H * 0.68);
+      ctx.closePath();
+      ctx.fill();
+    } else if (layerId === "potted_foliage_edge") {
+      // Soft out-of-focus indoor botanical leaf fronds swaying gently at bottom-left corner
+      const sway = Math.sin(tSec * 1.4 + seed) * 12;
+      ctx.globalAlpha = 0.38;
+      ctx.fillStyle = darkTint;
+      for (let f = 0; f < 4; f++) {
+        ctx.save();
+        ctx.translate(-10 + f * 26, H * 0.88 + f * 18);
+        ctx.rotate(-0.45 + f * 0.2 + sway * 0.008);
+        ctx.beginPath();
+        ctx.ellipse(58, 0, 74, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
   } finally {
     ctx.restore();
@@ -335,7 +395,7 @@ export function drawForegroundDepthLayer(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 4. SIX NEW SIGNATURE CINEMA TRANSITIONS
+// 4. TWENTY SIGNATURE EXTENDED CINEMA TRANSITIONS (24 TOTAL INCLUDING CORE 4)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): boolean {
@@ -355,7 +415,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "curtain_drop_reveal" ||
     t === "horizon_split_lift" ||
     t === "diamond_iris_open" ||
-    t === "wave_ripple_wipe"
+    t === "wave_ripple_wipe" ||
+    t === "octagonal_star_iris" ||
+    t === "double_arch_portal_open" ||
+    t === "diagonal_prism_shutter" ||
+    t === "sand_wind_drift_wipe"
   );
 }
 
@@ -822,6 +886,144 @@ export function compositeExtendedCinemaTransition(params: {
     ctx.clip();
     drawNext();
     ctx.restore();
+    return;
+  }
+
+  if (transition === "octagonal_star_iris") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const maxR = Math.hypot(W * 0.5, H * 0.52) * 1.28;
+    const outerR = Math.max(12, e * maxR);
+    const innerR = outerR * 0.74;
+    const rot = (1 - e) * 0.35;
+
+    const buildStarPath = () => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const ang = rot + (i * Math.PI) / 8;
+        const r = i % 2 === 0 ? outerR : innerR;
+        const px = W * 0.5 + Math.cos(ang) * r;
+        const py = H * 0.48 + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    ctx.save();
+    buildStarPath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.74;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = rimAlpha;
+      ctx.lineWidth = 8;
+      buildStarPath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "double_arch_portal_open") {
+    const e = easeInOutQuart(t);
+    drawNext();
+    const doorOffset = e * W * 0.54;
+    if (doorOffset < W * 0.52) {
+      // Left sculpted sanctuary door panel swinging open
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, W * 0.5 - doorOffset), H);
+      ctx.clip();
+      ctx.translate(-doorOffset, 0);
+      drawPrev();
+      ctx.restore();
+
+      // Right sculpted sanctuary door panel swinging open
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(Math.min(W, W * 0.5 + doorOffset), 0, Math.max(0, W * 0.5 - doorOffset), H);
+      ctx.clip();
+      ctx.translate(doorOffset, 0);
+      drawPrev();
+      ctx.restore();
+    }
+
+    // Volumetric center light bloom pouring between the parting portal doors
+    const bloomAlpha = Math.sin(t * Math.PI) * 0.68;
+    if (bloomAlpha > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const portalGlow = ctx.createRadialGradient(W * 0.5, H * 0.48, 16, W * 0.5, H * 0.48, W * 0.68);
+      portalGlow.addColorStop(0, `rgba(255, 245, 204, ${bloomAlpha.toFixed(3)})`);
+      portalGlow.addColorStop(1, "rgba(255, 245, 204, 0)");
+      ctx.fillStyle = portalGlow;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "diagonal_prism_shutter") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const bands = 7;
+    const stepX = (W + H * 0.4) / bands;
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < bands; i++) {
+      const delay = (i / bands) * 0.36;
+      const localE = clamp01((e - delay) / (1 - delay));
+      const wBand = stepX * localE;
+      if (wBand > 1) {
+        const x0 = i * stepX - H * 0.2;
+        ctx.moveTo(x0, 0);
+        ctx.lineTo(x0 + wBand + 2, 0);
+        ctx.lineTo(x0 + wBand + H * 0.2 + 2, H);
+        ctx.lineTo(x0 + H * 0.2, H);
+        ctx.closePath();
+      }
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+    return;
+  }
+
+  if (transition === "sand_wind_drift_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const frontY = H + 140 - e * (H + 280);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, frontY);
+    for (let x = 0; x <= W; x += 54) {
+      const duneWave = Math.sin(x * 0.009 + t * Math.PI * 2.5) * 68;
+      ctx.lineTo(x, frontY + duneWave);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const dustAlpha = Math.sin(t * Math.PI) * 0.48;
+    if (dustAlpha > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const dustG = ctx.createLinearGradient(0, frontY - 90, 0, frontY + 90);
+      dustG.addColorStop(0, "rgba(243, 209, 121, 0)");
+      dustG.addColorStop(0.5, `rgba(243, 209, 121, ${dustAlpha.toFixed(3)})`);
+      dustG.addColorStop(1, "rgba(243, 209, 121, 0)");
+      ctx.fillStyle = dustG;
+      ctx.fillRect(0, frontY - 90, W, 180);
+      ctx.restore();
+    }
     return;
   }
 
