@@ -276,7 +276,7 @@ async def upload_tiktok(payload: UploadPayload):
             out_txt = b"".join(stdout_chunks).decode("utf-8", "replace")
             err_txt = b"".join(stderr_chunks).decode("utf-8", "replace")
             if out_txt.strip():
-                print("[tiktok-direct STDOUT]", out_txt[-1200:], flush=True)
+                print("[tiktok-direct STDOUT]", out_txt[-3000:], flush=True)
             if err_txt.strip():
                 print("[tiktok-direct STDERR]", err_txt[-1200:], file=sys.stderr, flush=True)
 

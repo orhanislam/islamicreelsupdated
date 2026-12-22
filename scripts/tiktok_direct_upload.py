@@ -17,11 +17,40 @@ Usage:
 import base64
 import json
 import os
+import re
 import sys
 import time
 from playwright.sync_api import sync_playwright
 
 LOG_FILE = "/tmp/tiktok_direct.log"
+# Match real word hashtags (Latin or Cyrillic start) — NEVER strip numeric Hadith refs like #42 or #6424!
+HASHTAG_TOKEN_RE = re.compile(r"#[A-Za-z\u0400-\u04FF][\w\u0400-\u04FF]*")
+
+
+def split_caption_body_and_hashtags(cap_text: str, max_tags: int = 8) -> tuple[str, list[str]]:
+    """
+    Splits a TikTok caption into:
+      1. Clean multi-paragraph body text (preserving numeric citations like #42 / #6424).
+      2. Deduplicated list of word hashtags (e.g. ['#хадис', '#сунна', ...]) to be committed
+         individually as real TikTok Studio DraftJS hashtag entities (`span.mention`).
+    """
+    norm = (cap_text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not norm:
+        return "", []
+    tags: list[str] = []
+    seen: set[str] = set()
+    for tg in HASHTAG_TOKEN_RE.findall(norm):
+        low = tg.lower()
+        if low not in seen:
+            seen.add(low)
+            tags.append(tg)
+            if len(tags) >= max_tags:
+                break
+    body_raw = HASHTAG_TOKEN_RE.sub("", norm)
+    cleaned_lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in body_raw.split("\n")]
+    body = re.sub(r"\n{3,}", "\n\n", "\n".join(cleaned_lines)).strip()
+    return body, tags
+
 
 
 def log_step(t0: float, msg: str):
@@ -1243,32 +1272,193 @@ def main():
 
             has_custom_cover = bool(cover_path and os.path.exists(cover_path))
 
-            def insert_multiline_caption(cap_text: str):
-                lines = cap_text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-                for idx_ln, ln in enumerate(lines):
-                    if ln:
-                        page.keyboard.insert_text(ln)
-                        if "#" in ln or "@" in ln:
-                            page.wait_for_timeout(120)
-                            page.keyboard.press("Escape")
-                    if idx_ln < len(lines) - 1:
-                        page.keyboard.press("Enter")
-                page.wait_for_timeout(150)
-                page.keyboard.press("Escape")
+            def _read_caption_dom_state() -> dict:
+                return page.evaluate("""() => {
+                    const box = document.querySelector('div[contenteditable="true"]');
+                    if (!box) return { found: false, text: '', mentions: [] };
+                    const mentions = Array.from(
+                        box.querySelectorAll('[data-testid="mentionText"], span.mention')
+                    ).map(el => (el.innerText || '').trim()).filter(Boolean);
+                    return {
+                        found: true,
+                        text: (box.innerText || ''),
+                        mentions,
+                    };
+                }""") or {"found": False, "text": "", "mentions": []}
 
-            def fill_caption(label: str = "first attempt") -> bool:
+            def _commit_single_hashtag(tag: str) -> bool:
+                """
+                Types '#' + waits for TikTok Studio's DraftJS hashtag mode + inserts tag word,
+                waits for `.mention-list-popover .hashtag-suggestion-item` exact match, and commits
+                it as a real DraftJS entity (`<span class="mention" data-testid="mentionText">`).
+                """
+                word = tag.lstrip("#").strip()
+                if not word:
+                    return False
+                target_low = f"#{word}".lower()
+                for tag_try in range(2):
+                    before_cnt = len(_read_caption_dom_state().get("mentions", []))
+                    page.keyboard.type("#", delay=30)
+                    page.wait_for_timeout(200)
+                    page.keyboard.insert_text(word)
+
+                    exact_idx = -1
+                    pop_items = []
+                    for _ in range(16):
+                        page.wait_for_timeout(150)
+                        pop_items = page.evaluate("""() => {
+                            const pop = document.querySelector('.mention-list-popover');
+                            if (!pop) return [];
+                            return Array.from(pop.querySelectorAll('.hashtag-suggestion-item')).slice(0, 8).map((el, i) => {
+                                const r = el.getBoundingClientRect();
+                                return {
+                                    idx: i,
+                                    focused: el.classList.contains('focused'),
+                                    firstLine: (el.innerText || '').split('\\n')[0].trim(),
+                                    rect: r.width > 0 && r.height > 0 ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null,
+                                };
+                            });
+                        }""") or []
+                        for it in pop_items:
+                            if (it.get("firstLine") or "").lower() == target_low:
+                                exact_idx = it["idx"]
+                                break
+                        if exact_idx >= 0:
+                            break
+
+                    if exact_idx == 0:
+                        page.keyboard.press("Enter")
+                    elif exact_idx > 0 and pop_items[exact_idx].get("rect"):
+                        r = pop_items[exact_idx]["rect"]
+                        page.mouse.click(r["x"], r["y"])
+                    elif pop_items and (pop_items[0].get("firstLine") or "").lower() == target_low:
+                        page.keyboard.press("Enter")
+                    else:
+                        # Avoid accidentally selecting an unrelated hashtag suggestion
+                        page.keyboard.press("Escape")
+                        page.wait_for_timeout(100)
+                        page.keyboard.press("Space")
+
+                    page.wait_for_timeout(260)
+                    after_state = _read_caption_dom_state()
+                    after_mentions = after_state.get("mentions", [])
+                    if len(after_mentions) > before_cnt:
+                        log_step(t0, f"Committed TikTok hashtag entity: {after_mentions[-1]} (exact_idx={exact_idx}, total={len(after_mentions)})")
+                        return True
+
+                    # Retry once if popover lagged: remove uncommitted plain '#word' if present at end
+                    if tag_try == 0:
+                        cur_txt = (after_state.get("text") or "").rstrip()
+                        if cur_txt.lower().endswith(target_low):
+                            for _ in range(len(target_low) + 2):
+                                page.keyboard.press("Backspace")
+                            page.wait_for_timeout(180)
+                        else:
+                            break
+                log_step(t0, f"Hashtag entity note: {tag} did not create span.mention (fallback plain text kept).")
+                return False
+
+            def insert_multiline_caption(cap_text: str) -> dict:
+                body_text, hashtags = split_caption_body_and_hashtags(cap_text)
+                body_lines = body_text.split("\n") if body_text else []
+
+                # 1. Insert multi-paragraph body lines with DraftJS settle & per-line verification
+                for idx_ln, ln in enumerate(body_lines):
+                    if ln:
+                        before_len = len(_read_caption_dom_state().get("text", ""))
+                        page.keyboard.insert_text(ln)
+                        page.wait_for_timeout(120)
+                        after_len = len(_read_caption_dom_state().get("text", ""))
+                        if after_len <= before_len:
+                            page.evaluate("() => { const b = document.querySelector('div[contenteditable=\"true\"]'); if (b) b.focus(); }")
+                            page.wait_for_timeout(120)
+                            page.keyboard.insert_text(ln)
+                            page.wait_for_timeout(150)
+                        # If body line has numeric citation like #42 or @, close any stray popover cleanly
+                        if "#" in ln or "@" in ln:
+                            page.wait_for_timeout(220)
+                            has_pop = page.evaluate("() => !!document.querySelector('.mention-list-popover')")
+                            if has_pop:
+                                page.keyboard.press("Escape")
+                                page.wait_for_timeout(150)
+                    if idx_ln < len(body_lines) - 1:
+                        page.keyboard.press("Enter")
+                        page.wait_for_timeout(80)
+
+                # 2. Commit each hashtag on a separated bottom line as a real TikTok DraftJS hashtag entity
+                committed_count = 0
+                if hashtags:
+                    if body_lines:
+                        page.keyboard.press("Enter")
+                        page.wait_for_timeout(80)
+                        page.keyboard.press("Enter")
+                        page.wait_for_timeout(120)
+                    for tg in hashtags:
+                        if _commit_single_hashtag(tg):
+                            committed_count += 1
+
+                page.wait_for_timeout(180)
+                if page.evaluate("() => !!document.querySelector('.mention-list-popover')"):
+                    page.keyboard.press("Escape")
+                    page.wait_for_timeout(120)
+
+                final_dom = _read_caption_dom_state()
+                return {
+                    "bodyLines": [ln for ln in body_lines if ln],
+                    "expectedHashtags": hashtags,
+                    "committedCount": committed_count,
+                    "actualText": final_dom.get("text", ""),
+                    "actualMentions": final_dom.get("mentions", []),
+                }
+
+            last_caption_report: dict = {"expectedHashtags": [], "actualMentions": [], "actualText": ""}
+
+            def fill_caption(label: str = "first attempt", require_all_tags: bool = True) -> bool:
+                nonlocal last_caption_report
                 try:
-                    page.evaluate("""() => {
-                        const box = document.querySelector('div[contenteditable="true"]');
-                        if (box) { box.scrollIntoView({ block: 'center' }); box.focus(); box.click(); }
-                    }""")
+                    try:
+                        caption_box.scroll_into_view_if_needed(timeout=4000)
+                        caption_box.click(timeout=4000)
+                    except Exception:
+                        page.evaluate("""() => {
+                            const box = document.querySelector('div[contenteditable="true"]');
+                            if (box) { box.scrollIntoView({ block: 'center' }); box.focus(); box.click(); }
+                        }""")
                     page.wait_for_timeout(250)
                     page.keyboard.press("Control+A")
                     page.keyboard.press("Backspace")
-                    page.wait_for_timeout(200)
+                    page.wait_for_timeout(250)
+                    if (_read_caption_dom_state().get("text") or "").strip():
+                        page.keyboard.press("Control+A")
+                        page.keyboard.press("Backspace")
+                        page.wait_for_timeout(220)
+
                     if description:
-                        insert_multiline_caption(description)
-                    log_step(t0, f"Caption filled ({label}, {len(description)} chars, {description.count(chr(10)) + 1} lines)!")
+                        report = insert_multiline_caption(description)
+                        last_caption_report = report
+                        actual_text = report.get("actualText", "")
+                        actual_mentions = report.get("actualMentions", [])
+                        expected_tags = report.get("expectedHashtags", [])
+                        body_lines = report.get("bodyLines", [])
+
+                        body_ok = True
+                        if body_lines:
+                            first_probe = body_lines[0][:22].strip()
+                            last_probe = body_lines[-1][:22].strip()
+                            if (first_probe and first_probe not in actual_text) or (last_probe and last_probe not in actual_text):
+                                body_ok = False
+
+                        min_required_tags = len(expected_tags) if require_all_tags else max(1, len(expected_tags) - 1) if expected_tags else 0
+                        tags_ok = len(actual_mentions) >= min_required_tags
+
+                        log_step(
+                            t0,
+                            f"Caption filled ({label}): len={len(actual_text)} bodyOk={body_ok} "
+                            f"hashtagEntities={len(actual_mentions)}/{len(expected_tags)} {actual_mentions}",
+                        )
+                        return body_ok and tags_ok
+
+                    log_step(t0, f"Caption cleared ({label}, empty description).")
                     return True
                 except Exception as exc:
                     log_step(t0, f"Caption note ({label}): {exc}")
@@ -1277,7 +1467,7 @@ def main():
             caption_set = False
             if not has_custom_cover:
                 log_step(t0, f"Setting caption ({len(description)} chars, {description.count(chr(10)) + 1} lines)...")
-                caption_set = fill_caption("pre-upload")
+                caption_set = fill_caption("pre-upload", require_all_tags=True)
 
             log_step(t0, "Waiting for upload to reach 100%...")
             upload_ready = False
@@ -1369,11 +1559,11 @@ def main():
 
             # Fill caption AFTER CoverEditor Save so Amazer + CoverEditor don't share RAM with hashtag popovers
             if description and not caption_set:
-                for cap_try in range(2):
-                    if fill_caption(f"post-cover-{cap_try + 1}"):
+                for cap_try in range(3):
+                    if fill_caption(f"post-cover-{cap_try + 1}", require_all_tags=(cap_try < 2)):
                         caption_set = True
                         break
-                    page.wait_for_timeout(500)
+                    page.wait_for_timeout(600)
 
             # Explicitly verify & guarantee "High-quality uploads" switch is ON before posting!
             hq_state = page.evaluate("""() => {
@@ -1459,18 +1649,37 @@ def main():
                 }))
                 return
 
+            # Pre-Post Caption & Hashtag Entity Integrity Check (prevents silent hashtag loss)
+            _, expected_tags_final = split_caption_body_and_hashtags(description)
+            pre_post_dom = _read_caption_dom_state()
+            verified_hashtags = pre_post_dom.get("mentions", [])
+            if expected_tags_final and len(verified_hashtags) < max(1, len(expected_tags_final) - 1):
+                log_step(
+                    t0,
+                    f"Pre-post hashtag check found {len(verified_hashtags)}/{len(expected_tags_final)} entities — running rescue fill...",
+                )
+                fill_caption("pre-post-rescue", require_all_tags=False)
+                pre_post_dom = _read_caption_dom_state()
+                verified_hashtags = pre_post_dom.get("mentions", [])
+            log_step(
+                t0,
+                f"Pre-post caption verified: len={len(pre_post_dom.get('text', ''))}, "
+                f"hashtags={len(verified_hashtags)}/{len(expected_tags_final)} {verified_hashtags}",
+            )
+
             if dry_run:
                 safe_screenshot(page)
                 log_step(
                     t0,
                     f"DRY RUN SUCCESS! Upload 100%, coverApplied={cover_applied}, privacy={effective_privacy}, "
-                    f"disclosure={disclosure_state}, 0 modals, Post button enabled & clear!",
+                    f"hashtags={len(verified_hashtags)}/{len(expected_tags_final)}, disclosure={disclosure_state}, 0 modals, Post button enabled & clear!",
                 )
                 print("__UPLOAD_RESULT__:" + json.dumps({
                     "ok": True,
                     "dryRun": True,
                     "coverApplied": cover_applied,
                     "privacyApplied": effective_privacy,
+                    "hashtagsApplied": verified_hashtags,
                     "disclosureApplied": disclosure_state,
                     "firstCommentPosted": False,
                 }))
@@ -1565,12 +1774,13 @@ def main():
                 log_step(
                     t0,
                     f"SUCCESS! Video published to TikTok! (coverApplied={cover_applied}, privacy={privacy_level}, "
-                    f"disclosure={disclosure_state}, firstComment={fc_posted})",
+                    f"hashtags={len(verified_hashtags)}/{len(expected_tags_final)}, disclosure={disclosure_state}, firstComment={fc_posted})",
                 )
                 print("__UPLOAD_RESULT__:" + json.dumps({
                     "ok": True,
                     "coverApplied": cover_applied,
                     "privacyApplied": privacy_level,
+                    "hashtagsApplied": verified_hashtags,
                     "disclosureApplied": disclosure_state,
                     "firstCommentPosted": fc_posted,
                     "message": "Качено директно в TikTok (1080p с корица)!" if cover_applied else "Качено директно в TikTok (1080p)!",

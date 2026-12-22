@@ -230,6 +230,29 @@ async function main() {
     assert.match(String(parsed.error || ""), /brand-organic|brand-content/i);
   });
 
+  await test("Python split_caption_body_and_hashtags preserves Hadith #42 in body and extracts deduplicated hashtags", () => {
+    const sample = [
+      "✨ КОГАТО ГРЕХОВЕТЕ СТИГНАТ ДО НЕБЕСАТА | 40 Хадиса на ан-Науауи #42 📜",
+      "",
+      "📜 40 Хадиса на ан-Навауи #42: „Аллах Всевишният рече...“",
+      "",
+      "#хадис #сунна #ислямбългария #ИслямБГ #покой #дуа #хадис",
+    ].join("\n");
+    const out = execFileSync(
+      "python3",
+      [
+        "-c",
+        `import json, sys; sys.path.insert(0, 'scripts'); from tiktok_direct_upload import split_caption_body_and_hashtags; body, tags = split_caption_body_and_hashtags(sys.argv[1]); print(json.dumps({"body": body, "tags": tags}, ensure_ascii=False))`,
+        sample,
+      ],
+      { cwd: process.cwd(), encoding: "utf-8" },
+    );
+    const res = JSON.parse(out.trim());
+    assert.ok(res.body.includes("#42"), `Expected Hadith #42 preserved in body, got: ${res.body}`);
+    assert.ok(!res.body.includes("#хадис"), `Expected word hashtags stripped from body, got: ${res.body}`);
+    assert.deepEqual(res.tags, ["#хадис", "#сунна", "#ислямбългария", "#ИслямБГ", "#покой", "#дуа"]);
+  });
+
   console.log(`\n✅ Package A tests passed: ${passed}/${passed}`);
 }
 
