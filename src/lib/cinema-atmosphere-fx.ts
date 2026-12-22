@@ -423,7 +423,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "pointed_mihrab_arch_iris" ||
     t === "hexagonal_girih_lattice_wipe" ||
     t === "twin_curtain_pillar_parting" ||
-    t === "radial_sunbeam_fan_wipe"
+    t === "radial_sunbeam_fan_wipe" ||
+    t === "crescent_horizon_eclipse_wipe" ||
+    t === "andalusian_horseshoe_portal" ||
+    t === "stepped_muqarnas_cascade" ||
+    t === "prism_spectrum_shutter"
   );
 }
 
@@ -453,6 +457,127 @@ export function compositeExtendedCinemaTransition(params: {
       drawNextDirect();
     }
   };
+
+  if (transition === "crescent_horizon_eclipse_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 1.18 - e * H * 1.25;
+    const rad = Math.max(40, W * 0.72 + e * H * 0.92);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.78;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = rimAlpha;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "andalusian_horseshoe_portal") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const archR = Math.max(18, e * W * 1.32);
+    const doorHalfW = archR * 0.82;
+    const doorBottomY = cy + e * H * 0.96;
+    const pinchY = cy + archR * 0.46;
+
+    const buildHorseshoePath = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx - doorHalfW, doorBottomY);
+      ctx.lineTo(cx - doorHalfW, pinchY);
+      ctx.arc(cx, cy, archR, Math.PI * 0.84, Math.PI * 0.16, false);
+      ctx.lineTo(cx + doorHalfW, doorBottomY);
+      ctx.closePath();
+    };
+
+    ctx.save();
+    buildHorseshoePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.76;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = rimAlpha;
+      ctx.lineWidth = 9;
+      buildHorseshoePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "stepped_muqarnas_cascade") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cols = 7;
+    const colW = W / cols;
+    const centerCol = (cols - 1) / 2;
+
+    ctx.save();
+    ctx.beginPath();
+    for (let c = 0; c < cols; c++) {
+      const distFromCenter = Math.abs(c - centerCol) / centerCol;
+      const delay = distFromCenter * 0.28;
+      const localE = clamp01((e - delay) / (1 - 0.28));
+      if (localE <= 0.005) continue;
+      const x = c * colW;
+      const dropH = localE * (H + 90);
+      ctx.moveTo(x - 1, 0);
+      ctx.lineTo(x + colW + 1, 0);
+      ctx.lineTo(x + colW + 1, dropH - 36);
+      ctx.lineTo(x + colW * 0.5, dropH);
+      ctx.lineTo(x - 1, dropH - 36);
+      ctx.closePath();
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+    return;
+  }
+
+  if (transition === "prism_spectrum_shutter") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const panes = 6;
+    const span = (W + H * 0.35) / panes;
+
+    ctx.save();
+    ctx.beginPath();
+    for (let p = 0; p <= panes; p++) {
+      const delay = (p / panes) * 0.22;
+      const localE = clamp01((e - delay) / (1 - 0.22));
+      if (localE <= 0.005) continue;
+      const baseX = p * span - H * 0.18;
+      const wPane = localE * (span + 6);
+      ctx.moveTo(baseX, 0);
+      ctx.lineTo(baseX + wPane, 0);
+      ctx.lineTo(baseX + wPane + H * 0.22, H);
+      ctx.lineTo(baseX + H * 0.22, H);
+      ctx.closePath();
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+    return;
+  }
 
   if (transition === "pointed_mihrab_arch_iris") {
     const e = easeInOutCubic(t);

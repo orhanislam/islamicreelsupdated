@@ -1,5 +1,5 @@
 /**
- * SABR 2D EXTENDED LIVING WORLDS (+96 Signature 60fps Salafi Halal Worlds -> 112 Total)
+ * SABR 2D EXTENDED LIVING WORLDS (+120 Signature 60fps Salafi Halal Worlds -> 136 Total)
  *
  * 100% deterministic (zero Math.random()), 100% Salafi Halal sacred-safe worlds
  * (zero faces, zero animals/birds/insects, dark top safe-zone band y=0..460 for crisp captions).
@@ -28,6 +28,17 @@ import {
   type Sabr2DPack4SymbolicWorldId,
   type Sabr2DPack4WorldId,
 } from "./sabr-2d-worlds-pack4";
+import {
+  isSabr2DPack5World,
+  renderSabr2DPack5World,
+  SABR_2D_PACK5_CHARACTER_WORLDS,
+  SABR_2D_PACK5_SYMBOLIC_WORLDS,
+  SABR_2D_PACK5_WORLDS,
+  type Pack5BeatActorContext,
+  type Sabr2DPack5CharacterWorldId,
+  type Sabr2DPack5SymbolicWorldId,
+  type Sabr2DPack5WorldId,
+} from "./sabr-2d-worlds-pack5";
 
 export {
   SABR_2D_PACK2_WORLDS,
@@ -35,12 +46,19 @@ export {
   SABR_2D_PACK4_CHARACTER_WORLDS,
   SABR_2D_PACK4_SYMBOLIC_WORLDS,
   SABR_2D_PACK4_WORLDS,
+  SABR_2D_PACK5_CHARACTER_WORLDS,
+  SABR_2D_PACK5_SYMBOLIC_WORLDS,
+  SABR_2D_PACK5_WORLDS,
   type Pack4BeatActorContext,
+  type Pack5BeatActorContext,
   type Sabr2DPack2WorldId,
   type Sabr2DPack3WorldId,
   type Sabr2DPack4CharacterWorldId,
   type Sabr2DPack4SymbolicWorldId,
   type Sabr2DPack4WorldId,
+  type Sabr2DPack5CharacterWorldId,
+  type Sabr2DPack5SymbolicWorldId,
+  type Sabr2DPack5WorldId,
 };
 
 const W = 1080;
@@ -73,7 +91,8 @@ export type Sabr2DExtendedWorldId =
   | "sabr_dawn_clouds_parting"
   | Sabr2DPack2WorldId
   | Sabr2DPack3WorldId
-  | Sabr2DPack4WorldId;
+  | Sabr2DPack4WorldId
+  | Sabr2DPack5WorldId;
 
 export const EXTENDED_SABR_2D_WORLDS: readonly Sabr2DExtendedWorldId[] = [
   "sabr_rain_window_contemplation",
@@ -103,6 +122,7 @@ export const EXTENDED_SABR_2D_WORLDS: readonly Sabr2DExtendedWorldId[] = [
   ...SABR_2D_PACK2_WORLDS,
   ...SABR_2D_PACK3_WORLDS,
   ...SABR_2D_PACK4_WORLDS,
+  ...SABR_2D_PACK5_WORLDS,
 ] as const;
 
 export function isExtendedSabr2DWorld(id: string): id is Sabr2DExtendedWorldId {
@@ -154,6 +174,10 @@ export function renderExtendedSabr2DWorld(
   }
   if (isSabr2DPack4World(worldId)) {
     renderSabr2DPack4World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    return;
+  }
+  if (isSabr2DPack5World(worldId)) {
+    renderSabr2DPack5World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
     return;
   }
   const pulse = 1 + voiceEnergy * 0.08;
