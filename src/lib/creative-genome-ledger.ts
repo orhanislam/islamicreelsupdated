@@ -38,7 +38,9 @@ export type DawahLightingMoodId =
   | "turquoise_andalus_noon"
   | "amethyst_pre_fajr_horizon"
   | "lapis_iznik_twilight"
-  | "warm_olive_harvest_gold";
+  | "warm_olive_harvest_gold"
+  | "samarkand_lapis_dawn"
+  | "wadi_rose_sandstone_ray";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -56,7 +58,9 @@ export type NurPazarLightingMoodId =
   | "warm_travertine_daylight"
   | "cobalt_twilight_boulevard"
   | "sage_botanical_daylight"
-  | "warm_walnut_lounge_glow";
+  | "warm_walnut_lounge_glow"
+  | "cocoa_patisserie_warmth"
+  | "cedar_nordic_daylight";
 
 export type LightingMoodId = DawahLightingMoodId | NurPazarLightingMoodId;
 
@@ -81,6 +85,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "amethyst_pre_fajr_horizon",
   "lapis_iznik_twilight",
   "warm_olive_harvest_gold",
+  "samarkand_lapis_dawn",
+  "wadi_rose_sandstone_ray",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -100,6 +106,8 @@ export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
   "cobalt_twilight_boulevard",
   "sage_botanical_daylight",
   "warm_walnut_lounge_glow",
+  "cocoa_patisserie_warmth",
+  "cedar_nordic_daylight",
 ] as const;
 
 export interface LightingMoodGrade {
@@ -378,8 +386,34 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.34,
     warmthShift: 0.62,
   },
+  samarkand_lapis_dawn: {
+    id: "samarkand_lapis_dawn",
+    labelBg: "Самаркандски Лазурит & Златна Зора",
+    skyTopTint: "#071836",
+    skyBottomTint: "#1C7A8C",
+    accentGlow: "#FFE28A",
+    shadowTint: "#050E20",
+    fogColor: "rgba(48, 174, 192, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.26,
+    warmthShift: 0.22,
+  },
+  wadi_rose_sandstone_ray: {
+    id: "wadi_rose_sandstone_ray",
+    labelBg: "Розов Пясъчник & Зенитен Лъч",
+    skyTopTint: "#28121B",
+    skyBottomTint: "#B25842",
+    accentGlow: "#FFD68E",
+    shadowTint: "#180A10",
+    fogColor: "rgba(206, 112, 82, 0.19)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.28,
+    warmthShift: 0.62,
+  },
 
-  // Nur Pazar 16 secular lifestyle moods
+  // Nur Pazar 18 secular lifestyle moods
   crisp_morning_latte: {
     id: "crisp_morning_latte",
     labelBg: "Свежа Сутрин (Лате & Слънце)",
@@ -584,9 +618,35 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     shadowTint: "#1E140D",
     fogColor: "rgba(206, 152, 98, 0.19)",
     overlayBlend: "soft-light",
-    overlayAlpha: 0.22,
+    overlayAlpha: 0.2,
     sunAngleRad: 0.28,
-    warmthShift: 0.64,
+    warmthShift: 0.56,
+  },
+  cocoa_patisserie_warmth: {
+    id: "cocoa_patisserie_warmth",
+    labelBg: "Топло Какао & Патисерия",
+    skyTopTint: "#2C1A14",
+    skyBottomTint: "#9E623C",
+    accentGlow: "#FFE0A8",
+    shadowTint: "#1A0E0A",
+    fogColor: "rgba(196, 130, 82, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.2,
+    sunAngleRad: 0.26,
+    warmthShift: 0.66,
+  },
+  cedar_nordic_daylight: {
+    id: "cedar_nordic_daylight",
+    labelBg: "Кедрова Скандинавска Светлина",
+    skyTopTint: "#8FA8BA",
+    skyBottomTint: "#F2E6D6",
+    accentGlow: "#FFF8EB",
+    shadowTint: "#2E353D",
+    fogColor: "rgba(224, 214, 198, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.16,
+    sunAngleRad: -0.18,
+    warmthShift: 0.18,
   },
 };
 
@@ -624,7 +684,9 @@ export type ForegroundDepthLayerId =
   | "mashrabiya_corner_shadow"
   | "hanging_lantern_chain_edge"
   | "glass_reflection_shimmer"
-  | "potted_foliage_edge";
+  | "potted_foliage_edge"
+  | "cedar_bough_corner_sway"
+  | "arch_colonnade_shadow_frame";
 
 export const DAWAH_FOREGROUND_LAYERS: readonly ForegroundDepthLayerId[] = [
   "none",
@@ -636,6 +698,8 @@ export const DAWAH_FOREGROUND_LAYERS: readonly ForegroundDepthLayerId[] = [
   "mashrabiya_corner_shadow",
   "hanging_lantern_chain_edge",
   "glass_reflection_shimmer",
+  "cedar_bough_corner_sway",
+  "arch_colonnade_shadow_frame",
 ] as const;
 
 export const NUR_PAZAR_FOREGROUND_LAYERS: readonly ForegroundDepthLayerId[] = [
@@ -648,6 +712,7 @@ export const NUR_PAZAR_FOREGROUND_LAYERS: readonly ForegroundDepthLayerId[] = [
   "drifting_leaves_depth",
   "glass_reflection_shimmer",
   "potted_foliage_edge",
+  "cedar_bough_corner_sway",
 ] as const;
 
 export type CinemaTransitionId =
@@ -678,7 +743,11 @@ export type CinemaTransitionId =
   | "pointed_mihrab_arch_iris"
   | "hexagonal_girih_lattice_wipe"
   | "twin_curtain_pillar_parting"
-  | "radial_sunbeam_fan_wipe";
+  | "radial_sunbeam_fan_wipe"
+  | "rosette_twelve_star_bloom"
+  | "stepped_muqarnas_cascade"
+  | "crescent_horizon_rise"
+  | "twin_scroll_unroll_wipe";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -709,6 +778,10 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "hexagonal_girih_lattice_wipe",
   "twin_curtain_pillar_parting",
   "radial_sunbeam_fan_wipe",
+  "rosette_twelve_star_bloom",
+  "stepped_muqarnas_cascade",
+  "crescent_horizon_rise",
+  "twin_scroll_unroll_wipe",
 ] as const;
 
 export interface ShotVisualDNA {

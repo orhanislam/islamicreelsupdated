@@ -388,6 +388,31 @@ export function drawForegroundDepthLayer(
         ctx.fill();
         ctx.restore();
       }
+    } else if (layerId === "cedar_bough_corner_sway") {
+      const sway = Math.sin(tSec * 1.25 + seed) * 10;
+      ctx.globalAlpha = 0.34;
+      ctx.fillStyle = darkTint;
+      for (let n = 0; n < 5; n++) {
+        ctx.save();
+        ctx.translate(W + 14 - n * 34, H * 0.90 + n * 16);
+        ctx.rotate(-2.55 + n * 0.16 + sway * 0.006);
+        ctx.beginPath();
+        ctx.ellipse(54, 0, 68, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (layerId === "arch_colonnade_shadow_frame") {
+      ctx.globalAlpha = 0.46;
+      ctx.fillStyle = darkTint;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W, 0);
+      ctx.lineTo(W, H * 0.05);
+      ctx.quadraticCurveTo(W * 0.28, H * 0.05, 64, H * 0.19);
+      ctx.lineTo(48, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fill();
     }
   } finally {
     ctx.restore();
@@ -423,7 +448,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "pointed_mihrab_arch_iris" ||
     t === "hexagonal_girih_lattice_wipe" ||
     t === "twin_curtain_pillar_parting" ||
-    t === "radial_sunbeam_fan_wipe"
+    t === "radial_sunbeam_fan_wipe" ||
+    t === "rosette_twelve_star_bloom" ||
+    t === "stepped_muqarnas_cascade" ||
+    t === "crescent_horizon_rise" ||
+    t === "twin_scroll_unroll_wipe"
   );
 }
 
@@ -1180,6 +1209,136 @@ export function compositeExtendedCinemaTransition(params: {
       dustG.addColorStop(1, "rgba(243, 209, 121, 0)");
       ctx.fillStyle = dustG;
       ctx.fillRect(0, frontY - 90, W, 180);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "rosette_twelve_star_bloom") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const maxR = Math.hypot(W * 0.5, H * 0.52) * 1.32;
+    const outerR = Math.max(14, e * maxR);
+    const innerR = outerR * 0.68;
+    const rot = (1 - e) * 0.42;
+
+    const buildRosettePath = () => {
+      ctx.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const ang = rot + (i * Math.PI) / 12;
+        const r = i % 2 === 0 ? outerR : innerR;
+        const px = W * 0.5 + Math.cos(ang) * r;
+        const py = H * 0.48 + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    ctx.save();
+    buildRosettePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.76;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = rimAlpha;
+      ctx.lineWidth = 8;
+      buildRosettePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "stepped_muqarnas_cascade") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const cols = 9;
+    const colW = W / cols;
+    const centerIdx = (cols - 1) * 0.5;
+
+    ctx.save();
+    ctx.beginPath();
+    for (let c = 0; c < cols; c++) {
+      const distNorm = Math.abs(c - centerIdx) / centerIdx;
+      const delay = distNorm * 0.34;
+      const localE = clamp01((e - delay) / (1 - delay));
+      const hRev = localE * (H + 90);
+      if (hRev > 2) {
+        const x0 = c * colW - 1;
+        const w0 = colW + 2;
+        const archPeakY = H - hRev;
+        ctx.moveTo(x0, H);
+        ctx.lineTo(x0, archPeakY + 34);
+        ctx.quadraticCurveTo(x0 + w0 * 0.5, archPeakY - 20, x0 + w0, archPeakY + 34);
+        ctx.lineTo(x0 + w0, H);
+        ctx.closePath();
+      }
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+    return;
+  }
+
+  if (transition === "crescent_horizon_rise") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const riseY = H + 220 - e * (H + 540);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    ctx.lineTo(0, riseY + 180);
+    ctx.quadraticCurveTo(W * 0.5, riseY - 220, W, riseY + 180);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const arcAlpha = Math.sin(t * Math.PI) * 0.72;
+    if (arcAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = arcAlpha;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(0, riseY + 180);
+      ctx.quadraticCurveTo(W * 0.5, riseY - 220, W, riseY + 180);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "twin_scroll_unroll_wipe") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const halfSpan = e * W * 0.54;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(W * 0.5 - halfSpan, 0, halfSpan * 2, H);
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rodAlpha = Math.sin(t * Math.PI) * 0.85;
+    if (rodAlpha > 0.02 && halfSpan < W * 0.51) {
+      ctx.save();
+      ctx.globalAlpha = rodAlpha;
+      for (const side of [-1, 1]) {
+        const rx = W * 0.5 + side * halfSpan;
+        const rodG = ctx.createLinearGradient(rx - 14, 0, rx + 14, 0);
+        rodG.addColorStop(0, "#7A5428");
+        rodG.addColorStop(0.5, accent);
+        rodG.addColorStop(1, "#5C3D1A");
+        ctx.fillStyle = rodG;
+        ctx.fillRect(rx - 12, 0, 24, H);
+      }
       ctx.restore();
     }
     return;

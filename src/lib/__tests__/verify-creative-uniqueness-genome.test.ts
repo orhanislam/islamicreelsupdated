@@ -50,11 +50,11 @@ async function run() {
     !/усеймин|uthaymeen/i.test(taxonomyJson),
     "Taxonomy must respect user rule: zero Ibn Uthaymeen references",
   );
-  assert.equal(ALL_SABR_2D_WORLDS.length, 112, "Expected 112 total Sabr 2D worlds (16 + 96 extended)");
-  assert.equal(ALL_NUR_CINEMA_SCENES.length, 80, "Expected 80 total Nur Pazar scenes (10 + 70 extended)");
-  assert.equal(DAWAH_LIGHTING_MOODS.length, 20, "Expected 20 Dawah cinema lighting moods");
-  assert.equal(NUR_PAZAR_LIGHTING_MOODS.length, 16, "Expected 16 Nur Pazar lighting moods");
-  assert.equal(ALL_CINEMA_TRANSITIONS.length, 28, "Expected 28 total cinema transitions");
+  assert.equal(ALL_SABR_2D_WORLDS.length, 136, "Expected 136 total Sabr 2D worlds (16 + 120 extended)");
+  assert.equal(ALL_NUR_CINEMA_SCENES.length, 96, "Expected 96 total Nur Pazar scenes (10 + 86 extended)");
+  assert.equal(DAWAH_LIGHTING_MOODS.length, 22, "Expected 22 Dawah cinema lighting moods");
+  assert.equal(NUR_PAZAR_LIGHTING_MOODS.length, 18, "Expected 18 Nur Pazar lighting moods");
+  assert.equal(ALL_CINEMA_TRANSITIONS.length, 32, "Expected 32 total cinema transitions");
   assert.equal(GOOGLE_FLOW_STYLES.length, 8, "Expected 8 Google Flow Salafi styles");
   assert.ok(FLOW_CINEMA_LENSES.length >= 6, "Expected >= 6 optical cinema lenses");
   console.log(
