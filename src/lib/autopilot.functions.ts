@@ -2701,7 +2701,7 @@ export function findActiveGitHubAutopilotSlot(params: {
       postSlotKey: string;
     }
   | undefined {
-  const preWindow = params.preWindowMinutes ?? 25;
+  const preWindow = params.preWindowMinutes ?? 30;
   const postWindow = params.postWindowMinutes ?? 75;
 
   const normalizeSlot = (raw: string | undefined | null): string | null => {

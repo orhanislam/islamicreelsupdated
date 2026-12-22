@@ -390,15 +390,15 @@ async function main() {
     );
   }
 
-  // 3. Configure safe timeouts & QA repair deadline (fits comfortably inside 35m CI job timeout incl. exact-time wait)
+  // 3. Configure safe timeouts & QA repair deadline (fits comfortably inside 45m CI job timeout incl. QA self-heal & exact-time wait)
   const runStartMs = Date.now();
   const baseTimeoutMin = Math.max(
-    14,
-    Number(process.env.AUTOPILOT_RENDER_TIMEOUT_MIN || 24),
+    18,
+    Number(process.env.AUTOPILOT_RENDER_TIMEOUT_MIN || 34),
   );
   const baseDeadlineMs = runStartMs + baseTimeoutMin * 60 * 1000;
-  const hardDeadlineMs = runStartMs + Math.max(baseTimeoutMin + 7, 31) * 60 * 1000;
-  // Prevent starting a brand-new QA self-repair pass if fewer than 6 minutes remain in base budget
+  const hardDeadlineMs = runStartMs + Math.max(baseTimeoutMin + 8, 42) * 60 * 1000;
+  // Allow full in-place QA self-repair whenever >= 6 minutes remain in base budget (~28 min from run start)
   process.env.NUR_QA_REPAIR_DEADLINE_MS = String(baseDeadlineMs - 6 * 60 * 1000);
 
   // 4. Execute Autopilot generation + enqueue 1080x1920 @ 60fps Sabr 2D render

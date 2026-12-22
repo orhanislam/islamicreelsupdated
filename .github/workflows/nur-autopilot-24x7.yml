@@ -4,12 +4,12 @@ run-name: "Nur 24/7 Autopilot — ${{ github.event.inputs.scheduled_slot != '' &
 on:
   schedule:
     # Variant 1 Anti-Shadowban Schedule (5h exact spacing: Da'wah 11:00 & 21:00 BG, Nur Pazar 16:00 BG)
-    # Primary exact-second triggers run via cron-job.org (Europe/Sofia DST-aware: 10:40 & 20:40 BG).
-    # Keep 1 backup pre-render tick per slot (summer/winter UTC); catch-up is strictly bounded to [-25, +75] min.
-    - cron: "40 7 * * *"
-    - cron: "40 8 * * *"
-    - cron: "40 17 * * *"
-    - cron: "40 18 * * *"
+    # Primary exact-second triggers run via cron-job.org (Europe/Sofia DST-aware: 10:35 & 20:35 BG).
+    # Keep 1 backup pre-render tick per slot (summer/winter UTC); catch-up is strictly bounded to [-30, +75] min.
+    - cron: "35 7 * * *"
+    - cron: "35 8 * * *"
+    - cron: "35 17 * * *"
+    - cron: "35 18 * * *"
   workflow_dispatch:
     inputs:
       topic:
@@ -100,7 +100,7 @@ jobs:
   # ==========================================================================
   autopilot-2d-render-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     permissions:
       contents: read
       actions: read

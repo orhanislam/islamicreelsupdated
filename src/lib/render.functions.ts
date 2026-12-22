@@ -4882,6 +4882,7 @@ async function processRenderQueue() {
         const canStillAffordQaRepair = () =>
           !qaRepairDeadlineMs || !Number.isFinite(qaRepairDeadlineMs) || Date.now() < qaRepairDeadlineMs;
         let inPlaceRepairAttempt = Number(item.data?._qaRepairAttempt || 0);
+        let committedInPlaceRepair = inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS && canStillAffordQaRepair();
         let socialKit = await generateAndStorePostRenderSocialKit({
           jobId: item.id,
           title: item.title,
@@ -4889,15 +4890,16 @@ async function processRenderQueue() {
           isAutopilot: jobIsAutopilot,
           dispatchWebhook: true,
           mp4FilePath: targetMp4,
-          allowInPlaceQaDefer: inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS && canStillAffordQaRepair(),
+          allowInPlaceQaDefer: committedInPlaceRepair,
         });
 
         while (
           (socialKit as any).qaBlockedNeedsRepair &&
           inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS &&
-          canStillAffordQaRepair() &&
+          (committedInPlaceRepair || canStillAffordQaRepair()) &&
           !cancelledRenderJobIds.has(item.id)
         ) {
+          committedInPlaceRepair = false;
           inPlaceRepairAttempt++;
           const { buildInPlaceQaRepairPlan } = await import("./qa-self-healer");
           const repairPlan = await buildInPlaceQaRepairPlan({
@@ -4994,6 +4996,7 @@ async function processRenderQueue() {
           }
 
           activeRenderProgressMap.set(item.id, 99);
+          committedInPlaceRepair = inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS && canStillAffordQaRepair();
           socialKit = await generateAndStorePostRenderSocialKit({
             jobId: item.id,
             title: item.title,
@@ -5002,7 +5005,7 @@ async function processRenderQueue() {
             dispatchWebhook: true,
             skipExternalWebhookOnly: true,
             mp4FilePath: targetMp4,
-            allowInPlaceQaDefer: inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS && canStillAffordQaRepair(),
+            allowInPlaceQaDefer: committedInPlaceRepair,
           });
 
           if ((socialKit as any).qaReport?.passed) {
