@@ -156,7 +156,7 @@ async function main() {
     ];
 
     const worldSet = new Set<Sabr2DWorldId>(ALL_SABR_2D_WORLDS);
-    assert.equal(ALL_SABR_2D_WORLDS.length, 112, "ALL_SABR_2D_WORLDS must contain all 112 living worlds");
+    assert.equal(ALL_SABR_2D_WORLDS.length, 136, "ALL_SABR_2D_WORLDS must contain all 136 living worlds");
 
     for (const sample of themeScripts) {
       const plan = await buildSabr2DStoryPlan({
@@ -870,7 +870,7 @@ async function main() {
     assert.deepEqual(
       sampleBeats.map((b) => b.worldId),
       [...ALL_SABR_2D_WORLDS],
-      "Test matrix must cover all 112 Sabr 2D worlds",
+      "Test matrix must cover all 136 Sabr 2D worlds",
     );
 
     const storyPlan: Sabr2DStoryPlan = {

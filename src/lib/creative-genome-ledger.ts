@@ -38,7 +38,9 @@ export type DawahLightingMoodId =
   | "turquoise_andalus_noon"
   | "amethyst_pre_fajr_horizon"
   | "lapis_iznik_twilight"
-  | "warm_olive_harvest_gold";
+  | "warm_olive_harvest_gold"
+  | "rose_quartz_fajr_mist"
+  | "emerald_qanat_subterranean";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -56,7 +58,9 @@ export type NurPazarLightingMoodId =
   | "warm_travertine_daylight"
   | "cobalt_twilight_boulevard"
   | "sage_botanical_daylight"
-  | "warm_walnut_lounge_glow";
+  | "warm_walnut_lounge_glow"
+  | "walnut_roastery_warmth"
+  | "alpine_gondola_crystal";
 
 export type LightingMoodId = DawahLightingMoodId | NurPazarLightingMoodId;
 
@@ -81,6 +85,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "amethyst_pre_fajr_horizon",
   "lapis_iznik_twilight",
   "warm_olive_harvest_gold",
+  "rose_quartz_fajr_mist",
+  "emerald_qanat_subterranean",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -100,6 +106,8 @@ export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
   "cobalt_twilight_boulevard",
   "sage_botanical_daylight",
   "warm_walnut_lounge_glow",
+  "walnut_roastery_warmth",
+  "alpine_gondola_crystal",
 ] as const;
 
 export interface LightingMoodGrade {
@@ -575,6 +583,58 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.18,
     warmthShift: 0.12,
   },
+  rose_quartz_fajr_mist: {
+    id: "rose_quartz_fajr_mist",
+    labelBg: "Розов Кварц & Утринен Хоризонт",
+    skyTopTint: "#12132B",
+    skyBottomTint: "#B56E84",
+    accentGlow: "#FFE3CC",
+    shadowTint: "#0A0B18",
+    fogColor: "rgba(216, 146, 166, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.28,
+    warmthShift: 0.28,
+  },
+  emerald_qanat_subterranean: {
+    id: "emerald_qanat_subterranean",
+    labelBg: "Подземен Изумруден Извор",
+    skyTopTint: "#05141A",
+    skyBottomTint: "#165C63",
+    accentGlow: "#A2F5E8",
+    shadowTint: "#030B0F",
+    fogColor: "rgba(44, 168, 172, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.16,
+    warmthShift: -0.38,
+  },
+  walnut_roastery_warmth: {
+    id: "walnut_roastery_warmth",
+    labelBg: "Орехов Бар & Топъл Кехлибар",
+    skyTopTint: "#332219",
+    skyBottomTint: "#BA7D4B",
+    accentGlow: "#FFE0A3",
+    shadowTint: "#1B110C",
+    fogColor: "rgba(212, 148, 92, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.2,
+    sunAngleRad: 0.26,
+    warmthShift: 0.66,
+  },
+  alpine_gondola_crystal: {
+    id: "alpine_gondola_crystal",
+    labelBg: "Алпийски Кристален Въздух",
+    skyTopTint: "#2C6394",
+    skyBottomTint: "#DCEFFA",
+    accentGlow: "#F5FBFF",
+    shadowTint: "#1A324A",
+    fogColor: "rgba(196, 232, 250, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.16,
+    sunAngleRad: -0.22,
+    warmthShift: -0.32,
+  },
   warm_walnut_lounge_glow: {
     id: "warm_walnut_lounge_glow",
     labelBg: "Топъл Орехов Салон",
@@ -624,7 +684,9 @@ export type ForegroundDepthLayerId =
   | "mashrabiya_corner_shadow"
   | "hanging_lantern_chain_edge"
   | "glass_reflection_shimmer"
-  | "potted_foliage_edge";
+  | "potted_foliage_edge"
+  | "cedar_arch_silhouette_edge"
+  | "warm_window_mullion_glow";
 
 export const DAWAH_FOREGROUND_LAYERS: readonly ForegroundDepthLayerId[] = [
   "none",
@@ -636,6 +698,7 @@ export const DAWAH_FOREGROUND_LAYERS: readonly ForegroundDepthLayerId[] = [
   "mashrabiya_corner_shadow",
   "hanging_lantern_chain_edge",
   "glass_reflection_shimmer",
+  "cedar_arch_silhouette_edge",
 ] as const;
 
 export const NUR_PAZAR_FOREGROUND_LAYERS: readonly ForegroundDepthLayerId[] = [
@@ -648,6 +711,7 @@ export const NUR_PAZAR_FOREGROUND_LAYERS: readonly ForegroundDepthLayerId[] = [
   "drifting_leaves_depth",
   "glass_reflection_shimmer",
   "potted_foliage_edge",
+  "warm_window_mullion_glow",
 ] as const;
 
 export type CinemaTransitionId =
@@ -678,7 +742,11 @@ export type CinemaTransitionId =
   | "pointed_mihrab_arch_iris"
   | "hexagonal_girih_lattice_wipe"
   | "twin_curtain_pillar_parting"
-  | "radial_sunbeam_fan_wipe";
+  | "radial_sunbeam_fan_wipe"
+  | "crescent_arch_eclipse_wipe"
+  | "zellige_petal_bloom_iris"
+  | "vertical_scroll_parchment_unroll"
+  | "prism_light_curtain_part";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -709,6 +777,10 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "hexagonal_girih_lattice_wipe",
   "twin_curtain_pillar_parting",
   "radial_sunbeam_fan_wipe",
+  "crescent_arch_eclipse_wipe",
+  "zellige_petal_bloom_iris",
+  "vertical_scroll_parchment_unroll",
+  "prism_light_curtain_part",
 ] as const;
 
 export interface ShotVisualDNA {

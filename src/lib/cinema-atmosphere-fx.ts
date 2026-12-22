@@ -388,6 +388,23 @@ export function drawForegroundDepthLayer(
         ctx.fill();
         ctx.restore();
       }
+    } else if (layerId === "cedar_arch_silhouette_edge") {
+      ctx.globalAlpha = 0.44;
+      ctx.fillStyle = darkTint;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        if (side === -1) {
+          ctx.moveTo(0, 0); ctx.lineTo(155, 0); ctx.quadraticCurveTo(52, 85, 34, 340); ctx.lineTo(0, 340);
+        } else {
+          ctx.moveTo(W, 0); ctx.lineTo(W - 155, 0); ctx.quadraticCurveTo(W - 52, 85, W - 34, 340); ctx.lineTo(W, 340);
+        }
+        ctx.closePath(); ctx.fill();
+      }
+    } else if (layerId === "warm_window_mullion_glow") {
+      ctx.globalAlpha = 0.3 + 0.08 * Math.sin(tSec * 1.4 + seed);
+      const leftGlow = ctx.createLinearGradient(0, 0, 95, 0);
+      leftGlow.addColorStop(0, accent); leftGlow.addColorStop(1, "rgba(255, 224, 152, 0)");
+      ctx.fillStyle = leftGlow; ctx.fillRect(0, 0, 95, H);
     }
   } finally {
     ctx.restore();
@@ -423,7 +440,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "pointed_mihrab_arch_iris" ||
     t === "hexagonal_girih_lattice_wipe" ||
     t === "twin_curtain_pillar_parting" ||
-    t === "radial_sunbeam_fan_wipe"
+    t === "radial_sunbeam_fan_wipe" ||
+    t === "crescent_arch_eclipse_wipe" ||
+    t === "zellige_petal_bloom_iris" ||
+    t === "vertical_scroll_parchment_unroll" ||
+    t === "prism_light_curtain_part"
   );
 }
 
@@ -1182,6 +1203,40 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.fillRect(0, frontY - 90, W, 180);
       ctx.restore();
     }
+    return;
+  }
+
+  if (transition === "crescent_arch_eclipse_wipe") {
+    const e = easeInOutCubic(t); drawPrev();
+    const maxR = Math.hypot(W, H) * 1.15; const cx = -W * 0.25 + e * W * 0.75; const cy = H * 0.48; const r = 40 + e * maxR;
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip(); drawNext(); ctx.restore();
+    const rimAlpha = Math.sin(t * Math.PI) * 0.75;
+    if (rimAlpha > 0.02) { ctx.save(); ctx.strokeStyle = accent; ctx.globalAlpha = rimAlpha; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI * 0.48, Math.PI * 0.48); ctx.stroke(); ctx.restore(); }
+    return;
+  }
+  if (transition === "zellige_petal_bloom_iris") {
+    const e = easeInOutCubic(t); drawPrev();
+    const maxR = Math.hypot(W * 0.5, H * 0.52) * 1.3; const baseR = Math.max(12, e * maxR); const rot = (1 - e) * 0.42;
+    const buildRosette = () => { ctx.beginPath(); for (let i = 0; i <= 72; i++) { const ang = rot + (i / 72) * Math.PI * 2; const rr = baseR * (0.84 + 0.16 * Math.cos(ang * 12)); const px = W * 0.5 + Math.cos(ang) * rr; const py = H * 0.48 + Math.sin(ang) * rr; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.closePath(); };
+    ctx.save(); buildRosette(); ctx.clip(); drawNext(); ctx.restore();
+    const rimAlpha = Math.sin(t * Math.PI) * 0.72;
+    if (rimAlpha > 0.02) { ctx.save(); ctx.strokeStyle = accent; ctx.globalAlpha = rimAlpha; ctx.lineWidth = 7; buildRosette(); ctx.stroke(); ctx.restore(); }
+    return;
+  }
+  if (transition === "vertical_scroll_parchment_unroll") {
+    const e = easeInOutQuart(t); drawPrev();
+    const halfSpan = e * (H * 0.54); const midY = H * 0.48; const yTop = Math.max(0, midY - halfSpan); const yBot = Math.min(H, midY + halfSpan);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, yTop, W, Math.max(2, yBot - yTop)); ctx.clip(); drawNext(); ctx.restore();
+    const rodAlpha = Math.sin(t * Math.PI) * 0.82;
+    if (rodAlpha > 0.02) { ctx.save(); ctx.globalAlpha = rodAlpha; ctx.fillStyle = accent; if (yTop > 4) ctx.fillRect(0, yTop - 6, W, 12); if (yBot < H - 4) ctx.fillRect(0, yBot - 6, W, 12); ctx.restore(); }
+    return;
+  }
+  if (transition === "prism_light_curtain_part") {
+    const e = easeInOutCubic(t); drawPrev();
+    const cols = 8; const colW = W / cols;
+    ctx.save(); ctx.beginPath();
+    for (let i = 0; i < cols; i++) { const distFromCenter = Math.abs(i + 0.5 - cols * 0.5) / (cols * 0.5); const delay = distFromCenter * 0.34; const localE = clamp01((e - delay) / (1 - delay)); const wOpen = colW * localE; if (wOpen > 0.5) { const cx = (i + 0.5) * colW; ctx.rect(cx - wOpen * 0.5 - 1, 0, wOpen + 2, H); } }
+    ctx.clip(); drawNext(); ctx.restore();
     return;
   }
 
