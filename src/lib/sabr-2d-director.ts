@@ -61,6 +61,10 @@ import {
   SABR_2D_PACK10_WORLDS,
 } from "./sabr-2d-worlds-pack10";
 import {
+  SABR_2D_PACK11_SYMBOLIC_WORLDS,
+  SABR_2D_PACK11_WORLDS,
+} from "./sabr-2d-worlds-pack11";
+import {
   ALL_CINEMA_FRAMINGS,
   DAWAH_FOREGROUND_LAYERS,
   DAWAH_LIGHTING_MOODS,
@@ -221,6 +225,7 @@ const PURE_INANIMATE_WORLDS: ReadonlySet<Sabr2DWorldId> = new Set<Sabr2DWorldId>
   ...SABR_2D_PACK8_SYMBOLIC_WORLDS,
   ...SABR_2D_PACK9_SYMBOLIC_WORLDS,
   ...SABR_2D_PACK10_SYMBOLIC_WORLDS,
+  ...SABR_2D_PACK11_SYMBOLIC_WORLDS,
 ]);
 
 const SYMBOLIC_SAFE_WORLDS: readonly Sabr2DWorldId[] = [
@@ -265,6 +270,7 @@ const SYMBOLIC_SAFE_WORLDS: readonly Sabr2DWorldId[] = [
   ...SABR_2D_PACK8_WORLDS,
   ...SABR_2D_PACK9_WORLDS,
   ...SABR_2D_PACK10_WORLDS,
+  ...SABR_2D_PACK11_WORLDS,
   "sabr_void_stage",
   "sabr_scales_crossroads",
   "sabr_mosque_courtyard",
@@ -1148,6 +1154,75 @@ function detectStrongSemanticWorld(text: string): Sabr2DWorldId | null {
   }
   if (/(фиорд.*мъгл.*изгрев|мъгл.*вдига.*езеро|dawn\s+mist.*fjord)/iu.test(low)) {
     return "sabr_dawn_mist_lifting_from_still_fjord";
+  }
+  if (/(златен.*ключ|отключ.*кедров.*врат|golden\s+key.*cedar\s+gate)/iu.test(low)) {
+    return "sabr_golden_key_unlocking_carved_cedar_gate";
+  }
+  if (/(дълбин.*океан.*светлин|издигащ.*стълб.*нур|ocean\s+trench.*noor)/iu.test(low)) {
+    return "sabr_deep_ocean_trench_rising_noor_column";
+  }
+  if (/(ключов.*камък.*арк|свод.*заключ|arch\s+keystone)/iu.test(low)) {
+    return "sabr_stone_arch_keystone_locking_into_place";
+  }
+  if (/(солонч|пукнат.*зем.*оазис|salt\s+flat.*oasis)/iu.test(low)) {
+    return "sabr_parched_salt_flat_blooming_emerald_oasis";
+  }
+  if (/(затъмнен.*зора|слънчев.*корон.*зора|eclipse.*radiant\s+dawn)/iu.test(low)) {
+    return "sabr_dark_eclipse_parting_into_radiant_dawn";
+  }
+  if (/(меден.*слънчев.*часовник|гномон.*молитв|copper\s+sundial)/iu.test(low)) {
+    return "sabr_copper_sundial_gnomon_sweeping_prayer_arc";
+  }
+  if (/(коприн.*стан|изтъкан.*звезд|silk\s+loom.*star)/iu.test(low)) {
+    return "sabr_woven_silk_loom_threads_forming_star_pattern";
+  }
+  if (/(буреносни.*облац.*дъга|небесн.*дъга.*след.*буря|storm.*clouds.*rainbow)/iu.test(low)) {
+    return "sabr_heavy_storm_anvil_clouds_clearing_rainbow_arch";
+  }
+  if (/(мрамор.*канат|сухи.*басейн.*вода|marble\s+qanat)/iu.test(low)) {
+    return "sabr_carved_marble_qanat_water_filling_dry_basins";
+  }
+  if (/(железн.*везн.*златен.*лист|прах.*вятър.*везни|scales.*golden\s+leaf)/iu.test(low)) {
+    return "sabr_iron_scales_dust_blowing_away_golden_leaf";
+  }
+  if (/(нощн.*дюн.*компас|пустин.*компас.*север|dunes.*compass\s+beam)/iu.test(low)) {
+    return "sabr_night_desert_dunes_compass_beam_north";
+  }
+  if (/(обсидиан.*стен.*градин|разрушен.*преград.*градин|obsidian\s+wall.*garden)/iu.test(low)) {
+    return "sabr_shattered_obsidian_wall_revealing_emerald_garden";
+  }
+  if (/(тунис|зейтун|zaytuna|tunis)/iu.test(low)) {
+    return "sabr_tunis_zaytuna_limestone_colonnade_fajr";
+  }
+  if (/(бурса|зелен.*плочк.*сняг|bursa)/iu.test(low)) {
+    return "sabr_bursa_green_tiled_arcade_snow_dusk";
+  }
+  if (/(низва.*изгрев|оман.*крепост.*изгрев|nizwa.*sunrise)/iu.test(low)) {
+    return "sabr_nizwa_oman_fort_ochre_terrace_sunrise";
+  }
+  if (/(албайсин|белосан.*уличк|albaicin)/iu.test(low)) {
+    return "sabr_granada_albaicin_whitewash_cistern_lane";
+  }
+  if (/(лахор|бадшахи|lahore|badshahi)/iu.test(low)) {
+    return "sabr_lahore_badshahi_red_sandstone_courtyard_dawn";
+  }
+  if (/(шумен|томбул|shumen|tombul)/iu.test(low)) {
+    return "sabr_shumen_tombul_stone_courtyard_autumn";
+  }
+  if (/(шефшауен|синя.*арк|chefchaouen)/iu.test(low)) {
+    return "sabr_chefchaouen_indigo_stepped_archway_twilight";
+  }
+  if (/(кападоки.*звезд|скалн.*терас.*звезд|cappadocia.*stars)/iu.test(low)) {
+    return "sabr_cappadocia_tuff_stone_valley_terrace_stars";
+  }
+  if (/(занзибар|коралов.*веранд|zanzibar)/iu.test(low)) {
+    return "sabr_zanzibar_coral_stone_veranda_ocean_dawn";
+  }
+  if (/(алжир.*морск|casbah.*sea)/iu.test(low)) {
+    return "sabr_algiers_casbah_arched_gallery_sea_breeze";
+  }
+  if (/(пирин|гранит.*чешм.*бор|pirin)/iu.test(low)) {
+    return "sabr_pirin_granite_alpine_spring_pine_dawn";
   }
   if (/(скъпоцен.*камък|шлифов.*поток|необработен.*камък|изпитани.*шлифов|raw\s+gem|polished.*stream)/iu.test(low)) {
     return "sabr_raw_gem_polished_by_stream";
@@ -2194,6 +2269,104 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_mountain_spring_filling_stone_cistern: [{ action: "dua_raised", prop: "none" }],
   sabr_golden_plummet_line_aligning_stone_arch: [{ action: "stand_humble", prop: "none" }],
   sabr_dawn_mist_lifting_from_still_fjord: [{ action: "dua_raised", prop: "none" }],
+  // Pack 11 — 12 Interactive Faceless-Character Storyteller Stage Worlds
+  sabr_tunis_zaytuna_limestone_colonnade_fajr: [
+    { action: "roll_calligraphy_scroll", prop: "parchment_scroll_tube" },
+    { action: "carry_scholar_book_stack", prop: "scholar_book_stack" },
+    { action: "unroll_prayer_rug", prop: "rolled_prayer_mat" },
+    { action: "read_mushaf", prop: "mushaf" },
+    { action: "dua_raised", prop: "none" },
+  ],
+  sabr_bursa_green_tiled_arcade_snow_dusk: [
+    { action: "hang_courtyard_lantern", prop: "hooked_courtyard_lantern" },
+    { action: "tend_lantern_wick", prop: "brass_lantern_stand" },
+    { action: "offer_warm_bread_basket", prop: "warm_bread_basket" },
+    { action: "dua_raised", prop: "none" },
+    { action: "stand_humble", prop: "none" },
+  ],
+  sabr_nizwa_oman_fort_ochre_terrace_sunrise: [
+    { action: "inspect_compass_qibla", prop: "qibla_compass" },
+    { action: "weave_palm_prayer_mat", prop: "woven_palm_mat_loom" },
+    { action: "gaze_horizon_contemplate", prop: "walking_staff" },
+    { action: "dua_raised", prop: "none" },
+    { action: "stand_humble", prop: "none" },
+  ],
+  sabr_granada_albaicin_whitewash_cistern_lane: [
+    { action: "water_courtyard_sapling", prop: "copper_watering_can" },
+    { action: "hang_courtyard_lantern", prop: "hooked_courtyard_lantern" },
+    { action: "pour_clay_jug_water", prop: "clay_water_pitcher" },
+    { action: "walk_courtyard_brisk", prop: "none" },
+    { action: "stand_humble", prop: "none" },
+  ],
+  sabr_lahore_badshahi_red_sandstone_courtyard_dawn: [
+    { action: "unroll_prayer_rug", prop: "rolled_prayer_mat" },
+    { action: "roll_calligraphy_scroll", prop: "parchment_scroll_tube" },
+    { action: "salah_qiyam", prop: "prayer_mat" },
+    { action: "dua_raised", prop: "none" },
+    { action: "stand_humble", prop: "none" },
+  ],
+  sabr_shumen_tombul_stone_courtyard_autumn: [
+    { action: "water_courtyard_sapling", prop: "copper_watering_can" },
+    { action: "sweep_sanctuary_courtyard", prop: "courtyard_broom" },
+    { action: "roll_calligraphy_scroll", prop: "parchment_scroll_tube" },
+    { action: "offer_warm_bread_basket", prop: "warm_bread_basket" },
+    { action: "dua_raised", prop: "none" },
+  ],
+  sabr_chefchaouen_indigo_stepped_archway_twilight: [
+    { action: "hang_courtyard_lantern", prop: "hooked_courtyard_lantern" },
+    { action: "water_courtyard_sapling", prop: "copper_watering_can" },
+    { action: "give_sadaqah_chest", prop: "sadaqah_box" },
+    { action: "dua_raised", prop: "none" },
+    { action: "stand_humble", prop: "none" },
+  ],
+  sabr_qom_brick_caravanserai_vaulted_gallery_night: [
+    { action: "roll_calligraphy_scroll", prop: "parchment_scroll_tube" },
+    { action: "hang_courtyard_lantern", prop: "hooked_courtyard_lantern" },
+    { action: "carve_wooden_rahle", prop: "carved_rahle_stand" },
+    { action: "read_mushaf", prop: "mushaf" },
+    { action: "dua_raised", prop: "none" },
+  ],
+  sabr_zanzibar_coral_stone_veranda_ocean_dawn: [
+    { action: "weave_palm_prayer_mat", prop: "woven_palm_mat_loom" },
+    { action: "inspect_compass_qibla", prop: "qibla_compass" },
+    { action: "offer_warm_bread_basket", prop: "warm_bread_basket" },
+    { action: "dua_raised", prop: "none" },
+    { action: "stand_humble", prop: "none" },
+  ],
+  sabr_cappadocia_tuff_stone_valley_terrace_stars: [
+    { action: "hang_courtyard_lantern", prop: "hooked_courtyard_lantern" },
+    { action: "gaze_horizon_contemplate", prop: "walking_staff" },
+    { action: "mend_stone_courtyard_wall", prop: "mason_trowel_stone" },
+    { action: "dua_raised", prop: "none" },
+    { action: "stand_humble", prop: "none" },
+  ],
+  sabr_algiers_casbah_arched_gallery_sea_breeze: [
+    { action: "weave_palm_prayer_mat", prop: "woven_palm_mat_loom" },
+    { action: "water_courtyard_sapling", prop: "copper_watering_can" },
+    { action: "roll_calligraphy_scroll", prop: "parchment_scroll_tube" },
+    { action: "walk_courtyard_brisk", prop: "none" },
+    { action: "stand_humble", prop: "none" },
+  ],
+  sabr_pirin_granite_alpine_spring_pine_dawn: [
+    { action: "water_courtyard_sapling", prop: "copper_watering_can" },
+    { action: "pour_clay_jug_water", prop: "clay_water_pitcher" },
+    { action: "gaze_horizon_contemplate", prop: "walking_staff" },
+    { action: "dua_raised", prop: "none" },
+    { action: "stand_humble", prop: "none" },
+  ],
+  // Pack 11 — 12 Pure Symbolic Kinetic Metaphor Worlds
+  sabr_golden_key_unlocking_carved_cedar_gate: [{ action: "dua_raised", prop: "none" }],
+  sabr_deep_ocean_trench_rising_noor_column: [{ action: "dua_raised", prop: "none" }],
+  sabr_stone_arch_keystone_locking_into_place: [{ action: "stand_humble", prop: "none" }],
+  sabr_parched_salt_flat_blooming_emerald_oasis: [{ action: "dua_raised", prop: "none" }],
+  sabr_dark_eclipse_parting_into_radiant_dawn: [{ action: "dua_raised", prop: "none" }],
+  sabr_copper_sundial_gnomon_sweeping_prayer_arc: [{ action: "stand_humble", prop: "none" }],
+  sabr_woven_silk_loom_threads_forming_star_pattern: [{ action: "stand_humble", prop: "none" }],
+  sabr_heavy_storm_anvil_clouds_clearing_rainbow_arch: [{ action: "dua_raised", prop: "none" }],
+  sabr_carved_marble_qanat_water_filling_dry_basins: [{ action: "dua_raised", prop: "none" }],
+  sabr_iron_scales_dust_blowing_away_golden_leaf: [{ action: "stand_humble", prop: "none" }],
+  sabr_night_desert_dunes_compass_beam_north: [{ action: "stand_humble", prop: "none" }],
+  sabr_shattered_obsidian_wall_revealing_emerald_garden: [{ action: "dua_raised", prop: "none" }],
 };
 
 function pickActionAndProp(
@@ -2213,7 +2386,15 @@ function pickActionAndProp(
 
   // Direct semantic action proposal, validated strictly against world harmony roster
   let semanticCandidate: { action: Sabr2DActionId; prop: Sabr2DPropId } | null = null;
-  if (/(разгъва.*свитък|свитък.*мъдрост|unseal.*scroll|wisdom\s+scroll)/iu.test(low)) {
+  if (/(полив.*фиданк|полей.*дърв|лейк.*маслин|water.*sapling|watering\s+can)/iu.test(low)) {
+    semanticCandidate = { action: "water_courtyard_sapling", prop: "copper_watering_can" };
+  } else if (/(свитък.*знани|разгръщ.*свитък|калиграф.*свитък|roll.*scroll|parchment\s+scroll)/iu.test(low)) {
+    semanticCandidate = { action: "roll_calligraphy_scroll", prop: "parchment_scroll_tube" };
+  } else if (/(окач.*фенер|закач.*фенер|hang.*lantern)/iu.test(low)) {
+    semanticCandidate = { action: "hang_courtyard_lantern", prop: "hooked_courtyard_lantern" };
+  } else if (/(тъче.*постелк|плете.*седжад|палмов.*постелк|weave.*mat)/iu.test(low)) {
+    semanticCandidate = { action: "weave_palm_prayer_mat", prop: "woven_palm_mat_loom" };
+  } else if (/(разгъва.*свитък|свитък.*мъдрост|unseal.*scroll|wisdom\s+scroll)/iu.test(low)) {
     semanticCandidate = { action: "unseal_wisdom_scroll", prop: "parchment_scroll" };
   } else if (/(слънчев.*часовник|сянка.*намаз|check.*sundial|brass\s+sundial)/iu.test(low)) {
     semanticCandidate = { action: "check_brass_sundial", prop: "stone_sundial_plinth" };
@@ -2856,6 +3037,54 @@ function pickWeatherForBeat(worldId: Sabr2DWorldId, text: string): Sabr2DWeather
       return "light_rays";
     case "sabr_dawn_mist_lifting_from_still_fjord":
       return "light_rays";
+    case "sabr_tunis_zaytuna_limestone_colonnade_fajr":
+      return "light_rays";
+    case "sabr_bursa_green_tiled_arcade_snow_dusk":
+      return "glow_motes";
+    case "sabr_nizwa_oman_fort_ochre_terrace_sunrise":
+      return "light_rays";
+    case "sabr_granada_albaicin_whitewash_cistern_lane":
+      return "stars";
+    case "sabr_lahore_badshahi_red_sandstone_courtyard_dawn":
+      return "light_rays";
+    case "sabr_shumen_tombul_stone_courtyard_autumn":
+      return "wind_leaves";
+    case "sabr_chefchaouen_indigo_stepped_archway_twilight":
+      return "stars";
+    case "sabr_qom_brick_caravanserai_vaulted_gallery_night":
+      return "glow_motes";
+    case "sabr_zanzibar_coral_stone_veranda_ocean_dawn":
+      return "light_rays";
+    case "sabr_cappadocia_tuff_stone_valley_terrace_stars":
+      return "stars";
+    case "sabr_algiers_casbah_arched_gallery_sea_breeze":
+      return "light_rays";
+    case "sabr_pirin_granite_alpine_spring_pine_dawn":
+      return "light_rays";
+    case "sabr_golden_key_unlocking_carved_cedar_gate":
+      return "light_rays";
+    case "sabr_deep_ocean_trench_rising_noor_column":
+      return "glow_motes";
+    case "sabr_stone_arch_keystone_locking_into_place":
+      return "glow_motes";
+    case "sabr_parched_salt_flat_blooming_emerald_oasis":
+      return "light_rays";
+    case "sabr_dark_eclipse_parting_into_radiant_dawn":
+      return "stars";
+    case "sabr_copper_sundial_gnomon_sweeping_prayer_arc":
+      return "light_rays";
+    case "sabr_woven_silk_loom_threads_forming_star_pattern":
+      return "glow_motes";
+    case "sabr_heavy_storm_anvil_clouds_clearing_rainbow_arch":
+      return "light_rays";
+    case "sabr_carved_marble_qanat_water_filling_dry_basins":
+      return "glow_motes";
+    case "sabr_iron_scales_dust_blowing_away_golden_leaf":
+      return "glow_motes";
+    case "sabr_night_desert_dunes_compass_beam_north":
+      return "stars";
+    case "sabr_shattered_obsidian_wall_revealing_emerald_garden":
+      return "light_rays";
   }
 }
 
@@ -2905,6 +3134,8 @@ const INTIMATE_PROP_ACTIONS_SET: ReadonlySet<string> = new Set([
   "mend_stone_courtyard_wall",
   "unseal_wisdom_scroll",
   "sharpen_reed_qalam",
+  "roll_calligraphy_scroll",
+  "weave_palm_prayer_mat",
   "read_mushaf",
   "turn_from_phone",
 ]);
@@ -2924,6 +3155,8 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "carry_scholar_book_stack",
   "check_brass_sundial",
   "offer_warm_bread",
+  "water_courtyard_sapling",
+  "hang_courtyard_lantern",
 ]);
 
 function pickCameraMove(
@@ -3439,6 +3672,10 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "mashrabiya_diamond_lattice_reveal",
     "aqueduct_triple_arch_curtain",
     "compass_rose_radial_sweep",
+    "muqarnas_pointed_portal_iris",
+    "mashrabiya_hex_lattice_dissolve",
+    "silk_loom_horizontal_weave_wipe",
+    "astrolabe_meridian_ring_sweep",
     "dissolve",
     "whip_slide",
   ];

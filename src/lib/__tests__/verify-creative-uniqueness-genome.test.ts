@@ -50,11 +50,11 @@ async function run() {
     !/усеймин|uthaymeen/i.test(taxonomyJson),
     "Taxonomy must respect user rule: zero Ibn Uthaymeen references",
   );
-  assert.equal(ALL_SABR_2D_WORLDS.length, 256, "Expected 256 total Sabr 2D worlds (16 + 240 extended)");
-  assert.equal(ALL_NUR_CINEMA_SCENES.length, 176, "Expected 176 total Nur Pazar scenes (10 + 166 extended)");
-  assert.equal(DAWAH_LIGHTING_MOODS.length, 32, "Expected 32 Dawah cinema lighting moods");
-  assert.equal(NUR_PAZAR_LIGHTING_MOODS.length, 28, "Expected 28 Nur Pazar lighting moods");
-  assert.equal(ALL_CINEMA_TRANSITIONS.length, 52, "Expected 52 total cinema transitions");
+  assert.equal(ALL_SABR_2D_WORLDS.length, 280, "Expected 280 total Sabr 2D worlds (16 + 264 extended)");
+  assert.equal(ALL_NUR_CINEMA_SCENES.length, 192, "Expected 192 total Nur Pazar scenes (10 + 182 extended)");
+  assert.equal(DAWAH_LIGHTING_MOODS.length, 34, "Expected 34 Dawah cinema lighting moods");
+  assert.equal(NUR_PAZAR_LIGHTING_MOODS.length, 30, "Expected 30 Nur Pazar lighting moods");
+  assert.equal(ALL_CINEMA_TRANSITIONS.length, 56, "Expected 56 total cinema transitions");
   assert.equal(GOOGLE_FLOW_STYLES.length, 8, "Expected 8 Google Flow Salafi styles");
   assert.ok(FLOW_CINEMA_LENSES.length >= 6, "Expected >= 6 optical cinema lenses");
   console.log(
@@ -344,14 +344,14 @@ async function run() {
     sabrHashes.add(hash);
   }
   assert.ok(
-    sabrHashes.size >= 220,
-    `Expected >= 220 distinct perceptual hashes across 240 extended Sabr worlds, got ${sabrHashes.size}`,
+    sabrHashes.size >= 242,
+    `Expected >= 242 distinct perceptual hashes across 264 extended Sabr worlds, got ${sabrHashes.size}`,
   );
   console.log(
-    `✅ 5. All ${EXTENDED_SABR_2D_WORLDS.length} extended Sabr 2D worlds + 48 extended transitions pixel-rendered cleanly (${sabrHashes.size}/${EXTENDED_SABR_2D_WORLDS.length} distinct pHashes).`,
+    `✅ 5. All ${EXTENDED_SABR_2D_WORLDS.length} extended Sabr 2D worlds + 52 extended transitions pixel-rendered cleanly (${sabrHashes.size}/${EXTENDED_SABR_2D_WORLDS.length} distinct pHashes).`,
   );
 
-  // 6. Pixel-render all 166 extended Nur Pazar scenes + extended actions + Scent-World backdrops
+  // 6. Pixel-render all 182 extended Nur Pazar scenes + extended actions + Scent-World backdrops
   const nurTestActions: NurCinemaShotPlan["actionId"][] = [
     "film_walk_brisk",
     "cuff_adjust_golden_scent_check",
@@ -374,6 +374,10 @@ async function run() {
     "travel_dopp_kit_6ml_tuck",
     "velvet_rug_plush_press_rebound",
     "three_bottle_gift_fan_display",
+    "car_console_6ml_pocket_stash",
+    "velvet_rug_anti_slip_backing_flip",
+    "jacket_lapel_scent_trail_check",
+    "unbox_nur_pazar_courier_parcel",
   ];
   const nurHashes = new Set<string>();
   for (let i = 0; i < EXTENDED_NUR_CINEMA_SCENES.length; i++) {
@@ -410,8 +414,8 @@ async function run() {
     nurHashes.add(hash);
   }
   assert.ok(
-    nurHashes.size >= 150,
-    `Expected >= 150 distinct pHashes across 166 extended Nur scenes, got ${nurHashes.size}`,
+    nurHashes.size >= 164,
+    `Expected >= 164 distinct pHashes across 182 extended Nur scenes, got ${nurHashes.size}`,
   );
 
   drawNurScentWorldBackdrop(ctx, "choco_musk", 1.5, 42);

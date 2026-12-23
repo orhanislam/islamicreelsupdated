@@ -1759,6 +1759,70 @@ function solveActingPoseLocal(params: {
       });
     }
 
+    case "car_console_6ml_pocket_stash": {
+      const slide01 = smoothstep(clamp01((p - 0.08) / 0.56));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -174,
+        lowerSpine: 0.05,
+        upperSpine: 0.10,
+        headPitch: 0.16,
+        backFootX: -15,
+        frontFootX: 26,
+        backHandIK: { x: 40, y: -212 },
+        frontHandIK: { x: lerp(64, 48, slide01), y: lerp(-230, -214, slide01) },
+        chestTwist: 0.22,
+      });
+    }
+
+    case "velvet_rug_anti_slip_backing_flip": {
+      const flipWave = Math.sin(t * 2.6) * 4;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.04,
+        upperSpine: 0.08,
+        headPitch: 0.14,
+        backFootX: -16,
+        frontFootX: 28,
+        backHandIK: { x: 38, y: -222 + flipWave * 0.5 },
+        frontHandIK: { x: 66, y: -214 - flipWave * 0.5 },
+        chestTwist: 0.24,
+      });
+    }
+
+    case "jacket_lapel_scent_trail_check": {
+      const checkWave = Math.sin(t * 3.8) * 4;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.02,
+        upperSpine: 0.05,
+        headPitch: 0.04,
+        backFootX: -14,
+        frontFootX: 26,
+        backHandIK: { x: 26, y: -206 },
+        frontHandIK: { x: 48 + checkWave * 0.4, y: -234 + checkWave * 0.3 },
+        chestTwist: 0.22,
+      });
+    }
+
+    case "unbox_nur_pazar_courier_parcel": {
+      const open01 = smoothstep(clamp01((p - 0.06) / 0.58));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -174,
+        lowerSpine: 0.04,
+        upperSpine: 0.09,
+        headPitch: 0.16,
+        backFootX: -16,
+        frontFootX: 27,
+        backHandIK: { x: 42, y: -212 },
+        frontHandIK: { x: lerp(52, 64, open01), y: lerp(-216, -238, open01) },
+        chestTwist: 0.24,
+      });
+    }
+
     case "apply_rollon_wrist_closeup":
     case "apply_rollon_golden_aura":
     default: {
@@ -4323,6 +4387,140 @@ function drawActionPropsAndGags(
       rig.head.y - 104,
       shot.gagBadgeBg || "🎁 3 бр. = −4 € автоматично!",
       "#102B20",
+      "#86EFAC",
+      "#22C55E",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "car_console_6ml_pocket_stash") {
+    const tx = rig.backHand.x + 8;
+    const ty = rig.backHand.y + 8;
+    const vx = rig.frontHand.x + 4;
+    const vy = rig.frontHand.y;
+    ctx.save();
+    ctx.fillStyle = "#292524";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(tx - 32, ty - 16, 64, 34, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#D4AF37";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tx - 24, ty - 10, 48, 22);
+    ctx.fillStyle = "#D97706";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(vx - 7, vy - 17, 14, 34, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(vx - 5, vy - 23, 10, 7);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🚗 6 ml • Винаги под ръка!",
+      "#1C1917",
+      "#FDE68A",
+      "#F59E0B",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "velvet_rug_anti_slip_backing_flip") {
+    const rx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 8;
+    const ry = (rig.backHand.y + rig.frontHand.y) * 0.5 + 8;
+    ctx.save();
+    ctx.fillStyle = "#145345";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(rx - 36, ry - 20, 72, 22, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#CBD5E1";
+    ctx.beginPath();
+    ctx.roundRect(rx - 34, ry + 2, 68, 22, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#334155";
+    for (let dx = -22; dx <= 22; dx += 11) {
+      ctx.beginPath();
+      ctx.arc(rx + dx, ry + 13, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🔒 Силиконов гръб • Не се хлъзга!",
+      "#0F2924",
+      "#6EE7B7",
+      "#10B981",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "jacket_lapel_scent_trail_check") {
+    const sx = rig.frontHand.x + 22;
+    const sy = rig.frontHand.y + 4;
+    ctx.save();
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
+    ctx.lineWidth = 3.5;
+    for (let k = 0; k < 3; k++) {
+      const wave = Math.sin(localSec * 4.2 + k * 1.1) * 4;
+      ctx.beginPath();
+      ctx.arc(sx + k * 14, sy + wave, 10 + k * 6, -0.65, 0.65);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 58, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "💧 0% спирт • Плътен шлейф!",
+      "#1E1B18",
+      "#FEF08A",
+      "#EAB308",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "unbox_nur_pazar_courier_parcel") {
+    const bx = rig.backHand.x + 12;
+    const by = rig.backHand.y + 10;
+    const vx = rig.frontHand.x + 4;
+    const vy = rig.frontHand.y;
+    ctx.save();
+    ctx.fillStyle = "#B08457";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(bx - 30, by - 16, 60, 42, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#D4A373";
+    ctx.fillRect(bx - 36, by - 22, 26, 10);
+    ctx.fillRect(bx + 10, by - 22, 26, 10);
+    ctx.fillStyle = "#D97706";
+    ctx.beginPath();
+    ctx.roundRect(vx - 7, vy - 18, 14, 34, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(vx - 5, vy - 24, 10, 7);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 58, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "📦 Преглед преди плащане!",
+      "#0F291E",
       "#86EFAC",
       "#22C55E",
       pop,

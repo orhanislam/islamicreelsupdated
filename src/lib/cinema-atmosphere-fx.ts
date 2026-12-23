@@ -447,7 +447,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "bukhara_brick_chevron_wipe" ||
     t === "mashrabiya_diamond_lattice_reveal" ||
     t === "aqueduct_triple_arch_curtain" ||
-    t === "compass_rose_radial_sweep"
+    t === "compass_rose_radial_sweep" ||
+    t === "muqarnas_pointed_portal_iris" ||
+    t === "mashrabiya_hex_lattice_dissolve" ||
+    t === "silk_loom_horizontal_weave_wipe" ||
+    t === "astrolabe_meridian_ring_sweep"
   );
 }
 
@@ -477,6 +481,154 @@ export function compositeExtendedCinemaTransition(params: {
       drawNextDirect();
     }
   };
+
+  if (transition === "muqarnas_pointed_portal_iris") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const hw = Math.max(22, e * W * 1.18);
+    const hh = Math.max(36, e * H * 1.12);
+
+    const tracePortal = () => {
+      const topY = cy - hh * 0.65;
+      const botY = cy + hh * 0.65;
+      const shY = topY + hh * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, botY);
+      ctx.lineTo(cx - hw, shY);
+      ctx.quadraticCurveTo(cx - hw * 0.88, topY + hh * 0.08, cx, topY);
+      ctx.quadraticCurveTo(cx + hw * 0.88, topY + hh * 0.08, cx + hw, shY);
+      ctx.lineTo(cx + hw, botY);
+      ctx.closePath();
+    };
+
+    ctx.save();
+    tracePortal();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimA = Math.sin(t * Math.PI) * 0.86;
+    if (rimA > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = rimA;
+      ctx.strokeStyle = "#FACC15";
+      ctx.lineWidth = 12;
+      tracePortal();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mashrabiya_hex_lattice_dissolve") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cols = 5;
+    const rows = 8;
+    const cellW = W / cols;
+    const cellH = H / rows;
+
+    ctx.save();
+    ctx.beginPath();
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const delay = ((r + c) / (rows + cols)) * 0.45;
+        const localE = clamp01((e - delay) / 0.55);
+        if (localE <= 0.01) continue;
+        const cx = (c + 0.5) * cellW;
+        const cy = (r + 0.5) * cellH;
+        const rad = Math.max(cellW, cellH) * 0.78 * localE;
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3 + Math.PI / 6;
+          const x = cx + Math.cos(a) * rad;
+          const y = cy + Math.sin(a) * rad;
+          if (k === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      }
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+    return;
+  }
+
+  if (transition === "silk_loom_horizontal_weave_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const bands = 10;
+    const bandH = H / bands;
+
+    ctx.save();
+    ctx.beginPath();
+    for (let b = 0; b < bands; b++) {
+      const wSpan = e * (W + 40);
+      const y0 = b * bandH;
+      if (b % 2 === 0) {
+        ctx.rect(0, y0, wSpan, bandH + 1);
+      } else {
+        ctx.rect(W - wSpan, y0, wSpan, bandH + 1);
+      }
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const seamA = Math.sin(t * Math.PI) * 0.72;
+    if (seamA > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = seamA;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 4;
+      for (let b = 1; b < bands; b++) {
+        ctx.beginPath();
+        ctx.moveTo(0, b * bandH);
+        ctx.lineTo(W, b * bandH);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "astrolabe_meridian_ring_sweep") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const maxR = Math.hypot(W, H) * 0.65;
+    const r = Math.max(18, e * maxR * 1.15);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const ringA = Math.sin(t * Math.PI) * 0.88;
+    if (ringA > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = ringA;
+      ctx.strokeStyle = "#F59E0B";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      const rot = e * Math.PI * 1.5;
+      ctx.strokeStyle = "#FEF3C7";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(rot) * r, cy + Math.sin(rot) * r);
+      ctx.lineTo(cx - Math.cos(rot) * r, cy - Math.sin(rot) * r);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
 
   if (transition === "bukhara_brick_chevron_wipe") {
     const e = easeInOutCubic(t);

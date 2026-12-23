@@ -66,7 +66,11 @@ export type Sabr2DActionId =
   | "unseal_wisdom_scroll"
   | "check_brass_sundial"
   | "sharpen_reed_qalam"
-  | "offer_warm_bread";
+  | "offer_warm_bread"
+  | "water_courtyard_sapling"
+  | "roll_calligraphy_scroll"
+  | "hang_courtyard_lantern"
+  | "weave_palm_prayer_mat";
 export type Sabr2DPropId =
   | "none"
   | "umbrella_briefcase"
@@ -105,7 +109,11 @@ export type Sabr2DPropId =
   | "parchment_scroll"
   | "stone_sundial_plinth"
   | "qalam_ink_tray"
-  | "woven_bread_cloth";
+  | "woven_bread_cloth"
+  | "copper_watering_can"
+  | "parchment_scroll_tube"
+  | "hooked_courtyard_lantern"
+  | "woven_palm_mat_loom";
 
 export interface Sabr2DActorDrawOptions {
   x: number;
@@ -756,7 +764,9 @@ function resolveEffectiveGarmentMode(
     action === "sweep_sanctuary_courtyard" ||
     action === "pour_clay_jug_water" ||
     action === "harvest_olive_basket" ||
-    action === "mend_stone_courtyard_wall"
+    action === "mend_stone_courtyard_wall" ||
+    action === "water_courtyard_sapling" ||
+    action === "weave_palm_prayer_mat"
   ) {
     return "travel_tunic";
   }
@@ -843,6 +853,14 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "qalam_ink_tray";
     case "offer_warm_bread":
       return "woven_bread_cloth";
+    case "water_courtyard_sapling":
+      return "copper_watering_can";
+    case "roll_calligraphy_scroll":
+      return "parchment_scroll_tube";
+    case "hang_courtyard_lantern":
+      return "hooked_courtyard_lantern";
+    case "weave_palm_prayer_mat":
+      return "woven_palm_mat_loom";
     case "walk_courtyard_brisk":
     case "open_sanctuary_doors":
     case "shield_wind":
@@ -2760,6 +2778,161 @@ function buildActionPose(
         hipStaggerX: 6,
         shoulderStaggerX: 5,
         mushafTurn01: offer01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 43. WATER_COURTYARD_SAPLING: Leaning gently to pour water from copper watering can onto olive sapling
+    // ------------------------------------------------------------------------
+    case "water_courtyard_sapling": {
+      const pour01 = rangeT(beat, 0.06, 0.88);
+      const tiltBob = Math.sin(tSec * 2.4) * 3;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 7);
+      pose = {
+        pelvis: { x: pour01 * 4, y: pelvisY },
+        lowerSpineAngle: 0.12 + pour01 * 0.05,
+        upperSpineAngle: 0.18 + pour01 * 0.06 + breath * 0.014,
+        headAngle: 0.24,
+        backThighAngle: -0.07,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.17,
+        frontShinAngle: -0.11,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: 46,
+          y: pelvisY - 62 + tiltBob * 0.5,
+        },
+        frontHandTarget: {
+          x: lerp(54, 68, pour01),
+          y: pelvisY - lerp(56, 46, pour01) + tiltBob,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: pour01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 44. ROLL_CALLIGRAPHY_SCROLL: Holding and gently unrolling a golden-edged manuscript scroll at chest height
+    // ------------------------------------------------------------------------
+    case "roll_calligraphy_scroll": {
+      const unroll01 = rangeT(beat, 0.06, 0.86);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: 0, y: pelvisY },
+        lowerSpineAngle: 0.03 + breath * 0.012,
+        upperSpineAngle: 0.06 + breath * 0.014,
+        headAngle: 0.14,
+        backThighAngle: -0.05,
+        backShinAngle: -0.04,
+        frontThighAngle: 0.11,
+        frontShinAngle: -0.08,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(42, 36, unroll01),
+          y: pelvisY - 76 + breath * 1.1,
+        },
+        frontHandTarget: {
+          x: lerp(54, 72, unroll01),
+          y: pelvisY - 74 + breath * 1.1,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: unroll01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 45. HANG_COURTYARD_LANTERN: Reaching smoothly forward-upward to hang a brass lantern on grounded hook post
+    // ------------------------------------------------------------------------
+    case "hang_courtyard_lantern": {
+      const lift01 = rangeT(beat, 0.06, 0.86);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: lift01 * 4, y: pelvisY },
+        lowerSpineAngle: 0.02 + lift01 * 0.03,
+        upperSpineAngle: 0.04 + lift01 * 0.04 + breath * 0.014,
+        headAngle: -0.08 * lift01,
+        backThighAngle: -0.06,
+        backShinAngle: -0.04,
+        frontThighAngle: 0.14,
+        frontShinAngle: -0.08,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: 36,
+          y: pelvisY - 70,
+        },
+        frontHandTarget: {
+          x: lerp(50, 68, lift01),
+          y: pelvisY - lerp(84, 118, lift01),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: lift01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 46. WEAVE_PALM_PRAYER_MAT: Kneeling calmly weaving & aligning a palm-reed courtyard prayer mat
+    // ------------------------------------------------------------------------
+    case "weave_palm_prayer_mat": {
+      const weave01 = rangeT(beat, 0.08, 0.88);
+      const shuttle = Math.sin(tSec * 2.8) * 5;
+      const pelvis: Vec2 = { x: -32, y: -38 };
+      pose = {
+        pelvis,
+        lowerSpineAngle: 0.15 + weave01 * 0.04,
+        upperSpineAngle: 0.25 + weave01 * 0.05 + breath * 0.014,
+        headAngle: 0.30,
+        backThighAngle: 1.09,
+        backShinAngle: -1.64,
+        frontThighAngle: 1.085,
+        frontShinAngle: -1.64,
+        backFootPitch: 2.98,
+        frontFootPitch: 2.98,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: pelvis.x + 54,
+          y: pelvis.y - 20,
+        },
+        frontHandTarget: {
+          x: pelvis.x + lerp(62, 76, weave01) + shuttle,
+          y: pelvis.y - lerp(28, 18, weave01),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        kneelBlend: 1,
+        mushafTurn01: weave01,
       };
       break;
     }
@@ -6590,6 +6763,188 @@ function drawWovenBreadClothProp(
   ctx.restore();
 }
 
+/**
+ * Hammered copper watering can nourishing a grounded young olive sapling (`water_courtyard_sapling`).
+ */
+function drawCopperWateringCanProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const hx = sk.frontHand.x;
+  const hy = sk.frontHand.y;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.8)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+
+  // Grounded clay planter + young olive sapling ahead of actor flush on floorY
+  const sapX = sk.anchorX + f * 94 * s;
+  const baseY = sk.floorY;
+  ctx.fillStyle = isVoid ? "#B4693E" : "#9A4E27";
+  ctx.beginPath();
+  ctx.moveTo(sapX - 18 * s, baseY - 26 * s);
+  ctx.lineTo(sapX + 18 * s, baseY - 26 * s);
+  ctx.lineTo(sapX + 14 * s, baseY);
+  ctx.lineTo(sapX - 14 * s, baseY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = "#5C3A21";
+  ctx.lineWidth = 3.2 * s;
+  ctx.beginPath();
+  ctx.moveTo(sapX, baseY - 26 * s);
+  ctx.lineTo(sapX, baseY - 62 * s);
+  ctx.stroke();
+  ctx.fillStyle = "#15803D";
+  ctx.beginPath();
+  ctx.ellipse(sapX - 8 * s, baseY - 56 * s, 11 * s, 5 * s, -0.5, 0, Math.PI * 2);
+  ctx.ellipse(sapX + 9 * s, baseY - 60 * s, 11 * s, 5 * s, 0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hammered copper watering can held at front hand with pouring spout
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.8)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  ctx.fillStyle = isVoid ? "#E08E52" : "#B45309";
+  traceRoundedRect(ctx, hx - 12 * s, hy - 10 * s, 26 * s, 22 * s, 4 * s);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(hx + f * 12 * s, hy + 2 * s);
+  ctx.lineTo(hx + f * 28 * s, hy - 6 * s);
+  ctx.stroke();
+  ctx.fillStyle = "#7DD3FC";
+  for (let d = 0; d < 3; d++) {
+    const phase = (tSec * 2.2 + d * 0.33) % 1;
+    const dx = hx + f * (30 + phase * 18) * s;
+    const dy = hy - 2 * s + phase * (baseY - 46 * s - hy);
+    ctx.beginPath();
+    ctx.arc(dx, dy, 2.8 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Unrolled golden-bordered parchment calligraphy scroll (`roll_calligraphy_scroll`).
+ */
+function drawParchmentScrollTubeProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const x1 = Math.min(sk.backHand.x, sk.frontHand.x);
+  const x2 = Math.max(sk.backHand.x, sk.frontHand.x);
+  const cy = (sk.backHand.y + sk.frontHand.y) * 0.5;
+  const span = Math.max(28 * s, x2 - x1);
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.82)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.82;
+  ctx.fillStyle = "#FEF3C7";
+  ctx.fillRect(x1, cy - 16 * s, span, 32 * s);
+  ctx.strokeRect(x1, cy - 16 * s, span, 32 * s);
+  ctx.strokeStyle = "#D4AF37";
+  ctx.lineWidth = 2 * s;
+  ctx.strokeRect(x1 + 5 * s, cy - 11 * s, Math.max(8 * s, span - 10 * s), 22 * s);
+  ctx.fillStyle = "#78350F";
+  ctx.fillRect(x1 - 5 * s, cy - 21 * s, 9 * s, 42 * s);
+  ctx.fillRect(x1 + span - 4 * s, cy - 21 * s, 9 * s, 42 * s);
+  ctx.restore();
+}
+
+/**
+ * Grounded wrought-iron courtyard hook post & warm brass lantern (`hang_courtyard_lantern`).
+ */
+function drawHookedCourtyardLanternProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const postX = sk.anchorX + f * 92 * s;
+  const baseY = sk.floorY;
+  const topY = sk.frontHand.y - 18 * s;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "#94A3B8" : "#1E293B";
+  ctx.lineWidth = 6 * s;
+  ctx.beginPath();
+  ctx.moveTo(postX, baseY);
+  ctx.lineTo(postX, topY);
+  ctx.lineTo(postX - f * 22 * s, topY);
+  ctx.stroke();
+
+  const lx = sk.frontHand.x + f * 6 * s;
+  const ly = sk.frontHand.y + 8 * s;
+  const glowR = 46 * s * (1 + Math.sin(tSec * 2.5) * 0.08);
+  const g = ctx.createRadialGradient(lx, ly + 12 * s, 3 * s, lx, ly + 12 * s, glowR);
+  g.addColorStop(0, "rgba(255, 240, 175, 0.85)");
+  g.addColorStop(1, "rgba(245, 182, 78, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(lx, ly + 12 * s, glowR, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.85)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.8;
+  ctx.fillStyle = "#291D12";
+  traceRoundedRect(ctx, lx - 10 * s, ly, 20 * s, 26 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#FDE68A";
+  ctx.fillRect(lx - 6 * s, ly + 5 * s, 12 * s, 15 * s);
+  ctx.restore();
+}
+
+/**
+ * Grounded traditional woven palm-reed prayer mat & wooden weaver frame (`weave_palm_prayer_mat`).
+ */
+function drawWovenPalmMatLoomProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const mx = sk.anchorX + f * 58 * s;
+  const baseY = sk.floorY;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.78)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.82;
+  ctx.fillStyle = isVoid ? "#D4B475" : "#C5A059";
+  traceRoundedRect(ctx, mx - 38 * s, baseY - 11 * s, 76 * s, 11 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#0F766E";
+  ctx.fillRect(mx - 26 * s, baseY - 9 * s, 52 * s, 4 * s);
+  const hx = sk.frontHand.x;
+  const hy = sk.frontHand.y;
+  ctx.fillStyle = "#7C4A22";
+  ctx.beginPath();
+  ctx.ellipse(hx + f * 5 * s, hy, 14 * s, 4.5 * s, 0.15 * f, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 // ============================================================================
 // FLOWING CEL-SHADED ISLAMIC THOBE & DRAPED SLEEVE GARMENT SYSTEM
 // ============================================================================
@@ -7766,6 +8121,18 @@ function drawVoidGlowActor(
   if (prop === "woven_bread_cloth") {
     drawWovenBreadClothProp(ctx, sk, opts.tSec, "void_glow");
   }
+  if (prop === "copper_watering_can") {
+    drawCopperWateringCanProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "parchment_scroll_tube") {
+    drawParchmentScrollTubeProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "hooked_courtyard_lantern") {
+    drawHookedCourtyardLanternProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "woven_palm_mat_loom") {
+    drawWovenPalmMatLoomProp(ctx, sk, opts.tSec, "void_glow");
+  }
 
   // Front arm cleanly over cradled prop / handle (filled per-segment so bent elbow never self-subtracts!)
   ctx.fillStyle = VOID_PALETTE.coreFill;
@@ -8209,6 +8576,18 @@ function drawCelOutlinedActor(
   }
   if (prop === "woven_bread_cloth") {
     drawWovenBreadClothProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "copper_watering_can") {
+    drawCopperWateringCanProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "parchment_scroll_tube") {
+    drawParchmentScrollTubeProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "hooked_courtyard_lantern") {
+    drawHookedCourtyardLanternProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "woven_palm_mat_loom") {
+    drawWovenPalmMatLoomProp(ctx, sk, opts.tSec, "cel_outlined");
   }
 
   // 11. Front arm / draped thobe sleeve & smooth rounded fingerless hand
