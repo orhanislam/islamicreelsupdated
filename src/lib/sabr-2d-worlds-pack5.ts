@@ -1988,21 +1988,26 @@ export function renderSabr2DPack5World(
     ]);
     ctx.save();
 
-    // Soft warm golden radiance wave spreading outward from central lantern (zero hard thin line!)
-    const kindleRadius = 160 + ((tSec * 240) % 720);
+    // Smooth sine-enveloped radiance wave (alpha=0 at cycle start/end -> 0% modulo snap!)
+    const waveCycle = ((tSec * 0.28) % 1 + 1) % 1;
+    const waveRadius = 140 + waveCycle * 680;
+    const waveAlpha = Math.sin(waveCycle * Math.PI) * 0.22;
     const waveGlow = ctx.createRadialGradient(
       W * 0.5,
       1020,
-      Math.max(10, kindleRadius - 90),
+      Math.max(10, waveRadius - 90),
       W * 0.5,
       1020,
-      kindleRadius + 60,
+      waveRadius + 60,
     );
     waveGlow.addColorStop(0, "rgba(255, 214, 120, 0)");
-    waveGlow.addColorStop(0.5, "rgba(255, 214, 120, 0.22)");
+    waveGlow.addColorStop(0.5, `rgba(255, 214, 120, ${waveAlpha.toFixed(3)})`);
     waveGlow.addColorStop(1, "rgba(255, 214, 120, 0)");
     ctx.fillStyle = waveGlow;
     ctx.fillRect(0, 420, W, 1300);
+
+    // Monotonic kindling radius expanding smoothly across the beat (lanterns ignite and stay warmly lit!)
+    const kindleRadius = 150 + Math.min(1, progress01 / 0.78) * 760;
 
     // 28 background hanging sanctuary lamps arranged in perspective tiers
     for (let row = 0; row < 4; row++) {
@@ -2013,10 +2018,8 @@ export function renderSabr2DPack5World(
         const lx = 110 + (k / (count - 1)) * (W - 220);
         if (Math.abs(lx - W * 0.5) < 120 && row >= 1 && row <= 2) continue;
         const dist = Math.hypot(lx - W * 0.5, baseY - 1020);
-        const lit = dist < kindleRadius || progress01 > 0.65 ? 1 : 0.22;
-        if (lit > 0.5) {
-          drawHangingBrassLantern(ctx, lx, baseY - 90 * scale, 65 * scale, scale, tSec, row + k * 0.7);
-        } else {
+        const litFade = Math.max(0, Math.min(1, (kindleRadius - dist + 85) / 140));
+        if (litFade < 0.99) {
           ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
           ctx.lineWidth = 2;
           ctx.beginPath();
@@ -2025,6 +2028,12 @@ export function renderSabr2DPack5World(
           ctx.stroke();
           ctx.fillStyle = "#1E293B";
           ctx.fillRect(lx - 10 * scale, baseY, 20 * scale, 32 * scale);
+        }
+        if (litFade > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = litFade;
+          drawHangingBrassLantern(ctx, lx, baseY - 90 * scale, 65 * scale, scale, tSec, row + k * 0.7);
+          ctx.restore();
         }
       }
     }

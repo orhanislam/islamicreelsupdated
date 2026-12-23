@@ -537,16 +537,19 @@ export function drawNurCinemaPack11Scene(
     ctx.fillStyle = "#2A6F97";
     ctx.fillRect(0, 1110, W, floorY - 1110);
 
-    // Scrolling Dutch red-and-ochre gabled canal facades + cast-iron quay rail
-    for (let i = -1; i <= 4; i++) {
-      const hx = i * 360 - scroll + 80;
-      ctx.fillStyle = i % 2 === 0 ? "#8C4A3B" : "#4A5568";
+    // Scrolling Dutch red-and-ochre gabled canal facades + cast-iron quay rail (2-facade period = 720px)
+    const facadeScroll = ((cameraWorldX % 720) + 720) % 720;
+    for (let i = -1; i <= 5; i++) {
+      const hx = i * 360 - facadeScroll + 80;
+      if (hx > W + 120 || hx < -360) continue;
+      const parity = Math.abs(i) % 2;
+      ctx.fillStyle = parity === 0 ? "#8C4A3B" : "#4A5568";
       ctx.fillRect(hx, 760, 260, 360);
       ctx.fillStyle = "#F8FAFC";
       ctx.fillRect(hx + 34, 830, 56, 86);
       ctx.fillRect(hx + 162, 830, 56, 86);
-      // Green linden canopy swaying gently
-      const sway = Math.sin(tSec * 1.4 + i) * 6;
+      // Green linden canopy swaying gently (wrap-invariant phase)
+      const sway = Math.sin(tSec * 1.4 + parity * Math.PI) * 6;
       ctx.fillStyle = "#2D6A4F";
       ctx.beginPath();
       ctx.arc(hx + 220 + sway, floorY - 360, 92, 0, Math.PI * 2);

@@ -679,11 +679,12 @@ export function drawNurCinemaPack12Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Repeating ochre & cream townhouses scrolling at 0.5x parallax
-    const farScroll = ((cameraWorldX * 0.5) % 360 + 360) % 360;
-    for (let i = -1; i <= 4; i++) {
+    // Repeating ochre & cream townhouses scrolling at 0.5x parallax (2-house period = 720px)
+    const farScroll = (((cameraWorldX * 0.5) % 720) + 720) % 720;
+    for (let i = -1; i <= 5; i++) {
       const hx = i * 360 - farScroll;
-      ctx.fillStyle = i % 2 === 0 ? "#E6C79C" : "#D9A97E";
+      if (hx > W + 40 || hx < -380) continue;
+      ctx.fillStyle = Math.abs(i) % 2 === 0 ? "#E6C79C" : "#D9A97E";
       ctx.fillRect(hx, 635, 348, floorY - 635);
       // Terracotta pitched roofline
       ctx.fillStyle = "#9A3412";

@@ -116,6 +116,18 @@ import {
   type Sabr2DPack12SymbolicWorldId,
   type Sabr2DPack12WorldId,
 } from "./sabr-2d-worlds-pack12";
+import {
+  isSabr2DPack13World,
+  renderSabr2DPack13World,
+  SABR_2D_PACK13_WORLDS,
+  type Sabr2DPack13WorldId,
+} from "./sabr-2d-worlds-pack13";
+import {
+  isSabr2DPack14World,
+  renderSabr2DPack14World,
+  SABR_2D_PACK14_WORLDS,
+  type Sabr2DPack14WorldId,
+} from "./sabr-2d-worlds-pack14";
 
 export {
   SABR_2D_PACK2_WORLDS,
@@ -147,6 +159,8 @@ export {
   SABR_2D_PACK12_CHARACTER_WORLDS,
   SABR_2D_PACK12_SYMBOLIC_WORLDS,
   SABR_2D_PACK12_WORLDS,
+  SABR_2D_PACK13_WORLDS,
+  SABR_2D_PACK14_WORLDS,
   type Pack4BeatActorContext,
   type Pack5BeatActorContext,
   type Pack6BeatActorContext,
@@ -185,6 +199,8 @@ export {
   type Sabr2DPack12CharacterWorldId,
   type Sabr2DPack12SymbolicWorldId,
   type Sabr2DPack12WorldId,
+  type Sabr2DPack13WorldId,
+  type Sabr2DPack14WorldId,
 };
 
 const W = 1080;
@@ -225,7 +241,9 @@ export type Sabr2DExtendedWorldId =
   | Sabr2DPack9WorldId
   | Sabr2DPack10WorldId
   | Sabr2DPack11WorldId
-  | Sabr2DPack12WorldId;
+  | Sabr2DPack12WorldId
+  | Sabr2DPack13WorldId
+  | Sabr2DPack14WorldId;
 
 export const EXTENDED_SABR_2D_WORLDS: readonly Sabr2DExtendedWorldId[] = [
   "sabr_rain_window_contemplation",
@@ -263,6 +281,8 @@ export const EXTENDED_SABR_2D_WORLDS: readonly Sabr2DExtendedWorldId[] = [
   ...SABR_2D_PACK10_WORLDS,
   ...SABR_2D_PACK11_WORLDS,
   ...SABR_2D_PACK12_WORLDS,
+  ...SABR_2D_PACK13_WORLDS,
+  ...SABR_2D_PACK14_WORLDS,
 ] as const;
 
 export function isExtendedSabr2DWorld(id: string): id is Sabr2DExtendedWorldId {
@@ -346,6 +366,14 @@ export function renderExtendedSabr2DWorld(
   }
   if (isSabr2DPack12World(worldId)) {
     renderSabr2DPack12World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    return;
+  }
+  if (isSabr2DPack13World(worldId)) {
+    renderSabr2DPack13World(ctx, worldId, tSec, progress01, voiceEnergy, seed);
+    return;
+  }
+  if (isSabr2DPack14World(worldId)) {
+    renderSabr2DPack14World(ctx, worldId, tSec, progress01, voiceEnergy, seed);
     return;
   }
   const pulse = 1 + voiceEnergy * 0.08;

@@ -263,9 +263,10 @@ export function drawNurCinemaPack3Scene(
 
       ctx.fillStyle = "#A9D2EB";
       ctx.fillRect(wx, 510, 280, 510);
-      for (let b = -1; b < 4; b++) {
-        const bx = wx + b * 140 - (scroll % 140);
-        ctx.fillStyle = b % 2 === 0 ? "#E6CCB2" : "#D4A373";
+      const facadeScroll = ((cameraWorldX % 280) + 280) % 280;
+      for (let b = -1; b < 6; b++) {
+        const bx = wx + b * 140 - facadeScroll;
+        ctx.fillStyle = Math.abs(b) % 2 === 0 ? "#E6CCB2" : "#D4A373";
         ctx.fillRect(bx, 660, 126, 360);
       }
       ctx.restore();
@@ -383,7 +384,7 @@ export function drawNurCinemaPack3Scene(
     ctx.fillStyle = "#26547C";
     ctx.fillRect(0, 980, W, floorY - 980);
     for (let r = 0; r < 10; r++) {
-      const rx = ((r * 130 - scroll * 0.6 + tSec * 70) % (W + 160)) - 80;
+      const rx = ((((r * 130 - cameraWorldX * 0.6 + tSec * 70) % (W + 160)) + (W + 160)) % (W + 160)) - 80;
       const ry = 1020 + (r % 5) * 52;
       ctx.fillStyle = "rgba(255, 224, 158, 0.52)";
       ctx.fillRect(rx, ry, 84, 8);
@@ -624,10 +625,12 @@ export function drawNurCinemaPack3Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // City skyline silhouettes
-    for (let b = 0; b < 7; b++) {
-      const bx = b * 165 - (scroll * 0.25);
-      const bh = 340 + (b % 3) * 140;
+    // City skyline silhouettes (seamless 3-tower period = 495px)
+    const skyScroll = (((cameraWorldX * 0.25) % 495) + 495) % 495;
+    for (let b = -1; b < 11; b++) {
+      const bx = b * 165 - skyScroll;
+      if (bx > W + 40 || bx < -180) continue;
+      const bh = 340 + (((b % 3) + 3) % 3) * 140;
       ctx.fillStyle = "#11192E";
       ctx.fillRect(bx, floorY - 260 - bh, 145, bh);
     }
@@ -643,10 +646,11 @@ export function drawNurCinemaPack3Scene(
       ctx.fill();
     }
 
-    // Overpass glass parapet & walkway
+    // Overpass glass parapet & walkway (exact 240px seamless period)
+    const parapetScroll = ((cameraWorldX % 240) + 240) % 240;
     ctx.strokeStyle = "#94A3B8";
     ctx.lineWidth = 8;
-    for (let x = -scroll; x < W + 360; x += 240) {
+    for (let x = -parapetScroll; x < W + 240; x += 240) {
       ctx.strokeRect(x, floorY - 230, 240, 230);
     }
     ctx.fillStyle = "#334155";

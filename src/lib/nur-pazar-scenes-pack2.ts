@@ -391,11 +391,13 @@ export function drawNurCinemaPack2Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Colorful open-air boulevard market stalls
+    // Colorful open-air boulevard market stalls (seamless 4-stall period = 1060px)
     const stallCols = ["#2A9D8F", "#E9C46A", "#E76F51", "#457B9D"];
-    for (let i = 0; i < 4; i++) {
-      const sx = 30 + i * 265 - scroll * 0.25;
-      ctx.fillStyle = stallCols[i];
+    const stallScroll = (((cameraWorldX * 0.25) % 1060) + 1060) % 1060;
+    for (let i = -1; i < 9; i++) {
+      const sx = 30 + i * 265 - stallScroll;
+      if (sx > W + 40 || sx < -280) continue;
+      ctx.fillStyle = stallCols[((i % 4) + 4) % 4];
       ctx.fillRect(sx, 720, 235, 95);
       ctx.fillStyle = "#FAF3E8";
       ctx.fillRect(sx + 18, 815, 199, floorY - 815);

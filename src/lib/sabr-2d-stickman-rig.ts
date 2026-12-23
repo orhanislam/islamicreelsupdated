@@ -1582,7 +1582,7 @@ function buildActionPose(
         pelvis,
         lowerSpineAngle: lowerSpine,
         upperSpineAngle: upperSpine,
-        headAngle: 0.38 + strainPulse * 0.55 - voicePulse * 0.04,
+        headAngle: 0.54 + strainPulse * 0.55 - voicePulse * 0.04,
         backThighAngle: 0,
         backShinAngle: 0,
         frontThighAngle: 0,
@@ -8754,91 +8754,97 @@ function drawCelOutlinedActor(
   ctx.fillStyle = CEL_PALETTE.frontShadow;
   ctx.fill();
 
-  // 7. Faceless Cel-Shaded Head (100% blank smooth oval — ZERO eyes/nose/mouth!)
-  ctx.save();
-  ctx.translate(sk.headCenter.x, sk.headCenter.y);
-  ctx.rotate(sk.headAngleWorld);
+  // 7-8. Faceless Cel-Shaded Head + Fitted Dome Kufi Cap (drawn after front arm on climb_burden so raised sleeve never crosses face!)
+  const drawCelHeadAndKufi = () => {
+    ctx.save();
+    ctx.translate(sk.headCenter.x, sk.headCenter.y);
+    ctx.rotate(sk.headAngleWorld);
 
-  // Base fill
-  ctx.beginPath();
-  ctx.ellipse(0, 0, sk.headRx, sk.headRy, 0, 0, Math.PI * 2);
-  ctx.fillStyle = CEL_PALETTE.frontFill;
-  ctx.fill();
+    // Base fill
+    ctx.beginPath();
+    ctx.ellipse(0, 0, sk.headRx, sk.headRy, 0, 0, Math.PI * 2);
+    ctx.fillStyle = CEL_PALETTE.frontFill;
+    ctx.fill();
 
-  // Directional cel shading clipped cleanly inside head ellipse
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(0, 0, sk.headRx, sk.headRy, 0, 0, Math.PI * 2);
-  ctx.clip();
+    // Directional cel shading clipped cleanly inside head ellipse
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, sk.headRx, sk.headRy, 0, 0, Math.PI * 2);
+    ctx.clip();
 
-  // Cool crescent shadow on rear/lower side
-  ctx.fillStyle = CEL_PALETTE.frontShadow;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, sk.headRx * 1.05, sk.headRy * 1.05, 0, 0, Math.PI * 2);
-  ctx.fill();
+    // Cool crescent shadow on rear/lower side
+    ctx.fillStyle = CEL_PALETTE.frontShadow;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, sk.headRx * 1.05, sk.headRy * 1.05, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-  // Lit primary dome shifted toward key light (front-upper) with warm ambient blend
-  const headDomeGrad = ctx.createRadialGradient(
-    sk.facing * sk.headRx * 0.34,
-    -sk.headRy * 0.24,
-    sk.headRx * 0.08,
-    sk.facing * sk.headRx * 0.16,
-    -sk.headRy * 0.10,
-    sk.headRx * 1.15,
-  );
-  headDomeGrad.addColorStop(0, "#FFFDF7");
-  headDomeGrad.addColorStop(0.56, CEL_PALETTE.frontFill);
-  headDomeGrad.addColorStop(1, CEL_PALETTE.frontShadow);
-  ctx.fillStyle = headDomeGrad;
-  ctx.beginPath();
-  ctx.ellipse(
-    sk.facing * sk.headRx * 0.24,
-    -sk.headRy * 0.16,
-    sk.headRx * 0.96,
-    sk.headRy * 0.94,
-    0,
-    0,
-    Math.PI * 2,
-  );
-  ctx.fill();
+    // Lit primary dome shifted toward key light (front-upper) with warm ambient blend
+    const headDomeGrad = ctx.createRadialGradient(
+      sk.facing * sk.headRx * 0.34,
+      -sk.headRy * 0.24,
+      sk.headRx * 0.08,
+      sk.facing * sk.headRx * 0.16,
+      -sk.headRy * 0.10,
+      sk.headRx * 1.15,
+    );
+    headDomeGrad.addColorStop(0, "#FFFDF7");
+    headDomeGrad.addColorStop(0.56, CEL_PALETTE.frontFill);
+    headDomeGrad.addColorStop(1, CEL_PALETTE.frontShadow);
+    ctx.fillStyle = headDomeGrad;
+    ctx.beginPath();
+    ctx.ellipse(
+      sk.facing * sk.headRx * 0.24,
+      -sk.headRy * 0.16,
+      sk.headRx * 0.96,
+      sk.headRy * 0.94,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
 
-  // Warm golden edge rim arc catching lantern / dawn ambient light on outer front temple (0 dark pixels!)
-  ctx.strokeStyle = "rgba(255, 232, 168, 0.52)";
-  ctx.lineWidth = Math.max(2.2, 3.2 * sk.scale);
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  if (sk.facing > 0) {
-    ctx.ellipse(0, 0, sk.headRx - 1.6 * sk.scale, sk.headRy - 1.6 * sk.scale, 0, -Math.PI * 0.42, Math.PI * 0.22);
-  } else {
-    ctx.ellipse(0, 0, sk.headRx - 1.6 * sk.scale, sk.headRy - 1.6 * sk.scale, 0, Math.PI * 0.78, Math.PI * 1.42);
+    // Warm golden edge rim arc catching lantern / dawn ambient light on outer front temple (0 dark pixels!)
+    ctx.strokeStyle = "rgba(255, 232, 168, 0.52)";
+    ctx.lineWidth = Math.max(2.2, 3.2 * sk.scale);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    if (sk.facing > 0) {
+      ctx.ellipse(0, 0, sk.headRx - 1.6 * sk.scale, sk.headRy - 1.6 * sk.scale, 0, -Math.PI * 0.42, Math.PI * 0.22);
+    } else {
+      ctx.ellipse(0, 0, sk.headRx - 1.6 * sk.scale, sk.headRy - 1.6 * sk.scale, 0, Math.PI * 0.78, Math.PI * 1.42);
+    }
+    ctx.stroke();
+
+    // Subtle specular highlight sheen on front-upper temple
+    ctx.beginPath();
+    ctx.ellipse(
+      sk.facing * sk.headRx * 0.46,
+      -sk.headRy * 0.28,
+      sk.headRx * 0.22,
+      sk.headRy * 0.30,
+      sk.facing * -0.25,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fillStyle = "rgba(255, 255, 255, 0.56)";
+    ctx.fill();
+    ctx.restore();
+
+    // Crisp outer ink outline around head
+    ctx.beginPath();
+    ctx.ellipse(0, 0, sk.headRx, sk.headRy, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = INK_COLOR;
+    ctx.lineWidth = ow;
+    ctx.stroke();
+    ctx.restore();
+
+    // 8. Fitted Dome Kufi Cap
+    drawKufiCap(ctx, sk, kufiColor, "cel_outlined");
+  };
+
+  if (opts.action !== "climb_burden") {
+    drawCelHeadAndKufi();
   }
-  ctx.stroke();
-
-  // Subtle specular highlight sheen on front-upper temple
-  ctx.beginPath();
-  ctx.ellipse(
-    sk.facing * sk.headRx * 0.46,
-    -sk.headRy * 0.28,
-    sk.headRx * 0.22,
-    sk.headRy * 0.30,
-    sk.facing * -0.25,
-    0,
-    Math.PI * 2,
-  );
-  ctx.fillStyle = "rgba(255, 255, 255, 0.56)";
-  ctx.fill();
-  ctx.restore();
-
-  // Crisp outer ink outline around head
-  ctx.beginPath();
-  ctx.ellipse(0, 0, sk.headRx, sk.headRy, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = INK_COLOR;
-  ctx.lineWidth = ow;
-  ctx.stroke();
-  ctx.restore();
-
-  // 8. Fitted Dome Kufi Cap
-  drawKufiCap(ctx, sk, kufiColor, "cel_outlined");
 
   // 9. Front leg when classic_minimal mode is explicitly selected
   if (garmentMode === "classic_minimal") {
@@ -9003,6 +9009,10 @@ function drawCelOutlinedActor(
       CEL_PALETTE.frontHighlight,
       sk.facing,
     );
+  }
+
+  if (opts.action === "climb_burden") {
+    drawCelHeadAndKufi();
   }
 
   // 12. Foreground props (domed burnt-orange umbrella canopy & glowing brass lantern)

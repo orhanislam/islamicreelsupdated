@@ -618,12 +618,14 @@ export function drawNurCinemaPack4Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Warm brick townhouses across the canal
+    // Warm brick townhouses across the canal (seamless 4-house period = 1080px)
     const houseCols = ["#C97A57", "#E2B47E", "#A85743", "#D8C3A5"];
-    for (let i = -1; i < 5; i++) {
-      const hx = i * 270 - ((cameraWorldX * 0.35) % 270);
+    const houseScroll = (((cameraWorldX * 0.35) % 1080) + 1080) % 1080;
+    for (let i = -1; i < 9; i++) {
+      const hx = i * 270 - houseScroll;
+      if (hx > W + 40 || hx < -300) continue;
       ctx.fillStyle = houseCols[((i % 4) + 4) % 4];
-      ctx.fillRect(hx, 670 + (i % 2) * 45, 262, 370);
+      ctx.fillRect(hx, 670 + (Math.abs(i) % 2) * 45, 262, 370);
     }
 
     // Shimmering canal water strip

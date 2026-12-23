@@ -698,13 +698,16 @@ export function drawNurCinemaPack8Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Repeating parallax autumn maple trees & iron heritage lamps along boulevard
-    for (let i = -1; i <= 4; i++) {
-      const tx = i * 360 - scroll;
-      const sway = Math.sin(tSec * 1.5 + i) * 5;
+    // Repeating parallax autumn maple trees & iron heritage lamps along boulevard (2-tree period = 720px)
+    const mapleScroll = ((cameraWorldX % 720) + 720) % 720;
+    for (let i = -1; i <= 5; i++) {
+      const tx = i * 360 - mapleScroll;
+      if (tx > W + 220 || tx < -380) continue;
+      const parity = Math.abs(i) % 2;
+      const sway = Math.sin(tSec * 1.5 + parity * Math.PI) * 5;
       ctx.fillStyle = "#4A2E1B";
       ctx.fillRect(tx + 95, floorY - 410, 28, 410);
-      ctx.fillStyle = i % 2 === 0 ? "#D97706" : "#C2410C";
+      ctx.fillStyle = parity === 0 ? "#D97706" : "#C2410C";
       ctx.beginPath();
       ctx.arc(tx + 109 + sway, floorY - 460, 128, 0, Math.PI * 2);
       ctx.fill();
@@ -740,8 +743,8 @@ export function drawNurCinemaPack8Scene(
     ctx.fillStyle = "#0284C7";
     ctx.fillRect(0, 1110, W, floorY - 1110);
 
-    // Distant striped coastal lighthouse grounded on stone breakwater jetty
-    const lhX = 760 - scroll * 0.25;
+    // Distant striped coastal lighthouse gliding smoothly across distant horizon (0% modulo snap!)
+    const lhX = 780 - Math.min(260, Math.max(0, cameraWorldX * 0.08));
     ctx.fillStyle = "#475569";
     ctx.beginPath();
     ctx.moveTo(lhX - 88, 1138);

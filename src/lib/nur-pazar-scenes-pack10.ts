@@ -724,11 +724,11 @@ export function drawNurCinemaPack10Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Multi-layered emerald bamboo stalks scrolling cleanly across background
-    const farScroll = ((cameraWorldX * 0.45) % 180 + 180) % 180;
-    for (let i = -1; i <= 8; i++) {
+    // Multi-layered emerald bamboo stalks scrolling cleanly across background (2-stalk period = 360px)
+    const farScroll = (((cameraWorldX * 0.45) % 360) + 360) % 360;
+    for (let i = -1; i <= 9; i++) {
       const bx = i * 180 - farScroll;
-      ctx.fillStyle = i % 2 === 0 ? "#166534" : "#15803D";
+      ctx.fillStyle = Math.abs(i) % 2 === 0 ? "#166534" : "#15803D";
       ctx.fillRect(bx, 420, 26, floorY - 420);
       ctx.fillStyle = "#4ADE80";
       for (let ny = 520; ny < floorY; ny += 120) {

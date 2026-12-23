@@ -82,6 +82,20 @@ import {
   NUR_CINEMA_PACK12_SCENES,
   type NurCinemaPack12SceneId,
 } from "./nur-pazar-scenes-pack12";
+import {
+  drawNurCinemaPack13Scene,
+  isNurCinemaPack13Scene,
+  isNurPack13StationaryScene,
+  NUR_CINEMA_PACK13_SCENES,
+  type NurCinemaPack13SceneId,
+} from "./nur-pazar-scenes-pack13";
+import {
+  drawNurCinemaPack14Scene,
+  isNurCinemaPack14Scene,
+  isNurPack14StationaryScene,
+  NUR_CINEMA_PACK14_SCENES,
+  type NurCinemaPack14SceneId,
+} from "./nur-pazar-scenes-pack14";
 
 export {
   NUR_CINEMA_PACK2_SCENES,
@@ -95,6 +109,8 @@ export {
   NUR_CINEMA_PACK10_SCENES,
   NUR_CINEMA_PACK11_SCENES,
   NUR_CINEMA_PACK12_SCENES,
+  NUR_CINEMA_PACK13_SCENES,
+  NUR_CINEMA_PACK14_SCENES,
   type NurCinemaPack2SceneId,
   type NurCinemaPack3SceneId,
   type NurCinemaPack4SceneId,
@@ -106,6 +122,8 @@ export {
   type NurCinemaPack10SceneId,
   type NurCinemaPack11SceneId,
   type NurCinemaPack12SceneId,
+  type NurCinemaPack13SceneId,
+  type NurCinemaPack14SceneId,
 };
 
 const W = 1080;
@@ -142,7 +160,9 @@ export type NurCinemaExtendedSceneId =
   | NurCinemaPack9SceneId
   | NurCinemaPack10SceneId
   | NurCinemaPack11SceneId
-  | NurCinemaPack12SceneId;
+  | NurCinemaPack12SceneId
+  | NurCinemaPack13SceneId
+  | NurCinemaPack14SceneId;
 
 export const EXTENDED_NUR_CINEMA_SCENES: readonly NurCinemaExtendedSceneId[] = [
   "gym_locker_refresh",
@@ -176,6 +196,8 @@ export const EXTENDED_NUR_CINEMA_SCENES: readonly NurCinemaExtendedSceneId[] = [
   ...NUR_CINEMA_PACK10_SCENES,
   ...NUR_CINEMA_PACK11_SCENES,
   ...NUR_CINEMA_PACK12_SCENES,
+  ...NUR_CINEMA_PACK13_SCENES,
+  ...NUR_CINEMA_PACK14_SCENES,
 ] as const;
 
 export type NurCinemaExtendedActionId =
@@ -271,6 +293,8 @@ export function isExtendedNurStationaryScene(id: string): boolean {
   if (isNurPack10StationaryScene(id)) return true;
   if (isNurPack11StationaryScene(id)) return true;
   if (isNurPack12StationaryScene(id)) return true;
+  if (isNurPack13StationaryScene(id)) return true;
+  if (isNurPack14StationaryScene(id)) return true;
   return (
     id === "gym_locker_refresh" ||
     id === "barbershop_fresh_cut" ||
@@ -344,6 +368,14 @@ export function drawExtendedNurCinemaScene(
     drawNurCinemaPack12Scene(ctx, sceneId, floorY, cameraWorldX, tSec);
     return;
   }
+  if (isNurCinemaPack13Scene(sceneId)) {
+    drawNurCinemaPack13Scene(ctx, sceneId, floorY, cameraWorldX, tSec);
+    return;
+  }
+  if (isNurCinemaPack14Scene(sceneId)) {
+    drawNurCinemaPack14Scene(ctx, sceneId, floorY, cameraWorldX, tSec);
+    return;
+  }
   const scroll = ((cameraWorldX % 360) + 360) % 360;
 
   if (sceneId === "gym_locker_refresh") {
@@ -384,10 +416,11 @@ export function drawExtendedNurCinemaScene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Terminal glass mullions scrolling with camera
+    // Terminal glass mullions scrolling seamlessly with exact 270px tile period
+    const mullionScroll = ((cameraWorldX % 270) + 270) % 270;
     ctx.strokeStyle = "#1E293B";
     ctx.lineWidth = 14;
-    for (let x = -scroll; x < W + 360; x += 270) {
+    for (let x = -mullionScroll; x < W + 270; x += 270) {
       ctx.beginPath();
       ctx.moveTo(x, 220);
       ctx.lineTo(x, floorY);
@@ -397,7 +430,7 @@ export function drawExtendedNurCinemaScene(
     ctx.fillRect(0, floorY, W, H - floorY);
     // Floor reflection strips
     ctx.fillStyle = "rgba(255,255,255,0.28)";
-    for (let x = -scroll; x < W + 360; x += 270) {
+    for (let x = -mullionScroll; x < W + 270; x += 270) {
       ctx.fillRect(x + 20, floorY + 24, 120, 16);
     }
     return;
@@ -645,10 +678,12 @@ export function drawExtendedNurCinemaScene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Classic European pastel building facades scrolling gently
+    // Classic European pastel building facades scrolling seamlessly (4-facade period = 1280px)
     const facades = ["#E8D5C4", "#D8C2B0", "#CBD8E2", "#E4CEB5"];
-    for (let i = -1; i < 5; i++) {
-      const bx = i * 320 - (scroll * 0.6);
+    const bldScroll = (((cameraWorldX * 0.6) % 1280) + 1280) % 1280;
+    for (let i = -1; i < 9; i++) {
+      const bx = i * 320 - bldScroll;
+      if (bx > W + 40 || bx < -340) continue;
       ctx.fillStyle = facades[((i % 4) + 4) % 4];
       ctx.fillRect(bx, 540, 305, floorY - 540);
       ctx.fillStyle = "#5B748C";
@@ -870,18 +905,20 @@ export function drawExtendedNurCinemaScene(
     ctx.fillStyle = "#5B6E46";
     ctx.fillRect(0, floorY - 110, W, 110);
 
-    // Autumn trees with grounded dark trunks + layered foliage canopies
+    // Autumn trees with grounded dark trunks + layered foliage canopies (seamless 4-tree period = 900px)
     const treeCols = ["#B4532A", "#D9772B", "#8F3B24", "#E2A03F"];
-    for (let i = 0; i < 5; i++) {
-      const tx = 110 + i * 225 - (scroll * 0.25);
-      const crownY = 760 + (i % 2) * 75;
+    const treeScroll = (((cameraWorldX * 0.25) % 900) + 900) % 900;
+    for (let i = -1; i < 10; i++) {
+      const tx = 110 + i * 225 - treeScroll;
+      if (tx > W + 220 || tx < -220) continue;
+      const crownY = 760 + (Math.abs(i) % 2) * 75;
       ctx.fillStyle = "#4A2E20";
       ctx.fillRect(tx - 18, crownY + 80, 36, floorY - crownY - 80);
-      ctx.fillStyle = treeCols[i % treeCols.length];
+      ctx.fillStyle = treeCols[((i % 4) + 4) % 4];
       ctx.beginPath();
       ctx.arc(tx, crownY, 155, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = treeCols[(i + 1) % treeCols.length];
+      ctx.fillStyle = treeCols[(((i + 1) % 4) + 4) % 4];
       ctx.beginPath();
       ctx.arc(tx + 55, crownY + 35, 110, 0, Math.PI * 2);
       ctx.fill();

@@ -505,11 +505,12 @@ export function drawNurCinemaPack6Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Background classic cream limestone apartment facades scrolling gently in parallax
-    const bgScroll = ((cameraWorldX * 0.35) % 420 + 420) % 420;
-    for (let b = -1; b <= 3; b++) {
+    // Background classic cream limestone apartment facades scrolling gently in parallax (2-building period = 840px)
+    const bgScroll = (((cameraWorldX * 0.35) % 840) + 840) % 840;
+    for (let b = -1; b <= 5; b++) {
       const bx = b * 420 - bgScroll;
-      ctx.fillStyle = b % 2 === 0 ? "#EFE6D5" : "#E2D5BE";
+      if (bx > W + 40 || bx < -440) continue;
+      ctx.fillStyle = Math.abs(b) % 2 === 0 ? "#EFE6D5" : "#E2D5BE";
       ctx.fillRect(bx, 520, 405, floorY - 520);
       ctx.fillStyle = "#64748B";
       for (let wy = 620; wy < floorY - 220; wy += 190) {
@@ -518,11 +519,11 @@ export function drawNurCinemaPack6Scene(
       }
     }
 
-    // Midground leafy plane trees scrolling at 1:1 with pavement
+    // Midground leafy plane trees scrolling at 1:1 with pavement (seamless 540px wrap)
     const treeScroll = ((cameraWorldX % 540) + 540) % 540;
-    for (let t = -1; t <= 2; t++) {
+    const sway = Math.sin(tSec * 1.8) * 9;
+    for (let t = -1; t <= 3; t++) {
       const tx = t * 540 - treeScroll + 160;
-      const sway = Math.sin(tSec * 1.8 + t) * 9;
       ctx.fillStyle = "#6B5B4B";
       ctx.fillRect(tx - 18, floorY - 380, 36, 380);
       ctx.fillStyle = "#2E7D47";
@@ -835,14 +836,16 @@ export function drawNurCinemaPack6Scene(
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, floorY);
 
-  // Golden-amber & russet autumn park tree canopies scrolling gently
-  const treeScroll = ((cameraWorldX * 0.4) % 480 + 480) % 480;
-  for (let t = -1; t <= 3; t++) {
+  // Golden-amber & russet autumn park tree canopies scrolling gently (2-tree period = 960px)
+  const treeScroll = (((cameraWorldX * 0.4) % 960) + 960) % 960;
+  for (let t = -1; t <= 4; t++) {
     const tx = t * 480 - treeScroll + 120;
-    const sway = Math.sin(tSec * 1.6 + t) * 10;
+    if (tx > W + 240 || tx < -260) continue;
+    const parity = Math.abs(t) % 2;
+    const sway = Math.sin(tSec * 1.6 + parity * Math.PI) * 10;
     ctx.fillStyle = "#5C3A21";
     ctx.fillRect(tx - 18, 920, 36, floorY - 920);
-    ctx.fillStyle = t % 2 === 0 ? "#D97706" : "#B45309";
+    ctx.fillStyle = parity === 0 ? "#D97706" : "#B45309";
     ctx.beginPath();
     ctx.arc(tx - 60 + sway, 850, 130, 0, Math.PI * 2);
     ctx.moveTo(tx + 60 + sway + 130, 850);

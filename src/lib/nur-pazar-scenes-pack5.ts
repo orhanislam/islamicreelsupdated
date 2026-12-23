@@ -311,10 +311,11 @@ export function drawNurCinemaPack5Scene(
       ctx.stroke();
     }
 
-    // Grounded willow tree trunks, lush leafy crowns & cascading wind-swayed fronds
+    // Grounded willow tree trunks, lush leafy crowns & cascading wind-swayed fronds (seamless 380px spacing)
     const sway = Math.sin(tSec * 1.9) * 22;
-    for (let i = 0; i < 3; i++) {
-      const tx = 180 + i * 380 - scroll * 0.35;
+    const willowScroll = (((cameraWorldX * 0.35) % 380) + 380) % 380;
+    for (let i = -1; i < 5; i++) {
+      const tx = 180 + i * 380 - willowScroll;
       ctx.fillStyle = "#4A3525";
       ctx.fillRect(tx - 18, 760, 36, floorY - 760);
 
@@ -534,10 +535,11 @@ export function drawNurCinemaPack5Scene(
     ctx.closePath();
     ctx.fill();
 
-    // Grounded olive trees scrolling gently behind dry-stone parapet
+    // Grounded olive trees scrolling gently behind dry-stone parapet (seamless 290px spacing)
     const sway = Math.sin(tSec * 1.7) * 14;
-    for (let i = 0; i < 4; i++) {
-      const tx = 140 + i * 290 - scroll * 0.3;
+    const oliveScroll = (((cameraWorldX * 0.3) % 290) + 290) % 290;
+    for (let i = -1; i < 6; i++) {
+      const tx = 140 + i * 290 - oliveScroll;
       ctx.fillStyle = "#4A3526";
       ctx.fillRect(tx - 16, 880, 32, floorY - 880);
       ctx.fillStyle = "#5F7A61";

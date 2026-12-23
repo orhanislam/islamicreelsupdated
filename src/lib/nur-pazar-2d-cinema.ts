@@ -1145,8 +1145,8 @@ function solveActingPoseLocal(params: {
           y: lerp(-158, -230, eureka),
         },
         frontHandIK: {
-          x: lerp(18, 48, eureka),
-          y: lerp(-286 + scratch * 4, -228, eureka),
+          x: lerp(28, 48, eureka),
+          y: lerp(-268 + scratch * 4, -228, eureka),
         },
       });
     }
@@ -7899,8 +7899,14 @@ export function drawNurLiveBackdrop(
       drawRainyCityUmbrella(ctx, floorY, scrollWorldX, tSec);
       break;
     case "boutique_gift_lounge":
-    default:
       drawBoutiqueGiftLounge(ctx, floorY, tSec);
+      break;
+    default:
+      if (isExtendedNurScene(sceneKind)) {
+        drawExtendedNurCinemaScene(ctx, sceneKind, floorY, scrollWorldX, tSec);
+      } else {
+        drawBoutiqueGiftLounge(ctx, floorY, tSec);
+      }
       break;
   }
 }

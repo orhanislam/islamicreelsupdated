@@ -156,7 +156,7 @@ async function main() {
     ];
 
     const worldSet = new Set<Sabr2DWorldId>(ALL_SABR_2D_WORLDS);
-    assert.equal(ALL_SABR_2D_WORLDS.length, 304, "ALL_SABR_2D_WORLDS must contain all 304 living worlds");
+    assert.equal(ALL_SABR_2D_WORLDS.length, 352, "ALL_SABR_2D_WORLDS must contain all 352 living worlds");
 
     for (const sample of themeScripts) {
       const plan = await buildSabr2DStoryPlan({
@@ -893,8 +893,15 @@ async function main() {
             "keystone_arch_interlock_wipe",
             "woven_loom_shuttle_weave_wipe",
             "clepsydra_ripple_concentric_reveal",
+            "crescent_arch_eclipse_wipe",
+            "zellige_petal_bloom_iris",
+            "vertical_scroll_parchment_unroll",
+            "prism_light_curtain_part",
+            "rosette_twelve_star_bloom",
+            "crescent_horizon_rise",
+            "twin_scroll_unroll_wipe",
           ] as const
-        )[idx % 46],
+        )[idx % 53],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];
@@ -902,7 +909,7 @@ async function main() {
     assert.deepEqual(
       sampleBeats.map((b) => b.worldId),
       [...ALL_SABR_2D_WORLDS],
-      "Test matrix must cover all 304 Sabr 2D worlds",
+      "Test matrix must cover all 352 Sabr 2D worlds",
     );
 
     const storyPlan: Sabr2DStoryPlan = {
