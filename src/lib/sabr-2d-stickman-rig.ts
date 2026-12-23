@@ -70,7 +70,11 @@ export type Sabr2DActionId =
   | "water_courtyard_sapling"
   | "roll_calligraphy_scroll"
   | "hang_courtyard_lantern"
-  | "weave_palm_prayer_mat";
+  | "weave_palm_prayer_mat"
+  | "water_olive_sapling"
+  | "tie_travel_satchel"
+  | "hold_lantern_high"
+  | "fold_clean_garment";
 export type Sabr2DPropId =
   | "none"
   | "umbrella_briefcase"
@@ -113,7 +117,11 @@ export type Sabr2DPropId =
   | "copper_watering_can"
   | "parchment_scroll_tube"
   | "hooked_courtyard_lantern"
-  | "woven_palm_mat_loom";
+  | "woven_palm_mat_loom"
+  | "brass_watering_can"
+  | "leather_travel_satchel"
+  | "elevated_brass_lantern"
+  | "folded_linen_thobe";
 
 export interface Sabr2DActorDrawOptions {
   x: number;
@@ -861,6 +869,14 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "hooked_courtyard_lantern";
     case "weave_palm_prayer_mat":
       return "woven_palm_mat_loom";
+    case "water_olive_sapling":
+      return "brass_watering_can";
+    case "tie_travel_satchel":
+      return "leather_travel_satchel";
+    case "hold_lantern_high":
+      return "elevated_brass_lantern";
+    case "fold_clean_garment":
+      return "folded_linen_thobe";
     case "walk_courtyard_brisk":
     case "open_sanctuary_doors":
     case "shield_wind":
@@ -2933,6 +2949,162 @@ function buildActionPose(
         shoulderStaggerX: 5,
         kneelBlend: 1,
         mushafTurn01: weave01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 47. WATER_OLIVE_SAPLING: Gently pouring water from hammered brass can onto young olive shoot
+    // ------------------------------------------------------------------------
+    case "water_olive_sapling": {
+      const pour01 = rangeT(beat, 0.08, 0.88);
+      const tiltOsc = Math.sin(t * 2.2) * 2.5;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6);
+      pose = {
+        pelvis: { x: -4, y: pelvisY },
+        lowerSpineAngle: 0.09 + pour01 * 0.05,
+        upperSpineAngle: 0.16 + pour01 * 0.06 + breath * 0.014,
+        headAngle: 0.28 + pour01 * 0.04,
+        backThighAngle: -0.06,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.16,
+        frontShinAngle: -0.11,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(38, 46, pour01),
+          y: pelvisY - lerp(58, 52, pour01) + tiltOsc,
+        },
+        frontHandTarget: {
+          x: lerp(58, 68, pour01),
+          y: pelvisY - lerp(62, 54, pour01) - tiltOsc * 0.5,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: pour01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 48. TIE_TRAVEL_SATCHEL: Securing leather clasp on modest traveler's satchel before journey
+    // ------------------------------------------------------------------------
+    case "tie_travel_satchel": {
+      const cinch01 = rangeT(beat, 0.08, 0.88);
+      const tugOsc = Math.sin(t * 2.8) * 3;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: 0, y: pelvisY },
+        lowerSpineAngle: 0.05 + breath * 0.012,
+        upperSpineAngle: 0.11 + cinch01 * 0.03 + breath * 0.014,
+        headAngle: 0.24 - cinch01 * 0.04,
+        backThighAngle: -0.05,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.13,
+        frontShinAngle: -0.09,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: 42,
+          y: pelvisY - 62 + tugOsc * 0.4,
+        },
+        frontHandTarget: {
+          x: lerp(54, 62, cinch01) + tugOsc * 0.6,
+          y: pelvisY - lerp(64, 70, cinch01),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: cinch01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 49. HOLD_LANTERN_HIGH: Raising hexagonal architectural brass lantern forward & upward
+    // ------------------------------------------------------------------------
+    case "hold_lantern_high": {
+      const lift01 = rangeT(beat, 0.08, 0.86);
+      const sway = Math.sin(t * 1.9) * 2.5;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: 2, y: pelvisY },
+        lowerSpineAngle: 0.02 + breath * 0.012,
+        upperSpineAngle: 0.05 + breath * 0.014,
+        headAngle: -0.06 - lift01 * 0.06,
+        backThighAngle: -0.05,
+        backShinAngle: -0.04,
+        frontThighAngle: 0.12,
+        frontShinAngle: -0.08,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: 24,
+          y: pelvisY - 48 + breath * 1.0,
+        },
+        frontHandTarget: {
+          x: lerp(56, 70, lift01),
+          y: pelvisY - lerp(96, 122, lift01) + sway,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: lift01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 50. FOLD_CLEAN_GARMENT: Neatly folding crisp ivory linen thobe with gratitude
+    // ------------------------------------------------------------------------
+    case "fold_clean_garment": {
+      const fold01 = rangeT(beat, 0.08, 0.88);
+      const smoothOsc = Math.sin(t * 2.4) * 3;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: 0, y: pelvisY },
+        lowerSpineAngle: 0.05 + breath * 0.012,
+        upperSpineAngle: 0.10 + breath * 0.014,
+        headAngle: 0.22 - fold01 * 0.04,
+        backThighAngle: -0.05,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.12,
+        frontShinAngle: -0.08,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(38, 46, fold01),
+          y: pelvisY - 68 + smoothOsc * 0.4,
+        },
+        frontHandTarget: {
+          x: lerp(68, 56, fold01),
+          y: pelvisY - lerp(72, 66, fold01) - smoothOsc * 0.4,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: fold01,
       };
       break;
     }
@@ -6945,6 +7117,205 @@ function drawWovenPalmMatLoomProp(
   ctx.restore();
 }
 
+/**
+ * Hammered brass watering can gently watering a grounded terracotta olive sapling (`water_olive_sapling`).
+ */
+function drawBrassWateringCanProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const cx = sk.frontHand.x + f * 10 * s;
+  const cy = sk.frontHand.y + 4 * s;
+  const potX = sk.anchorX + f * 96 * s;
+  const baseY = sk.floorY;
+
+  ctx.save();
+  // Grounded terracotta planter & young olive shoot flush on floorY
+  ctx.fillStyle = isVoid ? "#B45309" : "#9A4E28";
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.78)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  ctx.beginPath();
+  ctx.moveTo(potX - 18 * s, baseY);
+  ctx.lineTo(potX - 24 * s, baseY - 34 * s);
+  ctx.lineTo(potX + 24 * s, baseY - 34 * s);
+  ctx.lineTo(potX + 18 * s, baseY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = "#166534";
+  ctx.lineWidth = 3.2 * s;
+  ctx.beginPath();
+  ctx.moveTo(potX, baseY - 34 * s);
+  ctx.lineTo(potX, baseY - 64 * s);
+  ctx.stroke();
+  ctx.fillStyle = "#22C55E";
+  ctx.beginPath();
+  ctx.ellipse(potX - 9 * s, baseY - 56 * s, 9 * s, 4.5 * s, -0.4, 0, Math.PI * 2);
+  ctx.ellipse(potX + 9 * s, baseY - 60 * s, 9 * s, 4.5 * s, 0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hammered brass watering can tilted calmly in front hand (no Aladdin spout curve)
+  ctx.fillStyle = isVoid ? "#EAB308" : "#CA8A04";
+  ctx.strokeStyle = isVoid ? "#FEF3C7" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  traceRoundedRect(ctx, cx - 14 * s, cy - 12 * s, 28 * s, 24 * s, 4 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Straight brass watering tube & gentle crystalline water drops toward sapling
+  ctx.strokeStyle = "#CA8A04";
+  ctx.lineWidth = 4 * s;
+  ctx.beginPath();
+  ctx.moveTo(cx + f * 12 * s, cy + 2 * s);
+  ctx.lineTo(cx + f * 30 * s, cy + 12 * s);
+  ctx.stroke();
+
+  ctx.fillStyle = "#7DD3FC";
+  for (let d = 0; d < 3; d++) {
+    const cyc = (tSec * 1.6 + d * 0.33) - Math.floor(tSec * 1.6 + d * 0.33);
+    const dx = cx + f * (32 + cyc * 14) * s;
+    const dy = cy + (14 + cyc * (baseY - 60 * s - cy)) * s;
+    ctx.beginPath();
+    ctx.arc(dx, dy, 2.8 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Modest canvas-and-cognac-leather traveler's satchel secured at chest/waist (`tie_travel_satchel`).
+ */
+function drawLeatherTravelSatchelProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const cx = (sk.backHand.x + sk.frontHand.x) * 0.5 + f * 8 * s;
+  const cy = (sk.backHand.y + sk.frontHand.y) * 0.5 + 8 * s;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "#A16207" : "#7C4D2B";
+  ctx.strokeStyle = isVoid ? "#FEF3C7" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  traceRoundedRect(ctx, cx - 22 * s, cy - 16 * s, 44 * s, 32 * s, 6 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Top leather flap & modest brass buckle
+  ctx.fillStyle = isVoid ? "#78350F" : "#5C3A21";
+  traceRoundedRect(ctx, cx - 22 * s, cy - 16 * s, 44 * s, 14 * s, 4 * s);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#FACC15";
+  ctx.fillRect(cx - 4 * s, cy - 4 * s, 8 * s, 8 * s);
+  ctx.restore();
+}
+
+/**
+ * Elevated hexagonal architectural brass lantern raised forward (`hold_lantern_high`).
+ */
+function drawElevatedBrassLanternProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const lx = sk.frontHand.x + f * 20 * s;
+  const ly = sk.frontHand.y + 18 * s;
+
+  ctx.save();
+  // Warm amber halo centered forward of raised hand (clear of faceless head)
+  const glowR = 54 * s * (1 + Math.sin(tSec * 2.8) * 0.06);
+  const g = ctx.createRadialGradient(lx, ly + 12 * s, 3 * s, lx, ly + 12 * s, glowR);
+  g.addColorStop(0, "rgba(255, 240, 175, 0.88)");
+  g.addColorStop(0.55, "rgba(245, 182, 78, 0.28)");
+  g.addColorStop(1, "rgba(245, 182, 78, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(lx, ly + 12 * s, glowR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Carrying brass handle ring anchored to front hand
+  ctx.strokeStyle = "#EAB308";
+  ctx.lineWidth = 2.4 * s;
+  ctx.beginPath();
+  ctx.moveTo(sk.frontHand.x, sk.frontHand.y);
+  ctx.lineTo(lx, ly - 10 * s);
+  ctx.stroke();
+
+  // Hexagonal architectural mosque lantern body
+  ctx.fillStyle = isVoid ? "#3F2E1E" : "#291D13";
+  ctx.strokeStyle = isVoid ? "#FEF3C7" : INK_COLOR;
+  ctx.lineWidth = ow * 0.8;
+  ctx.beginPath();
+  ctx.moveTo(lx, ly - 10 * s);
+  ctx.lineTo(lx + 13 * s, ly);
+  ctx.lineTo(lx + 11 * s, ly + 26 * s);
+  ctx.lineTo(lx, ly + 34 * s);
+  ctx.lineTo(lx - 11 * s, ly + 26 * s);
+  ctx.lineTo(lx - 13 * s, ly);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#FFE89C";
+  traceRoundedRect(ctx, lx - 6 * s, ly + 3 * s, 12 * s, 19 * s, 2 * s);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Crisp folded ivory linen thobe cradled cleanly between both hands (`fold_clean_garment`).
+ */
+function drawFoldedLinenThobeProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const cx = (sk.backHand.x + sk.frontHand.x) * 0.5 + f * 8 * s;
+  const cy = (sk.backHand.y + sk.frontHand.y) * 0.5 + 2 * s;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "#F8FAFC" : "#F3EDE1";
+  ctx.strokeStyle = isVoid ? "#E2E8F0" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  traceRoundedRect(ctx, cx - 24 * s, cy - 11 * s, 48 * s, 22 * s, 6 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle folded linen seam line & muted sage collar trim
+  ctx.strokeStyle = "#94A3B8";
+  ctx.lineWidth = 1.8 * s;
+  ctx.beginPath();
+  ctx.moveTo(cx - 20 * s, cy);
+  ctx.lineTo(cx + 20 * s, cy);
+  ctx.stroke();
+  ctx.fillStyle = "#0F766E";
+  ctx.fillRect(cx - 6 * s, cy - 11 * s, 12 * s, 4 * s);
+  ctx.restore();
+}
+
 // ============================================================================
 // FLOWING CEL-SHADED ISLAMIC THOBE & DRAPED SLEEVE GARMENT SYSTEM
 // ============================================================================
@@ -8133,6 +8504,18 @@ function drawVoidGlowActor(
   if (prop === "woven_palm_mat_loom") {
     drawWovenPalmMatLoomProp(ctx, sk, opts.tSec, "void_glow");
   }
+  if (prop === "brass_watering_can") {
+    drawBrassWateringCanProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "leather_travel_satchel") {
+    drawLeatherTravelSatchelProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "elevated_brass_lantern") {
+    drawElevatedBrassLanternProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "folded_linen_thobe") {
+    drawFoldedLinenThobeProp(ctx, sk, opts.tSec, "void_glow");
+  }
 
   // Front arm cleanly over cradled prop / handle (filled per-segment so bent elbow never self-subtracts!)
   ctx.fillStyle = VOID_PALETTE.coreFill;
@@ -8588,6 +8971,18 @@ function drawCelOutlinedActor(
   }
   if (prop === "woven_palm_mat_loom") {
     drawWovenPalmMatLoomProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "brass_watering_can") {
+    drawBrassWateringCanProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "leather_travel_satchel") {
+    drawLeatherTravelSatchelProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "elevated_brass_lantern") {
+    drawElevatedBrassLanternProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "folded_linen_thobe") {
+    drawFoldedLinenThobeProp(ctx, sk, opts.tSec, "cel_outlined");
   }
 
   // 11. Front arm / draped thobe sleeve & smooth rounded fingerless hand

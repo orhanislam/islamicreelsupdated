@@ -156,7 +156,7 @@ async function main() {
     ];
 
     const worldSet = new Set<Sabr2DWorldId>(ALL_SABR_2D_WORLDS);
-    assert.equal(ALL_SABR_2D_WORLDS.length, 280, "ALL_SABR_2D_WORLDS must contain all 280 living worlds");
+    assert.equal(ALL_SABR_2D_WORLDS.length, 304, "ALL_SABR_2D_WORLDS must contain all 304 living worlds");
 
     for (const sample of themeScripts) {
       const plan = await buildSabr2DStoryPlan({
@@ -889,8 +889,12 @@ async function main() {
             "mashrabiya_hex_lattice_dissolve",
             "silk_loom_horizontal_weave_wipe",
             "astrolabe_meridian_ring_sweep",
+            "qamariya_stained_fanlight_iris",
+            "keystone_arch_interlock_wipe",
+            "woven_loom_shuttle_weave_wipe",
+            "clepsydra_ripple_concentric_reveal",
           ] as const
-        )[idx % 42],
+        )[idx % 46],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];
@@ -898,7 +902,7 @@ async function main() {
     assert.deepEqual(
       sampleBeats.map((b) => b.worldId),
       [...ALL_SABR_2D_WORLDS],
-      "Test matrix must cover all 280 Sabr 2D worlds",
+      "Test matrix must cover all 304 Sabr 2D worlds",
     );
 
     const storyPlan: Sabr2DStoryPlan = {
@@ -2050,6 +2054,10 @@ async function main() {
       { worldId: "sabr_tunis_zaytuna_limestone_colonnade_fajr", action: "roll_calligraphy_scroll", prop: "parchment_scroll_tube", cameraMove: "action_closeup_frame" },
       { worldId: "sabr_chefchaouen_indigo_stepped_archway_twilight", action: "hang_courtyard_lantern", prop: "hooked_courtyard_lantern", cameraMove: "hero_medium_focus" },
       { worldId: "sabr_zanzibar_coral_stone_veranda_ocean_dawn", action: "weave_palm_prayer_mat", prop: "woven_palm_mat_loom", cameraMove: "action_closeup_frame" },
+      { worldId: "sabr_shumen_tombul_blue_tile_courtyard_spring", action: "water_olive_sapling", prop: "brass_watering_can", cameraMove: "hero_medium_focus" },
+      { worldId: "sabr_aleppo_stone_vaulted_khan_courtyard_lanterns", action: "tie_travel_satchel", prop: "leather_travel_satchel", cameraMove: "action_closeup_frame" },
+      { worldId: "sabr_istanbul_suleymaniye_courtyard_rain_arches", action: "hold_lantern_high", prop: "elevated_brass_lantern", cameraMove: "hero_medium_focus" },
+      { worldId: "sabr_damascus_umayyad_gold_mosaic_arcade", action: "fold_clean_garment", prop: "folded_linen_thobe", cameraMove: "action_closeup_frame" },
     ];
 
     for (let i = 0; i < newActionBeats.length; i++) {

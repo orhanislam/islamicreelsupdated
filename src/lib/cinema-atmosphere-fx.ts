@@ -451,7 +451,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "muqarnas_pointed_portal_iris" ||
     t === "mashrabiya_hex_lattice_dissolve" ||
     t === "silk_loom_horizontal_weave_wipe" ||
-    t === "astrolabe_meridian_ring_sweep"
+    t === "astrolabe_meridian_ring_sweep" ||
+    t === "qamariya_stained_fanlight_iris" ||
+    t === "keystone_arch_interlock_wipe" ||
+    t === "woven_loom_shuttle_weave_wipe" ||
+    t === "clepsydra_ripple_concentric_reveal"
   );
 }
 
@@ -481,6 +485,158 @@ export function compositeExtendedCinemaTransition(params: {
       drawNextDirect();
     }
   };
+
+  if (transition === "qamariya_stained_fanlight_iris") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const baseY = H;
+    const maxR = Math.hypot(W * 0.62, H * 1.08);
+    const r = Math.max(1, e * maxR);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, baseY, r, Math.PI, 0);
+    ctx.lineTo(cx + r, H + 4);
+    ctx.lineTo(cx - r, H + 4);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.86;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = rimAlpha;
+      ctx.strokeStyle = "#F5F0E6";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, baseY, r, Math.PI, 0);
+      ctx.stroke();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 4;
+      for (let i = 1; i < 6; i++) {
+        const a = Math.PI + (i * Math.PI) / 6;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r * 0.68, baseY + Math.sin(a) * r * 0.68);
+        ctx.lineTo(cx + Math.cos(a) * r, baseY + Math.sin(a) * r);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "keystone_arch_interlock_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const halfSpan = e * (W * 0.54);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, halfSpan, H);
+    ctx.rect(W - halfSpan, 0, halfSpan, H);
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const lockAlpha = Math.sin(t * Math.PI) * 0.88;
+    if (lockAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = lockAlpha;
+      const keyY = 240 + e * (H * 0.42);
+      ctx.fillStyle = "#F59E0B";
+      ctx.strokeStyle = "#FEF08A";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 56, keyY - 52);
+      ctx.lineTo(cx + 56, keyY - 52);
+      ctx.lineTo(cx + 36, keyY + 58);
+      ctx.lineTo(cx - 36, keyY + 58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "woven_loom_shuttle_weave_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const strips = 10;
+    const stripH = H / strips;
+
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < strips; i++) {
+      const y = i * stripH;
+      const w = e * (W + 40);
+      if (i % 2 === 0) {
+        ctx.rect(0, y, w, stripH + 1);
+      } else {
+        ctx.rect(W - w, y, w, stripH + 1);
+      }
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const threadAlpha = Math.sin(t * Math.PI) * 0.82;
+    if (threadAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = threadAlpha;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 5;
+      for (let i = 1; i < strips; i++) {
+        const y = i * stripH;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "clepsydra_ripple_concentric_reveal") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const maxR = Math.hypot(W * 0.65, H * 0.65);
+    const r = Math.max(1, e * maxR);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const ripAlpha = Math.sin(t * Math.PI) * 0.84;
+    if (ripAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = ripAlpha;
+      ctx.strokeStyle = "#38BDF8";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      if (r > 70) {
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 48, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
 
   if (transition === "muqarnas_pointed_portal_iris") {
     const e = easeInOutCubic(t);

@@ -1823,6 +1823,71 @@ function solveActingPoseLocal(params: {
       });
     }
 
+    case "collar_point_6ml_touch_refresh": {
+      const dab = Math.sin(t * 4.2) * 5;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.03,
+        upperSpine: 0.06,
+        headPitch: 0.06,
+        backFootX: -15,
+        frontFootX: 26,
+        backHandIK: { x: 26, y: -194 },
+        frontHandIK: { x: 46 + dab * 0.4, y: -242 + dab * 0.35 },
+        chestTwist: 0.22,
+      });
+    }
+
+    case "gift_velvet_pouch_6ml_drawstring_pull": {
+      const pull01 = smoothstep(clamp01((p - 0.10) / 0.55));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -174,
+        lowerSpine: 0.05,
+        upperSpine: 0.09,
+        headPitch: 0.16,
+        backFootX: -16,
+        frontFootX: 26,
+        backHandIK: { x: 42, y: -214 },
+        frontHandIK: { x: lerp(54, 68, pull01), y: lerp(-222, -234, pull01) },
+        chestTwist: 0.24,
+      });
+    }
+
+    case "velvet_rug_unroll_floor_smooth_glide": {
+      const unroll01 = smoothstep(clamp01((p - 0.08) / 0.62));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -170,
+        lowerSpine: 0.09,
+        upperSpine: 0.17,
+        headPitch: 0.24,
+        backFootX: -18,
+        frontFootX: 28,
+        backHandIK: { x: 38, y: -206 },
+        frontHandIK: { x: lerp(52, 70, unroll01), y: lerp(-212, -204, unroll01) },
+        chestTwist: 0.22,
+      });
+    }
+
+    case "pair_two_oils_side_by_side_compare": {
+      const sway = Math.sin(t * 2.6) * 4;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.03,
+        upperSpine: 0.06,
+        headPitch: 0.10,
+        backFootX: -16,
+        frontFootX: 26,
+        backHandIK: { x: 36, y: -222 + sway * 0.5 },
+        frontHandIK: { x: 66, y: -224 - sway * 0.5 },
+        chestTwist: 0.24,
+      });
+    }
+
+
     case "apply_rollon_wrist_closeup":
     case "apply_rollon_golden_aura":
     default: {
@@ -4521,6 +4586,132 @@ function drawActionPropsAndGags(
       rig.head.y - 104,
       shot.gagBadgeBg || "📦 Преглед преди плащане!",
       "#0F291E",
+      "#86EFAC",
+      "#22C55E",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "collar_point_6ml_touch_refresh") {
+    const vx = rig.frontHand.x + 8;
+    const vy = rig.frontHand.y;
+    ctx.save();
+    ctx.fillStyle = "#B45309";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(vx - 7, vy - 17, 14, 34, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(vx - 4, vy - 23, 8, 7);
+    // Clean subtle golden scent shimmer strictly to the side (clear of blank head!)
+    ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
+    for (let s = 0; s < 3; s++) {
+      const sx = vx + 22 + s * 14;
+      const sy = vy + 6 + Math.sin(localSec * 3.8 + s * 1.3) * 6;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3.6 - s * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "✨ Чист рол-он • 0% спирт!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "gift_velvet_pouch_6ml_drawstring_pull") {
+    const px = rig.backHand.x + 12;
+    const py = rig.backHand.y + 8;
+    ctx.save();
+    ctx.fillStyle = "#064E3B";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(px - 22, py - 18, 44, 52, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#FACC15";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(px - 20, py - 6);
+    ctx.lineTo(rig.frontHand.x + 4, rig.frontHand.y);
+    ctx.stroke();
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🎁 Готов подарък • 9 €!",
+      "#102B20",
+      "#A7F3D0",
+      "#10B981",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "velvet_rug_unroll_floor_smooth_glide") {
+    const rx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 10;
+    const ry = rig.backHand.y + 10;
+    const span = 88 + smoothstep(clamp01((progress01 - 0.08) / 0.6)) * 34;
+    ctx.save();
+    ctx.fillStyle = "#0F766E";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(rx - span * 0.5, ry - 11, span, 28, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#FACC15";
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(rx - span * 0.5 + 8, ry - 5, span - 16, 16);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.20) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🛋️ Релефен килим 14 € • Анти-слип!",
+      "#102B20",
+      "#A7F3D0",
+      "#10B981",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "pair_two_oils_side_by_side_compare") {
+    const lx = rig.backHand.x + 6;
+    const ly = rig.backHand.y;
+    const rx = rig.frontHand.x + 6;
+    const ry = rig.frontHand.y;
+    ctx.save();
+    for (const [vx, vy, col] of [
+      [lx, ly, "#047857"],
+      [rx, ry, "#B45309"],
+    ] as const) {
+      ctx.fillStyle = col;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.roundRect(vx - 7, vy - 18, 14, 36, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#FACC15";
+      ctx.fillRect(vx - 4, vy - 24, 8, 7);
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 58, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "💶 2 броя = −2 € веднага!",
+      "#102B20",
       "#86EFAC",
       "#22C55E",
       pop,

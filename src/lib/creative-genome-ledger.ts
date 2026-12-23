@@ -52,7 +52,9 @@ export type DawahLightingMoodId =
   | "bukhara_terracotta_fajr_amber"
   | "selimiye_stained_glass_twilight"
   | "chefchaouen_indigo_twilight_lantern"
-  | "lahore_sandstone_fajr_rose_gold";
+  | "lahore_sandstone_fajr_rose_gold"
+  | "shumen_iznik_cobalt_spring_dawn"
+  | "generalife_cypress_amber_dusk";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -84,7 +86,9 @@ export type NurPazarLightingMoodId =
   | "nordic_fjord_cabin_morning"
   | "travertine_lounge_golden_hour"
   | "milan_verde_marble_editorial_glow"
-  | "kyoto_hinoki_morning_sunbeam";
+  | "kyoto_hinoki_morning_sunbeam"
+  | "milan_terrazzo_espresso_morning"
+  | "geneva_lakefront_crisp_breeze";
 
 export type LightingMoodId = DawahLightingMoodId | NurPazarLightingMoodId;
 
@@ -123,6 +127,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "selimiye_stained_glass_twilight",
   "chefchaouen_indigo_twilight_lantern",
   "lahore_sandstone_fajr_rose_gold",
+  "shumen_iznik_cobalt_spring_dawn",
+  "generalife_cypress_amber_dusk",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -156,6 +162,8 @@ export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
   "travertine_lounge_golden_hour",
   "milan_verde_marble_editorial_glow",
   "kyoto_hinoki_morning_sunbeam",
+  "milan_terrazzo_espresso_morning",
+  "geneva_lakefront_crisp_breeze",
 ] as const;
 
 export interface LightingMoodGrade {
@@ -617,6 +625,33 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     warmthShift: 0.44,
   },
 
+  shumen_iznik_cobalt_spring_dawn: {
+    id: "shumen_iznik_cobalt_spring_dawn",
+    labelBg: "Шуменски Изник Кобалт & Пролетна Зора",
+    skyTopTint: "#0A1A3A",
+    skyBottomTint: "#5B9BD5",
+    accentGlow: "#FEF0C7",
+    shadowTint: "#0B162C",
+    fogColor: "rgba(186, 230, 253, 0.19)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.20,
+    sunAngleRad: 0.22,
+    warmthShift: 0.18,
+  },
+  generalife_cypress_amber_dusk: {
+    id: "generalife_cypress_amber_dusk",
+    labelBg: "Хенералифе Кипарис & Кехлибарен Здрач",
+    skyTopTint: "#0D1326",
+    skyBottomTint: "#9C5540",
+    accentGlow: "#FDE2A4",
+    shadowTint: "#140D0B",
+    fogColor: "rgba(221, 163, 101, 0.20)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: -0.24,
+    warmthShift: 0.48,
+  },
+
   // Nur Pazar secular lifestyle moods
   crisp_morning_latte: {
     id: "crisp_morning_latte",
@@ -1008,6 +1043,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.16,
     warmthShift: 0.22,
   },
+  milan_terrazzo_espresso_morning: {
+    id: "milan_terrazzo_espresso_morning",
+    labelBg: "Милански Терацо & Утринно Еспресо",
+    skyTopTint: "#31424A",
+    skyBottomTint: "#E5D8C5",
+    accentGlow: "#FFE7B8",
+    shadowTint: "#1E1915",
+    fogColor: "rgba(235, 220, 198, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.20,
+    sunAngleRad: 0.20,
+    warmthShift: 0.36,
+  },
+  geneva_lakefront_crisp_breeze: {
+    id: "geneva_lakefront_crisp_breeze",
+    labelBg: "Женевско Езеро & Кристален Бриз",
+    skyTopTint: "#3B82F6",
+    skyBottomTint: "#F0F9FF",
+    accentGlow: "#FEF9C3",
+    shadowTint: "#24344D",
+    fogColor: "rgba(219, 234, 254, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.18,
+    sunAngleRad: 0.18,
+    warmthShift: 0.12,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -1126,7 +1187,11 @@ export type CinemaTransitionId =
   | "muqarnas_pointed_portal_iris"
   | "mashrabiya_hex_lattice_dissolve"
   | "silk_loom_horizontal_weave_wipe"
-  | "astrolabe_meridian_ring_sweep";
+  | "astrolabe_meridian_ring_sweep"
+  | "qamariya_stained_fanlight_iris"
+  | "keystone_arch_interlock_wipe"
+  | "woven_loom_shuttle_weave_wipe"
+  | "clepsydra_ripple_concentric_reveal";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -1185,6 +1250,10 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "mashrabiya_hex_lattice_dissolve",
   "silk_loom_horizontal_weave_wipe",
   "astrolabe_meridian_ring_sweep",
+  "qamariya_stained_fanlight_iris",
+  "keystone_arch_interlock_wipe",
+  "woven_loom_shuttle_weave_wipe",
+  "clepsydra_ripple_concentric_reveal",
 ] as const;
 
 export interface ShotVisualDNA {
