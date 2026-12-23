@@ -1559,6 +1559,74 @@ function solveActingPoseLocal(params: {
       });
     }
 
+    case "pulse_point_neck_rollon_glide": {
+      // Hero glides sleek 6ml roll-on cleanly at collar/shoulder pulse-point level (clear of blank face!)
+      const glide = Math.sin(t * 4.5) * 6;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.03,
+        upperSpine: 0.06,
+        headPitch: -0.04,
+        backFootX: -15,
+        frontFootX: 26,
+        backHandIK: { x: 30, y: -214 },
+        frontHandIK: { x: 46 + glide * 0.5, y: -244 + glide * 0.4 },
+        chestTwist: 0.24,
+      });
+    }
+
+    case "velvet_rug_corner_grip_test": {
+      // Hero tilts corner of embossed velvet rug gently at waist height showing silicone non-slip backing dots
+      const lift = smoothstep(clamp01((p - 0.08) / 0.55));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -171,
+        lowerSpine: 0.10,
+        upperSpine: 0.18,
+        headPitch: 0.24,
+        backFootX: -18,
+        frontFootX: 28,
+        backHandIK: { x: 38, y: -206 },
+        frontHandIK: { x: lerp(54, 68, lift), y: lerp(-196, -220, lift) },
+        chestTwist: 0.22,
+      });
+    }
+
+    case "coat_pocket_6ml_quick_draw": {
+      // Hero draws featherlight 6ml roll-on smoothly upward from coat pocket to chest showcase
+      const draw01 = smoothstep(clamp01((p - 0.06) / 0.58));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.04,
+        upperSpine: 0.08,
+        headPitch: lerp(0.18, 0.06, draw01),
+        backFootX: -14,
+        frontFootX: 26,
+        backHandIK: { x: 24, y: -194 },
+        frontHandIK: { x: lerp(34, 60, draw01), y: lerp(-188, -236, draw01) },
+        chestTwist: 0.22,
+      });
+    }
+
+    case "gift_ribbon_duo_box_tie": {
+      // Hero presents twin gift boxes bound with crisp golden ribbon highlighting automatic -2 EUR bundle savings
+      const liftWave = Math.sin(t * 3.0) * 4;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.03,
+        upperSpine: 0.07,
+        headPitch: 0.10,
+        backFootX: -16,
+        frontFootX: 26,
+        backHandIK: { x: 38, y: -222 + liftWave * 0.5 },
+        frontHandIK: { x: 64, y: -226 + liftWave * 0.5 },
+        chestTwist: 0.24,
+      });
+    }
+
     case "apply_rollon_wrist_closeup":
     case "apply_rollon_golden_aura":
     default: {
@@ -3702,6 +3770,147 @@ function drawActionPropsAndGags(
       clamp(rig.head.x + 60, 260, 720),
       rig.head.y - 106,
       shot.gagBadgeBg || "📦 Преглед преди плащане!",
+      "#102B20",
+      "#86EFAC",
+      "#22C55E",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "pulse_point_neck_rollon_glide") {
+    // Sleek 6ml amber roll-on held cleanly at shoulder/collar pulse point with warm golden sparkles strictly below chin!
+    const vx = rig.frontHand.x + 8;
+    const vy = rig.frontHand.y;
+    ctx.save();
+    ctx.fillStyle = "#D97706";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(vx - 8, vy - 18, 16, 36, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(vx - 5, vy - 25, 10, 8);
+    // Warm golden aroma sparkles strictly forward of collar (0 overlap with blank head!)
+    ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
+    for (let s = 0; s < 3; s++) {
+      const sx = vx + 22 + s * 14;
+      const sy = vy - 4 + Math.sin(localSec * 4 + s * 1.6) * 8;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3.8 - s * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "✨ Точно нанасяне • 0% спирт!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "velvet_rug_corner_grip_test") {
+    // Folded velvet rug corner held at waist height revealing anti-slip silicone grip dots on underside
+    const rx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 10;
+    const ry = rig.backHand.y + 10;
+    ctx.save();
+    ctx.fillStyle = "#065F46";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(rx - 48, ry - 8, 96, 26, 7);
+    ctx.fill();
+    ctx.stroke();
+    // Turned-up corner flap revealing charcoal-slate anti-slip backing with crisp white silicone grip dots
+    ctx.fillStyle = "#334155";
+    ctx.beginPath();
+    ctx.moveTo(rx + 6, ry - 8);
+    ctx.lineTo(rx + 48, ry - 26);
+    ctx.lineTo(rx + 48, ry + 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#F8FAFC";
+    for (let d = 0; d < 4; d++) {
+      ctx.beginPath();
+      ctx.arc(rx + 28 + (d % 2) * 11, ry - 12 + Math.floor(d / 2) * 11, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.20) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🔒 Силиконов анти-слип • 14 €!",
+      "#102B20",
+      "#86EFAC",
+      "#22C55E",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "coat_pocket_6ml_quick_draw") {
+    // Sleek 6ml amber vial raised effortlessly from pocket with subtle speed arc lines
+    const vx = rig.frontHand.x + 8;
+    const vy = rig.frontHand.y - 2;
+    ctx.save();
+    ctx.fillStyle = "#D97706";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(vx - 8, vy - 18, 16, 36, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FEF08A";
+    ctx.fillRect(vx - 5, vy - 25, 10, 8);
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.72)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(vx + 10, vy + 10, 16, 0.2, 1.3);
+    ctx.stroke();
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🧥 Винаги в джоба • Само 9 €!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "gift_ribbon_duo_box_tie") {
+    // Twin sleek obsidian-and-gold gift boxes tied together with crisp satin ribbon at chest level
+    const bx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 10;
+    const by = rig.frontHand.y + 8;
+    ctx.save();
+    ctx.fillStyle = "#1E293B";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(bx - 36, by - 22, 34, 42, 5);
+    ctx.roundRect(bx + 2, by - 22, 34, 42, 5);
+    ctx.fill();
+    ctx.stroke();
+    // Crisp golden satin ribbon banding both boxes into a -2 EUR duo set
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(bx - 36, by - 6, 72, 10);
+    ctx.beginPath();
+    ctx.arc(bx - 6, by - 26, 7, 0, Math.PI * 2);
+    ctx.arc(bx + 6, by - 26, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 58, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🎁 −2 € за всеки следващ продукт!",
       "#102B20",
       "#86EFAC",
       "#22C55E",

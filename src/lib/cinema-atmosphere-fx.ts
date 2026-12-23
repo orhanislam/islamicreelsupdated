@@ -435,7 +435,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "cordoba_double_voussoir_arch_reveal" ||
     t === "mizan_equilibrium_horizon_split" ||
     t === "ablaq_striped_stone_shutter_wipe" ||
-    t === "geode_crystalline_star_burst_iris"
+    t === "geode_crystalline_star_burst_iris" ||
+    t === "muqarnas_honeycomb_cascade_wipe" ||
+    t === "hourglass_sand_curtain_dissolve" ||
+    t === "cypress_arched_colonnade_part" ||
+    t === "khatam_sixteen_star_bloom_iris"
   );
 }
 
@@ -465,6 +469,164 @@ export function compositeExtendedCinemaTransition(params: {
       drawNextDirect();
     }
   };
+
+  if (transition === "muqarnas_honeycomb_cascade_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cols = 6;
+    const colW = W / cols;
+    const waveY = e * (H + 260);
+
+    ctx.save();
+    ctx.beginPath();
+    for (let c = 0; c < cols; c++) {
+      const distFromCenter = Math.abs(c - (cols - 1) * 0.5);
+      const cellBottom = Math.max(0, waveY - distFromCenter * 95);
+      const x0 = c * colW;
+      ctx.moveTo(x0, 0);
+      ctx.lineTo(x0 + colW + 1, 0);
+      ctx.lineTo(x0 + colW + 1, cellBottom);
+      ctx.quadraticCurveTo(x0 + colW * 0.5, cellBottom + 56, x0, cellBottom);
+      ctx.closePath();
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const edgeAlpha = Math.sin(t * Math.PI) * 0.82;
+    if (edgeAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = edgeAlpha;
+      ctx.strokeStyle = "#38BDF8";
+      ctx.lineWidth = 7;
+      for (let c = 0; c < cols; c++) {
+        const distFromCenter = Math.abs(c - (cols - 1) * 0.5);
+        const cellBottom = Math.max(0, waveY - distFromCenter * 95);
+        const x0 = c * colW;
+        ctx.beginPath();
+        ctx.moveTo(x0, cellBottom);
+        ctx.quadraticCurveTo(x0 + colW * 0.5, cellBottom + 56, x0 + colW, cellBottom);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "hourglass_sand_curtain_dissolve") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const spreadX = e * (W * 0.72);
+    const spreadY = e * (H * 0.62);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - spreadX, 0);
+    ctx.lineTo(cx + spreadX, 0);
+    ctx.lineTo(cx + spreadX * 0.25 + e * W * 0.45, cy);
+    ctx.lineTo(cx + spreadX, H);
+    ctx.lineTo(cx - spreadX, H);
+    ctx.lineTo(cx - spreadX * 0.25 - e * W * 0.45, cy);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const sandAlpha = Math.sin(t * Math.PI) * 0.84;
+    if (sandAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = sandAlpha;
+      ctx.strokeStyle = "#FDE047";
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(cx - spreadX, 0);
+      ctx.lineTo(cx - spreadX * 0.25 - e * W * 0.45, cy);
+      ctx.lineTo(cx - spreadX, H);
+      ctx.moveTo(cx + spreadX, 0);
+      ctx.lineTo(cx + spreadX * 0.25 + e * W * 0.45, cy);
+      ctx.lineTo(cx + spreadX, H);
+      ctx.stroke();
+      if (spreadY > 10) {
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18 * Math.sin(t * Math.PI), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "cypress_arched_colonnade_part") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const halfOpen = e * (W * 0.56);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(W * 0.5 - halfOpen, 0, halfOpen * 2, H);
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const trimAlpha = Math.sin(t * Math.PI) * 0.82;
+    if (trimAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = trimAlpha;
+      ctx.fillStyle = "#0F766E";
+      ctx.fillRect(W * 0.5 - halfOpen - 16, 0, 16, H);
+      ctx.fillRect(W * 0.5 + halfOpen, 0, 16, H);
+      ctx.fillStyle = "#F3C969";
+      ctx.fillRect(W * 0.5 - halfOpen - 4, 0, 5, H);
+      ctx.fillRect(W * 0.5 + halfOpen - 1, 0, 5, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "khatam_sixteen_star_bloom_iris") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const maxR = Math.hypot(W, H) * 0.66;
+    const outerR = Math.max(18, e * maxR * 1.22);
+    const innerR = outerR * 0.82;
+    const points = 16;
+
+    const traceKhatam = () => {
+      ctx.beginPath();
+      for (let i = 0; i < points * 2; i++) {
+        const ang = (i * Math.PI) / points + (1 - e) * 0.28;
+        const r = i % 2 === 0 ? outerR : innerR;
+        const x = cx + Math.cos(ang) * r;
+        const y = cy + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    };
+
+    ctx.save();
+    traceKhatam();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.84;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = rimAlpha;
+      ctx.strokeStyle = "#FACC15";
+      ctx.lineWidth = 8;
+      traceKhatam();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
 
   if (transition === "cordoba_double_voussoir_arch_reveal") {
     const e = easeInOutCubic(t);

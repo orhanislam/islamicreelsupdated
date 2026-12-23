@@ -54,7 +54,11 @@ export type Sabr2DActionId =
   | "weigh_just_balance"
   | "light_courtyard_lantern"
   | "pour_clay_jug_water"
-  | "bind_leather_manuscript";
+  | "bind_leather_manuscript"
+  | "unroll_prayer_rug"
+  | "tend_lantern_wick"
+  | "inspect_compass_qibla"
+  | "harvest_olive_basket";
 export type Sabr2DPropId =
   | "none"
   | "umbrella_briefcase"
@@ -81,7 +85,11 @@ export type Sabr2DPropId =
   | "mizan_scale"
   | "standing_stone_lantern"
   | "clay_water_pitcher"
-  | "manuscript_folio";
+  | "manuscript_folio"
+  | "rolled_prayer_mat"
+  | "brass_lantern_stand"
+  | "qibla_compass"
+  | "olive_harvest_basket";
 
 export interface Sabr2DActorDrawOptions {
   x: number;
@@ -730,7 +738,8 @@ function resolveEffectiveGarmentMode(
     action === "plant_olive_sapling" ||
     action === "draw_well_water" ||
     action === "sweep_sanctuary_courtyard" ||
-    action === "pour_clay_jug_water"
+    action === "pour_clay_jug_water" ||
+    action === "harvest_olive_basket"
   ) {
     return "travel_tunic";
   }
@@ -793,6 +802,14 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "clay_water_pitcher";
     case "bind_leather_manuscript":
       return "manuscript_folio";
+    case "unroll_prayer_rug":
+      return "rolled_prayer_mat";
+    case "tend_lantern_wick":
+      return "brass_lantern_stand";
+    case "inspect_compass_qibla":
+      return "qibla_compass";
+    case "harvest_olive_basket":
+      return "olive_harvest_basket";
     case "walk_courtyard_brisk":
     case "open_sanctuary_doors":
     case "shield_wind":
@@ -2246,6 +2263,160 @@ function buildActionPose(
         shoulderStaggerX: 5,
         kneelBlend: 1,
         mushafTurn01: clasp01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 31. UNROLL_PRAYER_RUG: Kneeling gently to unroll emerald woven prayer mat
+    // ------------------------------------------------------------------------
+    case "unroll_prayer_rug": {
+      const unroll01 = rangeT(beat, 0.06, 0.88);
+      const pelvis: Vec2 = { x: -34, y: -38 };
+      pose = {
+        pelvis,
+        lowerSpineAngle: lerp(0.14, 0.24, unroll01),
+        upperSpineAngle: lerp(0.24, 0.36, unroll01) + breath * 0.015,
+        headAngle: 0.32,
+        backThighAngle: 1.09,
+        backShinAngle: -1.64,
+        frontThighAngle: 1.085,
+        frontShinAngle: -1.64,
+        backFootPitch: 2.98,
+        frontFootPitch: 2.98,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: pelvis.x + lerp(58, 76, unroll01),
+          y: pelvis.y - lerp(22, 10, unroll01),
+        },
+        frontHandTarget: {
+          x: pelvis.x + lerp(66, 86, unroll01),
+          y: pelvis.y - lerp(20, 8, unroll01),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        kneelBlend: 1,
+        mushafTurn01: unroll01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 32. TEND_LANTERN_WICK: Leaning calmly to trim & brighten brass lantern on stand
+    // ------------------------------------------------------------------------
+    case "tend_lantern_wick": {
+      const trim01 = rangeT(beat, 0.08, 0.88);
+      const pelvis: Vec2 = { x: -32, y: -38 };
+      pose = {
+        pelvis,
+        lowerSpineAngle: 0.12 + trim01 * 0.04,
+        upperSpineAngle: 0.22 + trim01 * 0.05 + breath * 0.014,
+        headAngle: 0.26 - trim01 * 0.06,
+        backThighAngle: 1.09,
+        backShinAngle: -1.64,
+        frontThighAngle: 1.085,
+        frontShinAngle: -1.64,
+        backFootPitch: 2.98,
+        frontFootPitch: 2.98,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: pelvis.x + 62,
+          y: pelvis.y - 36,
+        },
+        frontHandTarget: {
+          x: pelvis.x + lerp(76, 68, trim01),
+          y: pelvis.y - lerp(52, 42, trim01),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        kneelBlend: 1,
+        mushafTurn01: trim01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 33. INSPECT_COMPASS_QIBLA: Holding brass Qibla compass steady at chest height
+    // ------------------------------------------------------------------------
+    case "inspect_compass_qibla": {
+      const lock01 = rangeT(beat, 0.06, 0.88);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: 0, y: pelvisY },
+        lowerSpineAngle: 0.03 + breath * 0.012,
+        upperSpineAngle: 0.07 + breath * 0.014,
+        headAngle: lerp(0.24, 0.18, lock01),
+        backThighAngle: -0.05,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.12,
+        frontShinAngle: -0.08,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: 48,
+          y: pelvisY - 78 + breath * 1.1,
+        },
+        frontHandTarget: {
+          x: 56,
+          y: pelvisY - 82 + breath * 1.1,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: lock01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 34. HARVEST_OLIVE_BASKET: Placing freshly gathered olives into woven basket
+    // ------------------------------------------------------------------------
+    case "harvest_olive_basket": {
+      const gatherArc = Math.sin(clamp01((beat - 0.04) / 0.88) * Math.PI);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6);
+      pose = {
+        pelvis: { x: gatherArc * 3, y: pelvisY },
+        lowerSpineAngle: 0.09 + gatherArc * 0.06,
+        upperSpineAngle: 0.16 + gatherArc * 0.08 + breath * 0.014,
+        headAngle: 0.22 + gatherArc * 0.04,
+        backThighAngle: -0.06,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.16,
+        frontShinAngle: -0.10,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: 42,
+          y: pelvisY - 64,
+        },
+        frontHandTarget: {
+          x: lerp(54, 68, gatherArc),
+          y: pelvisY - lerp(84, 52, gatherArc),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: gatherArc,
       };
       break;
     }
@@ -5521,6 +5692,212 @@ function drawManuscriptFolioProp(
   ctx.restore();
 }
 
+/**
+ * Woven emerald-and-gold prayer mat smoothly unrolling flush along floorY (`unroll_prayer_rug`).
+ */
+function drawRolledPrayerMatProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const unroll01 = clamp01(sk.mushafTurn01);
+  const startX = sk.anchorX + f * 18 * s;
+  const matLen = lerp(24, 118, unroll01) * s;
+  const endX = startX + f * matLen;
+  const baseY = sk.floorY;
+
+  ctx.save();
+  // Unrolled emerald prayer rug flat along floorY
+  ctx.fillStyle = isVoid ? "#0F766E" : "#065F46";
+  ctx.strokeStyle = isVoid ? "#FDE68A" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  const leftX = Math.min(startX, endX);
+  traceRoundedRect(ctx, leftX, baseY - 8 * s, matLen, 8 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Golden woven border stripe along mat edge
+  ctx.fillStyle = "#EAB308";
+  ctx.fillRect(leftX + 6 * s, baseY - 6 * s, Math.max(4 * s, matLen - 12 * s), 3 * s);
+
+  // Remaining rolled cylinder at leading edge shrinking smoothly as mat unrolls
+  const rollR = lerp(13, 5.5, unroll01) * s;
+  ctx.fillStyle = isVoid ? "#10B981" : "#047857";
+  ctx.beginPath();
+  ctx.arc(endX, baseY - rollR, rollR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#FDE68A";
+  ctx.beginPath();
+  ctx.arc(endX, baseY - rollR, rollR * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Low carved-cedar lantern stand with hexagonal brass chamber brightening cleanly (`tend_lantern_wick`).
+ */
+function drawBrassLanternStandProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const trim01 = clamp01(sk.mushafTurn01);
+  const lx = sk.anchorX + f * 62 * s;
+  const baseY = sk.floorY;
+  const standTopY = baseY - 30 * s;
+  const chamberMidY = standTopY - 26 * s;
+
+  ctx.save();
+  // Radiant golden flame halo strictly on forward lantern chamber (far below blank head!)
+  const glowR = (24 + trim01 * 58) * s * (1 + Math.sin(tSec * 3.4) * 0.06);
+  const g = ctx.createRadialGradient(lx, chamberMidY, 4 * s, lx, chamberMidY, glowR);
+  g.addColorStop(0, `rgba(255, 240, 175, ${(0.42 + trim01 * 0.52).toFixed(3)})`);
+  g.addColorStop(0.52, `rgba(245, 182, 78, ${(0.14 + trim01 * 0.24).toFixed(3)})`);
+  g.addColorStop(1, "rgba(245, 182, 78, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(lx, chamberMidY, glowR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Grounded low hexagonal cedar stand flush on floorY
+  ctx.fillStyle = isVoid ? "#8C6239" : "#6B4423";
+  ctx.strokeStyle = isVoid ? "rgba(255, 238, 196, 0.72)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  traceRoundedRect(ctx, lx - 24 * s, standTopY, 48 * s, 30 * s, 4 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Architectural brass lantern resting cleanly atop stand (0 Aladdin spout!)
+  ctx.fillStyle = isVoid ? "#42301D" : "#2D2014";
+  ctx.beginPath();
+  ctx.moveTo(lx - 15 * s, standTopY);
+  ctx.lineTo(lx - 18 * s, chamberMidY);
+  ctx.lineTo(lx - 12 * s, standTopY - 46 * s);
+  ctx.lineTo(lx, standTopY - 58 * s);
+  ctx.lineTo(lx + 12 * s, standTopY - 46 * s);
+  ctx.lineTo(lx + 18 * s, chamberMidY);
+  ctx.lineTo(lx + 15 * s, standTopY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#FFE89C";
+  traceRoundedRect(ctx, lx - 9 * s, standTopY - 40 * s, 18 * s, 26 * s, 2 * s);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Handheld engraved brass Qibla compass with settling golden needle at chest height (`inspect_compass_qibla`).
+ */
+function drawQiblaCompassProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const lock01 = clamp01(sk.mushafTurn01);
+  const cx = (sk.backHand.x + sk.frontHand.x) * 0.5 + f * 6 * s;
+  const cy = (sk.backHand.y + sk.frontHand.y) * 0.5 - 4 * s;
+  const r = 17 * s;
+
+  ctx.save();
+  // Engraved brass compass bezel held cleanly in cupped hands
+  ctx.fillStyle = isVoid ? "#E6BD63" : "#C99A42";
+  ctx.strokeStyle = isVoid ? "#FFFBEB" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Deep lapis compass dial face
+  ctx.fillStyle = "#0F295C";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Damping golden compass needle locking smoothly toward Qibla direction
+  const wobble = Math.exp(-lock01 * 3.4) * Math.sin(tSec * 7.5) * 0.75;
+  const ang = -0.55 * f + wobble;
+  ctx.strokeStyle = "#FEF08A";
+  ctx.lineWidth = 2.6 * s;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(cx - Math.cos(ang) * r * 0.52, cy - Math.sin(ang) * r * 0.52);
+  ctx.lineTo(cx + Math.cos(ang) * r * 0.62, cy + Math.sin(ang) * r * 0.62);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Grounded woven wicker harvest basket filled with green & deep-violet olives (`harvest_olive_basket`).
+ */
+function drawOliveHarvestBasketProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const bx = sk.anchorX + f * 66 * s;
+  const baseY = sk.floorY;
+
+  ctx.save();
+  // Grounded tapered woven wicker basket flush on floorY
+  ctx.fillStyle = isVoid ? "#B98B4E" : "#9A6B38";
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.78)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  ctx.beginPath();
+  ctx.moveTo(bx - 24 * s, baseY);
+  ctx.lineTo(bx - 30 * s, baseY - 38 * s);
+  ctx.lineTo(bx + 30 * s, baseY - 38 * s);
+  ctx.lineTo(bx + 24 * s, baseY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Woven horizontal rim band
+  ctx.fillStyle = "#D4A359";
+  traceRoundedRect(ctx, bx - 32 * s, baseY - 43 * s, 64 * s, 8 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Heaped ripe green & deep-plum olives mounded cleanly inside basket
+  const olives: Array<[number, number, string]> = [
+    [-16, -45, "#4D7C0F"],
+    [-6, -49, "#65A30D"],
+    [6, -48, "#3F6212"],
+    [16, -45, "#4C1D95"],
+    [0, -43, "#65A30D"],
+  ];
+  for (const [ox, oy, col] of olives) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.ellipse(bx + ox * s, baseY + oy * s, 6.5 * s, 4.5 * s, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 // ============================================================================
 // FLOWING CEL-SHADED ISLAMIC THOBE & DRAPED SLEEVE GARMENT SYSTEM
 // ============================================================================
@@ -6661,6 +7038,18 @@ function drawVoidGlowActor(
   if (prop === "manuscript_folio") {
     drawManuscriptFolioProp(ctx, sk, opts.tSec, "void_glow");
   }
+  if (prop === "rolled_prayer_mat") {
+    drawRolledPrayerMatProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "brass_lantern_stand") {
+    drawBrassLanternStandProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "qibla_compass") {
+    drawQiblaCompassProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "olive_harvest_basket") {
+    drawOliveHarvestBasketProp(ctx, sk, opts.tSec, "void_glow");
+  }
 
   // Front arm cleanly over cradled prop / handle (filled per-segment so bent elbow never self-subtracts!)
   ctx.fillStyle = VOID_PALETTE.coreFill;
@@ -7068,6 +7457,18 @@ function drawCelOutlinedActor(
   }
   if (prop === "manuscript_folio") {
     drawManuscriptFolioProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "rolled_prayer_mat") {
+    drawRolledPrayerMatProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "brass_lantern_stand") {
+    drawBrassLanternStandProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "qibla_compass") {
+    drawQiblaCompassProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "olive_harvest_basket") {
+    drawOliveHarvestBasketProp(ctx, sk, opts.tSec, "cel_outlined");
   }
 
   // 11. Front arm / draped thobe sleeve & smooth rounded fingerless hand

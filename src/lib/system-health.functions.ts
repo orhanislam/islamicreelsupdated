@@ -148,7 +148,7 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
     status: canvasReady && ffmpegReady ? "ready" : canvasReady || ffmpegReady ? "fallback" : "warning",
     detailBg:
       canvasReady && ffmpegReady
-        ? "Активен Pure 2D @sabr.stories4 Skia/Canvas + FFmpeg 1080p60 двигател (184 2D свята, 183 Да'уа теми, 128 Нур Пазар сцени, 48 осветления, 40 прехода, 0% Blender)"
+        ? "Активен Pure 2D @sabr.stories4 Skia/Canvas + FFmpeg 1080p60 двигател (208 2D свята, 183 Да'уа теми, 144 Нур Пазар сцени, 52 осветления, 44 прехода, 0% Blender)"
         : canvasReady
           ? "Pure 2D Skia/Canvas активен (проверете FFmpeg за 1080p60 експорт)"
           : "Проверете @napi-rs/canvas инсталацията за Pure 2D рендиране",
@@ -265,7 +265,7 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
       id: "fortress_7gate",
       labelBg: "Fortress 7-Gate Щит & 2D Двигател",
       status: cookieHealth.exists && cookieHealth.daysUntilExpiry !== null && cookieHealth.daysUntilExpiry < 3 ? "warning" : "ready",
-      detailBg: `7/7 Защитни порти активни • Pure 2D Sabr Cinema (184 свята) • RAM Мютекс: ${mutex.activeHolder || "свободен"} • ${cookieNote}`,
+      detailBg: `7/7 Защитни порти активни • Pure 2D Sabr Cinema (208 свята) • RAM Мютекс: ${mutex.activeHolder || "свободен"} • ${cookieNote}`,
     });
   } catch {
     checks.push({

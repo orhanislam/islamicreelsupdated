@@ -1,5 +1,5 @@
 /**
- * NUR PAZAR EXTENDED EVERYDAY SCENES (+118 Secular Lifestyle Locations -> 128 Total)
+ * NUR PAZAR EXTENDED EVERYDAY SCENES (+134 Secular Lifestyle Locations -> 144 Total)
  * & 9 SCENT-WORLD 2.5D MACRO BACKDROPS (for Al-Rehab 6ml & Velvet Rug)
  *
  * Strictly 0% religious imagery/text/mosques. 100% deterministic 60fps cel-shaded Canvas 2D.
@@ -47,6 +47,13 @@ import {
   NUR_CINEMA_PACK7_SCENES,
   type NurCinemaPack7SceneId,
 } from "./nur-pazar-scenes-pack7";
+import {
+  drawNurCinemaPack8Scene,
+  isNurCinemaPack8Scene,
+  isNurPack8StationaryScene,
+  NUR_CINEMA_PACK8_SCENES,
+  type NurCinemaPack8SceneId,
+} from "./nur-pazar-scenes-pack8";
 
 export {
   NUR_CINEMA_PACK2_SCENES,
@@ -55,12 +62,14 @@ export {
   NUR_CINEMA_PACK5_SCENES,
   NUR_CINEMA_PACK6_SCENES,
   NUR_CINEMA_PACK7_SCENES,
+  NUR_CINEMA_PACK8_SCENES,
   type NurCinemaPack2SceneId,
   type NurCinemaPack3SceneId,
   type NurCinemaPack4SceneId,
   type NurCinemaPack5SceneId,
   type NurCinemaPack6SceneId,
   type NurCinemaPack7SceneId,
+  type NurCinemaPack8SceneId,
 };
 
 const W = 1080;
@@ -92,7 +101,8 @@ export type NurCinemaExtendedSceneId =
   | NurCinemaPack4SceneId
   | NurCinemaPack5SceneId
   | NurCinemaPack6SceneId
-  | NurCinemaPack7SceneId;
+  | NurCinemaPack7SceneId
+  | NurCinemaPack8SceneId;
 
 export const EXTENDED_NUR_CINEMA_SCENES: readonly NurCinemaExtendedSceneId[] = [
   "gym_locker_refresh",
@@ -121,6 +131,7 @@ export const EXTENDED_NUR_CINEMA_SCENES: readonly NurCinemaExtendedSceneId[] = [
   ...NUR_CINEMA_PACK5_SCENES,
   ...NUR_CINEMA_PACK6_SCENES,
   ...NUR_CINEMA_PACK7_SCENES,
+  ...NUR_CINEMA_PACK8_SCENES,
 ] as const;
 
 export type NurCinemaExtendedActionId =
@@ -139,7 +150,11 @@ export type NurCinemaExtendedActionId =
   | "amber_drop_oil_viscosity_tilt"
   | "desk_organizer_6ml_stand_place"
   | "velvet_rug_embossed_pile_touch"
-  | "courier_preview_checkmark_nod";
+  | "courier_preview_checkmark_nod"
+  | "pulse_point_neck_rollon_glide"
+  | "velvet_rug_corner_grip_test"
+  | "coat_pocket_6ml_quick_draw"
+  | "gift_ribbon_duo_box_tie";
 
 export const EXTENDED_NUR_CINEMA_ACTIONS: readonly NurCinemaExtendedActionId[] = [
   "zip_backpack_drop_6ml",
@@ -158,6 +173,10 @@ export const EXTENDED_NUR_CINEMA_ACTIONS: readonly NurCinemaExtendedActionId[] =
   "desk_organizer_6ml_stand_place",
   "velvet_rug_embossed_pile_touch",
   "courier_preview_checkmark_nod",
+  "pulse_point_neck_rollon_glide",
+  "velvet_rug_corner_grip_test",
+  "coat_pocket_6ml_quick_draw",
+  "gift_ribbon_duo_box_tie",
 ] as const;
 
 export function isExtendedNurScene(id: string): id is NurCinemaExtendedSceneId {
@@ -171,6 +190,7 @@ export function isExtendedNurStationaryScene(id: string): boolean {
   if (isNurPack5StationaryScene(id)) return true;
   if (isNurPack6StationaryScene(id)) return true;
   if (isNurPack7StationaryScene(id)) return true;
+  if (isNurPack8StationaryScene(id)) return true;
   return (
     id === "gym_locker_refresh" ||
     id === "barbershop_fresh_cut" ||
@@ -222,6 +242,10 @@ export function drawExtendedNurCinemaScene(
   }
   if (isNurCinemaPack7Scene(sceneId)) {
     drawNurCinemaPack7Scene(ctx, sceneId, floorY, cameraWorldX, tSec);
+    return;
+  }
+  if (isNurCinemaPack8Scene(sceneId)) {
+    drawNurCinemaPack8Scene(ctx, sceneId, floorY, cameraWorldX, tSec);
     return;
   }
   const scroll = ((cameraWorldX % 360) + 360) % 360;
