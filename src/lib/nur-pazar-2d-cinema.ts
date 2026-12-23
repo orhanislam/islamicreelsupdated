@@ -1422,6 +1422,75 @@ function solveActingPoseLocal(params: {
       });
     }
 
+    case "cuff_adjust_golden_scent_check": {
+      // Gentleman straightens jacket cuff & wristwatch at chest level as subtle pulse-point scent rings radiate cleanly below head!
+      const adjust = Math.sin(t * 4.8) * 5;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.04,
+        upperSpine: 0.08,
+        headPitch: 0.16,
+        backFootX: -15,
+        frontFootX: 26,
+        backHandIK: { x: 42, y: -228 },
+        frontHandIK: { x: 46 + adjust, y: -226 - adjust * 0.6 },
+        chestTwist: 0.24,
+      });
+    }
+
+    case "pocket_pat_featherlight_smile": {
+      // Hero pats his slim pocket lightly with back hand (0% bulk!) while raising sleek 6ml roll-on in front hand
+      const pat = Math.sin(t * 6.0) * 4;
+      const lift = smoothstep(clamp01(p / 0.45));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.02,
+        upperSpine: 0.04,
+        headPitch: 0.04,
+        backFootX: -16,
+        frontFootX: 26,
+        backHandIK: { x: -12 + pat, y: -176 },
+        frontHandIK: { x: lerp(42, 58, lift), y: lerp(-222, -252, lift) },
+        chestTwist: 0.28,
+      });
+    }
+
+    case "fold_velvet_rug_compact_bag": {
+      // Hero smoothly folds plush embossed velvet rug in front of him showing supple density & easy storage
+      const fold01 = smoothstep(clamp01((p - 0.08) / 0.68));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -172 + Math.sin(fold01 * Math.PI) * 6,
+        lowerSpine: lerp(0.14, 0.06, fold01),
+        upperSpine: lerp(0.22, 0.10, fold01),
+        headPitch: 0.24,
+        backFootX: -18,
+        frontFootX: 26,
+        backHandIK: { x: lerp(24, 42, fold01), y: -214 },
+        frontHandIK: { x: lerp(78, 48, fold01), y: lerp(-210, -222, fold01) },
+        chestTwist: 0.20,
+      });
+    }
+
+    case "trio_gift_tray_minus4_reveal": {
+      // Hero presents neat cedar gift tray holding three 6ml roll-on bottles with −4 € automatic savings!
+      const bob = Math.sin(t * 3.2) * 3;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.04,
+        upperSpine: 0.08,
+        headPitch: 0.14,
+        backFootX: -16,
+        frontFootX: 26,
+        backHandIK: { x: 40, y: -222 + bob },
+        frontHandIK: { x: 62, y: -222 + bob },
+        chestTwist: 0.22,
+      });
+    }
+
     case "apply_rollon_wrist_closeup":
     case "apply_rollon_golden_aura":
     default: {
@@ -3286,6 +3355,136 @@ function drawActionPropsAndGags(
       "#1F1914",
       "#FFE0A3",
       "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "cuff_adjust_golden_scent_check") {
+    // Crisp wristwatch at wrist & warm concentric golden pulse-point aura rings (strictly at wrist level, clear of blank head!)
+    const wx = rig.backHand.x + 4;
+    const wy = rig.backHand.y;
+    ctx.save();
+    for (let r = 0; r < 3; r++) {
+      const u = (localSec * 0.9 + r / 3) % 1;
+      ctx.strokeStyle = `rgba(245, 198, 92, ${((1 - u) * 0.82).toFixed(3)})`;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 14 + u * 44, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#D4AF63";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(wx, wy, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.20) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 55, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "⌚ Плътен аромат по пулсовата точка!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "pocket_pat_featherlight_smile") {
+    // Slim pocket outline ripple at hip + gleaming 6ml roll-on raised cleanly in front hand
+    ctx.save();
+    ctx.strokeStyle = "rgba(245, 206, 112, 0.78)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(rig.backHand.x - 4, rig.backHand.y, 18 + Math.sin(localSec * 6) * 4, -0.7, 0.9);
+    ctx.stroke();
+
+    ctx.fillStyle = "#D4A359";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(rig.frontHand.x - 8, rig.frontHand.y - 28, 16, 38, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FEF08A";
+    ctx.fillRect(rig.frontHand.x - 5, rig.frontHand.y - 35, 10, 8);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.20) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 55, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🪶 6 ml в джоба • 0% излишен обем!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "fold_velvet_rug_compact_bag") {
+    // Supple burgundy-and-gold embossed velvet home rug folding neatly in half between hands
+    const fold01 = clamp01((progress01 - 0.08) / 0.68);
+    const cx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 10;
+    const cy = rig.frontHand.y + 18;
+    const halfW = lerp(64, 34, fold01);
+    ctx.save();
+    ctx.fillStyle = "#7F1D1D";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(cx - halfW, cy - 12, halfW * 2, 34, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#F3C969";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(cx - halfW + 7, cy - 5, halfW * 2 - 14, 20);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.22) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 55, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "✨ Плътно кадифе • Сгъва се лесно!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "trio_gift_tray_minus4_reveal") {
+    // Neat cedar gift tray holding three distinct 6ml perfume oil bottles side-by-side!
+    const tx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 12;
+    const ty = rig.frontHand.y + 8;
+    ctx.save();
+    ctx.fillStyle = "#7C4D2B";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(tx - 46, ty, 92, 14, 5);
+    ctx.fill();
+    ctx.stroke();
+    const trioCols = ["#D97706", "#0EA5E9", "#10B981"];
+    for (let b = 0; b < 3; b++) {
+      const bx = tx - 26 + b * 26;
+      ctx.fillStyle = trioCols[b];
+      ctx.beginPath();
+      ctx.roundRect(bx - 7, ty - 34, 14, 34, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#FACC15";
+      ctx.fillRect(bx - 4, ty - 41, 8, 7);
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.20));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 60, 260, 720),
+      rig.head.y - 106,
+      shot.gagBadgeBg || "🎁 Комплект от 3 • Спестяваш 4 €!",
+      "#102B20",
+      "#86EFAC",
+      "#22C55E",
       pop,
       displayFont,
     );

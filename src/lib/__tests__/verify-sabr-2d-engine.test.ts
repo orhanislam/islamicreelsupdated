@@ -156,7 +156,7 @@ async function main() {
     ];
 
     const worldSet = new Set<Sabr2DWorldId>(ALL_SABR_2D_WORLDS);
-    assert.equal(ALL_SABR_2D_WORLDS.length, 136, "ALL_SABR_2D_WORLDS must contain all 136 living worlds");
+    assert.equal(ALL_SABR_2D_WORLDS.length, 160, "ALL_SABR_2D_WORLDS must contain all 160 living worlds");
 
     for (const sample of themeScripts) {
       const plan = await buildSabr2DStoryPlan({
@@ -865,8 +865,12 @@ async function main() {
             "andalusian_horseshoe_portal",
             "stepped_muqarnas_cascade",
             "prism_spectrum_shutter",
+            "timurid_turquoise_ribbed_dome_iris",
+            "zellij_eight_fold_rosette_bloom",
+            "aqueduct_arcade_colonnade_sweep",
+            "silk_scroll_parchment_unroll",
           ] as const
-        )[idx % 18],
+        )[idx % 22],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];
@@ -874,7 +878,7 @@ async function main() {
     assert.deepEqual(
       sampleBeats.map((b) => b.worldId),
       [...ALL_SABR_2D_WORLDS],
-      "Test matrix must cover all 136 Sabr 2D worlds",
+      "Test matrix must cover all 160 Sabr 2D worlds",
     );
 
     const storyPlan: Sabr2DStoryPlan = {
@@ -2002,6 +2006,10 @@ async function main() {
       { worldId: "sabr_mountain_ascent", action: "gaze_horizon_contemplate", prop: "walking_staff", cameraMove: "hero_medium_focus" },
       { worldId: "sabr_desert_lantern", action: "plant_olive_sapling", prop: "olive_sapling", cameraMove: "action_closeup_frame" },
       { worldId: "sabr_void_stage", action: "open_sanctuary_doors", prop: "glowing_light", cameraMove: "hero_medium_focus" },
+      { worldId: "sabr_fez_zellij_courtyard_cedar_eaves", action: "share_dates_iftar", prop: "dates_bowl", cameraMove: "action_closeup_frame" },
+      { worldId: "sabr_high_altitude_observatory_stone_terrace", action: "study_celestial_astrolabe", prop: "brass_astrolabe", cameraMove: "action_closeup_frame" },
+      { worldId: "sabr_medina_palm_well_stone_enclosure", action: "draw_well_water", prop: "well_bucket", cameraMove: "hero_medium_focus" },
+      { worldId: "sabr_samarkand_turquoise_registan_courtyard", action: "sweep_sanctuary_courtyard", prop: "courtyard_broom", cameraMove: "hero_medium_focus" },
     ];
 
     for (let i = 0; i < newActionBeats.length; i++) {

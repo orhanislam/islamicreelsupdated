@@ -427,7 +427,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "crescent_horizon_eclipse_wipe" ||
     t === "andalusian_horseshoe_portal" ||
     t === "stepped_muqarnas_cascade" ||
-    t === "prism_spectrum_shutter"
+    t === "prism_spectrum_shutter" ||
+    t === "timurid_turquoise_ribbed_dome_iris" ||
+    t === "zellij_eight_fold_rosette_bloom" ||
+    t === "aqueduct_arcade_colonnade_sweep" ||
+    t === "silk_scroll_parchment_unroll"
   );
 }
 
@@ -457,6 +461,152 @@ export function compositeExtendedCinemaTransition(params: {
       drawNextDirect();
     }
   };
+
+  if (transition === "timurid_turquoise_ribbed_dome_iris") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.54;
+    const halfW = Math.max(18, e * W * 1.28);
+    const domeTopY = cy - e * H * 0.98;
+    const baseBottomY = cy + e * H * 0.92;
+
+    const buildDomePath = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW * 0.88, baseBottomY);
+      ctx.lineTo(cx - halfW * 0.88, cy + halfW * 0.12);
+      ctx.bezierCurveTo(
+        cx - halfW * 1.18,
+        cy - halfW * 0.42,
+        cx - halfW * 0.45,
+        domeTopY + halfW * 0.18,
+        cx,
+        domeTopY,
+      );
+      ctx.bezierCurveTo(
+        cx + halfW * 0.45,
+        domeTopY + halfW * 0.18,
+        cx + halfW * 1.18,
+        cy - halfW * 0.42,
+        cx + halfW * 0.88,
+        cy + halfW * 0.12,
+      );
+      ctx.lineTo(cx + halfW * 0.88, baseBottomY);
+      ctx.closePath();
+    };
+
+    ctx.save();
+    buildDomePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.78;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = "#2DD4BF";
+      ctx.globalAlpha = rimAlpha;
+      ctx.lineWidth = 9;
+      buildDomePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "zellij_eight_fold_rosette_bloom") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const outerR = Math.max(20, e * Math.hypot(W, H) * 0.92);
+    const innerR = outerR * 0.62;
+    const rot = (1 - e) * 0.36;
+
+    const buildRosette = () => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const ang = rot + (i * Math.PI) / 8;
+        const r = i % 2 === 0 ? outerR : innerR;
+        const x = cx + Math.cos(ang) * r;
+        const y = cy + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    };
+
+    ctx.save();
+    buildRosette();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.74;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = rimAlpha;
+      ctx.lineWidth = 8;
+      buildRosette();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "aqueduct_arcade_colonnade_sweep") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const bays = 4;
+    const bayW = W / bays;
+
+    ctx.save();
+    ctx.beginPath();
+    for (let b = 0; b < bays; b++) {
+      const delay = (b / bays) * 0.24;
+      const localE = clamp01((e - delay) / (1 - 0.24));
+      if (localE <= 0.005) continue;
+      const cx = (b + 0.5) * bayW;
+      const halfW = (bayW * 0.54 + 4) * Math.min(1, localE * 1.18);
+      const riseH = localE * (H + 160);
+      const topY = H - riseH;
+      ctx.moveTo(cx - halfW, H + 4);
+      ctx.lineTo(cx - halfW, topY + 65);
+      ctx.quadraticCurveTo(cx, topY - 40, cx + halfW, topY + 65);
+      ctx.lineTo(cx + halfW, H + 4);
+      ctx.closePath();
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+    return;
+  }
+
+  if (transition === "silk_scroll_parchment_unroll") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cy = H * 0.5;
+    const halfSpan = e * (H * 0.54);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, cy - halfSpan, W, halfSpan * 2);
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rollerAlpha = Math.sin(t * Math.PI) * 0.82;
+    if (rollerAlpha > 0.02) {
+      ctx.save();
+      ctx.fillStyle = accent;
+      ctx.globalAlpha = rollerAlpha;
+      ctx.fillRect(0, cy - halfSpan - 6, W, 12);
+      ctx.fillRect(0, cy + halfSpan - 6, W, 12);
+      ctx.restore();
+    }
+    return;
+  }
 
   if (transition === "crescent_horizon_eclipse_wipe") {
     const e = easeInOutCubic(t);

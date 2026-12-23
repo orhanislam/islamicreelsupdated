@@ -46,7 +46,11 @@ export type Sabr2DActionId =
   | "open_sanctuary_doors"
   | "gaze_horizon_contemplate"
   | "pour_tea_hospitality"
-  | "plant_olive_sapling";
+  | "plant_olive_sapling"
+  | "share_dates_iftar"
+  | "study_celestial_astrolabe"
+  | "draw_well_water"
+  | "sweep_sanctuary_courtyard";
 export type Sabr2DPropId =
   | "none"
   | "umbrella_briefcase"
@@ -65,7 +69,11 @@ export type Sabr2DPropId =
   | "scholar_desk"
   | "walking_staff"
   | "hospitality_tray"
-  | "olive_sapling";
+  | "olive_sapling"
+  | "dates_bowl"
+  | "brass_astrolabe"
+  | "well_bucket"
+  | "courtyard_broom";
 
 export interface Sabr2DActorDrawOptions {
   x: number;
@@ -710,7 +718,11 @@ function resolveEffectiveGarmentMode(
   explicitMode?: Sabr2DGarmentMode,
 ): Sabr2DGarmentMode {
   if (explicitMode) return explicitMode;
-  if (action === "plant_olive_sapling") {
+  if (
+    action === "plant_olive_sapling" ||
+    action === "draw_well_water" ||
+    action === "sweep_sanctuary_courtyard"
+  ) {
     return "travel_tunic";
   }
   return "flowing_thobe";
@@ -756,6 +768,14 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "hospitality_tray";
     case "plant_olive_sapling":
       return "olive_sapling";
+    case "share_dates_iftar":
+      return "dates_bowl";
+    case "study_celestial_astrolabe":
+      return "brass_astrolabe";
+    case "draw_well_water":
+      return "well_bucket";
+    case "sweep_sanctuary_courtyard":
+      return "courtyard_broom";
     case "walk_courtyard_brisk":
     case "open_sanctuary_doors":
     case "shield_wind":
@@ -1929,6 +1949,140 @@ function buildActionPose(
         groundIncludeKnees: true,
         kneelBlend: 0.65,
         mushafTurn01: grow,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 23. SHARE_DATES_IFTAR: Seated Sunnah hospitality offering Medina dates
+    // ------------------------------------------------------------------------
+    case "share_dates_iftar": {
+      const offerArc = Math.sin(clamp01((beat - 0.06) / 0.84) * Math.PI);
+      const pelvis: Vec2 = { x: -34, y: -36 };
+      pose = {
+        pelvis,
+        lowerSpineAngle: 0.08 + offerArc * 0.05,
+        upperSpineAngle: 0.18 + offerArc * 0.07 + breath * 0.015,
+        headAngle: 0.28 + offerArc * 0.04,
+        backThighAngle: 1.09,
+        backShinAngle: -1.64,
+        frontThighAngle: 1.085,
+        frontShinAngle: -1.64,
+        backFootPitch: 2.98,
+        frontFootPitch: 2.98,
+        backUpperArmAngle: 0.14,
+        backForearmAngle: 1.18,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        frontHandTarget: {
+          x: pelvis.x + lerp(66, 86, offerArc),
+          y: pelvis.y - lerp(26, 46, offerArc),
+        },
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        kneelBlend: 1,
+        mushafTurn01: offerArc,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 24. STUDY_CELESTIAL_ASTROLABE: Contemplating Allah's signs in the heavens
+    // ------------------------------------------------------------------------
+    case "study_celestial_astrolabe": {
+      const sightArc = rangeT(beat, 0.08, 0.88);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 4);
+      pose = {
+        pelvis: { x: 0, y: pelvisY },
+        lowerSpineAngle: -0.02 + breath * 0.012,
+        upperSpineAngle: -0.04 + breath * 0.015,
+        headAngle: lerp(-0.14, -0.24, sightArc) + Math.sin(t * 1.1) * 0.025,
+        backThighAngle: 0.05,
+        backShinAngle: -0.06,
+        frontThighAngle: 0.14,
+        frontShinAngle: -0.08,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: { x: 52, y: pelvisY - 102 + breath * 1.4 },
+        frontHandTarget: {
+          x: lerp(56, 64, sightArc),
+          y: pelvisY - lerp(80, 92, sightArc),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: sightArc,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 25. DRAW_WELL_WATER: Pulling fresh water bucket up from stone wellhead
+    // ------------------------------------------------------------------------
+    case "draw_well_water": {
+      const pullCycle = 0.5 - 0.5 * Math.cos(beat * Math.PI * 2);
+      const lift01 = clamp01(beat * 1.12);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 7) + pullCycle * 4;
+      pose = {
+        pelvis: { x: -10 - pullCycle * 5, y: pelvisY },
+        lowerSpineAngle: lerp(0.14, 0.06, pullCycle),
+        upperSpineAngle: lerp(0.22, 0.10, pullCycle) + breath * 0.015,
+        headAngle: lerp(0.22, 0.12, lift01),
+        backThighAngle: -0.08,
+        backShinAngle: -0.08,
+        frontThighAngle: 0.22,
+        frontShinAngle: -0.16,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: { x: 52, y: pelvisY - lerp(96, 74, pullCycle) },
+        frontHandTarget: { x: 55, y: pelvisY - lerp(72, 102, pullCycle) },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 7,
+        shoulderStaggerX: 5,
+        mushafTurn01: lift01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 26. SWEEP_SANCTUARY_COURTYARD: Humble caretaking of the mosque flagstones
+    // ------------------------------------------------------------------------
+    case "sweep_sanctuary_courtyard": {
+      const sweepWave = Math.sin(t * 3.2);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6);
+      pose = {
+        pelvis: { x: sweepWave * 3, y: pelvisY },
+        lowerSpineAngle: 0.12 + sweepWave * 0.03,
+        upperSpineAngle: 0.20 + sweepWave * 0.04 + breath * 0.014,
+        headAngle: 0.30,
+        backThighAngle: -0.06,
+        backShinAngle: -0.06,
+        frontThighAngle: 0.18,
+        frontShinAngle: -0.12,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: { x: 38 + sweepWave * 6, y: pelvisY - 94 },
+        frontHandTarget: { x: 48 + sweepWave * 12, y: pelvisY - 58 },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: sweepWave * 0.5 + 0.5,
       };
       break;
     }
@@ -4567,6 +4721,355 @@ function drawOliveSaplingProp(
   ctx.restore();
 }
 
+/**
+ * Low carved cedar table with glazed ceramic bowl of Medina dates (`share_dates_iftar`).
+ */
+function drawDatesBowlProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.1 * s);
+  const isVoid = style === "void_glow";
+  const offer01 = clamp01(sk.mushafTurn01);
+  const tableX = sk.anchorX + f * 58 * s;
+  const tableY = sk.floorY - 18 * s;
+
+  ctx.save();
+
+  // Warm barakah glow around dates bowl (strictly low near floorY, far from blank head!)
+  const haloR = (44 + offer01 * 18) * s;
+  const hg = ctx.createRadialGradient(tableX, tableY - 14 * s, 4 * s, tableX, tableY - 14 * s, haloR);
+  hg.addColorStop(0, "rgba(255, 214, 128, 0.36)");
+  hg.addColorStop(1, "rgba(255, 214, 128, 0)");
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  ctx.arc(tableX, tableY - 14 * s, haloR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Grounded low carved cedar hospitality table resting flush on floorY
+  ctx.fillStyle = isVoid ? "#8E6538" : "#6D4728";
+  ctx.strokeStyle = isVoid ? "rgba(255, 238, 196, 0.72)" : INK_COLOR;
+  ctx.lineWidth = ow;
+  traceRoundedRect(ctx, tableX - 30 * s, tableY + 6 * s, 9 * s, 12 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, tableX + 21 * s, tableY + 6 * s, 9 * s, 12 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, tableX - 38 * s, tableY, 76 * s, 7 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glazed turquoise-and-gold ceramic bowl resting on table
+  ctx.beginPath();
+  ctx.moveTo(tableX - 24 * s, tableY - 15 * s);
+  ctx.quadraticCurveTo(tableX - 20 * s, tableY + 1 * s, tableX, tableY + 1 * s);
+  ctx.quadraticCurveTo(tableX + 20 * s, tableY + 1 * s, tableX + 24 * s, tableY - 15 * s);
+  ctx.closePath();
+  ctx.fillStyle = isVoid ? "#5EC2B7" : "#1F7A73";
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#E5BA63";
+  ctx.fillRect(tableX - 24 * s, tableY - 17 * s, 48 * s, 3.2 * s);
+
+  // Heap of glossy amber-mahogany Medina dates inside bowl
+  const dates = [
+    { dx: -13, dy: -18, rot: -0.25 },
+    { dx: -4, dy: -20, rot: 0.1 },
+    { dx: 6, dy: -19, rot: 0.28 },
+    { dx: 14, dy: -17, rot: -0.18 },
+    { dx: -8, dy: -24, rot: 0.15 },
+    { dx: 2, dy: -25, rot: -0.12 },
+  ];
+  for (const dt of dates) {
+    ctx.save();
+    ctx.translate(tableX + dt.dx * s, tableY + dt.dy * s);
+    ctx.rotate(dt.rot);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 6.2 * s, 3.8 * s, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#5B2A14";
+    ctx.fill();
+    if (!isVoid) {
+      ctx.strokeStyle = INK_COLOR;
+      ctx.lineWidth = Math.max(1.0, ow * 0.55);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.ellipse(-1.4 * s, -1.1 * s, 2.4 * s, 1.0 * s, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#C97D3E";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Offered date near extended front hand
+  const handDateX = sk.frontHand.x + f * 7 * s;
+  const handDateY = sk.frontHand.y - 3 * s + Math.sin(tSec * 2.5) * 1.2 * s;
+  ctx.beginPath();
+  ctx.ellipse(handDateX, handDateY, 6.5 * s, 4.0 * s, f * 0.2, 0, Math.PI * 2);
+  ctx.fillStyle = "#6B3117";
+  ctx.fill();
+  if (!isVoid) {
+    ctx.strokeStyle = INK_COLOR;
+    ctx.lineWidth = Math.max(1.0, ow * 0.55);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Pure geometric brass astrolabe held forward at chest level (`study_celestial_astrolabe` — zero zodiac/occult symbols!).
+ */
+function drawBrassAstrolabeProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const sight01 = clamp01(sk.mushafTurn01);
+
+  // Suspended cleanly below backHand in front of chest (well clear of blank head!)
+  const ringX = sk.backHand.x + f * 8 * s;
+  const ringY = sk.backHand.y + 4 * s;
+  const cx = ringX;
+  const cy = ringY + 25 * s;
+  const outerR = 20 * s;
+
+  ctx.save();
+
+  // Subtle golden starlight aura around astrolabe disc
+  const glowR = 38 * s * (1 + Math.sin(tSec * 2.4) * 0.08);
+  const g = ctx.createRadialGradient(cx, cy, 3 * s, cx, cy, glowR);
+  g.addColorStop(0, "rgba(255, 232, 158, 0.36)");
+  g.addColorStop(1, "rgba(255, 232, 158, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Top suspension ring held by backHand
+  ctx.strokeStyle = isVoid ? "#FFE69E" : "#D4A449";
+  ctx.lineWidth = 2.6 * s;
+  ctx.beginPath();
+  ctx.arc(ringX, ringY, 5.2 * s, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Outer brass mater rim & recessed dark-lapis horizon plate
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  ctx.fillStyle = isVoid ? "#E8C36B" : "#D9A84E";
+  ctx.fill();
+  ctx.strokeStyle = isVoid ? "#FFF6D6" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR * 0.76, 0, Math.PI * 2);
+  ctx.fillStyle = isVoid ? "#1B2942" : "#1D2D44";
+  ctx.fill();
+
+  // Pure geometric altitude circles & meridian crosshairs
+  ctx.strokeStyle = "rgba(245, 212, 128, 0.72)";
+  ctx.lineWidth = Math.max(1.1, 1.5 * s);
+  ctx.beginPath();
+  ctx.arc(cx, cy + 2.5 * s, outerR * 0.46, 0, Math.PI * 2);
+  ctx.moveTo(cx - outerR * 0.72, cy);
+  ctx.lineTo(cx + outerR * 0.72, cy);
+  ctx.moveTo(cx, cy - outerR * 0.72);
+  ctx.lineTo(cx, cy + outerR * 0.72);
+  ctx.stroke();
+
+  // Rotating brass alidade sighting bar
+  const ang = f * (-0.52 - sight01 * 0.38);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(ang);
+  ctx.strokeStyle = "#FFE69C";
+  ctx.lineWidth = 3.0 * s;
+  ctx.beginPath();
+  ctx.moveTo(-outerR * 0.88, 0);
+  ctx.lineTo(outerR * 0.88, 0);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, 2.8 * s, 0, Math.PI * 2);
+  ctx.fillStyle = "#FFF5CC";
+  ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/**
+ * Grounded dressed-stone wellhead with timber crossbeam, brass pulley, rope & brimming water bucket (`draw_well_water`).
+ */
+function drawWellBucketProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.1 * s);
+  const isVoid = style === "void_glow";
+  const lift01 = clamp01(sk.mushafTurn01);
+  const ropeX = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 3 * s;
+  const wellX = ropeX + f * 12 * s;
+  const baseY = sk.floorY;
+  const rimY = baseY - 58 * s;
+  const beamY = baseY - 236 * s;
+
+  ctx.save();
+
+  // Timber uprights & crossbeam supporting overhead pulley (grounded into stone wellhead!)
+  ctx.fillStyle = isVoid ? "#8A6542" : "#5A3B22";
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 206, 0.65)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  traceRoundedRect(ctx, wellX - 30 * s, beamY, 8 * s, rimY - beamY + 6 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, wellX + 22 * s, beamY, 8 * s, rimY - beamY + 6 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, ropeX - 18 * s, beamY - 7 * s, Math.abs(wellX - ropeX) + 52 * s, 10 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Brass pulley wheel directly above ropeX
+  ctx.beginPath();
+  ctx.arc(ropeX, beamY + 10 * s, 9 * s, 0, Math.PI * 2);
+  ctx.fillStyle = "#D4A34A";
+  ctx.fill();
+  ctx.stroke();
+
+  // Hemp rope from pulley through hands down to rising bucket
+  const bucketTopY = lerp(rimY - 6 * s, rimY - 52 * s, lift01);
+  ctx.strokeStyle = isVoid ? "#F2DDA6" : "#C8A165";
+  ctx.lineWidth = 3.2 * s;
+  ctx.beginPath();
+  ctx.moveTo(ropeX, beamY + 10 * s);
+  ctx.lineTo(ropeX, bucketTopY);
+  ctx.stroke();
+
+  // Rising cedar-and-brass water bucket brimming with turquoise spring water
+  const bucketX = ropeX + Math.sin(tSec * 2.6) * 2.2 * s;
+  ctx.strokeStyle = isVoid ? "#FFF2CC" : INK_COLOR;
+  ctx.lineWidth = ow * 0.8;
+  ctx.beginPath();
+  ctx.arc(bucketX, bucketTopY + 10 * s, 13 * s, Math.PI, 0);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(bucketX - 14 * s, bucketTopY + 10 * s);
+  ctx.lineTo(bucketX + 14 * s, bucketTopY + 10 * s);
+  ctx.lineTo(bucketX + 11 * s, bucketTopY + 36 * s);
+  ctx.lineTo(bucketX - 11 * s, bucketTopY + 36 * s);
+  ctx.closePath();
+  ctx.fillStyle = isVoid ? "#9C6E44" : "#7A4E2D";
+  ctx.fill();
+  ctx.stroke();
+
+  // Brass hoops & glowing turquoise water surface at bucket rim
+  ctx.fillStyle = "#DDA94B";
+  ctx.fillRect(bucketX - 13 * s, bucketTopY + 16 * s, 26 * s, 3 * s);
+  ctx.fillRect(bucketX - 12 * s, bucketTopY + 28 * s, 24 * s, 3 * s);
+  ctx.beginPath();
+  ctx.ellipse(bucketX, bucketTopY + 10 * s, 13 * s, 4 * s, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#4FD1C5";
+  ctx.fill();
+
+  // Grounded dressed-stone wellhead masonry base flush on floorY (drawn in front of lower rope!)
+  traceRoundedRect(ctx, wellX - 36 * s, rimY, 72 * s, baseY - rimY, 4 * s);
+  ctx.fillStyle = isVoid ? "#5D697D" : "#64748B";
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, wellX - 40 * s, rimY - 7 * s, 80 * s, 10 * s, 4 * s);
+  ctx.fillStyle = isVoid ? "#7D8CA3" : "#94A3B8";
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Natural ash-and-palm courtyard broom brushing flagstones along floorY (`sweep_sanctuary_courtyard`).
+ */
+function drawCourtyardBroomProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+
+  // Straight handle vector passing cleanly from backHand through frontHand down toward floorY
+  const topPt = { x: sk.backHand.x - f * 4 * s, y: sk.backHand.y - 14 * s };
+  const midPt = sk.frontHand;
+  const dx = midPt.x - topPt.x;
+  const dy = Math.max(18 * s, midPt.y - topPt.y);
+  const tToFloor = (sk.floorY - 22 * s - topPt.y) / dy;
+  const neckX = topPt.x + dx * clamp(tToFloor, 1.4, 2.9);
+  const neckY = sk.floorY - 24 * s;
+
+  ctx.save();
+
+  // Wooden broom shaft
+  ctx.strokeStyle = isVoid ? "#E6CFA3" : "#8B5E34";
+  ctx.lineWidth = 4.6 * s;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(topPt.x, topPt.y);
+  ctx.lineTo(neckX, neckY);
+  ctx.stroke();
+  if (!isVoid) {
+    ctx.strokeStyle = INK_COLOR;
+    ctx.lineWidth = 1.4 * s;
+    ctx.stroke();
+  }
+
+  // Flared golden palm-fiber broom head resting flush on floorY
+  const sweepBend = Math.sin(tSec * 3.2) * 5 * s;
+  ctx.beginPath();
+  ctx.moveTo(neckX - 6 * s, neckY);
+  ctx.lineTo(neckX + 6 * s, neckY);
+  ctx.quadraticCurveTo(neckX + 20 * s, sk.floorY - 8 * s, neckX + 22 * s + sweepBend, sk.floorY - 1 * s);
+  ctx.lineTo(neckX - 18 * s + sweepBend, sk.floorY - 1 * s);
+  ctx.quadraticCurveTo(neckX - 16 * s, sk.floorY - 8 * s, neckX - 6 * s, neckY);
+  ctx.closePath();
+  ctx.fillStyle = isVoid ? "#F2D28B" : "#C99A49";
+  ctx.fill();
+  ctx.strokeStyle = isVoid ? "#FFF4D2" : INK_COLOR;
+  ctx.lineWidth = ow * 0.8;
+  ctx.stroke();
+
+  // Brass binding ferrule
+  ctx.fillStyle = "#B45309";
+  ctx.fillRect(neckX - 7 * s, neckY - 2 * s, 14 * s, 5 * s);
+
+  // Subtle swept golden leaf/dust motes gliding low along floorY
+  ctx.fillStyle = "rgba(235, 184, 82, 0.75)";
+  for (let m = 0; m < 3; m++) {
+    const mx = neckX + f * (26 + m * 12) * s + sweepBend * 0.8;
+    const my = sk.floorY - (4 + (m % 2) * 5) * s;
+    ctx.beginPath();
+    ctx.ellipse(mx, my, 4.2 * s, 2.2 * s, 0.3 * m, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
 // ============================================================================
 // FLOWING CEL-SHADED ISLAMIC THOBE & DRAPED SLEEVE GARMENT SYSTEM
 // ============================================================================
@@ -5683,6 +6186,18 @@ function drawVoidGlowActor(
   if (prop === "olive_sapling") {
     drawOliveSaplingProp(ctx, sk, opts.tSec, "void_glow");
   }
+  if (prop === "dates_bowl") {
+    drawDatesBowlProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "brass_astrolabe") {
+    drawBrassAstrolabeProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "well_bucket") {
+    drawWellBucketProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "courtyard_broom") {
+    drawCourtyardBroomProp(ctx, sk, opts.tSec, "void_glow");
+  }
 
   // Front arm cleanly over cradled prop / handle (filled per-segment so bent elbow never self-subtracts!)
   ctx.fillStyle = VOID_PALETTE.coreFill;
@@ -6066,6 +6581,18 @@ function drawCelOutlinedActor(
   }
   if (prop === "olive_sapling") {
     drawOliveSaplingProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "dates_bowl") {
+    drawDatesBowlProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "brass_astrolabe") {
+    drawBrassAstrolabeProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "well_bucket") {
+    drawWellBucketProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "courtyard_broom") {
+    drawCourtyardBroomProp(ctx, sk, opts.tSec, "cel_outlined");
   }
 
   // 11. Front arm / draped thobe sleeve & smooth rounded fingerless hand
