@@ -1,5 +1,5 @@
 /**
- * SABR 2D EXTENDED LIVING WORLDS (+144 Signature 60fps Salafi Halal Worlds -> 160 Total)
+ * SABR 2D EXTENDED LIVING WORLDS (+168 Signature 60fps Salafi Halal Worlds -> 184 Total)
  *
  * 100% deterministic (zero Math.random()), 100% Salafi Halal sacred-safe worlds
  * (zero faces, zero animals/birds/insects, dark top safe-zone band y=0..460 for crisp captions).
@@ -50,6 +50,17 @@ import {
   type Sabr2DPack6SymbolicWorldId,
   type Sabr2DPack6WorldId,
 } from "./sabr-2d-worlds-pack6";
+import {
+  isSabr2DPack7World,
+  renderSabr2DPack7World,
+  SABR_2D_PACK7_CHARACTER_WORLDS,
+  SABR_2D_PACK7_SYMBOLIC_WORLDS,
+  SABR_2D_PACK7_WORLDS,
+  type Pack7BeatActorContext,
+  type Sabr2DPack7CharacterWorldId,
+  type Sabr2DPack7SymbolicWorldId,
+  type Sabr2DPack7WorldId,
+} from "./sabr-2d-worlds-pack7";
 
 export {
   SABR_2D_PACK2_WORLDS,
@@ -63,9 +74,13 @@ export {
   SABR_2D_PACK6_CHARACTER_WORLDS,
   SABR_2D_PACK6_SYMBOLIC_WORLDS,
   SABR_2D_PACK6_WORLDS,
+  SABR_2D_PACK7_CHARACTER_WORLDS,
+  SABR_2D_PACK7_SYMBOLIC_WORLDS,
+  SABR_2D_PACK7_WORLDS,
   type Pack4BeatActorContext,
   type Pack5BeatActorContext,
   type Pack6BeatActorContext,
+  type Pack7BeatActorContext,
   type Sabr2DPack2WorldId,
   type Sabr2DPack3WorldId,
   type Sabr2DPack4CharacterWorldId,
@@ -77,6 +92,9 @@ export {
   type Sabr2DPack6CharacterWorldId,
   type Sabr2DPack6SymbolicWorldId,
   type Sabr2DPack6WorldId,
+  type Sabr2DPack7CharacterWorldId,
+  type Sabr2DPack7SymbolicWorldId,
+  type Sabr2DPack7WorldId,
 };
 
 const W = 1080;
@@ -111,7 +129,8 @@ export type Sabr2DExtendedWorldId =
   | Sabr2DPack3WorldId
   | Sabr2DPack4WorldId
   | Sabr2DPack5WorldId
-  | Sabr2DPack6WorldId;
+  | Sabr2DPack6WorldId
+  | Sabr2DPack7WorldId;
 
 export const EXTENDED_SABR_2D_WORLDS: readonly Sabr2DExtendedWorldId[] = [
   "sabr_rain_window_contemplation",
@@ -143,6 +162,7 @@ export const EXTENDED_SABR_2D_WORLDS: readonly Sabr2DExtendedWorldId[] = [
   ...SABR_2D_PACK4_WORLDS,
   ...SABR_2D_PACK5_WORLDS,
   ...SABR_2D_PACK6_WORLDS,
+  ...SABR_2D_PACK7_WORLDS,
 ] as const;
 
 export function isExtendedSabr2DWorld(id: string): id is Sabr2DExtendedWorldId {
@@ -202,6 +222,10 @@ export function renderExtendedSabr2DWorld(
   }
   if (isSabr2DPack6World(worldId)) {
     renderSabr2DPack6World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    return;
+  }
+  if (isSabr2DPack7World(worldId)) {
+    renderSabr2DPack7World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
     return;
   }
   const pulse = 1 + voiceEnergy * 0.08;

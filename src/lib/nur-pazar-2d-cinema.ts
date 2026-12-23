@@ -1491,6 +1491,74 @@ function solveActingPoseLocal(params: {
       });
     }
 
+    case "amber_drop_oil_viscosity_tilt": {
+      // Hero tilts crystal 6ml perfume oil vial between both hands at chest level showing thick alcohol-free oil!
+      const tiltWave = Math.sin(t * 2.8) * 5;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.04,
+        upperSpine: 0.08,
+        headPitch: 0.18,
+        backFootX: -16,
+        frontFootX: 26,
+        backHandIK: { x: 40, y: -232 + tiltWave },
+        frontHandIK: { x: 64, y: -232 - tiltWave },
+        chestTwist: 0.24,
+      });
+    }
+
+    case "desk_organizer_6ml_stand_place": {
+      // Hero places sleek 6ml roll-on upright into a walnut desk valet tray at waist/chest level
+      const place01 = smoothstep(clamp01((p - 0.08) / 0.62));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -174,
+        lowerSpine: lerp(0.08, 0.04, place01),
+        upperSpine: lerp(0.14, 0.08, place01),
+        headPitch: 0.20,
+        backFootX: -16,
+        frontFootX: 26,
+        backHandIK: { x: 36, y: -206 },
+        frontHandIK: { x: lerp(48, 62, place01), y: lerp(-244, -214, place01) },
+        chestTwist: 0.22,
+      });
+    }
+
+    case "velvet_rug_embossed_pile_touch": {
+      // Hero presses palm gently across thick embossed velvet rug pile showing dense cushioned rebound
+      const press = Math.sin(t * 4.2) * 5;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -170,
+        lowerSpine: 0.12,
+        upperSpine: 0.20,
+        headPitch: 0.26,
+        backFootX: -18,
+        frontFootX: 28,
+        backHandIK: { x: 34, y: -204 },
+        frontHandIK: { x: 62 + press * 0.6, y: -200 + press },
+        chestTwist: 0.20,
+      });
+    }
+
+    case "courier_preview_checkmark_nod": {
+      // Hero holds open inspection parcel box at chest height confirming "Преглед преди плащане" with confident nod
+      const nod = Math.sin(t * 3.8) * 0.05;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.03,
+        upperSpine: 0.07,
+        headPitch: 0.12 + nod,
+        backFootX: -16,
+        frontFootX: 26,
+        backHandIK: { x: 38, y: -220 },
+        frontHandIK: { x: 62, y: -224 },
+        chestTwist: 0.22,
+      });
+    }
+
     case "apply_rollon_wrist_closeup":
     case "apply_rollon_golden_aura":
     default: {
@@ -3482,6 +3550,158 @@ function drawActionPropsAndGags(
       clamp(rig.head.x + 60, 260, 720),
       rig.head.y - 106,
       shot.gagBadgeBg || "🎁 Комплект от 3 • Спестяваш 4 €!",
+      "#102B20",
+      "#86EFAC",
+      "#22C55E",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "amber_drop_oil_viscosity_tilt") {
+    // Horizontal crystal 6ml vial tilted between hands showing slow-moving thick golden oil meniscus (strictly at chest height!)
+    const vx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 8;
+    const vy = (rig.backHand.y + rig.frontHand.y) * 0.5 - 4;
+    const tilt = Math.sin(localSec * 2.8) * 0.24;
+    ctx.save();
+    ctx.translate(vx, vy);
+    ctx.rotate(tilt);
+    ctx.fillStyle = "rgba(241, 245, 249, 0.85)";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-24, -10, 48, 20, 6);
+    ctx.fill();
+    ctx.stroke();
+    // Rich golden oil layer inside glass cylinder
+    ctx.fillStyle = "#D97706";
+    ctx.beginPath();
+    ctx.roundRect(-21, -2, 38, 10, 4);
+    ctx.fill();
+    // Golden screw-cap & roller neck on right end
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(20, -8, 12, 16);
+    ctx.strokeRect(20, -8, 12, 16);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "💧 Гъсто парфюмно масло • 0% спирт!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "desk_organizer_6ml_stand_place") {
+    // Walnut desk valet tray holding keys & upright 6ml golden-cap roll-on at waist/chest level
+    const ox = rig.frontHand.x + 6;
+    const oy = rig.backHand.y + 12;
+    ctx.save();
+    ctx.fillStyle = "#6B4226";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(ox - 40, oy, 80, 14, 5);
+    ctx.fill();
+    ctx.stroke();
+    // Brass key ring resting on left of valet tray
+    ctx.strokeStyle = "#FACC15";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(ox - 18, oy - 4, 7, 0, Math.PI * 2);
+    ctx.stroke();
+    // Sleek 6ml roll-on placed upright on right of valet tray
+    ctx.fillStyle = "#D97706";
+    ctx.strokeStyle = INK;
+    ctx.beginPath();
+    ctx.roundRect(ox + 8, rig.frontHand.y - 18, 15, 34, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FEF08A";
+    ctx.fillRect(ox + 11, rig.frontHand.y - 25, 9, 7);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.20) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🪵 Компактен 6 ml • Само 9 €!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "velvet_rug_embossed_pile_touch") {
+    // Thick embossed emerald-and-gold velvet rug swatch at waist/knee height with soft golden rebound arcs
+    const rx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 12;
+    const ry = rig.frontHand.y + 16;
+    const press = Math.sin(localSec * 4.2) * 3;
+    ctx.save();
+    ctx.fillStyle = "#065F46";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(rx - 54, ry, 108, 26 - press * 0.4, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#F3C969";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(rx - 44, ry + 6, 88, 13);
+    // Soft tactile rebound arcs strictly around hand level
+    ctx.strokeStyle = "rgba(245, 206, 112, 0.8)";
+    ctx.beginPath();
+    ctx.arc(rig.frontHand.x, ry - 4, 22, -Math.PI * 0.82, -Math.PI * 0.18);
+    ctx.stroke();
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.20) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🛋️ Плътно релефно кадифе • 14 €!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "courier_preview_checkmark_nod") {
+    // Open kraft courier parcel box at chest height with crisp emerald inspection shield-check badge
+    const bx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 10;
+    const by = rig.frontHand.y + 14;
+    ctx.save();
+    ctx.fillStyle = "#C69C6D";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(bx - 36, by - 22, 72, 46, 6);
+    ctx.fill();
+    ctx.stroke();
+    // Open top flaps & visible golden bottle inside
+    ctx.fillStyle = "#D97706";
+    ctx.fillRect(bx - 7, by - 36, 14, 16);
+    // Emerald inspection checkmark circle on parcel front
+    ctx.fillStyle = "#10B981";
+    ctx.beginPath();
+    ctx.arc(bx + 26, by - 16, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bx + 20, by - 16);
+    ctx.lineTo(bx + 25, by - 11);
+    ctx.lineTo(bx + 33, by - 21);
+    ctx.stroke();
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.20));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 60, 260, 720),
+      rig.head.y - 106,
+      shot.gagBadgeBg || "📦 Преглед преди плащане!",
       "#102B20",
       "#86EFAC",
       "#22C55E",

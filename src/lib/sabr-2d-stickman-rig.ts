@@ -50,7 +50,11 @@ export type Sabr2DActionId =
   | "share_dates_iftar"
   | "study_celestial_astrolabe"
   | "draw_well_water"
-  | "sweep_sanctuary_courtyard";
+  | "sweep_sanctuary_courtyard"
+  | "weigh_just_balance"
+  | "light_courtyard_lantern"
+  | "pour_clay_jug_water"
+  | "bind_leather_manuscript";
 export type Sabr2DPropId =
   | "none"
   | "umbrella_briefcase"
@@ -73,7 +77,11 @@ export type Sabr2DPropId =
   | "dates_bowl"
   | "brass_astrolabe"
   | "well_bucket"
-  | "courtyard_broom";
+  | "courtyard_broom"
+  | "mizan_scale"
+  | "standing_stone_lantern"
+  | "clay_water_pitcher"
+  | "manuscript_folio";
 
 export interface Sabr2DActorDrawOptions {
   x: number;
@@ -721,7 +729,8 @@ function resolveEffectiveGarmentMode(
   if (
     action === "plant_olive_sapling" ||
     action === "draw_well_water" ||
-    action === "sweep_sanctuary_courtyard"
+    action === "sweep_sanctuary_courtyard" ||
+    action === "pour_clay_jug_water"
   ) {
     return "travel_tunic";
   }
@@ -776,6 +785,14 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "well_bucket";
     case "sweep_sanctuary_courtyard":
       return "courtyard_broom";
+    case "weigh_just_balance":
+      return "mizan_scale";
+    case "light_courtyard_lantern":
+      return "standing_stone_lantern";
+    case "pour_clay_jug_water":
+      return "clay_water_pitcher";
+    case "bind_leather_manuscript":
+      return "manuscript_folio";
     case "walk_courtyard_brisk":
     case "open_sanctuary_doors":
     case "shield_wind":
@@ -2083,6 +2100,152 @@ function buildActionPose(
         hipStaggerX: 6,
         shoulderStaggerX: 5,
         mushafTurn01: sweepWave * 0.5 + 0.5,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 27. WEIGH_JUST_BALANCE: Steadying the forged-brass Mizan scale in justice
+    // ------------------------------------------------------------------------
+    case "weigh_just_balance": {
+      const settle01 = rangeT(beat, 0.06, 0.88);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: 0, y: pelvisY },
+        lowerSpineAngle: 0.04 + breath * 0.012,
+        upperSpineAngle: 0.08 + breath * 0.015,
+        headAngle: lerp(0.18, 0.12, settle01),
+        backThighAngle: -0.04,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.12,
+        frontShinAngle: -0.08,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: { x: 46, y: pelvisY - 78 + breath * 1.2 },
+        frontHandTarget: {
+          x: lerp(54, 62, settle01),
+          y: pelvisY - lerp(84, 92, settle01),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: settle01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 28. LIGHT_COURTYARD_LANTERN: Kindling a standing limestone beacon lantern
+    // ------------------------------------------------------------------------
+    case "light_courtyard_lantern": {
+      const reachArc = Math.sin(clamp01((beat - 0.04) / 0.88) * Math.PI);
+      const kindle01 = rangeT(beat, 0.12, 0.82);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: reachArc * 4, y: pelvisY },
+        lowerSpineAngle: 0.05 + reachArc * 0.04,
+        upperSpineAngle: 0.09 + reachArc * 0.06 + breath * 0.015,
+        headAngle: 0.04 - kindle01 * 0.06,
+        backThighAngle: -0.06,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.16,
+        frontShinAngle: -0.10,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0.10,
+        backForearmAngle: 0.62,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        frontHandTarget: {
+          x: lerp(52, 74, reachArc),
+          y: pelvisY - lerp(84, 112, reachArc),
+        },
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: kindle01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 29. POUR_CLAY_JUG_WATER: Pouring cool spring water into a stone catch-basin
+    // ------------------------------------------------------------------------
+    case "pour_clay_jug_water": {
+      const pourArc = Math.sin(clamp01((beat - 0.05) / 0.88) * Math.PI);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6);
+      pose = {
+        pelvis: { x: pourArc * 3, y: pelvisY },
+        lowerSpineAngle: 0.10 + pourArc * 0.05,
+        upperSpineAngle: 0.18 + pourArc * 0.07 + breath * 0.014,
+        headAngle: 0.24 + pourArc * 0.05,
+        backThighAngle: -0.05,
+        backShinAngle: -0.06,
+        frontThighAngle: 0.16,
+        frontShinAngle: -0.11,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(46, 54, pourArc),
+          y: pelvisY - lerp(76, 68, pourArc),
+        },
+        frontHandTarget: {
+          x: lerp(56, 66, pourArc),
+          y: pelvisY - lerp(68, 58, pourArc),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: pourArc,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 30. BIND_LEATHER_MANUSCRIPT: Kneeling scholar clasping gilded leather folio
+    // ------------------------------------------------------------------------
+    case "bind_leather_manuscript": {
+      const clasp01 = rangeT(beat, 0.08, 0.86);
+      const pelvis: Vec2 = { x: -34, y: -36 };
+      pose = {
+        pelvis,
+        lowerSpineAngle: 0.10 + clasp01 * 0.04,
+        upperSpineAngle: 0.20 + clasp01 * 0.05 + breath * 0.015,
+        headAngle: 0.30,
+        backThighAngle: 1.09,
+        backShinAngle: -1.64,
+        frontThighAngle: 1.085,
+        frontShinAngle: -1.64,
+        backFootPitch: 2.98,
+        frontFootPitch: 2.98,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: pelvis.x + 62,
+          y: pelvis.y - 24,
+        },
+        frontHandTarget: {
+          x: pelvis.x + lerp(80, 68, clasp01),
+          y: pelvis.y - lerp(38, 26, clasp01),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        kneelBlend: 1,
+        mushafTurn01: clasp01,
       };
       break;
     }
@@ -5070,6 +5233,294 @@ function drawCourtyardBroomProp(
   ctx.restore();
 }
 
+/**
+ * Grounded carved-walnut & forged-brass Mizan balance scale settling into equilibrium (`weigh_just_balance`).
+ */
+function drawMizanScaleProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const settle01 = clamp01(sk.mushafTurn01);
+  const cx = sk.anchorX + f * 68 * s;
+  const baseY = sk.floorY;
+  const fulcrumY = baseY - 196 * s;
+  const tilt = f * (1 - settle01) * 0.22 + Math.sin(tSec * 2.2) * (1 - settle01) * 0.04;
+
+  ctx.save();
+
+  // Soft equilibrium glow centered strictly on the brass fulcrum
+  const eqGlow = ctx.createRadialGradient(cx, fulcrumY, 3 * s, cx, fulcrumY, (32 + settle01 * 24) * s);
+  eqGlow.addColorStop(0, `rgba(255, 232, 152, ${(0.22 + settle01 * 0.28).toFixed(3)})`);
+  eqGlow.addColorStop(1, "rgba(255, 232, 152, 0)");
+  ctx.fillStyle = eqGlow;
+  ctx.beginPath();
+  ctx.arc(cx, fulcrumY, (32 + settle01 * 24) * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Grounded walnut-and-brass pedestal base flush on floorY + vertical column
+  ctx.fillStyle = isVoid ? "#8C683E" : "#5C3D24";
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.72)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  traceRoundedRect(ctx, cx - 24 * s, baseY - 13 * s, 48 * s, 13 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = isVoid ? "#F2CE7E" : "#D4A44C";
+  traceRoundedRect(ctx, cx - 5 * s, fulcrumY, 10 * s, baseY - 13 * s - fulcrumY, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Forged-brass balance crossbar & twin suspended weighing pans
+  const armLen = 34 * s;
+  const lx = cx - Math.cos(tilt) * armLen;
+  const ly = fulcrumY - Math.sin(tilt) * armLen;
+  const rx = cx + Math.cos(tilt) * armLen;
+  const ry = fulcrumY + Math.sin(tilt) * armLen;
+
+  ctx.strokeStyle = isVoid ? "#FFF0B8" : "#E2B14C";
+  ctx.lineWidth = 4.2 * s;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(lx, ly);
+  ctx.lineTo(rx, ry);
+  ctx.stroke();
+
+  for (const [px, py] of [
+    [lx, ly],
+    [rx, ry],
+  ]) {
+    ctx.strokeStyle = isVoid ? "rgba(255, 238, 186, 0.85)" : "#8C6223";
+    ctx.lineWidth = 1.5 * s;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px - 13 * s, py + 38 * s);
+    ctx.moveTo(px, py);
+    ctx.lineTo(px + 13 * s, py + 38 * s);
+    ctx.stroke();
+
+    ctx.fillStyle = isVoid ? "#FDE08D" : "#DDA94B";
+    ctx.strokeStyle = isVoid ? "#FFF6D6" : INK_COLOR;
+    ctx.lineWidth = ow * 0.75;
+    ctx.beginPath();
+    ctx.arc(px, py + 36 * s, 15 * s, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Central fulcrum boss
+  ctx.fillStyle = "#FFF7D6";
+  ctx.beginPath();
+  ctx.arc(cx, fulcrumY, 5.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
+ * Grounded carved-limestone courtyard pillar with hexagonal brass mosque lantern (`light_courtyard_lantern`).
+ */
+function drawStandingStoneLanternProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const kindle01 = clamp01(sk.mushafTurn01);
+  const lx = sk.anchorX + f * 78 * s;
+  const baseY = sk.floorY;
+  const shaftTopY = baseY - 184 * s;
+  const chamberMidY = shaftTopY - 28 * s;
+
+  ctx.save();
+
+  // Warm kindled lantern radiance positioned strictly on forward beacon chamber (clear of blank head!)
+  const glowR = (28 + kindle01 * 56) * s * (1 + Math.sin(tSec * 3.1) * 0.05);
+  const lg = ctx.createRadialGradient(lx, chamberMidY, 4 * s, lx, chamberMidY, glowR);
+  lg.addColorStop(0, `rgba(255, 238, 172, ${(0.35 + kindle01 * 0.55).toFixed(3)})`);
+  lg.addColorStop(0.55, `rgba(245, 182, 78, ${(0.12 + kindle01 * 0.24).toFixed(3)})`);
+  lg.addColorStop(1, "rgba(245, 182, 78, 0)");
+  ctx.fillStyle = lg;
+  ctx.beginPath();
+  ctx.arc(lx, chamberMidY, glowR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Grounded dressed-limestone plinth & column shaft flush on floorY
+  ctx.fillStyle = isVoid ? "#64748B" : "#78869B";
+  ctx.strokeStyle = isVoid ? "rgba(241, 245, 249, 0.7)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  traceRoundedRect(ctx, lx - 24 * s, baseY - 16 * s, 48 * s, 16 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, lx - 13 * s, shaftTopY, 26 * s, baseY - 16 * s - shaftTopY, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, lx - 20 * s, shaftTopY - 8 * s, 40 * s, 10 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Architectural hexagonal brass lantern chamber (0 Aladdin spout!)
+  ctx.fillStyle = isVoid ? "#42301D" : "#2D2014";
+  ctx.beginPath();
+  ctx.moveTo(lx - 17 * s, shaftTopY - 8 * s);
+  ctx.lineTo(lx - 21 * s, chamberMidY);
+  ctx.lineTo(lx - 14 * s, shaftTopY - 52 * s);
+  ctx.lineTo(lx, shaftTopY - 66 * s);
+  ctx.lineTo(lx + 14 * s, shaftTopY - 52 * s);
+  ctx.lineTo(lx + 21 * s, chamberMidY);
+  ctx.lineTo(lx + 17 * s, shaftTopY - 8 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Illuminated glass pane inside hexagonal lantern
+  ctx.fillStyle = kindle01 > 0.15 ? "#FFE89C" : "#94A3B8";
+  traceRoundedRect(ctx, lx - 10 * s, shaftTopY - 46 * s, 20 * s, 30 * s, 2 * s);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
+ * Handcrafted terracotta water ewer pouring cool spring water into a grounded stone basin (`pour_clay_jug_water`).
+ */
+function drawClayWaterPitcherProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const pour01 = clamp01(sk.mushafTurn01);
+  const jx = (sk.backHand.x + sk.frontHand.x) * 0.5 + f * 6 * s;
+  const jy = (sk.backHand.y + sk.frontHand.y) * 0.5 + 2 * s;
+  const basinX = sk.anchorX + f * 76 * s;
+  const baseY = sk.floorY;
+
+  ctx.save();
+
+  // Grounded carved-stone courtyard catch-basin resting flush on floorY
+  ctx.fillStyle = isVoid ? "#5D6B82" : "#64748B";
+  ctx.strokeStyle = isVoid ? "rgba(241, 245, 249, 0.7)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  traceRoundedRect(ctx, basinX - 30 * s, baseY - 28 * s, 60 * s, 28 * s, 5 * s);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#38BDF8";
+  ctx.beginPath();
+  ctx.ellipse(basinX, baseY - 27 * s, 25 * s, 4.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Shimmering turquoise water stream from tilted spout into stone basin
+  const tilt = f * (0.42 + pour01 * 0.48);
+  const spoutX = jx + Math.sin(tilt) * 24 * s + f * 6 * s;
+  const spoutY = jy - Math.cos(tilt) * 18 * s + 6 * s;
+  if (pour01 > 0.08) {
+    ctx.strokeStyle = isVoid ? "#A5F3FC" : "#38BDF8";
+    ctx.lineWidth = (3.2 + pour01 * 2.2) * s;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(spoutX, spoutY);
+    ctx.quadraticCurveTo(
+      lerp(spoutX, basinX, 0.55) + Math.sin(tSec * 7) * 1.6 * s,
+      lerp(spoutY, baseY - 28 * s, 0.45),
+      basinX,
+      baseY - 27 * s,
+    );
+    ctx.stroke();
+  }
+
+  // Tilted handcrafted terracotta clay water pitcher
+  ctx.save();
+  ctx.translate(jx, jy);
+  ctx.rotate(tilt);
+  ctx.fillStyle = isVoid ? "#D98A5C" : "#B4532A";
+  ctx.strokeStyle = isVoid ? "#FFF0D6" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  ctx.beginPath();
+  ctx.ellipse(0, 4 * s, 14 * s, 18 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, -6 * s, -22 * s, 12 * s, 12 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  // Turquoise glazed ceramic shoulder band
+  ctx.fillStyle = "#14B8A6";
+  ctx.fillRect(-12 * s, -2 * s, 24 * s, 5 * s);
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/**
+ * Grounded low carved-cedar lectern holding a gilded morocco-leather Islamic manuscript folio (`bind_leather_manuscript`).
+ */
+function drawManuscriptFolioProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const clasp01 = clamp01(sk.mushafTurn01);
+  const tableX = sk.anchorX + f * 56 * s;
+  const tableY = sk.floorY - 20 * s;
+
+  ctx.save();
+
+  // Grounded low carved-cedar bookbinder lectern flush on floorY
+  ctx.fillStyle = isVoid ? "#8E6538" : "#6B4423";
+  ctx.strokeStyle = isVoid ? "rgba(255, 238, 196, 0.72)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  traceRoundedRect(ctx, tableX - 30 * s, tableY + 6 * s, 9 * s, 14 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, tableX + 21 * s, tableY + 6 * s, 9 * s, 14 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, tableX - 36 * s, tableY, 72 * s, 7 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cream parchment text block resting on lectern
+  ctx.fillStyle = "#FEF3C7";
+  traceRoundedRect(ctx, tableX - 24 * s, tableY - 12 * s, 48 * s, 12 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Burgundy morocco-leather spine & upper gilded cover closing smoothly toward clasp
+  const coverLiftAngle = f * lerp(-0.42, -0.04, clasp01);
+  ctx.save();
+  ctx.translate(tableX - f * 24 * s, tableY - 12 * s);
+  ctx.rotate(coverLiftAngle);
+  ctx.fillStyle = isVoid ? "#991B1B" : "#7F1D1D";
+  traceRoundedRect(ctx, f === 1 ? 0 : -48 * s, -5 * s, 48 * s, 5 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  // Gilded center medallion strip on leather board
+  ctx.fillStyle = "#FACC15";
+  ctx.fillRect(f === 1 ? 16 * s : -32 * s, -4 * s, 16 * s, 3 * s);
+  ctx.restore();
+
+  ctx.restore();
+}
+
 // ============================================================================
 // FLOWING CEL-SHADED ISLAMIC THOBE & DRAPED SLEEVE GARMENT SYSTEM
 // ============================================================================
@@ -6198,6 +6649,18 @@ function drawVoidGlowActor(
   if (prop === "courtyard_broom") {
     drawCourtyardBroomProp(ctx, sk, opts.tSec, "void_glow");
   }
+  if (prop === "mizan_scale") {
+    drawMizanScaleProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "standing_stone_lantern") {
+    drawStandingStoneLanternProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "clay_water_pitcher") {
+    drawClayWaterPitcherProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "manuscript_folio") {
+    drawManuscriptFolioProp(ctx, sk, opts.tSec, "void_glow");
+  }
 
   // Front arm cleanly over cradled prop / handle (filled per-segment so bent elbow never self-subtracts!)
   ctx.fillStyle = VOID_PALETTE.coreFill;
@@ -6593,6 +7056,18 @@ function drawCelOutlinedActor(
   }
   if (prop === "courtyard_broom") {
     drawCourtyardBroomProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "mizan_scale") {
+    drawMizanScaleProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "standing_stone_lantern") {
+    drawStandingStoneLanternProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "clay_water_pitcher") {
+    drawClayWaterPitcherProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "manuscript_folio") {
+    drawManuscriptFolioProp(ctx, sk, opts.tSec, "cel_outlined");
   }
 
   // 11. Front arm / draped thobe sleeve & smooth rounded fingerless hand

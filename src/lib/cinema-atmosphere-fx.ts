@@ -431,7 +431,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "timurid_turquoise_ribbed_dome_iris" ||
     t === "zellij_eight_fold_rosette_bloom" ||
     t === "aqueduct_arcade_colonnade_sweep" ||
-    t === "silk_scroll_parchment_unroll"
+    t === "silk_scroll_parchment_unroll" ||
+    t === "cordoba_double_voussoir_arch_reveal" ||
+    t === "mizan_equilibrium_horizon_split" ||
+    t === "ablaq_striped_stone_shutter_wipe" ||
+    t === "geode_crystalline_star_burst_iris"
   );
 }
 
@@ -461,6 +465,157 @@ export function compositeExtendedCinemaTransition(params: {
       drawNextDirect();
     }
   };
+
+  if (transition === "cordoba_double_voussoir_arch_reveal") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const archCy = H * 0.44;
+    const r = Math.max(24, e * W * 1.18);
+    const bottomY = archCy + e * H * 0.92;
+
+    const traceHorseshoe = () => {
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.82, bottomY);
+      ctx.lineTo(cx - r * 0.82, archCy + r * 0.34);
+      ctx.arc(cx, archCy, r, Math.PI - 0.35, 0.35, false);
+      ctx.lineTo(cx + r * 0.82, bottomY);
+      ctx.closePath();
+    };
+
+    ctx.save();
+    traceHorseshoe();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.85;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = rimAlpha;
+      const segs = 11;
+      for (let s = 0; s < segs; s++) {
+        const a0 = Math.PI - 0.35 + (s / segs) * (Math.PI + 0.7);
+        const a1 = Math.PI - 0.35 + ((s + 1) / segs) * (Math.PI + 0.7);
+        ctx.strokeStyle = s % 2 === 0 ? "#B93829" : "#F5E6CC";
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.arc(cx, archCy, r, a0, a1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mizan_equilibrium_horizon_split") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cy = H * 0.5;
+    const halfH = Math.max(4, e * (H * 0.54));
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, cy - halfH, W, halfH * 2);
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const beamAlpha = Math.sin(t * Math.PI) * 0.84;
+    if (beamAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = beamAlpha;
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, cy - halfH - 5, W, 10);
+      ctx.fillRect(0, cy + halfH - 5, W, 10);
+      ctx.beginPath();
+      ctx.arc(W * 0.5, cy - halfH, 14, 0, Math.PI * 2);
+      ctx.arc(W * 0.5, cy + halfH, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "ablaq_striped_stone_shutter_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const bands = 10;
+    const bandH = H / bands;
+
+    ctx.save();
+    ctx.beginPath();
+    for (let b = 0; b < bands; b++) {
+      const y0 = b * bandH;
+      const w = e * (W + 120);
+      if (b % 2 === 0) {
+        ctx.rect(0, y0, Math.min(W, w), bandH + 1);
+      } else {
+        const xStart = Math.max(0, W - w);
+        ctx.rect(xStart, y0, W - xStart, bandH + 1);
+      }
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const edgeAlpha = Math.sin(t * Math.PI) * 0.72;
+    if (edgeAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = edgeAlpha;
+      for (let b = 0; b < bands; b++) {
+        const y0 = b * bandH;
+        const w = e * (W + 120);
+        const edgeX = b % 2 === 0 ? Math.min(W, w) : Math.max(0, W - w);
+        ctx.fillStyle = b % 2 === 0 ? "#EAE0CE" : "#D4AF63";
+        ctx.fillRect(edgeX - 5, y0, 10, bandH);
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "geode_crystalline_star_burst_iris") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const outerR = Math.max(16, e * maxR * 1.18);
+    const innerR = outerR * 0.76;
+    const points = 12;
+
+    const buildCrystalStar = () => {
+      ctx.beginPath();
+      for (let i = 0; i < points * 2; i++) {
+        const ang = (i * Math.PI) / points + (1 - e) * 0.32;
+        const r = i % 2 === 0 ? outerR : innerR;
+        const x = cx + Math.cos(ang) * r;
+        const y = cy + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    };
+
+    ctx.save();
+    buildCrystalStar();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const facetAlpha = Math.sin(t * Math.PI) * 0.8;
+    if (facetAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = facetAlpha;
+      ctx.strokeStyle = "#FDE047";
+      ctx.lineWidth = 8;
+      buildCrystalStar();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
 
   if (transition === "timurid_turquoise_ribbed_dome_iris") {
     const e = easeInOutCubic(t);

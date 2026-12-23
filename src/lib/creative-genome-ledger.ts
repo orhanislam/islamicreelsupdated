@@ -42,7 +42,9 @@ export type DawahLightingMoodId =
   | "andalusian_myrtle_emerald"
   | "desert_caravanserai_brass"
   | "samarkand_turquoise_dusk"
-  | "rhodope_pine_morning_mist";
+  | "rhodope_pine_morning_mist"
+  | "cordoba_crimson_amber_sunbeam"
+  | "bosporus_misty_turquoise_dawn";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -64,7 +66,9 @@ export type NurPazarLightingMoodId =
   | "japandi_oak_morning"
   | "harbor_breeze_azure"
   | "cacao_artisan_patisserie"
-  | "mediterranean_citrus_sun";
+  | "mediterranean_citrus_sun"
+  | "hinoki_tea_botanical_zen"
+  | "cognac_saddle_leather_warmth";
 
 export type LightingMoodId = DawahLightingMoodId | NurPazarLightingMoodId;
 
@@ -93,6 +97,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "desert_caravanserai_brass",
   "samarkand_turquoise_dusk",
   "rhodope_pine_morning_mist",
+  "cordoba_crimson_amber_sunbeam",
+  "bosporus_misty_turquoise_dawn",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -116,6 +122,8 @@ export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
   "harbor_breeze_azure",
   "cacao_artisan_patisserie",
   "mediterranean_citrus_sun",
+  "hinoki_tea_botanical_zen",
+  "cognac_saddle_leather_warmth",
 ] as const;
 
 export interface LightingMoodGrade {
@@ -446,6 +454,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.24,
     warmthShift: 0.36,
   },
+  cordoba_crimson_amber_sunbeam: {
+    id: "cordoba_crimson_amber_sunbeam",
+    labelBg: "Кордобска Арка & Кехлибарен Лъч",
+    skyTopTint: "#1C0B09",
+    skyBottomTint: "#B46432",
+    accentGlow: "#FDE08D",
+    shadowTint: "#100605",
+    fogColor: "rgba(218, 148, 84, 0.20)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: 0.34,
+    warmthShift: 0.62,
+  },
+  bosporus_misty_turquoise_dawn: {
+    id: "bosporus_misty_turquoise_dawn",
+    labelBg: "Босфорска Утрин & Сребрист Тюркоаз",
+    skyTopTint: "#091A26",
+    skyBottomTint: "#5B9AA8",
+    accentGlow: "#FDE68A",
+    shadowTint: "#061118",
+    fogColor: "rgba(180, 224, 232, 0.21)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.20,
+    sunAngleRad: -0.22,
+    warmthShift: 0.12,
+  },
 
   // Nur Pazar 16 secular lifestyle moods
   crisp_morning_latte: {
@@ -708,6 +742,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.22,
     warmthShift: 0.46,
   },
+  hinoki_tea_botanical_zen: {
+    id: "hinoki_tea_botanical_zen",
+    labelBg: "Хиноки Дърво & Ботанически Чай",
+    skyTopTint: "#243228",
+    skyBottomTint: "#C8A677",
+    accentGlow: "#FEF3C7",
+    shadowTint: "#141D17",
+    fogColor: "rgba(202, 219, 198, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.19,
+    sunAngleRad: 0.26,
+    warmthShift: 0.34,
+  },
+  cognac_saddle_leather_warmth: {
+    id: "cognac_saddle_leather_warmth",
+    labelBg: "Коняк Кожа & Топло Ателие",
+    skyTopTint: "#382218",
+    skyBottomTint: "#C9854C",
+    accentGlow: "#FFE0A8",
+    shadowTint: "#1E110B",
+    fogColor: "rgba(206, 142, 86, 0.19)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: 0.30,
+    warmthShift: 0.64,
+  },
 };
 
 export type CinemaFramingGrammarId =
@@ -806,7 +866,11 @@ export type CinemaTransitionId =
   | "timurid_turquoise_ribbed_dome_iris"
   | "zellij_eight_fold_rosette_bloom"
   | "aqueduct_arcade_colonnade_sweep"
-  | "silk_scroll_parchment_unroll";
+  | "silk_scroll_parchment_unroll"
+  | "cordoba_double_voussoir_arch_reveal"
+  | "mizan_equilibrium_horizon_split"
+  | "ablaq_striped_stone_shutter_wipe"
+  | "geode_crystalline_star_burst_iris";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -845,6 +909,10 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "zellij_eight_fold_rosette_bloom",
   "aqueduct_arcade_colonnade_sweep",
   "silk_scroll_parchment_unroll",
+  "cordoba_double_voussoir_arch_reveal",
+  "mizan_equilibrium_horizon_split",
+  "ablaq_striped_stone_shutter_wipe",
+  "geode_crystalline_star_burst_iris",
 ] as const;
 
 export interface ShotVisualDNA {

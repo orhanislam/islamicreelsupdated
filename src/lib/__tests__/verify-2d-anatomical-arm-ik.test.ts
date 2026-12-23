@@ -175,9 +175,13 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "study_celestial_astrolabe",
   "draw_well_water",
   "sweep_sanctuary_courtyard",
+  "weigh_just_balance",
+  "light_courtyard_lantern",
+  "pour_clay_jug_water",
+  "bind_leather_manuscript",
 ];
 
-// 1. All 30 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry
+// 1. All 34 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry
 for (const action of ALL_SABR_ACTIONS) {
   for (const beat of [0.1, 0.5, 0.85]) {
     const sk = solveSabr2DStickmanSkeleton({
