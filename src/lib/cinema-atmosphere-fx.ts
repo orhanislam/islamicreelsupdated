@@ -443,7 +443,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "noria_waterwheel_radial_sweep" ||
     t === "zellij_eight_star_tessellation_reveal" ||
     t === "calligraphy_qalam_diagonal_ribbon_wipe" ||
-    t === "arched_stone_bridge_keystone_open"
+    t === "arched_stone_bridge_keystone_open" ||
+    t === "bukhara_brick_chevron_wipe" ||
+    t === "mashrabiya_diamond_lattice_reveal" ||
+    t === "aqueduct_triple_arch_curtain" ||
+    t === "compass_rose_radial_sweep"
   );
 }
 
@@ -473,6 +477,186 @@ export function compositeExtendedCinemaTransition(params: {
       drawNextDirect();
     }
   };
+
+  if (transition === "bukhara_brick_chevron_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const bands = 6;
+    const bandH = H / bands;
+    const sweepX = e * (W + 320);
+
+    ctx.save();
+    ctx.beginPath();
+    for (let b = 0; b < bands; b++) {
+      const y0 = b * bandH;
+      const yMid = y0 + bandH * 0.5;
+      const y1 = y0 + bandH + 1;
+      const lead = Math.max(0, sweepX - (b % 2) * 85);
+      ctx.moveTo(0, y0);
+      ctx.lineTo(lead, y0);
+      ctx.lineTo(lead + 78, yMid);
+      ctx.lineTo(lead, y1);
+      ctx.lineTo(0, y1);
+      ctx.closePath();
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const edgeAlpha = Math.sin(t * Math.PI) * 0.84;
+    if (edgeAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = edgeAlpha;
+      ctx.strokeStyle = "#D97706";
+      ctx.lineWidth = 8;
+      for (let b = 0; b < bands; b++) {
+        const y0 = b * bandH;
+        const yMid = y0 + bandH * 0.5;
+        const y1 = y0 + bandH;
+        const lead = Math.max(0, sweepX - (b % 2) * 85);
+        ctx.beginPath();
+        ctx.moveTo(lead, y0);
+        ctx.lineTo(lead + 78, yMid);
+        ctx.lineTo(lead, y1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mashrabiya_diamond_lattice_reveal") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cols = 4;
+    const rows = 7;
+    const cellW = W / cols;
+    const cellH = H / rows;
+    const scale = e * 1.48;
+
+    ctx.save();
+    ctx.beginPath();
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = (c + 0.5) * cellW;
+        const cy = (r + 0.5) * cellH;
+        const hw = cellW * 0.52 * scale;
+        const hh = cellH * 0.52 * scale;
+        ctx.moveTo(cx, cy - hh);
+        ctx.lineTo(cx + hw, cy);
+        ctx.lineTo(cx, cy + hh);
+        ctx.lineTo(cx - hw, cy);
+        ctx.closePath();
+      }
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.78;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = rimAlpha;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 5;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cx = (c + 0.5) * cellW;
+          const cy = (r + 0.5) * cellH;
+          const hw = cellW * 0.52 * scale;
+          const hh = cellH * 0.52 * scale;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - hh);
+          ctx.lineTo(cx + hw, cy);
+          ctx.lineTo(cx, cy + hh);
+          ctx.lineTo(cx - hw, cy);
+          ctx.closePath();
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "aqueduct_triple_arch_curtain") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const archW = W / 3;
+    const riseY = H - e * (H + 260);
+
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const x0 = i * archW;
+      const cx = x0 + archW * 0.5;
+      const topY = Math.max(-160, riseY + Math.abs(i - 1) * 90);
+      ctx.moveTo(x0, H);
+      ctx.lineTo(x0, topY + 120);
+      ctx.quadraticCurveTo(cx, topY - 90, x0 + archW + 1, topY + 120);
+      ctx.lineTo(x0 + archW + 1, H);
+      ctx.closePath();
+    }
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const trimAlpha = Math.sin(t * Math.PI) * 0.84;
+    if (trimAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = trimAlpha;
+      ctx.strokeStyle = "#E5D3B3";
+      ctx.lineWidth = 9;
+      for (let i = 0; i < 3; i++) {
+        const x0 = i * archW;
+        const cx = x0 + archW * 0.5;
+        const topY = Math.max(-160, riseY + Math.abs(i - 1) * 90);
+        ctx.beginPath();
+        ctx.moveTo(x0, topY + 120);
+        ctx.quadraticCurveTo(cx, topY - 90, x0 + archW, topY + 120);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "compass_rose_radial_sweep") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const radius = Math.hypot(W, H) * 0.72;
+    const startAng = -Math.PI * 0.5;
+    const endAng = startAng + e * Math.PI * 2;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, radius, startAng, endAng);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const needleAlpha = Math.sin(t * Math.PI) * 0.88;
+    if (needleAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = needleAlpha;
+      ctx.strokeStyle = "#FACC15";
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(endAng) * radius, cy + Math.sin(endAng) * radius);
+      ctx.stroke();
+      ctx.fillStyle = "#FEF08A";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    return;
+  }
 
   if (transition === "noria_waterwheel_radial_sweep") {
     const e = easeInOutCubic(t);

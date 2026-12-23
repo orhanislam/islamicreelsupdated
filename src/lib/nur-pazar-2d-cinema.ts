@@ -1695,6 +1695,70 @@ function solveActingPoseLocal(params: {
       });
     }
 
+    case "wrist_dab_scent_trail_wave": {
+      const glide = Math.sin(t * 4.4) * 7;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.04,
+        upperSpine: 0.08,
+        headPitch: 0.14,
+        backFootX: -15,
+        frontFootX: 26,
+        backHandIK: { x: 44, y: -214 },
+        frontHandIK: { x: 52 + glide * 0.5, y: -222 + glide * 0.35 },
+        chestTwist: 0.24,
+      });
+    }
+
+    case "travel_dopp_kit_6ml_tuck": {
+      const tuck01 = smoothstep(clamp01((p - 0.08) / 0.58));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -174,
+        lowerSpine: 0.05,
+        upperSpine: 0.10,
+        headPitch: 0.18,
+        backFootX: -16,
+        frontFootX: 26,
+        backHandIK: { x: 42, y: -208 },
+        frontHandIK: { x: lerp(64, 52, tuck01), y: lerp(-234, -214, tuck01) },
+        chestTwist: 0.22,
+      });
+    }
+
+    case "velvet_rug_plush_press_rebound": {
+      const press = Math.sin(t * 3.4) * 5;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -172,
+        lowerSpine: 0.08,
+        upperSpine: 0.16,
+        headPitch: 0.22,
+        backFootX: -17,
+        frontFootX: 28,
+        backHandIK: { x: 40, y: -206 },
+        frontHandIK: { x: 58, y: -216 + press },
+        chestTwist: 0.22,
+      });
+    }
+
+    case "three_bottle_gift_fan_display": {
+      const liftWave = Math.sin(t * 2.8) * 4;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.03,
+        upperSpine: 0.06,
+        headPitch: 0.08,
+        backFootX: -16,
+        frontFootX: 26,
+        backHandIK: { x: 38, y: -222 + liftWave * 0.5 },
+        frontHandIK: { x: 64, y: -228 + liftWave * 0.5 },
+        chestTwist: 0.24,
+      });
+    }
+
     case "apply_rollon_wrist_closeup":
     case "apply_rollon_golden_aura":
     default: {
@@ -4125,6 +4189,139 @@ function drawActionPropsAndGags(
       clamp(rig.head.x + 58, 260, 720),
       rig.head.y - 104,
       shot.gagBadgeBg || "🎁 Готов подарък • −2 € за 2-ри!",
+      "#102B20",
+      "#86EFAC",
+      "#22C55E",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "wrist_dab_scent_trail_wave") {
+    const vx = rig.frontHand.x + 8;
+    const vy = rig.frontHand.y;
+    ctx.save();
+    ctx.fillStyle = "#D97706";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(vx - 8, vy - 18, 16, 36, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(vx - 5, vy - 25, 10, 8);
+    ctx.fillStyle = "rgba(254, 240, 138, 0.88)";
+    for (let s = 0; s < 3; s++) {
+      const sx = vx + 22 + s * 15;
+      const sy = vy - 2 + Math.sin(localSec * 4.2 + s * 1.4) * 8;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4.0 - s * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "✨ Капка масло • часове шлейф!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "travel_dopp_kit_6ml_tuck") {
+    const px = rig.backHand.x + 12;
+    const py = rig.backHand.y + 8;
+    const vx = rig.frontHand.x + 4;
+    const vy = rig.frontHand.y;
+    ctx.save();
+    ctx.fillStyle = "#334155";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(px - 36, py - 14, 72, 42, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#EAB308";
+    ctx.fillRect(px - 30, py - 14, 60, 5);
+    ctx.fillStyle = "#B45309";
+    ctx.beginPath();
+    ctx.roundRect(vx - 7, vy - 16, 14, 32, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(vx - 4, vy - 22, 8, 7);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🧳 6 ml рол-он • 0 разливане!",
+      "#1E293B",
+      "#BAE6FD",
+      "#38BDF8",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "velvet_rug_plush_press_rebound") {
+    const rx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 8;
+    const ry = rig.backHand.y + 8;
+    ctx.save();
+    ctx.fillStyle = "#047857";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(rx - 52, ry - 10, 104, 30, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#FACC15";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(rx - 44, ry - 4, 88, 18);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.20) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🛋️ Плътно релефно кадифе • 14 €!",
+      "#102B20",
+      "#A7F3D0",
+      "#10B981",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "three_bottle_gift_fan_display") {
+    const cx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 12;
+    const cy = rig.frontHand.y + 2;
+    const vials: Array<[number, number, string]> = [
+      [-18, -0.22, "#B45309"],
+      [0, 0, "#047857"],
+      [18, 0.22, "#9F1239"],
+    ];
+    ctx.save();
+    for (const [dx, rot, col] of vials) {
+      ctx.save();
+      ctx.translate(cx + dx, cy);
+      ctx.rotate(rot);
+      ctx.fillStyle = col;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.roundRect(-7, -18, 14, 36, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#FACC15";
+      ctx.fillRect(-4, -24, 8, 7);
+      ctx.restore();
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 58, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🎁 3 бр. = −4 € автоматично!",
       "#102B20",
       "#86EFAC",
       "#22C55E",

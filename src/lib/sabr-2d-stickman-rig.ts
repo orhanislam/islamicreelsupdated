@@ -62,7 +62,11 @@ export type Sabr2DActionId =
   | "carve_wooden_rahle"
   | "offer_warm_bread_basket"
   | "mend_stone_courtyard_wall"
-  | "carry_scholar_book_stack";
+  | "carry_scholar_book_stack"
+  | "unseal_wisdom_scroll"
+  | "check_brass_sundial"
+  | "sharpen_reed_qalam"
+  | "offer_warm_bread";
 export type Sabr2DPropId =
   | "none"
   | "umbrella_briefcase"
@@ -97,7 +101,11 @@ export type Sabr2DPropId =
   | "carved_rahle_stand"
   | "warm_bread_basket"
   | "mason_trowel_stone"
-  | "scholar_book_stack";
+  | "scholar_book_stack"
+  | "parchment_scroll"
+  | "stone_sundial_plinth"
+  | "qalam_ink_tray"
+  | "woven_bread_cloth";
 
 export interface Sabr2DActorDrawOptions {
   x: number;
@@ -827,6 +835,14 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "mason_trowel_stone";
     case "carry_scholar_book_stack":
       return "scholar_book_stack";
+    case "unseal_wisdom_scroll":
+      return "parchment_scroll";
+    case "check_brass_sundial":
+      return "stone_sundial_plinth";
+    case "sharpen_reed_qalam":
+      return "qalam_ink_tray";
+    case "offer_warm_bread":
+      return "woven_bread_cloth";
     case "walk_courtyard_brisk":
     case "open_sanctuary_doors":
     case "shield_wind":
@@ -2590,6 +2606,160 @@ function buildActionPose(
         hipStaggerX: 6,
         shoulderStaggerX: 5,
         mushafTurn01: settle01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 39. UNSEAL_WISDOM_SCROLL: Gently unrolling an ivory parchment scroll at chest height
+    // ------------------------------------------------------------------------
+    case "unseal_wisdom_scroll": {
+      const unfurl01 = rangeT(beat, 0.08, 0.88);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: 0, y: pelvisY },
+        lowerSpineAngle: 0.04 + breath * 0.012,
+        upperSpineAngle: 0.09 + breath * 0.015,
+        headAngle: lerp(0.22, 0.16, unfurl01),
+        backThighAngle: -0.05,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.12,
+        frontShinAngle: -0.08,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(40, 34, unfurl01),
+          y: pelvisY - 76 + breath * 1.1,
+        },
+        frontHandTarget: {
+          x: lerp(56, 74, unfurl01),
+          y: pelvisY - 78 + breath * 1.1,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: unfurl01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 40. CHECK_BRASS_SUNDIAL: Contemplating shadow across a stone courtyard sundial
+    // ------------------------------------------------------------------------
+    case "check_brass_sundial": {
+      const inspect01 = rangeT(beat, 0.08, 0.86);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6);
+      pose = {
+        pelvis: { x: -4, y: pelvisY },
+        lowerSpineAngle: 0.07 + inspect01 * 0.04,
+        upperSpineAngle: 0.14 + inspect01 * 0.05 + breath * 0.014,
+        headAngle: 0.26 - inspect01 * 0.04,
+        backThighAngle: -0.06,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.15,
+        frontShinAngle: -0.10,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: 22,
+          y: pelvisY - 46,
+        },
+        frontHandTarget: {
+          x: lerp(52, 66, inspect01),
+          y: pelvisY - lerp(66, 56, inspect01),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: inspect01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 41. SHARPEN_REED_QALAM: Kneeling calmly to shape a calligraphy reed pen over walnut tray
+    // ------------------------------------------------------------------------
+    case "sharpen_reed_qalam": {
+      const craft01 = rangeT(beat, 0.06, 0.9);
+      const strokeOsc = Math.sin(t * 2.6) * 4;
+      const pelvis: Vec2 = { x: -32, y: -38 };
+      pose = {
+        pelvis,
+        lowerSpineAngle: 0.14 + craft01 * 0.03,
+        upperSpineAngle: 0.24 + craft01 * 0.04 + breath * 0.014,
+        headAngle: 0.30,
+        backThighAngle: 1.09,
+        backShinAngle: -1.64,
+        frontThighAngle: 1.085,
+        frontShinAngle: -1.64,
+        backFootPitch: 2.98,
+        frontFootPitch: 2.98,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: pelvis.x + 56,
+          y: pelvis.y - 34,
+        },
+        frontHandTarget: {
+          x: pelvis.x + 70 + strokeOsc,
+          y: pelvis.y - 38 - strokeOsc * 0.5,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        kneelBlend: 1,
+        mushafTurn01: craft01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 42. OFFER_WARM_BREAD: Extending warm flatbread on woven linen cloth in charity
+    // ------------------------------------------------------------------------
+    case "offer_warm_bread": {
+      const offer01 = rangeT(beat, 0.08, 0.85);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: offer01 * 3, y: pelvisY },
+        lowerSpineAngle: 0.05 + offer01 * 0.04,
+        upperSpineAngle: 0.10 + offer01 * 0.06 + breath * 0.014,
+        headAngle: 0.12 + offer01 * 0.04,
+        backThighAngle: -0.05,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.13,
+        frontShinAngle: -0.09,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(42, 58, offer01),
+          y: pelvisY - lerp(68, 74, offer01),
+        },
+        frontHandTarget: {
+          x: lerp(54, 72, offer01),
+          y: pelvisY - lerp(68, 74, offer01),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: offer01,
       };
       break;
     }
@@ -6249,6 +6419,177 @@ function drawScholarBookStackProp(
   ctx.restore();
 }
 
+/**
+ * Unfurling ivory parchment scroll held between both hands (`unseal_wisdom_scroll`).
+ */
+function drawParchmentScrollProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const unfurl01 = clamp01(sk.mushafTurn01);
+  const cx = (sk.backHand.x + sk.frontHand.x) * 0.5 + f * 6 * s;
+  const cy = (sk.backHand.y + sk.frontHand.y) * 0.5;
+  const halfSpan = lerp(12, 24, unfurl01) * s;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "#FEF3C7" : "#F8E8C4";
+  ctx.strokeStyle = isVoid ? "#FDE68A" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  traceRoundedRect(ctx, cx - halfSpan, cy - 18 * s, halfSpan * 2, 36 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = "#CA8A04";
+  ctx.lineWidth = 1.6 * s;
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(cx - halfSpan * 0.68, cy + i * 8 * s);
+    ctx.lineTo(cx + halfSpan * 0.68, cy + i * 8 * s);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#6B4226";
+  for (const side of [-1, 1]) {
+    traceRoundedRect(ctx, cx + side * halfSpan - 3.5 * s, cy - 22 * s, 7 * s, 44 * s, 3 * s);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Grounded carved limestone pedestal topped with an engraved brass sundial (`check_brass_sundial`).
+ */
+function drawStoneSundialPlinthProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const px = sk.anchorX + f * 72 * s;
+  const baseY = sk.floorY;
+  const topY = baseY - 122 * s;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "#78716C" : "#9E9589";
+  ctx.strokeStyle = isVoid ? "rgba(255, 244, 214, 0.78)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  traceRoundedRect(ctx, px - 18 * s, topY + 12 * s, 36 * s, 110 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = isVoid ? "#A8A29E" : "#BDB4A7";
+  traceRoundedRect(ctx, px - 25 * s, baseY - 14 * s, 50 * s, 14 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+  traceRoundedRect(ctx, px - 26 * s, topY, 52 * s, 14 * s, 2 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#D4AF37";
+  ctx.beginPath();
+  ctx.ellipse(px, topY - 2 * s, 22 * s, 7 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#FEF08A";
+  ctx.beginPath();
+  ctx.moveTo(px - 3 * s, topY - 2 * s);
+  ctx.lineTo(px + 12 * s, topY - 2 * s);
+  ctx.lineTo(px + Math.sin(tSec * 1.1) * 2 * s, topY - 22 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Grounded low walnut calligraphy tray with brass inkwell & reed qalam (`sharpen_reed_qalam`).
+ */
+function drawQalamInkTrayProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const tx = sk.anchorX + f * 62 * s;
+  const baseY = sk.floorY;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "#7C4D2B" : "#5C3A21";
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.78)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  ctx.fillRect(tx - 28 * s, baseY - 26 * s, 8 * s, 26 * s);
+  ctx.fillRect(tx + 20 * s, baseY - 26 * s, 8 * s, 26 * s);
+  traceRoundedRect(ctx, tx - 34 * s, baseY - 34 * s, 68 * s, 10 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#D97706";
+  traceRoundedRect(ctx, tx + f * 12 * s - 7 * s, baseY - 47 * s, 14 * s, 13 * s, 4 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = "#EAB308";
+  ctx.lineWidth = 3.2 * s;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(sk.backHand.x - f * 8 * s, sk.backHand.y + 4 * s);
+  ctx.lineTo(sk.frontHand.x + f * 16 * s, sk.frontHand.y - 8 * s);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Folded woven linen hospitality cloth cradling warm golden flatbread (`offer_warm_bread`).
+ */
+function drawWovenBreadClothProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const cx = (sk.backHand.x + sk.frontHand.x) * 0.5 + f * 10 * s;
+  const cy = (sk.backHand.y + sk.frontHand.y) * 0.5 - 3 * s;
+
+  ctx.save();
+  ctx.fillStyle = isVoid ? "#F8FAFC" : "#EFE9DC";
+  ctx.strokeStyle = isVoid ? "#FEF3C7" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 5 * s, 26 * s, 10 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#D99142";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - 2 * s, 21 * s, 9 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#FDE68A";
+  ctx.beginPath();
+  ctx.ellipse(cx - 4 * s, cy - 4 * s, 10 * s, 3.5 * s, -0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 // ============================================================================
 // FLOWING CEL-SHADED ISLAMIC THOBE & DRAPED SLEEVE GARMENT SYSTEM
 // ============================================================================
@@ -7413,6 +7754,18 @@ function drawVoidGlowActor(
   if (prop === "scholar_book_stack") {
     drawScholarBookStackProp(ctx, sk, opts.tSec, "void_glow");
   }
+  if (prop === "parchment_scroll") {
+    drawParchmentScrollProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "stone_sundial_plinth") {
+    drawStoneSundialPlinthProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "qalam_ink_tray") {
+    drawQalamInkTrayProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "woven_bread_cloth") {
+    drawWovenBreadClothProp(ctx, sk, opts.tSec, "void_glow");
+  }
 
   // Front arm cleanly over cradled prop / handle (filled per-segment so bent elbow never self-subtracts!)
   ctx.fillStyle = VOID_PALETTE.coreFill;
@@ -7844,6 +8197,18 @@ function drawCelOutlinedActor(
   }
   if (prop === "scholar_book_stack") {
     drawScholarBookStackProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "parchment_scroll") {
+    drawParchmentScrollProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "stone_sundial_plinth") {
+    drawStoneSundialPlinthProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "qalam_ink_tray") {
+    drawQalamInkTrayProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "woven_bread_cloth") {
+    drawWovenBreadClothProp(ctx, sk, opts.tSec, "cel_outlined");
   }
 
   // 11. Front arm / draped thobe sleeve & smooth rounded fingerless hand
