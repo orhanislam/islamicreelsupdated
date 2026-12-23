@@ -58,7 +58,11 @@ export type Sabr2DActionId =
   | "unroll_prayer_rug"
   | "tend_lantern_wick"
   | "inspect_compass_qibla"
-  | "harvest_olive_basket";
+  | "harvest_olive_basket"
+  | "carve_wooden_rahle"
+  | "offer_warm_bread_basket"
+  | "mend_stone_courtyard_wall"
+  | "carry_scholar_book_stack";
 export type Sabr2DPropId =
   | "none"
   | "umbrella_briefcase"
@@ -89,7 +93,11 @@ export type Sabr2DPropId =
   | "rolled_prayer_mat"
   | "brass_lantern_stand"
   | "qibla_compass"
-  | "olive_harvest_basket";
+  | "olive_harvest_basket"
+  | "carved_rahle_stand"
+  | "warm_bread_basket"
+  | "mason_trowel_stone"
+  | "scholar_book_stack";
 
 export interface Sabr2DActorDrawOptions {
   x: number;
@@ -739,7 +747,8 @@ function resolveEffectiveGarmentMode(
     action === "draw_well_water" ||
     action === "sweep_sanctuary_courtyard" ||
     action === "pour_clay_jug_water" ||
-    action === "harvest_olive_basket"
+    action === "harvest_olive_basket" ||
+    action === "mend_stone_courtyard_wall"
   ) {
     return "travel_tunic";
   }
@@ -810,6 +819,14 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "qibla_compass";
     case "harvest_olive_basket":
       return "olive_harvest_basket";
+    case "carve_wooden_rahle":
+      return "carved_rahle_stand";
+    case "offer_warm_bread_basket":
+      return "warm_bread_basket";
+    case "mend_stone_courtyard_wall":
+      return "mason_trowel_stone";
+    case "carry_scholar_book_stack":
+      return "scholar_book_stack";
     case "walk_courtyard_brisk":
     case "open_sanctuary_doors":
     case "shield_wind":
@@ -2417,6 +2434,162 @@ function buildActionPose(
         hipStaggerX: 6,
         shoulderStaggerX: 5,
         mushafTurn01: gatherArc,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 35. CARVE_WOODEN_RAHLE: Kneeling calmly while aligning a folding carved walnut Mushaf stand
+    // ------------------------------------------------------------------------
+    case "carve_wooden_rahle": {
+      const work01 = rangeT(beat, 0.06, 0.88);
+      const smoothStroke = Math.sin(tSec * 2.6) * 4;
+      const pelvis: Vec2 = { x: -32, y: -38 };
+      pose = {
+        pelvis,
+        lowerSpineAngle: 0.14 + work01 * 0.04,
+        upperSpineAngle: 0.24 + work01 * 0.05 + breath * 0.014,
+        headAngle: 0.30,
+        backThighAngle: 1.09,
+        backShinAngle: -1.64,
+        frontThighAngle: 1.085,
+        frontShinAngle: -1.64,
+        backFootPitch: 2.98,
+        frontFootPitch: 2.98,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: pelvis.x + 56,
+          y: pelvis.y - 24,
+        },
+        frontHandTarget: {
+          x: pelvis.x + lerp(62, 74, work01) + smoothStroke,
+          y: pelvis.y - lerp(32, 22, work01),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        kneelBlend: 1,
+        mushafTurn01: work01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 36. OFFER_WARM_BREAD_BASKET: Extending linen-draped bread basket forward in generosity
+    // ------------------------------------------------------------------------
+    case "offer_warm_bread_basket": {
+      const offer01 = rangeT(beat, 0.06, 0.86);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: offer01 * 4, y: pelvisY },
+        lowerSpineAngle: 0.04 + offer01 * 0.05,
+        upperSpineAngle: 0.08 + offer01 * 0.06 + breath * 0.014,
+        headAngle: 0.12,
+        backThighAngle: -0.05,
+        backShinAngle: -0.05,
+        frontThighAngle: 0.14,
+        frontShinAngle: -0.09,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(44, 60, offer01),
+          y: pelvisY - lerp(74, 78, offer01),
+        },
+        frontHandTarget: {
+          x: lerp(52, 70, offer01),
+          y: pelvisY - lerp(72, 76, offer01),
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: offer01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 37. MEND_STONE_COURTYARD_WALL: Kneeling with mason trowel setting a fitted limestone block
+    // ------------------------------------------------------------------------
+    case "mend_stone_courtyard_wall": {
+      const set01 = rangeT(beat, 0.08, 0.88);
+      const tap = Math.sin(tSec * 3.0) * 3.5;
+      const pelvis: Vec2 = { x: -34, y: -38 };
+      pose = {
+        pelvis,
+        lowerSpineAngle: 0.15 + set01 * 0.05,
+        upperSpineAngle: 0.25 + set01 * 0.06 + breath * 0.014,
+        headAngle: 0.31,
+        backThighAngle: 1.09,
+        backShinAngle: -1.64,
+        frontThighAngle: 1.085,
+        frontShinAngle: -1.64,
+        backFootPitch: 2.98,
+        frontFootPitch: 2.98,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: pelvis.x + 58,
+          y: pelvis.y - 18,
+        },
+        frontHandTarget: {
+          x: pelvis.x + lerp(66, 78, set01),
+          y: pelvis.y - lerp(30, 18, set01) + tap,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        kneelBlend: 1,
+        mushafTurn01: set01,
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 38. CARRY_SCHOLAR_BOOK_STACK: Standing upright cradling leather-bound knowledge volumes
+    // ------------------------------------------------------------------------
+    case "carry_scholar_book_stack": {
+      const settle01 = rangeT(beat, 0.05, 0.85);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      pose = {
+        pelvis: { x: 0, y: pelvisY },
+        lowerSpineAngle: 0.02 + breath * 0.012,
+        upperSpineAngle: 0.05 + breath * 0.014,
+        headAngle: 0.10 - settle01 * 0.03,
+        backThighAngle: -0.05,
+        backShinAngle: -0.04,
+        frontThighAngle: 0.11,
+        frontShinAngle: -0.08,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: 44,
+          y: pelvisY - 72 + breath * 1.1,
+        },
+        frontHandTarget: {
+          x: 54,
+          y: pelvisY - 78 + breath * 1.1,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: settle01,
       };
       break;
     }
@@ -5898,6 +6071,184 @@ function drawOliveHarvestBasketProp(
   ctx.restore();
 }
 
+/**
+ * Grounded carved folding walnut Quran stand / rahle (`carve_wooden_rahle`).
+ */
+function drawCarvedRahleStandProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const rx = sk.anchorX + f * 58 * s;
+  const baseY = sk.floorY;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.8)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+
+  // Crossed X-frame carved walnut stand flush on floorY
+  ctx.fillStyle = isVoid ? "#9A6B3F" : "#6F4422";
+  ctx.beginPath();
+  ctx.moveTo(rx - 28 * s, baseY);
+  ctx.lineTo(rx - 18 * s, baseY);
+  ctx.lineTo(rx + 26 * s, baseY - 46 * s);
+  ctx.lineTo(rx + 18 * s, baseY - 52 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = isVoid ? "#B57F4D" : "#87552C";
+  ctx.beginPath();
+  ctx.moveTo(rx + 28 * s, baseY);
+  ctx.lineTo(rx + 18 * s, baseY);
+  ctx.lineTo(rx - 26 * s, baseY - 46 * s);
+  ctx.lineTo(rx - 18 * s, baseY - 52 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Golden brass floral inlay dot at hinge center
+  ctx.fillStyle = "#FACC15";
+  ctx.beginPath();
+  ctx.arc(rx, baseY - 24 * s, 4.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Hand-held woven wicker basket with linen-draped warm flatbread (`offer_warm_bread_basket`).
+ */
+function drawWarmBreadBasketProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const bx = (sk.frontHand.x + sk.backHand.x) * 0.5 + sk.facing * 6 * s;
+  const by = (sk.frontHand.y + sk.backHand.y) * 0.5 + 4 * s;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.8)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+
+  // Shallow woven bread tray
+  ctx.fillStyle = isVoid ? "#C69554" : "#A2713A";
+  ctx.beginPath();
+  ctx.moveTo(bx - 26 * s, by - 4 * s);
+  ctx.lineTo(bx + 26 * s, by - 4 * s);
+  ctx.lineTo(bx + 20 * s, by + 16 * s);
+  ctx.lineTo(bx - 20 * s, by + 16 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Crisp cream linen cloth lip & warm golden baked flatbread loaves
+  ctx.fillStyle = "#FEF3C7";
+  ctx.beginPath();
+  ctx.ellipse(bx, by - 4 * s, 23 * s, 6 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#D97706";
+  ctx.beginPath();
+  ctx.ellipse(bx - 6 * s, by - 9 * s, 14 * s, 6.5 * s, -0.14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#EA8C2A";
+  ctx.beginPath();
+  ctx.ellipse(bx + 8 * s, by - 11 * s, 13 * s, 6 * s, 0.16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Grounded fitted limestone courtyard blocks & brass mason trowel (`mend_stone_courtyard_wall`).
+ */
+function drawMasonTrowelStoneProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const sx = sk.anchorX + f * 62 * s;
+  const baseY = sk.floorY;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.78)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.85;
+
+  // Grounded twin dressed limestone course blocks flush on floorY
+  ctx.fillStyle = isVoid ? "#94A3B8" : "#B8A992";
+  traceRoundedRect(ctx, sx - 28 * s, baseY - 22 * s, 56 * s, 22 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = isVoid ? "#CBD5E1" : "#D6C9B4";
+  traceRoundedRect(ctx, sx - 22 * s, baseY - 44 * s, 44 * s, 21 * s, 3 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Small handheld brass mason trowel held in front hand
+  const tx = sk.frontHand.x;
+  const ty = sk.frontHand.y;
+  ctx.fillStyle = "#FACC15";
+  ctx.beginPath();
+  ctx.moveTo(tx, ty);
+  ctx.lineTo(tx + f * 18 * s, ty + 4 * s);
+  ctx.lineTo(tx + f * 10 * s, ty + 11 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Cradled stack of 3 leather-bound Islamic scholarship volumes (`carry_scholar_book_stack`).
+ */
+function drawScholarBookStackProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  _tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const ow = Math.max(1.4, 2.0 * s);
+  const isVoid = style === "void_glow";
+  const cx = (sk.frontHand.x + sk.backHand.x) * 0.5 + sk.facing * 4 * s;
+  const cy = (sk.frontHand.y + sk.backHand.y) * 0.5 + 2 * s;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.8)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.82;
+
+  const volumes: Array<[number, string]> = [
+    [0, isVoid ? "#0F766E" : "#065F46"],
+    [-12, isVoid ? "#92400E" : "#7C2D12"],
+    [-24, isVoid ? "#1E3A8A" : "#1E3A5F"],
+  ];
+  for (const [dy, col] of volumes) {
+    ctx.fillStyle = col;
+    traceRoundedRect(ctx, cx - 22 * s, cy + dy * s - 9 * s, 44 * s, 11 * s, 2.5 * s);
+    ctx.fill();
+    ctx.stroke();
+    // Crisp gold spine band & cream page edge
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(cx - 16 * s, cy + dy * s - 8 * s, 4 * s, 9 * s);
+    ctx.fillStyle = "#FEF3C7";
+    ctx.fillRect(cx + 14 * s, cy + dy * s - 7 * s, 6 * s, 7 * s);
+  }
+  ctx.restore();
+}
+
 // ============================================================================
 // FLOWING CEL-SHADED ISLAMIC THOBE & DRAPED SLEEVE GARMENT SYSTEM
 // ============================================================================
@@ -7050,6 +7401,18 @@ function drawVoidGlowActor(
   if (prop === "olive_harvest_basket") {
     drawOliveHarvestBasketProp(ctx, sk, opts.tSec, "void_glow");
   }
+  if (prop === "carved_rahle_stand") {
+    drawCarvedRahleStandProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "warm_bread_basket") {
+    drawWarmBreadBasketProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "mason_trowel_stone") {
+    drawMasonTrowelStoneProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "scholar_book_stack") {
+    drawScholarBookStackProp(ctx, sk, opts.tSec, "void_glow");
+  }
 
   // Front arm cleanly over cradled prop / handle (filled per-segment so bent elbow never self-subtracts!)
   ctx.fillStyle = VOID_PALETTE.coreFill;
@@ -7469,6 +7832,18 @@ function drawCelOutlinedActor(
   }
   if (prop === "olive_harvest_basket") {
     drawOliveHarvestBasketProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "carved_rahle_stand") {
+    drawCarvedRahleStandProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "warm_bread_basket") {
+    drawWarmBreadBasketProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "mason_trowel_stone") {
+    drawMasonTrowelStoneProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "scholar_book_stack") {
+    drawScholarBookStackProp(ctx, sk, opts.tSec, "cel_outlined");
   }
 
   // 11. Front arm / draped thobe sleeve & smooth rounded fingerless hand

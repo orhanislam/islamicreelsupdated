@@ -439,7 +439,11 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "muqarnas_honeycomb_cascade_wipe" ||
     t === "hourglass_sand_curtain_dissolve" ||
     t === "cypress_arched_colonnade_part" ||
-    t === "khatam_sixteen_star_bloom_iris"
+    t === "khatam_sixteen_star_bloom_iris" ||
+    t === "noria_waterwheel_radial_sweep" ||
+    t === "zellij_eight_star_tessellation_reveal" ||
+    t === "calligraphy_qalam_diagonal_ribbon_wipe" ||
+    t === "arched_stone_bridge_keystone_open"
   );
 }
 
@@ -469,6 +473,154 @@ export function compositeExtendedCinemaTransition(params: {
       drawNextDirect();
     }
   };
+
+  if (transition === "noria_waterwheel_radial_sweep") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const maxR = Math.hypot(W, H) * 0.72;
+    const startAng = -Math.PI * 0.5;
+    const endAng = startAng + e * Math.PI * 2;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, maxR, startAng, endAng);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const spokeAlpha = Math.sin(t * Math.PI) * 0.85;
+    if (spokeAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = spokeAlpha;
+      ctx.strokeStyle = "#FACC15";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(endAng) * maxR, cy + Math.sin(endAng) * maxR);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "zellij_eight_star_tessellation_reveal") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const maxR = Math.hypot(W, H) * 0.68;
+    const outerR = Math.max(20, e * maxR * 1.25);
+    const innerR = outerR * 0.64;
+
+    const traceEightStar = () => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const ang = (i * Math.PI) / 8 + (1 - e) * 0.36;
+        const r = i % 2 === 0 ? outerR : innerR;
+        const x = cx + Math.cos(ang) * r;
+        const y = cy + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    };
+
+    ctx.save();
+    traceEightStar();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const rimAlpha = Math.sin(t * Math.PI) * 0.86;
+    if (rimAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = rimAlpha;
+      ctx.strokeStyle = "#14B8A6";
+      ctx.lineWidth = 14;
+      traceEightStar();
+      ctx.stroke();
+      ctx.strokeStyle = "#FDE047";
+      ctx.lineWidth = 5;
+      traceEightStar();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "calligraphy_qalam_diagonal_ribbon_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const sweepX = -W * 0.35 + e * (W * 1.75);
+    const slant = W * 0.36;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(sweepX + slant, 0);
+    ctx.lineTo(sweepX, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const edgeAlpha = Math.sin(t * Math.PI) * 0.88;
+    if (edgeAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = edgeAlpha;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(sweepX + slant, 0);
+      ctx.lineTo(sweepX, H);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "arched_stone_bridge_keystone_open") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const archW = Math.max(24, e * W * 1.12);
+    const archH = Math.max(36, e * H * 1.32);
+
+    const tracePointedBridge = () => {
+      const topY = H - archH;
+      const shoulderY = topY + archH * 0.38;
+      ctx.beginPath();
+      ctx.moveTo(cx - archW, H);
+      ctx.lineTo(cx - archW, shoulderY);
+      ctx.quadraticCurveTo(cx - archW * 0.85, topY + archH * 0.1, cx, topY);
+      ctx.quadraticCurveTo(cx + archW * 0.85, topY + archH * 0.1, cx + archW, shoulderY);
+      ctx.lineTo(cx + archW, H);
+      ctx.closePath();
+    };
+
+    ctx.save();
+    tracePointedBridge();
+    ctx.clip();
+    drawNext();
+    ctx.restore();
+
+    const archAlpha = Math.sin(t * Math.PI) * 0.84;
+    if (archAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = archAlpha;
+      ctx.strokeStyle = "#F3C969";
+      ctx.lineWidth = 10;
+      tracePointedBridge();
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
 
   if (transition === "muqarnas_honeycomb_cascade_wipe") {
     const e = easeInOutCubic(t);

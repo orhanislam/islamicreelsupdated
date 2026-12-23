@@ -156,7 +156,7 @@ async function main() {
     ];
 
     const worldSet = new Set<Sabr2DWorldId>(ALL_SABR_2D_WORLDS);
-    assert.equal(ALL_SABR_2D_WORLDS.length, 208, "ALL_SABR_2D_WORLDS must contain all 208 living worlds");
+    assert.equal(ALL_SABR_2D_WORLDS.length, 232, "ALL_SABR_2D_WORLDS must contain all 232 living worlds");
 
     for (const sample of themeScripts) {
       const plan = await buildSabr2DStoryPlan({
@@ -877,8 +877,12 @@ async function main() {
             "hourglass_sand_curtain_dissolve",
             "cypress_arched_colonnade_part",
             "khatam_sixteen_star_bloom_iris",
+            "noria_waterwheel_radial_sweep",
+            "zellij_eight_star_tessellation_reveal",
+            "calligraphy_qalam_diagonal_ribbon_wipe",
+            "arched_stone_bridge_keystone_open",
           ] as const
-        )[idx % 30],
+        )[idx % 34],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];
@@ -886,7 +890,7 @@ async function main() {
     assert.deepEqual(
       sampleBeats.map((b) => b.worldId),
       [...ALL_SABR_2D_WORLDS],
-      "Test matrix must cover all 208 Sabr 2D worlds",
+      "Test matrix must cover all 232 Sabr 2D worlds",
     );
 
     const storyPlan: Sabr2DStoryPlan = {
@@ -2026,6 +2030,10 @@ async function main() {
       { worldId: "sabr_isfahan_shah_mosaic_cobalt_iwan", action: "tend_lantern_wick", prop: "brass_lantern_stand", cameraMove: "action_closeup_frame" },
       { worldId: "sabr_sinai_granite_summit_dawn_overlook", action: "inspect_compass_qibla", prop: "qibla_compass", cameraMove: "action_closeup_frame" },
       { worldId: "sabr_mediterranean_olive_press_stone_vault", action: "harvest_olive_basket", prop: "olive_harvest_basket", cameraMove: "hero_medium_focus" },
+      { worldId: "sabr_bukhara_kalyan_brick_arcade_twilight", action: "carve_wooden_rahle", prop: "carved_rahle_stand", cameraMove: "action_closeup_frame" },
+      { worldId: "sabr_sarajevo_bascarsija_sebilj_lantern_evening", action: "offer_warm_bread_basket", prop: "warm_bread_basket", cameraMove: "hero_medium_focus" },
+      { worldId: "sabr_mostar_stone_arch_river_mist_dawn", action: "mend_stone_courtyard_wall", prop: "mason_trowel_stone", cameraMove: "action_closeup_frame" },
+      { worldId: "sabr_tombouctou_sankore_earth_library_court", action: "carry_scholar_book_stack", prop: "scholar_book_stack", cameraMove: "hero_medium_focus" },
     ];
 
     for (let i = 0; i < newActionBeats.length; i++) {

@@ -1627,6 +1627,74 @@ function solveActingPoseLocal(params: {
       });
     }
 
+    case "luggage_zip_6ml_travel_tuck": {
+      // Hero tucks compact 6ml roll-on cleanly into charcoal travel pouch at chest/waist level
+      const tuck01 = smoothstep(clamp01((p - 0.08) / 0.58));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -174,
+        lowerSpine: 0.05,
+        upperSpine: 0.11,
+        headPitch: 0.18,
+        backFootX: -15,
+        frontFootX: 26,
+        backHandIK: { x: 38, y: -214 },
+        frontHandIK: { x: lerp(62, 46, tuck01), y: lerp(-234, -214, tuck01) },
+        chestTwist: 0.22,
+      });
+    }
+
+    case "velvet_rug_fold_edge_showcase": {
+      // Hero holds cleanly folded thick embossed velvet rug edge at chest level
+      const sway = Math.sin(t * 2.8) * 3.5;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.03,
+        upperSpine: 0.07,
+        headPitch: 0.12,
+        backFootX: -16,
+        frontFootX: 28,
+        backHandIK: { x: 36, y: -220 + sway },
+        frontHandIK: { x: 66, y: -222 + sway },
+        chestTwist: 0.24,
+      });
+    }
+
+    case "wrist_pulse_tap_scent_bloom": {
+      // Hero gently taps inner wrist pulse point cleanly forward of torso (0 head/face overlap!)
+      const pulseTap = Math.sin(t * 4.4) * 5;
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.03,
+        upperSpine: 0.06,
+        headPitch: 0.06,
+        backFootX: -14,
+        frontFootX: 26,
+        backHandIK: { x: 38, y: -224 },
+        frontHandIK: { x: 56 + pulseTap * 0.5, y: -228 + pulseTap * 0.4 },
+        chestTwist: 0.24,
+      });
+    }
+
+    case "duo_gift_bag_premium_handover": {
+      // Hero extends matte-obsidian & gold-foil gift bag forward smoothly
+      const offer01 = smoothstep(clamp01((p - 0.06) / 0.56));
+      return buildFromTargets({
+        offsetX: 0,
+        pelvisY: -175,
+        lowerSpine: 0.04,
+        upperSpine: 0.08,
+        headPitch: 0.08,
+        backFootX: -16,
+        frontFootX: 28,
+        backHandIK: { x: 26, y: -206 },
+        frontHandIK: { x: lerp(46, 68, offer01), y: lerp(-216, -224, offer01) },
+        chestTwist: 0.22,
+      });
+    }
+
     case "apply_rollon_wrist_closeup":
     case "apply_rollon_golden_aura":
     default: {
@@ -3911,6 +3979,152 @@ function drawActionPropsAndGags(
       clamp(rig.head.x + 58, 260, 720),
       rig.head.y - 104,
       shot.gagBadgeBg || "🎁 −2 € за всеки следващ продукт!",
+      "#102B20",
+      "#86EFAC",
+      "#22C55E",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "luggage_zip_6ml_travel_tuck") {
+    // Sleek charcoal travel pouch held in back hand while front hand tucks compact 6ml amber roll-on cleanly inside
+    const px = rig.backHand.x + 6;
+    const py = rig.backHand.y + 8;
+    const vx = rig.frontHand.x + 4;
+    const vy = rig.frontHand.y;
+    ctx.save();
+    ctx.fillStyle = "#1E293B";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(px - 28, py - 18, 56, 38, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#EAB308";
+    ctx.fillRect(px - 22, py - 14, 44, 5);
+    // Compact 6ml amber roll-on slipping smoothly into organizer pouch
+    ctx.fillStyle = "#D97706";
+    ctx.beginPath();
+    ctx.roundRect(vx - 7, vy - 17, 14, 34, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(vx - 5, vy - 23, 10, 7);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "✈️ 6 ml • Не тече в багажа!",
+      "#1B2432",
+      "#BAE6FD",
+      "#38BDF8",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "velvet_rug_fold_edge_showcase") {
+    // Cleanly folded thick embossed emerald-and-gold velvet rug edge held forward at chest height
+    const rx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 12;
+    const ry = (rig.backHand.y + rig.frontHand.y) * 0.5 + 4;
+    ctx.save();
+    ctx.fillStyle = "#0F5132";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(rx - 36, ry - 20, 72, 42, 10);
+    ctx.fill();
+    ctx.stroke();
+    // Stitched golden decorative piping & plush folded velvet edge thickness
+    ctx.strokeStyle = "#FACC15";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(rx - 28, ry - 12, 56, 26);
+    ctx.fillStyle = "#166534";
+    ctx.fillRect(rx - 34, ry + 12, 68, 8);
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 58, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🛋️ Плътно кадифе • 14 €!",
+      "#102B20",
+      "#FDE68A",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "wrist_pulse_tap_scent_bloom") {
+    // Clean inner-wrist roll-on pulse point bloom strictly forward of torso (0 overlap with blank head!)
+    const wx = rig.frontHand.x + 12;
+    const wy = rig.frontHand.y;
+    ctx.save();
+    ctx.fillStyle = "#B45309";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(wx - 7, wy - 16, 14, 32, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FEF08A";
+    ctx.fillRect(wx - 5, wy - 22, 10, 7);
+    // Warm golden aroma ripples blooming strictly forward of wrist
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.78)";
+    ctx.lineWidth = 2.6;
+    for (let r = 0; r < 3; r++) {
+      const rad = 14 + r * 11 + Math.sin(localSec * 4.2 + r) * 3;
+      ctx.beginPath();
+      ctx.arc(wx + 20, wy, rad, -0.7, 0.7);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 56, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "💧 100% масло • 0% спирт!",
+      "#1F1914",
+      "#FFE0A3",
+      "#C59B5F",
+      pop,
+      displayFont,
+    );
+  } else if (actionId === "duo_gift_bag_premium_handover") {
+    // Sleek matte-obsidian & gold-foil gift bag extended forward showcasing automatic -2 EUR bundle savings
+    const gx = rig.frontHand.x + 10;
+    const gy = rig.frontHand.y + 22;
+    ctx.save();
+    // Braided gold cord handle loops resting cleanly in front hand
+    ctx.strokeStyle = "#FACC15";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(gx, gy - 26, 13, Math.PI, 0);
+    ctx.stroke();
+    // Matte-charcoal luxury boutique gift bag body
+    ctx.fillStyle = "#18181B";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(gx - 28, gy - 24, 56, 62, 6);
+    ctx.fill();
+    ctx.stroke();
+    // Crisp gold foil band & minimal geometric diamond seal (0 religious symbols!)
+    ctx.fillStyle = "#FACC15";
+    ctx.fillRect(gx - 28, gy + 2, 56, 8);
+    ctx.beginPath();
+    ctx.moveTo(gx, gy - 12);
+    ctx.lineTo(gx + 9, gy - 3);
+    ctx.lineTo(gx, gy + 6);
+    ctx.lineTo(gx - 9, gy - 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
+    drawComicPillBadge(
+      ctx,
+      clamp(rig.head.x + 58, 260, 720),
+      rig.head.y - 104,
+      shot.gagBadgeBg || "🎁 Готов подарък • −2 € за 2-ри!",
       "#102B20",
       "#86EFAC",
       "#22C55E",
