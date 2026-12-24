@@ -1475,415 +1475,518 @@ function solveActingPoseLocal(params: {
     }
 
     case "trio_gift_tray_minus4_reveal": {
-      // Hero presents neat cedar gift tray holding three 6ml roll-on bottles with −4 € automatic savings!
-      const bob = Math.sin(t * 3.2) * 3;
+      // Hero lifts cedar gift tray holding three 6ml roll-on bottles with proud presentation arc
+      const reveal01 = smootherstep(clamp01((p - 0.06) / 0.56));
+      const arc = Math.sin(reveal01 * Math.PI);
+      const bob = Math.sin(t * 3.0) * 3.5;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.04,
-        upperSpine: 0.08,
-        headPitch: 0.14,
+        offsetX: lerp(-4, 6, reveal01),
+        pelvisY: -174 + arc * 5,
+        lowerSpine: lerp(0.08, 0.02, reveal01),
+        upperSpine: lerp(0.14, 0.05, reveal01),
+        headPitch: lerp(0.20, 0.06, reveal01) + Math.sin(t * 2.4) * 0.03,
         backFootX: -16,
-        frontFootX: 26,
-        backHandIK: { x: 40, y: -222 + bob },
-        frontHandIK: { x: 62, y: -222 + bob },
-        chestTwist: 0.22,
+        frontFootX: 28,
+        backHandIK: { x: lerp(34, 46, reveal01), y: lerp(-204, -228, reveal01) + bob },
+        frontHandIK: { x: lerp(52, 72, reveal01), y: lerp(-204, -230, reveal01) + bob },
+        coatSwing: 0.08 + arc * 0.14,
+        chestTwist: lerp(0.16, 0.28, reveal01),
       });
     }
 
     case "amber_drop_oil_viscosity_tilt": {
-      // Hero tilts crystal 6ml perfume oil vial between both hands at chest level showing thick alcohol-free oil!
-      const tiltWave = Math.sin(t * 2.8) * 5;
+      // Hero lifts and tilts crystal 6ml perfume oil vial cleanly at chest level showing rich golden oil
+      const lift01 = smootherstep(clamp01((p - 0.05) / 0.45));
+      const tiltWave = Math.sin(t * 3.2) * 10;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.04,
-        upperSpine: 0.08,
-        headPitch: 0.18,
+        offsetX: Math.sin(t * 1.6) * 3,
+        pelvisY: -174 + Math.abs(tiltWave) * 0.35,
+        lowerSpine: 0.04 + tiltWave * 0.004,
+        upperSpine: 0.08 + tiltWave * 0.006,
+        headPitch: lerp(0.24, 0.14, lift01) + tiltWave * 0.006,
         backFootX: -16,
         frontFootX: 26,
-        backHandIK: { x: 40, y: -232 + tiltWave },
-        frontHandIK: { x: 64, y: -232 - tiltWave },
-        chestTwist: 0.24,
+        backHandIK: { x: lerp(34, 42, lift01), y: lerp(-212, -234, lift01) + tiltWave * 0.7 },
+        frontHandIK: { x: lerp(54, 68, lift01), y: lerp(-214, -236, lift01) - tiltWave * 0.7 },
+        coatSwing: 0.08 + tiltWave * 0.01,
+        chestTwist: 0.24 + tiltWave * 0.008,
       });
     }
 
     case "desk_organizer_6ml_stand_place": {
-      // Hero places sleek 6ml roll-on upright into a walnut desk valet tray at waist/chest level
-      const place01 = smoothstep(clamp01((p - 0.08) / 0.62));
+      // Hero lowers sleek 6ml roll-on cleanly into walnut desk valet tray then lifts hand proudly
+      const place01 = smootherstep(clamp01((p - 0.08) / 0.54));
+      const settle01 = smootherstep(clamp01((p - 0.64) / 0.30));
+      const dip = Math.sin(place01 * Math.PI);
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -174,
-        lowerSpine: lerp(0.08, 0.04, place01),
-        upperSpine: lerp(0.14, 0.08, place01),
-        headPitch: 0.20,
+        offsetX: lerp(-3, 5, place01),
+        pelvisY: -174 + dip * 7,
+        lowerSpine: lerp(0.11, 0.03, settle01) + dip * 0.05,
+        upperSpine: lerp(0.18, 0.06, settle01) + dip * 0.07,
+        headPitch: lerp(0.26, 0.10, settle01),
         backFootX: -16,
-        frontFootX: 26,
-        backHandIK: { x: 36, y: -206 },
-        frontHandIK: { x: lerp(48, 62, place01), y: lerp(-244, -214, place01) },
-        chestTwist: 0.22,
+        frontFootX: 28,
+        backHandIK: { x: 38, y: -206 + dip * 4 },
+        frontHandIK: {
+          x: lerp(44, 68, place01) - settle01 * 12,
+          y: lerp(-248, -206, place01) - settle01 * 22,
+        },
+        coatSwing: 0.06 + dip * 0.16,
+        chestTwist: lerp(0.20, 0.28, place01),
       });
     }
 
     case "velvet_rug_embossed_pile_touch": {
-      // Hero presses palm gently across thick embossed velvet rug pile showing dense cushioned rebound
-      const press = Math.sin(t * 4.2) * 5;
+      // Hero leans gently and presses palm rhythmically across plush embossed velvet rug pile
+      const lean01 = smootherstep(clamp01((p - 0.06) / 0.42));
+      const press = Math.sin(t * 4.4) * 9;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -170,
-        lowerSpine: 0.12,
-        upperSpine: 0.20,
-        headPitch: 0.26,
+        offsetX: lerp(-3, 6, lean01),
+        pelvisY: -168 + Math.max(0, press) * 0.65,
+        lowerSpine: lerp(0.08, 0.16, lean01) + press * 0.004,
+        upperSpine: lerp(0.14, 0.24, lean01) + press * 0.006,
+        headPitch: lerp(0.18, 0.28, lean01) + press * 0.005,
         backFootX: -18,
         frontFootX: 28,
-        backHandIK: { x: 34, y: -204 },
-        frontHandIK: { x: 62 + press * 0.6, y: -200 + press },
-        chestTwist: 0.20,
+        backHandIK: { x: 36, y: -204 },
+        frontHandIK: { x: lerp(52, 68, lean01) + press * 0.6, y: -200 + press },
+        coatSwing: 0.10 + Math.abs(press) * 0.014,
+        chestTwist: 0.22 + press * 0.006,
       });
     }
 
     case "courier_preview_checkmark_nod": {
-      // Hero holds open inspection parcel box at chest height confirming "Преглед преди плащане" with confident nod
-      const nod = Math.sin(t * 3.8) * 0.05;
+      // Hero lifts open courier parcel inspection box and gives an unmistakable assured approval nod
+      const lift01 = smootherstep(clamp01((p - 0.06) / 0.44));
+      const nodPhase = clamp01((p - 0.36) / 0.56);
+      const nod = Math.sin(nodPhase * Math.PI * 3) * 0.09 * Math.sin(nodPhase * Math.PI);
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.03,
-        upperSpine: 0.07,
-        headPitch: 0.12 + nod,
+        offsetX: lerp(-3, 4, lift01),
+        pelvisY: -174 - Math.sin(lift01 * Math.PI) * 3,
+        lowerSpine: lerp(0.07, 0.03, lift01),
+        upperSpine: lerp(0.12, 0.06, lift01),
+        headPitch: lerp(0.20, 0.10, lift01) + nod,
         backFootX: -16,
-        frontFootX: 26,
-        backHandIK: { x: 38, y: -220 },
-        frontHandIK: { x: 62, y: -224 },
-        chestTwist: 0.22,
+        frontFootX: 27,
+        backHandIK: { x: lerp(34, 42, lift01), y: lerp(-208, -224, lift01) },
+        frontHandIK: { x: lerp(54, 68, lift01), y: lerp(-210, -230, lift01) },
+        coatSwing: 0.08 + lift01 * 0.08,
+        chestTwist: lerp(0.18, 0.26, lift01),
       });
     }
 
     case "pulse_point_neck_rollon_glide": {
-      // Hero glides sleek 6ml roll-on cleanly at collar/shoulder pulse-point level (clear of blank face!)
-      const glide = Math.sin(t * 4.5) * 6;
+      // Hero lifts 6ml roll-on in smooth glide along collar pulse point (cleanly clear of blank head!)
+      const lift01 = smootherstep(clamp01((p - 0.05) / 0.40));
+      const glide = Math.sin(t * 4.8) * 9;
       return buildFromTargets({
         offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.03,
-        upperSpine: 0.06,
-        headPitch: -0.04,
+        pelvisY: -175 + Math.sin(t * 2.4) * 2.2,
+        lowerSpine: lerp(0.06, 0.02, lift01),
+        upperSpine: lerp(0.10, 0.05, lift01),
+        headPitch: lerp(0.10, -0.06, lift01) + Math.sin(t * 2.4) * 0.03,
         backFootX: -15,
         frontFootX: 26,
-        backHandIK: { x: 30, y: -214 },
-        frontHandIK: { x: 46 + glide * 0.5, y: -244 + glide * 0.4 },
-        chestTwist: 0.24,
+        backHandIK: { x: 28, y: lerp(-204, -218, lift01) },
+        frontHandIK: {
+          x: lerp(54, 46, lift01) + glide * 0.65,
+          y: lerp(-214, -242, lift01) + glide * 0.4,
+        },
+        coatSwing: 0.08 + Math.abs(glide) * 0.01,
+        chestTwist: lerp(0.18, 0.28, lift01),
       });
     }
 
     case "velvet_rug_corner_grip_test": {
-      // Hero tilts corner of embossed velvet rug gently at waist height showing silicone non-slip backing dots
-      const lift = smoothstep(clamp01((p - 0.08) / 0.55));
+      // Hero leans down and peels back corner of velvet rug to demonstrate silicone anti-slip dots
+      const lift = smootherstep(clamp01((p - 0.08) / 0.56));
+      const wiggle = Math.sin(t * 4.0) * 4 * lift;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -171,
-        lowerSpine: 0.10,
-        upperSpine: 0.18,
-        headPitch: 0.24,
+        offsetX: lerp(-4, 6, lift),
+        pelvisY: lerp(-174, -162, lift),
+        lowerSpine: lerp(0.06, 0.16, lift),
+        upperSpine: lerp(0.12, 0.24, lift),
+        headPitch: lerp(0.16, 0.28, lift),
         backFootX: -18,
-        frontFootX: 28,
-        backHandIK: { x: 38, y: -206 },
-        frontHandIK: { x: lerp(54, 68, lift), y: lerp(-196, -220, lift) },
-        chestTwist: 0.22,
+        frontFootX: 29,
+        backHandIK: { x: 38, y: lerp(-208, -196, lift) },
+        frontHandIK: { x: lerp(48, 72, lift) + wiggle, y: lerp(-192, -226, lift) },
+        coatSwing: 0.08 + lift * 0.16,
+        chestTwist: lerp(0.18, 0.28, lift),
       });
     }
 
     case "coat_pocket_6ml_quick_draw": {
-      // Hero draws featherlight 6ml roll-on smoothly upward from coat pocket to chest showcase
-      const draw01 = smoothstep(clamp01((p - 0.06) / 0.58));
+      // Hero anticipates at pocket then smoothly draws compact 6ml roll-on into confident chest showcase
+      const draw01 = smootherstep(clamp01((p - 0.08) / 0.56));
+      const popArc = Math.sin(draw01 * Math.PI);
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.04,
-        upperSpine: 0.08,
-        headPitch: lerp(0.18, 0.06, draw01),
-        backFootX: -14,
-        frontFootX: 26,
-        backHandIK: { x: 24, y: -194 },
-        frontHandIK: { x: lerp(34, 60, draw01), y: lerp(-188, -236, draw01) },
-        chestTwist: 0.22,
+        offsetX: lerp(-4, 5, draw01),
+        pelvisY: -175 + popArc * 5,
+        lowerSpine: lerp(0.08, 0.02, draw01),
+        upperSpine: lerp(0.14, 0.05, draw01),
+        headPitch: lerp(0.24, 0.02, draw01),
+        backFootX: -15,
+        frontFootX: 27,
+        backHandIK: { x: 24, y: lerp(-192, -206, draw01) },
+        frontHandIK: {
+          x: lerp(28, 66, draw01) + popArc * 8,
+          y: lerp(-180, -242, draw01),
+        },
+        coatSwing: 0.08 + popArc * 0.20,
+        chestTwist: lerp(0.16, 0.30, draw01),
       });
     }
 
     case "gift_ribbon_duo_box_tie": {
-      // Hero presents twin gift boxes bound with crisp golden ribbon highlighting automatic -2 EUR bundle savings
+      // Hero pulls golden gift ribbon smooth and presents twin gift boxes forward proudly
+      const tie01 = smootherstep(clamp01((p - 0.06) / 0.54));
+      const present01 = smootherstep(clamp01((p - 0.58) / 0.34));
       const liftWave = Math.sin(t * 3.0) * 4;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.03,
-        upperSpine: 0.07,
-        headPitch: 0.10,
+        offsetX: lerp(-3, 6, present01),
+        pelvisY: -174 + Math.sin(tie01 * Math.PI) * 4,
+        lowerSpine: lerp(0.08, 0.03, present01),
+        upperSpine: lerp(0.14, 0.06, present01),
+        headPitch: lerp(0.22, 0.06, present01),
         backFootX: -16,
-        frontFootX: 26,
-        backHandIK: { x: 38, y: -222 + liftWave * 0.5 },
-        frontHandIK: { x: 64, y: -226 + liftWave * 0.5 },
-        chestTwist: 0.24,
+        frontFootX: 27,
+        backHandIK: { x: lerp(34, 44, tie01), y: lerp(-212, -226, present01) + liftWave * 0.5 },
+        frontHandIK: { x: lerp(52, 72, tie01), y: lerp(-214, -234, present01) + liftWave * 0.5 },
+        coatSwing: 0.08 + Math.sin(tie01 * Math.PI) * 0.14,
+        chestTwist: lerp(0.18, 0.28, tie01),
       });
     }
 
     case "luggage_zip_6ml_travel_tuck": {
-      // Hero tucks compact 6ml roll-on cleanly into charcoal travel pouch at chest/waist level
-      const tuck01 = smoothstep(clamp01((p - 0.08) / 0.58));
+      // Hero drops 6ml roll-on cleanly into travel pouch and sweeps zipper shut with weight shift
+      const tuck01 = smootherstep(clamp01((p - 0.06) / 0.52));
+      const zip01 = smootherstep(clamp01((p - 0.56) / 0.34));
+      const dip = Math.sin(tuck01 * Math.PI);
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -174,
-        lowerSpine: 0.05,
-        upperSpine: 0.11,
-        headPitch: 0.18,
+        offsetX: lerp(-3, 4, tuck01),
+        pelvisY: -174 + dip * 6,
+        lowerSpine: lerp(0.09, 0.04, zip01) + dip * 0.04,
+        upperSpine: lerp(0.15, 0.07, zip01) + dip * 0.06,
+        headPitch: lerp(0.24, 0.12, zip01),
         backFootX: -15,
-        frontFootX: 26,
-        backHandIK: { x: 38, y: -214 },
-        frontHandIK: { x: lerp(62, 46, tuck01), y: lerp(-234, -214, tuck01) },
-        chestTwist: 0.22,
+        frontFootX: 27,
+        backHandIK: { x: 38, y: -214 + dip * 4 },
+        frontHandIK: {
+          x: lerp(66, 44, tuck01) + zip01 * 24,
+          y: lerp(-242, -210, tuck01) - zip01 * 6,
+        },
+        coatSwing: 0.08 + dip * 0.15,
+        chestTwist: lerp(0.26, 0.18, tuck01) + zip01 * 0.10,
       });
     }
 
     case "velvet_rug_fold_edge_showcase": {
-      // Hero holds cleanly folded thick embossed velvet rug edge at chest level
-      const sway = Math.sin(t * 2.8) * 3.5;
+      // Hero lifts folded plush velvet rug edge and gently flexes it to show thick cushioned pile
+      const show01 = smootherstep(clamp01((p - 0.06) / 0.50));
+      const sway = Math.sin(t * 3.0) * 6;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.03,
-        upperSpine: 0.07,
-        headPitch: 0.12,
+        offsetX: lerp(-3, 5, show01),
+        pelvisY: -174 + Math.sin(show01 * Math.PI) * 4,
+        lowerSpine: lerp(0.08, 0.03, show01),
+        upperSpine: lerp(0.13, 0.06, show01),
+        headPitch: lerp(0.20, 0.08, show01) + sway * 0.004,
         backFootX: -16,
         frontFootX: 28,
-        backHandIK: { x: 36, y: -220 + sway },
-        frontHandIK: { x: 66, y: -222 + sway },
-        chestTwist: 0.24,
+        backHandIK: { x: lerp(32, 40, show01), y: lerp(-206, -226, show01) + sway * 0.7 },
+        frontHandIK: { x: lerp(58, 72, show01), y: lerp(-208, -230, show01) - sway * 0.5 },
+        coatSwing: 0.08 + Math.abs(sway) * 0.012,
+        chestTwist: lerp(0.18, 0.28, show01),
       });
     }
 
     case "wrist_pulse_tap_scent_bloom": {
-      // Hero gently taps inner wrist pulse point cleanly forward of torso (0 head/face overlap!)
-      const pulseTap = Math.sin(t * 4.4) * 5;
+      // Hero lifts wrists smoothly forward and taps pulse point as warm golden bloom radiates
+      const raise01 = smootherstep(clamp01((p - 0.05) / 0.42));
+      const pulseTap = Math.sin(t * 4.8) * 8;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.03,
-        upperSpine: 0.06,
-        headPitch: 0.06,
+        offsetX: lerp(-2, 4, raise01),
+        pelvisY: -175 + Math.sin(raise01 * Math.PI) * 3,
+        lowerSpine: lerp(0.06, 0.02, raise01),
+        upperSpine: lerp(0.10, 0.05, raise01),
+        headPitch: lerp(0.14, 0.04, raise01) + pulseTap * 0.004,
         backFootX: -14,
         frontFootX: 26,
-        backHandIK: { x: 38, y: -224 },
-        frontHandIK: { x: 56 + pulseTap * 0.5, y: -228 + pulseTap * 0.4 },
-        chestTwist: 0.24,
+        backHandIK: { x: lerp(32, 42, raise01), y: lerp(-208, -228, raise01) },
+        frontHandIK: {
+          x: lerp(46, 60, raise01) + pulseTap * 0.7,
+          y: lerp(-212, -232, raise01) + pulseTap * 0.5,
+        },
+        coatSwing: 0.08 + Math.abs(pulseTap) * 0.01,
+        chestTwist: lerp(0.18, 0.28, raise01),
       });
     }
 
     case "duo_gift_bag_premium_handover": {
-      // Hero extends matte-obsidian & gold-foil gift bag forward smoothly
-      const offer01 = smoothstep(clamp01((p - 0.06) / 0.56));
+      // Hero steps weight smoothly forward extending obsidian-gold gift bag with generous bow
+      const offer01 = smootherstep(clamp01((p - 0.06) / 0.58));
+      const arc = Math.sin(offer01 * Math.PI);
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.04,
-        upperSpine: 0.08,
-        headPitch: 0.08,
-        backFootX: -16,
-        frontFootX: 28,
-        backHandIK: { x: 26, y: -206 },
-        frontHandIK: { x: lerp(46, 68, offer01), y: lerp(-216, -224, offer01) },
-        chestTwist: 0.22,
+        offsetX: lerp(-5, 9, offer01),
+        pelvisY: -174 + arc * 5,
+        lowerSpine: lerp(0.03, 0.09, offer01),
+        upperSpine: lerp(0.06, 0.14, offer01),
+        headPitch: lerp(0.06, 0.14, offer01),
+        backFootX: -18,
+        frontFootX: 30,
+        backHandIK: { x: 24, y: lerp(-202, -214, offer01) },
+        frontHandIK: {
+          x: lerp(42, 74, offer01),
+          y: lerp(-208, -232, offer01) - arc * 6,
+        },
+        coatSwing: 0.08 + arc * 0.18,
+        chestTwist: lerp(0.16, 0.30, offer01),
       });
     }
 
     case "wrist_dab_scent_trail_wave": {
-      const glide = Math.sin(t * 4.4) * 7;
+      const lift01 = smootherstep(clamp01((p - 0.05) / 0.42));
+      const glide = Math.sin(t * 4.8) * 10;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.04,
-        upperSpine: 0.08,
-        headPitch: 0.14,
+        offsetX: lerp(-2, 4, lift01),
+        pelvisY: -175 + Math.sin(t * 2.4) * 2.4,
+        lowerSpine: lerp(0.07, 0.03, lift01),
+        upperSpine: lerp(0.12, 0.06, lift01),
+        headPitch: lerp(0.20, 0.10, lift01),
         backFootX: -15,
         frontFootX: 26,
-        backHandIK: { x: 44, y: -214 },
-        frontHandIK: { x: 52 + glide * 0.5, y: -222 + glide * 0.35 },
-        chestTwist: 0.24,
+        backHandIK: { x: lerp(38, 46, lift01), y: lerp(-204, -220, lift01) },
+        frontHandIK: {
+          x: lerp(46, 56, lift01) + glide * 0.7,
+          y: lerp(-210, -228, lift01) + glide * 0.45,
+        },
+        coatSwing: 0.08 + Math.abs(glide) * 0.01,
+        chestTwist: lerp(0.18, 0.28, lift01),
       });
     }
 
     case "travel_dopp_kit_6ml_tuck": {
-      const tuck01 = smoothstep(clamp01((p - 0.08) / 0.58));
+      const tuck01 = smootherstep(clamp01((p - 0.08) / 0.56));
+      const dip = Math.sin(tuck01 * Math.PI);
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -174,
-        lowerSpine: 0.05,
-        upperSpine: 0.10,
-        headPitch: 0.18,
+        offsetX: lerp(-3, 4, tuck01),
+        pelvisY: -174 + dip * 6,
+        lowerSpine: lerp(0.09, 0.04, tuck01) + dip * 0.05,
+        upperSpine: lerp(0.15, 0.07, tuck01) + dip * 0.06,
+        headPitch: lerp(0.24, 0.12, tuck01),
         backFootX: -16,
-        frontFootX: 26,
-        backHandIK: { x: 42, y: -208 },
-        frontHandIK: { x: lerp(64, 52, tuck01), y: lerp(-234, -214, tuck01) },
-        chestTwist: 0.22,
+        frontFootX: 27,
+        backHandIK: { x: 42, y: -208 + dip * 4 },
+        frontHandIK: {
+          x: lerp(68, 48, tuck01) + dip * 8,
+          y: lerp(-242, -210, tuck01),
+        },
+        coatSwing: 0.08 + dip * 0.14,
+        chestTwist: lerp(0.26, 0.18, tuck01),
       });
     }
 
     case "velvet_rug_plush_press_rebound": {
-      const press = Math.sin(t * 3.4) * 5;
+      const lean01 = smootherstep(clamp01((p - 0.06) / 0.42));
+      const press = Math.sin(t * 3.8) * 9;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -172,
-        lowerSpine: 0.08,
-        upperSpine: 0.16,
-        headPitch: 0.22,
+        offsetX: lerp(-3, 6, lean01),
+        pelvisY: -170 + Math.max(0, press) * 0.65,
+        lowerSpine: lerp(0.06, 0.13, lean01) + press * 0.004,
+        upperSpine: lerp(0.12, 0.21, lean01) + press * 0.006,
+        headPitch: lerp(0.16, 0.26, lean01),
         backFootX: -17,
         frontFootX: 28,
-        backHandIK: { x: 40, y: -206 },
-        frontHandIK: { x: 58, y: -216 + press },
-        chestTwist: 0.22,
+        backHandIK: { x: 40, y: -204 },
+        frontHandIK: { x: lerp(52, 66, lean01) + press * 0.4, y: -214 + press },
+        coatSwing: 0.09 + Math.abs(press) * 0.012,
+        chestTwist: 0.22 + press * 0.006,
       });
     }
 
     case "three_bottle_gift_fan_display": {
-      const liftWave = Math.sin(t * 2.8) * 4;
+      const fan01 = smootherstep(clamp01((p - 0.06) / 0.56));
+      const liftWave = Math.sin(t * 3.0) * 5;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.03,
-        upperSpine: 0.06,
-        headPitch: 0.08,
+        offsetX: lerp(-4, 6, fan01),
+        pelvisY: -174 + Math.sin(fan01 * Math.PI) * 4,
+        lowerSpine: lerp(0.07, 0.02, fan01),
+        upperSpine: lerp(0.12, 0.05, fan01),
+        headPitch: lerp(0.16, 0.04, fan01),
         backFootX: -16,
-        frontFootX: 26,
-        backHandIK: { x: 38, y: -222 + liftWave * 0.5 },
-        frontHandIK: { x: 64, y: -228 + liftWave * 0.5 },
-        chestTwist: 0.24,
+        frontFootX: 28,
+        backHandIK: { x: lerp(34, 42, fan01), y: lerp(-206, -228, fan01) + liftWave * 0.5 },
+        frontHandIK: { x: lerp(54, 72, fan01), y: lerp(-210, -234, fan01) + liftWave * 0.5 },
+        coatSwing: 0.08 + Math.sin(fan01 * Math.PI) * 0.14,
+        chestTwist: lerp(0.18, 0.28, fan01),
       });
     }
 
     case "car_console_6ml_pocket_stash": {
-      const slide01 = smoothstep(clamp01((p - 0.08) / 0.56));
+      const slide01 = smootherstep(clamp01((p - 0.08) / 0.56));
+      const dip = Math.sin(slide01 * Math.PI);
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -174,
-        lowerSpine: 0.05,
-        upperSpine: 0.10,
-        headPitch: 0.16,
+        offsetX: lerp(-3, 5, slide01),
+        pelvisY: -174 + dip * 6,
+        lowerSpine: lerp(0.09, 0.04, slide01) + dip * 0.04,
+        upperSpine: lerp(0.15, 0.07, slide01) + dip * 0.06,
+        headPitch: lerp(0.22, 0.10, slide01),
         backFootX: -15,
-        frontFootX: 26,
-        backHandIK: { x: 40, y: -212 },
-        frontHandIK: { x: lerp(64, 48, slide01), y: lerp(-230, -214, slide01) },
-        chestTwist: 0.22,
+        frontFootX: 27,
+        backHandIK: { x: 40, y: -210 + dip * 4 },
+        frontHandIK: {
+          x: lerp(68, 46, slide01) + dip * 6,
+          y: lerp(-238, -210, slide01),
+        },
+        coatSwing: 0.08 + dip * 0.14,
+        chestTwist: lerp(0.26, 0.18, slide01),
       });
     }
 
     case "velvet_rug_anti_slip_backing_flip": {
-      const flipWave = Math.sin(t * 2.6) * 4;
+      const flip01 = smootherstep(clamp01((p - 0.06) / 0.54));
+      const flipWave = Math.sin(t * 3.0) * 7;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.04,
-        upperSpine: 0.08,
-        headPitch: 0.14,
+        offsetX: lerp(-3, 5, flip01),
+        pelvisY: -174 + Math.sin(flip01 * Math.PI) * 5,
+        lowerSpine: lerp(0.09, 0.04, flip01),
+        upperSpine: lerp(0.15, 0.08, flip01),
+        headPitch: lerp(0.22, 0.12, flip01) + flipWave * 0.005,
         backFootX: -16,
         frontFootX: 28,
-        backHandIK: { x: 38, y: -222 + flipWave * 0.5 },
-        frontHandIK: { x: 66, y: -214 - flipWave * 0.5 },
-        chestTwist: 0.24,
+        backHandIK: { x: lerp(34, 42, flip01), y: -220 + flipWave * 0.7 },
+        frontHandIK: { x: lerp(58, 72, flip01), y: -214 - flipWave * 0.8 },
+        coatSwing: 0.09 + Math.abs(flipWave) * 0.012,
+        chestTwist: lerp(0.18, 0.28, flip01),
       });
     }
 
     case "jacket_lapel_scent_trail_check": {
-      const checkWave = Math.sin(t * 3.8) * 4;
+      const check01 = smootherstep(clamp01((p - 0.06) / 0.46));
+      const checkWave = Math.sin(t * 4.2) * 7;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.02,
-        upperSpine: 0.05,
-        headPitch: 0.04,
+        offsetX: lerp(-2, 4, check01),
+        pelvisY: -175 + Math.sin(t * 2.4) * 2.4,
+        lowerSpine: lerp(0.06, 0.02, check01),
+        upperSpine: lerp(0.10, 0.04, check01),
+        headPitch: lerp(0.12, 0.02, check01) + Math.sin(t * 2.6) * 0.035,
         backFootX: -14,
         frontFootX: 26,
-        backHandIK: { x: 26, y: -206 },
-        frontHandIK: { x: 48 + checkWave * 0.4, y: -234 + checkWave * 0.3 },
-        chestTwist: 0.22,
+        backHandIK: { x: 26, y: lerp(-198, -210, check01) },
+        frontHandIK: {
+          x: lerp(38, 54, check01) + checkWave * 0.6,
+          y: lerp(-216, -238, check01) + checkWave * 0.45,
+        },
+        coatSwing: 0.08 + Math.abs(checkWave) * 0.012,
+        chestTwist: lerp(0.18, 0.28, check01),
       });
     }
 
     case "unbox_nur_pazar_courier_parcel": {
-      const open01 = smoothstep(clamp01((p - 0.06) / 0.58));
+      const open01 = smootherstep(clamp01((p - 0.06) / 0.58));
+      const liftArc = Math.sin(open01 * Math.PI);
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -174,
-        lowerSpine: 0.04,
-        upperSpine: 0.09,
-        headPitch: 0.16,
+        offsetX: lerp(-4, 5, open01),
+        pelvisY: -174 + liftArc * 5,
+        lowerSpine: lerp(0.10, 0.03, open01),
+        upperSpine: lerp(0.16, 0.06, open01),
+        headPitch: lerp(0.24, 0.10, open01),
         backFootX: -16,
-        frontFootX: 27,
-        backHandIK: { x: 42, y: -212 },
-        frontHandIK: { x: lerp(52, 64, open01), y: lerp(-216, -238, open01) },
-        chestTwist: 0.24,
+        frontFootX: 28,
+        backHandIK: { x: lerp(38, 44, open01), y: lerp(-206, -216, open01) },
+        frontHandIK: {
+          x: lerp(48, 70, open01),
+          y: lerp(-210, -246, open01) - liftArc * 6,
+        },
+        coatSwing: 0.08 + liftArc * 0.16,
+        chestTwist: lerp(0.18, 0.28, open01),
       });
     }
 
     case "collar_point_6ml_touch_refresh": {
-      const dab = Math.sin(t * 4.2) * 5;
+      const lift01 = smootherstep(clamp01((p - 0.05) / 0.42));
+      const dab = Math.sin(t * 4.4) * 8;
       return buildFromTargets({
         offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.03,
-        upperSpine: 0.06,
-        headPitch: 0.06,
+        pelvisY: -175 + Math.sin(t * 2.4) * 2.2,
+        lowerSpine: lerp(0.06, 0.02, lift01),
+        upperSpine: lerp(0.10, 0.05, lift01),
+        headPitch: lerp(0.12, 0.02, lift01) + Math.sin(t * 2.5) * 0.03,
         backFootX: -15,
         frontFootX: 26,
-        backHandIK: { x: 26, y: -194 },
-        frontHandIK: { x: 46 + dab * 0.4, y: -242 + dab * 0.35 },
-        chestTwist: 0.22,
+        backHandIK: { x: 26, y: -198 },
+        frontHandIK: {
+          x: lerp(54, 46, lift01) + dab * 0.6,
+          y: lerp(-214, -242, lift01) + dab * 0.4,
+        },
+        coatSwing: 0.08 + Math.abs(dab) * 0.01,
+        chestTwist: lerp(0.18, 0.28, lift01),
       });
     }
 
     case "gift_velvet_pouch_6ml_drawstring_pull": {
-      const pull01 = smoothstep(clamp01((p - 0.10) / 0.55));
+      const pull01 = smootherstep(clamp01((p - 0.08) / 0.58));
+      const pullArc = Math.sin(pull01 * Math.PI);
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -174,
-        lowerSpine: 0.05,
-        upperSpine: 0.09,
-        headPitch: 0.16,
+        offsetX: lerp(-3, 5, pull01),
+        pelvisY: -174 + pullArc * 5,
+        lowerSpine: lerp(0.09, 0.04, pull01),
+        upperSpine: lerp(0.15, 0.07, pull01),
+        headPitch: lerp(0.22, 0.10, pull01),
         backFootX: -16,
-        frontFootX: 26,
-        backHandIK: { x: 42, y: -214 },
-        frontHandIK: { x: lerp(54, 68, pull01), y: lerp(-222, -234, pull01) },
-        chestTwist: 0.24,
+        frontFootX: 27,
+        backHandIK: { x: lerp(42, 36, pull01), y: lerp(-210, -218, pull01) },
+        frontHandIK: {
+          x: lerp(48, 76, pull01),
+          y: lerp(-218, -240, pull01) - pullArc * 6,
+        },
+        coatSwing: 0.08 + pullArc * 0.16,
+        chestTwist: lerp(0.18, 0.30, pull01),
       });
     }
 
     case "velvet_rug_unroll_floor_smooth_glide": {
-      const unroll01 = smoothstep(clamp01((p - 0.08) / 0.62));
+      // Hero crouches smoothly & glides front hand forward as plush velvet rug unrolls flat across the floor!
+      const crouch01 = smootherstep(clamp01(p / 0.30));
+      const unroll01 = smootherstep(clamp01((p - 0.22) / 0.56));
+      const stand01 = smootherstep(clamp01((p - 0.78) / 0.22));
+      const lowFactor = crouch01 * (1 - stand01 * 0.85);
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -170,
-        lowerSpine: 0.09,
-        upperSpine: 0.17,
-        headPitch: 0.24,
-        backFootX: -18,
-        frontFootX: 28,
-        backHandIK: { x: 38, y: -206 },
-        frontHandIK: { x: lerp(52, 70, unroll01), y: lerp(-212, -204, unroll01) },
-        chestTwist: 0.22,
+        offsetX: lerp(-12, 16, unroll01),
+        pelvisY: lerp(-174, -112, lowFactor),
+        lowerSpine: lerp(0.06, 0.36, lowFactor),
+        upperSpine: lerp(0.10, 0.44, lowFactor),
+        headPitch: lerp(0.10, 0.38, lowFactor),
+        backFootX: -28,
+        frontFootX: 24,
+        backHandIK: {
+          x: lerp(30, 44, lowFactor),
+          y: lerp(-196, -54, lowFactor),
+        },
+        frontHandIK: {
+          x: lerp(42, 78, unroll01),
+          y: lerp(-196, -34, lowFactor),
+        },
+        coatSwing: 0.10 + lowFactor * 0.24,
+        chestTwist: lerp(0.22, 0.16, lowFactor),
       });
     }
 
     case "pair_two_oils_side_by_side_compare": {
-      const sway = Math.sin(t * 2.6) * 4;
+      const lift01 = smootherstep(clamp01((p - 0.05) / 0.44));
+      const sway = Math.sin(t * 3.0) * 10;
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175,
-        lowerSpine: 0.03,
-        upperSpine: 0.06,
-        headPitch: 0.10,
+        offsetX: Math.sin(t * 1.5) * 3,
+        pelvisY: -174 + Math.sin(lift01 * Math.PI) * 4,
+        lowerSpine: 0.03 + sway * 0.004,
+        upperSpine: 0.06 + sway * 0.006,
+        headPitch: lerp(0.16, 0.06, lift01) + Math.sin(t * 2.8) * 0.035,
         backFootX: -16,
-        frontFootX: 26,
-        backHandIK: { x: 36, y: -222 + sway * 0.5 },
-        frontHandIK: { x: 66, y: -224 - sway * 0.5 },
-        chestTwist: 0.24,
+        frontFootX: 28,
+        backHandIK: { x: lerp(30, 38, lift01), y: lerp(-204, -228, lift01) + sway * 0.85 },
+        frontHandIK: { x: lerp(54, 72, lift01), y: lerp(-206, -230, lift01) - sway * 0.85 },
+        coatSwing: 0.08 + sway * 0.012,
+        chestTwist: 0.24 + sway * 0.008,
       });
     }
 
@@ -2818,12 +2921,15 @@ function drawGoldenAromaMotes(
   dirX = -1,
   count = 7,
 ): void {
+  const safeSec = Number.isFinite(localSec) ? localSec : 0;
+  const safeOriginX = Number.isFinite(originX) ? originX : W * 0.5;
+  const safeOriginY = Number.isFinite(originY) ? originY : H * 0.6;
   ctx.save();
   // Delicate silky golden scent ribbons curling gently into the air
   for (let w = 0; w < 2; w++) {
-    const shift = localSec * 2.1 + w * 1.7;
-    const x0 = originX + dirX * (16 + w * 14);
-    const y0 = originY - 6 - w * 14;
+    const shift = safeSec * 2.1 + w * 1.7;
+    const x0 = safeOriginX + dirX * (16 + w * 14);
+    const y0 = safeOriginY - 6 - w * 14;
     const x1 = x0 + dirX * 48;
     const y1 = y0 - 24 + Math.sin(shift) * 14;
     const x2 = x0 + dirX * 98;
@@ -2843,11 +2949,11 @@ function drawGoldenAromaMotes(
 
   // Luminous golden aroma motes with soft bokeh halos
   for (let i = 0; i < count; i++) {
-    const phase = localSec * 2.1 + i * 0.95;
+    const phase = safeSec * 2.1 + i * 0.95;
     const life = ((phase * 0.28) % 1 + 1) % 1;
-    const ox = originX + dirX * (18 + life * 148);
-    const oy = originY - 8 + Math.sin(phase * 1.9 + i) * 26 - life * 54 - i * 4;
-    const fade = Math.sin(life * Math.PI);
+    const ox = safeOriginX + dirX * (18 + life * 148);
+    const oy = safeOriginY - 8 + Math.sin(phase * 1.9 + i) * 26 - life * 54 - i * 4;
+    const fade = clamp01(Math.sin(life * Math.PI));
     const r = (3.6 + (i % 3) * 1.8) * (0.7 + fade * 0.45);
 
     const halo = ctx.createRadialGradient(ox, oy, 0, ox, oy, r * 3.1);
@@ -3428,7 +3534,9 @@ function drawActionPropsAndGags(
         actionId === "apply_rollon_wrist_closeup" ? 1.25 : 1.05,
       );
     }
-    drawGoldenAromaMotes(ctx, rig.shoulder.x, rig.shoulder.y, localSec, -1, 7);
+    const aromaX = actionId === "film_walk_brisk" ? rig.chest.x - 16 : rig.frontHand.x - 10;
+    const aromaY = actionId === "film_walk_brisk" ? rig.chest.y + 12 : rig.frontHand.y + 4;
+    drawGoldenAromaMotes(ctx, aromaX, aromaY, localSec, -1, 7);
 
     if (shot.gagBadgeBg) {
       const pop = easeOutBack(clamp01((progress01 - 0.14) / 0.22));
@@ -4498,24 +4606,40 @@ function drawActionPropsAndGags(
   } else if (actionId === "velvet_rug_anti_slip_backing_flip") {
     const rx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 8;
     const ry = (rig.backHand.y + rig.frontHand.y) * 0.5 + 8;
+    const tilt = Math.sin(localSec * 3.0) * 0.14;
     ctx.save();
-    ctx.fillStyle = "#145345";
+    ctx.translate(rx, ry);
+    ctx.rotate(tilt);
+    // Rich embossed emerald velvet top fold
+    const velvGrad = ctx.createLinearGradient(-44, -24, 44, 4);
+    velvGrad.addColorStop(0, "#0F5E4E");
+    velvGrad.addColorStop(0.5, "#197A65");
+    velvGrad.addColorStop(1, "#0B4337");
+    ctx.fillStyle = velvGrad;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(rx - 36, ry - 20, 72, 22, 6);
+    ctx.roundRect(-42, -22, 84, 24, 7);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#CBD5E1";
+    ctx.strokeStyle = "#F6D178";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-35, -16, 70, 12);
+    // Peeled-back anti-slip silicone grip underside with crisp dot matrix
+    ctx.fillStyle = "#E2E8F0";
     ctx.beginPath();
-    ctx.roundRect(rx - 34, ry + 2, 68, 22, 6);
+    ctx.roundRect(-39, 2, 78, 25, 6);
     ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
     ctx.stroke();
     ctx.fillStyle = "#334155";
-    for (let dx = -22; dx <= 22; dx += 11) {
-      ctx.beginPath();
-      ctx.arc(rx + dx, ry + 13, 2.4, 0, Math.PI * 2);
-      ctx.fill();
+    for (let row = 0; row < 2; row++) {
+      for (let dx = -26; dx <= 26; dx += 13) {
+        ctx.beginPath();
+        ctx.arc(dx, 9 + row * 10, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
     const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
@@ -4531,15 +4655,18 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "jacket_lapel_scent_trail_check") {
-    const sx = rig.frontHand.x + 22;
-    const sy = rig.frontHand.y + 4;
+    const sx = rig.frontHand.x + 18;
+    const sy = rig.frontHand.y + 8;
+    draw6mlRollOnBottle(ctx, rig.frontHand.x + 4, rig.frontHand.y - 6, 0.95);
+    drawGoldenAromaMotes(ctx, sx + 4, sy + 6, localSec, 1, 5);
     ctx.save();
-    ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
-    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.82)";
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
     for (let k = 0; k < 3; k++) {
-      const wave = Math.sin(localSec * 4.2 + k * 1.1) * 4;
+      const wave = Math.sin(localSec * 4.2 + k * 1.1) * 5;
       ctx.beginPath();
-      ctx.arc(sx + k * 14, sy + wave, 10 + k * 6, -0.65, 0.65);
+      ctx.arc(sx + 8 + k * 15, sy + wave, 11 + k * 6, -0.62, 0.62);
       ctx.stroke();
     }
     ctx.restore();
@@ -4556,29 +4683,53 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "unbox_nur_pazar_courier_parcel") {
-    const bx = rig.backHand.x + 12;
+    const open01 = smootherstep(clamp01((progress01 - 0.08) / 0.54));
+    const bx = rig.backHand.x + 14;
     const by = rig.backHand.y + 10;
     const vx = rig.frontHand.x + 4;
-    const vy = rig.frontHand.y;
+    const vy = rig.frontHand.y - 6;
     ctx.save();
-    ctx.fillStyle = "#B08457";
+    // Kraft courier box body with cel shadow
+    const boxGrad = ctx.createLinearGradient(bx - 34, by - 18, bx + 34, by + 30);
+    boxGrad.addColorStop(0, "#C49563");
+    boxGrad.addColorStop(1, "#9B6D3F");
+    ctx.fillStyle = boxGrad;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(bx - 30, by - 16, 60, 42, 6);
+    ctx.roundRect(bx - 34, by - 16, 68, 46, 6);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#D4A373";
-    ctx.fillRect(bx - 36, by - 22, 26, 10);
-    ctx.fillRect(bx + 10, by - 22, 26, 10);
-    ctx.fillStyle = "#D97706";
-    ctx.beginPath();
-    ctx.roundRect(vx - 7, vy - 18, 14, 34, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#FACC15";
-    ctx.fillRect(vx - 5, vy - 24, 10, 7);
+    // Animated opening cardboard flaps
+    const flapAngle = lerp(0.15, 0.95, open01);
+    ctx.fillStyle = "#D8AA78";
+    ctx.save();
+    ctx.translate(bx - 34, by - 16);
+    ctx.rotate(-flapAngle);
+    ctx.fillRect(-26, -8, 26, 9);
+    ctx.strokeRect(-26, -8, 26, 9);
     ctx.restore();
+    ctx.save();
+    ctx.translate(bx + 34, by - 16);
+    ctx.rotate(flapAngle);
+    ctx.fillRect(0, -8, 26, 9);
+    ctx.strokeRect(0, -8, 26, 9);
+    ctx.restore();
+    // Crisp green verified inspection seal on box front
+    ctx.fillStyle = "#10B981";
+    ctx.beginPath();
+    ctx.arc(bx, by + 8, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(bx - 4, by + 8);
+    ctx.lineTo(bx - 1, by + 11);
+    ctx.lineTo(bx + 5, by + 5);
+    ctx.stroke();
+    ctx.restore();
+    // Crisp 6ml glass roll-on bottle lifted cleanly from parcel
+    draw6mlRollOnBottle(ctx, vx, vy, 1.02);
     const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
     drawComicPillBadge(
       ctx,
@@ -4593,24 +4744,18 @@ function drawActionPropsAndGags(
     );
   } else if (actionId === "collar_point_6ml_touch_refresh") {
     const vx = rig.frontHand.x + 8;
-    const vy = rig.frontHand.y;
+    const vy = rig.frontHand.y - 4;
+    draw6mlRollOnBottle(ctx, vx, vy, 1.04);
     ctx.save();
-    ctx.fillStyle = "#B45309";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(vx - 7, vy - 17, 14, 34, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#FACC15";
-    ctx.fillRect(vx - 4, vy - 23, 8, 7);
-    // Clean subtle golden scent shimmer strictly to the side (clear of blank head!)
-    ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
-    for (let s = 0; s < 3; s++) {
-      const sx = vx + 22 + s * 14;
-      const sy = vy + 6 + Math.sin(localSec * 3.8 + s * 1.3) * 6;
+    // Clean subtle golden scent shimmer strictly to the forward side (clear of blank head!)
+    for (let s = 0; s < 4; s++) {
+      const phase = ((localSec * 1.4 + s * 0.25) % 1 + 1) % 1;
+      const sx = vx + 22 + phase * 48;
+      const sy = vy + 6 + Math.sin(localSec * 3.8 + s * 1.5) * 8 - phase * 10;
+      const a = Math.sin(phase * Math.PI) * 0.85;
+      ctx.fillStyle = `rgba(254, 240, 138, ${a.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(sx, sy, 3.6 - s * 0.5, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 3.8 - phase * 1.4, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -4627,22 +4772,40 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "gift_velvet_pouch_6ml_drawstring_pull") {
+    const pull01 = smootherstep(clamp01((progress01 - 0.08) / 0.58));
     const px = rig.backHand.x + 12;
     const py = rig.backHand.y + 8;
+    const cinchW = lerp(48, 36, pull01);
     ctx.save();
-    ctx.fillStyle = "#064E3B";
+    const pouchGrad = ctx.createLinearGradient(px - 24, py - 22, px + 24, py + 36);
+    pouchGrad.addColorStop(0, "#0D6E52");
+    pouchGrad.addColorStop(0.6, "#064E3B");
+    pouchGrad.addColorStop(1, "#033025");
+    ctx.fillStyle = pouchGrad;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(px - 22, py - 18, 44, 52, 10);
+    ctx.roundRect(px - cinchW * 0.5, py - 18, cinchW, 56, 12);
     ctx.fill();
     ctx.stroke();
-    ctx.strokeStyle = "#FACC15";
-    ctx.lineWidth = 3;
+    // Subtle gold emblem crest on velvet pouch
+    ctx.strokeStyle = "#F6D178";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(px - 20, py - 6);
-    ctx.lineTo(rig.frontHand.x + 4, rig.frontHand.y);
+    ctx.arc(px, py + 14, 9, 0, Math.PI * 2);
     ctx.stroke();
+    // Golden braided drawstring pulled taut to front hand
+    ctx.strokeStyle = "#FACC15";
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(px - cinchW * 0.45, py - 7);
+    ctx.quadraticCurveTo((px + rig.frontHand.x) * 0.5, py - 2, rig.frontHand.x + 4, rig.frontHand.y);
+    ctx.stroke();
+    ctx.fillStyle = "#FDE047";
+    ctx.beginPath();
+    ctx.arc(rig.frontHand.x + 5, rig.frontHand.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
     const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
     drawComicPillBadge(
@@ -4657,21 +4820,84 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "velvet_rug_unroll_floor_smooth_glide") {
-    const rx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 10;
-    const ry = rig.backHand.y + 10;
-    const span = 88 + smoothstep(clamp01((progress01 - 0.08) / 0.6)) * 34;
+    // Plush embossed emerald-velvet prayer rug unrolling seamlessly across the actual floor!
+    const unroll01 = smootherstep(clamp01((progress01 - 0.18) / 0.58));
+    const groundY = Math.max(
+      rig.backFoot.ball.y,
+      rig.frontFoot.ball.y,
+      rig.backFoot.heel.y,
+      rig.frontFoot.heel.y,
+    );
+    const startX = rig.frontFoot.toe.x + 14;
+    const flatSpan = lerp(46, 330, unroll01);
+    const rollX = startX + flatSpan;
+    const rollR = lerp(24, 11, unroll01);
+
     ctx.save();
-    ctx.fillStyle = "#0F766E";
+    // Ground contact shadow beneath unrolled rug
+    ctx.fillStyle = "rgba(12, 10, 8, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(startX + flatSpan * 0.5, groundY + 6, flatSpan * 0.54 + 18, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Left fringe tassels resting flat on floor
+    ctx.strokeStyle = "#F2D58C";
+    ctx.lineWidth = 2.4;
+    for (let f = -7; f <= 7; f += 3.5) {
+      ctx.beginPath();
+      ctx.moveTo(startX, groundY - 4 + f * 0.9);
+      ctx.lineTo(startX - 16, groundY - 3 + f * 0.9);
+      ctx.stroke();
+    }
+
+    // Perspective trapezoidal plush emerald-velvet flat rug strip
+    const rugGrad = ctx.createLinearGradient(startX, groundY - 20, startX + flatSpan, groundY + 4);
+    rugGrad.addColorStop(0, "#0D5E4D");
+    rugGrad.addColorStop(0.5, "#157A64");
+    rugGrad.addColorStop(1, "#0B4A3C");
+    ctx.fillStyle = rugGrad;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(rx - span * 0.5, ry - 11, span, 28, 7);
+    ctx.moveTo(startX + 12, groundY - 17);
+    ctx.lineTo(rollX + 6, groundY - 17);
+    ctx.lineTo(rollX + 12, groundY + 4);
+    ctx.lineTo(startX - 4, groundY + 4);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.strokeStyle = "#FACC15";
-    ctx.lineWidth = 2.4;
-    ctx.strokeRect(rx - span * 0.5 + 8, ry - 5, span - 16, 16);
+
+    // Embossed gold geometric inner border
+    ctx.strokeStyle = "#F5CE74";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(startX + 20, groundY - 12);
+    ctx.lineTo(rollX - 2, groundY - 12);
+    ctx.lineTo(rollX + 2, groundY - 1);
+    ctx.lineTo(startX + 10, groundY - 1);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Rotating velvet cylinder roll at leading edge (shrinks naturally as rug flattens!)
+    const cylGrad = ctx.createLinearGradient(rollX - rollR, groundY - rollR * 2, rollX + rollR, groundY);
+    cylGrad.addColorStop(0, "#1E947A");
+    cylGrad.addColorStop(0.55, "#0E6250");
+    cylGrad.addColorStop(1, "#083B30");
+    ctx.fillStyle = cylGrad;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(rollX, groundY - rollR + 2, rollR * 0.92, rollR, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Spiral inner roll swirl
+    ctx.strokeStyle = "#F5CE74";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(rollX, groundY - rollR + 2, rollR * 0.48, unroll01 * 5, unroll01 * 5 + Math.PI * 1.45);
+    ctx.stroke();
     ctx.restore();
+
     const pop = easeOutBack(clamp01((progress01 - 0.20) / 0.22));
     drawComicPillBadge(
       ctx,
@@ -4685,26 +4911,47 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "pair_two_oils_side_by_side_compare") {
-    const lx = rig.backHand.x + 6;
-    const ly = rig.backHand.y;
+    const lx = rig.backHand.x + 4;
+    const ly = rig.backHand.y - 4;
     const rx = rig.frontHand.x + 6;
-    const ry = rig.frontHand.y;
+    const ry = rig.frontHand.y - 4;
     ctx.save();
-    for (const [vx, vy, col] of [
-      [lx, ly, "#047857"],
-      [rx, ry, "#B45309"],
+    for (const [vx, vy, topCol, botCol] of [
+      [lx, ly, "#10B981", "#047857"],
+      [rx, ry, "#F59E0B", "#B45309"],
     ] as const) {
-      ctx.fillStyle = col;
+      const bottleGrad = ctx.createLinearGradient(vx - 8, vy - 20, vx + 8, vy + 20);
+      bottleGrad.addColorStop(0, topCol);
+      bottleGrad.addColorStop(1, botCol);
+      ctx.fillStyle = bottleGrad;
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.roundRect(vx - 7, vy - 18, 14, 36, 4);
+      ctx.roundRect(vx - 8.5, vy - 20, 17, 40, 5);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#FACC15";
-      ctx.fillRect(vx - 4, vy - 24, 8, 7);
+      // Glass specular highlight streak
+      ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.fillRect(vx - 5.2, vy - 15, 3, 28);
+      // Cream luxury label band
+      ctx.fillStyle = "#FBF6EC";
+      ctx.fillRect(vx - 6.5, vy - 6, 13, 14);
+      ctx.fillStyle = "#C59B5F";
+      ctx.fillRect(vx - 5, vy - 2, 10, 2);
+      ctx.fillRect(vx - 4, vy + 2.5, 8, 1.8);
+      // Brushed gold metallic roller cap
+      const capGrad = ctx.createLinearGradient(vx - 6, vy - 28, vx + 6, vy - 20);
+      capGrad.addColorStop(0, "#FEF08A");
+      capGrad.addColorStop(0.5, "#EAB308");
+      capGrad.addColorStop(1, "#A16207");
+      ctx.fillStyle = capGrad;
+      ctx.beginPath();
+      ctx.roundRect(vx - 5.5, vy - 28, 11, 9, 2.5);
+      ctx.fill();
+      ctx.stroke();
     }
     ctx.restore();
+    drawGoldenAromaMotes(ctx, (lx + rx) * 0.5 + 16, (ly + ry) * 0.5 + 4, localSec, 1, 4);
     const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
     drawComicPillBadge(
       ctx,
@@ -7269,6 +7516,36 @@ function renderSingleNurShotToContext(params: {
     default:
       if (isExtendedNurScene(active.sceneId)) {
         drawExtendedNurCinemaScene(ctx, active.sceneId, floorY, cameraWorldX, tSec);
+        // Subtle studio depth polish: aerial horizon mist + grounded floor seam + soft perspective floor sheen
+        ctx.save();
+        const mistGrad = ctx.createLinearGradient(0, floorY - 190, 0, floorY + 12);
+        mistGrad.addColorStop(0, "rgba(255, 244, 224, 0)");
+        mistGrad.addColorStop(0.68, "rgba(255, 240, 214, 0.09)");
+        mistGrad.addColorStop(1, "rgba(24, 18, 14, 0.12)");
+        ctx.fillStyle = mistGrad;
+        ctx.fillRect(0, floorY - 190, W, 202);
+
+        // Crisp grounded horizon seam line separating background architecture from floor plane
+        ctx.strokeStyle = "rgba(24, 20, 18, 0.34)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, floorY);
+        ctx.lineTo(W, floorY);
+        ctx.stroke();
+
+        // Soft studio floor ambient light pool & bottom depth vignette
+        const floorSheen = ctx.createLinearGradient(0, floorY, 0, H);
+        floorSheen.addColorStop(0, "rgba(255, 246, 228, 0.08)");
+        floorSheen.addColorStop(0.35, "rgba(255, 246, 228, 0)");
+        floorSheen.addColorStop(1, "rgba(14, 11, 9, 0.24)");
+        ctx.fillStyle = floorSheen;
+        ctx.fillRect(0, floorY, W, H - floorY);
+
+        // Subtle locked perspective floor seams on outdoor/corridor tracking extended scenes
+        if (!isNurStationaryRoomScene(active.sceneId)) {
+          drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 180, "rgba(24, 20, 18, 0.14)", 2.2);
+        }
+        ctx.restore();
       } else if (active.scentWorldSlug) {
         drawNurScentWorldBackdrop(
           ctx,
