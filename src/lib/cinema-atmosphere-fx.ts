@@ -362,18 +362,22 @@ export function drawForegroundDepthLayer(
       ctx.arc(58 + sway, H * 0.26, 72, 0, Math.PI * 2);
       ctx.fill();
     } else if (layerId === "glass_reflection_shimmer") {
-      // Subtle diagonal architectural glass reflection sheen gliding slowly across outer frame edge
-      const glide = ((tSec * 42 + (seed % 200)) % (W * 0.65)) - 120;
-      ctx.globalCompositeOperation = "screen";
-      ctx.globalAlpha = 0.14;
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath();
-      ctx.moveTo(glide, 0);
-      ctx.lineTo(glide + 74, 0);
-      ctx.lineTo(glide - 140, H * 0.68);
-      ctx.lineTo(glide - 214, H * 0.68);
-      ctx.closePath();
-      ctx.fill();
+      // Smooth sine-enveloped diagonal glass reflection sheen gliding cleanly across full frame (0% mid-screen snap!)
+      const glideU = (((tSec * 0.085 + seeded01(seed, 91)) % 1) + 1) % 1;
+      const glide = -140 + glideU * (W + 360);
+      const shimmerAlpha = Math.sin(glideU * Math.PI) * 0.14;
+      if (shimmerAlpha > 0.004) {
+        ctx.globalCompositeOperation = "screen";
+        ctx.globalAlpha = shimmerAlpha;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.moveTo(glide, 0);
+        ctx.lineTo(glide + 74, 0);
+        ctx.lineTo(glide - 140, H * 0.68);
+        ctx.lineTo(glide - 214, H * 0.68);
+        ctx.closePath();
+        ctx.fill();
+      }
     } else if (layerId === "potted_foliage_edge") {
       // Soft out-of-focus indoor botanical leaf fronds swaying gently at bottom-left corner
       const sway = Math.sin(tSec * 1.4 + seed) * 12;

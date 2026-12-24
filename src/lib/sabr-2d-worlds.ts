@@ -1326,12 +1326,13 @@ function computeCameraState(
 
     case "tracking_stride_follow": {
       const heroPt = getWorldHeroFocusPoint(beat);
-      zoom = lerp(1.09, 1.15, easeInOutQuad(p));
-      focusX = lerp(heroPt.x - 85, heroPt.x + 85, p);
+      const e = easeInOutQuad(p);
+      zoom = lerp(1.09, 1.15, e);
+      focusX = lerp(heroPt.x - 85, heroPt.x + 85, e);
       focusY = heroPt.y;
       screenTargetX = W * 0.5;
       screenTargetY = 1170;
-      parallaxNormX = lerp(-0.85, 0.85, p);
+      parallaxNormX = lerp(-0.85, 0.85, e);
       break;
     }
   }

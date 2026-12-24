@@ -480,9 +480,11 @@ export function drawNurCinemaPack14Scene(
       ctx.fill();
     }
 
-    // Animated warm glass reflection sweep across vitrine
-    const sweepX = 160 + ((tSec * 120) % 720);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+    // Smooth sine-enveloped warm glass reflection sweep across vitrine (0% snap!)
+    const sweepU = (((tSec * 0.16) % 1) + 1) % 1;
+    const sweepX = 140 + sweepU * 760;
+    const sweepAlpha = Math.sin(sweepU * Math.PI) * 0.28;
+    ctx.fillStyle = `rgba(255, 255, 255, ${sweepAlpha.toFixed(3)})`;
     ctx.beginPath();
     ctx.moveTo(sweepX, floorY - 410);
     ctx.lineTo(sweepX + 65, floorY - 410);
