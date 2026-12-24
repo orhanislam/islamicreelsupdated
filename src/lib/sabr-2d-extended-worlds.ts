@@ -6,6 +6,11 @@
  */
 
 import {
+  computeSabrZeroSlipWalkPlacement,
+  drawSabr2DStickman,
+  isSabrWalkingAction,
+} from "./sabr-2d-stickman-rig";
+import {
   isSabr2DPack2World,
   renderSabr2DPack2World,
   SABR_2D_PACK2_WORLDS,
@@ -315,6 +320,88 @@ function drawPointedArchPath(ctx: any, cx: number, baseY: number, halfW: number,
   ctx.closePath();
 }
 
+function drawExtendedWorldActorIfRequested(
+  ctx: any,
+  beat: Pack4BeatActorContext | undefined,
+  tSec: number,
+  progress01: number,
+  voiceEnergy: number,
+  seed: number,
+): void {
+  if (!beat || beat.action === "symbolic_only") return;
+  const floorY = 1488;
+  const scale = 1.12;
+  const facing: 1 | -1 = seed % 2 === 0 ? 1 : -1;
+  const baseX = facing === 1 ? 470 : 610;
+  let actorX = baseX;
+  let walkCycle: number | undefined;
+  if (isSabrWalkingAction(beat.action)) {
+    const dur = Math.max(1.6, beat.endSec - beat.startSec);
+    const wp = computeSabrZeroSlipWalkPlacement({
+      baseX,
+      progress01,
+      beatDurationSec: dur,
+      scale,
+      facing,
+      action: beat.action,
+      minX: 210,
+      maxX: 820,
+    });
+    actorX = wp.x;
+    walkCycle = wp.walkCycle;
+  }
+
+  // Soft studio contact shadow grounding character onto stage floor
+  ctx.save();
+  const shGrad = ctx.createRadialGradient(actorX, floorY + 4, 10, actorX, floorY + 4, 82 * scale);
+  shGrad.addColorStop(0, "rgba(4, 8, 16, 0.48)");
+  shGrad.addColorStop(0.65, "rgba(4, 8, 16, 0.22)");
+  shGrad.addColorStop(1, "rgba(4, 8, 16, 0)");
+  ctx.fillStyle = shGrad;
+  ctx.beginPath();
+  ctx.ellipse(actorX, floorY + 4, 82 * scale, 16 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  const garmentColors = ["ivory", "sand", "slate", "emerald", "navy"] as const;
+  drawSabr2DStickman(ctx, {
+    x: actorX,
+    floorY,
+    scale,
+    facing,
+    tSec,
+    beatProgress01: progress01,
+    style: beat.renderStyle,
+    action: beat.action,
+    prop: beat.prop,
+    kufiColor: beat.kufiColor,
+    garmentColor: garmentColors[Math.abs(seed) % garmentColors.length],
+    garmentMode: "flowing_thobe",
+    voiceEnergy,
+    walkCycle,
+    drawReflection: false,
+  });
+}
+
+function applyExtendedWorldDepthAtmosphere(ctx: any, tSec: number, seed: number): void {
+  // Subtle cinema horizon mist + soft vignette grounding for visual depth across extended scenes
+  ctx.save();
+  const mistDrift = Math.sin(tSec * 0.55 + (seed % 11)) * 18;
+  const mistGrad = ctx.createLinearGradient(0, 1180 + mistDrift, 0, 1520 + mistDrift);
+  mistGrad.addColorStop(0, "rgba(255, 232, 185, 0)");
+  mistGrad.addColorStop(0.5, "rgba(255, 224, 162, 0.065)");
+  mistGrad.addColorStop(1, "rgba(10, 14, 24, 0)");
+  ctx.fillStyle = mistGrad;
+  ctx.fillRect(0, 1160, W, 380);
+
+  const floorShade = ctx.createLinearGradient(0, 1520, 0, H);
+  floorShade.addColorStop(0, "rgba(4, 7, 14, 0)");
+  floorShade.addColorStop(1, "rgba(4, 7, 14, 0.24)");
+  ctx.fillStyle = floorShade;
+  ctx.fillRect(0, 1520, W, H - 1520);
+  ctx.restore();
+}
+
 export function renderExtendedSabr2DWorld(
   ctx: any,
   worldId: Sabr2DExtendedWorldId,
@@ -326,10 +413,14 @@ export function renderExtendedSabr2DWorld(
 ): void {
   if (isSabr2DPack2World(worldId)) {
     renderSabr2DPack2World(ctx, worldId, tSec, progress01, voiceEnergy, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    drawExtendedWorldActorIfRequested(ctx, beat, tSec, progress01, voiceEnergy, seed);
     return;
   }
   if (isSabr2DPack3World(worldId)) {
     renderSabr2DPack3World(ctx, worldId, tSec, progress01, voiceEnergy, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    drawExtendedWorldActorIfRequested(ctx, beat, tSec, progress01, voiceEnergy, seed);
     return;
   }
   if (isSabr2DPack4World(worldId)) {
@@ -370,12 +461,29 @@ export function renderExtendedSabr2DWorld(
   }
   if (isSabr2DPack13World(worldId)) {
     renderSabr2DPack13World(ctx, worldId, tSec, progress01, voiceEnergy, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    drawExtendedWorldActorIfRequested(ctx, beat, tSec, progress01, voiceEnergy, seed);
     return;
   }
   if (isSabr2DPack14World(worldId)) {
     renderSabr2DPack14World(ctx, worldId, tSec, progress01, voiceEnergy, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    drawExtendedWorldActorIfRequested(ctx, beat, tSec, progress01, voiceEnergy, seed);
     return;
   }
+  renderBaseExtendedSabr2DWorld(ctx, worldId, tSec, progress01, voiceEnergy, seed);
+  applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+  drawExtendedWorldActorIfRequested(ctx, beat, tSec, progress01, voiceEnergy, seed);
+}
+
+function renderBaseExtendedSabr2DWorld(
+  ctx: any,
+  worldId: Sabr2DExtendedWorldId,
+  tSec: number,
+  progress01: number,
+  voiceEnergy: number,
+  seed = 17,
+): void {
   const pulse = 1 + voiceEnergy * 0.08;
 
   if (worldId === "sabr_rain_window_contemplation") {

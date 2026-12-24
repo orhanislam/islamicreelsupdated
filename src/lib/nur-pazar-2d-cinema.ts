@@ -2083,26 +2083,29 @@ function solveActingPoseLocal(params: {
     }
 
     case "velvet_rug_unroll_floor_smooth_glide": {
-      // Hero leans forward smoothly unrolling embossed velvet rug across floor, then rises admiring its drape!
-      const unroll01 = smootherstep(clamp01((p - 0.06) / 0.56));
-      const rise01 = smootherstep(clamp01((p - 0.62) / 0.30));
+      // Hero crouches smoothly & glides front hand forward as plush velvet rug unrolls flat across the floor!
+      const crouch01 = smootherstep(clamp01(p / 0.30));
+      const unroll01 = smootherstep(clamp01((p - 0.22) / 0.56));
+      const stand01 = smootherstep(clamp01((p - 0.78) / 0.22));
+      const lowFactor = crouch01 * (1 - stand01 * 0.85);
       return buildFromTargets({
-        offsetX: lerp(-6, 8, unroll01) - rise01 * 4,
-        pelvisY: lerp(-174, -162, unroll01) + rise01 * 10,
-        lowerSpine: lerp(0.06, 0.18, unroll01) - rise01 * 0.12,
-        upperSpine: lerp(0.12, 0.28, unroll01) - rise01 * 0.18,
-        headPitch: lerp(0.18, 0.32, unroll01) - rise01 * 0.16,
-        backFootX: -18,
-        frontFootX: 28,
+        offsetX: lerp(-12, 16, unroll01),
+        pelvisY: lerp(-174, -112, lowFactor),
+        lowerSpine: lerp(0.06, 0.36, lowFactor),
+        upperSpine: lerp(0.10, 0.44, lowFactor),
+        headPitch: lerp(0.10, 0.38, lowFactor),
+        backFootX: -28,
+        frontFootX: 24,
         backHandIK: {
-          x: lerp(30, 44, unroll01),
-          y: lerp(-212, -196, unroll01) - rise01 * 18,
+          x: lerp(30, 44, lowFactor),
+          y: lerp(-196, -54, lowFactor),
         },
         frontHandIK: {
-          x: lerp(44, 78, unroll01) - rise01 * 14,
-          y: lerp(-218, -192, unroll01) - rise01 * 24,
+          x: lerp(42, 78, unroll01),
+          y: lerp(-196, -34, lowFactor),
         },
-        chestTwist: 0.20 + unroll01 * 0.08,
+        coatSwing: 0.10 + lowFactor * 0.24,
+        chestTwist: lerp(0.22, 0.16, lowFactor),
       });
     }
 
@@ -3120,12 +3123,15 @@ function drawGoldenAromaMotes(
   dirX = -1,
   count = 7,
 ): void {
+  const safeSec = Number.isFinite(localSec) ? localSec : 0;
+  const safeOriginX = Number.isFinite(originX) ? originX : W * 0.5;
+  const safeOriginY = Number.isFinite(originY) ? originY : H * 0.6;
   ctx.save();
   // Delicate silky golden scent ribbons curling gently into the air
   for (let w = 0; w < 2; w++) {
-    const shift = localSec * 2.1 + w * 1.7;
-    const x0 = originX + dirX * (16 + w * 14);
-    const y0 = originY - 6 - w * 14;
+    const shift = safeSec * 2.1 + w * 1.7;
+    const x0 = safeOriginX + dirX * (16 + w * 14);
+    const y0 = safeOriginY - 6 - w * 14;
     const x1 = x0 + dirX * 48;
     const y1 = y0 - 24 + Math.sin(shift) * 14;
     const x2 = x0 + dirX * 98;
@@ -3145,11 +3151,11 @@ function drawGoldenAromaMotes(
 
   // Luminous golden aroma motes with soft bokeh halos
   for (let i = 0; i < count; i++) {
-    const phase = localSec * 2.1 + i * 0.95;
+    const phase = safeSec * 2.1 + i * 0.95;
     const life = ((phase * 0.28) % 1 + 1) % 1;
-    const ox = originX + dirX * (18 + life * 148);
-    const oy = originY - 8 + Math.sin(phase * 1.9 + i) * 26 - life * 54 - i * 4;
-    const fade = Math.sin(life * Math.PI);
+    const ox = safeOriginX + dirX * (18 + life * 148);
+    const oy = safeOriginY - 8 + Math.sin(phase * 1.9 + i) * 26 - life * 54 - i * 4;
+    const fade = clamp01(Math.sin(life * Math.PI));
     const r = (3.6 + (i % 3) * 1.8) * (0.7 + fade * 0.45);
 
     const halo = ctx.createRadialGradient(ox, oy, 0, ox, oy, r * 3.1);
@@ -3746,7 +3752,9 @@ function drawActionPropsAndGags(
         actionId === "apply_rollon_wrist_closeup" ? 1.25 : 1.05,
       );
     }
-    drawGoldenAromaMotes(ctx, rig.shoulder.x, rig.shoulder.y, localSec, -1, 7);
+    const aromaX = actionId === "film_walk_brisk" ? rig.chest.x - 16 : rig.frontHand.x - 10;
+    const aromaY = actionId === "film_walk_brisk" ? rig.chest.y + 12 : rig.frontHand.y + 4;
+    drawGoldenAromaMotes(ctx, aromaX, aromaY, localSec, -1, 7);
 
     if (shot.gagBadgeBg) {
       const pop = easeOutBack(clamp01((progress01 - 0.14) / 0.22));
@@ -4816,24 +4824,40 @@ function drawActionPropsAndGags(
   } else if (actionId === "velvet_rug_anti_slip_backing_flip") {
     const rx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 8;
     const ry = (rig.backHand.y + rig.frontHand.y) * 0.5 + 8;
+    const tilt = Math.sin(localSec * 3.0) * 0.14;
     ctx.save();
-    ctx.fillStyle = "#145345";
+    ctx.translate(rx, ry);
+    ctx.rotate(tilt);
+    // Rich embossed emerald velvet top fold
+    const velvGrad = ctx.createLinearGradient(-44, -24, 44, 4);
+    velvGrad.addColorStop(0, "#0F5E4E");
+    velvGrad.addColorStop(0.5, "#197A65");
+    velvGrad.addColorStop(1, "#0B4337");
+    ctx.fillStyle = velvGrad;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(rx - 36, ry - 20, 72, 22, 6);
+    ctx.roundRect(-42, -22, 84, 24, 7);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#CBD5E1";
+    ctx.strokeStyle = "#F6D178";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-35, -16, 70, 12);
+    // Peeled-back anti-slip silicone grip underside with crisp dot matrix
+    ctx.fillStyle = "#E2E8F0";
     ctx.beginPath();
-    ctx.roundRect(rx - 34, ry + 2, 68, 22, 6);
+    ctx.roundRect(-39, 2, 78, 25, 6);
     ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
     ctx.stroke();
     ctx.fillStyle = "#334155";
-    for (let dx = -22; dx <= 22; dx += 11) {
-      ctx.beginPath();
-      ctx.arc(rx + dx, ry + 13, 2.4, 0, Math.PI * 2);
-      ctx.fill();
+    for (let row = 0; row < 2; row++) {
+      for (let dx = -26; dx <= 26; dx += 13) {
+        ctx.beginPath();
+        ctx.arc(dx, 9 + row * 10, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
     const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
@@ -4849,15 +4873,18 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "jacket_lapel_scent_trail_check") {
-    const sx = rig.frontHand.x + 22;
-    const sy = rig.frontHand.y + 4;
+    const sx = rig.frontHand.x + 18;
+    const sy = rig.frontHand.y + 8;
+    draw6mlRollOnBottle(ctx, rig.frontHand.x + 4, rig.frontHand.y - 6, 0.95);
+    drawGoldenAromaMotes(ctx, sx + 4, sy + 6, localSec, 1, 5);
     ctx.save();
-    ctx.strokeStyle = "rgba(250, 204, 21, 0.85)";
-    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.82)";
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
     for (let k = 0; k < 3; k++) {
-      const wave = Math.sin(localSec * 4.2 + k * 1.1) * 4;
+      const wave = Math.sin(localSec * 4.2 + k * 1.1) * 5;
       ctx.beginPath();
-      ctx.arc(sx + k * 14, sy + wave, 10 + k * 6, -0.65, 0.65);
+      ctx.arc(sx + 8 + k * 15, sy + wave, 11 + k * 6, -0.62, 0.62);
       ctx.stroke();
     }
     ctx.restore();
@@ -4874,29 +4901,53 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "unbox_nur_pazar_courier_parcel") {
-    const bx = rig.backHand.x + 12;
+    const open01 = smootherstep(clamp01((progress01 - 0.08) / 0.54));
+    const bx = rig.backHand.x + 14;
     const by = rig.backHand.y + 10;
     const vx = rig.frontHand.x + 4;
-    const vy = rig.frontHand.y;
+    const vy = rig.frontHand.y - 6;
     ctx.save();
-    ctx.fillStyle = "#B08457";
+    // Kraft courier box body with cel shadow
+    const boxGrad = ctx.createLinearGradient(bx - 34, by - 18, bx + 34, by + 30);
+    boxGrad.addColorStop(0, "#C49563");
+    boxGrad.addColorStop(1, "#9B6D3F");
+    ctx.fillStyle = boxGrad;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(bx - 30, by - 16, 60, 42, 6);
+    ctx.roundRect(bx - 34, by - 16, 68, 46, 6);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#D4A373";
-    ctx.fillRect(bx - 36, by - 22, 26, 10);
-    ctx.fillRect(bx + 10, by - 22, 26, 10);
-    ctx.fillStyle = "#D97706";
-    ctx.beginPath();
-    ctx.roundRect(vx - 7, vy - 18, 14, 34, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#FACC15";
-    ctx.fillRect(vx - 5, vy - 24, 10, 7);
+    // Animated opening cardboard flaps
+    const flapAngle = lerp(0.15, 0.95, open01);
+    ctx.fillStyle = "#D8AA78";
+    ctx.save();
+    ctx.translate(bx - 34, by - 16);
+    ctx.rotate(-flapAngle);
+    ctx.fillRect(-26, -8, 26, 9);
+    ctx.strokeRect(-26, -8, 26, 9);
     ctx.restore();
+    ctx.save();
+    ctx.translate(bx + 34, by - 16);
+    ctx.rotate(flapAngle);
+    ctx.fillRect(0, -8, 26, 9);
+    ctx.strokeRect(0, -8, 26, 9);
+    ctx.restore();
+    // Crisp green verified inspection seal on box front
+    ctx.fillStyle = "#10B981";
+    ctx.beginPath();
+    ctx.arc(bx, by + 8, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(bx - 4, by + 8);
+    ctx.lineTo(bx - 1, by + 11);
+    ctx.lineTo(bx + 5, by + 5);
+    ctx.stroke();
+    ctx.restore();
+    // Crisp 6ml glass roll-on bottle lifted cleanly from parcel
+    draw6mlRollOnBottle(ctx, vx, vy, 1.02);
     const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
     drawComicPillBadge(
       ctx,
@@ -4911,24 +4962,18 @@ function drawActionPropsAndGags(
     );
   } else if (actionId === "collar_point_6ml_touch_refresh") {
     const vx = rig.frontHand.x + 8;
-    const vy = rig.frontHand.y;
+    const vy = rig.frontHand.y - 4;
+    draw6mlRollOnBottle(ctx, vx, vy, 1.04);
     ctx.save();
-    ctx.fillStyle = "#B45309";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(vx - 7, vy - 17, 14, 34, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#FACC15";
-    ctx.fillRect(vx - 4, vy - 23, 8, 7);
-    // Clean subtle golden scent shimmer strictly to the side (clear of blank head!)
-    ctx.fillStyle = "rgba(254, 240, 138, 0.85)";
-    for (let s = 0; s < 3; s++) {
-      const sx = vx + 22 + s * 14;
-      const sy = vy + 6 + Math.sin(localSec * 3.8 + s * 1.3) * 6;
+    // Clean subtle golden scent shimmer strictly to the forward side (clear of blank head!)
+    for (let s = 0; s < 4; s++) {
+      const phase = ((localSec * 1.4 + s * 0.25) % 1 + 1) % 1;
+      const sx = vx + 22 + phase * 48;
+      const sy = vy + 6 + Math.sin(localSec * 3.8 + s * 1.5) * 8 - phase * 10;
+      const a = Math.sin(phase * Math.PI) * 0.85;
+      ctx.fillStyle = `rgba(254, 240, 138, ${a.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(sx, sy, 3.6 - s * 0.5, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 3.8 - phase * 1.4, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -4945,22 +4990,40 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "gift_velvet_pouch_6ml_drawstring_pull") {
+    const pull01 = smootherstep(clamp01((progress01 - 0.08) / 0.58));
     const px = rig.backHand.x + 12;
     const py = rig.backHand.y + 8;
+    const cinchW = lerp(48, 36, pull01);
     ctx.save();
-    ctx.fillStyle = "#064E3B";
+    const pouchGrad = ctx.createLinearGradient(px - 24, py - 22, px + 24, py + 36);
+    pouchGrad.addColorStop(0, "#0D6E52");
+    pouchGrad.addColorStop(0.6, "#064E3B");
+    pouchGrad.addColorStop(1, "#033025");
+    ctx.fillStyle = pouchGrad;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(px - 22, py - 18, 44, 52, 10);
+    ctx.roundRect(px - cinchW * 0.5, py - 18, cinchW, 56, 12);
     ctx.fill();
     ctx.stroke();
-    ctx.strokeStyle = "#FACC15";
-    ctx.lineWidth = 3;
+    // Subtle gold emblem crest on velvet pouch
+    ctx.strokeStyle = "#F6D178";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(px - 20, py - 6);
-    ctx.lineTo(rig.frontHand.x + 4, rig.frontHand.y);
+    ctx.arc(px, py + 14, 9, 0, Math.PI * 2);
     ctx.stroke();
+    // Golden braided drawstring pulled taut to front hand
+    ctx.strokeStyle = "#FACC15";
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(px - cinchW * 0.45, py - 7);
+    ctx.quadraticCurveTo((px + rig.frontHand.x) * 0.5, py - 2, rig.frontHand.x + 4, rig.frontHand.y);
+    ctx.stroke();
+    ctx.fillStyle = "#FDE047";
+    ctx.beginPath();
+    ctx.arc(rig.frontHand.x + 5, rig.frontHand.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
     const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
     drawComicPillBadge(
@@ -4975,21 +5038,84 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "velvet_rug_unroll_floor_smooth_glide") {
-    const rx = (rig.backHand.x + rig.frontHand.x) * 0.5 + 10;
-    const ry = rig.backHand.y + 10;
-    const span = 88 + smoothstep(clamp01((progress01 - 0.08) / 0.6)) * 34;
+    // Plush embossed emerald-velvet prayer rug unrolling seamlessly across the actual floor!
+    const unroll01 = smootherstep(clamp01((progress01 - 0.18) / 0.58));
+    const groundY = Math.max(
+      rig.backFoot.ball.y,
+      rig.frontFoot.ball.y,
+      rig.backFoot.heel.y,
+      rig.frontFoot.heel.y,
+    );
+    const startX = rig.frontFoot.toe.x + 14;
+    const flatSpan = lerp(46, 330, unroll01);
+    const rollX = startX + flatSpan;
+    const rollR = lerp(24, 11, unroll01);
+
     ctx.save();
-    ctx.fillStyle = "#0F766E";
+    // Ground contact shadow beneath unrolled rug
+    ctx.fillStyle = "rgba(12, 10, 8, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(startX + flatSpan * 0.5, groundY + 6, flatSpan * 0.54 + 18, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Left fringe tassels resting flat on floor
+    ctx.strokeStyle = "#F2D58C";
+    ctx.lineWidth = 2.4;
+    for (let f = -7; f <= 7; f += 3.5) {
+      ctx.beginPath();
+      ctx.moveTo(startX, groundY - 4 + f * 0.9);
+      ctx.lineTo(startX - 16, groundY - 3 + f * 0.9);
+      ctx.stroke();
+    }
+
+    // Perspective trapezoidal plush emerald-velvet flat rug strip
+    const rugGrad = ctx.createLinearGradient(startX, groundY - 20, startX + flatSpan, groundY + 4);
+    rugGrad.addColorStop(0, "#0D5E4D");
+    rugGrad.addColorStop(0.5, "#157A64");
+    rugGrad.addColorStop(1, "#0B4A3C");
+    ctx.fillStyle = rugGrad;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(rx - span * 0.5, ry - 11, span, 28, 7);
+    ctx.moveTo(startX + 12, groundY - 17);
+    ctx.lineTo(rollX + 6, groundY - 17);
+    ctx.lineTo(rollX + 12, groundY + 4);
+    ctx.lineTo(startX - 4, groundY + 4);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.strokeStyle = "#FACC15";
-    ctx.lineWidth = 2.4;
-    ctx.strokeRect(rx - span * 0.5 + 8, ry - 5, span - 16, 16);
+
+    // Embossed gold geometric inner border
+    ctx.strokeStyle = "#F5CE74";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(startX + 20, groundY - 12);
+    ctx.lineTo(rollX - 2, groundY - 12);
+    ctx.lineTo(rollX + 2, groundY - 1);
+    ctx.lineTo(startX + 10, groundY - 1);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Rotating velvet cylinder roll at leading edge (shrinks naturally as rug flattens!)
+    const cylGrad = ctx.createLinearGradient(rollX - rollR, groundY - rollR * 2, rollX + rollR, groundY);
+    cylGrad.addColorStop(0, "#1E947A");
+    cylGrad.addColorStop(0.55, "#0E6250");
+    cylGrad.addColorStop(1, "#083B30");
+    ctx.fillStyle = cylGrad;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(rollX, groundY - rollR + 2, rollR * 0.92, rollR, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Spiral inner roll swirl
+    ctx.strokeStyle = "#F5CE74";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(rollX, groundY - rollR + 2, rollR * 0.48, unroll01 * 5, unroll01 * 5 + Math.PI * 1.45);
+    ctx.stroke();
     ctx.restore();
+
     const pop = easeOutBack(clamp01((progress01 - 0.20) / 0.22));
     drawComicPillBadge(
       ctx,
@@ -5003,26 +5129,47 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "pair_two_oils_side_by_side_compare") {
-    const lx = rig.backHand.x + 6;
-    const ly = rig.backHand.y;
+    const lx = rig.backHand.x + 4;
+    const ly = rig.backHand.y - 4;
     const rx = rig.frontHand.x + 6;
-    const ry = rig.frontHand.y;
+    const ry = rig.frontHand.y - 4;
     ctx.save();
-    for (const [vx, vy, col] of [
-      [lx, ly, "#047857"],
-      [rx, ry, "#B45309"],
+    for (const [vx, vy, topCol, botCol] of [
+      [lx, ly, "#10B981", "#047857"],
+      [rx, ry, "#F59E0B", "#B45309"],
     ] as const) {
-      ctx.fillStyle = col;
+      const bottleGrad = ctx.createLinearGradient(vx - 8, vy - 20, vx + 8, vy + 20);
+      bottleGrad.addColorStop(0, topCol);
+      bottleGrad.addColorStop(1, botCol);
+      ctx.fillStyle = bottleGrad;
       ctx.strokeStyle = INK;
       ctx.lineWidth = 2.8;
       ctx.beginPath();
-      ctx.roundRect(vx - 7, vy - 18, 14, 36, 4);
+      ctx.roundRect(vx - 8.5, vy - 20, 17, 40, 5);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#FACC15";
-      ctx.fillRect(vx - 4, vy - 24, 8, 7);
+      // Glass specular highlight streak
+      ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.fillRect(vx - 5.2, vy - 15, 3, 28);
+      // Cream luxury label band
+      ctx.fillStyle = "#FBF6EC";
+      ctx.fillRect(vx - 6.5, vy - 6, 13, 14);
+      ctx.fillStyle = "#C59B5F";
+      ctx.fillRect(vx - 5, vy - 2, 10, 2);
+      ctx.fillRect(vx - 4, vy + 2.5, 8, 1.8);
+      // Brushed gold metallic roller cap
+      const capGrad = ctx.createLinearGradient(vx - 6, vy - 28, vx + 6, vy - 20);
+      capGrad.addColorStop(0, "#FEF08A");
+      capGrad.addColorStop(0.5, "#EAB308");
+      capGrad.addColorStop(1, "#A16207");
+      ctx.fillStyle = capGrad;
+      ctx.beginPath();
+      ctx.roundRect(vx - 5.5, vy - 28, 11, 9, 2.5);
+      ctx.fill();
+      ctx.stroke();
     }
     ctx.restore();
+    drawGoldenAromaMotes(ctx, (lx + rx) * 0.5 + 16, (ly + ry) * 0.5 + 4, localSec, 1, 4);
     const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.22));
     drawComicPillBadge(
       ctx,
@@ -7587,6 +7734,36 @@ function renderSingleNurShotToContext(params: {
     default:
       if (isExtendedNurScene(active.sceneId)) {
         drawExtendedNurCinemaScene(ctx, active.sceneId, floorY, cameraWorldX, tSec);
+        // Subtle studio depth polish: aerial horizon mist + grounded floor seam + soft perspective floor sheen
+        ctx.save();
+        const mistGrad = ctx.createLinearGradient(0, floorY - 190, 0, floorY + 12);
+        mistGrad.addColorStop(0, "rgba(255, 244, 224, 0)");
+        mistGrad.addColorStop(0.68, "rgba(255, 240, 214, 0.09)");
+        mistGrad.addColorStop(1, "rgba(24, 18, 14, 0.12)");
+        ctx.fillStyle = mistGrad;
+        ctx.fillRect(0, floorY - 190, W, 202);
+
+        // Crisp grounded horizon seam line separating background architecture from floor plane
+        ctx.strokeStyle = "rgba(24, 20, 18, 0.34)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, floorY);
+        ctx.lineTo(W, floorY);
+        ctx.stroke();
+
+        // Soft studio floor ambient light pool & bottom depth vignette
+        const floorSheen = ctx.createLinearGradient(0, floorY, 0, H);
+        floorSheen.addColorStop(0, "rgba(255, 246, 228, 0.08)");
+        floorSheen.addColorStop(0.35, "rgba(255, 246, 228, 0)");
+        floorSheen.addColorStop(1, "rgba(14, 11, 9, 0.24)");
+        ctx.fillStyle = floorSheen;
+        ctx.fillRect(0, floorY, W, H - floorY);
+
+        // Subtle locked perspective floor seams on outdoor/corridor tracking extended scenes
+        if (!isNurStationaryRoomScene(active.sceneId)) {
+          drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 180, "rgba(24, 20, 18, 0.14)", 2.2);
+        }
+        ctx.restore();
       } else if (active.scentWorldSlug) {
         drawNurScentWorldBackdrop(
           ctx,

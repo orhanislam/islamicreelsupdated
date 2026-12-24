@@ -1337,10 +1337,17 @@ function computeCameraState(
     }
   }
 
-  // Subtle organic voice-energy micro-breathing
+  // Smooth cinema gimbal beat-entry settle & organic voice-energy micro-breathing
+  const entrySettle =
+    beat.beatIndex > 0 &&
+    beat.cameraMove !== "clock_punch_zoom" &&
+    beat.cameraMove !== "dramatic_whip_pan"
+      ? Math.pow(1 - clamp01(p / 0.22), 2)
+      : 0;
   const microBreath = Math.sin(tSec * 2.4) * 0.004 + voice * 0.011;
-  zoom += microBreath;
-  panY += Math.sin(tSec * 1.35) * 2.5 - voice * 3.0;
+  zoom += microBreath + entrySettle * 0.022;
+  panX += Math.sin(tSec * 0.88 + beat.beatIndex * 1.1) * 3.2;
+  panY += Math.sin(tSec * 1.35) * 2.5 - voice * 3.0 + entrySettle * 8.0;
 
   // Kinetic emphasis pop & intentional dynamic tilt
   if (beat.kineticEmphasis) {

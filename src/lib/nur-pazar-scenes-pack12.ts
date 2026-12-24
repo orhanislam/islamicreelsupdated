@@ -823,24 +823,50 @@ export function drawNurCinemaPack12Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Distant Nordic saffron, terracotta & sage waterfront buildings across harbor at 0.4x parallax
-    const cityScroll = ((cameraWorldX * 0.4) % 450 + 450) % 450;
-    const facadeCols = ["#D97706", "#B45309", "#0F766E", "#C2410C", "#E2E8F0"];
-    for (let i = -1; i <= 4; i++) {
+    // Distant Nordic saffron, terracotta & sage waterfront buildings across harbor at 0.4x parallax (exact 3-cluster period = 1350px)
+    const cityScroll = (((cameraWorldX * 0.4) % 1350) + 1350) % 1350;
+    const facadeCols = ["#D97706", "#B45309", "#0F766E", "#C2410C", "#E2E8F0", "#9A3412", "#1E4E5F", "#CA8A04", "#CBD5E1"];
+    const roofCols = ["#334155", "#475569", "#1E293B"];
+    for (let i = -1; i <= 6; i++) {
       const bx = i * 450 - cityScroll;
+      if (bx > W + 40 || bx < -470) continue;
+      const cluster = ((i % 3) + 3) % 3;
       for (let b = 0; b < 3; b++) {
-        const bh = 210 + ((i + b + 6) % 3) * 55;
-        ctx.fillStyle = facadeCols[(i + b + 10) % facadeCols.length];
-        ctx.fillRect(bx + b * 148, floorY - 245 - bh, 142, bh);
+        const idx = cluster * 3 + b;
+        const bh = 210 + ((idx * 2 + 1) % 3) * 55;
+        const tx = bx + b * 148;
+        ctx.fillStyle = facadeCols[idx % facadeCols.length];
+        ctx.fillRect(tx, floorY - 245 - bh, 142, bh);
+        // Steep Nordic gabled roofline
+        ctx.fillStyle = roofCols[idx % roofCols.length];
+        ctx.beginPath();
+        ctx.moveTo(tx - 4, floorY - 245 - bh);
+        ctx.lineTo(tx + 71, floorY - 292 - bh);
+        ctx.lineTo(tx + 146, floorY - 245 - bh);
+        ctx.closePath();
+        ctx.fill();
+        // Warm illuminated windows
         ctx.fillStyle = "#FEF3C7";
-        ctx.fillRect(bx + b * 148 + 26, floorY - 210 - bh * 0.7, 28, 42);
-        ctx.fillRect(bx + b * 148 + 84, floorY - 210 - bh * 0.7, 28, 42);
+        ctx.fillRect(tx + 26, floorY - 210 - bh * 0.7, 28, 42);
+        ctx.fillRect(tx + 84, floorY - 210 - bh * 0.7, 28, 42);
+        ctx.fillRect(tx + 26, floorY - 145 - bh * 0.35, 28, 42);
+        ctx.fillRect(tx + 84, floorY - 145 - bh * 0.35, 28, 42);
       }
     }
 
-    // Calm shimmering Nordic harbor water band
-    ctx.fillStyle = "#0369A1";
+    // Calm shimmering Nordic harbor water band with subtle golden facade reflections
+    const waterGrad = ctx.createLinearGradient(0, floorY - 255, 0, floorY - 105);
+    waterGrad.addColorStop(0, "#075985");
+    waterGrad.addColorStop(0.55, "#0369A1");
+    waterGrad.addColorStop(1, "#0C4A6E");
+    ctx.fillStyle = waterGrad;
     ctx.fillRect(0, floorY - 255, W, 150);
+    ctx.fillStyle = "rgba(254, 243, 199, 0.22)";
+    for (let r = 0; r < 14; r++) {
+      const rx = ((r * 92 + Math.sin(tSec * 1.4 + r * 1.1) * 18) % (W + 80)) - 40;
+      const ry = floorY - 235 + (r % 5) * 24;
+      ctx.fillRect(rx, ry, 54 + (r % 3) * 22, 3.5);
+    }
 
     // Grounded dark-granite quay bollards & chain railing scrolling at 1.0x
     ctx.fillStyle = "#475569";
