@@ -342,13 +342,15 @@ export function renderSabr2DPack14World(
       ctx.roundRect(sh.x, sh.topY, sh.w, sh.botY - sh.topY + 16, 20);
       ctx.fill();
 
-      // Animated high-speed falling white foam streaks
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+      // Smooth sine-enveloped falling white foam streaks (0% top/bottom snap!)
       ctx.lineWidth = 4;
       for (let f = 0; f < 7; f++) {
         const fx = sh.x + 16 + ((f * 31) % (sh.w - 32));
-        const span = sh.botY - sh.topY;
-        const fy = sh.topY + ((tSec * (340 + f * 35) + f * 47 + s * 60) % span);
+        const span = Math.max(40, sh.botY - sh.topY);
+        const fu = (((tSec * (340 + f * 35) + f * 47 + s * 60) / span % 1) + 1) % 1;
+        const fy = sh.topY + fu * (span - 24);
+        const fa = Math.sin(fu * Math.PI) * 0.72;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${fa.toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(fx, fy);
         ctx.lineTo(fx, Math.min(sh.botY, fy + 44));
@@ -583,8 +585,8 @@ export function renderSabr2DPack14World(
     ctx.fill();
     ctx.stroke();
 
-    // Dynamic sand levels driven by progress01 + continuous falling golden sand stream
-    const sandCycle = (progress01 * 0.65 + (tSec * 0.06) % 0.35);
+    // Smooth monotonic sand flow driven by progress01 (0% backward modulo snap!)
+    const sandCycle = Math.max(0.05, Math.min(0.95, 0.14 + progress01 * 0.74));
     const upperH = 175 * (1 - sandCycle * 0.6);
     const lowerH = 70 + sandCycle * 150;
 
@@ -603,18 +605,21 @@ export function renderSabr2DPack14World(
     ctx.closePath();
     ctx.fill();
 
-    // Falling golden sand grains stream
+    // Falling golden sand grains stream with smooth entry/impact fade
+    const streamLen = Math.max(40, 304 - lowerH * 0.65);
     ctx.strokeStyle = "#FFE39E";
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(cx, cy - 4);
-    ctx.lineTo(cx, cy + 304 - lowerH * 0.65);
+    ctx.lineTo(cx, cy + streamLen);
     ctx.stroke();
 
     for (let g = 0; g < 14; g++) {
-      const gy = cy + ((tSec * 280 + g * 22) % 240);
-      const gx = cx + Math.sin(tSec * 9 + g * 2.1) * 6;
-      ctx.fillStyle = "#FFF0C2";
+      const gu = (((tSec * 1.15 + g / 14) % 1) + 1) % 1;
+      const gy = cy + gu * streamLen;
+      const gx = cx + Math.sin(tSec * 9 + g * 2.1) * 6 * Math.sin(gu * Math.PI);
+      const ga = Math.sin(gu * Math.PI) * 0.95;
+      ctx.fillStyle = `rgba(255, 240, 194, ${ga.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(gx, gy, 2.5, 0, Math.PI * 2);
       ctx.fill();
@@ -883,15 +888,16 @@ export function renderSabr2DPack14World(
     ctx.fillStyle = "#5CE0EA";
     ctx.fillRect(wx - 32, bucketY + 4, 64, 14);
 
-    // Glistening water droplets falling from bucket into well
+    // Glistening water droplets falling from bucket into well with smooth rim fade
+    const dropSpan = Math.max(30, wy - 70 - (bucketY + 76));
     for (let d = 0; d < 6; d++) {
-      const dy = bucketY + 76 + ((tSec * 220 + d * 28) % 150);
-      if (dy < wy - 70) {
-        ctx.fillStyle = "#A8F6FC";
-        ctx.beginPath();
-        ctx.arc(wx - 15 + (d % 3) * 15, dy, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      const du = (((tSec * 1.45 + d / 6) % 1) + 1) % 1;
+      const dy = bucketY + 76 + du * dropSpan;
+      const da = Math.sin(du * Math.PI) * 0.92;
+      ctx.fillStyle = `rgba(168, 246, 252, ${da.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(wx - 15 + (d % 3) * 15, dy, 4, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Stone well wall foreground cylinder
@@ -1586,13 +1592,14 @@ export function renderSabr2DPack14World(
     ctx.closePath();
     ctx.fill();
 
-    // Fine luminous windblown sand ribbons streaming off the S-ridge crest
+    // Fine luminous windblown sand ribbons streaming off the S-ridge crest with smooth sine fade
     for (let w = 0; w < 14; w++) {
       const u = w / 14;
       const rx = 740 - u * 270;
       const ry = 890 + u * 860;
-      const drift = ((tSec * (160 + (w % 4) * 35) + w * 40) % 260);
-      const alpha = (1 - drift / 260) * 0.48;
+      const driftU = (((tSec * (0.62 + (w % 4) * 0.13) + w * 0.15) % 1) + 1) % 1;
+      const drift = driftU * 260;
+      const alpha = Math.sin(driftU * Math.PI) * 0.48;
       ctx.strokeStyle = `rgba(255, 232, 172, ${alpha.toFixed(3)})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -2171,11 +2178,13 @@ export function renderSabr2DPack14World(
     ctx.strokeRect(cx - 46, 1030, 92, H - 1030);
     ctx.strokeRect(0, cy - 42, W, 84);
 
-    // Animated white water flow chevrons streaming outward along all 4 channels
-    ctx.strokeStyle = "rgba(226, 252, 255, 0.72)";
+    // Animated white water flow chevrons streaming outward smoothly along all 4 channels (0% pop!)
     ctx.lineWidth = 4;
     for (let k = 0; k < 6; k++) {
-      const dist = 140 + ((tSec * 120 + k * 75) % 390);
+      const cu = (((tSec * 0.31 + k / 6) % 1) + 1) % 1;
+      const dist = 140 + cu * 390;
+      const ca = Math.sin(cu * Math.PI) * 0.72;
+      ctx.strokeStyle = `rgba(226, 252, 255, ${ca.toFixed(3)})`;
       // East & West
       ctx.beginPath();
       ctx.moveTo(cx + dist, cy - 18);
@@ -2185,19 +2194,22 @@ export function renderSabr2DPack14World(
       ctx.lineTo(cx - dist - 16, cy);
       ctx.lineTo(cx - dist, cy + 18);
       ctx.stroke();
-      // North & South
-      if (cy - dist > 1040) {
+      // South
+      ctx.beginPath();
+      ctx.moveTo(cx - 18, cy + dist);
+      ctx.lineTo(cx, cy + dist + 16);
+      ctx.lineTo(cx + 18, cy + dist);
+      ctx.stroke();
+      // North (smoothly fades out as chevron approaches y=1040 wall!)
+      const northFade = Math.max(0, Math.min(1, (cy - dist - 1040) / 55));
+      if (northFade > 0.02) {
+        ctx.strokeStyle = `rgba(226, 252, 255, ${(ca * northFade).toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(cx - 18, cy - dist);
         ctx.lineTo(cx, cy - dist - 16);
         ctx.lineTo(cx + 18, cy - dist);
         ctx.stroke();
       }
-      ctx.beginPath();
-      ctx.moveTo(cx - 18, cy + dist);
-      ctx.lineTo(cx, cy + dist + 16);
-      ctx.lineTo(cx + 18, cy + dist);
-      ctx.stroke();
     }
 
     // Central octagonal star basin & bubbling white alabaster fountain bowl

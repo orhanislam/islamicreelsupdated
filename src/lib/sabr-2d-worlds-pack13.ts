@@ -780,11 +780,13 @@ export function renderSabr2DPack13World(
     ctx.fillStyle = fallG;
     ctx.fillRect(W * 0.5 - 88, 630, 176, 850);
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
     ctx.lineWidth = 6;
     for (let s = 0; s < 16; s++) {
       const sx = W * 0.5 - 74 + (s % 8) * 21;
-      const sy = 630 + ((seeded01(seed, s) * 820 + tSec * (520 + (s % 3) * 90)) % 820);
+      const su = (((seeded01(seed, s) + tSec * (0.63 + (s % 3) * 0.11)) % 1) + 1) % 1;
+      const sy = 630 + su * 780;
+      const sa = Math.sin(su * Math.PI) * 0.75;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${sa.toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(sx, Math.min(1480, sy + 75));
@@ -1177,11 +1179,13 @@ export function renderSabr2DPack13World(
     ctx.lineTo(875, 1295);
     ctx.stroke();
 
-    // Rising golden dust motes dancing in morning window beam
+    // Smooth sine-enveloped rising golden dust motes dancing in morning window beam (0% top/bottom snap!)
     for (let m = 0; m < 24; m++) {
       const mx = 260 + seeded01(seed, m * 2) * 560 + Math.sin(tSec * 1.1 + m) * 18;
-      const my = 1420 - ((seeded01(seed, m * 2 + 1) * 760 + tSec * 28) % 760);
-      ctx.fillStyle = `rgba(255, 228, 154, ${(0.35 + 0.4 * Math.sin(tSec * 2 + m)).toFixed(3)})`;
+      const mu = (((seeded01(seed, m * 2 + 1) + tSec * 0.037) % 1) + 1) % 1;
+      const my = 1420 - mu * 760;
+      const ma = Math.sin(mu * Math.PI) * (0.45 + 0.30 * Math.sin(tSec * 2 + m));
+      ctx.fillStyle = `rgba(255, 228, 154, ${Math.max(0, ma).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
       ctx.fill();
