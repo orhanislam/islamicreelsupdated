@@ -1049,24 +1049,32 @@ export function compositeExtendedCinemaTransition(params: {
     drawPrev();
     const bands = 6;
     const bandH = H / bands;
-    const sweepX = e * (W + 320);
+    const chevronTip = 78;
+    const stagger = 85;
+    // Start fully off-screen left (lead + chevronTip <= 0 at e=0) and sweep fully past W at e=1
+    const sweepX = -chevronTip - 2 + e * (W + chevronTip + stagger + 12);
 
     ctx.save();
     ctx.beginPath();
+    let hasVisibleBand = false;
     for (let b = 0; b < bands; b++) {
       const y0 = b * bandH;
       const yMid = y0 + bandH * 0.5;
       const y1 = y0 + bandH + 1;
-      const lead = Math.max(0, sweepX - (b % 2) * 85);
+      const lead = sweepX - (b % 2) * stagger;
+      if (lead + chevronTip <= 0) continue;
+      hasVisibleBand = true;
       ctx.moveTo(0, y0);
-      ctx.lineTo(lead, y0);
-      ctx.lineTo(lead + 78, yMid);
-      ctx.lineTo(lead, y1);
+      ctx.lineTo(Math.max(0, lead), y0);
+      ctx.lineTo(lead + chevronTip, yMid);
+      ctx.lineTo(Math.max(0, lead), y1);
       ctx.lineTo(0, y1);
       ctx.closePath();
     }
-    ctx.clip();
-    drawNext();
+    if (hasVisibleBand) {
+      ctx.clip();
+      drawNext();
+    }
     ctx.restore();
 
     const edgeAlpha = Math.sin(t * Math.PI) * 0.84;
@@ -1079,10 +1087,11 @@ export function compositeExtendedCinemaTransition(params: {
         const y0 = b * bandH;
         const yMid = y0 + bandH * 0.5;
         const y1 = y0 + bandH;
-        const lead = Math.max(0, sweepX - (b % 2) * 85);
+        const lead = sweepX - (b % 2) * stagger;
+        if (lead + chevronTip <= -10 || lead >= W + 10) continue;
         ctx.beginPath();
         ctx.moveTo(lead, y0);
-        ctx.lineTo(lead + 78, yMid);
+        ctx.lineTo(lead + chevronTip, yMid);
         ctx.lineTo(lead, y1);
         ctx.stroke();
       }
@@ -1098,33 +1107,36 @@ export function compositeExtendedCinemaTransition(params: {
     const rows = 7;
     const cellW = W / cols;
     const cellH = H / rows;
-    const scale = e * 1.48;
+    // Scale to 2.02 (> 1 / 0.52 = 1.923) so all rectangular cell corners are 100% covered at e=1 (zero u=1 pop!)
+    const scale = e * 2.02;
 
-    ctx.save();
-    ctx.beginPath();
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const cx = (c + 0.5) * cellW;
-        const cy = (r + 0.5) * cellH;
-        const hw = cellW * 0.52 * scale;
-        const hh = cellH * 0.52 * scale;
-        ctx.moveTo(cx, cy - hh);
-        ctx.lineTo(cx + hw, cy);
-        ctx.lineTo(cx, cy + hh);
-        ctx.lineTo(cx - hw, cy);
-        ctx.closePath();
+    if (scale > 0.005) {
+      ctx.save();
+      ctx.beginPath();
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cx = (c + 0.5) * cellW;
+          const cy = (r + 0.5) * cellH;
+          const hw = cellW * 0.52 * scale;
+          const hh = cellH * 0.52 * scale;
+          ctx.moveTo(cx, cy - hh);
+          ctx.lineTo(cx + hw, cy);
+          ctx.lineTo(cx, cy + hh);
+          ctx.lineTo(cx - hw, cy);
+          ctx.closePath();
+        }
       }
+      ctx.clip();
+      drawNext();
+      ctx.restore();
     }
-    ctx.clip();
-    drawNext();
-    ctx.restore();
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.78;
-    if (rimAlpha > 0.02) {
+    const rimAlpha = Math.sin(t * Math.PI) * 0.72;
+    if (rimAlpha > 0.02 && scale > 0.01) {
       ctx.save();
       ctx.globalAlpha = rimAlpha;
       ctx.strokeStyle = accent;
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4.5;
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const cx = (c + 0.5) * cellW;
@@ -1263,7 +1275,7 @@ export function compositeExtendedCinemaTransition(params: {
     const cx = W * 0.5;
     const cy = H * 0.5;
     const maxR = Math.hypot(W, H) * 0.68;
-    const outerR = Math.max(20, e * maxR * 1.25);
+    const outerR = e * maxR * 1.32;
     const innerR = outerR * 0.64;
 
     const traceEightStar = () => {
@@ -1279,14 +1291,16 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.closePath();
     };
 
-    ctx.save();
-    traceEightStar();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (outerR > 0.5) {
+      ctx.save();
+      traceEightStar();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const rimAlpha = Math.sin(t * Math.PI) * 0.86;
-    if (rimAlpha > 0.02) {
+    if (rimAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.globalAlpha = rimAlpha;
       ctx.strokeStyle = "#14B8A6";
@@ -1377,22 +1391,28 @@ export function compositeExtendedCinemaTransition(params: {
     drawPrev();
     const cols = 6;
     const colW = W / cols;
-    const waveY = e * (H + 260);
+    const archDrop = 56;
+    const waveY = -archDrop - 2 + e * (H + archDrop + 320);
 
     ctx.save();
     ctx.beginPath();
+    let hasVisibleCol = false;
     for (let c = 0; c < cols; c++) {
       const distFromCenter = Math.abs(c - (cols - 1) * 0.5);
-      const cellBottom = Math.max(0, waveY - distFromCenter * 95);
+      const cellBottom = waveY - distFromCenter * 95;
+      if (cellBottom + archDrop <= 0) continue;
+      hasVisibleCol = true;
       const x0 = c * colW;
       ctx.moveTo(x0, 0);
       ctx.lineTo(x0 + colW + 1, 0);
-      ctx.lineTo(x0 + colW + 1, cellBottom);
-      ctx.quadraticCurveTo(x0 + colW * 0.5, cellBottom + 56, x0, cellBottom);
+      ctx.lineTo(x0 + colW + 1, Math.max(0, cellBottom));
+      ctx.quadraticCurveTo(x0 + colW * 0.5, cellBottom + archDrop, x0, Math.max(0, cellBottom));
       ctx.closePath();
     }
-    ctx.clip();
-    drawNext();
+    if (hasVisibleCol) {
+      ctx.clip();
+      drawNext();
+    }
     ctx.restore();
 
     const edgeAlpha = Math.sin(t * Math.PI) * 0.82;
@@ -1403,11 +1423,12 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.lineWidth = 7;
       for (let c = 0; c < cols; c++) {
         const distFromCenter = Math.abs(c - (cols - 1) * 0.5);
-        const cellBottom = Math.max(0, waveY - distFromCenter * 95);
+        const cellBottom = waveY - distFromCenter * 95;
+        if (cellBottom + archDrop <= -10 || cellBottom >= H + 10) continue;
         const x0 = c * colW;
         ctx.beginPath();
         ctx.moveTo(x0, cellBottom);
-        ctx.quadraticCurveTo(x0 + colW * 0.5, cellBottom + 56, x0 + colW, cellBottom);
+        ctx.quadraticCurveTo(x0 + colW * 0.5, cellBottom + archDrop, x0 + colW, cellBottom);
         ctx.stroke();
       }
       ctx.restore();
@@ -1831,15 +1852,19 @@ export function compositeExtendedCinemaTransition(params: {
     const e = easeInOutCubic(t);
     drawPrev();
     const cx = W * 0.5;
-    const cy = H * 1.18 - e * H * 1.25;
-    const rad = Math.max(40, W * 0.72 + e * H * 0.92);
+    const baseR = W * 0.72;
+    const rad = baseR + e * H * 0.96;
+    // At e=0: cy - rad = H + 4 (0% visible, zero u=0 pop); at e=1: cy + rad > H and cy - rad < -H*0.25 (100% covered)
+    const cy = H + baseR + 4 - e * (H * 0.92 + baseR);
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (cy - rad < H) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const rimAlpha = Math.sin(t * Math.PI) * 0.78;
     if (rimAlpha > 0.02) {
@@ -2170,10 +2195,13 @@ export function compositeExtendedCinemaTransition(params: {
 
   if (transition === "light_flare_bloom") {
     const swell = Math.sin(t * Math.PI);
-    if (t < 0.5) {
-      drawPrev();
-    } else {
+    const mixU = easeInOutCubic(clamp01((t - 0.16) / 0.68));
+    drawPrev();
+    if (mixU > 0.005) {
+      ctx.save();
+      ctx.globalAlpha = mixU;
       drawNext();
+      ctx.restore();
     }
     ctx.save();
     ctx.globalCompositeOperation = "screen";
@@ -2183,10 +2211,10 @@ export function compositeExtendedCinemaTransition(params: {
       20,
       W * 0.5,
       H * 0.46,
-      H * 0.72,
+      H * 0.78,
     );
-    flare.addColorStop(0, `rgba(255, 246, 214, ${Math.min(0.95, swell * 0.96).toFixed(3)})`);
-    flare.addColorStop(0.45, `rgba(243, 209, 121, ${(swell * 0.58).toFixed(3)})`);
+    flare.addColorStop(0, `rgba(255, 246, 214, ${Math.min(0.95, swell * 0.94).toFixed(3)})`);
+    flare.addColorStop(0.45, `rgba(243, 209, 121, ${(swell * 0.54).toFixed(3)})`);
     flare.addColorStop(1, "rgba(243, 209, 121, 0)");
     ctx.fillStyle = flare;
     ctx.fillRect(0, 0, W, H);

@@ -217,7 +217,7 @@ export function drawNurCinemaPack13Scene(
       // Hanging blossom clusters swaying gently from pergola rafters
       for (let b = 0; b < 4; b++) {
         const bx = x + 65 + b * 78;
-        const sway = Math.sin(tSec * 1.6 + b + x * 0.01) * 12;
+        const sway = Math.sin(tSec * 1.6 + b + (x + cameraWorldX) * 0.01) * 12;
         ctx.fillStyle = b % 2 === 0 ? "#9B86BD" : "#B8A6D9";
         ctx.beginPath();
         ctx.ellipse(bx + sway, 535, 24, 58 + (b % 2) * 16, 0, 0, Math.PI * 2);
@@ -455,7 +455,7 @@ export function drawNurCinemaPack13Scene(
     // Scrolling grounded linden trees + brushed-steel loop bike racks
     for (let x = -scroll; x < W + 360; x += 360) {
       const tx = x + 130;
-      const sway = Math.sin(tSec * 1.4 + x * 0.01) * 10;
+      const sway = Math.sin(tSec * 1.4 + (x + cameraWorldX) * 0.01) * 10;
       ctx.fillStyle = "#4A3525";
       ctx.fillRect(tx - 18, 820, 36, floorY - 820);
       ctx.fillStyle = "#3E845B";
@@ -590,7 +590,7 @@ export function drawNurCinemaPack13Scene(
     ctx.fillRect(0, floorY - 268, W, 18);
 
     for (let x = -scroll + 45; x < W + 360; x += 180) {
-      const sway = Math.sin(tSec * 1.8 + x) * 6;
+      const sway = Math.sin(tSec * 1.8 + (x + cameraWorldX) * 0.012) * 6;
       ctx.fillStyle = "#5B8E6D";
       ctx.beginPath();
       ctx.arc(x + 65 + sway, floorY - 325, 60, 0, Math.PI * 2);

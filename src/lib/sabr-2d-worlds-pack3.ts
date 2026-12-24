@@ -1441,7 +1441,8 @@ export function renderSabr2DPack3World(
     for (let t = 0; t < 6; t++) {
       const u = (tSec * 0.42 + t * 0.166) % 1;
       const ty = 1240 + u * 640;
-      ctx.strokeStyle = `rgba(232, 246, 255, ${((1 - u) * 0.72).toFixed(3)})`;
+      const fadeEnv = Math.min(1, u / 0.16) * (1 - u);
+      ctx.strokeStyle = `rgba(232, 246, 255, ${(fadeEnv * 0.72).toFixed(3)})`;
       ctx.lineWidth = 5 + u * 6;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 40) {

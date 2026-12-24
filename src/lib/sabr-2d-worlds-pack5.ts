@@ -1800,12 +1800,14 @@ export function renderSabr2DPack5World(
     ctx.closePath();
     ctx.fill();
 
-    // Animated white foam crest & shimmering water highlights
+    // Animated white foam crest & shimmering water highlights (sine-enveloped for 0% modulo snap!)
     for (let w = 0; w < 12; w++) {
-      const u = ((tSec * 0.65 + w / 12) % 1) * surge;
+      const rawU = (tSec * 0.65 + w / 12) % 1;
+      const u = rawU * surge;
       const wy = horizonY + u * (H - horizonY);
       const bend = Math.sin(u * 4.5 - tSec * 1.4) * 58;
-      ctx.fillStyle = "rgba(214, 255, 250, 0.62)";
+      const foamAlpha = Math.sin(rawU * Math.PI) * 0.68;
+      ctx.fillStyle = `rgba(214, 255, 250, ${foamAlpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(W * 0.5 + bend, wy, 28 + u * 110, 8 + u * 10, 0, 0, Math.PI * 2);
       ctx.fill();

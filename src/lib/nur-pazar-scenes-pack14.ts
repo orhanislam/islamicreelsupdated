@@ -92,8 +92,8 @@ export function drawNurCinemaPack14Scene(
       ctx.arc(x + 180, 560, 180, Math.PI, Math.PI * 2);
       ctx.stroke();
 
-      // Terracotta pot & swaying citrus canopy
-      const sway = Math.sin(tSec * 1.6 + x * 0.01) * 10;
+      // Terracotta pot & swaying citrus canopy (world-locked phase for 0% scroll-wrap snap!)
+      const sway = Math.sin(tSec * 1.6 + (x + cameraWorldX) * 0.01) * 10;
       ctx.fillStyle = "#B85C3A";
       ctx.beginPath();
       ctx.moveTo(x + 125, floorY - 135);
@@ -115,13 +115,17 @@ export function drawNurCinemaPack14Scene(
       ctx.arc(x + 180 + sway, floorY - 340, 92, 0, Math.PI * 2);
       ctx.fill();
 
-      // Bright citrus fruits
+      // Bright citrus fruits (separate paths so no connecting chords appear between circles)
       ctx.fillStyle = "#F59E0B";
-      ctx.beginPath();
-      ctx.arc(x + 152 + sway, floorY - 355, 13, 0, Math.PI * 2);
-      ctx.arc(x + 214 + sway, floorY - 325, 14, 0, Math.PI * 2);
-      ctx.arc(x + 178 + sway, floorY - 300, 12, 0, Math.PI * 2);
-      ctx.fill();
+      for (const [ox, oy, or] of [
+        [152, -355, 13],
+        [214, -325, 14],
+        [178, -300, 12],
+      ] as const) {
+        ctx.beginPath();
+        ctx.arc(x + ox + sway, floorY + oy, or, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Warm terracotta tiled walkway

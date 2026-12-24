@@ -356,7 +356,7 @@ export function drawNurCinemaPack4Scene(
     ctx.strokeStyle = "#5B8258";
     ctx.lineWidth = 6;
     for (let x = -scroll; x < W + 360; x += 180) {
-      const bend = Math.sin(tSec * 2.4 + x * 0.02) * 16;
+      const bend = Math.sin(tSec * 2.4 + (x + cameraWorldX) * 0.02) * 16;
       for (let blade = -2; blade <= 2; blade++) {
         ctx.beginPath();
         ctx.moveTo(x + blade * 8, floorY - 90);

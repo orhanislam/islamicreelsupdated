@@ -1343,6 +1343,8 @@ export function renderSabr2DPack10World(
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(cx, cy, plateR * 0.78, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
     ctx.arc(cx, cy, plateR * 0.48, 0, Math.PI * 2);
     ctx.stroke();
 

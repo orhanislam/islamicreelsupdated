@@ -9,11 +9,17 @@ import {
 } from "../sabr-2d-stickman-rig";
 import {
   renderNurCinemaStoryFrame,
+  solveNurCinemaActionRig,
   type NurCinemaActionId,
   type NurCinemaShotPlan,
 } from "../nur-pazar-2d-cinema";
 import { EXTENDED_NUR_CINEMA_ACTIONS } from "../nur-pazar-extended-scenes";
 import { renderSabr2DWorldFrame, type Sabr2DStoryPlan } from "../sabr-2d-worlds";
+import { ALL_CINEMA_TRANSITIONS } from "../creative-genome-ledger";
+import {
+  compositeExtendedCinemaTransition,
+  isExtendedCinemaTransition,
+} from "../cinema-atmosphere-fx";
 
 const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "walk_storm", "shield_wind", "walk_suitcase", "sit_bench_wait", "cradle_light",
@@ -32,6 +38,14 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "water_courtyard_sapling", "roll_calligraphy_scroll", "hang_courtyard_lantern",
   "weave_palm_prayer_mat", "water_olive_sapling", "tie_travel_satchel",
   "hold_lantern_high", "fold_clean_garment",
+];
+
+const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
+  "film_walk_brisk", "film_walk_carrying_bag", "check_watch_late_walk", "rain_umbrella_stroll",
+  "spray_puff_cough", "walk_sniff_wrist_question", "sniff_wrist_vanished_closeup", "rug_slip_whoa",
+  "unroll_velvet_rug_smooth", "rug_solid_step_check", "gift_bubbles_eureka", "heavy_pocket_brick_vs_mini",
+  "apply_rollon_wrist_closeup", "apply_rollon_golden_aura", "sip_coffee_cafe_table", "type_laptop_desk_refresh",
+  "car_unlock_pocket_rollon", "colleague_greet_compliment", "hand_over_gift_box_friend",
 ];
 
 function segPointEllipseDist(
@@ -63,119 +77,200 @@ function meanAbsDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
 async function run() {
   console.log("=== Verifying Animation Frames & Actions Quality (60fps Continuity + Expressiveness) ===");
 
-  // 1. Audit all 54 Sabr 2D actions at 60fps across a full 3.2s beat
+  // 1. Audit all 54 Sabr 2D actions at 60fps across both facing +1 and -1
   const floorY = 1480;
   const scale = 1.15;
   const dur = 3.2;
   const steps = 192;
 
   for (const action of ALL_54_SABR_ACTIONS) {
-    let prevSk: ReturnType<typeof solveSabr2DStickmanSkeleton> | null = null;
-    let maxJump = 0;
-    let minFrontArmHeadDist = Infinity;
-    let totalHandTravel = 0;
-    let totalHeadTravel = 0;
+    for (const facing of [1, -1] as const) {
+      let prevSk: ReturnType<typeof solveSabr2DStickmanSkeleton> | null = null;
+      let maxJump = 0;
+      let minFrontArmHeadDist = Infinity;
+      let minBackArmHeadDist = Infinity;
+      let totalHandTravel = 0;
+      let totalHeadTravel = 0;
+      let totalTorsoTravel = 0;
 
-    for (let i = 0; i <= steps; i++) {
-      const p = i / steps;
-      const tSec = p * dur;
-      const wp = isSabrWalkingAction(action)
-        ? computeSabrZeroSlipWalkPlacement({
-            baseX: 540,
-            progress01: p,
-            beatDurationSec: dur,
-            scale,
-            facing: 1,
-            action,
-          })
-        : null;
+      for (let i = 0; i <= steps; i++) {
+        const p = i / steps;
+        const tSec = p * dur;
+        const wp = isSabrWalkingAction(action)
+          ? computeSabrZeroSlipWalkPlacement({
+              baseX: 540,
+              progress01: p,
+              beatDurationSec: dur,
+              scale,
+              facing,
+              action,
+            })
+          : null;
 
-      const sk = solveSabr2DStickmanSkeleton({
-        x: wp ? wp.x : 540,
-        floorY,
-        scale,
-        facing: 1,
-        tSec,
-        beatProgress01: p,
-        walkCycle: wp?.walkCycle,
-        style: "cel_outlined",
-        action,
-        voiceEnergy: 0.45,
-      });
+        const sk = solveSabr2DStickmanSkeleton({
+          x: wp ? wp.x : 540,
+          floorY,
+          scale,
+          facing,
+          tSec,
+          beatProgress01: p,
+          walkCycle: wp?.walkCycle,
+          style: "cel_outlined",
+          action,
+          voiceEnergy: 0.45,
+        });
 
-      const joints = [
-        sk.headCenter,
-        sk.shoulder,
-        sk.pelvis,
-        sk.frontElbow,
-        sk.frontHand,
-        sk.backElbow,
-        sk.backHand,
-        sk.frontKnee,
-        sk.frontAnkle,
-        sk.backKnee,
-        sk.backAnkle,
-      ];
-      for (const j of joints) {
-        assert.ok(Number.isFinite(j.x) && Number.isFinite(j.y), `Non-finite joint in ${action}`);
+        const joints = [
+          sk.headCenter,
+          sk.shoulder,
+          sk.pelvis,
+          sk.frontElbow,
+          sk.frontHand,
+          sk.backElbow,
+          sk.backHand,
+          sk.frontKnee,
+          sk.frontAnkle,
+          sk.backKnee,
+          sk.backAnkle,
+        ];
+        for (const j of joints) {
+          assert.ok(Number.isFinite(j.x) && Number.isFinite(j.y), `Non-finite joint in ${action}`);
+        }
+
+        if (action !== "climb_burden") {
+          const dFore = segPointEllipseDist(sk.frontElbow, sk.frontHand, sk.headCenter, sk.headRx, sk.headRy);
+          const dUpper = segPointEllipseDist(sk.frontShoulder, sk.frontElbow, sk.headCenter, sk.headRx, sk.headRy);
+          minFrontArmHeadDist = Math.min(minFrontArmHeadDist, dFore, dUpper);
+
+          const dBackFore = segPointEllipseDist(sk.backElbow, sk.backHand, sk.headCenter, sk.headRx, sk.headRy);
+          const dBackUpper = segPointEllipseDist(sk.backShoulder, sk.backElbow, sk.headCenter, sk.headRx, sk.headRy);
+          minBackArmHeadDist = Math.min(minBackArmHeadDist, dBackFore, dBackUpper);
+        }
+
+        if (prevSk) {
+          const prevJoints = [
+            prevSk.headCenter,
+            prevSk.shoulder,
+            prevSk.pelvis,
+            prevSk.frontElbow,
+            prevSk.frontHand,
+            prevSk.backElbow,
+            prevSk.backHand,
+            prevSk.frontKnee,
+            prevSk.frontAnkle,
+            prevSk.backKnee,
+            prevSk.backAnkle,
+          ];
+          for (let k = 0; k < joints.length; k++) {
+            const jump = Math.hypot(joints[k].x - prevJoints[k].x, joints[k].y - prevJoints[k].y);
+            if (jump > maxJump) maxJump = jump;
+          }
+          totalHandTravel +=
+            Math.hypot(sk.frontHand.x - prevSk.frontHand.x, sk.frontHand.y - prevSk.frontHand.y) +
+            Math.hypot(sk.backHand.x - prevSk.backHand.x, sk.backHand.y - prevSk.backHand.y);
+          totalHeadTravel += Math.hypot(sk.headCenter.x - prevSk.headCenter.x, sk.headCenter.y - prevSk.headCenter.y);
+          totalTorsoTravel += Math.hypot(sk.shoulder.x - prevSk.shoulder.x, sk.shoulder.y - prevSk.shoulder.y);
+        }
+        prevSk = sk;
       }
+
+      const maxAllowedJump = isSabrWalkingAction(action) ? 13.0 : 16.0;
+      assert.ok(
+        maxJump <= maxAllowedJump,
+        `Expected silky 60fps continuity for ${action} (facing=${facing}, <= ${maxAllowedJump}px/frame), got ${maxJump.toFixed(1)}px`,
+      );
 
       if (action !== "climb_burden") {
-        const dFore = segPointEllipseDist(sk.frontElbow, sk.frontHand, sk.headCenter, sk.headRx, sk.headRy);
-        const dUpper = segPointEllipseDist(sk.frontShoulder, sk.frontElbow, sk.headCenter, sk.headRx, sk.headRy);
-        minFrontArmHeadDist = Math.min(minFrontArmHeadDist, dFore, dUpper);
+        assert.ok(
+          minFrontArmHeadDist >= 1.02,
+          `Expected front arm clear of faceless head in ${action} (facing=${facing}), got minDist=${minFrontArmHeadDist.toFixed(2)}r`,
+        );
+        assert.ok(
+          minBackArmHeadDist >= 0.98,
+          `Expected back arm clear of faceless head in ${action} (facing=${facing}), got minDist=${minBackArmHeadDist.toFixed(2)}r`,
+        );
       }
 
-      if (prevSk) {
-        const prevJoints = [
-          prevSk.headCenter,
-          prevSk.shoulder,
-          prevSk.pelvis,
-          prevSk.frontElbow,
-          prevSk.frontHand,
-          prevSk.backElbow,
-          prevSk.backHand,
-          prevSk.frontKnee,
-          prevSk.frontAnkle,
-          prevSk.backKnee,
-          prevSk.backAnkle,
-        ];
-        for (let k = 0; k < joints.length; k++) {
-          const jump = Math.hypot(joints[k].x - prevJoints[k].x, joints[k].y - prevJoints[k].y);
+      assert.ok(
+        totalHandTravel >= 40 || totalHeadTravel >= 18,
+        `Expected expressive motion in ${action}, got handTravel=${totalHandTravel.toFixed(1)}px, headTravel=${totalHeadTravel.toFixed(1)}px`,
+      );
+      if (action !== "salah_qiyam") {
+        assert.ok(
+          totalTorsoTravel >= 12,
+          `Expected organic secondary torso motion in ${action} (>= 12px), got ${totalTorsoTravel.toFixed(1)}px`,
+        );
+      }
+    }
+  }
+  console.log(`  • All ${ALL_54_SABR_ACTIONS.length} Sabr 2D actions (facing +1/-1) passed 60fps continuity, front+back head-clearance & torso life checks ... OK`);
+
+  // 2. Audit all 55 Nur Pazar actions (19 core + 36 extended) for 60fps skeleton continuity, head clearance & expressiveness
+  const all55NurActions: NurCinemaActionId[] = [...CORE_19_NUR_ACTIONS, ...EXTENDED_NUR_CINEMA_ACTIONS];
+  for (const actionId of all55NurActions) {
+    let minFrontD = Infinity;
+    let minBackD = Infinity;
+    let maxJump = 0;
+    let totalHand = 0;
+    let totalTorso = 0;
+    let prevJ: Array<{ x: number; y: number }> | null = null;
+
+    for (let i = 0; i <= 180; i++) {
+      const p = i / 180;
+      const { rig, headRx, headRy } = solveNurCinemaActionRig({
+        actionId,
+        localSec: p * 3.0,
+        progress01: p,
+        voiceEnergy: 0.45,
+      });
+      const dF = Math.min(
+        segPointEllipseDist(rig.frontShoulder, rig.frontElbow, rig.head, headRx, headRy),
+        segPointEllipseDist(rig.frontElbow, rig.frontHand, rig.head, headRx, headRy),
+      );
+      const dB = Math.min(
+        segPointEllipseDist(rig.backShoulder, rig.backElbow, rig.head, headRx, headRy),
+        segPointEllipseDist(rig.backElbow, rig.backHand, rig.head, headRx, headRy),
+      );
+      if (dF < minFrontD) minFrontD = dF;
+      if (dB < minBackD) minBackD = dB;
+
+      const curJ = [
+        rig.head, rig.shoulder, rig.pelvis,
+        rig.frontElbow, rig.frontHand, rig.backElbow, rig.backHand,
+        rig.frontKnee, rig.frontFoot.ankle, rig.backKnee, rig.backFoot.ankle,
+      ];
+      for (const j of curJ) {
+        assert.ok(Number.isFinite(j.x) && Number.isFinite(j.y), `Non-finite joint in Nur action ${actionId}`);
+      }
+      if (prevJ) {
+        for (let k = 0; k < curJ.length; k++) {
+          const jump = Math.hypot(curJ[k].x - prevJ[k].x, curJ[k].y - prevJ[k].y);
           if (jump > maxJump) maxJump = jump;
         }
-        totalHandTravel +=
-          Math.hypot(sk.frontHand.x - prevSk.frontHand.x, sk.frontHand.y - prevSk.frontHand.y) +
-          Math.hypot(sk.backHand.x - prevSk.backHand.x, sk.backHand.y - prevSk.backHand.y);
-        totalHeadTravel += Math.hypot(sk.headCenter.x - prevSk.headCenter.x, sk.headCenter.y - prevSk.headCenter.y);
+        totalHand +=
+          Math.hypot(curJ[4].x - prevJ[4].x, curJ[4].y - prevJ[4].y) +
+          Math.hypot(curJ[6].x - prevJ[6].x, curJ[6].y - prevJ[6].y);
+        totalTorso += Math.hypot(curJ[1].x - prevJ[1].x, curJ[1].y - prevJ[1].y);
       }
-      prevSk = sk;
+      prevJ = curJ;
     }
 
-    // Zero walk knee pops (<= 13.0px/frame at scale 1.15 including ~3px/frame world travel) and zero IK->FK snaps (<16px/frame overall)
-    const maxAllowedJump = isSabrWalkingAction(action) ? 13.0 : 16.0;
     assert.ok(
-      maxJump <= maxAllowedJump,
-      `Expected silky 60fps continuity for ${action} (<= ${maxAllowedJump}px/frame), got ${maxJump.toFixed(1)}px`,
+      maxJump <= 18.0,
+      `Expected silky 60fps skeleton continuity for Nur action ${actionId} (<= 18px/frame), got ${maxJump.toFixed(1)}px`,
     );
-
-    // Zero front-arm slicing across faceless head
-    if (action !== "climb_burden") {
-      assert.ok(
-        minFrontArmHeadDist >= 1.02,
-        `Expected front arm clear of faceless head in ${action}, got minDist=${minFrontArmHeadDist.toFixed(2)}r`,
-      );
-    }
-
-    // Zero frozen mannequin actions
     assert.ok(
-      totalHandTravel >= 40 || totalHeadTravel >= 18,
-      `Expected expressive motion in ${action}, got handTravel=${totalHandTravel.toFixed(1)}px, headTravel=${totalHeadTravel.toFixed(1)}px`,
+      minFrontD >= 1.02 && minBackD >= 0.98,
+      `Expected both arms clear of faceless head in Nur action ${actionId}, got front=${minFrontD.toFixed(2)}r, back=${minBackD.toFixed(2)}r`,
+    );
+    assert.ok(
+      totalHand >= 45 && totalTorso >= 12,
+      `Expected expressive Nur acting in ${actionId}, got hand=${totalHand.toFixed(1)}px, torso=${totalTorso.toFixed(1)}px`,
     );
   }
-  console.log(`  • All ${ALL_54_SABR_ACTIONS.length} Sabr 2D actions passed 60fps continuity, head-clearance & expressiveness checks ... OK`);
+  console.log(`  • All ${all55NurActions.length} Nur Pazar actions passed 60fps skeleton continuity, head-clearance & expressiveness checks ... OK`);
 
-  // 2. Verify all 36 extended Nur Pazar actions render cleanly with real intra-shot animation (no frozen poses)
+  // 3. Verify all 36 extended Nur Pazar actions render cleanly + heavy_pocket_brick_vs_mini zero cross-fade pop
   const canvas = createCanvas(1080, 1920);
   const ctx = canvas.getContext("2d");
   const thumb = createCanvas(180, 320);
@@ -218,59 +313,137 @@ async function run() {
       `Expected expressive intra-shot motion for Nur action ${actionId}, got motion=${motion.toFixed(2)}`,
     );
   }
-  console.log(`  • All ${EXTENDED_NUR_CINEMA_ACTIONS.length} extended Nur Pazar actions verified for live expressive motion ... OK`);
 
-  // 3. Verify Pack 14 hourglass world has ZERO backward 35% sandCycle modulo snap across t=5.80..5.90s
-  const hourglassPlan: Sabr2DStoryPlan = {
-    version: "sabr_2d_v1",
-    totalDurationSec: 8.0,
-    primaryTheme: "Time",
-    headerArabic: "الوقت",
-    beats: [
-      {
-        beatIndex: 0,
-        startSec: 0,
-        endSec: 8.0,
-        spokenText: "Времето тече",
-        worldId: "sabr_brass_hourglass_constellation_vault",
-        action: "symbolic_only",
-        prop: "none",
-        kufiColor: "gold",
-        renderStyle: "cel_outlined",
-        weather: "none",
-        cameraMove: "steady_contemplate",
-        transition: "cut",
-      },
-    ],
-  };
-
-  let prevHg: Uint8ClampedArray | null = null;
-  let maxHgJump = 0;
-  for (let ms = 5750; ms <= 5950; ms += 17) {
-    ctx.clearRect(0, 0, 1080, 1920);
-    renderSabr2DWorldFrame(ctx, hourglassPlan, ms / 1000, 0.3);
-    tctx.drawImage(canvas as any, 0, 0, 180, 320);
-    const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
-    if (prevHg) {
-      const d = meanAbsDiff(prevHg, cur);
-      if (d > maxHgJump) maxHgJump = d;
+  let prevBrick: Uint8ClampedArray | null = null;
+  let maxBrickJump = 0;
+  for (let ms = 1600; ms <= 1850; ms += 17) {
+    const cur = sampleNur("heavy_pocket_brick_vs_mini", ms / 1000);
+    if (prevBrick) {
+      const d = meanAbsDiff(prevBrick, cur);
+      if (d > maxBrickJump) maxBrickJump = d;
     }
-    prevHg = cur;
+    prevBrick = cur;
   }
   assert.ok(
-    maxHgJump < 2.2,
-    `Expected zero hourglass sandCycle modulo snap across t=5.75..5.95s, got maxHgJump=${maxHgJump.toFixed(2)}`,
+    maxBrickJump < 2.2,
+    `Expected smooth 60fps cross-fade in heavy_pocket_brick_vs_mini (< 2.2), got ${maxBrickJump.toFixed(2)}`,
   );
-  console.log(`  • Pack 14 hourglass 60fps continuity verified (maxFrameDiff=${maxHgJump.toFixed(2)}, 0% snap) ... OK`);
+  console.log(`  • All ${EXTENDED_NUR_CINEMA_ACTIONS.length} extended Nur actions + heavy_pocket_brick_vs_mini cross-fade (maxDiff=${maxBrickJump.toFixed(2)}) verified ... OK`);
 
-  // 4. Smoke-render upgraded Sabr actions onto canvas to verify clean drawing with zero exceptions
+  // 4. Verify all 63 extended cinema transitions have seamless u=0 and u=1 boundaries + smooth light_flare_bloom
+  const cA = createCanvas(216, 384);
+  const ctxA = cA.getContext("2d");
+  ctxA.fillStyle = "#1E3A5F";
+  ctxA.fillRect(0, 0, 216, 384);
+  const cB = createCanvas(216, 384);
+  const ctxB = cB.getContext("2d");
+  ctxB.fillStyle = "#7C2D12";
+  ctxB.fillRect(0, 0, 216, 384);
+  const cOut = createCanvas(216, 384);
+  const ctxOut = cOut.getContext("2d");
+  const imgA = new Uint8ClampedArray(ctxA.getImageData(0, 0, 216, 384).data);
+  const imgB = new Uint8ClampedArray(ctxB.getImageData(0, 0, 216, 384).data);
+
+  let checkedTransitions = 0;
+  for (const tr of ALL_CINEMA_TRANSITIONS) {
+    if (!isExtendedCinemaTransition(tr)) continue;
+    checkedTransitions++;
+    const renderTr = (u: number) => {
+      ctxOut.clearRect(0, 0, 216, 384);
+      compositeExtendedCinemaTransition({
+        ctx: ctxOut,
+        W: 216,
+        H: 384,
+        transition: tr,
+        u,
+        accentColor: "#F3D179",
+        nextCanvas: cB,
+        drawPrev: () => ctxOut.drawImage(cA, 0, 0),
+        drawNextDirect: () => ctxOut.drawImage(cB, 0, 0),
+      });
+      return new Uint8ClampedArray(ctxOut.getImageData(0, 0, 216, 384).data);
+    };
+    const errStart = meanAbsDiff(renderTr(0.005), imgA);
+    const errEnd = meanAbsDiff(renderTr(0.995), imgB);
+    assert.ok(
+      errStart < 3.0 && errEnd < 3.0,
+      `Expected seamless u=0/u=1 boundary for transition ${tr}, got errStart=${errStart.toFixed(1)}, errEnd=${errEnd.toFixed(1)}`,
+    );
+    if (tr === "light_flare_bloom") {
+      const midDiff = meanAbsDiff(renderTr(0.49), renderTr(0.51));
+      assert.ok(
+        midDiff < 4.5,
+        `Expected smooth cross-dissolve across u=0.50 in light_flare_bloom (< 4.5), got ${midDiff.toFixed(2)}`,
+      );
+    }
+  }
+  console.log(`  • All ${checkedTransitions} extended cinema transitions verified for 0-pop u=0/u=1 boundaries ... OK`);
+
+  // 5. Verify 60fps modulo continuity on fixed Sabr worlds (Pack 14 hourglass, Pack 3 sandbar, Pack 5 riverbed)
+  const checkWorld60fps = (
+    worldId: Sabr2DStoryPlan["beats"][number]["worldId"],
+    startMs: number,
+    endMs: number,
+  ) => {
+    const plan: Sabr2DStoryPlan = {
+      version: "sabr_2d_v1",
+      totalDurationSec: 8.0,
+      primaryTheme: "Continuity",
+      headerArabic: "صبر",
+      beats: [
+        {
+          beatIndex: 0,
+          startSec: 0,
+          endSec: 8.0,
+          spokenText: "Светлина",
+          worldId,
+          action: "symbolic_only",
+          prop: "none",
+          kufiColor: "gold",
+          renderStyle: "cel_outlined",
+          weather: "none",
+          cameraMove: "steady_contemplate",
+          transition: "cut",
+        },
+      ],
+    };
+    let prev: Uint8ClampedArray | null = null;
+    const diffs: number[] = [];
+    for (let ms = startMs; ms <= endMs; ms += 17) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      renderSabr2DWorldFrame(ctx, plan, ms / 1000, 0.3);
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      if (prev) {
+        diffs.push(meanAbsDiff(prev, cur));
+      }
+      prev = cur;
+    }
+    const sorted = [...diffs].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    const maxJump = sorted[sorted.length - 1] ?? 0;
+    assert.ok(
+      maxJump < 2.2 && maxJump <= median * 1.45 + 0.35,
+      `Expected zero modulo wrap snap in ${worldId} (${startMs}..${endMs}ms), got maxJump=${maxJump.toFixed(2)}, median=${median.toFixed(2)}`,
+    );
+    return maxJump;
+  };
+
+  const hgJump = checkWorld60fps("sabr_brass_hourglass_constellation_vault", 5750, 5950);
+  const tideJump = checkWorld60fps("sabr_tidal_sandbar_moonrise_horizon", 1900, 2100);
+  const riverJump = checkWorld60fps("sabr_dry_riverbed_flooding_emerald_life", 4900, 5100);
+  console.log(
+    `  • Fixed Sabr worlds 60fps continuity verified (hourglass=${hgJump.toFixed(2)}, tidalSandbar=${tideJump.toFixed(2)}, dryRiverbed=${riverJump.toFixed(2)}) ... OK`,
+  );
+
+  // 6. Smoke-render upgraded Sabr actions onto canvas & optional visual QA contact sheet
   for (const act of [
-    "set_down_burden_relief",
-    "walk_courtyard_brisk",
-    "plant_olive_sapling",
-    "inspect_compass_qibla",
+    "salah_sujood",
+    "hold_lantern_high",
     "study_celestial_astrolabe",
     "weigh_just_balance",
+    "unseal_wisdom_scroll",
+    "make_wudu_shadirvan",
   ] as const) {
     ctx.fillStyle = "#0F172A";
     ctx.fillRect(0, 0, 1080, 1920);
@@ -280,12 +453,13 @@ async function run() {
       scale: 1.15,
       facing: 1,
       tSec: 1.4,
-      beatProgress01: 0.45,
+      beatProgress01: 0.55,
       style: "cel_outlined",
       action: act,
       kufiColor: "gold",
     });
   }
+
   if (process.env.EXPORT_VISUAL_QA_PATH) {
     const fs = await import("node:fs");
     const sheet = createCanvas(1080, 1440);
@@ -294,12 +468,12 @@ async function run() {
     sctx.fillRect(0, 0, 1080, 1440);
 
     const sabrTiles: Array<{ label: string; worldId: Sabr2DStoryPlan["beats"][number]["worldId"]; action: Sabr2DActionId; p: number }> = [
-      { label: "set_down_burden p=0.15", worldId: "sabr_mountain_ascent", action: "set_down_burden_relief", p: 0.15 },
-      { label: "set_down_burden p=0.45", worldId: "sabr_mountain_ascent", action: "set_down_burden_relief", p: 0.45 },
-      { label: "set_down_burden p=0.82", worldId: "sabr_mountain_ascent", action: "set_down_burden_relief", p: 0.82 },
-      { label: "plant_olive p=0.55", worldId: "sabr_desert_lantern", action: "plant_olive_sapling", p: 0.55 },
-      { label: "inspect_compass p=0.55", worldId: "sabr_mosque_courtyard", action: "inspect_compass_qibla", p: 0.55 },
-      { label: "astrolabe p=0.65", worldId: "sabr_mosque_courtyard", action: "study_celestial_astrolabe", p: 0.65 },
+      { label: "salah_sujood (back-arm clear)", worldId: "sabr_mosque_courtyard", action: "salah_sujood", p: 0.72 },
+      { label: "hold_lantern_high p=0.65", worldId: "sabr_desert_lantern", action: "hold_lantern_high", p: 0.65 },
+      { label: "unseal_wisdom_scroll p=0.62", worldId: "sabr_mosque_courtyard", action: "unseal_wisdom_scroll", p: 0.62 },
+      { label: "make_wudu_shadirvan p=0.50", worldId: "sabr_fountain_ripples_night", action: "make_wudu_shadirvan", p: 0.50 },
+      { label: "cradle_light p=0.55", worldId: "sabr_night_room", action: "cradle_light", p: 0.55 },
+      { label: "hang_courtyard_lantern p=0.68", worldId: "sabr_mosque_courtyard", action: "hang_courtyard_lantern", p: 0.68 },
     ];
     for (let i = 0; i < sabrTiles.length; i++) {
       const t = sabrTiles[i];
@@ -320,40 +494,40 @@ async function run() {
       const col = i % 3;
       const row = Math.floor(i / 3);
       sctx.drawImage(canvas as any, col * 360, row * 480, 360, 480);
-      sctx.fillStyle = "rgba(0,0,0,0.72)";
+      sctx.fillStyle = "rgba(0,0,0,0.74)";
       sctx.fillRect(col * 360, row * 480, 360, 30);
       sctx.fillStyle = "#FDE68A";
-      sctx.font = "bold 18px sans-serif";
-      sctx.fillText(t.label, col * 360 + 10, row * 480 + 22);
+      sctx.font = "bold 17px sans-serif";
+      sctx.fillText(t.label, col * 360 + 10, row * 480 + 21);
     }
 
     const nurTiles: Array<{ label: string; actionId: NurCinemaActionId; p: number }> = [
-      { label: "nur: desk_stretch p=0.45", actionId: "desk_stretch_midday_boost", p: 0.45 },
-      { label: "nur: trio_fan p=0.55", actionId: "three_bottle_gift_fan_display", p: 0.55 },
-      { label: "nur: pair_oils p=0.55", actionId: "pair_two_oils_side_by_side_compare", p: 0.55 },
+      { label: "nur: wrist_sniff (0 IK snap)", actionId: "walk_sniff_wrist_question", p: 0.42 },
+      { label: "nur: desk_stretch (0 IK snap)", actionId: "desk_stretch_midday_boost", p: 0.34 },
+      { label: "nur: brick->6ml crossfade", actionId: "heavy_pocket_brick_vs_mini", p: 0.56 },
     ];
     for (let i = 0; i < nurTiles.length; i++) {
       const t = nurTiles[i];
       const shots: NurCinemaShotPlan[] = [{
         shotIndex: 0, startSec: 0, endSec: 3.0,
-        sceneId: "hallway_mirror_morning", actionId: t.actionId,
+        sceneId: "botanical_orangery_terracotta_walk", actionId: t.actionId,
         framing: "medium_knee_up", outfitId: "olive_cream", hasKufi: false,
         cameraZoomStart: 1.0, cameraZoomEnd: 1.0,
       }];
       ctx.clearRect(0, 0, 1080, 1920);
       renderNurCinemaStoryFrame({ ctx, shots, tSec: t.p * 3.0, voiceEnergy: 0.4, displayFont: "sans-serif" });
       sctx.drawImage(canvas as any, i * 360, 960, 360, 480);
-      sctx.fillStyle = "rgba(0,0,0,0.72)";
+      sctx.fillStyle = "rgba(0,0,0,0.74)";
       sctx.fillRect(i * 360, 960, 360, 30);
       sctx.fillStyle = "#A7F3D0";
-      sctx.font = "bold 18px sans-serif";
-      sctx.fillText(t.label, i * 360 + 10, 982);
+      sctx.font = "bold 17px sans-serif";
+      sctx.fillText(t.label, i * 360 + 10, 981);
     }
     fs.writeFileSync(process.env.EXPORT_VISUAL_QA_PATH, sheet.toBuffer("image/png"));
     console.log("  • Saved visual QA contact sheet:", process.env.EXPORT_VISUAL_QA_PATH);
   }
 
-  console.log("  • Upgraded Sabr action canvas renders verified cleanly ... OK");
+  console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }
 
