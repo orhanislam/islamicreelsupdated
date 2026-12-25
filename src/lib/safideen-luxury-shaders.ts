@@ -108,6 +108,7 @@ export function drawSafiVelvetAtmosphereAndSpotlight(
     lightY?: number;
     groundY?: number;
     showSpotlightCone?: boolean;
+    spotlightOpacity?: number;
     showBulbStarburst?: boolean;
   },
 ): void {
@@ -148,9 +149,11 @@ export function drawSafiVelvetAtmosphereAndSpotlight(
   }
   ctx.restore();
 
-  // 2. Feathered overhead volumetric spotlight cone (smooth apex taper from star glow so ZERO horizontal cutoff!)
-  if (opts.showSpotlightCone !== false) {
+  // 2. Feathered overhead volumetric spotlight cone (smooth apex taper + continuous spotlightOpacity fade)
+  const spotAlpha = opts.showSpotlightCone === false ? 0 : clamp01(opts.spotlightOpacity ?? 1);
+  if (spotAlpha > 0.004) {
     ctx.save();
+    ctx.globalAlpha *= spotAlpha;
     ctx.globalCompositeOperation = "screen";
     const spreadBot = mode === "warning_crimson" ? 310 : 395;
     const cone = ctx.createLinearGradient(lx, ly, lx, gy + 120);

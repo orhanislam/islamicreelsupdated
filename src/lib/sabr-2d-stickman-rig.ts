@@ -414,9 +414,10 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
+/** C2 quintic smootherstep (upgraded from C1 cubic so every stickman pose/prop transition has zero acceleration pop). */
 function smoothstep(t: number): number {
   const x = clamp01(t);
-  return x * x * (3 - 2 * x);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 function smootherstep(t: number): number {

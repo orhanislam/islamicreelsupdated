@@ -631,10 +631,13 @@ export function drawNurCinemaPack4Scene(
     // Shimmering canal water strip
     ctx.fillStyle = "#1E6F8C";
     ctx.fillRect(0, 1030, W, floorY - 1030);
+    const rippleSpan = W + 240;
     for (let r = 0; r < 8; r++) {
       const ry = 1065 + r * 36;
-      const rx = ((r * 170 + tSec * 85) % (W + 140)) - 70;
-      ctx.strokeStyle = "rgba(230, 248, 255, 0.52)";
+      const uX = ((((r * 170 + tSec * 85) % rippleSpan) + rippleSpan) % rippleSpan) / rippleSpan;
+      const rx = uX * rippleSpan - 120;
+      const edgeFade = Math.sin(uX * Math.PI);
+      ctx.strokeStyle = `rgba(230, 248, 255, ${(0.52 * edgeFade).toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(rx, ry);

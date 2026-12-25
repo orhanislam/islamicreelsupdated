@@ -81,6 +81,9 @@ import { drawNurCinemaPack12Scene } from "../nur-pazar-scenes-pack12";
 import { applyCinemaFilmFinish } from "../cinema-film-finish";
 import { build25DAnimationFilter, type CameraMotionPreset } from "../animated-storyboard";
 import { applySabrStudioCinemaGrade, createSabrLiveCanvasApi } from "../sabr-2d-live-api";
+import fs from "node:fs";
+import path from "node:path";
+import { drawNurCinemaPack4Scene } from "../nur-pazar-scenes-pack4";
 import { computeSmoothNurVoiceEnergy } from "../nur-pazar-halal-ad";
 
 const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
@@ -2270,6 +2273,162 @@ async function run() {
 
     console.log(
       `  • Sabr Extended/Pack 5/Core (qalam=${qalamMax.toFixed(2)}, winnow=${winnowMax.toFixed(2)}, storm98.75s=${stormMax.toFixed(2)}), Cinema FX C2 framing (accel=${maxFramingAccelX.toFixed(4)}) & bokeh (${bokehMax.toFixed(2)}), Noor C2 transitions (edge=${maxNoorBoundary.toFixed(3)}, maxStep=${maxNoorStep.toFixed(2)}) verified ... OK`,
+    );
+  }
+
+  // 19. Stage 2 iteration: TikTok 2.5D parallax rainCue/pageTurn/smoke/ember/spotlight 60fps smoothness,
+  //     Nur Pazar tram & Pack 4 canal wraps, Sabr Packs 4/13/14 wraps, Remotion 2D silhouette & Blender 3D gait/Bezier curves
+  {
+    const basePlan = buildTikTokCinemaPlanDeterministic({
+      scenes: [
+        {
+          index: 0,
+          startSec: 0,
+          endSec: 20,
+          spokenText: "Когато бурята утихне, светлината на знанието и търпението остава.",
+        },
+      ],
+      totalDurationSec: 20,
+    });
+    const templateBeat = basePlan.beats[0];
+    const scanParallax60fps = (
+      sceneId: any,
+      startMs: number,
+      endMs: number,
+      extraBeat?: Record<string, unknown>,
+    ) => {
+      const beat = {
+        ...templateBeat,
+        sceneId,
+        startSec: 0,
+        endSec: 20,
+        shotStartSec: 0,
+        shotEndSec: 20,
+        shotIndex: 0,
+        cues:
+          sceneId === "scene_rain_storm_mercy"
+            ? [{ kind: "rain_burst", startSec: 15.0, endSec: 16.0, strength: 1.0, word: "дъжд" }]
+            : sceneId === "scene_raging_fire_warning"
+              ? [{ kind: "flame_flare", startSec: 15.0, endSec: 16.0, strength: 1.0, word: "огън" }]
+              : sceneId === "scene_ocean_tempest_ark"
+                ? [{ kind: "water_ripple", startSec: 15.0, endSec: 16.0, strength: 1.0, word: "вълни" }]
+                : [],
+        ...extraBeat,
+      };
+      const plan = { ...basePlan, beats: [beat] };
+      let prev: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let ms = startMs; ms <= endMs; ms += 16.6667) {
+        renderTikTok25DCinemaFrame({
+          ctx,
+          cinemaPlan: plan as any,
+          tSec: ms / 1000,
+          voiceEnergy: 0.35,
+          createOffscreenCanvas: (w, h) => createCanvas(w, h),
+        });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+        if (prev) maxD = Math.max(maxD, meanAbsDiff(prev, cur));
+        prev = cur;
+      }
+      return maxD;
+    };
+
+    const rainCueMax = scanParallax60fps("scene_rain_storm_mercy", 14900, 15450);
+    const fireEmberMax = scanParallax60fps("scene_raging_fire_warning", 14900, 15450);
+    const arkWaveMax = scanParallax60fps("scene_ocean_tempest_ark", 14900, 15450);
+    const bookTurnMax = scanParallax60fps("scene_reading_book_sanctuary", 1800, 2400);
+    const battleSmokeMax = scanParallax60fps("scene_epic_halal_battle", 800, 1300);
+    const boulderSpotMax = scanParallax60fps("sabr_heavy_boulder_relief", 8800, 10200, {
+      actorChoreography: "carry_heavy_boulder_to_relief",
+      characterSkin: "sabr_ivory_glow",
+    });
+
+    assert.ok(rainCueMax < 1.5, `Expected phase-whiplash-free rain_storm_mercy cue ramp @ 15s (< 1.5), got ${rainCueMax.toFixed(2)}`);
+    assert.ok(fireEmberMax < 1.6, `Expected phase-whiplash-free raging fire flame_flare @ 15s (< 1.6), got ${fireEmberMax.toFixed(2)}`);
+    assert.ok(arkWaveMax < 1.8, `Expected phase-whiplash-free ocean ark water_ripple @ 15s (< 1.8), got ${arkWaveMax.toFixed(2)}`);
+    assert.ok(bookTurnMax < 1.4, `Expected C2 book page turn continuity (< 1.4), got ${bookTurnMax.toFixed(2)}`);
+    assert.ok(battleSmokeMax < 1.6, `Expected pop-free battle smoke wrap (< 1.6), got ${battleSmokeMax.toFixed(2)}`);
+    assert.ok(
+      boulderSpotMax < 1.2,
+      `Expected smooth continuous boulder relief spotlight fade across p=0.45..0.52 (< 1.2), got ${boulderSpotMax.toFixed(2)}`,
+    );
+
+    // Nur Pazar tram wrap seam (tSec = 2120/260 = 8.1538s) & Pack 4 canal water ripple seam
+    let tramWrapMax = 0;
+    let prevTram: Uint8ClampedArray | null = null;
+    const tramShot: NurCinemaShotPlan = {
+      shotIndex: 0,
+      startSec: 0,
+      endSec: 12,
+      sceneId: "city_tram_stop_morning",
+      actionId: "apply_rollon_golden_aura",
+      framing: "medium_knee_up",
+      outfitId: "olive_cream",
+      hasKufi: false,
+      cameraZoomStart: 1.0,
+      cameraZoomEnd: 1.0,
+    };
+    for (let ms = 7950; ms <= 8350; ms += 16.6667) {
+      renderNurCinemaStoryFrame({
+        ctx,
+        shots: [tramShot],
+        tSec: ms / 1000,
+        voiceEnergy: 0.25,
+        displayFont: "sans-serif",
+      });
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      if (prevTram) tramWrapMax = Math.max(tramWrapMax, meanAbsDiff(prevTram, cur));
+      prevTram = cur;
+    }
+    assert.ok(tramWrapMax < 1.4, `Expected pop-free Nur Pazar tram wrap seam (< 1.4), got ${tramWrapMax.toFixed(2)}`);
+
+    let canalRippleMax = 0;
+    let prevCanal: Uint8ClampedArray | null = null;
+    for (let ms = 14800; ms <= 15600; ms += 16.6667) {
+      const t = ms / 1000;
+      drawNurCinemaPack4Scene(ctx, "urban_canal_stone_embankment", 1340, t * 90, t);
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      if (prevCanal) canalRippleMax = Math.max(canalRippleMax, meanAbsDiff(prevCanal, cur));
+      prevCanal = cur;
+    }
+    assert.ok(canalRippleMax < 1.2, `Expected pop-free Nur Pack 4 canal ripple wrap (< 1.2), got ${canalRippleMax.toFixed(2)}`);
+
+    // Sabr Packs 4/13/14 dust mote & rain streak wraps
+    const studyMotesMax = checkWorld60fps("sabr_andalusian_scholar_study", 800, 1400);
+    const rainChain13Max = checkWorld60fps("sabr_courtyard_rain_chain_copper_cups", 800, 1400);
+    const rainChain14Max = checkWorld60fps("sabr_rain_courtyard_copper_spout_chain", 800, 1400);
+    assert.ok(studyMotesMax < 1.5, `Expected pop-free Sabr Pack 4 scholar study motes (< 1.5), got ${studyMotesMax.toFixed(2)}`);
+    assert.ok(rainChain13Max < 1.5, `Expected pop-free Sabr Pack 13 rain chain (< 1.5), got ${rainChain13Max.toFixed(2)}`);
+    assert.ok(rainChain14Max < 1.5, `Expected pop-free Sabr Pack 14 rain chain (< 1.5), got ${rainChain14Max.toFixed(2)}`);
+
+    // Static invariants for Remotion Flat2DSilhouettePerson C∞ kinematics & Blender 3D story animator smooth walk/Bezier F-Curves
+    const flat2dSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "remotion/src/actors/Flat2DSilhouettePerson.tsx"),
+      "utf-8",
+    );
+    assert.ok(!flat2dSrc.includes("1 - Math.abs(c)"), "Flat2DSilhouettePerson walk pelvisDrop must not use V-cusp Math.abs(c)");
+    assert.ok(!flat2dSrc.includes("Math.abs(s) * 0.32"), "Flat2DSilhouettePerson robeFlare must not use V-cusp Math.abs(s)");
+    assert.ok(flat2dSrc.includes("smoothPos(") && flat2dSrc.includes("strideBounce"), "Flat2DSilhouettePerson must use C∞ smoothPos & strideBounce");
+    assert.ok(flat2dSrc.includes("boltOp") && flat2dSrc.includes("burstOp"), "Flat2DSilhouettePerson shield deflection must use overlapping C2 fade envelopes");
+
+    const blenderStorySrc = fs.readFileSync(
+      path.resolve(process.cwd(), "scripts/blender_3d_story_animator.py"),
+      "utf-8",
+    );
+    assert.ok(
+      !blenderStorySrc.includes("abs(math.sin(prog * math.pi * 2.0))"),
+      "blender_3d_story_animator.py must not use V-cusp abs(math.sin) walk bob",
+    );
+    assert.ok(
+      blenderStorySrc.includes("def _smooth_fcurves(") && blenderStorySrc.includes("walk_steps = max(9"),
+      "blender_3d_story_animator.py must enforce _smooth_fcurves and >=9-keyframe walk gait sampling",
+    );
+
+    console.log(
+      `  • TikTok 2.5D parallax (rain=${rainCueMax.toFixed(2)}, book=${bookTurnMax.toFixed(2)}, battle=${battleSmokeMax.toFixed(2)}, fire=${fireEmberMax.toFixed(2)}, boulderSpot=${boulderSpotMax.toFixed(2)}), Nur tram/canal (${tramWrapMax.toFixed(2)}/${canalRippleMax.toFixed(2)}), Sabr Packs 4/13/14 (${studyMotesMax.toFixed(2)}/${rainChain13Max.toFixed(2)}/${rainChain14Max.toFixed(2)}), Remotion 2D C∞ gait & Blender 3D walk/Bezier F-Curves verified ... OK`,
     );
   }
 
