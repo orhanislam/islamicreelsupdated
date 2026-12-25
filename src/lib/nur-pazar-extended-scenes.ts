@@ -698,9 +698,9 @@ export function drawExtendedNurCinemaScene(
       }
     }
 
-    // Passing sleek yellow city tram across street background (cleanly offscreen wrap span > W + 2*460px)
+    // Passing sleek yellow city tram across street background (padded off-screen span > W + 2*460px = zero edge pop)
     const tramSpan = W + 1040;
-    const tramX = (((tSec * 260) % tramSpan) + tramSpan) % tramSpan - 520;
+    const tramX = ((((tSec * 260) % tramSpan) + tramSpan) % tramSpan) - 520;
     ctx.fillStyle = "#F4C244";
     ctx.beginPath();
     ctx.roundRect(tramX, floorY - 310, 460, 260, 26);

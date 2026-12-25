@@ -348,7 +348,7 @@ export function renderSabr2DPack4World(
     ctx.lineWidth = 6;
     ctx.strokeRect(194, floorY + 40, W - 388, 96);
 
-    // Floating dust motes dancing in warm lantern glow (bounded sway + smooth vertical sine fade = 0 wrap pop)
+    // Floating dust motes dancing in warm lantern glow (bounded continuous sway + smooth vertical sine fade = 0 wrap pop)
     for (let m = 0; m < 22; m++) {
       const mx = 185 + seeded01(seed, m * 3) * 710 + Math.sin(tSec * 0.8 + m) * 42;
       const uY = (((tSec * (26 + (m % 5) * 8) + seeded01(seed, m * 5) * 760) % 760) + 760) % 760 / 760;

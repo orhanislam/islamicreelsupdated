@@ -1094,16 +1094,24 @@ def build_column_3d(scene, x, y, mat_stone, mat_gold, h=5.8, r=0.34):
 def _set_bezier_auto_clamped(objs):
     """Apply smooth C2 BEZIER AUTO_CLAMPED handles to all animation F-curves on given Blender objects."""
     for obj in objs:
-        if obj is None or not getattr(obj, "animation_data", None):
-            continue
-        action = obj.animation_data.action
-        if not action:
-            continue
-        for fc in action.fcurves:
-            for kp in fc.keyframe_points:
-                kp.interpolation = "BEZIER"
-                kp.handle_left_type = "AUTO_CLAMPED"
-                kp.handle_right_type = "AUTO_CLAMPED"
+        try:
+            ad = getattr(obj, "animation_data", None)
+            action = getattr(ad, "action", None) if ad is not None else None
+            if action is None:
+                continue
+            for fc in action.fcurves:
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "BEZIER"
+                    kp.handle_left_type = "AUTO_CLAMPED"
+                    kp.handle_right_type = "AUTO_CLAMPED"
+                fc.update()
+        except Exception:
+            pass
+
+
+def _smooth_fcurves(obj):
+    """Enforce C2-smooth BEZIER AUTO_CLAMPED handles on every F-Curve of a Blender object/data-block."""
+    _set_bezier_auto_clamped((obj,))
 
 
 def animate_camera_move(cam, start_loc, end_loc, target_start, target_end, frame_end, lens=None, proc_seed=None):
@@ -1138,12 +1146,13 @@ def animate_camera_move(cam, start_loc, end_loc, target_start, target_end, frame
     cam.data.sensor_height = 36.0
     cam.data.dof.use_dof = False
 
+    f_end = max(2, int(frame_end))
     target = bpy.data.objects.new("CamTarget", None)
     scn.collection.objects.link(target)
     target.location = t_start
     target.keyframe_insert("location", frame=1)
     target.location = t_end
-    target.keyframe_insert("location", frame=frame_end)
+    target.keyframe_insert("location", frame=f_end)
 
     cam.data.dof.focus_object = target
     track = cam.constraints.new(type="TRACK_TO")
@@ -1153,8 +1162,16 @@ def animate_camera_move(cam, start_loc, end_loc, target_start, target_end, frame
 
     cam.location = s_loc
     cam.keyframe_insert("location", frame=1)
+    if f_end >= 4:
+        mid_f = max(2, f_end // 2)
+        cam.location = (
+            (s_loc[0] + e_loc[0]) * 0.5,
+            (s_loc[1] + e_loc[1]) * 0.5,
+            (s_loc[2] + e_loc[2]) * 0.5 + 0.016,
+        )
+        cam.keyframe_insert("location", frame=mid_f)
     cam.location = e_loc
-    cam.keyframe_insert("location", frame=frame_end)
+    cam.keyframe_insert("location", frame=f_end)
     _set_bezier_auto_clamped((cam, target))
 
 
@@ -2746,50 +2763,58 @@ def _spawn_single_3d_shaykh_actor(
     sh_l, el_l = build_arm(-1)
     sh_r, el_r = build_arm(1)
 
-    # Place rig & apply authentic 3D pose keyframes across 1..frame_count
+    # Place rig & apply authentic C∞ multi-keyframe 3D pose kinematics across 1..frame_count
     rig.location = root_loc
     rig.rotation_euler = (0.0, 0.0, rot_z_rad)
+    n_samples = max(5, min(17, max(2, int(end_f))))
+    sample_pts = []
+    for k in range(n_samples):
+        prog = k / float(n_samples - 1) if n_samples > 1 else 0.0
+        f = 1 + int(round(prog * max(1, end_f - 1)))
+        if not sample_pts or sample_pts[-1][0] != f:
+            sample_pts.append((f, prog))
 
     animated_objs = [rig, torso_piv, head_piv, sh_l, el_l, sh_r, el_r]
     sample_kf = lambda u: max(1, min(end_f, int(round(1 + u * max(1, end_f - 1)))))
 
     if pose_id == "dua":
-        # Arms raised forward & upward with open featureless palms upward, smooth 5-keyframe devotion breath
-        for k in range(5):
-            prog = k / 4.0
-            f = sample_kf(prog)
-            arc = math.sin(prog * math.pi)
+        # Arms raised forward & upward with gentle devotion sway, chest breath & phase-lagged forearm lift
+        for f, prog in sample_pts:
+            wave = math.sin(prog * math.pi)
+            breath = math.sin(prog * math.pi * 2.0)
             lag = math.sin(max(0.0, prog - 0.08) * math.pi)
-            rig.location = (root_loc[0], root_loc[1], root_loc[2] + arc * 0.018)
+            dz = 0.016 * wave + 0.004 * breath
+            rig.location = (root_loc[0], root_loc[1], root_loc[2] + dz)
             rig.keyframe_insert("location", frame=f)
-            torso_piv.rotation_euler = (math.radians(-2.5 * arc), 0.0, 0.0)
+            torso_piv.rotation_euler = (math.radians(-2.5 * wave - 0.8 * breath), 0.0, math.radians(1.2 * breath))
             torso_piv.keyframe_insert("rotation_euler", frame=f)
-            head_piv.rotation_euler = (math.radians(-10.0 - 4.5 * lag), 0.0, 0.0)
+            head_piv.rotation_euler = (math.radians(-10.0 - 4.5 * lag), 0.0, math.radians(-1.5 * breath))
             head_piv.keyframe_insert("rotation_euler", frame=f)
+            sh_x = -38.0 - 7.5 * wave - 1.5 * breath
+            el_x = -10.0 - 4.5 * lag - 1.2 * breath
             for side, sh_p, el_p in ((-1, sh_l, el_l), (1, sh_r, el_r)):
-                sh_p.rotation_euler = (math.radians(-38.0 - 7.5 * arc), 0.0, math.radians(-side * 16.0))
+                sh_p.rotation_euler = (math.radians(sh_x), 0.0, math.radians(-side * (16.0 - 1.8 * wave)))
                 sh_p.keyframe_insert("rotation_euler", frame=f)
-                el_p.rotation_euler = (math.radians(-10.0 - 4.5 * lag), 0.0, math.radians(-side * 18.0))
+                el_p.rotation_euler = (math.radians(el_x), 0.0, math.radians(-side * (18.0 + 1.4 * wave)))
                 el_p.keyframe_insert("rotation_euler", frame=f)
 
     elif pose_id == "salah":
-        # Grounded 3D woven Sajjada prayer rug + smooth 5-keyframe reverent bowing / khushu animation
+        # Grounded 3D woven Sajjada prayer rug + smooth quintic khushu bowing arc with arm follow-through
         add_part("cube", "PrayerRug", rig, (0.0, -0.35, 0.012), mat_bisht, local_scale=(0.82, 1.32, 0.022))
         add_part("cube", "PrayerRugBorder", rig, (0.0, -0.35, 0.024), mat_gold, local_scale=(0.76, 1.24, 0.005))
-        for k in range(5):
-            prog = k / 4.0
-            f = sample_kf(prog)
-            bow_u = math.sin(prog * math.pi * 0.82)
+        for f, prog in sample_pts:
+            bow_u = 0.5 * (1.0 - math.cos(prog * math.pi * 2.0))
+            bow_lag = 0.5 * (1.0 - math.cos(max(0.0, prog - 0.06) * math.pi * 2.0))
             t_x = 8.0 + 26.0 * bow_u
-            hd_x = 12.0 - 4.0 * bow_u
+            hd_x = 12.0 - 4.5 * bow_lag
             torso_piv.rotation_euler = (math.radians(t_x), 0.0, 0.0)
             torso_piv.keyframe_insert("rotation_euler", frame=f)
             head_piv.rotation_euler = (math.radians(hd_x), 0.0, 0.0)
             head_piv.keyframe_insert("rotation_euler", frame=f)
             for side, sh_p, el_p in ((-1, sh_l, el_l), (1, sh_r, el_r)):
-                sh_p.rotation_euler = (math.radians(-24.0 - 4.0 * bow_u), 0.0, math.radians(-side * 14.0))
+                sh_p.rotation_euler = (math.radians(-24.0 + 8.0 * bow_u), 0.0, math.radians(-side * (14.0 - 3.0 * bow_u)))
                 sh_p.keyframe_insert("rotation_euler", frame=f)
-                el_p.rotation_euler = (math.radians(14.0 + 6.0 * bow_u), 0.0, math.radians(-side * 34.0))
+                el_p.rotation_euler = (math.radians(14.0 - 6.0 * bow_lag), 0.0, math.radians(-side * (34.0 - 10.0 * bow_u)))
                 el_p.keyframe_insert("rotation_euler", frame=f)
 
     elif pose_id == "sit_read":
@@ -2806,20 +2831,22 @@ def _spawn_single_3d_shaykh_actor(
         mushaf_glow.parent = rig
         mushaf_glow.location = (0.0, -0.50, 0.62)
 
-        for k in range(5):
-            prog = k / 4.0
-            f = sample_kf(prog)
-            sway = math.sin(prog * math.pi * 1.5)
-            lag_sway = math.sin(prog * math.pi * 1.5 - 0.35)
-            torso_piv.rotation_euler = (math.radians(14.5 + 3.2 * sway), 0.0, 0.0)
+        for f, prog in sample_pts:
+            sway = math.sin(prog * math.pi * 2.0)
+            read_nod = math.sin(prog * math.pi * 2.0 - 0.4)
+            page_reach = math.sin(max(0.0, min(1.0, (prog - 0.35) / 0.45)) * math.pi)
+            torso_piv.rotation_euler = (math.radians(14.0 + 3.8 * sway), 0.0, math.radians(1.5 * sway))
             torso_piv.keyframe_insert("rotation_euler", frame=f)
-            head_piv.rotation_euler = (math.radians(20.5 + 3.8 * lag_sway), 0.0, math.radians(2.2 * math.sin(prog * math.pi)))
+            head_piv.rotation_euler = (math.radians(20.0 + 3.6 * read_nod), 0.0, math.radians(2.2 * read_nod))
             head_piv.keyframe_insert("rotation_euler", frame=f)
-            for side, sh_p, el_p in ((-1, sh_l, el_l), (1, sh_r, el_r)):
-                sh_p.rotation_euler = (math.radians(-24.0 - 1.8 * sway), 0.0, math.radians(-side * 10.0))
-                sh_p.keyframe_insert("rotation_euler", frame=f)
-                el_p.rotation_euler = (math.radians(32.0 + 2.4 * lag_sway), 0.0, math.radians(-side * 12.0))
-                el_p.keyframe_insert("rotation_euler", frame=f)
+            sh_l.rotation_euler = (math.radians(-24.0 - 1.5 * sway), 0.0, math.radians(10.0))
+            sh_l.keyframe_insert("rotation_euler", frame=f)
+            el_l.rotation_euler = (math.radians(32.0 + 2.0 * read_nod), 0.0, math.radians(12.0))
+            el_l.keyframe_insert("rotation_euler", frame=f)
+            sh_r.rotation_euler = (math.radians(-24.0 - 6.5 * page_reach), 0.0, math.radians(-10.0 + 4.5 * page_reach))
+            sh_r.keyframe_insert("rotation_euler", frame=f)
+            el_r.rotation_euler = (math.radians(32.0 - 8.5 * page_reach), 0.0, math.radians(-12.0 - 5.0 * page_reach))
+            el_r.keyframe_insert("rotation_euler", frame=f)
 
     elif pose_id == "walk":
         # Dignified stride along local -Y facing direction carrying warm glowing 3D brass lantern
@@ -2845,17 +2872,18 @@ def _spawn_single_3d_shaykh_actor(
             f = sample_kf(prog)
             phase = prog * math.pi * 2.0
             step_y = (prog - 0.5) * 0.42
-            dx = step_y * math.sin(rot_z_rad)
-            dy = -step_y * math.cos(rot_z_rad)
-            # C∞ double-frequency vertical gait bounce (zero V-cusp discontinuity!)
-            bob_z = 0.5 * (1.0 - math.cos(phase * 2.0)) * 0.025
+            # C∞ smooth double-frequency vertical gait bounce (eliminates abs(sin) V-cusp!)
+            bob_z = 0.5 * (1.0 - math.cos(phase * 2.0)) * 0.026
+            sway_lat = math.sin(phase) * 0.014
+            dx = step_y * math.sin(rot_z_rad) + sway_lat * math.cos(rot_z_rad)
+            dy = -step_y * math.cos(rot_z_rad) + sway_lat * math.sin(rot_z_rad)
             rig.location = (root_loc[0] + dx, root_loc[1] + dy, root_loc[2] + bob_z)
             rig.keyframe_insert("location", frame=f)
 
             # Organic torso forward pitch cadence, lateral weight roll & counter-yaw + head counter-stabilization
-            torso_pitch = 3.2 + math.sin(phase * 2.0 - 0.35) * 1.5
-            torso_roll = math.sin(phase) * 1.8
-            torso_yaw = -math.sin(phase) * 4.0
+            torso_pitch = 3.0 + math.sin(phase * 2.0 - 0.35) * 1.5
+            torso_roll = math.sin(phase) * 1.6
+            torso_yaw = -math.sin(phase) * 4.2
             torso_piv.rotation_euler = (math.radians(torso_pitch), math.radians(torso_roll), math.radians(torso_yaw))
             torso_piv.keyframe_insert("rotation_euler", frame=f)
 
@@ -2866,8 +2894,8 @@ def _spawn_single_3d_shaykh_actor(
             )
             head_piv.keyframe_insert("rotation_euler", frame=f)
 
-            sw = math.sin(phase) * 14.5
-            sw_lag = math.sin(phase - 0.48)
+            sw = math.sin(phase) * 15.0
+            sw_lag = math.sin(phase - 0.45)
             sh_l.rotation_euler = (math.radians(sw), 0.0, 0.0)
             sh_l.keyframe_insert("rotation_euler", frame=f)
             el_l.rotation_euler = (math.radians(22.0 + 7.5 * sw_lag), 0.0, 0.0)
@@ -2880,32 +2908,30 @@ def _spawn_single_3d_shaykh_actor(
 
             # Inertially phase-lagged brass lantern pendulum sway coupled to stride acceleration
             lantern.rotation_euler = (
-                math.radians(24.0 + 9.5 * math.sin(phase - 0.65)),
+                math.radians(24.0 + 8.5 * math.sin(phase - 0.60)),
                 math.radians(3.4 * math.cos(phase - 0.45)),
                 0.0,
             )
             lantern.keyframe_insert("rotation_euler", frame=f)
 
     else:
-        # "greet" / two brothers peaceful salam posture (5-keyframe C2 bell bow & lagged head/hand follow-through)
-        for k in range(5):
-            prog = k / 4.0
-            f = sample_kf(prog)
+        # "greet" / two brothers peaceful salam posture with C2 bell bow, lagged head nod & chest hand gesture
+        for f, prog in sample_pts:
             bell = math.sin(prog * math.pi)
             bow = 8.5 * bell * bell
-            lag_bell = math.sin(max(0.0, prog - 0.08) * math.pi)
-            lag_bow = 5.5 * lag_bell * lag_bell
+            lag_raw = math.sin(max(0.0, prog - 0.06) * math.pi)
+            lag = lag_raw * lag_raw
             torso_piv.rotation_euler = (math.radians(bow), 0.0, 0.0)
             torso_piv.keyframe_insert("rotation_euler", frame=f)
-            head_piv.rotation_euler = (math.radians(lag_bow), 0.0, 0.0)
+            head_piv.rotation_euler = (math.radians(5.0 * lag), 0.0, 0.0)
             head_piv.keyframe_insert("rotation_euler", frame=f)
-            sh_l.rotation_euler = (math.radians(-10.0 - bow * 0.2), 0.0, math.radians(-8.0))
+            sh_l.rotation_euler = (math.radians(-10.0 - 2.0 * bow * 0.25), 0.0, math.radians(-8.0))
             sh_l.keyframe_insert("rotation_euler", frame=f)
-            el_l.rotation_euler = (math.radians(16.0), 0.0, math.radians(-14.0))
+            el_l.rotation_euler = (math.radians(16.0 + 2.5 * lag), 0.0, math.radians(-14.0))
             el_l.keyframe_insert("rotation_euler", frame=f)
-            sh_r.rotation_euler = (math.radians(-34.0 - bow), 0.0, math.radians(-14.0))
+            sh_r.rotation_euler = (math.radians(-34.0 - bow), 0.0, math.radians(-14.0 - 4.0 * lag))
             sh_r.keyframe_insert("rotation_euler", frame=f)
-            el_r.rotation_euler = (math.radians(-10.0 - lag_bow * 0.4), 0.0, math.radians(-22.0))
+            el_r.rotation_euler = (math.radians(-10.0 - 5.0 * lag), 0.0, math.radians(-22.0 - 4.0 * lag))
             el_r.keyframe_insert("rotation_euler", frame=f)
 
     _set_bezier_auto_clamped(animated_objs)
@@ -4050,18 +4076,25 @@ def build_and_render_story_scene(
         if not ark:
             ark = build_sculpted_ark_3d(scene, (0.0, 12.2, -0.04), mat_wood, mat_gold, mat_lantern_glass, pal["glow"])
 
-        ark.rotation_euler = (math.radians(-3.5), math.radians(4.5), math.radians(22))
-        ark.keyframe_insert("rotation_euler", frame=1)
-        ark.keyframe_insert("location", frame=1)
-        mid_f = max(2, frame_count // 2)
-        ark.rotation_euler = (math.radians(4.0), math.radians(-5.0), math.radians(24))
-        ark.location.z += 0.22
-        ark.keyframe_insert("rotation_euler", frame=mid_f)
-        ark.keyframe_insert("location", frame=mid_f)
-        ark.rotation_euler = (math.radians(-2.5), math.radians(3.5), math.radians(20))
-        ark.location.y -= 0.55
-        ark.keyframe_insert("rotation_euler", frame=frame_count)
-        ark.keyframe_insert("location", frame=frame_count)
+        base_ark_y = float(ark.location.y)
+        base_ark_z = float(ark.location.z)
+        ark_steps = max(7, min(19, max(2, int(frame_count))))
+        ark_seen = set()
+        for k in range(ark_steps):
+            prog = k / float(ark_steps - 1) if ark_steps > 1 else 0.0
+            f = 1 + int(round(prog * max(1, frame_count - 1)))
+            if f in ark_seen:
+                continue
+            ark_seen.add(f)
+            pitch_deg = -3.6 * math.cos(prog * math.pi * 2.0) + 1.2 * math.sin(prog * math.pi * 4.0)
+            roll_deg = 4.6 * math.cos(prog * math.pi * 2.0 + 0.4)
+            yaw_deg = 22.0 + 2.2 * math.sin(prog * math.pi * 2.0)
+            heave_z = 0.14 * (1.0 - math.cos(prog * math.pi * 2.0))
+            ark.rotation_euler = (math.radians(pitch_deg), math.radians(roll_deg), math.radians(yaw_deg))
+            ark.location = (ark.location.x, base_ark_y - 0.55 * prog, base_ark_z + heave_z)
+            ark.keyframe_insert("rotation_euler", frame=f)
+            ark.keyframe_insert("location", frame=f)
+        _smooth_fcurves(ark)
 
         add_god_ray_cone(scene, "DawnBeam", (1.2, 12.6, 5.8), (-22, 12, 0), 0.9, 3.8, 11.0, mat_beam)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
@@ -4112,6 +4145,7 @@ def build_and_render_story_scene(
         key_light.keyframe_insert("location", frame=1)
         key_light.location = (-3.8, -2.5, 9.8)
         key_light.keyframe_insert("location", frame=frame_count)
+        _smooth_fcurves(key_light)
         add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=5.5)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
 
@@ -4138,6 +4172,7 @@ def build_and_render_story_scene(
             imported.keyframe_insert("rotation_euler", frame=1)
             imported.rotation_euler.z = math.radians(14.0)
             imported.keyframe_insert("rotation_euler", frame=frame_count)
+            _smooth_fcurves(imported)
         else:
             bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.72, depth=0.22, location=(0.0, 7.6, 0.58))
             bpy.context.active_object.data.materials.append(mat_obsidian)
@@ -4187,6 +4222,7 @@ def build_and_render_story_scene(
             beam_pivot.keyframe_insert("rotation_euler", frame=max(3, int(frame_count * 0.78)))
             beam_pivot.rotation_euler = (0.0, math.radians(17.0), 0.0)
             beam_pivot.keyframe_insert("rotation_euler", frame=frame_count)
+            _smooth_fcurves(beam_pivot)
 
         add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=6.0)
         animate_camera_move(cam, CAM_START, CAM_END, TGT_START, TGT_END, frame_count)
@@ -4701,13 +4737,19 @@ def build_and_render_story_scene(
                     pal["glow"],
                     add_light=True,
                 )
-            lantern.rotation_euler = (0.0, math.radians(-5.0), 0.0)
-            lantern.keyframe_insert("rotation_euler", frame=1)
-            if frame_count >= 2:
-                lantern.rotation_euler = (0.0, math.radians(5.0), 0.0)
-                lantern.keyframe_insert("rotation_euler", frame=max(2, frame_count // 2))
-                lantern.rotation_euler = (0.0, math.radians(-4.0), 0.0)
-                lantern.keyframe_insert("rotation_euler", frame=frame_count)
+            lantern_steps = max(5, min(13, max(2, int(frame_count))))
+            seen_lf = set()
+            for k in range(lantern_steps):
+                prog = k / float(lantern_steps - 1) if lantern_steps > 1 else 0.0
+                f = 1 + int(round(prog * max(1, frame_count - 1)))
+                if f in seen_lf:
+                    continue
+                seen_lf.add(f)
+                sway_y = -5.0 * math.cos(prog * math.pi * 2.0)
+                sway_x = 1.4 * math.sin(prog * math.pi * 2.0)
+                lantern.rotation_euler = (math.radians(sway_x), math.radians(sway_y), 0.0)
+                lantern.keyframe_insert("rotation_euler", frame=f)
+            _smooth_fcurves(lantern)
 
         add_floating_gold_motes(scene, mat_gold, frame_count, count=14, y_center=5.5)
         animate_camera_move(cam, (0.0, -10.8, 2.08), (0.0, -9.2, 2.02), TGT_START, TGT_END, frame_count)
@@ -4748,8 +4790,17 @@ def build_and_render_story_scene(
             dz_c = _seed_range(proc_seed, 103, -0.07, 0.08) if proc_seed else 0.0
             cam.location = (CAM_START[0] + dx_c, CAM_START[1] + dy_c, CAM_START[2] + dz_c)
             cam.keyframe_insert("location", frame=1)
+            if frame_count >= 4:
+                mid_fc = max(2, frame_count // 2)
+                cam.location = (
+                    (CAM_START[0] + CAM_END[0]) * 0.5 + dx_c * 0.925,
+                    (CAM_START[1] + CAM_END[1]) * 0.5 + dy_c * 0.925,
+                    (CAM_START[2] + CAM_END[2]) * 0.5 + dz_c + 0.015,
+                )
+                cam.keyframe_insert("location", frame=mid_fc)
             cam.location = (CAM_END[0] + dx_c * 0.85, CAM_END[1] + dy_c * 0.85, CAM_END[2] + dz_c)
             cam.keyframe_insert("location", frame=frame_count)
+            _smooth_fcurves(cam)
         except Exception:
             pass
 

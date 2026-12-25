@@ -2397,9 +2397,11 @@ async function run() {
     assert.ok(!flat2dSrc.includes("Math.abs(s) * 0.32"), "Flat2DSilhouettePerson must not use C0 Math.abs(s) robe flare");
     assert.ok(flat2dSrc.includes("softPos(") && flat2dSrc.includes("softMin("), "Flat2DSilhouettePerson must use C∞ softPos/softMin kinematics");
     assert.ok(flat2dSrc.includes("interpolate(easeInOut(p)"), "Flat2DSilhouettePerson curX must use C2 easeInOut(p)");
+    assert.ok(flat2dSrc.includes("boltOp") && flat2dSrc.includes("burstOp"), "Flat2DSilhouettePerson shield deflection must use overlapping C2 fade envelopes");
 
     const blenderSrc = fs.readFileSync(path.join(repoRoot, "scripts/blender_3d_story_animator.py"), "utf8");
     assert.ok(blenderSrc.includes("def _set_bezier_auto_clamped("), "blender_3d_story_animator.py must define _set_bezier_auto_clamped");
+    assert.ok(blenderSrc.includes("def _smooth_fcurves("), "blender_3d_story_animator.py must define _smooth_fcurves");
     assert.ok(!blenderSrc.includes("abs(math.sin(prog * math.pi * 2.0))"), "blender_3d_story_animator.py must not use C0 abs(math.sin) walk bounce");
     assert.ok(blenderSrc.includes("for k in range(9):"), "blender_3d_story_animator.py walk cycle must sample 9 dense keyframes (not degenerate 3-frame zero-motion)");
 
@@ -2601,7 +2603,124 @@ async function run() {
     );
   }
 
-  // 20. Verify Pack 3 C2 Kufic/Cairn waves, Nur Pazar train/tram/clouds/wake/channel offscreen wraps,
+  // 20. High-tSec (15s) phase-whiplash guards (rain_burst/flame_flare/water_ripple), continuous boulder spotlight fade,
+  //     Nur Pazar tram wrap seam & Sabr Pack 13/14 copper rain-chain wraps
+  {
+    const basePlan = buildTikTokCinemaPlanDeterministic({
+      scenes: [
+        {
+          index: 0,
+          startSec: 0,
+          endSec: 20,
+          spokenText: "Когато бурята утихне, светлината на знанието и търпението остава.",
+        },
+      ],
+      totalDurationSec: 20,
+    });
+    const templateBeat = basePlan.beats[0];
+    const scanParallax60fps = (
+      sceneId: any,
+      startMs: number,
+      endMs: number,
+      extraBeat?: Record<string, unknown>,
+    ) => {
+      const beat = {
+        ...templateBeat,
+        sceneId,
+        startSec: 0,
+        endSec: 20,
+        shotStartSec: 0,
+        shotEndSec: 20,
+        shotIndex: 0,
+        cues:
+          sceneId === "scene_rain_storm_mercy"
+            ? [{ kind: "rain_burst", startSec: 15.0, endSec: 16.0, strength: 1.0, word: "дъжд" }]
+            : sceneId === "scene_raging_fire_warning"
+              ? [{ kind: "flame_flare", startSec: 15.0, endSec: 16.0, strength: 1.0, word: "огън" }]
+              : sceneId === "scene_ocean_tempest_ark"
+                ? [{ kind: "water_ripple", startSec: 15.0, endSec: 16.0, strength: 1.0, word: "вълни" }]
+                : [],
+        ...extraBeat,
+      };
+      const plan = { ...basePlan, beats: [beat] };
+      let prev: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let ms = startMs; ms <= endMs; ms += 16.6667) {
+        renderTikTok25DCinemaFrame({
+          ctx,
+          cinemaPlan: plan as any,
+          tSec: ms / 1000,
+          voiceEnergy: 0.35,
+          createOffscreenCanvas: (w, h) => createCanvas(w, h),
+        });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+        if (prev) maxD = Math.max(maxD, meanAbsDiff(prev, cur));
+        prev = cur;
+      }
+      return maxD;
+    };
+
+    const rainCueMax = scanParallax60fps("scene_rain_storm_mercy", 14900, 15450);
+    const fireEmberMax = scanParallax60fps("scene_raging_fire_warning", 14900, 15450);
+    const arkWaveMax = scanParallax60fps("scene_ocean_tempest_ark", 14900, 15450);
+    const bookTurnMax = scanParallax60fps("scene_reading_book_sanctuary", 1800, 2400);
+    const battleSmokeMax = scanParallax60fps("scene_epic_halal_battle", 800, 1300);
+    const boulderSpotMax = scanParallax60fps("sabr_heavy_boulder_relief", 8800, 10200, {
+      actorChoreography: "carry_heavy_boulder_to_relief",
+      characterSkin: "sabr_ivory_glow",
+    });
+
+    assert.ok(rainCueMax < 1.5, `Expected phase-whiplash-free rain_storm_mercy cue ramp @ 15s (< 1.5), got ${rainCueMax.toFixed(2)}`);
+    assert.ok(fireEmberMax < 1.6, `Expected phase-whiplash-free raging fire flame_flare @ 15s (< 1.6), got ${fireEmberMax.toFixed(2)}`);
+    assert.ok(arkWaveMax < 1.8, `Expected phase-whiplash-free ocean ark water_ripple @ 15s (< 1.8), got ${arkWaveMax.toFixed(2)}`);
+    assert.ok(bookTurnMax < 1.4, `Expected C2 book page turn continuity (< 1.4), got ${bookTurnMax.toFixed(2)}`);
+    assert.ok(battleSmokeMax < 1.6, `Expected pop-free battle smoke wrap (< 1.6), got ${battleSmokeMax.toFixed(2)}`);
+    assert.ok(
+      boulderSpotMax < 1.2,
+      `Expected smooth continuous boulder relief spotlight fade across p=0.45..0.52 (< 1.2), got ${boulderSpotMax.toFixed(2)}`,
+    );
+
+    let tramWrapMax = 0;
+    let prevTram: Uint8ClampedArray | null = null;
+    const tramShot: NurCinemaShotPlan = {
+      shotIndex: 0,
+      startSec: 0,
+      endSec: 12,
+      sceneId: "city_tram_stop_morning",
+      actionId: "apply_rollon_golden_aura",
+      framing: "medium_knee_up",
+      outfitId: "olive_cream",
+      hasKufi: false,
+      cameraZoomStart: 1.0,
+      cameraZoomEnd: 1.0,
+    };
+    for (let ms = 7950; ms <= 8350; ms += 16.6667) {
+      renderNurCinemaStoryFrame({
+        ctx,
+        shots: [tramShot],
+        tSec: ms / 1000,
+        voiceEnergy: 0.25,
+        displayFont: "sans-serif",
+      });
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      if (prevTram) tramWrapMax = Math.max(tramWrapMax, meanAbsDiff(prevTram, cur));
+      prevTram = cur;
+    }
+    assert.ok(tramWrapMax < 1.4, `Expected pop-free Nur Pazar tram wrap seam (< 1.4), got ${tramWrapMax.toFixed(2)}`);
+
+    const rainChain13Max = checkWorld60fps("sabr_courtyard_rain_chain_copper_cups", 800, 1400);
+    const rainChain14Max = checkWorld60fps("sabr_rain_courtyard_copper_spout_chain", 800, 1400);
+    assert.ok(rainChain13Max < 1.5, `Expected pop-free Sabr Pack 13 rain chain (< 1.5), got ${rainChain13Max.toFixed(2)}`);
+    assert.ok(rainChain14Max < 1.5, `Expected pop-free Sabr Pack 14 rain chain (< 1.5), got ${rainChain14Max.toFixed(2)}`);
+
+    console.log(
+      `  • Phase-whiplash @15s (rain=${rainCueMax.toFixed(2)}, fire=${fireEmberMax.toFixed(2)}, ark=${arkWaveMax.toFixed(2)}), book=${bookTurnMax.toFixed(2)}, battle=${battleSmokeMax.toFixed(2)}, boulderSpot=${boulderSpotMax.toFixed(2)}, Nur tram=${tramWrapMax.toFixed(2)}, Sabr Pack 13/14 (${rainChain13Max.toFixed(2)}/${rainChain14Max.toFixed(2)}) verified ... OK`,
+    );
+  }
+
+  // 21. Verify Pack 3 C2 Kufic/Cairn waves, Nur Pazar train/clouds/wake/channel offscreen wraps,
   //     2.5D Parallax cloud-parting + light_bloom smoothness, MG walk & Shaykh 3D Remotion C2 lift
   {
     const kuficMax = checkWorld60fps("sabr_kufic_calligraphy_monolith_dawn", 400, 1400);
@@ -2611,7 +2730,6 @@ async function run() {
 
     const nurWrapCases: Array<{ sceneId: NurCinemaShotPlan["sceneId"]; t0: number; t1: number }> = [
       { sceneId: "train_platform_express", t0: 5.55, t1: 6.10 },
-      { sceneId: "city_tram_stop_morning", t0: 7.90, t1: 8.45 },
       { sceneId: "alpine_wooden_deck_view", t0: 0.40, t1: 1.40 },
       { sceneId: "city_riverfront_stone_quay", t0: 0.40, t1: 1.40 },
       { sceneId: "city_ferry_open_upper_deck", t0: 0.40, t1: 1.40 },
@@ -2650,13 +2768,13 @@ async function run() {
       assert.ok(maxD < 2.2, `Expected 0-pop wrap on Nur scene ${c.sceneId} (< 2.2), got ${maxD.toFixed(2)}`);
     }
 
-    const rainPlan20 = buildTikTokCinemaPlanDeterministic({
+    const rainPlan21 = buildTikTokCinemaPlanDeterministic({
       titleText: "Милостта след бурята",
       totalDurationSec: 4.0,
       scenes: [{ index: 0, spokenText: "След бурята и дъжда идва светлината на милостта.", startSec: 0, endSec: 4.0 }],
     });
-    const rainBeat20 = {
-      ...rainPlan20.beats[0],
+    const rainBeat21 = {
+      ...rainPlan21.beats[0],
       sceneId: "scene_rain_storm_mercy" as const,
       weather: "pouring_rain" as const,
       startSec: 0,
@@ -2668,24 +2786,24 @@ async function run() {
         { kind: "light_bloom" as const, startSec: 2.0, endSec: 2.9, strength: 1.0, word: "светлината" },
       ],
     };
-    let rainPrev20: Uint8ClampedArray | null = null;
-    let rainMaxDiff20 = 0;
+    let rainPrev21: Uint8ClampedArray | null = null;
+    let rainMaxDiff21 = 0;
     for (let f = 108; f <= 168; f++) {
       ctx.clearRect(0, 0, 1080, 1920);
       renderTikTok25DCinemaFrame({
         ctx,
-        cinemaPlan: { ...rainPlan20, beats: [rainBeat20] },
+        cinemaPlan: { ...rainPlan21, beats: [rainBeat21] },
         tSec: f / 60,
         voiceEnergy: 0.4,
       });
       tctx.drawImage(canvas as any, 0, 0, 180, 320);
       const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
-      if (rainPrev20) rainMaxDiff20 = Math.max(rainMaxDiff20, meanAbsDiff(rainPrev20, cur));
-      rainPrev20 = cur;
+      if (rainPrev21) rainMaxDiff21 = Math.max(rainMaxDiff21, meanAbsDiff(rainPrev21, cur));
+      rainPrev21 = cur;
     }
     assert.ok(
-      rainMaxDiff20 < 4.2,
-      `Expected smooth cloud-parting, god-ray fade & rain cue in scene_rain_storm_mercy (< 4.2), got ${rainMaxDiff20.toFixed(2)}`,
+      rainMaxDiff21 < 4.2,
+      `Expected smooth cloud-parting, god-ray fade & rain cue in scene_rain_storm_mercy (< 4.2), got ${rainMaxDiff21.toFixed(2)}`,
     );
 
     const walkPalette = Object.values(MOTION_PALETTES)[0];
@@ -2724,7 +2842,7 @@ async function run() {
     assert.ok(!shaykhRemSrc.includes("Math.max(0, Math.cos(walkPhase))"), "Shaykh3DHalalActor must use C2 smoother01 foot lift");
 
     console.log(
-      `  • Pack 3 C2 waves (kufic=${kuficMax.toFixed(2)}, cairn=${cairnMax.toFixed(2)}), Nur train/tram/water wraps (worst=${worstNurWrapName}:${worstNurWrap.toFixed(2)}), 2.5D cloud-parting (${rainMaxDiff20.toFixed(2)}), MG walk (${mgWalkMax.toFixed(2)}) & Shaykh3D C2 lift verified ... OK`,
+      `  • Pack 3 C2 waves (kufic=${kuficMax.toFixed(2)}, cairn=${cairnMax.toFixed(2)}), Nur train/water wraps (worst=${worstNurWrapName}:${worstNurWrap.toFixed(2)}), 2.5D cloud-parting (${rainMaxDiff21.toFixed(2)}), MG walk (${mgWalkMax.toFixed(2)}) & Shaykh3D C2 lift verified ... OK`,
     );
   }
 
