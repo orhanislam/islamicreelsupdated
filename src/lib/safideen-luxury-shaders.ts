@@ -632,20 +632,21 @@ export function drawNumberedOrbsArc(
     const frac = count === 1 ? 0.5 : i / (count - 1);
     const angleFrac = (frac - 0.5) * 2; // -1 .. +1
     const ox = cx + angleFrac * arcRadiusX;
-    const oy = arcBaseY + Math.pow(angleFrac, 2) * arcArchLift;
+    const oy = arcBaseY + Math.pow(angleFrac, 2) * arcArchLift + Math.sin(tSec * 1.75 + i * 0.95) * 4.2;
     const appear = easeOutBack(clamp01((p - i * 0.06) / 0.28));
     if (appear <= 0.04) continue;
 
-    // Animated flowing dotted particle stream connecting orb -> target
+    // Animated flowing dotted particle stream connecting orb -> target (C∞ sine envelope = 0% endpoint pop!)
     ctx.save();
     for (let d = 0; d < 10; d++) {
-      const flow = ((d / 10) + tSec * 0.45) % 1;
+      const flow = (((d / 10) + tSec * 0.45) % 1 + 1) % 1;
       const sx = ox + (cx - ox) * flow;
       const sy = oy + (targetY - 12 - oy) * flow;
-      const da = (1 - Math.abs(flow - 0.5) * 1.4) * 0.72 * appear;
-      ctx.fillStyle = `rgba(255, 243, 196, ${Math.max(0.08, da).toFixed(3)})`;
+      const da = Math.sin(flow * Math.PI) * 0.78 * appear;
+      if (da <= 0.01) continue;
+      ctx.fillStyle = `rgba(255, 243, 196, ${da.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(sx, sy, 2.2 + (1 - flow) * 1.5, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 2.0 + Math.sin(flow * Math.PI) * 1.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -691,36 +692,46 @@ export function drawSpiralSinToGoldRibbon(
   const height = Math.max(120, bottomY - topY);
   const loops = 3.2;
   const steps = 110;
-  const maxStep = Math.floor(steps * easeOutCubic(Math.min(1, p * 1.25)));
+  const exactMax = steps * easeOutCubic(Math.min(1, p * 1.25));
+  const fullSteps = Math.floor(exactMax);
+  const fracTip = exactMax - fullSteps;
 
-  // Draw swirling ribbon + dark-to-gold particles
+  // Draw swirling ribbon + dark-to-gold particles with continuous 3D depth shading and fractional tip interpolation
   ctx.save();
-  for (let i = 0; i < maxStep; i++) {
+  ctx.lineCap = "round";
+  const segCount = fullSteps + (fracTip > 0.01 && fullSteps < steps ? 1 : 0);
+  for (let i = 0; i < segCount; i++) {
+    const isTip = i === fullSteps;
     const u = i / steps; // 0 (bottom dark) -> 1 (top pure gold)
-    const nextU = (i + 1) / steps;
+    const nextU = (i + (isTip ? fracTip : 1)) / steps;
+    const midU = (u + nextU) * 0.5;
     const ang = u * Math.PI * 2 * loops - tSec * 1.6;
     const nextAng = nextU * Math.PI * 2 * loops - tSec * 1.6;
+    const midAng = (ang + nextAng) * 0.5;
     const rad = 118 - u * 48;
     const x1 = cx + Math.cos(ang) * rad;
     const y1 = bottomY - u * height;
     const x2 = cx + Math.cos(nextAng) * (118 - nextU * 48);
     const y2 = bottomY - nextU * height;
 
-    const zFront = Math.sin(ang) >= 0;
-    const col = oklchMixHex("#1B1F2A", "#FCE08B", clamp01((u - 0.18) / 0.62));
+    // Smooth C∞ volumetric depth factor (0 = back of helix, 1 = front) -> 0% abrupt front/back seam!
+    const depth01 = 0.5 + 0.5 * Math.sin(midAng);
+    const col = oklchMixHex("#1B1F2A", "#FCE08B", clamp01((midU - 0.18) / 0.62));
+    const tipFade = isTip ? fracTip : 1;
     ctx.strokeStyle = col;
-    ctx.globalAlpha = (zFront ? 0.85 : 0.34) * (0.35 + 0.65 * Math.sin(u * Math.PI));
-    ctx.lineWidth = zFront ? 8 + (1 - u) * 7 : 5;
+    ctx.globalAlpha = (0.32 + 0.56 * depth01) * (0.35 + 0.65 * Math.sin(midU * Math.PI)) * tipFade;
+    ctx.lineWidth = 4.8 + depth01 * (3.6 + (1 - midU) * 6.8);
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
-    // Floating smoke dots below (u < 0.42), sparkling gold dust above!
-    if (i % 4 === 0) {
-      ctx.fillStyle = u < 0.4 ? "#141824" : "#FEF08A";
-      ctx.globalAlpha = u < 0.4 ? 0.65 : 0.85;
-      const pr = u < 0.4 ? 5.5 : 2.8;
+    // Floating smoke dots below transitioning smoothly to sparkling gold dust above!
+    if (i % 4 === 0 && !isTip) {
+      const goldMix = clamp01((u - 0.28) / 0.28);
+      ctx.fillStyle = oklchMixHex("#141824", "#FEF08A", goldMix);
+      ctx.globalAlpha = (0.62 + 0.24 * goldMix) * (0.55 + 0.45 * depth01);
+      const pr = 5.4 - 2.5 * goldMix;
       ctx.beginPath();
       ctx.arc(x1 + Math.sin(tSec * 2.5 + i) * 10, y1 - 8, pr, 0, Math.PI * 2);
       ctx.fill();
@@ -1349,7 +1360,8 @@ export function drawSabrSafarCarAndWetRoad(
     ctx.beginPath();
     ctx.moveTo(0, groundY);
     for (let x = 0; x <= W; x += 28) {
-      const mh = rl.base + Math.abs(Math.sin(x * rl.freq + rl.seed)) * rl.amp + LUX_NOISE_2D(x * 0.006, rl.seed) * 36;
+      const s = Math.sin(x * rl.freq + rl.seed);
+      const mh = rl.base + Math.sqrt(s * s + 0.04) * rl.amp + LUX_NOISE_2D(x * 0.006, rl.seed) * 36;
       ctx.lineTo(x, groundY - mh);
     }
     ctx.lineTo(W, groundY);
@@ -1403,14 +1415,15 @@ export function drawSabrSafarCarAndWetRoad(
     ctx.restore();
   }
 
-  // Expanding wet-road puddle ripples (deterministic function of tSec)
+  // Expanding wet-road puddle ripples (smooth sine ignition + decay = 0% phase=0 pop!)
   ctx.save();
   for (let rp = 0; rp < 5; rp++) {
-    const phase = (tSec * 1.1 + rp * 0.21) % 1;
+    const phase = (((tSec * 1.1 + rp * 0.21) % 1) + 1) % 1;
     const rpx = 140 + ((rp * 217) % 780);
     const rpy = groundY + 16 + ((rp * 39) % 130);
     const rr = 6 + phase * 32;
-    ctx.strokeStyle = `rgba(186, 230, 253, ${((1 - phase) * 0.34).toFixed(3)})`;
+    const env = Math.sin(phase * Math.PI) * (1 - phase * 0.35);
+    ctx.strokeStyle = `rgba(186, 230, 253, ${(env * 0.42).toFixed(3)})`;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.ellipse(rpx, rpy, rr, rr * 0.28, 0, 0, Math.PI * 2);
@@ -1418,12 +1431,14 @@ export function drawSabrSafarCarAndWetRoad(
   }
   ctx.restore();
 
-  // Headlight beams turning on when traveler finishes du'a (`headlightsOn01 > 0.1`)
-  if (headlightsOn01 > 0.05) {
+  // Headlight beams turning on smoothly when traveler finishes du'a (smooth continuous bloom from 0)
+  const beamAmp = clamp01(headlightsOn01);
+  if (beamAmp > 0.004) {
+    const smoothBeam = beamAmp * beamAmp * (3 - 2 * beamAmp);
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     const hb = ctx.createLinearGradient(carX + 150, groundY - 58, carX + 490, groundY - 12);
-    hb.addColorStop(0, `rgba(254, 240, 138, ${(0.58 * headlightsOn01).toFixed(3)})`);
+    hb.addColorStop(0, `rgba(254, 240, 138, ${(0.58 * smoothBeam).toFixed(3)})`);
     hb.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = hb;
     ctx.beginPath();
@@ -1435,7 +1450,7 @@ export function drawSabrSafarCarAndWetRoad(
     ctx.fill();
 
     // Subtle protective golden du'a arch around traveler & car
-    ctx.strokeStyle = `rgba(250, 214, 120, ${(0.34 * headlightsOn01).toFixed(3)})`;
+    ctx.strokeStyle = `rgba(250, 214, 120, ${(0.34 * smoothBeam).toFixed(3)})`;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(carX - 35, groundY, 295, Math.PI, 0);

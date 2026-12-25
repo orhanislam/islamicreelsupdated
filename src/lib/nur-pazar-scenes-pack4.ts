@@ -244,9 +244,9 @@ export function drawNurCinemaPack4Scene(
     ctx.closePath();
     ctx.fill();
 
-    // Fast motion catenary poles passing window
+    // Fast motion catenary poles passing window (padded cleanly past left/right clip edges = 0% snap)
     for (let p = 0; p < 3; p++) {
-      const px = 90 + (((p * 360 - tSec * 640) % 1080 + 1080) % 1080);
+      const px = 60 + (((p * 370 - tSec * 640) % 1110 + 1110) % 1110);
       ctx.fillStyle = "rgba(51, 65, 85, 0.55)";
       ctx.fillRect(px, 600, 12, 430);
     }

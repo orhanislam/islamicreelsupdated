@@ -232,8 +232,9 @@ export function drawNurCinemaPack14Scene(
     }
     ctx.strokeStyle = "rgba(30, 41, 59, 0.45)";
     ctx.lineWidth = 7;
-    for (let p = -1; p < 4; p++) {
-      const px = p * 360 - ((tSec * 780) % 360);
+    const poleShift = ((tSec * 780) % 360 + 360) % 360;
+    for (let p = -1; p <= 4; p++) {
+      const px = p * 360 - poleShift;
       ctx.beginPath();
       ctx.moveTo(px, 560);
       ctx.lineTo(px, 1020);

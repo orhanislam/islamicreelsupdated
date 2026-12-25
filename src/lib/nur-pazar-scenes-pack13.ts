@@ -307,20 +307,21 @@ export function drawNurCinemaPack13Scene(
     ctx.fillStyle = outSky;
     ctx.fillRect(110, 470, 860, 590);
 
-    // Fast-scrolling green hills & catenary poles outside window
-    const fast = ((tSec * 290) % 430);
+    // Fast-scrolling green hills & catenary poles outside window (seamless periodic tiling)
+    const fast = ((tSec * 290) % 430 + 430) % 430;
     ctx.fillStyle = "#5B8E55";
     ctx.beginPath();
-    ctx.moveTo(110, 1060);
+    ctx.moveTo(-430 - fast, 1060);
+    ctx.lineTo(-430 - fast, 945);
     for (let x = -430; x <= 1400; x += 215) {
       ctx.quadraticCurveTo(x - fast + 107, 850, x - fast + 215, 945);
     }
-    ctx.lineTo(970, 1060);
+    ctx.lineTo(1615 - fast, 1060);
     ctx.closePath();
     ctx.fill();
 
     ctx.fillStyle = "#475569";
-    for (let p = -430; p <= 1400; p += 430) {
+    for (let p = -430; p <= 1720; p += 430) {
       ctx.fillRect(p - fast, 540, 14, 520);
     }
     ctx.restore();
@@ -803,12 +804,14 @@ export function drawNurCinemaPack13Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Falling evening raindrops outside canopy
-    ctx.strokeStyle = "rgba(186, 220, 250, 0.32)";
+    // Falling evening raindrops outside canopy (smooth vertical sine fade = 0% top/floor pop)
     ctx.lineWidth = 2.2;
     for (let i = 0; i < 34; i++) {
       const rx = seeded01(71, i * 2) * W;
-      const ry = ((seeded01(71, i * 2 + 1) * floorY + tSec * 560) % floorY);
+      const yPhase = ((seeded01(71, i * 2 + 1) + (tSec * 560) / (floorY + 60)) % 1 + 1) % 1;
+      const ry = yPhase * (floorY + 60) - 46;
+      const fade = Math.sin(yPhase * Math.PI);
+      ctx.strokeStyle = `rgba(186, 220, 250, ${(0.36 * fade).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 8, ry + 46);

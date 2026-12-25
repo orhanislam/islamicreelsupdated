@@ -40,6 +40,20 @@ import {
 import { planShotFraming } from "../noor-shot-grammar";
 import { extractVisualCues } from "../noor-cue-engine";
 import { renderShaykh3DStoryLayer } from "../shaykh-3d-rig";
+import { cameraTransform } from "../kids-cinema-renderer";
+import { ALL_KIDS_CINEMA_CAMERA_MOVES } from "../kids-cinema-types";
+import {
+  drawNumberedOrbsArc,
+  drawSabrSafarCarAndWetRoad,
+  drawSpiralSinToGoldRibbon,
+} from "../safideen-luxury-shaders";
+import {
+  drawFlubberMorphBadge,
+  drawLaserStrokeVector,
+  drawRoughScholarlySketch,
+} from "../live-word-animator";
+import { renderTikTok25DCinemaFrame } from "../tiktok-25d-parallax-renderer";
+import { buildTikTokCinemaPlanDeterministic } from "../tiktok-islamic-cinema-director";
 
 const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "walk_storm", "shield_wind", "walk_suitcase", "sit_bench_wait", "cradle_light",
@@ -959,6 +973,171 @@ async function run() {
 
     console.log(
       `  • Walk C∞/IK, Sabr Stories acting, Noor camera (zJump=${maxZJump.toFixed(4)}), Living/Pack7 worlds (chains=${chainsMax.toFixed(2)}, mushaf=${mushafMax.toFixed(2)}, mizan=${mizanMax.toFixed(2)}, cloth=${clothMax.toFixed(2)}) & Shaykh 3D (${shDiff.toFixed(2)}) verified ... OK`,
+    );
+  }
+
+  // 10. Verify Kids Cinema C2 camera (0% stagnant frames), Safideen shaders, Live Word Animator (de Casteljau),
+  //     Nur Pazar Extended & Packs 2/3/4/5/13/14, Sabr Pack 10, and TikTok 2.5D Parallax 60fps continuity
+  {
+    // 10a. All 14 Kids Cinema camera moves: C2 quintic smoothness + 0% stagnant frames even at cameraSpeed=2.0
+    let worstCamJerk = 0;
+    let totalStagnant = 0;
+    for (const move of ALL_KIDS_CINEMA_CAMERA_MOVES) {
+      let prevC: ReturnType<typeof cameraTransform> | null = null;
+      let prevV: { dx: number; dy: number; dk: number } | null = null;
+      for (let i = 0; i <= 180; i++) {
+        const p = i / 180;
+        const t = p * 3.0;
+        const c = cameraTransform(move, p, t, { cameraSpeed: 2.0, cameraIntensity: 1.0 });
+        assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y) && Number.isFinite(c.k), `Finite camera in ${move}`);
+        if (prevC) {
+          const dx = c.dx - prevC.dx;
+          const dy = c.dy - prevC.dy;
+          const dk = c.k - prevC.k;
+          if (Math.hypot(dx, dy) < 1e-6 && Math.abs(dk) < 1e-7) totalStagnant++;
+          if (prevV) {
+            worstCamJerk = Math.max(worstCamJerk, Math.hypot(dx - prevV.dx, dy - prevV.dy));
+          }
+          prevV = { dx, dy, dk };
+        }
+        prevC = c;
+      }
+    }
+    assert.equal(totalStagnant, 0, `Expected 0 stagnant Kids Cinema camera frames at speed=2.0, got ${totalStagnant}`);
+    assert.ok(worstCamJerk < 0.85, `Expected C2 smooth Kids Cinema camera jerk (< 0.85px/frame^2), got ${worstCamJerk.toFixed(4)}`);
+
+    // 10b. Safideen shaders 60fps continuity (orbs stream, spiral ribbon tip/depth, wet road ripples + headlights)
+    const snapThumb = (drawFn: () => void) => {
+      ctx.clearRect(0, 0, 1080, 1920);
+      ctx.fillStyle = "#080B14";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawFn();
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      return new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    };
+    let safiMaxDiff = 0;
+    let prevSafi = snapThumb(() => {
+      drawNumberedOrbsArc(ctx, 540, 1080, 5, 0.5, 0.0, "mushaf");
+      drawSpiralSinToGoldRibbon(ctx, 540, 1280, 740, 0.3, 0.0);
+      drawSabrSafarCarAndWetRoad(ctx, 540, 1460, 0.0, 0.0);
+    });
+    for (let k = 1; k <= 90; k++) {
+      const t = k / 60;
+      const p = 0.3 + (k / 90) * 0.65;
+      const cur = snapThumb(() => {
+        drawNumberedOrbsArc(ctx, 540, 1080, 5, Math.min(1, p + 0.2), t, "mushaf");
+        drawSpiralSinToGoldRibbon(ctx, 540, 1280, 740, p, t);
+        drawSabrSafarCarAndWetRoad(ctx, 540, 1460, t, k / 90);
+      });
+      safiMaxDiff = Math.max(safiMaxDiff, meanAbsDiff(prevSafi, cur));
+      prevSafi = cur;
+    }
+    assert.ok(safiMaxDiff < 1.35, `Expected silky 60fps Safideen shaders (< 1.35), got ${safiMaxDiff.toFixed(2)}`);
+
+    // 10c. Live Word Animator 60fps continuity (de Casteljau Rough.js sketch + laser spark/fill + Flubber morph handoff)
+    let wordMaxDiff = 0;
+    let prevWord = snapThumb(() => {
+      drawRoughScholarlySketch(ctx, 540, 700, 260, 20, "underline", 0.05, { tone: "gold", seed: 19 });
+      drawLaserStrokeVector(ctx, "book_quran", 540, 860, 54, 0.85, { tone: "gold", captionBg: "КОРАН" });
+      drawFlubberMorphBadge(ctx, "lantern", "book_quran", 0.9, 1.0, 540, 1060, 54, { tone: "emerald" });
+    });
+    for (let k = 1; k <= 30; k++) {
+      const u = k / 30;
+      const cur = snapThumb(() => {
+        drawRoughScholarlySketch(ctx, 540, 700, 260, 20, "underline", 0.05 + u * 0.95, { tone: "gold", seed: 19 });
+        drawLaserStrokeVector(ctx, "book_quran", 540, 860, 54, 0.85 + u * 0.15, { tone: "gold", captionBg: "КОРАН" });
+        drawFlubberMorphBadge(ctx, "lantern", "book_quran", 0.9 + u * 0.1, 1.0, 540, 1060, 54, { tone: "emerald" });
+      });
+      wordMaxDiff = Math.max(wordMaxDiff, meanAbsDiff(prevWord, cur));
+      prevWord = cur;
+    }
+    assert.ok(wordMaxDiff < 1.2, `Expected silky 60fps Live Word Animator (< 1.2), got ${wordMaxDiff.toFixed(2)}`);
+
+    // 10d. Fixed Nur Pazar Extended + Packs 2/3/4/5/13/14 & Sabr Pack 10 60fps continuity
+    const checkNurScene60fps = (sceneId: any, frames = 90) => {
+      const shots: NurCinemaShotPlan[] = [{
+        shotIndex: 0, startSec: 0, endSec: 4.0,
+        sceneId, actionId: "colleague_greet_compliment",
+        framing: "medium_knee_up", outfitId: "olive_cream", hasKufi: false,
+        cameraZoomStart: 1.0, cameraZoomEnd: 1.0,
+      }];
+      let worst = 0;
+      const snapAt = (tSec: number) => {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderNurCinemaStoryFrame({ ctx, shots, tSec, voiceEnergy: 0.35, displayFont: "sans-serif" });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        return new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      };
+      let prevF = snapAt(0.4);
+      for (let k = 1; k <= frames; k++) {
+        const curF = snapAt(0.4 + k / 60);
+        worst = Math.max(worst, meanAbsDiff(prevF, curF));
+        prevF = curF;
+      }
+      return worst;
+    };
+    const nurFixedScenes = [
+      "cozy_winter_coat_pocket",
+      "autumn_park_bench",
+      "rainy_bus_shelter_night",
+      "autumn_brick_campus_arcade",
+      "modern_highspeed_train_aisle",
+      "glass_elevator_skyline_ascent",
+      "intercity_highspeed_train_window",
+      "rainy_evening_taxi_pickup_curb",
+      "high_speed_train_panoramic_aisle",
+    ];
+    let worstNurScene = 0;
+    for (const sid of nurFixedScenes) {
+      const d = checkNurScene60fps(sid, 75);
+      worstNurScene = Math.max(worstNurScene, d);
+      assert.ok(d < 2.2, `Expected smooth 60fps Nur scene ${sid} (< 2.2), got ${d.toFixed(2)}`);
+    }
+    const acaciaMax = checkWorld60fps("sabr_desert_acacia_blossoming_after_night_rain", 200, 1100);
+    const aqueductMax = checkWorld60fps("sabr_arched_aqueduct_carrying_pure_stream", 200, 1100);
+    assert.ok(acaciaMax < 1.5, `Expected smooth Pack 10 acacia rain (< 1.5), got ${acaciaMax.toFixed(2)}`);
+    assert.ok(aqueductMax < 1.5, `Expected smooth Pack 10 aqueduct shimmer (< 1.5), got ${aqueductMax.toFixed(2)}`);
+
+    // 10e. TikTok 2.5D Parallax (waterfall water_ripple cue at high tSec, open book page turn, autumn leaves, trial motes)
+    const pPlan = buildTikTokCinemaPlanDeterministic({
+      scenes: [{
+        index: 0,
+        startSec: 0,
+        endSec: 30,
+        spokenText: "Водата тече в градината на Дженнет, докато книгата се отваря със светлина и есенните листа падат.",
+      }],
+      totalDurationSec: 30,
+    });
+    const wfBeat = { ...pPlan.beats[0], sceneId: "scene_jannah_waterfall_oasis" as const, startSec: 0, endSec: 30, shotStartSec: 0, shotEndSec: 30 };
+    const bookBeat = { ...pPlan.beats[0], sceneId: "scene_open_book_lantern" as const, startSec: 0, endSec: 30, shotStartSec: 0, shotEndSec: 30 };
+    const snap25D = (beatObj: any, tSec: number) =>
+      snapThumb(() => {
+        renderTikTok25DCinemaFrame({
+          ctx,
+          cinemaPlan: { ...pPlan, beats: [beatObj] },
+          tSec,
+          voiceEnergy: 0.4,
+        });
+      });
+    let wfWorst = 0;
+    let prevWf = snap25D(wfBeat, 24.0);
+    for (let k = 1; k <= 60; k++) {
+      const curWf = snap25D(wfBeat, 24.0 + k / 60);
+      wfWorst = Math.max(wfWorst, meanAbsDiff(prevWf, curWf));
+      prevWf = curWf;
+    }
+    let bookWorst = 0;
+    let prevBk = snap25D(bookBeat, 1.8);
+    for (let k = 1; k <= 60; k++) {
+      const curBk = snap25D(bookBeat, 1.8 + k / 60);
+      bookWorst = Math.max(bookWorst, meanAbsDiff(prevBk, curBk));
+      prevBk = curBk;
+    }
+    assert.ok(wfWorst < 2.2, `Expected smooth 60fps 2.5D waterfall oasis at t=24s (< 2.2), got ${wfWorst.toFixed(2)}`);
+    assert.ok(bookWorst < 2.2, `Expected smooth 60fps 2.5D open book page turn (< 2.2), got ${bookWorst.toFixed(2)}`);
+
+    console.log(
+      `  • Kids Cinema C2 camera (jerk=${worstCamJerk.toFixed(4)}), Safideen (${safiMaxDiff.toFixed(2)}), Live Word (${wordMaxDiff.toFixed(2)}), Nur Packs 2-14 (${worstNurScene.toFixed(2)}), Sabr Pack 10 (${Math.max(acaciaMax, aqueductMax).toFixed(2)}) & 2.5D Parallax (wf=${wfWorst.toFixed(2)}, book=${bookWorst.toFixed(2)}) verified ... OK`,
     );
   }
 
