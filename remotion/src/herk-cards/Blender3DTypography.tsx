@@ -70,6 +70,9 @@ const Extruded3DTextMesh: React.FC<{
   const strokeColor = "#070A10";
   const fontFamily = variant === "arabic" ? ARABIC_FONT_STACK : FONT_STACK;
   const sheenPos = `${(sheenPhase * 220 - 60).toFixed(2)}%`;
+  // Smooth C∞ bell envelope zeroes specular sheen at wrap boundaries (0% wide-text wrap flash!)
+  const sheenNorm = Math.max(0, Math.min(1, sheenPhase / 1.4));
+  const sheenEnv = Math.sin(sheenNorm * Math.PI);
 
   return (
     <span
@@ -138,7 +141,7 @@ const Extruded3DTextMesh: React.FC<{
           color: "transparent",
           transform: "translateZ(1.2px)",
           pointerEvents: "none",
-          opacity: isGold ? 0.82 : 0.48,
+          opacity: (isGold ? 0.82 : 0.48) * sheenEnv,
         }}
       >
         {text}
@@ -416,22 +419,22 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                         isActive && wMeta
                           ? Math.max(0, (tSec - wMeta.startSec) * fps)
                           : 0;
-                      // Smooth C2 0.14s release decay scaled by exact spring value at word end (0% jump on fast <0.25s words!)
+                      // Exact-anchor C2 0.14s release decay: starts from exact spring value at wMeta.endSec (0% snap on short/overshooting words!)
+                      const wordSpringCfg = { damping: 12, stiffness: 210, mass: 0.6 };
                       const releaseTail =
                         !isActive && wMeta && tSec >= wMeta.endSec && tSec < wMeta.endSec + 0.14
                           ? 1 - (tSec - wMeta.endSec) / 0.14
                           : 0;
                       const smoothRelease =
                         releaseTail * releaseTail * releaseTail * (releaseTail * (releaseTail * 6 - 15) + 10);
-                      const wordSpringCfg = { damping: 12, stiffness: 210, mass: 0.6 };
                       const endSpring =
-                        !isActive && smoothRelease > 0 && wMeta
+                        releaseTail > 0 && wMeta
                           ? spring({
                               frame: Math.max(0, (wMeta.endSec - wMeta.startSec) * fps),
                               fps,
                               config: wordSpringCfg,
                             })
-                          : 1;
+                          : 0;
                       const popSpring = isActive
                         ? spring({
                             frame: wordLocalF,

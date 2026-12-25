@@ -1316,16 +1316,16 @@ function renderSceneRainStormMercy(
     const c = clamp01(v);
     return c * c * c * (c * (c * 6 - 15) + 10);
   };
-  const baseParting =
-    beat.weather === "parting_storm_sunbeam" ? 1 : smoother01((p - 0.48) / 0.28);
-  // Smooth C2 probabilistic union (eliminates hard Math.max corner & 8-frame sky-ripping jerk when light_bloom fires!)
-  const parting01 = clamp01(1 - (1 - baseParting) * (1 - smoother01(lightCue) * 0.45));
-  const parting = parting01 > 0.005;
+  const macroParting =
+    beat.weather === "parting_storm_sunbeam" ? 1 : smoother01((p - 0.42) / 0.34);
+  // Smooth probabilistic union (zero Math.max C0 kink) keeps massive storm clouds parting majestically rather than snapping open in 5 frames on light_bloom!
+  const parting01 = 1 - (1 - macroParting) * (1 - lightCue * 0.38);
+  const rayStrength = 0.34 * macroParting + 0.24 * lightCue;
   drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
   drawParallaxRidges(ctx, beat, rig, { mode: "mountains", seedOffset: 1.4 }, tSec);
   drawSimplexClouds(ctx, beat, tSec, rig, 0.92, parting01);
-  if (parting) {
-    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, (0.34 + smoother01(lightCue) * 0.22) * parting01);
+  if (rayStrength > 0.005) {
+    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, rayStrength);
   }
   drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "wet_stone");
 
@@ -1388,26 +1388,26 @@ function renderSceneRainStormMercy(
     drawRainRange(rp, rp.baseCount, rp.baseCount + rp.extraCount, rp.alpha * smoother01(rainCue));
   }
 
-  // Live Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`) with smooth sine bloom
+  // Live Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`) with C∞ sin^2 bloom
   for (let r = 0; r < 34; r++) {
     const cycle = (((tSec * (1.25 + (r % 4) * 0.25) + r * 0.37) % 1) + 1) % 1;
     const rx = ((r * 251 + 90) % 940) + 70 - rig.camPanX * 0.65;
     const depth = (r * 137) % 340;
     const ry = beat.horizonY + 16 + depth;
     const maxRad = (24 + (depth / 340) * 44) * cycle;
-    const rippleSin = Math.sin(cycle * Math.PI);
-    const rippleEnv = rippleSin * rippleSin * (1 - cycle * 0.35);
+    const sRip = Math.sin(cycle * Math.PI);
+    const rippleEnv = sRip * sRip * (1 - cycle * 0.35);
     ctx.strokeStyle = hexAlpha(pal.specularHighlight, rippleEnv * 0.58);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.ellipse(rx, ry, maxRad, maxRad * 0.26, 0, 0, Math.PI * 2);
     ctx.stroke();
     if (cycle < 0.18) {
-      const dropSin = Math.sin((cycle / 0.18) * Math.PI);
-      const dropEnv = dropSin * dropSin;
+      const sDrop = Math.sin((cycle / 0.18) * Math.PI);
+      const dropEnv = sDrop * sDrop;
       ctx.fillStyle = hexAlpha(pal.celestialCore, dropEnv * 0.72);
       ctx.beginPath();
-      ctx.arc(rx, ry - dropSin * 16, 2.2, 0, Math.PI * 2);
+      ctx.arc(rx, ry - dropEnv * 16, 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
   }

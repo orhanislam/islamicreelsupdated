@@ -183,9 +183,9 @@ def inpaint_occluded_region(rgb_u8: np.ndarray, hole_mask: np.ndarray, iteration
 
 
 def soft_threshold_alpha(depth: np.ndarray, cutoff: float, feather: float) -> np.ndarray:
-    """Smoothstep alpha mask in [0..255] uint8 where depth >= cutoff."""
+    """C2 quintic smootherstep alpha mask in [0..255] uint8 where depth >= cutoff (zero 2nd-derivative edge banding)."""
     t = np.clip((depth - (cutoff - feather)) / max(1e-4, 2.0 * feather), 0.0, 1.0)
-    smooth = t * t * (3.0 - 2.0 * t)
+    smooth = t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
     return np.clip(smooth * 255.0, 0, 255).astype(np.uint8)
 
 

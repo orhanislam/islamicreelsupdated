@@ -15,7 +15,10 @@ import {
   type NurCinemaActionId,
   type NurCinemaShotPlan,
 } from "../nur-pazar-2d-cinema";
-import { EXTENDED_NUR_CINEMA_ACTIONS } from "../nur-pazar-extended-scenes";
+import {
+  drawExtendedNurCinemaScene,
+  EXTENDED_NUR_CINEMA_ACTIONS,
+} from "../nur-pazar-extended-scenes";
 import { renderSabr2DWorldFrame, type Sabr2DStoryPlan } from "../sabr-2d-worlds";
 import { ALL_CINEMA_TRANSITIONS } from "../creative-genome-ledger";
 import {
@@ -37,11 +40,14 @@ import {
   applyTargetIKAndProsodyToRig,
   buildWalkPoseRig,
   computeSkeleton,
+  computeSmoothFacingTurn,
+  dampedSpringFromRest,
   evaluateActingCueSheetAt,
   POSE_STAND_IDLE,
   renderRealActionScene,
   type RealActionId,
 } from "../real-action-animator";
+import { buildGuaranteedHalalLiveFallbackCode } from "../sabr-2d-live-codegen";
 import {
   computeChoreographySkeletons,
   type ActorChoreographyId,
@@ -76,6 +82,7 @@ import {
   drawTanzilFlipCounter,
   drawTanzilGenerosityMeterAndCoins,
 } from "../tanzil-vector-style";
+import { drawNurCinemaPack2Scene } from "../nur-pazar-scenes-pack2";
 import { drawNurCinemaPack6Scene } from "../nur-pazar-scenes-pack6";
 import { drawNurCinemaPack7Scene } from "../nur-pazar-scenes-pack7";
 import { drawNurCinemaPack8Scene } from "../nur-pazar-scenes-pack8";
@@ -83,6 +90,7 @@ import { drawNurCinemaPack9Scene } from "../nur-pazar-scenes-pack9";
 import { drawNurCinemaPack10Scene } from "../nur-pazar-scenes-pack10";
 import { drawNurCinemaPack11Scene } from "../nur-pazar-scenes-pack11";
 import { drawNurCinemaPack12Scene } from "../nur-pazar-scenes-pack12";
+import { drawNurCinemaPack13Scene } from "../nur-pazar-scenes-pack13";
 import { applyCinemaFilmFinish } from "../cinema-film-finish";
 import { build25DAnimationFilter, type CameraMotionPreset } from "../animated-storyboard";
 import { applySabrStudioCinemaGrade, createSabrLiveCanvasApi } from "../sabr-2d-live-api";
@@ -2900,7 +2908,672 @@ async function run() {
     );
   }
 
-  // 22. Verify C2 Real-Action posture/cue-sheet kinematics, Matter.js Catmull-Rom subframe splines,
+  // =========================================================================
+  // STAGE 2 PASS: real-action-animator C2/zero-pop actions, Catmull-Rom
+  // stage-physics subframe continuity, C2 live-word-animator Flubber morphs,
+  // KidsCinemaLivePreviewCanvas zero-pop spans & Remotion PhotorealPbrWorlds
+  // =========================================================================
+  {
+    const pal = Object.values(MOTION_PALETTES)[0];
+    const measureActionWindow = (action: RealActionId, pStart: number, pEnd: number, steps = 36) => {
+      let prev: Uint8ClampedArray | null = null;
+      let maxDiff = 0;
+      for (let i = 0; i <= steps; i++) {
+        const p = pStart + ((pEnd - pStart) * i) / steps;
+        const localT = p * 3.0;
+        ctx.fillStyle = "#080D18";
+        ctx.fillRect(0, 0, 1080, 1920);
+        renderRealActionScene(ctx, {
+          action,
+          p,
+          localT,
+          voiceEnergy: 0.45,
+          palette: pal,
+          sceneAlpha: 1,
+          groundY: 1134,
+          stageCx: 520,
+          characterStyle: "cinema_silhouette",
+        });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+        if (prev) maxDiff = Math.max(maxDiff, meanAbsDiff(prev, cur));
+        prev = cur;
+      }
+      return maxDiff;
+    };
+
+    // 1. pray_salah_sujood across p=0.72 (previously 40% sakina opacity pop!)
+    const salahMax = measureActionWindow("pray_salah_sujood", 0.68, 0.80, 30);
+    assert.ok(salahMax < 1.2, `Expected zero-pop sakina bloom in pray_salah_sujood (< 1.2), got ${salahMax.toFixed(2)}`);
+
+    // 2. climb_ascending_steps across step ignition & summit glow (previously binary lit snap & summit alpha pop!)
+    const climbMax = measureActionWindow("climb_ascending_steps", 0.20, 0.90, 60);
+    assert.ok(climbMax < 2.2, `Expected smooth C2 step ignition & summit bloom in climb_ascending_steps (< 2.2), got ${climbMax.toFixed(2)}`);
+
+    // 3. walk_to_light stand -> stride -> stand arrival (zero foot-slide snap)
+    const walkStartMax = measureActionWindow("walk_to_light", 0.0, 0.22, 24);
+    const walkEndMax = measureActionWindow("walk_to_light", 0.78, 1.0, 24);
+    assert.ok(walkStartMax < 1.8 && walkEndMax < 1.8, `Expected smooth walk_to_light start/settle (< 1.8), got start=${walkStartMax.toFixed(2)} end=${walkEndMax.toFixed(2)}`);
+
+    // 4. raise_hands_dua walk->stand->raise transition & C∞ rising light orbs
+    const duaMax = measureActionWindow("raise_hands_dua", 0.16, 0.56, 36);
+    assert.ok(duaMax < 1.8, `Expected smooth raise_hands_dua handoff (< 1.8), got ${duaMax.toFixed(2)}`);
+
+    // 5. stage-physics-world Catmull-Rom C1 sub-frame continuity across periodic lantern loop wrap (t=6.0s)
+    const dtSub = 1 / 240; // 4x sub-frame sampling
+    let maxLanternSubVelJump = 0;
+    let prevAng: number | null = null;
+    let prevVel: number | null = null;
+    for (let s = -20; s <= 20; s++) {
+      const ang = samplePendulumLanternAngles(3, 0.45, 6.0 + s * dtSub)[0];
+      if (prevAng !== null) {
+        const vel = (ang - prevAng) / dtSub;
+        if (prevVel !== null) {
+          maxLanternSubVelJump = Math.max(maxLanternSubVelJump, Math.abs(vel - prevVel));
+        }
+        prevVel = vel;
+      }
+      prevAng = ang;
+    }
+    assert.ok(
+      maxLanternSubVelJump < 0.08,
+      `Expected C1 Catmull-Rom subframe continuity across lantern 6s loop wrap (< 0.08 rad/s jump), got ${maxLanternSubVelJump.toFixed(4)}`,
+    );
+
+    // Leaf Catmull-Rom smooth sub-frame continuity
+    let maxLeafJump = 0;
+    let prevLeaf = sampleFallingLeafPhysics({ originX: 240, originY: 620, targetX: 540, targetY: 1020, progress01: 0, seed: 23 });
+    for (let i = 1; i <= 240; i++) {
+      const curLeaf = sampleFallingLeafPhysics({ originX: 240, originY: 620, targetX: 540, targetY: 1020, progress01: i / 240, seed: 23 });
+      maxLeafJump = Math.max(maxLeafJump, Math.hypot(curLeaf.x - prevLeaf.x, curLeaf.y - prevLeaf.y));
+      prevLeaf = curLeaf;
+    }
+    assert.ok(maxLeafJump < 8.5, `Expected smooth Catmull-Rom leaf trajectory (< 8.5px/step), got ${maxLeafJump.toFixed(2)}`);
+
+    // Chain shattering Catmull-Rom sub-frame continuity
+    const cA = sampleShatteringChainsPhysics({ originX: 520, originY: 880, floorY: 1134, elapsedAfterSnapSec: 0.402, seed: 11 });
+    const cB = sampleShatteringChainsPhysics({ originX: 520, originY: 880, floorY: 1134, elapsedAfterSnapSec: 0.406, seed: 11 });
+    assert.ok(cA.length === cB.length && cA.length === 10, "Expected 10 chain links");
+    const maxChainDelta = Math.max(...cA.map((a, idx) => Math.hypot(cB[idx].x - a.x, cB[idx].y - a.y)));
+    assert.ok(maxChainDelta < 4.5, `Expected smooth sub-frame chain displacement (< 4.5px/4ms), got ${maxChainDelta.toFixed(2)}`);
+
+    // 6. live-word-animator C2 Flubber morph badge continuity (including 0.02, 0.62, 0.995 handoffs)
+    let flubPrev: Uint8ClampedArray | null = null;
+    let flubMax = 0;
+    for (let i = 0; i <= 40; i++) {
+      ctx.fillStyle = "#080D18";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawFlubberMorphBadge(ctx, "lantern", "book", i / 40, 1, 520, 720, 56, {
+        tone: "gold",
+        style: "noor_gold",
+        captionBg: "СВЕТЛИНА",
+      });
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      if (flubPrev) flubMax = Math.max(flubMax, meanAbsDiff(flubPrev, cur));
+      flubPrev = cur;
+    }
+    assert.ok(flubMax < 1.2, `Expected smooth C2 Flubber morph badge (< 1.2), got ${flubMax.toFixed(2)}`);
+
+    // 7. Source-level invariants for KidsCinemaLivePreviewCanvas & Remotion PhotorealPbrWorlds
+    const previewSrc = fs.readFileSync(path.join(process.cwd(), "src/components/KidsCinemaLivePreviewCanvas.tsx"), "utf8");
+    assert.ok(previewSrc.includes("const span = CW + 460;"), "drawHorizonFogBand must use >=460px margin span for 207px mist puffs");
+    assert.ok(previewSrc.includes("const span = CW + 360;"), "clouds_drift must use >=360px margin span for 160px clouds");
+    assert.ok(previewSrc.includes("function edgeFade01(") && previewSrc.includes("function sinBell2("), "KidsCinemaLivePreviewCanvas must use C2 edgeFade01 and C∞ sinBell2");
+    assert.ok(!previewSrc.includes("Math.sin(p * Math.PI);"), "KidsCinemaLivePreviewCanvas transitions must use C∞ sinBell2 instead of C0 sin");
+
+    const pbrSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    assert.ok(!pbrSrc.includes("Math.max(0.01, fade)"), "PhotorealPbrWorlds dustMotes must not use C0 Math.max(0.01, fade) kink");
+    assert.ok(pbrSrc.includes("const fade = sFade * sFade;"), "PhotorealPbrWorlds dustMotes must use C∞ sin^2 fade");
+    assert.ok(pbrSrc.includes("chandelierYaw") && pbrSrc.includes("leftPageFlutter"), "PhotorealPbrWorlds must animate chandelier torsion & asymmetric Mushaf flutter");
+
+    console.log(
+      `  • RealAction C2/zero-pop (salah=${salahMax.toFixed(2)}, climb=${climbMax.toFixed(2)}, walk=${Math.max(walkStartMax, walkEndMax).toFixed(2)}, dua=${duaMax.toFixed(2)}), StagePhysics Catmull-Rom (wrapDv=${maxLanternSubVelJump.toFixed(4)}), Flubber C2 (${flubMax.toFixed(2)}), KidsPreview & PBR3D verified ... OK`,
+    );
+  }
+
+  // 22. Real-Action 0-pop transitions (salah/chains/burden/steps/crossroads/anger/wudu), Catmull-Rom stage physics,
+  //     C2 Sabr locomotion speed01, Sabr Packs 7/8/12 C2 locks/hoists, Kids Cinema grading, Remotion & Manim guards
+  {
+    const thumb22 = createCanvas(180, 320);
+    const tctx22 = thumb22.getContext("2d");
+    const pal22 = Object.values(MOTION_PALETTES)[0];
+
+    // 22a. Real-Action Animator 60fps zero-pop scans across former 1-frame snap boundaries
+    const realActionWindows: Array<{ action: RealActionId; fStart: number; fEnd: number; maxAllowed: number }> = [
+      { action: "pray_salah_sujood", fStart: 118, fEnd: 142, maxAllowed: 2.0 },
+      { action: "break_sin_chains", fStart: 68, fEnd: 94, maxAllowed: 3.4 },
+      { action: "carry_burden_to_relief", fStart: 78, fEnd: 102, maxAllowed: 2.8 },
+      { action: "climb_ascending_steps", fStart: 24, fEnd: 168, maxAllowed: 2.6 },
+      { action: "choose_straight_path", fStart: 92, fEnd: 116, maxAllowed: 2.2 },
+      { action: "calm_anger_breathe", fStart: 108, fEnd: 138, maxAllowed: 2.2 },
+      { action: "perform_wudu_wash", fStart: 66, fEnd: 138, maxAllowed: 2.2 },
+    ];
+    let worstRealActionJump = 0;
+    let worstRealActionName = "";
+    for (const w of realActionWindows) {
+      let prev22: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = w.fStart; f <= w.fEnd; f++) {
+        ctx.fillStyle = "#080D16";
+        ctx.fillRect(0, 0, 1080, 1920);
+        renderRealActionScene(ctx, {
+          action: w.action,
+          p: f / 180,
+          localT: f / 60,
+          palette: pal22,
+          sceneAlpha: 1,
+          voiceEnergy: 0.4,
+          overlayMode: "blender_grounded",
+          characterStyle: "cinema_silhouette",
+        });
+        tctx22.clearRect(0, 0, 180, 320);
+        tctx22.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx22.getImageData(0, 0, 180, 320).data);
+        if (prev22) maxD = Math.max(maxD, meanAbsDiff(prev22, cur));
+        prev22 = cur;
+      }
+      if (maxD > worstRealActionJump) {
+        worstRealActionJump = maxD;
+        worstRealActionName = w.action;
+      }
+      assert.ok(
+        maxD < w.maxAllowed,
+        `Expected pop-free Real Action ${w.action} (< ${w.maxAllowed}), got ${maxD.toFixed(2)}`,
+      );
+    }
+
+    // 22b. Stage Physics Catmull-Rom 240Hz subframe smoothness across baked 60Hz knot boundaries
+    let prevLeafX: number | null = null;
+    let prevLeafVx: number | null = null;
+    let prevLeafAx: number | null = null;
+    let maxLeafSubAccel = 0;
+    let maxLeafSubJerk = 0;
+    for (let s = 12; s <= 120; s++) {
+      const pt = sampleFallingLeafPhysics({
+        originX: 280,
+        originY: 420,
+        targetX: 620,
+        targetY: 1240,
+        progress01: s / 480,
+        seed: 23,
+      });
+      if (prevLeafX !== null) {
+        const vx = pt.x - prevLeafX;
+        if (prevLeafVx !== null) {
+          const ax = vx - prevLeafVx;
+          maxLeafSubAccel = Math.max(maxLeafSubAccel, Math.abs(ax));
+          if (prevLeafAx !== null) {
+            maxLeafSubJerk = Math.max(maxLeafSubJerk, Math.abs(ax - prevLeafAx));
+          }
+          prevLeafAx = ax;
+        }
+        prevLeafVx = vx;
+      }
+      prevLeafX = pt.x;
+    }
+    assert.ok(
+      maxLeafSubAccel < 0.14 && maxLeafSubJerk < 0.02,
+      `Expected C1 Catmull-Rom subframe continuity on falling leaf (accel < 0.14, jerk < 0.02), got accel=${maxLeafSubAccel.toFixed(4)}, jerk=${maxLeafSubJerk.toFixed(5)}`,
+    );
+
+    let prevLanA: number | null = null;
+    let prevLanV: number | null = null;
+    let maxLanSubAccel = 0;
+    for (let s = 0; s <= 120; s++) {
+      const ang = samplePendulumLanternAngles(2, 0.45, 5.95 + s / 240)[0];
+      if (prevLanA !== null) {
+        const v = ang - prevLanA;
+        if (prevLanV !== null) maxLanSubAccel = Math.max(maxLanSubAccel, Math.abs(v - prevLanV));
+        prevLanV = v;
+      }
+      prevLanA = ang;
+    }
+    assert.ok(
+      maxLanSubAccel < 0.0025,
+      `Expected C1 Catmull-Rom subframe lantern wrap continuity (< 0.0025 rad/step^2), got ${maxLanSubAccel.toFixed(5)}`,
+    );
+
+    const chainF0 = sampleShatteringChainsPhysics({ originX: 540, originY: 980, floorY: 1320, elapsedAfterSnapSec: 0.104, seed: 7 });
+    const chainF1 = sampleShatteringChainsPhysics({ originX: 540, originY: 980, floorY: 1320, elapsedAfterSnapSec: 0.108, seed: 7 });
+    assert.ok(
+      chainF0.length === 10 && Math.abs(chainF1[0].x - chainF0[0].x) < 4.5,
+      "Expected finite smooth Catmull-Rom shattering chain subframe step",
+    );
+
+    // 22c. Sabr Packs 7/8/12 C2 alignment & well-hoist 60fps smoothness
+    let maxPack22Jump = 0;
+    for (const worldId of [
+      "sabr_brass_astrolabe_rings_aligning_noor",
+      "sabr_stone_keystone_locking_grand_arch",
+      "sabr_desert_well_bucket_rising_sparkling_water",
+    ] as const) {
+      const plan22: Sabr2DStoryPlan = {
+        version: "sabr_2d_v1",
+        totalDurationSec: 3.0,
+        primaryTheme: "Continuity",
+        headerArabic: "صبر",
+        beats: [
+          {
+            beatIndex: 0,
+            startSec: 0,
+            endSec: 3.0,
+            spokenText: "Тест",
+            worldId: worldId as any,
+            action: "symbolic_only",
+            prop: "none",
+            kufiColor: "gold",
+            renderStyle: "cel_outlined",
+            weather: "none",
+            cameraMove: "steady_contemplate",
+            transition: "cut",
+          },
+        ],
+      };
+      let prevW: Uint8ClampedArray | null = null;
+      for (let f = 140; f <= 178; f++) {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderSabr2DWorldFrame(ctx, plan22, f / 60, 0.25);
+        tctx22.clearRect(0, 0, 180, 320);
+        tctx22.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx22.getImageData(0, 0, 180, 320).data);
+        if (prevW) maxPack22Jump = Math.max(maxPack22Jump, meanAbsDiff(prevW, cur));
+        prevW = cur;
+      }
+    }
+    assert.ok(
+      maxPack22Jump < 1.6,
+      `Expected silky C2 Sabr Packs 7/8/12 alignment/hoist transitions (< 1.6), got ${maxPack22Jump.toFixed(2)}`,
+    );
+
+    // 22d. Structural invariants for Kids Cinema, Remotion Typography/Cards/3D Stage & Manim overlays
+    const repoRoot = process.cwd();
+    const kidsSrc = fs.readFileSync(path.join(repoRoot, "src/lib/kids-cinema-renderer.ts"), "utf8");
+    assert.ok(!kidsSrc.includes("applyShotGrading(ctx, prev && p < 0.5 ? prev : shot"), "kids-cinema-renderer.ts must blend grading palette/scrim continuously (0% p=0.5 snap)");
+    assert.ok(kidsSrc.includes("Math.hypot(W - cx, H - cy)"), "kids-cinema-renderer.ts lantern_iris must use exact 4-corner coverage radius");
+
+    const typoSrc = fs.readFileSync(path.join(repoRoot, "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    assert.ok(typoSrc.includes("smoothRelease * endSpring"), "Blender3DTypography.tsx must anchor word release decay to exact endSpring value");
+    assert.ok(typoSrc.includes("const sheenEnv = Math.sin("), "Blender3DTypography.tsx must sine-envelope specular sheen at wrap boundaries");
+
+    const herkSrc = fs.readFileSync(path.join(repoRoot, "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+    assert.ok(!herkSrc.includes('color: litSmooth > 0.5 ? "#071014"'), "HerkMotionCards.tsx must crossfade step badge number color smoothly");
+
+    const stage3dSrc = fs.readFileSync(path.join(repoRoot, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    assert.ok(stage3dSrc.includes("rotation={[rotX, rotY, 0]}"), "ThreeDWorldStage.tsx must apply C2 camera pitch tilt rotX");
+    assert.ok(stage3dSrc.includes("rotation={[swingX, 0, swingZ]}"), "ThreeDWorldStage.tsx lanterns must use 2-axis pendulum sway");
+
+    const manimSrc = fs.readFileSync(path.join(repoRoot, "scripts/manim_salafi_overlays.py"), "utf8");
+    assert.ok(manimSrc.includes("rate_functions.smootherstep"), "manim_salafi_overlays.py must use C2 rate_functions.smootherstep");
+
+    console.log(
+      `  • Section 22: Real-Action 0-pop (worst=${worstRealActionName}:${worstRealActionJump.toFixed(2)}), Catmull-Rom leaf/lantern (${maxLeafSubAccel.toFixed(4)}/${maxLanSubAccel.toFixed(5)}), Packs 7/8/12 (${maxPack22Jump.toFixed(2)}), Kids/Remotion/Manim guards verified ... OK`,
+    );
+  }
+
+  // 23. Catmull-Rom chain acceleration, RealAction walk secondary kinematics & C2 beat pose blending,
+  //     Nur direct-scene offscreen wraps, Sabr Packs 5/7/14 C2 smoothness, Kids Cinema sin^2 envelopes,
+  //     Remotion cut alignment, PhotorealPBR/ThreeDWorldStage sin^2 particles & Depth Splitter quintic alpha
+  {
+    const dtSub = 1 / 240;
+    let maxChainJump = 0;
+    let prevChainY: number | null = null;
+    let prevChainVy: number | null = null;
+    for (let s = 12; s <= 48; s++) {
+      const frags = sampleShatteringChainsPhysics({
+        originX: 540,
+        originY: 820,
+        floorY: 1320,
+        elapsedAfterSnapSec: s * dtSub,
+        seed: 7,
+      });
+      const y = frags[0].y;
+      if (prevChainY !== null) {
+        const vy = y - prevChainY;
+        if (prevChainVy !== null) maxChainJump = Math.max(maxChainJump, Math.abs(vy - prevChainVy));
+        prevChainVy = vy;
+      }
+      prevChainY = y;
+    }
+    assert.ok(maxChainJump < 0.35, `Expected smooth Catmull-Rom chain fragment sub-frame motion (< 0.35), got ${maxChainJump.toFixed(4)}`);
+
+    // 23b. RealAction C2 walk secondary kinematics + C2 smoothstep beat pose blending
+    const walkA = buildWalkPoseRig(0.0, { speed: 1.0 });
+    const walkB = buildWalkPoseRig(Math.PI / 4, { speed: 1.0 });
+    assert.ok(
+      Math.abs(walkA.pelvisShiftX - walkB.pelvisShiftX) > 1.0 &&
+        Math.abs(walkA.headTilt - walkB.headTilt) > 0.01 &&
+        Math.abs(walkA.robeTrail - walkB.robeTrail) > 0.05,
+      "Expected buildWalkPoseRig organic pelvis surge, head counter-bob, and robe follow-through",
+    );
+
+    const cueSheet23: any = {
+      sceneIndex: 0,
+      startSec: 0,
+      endSec: 4,
+      durationSec: 4,
+      symbolicOnly: false,
+      entryX: 500,
+      exitX: 500,
+      entryDepth: 0.3,
+      exitDepth: 0.3,
+      facing: 1,
+      wordActionPeak01: 0.5,
+      actorBeats: [
+        {
+          beatIndex: 0,
+          kind: "raise_dua",
+          triggerWord: "дуа",
+          startSec: 0,
+          endSec: 2,
+          targetX: 500,
+          targetDepth: 0.3,
+        },
+      ],
+      stageEvents: [],
+    };
+    let prevSh: number | null = null;
+    let prevShV: number | null = null;
+    let maxBeatPoseAccel = 0;
+    for (let f = 0; f <= 120; f++) {
+      const ev = evaluateActingCueSheetAt(cueSheet23, f / 60);
+      const sk = computeSkeleton(ev.x, 1280, 1.1, ev.facing, ev.rig);
+      assert.ok(Number.isFinite(sk.head.y) && Number.isFinite(sk.rHand.y));
+      if (prevSh !== null) {
+        const v = ev.rig.rShoulder - prevSh;
+        if (prevShV !== null) maxBeatPoseAccel = Math.max(maxBeatPoseAccel, Math.abs(v - prevShV));
+        prevShV = v;
+      }
+      prevSh = ev.rig.rShoulder;
+    }
+    assert.ok(maxBeatPoseAccel < 0.012, `Expected C2 smooth beat pose blend (< 0.012 rad/frame^2), got ${maxBeatPoseAccel.toFixed(5)}`);
+
+    // 23c. Direct-scene Nur Pazar wrap checks (tram, train, concrete courtyard water shimmer)
+    const thumb23 = createCanvas(180, 320);
+    const tctx23 = thumb23.getContext("2d");
+
+    let prevTram23: Uint8ClampedArray | null = null;
+    let maxTramJump23 = 0;
+    for (let f = 450; f <= 492; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      drawExtendedNurCinemaScene(ctx, "city_tram_stop_morning", 1420, f * 1.2, f / 60);
+      tctx23.clearRect(0, 0, 180, 320);
+      tctx23.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx23.getImageData(0, 0, 180, 320).data);
+      if (prevTram23) maxTramJump23 = Math.max(maxTramJump23, meanAbsDiff(prevTram23, cur));
+      prevTram23 = cur;
+    }
+    assert.ok(maxTramJump23 < 1.5, `Expected 0% tram nose wrap pop in city_tram_stop_morning (< 1.5), got ${maxTramJump23.toFixed(2)}`);
+
+    let prevTrain23: Uint8ClampedArray | null = null;
+    let maxTrainJump23 = 0;
+    for (let f = 342; f <= 378; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      drawNurCinemaPack2Scene(ctx, "train_platform_express", 1420, 0, f / 60);
+      tctx23.clearRect(0, 0, 180, 320);
+      tctx23.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx23.getImageData(0, 0, 180, 320).data);
+      if (prevTrain23) maxTrainJump23 = Math.max(maxTrainJump23, meanAbsDiff(prevTrain23, cur));
+      prevTrain23 = cur;
+    }
+    assert.ok(maxTrainJump23 < 1.5, `Expected 0% train nose wrap pop in train_platform_express (< 1.5), got ${maxTrainJump23.toFixed(2)}`);
+
+    let prevCourtyard23: Uint8ClampedArray | null = null;
+    let maxCourtyardJump23 = 0;
+    for (let f = 0; f <= 45; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      drawNurCinemaPack13Scene(ctx, "architectural_concrete_courtyard", 1420, f * 1.5, f / 60);
+      tctx23.clearRect(0, 0, 180, 320);
+      tctx23.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx23.getImageData(0, 0, 180, 320).data);
+      if (prevCourtyard23) maxCourtyardJump23 = Math.max(maxCourtyardJump23, meanAbsDiff(prevCourtyard23, cur));
+      prevCourtyard23 = cur;
+    }
+    assert.ok(maxCourtyardJump23 < 1.5, `Expected 0% water-shimmer pop in architectural_concrete_courtyard (< 1.5), got ${maxCourtyardJump23.toFixed(2)}`);
+
+    // 23d. Sabr 2D Packs 5, 7, 14 C2 smoothness across former clamp-kink zones
+    for (const wId of [
+      "sabr_unrolling_illuminated_scroll_golden_noor",
+      "sabr_rock_cleft_emerald_sapling_pushing_through",
+      "sabr_solar_eclipse_corona_ring_darkness_to_light",
+      "sabr_thousand_lanterns_igniting_from_one",
+    ] as const) {
+      const plan23: Sabr2DStoryPlan = {
+        version: "sabr_2d_v1",
+        totalDurationSec: 3.0,
+        primaryTheme: "Continuity",
+        headerArabic: "صبر",
+        beats: [
+          {
+            beatIndex: 0,
+            startSec: 0,
+            endSec: 3.0,
+            spokenText: "Светлина",
+            worldId: wId as any,
+            action: "symbolic_only",
+            prop: "none",
+            kufiColor: "gold",
+            renderStyle: "cel_outlined",
+            weather: "none",
+            cameraMove: "steady_contemplate",
+            transition: "cut",
+          },
+        ],
+      };
+      let prevW: Uint8ClampedArray | null = null;
+      let maxWJ = 0;
+      for (let f = 117; f <= 171; f += 2) {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderSabr2DWorldFrame(ctx, plan23, f / 60, 0.2);
+        tctx23.clearRect(0, 0, 180, 320);
+        tctx23.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx23.getImageData(0, 0, 180, 320).data);
+        if (prevW) maxWJ = Math.max(maxWJ, meanAbsDiff(prevW, cur));
+        prevW = cur;
+      }
+      assert.ok(maxWJ < 2.5, `Expected silky C2 motion on ${wId} (< 2.5), got ${maxWJ.toFixed(2)}`);
+    }
+
+    // 23e. Additional structural invariants for Kids Cinema, Remotion & Depth Splitter
+    const repoRoot23 = process.cwd();
+    const kidsSrc23 = fs.readFileSync(path.join(repoRoot23, "src/lib/kids-cinema-renderer.ts"), "utf8");
+    assert.ok(kidsSrc23.includes("const bell = s * s;"), "kids-cinema-renderer.ts must use C∞ sin^2 transition envelopes");
+
+    const remCompSrc23 = fs.readFileSync(path.join(repoRoot23, "remotion/src/SalafiReelComposition.tsx"), "utf8");
+    assert.ok(remCompSrc23.includes("Math.ceil(activeBeat.startSec * fps - 1e-6)"), "SalafiReelComposition.tsx must align cut dip frames symmetrically");
+
+    const pbrSrc23 = fs.readFileSync(path.join(repoRoot23, "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    assert.ok(pbrSrc23.includes("const fade = sFade * sFade;") && !pbrSrc23.includes("scale={Math.max(0.01, fade)}"), "PhotorealPbrWorlds.tsx must use C∞ sin^2 dust fade & smooth scale");
+
+    const stage3dSrc23 = fs.readFileSync(path.join(repoRoot23, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    assert.ok(stage3dSrc23.includes("const env = s * s;"), "ThreeDWorldStage.tsx must use C∞ sin^2 particle fade envelope");
+
+    const depthSrc23 = fs.readFileSync(path.join(repoRoot23, "scripts/depth_3d_layer_splitter.py"), "utf8");
+    assert.ok(depthSrc23.includes("t * t * t * (t * (t * 6.0 - 15.0) + 10.0)"), "depth_3d_layer_splitter.py must use C2 quintic alpha feathering");
+
+    console.log(
+      `  • Section 23: Catmull-Rom chain (${maxChainJump.toFixed(3)}), RealAction C2 (${maxBeatPoseAccel.toFixed(5)}), Nur wraps (tram=${maxTramJump23.toFixed(2)}, train=${maxTrainJump23.toFixed(2)}, water=${maxCourtyardJump23.toFixed(2)}), Sabr Packs 5/7/14, Kids Cinema sin^2, Remotion & Depth Splitter verified ... OK`,
+    );
+  }
+
+  // 24. C∞ smooth body turns, exact zero-velocity damped springs, Real-Action phase/orb/chain/seed 0-pop fixes,
+  //     Sabr Pack 9 forged steel color blend & Pack 11 keystone/oasis frond unfurl, Live Codegen C2 fallbacks,
+  //     Motion Graphics / Kids Cinema / PhotorealPbrWorlds C∞ envelopes
+  {
+    const thumb24 = createCanvas(180, 320);
+    const tctx24 = thumb24.getContext("2d");
+    const pal24 = Object.values(MOTION_PALETTES)[0];
+
+    // 24a. Exact zero-velocity physical spring check: x(0)=0, x'(0)=0 (zero initial velocity cusp!), settles near 1
+    assert.strictEqual(dampedSpringFromRest(0, 5.2, 14.5), 0, "dampedSpringFromRest must start at exact 0");
+    const eps = 1e-4;
+    const initSlope = (dampedSpringFromRest(eps, 5.2, 14.5) - dampedSpringFromRest(0, 5.2, 14.5)) / eps;
+    assert.ok(Math.abs(initSlope) < 0.05, `Expected zero initial velocity slope (< 0.05), got ${initSlope.toFixed(4)}`);
+    assert.ok(Math.abs(dampedSpringFromRest(3.0, 5.2, 14.5) - 1) < 1e-4, "dampedSpringFromRest must settle cleanly to 1.0");
+
+    // 24b. C∞ computeSmoothFacingTurn: endpoints=1.0, midpoint=0.24, zero acceleration corner
+    assert.ok(Math.abs(computeSmoothFacingTurn(1, -1, 0).turnScaleX - 1.0) < 1e-6, "turnScaleX must start at 1.0");
+    assert.ok(Math.abs(computeSmoothFacingTurn(1, -1, 0.5).turnScaleX - 0.24) < 1e-6, "turnScaleX must pass through 0.24 at midpoint");
+    assert.ok(Math.abs(computeSmoothFacingTurn(1, -1, 1).turnScaleX - 1.0) < 1e-6, "turnScaleX must end at 1.0");
+    let prevTurnS: number | null = null;
+    let prevTurnV: number | null = null;
+    let maxTurnAcc = 0;
+    for (let i = 0; i <= 180; i++) {
+      const s = computeSmoothFacingTurn(1, -1, i / 180).turnScaleX;
+      if (prevTurnS !== null) {
+        const v = s - prevTurnS;
+        if (prevTurnV !== null) maxTurnAcc = Math.max(maxTurnAcc, Math.abs(v - prevTurnV));
+        prevTurnV = v;
+      }
+      prevTurnS = s;
+    }
+    assert.ok(maxTurnAcc < 0.004, `Expected C∞ smooth turn acceleration (< 0.004), got ${maxTurnAcc.toFixed(5)}`);
+
+    // 24c. Real-Action Animator 60fps scans across newly eliminated phase/turn/orb/chain/seed snaps
+    const realActionWindows24: Array<{ action: RealActionId; fStart: number; fEnd: number; maxAllowed: number }> = [
+      { action: "unlock_open_door", fStart: 48, fEnd: 140, maxAllowed: 2.6 },
+      { action: "choose_straight_path", fStart: 38, fEnd: 88, maxAllowed: 2.6 },
+      { action: "reconcile_two_brothers", fStart: 24, fEnd: 56, maxAllowed: 2.8 },
+      { action: "race_time_hourglass", fStart: 36, fEnd: 64, maxAllowed: 2.6 },
+      { action: "weigh_deeds_scale", fStart: 12, fEnd: 92, maxAllowed: 2.4 },
+      { action: "purify_heart_clarity", fStart: 118, fEnd: 152, maxAllowed: 2.0 },
+      { action: "symbolic_chains_shatter", fStart: 58, fEnd: 84, maxAllowed: 2.8 },
+      { action: "symbolic_seed_to_olive_tree", fStart: 28, fEnd: 56, maxAllowed: 2.2 },
+    ];
+    let worstReal24 = 0;
+    let worstReal24Name = "";
+    for (const w of realActionWindows24) {
+      let prev24: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = w.fStart; f <= w.fEnd; f++) {
+        ctx.fillStyle = "#080D16";
+        ctx.fillRect(0, 0, 1080, 1920);
+        renderRealActionScene(ctx, {
+          action: w.action,
+          p: f / 180,
+          localT: f / 60,
+          palette: pal24,
+          sceneAlpha: 1,
+          voiceEnergy: 0.4,
+          overlayMode: "blender_grounded",
+          characterStyle: "cinema_silhouette",
+        });
+        tctx24.clearRect(0, 0, 180, 320);
+        tctx24.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx24.getImageData(0, 0, 180, 320).data);
+        if (prev24) maxD = Math.max(maxD, meanAbsDiff(prev24, cur));
+        prev24 = cur;
+      }
+      if (maxD > worstReal24) {
+        worstReal24 = maxD;
+        worstReal24Name = w.action;
+      }
+      assert.ok(
+        maxD < w.maxAllowed,
+        `Expected 0-pop 60fps Real Action ${w.action} (< ${w.maxAllowed}), got ${maxD.toFixed(2)}`,
+      );
+    }
+
+    // 24d. Sabr Pack 9 forged steel (around p=0.5 color cool) & Pack 11 keystone/oasis (around growth=0.2 & p=0.6)
+    let maxPack24Jump = 0;
+    let worstPack24Name = "";
+    const pack24Worlds: Array<{ worldId: string; fStart: number; fEnd: number; maxAllowed: number }> = [
+      { worldId: "sabr_forged_steel_quenched_in_cool_basin", fStart: 70, fEnd: 112, maxAllowed: 1.6 },
+      { worldId: "sabr_stone_keystone_locking_into_grand_arch", fStart: 95, fEnd: 135, maxAllowed: 1.6 },
+      { worldId: "sabr_parched_salt_flat_blooming_emerald_oasis", fStart: 42, fEnd: 92, maxAllowed: 1.8 },
+    ];
+    for (const pw of pack24Worlds) {
+      const plan24: Sabr2DStoryPlan = {
+        version: "sabr_2d_v1",
+        totalDurationSec: 3.0,
+        primaryTheme: "Continuity24",
+        headerArabic: "صبر",
+        beats: [
+          {
+            beatIndex: 0,
+            startSec: 0,
+            endSec: 3.0,
+            spokenText: "Тест",
+            worldId: pw.worldId as any,
+            action: "symbolic_only",
+            prop: "none",
+            kufiColor: "gold",
+            renderStyle: "cel_outlined",
+            weather: "none",
+            cameraMove: "steady_contemplate",
+            transition: "cut",
+          },
+        ],
+      };
+      let prevW: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = pw.fStart; f <= pw.fEnd; f++) {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderSabr2DWorldFrame(ctx, plan24, f / 60, 0.25);
+        tctx24.clearRect(0, 0, 180, 320);
+        tctx24.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx24.getImageData(0, 0, 180, 320).data);
+        if (prevW) maxD = Math.max(maxD, meanAbsDiff(prevW, cur));
+        prevW = cur;
+      }
+      if (maxD > maxPack24Jump) {
+        maxPack24Jump = maxD;
+        worstPack24Name = pw.worldId;
+      }
+      assert.ok(
+        maxD < pw.maxAllowed,
+        `Expected 0-pop 60fps ${pw.worldId} (< ${pw.maxAllowed}), got ${maxD.toFixed(2)}`,
+      );
+    }
+
+    // 24e. Sabr Live Codegen fallback scenes: all 6 variants use C2 eased camera pan u & breathing Y/roll (0 raw linear p pans!)
+    for (let v = 0; v < 6; v++) {
+      const code = buildGuaranteedHalalLiveFallbackCode(
+        {
+          beatIndex: v,
+          startSec: 0,
+          endSec: 3.0,
+          spokenText: "Тест",
+          worldId: "sabr_mountain_ascent" as any,
+          action: "symbolic_only",
+          prop: "none",
+          kufiColor: "gold",
+          renderStyle: "cel_outlined",
+          weather: "none",
+          cameraMove: "steady_contemplate",
+          transition: "cut",
+        },
+        undefined,
+        v,
+      );
+      assert.ok(!/api\.camera\([^)]*,\s*p\)/.test(code), `Fallback variant ${v} must not use raw linear p in api.camera`);
+      assert.ok(code.includes("Math.sin(t *"), `Fallback variant ${v} must include living camera breath`);
+    }
+
+    // 24f. Structural guards for Real-Action C2 easeInOutCubic, Motion Graphics physical spring & Kids Cinema C∞ sin^2
+    const repoRoot24 = process.cwd();
+    const realActSrc24 = fs.readFileSync(path.join(repoRoot24, "src/lib/real-action-animator.ts"), "utf8");
+    assert.ok(
+      !realActSrc24.includes("x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2"),
+      "real-action-animator.ts easeInOutCubic must be C2 quintic smootherstep",
+    );
+    const mgSrc24 = fs.readFileSync(path.join(repoRoot24, "src/lib/motion-graphics-renderer.ts"), "utf8");
+    assert.ok(
+      mgSrc24.includes("(3.4 / 6.4) * Math.sin(6.4 * springT)"),
+      "motion-graphics-renderer.ts drawBalanceScale must use exact zero-velocity damped spring",
+    );
+    const kidsSrc24 = fs.readFileSync(path.join(repoRoot24, "src/lib/kids-cinema-renderer.ts"), "utf8");
+    assert.ok(
+      kidsSrc24.includes("const edgeFade = sinEdge * sinEdge;") && kidsSrc24.includes("const env = sinProg * sinProg"),
+      "kids-cinema-renderer.ts must use C∞ sin^2 shooting star and cloud edge-fade envelopes",
+    );
+
+    console.log(
+      `  • Section 24: C∞ turns (accel=${maxTurnAcc.toFixed(5)}), Zero-vel spring (slope=${initSlope.toFixed(4)}), Real-Action 0-pop (worst=${worstReal24Name}:${worstReal24.toFixed(2)}), Packs 9/11 (worst=${worstPack24Name}:${maxPack24Jump.toFixed(2)}), Codegen/MG/Kids guards verified ... OK`,
+    );
+  }
+
+  // 25. Verify C2 Real-Action posture/cue-sheet kinematics, Matter.js Catmull-Rom subframe splines,
   //     Safideen mist zero-teleport wrap, Motion-Graphics river/skyline zero-pop wraps, and Remotion/Sabr/Nur/Noor C2/C∞ curves
   {
     // 22a. applyTargetIKAndProsodyToRig smooth floor-posture transition (0% 1-frame snap across torsoLean=1.05 & pelvisDrop=38!)
@@ -3069,7 +3742,7 @@ async function run() {
     const liveApiSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-2d-live-api.ts"), "utf8");
     const nurCodegenSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/nur-pazar-live-codegen.ts"), "utf8");
     const livingSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-2d-living-worlds.ts"), "utf8");
-    assert.ok(pbrSrc.includes("fadeSin * fadeSin") && !pbrSrc.includes("Math.max(0.01, fade)"), "PhotorealPbrWorlds dust motes must use C∞ sin² fade");
+    assert.ok(pbrSrc.includes("sFade * sFade") && !pbrSrc.includes("Math.max(0.01, fade)"), "PhotorealPbrWorlds dust motes must use C∞ sin² fade");
     assert.ok(herkSrc.includes("Math.round(fps * 0.18)") && !herkSrc.includes("litSmooth > 0.5 ?"), "HerkMotionCards must be fps-invariant with 0% badge color snap");
     assert.ok(typoSrc.includes("smoothRelease * endSpring"), "Blender3DTypography must match fast-word release spring value at endSec");
     assert.ok(!liveApiSrc.includes("4 * x * x * x"), "sabr-2d-live-api easeInOutCubic must be C2 quintic");

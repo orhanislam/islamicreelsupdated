@@ -38,8 +38,8 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-/** C1-continuous uniform Catmull-Rom cubic Hermite spline (exact at t=0 -> p1 and t=1 -> p2) */
-function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
+/** C1-continuous uniform Catmull-Rom cubic interpolation (eliminates piecewise-linear subframe velocity corners). */
+function catmullRom1D(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const t2 = t * t;
   const t3 = t2 * t;
   return (
@@ -136,8 +136,8 @@ export function sampleShatteringChainsPhysics(params: {
     chainSimCache.set(key, baked);
   }
 
-  const rawF = Math.max(0, params.elapsedAfterSnapSec) * fps;
   const last = baked.length - 1;
+  const rawF = Math.max(0, Math.min(last, params.elapsedAfterSnapSec * fps));
   const i1 = Math.min(last, Math.floor(rawF));
   const i2 = Math.min(last, i1 + 1);
   const frac = rawF - i1;
@@ -148,16 +148,16 @@ export function sampleShatteringChainsPhysics(params: {
   const f1 = baked[i1];
   const f2 = baked[i2];
   const f3 = baked[i3];
-  return f1.map((p1, idx) => {
+  return f1.map((a, idx) => {
     const p0 = f0[idx];
     const p2 = f2[idx];
     const p3 = f3[idx];
     return {
-      x: catmullRom(p0.x, p1.x, p2.x, p3.x, frac),
-      y: catmullRom(p0.y, p1.y, p2.y, p3.y, frac),
-      angle: catmullRom(p0.angle, p1.angle, p2.angle, p3.angle, frac),
-      w: p1.w,
-      h: p1.h,
+      x: catmullRom1D(p0.x, a.x, p2.x, p3.x, frac),
+      y: catmullRom1D(p0.y, a.y, p2.y, p3.y, frac),
+      angle: catmullRom1D(p0.angle, a.angle, p2.angle, p3.angle, frac),
+      w: a.w,
+      h: a.h,
     };
   });
 }
@@ -201,8 +201,8 @@ export function sampleFallingLeafPhysics(params: {
         x: flutterForceX + guideForceX,
         y: -liftWave * 0.00006,
       });
-      // Couple leaf bank angle to true Matter.js lateral velocity + gentle harmonic flutter
-      const velBank = Math.max(-0.42, Math.min(0.42, leaf.velocity.x * 0.14));
+      // C∞ smooth hyperbolic bank angle coupled to true Matter.js lateral velocity (0% clamp kink!)
+      const velBank = 0.42 * Math.tanh((leaf.velocity.x * 0.14) / 0.42);
       const swayAngle = velBank * 0.65 + Math.sin(u * Math.PI * 3.5) * 0.32 - 0.1;
       rawPts.push({
         x: leaf.position.x,
@@ -223,7 +223,7 @@ export function sampleFallingLeafPhysics(params: {
       return {
         x: pt.x + errX * blend,
         y: pt.y + errY * blend,
-        angle: pt.angle * (1 - u * 0.35),
+        angle: pt.angle * (1 - blend * 0.35),
       };
     });
 
@@ -231,8 +231,8 @@ export function sampleFallingLeafPhysics(params: {
     leafSimCache.set(key, baked);
   }
 
-  const rawIdx = clamp01(params.progress01) * steps;
   const last = baked.length - 1;
+  const rawIdx = clamp01(params.progress01) * steps;
   const i1 = Math.min(last, Math.floor(rawIdx));
   const i2 = Math.min(last, i1 + 1);
   const frac = rawIdx - i1;
@@ -244,9 +244,9 @@ export function sampleFallingLeafPhysics(params: {
   const p2 = baked[i2];
   const p3 = baked[i3];
   return {
-    x: catmullRom(p0.x, p1.x, p2.x, p3.x, frac),
-    y: catmullRom(p0.y, p1.y, p2.y, p3.y, frac),
-    angle: catmullRom(p0.angle, p1.angle, p2.angle, p3.angle, frac),
+    x: catmullRom1D(p0.x, p1.x, p2.x, p3.x, frac),
+    y: catmullRom1D(p0.y, p1.y, p2.y, p3.y, frac),
+    angle: catmullRom1D(p0.angle, p1.angle, p2.angle, p3.angle, frac),
   };
 }
 
@@ -327,16 +327,16 @@ function sampleLanternBakedSubframe(baked: number[][], rawFrame: number): number
   const n = baked.length;
   const wrapped = ((rawFrame % n) + n) % n;
   const i1 = Math.floor(wrapped);
-  const i2 = (i1 + 1) % n;
   const frac = wrapped - i1;
   if (frac <= 1e-4) return baked[i1];
   const i0 = (i1 - 1 + n) % n;
-  const i3 = (i2 + 1) % n;
-  const f0 = baked[i0];
-  const f1 = baked[i1];
-  const f2 = baked[i2];
-  const f3 = baked[i3];
-  return f1.map((p1, idx) => catmullRom(f0[idx], p1, f2[idx], f3[idx], frac));
+  const i2 = (i1 + 1) % n;
+  const i3 = (i1 + 2) % n;
+  const p0 = baked[i0];
+  const p1 = baked[i1];
+  const p2 = baked[i2];
+  const p3 = baked[i3];
+  return p1.map((ang, idx) => catmullRom1D(p0[idx], ang, p2[idx], p3[idx], frac));
 }
 
 /**

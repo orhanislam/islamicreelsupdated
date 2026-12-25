@@ -286,25 +286,19 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                     <span
                       style={{
                         position: "relative",
-                        color: palette.textPrimary,
-                        opacity: 1 - litSmooth,
+                        display: "inline-grid",
+                        placeItems: "center",
                       }}
                     >
-                      {i + 1}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        position: "absolute",
-                        inset: 0,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        color: "#071014",
-                        opacity: litSmooth,
-                      }}
-                    >
-                      {i + 1}
+                      <span style={{ gridArea: "1 / 1", color: palette.textPrimary, opacity: 1 - litSmooth }}>
+                        {i + 1}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        style={{ gridArea: "1 / 1", color: "#071014", opacity: litSmooth }}
+                      >
+                        {i + 1}
+                      </span>
                     </span>
                   </div>
                   <div style={{ position: "relative", fontSize: 30, fontWeight: 800, color: palette.textPrimary, letterSpacing: 1.2 }}>
