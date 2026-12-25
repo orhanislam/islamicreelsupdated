@@ -31,7 +31,8 @@ import {
   sampleShatteringChainsPhysics,
 } from "../stage-physics-world";
 import { renderLivingStageEnvironment } from "../living-stage-actor";
-import { sampleLocomotion, sampleOverlapPose, sampleSmoothTurn } from "../sabr-motion-engine";
+import { plantWalkFeet, sampleLocomotion, sampleOverlapPose, sampleSmoothTurn } from "../sabr-motion-engine";
+import { buildEnrichedWordSyncTimeline, createSceneWordSyncController } from "../word-sync-timeline";
 import {
   applyTargetIKAndProsodyToRig,
   buildWalkPoseRig,
@@ -2414,7 +2415,195 @@ async function run() {
     );
   }
 
-  // 19. High-tSec (15s) phase-whiplash guards (rain_burst/flame_flare/water_ripple), continuous boulder spotlight fade,
+  // 19. Word-Sync C2 spotlight/pulse, Storyboard C2 double-cosine, Sabr Motion/Stickman/Shaykh/MotionGraphics C2 kinematics,
+  //     Living Stage C2 events, Tanzil C2 coin fade, Nur Pack 5 dining car wrap & Blender 3D Pixar subframe/ankle/wrist kinematics
+  {
+    // 19a. Word-Sync Timeline: 0px 90px spotlight teleport, 0 1-frame spotlightAlpha jump, C2 impactPulse & zoom
+    const wsEntries = buildEnrichedWordSyncTimeline(
+      [
+        { word: "Когато", start: 0.1, end: 0.45 },
+        { word: "сърцето", start: 0.5, end: 1.0 },
+        { word: "търси", start: 1.05, end: 1.45 },
+        { word: "светлина", start: 1.5, end: 2.1 },
+        { word: "но", start: 2.2, end: 2.5 },
+        { word: "търпението", start: 2.6, end: 3.3 },
+        { word: "носи", start: 3.35, end: 3.7 },
+        { word: "победа", start: 3.75, end: 4.5 },
+      ],
+      "Когато сърцето търси светлина но търпението носи победа",
+      4.8,
+    );
+    const wsCtrl = createSceneWordSyncController(wsEntries, 0, 4.8);
+    let prevBeat: ReturnType<typeof wsCtrl.cameraMicroBeatAt> | null = null;
+    let maxSpotDelta = 0;
+    let maxSpotAlphaDelta = 0;
+    let maxZoomDelta = 0;
+    for (let f = 0; f <= 288; f++) {
+      const cur = wsCtrl.cameraMicroBeatAt(f / 60);
+      if (prevBeat) {
+        maxSpotDelta = Math.max(maxSpotDelta, Math.abs(cur.spotlightX - prevBeat.spotlightX));
+        maxSpotAlphaDelta = Math.max(maxSpotAlphaDelta, Math.abs(cur.spotlightAlpha - prevBeat.spotlightAlpha));
+        maxZoomDelta = Math.max(maxZoomDelta, Math.abs(cur.zoom - prevBeat.zoom));
+      }
+      prevBeat = cur;
+    }
+    assert.ok(maxSpotDelta < 6.5, `Expected continuous C2 word-sync spotlightX glide (< 6.5px/frame, zero 90px snap), got ${maxSpotDelta.toFixed(2)}`);
+    assert.ok(maxSpotAlphaDelta < 0.04, `Expected continuous C2 word-sync spotlightAlpha (< 0.04/frame), got ${maxSpotAlphaDelta.toFixed(4)}`);
+    assert.ok(maxZoomDelta < 0.008, `Expected continuous C2 word-sync camera zoom (< 0.008/frame), got ${maxZoomDelta.toFixed(5)}`);
+
+    // 19b. Animated Storyboard C2 double-cosine Ken Burns FFmpeg filter
+    const sbFilter = build25DAnimationFilter(4.0, "push_in", false, false);
+    assert.ok(
+      sbFilter.includes("0.5-0.5*cos(PI*(0.5-0.5*cos(PI*min(1,on/"),
+      "animated-storyboard.ts must emit C2 double-cosine ease-in-out in zoompan filter",
+    );
+
+    // 19c. Sabr Motion Engine plantWalkFeet C2 vertical swing & Stickman sit_bench_wait C2 foot tap
+    const locoKeys = [{ p: 0, x: 240 }, { p: 1, x: 600 }];
+    let prevFootY: number | null = null;
+    let prevFootVy: number | null = null;
+    let maxPlantFootAccel = 0;
+    for (let f = 0; f <= 180; f++) {
+      const p = f / 180;
+      const loco = sampleLocomotion(locoKeys, p, 3.0, 1.0, 1);
+      const planted = plantWalkFeet({ ...POSE_STAND_IDLE }, loco, 1.0);
+      const sk = computeSkeleton(loco.x, 1320, 1.0, 1, planted);
+      if (prevFootY !== null) {
+        const vy = sk.lFoot.y - prevFootY;
+        if (prevFootVy !== null) {
+          maxPlantFootAccel = Math.max(maxPlantFootAccel, Math.abs(vy - prevFootVy));
+        }
+        prevFootVy = vy;
+      }
+      prevFootY = sk.lFoot.y;
+    }
+    assert.ok(maxPlantFootAccel < 1.8, `Expected smooth C2 plantWalkFeet heel-strike/toe-off (< 1.8px/frame^2), got ${maxPlantFootAccel.toFixed(3)}`);
+
+    let prevTapPitch: number | null = null;
+    let prevTapVel: number | null = null;
+    let maxTapAccel = 0;
+    for (let f = 0; f <= 180; f++) {
+      const t = f / 60;
+      const sk = solveSabr2DStickmanSkeleton({
+        action: "sit_bench_wait",
+        style: "cel_outlined",
+        beatProgress01: f / 180,
+        tSec: t,
+        voiceEnergy: 0.3,
+        facing: 1,
+        scale: 1,
+        x: 540,
+        floorY: 1320,
+      });
+      const footPitch = Math.atan2(sk.frontToe.y - sk.frontHeel.y, sk.frontToe.x - sk.frontHeel.x);
+      if (prevTapPitch !== null) {
+        const v = footPitch - prevTapPitch;
+        if (prevTapVel !== null) maxTapAccel = Math.max(maxTapAccel, Math.abs(v - prevTapVel));
+        prevTapVel = v;
+      }
+      prevTapPitch = footPitch;
+    }
+    assert.ok(maxTapAccel < 0.015, `Expected C2 smooth sit_bench_wait foot tap (< 0.015 rad/frame^2), got ${maxTapAccel.toFixed(5)}`);
+
+    // 19d. Nur Pack 5 classic_train_dining_car_table 480px wrap, Tanzil coin fade & Living Stage C2 events 60fps continuity
+    const thumb19 = createCanvas(180, 320);
+    const tctx19 = thumb19.getContext("2d");
+    const diningShot: NurCinemaShotPlan = {
+      shotIndex: 0,
+      startSec: 0,
+      endSec: 6,
+      sceneId: "classic_train_dining_car_table",
+      actionId: "apply_rollon_golden_aura",
+      framing: "medium_knee_up",
+      outfitId: "olive_cream",
+      hasKufi: false,
+      cameraZoomStart: 1.0,
+      cameraZoomEnd: 1.0,
+    };
+    let prevDining: Uint8ClampedArray | null = null;
+    let maxDiningJump = 0;
+    // Sample directly across tSec = 480/190 ≈ 2.526s (exact mountain parallax wrap seam!)
+    for (let f = 135; f <= 175; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      renderNurCinemaStoryFrame({ ctx, shots: [diningShot], tSec: f / 60, voiceEnergy: 0.3, displayFont: "sans-serif" });
+      tctx19.clearRect(0, 0, 180, 320);
+      tctx19.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx19.getImageData(0, 0, 180, 320).data);
+      if (prevDining) maxDiningJump = Math.max(maxDiningJump, meanAbsDiff(prevDining, cur));
+      prevDining = cur;
+    }
+    assert.ok(maxDiningJump < 1.8, `Expected seamless Nur Pack 5 dining car wrap (< 1.8), got ${maxDiningJump.toFixed(2)}`);
+
+    let prevCoin: Uint8ClampedArray | null = null;
+    let maxCoinJump = 0;
+    for (let f = 0; f <= 90; f++) {
+      const t = f / 60;
+      ctx.fillStyle = "#0A101E";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawTanzilGenerosityMeterAndCoins(ctx, { cx: 540, groundY: 1320, p: f / 90, localT: t, alpha: 1 });
+      tctx19.clearRect(0, 0, 180, 320);
+      tctx19.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx19.getImageData(0, 0, 180, 320).data);
+      if (prevCoin) maxCoinJump = Math.max(maxCoinJump, meanAbsDiff(prevCoin, cur));
+      prevCoin = cur;
+    }
+    assert.ok(maxCoinJump < 1.8, `Expected pop-free Tanzil C2 coin fade & meters (< 1.8), got ${maxCoinJump.toFixed(2)}`);
+
+    const stagePal19 = Object.values(MOTION_PALETTES)[0];
+    const stageCueSheet: any = {
+      symbolicOnly: false,
+      exitX: 540,
+      stageEvents: [
+        { kind: "fajr_dawn_rise", startSec: 0.2, endSec: 2.0, originX: 540, originY: 600, targetX: 540, eventIndex: 0 },
+        { kind: "sanctuary_gate_open", startSec: 0.3, endSec: 2.2, originX: 540, originY: 600, targetX: 540, eventIndex: 1 },
+        { kind: "mercy_rain_sprout", startSec: 0.2, endSec: 2.2, originX: 540, originY: 600, targetX: 540, eventIndex: 2 },
+        { kind: "mizan_scale_tip", startSec: 0.4, endSec: 2.4, originX: 540, originY: 600, targetX: 400, eventIndex: 3 },
+      ],
+    };
+    let prevStage: Uint8ClampedArray | null = null;
+    let maxStageJump = 0;
+    for (let f = 0; f <= 120; f++) {
+      const t = f / 60;
+      ctx.fillStyle = "#080D16";
+      ctx.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx, layer: "bg", tSecGlobal: t, localT: t, palette: stagePal19, floorY: 1120, cueSheet: stageCueSheet, sceneAlpha: 1 });
+      renderLivingStageEnvironment({ ctx, layer: "fg", tSecGlobal: t, localT: t, palette: stagePal19, floorY: 1120, cueSheet: stageCueSheet, sceneAlpha: 1 });
+      tctx19.clearRect(0, 0, 180, 320);
+      tctx19.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx19.getImageData(0, 0, 180, 320).data);
+      if (prevStage) maxStageJump = Math.max(maxStageJump, meanAbsDiff(prevStage, cur));
+      prevStage = cur;
+    }
+    assert.ok(maxStageJump < 2.2, `Expected silky C2 Living Stage events (< 2.2), got ${maxStageJump.toFixed(2)}`);
+
+    // 19e. Structural invariants for Blender 3D Pixar Character, Motion Graphics walk rigs, Shaykh 3D, Sabr Stories & Tanzil
+    const repoRoot = process.cwd();
+    const pixarSrc = fs.readFileSync(path.join(repoRoot, "scripts/blender_3d_pixar_character.py"), "utf8");
+    assert.ok(pixarSrc.includes("subframe=max(0.0"), "blender_3d_pixar_character.py must use subframe Mixamo retargeting");
+    assert.ok(pixarSrc.includes("def _smoother01("), "blender_3d_pixar_character.py must define C2 _smoother01");
+    assert.ok(pixarSrc.includes('"mixamorig:LeftFoot"') && pixarSrc.includes('"mixamorig:RightFoot"'), "blender_3d_pixar_character.py walk must animate ankle pitch");
+    assert.ok(pixarSrc.includes("lantern_lag = math.sin(phase - 0.58)"), "blender_3d_pixar_character.py lantern walk must use gravity-stabilized pendulum wrist");
+    assert.ok(!pixarSrc.includes("math.sin(t * math.pi * 0.65)"), "blender_3d_pixar_character.py give_sadaqah must use C2 _smoother01 instead of truncated sine");
+
+    const mgSrc = fs.readFileSync(path.join(repoRoot, "src/lib/motion-graphics-renderer.ts"), "utf8");
+    assert.ok(!mgSrc.includes("const leftSwing = Math.max(0, Math.cos(walkPh))"), "motion-graphics-renderer.ts walk rig 1 must use C2 smooth01 swing");
+    assert.ok(!mgSrc.includes("const frontSwing = Math.max(0, Math.cos(walkPhase)) * blend"), "motion-graphics-renderer.ts walk rig 2 must use C2 smooth01 swing");
+
+    const shaykhSrc = fs.readFileSync(path.join(repoRoot, "src/lib/shaykh-3d-rig.ts"), "utf8");
+    assert.ok(shaykhSrc.includes("smooth01(lSwing)") && shaykhSrc.includes("smooth01(rSwing)"), "shaykh-3d-rig.ts must use C2 smooth01 foot lift");
+
+    const sabrRigSrc = fs.readFileSync(path.join(repoRoot, "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    assert.ok(!sabrRigSrc.includes("if (i === totalBricks - 1 && !isReflection)"), "sabr-stories-character-rig.ts must synchronize gold deed brick floor reflection");
+
+    const tanzilSrc = fs.readFileSync(path.join(repoRoot, "src/lib/tanzil-vector-style.ts"), "utf8");
+    assert.ok(!tanzilSrc.includes("Math.pow(Math.sin(f * Math.PI), 0.45)"), "tanzil-vector-style.ts must not use infinite-derivative pow(sin, 0.45) coin fade");
+
+    console.log(
+      `  • Word-sync C2 (spotDelta=${maxSpotDelta.toFixed(2)}px, alphaDelta=${maxSpotAlphaDelta.toFixed(4)}), plantWalkFeet (${maxPlantFootAccel.toFixed(3)}), sit_bench_wait (${maxTapAccel.toFixed(5)}), Nur Pack 5 dining (${maxDiningJump.toFixed(2)}), Tanzil coins (${maxCoinJump.toFixed(2)}), Living Stage (${maxStageJump.toFixed(2)}) & Blender Pixar C2/subframe kinematics verified ... OK`,
+    );
+  }
+
+  // 20. High-tSec (15s) phase-whiplash guards (rain_burst/flame_flare/water_ripple), continuous boulder spotlight fade,
   //     Nur Pazar tram wrap seam & Sabr Pack 13/14 copper rain-chain wraps
   {
     const basePlan = buildTikTokCinemaPlanDeterministic({
@@ -2492,7 +2681,6 @@ async function run() {
       `Expected smooth continuous boulder relief spotlight fade across p=0.45..0.52 (< 1.2), got ${boulderSpotMax.toFixed(2)}`,
     );
 
-    // Nur Pazar tram wrap seam (tSec = 2120/260 = 8.1538s) & Pack 4 canal direct check
     let tramWrapMax = 0;
     let prevTram: Uint8ClampedArray | null = null;
     const tramShot: NurCinemaShotPlan = {
