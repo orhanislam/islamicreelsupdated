@@ -18,14 +18,22 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
+/** C2 quintic smootherstep (f'=f''=0 at 0 & 1; smooth inflection at 0.5) */
 function easeInOutCubic(t: number): number {
   const u = clamp01(t);
-  return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  return u * u * u * (u * (u * 6 - 15) + 10);
 }
 
+/** C3 septic smootherstep (f'=f''=f'''=0 at 0 & 1) for dramatic whip/portal transitions */
 function easeInOutQuart(t: number): number {
   const u = clamp01(t);
-  return u < 0.5 ? 8 * u * u * u * u : 1 - Math.pow(-2 * u + 2, 4) / 2;
+  return u * u * u * u * (35 - 84 * u + 70 * u * u - 20 * u * u * u);
+}
+
+/** C∞ smooth bell envelope (0 and zero slope at t=0 and t=1, peak 1 at t=0.5) */
+function smoothBell(t: number): number {
+  const s = Math.sin(clamp01(t) * Math.PI);
+  return s * s;
 }
 
 function seeded01(seed: number, idx: number): number {
@@ -111,7 +119,7 @@ export function computeFramingGrammarTransform(
   progress01: number,
 ): FramingTransform {
   const p = clamp01(progress01);
-  const e = p * p * (3 - 2 * p); // C1 smoothstep easing (zero start/end jerk)
+  const e = easeInOutCubic(p); // C2 quintic smootherstep (zero start/end velocity AND acceleration jerk)
   let raw: FramingTransform;
   switch (framing) {
     case "rule_of_thirds_left":
@@ -182,7 +190,7 @@ export function computeFramingGrammarTransform(
         offsetX: -W * 0.034 + e * 24,
         offsetY: 0,
         scaleMul: 1.09,
-        tiltRad: 0.005 * Math.sin(e * Math.PI),
+        tiltRad: 0.005 * smoothBell(e),
         vignetteFrame: false,
       };
       break;
@@ -224,7 +232,7 @@ export function drawForegroundDepthLayer(
   try {
     if (layerId === "olive_branch_bokeh") {
       // Soft swaying olive branch silhouette in upper-left & lower-left corner (clear of safe zone center)
-      const sway = Math.sin(tSec * 1.15 + seed) * 10;
+      const sway = Math.sin(tSec * 1.15 + seed) * 10 + Math.sin(tSec * 2.3 + seed * 1.6) * 2.2;
       ctx.globalAlpha = 0.42;
       ctx.strokeStyle = darkTint;
       ctx.fillStyle = darkTint;
@@ -239,7 +247,7 @@ export function drawForegroundDepthLayer(
         const frac = (i + 1) / 8;
         const lx = -10 + frac * (220 + sway * 1.3);
         const ly = H * 0.22 + frac * H * 0.075 + Math.sin(i * 1.7) * 6;
-        const ang = (i % 2 === 0 ? -0.55 : 0.65) + sway * 0.006;
+        const ang = (i % 2 === 0 ? -0.55 : 0.65) + sway * 0.006 + Math.sin(tSec * 2.6 + i * 1.3) * 0.04;
         ctx.save();
         ctx.translate(lx, ly);
         ctx.rotate(ang);
@@ -262,34 +270,42 @@ export function drawForegroundDepthLayer(
       ctx.closePath();
       ctx.fill();
     } else if (layerId === "rain_drops_glass") {
-      // Soft translucent raindrops sliding slowly down foreground lens glass
-      ctx.globalAlpha = 0.34;
+      // Soft translucent raindrops sliding slowly down foreground lens glass (overscan + smooth edge fade)
+      const spanY = H + 100;
       for (let i = 0; i < 18; i++) {
         const rx = seeded01(seed, i * 3 + 1) * W;
         const speed = 28 + seeded01(seed, i * 3 + 2) * 55;
-        const ry = ((seeded01(seed, i * 3 + 3) * H + tSec * speed) % (H + 60)) - 30;
+        const uy = (((seeded01(seed, i * 3 + 3) + (tSec * speed) / spanY) % 1) + 1) % 1;
+        const ry = uy * spanY - 50;
+        const edgeA = 0.34 * Math.sin(uy * Math.PI);
+        if (edgeA < 0.005) continue;
         const rad = 5 + seeded01(seed, i * 5 + 7) * 9;
         const grad = ctx.createRadialGradient(rx - rad * 0.3, ry - rad * 0.3, 1, rx, ry, rad * 1.4);
         grad.addColorStop(0, "rgba(255,255,255,0.75)");
         grad.addColorStop(0.6, "rgba(180,210,240,0.22)");
         grad.addColorStop(1, "rgba(180,210,240,0)");
+        ctx.globalAlpha = edgeA;
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.ellipse(rx, ry, rad * 0.85, rad * 1.35, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (layerId === "drifting_leaves_depth") {
-      // Out-of-focus warm drifting botanical leaves crossing foreground parallax plane
+      // Out-of-focus warm drifting botanical leaves crossing foreground parallax plane (overscan + smooth fade)
+      const spanX = W + 240;
       for (let i = 0; i < 9; i++) {
         const speed = 75 + seeded01(seed, i * 4 + 1) * 90;
-        const x = ((seeded01(seed, i * 4 + 2) * (W + 240) + tSec * speed) % (W + 240)) - 120;
+        const ux = (((seeded01(seed, i * 4 + 2) + (tSec * speed) / spanX) % 1) + 1) % 1;
+        const x = ux * spanX - 120;
         const baseY = H * (0.15 + seeded01(seed, i * 4 + 3) * 0.72);
         const y = baseY + Math.sin(tSec * 1.7 + i * 2.1) * 34;
-        const rot = tSec * 0.9 + i * 1.3;
+        const rot = tSec * 0.9 + i * 1.3 + Math.sin(tSec * 2.4 + i) * 0.25;
+        const leafAlpha = (0.24 + seeded01(seed, i * 4 + 4) * 0.16) * Math.sin(ux * Math.PI);
+        if (leafAlpha < 0.005) continue;
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(rot);
-        ctx.globalAlpha = 0.24 + seeded01(seed, i * 4 + 4) * 0.16;
+        ctx.globalAlpha = leafAlpha;
         ctx.fillStyle = i % 2 === 0 ? accent : darkTint;
         ctx.beginPath();
         ctx.ellipse(0, 0, 22, 8, 0, 0, Math.PI * 2);
@@ -297,24 +313,22 @@ export function drawForegroundDepthLayer(
         ctx.restore();
       }
     } else if (layerId === "sun_dust_bokeh") {
-      // Soft 35mm golden bokeh orbs floating lazily in foreground (padded wrap + smooth edge fade = 0 pop)
+      // Soft 35mm golden bokeh orbs floating lazily in foreground (overscan > 2*maxR + sine fade = 0% edge pop!)
       ctx.globalCompositeOperation = "screen";
-      const bokehSpanY = H + 140;
+      const spanY = H + 160;
       for (let i = 0; i < 14; i++) {
         const bx = seeded01(seed, i * 7 + 1) * W + Math.sin(tSec * 0.5 + i) * 26;
-        const uY =
-          ((((seeded01(seed, i * 7 + 2) * bokehSpanY - tSec * (14 + (i % 4) * 7)) % bokehSpanY) +
-            bokehSpanY) %
-            bokehSpanY) /
-          bokehSpanY;
-        const by = uY * bokehSpanY - 70;
+        const uy =
+          (((seeded01(seed, i * 7 + 2) - (tSec * (14 + (i % 4) * 7)) / spanY) % 1) + 1) % 1;
+        const by = uy * spanY - 80;
         const r = 14 + seeded01(seed, i * 7 + 3) * 34;
-        const edgeFade = Math.sin(uY * Math.PI);
+        const bokehA = (0.22 + 0.12 * Math.sin(tSec * 1.4 + i * 1.9)) * Math.sin(uy * Math.PI);
+        if (bokehA < 0.004) continue;
         const grad = ctx.createRadialGradient(bx, by, 1, bx, by, r);
         grad.addColorStop(0, accent);
         grad.addColorStop(0.55, "rgba(255, 232, 178, 0.18)");
         grad.addColorStop(1, "rgba(255, 232, 178, 0)");
-        ctx.globalAlpha = (0.22 + 0.12 * Math.sin(tSec * 1.4 + i * 1.9)) * edgeFade;
+        ctx.globalAlpha = bokehA;
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(bx, by, r, 0, Math.PI * 2);
@@ -369,31 +383,35 @@ export function drawForegroundDepthLayer(
         ctx.stroke();
       }
     } else if (layerId === "hanging_lantern_chain_edge") {
-      // Foreground wrought-iron lantern chain & soft warm rim bokeh on far upper-left edge (x < 95)
-      const sway = Math.sin(tSec * 1.3 + seed) * 9;
+      // Foreground wrought-iron lantern chain on true pendulum arc + soft warm rim bokeh (x < 95)
+      const chainLen = H * 0.24;
+      const theta = Math.sin(tSec * 1.3 + seed) * 0.024 + Math.sin(tSec * 2.6 + seed * 1.5) * 0.004;
+      const tipX = 58 + Math.sin(theta) * chainLen;
+      const tipY = Math.cos(theta) * chainLen;
       ctx.globalAlpha = 0.48;
       ctx.strokeStyle = darkTint;
       ctx.lineWidth = 7;
       ctx.beginPath();
       ctx.moveTo(58, 0);
-      ctx.quadraticCurveTo(58 + sway * 0.5, H * 0.12, 58 + sway, H * 0.24);
+      ctx.quadraticCurveTo(58 + (tipX - 58) * 0.45, tipY * 0.52, tipX, tipY);
       ctx.stroke();
 
-      const rimG = ctx.createRadialGradient(58 + sway, H * 0.26, 4, 58 + sway, H * 0.26, 72);
+      const rimY = tipY + H * 0.02;
+      const rimG = ctx.createRadialGradient(tipX, rimY, 4, tipX, rimY, 72);
       rimG.addColorStop(0, accent);
       rimG.addColorStop(1, "rgba(255, 224, 150, 0)");
       ctx.globalCompositeOperation = "screen";
-      ctx.globalAlpha = 0.32;
+      ctx.globalAlpha = 0.32 + Math.sin(tSec * 2.9 + seed) * 0.03;
       ctx.fillStyle = rimG;
       ctx.beginPath();
-      ctx.arc(58 + sway, H * 0.26, 72, 0, Math.PI * 2);
+      ctx.arc(tipX, rimY, 72, 0, Math.PI * 2);
       ctx.fill();
     } else if (layerId === "glass_reflection_shimmer") {
-      // Smooth sine-enveloped diagonal glass reflection sheen gliding cleanly across full frame (0% mid-screen snap!)
+      // C∞ smoothBell diagonal glass reflection sheen gliding cleanly across full frame (0% pop!)
       const glideU = (((tSec * 0.085 + seeded01(seed, 91)) % 1) + 1) % 1;
       const glide = -140 + glideU * (W + 360);
-      const shimmerAlpha = Math.sin(glideU * Math.PI) * 0.14;
-      if (shimmerAlpha > 0.004) {
+      const shimmerAlpha = smoothBell(glideU) * 0.15;
+      if (shimmerAlpha > 0.003) {
         ctx.globalCompositeOperation = "screen";
         ctx.globalAlpha = shimmerAlpha;
         ctx.fillStyle = "#FFFFFF";
@@ -584,7 +602,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.86;
+    const rimAlpha = smoothBell(t) * 0.86;
     if (rimAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = rimAlpha;
@@ -621,7 +639,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const lockAlpha = Math.sin(t * Math.PI) * 0.88;
+    const lockAlpha = smoothBell(t) * 0.88;
     if (lockAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = lockAlpha;
@@ -663,7 +681,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const threadAlpha = Math.sin(t * Math.PI) * 0.82;
+    const threadAlpha = smoothBell(t) * 0.82;
     if (threadAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = threadAlpha;
@@ -696,7 +714,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const ripAlpha = Math.sin(t * Math.PI) * 0.84;
+    const ripAlpha = smoothBell(t) * 0.84;
     if (ripAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = ripAlpha;
@@ -730,7 +748,7 @@ export function compositeExtendedCinemaTransition(params: {
     ctx.clip();
     drawNext();
     ctx.restore();
-    const rimAlpha = Math.sin(t * Math.PI) * 0.75;
+    const rimAlpha = smoothBell(t) * 0.75;
     if (rimAlpha > 0.02) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -769,7 +787,7 @@ export function compositeExtendedCinemaTransition(params: {
       drawNext();
       ctx.restore();
     }
-    const rimAlpha = Math.sin(t * Math.PI) * 0.72;
+    const rimAlpha = smoothBell(t) * 0.72;
     if (rimAlpha > 0.02 && baseR > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -797,7 +815,7 @@ export function compositeExtendedCinemaTransition(params: {
       drawNext();
       ctx.restore();
     }
-    const rodAlpha = Math.sin(t * Math.PI) * 0.82;
+    const rodAlpha = smoothBell(t) * 0.82;
     if (rodAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = rodAlpha;
@@ -858,7 +876,7 @@ export function compositeExtendedCinemaTransition(params: {
       drawNext();
       ctx.restore();
     }
-    const rimAlpha = Math.sin(t * Math.PI) * 0.76;
+    const rimAlpha = smoothBell(t) * 0.76;
     if (rimAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -888,7 +906,7 @@ export function compositeExtendedCinemaTransition(params: {
       drawNext();
       ctx.restore();
     }
-    const arcAlpha = Math.sin(t * Math.PI) * 0.72;
+    const arcAlpha = smoothBell(t) * 0.72;
     if (arcAlpha > 0.02) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -915,7 +933,7 @@ export function compositeExtendedCinemaTransition(params: {
       drawNext();
       ctx.restore();
     }
-    const rodAlpha = Math.sin(t * Math.PI) * 0.85;
+    const rodAlpha = smoothBell(t) * 0.85;
     if (rodAlpha > 0.02 && halfSpan < W * 0.51) {
       ctx.save();
       ctx.globalAlpha = rodAlpha;
@@ -962,7 +980,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimA = Math.sin(t * Math.PI) * 0.86;
+    const rimA = smoothBell(t) * 0.86;
     if (rimA > 0.02 && hw > 2) {
       ctx.save();
       ctx.globalAlpha = rimA;
@@ -1030,7 +1048,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const seamA = Math.sin(t * Math.PI) * 0.72;
+    const seamA = smoothBell(t) * 0.72;
     if (seamA > 0.02) {
       ctx.save();
       ctx.globalAlpha = seamA;
@@ -1064,7 +1082,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const ringA = Math.sin(t * Math.PI) * 0.88;
+    const ringA = smoothBell(t) * 0.88;
     if (ringA > 0.02 && r > 2) {
       ctx.save();
       ctx.globalAlpha = ringA;
@@ -1118,7 +1136,7 @@ export function compositeExtendedCinemaTransition(params: {
     }
     ctx.restore();
 
-    const edgeAlpha = Math.sin(t * Math.PI) * 0.84;
+    const edgeAlpha = smoothBell(t) * 0.84;
     if (edgeAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = edgeAlpha;
@@ -1172,7 +1190,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.72;
+    const rimAlpha = smoothBell(t) * 0.72;
     if (rimAlpha > 0.02 && scale > 0.01) {
       ctx.save();
       ctx.globalAlpha = rimAlpha;
@@ -1228,7 +1246,7 @@ export function compositeExtendedCinemaTransition(params: {
     }
     ctx.restore();
 
-    const trimAlpha = Math.sin(t * Math.PI) * 0.84;
+    const trimAlpha = smoothBell(t) * 0.84;
     if (trimAlpha > 0.02 && hasVisibleArch) {
       ctx.save();
       ctx.globalAlpha = trimAlpha;
@@ -1267,7 +1285,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const needleAlpha = Math.sin(t * Math.PI) * 0.88;
+    const needleAlpha = smoothBell(t) * 0.88;
     if (needleAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = needleAlpha;
@@ -1304,7 +1322,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const spokeAlpha = Math.sin(t * Math.PI) * 0.85;
+    const spokeAlpha = smoothBell(t) * 0.85;
     if (spokeAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = spokeAlpha;
@@ -1349,7 +1367,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.86;
+    const rimAlpha = smoothBell(t) * 0.86;
     if (rimAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.globalAlpha = rimAlpha;
@@ -1383,7 +1401,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const edgeAlpha = Math.sin(t * Math.PI) * 0.88;
+    const edgeAlpha = smoothBell(t) * 0.88;
     if (edgeAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = edgeAlpha;
@@ -1425,7 +1443,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const archAlpha = Math.sin(t * Math.PI) * 0.84;
+    const archAlpha = smoothBell(t) * 0.84;
     if (archAlpha > 0.02 && archW > 2) {
       ctx.save();
       ctx.globalAlpha = archAlpha;
@@ -1468,7 +1486,7 @@ export function compositeExtendedCinemaTransition(params: {
     }
     ctx.restore();
 
-    const edgeAlpha = Math.sin(t * Math.PI) * 0.82;
+    const edgeAlpha = smoothBell(t) * 0.82;
     if (edgeAlpha > 0.02 && hasVisibleCol) {
       ctx.save();
       ctx.globalAlpha = edgeAlpha;
@@ -1512,7 +1530,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const sandAlpha = Math.sin(t * Math.PI) * 0.84;
+    const sandAlpha = smoothBell(t) * 0.84;
     if (sandAlpha > 0.02 && spreadX > 2) {
       ctx.save();
       ctx.globalAlpha = sandAlpha;
@@ -1529,7 +1547,7 @@ export function compositeExtendedCinemaTransition(params: {
       if (spreadY > 10) {
         ctx.fillStyle = accent;
         ctx.beginPath();
-        ctx.arc(cx, cy, 18 * Math.sin(t * Math.PI), 0, Math.PI * 2);
+        ctx.arc(cx, cy, 18 * smoothBell(t), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -1551,7 +1569,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const trimAlpha = Math.sin(t * Math.PI) * 0.82;
+    const trimAlpha = smoothBell(t) * 0.82;
     if (trimAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = trimAlpha;
@@ -1597,7 +1615,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.84;
+    const rimAlpha = smoothBell(t) * 0.84;
     if (rimAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.globalAlpha = rimAlpha;
@@ -1635,7 +1653,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.85;
+    const rimAlpha = smoothBell(t) * 0.85;
     if (rimAlpha > 0.02 && r > 2) {
       ctx.save();
       ctx.globalAlpha = rimAlpha;
@@ -1669,7 +1687,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const beamAlpha = Math.sin(t * Math.PI) * 0.84;
+    const beamAlpha = smoothBell(t) * 0.84;
     if (beamAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = beamAlpha;
@@ -1707,7 +1725,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const edgeAlpha = Math.sin(t * Math.PI) * 0.72;
+    const edgeAlpha = smoothBell(t) * 0.72;
     if (edgeAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = edgeAlpha;
@@ -1754,7 +1772,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const facetAlpha = Math.sin(t * Math.PI) * 0.8;
+    const facetAlpha = smoothBell(t) * 0.8;
     if (facetAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.globalAlpha = facetAlpha;
@@ -1808,7 +1826,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.78;
+    const rimAlpha = smoothBell(t) * 0.78;
     if (rimAlpha > 0.02 && halfW > 2) {
       ctx.save();
       ctx.strokeStyle = "#2DD4BF";
@@ -1851,7 +1869,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.74;
+    const rimAlpha = smoothBell(t) * 0.74;
     if (rimAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -1905,7 +1923,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const rollerAlpha = Math.sin(t * Math.PI) * 0.82;
+    const rollerAlpha = smoothBell(t) * 0.82;
     if (rollerAlpha > 0.02) {
       ctx.save();
       ctx.fillStyle = accent;
@@ -1935,7 +1953,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.78;
+    const rimAlpha = smoothBell(t) * 0.78;
     if (rimAlpha > 0.02) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -1976,7 +1994,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.76;
+    const rimAlpha = smoothBell(t) * 0.76;
     if (rimAlpha > 0.02 && archR > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -2072,7 +2090,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.76;
+    const rimAlpha = smoothBell(t) * 0.76;
     if (rimAlpha > 0.02 && archHalfW > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -2143,7 +2161,7 @@ export function compositeExtendedCinemaTransition(params: {
       drawPrev();
       ctx.restore();
 
-      const trimAlpha = Math.sin(t * Math.PI) * 0.82;
+      const trimAlpha = smoothBell(t) * 0.82;
       if (trimAlpha > 0.02) {
         ctx.save();
         ctx.fillStyle = `rgba(12, 16, 28, ${(trimAlpha * 0.7).toFixed(3)})`;
@@ -2188,7 +2206,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const flareAlpha = Math.sin(t * Math.PI) * 0.52;
+    const flareAlpha = smoothBell(t) * 0.52;
     if (flareAlpha > 0.02) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
@@ -2217,7 +2235,7 @@ export function compositeExtendedCinemaTransition(params: {
     }
 
     // Glowing ring rim peaking mid-transition
-    const rimAlpha = Math.sin(t * Math.PI) * 0.72;
+    const rimAlpha = smoothBell(t) * 0.72;
     if (rimAlpha > 0.02 && r > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -2254,7 +2272,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const edgeAlpha = Math.sin(t * Math.PI) * 0.55;
+    const edgeAlpha = smoothBell(t) * 0.55;
     if (edgeAlpha > 0.02 && archW > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -2273,7 +2291,7 @@ export function compositeExtendedCinemaTransition(params: {
   }
 
   if (transition === "light_flare_bloom") {
-    const swell = Math.sin(t * Math.PI);
+    const swell = smoothBell(t);
     const mixU = easeInOutCubic(clamp01((t - 0.16) / 0.68));
     drawPrev();
     if (mixU > 0.005) {
@@ -2317,7 +2335,7 @@ export function compositeExtendedCinemaTransition(params: {
     ctx.restore();
 
     // Soft dark shadow band traveling along the diagonal cut
-    const bandAlpha = Math.sin(t * Math.PI) * 0.62;
+    const bandAlpha = smoothBell(t) * 0.62;
     if (bandAlpha > 0.02) {
       ctx.save();
       ctx.strokeStyle = `rgba(6, 9, 16, ${bandAlpha.toFixed(3)})`;
@@ -2333,7 +2351,7 @@ export function compositeExtendedCinemaTransition(params: {
 
   if (transition === "whip_vertical_rise") {
     const e = easeInOutQuart(t);
-    const speedPeak = Math.sin(t * Math.PI);
+    const speedPeak = smoothBell(t);
     ctx.save();
     ctx.translate(0, -e * H);
     drawPrev();
@@ -2404,7 +2422,7 @@ export function compositeExtendedCinemaTransition(params: {
       drawPrev();
       ctx.restore();
     }
-    const seamAlpha = Math.sin(t * Math.PI) * 0.65;
+    const seamAlpha = smoothBell(t) * 0.65;
     if (seamAlpha > 0.02) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -2441,7 +2459,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const beamAlpha = Math.sin(t * Math.PI) * 0.85;
+    const beamAlpha = smoothBell(t) * 0.85;
     if (beamAlpha > 0.02) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
@@ -2517,7 +2535,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const edgeAlpha = Math.sin(t * Math.PI) * 0.65;
+    const edgeAlpha = smoothBell(t) * 0.65;
     if (edgeAlpha > 0.02) {
       const ang = -Math.PI / 2 + e * Math.PI * 2;
       ctx.save();
@@ -2570,7 +2588,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.72;
+    const rimAlpha = smoothBell(t) * 0.72;
     if (rimAlpha > 0.02) {
       ctx.save();
       ctx.fillStyle = accent;
@@ -2621,7 +2639,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawNext();
     ctx.restore();
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.7;
+    const rimAlpha = smoothBell(t) * 0.7;
     if (rimAlpha > 0.02) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -2692,7 +2710,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = Math.sin(t * Math.PI) * 0.74;
+    const rimAlpha = smoothBell(t) * 0.74;
     if (rimAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
@@ -2730,7 +2748,7 @@ export function compositeExtendedCinemaTransition(params: {
     }
 
     // Volumetric center light bloom pouring between the parting portal doors
-    const bloomAlpha = Math.sin(t * Math.PI) * 0.68;
+    const bloomAlpha = smoothBell(t) * 0.68;
     if (bloomAlpha > 0.02) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
@@ -2792,7 +2810,7 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const dustAlpha = Math.sin(t * Math.PI) * 0.48;
+    const dustAlpha = smoothBell(t) * 0.48;
     if (dustAlpha > 0.02) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";

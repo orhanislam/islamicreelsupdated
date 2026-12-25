@@ -1318,9 +1318,10 @@ def try_apply_mixamo_animation(scene, arm_obj, mixamo_path, frame_count):
             tpb.keyframe_insert("rotation_euler", frame=f)
             applied_bones += 1
         # Layer phase-lagged secondary breeze follow-through onto cloak drapery bones
-        # (Strictly POSITIVE rx on downward CloakBack bone billows hem BACKWARD/+Y away from thobe!)
+        # (Strictly POSITIVE rx on downward CloakBack bone billows hem BACKWARD/+Y away from thobe; C∞ wind² avoids C0 zero-crossing snaps!)
         wind = math.sin((prog - 0.14) * math.pi * 2.0)
-        for c_name, rx, rz in (("CloakBack", 4.5 + 2.5 * abs(wind), 3.0 * wind), ("CloakLeft", 2.0 * abs(wind), 2.5), ("CloakRight", 2.0 * abs(wind), -2.5)):
+        wind_mag = wind * wind
+        for c_name, rx, rz in (("CloakBack", 4.5 + 2.5 * wind_mag, 3.0 * wind), ("CloakLeft", 2.0 * wind_mag, 2.5), ("CloakRight", 2.0 * wind_mag, -2.5)):
             cpb = arm_obj.pose.bones.get(c_name)
             if cpb:
                 cpb.rotation_euler = (math.radians(rx), 0.0, math.radians(rz))
@@ -1430,8 +1431,10 @@ def _animate_pixar_skeleton(
     if pose_id == "dua":
         for f in frames:
             t = (f - 1) / max(1, end_f - 1)
-            breath = math.sin(t * math.pi)
+            breath_s = math.sin(t * math.pi)
+            breath = breath_s * breath_s
             wind = math.sin(t * math.pi * 2.0)
+            wind_mag = wind * wind
             _set_bone_rot(arm_obj, "mixamorig:Spine1", -2.0 - 2.5 * breath, 0.0, 0.0, f)
             _set_bone_rot(arm_obj, "mixamorig:Spine2", -2.5 - 3.0 * breath, 0.0, 0.0, f)
             _set_bone_rot(arm_obj, "mixamorig:Head", -12.0 - 6.0 * breath, 3.0 * breath, 0.0, f)
@@ -1444,9 +1447,9 @@ def _animate_pixar_skeleton(
             _set_bone_rot(arm_obj, "mixamorig:RightForeArm", el_bend, 0.0, 14.0, f)
             _set_bone_rot(arm_obj, "mixamorig:LeftHand", -14.0, 0.0, 0.0, f)
             _set_bone_rot(arm_obj, "mixamorig:RightHand", -14.0, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "CloakBack", 3.5 + 2.5 * abs(wind), 0.0, 2.5 * wind, f)
-            _set_bone_rot(arm_obj, "CloakLeft", 2.0 * abs(wind), 0.0, 2.5 * breath, f)
-            _set_bone_rot(arm_obj, "CloakRight", 2.0 * abs(wind), 0.0, -2.5 * breath, f)
+            _set_bone_rot(arm_obj, "CloakBack", 3.5 + 2.5 * wind_mag, 0.0, 2.5 * wind, f)
+            _set_bone_rot(arm_obj, "CloakLeft", 2.0 * wind_mag, 0.0, 2.5 * breath, f)
+            _set_bone_rot(arm_obj, "CloakRight", 2.0 * wind_mag, 0.0, -2.5 * breath, f)
 
     elif pose_id == "salah":
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.36, 0.012))
@@ -1556,20 +1559,28 @@ def _animate_pixar_skeleton(
             step_y = (t - 0.5) * stride_dist
             dx = step_y * math.sin(rot_z_rad)
             dy = -step_y * math.cos(rot_z_rad)
-            bob_z = abs(math.sin(phase)) * 0.030
+            # C∞ raised-cosine vertical gait bob (zero C0 heel-strike V-kink!)
+            bob_z = 0.5 * (1.0 - math.cos(2.0 * phase)) * 0.030
             arm_obj.location = (root_loc[0] + dx, root_loc[1] + dy, root_loc[2] + bob_z)
             arm_obj.keyframe_insert("location", frame=f)
 
             swing = math.sin(phase)
+            # C∞ smooth positive lobes for knee & elbow flexion (zero C0 lock-snap at swing=0!)
+            pos_swing = 0.5 * (swing + math.hypot(swing, 0.24)) - 0.12
+            neg_swing = 0.5 * (-swing + math.hypot(swing, 0.24)) - 0.12
+            # Phase-lagged secondary cloak follow-through (authentic Pixar overlapping action)
+            cloak_swing = math.sin(phase - 0.42)
+            cloak_mag = cloak_swing * cloak_swing
+
             _set_bone_rot(arm_obj, "mixamorig:Hips", 2.0, 4.0 * swing, 1.5 * swing, f)
             _set_bone_rot(arm_obj, "mixamorig:Spine1", 3.0, -5.0 * swing, -1.5 * swing, f)
             _set_bone_rot(arm_obj, "mixamorig:Head", -3.0, 2.5 * swing, 0.0, f)
             _set_bone_rot(arm_obj, "mixamorig:LeftUpLeg", -20.0 * swing, 0.0, 0.0, f)
             _set_bone_rot(arm_obj, "mixamorig:RightUpLeg", 20.0 * swing, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftLeg", max(0.0, -swing) * 24.0, 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:RightLeg", max(0.0, swing) * 24.0, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftLeg", neg_swing * 25.0, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:RightLeg", pos_swing * 25.0, 0.0, 0.0, f)
             _set_bone_rot(arm_obj, "mixamorig:LeftArm", 16.0 * swing, 0.0, 3.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -(22.0 + 12.0 * max(0.0, -swing)), 0.0, -4.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -(22.0 + 12.5 * neg_swing), 0.0, -4.0, f)
             if use_staff:
                 # Grounded traveler stride: bent elbow holding vertical cedar staff comfortably beside body
                 _set_bone_rot(arm_obj, "mixamorig:RightArm", -(18.0 + 8.0 * swing), 0.0, 4.0, f)
@@ -1578,16 +1589,18 @@ def _animate_pixar_skeleton(
                 # Classic bent-elbow lantern carry (95° natural forearm hold — never a stiff outstretched stick!)
                 _set_bone_rot(arm_obj, "mixamorig:RightArm", -(20.0 + 5.0 * swing), 0.0, 4.0, f)
                 _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(76.0 - 5.0 * swing), 0.0, 6.0, f)
-            _set_bone_rot(arm_obj, "CloakBack", 6.0 + 3.5 * abs(swing), 0.0, 3.5 * swing, f)
-            _set_bone_rot(arm_obj, "CloakLeft", 3.5 * abs(swing), 0.0, 3.5, f)
-            _set_bone_rot(arm_obj, "CloakRight", 3.5 * abs(swing), 0.0, -3.5, f)
+            _set_bone_rot(arm_obj, "CloakBack", 6.0 + 3.5 * cloak_mag, 0.0, 3.5 * cloak_swing, f)
+            _set_bone_rot(arm_obj, "CloakLeft", 3.5 * cloak_mag, 0.0, 3.5, f)
+            _set_bone_rot(arm_obj, "CloakRight", 3.5 * cloak_mag, 0.0, -3.5, f)
 
     elif pose_id == "open_gate":
         for f in frames:
             t = (f - 1) / max(1, end_f - 1)
-            push = math.sin(t * math.pi * 0.5)
-            dx = (t * 0.34) * math.sin(rot_z_rad)
-            dy = -(t * 0.34) * math.cos(rot_z_rad)
+            # C2 quintic smootherstep synchronizes stride weight transfer with portal push (zero linear glide!)
+            e = t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+            push = e
+            dx = (e * 0.34) * math.sin(rot_z_rad)
+            dy = -(e * 0.34) * math.cos(rot_z_rad)
             arm_obj.location = (root_loc[0] + dx, root_loc[1] + dy, root_loc[2])
             arm_obj.keyframe_insert("location", frame=f)
             # Dignified asymmetric gateway opening: torso turns gently toward the portal, right elbow bent
@@ -1609,19 +1622,20 @@ def _animate_pixar_skeleton(
 
         for f in frames:
             t = (f - 1) / max(1, end_f - 1)
+            e = t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
             wind = math.sin(t * math.pi * 2.0)
-            # Contemplative horizon lookout: subtle torso/head yaw across vista, left hand folded near waist,
-            # right elbow comfortably bent holding vertical cedar staff planted beside shoulder!
+            wind_mag = wind * wind
+            # Contemplative horizon lookout: C2 eased torso/head yaw across vista, C∞ cloak breeze
             _set_bone_rot(arm_obj, "mixamorig:Spine1", -1.5, 8.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Spine2", -2.5 + 1.5 * math.sin(t * math.pi), 6.0 + 4.0 * t, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Head", -7.0 - 4.0 * t, 8.0 + 10.0 * t, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine2", -2.5 + 1.5 * math.sin(t * math.pi), 6.0 + 4.0 * e, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Head", -7.0 - 4.0 * e, 8.0 + 10.0 * e, 0.0, f)
             _set_bone_rot(arm_obj, "mixamorig:LeftArm", -14.0, 0.0, -8.0, f)
             _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -68.0, 0.0, -22.0, f)
             _set_bone_rot(arm_obj, "mixamorig:RightArm", -20.0, 0.0, 5.0, f)
             _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -68.0, 0.0, 8.0, f)
-            _set_bone_rot(arm_obj, "CloakBack", 7.0 + 4.0 * abs(wind), 2.5 * wind, 4.5 * wind, f)
-            _set_bone_rot(arm_obj, "CloakLeft", 4.0 + 3.0 * abs(wind), 0.0, 5.5 + 2.5 * wind, f)
-            _set_bone_rot(arm_obj, "CloakRight", 3.0 + 2.5 * abs(wind), 0.0, -5.0 - 2.5 * wind, f)
+            _set_bone_rot(arm_obj, "CloakBack", 7.0 + 4.0 * wind_mag, 2.5 * wind, 4.5 * wind, f)
+            _set_bone_rot(arm_obj, "CloakLeft", 4.0 + 3.0 * wind_mag, 0.0, 5.5 + 2.5 * wind, f)
+            _set_bone_rot(arm_obj, "CloakRight", 3.0 + 2.5 * wind_mag, 0.0, -5.0 - 2.5 * wind, f)
 
     elif pose_id == "give_sadaqah":
         mat_pouch_cloth = _make_pixar_cloth_mat(
@@ -1693,16 +1707,17 @@ def _animate_pixar_skeleton(
         for f in frames:
             t = (f - 1) / max(1, end_f - 1)
             wash = math.sin(t * math.pi * 2.0)
-            # Distinct humble forward stoop over water basin with cupped inward-bent hands washing rhythmically
-            _set_bone_rot(arm_obj, "mixamorig:Spine", 10.0 + 3.0 * abs(wash), 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Spine1", 10.0 + 4.0 * abs(wash), 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Spine2", 6.0 + 2.0 * abs(wash), 0.0, 0.0, f)
-            _set_bone_rot(arm_obj, "mixamorig:Head", 20.0 + 4.0 * abs(wash), 0.0, 0.0, f)
+            wash_mag = wash * wash
+            # Distinct humble forward stoop over water basin with C∞ rhythmic washing (zero C0 V-snaps!)
+            _set_bone_rot(arm_obj, "mixamorig:Spine", 10.0 + 3.0 * wash_mag, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine1", 10.0 + 4.0 * wash_mag, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Spine2", 6.0 + 2.0 * wash_mag, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "mixamorig:Head", 20.0 + 4.0 * wash_mag, 0.0, 0.0, f)
             _set_bone_rot(arm_obj, "mixamorig:LeftArm", -(24.0 + 7.0 * wash), 0.0, -9.0, f)
             _set_bone_rot(arm_obj, "mixamorig:RightArm", -(24.0 - 7.0 * wash), 0.0, 9.0, f)
             _set_bone_rot(arm_obj, "mixamorig:LeftForeArm", -(58.0 + 10.0 * wash), 0.0, -18.0, f)
             _set_bone_rot(arm_obj, "mixamorig:RightForeArm", -(58.0 - 10.0 * wash), 0.0, 18.0, f)
-            _set_bone_rot(arm_obj, "CloakBack", 4.0, 0.0, 0.0, f)
+            _set_bone_rot(arm_obj, "CloakBack", 4.0 + 1.5 * wash_mag, 0.0, 0.0, f)
 
     else:
         for f in frames:

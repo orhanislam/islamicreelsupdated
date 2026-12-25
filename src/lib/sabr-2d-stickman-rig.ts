@@ -7405,14 +7405,28 @@ function drawBrassWateringCanProp(
   ctx.stroke();
 
   for (let d = 0; d < 3; d++) {
-    const cyc = (((tSec * 1.6 + d * 0.33) % 1) + 1) % 1;
-    const dx = cx + f * (32 + cyc * 14) * s;
-    const dy = cy + 14 * s + cyc * cyc * (baseY - 60 * s - (cy + 14 * s));
+    const cyc = (((tSec * 1.6 + d * 0.333) % 1) + 1) % 1;
+    const dx = cx + f * (32 + cyc * 16) * s;
+    // Gravity-accelerated parabolic trajectory (0.5*g*t^2) + smooth birth/impact fade (0% pop)
+    const fallSpan = Math.max(24 * s, baseY - 10 * s - (cy + 14 * s));
+    const dy = cy + 14 * s + (0.22 * cyc + 0.78 * cyc * cyc) * fallSpan;
     const dropAlpha = Math.sin(cyc * Math.PI) * 0.92;
     ctx.fillStyle = `rgba(125, 211, 252, ${dropAlpha.toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(dx, dy, (2.2 + 0.9 * Math.sin(cyc * Math.PI)) * s, 0, Math.PI * 2);
+    ctx.ellipse(dx, dy, 2.4 * s, (2.6 + cyc * 1.8) * s, f * 0.12, 0, Math.PI * 2);
     ctx.fill();
+
+    // Subtle expanding moisture ripple on soil synced to droplet landing
+    const ripU = (((tSec * 1.6 + d * 0.333 - 0.88) % 1) + 1) % 1;
+    if (ripU < 0.45) {
+      const ru = ripU / 0.45;
+      const ripAlpha = Math.sin(ru * Math.PI) * 0.55;
+      ctx.strokeStyle = `rgba(186, 230, 253, ${ripAlpha.toFixed(3)})`;
+      ctx.lineWidth = 1.4 * s;
+      ctx.beginPath();
+      ctx.ellipse(cx + f * 48 * s, baseY - 6 * s, (4 + ru * 13) * s, (1.5 + ru * 3.5) * s, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }
@@ -7607,7 +7621,9 @@ function traceFlowingThobeSubpath(
   const rearAnkle = sk.backAnkle.x * f <= sk.frontAnkle.x * f ? sk.backAnkle : sk.frontAnkle;
 
   const windMag = Math.max(0, sk.windGust);
-  const strideAmp = 0.5 - 0.5 * Math.cos(2 * (sk.stridePhase - 0.55));
+  const strideSin = Math.sin(sk.stridePhase - 0.55);
+  // C∞ smooth double-frequency stride amplitude (eliminates Math.abs(Math.sin) V-cusp cloth jerk!)
+  const strideAmp = strideSin * strideSin;
   const clothSway =
     (7 + windMag * 15 + strideAmp * 7.5 + Math.sin(tSec * 2.8 + sk.pelvis.x * 0.01) * 4.2) * s;
   const hemWave1 = Math.sin(tSec * 3.4 + sk.stridePhase - 0.55) * 3.4 * s;
@@ -8142,7 +8158,9 @@ function traceTravelTunicSubpath(
   const leadThigh = thigh1.x * f <= thigh2.x * f ? thigh2 : thigh1;
 
   const windMag = Math.max(0, sk.windGust);
-  const strideAmp = 0.5 - 0.5 * Math.cos(2 * (sk.stridePhase - 0.55));
+  const strideSin = Math.sin(sk.stridePhase - 0.55);
+  // C∞ smooth double-frequency stride amplitude (eliminates Math.abs(Math.sin) V-cusp coat jerk!)
+  const strideAmp = strideSin * strideSin;
   const coatSway =
     (6 + windMag * 12 + strideAmp * 7 + Math.sin(tSec * 2.9 + sk.pelvis.x * 0.01) * 3.2) * s;
 

@@ -3577,11 +3577,13 @@ function drawActionPropsAndGags(
       ctx.strokeStyle = INK;
       ctx.stroke();
 
-      ctx.strokeStyle = "#F5B942";
       ctx.lineWidth = 3;
-      for (let r = 1; r <= 2; r++) {
+      for (let r = 0; r < 2; r++) {
+        const u = (((localSec * 1.35 + r * 0.5) % 1) + 1) % 1;
+        const arcAlpha = Math.sin(u * Math.PI) * 0.92;
+        ctx.strokeStyle = `rgba(245, 185, 66, ${arcAlpha.toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(bh.x + 24, bh.y - 2, 14 * r + ((localSec * 30) % 10), -0.6, 0.6);
+        ctx.arc(bh.x + 24, bh.y - 2, 10 + u * 34, -0.62, 0.62);
         ctx.stroke();
       }
     } else {
@@ -3967,16 +3969,17 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "pour_rain_coat_shake") {
-    // Crisp rain droplets flying cleanly outward off the coat as hero shakes it (well clear of blank head!)
+    // Crisp rain droplets flying cleanly outward off the coat with gravity & smooth sin(u*PI) fade (0% wrap pop)
     ctx.save();
-    ctx.fillStyle = "rgba(154, 210, 248, 0.85)";
     for (let d = 0; d < 8; d++) {
-      const u = (localSec * 1.8 + d * 0.14) % 1;
+      const u = (((localSec * 1.8 + d * 0.14) % 1) + 1) % 1;
       const side = d % 2 === 0 ? 1 : -1;
       const dx = rig.chest.x + side * (46 + u * 68);
       const dy = rig.chest.y - 10 + (d % 4) * 26 + u * u * 65;
+      const dropAlpha = Math.sin(u * Math.PI) * 0.88;
+      ctx.fillStyle = `rgba(154, 210, 248, ${dropAlpha.toFixed(3)})`;
       ctx.beginPath();
-      ctx.ellipse(dx, dy, 4, 7, side * 0.4, 0, Math.PI * 2);
+      ctx.ellipse(dx, dy, 3.6, 5.5 + u * 3.0, side * (0.35 + u * 0.25), 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -4017,7 +4020,7 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "car_mirror_glance_confident") {
-    // Sleek framed vanity/car mirror floating cleanly on right with subtle golden sparkle
+    // Sleek framed vanity/car mirror floating cleanly on right with gliding specular sheen & soft golden glint
     const mx = rig.head.x + 142;
     const my = rig.head.y + 12;
     ctx.save();
@@ -4027,13 +4030,35 @@ function drawActionPropsAndGags(
     ctx.beginPath();
     ctx.roundRect(mx - 44, my - 58, 88, 116, 18);
     ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-    ctx.lineWidth = 5;
+    ctx.save();
+    ctx.clip();
+    const sheenU = (((localSec * 0.55) % 1) + 1) % 1;
+    const sheenOffset = (sheenU * 2 - 1) * 78;
+    const sheenAlpha = Math.sin(sheenU * Math.PI) * 0.72;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${sheenAlpha.toFixed(3)})`;
+    ctx.lineWidth = 10;
     ctx.beginPath();
-    ctx.moveTo(mx - 24, my - 38);
-    ctx.lineTo(mx + 22, my + 24);
+    ctx.moveTo(mx - 42 + sheenOffset, my - 64);
+    ctx.lineTo(mx + 26 + sheenOffset, my + 64);
     ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.roundRect(mx - 44, my - 58, 88, 116, 18);
+    ctx.stroke();
+    // Subtle breathing specular diamond sparkle on top-right corner of frame
+    const glint = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(localSec * 3.6));
+    const gx = mx + 34;
+    const gy = my - 46;
+    const gr = 5.5 + glint * 5.5;
+    ctx.fillStyle = `rgba(255, 242, 186, ${(0.88 * glint).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy - gr);
+    ctx.quadraticCurveTo(gx + 1.5, gy - 1.5, gx + gr, gy);
+    ctx.quadraticCurveTo(gx + 1.5, gy + 1.5, gx, gy + gr);
+    ctx.quadraticCurveTo(gx - 1.5, gy + 1.5, gx - gr, gy);
+    ctx.quadraticCurveTo(gx - 1.5, gy - 1.5, gx, gy - gr);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
     const pop = easeOutBack(clamp01((progress01 - 0.22) / 0.22));
     drawComicPillBadge(
@@ -4048,10 +4073,10 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "rug_corner_silicone_zoom_flip") {
-    // Plush velvet rug on the floor with peeled-up corner exposing non-slip silicone grip dots!
+    // Plush velvet rug on the floor with C2-smooth peeled-up corner exposing non-slip silicone grip dots!
     const rx = rig.frontHand.x + 18;
     const ry = rig.frontFoot.ball.y;
-    const flip = Math.sin(clamp01((progress01 - 0.25) / 0.65) * Math.PI);
+    const flip = Math.sin(smootherstep((progress01 - 0.25) / 0.65) * Math.PI);
     ctx.save();
     ctx.fillStyle = "#7D303A";
     ctx.strokeStyle = INK;
@@ -4089,7 +4114,7 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "cart_tap_minus2_drop") {
-    // Sleek smartphone in hand showing −2 € instant discount pop-up pill!
+    // Sleek smartphone in hand with animated tap ripple & emerald discount bar sliding smoothly in!
     const sx = rig.backHand.x + 12;
     const sy = rig.backHand.y - 16;
     ctx.save();
@@ -4102,6 +4127,17 @@ function drawActionPropsAndGags(
     ctx.stroke();
     ctx.fillStyle = "#38BDF8";
     ctx.fillRect(sx - 13, sy - 22, 26, 42);
+    // Sliding emerald discount bar & gentle screen tap ripple
+    const dropE = smootherstep((progress01 - 0.16) / 0.34);
+    ctx.fillStyle = "#22C55E";
+    ctx.fillRect(sx - 11, sy - 20 + dropE * 14, 22, 10);
+    const tapU = (((localSec * 1.15) % 1) + 1) % 1;
+    const tapAlpha = Math.sin(tapU * Math.PI) * 0.72;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${tapAlpha.toFixed(3)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(sx, sy + 6, 3 + tapU * 10, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
     const pop = easeOutBack(clamp01((progress01 - 0.18) / 0.20));
     drawComicPillBadge(
@@ -4128,14 +4164,16 @@ function drawActionPropsAndGags(
     ctx.stroke();
     ctx.fillStyle = "#94A3B8";
     ctx.fillRect(rig.backHand.x - 10, rig.backHand.y - 38, 20, 14);
-    // Featherlight golden 6ml roll-on with warm radiant aura in front hand
-    const aura = ctx.createRadialGradient(rig.frontHand.x, rig.frontHand.y - 10, 4, rig.frontHand.x, rig.frontHand.y - 10, 56);
+    // Featherlight golden 6ml roll-on with breathing radiant aura & rising shimmer motes in front hand
+    const auraR = 54 + Math.sin(localSec * 3.8) * 6;
+    const aura = ctx.createRadialGradient(rig.frontHand.x, rig.frontHand.y - 10, 4, rig.frontHand.x, rig.frontHand.y - 10, auraR);
     aura.addColorStop(0, "rgba(255, 224, 138, 0.85)");
     aura.addColorStop(1, "rgba(255, 224, 138, 0)");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(rig.frontHand.x, rig.frontHand.y - 10, 56, 0, Math.PI * 2);
+    ctx.arc(rig.frontHand.x, rig.frontHand.y - 10, auraR, 0, Math.PI * 2);
     ctx.fill();
+    drawGoldenAromaMotes(ctx, rig.frontHand.x, rig.frontHand.y - 26, localSec, 1, 4);
     ctx.fillStyle = "#D4A359";
     ctx.beginPath();
     ctx.roundRect(rig.frontHand.x - 8, rig.frontHand.y - 28, 16, 38, 5);
@@ -4155,13 +4193,14 @@ function drawActionPropsAndGags(
       displayFont,
     );
   } else if (actionId === "cuff_adjust_golden_scent_check") {
-    // Crisp wristwatch at wrist & warm concentric golden pulse-point aura rings (strictly at wrist level, clear of blank head!)
+    // Crisp wristwatch at wrist & warm concentric golden pulse-point aura rings (smooth onset = 0% u=0 pop!)
     const wx = rig.backHand.x + 4;
     const wy = rig.backHand.y;
     ctx.save();
     for (let r = 0; r < 3; r++) {
-      const u = (localSec * 0.9 + r / 3) % 1;
-      ctx.strokeStyle = `rgba(245, 198, 92, ${((1 - u) * 0.82).toFixed(3)})`;
+      const u = (((localSec * 0.9 + r / 3) % 1) + 1) % 1;
+      const ringEnv = Math.sin(Math.min(1, u / 0.16) * Math.PI * 0.5) * (1 - u);
+      ctx.strokeStyle = `rgba(245, 198, 92, ${(ringEnv * 0.85).toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.arc(wx, wy, 14 + u * 44, 0, Math.PI * 2);
@@ -7473,14 +7512,14 @@ function drawRainyCityUmbrella(ctx: any, floorY: number, cameraWorldX: number, t
     const sx = (((sp * 167 - cameraWorldX * 0.9) % splashSpan) + splashSpan) % splashSpan - 40;
     const sy = floorY + 34 + (sp % 3) * 62;
     const onset1 = Math.sin(Math.min(1, phase / 0.14) * Math.PI * 0.5);
-    ctx.globalAlpha = onset1 * (1 - phase) * 0.52;
+    ctx.globalAlpha = onset1 * (1 - phase) * 0.54;
     ctx.beginPath();
     ctx.ellipse(sx, sy, 6 + phase * 30, 2 + phase * 8.2, 0, 0, Math.PI * 2);
     ctx.stroke();
     if (phase > 0.24) {
       const p2 = phase - 0.24;
       const onset2 = Math.sin(Math.min(1, p2 / 0.12) * Math.PI * 0.5);
-      ctx.globalAlpha = onset2 * (1 - phase) * 0.34;
+      ctx.globalAlpha = onset2 * (1 - phase) * 0.36;
       ctx.beginPath();
       ctx.ellipse(sx, sy, 4 + p2 * 22, 1.5 + p2 * 6, 0, 0, Math.PI * 2);
       ctx.stroke();

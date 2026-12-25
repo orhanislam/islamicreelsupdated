@@ -89,6 +89,16 @@ export function pickTransitionKind(
   return "light_wipe";
 }
 
+function smootherstep01(v: number): number {
+  const c = clamp01(v);
+  return c * c * c * (c * (c * 6 - 15) + 10);
+}
+
+function smoothBell(v: number): number {
+  const s = Math.sin(clamp01(v) * Math.PI);
+  return s * s;
+}
+
 /**
  * Composites transition from `ctx` (prevBeat already drawn) to `offCanvas` (activeBeat already drawn).
  * Zero offscreen canvas allocations.
@@ -103,23 +113,25 @@ export function renderShotTransition(params: {
 }): void {
   const { ctx, offCanvas, prevBeat, activeBeat, u01, kind } = params;
   const u = clamp01(u01);
-  // C2 quintic smootherstep (zero velocity & zero acceleration at u=0 and u=1)
-  const ease = u * u * u * (u * (u * 6 - 15) + 10);
+  // C2 quintic smootherstep (f'=f''=0 at u=0,1; smooth inflection at u=0.5)
+  const ease = smootherstep01(u);
 
   if (kind === "dip_to_black") {
-    // C2 smooth bell peaking gently at u=0.5 (replaces sharp tent V-cusp velocity reversal!)
-    const dipAlpha = Math.sin(ease * Math.PI) * 0.985;
+    // Symmetric C2 quintic cinema dip (f'=f''=0 at u=0, u=0.5 apex, and u=1 -> zero V-kink & zero boundary pop!)
+    const dipAlpha = (u < 0.5 ? smootherstep01(u * 2) : smootherstep01((1 - u) * 2)) * 0.992;
     const crossU = clamp01((u - 0.42) / 0.16);
     if (crossU > 0.001) {
       ctx.save();
-      ctx.globalAlpha = crossU * crossU * crossU * (crossU * (crossU * 6 - 15) + 10);
+      ctx.globalAlpha = smootherstep01(crossU);
       ctx.drawImage(offCanvas, 0, 0);
       ctx.restore();
     }
-    ctx.save();
-    ctx.fillStyle = hexAlpha(activeBeat.palette.vignetteDark || "#04060D", dipAlpha);
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
+    if (dipAlpha > 0.002) {
+      ctx.save();
+      ctx.fillStyle = hexAlpha(activeBeat.palette.vignetteDark || "#04060D", dipAlpha);
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
     return;
   }
 
@@ -127,21 +139,23 @@ export function renderShotTransition(params: {
     const fromRight = activeBeat.lightSource.x01 < prevBeat.lightSource.x01;
     const seamX = fromRight ? W * (1 - ease) : W * ease;
 
-    ctx.save();
-    ctx.beginPath();
-    if (fromRight) {
-      ctx.rect(seamX, 0, W - seamX, H);
-    } else {
-      ctx.rect(0, 0, seamX, H);
+    if (ease > 0.0005) {
+      ctx.save();
+      ctx.beginPath();
+      if (fromRight) {
+        ctx.rect(seamX, 0, W - seamX, H);
+      } else {
+        ctx.rect(0, 0, seamX, H);
+      }
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
     }
-    ctx.clip();
-    ctx.drawImage(offCanvas, 0, 0);
-    ctx.restore();
 
-    // Soft golden light veil along the moving wipe seam
+    // Soft golden light veil along the moving wipe seam (C∞ smoothBell entry/exit)
     const veilW = 190;
-    const veilAlpha = Math.sin(u * Math.PI) * 0.58;
-    if (veilAlpha > 0.01) {
+    const veilAlpha = smoothBell(u) * 0.58;
+    if (veilAlpha > 0.003) {
       ctx.save();
       const vg = ctx.createLinearGradient(seamX - veilW * 0.5, 0, seamX + veilW * 0.5, 0);
       vg.addColorStop(0, "rgba(0,0,0,0)");
@@ -157,10 +171,10 @@ export function renderShotTransition(params: {
   if (kind === "push_pan") {
     const dir = activeBeat.shotIndex % 2 === 0 ? -1 : 1;
     const shiftIn = -dir * (1 - ease) * 140;
-    const bell = Math.sin(u * Math.PI);
+    const bell = smoothBell(u);
     ctx.save();
-    // Seamless pan-in with zero u=0 pop (bell-enveloped motion trail)
-    if (bell > 0.01) {
+    // Seamless pan-in with zero u=0/u=1 pop (C∞ bell-enveloped motion trail)
+    if (bell > 0.003) {
       ctx.globalAlpha = bell * 0.28;
       ctx.drawImage(offCanvas, shiftIn * 0.45, 0);
     }
@@ -177,21 +191,23 @@ export function renderShotTransition(params: {
     ctx.globalAlpha = ease;
     ctx.drawImage(offCanvas, 0, 0);
 
-    // Bridge orb gliding smoothly from previous lightSource to next lightSource
+    // Bridge orb gliding smoothly from previous lightSource to next lightSource (C∞ pulse)
     const px = prevBeat.lightSource.x01 * W;
     const py = prevBeat.lightSource.y01 * H;
     const nx = activeBeat.lightSource.x01 * W;
     const ny = activeBeat.lightSource.y01 * H;
     const gx = px + (nx - px) * ease;
     const gy = py + (ny - py) * ease;
-    const pulse = Math.sin(u * Math.PI);
-    const orbR = 140 + pulse * 140;
-    const g = ctx.createRadialGradient(gx, gy, 8, gx, gy, orbR);
-    g.addColorStop(0, hexAlpha("#FFFBEB", pulse * 0.72));
-    g.addColorStop(0.45, hexAlpha(activeBeat.palette.accentPrimary, pulse * 0.32));
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(gx - orbR, gy - orbR, orbR * 2, orbR * 2);
+    const pulse = smoothBell(u);
+    if (pulse > 0.003) {
+      const orbR = 140 + pulse * 140;
+      const g = ctx.createRadialGradient(gx, gy, 8, gx, gy, orbR);
+      g.addColorStop(0, hexAlpha("#FFFBEB", pulse * 0.72));
+      g.addColorStop(0.45, hexAlpha(activeBeat.palette.accentPrimary, pulse * 0.32));
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(gx - orbR, gy - orbR, orbR * 2, orbR * 2);
+    }
     ctx.restore();
     return;
   }
