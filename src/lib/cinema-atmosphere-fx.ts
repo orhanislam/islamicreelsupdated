@@ -262,13 +262,15 @@ export function drawForegroundDepthLayer(
       ctx.closePath();
       ctx.fill();
     } else if (layerId === "rain_drops_glass") {
-      // Soft translucent raindrops sliding slowly down foreground lens glass
-      ctx.globalAlpha = 0.34;
+      // Soft translucent raindrops sliding slowly down foreground lens glass (overscanned & edge-faded = 0% wrap pop)
+      const ySpan = H + 80;
       for (let i = 0; i < 18; i++) {
         const rx = seeded01(seed, i * 3 + 1) * W;
         const speed = 28 + seeded01(seed, i * 3 + 2) * 55;
-        const ry = ((seeded01(seed, i * 3 + 3) * H + tSec * speed) % (H + 60)) - 30;
+        const uY = ((((seeded01(seed, i * 3 + 3) * ySpan + tSec * speed) % ySpan) + ySpan) % ySpan) / ySpan;
+        const ry = uY * ySpan - 40;
         const rad = 5 + seeded01(seed, i * 5 + 7) * 9;
+        ctx.globalAlpha = 0.34 * Math.sin(uY * Math.PI);
         const grad = ctx.createRadialGradient(rx - rad * 0.3, ry - rad * 0.3, 1, rx, ry, rad * 1.4);
         grad.addColorStop(0, "rgba(255,255,255,0.75)");
         grad.addColorStop(0.6, "rgba(180,210,240,0.22)");
@@ -279,17 +281,19 @@ export function drawForegroundDepthLayer(
         ctx.fill();
       }
     } else if (layerId === "drifting_leaves_depth") {
-      // Out-of-focus warm drifting botanical leaves crossing foreground parallax plane
+      // Out-of-focus warm drifting botanical leaves crossing foreground parallax plane (positive wrap + edge fade)
+      const xSpan = W + 240;
       for (let i = 0; i < 9; i++) {
         const speed = 75 + seeded01(seed, i * 4 + 1) * 90;
-        const x = ((seeded01(seed, i * 4 + 2) * (W + 240) + tSec * speed) % (W + 240)) - 120;
+        const uX = ((((seeded01(seed, i * 4 + 2) * xSpan + tSec * speed) % xSpan) + xSpan) % xSpan) / xSpan;
+        const x = uX * xSpan - 120;
         const baseY = H * (0.15 + seeded01(seed, i * 4 + 3) * 0.72);
         const y = baseY + Math.sin(tSec * 1.7 + i * 2.1) * 34;
         const rot = tSec * 0.9 + i * 1.3;
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(rot);
-        ctx.globalAlpha = 0.24 + seeded01(seed, i * 4 + 4) * 0.16;
+        ctx.globalAlpha = (0.24 + seeded01(seed, i * 4 + 4) * 0.16) * Math.sin(uX * Math.PI);
         ctx.fillStyle = i % 2 === 0 ? accent : darkTint;
         ctx.beginPath();
         ctx.ellipse(0, 0, 22, 8, 0, 0, Math.PI * 2);
@@ -297,18 +301,22 @@ export function drawForegroundDepthLayer(
         ctx.restore();
       }
     } else if (layerId === "sun_dust_bokeh") {
-      // Soft 35mm golden bokeh orbs floating lazily in foreground
+      // Soft 35mm golden bokeh orbs floating lazily in foreground (overscanned [-80, H+80] + sine fade = 0% edge teleport!)
       ctx.globalCompositeOperation = "screen";
+      const ySpan = H + 160;
       for (let i = 0; i < 14; i++) {
         const bx = seeded01(seed, i * 7 + 1) * W + Math.sin(tSec * 0.5 + i) * 26;
-        const by =
-          ((seeded01(seed, i * 7 + 2) * H - tSec * (14 + (i % 4) * 7)) % H + H) % H;
+        const uY =
+          ((((seeded01(seed, i * 7 + 2) * ySpan - tSec * (14 + (i % 4) * 7)) % ySpan) + ySpan) %
+            ySpan) /
+          ySpan;
+        const by = uY * ySpan - 80;
         const r = 14 + seeded01(seed, i * 7 + 3) * 34;
         const grad = ctx.createRadialGradient(bx, by, 1, bx, by, r);
         grad.addColorStop(0, accent);
         grad.addColorStop(0.55, "rgba(255, 232, 178, 0.18)");
         grad.addColorStop(1, "rgba(255, 232, 178, 0)");
-        ctx.globalAlpha = 0.22 + 0.12 * Math.sin(tSec * 1.4 + i * 1.9);
+        ctx.globalAlpha = (0.22 + 0.12 * Math.sin(tSec * 1.4 + i * 1.9)) * Math.sin(uY * Math.PI);
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(bx, by, r, 0, Math.PI * 2);

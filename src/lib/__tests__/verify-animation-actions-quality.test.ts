@@ -18,6 +18,7 @@ import { renderSabr2DWorldFrame, type Sabr2DStoryPlan } from "../sabr-2d-worlds"
 import { ALL_CINEMA_TRANSITIONS } from "../creative-genome-ledger";
 import {
   compositeExtendedCinemaTransition,
+  drawForegroundDepthLayer,
   isExtendedCinemaTransition,
 } from "../cinema-atmosphere-fx";
 import {
@@ -1641,6 +1642,146 @@ async function run() {
 
     console.log(
       `  • Sabr Extended & Packs 2/3/5/6/8/13/14 60fps wraps/ripples (${newlySmoothedWorlds.length} worlds, worst=${worstWorldName}:${worstWorldJump.toFixed(2)}) verified ... OK`,
+    );
+  }
+
+  // 15. Sabr Core/Living/Pack 4/Pack 9 wraps & cusps, Stickman watering/cloth physics, Nur Pazar actions/puddles & Cinema FX bokeh
+  {
+    const thumb15 = createCanvas(180, 320);
+    const tctx15 = thumb15.getContext("2d");
+    const scan60fpsMax15 = (startMs: number, endMs: number, renderAtSec: (s: number) => void) => {
+      let maxDiff = 0;
+      let prev: Uint8ClampedArray | null = null;
+      for (let ms = startMs; ms <= endMs; ms += 16.6667) {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderAtSec(ms / 1000);
+        tctx15.clearRect(0, 0, 180, 320);
+        tctx15.drawImage(canvas as any, 0, 0, 180, 320);
+        const img = new Uint8ClampedArray(tctx15.getImageData(0, 0, 180, 320).data);
+        if (prev) maxDiff = Math.max(maxDiff, meanAbsDiff(prev, img));
+        prev = img;
+      }
+      return maxDiff;
+    };
+
+    const newlyFixedWorlds = [
+      ["sabr_storm_meadow", 1000, 1450],
+      ["sabr_olive_cliff_dawn", 4350, 4800],
+      ["sabr_fajr_rooftop_minaret_skyline", 1000, 1450],
+      ["sabr_night_train_window_reflection", 1200, 1650],
+      ["sabr_desert_palm_oasis_camp", 1600, 2050],
+      ["sabr_cloud_summit_stone_portal", 1000, 1450],
+      ["sabr_old_medina_rain_archway", 1100, 1550],
+      ["sabr_two_seas_barzakh_meeting", 2100, 2550],
+      ["sabr_falling_autumn_leaves_revealing_evergreen_pine", 1400, 1850],
+    ] as const;
+
+    let worstFixJump = 0;
+    let worstFixName = "";
+    for (const [worldId, startMs, endMs] of newlyFixedWorlds) {
+      const jump = checkWorld60fps(worldId, startMs, endMs);
+      if (jump > worstFixJump) {
+        worstFixJump = jump;
+        worstFixName = worldId;
+      }
+    }
+
+    // Verify Cinema FX foreground layers (sun_dust_bokeh, rain_drops_glass, drifting_leaves_depth) 60fps smoothness
+    let worstFxJump = 0;
+    for (const layerId of ["sun_dust_bokeh", "rain_drops_glass", "drifting_leaves_depth"] as const) {
+      const fxJump = scan60fpsMax15(800, 1250, (s) => {
+        ctx.fillStyle = "#080D1A";
+        ctx.fillRect(0, 0, 1080, 1920);
+        drawForegroundDepthLayer(ctx, 1080, 1920, layerId, s, 7, "amber_desert_dusk");
+      });
+      worstFxJump = Math.max(worstFxJump, fxJump);
+      assert.ok(fxJump < 1.5, `Expected smooth Cinema FX ${layerId} (< 1.5), got ${fxJump.toFixed(2)}`);
+    }
+
+    // Verify upgraded Nur Pazar actions & rainy pavement puddle ripples at 60fps
+    const nurActionChecks: Array<[NurCinemaShotPlan["sceneId"], NurCinemaActionId, number, number]> = [
+      ["rainy_city_umbrella", "pour_rain_coat_shake", 900, 1350],
+      ["parked_car_street", "car_unlock_pocket_rollon", 800, 1250],
+      ["parked_car_street", "car_mirror_glance_confident", 800, 1250],
+      ["cozy_parquet_living_room", "rug_corner_silicone_zoom_flip", 1000, 1450],
+      ["home_office_desk", "cart_tap_minus2_drop", 800, 1250],
+      ["home_office_desk", "compare_two_bottles_scale", 800, 1250],
+      ["home_office_desk", "cuff_adjust_golden_scent_check", 900, 1350],
+    ];
+    let worstNurActJump = 0;
+    let worstNurActName = "";
+    for (const [sceneId, actionId, startMs, endMs] of nurActionChecks) {
+      const shot: NurCinemaShotPlan = {
+        shotIndex: 0,
+        startSec: 0,
+        endSec: 5,
+        sceneId,
+        actionId,
+        framing: "medium_knee_up",
+        outfitId: "olive_cream",
+        hasKufi: false,
+        cameraZoomStart: 1.0,
+        cameraZoomEnd: 1.0,
+      };
+      const jump = scan60fpsMax15(startMs, endMs, (s) => {
+        renderNurCinemaStoryFrame({
+          ctx,
+          shots: [shot],
+          tSec: s,
+          voiceEnergy: 0.35,
+          displayFont: "sans-serif",
+        });
+      });
+      if (jump > worstNurActJump) {
+        worstNurActJump = jump;
+        worstNurActName = `${sceneId}/${actionId}`;
+      }
+      assert.ok(
+        jump < 2.2,
+        `Expected smooth 60fps Nur Pazar ${sceneId}/${actionId} (< 2.2), got ${jump.toFixed(2)}`,
+      );
+    }
+
+    // Verify Sabr stickman watering-can gravity drops & C∞ thobe/coat cloth stride continuity
+    const waterJump = scan60fpsMax15(600, 1100, (s) => {
+      ctx.fillStyle = "#102028";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawSabr2DStickman(ctx, {
+        x: 540,
+        floorY: 1440,
+        scale: 1.05,
+        action: "water_olive_sapling",
+        facing: 1,
+        tSec: s,
+        beatProgress01: s / 4,
+        style: "cel_outlined",
+        voiceEnergy: 0.3,
+        garmentMode: "flowing_thobe",
+        garmentColor: "ivory",
+      });
+    });
+    const coatWalkJump = scan60fpsMax15(600, 1100, (s) => {
+      ctx.fillStyle = "#102028";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawSabr2DStickman(ctx, {
+        x: 540,
+        floorY: 1440,
+        scale: 1.05,
+        action: "walk_storm",
+        facing: 1,
+        tSec: s,
+        beatProgress01: s / 4,
+        style: "cel_outlined",
+        voiceEnergy: 0.3,
+        garmentMode: "travel_tunic",
+        garmentColor: "slate",
+      });
+    });
+    assert.ok(waterJump < 1.8, `Expected smooth 60fps water_olive_sapling (< 1.8), got ${waterJump.toFixed(2)}`);
+    assert.ok(coatWalkJump < 2.2, `Expected smooth 60fps walk_storm coat hem (< 2.2), got ${coatWalkJump.toFixed(2)}`);
+
+    console.log(
+      `  • Sabr Core/Living/Pack 4/9 (${newlyFixedWorlds.length} worlds, worst=${worstFixName}:${worstFixJump.toFixed(2)}), Cinema FX (${worstFxJump.toFixed(2)}), Nur actions (${worstNurActName}:${worstNurActJump.toFixed(2)}) & Stickman cloth/drops (${waterJump.toFixed(2)}/${coatWalkJump.toFixed(2)}) verified ... OK`,
     );
   }
 

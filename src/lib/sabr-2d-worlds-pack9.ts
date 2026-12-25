@@ -500,7 +500,7 @@ export function renderSabr2DPack9World(
     for (let r = 0; r < 42; r++) {
       const baseRx = seeded01(seed + 7, r * 2) * (W + 160) - 80;
       const speed = 420 + (r % 5) * 75;
-      const yFrac = ((seeded01(seed + 7, r * 2 + 1) + tSec * (speed / 1200)) % 1);
+      const yFrac = (((seeded01(seed + 7, r * 2 + 1) + tSec * (speed / 1200)) % 1) + 1) % 1;
       const ry = 480 + yFrac * (floorY - 460);
       const alpha = Math.sin(yFrac * Math.PI) * 0.35;
       ctx.strokeStyle = `rgba(219, 234, 254, ${alpha.toFixed(3)})`;
@@ -1645,14 +1645,15 @@ export function renderSabr2DPack9World(
     // Drifting golden-amber autumn leaves passing smoothly from left to right (continuous sin fade)
     for (let i = 0; i < 22; i++) {
       const base = seeded01(seed + 19, i * 2);
-      const frac = (base + tSec * (0.09 + (i % 4) * 0.025)) % 1;
+      const frac = (((base + tSec * (0.09 + (i % 4) * 0.025)) % 1) + 1) % 1;
       const lx = -60 + frac * (W + 120);
       const ly = 560 + seeded01(seed + 19, i * 2 + 1) * 860 + Math.sin(tSec * 2 + i) * 32;
       const alpha = Math.sin(frac * Math.PI) * (0.9 - p * 0.35);
+      if (alpha < 0.008) continue;
       ctx.save();
       ctx.translate(lx, ly);
       ctx.rotate(tSec * 1.4 + i);
-      ctx.globalAlpha = Math.max(0.05, alpha);
+      ctx.globalAlpha = Math.max(0, alpha);
       ctx.fillStyle = i % 2 === 0 ? "#F59E0B" : "#D97706";
       ctx.beginPath();
       ctx.ellipse(0, 0, 16, 7, 0, 0, Math.PI * 2);

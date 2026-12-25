@@ -636,7 +636,7 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         ctx.fill();
       }
       for (let st = 0; st < 3; st++) {
-        const cyc = (tSec * (0.42 + st * 0.13) + st * 0.33) % 1;
+        const cyc = (((tSec * (0.42 + st * 0.13) + st * 0.33) % 1) + 1) % 1;
         if (cyc < 0.45) {
           const prog = cyc / 0.45;
           const sx = 180 + st * 260 + prog * 340;

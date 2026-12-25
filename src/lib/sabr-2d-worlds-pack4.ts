@@ -498,10 +498,13 @@ export function renderSabr2DPack4World(
     ctx.arc(W * 0.52, 1180, 480 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
+    const cloudSpan = W + 620;
     for (let c = 0; c < 5; c++) {
-      const cx = ((c * 280 + tSec * (26 + c * 5)) % (W + 340)) - 170;
+      const u = ((((c * 280 + tSec * (26 + c * 5)) % cloudSpan) + cloudSpan) % cloudSpan) / cloudSpan;
+      const cx = u * cloudSpan - 310;
       const cy = 780 + c * 74;
-      ctx.fillStyle = "rgba(252, 204, 142, 0.22)";
+      const cloudFade = Math.sin(u * Math.PI);
+      ctx.fillStyle = `rgba(252, 204, 142, ${(0.24 * cloudFade).toFixed(3)})`;
       ctx.beginPath();
       ctx.roundRect(cx, cy, 270, 34, 17);
       ctx.fill();
@@ -1000,9 +1003,9 @@ export function renderSabr2DPack4World(
     ctx.fillStyle = nightSky;
     ctx.fillRect(95, 620, W - 190, 520);
 
-    // Passing distant horizon lights & telegraph posts scrolling smoothly at 60fps
+    // Passing distant horizon lights & telegraph posts scrolling smoothly at 60fps (padded outside 95..985 window)
     for (let l = 0; l < 14; l++) {
-      const lx = 95 + (((seeded01(seed, l) * 960 - tSec * (220 + (l % 3) * 55)) % 960 + 960) % 960);
+      const lx = 60 + (((seeded01(seed, l) * 960 - tSec * (220 + (l % 3) * 55)) % 960 + 960) % 960);
       const ly = 995 + (l % 3) * 24;
       ctx.fillStyle = l % 2 === 0 ? "#FDE08D" : "#7DD3FC";
       ctx.beginPath();
@@ -1087,8 +1090,9 @@ export function renderSabr2DPack4World(
     ctx.fill();
 
     for (let r = 0; r < 4; r++) {
-      const u = (tSec * 0.55 + r * 0.25) % 1;
-      ctx.strokeStyle = `rgba(186, 246, 255, ${((1 - u) * 0.52).toFixed(3)})`;
+      const u = (((tSec * 0.55 + r * 0.25) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.strokeStyle = `rgba(186, 246, 255, ${(ripEnv * 0.56).toFixed(3)})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.ellipse(740, floorY + 55, 40 + u * 190, 10 + u * 44, 0, 0, Math.PI * 2);
@@ -1162,7 +1166,7 @@ export function renderSabr2DPack4World(
         const billow =
           Math.sin((x + shift) * 0.011 + layer * 1.7) * 34 +
           Math.cos((x + shift * 0.7) * 0.021 + layer) * 18;
-        ctx.lineTo(x, baseY - Math.abs(billow));
+        ctx.lineTo(x, baseY - (Math.sqrt(billow * billow + 64) - 8));
       }
       ctx.lineTo(W, H);
       ctx.closePath();
@@ -1242,12 +1246,14 @@ export function renderSabr2DPack4World(
     ctx.fillStyle = puddleG;
     ctx.fillRect(360, floorY, 560, 180);
 
-    // Animated diagonal rain streaks & puddle ripples
-    ctx.strokeStyle = "rgba(186, 224, 255, 0.45)";
+    // Animated diagonal rain streaks & puddle ripples (smooth vertical sine-fade = 0% wrap pop)
     ctx.lineWidth = 2.5;
     for (let r = 0; r < 34; r++) {
       const rx = ((seeded01(seed, r * 2) * W - tSec * 240) % W + W) % W;
-      const ry = 500 + ((seeded01(seed, r * 2 + 1) * 960 + tSec * 680) % 960);
+      const uY = ((((seeded01(seed, r * 2 + 1) * 960 + tSec * 680) % 960) + 960) % 960) / 960;
+      const ry = 500 + uY * 960;
+      const rFade = Math.sin(uY * Math.PI);
+      ctx.strokeStyle = `rgba(186, 224, 255, ${(0.48 * rFade).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 18, ry + 54);
@@ -1349,15 +1355,17 @@ export function renderSabr2DPack4World(
     for (let c = 0; c < 18; c++) {
       const cy = 540 + c * 74;
       const bx = W * 0.5 + Math.sin(cy * 0.0065 - tSec * 2.1) * 68;
-      const drift = (tSec * 70 + c * 35) % 160;
-      ctx.strokeStyle = "rgba(190, 250, 245, 0.36)";
+      const u = ((((tSec * 70 + c * 35) % 160) + 160) % 160) / 160;
+      const drift = u * 160;
+      const crestAlpha = Math.sin(u * Math.PI) * 0.42;
+      ctx.strokeStyle = `rgba(190, 250, 245, ${crestAlpha.toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.moveTo(bx - 40 - drift, cy);
       ctx.quadraticCurveTo(bx - 20 - drift * 0.5, cy - 14, bx - 16, cy);
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(164, 206, 255, 0.36)";
+      ctx.strokeStyle = `rgba(164, 206, 255, ${crestAlpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(bx + 40 + drift, cy + 18);
       ctx.quadraticCurveTo(bx + 20 + drift * 0.5, cy + 4, bx + 16, cy + 18);
