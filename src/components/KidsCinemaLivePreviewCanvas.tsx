@@ -95,6 +95,18 @@ function smootherstep(t: number): number {
   return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
+/** C2-continuous edge-margin fade (zero wrap-pop and zero Math.min kink across [0, 1]). */
+function edgeFade01(u01: number, margin = 0.12): number {
+  const u = clamp01(u01);
+  return smootherstep(u / margin) * smootherstep((1 - u) / margin);
+}
+
+/** C∞ smooth bell curve (zero value and zero derivative at both 0 and 1). */
+function sinBell2(u: number): number {
+  const s = Math.sin(clamp01(u) * Math.PI);
+  return s * s;
+}
+
 /** Exact C-infinity cover overscan for a rotated CWxCH canvas (eliminates 6% rollRad zoom snap at 0). */
 function computeRollCoverMargin(rollRad: number): number {
   const s = Math.sin(rollRad);
@@ -430,15 +442,18 @@ function drawHorizonFogBand(
   ctx.fillStyle = g;
   ctx.fillRect(-20, hy - spreadH, CW + 40, spreadH * 2);
 
-  // Drifting elliptical mist puffs
-  const span = CW + 220;
+  // Drifting elliptical mist puffs (scaled half-width 115*1.8=207px -> 230px offscreen margin + C∞ fade = 0 pop!)
+  const span = CW + 460;
   for (let i = 0; i < 3; i++) {
-    const rawX = i * 165 + tSec * (10 + i * 4 + bandIndex * 3) - parallaxShiftX * (0.4 + bandIndex * 0.3);
-    const cx = (((rawX % span) + span) % span) - 110;
+    const rawX = i * 270 + tSec * (10 + i * 4 + bandIndex * 3) - parallaxShiftX * (0.4 + bandIndex * 0.3);
+    const u = (((rawX % span) + span) % span) / span;
+    const cx = u * span - 230;
     const cy = hy + Math.sin(tSec * 0.5 + i * 1.9 + bandIndex) * 8;
+    const puffAlpha = alpha * sinBell2(u);
+    if (puffAlpha <= 0.002) continue;
     const rg = ctx.createRadialGradient(cx, cy, 4, cx, cy, 115);
-    rg.addColorStop(0, hexRgba(palette.light, alpha * 0.42));
-    rg.addColorStop(0.6, hexRgba(palette.horizon, alpha * 0.25));
+    rg.addColorStop(0, hexRgba(palette.light, puffAlpha * 0.42));
+    rg.addColorStop(0.6, hexRgba(palette.horizon, puffAlpha * 0.25));
     rg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.save();
     ctx.translate(cx, cy);
@@ -1182,11 +1197,12 @@ function drawAllAtmosphereKinds(
         if (cycle < 0.28) {
           const u = cycle / 0.28;
           const uEase = smootherstep(u);
+          const fade = sinBell2(u);
           const sx = CW * (0.82 - uEase * 0.56);
           const sy = CH * (0.08 + uEase * 0.18);
-          const tailX = sx + 48;
-          const tailY = sy - 19;
-          const fade = Math.sin(u * Math.PI);
+          const tailScale = 0.35 + 0.65 * fade;
+          const tailX = sx + 48 * tailScale;
+          const tailY = sy - 19 * tailScale;
           const g = ctx.createLinearGradient(sx, sy, tailX, tailY);
           g.addColorStop(0, `rgba(255,252,235,${(0.9 * fade * lightBoost).toFixed(3)})`);
           g.addColorStop(1, "rgba(255,252,235,0)");
@@ -1209,12 +1225,12 @@ function drawAllAtmosphereKinds(
           const yNorm = ((((p.y01 * CH - tSec * (8 + (i % 5) * 2.5)) % CH) + CH) % CH) / CH;
           const x = xNorm * CW;
           const y = yNorm * CH;
-          const edgeFade = Math.sin(xNorm * Math.PI) * Math.sin(yNorm * Math.PI);
+          const edgeFade = edgeFade01(xNorm, 0.12) * edgeFade01(yNorm, 0.12);
           const s01 = 0.5 + 0.5 * Math.sin(tSec * 1.9 + p.phase);
           const pulse = 0.35 + 0.65 * s01 * s01;
           const rad = (p.r + 1.4) * 3.4;
           const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-          g.addColorStop(0, hexRgba(pal.light, 0.58 * pulse * p.a * lightBoost * Math.min(1, edgeFade * 3.2)));
+          g.addColorStop(0, hexRgba(pal.light, 0.58 * pulse * p.a * lightBoost * edgeFade));
           g.addColorStop(1, "rgba(0,0,0,0)");
           ctx.fillStyle = g;
           ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
@@ -1230,7 +1246,7 @@ function drawAllAtmosphereKinds(
           const yNorm = ((((p.y01 * CH - tSec * 5.5) % CH) + CH) % CH) / CH;
           const x = xNorm * CW;
           const y = yNorm * CH;
-          const edgeFade = Math.min(1, Math.sin(yNorm * Math.PI) * 4.0) * Math.min(1, Math.sin(xNorm * Math.PI) * 4.0);
+          const edgeFade = edgeFade01(yNorm, 0.10) * edgeFade01(xNorm, 0.10);
           const a = 0.22 * p.a * (0.5 + 0.5 * Math.sin(tSec * 1.5 + p.phase)) * lightBoost * edgeFade;
           ctx.fillStyle = hexRgba("#FFF4D8", a);
           ctx.beginPath();
@@ -1247,8 +1263,11 @@ function drawAllAtmosphereKinds(
           const p = bank.particles[i];
           const x = (0.18 + (i / count) * 0.68) * CW + Math.sin(tSec * 0.8 + p.phase) * 6;
           const y = (0.36 + (i % 3) * 0.14) * CH + Math.cos(tSec * 0.9 + i) * 4;
-          const flk = 0.65 + 0.35 * Math.sin(tSec * 4.4 + p.phase);
-          const rad = 34 + (i % 2) * 14;
+          const flk =
+            0.68 +
+            0.22 * Math.sin(tSec * 3.8 + p.phase) +
+            0.10 * Math.sin(tSec * 9.3 + p.phase * 1.7);
+          const rad = (34 + (i % 2) * 14) * (0.94 + 0.08 * flk);
           const g = ctx.createRadialGradient(x, y, 1, x, y, rad);
           g.addColorStop(0, hexRgba("#FBBF24", 0.26 * flk * lightBoost));
           g.addColorStop(1, "rgba(0,0,0,0)");
@@ -1279,19 +1298,25 @@ function drawAllAtmosphereKinds(
 
       case "rain": {
         const count = Math.min(bank.particles.length, Math.round(68 * density));
-        ctx.strokeStyle = hexRgba("#DCE9F8", 0.34);
+        const spanY = CH + 40;
+        const spanX = CW + 24;
         ctx.lineWidth = 1.1;
-        ctx.beginPath();
         for (let i = 0; i < count; i++) {
           const p = bank.particles[i];
           const spdY = 440 + (i % 5) * 65;
           const spdX = -46;
-          const y = ((((p.y01 * (CH + 40) + spdY * tSec) % (CH + 40)) + CH + 40) % (CH + 40)) - 20;
-          const x = (((p.x01 * CW + spdX * tSec) % CW) + CW) % CW;
+          const yNorm = ((((p.y01 * spanY + spdY * tSec) % spanY) + spanY) % spanY) / spanY;
+          const xNorm = ((((p.x01 * spanX + spdX * tSec) % spanX) + spanX) % spanX) / spanX;
+          const y = yNorm * spanY - 20;
+          const x = xNorm * spanX - 12;
+          const edgeFade = edgeFade01(yNorm, 0.08) * edgeFade01(xNorm, 0.06);
+          if (edgeFade <= 0.01) continue;
+          ctx.strokeStyle = hexRgba("#DCE9F8", 0.34 * edgeFade);
+          ctx.beginPath();
           ctx.moveTo(x, y);
           ctx.lineTo(x - 3.5, y + 14);
+          ctx.stroke();
         }
-        ctx.stroke();
         break;
       }
 
@@ -1303,7 +1328,7 @@ function drawAllAtmosphereKinds(
           const xNorm = ((((p.x01 * CW + Math.sin(tSec * 1.1 + p.phase) * 18) % CW) + CW) % CW) / CW;
           const y = yNorm * CH;
           const x = xNorm * CW;
-          const edgeFade = Math.min(1, Math.sin(yNorm * Math.PI) * 5.0) * Math.min(1, Math.sin(xNorm * Math.PI) * 5.0);
+          const edgeFade = edgeFade01(yNorm, 0.10) * edgeFade01(xNorm, 0.10);
           ctx.fillStyle = `rgba(245,250,255,${(0.58 * p.a * edgeFade).toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(x, y, 1.1 + (i % 3) * 0.75, 0, Math.PI * 2);
@@ -1325,7 +1350,7 @@ function drawAllAtmosphereKinds(
             ((((p.x01 * CW + 14 * tSec + Math.sin(tSec * 1.3 + p.phase) * 20) % CW) + CW) % CW) / CW;
           const y = yNorm * CH;
           const x = xNorm * CW;
-          const edgeFade = Math.min(1, Math.sin(yNorm * Math.PI) * 5.0) * Math.min(1, Math.sin(xNorm * Math.PI) * 5.0);
+          const edgeFade = edgeFade01(yNorm, 0.10) * edgeFade01(xNorm, 0.10);
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(p.rot + tSec * (1.2 + (i % 3) * 0.4));
@@ -1343,11 +1368,12 @@ function drawAllAtmosphereKinds(
         const rays = Math.max(2, Math.min(5, Math.round(3 * density)));
         for (let i = 0; i < rays; i++) {
           const rx = CW * (0.2 + i * 0.22) + Math.sin(tSec * 0.4 + i * 1.4) * 16;
+          const rayBreath = 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(tSec * 0.95 + i * 1.7));
           ctx.save();
           ctx.translate(rx, -30);
-          ctx.rotate(0.32);
+          ctx.rotate(0.32 + Math.sin(tSec * 0.35 + i) * 0.025);
           const g = ctx.createLinearGradient(0, 0, 0, CH * 0.85);
-          g.addColorStop(0, hexRgba(pal.light, 0.1 * lightBoost));
+          g.addColorStop(0, hexRgba(pal.light, 0.11 * rayBreath * lightBoost));
           g.addColorStop(1, "rgba(0,0,0,0)");
           ctx.fillStyle = g;
           ctx.fillRect(-16, 0, 32, CH * 0.85);
@@ -1372,12 +1398,16 @@ function drawAllAtmosphereKinds(
 
       case "clouds_drift": {
         const skyH = Math.max(120, layout.skyBottom01 * CH);
-        const span = CW + 180;
+        // Scaled cloud half-width 84*1.9=159.6px -> 180px offscreen margin + C∞ fade = 0 pop!
+        const span = CW + 360;
         for (let c = 0; c < 3; c++) {
-          const cx = ((((c * 150 + tSec * (6 + c * 2.5)) % span) + span) % span) - 90;
-          const cy = 42 + c * (skyH * 0.24);
+          const u = ((((c * 240 + tSec * (6 + c * 2.5)) % span) + span) % span) / span;
+          const cx = u * span - 180;
+          const cy = 42 + c * (skyH * 0.24) + Math.sin(tSec * 0.35 + c * 1.9) * 3;
+          const cloudAlpha = 0.18 * Math.min(1.4, density) * sinBell2(u);
+          if (cloudAlpha <= 0.002) continue;
           const g = ctx.createRadialGradient(cx, cy, 6, cx, cy, 84);
-          g.addColorStop(0, hexRgba(pal.horizon, 0.18 * Math.min(1.4, density)));
+          g.addColorStop(0, hexRgba(pal.horizon, cloudAlpha));
           g.addColorStop(1, "rgba(0,0,0,0)");
           ctx.save();
           ctx.translate(cx, cy);
@@ -1464,33 +1494,40 @@ function drawFacelessBackSilhouette(
   if (spec.symbolicOnly || spec.shotType === "detail") return;
   const hy = layout.horizonY01 * CH;
   const baseY = Math.min(CH - 148, hy + 74);
-  const x = CW * 0.5 + Math.sin(localSec * 0.4) * 2.5;
+  // Subtle organic breathing, calm shoulder sway, and robe-hem breeze (100% flat faceless silhouette)
+  const breath = Math.sin(localSec * 1.65) * 1.1;
+  const sway = Math.sin(localSec * 0.55) * 2.2;
+  const hemBreeze = Math.sin(localSec * 1.15 + 0.6) * 1.3;
+  const headNod = Math.sin(localSec * 0.72 + 0.4) * 0.8;
+  const x = CW * 0.5 + sway;
+  const shoulderY = baseY - 60 - breath;
+  const headY = baseY - 70 - breath + headNod;
   const bodyCol = mixHexRgb(spec.palette.near, "#000000", 0.5);
 
   ctx.save();
   ctx.fillStyle = bodyCol;
   ctx.beginPath();
-  ctx.moveTo(x - 14, baseY);
-  ctx.quadraticCurveTo(x - 16, baseY - 42, x - 11, baseY - 60);
-  ctx.quadraticCurveTo(x, baseY - 66, x + 11, baseY - 60);
-  ctx.quadraticCurveTo(x + 16, baseY - 42, x + 14, baseY);
+  ctx.moveTo(x - 14 + hemBreeze, baseY);
+  ctx.quadraticCurveTo(x - 16 - breath * 0.35, baseY - 42, x - 11, shoulderY);
+  ctx.quadraticCurveTo(x, shoulderY - 6, x + 11, shoulderY);
+  ctx.quadraticCurveTo(x + 16 + breath * 0.35, baseY - 42, x + 14 + hemBreeze, baseY);
   ctx.closePath();
   ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(x, baseY - 70, 7.2, 0, Math.PI * 2);
+  ctx.arc(x + sway * 0.18, headY, 7.2, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = mixHexRgb(spec.palette.light, "#FFFFFF", 0.35);
   ctx.beginPath();
-  ctx.arc(x, baseY - 73, 6.1, Math.PI, 0);
+  ctx.arc(x + sway * 0.18, headY - 3, 6.1, Math.PI, 0);
   ctx.fill();
 
   ctx.strokeStyle = hexRgba(spec.palette.light, 0.45);
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(x + 11, baseY - 60);
-  ctx.quadraticCurveTo(x + 16, baseY - 42, x + 14, baseY);
+  ctx.moveTo(x + 11, shoulderY);
+  ctx.quadraticCurveTo(x + 16 + breath * 0.35, baseY - 42, x + 14 + hemBreeze, baseY);
   ctx.stroke();
   ctx.restore();
 }
@@ -1594,8 +1631,7 @@ function compositeTransition(
       mainCtx.save();
       mainCtx.globalAlpha = e;
       mainCtx.drawImage(currCanvas, 0, 0);
-      const flash = Math.sin(p * Math.PI);
-      mainCtx.fillStyle = hexRgba(currSpec.palette.light, 0.62 * flash * flash);
+      mainCtx.fillStyle = hexRgba(currSpec.palette.light, 0.62 * sinBell2(p));
       mainCtx.fillRect(0, 0, CW, CH);
       mainCtx.restore();
       break;
@@ -1606,11 +1642,10 @@ function compositeTransition(
       mainCtx.save();
       mainCtx.globalAlpha = e;
       mainCtx.drawImage(currCanvas, 0, 0);
-      const pulse = Math.sin(p * Math.PI);
       const mx = CW * 0.7;
       const my = CH * 0.2;
       const mg = mainCtx.createRadialGradient(mx, my, 4, mx, my, 210);
-      mg.addColorStop(0, `rgba(255,248,220,${(0.52 * pulse * pulse).toFixed(3)})`);
+      mg.addColorStop(0, `rgba(255,248,220,${(0.52 * sinBell2(p)).toFixed(3)})`);
       mg.addColorStop(1, "rgba(255,248,220,0)");
       mainCtx.fillStyle = mg;
       mainCtx.fillRect(0, 0, CW, CH);
@@ -1637,7 +1672,7 @@ function compositeTransition(
       }
       mainCtx.restore();
 
-      const seamAlpha = Math.sin(p * Math.PI);
+      const seamAlpha = sinBell2(p);
       if (seamAlpha > 0.005) {
         const seam = mainCtx.createLinearGradient(splitX - 24, 0, splitX + 24, 0);
         seam.addColorStop(0, "rgba(0,0,0,0)");
@@ -1663,7 +1698,7 @@ function compositeTransition(
       mainCtx.drawImage(currCanvas, 0, 0);
       mainCtx.restore();
 
-      const ringAlpha = Math.sin(p * Math.PI);
+      const ringAlpha = sinBell2(p);
       if (ringAlpha > 0.005) {
         mainCtx.save();
         mainCtx.strokeStyle = hexRgba("#FBBF24", 0.55 * ringAlpha);
@@ -1688,8 +1723,8 @@ function compositeTransition(
         mainCtx.restore();
       }
 
-      // Page curl highlight + drop shadow
-      const curlAlpha = Math.sin(p * Math.PI);
+      // Page curl highlight + drop shadow (C∞ smooth fade)
+      const curlAlpha = sinBell2(p);
       if (curlAlpha > 0.005) {
         const curlG = mainCtx.createLinearGradient(curlX - 22, 0, curlX + 26, 0);
         curlG.addColorStop(0, "rgba(255,248,230,0)");
@@ -1731,7 +1766,7 @@ function compositeTransition(
       mainCtx.globalCompositeOperation = "screen";
       const lg = mainCtx.createLinearGradient(sweepX - 110, 0, sweepX + 110, CH * 0.35);
       lg.addColorStop(0, "rgba(0,0,0,0)");
-      lg.addColorStop(0.5, `rgba(255,196,92,${(0.68 * Math.sin(p * Math.PI)).toFixed(3)})`);
+      lg.addColorStop(0.5, `rgba(255,196,92,${(0.68 * sinBell2(p)).toFixed(3)})`);
       lg.addColorStop(1, "rgba(0,0,0,0)");
       mainCtx.fillStyle = lg;
       mainCtx.fillRect(0, 0, CW, CH);

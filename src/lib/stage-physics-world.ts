@@ -223,7 +223,7 @@ export function sampleFallingLeafPhysics(params: {
       return {
         x: pt.x + errX * blend,
         y: pt.y + errY * blend,
-        angle: pt.angle * (1 - u * 0.35),
+        angle: pt.angle * (1 - blend * 0.35),
       };
     });
 

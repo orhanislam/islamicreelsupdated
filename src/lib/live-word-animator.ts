@@ -9,7 +9,7 @@ import {
   type SimulationNodeDatum,
 } from "d3-force";
 import { curveCatmullRom, line as d3Line } from "d3-shape";
-import { easeBackOut, easeCubicInOut, easeCubicOut } from "d3-ease";
+import { easeBackOut, easeCubicOut } from "d3-ease";
 import { getHalalVectorEntry } from "./halal-vector-atlas";
 import { sanitizeCanvasCyrillicLabel, type LayoutBoxSolver } from "./fortress-guards";
 import type { WordSyncSceneController, WordSyncTone } from "./word-sync-timeline";
@@ -53,6 +53,12 @@ function getPath2DCtor(): any {
 
 function clamp01(x: number): number {
   return x < 0 ? 0 : x > 1 ? 1 : x;
+}
+
+/** C2-continuous quintic smootherstep (zero acceleration/jerk pops at 0 and 1). */
+function smootherstep01(t: number): number {
+  const x = clamp01(t);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 export function resolveToneColors(
@@ -518,7 +524,7 @@ export function drawFlubberMorphBadge(
     impactPulse01?: number;
   },
 ): void {
-  const m = easeCubicInOut(clamp01(morph01));
+  const m = smootherstep01(morph01);
   if (!fromIconKey || fromIconKey === toIconKey || m >= 0.995) {
     drawLaserStrokeVector(ctx, toIconKey || fromIconKey, cx, cy, radius, strokeDraw01, opts);
     return;
@@ -529,7 +535,9 @@ export function drawFlubberMorphBadge(
   const interp = getCachedFlubberInterpolator(fromVec.morphRingPath, toVec.morphRingPath);
   const morphedPathD = interp(m);
   const colors = resolveToneColors(opts?.tone || "gold", opts?.style || "noor_gold");
-  const pulse = (opts?.impactPulse01 ?? Math.sin(m * Math.PI)) * Math.sin(m * Math.PI);
+  const morphSin = Math.sin(m * Math.PI);
+  const morphBell = morphSin * morphSin; // C∞ zero-slope envelope at m=0 and m=1
+  const pulse = (opts?.impactPulse01 ?? morphBell) * morphBell;
   const fontStack = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';
 
   ctx.save();
@@ -538,20 +546,20 @@ export function drawFlubberMorphBadge(
   const medR = radius * 1.32 * medScale;
   ctx.fillStyle = colors.bgTint;
   ctx.strokeStyle = colors.primary;
-  ctx.lineWidth = 2.0 + 0.2 * Math.sin(m * Math.PI);
+  ctx.lineWidth = 2.0 + 0.2 * morphBell;
   ctx.globalAlpha = 0.94;
   ctx.beginPath();
   ctx.arc(cx, cy, medR, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Outer morphing aura ring during active transformation
-  if (m > 0.02 && m < 0.98) {
+  // Outer morphing aura ring during active transformation (C∞ smooth fade, zero boundary pop)
+  if (morphBell > 0.005) {
     ctx.strokeStyle = colors.primary;
-    ctx.globalAlpha = Math.sin(m * Math.PI) * 0.42;
+    ctx.globalAlpha = morphBell * 0.42;
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.arc(cx, cy, medR + 7 * Math.sin(m * Math.PI), 0, Math.PI * 2);
+    ctx.arc(cx, cy, medR + 7 * morphBell, 0, Math.PI * 2);
     ctx.stroke();
   }
 
@@ -564,9 +572,9 @@ export function drawFlubberMorphBadge(
   ctx.lineJoin = "round";
   strokeSvgPathProgressively(ctx, morphedPathD, cx, cy, radius * medScale, 1, 0.14);
 
-  // As morph settles (> 0.62), blend in fine interior details of target icon up to full 1.0 opacity!
+  // As morph settles (> 0.62), blend in fine interior details of target icon smoothly with C2 easing!
   if (m > 0.62) {
-    const detailProg = clamp01((m - 0.62) / 0.38);
+    const detailProg = smootherstep01((m - 0.62) / 0.38);
     ctx.globalAlpha = detailProg;
     for (const sp of toVec.strokePaths.slice(1)) {
       strokeSvgPathProgressively(ctx, sp, cx, cy, radius * medScale, detailProg, 0);
@@ -812,8 +820,10 @@ export function drawD3ForceConceptMap(
   ctx.save();
   // 1. Curved Catmull-Rom spline connectors from Root -> each spoken Branch
   for (let i = 0; i < cleanBranches.length; i++) {
-    const ap = easeBackOut(clamp01(cleanBranches[i].appear01));
-    if (ap <= 0.02) continue;
+    const rawAp = clamp01(cleanBranches[i].appear01);
+    const ap = easeBackOut(rawAp);
+    if (rawAp <= 0.01) continue;
+    const alphaAp = smootherstep01(rawAp / 0.35);
     const target = solvedCoords[i + 1];
     const bx = cx + target.x * ap;
     const by = cy + target.y * ap;
@@ -822,7 +832,7 @@ export function drawD3ForceConceptMap(
     if (svgCurve) {
       ctx.strokeStyle = colors.primary;
       ctx.lineWidth = 2.6;
-      ctx.globalAlpha = clamp01(ap) * 0.85;
+      ctx.globalAlpha = alphaAp * 0.85;
       strokeSvgPathProgressively(ctx, svgCurve, 12, 12, 11.5, 1, 0);
     }
   }
@@ -853,8 +863,9 @@ export function drawD3ForceConceptMap(
 
   drawPillNode(rootPt.x, rootPt.y, rootLabelBg, true, 1);
   for (let i = 0; i < cleanBranches.length; i++) {
-    const ap = easeBackOut(clamp01(cleanBranches[i].appear01));
-    if (ap <= 0.02) continue;
+    const rawAp = clamp01(cleanBranches[i].appear01);
+    const ap = easeBackOut(rawAp);
+    if (rawAp <= 0.01) continue;
     const target = solvedCoords[i + 1];
     drawPillNode(cx + target.x * ap, cy + target.y * ap, cleanBranches[i].labelBg, false, ap);
   }
@@ -874,18 +885,19 @@ export function drawManimRollingCounter(
   opts?: { tone?: WordSyncTone; style?: LiveVisualAccentStyle },
 ): void {
   const pr = easeCubicOut(clamp01(progress01));
-  if (pr <= 0.02) return;
+  if (pr <= 0.01) return;
   const colors = resolveToneColors(opts?.tone || "gold", opts?.style || "noor_gold");
   const curVal = Math.round(targetValue * pr);
   const fontStack = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';
   const entryScale = 0.9 + 0.1 * easeBackOut(clamp01(progress01 / 0.35));
+  const entryAlpha = smootherstep01(pr / 0.28);
 
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(entryScale, entryScale);
   const boxW = 240;
   const boxH = 88;
-  ctx.globalAlpha = clamp01(pr / 0.25);
+  ctx.globalAlpha = entryAlpha;
   ctx.fillStyle = colors.bgTint;
   ctx.strokeStyle = colors.primary;
   ctx.lineWidth = 2.2;
@@ -911,7 +923,7 @@ export function drawManimRollingCounter(
   drawRoughScholarlySketch(ctx, cx, cy + 8, 120, 10, "underline", pr, {
     tone: opts?.tone || "gold",
     seed: Math.round(targetValue) + 11,
-    alpha: clamp01(pr / 0.25),
+    alpha: entryAlpha,
   });
 }
 
@@ -971,9 +983,9 @@ export function renderAutomaticWordSyncLayer(
       },
     );
 
-    // Subtle hand-sketched `roughjs` Circumscribe halo with smooth alpha envelope (0% 1-frame blink!)
+    // Subtle hand-sketched `roughjs` Circumscribe halo with C2 smooth alpha envelope (0% 1-frame blink!)
     if (morph.impactPulse01 > 0.04 && morph.current.emphasisWeight >= 0.92) {
-      const haloAlpha = clamp01((morph.impactPulse01 - 0.04) / 0.24);
+      const haloAlpha = smootherstep01((morph.impactPulse01 - 0.04) / 0.24);
       drawRoughScholarlySketch(
         ctx,
         solved.cx,

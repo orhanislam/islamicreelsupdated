@@ -128,14 +128,15 @@ function renderSingleStageEventBg(
     ctx.fillStyle = stormGrad;
     ctx.fillRect(0, 240, 1080, 760);
 
-    // Sweeping diagonal wind streaks smoothly modulated by surge (0 pop-in, smooth edge fade)
+    // Sweeping diagonal wind streaks smoothly modulated by surge (0 pop-in, C∞ sin^2 edge fade)
     ctx.lineWidth = 2;
     for (let i = 0; i < 7; i++) {
       const span = 1280;
       const u = (((tSec * (260 + wind01 * 220) + i * 170) % span) + span) % span / span;
       const wx = u * span - 120;
       const wy = 620 + i * 68;
-      const edgeFade = Math.sin(u * Math.PI);
+      const sEdge = Math.sin(u * Math.PI);
+      const edgeFade = sEdge * sEdge;
       ctx.strokeStyle = `rgba(148, 163, 184, ${(0.24 * surge * edgeFade).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(wx, wy);
@@ -245,7 +246,10 @@ function renderSingleStageEventBg(
       const lx = ax + Math.sin(ang) * ropeLen;
       const ly = ay + Math.cos(ang) * ropeLen;
       const igniteP = smoothstep01((elapsed - i * 0.18) / 0.45);
-      const flicker = 0.92 + 0.08 * Math.sin(tSec * (7.2 + i * 1.9) + i * 2.1);
+      const flicker =
+        0.92 +
+        0.055 * Math.sin(tSec * (5.4 + i * 1.3) + i * 2.1) +
+        0.025 * Math.sin(tSec * (11.7 + i * 2.3) + i * 0.8);
 
       ctx.strokeStyle = "rgba(245, 199, 107, 0.58)";
       ctx.lineWidth = 2;
@@ -312,7 +316,7 @@ function renderSingleStageEventBg(
         ctx.moveTo(sx, sy);
         ctx.quadraticCurveTo(sx + bend * 0.5, sy - h * 0.5, sx + bend, sy - h);
         ctx.stroke();
-        drawOliveLeafShape(ctx, sx + bend + 6, sy - h + 4, -0.35, 0.45 * sproutP, 0.25, palette.accent);
+        drawOliveLeafShape(ctx, sx + bend + 6, sy - h + 4, -0.35 + bend * 0.04, 0.45 * sproutP, 0.25, palette.accent);
       }
       ctx.restore();
     }
@@ -491,20 +495,22 @@ function renderSingleStageEventFg(
         const uY = (((i * 163 + tSec * 680) % dropSpan) + dropSpan) % dropSpan / dropSpan;
         const ry = 560 + uY * dropSpan;
         const rx = ((((i * 97 + tSec * 155) % 860) + 860) % 860) + 110;
-        const edgeFade = Math.sin(uY * Math.PI);
+        const sY = Math.sin(uY * Math.PI);
+        const edgeFade = sY * sY;
         ctx.strokeStyle = `rgba(186, 230, 253, ${(0.58 * rainAlpha * edgeFade).toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(rx, ry);
         ctx.lineTo(rx + 5, ry + 22);
         ctx.stroke();
       }
-      // Expanding mercy rain ripples on the 3D floor!
+      // Expanding mercy rain ripples on the 3D floor (C∞ smooth birth/fade)!
       ctx.lineWidth = 1.4;
       for (let r = 0; r < 6; r++) {
         const ripU = (((tSec * 1.45 + r * 0.17) % 1) + 1) % 1;
         const rx = 220 + ((r * 137) % 620);
         const ry = floorY - 4 + (r % 3) * 6;
-        const ripFade = Math.sin(ripU * Math.PI) * (1 - ripU * 0.45);
+        const sR = Math.sin(ripU * Math.PI);
+        const ripFade = sR * sR * (1 - ripU * 0.35);
         ctx.strokeStyle = `rgba(186, 230, 253, ${(0.48 * rainAlpha * ripFade).toFixed(3)})`;
         ctx.beginPath();
         ctx.ellipse(rx, ry, 5 + ripU * 24, 1.5 + ripU * 6.5, 0, 0, Math.PI * 2);
