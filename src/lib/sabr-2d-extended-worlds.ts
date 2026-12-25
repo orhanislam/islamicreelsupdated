@@ -1036,12 +1036,15 @@ function renderBaseExtendedSabr2DWorld(
   }
 
   if (worldId === "sabr_candle_to_dawn_arch") {
-    // Trembling candle giving way to golden Fajr sunrise through arch
-    const dawnMix = Math.min(1, progress01 * 0.85 + 0.15);
+    // Trembling candle giving way to golden Fajr sunrise through arch (100% smooth continuous RGB dawn transition!)
+    const u = Math.max(0, Math.min(1, progress01));
+    const dawnMix = 0.15 + 0.85 * (u * u * (3 - 2 * u));
+    const mixRgb = (a: [number, number, number], b: [number, number, number], k: number) =>
+      `rgb(${Math.round(a[0] + (b[0] - a[0]) * k)}, ${Math.round(a[1] + (b[1] - a[1]) * k)}, ${Math.round(a[2] + (b[2] - a[2]) * k)})`;
     fillSky(ctx, [
       [0, "#0A0E1E"],
-      [0.45, dawnMix > 0.5 ? "#352C4D" : "#181B33"],
-      [0.75, dawnMix > 0.5 ? "#DF944E" : "#6E4A39"],
+      [0.45, mixRgb([24, 27, 51], [53, 44, 77], dawnMix)],
+      [0.75, mixRgb([110, 74, 57], [223, 148, 78], dawnMix)],
       [1, "#161114"],
     ]);
 
@@ -1343,8 +1346,8 @@ function renderBaseExtendedSabr2DWorld(
       ctx.stroke();
     }
 
-    // Expanding crystal turquoise spring pool at center
-    const poolR = 160 + ((tSec * 85) % 280);
+    // Smoothly breathing crystal turquoise spring mist radius (zero modulo snap!)
+    const poolR = 270 + Math.sin(tSec * 1.45) * 95;
     const waterG = ctx.createRadialGradient(W * 0.5, 1340, 20, W * 0.5, 1340, 380);
     waterG.addColorStop(0, "#9CF6F0");
     waterG.addColorStop(0.55, "#2FA8B0");
@@ -1354,10 +1357,11 @@ function renderBaseExtendedSabr2DWorld(
     ctx.ellipse(W * 0.5, 1340, 390, 200, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Animated concentric ripple rings
+    // Animated concentric ripple rings with smooth fade-in and fade-out
     for (let r = 0; r < 6; r++) {
-      const prog = ((tSec * 0.58 + r / 6) % 1);
-      ctx.strokeStyle = `rgba(218, 255, 252, ${((1 - prog) * 0.78).toFixed(3)})`;
+      const prog = ((tSec * 0.58 + r / 6) % 1 + 1) % 1;
+      const ringAlpha = Math.sin(prog * Math.PI) * 0.78;
+      ctx.strokeStyle = `rgba(218, 255, 252, ${ringAlpha.toFixed(3)})`;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, 1340, 60 + prog * 360, 32 + prog * 185, 0, 0, Math.PI * 2);

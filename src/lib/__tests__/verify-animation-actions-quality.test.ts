@@ -207,6 +207,12 @@ async function run() {
         totalHandTravel >= 65,
         `Expected expressive hand acting in ${action} (>= 65px), got handTravel=${totalHandTravel.toFixed(1)}px`,
       );
+      if (action === "read_mushaf") {
+        assert.ok(
+          totalHandTravel >= 85,
+          `Expected active recitation hand motion + page turn in read_mushaf (>= 85px), got ${totalHandTravel.toFixed(1)}px`,
+        );
+      }
       if (action !== "salah_qiyam") {
         assert.ok(
           totalTorsoTravel >= 15,
@@ -276,8 +282,8 @@ async function run() {
     }
 
     assert.ok(
-      maxJump <= 18.0,
-      `Expected silky 60fps skeleton continuity for Nur action ${actionId} (<= 18px/frame), got ${maxJump.toFixed(1)}px`,
+      maxJump <= 17.0,
+      `Expected silky 60fps skeleton continuity for Nur action ${actionId} (<= 17px/frame), got ${maxJump.toFixed(1)}px`,
     );
     assert.ok(
       maxJerk <= 6.5,
@@ -288,7 +294,7 @@ async function run() {
       `Expected both arms clear of faceless head in Nur action ${actionId}, got front=${minFrontD.toFixed(2)}r, back=${minBackD.toFixed(2)}r`,
     );
     assert.ok(
-      totalHand >= 45 && totalTorso >= 12,
+      totalHand >= 100 && totalTorso >= 12,
       `Expected expressive Nur acting in ${actionId}, got hand=${totalHand.toFixed(1)}px, torso=${totalTorso.toFixed(1)}px`,
     );
   }
@@ -390,7 +396,7 @@ async function run() {
     const errStart = meanAbsDiff(renderTr(0.005), imgA);
     const errEnd = meanAbsDiff(renderTr(0.995), imgB);
     assert.ok(
-      errStart < 3.0 && errEnd < 3.0,
+      errStart < 1.8 && errEnd < 2.2,
       `Expected seamless u=0/u=1 boundary for transition ${tr}, got errStart=${errStart.toFixed(1)}, errEnd=${errEnd.toFixed(1)}`,
     );
     if (tr === "light_flare_bloom") {
@@ -403,7 +409,7 @@ async function run() {
   }
   console.log(`  • All ${checkedTransitions} extended cinema transitions verified for 0-pop u=0/u=1 boundaries ... OK`);
 
-  // 5. Verify 60fps modulo continuity on fixed Sabr worlds (Pack 14 hourglass, Pack 3 sandbar, Pack 5 riverbed)
+  // 5. Verify 60fps modulo/threshold continuity on fixed Sabr worlds
   const checkWorld60fps = (
     worldId: Sabr2DStoryPlan["beats"][number]["worldId"],
     startMs: number,
@@ -448,7 +454,7 @@ async function run() {
     const maxJump = sorted[sorted.length - 1] ?? 0;
     assert.ok(
       maxJump < 2.2 && maxJump <= median * 1.45 + 0.35,
-      `Expected zero modulo wrap snap in ${worldId} (${startMs}..${endMs}ms), got maxJump=${maxJump.toFixed(2)}, median=${median.toFixed(2)}`,
+      `Expected zero modulo/threshold snap in ${worldId} (${startMs}..${endMs}ms), got maxJump=${maxJump.toFixed(2)}, median=${median.toFixed(2)}`,
     );
     return maxJump;
   };
@@ -456,10 +462,12 @@ async function run() {
   const hgJump = checkWorld60fps("sabr_brass_hourglass_constellation_vault", 5750, 5950);
   const tideJump = checkWorld60fps("sabr_tidal_sandbar_moonrise_horizon", 1900, 2100);
   const riverJump = checkWorld60fps("sabr_dry_riverbed_flooding_emerald_life", 4900, 5100);
-  const mirrorJump = checkWorld60fps("sabr_rust_peeling_off_polished_heart_shield", 2280, 2480);
+  const rustJump = checkWorld60fps("sabr_rust_peeling_off_polished_heart_shield", 2250, 2500);
   const kuficJump = checkWorld60fps("sabr_kufic_calligraphy_monolith_dawn", 1450, 1620);
+  const dawnJump = checkWorld60fps("sabr_candle_to_dawn_arch", 3150, 3450);
+  const springJump = checkWorld60fps("sabr_cracked_earth_spring", 3150, 3450);
   console.log(
-    `  • Fixed Sabr worlds 60fps continuity verified (hourglass=${hgJump.toFixed(2)}, tidalSandbar=${tideJump.toFixed(2)}, dryRiverbed=${riverJump.toFixed(2)}, heartMirror=${mirrorJump.toFixed(2)}, kuficMonolith=${kuficJump.toFixed(2)}) ... OK`,
+    `  • Fixed Sabr worlds 60fps continuity verified (hourglass=${hgJump.toFixed(2)}, tidalSandbar=${tideJump.toFixed(2)}, dryRiverbed=${riverJump.toFixed(2)}, heartShield=${rustJump.toFixed(2)}, kuficMonolith=${kuficJump.toFixed(2)}, candleDawn=${dawnJump.toFixed(2)}, spring=${springJump.toFixed(2)}) ... OK`,
   );
 
   // 5b. Verify dip_black velvet midpoint continuity (0% pop across u=0.495 -> u=0.505) & 0% black edge-gaps across camera moves + framing grammars
@@ -547,7 +555,9 @@ async function run() {
   // 6. Smoke-render upgraded Sabr actions onto canvas & optional visual QA contact sheet
   for (const act of [
     "salah_sujood",
+    "read_mushaf",
     "hold_lantern_high",
+    "hang_courtyard_lantern",
     "study_celestial_astrolabe",
     "weigh_just_balance",
     "unseal_wisdom_scroll",
@@ -576,12 +586,12 @@ async function run() {
     sctx.fillRect(0, 0, 1080, 1440);
 
     const sabrTiles: Array<{ label: string; worldId: Sabr2DStoryPlan["beats"][number]["worldId"]; action: Sabr2DActionId; p: number }> = [
-      { label: "salah_sujood (back-arm clear)", worldId: "sabr_mosque_courtyard", action: "salah_sujood", p: 0.72 },
-      { label: "hold_lantern_high p=0.65", worldId: "sabr_desert_lantern", action: "hold_lantern_high", p: 0.65 },
-      { label: "unseal_wisdom_scroll p=0.62", worldId: "sabr_mosque_courtyard", action: "unseal_wisdom_scroll", p: 0.62 },
-      { label: "make_wudu_shadirvan p=0.50", worldId: "sabr_fountain_ripples_night", action: "make_wudu_shadirvan", p: 0.50 },
-      { label: "cradle_light p=0.55", worldId: "sabr_night_room", action: "cradle_light", p: 0.55 },
-      { label: "hang_courtyard_lantern p=0.68", worldId: "sabr_mosque_courtyard", action: "hang_courtyard_lantern", p: 0.68 },
+      { label: "read_mushaf (page turn)", worldId: "sabr_night_room", action: "read_mushaf", p: 0.66 },
+      { label: "hang_courtyard_lantern (fixed post)", worldId: "sabr_desert_lantern", action: "hang_courtyard_lantern", p: 0.65 },
+      { label: "unroll_prayer_rug p=0.58", worldId: "sabr_mosque_courtyard", action: "unroll_prayer_rug", p: 0.58 },
+      { label: "offer_warm_bread_basket p=0.65", worldId: "sabr_mosque_courtyard", action: "offer_warm_bread_basket", p: 0.65 },
+      { label: "harvest_olive_basket p=0.35", worldId: "sabr_storm_meadow", action: "harvest_olive_basket", p: 0.35 },
+      { label: "pour_clay_jug_water p=0.52", worldId: "sabr_desert_lantern", action: "pour_clay_jug_water", p: 0.52 },
     ];
     for (let i = 0; i < sabrTiles.length; i++) {
       const t = sabrTiles[i];
@@ -610,9 +620,9 @@ async function run() {
     }
 
     const nurTiles: Array<{ label: string; actionId: NurCinemaActionId; p: number }> = [
-      { label: "nur: wrist_sniff (0 IK snap)", actionId: "walk_sniff_wrist_question", p: 0.42 },
-      { label: "nur: desk_stretch (0 IK snap)", actionId: "desk_stretch_midday_boost", p: 0.34 },
-      { label: "nur: brick->6ml crossfade", actionId: "heavy_pocket_brick_vs_mini", p: 0.56 },
+      { label: "nur: wrist_sniff (poised stance)", actionId: "walk_sniff_wrist_question", p: 0.42 },
+      { label: "nur: compare_bottles (0 IK snap)", actionId: "compare_two_bottles_scale", p: 0.45 },
+      { label: "nur: brick->6ml (clean badge)", actionId: "heavy_pocket_brick_vs_mini", p: 0.56 },
     ];
     for (let i = 0; i < nurTiles.length; i++) {
       const t = nurTiles[i];
