@@ -273,7 +273,8 @@ export function PreRenderInspectorModal({
         for (let i = 0; i < 18; i++) {
           const sx = ((i * 73) % (W - 24)) + 12;
           const sy = ((i * 41) % Math.round(H * 0.48)) + 20;
-          const tw = 0.25 + 0.55 * Math.abs(Math.sin(t * 1.6 + i));
+          const twWave = 0.5 + 0.5 * Math.sin(t * 1.6 + i);
+          const tw = 0.25 + 0.55 * twWave * twWave;
           ctx.fillStyle = `rgba(255, 244, 214, ${tw.toFixed(2)})`;
           ctx.beginPath();
           ctx.arc(sx, sy, i % 3 === 0 ? 1.6 : 1.0, 0, Math.PI * 2);

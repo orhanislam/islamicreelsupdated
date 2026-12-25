@@ -1727,12 +1727,16 @@ export function renderSabr2DPack13World(
     ctx.closePath();
     ctx.fill();
 
-    // Gentle 60fps falling snowflakes
+    // Gentle 60fps falling snowflakes (padded off-screen wrap + positive modulo)
+    const snowSpanX = W + 40;
+    const snowSpanY = H + 40;
     for (let s = 0; s < 48; s++) {
-      const spanX = W + 40;
       const sx =
-        ((((seeded01(seed, s * 2) * spanX + Math.sin(tSec * 1.1 + s) * 28) % spanX) + spanX) % spanX) - 20;
-      const sy = ((seeded01(seed, s * 2 + 1) * H + tSec * (68 + (s % 4) * 22)) % (H + 40)) - 20;
+        ((((seeded01(seed, s * 2) * snowSpanX + Math.sin(tSec * 1.1 + s) * 28) % snowSpanX) + snowSpanX) % snowSpanX) -
+        20;
+      const sy =
+        ((((seeded01(seed, s * 2 + 1) * snowSpanY + tSec * (68 + (s % 4) * 22)) % snowSpanY) + snowSpanY) % snowSpanY) -
+        20;
       const r = 2.2 + (s % 4) * 1.3;
       ctx.fillStyle = "rgba(245, 250, 255, 0.82)";
       ctx.beginPath();
@@ -2041,12 +2045,13 @@ export function renderSabr2DPack13World(
     ]);
     ctx.save();
 
-    // Soft background rain streaks
+    // Soft background rain streaks (padded off-screen span > H + 2*54px = zero top/bottom edge pop)
     ctx.strokeStyle = "rgba(182, 218, 245, 0.26)";
     ctx.lineWidth = 2.2;
+    const rainSpan13 = H + 160;
     for (let i = 0; i < 40; i++) {
       const rx = seeded01(seed, i * 2) * W;
-      const ry = ((seeded01(seed, i * 2 + 1) * H + tSec * (560 + (i % 4) * 80)) % (H + 100)) - 50;
+      const ry = ((((seeded01(seed, i * 2 + 1) * rainSpan13 + tSec * (560 + (i % 4) * 80)) % rainSpan13) + rainSpan13) % rainSpan13) - 80;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 10, ry + 54);

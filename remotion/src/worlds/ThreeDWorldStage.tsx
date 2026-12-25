@@ -34,9 +34,12 @@ const SceneContents: React.FC<{
   const stoneColor = palette.isLight ? "#B5A486" : "#18283B";
   const mountainColor = palette.isLight ? "#8C7D65" : "#101E30";
 
-  // Smooth C2 quintic-eased deterministic 3D camera motion (implemented by moving the world group relative to static camera)
+  // Smooth C2 quintic-eased deterministic 3D camera motion + subtle organic cinema breath (zero end-of-beat freeze!)
   const clampedP = Math.min(1, Math.max(0, progress));
   const easedP = clampedP * clampedP * clampedP * (clampedP * (clampedP * 6 - 15) + 10);
+  const camBreathY = Math.sin(tSec * 0.72) * 0.045;
+  const camBreathX = Math.cos(tSec * 0.48 + 0.4) * 0.055;
+  const lanternPulse = 1 + 0.1 * Math.sin(tSec * 3.1) + 0.04 * Math.sin(tSec * 5.7 + 0.9);
 
   const camZ =
     cameraMove === "dolly_in"
@@ -47,14 +50,14 @@ const SceneContents: React.FC<{
 
   const camX =
     cameraMove === "orbit_pan_right"
-      ? interpolate(easedP, [0, 1], [1.8, -1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      ? interpolate(easedP, [0, 1], [1.8, -1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + camBreathX
       : cameraMove === "orbit_pan_left"
-        ? interpolate(easedP, [0, 1], [-1.8, 1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        ? interpolate(easedP, [0, 1], [-1.8, 1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + camBreathX
         : Math.sin(tSec * 0.35) * 0.35;
 
   const camY =
     cameraMove === "crane_rise"
-      ? interpolate(easedP, [0, 1], [0.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      ? interpolate(easedP, [0, 1], [0.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + camBreathY
       : Math.sin(tSec * 0.5) * 0.12;
 
   const rotY =
@@ -64,12 +67,12 @@ const SceneContents: React.FC<{
         ? interpolate(easedP, [0, 1], [0.14, -0.14], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
         : Math.sin(tSec * 0.3) * 0.04;
 
-  // Smooth C2 cinema crane pitch compensation & subtle gimbal roll breath
   const rotX =
     cameraMove === "crane_rise"
-      ? interpolate(easedP, [0, 1], [-0.04, 0.09], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
-      : Math.sin(tSec * 0.38) * 0.014;
-  const rotZ = Math.sin(tSec * 0.28 + 0.6) * 0.009;
+      ? interpolate(easedP, [0, 1], [0.045, -0.055], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      : cameraMove === "dolly_in"
+        ? interpolate(easedP, [0, 1], [0.02, -0.015], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        : Math.cos(tSec * 0.38) * 0.012;
 
   // Deterministic 3D floating light motes
   const particles = useMemo(
@@ -94,10 +97,10 @@ const SceneContents: React.FC<{
       <fog attach="fog" args={[palette.bgOuter, 8, 30]} />
       <ambientLight intensity={palette.isLight ? 0.9 : 0.45} />
       <directionalLight position={[6, 12, 8]} intensity={1.35} color={accentColor} />
-      <pointLight position={[0, 2.2, -5.5]} intensity={3.2} distance={18} color={accentColor} />
-      <pointLight position={[-5, 3.5, -3]} intensity={1.4} distance={14} color={secondaryColor} />
+      <pointLight position={[0, 2.2, -5.5]} intensity={3.2 * lanternPulse} distance={18} color={accentColor} />
+      <pointLight position={[-5, 3.5, -3]} intensity={1.4 * (0.94 + 0.06 * Math.sin(tSec * 1.9))} distance={14} color={secondaryColor} />
 
-      <group position={[camX, camY, camZ]} rotation={[rotX, rotY, rotZ]}>
+      <group position={[camX, camY, camZ]} rotation={[rotX, rotY, 0]}>
         {/* 1. 3D Perspective Marble/Stone Floor */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.4, -8]}>
           <planeGeometry args={[42, 42]} />
@@ -158,7 +161,11 @@ const SceneContents: React.FC<{
               {/* Inner Volumetric Light Backplane */}
               <mesh position={[0, 2.8, -0.35]}>
                 <circleGeometry args={[1.85, 28]} />
-                <meshBasicMaterial color={accentColor} transparent opacity={0.28 + 0.08 * Math.sin(tSec * 2)} />
+                <meshBasicMaterial
+                  color={accentColor}
+                  transparent
+                  opacity={0.28 + 0.06 * Math.sin(tSec * 2) + 0.03 * Math.sin(tSec * 3.7 + 0.8)}
+                />
               </mesh>
             </group>
 
@@ -252,20 +259,21 @@ const SceneContents: React.FC<{
           </>
         )}
 
-        {/* 3. 3D Volumetric Hanging Brass Lanterns (true top ceiling-hook pendulum pivot + warm flame breath) */}
+        {/* 3. 3D Volumetric Hanging Brass Lanterns (true 2-axis ceiling-hook pendulum pivot + warm flame breath) */}
         {[
           [-2.3, 2.6, -4.2],
           [2.3, 2.4, -4.8],
         ].map(([lx, ly, lz], idx) => {
-          const swing =
+          const swingZ =
             Math.sin(tSec * 1.55 + idx * 2.1) * 0.075 +
             Math.sin(tSec * 0.68 + idx * 1.3) * 0.02;
+          const swingX = Math.cos(tSec * 1.12 + idx * 1.7) * 0.036;
           const flameBreath =
             1.55 +
             0.22 * Math.sin(tSec * 4.2 + idx * 1.9) +
             0.08 * Math.sin(tSec * 7.1 + idx);
           return (
-            <group key={`lantern-${idx}`} position={[lx, ly + 1.6, lz]} rotation={[0, 0, swing]}>
+            <group key={`lantern-${idx}`} position={[lx, ly + 1.6, lz]} rotation={[swingX, 0, swingZ]}>
               <mesh position={[0, -0.8, 0]}>
                 <cylinderGeometry args={[0.02, 0.02, 1.6, 6]} />
                 <meshStandardMaterial color={accentColor} metalness={0.8} roughness={0.2} />
@@ -283,15 +291,17 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* 4. 3D Floating Depth Light Particles (C∞ sin^2 envelope = 0% wrap pop & zero endpoint slope kink!) */}
+        {/* 4. 3D Floating Depth Light Particles (C∞ sin^2 scale & opacity envelope = 0% wrap pop!) */}
         {particles.map((pt, idx) => {
           const loopU = (((tSec * pt.speed + pt.phase) / 6) % 1 + 1) % 1;
           const yOffset = loopU * 6 - 1.5;
           const xSway = Math.sin(tSec * 0.9 + pt.phase) * 0.35;
           const s = Math.sin(loopU * Math.PI);
-          const fadeAlpha = s * s * 0.82;
+          const env = s * s;
+          const fadeAlpha = env * 0.82;
+          const scale = 0.35 + 0.65 * env;
           return (
-            <mesh key={`pt-${idx}`} position={[pt.x + xSway, yOffset, pt.z]}>
+            <mesh key={`pt-${idx}`} position={[pt.x + xSway, yOffset, pt.z]} scale={scale}>
               <sphereGeometry args={[pt.size, 8, 8]} />
               <meshBasicMaterial color={accentColor} transparent opacity={fadeAlpha} />
             </mesh>

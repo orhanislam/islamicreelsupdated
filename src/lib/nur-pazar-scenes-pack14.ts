@@ -346,11 +346,13 @@ export function drawNurCinemaPack14Scene(
     ctx.fillStyle = canalG;
     ctx.fillRect(0, 960, W, floorY - 960);
 
+    const canalSpan = W + 220;
     for (let r = 0; r < 14; r++) {
-      const rx = ((((r * 135 - cameraWorldX * 0.6 + Math.sin(tSec * 2.2 + r) * 20) % (W + 140)) + (W + 140)) % (W + 140)) - 70;
+      const u = ((((r * 135 - cameraWorldX * 0.6 + Math.sin(tSec * 2.2 + r) * 20) % canalSpan) + canalSpan) % canalSpan) / canalSpan;
+      const rx = u * canalSpan - 110;
       const ry = 1010 + (r % 5) * 62;
       if (ry < floorY - 30) {
-        ctx.fillStyle = "rgba(255, 236, 186, 0.34)";
+        ctx.fillStyle = `rgba(255, 236, 186, ${(0.34 * Math.sin(u * Math.PI)).toFixed(3)})`;
         ctx.fillRect(rx, ry, 76, 7);
       }
     }

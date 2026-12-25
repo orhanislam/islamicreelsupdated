@@ -211,13 +211,19 @@ function easeOutBack(t: number): number {
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
 }
+/** C2-continuous quintic ease-in-out (zero acceleration discontinuity at x=0, 0.5, 1). */
 function easeInOutCubic(t: number): number {
   const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 function smooth01(t: number): number {
   const x = clamp01(t);
   return x * x * x * (x * (x * 6 - 15) + 10);
+}
+/** C∞ smooth positive half-wave [0..1] replacing C0-kinked Math.max(0, cos(phase)) in gait swing. */
+function smoothHalfWave(cosVal: number): number {
+  const raw = 0.5 * (cosVal + Math.hypot(cosVal, 0.24)) - 0.12;
+  return clamp01(raw / 0.894);
 }
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -406,8 +412,8 @@ function drawLivingBackground(
 
   // 2. Subtle drifting architectural dot grid (inspired by @outthink.rich, tailored to palette)
   const spacing = 44;
-  const driftY = (t * 8) % spacing;
-  const driftX = (t * 3) % spacing;
+  const driftY = (((t * 8) % spacing) + spacing) % spacing;
+  const driftX = (((t * 3) % spacing) + spacing) % spacing;
   ctx.fillStyle = palette.dotGridRgba;
   for (let gx = -spacing; gx < W + spacing; gx += spacing) {
     for (let gy = 260; gy < 1560; gy += spacing) {
@@ -1852,7 +1858,7 @@ function drawBelieverWalkingPath(ctx: any, _scene: MotionScenePlan, localT: numb
 
   // Flowing stepping bars scrolling toward viewer for strong forward momentum
   for (let i = 0; i < 6; i++) {
-    const flow = ((localT * 0.72 + i / 6) % 1);
+    const flow = (((localT * 0.72 + i / 6) % 1) + 1) % 1;
     const y = baseY - 195 + flow * flow * 215;
     const halfW = 18 + flow * flow * 145;
     ctx.globalAlpha = Math.sin(flow * Math.PI) * 0.75 * appear;
@@ -1875,7 +1881,7 @@ function drawBelieverWalkingPath(ctx: any, _scene: MotionScenePlan, localT: numb
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // Clean 2D faceless silhouette walking forward with smooth C∞ articulated stride (0% C0 bob kink!)
+  // Clean 2D faceless silhouette walking forward with smooth C∞ articulated stride (0% C0 bob or knee kink!)
   const walkPh = localT * 5.8;
   const stride = Math.sin(walkPh);
   const bob = -4.5 * (1 + Math.cos(walkPh * 2)); // C∞ smooth double-frequency gait bounce (zero V-cusp jerk)
@@ -1901,9 +1907,9 @@ function drawBelieverWalkingPath(ctx: any, _scene: MotionScenePlan, localT: numb
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Articulated 2-segment legs with C2 quintic knee bend & swing-phase heel lift (0% heel-strike/toe-off kink!)
-  const leftSwing = smooth01(Math.max(0, Math.cos(walkPh)));
-  const rightSwing = smooth01(Math.max(0, -Math.cos(walkPh)));
+  // Articulated 2-segment legs with C∞ smooth knee flex & swing-phase heel lift (0% heel-strike/toe-off kink!)
+  const leftSwing = smoothHalfWave(Math.cos(walkPh));
+  const rightSwing = smoothHalfWave(-Math.cos(walkPh));
   const lKneeX = -10 + stride * 14;
   const lKneeY = -22 - leftSwing * 5;
   const lFootX = -10 + stride * 24;
@@ -1961,7 +1967,10 @@ function drawBelieverDuaHands(ctx: any, _scene: MotionScenePlan, localT: number,
   const appear = easeOutCubic(localT / 0.55);
   const cx = STAGE_CX;
   const cy = STAGE_CY + 60;
-  const breathe = Math.sin(localT * 2.8) * 6;
+  const breathe = Math.sin(localT * 2.4) * 6 + Math.sin(localT * 1.15 + 0.5) * 1.8;
+  const chestLift = Math.sin(localT * 2.4 - 0.25) * 2.8;
+  const headLift = Math.sin(localT * 2.4 - 0.48) * 3.4;
+  const elbowSway = Math.sin(localT * 1.4) * 3.2;
 
   ctx.save();
   ctx.globalAlpha = appear;
@@ -2005,26 +2014,26 @@ function drawBelieverDuaHands(ctx: any, _scene: MotionScenePlan, localT: number,
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Shoulders & torso
+  // Shoulders & torso with organic rib-cage breath expansion
   ctx.beginPath();
   ctx.moveTo(cx - 56, cy + 95);
-  ctx.quadraticCurveTo(cx - 52, cy + 8, cx, cy + 4);
-  ctx.quadraticCurveTo(cx + 52, cy + 8, cx + 56, cy + 95);
+  ctx.quadraticCurveTo(cx - 53 - chestLift * 0.4, cy + 8 + chestLift * 0.5, cx, cy + 4 + chestLift * 0.8);
+  ctx.quadraticCurveTo(cx + 53 + chestLift * 0.4, cy + 8 + chestLift * 0.5, cx + 56, cy + 95);
   ctx.closePath();
   ctx.fill();
 
-  // Featureless 2D head circle (tilted slightly upward in dua)
+  // Featureless 2D head circle (phase-delayed gentle upward supplication lift)
   ctx.beginPath();
-  ctx.arc(cx, cy - 38, 28, 0, Math.PI * 2);
+  ctx.arc(cx, cy - 38 + headLift, 28, 0, Math.PI * 2);
   ctx.fill();
 
-  // Two raised arms & cupped 2D silhouette palms (gentle breathing motion)
+  // Two raised arms & cupped 2D silhouette palms (gentle synchronized breathing & elbow follow-through)
   ctx.lineWidth = 15;
   ctx.beginPath();
-  ctx.moveTo(cx - 46, cy + 32);
-  ctx.quadraticCurveTo(cx - 86, cy + 6, cx - 64, cy - 32 + breathe);
-  ctx.moveTo(cx + 46, cy + 32);
-  ctx.quadraticCurveTo(cx + 86, cy + 6, cx + 64, cy - 32 + breathe);
+  ctx.moveTo(cx - 46, cy + 32 + chestLift * 0.4);
+  ctx.quadraticCurveTo(cx - 86 - elbowSway, cy + 6 + breathe * 0.5, cx - 64, cy - 32 + breathe);
+  ctx.moveTo(cx + 46, cy + 32 + chestLift * 0.4);
+  ctx.quadraticCurveTo(cx + 86 + elbowSway, cy + 6 + breathe * 0.5, cx + 64, cy - 32 + breathe);
   ctx.stroke();
 
   // Cupped palm arcs glowing softly with golden rim
@@ -2077,20 +2086,21 @@ function drawBelieverSujoodPeace(ctx: any, _scene: MotionScenePlan, localT: numb
   ctx.fill();
   ctx.restore();
 
-  // Clean 2D faceless silhouette in peaceful Sujood (side profile, zero facial features)
-  const breathe = Math.sin(localT * 2.2) * 3;
+  // Clean 2D faceless silhouette in peaceful Sujood (side profile, zero facial features, layered calm breath)
+  const breathe = Math.sin(localT * 1.9) * 3.2;
+  const shoulderBreath = Math.sin(localT * 1.9 - 0.35) * 2.1;
   const silColor = palette.isLight ? palette.strokeMain : "#FAF7F0";
   ctx.globalAlpha = appear;
   ctx.fillStyle = silColor;
 
-  // Kneeling & bowed body silhouette (pure smooth geometric curve)
+  // Kneeling & bowed body silhouette with organic breathing spinal curve
   ctx.beginPath();
   ctx.moveTo(cx - 110, floorY - 2);
-  ctx.quadraticCurveTo(cx - 105, floorY - 58, cx - 55, floorY - 74 + breathe);
-  ctx.quadraticCurveTo(cx - 5, floorY - 90 + breathe, cx + 38, floorY - 40 + breathe);
+  ctx.quadraticCurveTo(cx - 105, floorY - 58 + breathe * 0.4, cx - 55, floorY - 74 + breathe);
+  ctx.quadraticCurveTo(cx - 5, floorY - 90 + breathe, cx + 38, floorY - 40 + shoulderBreath);
   ctx.lineTo(cx + 48, floorY - 2);
   ctx.lineTo(cx - 18, floorY - 2);
-  ctx.quadraticCurveTo(cx - 34, floorY - 34, cx - 64, floorY - 28);
+  ctx.quadraticCurveTo(cx - 34, floorY - 34 + breathe * 0.3, cx - 64, floorY - 28);
   ctx.lineTo(cx - 72, floorY - 2);
   ctx.closePath();
   ctx.fill();
@@ -2099,11 +2109,11 @@ function drawBelieverSujoodPeace(ctx: any, _scene: MotionScenePlan, localT: numb
   ctx.shadowColor = palette.accentGlow;
   ctx.shadowBlur = 16;
   ctx.beginPath();
-  ctx.arc(cx + 68, floorY - 20, 21, 0, Math.PI * 2);
+  ctx.arc(cx + 68, floorY - 20 + shoulderBreath * 0.25, 21, 0, Math.PI * 2);
   ctx.fill();
 
   // Subtle golden glow halo right beneath forehead (symbol of closeness to Allah in Sujood)
-  const glowR = 26 + 8 * Math.sin(localT * 3.5);
+  const glowR = 26 + 8 * Math.sin(localT * 3.1);
   const g = ctx.createRadialGradient(cx + 68, floorY, 2, cx + 68, floorY, glowR * 2);
   g.addColorStop(0, palette.accentGlow);
   g.addColorStop(1, "rgba(0,0,0,0)");
@@ -2148,9 +2158,9 @@ function drawBelieverCrossroads(ctx: any, scene: MotionScenePlan, localT: number
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  // Animated pulsing directional light chevrons flowing up the illuminated right path
+  // Animated pulsing directional light chevrons flowing up the illuminated right path (positive modulo safe)
   for (let i = 0; i < 4; i++) {
-    const flow = ((localT * 0.9 + i / 4) % 1);
+    const flow = (((localT * 0.9 + i / 4) % 1) + 1) % 1;
     const px = cx + 22 + flow * 165;
     const py = baseY - 55 - flow * 150;
     ctx.globalAlpha = Math.sin(flow * Math.PI) * 0.95 * appear;
@@ -2169,37 +2179,70 @@ function drawBelieverCrossroads(ctx: any, scene: MotionScenePlan, localT: number
   ctx.fillStyle = palette.accent;
   ctx.fillText((scene.rightLabel || "ИСТИНА").slice(0, 14), cx + 165, baseY - 235);
 
-  // Clean 2D faceless silhouette standing at the crossroads, leaning slightly toward the illuminated path
-  const lean = Math.sin(localT * 2.4) * 4 + 8;
+  // Clean 2D faceless silhouette standing at the crossroads: deliberate weight shift & expressive reach toward the illuminated path!
+  const decideP = smooth01(localT / 1.35);
+  const breath = Math.sin(localT * 2.1) * 2.2;
+  const lean = lerp(-2, 11, decideP) + Math.sin(localT * 1.9) * 2.4;
+  const reachAngle = lerp(0.28, 1.32, decideP) + Math.sin(localT * 2.3 - 0.4) * 0.08;
   const silColor = palette.isLight ? palette.strokeMain : "#FAF7F0";
   ctx.globalAlpha = appear;
+
+  // Grounded contact shadow
+  ctx.fillStyle = "rgba(0,0,0,0.32)";
+  ctx.beginPath();
+  ctx.ellipse(cx + lean * 0.2, baseY + 8, 38, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = silColor;
   ctx.strokeStyle = silColor;
   ctx.lineCap = "round";
+  ctx.lineJoin = "round";
 
-  // Standing legs
+  // Standing legs with purposeful weight shift toward the right path
   ctx.lineWidth = 13;
   ctx.beginPath();
   ctx.moveTo(cx - 12, baseY - 46);
   ctx.lineTo(cx - 18, baseY + 6);
   ctx.moveTo(cx + 12, baseY - 46);
-  ctx.lineTo(cx + 20, baseY + 6);
+  ctx.lineTo(cx + 22 + decideP * 5, baseY + 6);
   ctx.stroke();
 
-  // Torso
+  // Back stabilizing arm
+  ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.moveTo(cx - 22 + lean * 0.3, baseY - 120);
-  ctx.lineTo(cx + 22 + lean * 0.3, baseY - 120);
-  ctx.lineTo(cx + 26, baseY - 40);
+  ctx.moveTo(cx - 20 + lean * 0.3, baseY - 114 - breath * 0.5);
+  ctx.lineTo(cx - 32 + lean * 0.2, baseY - 86);
+  ctx.lineTo(cx - 28 + lean * 0.25, baseY - 58);
+  ctx.stroke();
+
+  // Flowing torso
+  ctx.beginPath();
+  ctx.moveTo(cx - 22 + lean * 0.35, baseY - 120 - breath);
+  ctx.quadraticCurveTo(cx + lean * 0.35, baseY - 127 - breath, cx + 22 + lean * 0.35, baseY - 120 - breath);
+  ctx.lineTo(cx + 27, baseY - 40);
   ctx.lineTo(cx - 26, baseY - 40);
   ctx.closePath();
   ctx.fill();
 
-  // Featureless 2D head circle
+  // Articulated 2-segment front arm gesturing decisively toward the illuminated Hidayah path
+  const shX = cx + 20 + lean * 0.35;
+  const shY = baseY - 114 - breath * 0.6;
+  const elX = shX + Math.sin(reachAngle) * 28;
+  const elY = shY + Math.cos(reachAngle) * 28;
+  const handX = elX + Math.sin(reachAngle + 0.32) * 26;
+  const handY = elY + Math.cos(reachAngle + 0.32) * 26;
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.moveTo(shX, shY);
+  ctx.lineTo(elX, elY);
+  ctx.lineTo(handX, handY);
+  ctx.stroke();
+
+  // Featureless 2D head circle turning & lifting softly toward the light
   ctx.shadowColor = palette.accentGlow;
   ctx.shadowBlur = 12;
   ctx.beginPath();
-  ctx.arc(cx + lean * 0.5, baseY - 150, 21, 0, Math.PI * 2);
+  ctx.arc(cx + lean * 0.58, baseY - 150 - breath * 0.8, 21, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -3660,39 +3703,40 @@ function compute25DCamera(
   cameraProfile: MotionCameraProfileId = "zoom_push",
   pureCinematic = false,
 ): { zoom: number; panX: number; panY: number } {
+  const e = smooth01(sceneProg);
   const amp = pureCinematic ? 1.25 : 1.0;
   const dir = sceneIndex % 2 === 0 ? 1 : -1;
   switch (cameraProfile) {
     case "pan_left_right":
       return {
-        zoom: 1.09 + 0.04 * sceneProg,
-        panX: (sceneProg - 0.5) * 76 * dir * amp,
-        panY: Math.sin(sceneProg * Math.PI) * -14 * amp,
+        zoom: 1.09 + 0.04 * e,
+        panX: (e - 0.5) * 76 * dir * amp,
+        panY: Math.sin(e * Math.PI) * -14 * amp,
       };
     case "pan_right_left":
       return {
-        zoom: 1.09 + 0.04 * sceneProg,
-        panX: (0.5 - sceneProg) * 76 * dir * amp,
-        panY: Math.sin(sceneProg * Math.PI) * 14 * amp,
+        zoom: 1.09 + 0.04 * e,
+        panX: (0.5 - e) * 76 * dir * amp,
+        panY: Math.sin(e * Math.PI) * 14 * amp,
       };
     case "pull_back_reveal":
       return {
-        zoom: 1.16 - 0.11 * sceneProg,
-        panX: dir * (sceneProg - 0.5) * 34 * amp,
-        panY: (sceneProg - 0.5) * 24 * amp,
+        zoom: 1.16 - 0.11 * e,
+        panX: dir * (e - 0.5) * 34 * amp,
+        panY: (e - 0.5) * 24 * amp,
       };
     case "gentle_rise":
       return {
-        zoom: 1.07 + 0.06 * sceneProg,
-        panX: dir * Math.sin(sceneProg * Math.PI) * 24 * amp,
-        panY: (0.5 - sceneProg) * 68 * amp,
+        zoom: 1.07 + 0.06 * e,
+        panX: dir * Math.sin(e * Math.PI) * 24 * amp,
+        panY: (0.5 - e) * 68 * amp,
       };
     case "zoom_push":
     default:
       return {
-        zoom: (pureCinematic ? 1.04 : 1.03) + (pureCinematic ? 0.12 : 0.09) * sceneProg,
-        panX: dir * (sceneProg - 0.5) * 48 * amp,
-        panY: (0.5 - sceneProg) * 26 * amp,
+        zoom: (pureCinematic ? 1.04 : 1.03) + (pureCinematic ? 0.12 : 0.09) * e,
+        panX: dir * (e - 0.5) * 48 * amp,
+        panY: (0.5 - e) * 26 * amp,
       };
   }
 }
@@ -3937,9 +3981,9 @@ function drawArticulated2DCharacter(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Articulated 2-segment Back & Front Legs with C2 quintic knee flex & swing heel lift (0% heel-strike/toe-off kink!)
-  const backSwing = smooth01(Math.max(0, -Math.cos(walkPhase))) * blend;
-  const frontSwing = smooth01(Math.max(0, Math.cos(walkPhase))) * blend;
+  // Articulated 2-segment Back & Front Legs with C∞ smooth knee flex & swing heel lift (0% heel-strike/toe-off kink!)
+  const backSwing = smoothHalfWave(-Math.cos(walkPhase)) * blend;
+  const frontSwing = smoothHalfWave(Math.cos(walkPhase)) * blend;
   const backKneeX = -6 - stride * 11 + backSwing * 6;
   const backKneeY = -28 - backSwing * 5;
   const backFootX = -6 - stride * 24;
@@ -3984,12 +4028,13 @@ function drawArticulated2DCharacter(
   ctx.closePath();
   ctx.fill();
 
-  // Articulated 2-segment Front expressive arm with natural elbow articulation
+  // Articulated 2-segment Front expressive arm with C∞ elbow articulation
   const fUpper = 29;
   const fFore = 28;
   const fElbowX = 10 + torsoLean * 0.5 + Math.sin(armFrontAngle) * fUpper;
   const fElbowY = -124 + Math.cos(armFrontAngle) * fUpper;
-  const fForeAngle = armFrontAngle + 0.26 * Math.sin(clamp01(Math.abs(armFrontAngle) / 1.4) * Math.PI * 0.5 + 0.35);
+  const smoothArmMag = Math.hypot(armFrontAngle, 0.08);
+  const fForeAngle = armFrontAngle + 0.26 * Math.sin(clamp01(smoothArmMag / 1.4) * Math.PI * 0.5 + 0.35);
   const fHandX = fElbowX + Math.sin(fForeAngle) * fFore;
   const fHandY = fElbowY + Math.cos(fForeAngle) * fFore;
   ctx.lineWidth = 11;
@@ -4264,30 +4309,33 @@ function drawComposed25DBlueprint(
   // 5. READING QURAN SEATED: Character seated beside a glowing lantern with open book radiating light rays!
   if (actor === "reading_quran_seated") {
     const cx = STAGE_CX;
-    const sway = Math.sin(localT * 2.1) * 4;
+    const sway = Math.sin(localT * 1.9) * 4.2;
+    const breath = Math.sin(localT * 2.2 - 0.3) * 2.4;
+    const lanternBreath = 1 + 0.08 * Math.sin(localT * 4.4) + 0.04 * Math.sin(localT * 7.3 + 0.6);
 
-    // Warm lantern on left
+    // Warm flickering lantern on left
     ctx.save();
-    const lg = ctx.createRadialGradient(cx - 175, groundY - 60, 8, cx - 175, groundY - 60, 110);
+    const lg = ctx.createRadialGradient(cx - 175, groundY - 60, 8, cx - 175, groundY - 60, 110 * lanternBreath);
     lg.addColorStop(0, palette.accentGlow);
     lg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = lg;
     ctx.beginPath();
-    ctx.arc(cx - 175, groundY - 60, 110, 0, Math.PI * 2);
+    ctx.arc(cx - 175, groundY - 60, 110 * lanternBreath, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = palette.accent;
     drawRoundedRectPath(ctx, cx - 190, groundY - 76, 30, 54, 8);
     ctx.fill();
 
     // Open glowing book on right + rising golden rays of knowledge
+    const pageLift = Math.sin(localT * 1.9 + 0.5) * 2.5;
     ctx.strokeStyle = palette.accent;
     ctx.lineWidth = 4;
     ctx.shadowColor = palette.accentGlow;
     ctx.shadowBlur = 14;
     ctx.beginPath();
     ctx.moveTo(cx + 30, groundY - 22);
-    ctx.quadraticCurveTo(cx + 75, groundY - 46, cx + 115, groundY - 22);
-    ctx.quadraticCurveTo(cx + 155, groundY - 46, cx + 200, groundY - 22);
+    ctx.quadraticCurveTo(cx + 75, groundY - 46 - pageLift, cx + 115, groundY - 22);
+    ctx.quadraticCurveTo(cx + 155, groundY - 46 - pageLift, cx + 200, groundY - 22);
     ctx.stroke();
     for (let r = -2; r <= 2; r++) {
       ctx.globalAlpha = 0.35 + 0.25 * Math.sin(localT * 3 + r);
@@ -4298,17 +4346,27 @@ function drawComposed25DBlueprint(
       ctx.stroke();
     }
 
-    // Seated faceless 2D character gently swaying while reading
+    // Seated faceless 2D character gently swaying & gesturing softly toward the open Mushaf
     ctx.globalAlpha = appear;
     ctx.fillStyle = silColor;
+    ctx.strokeStyle = silColor;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.beginPath();
     ctx.moveTo(cx - 105, groundY);
-    ctx.quadraticCurveTo(cx - 105, groundY - 98, cx - 45 + sway, groundY - 115);
-    ctx.quadraticCurveTo(cx + 10 + sway, groundY - 95, cx + 15, groundY);
+    ctx.quadraticCurveTo(cx - 105, groundY - 98 - breath * 0.6, cx - 45 + sway, groundY - 115 - breath);
+    ctx.quadraticCurveTo(cx + 10 + sway, groundY - 95 - breath * 0.5, cx + 15, groundY);
     ctx.closePath();
     ctx.fill();
+    // Expressive forearm resting gently toward the illuminated book
+    ctx.lineWidth = 11;
     ctx.beginPath();
-    ctx.arc(cx - 32 + sway * 1.4, groundY - 146, 23, 0, Math.PI * 2);
+    ctx.moveTo(cx - 16 + sway * 0.7, groundY - 96 - breath * 0.5);
+    ctx.lineTo(cx + 12 + sway * 0.5, groundY - 62);
+    ctx.lineTo(cx + 38 + sway * 0.35, groundY - 38 - pageLift * 0.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx - 32 + sway * 1.4, groundY - 146 - breath * 0.8 + Math.sin(localT * 1.9 - 0.4) * 2.2, 23, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
     return;
@@ -4362,8 +4420,10 @@ function drawComposed25DBlueprint(
     const segF = sceneProg * 3;
     const sIdx = Math.min(2, Math.floor(segF));
     const localF = easeInOutCubic(segF - sIdx);
+    const stepClearanceArc = Math.sin(localF * Math.PI) * 14;
     const curX = stepCoords[sIdx].x + (stepCoords[sIdx + 1].x - stepCoords[sIdx].x) * localF;
-    const curY = stepCoords[sIdx].y + (stepCoords[sIdx + 1].y - stepCoords[sIdx].y) * localF;
+    const curY =
+      stepCoords[sIdx].y + (stepCoords[sIdx + 1].y - stepCoords[sIdx].y) * localF - stepClearanceArc;
     const climbBlend = 1 - smooth01((sceneProg - 0.90) / 0.10);
 
     drawArticulated2DCharacter(ctx, {
@@ -4710,13 +4770,14 @@ function drawComposed25DBlueprint(
     ctx.fillRect(wipeX - 180, 360, 270, 840);
     ctx.restore();
 
+    const sweepEase = smooth01(sceneProg);
     drawArticulated2DCharacter(ctx, {
       x: STAGE_CX,
       y: groundY,
       facing: 1,
-      armFrontAngle: 0.35 + easeOutCubic(sceneProg) * 1.65,
-      armBackAngle: -0.25 - easeOutCubic(sceneProg) * 1.4,
-      headNod: -sceneProg * 0.5,
+      armFrontAngle: 0.35 + sweepEase * 1.65 + Math.sin(localT * 2.2) * 0.04,
+      armBackAngle: -0.25 - sweepEase * 1.4 - Math.sin(localT * 2.2) * 0.03,
+      headNod: -sweepEase * 0.5,
       scale: 1.08,
       color: silColor,
       accentGlow: palette.accentGlow,

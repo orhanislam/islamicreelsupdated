@@ -373,10 +373,10 @@ export function drawNurCinemaPack13Scene(
     ctx.fillStyle = "#2E8B9E";
     ctx.fillRect(0, floorY - 80, W, 80);
     ctx.lineWidth = 3;
-    const rippleSpan = W + 220;
+    const chanSpan = W + 240;
     for (let r = 0; r < 5; r++) {
-      const u = ((((r * 260 + tSec * 55) % rippleSpan) + rippleSpan) % rippleSpan) / rippleSpan;
-      const rx = u * rippleSpan - 110;
+      const u = ((((r * 260 + tSec * 55) % chanSpan) + chanSpan) % chanSpan) / chanSpan;
+      const rx = u * chanSpan - 120;
       const sFade = Math.sin(u * Math.PI);
       ctx.strokeStyle = `rgba(225, 250, 255, ${(0.55 * sFade * sFade).toFixed(3)})`;
       ctx.beginPath();

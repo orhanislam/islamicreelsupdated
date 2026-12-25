@@ -1729,12 +1729,13 @@ export function renderSabr2DPack14World(
     ]);
     ctx.save();
 
-    // Background silver rain streaks
+    // Background silver rain streaks (padded off-screen span + positive modulo = zero edge pop)
     ctx.strokeStyle = "rgba(186, 222, 248, 0.28)";
     ctx.lineWidth = 2.5;
+    const rainSpan14 = H + 160;
     for (let r = 0; r < 40; r++) {
       const rx = seeded01(seed + 19, r * 2) * W;
-      const ry = ((seeded01(seed + 19, r * 2 + 1) * H + tSec * (580 + (r % 4) * 90)) % (H + 140)) - 70;
+      const ry = ((((seeded01(seed + 19, r * 2 + 1) * rainSpan14 + tSec * (580 + (r % 4) * 90)) % rainSpan14) + rainSpan14) % rainSpan14) - 80;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 10, ry + 56);

@@ -524,7 +524,7 @@ function enqueue3DShaykhActor(
     },
   });
 
-  // 1. Shoes with C2 grounded swing-phase lift / Kneeling Fold (zero heel-strike/toe-off acceleration kink!)
+  // 1. Shoes with C2 quintic grounded swing-phase lift / Kneeling Fold (zero heel-strike/toe-off acceleration kink!)
   if (!isSitting) {
     const lSwing = isWalking ? Math.max(0, Math.cos(walkP)) : 0;
     const rSwing = isWalking ? Math.max(0, -Math.cos(walkP)) : 0;

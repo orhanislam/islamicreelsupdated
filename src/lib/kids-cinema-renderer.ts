@@ -875,13 +875,13 @@ function drawAtmosphereAndBeams(
     ctx.restore();
   }
 
-  // glow_motes & dust_motes (generous 96px off-screen wrap buffer + C∞ pulse = 0% halo wrap pop!)
+  // glow_motes & dust_motes (generous 96px off-screen wrap buffer > max halo radius + C∞ pulse = 0% edge pop!)
   if ((atmosSet.has("glow_motes") || atmosSet.has("dust_motes")) && dens > 0.02) {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     const isGlow = atmosSet.has("glow_motes");
     const count = Math.min(shot.motes.length, Math.round((isGlow ? 42 : 32) * Math.min(1.5, dens)));
-    const pad = 96;
+    const pad = isGlow ? 88 : 56;
     const spanW = W + pad * 2;
     const spanH = H + pad * 2;
     for (let i = 0; i < count; i++) {
@@ -901,32 +901,33 @@ function drawAtmosphereAndBeams(
     ctx.restore();
   }
 
-  // rain (padded bounds so streaks enter & exit cleanly off-screen)
+  // rain (wide padded bounds so streaks enter & exit cleanly off-screen)
   if (atmosSet.has("rain") && dens > 0.02) {
     const count = Math.min(shot.precip.length, Math.round(130 * Math.min(1.5, dens)));
     ctx.strokeStyle = hexToRgba("#DCE8F8", Math.min(0.55, 0.28 * dens) * alpha);
     ctx.lineWidth = 1.45;
     ctx.beginPath();
-    const spanW = W + 64;
+    const spanW = W + 112;
+    const spanH = H + 128;
     for (let i = 0; i < count; i++) {
       const p = shot.precip[i];
-      const y = ((((p.y + p.vy * tSec) % (H + 96)) + H + 96) % (H + 96)) - 48;
-      const x = ((((p.x + p.vx * tSec) % spanW) + spanW) % spanW) - 32;
+      const y = ((((p.y + p.vy * tSec) % spanH) + spanH) % spanH) - 64;
+      const x = ((((p.x + p.vx * tSec) % spanW) + spanW) % spanW) - 56;
       ctx.moveTo(x, y);
       ctx.lineTo(x + p.vx * 0.028, y + p.vy * 0.028);
     }
     ctx.stroke();
   }
 
-  // snow (padded off-screen wrap buffer so flakes enter & exit smoothly)
+  // snow (wide padded off-screen wrap buffer so flakes enter & exit smoothly)
   if (atmosSet.has("snow") && dens > 0.02) {
     const count = Math.min(shot.precip.length, Math.round(85 * Math.min(1.5, dens)));
-    const spanW = W + 48;
-    const spanH = H + 48;
+    const spanW = W + 96;
+    const spanH = H + 96;
     for (let i = 0; i < count; i++) {
       const p = shot.precip[i];
-      const x = ((((p.x + Math.sin(tSec * 0.9 + p.phase) * 28) % spanW) + spanW) % spanW) - 24;
-      const y = ((((p.y + (48 + (i % 5) * 14) * tSec) % spanH) + spanH) % spanH) - 24;
+      const x = ((((p.x + Math.sin(tSec * 0.9 + p.phase) * 28) % spanW) + spanW) % spanW) - 48;
+      const y = ((((p.y + (48 + (i % 5) * 14) * tSec) % spanH) + spanH) % spanH) - 48;
       ctx.fillStyle = `rgba(245,250,255,${(p.a * 0.85 * alpha).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(x, y, p.r * 1.3, 0, Math.PI * 2);
@@ -934,16 +935,16 @@ function drawAtmosphereAndBeams(
     }
   }
 
-  // leaves & petals (padded off-screen wrap buffer + organic 3D flutter tilt & oscillation)
+  // leaves & petals (wide padded off-screen wrap buffer + organic 3D flutter tilt & oscillation)
   if ((atmosSet.has("leaves") || atmosSet.has("petals")) && dens > 0.02) {
     const isPetals = atmosSet.has("petals");
     const count = Math.min(shot.foliage.length, Math.round(28 * Math.min(1.5, dens)));
-    const spanW = W + 64;
-    const spanH = H + 64;
+    const spanW = W + 112;
+    const spanH = H + 112;
     for (let i = 0; i < count; i++) {
       const p = shot.foliage[i];
-      const x = ((((p.x + p.vx * tSec + Math.sin(tSec * 1.3 + p.phase) * 34) % spanW) + spanW) % spanW) - 32;
-      const y = ((((p.y + p.vy * tSec) % spanH) + spanH) % spanH) - 32;
+      const x = ((((p.x + p.vx * tSec + Math.sin(tSec * 1.3 + p.phase) * 34) % spanW) + spanW) % spanW) - 56;
+      const y = ((((p.y + p.vy * tSec) % spanH) + spanH) % spanH) - 56;
       const col = isPetals
         ? i % 2 === 0
           ? "#FFD1DF"
@@ -978,17 +979,40 @@ function drawFacelessSilhouette(
   if (spec.symbolicOnly || spec.shotType === "detail") return;
   const hy = shot.timed.plate.layout.horizonY01 * H;
   const baseY = Math.min(H - 470, hy + 210);
-  // Organic C∞ breathing, gentle weight shift, subtle contemplation head drift & soft robe hem wind sway
-  const breath = Math.sin(localT * 1.65) * (2.6 + voiceEnergy * 1.6);
+  // Organic C∞ dual-harmonic breathing, gentle weight shift, subtle contemplation head drift & delayed robe hem sway
+  const breath = Math.sin(localT * 1.65) * (2.6 + voiceEnergy * 1.6) + Math.sin(localT * 0.82 + 0.6) * 0.9;
   const weightShift = Math.sin(localT * 0.58) * 7.5;
   const robeSway = Math.sin(localT * 1.15 - 0.65) * 5.2;
+  const sleeveSway = Math.sin(localT * 1.35 - 0.45) * 3.6;
   const headDriftX = Math.sin(localT * 0.72 + 0.4) * 3.8;
   const headNodY = Math.sin(localT * 1.05 + 0.2) * 2.8 - breath * 0.65;
   const x = W * 0.5 + weightShift;
   const col = mixHex(spec.palette.near, "#000000", 0.45);
   ctx.save();
   ctx.globalAlpha = alpha * 0.95;
+
+  // Soft grounded contact shadow responding subtly to breathing & weight shift
+  ctx.fillStyle = `rgba(0,0,0,${(0.32 * alpha).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(x + robeSway * 0.35, baseY + 4, 46, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = col;
+  // Subtle contemplative back-view sleeve shoulders gently lifting with breath
+  ctx.beginPath();
+  ctx.moveTo(x - 31 - breath * 0.25, baseY - 166 - breath);
+  ctx.quadraticCurveTo(x - 50 - breath * 0.4, baseY - 134 - breath * 0.5, x - 44 + sleeveSway, baseY - 96);
+  ctx.quadraticCurveTo(x - 35, baseY - 96, x - 33, baseY - 128);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x + 31 + breath * 0.25, baseY - 166 - breath);
+  ctx.quadraticCurveTo(x + 50 + breath * 0.4, baseY - 134 - breath * 0.5, x + 44 + sleeveSway, baseY - 96);
+  ctx.quadraticCurveTo(x + 35, baseY - 96, x + 33, baseY - 128);
+  ctx.closePath();
+  ctx.fill();
+
+  // Flowing back-view robe torso
   ctx.beginPath();
   ctx.moveTo(x - 38 + robeSway * 0.6, baseY);
   ctx.quadraticCurveTo(x - 45 - breath * 0.35 + robeSway * 0.3, baseY - 120, x - 31 - breath * 0.25, baseY - 170 - breath);
@@ -1040,10 +1064,11 @@ function applyShotGrading(
   shot: DecodedShot,
   ctrl: KidsCinemaShotControls,
   tSec: number,
-  paletteOverride?: { near: string; accent: string },
+  blendedPalette?: { near: string; accent: string },
+  scrimAlpha = 1,
 ) {
-  const nearCol = paletteOverride?.near ?? shot.timed.spec.palette.near;
-  const accentCol = paletteOverride?.accent ?? shot.timed.spec.palette.accent;
+  const nearCol = blendedPalette?.near ?? shot.timed.spec.palette.near;
+  const accentCol = blendedPalette?.accent ?? shot.timed.spec.palette.accent;
 
   // 1. Warmth (-1 cool moonlight .. +1 warm amber)
   if (Math.abs(ctrl.warmth) > 0.01) {
@@ -1084,7 +1109,7 @@ function applyShotGrading(
     ctx.restore();
   }
 
-  // 3. Vignette (0..1) + subtle top/bottom cinema title/subtitle readability scrims
+  // 3. Vignette (0..1) + smoothly blended top/bottom cinema title/subtitle readability scrims (0% p=0.5 flash!)
   if (ctrl.vignette > 0.01) {
     const cx = ctrl.focusX01 * W;
     const cy = ctrl.focusY01 * H;
@@ -1094,18 +1119,18 @@ function applyShotGrading(
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }
-  if (shot.timed.plate.source !== "procedural") {
+  if (scrimAlpha > 0.005) {
     const topScrim = ctx.createLinearGradient(0, 0, 0, H * 0.28);
-    topScrim.addColorStop(0, "rgba(3, 6, 14, 0.72)");
-    topScrim.addColorStop(0.62, "rgba(3, 6, 14, 0.34)");
+    topScrim.addColorStop(0, `rgba(3, 6, 14, ${(0.72 * scrimAlpha).toFixed(3)})`);
+    topScrim.addColorStop(0.62, `rgba(3, 6, 14, ${(0.34 * scrimAlpha).toFixed(3)})`);
     topScrim.addColorStop(1, "rgba(3, 6, 14, 0)");
     ctx.fillStyle = topScrim;
     ctx.fillRect(0, 0, W, H * 0.28);
 
     const botScrim = ctx.createLinearGradient(0, H * 0.68, 0, H);
     botScrim.addColorStop(0, "rgba(3, 6, 14, 0)");
-    botScrim.addColorStop(0.45, "rgba(3, 6, 14, 0.44)");
-    botScrim.addColorStop(1, "rgba(3, 6, 14, 0.82)");
+    botScrim.addColorStop(0.45, `rgba(3, 6, 14, ${(0.44 * scrimAlpha).toFixed(3)})`);
+    botScrim.addColorStop(1, `rgba(3, 6, 14, ${(0.82 * scrimAlpha).toFixed(3)})`);
     ctx.fillStyle = botScrim;
     ctx.fillRect(0, H * 0.68, W, H * 0.32);
   }
@@ -1234,7 +1259,14 @@ function renderShotWithTransition(
       drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
       const cx = ctrl.focusX01 * W;
       const cy = ctrl.focusY01 * H;
-      const maxR = Math.hypot(W, H) * 0.85;
+      // Exact max distance to all 4 canvas corners guarantees 100% coverage before p=1 (0% corner pop!)
+      const maxR =
+        Math.max(
+          Math.hypot(cx, cy),
+          Math.hypot(W - cx, cy),
+          Math.hypot(cx, H - cy),
+          Math.hypot(W - cx, H - cy),
+        ) + 16;
       const r = maxR * e;
       if (r > 0.5) {
         ctx.save();
@@ -1278,6 +1310,7 @@ function renderShotWithTransition(
       const maxR = Math.hypot(W, H) * 0.72;
       const baseR = maxR * e;
       if (baseR > 0.5) {
+        const onsetA = easeInOut(clamp01(p / 0.16));
         ctx.save();
         ctx.beginPath();
         for (let k = 0; k < 5; k++) {
@@ -1288,7 +1321,7 @@ function renderShotWithTransition(
           ctx.arc(bx, by, baseR * 0.78, 0, Math.PI * 2);
         }
         ctx.clip();
-        drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
+        drawShot(ctx, decoded, shot, tSec, voiceEnergy, onsetA);
         ctx.restore();
       }
       break;
@@ -1355,19 +1388,23 @@ export function renderKidsCinemaFrame(params: {
 
   renderShotWithTransition(ctx, decoded, prev, shot, p, safeT, voiceEnergy);
   const nextCtrl = clampShotControls(shot.timed.spec.controls);
-  const gradeT = easeInOut(p);
+  const easeP = easeInOut(p);
   const blendedCtrl =
     prev && p < 1
-      ? lerpShotControls(clampShotControls(prev.timed.spec.controls), nextCtrl, gradeT)
+      ? lerpShotControls(clampShotControls(prev.timed.spec.controls), nextCtrl, easeP)
       : nextCtrl;
+  // C2 smooth palette & scrim crossfade across transitions (eliminates p=0.5 color/vignette snap!)
   const blendedPalette =
     prev && p < 1
       ? {
-          near: mixHex(prev.timed.spec.palette.near, shot.timed.spec.palette.near, gradeT),
-          accent: mixHex(prev.timed.spec.palette.accent, shot.timed.spec.palette.accent, gradeT),
+          near: mixHex(prev.timed.spec.palette.near, shot.timed.spec.palette.near, easeP),
+          accent: mixHex(prev.timed.spec.palette.accent, shot.timed.spec.palette.accent, easeP),
         }
       : undefined;
-  applyShotGrading(ctx, shot, blendedCtrl, safeT, blendedPalette);
+  const prevScrim = prev && prev.timed.plate.source !== "procedural" ? 1 : 0;
+  const nextScrim = shot.timed.plate.source !== "procedural" ? 1 : 0;
+  const scrimAlpha = prev && p < 1 ? prevScrim + (nextScrim - prevScrim) * easeP : nextScrim;
+  applyShotGrading(ctx, shot, blendedCtrl, safeT, blendedPalette, scrimAlpha);
 
   ctx.restore();
   return { shotIndex: shot.timed.spec.shotIndex, palette: shot.worldPalette };

@@ -636,7 +636,7 @@ export function drawNurCinemaPack4Scene(
       const ry = 1065 + r * 36;
       const u = ((((r * 170 + tSec * 85) % shimmerSpan) + shimmerSpan) % shimmerSpan) / shimmerSpan;
       const rx = u * shimmerSpan - 120;
-      const shimmerAlpha = Math.sin(u * Math.PI) * 0.56;
+      const shimmerAlpha = Math.sin(u * Math.PI) * 0.54;
       ctx.strokeStyle = `rgba(230, 248, 255, ${shimmerAlpha.toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();

@@ -38,15 +38,8 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-function seededRand(seed: number): () => number {
-  let s = (Math.abs(Math.floor(seed)) % 2147483647) || 1234567;
-  return () => {
-    s = (s * 48271) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-}
-
-function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
+/** C1-continuous uniform Catmull-Rom cubic interpolation (eliminates piecewise-linear subframe velocity corners). */
+function catmullRom1D(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const t2 = t * t;
   const t3 = t2 * t;
   return (
@@ -56,6 +49,14 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
       (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
       (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
   );
+}
+
+function seededRand(seed: number): () => number {
+  let s = (Math.abs(Math.floor(seed)) % 2147483647) || 1234567;
+  return () => {
+    s = (s * 48271) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
 }
 
 /**
@@ -147,13 +148,18 @@ export function sampleShatteringChainsPhysics(params: {
   const f1 = baked[i1];
   const f2 = baked[i2];
   const f3 = baked[i3];
-  return f1.map((a, idx) => ({
-    x: catmullRom(f0[idx].x, a.x, f2[idx].x, f3[idx].x, frac),
-    y: catmullRom(f0[idx].y, a.y, f2[idx].y, f3[idx].y, frac),
-    angle: catmullRom(f0[idx].angle, a.angle, f2[idx].angle, f3[idx].angle, frac),
-    w: a.w,
-    h: a.h,
-  }));
+  return f1.map((a, idx) => {
+    const p0 = f0[idx];
+    const p2 = f2[idx];
+    const p3 = f3[idx];
+    return {
+      x: catmullRom1D(p0.x, a.x, p2.x, p3.x, frac),
+      y: catmullRom1D(p0.y, a.y, p2.y, p3.y, frac),
+      angle: catmullRom1D(p0.angle, a.angle, p2.angle, p3.angle, frac),
+      w: a.w,
+      h: a.h,
+    };
+  });
 }
 
 /**
@@ -195,7 +201,7 @@ export function sampleFallingLeafPhysics(params: {
         x: flutterForceX + guideForceX,
         y: -liftWave * 0.00006,
       });
-      // Couple leaf bank angle to true Matter.js lateral velocity via C∞ tanh (0 clamp knee) + harmonic flutter
+      // C∞ smooth hyperbolic bank angle coupled to true Matter.js lateral velocity (0% clamp kink!)
       const velBank = 0.42 * Math.tanh((leaf.velocity.x * 0.14) / 0.42);
       const swayAngle = velBank * 0.65 + Math.sin(u * Math.PI * 3.5) * 0.32 - 0.1;
       rawPts.push({
@@ -238,9 +244,9 @@ export function sampleFallingLeafPhysics(params: {
   const p2 = baked[i2];
   const p3 = baked[i3];
   return {
-    x: catmullRom(p0.x, p1.x, p2.x, p3.x, frac),
-    y: catmullRom(p0.y, p1.y, p2.y, p3.y, frac),
-    angle: catmullRom(p0.angle, p1.angle, p2.angle, p3.angle, frac),
+    x: catmullRom1D(p0.x, p1.x, p2.x, p3.x, frac),
+    y: catmullRom1D(p0.y, p1.y, p2.y, p3.y, frac),
+    angle: catmullRom1D(p0.angle, p1.angle, p2.angle, p3.angle, frac),
   };
 }
 
@@ -330,7 +336,7 @@ function sampleLanternBakedSubframe(baked: number[][], rawFrame: number): number
   const p1 = baked[i1];
   const p2 = baked[i2];
   const p3 = baked[i3];
-  return p1.map((ang, idx) => catmullRom(p0[idx], ang, p2[idx], p3[idx], frac));
+  return p1.map((ang, idx) => catmullRom1D(p0[idx], ang, p2[idx], p3[idx], frac));
 }
 
 /**
