@@ -598,9 +598,14 @@ function easeOut(t: number): number {
   const u = 1 - clamp01(t);
   return 1 - u * u * u;
 }
+/** C2-continuous quintic ease-in-out (zero acceleration discontinuity at x=0, 0.5, 1). */
 function easeInOut(t: number): number {
   const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+function smooth01(t: number): number {
+  const x = clamp01(t);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 function easeOutBack(t: number): number {
   const x = clamp01(t);
@@ -1315,14 +1320,15 @@ export function createLive2DCanvasApi(
     const midY = Math.min(y1, y2) - 55;
     ctx.save();
     for (let i = 0; i < n; i++) {
-      const frac = ((i / n) + t * 0.35) % 1;
+      const frac = (((i / n) + t * 0.35) % 1 + 1) % 1;
       if (frac > pr) continue;
       const u = frac;
+      const tipFade = pr < 0.99 ? smooth01((pr - frac) / 0.08) : 1;
       const inv = 1 - u;
       const sx = inv * inv * x1 + 2 * inv * u * midX + u * u * x2 + Math.sin(u * 10 + i) * 7;
       const sy = inv * inv * y1 + 2 * inv * u * midY + u * u * y2;
       const r = (2.4 + (i % 3) * 1.4) * (1 - u * 0.35);
-      ctx.globalAlpha = Math.sin(u * Math.PI) * 0.92;
+      ctx.globalAlpha = Math.sin(u * Math.PI) * tipFade * 0.92;
       ctx.fillStyle = i % 3 === 0 ? "#FFFDF2" : color || pal.accent;
       ctx.beginPath();
       ctx.arc(sx, sy, r, 0, Math.PI * 2);
@@ -1459,12 +1465,13 @@ export function createLive2DCanvasApi(
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(s * pulse, s * pulse);
-    // Concentric expanding Sakina (tranquility) rings
-    if (c > 0.25) {
+    // Concentric expanding Sakina (tranquility) rings (C2 smooth threshold + birth fade = 0% pop!)
+    const ringGate = smooth01((c - 0.18) / 0.18);
+    if (ringGate > 0.005) {
       for (let ring = 0; ring < 2; ring++) {
         const rp = ((t * 0.55 + ring * 0.5) % 1 + 1) % 1;
         ctx.strokeStyle = pal.accent;
-        ctx.globalAlpha = (1 - rp) * c * 0.48;
+        ctx.globalAlpha = smooth01(rp / 0.14) * (1 - rp) * ringGate * c * 0.48;
         ctx.lineWidth = 2.2 * (1 - rp * 0.5);
         ctx.beginPath();
         ctx.arc(0, 0, 34 + rp * 48, 0, Math.PI * 2);
@@ -3704,7 +3711,7 @@ export function createLive2DCanvasApi(
       const f = ((t * 0.55 + i / n) % 1 + 1) % 1;
       const rx = 20 + f * maxRadius;
       const ry = rx * 0.34; // 3D perspective foreshortening!
-      ctx.globalAlpha = (1 - f) * clamp01(alpha);
+      ctx.globalAlpha = smooth01(f / 0.14) * (1 - f) * clamp01(alpha);
       ctx.lineWidth = 3.4 * (1 - f * 0.55);
       ctx.beginPath();
       ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
@@ -4005,15 +4012,16 @@ export function createLive2DCanvasApi(
     ctx.arc(cx, y, r, Math.PI * (1.5 - 0.42 * Math.max(0.22, cl)), Math.PI * (1.5 + 0.42 * Math.max(0.22, cl)));
     ctx.stroke();
 
-    // 4. Ascending luminous golden light pearls rising from the horizon arc
+    // 4. Ascending luminous golden light pearls rising from the horizon arc (C∞ sine fade = 0% wrap pop!)
     ctx.shadowBlur = 0;
     for (let i = 0; i < 9; i++) {
       const ang = Math.PI * (1.16 + (i / 8) * 0.68);
-      const lift = ((t * 28 + i * 19) % 85) * (0.4 + cl * 0.6);
+      const u = ((((t * 28 + i * 19) % 85) + 85) % 85) / 85;
+      const lift = u * 85 * (0.4 + cl * 0.6);
       const px = cx + Math.cos(ang) * (r + 8 + lift);
       const py = y + Math.sin(ang) * (r + 8 + lift);
       ctx.fillStyle = i % 2 === 0 ? "#FFFDF5" : pal.accent;
-      ctx.globalAlpha = (1 - lift / 90) * (0.45 + cl * 0.45);
+      ctx.globalAlpha = Math.sin(u * Math.PI) * (0.45 + cl * 0.45);
       ctx.beginPath();
       ctx.arc(px, py, 2.8 + (i % 3) * 1.1, 0, Math.PI * 2);
       ctx.fill();
@@ -4042,8 +4050,8 @@ export function createLive2DCanvasApi(
       ctx.quadraticCurveTo(x + spreadX * 0.75 - sway * 0.5, y - rayH * 0.5, x + spreadX + sway, y - rayH);
       ctx.stroke();
 
-      // Ascending golden light pearl riding up each prayer stream
-      const orbU = (t * 0.55 + (i + 2) * 0.21) % 1;
+      // Ascending golden light pearl riding up each prayer stream (positive modulo safe)
+      const orbU = (((t * 0.55 + (i + 2) * 0.21) % 1) + 1) % 1;
       const ox = lerp(x + spreadX * 0.25, x + spreadX + sway, orbU);
       const oy = y - rayH * orbU;
       ctx.fillStyle = color;
