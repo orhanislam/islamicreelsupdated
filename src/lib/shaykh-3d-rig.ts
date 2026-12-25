@@ -417,12 +417,16 @@ function enqueueRealistic3DProps(
           ctx.lineTo(wBot.x, wBot.y);
           ctx.stroke();
 
-          const ripR = (0.06 + ((tSec * 0.45) % 0.16)) * wBot.s;
-          ctx.strokeStyle = "rgba(224, 242, 254, 0.58)";
-          ctx.lineWidth = Math.max(1, 0.006 * wBot.s);
-          ctx.beginPath();
-          ctx.ellipse(wBot.x, wBot.y, ripR, ripR * 0.32, 0, 0, Math.PI * 2);
-          ctx.stroke();
+          for (let r = 0; r < 2; r++) {
+            const uR = ((tSec * 1.15 + r * 0.5) % 1 + 1) % 1;
+            const ripR = (0.05 + uR * 0.17) * wBot.s;
+            const ripAlpha = Math.sin(uR * Math.PI) * 0.62;
+            ctx.strokeStyle = `rgba(224, 242, 254, ${ripAlpha.toFixed(3)})`;
+            ctx.lineWidth = Math.max(1, (0.0065 - uR * 0.002) * wBot.s);
+            ctx.beginPath();
+            ctx.ellipse(wBot.x, wBot.y, ripR, ripR * 0.32, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         },
       });
     }
@@ -459,7 +463,7 @@ function enqueue3DShaykhActor(
   const step = isWalking ? Math.sin(walkP) * 0.14 : 0;
   // C∞ smooth double-frequency walk bob (replaces V-kinked Math.abs(Math.cos(walkP)))
   const bob = isWalking
-    ? (0.5 - 0.5 * Math.cos(walkP * 2)) * 0.020
+    ? (0.5 - 0.5 * Math.cos(walkP * 2)) * 0.022
     : Math.sin(tSec * 1.6) * 0.006;
   const sitDrop = isSitting ? -0.42 : 0;
 
@@ -474,6 +478,8 @@ function enqueue3DShaykhActor(
     bow = 0.03 + smoothWave(tSec * 0.85 - 0.7) * 0.12;
   } else if (isSitting || action === "perform_wudu") {
     bow = 0.14 + Math.sin(tSec * 1.2) * 0.018;
+  } else if (isWalking) {
+    bow = 0.04 + Math.sin(walkP * 2) * 0.012;
   }
 
   const cb = Math.cos(bow);
@@ -520,14 +526,16 @@ function enqueue3DShaykhActor(
     },
   });
 
-  // 1. Shoes / Kneeling Fold
+  // 1. Shoes with grounded swing-phase lift / Kneeling Fold
   if (!isSitting) {
+    const lSwing = isWalking ? Math.max(0, Math.cos(walkP)) : 0;
+    const rSwing = isWalking ? Math.max(0, -Math.cos(walkP)) : 0;
     [
-      { sx: -0.092, sz: step },
-      { sx: 0.092, sz: -step },
+      { sx: -0.092, sz: step, lift: lSwing * lSwing * 0.044, pitch: isWalking ? -Math.cos(walkP) * 0.015 : 0 },
+      { sx: 0.092, sz: -step, lift: rSwing * rSwing * 0.044, pitch: isWalking ? Math.cos(walkP) * 0.015 : 0 },
     ].forEach((lg) => {
-      const fA = proj(...wPt(lg.sx, 0.04, lg.sz - 0.03));
-      const fB = proj(...wPt(lg.sx, 0.035, lg.sz + 0.09));
+      const fA = proj(...wPt(lg.sx, 0.04 + lg.lift - lg.pitch, lg.sz - 0.03));
+      const fB = proj(...wPt(lg.sx, 0.035 + lg.lift + lg.pitch, lg.sz + 0.09));
       queue.push({
         z: (fA.z + fB.z) * 0.5,
         draw: () => drawShadedCapsule(ctx, fA, 0.056, fB, 0.048, "#2B303C", "#181C24", "#0B0D12"),

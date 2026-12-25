@@ -676,7 +676,7 @@ function drawAtmosphereAndBeams(
     }
   }
 
-  // shooting_star (smooth sine ignition + trail fade = 0% cycle=0 pop!)
+  // shooting_star (smooth sine ignition + tail elongation + fade = 0% cycle=0 pop!)
   if (atmosSet.has("shooting_star") && dens > 0.05) {
     const cycle = (((tSec * 0.35 + shot.beamX) % 1) + 1) % 1;
     if (cycle < 0.38) {
@@ -875,7 +875,7 @@ function drawAtmosphereAndBeams(
     ctx.restore();
   }
 
-  // glow_motes & dust_motes (padded bounds + C∞ pulse = 0% edge teleport pop!)
+  // glow_motes & dust_motes (padded off-screen wrap buffer + C∞ pulse = 0% edge teleport pop!)
   if ((atmosSet.has("glow_motes") || atmosSet.has("dust_motes")) && dens > 0.02) {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
@@ -885,10 +885,8 @@ function drawAtmosphereAndBeams(
     const spanH = H + 96;
     for (let i = 0; i < count; i++) {
       const p = shot.motes[i];
-      const ux = ((((p.x + p.vx * tSec + Math.sin(tSec * 0.8 + p.phase) * 20) % spanW) + spanW) % spanW) / spanW;
-      const uy = ((((p.y + p.vy * tSec) % spanH) + spanH) % spanH) / spanH;
-      const x = ux * spanW - 48;
-      const y = uy * spanH - 48;
+      const x = ((((p.x + p.vx * tSec + Math.sin(tSec * 0.8 + p.phase) * 20) % spanW) + spanW) % spanW) - 48;
+      const y = ((((p.y + p.vy * tSec) % spanH) + spanH) % spanH) - 48;
       const glowWave = 0.5 + 0.5 * Math.sin(tSec * 1.9 + p.phase);
       const pulse = isGlow ? 0.35 + 0.65 * glowWave * glowWave + voiceEnergy * 0.2 : 0.55;
       const r = isGlow ? p.r * 2.3 : p.r * 1.1;
@@ -919,7 +917,7 @@ function drawAtmosphereAndBeams(
     ctx.stroke();
   }
 
-  // snow (padded bounds so flakes enter & exit smoothly off-screen)
+  // snow (padded off-screen wrap buffer so flakes enter & exit smoothly)
   if (atmosSet.has("snow") && dens > 0.02) {
     const count = Math.min(shot.precip.length, Math.round(85 * Math.min(1.5, dens)));
     const spanW = W + 48;
@@ -935,7 +933,7 @@ function drawAtmosphereAndBeams(
     }
   }
 
-  // leaves & petals (padded bounds + organic flutter oscillation)
+  // leaves & petals (padded off-screen wrap buffer + organic 3D flutter tilt & oscillation)
   if ((atmosSet.has("leaves") || atmosSet.has("petals")) && dens > 0.02) {
     const isPetals = atmosSet.has("petals");
     const count = Math.min(shot.foliage.length, Math.round(28 * Math.min(1.5, dens)));
@@ -952,12 +950,13 @@ function drawAtmosphereAndBeams(
         : i % 2 === 0
           ? "#E07A2E"
           : "#F2B84B";
+      const flutter = 0.52 + 0.24 * Math.sin(tSec * 2.6 + p.phase);
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(p.rot + tSec * 1.4 + Math.sin(tSec * 2.6 + p.phase) * 0.35);
       ctx.fillStyle = hexToRgba(col, p.a * alpha);
       ctx.beginPath();
-      ctx.ellipse(0, 0, p.r, p.r * 0.52, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, p.r, p.r * flutter, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

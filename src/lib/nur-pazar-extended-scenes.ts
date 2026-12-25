@@ -538,7 +538,7 @@ export function drawExtendedNurCinemaScene(
       ctx.fillRect(x + 42, 740, 236, 460);
     }
 
-    // Soft snow flakes (padded horizontal wrap + smooth vertical sine fade = 0% 60fps wrap pop)
+    // Soft snow flakes (padded horizontal wrap + breeze sway + smooth vertical sine fade = 0% 60fps wrap pop)
     for (let i = 0; i < 36; i++) {
       const yPhase = ((seeded01(19, i * 2 + 1) + (tSec * (55 + (i % 4) * 18)) / (floorY + 30)) % 1 + 1) % 1;
       const sx =

@@ -140,19 +140,23 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
   const camDist =
     beat.cameraMove === "dolly_in"
       ? interpolate(smoothP, [0, 1], [3.35, 2.75], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
-      : beat.cameraMove === "dolly_out"
-        ? interpolate(smoothP, [0, 1], [2.82, 3.32], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      : beat.cameraMove === "push_reveal"
+        ? interpolate(smoothP, [0, 1], [2.78, 3.36], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
         : 3.1 + Math.sin(tSec * 0.35) * 0.05;
 
+  const craneRiseY =
+    beat.cameraMove === "crane_rise"
+      ? interpolate(smoothP, [0, 1], [-0.14, 0.24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      : 0;
   const camBreathY = Math.sin(tSec * 0.9) * 0.022;
   const camPos: [number, number, number] = [
     Math.sin(camOrbit) * camDist,
-    1.46 + camBreathY,
+    1.46 + craneRiseY + camBreathY,
     -0.65 + Math.cos(camOrbit) * camDist,
   ];
   const lookAtTarget: [number, number, number] = [
     Math.sin(camOrbit * 0.4) * 0.08,
-    1.05 + camBreathY * 0.5,
+    1.05 + craneRiseY * 0.35 + camBreathY * 0.5,
     -0.65,
   ];
 

@@ -32,6 +32,8 @@ import {
   buildWalkPoseRig,
   computeSkeleton,
   POSE_STAND_IDLE,
+  renderRealActionScene,
+  type RealActionId,
 } from "../real-action-animator";
 import {
   computeChoreographySkeletons,
@@ -836,8 +838,148 @@ async function run() {
     );
   }
 
-  // 9. Verify Real-Action walk C∞ smoothness + shortest-arc IK, Sabr Stories expressive choreographies,
-  //    Noor camera shot grammar continuity, Living Worlds & Pack 7 60fps fixes, and Shaykh 3D rig resilience
+  // 9. Verify real-action-animator pose-transition continuity, shaykh-3d-rig 60fps gait/wudu smoothness,
+  //    Sabr pack 7 pond/gate continuity & Nur Pazar pack 3/4 wrap-pop fixes
+  {
+    const testMotionPal: any = {
+      id: "emerald_gold",
+      isLight: false,
+      accent: "#F5C76B",
+      accentSecondary: "#34D399",
+      accentGlow: "rgba(245, 199, 107, 0.45)",
+      warningColor: "#EF4444",
+      cardBg: "#111827",
+      cardBorder: "#334155",
+      strokeDim: "#475569",
+      textPrimary: "#F8FAFC",
+      textMuted: "#94A3B8",
+      silhouette: "#0F172A",
+      silhouetteRim: "#F5C76B",
+    };
+
+    const realActionIds: RealActionId[] = [
+      "give_sadaqah",
+      "carry_burden_to_relief",
+      "break_sin_chains",
+      "unlock_open_door",
+      "climb_ascending_steps",
+      "reconcile_two_brothers",
+      "secret_sadaqah_night",
+      "honor_parents_care",
+      "symbolic_rain_revival",
+      "shield_deflect_trials",
+    ];
+    let worstRealDiff = 0;
+    let worstRealName = "";
+    for (const action of realActionIds) {
+      let prev: Uint8ClampedArray | null = null;
+      let maxDiff = 0;
+      const totalFrames = 90; // 30fps over 3.0s across all phase boundaries
+      for (let f = 0; f <= totalFrames; f++) {
+        const p = f / totalFrames;
+        ctx.fillStyle = "#080D16";
+        ctx.fillRect(0, 0, 1080, 1920);
+        renderRealActionScene(ctx, {
+          action,
+          p,
+          localT: p * 3.0,
+          voiceEnergy: 0.45,
+          palette: testMotionPal,
+          sceneAlpha: 1,
+          overlayMode: "blender_grounded",
+          characterStyle: "cinema_silhouette",
+        });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+        if (prev) {
+          const d = meanAbsDiff(prev, cur);
+          if (d > maxDiff) maxDiff = d;
+        }
+        prev = cur;
+      }
+      assert.ok(
+        maxDiff < 2.2,
+        `Expected 0 pose-teleport/wrap pops in real-action-animator "${action}" (< 2.2), got ${maxDiff.toFixed(2)}`,
+      );
+      if (maxDiff > worstRealDiff) {
+        worstRealDiff = maxDiff;
+        worstRealName = action;
+      }
+    }
+
+    // 9b. Shaykh 3D rig 60fps continuity (walk_lantern_sabr, salah_ruku_sujood, perform_wudu, dua_and_khushu)
+    let worstShaykhDiff = 0;
+    for (const spoken of [
+      "Ходим със сабр и фенер в тъмнината",
+      "Кланяме се в намаз и суджуд",
+      "Правим абдест с чиста вода на шадравана",
+      "Вдигаме ръце в дуа с хушу",
+    ]) {
+      let prev: Uint8ClampedArray | null = null;
+      let maxDiff = 0;
+      for (let f = 0; f <= 90; f++) {
+        const t = f / 60;
+        ctx.fillStyle = "#0B111C";
+        ctx.fillRect(0, 0, 1080, 1920);
+        renderShaykh3DStoryLayer({
+          ctx,
+          canvasW: 1080,
+          canvasH: 1920,
+          spokenText: spoken,
+          localSec: t,
+          alpha: 1,
+        });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+        if (prev) {
+          const d = meanAbsDiff(prev, cur);
+          if (d > maxDiff) maxDiff = d;
+        }
+        prev = cur;
+      }
+      assert.ok(
+        maxDiff < 1.8,
+        `Expected silky 60fps Shaykh 3D rig continuity (< 1.8) for "${spoken}", got ${maxDiff.toFixed(2)}`,
+      );
+      if (maxDiff > worstShaykhDiff) worstShaykhDiff = maxDiff;
+    }
+
+    // 9c. Sabr Pack 7 pond ripples & iron gate + Nur Pazar Pack 3/4 leaves & tea steam 60fps continuity
+    const pondMax = checkWorld60fps("sabr_raindrops_on_still_pond_golden_rings", 200, 1200);
+    const gateMax = checkWorld60fps("sabr_heavy_iron_gate_unbolting_to_orchard_dawn", 200, 1200);
+    assert.ok(pondMax < 1.8, `Expected smooth Pack 7 still pond ripples (< 1.8), got ${pondMax.toFixed(2)}`);
+    assert.ok(gateMax < 2.2, `Expected smooth Pack 7 iron gate opening (< 2.2), got ${gateMax.toFixed(2)}`);
+
+    const checkNurScene60fps = (sceneId: NurCinemaShotPlan["sceneId"]) => {
+      let prev: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      const shots: NurCinemaShotPlan[] = [{
+        shotIndex: 0, startSec: 0, endSec: 3.0,
+        sceneId, actionId: "apply_rollon_golden_aura",
+        framing: "medium_knee_up", outfitId: "olive_cream", hasKufi: false,
+        cameraZoomStart: 1.0, cameraZoomEnd: 1.0,
+      }];
+      for (let f = 0; f <= 90; f++) {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderNurCinemaStoryFrame({ ctx, shots, tSec: f / 30, voiceEnergy: 0.35, displayFont: "sans-serif" });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+        if (prev) maxD = Math.max(maxD, meanAbsDiff(prev, cur));
+        prev = cur;
+      }
+      return maxD;
+    };
+    const autumnMax = checkNurScene60fps("autumn_brick_campus_arcade");
+    const teaMax = checkNurScene60fps("specialty_tea_ceramics_bar");
+    assert.ok(autumnMax < 2.2, `Expected smooth Pack 3 autumn leaves (< 2.2), got ${autumnMax.toFixed(2)}`);
+    assert.ok(teaMax < 1.8, `Expected smooth Pack 4 tea bar steam (< 1.8), got ${teaMax.toFixed(2)}`);
+    console.log(
+      `  • Real-action-animator (worst=${worstRealName}:${worstRealDiff.toFixed(2)}), Shaykh 3D (${worstShaykhDiff.toFixed(2)}), Pack 7 (pond=${pondMax.toFixed(2)}, gate=${gateMax.toFixed(2)}) & Nur Pack 3/4 (autumn=${autumnMax.toFixed(2)}, tea=${teaMax.toFixed(2)}) 60fps verified ... OK`,
+    );
+  }
+
+  // 10. Verify Real-Action walk C∞ smoothness + shortest-arc IK, Sabr Stories expressive choreographies,
+  //     Noor camera shot grammar continuity, Living Worlds & Pack 7 60fps fixes, and Shaykh 3D rig resilience
   {
     // 9a. buildWalkPoseRig C∞ smoothness (0 knee/foot C0 kinks) + shortest-arc IK wrap protection
     let prevW: Array<{ x: number; y: number }> | null = null;
