@@ -1316,17 +1316,16 @@ function renderSceneRainStormMercy(
     const c = clamp01(v);
     return c * c * c * (c * (c * 6 - 15) + 10);
   };
-  const parting01 = Math.max(
-    beat.weather === "parting_storm_sunbeam" ? 1 : 0,
-    smoother01((p - 0.48) / 0.22),
-    lightCue,
-  );
-  const parting = parting01 > 0.01;
+  const macroParting =
+    beat.weather === "parting_storm_sunbeam" ? 1 : smoother01((p - 0.42) / 0.34);
+  // Smooth probabilistic union (zero Math.max C0 kink) keeps massive storm clouds parting majestically rather than snapping open in 5 frames on light_bloom!
+  const parting01 = 1 - (1 - macroParting) * (1 - lightCue * 0.38);
+  const rayStrength = 0.34 * macroParting + 0.24 * lightCue;
   drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
   drawParallaxRidges(ctx, beat, rig, { mode: "mountains", seedOffset: 1.4 }, tSec);
   drawSimplexClouds(ctx, beat, tSec, rig, 0.92, parting01);
-  if (parting) {
-    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, (0.34 + lightCue * 0.22) * parting01);
+  if (rayStrength > 0.005) {
+    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, rayStrength);
   }
   drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "wet_stone");
 

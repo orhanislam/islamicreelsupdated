@@ -453,8 +453,12 @@ export function blendLocomotion(
 ): PoseRig {
   if (loco.speed01 <= 0.005) return basePose;
 
+  // Single C2 quintic smootherstep blend factor drives both stride amplitude & walk/stand mix (no double-quintic steepness!)
+  const s0 = clamp01(loco.speed01);
+  const u = s0 * s0 * s0 * (s0 * (s0 * 6 - 15) + 10);
+
   const walkRaw = buildWalkPoseRig(loco.walkPhase, {
-    speed: clamp(0.45 + loco.speed01 * 0.55, 0.35, 1.0),
+    speed: clamp(0.45 + u * 0.55, 0.35, 1.0),
     carryRightArm: opts?.carryRightArm,
     hunched: opts?.hunched,
   });
@@ -462,7 +466,7 @@ export function blendLocomotion(
   // Biomechanical swing-leg knee clearance: C2 quintic bell keeps swinging shin tucked clear
   // until just before heel strike (`cPhase -> 0`) with zero acceleration discontinuity.
   const cPhase = Math.cos(loco.walkPhase);
-  const swingBell = (u: number) => (u <= 0 ? 0 : u * u * u * (u * (u * 6 - 15) + 10));
+  const swingBell = (v: number) => (v <= 0 ? 0 : v * v * v * (v * (v * 6 - 15) + 10));
   const walk: PoseRig = opts?.hunched
     ? walkRaw
     : {
@@ -472,9 +476,6 @@ export function blendLocomotion(
         rKnee: walkRaw.rKnee + swingBell(cPhase) * 0.92,
       };
 
-  // C2 quintic smootherstep blend factor avoids abrupt acceleration transitions out of stillness
-  const s0 = clamp01(loco.speed01);
-  const u = s0 * s0 * s0 * (s0 * (s0 * 6 - 15) + 10);
   const blendedLegs = blendPoseRig(basePose, walk, u);
 
   if (opts?.blendArms === false) {

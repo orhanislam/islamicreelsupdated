@@ -1039,8 +1039,13 @@ function applyShotGrading(
   shot: DecodedShot,
   ctrl: KidsCinemaShotControls,
   tSec: number,
+  prevShot?: DecodedShot,
+  blend01 = 1,
 ) {
-  const palette = shot.timed.spec.palette;
+  const b = prevShot ? easeInOut(blend01) : 1;
+  const targetPal = shot.timed.spec.palette;
+  const accentHex = prevShot ? mixHex(prevShot.timed.spec.palette.accent, targetPal.accent, b) : targetPal.accent;
+  const nearHex = prevShot ? mixHex(prevShot.timed.spec.palette.near, targetPal.near, b) : targetPal.near;
 
   // 1. Warmth (-1 cool moonlight .. +1 warm amber)
   if (Math.abs(ctrl.warmth) > 0.01) {
@@ -1075,34 +1080,37 @@ function applyShotGrading(
     } else {
       const boost = Math.min(1, ctrl.saturation - 1);
       ctx.globalCompositeOperation = "soft-light";
-      ctx.fillStyle = hexToRgba(palette.accent, boost * 0.16);
+      ctx.fillStyle = hexToRgba(accentHex, boost * 0.16);
       ctx.fillRect(0, 0, W, H);
     }
     ctx.restore();
   }
 
-  // 3. Vignette (0..1) + subtle top/bottom cinema title/subtitle readability scrims
+  // 3. Vignette (0..1) + smoothly blended top/bottom cinema title/subtitle readability scrims (0% p=0.5 flash!)
   if (ctrl.vignette > 0.01) {
     const cx = ctrl.focusX01 * W;
     const cy = ctrl.focusY01 * H;
     const g = ctx.createRadialGradient(cx, cy, H * 0.26, W / 2, H / 2, H * 0.8);
     g.addColorStop(0, "rgba(0,0,0,0)");
-    g.addColorStop(1, hexToRgba(mixHex(palette.near, "#000000", 0.68), Math.min(0.88, ctrl.vignette * 0.82)));
+    g.addColorStop(1, hexToRgba(mixHex(nearHex, "#000000", 0.68), Math.min(0.88, ctrl.vignette * 0.82)));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }
-  if (shot.timed.plate.source !== "procedural") {
+  const curScrim = shot.timed.plate.source !== "procedural" ? 1 : 0;
+  const prevScrim = prevShot && prevShot.timed.plate.source !== "procedural" ? 1 : 0;
+  const scrimWeight = prevShot ? prevScrim + (curScrim - prevScrim) * b : curScrim;
+  if (scrimWeight > 0.005) {
     const topScrim = ctx.createLinearGradient(0, 0, 0, H * 0.28);
-    topScrim.addColorStop(0, "rgba(3, 6, 14, 0.72)");
-    topScrim.addColorStop(0.62, "rgba(3, 6, 14, 0.34)");
+    topScrim.addColorStop(0, `rgba(3, 6, 14, ${(0.72 * scrimWeight).toFixed(3)})`);
+    topScrim.addColorStop(0.62, `rgba(3, 6, 14, ${(0.34 * scrimWeight).toFixed(3)})`);
     topScrim.addColorStop(1, "rgba(3, 6, 14, 0)");
     ctx.fillStyle = topScrim;
     ctx.fillRect(0, 0, W, H * 0.28);
 
     const botScrim = ctx.createLinearGradient(0, H * 0.68, 0, H);
     botScrim.addColorStop(0, "rgba(3, 6, 14, 0)");
-    botScrim.addColorStop(0.45, "rgba(3, 6, 14, 0.44)");
-    botScrim.addColorStop(1, "rgba(3, 6, 14, 0.82)");
+    botScrim.addColorStop(0.45, `rgba(3, 6, 14, ${(0.44 * scrimWeight).toFixed(3)})`);
+    botScrim.addColorStop(1, `rgba(3, 6, 14, ${(0.82 * scrimWeight).toFixed(3)})`);
     ctx.fillStyle = botScrim;
     ctx.fillRect(0, H * 0.68, W, H * 0.32);
   }
@@ -1232,7 +1240,14 @@ function renderShotWithTransition(
       drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
       const cx = ctrl.focusX01 * W;
       const cy = ctrl.focusY01 * H;
-      const maxR = Math.hypot(W, H) * 0.85;
+      // Exact max distance to all 4 canvas corners guarantees 100% coverage before p=1 (0% corner pop!)
+      const maxR =
+        Math.max(
+          Math.hypot(cx, cy),
+          Math.hypot(W - cx, cy),
+          Math.hypot(cx, H - cy),
+          Math.hypot(W - cx, H - cy),
+        ) + 16;
       const r = maxR * e;
       if (r > 0.5) {
         ctx.save();
@@ -1278,6 +1293,7 @@ function renderShotWithTransition(
       const maxR = Math.hypot(W, H) * 0.72;
       const baseR = maxR * e;
       if (baseR > 0.5) {
+        const onsetA = easeInOut(clamp01(p / 0.16));
         ctx.save();
         ctx.beginPath();
         for (let k = 0; k < 5; k++) {
@@ -1288,7 +1304,7 @@ function renderShotWithTransition(
           ctx.arc(bx, by, baseR * 0.78, 0, Math.PI * 2);
         }
         ctx.clip();
-        drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
+        drawShot(ctx, decoded, shot, tSec, voiceEnergy, onsetA);
         ctx.restore();
       }
       break;
@@ -1359,7 +1375,7 @@ export function renderKidsCinemaFrame(params: {
     prev && p < 1
       ? lerpShotControls(clampShotControls(prev.timed.spec.controls), nextCtrl, easeInOut(p))
       : nextCtrl;
-  applyShotGrading(ctx, prev && p < 0.5 ? prev : shot, blendedCtrl, safeT);
+  applyShotGrading(ctx, shot, blendedCtrl, safeT, prev && p < 1 ? prev : undefined, p);
 
   ctx.restore();
   return { shotIndex: shot.timed.spec.shotIndex, palette: shot.worldPalette };

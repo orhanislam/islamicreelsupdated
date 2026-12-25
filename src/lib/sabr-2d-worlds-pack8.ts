@@ -1589,7 +1589,8 @@ export function renderSabr2DPack8World(
     ctx.save();
     const cx = W * 0.5;
     const cy = 1090;
-    const align = Math.min(1, progress01 * 1.1);
+    const alignU = Math.min(1, Math.max(0, progress01 * 1.1));
+    const align = alignU * alignU * alignU * (alignU * (alignU * 6 - 15) + 10);
 
     // Central celestial glow brightening as rings align
     const cg = ctx.createRadialGradient(cx, cy, 12, cx, cy, (220 + align * 180) * pulse);

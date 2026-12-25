@@ -1392,8 +1392,10 @@ export function renderSabr2DPack12World(
       ctx.stroke();
     }
 
-    // Woven emerald tapestry rising smoothly from bottom bar as shuttle passes back & forth
-    const weaveY = 1520 - (0.35 + progress01 * 0.52) * 860;
+    // Woven emerald tapestry rising smoothly with C2 quintic ease from bottom bar as shuttle passes back & forth
+    const weaveU = Math.min(1, Math.max(0, progress01));
+    const weaveEase = weaveU * weaveU * weaveU * (weaveU * (weaveU * 6 - 15) + 10);
+    const weaveY = 1520 - (0.35 + weaveEase * 0.52) * 860;
     ctx.fillStyle = "#065F46";
     ctx.fillRect(190, weaveY, W - 380, 1540 - weaveY);
     ctx.strokeStyle = "#FACC15";
@@ -1438,7 +1440,8 @@ export function renderSabr2DPack12World(
     ctx.save();
     const cx = W * 0.5;
     const archY = 1220;
-    const lock01 = Math.min(1, progress01 * 1.15);
+    const lockU = Math.min(1, Math.max(0, progress01 * 1.15));
+    const lock01 = lockU * lockU * lockU * (lockU * (lockU * 6 - 15) + 10);
 
     // Radiant golden union halo behind arch crown
     const haloR = (160 + lock01 * 150) * pulse;
@@ -1592,10 +1595,15 @@ export function renderSabr2DPack12World(
     ctx.fillRect(cx + 201, 760, 34, wellTopY - 760);
     ctx.fillRect(cx - 260, 745, 520, 38);
 
+    // C2 quintic eased hoist for both pulley rotation & bucket ascent + subtle pendulum sway
+    const hoistU = Math.min(1, Math.max(0, progress01));
+    const hoistEase = hoistU * hoistU * hoistU * (hoistU * (hoistU * 6 - 15) + 10);
+    const bucketSwayX = Math.sin(tSec * 2.1) * 7;
+
     // Rotating wooden pulley wheel
     ctx.save();
     ctx.translate(cx, 815);
-    ctx.rotate(progress01 * Math.PI * 3);
+    ctx.rotate(hoistEase * Math.PI * 3);
     ctx.strokeStyle = "#D97706";
     ctx.lineWidth = 10;
     ctx.beginPath();
@@ -1610,32 +1618,33 @@ export function renderSabr2DPack12World(
     ctx.restore();
 
     // Taut braided hemp rope lifting brimming cedar bucket smoothly upward
-    const bucketY = 1280 - progress01 * 270;
+    const bucketX = cx + bucketSwayX;
+    const bucketY = 1280 - hoistEase * 270;
     ctx.strokeStyle = "#E6C79C";
     ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.moveTo(cx, 862);
-    ctx.lineTo(cx, bucketY - 40);
+    ctx.lineTo(bucketX, bucketY - 40);
     ctx.stroke();
 
     // Cedar stave bucket with shimmering crystalline water brim & sparkling droplets
     ctx.fillStyle = "#7C4D2B";
     ctx.beginPath();
-    ctx.moveTo(cx - 72, bucketY - 35);
-    ctx.lineTo(cx + 72, bucketY - 35);
-    ctx.lineTo(cx + 54, bucketY + 72);
-    ctx.lineTo(cx - 54, bucketY + 72);
+    ctx.moveTo(bucketX - 72, bucketY - 35);
+    ctx.lineTo(bucketX + 72, bucketY - 35);
+    ctx.lineTo(bucketX + 54, bucketY + 72);
+    ctx.lineTo(bucketX - 54, bucketY + 72);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = "#38BDF8";
     ctx.beginPath();
-    ctx.ellipse(cx, bucketY - 35, 68, 16, 0, 0, Math.PI * 2);
+    ctx.ellipse(bucketX, bucketY - 35, 68, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Sparkling droplets falling gently back toward well mouth (smooth edge fade, 0 wrap pop)
     for (let k = 0; k < 5; k++) {
       const cyc = (tSec * 1.1 + k * 0.2) - Math.floor(tSec * 1.1 + k * 0.2);
-      const dx = cx - 42 + k * 21;
+      const dx = bucketX - 42 + k * 21;
       const dy = bucketY + 45 + cyc * (wellTopY - bucketY - 50);
       const dropAlpha = Math.sin(cyc * Math.PI);
       ctx.fillStyle = `rgba(186, 230, 253, ${dropAlpha.toFixed(3)})`;
