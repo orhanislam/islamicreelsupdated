@@ -425,38 +425,47 @@ export function renderExtendedSabr2DWorld(
   }
   if (isSabr2DPack4World(worldId)) {
     renderSabr2DPack4World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
     return;
   }
   if (isSabr2DPack5World(worldId)) {
     renderSabr2DPack5World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
     return;
   }
   if (isSabr2DPack6World(worldId)) {
     renderSabr2DPack6World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
     return;
   }
   if (isSabr2DPack7World(worldId)) {
     renderSabr2DPack7World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
     return;
   }
   if (isSabr2DPack8World(worldId)) {
     renderSabr2DPack8World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
     return;
   }
   if (isSabr2DPack9World(worldId)) {
     renderSabr2DPack9World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
     return;
   }
   if (isSabr2DPack10World(worldId)) {
     renderSabr2DPack10World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
     return;
   }
   if (isSabr2DPack11World(worldId)) {
     renderSabr2DPack11World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
     return;
   }
   if (isSabr2DPack12World(worldId)) {
     renderSabr2DPack12World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
     return;
   }
   if (isSabr2DPack13World(worldId)) {
