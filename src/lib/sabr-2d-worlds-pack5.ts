@@ -124,6 +124,20 @@ function seeded01(seed: number, i: number): number {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
 
+function wrap01(v: number): number {
+  return ((v % 1) + 1) % 1;
+}
+
+function cycleBell(u01: number): number {
+  const s = Math.sin(Math.max(0, Math.min(1, u01)) * Math.PI);
+  return s * s;
+}
+
+function smootherstep01(v: number): number {
+  const t = v < 0 ? 0 : v > 1 ? 1 : v;
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
 function fillSky(ctx: any, stops: Array<[number, string]>): void {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   for (const [pos, col] of stops) g.addColorStop(pos, col);
@@ -180,9 +194,14 @@ function drawHangingBrassLantern(
   tSec: number,
   phase = 0,
 ): void {
-  const sway = Math.sin(tSec * 1.55 + phase) * 10 * scale;
-  const lx = x + sway;
-  const ly = topY + cordLen;
+  // True rigid-body pendulum arc + subtle harmonic breeze flutter
+  const effLen = Math.max(40, cordLen);
+  const maxTheta = Math.min(0.11, (11 * scale) / effLen);
+  const theta =
+    Math.sin(tSec * 1.55 + phase) * maxTheta +
+    Math.sin(tSec * 3.1 + phase * 1.7) * maxTheta * 0.16;
+  const lx = x + Math.sin(theta) * effLen;
+  const ly = topY + Math.cos(theta) * effLen;
 
   ctx.save();
   ctx.strokeStyle = "#D4AF63";
@@ -192,33 +211,36 @@ function drawHangingBrassLantern(
   ctx.lineTo(lx, ly);
   ctx.stroke();
 
+  ctx.translate(lx, ly);
+  ctx.rotate(-theta * 0.72);
+
   const glowR = 140 * scale * (1 + Math.sin(tSec * 2.7 + phase) * 0.08);
-  const g = ctx.createRadialGradient(lx, ly + 36 * scale, 6, lx, ly + 36 * scale, glowR);
+  const g = ctx.createRadialGradient(0, 36 * scale, 6, 0, 36 * scale, glowR);
   g.addColorStop(0, "rgba(255, 234, 166, 0.88)");
   g.addColorStop(0.46, "rgba(245, 182, 78, 0.34)");
   g.addColorStop(1, "rgba(245, 182, 78, 0)");
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(lx, ly + 36 * scale, glowR, 0, Math.PI * 2);
+  ctx.arc(0, 36 * scale, glowR, 0, Math.PI * 2);
   ctx.fill();
 
   // Hexagonal mosque brass lantern (strictly architectural, 0 Aladdin spout!)
   ctx.fillStyle = "#281D13";
   ctx.beginPath();
-  ctx.moveTo(lx, ly);
-  ctx.lineTo(lx + 24 * scale, ly + 18 * scale);
-  ctx.lineTo(lx + 20 * scale, ly + 62 * scale);
-  ctx.lineTo(lx, ly + 78 * scale);
-  ctx.lineTo(lx - 20 * scale, ly + 62 * scale);
-  ctx.lineTo(lx - 24 * scale, ly + 18 * scale);
+  ctx.moveTo(0, 0);
+  ctx.lineTo(24 * scale, 18 * scale);
+  ctx.lineTo(20 * scale, 62 * scale);
+  ctx.lineTo(0, 78 * scale);
+  ctx.lineTo(-20 * scale, 62 * scale);
+  ctx.lineTo(-24 * scale, 18 * scale);
   ctx.closePath();
   ctx.fill();
 
   ctx.fillStyle = "#FFE8A2";
-  ctx.fillRect(lx - 11 * scale, ly + 22 * scale, 22 * scale, 34 * scale);
+  ctx.fillRect(-11 * scale, 22 * scale, 22 * scale, 34 * scale);
   ctx.strokeStyle = "#D9B15F";
   ctx.lineWidth = 2.4 * scale;
-  ctx.strokeRect(lx - 11 * scale, ly + 22 * scale, 22 * scale, 34 * scale);
+  ctx.strokeRect(-11 * scale, 22 * scale, 22 * scale, 34 * scale);
   ctx.restore();
 }
 
@@ -270,10 +292,25 @@ function drawPack5Hero(
     walkCycle = wp.walkCycle;
   }
 
+  // Feathered radial contact shadow that responds smoothly to stride lift (0% hard oval edge)
+  const strideLift = walkCycle !== undefined ? 0.5 - 0.5 * Math.cos(walkCycle * 2) : 0;
+  const shadowRx = 78 * stage.scale * (1 - strideLift * 0.08);
+  const shadowRy = 16 * stage.scale * (1 - strideLift * 0.06);
   ctx.save();
-  ctx.fillStyle = "rgba(4, 8, 16, 0.44)";
+  const shGrad = ctx.createRadialGradient(
+    actorX,
+    stage.floorY + 4,
+    8 * stage.scale,
+    actorX,
+    stage.floorY + 4,
+    shadowRx,
+  );
+  shGrad.addColorStop(0, `rgba(4, 8, 16, ${(0.48 - strideLift * 0.06).toFixed(3)})`);
+  shGrad.addColorStop(0.65, "rgba(4, 8, 16, 0.22)");
+  shGrad.addColorStop(1, "rgba(4, 8, 16, 0)");
+  ctx.fillStyle = shGrad;
   ctx.beginPath();
-  ctx.ellipse(actorX, stage.floorY + 4, 72 * stage.scale, 15 * stage.scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(actorX, stage.floorY + 4, shadowRx, shadowRy, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -397,10 +434,12 @@ export function renderSabr2DPack5World(
     ctx.fill();
 
     for (let m = 0; m < 16; m++) {
-      const u = (tSec * 0.48 + m / 16) % 1;
+      const u = wrap01(tSec * 0.48 + m / 16);
       const mx = wx + Math.sin(u * 7 + m) * 75;
       const my = floorY - 130 - u * 380;
-      ctx.fillStyle = `rgba(182, 248, 240, ${((1 - u) * 0.85).toFixed(3)})`;
+      const alpha = 0.85 * Math.sin(u * Math.PI) * (1 - u * 0.35);
+      if (alpha < 0.005) continue;
+      ctx.fillStyle = `rgba(182, 248, 240, ${alpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
       ctx.fill();
@@ -673,11 +712,15 @@ export function renderSabr2DPack5World(
 
     // Animated drifting silver-gold morning fog banks gliding across strait
     for (let f = 0; f < 4; f++) {
-      const fx = ((f * 360 + tSec * (46 + f * 12)) % (W + 520)) - 260;
+      const span = W + 920;
+      const fu = wrap01((f * 360 + tSec * (46 + f * 12)) / span);
+      const fx = fu * span - 460;
       const fy = 910 + f * 48;
+      const mistA = 0.34 * Math.sin(fu * Math.PI);
+      if (mistA < 0.005) continue;
       const fg = ctx.createLinearGradient(fx, fy, fx + 440, fy);
       fg.addColorStop(0, "rgba(235, 224, 204, 0)");
-      fg.addColorStop(0.5, "rgba(235, 224, 204, 0.34)");
+      fg.addColorStop(0.5, `rgba(235, 224, 204, ${mistA.toFixed(3)})`);
       fg.addColorStop(1, "rgba(235, 224, 204, 0)");
       ctx.fillStyle = fg;
       ctx.fillRect(fx, fy, 440, 56);
@@ -809,9 +852,17 @@ export function renderSabr2DPack5World(
 
     // Drifting sunlit orchard leaves
     for (let l = 0; l < 18; l++) {
-      const lx = ((seeded01(seed, l * 2) * W - tSec * (78 + (l % 4) * 22)) % W + W) % W;
-      const ly = 560 + ((seeded01(seed, l * 2 + 1) * 860 + tSec * (64 + (l % 3) * 18)) % 860);
-      ctx.fillStyle = l % 2 === 0 ? "#F2B84B" : "#4E8C57";
+      const spanX = W + 80;
+      const ux = wrap01(seeded01(seed, l * 2) - (tSec * (78 + (l % 4) * 22)) / spanX);
+      const uy = wrap01(seeded01(seed, l * 2 + 1) + (tSec * (64 + (l % 3) * 18)) / 860);
+      const lx = ux * spanX - 40;
+      const ly = 560 + uy * 860;
+      const la = cycleBell(uy);
+      if (la < 0.005) continue;
+      ctx.fillStyle =
+        l % 2 === 0
+          ? `rgba(242, 184, 75, ${la.toFixed(3)})`
+          : `rgba(78, 140, 87, ${la.toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(lx, ly, 13, 6, tSec * 1.4 + l, 0, Math.PI * 2);
       ctx.fill();
@@ -911,9 +962,13 @@ export function renderSabr2DPack5World(
 
     // Illuminated dust motes drifting inside beams
     for (let m = 0; m < 28; m++) {
-      const mx = 220 + ((seeded01(seed, m * 2) * 660 + tSec * 32) % 660);
-      const my = 560 + ((seeded01(seed, m * 2 + 1) * 860 - tSec * (28 + (m % 4) * 9)) % 860 + 860) % 860;
-      ctx.fillStyle = "rgba(255, 236, 178, 0.65)";
+      const ux = wrap01(seeded01(seed, m * 2) + (tSec * 32) / 660);
+      const uy = wrap01(seeded01(seed, m * 2 + 1) - (tSec * (28 + (m % 4) * 9)) / 860);
+      const mx = 220 + ux * 660;
+      const my = 560 + uy * 860;
+      const ma = 0.65 * cycleBell(ux) * cycleBell(uy);
+      if (ma < 0.005) continue;
+      ctx.fillStyle = `rgba(255, 236, 178, ${ma.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 3 + (m % 3), 0, Math.PI * 2);
       ctx.fill();
@@ -974,10 +1029,12 @@ export function renderSabr2DPack5World(
 
     // Fast animated white-water stream ribbons
     for (let s = 0; s < 14; s++) {
-      const u = (tSec * 0.62 + s / 14) % 1;
+      const u = wrap01(tSec * 0.62 + s / 14);
       const sy = 1140 + u * (H - 1140);
       const spread = (s % 3 - 1) * (35 + u * 110);
-      ctx.strokeStyle = `rgba(220, 252, 255, ${((1 - u * 0.4) * 0.68).toFixed(3)})`;
+      const sa = Math.sin(u * Math.PI) * (1 - u * 0.35) * 0.72;
+      if (sa < 0.005) continue;
+      ctx.strokeStyle = `rgba(220, 252, 255, ${sa.toFixed(3)})`;
       ctx.lineWidth = 5 + u * 6;
       ctx.beginPath();
       ctx.moveTo(W * 0.5 + spread, sy);
@@ -1054,10 +1111,12 @@ export function renderSabr2DPack5World(
       ctx.fill();
     }
     for (let s = 0; s < 22; s++) {
-      const u = (tSec * 0.55 + s / 22) % 1;
+      const u = wrap01(tSec * 0.55 + s / 22);
       const sx = hx + Math.sin(u * 6 + s * 1.9) * 84;
       const sy = floorY - 70 - u * 480;
-      ctx.fillStyle = `rgba(255, 220, 128, ${((1 - u) * 0.9).toFixed(3)})`;
+      const sa = Math.sin(u * Math.PI) * (1 - u * 0.35) * 0.92;
+      if (sa < 0.005) continue;
+      ctx.fillStyle = `rgba(255, 220, 128, ${sa.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 3.5 + (s % 2), 0, Math.PI * 2);
       ctx.fill();
@@ -1146,8 +1205,10 @@ export function renderSabr2DPack5World(
     ctx.fillStyle = "#137E8A";
     ctx.fillRect(210, 1240, W - 420, 210);
     for (let r = 0; r < 6; r++) {
-      const u = (tSec * 0.58 + r / 6) % 1;
-      ctx.strokeStyle = `rgba(196, 252, 246, ${((1 - u) * 0.62).toFixed(3)})`;
+      const u = wrap01(tSec * 0.58 + r / 6);
+      const ra = Math.sin(u * Math.PI) * (1 - u * 0.35) * 0.65;
+      if (ra < 0.005) continue;
+      ctx.strokeStyle = `rgba(196, 252, 246, ${ra.toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, 1335, 65 + u * 240, 14 + u * 42, 0, 0, Math.PI * 2);
@@ -1238,10 +1299,15 @@ export function renderSabr2DPack5World(
     }
 
     // Gentle diagonal 60fps snowfall across full frame
-    ctx.fillStyle = "rgba(242, 248, 255, 0.85)";
     for (let i = 0; i < 46; i++) {
-      const sx = ((seeded01(seed, i * 2) * W + tSec * (45 + (i % 4) * 14)) % W + W) % W;
-      const sy = 440 + ((seeded01(seed, i * 2 + 1) * 1040 + tSec * (110 + (i % 5) * 26)) % 1040);
+      const spanX = W + 24;
+      const ux = wrap01(seeded01(seed, i * 2) + (tSec * (45 + (i % 4) * 14)) / spanX);
+      const uy = wrap01(seeded01(seed, i * 2 + 1) + (tSec * (110 + (i % 5) * 26)) / 1040);
+      const sx = ux * spanX - 12;
+      const sy = 440 + uy * 1040;
+      const sa = 0.85 * cycleBell(uy);
+      if (sa < 0.005) continue;
+      ctx.fillStyle = `rgba(242, 248, 255, ${sa.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 3.2 + (i % 3) * 1.4, 0, Math.PI * 2);
       ctx.fill();
@@ -1291,22 +1357,29 @@ export function renderSabr2DPack5World(
     ctx.fillStyle = "#0F2630";
     ctx.fillRect(0, 1210, W, floorY - 1210);
     for (let p = 0; p < 6; p++) {
-      const u = (tSec * 0.85 + p / 6) % 1;
+      const u = wrap01(tSec * 0.85 + p / 6);
       const px = 200 + p * 135;
       const py = 1275 + (p % 2) * 68;
-      ctx.strokeStyle = `rgba(186, 238, 248, ${((1 - u) * 0.65).toFixed(3)})`;
+      const pa = Math.sin(u * Math.PI) * (1 - u * 0.35) * 0.68;
+      if (pa < 0.005) continue;
+      ctx.strokeStyle = `rgba(186, 238, 248, ${pa.toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.ellipse(px, py, 16 + u * 86, 5 + u * 20, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Continuous silver rain streaks outside veranda eaves
-    ctx.strokeStyle = "rgba(196, 232, 252, 0.46)";
+    // Continuous silver rain streaks outside veranda eaves (C∞ cycleBell fade)
     ctx.lineWidth = 2.6;
     for (let r = 0; r < 42; r++) {
-      const rx = ((seeded01(seed, r * 2) * W - tSec * 190) % W + W) % W;
-      const ry = 520 + ((seeded01(seed, r * 2 + 1) * 860 + tSec * 680) % 860);
+      const spanX = W + 40;
+      const ux = wrap01(seeded01(seed, r * 2) - (tSec * 190) / spanX);
+      const uy = wrap01(seeded01(seed, r * 2 + 1) + (tSec * 680) / 860);
+      const rx = ux * spanX - 10;
+      const ry = 520 + uy * 860;
+      const ra = 0.46 * cycleBell(uy);
+      if (ra < 0.005) continue;
+      ctx.strokeStyle = `rgba(196, 232, 252, ${ra.toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 16, ry + 56);
@@ -1428,12 +1501,17 @@ export function renderSabr2DPack5World(
     const cx = W * 0.5;
     const cy = 1130;
 
-    // Rushing diagonal turquoise stream currents flowing around the central stone
+    // Rushing diagonal turquoise stream currents flowing around the central stone (overscan + sine fade)
     for (let i = 0; i < 18; i++) {
-      const u = (tSec * 0.75 + i / 18) % 1;
+      const u = wrap01(tSec * 0.75 + i / 18);
       const y = 560 + i * 68;
-      const waveX = ((u * (W + 400)) - 200);
-      ctx.strokeStyle = i % 2 === 0 ? "rgba(130, 240, 236, 0.36)" : "rgba(255, 234, 168, 0.24)";
+      const waveX = u * (W + 440) - 220;
+      const sa = (i % 2 === 0 ? 0.36 : 0.24) * Math.sin(u * Math.PI);
+      if (sa < 0.005) continue;
+      ctx.strokeStyle =
+        i % 2 === 0
+          ? `rgba(130, 240, 236, ${sa.toFixed(3)})`
+          : `rgba(255, 234, 168, ${sa.toFixed(3)})`;
       ctx.lineWidth = 8;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -1540,11 +1618,13 @@ export function renderSabr2DPack5World(
 
     // Rising fountain of 36 golden forge sparks curving upward into the cool night air
     for (let s = 0; s < 36; s++) {
-      const u = (tSec * (0.52 + (s % 5) * 0.09) + s / 36) % 1;
+      const u = wrap01(tSec * (0.52 + (s % 5) * 0.09) + s / 36);
       const spread = (seeded01(seed, s * 3) - 0.5) * 560;
       const sx = cx + spread * u + Math.sin(u * 6 + s) * 28;
       const sy = anvilY - 105 - u * 720;
-      ctx.strokeStyle = `rgba(255, 224, 132, ${((1 - u) * 0.92).toFixed(3)})`;
+      const sa = Math.sin(u * Math.PI) * (1 - u * 0.35) * 0.94;
+      if (sa < 0.005) continue;
+      ctx.strokeStyle = `rgba(255, 224, 132, ${sa.toFixed(3)})`;
       ctx.lineWidth = 4.5;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
@@ -1682,10 +1762,12 @@ export function renderSabr2DPack5World(
     ctx.restore();
 
     for (let m = 0; m < 26; m++) {
-      const u = (tSec * 0.54 + m / 26) % 1;
+      const u = wrap01(tSec * 0.54 + m / 26);
       const mx = cx + Math.sin(u * 5 + m * 1.7) * (colW * 0.44);
       const my = cy - 40 - u * 640;
-      ctx.fillStyle = `rgba(255, 240, 184, ${((1 - u) * 0.88).toFixed(3)})`;
+      const ma = Math.sin(u * Math.PI) * (1 - u * 0.35) * 0.9;
+      if (ma < 0.005) continue;
+      ctx.fillStyle = `rgba(255, 240, 184, ${ma.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 4 + (m % 3), 0, Math.PI * 2);
       ctx.fill();
@@ -1853,17 +1935,19 @@ export function renderSabr2DPack5World(
     const pivotY = 480;
     const armLen = 760;
 
-    // Damped oscillation amplitude calming smoothly across the beat while keeping rich halo ripples
-    const damp = Math.max(0.14, 1 - progress01 * 0.76);
-    const angle = Math.sin(tSec * 2.35) * 0.48 * damp;
+    // Exponential viscous damping calming smoothly across the beat (weighted 3m sanctuary pendulum ω≈1.72 rad/s)
+    const damp = 0.14 + 0.86 * Math.exp(-Math.max(0, progress01) * 2.15);
+    const angle = Math.sin(tSec * 1.72) * 0.44 * damp;
     const bobX = pivotX + Math.sin(angle) * armLen;
     const bobY = pivotY + Math.cos(angle) * armLen;
 
-    // Concentric emerald-gold Sakina peace ripples radiating around center equilibrium
+    // Concentric emerald-gold Sakina peace ripples radiating around center equilibrium (smooth spawn/decay)
     for (let r = 0; r < 5; r++) {
-      const u = (tSec * 0.48 + r / 5) % 1;
+      const u = wrap01(tSec * 0.48 + r / 5);
       const rad = 70 + u * 390;
-      ctx.strokeStyle = `rgba(110, 231, 183, ${((1 - u) * 0.52).toFixed(3)})`;
+      const ra = Math.sin(u * Math.PI) * (1 - u * 0.35) * 0.56;
+      if (ra < 0.005) continue;
+      ctx.strokeStyle = `rgba(110, 231, 183, ${ra.toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.arc(pivotX, pivotY + armLen, rad, 0, Math.PI * 2);
@@ -1926,8 +2010,8 @@ export function renderSabr2DPack5World(
     const cy = 1120;
     const rad = 310;
 
-    // Monotonic beat-driven polishing from bottom to top (0% modulo wrap snap!) + soft continuous golden sheen wave
-    const polishP = 0.08 + 0.88 * (progress01 * progress01 * (3 - 2 * progress01));
+    // Monotonic C2 beat-driven polishing from bottom to top + C∞ cycleBell golden sheen wave
+    const polishP = 0.08 + 0.88 * smootherstep01(progress01);
     const polishLineY = cy + rad * 1.06 - polishP * (rad * 2.12);
 
     // Outer radiance behind shield (grows warmer as rust dissolves away)
@@ -2079,11 +2163,15 @@ export function renderSabr2DPack5World(
     const basinX = 430;
     const basinY = 1430;
 
-    // Sweeping luminous wind ribbons carrying pale hollow chaff husks diagonally off right edge
+    // Sweeping luminous wind ribbons carrying pale hollow chaff husks diagonally off right edge (overscan > 210px + sine fade)
     for (let w = 0; w < 5; w++) {
       const wy = 720 + w * 125;
-      const shift = (tSec * 280 + w * 160) % (W + 400) - 200;
-      ctx.strokeStyle = "rgba(226, 232, 240, 0.24)";
+      const span = W + 480;
+      const wu = wrap01((tSec * 280 + w * 160) / span);
+      const shift = wu * span - 240;
+      const wa = 0.24 * Math.sin(wu * Math.PI);
+      if (wa < 0.005) continue;
+      ctx.strokeStyle = `rgba(226, 232, 240, ${wa.toFixed(3)})`;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(shift - 180, wy + 40);
@@ -2092,21 +2180,25 @@ export function renderSabr2DPack5World(
     }
 
     for (let c = 0; c < 28; c++) {
-      const u = (tSec * 0.62 + c / 28) % 1;
+      const u = wrap01(tSec * 0.62 + c / 28);
       const cx = basinX + 40 + u * 640;
       const cy = 960 - u * 340 + Math.sin(u * 8 + c) * 48;
-      ctx.fillStyle = `rgba(216, 212, 198, ${((1 - u) * 0.68).toFixed(3)})`;
+      const ca = Math.sin(u * Math.PI) * (1 - u * 0.35) * 0.72;
+      if (ca < 0.005) continue;
+      ctx.fillStyle = `rgba(216, 212, 198, ${ca.toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(cx, cy, 14, 4.5, -0.45 + u, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Heavy radiant golden grain kernels falling straight and true into the stone mortar basin
+    // Heavy radiant golden grain kernels falling straight and true into the stone mortar basin (C∞ cycleBell = 0% pop)
     for (let g = 0; g < 26; g++) {
-      const u = (tSec * 0.85 + g / 26) % 1;
+      const u = wrap01(tSec * 0.85 + g / 26);
       const gx = basinX + (seeded01(seed, g * 3) - 0.5) * 150;
       const gy = 680 + u * (basinY - 760);
-      ctx.fillStyle = "#FBBF24";
+      const ga = cycleBell(u);
+      if (ga < 0.005) continue;
+      ctx.fillStyle = `rgba(251, 191, 36, ${ga.toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(gx, gy, 6.5, 13, 0.08, 0, Math.PI * 2);
       ctx.fill();
@@ -2145,7 +2237,7 @@ export function renderSabr2DPack5World(
       [1, "#183B32"],
     ]);
     ctx.save();
-    const thaw = 0.25 + 0.75 * Math.min(1, progress01 * 0.8 + 0.2 * (0.5 + 0.5 * Math.sin(tSec * 1.4)));
+    const thaw = 0.25 + 0.75 * (smootherstep01(progress01) * 0.84 + 0.16 * (0.5 + 0.5 * Math.sin(tSec * 1.4)));
 
     // Warm sunlit emerald sanctuary courtyard revealed behind the thawing frost
     const sunG = ctx.createRadialGradient(W * 0.5, 1020, 20, W * 0.5, 1020, 440 * pulse);
@@ -2188,12 +2280,15 @@ export function renderSabr2DPack5World(
     ctx.closePath();
     ctx.fill();
 
-    // Glistening meltwater droplets falling from frost edges
-    ctx.fillStyle = "#E0F2FE";
+    // Glistening meltwater droplets falling from frost edges (C∞ cycleBell = 0% wrap pop)
     for (let d = 0; d < 20; d++) {
       const side = d % 2 === 0 ? -1 : 1;
       const dx = W * 0.5 + side * (gap + (d % 3) * 18);
-      const dy = 560 + ((tSec * (260 + (d % 4) * 55) + d * 97) % 820);
+      const u = wrap01((tSec * (260 + (d % 4) * 55) + d * 97) / 820);
+      const dy = 560 + u * 820;
+      const da = 0.92 * cycleBell(u);
+      if (da < 0.005) continue;
+      ctx.fillStyle = `rgba(224, 242, 254, ${da.toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(dx, dy, 5, 12, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -2313,8 +2408,10 @@ export function renderSabr2DPack5World(
   ctx.fill();
 
   for (let r = 0; r < 5; r++) {
-    const u = (tSec * 0.68 + r / 5) % 1;
-    ctx.strokeStyle = `rgba(204, 251, 241, ${((1 - u) * 0.82).toFixed(3)})`;
+    const u = wrap01(tSec * 0.68 + r / 5);
+    const ra = Math.sin(u * Math.PI) * (1 - u * 0.35) * 0.84;
+    if (ra < 0.005) continue;
+    ctx.strokeStyle = `rgba(204, 251, 241, ${ra.toFixed(3)})`;
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.ellipse(wx, wy, 34 + u * 230, 10 + u * 64, 0, 0, Math.PI * 2);

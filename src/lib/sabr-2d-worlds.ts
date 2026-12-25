@@ -212,9 +212,20 @@ function smoothstep(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-function easeInOutQuad(t: number): number {
+/** C2 quintic smootherstep (f'=f''=0 at 0, 1; smooth inflection at 0.5) */
+function smootherstep(t: number): number {
   const x = clamp01(t);
-  return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
+/** C∞ smooth bell envelope (0 at 0 and 1, zero derivative at both endpoints) */
+function cycleBell(u01: number): number {
+  const s = Math.sin(clamp01(u01) * Math.PI);
+  return s * s;
+}
+
+function easeInOutQuad(t: number): number {
+  return smootherstep(t);
 }
 
 function easeOutCubic(t: number): number {
@@ -223,8 +234,7 @@ function easeOutCubic(t: number): number {
 }
 
 function easeInOutCubic(t: number): number {
-  const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return smootherstep(t);
 }
 
 function easeOutQuart(t: number): number {
@@ -234,7 +244,7 @@ function easeOutQuart(t: number): number {
 
 function easeInOutQuart(t: number): number {
   const x = clamp01(t);
-  return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  return x * x * x * x * (35 - 84 * x + 70 * x * x - 20 * x * x * x);
 }
 
 function easeOutBack(t: number): number {
@@ -724,16 +734,20 @@ function drawDiagonalRainLayer(
   }
 
   if (withGroundSplashes) {
-    ctx.strokeStyle = `rgba(220, 236, 255, ${clamp01(0.38 * intensity).toFixed(3)})`;
     ctx.lineWidth = 1.7;
-    ctx.beginPath();
     for (let i = 0; i < RAIN_SPLASHES.length; i++) {
       const sp = RAIN_SPLASHES[i];
-      const cyc = (tSec * sp.speed + sp.phase) % 1;
-      if (cyc > 0.85) continue;
+      const cyc = ((tSec * sp.speed + sp.phase) % 1 + 1) % 1;
+      if (cyc >= 0.85) continue;
+      const u = cyc / 0.85;
+      const env = Math.sin(u * Math.PI);
+      const splashA = clamp01(0.42 * intensity * env);
+      if (splashA < 0.006) continue;
+
       const rx = sp.size * (0.35 + cyc * 0.9);
       const ry = rx * 0.3;
-      ctx.moveTo(sp.x + rx, sp.y);
+      ctx.strokeStyle = `rgba(220, 236, 255, ${splashA.toFixed(3)})`;
+      ctx.beginPath();
       ctx.ellipse(sp.x, sp.y, rx, ry, 0, 0, Math.PI * 2);
 
       if (cyc < 0.5) {
@@ -743,8 +757,8 @@ function drawDiagonalRainLayer(
         ctx.moveTo(sp.x + rx * 0.4, sp.y);
         ctx.lineTo(sp.x + rx * 0.88, sp.y - hPop);
       }
+      ctx.stroke();
     }
-    ctx.stroke();
   }
   ctx.restore();
 }
@@ -760,10 +774,14 @@ function drawWindLeavesLayer(ctx: any, tSec: number, gustStrength = 1): void {
       ((((tSec * lf.speedX * (0.75 + 0.35 * gustStrength) + lf.x0) % (W + 320)) + (W + 320)) %
         (W + 320));
     const wave = Math.sin(tSec * 2.8 + lf.phase) * 58;
-    const y = (((lf.y0 + tSec * lf.speedY + wave) % (H - 120)) + (H - 120)) % (H - 120) + 120;
+    const uy = ((((lf.y0 + tSec * lf.speedY + wave) / (H - 120)) % 1) + 1) % 1;
+    const y = uy * (H - 120) + 120;
+    const leafAlpha = Math.min(1, Math.sin(uy * Math.PI) * 3.2);
+    if (leafAlpha < 0.01) continue;
     const rot = tSec * lf.spinSpeed + lf.phase;
 
     ctx.save();
+    ctx.globalAlpha = leafAlpha;
     ctx.translate(x, y);
     ctx.rotate(rot);
     ctx.fillStyle = leafColors[lf.tone];
@@ -779,13 +797,14 @@ function drawWindLeavesLayer(ctx: any, tSec: number, gustStrength = 1): void {
     ctx.restore();
   }
 
-  // Subtle curved wind gust ribbons
+  // Subtle curved wind gust ribbons (C∞ cycleBell = 0% entry/exit pop)
   ctx.lineCap = "round";
   for (let g = 0; g < 5; g++) {
-    const cyc = (tSec * 0.55 + g * 0.21) % 1;
+    const cyc = ((tSec * 0.55 + g * 0.21) % 1 + 1) % 1;
     const gx = W + 220 - cyc * (W + 520);
     const gy = 540 + g * 210 + Math.sin(tSec * 1.9 + g) * 28;
-    const ga = Math.sin(cyc * Math.PI) * 0.16 * clamp(gustStrength, 0.5, 1.4);
+    const ga = cycleBell(cyc) * 0.18 * clamp(gustStrength, 0.5, 1.4);
+    if (ga < 0.004) continue;
     ctx.strokeStyle = `rgba(210, 228, 248, ${ga.toFixed(3)})`;
     ctx.lineWidth = 2.6;
     ctx.beginPath();
@@ -810,10 +829,11 @@ function drawSoundwaveRings(
   const count = 5;
   const boost = (1 + clamp01(voiceEnergy) * 0.35) * alphaScale;
   for (let i = 0; i < count; i++) {
-    const u = (tSec * 0.42 + i / count) % 1;
+    const u = ((tSec * 0.42 + i / count) % 1 + 1) % 1;
     const radius = 24 + easeOutCubic(u) * maxRadius;
-    const alpha = (1 - u) * (1 - u) * 0.58 * boost;
-    if (alpha < 0.02) continue;
+    const spawnIn = smootherstep(u / 0.14);
+    const alpha = spawnIn * (1 - u) * (1 - u) * 0.58 * boost;
+    if (alpha < 0.006) continue;
 
     ctx.strokeStyle = `rgba(${colorRgb}, ${clamp01(alpha).toFixed(3)})`;
     ctx.lineWidth = lerp(4.2, 1.4, u);
@@ -1247,20 +1267,21 @@ function computeCameraState(
     case "dramatic_whip_pan": {
       const whipU = clamp01(p / 0.28);
       const whipE = easeOutQuart(whipU);
-      const settle = easeInOutCubic(p);
+      const settle = smootherstep(p);
       zoom = lerp(1.24, 1.08, whipE) + settle * 0.03;
       panX = (1 - whipE) * 96;
       tiltRad = (1 - whipE) * -0.022;
       parallaxNormX = -panX / 96;
-      if (whipU < 0.95) {
-        whipEchoAlpha = Math.pow(1 - whipU, 1.7) * 0.42;
+      const echo = Math.pow(1 - whipU, 2.2) * 0.42;
+      if (echo > 0.002) {
+        whipEchoAlpha = echo;
         whipDx = (1 - whipU) * 44;
       }
       break;
     }
 
     case "low_angle_rise": {
-      const e = easeInOutCubic(p);
+      const e = smootherstep(p);
       zoom = lerp(1.16, 1.08, e);
       panY = lerp(-72, 48, e);
       focusX = 515;
@@ -1279,7 +1300,7 @@ function computeCameraState(
     }
 
     case "wide_to_hero": {
-      const e = easeInOutCubic(p);
+      const e = smootherstep(p);
       zoom = lerp(1.04, 1.26, e);
       focusX = 500;
       focusY = 1180;
@@ -1290,17 +1311,17 @@ function computeCameraState(
     }
 
     case "tilt_up_sky": {
-      const e = easeInOutCubic(p);
+      const e = smootherstep(p);
       zoom = lerp(1.14, 1.11, e);
       panY = lerp(-52, 82, e);
       break;
     }
 
     case "parallax_drift": {
-      const e = easeInOutCubic(p);
+      const e = smootherstep(p);
       zoom = 1.13;
       panX = lerp(-54, 54, e);
-      panY = Math.sin(p * Math.PI) * -14;
+      panY = cycleBell(p) * -14;
       parallaxNormX = lerp(-1, 1, e);
       break;
     }
@@ -1851,9 +1872,9 @@ function drawWorldStormMeadow(
   ctx.fillStyle = horizonHaze;
   ctx.fillRect(-160, 600, W + 320, 920);
 
-  // 2. Layered drifting dark-slate scalloped storm clouds (exact step_34_shot_1!)
-  const driftBack = -((tSec * 16) % (W + 500));
-  const driftMid = -((tSec * 28) % (W + 540));
+  // 2. Layered drifting dark-slate scalloped storm clouds (continuous drift = 0% modulo mismatch jump!)
+  const driftBack = -tSec * 16;
+  const driftMid = -tSec * 28;
   const cloudP = cam.parallaxNormX * 26;
 
   drawScallopedStormCloud(ctx, ((760 + driftBack + cloudP) % 1560 + 1560) % 1560 - 240, 1085, 1.35, 1.05, "#23344D", "#152134");
@@ -3428,12 +3449,16 @@ function drawWorldMountainAscent(
   ctx.stroke();
   ctx.restore();
 
-  // 4. Drifting valley mist bands behind the main ascent cliff
+  // 4. Drifting valley mist bands behind the main ascent cliff (overscan > 2*420px + sine fade = 0% pop)
   for (let m = 0; m < 3; m++) {
-    const mx = (((tSec * (18 + m * 8) + m * 360) % (W + 760)) + (W + 760)) % (W + 760) - 380;
+    const span = W + 920;
+    const mu = (((tSec * (18 + m * 8) + m * 360) / span) % 1 + 1) % 1;
+    const mx = mu * span - 460;
     const my = 1145 + m * 95 + Math.sin(tSec * 0.7 + m) * 14;
+    const mistA = 0.14 * Math.sin(mu * Math.PI);
+    if (mistA < 0.004) continue;
     const mistG = ctx.createRadialGradient(mx, my, 20, mx, my, 380);
-    mistG.addColorStop(0, "rgba(245, 224, 198, 0.14)");
+    mistG.addColorStop(0, `rgba(245, 224, 198, ${mistA.toFixed(3)})`);
     mistG.addColorStop(1, "rgba(245, 224, 198, 0)");
     ctx.fillStyle = mistG;
     ctx.beginPath();
@@ -5115,7 +5140,7 @@ export function renderSabr2DWorldFrame(
 
   if (beat.transition === "dissolve") {
     const off = getReusableOffscreen(createOffscreenCanvas);
-    const swell = Math.sin(u * Math.PI);
+    const swell = cycleBell(u);
     if (off) {
       renderBeatToContext(
         ctx,
@@ -5143,8 +5168,8 @@ export function renderSabr2DWorldFrame(
       ctx.drawImage(off.canvas, 0, 0);
       ctx.restore();
 
-      // Whisper-subtle warm golden anamorphic bloom swell peaking at mid-dissolve
-      if (swell > 0.02) {
+      // Whisper-subtle warm golden anamorphic bloom swell peaking at mid-dissolve (C∞ zero-slope entry/exit)
+      if (swell > 0.004) {
         ctx.save();
         const bloom = ctx.createRadialGradient(W * 0.5, H * 0.52, 60, W * 0.5, H * 0.52, 760);
         bloom.addColorStop(0, `rgba(255, 224, 152, ${(swell * 0.11).toFixed(3)})`);
@@ -5176,7 +5201,7 @@ export function renderSabr2DWorldFrame(
 
   if (beat.transition === "whip_slide") {
     const e = easeInOutQuart(u);
-    const speedPeak = Math.sin(u * Math.PI);
+    const speedPeak = cycleBell(u);
     const off = getReusableOffscreen(createOffscreenCanvas);
     let usedPlate = false;
     let usedLive = false;

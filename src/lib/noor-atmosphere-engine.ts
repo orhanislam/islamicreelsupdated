@@ -226,9 +226,11 @@ export function drawAmbientAtmosphere(
     const wrappedY = ((rawY % bandSpan) + bandSpan) % bandSpan;
     const my = bandTop + wrappedY;
     const mr = 1.2 + (i % 5) * 0.3; // 1.2..2.4 px
-    // Smooth sine boundary fade ensures dust motes never pop when wrapping across bandTop/bandBottom
-    const edgeFade = Math.sin((wrappedY / bandSpan) * Math.PI);
+    // C∞ sin² boundary fade ensures dust motes never pop or kink when wrapping across bandTop/bandBottom
+    const edgeSin = Math.sin((wrappedY / bandSpan) * Math.PI);
+    const edgeFade = edgeSin * edgeSin;
     const ma = (0.15 + 0.4 * (0.5 + 0.5 * Math.sin(tSec * (1.2 + (i % 4) * 0.35) + i * 1.9))) * edgeFade;
+    if (ma < 0.004) continue;
 
     ctx.fillStyle = hexAlpha(moteCol, ma);
     ctx.beginPath();
@@ -236,7 +238,7 @@ export function drawAmbientAtmosphere(
     ctx.fill();
   }
 
-  // b) Low drifting ground fog (wrapSpan exceeds 2 * 480px horizontal radius so fog never pops on-screen!)
+  // b) Low drifting ground fog (wrapSpan exceeds 2 * 480px horizontal radius + sine envelope = 0% wrap pop!)
   const fogAlpha =
     style === "nature"
       ? 0.1
@@ -256,16 +258,21 @@ export function drawAmbientAtmosphere(
   for (let f = 0; f < 5; f++) {
     const fSpd = 8 + ((f * 3 + (seedBase % 5)) % 9); // 8..16 px/s
     const rawX = f * 432 + 280 + tSec * fSpd - camPanX * 0.7;
-    const fx = (((rawX % wrapSpan) + wrapSpan) % wrapSpan) - 540;
+    const wrappedX = ((rawX % wrapSpan) + wrapSpan) % wrapSpan;
+    const fu = wrappedX / wrapSpan;
+    const fx = wrappedX - 540;
     const fy = hy + 14 + (f % 2) * 44 + Math.sin(tSec * 0.45 + f * 1.4) * 8;
     const fRad = 165 + (f % 2) * 35;
+    const fEnv = Math.sin(fu * Math.PI);
+    const effFogA = fogAlpha * fEnv;
+    if (effFogA < 0.003) continue;
 
     ctx.save();
     ctx.translate(fx, fy);
     ctx.scale(2.4, 0.35);
     const fg = ctx.createRadialGradient(0, 0, 8, 0, 0, fRad);
-    fg.addColorStop(0, hexAlpha(fogCol, fogAlpha));
-    fg.addColorStop(0.55, hexAlpha(fogCol, fogAlpha * 0.45));
+    fg.addColorStop(0, hexAlpha(fogCol, effFogA));
+    fg.addColorStop(0.55, hexAlpha(fogCol, effFogA * 0.45));
     fg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = fg;
     ctx.beginPath();
@@ -297,7 +304,9 @@ export function drawAmbientAtmosphere(
     const coreColor = oklchMixLocal(pal.vignetteDark, pal.nearArchitecture, 0.3);
 
     const drawCornerClump = (cxPos: number, cyPos: number, size: number, side: -1 | 1, idx: number) => {
-      const sway = Math.sin(tSec * 0.9 + idx * 1.3 + side) * 4;
+      const sway =
+        Math.sin(tSec * 0.9 + idx * 1.3 + side) * 4 +
+        Math.sin(tSec * 2.15 + idx * 2.0) * 1.25;
       const drawAtX = cxPos + sway;
       const haloR = size * 1.48;
 
@@ -316,12 +325,13 @@ export function drawAmbientAtmosphere(
         ctx.lineCap = "round";
         for (let b = 0; b < 5; b++) {
           const bx = drawAtX + (b - 2) * (size * 0.16);
-          const tipX = bx + side * (size * 0.22) + sway * 1.2;
+          const bladeFlutter = Math.sin(tSec * 2.5 + idx * 1.1 + b * 0.85) * 2.6;
+          const tipX = bx + side * (size * 0.22) + sway * 1.2 + bladeFlutter;
           const tipY = cyPos - size * (0.95 + (b % 3) * 0.22);
           ctx.lineWidth = 5 + (b % 2) * 2.5;
           ctx.beginPath();
           ctx.moveTo(bx, cyPos + size * 0.45);
-          ctx.quadraticCurveTo(bx + side * 6, cyPos - size * 0.4, tipX, tipY);
+          ctx.quadraticCurveTo(bx + side * 6 + bladeFlutter * 0.35, cyPos - size * 0.4, tipX, tipY);
           ctx.stroke();
         }
       } else if (cornerShape === "angular_rock") {

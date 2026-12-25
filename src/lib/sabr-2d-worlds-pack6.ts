@@ -522,7 +522,11 @@ export function renderSabr2DPack6World(
     ctx.strokeStyle = "rgba(224, 247, 255, 0.78)";
     ctx.lineWidth = 3;
     for (let k = 0; k < 3; k++) {
-      const rx = 24 + ((tSec * 42 + k * 36) % 110);
+      const u = (((tSec * 42 + k * 36) / 110) % 1 + 1) % 1;
+      const rx = 24 + u * 110;
+      const ra = Math.sin(u * Math.PI) * (1 - u * 0.35) * 0.65;
+      if (ra < 0.005) continue;
+      ctx.strokeStyle = `rgba(186, 238, 252, ${ra.toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(cx, floorY - 87, rx, 6, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -1782,14 +1786,18 @@ export function renderSabr2DPack6World(
       );
       ctx.stroke();
 
-      // Rising nourishment pulse travelling up root
-      const u = 1 - ((tSec * 0.55 + r * 0.17) % 1);
+      // Rising nourishment pulse travelling up root (C∞ fade = 0% teleport pop)
+      const u = 1 - (((tSec * 0.55 + r * 0.17) % 1 + 1) % 1);
       const px = cx + rootSpread[r] * u * 0.9;
       const py = groundY + u * 470;
-      ctx.fillStyle = "#A7F3D0";
-      ctx.beginPath();
-      ctx.arc(px, py, 7, 0, Math.PI * 2);
-      ctx.fill();
+      const pulseS = Math.sin(u * Math.PI);
+      const pulseA = pulseS * pulseS;
+      if (pulseA > 0.005) {
+        ctx.fillStyle = `rgba(167, 243, 208, ${pulseA.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     drawTopCaptionProtectionVeil(ctx, "#080D1A", 0.74);
@@ -1924,7 +1932,12 @@ export function renderSabr2DPack6World(
     ctx.lineWidth = 3;
     for (let r = 0; r < 28; r++) {
       const rx = seeded01(seed, r * 3) * W;
-      const ry = 460 + ((seeded01(seed, r * 3 + 1) * 980 + tSec * 420) % 980);
+      const uy = (((seeded01(seed, r * 3 + 1) * 980 + tSec * 420) / 980) % 1 + 1) % 1;
+      const ry = 460 + uy * 980;
+      const s = Math.sin(uy * Math.PI);
+      const ra = 0.48 * s * s;
+      if (ra < 0.005) continue;
+      ctx.strokeStyle = `rgba(196, 232, 252, ${ra.toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 12, ry + 42);

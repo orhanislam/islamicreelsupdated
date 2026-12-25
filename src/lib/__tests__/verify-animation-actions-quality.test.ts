@@ -18,8 +18,11 @@ import { renderSabr2DWorldFrame, type Sabr2DStoryPlan } from "../sabr-2d-worlds"
 import { ALL_CINEMA_TRANSITIONS } from "../creative-genome-ledger";
 import {
   compositeExtendedCinemaTransition,
+  computeFramingGrammarTransform,
+  drawForegroundDepthLayer,
   isExtendedCinemaTransition,
 } from "../cinema-atmosphere-fx";
+import { renderShotTransition, type NoorTransitionKind } from "../noor-transitions";
 import {
   sampleFallingLeafPhysics,
   samplePendulumLanternAngles,
@@ -1596,6 +1599,160 @@ async function run() {
 
     console.log(
       `  • Sabr Packs 3/13/14 C∞ (obs=${obsMax.toFixed(2)}, wf=${basaltWfMax.toFixed(2)}, globe=${globeMax.toFixed(2)}) & Noor C2 overlapping cues (accel=${cueMaxAccel.toFixed(4)}) verified ... OK`,
+    );
+  }
+
+  // 14. Verify Sabr Extended/Pack 5/Core/Pack 6/8 60fps wrap-pop fixes, C2 Cinema FX & C∞ Noor Transitions
+  {
+    const qalamMax = checkWorld60fps("sabr_qalam_ink_parchment", 1600, 2100);
+    const stepsMax = checkWorld60fps("sabr_stone_steps_clouds", 600, 1400);
+    const dunesMax = checkWorld60fps("sabr_sand_dunes_wind_sweep", 400, 1200);
+    const bridgeMax = checkWorld60fps("sabr_lantern_bridge_dusk", 400, 1200);
+    const winnowMax = checkWorld60fps("sabr_wind_winnowing_chaff_from_golden_grain", 400, 1300);
+    const thawMax = checkWorld60fps("sabr_ice_wall_thawing_into_spring_arch", 400, 1200);
+    const pendulumMax = checkWorld60fps("sabr_pendulum_stilling_into_sakina", 400, 1300);
+    const pierMax = checkWorld60fps("sabr_bosporus_stone_pier_mist_lanterns", 400, 1200);
+    const orchardMax = checkWorld60fps("sabr_terraced_fig_orchard_stone_wall", 400, 1200);
+    const stormMax = checkWorld60fps("sabr_storm_meadow", 98500, 99000);
+    const mtnMax = checkWorld60fps("sabr_mountain_ascent", 400, 1100);
+    assert.ok(qalamMax < 1.5, `Expected zero calligraphy snap in sabr_qalam_ink_parchment (< 1.5), got ${qalamMax.toFixed(2)}`);
+    assert.ok(stepsMax < 1.5, `Expected seamless parting clouds in sabr_stone_steps_clouds (< 1.5), got ${stepsMax.toFixed(2)}`);
+    assert.ok(dunesMax < 1.6, `Expected seamless sand ribbons in sabr_sand_dunes_wind_sweep (< 1.6), got ${dunesMax.toFixed(2)}`);
+    assert.ok(bridgeMax < 1.5, `Expected seamless river shimmer in sabr_lantern_bridge_dusk (< 1.5), got ${bridgeMax.toFixed(2)}`);
+    assert.ok(winnowMax < 1.5, `Expected seamless winnowing grain/chaff in Pack 5 (< 1.5), got ${winnowMax.toFixed(2)}`);
+    assert.ok(thawMax < 1.5, `Expected seamless thawing droplets in Pack 5 (< 1.5), got ${thawMax.toFixed(2)}`);
+    assert.ok(pendulumMax < 1.75, `Expected silky viscous pendulum in Pack 5 (< 1.75), got ${pendulumMax.toFixed(2)}`);
+    assert.ok(pierMax < 1.5, `Expected silky pendulum lantern & pier mist in Pack 5 (< 1.5), got ${pierMax.toFixed(2)}`);
+    assert.ok(orchardMax < 1.5, `Expected seamless orchard leaves in Pack 5 (< 1.5), got ${orchardMax.toFixed(2)}`);
+    assert.ok(stormMax < 1.6, `Expected zero 20px cloud jump at t=98.75s in sabr_storm_meadow (< 1.6), got ${stormMax.toFixed(2)}`);
+    assert.ok(mtnMax < 1.5, `Expected seamless valley mist in sabr_mountain_ascent (< 1.5), got ${mtnMax.toFixed(2)}`);
+
+    // C2 continuity of Cinema FX Framing Grammar across all 8 presets (zero start/end jerk)
+    const framings = [
+      "rule_of_thirds_left",
+      "rule_of_thirds_right",
+      "extreme_low_heroic",
+      "high_angle_isolation",
+      "over_shoulder_horizon",
+      "macro_object_foreground",
+      "architectural_frame_within_frame",
+      "split_diopter_contrast",
+    ] as const;
+    let maxFramingAccelX = 0;
+    for (const fg of framings) {
+      let prev = computeFramingGrammarTransform(fg, 1080, 1920, 0);
+      let prevVx = 0;
+      for (let i = 1; i <= 180; i++) {
+        const cur = computeFramingGrammarTransform(fg, 1080, 1920, i / 180);
+        const vx = cur.offsetX - prev.offsetX;
+        if (i > 1) maxFramingAccelX = Math.max(maxFramingAccelX, Math.abs(vx - prevVx));
+        prevVx = vx;
+        prev = cur;
+      }
+    }
+    assert.ok(
+      maxFramingAccelX < 0.05,
+      `Expected C2 jerk-free Cinema FX framing grammar (< 0.05px/frame^2), got ${maxFramingAccelX.toFixed(4)}`,
+    );
+
+    // Foreground depth layers 60fps wrap-pop verification (sun_dust_bokeh & rain_drops_glass)
+    const fgCanvas = createCanvas(1080, 1920);
+    const fgCtx = fgCanvas.getContext("2d");
+    const scanFg = (layerId: "sun_dust_bokeh" | "rain_drops_glass" | "glass_reflection_shimmer", t0: number, t1: number) => {
+      let prev: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let ms = t0; ms <= t1; ms += 16.6667) {
+        fgCtx.fillStyle = "#080D18";
+        fgCtx.fillRect(0, 0, 1080, 1920);
+        drawForegroundDepthLayer(fgCtx, 1080, 1920, layerId, ms / 1000, 17);
+        const img = fgCtx.getImageData(0, 0, 1080, 1920).data;
+        if (prev) {
+          let sum = 0;
+          let count = 0;
+          for (let p = 0; p < img.length; p += 16) {
+            sum += Math.abs(img[p] - prev[p]) + Math.abs(img[p + 1] - prev[p + 1]) + Math.abs(img[p + 2] - prev[p + 2]);
+            count += 3;
+          }
+          maxD = Math.max(maxD, sum / count);
+        }
+        prev = img;
+      }
+      return maxD;
+    };
+    const bokehMax = scanFg("sun_dust_bokeh", 0, 1500);
+    const rainFgMax = scanFg("rain_drops_glass", 0, 1500);
+    assert.ok(bokehMax < 0.8, `Expected pop-free sun_dust_bokeh foreground wrap (< 0.8), got ${bokehMax.toFixed(2)}`);
+    assert.ok(rainFgMax < 0.8, `Expected pop-free rain_drops_glass foreground wrap (< 0.8), got ${rainFgMax.toFixed(2)}`);
+
+    // Noor Transitions C2/C∞ verification across all 5 transition kinds (including dip_to_black u=0.5 midpoint!)
+    const prevBeat = {
+      shotIndex: 0,
+      sceneId: "scene_night_masjid_tahajjud" as const,
+      visualFamily: "sacred_arch" as const,
+      lightSource: { x01: 0.25, y01: 0.28 },
+      palette: {
+        vignetteDark: "#04060D",
+        accentWarm: "#F5C76B",
+        accentPrimary: "#E5B95C",
+      },
+    } as any;
+    const nextBeat = {
+      shotIndex: 1,
+      sceneId: "scene_serene_lake_reflection" as const,
+      visualFamily: "nature_water" as const,
+      lightSource: { x01: 0.72, y01: 0.34 },
+      palette: {
+        vignetteDark: "#050914",
+        accentWarm: "#FCD34D",
+        accentPrimary: "#60A5FA",
+      },
+    } as any;
+    const offNext = createCanvas(1080, 1920);
+    const offNextCtx = offNext.getContext("2d");
+    offNextCtx.fillStyle = "#1E3A5F";
+    offNextCtx.fillRect(0, 0, 1080, 1920);
+    const noorKinds: NoorTransitionKind[] = ["dip_to_black", "light_wipe", "push_pan", "light_match_cut", "crossfade"];
+    let maxNoorStep = 0;
+    let maxNoorBoundary = 0;
+    for (const kind of noorKinds) {
+      let prevImg: Uint8ClampedArray | null = null;
+      for (let i = 0; i <= 36; i++) {
+        fgCtx.fillStyle = "#0F1E1A";
+        fgCtx.fillRect(0, 0, 1080, 1920);
+        renderShotTransition({
+          ctx: fgCtx,
+          offCanvas: offNext,
+          prevBeat,
+          activeBeat: nextBeat,
+          u01: i / 36,
+          kind,
+        });
+        const img = fgCtx.getImageData(0, 0, 1080, 1920).data;
+        if (prevImg) {
+          let sum = 0;
+          let count = 0;
+          for (let p = 0; p < img.length; p += 32) {
+            sum += Math.abs(img[p] - prevImg[p]) + Math.abs(img[p + 1] - prevImg[p + 1]) + Math.abs(img[p + 2] - prevImg[p + 2]);
+            count += 3;
+          }
+          const d = sum / count;
+          maxNoorStep = Math.max(maxNoorStep, d);
+          if (i === 1 || i === 36) maxNoorBoundary = Math.max(maxNoorBoundary, d);
+        }
+        prevImg = img;
+      }
+    }
+    assert.ok(
+      maxNoorBoundary < 1.1,
+      `Expected zero-pop u=0/u=1 boundaries across all 5 Noor transitions (< 1.1), got ${maxNoorBoundary.toFixed(3)}`,
+    );
+    assert.ok(
+      maxNoorStep < 7.5,
+      `Expected silky C2/C∞ Noor transitions across all 5 kinds (< 7.5/step), got ${maxNoorStep.toFixed(2)}`,
+    );
+
+    console.log(
+      `  • Sabr Extended/Pack 5/Core (qalam=${qalamMax.toFixed(2)}, winnow=${winnowMax.toFixed(2)}, storm98.75s=${stormMax.toFixed(2)}), Cinema FX C2 framing (accel=${maxFramingAccelX.toFixed(4)}) & bokeh (${bokehMax.toFixed(2)}), Noor C2 transitions (edge=${maxNoorBoundary.toFixed(3)}, maxStep=${maxNoorStep.toFixed(2)}) verified ... OK`,
     );
   }
 

@@ -179,7 +179,9 @@ function drawCover(
   applyZoom = true,
 ) {
   // Only apply Ken Burns zoom to still photos; keep video frames 1:1 crisp without subpixel jitter
-  const zoom = applyZoom ? 1 + 0.06 * t : 1;
+  const tc = Math.max(0, Math.min(1, t));
+  const te = tc * tc * tc * (tc * (tc * 6 - 15) + 10); // C2 quintic smootherstep
+  const zoom = applyZoom ? 1 + 0.06 * te : 1;
   const r = Math.max(W / iw, H / ih) * zoom;
   const w = iw * r;
   const h = ih * r;
@@ -1315,9 +1317,11 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; mim
         const tillEnd = activePhrase.end - elapsed;
 
         // Clean instant swap between phrases (no pop-scale or mid-fade flicker)
-        // Only the very first phrase gets a gentle start fade-in, and only the very last phrase gets an end fade-out.
-        const alphaIn = isFirstPhrase ? Math.max(0, Math.min(1, sinceStart / 0.15)) : 1.0;
-        const alphaOut = isLastPhrase ? Math.max(0, Math.min(1, tillEnd / 0.15)) : 1.0;
+        // Only the very first phrase gets a velvety C2 fade-in, and only the very last phrase gets a C2 fade-out.
+        const rawIn = isFirstPhrase ? Math.max(0, Math.min(1, sinceStart / 0.18)) : 1.0;
+        const rawOut = isLastPhrase ? Math.max(0, Math.min(1, tillEnd / 0.18)) : 1.0;
+        const alphaIn = rawIn * rawIn * rawIn * (rawIn * (rawIn * 6 - 15) + 10);
+        const alphaOut = rawOut * rawOut * rawOut * (rawOut * (rawOut * 6 - 15) + 10);
         const alpha = Math.min(alphaIn, alphaOut);
         const popScale = 1.0;
 
