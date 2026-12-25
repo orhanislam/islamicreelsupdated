@@ -482,6 +482,7 @@ function enqueue3DShaykhActor(
   const cb = Math.cos(bow);
   const sb = Math.sin(bow);
   const hipH = 0.84 + sitDrop + bob;
+  const torsoSwayX = isWalking ? Math.sin(walkP) * 0.016 : Math.sin(tSec * 0.92) * 0.007;
 
   const wPt = (lx: number, ly: number, lz: number): [number, number, number] => [
     wx + lx * cY + lz * sY,
@@ -489,7 +490,7 @@ function enqueue3DShaykhActor(
     wz - lx * sY + lz * cY,
   ];
   const bPt = (lx: number, dy: number, lz: number): [number, number, number] =>
-    wPt(lx, hipH + dy * cb - lz * sb, dy * sb + lz * cb);
+    wPt(lx + torsoSwayX * Math.max(0, dy + 0.35), hipH + dy * cb - lz * sb, dy * sb + lz * cb);
 
   // 0. Ground Contact Shadow + Subtle Planar Floor Mirror Reflection!
   const pGround = proj(wx, 0, wz);
@@ -523,13 +524,13 @@ function enqueue3DShaykhActor(
     },
   });
 
-  // 1. Shoes with grounded swing-phase lift / Kneeling Fold
+  // 1. Shoes with C2 grounded swing-phase lift / Kneeling Fold (zero heel-strike/toe-off acceleration kink!)
   if (!isSitting) {
     const lSwing = isWalking ? Math.max(0, Math.cos(walkP)) : 0;
     const rSwing = isWalking ? Math.max(0, -Math.cos(walkP)) : 0;
     [
-      { sx: -0.092, sz: step, lift: lSwing * lSwing * 0.044, pitch: isWalking ? -Math.cos(walkP) * 0.015 : 0 },
-      { sx: 0.092, sz: -step, lift: rSwing * rSwing * 0.044, pitch: isWalking ? Math.cos(walkP) * 0.015 : 0 },
+      { sx: -0.092, sz: step, lift: smooth01(lSwing) * 0.044, pitch: isWalking ? -Math.cos(walkP) * 0.015 : 0 },
+      { sx: 0.092, sz: -step, lift: smooth01(rSwing) * 0.044, pitch: isWalking ? Math.cos(walkP) * 0.015 : 0 },
     ].forEach((lg) => {
       const fA = proj(...wPt(lg.sx, 0.04 + lg.lift - lg.pitch, lg.sz - 0.03));
       const fB = proj(...wPt(lg.sx, 0.035 + lg.lift + lg.pitch, lg.sz + 0.09));

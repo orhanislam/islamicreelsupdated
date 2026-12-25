@@ -442,14 +442,9 @@ function clamp01(x: number): number {
   return x < 0 ? 0 : x > 1 ? 1 : x;
 }
 
-function easeOutCubic(t: number): number {
-  const u = 1 - clamp01(t);
-  return 1 - u * u * u;
-}
-
-function easeInOutCubic(t: number): number {
+function smootherstep01(t: number): number {
   const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 /**
@@ -735,23 +730,23 @@ export function createSceneWordSyncController(
     const dt = tSec - entry.start;
     const attackSec = 0.16;
     if (dt <= attackSec) {
-      return easeOutCubic(dt / attackSec);
+      return smootherstep01(dt / attackSec);
     }
     const holdEnd = Math.max(attackSec, entry.duration * 0.75);
     if (dt <= holdEnd) return 1;
     const decayDt = dt - holdEnd;
     if (decayDt >= decayWindowSec) return 0;
-    return 1 - easeInOutCubic(decayDt / decayWindowSec);
+    return 1 - smootherstep01(decayDt / decayWindowSec);
   };
 
   const wordProgress = (queryBg: string, tSec: number, revealDurSec = 0.38): number => {
     const entry = findWordEntry(queryBg);
     if (!entry) {
       // Graceful scene-relative fallback if AI queried a synonym not literally in transcript
-      return clamp01((tSec - sceneStartSec) / Math.max(0.4, (sceneEndSec - sceneStartSec) * 0.45));
+      return smootherstep01((tSec - sceneStartSec) / Math.max(0.4, (sceneEndSec - sceneStartSec) * 0.45));
     }
     if (tSec < entry.start) return 0;
-    return easeOutCubic((tSec - entry.start) / Math.max(0.1, revealDurSec));
+    return smootherstep01((tSec - entry.start) / Math.max(0.1, revealDurSec));
   };
 
   const hasSpoken = (queryBg: string, tSec: number): boolean => {
@@ -771,7 +766,7 @@ export function createSceneWordSyncController(
       };
     }
 
-    // Before first key concept arrives, start gently drawing first concept if within 0.20s anticipation window
+    // Before first key concept arrives, start gently drawing first concept if within 0.04s anticipation window
     let activeIdx = -1;
     for (let i = 0; i < keyMoments.length; i++) {
       if (tSec >= keyMoments[i].start - 0.04) {
@@ -795,10 +790,13 @@ export function createSceneWordSyncController(
     const current = keyMoments[activeIdx];
     const previous = activeIdx > 0 ? keyMoments[activeIdx - 1] : null;
     const dt = Math.max(0, tSec - current.start + 0.04);
-    const strokeDraw01 = easeOutCubic(clamp01(dt / 0.36));
-    const morph01 = previous ? easeInOutCubic(clamp01(dt / 0.44)) : 1;
+    // C2 quintic stroke draw, concept crossfade morph & attack/decay impact pulse (zero linear corner kinks!)
+    const strokeDraw01 = smootherstep01(dt / 0.36);
+    const morph01 = previous ? smootherstep01(dt / 0.44) : 1;
     const impactPulse01 =
-      dt <= 0.16 ? easeOutCubic(dt / 0.16) : Math.max(0, 1 - (dt - 0.16) / 0.55);
+      dt <= 0.18
+        ? smootherstep01(dt / 0.18)
+        : 1 - smootherstep01((dt - 0.18) / 0.55);
 
     return {
       hasConcept: true,
@@ -815,28 +813,42 @@ export function createSceneWordSyncController(
     const dur = Math.max(0.5, sceneEndSec - sceneStartSec);
     const morph = activeConceptMorphAt(tSec);
 
-    // Subtle 1.8s rhythm breathing + extra +2.4% kinetic micro-push right on key spoken concepts!
-    const baseZoom = 1.0 + 0.014 * Math.sin((relT / dur) * Math.PI);
+    // C2 raised-sine breath (zero velocity kink at shot start/end) + +2.4% kinetic micro-push on key concepts
+    const zoomSine = Math.sin(clamp01(relT / dur) * Math.PI);
+    const baseZoom = 1.0 + 0.014 * zoomSine * zoomSine;
     const conceptPunch = morph.impactPulse01 * 0.024;
 
     let contrastFlash01 = 0;
     for (const w of sceneWords) {
       if (w.category === "contrast_pivot" && tSec >= w.start && tSec <= w.start + 0.55) {
-        const u = (tSec - w.start) / 0.55;
-        contrastFlash01 = Math.max(contrastFlash01, Math.sin(u * Math.PI));
+        const u = clamp01((tSec - w.start) / 0.55);
+        const cs = Math.sin(u * Math.PI);
+        contrastFlash01 = Math.max(contrastFlash01, cs * cs);
       }
     }
 
     const activeTone: WordSyncTone = morph.current?.tone || "gold";
-    const idxParity = morph.current ? (morph.current.index % 2 === 0 ? 1 : -1) : 1;
+    const curParity = morph.current ? (morph.current.index % 2 === 0 ? 1 : -1) : 0;
+    const prevParity = morph.previous ? (morph.previous.index % 2 === 0 ? 1 : -1) : 0;
+    // Continuous C2 spotlight glide across concept transitions (eliminates 90px 1-frame spotlight teleport & 1-frame alpha jump!)
+    const smoothParity = !morph.hasConcept
+      ? 0
+      : morph.previous
+        ? prevParity + (curParity - prevParity) * morph.morph01
+        : curParity * morph.strokeDraw01;
+    const baseSpotAlpha = !morph.hasConcept
+      ? 0.08
+      : morph.previous
+        ? 0.16
+        : 0.08 + 0.08 * morph.strokeDraw01;
 
     return {
       zoom: baseZoom + conceptPunch + contrastFlash01 * 0.012,
-      panX: idxParity * morph.impactPulse01 * 8,
+      panX: curParity * morph.impactPulse01 * 8,
       panY: -morph.impactPulse01 * 5,
-      spotlightX: 520 + idxParity * 45,
+      spotlightX: 520 + smoothParity * 45,
       spotlightY: 790,
-      spotlightAlpha: morph.hasConcept ? 0.16 + morph.impactPulse01 * 0.18 : 0.08,
+      spotlightAlpha: baseSpotAlpha + morph.impactPulse01 * 0.18,
       activeTone,
       contrastFlash01,
     };
