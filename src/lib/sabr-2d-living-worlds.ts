@@ -650,13 +650,14 @@ export function drawWorldHourglassSanctuary(
   // Individual gravity-accelerated falling sand grains + bouncing splash sparkles at mound apex
   for (let i = 0; i < SAND_GRAINS.length; i++) {
     const g = SAND_GRAINS[i];
-    const u = (g.phase + tSec * g.speed) % 1;
+    const u = ((g.phase + tSec * g.speed) % 1 + 1) % 1;
     // Quadratic fall (y = 0.5 g t^2) for authentic gravity acceleration!
     const fallY = waistY + u * u * streamLen;
     const spread = (1 - Math.abs(u - 0.5) * 0.4) * g.xSpread * (0.35 + u * 0.75);
     const gx = hx + spread;
+    const grainEnv = smoothstep(u / 0.08) * (1 - smoothstep((u - 0.90) / 0.10));
     ctx.fillStyle = g.bright ? "#FFF7D1" : "#E5AE44";
-    ctx.globalAlpha = u > 0.92 ? (1 - u) * 12 : 0.92;
+    ctx.globalAlpha = 0.92 * grainEnv;
     ctx.beginPath();
     ctx.arc(gx, fallY, g.r, 0, Math.PI * 2);
     ctx.fill();
@@ -1439,10 +1440,11 @@ export function drawWorldMushafRehalLight(
   drawPageWing(-1);
   drawPageWing(1);
 
-  // LIVE 60FPS CURVED BEZIER TURNING PARCHMENT PAGE!
+  // LIVE 60FPS CURVED BEZIER TURNING PARCHMENT PAGE! (Smooth rise/settle envelope eliminates 3s wrap pop)
   const cycleSec = 3.0;
-  const rawPhase = (tSec % cycleSec) / cycleSec;
+  const rawPhase = ((tSec % cycleSec) + cycleSec) % cycleSec / cycleSec;
   const turnU = rawPhase < 0.78 ? easeInOutCubic(rawPhase / 0.78) : 1;
+  const pageAlpha = smoothstep(rawPhase / 0.08) * (1 - smoothstep((rawPhase - 0.84) / 0.14));
   const pageAngle = lerp(0.46, Math.PI - 0.46, turnU);
   const pageLen = 286;
   const tipX = mx + Math.cos(pageAngle) * pageLen;
@@ -1452,8 +1454,9 @@ export function drawWorldMushafRehalLight(
   const ctrlY = spineY - 10 - Math.sin(pageAngle - 0.22 * curlArc) * (pageLen * 0.98) - curlArc * 64;
 
   // Dynamic soft shadow thrown by the curling page onto the underlying parchment wing!
-  if (curlArc > 0.04) {
+  if (curlArc > 0.04 && pageAlpha > 0.01) {
     ctx.save();
+    ctx.globalAlpha *= pageAlpha;
     const shSide = turnU < 0.5 ? 1 : -1;
     const shReach = lerp(180, 65, curlArc);
     const shGrad = ctx.createLinearGradient(mx, spineY - 10, mx + shSide * shReach, spineY - 95);
@@ -1471,31 +1474,34 @@ export function drawWorldMushafRehalLight(
   }
 
   // Dynamic turning leaf shading (bright golden edge catches moonlight at apex!)
-  const leafGrad = ctx.createLinearGradient(mx, spineY - 10, tipX, tipY);
-  leafGrad.addColorStop(0, "#E4D1A5");
-  leafGrad.addColorStop(0.5, curlArc > 0.25 ? "#FFFDF2" : "#F6E8C4");
-  leafGrad.addColorStop(1, "#F4E2B6");
-  ctx.save();
-  ctx.fillStyle = leafGrad;
-  ctx.strokeStyle = INK_DARK;
-  ctx.lineWidth = 3.6;
-  ctx.beginPath();
-  ctx.moveTo(mx, spineY - 10);
-  ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
-  ctx.lineTo(tipX, tipY + 12);
-  ctx.quadraticCurveTo(ctrlX, ctrlY + 14, mx, spineY + 2);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  if (pageAlpha > 0.01) {
+    const leafGrad = ctx.createLinearGradient(mx, spineY - 10, tipX, tipY);
+    leafGrad.addColorStop(0, "#E4D1A5");
+    leafGrad.addColorStop(0.5, curlArc > 0.25 ? "#FFFDF2" : "#F6E8C4");
+    leafGrad.addColorStop(1, "#F4E2B6");
+    ctx.save();
+    ctx.globalAlpha *= pageAlpha;
+    ctx.fillStyle = leafGrad;
+    ctx.strokeStyle = INK_DARK;
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(mx, spineY - 10);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+    ctx.lineTo(tipX, tipY + 12);
+    ctx.quadraticCurveTo(ctrlX, ctrlY + 14, mx, spineY + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
 
-  // Golden shimmer edge along the crest of the curling page
-  ctx.strokeStyle = `rgba(255, 242, 188, ${(0.52 + curlArc * 0.45).toFixed(3)})`;
-  ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.moveTo(mx, spineY - 10);
-  ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
-  ctx.stroke();
-  ctx.restore();
+    // Golden shimmer edge along the crest of the curling page
+    ctx.strokeStyle = `rgba(255, 242, 188, ${(0.52 + curlArc * 0.45).toFixed(3)})`;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(mx, spineY - 10);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Rising golden spiritual light motes + floating moonbeam dust bokeh
   for (let i = 0; i < 20; i++) {
@@ -1553,7 +1559,11 @@ export function drawWorldBreakingChainsVoid(
   const isSnapped = progress01 >= snapAt;
   const postSnapT = isSnapped ? clamp01((progress01 - snapAt) / (1 - snapAt)) : 0;
   const preTension = isSnapped ? 1 : easeInOutCubic(progress01 / snapAt);
-  const vibAmp = isSnapped ? Math.exp(-postSnapT * 6.5) * 14 : preTension * 7.5;
+  // Continuous 60fps snap attack envelope (0..1 over ~0.06 of post-snap) removes single-frame flash/vibration/shard pop
+  const snapAttack = smoothstep(postSnapT / 0.075);
+  const vibAmp = isSnapped
+    ? lerp(7.5, 13.5, snapAttack) * Math.exp(-postSnapT * 5.8)
+    : preTension * 7.5;
   const vibY = Math.sin(tSec * 52) * vibAmp;
 
   const centerX = 540;
@@ -1609,10 +1619,10 @@ export function drawWorldBreakingChainsVoid(
     ctx.restore();
   };
 
-  // Recoil displacement and natural whip droop after the snap
-  const recoilDist = isSnapped ? easeOutQuart(postSnapT) * 235 : 0;
+  // Recoil displacement and natural whip droop after the snap (C1 smooth start with easeInOut / snapAttack)
+  const recoilDist = isSnapped ? easeOutCubic(postSnapT) * snapAttack * 235 : 0;
   const whipWave = isSnapped
-    ? Math.sin(postSnapT * Math.PI * 3.5) * Math.exp(-postSnapT * 3.2) * 58
+    ? Math.sin(postSnapT * Math.PI * 3.5) * Math.exp(-postSnapT * 3.2) * snapAttack * 54
     : 0;
 
   // Draw Left Chain (6 links) and Right Chain (6 links) recoiling outward
@@ -1620,7 +1630,7 @@ export function drawWorldBreakingChainsVoid(
     const baseTilt = -0.24;
     for (let k = 6; k >= 1; k--) {
       const linkDist = k * 92 + recoilDist * (1 - k * 0.08);
-      const droop = isSnapped ? easeOutCubic(postSnapT) * (7 - k) * 22 : 0;
+      const droop = isSnapped ? easeOutCubic(postSnapT) * snapAttack * (7 - k) * 22 : 0;
       const lx = centerX + side * Math.cos(baseTilt) * linkDist;
       const ly =
         centerY +
@@ -1628,57 +1638,60 @@ export function drawWorldBreakingChainsVoid(
         vibY * (1 - k * 0.12) +
         droop +
         whipWave * (1 - k * 0.14);
-      const rot = baseTilt + (isSnapped ? side * easeOutCubic(postSnapT) * 0.36 * (1 - k * 0.12) : 0);
+      const rot = baseTilt + (isSnapped ? side * easeOutCubic(postSnapT) * snapAttack * 0.36 * (1 - k * 0.12) : 0);
       const heat = k === 1 ? (isSnapped ? Math.max(0, 1 - postSnapT * 1.6) : preTension) : 0;
       drawIronLink(lx, ly, rot, 58, k % 2 === 0 ? 28 : 19, k % 2 === 0, heat);
     }
   }
 
-  // Center link: intact & heating before snap, split into 2 flying glowing shards after snap!
-  if (!isSnapped) {
+  // Center link: cross-fades cleanly out over snapAttack while split shards separate smoothly from exact link bounds!
+  const intactAlpha = isSnapped ? 1 - snapAttack : 1;
+  if (intactAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha *= intactAlpha;
     drawIronLink(centerX, centerY + vibY, -0.24, 62, 30, true, preTension);
-    // Growing fracture flash at the exact break point
-    const crackR = 26 + preTension * 68;
-    const crackGlow = ctx.createRadialGradient(centerX, centerY + vibY, 4, centerX, centerY + vibY, crackR);
-    crackGlow.addColorStop(0, `rgba(255, 250, 220, ${(preTension * 0.92).toFixed(3)})`);
-    crackGlow.addColorStop(0.45, `rgba(255, 192, 72, ${(preTension * 0.55).toFixed(3)})`);
-    crackGlow.addColorStop(1, "rgba(255, 160, 40, 0)");
+    ctx.restore();
+  }
+
+  // Continuous fracture -> liberation flash glow (seamless radius & alpha across snapAt!)
+  const crackR = isSnapped
+    ? lerp(94, 240 + easeOutCubic(postSnapT) * 165, snapAttack)
+    : 26 + preTension * 68;
+  const crackAlpha = isSnapped
+    ? lerp(0.92, 0.85 + voiceEnergy * 0.15, snapAttack) * Math.exp(-postSnapT * 2.8)
+    : preTension * 0.92;
+  if (crackAlpha > 0.01) {
+    const crackGlow = ctx.createRadialGradient(centerX, centerY + vibY * intactAlpha, 6, centerX, centerY + vibY * intactAlpha, crackR);
+    crackGlow.addColorStop(0, `rgba(255, 252, 230, ${clamp01(crackAlpha).toFixed(3)})`);
+    crackGlow.addColorStop(0.4, `rgba(255, 196, 76, ${clamp01(crackAlpha * 0.62).toFixed(3)})`);
+    crackGlow.addColorStop(1, "rgba(255, 150, 40, 0)");
     ctx.fillStyle = crackGlow;
     ctx.beginPath();
-    ctx.arc(centerX, centerY + vibY, crackR, 0, Math.PI * 2);
+    ctx.arc(centerX, centerY + vibY * intactAlpha, crackR, 0, Math.PI * 2);
     ctx.fill();
-  } else {
-    // Expanding golden liberation shockwave ring!
-    const ringR = 35 + easeOutQuart(postSnapT) * 440;
-    const ringAlpha = Math.max(0, (1 - postSnapT * 1.15) * 0.68);
+  }
+
+  if (isSnapped) {
+    // Expanding golden liberation shockwave ring with smooth attack fade-in!
+    const ringR = 28 + easeOutCubic(postSnapT) * 440;
+    const ringAlpha = Math.max(0, snapAttack * (1 - postSnapT * 1.15) * 0.68);
     if (ringAlpha > 0.01) {
       ctx.strokeStyle = `rgba(255, 220, 124, ${ringAlpha.toFixed(3)})`;
-      ctx.lineWidth = Math.max(2, (1 - postSnapT) * 14);
+      ctx.lineWidth = Math.max(2, (1 - postSnapT) * 12);
       ctx.beginPath();
       ctx.arc(centerX, centerY, ringR, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Center radiant burst glow fading smoothly
-    const burstAlpha = Math.exp(-postSnapT * 2.8) * (0.85 + voiceEnergy * 0.25);
-    const burstR = 240 + easeOutCubic(postSnapT) * 180;
-    const burst = ctx.createRadialGradient(centerX, centerY, 8, centerX, centerY, burstR);
-    burst.addColorStop(0, `rgba(255, 252, 232, ${clamp01(burstAlpha).toFixed(3)})`);
-    burst.addColorStop(0.35, `rgba(255, 198, 78, ${clamp01(burstAlpha * 0.65).toFixed(3)})`);
-    burst.addColorStop(1, "rgba(255, 150, 40, 0)");
-    ctx.fillStyle = burst;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, burstR, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Two broken iron link halves flying away with angular spin & gravity
+    // Two broken iron link halves separating continuously from the center link (±28px -> outward with gravity)
     for (const s of [-1, 1] as const) {
       const dt = postSnapT * 1.65;
-      const sx = centerX + s * (72 + dt * 210);
-      const sy = centerY - dt * 135 + 0.5 * 460 * dt * dt;
+      const sx = centerX + s * (28 + dt * 230);
+      const sy = centerY + vibY * (1 - snapAttack) - dt * 130 + 0.5 * 460 * dt * dt;
       ctx.save();
+      ctx.globalAlpha *= snapAttack;
       ctx.translate(sx, sy);
-      ctx.rotate(s * dt * 4.2);
+      ctx.rotate(-0.24 * (1 - snapAttack) + s * dt * 4.2);
       ctx.strokeStyle = INK_DARK;
       ctx.lineWidth = 22;
       ctx.beginPath();
@@ -2190,12 +2203,15 @@ export function drawWorldFountainRipplesNight(
 
   // 5. LIVE 60FPS FALLING WATER DROPLETS & CONCENTRIC EXPANDING RIPPLE RINGS!
   const dropPeriod = 1.65;
-  const dropPhase = (tSec % dropPeriod) / dropPeriod;
+  const dropPhase = (((tSec % dropPeriod) + dropPeriod) % dropPeriod) / dropPeriod;
 
-  // Falling gleaming droplet before impact (0.00..0.28)
+  // Falling gleaming droplet before impact (0.00..0.28) with smooth fade-in/out envelope
   if (dropPhase < 0.28) {
     const fallU = dropPhase / 0.28;
+    const dropEnv = smoothstep(fallU / 0.16) * (1 - smoothstep((fallU - 0.88) / 0.12));
     const dy = lerp(waterHorizonY - 210, poolCenterY, fallU * fallU);
+    ctx.save();
+    ctx.globalAlpha *= dropEnv;
     const dropGrad = ctx.createRadialGradient(cx - 2, dy, 1, cx, dy, 14);
     dropGrad.addColorStop(0, "#FFFFFF");
     dropGrad.addColorStop(0.5, "#DCF6FF");
@@ -2206,6 +2222,7 @@ export function drawWorldFountainRipplesNight(
     ctx.quadraticCurveTo(cx + 9, dy + 4, cx, dy + 11);
     ctx.quadraticCurveTo(cx - 9, dy + 4, cx, dy - 18);
     ctx.fill();
+    ctx.restore();
   }
 
   // 5 overlapping concentric ripples continuously expanding across the pool surface with bright crest glints!
@@ -2214,9 +2231,10 @@ export function drawWorldFountainRipplesNight(
     const age = ((rawCycles % 1.4) + 1.4) % 1.4;
     if (age > 1.35) continue;
     const u = age / 1.35;
-    const rx = 28 + easeOutCubic(u) * 455;
+    const rx = 20 + easeOutCubic(u) * 463;
     const ry = rx * 0.31;
-    const alpha = Math.pow(1 - u, 1.42) * (0.72 + voiceEnergy * 0.2);
+    const birthFade = smoothstep(u / 0.08);
+    const alpha = birthFade * Math.pow(1 - u, 1.42) * (0.72 + voiceEnergy * 0.2);
 
     ctx.save();
     // Subtle dark trough shadow just outside ripple crest for realistic 3D water relief

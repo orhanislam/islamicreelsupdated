@@ -436,6 +436,10 @@ export function resolveRealActionForScene(params: {
 function clamp01(x: number): number {
   return x < 0 ? 0 : x > 1 ? 1 : x;
 }
+function smoothstep(t: number): number {
+  const x = clamp01(t);
+  return x * x * (3 - 2 * x);
+}
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -816,14 +820,24 @@ export function buildWalkPoseRig(
   const c = Math.cos(phase);
   const strideAmp = 0.44 * spd;
 
-  // Authentic knee bend: leg bends sharply during swing phase (moving forward), straightens at heel-strike
-  const rHip = s * strideAmp + (opts?.climbSlope ? 0.22 : 0.04);
-  const rKnee = Math.max(0.06, (c > 0 ? c * 0.72 : -c * 0.18) * spd + (opts?.climbSlope ? 0.32 : 0));
-  const lHip = -s * strideAmp + (opts?.climbSlope ? 0.22 : 0.04);
-  const lKnee = Math.max(0.06, (c < 0 ? -c * 0.72 : c * 0.18) * spd + (opts?.climbSlope ? 0.32 : 0));
+  // C∞ smooth positive/negative swing weights (replaces piecewise c>0 and Math.max kinks that caused 60fps knee/foot jerk spikes)
+  const softPos = (v: number, eps = 0.14) => 0.5 * (v + Math.hypot(v, eps));
+  const softAbs = (v: number, eps = 0.14) => Math.hypot(v, eps) - eps;
 
-  // Natural double-frequency vertical walk bob (highest at passing position, lowest at contact)
-  const pelvisDrop = (1 - Math.abs(c)) * 7.5 * spd + (opts?.hunched ? 14 : 0);
+  // Authentic knee bend: leg bends smoothly during swing phase (moving forward), extends smoothly at heel-strike
+  const rHip = s * strideAmp + (opts?.climbSlope ? 0.22 : 0.04);
+  const rKnee =
+    0.06 +
+    (softPos(c, 0.16) * 0.68 + softPos(-c, 0.16) * 0.15) * spd +
+    (opts?.climbSlope ? 0.32 : 0);
+  const lHip = -s * strideAmp + (opts?.climbSlope ? 0.22 : 0.04);
+  const lKnee =
+    0.06 +
+    (softPos(-c, 0.16) * 0.68 + softPos(c, 0.16) * 0.15) * spd +
+    (opts?.climbSlope ? 0.32 : 0);
+
+  // Smooth C∞ double-frequency vertical walk bob (highest at passing position, lowest at contact, 0 V-kink at c=0)
+  const pelvisDrop = (0.5 - 0.5 * Math.cos(phase * 2)) * 7.5 * spd + (opts?.hunched ? 14 : 0);
 
   return {
     pelvisDrop,
@@ -835,15 +849,15 @@ export function buildWalkPoseRig(
     rHip,
     rKnee,
     lShoulder: s * 0.42 * spd + (opts?.hunched ? 0.55 : 0.02),
-    lElbow: opts?.hunched ? 1.32 : 0.32 + Math.max(0, s) * 0.32,
+    lElbow: opts?.hunched ? 1.32 : 0.32 + softPos(s, 0.16) * 0.32,
     rShoulder: opts?.carryRightArm
       ? 1.18 + Math.sin(phase * 0.5) * 0.06
       : opts?.hunched
         ? 0.76
         : -s * 0.42 * spd + 0.04,
-    rElbow: opts?.carryRightArm ? 0.42 : opts?.hunched ? 1.38 : 0.34 + Math.max(0, -s) * 0.32,
+    rElbow: opts?.carryRightArm ? 0.42 : opts?.hunched ? 1.38 : 0.34 + softPos(-s, 0.16) * 0.32,
     robeTrail: -0.26 * spd,
-    robeFlare: 0.16 + Math.abs(s) * 0.34 * spd,
+    robeFlare: 0.16 + softAbs(s, 0.15) * 0.34 * spd,
     breath: Math.sin(phase * 0.5) * 1.2,
   };
 }
@@ -902,10 +916,12 @@ export function computeSkeleton(
   const neckX = px + sinT * torsoLen;
   const neckY = py - cosT * torsoLen - rig.breath;
 
-  // Head offset along tilted neck (clamped cleanly above floor so forehead rests ON prayer mat in sujood!)
+  // Head offset along tilted neck (smoothly cushioned above floor so forehead rests softly ON prayer mat in sujood!)
+  const softMin = (limit: number, v: number, eps = 3.5) =>
+    0.5 * (limit + v - Math.hypot(v - limit, eps)) + eps * 0.5;
   const headAng = rig.torsoLean * 0.65 + rig.headTilt;
   const headX = neckX + Math.sin(headAng) * 26;
-  const headY = Math.min(-21, neckY - Math.cos(headAng) * 26);
+  const headY = Math.min(-21, softMin(-21, neckY - Math.cos(headAng) * 26, 4.0));
 
   // Shoulders slightly offset from upper chest
   const shBaseX = px + sinT * (torsoLen * 0.88);
@@ -932,14 +948,15 @@ export function computeSkeleton(
   const rLeg = calcLeg(6, rig.rHip, rig.rKnee);
 
   // Uniform 2-Bone Ground-Pinning: lift the whole skeleton if any knee/foot penetrates below y=0
-  // (preserving exact thigh & shin lengths), or drop slightly to pin stance foot onto groundY when standing/striding.
+  // (preserving exact thigh & shin lengths), or drop smoothly to pin stance foot onto groundY when standing/striding.
   const lowestLegY = Math.max(lLeg.foot.y, rLeg.foot.y, lLeg.knee.y, rLeg.knee.y);
   const stanceFootY = Math.max(lLeg.foot.y, rLeg.foot.y);
+  const standPinW = smoothstep((36 - rig.pelvisDrop) / 10);
   const ikGroundOffset =
     lowestLegY > 0
       ? -lowestLegY
-      : rig.pelvisDrop < 32 && stanceFootY < 0
-        ? Math.min(6, -stanceFootY)
+      : stanceFootY < 0
+        ? Math.min(6, -stanceFootY) * standPinW
         : 0;
   const toPinnedWorld = (lx: number, ly: number) => toWorld(lx, ly + ikGroundOffset);
 
@@ -949,7 +966,8 @@ export function computeSkeleton(
     const ey = sy + Math.cos(shA) * upperArmLen;
     const foreA = shA + elBend;
     const hx = ex + Math.sin(foreA) * foreArmLen;
-    const hy = Math.min(-2, ey + Math.cos(foreA) * foreArmLen);
+    const rawHy = ey + Math.cos(foreA) * foreArmLen;
+    const hy = Math.min(-2, softMin(-2, rawHy, 4.0));
     return { elbow: { x: ex, y: ey }, hand: { x: hx, y: hy } };
   };
   const lArm = calcArm(shLX, shLY, rig.lShoulder, rig.lElbow);
@@ -1095,11 +1113,17 @@ export function applyTargetIKAndProsodyToRig(params: {
       let preSk = computeSkeleton(params.x, params.groundY, effScale, facing, rig);
       const reachDx = (params.ikTarget.x - preSk.shoulderR.x) * facing;
       const maxArmWorld = 69.5 * effScale;
-      if (reachDx > maxArmWorld * 0.78 && rig.pelvisDrop < 35) {
-        const extraLean = Math.min(0.28, ((reachDx - maxArmWorld * 0.78) / Math.max(40, maxArmWorld)) * 0.26);
+      const standLeanW = smoothstep((38 - rig.pelvisDrop) / 10);
+      if (reachDx > maxArmWorld * 0.78 && standLeanW > 0.001) {
+        const extraLean = Math.min(0.28, ((reachDx - maxArmWorld * 0.78) / Math.max(40, maxArmWorld)) * 0.26) * standLeanW;
         rig.torsoLean = lerp(rig.torsoLean, rig.torsoLean + extraLean, ikBlend);
         preSk = computeSkeleton(params.x, params.groundY, effScale, facing, rig);
       }
+
+      const lerpAngleShortest = (from: number, to: number, tBlend: number) => {
+        const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+        return from + delta * tBlend;
+      };
 
       const handMode = params.ikTarget.hand || "right";
       if (handMode === "right" || handMode === "both") {
@@ -1110,7 +1134,7 @@ export function applyTargetIKAndProsodyToRig(params: {
           renderedScale: effScale,
           facing,
         });
-        rig.rShoulder = lerp(rig.rShoulder, solvedR.shoulderAngle, ikBlend);
+        rig.rShoulder = lerpAngleShortest(rig.rShoulder, solvedR.shoulderAngle, ikBlend);
         rig.rElbow = lerp(rig.rElbow, solvedR.elbowBend, ikBlend);
       }
       if (handMode === "left" || handMode === "both") {
@@ -1121,7 +1145,7 @@ export function applyTargetIKAndProsodyToRig(params: {
           renderedScale: effScale,
           facing,
         });
-        rig.lShoulder = lerp(rig.lShoulder, solvedL.shoulderAngle, ikBlend);
+        rig.lShoulder = lerpAngleShortest(rig.lShoulder, solvedL.shoulderAngle, ikBlend);
         rig.lElbow = lerp(rig.lElbow, solvedL.elbowBend, ikBlend);
       }
     }

@@ -875,6 +875,8 @@ export function computeChoreographySkeletons(
     const handY = groundY - 122 * (effScale / (1.18 * 1.12));
     const ikBlend = smoothstep((p - 0.46) / 0.24);
     if (ikBlend > 0.001) {
+      const lerpAngle = (from: number, to: number, t: number) =>
+        from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t;
       const preSkA = computeSkeleton(locoA.x, groundY, effScale, 1, rigA);
       const ikA = solveTwoBoneArmIK({
         shoulderWorld: preSkA.shoulderR,
@@ -885,7 +887,7 @@ export function computeChoreographySkeletons(
       });
       rigA = {
         ...rigA,
-        rShoulder: lerp(rigA.rShoulder, ikA.shoulderAngle, ikBlend),
+        rShoulder: lerpAngle(rigA.rShoulder, ikA.shoulderAngle, ikBlend),
         rElbow: lerp(rigA.rElbow, ikA.elbowBend, ikBlend),
       };
 
@@ -899,7 +901,7 @@ export function computeChoreographySkeletons(
       });
       rigB = {
         ...rigB,
-        rShoulder: lerp(rigB.rShoulder, ikB.shoulderAngle, ikBlend),
+        rShoulder: lerpAngle(rigB.rShoulder, ikB.shoulderAngle, ikBlend),
         rElbow: lerp(rigB.rElbow, ikB.elbowBend, ikBlend),
       };
     }
@@ -1438,20 +1440,61 @@ export function computeChoreographySkeletons(
     case "brace_shield_against_arrows": {
       ax = cx + 55;
       const pulse = clamp01(params.extraState?.impactPulse ?? 0);
-      const ready: PoseRig = { ...POSE_SHIELD_BRACE, pelvisDrop: 7, torsoLean: 0.10 };
-      const braced: PoseRig = { ...POSE_SHIELD_BRACE, pelvisDrop: 12 + pulse * 3.5, torsoLean: 0.14 - pulse * 0.09, rShoulder: POSE_SHIELD_BRACE.rShoulder - pulse * 0.08, rElbow: POSE_SHIELD_BRACE.rElbow + pulse * 0.12 };
+      const alertReady: PoseRig = {
+        ...POSE_SHIELD_BRACE,
+        pelvisDrop: 4,
+        torsoLean: 0.05,
+        headTilt: 0.04,
+        lShoulder: -0.22,
+        lElbow: 0.58,
+        rShoulder: POSE_SHIELD_BRACE.rShoulder - 0.36,
+        rElbow: POSE_SHIELD_BRACE.rElbow + 0.24,
+      };
+      const shieldRaise: PoseRig = {
+        ...POSE_SHIELD_BRACE,
+        pelvisDrop: 10 + pulse * 2.5,
+        torsoLean: 0.14 - pulse * 0.06,
+        headTilt: -0.04,
+        lShoulder: -0.44,
+        lElbow: 0.84,
+        rShoulder: POSE_SHIELD_BRACE.rShoulder + 0.14 - pulse * 0.08,
+        rElbow: POSE_SHIELD_BRACE.rElbow - 0.06 + pulse * 0.12,
+      };
+      const impactAbsorb: PoseRig = {
+        ...POSE_SHIELD_BRACE,
+        pelvisDrop: 15 + pulse * 3.5,
+        pelvisShiftX: -5,
+        torsoLean: 0.06 - pulse * 0.08,
+        headTilt: -0.09,
+        lShoulder: -0.56,
+        lElbow: 0.96,
+        rShoulder: POSE_SHIELD_BRACE.rShoulder - 0.10 - pulse * 0.10,
+        rElbow: POSE_SHIELD_BRACE.rElbow + 0.18 + pulse * 0.12,
+      };
+      const counterFirm: PoseRig = {
+        ...POSE_SHIELD_BRACE,
+        pelvisDrop: 11 + pulse * 2.0,
+        pelvisShiftX: 4,
+        torsoLean: 0.18 - pulse * 0.06,
+        headTilt: -0.07,
+        lShoulder: -0.34,
+        lElbow: 0.72,
+        rShoulder: POSE_SHIELD_BRACE.rShoulder + 0.20 - pulse * 0.06,
+        rElbow: POSE_SHIELD_BRACE.rElbow - 0.10 + pulse * 0.08,
+      };
       rig = addIdleLife(
         sampleOverlapPose(
           [
-            { p: 0.0, pose: ready },
-            { p: 0.35, pose: braced },
-            { p: 0.72, pose: { ...braced, headTilt: -0.08 } },
-            { p: 1.0, pose: braced },
+            { p: 0.0, pose: alertReady },
+            { p: 0.26, pose: shieldRaise },
+            { p: 0.52, pose: impactAbsorb },
+            { p: 0.78, pose: counterFirm },
+            { p: 1.0, pose: shieldRaise },
           ],
           p,
         ),
         tSec,
-        0.8,
+        0.85,
       );
       break;
     }
@@ -1681,21 +1724,110 @@ export function computeChoreographySkeletons(
       break;
     }
 
-    case "spiral_purification_stand":
-    case "stand_gaze_spotlight":
-    default: {
-      const gazePose: PoseRig = { ...POSE_STAND_IDLE, headTilt: choreography === "stand_gaze_spotlight" ? -0.22 : -0.08 };
+    case "spiral_purification_stand": {
+      const heavyStart: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 5,
+        torsoLean: 0.11,
+        headTilt: 0.16,
+        lShoulder: -0.18,
+        lElbow: 0.34,
+        rShoulder: 0.16,
+        rElbow: 0.42,
+      };
+      const liftChest: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 1,
+        torsoLean: 0.01,
+        headTilt: -0.08,
+        lShoulder: 0.30,
+        lElbow: 0.78,
+        rShoulder: 0.56,
+        rElbow: 0.88,
+        breath: 1.8,
+      };
+      const purifiedOpen: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 0,
+        torsoLean: -0.05,
+        headTilt: -0.20,
+        lShoulder: -0.42,
+        lElbow: 0.58,
+        rShoulder: 0.78,
+        rElbow: 0.52,
+        breath: 2.2,
+      };
+      const sereneHeart: PoseRig = {
+        ...POSE_HEART_HANDS,
+        torsoLean: -0.02,
+        headTilt: -0.14,
+      };
       rig = addIdleLife(
         sampleOverlapPose(
           [
-            { p: 0.0, pose: { ...gazePose, headTilt: gazePose.headTilt + 0.04 } },
-            { p: 0.5, pose: gazePose },
-            { p: 1.0, pose: gazePose },
+            { p: 0.0, pose: heavyStart },
+            { p: 0.30, pose: liftChest },
+            { p: 0.62, pose: purifiedOpen },
+            { p: 0.90, pose: sereneHeart, hold: true },
+            { p: 1.0, pose: sereneHeart },
           ],
           p,
         ),
         tSec,
-        1.0,
+        0.95,
+      );
+      break;
+    }
+
+    case "stand_gaze_spotlight":
+    default: {
+      const arrivePoise: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.05,
+        headTilt: 0.04,
+        lShoulder: -0.12,
+        lElbow: 0.28,
+        rShoulder: 0.12,
+        rElbow: 0.34,
+      };
+      const liftGaze: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: -0.03,
+        headTilt: -0.22,
+        lShoulder: 0.16,
+        lElbow: 0.64,
+        rShoulder: 0.54,
+        rElbow: 0.96,
+        breath: 1.6,
+      };
+      const aweHeart: PoseRig = {
+        ...POSE_HEART_HANDS,
+        torsoLean: -0.05,
+        headTilt: -0.26,
+        lShoulder: -0.26,
+        lElbow: 0.44,
+        breath: 2.1,
+      };
+      const calmReflect: PoseRig = {
+        ...POSE_HEART_HANDS,
+        torsoLean: -0.02,
+        headTilt: -0.19,
+        lShoulder: -0.14,
+        lElbow: 0.36,
+      };
+      rig = addIdleLife(
+        sampleOverlapPose(
+          [
+            { p: 0.0, pose: arrivePoise },
+            { p: 0.32, pose: liftGaze },
+            { p: 0.68, pose: aweHeart },
+            { p: 0.94, pose: calmReflect, hold: true },
+            { p: 1.0, pose: calmReflect },
+          ],
+          p,
+        ),
+        tSec,
+        0.95,
       );
       break;
     }

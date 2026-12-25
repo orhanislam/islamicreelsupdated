@@ -154,16 +154,34 @@ export const Shaykh3DHalalActor: React.FC<Shaykh3DHalalActorProps> = ({
   const isSitting = pose === "sit_read";
   const isWalking = pose === "walk_give";
   const step = isWalking ? Math.sin(tSec * 3.3) * 0.14 : 0;
-  const bob = isWalking ? Math.abs(Math.cos(tSec * 3.3)) * 0.02 : Math.sin(tSec * 1.6) * 0.004;
+  // C∞ smooth double-frequency walk bob (replaces V-kinked Math.abs(Math.cos(...)))
+  const bob = isWalking
+    ? (0.5 - 0.5 * Math.cos(tSec * 6.6)) * 0.02
+    : Math.sin(tSec * 1.6) * 0.005;
   const sitDrop = isSitting ? -0.44 : 0;
+  // Smooth raised-cosine half-wave replaces hard-clamped Math.max(0, Math.sin(...)) C0 kinks
+  const smoothWave = (rad: number) => {
+    const w = 0.5 + 0.5 * Math.sin(rad);
+    return w * w * (3 - 2 * w);
+  };
   const bow =
     pose === "salah"
-      ? 0.08 + Math.max(0, Math.sin(tSec * 1.0 - 0.5)) * 0.32
+      ? 0.08 + smoothWave(tSec * 1.0 - 0.5) * 0.30
       : pose === "dua"
-        ? 0.02 + Math.max(0, Math.sin(tSec * 0.85 - 0.7)) * 0.12
+        ? 0.02 + smoothWave(tSec * 0.85 - 0.7) * 0.11
         : isSitting
-          ? 0.13
-          : 0.015;
+          ? 0.13 + Math.sin(tSec * 1.15) * 0.018
+          : 0.015 + Math.sin(tSec * 1.35) * 0.012;
+  const torsoSwayZ = isWalking
+    ? Math.sin(tSec * 3.3) * 0.024
+    : Math.sin(tSec * 0.92) * 0.012;
+  const headBreathY = Math.sin(tSec * 1.6 + 0.4) * 0.004;
+  const headNodX =
+    pose === "sit_read"
+      ? Math.sin(tSec * 1.55) * 0.035
+      : pose === "dua"
+        ? -0.04 + Math.sin(tSec * 0.85 - 0.3) * 0.025
+        : Math.sin(tSec * 1.1) * 0.018;
 
   const yHem = isSitting ? -0.30 : -0.73;
   const yShoulder = 0.54;
@@ -358,7 +376,7 @@ export const Shaykh3DHalalActor: React.FC<Shaykh3DHalalActorProps> = ({
       )}
 
       {/* Articulated Upper-Body Pivot around Hip */}
-      <group position={[0, 0.84 + sitDrop + bob, 0]} rotation={[bow, 0, 0]}>
+      <group position={[0, 0.84 + sitDrop + bob, 0]} rotation={[bow, 0, torsoSwayZ]}>
         {/* Snow-White Inner Saudi Thobe */}
         <mesh geometry={thobeGeo}>
           <meshStandardMaterial color="#FAFBFD" roughness={0.65} side={THREE.DoubleSide} />
@@ -379,12 +397,20 @@ export const Shaykh3DHalalActor: React.FC<Shaykh3DHalalActorProps> = ({
         {[-1, 1].map((side) => {
           const armRotX =
             pose === "wave" && side === 1
-              ? -0.95 + Math.sin(tSec * 2.8) * 0.12
+              ? -0.95 + Math.sin(tSec * 2.8) * 0.14
               : pose === "walk_give" && side === -1
-                ? -0.2 + step * 1.2
-                : -0.68 - duaLift * 0.28;
+                ? -0.2 + step * 1.25
+                : pose === "walk_give" && side === 1
+                  ? -0.52 + Math.sin(tSec * 1.9) * 0.08
+                  : pose === "sit_read"
+                    ? -0.78 + (side === 1 ? Math.sin(tSec * 1.8) * 0.09 : Math.sin(tSec * 1.2) * 0.03)
+                    : -0.68 - duaLift * 0.28;
+          const armRotZ =
+            pose === "wave" && side === 1
+              ? 0.08 + Math.sin(tSec * 2.8 - 0.6) * 0.08
+              : side * (0.02 + Math.sin(tSec * 1.4) * 0.015);
           return (
-            <group key={side} position={[side * 0.20, yShoulder - 0.06, 0.02]} rotation={[armRotX, -side * 0.24, 0]}>
+            <group key={side} position={[side * 0.20, yShoulder - 0.06, 0.02]} rotation={[armRotX, -side * 0.24, armRotZ]}>
               <mesh position={[0, -0.18, 0]}>
                 <cylinderGeometry args={[0.095, 0.075, 0.36, 18]} />
                 <meshStandardMaterial color={bishtColor} roughness={0.55} />
@@ -405,37 +431,42 @@ export const Shaykh3DHalalActor: React.FC<Shaykh3DHalalActorProps> = ({
           );
         })}
 
-        {/* Smooth Featureless Salafi Halal Head */}
-        <mesh geometry={headGeo}>
-          <meshStandardMaterial color="#E8BA91" roughness={0.6} />
-        </mesh>
-
-        {/* Properly Positioned 3D Sunnah Beard */}
-        {isShaykh && (
-          <mesh geometry={beardGeo}>
-            <meshStandardMaterial color="#1F1815" roughness={0.78} />
-          </mesh>
-        )}
-
-        {/* Decorative Shoulder-Covering Shimagh / Ghutrah OR Woven Kufi */}
-        {shawlStyle === "kufi" ? (
-          <mesh position={[0, headY + 0.055, headZ]}>
-            <sphereGeometry args={[0.116, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
-            <meshStandardMaterial color="#FFFFFF" roughness={0.65} />
-          </mesh>
-        ) : (
-          <>
-            <mesh geometry={shimaghGeo}>
-              <meshStandardMaterial map={shimaghTex} roughness={0.68} side={THREE.DoubleSide} />
+        {/* Articulated Head + Sunnah Beard + Shimagh group with subtle breathing & contemplative nod */}
+        <group position={[0, headY + headBreathY, headZ]} rotation={[headNodX, Math.sin(tSec * 0.72) * 0.035, 0]}>
+          <group position={[0, -headY, -headZ]}>
+            {/* Smooth Featureless Salafi Halal Head */}
+            <mesh geometry={headGeo}>
+              <meshStandardMaterial color="#E8BA91" roughness={0.6} />
             </mesh>
-            {shawlStyle === "shimagh_igal" && (
-              <mesh position={[0, headY + 0.098, headZ]} rotation={[Math.PI * 0.5 + 0.06, 0, 0]}>
-                <torusGeometry args={[0.124, 0.014, 10, 28]} />
-                <meshStandardMaterial color="#111216" roughness={0.5} />
+
+            {/* Properly Positioned 3D Sunnah Beard */}
+            {isShaykh && (
+              <mesh geometry={beardGeo}>
+                <meshStandardMaterial color="#1F1815" roughness={0.78} />
               </mesh>
             )}
-          </>
-        )}
+
+            {/* Decorative Shoulder-Covering Shimagh / Ghutrah OR Woven Kufi */}
+            {shawlStyle === "kufi" ? (
+              <mesh position={[0, headY + 0.055, headZ]}>
+                <sphereGeometry args={[0.116, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
+                <meshStandardMaterial color="#FFFFFF" roughness={0.65} />
+              </mesh>
+            ) : (
+              <>
+                <mesh geometry={shimaghGeo}>
+                  <meshStandardMaterial map={shimaghTex} roughness={0.68} side={THREE.DoubleSide} />
+                </mesh>
+                {shawlStyle === "shimagh_igal" && (
+                  <mesh position={[0, headY + 0.098, headZ]} rotation={[Math.PI * 0.5 + 0.06, 0, 0]}>
+                    <torusGeometry args={[0.124, 0.014, 10, 28]} />
+                    <meshStandardMaterial color="#111216" roughness={0.5} />
+                  </mesh>
+                )}
+              </>
+            )}
+          </group>
+        </group>
       </group>
     </group>
   );
