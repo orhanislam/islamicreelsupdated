@@ -219,8 +219,8 @@ export function build25DAnimationFilter(
   const fps = 30;
   const totalFrames = Math.max(30, Math.round(durationSec * fps));
   const denom = Math.max(1, totalFrames - 1);
-  // Smooth C-infinity sinusoidal S-curve (0 velocity at start & end, eliminating linear Ken Burns start/stop jolts)
-  const ease = `(0.5-0.5*cos(PI*on/${denom}))`;
+  // C1 cosine ease-in-out in FFmpeg expression syntax: 0 at frame 0, 1 at last frame, zero start/stop jerk
+  const ease = `(0.5-0.5*cos(PI*min(1,on/${denom})))`;
 
   let zoomExpr = `1.0+0.12*${ease}`;
   let xExpr = `iw/2-(iw/zoom/2)`;

@@ -635,16 +635,17 @@ export function drawNurCinemaPack10Scene(
     ctx.fillStyle = "#0369A1";
     ctx.fillRect(0, floorY - 290, W, 140);
 
-    // Rolling parallax golden sand dunes with swaying marram grass
+    // Rolling parallax golden sand dunes (clean offscreen left anchor so curve never slashes!)
     const duneScroll = ((cameraWorldX * 0.45) % 480 + 480) % 480;
     ctx.fillStyle = "#D6B78D";
     ctx.beginPath();
-    ctx.moveTo(0, floorY);
+    ctx.moveTo(-480 - duneScroll, floorY);
+    ctx.lineTo(-480 - duneScroll, floorY - 125);
     for (let x = -480; x <= W + 480; x += 240) {
       const dx = x - duneScroll;
       ctx.quadraticCurveTo(dx + 120, floorY - 235, dx + 240, floorY - 125);
     }
-    ctx.lineTo(W, floorY);
+    ctx.lineTo(W + 480, floorY);
     ctx.closePath();
     ctx.fill();
 
@@ -698,12 +699,11 @@ export function drawNurCinemaPack10Scene(
       ctx.fillRect(bx + 230, 750, 95, 190);
     }
 
-    // Parallax leafy green linden trees & dark-iron boulevard lamp posts grounded on floorY (world-anchored phase = 0 wrap pop!)
-    const treeBaseIdx = Math.floor(cameraWorldX / 360);
+    // Parallax leafy green linden trees grounded on floorY (world-locked sway = 0% scroll-wrap snap!)
+    const baseTreeIdx = Math.floor(cameraWorldX / 360);
     for (let i = -1; i <= 4; i++) {
-      const worldIdx = treeBaseIdx + i;
-      const tx = worldIdx * 360 - cameraWorldX + 160;
-      const sway = Math.sin(tSec * 1.5 + worldIdx) * 6;
+      const tx = i * 360 - scroll + 160;
+      const sway = Math.sin(tSec * 1.5 + (i + baseTreeIdx) * 1.3) * 6;
       ctx.fillStyle = "#5C3D28";
       ctx.fillRect(tx - 16, floorY - 350, 32, 350);
       ctx.fillStyle = "#15803D";
@@ -764,28 +764,31 @@ export function drawNurCinemaPack10Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Distant granite mountain ridge scrolling smoothly at 0.35x parallax
+    // Distant granite mountain ridge scrolling smoothly at 0.35x parallax (clean left anchor!)
     const mScroll = ((cameraWorldX * 0.35) % 540 + 540) % 540;
     ctx.fillStyle = "#475569";
     ctx.beginPath();
-    ctx.moveTo(0, floorY);
+    ctx.moveTo(-540 - mScroll, floorY);
+    ctx.lineTo(-540 - mScroll, floorY - 250);
     for (let x = -540; x <= W + 540; x += 270) {
       const mx = x - mScroll;
       ctx.lineTo(mx + 135, floorY - 520);
       ctx.lineTo(mx + 270, floorY - 250);
     }
-    ctx.lineTo(W, floorY);
+    ctx.lineTo(W + 540, floorY);
     ctx.closePath();
     ctx.fill();
 
-    // Rolling emerald alpine meadow hills & parallax spruce pines grounded on floorY
+    // Rolling emerald alpine meadow hills & parallax spruce pines (world-locked breeze sway)
     ctx.fillStyle = "#166534";
     ctx.fillRect(0, floorY - 150, W, 150);
+    const basePineIdx = Math.floor(cameraWorldX / 360);
     for (let i = -1; i <= 4; i++) {
       const px = i * 360 - scroll + 110;
+      const pineSway = Math.sin(tSec * 1.4 + (i + basePineIdx) * 1.35) * 5;
       ctx.fillStyle = "#14532D";
       ctx.beginPath();
-      ctx.moveTo(px, floorY - 390);
+      ctx.moveTo(px + pineSway, floorY - 390);
       ctx.lineTo(px + 92, floorY - 55);
       ctx.lineTo(px - 92, floorY - 55);
       ctx.closePath();

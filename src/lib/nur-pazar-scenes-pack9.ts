@@ -589,12 +589,13 @@ export function drawNurCinemaPack9Scene(
     ctx.closePath();
     ctx.fill();
 
-    // Parallax scrolling low limestone garden wall & tall Mediterranean cypress trees
+    // Parallax scrolling low limestone garden wall & tall Mediterranean cypress trees (world-locked sway)
     ctx.fillStyle = "#D4C5AE";
     ctx.fillRect(0, floorY - 155, W, 155);
-    const sway = Math.sin(tSec * 1.5) * 6;
+    const baseCypressIdx = Math.floor(cameraWorldX / 360);
     for (let i = -1; i <= 4; i++) {
       const cx = i * 360 - scroll + 180;
+      const sway = Math.sin(tSec * 1.5 + (i + baseCypressIdx) * 1.35) * 6;
       ctx.fillStyle = "#264635";
       ctx.beginPath();
       ctx.ellipse(cx + sway, floorY - 360, 42, 235, 0, 0, Math.PI * 2);
@@ -614,9 +615,14 @@ export function drawNurCinemaPack9Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Distant twilight river reflecting dusk horizon
+    // Distant twilight river reflecting dusk horizon with soft animated ripples
     ctx.fillStyle = "#1E3A5F";
     ctx.fillRect(0, 1120, W, floorY - 1120);
+    ctx.fillStyle = "rgba(226, 149, 120, 0.24)";
+    for (let r = 0; r < 7; r++) {
+      const rx = 60 + r * 148 + Math.sin(tSec * 1.35 + r * 1.1) * 14;
+      ctx.fillRect(rx, 1142 + (r % 3) * 28, 70, 3.5);
+    }
 
     // Scrolling sleek steel & tempered-glass pedestrian bridge railing with warm LED rail
     ctx.fillStyle = "rgba(226, 232, 240, 0.22)";
@@ -642,18 +648,20 @@ export function drawNurCinemaPack9Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Scrolling golden-yellow autumn ginkgo boulevard trees
+    // Scrolling golden-yellow autumn ginkgo boulevard trees with world-locked breeze sway
+    const baseGinkgoIdx = Math.floor(cameraWorldX / 360);
     for (let i = -1; i <= 4; i++) {
       const tx = i * 360 - scroll + 160;
+      const sway = Math.sin(tSec * 1.4 + (i + baseGinkgoIdx) * 1.25) * 6;
       ctx.fillStyle = "#5C4033";
       ctx.fillRect(tx - 18, floorY - 460, 36, 460);
       ctx.fillStyle = "#EAB308";
       ctx.beginPath();
-      ctx.arc(tx, floorY - 520, 145, 0, Math.PI * 2);
+      ctx.arc(tx + sway, floorY - 520, 145, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#FACC15";
       ctx.beginPath();
-      ctx.arc(tx + 55, floorY - 475, 95, 0, Math.PI * 2);
+      ctx.arc(tx + 55 + sway * 1.15, floorY - 475, 95, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -676,12 +684,15 @@ export function drawNurCinemaPack9Scene(
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, floorY);
 
-  // Calm sunrise sea horizon
+  // Calm sunrise sea horizon with gently breathing sunlight reflection bands
   ctx.fillStyle = "#1D4E6E";
   ctx.fillRect(0, 1080, W, floorY - 1080);
-  ctx.fillStyle = "rgba(254, 240, 178, 0.35)";
-  ctx.fillRect(360, 1110, 360, 10);
-  ctx.fillRect(420, 1150, 240, 8);
+  const sh1 = Math.sin(tSec * 1.5) * 16;
+  const sh2 = Math.cos(tSec * 1.3 + 0.8) * 14;
+  ctx.fillStyle = `rgba(254, 240, 178, ${(0.30 + 0.08 * Math.sin(tSec * 1.8)).toFixed(3)})`;
+  ctx.fillRect(360 + sh1, 1110, 360, 10);
+  ctx.fillRect(420 + sh2, 1150, 240, 8);
+  ctx.fillRect(465 - sh1 * 0.6, 1188, 150, 6);
 
   // Scrolling minimalist basalt coastal bollards & stainless seafront cable rail
   ctx.strokeStyle = "#CBD5E1";

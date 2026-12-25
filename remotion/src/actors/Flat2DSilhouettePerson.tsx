@@ -542,12 +542,19 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             <g transform={`translate(${cx}, ${groundY - 180})`}>
               {(() => {
                 const bp = easeOut(clamp01((p - 0.35) / 0.45));
+                const preShakeEnv = easeInOut(clamp01((p - 0.12) / 0.18)) * (1 - easeInOut(clamp01((p - 0.32) / 0.10)));
+                const tremor = Math.sin(tSec * 28) * 3.5 * preShakeEnv;
                 const sep = bp * 180;
+                const baseOp = 1 - bp * 0.45;
+                const rimBlend = easeInOut(clamp01(bp / 0.24));
+                const burstOp = easeInOut(clamp01(bp / 0.14)) * (1 - bp) * 0.62;
                 return (
                   <>
-                    <rect x={-125 - sep} y={-28} width={120} height={56} rx={28} fill="none" stroke={bp > 0.1 ? rim : "#64748B"} strokeWidth={10} opacity={1 - bp * 0.45} />
-                    <rect x={5 + sep} y={-28} width={120} height={56} rx={28} fill="none" stroke={bp > 0.1 ? rim : "#64748B"} strokeWidth={10} opacity={1 - bp * 0.45} />
-                    {bp > 0.05 && <circle cx={0} cy={0} r={24 + bp * 95} fill={rim} opacity={(1 - bp) * 0.6} />}
+                    <rect x={-125 - sep + tremor} y={-28} width={120} height={56} rx={28} fill="none" stroke="#64748B" strokeWidth={10} opacity={baseOp * (1 - rimBlend)} />
+                    <rect x={-125 - sep + tremor} y={-28} width={120} height={56} rx={28} fill="none" stroke={rim} strokeWidth={10} opacity={baseOp * rimBlend} />
+                    <rect x={5 + sep - tremor} y={-28} width={120} height={56} rx={28} fill="none" stroke="#64748B" strokeWidth={10} opacity={baseOp * (1 - rimBlend)} />
+                    <rect x={5 + sep - tremor} y={-28} width={120} height={56} rx={28} fill="none" stroke={rim} strokeWidth={10} opacity={baseOp * rimBlend} />
+                    {burstOp > 0.005 && <circle cx={0} cy={0} r={24 + bp * 95} fill={rim} opacity={burstOp} />}
                   </>
                 );
               })()}
@@ -818,38 +825,65 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           rim={rim}
         />
 
-        {/* Breaking Sin Chains: iron links snapping into golden burst */}
+        {/* Breaking Sin Chains: iron links snapping into golden burst (smooth crossfade & shockwave ramp) */}
         {realAction === "break_sin_chains" && (() => {
           const snapU = easeOut(clamp01((p - 0.40) / 0.34));
+          const preShakeEnv = easeInOut(clamp01((p - 0.16) / 0.18)) * (1 - easeInOut(clamp01((p - 0.36) / 0.10)));
+          const tremor = Math.sin(tSec * 28) * 2.8 * preShakeEnv;
           const midX = (skMain.lHand.x + skMain.rHand.x) * 0.5;
           const midY = (skMain.lHand.y + skMain.rHand.y) * 0.5;
           const sep = snapU * 135;
+          const linkOp = 1 - snapU * 0.85;
+          const rimBlend = easeInOut(clamp01(snapU / 0.22));
+          const ringOp = easeInOut(clamp01(snapU / 0.14)) * (1 - snapU) * 0.86;
           return (
             <g>
               <rect
-                x={midX - 58 - sep}
+                x={midX - 58 - sep + tremor}
                 y={midY - 14}
                 width={52}
                 height={28}
                 rx={14}
                 fill="none"
-                stroke={snapU > 0.08 ? rim : "#94A3B8"}
+                stroke="#94A3B8"
                 strokeWidth={7}
-                opacity={1 - snapU * 0.85}
+                opacity={linkOp * (1 - rimBlend)}
               />
               <rect
-                x={midX + 6 + sep}
+                x={midX - 58 - sep + tremor}
                 y={midY - 14}
                 width={52}
                 height={28}
                 rx={14}
                 fill="none"
-                stroke={snapU > 0.08 ? rim : "#94A3B8"}
+                stroke={rim}
                 strokeWidth={7}
-                opacity={1 - snapU * 0.85}
+                opacity={linkOp * rimBlend}
               />
-              {snapU > 0.01 && (
-                <circle cx={midX} cy={midY} r={18 + snapU * 115} fill="none" stroke={rim} strokeWidth={4.5} opacity={(1 - snapU) * 0.82} />
+              <rect
+                x={midX + 6 + sep - tremor}
+                y={midY - 14}
+                width={52}
+                height={28}
+                rx={14}
+                fill="none"
+                stroke="#94A3B8"
+                strokeWidth={7}
+                opacity={linkOp * (1 - rimBlend)}
+              />
+              <rect
+                x={midX + 6 + sep - tremor}
+                y={midY - 14}
+                width={52}
+                height={28}
+                rx={14}
+                fill="none"
+                stroke={rim}
+                strokeWidth={7}
+                opacity={linkOp * rimBlend}
+              />
+              {ringOp > 0.005 && (
+                <circle cx={midX} cy={midY} r={18 + snapU * 115} fill="none" stroke={rim} strokeWidth={4.5} opacity={ringOp} />
               )}
             </g>
           );

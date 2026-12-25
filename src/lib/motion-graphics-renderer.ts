@@ -215,6 +215,13 @@ function easeInOutCubic(t: number): number {
   const x = clamp01(t);
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
+function smooth01(t: number): number {
+  const x = clamp01(t);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
 
 // Deterministic particle seeds (40 lively depth-layered light motes)
 const PARTICLES = Array.from({ length: 40 }, (_, i) => ({
@@ -498,14 +505,16 @@ function drawLivingBackground(
   ctx.fillStyle = spotGrad;
   ctx.fillRect(0, 320, W, 1100);
 
-  // 5. Drifting golden light particles
+  // 5. Drifting golden light particles (sine-enveloped vertical bounds = 0% wrap pop)
   ctx.save();
   ctx.fillStyle = palette.particleRgba;
   for (const pt of PARTICLES) {
-    const py = ((pt.baseY - t * pt.speedY) % 1500 + 1500) % 1500 + 210;
+    const pyOffset = ((pt.baseY - t * pt.speedY) % 1500 + 1500) % 1500;
+    const py = pyOffset + 210;
+    const edgeFade = Math.sin((pyOffset / 1500) * Math.PI);
     const px = pt.baseX + Math.sin(t * pt.swayFreq + pt.phase) * pt.swayAmp;
     const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.1 + pt.phase));
-    ctx.globalAlpha = twinkle * 0.72;
+    ctx.globalAlpha = twinkle * edgeFade * 0.72;
     ctx.beginPath();
     ctx.arc(px, py, pt.radius, 0, Math.PI * 2);
     ctx.fill();
@@ -786,14 +795,16 @@ function drawPathJourney(ctx: any, scene: MotionScenePlan, t: number, p: MotionP
   }
   ctx.stroke();
 
-  // Traveling glowing light orb along the path
-  const orbU = clamp01(((t * 0.24) % 1.0));
+  // Traveling glowing light orb along the path (sine-enveloped = 0% wrap teleport pop)
+  const orbU = ((t * 0.24) % 1 + 1) % 1;
+  const orbEnv = Math.sin(orbU * Math.PI);
   const orb = sampleBezier(Math.min(drawProg, orbU));
   ctx.fillStyle = p.strokeMain;
   ctx.shadowColor = p.accent;
   ctx.shadowBlur = 24;
+  ctx.globalAlpha = orbEnv * smooth01(drawProg / 0.15);
   ctx.beginPath();
-  ctx.arc(orb.x, orb.y, 10, 0, Math.PI * 2);
+  ctx.arc(orb.x, orb.y, 4 + 6 * orbEnv, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -852,12 +863,12 @@ function drawShieldProtection(ctx: any, _scene: MotionScenePlan, t: number, p: M
   ctx.translate(STAGE_CX, STAGE_CY);
   ctx.scale(enter, enter);
 
-  // Expanding energy barrier rings
+  // Expanding energy barrier rings (smooth fade-in at cycle=0, fade-out at cycle=1)
   for (let i = 0; i < 3; i++) {
-    const cycle = ((t * 0.55 + i / 3) % 1);
+    const cycle = ((t * 0.55 + i / 3) % 1 + 1) % 1;
     const r = 130 + cycle * 155;
     ctx.strokeStyle = p.accentSecondary;
-    ctx.globalAlpha = (1 - cycle) * 0.5;
+    ctx.globalAlpha = smooth01(cycle / 0.14) * (1 - cycle) * 0.55;
     ctx.lineWidth = 2.5;
     ctx.setLineDash([12, 10]);
     ctx.beginPath();
@@ -870,16 +881,18 @@ function drawShieldProtection(ctx: any, _scene: MotionScenePlan, t: number, p: M
   // Incoming warning arrows bouncing off the outer defense barrier (only diagonals + horizontals so top/bottom labels stay spotless)
   const angles = [-2.55, -0.58, 0.52, 2.58, 0, Math.PI];
   angles.forEach((ang, idx) => {
-    const cycle = (t * 0.72 + idx * 0.21) % 1;
+    const cycle = ((t * 0.72 + idx * 0.21) % 1 + 1) % 1;
     const hitPoint = 0.62;
     if (cycle < hitPoint) {
-      const dist = 310 - (cycle / hitPoint) * 145;
+      const u = cycle / hitPoint;
+      const dist = 310 - u * 145;
       const sx = Math.cos(ang) * dist;
       const sy = Math.sin(ang) * dist;
       const ex = Math.cos(ang) * (dist + 52);
       const ey = Math.sin(ang) * (dist + 52);
+      const arrowFade = smooth01(u / 0.16) * (1 - smooth01((u - 0.88) / 0.12));
       ctx.strokeStyle = p.warningColor;
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = 0.85 * arrowFade;
       ctx.lineWidth = 3.5;
       ctx.setLineDash([8, 6]);
       ctx.beginPath();
@@ -888,12 +901,12 @@ function drawShieldProtection(ctx: any, _scene: MotionScenePlan, t: number, p: M
       ctx.stroke();
       ctx.setLineDash([]);
     } else {
-      // Impact deflection spark ring on shield perimeter
+      // Impact deflection spark ring on shield perimeter (smooth ramp-in & decay)
       const sparkP = (cycle - hitPoint) / (1 - hitPoint);
       const ix = Math.cos(ang) * 162;
       const iy = Math.sin(ang) * 162;
       ctx.strokeStyle = p.accent;
-      ctx.globalAlpha = (1 - sparkP) * 0.9;
+      ctx.globalAlpha = smooth01(sparkP / 0.14) * (1 - sparkP) * 0.95;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(ix, iy, 8 + sparkP * 28, 0, Math.PI * 2);
@@ -1220,11 +1233,11 @@ function drawDhikrRipples(ctx: any, scene: MotionScenePlan, t: number, p: Motion
 
   // 5 continuously radiating smooth circular light waves (calm natural ripples, zero star/mandala shapes)
   for (let i = 0; i < 5; i++) {
-    const wave = (t * 0.34 + i / 5) % 1;
+    const wave = ((t * 0.34 + i / 5) % 1 + 1) % 1;
     const rad = 115 + wave * 200;
     ctx.save();
     ctx.strokeStyle = i % 2 === 0 ? p.accent : p.accentSecondary;
-    ctx.globalAlpha = (1 - wave) * 0.65;
+    ctx.globalAlpha = smooth01(wave / 0.14) * (1 - wave) * 0.68;
     ctx.lineWidth = 3.2 * (1 - wave * 0.5);
     if (i % 2 === 1) {
       ctx.setLineDash([12, 10]);
@@ -1672,54 +1685,62 @@ function drawKeyDoor(ctx: any, _scene: MotionScenePlan, t: number, p: MotionPale
 /** 13. Chain Break (Разкъсване на оковите / Покаяние) — two heavy chain links pull apart & break in a flash of light */
 function drawChainBreak(ctx: any, _scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
   const breakP = easeOutCubic((t - 0.75) / 0.7);
-  const tension = t < 0.75 ? Math.sin(t * 28) * 3 : 0;
+  // Smooth C∞ pre-break strain vibration that builds and decays seamlessly through t=0.75 (0% snap)
+  const tensionEnv = smooth01(t / 0.16) * (1 - smooth01((t - 0.68) / 0.12));
+  const tension = Math.sin(t * 28) * 3.2 * tensionEnv;
   const sep = 62 * breakP;
+  const colorMix = smooth01((breakP - 0.06) / 0.28);
 
   ctx.save();
   ctx.translate(STAGE_CX, STAGE_CY);
 
-  // Left chain link pulling left
-  ctx.save();
-  ctx.translate(-78 - sep + tension, 0);
-  ctx.rotate(-0.18 * breakP);
-  ctx.strokeStyle = breakP > 0.2 ? p.strokeDim : p.warningColor;
-  ctx.lineWidth = 10;
-  drawRoundedRectPath(ctx, -78, -36, 136, 72, 36);
-  ctx.stroke();
-  ctx.restore();
+  const drawLink = (tx: number, rot: number, rx0: number) => {
+    ctx.save();
+    ctx.translate(tx, 0);
+    ctx.rotate(rot);
+    ctx.lineWidth = 10;
+    if (colorMix < 0.995) {
+      ctx.globalAlpha = 1 - colorMix;
+      ctx.strokeStyle = p.warningColor;
+      drawRoundedRectPath(ctx, rx0, -36, 136, 72, 36);
+      ctx.stroke();
+    }
+    if (colorMix > 0.005) {
+      ctx.globalAlpha = colorMix;
+      ctx.strokeStyle = p.strokeDim;
+      drawRoundedRectPath(ctx, rx0, -36, 136, 72, 36);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
 
-  // Right chain link pulling right
-  ctx.save();
-  ctx.translate(78 + sep - tension, 0);
-  ctx.rotate(0.18 * breakP);
-  ctx.strokeStyle = breakP > 0.2 ? p.strokeDim : p.warningColor;
-  ctx.lineWidth = 10;
-  drawRoundedRectPath(ctx, -58, -36, 136, 72, 36);
-  ctx.stroke();
-  ctx.restore();
+  // Left & right chain links pulling apart with smooth color crossfade
+  drawLink(-78 - sep + tension, -0.18 * breakP, -78);
+  drawLink(78 + sep - tension, 0.18 * breakP, -58);
 
-  // Radiant light burst at the exact break point
-  if (breakP > 0.05) {
+  // Radiant light burst emerging smoothly from 0 at the break point
+  const burstIn = smooth01((breakP - 0.01) / 0.14);
+  if (burstIn > 0.005) {
     const burst = Math.sin(clamp01(breakP) * Math.PI);
     ctx.save();
     ctx.shadowColor = p.accentGlow;
-    ctx.shadowBlur = 28;
+    ctx.shadowBlur = 28 * burstIn;
     ctx.strokeStyle = p.accent;
     ctx.lineWidth = 4;
     for (let i = 0; i < 6; i++) {
       const ang = (i * Math.PI) / 3 + 0.25;
       const r1 = 22 + breakP * 32;
       const r2 = 58 + breakP * 85;
-      ctx.globalAlpha = Math.max(0.25, 1 - breakP * 0.55);
+      ctx.globalAlpha = burstIn * Math.max(0.25, 1 - breakP * 0.55);
       ctx.beginPath();
       ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
       ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2);
       ctx.stroke();
     }
-    ctx.globalAlpha = 0.85 * burst + 0.35;
+    ctx.globalAlpha = burstIn * (0.85 * burst + 0.35);
     ctx.fillStyle = p.accent;
     ctx.beginPath();
-    ctx.arc(0, 0, 14 + 10 * Math.sin(t * 3), 0, Math.PI * 2);
+    ctx.arc(0, 0, (14 + 10 * Math.sin(t * 3)) * (0.55 + 0.45 * burstIn), 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -1854,20 +1875,24 @@ function drawBelieverWalkingPath(ctx: any, _scene: MotionScenePlan, localT: numb
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // Clean 2D faceless silhouette walking forward with C∞ smooth animated stride (0% C0 bob kink!)
-  const stride = Math.sin(localT * 5.8);
-  const bob = -9 * (0.5 + 0.5 * Math.cos(localT * 11.6));
-  const figX = cx;
+  // Clean 2D faceless silhouette walking forward with smooth C∞ articulated stride (0% C0 bob kink!)
+  const walkPh = localT * 5.8;
+  const stride = Math.sin(walkPh);
+  const bob = -4.5 * (1 + Math.cos(walkPh * 2)); // C∞ smooth double-frequency gait bounce (zero V-cusp jerk)
+  const shoulderRoll = Math.sin(walkPh - 0.35) * 3.2;
+  const hemSway = Math.sin(walkPh - 0.85) * 5.5;
+  const figX = cx + Math.sin(walkPh) * 2.2;
   const figY = baseY - 18 + bob;
 
   ctx.save();
   ctx.translate(figX, figY);
   ctx.globalAlpha = appear;
 
-  // Soft ground shadow under feet
+  // Soft ground shadow under feet (responsive squash/stretch with gait height)
+  const shadowScale = 1 - (-bob / 9) * 0.14;
   ctx.fillStyle = "rgba(0,0,0,0.35)";
   ctx.beginPath();
-  ctx.ellipse(0, 18 - bob, 42, 9, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 18 - bob, 42 * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const silColor = palette.isLight ? palette.strokeMain : "#FAF7F0";
@@ -1876,38 +1901,54 @@ function drawBelieverWalkingPath(ctx: any, _scene: MotionScenePlan, localT: numb
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Legs (animated smooth walking stride)
+  // Articulated 2-segment legs with natural knee bend & swing-phase heel lift
+  const leftSwing = Math.max(0, Math.cos(walkPh));
+  const rightSwing = Math.max(0, -Math.cos(walkPh));
+  const lKneeX = -10 + stride * 14;
+  const lKneeY = -22 - leftSwing * 5;
+  const lFootX = -10 + stride * 24;
+  const lFootY = 6 - leftSwing * leftSwing * 8;
+  const rKneeX = 10 - stride * 14;
+  const rKneeY = -22 - rightSwing * 5;
+  const rFootX = 10 - stride * 24;
+  const rFootY = 6 - rightSwing * rightSwing * 8;
+
   ctx.lineWidth = 14;
   ctx.beginPath();
   ctx.moveTo(-10, -48);
-  ctx.lineTo(-10 + stride * 24, 6);
+  ctx.lineTo(lKneeX, lKneeY);
+  ctx.lineTo(lFootX, lFootY);
   ctx.moveTo(10, -48);
-  ctx.lineTo(10 - stride * 24, 6);
+  ctx.lineTo(rKneeX, rKneeY);
+  ctx.lineTo(rFootX, rFootY);
   ctx.stroke();
 
-  // Flowing modest thobe/cloak torso (clean 2D geometric shape, zero details)
+  // Flowing modest thobe/cloak torso with delayed hem follow-through
   ctx.beginPath();
-  ctx.moveTo(-22, -124);
-  ctx.quadraticCurveTo(0, -132, 22, -124);
-  ctx.lineTo(30, -34);
-  ctx.quadraticCurveTo(0, -26, -30, -34);
+  ctx.moveTo(-22 + shoulderRoll * 0.4, -124);
+  ctx.quadraticCurveTo(shoulderRoll * 0.3, -132, 22 + shoulderRoll * 0.4, -124);
+  ctx.lineTo(30 + hemSway, -34);
+  ctx.quadraticCurveTo(hemSway * 0.5, -26, -30 + hemSway, -34);
   ctx.closePath();
   ctx.fill();
 
-  // Arms swinging rhythmically opposite to legs
+  // Articulated 2-segment arms with phase-delayed forearm swing opposite to legs
+  const armLag = Math.sin(walkPh - 0.55);
   ctx.lineWidth = 11;
   ctx.beginPath();
-  ctx.moveTo(-22, -114);
-  ctx.lineTo(-34 - stride * 14, -68);
-  ctx.moveTo(22, -114);
-  ctx.lineTo(34 + stride * 14, -68);
+  ctx.moveTo(-22 + shoulderRoll * 0.4, -114);
+  ctx.lineTo(-30 - stride * 7, -90);
+  ctx.lineTo(-35 - armLag * 14, -66);
+  ctx.moveTo(22 + shoulderRoll * 0.4, -114);
+  ctx.lineTo(30 + stride * 7, -90);
+  ctx.lineTo(35 + armLag * 14, -66);
   ctx.stroke();
 
-  // Completely featureless 2D head circle (0 eyes, 0 nose, 0 mouth) with subtle rim halo
+  // Completely featureless 2D head circle (0 eyes, 0 nose, 0 mouth) with subtle rim halo & gentle cadence nod
   ctx.shadowColor = palette.accentGlow;
   ctx.shadowBlur = 14;
   ctx.beginPath();
-  ctx.arc(0, -158, 22, 0, Math.PI * 2);
+  ctx.arc(shoulderRoll * 0.45, -158 + Math.cos(walkPh * 2 - 0.4) * 1.4, 22, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
   ctx.restore();
@@ -1943,7 +1984,7 @@ function drawBelieverDuaHands(ctx: any, _scene: MotionScenePlan, localT: number,
 
   // Rising glowing light orbs (prayers ascending)
   for (let i = 0; i < 9; i++) {
-    const p = ((localT * 0.65 + i / 9) % 1);
+    const p = ((localT * 0.65 + i / 9) % 1 + 1) % 1;
     const ox = cx + Math.sin(p * 6 + i * 2) * (24 + p * 48);
     const oy = cy - 45 - p * 230;
     ctx.globalAlpha = Math.sin(p * Math.PI) * 0.9 * appear;
@@ -2009,11 +2050,11 @@ function drawBelieverSujoodPeace(ctx: any, _scene: MotionScenePlan, localT: numb
   const floorY = STAGE_CY + 105;
 
   ctx.save();
-  // Continuous expanding Sakina (tranquility) waves radiating from the Sujood point
+  // Continuous expanding Sakina (tranquility) waves radiating from the Sujood point (smooth fade-in = 0% pop)
   for (let i = 0; i < 4; i++) {
-    const waveP = ((localT * 0.55 + i / 4) % 1);
+    const waveP = ((localT * 0.55 + i / 4) % 1 + 1) % 1;
     const radius = 35 + waveP * 255;
-    ctx.globalAlpha = (1 - waveP) * 0.65 * appear;
+    ctx.globalAlpha = smooth01(waveP / 0.14) * (1 - waveP) * 0.68 * appear;
     ctx.strokeStyle = i % 2 === 0 ? palette.accent : palette.accentSecondary;
     ctx.lineWidth = 3.5 * (1 - waveP * 0.6);
     ctx.beginPath();
@@ -3732,15 +3773,21 @@ function draw25DAtmosphereLayer(
       ctx.restore();
     }
   } else if (atmosphereId === "drifting_mist") {
+    const spanX = W + 960;
     for (let i = 0; i < 3; i++) {
       const speed = 26 + i * 16;
-      const offsetX = ((tSec * speed * (i % 2 === 0 ? 1 : -1)) % (W + 500) + (W + 500)) % (W + 500) - 250;
+      const rawU = ((tSec * speed * (i % 2 === 0 ? 1 : -1)) % spanX + spanX) % spanX;
+      const offsetX = rawU - 480;
+      const edgeFade = Math.sin((rawU / spanX) * Math.PI);
       const my = 720 + i * 210 + Math.sin(tSec * 0.7 + i) * 28;
       const mistGrad = ctx.createRadialGradient(offsetX, my, 40, offsetX, my, 420);
       mistGrad.addColorStop(0, palette.isLight ? "rgba(255,252,245,0.32)" : "rgba(230,248,242,0.14)");
       mistGrad.addColorStop(1, palette.isLight ? "rgba(255,252,245,0)" : "rgba(230,248,242,0)");
+      ctx.save();
+      ctx.globalAlpha = 0.25 + 0.75 * edgeFade;
       ctx.fillStyle = mistGrad;
       ctx.fillRect(0, my - 420, W, 840);
+      ctx.restore();
     }
   } else if (atmosphereId === "mercy_rain") {
     ctx.strokeStyle = palette.isLight ? "rgba(15, 94, 77, 0.28)" : "rgba(210, 240, 255, 0.32)";
@@ -3834,7 +3881,8 @@ function drawForeground25DParallax(
 
 /**
  * Shared articulated 2D faceless Salafi character (Shaykh Ibn Uthaymeen fatwa: 0 eyes, 0 nose, 0 mouth, 0 fingers, 0 3D).
- * Supports real walking stride, talking hand gestures, reaching/giving, and skyward dua!
+ * Supports real walking stride with C∞ gait bounce, 2-segment knee/elbow kinematics, talking hand gestures,
+ * reaching/giving, and skyward dua with zero start/stop pops!
  */
 function drawArticulated2DCharacter(
   ctx: any,
@@ -3843,6 +3891,8 @@ function drawArticulated2DCharacter(
     y: number; // feet ground Y
     facing: 1 | -1;
     walkPhase?: number;
+    /** Smooth 0..1 locomotion intensity envelope so starting/stopping walk never teleports legs or pops bob */
+    walkBlend?: number;
     armFrontAngle?: number; // radians relative to downward
     armBackAngle?: number;
     headNod?: number;
@@ -3856,6 +3906,7 @@ function drawArticulated2DCharacter(
     y,
     facing,
     walkPhase = 0,
+    walkBlend,
     armFrontAngle = 0.25,
     armBackAngle = -0.2,
     headNod = 0,
@@ -3863,19 +3914,22 @@ function drawArticulated2DCharacter(
     color,
     accentGlow,
   } = opts;
-  const stride = Math.sin(walkPhase);
-  // C∞ smooth double-frequency walk bob with smooth zero-walk ramp (0% C0 kink or walkPhase=0 pop!)
-  const walkAmp = Math.min(1, Math.abs(walkPhase) * 2.5);
-  const bob = -7 * walkAmp * (0.5 + 0.5 * Math.cos(walkPhase * 2));
+  const blend = clamp01(walkBlend ?? Math.min(1, Math.abs(walkPhase) * 2.5));
+  const stride = Math.sin(walkPhase) * blend;
+  // C∞ smooth double-frequency gait bounce with smooth zero-walk ramp (zero V-cusp jerk or walkPhase=0 pop)
+  const bob = -3.5 * (1 + Math.cos(walkPhase * 2)) * blend;
+  const torsoLean = blend * 3.8 + Math.sin(walkPhase - 0.35) * 1.8 * blend;
+  const hemTrail = -blend * 4.5 + Math.sin(walkPhase - 0.85) * 4.2 * blend;
 
   ctx.save();
   ctx.translate(x, y + bob);
   ctx.scale(facing * scale, scale);
 
-  // Soft ground shadow
+  // Soft ground shadow (responds organically to stride height)
+  const shadowScale = 1 - (-bob / 7) * 0.12;
   ctx.fillStyle = "rgba(0,0,0,0.34)";
   ctx.beginPath();
-  ctx.ellipse(0, 4 - bob, 36, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 4 - bob, 36 * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = color;
@@ -3883,43 +3937,73 @@ function drawArticulated2DCharacter(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Back leg & Front leg
+  // Articulated 2-segment Back & Front Legs with natural knee flex & swing heel lift
+  const backSwing = Math.max(0, -Math.cos(walkPhase)) * blend;
+  const frontSwing = Math.max(0, Math.cos(walkPhase)) * blend;
+  const backKneeX = -6 - stride * 11 + backSwing * 6;
+  const backKneeY = -28 - backSwing * 5;
+  const backFootX = -6 - stride * 24;
+  const backFootY = -4 - backSwing * backSwing * 9;
+
+  const frontKneeX = 6 + stride * 11 + frontSwing * 6;
+  const frontKneeY = -28 - frontSwing * 5;
+  const frontFootX = 6 + stride * 24;
+  const frontFootY = -4 - frontSwing * frontSwing * 9;
+
   ctx.lineWidth = 13;
   ctx.beginPath();
   ctx.moveTo(-6, -54);
-  ctx.lineTo(-6 - stride * 24, -4);
+  ctx.lineTo(backKneeX, backKneeY);
+  ctx.lineTo(backFootX, backFootY);
   ctx.moveTo(6, -54);
-  ctx.lineTo(6 + stride * 24, -4);
+  ctx.lineTo(frontKneeX, frontKneeY);
+  ctx.lineTo(frontFootX, frontFootY);
   ctx.stroke();
 
-  // Back arm
+  // Articulated 2-segment Back arm with natural forward elbow bend
+  const bUpper = 27;
+  const bFore = 26;
+  const bElbowX = -8 + torsoLean * 0.4 + Math.sin(armBackAngle) * bUpper;
+  const bElbowY = -124 + Math.cos(armBackAngle) * bUpper;
+  const bForeAngle = armBackAngle + 0.24;
+  const bHandX = bElbowX + Math.sin(bForeAngle) * bFore;
+  const bHandY = bElbowY + Math.cos(bForeAngle) * bFore;
   ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.moveTo(-8, -124);
-  ctx.lineTo(-8 + Math.sin(armBackAngle) * 52, -124 + Math.cos(armBackAngle) * 52);
+  ctx.moveTo(-8 + torsoLean * 0.4, -124);
+  ctx.lineTo(bElbowX, bElbowY);
+  ctx.lineTo(bHandX, bHandY);
   ctx.stroke();
 
-  // Flowing modest 2D thobe silhouette
+  // Flowing modest 2D thobe silhouette with subtle forward walk lean & delayed hem sway
   ctx.beginPath();
-  ctx.moveTo(-20, -134);
-  ctx.quadraticCurveTo(0, -142, 20, -134);
-  ctx.lineTo(28, -38);
-  ctx.quadraticCurveTo(0, -30, -28, -38);
+  ctx.moveTo(-20 + torsoLean, -134);
+  ctx.quadraticCurveTo(torsoLean, -142, 20 + torsoLean, -134);
+  ctx.lineTo(28 + hemTrail, -38);
+  ctx.quadraticCurveTo(hemTrail * 0.5, -30, -28 + hemTrail, -38);
   ctx.closePath();
   ctx.fill();
 
-  // Front expressive arm
+  // Articulated 2-segment Front expressive arm with natural elbow articulation
+  const fUpper = 29;
+  const fFore = 28;
+  const fElbowX = 10 + torsoLean * 0.5 + Math.sin(armFrontAngle) * fUpper;
+  const fElbowY = -124 + Math.cos(armFrontAngle) * fUpper;
+  const fForeAngle = armFrontAngle + 0.26 * Math.sin(clamp01(Math.abs(armFrontAngle) / 1.4) * Math.PI * 0.5 + 0.35);
+  const fHandX = fElbowX + Math.sin(fForeAngle) * fFore;
+  const fHandY = fElbowY + Math.cos(fForeAngle) * fFore;
   ctx.lineWidth = 11;
   ctx.beginPath();
-  ctx.moveTo(10, -124);
-  ctx.lineTo(10 + Math.sin(armFrontAngle) * 56, -124 + Math.cos(armFrontAngle) * 56);
+  ctx.moveTo(10 + torsoLean * 0.5, -124);
+  ctx.lineTo(fElbowX, fElbowY);
+  ctx.lineTo(fHandX, fHandY);
   ctx.stroke();
 
-  // Completely featureless 2D head circle (0 eyes, 0 nose, 0 mouth)
+  // Completely featureless 2D head circle (0 eyes, 0 nose, 0 mouth) — C∞ smooth headNod parabola
   ctx.shadowColor = accentGlow;
   ctx.shadowBlur = 14;
   ctx.beginPath();
-  ctx.arc(headNod * 4, -166 + Math.abs(headNod) * 2, 21, 0, Math.PI * 2);
+  ctx.arc(torsoLean + headNod * 4, -166 + headNod * headNod * 2, 21, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -3963,6 +4047,8 @@ function drawComposed25DBlueprint(
     const endX = 760;
     const curX = startX + (endX - startX) * easeInOutCubic(sceneProg);
     const walkPhase = localT * 6.4;
+    // Velocity-coupled walkBlend (smooth start/stop into the glowing doorway)
+    const walkBlend = smooth01(sceneProg / 0.14) * (1 - smooth01((sceneProg - 0.84) / 0.16));
 
     // Glowing destination arch on the right
     ctx.save();
@@ -3982,15 +4068,16 @@ function drawComposed25DBlueprint(
     ctx.fill();
     ctx.restore();
 
-    // Glowing footsteps left behind as character walks
+    // Glowing footsteps fading in smoothly behind as character walks (0% pop)
     for (let f = 0; f < 5; f++) {
       const fx = startX + f * 105;
-      if (curX > fx + 35) {
+      const stepIn = smooth01((curX - (fx + 10)) / 42);
+      if (stepIn > 0.005) {
         ctx.save();
-        ctx.globalAlpha = 0.45 * appear;
+        ctx.globalAlpha = 0.45 * appear * stepIn;
         ctx.fillStyle = palette.accent;
         ctx.beginPath();
-        ctx.ellipse(fx, groundY + 4, 14, 3.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(fx, groundY + 4, 14 * (0.6 + 0.4 * stepIn), 3.5 * (0.6 + 0.4 * stepIn), 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -4001,8 +4088,9 @@ function drawComposed25DBlueprint(
       y: groundY,
       facing: 1,
       walkPhase,
-      armFrontAngle: Math.sin(walkPhase) * 0.45 + 0.15,
-      armBackAngle: -Math.sin(walkPhase) * 0.45,
+      walkBlend,
+      armFrontAngle: Math.sin(walkPhase) * 0.45 * walkBlend + 0.15,
+      armBackAngle: -Math.sin(walkPhase) * 0.45 * walkBlend - 0.12 * (1 - walkBlend),
       scale: 1.05,
       color: silColor,
       accentGlow: palette.accentGlow,
@@ -4020,7 +4108,7 @@ function drawComposed25DBlueprint(
     // Animated golden wisdom / speech waves flowing from Speaker -> Listener
     ctx.save();
     for (let w = 0; w < 4; w++) {
-      const flow = (localT * 0.75 + w / 4) % 1;
+      const flow = ((localT * 0.75 + w / 4) % 1 + 1) % 1;
       const wx = speakerX + 75 + flow * (listenerX - speakerX - 150);
       const wy = groundY - 155 - Math.sin(flow * Math.PI) * 34;
       ctx.globalAlpha = Math.sin(flow * Math.PI) * 0.9 * appear;
@@ -4031,12 +4119,12 @@ function drawComposed25DBlueprint(
       ctx.arc(wx, wy, 5 + Math.sin(flow * Math.PI) * 4, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Soft glowing speech arc rings between them
+    // Soft glowing speech arc rings between them (smooth fade-in = 0% pop)
     ctx.strokeStyle = palette.accent;
     ctx.lineWidth = 2.4;
     for (let a = 0; a < 2; a++) {
-      const ap = (localT * 1.1 + a * 0.5) % 1;
-      ctx.globalAlpha = (1 - ap) * 0.55 * appear;
+      const ap = ((localT * 1.1 + a * 0.5) % 1 + 1) % 1;
+      ctx.globalAlpha = smooth01(ap / 0.16) * (1 - ap) * 0.58 * appear;
       ctx.beginPath();
       ctx.arc(speakerX + 40, groundY - 145, 28 + ap * 70, -0.55, 0.45);
       ctx.stroke();
@@ -4049,7 +4137,7 @@ function drawComposed25DBlueprint(
       y: groundY,
       facing: 1,
       armFrontAngle: gesture,
-      armBackAngle: -0.18,
+      armBackAngle: -0.18 + Math.sin(localT * 2.3) * 0.12,
       headNod: Math.sin(localT * 3.2) * 0.35,
       scale: 1.08,
       color: silColor,
@@ -4076,23 +4164,26 @@ function drawComposed25DBlueprint(
     const approach = clamp01(sceneProg / 0.45);
     const giverX = 240 + 215 * easeOutCubic(approach);
     const receiverX = 665;
-    const isWalking = approach < 0.96;
+    const walkBlend = 1 - smooth01((approach - 0.70) / 0.30);
     const giveProg = clamp01((sceneProg - 0.4) / 0.4);
+    const giveEase = easeInOutCubic(giveProg);
 
-    // Glowing golden Sadaqah light orb transferred hand-to-hand + rising barakah sparks
-    if (giveProg > 0) {
-      const orbX = giverX + 75 + giveProg * (receiverX - giverX - 145);
-      const orbY = groundY - 118 - Math.sin(giveProg * Math.PI) * 26;
+    // Glowing golden Sadaqah light orb transferred hand-to-hand + rising barakah sparks (smooth fade-in)
+    const orbIn = smooth01(giveProg / 0.16);
+    if (orbIn > 0.005) {
+      const orbX = giverX + 75 + giveEase * (receiverX - giverX - 145);
+      const orbY = groundY - 118 - Math.sin(giveEase * Math.PI) * 26;
       ctx.save();
+      ctx.globalAlpha = orbIn * appear;
       ctx.fillStyle = palette.accent;
       ctx.shadowColor = palette.accentGlow;
-      ctx.shadowBlur = 24;
+      ctx.shadowBlur = 24 * orbIn;
       ctx.beginPath();
-      ctx.arc(orbX, orbY, 13 + Math.sin(localT * 5) * 2, 0, Math.PI * 2);
+      ctx.arc(orbX, orbY, (13 + Math.sin(localT * 5) * 2) * (0.45 + 0.55 * orbIn), 0, Math.PI * 2);
       ctx.fill();
       for (let s = 0; s < 6; s++) {
-        const sp = (localT * 0.9 + s / 6) % 1;
-        ctx.globalAlpha = Math.sin(sp * Math.PI) * 0.85;
+        const sp = ((localT * 0.9 + s / 6) % 1 + 1) % 1;
+        ctx.globalAlpha = Math.sin(sp * Math.PI) * 0.85 * orbIn;
         ctx.beginPath();
         ctx.arc(orbX + Math.sin(sp * 5 + s) * 35, orbY - sp * 150, 4, 0, Math.PI * 2);
         ctx.fill();
@@ -4100,13 +4191,17 @@ function drawComposed25DBlueprint(
       ctx.restore();
     }
 
+    const walkArm = Math.sin(localT * 6.2) * 0.4;
+    const offerArm = 1.25 + Math.sin(localT * 2.4) * 0.06;
     drawArticulated2DCharacter(ctx, {
       x: giverX,
       y: groundY,
       facing: 1,
-      walkPhase: isWalking ? localT * 6.2 : 0,
-      armFrontAngle: isWalking ? Math.sin(localT * 6.2) * 0.4 : 1.25,
-      armBackAngle: -0.2,
+      walkPhase: localT * 6.2,
+      walkBlend,
+      armFrontAngle: lerp(walkArm, offerArm, smooth01((approach - 0.72) / 0.28)),
+      armBackAngle: -0.2 - Math.sin(localT * 6.2) * 0.28 * walkBlend,
+      headNod: giveEase * 0.28,
       scale: 1.06,
       color: silColor,
       accentGlow: palette.accentGlow,
@@ -4116,9 +4211,9 @@ function drawComposed25DBlueprint(
       x: receiverX,
       y: groundY,
       facing: -1,
-      armFrontAngle: 0.45 + giveProg * 0.7,
+      armFrontAngle: 0.45 + giveEase * 0.7,
       armBackAngle: -0.15,
-      headNod: giveProg * 0.7,
+      headNod: giveEase * 0.7,
       scale: 1.02,
       color: palette.isLight ? palette.accentSecondary : "#D7E6E0",
       accentGlow: palette.accentGlow,
@@ -4131,6 +4226,7 @@ function drawComposed25DBlueprint(
     const archX = 685;
     const walkX = 225 + 425 * easeInOutCubic(sceneProg);
     const walkPhase = localT * 6.0;
+    const walkBlend = smooth01(sceneProg / 0.14) * (1 - smooth01((sceneProg - 0.85) / 0.15));
 
     ctx.save();
     const glowR = 135 + 110 * sceneProg;
@@ -4155,8 +4251,9 @@ function drawComposed25DBlueprint(
       y: groundY,
       facing: 1,
       walkPhase,
-      armFrontAngle: Math.sin(walkPhase) * 0.4,
-      armBackAngle: -Math.sin(walkPhase) * 0.4,
+      walkBlend,
+      armFrontAngle: Math.sin(walkPhase) * 0.4 * walkBlend + 0.12 * (1 - walkBlend),
+      armBackAngle: -Math.sin(walkPhase) * 0.4 * walkBlend - 0.12 * (1 - walkBlend),
       scale: 1.06 - sceneProg * 0.14,
       color: silColor,
       accentGlow: palette.accentGlow,
@@ -4243,17 +4340,23 @@ function drawComposed25DBlueprint(
       { x: 600, y: groundY - 104 },
       { x: 760, y: groundY - 156 },
     ];
-    // Draw 3 ascending illuminated steps
+    // Draw 3 ascending illuminated steps (smooth progressive illumination crossfade = 0% step pop)
     for (let i = 1; i < stepCoords.length; i++) {
       const sc = stepCoords[i];
-      const lit = sceneProg >= (i - 0.5) / 3;
+      const litAmt = smooth01((sceneProg - (i - 0.65) / 3) / 0.16);
       ctx.save();
-      ctx.fillStyle = lit ? palette.accent : palette.cardBg;
-      ctx.globalAlpha = lit ? 0.85 * appear : 0.45 * appear;
-      ctx.shadowColor = palette.accentGlow;
-      ctx.shadowBlur = lit ? 18 : 0;
+      ctx.fillStyle = palette.cardBg;
+      ctx.globalAlpha = 0.45 * appear * (1 - litAmt * 0.55);
       drawRoundedRectPath(ctx, sc.x - 68, sc.y, 136, groundY - sc.y + 4, 10);
       ctx.fill();
+      if (litAmt > 0.005) {
+        ctx.fillStyle = palette.accent;
+        ctx.globalAlpha = 0.85 * appear * litAmt;
+        ctx.shadowColor = palette.accentGlow;
+        ctx.shadowBlur = 18 * litAmt;
+        drawRoundedRectPath(ctx, sc.x - 68, sc.y, 136, groundY - sc.y + 4, 10);
+        ctx.fill();
+      }
       ctx.restore();
     }
     const segF = sceneProg * 3;
@@ -4261,14 +4364,16 @@ function drawComposed25DBlueprint(
     const localF = easeInOutCubic(segF - sIdx);
     const curX = stepCoords[sIdx].x + (stepCoords[sIdx + 1].x - stepCoords[sIdx].x) * localF;
     const curY = stepCoords[sIdx].y + (stepCoords[sIdx + 1].y - stepCoords[sIdx].y) * localF;
+    const climbBlend = 1 - smooth01((sceneProg - 0.90) / 0.10);
 
     drawArticulated2DCharacter(ctx, {
       x: curX,
       y: curY,
       facing: 1,
       walkPhase: localT * 6.8,
-      armFrontAngle: Math.sin(localT * 6.8) * 0.45 + 0.2,
-      armBackAngle: -Math.sin(localT * 6.8) * 0.45,
+      walkBlend: climbBlend,
+      armFrontAngle: Math.sin(localT * 6.8) * 0.45 * climbBlend + 0.2 + (1 - climbBlend) * 0.55,
+      armBackAngle: -Math.sin(localT * 6.8) * 0.45 * climbBlend - 0.15 * (1 - climbBlend),
       scale: 0.96,
       color: silColor,
       accentGlow: palette.accentGlow,
@@ -4280,7 +4385,8 @@ function drawComposed25DBlueprint(
   if (actor === "planting_seed_tree") {
     const growP = clamp01((sceneProg - 0.2) / 0.72);
     const treeX = 635;
-    // Glowing golden seed -> sprouting trunk -> branching glowing canopy
+    const breeze = Math.sin(localT * 1.9) * 8 * growP;
+    // Glowing golden seed -> sprouting trunk -> branching glowing canopy with gentle wind sway
     ctx.save();
     ctx.fillStyle = palette.accent;
     ctx.shadowColor = palette.accentGlow;
@@ -4295,11 +4401,12 @@ function drawComposed25DBlueprint(
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(treeX, groundY - 4);
-      ctx.lineTo(treeX, groundY - trunkH);
+      ctx.quadraticCurveTo(treeX + breeze * 0.35, groundY - trunkH * 0.55, treeX + breeze * 0.65, groundY - trunkH);
       ctx.stroke();
 
       const branchP = clamp01((growP - 0.35) / 0.65);
       if (branchP > 0) {
+        const bEase = easeOutBack(branchP);
         const branches = [
           { dx: -95, dy: -65, col: palette.accent },
           { dx: 95, dy: -65, col: palette.accentSecondary },
@@ -4307,18 +4414,20 @@ function drawComposed25DBlueprint(
           { dx: 68, dy: -125, col: palette.accentSecondary },
           { dx: 0, dy: -155, col: palette.accent },
         ];
-        for (const b of branches) {
-          const ex = treeX + b.dx * easeOutBack(branchP);
-          const ey = groundY - trunkH * 0.55 + b.dy * easeOutBack(branchP);
+        for (let bi = 0; bi < branches.length; bi++) {
+          const b = branches[bi];
+          const bSway = breeze + Math.sin(localT * 2.4 + bi * 1.1) * 3.5 * branchP;
+          const ex = treeX + b.dx * bEase + bSway;
+          const ey = groundY - trunkH * 0.55 + b.dy * bEase;
           ctx.strokeStyle = palette.strokeMain;
           ctx.lineWidth = 4;
           ctx.beginPath();
-          ctx.moveTo(treeX, groundY - trunkH * 0.65);
+          ctx.moveTo(treeX + breeze * 0.4, groundY - trunkH * 0.65);
           ctx.lineTo(ex, ey);
           ctx.stroke();
           ctx.fillStyle = b.col;
           ctx.beginPath();
-          ctx.arc(ex, ey, 16 * branchP, 0, Math.PI * 2);
+          ctx.arc(ex, ey, 16 * smooth01(branchP), 0, Math.PI * 2);
           ctx.fill();
         }
       }
@@ -4326,13 +4435,16 @@ function drawComposed25DBlueprint(
     ctx.restore();
 
     const charX = 435 - 65 * easeOutCubic(growP);
+    const stepBackBlend = smooth01(growP / 0.12) * (1 - smooth01((growP - 0.28) / 0.18));
+    const liftBlend = smooth01((sceneProg - 0.20) / 0.18);
     drawArticulated2DCharacter(ctx, {
       x: charX,
       y: groundY,
       facing: 1,
-      walkPhase: growP > 0 && growP < 0.35 ? localT * 5 : 0,
-      armFrontAngle: sceneProg < 0.28 ? 1.15 : 0.45 + growP * 0.85,
-      armBackAngle: -0.2,
+      walkPhase: localT * 5.0,
+      walkBlend: stepBackBlend,
+      armFrontAngle: lerp(1.15, 0.45 + growP * 0.85, liftBlend),
+      armBackAngle: -0.2 - Math.sin(localT * 5.0) * 0.22 * stepBackBlend,
       headNod: -growP * 0.4,
       scale: 1.02,
       color: silColor,
@@ -4344,39 +4456,54 @@ function drawComposed25DBlueprint(
   // 11. BREAKING SIN CHAINS (Start: bound in dark chains -> End: snaps chains into golden sparks & steps free!)
   if (actor === "breaking_sin_chains") {
     const snapP = clamp01((sceneProg - 0.35) / 0.45);
-    const charX = STAGE_CX + snapP * 60;
+    const snapEase = easeOutCubic(snapP);
+    const charX = STAGE_CX + snapEase * 60;
+    const preTremorEnv = smooth01((sceneProg - 0.10) / 0.16) * (1 - smooth01((sceneProg - 0.32) / 0.08));
+    const tremor = Math.sin(localT * 28) * 3.0 * preTremorEnv;
+    const linkColorMix = smooth01(snapP / 0.24);
 
-    // Left & right chain links snapping violently outward
+    // Left & right chain links snapping outward with smooth iron->gold crossfade (0% color snap)
     ctx.save();
-    ctx.strokeStyle = snapP > 0.1 ? palette.accent : "#7B8794";
     ctx.lineWidth = 7;
-    const sep = 28 + easeOutCubic(snapP) * 190;
-    ctx.globalAlpha = (1 - snapP * 0.55) * appear;
-    drawRoundedRectPath(ctx, STAGE_CX - sep - 76, groundY - 125, 76, 34, 17);
-    ctx.stroke();
-    drawRoundedRectPath(ctx, STAGE_CX + sep, groundY - 125, 76, 34, 17);
-    ctx.stroke();
+    const sep = 28 + snapEase * 190;
+    const baseAlpha = (1 - snapP * 0.55) * appear;
+    const drawChainPair = (color: string, alpha: number) => {
+      if (alpha <= 0.005) return;
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = alpha;
+      drawRoundedRectPath(ctx, STAGE_CX - sep - 76 + tremor, groundY - 125, 76, 34, 17);
+      ctx.stroke();
+      drawRoundedRectPath(ctx, STAGE_CX + sep - tremor, groundY - 125, 76, 34, 17);
+      ctx.stroke();
+    };
+    drawChainPair("#7B8794", baseAlpha * (1 - linkColorMix));
+    drawChainPair(palette.accent, baseAlpha * linkColorMix);
 
-    if (snapP > 0.05) {
+    const sparkIn = smooth01(snapP / 0.14);
+    if (sparkIn > 0.005) {
       for (let s = 0; s < 10; s++) {
         const ang = (s / 10) * Math.PI * 2;
-        const dist = 25 + easeOutCubic(snapP) * 185;
+        const dist = 25 + snapEase * 185;
         ctx.fillStyle = palette.accent;
-        ctx.globalAlpha = (1 - snapP) * 0.95;
+        ctx.globalAlpha = sparkIn * (1 - snapP) * 0.95;
         ctx.beginPath();
-        ctx.arc(STAGE_CX + Math.cos(ang) * dist, groundY - 110 + Math.sin(ang) * dist, 5, 0, Math.PI * 2);
+        ctx.arc(STAGE_CX + Math.cos(ang) * dist, groundY - 110 + Math.sin(ang) * dist, 5 * (0.4 + 0.6 * sparkIn), 0, Math.PI * 2);
         ctx.fill();
       }
     }
     ctx.restore();
 
+    const armBurst = easeOutBack(clamp01(snapP / 0.30));
+    const walkFreeBlend = smooth01((snapP - 0.24) / 0.24) * (1 - smooth01((sceneProg - 0.90) / 0.10));
     drawArticulated2DCharacter(ctx, {
       x: charX,
       y: groundY,
       facing: 1,
-      walkPhase: snapP > 0.3 ? localT * 5.8 : 0,
-      armFrontAngle: snapP > 0.05 ? 2.25 : 0.3,
-      armBackAngle: snapP > 0.05 ? -2.25 : -0.3,
+      walkPhase: localT * 5.8,
+      walkBlend: walkFreeBlend,
+      armFrontAngle: lerp(0.3, 2.25, armBurst),
+      armBackAngle: lerp(-0.3, -2.25, armBurst),
+      headNod: -0.25 * armBurst,
       scale: 1.06,
       color: silColor,
       accentGlow: palette.accentGlow,
@@ -4388,26 +4515,38 @@ function drawComposed25DBlueprint(
   if (actor === "shield_blocking_darkness") {
     const charX = 370;
     const shieldX = 485;
+    // Aggregate subtle shield impact recoil whenever any dart hits p ≈ 0.82
+    let impactPulse = 0;
+    for (let i = 0; i < 4; i++) {
+      const p = ((localT * 0.85 + i / 4) % 1 + 1) % 1;
+      if (p >= 0.80) {
+        const u = clamp01((p - 0.80) / 0.20);
+        impactPulse = Math.max(impactPulse, Math.sin(u * Math.PI));
+      }
+    }
+    const recoilX = -impactPulse * 5.5;
 
-    // Glowing golden shield arc
+    // Glowing golden shield arc with dynamic impact shimmer
     ctx.save();
     ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = 9;
+    ctx.lineWidth = 9 + impactPulse * 2.5;
     ctx.shadowColor = palette.accentGlow;
-    ctx.shadowBlur = 22;
+    ctx.shadowBlur = 22 + impactPulse * 14;
     ctx.beginPath();
-    ctx.arc(shieldX - 40, groundY - 110, 95, -0.75, 0.75);
+    ctx.arc(shieldX - 40 + recoilX, groundY - 110, 95, -0.75, 0.75);
     ctx.stroke();
 
-    // Incoming dark red darts from right shattering into golden sparks at shieldX + 55
+    // Incoming dark red darts from right shattering into golden sparks at shieldX + 55 (0% pop)
     for (let i = 0; i < 4; i++) {
-      const p = (localT * 0.85 + i / 4) % 1;
+      const p = ((localT * 0.85 + i / 4) % 1 + 1) % 1;
       const sx = 920 - p * (920 - (shieldX + 55));
       const sy = groundY - 165 + i * 32;
       if (p < 0.82) {
+        const u = p / 0.82;
+        const dartFade = smooth01(u / 0.14) * (1 - smooth01((u - 0.90) / 0.10));
         ctx.strokeStyle = palette.warningColor;
         ctx.lineWidth = 4;
-        ctx.globalAlpha = 0.85;
+        ctx.globalAlpha = 0.85 * dartFade;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.lineTo(sx + 48, sy);
@@ -4415,7 +4554,7 @@ function drawComposed25DBlueprint(
       } else {
         const bp = (p - 0.82) / 0.18;
         ctx.fillStyle = palette.accent;
-        ctx.globalAlpha = 1 - bp;
+        ctx.globalAlpha = smooth01(bp / 0.16) * (1 - bp);
         for (let k = -1; k <= 1; k++) {
           ctx.beginPath();
           ctx.arc(shieldX + 55 + bp * 40, sy + k * bp * 38, 5, 0, Math.PI * 2);
@@ -4426,11 +4565,12 @@ function drawComposed25DBlueprint(
     ctx.restore();
 
     drawArticulated2DCharacter(ctx, {
-      x: charX,
+      x: charX + recoilX * 0.45,
       y: groundY,
       facing: 1,
-      armFrontAngle: 1.45,
-      armBackAngle: -0.25,
+      armFrontAngle: 1.45 - impactPulse * 0.08 + Math.sin(localT * 2.0) * 0.03,
+      armBackAngle: -0.25 - impactPulse * 0.06,
+      headNod: -impactPulse * 0.12,
       scale: 1.06,
       color: silColor,
       accentGlow: palette.accentGlow,
@@ -4442,8 +4582,10 @@ function drawComposed25DBlueprint(
   if (actor === "carrying_lantern_night") {
     const curX = 220 + 560 * easeInOutCubic(sceneProg);
     const walkPhase = localT * 5.8;
-    const lanX = curX + 68;
-    const lanY = groundY - 102 + Math.sin(walkPhase) * 6;
+    const walkBlend = smooth01(sceneProg / 0.14) * (1 - smooth01((sceneProg - 0.86) / 0.14));
+    const lanSwing = Math.sin(walkPhase - 0.45) * 6 * walkBlend + Math.sin(localT * 1.9) * 2.2;
+    const lanX = curX + 68 + Math.sin(walkPhase - 0.6) * 4 * walkBlend;
+    const lanY = groundY - 102 + lanSwing;
 
     ctx.save();
     const cone = ctx.createRadialGradient(lanX, lanY, 8, lanX, lanY, 220);
@@ -4464,8 +4606,9 @@ function drawComposed25DBlueprint(
       y: groundY,
       facing: 1,
       walkPhase,
-      armFrontAngle: 1.22,
-      armBackAngle: -Math.sin(walkPhase) * 0.4,
+      walkBlend,
+      armFrontAngle: 1.22 + Math.sin(walkPhase - 0.45) * 0.06 * walkBlend,
+      armBackAngle: -Math.sin(walkPhase) * 0.4 * walkBlend - 0.15 * (1 - walkBlend),
       scale: 1.05,
       color: silColor,
       accentGlow: palette.accentGlow,
@@ -4478,14 +4621,16 @@ function drawComposed25DBlueprint(
     const meetP = easeInOutCubic(clamp01(sceneProg / 0.72));
     const leftX = 215 + 225 * meetP;
     const rightX = 825 - 225 * meetP;
-    const isWalking = meetP < 0.96;
+    const walkBlend = smooth01(sceneProg / 0.12) * (1 - smooth01((meetP - 0.74) / 0.26));
+    const embraceBlend = smooth01((meetP - 0.70) / 0.30);
 
     if (meetP > 0.65) {
-      const unityP = clamp01((meetP - 0.65) / 0.35);
+      const unityP = smooth01((meetP - 0.65) / 0.35);
       ctx.save();
-      const ug = ctx.createRadialGradient(STAGE_CX, groundY - 130, 10, STAGE_CX, groundY - 130, 150 * unityP);
+      const ug = ctx.createRadialGradient(STAGE_CX, groundY - 130, 10, STAGE_CX, groundY - 130, Math.max(12, 150 * unityP));
       ug.addColorStop(0, palette.accentGlow);
       ug.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = unityP * appear;
       ctx.fillStyle = ug;
       ctx.beginPath();
       ctx.arc(STAGE_CX, groundY - 130, 150 * unityP, 0, Math.PI * 2);
@@ -4493,13 +4638,17 @@ function drawComposed25DBlueprint(
       ctx.restore();
     }
 
+    const walkArm = Math.sin(localT * 6.0) * 0.4 * walkBlend;
+    const greetArm = 1.15 + Math.sin(localT * 2.2) * 0.06;
     drawArticulated2DCharacter(ctx, {
       x: leftX,
       y: groundY,
       facing: 1,
-      walkPhase: isWalking ? localT * 6.0 : 0,
-      armFrontAngle: isWalking ? Math.sin(localT * 6.0) * 0.4 : 1.15,
-      armBackAngle: -0.2,
+      walkPhase: localT * 6.0,
+      walkBlend,
+      armFrontAngle: lerp(walkArm, greetArm, embraceBlend),
+      armBackAngle: -0.2 - Math.sin(localT * 6.0) * 0.28 * walkBlend,
+      headNod: embraceBlend * (0.28 + Math.sin(localT * 2.4) * 0.12),
       scale: 1.04,
       color: silColor,
       accentGlow: palette.accentGlow,
@@ -4508,9 +4657,11 @@ function drawComposed25DBlueprint(
       x: rightX,
       y: groundY,
       facing: -1,
-      walkPhase: isWalking ? localT * 6.0 : 0,
-      armFrontAngle: isWalking ? Math.sin(localT * 6.0) * 0.4 : 1.15,
-      armBackAngle: -0.2,
+      walkPhase: localT * 6.0,
+      walkBlend,
+      armFrontAngle: lerp(walkArm, greetArm, embraceBlend),
+      armBackAngle: -0.2 - Math.sin(localT * 6.0) * 0.28 * walkBlend,
+      headNod: embraceBlend * (0.28 + Math.sin(localT * 2.4 + 0.6) * 0.12),
       scale: 1.04,
       color: palette.isLight ? palette.accentSecondary : "#D7E6E0",
       accentGlow: palette.accentGlow,
@@ -5036,26 +5187,27 @@ function drawBlender3DWorldLayer(
 
   const computeWorldCam = (scenePlan: MotionScenePlan, prog01: number) => {
     const style = scenePlan.customBlueprint?.motionStyle || "zoom_in_dramatic";
+    const easedP = easeInOutCubic(prog01);
     const z =
       style === "zoom_in_dramatic"
-        ? 1.06 + 0.08 * easeInOutCubic(prog01)
+        ? 1.06 + 0.08 * easedP
         : style === "pulse_reveal"
           ? 1.07 + 0.05 * Math.sin(prog01 * Math.PI)
-          : 1.08 + 0.05 * easeInOutCubic(prog01);
+          : 1.08 + 0.05 * easedP;
     const px =
       style === "pan_sweep_right"
-        ? (prog01 - 0.5) * 46
+        ? (easedP - 0.5) * 46
         : style === "pan_sweep_left"
-          ? (0.5 - prog01) * 46
+          ? (0.5 - easedP) * 46
           : Math.sin(tSec * 0.45) * 14;
     const py =
       style === "rise_upward"
-        ? (0.5 - prog01) * 38
+        ? (0.5 - easedP) * 38
         : Math.cos(tSec * 0.35) * 10;
     return { z, px, py };
   };
 
-  // Smooth overscan camera choreography (zoom >= 1.06 so panning never exposes edges)
+  // Smooth overscan camera choreography (zoom >= 1.06 so panning never exposes edges; C¹ eased start/stop)
   const { z: zoom, px: panX, py: panY } = computeWorldCam(active, sceneProg);
 
   const drawWorldImg = (img: any, z: number, px: number, py: number, alpha: number) => {
@@ -6980,13 +7132,13 @@ export function renderMotionFrame(
   const entrancePop = 0.86 + 0.14 * easeOutBack(localT / 0.42);
   const floatY = Math.sin(tSec * 2.1) * 6;
 
-  // Impact golden shockwave pulse ring on every scene transition (first 0.7s)
+  // Impact golden shockwave pulse ring on every scene transition (first 0.7s, smooth bloom attack)
   if (localT < 0.72) {
     const p = easeOutCubic(localT / 0.72);
     ctx.save();
     ctx.strokeStyle = palette.accent;
     ctx.lineWidth = 4.5 * (1 - p);
-    ctx.globalAlpha = (1 - p) * 0.72;
+    ctx.globalAlpha = smooth01(localT / 0.08) * (1 - p) * 0.72;
     ctx.shadowColor = palette.accentGlow;
     ctx.shadowBlur = 18;
     ctx.beginPath();
@@ -7538,3 +7690,5 @@ export async function renderMotionFrameToPngBuffer(
   });
   return canvas.toBuffer("image/png");
 }
+
+export { drawComposed25DBlueprint, drawTemplate, draw25DAtmosphereLayer };

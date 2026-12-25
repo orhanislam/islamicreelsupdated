@@ -69,7 +69,7 @@ const Extruded3DTextMesh: React.FC<{
 
   const strokeColor = "#070A10";
   const fontFamily = variant === "arabic" ? ARABIC_FONT_STACK : FONT_STACK;
-  const sheenPos = `${Math.round(sheenPhase * 220 - 60)}%`;
+  const sheenPos = `${(sheenPhase * 220 - 60).toFixed(2)}%`;
 
   return (
     <span

@@ -144,9 +144,10 @@ export function drawNurCinemaPack5Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Smooth continuous vertical ascent (towers descend monotonically with zero teleport snap; window rows loop seamlessly every 64px)
-    const towerRise = Math.min(240, tSec * 28);
-    const winScroll = (tSec * 72) % 64;
+    // Smooth continuous vertical ascent (asymptotic glide with zero velocity kink; window rows loop seamlessly every 64px)
+    const safeT = Math.max(0, tSec);
+    const towerRise = 240 * (1 - Math.exp(-safeT * 0.14));
+    const winScroll = ((safeT * 72) % 64 + 64) % 64;
     const towers = [
       { x: 90, w: 185, top: 520, col: "#47698A" },
       { x: 310, w: 220, top: 440, col: "#355370" },
@@ -181,7 +182,7 @@ export function drawNurCinemaPack5Scene(
     ctx.beginPath();
     ctx.roundRect(W - 60, 520, 52, 86, 10);
     ctx.fill();
-    const ledPhase = ((tSec * 2.1) % 3 + 3) % 3;
+    const ledPhase = ((safeT * 2.1) % 3 + 3) % 3;
     for (let b = 0; b < 3; b++) {
       const rawDist = Math.abs(ledPhase - b);
       const cycDist = Math.min(rawDist, 3 - rawDist);

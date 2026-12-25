@@ -739,12 +739,17 @@ export function drawNurCinemaPack8Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Calm azure harbor bay
+    // Calm azure harbor bay with gentle shimmering sunlight bands
     ctx.fillStyle = "#0284C7";
     ctx.fillRect(0, 1110, W, floorY - 1110);
+    ctx.fillStyle = "rgba(224, 242, 254, 0.25)";
+    for (let r = 0; r < 8; r++) {
+      const rx = 50 + r * 130 + Math.sin(tSec * 1.4 + r * 1.2) * 16;
+      ctx.fillRect(rx, 1138 + (r % 3) * 32, 62, 4);
+    }
 
-    // Distant striped coastal lighthouse gliding smoothly across distant horizon (0% modulo snap!)
-    const lhX = 780 - Math.min(260, Math.max(0, cameraWorldX * 0.08));
+    // Distant striped coastal lighthouse gliding smoothly across distant horizon (C-infinity tanh settle!)
+    const lhX = 780 - 260 * Math.tanh(Math.max(0, cameraWorldX * 0.08) / 260);
     ctx.fillStyle = "#475569";
     ctx.beginPath();
     ctx.moveTo(lhX - 88, 1138);
@@ -760,6 +765,11 @@ export function drawNurCinemaPack8Scene(
     ctx.fillRect(lhX, 950, 74, 58);
     ctx.fillStyle = "#1E293B";
     ctx.fillRect(lhX - 8, 738, 90, 24);
+    const beaconPulse = 0.28 + 0.16 * (0.5 + 0.5 * Math.sin(tSec * 2.2));
+    ctx.fillStyle = `rgba(254, 240, 138, ${beaconPulse.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(lhX + 37, 732, 28 + beaconPulse * 14, 0, Math.PI * 2);
+    ctx.fill();
 
     // Repeating boardwalk timber posts & rope railing flush on floorY
     ctx.fillStyle = "#785233";
@@ -840,12 +850,14 @@ export function drawNurCinemaPack8Scene(
   ctx.closePath();
   ctx.fill();
 
-  // Parallax emerald spruce pines & timber bridge railing posts flush on floorY
+  // Parallax emerald spruce pines (world-locked breeze sway) & timber bridge railing posts flush on floorY
+  const basePineIdx = Math.floor(cameraWorldX / 360);
   for (let i = -1; i <= 4; i++) {
     const px = i * 360 - scroll;
+    const pineSway = Math.sin(tSec * 1.45 + (i + basePineIdx) * 1.4) * 5;
     ctx.fillStyle = "#14532D";
     ctx.beginPath();
-    ctx.moveTo(px + 140, 770);
+    ctx.moveTo(px + 140 + pineSway, 770);
     ctx.lineTo(px + 55, 1160);
     ctx.lineTo(px + 225, 1160);
     ctx.closePath();

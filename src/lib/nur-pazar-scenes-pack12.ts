@@ -739,12 +739,11 @@ export function drawNurCinemaPack12Scene(
     ctx.fillStyle = "#E2D9C8";
     ctx.fillRect(0, floorY - 245, W, 20);
 
-    // Parallax leafy lemon trees with glowing golden lemons rising above garden wall (world-anchored phase = 0 wrap pop!)
-    const lemonBaseIdx = Math.floor(cameraWorldX / 360);
+    // Parallax leafy lemon trees with glowing golden lemons rising above garden wall (world-locked sway!)
+    const baseLemonIdx = Math.floor(cameraWorldX / 360);
     for (let i = -1; i <= 4; i++) {
-      const worldIdx = lemonBaseIdx + i;
-      const tx = worldIdx * 360 - cameraWorldX + 165;
-      const sway = Math.sin(tSec * 1.5 + worldIdx) * 5;
+      const tx = i * 360 - scroll + 165;
+      const sway = Math.sin(tSec * 1.5 + (i + baseLemonIdx) * 1.35) * 5;
       ctx.fillStyle = "#6B4423";
       ctx.fillRect(tx - 14, floorY - 365, 28, 135);
       ctx.fillStyle = "#15803D";
@@ -778,32 +777,37 @@ export function drawNurCinemaPack12Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Distant blue alpine ridge across Lake Geneva scrolling at 0.3x parallax
+    // Distant blue alpine ridge across Lake Geneva scrolling at 0.3x parallax (clean left anchor!)
     const rScroll = ((cameraWorldX * 0.3) % 540 + 540) % 540;
     ctx.fillStyle = "#64748B";
     ctx.beginPath();
-    ctx.moveTo(0, floorY - 250);
+    ctx.moveTo(-540 - rScroll, floorY - 250);
+    ctx.lineTo(-540 - rScroll, floorY - 270);
     for (let x = -540; x <= W + 540; x += 270) {
       const rx = x - rScroll;
       ctx.lineTo(rx + 135, floorY - 465);
       ctx.lineTo(rx + 270, floorY - 270);
     }
-    ctx.lineTo(W, floorY - 250);
+    ctx.lineTo(W + 540, floorY - 250);
     ctx.closePath();
     ctx.fill();
 
-    // Sparkling cobalt lake band & stone quay railing
+    // Sparkling cobalt lake band with subtle shimmer & stone quay railing
     ctx.fillStyle = "#0284C7";
     ctx.fillRect(0, floorY - 265, W, 145);
+    ctx.fillStyle = "rgba(240, 249, 255, 0.25)";
+    for (let r = 0; r < 8; r++) {
+      const rx = 40 + r * 130 + Math.sin(tSec * 1.4 + r * 1.2) * 16;
+      ctx.fillRect(rx, floorY - 235 + (r % 3) * 28, 60, 3.5);
+    }
     ctx.fillStyle = "#CBD5E1";
     ctx.fillRect(0, floorY - 140, W, 140);
 
-    // Parallax sculpted lakeside plane trees grounded on floorY (world-anchored phase = 0 wrap pop!)
-    const planeBaseIdx = Math.floor(cameraWorldX / 360);
+    // Parallax sculpted lakeside plane trees grounded on floorY (world-locked sway = 0% wrap snap!)
+    const basePlaneIdx = Math.floor(cameraWorldX / 360);
     for (let i = -1; i <= 4; i++) {
-      const worldIdx = planeBaseIdx + i;
-      const px = worldIdx * 360 - cameraWorldX + 145;
-      const sway = Math.sin(tSec * 1.4 + worldIdx) * 5;
+      const px = i * 360 - scroll + 145;
+      const sway = Math.sin(tSec * 1.4 + (i + basePlaneIdx) * 1.25) * 5;
       ctx.fillStyle = "#78716C";
       ctx.fillRect(px - 15, floorY - 365, 30, 365);
       ctx.fillStyle = "#166534";
@@ -858,18 +862,18 @@ export function drawNurCinemaPack12Scene(
       }
     }
 
-    // Calm shimmering Nordic harbor water band with subtle golden facade reflections
+    // Calm shimmering Nordic harbor water band with smooth bounded golden reflections (0% wrap pop!)
     const waterGrad = ctx.createLinearGradient(0, floorY - 255, 0, floorY - 105);
     waterGrad.addColorStop(0, "#075985");
     waterGrad.addColorStop(0.55, "#0369A1");
     waterGrad.addColorStop(1, "#0C4A6E");
     ctx.fillStyle = waterGrad;
     ctx.fillRect(0, floorY - 255, W, 150);
-    ctx.fillStyle = "rgba(254, 243, 199, 0.22)";
     for (let r = 0; r < 14; r++) {
-      const baseRx = ((r * 92) % (W + 60)) - 30;
-      const rx = baseRx + Math.sin(tSec * 1.4 + r * 1.1) * 18;
+      const rx = 20 + r * 76 + Math.sin(tSec * 1.4 + r * 1.1) * 18;
       const ry = floorY - 235 + (r % 5) * 24;
+      const ra = 0.16 + 0.10 * (0.5 + 0.5 * Math.sin(tSec * 2.1 + r * 1.3));
+      ctx.fillStyle = `rgba(254, 243, 199, ${ra.toFixed(3)})`;
       ctx.fillRect(rx, ry, 54 + (r % 3) * 22, 3.5);
     }
 
