@@ -628,15 +628,16 @@ export function drawNurCinemaPack4Scene(
       ctx.fillRect(hx, 670 + (Math.abs(i) % 2) * 45, 262, 370);
     }
 
-    // Shimmering canal water strip (cleanly offscreen wrap span + sine edge fade)
+    // Shimmering canal water strip (padded span > 95px line length + sine fade = 0% edge pop!)
     ctx.fillStyle = "#1E6F8C";
     ctx.fillRect(0, 1030, W, floorY - 1030);
-    const canalSpan = W + 240;
+    const shimmerSpan = W + 240;
     for (let r = 0; r < 8; r++) {
       const ry = 1065 + r * 36;
-      const u = ((((r * 170 + tSec * 85) % canalSpan) + canalSpan) % canalSpan) / canalSpan;
-      const rx = u * canalSpan - 120;
-      ctx.strokeStyle = `rgba(230, 248, 255, ${(0.52 * Math.sin(u * Math.PI)).toFixed(3)})`;
+      const u = ((((r * 170 + tSec * 85) % shimmerSpan) + shimmerSpan) % shimmerSpan) / shimmerSpan;
+      const rx = u * shimmerSpan - 120;
+      const shimmerAlpha = Math.sin(u * Math.PI) * 0.56;
+      ctx.strokeStyle = `rgba(230, 248, 255, ${shimmerAlpha.toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(rx, ry);

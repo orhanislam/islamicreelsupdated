@@ -1353,16 +1353,17 @@ function renderSceneRainStormMercy(
   ctx.save();
   const rainAlphaBoost = 1 + rainCue * 0.55;
   const rainPlanes = [
-    { count: 120, speed: 1280, len: 34 + rainCue * 18, width: 1.1, alpha: Math.min(0.95, 0.22 * rainAlphaBoost) },
-    { count: 84, speed: 1820, len: 56 + rainCue * 22, width: 1.8, alpha: Math.min(0.95, 0.42 * rainAlphaBoost) },
-    { count: 32, speed: 2380, len: 88 + rainCue * 26, width: 2.6, alpha: Math.min(0.95, 0.58 * rainAlphaBoost) },
+    { baseCount: 110, extraCount: 35, speed: 1280, len: 34 + rainCue * 18, width: 1.1, alpha: Math.min(0.95, 0.22 * rainAlphaBoost) },
+    { baseCount: 75, extraCount: 28, speed: 1820, len: 56 + rainCue * 22, width: 1.8, alpha: Math.min(0.95, 0.42 * rainAlphaBoost) },
+    { baseCount: 28, extraCount: 14, speed: 2380, len: 88 + rainCue * 26, width: 2.6, alpha: Math.min(0.95, 0.58 * rainAlphaBoost) },
   ];
   const slantX = -0.18;
-  for (const rp of rainPlanes) {
-    ctx.strokeStyle = hexAlpha(pal.specularHighlight, rp.alpha);
+  const drawRainRange = (rp: (typeof rainPlanes)[number], startIdx: number, endIdx: number, alpha: number) => {
+    if (alpha <= 0.002 || endIdx <= startIdx) return;
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, alpha);
     ctx.lineWidth = rp.width;
     ctx.beginPath();
-    for (let i = 0; i < rp.count; i++) {
+    for (let i = startIdx; i < endIdx; i++) {
       const seedX = (i * 293 + 67) % 1280;
       const seedY = (i * 419 + 113) % 1980;
       const y = ((((seedY + tSec * rp.speed) % 2100) + 2100) % 2100) - 100;
@@ -1371,6 +1372,11 @@ function renderSceneRainStormMercy(
       ctx.lineTo(x + rp.len * slantX, y + rp.len);
     }
     ctx.stroke();
+  };
+  for (const rp of rainPlanes) {
+    drawRainRange(rp, 0, rp.baseCount, rp.alpha);
+    // Smoothly fade extra storm drops by rainCue instead of discrete Math.round(rainCue * N) popping!
+    drawRainRange(rp, rp.baseCount, rp.baseCount + rp.extraCount, rp.alpha * Math.max(0, Math.min(1, rainCue)));
   }
 
   // Live Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`) with smooth sine bloom
@@ -1712,12 +1718,13 @@ function renderSceneEpicHalalBattle(
   const pal = beat.palette;
   const smokeSpan = W + 440;
   for (let s = 0; s < 2; s++) {
-    const u = ((((s * 540 + tSec * 52 - rig.camPanX * 0.4) % smokeSpan) + smokeSpan) % smokeSpan) / smokeSpan;
+    const u = ((((s * 740 + tSec * 52 - rig.camPanX * 0.4) % smokeSpan) + smokeSpan) % smokeSpan) / smokeSpan;
     const sx = u * smokeSpan - 220;
     const sy = beat.horizonY - 90 + fbm2D(s * 1.3, tSec * 0.2, 2) * 50;
     const sr = 115 + s * 35;
+    const smokeEnv = Math.sin(u * Math.PI);
     const smGrad = ctx.createRadialGradient(sx, sy, 12, sx, sy, sr);
-    smGrad.addColorStop(0, hexAlpha(pal.skyHorizon, 0.38 * Math.sin(u * Math.PI)));
+    smGrad.addColorStop(0, hexAlpha(pal.skyHorizon, 0.38 * smokeEnv));
     smGrad.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = smGrad;
     ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);

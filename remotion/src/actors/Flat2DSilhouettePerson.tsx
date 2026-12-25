@@ -39,13 +39,17 @@ interface SvgPoseRig {
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const smootherstep = (t: number) => {
+// C2 quintic smootherstep (zero velocity & zero acceleration jerk at transition boundaries)
+const easeInOut = (t: number) => {
   const x = clamp01(t);
   return x * x * x * (x * (x * 6 - 15) + 10);
 };
-const easeInOut = smootherstep;
 const easeOut = (t: number) => 1 - Math.pow(1 - clamp01(t), 4);
-const smoothHalf = (v: number) => smootherstep(v > 0 ? v : 0);
+// C∞ smooth positive rectifier (eliminates Math.max(0, x) and Math.abs(x) V-cusp kinks!)
+const softPos = (v: number, eps = 0.14) => 0.5 * (v + Math.hypot(v, eps) - eps);
+// C∞ smooth floor cushion (eliminates abrupt Math.min ground contact velocity kink!)
+const softMin = (a: number, b: number, k = 3.5) =>
+  0.5 * (a + b - Math.hypot(a - b, k));
 
 const RIG_IDLE: SvgPoseRig = {
   pelvisDrop: 0,
@@ -242,30 +246,23 @@ const RIG_HUNCHED: SvgPoseRig = {
 function makeWalkRig(phase: number, opts?: { carry?: boolean; climb?: boolean; hunched?: boolean }): SvgPoseRig {
   const s = Math.sin(phase);
   const c = Math.cos(phase);
-  // C∞ double-frequency stride bounce (eliminates Math.abs(c) V-cusp jerk at heel-strike)
-  const strideBounce = s * s; // 0.5 - 0.5 * cos(2 * phase)
-  // C2 quintic half-wave knee & elbow articulation (zero acceleration kink at c=0 / s=0)
-  const lKneeSwing = smoothHalf(-c);
-  const lKneeStance = smoothHalf(c);
-  const rKneeSwing = smoothHalf(c);
-  const rKneeStance = smoothHalf(-c);
-  const climbKnee = opts?.climb ? 0.32 : 0;
-  const torsoCadence = Math.sin(phase * 2 - 0.35) * 0.022;
-  const headCounter = -torsoCadence * 0.72;
+  const doubleFreq = 0.5 * (1 - Math.cos(2 * phase)); // C∞ double-frequency gait bounce (0 V-cusps!)
+  const armLag = Math.sin(phase - 0.28); // Natural forearm follow-through lag
+  const leanRhythm = Math.sin(2 * phase - 0.35) * 0.026;
   return {
-    pelvisDrop: strideBounce * 7.5 + (opts?.hunched ? 14 : 0),
-    pelvisShiftX: 0,
-    torsoLean: (opts?.hunched ? 0.46 : 0.09) + (opts?.climb ? 0.14 : 0) + torsoCadence,
-    headTilt: (opts?.hunched ? 0.32 : -0.03) + headCounter,
+    pelvisDrop: doubleFreq * 7.5 + (opts?.hunched ? 14 : 0),
+    pelvisShiftX: s * 2.4,
+    torsoLean: (opts?.hunched ? 0.46 : 0.09) + (opts?.climb ? 0.14 : 0) + leanRhythm,
+    headTilt: (opts?.hunched ? 0.32 : -0.03) - leanRhythm * 0.65,
     lHip: -s * 0.44 + (opts?.climb ? 0.22 : 0.04),
-    lKnee: 0.06 + lKneeSwing * 0.66 + lKneeStance * 0.12 + climbKnee,
+    lKnee: 0.06 + softPos(-c, 0.16) * 0.72 + softPos(c, 0.16) * 0.18 + (opts?.climb ? 0.32 : 0),
     rHip: s * 0.44 + (opts?.climb ? 0.22 : 0.04),
-    rKnee: 0.06 + rKneeSwing * 0.66 + rKneeStance * 0.12 + climbKnee,
+    rKnee: 0.06 + softPos(c, 0.16) * 0.72 + softPos(-c, 0.16) * 0.18 + (opts?.climb ? 0.32 : 0),
     lShoulder: opts?.hunched ? 0.55 : s * 0.42,
-    lElbow: opts?.hunched ? 1.32 : 0.32 + smoothHalf(s) * 0.32,
+    lElbow: opts?.hunched ? 1.32 : 0.32 + softPos(armLag, 0.16) * 0.34,
     rShoulder: opts?.carry ? 1.18 : opts?.hunched ? 0.76 : -s * 0.42,
-    rElbow: opts?.carry ? 0.42 : opts?.hunched ? 1.38 : 0.34 + smoothHalf(-s) * 0.32,
-    robeFlare: 0.16 + strideBounce * 0.32,
+    rElbow: opts?.carry ? 0.42 : opts?.hunched ? 1.38 : 0.34 + softPos(-armLag, 0.16) * 0.34,
+    robeFlare: 0.16 + doubleFreq * 0.32,
   };
 }
 
@@ -332,7 +329,7 @@ function computeSvgSkeleton(x: number, groundY: number, scale: number, facing: 1
   const neckY = py - cosT * 78;
   const headAng = rig.torsoLean * 0.65 + rig.headTilt;
   const headX = neckX + Math.sin(headAng) * 26;
-  const headY = Math.min(-21, neckY - Math.cos(headAng) * 26);
+  const headY = softMin(-21, neckY - Math.cos(headAng) * 26, 4.0);
 
   const shBaseX = px + sinT * 68;
   const shBaseY = py - cosT * 68;
@@ -345,10 +342,10 @@ function computeSvgSkeleton(x: number, groundY: number, scale: number, facing: 1
     const hx = px + ox;
     const hy = py + 4;
     const kx = hx + Math.sin(hip) * 46;
-    const ky = Math.min(-4, hy + Math.cos(hip) * 46);
+    const ky = softMin(-4, hy + Math.cos(hip) * 46, 3.0);
     const shinA = hip - knee;
     const fx = kx + Math.sin(shinA) * 46;
-    const fy = Math.min(0, ky + Math.cos(shinA) * 46);
+    const fy = softMin(0, ky + Math.cos(shinA) * 46, 2.5);
     return { knee: toW(kx, ky), foot: toW(fx, fy) };
   };
   const arm = (sx: number, sy: number, sh: number, el: number) => {
@@ -356,7 +353,7 @@ function computeSvgSkeleton(x: number, groundY: number, scale: number, facing: 1
     const ey = sy + Math.cos(sh) * 36;
     const foreA = sh + el;
     const hx = ex + Math.sin(foreA) * 34;
-    const hy = Math.min(-2, ey + Math.cos(foreA) * 34);
+    const hy = softMin(-2, ey + Math.cos(foreA) * 34, 2.5);
     return { elbow: toW(ex, ey), hand: toW(hx, hy) };
   };
 
@@ -600,7 +597,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
   }
 
   // Smooth multi-stage real-action choreographies for 2D articulated believer!
-  let curX = interpolate(smootherstep(p), [0, 1], [startX, endX], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  let curX = interpolate(easeInOut(p), [0, 1], [startX, endX], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   let curY = groundY;
   let curFacing: 1 | -1 = facing;
   let rig: SvgPoseRig;
@@ -798,11 +795,12 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               if (u <= 0.002 || u >= 0.998) return null;
               const hitX = skMain.rHand.x + curFacing * 56;
               const hitY = skMain.rHand.y - 18 + w * 28;
-              const env = Math.sin(u * Math.PI);
               if (u < 0.48) {
                 const inU = u / 0.48;
-                const sx = lerp(hitX + curFacing * 360, hitX, inU);
-                const sy = lerp(hitY - 90, hitY, inU);
+                const flightU = inU * (0.45 + 0.55 * inU); // smooth accelerating flight
+                const sx = lerp(hitX + curFacing * 360, hitX, flightU);
+                const sy = lerp(hitY - 90, hitY, flightU);
+                const arrowFade = easeInOut(clamp01(inU / 0.14)) * (1 - easeInOut(clamp01((inU - 0.88) / 0.12)));
                 return (
                   <line
                     key={w}
@@ -813,17 +811,20 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                     stroke="#94A3B8"
                     strokeWidth={5}
                     strokeLinecap="round"
-                    opacity={env * 0.85}
+                    opacity={arrowFade * 0.88}
                   />
                 );
               }
               const outU = (u - 0.48) / 0.52;
-              const burstAlpha = smootherstep(clamp01(outU / 0.14)) * (1 - smootherstep(outU)) * 0.92;
+              const sparkAttack = easeInOut(clamp01(outU / 0.14));
+              const sparkDecay = 1 - easeInOut(outU);
+              const sparkOp = sparkAttack * sparkDecay * 0.94;
+              const spreadU = easeOut(outU);
               return (
-                <g key={w} opacity={burstAlpha}>
-                  <circle cx={hitX} cy={hitY} r={14 + outU * 58} fill="none" stroke={rim} strokeWidth={3.5} />
-                  <line x1={hitX} y1={hitY} x2={hitX + curFacing * (40 + outU * 140)} y2={hitY - (30 + outU * 110)} stroke={rim} strokeWidth={4} strokeLinecap="round" />
-                  <line x1={hitX} y1={hitY} x2={hitX + curFacing * (30 + outU * 120)} y2={hitY + (35 + outU * 95)} stroke={rim} strokeWidth={3.5} strokeLinecap="round" />
+                <g key={w} opacity={sparkOp}>
+                  <circle cx={hitX} cy={hitY} r={14 + spreadU * 58} fill="none" stroke={rim} strokeWidth={3.5} />
+                  <line x1={hitX} y1={hitY} x2={hitX + curFacing * (40 + spreadU * 140)} y2={hitY - (30 + spreadU * 110)} stroke={rim} strokeWidth={4} strokeLinecap="round" />
+                  <line x1={hitX} y1={hitY} x2={hitX + curFacing * (30 + spreadU * 120)} y2={hitY + (35 + spreadU * 95)} stroke={rim} strokeWidth={3.5} strokeLinecap="round" />
                 </g>
               );
             })}
@@ -930,11 +931,11 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
         })()}
 
         {(hasLantern || realAction === "carry_lantern_darkness") && (() => {
-          const lanternSwing = Math.sin(phase - 0.65) * 10.5 + Math.sin(tSec * 2.15) * 3.2;
-          const flameBreath = 1 + Math.sin(tSec * 5.2) * 0.07 + Math.sin(tSec * 8.4 + 0.9) * 0.035;
+          const swingDeg = Math.sin(phase - 0.55) * 10.0 + Math.sin(tSec * 2.15 + 0.8) * 2.8;
+          const flameBreath = 0.26 + 0.08 * Math.sin(tSec * 4.8) + 0.03 * Math.sin(tSec * 8.3);
           return (
-            <g transform={`translate(${skMain.rHand.x}, ${skMain.rHand.y}) rotate(${lanternSwing})`}>
-              <circle cx={0} cy={36} r={70 * flameBreath} fill={rim} opacity={0.26 * flameBreath} />
+            <g transform={`translate(${skMain.rHand.x}, ${skMain.rHand.y}) rotate(${swingDeg})`}>
+              <circle cx={0} cy={36} r={70 + flameBreath * 18} fill={rim} opacity={flameBreath} />
               <line x1={0} y1={0} x2={0} y2={16} stroke={rim} strokeWidth={2.6} />
               <polygon points="-13,18 13,18 16,44 0,58 -16,44" fill={rim} stroke="#FFF9E6" strokeWidth={2} />
             </g>

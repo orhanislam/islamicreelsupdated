@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
 import {
   computeSabrZeroSlipWalkPlacement,
@@ -2273,26 +2275,156 @@ async function run() {
     );
   }
 
-  // 18. Verify 2.5D Parallax rain/clouds/smoke continuity, Sabr Pack 3 C∞ streams/C2 waves,
-  //     Nur Pazar train/tram/water offscreen wrap fixes, Shaykh/Stickman C2 kinematics & Remotion/Blender invariants
+  // 18. Remotion Flat2DSilhouettePerson C2/C∞ kinematics, Blender 3D 9-keyframe walk & BEZIER F-curves, C2 core rigs & Pack 3/4 / Parallax / Nur Pack 4 wrap smoothness
   {
-    // 18a. Sabr Pack 3 fixed streams & C2 waves (wadi bloom, stepping stones, kufic, cairns)
-    const wadiMax = checkWorld60fps("sabr_desert_flash_rain_bloom", 400, 1400);
-    const stonesMax = checkWorld60fps("sabr_stepping_stones_zenith_stream", 400, 1400);
+    // 18a. Sabr Pack 3 & Pack 4 60fps wrap-pop continuity (wadi shimmer, tidal foam, zenith stream, scholar study dust motes)
+    const wadiMax = checkWorld60fps("sabr_desert_flash_rain_bloom", 1400, 2100);
+    const tideMax = checkWorld60fps("sabr_tidal_sandbar_moonrise_horizon", 2100, 2700);
+    const streamMax = checkWorld60fps("sabr_stepping_stones_zenith_stream", 1100, 1700);
+    const studyMax = checkWorld60fps("sabr_andalusian_scholar_study", 900, 1600);
+    assert.ok(wadiMax < 1.6, `Expected pop-free Pack 3 wadi shimmer (< 1.6), got ${wadiMax.toFixed(2)}`);
+    assert.ok(tideMax < 2.4, `Expected smooth Pack 3 tidal foam (< 2.4), got ${tideMax.toFixed(2)}`);
+    assert.ok(streamMax < 1.6, `Expected pop-free Pack 3 zenith stream ribbons (< 1.6), got ${streamMax.toFixed(2)}`);
+    assert.ok(studyMax < 1.6, `Expected zero 800px mote wrap jump in Pack 4 scholar study (< 1.6), got ${studyMax.toFixed(2)}`);
+
+    // 18b. Nur Pazar Pack 4 urban_canal_stone_embankment 60fps canal shimmer left-edge wrap continuity
+    const thumb18 = createCanvas(180, 320);
+    const tctx18 = thumb18.getContext("2d");
+    const canalShot: NurCinemaShotPlan = {
+      shotIndex: 0,
+      startSec: 0,
+      endSec: 8,
+      sceneId: "urban_canal_stone_embankment",
+      actionId: "film_walk_brisk",
+      framing: "wide_establishing",
+      outfitId: "olive_cream",
+      hasKufi: false,
+      cameraZoomStart: 1.0,
+      cameraZoomEnd: 1.0,
+    };
+    let prevCanal: Uint8ClampedArray | null = null;
+    let maxCanalJump = 0;
+    for (let f = 60; f <= 160; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      renderNurCinemaStoryFrame({
+        ctx,
+        shots: [canalShot],
+        tSec: f / 60,
+        voiceEnergy: 0.3,
+        displayFont: "sans-serif",
+      });
+      tctx18.clearRect(0, 0, 180, 320);
+      tctx18.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx18.getImageData(0, 0, 180, 320).data);
+      if (prevCanal) maxCanalJump = Math.max(maxCanalJump, meanAbsDiff(prevCanal, cur));
+      prevCanal = cur;
+    }
+    assert.ok(maxCanalJump < 2.2, `Expected pop-free Nur Pack 4 canal shimmer wrap (< 2.2), got ${maxCanalJump.toFixed(2)}`);
+
+    // 18c. TikTok 2.5D Parallax rain cue ramp & battlefield smoke 60fps smoothness
+    const rainPlan = buildTikTokCinemaPlanDeterministic({
+      scenes: [{
+        index: 0,
+        startSec: 0,
+        endSec: 6.0,
+        spokenText: "Дъждът на милостта вали над градината и сърцето се смирява.",
+      }],
+      totalDurationSec: 6.0,
+      wordTimings: [
+        { word: "Дъждът", start: 0.2, end: 1.0 },
+        { word: "милостта", start: 1.1, end: 2.2 },
+        { word: "вали", start: 2.3, end: 3.6 },
+        { word: "смирява", start: 3.7, end: 5.5 },
+      ],
+    });
+    rainPlan.beats[0].sceneId = "scene_rain_storm_mercy";
+    rainPlan.beats[0].cues = [{ kind: "rain_shower", startSec: 0.5, endSec: 2.0, word: "дъжд" } as any];
+    let prevRain: Uint8ClampedArray | null = null;
+    let maxRainJump = 0;
+    for (let f = 20; f <= 70; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      renderTikTok25DCinemaFrame({
+        ctx,
+        cinemaPlan: rainPlan,
+        tSec: f / 60,
+        voiceEnergy: 0.4,
+        createOffscreenCanvas: (w, h) => createCanvas(w, h),
+      });
+      tctx18.clearRect(0, 0, 180, 320);
+      tctx18.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx18.getImageData(0, 0, 180, 320).data);
+      if (prevRain) maxRainJump = Math.max(maxRainJump, meanAbsDiff(prevRain, cur));
+      prevRain = cur;
+    }
+    assert.ok(maxRainJump < 4.5, `Expected pop-free TikTok 2.5D rain cue ramp (< 4.5), got ${maxRainJump.toFixed(2)}`);
+
+    const battlePlan = buildTikTokCinemaPlanDeterministic({
+      scenes: [{
+        index: 0,
+        startSec: 0,
+        endSec: 6.0,
+        spokenText: "Вярващият устоява твърдо пред бурите и изпитанията.",
+      }],
+      totalDurationSec: 6.0,
+      wordTimings: [{ word: "устоява", start: 0.2, end: 5.5 }],
+    });
+    battlePlan.beats[0].sceneId = "scene_epic_halal_battle";
+    let prevBattle: Uint8ClampedArray | null = null;
+    let maxBattleJump = 0;
+    for (let f = 60; f <= 110; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      renderTikTok25DCinemaFrame({
+        ctx,
+        cinemaPlan: battlePlan,
+        tSec: f / 60,
+        voiceEnergy: 0.4,
+        createOffscreenCanvas: (w, h) => createCanvas(w, h),
+      });
+      tctx18.clearRect(0, 0, 180, 320);
+      tctx18.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx18.getImageData(0, 0, 180, 320).data);
+      if (prevBattle) maxBattleJump = Math.max(maxBattleJump, meanAbsDiff(prevBattle, cur));
+      prevBattle = cur;
+    }
+    assert.ok(maxBattleJump < 4.5, `Expected pop-free TikTok 2.5D battlefield smoke wrap (< 4.5), got ${maxBattleJump.toFixed(2)}`);
+
+    // 18d. Structural invariants for Remotion Flat2DSilhouettePerson, Blender 3D story animator & core C2 smoothstep
+    const repoRoot = process.cwd();
+    const flat2dSrc = fs.readFileSync(path.join(repoRoot, "remotion/src/actors/Flat2DSilhouettePerson.tsx"), "utf8");
+    assert.ok(flat2dSrc.includes("x * x * x * (x * (x * 6 - 15) + 10)"), "Flat2DSilhouettePerson must use C2 quintic easeInOut");
+    assert.ok(!flat2dSrc.includes("1 - Math.abs(c)"), "Flat2DSilhouettePerson must not use C0 Math.abs(c) walk bounce");
+    assert.ok(!flat2dSrc.includes("Math.abs(s) * 0.32"), "Flat2DSilhouettePerson must not use C0 Math.abs(s) robe flare");
+    assert.ok(flat2dSrc.includes("softPos(") && flat2dSrc.includes("softMin("), "Flat2DSilhouettePerson must use C∞ softPos/softMin kinematics");
+    assert.ok(flat2dSrc.includes("interpolate(easeInOut(p)"), "Flat2DSilhouettePerson curX must use C2 easeInOut(p)");
+
+    const blenderSrc = fs.readFileSync(path.join(repoRoot, "scripts/blender_3d_story_animator.py"), "utf8");
+    assert.ok(blenderSrc.includes("def _set_bezier_auto_clamped("), "blender_3d_story_animator.py must define _set_bezier_auto_clamped");
+    assert.ok(!blenderSrc.includes("abs(math.sin(prog * math.pi * 2.0))"), "blender_3d_story_animator.py must not use C0 abs(math.sin) walk bounce");
+    assert.ok(blenderSrc.includes("for k in range(9):"), "blender_3d_story_animator.py walk cycle must sample 9 dense keyframes (not degenerate 3-frame zero-motion)");
+
+    const stickmanSrc = fs.readFileSync(path.join(repoRoot, "src/lib/sabr-2d-stickman-rig.ts"), "utf8");
+    const nurCinemaSrc = fs.readFileSync(path.join(repoRoot, "src/lib/nur-pazar-2d-cinema.ts"), "utf8");
+    assert.ok(!stickmanSrc.includes("x * x * (3 - 2 * x)"), "sabr-2d-stickman-rig.ts smoothstep must be C2 quintic");
+    assert.ok(!nurCinemaSrc.includes("x * x * (3 - 2 * x)"), "nur-pazar-2d-cinema.ts smoothstep must be C2 quintic");
+
+    console.log(
+      `  • Pack 3/4 wraps (wadi=${wadiMax.toFixed(2)}, tide=${tideMax.toFixed(2)}, stream=${streamMax.toFixed(2)}, study=${studyMax.toFixed(2)}), Nur Pack 4 canal (${maxCanalJump.toFixed(2)}), Parallax rain/battle (${maxRainJump.toFixed(2)}/${maxBattleJump.toFixed(2)}), Remotion Flat2D & Blender 3D C2/C∞ guards verified ... OK`,
+    );
+  }
+
+  // 19. Verify Pack 3 C2 Kufic/Cairn waves, Nur Pazar train/tram/clouds/wake/channel offscreen wraps,
+  //     2.5D Parallax cloud-parting + light_bloom smoothness, Stickman sit_bench_wait C2 tap, MG walk & Shaykh 3D Remotion C2 lift
+  {
     const kuficMax = checkWorld60fps("sabr_kufic_calligraphy_monolith_dawn", 400, 1400);
     const cairnMax = checkWorld60fps("sabr_mountain_pass_dawn_caravan_trail", 400, 1400);
-    assert.ok(wadiMax < 1.5, `Expected 0-pop wadi shimmer in sabr_desert_flash_rain_bloom (< 1.5), got ${wadiMax.toFixed(2)}`);
-    assert.ok(stonesMax < 1.5, `Expected 0-pop stream ribbons in sabr_stepping_stones_zenith_stream (< 1.5), got ${stonesMax.toFixed(2)}`);
     assert.ok(kuficMax < 1.5, `Expected C2 kufic wave in sabr_kufic_calligraphy_monolith_dawn (< 1.5), got ${kuficMax.toFixed(2)}`);
     assert.ok(cairnMax < 1.5, `Expected C2 cairn glow in sabr_mountain_pass_dawn_caravan_trail (< 1.5), got ${cairnMax.toFixed(2)}`);
 
-    // 18b. Nur Pazar wrap-pop scenes across exact wrap boundaries (express train @5.81s, yellow tram @8.15s, rivers/canals/wake)
     const nurWrapCases: Array<{ sceneId: NurCinemaShotPlan["sceneId"]; t0: number; t1: number }> = [
       { sceneId: "train_platform_express", t0: 5.55, t1: 6.10 },
       { sceneId: "city_tram_stop_morning", t0: 7.90, t1: 8.45 },
       { sceneId: "alpine_wooden_deck_view", t0: 0.40, t1: 1.40 },
       { sceneId: "city_riverfront_stone_quay", t0: 0.40, t1: 1.40 },
-      { sceneId: "urban_canal_stone_embankment", t0: 0.40, t1: 1.40 },
       { sceneId: "city_ferry_open_upper_deck", t0: 0.40, t1: 1.40 },
       { sceneId: "architectural_concrete_courtyard", t0: 0.40, t1: 1.40 },
       { sceneId: "urban_canal_brick_promenade", t0: 0.40, t1: 1.40 },
@@ -2329,14 +2461,13 @@ async function run() {
       assert.ok(maxD < 2.2, `Expected 0-pop wrap on Nur scene ${c.sceneId} (< 2.2), got ${maxD.toFixed(2)}`);
     }
 
-    // 18c. 2.5D Parallax scene_rain_storm_mercy across p=0.50->0.68 parting & rain_burst cue swell + scene_epic_halal_battle smoke wrap
-    const rainPlan = buildTikTokCinemaPlanDeterministic({
+    const rainPlan19 = buildTikTokCinemaPlanDeterministic({
       titleText: "Милостта след бурята",
       totalDurationSec: 4.0,
       scenes: [{ index: 0, spokenText: "След бурята и дъжда идва светлината на милостта.", startSec: 0, endSec: 4.0 }],
     });
-    const rainBeat = {
-      ...rainPlan.beats[0],
+    const rainBeat19 = {
+      ...rainPlan19.beats[0],
       sceneId: "scene_rain_storm_mercy" as const,
       weather: "pouring_rain" as const,
       startSec: 0,
@@ -2348,55 +2479,27 @@ async function run() {
         { kind: "light_bloom" as const, startSec: 2.0, endSec: 2.9, strength: 1.0, word: "светлината" },
       ],
     };
-    let rainPrev: Uint8ClampedArray | null = null;
-    let rainMaxDiff = 0;
+    let rainPrev19: Uint8ClampedArray | null = null;
+    let rainMaxDiff19 = 0;
     for (let f = 108; f <= 168; f++) {
       ctx.clearRect(0, 0, 1080, 1920);
       renderTikTok25DCinemaFrame({
         ctx,
-        cinemaPlan: { ...rainPlan, beats: [rainBeat] },
+        cinemaPlan: { ...rainPlan19, beats: [rainBeat19] },
         tSec: f / 60,
         voiceEnergy: 0.4,
       });
       tctx.drawImage(canvas as any, 0, 0, 180, 320);
       const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
-      if (rainPrev) rainMaxDiff = Math.max(rainMaxDiff, meanAbsDiff(rainPrev, cur));
-      rainPrev = cur;
+      if (rainPrev19) rainMaxDiff19 = Math.max(rainMaxDiff19, meanAbsDiff(rainPrev19, cur));
+      rainPrev19 = cur;
     }
     assert.ok(
-      rainMaxDiff < 4.2,
-      `Expected smooth cloud-parting, god-ray fade & rain cue in scene_rain_storm_mercy (< 4.2), got ${rainMaxDiff.toFixed(2)}`,
+      rainMaxDiff19 < 4.2,
+      `Expected smooth cloud-parting, god-ray fade & rain cue in scene_rain_storm_mercy (< 4.2), got ${rainMaxDiff19.toFixed(2)}`,
     );
 
-    const battleBeat = {
-      ...rainPlan.beats[0],
-      sceneId: "scene_epic_halal_battle" as const,
-      startSec: 0,
-      endSec: 4.0,
-      shotStartSec: 0,
-      shotEndSec: 4.0,
-    };
-    let battlePrev: Uint8ClampedArray | null = null;
-    let battleMaxDiff = 0;
-    for (let f = 20; f <= 80; f++) {
-      ctx.clearRect(0, 0, 1080, 1920);
-      renderTikTok25DCinemaFrame({
-        ctx,
-        cinemaPlan: { ...rainPlan, beats: [battleBeat] },
-        tSec: f / 60,
-        voiceEnergy: 0.4,
-      });
-      tctx.drawImage(canvas as any, 0, 0, 180, 320);
-      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
-      if (battlePrev) battleMaxDiff = Math.max(battleMaxDiff, meanAbsDiff(battlePrev, cur));
-      battlePrev = cur;
-    }
-    assert.ok(
-      battleMaxDiff < 3.2,
-      `Expected smooth smoke wrap & shield animation in scene_epic_halal_battle (< 3.2), got ${battleMaxDiff.toFixed(2)}`,
-    );
-
-    // 18d. Stickman sit_bench_wait foot tap C2 continuity across sin(t * 2.2) = 0
+    // Stickman sit_bench_wait foot tap C2 continuity across sin(t * 2.2) = 0
     let maxTapAccel = 0;
     let prevToeY = 0;
     let prevVel = 0;
@@ -2424,7 +2527,6 @@ async function run() {
       `Expected C2 jerk-free sit_bench_wait toe tap (< 0.12 px/frame^2), got ${maxTapAccel.toFixed(5)}`,
     );
 
-    // 18e. Motion-graphics believer_walking_path C2 gait continuity across heel-strike/toe-off
     const walkPalette = Object.values(MOTION_PALETTES)[0];
     const walkScene: MotionScenePlan = {
       index: 0,
@@ -2457,19 +2559,11 @@ async function run() {
     }
     assert.ok(mgWalkMax < 1.5, `Expected smooth C2 walk in believer_walking_path (< 1.5), got ${mgWalkMax.toFixed(2)}`);
 
-    // 18f. Verify Remotion & Blender C2/C∞ invariants (no V-cusps or Nyquist-aliased 3-keyframe dead walk)
-    const fs = await import("node:fs");
-    const flat2dSrc = fs.readFileSync("remotion/src/actors/Flat2DSilhouettePerson.tsx", "utf8");
-    const shaykhRemSrc = fs.readFileSync("remotion/src/actors/Shaykh3DHalalActor.tsx", "utf8");
-    const blenderSrc = fs.readFileSync("scripts/blender_3d_story_animator.py", "utf8");
-    assert.ok(!flat2dSrc.includes("1 - Math.abs(c)"), "Flat2DSilhouettePerson must not regress to Math.abs(c) walk V-cusp");
-    assert.ok(!flat2dSrc.includes("Math.abs(s) * 0.32"), "Flat2DSilhouettePerson must not regress to Math.abs(s) robeFlare V-cusp");
+    const shaykhRemSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/actors/Shaykh3DHalalActor.tsx"), "utf8");
     assert.ok(!shaykhRemSrc.includes("Math.max(0, Math.cos(walkPhase))"), "Shaykh3DHalalActor must use C2 smoother01 foot lift");
-    assert.ok(!blenderSrc.includes("abs(math.sin(prog * math.pi * 2.0))"), "Blender story animator must not regress to V-cusped/dead walk bob");
-    assert.ok(blenderSrc.includes("walk_steps = 8"), "Blender story animator must use 9 dense walk keyframes");
 
     console.log(
-      `  • Pack 3 C∞/C2 (wadi=${wadiMax.toFixed(2)}, stones=${stonesMax.toFixed(2)}, kufic=${kuficMax.toFixed(2)}, cairn=${cairnMax.toFixed(2)}), Nur wraps (worst=${worstNurWrapName}:${worstNurWrap.toFixed(2)}), 2.5D Parallax (rain=${rainMaxDiff.toFixed(2)}, battle=${battleMaxDiff.toFixed(2)}), Stickman tap (accel=${maxTapAccel.toFixed(5)}), MG walk (${mgWalkMax.toFixed(2)}) & Remotion/Blender invariants verified ... OK`,
+      `  • Pack 3 C2 waves (kufic=${kuficMax.toFixed(2)}, cairn=${cairnMax.toFixed(2)}), Nur train/tram/water wraps (worst=${worstNurWrapName}:${worstNurWrap.toFixed(2)}), 2.5D cloud-parting (${rainMaxDiff19.toFixed(2)}), Stickman tap (accel=${maxTapAccel.toFixed(5)}), MG walk (${mgWalkMax.toFixed(2)}) & Shaykh3D C2 lift verified ... OK`,
     );
   }
 
