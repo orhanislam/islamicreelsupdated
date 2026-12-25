@@ -538,11 +538,13 @@ export function drawExtendedNurCinemaScene(
       ctx.fillRect(x + 42, 740, 236, 460);
     }
 
-    // Soft snow flakes
-    ctx.fillStyle = "rgba(255,255,255,0.72)";
+    // Soft snow flakes (off-screen X buffer + smooth vertical fade, zero wrap pop)
     for (let i = 0; i < 36; i++) {
-      const sx = ((seeded01(19, i * 2) * W - tSec * 30) % W + W) % W;
-      const sy = ((seeded01(19, i * 2 + 1) * floorY + tSec * (55 + (i % 4) * 18)) % floorY);
+      const sx = -12 + (((seeded01(19, i * 2) * (W + 24) - tSec * 30) % (W + 24)) + (W + 24)) % (W + 24);
+      const uY = (((seeded01(19, i * 2 + 1) + (tSec * (55 + (i % 4) * 18)) / floorY) % 1) + 1) % 1;
+      const sy = uY * floorY;
+      const fadeY = Math.min(1, uY / 0.08) * Math.min(1, (1 - uY) / 0.10);
+      ctx.fillStyle = `rgba(255,255,255,${(0.72 * fadeY).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 3 + (i % 3), 0, Math.PI * 2);
       ctx.fill();
@@ -1239,12 +1241,16 @@ export function drawNurScentWorldBackdrop(
     ctx.stroke();
   }
 
-  // Rising thematic aroma particles
+  // Rising thematic aroma particles (off-screen vertical buffer + smooth edge fade, zero border pop)
+  const spanY = H + 48;
   for (let i = 0; i < 26; i++) {
     const px = seeded01(seed, i * 3 + 1) * W + Math.sin(tSec * 1.2 + i) * 22;
-    const py = ((seeded01(seed, i * 3 + 2) * H - tSec * (32 + (i % 5) * 14)) % H + H) % H;
+    const rawY = (((seeded01(seed, i * 3 + 2) * spanY - tSec * (32 + (i % 5) * 14)) % spanY) + spanY) % spanY;
+    const py = rawY - 24;
+    const uY = rawY / spanY;
+    const edgeFade = Math.min(1, uY / 0.08) * Math.min(1, (1 - uY) / 0.08);
     const rad = 4 + seeded01(seed, i * 3 + 3) * 12;
-    ctx.globalAlpha = 0.25 + 0.25 * Math.sin(tSec * 2 + i);
+    ctx.globalAlpha = (0.25 + 0.25 * Math.sin(tSec * 2 + i)) * edgeFade;
     ctx.fillStyle = prof.particleColor;
     ctx.beginPath();
     ctx.arc(px, py, rad, 0, Math.PI * 2);

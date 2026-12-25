@@ -649,17 +649,19 @@ function drawAtmosphereAndBeams(
     }
   }
 
-  // shooting_star
+  // shooting_star (smooth fade-in attack + graceful tail elongation, zero pop at prog=0)
   if (atmosSet.has("shooting_star") && dens > 0.05) {
-    const cycle = (tSec * 0.35 + shot.beamX) % 1;
+    const cycle = ((tSec * 0.35 + shot.beamX) % 1 + 1) % 1;
     if (cycle < 0.38) {
       const prog = cycle / 0.38;
       const sx = KIDS_PLATE_W * (0.78 - prog * 0.48);
       const sy = KIDS_PLATE_H * (0.08 + prog * 0.16);
-      const tailX = sx + 130;
-      const tailY = sy - 58;
+      const attack = Math.sin(Math.min(1, prog / 0.16) * Math.PI * 0.5);
+      const tailScale = 0.25 + 0.75 * attack;
+      const tailX = sx + 130 * tailScale;
+      const tailY = sy - 58 * tailScale;
       const g = ctx.createLinearGradient(sx, sy, tailX, tailY);
-      g.addColorStop(0, `rgba(255,252,235,${(0.85 * (1 - prog) * alpha).toFixed(3)})`);
+      g.addColorStop(0, `rgba(255,252,235,${(0.85 * attack * (1 - prog) * alpha).toFixed(3)})`);
       g.addColorStop(1, "rgba(255,252,235,0)");
       ctx.strokeStyle = g;
       ctx.lineWidth = 2.8;
@@ -802,11 +804,12 @@ function drawAtmosphereAndBeams(
     }
   }
 
-  // fog_roll
+  // fog_roll (exact period-matched tiling so fog drifts seamlessly with 0 modulo wrap jump)
   if (atmosSet.has("fog_roll") && dens > 0.02) {
     const hy = (layout.horizonY01 || 0.62) * KIDS_PLATE_H;
+    const period = KIDS_PLATE_W * 2;
     for (let b = 0; b < 2; b++) {
-      const off = ((tSec * (16 + b * 10)) % (KIDS_PLATE_W * 2)) - KIDS_PLATE_W * 0.5;
+      const off = (((tSec * (16 + b * 10)) % period) + period) % period;
       const g = ctx.createLinearGradient(0, hy - 80 + b * 90, 0, hy + 80 + b * 90);
       g.addColorStop(0, hexToRgba(spec.palette.horizon, 0));
       g.addColorStop(0.5, hexToRgba(spec.palette.horizon, Math.min(0.36, 0.16 * dens) * alpha));
@@ -814,7 +817,9 @@ function drawAtmosphereAndBeams(
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.ellipse(off, hy + b * 90, KIDS_PLATE_W * 0.88, 86, 0, 0, Math.PI * 2);
-      ctx.ellipse(off - KIDS_PLATE_W * 1.1, hy + b * 90, KIDS_PLATE_W * 0.88, 86, 0, 0, Math.PI * 2);
+      ctx.ellipse(off - period, hy + b * 90, KIDS_PLATE_W * 0.88, 86, 0, 0, Math.PI * 2);
+      ctx.ellipse(off - period * 0.5, hy + b * 90, KIDS_PLATE_W * 0.88, 86, 0, 0, Math.PI * 2);
+      ctx.ellipse(off + period * 0.5, hy + b * 90, KIDS_PLATE_W * 0.88, 86, 0, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -840,18 +845,22 @@ function drawAtmosphereAndBeams(
     ctx.restore();
   }
 
-  // glow_motes & dust_motes
+  // glow_motes & dust_motes (off-screen wrap buffer + edge fade so motes never pop across borders)
   if ((atmosSet.has("glow_motes") || atmosSet.has("dust_motes")) && dens > 0.02) {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     const isGlow = atmosSet.has("glow_motes");
     const count = Math.min(shot.motes.length, Math.round((isGlow ? 42 : 32) * Math.min(1.5, dens)));
+    const padX = 48;
+    const padY = 48;
+    const spanW = W + padX * 2;
+    const spanH = H + padY * 2;
     for (let i = 0; i < count; i++) {
       const p = shot.motes[i];
-      const x = (((p.x + p.vx * tSec + Math.sin(tSec * 0.8 + p.phase) * 20) % W) + W) % W;
-      const y = (((p.y + p.vy * tSec) % H) + H) % H;
+      const x = -padX + ((((p.x + p.vx * tSec + Math.sin(tSec * 0.8 + p.phase) * 20) % spanW) + spanW) % spanW);
+      const y = -padY + ((((p.y + p.vy * tSec) % spanH) + spanH) % spanH);
       const pulse = isGlow
-        ? 0.4 + 0.6 * Math.max(0, Math.sin(tSec * 1.9 + p.phase)) + voiceEnergy * 0.2
+        ? 0.4 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(tSec * 1.9 + p.phase), 1.6) + voiceEnergy * 0.2
         : 0.55;
       const r = isGlow ? p.r * 2.3 : p.r * 1.1;
       const col = isGlow ? mixHex(spec.palette.light, "#FFE9A6", 0.45) : "#FFF8EA";
@@ -873,20 +882,23 @@ function drawAtmosphereAndBeams(
     for (let i = 0; i < count; i++) {
       const p = shot.precip[i];
       const y = ((((p.y + p.vy * tSec) % (H + 80)) + H + 80) % (H + 80)) - 40;
-      const x = (((p.x + p.vx * tSec) % W) + W) % W;
+      const x = ((((p.x + p.vx * tSec) % (W + 40)) + W + 40) % (W + 40)) - 20;
       ctx.moveTo(x, y);
       ctx.lineTo(x + p.vx * 0.028, y + p.vy * 0.028);
     }
     ctx.stroke();
   }
 
-  // snow
+  // snow (off-screen wrap buffer so flakes never pop at screen borders)
   if (atmosSet.has("snow") && dens > 0.02) {
     const count = Math.min(shot.precip.length, Math.round(85 * Math.min(1.5, dens)));
+    const pad = 24;
+    const spanW = W + pad * 2;
+    const spanH = H + pad * 2;
     for (let i = 0; i < count; i++) {
       const p = shot.precip[i];
-      const x = (((p.x + Math.sin(tSec * 0.9 + p.phase) * 28) % W) + W) % W;
-      const y = (((p.y + (48 + (i % 5) * 14) * tSec) % H) + H) % H;
+      const x = -pad + ((((p.x + Math.sin(tSec * 0.9 + p.phase) * 28) % spanW) + spanW) % spanW);
+      const y = -pad + ((((p.y + (48 + (i % 5) * 14) * tSec) % spanH) + spanH) % spanH);
       ctx.fillStyle = `rgba(245,250,255,${(p.a * 0.85 * alpha).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(x, y, p.r * 1.3, 0, Math.PI * 2);
@@ -894,14 +906,17 @@ function drawAtmosphereAndBeams(
     }
   }
 
-  // leaves & petals
+  // leaves & petals (off-screen wrap buffer + organic flutter tilt, zero border pop)
   if ((atmosSet.has("leaves") || atmosSet.has("petals")) && dens > 0.02) {
     const isPetals = atmosSet.has("petals");
     const count = Math.min(shot.foliage.length, Math.round(28 * Math.min(1.5, dens)));
+    const pad = 32;
+    const spanW = W + pad * 2;
+    const spanH = H + pad * 2;
     for (let i = 0; i < count; i++) {
       const p = shot.foliage[i];
-      const x = (((p.x + p.vx * tSec + Math.sin(tSec * 1.3 + p.phase) * 34) % W) + W) % W;
-      const y = (((p.y + p.vy * tSec) % H) + H) % H;
+      const x = -pad + ((((p.x + p.vx * tSec + Math.sin(tSec * 1.3 + p.phase) * 34) % spanW) + spanW) % spanW);
+      const y = -pad + ((((p.y + p.vy * tSec) % spanH) + spanH) % spanH);
       const col = isPetals
         ? i % 2 === 0
           ? "#FFD1DF"
@@ -909,12 +924,13 @@ function drawAtmosphereAndBeams(
         : i % 2 === 0
           ? "#E07A2E"
           : "#F2B84B";
+      const flutter = 0.52 + 0.24 * Math.sin(tSec * 2.6 + p.phase);
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(p.rot + tSec * 1.4);
+      ctx.rotate(p.rot + tSec * 1.4 + Math.sin(tSec * 2.1 + p.phase) * 0.25);
       ctx.fillStyle = hexToRgba(col, p.a * alpha);
       ctx.beginPath();
-      ctx.ellipse(0, 0, p.r, p.r * 0.52, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, p.r, p.r * flutter, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -934,30 +950,35 @@ function drawFacelessSilhouette(
   if (spec.symbolicOnly || spec.shotType === "detail") return;
   const hy = shot.timed.plate.layout.horizonY01 * H;
   const baseY = Math.min(H - 470, hy + 210);
-  const x = W * 0.5 + Math.sin(localT * 0.25) * 6;
+  const breath = Math.sin(localT * 1.65);
+  const sway = Math.sin(localT * 0.65);
+  const x = W * 0.5 + sway * 7;
+  const shLift = breath * 2.2;
+  const headX = x + Math.sin(localT * 0.65 - 0.35) * 3.5;
+  const headY = baseY - 196 - shLift * 1.15;
   const col = mixHex(spec.palette.near, "#000000", 0.45);
   ctx.save();
   ctx.globalAlpha = alpha * 0.95;
   ctx.fillStyle = col;
   ctx.beginPath();
   ctx.moveTo(x - 38, baseY);
-  ctx.quadraticCurveTo(x - 44, baseY - 120, x - 30, baseY - 170);
-  ctx.quadraticCurveTo(x, baseY - 186, x + 30, baseY - 170);
-  ctx.quadraticCurveTo(x + 44, baseY - 120, x + 38, baseY);
+  ctx.quadraticCurveTo(x - 44 - breath * 1.2, baseY - 120, x - 30 - breath * 0.8, baseY - 170 - shLift);
+  ctx.quadraticCurveTo(x, baseY - 186 - shLift, x + 30 + breath * 0.8, baseY - 170 - shLift);
+  ctx.quadraticCurveTo(x + 44 + breath * 1.2, baseY - 120, x + 38, baseY);
   ctx.closePath();
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(x, baseY - 196, 20, 0, Math.PI * 2);
+  ctx.arc(headX, headY, 20, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = mixHex(spec.palette.light, "#FFFFFF", 0.4);
   ctx.beginPath();
-  ctx.arc(x, baseY - 204, 17, Math.PI, 0);
+  ctx.arc(headX, headY - 8, 17, Math.PI, 0);
   ctx.fill();
   ctx.strokeStyle = hexToRgba(spec.palette.light, 0.45 * alpha);
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(x + 30, baseY - 170);
-  ctx.quadraticCurveTo(x + 44, baseY - 120, x + 38, baseY);
+  ctx.moveTo(x + 30 + breath * 0.8, baseY - 170 - shLift);
+  ctx.quadraticCurveTo(x + 44 + breath * 1.2, baseY - 120, x + 38, baseY);
   ctx.stroke();
   ctx.restore();
 }

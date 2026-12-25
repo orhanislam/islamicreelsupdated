@@ -656,7 +656,9 @@ export function drawWorldHourglassSanctuary(
     const spread = (1 - Math.abs(u - 0.5) * 0.4) * g.xSpread * (0.35 + u * 0.75);
     const gx = hx + spread;
     ctx.fillStyle = g.bright ? "#FFF7D1" : "#E5AE44";
-    ctx.globalAlpha = u > 0.92 ? (1 - u) * 12 : 0.92;
+    const birth = Math.min(1, u / 0.08);
+    const fadeOut = u > 0.88 ? Math.max(0, (1 - u) / 0.12) : 1;
+    ctx.globalAlpha = 0.92 * birth * fadeOut;
     ctx.beginPath();
     ctx.arc(gx, fallY, g.r, 0, Math.PI * 2);
     ctx.fill();
@@ -2216,7 +2218,9 @@ export function drawWorldFountainRipplesNight(
     const u = age / 1.35;
     const rx = 28 + easeOutCubic(u) * 455;
     const ry = rx * 0.31;
-    const alpha = Math.pow(1 - u, 1.42) * (0.72 + voiceEnergy * 0.2);
+    const birthRaw = Math.min(1, u / 0.12);
+    const birth = birthRaw * birthRaw * (3 - 2 * birthRaw);
+    const alpha = birth * Math.pow(1 - u, 1.42) * (0.72 + voiceEnergy * 0.2);
 
     ctx.save();
     // Subtle dark trough shadow just outside ripple crest for realistic 3D water relief

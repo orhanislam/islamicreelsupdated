@@ -1782,7 +1782,8 @@ export function renderSabr2DPack7World(
         const u = (tSec * 0.48 + d.phase + r / 3) % 1;
         const rx = 24 + u * 280;
         const ry = rx * 0.42;
-        const alpha = (1 - u) * 0.78;
+        const attack = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5);
+        const alpha = attack * (1 - u) * 0.78;
         ctx.strokeStyle = r % 2 === 0
           ? `rgba(253, 224, 138, ${alpha.toFixed(3)})`
           : `rgba(94, 234, 212, ${(alpha * 0.85).toFixed(3)})`;
@@ -1808,7 +1809,8 @@ export function renderSabr2DPack7World(
     ]);
     ctx.save();
     const cx = W * 0.5;
-    const openPx = Math.min(1, Math.max(0, (progress01 - 0.12) / 0.78)) * 390;
+    const rawOpen = Math.min(1, Math.max(0, (progress01 - 0.10) / 0.80));
+    const openPx = rawOpen * rawOpen * (3 - 2 * rawOpen) * 390;
 
     // Sunlit emerald orchard hills revealed behind the parting iron gates
     const sunG = ctx.createRadialGradient(cx, 1020, 24, cx, 1020, 460 * pulse);

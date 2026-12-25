@@ -244,9 +244,9 @@ export function drawNurCinemaPack4Scene(
     ctx.closePath();
     ctx.fill();
 
-    // Fast motion catenary poles passing window
+    // Fast motion catenary poles passing window (wrap origin shifted past left clip edge x=90 for zero vanish pop)
     for (let p = 0; p < 3; p++) {
-      const px = 90 + (((p * 360 - tSec * 640) % 1080 + 1080) % 1080);
+      const px = 70 + (((p * 360 - tSec * 640) % 1080 + 1080) % 1080);
       ctx.fillStyle = "rgba(51, 65, 85, 0.55)";
       ctx.fillRect(px, 600, 12, 430);
     }
@@ -688,8 +688,9 @@ export function drawNurCinemaPack4Scene(
     ctx.arc(730, floorY - 350, 48, 0, Math.PI * 2);
     ctx.fill();
     for (let w = 0; w < 4; w++) {
-      const u = (tSec * 0.65 + w * 0.25) % 1;
-      ctx.fillStyle = `rgba(255, 255, 255, ${((1 - u) * 0.5).toFixed(3)})`;
+      const u = ((tSec * 0.65 + w * 0.25) % 1 + 1) % 1;
+      const attack = Math.sin(Math.min(1, u / 0.16) * Math.PI * 0.5);
+      ctx.fillStyle = `rgba(255, 255, 255, ${(attack * (1 - u) * 0.5).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(730 + Math.sin(tSec * 3 + w) * 14, floorY - 410 - u * 110, 14 + u * 20, 0, Math.PI * 2);
       ctx.fill();

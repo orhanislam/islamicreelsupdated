@@ -526,14 +526,20 @@ export function drawNurCinemaPack3Scene(
       ctx.fill();
     }
 
-    // Drifting golden autumn leaves
+    // Drifting golden autumn leaves (off-screen X buffer + smooth vertical birth/death envelope, zero wrap pop)
+    const leafSpanY = floorY - 520;
     for (let l = 0; l < 12; l++) {
-      const lx = ((seeded01(43, l * 2) * W + tSec * 85) % W);
-      const ly = 560 + ((seeded01(43, l * 2 + 1) * (floorY - 520) + tSec * 65) % (floorY - 520));
+      const lx = -24 + (((seeded01(43, l * 2) * (W + 48) + tSec * 85) % (W + 48)) + (W + 48)) % (W + 48);
+      const uY = (((seeded01(43, l * 2 + 1) + (tSec * 65) / leafSpanY) % 1) + 1) % 1;
+      const ly = 560 + uY * leafSpanY;
+      const leafAlpha = Math.sin(uY * Math.PI);
+      ctx.save();
+      ctx.globalAlpha = leafAlpha;
       ctx.fillStyle = l % 2 === 0 ? "#F4A261" : "#E9C46A";
       ctx.beginPath();
       ctx.ellipse(lx, ly, 16, 8, tSec + l, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
     ctx.fillStyle = "#6C635B";

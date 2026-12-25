@@ -2183,12 +2183,13 @@ function renderRemainingWorlds(
     drawCascadeRibbon(wfX - 12, 138, wfTopY + 6, hy + 18);
     drawCascadeRibbon(wfX + 46, 54, wfTopY + 55, hy + 22);
 
-    // Animated glistening foam streaks down waterfall body
-    ctx.strokeStyle = hexAlpha("#FFFFFF", 0.65);
+    // Animated glistening foam streaks down waterfall body (smooth sine fade prevents top/bottom wrap pop)
     ctx.lineWidth = 2.4;
     for (let s = 0; s < 14; s++) {
       const sx = wfX - 68 + ((s * 29) % 146);
-      const sy = wfTopY + 18 + (((s * 61 + tSec * (440 + waterCue * 120)) % 300));
+      const uS = (((s * 61 + tSec * (440 + waterCue * 120)) % 300) + 300) % 300 / 300;
+      const sy = wfTopY + 14 + uS * 300;
+      ctx.strokeStyle = hexAlpha("#FFFFFF", 0.65 * Math.sin(uS * Math.PI));
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(sx, sy + 36);
@@ -2205,9 +2206,10 @@ function renderRemainingWorlds(
     ctx.fillRect(wfX - mistR, hy + 22 - mistR, mistR * 2, mistR * 2);
 
     for (let r = 0; r < 4; r++) {
-      const cyc = (tSec * (0.55 + waterCue * 0.35) + r * 0.25) % 1;
+      const cyc = ((tSec * (0.55 + waterCue * 0.35) + r * 0.25) % 1 + 1) % 1;
       const rad = 75 + cyc * 240;
-      ctx.strokeStyle = hexAlpha("#D1FAE5", (1 - cyc) * 0.52);
+      const attack = Math.sin(Math.min(1, cyc / 0.14) * Math.PI * 0.5);
+      ctx.strokeStyle = hexAlpha("#D1FAE5", attack * (1 - cyc) * 0.52);
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.ellipse(wfX, hy + 72 + cyc * 65, rad, rad * 0.22, 0, 0, Math.PI * 2);
