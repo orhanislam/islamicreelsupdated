@@ -1337,24 +1337,30 @@ function renderSceneRainStormMercy(
   const rainSpeedBoost = 1 + rainCue * 0.35;
   const rainAlphaBoost = 1 + rainCue * 0.45;
   const rainPlanes = [
-    { count: 110 + Math.round(rainCue * 35), speed: 1250 * rainSpeedBoost, len: 34 + rainCue * 14, width: 1.1, alpha: Math.min(0.95, 0.22 * rainAlphaBoost) },
-    { count: 75 + Math.round(rainCue * 28), speed: 1780 * rainSpeedBoost, len: 56 + rainCue * 18, width: 1.8, alpha: Math.min(0.95, 0.42 * rainAlphaBoost) },
-    { count: 28 + Math.round(rainCue * 14), speed: 2350 * rainSpeedBoost, len: 88 + rainCue * 22, width: 2.6, alpha: Math.min(0.95, 0.58 * rainAlphaBoost) },
+    { baseCount: 110, extraCount: 35, speed: 1250 * rainSpeedBoost, len: 34 + rainCue * 14, width: 1.1, alpha: Math.min(0.95, 0.22 * rainAlphaBoost) },
+    { baseCount: 75, extraCount: 28, speed: 1780 * rainSpeedBoost, len: 56 + rainCue * 18, width: 1.8, alpha: Math.min(0.95, 0.42 * rainAlphaBoost) },
+    { baseCount: 28, extraCount: 14, speed: 2350 * rainSpeedBoost, len: 88 + rainCue * 22, width: 2.6, alpha: Math.min(0.95, 0.58 * rainAlphaBoost) },
   ];
   const slantX = -0.18;
-  for (const rp of rainPlanes) {
-    ctx.strokeStyle = hexAlpha(pal.specularHighlight, rp.alpha);
+  const drawRainRange = (rp: (typeof rainPlanes)[number], startIdx: number, endIdx: number, alpha: number) => {
+    if (alpha <= 0.002 || endIdx <= startIdx) return;
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, alpha);
     ctx.lineWidth = rp.width;
     ctx.beginPath();
-    for (let i = 0; i < rp.count; i++) {
+    for (let i = startIdx; i < endIdx; i++) {
       const seedX = (i * 293 + 67) % 1280;
       const seedY = (i * 419 + 113) % 1980;
-      const y = ((seedY + tSec * rp.speed) % 2040) - 80;
+      const y = ((((seedY + tSec * rp.speed) % 2040) + 2040) % 2040) - 80;
       const x = ((seedX + y * slantX - rig.camPanX * 0.4) % 1240 + 1240) % 1240 - 80;
       ctx.moveTo(x, y);
       ctx.lineTo(x + rp.len * slantX, y + rp.len);
     }
     ctx.stroke();
+  };
+  for (const rp of rainPlanes) {
+    drawRainRange(rp, 0, rp.baseCount, rp.alpha);
+    // Smoothly fade extra storm drops by rainCue instead of discrete Math.round(rainCue * N) popping!
+    drawRainRange(rp, rp.baseCount, rp.baseCount + rp.extraCount, rp.alpha * Math.max(0, Math.min(1, rainCue)));
   }
 
   // Live Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`) with smooth sine bloom
@@ -1692,14 +1698,17 @@ function renderSceneEpicHalalBattle(
   drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
   drawParallaxRidges(ctx, beat, rig, { mode: "canyon", seedOffset: 4.2 }, tSec);
 
-  // Bounded billowing `simplex-noise` battlefield smoke across horizon (2 clamped quads for fast Skia CPU pass)
+  // Bounded billowing `simplex-noise` battlefield smoke across horizon (sine-enveloped span = 0% wrap pop!)
   const pal = beat.palette;
+  const smokeSpan = 1480;
   for (let s = 0; s < 2; s++) {
-    const sx = ((s * 540 + tSec * 52) % 1320) - 120 - rig.camPanX * 0.4;
+    const u = ((((s * 740 + tSec * 52) % smokeSpan) + smokeSpan) % smokeSpan) / smokeSpan;
+    const sx = u * smokeSpan - 200 - rig.camPanX * 0.4;
     const sy = beat.horizonY - 90 + fbm2D(s * 1.3, tSec * 0.2, 2) * 50;
     const sr = 115 + s * 35;
+    const smokeEnv = Math.sin(u * Math.PI);
     const smGrad = ctx.createRadialGradient(sx, sy, 12, sx, sy, sr);
-    smGrad.addColorStop(0, hexAlpha(pal.skyHorizon, 0.38));
+    smGrad.addColorStop(0, hexAlpha(pal.skyHorizon, 0.38 * smokeEnv));
     smGrad.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = smGrad;
     ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);

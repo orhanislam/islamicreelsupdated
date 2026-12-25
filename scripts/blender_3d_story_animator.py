@@ -1091,6 +1091,21 @@ def build_column_3d(scene, x, y, mat_stone, mat_gold, h=5.8, r=0.34):
     cap2.data.materials.append(mat_stone)
 
 
+def _set_bezier_auto_clamped(objs):
+    """Apply smooth C2 BEZIER AUTO_CLAMPED handles to all animation F-curves on given Blender objects."""
+    for obj in objs:
+        if obj is None or not getattr(obj, "animation_data", None):
+            continue
+        action = obj.animation_data.action
+        if not action:
+            continue
+        for fc in action.fcurves:
+            for kp in fc.keyframe_points:
+                kp.interpolation = "BEZIER"
+                kp.handle_left_type = "AUTO_CLAMPED"
+                kp.handle_right_type = "AUTO_CLAMPED"
+
+
 def animate_camera_move(cam, start_loc, end_loc, target_start, target_end, frame_end, lens=None, proc_seed=None):
     """
     Calibrated 3D cinema camera trajectory with Track-To target + live per-shot lens (28..40mm)
@@ -1140,6 +1155,7 @@ def animate_camera_move(cam, start_loc, end_loc, target_start, target_end, frame
     cam.keyframe_insert("location", frame=1)
     cam.location = e_loc
     cam.keyframe_insert("location", frame=frame_end)
+    _set_bezier_auto_clamped((cam, target))
 
 
 def _add_flat_inlay_segment(scene, name, x0, y0, x1, y1, mat_inlay, width=0.012, z_pos=0.002):
@@ -2121,10 +2137,14 @@ def add_live_hanging_elements(scene, hanging_kind, proc_seed, frame_count, mat_g
                 pal["glow"],
                 add_light=(l_i == 1),
             )
-            piv.rotation_euler = (0.0, math.radians(-4.5), 0.0)
-            piv.keyframe_insert("rotation_euler", frame=1)
-            piv.rotation_euler = (0.0, math.radians(4.5), 0.0)
-            piv.keyframe_insert("rotation_euler", frame=end_f)
+            for k in range(5):
+                prog = k / 4.0
+                kf = max(1, min(end_f, int(round(1 + prog * max(1, end_f - 1)))))
+                ang_deg = 4.6 * math.sin(prog * math.pi * 1.5 + l_i * 0.95)
+                pitch_deg = 1.4 * math.cos(prog * math.pi * 1.5 + l_i * 1.2)
+                piv.rotation_euler = (math.radians(pitch_deg), math.radians(ang_deg), 0.0)
+                piv.keyframe_insert("rotation_euler", frame=kf)
+            _set_bezier_auto_clamped((piv,))
 
 
 def build_sculpted_ark_3d(scene, location, mat_wood, mat_gold, mat_lantern_glass, glow_rgb):
@@ -2730,32 +2750,46 @@ def _spawn_single_3d_shaykh_actor(
     rig.location = root_loc
     rig.rotation_euler = (0.0, 0.0, rot_z_rad)
 
+    animated_objs = [rig, torso_piv, head_piv, sh_l, el_l, sh_r, el_r]
+    sample_kf = lambda u: max(1, min(end_f, int(round(1 + u * max(1, end_f - 1)))))
+
     if pose_id == "dua":
-        # Arms raised forward & upward with open featureless palms upward, gentle upward devotion motion
-        for f, sh_x, el_x, hd_x, dz in ((1, -38.0, -10.0, -10.0, 0.0), (mid_f, -45.0, -14.0, -14.0, 0.018), (end_f, -41.0, -12.0, -12.0, 0.008)):
-            rig.location = (root_loc[0], root_loc[1], root_loc[2] + dz)
+        # Arms raised forward & upward with open featureless palms upward, smooth 5-keyframe devotion breath
+        for k in range(5):
+            prog = k / 4.0
+            f = sample_kf(prog)
+            arc = math.sin(prog * math.pi)
+            lag = math.sin(max(0.0, prog - 0.08) * math.pi)
+            rig.location = (root_loc[0], root_loc[1], root_loc[2] + arc * 0.018)
             rig.keyframe_insert("location", frame=f)
-            head_piv.rotation_euler = (math.radians(hd_x), 0.0, 0.0)
+            torso_piv.rotation_euler = (math.radians(-2.5 * arc), 0.0, 0.0)
+            torso_piv.keyframe_insert("rotation_euler", frame=f)
+            head_piv.rotation_euler = (math.radians(-10.0 - 4.5 * lag), 0.0, 0.0)
             head_piv.keyframe_insert("rotation_euler", frame=f)
             for side, sh_p, el_p in ((-1, sh_l, el_l), (1, sh_r, el_r)):
-                sh_p.rotation_euler = (math.radians(sh_x), 0.0, math.radians(-side * 16.0))
+                sh_p.rotation_euler = (math.radians(-38.0 - 7.5 * arc), 0.0, math.radians(-side * 16.0))
                 sh_p.keyframe_insert("rotation_euler", frame=f)
-                el_p.rotation_euler = (math.radians(el_x), 0.0, math.radians(-side * 18.0))
+                el_p.rotation_euler = (math.radians(-10.0 - 4.5 * lag), 0.0, math.radians(-side * 18.0))
                 el_p.keyframe_insert("rotation_euler", frame=f)
 
     elif pose_id == "salah":
-        # Grounded 3D woven Sajjada prayer rug + reverent bowing / khushu animation
+        # Grounded 3D woven Sajjada prayer rug + smooth 5-keyframe reverent bowing / khushu animation
         add_part("cube", "PrayerRug", rig, (0.0, -0.35, 0.012), mat_bisht, local_scale=(0.82, 1.32, 0.022))
         add_part("cube", "PrayerRugBorder", rig, (0.0, -0.35, 0.024), mat_gold, local_scale=(0.76, 1.24, 0.005))
-        for f, t_x, hd_x in ((1, 8.0, 12.0), (mid_f, 34.0, 8.0), (end_f, 20.0, 10.0)):
+        for k in range(5):
+            prog = k / 4.0
+            f = sample_kf(prog)
+            bow_u = math.sin(prog * math.pi * 0.82)
+            t_x = 8.0 + 26.0 * bow_u
+            hd_x = 12.0 - 4.0 * bow_u
             torso_piv.rotation_euler = (math.radians(t_x), 0.0, 0.0)
             torso_piv.keyframe_insert("rotation_euler", frame=f)
             head_piv.rotation_euler = (math.radians(hd_x), 0.0, 0.0)
             head_piv.keyframe_insert("rotation_euler", frame=f)
             for side, sh_p, el_p in ((-1, sh_l, el_l), (1, sh_r, el_r)):
-                sh_p.rotation_euler = (math.radians(-24.0), 0.0, math.radians(-side * 14.0))
+                sh_p.rotation_euler = (math.radians(-24.0 - 4.0 * bow_u), 0.0, math.radians(-side * 14.0))
                 sh_p.keyframe_insert("rotation_euler", frame=f)
-                el_p.rotation_euler = (math.radians(14.0), 0.0, math.radians(-side * 34.0))
+                el_p.rotation_euler = (math.radians(14.0 + 6.0 * bow_u), 0.0, math.radians(-side * 34.0))
                 el_p.keyframe_insert("rotation_euler", frame=f)
 
     elif pose_id == "sit_read":
@@ -2772,19 +2806,24 @@ def _spawn_single_3d_shaykh_actor(
         mushaf_glow.parent = rig
         mushaf_glow.location = (0.0, -0.50, 0.62)
 
-        for f, t_x, hd_x in ((1, 12.0, 18.0), (mid_f, 18.0, 24.0), (end_f, 14.0, 20.0)):
-            torso_piv.rotation_euler = (math.radians(t_x), 0.0, 0.0)
+        for k in range(5):
+            prog = k / 4.0
+            f = sample_kf(prog)
+            sway = math.sin(prog * math.pi * 1.5)
+            lag_sway = math.sin(prog * math.pi * 1.5 - 0.35)
+            torso_piv.rotation_euler = (math.radians(14.5 + 3.2 * sway), 0.0, 0.0)
             torso_piv.keyframe_insert("rotation_euler", frame=f)
-            head_piv.rotation_euler = (math.radians(hd_x), 0.0, 0.0)
+            head_piv.rotation_euler = (math.radians(20.5 + 3.8 * lag_sway), 0.0, math.radians(2.2 * math.sin(prog * math.pi)))
             head_piv.keyframe_insert("rotation_euler", frame=f)
             for side, sh_p, el_p in ((-1, sh_l, el_l), (1, sh_r, el_r)):
-                sh_p.rotation_euler = (math.radians(-24.0), 0.0, math.radians(-side * 10.0))
+                sh_p.rotation_euler = (math.radians(-24.0 - 1.8 * sway), 0.0, math.radians(-side * 10.0))
                 sh_p.keyframe_insert("rotation_euler", frame=f)
-                el_p.rotation_euler = (math.radians(32.0), 0.0, math.radians(-side * 12.0))
+                el_p.rotation_euler = (math.radians(32.0 + 2.4 * lag_sway), 0.0, math.radians(-side * 12.0))
                 el_p.keyframe_insert("rotation_euler", frame=f)
 
     elif pose_id == "walk":
         # Dignified stride along local -Y facing direction carrying warm glowing 3D brass lantern
+        # 9-keyframe C∞ double-frequency gait bounce (fixes degenerate 3-keyframe sin(0)=sin(pi)=sin(2pi)=0 zero-motion bug!)
         lantern = _spawn_single_brass_lantern_rig(
             scene,
             f"ShaykhHandLantern_{suffix}",
@@ -2798,39 +2837,71 @@ def _spawn_single_3d_shaykh_actor(
         )
         lantern.parent = el_r
         lantern.location = (0.0, -0.25, -0.02)
+        animated_objs.append(lantern)
 
-        for f, prog in ((1, 0.0), (mid_f, 0.5), (end_f, 1.0)):
+        for k in range(9):
+            prog = k / 8.0
+            f = sample_kf(prog)
+            phase = prog * math.pi * 2.0
             step_y = (prog - 0.5) * 0.42
             dx = step_y * math.sin(rot_z_rad)
             dy = -step_y * math.cos(rot_z_rad)
-            rig.location = (root_loc[0] + dx, root_loc[1] + dy, root_loc[2] + abs(math.sin(prog * math.pi * 2.0)) * 0.025)
+            # C∞ double-frequency vertical gait bounce (zero V-cusp discontinuity!)
+            bob_z = 0.5 * (1.0 - math.cos(phase * 2.0)) * 0.025
+            rig.location = (root_loc[0] + dx, root_loc[1] + dy, root_loc[2] + bob_z)
             rig.keyframe_insert("location", frame=f)
-            sw = math.sin(prog * math.pi * 2.0) * 14.0
+            sw = math.sin(phase) * 14.0
+            sw_lag = math.sin(phase - 0.45)
+            # Subtle torso counter-twist & pitch rhythm + head counter-stabilization
+            torso_piv.rotation_euler = (
+                math.radians(2.8 + 1.6 * math.cos(phase * 2.0)),
+                math.radians(1.4 * math.sin(phase)),
+                math.radians(-4.2 * math.sin(phase)),
+            )
+            torso_piv.keyframe_insert("rotation_euler", frame=f)
+            head_piv.rotation_euler = (
+                math.radians(-1.2 * math.cos(phase * 2.0)),
+                0.0,
+                math.radians(2.8 * math.sin(phase)),
+            )
+            head_piv.keyframe_insert("rotation_euler", frame=f)
             sh_l.rotation_euler = (math.radians(sw), 0.0, 0.0)
             sh_l.keyframe_insert("rotation_euler", frame=f)
-            el_l.rotation_euler = (math.radians(22.0), 0.0, 0.0)
+            el_l.rotation_euler = (math.radians(22.0 + 7.5 * sw_lag), 0.0, 0.0)
             el_l.keyframe_insert("rotation_euler", frame=f)
             sh_r.rotation_euler = (math.radians(-32.0 + sw * 0.25), 0.0, 0.0)
             sh_r.keyframe_insert("rotation_euler", frame=f)
-            el_r.rotation_euler = (math.radians(24.0), 0.0, 0.0)
+            el_r.rotation_euler = (math.radians(24.0 + 3.0 * sw_lag), 0.0, 0.0)
             el_r.keyframe_insert("rotation_euler", frame=f)
-            lantern.rotation_euler = (math.radians(24.0), 0.0, 0.0)
+            # Natural lagged brass lantern pendulum sway coupled to stride acceleration
+            lantern.rotation_euler = (
+                math.radians(24.0 + 8.5 * math.sin(phase - 0.65)),
+                math.radians(3.2 * math.cos(phase - 0.45)),
+                0.0,
+            )
             lantern.keyframe_insert("rotation_euler", frame=f)
 
     else:
-        # "greet" / two brothers peaceful salam posture
-        for f, prog in ((1, 0.0), (mid_f, 0.5), (end_f, 1.0)):
+        # "greet" / two brothers peaceful salam posture (5-keyframe bow & hand-to-chest follow-through)
+        for k in range(5):
+            prog = k / 4.0
+            f = sample_kf(prog)
             bow = 8.0 * math.sin(prog * math.pi)
+            lag_bow = 5.5 * math.sin(max(0.0, prog - 0.08) * math.pi)
             torso_piv.rotation_euler = (math.radians(bow), 0.0, 0.0)
             torso_piv.keyframe_insert("rotation_euler", frame=f)
-            sh_l.rotation_euler = (math.radians(-10.0), 0.0, math.radians(-8.0))
+            head_piv.rotation_euler = (math.radians(lag_bow), 0.0, 0.0)
+            head_piv.keyframe_insert("rotation_euler", frame=f)
+            sh_l.rotation_euler = (math.radians(-10.0 - bow * 0.2), 0.0, math.radians(-8.0))
             sh_l.keyframe_insert("rotation_euler", frame=f)
             el_l.rotation_euler = (math.radians(16.0), 0.0, math.radians(-14.0))
             el_l.keyframe_insert("rotation_euler", frame=f)
             sh_r.rotation_euler = (math.radians(-34.0 - bow), 0.0, math.radians(-14.0))
             sh_r.keyframe_insert("rotation_euler", frame=f)
-            el_r.rotation_euler = (math.radians(-10.0), 0.0, math.radians(-22.0))
+            el_r.rotation_euler = (math.radians(-10.0 - lag_bow * 0.4), 0.0, math.radians(-22.0))
             el_r.keyframe_insert("rotation_euler", frame=f)
+
+    _set_bezier_auto_clamped(animated_objs)
 
 
 def build_3d_salafi_halal_shaykh(
