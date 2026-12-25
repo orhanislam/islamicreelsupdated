@@ -303,7 +303,7 @@ function strokeSvgPathProgressively(
   radius: number,
   progress01: number,
   fillAlpha = 0,
-): { tipX: number; tipY: number; tipAlpha: number } | null {
+): { tipX: number; tipY: number; tipFade: number } | null {
   const pr = clamp01(progress01);
   if (pr <= 0.005) return null;
   const scale = radius / 11.5;
@@ -357,21 +357,23 @@ function strokeSvgPathProgressively(
       break;
     }
   }
-  if (pr > 0.76 && fillAlpha > 0.01) {
-    const fU = clamp01((pr - 0.76) / 0.24);
-    const fillSmooth = fU * fU * (3 - 2 * fU);
+  // Smooth fill bloom over pr=0.72..1.0 (eliminates 1-frame fill pop at pr=0.98!)
+  if (pr > 0.72 && fillAlpha > 0.01) {
+    const fillRamp = clamp01((pr - 0.72) / 0.28);
+    const smoothFill = fillRamp * fillRamp * (3 - 2 * fillRamp);
     const prevAlpha = ctx.globalAlpha;
-    ctx.globalAlpha = prevAlpha * fillAlpha * fillSmooth;
+    ctx.globalAlpha = prevAlpha * fillAlpha * smoothFill;
     ctx.fill();
     ctx.globalAlpha = prevAlpha;
   }
   ctx.stroke();
   ctx.restore();
 
-  const tipFadeIn = clamp01(pr / 0.08);
-  const tipFadeOut = clamp01((1 - pr) / 0.14);
-  const tipAlpha = tipFadeIn * tipFadeOut;
-  return tipAlpha > 0.005 ? { tipX, tipY, tipAlpha } : null;
+  // Smooth spark fade-in (0..0.08) and fade-out (0.85..0.995) so laser spark never blinks off
+  if (pr >= 0.995) return null;
+  const fadeIn = clamp01(pr / 0.08);
+  const fadeOut = clamp01((0.995 - pr) / 0.145);
+  return { tipX, tipY, tipFade: fadeIn * fadeOut };
 }
 
 const flubberCache = new Map<string, (t: number) => string>();
@@ -436,7 +438,7 @@ export function drawLaserStrokeVector(
   ctx.lineJoin = "round";
 
   const n = entry.strokePaths.length || 1;
-  let activeTip: { tipX: number; tipY: number; tipAlpha: number } | null = null;
+  let activeTip: { tipX: number; tipY: number; tipFade: number } | null = null;
   for (let i = 0; i < entry.strokePaths.length; i++) {
     const subStart = (i / n) * 0.55;
     const subProg = clamp01((pr - subStart) / (1 - subStart));
@@ -452,11 +454,11 @@ export function drawLaserStrokeVector(
     if (tip) activeTip = tip;
   }
 
-  // Glowing 24K golden laser-pen spark riding the active drawing tip (smooth fade-in & fade-out, 0% snap-off!)
-  if (activeTip) {
-    const prevAlpha = ctx.globalAlpha;
-    const sparkR = 8 + 8 * activeTip.tipAlpha;
-    ctx.globalAlpha = prevAlpha * activeTip.tipAlpha;
+  // Glowing 24K golden laser-pen spark riding the active drawing tip with smooth fade-out!
+  if (activeTip && activeTip.tipFade > 0.01) {
+    const sparkR = 16 * (0.45 + 0.55 * activeTip.tipFade);
+    const prevA = ctx.globalAlpha;
+    ctx.globalAlpha = prevA * activeTip.tipFade;
     const glow = ctx.createRadialGradient(
       activeTip.tipX,
       activeTip.tipY,
@@ -472,7 +474,7 @@ export function drawLaserStrokeVector(
     ctx.beginPath();
     ctx.arc(activeTip.tipX, activeTip.tipY, sparkR, 0, Math.PI * 2);
     ctx.fill();
-    ctx.globalAlpha = prevAlpha;
+    ctx.globalAlpha = prevA;
   }
 
   const cap = sanitizeCanvasCyrillicLabel(opts?.captionBg, 24).toUpperCase();
@@ -527,15 +529,16 @@ export function drawFlubberMorphBadge(
   const interp = getCachedFlubberInterpolator(fromVec.morphRingPath, toVec.morphRingPath);
   const morphedPathD = interp(m);
   const colors = resolveToneColors(opts?.tone || "gold", opts?.style || "noor_gold");
-  const pulse = opts?.impactPulse01 ?? Math.sin(m * Math.PI);
+  const pulse = (opts?.impactPulse01 ?? Math.sin(m * Math.PI)) * Math.sin(m * Math.PI);
   const fontStack = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';
 
   ctx.save();
   const medScale = 1 + pulse * 0.08;
-  const medR = radius * 1.34 * medScale;
+  // Match drawLaserStrokeVector's radius * 1.32 so m=0.995 -> 1.0 handoff has 0px radius pop
+  const medR = radius * 1.32 * medScale;
   ctx.fillStyle = colors.bgTint;
   ctx.strokeStyle = colors.primary;
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2.0 + 0.2 * Math.sin(m * Math.PI);
   ctx.globalAlpha = 0.94;
   ctx.beginPath();
   ctx.arc(cx, cy, medR, 0, Math.PI * 2);
@@ -556,15 +559,15 @@ export function drawFlubberMorphBadge(
   ctx.globalAlpha = 1;
   ctx.strokeStyle = colors.primary;
   ctx.fillStyle = colors.primary;
-  ctx.lineWidth = Math.max(2.6, radius * 0.072);
+  ctx.lineWidth = Math.max(2.4, radius * 0.068);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  strokeSvgPathProgressively(ctx, morphedPathD, cx, cy, radius * medScale, 1, 0.16);
+  strokeSvgPathProgressively(ctx, morphedPathD, cx, cy, radius * medScale, 1, 0.14);
 
-  // As morph settles (> 0.62), blend in fine interior details of target icon!
+  // As morph settles (> 0.62), blend in fine interior details of target icon up to full 1.0 opacity!
   if (m > 0.62) {
     const detailProg = clamp01((m - 0.62) / 0.38);
-    ctx.globalAlpha = detailProg * 0.85;
+    ctx.globalAlpha = detailProg;
     for (const sp of toVec.strokePaths.slice(1)) {
       strokeSvgPathProgressively(ctx, sp, cx, cy, radius * medScale, detailProg, 0);
     }
@@ -593,7 +596,8 @@ export function drawFlubberMorphBadge(
 
 /**
  * 3. `rough-stuff/rough` (`roughjs`) PROGRESSIVE HAND-DRAWN SCHOLARLY SKETCH ACCENTS
- * Animates organic hand-sketched circles (`Circumscribe`), double underlines, frames & curved arrows!
+ * Animates organic hand-sketched circles (`Circumscribe`), double underlines, frames & curved arrows
+ * with exact sub-op de Casteljau Bezier interpolation for silky 60fps pen motion (0 discrete op jumps!).
  */
 export function drawRoughScholarlySketch(
   ctx: any,
@@ -603,10 +607,12 @@ export function drawRoughScholarlySketch(
   h: number,
   kind: "circle" | "underline" | "box" | "arrow" = "circle",
   progress01 = 1,
-  opts?: { tone?: WordSyncTone; seed?: number; labelBg?: string },
+  opts?: { tone?: WordSyncTone; seed?: number; labelBg?: string; alpha?: number },
 ): void {
   const pr = easeCubicOut(clamp01(progress01));
-  if (pr <= 0.02) return;
+  if (pr <= 0.008) return;
+  const alphaMul = clamp01(opts?.alpha ?? 1);
+  if (alphaMul <= 0.008) return;
   const colors = resolveToneColors(opts?.tone || "gold", "parchment_ink");
   const seed = opts?.seed ?? 42;
   const roughOpts = {
@@ -645,86 +651,89 @@ export function drawRoughScholarlySketch(
     drawables = [roughGen.rectangle(x - w / 2, y - h / 2, w, h, roughOpts)];
   }
 
-  // Flatten all Rough.js ops and replay up to `pr` so the hand sketch draws progressively!
-  const allOps: Array<{ op: string; data: number[] }> = [];
+  // Flatten all Rough.js drawing segments and replay smoothly by continuous progress `pr`
+  interface SketchSeg {
+    type: "move" | "lineTo" | "bcurveTo";
+    data: number[];
+  }
+  const allOps: SketchSeg[] = [];
+  let drawableCount = 0;
   for (const dr of drawables) {
     for (const set of dr?.sets || []) {
       if (set.type === "path" && Array.isArray(set.ops)) {
-        allOps.push(...set.ops);
+        for (const op of set.ops) {
+          if (op.op === "move" || op.op === "lineTo" || op.op === "bcurveTo") {
+            allOps.push({ type: op.op, data: op.data });
+            if (op.op !== "move") drawableCount++;
+          }
+        }
       }
     }
   }
-  if (allOps.length === 0) return;
+  if (drawableCount === 0) return;
 
-  // Count drawable stroke ops (lineTo / bcurveTo) so progress advances continuously at 60fps
-  let drawOpCount = 0;
-  for (const item of allOps) {
-    if (item.op === "lineTo" || item.op === "bcurveTo") drawOpCount++;
-  }
-  if (drawOpCount === 0) return;
-
-  const targetDrawOps = drawOpCount * pr;
-  let drawnOps = 0;
-  let curX = 0;
-  let curY = 0;
+  const targetDraw = drawableCount * pr;
+  let drawnSoFar = 0;
+  let curX = x;
+  let curY = y;
 
   ctx.save();
   ctx.strokeStyle = colors.primary;
   ctx.lineWidth = 2.8;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.globalAlpha = 0.92 * clamp01(pr / 0.10);
+  ctx.globalAlpha = 0.92 * alphaMul;
   ctx.beginPath();
   for (let i = 0; i < allOps.length; i++) {
     const item = allOps[i];
     const d = item.data;
-    if (item.op === "move") {
-      if (drawnOps >= targetDrawOps) break;
+    if (item.type === "move") {
+      if (drawnSoFar >= targetDraw) break;
       ctx.moveTo(d[0], d[1]);
       curX = d[0];
       curY = d[1];
-    } else if (item.op === "lineTo") {
-      const rem = targetDrawOps - drawnOps;
-      if (rem <= 0) break;
+    } else if (item.type === "lineTo") {
+      const rem = targetDraw - drawnSoFar;
       if (rem >= 1) {
         ctx.lineTo(d[0], d[1]);
         curX = d[0];
         curY = d[1];
+        drawnSoFar += 1;
+      } else if (rem > 0.001) {
+        const tx = curX + (d[0] - curX) * rem;
+        const ty = curY + (d[1] - curY) * rem;
+        ctx.lineTo(tx, ty);
+        break;
       } else {
-        const nx = curX + (d[0] - curX) * rem;
-        const ny = curY + (d[1] - curY) * rem;
-        ctx.lineTo(nx, ny);
-        curX = nx;
-        curY = ny;
         break;
       }
-      drawnOps++;
-    } else if (item.op === "bcurveTo") {
-      const rem = targetDrawOps - drawnOps;
-      if (rem <= 0) break;
+    } else if (item.type === "bcurveTo") {
+      const rem = targetDraw - drawnSoFar;
       if (rem >= 1) {
         ctx.bezierCurveTo(d[0], d[1], d[2], d[3], d[4], d[5]);
         curX = d[4];
         curY = d[5];
+        drawnSoFar += 1;
+      } else if (rem > 0.001) {
+        // Exact de Casteljau subdivision of cubic Bezier [P0..P3] at t = rem
+        const t = rem;
+        const x01 = curX + (d[0] - curX) * t;
+        const y01 = curY + (d[1] - curY) * t;
+        const x12 = d[0] + (d[2] - d[0]) * t;
+        const y12 = d[1] + (d[3] - d[1]) * t;
+        const x23 = d[2] + (d[4] - d[2]) * t;
+        const y23 = d[3] + (d[5] - d[3]) * t;
+        const x012 = x01 + (x12 - x01) * t;
+        const y012 = y01 + (y12 - y01) * t;
+        const x123 = x12 + (x23 - x12) * t;
+        const y123 = y12 + (y23 - y12) * t;
+        const x0123 = x012 + (x123 - x012) * t;
+        const y0123 = y012 + (y123 - y012) * t;
+        ctx.bezierCurveTo(x01, y01, x012, y012, x0123, y0123);
+        break;
       } else {
-        // Exact de Casteljau subdivision of cubic Bezier [P0..P3] at u = rem
-        const u = rem;
-        const x0 = curX, y0 = curY;
-        const x1 = d[0], y1 = d[1];
-        const x2 = d[2], y2 = d[3];
-        const x3 = d[4], y3 = d[5];
-        const ax = x0 + (x1 - x0) * u, ay = y0 + (y1 - y0) * u;
-        const bx = x1 + (x2 - x1) * u, by = y1 + (y2 - y1) * u;
-        const cx = x2 + (x3 - x2) * u, cy = y2 + (y3 - y2) * u;
-        const dx = ax + (bx - ax) * u, dy = ay + (by - ay) * u;
-        const ex = bx + (cx - bx) * u, ey = by + (cy - by) * u;
-        const fx = dx + (ex - dx) * u, fy = dy + (ey - dy) * u;
-        ctx.bezierCurveTo(ax, ay, dx, dy, fx, fy);
-        curX = fx;
-        curY = fy;
         break;
       }
-      drawnOps++;
     }
   }
   ctx.stroke();
@@ -869,8 +878,11 @@ export function drawManimRollingCounter(
   const colors = resolveToneColors(opts?.tone || "gold", opts?.style || "noor_gold");
   const curVal = Math.round(targetValue * pr);
   const fontStack = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';
+  const entryScale = 0.9 + 0.1 * easeBackOut(clamp01(progress01 / 0.35));
 
   ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(entryScale, entryScale);
   const boxW = 240;
   const boxH = 88;
   ctx.globalAlpha = clamp01(pr / 0.25);
@@ -878,7 +890,7 @@ export function drawManimRollingCounter(
   ctx.strokeStyle = colors.primary;
   ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.roundRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH, 20);
+  ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 20);
   ctx.fill();
   ctx.stroke();
 
@@ -886,19 +898,20 @@ export function drawManimRollingCounter(
   ctx.font = `900 38px ${fontStack}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(String(curVal), cx, cy - 10);
+  ctx.fillText(String(curVal), 0, -10);
 
   const cleanLbl = sanitizeCanvasCyrillicLabel(labelBg, 22).toUpperCase();
   if (cleanLbl) {
     ctx.fillStyle = colors.text;
     ctx.font = `700 15px ${fontStack}`;
-    ctx.fillText(cleanLbl, cx, cy + 24);
+    ctx.fillText(cleanLbl, 0, 24);
   }
   ctx.restore();
 
   drawRoughScholarlySketch(ctx, cx, cy + 8, 120, 10, "underline", pr, {
     tone: opts?.tone || "gold",
     seed: Math.round(targetValue) + 11,
+    alpha: clamp01(pr / 0.25),
   });
 }
 
@@ -958,8 +971,9 @@ export function renderAutomaticWordSyncLayer(
       },
     );
 
-    // Subtle hand-sketched `roughjs` Circumscribe halo right during high-weight emphasis pulse!
-    if (morph.impactPulse01 > 0.15 && morph.current.emphasisWeight >= 0.92) {
+    // Subtle hand-sketched `roughjs` Circumscribe halo with smooth alpha envelope (0% 1-frame blink!)
+    if (morph.impactPulse01 > 0.04 && morph.current.emphasisWeight >= 0.92) {
+      const haloAlpha = clamp01((morph.impactPulse01 - 0.04) / 0.24);
       drawRoughScholarlySketch(
         ctx,
         solved.cx,
@@ -968,7 +982,7 @@ export function renderAutomaticWordSyncLayer(
         radius * 3.1,
         "circle",
         clamp01(1 - morph.impactPulse01 * 0.3),
-        { tone: morph.current.tone, seed: morph.current.index + 7 },
+        { tone: morph.current.tone, seed: morph.current.index + 7, alpha: haloAlpha },
       );
     }
   }

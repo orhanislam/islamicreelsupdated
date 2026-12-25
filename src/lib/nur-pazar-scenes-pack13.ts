@@ -307,7 +307,7 @@ export function drawNurCinemaPack13Scene(
     ctx.fillStyle = outSky;
     ctx.fillRect(110, 470, 860, 590);
 
-    // Fast-scrolling green hills & catenary poles outside window (seamless wrap, 0% left-edge fold)
+    // Fast-scrolling green hills & catenary poles outside window (seamless periodic tiling, 0% left-edge fold)
     const fast = (((tSec * 290) % 430) + 430) % 430;
     ctx.fillStyle = "#5B8E55";
     ctx.beginPath();
@@ -804,12 +804,14 @@ export function drawNurCinemaPack13Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Falling evening raindrops outside canopy
-    ctx.strokeStyle = "rgba(186, 220, 250, 0.32)";
+    // Falling evening raindrops outside canopy (smooth vertical sine fade = 0% top/floor pop)
     ctx.lineWidth = 2.2;
     for (let i = 0; i < 34; i++) {
       const rx = seeded01(71, i * 2) * W;
-      const ry = ((seeded01(71, i * 2 + 1) * floorY + tSec * 560) % floorY);
+      const yPhase = ((seeded01(71, i * 2 + 1) + (tSec * 560) / (floorY + 60)) % 1 + 1) % 1;
+      const ry = yPhase * (floorY + 60) - 46;
+      const fade = Math.sin(yPhase * Math.PI);
+      ctx.strokeStyle = `rgba(186, 220, 250, ${(0.36 * fade).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 8, ry + 46);

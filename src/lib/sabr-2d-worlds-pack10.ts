@@ -1743,12 +1743,14 @@ export function renderSabr2DPack10World(
       }
     }
 
-    // Soft fading silver rain droplets nourishing the blossoms
-    ctx.strokeStyle = "rgba(186, 230, 253, 0.30)";
+    // Soft fading silver rain droplets nourishing the blossoms (smooth vertical sine fade = 0% wrap pop)
     ctx.lineWidth = 2;
     for (let r = 0; r < 30; r++) {
       const rx = 120 + seeded01(seed, r * 2) * (W - 240);
-      const ry = 560 + ((seeded01(seed, r * 2 + 1) * 850 + tSec * 360) % 850);
+      const yPhase = ((seeded01(seed, r * 2 + 1) + (tSec * 360) / 850) % 1 + 1) % 1;
+      const ry = 560 + yPhase * 850;
+      const fade = Math.sin(yPhase * Math.PI);
+      ctx.strokeStyle = `rgba(186, 230, 253, ${(0.34 * fade).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 6, ry + 26);
@@ -1854,10 +1856,13 @@ export function renderSabr2DPack10World(
     waterG.addColorStop(1, "#0EA5E9");
     ctx.fillStyle = waterG;
     ctx.fillRect(0, 835, W, 38);
-    // Shimmer ripples along the water channel
+    // Shimmer ripples along the water channel (padded horizontal wrap + smooth edge fade)
     for (let r = 0; r < 6; r++) {
-      const rx = ((r * 210 + tSec * 90) % (W + 140)) - 70;
-      ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+      const span = W + 200;
+      const u = (((r * 210 + tSec * 90) % span) + span) % span / span;
+      const rx = u * span - 100;
+      const fade = Math.sin(u * Math.PI);
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.68 * fade).toFixed(3)})`;
       ctx.fillRect(rx, 847, 72, 6);
     }
 

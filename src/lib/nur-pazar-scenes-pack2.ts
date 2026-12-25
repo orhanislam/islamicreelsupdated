@@ -574,12 +574,14 @@ export function drawNurCinemaPack2Scene(
       ctx.arc(bx, by, 34 + (b % 3) * 18, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Falling rain streaks
-    ctx.strokeStyle = "rgba(186, 224, 255, 0.42)";
+    // Falling rain streaks (smooth vertical sine fade = 0% floor/top pop at 60fps)
     ctx.lineWidth = 3;
     for (let r = 0; r < 45; r++) {
       const rx = seeded01(89, r * 3 + 1) * W;
-      const ry = ((seeded01(89, r * 3 + 2) * floorY + tSec * 720) % floorY);
+      const yPhase = ((seeded01(89, r * 3 + 2) + (tSec * 720) / (floorY + 90)) % 1 + 1) % 1;
+      const ry = yPhase * (floorY + 90) - 70;
+      const fade = Math.sin(yPhase * Math.PI);
+      ctx.strokeStyle = `rgba(186, 224, 255, ${(0.44 * fade).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 18, ry + 70);

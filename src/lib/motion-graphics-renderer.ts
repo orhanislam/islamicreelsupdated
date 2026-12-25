@@ -1875,7 +1875,7 @@ function drawBelieverWalkingPath(ctx: any, _scene: MotionScenePlan, localT: numb
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // Clean 2D faceless silhouette walking forward with smooth C∞ articulated stride
+  // Clean 2D faceless silhouette walking forward with smooth C∞ articulated stride (0% C0 bob kink!)
   const walkPh = localT * 5.8;
   const stride = Math.sin(walkPh);
   const bob = -4.5 * (1 + Math.cos(walkPh * 2)); // C∞ smooth double-frequency gait bounce (zero V-cusp jerk)
@@ -3861,9 +3861,8 @@ function drawForeground25DParallax(
   const clearStop = palette.isLight ? "rgba(255,244,210,0)" : "rgba(245,199,107,0)";
   for (let i = 0; i < 10; i++) {
     const baseX = i % 2 === 0 ? 55 + (i * 43) % 180 : W - 55 - (i * 47) % 180;
-    const pyOff = ((i * 271 + 180 - tSec * (46 + (i % 3) * 18)) % 1560 + 1560) % 1560;
-    const baseY = pyOff + 180;
-    const edgeFade = Math.sin((pyOff / 1560) * Math.PI);
+    const yPhase = ((((i * 271 + 180 - tSec * (46 + (i % 3) * 18)) % 1560) + 1560) % 1560) / 1560;
+    const baseY = yPhase * 1560 + 180;
     // 1.8x foreground parallax displacement relative to background camera motion
     const fx = baseX + camPanX * 1.8 + Math.sin(tSec * 1.4 + i) * 16;
     const fy = baseY + camPanY * 1.8;
@@ -3871,7 +3870,7 @@ function drawForeground25DParallax(
     const grad = ctx.createRadialGradient(fx, fy, 0.8, fx, fy, r);
     grad.addColorStop(0, palette.particleRgba);
     grad.addColorStop(1, clearStop);
-    ctx.globalAlpha = (0.36 + voiceEnergy * 0.18) * edgeFade;
+    ctx.globalAlpha = (0.36 + voiceEnergy * 0.18) * Math.sin(yPhase * Math.PI);
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(fx, fy, r, 0, Math.PI * 2);
@@ -3915,9 +3914,9 @@ function drawArticulated2DCharacter(
     color,
     accentGlow,
   } = opts;
-  const blend = clamp01(walkBlend ?? (walkPhase !== 0 ? 1 : 0));
+  const blend = clamp01(walkBlend ?? Math.min(1, Math.abs(walkPhase) * 2.5));
   const stride = Math.sin(walkPhase) * blend;
-  // Smooth C∞ double-frequency gait bounce (zero V-cusp velocity discontinuity at footfalls)
+  // C∞ smooth double-frequency gait bounce with smooth zero-walk ramp (zero V-cusp jerk or walkPhase=0 pop)
   const bob = -3.5 * (1 + Math.cos(walkPhase * 2)) * blend;
   const torsoLean = blend * 3.8 + Math.sin(walkPhase - 0.35) * 1.8 * blend;
   const hemTrail = -blend * 4.5 + Math.sin(walkPhase - 0.85) * 4.2 * blend;
@@ -5145,16 +5144,15 @@ function drawAnimatedBlender3DStoryLayer(
     ctx.fillRect(0, 1180, W, H - 1180);
   }
 
-  // Refined subtle foreground floating golden dust motes (sine-enveloped vertical span = 0% wrap pop)
+  // Refined subtle foreground floating golden dust motes (10 calm motes, smooth vertical sine fade = 0% wrap pop!)
   ctx.fillStyle = palette.particleRgba;
   for (let i = 0; i < 10; i++) {
     const pt = PARTICLES[i];
-    const pyOff = ((pt.baseY - tSec * pt.speedY * 0.65) % 1360 + 1360) % 1360;
-    const py = pyOff + 240;
-    const edgeFade = Math.sin((pyOff / 1360) * Math.PI);
+    const yPhase = ((((pt.baseY - tSec * pt.speedY * 0.65) % 1360) + 1360) % 1360) / 1360;
+    const py = yPhase * 1360 + 240;
     const px = pt.baseX + Math.sin(tSec * pt.swayFreq + pt.phase) * pt.swayAmp;
     const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(tSec * 2.0 + pt.phase));
-    ctx.globalAlpha = tw * edgeFade * (0.28 + voiceEnergy * 0.20);
+    ctx.globalAlpha = tw * (0.28 + voiceEnergy * 0.20) * Math.sin(yPhase * Math.PI);
     ctx.beginPath();
     ctx.arc(px, py, pt.radius, 0, Math.PI * 2);
     ctx.fill();
@@ -5187,25 +5185,30 @@ function drawBlender3DWorldLayer(
   const curImg = resolveBlenderWorldImage(assets, active);
   if (!curImg) return false;
 
-  const moveStyle = active.customBlueprint?.motionStyle || "zoom_in_dramatic";
-  const easedProg = easeInOutCubic(sceneProg);
+  const computeWorldCam = (scenePlan: MotionScenePlan, prog01: number) => {
+    const style = scenePlan.customBlueprint?.motionStyle || "zoom_in_dramatic";
+    const easedP = easeInOutCubic(prog01);
+    const z =
+      style === "zoom_in_dramatic"
+        ? 1.06 + 0.08 * easedP
+        : style === "pulse_reveal"
+          ? 1.07 + 0.05 * Math.sin(prog01 * Math.PI)
+          : 1.08 + 0.05 * easedP;
+    const px =
+      style === "pan_sweep_right"
+        ? (easedP - 0.5) * 46
+        : style === "pan_sweep_left"
+          ? (0.5 - easedP) * 46
+          : Math.sin(tSec * 0.45) * 14;
+    const py =
+      style === "rise_upward"
+        ? (0.5 - easedP) * 38
+        : Math.cos(tSec * 0.35) * 10;
+    return { z, px, py };
+  };
+
   // Smooth overscan camera choreography (zoom >= 1.06 so panning never exposes edges; C¹ eased start/stop)
-  const zoom =
-    moveStyle === "zoom_in_dramatic"
-      ? 1.06 + 0.08 * easedProg
-      : moveStyle === "pulse_reveal"
-        ? 1.07 + 0.05 * Math.sin(sceneProg * Math.PI)
-        : 1.08 + 0.05 * easedProg;
-  const panX =
-    moveStyle === "pan_sweep_right"
-      ? (easedProg - 0.5) * 46
-      : moveStyle === "pan_sweep_left"
-        ? (0.5 - easedProg) * 46
-        : Math.sin(tSec * 0.45) * 14;
-  const panY =
-    moveStyle === "rise_upward"
-      ? (0.5 - easedProg) * 38
-      : Math.cos(tSec * 0.35) * 10;
+  const { z: zoom, px: panX, py: panY } = computeWorldCam(active, sceneProg);
 
   const drawWorldImg = (img: any, z: number, px: number, py: number, alpha: number) => {
     ctx.save();
@@ -5216,12 +5219,13 @@ function drawBlender3DWorldLayer(
     ctx.restore();
   };
 
-  // Smooth 0.45s cinematic crossfade from previous 3D Blender world
+  // Smooth 0.45s cinematic crossfade from previous 3D Blender world (preserves prev end camera transform = 0% snap!)
   const crossFade = prevScene && localT < 0.45 ? easeInOutCubic(localT / 0.45) : 1;
   if (crossFade < 1 && prevScene) {
     const prevImg = resolveBlenderWorldImage(assets, prevScene);
     if (prevImg && prevImg !== curImg) {
-      drawWorldImg(prevImg, 1.12, 0, 0, 1);
+      const prevCam = computeWorldCam(prevScene, 1);
+      drawWorldImg(prevImg, prevCam.z, prevCam.px, prevCam.py, 1);
       drawWorldImg(curImg, zoom, panX, panY, crossFade);
     } else {
       drawWorldImg(curImg, zoom, panX, panY, 1);
@@ -5230,7 +5234,7 @@ function drawBlender3DWorldLayer(
     drawWorldImg(curImg, zoom, panX, panY, 1);
   }
 
-  // Living 30fps voice-reactive volumetric sanctuary glow + golden light dust motes
+  // Living 60fps voice-reactive volumetric sanctuary glow + golden light dust motes
   ctx.save();
   const glowR = 340 + voiceEnergy * 75;
   const sg = ctx.createRadialGradient(STAGE_CX, STAGE_CY + 10, 20, STAGE_CX, STAGE_CY + 10, glowR);
@@ -5242,16 +5246,15 @@ function drawBlender3DWorldLayer(
   ctx.arc(STAGE_CX, STAGE_CY + 10, glowR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Floating 3D-lit golden bokeh dust particles rising organically (sine-enveloped vertical bounds = 0% wrap pop)
+  // Floating 3D-lit golden bokeh dust particles rising organically (smooth vertical sine fade = 0% wrap pop!)
   ctx.fillStyle = palette.particleRgba;
   for (let i = 0; i < 28; i++) {
     const pt = PARTICLES[i];
-    const pyOff = ((pt.baseY - tSec * pt.speedY * 0.85) % 1500 + 1500) % 1500;
-    const py = pyOff + 180;
-    const edgeFade = Math.sin((pyOff / 1500) * Math.PI);
+    const yPhase = ((((pt.baseY - tSec * pt.speedY * 0.85) % 1500) + 1500) % 1500) / 1500;
+    const py = yPhase * 1500 + 180;
     const px = pt.baseX + Math.sin(tSec * pt.swayFreq + pt.phase) * pt.swayAmp;
     const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 2.2 + pt.phase));
-    ctx.globalAlpha = twinkle * edgeFade * (palette.isLight ? 0.42 : 0.65);
+    ctx.globalAlpha = twinkle * (palette.isLight ? 0.42 : 0.65) * Math.sin(yPhase * Math.PI);
     ctx.beginPath();
     ctx.arc(px, py, pt.radius * 1.1, 0, Math.PI * 2);
     ctx.fill();

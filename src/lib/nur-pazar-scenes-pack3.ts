@@ -526,21 +526,22 @@ export function drawNurCinemaPack3Scene(
       ctx.fill();
     }
 
-    // Drifting golden autumn leaves (off-screen X buffer + smooth vertical birth/death envelope, zero wrap pop)
-    const leafSpanY = floorY - 520;
+    // Drifting golden autumn leaves (padded X wrap + smooth vertical sine fade + organic flutter)
+    ctx.save();
     for (let l = 0; l < 12; l++) {
-      const lx = -24 + (((seeded01(43, l * 2) * (W + 48) + tSec * 85) % (W + 48)) + (W + 48)) % (W + 48);
-      const uY = (((seeded01(43, l * 2 + 1) + (tSec * 65) / leafSpanY) % 1) + 1) % 1;
-      const ly = 560 + uY * leafSpanY;
-      const leafAlpha = Math.sin(uY * Math.PI);
-      ctx.save();
-      ctx.globalAlpha = leafAlpha;
+      const lx =
+        (((seeded01(43, l * 2) * (W + 80) + tSec * 85 + Math.sin(tSec * 1.9 + l) * 18) % (W + 80)) + (W + 80)) %
+          (W + 80) -
+        40;
+      const yPhase = ((seeded01(43, l * 2 + 1) + (tSec * 65) / (floorY - 520)) % 1 + 1) % 1;
+      const ly = 560 + yPhase * (floorY - 520);
+      ctx.globalAlpha = Math.sin(yPhase * Math.PI);
       ctx.fillStyle = l % 2 === 0 ? "#F4A261" : "#E9C46A";
       ctx.beginPath();
-      ctx.ellipse(lx, ly, 16, 8, tSec + l, 0, Math.PI * 2);
+      ctx.ellipse(lx, ly, 16, 8, tSec * 1.15 + l + Math.sin(tSec * 2.4 + l) * 0.25, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     }
+    ctx.restore();
 
     ctx.fillStyle = "#6C635B";
     ctx.fillRect(0, floorY, W, H - floorY);

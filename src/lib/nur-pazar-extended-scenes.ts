@@ -538,13 +538,16 @@ export function drawExtendedNurCinemaScene(
       ctx.fillRect(x + 42, 740, 236, 460);
     }
 
-    // Soft snow flakes (off-screen X buffer + smooth vertical fade, zero wrap pop)
+    // Soft snow flakes (padded horizontal wrap + breeze sway + smooth vertical sine fade = 0% 60fps wrap pop)
     for (let i = 0; i < 36; i++) {
-      const sx = -12 + (((seeded01(19, i * 2) * (W + 24) - tSec * 30) % (W + 24)) + (W + 24)) % (W + 24);
-      const uY = (((seeded01(19, i * 2 + 1) + (tSec * (55 + (i % 4) * 18)) / floorY) % 1) + 1) % 1;
-      const sy = uY * floorY;
-      const fadeY = Math.min(1, uY / 0.08) * Math.min(1, (1 - uY) / 0.10);
-      ctx.fillStyle = `rgba(255,255,255,${(0.72 * fadeY).toFixed(3)})`;
+      const yPhase = ((seeded01(19, i * 2 + 1) + (tSec * (55 + (i % 4) * 18)) / (floorY + 30)) % 1 + 1) % 1;
+      const sx =
+        (((seeded01(19, i * 2) * (W + 40) - tSec * 30 + Math.sin(tSec * 1.4 + i) * 14) % (W + 40)) + (W + 40)) %
+          (W + 40) -
+        20;
+      const sy = yPhase * (floorY + 30) - 15;
+      const edgeFade = Math.sin(yPhase * Math.PI);
+      ctx.fillStyle = `rgba(255,255,255,${(0.72 * edgeFade).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 3 + (i % 3), 0, Math.PI * 2);
       ctx.fill();
@@ -936,15 +939,23 @@ export function drawExtendedNurCinemaScene(
     ctx.fillRect(bx, floorY - 118, 330, 26);
     ctx.fillRect(bx - 10, floorY - 76, 350, 22);
 
-    // Drifting golden autumn leaves
+    // Drifting golden autumn leaves (padded X wrap + smooth vertical sine fade + organic flutter)
+    ctx.save();
     for (let l = 0; l < 24; l++) {
-      const lx = ((seeded01(31, l * 2) * W + tSec * (65 + (l % 4) * 20)) % (W + 80)) - 40;
-      const ly = ((seeded01(31, l * 2 + 1) * floorY + tSec * (70 + (l % 3) * 25)) % floorY);
+      const lx =
+        (((seeded01(31, l * 2) * (W + 80) + tSec * (65 + (l % 4) * 20) + Math.sin(tSec * 1.8 + l) * 18) % (W + 80)) +
+          (W + 80)) %
+          (W + 80) -
+        40;
+      const yPhase = ((seeded01(31, l * 2 + 1) + (tSec * (70 + (l % 3) * 25)) / (floorY + 30)) % 1 + 1) % 1;
+      const ly = yPhase * (floorY + 30) - 15;
+      ctx.globalAlpha = Math.sin(yPhase * Math.PI);
       ctx.fillStyle = l % 2 === 0 ? "#E06D32" : "#F3B649";
       ctx.beginPath();
-      ctx.ellipse(lx, ly, 14, 7, tSec + l, 0, Math.PI * 2);
+      ctx.ellipse(lx, ly, 14, 7, tSec * 1.2 + l + Math.sin(tSec * 2.5 + l) * 0.28, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
 
     // Park stone pathway
     ctx.fillStyle = "#78716C";
@@ -1241,16 +1252,14 @@ export function drawNurScentWorldBackdrop(
     ctx.stroke();
   }
 
-  // Rising thematic aroma particles (off-screen vertical buffer + smooth edge fade, zero border pop)
-  const spanY = H + 48;
+  // Rising thematic aroma particles (padded vertical wrap + smooth sine fade = 0% top/bottom teleport)
   for (let i = 0; i < 26; i++) {
     const px = seeded01(seed, i * 3 + 1) * W + Math.sin(tSec * 1.2 + i) * 22;
-    const rawY = (((seeded01(seed, i * 3 + 2) * spanY - tSec * (32 + (i % 5) * 14)) % spanY) + spanY) % spanY;
-    const py = rawY - 24;
-    const uY = rawY / spanY;
-    const edgeFade = Math.min(1, uY / 0.08) * Math.min(1, (1 - uY) / 0.08);
+    const yPhase = ((seeded01(seed, i * 3 + 2) - (tSec * (32 + (i % 5) * 14)) / (H + 60)) % 1 + 1) % 1;
+    const py = yPhase * (H + 60) - 30;
     const rad = 4 + seeded01(seed, i * 3 + 3) * 12;
-    ctx.globalAlpha = (0.25 + 0.25 * Math.sin(tSec * 2 + i)) * edgeFade;
+    const edgeFade = Math.sin(yPhase * Math.PI);
+    ctx.globalAlpha = (0.28 + 0.25 * Math.sin(tSec * 2 + i)) * edgeFade;
     ctx.fillStyle = prof.particleColor;
     ctx.beginPath();
     ctx.arc(px, py, rad, 0, Math.PI * 2);

@@ -177,17 +177,22 @@ export function drawNurCinemaPack5Scene(
     ctx.fillStyle = "#94A3B8";
     ctx.fillRect(68, floorY - 290, W - 136, 22);
 
-    // Smooth continuous ascending floor indicator pill on right frame (zero discrete LED jump)
-    const risePhase = ((safeT * 0.45) % 1 + 1) % 1;
-    const riseEnv = Math.sin(risePhase * Math.PI);
+    // Digital floor indicator pill on right frame (smooth 60fps cyclic ascending LED bars, 0% step snap!)
     ctx.fillStyle = "#0F172A";
     ctx.beginPath();
     ctx.roundRect(W - 60, 520, 52, 86, 10);
     ctx.fill();
-    ctx.fillStyle = "rgba(56, 189, 248, 0.24)";
-    ctx.fillRect(W - 46, 536, 24, 54);
-    ctx.fillStyle = `rgba(56, 189, 248, ${(0.35 + 0.65 * riseEnv).toFixed(3)})`;
-    ctx.fillRect(W - 46, 578 - risePhase * 38, 24, 10);
+    const ledPhase = ((safeT * 2.1) % 3 + 3) % 3;
+    for (let b = 0; b < 3; b++) {
+      const rawDist = Math.abs(ledPhase - b);
+      const cycDist = Math.min(rawDist, 3 - rawDist);
+      const lit = Math.pow(Math.max(0, 1 - cycDist), 1.5);
+      const by = 576 - b * 16;
+      ctx.fillStyle = `rgba(56, 189, 248, ${(0.22 + lit * 0.78).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.roundRect(W - 46, by, 24, 9, 4);
+      ctx.fill();
+    }
 
     ctx.fillStyle = "#475569";
     ctx.fillRect(0, floorY, W, H - floorY);

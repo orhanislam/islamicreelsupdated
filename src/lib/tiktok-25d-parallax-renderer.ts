@@ -1357,22 +1357,24 @@ function renderSceneRainStormMercy(
     ctx.stroke();
   }
 
-  // Live Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`)
+  // Live Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`) with smooth sine bloom
   for (let r = 0; r < 34; r++) {
-    const cycle = (tSec * (1.25 + (r % 4) * 0.25) + r * 0.37) % 1;
+    const cycle = (((tSec * (1.25 + (r % 4) * 0.25) + r * 0.37) % 1) + 1) % 1;
     const rx = ((r * 251 + 90) % 940) + 70 - rig.camPanX * 0.65;
     const depth = (r * 137) % 340;
     const ry = beat.horizonY + 16 + depth;
     const maxRad = (24 + (depth / 340) * 44) * cycle;
-    ctx.strokeStyle = hexAlpha(pal.specularHighlight, (1 - cycle) * 0.52);
+    const rippleEnv = Math.sin(cycle * Math.PI) * (1 - cycle * 0.35);
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, rippleEnv * 0.58);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.ellipse(rx, ry, maxRad, maxRad * 0.26, 0, 0, Math.PI * 2);
     ctx.stroke();
     if (cycle < 0.18) {
-      ctx.fillStyle = hexAlpha(pal.celestialCore, (0.18 - cycle) * 3.5);
+      const dropEnv = Math.sin((cycle / 0.18) * Math.PI);
+      ctx.fillStyle = hexAlpha(pal.celestialCore, dropEnv * 0.72);
       ctx.beginPath();
-      ctx.arc(rx, ry - cycle * 26, 2.2, 0, Math.PI * 2);
+      ctx.arc(rx, ry - Math.sin((cycle / 0.18) * Math.PI) * 16, 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -1620,40 +1622,47 @@ function renderSceneReadingBookSanctuary(
   drawPageSide(-1);
   drawPageSide(1);
 
-  // LIVE 3D BEZIER PAGE TURN (cycles smoothly every 2.2s and accelerates cleanly on spoken `page_turn` word cues!)
-  const turnCycle = (tSec * 0.46 + pageTurnCue * 0.65 + bookOpenCue * 0.18) % 1;
+  // LIVE 3D BEZIER PAGE TURN (cycles smoothly every 2.2s with smooth lift/settle opacity = 0% wrap teleport!)
+  const turnCycle = (((tSec * 0.46 + pageTurnCue * 0.35 + bookOpenCue * 0.14) % 1) + 1) % 1;
   const curlEase = gsap.parseEase("power2.inOut")(turnCycle);
+  const liftEnv = Math.min(1, turnCycle / 0.1) * Math.min(1, (1 - turnCycle) / 0.1);
   // Angle sweeps from right page (0) over spine (0.5) to left page (1.0)
   const theta = curlEase * Math.PI;
   const tipX = Math.cos(theta) * 156;
   const tipLiftY = -Math.sin(theta) * 78;
   const topTipX = Math.cos(theta) * 138;
 
-  const curlGrad = ctx.createLinearGradient(0, -35, tipX, -35 + tipLiftY);
-  curlGrad.addColorStop(0, "#DEC79B");
-  curlGrad.addColorStop(0.5, "#FFFDF5");
-  curlGrad.addColorStop(1, "#EAD8AE");
-  ctx.fillStyle = curlGrad;
-  ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.65);
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(0, 2);
-  ctx.quadraticCurveTo(tipX * 0.55, -24 + tipLiftY * 0.9, tipX, -28 + tipLiftY * 0.35);
-  ctx.lineTo(topTipX, -94 + tipLiftY * 0.35);
-  ctx.quadraticCurveTo(topTipX * 0.55, -90 + tipLiftY * 0.9, 0, -66);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  if (liftEnv > 0.01) {
+    ctx.save();
+    ctx.globalAlpha *= liftEnv;
+    const curlGrad = ctx.createLinearGradient(0, -35, tipX, -35 + tipLiftY);
+    curlGrad.addColorStop(0, "#DEC79B");
+    curlGrad.addColorStop(0.5, "#FFFDF5");
+    curlGrad.addColorStop(1, "#EAD8AE");
+    ctx.fillStyle = curlGrad;
+    ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.65);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.quadraticCurveTo(tipX * 0.55, -24 + tipLiftY * 0.9, tipX, -28 + tipLiftY * 0.35);
+    ctx.lineTo(topTipX, -94 + tipLiftY * 0.35);
+    ctx.quadraticCurveTo(topTipX * 0.55, -90 + tipLiftY * 0.9, 0, -66);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
 
   ctx.restore();
 
-  // Rising warm golden dust motes in the lantern beam
+  // Rising warm golden dust motes in the lantern beam (smooth vertical sine fade = 0% top/bottom pop!)
   ctx.save();
   for (let m = 0; m < 32; m++) {
     const mx = winCx + Math.sin(tSec * 0.9 + m * 2.1) * (60 + (m % 6) * 38);
-    const my = 1140 - (((tSec * 36 + m * 47) % 560));
-    const ma = 0.25 + 0.55 * Math.sin(tSec * 2.4 + m);
-    ctx.fillStyle = hexAlpha(pal.accentWarm, Math.max(0.08, ma));
+    const yPhase = ((((tSec * 36 + m * 47) % 560) + 560) % 560) / 560;
+    const my = 1140 - yPhase * 560;
+    const ma = (0.28 + 0.52 * (0.5 + 0.5 * Math.sin(tSec * 2.4 + m))) * Math.sin(yPhase * Math.PI);
+    ctx.fillStyle = hexAlpha(pal.accentWarm, ma);
     ctx.beginPath();
     ctx.arc(mx, my, 1.8 + (m % 3) * 1.1, 0, Math.PI * 2);
     ctx.fill();
@@ -1849,9 +1858,11 @@ function renderSceneEpicHalalBattle(
     ctx.fill();
   }
   for (let e = 0; e < 24; e++) {
-    const ex = ((e * 199 + tSec * (160 + (e % 4) * 45)) % 1220) - 70;
-    const ey = 1220 - (((e * 163 + tSec * 125) % 860));
-    ctx.fillStyle = hexAlpha(e % 3 === 0 ? pal.celestialCore : pal.celestialGlow, 0.78);
+    const ex = ((((e * 199 + tSec * (160 + (e % 4) * 45)) % 1220) + 1220) % 1220) - 70;
+    const yPhase = ((((e * 163 + tSec * 125) % 860) + 860) % 860) / 860;
+    const ey = 1220 - yPhase * 860;
+    const edgeFade = Math.sin(yPhase * Math.PI);
+    ctx.fillStyle = hexAlpha(e % 3 === 0 ? pal.celestialCore : pal.celestialGlow, 0.78 * edgeFade);
     ctx.beginPath();
     ctx.arc(ex, ey, 1.8 + (e % 3) * 1.4, 0, Math.PI * 2);
     ctx.fill();
@@ -2125,9 +2136,12 @@ function renderRemainingWorlds(
     ctx.stroke();
 
     for (let e = 0; e < 32; e++) {
-      const ex = ((e * 179 + Math.sin(tSec * 2.2 + e) * 52) % 1020) + 30;
-      const ey = hy + 55 - (((tSec * (155 + (e % 5) * 35) + e * 97) % 760));
-      ctx.fillStyle = hexAlpha("#FEF08A", 0.8);
+      const xPhase = ((((e * 179 + Math.sin(tSec * 2.2 + e) * 52) % 1020) + 1020) % 1020) / 1020;
+      const yPhase = ((((tSec * (155 + (e % 5) * 35) + e * 97) % 760) + 760) % 760) / 760;
+      const ex = xPhase * 1020 + 30;
+      const ey = hy + 55 - yPhase * 760;
+      const fade = Math.sin(xPhase * Math.PI) * Math.sin(yPhase * Math.PI);
+      ctx.fillStyle = hexAlpha("#FEF08A", 0.85 * fade);
       ctx.beginPath();
       ctx.arc(ex, ey, 2 + (e % 3) * 1.4, 0, Math.PI * 2);
       ctx.fill();
@@ -2183,13 +2197,13 @@ function renderRemainingWorlds(
     drawCascadeRibbon(wfX - 12, 138, wfTopY + 6, hy + 18);
     drawCascadeRibbon(wfX + 46, 54, wfTopY + 55, hy + 22);
 
-    // Animated glistening foam streaks down waterfall body (smooth sine fade prevents top/bottom wrap pop)
+    // Animated glistening foam streaks down waterfall body (monotonic phase + smooth vertical sine fade = 0% time-warp/wrap pop!)
     ctx.lineWidth = 2.4;
     for (let s = 0; s < 14; s++) {
       const sx = wfX - 68 + ((s * 29) % 146);
-      const uS = (((s * 61 + tSec * (440 + waterCue * 120)) % 300) + 300) % 300 / 300;
-      const sy = wfTopY + 14 + uS * 300;
-      ctx.strokeStyle = hexAlpha("#FFFFFF", 0.65 * Math.sin(uS * Math.PI));
+      const yPhase = ((((s * 61 + tSec * 440 + waterCue * 42) % 300) + 300) % 300) / 300;
+      const sy = wfTopY + 18 + yPhase * 300;
+      ctx.strokeStyle = hexAlpha("#FFFFFF", (0.65 + waterCue * 0.18) * Math.sin(yPhase * Math.PI));
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(sx, sy + 36);
@@ -2197,7 +2211,7 @@ function renderRemainingWorlds(
     }
 
     // Foaming Emerald Plunge Pool + Expanding Ripples in Foreground
-    const mistR = 235;
+    const mistR = 235 + waterCue * 22;
     const mist = ctx.createRadialGradient(wfX, hy + 22, 18, wfX, hy + 22, mistR);
     mist.addColorStop(0, hexAlpha("#ECFDF5", 0.72));
     mist.addColorStop(0.5, hexAlpha("#34D399", 0.34));
@@ -2206,10 +2220,10 @@ function renderRemainingWorlds(
     ctx.fillRect(wfX - mistR, hy + 22 - mistR, mistR * 2, mistR * 2);
 
     for (let r = 0; r < 4; r++) {
-      const cyc = ((tSec * (0.55 + waterCue * 0.35) + r * 0.25) % 1 + 1) % 1;
+      const cyc = (((tSec * 0.58 + waterCue * 0.14 + r * 0.25) % 1) + 1) % 1;
       const rad = 75 + cyc * 240;
-      const attack = Math.sin(Math.min(1, cyc / 0.14) * Math.PI * 0.5);
-      ctx.strokeStyle = hexAlpha("#D1FAE5", attack * (1 - cyc) * 0.52);
+      const env = Math.sin(cyc * Math.PI) * (1 - cyc * 0.3);
+      ctx.strokeStyle = hexAlpha("#D1FAE5", env * (0.58 + waterCue * 0.18));
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.ellipse(wfX, hy + 72 + cyc * 65, rad, rad * 0.22, 0, 0, Math.PI * 2);
@@ -2521,14 +2535,17 @@ function renderRemainingWorlds(
     }
     ctx.restore();
 
-    // Floating / shedding golden leaves + fallen leaves on terrace ground
+    // Floating / shedding golden leaves + fallen leaves on terrace ground (2D sine edge fade = 0% mid-air teleport!)
     for (let lf = 0; lf < 26; lf++) {
-      const lx = ((lf * 173 + tSec * (65 + (lf % 3) * 28)) % 980) + 50;
-      const ly = 640 + (((lf * 139 + tSec * 78) % 540));
+      const xPhase = ((((lf * 173 + tSec * (65 + (lf % 3) * 28)) % 980) + 980) % 980) / 980;
+      const yPhase = ((((lf * 139 + tSec * 78) % 540) + 540) % 540) / 540;
+      const lx = xPhase * 980 + 50;
+      const ly = 640 + yPhase * 540;
+      const edgeFade = Math.sin(xPhase * Math.PI) * Math.sin(yPhase * Math.PI);
       ctx.save();
       ctx.translate(lx, ly);
-      ctx.rotate(tSec * 2.1 + lf);
-      ctx.fillStyle = hexAlpha(pal.accentPrimary, 0.85);
+      ctx.rotate(tSec * 2.1 + lf + Math.sin(tSec * 2.8 + lf) * 0.3);
+      ctx.fillStyle = hexAlpha(pal.accentPrimary, 0.85 * edgeFade);
       ctx.beginPath();
       ctx.ellipse(0, 0, 9, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -2645,9 +2662,11 @@ function renderRemainingWorlds(
 
     ctx.save();
     for (let m = 0; m < 28; m++) {
-      const mx = ((m * 211 + tSec * 28) % 980) + 50;
-      const my = 560 + (((m * 167 - tSec * 34) % 580 + 580) % 580);
-      const ma = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * 2.6 + m));
+      const xPhase = ((((m * 211 + tSec * 28) % 980) + 980) % 980) / 980;
+      const yPhase = ((((m * 167 - tSec * 34) % 580) + 580) % 580) / 580;
+      const mx = xPhase * 980 + 50;
+      const my = 560 + yPhase * 580;
+      const ma = (0.25 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * 2.6 + m))) * Math.sin(xPhase * Math.PI) * Math.sin(yPhase * Math.PI);
       ctx.fillStyle = hexAlpha(pal.accentWarm, ma);
       ctx.beginPath();
       ctx.arc(mx, my, 2.0 + (m % 3), 0, Math.PI * 2);
