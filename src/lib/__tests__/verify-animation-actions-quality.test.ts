@@ -40,7 +40,7 @@ import {
   type ActorChoreographyId,
 } from "../sabr-stories-character-rig";
 import { planShotFraming } from "../noor-shot-grammar";
-import { extractVisualCues } from "../noor-cue-engine";
+import { cueEnvelope, extractVisualCues } from "../noor-cue-engine";
 import { renderShaykh3DStoryLayer } from "../shaykh-3d-rig";
 import {
   draw25DAtmosphereLayer,
@@ -62,6 +62,21 @@ import {
 } from "../live-word-animator";
 import { renderTikTok25DCinemaFrame } from "../tiktok-25d-parallax-renderer";
 import { buildTikTokCinemaPlanDeterministic } from "../tiktok-islamic-cinema-director";
+import {
+  drawTanzilDoorwayBarrier,
+  drawTanzilFacelessCharacter,
+  drawTanzilFlipCounter,
+  drawTanzilGenerosityMeterAndCoins,
+} from "../tanzil-vector-style";
+import { drawNurCinemaPack6Scene } from "../nur-pazar-scenes-pack6";
+import { drawNurCinemaPack7Scene } from "../nur-pazar-scenes-pack7";
+import { drawNurCinemaPack8Scene } from "../nur-pazar-scenes-pack8";
+import { drawNurCinemaPack9Scene } from "../nur-pazar-scenes-pack9";
+import { drawNurCinemaPack10Scene } from "../nur-pazar-scenes-pack10";
+import { drawNurCinemaPack11Scene } from "../nur-pazar-scenes-pack11";
+import { drawNurCinemaPack12Scene } from "../nur-pazar-scenes-pack12";
+import { applyCinemaFilmFinish } from "../cinema-film-finish";
+import { build25DAnimationFilter, type CameraMotionPreset } from "../animated-storyboard";
 
 const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "walk_storm", "shield_wind", "walk_suitcase", "sit_bench_wait", "cradle_light",
@@ -1289,7 +1304,174 @@ async function run() {
     );
   }
 
-  // 11. Motion-graphics-renderer 2.5D blueprint actors, templates, drifting_mist & Pack 5/13/14 wrap seams
+  // 11. Verify Tanzil character kinematics/props, Nur Packs 6-12 scroll-wrap continuity,
+  //     Cinema Film Finish smooth bloom ramp, Noor Cue Engine C2 sub-120ms envelopes & Storyboard Ken Burns easing.
+  {
+    const canvas = createCanvas(1080, 1920);
+    const ctx = canvas.getContext("2d");
+    const thumb = createCanvas(180, 320);
+    const tctx = thumb.getContext("2d");
+    const snapThumb = (drawFn: () => void) => {
+      ctx.clearRect(0, 0, 1080, 1920);
+      ctx.fillStyle = "#0F172A";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawFn();
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      return new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    };
+
+    // 11a. Tanzil character robe hem smoothness across walk strideSpread=44 threshold & standing->seated transition
+    let worstTanzilRig = 0;
+    let prevRigSnap = snapThumb(() => {
+      const rig = buildWalkPoseRig(0, { speed: 1 });
+      const sk = computeSkeleton(540, 1134, 1.35, 1, rig);
+      drawTanzilFacelessCharacter(ctx, { sk, rig, x: 540, groundY: 1134, scale: 1.35, facing: 1 });
+    });
+    for (let k = 1; k <= 60; k++) {
+      const curSnap = snapThumb(() => {
+        const rig = buildWalkPoseRig(k / 60, { speed: 1 });
+        const sk = computeSkeleton(540, 1134, 1.35, 1, rig);
+        drawTanzilFacelessCharacter(ctx, { sk, rig, x: 540, groundY: 1134, scale: 1.35, facing: 1 });
+      });
+      worstTanzilRig = Math.max(worstTanzilRig, meanAbsDiff(prevRigSnap, curSnap));
+      prevRigSnap = curSnap;
+    }
+    assert.ok(worstTanzilRig < 1.8, `Expected pop-free Tanzil walk hem/shoe 60fps (< 1.8), got ${worstTanzilRig.toFixed(2)}`);
+
+    // Standing -> seated pelvisDrop sweep across old hard threshold pelvisDrop=35
+    let worstTanzilSeat = 0;
+    let prevSeatSnap = snapThumb(() => {
+      const rig = { ...POSE_STAND_IDLE, pelvisDrop: 0 };
+      const sk = computeSkeleton(540, 1134, 1.35, 1, rig);
+      drawTanzilFacelessCharacter(ctx, { sk, rig, x: 540, groundY: 1134, scale: 1.35, facing: 1 });
+    });
+    for (let k = 1; k <= 60; k++) {
+      const curSnap = snapThumb(() => {
+        const rig = { ...POSE_STAND_IDLE, pelvisDrop: (k / 60) * 45 };
+        const sk = computeSkeleton(540, 1134, 1.35, 1, rig);
+        drawTanzilFacelessCharacter(ctx, { sk, rig, x: 540, groundY: 1134, scale: 1.35, facing: 1 });
+      });
+      worstTanzilSeat = Math.max(worstTanzilSeat, meanAbsDiff(prevSeatSnap, curSnap));
+      prevSeatSnap = curSnap;
+    }
+    assert.ok(worstTanzilSeat < 1.5, `Expected pop-free Tanzil standing->seated hem blend (< 1.5), got ${worstTanzilSeat.toFixed(2)}`);
+
+    // 11b. Tanzil animated props (falling coins + fractional stacks, doorway barrier, split-flap counter)
+    let worstTanzilProps = 0;
+    let prevPropSnap = snapThumb(() => {
+      drawTanzilGenerosityMeterAndCoins(ctx, { cx: 540, groundY: 1134, p: 0, localT: 0 });
+      drawTanzilDoorwayBarrier(ctx, { hingeX: 280, hingeY: 940, liftProgress: 0 });
+      drawTanzilFlipCounter(ctx, { cx: 540, cy: 520, value: 8, flipPhase: 0 });
+    });
+    for (let k = 1; k <= 60; k++) {
+      const u = k / 60;
+      const curSnap = snapThumb(() => {
+        drawTanzilGenerosityMeterAndCoins(ctx, { cx: 540, groundY: 1134, p: u, localT: u * 1.4 });
+        drawTanzilDoorwayBarrier(ctx, { hingeX: 280, hingeY: 940, liftProgress: u });
+        drawTanzilFlipCounter(ctx, { cx: 540, cy: 520, value: 8, flipPhase: u });
+      });
+      worstTanzilProps = Math.max(worstTanzilProps, meanAbsDiff(prevPropSnap, curSnap));
+      prevPropSnap = curSnap;
+    }
+    assert.ok(worstTanzilProps < 2.2, `Expected pop-free Tanzil props 60fps (< 2.2), got ${worstTanzilProps.toFixed(2)}`);
+
+    // 11c. Nur Pazar Packs 6-12 scroll-wrap continuity right across exact modulo boundaries (360 / 620/0.45 / 540)
+    const checkPackScrollWrap = (
+      label: string,
+      drawScene: (worldX: number, tSec: number) => void,
+      startWorldX: number,
+      speedPxPerSec = 180,
+    ) => {
+      let worst = 0;
+      let prevS = snapThumb(() => drawScene(startWorldX, 1.0));
+      for (let k = 1; k <= 45; k++) {
+        const dt = k / 60;
+        const curS = snapThumb(() => drawScene(startWorldX + dt * speedPxPerSec, 1.0 + dt));
+        worst = Math.max(worst, meanAbsDiff(prevS, curS));
+        prevS = curS;
+      }
+      assert.ok(worst < 2.4, `Expected zero scroll-wrap pop in ${label} (< 2.4), got ${worst.toFixed(2)}`);
+      return worst;
+    };
+    const packScrollChecks = [
+      checkPackScrollWrap("Pack6 marina sailboats (wrap @ 1378)", (wx, t) =>
+        drawNurCinemaPack6Scene(ctx, "classic_wooden_sailboat_marina_quay", 1340, wx, t), 1320),
+      checkPackScrollWrap("Pack7 alpine train + cypress (wrap @ 655)", (wx, t) =>
+        drawNurCinemaPack7Scene(ctx, "cypress_stone_villa_promenade_walk", 1340, wx, t), 600),
+      checkPackScrollWrap("Pack7 alpine train dome", (wx, t) =>
+        drawNurCinemaPack7Scene(ctx, "alpine_panoramic_train_observation_dome", 1340, wx, t), 300),
+      checkPackScrollWrap("Pack8 harbor lighthouse (tanh settle)", (wx, t) =>
+        drawNurCinemaPack8Scene(ctx, "harbor_boardwalk_wooden_lighthouse_walk", 1340, wx, t), 3180),
+      checkPackScrollWrap("Pack9 autumn ginkgo (wrap @ 360)", (wx, t) =>
+        drawNurCinemaPack9Scene(ctx, "autumn_ginkgo_golden_avenue_walk", 1340, wx, t), 300),
+      checkPackScrollWrap("Pack10 vienna linden (wrap @ 360)", (wx, t) =>
+        drawNurCinemaPack10Scene(ctx, "vienna_stone_boulevard_linden_trees_walk", 1340, wx, t), 300),
+      checkPackScrollWrap("Pack10 baltic dunes (wrap @ 1067)", (wx, t) =>
+        drawNurCinemaPack10Scene(ctx, "baltic_pine_dune_wooden_boardwalk_walk", 1340, wx, t), 1010),
+      checkPackScrollWrap("Pack11 geneva jetty (wrap @ 360)", (wx, t) =>
+        drawNurCinemaPack11Scene(ctx, "geneva_lakeside_cedar_jetty_alps_walk", 1340, wx, t), 300),
+      checkPackScrollWrap("Pack12 amalfi lemon (wrap @ 360)", (wx, t) =>
+        drawNurCinemaPack12Scene(ctx, "amalfi_lemon_terrace_white_wall_lane_walk", 1340, wx, t), 300),
+      checkPackScrollWrap("Pack12 geneva plane trees (wrap @ 360)", (wx, t) =>
+        drawNurCinemaPack12Scene(ctx, "geneva_lakefront_plane_tree_promenade_walk", 1340, wx, t), 300),
+      checkPackScrollWrap("Pack12 stockholm harbor (wrap @ 360)", (wx, t) =>
+        drawNurCinemaPack12Scene(ctx, "stockholm_waterfront_granite_quay_morning_walk", 1340, wx, t), 300),
+    ];
+    const worstPack6to12 = Math.max(...packScrollChecks);
+
+    // 11d. Cinema Film Finish smooth highlight bloom transition across brightCount 5..28 (no binary pop at 12!)
+    const srcCanvas = createCanvas(1080, 1920);
+    const srcCtx = srcCanvas.getContext("2d");
+    let worstBloomStep = 0;
+    const snapBloomAtRadius = (rad: number) => {
+      srcCtx.fillStyle = "#0A1020";
+      srcCtx.fillRect(0, 0, 1080, 1920);
+      srcCtx.fillStyle = "#FFFFFF";
+      srcCtx.beginPath();
+      srcCtx.arc(540, 620, rad, 0, Math.PI * 2);
+      srcCtx.fill();
+      return snapThumb(() => {
+        ctx.drawImage(srcCanvas as any, 0, 0);
+        applyCinemaFilmFinish(ctx, {
+          frameCanvas: srcCanvas,
+          tSec: 0.0,
+          shotKey: "bloom_test_11d",
+          createOffscreenCanvas: (w, h) => createCanvas(w, h),
+        });
+      });
+    };
+    let prevBloom = snapBloomAtRadius(8);
+    for (let rad = 10; rad <= 46; rad += 2) {
+      const curBloom = snapBloomAtRadius(rad);
+      worstBloomStep = Math.max(worstBloomStep, meanAbsDiff(prevBloom, curBloom));
+      prevBloom = curBloom;
+    }
+    assert.ok(worstBloomStep < 1.2, `Expected smooth Cinema Film Finish bloom ramp (< 1.2), got ${worstBloomStep.toFixed(2)}`);
+
+    // 11e. Noor Cue Engine C2 envelope continuity even on sub-120ms ultra-short word cues
+    const shortCue = [{ kind: "light_bloom" as const, startSec: 1.0, endSec: 1.05, strength: 0.95, word: "нур" }];
+    let maxCueDelta = 0;
+    let prevEnv = cueEnvelope(shortCue, "light_bloom", 0.95);
+    for (let k = 1; k <= 90; k++) {
+      const curEnv = cueEnvelope(shortCue, "light_bloom", 0.95 + k / 60);
+      maxCueDelta = Math.max(maxCueDelta, Math.abs(curEnv - prevEnv));
+      prevEnv = curEnv;
+    }
+    assert.ok(maxCueDelta < 0.25, `Expected continuous C2 short-cue envelope (< 0.25/frame), got ${maxCueDelta.toFixed(3)}`);
+
+    // 11f. Storyboard Ken Burns presets emit cosine ease-in-out (zero linear on/denom velocity slam)
+    const kbPresets: CameraMotionPreset[] = ["push_in", "pull_out", "pan_right", "pan_left", "tilt_up", "push_in_glow"];
+    for (const preset of kbPresets) {
+      const f = build25DAnimationFilter(6.0, preset, false, false);
+      assert.ok(f.includes("cos(PI*min(1,on/"), `Expected cosine ease-in-out in Ken Burns preset ${preset}: ${f}`);
+    }
+
+    console.log(
+      `  • Tanzil rig/props (walk=${worstTanzilRig.toFixed(2)}, seat=${worstTanzilSeat.toFixed(2)}, props=${worstTanzilProps.toFixed(2)}), Nur Packs 6-12 wraps (${worstPack6to12.toFixed(2)}), Film bloom (${worstBloomStep.toFixed(2)}), Short C2 cue (${maxCueDelta.toFixed(3)}) & Ken Burns easing verified ... OK`,
+    );
+  }
+
+  // 12. Motion-graphics-renderer 2.5D blueprint actors, templates, drifting_mist & Pack 13 gondola wrap seam
   {
     const palette = Object.values(MOTION_PALETTES)[0];
     const sampleThumb = (drawFn: () => void) => {

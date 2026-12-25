@@ -224,6 +224,10 @@ export function getTanzilWorldTheme(worldId: TanzilWorldId): TanzilWorldTheme {
 function clamp01(x: number): number {
   return x < 0 ? 0 : x > 1 ? 1 : x;
 }
+function smootherstep(t: number): number {
+  const x = clamp01(t);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -1641,8 +1645,9 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
     const feet = [sk.lFoot, sk.rFoot];
     for (const ft of feet) {
       const distFromFloor = Math.max(0, groundY - ft.y);
-      const contactFactor = clamp01(1 - distFromFloor / (42 * scale));
-      if (contactFactor > 0.05) {
+      const rawContact = clamp01(1 - distFromFloor / (42 * scale));
+      const contactFactor = rawContact * rawContact;
+      if (contactFactor > 0.004) {
         const aoGrad = ctx.createRadialGradient(ft.x, groundY + 2 * scale, 2, ft.x, groundY + 2 * scale, 22 * scale);
         aoGrad.addColorStop(0, `rgba(${shadowRgb}, ${(0.72 * contactFactor).toFixed(3)})`);
         aoGrad.addColorStop(0.6, `rgba(${shadowRgb}, ${(0.28 * contactFactor).toFixed(3)})`);
@@ -1738,7 +1743,11 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
   const spineDY = sk.neck.y - sk.pelvis.y;
   const spineLen = Math.hypot(spineDX, spineDY) || 1;
   const isBowed = rig.torsoLean > 0.95;
-  const isSeated = rig.pelvisDrop >= 35 && !isBowed;
+  const seatedBlend = isBowed ? 0 : smootherstep((rig.pelvisDrop - 16) / 24);
+  const strideSpread = Math.abs(sk.lFoot.x - sk.rFoot.x);
+  const strideHemLift = smootherstep((strideSpread / Math.max(0.001, scale) - 22) / 36) * 16 * scale;
+  const smoothHemDrop = lerp(78 * scale - strideHemLift, 36 * scale, seatedBlend);
+  const smoothHemY = Math.min(groundY - 10 * scale, sk.pelvis.y + smoothHemDrop);
 
   const traceThobePath = () => {
     ctx.beginPath();
@@ -1781,9 +1790,7 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
       const neckRightX = sk.neck.x + nx * shW;
       const neckRightY = sk.neck.y + ny * shW;
 
-      const strideSpread = Math.abs(sk.lFoot.x - sk.rFoot.x);
-      const hemDrop = isSeated ? 36 * scale : strideSpread > 44 * scale ? 62 * scale : 78 * scale;
-      const hemY = Math.min(groundY - 10 * scale, sk.pelvis.y + hemDrop);
+      const hemY = smoothHemY;
       const baseHalfHem = (frontFacing ? 30 : 25 + rig.robeFlare * 11) * scale;
       const hemLeftX = Math.min(sk.pelvis.x - baseHalfHem, Math.min(sk.lKnee.x, sk.rKnee.x) - 10 * scale) + Math.min(0, trailPx);
       const hemRightX = Math.max(sk.pelvis.x + baseHalfHem, Math.max(sk.lKnee.x, sk.rKnee.x) + 10 * scale) + Math.max(0, trailPx);
@@ -1812,6 +1819,12 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
     ctx.lineTo(foot.x, foot.y - 3 * scale);
     ctx.stroke();
 
+    // Subtle C-infinity shin-derived shoe pitch when airborne/striding (0 when planted flat on floor)
+    const airLift = smootherstep((groundY - foot.y) / (18 * scale));
+    const shinDx = foot.x - knee.x;
+    const shinDy = Math.max(8 * scale, foot.y - knee.y);
+    const shoePitch = frontFacing ? 0 : Math.tanh((shinDx / shinDy) * 0.65) * 0.24 * airLift;
+
     ctx.fillStyle = shoeColor;
     ctx.beginPath();
     ctx.ellipse(
@@ -1819,7 +1832,7 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
       foot.y - 1 * scale,
       frontFacing ? shoeRx * 0.85 : shoeRx,
       shoeRy,
-      0,
+      shoePitch,
       0,
       Math.PI * 2,
     );
@@ -1872,21 +1885,22 @@ export function drawTanzilFacelessCharacter(ctx: any, opts: DrawTanzilCharacterO
       ctx.save();
       ctx.globalAlpha = alpha * 0.28;
       ctx.lineWidth = 1.6 * scale;
+      const pleatBotY = Math.min(groundY - 12 * scale, smoothHemY - 4 * scale);
       for (const offsetSign of [-1, 1]) {
         const px0 = sk.chest.x + offsetSign * 9 * scale;
         const pxMid = sk.pelvis.x + offsetSign * 14 * scale + pleatSway * 0.4;
         const pxBot = sk.pelvis.x + offsetSign * (17 + rig.robeFlare * 6) * scale + pleatSway;
         ctx.beginPath();
         ctx.moveTo(px0, sk.chest.y + 24 * scale);
-        ctx.quadraticCurveTo(pxMid, sk.pelvis.y + 28 * scale, pxBot, Math.min(groundY - 12 * scale, sk.pelvis.y + 72 * scale));
+        ctx.quadraticCurveTo(pxMid, lerp(sk.chest.y + 24 * scale, pleatBotY, 0.55), pxBot, pleatBotY);
         ctx.stroke();
       }
-      // Subtle dignified golden woven Qamis/Bisht hem trim line
+      // Subtle dignified golden woven Qamis/Bisht hem trim line locked smoothly to hemY
       if (lit3D) {
         ctx.strokeStyle = lit3D.rimLightColor;
         ctx.globalAlpha = alpha * 0.42;
         ctx.lineWidth = 1.8 * scale;
-        const hemTrimY = Math.min(groundY - 12 * scale, sk.pelvis.y + (isSeated ? 33 : 74) * scale);
+        const hemTrimY = Math.min(groundY - 12 * scale, smoothHemY - 3 * scale);
         ctx.beginPath();
         ctx.moveTo(sk.pelvis.x - 36 * scale, hemTrimY);
         ctx.lineTo(sk.pelvis.x + 36 * scale, hemTrimY);
@@ -2181,40 +2195,56 @@ export function drawTanzilGenerosityMeterAndCoins(
   const leftLabel = (opts.leftLabel || "ДАРЕНИЕ").slice(0, 10).toUpperCase();
   const rightLabel = (opts.rightLabel || "БАРАКА").slice(0, 10).toUpperCase();
 
-  const leftPct = Math.round(easeOutCubic(clamp01(p / 0.85)) * 50);
-  const rightPct = Math.round(easeOutCubic(clamp01((p - 0.12) / 0.82)) * 100);
+  const leftPctFloat = easeOutCubic(clamp01(p / 0.85)) * 50;
+  const rightPctFloat = easeOutCubic(clamp01((p - 0.12) / 0.82)) * 100;
 
   ctx.save();
   ctx.globalAlpha = alpha;
 
-  // Helper: flat-vector gold coin stack
-  const drawCoinStack = (sx: number, baseY: number, count: number) => {
+  // Helper: flat-vector gold coin stack with fractional top-coin settle (0% integer pops!)
+  const drawCoinStack = (sx: number, baseY: number, fractionalCount: number) => {
     const coinW = 40;
     const coinH = 11;
-    for (let i = 0; i < count; i++) {
-      const cy = baseY - i * 8.5;
+    const fullCount = Math.max(0, Math.floor(fractionalCount));
+    const rem = clamp01(fractionalCount - fullCount);
+    const drawSingleCoin = (cy: number, idx: number, scaleK: number, localAlpha: number) => {
+      if (localAlpha <= 0.004 || scaleK <= 0.05) return;
+      ctx.save();
+      ctx.globalAlpha = alpha * localAlpha;
+      const cw = coinW * scaleK;
+      const ch = coinH * scaleK;
       // Side rim
-      ctx.fillStyle = i % 2 === 0 ? "#D1931F" : "#BC7F14";
+      ctx.fillStyle = idx % 2 === 0 ? "#D1931F" : "#BC7F14";
       ctx.beginPath();
-      ctx.ellipse(sx, cy + 4, coinW / 2, coinH / 2, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, cy + 4 * scaleK, cw / 2, ch / 2, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillRect(sx - coinW / 2, cy, coinW, 4);
+      ctx.fillRect(sx - cw / 2, cy, cw, 4 * scaleK);
       // Top gold face
       ctx.fillStyle = "#F9CE4D";
       ctx.beginPath();
-      ctx.ellipse(sx, cy, coinW / 2, coinH / 2, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, cy, cw / 2, ch / 2, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#FFF2A6";
       ctx.beginPath();
-      ctx.ellipse(sx - 5, cy - 1, coinW * 0.22, coinH * 0.22, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx - 5 * scaleK, cy - 1 * scaleK, cw * 0.22, ch * 0.22, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    };
+    for (let i = 0; i < fullCount; i++) {
+      drawSingleCoin(baseY - i * 8.5, i, 1, 1);
+    }
+    if (rem > 0.005) {
+      const eRem = smootherstep(rem);
+      const dropY = lerp(-14, 0, eRem);
+      drawSingleCoin(baseY - fullCount * 8.5 + dropY, fullCount, 0.72 + 0.28 * eRem, eRem);
     }
   };
 
-  // Helper: sleek dark vertical percentage bar with pill label above
-  const drawMeter = (mx: number, topY: number, label: string, pct: number, barColor: string) => {
+  // Helper: sleek dark vertical percentage bar with pill label above (continuous 60fps fill height)
+  const drawMeter = (mx: number, topY: number, label: string, pctFloat: number, barColor: string) => {
     const meterW = 64;
     const meterH = 225;
+    const pctLabel = Math.round(pctFloat);
 
     // Dark pill header badge
     ctx.fillStyle = "#141625";
@@ -2233,7 +2263,7 @@ export function drawTanzilGenerosityMeterAndCoins(
     // Bold percentage counter readout
     ctx.fillStyle = "#FFF7DC";
     ctx.font = '900 28px "SalafiDisplay", "DejaVu Sans", sans-serif';
-    ctx.fillText(`${pct}%`, mx, topY - 22);
+    ctx.fillText(`${pctLabel}%`, mx, topY - 22);
 
     // Translucent dark vertical meter track
     ctx.fillStyle = "rgba(12, 14, 24, 0.72)";
@@ -2243,8 +2273,8 @@ export function drawTanzilGenerosityMeterAndCoins(
     ctx.fill();
     ctx.stroke();
 
-    // Animated glowing fill bar rising from bottom
-    const fillH = Math.max(8, (meterH - 12) * (pct / 100));
+    // Smooth continuous glowing fill bar rising from bottom
+    const fillH = Math.max(8, (meterH - 12) * (clamp01(pctFloat / 100)));
     ctx.fillStyle = barColor;
     roundedRectPath(ctx, mx - meterW / 2 + 6, topY + meterH - 6 - fillH, meterW - 12, fillH, 11);
     ctx.fill();
@@ -2253,21 +2283,25 @@ export function drawTanzilGenerosityMeterAndCoins(
   const leftMx = cx - 225;
   const rightMx = cx + 225;
   const meterTopY = 665;
-  drawMeter(leftMx, meterTopY, leftLabel, leftPct, "#F5C542");
-  drawMeter(rightMx, meterTopY, rightLabel, rightPct, "#34D399");
+  drawMeter(leftMx, meterTopY, leftLabel, leftPctFloat, "#F5C542");
+  drawMeter(rightMx, meterTopY, rightLabel, rightPctFloat, "#34D399");
 
-  // Falling animated golden coins dropping cleanly toward the coin stacks
+  // Falling animated golden coins with parabolic gravity, tumble foreshortening & zero-pop fade edges
   for (let i = 0; i < 8; i++) {
     const f = ((localT * 0.95 + i * 0.14) % 1 + 1) % 1;
+    const fadeEdge = Math.pow(Math.sin(f * Math.PI), 0.45);
     const isRight = i % 2 === 1;
-    const fx = (isRight ? rightMx : leftMx) + Math.sin(i * 3.1) * 46;
-    const fy = lerp(meterTopY + 120, groundY - 25, f);
+    const fx = (isRight ? rightMx : leftMx) + Math.sin(i * 3.1 + f * 1.4) * 44;
+    const fallCurve = 0.22 * f + 0.78 * f * f;
+    const fy = lerp(meterTopY + 115, groundY - 25, fallCurve);
+    const tumbleRy = 3.2 + 4.0 * (0.5 + 0.5 * Math.cos(localT * 5.2 + i * 1.3));
     ctx.save();
+    ctx.globalAlpha = alpha * fadeEdge;
     ctx.translate(fx, fy);
-    ctx.rotate(localT * 3 + i);
+    ctx.rotate(Math.sin(localT * 3.1 + i) * 0.35);
     ctx.fillStyle = "#F9CE4D";
     ctx.beginPath();
-    ctx.ellipse(0, 0, 12, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 12, tumbleRy, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = "#C98B1A";
     ctx.lineWidth = 2;
@@ -2275,9 +2309,9 @@ export function drawTanzilGenerosityMeterAndCoins(
     ctx.restore();
   }
 
-  // Grounded golden coin piles flanking the center action
-  const leftGrowth = 3 + Math.round(p * 4);
-  const rightGrowth = 4 + Math.round(p * 7);
+  // Grounded golden coin piles growing smoothly via fractional coin heights (0% pops!)
+  const leftGrowth = 3 + p * 4;
+  const rightGrowth = 4 + p * 7;
   drawCoinStack(leftMx - 36, groundY - 4, leftGrowth);
   drawCoinStack(leftMx + 8, groundY + 4, leftGrowth + 2);
   drawCoinStack(leftMx + 46, groundY - 2, Math.max(2, leftGrowth - 1));
@@ -2306,7 +2340,10 @@ export function drawTanzilDoorwayBarrier(
   const { hingeX, hingeY } = opts;
   const armLen = opts.armLength ?? 340;
   const lift = clamp01(opts.liftProgress);
-  const angle = lerp(0, -1.32, easeOutCubic(lift));
+  const easedLift = smootherstep(lift);
+  // Subtle critically-damped mechanical settle wave (strictly 0 at lift=0 and lift=1)
+  const settleWave = Math.sin(lift * Math.PI * 2) * 0.022 * lift * (1 - lift);
+  const angle = lerp(0, -1.32, easedLift) - settleWave;
 
   ctx.save();
   ctx.globalAlpha = clamp01(opts.alpha ?? 1);
@@ -2439,13 +2476,16 @@ export function drawTanzilFlipCounter(
     roundedRectPath(ctx, ox - cw / 2 + 2, topY + 2, cw - 4, ch / 2 - 2, 12);
     ctx.fill();
 
-    // Bold crisp white digit
+    // Bold crisp white digit with C2 smooth split-flap compression (no V-cusp snap!)
+    let flipShade = 0;
     ctx.save();
     ctx.translate(ox, topY + ch / 2 + 4);
-    if (animateFlip && flipFrac < 0.25) {
-      // Quick snappy mechanical flap squash-flip effect
-      const sq = Math.abs(Math.cos((flipFrac / 0.25) * Math.PI));
-      ctx.scale(1, Math.max(0.28, sq));
+    if (animateFlip && flipFrac < 0.28) {
+      const u = smootherstep(flipFrac / 0.28);
+      const wave = 0.5 + 0.5 * Math.cos(u * Math.PI * 2);
+      const sq = 0.24 + 0.76 * wave;
+      flipShade = (1 - wave) * 0.32;
+      ctx.scale(1, sq);
     }
     ctx.fillStyle = "#FFFFFF";
     ctx.font = '900 84px "SalafiDisplay", "DejaVu Sans", sans-serif';
@@ -2453,6 +2493,11 @@ export function drawTanzilFlipCounter(
     ctx.textBaseline = "middle";
     ctx.fillText(digit, 0, 0);
     ctx.restore();
+
+    if (flipShade > 0.005) {
+      ctx.fillStyle = `rgba(0, 0, 0, ${flipShade.toFixed(3)})`;
+      ctx.fillRect(ox - cw / 2 + 2, topY + ch / 2, cw - 4, ch / 2 - 2);
+    }
 
     // Mechanical horizontal split hinge crease across middle of tile
     ctx.fillStyle = "#080A0D";

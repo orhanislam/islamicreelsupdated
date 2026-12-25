@@ -212,7 +212,9 @@ export function applyCinemaFilmFinish(
   }
   b135ACtx.putImageData(rawImg, 0, 0);
 
-  if (brightCount > 12) {
+  const bloomU = Math.max(0, Math.min(1, (brightCount - 6) / 18));
+  const bloomWeight = bloomU * bloomU * bloomU * (bloomU * (bloomU * 6 - 15) + 10);
+  if (bloomWeight > 0.004) {
     const b135BCtx = sharedBloom135B.getContext("2d");
     b135BCtx.clearRect(0, 0, 135, 240);
     b135BCtx.filter = "blur(3.2px)";
@@ -228,7 +230,7 @@ export function applyCinemaFilmFinish(
     ctx.filter = "none";
     ctx.imageSmoothingEnabled = true;
     ctx.globalCompositeOperation = "screen";
-    ctx.globalAlpha = native3DSharpMode ? 0.16 : 0.22;
+    ctx.globalAlpha = (native3DSharpMode ? 0.16 : 0.22) * bloomWeight;
     ctx.drawImage(sharedBloom540, 0, 0, 540, 960, 0, 0, W, H);
     ctx.restore();
   }

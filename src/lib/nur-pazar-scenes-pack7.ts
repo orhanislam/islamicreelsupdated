@@ -402,7 +402,17 @@ export function drawNurCinemaPack7Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(70, 520, W - 140, 520);
 
-    const mtnScroll = (tSec * 55) % 480;
+    const cloudScroll = (((tSec * 22) % 520) + 520) % 520;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    for (let c = -1; c <= 3; c++) {
+      const cx = c * 520 - cloudScroll + 120;
+      ctx.beginPath();
+      ctx.ellipse(cx, 615, 92, 22, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 58, 608, 64, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const mtnScroll = (((tSec * 55) % 480) + 480) % 480;
     ctx.fillStyle = "#475569";
     for (let m = -1; m <= 3; m++) {
       const mx = m * 480 - mtnScroll;
@@ -721,14 +731,17 @@ export function drawNurCinemaPack7Scene(
     ctx.fillStyle = "#CBB28B";
     ctx.fillRect(0, floorY - 226, W, 20);
 
-    const treeScroll = ((cameraWorldX * 0.55) % 360 + 360) % 360;
+    const treeScrollRaw = cameraWorldX * 0.55;
+    const baseTreeIdx = Math.floor(treeScrollRaw / 360);
+    const treeScroll = treeScrollRaw - baseTreeIdx * 360;
     for (let i = -1; i <= 4; i++) {
       const tx = i * 360 - treeScroll + 160;
+      const sway = Math.sin(tSec * 1.45 + (i + baseTreeIdx) * 1.35) * 5;
       ctx.fillStyle = "#14532D";
       ctx.beginPath();
       ctx.moveTo(tx - 46, floorY - 226);
-      ctx.quadraticCurveTo(tx - 52, 760, tx, 540);
-      ctx.quadraticCurveTo(tx + 52, 760, tx + 46, floorY - 226);
+      ctx.quadraticCurveTo(tx - 52 + sway * 0.5, 760, tx + sway, 540);
+      ctx.quadraticCurveTo(tx + 52 + sway * 0.5, 760, tx + 46, floorY - 226);
       ctx.closePath();
       ctx.fill();
 
@@ -869,12 +882,17 @@ export function drawNurCinemaPack7Scene(
   ctx.closePath();
   ctx.fill();
 
-  // Turquoise mountain lake water
+  // Turquoise mountain lake water with gentle animated sunlight shimmer
   const lake = ctx.createLinearGradient(0, 1040, 0, floorY);
   lake.addColorStop(0, "#0284C7");
   lake.addColorStop(1, "#0D9488");
   ctx.fillStyle = lake;
   ctx.fillRect(0, 1040, W, floorY - 1040);
+  ctx.fillStyle = "rgba(224, 242, 254, 0.28)";
+  for (let r = 0; r < 9; r++) {
+    const rx = 45 + r * 116 + Math.sin(tSec * 1.45 + r * 1.25) * 16;
+    ctx.fillRect(rx, 1068 + (r % 3) * 44, 58, 4);
+  }
 
   // Scrolling brushed-steel esplanade railing posts grounded flush on floorY
   ctx.fillStyle = "#E2E8F0";
