@@ -632,62 +632,55 @@ function drawGlowMotesLayer(
   const aCore = clamp01(alphaScale * 0.78);
 
   const renderGroup = (wantGold: boolean) => {
+    const xSpan = W + 120;
+    const renderPass = (fillStyle: string, rMult: number) => {
+      ctx.fillStyle = fillStyle;
+      ctx.beginPath();
+      for (let i = 0; i < GLOW_MOTES.length; i++) {
+        const m = GLOW_MOTES[i];
+        const isGold = goldBias ? m.gold || i % 2 === 0 : m.gold;
+        if (isGold !== wantGold) continue;
+        const x =
+          ((((m.x0 + m.vx * tSec + Math.sin(tSec * 0.9 + m.phase) * 26 + parallaxX) % xSpan) +
+            xSpan) %
+            xSpan) -
+          60;
+        const uY = ((((m.y0 + m.vy * tSec) % 1560) + 1560) % 1560) / 1560;
+        const y = uY * 1560 + 200;
+        // Smooth boundary envelope shrinks motes to r=0 before vertical wrap (eliminates y=200/1760 pops)
+        const edgeEnv =
+          Math.sin(Math.min(1, uY / 0.12) * Math.PI * 0.5) *
+          Math.sin(Math.min(1, (1 - uY) / 0.12) * Math.PI * 0.5);
+        const pulse = 0.55 + 0.45 * Math.sin(tSec * 2.1 + m.phase);
+        const r = m.r * rMult * pulse * edgeEnv;
+        if (r < 0.12) continue;
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    };
+
     // Pass 1: Soft outer halo circles
-    ctx.fillStyle = wantGold
-      ? `rgba(244, 196, 88, ${aOuter.toFixed(3)})`
-      : `rgba(185, 215, 248, ${aOuter.toFixed(3)})`;
-    ctx.beginPath();
-    for (let i = 0; i < GLOW_MOTES.length; i++) {
-      const m = GLOW_MOTES[i];
-      const isGold = goldBias ? m.gold || i % 2 === 0 : m.gold;
-      if (isGold !== wantGold) continue;
-      const x =
-        (((m.x0 + m.vx * tSec + Math.sin(tSec * 0.9 + m.phase) * 26 + parallaxX) % W) + W) % W;
-      const y = (((m.y0 + m.vy * tSec) % 1560) + 1560) % 1560 + 200;
-      const pulse = 0.55 + 0.45 * Math.sin(tSec * 2.1 + m.phase);
-      const r = m.r * 3.1 * pulse;
-      ctx.moveTo(x + r, y);
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-    }
-    ctx.fill();
-
+    renderPass(
+      wantGold
+        ? `rgba(244, 196, 88, ${aOuter.toFixed(3)})`
+        : `rgba(185, 215, 248, ${aOuter.toFixed(3)})`,
+      3.1,
+    );
     // Pass 2: Mid glow rings
-    ctx.fillStyle = wantGold
-      ? `rgba(250, 218, 128, ${aMid.toFixed(3)})`
-      : `rgba(215, 232, 255, ${aMid.toFixed(3)})`;
-    ctx.beginPath();
-    for (let i = 0; i < GLOW_MOTES.length; i++) {
-      const m = GLOW_MOTES[i];
-      const isGold = goldBias ? m.gold || i % 2 === 0 : m.gold;
-      if (isGold !== wantGold) continue;
-      const x =
-        (((m.x0 + m.vx * tSec + Math.sin(tSec * 0.9 + m.phase) * 26 + parallaxX) % W) + W) % W;
-      const y = (((m.y0 + m.vy * tSec) % 1560) + 1560) % 1560 + 200;
-      const pulse = 0.55 + 0.45 * Math.sin(tSec * 2.1 + m.phase);
-      const r = m.r * 1.55 * pulse;
-      ctx.moveTo(x + r, y);
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-    }
-    ctx.fill();
-
+    renderPass(
+      wantGold
+        ? `rgba(250, 218, 128, ${aMid.toFixed(3)})`
+        : `rgba(215, 232, 255, ${aMid.toFixed(3)})`,
+      1.55,
+    );
     // Pass 3: Luminous core pinpoints
-    ctx.fillStyle = wantGold
-      ? `rgba(255, 244, 198, ${aCore.toFixed(3)})`
-      : `rgba(242, 248, 255, ${aCore.toFixed(3)})`;
-    ctx.beginPath();
-    for (let i = 0; i < GLOW_MOTES.length; i++) {
-      const m = GLOW_MOTES[i];
-      const isGold = goldBias ? m.gold || i % 2 === 0 : m.gold;
-      if (isGold !== wantGold) continue;
-      const x =
-        (((m.x0 + m.vx * tSec + Math.sin(tSec * 0.9 + m.phase) * 26 + parallaxX) % W) + W) % W;
-      const y = (((m.y0 + m.vy * tSec) % 1560) + 1560) % 1560 + 200;
-      const pulse = 0.55 + 0.45 * Math.sin(tSec * 2.1 + m.phase);
-      const r = m.r * 0.65 * pulse;
-      ctx.moveTo(x + r, y);
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-    }
-    ctx.fill();
+    renderPass(
+      wantGold
+        ? `rgba(255, 244, 198, ${aCore.toFixed(3)})`
+        : `rgba(242, 248, 255, ${aCore.toFixed(3)})`,
+      0.65,
+    );
   };
 
   renderGroup(true);
@@ -714,6 +707,8 @@ function drawDiagonalRainLayer(
   ];
 
   ctx.lineCap = "round";
+  const ySpan = H + 260;
+  const xSpan = W + 460;
   for (let b = 0; b < buckets.length; b++) {
     const bk = buckets[b];
     ctx.strokeStyle = `rgba(214, 230, 250, ${bk.alpha.toFixed(3)})`;
@@ -723,10 +718,10 @@ function drawDiagonalRainLayer(
       const r = RAIN_STREAKS[i];
       if (r.depth < bk.minD || r.depth >= bk.maxD) continue;
       const travel = tSec * r.speed;
-      const rawY = (r.y0 + travel) % (H + 260);
+      const rawY = (((r.y0 + travel) % ySpan) + ySpan) % ySpan;
       const y1 = rawY - 160;
       const rawX = r.x0 + travel * slantX;
-      const x1 = (((rawX % (W + 460)) + (W + 460)) % (W + 460)) - 120;
+      const x1 = (((rawX % xSpan) + xSpan) % xSpan) - 120;
       ctx.moveTo(x1, y1);
       ctx.lineTo(x1 + r.len * slantX, y1 + r.len * slantY);
     }
@@ -751,7 +746,8 @@ function drawDiagonalRainLayer(
       ctx.ellipse(sp.x, sp.y, rx, ry, 0, 0, Math.PI * 2);
 
       if (cyc < 0.5) {
-        const hPop = sp.size * 0.65 * Math.sin((cyc / 0.5) * Math.PI);
+        const sPop = Math.sin((cyc / 0.5) * Math.PI);
+        const hPop = sp.size * 0.65 * sPop * sPop;
         ctx.moveTo(sp.x - rx * 0.4, sp.y);
         ctx.lineTo(sp.x - rx * 0.88, sp.y - hPop);
         ctx.moveTo(sp.x + rx * 0.4, sp.y);
@@ -766,6 +762,7 @@ function drawDiagonalRainLayer(
 function drawWindLeavesLayer(ctx: any, tSec: number, gustStrength = 1): void {
   ctx.save();
   const leafColors = ["#2B781E", "#46A32A", "#D9A441"];
+  const leafYSpan = H + 160;
   for (let i = 0; i < WIND_LEAVES.length; i++) {
     const lf = WIND_LEAVES[i];
     const x =
@@ -1829,7 +1826,8 @@ function drawGrassTufts(
       const bladeH = b.h * 0.78;
       const halfBaseW = Math.min(b.w * 0.28, 7.5);
       const tipX = bx + b.lean * 0.8 + sway;
-      const tipY = b.y - bladeH + Math.abs(sway) * 0.16;
+      // C∞ smooth inextensible bend shortening (eliminates Math.abs(sway) V-cusp jerk at sway=0)
+      const tipY = b.y - bladeH + ((sway * sway) / (Math.hypot(sway, 14) + 14)) * 0.16;
       const ctrlX = bx + (b.lean + sway) * 0.34;
       const ctrlY = b.y - bladeH * 0.62;
 
@@ -1876,11 +1874,12 @@ function drawWorldStormMeadow(
   const driftBack = -tSec * 16;
   const driftMid = -tSec * 28;
   const cloudP = cam.parallaxNormX * 26;
+  const cloudSpan = 1860; // [-390 .. W+390] clears full scale=1.35 scalloped cloud width cleanly off-screen
 
-  drawScallopedStormCloud(ctx, ((760 + driftBack + cloudP) % 1560 + 1560) % 1560 - 240, 1085, 1.35, 1.05, "#23344D", "#152134");
-  drawScallopedStormCloud(ctx, ((180 + driftBack + cloudP) % 1560 + 1560) % 1560 - 240, 1135, 1.25, 0.95, "#1F2F47", "#131D2E");
-  drawScallopedStormCloud(ctx, ((920 + driftMid + cloudP * 1.3) % 1620 + 1620) % 1620 - 260, 1205, 1.15, 0.85, "#263954", "#162338");
-  drawScallopedStormCloud(ctx, ((420 + driftMid + cloudP * 1.3) % 1620 + 1620) % 1620 - 260, 1255, 1.05, 0.82, "#1E2E46", "#111B2B");
+  drawScallopedStormCloud(ctx, (((760 + driftBack + cloudP) % cloudSpan) + cloudSpan) % cloudSpan - 390, 1085, 1.35, 1.05, "#23344D", "#152134");
+  drawScallopedStormCloud(ctx, (((180 + driftBack + cloudP) % cloudSpan) + cloudSpan) % cloudSpan - 390, 1135, 1.25, 0.95, "#1F2F47", "#131D2E");
+  drawScallopedStormCloud(ctx, (((920 + driftMid + cloudP * 1.3) % cloudSpan) + cloudSpan) % cloudSpan - 390, 1205, 1.15, 0.85, "#263954", "#162338");
+  drawScallopedStormCloud(ctx, (((420 + driftMid + cloudP * 1.3) % cloudSpan) + cloudSpan) % cloudSpan - 390, 1255, 1.05, 0.82, "#1E2E46", "#111B2B");
 
   // 3. Distant dark indigo mountain ridge
   ctx.save();

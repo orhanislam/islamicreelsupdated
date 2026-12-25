@@ -447,7 +447,8 @@ async function renderDepthParallax1080pFrames(params: {
   const panDir = params.shotIndex % 2 === 0 ? 1 : -1;
   for (let f = 0; f < frameCount; f++) {
     const t = frameCount > 1 ? f / (frameCount - 1) : 0;
-    const ease = t * t * (3 - 2 * t);
+    // C2 quintic smootherstep: zero velocity AND zero acceleration at shot boundaries!
+    const ease = t * t * t * (t * (t * 6 - 15) + 10);
     // Gentle 100% crisp 1:1 crop dolly across the 2K plate (ZERO upscaling blur!)
     const cropW = Math.round(1188 - ease * 108); // 1188 -> 1080
     const cropH = Math.round((cropW * 16) / 9);

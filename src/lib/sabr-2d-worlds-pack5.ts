@@ -710,7 +710,7 @@ export function renderSabr2DPack5World(
     ctx.fillRect(592, 830, 14, 145);
     ctx.fillRect(774, 840, 14, 135);
 
-    // Animated drifting silver-gold morning fog banks gliding across strait
+    // Animated drifting silver-gold morning fog banks gliding across strait (span > W + 2*440 = zero edge pop)
     for (let f = 0; f < 4; f++) {
       const span = W + 920;
       const fu = wrap01((f * 360 + tSec * (46 + f * 12)) / span);
@@ -850,7 +850,7 @@ export function renderSabr2DPack5World(
       ctx.fill();
     }
 
-    // Drifting sunlit orchard leaves
+    // Drifting sunlit orchard leaves (padded X + sine vertical fade = zero mid-screen pop)
     for (let l = 0; l < 18; l++) {
       const spanX = W + 80;
       const ux = wrap01(seeded01(seed, l * 2) - (tSec * (78 + (l % 4) * 22)) / spanX);
@@ -866,6 +866,7 @@ export function renderSabr2DPack5World(
       ctx.beginPath();
       ctx.ellipse(lx, ly, 13, 6, tSec * 1.4 + l, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
     // Warm earth orchard terrace floor
@@ -960,7 +961,7 @@ export function renderSabr2DPack5World(
       ctx.fill();
     }
 
-    // Illuminated dust motes drifting inside beams
+    // Illuminated dust motes drifting inside beams (2D sine envelope = zero mid-beam pop)
     for (let m = 0; m < 28; m++) {
       const ux = wrap01(seeded01(seed, m * 2) + (tSec * 32) / 660);
       const uy = wrap01(seeded01(seed, m * 2 + 1) - (tSec * (28 + (m % 4) * 9)) / 860);
@@ -1616,7 +1617,7 @@ export function renderSabr2DPack5World(
     ctx.fillStyle = glow;
     ctx.fillRect(0, 560, W, 1020);
 
-    // Rising fountain of 36 golden forge sparks curving upward into the cool night air
+    // Rising fountain of 36 golden forge sparks curving upward into the cool night air (smooth C1 attack+decay)
     for (let s = 0; s < 36; s++) {
       const u = wrap01(tSec * (0.52 + (s % 5) * 0.09) + s / 36);
       const spread = (seeded01(seed, s * 3) - 0.5) * 560;

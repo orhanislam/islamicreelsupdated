@@ -170,6 +170,11 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
   });
 }
 
+function smootherstep01(v: number): number {
+  const x = Math.max(0, Math.min(1, v));
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
 function drawCover(
   ctx: CanvasRenderingContext2D,
   img: CanvasImageSource,
@@ -178,10 +183,8 @@ function drawCover(
   t: number,
   applyZoom = true,
 ) {
-  // Only apply Ken Burns zoom to still photos; keep video frames 1:1 crisp without subpixel jitter
-  const tc = Math.max(0, Math.min(1, t));
-  const te = tc * tc * tc * (tc * (tc * 6 - 15) + 10); // C2 quintic smootherstep
-  const zoom = applyZoom ? 1 + 0.06 * te : 1;
+  // Only apply C2-eased Ken Burns zoom to still photos; keep video frames 1:1 crisp without subpixel jitter
+  const zoom = applyZoom ? 1 + 0.06 * smootherstep01(t) : 1;
   const r = Math.max(W / iw, H / ih) * zoom;
   const w = iw * r;
   const h = ih * r;
@@ -1316,12 +1319,9 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; mim
         const sinceStart = elapsed - activePhrase.start;
         const tillEnd = activePhrase.end - elapsed;
 
-        // Clean instant swap between phrases (no pop-scale or mid-fade flicker)
-        // Only the very first phrase gets a velvety C2 fade-in, and only the very last phrase gets a C2 fade-out.
-        const rawIn = isFirstPhrase ? Math.max(0, Math.min(1, sinceStart / 0.18)) : 1.0;
-        const rawOut = isLastPhrase ? Math.max(0, Math.min(1, tillEnd / 0.18)) : 1.0;
-        const alphaIn = rawIn * rawIn * rawIn * (rawIn * (rawIn * 6 - 15) + 10);
-        const alphaOut = rawOut * rawOut * rawOut * (rawOut * (rawOut * 6 - 15) + 10);
+        // Clean swap between phrases with C2-eased start/end fade-in and fade-out
+        const alphaIn = isFirstPhrase ? smootherstep01(sinceStart / 0.16) : 1.0;
+        const alphaOut = isLastPhrase ? smootherstep01(tillEnd / 0.16) : 1.0;
         const alpha = Math.min(alphaIn, alphaOut);
         const popScale = 1.0;
 
@@ -1413,6 +1413,10 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; mim
               globalIdx + 1 < activePhrase.endWord && wordTimes[globalIdx + 1]
                 ? Math.max(wTiming?.end ?? 0, wordTimes[globalIdx + 1].start)
                 : (wTiming?.end ?? 0);
+            // Smooth C2 attack/release envelope (0.06s attack, 0.08s release) eliminates 1-frame karaoke scale snap!
+            const attackEnv = wTiming ? smootherstep01((elapsed - wTiming.start) / 0.06) : 0;
+            const releaseEnv = wTiming ? smootherstep01((activeEnd + 0.08 - elapsed) / 0.08) : 0;
+            const wordEmphasis = wTiming ? Math.min(attackEnv, releaseEnv) : 0;
             const isActive = Boolean(wTiming && elapsed >= wTiming.start && elapsed < activeEnd + 0.02);
             const isKeyword = !hasBgSegments && HIGHLIGHT_KEYWORDS.test(wordStr);
 
@@ -1420,14 +1424,16 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; mim
             const centerX = cursorX + wordWidth / 2;
 
             ctx.save();
-            if (isActive) {
-              // Active karaoke pop & glow
+            if (wordEmphasis > 0.005) {
+              const wordScale = 1.0 + 0.10 * wordEmphasis;
               ctx.translate(centerX, y);
-              ctx.scale(1.10, 1.10);
+              ctx.scale(wordScale, wordScale);
               ctx.translate(-centerX, -y);
+            }
+            if (isActive) {
               ctx.fillStyle = themeColor;
               ctx.shadowColor = themeColor;
-              ctx.shadowBlur = Math.max(18, activePhrase.fontSize * 0.28);
+              ctx.shadowBlur = Math.max(16, activePhrase.fontSize * (0.22 + 0.08 * wordEmphasis));
             } else if (isKeyword) {
               ctx.fillStyle = themeColor;
             } else {

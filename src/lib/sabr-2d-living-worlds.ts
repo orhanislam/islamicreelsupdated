@@ -2471,12 +2471,17 @@ export function drawWorldOliveCliffDawn(
   const leafColors = ["#E6B84C", "#4E9A68", "#D48C3B"] as const;
   for (let i = 0; i < OLIVE_LEAVES.length; i++) {
     const lf = OLIVE_LEAVES[i];
-    const age = (tSec + lf.phase) % 4.6;
+    const age = (((tSec + lf.phase) % 4.6) + 4.6) % 4.6;
     const x = lf.bx + age * lf.speedX * 1.05 + Math.sin(tSec * 2.15 + lf.phase) * 10;
     if (x > W + 120) continue;
     const y = lf.by + age * lf.speedY + Math.sin(age * 3.8 + lf.phase) * 34;
     const rot = age * lf.spin;
-    const alpha = clamp01(age * 2.5) * clamp01((W + 100 - x) / 160);
+    // Smooth birth, end-of-cycle (before age=4.6 wrap), and right-edge exit fade (0% mid-air pop)
+    const alpha =
+      smoothstep(age / 0.42) *
+      smoothstep((4.6 - age) / 0.55) *
+      smoothstep((W + 100 - x) / 160);
+    if (alpha < 0.008) continue;
 
     ctx.save();
     ctx.globalAlpha = alpha;

@@ -1154,7 +1154,7 @@ export function renderSabr2DPack10World(
       const rx = seeded01(seed, r * 3) * W;
       const speed = 380 + seeded01(seed, r * 3 + 1) * 180;
       const rawY = seeded01(seed, r * 3 + 2) * 900 + tSec * speed;
-      const ry = 560 + (rawY % 820);
+      const ry = 560 + (((rawY % 820) + 820) % 820);
       const fade = Math.sin(((ry - 560) / 820) * Math.PI);
       ctx.globalAlpha = 0.38 * Math.max(0, fade);
       ctx.beginPath();
@@ -1811,7 +1811,7 @@ export function renderSabr2DPack10World(
 
     // Rising parabolic golden embers & forge sparks (smooth cyclic rise with sine fade)
     for (let s = 0; s < 44; s++) {
-      const phase = ((tSec * 0.65 + seeded01(seed, s * 3)) % 1);
+      const phase = (((tSec * 0.65 + seeded01(seed, s * 3)) % 1) + 1) % 1;
       const spreadX = (seeded01(seed, s * 3 + 1) - 0.5) * 620;
       const sx = cx + spreadX * phase;
       const sy = anvilY - 70 - phase * 620 + Math.sin(phase * Math.PI) * -80;
@@ -1987,7 +1987,7 @@ export function renderSabr2DPack10World(
 
     // Expanding concentric calm water ripples radiating from stream impact point
     for (let r = 0; r < 4; r++) {
-      const phase = ((tSec * 0.6 + r * 0.25) % 1);
+      const phase = (((tSec * 0.6 + r * 0.25) % 1) + 1) % 1;
       ctx.strokeStyle = `rgba(224, 242, 254, ${(Math.sin(phase * Math.PI) * 0.72).toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();

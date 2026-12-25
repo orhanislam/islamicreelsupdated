@@ -178,10 +178,11 @@ export function renderSabr2DPack3World(
       ctx.stroke();
     }
 
-    // Expanding turquoise surface ripples
+    // Expanding turquoise surface ripples (smooth C1 attack+decay)
     for (let r = 0; r < 5; r++) {
-      const rp = (tSec * 0.75 + r * 0.2) % 1;
-      ctx.strokeStyle = `rgba(220, 250, 255, ${((1 - rp) * 0.65).toFixed(3)})`;
+      const rp = (((tSec * 0.75 + r * 0.2) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, rp / 0.14) * Math.PI * 0.5) * (1 - rp);
+      ctx.strokeStyle = `rgba(220, 250, 255, ${(ripEnv * 0.65).toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, 1515, 45 + rp * 210, 18 + rp * 74, 0, 0, Math.PI * 2);
@@ -256,12 +257,13 @@ export function renderSabr2DPack3World(
       }
     }
 
-    // Rising golden sand/light motes + dark foreground dunes
+    // Rising golden sand/light motes (smooth sine vertical fade = zero mid-screen teleport)
     for (let m = 0; m < 22; m++) {
       const mx = 110 + seeded01(seed, m * 3 + 1) * 860 + Math.sin(tSec * 1.3 + m) * 26;
-      const my = 1480 - (((seeded01(seed, m * 3 + 2) * 880 + tSec * (58 + (m % 5) * 16)) % 880));
+      const u = (((seeded01(seed, m * 3 + 2) + (tSec * (58 + (m % 5) * 16)) / 880) % 1) + 1) % 1;
+      const my = 1480 - u * 880;
       const mr = 4 + seeded01(seed, m * 3 + 3) * 7;
-      ctx.fillStyle = "rgba(255, 228, 152, 0.78)";
+      ctx.fillStyle = `rgba(255, 228, 152, ${(0.78 * Math.sin(u * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, mr, 0, Math.PI * 2);
       ctx.fill();
@@ -335,8 +337,9 @@ export function renderSabr2DPack3World(
     ctx.fill();
 
     for (let r = 0; r < 6; r++) {
-      const p = (tSec * 0.7 + r * 0.166) % 1;
-      ctx.strokeStyle = `rgba(225, 255, 252, ${((1 - p) * 0.82).toFixed(3)})`;
+      const p = (((tSec * 0.7 + r * 0.166) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, p / 0.14) * Math.PI * 0.5) * (1 - p);
+      ctx.strokeStyle = `rgba(225, 255, 252, ${(ripEnv * 0.82).toFixed(3)})`;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, 1425, 26 + p * 245, 10 + p * 82, 0, 0, Math.PI * 2);
@@ -725,12 +728,13 @@ export function renderSabr2DPack3World(
     ctx.fillRect(0, 680, 285, H - 680);
     ctx.fillRect(W - 285, 680, 285, H - 680);
 
-    // Animated falling water streaks
+    // Animated falling water streaks (smooth sine vertical fade = zero mid-screen teleport)
     for (let s = 0; s < 18; s++) {
       const sx = 305 + (s * 27) % (W - 610);
-      const sy = 675 + (((tSec * (340 + (s % 4) * 55) + s * 97) % 920));
-      ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
-      ctx.fillRect(sx, sy, 8, 110);
+      const u = ((((tSec * (340 + (s % 4) * 55) + s * 97) % 920) + 920) % 920) / 920;
+      const sy = 675 + u * 920;
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.65 * Math.sin(u * Math.PI)).toFixed(3)})`;
+      ctx.fillRect(sx, sy, 8, Math.min(110, 1595 - sy));
     }
 
     // Ancient single-span Ottoman/Balkan stone arch bridge spanning the gorge
@@ -935,12 +939,14 @@ export function renderSabr2DPack3World(
       ctx.fillRect(lx - 16 * lt.s, lt.y + 12 * lt.s, 32 * lt.s, 44 * lt.s);
     }
 
-    // Diagonal evening rain streaks
+    // Diagonal evening rain streaks (padded margins = zero screen-edge pop)
     ctx.strokeStyle = "rgba(186, 218, 255, 0.36)";
     ctx.lineWidth = 3;
     for (let r = 0; r < 28; r++) {
-      const rx = ((seeded01(seed, r * 2) * W + tSec * 120) % W);
-      const ry = ((seeded01(seed, r * 2 + 1) * H + tSec * 780) % H);
+      const spanX = W + 80;
+      const spanY = H + 160;
+      const rx = ((((seeded01(seed, r * 2) * spanX + tSec * 120) % spanX) + spanX) % spanX) - 20;
+      const ry = ((((seeded01(seed, r * 2 + 1) * spanY + tSec * 780) % spanY) + spanY) % spanY) - 80;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 14, ry + 68);
@@ -1213,11 +1219,12 @@ export function renderSabr2DPack3World(
       }
     }
 
-    // Flowing emerald-blue river foreground
+    // Flowing emerald-blue river foreground (span > W + 2*130 = zero edge pop)
     ctx.fillStyle = "#164A5E";
     ctx.fillRect(0, 1380, W, H - 1380);
     for (let r = 0; r < 8; r++) {
-      const rx = ((r * 170 + tSec * 145) % (W + 200)) - 100;
+      const span = W + 320;
+      const rx = ((((r * 170 + tSec * 145) % span) + span) % span) - 160;
       const ry = 1440 + (r % 4) * 95;
       ctx.fillStyle = "rgba(218, 248, 255, 0.38)";
       ctx.fillRect(rx, ry, 130, 8);
@@ -1266,13 +1273,16 @@ export function renderSabr2DPack3World(
     ctx.closePath();
     ctx.fill();
 
-    // Drifting golden autumn leaves floating across air & rippling the pool
+    // Drifting golden autumn leaves floating across air & rippling the pool (sine vertical fade = zero mid-screen pop)
     for (let l = 0; l < 16; l++) {
-      const lx = ((seeded01(seed, l * 3) * (W + 160) + tSec * (68 + (l % 4) * 22)) % (W + 160)) - 80;
-      const ly = 720 + ((seeded01(seed, l * 3 + 1) * 1050 + tSec * 52) % 1050);
+      const spanX = W + 160;
+      const lx = ((((seeded01(seed, l * 3) * spanX + tSec * (68 + (l % 4) * 22)) % spanX) + spanX) % spanX) - 80;
+      const uY = (((seeded01(seed, l * 3 + 1) + (tSec * 52) / 1050) % 1) + 1) % 1;
+      const ly = 720 + uY * 1050;
       ctx.save();
       ctx.translate(lx, ly);
       ctx.rotate(tSec * 1.6 + l);
+      ctx.globalAlpha = Math.sin(uY * Math.PI);
       ctx.fillStyle = l % 2 === 0 ? "#F4B04F" : "#D66832";
       ctx.beginPath();
       ctx.ellipse(0, 0, 18, 8, 0, 0, Math.PI * 2);
@@ -1341,8 +1351,9 @@ export function renderSabr2DPack3World(
     ctx.fillRect(0, 1380, W, H - 1380);
 
     for (let c = 0; c < 7; c++) {
-      const u = (tSec * 0.65 + c * 0.14) % 1;
-      ctx.strokeStyle = `rgba(176, 255, 236, ${((1 - u) * 0.62).toFixed(3)})`;
+      const u = (((tSec * 0.65 + c * 0.14) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.strokeStyle = `rgba(176, 255, 236, ${(ripEnv * 0.62).toFixed(3)})`;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.ellipse(W * 0.5 + swayX * 0.4, 1540, 60 + u * 360, 22 + u * 115, 0, 0, Math.PI * 2);
@@ -1513,8 +1524,10 @@ export function renderSabr2DPack3World(
     ctx.fill();
 
     for (let f = 0; f < 34; f++) {
-      const fx = ((seeded01(seed, f * 2) * W + Math.sin(tSec * 1.3 + f) * 42) + W) % W;
-      const fy = ((seeded01(seed, f * 2 + 1) * H + tSec * (95 + (f % 4) * 28)) % H);
+      const spanX = W + 40;
+      const spanY = H + 40;
+      const fx = ((((seeded01(seed, f * 2) * spanX + Math.sin(tSec * 1.3 + f) * 42) % spanX) + spanX) % spanX) - 20;
+      const fy = ((((seeded01(seed, f * 2 + 1) * spanY + tSec * (95 + (f % 4) * 28)) % spanY) + spanY) % spanY) - 20;
       ctx.fillStyle = "rgba(245, 250, 255, 0.82)";
       ctx.beginPath();
       ctx.arc(fx, fy, 4 + (f % 3) * 2.2, 0, Math.PI * 2);
@@ -1534,9 +1547,10 @@ export function renderSabr2DPack3World(
     ]);
     ctx.save();
 
-    // Rising Fajr horizon glow & drifting morning mist ribbons
+    // Rising Fajr horizon glow & drifting morning mist ribbons (span > W + 2*320px = zero edge pop)
     for (let m = 0; m < 3; m++) {
-      const mx = ((tSec * (48 + m * 18) + m * 320) % (W + 400)) - 200;
+      const span = W + 700;
+      const mx = ((((tSec * (48 + m * 18) + m * 320) % span) + span) % span) - 350;
       const my = 960 + m * 90;
       ctx.fillStyle = "rgba(255, 214, 158, 0.24)";
       ctx.beginPath();
@@ -1623,11 +1637,12 @@ export function renderSabr2DPack3World(
     ctx.fill();
     ctx.stroke();
 
-    // Drifting golden stone/light shards ascending in the beam
+    // Drifting golden stone/light shards ascending in the beam (sine vertical fade = zero mid-beam teleport)
     for (let s = 0; s < 16; s++) {
       const sx = W * 0.5 + (seeded01(seed, s * 2) - 0.5) * (partOpen * 2.4);
-      const sy = 1500 - (((seeded01(seed, s * 2 + 1) * 860 + tSec * 120) % 860));
-      ctx.fillStyle = "#FFE69C";
+      const u = (((seeded01(seed, s * 2 + 1) + (tSec * 120) / 860) % 1) + 1) % 1;
+      const sy = 1500 - u * 860;
+      ctx.fillStyle = `rgba(255, 230, 156, ${Math.sin(u * Math.PI).toFixed(3)})`;
       ctx.fillRect(sx, sy, 12, 12);
     }
     ctx.restore();
@@ -1681,10 +1696,11 @@ export function renderSabr2DPack3World(
     ctx.fill();
 
     for (let e = 0; e < 18; e++) {
-      const u = (tSec * 0.6 + e * 0.055) % 1;
+      const u = (((tSec * 0.6 + e * 0.055) % 1) + 1) % 1;
       const ex = W * 0.5 + Math.sin(u * 6 + e) * (40 + u * 150);
       const ey = 1520 - u * 540;
-      ctx.fillStyle = `rgba(255, 206, 108, ${((1 - u) * 0.9).toFixed(3)})`;
+      const emberEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.fillStyle = `rgba(255, 206, 108, ${(emberEnv * 0.9).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(ex, ey, 5 * (1 - u * 0.5), 0, Math.PI * 2);
       ctx.fill();
@@ -1833,11 +1849,14 @@ export function renderSabr2DPack3World(
     }
   }
 
-  // Floating sunlit dust motes drifting through the volumetric window beams
+  // Floating sunlit dust motes drifting through the volumetric window beams (2D sine fade = zero mid-screen pop)
   for (let d = 0; d < 24; d++) {
-    const dx = 180 + ((seeded01(seed, d * 2) * 720 + shiftX + tSec * 32) % 720);
-    const dy = 740 + ((seeded01(seed, d * 2 + 1) * 960 + tSec * 44) % 960);
-    ctx.fillStyle = "rgba(255, 240, 186, 0.78)";
+    const uX = (((seeded01(seed, d * 2) + (shiftX + tSec * 32) / 720) % 1) + 1) % 1;
+    const uY = (((seeded01(seed, d * 2 + 1) + (tSec * 44) / 960) % 1) + 1) % 1;
+    const dx = 180 + uX * 720;
+    const dy = 740 + uY * 960;
+    const alpha = 0.78 * Math.sin(uX * Math.PI) * Math.sin(uY * Math.PI);
+    ctx.fillStyle = `rgba(255, 240, 186, ${alpha.toFixed(3)})`;
     ctx.beginPath();
     ctx.arc(dx, dy, 4 + (d % 3) * 2, 0, Math.PI * 2);
     ctx.fill();

@@ -208,7 +208,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
     }
   }
 
-  const cueLocalFrame = activeCue ? Math.max(0, Math.round((tSec - activeCue.startSec) * fps)) : 0;
+  const cueLocalFrame = activeCue ? Math.max(0, (tSec - activeCue.startSec) * fps) : 0;
   const cueEnter = spring({
     frame: cueLocalFrame,
     fps,
@@ -302,7 +302,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
         (() => {
           const qStart = quranIntro.startSec ?? 0;
           const qEnd = quranIntro.endSec ?? qStart + 2.5;
-          const qLocalF = Math.max(0, Math.round((tSec - qStart) * fps));
+          const qLocalF = Math.max(0, (tSec - qStart) * fps);
           const qEnter = spring({
             frame: qLocalF,
             fps,
@@ -352,6 +352,14 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
           );
         })()
       ) : activeCue ? (
+        (() => {
+          const cueRem = Math.max(0, activeCue.endSec - tSec);
+          const cueExitLinear = interpolate(cueRem, [0, 0.11], [0, 1], {
+            extrapolateLeft: "clamp",
+            extrapolateRight: "clamp",
+          });
+          const cueExitSmooth = cueExitLinear * cueExitLinear * (3 - 2 * cueExitLinear);
+          return (
         <div
           style={{
             position: "absolute",
@@ -373,13 +381,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               alignItems: "center",
               gap: 10,
               transformStyle: "preserve-3d",
-              opacity:
-                Math.min(1, cueEnter * 1.15) *
-                interpolate(Math.max(0, activeCue.endSec - tSec), [0, 0.08], [0.25, 1], {
-                  extrapolateLeft: "clamp",
-                  extrapolateRight: "clamp",
-                }),
-              transform: `translateY(${cueTranslateY}px) translateZ(${cueTranslateZ}px) rotateX(${cueRotateX}deg) rotateY(${Math.sin(tSec * 1.1) * 2.4}deg)`,
+              opacity: Math.min(1, cueEnter * 1.15) * cueExitSmooth,
+              transform: `translateY(${cueTranslateY - (1 - cueExitSmooth) * 10}px) translateZ(${cueTranslateZ}px) rotateX(${cueRotateX}deg) rotateY(${Math.sin(tSec * 1.1) * 2.4}deg)`,
             }}
           >
             {(() => {
@@ -410,7 +413,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                           : activeCue.words.length <= 1;
                       const wordLocalF =
                         isActive && wMeta
-                          ? Math.max(0, Math.round((tSec - wMeta.startSec) * fps))
+                          ? Math.max(0, (tSec - wMeta.startSec) * fps)
                           : 0;
                       // Smooth 0.14s release decay after word ends so popZ & scale glide back instead of 1-frame snapping!
                       const releaseTail =
@@ -454,6 +457,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             })()}
           </div>
         </div>
+          );
+        })()
       ) : null}
     </AbsoluteFill>
   );

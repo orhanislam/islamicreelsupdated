@@ -45,23 +45,21 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
   }
 
   const startFrame = Math.floor(activeBeat.startSec * fps);
-  const beatDurFrames = Math.max(15, Math.round(activeBeat.durationSec * fps));
+  const exactEndFrame = Math.max(startFrame + 15, Math.round(activeBeat.endSec * fps));
+  const beatDurFrames = Math.max(15, exactEndFrame - startFrame);
   const localFrame = Math.max(0, frame - startFrame);
-  const framesToBeatEnd = Math.max(0, beatDurFrames - localFrame);
+  const framesToBeatEnd = Math.max(0, exactEndFrame - frame);
 
-  // Soft 6-frame C2 velvet dip bridge between consecutive beats (0 extra WebGL contexts!)
+  // C2 quintic smootherstep velvet dip bridge symmetrically aligned to exact beat cut boundaries (0 extra WebGL contexts!)
   const fadeHalfFrames = Math.max(4, Math.round(fps * 0.1));
-  const smoother = (x: number) => {
-    const c = Math.max(0, Math.min(1, x));
-    return c * c * c * (c * (c * 6 - 15) + 10);
+  const smootherInv = (u: number) => {
+    const c = Math.max(0, Math.min(1, u));
+    return 1 - c * c * c * (c * (c * 6 - 15) + 10);
   };
-  const enterDip =
-    activeBeatIdx > 0 && localFrame < fadeHalfFrames
-      ? 1 - smoother(localFrame / fadeHalfFrames)
-      : 0;
+  const enterDip = activeBeatIdx > 0 && localFrame < fadeHalfFrames ? smootherInv(localFrame / fadeHalfFrames) : 0;
   const exitDip =
     activeBeatIdx < beats.length - 1 && framesToBeatEnd < fadeHalfFrames
-      ? 1 - smoother(framesToBeatEnd / fadeHalfFrames)
+      ? smootherInv(framesToBeatEnd / fadeHalfFrames)
       : 0;
   const beatBridgeAlpha = Math.max(enterDip, exitDip) * 0.58;
 

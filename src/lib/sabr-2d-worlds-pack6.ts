@@ -530,6 +530,7 @@ export function renderSabr2DPack6World(
       ctx.beginPath();
       ctx.ellipse(cx, floorY - 87, rx, 6, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
     }
 
     // Cobblestone mountain trail floor
@@ -1927,8 +1928,7 @@ export function renderSabr2DPack6World(
     ctx.save();
     const revive = Math.min(1, 0.18 + progress01 * 0.82);
 
-    // Gentle golden-silver rain streaks
-    ctx.strokeStyle = "rgba(224, 247, 250, 0.52)";
+    // Gentle golden-silver rain streaks (smooth sine vertical fade = zero mid-screen pop)
     ctx.lineWidth = 3;
     for (let r = 0; r < 28; r++) {
       const rx = seeded01(seed, r * 3) * W;
