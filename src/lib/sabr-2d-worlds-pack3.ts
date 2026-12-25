@@ -584,12 +584,13 @@ export function renderSabr2DPack3World(
     ctx.closePath();
     ctx.fill();
 
-    // Animated water shimmer bands sliding down the wadi
+    // Animated water shimmer bands sliding down the wadi (C∞ sine fade = 0% wrap pop or midpoint cusp!)
     for (let w = 0; w < 9; w++) {
-      const u = ((tSec * 0.55 + w * 0.11) % 1);
+      const u = (((tSec * 0.55 + w * 0.11) % 1) + 1) % 1;
       const wy = 1210 + u * 680;
       const wx = W * 0.5 + Math.sin(u * Math.PI * 2) * 140;
-      ctx.fillStyle = `rgba(224, 252, 255, ${((1 - Math.abs(u - 0.5) * 1.6) * 0.65).toFixed(3)})`;
+      const alpha = Math.sin(u * Math.PI) * 0.65;
+      ctx.fillStyle = `rgba(224, 252, 255, ${alpha.toFixed(3)})`;
       ctx.fillRect(wx - 45 - u * 60, wy, 90 + u * 120, 8);
     }
 
@@ -1452,9 +1453,9 @@ export function renderSabr2DPack3World(
     ctx.fillRect(0, 1220, W, H - 1220);
 
     for (let t = 0; t < 6; t++) {
-      const u = (tSec * 0.42 + t * 0.166) % 1;
+      const u = (((tSec * 0.42 + t * 0.166) % 1) + 1) % 1;
       const ty = 1240 + u * 640;
-      const fadeEnv = Math.min(1, u / 0.16) * (1 - u);
+      const fadeEnv = Math.sin(u * Math.PI) * (1 - u * 0.35);
       ctx.strokeStyle = `rgba(232, 246, 255, ${(fadeEnv * 0.72).toFixed(3)})`;
       ctx.lineWidth = 5 + u * 6;
       ctx.beginPath();
@@ -1734,12 +1735,13 @@ export function renderSabr2DPack3World(
     ctx.fillStyle = streamG;
     ctx.fillRect(0, 1040, W, H - 1040);
 
-    // Animated white-water current ribbons rushing past stones
+    // Animated white-water current ribbons rushing past stones (C∞ sine fade = 0% wrap pop or midpoint cusp!)
     for (let c = 0; c < 14; c++) {
-      const u = (tSec * 0.75 + c * 0.07) % 1;
+      const u = (((tSec * 0.75 + c * 0.07) % 1) + 1) % 1;
       const cy = 1060 + u * 820;
       const cx = 180 + ((c * 137) % 720) + Math.sin(u * 5 + c) * 42;
-      ctx.strokeStyle = `rgba(224, 252, 255, ${((1 - Math.abs(u - 0.5)) * 0.55).toFixed(3)})`;
+      const ribbonAlpha = Math.sin(u * Math.PI) * 0.55;
+      ctx.strokeStyle = `rgba(224, 252, 255, ${ribbonAlpha.toFixed(3)})`;
       ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.moveTo(cx, cy);

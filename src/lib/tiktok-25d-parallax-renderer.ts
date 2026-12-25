@@ -1354,11 +1354,12 @@ function renderSceneRainStormMercy(
   ];
   const slantX = -0.18;
   const rainSpanY = 2120;
-  for (const rp of rainPlanes) {
-    ctx.strokeStyle = hexAlpha(pal.specularHighlight, rp.alpha);
+  const drawRainRange = (rp: (typeof rainPlanes)[number], startIdx: number, endIdx: number, alpha: number) => {
+    if (alpha <= 0.004 || endIdx <= startIdx) return;
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, alpha);
     ctx.lineWidth = rp.width;
     ctx.beginPath();
-    for (let i = 0; i < rp.baseCount; i++) {
+    for (let i = startIdx; i < endIdx; i++) {
       const seedX = (i * 293 + 67) % 1280;
       const seedY = (i * 419 + 113) % 1980;
       const y = ((((seedY + tSec * rp.speed) % rainSpanY) + rainSpanY) % rainSpanY) - 120;
@@ -1367,22 +1368,11 @@ function renderSceneRainStormMercy(
       ctx.lineTo(x + rp.len * slantX, y + rp.len);
     }
     ctx.stroke();
-
-    // Smooth continuous fade-in for cue-boosted extra rain streaks (0% integer count popping!)
-    const extraAlpha = smoother01(rainCue) * rp.alpha;
-    if (extraAlpha > 0.005) {
-      ctx.strokeStyle = hexAlpha(pal.specularHighlight, extraAlpha);
-      ctx.beginPath();
-      for (let i = rp.baseCount; i < rp.baseCount + rp.extraCount; i++) {
-        const seedX = (i * 293 + 67) % 1280;
-        const seedY = (i * 419 + 113) % 1980;
-        const y = ((((seedY + tSec * rp.speed) % rainSpanY) + rainSpanY) % rainSpanY) - 120;
-        const x = ((seedX + y * slantX - rig.camPanX * 0.4) % 1240 + 1240) % 1240 - 80;
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + rp.len * slantX, y + rp.len);
-      }
-      ctx.stroke();
-    }
+  };
+  for (const rp of rainPlanes) {
+    drawRainRange(rp, 0, rp.baseCount, rp.alpha);
+    // Smoothly fade extra storm drops by C2 smoother01(rainCue) instead of discrete Math.round(rainCue * N) popping!
+    drawRainRange(rp, rp.baseCount, rp.baseCount + rp.extraCount, rp.alpha * smoother01(rainCue));
   }
 
   // Live Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`) with smooth sine bloom

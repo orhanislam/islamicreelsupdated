@@ -3552,17 +3552,17 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         4,
       );
 
-      // Decorative geometric gold border + central Rub el-Hizb rosette (smooth fade & de Casteljau reveal = 0 pops!)
+      // Decorative geometric gold border + central Rub el-Hizb rosette (C2 quintic fade & de Casteljau reveal = 0 pops!)
       const borderU = clamp01Num((halfH - 46) / 24);
       if (borderU > 0.002) {
-        const borderEase = borderU * borderU * (3 - 2 * borderU);
+        const borderEase = smoothstepNum(borderU);
         ctx.strokeStyle = `rgba(186, 136, 46, ${(0.65 * borderEase).toFixed(3)})`;
         ctx.lineWidth = 2.8;
         ctx.strokeRect(-114, -halfH + 24, 228, Math.max(12, halfH * 2 - 48));
 
         const rosU = clamp01Num((u - 0.30) / 0.22);
         if (rosU > 0.002) {
-          const rosEase = rosU * rosU * (3 - 2 * rosU);
+          const rosEase = smoothstepNum(rosU);
           ctx.save();
           ctx.translate(0, -halfH + 54);
           ctx.scale(rosEase, rosEase);
@@ -3581,7 +3581,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           const roomU = clamp01Num((halfH - 28 - ly) / 22);
           const lineProg = clamp01Num(u * 4 - i) * roomU;
           if (lineProg <= 0.002) continue;
-          const lp = lineProg * lineProg * (3 - 2 * lineProg);
+          const lp = smoothstepNum(lineProg);
           // Quadratic de Casteljau progressive draw from (-84, ly) through (0, ly-5) to (84, ly)
           const p0x = -84, p0y = ly;
           const p1x = 0, p1y = ly - 5;
@@ -3592,7 +3592,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           const q1y = lerpNum(p1y, p2y, lp);
           const bx = lerpNum(q0x, q1x, lp);
           const by = lerpNum(q0y, q1y, lp);
-          ctx.strokeStyle = `rgba(186, 136, 46, ${(0.65 * borderEase * Math.min(1, lp / 0.18)).toFixed(3)})`;
+          ctx.strokeStyle = `rgba(186, 136, 46, ${(0.65 * borderEase * smoothstepNum(lp / 0.18)).toFixed(3)})`;
           ctx.beginPath();
           ctx.moveTo(p0x, p0y);
           ctx.quadraticCurveTo(q0x, q0y, bx, by);
