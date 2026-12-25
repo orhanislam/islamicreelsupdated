@@ -1926,17 +1926,17 @@ export function renderSabr2DPack5World(
     const cy = 1120;
     const rad = 310;
 
-    // Sweeping diagonal golden light wave polishing from bottom-left to top-right
-    const sweep = (tSec * 0.42) % 1;
-    const polishLineY = cy + 360 - sweep * 720;
+    // Monotonic beat-driven polishing from bottom to top (0% modulo wrap snap!) + soft continuous golden sheen wave
+    const polishP = 0.08 + 0.88 * (progress01 * progress01 * (3 - 2 * progress01));
+    const polishLineY = cy + rad * 1.06 - polishP * (rad * 2.12);
 
-    // Outer radiance behind shield
-    const bgGlow = ctx.createRadialGradient(cx, cy, 40, cx, cy, 450 * pulse);
-    bgGlow.addColorStop(0, "rgba(255, 230, 156, 0.56)");
+    // Outer radiance behind shield (grows warmer as rust dissolves away)
+    const bgGlow = ctx.createRadialGradient(cx, cy, 40, cx, cy, (410 + polishP * 75) * pulse);
+    bgGlow.addColorStop(0, `rgba(255, 230, 156, ${(0.40 + polishP * 0.24).toFixed(3)})`);
     bgGlow.addColorStop(1, "rgba(255, 230, 156, 0)");
     ctx.fillStyle = bgGlow;
     ctx.beginPath();
-    ctx.arc(cx, cy, 450 * pulse, 0, Math.PI * 2);
+    ctx.arc(cx, cy, (410 + polishP * 75) * pulse, 0, Math.PI * 2);
     ctx.fill();
 
     // Base brilliant mirror-polished golden-silver octagonal girih shield
@@ -1958,17 +1958,36 @@ export function renderSabr2DPack5World(
     drawNPointStarPath(ctx, cx, cy, 8, rad * 0.68, rad * 0.36, tSec * 0.25);
     ctx.stroke();
 
-    // Dark matte oxidized rust layer above polishLineY being dissolved away
-    ctx.fillStyle = "#3E2318";
-    ctx.fillRect(cx - rad, cy - rad, rad * 2, Math.max(0, polishLineY - (cy - rad)));
+    // Continuous sine-enveloped specular sheen gliding smoothly across polished surface
+    const sheenPhase = ((tSec * 0.36) % 1 + 1) % 1;
+    const sheenAlpha = Math.sin(sheenPhase * Math.PI) * 0.38;
+    const sheenY = cy + rad - sheenPhase * rad * 2;
+    if (sheenAlpha > 0.01) {
+      const sheenG = ctx.createLinearGradient(0, sheenY - 52, 0, sheenY + 52);
+      sheenG.addColorStop(0, "rgba(255, 255, 240, 0)");
+      sheenG.addColorStop(0.5, `rgba(255, 255, 240, ${sheenAlpha.toFixed(3)})`);
+      sheenG.addColorStop(1, "rgba(255, 255, 240, 0)");
+      ctx.fillStyle = sheenG;
+      ctx.fillRect(cx - rad, sheenY - 52, rad * 2, 104);
+    }
 
-    // Bright incandescent golden polishing wavefront line
-    const waveG = ctx.createLinearGradient(0, polishLineY - 36, 0, polishLineY + 36);
-    waveG.addColorStop(0, "rgba(255, 248, 210, 0)");
-    waveG.addColorStop(0.5, "rgba(255, 248, 210, 0.96)");
-    waveG.addColorStop(1, "rgba(255, 248, 210, 0)");
-    ctx.fillStyle = waveG;
-    ctx.fillRect(cx - rad, polishLineY - 36, rad * 2, 72);
+    // Dark matte oxidized rust layer above polishLineY dissolving smoothly upward
+    const rustHeight = Math.max(0, polishLineY - (cy - rad));
+    if (rustHeight > 0.5) {
+      ctx.fillStyle = "#3E2318";
+      ctx.fillRect(cx - rad, cy - rad, rad * 2, rustHeight);
+    }
+
+    // Bright incandescent golden polishing wavefront line (fades gently at top edge)
+    const waveAlpha = Math.sin(Math.max(0, Math.min(1, (polishP - 0.04) / 0.94)) * Math.PI) * 0.96;
+    if (waveAlpha > 0.02) {
+      const waveG = ctx.createLinearGradient(0, polishLineY - 38, 0, polishLineY + 38);
+      waveG.addColorStop(0, "rgba(255, 248, 210, 0)");
+      waveG.addColorStop(0.5, `rgba(255, 248, 210, ${waveAlpha.toFixed(3)})`);
+      waveG.addColorStop(1, "rgba(255, 248, 210, 0)");
+      ctx.fillStyle = waveG;
+      ctx.fillRect(cx - rad, polishLineY - 38, rad * 2, 76);
+    }
     ctx.restore();
 
     ctx.strokeStyle = "#FDE68A";

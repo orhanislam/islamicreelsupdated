@@ -1128,9 +1128,10 @@ function buildSunnahSalahPose(
       kf = SALAH_KF_SUJOOD;
     }
   } else if (action === "salah_jalsah") {
-    // Rise calmly from Sujood into Sunnah Iftirash Jalsah / Tashahhud sitting with tranquil tuma'ninah
-    if (beat < 0.32) {
-      kf = blendSalahKeyframes(SALAH_KF_SUJOOD, SALAH_KF_JALSAH, rangeT(beat, 0.0, 0.32), 8);
+    // Rise calmly from Sujood into Sunnah Iftirash Jalsah / Tashahhud sitting with unhurried waqar & tuma'ninah
+    if (beat < 0.46) {
+      const u = smootherstep(clamp01(beat / 0.46));
+      kf = blendSalahKeyframes(SALAH_KF_SUJOOD, SALAH_KF_JALSAH, u, 10);
     } else {
       kf = SALAH_KF_JALSAH;
     }
@@ -1508,26 +1509,27 @@ function buildActionPose(
     // 6. STAND_HUMBLE: Reverent Qiyam stance with folded chest hands & smooth breath sway
     // ------------------------------------------------------------------------
     case "stand_humble": {
-      const arrive = rangeT(beat, 0.0, 0.26);
-      const sway = Math.sin(t * 1.15) * 0.022;
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 2 - Math.sin(t * 1.85) * 1.4);
+      const arrive = smootherstep(clamp01(beat / 0.34));
+      const settleBreath = Math.sin(t * 1.65);
+      const sway = Math.sin(t * 1.15) * 0.028;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 3 - arrive * 2.2 - settleBreath * 1.8);
       pose = {
-        pelvis: { x: Math.sin(t * 0.85) * 3.0, y: pelvisY },
-        lowerSpineAngle: 0.015 + sway * 0.55,
-        upperSpineAngle: lerp(0.01, 0.06, arrive) + breath * 0.02 + sway,
-        headAngle: lerp(0.06, 0.21, arrive) + breath * 0.022 + voicePulse * 0.036,
-        backThighAngle: 0.055 + sway * 0.4,
-        backShinAngle: -0.055 - sway * 0.4,
-        frontThighAngle: 0.02 + sway * 0.3,
-        frontShinAngle: -0.02 - sway * 0.3,
+        pelvis: { x: lerp(-6, 0, arrive) + Math.sin(t * 0.95) * 3.8, y: pelvisY },
+        lowerSpineAngle: lerp(0.05, 0.015, arrive) + sway * 0.6,
+        upperSpineAngle: lerp(0.09, 0.055, arrive) + breath * 0.025 + sway,
+        headAngle: lerp(0.05, 0.23, arrive) + breath * 0.028 + voicePulse * 0.042,
+        backThighAngle: 0.06 + sway * 0.45,
+        backShinAngle: -0.06 - sway * 0.45,
+        frontThighAngle: 0.025 + sway * 0.35,
+        frontShinAngle: -0.025 - sway * 0.35,
         backFootPitch: 0.0,
         frontFootPitch: 0.0,
-        backUpperArmAngle: lerp(-0.08, -0.02, arrive) + breath * 0.016,
-        backForearmAngle: lerp(1.18, 1.62, arrive) + breath * 0.026,
-        frontUpperArmAngle: lerp(-0.12, -0.06, arrive) + breath * 0.016,
-        frontForearmAngle: lerp(1.12, 1.56, arrive) + breath * 0.026 + voicePulse * 0.028,
-        backForearmScale: lerp(0.62, 0.42, arrive),
-        frontForearmScale: lerp(0.6, 0.4, arrive),
+        backUpperArmAngle: lerp(-0.14, -0.01, arrive) + breath * 0.022,
+        backForearmAngle: lerp(0.88, 1.64, arrive) + breath * 0.032,
+        frontUpperArmAngle: lerp(-0.18, -0.05, arrive) + breath * 0.022,
+        frontForearmAngle: lerp(0.82, 1.58, arrive) + breath * 0.032 + voicePulse * 0.034,
+        backForearmScale: lerp(0.76, 0.42, arrive),
+        frontForearmScale: lerp(0.74, 0.40, arrive),
         hipStaggerX: 5,
         shoulderStaggerX: 4,
       };
@@ -1550,25 +1552,25 @@ function buildActionPose(
     // 8. DUA_RAISED: Smooth 60fps raising of palms into open supplication & lifted gaze
     // ------------------------------------------------------------------------
     case "dua_raised": {
-      const raiseU = rangeT(beat, 0.0, 0.3);
-      const lift = Math.sin(t * 1.55) * 0.055 + voicePulse * 0.08;
-      const sway = Math.sin(t * 0.92) * 0.02;
+      const raiseU = smootherstep(clamp01(beat / 0.34));
+      const lift = Math.sin(t * 1.55) * 0.06 + voicePulse * 0.085;
+      const sway = Math.sin(t * 0.98) * 0.028;
 
       pose = {
-        pelvis: { x: Math.sin(t * 0.8) * 2.2, y: -(THIGH_LEN + SHIN_LEN - 4 - raiseU * 2.2) },
-        lowerSpineAngle: lerp(0.04, -0.015, raiseU) + sway * 0.5,
-        upperSpineAngle: lerp(0.06, -0.04, raiseU) - breath * 0.018 + sway,
-        headAngle: lerp(0.14, -0.22, raiseU) - lift * 0.42 + microBreath * 0.02,
+        pelvis: { x: Math.sin(t * 0.85) * 3.0, y: -(THIGH_LEN + SHIN_LEN - 5 - raiseU * 3.2) },
+        lowerSpineAngle: lerp(0.05, -0.025, raiseU) + sway * 0.6,
+        upperSpineAngle: lerp(0.08, -0.055, raiseU) - breath * 0.022 + sway,
+        headAngle: lerp(0.14, -0.24, raiseU) - lift * 0.45 + microBreath * 0.024,
         backThighAngle: 0.07,
         backShinAngle: -0.07,
         frontThighAngle: 0.025,
         frontShinAngle: -0.025,
         backFootPitch: 0.0,
         frontFootPitch: 0.0,
-        backUpperArmAngle: lerp(0.06, 0.42, raiseU) + lift * 0.48,
-        backForearmAngle: lerp(1.18, 1.98, raiseU) + lift,
-        frontUpperArmAngle: lerp(0.02, 0.34, raiseU) + lift * 0.48,
-        frontForearmAngle: lerp(1.12, 1.90, raiseU) + lift,
+        backUpperArmAngle: lerp(0.06, 0.44, raiseU) + lift * 0.50,
+        backForearmAngle: lerp(1.18, 2.00, raiseU) + lift,
+        frontUpperArmAngle: lerp(0.02, 0.36, raiseU) + lift * 0.50,
+        frontForearmAngle: lerp(1.12, 1.92, raiseU) + lift,
         hipStaggerX: 5,
         shoulderStaggerX: 5,
       };
@@ -1653,19 +1655,18 @@ function buildActionPose(
     // 11. READ_MUSHAF: Seated humbly reading glowing open Qur'an on wooden rehal
     // ------------------------------------------------------------------------
     case "read_mushaf": {
-      const reciteSway = Math.sin(t * 1.85) * 0.035 + voicePulse * 0.028;
-      const turnCycle = (t % 4.5) / 4.5;
-      const turnPulse =
-        turnCycle > 0.72 && turnCycle < 0.94
-          ? Math.sin(((turnCycle - 0.72) / 0.22) * Math.PI)
-          : 0;
+      // Gentle rhythmic recitation sway + smooth line-guiding hand + guaranteed beat-synced page turn!
+      const reciteSway = Math.sin(t * 1.9) * 0.042 + voicePulse * 0.030;
+      const lineTrace = Math.sin(t * 2.3) * 8.5;
+      const turnPulse = Math.sin(clamp01((beat - 0.50) / 0.34) * Math.PI);
+      const settleBreath = Math.sin(t * 1.9 - 0.5);
 
-      const pelvis: Vec2 = { x: -34, y: -36 };
+      const pelvis: Vec2 = { x: -34 + settleBreath * 2.4, y: -36 };
       pose = {
         pelvis,
-        lowerSpineAngle: 0.12 + reciteSway * 0.45,
-        upperSpineAngle: 0.28 + reciteSway + breath * 0.015,
-        headAngle: 0.44 + reciteSway * 0.8 + voicePulse * 0.025,
+        lowerSpineAngle: 0.12 + reciteSway * 0.55,
+        upperSpineAngle: 0.28 + reciteSway * 1.1 + breath * 0.018,
+        headAngle: 0.44 + reciteSway * 0.95 + voicePulse * 0.032 - turnPulse * 0.06,
         backThighAngle: 1.09,
         backShinAngle: -1.64,
         frontThighAngle: 1.085,
@@ -1676,10 +1677,13 @@ function buildActionPose(
         backForearmAngle: 0,
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
-        backHandTarget: { x: pelvis.x + 82, y: pelvis.y - 10 },
+        backHandTarget: {
+          x: pelvis.x + 76 + settleBreath * 3.5,
+          y: pelvis.y - 12 + Math.cos(t * 1.9) * 3.0,
+        },
         frontHandTarget: {
-          x: pelvis.x + 86 + turnPulse * 12,
-          y: pelvis.y - 8 - turnPulse * 20,
+          x: pelvis.x + 84 + lineTrace * (1 - turnPulse * 0.6) + turnPulse * 10,
+          y: pelvis.y - 10 + Math.cos(t * 2.3) * 3.5 - turnPulse * 24,
         },
         backElbowBend: -1,
         frontElbowBend: -1,
@@ -1792,28 +1796,29 @@ function buildActionPose(
     // 15. GIVE_SADAQAH_CHEST: Placing glowing charity coin/gift into ornate Sadaqah chest
     // ------------------------------------------------------------------------
     case "give_sadaqah_chest": {
-      const reach = rangeT(beat, 0.08, 0.52);
-      const release = rangeT(beat, 0.56, 0.88);
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      const reach = smootherstep(clamp01((beat - 0.06) / 0.46));
+      const release = smootherstep(clamp01((beat - 0.54) / 0.38));
+      const bowEnv = Math.sin(clamp01(beat) * Math.PI);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + bowEnv * 4.5;
       pose = {
-        pelvis: { x: lerp(-18, -8, reach), y: pelvisY },
-        lowerSpineAngle: lerp(0.03, 0.14, reach * (1 - release * 0.5)),
-        upperSpineAngle: lerp(0.06, 0.22, reach * (1 - release * 0.5)) + breath * 0.015,
-        headAngle: lerp(0.08, 0.26, reach * (1 - release * 0.4)),
+        pelvis: { x: lerp(-20, -6, reach) - release * 4, y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.16, reach * (1 - release * 0.55)),
+        upperSpineAngle: lerp(0.06, 0.25, reach * (1 - release * 0.55)) + breath * 0.015,
+        headAngle: lerp(0.08, 0.30, reach * (1 - release * 0.35)),
         backThighAngle: 0.08,
         backShinAngle: -0.08,
         frontThighAngle: 0.16,
         frontShinAngle: -0.10,
         backFootPitch: 0,
         frontFootPitch: 0,
-        backUpperArmAngle: -0.06,
-        backForearmAngle: 1.38,
-        backForearmScale: 0.52,
+        backUpperArmAngle: lerp(-0.08, -0.02, reach),
+        backForearmAngle: lerp(1.24, 1.56, reach) - release * 0.18,
+        backForearmScale: lerp(0.56, 0.44, reach),
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
         frontHandTarget: {
-          x: lerp(24, 68, reach) - release * 14,
-          y: lerp(pelvisY - 76, pelvisY - 62, reach) - release * 12,
+          x: lerp(22, 72, reach) - release * 20,
+          y: lerp(pelvisY - 78, pelvisY - 60, reach) - release * 14,
         },
         frontElbowBend: -1,
         hipStaggerX: 6,
@@ -1826,28 +1831,29 @@ function buildActionPose(
     // 16. CONSOLE_BROTHER_SHOULDER: 2 Muslim brothers — comforting hand on shoulder!
     // ------------------------------------------------------------------------
     case "console_brother_shoulder": {
-      const reach = rangeT(beat, 0.05, 0.42);
-      const pat = Math.sin(t * 3.6) * 2.5 * reach;
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6);
+      const reach = smootherstep(clamp01((beat - 0.04) / 0.38));
+      const patEnv = Math.sin(clamp01((beat - 0.32) / 0.62) * Math.PI);
+      const pat = Math.sin(t * 4.2) * 5.0 * patEnv;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + reach * 3.5;
       pose = {
-        pelvis: { x: -24, y: pelvisY },
-        lowerSpineAngle: lerp(0.03, 0.11, reach),
-        upperSpineAngle: lerp(0.06, 0.18, reach) + breath * 0.015,
-        headAngle: lerp(0.08, 0.24, reach) + voicePulse * 0.02,
+        pelvis: { x: lerp(-28, -16, reach), y: pelvisY },
+        lowerSpineAngle: lerp(0.02, 0.13, reach) + pat * 0.004,
+        upperSpineAngle: lerp(0.05, 0.22, reach) + pat * 0.006 + breath * 0.015,
+        headAngle: lerp(0.06, 0.28, reach) + Math.sin(t * 2.1) * 0.04 + voicePulse * 0.025,
         backThighAngle: 0.08,
         backShinAngle: -0.08,
-        frontThighAngle: 0.14,
-        frontShinAngle: -0.10,
+        frontThighAngle: 0.15,
+        frontShinAngle: -0.11,
         backFootPitch: 0,
         frontFootPitch: 0,
-        backUpperArmAngle: -0.04,
-        backForearmAngle: 1.48,
-        backForearmScale: 0.48,
+        backUpperArmAngle: lerp(-0.10, -0.02, reach),
+        backForearmAngle: lerp(1.18, 1.54, reach),
+        backForearmScale: lerp(0.62, 0.46, reach),
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
         frontHandTarget: {
-          x: lerp(22, 64, reach),
-          y: lerp(pelvisY - 72, pelvisY - 40 + pat, reach),
+          x: lerp(18, 68, reach) + pat * 0.35,
+          y: lerp(pelvisY - 76, pelvisY - 40 + pat, reach),
         },
         frontElbowBend: -1,
         hipStaggerX: 6,
@@ -1899,8 +1905,8 @@ function buildActionPose(
     // ------------------------------------------------------------------------
     case "set_down_burden_relief": {
       const drop01 = smootherstep(clamp01((beat - 0.04) / 0.46));
-      const release01 = smootherstep(clamp01((beat - 0.52) / 0.44));
-      const crouchBell = Math.sin(clamp01((beat - 0.02) / 0.64) * Math.PI);
+      const release01 = smootherstep(clamp01((beat - 0.50) / 0.46));
+      const crouchBell = Math.sin(clamp01((beat - 0.02) / 0.66) * Math.PI);
       const crouch = crouchBell * 42 * (1 - release01 * 0.92);
       const pelvisY = -(THIGH_LEN + SHIN_LEN - 10 - crouch);
       const lowerSpineAngle = lerp(0.24, -0.02, release01) + crouchBell * (1 - release01) * 0.16;
@@ -1908,17 +1914,17 @@ function buildActionPose(
       // Stone starts cradled cleanly in front of chest (well clear of head!) and lowers smoothly onto floorY
       const stoneX = lerp(52, 74, drop01);
       const stoneY = lerp(pelvisY - 46, -43, drop01);
-      // 100% continuous IK hand targets (ZERO IK->FK snap!) from stone cradle -> grounded set-down -> open-chest relief
+      // 100% continuous IK hand targets (ZERO elbow velocity kink!) from stone cradle -> grounded set-down -> open-chest relief
       const backGripX = stoneX - 16;
       const backGripY = stoneY + 12;
       const frontGripX = stoneX + 12;
       const frontGripY = stoneY + 14;
-      const backReliefX = 20;
-      const backReliefY = pelvisY - 58 + breath * 1.4;
-      const frontReliefX = 36;
-      const frontReliefY = pelvisY - 62 + breath * 1.4;
+      const backReliefX = 36;
+      const backReliefY = pelvisY - 58 + breath * 1.6;
+      const frontReliefX = 50;
+      const frontReliefY = pelvisY - 64 + breath * 1.6;
       pose = {
-        pelvis: { x: lerp(-6, 2, release01), y: pelvisY },
+        pelvis: { x: lerp(-6, 3, release01), y: pelvisY },
         lowerSpineAngle,
         upperSpineAngle,
         headAngle: lerp(0.26, -0.18, release01) + crouchBell * (1 - release01) * 0.10,
@@ -2106,27 +2112,33 @@ function buildActionPose(
     // 23. SHARE_DATES_IFTAR: Seated Sunnah hospitality offering Medina dates
     // ------------------------------------------------------------------------
     case "share_dates_iftar": {
-      const offerArc = Math.sin(clamp01((beat - 0.06) / 0.84) * Math.PI);
-      const pelvis: Vec2 = { x: -34, y: -36 };
+      const offerArc = Math.sin(clamp01((beat - 0.04) / 0.88) * Math.PI);
+      const warmNod = Math.sin(clamp01((beat - 0.36) / 0.48) * Math.PI);
+      const pelvis: Vec2 = { x: -36 + offerArc * 8, y: -36 };
       pose = {
         pelvis,
-        lowerSpineAngle: 0.08 + offerArc * 0.05,
-        upperSpineAngle: 0.18 + offerArc * 0.07 + breath * 0.015,
-        headAngle: 0.28 + offerArc * 0.04,
+        lowerSpineAngle: 0.07 + offerArc * 0.11,
+        upperSpineAngle: 0.16 + offerArc * 0.14 + breath * 0.016,
+        headAngle: 0.24 + offerArc * 0.08 + warmNod * 0.06,
         backThighAngle: 1.09,
         backShinAngle: -1.64,
         frontThighAngle: 1.085,
         frontShinAngle: -1.64,
         backFootPitch: 2.98,
         frontFootPitch: 2.98,
-        backUpperArmAngle: 0.14,
-        backForearmAngle: 1.18,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
-        frontHandTarget: {
-          x: pelvis.x + lerp(66, 86, offerArc),
-          y: pelvis.y - lerp(26, 46, offerArc),
+        backHandTarget: {
+          x: pelvis.x + lerp(48, 74, offerArc),
+          y: pelvis.y - lerp(22, 42, offerArc),
         },
+        frontHandTarget: {
+          x: pelvis.x + lerp(58, 92, offerArc),
+          y: pelvis.y - lerp(22, 48, offerArc),
+        },
+        backElbowBend: -1,
         frontElbowBend: -1,
         hipStaggerX: 6,
         shoulderStaggerX: 5,
@@ -2323,16 +2335,18 @@ function buildActionPose(
     // 29. POUR_CLAY_JUG_WATER: Pouring cool spring water into a stone catch-basin
     // ------------------------------------------------------------------------
     case "pour_clay_jug_water": {
-      const pourArc = Math.sin(clamp01((beat - 0.05) / 0.88) * Math.PI);
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6);
+      const lift01 = smootherstep(clamp01((beat - 0.03) / 0.34));
+      const pourArc = Math.sin(clamp01((beat - 0.14) / 0.78) * Math.PI);
+      const steadyPour = Math.sin(t * 2.8) * 3.5 * pourArc;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + pourArc * 4.5;
       pose = {
-        pelvis: { x: pourArc * 3, y: pelvisY },
-        lowerSpineAngle: 0.10 + pourArc * 0.05,
-        upperSpineAngle: 0.18 + pourArc * 0.07 + breath * 0.014,
-        headAngle: 0.24 + pourArc * 0.05,
-        backThighAngle: -0.05,
+        pelvis: { x: lerp(-6, 8, pourArc), y: pelvisY },
+        lowerSpineAngle: 0.08 + pourArc * 0.12,
+        upperSpineAngle: 0.15 + pourArc * 0.16 + breath * 0.015,
+        headAngle: 0.20 + pourArc * 0.14,
+        backThighAngle: -0.06,
         backShinAngle: -0.06,
-        frontThighAngle: 0.16,
+        frontThighAngle: 0.17,
         frontShinAngle: -0.11,
         backFootPitch: 0,
         frontFootPitch: 0,
@@ -2340,13 +2354,14 @@ function buildActionPose(
         backForearmAngle: 0,
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
+        // Back hand lifts jug handle higher while front hand tilts spout down into shimmering water stream!
         backHandTarget: {
-          x: lerp(46, 54, pourArc),
-          y: pelvisY - lerp(76, 68, pourArc),
+          x: lerp(36, 56, lift01) + pourArc * 6,
+          y: pelvisY - lerp(62, 86, lift01) - pourArc * 10 + steadyPour * 0.5,
         },
         frontHandTarget: {
-          x: lerp(56, 66, pourArc),
-          y: pelvisY - lerp(68, 58, pourArc),
+          x: lerp(46, 74, pourArc),
+          y: pelvisY - lerp(68, 48, pourArc) - steadyPour,
         },
         backElbowBend: -1,
         frontElbowBend: -1,
@@ -2361,15 +2376,16 @@ function buildActionPose(
     // 30. BIND_LEATHER_MANUSCRIPT: Kneeling scholar aligning pages & clasping gilded leather folio
     // ------------------------------------------------------------------------
     case "bind_leather_manuscript": {
-      const align01 = smootherstep(clamp01((beat - 0.04) / 0.44));
-      const clasp01 = smootherstep(clamp01((beat - 0.44) / 0.46));
+      const align01 = smootherstep(clamp01((beat - 0.04) / 0.42));
+      const clasp01 = smootherstep(clamp01((beat - 0.42) / 0.46));
+      const smoothSweep = Math.sin(clamp01((beat - 0.08) / 0.40) * Math.PI) * 14;
       const pressArc = Math.sin(clasp01 * Math.PI);
-      const pelvis: Vec2 = { x: -34 + align01 * 4, y: -36 };
+      const pelvis: Vec2 = { x: -36 + align01 * 7 - clasp01 * 3, y: -36 };
       pose = {
         pelvis,
-        lowerSpineAngle: lerp(0.08, 0.18, align01) - clasp01 * 0.05,
-        upperSpineAngle: lerp(0.16, 0.30, align01) - clasp01 * 0.08 + breath * 0.015,
-        headAngle: lerp(0.24, 0.36, align01) - clasp01 * 0.10,
+        lowerSpineAngle: lerp(0.08, 0.20, align01) - clasp01 * 0.07,
+        upperSpineAngle: lerp(0.16, 0.34, align01) - clasp01 * 0.11 + breath * 0.015,
+        headAngle: lerp(0.24, 0.40, align01) - clasp01 * 0.14,
         backThighAngle: 1.09,
         backShinAngle: -1.64,
         frontThighAngle: 1.085,
@@ -2381,12 +2397,12 @@ function buildActionPose(
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
         backHandTarget: {
-          x: pelvis.x + lerp(50, 64, align01),
-          y: pelvis.y - lerp(34, 22, align01),
+          x: pelvis.x + lerp(44, 68, align01) - clasp01 * 6,
+          y: pelvis.y - lerp(38, 20, align01) - pressArc * 8,
         },
         frontHandTarget: {
-          x: pelvis.x + lerp(86, 62, clasp01) + pressArc * 6,
-          y: pelvis.y - lerp(50, 24, clasp01) - pressArc * 10,
+          x: pelvis.x + lerp(90, 56, clasp01) + smoothSweep + pressArc * 8,
+          y: pelvis.y - lerp(56, 22, clasp01) - pressArc * 16,
         },
         backElbowBend: -1,
         frontElbowBend: -1,
@@ -2399,16 +2415,18 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // 31. UNROLL_PRAYER_RUG: Kneeling gently to unroll emerald woven prayer mat
+    // 31. UNROLL_PRAYER_RUG: Kneeling gently to unroll emerald woven prayer mat & smooth it flat
     // ------------------------------------------------------------------------
     case "unroll_prayer_rug": {
-      const unroll01 = rangeT(beat, 0.06, 0.88);
-      const pelvis: Vec2 = { x: -34, y: -38 };
+      const unroll01 = smootherstep(clamp01((beat - 0.04) / 0.62));
+      const smoothBack = smootherstep(clamp01((beat - 0.66) / 0.28));
+      const pushLean = Math.sin(clamp01((beat - 0.04) / 0.86) * Math.PI);
+      const pelvis: Vec2 = { x: -38 + unroll01 * 12 - smoothBack * 6, y: -38 };
       pose = {
         pelvis,
-        lowerSpineAngle: lerp(0.14, 0.24, unroll01),
-        upperSpineAngle: lerp(0.24, 0.36, unroll01) + breath * 0.015,
-        headAngle: 0.32,
+        lowerSpineAngle: lerp(0.10, 0.28, unroll01) - smoothBack * 0.14,
+        upperSpineAngle: lerp(0.18, 0.42, unroll01) - smoothBack * 0.20 + breath * 0.015,
+        headAngle: lerp(0.24, 0.42, unroll01) - smoothBack * 0.18,
         backThighAngle: 1.09,
         backShinAngle: -1.64,
         frontThighAngle: 1.085,
@@ -2420,12 +2438,12 @@ function buildActionPose(
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
         backHandTarget: {
-          x: pelvis.x + lerp(54, 68, unroll01),
-          y: pelvis.y - lerp(28, 12, unroll01),
+          x: pelvis.x + lerp(44, 78, unroll01) - smoothBack * 18,
+          y: pelvis.y - lerp(38, 10, unroll01) + smoothBack * 12,
         },
         frontHandTarget: {
-          x: pelvis.x + lerp(64, 92, unroll01),
-          y: pelvis.y - lerp(24, 8, unroll01),
+          x: pelvis.x + lerp(54, 100, unroll01) - smoothBack * 22,
+          y: pelvis.y - lerp(34, 6, unroll01) - pushLean * 4 + smoothBack * 16,
         },
         backElbowBend: -1,
         frontElbowBend: -1,
@@ -2521,16 +2539,18 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // 34. HARVEST_OLIVE_BASKET: Placing freshly gathered olives into woven basket
+    // 34. HARVEST_OLIVE_BASKET: Reaching up to pluck olives & placing them gently into woven basket
     // ------------------------------------------------------------------------
     case "harvest_olive_basket": {
+      const pluck01 = smootherstep(clamp01((beat - 0.03) / 0.36));
+      const drop01 = smootherstep(clamp01((beat - 0.36) / 0.48));
       const gatherArc = Math.sin(clamp01((beat - 0.04) / 0.88) * Math.PI);
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) - pluck01 * (1 - drop01) * 4.5 + drop01 * 4.0;
       pose = {
-        pelvis: { x: gatherArc * 3, y: pelvisY },
-        lowerSpineAngle: 0.09 + gatherArc * 0.06,
-        upperSpineAngle: 0.16 + gatherArc * 0.08 + breath * 0.014,
-        headAngle: 0.22 + gatherArc * 0.04,
+        pelvis: { x: lerp(-5, 7, pluck01) - drop01 * 4, y: pelvisY },
+        lowerSpineAngle: lerp(0.06, -0.02, pluck01) + drop01 * 0.16,
+        upperSpineAngle: lerp(0.12, -0.04, pluck01) + drop01 * 0.24 + breath * 0.014,
+        headAngle: lerp(0.14, -0.10, pluck01) + drop01 * 0.36,
         backThighAngle: -0.06,
         backShinAngle: -0.05,
         frontThighAngle: 0.16,
@@ -2542,12 +2562,12 @@ function buildActionPose(
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
         backHandTarget: {
-          x: 42,
-          y: pelvisY - 64,
+          x: lerp(36, 48, gatherArc),
+          y: pelvisY - lerp(60, 68, gatherArc),
         },
         frontHandTarget: {
-          x: lerp(54, 68, gatherArc),
-          y: pelvisY - lerp(84, 52, gatherArc),
+          x: lerp(lerp(56, 78, pluck01), 54, drop01),
+          y: pelvisY - lerp(lerp(66, 88, pluck01), 46, drop01),
         },
         backElbowBend: -1,
         frontElbowBend: -1,
@@ -2600,16 +2620,18 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // 36. OFFER_WARM_BREAD_BASKET: Extending linen-draped bread basket forward in generosity
+    // 36. OFFER_WARM_BREAD_BASKET: Scooping & extending linen-draped bread basket forward in generosity
     // ------------------------------------------------------------------------
     case "offer_warm_bread_basket": {
-      const offer01 = rangeT(beat, 0.06, 0.86);
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      const offer01 = smootherstep(clamp01((beat - 0.04) / 0.72));
+      const scoopDip = Math.sin(offer01 * Math.PI) * 6.5;
+      const warmNod = Math.sin(clamp01((beat - 0.56) / 0.36) * Math.PI) * 0.09;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + scoopDip - offer01 * 3.5;
       pose = {
-        pelvis: { x: offer01 * 5, y: pelvisY },
-        lowerSpineAngle: 0.04 + offer01 * 0.06,
-        upperSpineAngle: 0.08 + offer01 * 0.08 + breath * 0.014,
-        headAngle: 0.14 - offer01 * 0.04,
+        pelvis: { x: lerp(-7, 10, offer01), y: pelvisY },
+        lowerSpineAngle: lerp(0.02, 0.13, offer01),
+        upperSpineAngle: lerp(0.05, 0.20, offer01) + breath * 0.015,
+        headAngle: lerp(0.16, 0.08, offer01) + warmNod,
         backThighAngle: -0.05,
         backShinAngle: -0.05,
         frontThighAngle: 0.14,
@@ -2621,12 +2643,12 @@ function buildActionPose(
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
         backHandTarget: {
-          x: lerp(38, 62, offer01),
-          y: pelvisY - lerp(68, 78, offer01),
+          x: lerp(30, 66, offer01),
+          y: pelvisY - lerp(56, 80, offer01),
         },
         frontHandTarget: {
-          x: lerp(46, 74, offer01),
-          y: pelvisY - lerp(66, 76, offer01),
+          x: lerp(40, 80, offer01),
+          y: pelvisY - lerp(54, 78, offer01),
         },
         backElbowBend: -1,
         frontElbowBend: -1,
@@ -2842,16 +2864,18 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // 42. OFFER_WARM_BREAD: Extending warm flatbread on woven linen cloth in charity
+    // 42. OFFER_WARM_BREAD: Scooping & extending warm flatbread on woven linen cloth in charity
     // ------------------------------------------------------------------------
     case "offer_warm_bread": {
-      const offer01 = rangeT(beat, 0.08, 0.85);
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      const offer01 = smootherstep(clamp01((beat - 0.04) / 0.72));
+      const scoopDip = Math.sin(offer01 * Math.PI) * 6.0;
+      const warmNod = Math.sin(clamp01((beat - 0.56) / 0.36) * Math.PI) * 0.08;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + scoopDip - offer01 * 3.0;
       pose = {
-        pelvis: { x: offer01 * 5, y: pelvisY },
-        lowerSpineAngle: 0.05 + offer01 * 0.05,
-        upperSpineAngle: 0.10 + offer01 * 0.07 + breath * 0.014,
-        headAngle: 0.14 + offer01 * 0.04,
+        pelvis: { x: lerp(-7, 10, offer01), y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.13, offer01),
+        upperSpineAngle: lerp(0.06, 0.19, offer01) + breath * 0.014,
+        headAngle: lerp(0.16, 0.10, offer01) + warmNod,
         backThighAngle: -0.05,
         backShinAngle: -0.05,
         frontThighAngle: 0.13,
@@ -2863,12 +2887,12 @@ function buildActionPose(
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
         backHandTarget: {
-          x: lerp(38, 60, offer01),
-          y: pelvisY - lerp(66, 76, offer01),
+          x: lerp(30, 64, offer01),
+          y: pelvisY - lerp(56, 78, offer01),
         },
         frontHandTarget: {
-          x: lerp(48, 76, offer01),
-          y: pelvisY - lerp(66, 76, offer01),
+          x: lerp(42, 82, offer01),
+          y: pelvisY - lerp(54, 78, offer01),
         },
         backElbowBend: -1,
         frontElbowBend: -1,
@@ -2960,17 +2984,18 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // 45. HANG_COURTYARD_LANTERN: Reaching smoothly forward-upward to hang a brass lantern on grounded hook post
+    // 45. HANG_COURTYARD_LANTERN: Anticipation dip -> reaching smoothly up to hook brass lantern -> admiring settle!
     // ------------------------------------------------------------------------
     case "hang_courtyard_lantern": {
-      const lift01 = rangeT(beat, 0.06, 0.86);
-      const reachDip = Math.sin(lift01 * Math.PI) * 8.0;
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + reachDip - lift01 * 6.5;
+      const lift01 = smootherstep(clamp01((beat - 0.04) / 0.64));
+      const settle01 = smootherstep(clamp01((beat - 0.68) / 0.28));
+      const reachDip = Math.sin(lift01 * Math.PI) * 9.0;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + reachDip - lift01 * 6.0 + settle01 * 2.5;
       pose = {
-        pelvis: { x: lerp(-5, 10, lift01), y: pelvisY },
-        lowerSpineAngle: lerp(0.02, 0.09, lift01) + breath * 0.012,
-        upperSpineAngle: lerp(0.04, 0.12, lift01) + breath * 0.014,
-        headAngle: lerp(0.08, -0.18, lift01),
+        pelvis: { x: lerp(-7, 11, lift01) - settle01 * 6, y: pelvisY },
+        lowerSpineAngle: lerp(0.06, 0.11, lift01) - settle01 * 0.09 + breath * 0.012,
+        upperSpineAngle: lerp(0.10, 0.14, lift01) - settle01 * 0.12 + breath * 0.014,
+        headAngle: lerp(0.14, -0.22, lift01) + settle01 * 0.04,
         backThighAngle: -0.06,
         backShinAngle: -0.04,
         frontThighAngle: 0.14,
@@ -2982,12 +3007,12 @@ function buildActionPose(
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
         backHandTarget: {
-          x: lerp(30, 42, lift01),
-          y: pelvisY - lerp(58, 76, lift01) + breath * 1.2,
+          x: lerp(26, 46, lift01) - settle01 * 12,
+          y: pelvisY - lerp(52, 82, lift01) + settle01 * 16 + breath * 1.2,
         },
         frontHandTarget: {
-          x: lerp(48, 72, lift01),
-          y: pelvisY - lerp(80, 122, lift01),
+          x: lerp(42, 76, lift01) - settle01 * 18,
+          y: pelvisY - lerp(72, 126, lift01) + settle01 * 24,
         },
         backElbowBend: -1,
         frontElbowBend: -1,
@@ -3080,19 +3105,20 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // 48. TIE_TRAVEL_SATCHEL: Securing leather clasp & pulling strap snug before setting forth
+    // 48. TIE_TRAVEL_SATCHEL: Securing leather clasp, double-tug strap cinch & confident upright readiness
     // ------------------------------------------------------------------------
     case "tie_travel_satchel": {
-      const reach01 = smootherstep(clamp01((beat - 0.04) / 0.40));
-      const cinch01 = smootherstep(clamp01((beat - 0.36) / 0.44));
-      const ready01 = smootherstep(clamp01((beat - 0.74) / 0.22));
-      const tugOsc = Math.sin(clamp01((beat - 0.36) / 0.38) * Math.PI * 2) * 5 * (1 - ready01);
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5);
+      const reach01 = smootherstep(clamp01((beat - 0.03) / 0.36));
+      const cinch01 = smootherstep(clamp01((beat - 0.34) / 0.42));
+      const ready01 = smootherstep(clamp01((beat - 0.70) / 0.26));
+      const tugEnv = Math.sin(clamp01((beat - 0.30) / 0.44) * Math.PI);
+      const tugOsc = Math.sin(clamp01((beat - 0.30) / 0.44) * Math.PI * 3) * 8 * tugEnv;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + tugEnv * 4.5 - ready01 * 4.5;
       pose = {
-        pelvis: { x: lerp(-4, 4, cinch01), y: pelvisY },
-        lowerSpineAngle: lerp(0.08, 0.02, ready01) + breath * 0.012,
-        upperSpineAngle: lerp(0.16, 0.05, ready01) + breath * 0.014,
-        headAngle: lerp(0.28, -0.04, ready01),
+        pelvis: { x: lerp(-6, 6, cinch01) - ready01 * 4, y: pelvisY },
+        lowerSpineAngle: lerp(0.11, 0.0, ready01) + tugEnv * 0.04 + breath * 0.012,
+        upperSpineAngle: lerp(0.20, 0.03, ready01) + tugEnv * 0.06 + breath * 0.014,
+        headAngle: lerp(0.32, -0.06, ready01),
         backThighAngle: -0.05,
         backShinAngle: -0.05,
         frontThighAngle: 0.13,
@@ -3104,12 +3130,12 @@ function buildActionPose(
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
         backHandTarget: {
-          x: lerp(34, 48, reach01) - cinch01 * 8,
-          y: pelvisY - lerp(56, 66, reach01) + tugOsc * 0.4,
+          x: lerp(30, 50, reach01) - cinch01 * 12,
+          y: pelvisY - lerp(52, 68, reach01) + tugOsc * 0.5,
         },
         frontHandTarget: {
-          x: lerp(44, 70, cinch01) + tugOsc * 0.8 - ready01 * 12,
-          y: pelvisY - lerp(58, 76, cinch01) + ready01 * 10,
+          x: lerp(40, 76, cinch01) + tugOsc * 0.9 - ready01 * 16,
+          y: pelvisY - lerp(54, 80, cinch01) + ready01 * 12,
         },
         backElbowBend: -1,
         frontElbowBend: -1,
@@ -3161,19 +3187,20 @@ function buildActionPose(
     }
 
     // ------------------------------------------------------------------------
-    // 50. FOLD_CLEAN_GARMENT: Lifting crisp ivory linen thobe wide, folding neatly & smoothing crease
+    // 50. FOLD_CLEAN_GARMENT: Crisp shake-out lift -> smooth inward fold -> gentle crease-smoothing press!
     // ------------------------------------------------------------------------
     case "fold_clean_garment": {
       const spread01 = smootherstep(clamp01((beat - 0.02) / 0.30));
-      const fold01 = smootherstep(clamp01((beat - 0.28) / 0.56));
-      const smoothOsc = Math.sin(t * 2.6) * 4.5;
-      const scoopDip = Math.sin(spread01 * Math.PI) * 5.0;
-      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + scoopDip - fold01 * 4.0;
+      const fold01 = smootherstep(clamp01((beat - 0.28) / 0.50));
+      const press01 = smootherstep(clamp01((beat - 0.72) / 0.24));
+      const smoothOsc = Math.sin(t * 3.0) * 5.5;
+      const scoopDip = Math.sin(spread01 * Math.PI) * 7.5;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + scoopDip - fold01 * 5.0 + press01 * 3.5;
       pose = {
-        pelvis: { x: lerp(-7, 7, fold01), y: pelvisY },
-        lowerSpineAngle: lerp(0.11, 0.01, fold01) + spread01 * 0.04 * (1 - fold01) + breath * 0.012,
-        upperSpineAngle: lerp(0.19, 0.03, fold01) + spread01 * 0.06 * (1 - fold01) + breath * 0.014,
-        headAngle: lerp(0.28, 0.08, fold01),
+        pelvis: { x: lerp(-8, 8, fold01) - press01 * 3, y: pelvisY },
+        lowerSpineAngle: lerp(0.13, 0.0, fold01) + spread01 * 0.04 * (1 - fold01) + press01 * 0.06 + breath * 0.012,
+        upperSpineAngle: lerp(0.22, 0.02, fold01) + spread01 * 0.06 * (1 - fold01) + press01 * 0.09 + breath * 0.014,
+        headAngle: lerp(0.30, 0.06, fold01) + press01 * 0.14,
         backThighAngle: -0.05,
         backShinAngle: -0.05,
         frontThighAngle: 0.12,
@@ -3185,12 +3212,12 @@ function buildActionPose(
         frontUpperArmAngle: 0,
         frontForearmAngle: 0,
         backHandTarget: {
-          x: lerp(28, 48, fold01),
-          y: pelvisY - lerp(80, 66, fold01) + smoothOsc * 0.4,
+          x: lerp(22, 50, fold01) - press01 * 4,
+          y: pelvisY - lerp(88, 64, fold01) + smoothOsc * 0.45 - press01 * 6,
         },
         frontHandTarget: {
-          x: lerp(80, 52, fold01),
-          y: pelvisY - lerp(84, 66, fold01) - smoothOsc * 0.4,
+          x: lerp(84, 52, fold01) + press01 * 12,
+          y: pelvisY - lerp(92, 64, fold01) - smoothOsc * 0.45 + press01 * 4,
         },
         backElbowBend: -1,
         frontElbowBend: -1,
@@ -7142,38 +7169,82 @@ function drawHookedCourtyardLanternProp(
   const f = sk.facing;
   const ow = Math.max(1.4, 2.0 * s);
   const isVoid = style === "void_glow";
-  const postX = sk.anchorX + f * 92 * s;
+  const postX = sk.anchorX + f * 96 * s;
   const baseY = sk.floorY;
-  const topY = sk.frontHand.y - 18 * s;
+  // Grounded fixed-height courtyard post (never stretches with hand motion!)
+  const topY = baseY - 294 * s;
+  const hookX = postX - f * 24 * s;
+  const hookY = topY + 12 * s;
+  const lift01 = clamp01(sk.mushafTurn01 ?? 0.5);
+  const hooked01 = smootherstep(clamp01((lift01 - 0.72) / 0.28));
 
   ctx.save();
-  ctx.strokeStyle = isVoid ? "#94A3B8" : "#1E293B";
-  ctx.lineWidth = 6 * s;
-  ctx.beginPath();
-  ctx.moveTo(postX, baseY);
-  ctx.lineTo(postX, topY);
-  ctx.lineTo(postX - f * 22 * s, topY);
+  // Stepped stone plinth anchoring post cleanly on floorY
+  ctx.fillStyle = isVoid ? "#475569" : "#334155";
+  ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.55)" : INK_COLOR;
+  ctx.lineWidth = ow * 0.75;
+  traceRoundedRect(ctx, postX - 15 * s, baseY - 14 * s, 30 * s, 14 * s, 3 * s);
+  ctx.fill();
   ctx.stroke();
 
-  const lx = sk.frontHand.x + f * 6 * s;
-  const ly = sk.frontHand.y + 8 * s;
-  const glowR = 46 * s * (1 + Math.sin(tSec * 2.5) * 0.08);
-  const g = ctx.createRadialGradient(lx, ly + 12 * s, 3 * s, lx, ly + 12 * s, glowR);
-  g.addColorStop(0, "rgba(255, 240, 175, 0.85)");
+  // Wrought-iron post with subtle warm golden edge highlight for crisp silhouette separation
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = isVoid ? "#94A3B8" : "#1E293B";
+  ctx.lineWidth = 8.5 * s;
+  ctx.beginPath();
+  ctx.moveTo(postX, baseY - 12 * s);
+  ctx.lineTo(postX, topY);
+  ctx.quadraticCurveTo(postX - f * 12 * s, topY - 10 * s, hookX, hookY);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(253, 224, 138, 0.52)";
+  ctx.lineWidth = 2.0 * s;
+  ctx.beginPath();
+  ctx.moveTo(postX - f * 2.5 * s, baseY - 14 * s);
+  ctx.lineTo(postX - f * 2.5 * s, topY + 2 * s);
+  ctx.quadraticCurveTo(postX - f * 12 * s, topY - 8 * s, hookX, hookY);
+  ctx.stroke();
+
+  // Brass finial bead atop post
+  ctx.fillStyle = "#D4AF37";
+  ctx.beginPath();
+  ctx.arc(postX, topY - 4 * s, 4.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Lantern smoothly transfers from hand onto hook and gently sways like a pendulum
+  const swayRad = Math.sin(tSec * 2.4) * (0.04 + 0.08 * hooked01);
+  const lx = lerp(sk.frontHand.x + f * 6 * s, hookX, hooked01);
+  const ly = lerp(sk.frontHand.y + 4 * s, hookY + 2 * s, hooked01);
+  const glowR = (48 + lift01 * 18) * s * (1 + Math.sin(tSec * 2.5) * 0.08);
+  const g = ctx.createRadialGradient(lx, ly + 16 * s, 3 * s, lx, ly + 16 * s, glowR);
+  g.addColorStop(0, "rgba(255, 242, 182, 0.90)");
+  g.addColorStop(0.45, "rgba(245, 182, 78, 0.36)");
   g.addColorStop(1, "rgba(245, 182, 78, 0)");
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(lx, ly + 12 * s, glowR, 0, Math.PI * 2);
+  ctx.arc(lx, ly + 16 * s, glowR, 0, Math.PI * 2);
   ctx.fill();
 
+  ctx.translate(lx, ly);
+  ctx.rotate(swayRad);
   ctx.strokeStyle = isVoid ? "rgba(255, 240, 200, 0.85)" : INK_COLOR;
-  ctx.lineWidth = ow * 0.8;
+  ctx.lineWidth = ow * 0.85;
   ctx.fillStyle = "#291D12";
-  traceRoundedRect(ctx, lx - 10 * s, ly, 20 * s, 26 * s, 3 * s);
+  traceRoundedRect(ctx, -11 * s, 4 * s, 22 * s, 28 * s, 4 * s);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = "#FDE68A";
-  ctx.fillRect(lx - 6 * s, ly + 5 * s, 12 * s, 15 * s);
+  // Brass cap & glowing warm glass panes
+  ctx.fillStyle = "#D4AF37";
+  ctx.beginPath();
+  ctx.moveTo(-12 * s, 5 * s);
+  ctx.lineTo(0, -3 * s);
+  ctx.lineTo(12 * s, 5 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#FEF08A";
+  ctx.fillRect(-7 * s, 9 * s, 14 * s, 17 * s);
   ctx.restore();
 }
 

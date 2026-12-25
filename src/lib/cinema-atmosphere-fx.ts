@@ -721,7 +721,7 @@ export function compositeExtendedCinemaTransition(params: {
     const e = easeInOutCubic(t);
     drawPrev();
     const maxR = Math.hypot(W * 0.5, H * 0.52) * 1.3;
-    const baseR = Math.max(12, e * maxR);
+    const baseR = e * maxR;
     const rot = (1 - e) * 0.42;
     const buildRosette = () => {
       ctx.beginPath();
@@ -735,13 +735,15 @@ export function compositeExtendedCinemaTransition(params: {
       }
       ctx.closePath();
     };
-    ctx.save();
-    buildRosette();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (baseR > 0.5) {
+      ctx.save();
+      buildRosette();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
     const rimAlpha = Math.sin(t * Math.PI) * 0.72;
-    if (rimAlpha > 0.02) {
+    if (rimAlpha > 0.02 && baseR > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
       ctx.globalAlpha = rimAlpha;
@@ -760,12 +762,14 @@ export function compositeExtendedCinemaTransition(params: {
     const midY = H * 0.48;
     const yTop = Math.max(0, midY - halfSpan);
     const yBot = Math.min(H, midY + halfSpan);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, yTop, W, Math.max(2, yBot - yTop));
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (yBot - yTop > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, yTop, W, yBot - yTop);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
     const rodAlpha = Math.sin(t * Math.PI) * 0.82;
     if (rodAlpha > 0.02) {
       ctx.save();
@@ -805,7 +809,7 @@ export function compositeExtendedCinemaTransition(params: {
     const e = easeInOutCubic(t);
     drawPrev();
     const maxR = Math.hypot(W * 0.5, H * 0.52) * 1.32;
-    const outerR = Math.max(14, e * maxR);
+    const outerR = e * maxR;
     const innerR = outerR * 0.68;
     const rot = (1 - e) * 0.42;
     const buildRosettePath = () => {
@@ -820,13 +824,15 @@ export function compositeExtendedCinemaTransition(params: {
       }
       ctx.closePath();
     };
-    ctx.save();
-    buildRosettePath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (outerR > 0.5) {
+      ctx.save();
+      buildRosettePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
     const rimAlpha = Math.sin(t * Math.PI) * 0.76;
-    if (rimAlpha > 0.02) {
+    if (rimAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
       ctx.globalAlpha = rimAlpha;
@@ -841,26 +847,29 @@ export function compositeExtendedCinemaTransition(params: {
   if (transition === "crescent_horizon_rise") {
     const e = easeInOutCubic(t);
     drawPrev();
-    const riseY = H + 220 - e * (H + 540);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(0, H);
-    ctx.lineTo(0, riseY + 180);
-    ctx.quadraticCurveTo(W * 0.5, riseY - 220, W, riseY + 180);
-    ctx.lineTo(W, H);
-    ctx.closePath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    const archSag = H * 0.11;
+    const riseY = H + archSag - e * (H + archSag * 2.25);
+    if (riseY - archSag < H) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, riseY + archSag);
+      ctx.quadraticCurveTo(W * 0.5, riseY - archSag * 1.15, W, riseY + archSag);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
     const arcAlpha = Math.sin(t * Math.PI) * 0.72;
     if (arcAlpha > 0.02) {
       ctx.save();
       ctx.strokeStyle = accent;
       ctx.globalAlpha = arcAlpha;
-      ctx.lineWidth = 10;
+      ctx.lineWidth = Math.max(3, W * 0.0092);
       ctx.beginPath();
-      ctx.moveTo(0, riseY + 180);
-      ctx.quadraticCurveTo(W * 0.5, riseY - 220, W, riseY + 180);
+      ctx.moveTo(0, riseY + archSag);
+      ctx.quadraticCurveTo(W * 0.5, riseY - archSag * 1.15, W, riseY + archSag);
       ctx.stroke();
       ctx.restore();
     }
@@ -871,12 +880,14 @@ export function compositeExtendedCinemaTransition(params: {
     const e = easeInOutQuart(t);
     drawPrev();
     const halfSpan = e * W * 0.54;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(W * 0.5 - halfSpan, 0, halfSpan * 2, H);
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (halfSpan > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(W * 0.5 - halfSpan, 0, halfSpan * 2, H);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
     const rodAlpha = Math.sin(t * Math.PI) * 0.85;
     if (rodAlpha > 0.02 && halfSpan < W * 0.51) {
       ctx.save();
@@ -895,14 +906,13 @@ export function compositeExtendedCinemaTransition(params: {
     return;
   }
 
-
   if (transition === "muqarnas_pointed_portal_iris") {
     const e = easeInOutCubic(t);
     drawPrev();
     const cx = W * 0.5;
     const cy = H * 0.52;
-    const hw = Math.max(22, e * W * 1.18);
-    const hh = Math.max(36, e * H * 1.12);
+    const hw = e * W * 1.18;
+    const hh = e * H * 1.12;
 
     const tracePortal = () => {
       const topY = cy - hh * 0.65;
@@ -917,14 +927,16 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.closePath();
     };
 
-    ctx.save();
-    tracePortal();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (hw > 0.5 && hh > 0.5) {
+      ctx.save();
+      tracePortal();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const rimA = Math.sin(t * Math.PI) * 0.86;
-    if (rimA > 0.02) {
+    if (rimA > 0.02 && hw > 2) {
       ctx.save();
       ctx.globalAlpha = rimA;
       ctx.strokeStyle = "#FACC15";
@@ -1014,17 +1026,19 @@ export function compositeExtendedCinemaTransition(params: {
     const cx = W * 0.5;
     const cy = H * 0.5;
     const maxR = Math.hypot(W, H) * 0.65;
-    const r = Math.max(18, e * maxR * 1.15);
+    const r = e * maxR * 1.15;
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (r > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const ringA = Math.sin(t * Math.PI) * 0.88;
-    if (ringA > 0.02) {
+    if (ringA > 0.02 && r > 2) {
       ctx.save();
       ctx.globalAlpha = ringA;
       ctx.strokeStyle = "#F59E0B";
@@ -1161,37 +1175,46 @@ export function compositeExtendedCinemaTransition(params: {
     const e = easeInOutCubic(t);
     drawPrev();
     const archW = W / 3;
-    const riseY = H - e * (H + 260);
+    const archLift = H * 0.065;
+    const archPeak = H * 0.05;
+    const stagger = H * 0.05;
+    const riseY = H + archPeak - e * (H + archPeak + archLift + stagger + 16);
 
     ctx.save();
     ctx.beginPath();
+    let hasVisibleArch = false;
     for (let i = 0; i < 3; i++) {
       const x0 = i * archW;
       const cx = x0 + archW * 0.5;
-      const topY = Math.max(-160, riseY + Math.abs(i - 1) * 90);
+      const topY = riseY + Math.abs(i - 1) * stagger;
+      if (topY - archPeak >= H) continue;
+      hasVisibleArch = true;
       ctx.moveTo(x0, H);
-      ctx.lineTo(x0, topY + 120);
-      ctx.quadraticCurveTo(cx, topY - 90, x0 + archW + 1, topY + 120);
+      ctx.lineTo(x0, topY + archLift);
+      ctx.quadraticCurveTo(cx, topY - archPeak, x0 + archW + 1, topY + archLift);
       ctx.lineTo(x0 + archW + 1, H);
       ctx.closePath();
     }
-    ctx.clip();
-    drawNext();
+    if (hasVisibleArch) {
+      ctx.clip();
+      drawNext();
+    }
     ctx.restore();
 
     const trimAlpha = Math.sin(t * Math.PI) * 0.84;
-    if (trimAlpha > 0.02) {
+    if (trimAlpha > 0.02 && hasVisibleArch) {
       ctx.save();
       ctx.globalAlpha = trimAlpha;
       ctx.strokeStyle = "#E5D3B3";
-      ctx.lineWidth = 9;
+      ctx.lineWidth = Math.max(3, W * 0.0085);
       for (let i = 0; i < 3; i++) {
         const x0 = i * archW;
         const cx = x0 + archW * 0.5;
-        const topY = Math.max(-160, riseY + Math.abs(i - 1) * 90);
+        const topY = riseY + Math.abs(i - 1) * stagger;
+        if (topY - archPeak >= H + 10 || topY + archLift <= -10) continue;
         ctx.beginPath();
-        ctx.moveTo(x0, topY + 120);
-        ctx.quadraticCurveTo(cx, topY - 90, x0 + archW, topY + 120);
+        ctx.moveTo(x0, topY + archLift);
+        ctx.quadraticCurveTo(cx, topY - archPeak, x0 + archW, topY + archLift);
         ctx.stroke();
       }
       ctx.restore();
@@ -1352,8 +1375,8 @@ export function compositeExtendedCinemaTransition(params: {
     const e = easeInOutCubic(t);
     drawPrev();
     const cx = W * 0.5;
-    const archW = Math.max(24, e * W * 1.12);
-    const archH = Math.max(36, e * H * 1.32);
+    const archW = e * W * 1.12;
+    const archH = e * H * 1.32;
 
     const tracePointedBridge = () => {
       const topY = H - archH;
@@ -1367,14 +1390,16 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.closePath();
     };
 
-    ctx.save();
-    tracePointedBridge();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (archW > 0.5 && archH > 0.5) {
+      ctx.save();
+      tracePointedBridge();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const archAlpha = Math.sin(t * Math.PI) * 0.84;
-    if (archAlpha > 0.02) {
+    if (archAlpha > 0.02 && archW > 2) {
       ctx.save();
       ctx.globalAlpha = archAlpha;
       ctx.strokeStyle = "#F3C969";
@@ -1391,15 +1416,16 @@ export function compositeExtendedCinemaTransition(params: {
     drawPrev();
     const cols = 6;
     const colW = W / cols;
-    const archDrop = 56;
-    const waveY = -archDrop - 2 + e * (H + archDrop + 320);
+    const archDrop = H * 0.032;
+    const colStagger = H * 0.052;
+    const waveY = -archDrop - 2 + e * (H + archDrop + colStagger * 2.8 + 16);
 
     ctx.save();
     ctx.beginPath();
     let hasVisibleCol = false;
     for (let c = 0; c < cols; c++) {
       const distFromCenter = Math.abs(c - (cols - 1) * 0.5);
-      const cellBottom = waveY - distFromCenter * 95;
+      const cellBottom = waveY - distFromCenter * colStagger;
       if (cellBottom + archDrop <= 0) continue;
       hasVisibleCol = true;
       const x0 = c * colW;
@@ -1416,14 +1442,14 @@ export function compositeExtendedCinemaTransition(params: {
     ctx.restore();
 
     const edgeAlpha = Math.sin(t * Math.PI) * 0.82;
-    if (edgeAlpha > 0.02) {
+    if (edgeAlpha > 0.02 && hasVisibleCol) {
       ctx.save();
       ctx.globalAlpha = edgeAlpha;
       ctx.strokeStyle = "#38BDF8";
-      ctx.lineWidth = 7;
+      ctx.lineWidth = Math.max(2.5, W * 0.0065);
       for (let c = 0; c < cols; c++) {
         const distFromCenter = Math.abs(c - (cols - 1) * 0.5);
-        const cellBottom = waveY - distFromCenter * 95;
+        const cellBottom = waveY - distFromCenter * colStagger;
         if (cellBottom + archDrop <= -10 || cellBottom >= H + 10) continue;
         const x0 = c * colW;
         ctx.beginPath();
@@ -1444,21 +1470,23 @@ export function compositeExtendedCinemaTransition(params: {
     const spreadX = e * (W * 0.72);
     const spreadY = e * (H * 0.62);
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(cx - spreadX, 0);
-    ctx.lineTo(cx + spreadX, 0);
-    ctx.lineTo(cx + spreadX * 0.25 + e * W * 0.45, cy);
-    ctx.lineTo(cx + spreadX, H);
-    ctx.lineTo(cx - spreadX, H);
-    ctx.lineTo(cx - spreadX * 0.25 - e * W * 0.45, cy);
-    ctx.closePath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (spreadX > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - spreadX, 0);
+      ctx.lineTo(cx + spreadX, 0);
+      ctx.lineTo(cx + spreadX * 0.25 + e * W * 0.45, cy);
+      ctx.lineTo(cx + spreadX, H);
+      ctx.lineTo(cx - spreadX, H);
+      ctx.lineTo(cx - spreadX * 0.25 - e * W * 0.45, cy);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const sandAlpha = Math.sin(t * Math.PI) * 0.84;
-    if (sandAlpha > 0.02) {
+    if (sandAlpha > 0.02 && spreadX > 2) {
       ctx.save();
       ctx.globalAlpha = sandAlpha;
       ctx.strokeStyle = "#FDE047";
@@ -1487,12 +1515,14 @@ export function compositeExtendedCinemaTransition(params: {
     drawPrev();
     const halfOpen = e * (W * 0.56);
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(W * 0.5 - halfOpen, 0, halfOpen * 2, H);
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (halfOpen > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(W * 0.5 - halfOpen, 0, halfOpen * 2, H);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const trimAlpha = Math.sin(t * Math.PI) * 0.82;
     if (trimAlpha > 0.02) {
@@ -1515,7 +1545,7 @@ export function compositeExtendedCinemaTransition(params: {
     const cx = W * 0.5;
     const cy = H * 0.5;
     const maxR = Math.hypot(W, H) * 0.66;
-    const outerR = Math.max(18, e * maxR * 1.22);
+    const outerR = e * maxR * 1.22;
     const innerR = outerR * 0.82;
     const points = 16;
 
@@ -1532,14 +1562,16 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.closePath();
     };
 
-    ctx.save();
-    traceKhatam();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (outerR > 0.5) {
+      ctx.save();
+      traceKhatam();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const rimAlpha = Math.sin(t * Math.PI) * 0.84;
-    if (rimAlpha > 0.02) {
+    if (rimAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.globalAlpha = rimAlpha;
       ctx.strokeStyle = "#FACC15";
@@ -1556,7 +1588,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawPrev();
     const cx = W * 0.5;
     const archCy = H * 0.44;
-    const r = Math.max(24, e * W * 1.18);
+    const r = e * W * 1.18;
     const bottomY = archCy + e * H * 0.92;
 
     const traceHorseshoe = () => {
@@ -1568,14 +1600,16 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.closePath();
     };
 
-    ctx.save();
-    traceHorseshoe();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (r > 0.5) {
+      ctx.save();
+      traceHorseshoe();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const rimAlpha = Math.sin(t * Math.PI) * 0.85;
-    if (rimAlpha > 0.02) {
+    if (rimAlpha > 0.02 && r > 2) {
       ctx.save();
       ctx.globalAlpha = rimAlpha;
       const segs = 11;
@@ -1597,14 +1631,16 @@ export function compositeExtendedCinemaTransition(params: {
     const e = easeInOutCubic(t);
     drawPrev();
     const cy = H * 0.5;
-    const halfH = Math.max(4, e * (H * 0.54));
+    const halfH = e * (H * 0.54);
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, cy - halfH, W, halfH * 2);
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (halfH > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, cy - halfH, W, halfH * 2);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const beamAlpha = Math.sin(t * Math.PI) * 0.84;
     if (beamAlpha > 0.02) {
@@ -1666,7 +1702,7 @@ export function compositeExtendedCinemaTransition(params: {
     const cx = W * 0.5;
     const cy = H * 0.5;
     const maxR = Math.hypot(W, H) * 0.68;
-    const outerR = Math.max(16, e * maxR * 1.18);
+    const outerR = e * maxR * 1.18;
     const innerR = outerR * 0.76;
     const points = 12;
 
@@ -1683,14 +1719,16 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.closePath();
     };
 
-    ctx.save();
-    buildCrystalStar();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (outerR > 0.5) {
+      ctx.save();
+      buildCrystalStar();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const facetAlpha = Math.sin(t * Math.PI) * 0.8;
-    if (facetAlpha > 0.02) {
+    if (facetAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.globalAlpha = facetAlpha;
       ctx.strokeStyle = "#FDE047";
@@ -1707,7 +1745,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawPrev();
     const cx = W * 0.5;
     const cy = H * 0.54;
-    const halfW = Math.max(18, e * W * 1.28);
+    const halfW = e * W * 1.28;
     const domeTopY = cy - e * H * 0.98;
     const baseBottomY = cy + e * H * 0.92;
 
@@ -1735,14 +1773,16 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.closePath();
     };
 
-    ctx.save();
-    buildDomePath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (halfW > 0.5) {
+      ctx.save();
+      buildDomePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const rimAlpha = Math.sin(t * Math.PI) * 0.78;
-    if (rimAlpha > 0.02) {
+    if (rimAlpha > 0.02 && halfW > 2) {
       ctx.save();
       ctx.strokeStyle = "#2DD4BF";
       ctx.globalAlpha = rimAlpha;
@@ -1759,7 +1799,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawPrev();
     const cx = W * 0.5;
     const cy = H * 0.5;
-    const outerR = Math.max(20, e * Math.hypot(W, H) * 0.92);
+    const outerR = e * Math.hypot(W, H) * 0.92;
     const innerR = outerR * 0.62;
     const rot = (1 - e) * 0.36;
 
@@ -1776,14 +1816,16 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.closePath();
     };
 
-    ctx.save();
-    buildRosette();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (outerR > 0.5) {
+      ctx.save();
+      buildRosette();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const rimAlpha = Math.sin(t * Math.PI) * 0.74;
-    if (rimAlpha > 0.02) {
+    if (rimAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
       ctx.globalAlpha = rimAlpha;
@@ -1885,7 +1927,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawPrev();
     const cx = W * 0.5;
     const cy = H * 0.48;
-    const archR = Math.max(18, e * W * 1.32);
+    const archR = e * W * 1.32;
     const doorHalfW = archR * 0.82;
     const doorBottomY = cy + e * H * 0.96;
     const pinchY = cy + archR * 0.46;
@@ -1899,14 +1941,16 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.closePath();
     };
 
-    ctx.save();
-    buildHorseshoePath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (archR > 0.5) {
+      ctx.save();
+      buildHorseshoePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const rimAlpha = Math.sin(t * Math.PI) * 0.76;
-    if (rimAlpha > 0.02) {
+    if (rimAlpha > 0.02 && archR > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
       ctx.globalAlpha = rimAlpha;
@@ -1978,7 +2022,7 @@ export function compositeExtendedCinemaTransition(params: {
     drawPrev();
     const cx = W * 0.5;
     const cy = H * 0.52;
-    const archHalfW = Math.max(16, e * W * 1.22);
+    const archHalfW = e * W * 1.22;
     const archTopY = cy - e * H * 0.92;
     const archBottomY = cy + e * H * 0.88;
     const shoulderY = archTopY + (archBottomY - archTopY) * 0.36;
@@ -1993,14 +2037,16 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.closePath();
     };
 
-    ctx.save();
-    buildMihrabPath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (archHalfW > 0.5) {
+      ctx.save();
+      buildMihrabPath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const rimAlpha = Math.sin(t * Math.PI) * 0.76;
-    if (rimAlpha > 0.02) {
+    if (rimAlpha > 0.02 && archHalfW > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
       ctx.globalAlpha = rimAlpha;
@@ -2100,18 +2146,20 @@ export function compositeExtendedCinemaTransition(params: {
     const cx = W * 0.5;
     const cy = H * 0.62;
 
-    ctx.save();
-    ctx.beginPath();
-    for (let i = 0; i < blades; i++) {
-      const a0 = i * stepAng - Math.PI * 0.5;
-      const sweep = stepAng * e * 1.04;
-      ctx.moveTo(cx, cy);
-      ctx.arc(cx, cy, maxR, a0, a0 + sweep);
-      ctx.closePath();
+    if (e > 0.002) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < blades; i++) {
+        const a0 = i * stepAng - Math.PI * 0.5;
+        const sweep = stepAng * e * 1.04;
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, maxR, a0, a0 + sweep);
+        ctx.closePath();
+      }
+      ctx.clip();
+      drawNext();
+      ctx.restore();
     }
-    ctx.clip();
-    drawNext();
-    ctx.restore();
 
     const flareAlpha = Math.sin(t * Math.PI) * 0.52;
     if (flareAlpha > 0.02) {
@@ -2131,17 +2179,19 @@ export function compositeExtendedCinemaTransition(params: {
     const e = easeInOutCubic(t);
     drawPrev();
     const maxR = Math.hypot(W * 0.5, H * 0.52) * 1.06;
-    const r = Math.max(8, e * maxR);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(W * 0.5, H * 0.46, r, 0, Math.PI * 2);
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    const r = e * maxR;
+    if (r > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(W * 0.5, H * 0.46, r, 0, Math.PI * 2);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     // Glowing ring rim peaking mid-transition
     const rimAlpha = Math.sin(t * Math.PI) * 0.72;
-    if (rimAlpha > 0.02) {
+    if (rimAlpha > 0.02 && r > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
       ctx.globalAlpha = rimAlpha;
@@ -2157,36 +2207,38 @@ export function compositeExtendedCinemaTransition(params: {
   if (transition === "arch_door_wipe") {
     const e = easeInOutQuart(t);
     drawPrev();
-    const archW = W * (0.08 + e * 1.25);
-    const archH = H * (0.2 + e * 1.15);
+    const archW = W * (e * 1.38);
+    const archH = H * (e * 1.42);
     const cx = W * 0.5;
-    const baseY = H * 0.92;
+    const baseY = H;
     const topY = baseY - archH;
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(cx - archW * 0.5, baseY + 120);
-    ctx.lineTo(cx - archW * 0.5, topY + archW * 0.42);
-    ctx.quadraticCurveTo(cx - archW * 0.48, topY + archW * 0.1, cx, topY);
-    ctx.quadraticCurveTo(cx + archW * 0.48, topY + archW * 0.1, cx + archW * 0.5, topY + archW * 0.42);
-    ctx.lineTo(cx + archW * 0.5, baseY + 120);
-    ctx.closePath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (archW > 0.5 && archH > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - archW * 0.5, baseY + 4);
+      ctx.lineTo(cx - archW * 0.5, topY + archW * 0.42);
+      ctx.quadraticCurveTo(cx - archW * 0.48, topY + archW * 0.1, cx, topY);
+      ctx.quadraticCurveTo(cx + archW * 0.48, topY + archW * 0.1, cx + archW * 0.5, topY + archW * 0.42);
+      ctx.lineTo(cx + archW * 0.5, baseY + 4);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const edgeAlpha = Math.sin(t * Math.PI) * 0.55;
-    if (edgeAlpha > 0.02) {
+    if (edgeAlpha > 0.02 && archW > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
       ctx.globalAlpha = edgeAlpha;
       ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.moveTo(cx - archW * 0.5, baseY + 120);
+      ctx.moveTo(cx - archW * 0.5, baseY + 4);
       ctx.lineTo(cx - archW * 0.5, topY + archW * 0.42);
       ctx.quadraticCurveTo(cx - archW * 0.48, topY + archW * 0.1, cx, topY);
       ctx.quadraticCurveTo(cx + archW * 0.48, topY + archW * 0.1, cx + archW * 0.5, topY + archW * 0.42);
-      ctx.lineTo(cx + archW * 0.5, baseY + 120);
+      ctx.lineTo(cx + archW * 0.5, baseY + 4);
       ctx.stroke();
       ctx.restore();
     }
@@ -2345,18 +2397,22 @@ export function compositeExtendedCinemaTransition(params: {
   if (transition === "diagonal_light_slice") {
     const e = easeInOutCubic(t);
     drawPrev();
-    const diagSpan = W + H * 0.55;
-    const cutX = -H * 0.55 + e * (diagSpan + 120);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(cutX + H * 0.55, 0);
-    ctx.lineTo(cutX, H);
-    ctx.lineTo(0, H);
-    ctx.closePath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    const slant = H * 0.55;
+    const margin = Math.max(2, W * 0.02);
+    const diagSpan = W + slant + margin * 2;
+    const cutX = -slant - margin + e * diagSpan;
+    if (cutX + slant > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.max(0, cutX + slant), 0);
+      ctx.lineTo(cutX, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const beamAlpha = Math.sin(t * Math.PI) * 0.85;
     if (beamAlpha > 0.02) {
@@ -2364,9 +2420,9 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.globalCompositeOperation = "screen";
       ctx.strokeStyle = accent;
       ctx.globalAlpha = beamAlpha;
-      ctx.lineWidth = 24;
+      ctx.lineWidth = Math.max(4, W * 0.022);
       ctx.beginPath();
-      ctx.moveTo(cutX + H * 0.55, -20);
+      ctx.moveTo(cutX + slant, -20);
       ctx.lineTo(cutX, H + 20);
       ctx.stroke();
       ctx.restore();
@@ -2403,14 +2459,20 @@ export function compositeExtendedCinemaTransition(params: {
     const slatW = W / slats;
     ctx.save();
     ctx.beginPath();
+    let hasVisibleSlat = false;
     for (let i = 0; i < slats; i++) {
       const delay = (i / slats) * 0.34;
       const localE = clamp01((e - delay) / (1 - delay));
       const w = slatW * localE;
-      ctx.rect(i * slatW, 0, w + 1, H);
+      if (w > 0.5) {
+        hasVisibleSlat = true;
+        ctx.rect(i * slatW, 0, w + 1, H);
+      }
     }
-    ctx.clip();
-    drawNext();
+    if (hasVisibleSlat) {
+      ctx.clip();
+      drawNext();
+    }
     ctx.restore();
     return;
   }
@@ -2553,19 +2615,24 @@ export function compositeExtendedCinemaTransition(params: {
   if (transition === "wave_ripple_wipe") {
     const e = easeInOutCubic(t);
     drawPrev();
-    const frontX = -160 + e * (W + 320);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    for (let y = 0; y <= H; y += 64) {
-      const wave = Math.sin(y * 0.0085 + t * Math.PI * 3) * 85;
-      ctx.lineTo(frontX + wave, y);
+    const waveAmp = W * 0.08;
+    const frontX = -waveAmp - 2 + e * (W + waveAmp * 2 + 4);
+    if (frontX + waveAmp > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      const stepY = Math.max(8, H / 30);
+      for (let y = 0; y <= H + stepY; y += stepY) {
+        const cy = Math.min(H, y);
+        const wave = Math.sin((cy / Math.max(1, H)) * Math.PI * 5 + t * Math.PI * 3) * waveAmp;
+        ctx.lineTo(Math.max(0, frontX + wave), cy);
+      }
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
     }
-    ctx.lineTo(0, H);
-    ctx.closePath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
     return;
   }
 
@@ -2573,7 +2640,7 @@ export function compositeExtendedCinemaTransition(params: {
     const e = easeInOutCubic(t);
     drawPrev();
     const maxR = Math.hypot(W * 0.5, H * 0.52) * 1.28;
-    const outerR = Math.max(12, e * maxR);
+    const outerR = e * maxR;
     const innerR = outerR * 0.74;
     const rot = (1 - e) * 0.35;
 
@@ -2590,14 +2657,16 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.closePath();
     };
 
-    ctx.save();
-    buildStarPath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
+    if (outerR > 0.5) {
+      ctx.save();
+      buildStarPath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
 
     const rimAlpha = Math.sin(t * Math.PI) * 0.74;
-    if (rimAlpha > 0.02) {
+    if (rimAlpha > 0.02 && outerR > 2) {
       ctx.save();
       ctx.strokeStyle = accent;
       ctx.globalAlpha = rimAlpha;
@@ -2677,31 +2746,36 @@ export function compositeExtendedCinemaTransition(params: {
   if (transition === "sand_wind_drift_wipe") {
     const e = easeInOutCubic(t);
     drawPrev();
-    const frontY = H + 140 - e * (H + 280);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(0, H);
-    ctx.lineTo(0, frontY);
-    for (let x = 0; x <= W; x += 54) {
-      const duneWave = Math.sin(x * 0.009 + t * Math.PI * 2.5) * 68;
-      ctx.lineTo(x, frontY + duneWave);
+    const duneAmp = H * 0.04;
+    const frontY = H + duneAmp + 2 - e * (H + duneAmp * 2 + 4);
+    if (frontY - duneAmp < H) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      const stepX = Math.max(8, W / 20);
+      for (let x = 0; x <= W + stepX; x += stepX) {
+        const cx = Math.min(W, x);
+        const duneWave = Math.sin((cx / Math.max(1, W)) * Math.PI * 3.2 + t * Math.PI * 2.5) * duneAmp;
+        ctx.lineTo(cx, Math.min(H, frontY + duneWave));
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
     }
-    ctx.lineTo(W, H);
-    ctx.closePath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
 
     const dustAlpha = Math.sin(t * Math.PI) * 0.48;
     if (dustAlpha > 0.02) {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
-      const dustG = ctx.createLinearGradient(0, frontY - 90, 0, frontY + 90);
+      const dustBand = H * 0.05;
+      const dustG = ctx.createLinearGradient(0, frontY - dustBand, 0, frontY + dustBand);
       dustG.addColorStop(0, "rgba(243, 209, 121, 0)");
       dustG.addColorStop(0.5, `rgba(243, 209, 121, ${dustAlpha.toFixed(3)})`);
       dustG.addColorStop(1, "rgba(243, 209, 121, 0)");
       ctx.fillStyle = dustG;
-      ctx.fillRect(0, frontY - 90, W, 180);
+      ctx.fillRect(0, frontY - dustBand, W, dustBand * 2);
       ctx.restore();
     }
     return;

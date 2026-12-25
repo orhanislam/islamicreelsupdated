@@ -588,6 +588,14 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
   let secondRig: SvgPoseRig = poseNameToRig(secondPersonPose || "receive", phase + 1.4);
   let secondFacing: 1 | -1 = facing === 1 ? -1 : 1;
 
+  const breathWave = Math.sin(tSec * 2.4);
+  const withBreath = (base: SvgPoseRig): SvgPoseRig => ({
+    ...base,
+    pelvisDrop: base.pelvisDrop + breathWave * 1.1,
+    torsoLean: base.torsoLean + breathWave * 0.014,
+    headTilt: base.headTilt - breathWave * 0.012,
+  });
+
   if (realAction === "pray_salah_sujood") {
     curX = cx - 15;
     curFacing = 1;
@@ -600,10 +608,12 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
   } else if (realAction === "give_sadaqah") {
     showSecond = true;
     const approach = clamp01(p / 0.45);
-    const handoff = easeOut(clamp01((p - 0.42) / 0.35));
-    curX = lerp(255, 425, easeOut(approach));
+    const settleBlend = easeInOut(clamp01((p - 0.36) / 0.14));
+    const handoff = easeOut(clamp01((p - 0.44) / 0.36));
+    curX = lerp(255, 425, easeInOut(approach));
     secondX = 630;
-    rig = approach < 0.94 ? makeWalkRig(phase, { carry: true }) : blendRig(RIG_IDLE, RIG_GIVE, handoff);
+    const giveRig = blendRig(RIG_IDLE, RIG_GIVE, handoff);
+    rig = blendRig(makeWalkRig(phase, { carry: true }), giveRig, settleBlend);
     secondRig = blendRig(RIG_IDLE, RIG_RECEIVE, handoff);
   } else if (realAction === "reconcile_two_brothers") {
     showSecond = true;
@@ -612,31 +622,54 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     secondFacing = p < 0.18 ? 1 : -1;
     curX = lerp(255, cx - 78, meetP);
     secondX = lerp(785, cx + 78, meetP);
-    const reach = easeOut(clamp01((p - 0.7) / 0.24));
-    rig = p >= 0.22 && meetP < 0.94 ? makeWalkRig(phase) : blendRig(RIG_IDLE, RIG_GIVE, reach);
-    secondRig = p >= 0.22 && meetP < 0.94 ? makeWalkRig(phase + 1.2) : blendRig(RIG_IDLE, RIG_GIVE, reach);
+    const walkInBlend = easeInOut(clamp01((p - 0.18) / 0.10)) * (1 - easeInOut(clamp01((p - 0.66) / 0.12)));
+    const reach = easeInOut(clamp01((p - 0.70) / 0.24));
+    const endRig = blendRig(RIG_IDLE, RIG_GIVE, reach);
+    rig = blendRig(endRig, makeWalkRig(phase), walkInBlend);
+    secondRig = blendRig(endRig, makeWalkRig(phase + 1.2), walkInBlend);
   } else if (realAction === "break_sin_chains") {
     curX = cx;
-    rig = p < 0.42 ? RIG_CHAIN_STRAIN : blendRig(RIG_CHAIN_STRAIN, RIG_VICTORY, easeOut(clamp01((p - 0.42) / 0.32)));
+    const strainOsc = Math.sin(tSec * 9.5) * 0.035 * (1 - easeInOut(clamp01((p - 0.38) / 0.12)));
+    const strainRig: SvgPoseRig = {
+      ...RIG_CHAIN_STRAIN,
+      torsoLean: RIG_CHAIN_STRAIN.torsoLean + strainOsc,
+      rShoulder: RIG_CHAIN_STRAIN.rShoulder + strainOsc * 1.4,
+      lShoulder: RIG_CHAIN_STRAIN.lShoulder - strainOsc * 1.4,
+    };
+    rig = blendRig(strainRig, RIG_VICTORY, easeInOut(clamp01((p - 0.42) / 0.32)));
   } else if (realAction === "carry_burden_to_relief") {
-    curX = p < 0.45 ? lerp(285, cx, easeOut(p / 0.45)) : cx;
-    rig = p < 0.45 ? makeWalkRig(phase * 0.75, { hunched: true }) : blendRig(RIG_HUNCHED, RIG_VICTORY, easeInOut((p - 0.45) / 0.45));
+    const walkU = clamp01(p / 0.48);
+    curX = lerp(285, cx, easeInOut(walkU));
+    const releaseBlend = easeInOut(clamp01((p - 0.42) / 0.46));
+    const walkWeight = 1 - easeInOut(clamp01((p - 0.40) / 0.14));
+    const reliefRig = blendRig(RIG_HUNCHED, RIG_VICTORY, releaseBlend);
+    rig = blendRig(reliefRig, makeWalkRig(phase * 0.75, { hunched: true }), walkWeight);
   } else if (realAction === "shield_deflect_trials") {
     curX = cx - 95;
     rig = blendRig(RIG_IDLE, RIG_SHIELD, easeOut(clamp01(p / 0.3)));
   } else if (realAction === "climb_ascending_steps") {
-    const climbP = clamp01(p / 0.82);
+    const climbP = easeInOut(clamp01(p / 0.82));
     curX = lerp(260, 760, climbP);
     curY = lerp(groundY, groundY - 165, climbP);
-    rig = p < 0.82 ? makeWalkRig(phase * 1.15, { climb: true }) : blendRig(RIG_IDLE, RIG_VICTORY, easeOut((p - 0.82) / 0.18));
+    const summitBlend = easeInOut(clamp01((p - 0.76) / 0.22));
+    rig = blendRig(makeWalkRig(phase * 1.15, { climb: true }), RIG_VICTORY, summitBlend);
   } else if (realAction === "read_open_quran") {
     curX = cx - 55;
-    rig = { ...RIG_SIT_READ, torsoLean: RIG_SIT_READ.torsoLean + Math.sin(tSec * 2.1) * 0.05 };
+    const pageTurn = Math.sin(clamp01((p - 0.50) / 0.34) * Math.PI);
+    rig = {
+      ...RIG_SIT_READ,
+      torsoLean: RIG_SIT_READ.torsoLean + Math.sin(tSec * 2.1) * 0.055,
+      headTilt: RIG_SIT_READ.headTilt + Math.sin(tSec * 2.1 - 0.4) * 0.04,
+      rShoulder: RIG_SIT_READ.rShoulder + pageTurn * 0.16,
+      rElbow: RIG_SIT_READ.rElbow - pageTurn * 0.22,
+    };
   } else {
     // Smooth pose-to-pose morph between startPose & endPose (NEVER abrupt teleport!)
     const blendT = easeInOut(clamp01((p - 0.28) / 0.36));
     rig = blendRig(poseNameToRig(startPose, phase), poseNameToRig(endPose, phase), blendT);
   }
+  rig = withBreath(rig);
+  secondRig = withBreath(secondRig);
 
   const skMain = computeSvgSkeleton(curX, curY, 1.16, curFacing, rig);
 

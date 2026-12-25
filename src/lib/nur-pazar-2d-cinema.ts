@@ -893,14 +893,20 @@ function solveActingPoseLocal(params: {
     coatSwing?: number;
     chestTwist?: number;
   }) => {
-    const rawPelvisY = (cfg.pelvisY ?? -175) + breath * 1.1;
+    const basePelvisY = cfg.pelvisY ?? -175;
+    const uprightLift = basePelvisY <= -165 ? -2.4 : 0;
+    const rawPelvisY = basePelvisY + uprightLift + breath * 1.1;
+    // Standing/crouching callers pass ankle-relative foot X; seated chair/desk callers already include +SHOE_BALL_FWD (backFootX >= 70).
+    // Compensate standing/crouching ball X so ankles straddle the pelvis naturally in balanced studio-anime poise!
+    const isSeatedChair = cfg.backFootX >= 70 && cfg.frontFootX >= 80;
+    const ballOffsetX = isSeatedChair ? 0 : SHOE_BALL_FWD * 0.82;
     const backFoot = buildRollingFootFromGroundContact(
-      cfg.backFootX,
+      cfg.backFootX + ballOffsetX,
       cfg.backLiftY ?? 0,
       cfg.backPitch ?? 0,
     );
     const frontFoot = buildRollingFootFromGroundContact(
-      cfg.frontFootX,
+      cfg.frontFootX + ballOffsetX,
       cfg.frontLiftY ?? 0,
       cfg.frontPitch ?? 0,
     );
@@ -1015,24 +1021,25 @@ function solveActingPoseLocal(params: {
 
   switch (actionId) {
     case "spray_puff_cough": {
-      const coughPhase = smoothstep((p - 0.24) / 0.22);
-      const wave = Math.sin(t * 14.5) * coughPhase;
+      const coughPhase = smootherstep(clamp01((p - 0.22) / 0.28));
+      const wave = Math.sin(t * 11.5) * coughPhase;
       return buildFromTargets({
         offsetX: -coughPhase * 16,
-        pelvisY: -173 + coughPhase * 6,
-        lowerSpine: lerp(0.05, -0.16, coughPhase),
-        upperSpine: lerp(0.08, -0.26, coughPhase),
-        headPitch: lerp(0.02, -0.15, coughPhase) + wave * 0.06,
+        pelvisY: -174 + coughPhase * 6,
+        lowerSpine: lerp(0.05, -0.15, coughPhase),
+        upperSpine: lerp(0.08, -0.25, coughPhase),
+        headPitch: lerp(0.02, -0.14, coughPhase) + wave * 0.055,
         backFootX: -12,
         frontFootX: 34,
         frontPitch: -coughPhase * 0.14,
         frontHandIK: {
           x: lerp(56, 44, coughPhase),
-          y: lerp(-246, -224, coughPhase),
+          y: lerp(-244, -222, coughPhase),
         },
+        // Keep back hand cleanly forward of shoulder so waving away mist never triggers behind-back IK guard snap
         backHandIK: {
-          x: lerp(-12, 26 + wave * 22, coughPhase),
-          y: lerp(-168, -274 + Math.abs(wave) * 10, coughPhase),
+          x: lerp(14, 34 + wave * 18, coughPhase),
+          y: lerp(-188, -264 + Math.abs(wave) * 10, coughPhase),
         },
         coatSwing: 0.14 + coughPhase * 0.18,
       });
@@ -1040,27 +1047,27 @@ function solveActingPoseLocal(params: {
 
     case "walk_sniff_wrist_question":
     case "sniff_wrist_vanished_closeup": {
-      // Pure smooth grounded acting (zero IK singularity snap!): raise wrist forward of chin -> double sniff -> puzzled shrug!
-      const raise = smootherstep(clamp01(p / 0.28));
-      const shrug = smootherstep(clamp01((p - 0.62) / 0.26));
-      const sniffBob = Math.sin(t * 6.8) * 4.5 * raise * (1 - shrug);
+      // Smooth grounded acting (zero IK singularity kink): lift wrist cleanly forward of chin -> double sniff -> puzzled shrug!
+      const raise = smootherstep(clamp01(p / 0.34));
+      const shrug = smootherstep(clamp01((p - 0.60) / 0.30));
+      const sniffBob = Math.sin(t * 6.2) * 4.5 * raise * (1 - shrug);
       return buildFromTargets({
-        offsetX: lerp(-4, 4, raise) - shrug * 6,
-        pelvisY: -174 + raise * 3 - shrug * 5,
-        lowerSpine: lerp(0.04, 0.10, raise) - shrug * 0.08,
-        upperSpine: lerp(0.07, 0.19, raise) - shrug * 0.13,
-        headPitch: lerp(0.04, 0.30, raise) - shrug * 0.26 + Math.sin(t * 4.2) * 0.04,
+        offsetX: lerp(-5, 5, raise) - shrug * 7,
+        pelvisY: -175 + raise * 3 - shrug * 4,
+        lowerSpine: lerp(0.03, 0.11, raise) - shrug * 0.09,
+        upperSpine: lerp(0.06, 0.20, raise) - shrug * 0.14,
+        headPitch: lerp(0.04, 0.28, raise) - shrug * 0.24 + Math.sin(t * 4.0) * 0.04,
         backFootX: -14,
         frontFootX: 28,
         backHandIK: {
-          x: lerp(14, 34, shrug),
-          y: lerp(-154, -214, shrug),
+          x: lerp(18, 38, shrug),
+          y: lerp(-162, -216, shrug),
         },
         frontHandIK: {
-          x: lerp(38, 66, shrug),
-          y: lerp(lerp(-186, -258 + sniffBob, raise), -238, shrug),
+          x: lerp(lerp(42, 48, raise), 68, shrug),
+          y: lerp(lerp(-188, -254 + sniffBob, raise), -234, shrug),
         },
-        coatSwing: 0.10 + shrug * 0.12,
+        coatSwing: 0.10 + shrug * 0.14,
         chestTwist: 0.24 - shrug * 0.36,
       });
     }
@@ -1283,64 +1290,77 @@ function solveActingPoseLocal(params: {
     }
 
     case "zip_backpack_drop_6ml": {
-      // Hero leans slightly toward open backpack, drops compact 6ml roll-on inside & zips shut smoothly!
-      const drop = smoothstep(clamp01(p / 0.55));
-      const zipSweep = smoothstep(clamp01((p - 0.52) / 0.36));
+      // Hero leans toward open backpack, arcs compact 6ml roll-on cleanly inside, zips wide shut & lifts tall ready to go!
+      const drop = smootherstep(clamp01(p / 0.50));
+      const zipSweep = smootherstep(clamp01((p - 0.46) / 0.34));
+      const readyLift = smootherstep(clamp01((p - 0.74) / 0.24));
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -172 + Math.sin(drop * Math.PI) * 8,
-        lowerSpine: lerp(0.10, 0.05, zipSweep),
-        upperSpine: lerp(0.18, 0.08, zipSweep),
-        headPitch: lerp(0.28, 0.14, zipSweep),
+        offsetX: lerp(-5, 6, drop) - readyLift * 3,
+        pelvisY: -174 + Math.sin(drop * Math.PI) * 9 - readyLift * 4,
+        lowerSpine: lerp(0.14, 0.04, zipSweep) - readyLift * 0.03,
+        upperSpine: lerp(0.24, 0.08, zipSweep) - readyLift * 0.05,
+        headPitch: lerp(0.32, 0.14, zipSweep) - readyLift * 0.12,
         backFootX: -18,
         frontFootX: 28,
-        backHandIK: { x: 46, y: -206 },
-        frontHandIK: {
-          x: lerp(54, 48 + zipSweep * 24, drop),
-          y: lerp(-252, -204, drop),
+        backHandIK: {
+          x: lerp(38, 48, drop) - readyLift * 6,
+          y: lerp(-214, -198, drop) - readyLift * 14,
         },
-        chestTwist: 0.24,
+        frontHandIK: {
+          x: lerp(64, 42, drop) + zipSweep * 34 - readyLift * 8,
+          y: lerp(-262, -198, drop) - zipSweep * 10 - readyLift * 18,
+        },
+        coatSwing: 0.10 + Math.sin(zipSweep * Math.PI) * 0.14,
+        chestTwist: 0.20 + zipSweep * 0.14,
       });
     }
 
     case "open_parcel_smile_nod": {
-      // Hero leans over courier gift parcel opening flaps cleanly, then rises with a warm assured nod!
-      const openU = smootherstep(clamp01(p / 0.46));
-      const riseU = smootherstep(clamp01((p - 0.48) / 0.34));
-      const nod = Math.sin(t * 4.8) * 0.075 * riseU;
+      // Hero leans over courier gift parcel, peels both flaps wide open & rises tall with a warm double nod!
+      const openU = smootherstep(clamp01(p / 0.48));
+      const riseU = smootherstep(clamp01((p - 0.46) / 0.36));
+      const nod = Math.sin(t * 4.8) * 0.085 * riseU;
       return buildFromTargets({
-        offsetX: lerp(-6, 5, openU) - riseU * 3,
-        pelvisY: -174 + Math.sin(openU * Math.PI) * 5 - riseU * 3,
-        lowerSpine: lerp(0.12, 0.03, riseU),
-        upperSpine: lerp(0.20, 0.06, riseU),
-        headPitch: lerp(0.28, 0.10, riseU) + nod,
+        offsetX: lerp(-8, 7, openU) - riseU * 4,
+        pelvisY: -174 + Math.sin(openU * Math.PI) * 7 - riseU * 4,
+        lowerSpine: lerp(0.15, 0.01, riseU),
+        upperSpine: lerp(0.25, 0.04, riseU),
+        headPitch: lerp(0.32, 0.06, riseU) + nod,
         backFootX: -14,
         frontFootX: 26,
-        backHandIK: { x: lerp(38, 22, openU), y: lerp(-216, -242, openU) },
-        frontHandIK: { x: lerp(48, 68, openU), y: lerp(-216, -246, openU) },
-        chestTwist: 0.2,
+        backHandIK: {
+          x: lerp(44, 18, openU) + riseU * 10,
+          y: lerp(-204, -244, openU) - riseU * 8,
+        },
+        frontHandIK: {
+          x: lerp(46, 78, openU) - riseU * 6,
+          y: lerp(-204, -248, openU) - riseU * 10,
+        },
+        coatSwing: 0.09 + Math.sin(openU * Math.PI) * 0.12,
+        chestTwist: lerp(0.16, 0.30, openU),
       });
     }
 
     case "pour_rain_coat_shake": {
-      // Hero briskly shakes rain droplets off jacket collar & lapel, then checks crisp musk scent on cuff
-      const shakeEnv = Math.sin(clamp01(p / 0.58) * Math.PI);
-      const shake = Math.sin(t * 8.5) * shakeEnv;
-      const checkU = smootherstep(clamp01((p - 0.52) / 0.34));
+      // Hero briskly shakes rain droplets off jacket collar & lapel (both hands forward of shoulder -> 0 IK snap!), then checks crisp musk scent on cuff
+      const shakeEnv = Math.sin(clamp01(p / 0.56) * Math.PI);
+      const shake = Math.sin(t * 7.8) * shakeEnv;
+      const checkU = smootherstep(clamp01((p - 0.50) / 0.36));
       return buildFromTargets({
-        offsetX: shake * 3 + checkU * 4,
-        pelvisY: -174 + Math.abs(shake) * 4 - checkU * 2,
-        lowerSpine: 0.04 + shake * 0.035 - checkU * 0.01,
-        upperSpine: 0.07 + shake * 0.055 + checkU * 0.03,
-        headPitch: lerp(0.06, 0.18, checkU) + shake * 0.03,
+        offsetX: shake * 4 + checkU * 5,
+        pelvisY: -175 + Math.abs(shake) * 5 - checkU * 3,
+        lowerSpine: 0.04 + shake * 0.04 - checkU * 0.02,
+        upperSpine: 0.07 + shake * 0.06 + checkU * 0.04,
+        headPitch: lerp(0.06, 0.19, checkU) + shake * 0.035,
         backFootX: -18,
         frontFootX: 24,
-        backHandIK: { x: -20 + shake * 12, y: -196 + shake * 9 },
+        backHandIK: { x: 14 + shake * 12 + checkU * 16, y: -198 + shake * 8 - checkU * 16 },
         frontHandIK: {
-          x: lerp(44 + shake * 14, 46, checkU),
-          y: lerp(-216 + shake * 9, -242, checkU),
+          x: lerp(44 + shake * 14, 52, checkU),
+          y: lerp(-214 + shake * 9, -246, checkU),
         },
-        chestTwist: 0.28 + shake * 0.12,
+        coatSwing: 0.14 + Math.abs(shake) * 0.22,
+        chestTwist: 0.26 + shake * 0.14,
       });
     }
 
@@ -1390,15 +1410,15 @@ function solveActingPoseLocal(params: {
 
     case "rug_corner_silicone_zoom_flip": {
       // Hero crouches smoothly to peel back a corner of the velvet prayer rug, revealing non-slip silicone grip dots!
-      const kneel = smootherstep(clamp01(p / 0.34));
+      const kneel = smootherstep(clamp01(p / 0.38));
       const flip = Math.sin(clamp01((p - 0.30) / 0.60) * Math.PI);
       return buildFromTargets({
         offsetX: kneel * 4,
-        pelvisY: lerp(-174, -108, kneel),
+        pelvisY: lerp(-175, -110, kneel),
         lowerSpine: lerp(0.08, 0.36, kneel),
         upperSpine: lerp(0.14, 0.44, kneel),
         headPitch: lerp(0.14, 0.36, kneel),
-        backFootX: -28,
+        backFootX: -26,
         frontFootX: 22,
         backHandIK: { x: 46, y: lerp(-180, -48, kneel) },
         frontHandIK: { x: 64 + flip * 14, y: lerp(-180, -56 - flip * 32, kneel) },
@@ -1434,26 +1454,28 @@ function solveActingPoseLocal(params: {
     }
 
     case "compare_two_bottles_scale": {
-      // Hero weighs bulky heavy spray low in back hand vs featherlight 6ml roll-on lifted proudly in front hand!
-      const sway = Math.sin(t * 3.2) * 14;
-      const choose01 = smootherstep(clamp01((p - 0.56) / 0.34));
+      // Hero weighs bulky heavy spray low in back hand vs featherlight 6ml roll-on lifted proudly in front hand (0% behind-back IK snap!)
+      const sway = Math.sin(t * 3.0) * 14;
+      const choose01 = smootherstep(clamp01((p - 0.54) / 0.36));
       return buildFromTargets({
-        offsetX: sway * 0.25 + choose01 * 5,
-        pelvisY: -175 - choose01 * 2,
-        lowerSpine: 0.03 + sway * 0.002,
-        upperSpine: 0.05 + sway * 0.004 - choose01 * 0.03,
-        headPitch: lerp(0.08, -0.02, choose01) + sway * 0.003,
+        offsetX: sway * 0.30 + choose01 * 6,
+        pelvisY: -175 + Math.abs(sway) * 0.18 - choose01 * 3,
+        lowerSpine: 0.04 + sway * 0.0025 - choose01 * 0.02,
+        upperSpine: 0.07 + sway * 0.0045 - choose01 * 0.04,
+        headPitch: lerp(0.10, -0.04, choose01) + sway * 0.004,
         backFootX: -18,
         frontFootX: 28,
+        // Keep back hand cleanly in front of back shoulder so heavy bottle stays clearly readable with zero IK guard snap
         backHandIK: {
-          x: lerp(-32, -26, choose01),
-          y: lerp(-196 + sway, -182, choose01),
+          x: lerp(22, 16, choose01) - sway * 0.22,
+          y: lerp(-192 + sway, -176, choose01),
         },
         frontHandIK: {
-          x: lerp(60, 68, choose01),
-          y: lerp(-244 - sway, -256, choose01),
+          x: lerp(58, 72, choose01) + sway * 0.22,
+          y: lerp(-236 - sway, -258, choose01),
         },
-        chestTwist: 0.30 + sway * 0.005,
+        coatSwing: 0.10 + choose01 * 0.10,
+        chestTwist: 0.30 + sway * 0.006,
       });
     }
 
@@ -1485,20 +1507,20 @@ function solveActingPoseLocal(params: {
     }
 
     case "pocket_pat_featherlight_smile": {
-      // Hero shifts weight lightly patting flat pocket (0% bulk!) while raising sleek 6ml roll-on proudly!
+      // Hero shifts weight lightly patting flat side pocket (forward of shoulder -> 0 IK snap!) while raising sleek 6ml roll-on proudly!
       const patEnv = Math.sin(clamp01(p / 0.62) * Math.PI);
-      const pat = Math.sin(t * 6.0) * 8 * patEnv;
+      const pat = Math.sin(t * 5.6) * 8 * patEnv;
       const lift = smootherstep(clamp01((p - 0.10) / 0.48));
       return buildFromTargets({
-        offsetX: lerp(-7, 8, lift) + pat * 0.25,
+        offsetX: lerp(-7, 8, lift) + pat * 0.28,
         pelvisY: -174 + patEnv * 4 - lift * 5,
         lowerSpine: lerp(0.09, 0.0, lift) + patEnv * 0.025,
         upperSpine: lerp(0.15, 0.02, lift) + patEnv * 0.035,
         headPitch: lerp(0.18, -0.04, lift),
         backFootX: -16,
         frontFootX: 26,
-        backHandIK: { x: -12 + pat, y: -176 + Math.abs(pat) * 0.5 },
-        frontHandIK: { x: lerp(36, 66, lift), y: lerp(-206, -252, lift) },
+        backHandIK: { x: 14 + pat * 0.85, y: -178 + Math.abs(pat) * 0.55 },
+        frontHandIK: { x: lerp(36, 68, lift), y: lerp(-204, -254, lift) },
         coatSwing: 0.10 + lift * 0.12,
         chestTwist: lerp(0.20, 0.36, lift),
       });
@@ -1529,27 +1551,29 @@ function solveActingPoseLocal(params: {
     }
 
     case "trio_gift_tray_minus4_reveal": {
-      // Hero lifts cedar trio gift tray from waist to showcase height & angles it toward viewer with a confident nod!
+      // Hero scoops cedar trio gift tray from waist into proud showcase height, angling smoothly left-right with a warm nod!
       const reveal01 = smootherstep(clamp01((p - 0.04) / 0.46));
-      const tiltWave = Math.sin(t * 2.8) * 6;
-      const nod = Math.sin(clamp01((p - 0.52) / 0.36) * Math.PI) * 0.07;
+      const scoopDip = Math.sin(reveal01 * Math.PI) * 7;
+      const tiltWave = Math.sin(t * 2.8) * 8;
+      const nod = Math.sin(clamp01((p - 0.52) / 0.36) * Math.PI) * 0.09;
       return buildFromTargets({
-        offsetX: lerp(-4, 6, reveal01),
-        pelvisY: -174 - reveal01 * 3,
-        lowerSpine: lerp(0.08, 0.02, reveal01),
-        upperSpine: lerp(0.14, 0.05, reveal01),
-        headPitch: lerp(0.22, 0.08, reveal01) + nod,
+        offsetX: lerp(-8, 9, reveal01) + tiltWave * 0.25,
+        pelvisY: -174 + scoopDip - reveal01 * 4,
+        lowerSpine: lerp(0.12, 0.0, reveal01) + tiltWave * 0.002,
+        upperSpine: lerp(0.20, 0.02, reveal01) + tiltWave * 0.004,
+        headPitch: lerp(0.28, 0.04, reveal01) + nod,
         backFootX: -16,
         frontFootX: 26,
         backHandIK: {
-          x: lerp(30, 42, reveal01),
-          y: lerp(-196, -228, reveal01) + tiltWave * 0.5,
+          x: lerp(28, 44, reveal01),
+          y: lerp(-190, -230, reveal01) + tiltWave * 0.6,
         },
         frontHandIK: {
-          x: lerp(48, 70, reveal01),
-          y: lerp(-198, -232, reveal01) - tiltWave * 0.5,
+          x: lerp(46, 74, reveal01),
+          y: lerp(-192, -236, reveal01) - tiltWave * 0.6,
         },
-        chestTwist: lerp(0.18, 0.28, reveal01),
+        coatSwing: 0.09 + reveal01 * 0.12,
+        chestTwist: lerp(0.16, 0.34, reveal01),
       });
     }
 
@@ -1742,26 +1766,28 @@ function solveActingPoseLocal(params: {
     }
 
     case "luggage_zip_6ml_travel_tuck": {
-      // Hero drops 6ml roll-on cleanly into travel pouch, zips it shut horizontally & lifts pouch ready to go!
+      // Hero leans to tuck 6ml roll-on cleanly into travel pouch, zips shut with counter-twist & lifts ready to travel!
       const tuck01 = smootherstep(clamp01((p - 0.04) / 0.44));
-      const zip01 = smootherstep(clamp01((p - 0.46) / 0.42));
+      const zip01 = smootherstep(clamp01((p - 0.44) / 0.44));
+      const tuckDip = Math.sin(tuck01 * Math.PI) * 6;
       return buildFromTargets({
-        offsetX: lerp(-3, 5, zip01),
-        pelvisY: -174 - zip01 * 2,
-        lowerSpine: lerp(0.09, 0.03, zip01),
-        upperSpine: lerp(0.16, 0.06, zip01),
-        headPitch: lerp(0.24, 0.10, zip01),
+        offsetX: lerp(-7, 8, zip01) + tuckDip * 0.4,
+        pelvisY: -174 + tuckDip - zip01 * 4,
+        lowerSpine: lerp(0.14, 0.01, zip01),
+        upperSpine: lerp(0.22, 0.03, zip01),
+        headPitch: lerp(0.30, 0.04, zip01),
         backFootX: -15,
         frontFootX: 26,
         backHandIK: {
-          x: lerp(34, 42, tuck01),
-          y: lerp(-204, -220, zip01),
+          x: lerp(32, 44, tuck01),
+          y: lerp(-200, -224, zip01),
         },
         frontHandIK: {
-          x: lerp(66, 44, tuck01) + zip01 * 26,
-          y: lerp(-246, -212, tuck01) - zip01 * 10,
+          x: lerp(68, 42, tuck01) + zip01 * 32,
+          y: lerp(-252, -206, tuck01) - zip01 * 16,
         },
-        chestTwist: 0.22 + zip01 * 0.08,
+        coatSwing: 0.09 + Math.sin(zip01 * Math.PI) * 0.12,
+        chestTwist: lerp(0.18, 0.34, zip01),
       });
     }
 
@@ -1866,26 +1892,28 @@ function solveActingPoseLocal(params: {
     }
 
     case "travel_dopp_kit_6ml_tuck": {
-      // Hero lowers 6ml roll-on cleanly into leather dopp kit, zips across & settles kit neatly
-      const tuck01 = smootherstep(clamp01((p - 0.04) / 0.46));
-      const zip01 = smootherstep(clamp01((p - 0.48) / 0.40));
+      // Hero dips to tuck 6ml roll-on cleanly into leather dopp kit, zips crisply across & lifts kit ready!
+      const tuck01 = smootherstep(clamp01((p - 0.04) / 0.44));
+      const zip01 = smootherstep(clamp01((p - 0.46) / 0.42));
+      const dip = Math.sin(tuck01 * Math.PI) * 6;
       return buildFromTargets({
-        offsetX: lerp(-3, 5, zip01),
-        pelvisY: -174 - zip01 * 2,
-        lowerSpine: lerp(0.09, 0.03, zip01),
-        upperSpine: lerp(0.16, 0.06, zip01),
-        headPitch: lerp(0.24, 0.10, zip01),
+        offsetX: lerp(-7, 8, zip01) + dip * 0.4,
+        pelvisY: -174 + dip - zip01 * 4,
+        lowerSpine: lerp(0.14, 0.01, zip01),
+        upperSpine: lerp(0.22, 0.03, zip01),
+        headPitch: lerp(0.30, 0.04, zip01),
         backFootX: -16,
         frontFootX: 26,
         backHandIK: {
-          x: lerp(34, 44, tuck01),
-          y: lerp(-200, -216, zip01),
+          x: lerp(32, 46, tuck01),
+          y: lerp(-198, -220, zip01),
         },
         frontHandIK: {
-          x: lerp(68, 46, tuck01) + zip01 * 24,
-          y: lerp(-246, -210, tuck01) - zip01 * 10,
+          x: lerp(70, 44, tuck01) + zip01 * 30,
+          y: lerp(-252, -206, tuck01) - zip01 * 16,
         },
-        chestTwist: 0.22 + zip01 * 0.08,
+        coatSwing: 0.09 + Math.sin(zip01 * Math.PI) * 0.12,
+        chestTwist: lerp(0.18, 0.34, zip01),
       });
     }
 
@@ -1982,27 +2010,28 @@ function solveActingPoseLocal(params: {
     }
 
     case "jacket_lapel_scent_trail_check": {
-      // Hero brushes tailored jacket lapel smoothly, lifts posture & nods warmly as crisp musk aroma lingers
-      const brushEnv = Math.sin(clamp01(p / 0.62) * Math.PI);
-      const checkWave = Math.sin(t * 4.2) * 11 * brushEnv;
-      const proud01 = smootherstep(clamp01((p - 0.54) / 0.36));
+      // Hero leans slightly brushing tailored jacket lapel, then rolls shoulders tall & nods warmly as crisp musk aroma lingers!
+      const brushEnv = Math.sin(clamp01(p / 0.60) * Math.PI);
+      const checkWave = Math.sin(t * 4.4) * 12 * brushEnv;
+      const proud01 = smootherstep(clamp01((p - 0.50) / 0.40));
       return buildFromTargets({
-        offsetX: lerp(-3, 5, proud01),
-        pelvisY: -175 - proud01 * 3,
-        lowerSpine: lerp(0.06, 0.01, proud01),
-        upperSpine: lerp(0.10, 0.03, proud01),
-        headPitch: lerp(0.14, -0.04, proud01) + checkWave * 0.004,
+        offsetX: lerp(-7, 8, proud01) + brushEnv * 3,
+        pelvisY: -174 + brushEnv * 5 - proud01 * 5,
+        lowerSpine: lerp(0.11, -0.01, proud01) + brushEnv * 0.03,
+        upperSpine: lerp(0.18, 0.0, proud01) + brushEnv * 0.04,
+        headPitch: lerp(0.22, -0.08, proud01) + checkWave * 0.005,
         backFootX: -14,
         frontFootX: 26,
         backHandIK: {
-          x: lerp(20, 32, proud01),
-          y: lerp(-198, -214, proud01),
+          x: lerp(20, 34, proud01),
+          y: lerp(-196, -216, proud01),
         },
         frontHandIK: {
-          x: lerp(42, 60, proud01) + checkWave * 0.6,
-          y: lerp(-220, -242, proud01) + checkWave * 0.5,
+          x: lerp(42, 66, proud01) + checkWave * 0.65,
+          y: lerp(-218, -246, proud01) + checkWave * 0.55,
         },
-        chestTwist: lerp(0.20, 0.32, proud01),
+        coatSwing: 0.09 + brushEnv * 0.10 + proud01 * 0.12,
+        chestTwist: lerp(0.18, 0.36, proud01),
       });
     }
 
@@ -2083,26 +2112,26 @@ function solveActingPoseLocal(params: {
     }
 
     case "velvet_rug_unroll_floor_smooth_glide": {
-      // Hero crouches smoothly & glides front hand forward as plush velvet rug unrolls flat across the floor!
-      const crouch01 = smootherstep(clamp01(p / 0.30));
-      const unroll01 = smootherstep(clamp01((p - 0.22) / 0.56));
-      const stand01 = smootherstep(clamp01((p - 0.78) / 0.22));
+      // Hero crouches smoothly & glides front hand forward as plush velvet rug unrolls flat, then rises unhurriedly (0% elbow snap!)
+      const crouch01 = smootherstep(clamp01(p / 0.32));
+      const unroll01 = smootherstep(clamp01((p - 0.20) / 0.54));
+      const stand01 = smootherstep(clamp01((p - 0.66) / 0.34));
       const lowFactor = crouch01 * (1 - stand01 * 0.85);
       return buildFromTargets({
         offsetX: lerp(-12, 16, unroll01),
-        pelvisY: lerp(-174, -112, lowFactor),
-        lowerSpine: lerp(0.06, 0.36, lowFactor),
-        upperSpine: lerp(0.10, 0.44, lowFactor),
-        headPitch: lerp(0.10, 0.38, lowFactor),
-        backFootX: -28,
+        pelvisY: lerp(-175, -114, lowFactor),
+        lowerSpine: lerp(0.06, 0.35, lowFactor),
+        upperSpine: lerp(0.10, 0.43, lowFactor),
+        headPitch: lerp(0.10, 0.37, lowFactor),
+        backFootX: -26,
         frontFootX: 24,
         backHandIK: {
-          x: lerp(30, 44, lowFactor),
-          y: lerp(-196, -54, lowFactor),
+          x: lerp(32, 46, lowFactor),
+          y: lerp(-196, -56, lowFactor),
         },
         frontHandIK: {
           x: lerp(42, 78, unroll01),
-          y: lerp(-196, -34, lowFactor),
+          y: lerp(-196, -38, lowFactor),
         },
         coatSwing: 0.10 + lowFactor * 0.24,
         chestTwist: lerp(0.22, 0.16, lowFactor),
@@ -2133,27 +2162,32 @@ function solveActingPoseLocal(params: {
       });
     }
 
-
     case "apply_rollon_wrist_closeup":
     case "apply_rollon_golden_aura":
     default: {
-      // Pure smooth 60fps roll-on wrist glide & rising golden aroma (ZERO mid-shot jump!)
-      const glide = Math.sin(t * 5.6) * 9;
-      const proudLift = smoothstep((p - 0.58) / 0.28);
+      // Expressive 3-beat 60fps roll-on acting: bring wrist up -> rhythmic 2-pass oil glide -> proud upright golden aura reveal!
+      const raise01 = smootherstep(clamp01(p / 0.24));
+      const glideEnv = Math.sin(clamp01((p - 0.16) / 0.46) * Math.PI);
+      const glide = Math.sin(t * 5.6) * 11 * (0.35 + 0.65 * glideEnv);
+      const proudLift = smootherstep(clamp01((p - 0.56) / 0.34));
       return buildFromTargets({
-        offsetX: 0,
-        pelvisY: -175 - proudLift * 2,
-        lowerSpine: lerp(0.05, 0.02, proudLift),
-        upperSpine: lerp(0.11, 0.05, proudLift),
-        headPitch: lerp(0.20, -0.02, proudLift),
-        backFootX: -12,
+        offsetX: lerp(-5, 6, proudLift) + glide * 0.22,
+        pelvisY: -175 + glideEnv * 3 - proudLift * 4,
+        lowerSpine: lerp(0.09, 0.0, proudLift) + glideEnv * 0.02,
+        upperSpine: lerp(0.16, 0.02, proudLift) + glideEnv * 0.03,
+        headPitch: lerp(0.24, -0.06, proudLift),
+        backFootX: -14,
         frontFootX: 26,
-        backHandIK: { x: 36, y: lerp(-234, -226, proudLift) },
-        frontHandIK: {
-          x: lerp(38 + glide, 52, proudLift),
-          y: lerp(-242, -252, proudLift),
+        backHandIK: {
+          x: lerp(28, 40, raise01) + proudLift * 4,
+          y: lerp(-206, -234, raise01) + proudLift * 10,
         },
-        chestTwist: 0.22,
+        frontHandIK: {
+          x: lerp(lerp(40, 46, raise01) + glide, 64, proudLift),
+          y: lerp(lerp(-208, -242, raise01) - glide * 0.3, -254, proudLift),
+        },
+        coatSwing: 0.08 + proudLift * 0.12,
+        chestTwist: lerp(0.20, 0.34, proudLift),
       });
     }
   }
@@ -3691,6 +3725,9 @@ function drawActionPropsAndGags(
     const swap = smoothstep((progress01 - 0.46) / 0.20);
     const brickAlpha = smoothstep(clamp01((0.66 - swap) / 0.34));
     const bottleAlpha = smoothstep(clamp01((swap - 0.34) / 0.34));
+    // Strictly disjoint badge handoff so the two comic pill badges never collide or shrink on top of each other
+    const brickBadgePop = smoothstep(clamp01((0.46 - swap) / 0.22));
+    const bottleBadgePop = smoothstep(clamp01((swap - 0.54) / 0.24));
     const hx = rig.frontHand.x;
     const hy = rig.frontHand.y;
 
@@ -3707,7 +3744,8 @@ function drawActionPropsAndGags(
       ctx.strokeStyle = INK;
       ctx.stroke();
       ctx.restore();
-
+    }
+    if (brickBadgePop > 0.03) {
       drawComicPillBadge(
         ctx,
         clamp(rig.head.x + 115, 250, 730),
@@ -3716,7 +3754,7 @@ function drawActionPropsAndGags(
         "#FFF5F0",
         "#6E2414",
         "#D46548",
-        brickAlpha,
+        brickBadgePop,
         displayFont,
       );
     }
@@ -3726,7 +3764,8 @@ function drawActionPropsAndGags(
       ctx.globalAlpha = bottleAlpha;
       draw6mlRollOnBottle(ctx, hx + 6, hy - 14, lerp(0.85, 1.15, easeOutBack(bottleAlpha)));
       ctx.restore();
-
+    }
+    if (bottleBadgePop > 0.03) {
       drawComicPillBadge(
         ctx,
         clamp(rig.head.x + 95, 250, 720),
@@ -3735,7 +3774,7 @@ function drawActionPropsAndGags(
         "#1F1914",
         "#FFE0A3",
         "#C59B5F",
-        bottleAlpha,
+        bottleBadgePop,
         displayFont,
       );
     }
