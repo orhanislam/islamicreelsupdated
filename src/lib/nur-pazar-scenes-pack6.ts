@@ -736,11 +736,12 @@ export function drawNurCinemaPack6Scene(
     ctx.fillStyle = water;
     ctx.fillRect(0, 1020, W, floorY - 1020);
 
-    // Moored classic wooden sailboats bobbing gently in parallax
-    const boatScroll = ((cameraWorldX * 0.45) % 620 + 620) % 620;
-    for (let b = -1; b <= 2; b++) {
-      const bx = b * 620 - boatScroll + 260;
-      const bob = Math.sin(tSec * 2.0 + b) * 8;
+    // Moored classic wooden sailboats bobbing gently in parallax (world-anchored phase = 0 wrap pop!)
+    const boatBaseIdx = Math.floor((cameraWorldX * 0.45) / 620);
+    for (let b = -1; b <= 3; b++) {
+      const worldBoat = boatBaseIdx + b;
+      const bx = worldBoat * 620 - cameraWorldX * 0.45 + 260;
+      const bob = Math.sin(tSec * 2.0 + worldBoat) * 8;
       // Tall spruce mast & furled cream sail boom
       ctx.strokeStyle = "#D97706";
       ctx.lineWidth = 10;

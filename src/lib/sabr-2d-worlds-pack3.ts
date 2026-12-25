@@ -623,11 +623,11 @@ export function renderSabr2DPack3World(
     ]);
     ctx.save();
 
-    // Twinkling deep-sky stars
+    // Twinkling deep-sky stars (C-infinity smooth twinkle, zero abs-sin cusp)
     for (let s = 0; s < 36; s++) {
       const sx = seeded01(seed, s * 2) * W;
       const sy = 120 + seeded01(seed, s * 2 + 1) * 1080;
-      const tw = 0.35 + 0.65 * Math.abs(Math.sin(tSec * 1.8 + s * 1.3));
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 3.6 + s * 1.3));
       ctx.fillStyle = `rgba(235, 245, 255, ${tw.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 2 + (s % 3) * 1.4, 0, Math.PI * 2);
@@ -638,11 +638,12 @@ export function renderSabr2DPack3World(
     const cx = W * 0.5;
     const cy = 1090;
 
-    // Rotating concentric brass celestial rings
+    // Rotating concentric brass celestial rings (C-infinity smooth foreshortening, zero 38px clip kink)
     for (let r = 0; r < 4; r++) {
       const rad = 285 - r * 46;
       const tilt = tSec * (0.55 + r * 0.28) + r * 0.9;
-      const rx = Math.max(38, Math.abs(Math.cos(tilt)) * rad);
+      const cosT = Math.cos(tilt);
+      const rx = 38 + (rad - 38) * (cosT * cosT);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(r * 0.42 + Math.sin(tSec * 0.4 + r) * 0.22);
@@ -1642,11 +1643,11 @@ export function renderSabr2DPack3World(
     ]);
     ctx.save();
 
-    //Diagonal Milky Way star band & shimmering desert stars
+    // Diagonal Milky Way star band & shimmering desert stars (C-infinity smooth twinkle)
     for (let s = 0; s < 42; s++) {
       const sx = seeded01(seed, s * 3) * W;
       const sy = 380 + seeded01(seed, s * 3 + 1) * 760;
-      const a = 0.35 + 0.65 * Math.abs(Math.sin(tSec * 2.1 + s));
+      const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 4.2 + s));
       ctx.fillStyle = `rgba(255, 246, 224, ${a.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 2 + (s % 3) * 1.3, 0, Math.PI * 2);

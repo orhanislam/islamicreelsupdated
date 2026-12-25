@@ -219,41 +219,43 @@ export function build25DAnimationFilter(
   const fps = 30;
   const totalFrames = Math.max(30, Math.round(durationSec * fps));
   const denom = Math.max(1, totalFrames - 1);
+  // Smooth C-infinity sinusoidal S-curve (0 velocity at start & end, eliminating linear Ken Burns start/stop jolts)
+  const ease = `(0.5-0.5*cos(PI*on/${denom}))`;
 
-  let zoomExpr = `1.0+0.12*on/${denom}`;
+  let zoomExpr = `1.0+0.12*${ease}`;
   let xExpr = `iw/2-(iw/zoom/2)`;
   let yExpr = `ih/2-(ih/zoom/2)`;
 
   switch (preset) {
     case "push_in":
-      zoomExpr = `1.0+0.12*on/${denom}`;
+      zoomExpr = `1.0+0.12*${ease}`;
       xExpr = `iw/2-(iw/zoom/2)`;
       yExpr = `ih/2-(ih/zoom/2)`;
       break;
     case "pull_out":
-      zoomExpr = `1.13-0.12*on/${denom}`;
+      zoomExpr = `1.13-0.12*${ease}`;
       xExpr = `iw/2-(iw/zoom/2)`;
       yExpr = `ih/2-(ih/zoom/2)`;
       break;
     case "pan_right":
       zoomExpr = `1.12`;
-      xExpr = `(iw-iw/zoom)*0.15+(iw-iw/zoom)*0.70*on/${denom}`;
+      xExpr = `(iw-iw/zoom)*0.15+(iw-iw/zoom)*0.70*${ease}`;
       yExpr = `ih/2-(ih/zoom/2)`;
       break;
     case "pan_left":
       zoomExpr = `1.12`;
-      xExpr = `(iw-iw/zoom)*0.85-(iw-iw/zoom)*0.70*on/${denom}`;
+      xExpr = `(iw-iw/zoom)*0.85-(iw-iw/zoom)*0.70*${ease}`;
       yExpr = `ih/2-(ih/zoom/2)`;
       break;
     case "tilt_up":
       zoomExpr = `1.12`;
       xExpr = `iw/2-(iw/zoom/2)`;
-      yExpr = `(ih-ih/zoom)*0.80-(ih-ih/zoom)*0.60*on/${denom}`;
+      yExpr = `(ih-ih/zoom)*0.80-(ih-ih/zoom)*0.60*${ease}`;
       break;
     case "push_in_glow":
-      zoomExpr = `1.02+0.11*on/${denom}`;
+      zoomExpr = `1.02+0.11*${ease}`;
       xExpr = `iw/2-(iw/zoom/2)`;
-      yExpr = `(ih-ih/zoom)*0.55-(ih-ih/zoom)*0.15*on/${denom}`;
+      yExpr = `(ih-ih/zoom)*0.55-(ih-ih/zoom)*0.15*${ease}`;
       break;
   }
 

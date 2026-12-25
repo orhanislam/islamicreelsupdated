@@ -40,7 +40,7 @@ import {
   type ActorChoreographyId,
 } from "../sabr-stories-character-rig";
 import { planShotFraming } from "../noor-shot-grammar";
-import { extractVisualCues } from "../noor-cue-engine";
+import { cueEnvelope, extractVisualCues } from "../noor-cue-engine";
 import { renderShaykh3DStoryLayer } from "../shaykh-3d-rig";
 import { cameraTransform } from "../kids-cinema-renderer";
 import { ALL_KIDS_CINEMA_CAMERA_MOVES } from "../kids-cinema-types";
@@ -56,6 +56,14 @@ import {
 } from "../live-word-animator";
 import { renderTikTok25DCinemaFrame } from "../tiktok-25d-parallax-renderer";
 import { buildTikTokCinemaPlanDeterministic } from "../tiktok-islamic-cinema-director";
+import {
+  drawTanzilDoorwayBarrier,
+  drawTanzilFacelessCharacter,
+  drawTanzilFlipCounter,
+  drawTanzilGenerosityMeterAndCoins,
+} from "../tanzil-vector-style";
+import { applyCinemaFilmFinish } from "../cinema-film-finish";
+import { build25DAnimationFilter, type CameraMotionPreset } from "../animated-storyboard";
 
 const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "walk_storm", "shield_wind", "walk_suitcase", "sit_bench_wait", "cradle_light",
@@ -1280,6 +1288,171 @@ async function run() {
 
     console.log(
       `  • Kids Cinema C2 camera (jerk=${worstCamJerk.toFixed(4)}), Safideen (${safiMaxDiff.toFixed(2)}), Live Word (${wordMaxDiff.toFixed(2)}), Nur Packs 2-14 (${worstNurScene.toFixed(2)}), Sabr Pack 10 (${Math.max(acaciaMax, aqueductMax).toFixed(2)}) & 2.5D Parallax (wf=${wfWorst.toFixed(2)}, book=${bookWorst.toFixed(2)}) verified ... OK`,
+    );
+  }
+
+  // 11. Verify Tanzil vector stride/seat hem & prop smoothness, Noor C2 short/overlapping cues,
+  //     Cinema Film Finish bloom onset continuity, Ken Burns S-curve, Nur Packs 6/10/12 & Sabr Packs 3/13/14
+  {
+    const snapThumb11 = (drawFn: () => void) => {
+      ctx.clearRect(0, 0, 1080, 1920);
+      ctx.fillStyle = "#101828";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawFn();
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      return new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    };
+
+    // 11a. Tanzil character stride hem (crossing 44*scale) + props (generosity coins/meters, barrier, flip counter)
+    let tanzilMaxDiff = 0;
+    const renderTanzilFrame = (k: number) => {
+      const t = k / 60;
+      const u = k / 90;
+      const walkRig = buildWalkPoseRig(t * 2.2, { speed: 1.0 });
+      const sk = computeSkeleton(540, 1180, 1.35, 1, walkRig);
+      return snapThumb11(() => {
+        drawTanzilFacelessCharacter(ctx, {
+          x: 540,
+          sk,
+          rig: walkRig,
+          groundY: 1180,
+          scale: 1.35,
+          facing: 1,
+          thobeVariant: "cream",
+        });
+        drawTanzilGenerosityMeterAndCoins(ctx, { cx: 540, groundY: 1180, p: u, localT: t });
+        drawTanzilDoorwayBarrier(ctx, { hingeX: 220, hingeY: 1020, liftProgress: u });
+        drawTanzilFlipCounter(ctx, { cx: 540, cy: 480, value: 8, flipPhase: u * 0.4 });
+      });
+    };
+    let prevTanzil = renderTanzilFrame(0);
+    for (let k = 1; k <= 90; k++) {
+      const cur = renderTanzilFrame(k);
+      tanzilMaxDiff = Math.max(tanzilMaxDiff, meanAbsDiff(prevTanzil, cur));
+      prevTanzil = cur;
+    }
+    assert.ok(tanzilMaxDiff < 2.2, `Expected silky 60fps Tanzil character & props (< 2.2), got ${tanzilMaxDiff.toFixed(2)}`);
+
+    // 11b. Noor Cue Engine C2 smoothness on ultra-short cue (dur=0.04 < ATTACK_SEC=0.12) & overlapping cues
+    const shortCues = [
+      { kind: "light_bloom" as const, startSec: 1.0, endSec: 1.04, strength: 1.0, word: "нур" },
+      { kind: "light_bloom" as const, startSec: 1.18, endSec: 1.45, strength: 0.9, word: "светлина" },
+    ];
+    let cueMaxStep = 0;
+    let cueMaxAccel = 0;
+    let prevEnv = cueEnvelope(shortCues, "light_bloom", 0.95);
+    let prevVel = 0;
+    for (let i = 1; i <= 360; i++) {
+      const t = 0.95 + i / 240;
+      const curEnv = cueEnvelope(shortCues, "light_bloom", t);
+      const vel = curEnv - prevEnv;
+      cueMaxStep = Math.max(cueMaxStep, Math.abs(vel));
+      if (i > 1) cueMaxAccel = Math.max(cueMaxAccel, Math.abs(vel - prevVel));
+      prevVel = vel;
+      prevEnv = curEnv;
+    }
+    assert.ok(cueMaxStep < 0.08, `Expected smooth short/overlapping Noor cue velocity (< 0.08), got ${cueMaxStep.toFixed(4)}`);
+    assert.ok(cueMaxAccel < 0.015, `Expected C2 smooth Noor cue acceleration (< 0.015), got ${cueMaxAccel.toFixed(4)}`);
+
+    // 11c. Cinema Film Finish smooth bloom onset across threshold (no binary brightCount>12 pop)
+    const finishSrc = createCanvas(1080, 1920);
+    const finishSrcCtx = finishSrc.getContext("2d");
+    const renderFinishAtLuma = (luma: number, idx: number) => {
+      finishSrcCtx.fillStyle = "#0A101C";
+      finishSrcCtx.fillRect(0, 0, 1080, 1920);
+      const c = Math.max(0, Math.min(255, Math.round(luma)));
+      finishSrcCtx.fillStyle = `rgb(${c},${c},${c})`;
+      finishSrcCtx.beginPath();
+      finishSrcCtx.arc(540, 720, 62, 0, Math.PI * 2);
+      finishSrcCtx.fill();
+      ctx.clearRect(0, 0, 1080, 1920);
+      ctx.drawImage(finishSrc as any, 0, 0);
+      applyCinemaFilmFinish(ctx, {
+        frameCanvas: finishSrc,
+        tSec: idx / 60,
+        shotKey: "bloom_ramp_test",
+        createOffscreenCanvas: (w, h) => createCanvas(w, h),
+      });
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      return new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    };
+    let finishMaxDiff = 0;
+    let prevFin = renderFinishAtLuma(215, 0);
+    for (let s = 1; s <= 40; s++) {
+      const curFin = renderFinishAtLuma(215 + s, s);
+      finishMaxDiff = Math.max(finishMaxDiff, meanAbsDiff(prevFin, curFin));
+      prevFin = curFin;
+    }
+    assert.ok(finishMaxDiff < 2.2, `Expected pop-free Cinema Film Finish bloom ramp (< 2.2), got ${finishMaxDiff.toFixed(2)}`);
+
+    // 11d. Animated Storyboard Ken Burns sinusoidal S-curve easing on all 6 presets
+    const presets: CameraMotionPreset[] = [
+      "push_in",
+      "pan_right",
+      "pull_out",
+      "tilt_up",
+      "pan_left",
+      "push_in_glow",
+    ];
+    for (const preset of presets) {
+      const vf = build25DAnimationFilter(6.0, preset, false, false);
+      assert.ok(vf.includes("cos(PI*on/"), `Expected sinusoidal S-curve easing in Ken Burns preset ${preset}`);
+      assert.ok(vf.includes("zoompan="), `Expected zoompan filter in ${preset}`);
+    }
+
+    // 11e. Nur Pazar Packs 6/10/12 world-anchored scroll wrap continuity + Sabr Packs 3/13/14 C∞ smoothness
+    const checkNurWalkWrap = (sceneId: any) => {
+      const shots: NurCinemaShotPlan[] = [{
+        shotIndex: 0, startSec: 0, endSec: 6.0,
+        sceneId, actionId: "film_walk_brisk",
+        framing: "medium_knee_up", outfitId: "olive_cream", hasKufi: false,
+        cameraZoomStart: 1.0, cameraZoomEnd: 1.0,
+      }];
+      const diffs: number[] = [];
+      const snapAt = (tSec: number) => {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderNurCinemaStoryFrame({ ctx, shots, tSec, voiceEnergy: 0.3, displayFont: "sans-serif" });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        return new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      };
+      // Walk across 2.4s..3.9s so cameraWorldX crosses multiple 360px & 620px/0.45 scroll wraps
+      let prevW = snapAt(2.4);
+      for (let k = 1; k <= 90; k++) {
+        const curW = snapAt(2.4 + k / 60);
+        diffs.push(meanAbsDiff(prevW, curW));
+        prevW = curW;
+      }
+      const sorted = [...diffs].sort((a, b) => a - b);
+      const median = sorted[Math.floor(sorted.length / 2)] || 1e-6;
+      const max = sorted[sorted.length - 1];
+      return { max, median, spikeRatio: max / median };
+    };
+    const nurWrapScenes = [
+      "classic_wooden_sailboat_marina_quay",
+      "vienna_stone_boulevard_linden_trees_walk",
+      "amalfi_lemon_terrace_white_wall_lane_walk",
+      "geneva_lakefront_plane_tree_promenade_walk",
+      "stockholm_waterfront_granite_quay_morning_walk",
+    ];
+    let worstWrapRatio = 0;
+    for (const sid of nurWrapScenes) {
+      const r = checkNurWalkWrap(sid);
+      worstWrapRatio = Math.max(worstWrapRatio, r.spikeRatio);
+      assert.ok(
+        r.spikeRatio < 1.45 && r.max < 4.0,
+        `Expected 0-pop scroll wrap in Nur scene ${sid} (ratio<1.45, max<4.0), got ratio=${r.spikeRatio.toFixed(2)}, max=${r.max.toFixed(2)}`,
+      );
+    }
+
+    const obsMax = checkWorld60fps("sabr_islamic_observatory_armillary", 200, 1100);
+    const basaltWfMax = checkWorld60fps("sabr_basalt_canyon_flash_waterfall", 200, 1100);
+    const globeMax = checkWorld60fps("sabr_library_astrolabe_celestial_globe", 200, 1100);
+    assert.ok(obsMax < 1.5, `Expected C∞ smooth Pack 3 armillary (< 1.5), got ${obsMax.toFixed(2)}`);
+    assert.ok(basaltWfMax < 1.5, `Expected C∞ smooth Pack 13 waterfall mist (< 1.5), got ${basaltWfMax.toFixed(2)}`);
+    assert.ok(globeMax < 1.5, `Expected C∞ smooth Pack 14 celestial globe (< 1.5), got ${globeMax.toFixed(2)}`);
+
+    console.log(
+      `  • Tanzil rig/props (${tanzilMaxDiff.toFixed(2)}), Noor C2 cues (accel=${cueMaxAccel.toFixed(4)}), FilmFinish bloom (${finishMaxDiff.toFixed(2)}), Nur Packs 6/10/12 wraps (ratio=${worstWrapRatio.toFixed(2)}x) & Sabr Packs 3/13/14 (${Math.max(obsMax, basaltWfMax, globeMax).toFixed(2)}) verified ... OK`,
     );
   }
 

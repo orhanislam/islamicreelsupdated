@@ -402,7 +402,7 @@ export function drawNurCinemaPack7Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(70, 520, W - 140, 520);
 
-    const mtnScroll = (tSec * 55) % 480;
+    const mtnScroll = (((tSec * 55) % 480) + 480) % 480;
     ctx.fillStyle = "#475569";
     for (let m = -1; m <= 3; m++) {
       const mx = m * 480 - mtnScroll;

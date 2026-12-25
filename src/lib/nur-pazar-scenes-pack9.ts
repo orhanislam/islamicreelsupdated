@@ -398,7 +398,7 @@ export function drawNurCinemaPack9Scene(
     ctx.fillRect(560, 480, 420, floorY - 480);
     const span = Math.max(120, floorY - 560);
     for (let w = 0; w < 8; w++) {
-      const frac = ((w / 8) + tSec * 0.14) % 1;
+      const frac = ((((w / 8) + tSec * 0.14) % 1) + 1) % 1;
       const wy = 520 + frac * span;
       const alpha = Math.sin(frac * Math.PI) * 0.30;
       ctx.fillStyle = `rgba(186, 230, 253, ${alpha.toFixed(3)})`;

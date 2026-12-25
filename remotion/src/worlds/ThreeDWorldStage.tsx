@@ -34,9 +34,9 @@ const SceneContents: React.FC<{
   const stoneColor = palette.isLight ? "#B5A486" : "#18283B";
   const mountainColor = palette.isLight ? "#8C7D65" : "#101E30";
 
-  // Smooth cubic-eased deterministic 3D camera motion (implemented by moving the world group relative to static camera)
+  // Smooth C2 quintic-eased deterministic 3D camera motion (implemented by moving the world group relative to static camera)
   const clampedP = Math.min(1, Math.max(0, progress));
-  const easedP = clampedP < 0.5 ? 4 * clampedP * clampedP * clampedP : 1 - Math.pow(-2 * clampedP + 2, 3) / 2;
+  const easedP = clampedP * clampedP * clampedP * (clampedP * (clampedP * 6 - 15) + 10);
 
   const camZ =
     cameraMove === "dolly_in"
@@ -216,7 +216,7 @@ const SceneContents: React.FC<{
 
         {world === "olive_archway_3d" && (
           <>
-            {/* Stylized 3D Low-Poly Olive Trees */}
+            {/* Stylized 3D Low-Poly Olive Trees with natural wind sway (not axial spin!) */}
             {[
               [-3.1, -5.2],
               [3.1, -5.6],
@@ -226,7 +226,14 @@ const SceneContents: React.FC<{
                   <cylinderGeometry args={[0.14, 0.22, 2.2, 10]} />
                   <meshStandardMaterial color="#4A3525" roughness={0.8} />
                 </mesh>
-                <mesh position={[0, 2.5, 0]} rotation={[0, tSec * 0.2 + idx, 0]}>
+                <mesh
+                  position={[0, 2.5, 0]}
+                  rotation={[
+                    Math.sin(tSec * 1.15 + idx * 1.7) * 0.045,
+                    idx * 0.8 + Math.sin(tSec * 0.55 + idx) * 0.05,
+                    Math.cos(tSec * 0.95 + idx * 1.3) * 0.055,
+                  ]}
+                >
                   <dodecahedronGeometry args={[1.05, 0]} />
                   <meshStandardMaterial color={secondaryColor} flatShading roughness={0.65} />
                 </mesh>
@@ -235,24 +242,30 @@ const SceneContents: React.FC<{
           </>
         )}
 
-        {/* 3. 3D Volumetric Hanging Brass Lanterns */}
+        {/* 3. 3D Volumetric Hanging Brass Lanterns (true top ceiling-hook pendulum pivot + warm flame breath) */}
         {[
           [-2.3, 2.6, -4.2],
           [2.3, 2.4, -4.8],
         ].map(([lx, ly, lz], idx) => {
-          const swing = Math.sin(tSec * 1.6 + idx * 2.1) * 0.08;
+          const swing =
+            Math.sin(tSec * 1.55 + idx * 2.1) * 0.075 +
+            Math.sin(tSec * 0.68 + idx * 1.3) * 0.02;
+          const flameBreath =
+            1.55 +
+            0.22 * Math.sin(tSec * 4.2 + idx * 1.9) +
+            0.08 * Math.sin(tSec * 7.1 + idx);
           return (
-            <group key={`lantern-${idx}`} position={[lx, ly, lz]} rotation={[0, 0, swing]}>
-              <mesh position={[0, 0.8, 0]}>
+            <group key={`lantern-${idx}`} position={[lx, ly + 1.6, lz]} rotation={[0, 0, swing]}>
+              <mesh position={[0, -0.8, 0]}>
                 <cylinderGeometry args={[0.02, 0.02, 1.6, 6]} />
                 <meshStandardMaterial color={accentColor} metalness={0.8} roughness={0.2} />
               </mesh>
-              <mesh position={[0, -0.1, 0]}>
+              <mesh position={[0, -1.7, 0]}>
                 <octahedronGeometry args={[0.26, 0]} />
                 <meshStandardMaterial
                   color={accentColor}
                   emissive={accentColor}
-                  emissiveIntensity={1.6}
+                  emissiveIntensity={flameBreath}
                   roughness={0.2}
                 />
               </mesh>

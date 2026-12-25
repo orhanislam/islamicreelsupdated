@@ -49,15 +49,19 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
   const localFrame = Math.max(0, frame - startFrame);
   const framesToBeatEnd = Math.max(0, beatDurFrames - localFrame);
 
-  // Soft 6-frame velvet dip bridge between consecutive beats (0 extra WebGL contexts!)
+  // Soft 6-frame C2 velvet dip bridge between consecutive beats (0 extra WebGL contexts!)
   const fadeHalfFrames = Math.max(4, Math.round(fps * 0.1));
+  const smoother = (x: number) => {
+    const c = Math.max(0, Math.min(1, x));
+    return c * c * c * (c * (c * 6 - 15) + 10);
+  };
   const enterDip =
     activeBeatIdx > 0 && localFrame < fadeHalfFrames
-      ? 1 - (localFrame / fadeHalfFrames) * (localFrame / fadeHalfFrames) * (3 - 2 * (localFrame / fadeHalfFrames))
+      ? 1 - smoother(localFrame / fadeHalfFrames)
       : 0;
   const exitDip =
     activeBeatIdx < beats.length - 1 && framesToBeatEnd < fadeHalfFrames
-      ? 1 - (framesToBeatEnd / fadeHalfFrames) * (framesToBeatEnd / fadeHalfFrames) * (3 - 2 * (framesToBeatEnd / fadeHalfFrames))
+      ? 1 - smoother(framesToBeatEnd / fadeHalfFrames)
       : 0;
   const beatBridgeAlpha = Math.max(enterDip, exitDip) * 0.58;
 

@@ -698,10 +698,12 @@ export function drawNurCinemaPack10Scene(
       ctx.fillRect(bx + 230, 750, 95, 190);
     }
 
-    // Parallax leafy green linden trees & dark-iron boulevard lamp posts grounded on floorY
+    // Parallax leafy green linden trees & dark-iron boulevard lamp posts grounded on floorY (world-anchored phase = 0 wrap pop!)
+    const treeBaseIdx = Math.floor(cameraWorldX / 360);
     for (let i = -1; i <= 4; i++) {
-      const tx = i * 360 - scroll + 160;
-      const sway = Math.sin(tSec * 1.5 + i) * 6;
+      const worldIdx = treeBaseIdx + i;
+      const tx = worldIdx * 360 - cameraWorldX + 160;
+      const sway = Math.sin(tSec * 1.5 + worldIdx) * 6;
       ctx.fillStyle = "#5C3D28";
       ctx.fillRect(tx - 16, floorY - 350, 32, 350);
       ctx.fillStyle = "#15803D";

@@ -802,7 +802,7 @@ export function renderSabr2DPack13World(
 
     for (let m = 0; m < 6; m++) {
       const mx = W * 0.5 + (m - 2.5) * 75 + Math.sin(tSec * 1.6 + m) * 22;
-      const my = 1455 - Math.abs(Math.sin(tSec * 1.1 + m)) * 38;
+      const my = 1455 - (0.5 + 0.5 * Math.sin(tSec * 2.2 + m)) * 38;
       const mg = ctx.createRadialGradient(mx, my, 10, mx, my, 125 * pulse);
       mg.addColorStop(0, "rgba(232, 252, 255, 0.56)");
       mg.addColorStop(1, "rgba(232, 252, 255, 0)");

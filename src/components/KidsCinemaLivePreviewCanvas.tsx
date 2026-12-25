@@ -89,9 +89,16 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-function easeInOutCubic(t: number): number {
-  const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+/** C2-continuous quintic smootherstep (zero acceleration/jerk pops at t=0, 0.5, 1). */
+function smootherstep(t: number): number {
+  const x = clamp01(Number.isFinite(t) ? t : 0);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
+/** Exact C-infinity cover overscan for a rotated CWxCH canvas (eliminates 6% rollRad zoom snap at 0). */
+function computeRollCoverMargin(rollRad: number): number {
+  const s = Math.sin(rollRad);
+  return Math.cos(rollRad) + (CH / CW) * Math.sqrt(s * s + 1e-6);
 }
 
 function mulberry32Local(seed: number): () => number {
@@ -166,10 +173,17 @@ function computeCameraState(
   tSec: number,
   controls: KidsCinemaShotControls,
 ) {
+  const safeT = Number.isFinite(tSec) ? tSec : 0;
   const speed = controls.cameraSpeed;
   const intensity = controls.cameraIntensity;
   const prog = clamp01(rawProgress01 * (0.65 + 0.35 * speed));
-  const e = easeInOutCubic(prog);
+  const e = smootherstep(prog);
+
+  // Organic cinema-rig handheld breath so fast cameraSpeed shots stay alive at prog=1
+  const breathAmp = Math.max(0.35, intensity);
+  const breatheK = 0.0024 * breathAmp * Math.sin(safeT * 0.52);
+  const breatheX = Math.sin(safeT * 0.41 + 0.5) * 1.1 * breathAmp;
+  const breatheY = Math.cos(safeT * 0.35 + 0.2) * 0.9 * breathAmp;
 
   let zoom = 1.08;
   let dx = 0;
@@ -184,85 +198,100 @@ function computeCameraState(
 
   switch (move) {
     case "push_in":
-      zoom = 1.06 + 0.13 * intensity * e;
+      zoom = 1.06 + 0.13 * intensity * e + breatheK;
+      dx = breatheX;
+      dy = breatheY;
       parallaxX = (0.5 - controls.focusX01) * 18 * e;
       parallaxY = (0.5 - controls.focusY01) * 18 * e;
       break;
     case "pull_out":
-      zoom = 1.06 + 0.13 * intensity * (1 - e);
+      zoom = 1.06 + 0.13 * intensity * (1 - e) + breatheK;
+      dx = breatheX;
+      dy = breatheY;
       parallaxX = (0.5 - controls.focusX01) * 18 * (1 - e);
       parallaxY = (0.5 - controls.focusY01) * 18 * (1 - e);
       break;
     case "pan_left":
-      zoom = 1.12 + 0.03 * intensity;
-      dx = panSpanX * (1 - 2 * e);
+      zoom = 1.12 + 0.03 * intensity + breatheK;
+      dx = panSpanX * (1 - 2 * e) + breatheX * 0.5;
+      dy = breatheY;
       parallaxX = dx * 1.35;
       break;
     case "pan_right":
-      zoom = 1.12 + 0.03 * intensity;
-      dx = -panSpanX * (1 - 2 * e);
+      zoom = 1.12 + 0.03 * intensity + breatheK;
+      dx = -panSpanX * (1 - 2 * e) + breatheX * 0.5;
+      dy = breatheY;
       parallaxX = dx * 1.35;
       break;
     case "tilt_down_reveal":
-      zoom = 1.12 + 0.03 * intensity;
-      dy = panSpanY * (1 - 2 * e);
+      zoom = 1.12 + 0.03 * intensity + breatheK;
+      dx = breatheX;
+      dy = panSpanY * (1 - 2 * e) + breatheY * 0.5;
       parallaxY = dy * 1.25;
       break;
     case "tilt_up":
-      zoom = 1.12 + 0.03 * intensity;
-      dy = -panSpanY * (1 - 2 * e);
+      zoom = 1.12 + 0.03 * intensity + breatheK;
+      dx = breatheX;
+      dy = -panSpanY * (1 - 2 * e) + breatheY * 0.5;
       parallaxY = dy * 1.25;
       break;
     case "dolly_parallax_left":
-      zoom = 1.14 + 0.04 * intensity;
-      dx = panSpanX * 0.9 * (1 - 2 * e);
+      zoom = 1.14 + 0.04 * intensity + breatheK;
+      dx = panSpanX * 0.9 * (1 - 2 * e) + breatheX * 0.5;
+      dy = breatheY;
       parallaxX = panSpanX * 2.15 * (1 - 2 * e);
       break;
     case "dolly_parallax_right":
-      zoom = 1.14 + 0.04 * intensity;
-      dx = -panSpanX * 0.9 * (1 - 2 * e);
+      zoom = 1.14 + 0.04 * intensity + breatheK;
+      dx = -panSpanX * 0.9 * (1 - 2 * e) + breatheX * 0.5;
+      dy = breatheY;
       parallaxX = -panSpanX * 2.15 * (1 - 2 * e);
       break;
     case "crane_up_reveal":
-      zoom = 1.15 - 0.05 * intensity * e;
-      dy = -panSpanY * 1.05 * (1 - 2 * e);
+      zoom = 1.15 - 0.05 * intensity * e + breatheK;
+      dx = breatheX * 0.6;
+      dy = -panSpanY * 1.05 * (1 - 2 * e) + breatheY * 0.5;
       parallaxY = -panSpanY * 1.85 * (1 - 2 * e);
       break;
     case "crane_down_settle":
-      zoom = 1.1 + 0.06 * intensity * e;
-      dy = panSpanY * 1.05 * (1 - 2 * e);
+      zoom = 1.1 + 0.06 * intensity * e + breatheK;
+      dx = breatheX * 0.6;
+      dy = panSpanY * 1.05 * (1 - 2 * e) + breatheY * 0.5;
       parallaxY = panSpanY * 1.85 * (1 - 2 * e);
       break;
     case "orbit_drift": {
-      const ang = (prog - 0.5) * Math.PI * 0.75 * speed;
-      zoom = 1.14 + 0.04 * intensity * Math.cos(ang);
-      dx = Math.sin(ang) * panSpanX * 0.95;
-      dy = (1 - Math.cos(ang)) * 10 * intensity;
+      const ang = (e - 0.5) * Math.PI * 0.75 * speed;
+      zoom = 1.14 + 0.04 * intensity * Math.cos(ang) + breatheK;
+      dx = Math.sin(ang) * panSpanX * 0.95 + breatheX * 0.4;
+      dy = (1 - Math.cos(ang)) * 10 * intensity + breatheY * 0.4;
       parallaxX = Math.sin(ang) * panSpanX * 2.2;
       parallaxY = dy * 1.4;
       break;
     }
     case "rack_focus_pull": {
-      zoom = 1.08 + 0.09 * intensity * e;
-      const bell = Math.max(0, 1 - Math.min(1, prog * 2.1));
+      zoom = 1.08 + 0.09 * intensity * e + breatheK;
+      const bell = 1 - smootherstep(prog * 2.1);
       rackBlurPx = bell * 2.4 * Math.max(0.4, intensity);
-      parallaxX = Math.sin(tSec * 0.6 * speed) * 8 * intensity;
+      dx = breatheX * 0.5;
+      dy = breatheY * 0.5;
+      parallaxX = Math.sin(safeT * 0.6 * speed) * 8 * intensity;
       break;
     }
     case "dutch_drift_soft": {
-      const wave = Math.sin((prog - 0.5) * Math.PI * speed);
+      const wave = Math.sin((e - 0.5) * Math.PI * speed);
       rollRad = wave * 0.032 * intensity; // ~1.8 deg at intensity=1
-      zoom = 1.15 + 0.06 * intensity * e;
-      dx = wave * 10 * intensity;
+      zoom = 1.15 + 0.06 * intensity * e + breatheK;
+      dx = wave * 10 * intensity + breatheX * 0.4;
+      dy = breatheY * 0.4;
       parallaxX = wave * 22 * intensity;
       break;
     }
     case "static_breathe":
     default: {
-      const br = Math.sin(tSec * 0.85 * speed);
+      const br = Math.sin(safeT * 0.85 * speed);
       zoom = 1.08 + 0.022 * intensity * (0.5 + 0.5 * br);
-      dx = Math.sin(tSec * 0.45 * speed) * 5 * intensity;
-      dy = Math.cos(tSec * 0.38 * speed) * 5 * intensity;
+      dx = Math.sin(safeT * 0.45 * speed) * 5 * intensity;
+      dy = Math.cos(safeT * 0.38 * speed) * 5 * intensity;
       parallaxX = dx * 2.1;
       parallaxY = dy * 1.7;
       break;
@@ -303,7 +332,7 @@ function drawPlaneImage(
     relDepth * cam.parallaxY * pScale +
     (0.5 - controls.focusY01) * relDepth * 24 * pScale;
 
-  const rotMargin = Math.abs(cam.rollRad) > 0.001 ? 1.06 : 1.0;
+  const rotMargin = computeRollCoverMargin(cam.rollRad);
   const rawScale = cam.zoom * (1 + relDepth * 0.055 * pScale) * rotMargin;
   const minScaleX = (CW + Math.abs(shiftX) * 2 + 6) / CW;
   const minScaleY = (CH + Math.abs(shiftY) * 2 + 6) / CH;
@@ -329,7 +358,7 @@ function drawSinglePlateStripParallax(
   const iw = img.naturalWidth || CW;
   const ih = img.naturalHeight || CH;
   const pScale = controls.parallaxDepth;
-  const rotMargin = Math.abs(cam.rollRad) > 0.001 ? 1.06 : 1.0;
+  const rotMargin = computeRollCoverMargin(cam.rollRad);
 
   const maxExtraShift =
     Math.abs(cam.parallaxX * 0.65 * pScale) + Math.abs(0.5 - controls.focusX01) * 22 * pScale;
@@ -1149,11 +1178,12 @@ function drawAllAtmosphereKinds(
       }
 
       case "shooting_star": {
-        const cycle = (tSec * 0.28 + spec.shotIndex * 0.37) % 1;
+        const cycle = (((tSec * 0.28 + spec.shotIndex * 0.37) % 1) + 1) % 1;
         if (cycle < 0.28) {
           const u = cycle / 0.28;
-          const sx = CW * (0.82 - u * 0.56);
-          const sy = CH * (0.08 + u * 0.18);
+          const uEase = smootherstep(u);
+          const sx = CW * (0.82 - uEase * 0.56);
+          const sy = CH * (0.08 + uEase * 0.18);
           const tailX = sx + 48;
           const tailY = sy - 19;
           const fade = Math.sin(u * Math.PI);
@@ -1175,12 +1205,16 @@ function drawAllAtmosphereKinds(
         const count = Math.min(bank.particles.length, Math.round(28 * density));
         for (let i = 0; i < count; i++) {
           const p = bank.particles[i];
-          const x = (((p.x01 * CW + Math.sin(tSec * 0.7 + p.phase) * 16 + p.vx * tSec * 0.25) % CW) + CW) % CW;
-          const y = (((p.y01 * CH - tSec * (8 + (i % 5) * 2.5)) % CH) + CH) % CH;
-          const pulse = 0.35 + 0.65 * Math.max(0, Math.sin(tSec * 1.9 + p.phase));
+          const xNorm = ((((p.x01 * CW + Math.sin(tSec * 0.7 + p.phase) * 16 + p.vx * tSec * 0.25) % CW) + CW) % CW) / CW;
+          const yNorm = ((((p.y01 * CH - tSec * (8 + (i % 5) * 2.5)) % CH) + CH) % CH) / CH;
+          const x = xNorm * CW;
+          const y = yNorm * CH;
+          const edgeFade = Math.sin(xNorm * Math.PI) * Math.sin(yNorm * Math.PI);
+          const s01 = 0.5 + 0.5 * Math.sin(tSec * 1.9 + p.phase);
+          const pulse = 0.35 + 0.65 * s01 * s01;
           const rad = (p.r + 1.4) * 3.4;
           const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
-          g.addColorStop(0, hexRgba(pal.light, 0.58 * pulse * p.a * lightBoost));
+          g.addColorStop(0, hexRgba(pal.light, 0.58 * pulse * p.a * lightBoost * Math.min(1, edgeFade * 3.2)));
           g.addColorStop(1, "rgba(0,0,0,0)");
           ctx.fillStyle = g;
           ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
@@ -1192,9 +1226,12 @@ function drawAllAtmosphereKinds(
         const count = Math.min(bank.particles.length, Math.round(34 * density));
         for (let i = 0; i < count; i++) {
           const p = bank.particles[i];
-          const x = (((p.x01 * CW + Math.cos(tSec * 0.55 + p.phase) * 11) % CW) + CW) % CW;
-          const y = (((p.y01 * CH - tSec * 5.5) % CH) + CH) % CH;
-          const a = 0.22 * p.a * (0.5 + 0.5 * Math.sin(tSec * 1.5 + p.phase)) * lightBoost;
+          const xNorm = ((((p.x01 * CW + Math.cos(tSec * 0.55 + p.phase) * 11) % CW) + CW) % CW) / CW;
+          const yNorm = ((((p.y01 * CH - tSec * 5.5) % CH) + CH) % CH) / CH;
+          const x = xNorm * CW;
+          const y = yNorm * CH;
+          const edgeFade = Math.min(1, Math.sin(yNorm * Math.PI) * 4.0) * Math.min(1, Math.sin(xNorm * Math.PI) * 4.0);
+          const a = 0.22 * p.a * (0.5 + 0.5 * Math.sin(tSec * 1.5 + p.phase)) * lightBoost * edgeFade;
           ctx.fillStyle = hexRgba("#FFF4D8", a);
           ctx.beginPath();
           ctx.arc(x, y, Math.max(0.8, p.r * 0.8), 0, Math.PI * 2);
@@ -1229,9 +1266,11 @@ function drawAllAtmosphereKinds(
           const frac = i / Math.max(1, lines - 1);
           const y = topY + frac * (CH - topY - 24);
           const w = 18 + frac * 42;
-          const x =
-            CW * (0.2 + 0.6 * ((i * 0.37 + Math.sin(tSec * 0.5 + i) * 0.08 + 1) % 1));
-          const tw = 0.3 + 0.7 * Math.max(0, Math.sin(tSec * 2.6 + i * 1.7));
+          // Bounded continuous horizontal shimmer (0 modulo teleport!)
+          const baseX01 = 0.22 + 0.56 * (((i * 0.37) % 1 + 1) % 1);
+          const x = CW * (baseX01 + Math.sin(tSec * 0.55 + i * 1.1) * 0.065);
+          const s01 = 0.5 + 0.5 * Math.sin(tSec * 2.6 + i * 1.7);
+          const tw = 0.3 + 0.7 * s01 * s01;
           ctx.fillStyle = hexRgba(pal.light, 0.22 * tw * lightBoost);
           ctx.fillRect(x - w * 0.5, y, w, 1.6);
         }
@@ -1260,9 +1299,12 @@ function drawAllAtmosphereKinds(
         const count = Math.min(bank.particles.length, Math.round(48 * density));
         for (let i = 0; i < count; i++) {
           const p = bank.particles[i];
-          const y = (((p.y01 * CH + (24 + (i % 4) * 9) * tSec) % CH) + CH) % CH;
-          const x = (((p.x01 * CW + Math.sin(tSec * 1.1 + p.phase) * 18) % CW) + CW) % CW;
-          ctx.fillStyle = `rgba(245,250,255,${(0.58 * p.a).toFixed(3)})`;
+          const yNorm = ((((p.y01 * CH + (24 + (i % 4) * 9) * tSec) % CH) + CH) % CH) / CH;
+          const xNorm = ((((p.x01 * CW + Math.sin(tSec * 1.1 + p.phase) * 18) % CW) + CW) % CW) / CW;
+          const y = yNorm * CH;
+          const x = xNorm * CW;
+          const edgeFade = Math.min(1, Math.sin(yNorm * Math.PI) * 5.0) * Math.min(1, Math.sin(xNorm * Math.PI) * 5.0);
+          ctx.fillStyle = `rgba(245,250,255,${(0.58 * p.a * edgeFade).toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(x, y, 1.1 + (i % 3) * 0.75, 0, Math.PI * 2);
           ctx.fill();
@@ -1278,13 +1320,16 @@ function drawAllAtmosphereKinds(
         const colB = isPetals ? "#FDE68A" : "#D97706";
         for (let i = 0; i < count; i++) {
           const p = bank.particles[i];
-          const y = (((p.y01 * CH + (20 + (i % 4) * 7) * tSec) % CH) + CH) % CH;
-          const x =
-            (((p.x01 * CW + 14 * tSec + Math.sin(tSec * 1.3 + p.phase) * 20) % CW) + CW) % CW;
+          const yNorm = ((((p.y01 * CH + (20 + (i % 4) * 7) * tSec) % CH) + CH) % CH) / CH;
+          const xNorm =
+            ((((p.x01 * CW + 14 * tSec + Math.sin(tSec * 1.3 + p.phase) * 20) % CW) + CW) % CW) / CW;
+          const y = yNorm * CH;
+          const x = xNorm * CW;
+          const edgeFade = Math.min(1, Math.sin(yNorm * Math.PI) * 5.0) * Math.min(1, Math.sin(xNorm * Math.PI) * 5.0);
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(p.rot + tSec * (1.2 + (i % 3) * 0.4));
-          ctx.fillStyle = hexRgba(i % 2 === 0 ? colA : colB, 0.68 * p.a);
+          ctx.fillStyle = hexRgba(i % 2 === 0 ? colA : colB, 0.68 * p.a * edgeFade);
           ctx.beginPath();
           ctx.ellipse(0, 0, isPetals ? 3.6 : 4.8, isPetals ? 2.1 : 2.5, 0, 0, Math.PI * 2);
           ctx.fill();
@@ -1526,7 +1571,7 @@ function compositeTransition(
   currControls: KidsCinemaShotControls,
 ) {
   const p = clamp01(rawP01);
-  const e = easeInOutCubic(p);
+  const e = smootherstep(p);
 
   switch (kind) {
     case "fade_black": {
@@ -1534,10 +1579,10 @@ function compositeTransition(
       mainCtx.fillRect(0, 0, CW, CH);
       mainCtx.save();
       if (p < 0.5) {
-        mainCtx.globalAlpha = 1 - p * 2;
+        mainCtx.globalAlpha = 1 - smootherstep(p * 2);
         mainCtx.drawImage(prevCanvas, 0, 0);
       } else {
-        mainCtx.globalAlpha = (p - 0.5) * 2;
+        mainCtx.globalAlpha = smootherstep((p - 0.5) * 2);
         mainCtx.drawImage(currCanvas, 0, 0);
       }
       mainCtx.restore();
@@ -1550,7 +1595,7 @@ function compositeTransition(
       mainCtx.globalAlpha = e;
       mainCtx.drawImage(currCanvas, 0, 0);
       const flash = Math.sin(p * Math.PI);
-      mainCtx.fillStyle = hexRgba(currSpec.palette.light, 0.62 * flash);
+      mainCtx.fillStyle = hexRgba(currSpec.palette.light, 0.62 * flash * flash);
       mainCtx.fillRect(0, 0, CW, CH);
       mainCtx.restore();
       break;
@@ -1565,7 +1610,7 @@ function compositeTransition(
       const mx = CW * 0.7;
       const my = CH * 0.2;
       const mg = mainCtx.createRadialGradient(mx, my, 4, mx, my, 210);
-      mg.addColorStop(0, `rgba(255,248,220,${(0.52 * pulse).toFixed(3)})`);
+      mg.addColorStop(0, `rgba(255,248,220,${(0.52 * pulse * pulse).toFixed(3)})`);
       mg.addColorStop(1, "rgba(255,248,220,0)");
       mainCtx.fillStyle = mg;
       mainCtx.fillRect(0, 0, CW, CH);
@@ -1575,29 +1620,42 @@ function compositeTransition(
 
     case "parallax_wipe": {
       const splitX = CW * (1 - e);
+      // Overscan both plates by max slide amplitude so zero black edge gaps ever appear
+      const overscanX = 48;
+      const overscanScale = (CW + overscanX * 2) / CW;
+      const ow = CW * overscanScale;
+      const oh = CH * overscanScale;
+      const ox = (CW - ow) * 0.5;
+      const oy = (CH - oh) * 0.5;
       mainCtx.save();
-      mainCtx.drawImage(prevCanvas, -e * 48, 0);
-      mainCtx.beginPath();
-      mainCtx.rect(splitX, 0, CW - splitX + 2, CH);
-      mainCtx.clip();
-      mainCtx.drawImage(currCanvas, (1 - e) * 38, 0);
+      mainCtx.drawImage(prevCanvas, ox - e * overscanX, oy, ow, oh);
+      if (e > 0.001) {
+        mainCtx.beginPath();
+        mainCtx.rect(splitX, 0, CW - splitX + 2, CH);
+        mainCtx.clip();
+        mainCtx.drawImage(currCanvas, ox + (1 - e) * overscanX * 0.85, oy, ow, oh);
+      }
       mainCtx.restore();
 
-      const seam = mainCtx.createLinearGradient(splitX - 24, 0, splitX + 24, 0);
-      seam.addColorStop(0, "rgba(0,0,0,0)");
-      seam.addColorStop(0.5, hexRgba(currSpec.palette.light, 0.45 * Math.sin(p * Math.PI)));
-      seam.addColorStop(1, "rgba(0,0,0,0)");
-      mainCtx.fillStyle = seam;
-      mainCtx.fillRect(splitX - 24, 0, 48, CH);
+      const seamAlpha = Math.sin(p * Math.PI);
+      if (seamAlpha > 0.005) {
+        const seam = mainCtx.createLinearGradient(splitX - 24, 0, splitX + 24, 0);
+        seam.addColorStop(0, "rgba(0,0,0,0)");
+        seam.addColorStop(0.5, hexRgba(currSpec.palette.light, 0.45 * seamAlpha));
+        seam.addColorStop(1, "rgba(0,0,0,0)");
+        mainCtx.fillStyle = seam;
+        mainCtx.fillRect(splitX - 24, 0, 48, CH);
+      }
       break;
     }
 
     case "lantern_iris": {
       mainCtx.drawImage(prevCanvas, 0, 0);
+      if (e <= 0.002) break;
       const cx = currControls.focusX01 * CW;
       const cy = currControls.focusY01 * CH;
       const maxR = Math.hypot(CW, CH);
-      const rad = Math.max(1, e * maxR);
+      const rad = e * maxR;
       mainCtx.save();
       mainCtx.beginPath();
       mainCtx.arc(cx, cy, rad, 0, Math.PI * 2);
@@ -1605,40 +1663,49 @@ function compositeTransition(
       mainCtx.drawImage(currCanvas, 0, 0);
       mainCtx.restore();
 
-      mainCtx.save();
-      mainCtx.strokeStyle = hexRgba("#FBBF24", 0.55 * Math.sin(p * Math.PI));
-      mainCtx.lineWidth = 6;
-      mainCtx.beginPath();
-      mainCtx.arc(cx, cy, rad, 0, Math.PI * 2);
-      mainCtx.stroke();
-      mainCtx.restore();
+      const ringAlpha = Math.sin(p * Math.PI);
+      if (ringAlpha > 0.005) {
+        mainCtx.save();
+        mainCtx.strokeStyle = hexRgba("#FBBF24", 0.55 * ringAlpha);
+        mainCtx.lineWidth = 6 * ringAlpha;
+        mainCtx.beginPath();
+        mainCtx.arc(cx, cy, rad, 0, Math.PI * 2);
+        mainCtx.stroke();
+        mainCtx.restore();
+      }
       break;
     }
 
     case "page_turn": {
       const curlX = CW * (1 - e);
       mainCtx.drawImage(currCanvas, 0, 0);
-      mainCtx.save();
-      mainCtx.beginPath();
-      mainCtx.rect(0, 0, curlX, CH);
-      mainCtx.clip();
-      mainCtx.drawImage(prevCanvas, 0, 0);
-      mainCtx.restore();
+      if (curlX > 0.5) {
+        mainCtx.save();
+        mainCtx.beginPath();
+        mainCtx.rect(0, 0, curlX, CH);
+        mainCtx.clip();
+        mainCtx.drawImage(prevCanvas, 0, 0);
+        mainCtx.restore();
+      }
 
       // Page curl highlight + drop shadow
-      const curlG = mainCtx.createLinearGradient(curlX - 22, 0, curlX + 26, 0);
-      curlG.addColorStop(0, "rgba(255,248,230,0)");
-      curlG.addColorStop(0.45, `rgba(255,244,214,${(0.42 * Math.sin(p * Math.PI)).toFixed(3)})`);
-      curlG.addColorStop(0.55, `rgba(0,0,0,${(0.48 * Math.sin(p * Math.PI)).toFixed(3)})`);
-      curlG.addColorStop(1, "rgba(0,0,0,0)");
-      mainCtx.fillStyle = curlG;
-      mainCtx.fillRect(curlX - 22, 0, 48, CH);
+      const curlAlpha = Math.sin(p * Math.PI);
+      if (curlAlpha > 0.005) {
+        const curlG = mainCtx.createLinearGradient(curlX - 22, 0, curlX + 26, 0);
+        curlG.addColorStop(0, "rgba(255,248,230,0)");
+        curlG.addColorStop(0.45, `rgba(255,244,214,${(0.42 * curlAlpha).toFixed(3)})`);
+        curlG.addColorStop(0.55, `rgba(0,0,0,${(0.48 * curlAlpha).toFixed(3)})`);
+        curlG.addColorStop(1, "rgba(0,0,0,0)");
+        mainCtx.fillStyle = curlG;
+        mainCtx.fillRect(curlX - 22, 0, 48, CH);
+      }
       break;
     }
 
     case "ink_bloom": {
       mainCtx.drawImage(prevCanvas, 0, 0);
-      const maxR = Math.hypot(CW, CH) * 0.68;
+      if (e <= 0.002) break;
+      const maxR = Math.hypot(CW, CH) * 0.72;
       const rMain = e * maxR;
       mainCtx.save();
       mainCtx.beginPath();
@@ -1660,7 +1727,7 @@ function compositeTransition(
       mainCtx.save();
       mainCtx.globalAlpha = e;
       mainCtx.drawImage(currCanvas, 0, 0);
-      const sweepX = -140 + p * (CW + 280);
+      const sweepX = -140 + e * (CW + 280);
       mainCtx.globalCompositeOperation = "screen";
       const lg = mainCtx.createLinearGradient(sweepX - 110, 0, sweepX + 110, CH * 0.35);
       lg.addColorStop(0, "rgba(0,0,0,0)");

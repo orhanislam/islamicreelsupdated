@@ -35,10 +35,17 @@ function makePrng(seed: number): () => number {
   };
 }
 
+const GRAIN_TILE_COUNT = 8;
+
+function smootherstep01(t: number): number {
+  const x = t < 0 ? 0 : t > 1 ? 1 : t;
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
 function getGrainTiles(createOffscreenCanvas: (w: number, h: number) => any): any[] {
   if (sharedGrainTiles) return sharedGrainTiles;
   sharedGrainTiles = [];
-  for (let t = 0; t < 4; t++) {
+  for (let t = 0; t < GRAIN_TILE_COUNT; t++) {
     const tile = createOffscreenCanvas(256, 256);
     const tCtx = tile.getContext("2d");
     const img = tCtx.createImageData(256, 256);
@@ -109,8 +116,8 @@ function getOrBuildBakedFinishOverlays(
   }
   cachedFinishShotKey = keyStr;
 
-  if (!sharedBakedOverlays) {
-    sharedBakedOverlays = Array.from({ length: 4 }, () => createOffscreenCanvas(W, H));
+  if (!sharedBakedOverlays || sharedBakedOverlays.length !== GRAIN_TILE_COUNT) {
+    sharedBakedOverlays = Array.from({ length: GRAIN_TILE_COUNT }, () => createOffscreenCanvas(W, H));
   }
 
   const seedNum =
@@ -145,13 +152,13 @@ function getOrBuildBakedFinishOverlays(
   baseCtx.fillStyle = vig;
   baseCtx.fillRect(0, 0, W, H);
 
-  // Copy base glaze to slots 1..3 first, then stamp each subtle deterministic grain tile across all 4
-  for (let t = 1; t < 4; t++) {
+  // Copy base glaze to slots 1..N-1 first, then stamp each subtle deterministic grain tile across all 8
+  for (let t = 1; t < GRAIN_TILE_COUNT; t++) {
     const oCtx = sharedBakedOverlays[t].getContext("2d");
     oCtx.clearRect(0, 0, W, H);
     oCtx.drawImage(baseOv, 0, 0);
   }
-  for (let t = 0; t < 4; t++) {
+  for (let t = 0; t < GRAIN_TILE_COUNT; t++) {
     const oCtx = sharedBakedOverlays[t].getContext("2d");
     const pat = oCtx.createPattern(grains[t], "repeat");
     if (pat) {
@@ -182,7 +189,7 @@ export function applyCinemaFilmFinish(
   if (!sharedBloom540) sharedBloom540 = createOffscreenCanvas(540, 960);
 
   // 1. HIGHLIGHT-ONLY OPTICAL BLOOM:
-  //    Downscale -> threshold strictly bright lantern/sun highlights (luma > 225) BEFORE blurring,
+  //    Downscale -> soft-knee threshold strictly bright lantern/sun highlights (luma > 225) BEFORE blurring,
   //    so dark robes, carved sandstone arches, carpets & midtones suffer ZERO milky blur wash!
   const b135ACtx = sharedBloom135A.getContext("2d");
   b135ACtx.filter = "none";
@@ -193,7 +200,7 @@ export function applyCinemaFilmFinish(
   const px = rawImg.data;
   const lumaThreshold = 225;
   const invSpan = 1 / (255 - lumaThreshold);
-  let brightCount = 0;
+  let brightWeight = 0;
   for (let i = 0; i < px.length; i += 4) {
     const luma = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
     if (luma <= lumaThreshold) {
@@ -202,17 +209,20 @@ export function applyCinemaFilmFinish(
       px[i + 2] = 0;
       px[i + 3] = 0;
     } else {
-      const k = Math.min(1, (luma - lumaThreshold) * invSpan);
+      const rawK = Math.min(1, (luma - lumaThreshold) * invSpan);
+      const k = rawK * rawK * (3 - 2 * rawK);
       px[i] = Math.round(px[i] * k);
       px[i + 1] = Math.round(px[i + 1] * k);
       px[i + 2] = Math.round(px[i + 2] * k);
       px[i + 3] = Math.round(255 * k);
-      brightCount++;
+      brightWeight += k;
     }
   }
   b135ACtx.putImageData(rawImg, 0, 0);
 
-  if (brightCount > 12) {
+  // Continuous C2 bloom onset fade (eliminates binary brightCount > 12 pop across adjacent 60fps frames!)
+  const bloomFade = smootherstep01((brightWeight - 4) / 16);
+  if (bloomFade > 0.002) {
     const b135BCtx = sharedBloom135B.getContext("2d");
     b135BCtx.clearRect(0, 0, 135, 240);
     b135BCtx.filter = "blur(3.2px)";
@@ -228,12 +238,12 @@ export function applyCinemaFilmFinish(
     ctx.filter = "none";
     ctx.imageSmoothingEnabled = true;
     ctx.globalCompositeOperation = "screen";
-    ctx.globalAlpha = native3DSharpMode ? 0.16 : 0.22;
+    ctx.globalAlpha = (native3DSharpMode ? 0.16 : 0.22) * bloomFade;
     ctx.drawImage(sharedBloom540, 0, 0, 540, 960, 0, 0, W, H);
     ctx.restore();
   }
 
-  // Passes 2-5 combined in ONE fast cached 1080x1920 source-over overlay (selected at 24fps)
+  // Passes 2-5 combined in ONE fast cached 1080x1920 source-over overlay (8-frame 24fps grain cycle)
   const overlays = getOrBuildBakedFinishOverlays(shotKey, palette, createOffscreenCanvas, native3DSharpMode);
   const grainIdx = Math.abs(Math.floor(tSec * 24)) % overlays.length;
   ctx.save();

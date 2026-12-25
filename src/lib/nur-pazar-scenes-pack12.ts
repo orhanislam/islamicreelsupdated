@@ -739,10 +739,12 @@ export function drawNurCinemaPack12Scene(
     ctx.fillStyle = "#E2D9C8";
     ctx.fillRect(0, floorY - 245, W, 20);
 
-    // Parallax leafy lemon trees with glowing golden lemons rising above garden wall
+    // Parallax leafy lemon trees with glowing golden lemons rising above garden wall (world-anchored phase = 0 wrap pop!)
+    const lemonBaseIdx = Math.floor(cameraWorldX / 360);
     for (let i = -1; i <= 4; i++) {
-      const tx = i * 360 - scroll + 165;
-      const sway = Math.sin(tSec * 1.5 + i) * 5;
+      const worldIdx = lemonBaseIdx + i;
+      const tx = worldIdx * 360 - cameraWorldX + 165;
+      const sway = Math.sin(tSec * 1.5 + worldIdx) * 5;
       ctx.fillStyle = "#6B4423";
       ctx.fillRect(tx - 14, floorY - 365, 28, 135);
       ctx.fillStyle = "#15803D";
@@ -796,10 +798,12 @@ export function drawNurCinemaPack12Scene(
     ctx.fillStyle = "#CBD5E1";
     ctx.fillRect(0, floorY - 140, W, 140);
 
-    // Parallax sculpted lakeside plane trees grounded on floorY
+    // Parallax sculpted lakeside plane trees grounded on floorY (world-anchored phase = 0 wrap pop!)
+    const planeBaseIdx = Math.floor(cameraWorldX / 360);
     for (let i = -1; i <= 4; i++) {
-      const px = i * 360 - scroll + 145;
-      const sway = Math.sin(tSec * 1.4 + i) * 5;
+      const worldIdx = planeBaseIdx + i;
+      const px = worldIdx * 360 - cameraWorldX + 145;
+      const sway = Math.sin(tSec * 1.4 + worldIdx) * 5;
       ctx.fillStyle = "#78716C";
       ctx.fillRect(px - 15, floorY - 365, 30, 365);
       ctx.fillStyle = "#166534";
@@ -863,7 +867,8 @@ export function drawNurCinemaPack12Scene(
     ctx.fillRect(0, floorY - 255, W, 150);
     ctx.fillStyle = "rgba(254, 243, 199, 0.22)";
     for (let r = 0; r < 14; r++) {
-      const rx = ((r * 92 + Math.sin(tSec * 1.4 + r * 1.1) * 18) % (W + 80)) - 40;
+      const baseRx = ((r * 92) % (W + 60)) - 30;
+      const rx = baseRx + Math.sin(tSec * 1.4 + r * 1.1) * 18;
       const ry = floorY - 235 + (r % 5) * 24;
       ctx.fillRect(rx, ry, 54 + (r % 3) * 22, 3.5);
     }
