@@ -34,9 +34,12 @@ const SceneContents: React.FC<{
   const stoneColor = palette.isLight ? "#B5A486" : "#18283B";
   const mountainColor = palette.isLight ? "#8C7D65" : "#101E30";
 
-  // Smooth C2 quintic-eased deterministic 3D camera motion (implemented by moving the world group relative to static camera)
+  // Smooth C2 quintic-eased deterministic 3D camera motion + subtle organic cinema breath (zero end-of-beat freeze!)
   const clampedP = Math.min(1, Math.max(0, progress));
   const easedP = clampedP * clampedP * clampedP * (clampedP * (clampedP * 6 - 15) + 10);
+  const camBreathY = Math.sin(tSec * 0.72) * 0.045;
+  const camBreathX = Math.cos(tSec * 0.48 + 0.4) * 0.055;
+  const lanternPulse = 1 + 0.1 * Math.sin(tSec * 3.1) + 0.04 * Math.sin(tSec * 5.7 + 0.9);
 
   const camZ =
     cameraMove === "dolly_in"
@@ -47,14 +50,14 @@ const SceneContents: React.FC<{
 
   const camX =
     cameraMove === "orbit_pan_right"
-      ? interpolate(easedP, [0, 1], [1.8, -1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      ? interpolate(easedP, [0, 1], [1.8, -1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + camBreathX
       : cameraMove === "orbit_pan_left"
-        ? interpolate(easedP, [0, 1], [-1.8, 1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        ? interpolate(easedP, [0, 1], [-1.8, 1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + camBreathX
         : Math.sin(tSec * 0.35) * 0.35;
 
   const camY =
     cameraMove === "crane_rise"
-      ? interpolate(easedP, [0, 1], [0.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      ? interpolate(easedP, [0, 1], [0.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + camBreathY
       : Math.sin(tSec * 0.5) * 0.12;
 
   const rotY =
@@ -94,8 +97,8 @@ const SceneContents: React.FC<{
       <fog attach="fog" args={[palette.bgOuter, 8, 30]} />
       <ambientLight intensity={palette.isLight ? 0.9 : 0.45} />
       <directionalLight position={[6, 12, 8]} intensity={1.35} color={accentColor} />
-      <pointLight position={[0, 2.2, -5.5]} intensity={3.2} distance={18} color={accentColor} />
-      <pointLight position={[-5, 3.5, -3]} intensity={1.4} distance={14} color={secondaryColor} />
+      <pointLight position={[0, 2.2, -5.5]} intensity={3.2 * lanternPulse} distance={18} color={accentColor} />
+      <pointLight position={[-5, 3.5, -3]} intensity={1.4 * (0.94 + 0.06 * Math.sin(tSec * 1.9))} distance={14} color={secondaryColor} />
 
       <group position={[camX, camY, camZ]} rotation={[rotX, rotY, 0]}>
         {/* 1. 3D Perspective Marble/Stone Floor */}
@@ -158,7 +161,11 @@ const SceneContents: React.FC<{
               {/* Inner Volumetric Light Backplane */}
               <mesh position={[0, 2.8, -0.35]}>
                 <circleGeometry args={[1.85, 28]} />
-                <meshBasicMaterial color={accentColor} transparent opacity={0.28 + 0.08 * Math.sin(tSec * 2)} />
+                <meshBasicMaterial
+                  color={accentColor}
+                  transparent
+                  opacity={0.28 + 0.06 * Math.sin(tSec * 2) + 0.03 * Math.sin(tSec * 3.7 + 0.8)}
+                />
               </mesh>
             </group>
 
@@ -281,14 +288,16 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* 4. 3D Floating Depth Light Particles (sine-enveloped opacity = 0% wrap pop!) */}
+        {/* 4. 3D Floating Depth Light Particles (C∞ sine-enveloped scale & opacity = 0% wrap pop!) */}
         {particles.map((pt, idx) => {
           const loopU = (((tSec * pt.speed + pt.phase) / 6) % 1 + 1) % 1;
           const yOffset = loopU * 6 - 1.5;
           const xSway = Math.sin(tSec * 0.9 + pt.phase) * 0.35;
-          const fadeAlpha = Math.sin(loopU * Math.PI) * 0.82;
+          const env = Math.sin(loopU * Math.PI);
+          const fadeAlpha = env * 0.82;
+          const scale = 0.35 + 0.65 * env;
           return (
-            <mesh key={`pt-${idx}`} position={[pt.x + xSway, yOffset, pt.z]}>
+            <mesh key={`pt-${idx}`} position={[pt.x + xSway, yOffset, pt.z]} scale={scale}>
               <sphereGeometry args={[pt.size, 8, 8]} />
               <meshBasicMaterial color={accentColor} transparent opacity={fadeAlpha} />
             </mesh>

@@ -51,7 +51,7 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
   const framesToBeatEnd = Math.max(0, exactEndFrame - frame);
 
   // C2 quintic smootherstep velvet dip bridge symmetrically aligned to exact beat cut boundaries (0 extra WebGL contexts!)
-  const fadeHalfFrames = Math.max(4, Math.round(fps * 0.1));
+  const fadeHalfFrames = Math.max(5, Math.round(fps * 0.13));
   const smootherInv = (u: number) => {
     const c = Math.max(0, Math.min(1, u));
     return 1 - c * c * c * (c * (c * 6 - 15) + 10);

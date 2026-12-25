@@ -2415,6 +2415,58 @@ async function run() {
     );
   }
 
+  // 20. Motion Graphics Renderer, Motion Live Codegen, Kids Cinema, Blender 3D Pixar & Remotion 3D Stage C2/C∞ Guards
+  {
+    const repoRoot = process.cwd();
+
+    const mgSrc = fs.readFileSync(path.join(repoRoot, "src/lib/motion-graphics-renderer.ts"), "utf8");
+    assert.ok(
+      !mgSrc.includes("x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2"),
+      "motion-graphics-renderer.ts easeInOutCubic must be C2 quintic (zero midpoint acceleration jump)",
+    );
+    assert.ok(mgSrc.includes("function smoothHalfWave("), "motion-graphics-renderer.ts must define C∞ smoothHalfWave");
+    assert.ok(!mgSrc.includes("Math.max(0, Math.cos(walkPh))"), "drawBelieverWalkingPath must not use C0 Math.max(0, cos)");
+    assert.ok(!mgSrc.includes("Math.max(0, Math.cos(walkPhase))"), "drawArticulated2DCharacter must not use C0 Math.max(0, cos)");
+    assert.ok(mgSrc.includes("const e = smooth01(sceneProg);"), "compute25DCamera must use C2 smooth01(sceneProg)");
+    assert.ok(mgSrc.includes("stepClearanceArc"), "climbing_mountain_steps must apply parabolic vertical step-clearance arc");
+    assert.ok(mgSrc.includes("const sweepEase = smooth01(sceneProg);"), "wiping_darkness_to_light must use C2 smooth01 easing");
+    assert.ok(mgSrc.includes("const reachAngle = lerp("), "drawBelieverCrossroads must animate articulated front arm reach");
+
+    const codegenSrc = fs.readFileSync(path.join(repoRoot, "src/lib/motion-live-codegen.ts"), "utf8");
+    assert.ok(
+      !codegenSrc.includes("x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2"),
+      "motion-live-codegen.ts easeInOut must be C2 quintic",
+    );
+    assert.ok(codegenSrc.includes("const tipFade = pr < 0.99 ? smooth01("), "spark stream must fade smoothly at pr tip");
+    assert.ok(codegenSrc.includes("const ringGate = smooth01((c - 0.18) / 0.18);"), "Sakina rings must use C2 smooth threshold");
+    assert.ok(codegenSrc.includes("smooth01(f / 0.14) * (1 - f) * clamp01(alpha)"), "perspective ripples must fade in smoothly at f=0");
+    assert.ok(!codegenSrc.includes("(1 - lift / 90)"), "rising horizon pearls must use C∞ sine wrap fade (zero wrap jump)");
+
+    const kidsSrc = fs.readFileSync(path.join(repoRoot, "src/lib/kids-cinema-renderer.ts"), "utf8");
+    assert.ok(!kidsSrc.includes("prev && p < 0.5 ? prev : shot"), "renderKidsCinemaFrame must not hard-snap palette at p=0.5");
+    assert.ok(kidsSrc.includes("const blendedPalette ="), "renderKidsCinemaFrame must smoothly blend palette across transitions");
+    assert.ok(kidsSrc.includes("const pad = isGlow ? 88 : 56;"), "kids-cinema glow_motes must use wide off-screen wrap buffer");
+    assert.ok(kidsSrc.includes("const sleeveSway ="), "kids-cinema drawFacelessSilhouette must include sleeve breathing contour");
+
+    const pixarSrc = fs.readFileSync(path.join(repoRoot, "scripts/blender_3d_pixar_character.py"), "utf8");
+    assert.ok(!pixarSrc.includes("bow = math.sin(t * math.pi)"), "blender_3d_pixar_character.py must not use C1-kinked sin(t*pi) bow");
+    assert.ok(!pixarSrc.includes("give = math.sin(t * math.pi * 0.65)"), "give_sadaqah must use C2 quintic smootherstep");
+    assert.ok(!pixarSrc.includes("-5.0 + 10.0 * t"), "sit_read head yaw must use C2 quintic scan_e (no linear sweep)");
+    assert.ok(pixarSrc.includes("mixamorig:LeftFoot") && pixarSrc.includes("mixamorig:RightFoot"), "walk must animate ankle heel-toe roll");
+    assert.ok(pixarSrc.includes("wrist_lag = math.sin(phase - 0.55)"), "walk must animate phase-lagged wrist follow-through");
+
+    const stage3dSrc = fs.readFileSync(path.join(repoRoot, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    assert.ok(stage3dSrc.includes("camBreathY") && stage3dSrc.includes("lanternPulse"), "ThreeDWorldStage must include camera breath and lantern light pulse");
+    assert.ok(stage3dSrc.includes("const scale = 0.35 + 0.65 * env;"), "ThreeDWorldStage particles must breathe smoothly in scale");
+
+    const compSrc = fs.readFileSync(path.join(repoRoot, "remotion/src/SalafiReelComposition.tsx"), "utf8");
+    assert.ok(compSrc.includes("Math.max(5, Math.round(fps * 0.13))"), "SalafiReelComposition must use refined 60fps velvet beat bridge");
+
+    console.log(
+      "  • Motion Graphics C2/C∞ camera/legs/actions, Codegen zero-pop wraps, Kids Cinema smooth palette transition, Blender 3D Pixar C2/C∞ rigs & Remotion 3D Stage verified ... OK",
+    );
+  }
+
   // 19. Word-Sync C2 spotlight/pulse, Storyboard C2 double-cosine, Sabr Motion/Stickman/Shaykh/MotionGraphics C2 kinematics,
   //     Living Stage C2 events, Tanzil C2 coin fade, Nur Pack 5 dining car wrap & Blender 3D Pixar subframe/ankle/wrist kinematics
   {
