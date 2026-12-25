@@ -12,7 +12,7 @@ try:
     from manim import (
          ORIGIN, UP, DOWN, LEFT, RIGHT,
         Circle, Create, FadeIn, FadeOut, RegularPolygon, ReplacementTransform,
-        Scene, Square, VGroup, config
+        Rotate, Scene, Square, VGroup, config, rate_functions
     )
     HAS_MANIM = True
 except ImportError:
@@ -40,9 +40,18 @@ def run_cli():
             ring = Circle(radius=1.85, color="#34D399", stroke_width=3.5)
             octa = RegularPolygon(n=8, radius=1.55, color="#F5C76B", stroke_width=4.5)
             khatam = VGroup(sq1, sq2)
-            self.play(Create(khatam), run_time=0.8)
-            self.play(ReplacementTransform(khatam, VGroup(octa, ring)), run_time=0.9)
-            self.play(FadeOut(VGroup(octa, ring)), run_time=0.4)
+            # C2 smootherstep easing across all 60fps geometric transitions (zero start/stop acceleration jerk!)
+            self.play(Create(khatam), run_time=0.85, rate_func=rate_functions.smootherstep)
+            self.play(
+                ReplacementTransform(khatam, VGroup(octa, ring)),
+                run_time=0.95,
+                rate_func=rate_functions.smootherstep,
+            )
+            self.play(
+                Rotate(octa, angle=math.pi / 4, rate_func=rate_functions.smootherstep),
+                FadeOut(VGroup(octa, ring), rate_func=rate_functions.smootherstep),
+                run_time=0.5,
+            )
 
     scene = SalafiGeometricNoorScene()
     scene.render()

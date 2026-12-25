@@ -1109,7 +1109,7 @@ function applyShotGrading(
     ctx.restore();
   }
 
-  // 3. Vignette (0..1) + smoothly blended top/bottom cinema title/subtitle readability scrims
+  // 3. Vignette (0..1) + smoothly blended top/bottom cinema title/subtitle readability scrims (0% p=0.5 flash!)
   if (ctrl.vignette > 0.01) {
     const cx = ctrl.focusX01 * W;
     const cy = ctrl.focusY01 * H;
@@ -1260,7 +1260,14 @@ function renderShotWithTransition(
       drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
       const cx = ctrl.focusX01 * W;
       const cy = ctrl.focusY01 * H;
-      const maxR = Math.hypot(W, H) * 0.85;
+      // Exact max distance to all 4 canvas corners guarantees 100% coverage before p=1 (0% corner pop!)
+      const maxR =
+        Math.max(
+          Math.hypot(cx, cy),
+          Math.hypot(W - cx, cy),
+          Math.hypot(cx, H - cy),
+          Math.hypot(W - cx, H - cy),
+        ) + 16;
       const r = maxR * e;
       if (r > 0.5) {
         ctx.save();
@@ -1306,6 +1313,7 @@ function renderShotWithTransition(
       const maxR = Math.hypot(W, H) * 0.72;
       const baseR = maxR * e;
       if (baseR > 0.5) {
+        const onsetA = easeInOut(clamp01(p / 0.16));
         ctx.save();
         ctx.beginPath();
         for (let k = 0; k < 5; k++) {
@@ -1316,7 +1324,7 @@ function renderShotWithTransition(
           ctx.arc(bx, by, baseR * 0.78, 0, Math.PI * 2);
         }
         ctx.clip();
-        drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
+        drawShot(ctx, decoded, shot, tSec, voiceEnergy, onsetA);
         ctx.restore();
       }
       break;
