@@ -107,9 +107,13 @@ export function renderShotTransition(params: {
   const ease = gsap.parseEase("power2.inOut")(u);
 
   if (kind === "dip_to_black") {
-    const dipAlpha = u < 0.5 ? ease * 2 * 0.92 : (1 - (ease - 0.5) * 2) * 0.92;
-    if (u >= 0.5) {
+    const dipAlpha = u < 0.5 ? ease * 2 * 0.985 : (1 - (ease - 0.5) * 2) * 0.985;
+    const crossU = clamp01((u - 0.42) / 0.16);
+    if (crossU > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = crossU * crossU * (3 - 2 * crossU);
       ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
     }
     ctx.save();
     ctx.fillStyle = hexAlpha(activeBeat.palette.vignetteDark || "#04060D", dipAlpha);
@@ -151,17 +155,17 @@ export function renderShotTransition(params: {
 
   if (kind === "push_pan") {
     const dir = activeBeat.shotIndex % 2 === 0 ? -1 : 1;
-    const shiftOut = dir * ease * 140;
     const shiftIn = -dir * (1 - ease) * 140;
+    const bell = Math.sin(u * Math.PI);
     ctx.save();
-    // Subtle translucent pan-in with zero exposed black edge gaps
-    ctx.globalAlpha = ease;
-    ctx.drawImage(offCanvas, shiftIn * 0.35, 0);
-    if (ease < 0.96) {
-      ctx.globalAlpha = (1 - ease) * 0.25;
-      ctx.drawImage(offCanvas, shiftOut * 0.15, 0);
+    // Seamless pan-in with zero u=0 pop (bell-enveloped motion trail)
+    if (bell > 0.01) {
+      ctx.globalAlpha = bell * 0.28;
+      ctx.drawImage(offCanvas, shiftIn * 0.45, 0);
     }
-    ctx.globalAlpha = smoothClamp(ease * 1.15);
+    ctx.globalAlpha = ease;
+    ctx.drawImage(offCanvas, shiftIn * 0.16, 0);
+    ctx.globalAlpha = smoothClamp(ease * ease);
     ctx.drawImage(offCanvas, 0, 0);
     ctx.restore();
     return;

@@ -2244,11 +2244,14 @@ export function renderSabr2DPack14World(
     ]);
     ctx.save();
 
-    // Diagonal luminous celestial star-cloud ribbon across upper sky (feathered clouds)
+    // Diagonal luminous celestial star-cloud ribbon gently drifting & breathing across upper sky
     for (let b = 0; b < 6; b++) {
-      const bx = 260 + b * 115;
-      const by = 480 + b * 105;
-      drawFeatheredCloud(ctx, bx, by, 150, 1.8, 0.85, "rgba(130, 178, 255, 0.22)");
+      const driftX = Math.sin(tSec * 0.55 + b * 0.85) * 34;
+      const driftY = Math.cos(tSec * 0.42 + b * 0.7) * 14;
+      const alpha = 0.19 + 0.09 * Math.sin(tSec * 1.3 + b * 1.1);
+      const bx = 260 + b * 115 + driftX;
+      const by = 480 + b * 105 + driftY;
+      drawFeatheredCloud(ctx, bx, by, 156, 1.85, 0.85, `rgba(130, 178, 255, ${alpha.toFixed(3)})`);
     }
 
     // Twinkling stars & their mirrored water reflections below horizonY = 1200

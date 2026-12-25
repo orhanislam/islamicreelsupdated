@@ -151,47 +151,57 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
           </div>
         )}
 
-        {beat.herkCard === "comparison_split" && (
-          <div style={{ display: "flex", gap: 18, width: "100%", maxWidth: 820 }}>
-            <div
-              style={{
-                flex: 1,
-                padding: "22px 20px",
-                borderRadius: 24,
-                background: "rgba(18, 22, 32, 0.78)",
-                border: "1.5px solid rgba(255,255,255,0.22)",
-                backdropFilter: "blur(14px)",
-                textAlign: "center",
-              }}
-            >
-              <div style={{ fontSize: 22, color: palette.textMuted, fontWeight: 700, letterSpacing: 1.5 }}>
-                {beat.leftLabel || "ВРЕМЕННО"}
+        {beat.herkCard === "comparison_split" && (() => {
+          const leftEnter = spring({ frame: localFrame, fps, config: { damping: 16, stiffness: 125, mass: 0.9 } });
+          const rightEnter = spring({ frame: Math.max(0, localFrame - 6), fps, config: { damping: 14, stiffness: 130, mass: 0.85 } });
+          const leftTilt = interpolate(leftEnter, [0, 1], [-4.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+          const rightTilt = interpolate(rightEnter, [0, 1], [5.0, 1.4], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+          return (
+            <div style={{ display: "flex", gap: 18, width: "100%", maxWidth: 820 }}>
+              <div
+                style={{
+                  flex: 1,
+                  padding: "22px 20px",
+                  borderRadius: 24,
+                  background: "rgba(18, 22, 32, 0.78)",
+                  border: "1.5px solid rgba(255,255,255,0.22)",
+                  backdropFilter: "blur(14px)",
+                  textAlign: "center",
+                  opacity: leftEnter,
+                  transform: `translateY(${interpolate(leftEnter, [0, 1], [26, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px) rotate(${leftTilt}deg)`,
+                }}
+              >
+                <div style={{ fontSize: 22, color: palette.textMuted, fontWeight: 700, letterSpacing: 1.5 }}>
+                  {beat.leftLabel || "ВРЕМЕННО"}
+                </div>
+                <div style={{ fontSize: 34, color: palette.textPrimary, fontWeight: 800, marginTop: 6 }}>
+                  {beat.headlineTop}
+                </div>
               </div>
-              <div style={{ fontSize: 34, color: palette.textPrimary, fontWeight: 800, marginTop: 6 }}>
-                {beat.headlineTop}
+              <div
+                style={{
+                  flex: 1,
+                  padding: "22px 20px",
+                  borderRadius: 24,
+                  background: palette.cardBg,
+                  border: `2px solid ${palette.accent}`,
+                  boxShadow: `0 0 30px ${palette.accentGlow}`,
+                  backdropFilter: "blur(14px)",
+                  textAlign: "center",
+                  opacity: rightEnter,
+                  transform: `translateY(${interpolate(rightEnter, [0, 1], [32, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px) rotate(${rightTilt}deg) scale(${interpolate(rightEnter, [0, 1], [0.94, 1.02], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
+                }}
+              >
+                <div style={{ fontSize: 22, color: palette.accent, fontWeight: 800, letterSpacing: 1.5 }}>
+                  {beat.rightLabel || "ВЕЧНО"}
+                </div>
+                <div style={{ fontSize: 34, color: palette.accent, fontWeight: 900, marginTop: 6 }}>
+                  {beat.headlineAccent}
+                </div>
               </div>
             </div>
-            <div
-              style={{
-                flex: 1,
-                padding: "22px 20px",
-                borderRadius: 24,
-                background: palette.cardBg,
-                border: `2px solid ${palette.accent}`,
-                boxShadow: `0 0 30px ${palette.accentGlow}`,
-                backdropFilter: "blur(14px)",
-                textAlign: "center",
-              }}
-            >
-              <div style={{ fontSize: 22, color: palette.accent, fontWeight: 800, letterSpacing: 1.5 }}>
-                {beat.rightLabel || "ВЕЧНО"}
-              </div>
-              <div style={{ fontSize: 34, color: palette.accent, fontWeight: 900, marginTop: 6 }}>
-                {beat.headlineAccent}
-              </div>
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {beat.herkCard === "steps_ladder" && (
           <div
@@ -204,7 +214,15 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             }}
           >
             {(beat.steps || [beat.headlineTop, beat.headlineAccent, beat.subLabel]).map((step, i) => {
-              const active = progress >= i * 0.28;
+              const triggerFrame = Math.round(i * 0.26 * durationInFrames);
+              const litSpring = spring({
+                frame: Math.max(0, localFrame - triggerFrame),
+                fps,
+                config: { damping: 16, stiffness: 120, mass: 0.85 },
+              });
+              const stepOpacity = interpolate(litSpring, [0, 1], [0.42, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+              const stepShiftX = interpolate(litSpring, [0, 1], [-18, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+              const active = litSpring > 0.35;
               return (
                 <div
                   key={i}
@@ -217,7 +235,8 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                     background: active ? palette.cardBg : "rgba(10,14,22,0.52)",
                     border: `1.8px solid ${active ? palette.accent : "rgba(255,255,255,0.16)"}`,
                     backdropFilter: "blur(12px)",
-                    opacity: active ? 1 : 0.45,
+                    opacity: stepOpacity,
+                    transform: `translateX(${stepShiftX}px) scale(${interpolate(litSpring, [0, 1], [0.97, 1.0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
                   }}
                 >
                   <div

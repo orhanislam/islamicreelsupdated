@@ -1171,13 +1171,14 @@ export function renderSabr2DPack9World(
     ctx.fill();
 
     // Grounded low Bedouin copper ember brazier on right (strictly clear of hero)
-    const fireGlow = ctx.createRadialGradient(780, floorY - 40, 10, 780, floorY - 40, 220 * pulse);
-    fireGlow.addColorStop(0, "rgba(255, 196, 102, 0.72)");
-    fireGlow.addColorStop(0.5, "rgba(234, 88, 12, 0.25)");
+    const fireBreath = 0.9 + Math.sin(tSec * 4.4) * 0.14 + Math.cos(tSec * 6.9) * 0.05;
+    const fireGlow = ctx.createRadialGradient(780, floorY - 40, 10, 780, floorY - 40, 250 * pulse * fireBreath);
+    fireGlow.addColorStop(0, `rgba(255, 204, 114, ${(0.78 * fireBreath).toFixed(3)})`);
+    fireGlow.addColorStop(0.5, `rgba(234, 88, 12, ${(0.29 * fireBreath).toFixed(3)})`);
     fireGlow.addColorStop(1, "rgba(234, 88, 12, 0)");
     ctx.fillStyle = fireGlow;
     ctx.beginPath();
-    ctx.arc(780, floorY - 40, 220 * pulse, 0, Math.PI * 2);
+    ctx.arc(780, floorY - 40, 250 * pulse * fireBreath, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#2E1C17";
@@ -1186,6 +1187,18 @@ export function renderSabr2DPack9World(
     ctx.beginPath();
     ctx.ellipse(780, floorY - 50, 42, 12, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Rising copper brazier embers with smooth sine-envelope fade (0% wrap snap!)
+    for (let e = 0; e < 14; e++) {
+      const eu = ((tSec * (0.35 + (e % 4) * 0.07) + e / 14) % 1 + 1) % 1;
+      const ex = 780 + Math.sin(tSec * 2.5 + e * 1.8) * (20 + eu * 40);
+      const ey = floorY - 58 - eu * 310;
+      const ea = Math.sin(eu * Math.PI) * 0.85;
+      ctx.fillStyle = `rgba(255, 214, 126, ${ea.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 2.0 + (1 - eu) * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Crimson desert sand floor & grounded woven burgundy wool carpet
     const floorG = ctx.createLinearGradient(0, floorY, 0, H);
@@ -1303,24 +1316,27 @@ export function renderSabr2DPack9World(
     ctx.arc(cx, cy, 290, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Progressive luminous calligraphic ribbon sweep from left to right
+    // Progressive luminous calligraphic ribbon sweep from left to right (exact fractional tip = 0px quantized jump!)
     const steps = 64;
-    const drawSteps = Math.max(2, Math.floor(steps * (0.12 + 0.88 * p)));
-    let nibX = 200;
-    let nibY = cy;
+    const exactF = 0.12 + 0.88 * p;
+    const drawSteps = Math.max(2, Math.floor(steps * exactF));
+    const ribbonPt = (f: number) => ({
+      x: 190 + f * 700,
+      y: cy + Math.sin(f * Math.PI * 2.2) * 145 - Math.cos(f * Math.PI) * 55,
+    });
     ctx.strokeStyle = "#FACC15";
     ctx.lineCap = "round";
     ctx.lineWidth = 18;
     ctx.beginPath();
     for (let i = 0; i <= drawSteps; i++) {
-      const f = i / steps;
-      const x = 190 + f * 700;
-      const y = cy + Math.sin(f * Math.PI * 2.2) * 145 - Math.cos(f * Math.PI) * 55;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-      nibX = x;
-      nibY = y;
+      const pt = ribbonPt(i / steps);
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
     }
+    const tip = ribbonPt(exactF);
+    ctx.lineTo(tip.x, tip.y);
+    const nibX = tip.x;
+    const nibY = tip.y;
     ctx.stroke();
 
     // Soft golden noor halo radiating from active reed-pen nib

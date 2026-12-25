@@ -953,12 +953,14 @@ export function renderSabr2DPack6World(
     // Grounded river-stone hearth ring with warm glowing embers on right-center (clear of hero!)
     const hx = 705;
     const hy = floorY + 18;
-    const fireGlow = ctx.createRadialGradient(hx, hy - 22, 8, hx, hy - 22, 220 * pulse);
-    fireGlow.addColorStop(0, "rgba(255, 184, 92, 0.56)");
+    const fireBreath = 0.92 + Math.sin(tSec * 4.2) * 0.14 + Math.cos(tSec * 6.7) * 0.06;
+    const fireGlow = ctx.createRadialGradient(hx, hy - 22, 8, hx, hy - 22, 245 * pulse * fireBreath);
+    fireGlow.addColorStop(0, `rgba(255, 194, 108, ${(0.62 * fireBreath).toFixed(3)})`);
+    fireGlow.addColorStop(0.55, `rgba(234, 118, 42, ${(0.24 * fireBreath).toFixed(3)})`);
     fireGlow.addColorStop(1, "rgba(255, 184, 92, 0)");
     ctx.fillStyle = fireGlow;
     ctx.beginPath();
-    ctx.arc(hx, hy - 22, 220 * pulse, 0, Math.PI * 2);
+    ctx.arc(hx, hy - 22, 245 * pulse * fireBreath, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#F59E0B";
@@ -968,6 +970,18 @@ export function renderSabr2DPack6World(
     ctx.quadraticCurveTo(hx + 12, hy - 58 + Math.cos(tSec * 6) * 8, hx + 26, hy - 6);
     ctx.closePath();
     ctx.fill();
+
+    // Rising warm hearth embers with smooth sine-envelope fade (0% wrap snap!)
+    for (let e = 0; e < 14; e++) {
+      const eu = ((tSec * (0.34 + (e % 4) * 0.07) + e / 14) % 1 + 1) % 1;
+      const ex = hx + Math.sin(tSec * 2.4 + e * 1.7) * (18 + eu * 42) + (e % 3 - 1) * 12;
+      const ey = hy - 35 - eu * 320;
+      const ea = Math.sin(eu * Math.PI) * 0.85;
+      ctx.fillStyle = `rgba(255, 220, 130, ${ea.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 2.2 + (1 - eu) * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.fillStyle = "#4B5563";
     for (let s = -3; s <= 3; s++) {
@@ -1339,18 +1353,26 @@ export function renderSabr2DPack6World(
       ctx.fill();
     }
 
-    // Moonlit sea of billowy clouds below the mountain terrace parapet
+    // Moonlit sea of billowy clouds gliding smoothly below the mountain terrace parapet
     for (let c = 0; c < 6; c++) {
-      const cx = 95 + c * 185 + Math.sin(tSec * 0.6 + c) * 20;
-      const cy = 1235 + (c % 2) * 30;
-      ctx.fillStyle = c % 2 === 0 ? "rgba(148, 163, 184, 0.28)" : "rgba(226, 232, 240, 0.22)";
+      const cx = 95 + c * 185 + Math.sin(tSec * 0.85 + c * 1.1) * 38;
+      const cy = 1235 + (c % 2) * 30 + Math.cos(tSec * 0.6 + c) * 10;
+      const ca = (c % 2 === 0 ? 0.30 : 0.24) + 0.06 * Math.sin(tSec * 1.4 + c);
+      ctx.fillStyle = c % 2 === 0 ? `rgba(148, 163, 184, ${ca.toFixed(3)})` : `rgba(226, 232, 240, ${ca.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(cx, cy, 135, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 142, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Grounded carved limestone meridian sighting arch & graduated brass degree arc on right
     const ax = 770;
+    const archGlow = ctx.createRadialGradient(ax, floorY - 170, 12, ax, floorY - 170, 210 * pulse);
+    archGlow.addColorStop(0, `rgba(243, 201, 105, ${(0.22 + 0.1 * Math.sin(tSec * 2.0)).toFixed(3)})`);
+    archGlow.addColorStop(1, "rgba(243, 201, 105, 0)");
+    ctx.fillStyle = archGlow;
+    ctx.beginPath();
+    ctx.arc(ax, floorY - 170, 210 * pulse, 0, Math.PI * 2);
+    ctx.fill();
     ctx.strokeStyle = "#475569";
     ctx.lineWidth = 36;
     ctx.beginPath();

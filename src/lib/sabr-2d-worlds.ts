@@ -5066,11 +5066,12 @@ export function renderSabr2DWorldFrame(
       );
       drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
     }
-    // Velvet radial cinema iris dip (outer vignette closes slightly ahead of center)
+    // Velvet radial cinema iris dip reaching full velvet black at u=0.5 so beat switch is 100% seamless
+    const dipCenter = u < 0.5 ? easeInOutCubic(u * 2) * 0.992 : easeInOutCubic((1 - u) * 2) * 0.992;
     ctx.save();
     const irisGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, H * 0.62);
-    irisGrad.addColorStop(0, `rgba(4, 6, 11, ${(dipAlpha * 0.88).toFixed(3)})`);
-    irisGrad.addColorStop(1, `rgba(3, 5, 10, ${Math.min(0.99, dipAlpha * 1.08).toFixed(3)})`);
+    irisGrad.addColorStop(0, `rgba(4, 6, 11, ${dipCenter.toFixed(3)})`);
+    irisGrad.addColorStop(1, `rgba(3, 5, 10, ${Math.min(1, dipAlpha * 1.12).toFixed(3)})`);
     ctx.fillStyle = irisGrad;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();

@@ -34,31 +34,34 @@ const SceneContents: React.FC<{
   const stoneColor = palette.isLight ? "#B5A486" : "#18283B";
   const mountainColor = palette.isLight ? "#8C7D65" : "#101E30";
 
-  // Smooth deterministic 3D camera motion (implemented by moving the world group relative to static camera)
+  // Smooth cubic-eased deterministic 3D camera motion (implemented by moving the world group relative to static camera)
+  const clampedP = Math.min(1, Math.max(0, progress));
+  const easedP = clampedP < 0.5 ? 4 * clampedP * clampedP * clampedP : 1 - Math.pow(-2 * clampedP + 2, 3) / 2;
+
   const camZ =
     cameraMove === "dolly_in"
-      ? interpolate(progress, [0, 1], [-1.2, 2.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      ? interpolate(easedP, [0, 1], [-1.2, 2.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
       : cameraMove === "push_reveal"
-        ? interpolate(progress, [0, 1], [1.4, -0.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        ? interpolate(easedP, [0, 1], [1.4, -0.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
         : Math.sin(tSec * 0.45) * 0.4;
 
   const camX =
     cameraMove === "orbit_pan_right"
-      ? interpolate(progress, [0, 1], [1.8, -1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      ? interpolate(easedP, [0, 1], [1.8, -1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
       : cameraMove === "orbit_pan_left"
-        ? interpolate(progress, [0, 1], [-1.8, 1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        ? interpolate(easedP, [0, 1], [-1.8, 1.8], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
         : Math.sin(tSec * 0.35) * 0.35;
 
   const camY =
     cameraMove === "crane_rise"
-      ? interpolate(progress, [0, 1], [0.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      ? interpolate(easedP, [0, 1], [0.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
       : Math.sin(tSec * 0.5) * 0.12;
 
   const rotY =
     cameraMove === "orbit_pan_right"
-      ? interpolate(progress, [0, 1], [-0.14, 0.14], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      ? interpolate(easedP, [0, 1], [-0.14, 0.14], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
       : cameraMove === "orbit_pan_left"
-        ? interpolate(progress, [0, 1], [0.14, -0.14], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        ? interpolate(easedP, [0, 1], [0.14, -0.14], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
         : Math.sin(tSec * 0.3) * 0.04;
 
   // Deterministic 3D floating light motes
@@ -257,14 +260,16 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* 4. 3D Floating Depth Light Particles */}
+        {/* 4. 3D Floating Depth Light Particles (sine-enveloped opacity = 0% wrap pop!) */}
         {particles.map((pt, idx) => {
-          const yOffset = ((tSec * pt.speed + pt.phase) % 6) - 1.5;
+          const loopU = (((tSec * pt.speed + pt.phase) / 6) % 1 + 1) % 1;
+          const yOffset = loopU * 6 - 1.5;
           const xSway = Math.sin(tSec * 0.9 + pt.phase) * 0.35;
+          const fadeAlpha = Math.sin(loopU * Math.PI) * 0.82;
           return (
             <mesh key={`pt-${idx}`} position={[pt.x + xSway, yOffset, pt.z]}>
               <sphereGeometry args={[pt.size, 8, 8]} />
-              <meshBasicMaterial color={accentColor} transparent opacity={0.78} />
+              <meshBasicMaterial color={accentColor} transparent opacity={fadeAlpha} />
             </mesh>
           );
         })}

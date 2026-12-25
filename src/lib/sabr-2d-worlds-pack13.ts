@@ -1554,6 +1554,26 @@ export function renderSabr2DPack13World(
     ctx.lineTo(0, H);
     ctx.closePath();
     ctx.fill();
+
+    // Gentle breathing starlight aura at celestial pole + warm drifting desert wind motes
+    const poleGlow = ctx.createRadialGradient(poleX, poleY, 6, poleX, poleY, 210 * pulse);
+    poleGlow.addColorStop(0, `rgba(255, 240, 185, ${(0.28 + 0.14 * Math.sin(tSec * 2.1)).toFixed(3)})`);
+    poleGlow.addColorStop(1, "rgba(255, 240, 185, 0)");
+    ctx.fillStyle = poleGlow;
+    ctx.beginPath();
+    ctx.arc(poleX, poleY, 210 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let m = 0; m < 16; m++) {
+      const mu = ((tSec * (0.18 + (m % 4) * 0.04) + m / 16) % 1 + 1) % 1;
+      const mx = 230 + mu * 620;
+      const my = 860 + (m % 5) * 105 + Math.sin(tSec * 1.9 + m) * 24;
+      const ma = Math.sin(mu * Math.PI) * 0.65;
+      ctx.fillStyle = `rgba(255, 224, 152, ${ma.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.2 + (m % 3) * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
     return;
   }

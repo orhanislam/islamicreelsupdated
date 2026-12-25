@@ -231,12 +231,13 @@ export function renderSabr2DPack3World(
     ctx.fill();
     ctx.stroke();
 
-    // Animated luminous Square-Kufic geometric maze lines pulsing upward (abstract architectural Kufic)
-    const glowWave = (tSec * 0.65) % 1;
+    // Animated luminous Square-Kufic geometric maze lines pulsing upward (wrap-free toroidal distance!)
+    const glowWave = ((tSec * 0.65) % 1 + 1) % 1;
     const kuficRows = 7;
     for (let r = 0; r < kuficRows; r++) {
       const ry = monoY + 185 + r * 82;
-      const dist = Math.abs(r / kuficRows - (1 - glowWave));
+      const rawDist = Math.abs(r / kuficRows - (1 - glowWave));
+      const dist = Math.min(rawDist, 1 - rawDist);
       const alpha = 0.32 + Math.max(0, 1 - dist * 3.2) * 0.64;
       ctx.fillStyle = `rgba(255, 218, 126, ${alpha.toFixed(3)})`;
       const pattern = (r + (seed % 3)) % 3;

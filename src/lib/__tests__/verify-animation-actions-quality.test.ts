@@ -441,9 +441,58 @@ async function run() {
   const rustJump = checkWorld60fps("sabr_rust_peeling_off_polished_heart_shield", 2250, 2500);
   const dawnJump = checkWorld60fps("sabr_candle_to_dawn_arch", 3150, 3450);
   const springJump = checkWorld60fps("sabr_cracked_earth_spring", 3150, 3450);
+  const kuficJump = checkWorld60fps("sabr_kufic_calligraphy_monolith_dawn", 1400, 1700);
+  const reedJump = checkWorld60fps("sabr_calligraphy_reed_pen_tracing_noor_arc", 1000, 1400);
   console.log(
-    `  • Fixed Sabr worlds 60fps continuity verified (hourglass=${hgJump.toFixed(2)}, tidalSandbar=${tideJump.toFixed(2)}, dryRiverbed=${riverJump.toFixed(2)}, heartShield=${rustJump.toFixed(2)}, candleDawn=${dawnJump.toFixed(2)}, spring=${springJump.toFixed(2)}) ... OK`,
+    `  • Fixed Sabr worlds 60fps continuity verified (hourglass=${hgJump.toFixed(2)}, tidalSandbar=${tideJump.toFixed(2)}, dryRiverbed=${riverJump.toFixed(2)}, heartShield=${rustJump.toFixed(2)}, candleDawn=${dawnJump.toFixed(2)}, spring=${springJump.toFixed(2)}, kufic=${kuficJump.toFixed(2)}, reedPen=${reedJump.toFixed(2)}) ... OK`,
   );
+
+  // 5b. Verify enriched nocturnal camp / celestial worlds have genuine living 60fps motion (no static backdrops)
+  for (const liveWorldId of [
+    "sabr_desert_wadi_acacia_starlight_camp",
+    "sabr_high_altitude_observatory_stone_terrace",
+    "sabr_pamir_stone_caravan_pass_starry_camp",
+    "sabr_wadi_rum_red_sandstone_canyon_camp",
+    "sabr_desert_star_trails_sand_arch",
+    "sabr_midnight_fjord_starlight_mirror",
+  ] as const) {
+    const plan: Sabr2DStoryPlan = {
+      version: "sabr_2d_v1",
+      totalDurationSec: 5.0,
+      primaryTheme: "LivingMotion",
+      headerArabic: "صبر",
+      beats: [
+        {
+          beatIndex: 0,
+          startSec: 0,
+          endSec: 5.0,
+          spokenText: "Светлина",
+          worldId: liveWorldId,
+          action: "symbolic_only",
+          prop: "none",
+          kufiColor: "gold",
+          renderStyle: "cel_outlined",
+          weather: "none",
+          cameraMove: "steady_contemplate",
+          transition: "cut",
+        },
+      ],
+    };
+    ctx.clearRect(0, 0, 1080, 1920);
+    renderSabr2DWorldFrame(ctx, plan, 0.5, 0.35);
+    tctx.drawImage(canvas as any, 0, 0, 180, 320);
+    const fA = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    ctx.clearRect(0, 0, 1080, 1920);
+    renderSabr2DWorldFrame(ctx, plan, 2.5, 0.35);
+    tctx.drawImage(canvas as any, 0, 0, 180, 320);
+    const fB = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    const motionDiff = meanAbsDiff(fA, fB);
+    assert.ok(
+      motionDiff >= 0.35,
+      `Expected living nocturnal atmosphere motion in ${liveWorldId} (>= 0.35), got ${motionDiff.toFixed(3)}`,
+    );
+  }
+  console.log("  • All 6 enriched nocturnal Sabr worlds verified for genuine living 60fps atmosphere ... OK");
 
   // 6. Smoke-render upgraded Sabr actions onto canvas & optional visual QA contact sheet
   for (const act of [

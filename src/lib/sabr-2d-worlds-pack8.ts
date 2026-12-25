@@ -1096,24 +1096,26 @@ export function renderSabr2DPack8World(
     ctx.save();
     const floorY = 1446;
 
-    // Soft diagonal silvery Milky Way starlight band across the nocturnal mountain pass
+    // Soft diagonal silvery Milky Way starlight band gently breathing across the nocturnal mountain pass
     for (let gIdx = 0; gIdx < 5; gIdx++) {
-      const gx = 160 + gIdx * 195;
-      const gy = 540 + gIdx * 110;
-      const mw = ctx.createRadialGradient(gx, gy, 14, gx, gy, 240);
-      mw.addColorStop(0, "rgba(186, 230, 253, 0.22)");
-      mw.addColorStop(0.55, "rgba(147, 197, 253, 0.08)");
+      const gx = 160 + gIdx * 195 + Math.sin(tSec * 0.45 + gIdx) * 18;
+      const gy = 540 + gIdx * 110 + Math.cos(tSec * 0.38 + gIdx) * 10;
+      const mwPulse = 0.85 + 0.25 * Math.sin(tSec * 1.1 + gIdx * 1.2);
+      const mw = ctx.createRadialGradient(gx, gy, 14, gx, gy, 245 * mwPulse);
+      mw.addColorStop(0, `rgba(186, 230, 253, ${(0.24 * mwPulse).toFixed(3)})`);
+      mw.addColorStop(0.55, `rgba(147, 197, 253, ${(0.09 * mwPulse).toFixed(3)})`);
       mw.addColorStop(1, "rgba(147, 197, 253, 0)");
       ctx.fillStyle = mw;
       ctx.beginPath();
-      ctx.arc(gx, gy, 240, 0, Math.PI * 2);
+      ctx.arc(gx, gy, 245 * mwPulse, 0, Math.PI * 2);
       ctx.fill();
     }
 
     for (let i = 0; i < 48; i++) {
       const sx = seeded01(seed + 19, i * 2) * W;
       const sy = 450 + seeded01(seed + 19, i * 2 + 1) * 580;
-      ctx.fillStyle = "rgba(241, 245, 249, 0.78)";
+      const tw = 0.34 + 0.62 * (0.5 + 0.5 * Math.sin(tSec * 2.4 + i * 1.3));
+      ctx.fillStyle = `rgba(241, 245, 249, ${tw.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 1.4 + (i % 2) * 0.9, 0, Math.PI * 2);
       ctx.fill();
@@ -1139,16 +1141,17 @@ export function renderSabr2DPack8World(
     drawPointedArchCutout(ctx, 145, floorY, 72, 260);
     ctx.fill();
 
-    // Grounded ring of hearth stones on right with calm warm ember glow flush on floorY
+    // Grounded ring of hearth stones on right with calm warm breathing ember glow flush on floorY
     const ex = 800;
     const ey = floorY - 18;
-    const eg = ctx.createRadialGradient(ex, ey - 10, 8, ex, ey - 10, 175 * pulse);
-    eg.addColorStop(0, "rgba(255, 218, 128, 0.85)");
-    eg.addColorStop(0.45, "rgba(234, 88, 12, 0.35)");
+    const emberBreath = 0.9 + Math.sin(tSec * 4.5) * 0.14;
+    const eg = ctx.createRadialGradient(ex, ey - 10, 8, ex, ey - 10, 200 * pulse * emberBreath);
+    eg.addColorStop(0, `rgba(255, 224, 138, ${(0.88 * emberBreath).toFixed(3)})`);
+    eg.addColorStop(0.45, `rgba(234, 88, 12, ${(0.38 * emberBreath).toFixed(3)})`);
     eg.addColorStop(1, "rgba(234, 88, 12, 0)");
     ctx.fillStyle = eg;
     ctx.beginPath();
-    ctx.arc(ex, ey - 10, 175 * pulse, 0, Math.PI * 2);
+    ctx.arc(ex, ey - 10, 200 * pulse * emberBreath, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#475569";
     for (let s = -2; s <= 2; s++) {
@@ -1160,6 +1163,18 @@ export function renderSabr2DPack8World(
     ctx.beginPath();
     ctx.ellipse(ex, floorY - 16, 44, 14, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Sine-enveloped rising golden hearth embers (0% wrap snap!)
+    for (let sp = 0; sp < 14; sp++) {
+      const su = ((tSec * (0.36 + (sp % 4) * 0.08) + sp / 14) % 1 + 1) % 1;
+      const spx = ex + Math.sin(tSec * 2.6 + sp * 1.9) * (20 + su * 38);
+      const spy = floorY - 28 - su * 310;
+      const spa = Math.sin(su * Math.PI) * 0.88;
+      ctx.fillStyle = `rgba(255, 214, 122, ${spa.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(spx, spy, 2.0 + (1 - su) * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Compacted high-mountain slate floor
     ctx.fillStyle = "#111827";
