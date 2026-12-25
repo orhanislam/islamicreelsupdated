@@ -44,8 +44,9 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
     return <AbsoluteFill style={{ backgroundColor: edl.palette.bgOuter }} />;
   }
 
-  const startFrame = Math.floor(activeBeat.startSec * fps);
-  const exactEndFrame = Math.max(startFrame + 15, Math.round(activeBeat.endSec * fps));
+  // Exact frame-aligned beat boundaries matching tSec = frame / fps lookup (zero 1-frame asymmetric cut dip!)
+  const startFrame = Math.ceil(activeBeat.startSec * fps - 1e-6);
+  const exactEndFrame = Math.max(startFrame + 15, Math.ceil(activeBeat.endSec * fps - 1e-6));
   const beatDurFrames = Math.max(15, exactEndFrame - startFrame);
   const localFrame = Math.max(0, frame - startFrame);
   const framesToBeatEnd = Math.max(0, exactEndFrame - frame);
@@ -58,8 +59,8 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
   };
   const enterDip = activeBeatIdx > 0 && localFrame < fadeHalfFrames ? smootherInv(localFrame / fadeHalfFrames) : 0;
   const exitDip =
-    activeBeatIdx < beats.length - 1 && framesToBeatEnd < fadeHalfFrames
-      ? smootherInv(framesToBeatEnd / fadeHalfFrames)
+    activeBeatIdx < beats.length - 1 && framesToBeatEnd <= fadeHalfFrames
+      ? smootherInv(Math.max(0, framesToBeatEnd - 1) / fadeHalfFrames)
       : 0;
   const beatBridgeAlpha = Math.max(enterDip, exitDip) * 0.58;
 

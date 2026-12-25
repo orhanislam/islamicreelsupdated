@@ -877,7 +877,7 @@ function drawAtmosphereAndBeams(
     ctx.restore();
   }
 
-  // glow_motes & dust_motes (wide padded off-screen wrap buffer > max halo radius + C∞ pulse = 0% edge pop!)
+  // glow_motes & dust_motes (generous 96px off-screen wrap buffer > max halo radius + C∞ pulse = 0% edge pop!)
   if ((atmosSet.has("glow_motes") || atmosSet.has("dust_motes")) && dens > 0.02) {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
@@ -1192,7 +1192,7 @@ function drawShot(
   }
 }
 
-/** Renders all 9 `KidsCinemaTransition`s cleanly between `prev` and `shot`. */
+/** Renders all 9 `KidsCinemaTransition`s cleanly between `prev` and `shot` with C∞ zero-slope envelopes. */
 function renderShotWithTransition(
   ctx: SKRSContext2D,
   decoded: DecodedKidsCinemaAssets,
@@ -1209,6 +1209,8 @@ function renderShotWithTransition(
 
   const kind = shot.timed.spec.transitionIn;
   const e = easeInOut(p);
+  const s = Math.sin(clamp01(p) * Math.PI);
+  const bell = s * s; // C∞ zero-derivative bell envelope at p=0 & p=1
   const ctrl = clampShotControls(shot.timed.spec.controls);
 
   switch (kind) {
@@ -1220,21 +1222,17 @@ function renderShotWithTransition(
     case "light_flash": {
       drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
       drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
-      const sFlash = Math.sin(p * Math.PI);
-      const flash = sFlash * sFlash;
-      ctx.fillStyle = hexToRgba(mixHex(shot.timed.spec.palette.light, "#FFFFFF", 0.6), 0.58 * flash);
+      ctx.fillStyle = hexToRgba(mixHex(shot.timed.spec.palette.light, "#FFFFFF", 0.6), 0.58 * bell);
       ctx.fillRect(0, 0, W, H);
       break;
     }
     case "match_moon": {
       drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
       drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
-      const sHalo = Math.sin(p * Math.PI);
-      const halo = sHalo * sHalo;
       const mx = (shot.timed.plate.layout.moon?.x01 ?? 0.68) * W;
       const my = (shot.timed.plate.layout.moon?.y01 ?? 0.16) * H;
       const g = ctx.createRadialGradient(mx, my, 10, mx, my, 420);
-      g.addColorStop(0, hexToRgba("#FFF5D6", 0.48 * halo));
+      g.addColorStop(0, hexToRgba("#FFF5D6", 0.48 * bell));
       g.addColorStop(1, "rgba(255,245,214,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
@@ -1250,10 +1248,9 @@ function renderShotWithTransition(
         ctx.clip();
         drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
         ctx.restore();
-        const seamEnv = Math.sin(p * Math.PI);
         const seam = ctx.createLinearGradient(wipeX - 48, 0, wipeX + 48, 0);
         seam.addColorStop(0, "rgba(255,235,180,0)");
-        seam.addColorStop(0.5, hexToRgba(shot.timed.spec.palette.light, 0.5 * seamEnv));
+        seam.addColorStop(0.5, hexToRgba(shot.timed.spec.palette.light, 0.5 * bell));
         seam.addColorStop(1, "rgba(255,235,180,0)");
         ctx.fillStyle = seam;
         ctx.fillRect(wipeX - 48, 0, 96, H);
@@ -1280,9 +1277,8 @@ function renderShotWithTransition(
         ctx.clip();
         drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
         ctx.restore();
-        const ringEnv = Math.sin(p * Math.PI);
-        ctx.strokeStyle = hexToRgba(shot.timed.spec.palette.light, 0.55 * ringEnv);
-        ctx.lineWidth = 14 * Math.min(1, r / 24);
+        ctx.strokeStyle = hexToRgba(shot.timed.spec.palette.light, 0.55 * bell);
+        ctx.lineWidth = 14 * easeInOut(r / 24);
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.stroke();
@@ -1300,12 +1296,11 @@ function renderShotWithTransition(
         drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
         ctx.restore();
       }
-      const curlEnv = Math.sin(p * Math.PI);
-      if (curlEnv > 0.005) {
+      if (bell > 0.005) {
         const curl = ctx.createLinearGradient(turnX - 36, 0, turnX + 44, 0);
         curl.addColorStop(0, "rgba(255,245,220,0)");
-        curl.addColorStop(0.45, `rgba(255,245,220,${(0.42 * curlEnv).toFixed(3)})`);
-        curl.addColorStop(0.65, `rgba(0,0,0,${(0.45 * curlEnv).toFixed(3)})`);
+        curl.addColorStop(0.45, `rgba(255,245,220,${(0.42 * bell).toFixed(3)})`);
+        curl.addColorStop(0.65, `rgba(0,0,0,${(0.45 * bell).toFixed(3)})`);
         curl.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = curl;
         ctx.fillRect(turnX - 36, 0, 80, H);
@@ -1341,7 +1336,7 @@ function renderShotWithTransition(
       ctx.globalCompositeOperation = "screen";
       const lg = ctx.createLinearGradient(sweepX - 240, 0, sweepX + 240, H * 0.3);
       lg.addColorStop(0, "rgba(255,180,80,0)");
-      lg.addColorStop(0.5, hexToRgba("#FFB85C", 0.58 * Math.sin(p * Math.PI)));
+      lg.addColorStop(0.5, hexToRgba("#FFB85C", 0.58 * bell));
       lg.addColorStop(1, "rgba(255,180,80,0)");
       ctx.fillStyle = lg;
       ctx.fillRect(0, 0, W, H);

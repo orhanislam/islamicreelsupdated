@@ -137,7 +137,7 @@ export function sampleShatteringChainsPhysics(params: {
   }
 
   const last = baked.length - 1;
-  const rawF = Math.max(0, params.elapsedAfterSnapSec) * fps;
+  const rawF = Math.max(0, Math.min(last, params.elapsedAfterSnapSec * fps));
   const i1 = Math.min(last, Math.floor(rawF));
   const i2 = Math.min(last, i1 + 1);
   const frac = rawF - i1;
@@ -223,7 +223,7 @@ export function sampleFallingLeafPhysics(params: {
       return {
         x: pt.x + errX * blend,
         y: pt.y + errY * blend,
-        angle: pt.angle * (1 - u * 0.35),
+        angle: pt.angle * (1 - blend * 0.35),
       };
     });
 

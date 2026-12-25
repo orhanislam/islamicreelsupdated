@@ -10,7 +10,7 @@ import sys
 
 try:
     from manim import (
-         ORIGIN, UP, DOWN, LEFT, RIGHT,
+        ORIGIN, UP, DOWN, LEFT, RIGHT,
         Circle, Create, FadeIn, FadeOut, RegularPolygon, ReplacementTransform,
         Rotate, Scene, Square, VGroup, config, rate_functions
     )

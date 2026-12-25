@@ -456,13 +456,14 @@ export function drawExtendedNurCinemaScene(
     for (let i = 1; i <= 7; i++) {
       const u = i / 8;
       const bx = u * W;
-      const by = 458 + Math.sin(u * Math.PI) * 118;
-      const glow = ctx.createRadialGradient(bx, by, 4, bx, by, 54);
-      glow.addColorStop(0, "rgba(255, 226, 146, 0.95)");
+      const by = 458 + Math.sin(u * Math.PI) * 118 + Math.sin(tSec * 1.3 + i * 0.7) * 3;
+      const bulbPulse = 0.86 + 0.14 * Math.sin(tSec * 2.6 + i * 1.3);
+      const glow = ctx.createRadialGradient(bx, by, 4, bx, by, 54 * bulbPulse);
+      glow.addColorStop(0, `rgba(255, 226, 146, ${(0.92 * bulbPulse).toFixed(3)})`);
       glow.addColorStop(1, "rgba(255, 198, 96, 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(bx, by, 54, 0, Math.PI * 2);
+      ctx.arc(bx, by, 54 * bulbPulse, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -538,7 +539,7 @@ export function drawExtendedNurCinemaScene(
       ctx.fillRect(x + 42, 740, 236, 460);
     }
 
-    // Soft snow flakes (padded horizontal wrap + breeze sway + smooth vertical sine fade = 0% 60fps wrap pop)
+    // Soft snow flakes (padded horizontal wrap + breeze sway + smooth C∞ sin^2 vertical fade = 0% 60fps wrap pop)
     for (let i = 0; i < 36; i++) {
       const yPhase = ((seeded01(19, i * 2 + 1) + (tSec * (55 + (i % 4) * 18)) / (floorY + 30)) % 1 + 1) % 1;
       const sx =
@@ -546,7 +547,8 @@ export function drawExtendedNurCinemaScene(
           (W + 40) -
         20;
       const sy = yPhase * (floorY + 30) - 15;
-      const edgeFade = Math.sin(yPhase * Math.PI);
+      const sFade = Math.sin(yPhase * Math.PI);
+      const edgeFade = sFade * sFade;
       ctx.fillStyle = `rgba(255,255,255,${(0.72 * edgeFade).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 3 + (i % 3), 0, Math.PI * 2);
@@ -625,27 +627,29 @@ export function drawExtendedNurCinemaScene(
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, W, floorY);
 
-    // 3 glowing copper pendant lamps
+    // 3 glowing copper pendant lamps with gentle ambient shimmer
     for (let i = 0; i < 3; i++) {
       const lx = 210 + i * 330;
+      const sway = Math.sin(tSec * 1.05 + i * 1.6) * 4;
+      const lampPulse = 0.88 + 0.12 * Math.sin(tSec * 2.1 + i * 1.4);
       ctx.strokeStyle = "#18100C";
       ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.moveTo(lx, 0);
-      ctx.lineTo(lx, 480);
+      ctx.lineTo(lx + sway, 480);
       ctx.stroke();
 
-      const glow = ctx.createRadialGradient(lx, 540, 18, lx, 540, 210);
-      glow.addColorStop(0, "rgba(255, 224, 152, 0.72)");
+      const glow = ctx.createRadialGradient(lx + sway, 540, 18, lx + sway, 540, 210 * lampPulse);
+      glow.addColorStop(0, `rgba(255, 224, 152, ${(0.72 * lampPulse).toFixed(3)})`);
       glow.addColorStop(1, "rgba(255, 224, 152, 0)");
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(lx, 540, 210, 0, Math.PI * 2);
+      ctx.arc(lx + sway, 540, 210 * lampPulse, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#C97D45";
       ctx.beginPath();
-      ctx.arc(lx, 520, 62, Math.PI, 0);
+      ctx.arc(lx + sway, 520, 62, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
     }
@@ -1253,13 +1257,14 @@ export function drawNurScentWorldBackdrop(
     ctx.stroke();
   }
 
-  // Rising thematic aroma particles (padded vertical wrap + smooth sine fade = 0% top/bottom teleport)
+  // Rising thematic aroma particles (padded vertical wrap + C∞ sin^2 fade = 0% top/bottom teleport)
   for (let i = 0; i < 26; i++) {
     const px = seeded01(seed, i * 3 + 1) * W + Math.sin(tSec * 1.2 + i) * 22;
     const yPhase = ((seeded01(seed, i * 3 + 2) - (tSec * (32 + (i % 5) * 14)) / (H + 60)) % 1 + 1) % 1;
     const py = yPhase * (H + 60) - 30;
     const rad = 4 + seeded01(seed, i * 3 + 3) * 12;
-    const edgeFade = Math.sin(yPhase * Math.PI);
+    const sFade = Math.sin(yPhase * Math.PI);
+    const edgeFade = sFade * sFade;
     ctx.globalAlpha = (0.28 + 0.25 * Math.sin(tSec * 2 + i)) * edgeFade;
     ctx.fillStyle = prof.particleColor;
     ctx.beginPath();

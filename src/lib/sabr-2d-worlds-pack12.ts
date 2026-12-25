@@ -1290,9 +1290,13 @@ export function renderSabr2DPack12World(
       ctx.fill();
     }
 
-    // Concentric ripple ring in lower bowl synced to drops (smooth onset & decay)
+    // Concentric ripple ring in lower bowl synced to drops (C2 quintic onset & decay = 0% derivative pop)
     const rip = (tSec * 0.85) - Math.floor(tSec * 0.85);
-    const ripAlpha = Math.sin(Math.min(1, rip / 0.14) * Math.PI * 0.5) * (1 - rip);
+    const ripIn = Math.max(0, Math.min(1, rip / 0.16));
+    const ripOut = Math.max(0, Math.min(1, (rip - 0.16) / 0.84));
+    const ripAlpha =
+      ripIn * ripIn * ripIn * (ripIn * (ripIn * 6 - 15) + 10) *
+      (1 - ripOut * ripOut * ripOut * (ripOut * (ripOut * 6 - 15) + 10));
     ctx.strokeStyle = `rgba(224, 242, 254, ${ripAlpha.toFixed(3)})`;
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -1598,7 +1602,7 @@ export function renderSabr2DPack12World(
     // C2 quintic eased hoist for both pulley rotation & bucket ascent + subtle pendulum sway
     const hoistU = Math.min(1, Math.max(0, progress01));
     const hoistEase = hoistU * hoistU * hoistU * (hoistU * (hoistU * 6 - 15) + 10);
-    const bucketSwayX = Math.sin(tSec * 2.1) * 7;
+    const bucketSwayX = Math.sin(tSec * 2.0) * (7 + (1 - hoistEase) * 4);
 
     // Rotating wooden pulley wheel
     ctx.save();
@@ -1641,12 +1645,13 @@ export function renderSabr2DPack12World(
     ctx.ellipse(bucketX, bucketY - 35, 68, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sparkling droplets falling gently back toward well mouth (smooth edge fade, 0 wrap pop)
+    // Sparkling droplets falling gently back toward well mouth (C∞ sin^2 fade, 0 wrap pop)
     for (let k = 0; k < 5; k++) {
       const cyc = (tSec * 1.1 + k * 0.2) - Math.floor(tSec * 1.1 + k * 0.2);
       const dx = bucketX - 42 + k * 21;
       const dy = bucketY + 45 + cyc * (wellTopY - bucketY - 50);
-      const dropAlpha = Math.sin(cyc * Math.PI);
+      const ds = Math.sin(cyc * Math.PI);
+      const dropAlpha = ds * ds;
       ctx.fillStyle = `rgba(186, 230, 253, ${dropAlpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
@@ -1676,7 +1681,7 @@ export function renderSabr2DPack12World(
     ctx.fillStyle = poolG;
     ctx.fillRect(0, 560, W, H - 560);
 
-    // Three deterministic expanding concentric ripple fountains across the basalt surface (smooth onset, 0 pop)
+    // Three deterministic expanding concentric ripple fountains across the basalt surface (C2 quintic onset/decay = 0 pop)
     const centers: Array<[number, number, number, string]> = [
       [540, 1160, 0.0, "#5EEAD4"],
       [285, 1345, 0.33, "#FDE68A"],
@@ -1686,8 +1691,11 @@ export function renderSabr2DPack12World(
       for (let ring = 0; ring < 4; ring++) {
         const phase = (tSec * 0.55 + offset + ring * 0.25) - Math.floor(tSec * 0.55 + offset + ring * 0.25);
         const rad = 24 + phase * 270;
-        const onset = Math.sin(Math.min(1, phase / 0.14) * Math.PI * 0.5);
-        const alpha = onset * (1 - phase) * 0.75;
+        const pIn = Math.max(0, Math.min(1, phase / 0.16));
+        const pOut = Math.max(0, Math.min(1, (phase - 0.16) / 0.84));
+        const onset = pIn * pIn * pIn * (pIn * (pIn * 6 - 15) + 10);
+        const decay = 1 - pOut * pOut * pOut * (pOut * (pOut * 6 - 15) + 10);
+        const alpha = onset * decay * 0.75;
         ctx.strokeStyle = col;
         ctx.globalAlpha = alpha;
         ctx.lineWidth = Math.max(1.8, (1 - phase) * 5.5);

@@ -212,19 +212,22 @@ const SceneContents: React.FC<{
               <coneGeometry args={[6.8, 8.4, 7]} />
               <meshStandardMaterial color={stoneColor} flatShading roughness={0.68} />
             </mesh>
-            {/* 3D Ascending Illuminated Stone Steps in Center */}
-            {[0, 1, 2, 3].map((s) => (
-              <mesh key={`step-${s}`} position={[0, -2.1 + s * 0.35, -4.5 - s * 1.1]}>
-                <boxGeometry args={[3.2 - s * 0.25, 0.32, 0.95]} />
-                <meshStandardMaterial
-                  color={s === 3 ? accentColor : stoneColor}
-                  emissive={s === 3 ? accentColor : "#000000"}
-                  emissiveIntensity={s === 3 ? 0.45 : 0}
-                  roughness={0.4}
-                  metalness={0.4}
-                />
-              </mesh>
-            ))}
+            {/* 3D Ascending Illuminated Stone Steps in Center (progressive golden light breath) */}
+            {[0, 1, 2, 3].map((s) => {
+              const stepPulse = 0.5 + 0.5 * Math.sin(tSec * 2.1 - s * 0.75);
+              return (
+                <mesh key={`step-${s}`} position={[0, -2.1 + s * 0.35, -4.5 - s * 1.1]}>
+                  <boxGeometry args={[3.2 - s * 0.25, 0.32, 0.95]} />
+                  <meshStandardMaterial
+                    color={s === 3 ? accentColor : stoneColor}
+                    emissive={accentColor}
+                    emissiveIntensity={s === 3 ? 0.38 + stepPulse * 0.22 : 0.05 + stepPulse * 0.08}
+                    roughness={0.4}
+                    metalness={0.4}
+                  />
+                </mesh>
+              );
+            })}
           </>
         )}
 
@@ -288,12 +291,13 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* 4. 3D Floating Depth Light Particles (C∞ sine-enveloped scale & opacity = 0% wrap pop!) */}
+        {/* 4. 3D Floating Depth Light Particles (C∞ sin^2 scale & opacity envelope = 0% wrap pop!) */}
         {particles.map((pt, idx) => {
           const loopU = (((tSec * pt.speed + pt.phase) / 6) % 1 + 1) % 1;
           const yOffset = loopU * 6 - 1.5;
           const xSway = Math.sin(tSec * 0.9 + pt.phase) * 0.35;
-          const env = Math.sin(loopU * Math.PI);
+          const s = Math.sin(loopU * Math.PI);
+          const env = s * s;
           const fadeAlpha = env * 0.82;
           const scale = 0.35 + 0.65 * env;
           return (

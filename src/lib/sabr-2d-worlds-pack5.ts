@@ -1742,7 +1742,7 @@ export function renderSabr2DPack5World(
     ctx.save();
     const cx = W * 0.5;
     const cy = 1170;
-    const openAmt = 0.2 + 0.8 * Math.min(1, progress01 * 0.85 + 0.25 * (0.5 + 0.5 * Math.sin(tSec * 1.6)));
+    const openAmt = 0.2 + 0.8 * (smootherstep01(progress01) * 0.82 + 0.18 * (0.5 + 0.5 * Math.sin(tSec * 1.6)));
 
     // Rising vertical column of golden light fanning smoothly upward without any sharp top cut
     ctx.save();
@@ -2112,8 +2112,8 @@ export function renderSabr2DPack5World(
     ctx.fillStyle = waveGlow;
     ctx.fillRect(0, 420, W, 1300);
 
-    // Monotonic kindling radius expanding smoothly across the beat (lanterns ignite and stay warmly lit!)
-    const kindleRadius = 150 + Math.min(1, progress01 / 0.78) * 760;
+    // Monotonic C2 quintic kindling radius expanding smoothly across the beat (lanterns ignite and stay warmly lit!)
+    const kindleRadius = 150 + smootherstep01(progress01 / 0.78) * 760;
 
     // 28 background hanging sanctuary lamps arranged in perspective tiers
     for (let row = 0; row < 4; row++) {
@@ -2124,7 +2124,7 @@ export function renderSabr2DPack5World(
         const lx = 110 + (k / (count - 1)) * (W - 220);
         if (Math.abs(lx - W * 0.5) < 120 && row >= 1 && row <= 2) continue;
         const dist = Math.hypot(lx - W * 0.5, baseY - 1020);
-        const litFade = Math.max(0, Math.min(1, (kindleRadius - dist + 85) / 140));
+        const litFade = smootherstep01((kindleRadius - dist + 85) / 140);
         if (litFade < 0.99) {
           ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
           ctx.lineWidth = 2;
@@ -2310,7 +2310,7 @@ export function renderSabr2DPack5World(
     ctx.save();
     const cx = W * 0.5;
     const cy = 1130;
-    const lock = Math.min(1, progress01 * 0.9 + 0.1);
+    const lock = 0.1 + 0.9 * smootherstep01(progress01);
 
     // True zenith golden alignment beam illuminating vertically as rings lock
     const beamAlpha = 0.22 + lock * 0.52;

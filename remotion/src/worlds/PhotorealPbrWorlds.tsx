@@ -130,25 +130,27 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
 
   const smoothP = progress * progress * progress * (progress * (progress * 6 - 15) + 10);
 
+  const camOrbitBreath = Math.sin(tSec * 0.38 + 0.4) * 0.014;
   const camOrbit =
     beat.cameraMove === "orbit_pan_right"
-      ? interpolate(smoothP, [0, 1], [-0.24, 0.24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      ? interpolate(smoothP, [0, 1], [-0.24, 0.24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + camOrbitBreath
       : beat.cameraMove === "orbit_pan_left"
-        ? interpolate(smoothP, [0, 1], [0.24, -0.24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        ? interpolate(smoothP, [0, 1], [0.24, -0.24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + camOrbitBreath
         : Math.sin(tSec * 0.42) * 0.14;
 
+  const camDistBreath = Math.cos(tSec * 0.34 + 0.2) * 0.018;
   const camDist =
     beat.cameraMove === "dolly_in"
-      ? interpolate(smoothP, [0, 1], [3.35, 2.75], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      ? interpolate(smoothP, [0, 1], [3.35, 2.75], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + camDistBreath
       : beat.cameraMove === "push_reveal"
-        ? interpolate(smoothP, [0, 1], [2.78, 3.36], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        ? interpolate(smoothP, [0, 1], [2.78, 3.36], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) + camDistBreath
         : 3.1 + Math.sin(tSec * 0.35) * 0.05;
 
   const craneRiseY =
     beat.cameraMove === "crane_rise"
       ? interpolate(smoothP, [0, 1], [-0.14, 0.24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
       : 0;
-  const camBreathY = Math.sin(tSec * 0.9) * 0.022;
+  const camBreathY = Math.sin(tSec * 0.9) * 0.022 + Math.sin(tSec * 0.43 + 1.1) * 0.008;
   const camPos: [number, number, number] = [
     Math.sin(camOrbit) * camDist,
     1.46 + craneRiseY + camBreathY,
@@ -160,11 +162,18 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
     -0.65,
   ];
 
-  // Deterministic living light breath & chandelier pendulum sway (100% frame-driven, zero useFrame)
-  const warmFlicker = 1 + Math.sin(tSec * 2.4) * 0.08 + Math.sin(tSec * 5.1 + 1.1) * 0.035;
-  const chandelierSwayX = Math.sin(tSec * 0.85) * 0.045;
-  const chandelierSwayZ = Math.cos(tSec * 0.62 + 0.7) * 0.035;
+  // Deterministic living light breath & physical chandelier pendulum sway (100% frame-driven, zero useFrame)
+  const warmFlicker =
+    1 +
+    Math.sin(tSec * 2.4) * 0.075 +
+    Math.sin(tSec * 5.1 + 1.1) * 0.035 +
+    Math.sin(tSec * 8.7 + 2.3) * 0.018;
+  const chandelierSwayX = Math.sin(tSec * 0.85) * 0.045 + Math.sin(tSec * 1.72 + 0.6) * 0.012;
+  const chandelierSwayZ = Math.cos(tSec * 0.62 + 0.7) * 0.035 + Math.cos(tSec * 1.38 + 1.2) * 0.01;
+  const chandelierYaw = Math.sin(tSec * 0.48 + 0.3) * 0.04;
   const sunDriftX = -4 + Math.sin(tSec * 0.35) * 0.55;
+  const leftPageFlutter = Math.sin(tSec * 1.1) * 0.012 + Math.sin(tSec * 2.35 + 0.5) * 0.005;
+  const rightPageFlutter = Math.sin(tSec * 1.1 + 0.45) * 0.012 + Math.sin(tSec * 2.15 + 1.4) * 0.005;
 
   const skyBg = isStreet ? "#6BB5E8" : isStudy ? "#141D30" : palette.bgOuter || "#121726";
 
@@ -259,11 +268,11 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 <boxGeometry args={[0.42, 0.52, 0.03]} />
                 <meshStandardMaterial map={parquetTex} roughness={0.4} />
               </mesh>
-              <mesh position={[-0.12, 0.47, 0]} rotation={[0, 0, 0.14 + Math.sin(tSec * 1.1) * 0.012]}>
+              <mesh position={[-0.12, 0.47, 0]} rotation={[0, 0, 0.14 + leftPageFlutter]}>
                 <boxGeometry args={[0.24, 0.02, 0.34]} />
                 <meshBasicMaterial color="#FFFBEB" />
               </mesh>
-              <mesh position={[0.12, 0.47, 0]} rotation={[0, 0, -0.14 - Math.sin(tSec * 1.1) * 0.012]}>
+              <mesh position={[0.12, 0.47, 0]} rotation={[0, 0, -0.14 - rightPageFlutter]}>
                 <boxGeometry args={[0.24, 0.02, 0.34]} />
                 <meshBasicMaterial color="#FFFBEB" />
               </mesh>
@@ -323,8 +332,8 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 <meshStandardMaterial map={parquetTex} roughness={0.42} />
               </mesh>
             ))}
-            {/* Gently Swaying Brass Chandelier pivoted from ceiling */}
-            <group position={[0, 4.05, -1.6]} rotation={[chandelierSwayX, 0, chandelierSwayZ]}>
+            {/* Gently Swaying Brass Chandelier pivoted from ceiling (double-harmonic pendulum + torsion) */}
+            <group position={[0, 4.05, -1.6]} rotation={[chandelierSwayX, chandelierYaw, chandelierSwayZ]}>
               <mesh position={[0, -0.5, 0]}>
                 <cylinderGeometry args={[0.015, 0.015, 1.0, 8]} />
                 <meshStandardMaterial color="#D4AF37" roughness={0.3} metalness={0.85} />
@@ -338,16 +347,17 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
           </group>
         )}
 
-        {/* Deterministic Floating Luminous Dust Motes (pure inanimate atmosphere, C∞ sin² wrap fade) */}
+        {/* Deterministic Floating Luminous Dust Motes (pure inanimate atmosphere, C∞ sin^2 wrap fade = 0% pop) */}
         <group>
           {dustMotes.map((m, idx) => {
             const cycle = (((tSec * m.speed + m.phase * 0.2) % 1) + 1) % 1;
             const yPos = 0.35 + cycle * 2.4;
             const xPos = m.x + Math.sin(tSec * 0.75 + m.phase) * 0.18;
-            const sinCycle = Math.sin(cycle * Math.PI);
-            const fade = sinCycle * sinCycle;
+            const zPos = m.z + Math.cos(tSec * 0.62 + m.phase) * 0.14;
+            const sFade = Math.sin(cycle * Math.PI);
+            const fade = sFade * sFade;
             return (
-              <mesh key={idx} position={[xPos, yPos, m.z]} scale={0.01 + 0.99 * fade}>
+              <mesh key={idx} position={[xPos, yPos, zPos]} scale={0.001 + 0.999 * fade}>
                 <sphereGeometry args={[m.radius, 6, 6]} />
                 <meshBasicMaterial
                   color={isStreet ? "#FFFBEB" : "#FDE68A"}
