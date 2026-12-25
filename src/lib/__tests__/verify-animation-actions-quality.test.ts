@@ -1569,6 +1569,51 @@ async function run() {
     );
   }
 
+  // 13. Sabr Extended Worlds & Packs 2/3/5/6/8/13/14 60fps wrap, droplet, cloud & C1 ripple continuity
+  {
+    const newlySmoothedWorlds = [
+      // Extended Worlds (parting clouds, bridge river reflections, waterfall + mist)
+      ["sabr_stone_steps_clouds", 1000, 1450],
+      ["sabr_lantern_bridge_dusk", 2200, 2650],
+      ["sabr_mountain_waterfall_mist", 1400, 1850],
+      // Pack 2 (twin waterfalls + mist, glacier spindrift plumes, olive grove clouds)
+      ["sabr_misty_cliff_waterfall_twin", 1600, 2050],
+      ["sabr_crystal_glacier_dawn", 1200, 1650],
+      ["sabr_olive_grove_hillside", 1800, 2250],
+      // Pack 3 (canyon waterfall streaks, dawn mist ribbons)
+      ["sabr_waterfall_stone_arch_bridge", 1400, 1850],
+      ["sabr_terracotta_rooftops_fajr_horizon", 2200, 2650],
+      // Pack 5 (veranda rain & puddles, anvil forge sparks)
+      ["sabr_wooden_veranda_rain_garden", 1100, 1550],
+      ["sabr_iron_forged_sparks_anvil_dawn", 1300, 1750],
+      // Pack 6 (rising root nourishment pulses, terraced hillside rain)
+      ["sabr_roots_drinking_hidden_underground_aquifer", 1600, 2050],
+      ["sabr_golden_rain_reviving_barren_terraces", 1200, 1650],
+      // Pack 8 (spring pool concentric ripples)
+      ["sabr_cracked_desert_clay_blooming_spring", 2000, 2450],
+      // Pack 13 (breakwater spray droplets, qanat turquoise water caustics)
+      ["sabr_storm_waves_breakwater_beacon", 1000, 1450],
+      ["sabr_desert_qanat_underground_aqueduct", 1600, 2050],
+      // Pack 14 (cloud sea summit wrap, copper rain-chain drops & basin ripples)
+      ["sabr_cedar_bridge_cloud_sea_summit", 1800, 2250],
+      ["sabr_rain_courtyard_copper_spout_chain", 1100, 1550],
+    ] as const;
+
+    let worstWorldJump = 0;
+    let worstWorldName = "";
+    for (const [worldId, startMs, endMs] of newlySmoothedWorlds) {
+      const jump = checkWorld60fps(worldId, startMs, endMs);
+      if (jump > worstWorldJump) {
+        worstWorldJump = jump;
+        worstWorldName = worldId;
+      }
+    }
+
+    console.log(
+      `  • Sabr Extended & Packs 2/3/5/6/8/13/14 60fps wraps/ripples (${newlySmoothedWorlds.length} worlds, worst=${worstWorldName}:${worstWorldJump.toFixed(2)}) verified ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }

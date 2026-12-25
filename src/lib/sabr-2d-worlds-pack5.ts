@@ -397,10 +397,11 @@ export function renderSabr2DPack5World(
     ctx.fill();
 
     for (let m = 0; m < 16; m++) {
-      const u = (tSec * 0.48 + m / 16) % 1;
+      const u = (((tSec * 0.48 + m / 16) % 1) + 1) % 1;
       const mx = wx + Math.sin(u * 7 + m) * 75;
       const my = floorY - 130 - u * 380;
-      ctx.fillStyle = `rgba(182, 248, 240, ${((1 - u) * 0.85).toFixed(3)})`;
+      const moteEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.fillStyle = `rgba(182, 248, 240, ${(moteEnv * 0.85).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
       ctx.fill();
@@ -671,9 +672,10 @@ export function renderSabr2DPack5World(
     ctx.fillRect(592, 830, 14, 145);
     ctx.fillRect(774, 840, 14, 135);
 
-    // Animated drifting silver-gold morning fog banks gliding across strait
+    // Animated drifting silver-gold morning fog banks gliding across strait (span > W + 2*440 = zero edge pop)
     for (let f = 0; f < 4; f++) {
-      const fx = ((f * 360 + tSec * (46 + f * 12)) % (W + 520)) - 260;
+      const span = W + 960;
+      const fx = ((((f * 360 + tSec * (46 + f * 12)) % span) + span) % span) - 480;
       const fy = 910 + f * 48;
       const fg = ctx.createLinearGradient(fx, fy, fx + 440, fy);
       fg.addColorStop(0, "rgba(235, 224, 204, 0)");
@@ -807,14 +809,19 @@ export function renderSabr2DPack5World(
       ctx.fill();
     }
 
-    // Drifting sunlit orchard leaves
+    // Drifting sunlit orchard leaves (padded X + sine vertical fade = zero mid-screen pop)
     for (let l = 0; l < 18; l++) {
-      const lx = ((seeded01(seed, l * 2) * W - tSec * (78 + (l % 4) * 22)) % W + W) % W;
-      const ly = 560 + ((seeded01(seed, l * 2 + 1) * 860 + tSec * (64 + (l % 3) * 18)) % 860);
+      const spanX = W + 60;
+      const lx = ((((seeded01(seed, l * 2) * spanX - tSec * (78 + (l % 4) * 22)) % spanX) + spanX) % spanX) - 30;
+      const uY = (((seeded01(seed, l * 2 + 1) + (tSec * (64 + (l % 3) * 18)) / 860) % 1) + 1) % 1;
+      const ly = 560 + uY * 860;
+      ctx.save();
+      ctx.globalAlpha = Math.sin(uY * Math.PI);
       ctx.fillStyle = l % 2 === 0 ? "#F2B84B" : "#4E8C57";
       ctx.beginPath();
       ctx.ellipse(lx, ly, 13, 6, tSec * 1.4 + l, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
     // Warm earth orchard terrace floor
@@ -909,11 +916,14 @@ export function renderSabr2DPack5World(
       ctx.fill();
     }
 
-    // Illuminated dust motes drifting inside beams
+    // Illuminated dust motes drifting inside beams (2D sine envelope = zero mid-beam pop)
     for (let m = 0; m < 28; m++) {
-      const mx = 220 + ((seeded01(seed, m * 2) * 660 + tSec * 32) % 660);
-      const my = 560 + ((seeded01(seed, m * 2 + 1) * 860 - tSec * (28 + (m % 4) * 9)) % 860 + 860) % 860;
-      ctx.fillStyle = "rgba(255, 236, 178, 0.65)";
+      const uX = (((seeded01(seed, m * 2) + (tSec * 32) / 660) % 1) + 1) % 1;
+      const uY = (((seeded01(seed, m * 2 + 1) - (tSec * (28 + (m % 4) * 9)) / 860) % 1) + 1) % 1;
+      const mx = 220 + uX * 660;
+      const my = 560 + uY * 860;
+      const alpha = 0.65 * Math.sin(uX * Math.PI) * Math.sin(uY * Math.PI);
+      ctx.fillStyle = `rgba(255, 236, 178, ${alpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 3 + (m % 3), 0, Math.PI * 2);
       ctx.fill();
@@ -1054,10 +1064,11 @@ export function renderSabr2DPack5World(
       ctx.fill();
     }
     for (let s = 0; s < 22; s++) {
-      const u = (tSec * 0.55 + s / 22) % 1;
+      const u = (((tSec * 0.55 + s / 22) % 1) + 1) % 1;
       const sx = hx + Math.sin(u * 6 + s * 1.9) * 84;
       const sy = floorY - 70 - u * 480;
-      ctx.fillStyle = `rgba(255, 220, 128, ${((1 - u) * 0.9).toFixed(3)})`;
+      const sparkEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.fillStyle = `rgba(255, 220, 128, ${(sparkEnv * 0.9).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 3.5 + (s % 2), 0, Math.PI * 2);
       ctx.fill();
@@ -1146,8 +1157,9 @@ export function renderSabr2DPack5World(
     ctx.fillStyle = "#137E8A";
     ctx.fillRect(210, 1240, W - 420, 210);
     for (let r = 0; r < 6; r++) {
-      const u = (tSec * 0.58 + r / 6) % 1;
-      ctx.strokeStyle = `rgba(196, 252, 246, ${((1 - u) * 0.62).toFixed(3)})`;
+      const u = (((tSec * 0.58 + r / 6) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.strokeStyle = `rgba(196, 252, 246, ${(ripEnv * 0.62).toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, 1335, 65 + u * 240, 14 + u * 42, 0, 0, Math.PI * 2);
@@ -1237,11 +1249,13 @@ export function renderSabr2DPack5World(
       ctx.fillRect(lx - 20, floorY - 295, 40, 52);
     }
 
-    // Gentle diagonal 60fps snowfall across full frame
-    ctx.fillStyle = "rgba(242, 248, 255, 0.85)";
+    // Gentle diagonal 60fps snowfall across full frame (padded X + sine vertical fade = zero wrap pop)
     for (let i = 0; i < 46; i++) {
-      const sx = ((seeded01(seed, i * 2) * W + tSec * (45 + (i % 4) * 14)) % W + W) % W;
-      const sy = 440 + ((seeded01(seed, i * 2 + 1) * 1040 + tSec * (110 + (i % 5) * 26)) % 1040);
+      const spanX = W + 40;
+      const sx = ((((seeded01(seed, i * 2) * spanX + tSec * (45 + (i % 4) * 14)) % spanX) + spanX) % spanX) - 20;
+      const uY = (((seeded01(seed, i * 2 + 1) + (tSec * (110 + (i % 5) * 26)) / 1040) % 1) + 1) % 1;
+      const sy = 440 + uY * 1040;
+      ctx.fillStyle = `rgba(242, 248, 255, ${(0.85 * Math.sin(uY * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 3.2 + (i % 3) * 1.4, 0, Math.PI * 2);
       ctx.fill();
@@ -1291,22 +1305,25 @@ export function renderSabr2DPack5World(
     ctx.fillStyle = "#0F2630";
     ctx.fillRect(0, 1210, W, floorY - 1210);
     for (let p = 0; p < 6; p++) {
-      const u = (tSec * 0.85 + p / 6) % 1;
+      const u = (((tSec * 0.85 + p / 6) % 1) + 1) % 1;
       const px = 200 + p * 135;
       const py = 1275 + (p % 2) * 68;
-      ctx.strokeStyle = `rgba(186, 238, 248, ${((1 - u) * 0.65).toFixed(3)})`;
+      const ripEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.strokeStyle = `rgba(186, 238, 248, ${(ripEnv * 0.65).toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.ellipse(px, py, 16 + u * 86, 5 + u * 20, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Continuous silver rain streaks outside veranda eaves
-    ctx.strokeStyle = "rgba(196, 232, 252, 0.46)";
+    // Continuous silver rain streaks outside veranda eaves (padded X + sine vertical fade = zero mid-screen pop)
     ctx.lineWidth = 2.6;
     for (let r = 0; r < 42; r++) {
-      const rx = ((seeded01(seed, r * 2) * W - tSec * 190) % W + W) % W;
-      const ry = 520 + ((seeded01(seed, r * 2 + 1) * 860 + tSec * 680) % 860);
+      const spanX = W + 80;
+      const rx = ((((seeded01(seed, r * 2) * spanX - tSec * 190) % spanX) + spanX) % spanX) - 20;
+      const uY = (((seeded01(seed, r * 2 + 1) + (tSec * 680) / 860) % 1) + 1) % 1;
+      const ry = 520 + uY * 860;
+      ctx.strokeStyle = `rgba(196, 232, 252, ${(0.46 * Math.sin(uY * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 16, ry + 56);
@@ -1538,13 +1555,14 @@ export function renderSabr2DPack5World(
     ctx.fillStyle = glow;
     ctx.fillRect(0, 560, W, 1020);
 
-    // Rising fountain of 36 golden forge sparks curving upward into the cool night air
+    // Rising fountain of 36 golden forge sparks curving upward into the cool night air (smooth C1 attack+decay)
     for (let s = 0; s < 36; s++) {
-      const u = (tSec * (0.52 + (s % 5) * 0.09) + s / 36) % 1;
+      const u = (((tSec * (0.52 + (s % 5) * 0.09) + s / 36) % 1) + 1) % 1;
       const spread = (seeded01(seed, s * 3) - 0.5) * 560;
       const sx = cx + spread * u + Math.sin(u * 6 + s) * 28;
       const sy = anvilY - 105 - u * 720;
-      ctx.strokeStyle = `rgba(255, 224, 132, ${((1 - u) * 0.92).toFixed(3)})`;
+      const sparkEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.strokeStyle = `rgba(255, 224, 132, ${(sparkEnv * 0.92).toFixed(3)})`;
       ctx.lineWidth = 4.5;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
@@ -1682,10 +1700,11 @@ export function renderSabr2DPack5World(
     ctx.restore();
 
     for (let m = 0; m < 26; m++) {
-      const u = (tSec * 0.54 + m / 26) % 1;
+      const u = (((tSec * 0.54 + m / 26) % 1) + 1) % 1;
       const mx = cx + Math.sin(u * 5 + m * 1.7) * (colW * 0.44);
       const my = cy - 40 - u * 640;
-      ctx.fillStyle = `rgba(255, 240, 184, ${((1 - u) * 0.88).toFixed(3)})`;
+      const moteEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.fillStyle = `rgba(255, 240, 184, ${(moteEnv * 0.88).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 4 + (m % 3), 0, Math.PI * 2);
       ctx.fill();
@@ -1859,11 +1878,12 @@ export function renderSabr2DPack5World(
     const bobX = pivotX + Math.sin(angle) * armLen;
     const bobY = pivotY + Math.cos(angle) * armLen;
 
-    // Concentric emerald-gold Sakina peace ripples radiating around center equilibrium
+    // Concentric emerald-gold Sakina peace ripples radiating around center equilibrium (smooth C1 attack+decay)
     for (let r = 0; r < 5; r++) {
-      const u = (tSec * 0.48 + r / 5) % 1;
+      const u = (((tSec * 0.48 + r / 5) % 1) + 1) % 1;
       const rad = 70 + u * 390;
-      ctx.strokeStyle = `rgba(110, 231, 183, ${((1 - u) * 0.52).toFixed(3)})`;
+      const ripEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.strokeStyle = `rgba(110, 231, 183, ${(ripEnv * 0.52).toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.arc(pivotX, pivotY + armLen, rad, 0, Math.PI * 2);
@@ -2079,10 +2099,11 @@ export function renderSabr2DPack5World(
     const basinX = 430;
     const basinY = 1430;
 
-    // Sweeping luminous wind ribbons carrying pale hollow chaff husks diagonally off right edge
+    // Sweeping luminous wind ribbons carrying pale hollow chaff husks diagonally off right edge (span > W + 2*240)
     for (let w = 0; w < 5; w++) {
       const wy = 720 + w * 125;
-      const shift = (tSec * 280 + w * 160) % (W + 400) - 200;
+      const span = W + 520;
+      const shift = ((((tSec * 280 + w * 160) % span) + span) % span) - 260;
       ctx.strokeStyle = "rgba(226, 232, 240, 0.24)";
       ctx.lineWidth = 5;
       ctx.beginPath();
@@ -2092,10 +2113,11 @@ export function renderSabr2DPack5World(
     }
 
     for (let c = 0; c < 28; c++) {
-      const u = (tSec * 0.62 + c / 28) % 1;
+      const u = (((tSec * 0.62 + c / 28) % 1) + 1) % 1;
       const cx = basinX + 40 + u * 640;
       const cy = 960 - u * 340 + Math.sin(u * 8 + c) * 48;
-      ctx.fillStyle = `rgba(216, 212, 198, ${((1 - u) * 0.68).toFixed(3)})`;
+      const chaffEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.fillStyle = `rgba(216, 212, 198, ${(chaffEnv * 0.68).toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(cx, cy, 14, 4.5, -0.45 + u, 0, Math.PI * 2);
       ctx.fill();
@@ -2313,8 +2335,9 @@ export function renderSabr2DPack5World(
   ctx.fill();
 
   for (let r = 0; r < 5; r++) {
-    const u = (tSec * 0.68 + r / 5) % 1;
-    ctx.strokeStyle = `rgba(204, 251, 241, ${((1 - u) * 0.82).toFixed(3)})`;
+    const u = (((tSec * 0.68 + r / 5) % 1) + 1) % 1;
+    const ripEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+    ctx.strokeStyle = `rgba(204, 251, 241, ${(ripEnv * 0.82).toFixed(3)})`;
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.ellipse(wx, wy, 34 + u * 230, 10 + u * 64, 0, 0, Math.PI * 2);

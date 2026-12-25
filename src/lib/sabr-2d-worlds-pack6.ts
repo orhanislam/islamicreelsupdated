@@ -522,10 +522,15 @@ export function renderSabr2DPack6World(
     ctx.strokeStyle = "rgba(224, 247, 255, 0.78)";
     ctx.lineWidth = 3;
     for (let k = 0; k < 3; k++) {
-      const rx = 24 + ((tSec * 42 + k * 36) % 110);
+      const u = ((((tSec * 42 + k * 36) % 110) + 110) % 110) / 110;
+      const rx = 24 + u * 110;
+      const ripEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.save();
+      ctx.globalAlpha = ripEnv;
       ctx.beginPath();
       ctx.ellipse(cx, floorY - 87, rx, 6, 0, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
     }
 
     // Cobblestone mountain trail floor
@@ -1782,13 +1787,15 @@ export function renderSabr2DPack6World(
       );
       ctx.stroke();
 
-      // Rising nourishment pulse travelling up root
-      const u = 1 - ((tSec * 0.55 + r * 0.17) % 1);
+      // Rising nourishment pulse travelling up root (smooth sine fade = zero pop)
+      const rawU = (((tSec * 0.55 + r * 0.17) % 1) + 1) % 1;
+      const u = 1 - rawU;
       const px = cx + rootSpread[r] * u * 0.9;
       const py = groundY + u * 470;
-      ctx.fillStyle = "#A7F3D0";
+      const pulseAlpha = Math.sin(rawU * Math.PI);
+      ctx.fillStyle = `rgba(167, 243, 208, ${pulseAlpha.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(px, py, 7, 0, Math.PI * 2);
+      ctx.arc(px, py, 7 * (0.55 + 0.45 * pulseAlpha), 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -1919,12 +1926,13 @@ export function renderSabr2DPack6World(
     ctx.save();
     const revive = Math.min(1, 0.18 + progress01 * 0.82);
 
-    // Gentle golden-silver rain streaks
-    ctx.strokeStyle = "rgba(224, 247, 250, 0.52)";
+    // Gentle golden-silver rain streaks (smooth sine vertical fade = zero mid-screen pop)
     ctx.lineWidth = 3;
     for (let r = 0; r < 28; r++) {
       const rx = seeded01(seed, r * 3) * W;
-      const ry = 460 + ((seeded01(seed, r * 3 + 1) * 980 + tSec * 420) % 980);
+      const u = (((seeded01(seed, r * 3 + 1) + (tSec * 420) / 980) % 1) + 1) % 1;
+      const ry = 460 + u * 980;
+      ctx.strokeStyle = `rgba(224, 247, 250, ${(0.52 * Math.sin(u * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 12, ry + 42);

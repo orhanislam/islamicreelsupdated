@@ -38,15 +38,16 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
     config: { damping: 15, stiffness: 130, mass: 0.85 },
   });
 
-  const fadeOut = interpolate(
+  const rawFadeOut = interpolate(
     localFrame,
-    [Math.max(0, durationInFrames - 9), durationInFrames],
+    [Math.max(0, durationInFrames - Math.max(9, Math.round(fps * 0.22))), durationInFrames],
     [1, 0],
     { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
   );
+  const fadeOut = rawFadeOut * rawFadeOut * rawFadeOut * (rawFadeOut * (rawFadeOut * 6 - 15) + 10);
 
   const cardOpacity = Math.min(enter, fadeOut);
-  const translateY = interpolate(enter, [0, 1], [38, 0]);
+  const translateY = interpolate(enter, [0, 1], [38, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) - (1 - fadeOut) * 16;
   const videoProg = Math.min(1, Math.max(0, globalFrame / Math.max(1, totalFrames)));
 
   const fontStack = '"Montserrat", "DejaVu Sans", system-ui, sans-serif';
@@ -220,42 +221,78 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 fps,
                 config: { damping: 16, stiffness: 120, mass: 0.85 },
               });
-              const stepOpacity = interpolate(litSpring, [0, 1], [0.42, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-              const stepShiftX = interpolate(litSpring, [0, 1], [-18, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-              const active = litSpring > 0.35;
+              const litClamped = Math.max(0, Math.min(1, litSpring));
+              const litSmooth = litClamped * litClamped * (3 - 2 * litClamped);
+              const stepOpacity = interpolate(litSmooth, [0, 1], [0.42, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+              const stepShiftX = interpolate(litSmooth, [0, 1], [-18, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+              const badgeScale = interpolate(litSmooth, [0, 1], [0.88, 1.04], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
               return (
                 <div
                   key={i}
                   style={{
+                    position: "relative",
+                    overflow: "hidden",
                     display: "flex",
                     alignItems: "center",
                     gap: 16,
                     padding: "14px 22px",
                     borderRadius: 18,
-                    background: active ? palette.cardBg : "rgba(10,14,22,0.52)",
-                    border: `1.8px solid ${active ? palette.accent : "rgba(255,255,255,0.16)"}`,
+                    background: "rgba(10,14,22,0.52)",
+                    border: "1.8px solid rgba(255,255,255,0.16)",
+                    boxShadow: `0 0 ${Math.round(litSmooth * 22)}px ${palette.accentGlow}`,
                     backdropFilter: "blur(12px)",
                     opacity: stepOpacity,
-                    transform: `translateX(${stepShiftX}px) scale(${interpolate(litSpring, [0, 1], [0.97, 1.0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
+                    transform: `translateX(${stepShiftX}px) scale(${interpolate(litSmooth, [0, 1], [0.97, 1.0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
                   }}
                 >
+                  {/* Smooth continuous lit card highlight & border overlay (0% 1-frame color snap!) */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      borderRadius: 18,
+                      background: palette.cardBg,
+                      border: `1.8px solid ${palette.accent}`,
+                      opacity: litSmooth,
+                      pointerEvents: "none",
+                    }}
+                  />
                   <div
                     style={{
+                      position: "relative",
                       width: 38,
                       height: 38,
                       borderRadius: 999,
-                      background: active ? palette.accent : "rgba(255,255,255,0.12)",
-                      color: active ? "#071014" : palette.textPrimary,
+                      background: "rgba(255,255,255,0.12)",
                       fontWeight: 900,
                       fontSize: 22,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
+                      transform: `scale(${badgeScale})`,
                     }}
                   >
-                    {i + 1}
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        borderRadius: 999,
+                        background: palette.accent,
+                        opacity: litSmooth,
+                      }}
+                    />
+                    <span
+                      style={{
+                        position: "relative",
+                        color: litSmooth > 0.5 ? "#071014" : palette.textPrimary,
+                      }}
+                    >
+                      {i + 1}
+                    </span>
                   </div>
-                  <div style={{ fontSize: 30, fontWeight: 800, color: palette.textPrimary, letterSpacing: 1.2 }}>
+                  <div style={{ position: "relative", fontSize: 30, fontWeight: 800, color: palette.textPrimary, letterSpacing: 1.2 }}>
                     {step}
                   </div>
                 </div>
@@ -264,42 +301,53 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
           </div>
         )}
 
-        {beat.herkCard === "kinetic_stat" && (
-          <div style={{ textAlign: "center" }}>
-            <div
-              style={{
-                fontSize: 40,
-                fontWeight: 800,
-                color: palette.textPrimary,
-                letterSpacing: 2,
-                textShadow: "0 4px 18px rgba(0,0,0,0.75)",
-              }}
-            >
-              {beat.headlineTop}
+        {beat.herkCard === "kinetic_stat" && (() => {
+          const accentEnter = spring({
+            frame: Math.max(0, localFrame - Math.round(fps * 0.1)),
+            fps,
+            config: { damping: 14, stiffness: 135, mass: 0.85 },
+          });
+          return (
+            <div style={{ textAlign: "center" }}>
+              <div
+                style={{
+                  fontSize: 40,
+                  fontWeight: 800,
+                  color: palette.textPrimary,
+                  letterSpacing: 2,
+                  textShadow: "0 4px 18px rgba(0,0,0,0.75)",
+                  transform: `translateY(${interpolate(enter, [0, 1], [16, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px)`,
+                }}
+              >
+                {beat.headlineTop}
+              </div>
+              <div
+                style={{
+                  fontSize: 52,
+                  fontWeight: 900,
+                  color: palette.accent,
+                  letterSpacing: 2.2,
+                  marginTop: 4,
+                  textShadow: `0 6px 26px ${palette.accentGlow}`,
+                  opacity: Math.min(1, accentEnter * 1.1),
+                  transform: `translateY(${interpolate(accentEnter, [0, 1], [22, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px) scale(${interpolate(accentEnter, [0, 1], [0.94, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
+                }}
+              >
+                {beat.headlineAccent}
+              </div>
+              <div
+                style={{
+                  width: `${interpolate(accentEnter, [0, 1], [0, 220], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
+                  height: 4,
+                  borderRadius: 4,
+                  background: palette.accent,
+                  boxShadow: `0 0 14px ${palette.accentGlow}`,
+                  margin: "10px auto 0",
+                }}
+              />
             </div>
-            <div
-              style={{
-                fontSize: 52,
-                fontWeight: 900,
-                color: palette.accent,
-                letterSpacing: 2.2,
-                marginTop: 4,
-                textShadow: `0 6px 26px ${palette.accentGlow}`,
-              }}
-            >
-              {beat.headlineAccent}
-            </div>
-            <div
-              style={{
-                width: `${interpolate(enter, [0, 1], [0, 220])}px`,
-                height: 4,
-                borderRadius: 4,
-                background: palette.accent,
-                margin: "10px auto 0",
-              }}
-            />
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* 4. Subtle Sub-Label near floor */}

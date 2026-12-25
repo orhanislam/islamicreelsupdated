@@ -306,9 +306,11 @@ export function renderSabr2DPack2World(
     ctx.fillStyle = "#103A4A";
     ctx.fillRect(0, 1280, W, H - 1280);
     for (let w = 0; w < 20; w++) {
-      const wx = ((w * 120 + tSec * (120 + (w % 4) * 35)) % (W + 300)) - 150;
+      const span = W + 440;
+      const u = ((((w * 120 + tSec * (120 + (w % 4) * 35)) % span) + span) % span) / span;
+      const wx = u * span - 220;
       const wy = 1320 + (w % 6) * 95;
-      ctx.fillStyle = "rgba(255, 206, 128, 0.36)";
+      ctx.fillStyle = `rgba(255, 206, 128, ${(0.36 * Math.sin(u * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.roundRect(wx, wy, 200, 12, 6);
       ctx.fill();
@@ -397,11 +399,13 @@ export function renderSabr2DPack2World(
     ctx.arc(380, 1420, 260 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Dense drifting winter snowfall
+    // Dense drifting winter snowfall (padded margins = zero screen-edge pop)
     ctx.fillStyle = "rgba(240, 248, 255, 0.85)";
     for (let i = 0; i < 75; i++) {
-      const sx = ((seeded01(seed, i * 3 + 1) * W + Math.sin(tSec * 1.4 + i) * 70 + tSec * 45) % W + W) % W;
-      const sy = ((seeded01(seed, i * 3 + 2) * H + tSec * (170 + (i % 5) * 45)) % H);
+      const spanX = W + 40;
+      const spanY = H + 40;
+      const sx = ((((seeded01(seed, i * 3 + 1) * spanX + Math.sin(tSec * 1.4 + i) * 70 + tSec * 45) % spanX) + spanX) % spanX) - 20;
+      const sy = ((((seeded01(seed, i * 3 + 2) * spanY + tSec * (170 + (i % 5) * 45)) % spanY) + spanY) % spanY) - 20;
       ctx.beginPath();
       ctx.arc(sx, sy, 4 + (i % 4) * 2.5, 0, Math.PI * 2);
       ctx.fill();
@@ -436,9 +440,10 @@ export function renderSabr2DPack2World(
         ctx.stroke();
       }
     }
-    // Sweeping sunlit wind ribbons across sky
+    // Sweeping sunlit wind ribbons across sky (span > W + 2*width = zero edge pop)
     for (let s = 0; s < 8; s++) {
-      const sx = ((s * 240 + tSec * 280) % (W + 500)) - 250;
+      const span = W + 640;
+      const sx = ((((s * 240 + tSec * 280) % span) + span) % span) - 320;
       const sy = 640 + s * 95;
       ctx.fillStyle = "rgba(255, 232, 162, 0.28)";
       ctx.beginPath();
@@ -487,9 +492,10 @@ export function renderSabr2DPack2World(
     ctx.closePath();
     ctx.fill();
 
-    // Flowing mist clouds sweeping valley
+    // Flowing mist clouds sweeping valley (span > W + 2*rx = zero edge pop)
     for (let m = 0; m < 8; m++) {
-      const mx = ((m * 240 + tSec * (110 + (m % 3) * 35)) % (W + 480)) - 240;
+      const span = W + 600;
+      const mx = ((((m * 240 + tSec * (110 + (m % 3) * 35)) % span) + span) % span) - 300;
       const my = 960 + (m % 4) * 180;
       const mg = ctx.createRadialGradient(mx, my, 16, mx, my, 220);
       mg.addColorStop(0, "rgba(255, 236, 198, 0.44)");
@@ -629,10 +635,12 @@ export function renderSabr2DPack2World(
     ctx.closePath();
     ctx.fill();
 
-    // Sweeping stream of golden & crimson autumn leaves across scene
+    // Sweeping stream of golden & crimson autumn leaves across scene (padded margins = zero edge pop)
     for (let l = 0; l < 44; l++) {
-      const lx = ((seeded01(seed, l * 3 + 1) * (W + 300) + tSec * (180 + (l % 5) * 45)) % (W + 300)) - 150;
-      const ly = ((seeded01(seed, l * 3 + 2) * H + Math.sin(tSec * 2 + l) * 65 + tSec * 90) % H);
+      const spanX = W + 300;
+      const spanY = H + 120;
+      const lx = ((((seeded01(seed, l * 3 + 1) * spanX + tSec * (180 + (l % 5) * 45)) % spanX) + spanX) % spanX) - 150;
+      const ly = ((((seeded01(seed, l * 3 + 2) * spanY + Math.sin(tSec * 2 + l) * 65 + tSec * 90) % spanY) + spanY) % spanY) - 60;
       ctx.save();
       ctx.translate(lx, ly);
       ctx.rotate(tSec * 2.2 + l);
@@ -813,21 +821,23 @@ export function renderSabr2DPack2World(
     ctx.closePath();
     ctx.fill();
 
-    // Twin glowing silver waterfalls plunging down cliff face
+    // Twin glowing silver waterfalls plunging down cliff face (sine fade = zero mid-cliff teleport)
     for (const wx of [250, 690]) {
       ctx.fillStyle = "#9CD9E8";
       ctx.beginPath();
       ctx.roundRect(wx, 585, 140, 960, 18);
       ctx.fill();
       for (let f = 0; f < 14; f++) {
-        const fy = 595 + ((f * 75 + tSec * (410 + (f % 3) * 85)) % 920);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
-        ctx.fillRect(wx + 12 + (f % 4) * 30, fy, 16, 70);
+        const u = ((((f * 75 + tSec * (410 + (f % 3) * 85)) % 920) + 920) % 920) / 920;
+        const fy = 595 + u * 920;
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.72 * Math.sin(u * Math.PI)).toFixed(3)})`;
+        ctx.fillRect(wx + 12 + (f % 4) * 30, fy, 16, Math.min(70, 1540 - fy));
       }
     }
-    // Soft feathered lavender-silver mist clouds across gorge base
+    // Soft feathered lavender-silver mist clouds across gorge base (span > W + 2*286px = zero edge pop)
     for (let m = 0; m < 9; m++) {
-      const mx = ((m * 190 + tSec * (95 + (m % 3) * 35)) % (W + 520)) - 260;
+      const span = W + 640;
+      const mx = ((((m * 190 + tSec * (95 + (m % 3) * 35)) % span) + span) % span) - 320;
       const my = 1490 + (m % 3) * 90;
       ctx.save();
       ctx.translate(mx, my);
@@ -873,9 +883,10 @@ export function renderSabr2DPack2World(
     ctx.fillStyle = "#22130E";
     ctx.fillRect(0, 1580, W, H - 1580);
 
-    // Seamless golden dusk mist ribbons
+    // Seamless golden dusk mist ribbons (span > W + 2*325px scaled radius = zero edge pop)
     for (let m = 0; m < 8; m++) {
-      const mx = ((m * 240 + tSec * (135 + (m % 3) * 40)) % (W + 600)) - 300;
+      const span = W + 720;
+      const mx = ((((m * 240 + tSec * (135 + (m % 3) * 40)) % span) + span) % span) - 360;
       const my = 920 + (m % 4) * 190;
       ctx.save();
       ctx.translate(mx, my);
@@ -1026,9 +1037,10 @@ export function renderSabr2DPack2World(
       ctx.closePath();
       ctx.fill();
     }
-    // Streaming spindrift snow plumes across glacial crests
+    // Streaming spindrift snow plumes across glacial crests (span > W + 2*260 = zero edge pop)
     for (let s = 0; s < 16; s++) {
-      const sx = ((s * 165 + tSec * (320 + (s % 4) * 70)) % (W + 420)) - 210;
+      const span = W + 600;
+      const sx = ((((s * 165 + tSec * (320 + (s % 4) * 70)) % span) + span) % span) - 300;
       const sy = 940 + (s % 5) * 160;
       ctx.fillStyle = "rgba(235, 250, 255, 0.45)";
       ctx.beginPath();
@@ -1062,9 +1074,10 @@ export function renderSabr2DPack2World(
       ctx.closePath();
       ctx.fill();
     }
-    // Rolling golden sunlit cloud-gap bands sweeping across hillside
+    // Rolling golden sunlit cloud-gap bands sweeping across hillside (span > W + 2*310px = zero edge pop)
     for (let c = 0; c < 6; c++) {
-      const cx = ((c * 290 + tSec * (145 + (c % 3) * 35)) % (W + 520)) - 260;
+      const span = W + 700;
+      const cx = ((((c * 290 + tSec * (145 + (c % 3) * 35)) % span) + span) % span) - 350;
       const cy = 940 + c * 145;
       const cg = ctx.createRadialGradient(cx, cy, 20, cx, cy, 260);
       cg.addColorStop(0, "rgba(255, 232, 162, 0.42)");
@@ -1133,9 +1146,10 @@ export function renderSabr2DPack2World(
     ctx.closePath();
     ctx.fill();
 
-    // Streaming wind-blown golden sand veils
+    // Streaming wind-blown golden sand veils (span > W + 2*290px = zero edge pop)
     for (let s = 0; s < 14; s++) {
-      const sx = ((s * 170 + tSec * 310) % (W + 440)) - 220;
+      const span = W + 640;
+      const sx = ((((s * 170 + tSec * 310) % span) + span) % span) - 320;
       const sy = 900 + (s % 5) * 190;
       ctx.fillStyle = "rgba(255, 224, 152, 0.42)";
       ctx.beginPath();
@@ -1224,7 +1238,8 @@ export function renderSabr2DPack2World(
   ]);
   ctx.save();
   for (let c = 0; c < 9; c++) {
-    const cx = ((c * 240 + tSec * (115 + (c % 3) * 35)) % (W + 560)) - 280;
+    const span = W + 700;
+    const cx = ((((c * 240 + tSec * (115 + (c % 3) * 35)) % span) + span) % span) - 350;
     const cy = 560 + (c % 4) * 165;
     const cg = ctx.createRadialGradient(cx, cy, 18, cx, cy, 260);
     cg.addColorStop(0, "rgba(255, 198, 134, 0.42)");

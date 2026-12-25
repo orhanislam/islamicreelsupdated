@@ -580,11 +580,13 @@ function renderBaseExtendedSabr2DWorld(
     ctx.lineTo(W * 0.5 + 340, 1230);
     ctx.stroke();
 
-    // Slow glass droplets sliding down the panes
+    // Slow glass droplets sliding down the panes (smooth sine fade = zero mid-window teleport pop)
     for (let i = 0; i < 20; i++) {
       const dx = W * 0.5 + (seeded01(seed + 4, i * 2) - 0.5) * 600;
-      const dy = 660 + ((seeded01(seed + 4, i * 2 + 1) * 760 + tSec * (24 + (i % 4) * 10)) % 760);
-      ctx.fillStyle = "rgba(220, 238, 255, 0.45)";
+      const u = (((seeded01(seed + 4, i * 2 + 1) + (tSec * (24 + (i % 4) * 10)) / 760) % 1) + 1) % 1;
+      const dy = 660 + u * 760;
+      const dropAlpha = 0.45 * Math.sin(u * Math.PI);
+      ctx.fillStyle = `rgba(220, 238, 255, ${dropAlpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(dx, dy, 4, 9, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -664,13 +666,14 @@ function renderBaseExtendedSabr2DWorld(
       ctx.fill();
     }
 
-    // Expanding concentric golden-silver water ripples in center of oasis
+    // Expanding concentric golden-silver water ripples in center of oasis (smooth C1 attack+decay)
     ctx.save();
     for (let k = 0; k < 6; k++) {
-      const phase = (tSec * 0.45 + k / 6) % 1;
+      const phase = (((tSec * 0.45 + k / 6) % 1) + 1) % 1;
       const rx = 50 + phase * 480;
       const ry = 18 + phase * 145;
-      ctx.strokeStyle = `rgba(243, 213, 134, ${((1 - phase) * 0.58).toFixed(3)})`;
+      const ripEnv = Math.sin(Math.min(1, phase / 0.14) * Math.PI * 0.5) * (1 - phase);
+      ctx.strokeStyle = `rgba(243, 213, 134, ${(ripEnv * 0.58).toFixed(3)})`;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, 1420, rx, ry, 0, 0, Math.PI * 2);
@@ -740,8 +743,9 @@ function renderBaseExtendedSabr2DWorld(
     // Floating dust motes in sunbeam
     for (let i = 0; i < 24; i++) {
       const mx = 260 + seeded01(seed + 7, i * 2) * 560 + Math.sin(tSec + i) * 18;
-      const my = 540 + ((seeded01(seed + 7, i * 2 + 1) * 900 - tSec * 22) % 900 + 900) % 900;
-      ctx.fillStyle = "rgba(255, 232, 168, 0.55)";
+      const u = (((seeded01(seed + 7, i * 2 + 1) - (tSec * 22) / 900) % 1) + 1) % 1;
+      const my = 540 + u * 900;
+      ctx.fillStyle = `rgba(255, 232, 168, ${(0.55 * Math.sin(u * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 2.5 + (i % 3), 0, Math.PI * 2);
       ctx.fill();
@@ -1173,17 +1177,23 @@ function renderBaseExtendedSabr2DWorld(
     for (let i = 0; i < 24; i++) {
       const fx = 395 + seeded01(seed, i * 3 + 1) * 290;
       const speed = 380 + (i % 5) * 95;
-      const fy = 620 + ((seeded01(seed, i * 3 + 2) * 840 + tSec * speed) % 840);
+      const u = (((seeded01(seed, i * 3 + 2) + (tSec * speed) / 840) % 1) + 1) % 1;
+      const fy = 620 + u * 840;
       const fh = 75 + (i % 4) * 35;
-      ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.68)" : "rgba(120,218,228,0.52)";
+      const streakAlpha = Math.sin(u * Math.PI) * (i % 2 === 0 ? 0.68 : 0.52);
+      ctx.fillStyle =
+        i % 2 === 0
+          ? `rgba(255,255,255,${streakAlpha.toFixed(3)})`
+          : `rgba(120,218,228,${streakAlpha.toFixed(3)})`;
       ctx.fillRect(fx, fy, 12 + (i % 3) * 6, Math.min(fh, 1460 - fy));
     }
 
-    // Swirling pool & billowing rising mist clouds at waterfall base
+    // Swirling pool & billowing rising mist clouds at waterfall base (span > W + 2*maxRad)
     ctx.fillStyle = "#0B2933";
     ctx.fillRect(0, 1440, W, H - 1440);
     for (let m = 0; m < 10; m++) {
-      const mx = ((m * 165 + tSec * (55 + (m % 3) * 28)) % (W + 300)) - 150;
+      const span = W + 620;
+      const mx = ((((m * 165 + tSec * (55 + (m % 3) * 28)) % span) + span) % span) - 310;
       const my = 1430 + Math.sin(tSec * 1.4 + m) * 55;
       const rad = 160 + (m % 3) * 55;
       const mg = ctx.createRadialGradient(mx, my, 15, mx, my, rad);
@@ -1208,10 +1218,11 @@ function renderBaseExtendedSabr2DWorld(
       [1, "#2A181F"],
     ]);
 
-    // Soft feathered Fajr cloud strata (scaled full circles so zero clipped oval edges!)
+    // Soft feathered Fajr cloud strata (span > W + 2 * 336px scaled radius = zero edge pop)
     ctx.save();
     for (let c = 0; c < 7; c++) {
-      const cx = ((c * 260 + tSec * (72 + (c % 3) * 34)) % (W + 640)) - 320;
+      const span = W + 760;
+      const cx = ((((c * 260 + tSec * (72 + (c % 3) * 34)) % span) + span) % span) - 380;
       const cy = 660 + (c % 4) * 145;
       ctx.save();
       ctx.translate(cx, cy);
@@ -1558,10 +1569,10 @@ function renderBaseExtendedSabr2DWorld(
     ctx.lineWidth = 8;
     ctx.strokeRect(174, 714, 732, 872);
 
-    // Animated golden calligraphic-style light strokes unfolding smoothly line by line
+    // Animated golden calligraphic-style light strokes breathing smoothly line by line (C∞ — zero snap!)
     for (let line = 0; line < 7; line++) {
       const ly = 820 + line * 102;
-      const linePhase = ((tSec * 0.55 + line * 0.14) % 1);
+      const linePhase = 0.5 - 0.5 * Math.cos(tSec * 1.65 + line * 0.62);
       const lineW = 180 + linePhase * 420;
       const grad = ctx.createLinearGradient(840 - lineW, ly, 840, ly);
       grad.addColorStop(0, "rgba(184, 132, 50, 0.18)");
@@ -1573,11 +1584,12 @@ function renderBaseExtendedSabr2DWorld(
       ctx.fill();
     }
 
-    // Rising golden motes above parchment
+    // Rising golden motes above parchment (smooth sine fade = zero mid-screen teleport)
     for (let i = 0; i < 22; i++) {
       const mx = 160 + seeded01(seed, i * 3 + 1) * 760;
-      const my = 1580 - ((seeded01(seed, i * 3 + 2) * 900 + tSec * (110 + (i % 4) * 32)) % 920);
-      ctx.fillStyle = "rgba(255, 232, 152, 0.72)";
+      const u = (((seeded01(seed, i * 3 + 2) + (tSec * (110 + (i % 4) * 32)) / 920) % 1) + 1) % 1;
+      const my = 1580 - u * 920;
+      ctx.fillStyle = `rgba(255, 232, 152, ${(0.72 * Math.sin(u * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 4 + (i % 4) * 2.5, 0, Math.PI * 2);
       ctx.fill();
@@ -1606,12 +1618,13 @@ function renderBaseExtendedSabr2DWorld(
     ctx.closePath();
     ctx.fill();
 
-    // Expanding raindrop puddle ripples on stone path
+    // Expanding raindrop puddle ripples on stone path (smooth C1 attack+decay)
     for (let p = 0; p < 8; p++) {
-      const prog = (tSec * 0.75 + p * 0.17) % 1;
+      const prog = (((tSec * 0.75 + p * 0.17) % 1) + 1) % 1;
       const px = W * 0.5 + (seeded01(seed, p * 4 + 1) - 0.5) * 420;
       const py = 1140 + seeded01(seed, p * 4 + 2) * 620;
-      ctx.strokeStyle = `rgba(176, 224, 240, ${((1 - prog) * 0.58).toFixed(3)})`;
+      const ripEnv = Math.sin(Math.min(1, prog / 0.14) * Math.PI * 0.5) * (1 - prog);
+      ctx.strokeStyle = `rgba(176, 224, 240, ${(ripEnv * 0.58).toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.ellipse(px, py, 12 + prog * 92, 5 + prog * 34, 0, 0, Math.PI * 2);
@@ -1800,9 +1813,10 @@ function renderBaseExtendedSabr2DWorld(
     ctx.closePath();
     ctx.fill();
 
-    // Soft seamless rolling valley mist & cloud ribbons (scaled circles = zero clipped edges!)
+    // Soft seamless rolling valley mist & cloud ribbons (span > W + 2*377px scaled radius = zero edge pop)
     for (let f = 0; f < 10; f++) {
-      const fx = ((f * 230 + tSec * (115 + (f % 3) * 42)) % (W + 640)) - 320;
+      const span = W + 820;
+      const fx = ((((f * 230 + tSec * (115 + (f % 3) * 42)) % span) + span) % span) - 410;
       const fy = 1040 + (f % 4) * 165;
       ctx.save();
       ctx.translate(fx, fy);
@@ -1865,9 +1879,10 @@ function renderBaseExtendedSabr2DWorld(
       ctx.fill();
     }
 
-    // Dramatic wind-swept golden sand ribbons streaming horizontally
+    // Dramatic wind-swept golden sand ribbons streaming horizontally (span > W + 2*320 = zero edge pop)
     for (let s = 0; s < 18; s++) {
-      const sx = ((s * 145 + tSec * (340 + (s % 4) * 90)) % (W + 460)) - 230;
+      const span = W + 700;
+      const sx = ((((s * 145 + tSec * (340 + (s % 4) * 90)) % span) + span) % span) - 350;
       const sy = 960 + seeded01(seed, s * 3 + 1) * 760;
       const sg = ctx.createLinearGradient(sx, sy, sx + 320, sy);
       sg.addColorStop(0, "rgba(255, 224, 152, 0)");
@@ -1923,17 +1938,19 @@ function renderBaseExtendedSabr2DWorld(
       ctx.fillRect(W * 0.5 - sw * 0.5, sy + sh, sw, 10 + frac * 14);
     }
 
-    // Soft feathered parting illuminated clouds drifting outward left & right
+    // Soft feathered parting illuminated clouds drifting outward left & right (sine fade = zero center-screen pop)
     for (let c = 0; c < 8; c++) {
       const side = c % 2 === 0 ? -1 : 1;
-      const drift = ((tSec * (78 + (c % 3) * 28) + c * 95) % 440);
+      const u = ((((tSec * (78 + (c % 3) * 28) + c * 95) % 440) + 440) % 440) / 440;
+      const drift = u * 440;
       const cx = W * 0.5 + side * (160 + drift);
       const cy = 860 + (c % 4) * 210;
+      const cloudAlpha = 0.56 * Math.sin(u * Math.PI);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(2.3, 0.78);
       const cg = ctx.createRadialGradient(0, 0, 12, 0, 0, 130);
-      cg.addColorStop(0, "rgba(255, 240, 212, 0.56)");
+      cg.addColorStop(0, `rgba(255, 240, 212, ${cloudAlpha.toFixed(3)})`);
       cg.addColorStop(1, "rgba(255, 240, 212, 0)");
       ctx.fillStyle = cg;
       ctx.beginPath();
@@ -1956,11 +1973,12 @@ function renderBaseExtendedSabr2DWorld(
     ]);
 
     ctx.save();
-    // Flowing dusk river below bridge
+    // Flowing dusk river below bridge (span > W + 2*320px = zero edge pop)
     ctx.fillStyle = "#10233A";
     ctx.fillRect(0, 1280, W, H - 1280);
     for (let r = 0; r < 18; r++) {
-      const rx = ((r * 135 + tSec * (160 + (r % 4) * 45)) % (W + 300)) - 150;
+      const span = W + 700;
+      const rx = ((((r * 135 + tSec * (160 + (r % 4) * 45)) % span) + span) % span) - 350;
       const ry = 1320 + (r % 6) * 95;
       ctx.fillStyle = r % 2 === 0 ? "rgba(248, 178, 98, 0.42)" : "rgba(130, 188, 230, 0.28)";
       ctx.beginPath();
@@ -2047,21 +2065,22 @@ function renderBaseExtendedSabr2DWorld(
       }
     }
 
-    // Animated falling glistening droplets & concentric basin ripples
+    // Animated falling glistening droplets & concentric basin ripples (smooth fade = zero pop)
     for (let d = 0; d < 24; d++) {
       const side = d % 2 === 0 ? -1 : 1;
-      const frac = ((tSec * 1.15 + d * 0.13) % 1);
+      const frac = (((tSec * 1.15 + d * 0.13) % 1) + 1) % 1;
       const dx = W * 0.5 + side * (52 + frac * 220);
       const dy = 980 + frac * frac * 440;
-      ctx.fillStyle = "rgba(232, 255, 255, 0.9)";
+      ctx.fillStyle = `rgba(232, 255, 255, ${(0.9 * Math.sin(frac * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(dx, dy, 6, 0, Math.PI * 2);
       ctx.fill();
     }
 
     for (let r = 0; r < 6; r++) {
-      const prog = ((tSec * 0.72 + r / 6) % 1);
-      ctx.strokeStyle = `rgba(218, 255, 254, ${((1 - prog) * 0.76).toFixed(3)})`;
+      const prog = (((tSec * 0.72 + r / 6) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, prog / 0.14) * Math.PI * 0.5) * (1 - prog);
+      ctx.strokeStyle = `rgba(218, 255, 254, ${(ripEnv * 0.76).toFixed(3)})`;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, 1425, 45 + prog * 315, 18 + prog * 122, 0, 0, Math.PI * 2);

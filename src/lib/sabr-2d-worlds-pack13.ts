@@ -217,10 +217,11 @@ export function renderSabr2DPack13World(
       ctx.stroke();
     }
 
-    // Gentle fountain basin ripple at pool head
+    // Gentle fountain basin ripple at pool head (smooth C1 attack+decay)
     for (let k = 0; k < 4; k++) {
-      const rp = (tSec * 0.65 + k * 0.25) % 1;
-      ctx.strokeStyle = `rgba(220, 252, 246, ${((1 - rp) * 0.58).toFixed(3)})`;
+      const rp = (((tSec * 0.65 + k * 0.25) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, rp / 0.14) * Math.PI * 0.5) * (1 - rp);
+      ctx.strokeStyle = `rgba(220, 252, 246, ${(ripEnv * 0.58).toFixed(3)})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, 1315, 28 + rp * 160, 10 + rp * 38, 0, 0, Math.PI * 2);
@@ -282,13 +283,14 @@ export function renderSabr2DPack13World(
     ctx.closePath();
     ctx.fill();
 
-    // Animated flowing turquoise water caustics advancing toward viewer
+    // Animated flowing turquoise water caustics advancing toward viewer (smooth sine fade = zero wrap pop)
     for (let i = 0; i < 22; i++) {
-      const p = ((i / 22) + tSec * 0.16) % 1;
+      const p = (((i / 22 + tSec * 0.16) % 1) + 1) % 1;
       const y = 1315 + p * p * 590;
       const span = 160 + p * 310;
       const xOff = Math.sin(p * 9 + tSec * 2.4 + i) * 35;
-      ctx.strokeStyle = `rgba(174, 250, 245, ${(0.18 + (1 - p) * 0.42).toFixed(3)})`;
+      const causticAlpha = Math.sin(p * Math.PI) * (0.32 + (1 - p) * 0.38);
+      ctx.strokeStyle = `rgba(174, 250, 245, ${causticAlpha.toFixed(3)})`;
       ctx.lineWidth = 2 + p * 4;
       ctx.beginPath();
       ctx.moveTo(W * 0.5 - span * 0.45 + xOff, y);
@@ -397,15 +399,17 @@ export function renderSabr2DPack13World(
       }
     }
 
-    // Drifting white jasmine petals carried across courtyard breeze
+    // Drifting white jasmine petals carried across courtyard breeze (sine vertical fade = zero wrap pop)
     for (let p = 0; p < 18; p++) {
-      const px = ((seeded01(seed + 5, p * 2) * W + tSec * (42 + (p % 4) * 14)) % (W + 60)) - 30;
-      const py = 650 + ((seeded01(seed + 5, p * 2 + 1) * 820 + tSec * (34 + (p % 3) * 11)) % 820);
+      const spanX = W + 60;
+      const px = ((((seeded01(seed + 5, p * 2) * spanX + tSec * (42 + (p % 4) * 14)) % spanX) + spanX) % spanX) - 30;
+      const uY = (((seeded01(seed + 5, p * 2 + 1) + (tSec * (34 + (p % 3) * 11)) / 820) % 1) + 1) % 1;
+      const py = 650 + uY * 820;
       const rot = tSec * 2 + p;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(rot);
-      ctx.fillStyle = "rgba(255, 252, 242, 0.85)";
+      ctx.fillStyle = `rgba(255, 252, 242, ${(0.85 * Math.sin(uY * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(0, 0, 7, 3.8, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -432,8 +436,9 @@ export function renderSabr2DPack13World(
     ctx.stroke();
 
     for (let r = 0; r < 4; r++) {
-      const rp = (tSec * 0.8 + r * 0.25) % 1;
-      ctx.strokeStyle = `rgba(224, 252, 255, ${((1 - rp) * 0.65).toFixed(3)})`;
+      const rp = (((tSec * 0.8 + r * 0.25) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, rp / 0.14) * Math.PI * 0.5) * (1 - rp);
+      ctx.strokeStyle = `rgba(224, 252, 255, ${(ripEnv * 0.65).toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, 1540, 30 + rp * 195, 10 + rp * 58, 0, 0, Math.PI * 2);
@@ -1092,13 +1097,16 @@ export function renderSabr2DPack13World(
       ctx.stroke();
     }
 
-    // Drifting golden maple leaves floating across the gorge
+    // Drifting golden maple leaves floating across the gorge (sine vertical fade = zero mid-gorge pop)
     for (let l = 0; l < 22; l++) {
-      const lx = ((seeded01(seed + 2, l * 2) * W + tSec * (58 + (l % 4) * 18)) % (W + 80)) - 40;
-      const ly = 680 + ((seeded01(seed + 2, l * 2 + 1) * 950 + tSec * (36 + (l % 3) * 14)) % 950);
+      const spanX = W + 80;
+      const lx = ((((seeded01(seed + 2, l * 2) * spanX + tSec * (58 + (l % 4) * 18)) % spanX) + spanX) % spanX) - 40;
+      const uY = (((seeded01(seed + 2, l * 2 + 1) + (tSec * (36 + (l % 3) * 14)) / 950) % 1) + 1) % 1;
+      const ly = 680 + uY * 950;
       ctx.save();
       ctx.translate(lx, ly);
       ctx.rotate(tSec * 2.2 + l);
+      ctx.globalAlpha = Math.sin(uY * Math.PI);
       ctx.fillStyle = l % 2 === 0 ? "#F2A23A" : "#D4572A";
       ctx.beginPath();
       ctx.ellipse(0, 0, 10, 5, 0, 0, Math.PI * 2);
@@ -1239,10 +1247,11 @@ export function renderSabr2DPack13World(
     ctx.fillStyle = pg;
     ctx.fillRect(poolX, poolY, poolW, poolH);
 
-    // Expanding concentric geometric water ripples inside the sunken square pool
+    // Expanding concentric geometric water ripples inside the sunken square pool (smooth C1 attack+decay)
     for (let r = 0; r < 4; r++) {
-      const rp = (tSec * 0.55 + r * 0.25) % 1;
-      ctx.strokeStyle = `rgba(196, 255, 240, ${((1 - rp) * 0.62).toFixed(3)})`;
+      const rp = (((tSec * 0.55 + r * 0.25) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, rp / 0.14) * Math.PI * 0.5) * (1 - rp);
+      ctx.strokeStyle = `rgba(196, 255, 240, ${(ripEnv * 0.62).toFixed(3)})`;
       ctx.lineWidth = 3.5;
       const rw = 40 + rp * (poolW - 60);
       const rh = 28 + rp * (poolH - 50);
@@ -1334,15 +1343,15 @@ export function renderSabr2DPack13World(
     ctx.fillStyle = "#FFF0B3";
     ctx.fillRect(460, 804, 56, 46);
 
-    // Continuous staggered white wave spray droplets & foam crest crashing against breakwater tip
+    // Continuous staggered white wave spray droplets & foam crest crashing against breakwater tip (sine fade = zero pop)
     for (let s = 0; s < 26; s++) {
-      const sp = (tSec * (1.25 + (s % 4) * 0.18) + s * 0.11) % 1;
+      const sp = (((tSec * (1.25 + (s % 4) * 0.18) + s * 0.11) % 1) + 1) % 1;
       const arcLift = Math.sin(sp * Math.PI);
       const ang = -Math.PI * (0.24 + seeded01(seed, s) * 0.56);
       const dist = 35 + seeded01(seed, s + 30) * 235 * sp;
       const sx = 408 + Math.cos(ang) * dist;
       const sy = 1335 + Math.sin(ang) * dist * 1.15 - arcLift * 65;
-      ctx.fillStyle = `rgba(232, 248, 255, ${((1 - sp * 0.65) * 0.85).toFixed(3)})`;
+      ctx.fillStyle = `rgba(232, 248, 255, ${(arcLift * 0.85).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(sx, sy, 6 + (s % 4) * 3.5, 0, Math.PI * 2);
       ctx.fill();
@@ -1411,12 +1420,12 @@ export function renderSabr2DPack13World(
       ctx.fill();
     }
 
-    // Glistening pearl dew droplets detaching from leaves & falling through golden sunbeams
+    // Glistening pearl dew droplets detaching from leaves & falling through golden sunbeams (sine fade = zero pop)
     for (let d = 0; d < 12; d++) {
-      const p = (tSec * (0.38 + (d % 3) * 0.11) + d * 0.19) % 1;
+      const p = (((tSec * (0.38 + (d % 3) * 0.11) + d * 0.19) % 1) + 1) % 1;
       const dx = 210 + (d * 43) % 410 + sway * 0.5;
       const dy = 880 + p * p * 560;
-      ctx.fillStyle = `rgba(235, 252, 255, ${(1 - p * 0.45).toFixed(3)})`;
+      ctx.fillStyle = `rgba(235, 252, 255, ${(0.92 * Math.sin(p * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(dx, dy, 5, 8.5, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -1652,10 +1661,11 @@ export function renderSabr2DPack13World(
     ctx.ellipse(W * 0.5, 1450, 260, 86, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Concentric expanding ripples around water impact point (x=434, y=1445)
+    // Concentric expanding ripples around water impact point (smooth C1 attack+decay)
     for (let r = 0; r < 5; r++) {
-      const rp = (tSec * 0.85 + r * 0.2) % 1;
-      ctx.strokeStyle = `rgba(222, 255, 250, ${((1 - rp) * 0.68).toFixed(3)})`;
+      const rp = (((tSec * 0.85 + r * 0.2) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, rp / 0.14) * Math.PI * 0.5) * (1 - rp);
+      ctx.strokeStyle = `rgba(222, 255, 250, ${(ripEnv * 0.68).toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.ellipse(pourX + rp * 55, 1448, 18 + rp * 185, 7 + rp * 56, 0, 0, Math.PI * 2);
@@ -1719,8 +1729,9 @@ export function renderSabr2DPack13World(
 
     // Gentle 60fps falling snowflakes
     for (let s = 0; s < 48; s++) {
+      const spanX = W + 40;
       const sx =
-        (seeded01(seed, s * 2) * W + Math.sin(tSec * 1.1 + s) * 28 + W) % W;
+        ((((seeded01(seed, s * 2) * spanX + Math.sin(tSec * 1.1 + s) * 28) % spanX) + spanX) % spanX) - 20;
       const sy = ((seeded01(seed, s * 2 + 1) * H + tSec * (68 + (s % 4) * 22)) % (H + 40)) - 20;
       const r = 2.2 + (s % 4) * 1.3;
       ctx.fillStyle = "rgba(245, 250, 255, 0.82)";
@@ -1859,8 +1870,9 @@ export function renderSabr2DPack13World(
     ctx.fill();
 
     for (let r = 0; r < 4; r++) {
-      const rp = (tSec * 0.75 + r * 0.25) % 1;
-      ctx.strokeStyle = `rgba(230, 255, 252, ${((1 - rp) * 0.66).toFixed(3)})`;
+      const rp = (((tSec * 0.75 + r * 0.25) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, rp / 0.14) * Math.PI * 0.5) * (1 - rp);
+      ctx.strokeStyle = `rgba(230, 255, 252, ${(ripEnv * 0.66).toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, 1522, 28 + rp * 215, 8 + rp * 54, 0, 0, Math.PI * 2);
@@ -1933,14 +1945,15 @@ export function renderSabr2DPack13World(
       }
     }
 
-    // Animated graceful golden-silver breeze streamlines sweeping across the dusk sky into the vents
+    // Animated graceful golden-silver breeze streamlines sweeping across the dusk sky into the vents (zero edge pop)
     for (let w = 0; w < 7; w++) {
-      const phase = (tSec * 0.42 + w * 0.17) % 1;
-      const startX = -180 + phase * (W + 260);
+      const phase = (((tSec * 0.42 + w * 0.17) % 1) + 1) % 1;
+      const startX = -160 + phase * (W + 480);
       const baseY = 680 + (w % 4) * 75;
+      const alpha = 0.46 * Math.sin(phase * Math.PI);
       const wg = ctx.createLinearGradient(startX - 240, baseY, startX + 120, baseY);
       wg.addColorStop(0, "rgba(255, 224, 168, 0)");
-      wg.addColorStop(0.6, "rgba(255, 224, 168, 0.46)");
+      wg.addColorStop(0.6, `rgba(255, 224, 168, ${alpha.toFixed(3)})`);
       wg.addColorStop(1, "rgba(255, 224, 168, 0)");
       ctx.strokeStyle = wg;
       ctx.lineWidth = 4.5;
@@ -2070,10 +2083,10 @@ export function renderSabr2DPack13World(
       ctx.closePath();
       ctx.fill();
 
-      // Animated water droplet spilling from each cup lip to the next
-      const dp = (tSec * 2.4 + c * 0.28) % 1;
+      // Animated water droplet spilling from each cup lip to the next (sine fade = zero teleport pop)
+      const dp = (((tSec * 2.4 + c * 0.28) % 1) + 1) % 1;
       const dy = cy + 62 + dp * 50;
-      ctx.fillStyle = "rgba(218, 246, 255, 0.9)";
+      ctx.fillStyle = `rgba(218, 246, 255, ${(0.9 * Math.sin(dp * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(cx + (c % 2 === 0 ? -6 : 6), dy, 5, 9, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -2092,8 +2105,9 @@ export function renderSabr2DPack13World(
     ctx.fill();
 
     for (let r = 0; r < 4; r++) {
-      const rp = (tSec * 0.95 + r * 0.25) % 1;
-      ctx.strokeStyle = `rgba(214, 246, 255, ${((1 - rp) * 0.65).toFixed(3)})`;
+      const rp = (((tSec * 0.95 + r * 0.25) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, rp / 0.14) * Math.PI * 0.5) * (1 - rp);
+      ctx.strokeStyle = `rgba(214, 246, 255, ${(ripEnv * 0.65).toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.ellipse(cx, 1518, 22 + rp * 175, 8 + rp * 48, 0, 0, Math.PI * 2);

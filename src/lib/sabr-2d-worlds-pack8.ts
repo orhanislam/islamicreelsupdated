@@ -1543,8 +1543,9 @@ export function renderSabr2DPack8World(
     ctx.strokeStyle = "rgba(240, 253, 250, 0.65)";
     ctx.lineWidth = 3;
     for (let r = 0; r < 3; r++) {
-      const phase = ((tSec * 0.45 + r * 0.33) % 1);
-      ctx.globalAlpha = (1 - phase) * 0.7;
+      const phase = (((tSec * 0.45 + r * 0.33) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, phase / 0.14) * Math.PI * 0.5) * (1 - phase);
+      ctx.globalAlpha = ripEnv * 0.7;
       ctx.beginPath();
       ctx.ellipse(cx, poolY, rx * (0.25 + phase * 0.7), ry * (0.25 + phase * 0.7), 0, 0, Math.PI * 2);
       ctx.stroke();

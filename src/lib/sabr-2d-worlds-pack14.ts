@@ -187,9 +187,10 @@ export function renderSabr2DPack14World(
     ]);
     ctx.save();
 
-    // Soft feathered dawn clouds drifting behind the dome
+    // Soft feathered dawn clouds drifting behind the dome (span > W + 2*325px = zero edge pop)
     for (let c = 0; c < 6; c++) {
-      const cx = ((c * 250 + tSec * (54 + (c % 3) * 22)) % (W + 620)) - 310;
+      const span = W + 720;
+      const cx = ((((c * 250 + tSec * (54 + (c % 3) * 22)) % span) + span) % span) - 360;
       const cy = 690 + (c % 3) * 150;
       drawFeatheredCloud(ctx, cx, cy, 130, 2.5, 0.62, "rgba(255, 214, 132, 0.34)");
     }
@@ -288,8 +289,9 @@ export function renderSabr2DPack14World(
 
     for (let m = 0; m < 26; m++) {
       const mx = seeded01(seed, m * 3 + 1) * W + Math.sin(tSec * 1.4 + m) * 24;
-      const my = 520 + (((seeded01(seed, m * 3 + 2) * 1200 - tSec * (36 + (m % 4) * 14)) % 1200 + 1200) % 1200);
-      const alpha = 0.3 + 0.45 * (0.5 + 0.5 * Math.sin(tSec * 2.6 + m));
+      const u = (((seeded01(seed, m * 3 + 2) - (tSec * (36 + (m % 4) * 14)) / 1200) % 1) + 1) % 1;
+      const my = 520 + u * 1200;
+      const alpha = (0.3 + 0.45 * (0.5 + 0.5 * Math.sin(tSec * 2.6 + m))) * Math.sin(u * Math.PI);
       ctx.fillStyle = `rgba(255, 232, 162, ${alpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 2.5 + (m % 3) * 1.6, 0, Math.PI * 2);
@@ -373,8 +375,9 @@ export function renderSabr2DPack14World(
     }
 
     for (let r = 0; r < 5; r++) {
-      const rp = (tSec * 0.7 + r * 0.2) % 1;
-      ctx.strokeStyle = `rgba(220, 252, 255, ${((1 - rp) * 0.65).toFixed(3)})`;
+      const rp = (((tSec * 0.7 + r * 0.2) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, rp / 0.14) * Math.PI * 0.5) * (1 - rp);
+      ctx.strokeStyle = `rgba(220, 252, 255, ${(ripEnv * 0.65).toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.ellipse(535, 1585 + rp * 165, 52 + rp * 175, 14 + rp * 42, 0, 0, Math.PI * 2);
@@ -748,9 +751,10 @@ export function renderSabr2DPack14World(
     ctx.fillStyle = mistBase;
     ctx.fillRect(0, 1080, W, H - 1080);
 
-    // Churning sunlit sea of feathered silver-gold clouds filling the entire valley below the bridge
+    // Churning sunlit sea of feathered silver-gold clouds filling the entire valley below the bridge (span > W + 2*442px = zero edge pop)
     for (let c = 0; c < 14; c++) {
-      const cx = ((c * 195 + tSec * (84 + (c % 4) * 26)) % (W + 680)) - 340;
+      const span = W + 940;
+      const cx = ((((c * 195 + tSec * (84 + (c % 4) * 26)) % span) + span) % span) - 470;
       const cy = 1130 + (c % 5) * 145 + Math.sin(tSec * 1.3 + c) * 18;
       const col = c % 2 === 0 ? "rgba(255, 244, 222, 0.68)" : "rgba(214, 230, 248, 0.58)";
       drawFeatheredCloud(ctx, cx, cy, 170, 2.6, 0.76, col);
@@ -1006,11 +1010,12 @@ export function renderSabr2DPack14World(
       ctx.fill();
     }
 
-    // Rising luminous wisdom particles lifting off the open scroll
+    // Rising luminous wisdom particles lifting off the open scroll (sine vertical fade = zero wrap pop)
     for (let p = 0; p < 24; p++) {
       const px = W * 0.5 + (seeded01(seed + 9, p * 2) - 0.5) * (halfSpan * 1.7) + Math.sin(tSec * 1.8 + p) * 16;
-      const py = 500 + (((seeded01(seed + 9, p * 2 + 1) * 840 - tSec * (52 + (p % 4) * 18)) % 840 + 840) % 840);
-      const a = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(tSec * 3 + p));
+      const u = (((seeded01(seed + 9, p * 2 + 1) - (tSec * (52 + (p % 4) * 18)) / 840) % 1) + 1) % 1;
+      const py = 500 + u * 840;
+      const a = (0.35 + 0.5 * (0.5 + 0.5 * Math.sin(tSec * 3 + p))) * Math.sin(u * Math.PI);
       ctx.fillStyle = `rgba(255, 228, 142, ${a.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(px, py, 3 + (p % 3) * 1.5, 0, Math.PI * 2);
@@ -1455,12 +1460,13 @@ export function renderSabr2DPack14World(
     ctx.lineTo(bx + 140, by + 135);
     ctx.stroke();
 
-    // Rising golden ember sparks drifting gently upward & fading
+    // Rising golden ember sparks drifting gently upward & fading (smooth C1 attack+decay)
     for (let e = 0; e < 26; e++) {
-      const life = ((tSec * (0.45 + (e % 4) * 0.12) + e / 26) % 1);
+      const life = (((tSec * (0.45 + (e % 4) * 0.12) + e / 26) % 1) + 1) % 1;
       const ex = bx + (seeded01(seed + 16, e) - 0.5) * 230 + Math.sin(tSec * 2.5 + e) * 32;
       const ey = by - 40 - life * 720;
-      const alpha = (1 - life) * 0.85;
+      const sparkEnv = Math.sin(Math.min(1, life / 0.14) * Math.PI * 0.5) * (1 - life);
+      const alpha = sparkEnv * 0.85;
       ctx.fillStyle = `rgba(255, ${Math.round(160 + (1 - life) * 80)}, 78, ${alpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(ex, ey, 2.2 + (1 - life) * 3.2, 0, Math.PI * 2);
@@ -1535,10 +1541,11 @@ export function renderSabr2DPack14World(
     ctx.lineWidth = 10;
     ctx.strokeRect(poolX, poolY, poolW, poolH);
 
-    // Expanding concentric turquoise light ripples inside the stepwell basin
+    // Expanding concentric turquoise light ripples inside the stepwell basin (smooth C1 attack+decay)
     for (let r = 0; r < 5; r++) {
-      const rp = (tSec * 0.55 + r * 0.2) % 1;
-      ctx.strokeStyle = `rgba(212, 255, 246, ${((1 - rp) * 0.62).toFixed(3)})`;
+      const rp = (((tSec * 0.55 + r * 0.2) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, rp / 0.14) * Math.PI * 0.5) * (1 - rp);
+      ctx.strokeStyle = `rgba(212, 255, 246, ${(ripEnv * 0.62).toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, poolY + poolH * 0.5, 42 + rp * 260, 20 + rp * 125, 0, 0, Math.PI * 2);
@@ -1765,9 +1772,9 @@ export function renderSabr2DPack14World(
       ctx.closePath();
       ctx.fill();
 
-      // Glistening droplet falling beneath each cup
-      const dropU = (tSec * 2.4 + c * 0.31) % 1;
-      ctx.fillStyle = "#E4FAFF";
+      // Glistening droplet falling beneath each cup (sine fade = zero teleport pop)
+      const dropU = (((tSec * 2.4 + c * 0.31) % 1) + 1) % 1;
+      ctx.fillStyle = `rgba(228, 250, 255, ${Math.sin(dropU * Math.PI).toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(chainX + sway, cy + 58 + dropU * 58, 4.5, 8, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -1787,8 +1794,9 @@ export function renderSabr2DPack14World(
     ctx.fill();
 
     for (let rp = 0; rp < 4; rp++) {
-      const u = (tSec * 0.85 + rp * 0.25) % 1;
-      ctx.strokeStyle = `rgba(218, 248, 255, ${((1 - u) * 0.72).toFixed(3)})`;
+      const u = (((tSec * 0.85 + rp * 0.25) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.strokeStyle = `rgba(218, 248, 255, ${(ripEnv * 0.72).toFixed(3)})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.ellipse(chainX, 1465, 24 + u * 175, 6 + u * 32, 0, 0, Math.PI * 2);
@@ -1834,10 +1842,11 @@ export function renderSabr2DPack14World(
     ctx.closePath();
     ctx.fill();
 
-    // Expanding caustic light rings where the sunbeam touches the water surface
+    // Expanding caustic light rings where the sunbeam touches the water surface (smooth C1 attack+decay)
     for (let c = 0; c < 6; c++) {
-      const rp = (tSec * 0.52 + c / 6) % 1;
-      ctx.strokeStyle = `rgba(216, 255, 252, ${((1 - rp) * 0.64).toFixed(3)})`;
+      const rp = (((tSec * 0.52 + c / 6) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, rp / 0.14) * Math.PI * 0.5) * (1 - rp);
+      ctx.strokeStyle = `rgba(216, 255, 252, ${(ripEnv * 0.64).toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.ellipse(ox + sway * 0.65, 1495 + rp * 135, 58 + rp * 235, 15 + rp * 50, 0, 0, Math.PI * 2);
@@ -2001,10 +2010,11 @@ export function renderSabr2DPack14World(
     ctx.fillStyle = sun;
     ctx.fillRect(0, 520, W, 1100);
 
-    // Rolling layered dawn cloud ocean below balcony level
+    // Rolling layered dawn cloud ocean below balcony level (span > W + 2*390px = zero edge pop)
     for (let c = 0; c < 12; c++) {
       const speed = 64 + (c % 4) * 24;
-      const cx = ((c * 220 + tSec * speed) % (W + 660)) - 330;
+      const span = W + 840;
+      const cx = ((((c * 220 + tSec * speed) % span) + span) % span) - 420;
       const cy = 1140 + (c % 4) * 155;
       const col = c % 2 === 0 ? "rgba(255, 224, 174, 0.56)" : "rgba(182, 148, 178, 0.46)";
       drawFeatheredCloud(ctx, cx, cy, 150, 2.6, 0.68, col);
@@ -2120,11 +2130,12 @@ export function renderSabr2DPack14World(
       }
     }
 
-    // Rising emerald-gold life motes
+    // Rising emerald-gold life motes (sine vertical fade = zero wrap pop)
     for (let m = 0; m < 20; m++) {
       const mx = cx + (seeded01(seed + 23, m) - 0.5) * 280 + Math.sin(tSec * 1.9 + m) * 20;
-      const my = 600 + (((seeded01(seed + 24, m) * 900 - tSec * (48 + (m % 4) * 16)) % 900 + 900) % 900);
-      ctx.fillStyle = "rgba(182, 255, 204, 0.68)";
+      const u = (((seeded01(seed + 24, m) - (tSec * (48 + (m % 4) * 16)) / 900) % 1) + 1) % 1;
+      const my = 600 + u * 900;
+      ctx.fillStyle = `rgba(182, 255, 204, ${(0.68 * Math.sin(u * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
       ctx.fill();
