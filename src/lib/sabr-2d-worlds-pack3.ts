@@ -239,7 +239,9 @@ export function renderSabr2DPack3World(
       const ry = monoY + 185 + r * 82;
       const rawDist = Math.abs(r / kuficRows - (1 - glowWave));
       const dist = Math.min(rawDist, 1 - rawDist);
-      const alpha = 0.32 + Math.max(0, 1 - dist * 3.2) * 0.64;
+      const uWave = Math.max(0, Math.min(1, 1 - dist * 3.2));
+      const smoothWave = uWave * uWave * uWave * (uWave * (uWave * 6 - 15) + 10);
+      const alpha = 0.32 + smoothWave * 0.64;
       ctx.fillStyle = `rgba(255, 218, 126, ${alpha.toFixed(3)})`;
       const pattern = (r + (seed % 3)) % 3;
       if (pattern === 0) {
@@ -1077,14 +1079,16 @@ export function renderSabr2DPack3World(
       { x: 610, y: 1395, s: 0.78 },
       { x: 745, y: 1285, s: 0.62 },
     ];
-    const activeWave = (tSec * 0.85) % cairns.length;
+    const activeWave = (((tSec * 0.85) % cairns.length) + cairns.length) % cairns.length;
     for (let k = 0; k < cairns.length; k++) {
       const cr = cairns[k];
       const dist = Math.min(
         Math.abs(activeWave - k),
         cairns.length - Math.abs(activeWave - k),
       );
-      const glowStrength = 0.38 + Math.max(0, 1 - dist) * 0.62;
+      const uGlow = Math.max(0, Math.min(1, 1 - dist));
+      const smoothGlow = uGlow * uGlow * uGlow * (uGlow * (uGlow * 6 - 15) + 10);
+      const glowStrength = 0.38 + smoothGlow * 0.62;
       const cg = ctx.createRadialGradient(cr.x, cr.y - 45 * cr.s, 6, cr.x, cr.y - 45 * cr.s, 125 * cr.s);
       cg.addColorStop(0, `rgba(255, 220, 132, ${glowStrength.toFixed(3)})`);
       cg.addColorStop(1, "rgba(255, 220, 132, 0)");

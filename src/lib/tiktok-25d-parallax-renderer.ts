@@ -715,11 +715,14 @@ function drawSimplexClouds(
   tSec: number,
   rig: ScrubbedRigState,
   density = 0.65,
-  partingGapAtLight = false,
+  partingGapAtLight: boolean | number = false,
 ) {
   const pal = beat.palette;
   const lx = beat.lightSource.x01 * W;
   const ly = beat.lightSource.y01 * H;
+  const partingStrength =
+    typeof partingGapAtLight === "number" ? clamp01(partingGapAtLight) : partingGapAtLight ? 1 : 0;
+  const cloudSpan = W + 860;
   ctx.save();
   for (let layer = 0; layer < 3; layer++) {
     const baseY = 185 + layer * 135;
@@ -732,20 +735,21 @@ function drawSimplexClouds(
           ? oklchMix(pal.skyMid, pal.farHorizon, 0.55)
           : oklchMix(pal.farHorizon, pal.nearArchitecture, 0.5);
 
-    const cloudSpan = W + 760;
+    const cloudSpan = W + 860;
     for (let i = -1; i < 9; i++) {
       const uX = ((((i * 204 + speed + layer * 65 - parX) % cloudSpan) + cloudSpan) % cloudSpan) / cloudSpan;
-      const cx = uX * cloudSpan - 380;
+      const cx = uX * cloudSpan - 430;
       const edgeFade = smoother01(uX / 0.14) * smoother01((1 - uX) / 0.14);
       const n = fbm2D(i * 0.7 + layer * 3.1, tSec * 0.05, 3);
       const cy = baseY + n * 44;
       let gapScale = 1;
-      if (partingGapAtLight) {
+      if (partingStrength > 0.001) {
         const dist = Math.hypot(cx - lx, (cy - ly) * 1.35);
-        gapScale = smoother01((dist - 95 * rig.reveal01) / 210);
+        const targetGap = smoother01((dist - 95 * rig.reveal01) / 210);
+        gapScale = 1 + (targetGap - 1) * partingStrength;
       }
       const effScale = gapScale * edgeFade;
-      if (effScale < 0.02) continue;
+      if (effScale < 0.005) continue;
 
       const rad = (145 + (Math.abs(i) % 3) * 48) * density * (0.65 + 0.35 * gapScale);
       // Soft feathered volumetric cloud puffs (zero hard oval seams, zero edge wrap pop!)
@@ -1308,19 +1312,28 @@ function renderSceneRainStormMercy(
 ) {
   const rainCue = cueEnvelope(beat.cues, "rain_burst", tSec);
   const lightCue = cueEnvelope(beat.cues, "light_bloom", tSec);
-  const parting = beat.weather === "parting_storm_sunbeam" || p > 0.58 || lightCue > 0.35;
+  const smoother01 = (v: number) => {
+    const c = clamp01(v);
+    return c * c * c * (c * (c * 6 - 15) + 10);
+  };
+  const parting01 = Math.max(
+    beat.weather === "parting_storm_sunbeam" ? 1 : 0,
+    smoother01((p - 0.48) / 0.22),
+    lightCue,
+  );
+  const parting = parting01 > 0.01;
   drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
   drawParallaxRidges(ctx, beat, rig, { mode: "mountains", seedOffset: 1.4 }, tSec);
-  drawSimplexClouds(ctx, beat, tSec, rig, 0.92, parting);
+  drawSimplexClouds(ctx, beat, tSec, rig, 0.92, parting01);
   if (parting) {
-    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, 0.34 + lightCue * 0.22);
+    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, (0.34 + lightCue * 0.22) * parting01);
   }
   drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "wet_stone");
 
   // Swaying wind-bent olive tree silhouette in midground left
   const treeX = 185 - rig.camPanX * 0.55;
   const treeY = beat.horizonY + 18;
-  const windBend = 14 + rainCue * 8 + Math.sin(tSec * (3.1 + rainCue * 1.1)) * (9 + rainCue * 4);
+  const windBend = 14 + rainCue * 8 + Math.sin(tSec * 3.1) * (9 + rainCue * 4);
   ctx.save();
   ctx.strokeStyle = beat.palette.nearArchitecture;
   ctx.lineCap = "round";
@@ -1342,6 +1355,7 @@ function renderSceneRainStormMercy(
   drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig, 540, beat.horizonY + 68, 1.02);
 
   // 3 Depth Planes of Live Diagonal Rain Streaks + Expanding Wet Ground Ripples!
+  // Fixed streak counts + constant vertical fall speeds avoid discrete count pops & phase time-warps during rainCue swells!
   const pal = beat.palette;
   ctx.save();
   // Keep rain fall velocity constant (never multiply tSec by time-varying rainCue — avoids phase-whiplash/reverse rain!)
@@ -1363,7 +1377,7 @@ function renderSceneRainStormMercy(
       const seedX = (i * 293 + 67) % 1280;
       const seedY = (i * 419 + 113) % 1980;
       const y = ((((seedY + tSec * rp.speed) % rainSpanY) + rainSpanY) % rainSpanY) - 120;
-      const x = ((seedX + y * slantX - rig.camPanX * 0.4) % 1240 + 1240) % 1240 - 80;
+      const x = ((((seedX + y * slantX - rig.camPanX * 0.4) % 1280) + 1280) % 1280) - 100;
       ctx.moveTo(x, y);
       ctx.lineTo(x + rp.len * slantX, y + rp.len);
     }

@@ -2866,6 +2866,7 @@ def _spawn_single_3d_shaykh_actor(
         lantern.location = (0.0, -0.25, -0.02)
         animated_objs.append(lantern)
 
+        # 9 dense gait keyframes prevent Nyquist aliasing (3 keyframes at 0, 0.5, 1.0 evaluated sin(2π·prog) to 0 everywhere!)
         for k in range(9):
             prog = k / 8.0
             f = sample_kf(prog)
@@ -2879,42 +2880,47 @@ def _spawn_single_3d_shaykh_actor(
             rig.location = (root_loc[0] + dx, root_loc[1] + dy, root_loc[2] + bob_z)
             rig.keyframe_insert("location", frame=f)
 
-            sw = math.sin(phase) * 16.0
-            sw_lag = math.sin(phase - 0.42)
-            # Subtle torso counter-twist & pitch rhythm + head counter-stabilization
-            torso_piv.rotation_euler = (
-                math.radians(2.4 + 1.5 * math.cos(phase * 2.0)),
-                math.radians(1.3 * math.sin(phase)),
-                math.radians(-4.4 * math.sin(phase)),
-            )
+            # Organic torso forward pitch cadence, lateral weight roll & counter-yaw + head counter-stabilization
+            torso_pitch = 3.0 + math.sin(phase * 2.0 - 0.35) * 1.5
+            torso_roll = math.sin(phase) * 1.6
+            torso_yaw = -math.sin(phase) * 4.2
+            torso_piv.rotation_euler = (math.radians(torso_pitch), math.radians(torso_roll), math.radians(torso_yaw))
             torso_piv.keyframe_insert("rotation_euler", frame=f)
+
             head_piv.rotation_euler = (
-                math.radians(-1.2 - 1.1 * math.cos(phase * 2.0)),
-                0.0,
-                math.radians(2.9 * math.sin(phase)),
+                math.radians(-math.sin(phase * 2.0 - 0.35) * 1.1),
+                math.radians(-torso_roll * 0.45),
+                math.radians(-torso_yaw * 0.6),
             )
             head_piv.keyframe_insert("rotation_euler", frame=f)
+
+            sw = math.sin(phase) * 15.0
+            sw_lag = math.sin(phase - 0.45)
             sh_l.rotation_euler = (math.radians(sw), 0.0, 0.0)
             sh_l.keyframe_insert("rotation_euler", frame=f)
             el_l.rotation_euler = (math.radians(22.0 + 7.5 * sw_lag), 0.0, 0.0)
             el_l.keyframe_insert("rotation_euler", frame=f)
+
             sh_r.rotation_euler = (math.radians(-32.0 + sw * 0.22), 0.0, 0.0)
             sh_r.keyframe_insert("rotation_euler", frame=f)
             el_r.rotation_euler = (math.radians(24.0 + 3.0 * sw_lag), 0.0, 0.0)
             el_r.keyframe_insert("rotation_euler", frame=f)
-            # Natural lagged brass lantern pendulum sway coupled to stride acceleration
+
+            # Inertially phase-lagged brass lantern pendulum sway coupled to stride acceleration
             lantern.rotation_euler = (
-                math.radians(24.0 + 8.0 * math.sin(phase - 0.58)),
+                math.radians(24.0 + 8.5 * math.sin(phase - 0.60)),
                 math.radians(3.4 * math.cos(phase - 0.45)),
                 0.0,
             )
             lantern.keyframe_insert("rotation_euler", frame=f)
 
     else:
-        # "greet" / two brothers peaceful salam posture with C∞ bow, head nod & chest hand gesture
+        # "greet" / two brothers peaceful salam posture with C2 bell bow, lagged head nod & chest hand gesture
         for f, prog in sample_pts:
-            bow = 8.0 * math.sin(prog * math.pi)
-            lag = math.sin(max(0.0, prog - 0.06) * math.pi)
+            bell = math.sin(prog * math.pi)
+            bow = 8.5 * bell * bell
+            lag_raw = math.sin(max(0.0, prog - 0.06) * math.pi)
+            lag = lag_raw * lag_raw
             torso_piv.rotation_euler = (math.radians(bow), 0.0, 0.0)
             torso_piv.keyframe_insert("rotation_euler", frame=f)
             head_piv.rotation_euler = (math.radians(5.0 * lag), 0.0, 0.0)

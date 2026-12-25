@@ -4028,12 +4028,13 @@ function drawArticulated2DCharacter(
   ctx.closePath();
   ctx.fill();
 
-  // Articulated 2-segment Front expressive arm with natural elbow articulation
+  // Articulated 2-segment Front expressive arm with C∞ elbow articulation
   const fUpper = 29;
   const fFore = 28;
   const fElbowX = 10 + torsoLean * 0.5 + Math.sin(armFrontAngle) * fUpper;
   const fElbowY = -124 + Math.cos(armFrontAngle) * fUpper;
-  const fForeAngle = armFrontAngle + 0.26 * Math.sin(clamp01(Math.abs(armFrontAngle) / 1.4) * Math.PI * 0.5 + 0.35);
+  const smoothArmMag = Math.hypot(armFrontAngle, 0.08);
+  const fForeAngle = armFrontAngle + 0.26 * Math.sin(clamp01(smoothArmMag / 1.4) * Math.PI * 0.5 + 0.35);
   const fHandX = fElbowX + Math.sin(fForeAngle) * fFore;
   const fHandY = fElbowY + Math.cos(fForeAngle) * fFore;
   ctx.lineWidth = 11;

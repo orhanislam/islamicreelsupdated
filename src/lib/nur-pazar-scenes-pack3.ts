@@ -340,9 +340,10 @@ export function drawNurCinemaPack3Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Drifting valley cloud bands
+    // Drifting valley cloud bands (cleanly offscreen wrap span > W + 2*240px radius)
+    const cloudSpan = W + 560;
     for (let c = 0; c < 3; c++) {
-      const cx = ((tSec * (36 + c * 15) + c * 380) % (W + 440)) - 220;
+      const cx = ((((tSec * (36 + c * 15) + c * 380) % cloudSpan) + cloudSpan) % cloudSpan) - 280;
       ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
       ctx.beginPath();
       ctx.ellipse(cx, 780 + c * 85, 240, 44, 0, 0, Math.PI * 2);
@@ -380,13 +381,15 @@ export function drawNurCinemaPack3Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, 980);
 
-    // Shimmering golden-blue river band
+    // Shimmering golden-blue river band (offscreen padded wrap + sine edge fade)
     ctx.fillStyle = "#26547C";
     ctx.fillRect(0, 980, W, floorY - 980);
+    const riverSpan = W + 240;
     for (let r = 0; r < 10; r++) {
-      const rx = ((((r * 130 - cameraWorldX * 0.6 + tSec * 70) % (W + 160)) + (W + 160)) % (W + 160)) - 80;
+      const u = ((((r * 130 - cameraWorldX * 0.6 + tSec * 70) % riverSpan) + riverSpan) % riverSpan) / riverSpan;
+      const rx = u * riverSpan - 120;
       const ry = 1020 + (r % 5) * 52;
-      ctx.fillStyle = "rgba(255, 224, 158, 0.52)";
+      ctx.fillStyle = `rgba(255, 224, 158, ${(0.52 * Math.sin(u * Math.PI)).toFixed(3)})`;
       ctx.fillRect(rx, ry, 84, 8);
     }
 

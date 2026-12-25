@@ -711,7 +711,9 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
   } else if (realAction === "shield_deflect_trials") {
     curX = cx - 95;
     const braceU = easeOut(clamp01(p / 0.28));
-    const recoil = Math.sin(clamp01((p - 0.32) / 0.18) * Math.PI) * 0.11 + Math.sin(clamp01((p - 0.64) / 0.18) * Math.PI) * 0.09;
+    const r1 = Math.sin(clamp01((p - 0.32) / 0.18) * Math.PI);
+    const r2 = Math.sin(clamp01((p - 0.64) / 0.18) * Math.PI);
+    const recoil = r1 * r1 * 0.11 + r2 * r2 * 0.09;
     const activeShield: SvgPoseRig = {
       ...RIG_SHIELD,
       pelvisShiftX: RIG_SHIELD.pelvisShiftX - recoil * 28,
@@ -727,7 +729,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     rig = blendRig(makeWalkRig(phase * 1.15, { climb: true }), RIG_VICTORY, summitBlend);
   } else if (realAction === "read_open_quran") {
     curX = cx - 55;
-    const pageTurn = Math.sin(clamp01((p - 0.50) / 0.34) * Math.PI);
+    const pageTurnRaw = Math.sin(clamp01((p - 0.50) / 0.34) * Math.PI);
+    const pageTurn = pageTurnRaw * pageTurnRaw;
     rig = {
       ...RIG_SIT_READ,
       torsoLean: RIG_SIT_READ.torsoLean + Math.sin(tSec * 2.1) * 0.055,
@@ -821,7 +824,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             {[0, 1].map((w) => {
               const startP = w === 0 ? 0.22 : 0.54;
               const u = clamp01((p - startP) / 0.26);
-              if (u <= 0.005 || u >= 0.995) return null;
+              if (u <= 0.002 || u >= 0.998) return null;
               const hitX = skMain.rHand.x + curFacing * 56;
               const hitY = skMain.rHand.y - 18 + w * 28;
               const inU = clamp01(u / 0.48);
@@ -959,7 +962,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
         })()}
 
         {(hasLantern || realAction === "carry_lantern_darkness") && (() => {
-          const swingDeg = Math.sin(phase - 0.42) * 9.5 + Math.sin(phase * 0.45 + 0.8) * 2.4;
+          const swingDeg = Math.sin(phase - 0.55) * 10.0 + Math.sin(tSec * 2.15 + 0.8) * 2.8;
           const flameBreath = 0.26 + 0.08 * Math.sin(tSec * 4.8) + 0.03 * Math.sin(tSec * 8.3);
           return (
             <g transform={`translate(${skMain.rHand.x}, ${skMain.rHand.y}) rotate(${swingDeg})`}>
@@ -986,11 +989,13 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
         {/* Give Sadaqah: luminous golden parcel transferring smoothly from giver's hand to receiver's hand */}
         {realAction === "give_sadaqah" && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
+          const arcBell = Math.sin(transferU * Math.PI);
+          const arcLift = arcBell * arcBell;
           const gx = lerp(skMain.rHand.x, skSecond.rHand.x, transferU);
-          const gy = lerp(skMain.rHand.y, skSecond.rHand.y, transferU) - Math.sin(transferU * Math.PI) * 26;
+          const gy = lerp(skMain.rHand.y, skSecond.rHand.y, transferU) - arcLift * 28;
           return (
             <g>
-              <circle cx={gx} cy={gy} r={34 + Math.sin(transferU * Math.PI) * 18} fill={rim} opacity={0.28 + transferU * 0.16} />
+              <circle cx={gx} cy={gy} r={34 + arcLift * 20} fill={rim} opacity={0.28 + transferU * 0.16} />
               <circle cx={gx} cy={gy} r={12} fill="#FFFBEB" stroke={rim} strokeWidth={3} />
             </g>
           );
