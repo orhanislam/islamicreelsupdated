@@ -579,11 +579,16 @@ export function drawNurCinemaPack11Scene(
     // Grand Viennese pale-limestone boulevard arcade pillars scrolling cleanly
     ctx.fillStyle = "#E5DDD0";
     ctx.fillRect(0, 640, W, 140);
+    const lampHaloA = 0.22 + 0.08 * Math.sin(tSec * 2.0);
     for (let i = -1; i <= 4; i++) {
       const px = i * 360 - scroll + 140;
       ctx.fillStyle = "#D6CBB8";
       ctx.fillRect(px, 760, 74, floorY - 760);
-      // Warm glass globe street lamp mounted to pillar
+      // Warm glass globe street lamp mounted to pillar with soft breathing halo
+      ctx.fillStyle = `rgba(254, 240, 138, ${lampHaloA.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(px + 96, 940, 36, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "#FEF08A";
       ctx.beginPath();
       ctx.arc(px + 96, 940, 20, 0, Math.PI * 2);
@@ -615,9 +620,14 @@ export function drawNurCinemaPack11Scene(
     ctx.closePath();
     ctx.fill();
 
-    // Sparkling lake water band
+    // Sparkling lake water band with gentle animated shimmer
     ctx.fillStyle = "#0284C7";
     ctx.fillRect(0, 1080, W, floorY - 1080);
+    ctx.fillStyle = "rgba(224, 242, 254, 0.28)";
+    for (let r = 0; r < 8; r++) {
+      const rx = 50 + r * 128 + Math.sin(tSec * 1.45 + r * 1.2) * 16;
+      ctx.fillRect(rx, 1106 + (r % 3) * 34, 62, 4);
+    }
 
     // Scrolling cedar pier posts & horizontal safety rail
     ctx.fillStyle = "#9C6644";
@@ -644,6 +654,11 @@ export function drawNurCinemaPack11Scene(
   // Contemporary urban stream water reflection & warm recessed LED stone curb
   ctx.fillStyle = "#1E3A5F";
   ctx.fillRect(0, 1140, W, floorY - 1140);
+  ctx.fillStyle = "rgba(253, 230, 138, 0.22)";
+  for (let r = 0; r < 8; r++) {
+    const rx = 45 + r * 130 + Math.sin(tSec * 1.55 + r * 1.15) * 15;
+    ctx.fillRect(rx, 1165 + (r % 3) * 24, 58, 3.5);
+  }
   ctx.fillStyle = "#FDE68A";
   ctx.fillRect(0, floorY - 18, W, 10);
 

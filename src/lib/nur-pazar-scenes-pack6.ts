@@ -736,23 +736,35 @@ export function drawNurCinemaPack6Scene(
     ctx.fillStyle = water;
     ctx.fillRect(0, 1020, W, floorY - 1020);
 
-    // Moored classic wooden sailboats bobbing gently in parallax
-    const boatScroll = ((cameraWorldX * 0.45) % 620 + 620) % 620;
+    // Subtle sunlit harbor water shimmer lines
+    ctx.fillStyle = "rgba(224, 242, 254, 0.24)";
+    for (let w = 0; w < 9; w++) {
+      const wx = 40 + w * 118 + Math.sin(tSec * 1.45 + w * 1.3) * 16;
+      const wy = 1048 + (w % 3) * 44;
+      ctx.fillRect(wx, wy, 58 + (w % 2) * 24, 4);
+    }
+
+    // Moored classic wooden sailboats bobbing gently in parallax (world-locked phase = 0% wrap snap!)
+    const boatScrollRaw = cameraWorldX * 0.45;
+    const baseBoatIdx = Math.floor(boatScrollRaw / 620);
+    const boatScroll = boatScrollRaw - baseBoatIdx * 620;
     for (let b = -1; b <= 2; b++) {
+      const boatIdx = b + baseBoatIdx;
       const bx = b * 620 - boatScroll + 260;
-      const bob = Math.sin(tSec * 2.0 + b) * 8;
+      const bob = Math.sin(tSec * 2.0 + boatIdx * 1.7) * 8;
+      const mastSway = Math.sin(tSec * 1.55 + boatIdx * 1.7 + 0.5) * 6;
       // Tall spruce mast & furled cream sail boom
       ctx.strokeStyle = "#D97706";
       ctx.lineWidth = 10;
       ctx.beginPath();
       ctx.moveTo(bx, 1180 + bob);
-      ctx.lineTo(bx, 540 + bob);
+      ctx.lineTo(bx + mastSway, 540 + bob);
       ctx.stroke();
       ctx.strokeStyle = "#F8FAFC";
       ctx.lineWidth = 14;
       ctx.beginPath();
-      ctx.moveTo(bx, 980 + bob);
-      ctx.lineTo(bx + 185, 975 + bob);
+      ctx.moveTo(bx + mastSway * 0.3, 980 + bob);
+      ctx.lineTo(bx + 185 + mastSway * 0.3, 975 + bob + mastSway * 0.35);
       ctx.stroke();
       // Varnished mahogany hull
       ctx.fillStyle = "#7C2D12";
