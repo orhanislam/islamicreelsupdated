@@ -2024,7 +2024,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       ctx.arc(x, spireApexY - 36, 10, 0.3 * Math.PI, 1.85 * Math.PI);
       ctx.stroke();
 
-      // Soft expanding spiritual call-to-prayer light rings around upper balcony
+      // Soft expanding spiritual call-to-prayer light rings around upper balcony (C2 smooth onset & decay)
       if (g > 0.01) {
         for (let rIdx = 0; rIdx < 2; rIdx++) {
           const rf = ((t * 0.35 + rIdx * 0.5) % 1 + 1) % 1;
@@ -2088,7 +2088,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       ctx.ellipse(0, -14, 184, 46, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Animated water surface ripples in lower pool
+      // Animated water surface ripples in lower pool (C2 smooth onset & decay)
       for (let i = 0; i < 3; i++) {
         const rf = ((t * 0.55 + i / 3) % 1 + 1) % 1;
         const rFade = smoothstepNum(rf / 0.14) * (1 - smoothstepNum(rf));
@@ -3552,15 +3552,21 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         4,
       );
 
-      // Decorative geometric gold border + central Rub el-Hizb rosette (ZERO gibberish letters)
-      if (halfH > 54) {
-        ctx.strokeStyle = "rgba(186, 136, 46, 0.65)";
+      // Decorative geometric gold border + central Rub el-Hizb rosette (smooth fade & de Casteljau reveal = 0 pops!)
+      const borderU = clamp01Num((halfH - 46) / 24);
+      if (borderU > 0.002) {
+        const borderEase = borderU * borderU * (3 - 2 * borderU);
+        ctx.strokeStyle = `rgba(186, 136, 46, ${(0.65 * borderEase).toFixed(3)})`;
         ctx.lineWidth = 2.8;
         ctx.strokeRect(-114, -halfH + 24, 228, Math.max(12, halfH * 2 - 48));
 
-        if (u > 0.35) {
+        const rosU = clamp01Num((u - 0.30) / 0.22);
+        if (rosU > 0.002) {
+          const rosEase = rosU * rosU * (3 - 2 * rosU);
           ctx.save();
           ctx.translate(0, -halfH + 54);
+          ctx.scale(rosEase, rosEase);
+          ctx.strokeStyle = `rgba(186, 136, 46, ${(0.65 * rosEase).toFixed(3)})`;
           for (let sq = 0; sq < 2; sq++) {
             ctx.save();
             ctx.rotate((sq * Math.PI) / 4);
@@ -3570,13 +3576,26 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           ctx.restore();
         }
 
-        const lines = Math.floor(u * 4);
-        for (let i = 0; i < lines; i++) {
+        for (let i = 0; i < 4; i++) {
           const ly = -halfH + 92 + i * 44;
-          if (ly > halfH - 36) break;
+          const roomU = clamp01Num((halfH - 28 - ly) / 22);
+          const lineProg = clamp01Num(u * 4 - i) * roomU;
+          if (lineProg <= 0.002) continue;
+          const lp = lineProg * lineProg * (3 - 2 * lineProg);
+          // Quadratic de Casteljau progressive draw from (-84, ly) through (0, ly-5) to (84, ly)
+          const p0x = -84, p0y = ly;
+          const p1x = 0, p1y = ly - 5;
+          const p2x = 84, p2y = ly;
+          const q0x = lerpNum(p0x, p1x, lp);
+          const q0y = lerpNum(p0y, p1y, lp);
+          const q1x = lerpNum(p1x, p2x, lp);
+          const q1y = lerpNum(p1y, p2y, lp);
+          const bx = lerpNum(q0x, q1x, lp);
+          const by = lerpNum(q0y, q1y, lp);
+          ctx.strokeStyle = `rgba(186, 136, 46, ${(0.65 * borderEase * Math.min(1, lp / 0.18)).toFixed(3)})`;
           ctx.beginPath();
-          ctx.moveTo(-84, ly);
-          ctx.quadraticCurveTo(0, ly - 5, 84, ly);
+          ctx.moveTo(p0x, p0y);
+          ctx.quadraticCurveTo(q0x, q0y, bx, by);
           ctx.stroke();
         }
       }
@@ -4452,8 +4471,8 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           const pFade = smoothstepNum(uX / 0.12) * smoothstepNum((1 - uX) / 0.12);
           if (pFade <= 0.004) continue;
           px = wrappedX - 150;
-          // Keep vertical sinusoidal bob inside [yMin, yMax] without modulo wrap teleport!
-          py = yMin + r2 * spanY + Math.sin(t * 2.8 + i) * 56;
+          // Continuous bounded vertical breeze wave (zero modulo wrap teleport across yMin/yMax!)
+          py = yMin + lerpNum(0.08, 0.92, r2) * spanY + Math.sin(t * 2.8 + i) * Math.min(64, spanY * 0.07);
           ctx.save();
           ctx.globalAlpha = pFade;
           ctx.translate(px, py);

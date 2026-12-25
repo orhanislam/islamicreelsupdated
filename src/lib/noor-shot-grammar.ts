@@ -81,7 +81,7 @@ function getHeroSubjectOffset(beat: TikTokCinemaBeat): { x: number; y: number } 
 }
 
 /**
- * Computes a C1-smooth aggregate cue energy across all active cues (0..1) so
+ * Computes a C2-smooth aggregate cue energy across all active cues (0..1) so
  * overlapping cues blend gently without abrupt single-cue winner-switch snaps.
  */
 function computeSmoothCueDetailBlend(
@@ -92,8 +92,8 @@ function computeSmoothCueDetailBlend(
   // Softly combine active cues using probabilistic union `1 - Π(1 - e_i)` over a gentle ramp
   // so camera zoom accelerates smoothly over ~0.35s instead of slamming in 2 frames.
   let complement = 1;
-  const ATTACK = 0.44;
-  const DECAY = 1.05;
+  const ATTACK = 0.48;
+  const DECAY = 1.08;
   for (const c of cues) {
     if (tSec <= c.startSec - 0.08 || tSec >= c.endSec + DECAY) continue;
     const tStart = c.startSec - 0.08;
@@ -111,7 +111,7 @@ function computeSmoothCueDetailBlend(
 }
 
 /**
- * Pure C1-continuous camera framing planner for a beat at `tSec`.
+ * Pure C2-continuous camera framing planner for a beat at `tSec`.
  */
 export function planShotFraming(beat: TikTokCinemaBeat, tSec: number): ShotFraming {
   const shotStart = beat.shotStartSec ?? beat.startSec;
@@ -131,12 +131,15 @@ export function planShotFraming(beat: TikTokCinemaBeat, tSec: number): ShotFrami
   }
 
   const subject = getHeroSubjectOffset(beat);
-  // Continuous full-shot camera push: gentle establishing glide (0..0.14) -> medium settle (0.14..0.48) -> alive cinematic drift (0.48..1.0)
-  const medEase = smoothstep((p - 0.14) / 0.34);
+  // Pre-clamp target subject inside safe camera bounds so pan eases smoothly without mid-shot hard-clamp walls
+  const targetAnchorX = clamp(subject.x, 340, 740);
+  const targetAnchorY = clamp(subject.y, 820, 1210);
+  // Continuous full-shot camera push: gentle establishing glide (0..0.12) -> medium settle (0.12..0.56) -> alive cinematic drift (0.56..1.0)
+  const medEase = smoothstep((p - 0.12) / 0.44);
   const continuousGlide = gsap.parseEase("sine.inOut")(p);
   const baseZoom = lerp(1.0, 1.435, medEase) + continuousGlide * 0.018;
 
-  // Smooth C1 detail push when word-level cues fire (capped delta so zoom velocity stays silky at 60fps)
+  // Smooth C2 detail push when word-level cues fire (capped delta so zoom velocity stays silky at 60fps)
   const rawCueBlend = computeSmoothCueDetailBlend(beat.cues, tSec);
   const strongestCue = getStrongestCueAt(beat.cues, tSec);
   // Gate detail zoom gently by establishing progress so early cues at p<0.15 never slam zoom from 1.0 -> 1.46
@@ -147,8 +150,8 @@ export function planShotFraming(beat: TikTokCinemaBeat, tSec: number): ShotFrami
   const zoom = lerp(baseZoom, targetDetailZoom, detailBlend);
   const anchorBlendX = clamp01(medEase * 0.85 + continuousGlide * 0.015 + detailBlend * 0.135);
   const anchorBlendY = clamp01(medEase * 0.90 + continuousGlide * 0.012 + detailBlend * 0.088);
-  const anchorX = lerp(W * 0.5, subject.x, anchorBlendX);
-  const anchorY = lerp(960, subject.y, anchorBlendY);
+  const anchorX = lerp(W * 0.5, targetAnchorX, anchorBlendX);
+  const anchorY = lerp(960, targetAnchorY, anchorBlendY);
 
   const scale: ShotScaleId =
     detailBlend > 0.35 || (strongestCue && strongestCue.value >= 0.75 && detailBlend > 0.25)
@@ -160,8 +163,8 @@ export function planShotFraming(beat: TikTokCinemaBeat, tSec: number): ShotFrami
   return {
     scale,
     zoom,
-    anchorX: clamp(anchorX, 340, 740),
-    anchorY: clamp(anchorY, 820, 1210),
+    anchorX,
+    anchorY,
   };
 }
 

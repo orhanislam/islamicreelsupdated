@@ -18,9 +18,11 @@ import { renderSabr2DWorldFrame, type Sabr2DStoryPlan } from "../sabr-2d-worlds"
 import { ALL_CINEMA_TRANSITIONS } from "../creative-genome-ledger";
 import {
   compositeExtendedCinemaTransition,
+  computeFramingGrammarTransform,
   drawForegroundDepthLayer,
   isExtendedCinemaTransition,
 } from "../cinema-atmosphere-fx";
+import { renderShotTransition, type NoorTransitionKind } from "../noor-transitions";
 import {
   sampleFallingLeafPhysics,
   samplePendulumLanternAngles,
@@ -41,7 +43,6 @@ import {
   type ActorChoreographyId,
 } from "../sabr-stories-character-rig";
 import { planShotFraming } from "../noor-shot-grammar";
-import { renderShotTransition, type NoorTransitionKind } from "../noor-transitions";
 import { cueEnvelope, extractVisualCues } from "../noor-cue-engine";
 import { renderShaykh3DStoryLayer } from "../shaykh-3d-rig";
 import {
@@ -1648,6 +1649,189 @@ async function run() {
     );
   }
 
+  // 15a. Stage 2 iteration: Sabr Live API primitives, core/Pack4/Pack9 worlds, Nur Pazar long-scroll wraps,
+  //      cinema sun_dust_bokeh wrap, Noor C2 dip_to_black & pre-clamped off-center shot grammar continuity
+  {
+    const snapCurrent = () => {
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      return new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    };
+
+    // 15a. Sabr Live API 60fps continuity (qalam w01=0.90..1.0, scroll de Casteljau, fountain/minaret/hourglass/ripples, bokeh, particles)
+    let worstLiveApiDiff = 0;
+    let prevLive: Uint8ClampedArray | null = null;
+    for (let f = 0; f <= 90; f++) {
+      const p = f / 90;
+      const t = 1.0 + f / 60;
+      ctx.fillStyle = "#08101C";
+      ctx.fillRect(0, 0, 1080, 1920);
+      const api = createSabrLiveCanvasApi(ctx, { p, t, voice: 0.45, beatSeed: 7, allowActor: false });
+      api.minaret(180, 1280, 520, 0.9);
+      api.fountain(540, 1340, 0.85, 1.0);
+      api.hourglass(880, 1140, 0.72, p);
+      api.qalamScroll(320, 780, 0.75, 0.35 + p * 0.65);
+      api.scroll(760, 780, 0.75, 0.15 + p * 0.85);
+      api.waterRipples(540, 1520, 210, 5, (t * 0.75) % 1);
+      api.particles("rising_motes", 24, "#FDE29B", 420, 1600);
+      api.particles("wind_leaves", 16, "#E6BD63", 460, 1540);
+      api.bokeh(12, "#FFE49C", 0.32);
+      const cur = snapCurrent();
+      if (prevLive) worstLiveApiDiff = Math.max(worstLiveApiDiff, meanAbsDiff(prevLive, cur));
+      prevLive = cur;
+    }
+    assert.ok(
+      worstLiveApiDiff < 1.5,
+      `Expected pop-free 60fps Sabr Live API primitives (< 1.5), got ${worstLiveApiDiff.toFixed(2)}`,
+    );
+
+    // 15b. Sabr core worlds (storm_meadow cloud wrap/splashes/leaves, mountain_ascent mist) + Pack 4 & Pack 9
+    const coreAndPackWorlds = [
+      ["sabr_storm_meadow", 1500, 2100],
+      ["sabr_mountain_ascent", 1200, 1800],
+      ["sabr_fajr_rooftop_minaret_skyline", 1000, 1600],
+      ["sabr_night_train_window_reflection", 1000, 1600],
+      ["sabr_desert_palm_oasis_camp", 1200, 1800],
+      ["sabr_cloud_summit_stone_portal", 1000, 1600],
+      ["sabr_old_medina_rain_archway", 1000, 1600],
+      ["sabr_two_seas_barzakh_meeting", 1400, 2000],
+      ["sabr_falling_autumn_leaves_revealing_evergreen_pine", 1200, 1800],
+    ] as const;
+    let worstCoreWorld = 0;
+    let worstCoreName = "";
+    for (const [wid, sMs, eMs] of coreAndPackWorlds) {
+      const d = checkWorld60fps(wid, sMs, eMs);
+      if (d > worstCoreWorld) {
+        worstCoreWorld = d;
+        worstCoreName = wid;
+      }
+    }
+
+    // 15c. Nur Pazar 2D Cinema long-scroll wrap & facade parity invariance (zero color/hill/cloud/bay flashes!)
+    const nurScrollScenes: Array<NurCinemaShotPlan["sceneId"]> = [
+      "sunny_boulevard_walk",
+      "elevator_office_lobby",
+      "park_avenue_breeze",
+      "rainy_city_umbrella",
+    ];
+    let worstNurScrollDiff = 0;
+    let worstNurScrollName = "";
+    for (const sceneId of nurScrollScenes) {
+      const shot: NurCinemaShotPlan = {
+        shotIndex: 0,
+        startSec: 0,
+        endSec: 12.0,
+        sceneId,
+        actionId: "film_walk_brisk",
+        framing: "wide_establishing",
+        outfitId: "olive_cream",
+        hasKufi: false,
+        cameraZoomStart: 1.02,
+        cameraZoomEnd: 1.02,
+      };
+      let prevN: Uint8ClampedArray | null = null;
+      const diffs: number[] = [];
+      let maxD = 0;
+      // Scan at true 60fps across multiple scroll period wraps (t = 2.0s .. 6.5s)
+      for (let f = 120; f <= 390; f++) {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderNurCinemaStoryFrame({
+          ctx,
+          shots: [shot],
+          tSec: f / 60,
+          voiceEnergy: 0.3,
+          displayFont: "sans-serif",
+        });
+        const cur = snapCurrent();
+        if (prevN) {
+          const d = meanAbsDiff(prevN, cur);
+          diffs.push(d);
+          if (d > maxD) maxD = d;
+        }
+        prevN = cur;
+      }
+      diffs.sort((a, b) => a - b);
+      const medD = diffs[Math.floor(diffs.length / 2)] || 0.01;
+      const spikeRatio = maxD / Math.max(0.25, medD);
+      assert.ok(
+        maxD < 2.6 && spikeRatio < 1.85,
+        `Expected seamless 60fps long-scroll wrap/parity in Nur Pazar "${sceneId}" (max<2.6 & spike<1.85), got max=${maxD.toFixed(2)}, med=${medD.toFixed(2)}, ratio=${spikeRatio.toFixed(2)}`,
+      );
+      if (maxD > worstNurScrollDiff) {
+        worstNurScrollDiff = maxD;
+        worstNurScrollName = sceneId;
+      }
+    }
+
+    // 15d. Cinema atmosphere sun_dust_bokeh 60fps wrap continuity
+    let worstBokehDiff = 0;
+    let prevB: Uint8ClampedArray | null = null;
+    for (let f = 0; f <= 90; f++) {
+      ctx.fillStyle = "#0A0F1A";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawForegroundDepthLayer(ctx, 1080, 1920, "sun_dust_bokeh", f / 60, 13);
+      const cur = snapCurrent();
+      if (prevB) worstBokehDiff = Math.max(worstBokehDiff, meanAbsDiff(prevB, cur));
+      prevB = cur;
+    }
+    assert.ok(worstBokehDiff < 0.8, `Expected pop-free sun_dust_bokeh wrap (< 0.8), got ${worstBokehDiff.toFixed(2)}`);
+
+    // 15e. Noor C2 dip_to_black midpoint smoothness & pre-clamped off-center shot grammar C2 continuity
+    const offCanvas = createCanvas(1080, 1920);
+    const offCtx = offCanvas.getContext("2d");
+    offCtx.fillStyle = "#1E3A5F";
+    offCtx.fillRect(0, 0, 1080, 1920);
+    const dummyBeat: any = {
+      sceneId: "scene_night_masjid_tahajjud",
+      shotIndex: 0,
+      startSec: 0,
+      endSec: 3.2,
+      shotStartSec: 0,
+      shotEndSec: 3.2,
+      horizonY: 1080,
+      silhouetteX01: 0.15, // Previously hit hard clamp wall at x=340 mid-shot!
+      lightSource: { x01: 0.5, y01: 0.3 },
+      palette: { vignetteDark: "#04060D", accentWarm: "#F5C76B", accentPrimary: "#F5C76B" },
+      cues: [],
+    };
+    let prevDip: Uint8ClampedArray | null = null;
+    let maxDipDiff = 0;
+    for (let k = 0; k <= 60; k++) {
+      ctx.fillStyle = "#2E1C14";
+      ctx.fillRect(0, 0, 1080, 1920);
+      renderShotTransition({
+        ctx,
+        offCanvas,
+        prevBeat: dummyBeat,
+        activeBeat: dummyBeat,
+        u01: k / 60,
+        kind: "dip_to_black",
+      });
+      const cur = snapCurrent();
+      if (prevDip) maxDipDiff = Math.max(maxDipDiff, meanAbsDiff(prevDip, cur));
+      prevDip = cur;
+    }
+    assert.ok(maxDipDiff < 4.5, `Expected silky C2 Noor dip_to_black (< 4.5), got ${maxDipDiff.toFixed(2)}`);
+
+    let prevOffCam = planShotFraming(dummyBeat, 0);
+    let prevOffVel = 0;
+    let maxOffAnchorJerk = 0;
+    for (let k = 1; k <= 192; k++) {
+      const curCam = planShotFraming(dummyBeat, (k / 192) * 3.2);
+      const vel = curCam.anchorX - prevOffCam.anchorX;
+      if (k > 1) maxOffAnchorJerk = Math.max(maxOffAnchorJerk, Math.abs(vel - prevOffVel));
+      prevOffVel = vel;
+      prevOffCam = curCam;
+    }
+    assert.ok(
+      maxOffAnchorJerk < 0.25,
+      `Expected C2 pre-clamped off-center Noor anchor pan (< 0.25px/frame^2), got ${maxOffAnchorJerk.toFixed(4)}`,
+    );
+
+    console.log(
+      `  • Sabr Live API (${worstLiveApiDiff.toFixed(2)}), Core/Pack4/Pack9 (${worstCoreName}:${worstCoreWorld.toFixed(2)}), Nur long-scroll (${worstNurScrollName}:${worstNurScrollDiff.toFixed(2)}), Bokeh (${worstBokehDiff.toFixed(2)}), Noor dip (${maxDipDiff.toFixed(2)}) & C2 cam jerk (${maxOffAnchorJerk.toFixed(4)}) verified ... OK`,
+    );
+  }
+
   // 15. Sabr Core/Living/Pack 4/Pack 9 wraps & cusps, Stickman watering/cloth physics, Nur Pazar actions/puddles & Cinema FX bokeh
   {
     const thumb15 = createCanvas(180, 320);
@@ -1932,6 +2116,160 @@ async function run() {
 
     console.log(
       `  • Sabr Live API (mushaf=${mushafSeamJump.toFixed(2)}, props=${qalamScaleChainsJump.toFixed(2)}, nature=${waterFountainTreeJump.toFixed(2)}), Nur voiceEnergy (${maxVEDelta.toFixed(3)}), C∞ SmoothTurn (accel=${maxTurnAccel.toFixed(5)}) & C2 Noor transitions (worst=${worstNoorTrans.toFixed(2)}) verified ... OK`,
+    );
+  }
+
+  // 17. Verify Sabr Extended/Pack 5/Core/Pack 6/8 60fps wrap-pop fixes, C2 Cinema FX & C∞ Noor Transitions
+  {
+    const qalamMax = checkWorld60fps("sabr_qalam_ink_parchment", 1600, 2100);
+    const stepsMax = checkWorld60fps("sabr_stone_steps_clouds", 600, 1400);
+    const dunesMax = checkWorld60fps("sabr_sand_dunes_wind_sweep", 400, 1200);
+    const bridgeMax = checkWorld60fps("sabr_lantern_bridge_dusk", 400, 1200);
+    const winnowMax = checkWorld60fps("sabr_wind_winnowing_chaff_from_golden_grain", 400, 1300);
+    const thawMax = checkWorld60fps("sabr_ice_wall_thawing_into_spring_arch", 400, 1200);
+    const pendulumMax = checkWorld60fps("sabr_pendulum_stilling_into_sakina", 400, 1300);
+    const pierMax = checkWorld60fps("sabr_bosporus_stone_pier_mist_lanterns", 400, 1200);
+    const orchardMax = checkWorld60fps("sabr_terraced_fig_orchard_stone_wall", 400, 1200);
+    const stormMax = checkWorld60fps("sabr_storm_meadow", 98500, 99000);
+    const mtnMax = checkWorld60fps("sabr_mountain_ascent", 400, 1100);
+    assert.ok(qalamMax < 1.5, `Expected zero calligraphy snap in sabr_qalam_ink_parchment (< 1.5), got ${qalamMax.toFixed(2)}`);
+    assert.ok(stepsMax < 1.5, `Expected seamless parting clouds in sabr_stone_steps_clouds (< 1.5), got ${stepsMax.toFixed(2)}`);
+    assert.ok(dunesMax < 1.6, `Expected seamless sand ribbons in sabr_sand_dunes_wind_sweep (< 1.6), got ${dunesMax.toFixed(2)}`);
+    assert.ok(bridgeMax < 1.5, `Expected seamless river shimmer in sabr_lantern_bridge_dusk (< 1.5), got ${bridgeMax.toFixed(2)}`);
+    assert.ok(winnowMax < 1.5, `Expected seamless winnowing grain/chaff in Pack 5 (< 1.5), got ${winnowMax.toFixed(2)}`);
+    assert.ok(thawMax < 1.5, `Expected seamless thawing droplets in Pack 5 (< 1.5), got ${thawMax.toFixed(2)}`);
+    assert.ok(pendulumMax < 1.75, `Expected silky viscous pendulum in Pack 5 (< 1.75), got ${pendulumMax.toFixed(2)}`);
+    assert.ok(pierMax < 1.5, `Expected silky pendulum lantern & pier mist in Pack 5 (< 1.5), got ${pierMax.toFixed(2)}`);
+    assert.ok(orchardMax < 1.5, `Expected seamless orchard leaves in Pack 5 (< 1.5), got ${orchardMax.toFixed(2)}`);
+    assert.ok(stormMax < 1.6, `Expected zero 20px cloud jump at t=98.75s in sabr_storm_meadow (< 1.6), got ${stormMax.toFixed(2)}`);
+    assert.ok(mtnMax < 1.5, `Expected seamless valley mist in sabr_mountain_ascent (< 1.5), got ${mtnMax.toFixed(2)}`);
+
+    // C2 continuity of Cinema FX Framing Grammar across all 8 presets (zero start/end jerk)
+    const framings = [
+      "rule_of_thirds_left",
+      "rule_of_thirds_right",
+      "extreme_low_heroic",
+      "high_angle_isolation",
+      "over_shoulder_horizon",
+      "macro_object_foreground",
+      "architectural_frame_within_frame",
+      "split_diopter_contrast",
+    ] as const;
+    let maxFramingAccelX = 0;
+    for (const fg of framings) {
+      let prev = computeFramingGrammarTransform(fg, 1080, 1920, 0);
+      let prevVx = 0;
+      for (let i = 1; i <= 180; i++) {
+        const cur = computeFramingGrammarTransform(fg, 1080, 1920, i / 180);
+        const vx = cur.offsetX - prev.offsetX;
+        if (i > 1) maxFramingAccelX = Math.max(maxFramingAccelX, Math.abs(vx - prevVx));
+        prevVx = vx;
+        prev = cur;
+      }
+    }
+    assert.ok(
+      maxFramingAccelX < 0.05,
+      `Expected C2 jerk-free Cinema FX framing grammar (< 0.05px/frame^2), got ${maxFramingAccelX.toFixed(4)}`,
+    );
+
+    // Foreground depth layers 60fps wrap-pop verification (sun_dust_bokeh & rain_drops_glass)
+    const fgCanvas = createCanvas(1080, 1920);
+    const fgCtx = fgCanvas.getContext("2d");
+    const scanFg = (layerId: "sun_dust_bokeh" | "rain_drops_glass" | "glass_reflection_shimmer", t0: number, t1: number) => {
+      let prev: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let ms = t0; ms <= t1; ms += 16.6667) {
+        fgCtx.fillStyle = "#080D18";
+        fgCtx.fillRect(0, 0, 1080, 1920);
+        drawForegroundDepthLayer(fgCtx, 1080, 1920, layerId, ms / 1000, 17);
+        const img = fgCtx.getImageData(0, 0, 1080, 1920).data;
+        if (prev) {
+          let sum = 0;
+          let count = 0;
+          for (let p = 0; p < img.length; p += 16) {
+            sum += Math.abs(img[p] - prev[p]) + Math.abs(img[p + 1] - prev[p + 1]) + Math.abs(img[p + 2] - prev[p + 2]);
+            count += 3;
+          }
+          maxD = Math.max(maxD, sum / count);
+        }
+        prev = img;
+      }
+      return maxD;
+    };
+    const bokehMax = scanFg("sun_dust_bokeh", 0, 1500);
+    const rainFgMax = scanFg("rain_drops_glass", 0, 1500);
+    assert.ok(bokehMax < 0.8, `Expected pop-free sun_dust_bokeh foreground wrap (< 0.8), got ${bokehMax.toFixed(2)}`);
+    assert.ok(rainFgMax < 0.8, `Expected pop-free rain_drops_glass foreground wrap (< 0.8), got ${rainFgMax.toFixed(2)}`);
+
+    // Noor Transitions C2/C∞ verification across all 5 transition kinds (including dip_to_black u=0.5 midpoint!)
+    const prevBeat = {
+      shotIndex: 0,
+      sceneId: "scene_night_masjid_tahajjud" as const,
+      visualFamily: "sacred_arch" as const,
+      lightSource: { x01: 0.25, y01: 0.28 },
+      palette: {
+        vignetteDark: "#04060D",
+        accentWarm: "#F5C76B",
+        accentPrimary: "#E5B95C",
+      },
+    } as any;
+    const nextBeat = {
+      shotIndex: 1,
+      sceneId: "scene_serene_lake_reflection" as const,
+      visualFamily: "nature_water" as const,
+      lightSource: { x01: 0.72, y01: 0.34 },
+      palette: {
+        vignetteDark: "#050914",
+        accentWarm: "#FCD34D",
+        accentPrimary: "#60A5FA",
+      },
+    } as any;
+    const offNext = createCanvas(1080, 1920);
+    const offNextCtx = offNext.getContext("2d");
+    offNextCtx.fillStyle = "#1E3A5F";
+    offNextCtx.fillRect(0, 0, 1080, 1920);
+    const noorKinds: NoorTransitionKind[] = ["dip_to_black", "light_wipe", "push_pan", "light_match_cut", "crossfade"];
+    let maxNoorStep = 0;
+    let maxNoorBoundary = 0;
+    for (const kind of noorKinds) {
+      let prevImg: Uint8ClampedArray | null = null;
+      for (let i = 0; i <= 36; i++) {
+        fgCtx.fillStyle = "#0F1E1A";
+        fgCtx.fillRect(0, 0, 1080, 1920);
+        renderShotTransition({
+          ctx: fgCtx,
+          offCanvas: offNext,
+          prevBeat,
+          activeBeat: nextBeat,
+          u01: i / 36,
+          kind,
+        });
+        const img = fgCtx.getImageData(0, 0, 1080, 1920).data;
+        if (prevImg) {
+          let sum = 0;
+          let count = 0;
+          for (let p = 0; p < img.length; p += 32) {
+            sum += Math.abs(img[p] - prevImg[p]) + Math.abs(img[p + 1] - prevImg[p + 1]) + Math.abs(img[p + 2] - prevImg[p + 2]);
+            count += 3;
+          }
+          const d = sum / count;
+          maxNoorStep = Math.max(maxNoorStep, d);
+          if (i === 1 || i === 36) maxNoorBoundary = Math.max(maxNoorBoundary, d);
+        }
+        prevImg = img;
+      }
+    }
+    assert.ok(
+      maxNoorBoundary < 1.1,
+      `Expected zero-pop u=0/u=1 boundaries across all 5 Noor transitions (< 1.1), got ${maxNoorBoundary.toFixed(3)}`,
+    );
+    assert.ok(
+      maxNoorStep < 7.5,
+      `Expected silky C2/C∞ Noor transitions across all 5 kinds (< 7.5/step), got ${maxNoorStep.toFixed(2)}`,
+    );
+
+    console.log(
+      `  • Sabr Extended/Pack 5/Core (qalam=${qalamMax.toFixed(2)}, winnow=${winnowMax.toFixed(2)}, storm98.75s=${stormMax.toFixed(2)}), Cinema FX C2 framing (accel=${maxFramingAccelX.toFixed(4)}) & bokeh (${bokehMax.toFixed(2)}), Noor C2 transitions (edge=${maxNoorBoundary.toFixed(3)}, maxStep=${maxNoorStep.toFixed(2)}) verified ... OK`,
     );
   }
 

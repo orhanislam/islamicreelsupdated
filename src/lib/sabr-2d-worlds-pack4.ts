@@ -1246,10 +1246,14 @@ export function renderSabr2DPack4World(
     ctx.fillStyle = puddleG;
     ctx.fillRect(360, floorY, 560, 180);
 
-    // Animated diagonal rain streaks & puddle ripples (smooth vertical sine-fade = 0% wrap pop)
+    // Animated diagonal rain streaks & puddle ripples (padded x wrap + smooth vertical sine-fade = 0% wrap pop)
     ctx.lineWidth = 2.5;
+    const medinaRainSpanX = W + 80;
     for (let r = 0; r < 34; r++) {
-      const rx = ((seeded01(seed, r * 2) * W - tSec * 240) % W + W) % W;
+      const rx =
+        ((((seeded01(seed, r * 2) * medinaRainSpanX - tSec * 240) % medinaRainSpanX) + medinaRainSpanX) %
+          medinaRainSpanX) -
+        40;
       const uY = ((((seeded01(seed, r * 2 + 1) * 960 + tSec * 680) % 960) + 960) % 960) / 960;
       const ry = 500 + uY * 960;
       const rFade = Math.sin(uY * Math.PI);

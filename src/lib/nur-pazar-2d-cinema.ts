@@ -667,13 +667,13 @@ export function solveZeroSlipFilmWalkLocal(params: {
   let stancePitch = 0;
   if (u < 0.16) {
     // Contact heel-strike (-0.34 rad) slapping smoothly flat by u=0.16 (Down)
-    stancePitch = lerp(-0.34, 0, smoothstep(u / 0.16));
+    stancePitch = lerp(-0.34, 0, smootherstep(u / 0.16));
   } else if (u < 0.64) {
     // Rock-solid flat plant through Down & Passing
     stancePitch = 0;
   } else {
     // Smooth metatarsal heel peel onto ball of foot for Up push-off (+0.52 rad at u=1.0)
-    stancePitch = lerp(0, 0.52, smoothstep((u - 0.64) / 0.36));
+    stancePitch = lerp(0, 0.52, smootherstep((u - 0.64) / 0.36));
   }
   const stanceFoot = buildRollingFootFromGroundContact(stanceBallX, 0, stancePitch);
 
@@ -683,18 +683,17 @@ export function solveZeroSlipFilmWalkLocal(params: {
   const swingAdvance = smootherstep(u);
   const swingBallX = lerp(prevBallX, nextBallX, swingAdvance);
 
-  // Asymmetric animated-film swing clearance curve: crisp knee lift peaking at u=0.45 (32px clearance)
-  // (peak shifted later: u^1.25 keeps the trailing leg long during toe-off instead of a deep hamstring-curl knee)
-  const liftBell = Math.sin(Math.pow(clamp01(u), 1.25) * Math.PI);
-  const swingLiftY = Math.pow(Math.max(0, liftBell), 1.15) * 32.0;
+  // Asymmetric C∞ swing clearance curve: crisp knee lift peaking ~u=0.54 (32px clearance) with finite jerk at toe-off/heel-strike
+  const liftSin = Math.sin(clamp01(u) * Math.PI);
+  const swingLiftY = liftSin * liftSin * (0.84 + 0.34 * clamp01(u)) * 32.0;
 
   let swingPitch = 0;
   if (u < 0.42) {
     // Trailing toe overlap after push-off (+0.52 -> +0.24 rad)
-    swingPitch = lerp(0.52, 0.24, smoothstep(u / 0.42));
+    swingPitch = lerp(0.52, 0.24, smootherstep(u / 0.42));
   } else {
     // Foot swings forward & flexes toes UP into crisp heel-strike (-0.34 rad at u=1.0)
-    swingPitch = lerp(0.24, -0.34, smoothstep((u - 0.42) / 0.58));
+    swingPitch = lerp(0.24, -0.34, smootherstep((u - 0.42) / 0.58));
   }
   const swingFoot = buildRollingFootFromGroundContact(swingBallX, swingLiftY, swingPitch);
 
@@ -5728,9 +5727,9 @@ function drawSunnyBoulevardWalk(ctx: any, floorY: number, cameraWorldX: number, 
   ctx.fillStyle = sunGlow;
   ctx.fillRect(-160, 140, W + 320, 960);
 
-  // 2. Sculpted painterly sunlit clouds (0.10x parallax)
+  // 2. Sculpted painterly sunlit clouds (0.10x parallax, extended c=-1..4 so wrap is 100% offscreen)
   const cloudScroll = -(((cameraWorldX * 0.10 + tSec * 10) % 960 + 960) % 960);
-  for (let c = -1; c <= 2; c++) {
+  for (let c = -1; c <= 4; c++) {
     const cx = c * 480 + cloudScroll + 210;
     const cy = 540 + (Math.abs(c) % 2) * 58;
     drawSculptedCloud(ctx, cx, cy, Math.abs(c) % 2 === 0 ? 1.05 : 0.84, "#FFFDF8", "#E5D5C0");
@@ -5768,20 +5767,22 @@ function drawSunnyBoulevardWalk(ctx: any, floorY: number, cameraWorldX: number, 
     rg.addColorStop(1, "rgba(255, 224, 158, 0)");
     ctx.fillStyle = rg;
     ctx.beginPath();
-    ctx.moveTo(rx0, 440);
-    ctx.lineTo(rx0 + 115, 440);
+    ctx.moveTo(rx0, 460);
+    ctx.lineTo(rx0 + 115, 460);
     ctx.lineTo(rx0 - 175, floorY - 40);
     ctx.lineTo(rx0 - 320, floorY - 40);
     ctx.closePath();
     ctx.fill();
   }
 
-  // 4. Midground European Boutique Facades (0.48x parallax) with cornices, striped awnings, glass sheen & trees
+  // 4. Midground European Boutique Facades (0.48x parallax, world-indexed so parity never flashes on wrap!)
   const bldgPeriod = 540;
-  const bldgOffset = -(((cameraWorldX * 0.48) % bldgPeriod + bldgPeriod) % bldgPeriod);
-  for (let i = -1; i <= 3; i++) {
-    const bx = i * bldgPeriod + bldgOffset;
-    const isAlt = Math.abs(i) % 2 === 1;
+  const bldgScroll = cameraWorldX * 0.48;
+  const bldgBaseIdx = Math.floor(bldgScroll / bldgPeriod);
+  for (let i = -1; i <= 4; i++) {
+    const worldIdx = bldgBaseIdx + i;
+    const bx = worldIdx * bldgPeriod - bldgScroll;
+    const isAlt = Math.abs(worldIdx) % 2 === 1;
     const facadeX = bx + 14;
     const facadeW = bldgPeriod - 28;
     const facadeTop = isAlt ? 675 : 705;
@@ -6299,8 +6300,8 @@ function drawElevatorOfficeLobby(ctx: any, floorY: number, cameraWorldX: number)
   ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
   ctx.fillRect(-160, floorY - 36, W + 320, 4);
 
-  // 2. Brushed stainless-steel elevator bays with warm overhead downlight cones!
-  for (let e = -1; e <= 2; e++) {
+  // 2. Brushed stainless-steel elevator bays with warm overhead downlight cones (e=-1..3 wraps offscreen!)
+  for (let e = -1; e <= 3; e++) {
     const ex = 190 + e * 460 + px;
 
     // Warm architectural ceiling downlight cone above each elevator
@@ -6408,31 +6409,35 @@ function drawParkAvenueBreeze(ctx: any, floorY: number, cameraWorldX: number, tS
   ctx.fillRect(-160, 200, W + 320, 920);
 
   const cloudOff = -(((cameraWorldX * 0.08 + tSec * 8) % 920 + 920) % 920);
-  for (let c = -1; c <= 2; c++) {
+  for (let c = -1; c <= 4; c++) {
     drawSculptedCloud(ctx, c * 460 + cloudOff + 180, 560 + (Math.abs(c) % 2) * 48, 0.9, "#FFFDF7", "#E3D9C4");
   }
 
-  // 2. Two Parallax Layers of Misty Rolling Park Hills (0.14x far, 0.28x mid)
-  const farHillOff = -(((cameraWorldX * 0.14) % 720 + 720) % 720);
+  // 2. Two Parallax Layers of Misty Rolling Park Hills (0.14x far, 0.26x mid, exact period scroll = 0 whip!)
+  const farHillPeriod = 240;
+  const farHillOff = -(((cameraWorldX * 0.14) % farHillPeriod + farHillPeriod) % farHillPeriod);
   ctx.fillStyle = "#95BCA0";
   ctx.beginPath();
-  ctx.moveTo(-240, floorY);
-  for (let hx = -240; hx <= W + 720; hx += 240) {
-    ctx.quadraticCurveTo(hx + 120 + farHillOff * 0.3, floorY - 340, hx + 240, floorY - 220);
+  ctx.moveTo(-480, floorY);
+  ctx.lineTo(-480 + farHillOff, floorY - 220);
+  for (let hx = -480; hx <= W + 480; hx += farHillPeriod) {
+    ctx.quadraticCurveTo(hx + farHillPeriod * 0.5 + farHillOff, floorY - 340, hx + farHillPeriod + farHillOff, floorY - 220);
   }
   ctx.lineTo(W + 720, floorY);
   ctx.closePath();
   ctx.fill();
 
-  const midHillOff = -(((cameraWorldX * 0.26) % 720 + 720) % 720);
+  const midHillPeriod = 200;
+  const midHillOff = -(((cameraWorldX * 0.26) % midHillPeriod + midHillPeriod) % midHillPeriod);
   const hillGrad = ctx.createLinearGradient(0, floorY - 260, 0, floorY);
   hillGrad.addColorStop(0, "#77A87D");
   hillGrad.addColorStop(1, "#5C8E64");
   ctx.fillStyle = hillGrad;
   ctx.beginPath();
-  ctx.moveTo(-240, floorY);
-  for (let hx = -240; hx <= W + 720; hx += 200) {
-    ctx.quadraticCurveTo(hx + 100 + midHillOff * 0.25, floorY - 235, hx + 200, floorY - 140);
+  ctx.moveTo(-400, floorY);
+  ctx.lineTo(-400 + midHillOff, floorY - 140);
+  for (let hx = -400; hx <= W + 400; hx += midHillPeriod) {
+    ctx.quadraticCurveTo(hx + midHillPeriod * 0.5 + midHillOff, floorY - 235, hx + midHillPeriod + midHillOff, floorY - 140);
   }
   ctx.lineTo(W + 720, floorY);
   ctx.closePath();
@@ -7383,13 +7388,15 @@ function drawRainyCityUmbrella(ctx: any, floorY: number, cameraWorldX: number, t
     ctx.fillRect(fx + 185, 780, 145, floorY - 780);
   }
 
-  // 2. Midground rain-washed boutiques with cozy golden-amber windows & vintage streetlamps
+  // 2. Midground rain-washed boutiques (world-indexed so facade tones never flash on scroll wrap!)
   const bldgPeriod = 520;
-  const bldgOff = -(((cameraWorldX * 0.46) % bldgPeriod + bldgPeriod) % bldgPeriod);
-  for (let i = -1; i <= 3; i++) {
-    const bx = i * bldgPeriod + bldgOff;
+  const bldgScroll = cameraWorldX * 0.46;
+  const bldgBaseIdx = Math.floor(bldgScroll / bldgPeriod);
+  for (let i = -1; i <= 4; i++) {
+    const worldIdx = bldgBaseIdx + i;
+    const bx = worldIdx * bldgPeriod - bldgScroll;
     const fGrad = ctx.createLinearGradient(bx, 665, bx, floorY - 34);
-    fGrad.addColorStop(0, i % 2 === 0 ? "#495B6E" : "#3E4E60");
+    fGrad.addColorStop(0, Math.abs(worldIdx) % 2 === 0 ? "#495B6E" : "#3E4E60");
     fGrad.addColorStop(1, "#2D3947");
     ctx.fillStyle = fGrad;
     ctx.fillRect(bx + 14, 665, bldgPeriod - 28, floorY - 699);
@@ -7465,9 +7472,10 @@ function drawRainyCityUmbrella(ctx: any, floorY: number, cameraWorldX: number, t
   ctx.fillStyle = wetGrad;
   ctx.fillRect(-160, floorY, W + 320, H - floorY + 200);
 
-  // Shimmering vertical amber reflections across wet pavement
-  for (let i = -1; i <= 3; i++) {
-    const bx = i * bldgPeriod + bldgOff;
+  // Shimmering vertical amber reflections across wet pavement (world-indexed so shimmer phase never jumps on wrap!)
+  for (let i = -1; i <= 4; i++) {
+    const worldIdx = bldgBaseIdx + i;
+    const bx = worldIdx * bldgPeriod - bldgScroll;
     const rx = bx + 68;
     const rw = bldgPeriod - 160;
     const refGrad = ctx.createLinearGradient(0, floorY, 0, floorY + 230);
@@ -7480,7 +7488,7 @@ function drawRainyCityUmbrella(ctx: any, floorY: number, cameraWorldX: number, t
     // Fine water-ripple shimmer bands breaking the reflection naturally
     for (let s = 0; s < 5; s++) {
       const sy = floorY + 24 + s * 34;
-      const wave = Math.sin(tSec * 4.2 + s * 1.4 + i) * 14;
+      const wave = Math.sin(tSec * 4.2 + s * 1.4 + worldIdx) * 14;
       ctx.fillStyle = `rgba(255, 236, 178, ${(0.18 - s * 0.025).toFixed(3)})`;
       ctx.fillRect(rx + 20 + wave, sy, rw - 40, 4);
     }
@@ -7495,12 +7503,13 @@ function drawRainyCityUmbrella(ctx: any, floorY: number, cameraWorldX: number, t
 
   drawLockedPerspectiveFloorSeams(ctx, floorY, cameraWorldX, 132, "rgba(18, 24, 32, 0.34)", 2.6);
 
-  // Double-ring concentric raindrop puddle splash ripples dancing on the wet pavement (smooth onset = 0% pop)
+  // Double-ring concentric raindrop puddle splash ripples dancing on the wet pavement (smooth onset + padded wrap)
   ctx.strokeStyle = "rgba(222, 238, 252, 0.36)";
   ctx.lineWidth = 1.6;
+  const splashSpan = W + 80;
   for (let sp = 0; sp < 9; sp++) {
     const phase = ((tSec * 1.65 + sp * 0.31) % 1 + 1) % 1;
-    const sx = ((sp * 167 - cameraWorldX * 0.9) % W + W) % W;
+    const sx = (((sp * 167 - cameraWorldX * 0.9) % splashSpan) + splashSpan) % splashSpan - 40;
     const sy = floorY + 34 + (sp % 3) * 62;
     const onset1 = Math.sin(Math.min(1, phase / 0.14) * Math.PI * 0.5);
     ctx.globalAlpha = onset1 * (1 - phase) * 0.54;
