@@ -42,6 +42,16 @@ import {
 import { planShotFraming } from "../noor-shot-grammar";
 import { extractVisualCues } from "../noor-cue-engine";
 import { renderShaykh3DStoryLayer } from "../shaykh-3d-rig";
+import {
+  draw25DAtmosphereLayer,
+  drawComposed25DBlueprint,
+  drawTemplate,
+} from "../motion-graphics-renderer";
+import { MOTION_PALETTES, type MotionScenePlan } from "../motion-graphics-director";
+import {
+  drawLaserStrokeVector,
+  drawRoughScholarlySketch,
+} from "../live-word-animator";
 
 const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "walk_storm", "shield_wind", "walk_suitcase", "sit_bench_wait", "cradle_light",
@@ -1101,6 +1111,123 @@ async function run() {
 
     console.log(
       `  • Walk C∞/IK, Sabr Stories acting, Noor camera (zJump=${maxZJump.toFixed(4)}), Living/Pack7 worlds (chains=${chainsMax.toFixed(2)}, mushaf=${mushafMax.toFixed(2)}, mizan=${mizanMax.toFixed(2)}, cloth=${clothMax.toFixed(2)}) & Shaykh 3D (${shDiff.toFixed(2)}) verified ... OK`,
+    );
+  }
+
+  // 10. Motion-graphics-renderer 2.5D blueprint actors, templates, drifting_mist, live-word-animator & Nur Pazar Packs 5/13/14
+  {
+    const palette = Object.values(MOTION_PALETTES)[0];
+    const sampleThumb = (drawFn: () => void) => {
+      ctx.fillStyle = "#080D18";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawFn();
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      return new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    };
+    const scan60fpsMax = (startMs: number, endMs: number, renderAtSec: (s: number) => void) => {
+      let maxDiff = 0;
+      let prev: Uint8ClampedArray | null = null;
+      for (let ms = startMs; ms <= endMs; ms += 16.6667) {
+        const img = sampleThumb(() => renderAtSec(ms / 1000));
+        if (prev) maxDiff = Math.max(maxDiff, meanAbsDiff(prev, img));
+        prev = img;
+      }
+      return maxDiff;
+    };
+
+    const mkScene = (template: MotionScenePlan["template"], durationSec = 3.0): MotionScenePlan => ({
+      index: 0,
+      startSec: 0,
+      endSec: durationSec,
+      durationSec,
+      spokenText: "Търпение и истина",
+      headlineTop: "ИСТИНА",
+      headlineAccent: "ТЪРПЕНИЕ",
+      subLabel: "САБЪР",
+      template,
+    });
+
+    // 10a. Previously snapping 2.5D blueprint actors (breaking_sin_chains, planting_seed_tree, helping_giving_sadaqah, reconciling_two_brothers, climbing_mountain_steps)
+    const bpActors = [
+      { actor: "breaking_sin_chains", startMs: 950, endMs: 1850, limit: 1.6 },
+      { actor: "planting_seed_tree", startMs: 550, endMs: 1450, limit: 1.4 },
+      { actor: "helping_giving_sadaqah", startMs: 1050, endMs: 1650, limit: 1.4 },
+      { actor: "reconciling_two_brothers", startMs: 1500, endMs: 2250, limit: 1.5 },
+      { actor: "climbing_mountain_steps", startMs: 400, endMs: 1600, limit: 1.5 },
+      { actor: "shield_blocking_darkness", startMs: 650, endMs: 1350, limit: 1.4 },
+    ] as const;
+    const bpScene = mkScene("cinematic_ai_scene", 3.0);
+    for (const cfg of bpActors) {
+      const maxD = scan60fpsMax(cfg.startMs, cfg.endMs, (s) => {
+        drawComposed25DBlueprint(
+          ctx,
+          bpScene,
+          { world: "golden_mosque_courtyard", actor: cfg.actor as any, motionStyle: "zoom_in_dramatic" } as any,
+          s,
+          palette,
+        );
+      });
+      assert.ok(maxD < cfg.limit, `Expected pop-free 60fps 2.5D actor ${cfg.actor} (< ${cfg.limit}), got ${maxD.toFixed(2)}`);
+    }
+
+    // 10b. Motion templates (chain_break t=0.75 seam, believer_walking_path C∞ gait, shield_protection, dhikr_ripples) & drifting_mist wrap seam
+    const chainBreakMax = scan60fpsMax(600, 1050, (s) => drawTemplate(ctx, mkScene("chain_break", 3.0), s, palette));
+    const walkPathMax = scan60fpsMax(400, 1200, (s) => drawTemplate(ctx, mkScene("believer_walking_path", 3.0), s, palette));
+    const shieldTplMax = scan60fpsMax(600, 1250, (s) => drawTemplate(ctx, mkScene("shield_protection", 3.0), s, palette));
+    const mistWrapT = (1080 + 960) / 26;
+    const mistMax = scan60fpsMax((mistWrapT - 0.35) * 1000, (mistWrapT + 0.35) * 1000, (s) =>
+      draw25DAtmosphereLayer(ctx, s, "drifting_mist", palette, 0.4),
+    );
+    assert.ok(chainBreakMax < 1.5, `Expected pop-free chain_break t=0.75 seam (< 1.5), got ${chainBreakMax.toFixed(2)}`);
+    assert.ok(walkPathMax < 1.6, `Expected silky C∞ believer_walking_path (< 1.6), got ${walkPathMax.toFixed(2)}`);
+    assert.ok(shieldTplMax < 1.4, `Expected pop-free shield_protection (< 1.4), got ${shieldTplMax.toFixed(2)}`);
+    assert.ok(mistMax < 0.8, `Expected pop-free drifting_mist wrap seam (< 0.8), got ${mistMax.toFixed(2)}`);
+
+    // 10c. live-word-animator: smooth laser fill & spark fade-out + continuous de Casteljau Rough.js sketch
+    const laserMax = scan60fpsMax(250, 1000, (s) => {
+      drawLaserStrokeVector(ctx, "lantern", 540, 960, 72, s, { tone: "gold", style: "noor_gold" });
+    });
+    const sketchMax = scan60fpsMax(50, 1000, (s) => {
+      drawRoughScholarlySketch(ctx, 540, 960, 320, 120, "circle", s, { tone: "gold", seed: 42 });
+    });
+    assert.ok(laserMax > 0.001 && laserMax < 1.2, `Expected live, pop-free live-word laser fill/spark (0.001..1.2), got ${laserMax.toFixed(3)}`);
+    assert.ok(sketchMax > 0.001 && sketchMax < 1.0, `Expected live, smooth 60fps Rough.js de Casteljau sketch (0.001..1.0), got ${sketchMax.toFixed(3)}`);
+
+    // 10d. Nur Pazar Packs 5, 13, 14 fixed scroll/wrap seams
+    const checkNurSceneWrap = (sceneId: NurCinemaShotPlan["sceneId"], startMs: number, endMs: number) => {
+      const shot: NurCinemaShotPlan = {
+        shotIndex: 0,
+        startSec: 0,
+        endSec: 12,
+        sceneId,
+        actionId: "apply_rollon_golden_aura",
+        framing: "medium_knee_up",
+        outfitId: "olive_cream",
+        hasKufi: false,
+        cameraZoomStart: 1.0,
+        cameraZoomEnd: 1.0,
+      };
+      return scan60fpsMax(startMs, endMs, (s) => {
+        renderNurCinemaStoryFrame({
+          ctx,
+          shots: [shot],
+          tSec: s,
+          voiceEnergy: 0.3,
+          displayFont: "sans-serif",
+        });
+      });
+    };
+    const elevMax = checkNurSceneWrap("glass_elevator_skyline_ascent", 2050, 2450);
+    const gondolaMax = checkNurSceneWrap("mountain_cable_car_gondola", 10300, 10680);
+    const train13Max = checkNurSceneWrap("intercity_highspeed_train_window", 1320, 1680);
+    const train14Max = checkNurSceneWrap("high_speed_train_panoramic_aisle", 350, 720);
+    assert.ok(elevMax < 1.6, `Expected smooth Pack 5 elevator ascent & indicator (< 1.6), got ${elevMax.toFixed(2)}`);
+    assert.ok(gondolaMax < 1.6, `Expected seamless Pack 13 gondola ridge wrap (< 1.6), got ${gondolaMax.toFixed(2)}`);
+    assert.ok(train13Max < 2.4, `Expected seamless Pack 13 train hill/pole wrap (< 2.4), got ${train13Max.toFixed(2)}`);
+    assert.ok(train14Max < 2.6, `Expected seamless Pack 14 train hill/pole wrap (< 2.6), got ${train14Max.toFixed(2)}`);
+
+    console.log(
+      `  • Motion-graphics 2.5D actors/templates (chain=${chainBreakMax.toFixed(2)}, walk=${walkPathMax.toFixed(2)}, mist=${mistMax.toFixed(2)}), live-word (laser=${laserMax.toFixed(2)}, sketch=${sketchMax.toFixed(2)}) & Nur Packs 5/13/14 (elev=${elevMax.toFixed(2)}, gondola=${gondolaMax.toFixed(2)}, train13=${train13Max.toFixed(2)}, train14=${train14Max.toFixed(2)}) verified ... OK`,
     );
   }
 

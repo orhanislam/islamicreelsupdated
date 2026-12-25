@@ -303,7 +303,7 @@ function strokeSvgPathProgressively(
   radius: number,
   progress01: number,
   fillAlpha = 0,
-): { tipX: number; tipY: number } | null {
+): { tipX: number; tipY: number; tipAlpha: number } | null {
   const pr = clamp01(progress01);
   if (pr <= 0.005) return null;
   const scale = radius / 11.5;
@@ -357,16 +357,21 @@ function strokeSvgPathProgressively(
       break;
     }
   }
-  if (pr >= 0.98 && fillAlpha > 0.01) {
+  if (pr > 0.76 && fillAlpha > 0.01) {
+    const fU = clamp01((pr - 0.76) / 0.24);
+    const fillSmooth = fU * fU * (3 - 2 * fU);
     const prevAlpha = ctx.globalAlpha;
-    ctx.globalAlpha = prevAlpha * fillAlpha;
+    ctx.globalAlpha = prevAlpha * fillAlpha * fillSmooth;
     ctx.fill();
     ctx.globalAlpha = prevAlpha;
   }
   ctx.stroke();
   ctx.restore();
 
-  return pr < 0.985 ? { tipX, tipY } : null;
+  const tipFadeIn = clamp01(pr / 0.08);
+  const tipFadeOut = clamp01((1 - pr) / 0.14);
+  const tipAlpha = tipFadeIn * tipFadeOut;
+  return tipAlpha > 0.005 ? { tipX, tipY, tipAlpha } : null;
 }
 
 const flubberCache = new Map<string, (t: number) => string>();
@@ -431,7 +436,7 @@ export function drawLaserStrokeVector(
   ctx.lineJoin = "round";
 
   const n = entry.strokePaths.length || 1;
-  let activeTip: { tipX: number; tipY: number } | null = null;
+  let activeTip: { tipX: number; tipY: number; tipAlpha: number } | null = null;
   for (let i = 0; i < entry.strokePaths.length; i++) {
     const subStart = (i / n) * 0.55;
     const subProg = clamp01((pr - subStart) / (1 - subStart));
@@ -447,23 +452,27 @@ export function drawLaserStrokeVector(
     if (tip) activeTip = tip;
   }
 
-  // Glowing 24K golden laser-pen spark riding the active drawing tip!
+  // Glowing 24K golden laser-pen spark riding the active drawing tip (smooth fade-in & fade-out, 0% snap-off!)
   if (activeTip) {
+    const prevAlpha = ctx.globalAlpha;
+    const sparkR = 8 + 8 * activeTip.tipAlpha;
+    ctx.globalAlpha = prevAlpha * activeTip.tipAlpha;
     const glow = ctx.createRadialGradient(
       activeTip.tipX,
       activeTip.tipY,
       1,
       activeTip.tipX,
       activeTip.tipY,
-      16,
+      sparkR,
     );
     glow.addColorStop(0, "#FFFFFF");
     glow.addColorStop(0.4, colors.primary);
     glow.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(activeTip.tipX, activeTip.tipY, 16, 0, Math.PI * 2);
+    ctx.arc(activeTip.tipX, activeTip.tipY, sparkR, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = prevAlpha;
   }
 
   const cap = sanitizeCanvasCyrillicLabel(opts?.captionBg, 24).toUpperCase();
@@ -647,23 +656,75 @@ export function drawRoughScholarlySketch(
   }
   if (allOps.length === 0) return;
 
-  const maxIdx = Math.max(1, Math.ceil(allOps.length * pr));
+  // Count drawable stroke ops (lineTo / bcurveTo) so progress advances continuously at 60fps
+  let drawOpCount = 0;
+  for (const item of allOps) {
+    if (item.op === "lineTo" || item.op === "bcurveTo") drawOpCount++;
+  }
+  if (drawOpCount === 0) return;
+
+  const targetDrawOps = drawOpCount * pr;
+  let drawnOps = 0;
+  let curX = 0;
+  let curY = 0;
+
   ctx.save();
   ctx.strokeStyle = colors.primary;
   ctx.lineWidth = 2.8;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.globalAlpha = 0.92;
+  ctx.globalAlpha = 0.92 * clamp01(pr / 0.10);
   ctx.beginPath();
-  for (let i = 0; i < maxIdx; i++) {
+  for (let i = 0; i < allOps.length; i++) {
     const item = allOps[i];
     const d = item.data;
     if (item.op === "move") {
+      if (drawnOps >= targetDrawOps) break;
       ctx.moveTo(d[0], d[1]);
+      curX = d[0];
+      curY = d[1];
     } else if (item.op === "lineTo") {
-      ctx.lineTo(d[0], d[1]);
+      const rem = targetDrawOps - drawnOps;
+      if (rem <= 0) break;
+      if (rem >= 1) {
+        ctx.lineTo(d[0], d[1]);
+        curX = d[0];
+        curY = d[1];
+      } else {
+        const nx = curX + (d[0] - curX) * rem;
+        const ny = curY + (d[1] - curY) * rem;
+        ctx.lineTo(nx, ny);
+        curX = nx;
+        curY = ny;
+        break;
+      }
+      drawnOps++;
     } else if (item.op === "bcurveTo") {
-      ctx.bezierCurveTo(d[0], d[1], d[2], d[3], d[4], d[5]);
+      const rem = targetDrawOps - drawnOps;
+      if (rem <= 0) break;
+      if (rem >= 1) {
+        ctx.bezierCurveTo(d[0], d[1], d[2], d[3], d[4], d[5]);
+        curX = d[4];
+        curY = d[5];
+      } else {
+        // Exact de Casteljau subdivision of cubic Bezier [P0..P3] at u = rem
+        const u = rem;
+        const x0 = curX, y0 = curY;
+        const x1 = d[0], y1 = d[1];
+        const x2 = d[2], y2 = d[3];
+        const x3 = d[4], y3 = d[5];
+        const ax = x0 + (x1 - x0) * u, ay = y0 + (y1 - y0) * u;
+        const bx = x1 + (x2 - x1) * u, by = y1 + (y2 - y1) * u;
+        const cx = x2 + (x3 - x2) * u, cy = y2 + (y3 - y2) * u;
+        const dx = ax + (bx - ax) * u, dy = ay + (by - ay) * u;
+        const ex = bx + (cx - bx) * u, ey = by + (cy - by) * u;
+        const fx = dx + (ex - dx) * u, fy = dy + (ey - dy) * u;
+        ctx.bezierCurveTo(ax, ay, dx, dy, fx, fy);
+        curX = fx;
+        curY = fy;
+        break;
+      }
+      drawnOps++;
     }
   }
   ctx.stroke();

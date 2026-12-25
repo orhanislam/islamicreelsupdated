@@ -89,17 +89,17 @@ export function drawNurCinemaPack13Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Slowly gliding distant alpine mountain ridges outside panoramic glass
-    const drift = ((tSec * 42) % 440);
+    // Slowly gliding distant alpine mountain ridges outside panoramic glass (seamless period-440 wrap)
+    const drift = (((tSec * 42) % 440) + 440) % 440;
     ctx.fillStyle = "#5B84A8";
     ctx.beginPath();
-    ctx.moveTo(0, floorY);
-    for (let x = -440; x <= W + 440; x += 220) {
+    ctx.moveTo(-440 - drift, floorY);
+    for (let x = -440; x <= W + 660; x += 220) {
       const px = x - drift;
       ctx.lineTo(px, 880);
       ctx.lineTo(px + 110, 720);
     }
-    ctx.lineTo(W, floorY);
+    ctx.lineTo(W + 660, floorY);
     ctx.closePath();
     ctx.fill();
 
@@ -307,20 +307,21 @@ export function drawNurCinemaPack13Scene(
     ctx.fillStyle = outSky;
     ctx.fillRect(110, 470, 860, 590);
 
-    // Fast-scrolling green hills & catenary poles outside window
-    const fast = ((tSec * 290) % 430);
+    // Fast-scrolling green hills & catenary poles outside window (seamless wrap, 0% left-edge fold)
+    const fast = (((tSec * 290) % 430) + 430) % 430;
     ctx.fillStyle = "#5B8E55";
     ctx.beginPath();
-    ctx.moveTo(110, 1060);
-    for (let x = -430; x <= 1400; x += 215) {
-      ctx.quadraticCurveTo(x - fast + 107, 850, x - fast + 215, 945);
+    ctx.moveTo(-430 - fast, 1060);
+    ctx.lineTo(-430 - fast, 945);
+    for (let x = -430; x <= 1505; x += 215) {
+      ctx.quadraticCurveTo(x - fast + 107.5, 850, x - fast + 215, 945);
     }
-    ctx.lineTo(970, 1060);
+    ctx.lineTo(1720 - fast, 1060);
     ctx.closePath();
     ctx.fill();
 
     ctx.fillStyle = "#475569";
-    for (let p = -430; p <= 1400; p += 430) {
+    for (let p = -430; p <= 1720; p += 430) {
       ctx.fillRect(p - fast, 540, 14, 520);
     }
     ctx.restore();

@@ -221,19 +221,20 @@ export function drawNurCinemaPack14Scene(
     ctx.fillStyle = outSky;
     ctx.fillRect(70, 480, 940, 540);
 
-    // Fast-scrolling distant emerald hills & power poles outside train window
-    const fastShift = (tSec * 420) % 480;
+    // Fast-scrolling distant emerald hills & power poles outside train window (seamless wrap, 0% right-edge pop)
+    const fastShift = (((tSec * 420) % 480) + 480) % 480;
     ctx.fillStyle = "#3E7B54";
-    for (let hIdx = -1; hIdx < 4; hIdx++) {
+    for (let hIdx = -1; hIdx <= 4; hIdx++) {
       const hx = hIdx * 480 - fastShift;
       ctx.beginPath();
       ctx.arc(hx + 240, 1060, 290, Math.PI, Math.PI * 2);
       ctx.fill();
     }
+    const poleShift = (((tSec * 780) % 360) + 360) % 360;
     ctx.strokeStyle = "rgba(30, 41, 59, 0.45)";
     ctx.lineWidth = 7;
-    for (let p = -1; p < 4; p++) {
-      const px = p * 360 - ((tSec * 780) % 360);
+    for (let p = -1; p <= 4; p++) {
+      const px = p * 360 - poleShift;
       ctx.beginPath();
       ctx.moveTo(px, 560);
       ctx.lineTo(px, 1020);

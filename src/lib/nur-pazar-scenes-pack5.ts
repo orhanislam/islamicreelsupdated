@@ -144,9 +144,10 @@ export function drawNurCinemaPack5Scene(
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Smooth continuous vertical ascent (towers descend monotonically with zero teleport snap; window rows loop seamlessly every 64px)
-    const towerRise = Math.min(240, tSec * 28);
-    const winScroll = (tSec * 72) % 64;
+    // Smooth continuous vertical ascent (asymptotic glide with zero velocity kink; window rows loop seamlessly every 64px)
+    const safeT = Math.max(0, tSec);
+    const towerRise = 240 * (1 - Math.exp(-safeT * 0.14));
+    const winScroll = ((safeT * 72) % 64 + 64) % 64;
     const towers = [
       { x: 90, w: 185, top: 520, col: "#47698A" },
       { x: 310, w: 220, top: 440, col: "#355370" },
@@ -176,14 +177,17 @@ export function drawNurCinemaPack5Scene(
     ctx.fillStyle = "#94A3B8";
     ctx.fillRect(68, floorY - 290, W - 136, 22);
 
-    // Digital floor indicator pill on right frame (secular modern tower floors 12..28)
-    const floorNum = 12 + Math.floor(tSec * 1.4) % 16;
+    // Smooth continuous ascending floor indicator pill on right frame (zero discrete LED jump)
+    const risePhase = ((safeT * 0.45) % 1 + 1) % 1;
+    const riseEnv = Math.sin(risePhase * Math.PI);
     ctx.fillStyle = "#0F172A";
     ctx.beginPath();
     ctx.roundRect(W - 60, 520, 52, 86, 10);
     ctx.fill();
-    ctx.fillStyle = "#38BDF8";
-    ctx.fillRect(W - 46, 544 + (floorNum % 3) * 8, 24, 8);
+    ctx.fillStyle = "rgba(56, 189, 248, 0.24)";
+    ctx.fillRect(W - 46, 536, 24, 54);
+    ctx.fillStyle = `rgba(56, 189, 248, ${(0.35 + 0.65 * riseEnv).toFixed(3)})`;
+    ctx.fillRect(W - 46, 578 - risePhase * 38, 24, 10);
 
     ctx.fillStyle = "#475569";
     ctx.fillRect(0, floorY, W, H - floorY);
