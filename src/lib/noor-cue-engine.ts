@@ -61,7 +61,8 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-function smoothstep(t: number): number {
+/** C2-continuous quintic smootherstep (zero velocity & acceleration snaps at cue boundaries). */
+function smootherstep(t: number): number {
   const x = clamp01(t);
   return x * x * x * (x * (x * 6 - 15) + 10);
 }
@@ -177,13 +178,14 @@ const DECAY_SEC = 0.9;
 
 function singleCueEnvelope(c: NoorVisualCue, tSec: number): number {
   if (tSec <= c.startSec || tSec >= c.endSec + DECAY_SEC) return 0;
-  const attack = smoothstep((tSec - c.startSec) / ATTACK_SEC);
-  const decay = 1 - smoothstep((tSec - c.endSec) / DECAY_SEC);
+  // Multiplicative C2 attack * decay is guaranteed smooth for EVERY cue duration (even endSec - startSec < ATTACK_SEC!)
+  const attack = smootherstep((tSec - c.startSec) / ATTACK_SEC);
+  const decay = 1 - smootherstep((tSec - c.endSec) / DECAY_SEC);
   return clamp01(attack * decay * c.strength);
 }
 
 /**
- * Returns deterministic C2 quintic smootherstep envelope `0..1` for a visual cue kind at `tSec`.
+ * Returns deterministic C2 smootherstep envelope `0..1` for a visual cue kind at `tSec`.
  */
 export function cueEnvelope(
   cues: NoorVisualCue[] | undefined,
@@ -191,13 +193,16 @@ export function cueEnvelope(
   tSec: number,
 ): number {
   if (!cues || cues.length === 0) return 0;
-  let peak = 0;
+  let combined = 0;
   for (const c of cues) {
     if (c.kind !== kind) continue;
     const weighted = singleCueEnvelope(c, tSec);
-    if (weighted > peak) peak = weighted;
+    if (weighted > 0) {
+      // C2-smooth probabilistic union (equals `weighted` for a single cue; zero kink when two cues cross)
+      combined = 1 - (1 - combined) * (1 - weighted);
+    }
   }
-  return peak;
+  return clamp01(combined);
 }
 
 export function getStrongestCueAt(

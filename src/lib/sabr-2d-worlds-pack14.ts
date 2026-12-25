@@ -1692,11 +1692,12 @@ export function renderSabr2DPack14World(
     ctx.arc(gx, gy, gr, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Revolving longitude ellipses
+    // Revolving longitude ellipses (C-infinity smooth foreshortening, zero 8px clip kink)
     ctx.lineWidth = 5;
     for (let m = 0; m < 4; m++) {
       const phase = tSec * 0.85 + (m * Math.PI) / 4;
-      const rx = Math.max(8, Math.abs(Math.cos(phase)) * (gr - 14));
+      const cosP = Math.cos(phase);
+      const rx = 8 + (gr - 22) * (cosP * cosP);
       ctx.strokeStyle = "rgba(248, 212, 132, 0.78)";
       ctx.beginPath();
       ctx.ellipse(gx, gy, rx, gr - 14, 0.28, 0, Math.PI * 2);

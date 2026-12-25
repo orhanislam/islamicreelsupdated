@@ -1569,7 +1569,37 @@ async function run() {
     );
   }
 
-  // 13. Sabr Extended Worlds & Packs 2/3/5/6/8/13/14 60fps wrap, droplet, cloud & C1 ripple continuity
+  // 13. Verify Sabr Packs 3/13/14 C∞ star/armillary/waterfall/globe continuity & Noor C2 overlapping cues
+  {
+    const obsMax = checkWorld60fps("sabr_islamic_observatory_armillary", 200, 1100);
+    const basaltWfMax = checkWorld60fps("sabr_basalt_canyon_flash_waterfall", 200, 1100);
+    const globeMax = checkWorld60fps("sabr_library_astrolabe_celestial_globe", 200, 1100);
+    assert.ok(obsMax < 1.5, `Expected C∞ smooth Pack 3 armillary (< 1.5), got ${obsMax.toFixed(2)}`);
+    assert.ok(basaltWfMax < 1.5, `Expected C∞ smooth Pack 13 waterfall mist (< 1.5), got ${basaltWfMax.toFixed(2)}`);
+    assert.ok(globeMax < 1.5, `Expected C∞ smooth Pack 14 celestial globe (< 1.5), got ${globeMax.toFixed(2)}`);
+
+    const overlapCues = [
+      { kind: "light_bloom" as const, startSec: 1.0, endSec: 1.04, strength: 1.0, word: "нур" },
+      { kind: "light_bloom" as const, startSec: 1.18, endSec: 1.45, strength: 0.9, word: "светлина" },
+    ];
+    let cueMaxAccel = 0;
+    let prevEnv = cueEnvelope(overlapCues, "light_bloom", 0.95);
+    let prevVel = 0;
+    for (let i = 1; i <= 360; i++) {
+      const curEnv = cueEnvelope(overlapCues, "light_bloom", 0.95 + i / 240);
+      const vel = curEnv - prevEnv;
+      if (i > 1) cueMaxAccel = Math.max(cueMaxAccel, Math.abs(vel - prevVel));
+      prevVel = vel;
+      prevEnv = curEnv;
+    }
+    assert.ok(cueMaxAccel < 0.015, `Expected C2 overlapping Noor cue accel (< 0.015), got ${cueMaxAccel.toFixed(4)}`);
+
+    console.log(
+      `  • Sabr Packs 3/13/14 C∞ (obs=${obsMax.toFixed(2)}, wf=${basaltWfMax.toFixed(2)}, globe=${globeMax.toFixed(2)}) & Noor C2 overlapping cues (accel=${cueMaxAccel.toFixed(4)}) verified ... OK`,
+    );
+  }
+
+  // 14. Sabr Extended Worlds & Packs 2/3/5/6/8/13/14 60fps wrap, droplet, cloud & C1 ripple continuity
   {
     const newlySmoothedWorlds = [
       // Extended Worlds (parting clouds, bridge river reflections, waterfall + mist)
