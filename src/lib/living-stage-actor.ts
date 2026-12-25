@@ -26,11 +26,6 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-function easeOutCubic(t: number): number {
-  const u = 1 - clamp01(t);
-  return 1 - u * u * u;
-}
-
 export interface LivingStageRenderParams {
   ctx: any;
   layer: "bg" | "fg";
@@ -149,7 +144,7 @@ function renderSingleStageEventBg(
     }
     ctx.restore();
   } else if (ev.kind === "fajr_dawn_rise") {
-    const rise = easeOutCubic(pr);
+    const rise = smoothstep01(pr);
     const fadeOut = 1 - smoothstep01((elapsed - (dur + 0.8)) / 0.65);
     const dawnAlpha = smoothstep01(pr * 1.4) * fadeOut;
     if (dawnAlpha <= 0.005) return;
@@ -172,7 +167,7 @@ function renderSingleStageEventBg(
     ctx.restore();
   } else if (ev.kind === "sanctuary_gate_open") {
     const enterAlpha = smoothstep01((elapsed + 0.25) / 0.32);
-    const openP = easeOutCubic(clamp01(elapsed / 1.15));
+    const openP = smoothstep01(elapsed / 1.15);
     const cx = clamp01(ev.targetX / 1080) * 420 + 310;
     const gateW = 220;
     const gateH = 310;
@@ -302,7 +297,7 @@ function renderSingleStageEventBg(
     }
     ctx.restore();
   } else if (ev.kind === "mercy_rain_sprout") {
-    const sproutP = easeOutCubic(clamp01((elapsed - 0.15) / 1.1));
+    const sproutP = smoothstep01((elapsed - 0.15) / 1.1);
     if (sproutP > 0.01) {
       ctx.save();
       ctx.globalAlpha *= smoothstep01(sproutP / 0.15);
@@ -338,7 +333,7 @@ function renderSingleStageEventFg(
   const dur = Math.max(0.9, ev.endSec - ev.startSec);
 
   if (ev.kind === "clouds_part_godray" || ev.kind === "quran_noor_ascend") {
-    const beamIn = easeOutCubic(clamp01((elapsed + 0.08) / 0.65));
+    const beamIn = smoothstep01((elapsed + 0.08) / 0.65);
     const beamOut = 1 - smoothstep01((elapsed - (dur + 0.55)) / 0.6);
     const beamP = beamIn * beamOut;
     if (beamP <= 0.005) return;
@@ -426,7 +421,7 @@ function renderSingleStageEventFg(
       ctx.restore();
     }
   } else if (ev.kind === "mizan_scale_tip") {
-    const enter = easeOutCubic(clamp01((elapsed + 0.1) / 0.45));
+    const enter = smoothstep01((elapsed + 0.1) / 0.45);
     const exitFade = 1 - smoothstep01((elapsed - (dur + 0.9)) / 0.55);
     const alpha = enter * exitFade;
     if (alpha <= 0.005) return;
@@ -485,7 +480,8 @@ function renderSingleStageEventFg(
     }
     ctx.restore();
   } else if (ev.kind === "mercy_rain_sprout") {
-    const rainAlpha = Math.sin(clamp01(elapsed / dur) * Math.PI) * 0.55;
+    const rainBell = Math.sin(clamp01(elapsed / dur) * Math.PI);
+    const rainAlpha = rainBell * rainBell * 0.55;
     const dropSpan = Math.max(120, floorY - 560);
     if (rainAlpha > 0.01) {
       ctx.save();

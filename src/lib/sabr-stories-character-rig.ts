@@ -98,11 +98,6 @@ function smoothstep(t: number): number {
   return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
-function easeOutCubic(t: number): number {
-  const u = 1 - clamp01(t);
-  return 1 - u * u * u;
-}
-
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -665,7 +660,7 @@ function drawGoldDeedStackBesideActor(
   const bh = 40;
   const gap = 8;
   const totalBricks = 9;
-  const dropP = easeOutCubic(clamp01((p - 0.15) / 0.6));
+  const dropP = smoothstep(clamp01((p - 0.15) / 0.6));
 
   const paintStack = (isReflection: boolean) => {
     for (let i = 0; i < totalBricks; i++) {
@@ -673,7 +668,7 @@ function drawGoldDeedStackBesideActor(
       const row = Math.floor(i / cols);
       const bx = stackX + col * (bw + gap);
       let by = groundY - bh - row * (bh + 6);
-      if (i === totalBricks - 1 && !isReflection) {
+      if (i === totalBricks - 1) {
         by -= (1 - dropP) * 58;
       }
 

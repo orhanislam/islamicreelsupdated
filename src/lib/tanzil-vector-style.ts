@@ -231,10 +231,6 @@ function smootherstep(t: number): number {
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
-function easeOutCubic(t: number): number {
-  const u = 1 - clamp01(t);
-  return 1 - u * u * u;
-}
 function easeOutBack(t: number): number {
   const x = clamp01(t);
   const c1 = 1.70158;
@@ -1388,8 +1384,8 @@ export function drawTanzilVectorWorld(
       ctx.arc(mouthX, mouthY, mouthR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Dramatic golden light beam pouring diagonally into the cave as boulder rolls open!
-      const openFactor = 0.25 + 0.75 * easeOutCubic(p);
+      // Dramatic golden light beam pouring diagonally into the cave as boulder rolls open (C2 physical inertia!)
+      const openFactor = 0.25 + 0.75 * smootherstep(p);
       const beamG = ctx.createLinearGradient(mouthX, mouthY - 120, mouthX - 180, groundY + 140);
       beamG.addColorStop(0, `rgba(255, 232, 150, ${0.42 * openFactor})`);
       beamG.addColorStop(0.6, `rgba(245, 198, 92, ${0.18 * openFactor})`);
@@ -1403,8 +1399,8 @@ export function drawTanzilVectorWorld(
       ctx.closePath();
       ctx.fill();
 
-      // Rolling faceted boulder shifting smoothly right as cave opens (or sealing!)
-      const rollShift = lerp(12, 225, easeOutCubic(p));
+      // Rolling faceted boulder shifting smoothly right with C2 heavy inertia as cave opens
+      const rollShift = lerp(12, 225, smootherstep(p));
       const bCx = mouthX + rollShift;
       const bCy = mouthY + 25;
       const bR = 205;
@@ -2195,8 +2191,8 @@ export function drawTanzilGenerosityMeterAndCoins(
   const leftLabel = (opts.leftLabel || "ДАРЕНИЕ").slice(0, 10).toUpperCase();
   const rightLabel = (opts.rightLabel || "БАРАКА").slice(0, 10).toUpperCase();
 
-  const leftPctFloat = easeOutCubic(clamp01(p / 0.85)) * 50;
-  const rightPctFloat = easeOutCubic(clamp01((p - 0.12) / 0.82)) * 100;
+  const leftPctFloat = smootherstep(clamp01(p / 0.85)) * 50;
+  const rightPctFloat = smootherstep(clamp01((p - 0.12) / 0.82)) * 100;
 
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -2286,10 +2282,11 @@ export function drawTanzilGenerosityMeterAndCoins(
   drawMeter(leftMx, meterTopY, leftLabel, leftPctFloat, "#F5C542");
   drawMeter(rightMx, meterTopY, rightLabel, rightPctFloat, "#34D399");
 
-  // Falling animated golden coins with parabolic gravity, tumble foreshortening & zero-pop fade edges
+  // Falling animated golden coins with parabolic gravity, tumble foreshortening & C2 zero-pop fade edges
   for (let i = 0; i < 8; i++) {
     const f = ((localT * 0.95 + i * 0.14) % 1 + 1) % 1;
-    const fadeEdge = Math.pow(Math.sin(f * Math.PI), 0.45);
+    const sinEdge = Math.sin(f * Math.PI);
+    const fadeEdge = sinEdge * sinEdge;
     const isRight = i % 2 === 1;
     const fx = (isRight ? rightMx : leftMx) + Math.sin(i * 3.1 + f * 1.4) * 44;
     const fallCurve = 0.22 * f + 0.78 * f * f;
@@ -2605,9 +2602,9 @@ export function drawTanzilBold2ColorHeadline(
   const topStr = String(headlineTop || "").trim().toUpperCase();
   const accStr = String(headlineAccent || "").trim().toUpperCase();
 
-  const topProg = easeOutCubic(clamp01(localT / 0.36));
+  const topProg = smootherstep(clamp01(localT / 0.36));
   const accProg = easeOutBack(clamp01((localT - 0.08) / 0.44));
-  const subProg = easeOutCubic(clamp01((localT - 0.22) / 0.40));
+  const subProg = smootherstep(clamp01((localT - 0.22) / 0.40));
 
   ctx.save();
   ctx.textBaseline = "middle";

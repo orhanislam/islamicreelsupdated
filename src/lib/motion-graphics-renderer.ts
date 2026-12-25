@@ -1901,13 +1901,9 @@ function drawBelieverWalkingPath(ctx: any, _scene: MotionScenePlan, localT: numb
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Articulated 2-segment legs with C2 quintic knee bend & swing-phase heel lift (0 heel-strike jerk)
-  const smootherHalf = (v: number) => {
-    const c = v <= 0 ? 0 : v >= 1 ? 1 : v;
-    return c * c * c * (c * (c * 6 - 15) + 10);
-  };
-  const leftSwing = smootherHalf(Math.cos(walkPh));
-  const rightSwing = smootherHalf(-Math.cos(walkPh));
+  // Articulated 2-segment legs with C2 quintic knee bend & swing-phase heel lift (0% heel-strike/toe-off kink!)
+  const leftSwing = smooth01(Math.max(0, Math.cos(walkPh)));
+  const rightSwing = smooth01(Math.max(0, -Math.cos(walkPh)));
   const lKneeX = -10 + stride * 14;
   const lKneeY = -22 - leftSwing * 5;
   const lFootX = -10 + stride * 24;
@@ -3941,13 +3937,9 @@ function drawArticulated2DCharacter(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Articulated 2-segment Back & Front Legs with C2 quintic knee flex & swing heel lift (0 heel-strike jerk)
-  const smootherHalf = (v: number) => {
-    const c = v <= 0 ? 0 : v >= 1 ? 1 : v;
-    return c * c * c * (c * (c * 6 - 15) + 10);
-  };
-  const backSwing = smootherHalf(-Math.cos(walkPhase)) * blend;
-  const frontSwing = smootherHalf(Math.cos(walkPhase)) * blend;
+  // Articulated 2-segment Back & Front Legs with C2 quintic knee flex & swing heel lift (0% heel-strike/toe-off kink!)
+  const backSwing = smooth01(Math.max(0, -Math.cos(walkPhase))) * blend;
+  const frontSwing = smooth01(Math.max(0, Math.cos(walkPhase))) * blend;
   const backKneeX = -6 - stride * 11 + backSwing * 6;
   const backKneeY = -28 - backSwing * 5;
   const backFootX = -6 - stride * 24;
