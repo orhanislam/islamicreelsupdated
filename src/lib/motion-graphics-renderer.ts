@@ -1907,17 +1907,17 @@ function drawBelieverWalkingPath(ctx: any, _scene: MotionScenePlan, localT: numb
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Articulated 2-segment legs with C∞ smooth knee flex & swing-phase heel lift (zero cos=0 C0 kink!)
+  // Articulated 2-segment legs with C∞ smooth knee flex & swing-phase heel lift (0% heel-strike/toe-off kink!)
   const leftSwing = smoothHalfWave(Math.cos(walkPh));
   const rightSwing = smoothHalfWave(-Math.cos(walkPh));
   const lKneeX = -10 + stride * 14;
   const lKneeY = -22 - leftSwing * 5;
   const lFootX = -10 + stride * 24;
-  const lFootY = 6 - leftSwing * leftSwing * 8;
+  const lFootY = 6 - leftSwing * 8;
   const rKneeX = 10 - stride * 14;
   const rKneeY = -22 - rightSwing * 5;
   const rFootX = 10 - stride * 24;
-  const rFootY = 6 - rightSwing * rightSwing * 8;
+  const rFootY = 6 - rightSwing * 8;
 
   ctx.lineWidth = 14;
   ctx.beginPath();
@@ -3981,18 +3981,18 @@ function drawArticulated2DCharacter(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Articulated 2-segment Back & Front Legs with C∞ smooth knee flex & swing heel lift (zero cos=0 C0 kink!)
+  // Articulated 2-segment Back & Front Legs with C∞ smooth knee flex & swing heel lift (0% heel-strike/toe-off kink!)
   const backSwing = smoothHalfWave(-Math.cos(walkPhase)) * blend;
   const frontSwing = smoothHalfWave(Math.cos(walkPhase)) * blend;
   const backKneeX = -6 - stride * 11 + backSwing * 6;
   const backKneeY = -28 - backSwing * 5;
   const backFootX = -6 - stride * 24;
-  const backFootY = -4 - backSwing * backSwing * 9;
+  const backFootY = -4 - backSwing * 9;
 
   const frontKneeX = 6 + stride * 11 + frontSwing * 6;
   const frontKneeY = -28 - frontSwing * 5;
   const frontFootX = 6 + stride * 24;
-  const frontFootY = -4 - frontSwing * frontSwing * 9;
+  const frontFootY = -4 - frontSwing * 9;
 
   ctx.lineWidth = 13;
   ctx.beginPath();

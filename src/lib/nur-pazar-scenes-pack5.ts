@@ -425,14 +425,16 @@ export function drawNurCinemaPack5Scene(
     ctx.fillStyle = outSky;
     ctx.fillRect(95, 510, W - 190, 520);
 
-    const shift = (tSec * 190) % 480;
+    const shift = (((tSec * 190) % 480) + 480) % 480;
     ctx.fillStyle = "#2C5282";
     ctx.beginPath();
-    ctx.moveTo(95, 910);
-    for (let x = 60; x <= W + 480; x += 120) {
-      ctx.lineTo(x - shift, 740 + ((x / 120) % 2) * 110);
+    ctx.moveTo(-480, 910);
+    for (let i = -2; i <= 14; i++) {
+      const px = i * 120 - shift;
+      const parity = ((i % 2) + 2) % 2;
+      ctx.lineTo(px, 740 + parity * 110);
     }
-    ctx.lineTo(W, 910);
+    ctx.lineTo(W + 480, 910);
     ctx.closePath();
     ctx.fill();
 

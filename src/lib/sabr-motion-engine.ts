@@ -409,8 +409,9 @@ export function plantWalkFeet(rig: PoseRig, loco: LocomotionSample, scale: numbe
       (t3 - 2 * t2 + t) * m +
       (-2 * t3 + 3 * t2) * x1 +
       (t3 - t2) * m;
-    const sn = Math.sin(Math.PI * t);
-    return { x, y: -lift * sn * sn };
+    // C2 symmetric quintic bell 64*t^3*(1-t)^3: y=y'=y''=0 at toe-off & heel-strike with minimal apex curvature!
+    const b = t * (1 - t);
+    return { x, y: -lift * 64 * b * b * b };
   };
 
   const solve = (hipOffX: number, gait: { x: number; y: number }, hip0: number, knee0: number) => {

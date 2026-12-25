@@ -44,9 +44,14 @@ const easeInOut = (t: number) => {
   const x = clamp01(t);
   return x * x * x * (x * (x * 6 - 15) + 10);
 };
-const easeOut = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
+/** C2 quintic ease-out deceleration (zero velocity & acceleration at settle). */
+const easeOut = (t: number) => {
+  const inv = 1 - clamp01(t);
+  return 1 - inv * inv * inv * inv * inv;
+};
 // C∞ smooth positive rectifier (eliminates Math.max(0, x) and Math.abs(x) V-cusp kinks!)
 const softPos = (v: number, eps = 0.14) => 0.5 * (v + Math.hypot(v, eps) - eps);
+const smoothPos = softPos;
 // C∞ smooth floor cushion (eliminates abrupt Math.min ground contact velocity kink!)
 const softMin = (a: number, b: number, k = 3.5) =>
   0.5 * (a + b - Math.hypot(a - b, k));
@@ -246,23 +251,29 @@ const RIG_HUNCHED: SvgPoseRig = {
 function makeWalkRig(phase: number, opts?: { carry?: boolean; climb?: boolean; hunched?: boolean }): SvgPoseRig {
   const s = Math.sin(phase);
   const c = Math.cos(phase);
-  const doubleFreq = 0.5 * (1 - Math.cos(2 * phase)); // C∞ double-frequency gait bounce (0 V-cusps!)
-  const armLag = Math.sin(phase - 0.28); // Natural forearm follow-through lag
-  const leanRhythm = Math.sin(2 * phase - 0.35) * 0.026;
+  const sArmLag = Math.sin(phase - 0.32);
+  // C∞ double-frequency stride bounce (eliminates Math.abs(Math.cos) V-cusp velocity bounce!)
+  const strideBounce = 0.5 * (1 - Math.cos(2 * phase));
+  const leanRhythm = Math.sin(2 * phase - 0.35) * 0.024;
+  const baseLean = (opts?.hunched ? 0.46 : 0.09) + (opts?.climb ? 0.14 : 0);
+  const baseHead = opts?.hunched ? 0.32 : -0.03;
   return {
-    pelvisDrop: doubleFreq * 7.5 + (opts?.hunched ? 14 : 0),
-    pelvisShiftX: s * 2.4,
-    torsoLean: (opts?.hunched ? 0.46 : 0.09) + (opts?.climb ? 0.14 : 0) + leanRhythm,
-    headTilt: (opts?.hunched ? 0.32 : -0.03) - leanRhythm * 0.65,
+    pelvisDrop: strideBounce * 7.5 + (opts?.hunched ? 14 : 0),
+    pelvisShiftX: s * 3.0,
+    torsoLean: baseLean + leanRhythm,
+    headTilt: baseHead - leanRhythm * 0.7,
     lHip: -s * 0.44 + (opts?.climb ? 0.22 : 0.04),
-    lKnee: 0.06 + softPos(-c, 0.16) * 0.72 + softPos(c, 0.16) * 0.18 + (opts?.climb ? 0.32 : 0),
+    // C∞ asymmetric swing-vs-stance knee flexion (eliminates ternary slope kink at c = 0!)
+    lKnee: 0.06 + smoothPos(-c, 0.16) * 0.72 + smoothPos(c, 0.16) * 0.18 + (opts?.climb ? 0.32 : 0),
     rHip: s * 0.44 + (opts?.climb ? 0.22 : 0.04),
-    rKnee: 0.06 + softPos(c, 0.16) * 0.72 + softPos(-c, 0.16) * 0.18 + (opts?.climb ? 0.32 : 0),
+    rKnee: 0.06 + smoothPos(c, 0.16) * 0.72 + smoothPos(-c, 0.16) * 0.18 + (opts?.climb ? 0.32 : 0),
     lShoulder: opts?.hunched ? 0.55 : s * 0.42,
-    lElbow: opts?.hunched ? 1.32 : 0.32 + softPos(armLag, 0.16) * 0.34,
-    rShoulder: opts?.carry ? 1.18 : opts?.hunched ? 0.76 : -s * 0.42,
-    rElbow: opts?.carry ? 0.42 : opts?.hunched ? 1.38 : 0.34 + softPos(-armLag, 0.16) * 0.34,
-    robeFlare: 0.16 + doubleFreq * 0.32,
+    // Phase-lagged C∞ forearm whip (eliminates Math.max(0, s) velocity kink!)
+    lElbow: opts?.hunched ? 1.32 : 0.32 + softPos(sArmLag, 0.16) * 0.34,
+    rShoulder: opts?.carry ? 1.18 + strideBounce * 0.035 : opts?.hunched ? 0.76 : -s * 0.42,
+    rElbow: opts?.carry ? 0.42 - strideBounce * 0.025 : opts?.hunched ? 1.38 : 0.34 + softPos(-sArmLag, 0.16) * 0.34,
+    // C∞ double-frequency cloth hem billow (eliminates Math.abs(Math.sin) V-cusp jerk!)
+    robeFlare: 0.16 + strideBounce * 0.32,
   };
 }
 
@@ -296,9 +307,22 @@ function poseNameToRig(pose: Flat2DPersonPose, phase: number): SvgPoseRig {
     case "sujood":
       return RIG_SUJOOD;
     case "sit_read":
-      return { ...RIG_SIT_READ, torsoLean: RIG_SIT_READ.torsoLean + Math.sin(phase * 1.4) * 0.05 };
-    case "dua":
-      return { ...RIG_DUA, rShoulder: RIG_DUA.rShoulder + Math.sin(phase) * 0.05 };
+      return {
+        ...RIG_SIT_READ,
+        torsoLean: RIG_SIT_READ.torsoLean + Math.sin(phase * 1.4) * 0.05,
+        headTilt: RIG_SIT_READ.headTilt + Math.sin(phase * 1.4 - 0.35) * 0.032,
+      };
+    case "dua": {
+      const sway = Math.sin(phase) * 0.055;
+      const swayLag = Math.sin(phase - 0.35) * 0.04;
+      return {
+        ...RIG_DUA,
+        lShoulder: RIG_DUA.lShoulder + sway * 0.85,
+        rShoulder: RIG_DUA.rShoulder + sway,
+        lElbow: RIG_DUA.lElbow + swayLag,
+        rElbow: RIG_DUA.rElbow + swayLag,
+      };
+    }
     case "raise_arms":
       return RIG_VICTORY;
     case "give":
@@ -309,7 +333,15 @@ function poseNameToRig(pose: Flat2DPersonPose, phase: number): SvgPoseRig {
       return RIG_SHIELD;
     case "talk": {
       const g = Math.sin(phase * 2.2) * 0.32;
-      return { ...RIG_IDLE, torsoLean: 0.08, rShoulder: 0.78 + g, rElbow: 0.85 - g * 0.3 };
+      const gLag = Math.sin(phase * 2.2 - 0.36) * 0.24;
+      return {
+        ...RIG_IDLE,
+        torsoLean: 0.08 + g * 0.08,
+        headTilt: -g * 0.09,
+        rShoulder: 0.78 + g,
+        rElbow: 0.85 - gLag * 0.45,
+        lShoulder: -0.14 - g * 0.18,
+      };
     }
     case "idle":
     default:
@@ -789,39 +821,38 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             {[0, 1].map((w) => {
               const startP = w === 0 ? 0.22 : 0.54;
               const u = clamp01((p - startP) / 0.26);
-              if (u <= 0.01 || u >= 0.99) return null;
+              if (u <= 0.005 || u >= 0.995) return null;
               const hitX = skMain.rHand.x + curFacing * 56;
               const hitY = skMain.rHand.y - 18 + w * 28;
-              if (u < 0.48) {
-                const inU = u / 0.48;
-                const flightU = inU * (0.45 + 0.55 * inU); // smooth accelerating flight
-                const sx = lerp(hitX + curFacing * 360, hitX, flightU);
-                const sy = lerp(hitY - 90, hitY, flightU);
-                const arrowFade = easeInOut(clamp01(inU / 0.14)) * (1 - easeInOut(clamp01((inU - 0.88) / 0.12)));
-                return (
-                  <line
-                    key={w}
-                    x1={sx + curFacing * 55}
-                    y1={sy - 14}
-                    x2={sx}
-                    y2={sy}
-                    stroke="#94A3B8"
-                    strokeWidth={5}
-                    strokeLinecap="round"
-                    opacity={arrowFade * 0.88}
-                  />
-                );
-              }
-              const outU = (u - 0.48) / 0.52;
-              const sparkAttack = easeInOut(clamp01(outU / 0.14));
-              const sparkDecay = 1 - easeInOut(outU);
-              const sparkOp = sparkAttack * sparkDecay * 0.94;
-              const spreadU = easeOut(outU);
+              const inU = clamp01(u / 0.48);
+              const flightU = inU * (0.45 + 0.55 * inU);
+              const boltOp = easeInOut(clamp01(u / 0.10)) * (1 - easeInOut(clamp01((u - 0.40) / 0.12))) * 0.88;
+              const outU = clamp01((u - 0.46) / 0.54);
+              const outEase = easeOut(outU);
+              const burstOp = easeInOut(clamp01((u - 0.44) / 0.09)) * (1 - easeInOut(clamp01((u - 0.56) / 0.44))) * 0.92;
+              const sx = lerp(hitX + curFacing * 360, hitX, flightU);
+              const sy = lerp(hitY - 90, hitY, flightU);
               return (
-                <g key={w} opacity={sparkOp}>
-                  <circle cx={hitX} cy={hitY} r={14 + spreadU * 58} fill="none" stroke={rim} strokeWidth={3.5} />
-                  <line x1={hitX} y1={hitY} x2={hitX + curFacing * (40 + spreadU * 140)} y2={hitY - (30 + spreadU * 110)} stroke={rim} strokeWidth={4} strokeLinecap="round" />
-                  <line x1={hitX} y1={hitY} x2={hitX + curFacing * (30 + spreadU * 120)} y2={hitY + (35 + spreadU * 95)} stroke={rim} strokeWidth={3.5} strokeLinecap="round" />
+                <g key={w}>
+                  {boltOp > 0.005 && (
+                    <line
+                      x1={sx + curFacing * 55}
+                      y1={sy - 14}
+                      x2={sx}
+                      y2={sy}
+                      stroke="#94A3B8"
+                      strokeWidth={5}
+                      strokeLinecap="round"
+                      opacity={boltOp}
+                    />
+                  )}
+                  {burstOp > 0.005 && (
+                    <g opacity={burstOp}>
+                      <circle cx={hitX} cy={hitY} r={14 + outEase * 58} fill="none" stroke={rim} strokeWidth={3.5} />
+                      <line x1={hitX} y1={hitY} x2={hitX + curFacing * (40 + outEase * 140)} y2={hitY - (30 + outEase * 110)} stroke={rim} strokeWidth={4} strokeLinecap="round" />
+                      <line x1={hitX} y1={hitY} x2={hitX + curFacing * (30 + outEase * 120)} y2={hitY + (35 + outEase * 95)} stroke={rim} strokeWidth={3.5} strokeLinecap="round" />
+                    </g>
+                  )}
                 </g>
               );
             })}

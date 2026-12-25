@@ -59,6 +59,12 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
+/** C2 quintic smootherstep: zero velocity & zero acceleration at endpoints for silky 60fps transitions. */
+function smoother01(v: number): number {
+  const x = clamp01(v);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -432,7 +438,7 @@ function evaluateGsapRig(beat: TikTokCinemaBeat, p: number): ScrubbedRigState {
       tl.fromTo(
         state,
         { camZoom: 1.0, camPanX: -14, camPanY: 10 },
-        { camZoom: 1.085, camPanX: 14, camPanY: -12, duration: 1, ease: "sine.inOut" },
+        { camZoom: 1.085, camPanX: 14, camPanY: -12, duration: 1, ease: "power3.inOut" },
         0,
       );
       break;
@@ -440,7 +446,7 @@ function evaluateGsapRig(beat: TikTokCinemaBeat, p: number): ScrubbedRigState {
       tl.fromTo(
         state,
         { camZoom: 1.04, camPanX: -42, camPanY: 0 },
-        { camZoom: 1.06, camPanX: 42, camPanY: -8, duration: 1, ease: "power1.inOut" },
+        { camZoom: 1.06, camPanX: 42, camPanY: -8, duration: 1, ease: "power3.inOut" },
         0,
       );
       break;
@@ -448,7 +454,7 @@ function evaluateGsapRig(beat: TikTokCinemaBeat, p: number): ScrubbedRigState {
       tl.fromTo(
         state,
         { camZoom: 1.04, camPanX: 42, camPanY: 0 },
-        { camZoom: 1.06, camPanX: -42, camPanY: -8, duration: 1, ease: "power1.inOut" },
+        { camZoom: 1.06, camPanX: -42, camPanY: -8, duration: 1, ease: "power3.inOut" },
         0,
       );
       break;
@@ -456,7 +462,7 @@ function evaluateGsapRig(beat: TikTokCinemaBeat, p: number): ScrubbedRigState {
       tl.fromTo(
         state,
         { camZoom: 1.02, camPanX: 0, camPanY: 36 },
-        { camZoom: 1.075, camPanX: 0, camPanY: -28, duration: 1, ease: "power2.out" },
+        { camZoom: 1.075, camPanX: 0, camPanY: -28, duration: 1, ease: "power3.inOut" },
         0,
       );
       break;
@@ -464,7 +470,7 @@ function evaluateGsapRig(beat: TikTokCinemaBeat, p: number): ScrubbedRigState {
       tl.fromTo(
         state,
         { camZoom: 1.1, camPanX: 10, camPanY: -14 },
-        { camZoom: 1.0, camPanX: -10, camPanY: 8, duration: 1, ease: "power2.out" },
+        { camZoom: 1.0, camPanX: -10, camPanY: 8, duration: 1, ease: "power3.inOut" },
         0,
       );
       break;
@@ -472,7 +478,7 @@ function evaluateGsapRig(beat: TikTokCinemaBeat, p: number): ScrubbedRigState {
       tl.fromTo(
         state,
         { camZoom: 1.01, camPanX: -28, camPanY: 6 },
-        { camZoom: 1.09, camPanX: 22, camPanY: -10, duration: 1, ease: "power2.inOut" },
+        { camZoom: 1.09, camPanX: 22, camPanY: -10, duration: 1, ease: "power3.inOut" },
         0,
       );
       break;
@@ -481,7 +487,7 @@ function evaluateGsapRig(beat: TikTokCinemaBeat, p: number): ScrubbedRigState {
   tl.fromTo(
     state,
     { reveal01: 0, rayStrength: 0.35 },
-    { reveal01: 1, rayStrength: 1.0, duration: 0.85, ease: "power2.out" },
+    { reveal01: 1, rayStrength: 1.0, duration: 0.85, ease: "power3.out" },
     0,
   );
   tl.fromTo(
@@ -726,22 +732,26 @@ function drawSimplexClouds(
           ? oklchMix(pal.skyMid, pal.farHorizon, 0.55)
           : oklchMix(pal.farHorizon, pal.nearArchitecture, 0.5);
 
+    const cloudSpan = W + 760;
     for (let i = -1; i < 9; i++) {
-      const cx = ((i * 175 + speed + layer * 65) % 1560) - 220 - parX;
+      const uX = ((((i * 204 + speed + layer * 65 - parX) % cloudSpan) + cloudSpan) % cloudSpan) / cloudSpan;
+      const cx = uX * cloudSpan - 380;
+      const edgeFade = smoother01(uX / 0.14) * smoother01((1 - uX) / 0.14);
       const n = fbm2D(i * 0.7 + layer * 3.1, tSec * 0.05, 3);
       const cy = baseY + n * 44;
       let gapScale = 1;
       if (partingGapAtLight) {
         const dist = Math.hypot(cx - lx, (cy - ly) * 1.35);
-        gapScale = clamp01((dist - 95 * rig.reveal01) / 210);
+        gapScale = smoother01((dist - 95 * rig.reveal01) / 210);
       }
-      if (gapScale < 0.08) continue;
+      const effScale = gapScale * edgeFade;
+      if (effScale < 0.02) continue;
 
-      const rad = (145 + (i % 3) * 48) * density * (0.65 + 0.35 * gapScale);
-      // Soft feathered volumetric cloud puffs (zero hard oval seams!)
+      const rad = (145 + (Math.abs(i) % 3) * 48) * density * (0.65 + 0.35 * gapScale);
+      // Soft feathered volumetric cloud puffs (zero hard oval seams, zero edge wrap pop!)
       const puff = ctx.createRadialGradient(cx, cy - rad * 0.18, rad * 0.08, cx, cy, rad);
-      puff.addColorStop(0, hexAlpha(oklchMix(cloudFill, pal.specularHighlight, 0.22), 0.62 * gapScale));
-      puff.addColorStop(0.52, hexAlpha(cloudFill, 0.45 * gapScale));
+      puff.addColorStop(0, hexAlpha(oklchMix(cloudFill, pal.specularHighlight, 0.22), 0.62 * effScale));
+      puff.addColorStop(0.52, hexAlpha(cloudFill, 0.45 * effScale));
       puff.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = puff;
       ctx.save();
@@ -1334,23 +1344,25 @@ function renderSceneRainStormMercy(
   // 3 Depth Planes of Live Diagonal Rain Streaks + Expanding Wet Ground Ripples!
   const pal = beat.palette;
   ctx.save();
-  const rainSpeedBoost = 1 + rainCue * 0.35;
+  // Keep rain fall velocity constant (never multiply tSec by time-varying rainCue — avoids phase-whiplash/reverse rain!)
+  // Express rain_burst cue cleanly via streak elongation, alpha intensity, and smooth fade-in of extra rain streaks.
   const rainAlphaBoost = 1 + rainCue * 0.45;
   const rainPlanes = [
-    { baseCount: 110, extraCount: 35, speed: 1250 * rainSpeedBoost, len: 34 + rainCue * 14, width: 1.1, alpha: Math.min(0.95, 0.22 * rainAlphaBoost) },
-    { baseCount: 75, extraCount: 28, speed: 1780 * rainSpeedBoost, len: 56 + rainCue * 18, width: 1.8, alpha: Math.min(0.95, 0.42 * rainAlphaBoost) },
-    { baseCount: 28, extraCount: 14, speed: 2350 * rainSpeedBoost, len: 88 + rainCue * 22, width: 2.6, alpha: Math.min(0.95, 0.58 * rainAlphaBoost) },
+    { baseCount: 110, extraCount: 35, speed: 1250, len: 34 + rainCue * 16, width: 1.1, alpha: Math.min(0.95, 0.22 * rainAlphaBoost) },
+    { baseCount: 75, extraCount: 28, speed: 1780, len: 56 + rainCue * 22, width: 1.8, alpha: Math.min(0.95, 0.42 * rainAlphaBoost) },
+    { baseCount: 28, extraCount: 14, speed: 2350, len: 88 + rainCue * 28, width: 2.6, alpha: Math.min(0.95, 0.58 * rainAlphaBoost) },
   ];
   const slantX = -0.18;
+  const rainSpanY = 2120;
   const drawRainRange = (rp: (typeof rainPlanes)[number], startIdx: number, endIdx: number, alpha: number) => {
-    if (alpha <= 0.002 || endIdx <= startIdx) return;
+    if (alpha <= 0.004 || endIdx <= startIdx) return;
     ctx.strokeStyle = hexAlpha(pal.specularHighlight, alpha);
     ctx.lineWidth = rp.width;
     ctx.beginPath();
     for (let i = startIdx; i < endIdx; i++) {
       const seedX = (i * 293 + 67) % 1280;
       const seedY = (i * 419 + 113) % 1980;
-      const y = ((((seedY + tSec * rp.speed) % 2040) + 2040) % 2040) - 80;
+      const y = ((((seedY + tSec * rp.speed) % rainSpanY) + rainSpanY) % rainSpanY) - 120;
       const x = ((seedX + y * slantX - rig.camPanX * 0.4) % 1240 + 1240) % 1240 - 80;
       ctx.moveTo(x, y);
       ctx.lineTo(x + rp.len * slantX, y + rp.len);
@@ -1359,8 +1371,8 @@ function renderSceneRainStormMercy(
   };
   for (const rp of rainPlanes) {
     drawRainRange(rp, 0, rp.baseCount, rp.alpha);
-    // Smoothly fade extra storm drops by rainCue instead of discrete Math.round(rainCue * N) popping!
-    drawRainRange(rp, rp.baseCount, rp.baseCount + rp.extraCount, rp.alpha * Math.max(0, Math.min(1, rainCue)));
+    // Smoothly fade extra storm drops by C2 smoother01(rainCue) instead of discrete Math.round(rainCue * N) popping!
+    drawRainRange(rp, rp.baseCount, rp.baseCount + rp.extraCount, rp.alpha * smoother01(rainCue));
   }
 
   // Live Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`) with smooth sine bloom
@@ -1628,10 +1640,10 @@ function renderSceneReadingBookSanctuary(
   drawPageSide(-1);
   drawPageSide(1);
 
-  // LIVE 3D BEZIER PAGE TURN (cycles smoothly every 2.2s with smooth lift/settle opacity = 0% wrap teleport!)
+  // LIVE 3D BEZIER PAGE TURN (C2 quintic curl + smooth C2 lift/settle opacity = 0% kink or wrap pop!)
   const turnCycle = (((tSec * 0.46 + pageTurnCue * 0.35 + bookOpenCue * 0.14) % 1) + 1) % 1;
-  const curlEase = gsap.parseEase("power2.inOut")(turnCycle);
-  const liftEnv = Math.min(1, turnCycle / 0.1) * Math.min(1, (1 - turnCycle) / 0.1);
+  const curlEase = smoother01(turnCycle);
+  const liftEnv = smoother01(turnCycle / 0.12) * smoother01((1 - turnCycle) / 0.12);
   // Angle sweeps from right page (0) over spine (0.5) to left page (1.0)
   const theta = curlEase * Math.PI;
   const tipX = Math.cos(theta) * 156;
@@ -1698,17 +1710,17 @@ function renderSceneEpicHalalBattle(
   drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
   drawParallaxRidges(ctx, beat, rig, { mode: "canyon", seedOffset: 4.2 }, tSec);
 
-  // Bounded billowing `simplex-noise` battlefield smoke across horizon (sine-enveloped span = 0% wrap pop!)
+  // Bounded billowing `simplex-noise` battlefield smoke across horizon (padded off-screen wrap + edge fade = 0% pop!)
   const pal = beat.palette;
-  const smokeSpan = 1480;
+  const smokeSpan = W + 640;
   for (let s = 0; s < 2; s++) {
-    const u = ((((s * 740 + tSec * 52) % smokeSpan) + smokeSpan) % smokeSpan) / smokeSpan;
-    const sx = u * smokeSpan - 200 - rig.camPanX * 0.4;
+    const uX = ((((s * 680 + tSec * 52 - rig.camPanX * 0.4) % smokeSpan) + smokeSpan) % smokeSpan) / smokeSpan;
+    const sx = uX * smokeSpan - 320;
+    const smokeFade = Math.sin(uX * Math.PI);
     const sy = beat.horizonY - 90 + fbm2D(s * 1.3, tSec * 0.2, 2) * 50;
     const sr = 115 + s * 35;
-    const smokeEnv = Math.sin(u * Math.PI);
     const smGrad = ctx.createRadialGradient(sx, sy, 12, sx, sy, sr);
-    smGrad.addColorStop(0, hexAlpha(pal.skyHorizon, 0.38 * smokeEnv));
+    smGrad.addColorStop(0, hexAlpha(pal.skyHorizon, 0.38 * smokeFade));
     smGrad.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = smGrad;
     ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
@@ -1944,12 +1956,13 @@ function renderRemainingWorlds(
   if (sid === "scene_ocean_tempest_ark") {
     const waterCue = cueEnvelope(beat.cues, "water_ripple", tSec);
     // Dramatic ribbed wooden ark hull + twin sails + cabin lantern over whitecap wave swells!
+    // Keep noise frequency constant (avoid tSec * waterCue phase-whiplash!) and modulate heave/roll amplitude cleanly.
     const shipX = cx;
-    const shipWave = fbm2D(shipX * 0.004, tSec * (0.85 + waterCue * 0.35), 3) * (34 + waterCue * 12);
+    const shipWave = fbm2D(shipX * 0.004, tSec * 0.85, 3) * (34 + waterCue * 14);
     const shipY = hy - 14 + shipWave;
     ctx.save();
     ctx.translate(shipX, shipY);
-    ctx.rotate(Math.sin(tSec * 1.9) * 0.095);
+    ctx.rotate(Math.sin(tSec * 1.9) * (0.095 + waterCue * 0.025));
 
     // Ornate carved wooden hull with bevel gradient & deck ribs
     const hullG = ctx.createLinearGradient(0, -82, 0, -8);
@@ -2100,10 +2113,11 @@ function renderRemainingWorlds(
     ctx.fillRect(cx - magmaR, hy + 110 - magmaR, magmaR * 2, magmaR * 2);
 
     ctx.save();
+    // Keep flame fbm drift speed constant (avoid tSec * flameCue phase-whiplash!) and express flare via height/glow.
     const flameLayers = [
-      { col: "#991B1B", h: 375 + flameCue * 95, speed: 2.1 + flameCue * 0.7, alpha: 0.9 },
-      { col: "#EA580C", h: 280 + flameCue * 75, speed: 2.9 + flameCue * 0.8, alpha: 0.86 },
-      { col: "#FACC15", h: 175 + flameCue * 55, speed: 3.7 + flameCue * 0.9, alpha: 0.84 },
+      { col: "#991B1B", h: 375 + flameCue * 95, speed: 2.1, alpha: 0.9 },
+      { col: "#EA580C", h: 280 + flameCue * 75, speed: 2.9, alpha: 0.86 },
+      { col: "#FACC15", h: 175 + flameCue * 55, speed: 3.7, alpha: 0.84 },
     ];
     for (const fl of flameLayers) {
       ctx.fillStyle = hexAlpha(fl.col, fl.alpha);
@@ -2145,11 +2159,11 @@ function renderRemainingWorlds(
     ctx.stroke();
 
     for (let e = 0; e < 32; e++) {
-      const xPhase = ((((e * 179 + Math.sin(tSec * 2.2 + e) * 52) % 1020) + 1020) % 1020) / 1020;
+      const baseX = 82 + ((e * 179) % 916);
+      const ex = baseX + Math.sin(tSec * 2.2 + e) * 44;
       const yPhase = ((((tSec * (155 + (e % 5) * 35) + e * 97) % 760) + 760) % 760) / 760;
-      const ex = xPhase * 1020 + 30;
       const ey = hy + 55 - yPhase * 760;
-      const fade = Math.sin(xPhase * Math.PI) * Math.sin(yPhase * Math.PI);
+      const fade = Math.sin(yPhase * Math.PI);
       ctx.fillStyle = hexAlpha("#FEF08A", 0.85 * fade);
       ctx.beginPath();
       ctx.arc(ex, ey, 2 + (e % 3) * 1.4, 0, Math.PI * 2);
@@ -2827,8 +2841,8 @@ function drawPhoneVsQuranStage(ctx: any, cx: number, groundY: number, p: number)
   ctx.fillStyle = floor;
   ctx.fillRect(0, groundY, W, H - groundY);
 
-  // Cold blue smartphone glow on left (dims as character turns away)
-  const phoneDim = 1 - clamp01((p - 0.35) / 0.35) * 0.7;
+  // Cold blue smartphone glow on left (dims smoothly with C2 quintic easing as character turns away)
+  const phoneDim = 1 - smoother01((p - 0.35) / 0.35) * 0.7;
   ctx.save();
   ctx.globalAlpha = phoneDim;
   const pGlow = ctx.createRadialGradient(cx - 210, groundY - 95, 6, cx - 210, groundY - 95, 165);
@@ -3165,7 +3179,7 @@ function renderSabrSafiSpecializedWorld(
         showBulbStarburst: false,
       });
       const carX = cx + 105;
-      const domeP = clamp01((p - 0.62) / 0.35);
+      const domeP = smoother01((p - 0.62) / 0.35);
       drawSabrSafarCarAndWetRoad(ctx, carX, hy, tSec, domeP);
       renderSabrSafiChoreography({
         ctx,
@@ -3245,7 +3259,8 @@ function renderSabrSafiSpecializedWorld(
         lightX: cx + 15,
         lightY: 440,
         groundY: hy,
-        showSpotlightCone: clamp01((p - 0.45) / 0.35) > 0.05,
+        showSpotlightCone: true,
+        spotlightOpacity: smoother01((p - 0.45) / 0.35),
         showBulbStarburst: false,
       });
       drawSafiPainterlyMistFloor(ctx, hy, tSec, "silver_mist");
