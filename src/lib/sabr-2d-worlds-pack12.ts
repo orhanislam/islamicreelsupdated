@@ -1290,9 +1290,13 @@ export function renderSabr2DPack12World(
       ctx.fill();
     }
 
-    // Concentric ripple ring in lower bowl synced to drops (smooth onset & decay)
+    // Concentric ripple ring in lower bowl synced to drops (C2 quintic onset & decay = 0% derivative pop)
     const rip = (tSec * 0.85) - Math.floor(tSec * 0.85);
-    const ripAlpha = Math.sin(Math.min(1, rip / 0.14) * Math.PI * 0.5) * (1 - rip);
+    const ripIn = Math.max(0, Math.min(1, rip / 0.16));
+    const ripOut = Math.max(0, Math.min(1, (rip - 0.16) / 0.84));
+    const ripAlpha =
+      ripIn * ripIn * ripIn * (ripIn * (ripIn * 6 - 15) + 10) *
+      (1 - ripOut * ripOut * ripOut * (ripOut * (ripOut * 6 - 15) + 10));
     ctx.strokeStyle = `rgba(224, 242, 254, ${ripAlpha.toFixed(3)})`;
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -1392,8 +1396,10 @@ export function renderSabr2DPack12World(
       ctx.stroke();
     }
 
-    // Woven emerald tapestry rising smoothly from bottom bar as shuttle passes back & forth
-    const weaveY = 1520 - (0.35 + progress01 * 0.52) * 860;
+    // Woven emerald tapestry rising with C2 quintic easing from bottom bar as shuttle passes back & forth
+    const uWeave = Math.max(0, Math.min(1, progress01));
+    const smoothWeave = uWeave * uWeave * uWeave * (uWeave * (uWeave * 6 - 15) + 10);
+    const weaveY = 1520 - (0.35 + smoothWeave * 0.52) * 860;
     ctx.fillStyle = "#065F46";
     ctx.fillRect(190, weaveY, W - 380, 1540 - weaveY);
     ctx.strokeStyle = "#FACC15";
@@ -1438,7 +1444,8 @@ export function renderSabr2DPack12World(
     ctx.save();
     const cx = W * 0.5;
     const archY = 1220;
-    const lock01 = Math.min(1, progress01 * 1.15);
+    const uLock = Math.max(0, Math.min(1, progress01 * 1.15));
+    const lock01 = uLock * uLock * uLock * (uLock * (uLock * 6 - 15) + 10);
 
     // Radiant golden union halo behind arch crown
     const haloR = (160 + lock01 * 150) * pulse;
@@ -1592,10 +1599,12 @@ export function renderSabr2DPack12World(
     ctx.fillRect(cx + 201, 760, 34, wellTopY - 760);
     ctx.fillRect(cx - 260, 745, 520, 38);
 
-    // Rotating wooden pulley wheel
+    // Rotating wooden pulley wheel & C2 quintic bucket lift with gentle physical rope sway
+    const uLift = Math.max(0, Math.min(1, progress01));
+    const smoothLift = uLift * uLift * uLift * (uLift * (uLift * 6 - 15) + 10);
     ctx.save();
     ctx.translate(cx, 815);
-    ctx.rotate(progress01 * Math.PI * 3);
+    ctx.rotate(smoothLift * Math.PI * 3);
     ctx.strokeStyle = "#D97706";
     ctx.lineWidth = 10;
     ctx.beginPath();
@@ -1609,35 +1618,38 @@ export function renderSabr2DPack12World(
     ctx.stroke();
     ctx.restore();
 
-    // Taut braided hemp rope lifting brimming cedar bucket smoothly upward
-    const bucketY = 1280 - progress01 * 270;
+    // Taut braided hemp rope lifting brimming cedar bucket smoothly upward with pendulum sway
+    const bucketY = 1280 - smoothLift * 270;
+    const bucketSwayX = Math.sin(tSec * 1.9) * (9 + (1 - smoothLift) * 6);
+    const bx = cx + bucketSwayX;
     ctx.strokeStyle = "#E6C79C";
     ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.moveTo(cx, 862);
-    ctx.lineTo(cx, bucketY - 40);
+    ctx.lineTo(bx, bucketY - 40);
     ctx.stroke();
 
     // Cedar stave bucket with shimmering crystalline water brim & sparkling droplets
     ctx.fillStyle = "#7C4D2B";
     ctx.beginPath();
-    ctx.moveTo(cx - 72, bucketY - 35);
-    ctx.lineTo(cx + 72, bucketY - 35);
-    ctx.lineTo(cx + 54, bucketY + 72);
-    ctx.lineTo(cx - 54, bucketY + 72);
+    ctx.moveTo(bx - 72, bucketY - 35);
+    ctx.lineTo(bx + 72, bucketY - 35);
+    ctx.lineTo(bx + 54, bucketY + 72);
+    ctx.lineTo(bx - 54, bucketY + 72);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = "#38BDF8";
     ctx.beginPath();
-    ctx.ellipse(cx, bucketY - 35, 68, 16, 0, 0, Math.PI * 2);
+    ctx.ellipse(bx, bucketY - 35, 68, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sparkling droplets falling gently back toward well mouth (smooth edge fade, 0 wrap pop)
+    // Sparkling droplets falling gently back toward well mouth (C∞ sin^2 fade, 0 wrap pop)
     for (let k = 0; k < 5; k++) {
       const cyc = (tSec * 1.1 + k * 0.2) - Math.floor(tSec * 1.1 + k * 0.2);
-      const dx = cx - 42 + k * 21;
+      const dx = bx - 42 + k * 21;
       const dy = bucketY + 45 + cyc * (wellTopY - bucketY - 50);
-      const dropAlpha = Math.sin(cyc * Math.PI);
+      const ds = Math.sin(cyc * Math.PI);
+      const dropAlpha = ds * ds;
       ctx.fillStyle = `rgba(186, 230, 253, ${dropAlpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
@@ -1667,7 +1679,7 @@ export function renderSabr2DPack12World(
     ctx.fillStyle = poolG;
     ctx.fillRect(0, 560, W, H - 560);
 
-    // Three deterministic expanding concentric ripple fountains across the basalt surface (smooth onset, 0 pop)
+    // Three deterministic expanding concentric ripple fountains across the basalt surface (C2 quintic onset/decay = 0 pop)
     const centers: Array<[number, number, number, string]> = [
       [540, 1160, 0.0, "#5EEAD4"],
       [285, 1345, 0.33, "#FDE68A"],
@@ -1677,8 +1689,11 @@ export function renderSabr2DPack12World(
       for (let ring = 0; ring < 4; ring++) {
         const phase = (tSec * 0.55 + offset + ring * 0.25) - Math.floor(tSec * 0.55 + offset + ring * 0.25);
         const rad = 24 + phase * 270;
-        const onset = Math.sin(Math.min(1, phase / 0.14) * Math.PI * 0.5);
-        const alpha = onset * (1 - phase) * 0.75;
+        const pIn = Math.max(0, Math.min(1, phase / 0.16));
+        const pOut = Math.max(0, Math.min(1, (phase - 0.16) / 0.84));
+        const onset = pIn * pIn * pIn * (pIn * (pIn * 6 - 15) + 10);
+        const decay = 1 - pOut * pOut * pOut * (pOut * (pOut * 6 - 15) + 10);
+        const alpha = onset * decay * 0.75;
         ctx.strokeStyle = col;
         ctx.globalAlpha = alpha;
         ctx.lineWidth = Math.max(1.8, (1 - phase) * 5.5);

@@ -957,9 +957,11 @@ export function renderSabr2DPack14World(
     ctx.closePath();
     ctx.fill();
 
-    // Smoothly unrolling parchment scroll width
-    const unroll = 0.58 + 0.42 * Math.min(1, progress01 * 0.8 + 0.25 + 0.08 * Math.sin(tSec * 1.2));
-    const halfSpan = Math.round(180 + unroll * 195);
+    // Smoothly unrolling parchment scroll width (C2 quintic + gentle breath, sub-pixel float = 0% 1px stepping!)
+    const uScroll = Math.max(0, Math.min(1, progress01));
+    const smoothScroll = uScroll * uScroll * uScroll * (uScroll * (uScroll * 6 - 15) + 10);
+    const unroll = 0.58 + 0.42 * (0.22 + smoothScroll * 0.70 + 0.08 * (0.5 + 0.5 * Math.sin(tSec * 1.2)));
+    const halfSpan = 180 + unroll * 195;
     const topY = 820;
     const botY = 1360;
 
@@ -2100,8 +2102,9 @@ export function renderSabr2DPack14World(
     ctx.lineTo(588, 1550);
     ctx.stroke();
 
-    // Vibrant swaying emerald sapling growing straight out of the cleft
-    const grow = 0.82 + 0.18 * Math.min(1, progress01 + 0.3);
+    // Vibrant swaying emerald sapling growing smoothly out of the cleft (C2 quintic = 0% flat-top kink!)
+    const uGrow = Math.max(0, Math.min(1, progress01));
+    const grow = 0.82 + 0.18 * (uGrow * uGrow * uGrow * (uGrow * (uGrow * 6 - 15) + 10));
     const sway = Math.sin(tSec * 2.0) * 14;
     const topY = 1520 - 590 * grow;
 

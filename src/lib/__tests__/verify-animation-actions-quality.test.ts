@@ -15,7 +15,10 @@ import {
   type NurCinemaActionId,
   type NurCinemaShotPlan,
 } from "../nur-pazar-2d-cinema";
-import { EXTENDED_NUR_CINEMA_ACTIONS } from "../nur-pazar-extended-scenes";
+import {
+  drawExtendedNurCinemaScene,
+  EXTENDED_NUR_CINEMA_ACTIONS,
+} from "../nur-pazar-extended-scenes";
 import { renderSabr2DWorldFrame, type Sabr2DStoryPlan } from "../sabr-2d-worlds";
 import { ALL_CINEMA_TRANSITIONS } from "../creative-genome-ledger";
 import {
@@ -37,6 +40,7 @@ import {
   applyTargetIKAndProsodyToRig,
   buildWalkPoseRig,
   computeSkeleton,
+  evaluateActingCueSheetAt,
   POSE_STAND_IDLE,
   renderRealActionScene,
   type RealActionId,
@@ -74,6 +78,7 @@ import {
   drawTanzilFlipCounter,
   drawTanzilGenerosityMeterAndCoins,
 } from "../tanzil-vector-style";
+import { drawNurCinemaPack2Scene } from "../nur-pazar-scenes-pack2";
 import { drawNurCinemaPack6Scene } from "../nur-pazar-scenes-pack6";
 import { drawNurCinemaPack7Scene } from "../nur-pazar-scenes-pack7";
 import { drawNurCinemaPack8Scene } from "../nur-pazar-scenes-pack8";
@@ -81,6 +86,7 @@ import { drawNurCinemaPack9Scene } from "../nur-pazar-scenes-pack9";
 import { drawNurCinemaPack10Scene } from "../nur-pazar-scenes-pack10";
 import { drawNurCinemaPack11Scene } from "../nur-pazar-scenes-pack11";
 import { drawNurCinemaPack12Scene } from "../nur-pazar-scenes-pack12";
+import { drawNurCinemaPack13Scene } from "../nur-pazar-scenes-pack13";
 import { applyCinemaFilmFinish } from "../cinema-film-finish";
 import { build25DAnimationFilter, type CameraMotionPreset } from "../animated-storyboard";
 import { applySabrStudioCinemaGrade, createSabrLiveCanvasApi } from "../sabr-2d-live-api";
@@ -2598,6 +2604,241 @@ async function run() {
 
     console.log(
       `  • Word-sync C2 (spotDelta=${maxSpotDelta.toFixed(2)}px, alphaDelta=${maxSpotAlphaDelta.toFixed(4)}), plantWalkFeet (${maxPlantFootAccel.toFixed(3)}), sit_bench_wait (${maxTapAccel.toFixed(5)}), Nur Pack 5 dining (${maxDiningJump.toFixed(2)}), Tanzil coins (${maxCoinJump.toFixed(2)}), Living Stage (${maxStageJump.toFixed(2)}) & Blender Pixar C2/subframe kinematics verified ... OK`,
+    );
+  }
+
+  // 20. Stage-2 Iteration: Catmull-Rom Matter.js sub-frame physics, RealAction C2 kinematics,
+  //     Nur Pazar tram/train/water-shimmer off-screen wrap continuity, Sabr Packs 5/7/8/12/14 C2 smoothness,
+  //     Kids Cinema grading/transition C∞ envelopes, Remotion 3D & Depth/Manim C2 invariants
+  {
+    // 20a. Matter.js Catmull-Rom sub-frame velocity continuity across integer frame seams
+    const dtSub = 1 / 240; // 4x supersampled across 60fps boundaries
+    let maxLeafVelJump = 0;
+    let prevLeafX: number | null = null;
+    let prevLeafVx: number | null = null;
+    for (let s = 20; s <= 100; s++) {
+      const p = s / 480;
+      const pt = sampleFallingLeafPhysics({
+        originX: 320,
+        originY: 620,
+        targetX: 600,
+        targetY: 980,
+        progress01: p,
+        seed: 19,
+      });
+      if (prevLeafX !== null) {
+        const vx = pt.x - prevLeafX;
+        if (prevLeafVx !== null) maxLeafVelJump = Math.max(maxLeafVelJump, Math.abs(vx - prevLeafVx));
+        prevLeafVx = vx;
+      }
+      prevLeafX = pt.x;
+    }
+    assert.ok(maxLeafVelJump < 0.12, `Expected C1 Catmull-Rom falling leaf sub-frame continuity (< 0.12), got ${maxLeafVelJump.toFixed(4)}`);
+
+    let maxLanternAccel = 0;
+    let prevLanternA: number | null = null;
+    let prevLanternV: number | null = null;
+    for (let s = 0; s <= 120; s++) {
+      const t = 5.75 + s * dtSub; // Straddles the 6.0s periodic wrap seam!
+      const ang = samplePendulumLanternAngles(2, 0.5, t)[0];
+      if (prevLanternA !== null) {
+        const v = ang - prevLanternA;
+        if (prevLanternV !== null) maxLanternAccel = Math.max(maxLanternAccel, Math.abs(v - prevLanternV));
+        prevLanternV = v;
+      }
+      prevLanternA = ang;
+    }
+    assert.ok(maxLanternAccel < 0.004, `Expected C1 Catmull-Rom lantern wrap sub-frame continuity (< 0.004), got ${maxLanternAccel.toFixed(5)}`);
+
+    let maxChainJump = 0;
+    let prevChainY: number | null = null;
+    let prevChainVy: number | null = null;
+    for (let s = 12; s <= 48; s++) {
+      const frags = sampleShatteringChainsPhysics({
+        originX: 540,
+        originY: 820,
+        floorY: 1320,
+        elapsedAfterSnapSec: s * dtSub,
+        seed: 7,
+      });
+      const y = frags[0].y;
+      if (prevChainY !== null) {
+        const vy = y - prevChainY;
+        if (prevChainVy !== null) maxChainJump = Math.max(maxChainJump, Math.abs(vy - prevChainVy));
+        prevChainVy = vy;
+      }
+      prevChainY = y;
+    }
+    assert.ok(maxChainJump < 0.35, `Expected smooth Catmull-Rom chain fragment sub-frame motion (< 0.35), got ${maxChainJump.toFixed(4)}`);
+
+    // 20b. RealAction C2 walk secondary kinematics + C2 smoothstep beat pose blending
+    const walkA = buildWalkPoseRig(0.0, { speed: 1.0 });
+    const walkB = buildWalkPoseRig(Math.PI / 4, { speed: 1.0 });
+    assert.ok(
+      Math.abs(walkA.pelvisShiftX - walkB.pelvisShiftX) > 1.0 &&
+        Math.abs(walkA.headTilt - walkB.headTilt) > 0.01 &&
+        Math.abs(walkA.robeTrail - walkB.robeTrail) > 0.05,
+      "Expected buildWalkPoseRig organic pelvis surge, head counter-bob, and robe follow-through",
+    );
+
+    const cueSheet20: any = {
+      sceneIndex: 0,
+      startSec: 0,
+      endSec: 4,
+      durationSec: 4,
+      symbolicOnly: false,
+      entryX: 500,
+      exitX: 500,
+      entryDepth: 0.3,
+      exitDepth: 0.3,
+      facing: 1,
+      wordActionPeak01: 0.5,
+      actorBeats: [
+        {
+          beatIndex: 0,
+          kind: "raise_dua",
+          triggerWord: "дуа",
+          startSec: 0,
+          endSec: 2,
+          targetX: 500,
+          targetDepth: 0.3,
+        },
+      ],
+      stageEvents: [],
+    };
+    let prevSh: number | null = null;
+    let prevShV: number | null = null;
+    let maxBeatPoseAccel = 0;
+    for (let f = 0; f <= 120; f++) {
+      const ev = evaluateActingCueSheetAt(cueSheet20, f / 60);
+      const sk = computeSkeleton(ev.x, 1280, 1.1, ev.facing, ev.rig);
+      assert.ok(Number.isFinite(sk.head.y) && Number.isFinite(sk.rHand.y));
+      if (prevSh !== null) {
+        const v = ev.rig.rShoulder - prevSh;
+        if (prevShV !== null) maxBeatPoseAccel = Math.max(maxBeatPoseAccel, Math.abs(v - prevShV));
+        prevShV = v;
+      }
+      prevSh = ev.rig.rShoulder;
+    }
+    assert.ok(maxBeatPoseAccel < 0.012, `Expected C2 smooth beat pose blend (< 0.012 rad/frame^2), got ${maxBeatPoseAccel.toFixed(5)}`);
+
+    // 20c. Nur Pazar vehicle & water-shimmer off-screen wrap continuity (0% nose/streak teleport pop!)
+    const thumb20 = createCanvas(180, 320);
+    const tctx20 = thumb20.getContext("2d");
+
+    // city_tram_stop_morning wraps every (1080+960)/260 ≈ 7.846s -> test across 7.5s..8.2s
+    let prevTram: Uint8ClampedArray | null = null;
+    let maxTramJump = 0;
+    for (let f = 450; f <= 492; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      drawExtendedNurCinemaScene(ctx, "city_tram_stop_morning", 1420, f * 1.2, f / 60);
+      tctx20.clearRect(0, 0, 180, 320);
+      tctx20.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx20.getImageData(0, 0, 180, 320).data);
+      if (prevTram) maxTramJump = Math.max(maxTramJump, meanAbsDiff(prevTram, cur));
+      prevTram = cur;
+    }
+    assert.ok(maxTramJump < 1.5, `Expected 0% tram nose wrap pop in city_tram_stop_morning (< 1.5), got ${maxTramJump.toFixed(2)}`);
+
+    // train_platform_express wraps every (1080+1440)/420 = 6.0s -> test across 5.7s..6.3s
+    let prevTrain: Uint8ClampedArray | null = null;
+    let maxTrainJump = 0;
+    for (let f = 342; f <= 378; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      drawNurCinemaPack2Scene(ctx, "train_platform_express", 1420, 0, f / 60);
+      tctx20.clearRect(0, 0, 180, 320);
+      tctx20.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx20.getImageData(0, 0, 180, 320).data);
+      if (prevTrain) maxTrainJump = Math.max(maxTrainJump, meanAbsDiff(prevTrain, cur));
+      prevTrain = cur;
+    }
+    assert.ok(maxTrainJump < 1.5, `Expected 0% train nose wrap pop in train_platform_express (< 1.5), got ${maxTrainJump.toFixed(2)}`);
+
+    // architectural_concrete_courtyard water-shimmer wraps smoothly with sin^2 fade + offscreen span
+    let prevCourtyard: Uint8ClampedArray | null = null;
+    let maxCourtyardJump = 0;
+    for (let f = 0; f <= 45; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      drawNurCinemaPack13Scene(ctx, "architectural_concrete_courtyard", 1420, f * 1.5, f / 60);
+      tctx20.clearRect(0, 0, 180, 320);
+      tctx20.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx20.getImageData(0, 0, 180, 320).data);
+      if (prevCourtyard) maxCourtyardJump = Math.max(maxCourtyardJump, meanAbsDiff(prevCourtyard, cur));
+      prevCourtyard = cur;
+    }
+    assert.ok(maxCourtyardJump < 1.5, `Expected 0% water-shimmer pop in architectural_concrete_courtyard (< 1.5), got ${maxCourtyardJump.toFixed(2)}`);
+
+    // 20d. Sabr 2D Packs 5, 7, 8, 12, 14 C2 smoothness across former clamp-kink zones
+    const c2Worlds = [
+      "sabr_stone_keystone_locking_grand_arch",
+      "sabr_desert_well_bucket_rising_sparkling_water",
+      "sabr_unrolling_illuminated_scroll_golden_noor",
+      "sabr_rock_cleft_emerald_sapling_pushing_through",
+      "sabr_solar_eclipse_corona_ring_darkness_to_light",
+      "sabr_brass_astrolabe_rings_aligning_noor",
+      "sabr_thousand_lanterns_igniting_from_one",
+    ] as const;
+    for (const wId of c2Worlds) {
+      const plan20: Sabr2DStoryPlan = {
+        version: "sabr_2d_v1",
+        totalDurationSec: 3.0,
+        primaryTheme: "Continuity",
+        headerArabic: "صبر",
+        beats: [
+          {
+            beatIndex: 0,
+            startSec: 0,
+            endSec: 3.0,
+            spokenText: "Светлина",
+            worldId: wId as any,
+            action: "symbolic_only",
+            prop: "none",
+            kufiColor: "gold",
+            renderStyle: "cel_outlined",
+            weather: "none",
+            cameraMove: "steady_contemplate",
+            transition: "cut",
+          },
+        ],
+      };
+      let prevW: Uint8ClampedArray | null = null;
+      let maxWJ = 0;
+      // Sample across p=0.65..0.95 where former Math.min(1, progress01 * 1.15) / +0.3 kinks occurred
+      for (let f = 117; f <= 171; f += 2) {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderSabr2DWorldFrame(ctx, plan20, f / 60, 0.2);
+        tctx20.clearRect(0, 0, 180, 320);
+        tctx20.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx20.getImageData(0, 0, 180, 320).data);
+        if (prevW) maxWJ = Math.max(maxWJ, meanAbsDiff(prevW, cur));
+        prevW = cur;
+      }
+      assert.ok(maxWJ < 2.5, `Expected silky C2 motion on ${wId} (< 2.5), got ${maxWJ.toFixed(2)}`);
+    }
+
+    // 20e. Structural invariants for Kids Cinema, Remotion 3D, Depth Splitter & Manim
+    const repoRoot = process.cwd();
+    const kidsSrc = fs.readFileSync(path.join(repoRoot, "src/lib/kids-cinema-renderer.ts"), "utf8");
+    assert.ok(kidsSrc.includes("const bell = s * s;"), "kids-cinema-renderer.ts must use C∞ sin^2 transition envelopes");
+    assert.ok(!kidsSrc.includes("applyShotGrading(ctx, prev && p < 0.5 ? prev : shot"), "kids-cinema-renderer.ts must blend grading palette smoothly without p=0.5 snap");
+
+    const remCompSrc = fs.readFileSync(path.join(repoRoot, "remotion/src/SalafiReelComposition.tsx"), "utf8");
+    assert.ok(remCompSrc.includes("Math.ceil(activeBeat.startSec * fps - 1e-6)"), "SalafiReelComposition.tsx must align cut dip frames symmetrically");
+
+    const pbrSrc = fs.readFileSync(path.join(repoRoot, "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    assert.ok(pbrSrc.includes("const fade = s * s;") && !pbrSrc.includes("scale={Math.max(0.01, fade)}"), "PhotorealPbrWorlds.tsx must use C∞ sin^2 dust fade & smooth scale");
+
+    const stage3dSrc = fs.readFileSync(path.join(repoRoot, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    assert.ok(stage3dSrc.includes("rotation={[rotX, rotY, rotZ]}") && stage3dSrc.includes("const fadeAlpha = s * s * 0.82;"), "ThreeDWorldStage.tsx must include crane pitch compensation & C∞ sin^2 particle fade");
+
+    const depthSrc = fs.readFileSync(path.join(repoRoot, "scripts/depth_3d_layer_splitter.py"), "utf8");
+    assert.ok(depthSrc.includes("t * t * t * (t * (t * 6.0 - 15.0) + 10.0)"), "depth_3d_layer_splitter.py must use C2 quintic alpha feathering");
+
+    const manimSrc = fs.readFileSync(path.join(repoRoot, "scripts/manim_salafi_overlays.py"), "utf8");
+    assert.ok(manimSrc.includes("rate_functions.smootherstep"), "manim_salafi_overlays.py must use C2 smootherstep rate_func");
+
+    console.log(
+      `  • Catmull-Rom physics (leaf=${maxLeafVelJump.toFixed(4)}, lantern=${maxLanternAccel.toFixed(5)}, chain=${maxChainJump.toFixed(3)}), RealAction C2 (${maxBeatPoseAccel.toFixed(5)}), Nur wraps (tram=${maxTramJump.toFixed(2)}, train=${maxTrainJump.toFixed(2)}, water=${maxCourtyardJump.toFixed(2)}), Sabr Packs 5/7/8/12/14, Kids Cinema & Remotion 3D verified ... OK`,
     );
   }
 

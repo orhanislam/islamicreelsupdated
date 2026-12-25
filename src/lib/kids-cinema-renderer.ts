@@ -875,18 +875,19 @@ function drawAtmosphereAndBeams(
     ctx.restore();
   }
 
-  // glow_motes & dust_motes (padded off-screen wrap buffer + C∞ pulse = 0% edge teleport pop!)
+  // glow_motes & dust_motes (generous 96px off-screen wrap buffer + C∞ pulse = 0% halo wrap pop!)
   if ((atmosSet.has("glow_motes") || atmosSet.has("dust_motes")) && dens > 0.02) {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     const isGlow = atmosSet.has("glow_motes");
     const count = Math.min(shot.motes.length, Math.round((isGlow ? 42 : 32) * Math.min(1.5, dens)));
-    const spanW = W + 96;
-    const spanH = H + 96;
+    const pad = 96;
+    const spanW = W + pad * 2;
+    const spanH = H + pad * 2;
     for (let i = 0; i < count; i++) {
       const p = shot.motes[i];
-      const x = ((((p.x + p.vx * tSec + Math.sin(tSec * 0.8 + p.phase) * 20) % spanW) + spanW) % spanW) - 48;
-      const y = ((((p.y + p.vy * tSec) % spanH) + spanH) % spanH) - 48;
+      const x = ((((p.x + p.vx * tSec + Math.sin(tSec * 0.8 + p.phase) * 20) % spanW) + spanW) % spanW) - pad;
+      const y = ((((p.y + p.vy * tSec) % spanH) + spanH) % spanH) - pad;
       const glowWave = 0.5 + 0.5 * Math.sin(tSec * 1.9 + p.phase);
       const pulse = isGlow ? 0.35 + 0.65 * glowWave * glowWave + voiceEnergy * 0.2 : 0.55;
       const r = isGlow ? p.r * 2.3 : p.r * 1.1;
@@ -1039,8 +1040,10 @@ function applyShotGrading(
   shot: DecodedShot,
   ctrl: KidsCinemaShotControls,
   tSec: number,
+  paletteOverride?: { near: string; accent: string },
 ) {
-  const palette = shot.timed.spec.palette;
+  const nearCol = paletteOverride?.near ?? shot.timed.spec.palette.near;
+  const accentCol = paletteOverride?.accent ?? shot.timed.spec.palette.accent;
 
   // 1. Warmth (-1 cool moonlight .. +1 warm amber)
   if (Math.abs(ctrl.warmth) > 0.01) {
@@ -1075,7 +1078,7 @@ function applyShotGrading(
     } else {
       const boost = Math.min(1, ctrl.saturation - 1);
       ctx.globalCompositeOperation = "soft-light";
-      ctx.fillStyle = hexToRgba(palette.accent, boost * 0.16);
+      ctx.fillStyle = hexToRgba(accentCol, boost * 0.16);
       ctx.fillRect(0, 0, W, H);
     }
     ctx.restore();
@@ -1087,7 +1090,7 @@ function applyShotGrading(
     const cy = ctrl.focusY01 * H;
     const g = ctx.createRadialGradient(cx, cy, H * 0.26, W / 2, H / 2, H * 0.8);
     g.addColorStop(0, "rgba(0,0,0,0)");
-    g.addColorStop(1, hexToRgba(mixHex(palette.near, "#000000", 0.68), Math.min(0.88, ctrl.vignette * 0.82)));
+    g.addColorStop(1, hexToRgba(mixHex(nearCol, "#000000", 0.68), Math.min(0.88, ctrl.vignette * 0.82)));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }
@@ -1162,7 +1165,7 @@ function drawShot(
   }
 }
 
-/** Renders all 9 `KidsCinemaTransition`s cleanly between `prev` and `shot`. */
+/** Renders all 9 `KidsCinemaTransition`s cleanly between `prev` and `shot` with C∞ zero-slope envelopes. */
 function renderShotWithTransition(
   ctx: SKRSContext2D,
   decoded: DecodedKidsCinemaAssets,
@@ -1179,6 +1182,8 @@ function renderShotWithTransition(
 
   const kind = shot.timed.spec.transitionIn;
   const e = easeInOut(p);
+  const s = Math.sin(clamp01(p) * Math.PI);
+  const bell = s * s; // C∞ zero-derivative bell envelope at p=0 & p=1
   const ctrl = clampShotControls(shot.timed.spec.controls);
 
   switch (kind) {
@@ -1190,19 +1195,17 @@ function renderShotWithTransition(
     case "light_flash": {
       drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
       drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
-      const flash = Math.sin(p * Math.PI);
-      ctx.fillStyle = hexToRgba(mixHex(shot.timed.spec.palette.light, "#FFFFFF", 0.6), 0.58 * flash);
+      ctx.fillStyle = hexToRgba(mixHex(shot.timed.spec.palette.light, "#FFFFFF", 0.6), 0.58 * bell);
       ctx.fillRect(0, 0, W, H);
       break;
     }
     case "match_moon": {
       drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
       drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
-      const halo = Math.sin(p * Math.PI);
       const mx = (shot.timed.plate.layout.moon?.x01 ?? 0.68) * W;
       const my = (shot.timed.plate.layout.moon?.y01 ?? 0.16) * H;
       const g = ctx.createRadialGradient(mx, my, 10, mx, my, 420);
-      g.addColorStop(0, hexToRgba("#FFF5D6", 0.48 * halo));
+      g.addColorStop(0, hexToRgba("#FFF5D6", 0.48 * bell));
       g.addColorStop(1, "rgba(255,245,214,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
@@ -1218,10 +1221,9 @@ function renderShotWithTransition(
         ctx.clip();
         drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
         ctx.restore();
-        const seamEnv = Math.sin(p * Math.PI);
         const seam = ctx.createLinearGradient(wipeX - 48, 0, wipeX + 48, 0);
         seam.addColorStop(0, "rgba(255,235,180,0)");
-        seam.addColorStop(0.5, hexToRgba(shot.timed.spec.palette.light, 0.5 * seamEnv));
+        seam.addColorStop(0.5, hexToRgba(shot.timed.spec.palette.light, 0.5 * bell));
         seam.addColorStop(1, "rgba(255,235,180,0)");
         ctx.fillStyle = seam;
         ctx.fillRect(wipeX - 48, 0, 96, H);
@@ -1241,9 +1243,8 @@ function renderShotWithTransition(
         ctx.clip();
         drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
         ctx.restore();
-        const ringEnv = Math.sin(p * Math.PI);
-        ctx.strokeStyle = hexToRgba(shot.timed.spec.palette.light, 0.55 * ringEnv);
-        ctx.lineWidth = 14 * Math.min(1, r / 24);
+        ctx.strokeStyle = hexToRgba(shot.timed.spec.palette.light, 0.55 * bell);
+        ctx.lineWidth = 14 * easeInOut(r / 24);
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.stroke();
@@ -1261,12 +1262,11 @@ function renderShotWithTransition(
         drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
         ctx.restore();
       }
-      const curlEnv = Math.sin(p * Math.PI);
-      if (curlEnv > 0.005) {
+      if (bell > 0.005) {
         const curl = ctx.createLinearGradient(turnX - 36, 0, turnX + 44, 0);
         curl.addColorStop(0, "rgba(255,245,220,0)");
-        curl.addColorStop(0.45, `rgba(255,245,220,${(0.42 * curlEnv).toFixed(3)})`);
-        curl.addColorStop(0.65, `rgba(0,0,0,${(0.45 * curlEnv).toFixed(3)})`);
+        curl.addColorStop(0.45, `rgba(255,245,220,${(0.42 * bell).toFixed(3)})`);
+        curl.addColorStop(0.65, `rgba(0,0,0,${(0.45 * bell).toFixed(3)})`);
         curl.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = curl;
         ctx.fillRect(turnX - 36, 0, 80, H);
@@ -1301,7 +1301,7 @@ function renderShotWithTransition(
       ctx.globalCompositeOperation = "screen";
       const lg = ctx.createLinearGradient(sweepX - 240, 0, sweepX + 240, H * 0.3);
       lg.addColorStop(0, "rgba(255,180,80,0)");
-      lg.addColorStop(0.5, hexToRgba("#FFB85C", 0.58 * Math.sin(p * Math.PI)));
+      lg.addColorStop(0.5, hexToRgba("#FFB85C", 0.58 * bell));
       lg.addColorStop(1, "rgba(255,180,80,0)");
       ctx.fillStyle = lg;
       ctx.fillRect(0, 0, W, H);
@@ -1355,11 +1355,19 @@ export function renderKidsCinemaFrame(params: {
 
   renderShotWithTransition(ctx, decoded, prev, shot, p, safeT, voiceEnergy);
   const nextCtrl = clampShotControls(shot.timed.spec.controls);
+  const gradeT = easeInOut(p);
   const blendedCtrl =
     prev && p < 1
-      ? lerpShotControls(clampShotControls(prev.timed.spec.controls), nextCtrl, easeInOut(p))
+      ? lerpShotControls(clampShotControls(prev.timed.spec.controls), nextCtrl, gradeT)
       : nextCtrl;
-  applyShotGrading(ctx, prev && p < 0.5 ? prev : shot, blendedCtrl, safeT);
+  const blendedPalette =
+    prev && p < 1
+      ? {
+          near: mixHex(prev.timed.spec.palette.near, shot.timed.spec.palette.near, gradeT),
+          accent: mixHex(prev.timed.spec.palette.accent, shot.timed.spec.palette.accent, gradeT),
+        }
+      : undefined;
+  applyShotGrading(ctx, shot, blendedCtrl, safeT, blendedPalette);
 
   ctx.restore();
   return { shotIndex: shot.timed.spec.shotIndex, palette: shot.worldPalette };

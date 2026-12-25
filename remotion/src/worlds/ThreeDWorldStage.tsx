@@ -64,6 +64,13 @@ const SceneContents: React.FC<{
         ? interpolate(easedP, [0, 1], [0.14, -0.14], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
         : Math.sin(tSec * 0.3) * 0.04;
 
+  // Smooth C2 cinema crane pitch compensation & subtle gimbal roll breath
+  const rotX =
+    cameraMove === "crane_rise"
+      ? interpolate(easedP, [0, 1], [-0.04, 0.09], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      : Math.sin(tSec * 0.38) * 0.014;
+  const rotZ = Math.sin(tSec * 0.28 + 0.6) * 0.009;
+
   // Deterministic 3D floating light motes
   const particles = useMemo(
     () =>
@@ -90,7 +97,7 @@ const SceneContents: React.FC<{
       <pointLight position={[0, 2.2, -5.5]} intensity={3.2} distance={18} color={accentColor} />
       <pointLight position={[-5, 3.5, -3]} intensity={1.4} distance={14} color={secondaryColor} />
 
-      <group position={[camX, camY, camZ]} rotation={[0, rotY, 0]}>
+      <group position={[camX, camY, camZ]} rotation={[rotX, rotY, rotZ]}>
         {/* 1. 3D Perspective Marble/Stone Floor */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.4, -8]}>
           <planeGeometry args={[42, 42]} />
@@ -198,19 +205,22 @@ const SceneContents: React.FC<{
               <coneGeometry args={[6.8, 8.4, 7]} />
               <meshStandardMaterial color={stoneColor} flatShading roughness={0.68} />
             </mesh>
-            {/* 3D Ascending Illuminated Stone Steps in Center */}
-            {[0, 1, 2, 3].map((s) => (
-              <mesh key={`step-${s}`} position={[0, -2.1 + s * 0.35, -4.5 - s * 1.1]}>
-                <boxGeometry args={[3.2 - s * 0.25, 0.32, 0.95]} />
-                <meshStandardMaterial
-                  color={s === 3 ? accentColor : stoneColor}
-                  emissive={s === 3 ? accentColor : "#000000"}
-                  emissiveIntensity={s === 3 ? 0.45 : 0}
-                  roughness={0.4}
-                  metalness={0.4}
-                />
-              </mesh>
-            ))}
+            {/* 3D Ascending Illuminated Stone Steps in Center (progressive golden light breath) */}
+            {[0, 1, 2, 3].map((s) => {
+              const stepPulse = 0.5 + 0.5 * Math.sin(tSec * 2.1 - s * 0.75);
+              return (
+                <mesh key={`step-${s}`} position={[0, -2.1 + s * 0.35, -4.5 - s * 1.1]}>
+                  <boxGeometry args={[3.2 - s * 0.25, 0.32, 0.95]} />
+                  <meshStandardMaterial
+                    color={s === 3 ? accentColor : stoneColor}
+                    emissive={accentColor}
+                    emissiveIntensity={s === 3 ? 0.38 + stepPulse * 0.22 : 0.05 + stepPulse * 0.08}
+                    roughness={0.4}
+                    metalness={0.4}
+                  />
+                </mesh>
+              );
+            })}
           </>
         )}
 
@@ -273,12 +283,13 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* 4. 3D Floating Depth Light Particles (sine-enveloped opacity = 0% wrap pop!) */}
+        {/* 4. 3D Floating Depth Light Particles (C∞ sin^2 envelope = 0% wrap pop & zero endpoint slope kink!) */}
         {particles.map((pt, idx) => {
           const loopU = (((tSec * pt.speed + pt.phase) / 6) % 1 + 1) % 1;
           const yOffset = loopU * 6 - 1.5;
           const xSway = Math.sin(tSec * 0.9 + pt.phase) * 0.35;
-          const fadeAlpha = Math.sin(loopU * Math.PI) * 0.82;
+          const s = Math.sin(loopU * Math.PI);
+          const fadeAlpha = s * s * 0.82;
           return (
             <mesh key={`pt-${idx}`} position={[pt.x + xSway, yOffset, pt.z]}>
               <sphereGeometry args={[pt.size, 8, 8]} />

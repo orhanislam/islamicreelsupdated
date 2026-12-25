@@ -338,15 +338,16 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
           </group>
         )}
 
-        {/* Deterministic Floating Luminous Dust Motes (pure inanimate atmosphere, smooth wrap fade) */}
+        {/* Deterministic Floating Luminous Dust Motes (pure inanimate atmosphere, C∞ sin^2 wrap fade = 0% pop) */}
         <group>
           {dustMotes.map((m, idx) => {
             const cycle = (((tSec * m.speed + m.phase * 0.2) % 1) + 1) % 1;
             const yPos = 0.35 + cycle * 2.4;
             const xPos = m.x + Math.sin(tSec * 0.75 + m.phase) * 0.18;
-            const fade = Math.sin(cycle * Math.PI);
+            const s = Math.sin(cycle * Math.PI);
+            const fade = s * s;
             return (
-              <mesh key={idx} position={[xPos, yPos, m.z]} scale={Math.max(0.01, fade)}>
+              <mesh key={idx} position={[xPos, yPos, m.z]} scale={0.35 + 0.65 * fade}>
                 <sphereGeometry args={[m.radius, 6, 6]} />
                 <meshBasicMaterial
                   color={isStreet ? "#FFFBEB" : "#FDE68A"}

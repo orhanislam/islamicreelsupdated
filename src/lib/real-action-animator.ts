@@ -449,7 +449,8 @@ function easeOutCubic(t: number): number {
 }
 function easeInOutCubic(t: number): number {
   const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  // C2 quintic smootherstep (zero velocity & acceleration jump at t=0, 0.5, 1)
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 function easeOutBack(t: number): number {
   const x = clamp01(t);
@@ -837,13 +838,19 @@ export function buildWalkPoseRig(
     (opts?.climbSlope ? 0.32 : 0);
 
   // Smooth C∞ double-frequency vertical walk bob (highest at passing position, lowest at contact, 0 V-kink at c=0)
-  const pelvisDrop = (0.5 - 0.5 * Math.cos(phase * 2)) * 7.5 * spd + (opts?.hunched ? 14 : 0);
+  const doubleWave = 0.5 - 0.5 * Math.cos(phase * 2);
+  const pelvisDrop = doubleWave * 7.5 * spd + (opts?.hunched ? 14 : 0);
+  // Subtle organic secondary walk kinematics: pelvis micro-surge, counter-phase head stabilization & cloth lag
+  const pelvisShiftX = Math.sin(phase * 2) * 1.6 * spd;
+  const torsoMomentum = Math.cos(phase * 2 - 0.35) * 0.022 * spd;
+  const headCounterBob = Math.sin(phase * 2 - 0.55) * 0.026 * spd;
+  const robeFollowThrough = Math.sin(phase * 2 - 0.85) * 0.075 * spd;
 
   return {
     pelvisDrop,
-    pelvisShiftX: 0,
-    torsoLean: (opts?.hunched ? 0.46 : 0.09 * spd) + (opts?.climbSlope ? 0.14 : 0),
-    headTilt: opts?.hunched ? 0.32 : -0.03,
+    pelvisShiftX,
+    torsoLean: (opts?.hunched ? 0.46 : 0.09 * spd) + (opts?.climbSlope ? 0.14 : 0) + torsoMomentum,
+    headTilt: (opts?.hunched ? 0.32 : -0.03) + headCounterBob,
     lHip,
     lKnee,
     rHip,
@@ -856,7 +863,7 @@ export function buildWalkPoseRig(
         ? 0.76
         : -s * 0.42 * spd + 0.04,
     rElbow: opts?.carryRightArm ? 0.42 : opts?.hunched ? 1.38 : 0.34 + softPos(-s, 0.16) * 0.32,
-    robeTrail: -0.26 * spd,
+    robeTrail: -0.26 * spd + robeFollowThrough,
     robeFlare: 0.16 + softAbs(s, 0.15) * 0.34 * spd,
     breath: Math.sin(phase * 0.5) * 1.2,
   };
@@ -948,7 +955,7 @@ export function computeSkeleton(
   const rLeg = calcLeg(6, rig.rHip, rig.rKnee);
 
   // Uniform 2-Bone Ground-Pinning: lift the whole skeleton if any knee/foot penetrates below y=0
-  // (preserving exact thigh & shin lengths), or drop smoothly to pin stance foot onto groundY when standing/striding.
+  // (preserving exact thigh & shin lengths), or drop with C∞ tanh cushion to pin stance foot smoothly onto groundY.
   const lowestLegY = Math.max(lLeg.foot.y, rLeg.foot.y, lLeg.knee.y, rLeg.knee.y);
   const stanceFootY = Math.max(lLeg.foot.y, rLeg.foot.y);
   const standPinW = smoothstep((36 - rig.pelvisDrop) / 10);
@@ -956,7 +963,7 @@ export function computeSkeleton(
     lowestLegY > 0
       ? -lowestLegY
       : stanceFootY < 0
-        ? Math.min(6, -stanceFootY) * standPinW
+        ? 6 * Math.tanh(-stanceFootY / 6) * standPinW
         : 0;
   const toPinnedWorld = (lx: number, ly: number) => toWorld(lx, ly + ikGroundOffset);
 
@@ -1161,27 +1168,27 @@ function mapBeatKindToBasePoseRig(kind: string, walkPhase: number, beatProgress0
     case "carry_heavy_burden":
       return buildWalkPoseRig(walkPhase * 0.7, { speed: 0.75, hunched: true });
     case "raise_dua":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_DUA_RAISED, clamp01(beatProgress01 * 1.45));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_DUA_RAISED, smoothstep(beatProgress01 * 1.45));
     case "bow_ruku":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_RUKU_BOW, clamp01(beatProgress01 * 1.4));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_RUKU_BOW, smoothstep(beatProgress01 * 1.4));
     case "prostrate_sujood":
-      return blendPoseRig(POSE_RUKU_BOW, POSE_SUJOOD, clamp01(beatProgress01 * 1.35));
+      return blendPoseRig(POSE_RUKU_BOW, POSE_SUJOOD, smoothstep(beatProgress01 * 1.35));
     case "open_mushaf":
       return POSE_SIT_READ;
     case "ik_hand_give":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, clamp01(beatProgress01 * 1.5));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, smoothstep(beatProgress01 * 1.5));
     case "ik_catch_leaf":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_RECEIVE_GRATEFUL, clamp01(beatProgress01 * 1.5));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_RECEIVE_GRATEFUL, smoothstep(beatProgress01 * 1.5));
     case "ik_reach_prop":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_PUSH_OPEN_DOOR, clamp01(beatProgress01 * 1.4));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_PUSH_OPEN_DOOR, smoothstep(beatProgress01 * 1.4));
     case "brace_shield":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_SHIELD_BRACE, clamp01(beatProgress01 * 1.6));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_SHIELD_BRACE, smoothstep(beatProgress01 * 1.6));
     case "shatter_chains":
       return beatProgress01 < 0.36
         ? POSE_CHAIN_STRAIN
-        : blendPoseRig(POSE_CHAIN_STRAIN, POSE_VICTORY_FREE, clamp01((beatProgress01 - 0.36) / 0.48));
+        : blendPoseRig(POSE_CHAIN_STRAIN, POSE_VICTORY_FREE, smoothstep((beatProgress01 - 0.36) / 0.48));
     case "touch_heart_sakina":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_HEART_HANDS, clamp01(beatProgress01 * 1.4));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_HEART_HANDS, smoothstep(beatProgress01 * 1.4));
     case "gaze_sky":
       return { ...POSE_STAND_IDLE, headTilt: -0.28, torsoLean: -0.04 };
     case "gaze_earth":

@@ -1558,8 +1558,9 @@ export function renderSabr2DPack7World(
     ctx.arc(cx, cy, r * 2.35 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crisp golden ring & sliding dark lunar disc
-    const offset = (1 - Math.min(1, progress01 * 1.15)) * 42;
+    // Crisp golden ring & sliding dark lunar disc (C2 quintic convergence = 0% stop-jerk!)
+    const uEc = Math.max(0, Math.min(1, progress01 * 1.15));
+    const offset = (1 - uEc * uEc * uEc * (uEc * (uEc * 6 - 15) + 10)) * 42;
     ctx.strokeStyle = "#FFFBEB";
     ctx.lineWidth = 8;
     ctx.beginPath();
