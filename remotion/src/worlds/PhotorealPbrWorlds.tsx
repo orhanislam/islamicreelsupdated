@@ -128,25 +128,55 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
   const isStreet = beat.actor.hasSecondPerson || /give|sadaqah|salam|brothers/.test(act);
   const isStudy = beat.actor.hasBook || /quran|read|mushaf/.test(act);
 
+  const smoothP = progress * progress * progress * (progress * (progress * 6 - 15) + 10);
+
   const camOrbit =
     beat.cameraMove === "orbit_pan_right"
-      ? interpolate(progress, [0, 1], [-0.24, 0.24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      ? interpolate(smoothP, [0, 1], [-0.24, 0.24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
       : beat.cameraMove === "orbit_pan_left"
-        ? interpolate(progress, [0, 1], [0.24, -0.24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
-        : Math.sin(tSec * 0.4) * 0.14;
+        ? interpolate(smoothP, [0, 1], [0.24, -0.24], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        : Math.sin(tSec * 0.42) * 0.14;
 
   const camDist =
     beat.cameraMove === "dolly_in"
-      ? interpolate(progress, [0, 1], [3.35, 2.75], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
-      : 3.10;
+      ? interpolate(smoothP, [0, 1], [3.35, 2.75], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+      : beat.cameraMove === "dolly_out"
+        ? interpolate(smoothP, [0, 1], [2.82, 3.32], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+        : 3.1 + Math.sin(tSec * 0.35) * 0.05;
 
+  const camBreathY = Math.sin(tSec * 0.9) * 0.022;
   const camPos: [number, number, number] = [
     Math.sin(camOrbit) * camDist,
-    1.46,
+    1.46 + camBreathY,
     -0.65 + Math.cos(camOrbit) * camDist,
   ];
+  const lookAtTarget: [number, number, number] = [
+    Math.sin(camOrbit * 0.4) * 0.08,
+    1.05 + camBreathY * 0.5,
+    -0.65,
+  ];
+
+  // Deterministic living light breath & chandelier pendulum sway (100% frame-driven, zero useFrame)
+  const warmFlicker = 1 + Math.sin(tSec * 2.4) * 0.08 + Math.sin(tSec * 5.1 + 1.1) * 0.035;
+  const chandelierSwayX = Math.sin(tSec * 0.85) * 0.045;
+  const chandelierSwayZ = Math.cos(tSec * 0.62 + 0.7) * 0.035;
+  const sunDriftX = -4 + Math.sin(tSec * 0.35) * 0.55;
 
   const skyBg = isStreet ? "#6BB5E8" : isStudy ? "#141D30" : palette.bgOuter || "#121726";
+
+  // Modest instanced-style luminous dust motes (low poly for fast SwiftShader rendering)
+  const dustMotes = useMemo(
+    () =>
+      Array.from({ length: 10 }, (_, idx) => ({
+        x: ((idx * 37) % 100) / 100 * 3.2 - 1.6,
+        yBase: 0.45 + ((idx * 53) % 100) / 100 * 2.0,
+        z: -0.4 - ((idx * 29) % 100) / 100 * 2.6,
+        speed: 0.14 + (idx % 4) * 0.04,
+        phase: idx * 1.37,
+        radius: 0.014 + (idx % 3) * 0.005,
+      })),
+    [],
+  );
 
   return (
     <AbsoluteFill style={{ backgroundColor: skyBg }}>
@@ -155,11 +185,11 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
         height={height}
         camera={{ fov: 43, near: 0.1, far: 60, position: camPos }}
       >
-        <PbrCameraRig position={camPos} lookAt={[0, 1.05, -0.65]} />
+        <PbrCameraRig position={camPos} lookAt={lookAtTarget} />
         <fog attach="fog" args={[skyBg, 6, 22]} />
-        <ambientLight intensity={isStreet ? 0.72 : 0.52} />
-        <directionalLight position={[-4, 7, 4]} intensity={1.35} color="#FFF1D0" />
-        <pointLight position={[0.3, 2.2, -1.2]} intensity={2.4} distance={10} color="#F6C863" />
+        <ambientLight intensity={(isStreet ? 0.72 : 0.52) * (0.96 + 0.04 * Math.sin(tSec * 0.7))} />
+        <directionalLight position={[sunDriftX, 7, 4]} intensity={1.35 * (isStreet ? 1.0 + 0.04 * Math.sin(tSec * 0.8) : 1.0)} color="#FFF1D0" />
+        <pointLight position={[0.3, 2.2, -1.2]} intensity={2.4 * warmFlicker} distance={10} color="#F6C863" />
 
         {isStreet ? (
           <group>
@@ -225,14 +255,16 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 <boxGeometry args={[0.42, 0.52, 0.03]} />
                 <meshStandardMaterial map={parquetTex} roughness={0.4} />
               </mesh>
-              <mesh position={[-0.12, 0.47, 0]} rotation={[0, 0, 0.14]}>
+              <mesh position={[-0.12, 0.47, 0]} rotation={[0, 0, 0.14 + Math.sin(tSec * 1.1) * 0.012]}>
                 <boxGeometry args={[0.24, 0.02, 0.34]} />
                 <meshBasicMaterial color="#FFFBEB" />
               </mesh>
-              <mesh position={[0.12, 0.47, 0]} rotation={[0, 0, -0.14]}>
+              <mesh position={[0.12, 0.47, 0]} rotation={[0, 0, -0.14 - Math.sin(tSec * 1.1) * 0.012]}>
                 <boxGeometry args={[0.24, 0.02, 0.34]} />
                 <meshBasicMaterial color="#FFFBEB" />
               </mesh>
+              {/* Warm study glow bathing the open Mushaf */}
+              <pointLight position={[0, 0.85, 0.15]} intensity={1.15 * warmFlicker} distance={4.5} color="#FDE68A" />
             </group>
             {/* Side Table + Brass Dallah Coffee Pot */}
             <group position={[1.25, 0, -1.1]}>
@@ -287,13 +319,40 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 <meshStandardMaterial map={parquetTex} roughness={0.42} />
               </mesh>
             ))}
-            {/* Brass Chandelier */}
-            <mesh position={[0, 3.05, -1.6]} rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.82, 0.03, 10, 28]} />
-              <meshStandardMaterial color="#F2C44E" roughness={0.22} metalness={0.88} />
-            </mesh>
+            {/* Gently Swaying Brass Chandelier pivoted from ceiling */}
+            <group position={[0, 4.05, -1.6]} rotation={[chandelierSwayX, 0, chandelierSwayZ]}>
+              <mesh position={[0, -0.5, 0]}>
+                <cylinderGeometry args={[0.015, 0.015, 1.0, 8]} />
+                <meshStandardMaterial color="#D4AF37" roughness={0.3} metalness={0.85} />
+              </mesh>
+              <mesh position={[0, -1.0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[0.82, 0.03, 10, 28]} />
+                <meshStandardMaterial color="#F2C44E" roughness={0.22} metalness={0.88} />
+              </mesh>
+              <pointLight position={[0, -1.05, 0]} intensity={1.35 * warmFlicker} distance={8} color="#FDE68A" />
+            </group>
           </group>
         )}
+
+        {/* Deterministic Floating Luminous Dust Motes (pure inanimate atmosphere, smooth wrap fade) */}
+        <group>
+          {dustMotes.map((m, idx) => {
+            const cycle = (((tSec * m.speed + m.phase * 0.2) % 1) + 1) % 1;
+            const yPos = 0.35 + cycle * 2.4;
+            const xPos = m.x + Math.sin(tSec * 0.75 + m.phase) * 0.18;
+            const fade = Math.sin(cycle * Math.PI);
+            return (
+              <mesh key={idx} position={[xPos, yPos, m.z]} scale={Math.max(0.01, fade)}>
+                <sphereGeometry args={[m.radius, 6, 6]} />
+                <meshBasicMaterial
+                  color={isStreet ? "#FFFBEB" : "#FDE68A"}
+                  transparent
+                  opacity={fade * (isStreet ? 0.35 : 0.55)}
+                />
+              </mesh>
+            );
+          })}
+        </group>
 
         {/* Strict Salafi Halal Guardrail: PhotorealPbrWorldStage renders 100% pure inanimate 3D architecture/nature (ZERO 3D human/animal anatomy). Any permitted human storyteller is composited as a flat 2D faceless silhouette in SalafiReelComposition. */}
         {isSymbolicOnly && (

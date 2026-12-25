@@ -96,6 +96,17 @@ function drawOliveLeafShape(
   ctx.restore();
 }
 
+function smoothstep01(t: number): number {
+  const x = clamp01(t);
+  return x * x * (3 - 2 * x);
+}
+
+function eventEnvelope(elapsed: number, dur: number, attackSec = 0.28, decaySec = 0.45): number {
+  const attack = smoothstep01((elapsed + 0.25) / Math.max(0.08, attackSec));
+  const release = 1 - smoothstep01((elapsed - Math.max(dur, 0.8)) / Math.max(0.12, decaySec));
+  return attack * release;
+}
+
 function renderSingleStageEventBg(
   ctx: any,
   ev: WordStageEvent,
@@ -107,10 +118,13 @@ function renderSingleStageEventBg(
   const elapsed = tSec - ev.startSec;
   if (elapsed < -0.25) return;
   const dur = Math.max(0.8, ev.endSec - ev.startSec);
+  const env = eventEnvelope(elapsed, dur + 0.35, 0.32, 0.5);
+  if (env <= 0.005) return;
   const pr = clamp01((elapsed + 0.15) / Math.min(1.6, dur));
 
   if (ev.kind === "storm_darkness_surge") {
-    const surge = Math.sin(clamp01(pr) * Math.PI * 0.85);
+    const surge = smoothstep01(pr) * (1 - smoothstep01((elapsed - dur) / 0.55));
+    if (surge <= 0.005) return;
     ctx.save();
     const stormGrad = ctx.createLinearGradient(0, 240, 0, 980);
     stormGrad.addColorStop(0, `rgba(6, 10, 20, ${(0.42 * surge).toFixed(3)})`);
@@ -119,12 +133,15 @@ function renderSingleStageEventBg(
     ctx.fillStyle = stormGrad;
     ctx.fillRect(0, 240, 1080, 760);
 
-    // Sweeping diagonal wind streaks reacting to storm word
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+    // Sweeping diagonal wind streaks smoothly modulated by surge (0 pop-in, smooth edge fade)
     ctx.lineWidth = 2;
     for (let i = 0; i < 7; i++) {
-      const wx = ((tSec * (260 + wind01 * 220) + i * 170) % 1240) - 80;
+      const span = 1280;
+      const u = (((tSec * (260 + wind01 * 220) + i * 170) % span) + span) % span / span;
+      const wx = u * span - 120;
       const wy = 620 + i * 68;
+      const edgeFade = Math.sin(u * Math.PI);
+      ctx.strokeStyle = `rgba(148, 163, 184, ${(0.24 * surge * edgeFade).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(wx, wy);
       ctx.lineTo(wx + 95, wy + 14);
@@ -133,7 +150,11 @@ function renderSingleStageEventBg(
     ctx.restore();
   } else if (ev.kind === "fajr_dawn_rise") {
     const rise = easeOutCubic(pr);
+    const fadeOut = 1 - smoothstep01((elapsed - (dur + 0.8)) / 0.65);
+    const dawnAlpha = smoothstep01(pr * 1.4) * fadeOut;
+    if (dawnAlpha <= 0.005) return;
     ctx.save();
+    ctx.globalAlpha *= dawnAlpha;
     const horizonY = floorY - 36;
     const dawnGrad = ctx.createRadialGradient(
       520,
@@ -141,7 +162,7 @@ function renderSingleStageEventBg(
       20,
       520,
       horizonY,
-      440 * (0.5 + 0.5 * rise),
+      440 * (0.45 + 0.55 * rise),
     );
     dawnGrad.addColorStop(0, "rgba(255, 243, 199, 0.52)");
     dawnGrad.addColorStop(0.45, "rgba(245, 158, 11, 0.24)");
@@ -150,22 +171,28 @@ function renderSingleStageEventBg(
     ctx.fillRect(60, horizonY - 420, 960, 480);
     ctx.restore();
   } else if (ev.kind === "sanctuary_gate_open") {
+    const enterAlpha = smoothstep01((elapsed + 0.25) / 0.32);
     const openP = easeOutCubic(clamp01(elapsed / 1.15));
     const cx = clamp01(ev.targetX / 1080) * 420 + 310;
     const gateW = 220;
     const gateH = 310;
     const botY = floorY - 8;
     ctx.save();
-    // Golden sanctuary light spilling out as doors swing open
-    if (openP > 0.05) {
-      const spill = ctx.createRadialGradient(cx, botY - gateH * 0.45, 10, cx, botY, 280 * openP);
+    ctx.globalAlpha *= enterAlpha;
+    // Golden sanctuary light spilling out smoothly as doors swing open
+    if (openP > 0.01) {
+      const spillAlpha = smoothstep01(openP / 0.25);
+      ctx.save();
+      ctx.globalAlpha *= spillAlpha;
+      const spill = ctx.createRadialGradient(cx, botY - gateH * 0.45, 10, cx, botY, 280 * Math.max(0.08, openP));
       spill.addColorStop(0, "rgba(255, 248, 214, 0.68)");
       spill.addColorStop(0.5, palette.accentGlow);
       spill.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = spill;
       ctx.beginPath();
-      ctx.arc(cx, botY - gateH * 0.35, 280 * openP, 0, Math.PI * 2);
+      ctx.arc(cx, botY - gateH * 0.35, 280 * Math.max(0.08, openP), 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
     // Outer pointed Islamic stone arch frame
     ctx.strokeStyle = palette.accent;
@@ -189,7 +216,8 @@ function renderSingleStageEventBg(
     ctx.strokeRect(cx + gateW / 2 - 2 - leafW, botY - gateH * 0.64, leafW, gateH * 0.64);
     ctx.restore();
   } else if (ev.kind === "leaf_detach_and_fall") {
-    // Swaying olive branch high on the side of the courtyard from which the leaf detaches!
+    // Swaying olive branch high on the side of the courtyard with smooth entrance alpha
+    const branchAlpha = smoothstep01((elapsed + 0.25) / 0.28);
     const sway = Math.sin(tSec * (2.2 + wind01 * 2.5)) * (6 + wind01 * 10);
     const bx = ev.originX < 520 ? 150 : 910;
     const dir = ev.originX < 520 ? 1 : -1;
@@ -197,7 +225,7 @@ function renderSingleStageEventBg(
     ctx.save();
     ctx.strokeStyle = "#6EE7B7";
     ctx.lineWidth = 3.2;
-    ctx.globalAlpha = 0.78;
+    ctx.globalAlpha *= 0.78 * branchAlpha;
     ctx.beginPath();
     ctx.moveTo(bx, by - 22);
     ctx.quadraticCurveTo(bx + dir * 85, by + sway * 0.5, ev.originX, ev.originY + sway);
@@ -210,8 +238,10 @@ function renderSingleStageEventBg(
     }
     ctx.restore();
   } else if (ev.kind === "lanterns_ignite") {
+    const enterAlpha = smoothstep01((elapsed + 0.25) / 0.3);
     const angles = samplePendulumLanternAngles(3, wind01, tSec);
     ctx.save();
+    ctx.globalAlpha *= enterAlpha;
     for (let i = 0; i < 3; i++) {
       const ax = 250 + i * 270;
       const ay = 568;
@@ -219,7 +249,8 @@ function renderSingleStageEventBg(
       const ang = angles[i] || 0;
       const lx = ax + Math.sin(ang) * ropeLen;
       const ly = ay + Math.cos(ang) * ropeLen;
-      const igniteP = clamp01((elapsed - i * 0.18) / 0.45);
+      const igniteP = smoothstep01((elapsed - i * 0.18) / 0.45);
+      const flicker = 0.92 + 0.08 * Math.sin(tSec * (7.2 + i * 1.9) + i * 2.1);
 
       ctx.strokeStyle = "rgba(245, 199, 107, 0.58)";
       ctx.lineWidth = 2;
@@ -228,21 +259,26 @@ function renderSingleStageEventBg(
       ctx.lineTo(lx, ly - 14);
       ctx.stroke();
 
-      if (igniteP > 0.02) {
-        const halo = ctx.createRadialGradient(lx, ly, 3, lx, ly, 68 * igniteP);
+      if (igniteP > 0.01) {
+        const haloR = (42 + 28 * igniteP) * flicker;
+        ctx.save();
+        ctx.globalAlpha *= igniteP;
+        const halo = ctx.createRadialGradient(lx, ly, 3, lx, ly, haloR);
         halo.addColorStop(0, "rgba(255, 250, 220, 0.82)");
         halo.addColorStop(0.45, palette.accentGlow);
         halo.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = halo;
         ctx.beginPath();
-        ctx.arc(lx, ly, 68 * igniteP, 0, Math.PI * 2);
+        ctx.arc(lx, ly, haloR, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
 
       ctx.save();
       ctx.translate(lx, ly);
       ctx.rotate(ang * 0.85);
-      ctx.fillStyle = igniteP > 0.2 ? palette.accent : "rgba(51, 65, 85, 0.88)";
+      // Base unlit body + smooth glowing lantern overlay (eliminates hard binary snap at igniteP=0.2)
+      ctx.fillStyle = "rgba(51, 65, 85, 0.88)";
       ctx.strokeStyle = "#FFFBEB";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -254,14 +290,22 @@ function renderSingleStageEventBg(
       ctx.lineTo(-12, -5);
       ctx.closePath();
       ctx.fill();
+      if (igniteP > 0.01) {
+        ctx.save();
+        ctx.globalAlpha *= igniteP * flicker;
+        ctx.fillStyle = palette.accent;
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.stroke();
       ctx.restore();
     }
     ctx.restore();
   } else if (ev.kind === "mercy_rain_sprout") {
     const sproutP = easeOutCubic(clamp01((elapsed - 0.15) / 1.1));
-    if (sproutP > 0.02) {
+    if (sproutP > 0.01) {
       ctx.save();
+      ctx.globalAlpha *= smoothstep01(sproutP / 0.15);
       for (let i = 0; i < 5; i++) {
         const sx = 250 + i * 135;
         const sy = floorY + (i % 2) * 8;
@@ -287,13 +331,17 @@ function renderSingleStageEventFg(
   palette: MotionPaletteSpec,
   floorY: number,
   actorFocus: { x: number; y: number },
+  wind01: number,
 ): void {
   const elapsed = tSec - ev.startSec;
   if (elapsed < -0.08) return;
   const dur = Math.max(0.9, ev.endSec - ev.startSec);
 
   if (ev.kind === "clouds_part_godray" || ev.kind === "quran_noor_ascend") {
-    const beamP = easeOutCubic(clamp01((elapsed + 0.08) / 0.65));
+    const beamIn = easeOutCubic(clamp01((elapsed + 0.08) / 0.65));
+    const beamOut = 1 - smoothstep01((elapsed - (dur + 0.55)) / 0.6);
+    const beamP = beamIn * beamOut;
+    if (beamP <= 0.005) return;
     const tx = actorFocus.x;
     const ty = floorY;
     ctx.save();
@@ -313,7 +361,7 @@ function renderSingleStageEventFg(
 
     // Warm golden floor light pool tracking the actor's exact feet!
     ctx.strokeStyle = palette.accent;
-    ctx.globalAlpha = 0.42 * beamP;
+    ctx.globalAlpha *= 0.42 * beamP;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.ellipse(tx, ty, 78 * beamP, 18 * beamP, 0, 0, Math.PI * 2);
@@ -322,17 +370,33 @@ function renderSingleStageEventFg(
   } else if (ev.kind === "leaf_detach_and_fall") {
     const fallSpan = Math.max(1.1, Math.min(2.6, dur * 0.78));
     const fallP = clamp01(elapsed / fallSpan);
+    const leafEnter = smoothstep01((elapsed + 0.08) / 0.16);
+    // Align leaf detachment smoothly with the swaying branch tip at detachment time
+    const detachSway = Math.sin(ev.startSec * (2.2 + wind01 * 2.5)) * (6 + wind01 * 10);
+    const liveSway = Math.sin(tSec * (2.2 + wind01 * 2.5)) * (6 + wind01 * 10);
+    const preDetachBlend = 1 - smoothstep01(fallP / 0.08);
     const destX = actorFocus.x + (ev.targetX >= actorFocus.x ? 64 : -64);
     const destY = Math.min(floorY - 22, actorFocus.y);
     const pt = sampleFallingLeafPhysics({
       originX: ev.originX,
-      originY: ev.originY,
+      originY: ev.originY + detachSway,
       targetX: destX,
       targetY: destY,
       progress01: fallP,
       seed: ev.eventIndex + 19,
     });
-    drawOliveLeafShape(ctx, pt.x, pt.y, pt.angle, 1.05, 0.45 + 0.45 * fallP, palette.accent);
+    ctx.save();
+    ctx.globalAlpha *= leafEnter;
+    drawOliveLeafShape(
+      ctx,
+      pt.x,
+      pt.y + (liveSway - detachSway) * preDetachBlend,
+      pt.angle,
+      1.05,
+      0.45 + 0.45 * fallP,
+      palette.accent,
+    );
+    ctx.restore();
   } else if (ev.kind === "chains_shatter_physics") {
     if (elapsed >= 0 && elapsed <= 2.5) {
       const links = sampleShatteringChainsPhysics({
@@ -342,9 +406,10 @@ function renderSingleStageEventFg(
         elapsedAfterSnapSec: elapsed,
         seed: ev.eventIndex + 11,
       });
-      const fade = 1 - clamp01((elapsed - 1.7) / 0.8);
+      const fadeIn = smoothstep01(elapsed / 0.06);
+      const fadeOut = 1 - smoothstep01((elapsed - 1.7) / 0.8);
       ctx.save();
-      ctx.globalAlpha = fade * 0.92;
+      ctx.globalAlpha *= fadeIn * fadeOut * 0.92;
       for (const lk of links) {
         ctx.save();
         ctx.translate(lk.x, lk.y);
@@ -362,11 +427,15 @@ function renderSingleStageEventFg(
     }
   } else if (ev.kind === "mizan_scale_tip") {
     const enter = easeOutCubic(clamp01((elapsed + 0.1) / 0.45));
+    const exitFade = 1 - smoothstep01((elapsed - (dur + 0.9)) / 0.55);
+    const alpha = enter * exitFade;
+    if (alpha <= 0.005) return;
     const tilt = sampleMizanScaleTiltRad(Math.max(0, elapsed - 0.18), "right");
-    const sx = clamp01(actorFocus.x / 1080) < 0.5 ? 690 : 350;
+    // Anchor side to stable event targetX so walking past x=540 NEVER teleports the scale 340px!
+    const sx = clamp01(ev.targetX / 1080) < 0.5 ? 690 : 350;
     const baseY = floorY - 6;
     ctx.save();
-    ctx.globalAlpha = enter * 0.95;
+    ctx.globalAlpha *= alpha * 0.95;
     ctx.strokeStyle = palette.accent;
     ctx.fillStyle = palette.accent;
     ctx.lineWidth = 4;
@@ -378,13 +447,15 @@ function renderSingleStageEventFg(
     ctx.beginPath();
     ctx.ellipse(sx, baseY, 38, 9, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Tilting beam with `matter-js`-calibrated rotational inertia
+    // Tilting beam with underdamped rotational inertia
     ctx.translate(sx, baseY - 164);
     ctx.rotate(tilt);
     ctx.beginPath();
     ctx.moveTo(-82, 0);
     ctx.lineTo(82, 0);
     ctx.stroke();
+    // Smooth pearl descent onto the right pan right as the beam reacts
+    const pearlDrop = smoothstep01((elapsed - 0.02) / 0.18);
     for (const side of [-1, 1]) {
       ctx.save();
       ctx.translate(side * 78, 0);
@@ -399,29 +470,48 @@ function renderSingleStageEventFg(
       ctx.beginPath();
       ctx.arc(0, 46, 24, 0, Math.PI);
       ctx.fill();
-      if (side === 1 && elapsed > 0.12) {
-        // Luminous pearl of good deed resting in the heavier right pan!
+      if (side === 1 && pearlDrop > 0.01) {
+        // Luminous pearl of good deed descending smoothly onto the right pan!
+        const pearlY = 38 - (1 - pearlDrop) * 28;
+        ctx.save();
+        ctx.globalAlpha *= pearlDrop;
         ctx.fillStyle = "#FFFDF5";
         ctx.beginPath();
-        ctx.arc(0, 38, 8.5, 0, Math.PI * 2);
+        ctx.arc(0, pearlY, 8.5 * (0.65 + 0.35 * pearlDrop), 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }
     ctx.restore();
   } else if (ev.kind === "mercy_rain_sprout") {
     const rainAlpha = Math.sin(clamp01(elapsed / dur) * Math.PI) * 0.55;
-    if (rainAlpha > 0.03) {
+    const dropSpan = Math.max(120, floorY - 560);
+    if (rainAlpha > 0.01) {
       ctx.save();
-      ctx.strokeStyle = "rgba(186, 230, 253, 0.58)";
-      ctx.globalAlpha = rainAlpha;
       ctx.lineWidth = 1.6;
       for (let i = 0; i < 16; i++) {
-        const rx = ((i * 97 + tSec * 90) % 860) + 110;
-        const ry = ((i * 163 + tSec * 680) % (floorY - 560)) + 560;
+        // Consistent wind-driven diagonal velocity matching streak vector (+dx right, +dy down)
+        const uY = (((i * 163 + tSec * 680) % dropSpan) + dropSpan) % dropSpan / dropSpan;
+        const ry = 560 + uY * dropSpan;
+        const rx = ((((i * 97 + tSec * 155) % 860) + 860) % 860) + 110;
+        const edgeFade = Math.sin(uY * Math.PI);
+        ctx.strokeStyle = `rgba(186, 230, 253, ${(0.58 * rainAlpha * edgeFade).toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 5, ry + 22);
+        ctx.lineTo(rx + 5, ry + 22);
+        ctx.stroke();
+      }
+      // Expanding mercy rain ripples on the 3D floor!
+      ctx.lineWidth = 1.4;
+      for (let r = 0; r < 6; r++) {
+        const ripU = (((tSec * 1.45 + r * 0.17) % 1) + 1) % 1;
+        const rx = 220 + ((r * 137) % 620);
+        const ry = floorY - 4 + (r % 3) * 6;
+        const ripFade = Math.sin(ripU * Math.PI) * (1 - ripU * 0.45);
+        ctx.strokeStyle = `rgba(186, 230, 253, ${(0.48 * rainAlpha * ripFade).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, 5 + ripU * 24, 1.5 + ripU * 6.5, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.restore();
@@ -453,9 +543,10 @@ export function renderLivingStageEnvironment(params: LivingStageRenderParams): v
   ctx.globalAlpha *= alpha;
 
   if (layer === "bg") {
-    // Subtle continuous prosody-linked sanctuary light bloom on `hopeful_mercy` / `humble_dua` words
-    if (bloom01 > 0.45) {
-      const bStrength = (bloom01 - 0.45) * 0.42;
+    // Subtle continuous prosody-linked sanctuary light bloom with smoothstep onset (zero slope kink)
+    const bloomEase = smoothstep01((bloom01 - 0.42) / 0.48);
+    if (bloomEase > 0.005) {
+      const bStrength = bloomEase * 0.23;
       const g = ctx.createRadialGradient(focus.x, floorY - 180, 20, focus.x, floorY - 120, 420);
       g.addColorStop(0, `rgba(255, 248, 220, ${bStrength.toFixed(3)})`);
       g.addColorStop(1, "rgba(0,0,0,0)");
@@ -468,7 +559,7 @@ export function renderLivingStageEnvironment(params: LivingStageRenderParams): v
     }
   } else {
     for (const ev of cueSheet?.stageEvents || []) {
-      renderSingleStageEventFg(ctx, ev, tSecGlobal, palette, floorY, focus);
+      renderSingleStageEventFg(ctx, ev, tSecGlobal, palette, floorY, focus, wind01);
     }
   }
 

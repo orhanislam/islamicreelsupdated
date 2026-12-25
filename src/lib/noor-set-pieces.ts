@@ -482,9 +482,19 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         for (let m = 0; m < 3; m++) {
           ctx.fillRect(tx + 8 + m * 52, towerTopY - 28, 32, 30);
         }
-        // Glowing embrasure slits
+        // Glowing embrasure slits with warm flickering watchtower torchlight
         const slitX = tx + towerW * 0.5;
-        ctx.fillStyle = hexAlpha(pal.accentWarm, 0.85);
+        const torchFlicker = 0.88 + 0.12 * Math.sin(tSec * 6.4 + tx * 0.03);
+        drawBoundedGlow(
+          ctx,
+          slitX,
+          towerTopY + 98,
+          6,
+          78 * torchFlicker,
+          hexAlpha("#FDE68A", 0.52 * torchFlicker),
+          hexAlpha("#F59E0B", 0.2 * torchFlicker),
+        );
+        ctx.fillStyle = hexAlpha(pal.accentWarm, 0.88);
         ctx.fillRect(slitX - 4, towerTopY + 75, 8, 44);
         ctx.fillRect(slitX - 4, towerTopY + 165, 8, 44);
 
@@ -617,9 +627,10 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
           const prog = cyc / 0.45;
           const sx = 180 + st * 260 + prog * 340;
           const sy = 360 + st * 110 + prog * 155;
+          const starEnv = Math.sin(prog * Math.PI) * (1 - prog * 0.35);
           const grad = ctx.createLinearGradient(sx - 95, sy - 44, sx, sy);
           grad.addColorStop(0, "rgba(0,0,0,0)");
-          grad.addColorStop(1, hexAlpha("#FEF9C3", (1 - prog) * (0.75 + starCue * 0.25)));
+          grad.addColorStop(1, hexAlpha("#FEF9C3", starEnv * (0.75 + starCue * 0.25)));
           ctx.strokeStyle = grad;
           ctx.lineWidth = 2.6;
           ctx.beginPath();
@@ -1109,13 +1120,14 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         ctx.fillRect(sx - sw * 0.5, sy, sw, 5);
       }
 
-      // Expanding concentric ripples
+      // Expanding concentric ripples (constant phase rate + smooth sine onset/decay prevents cue rewind jitter)
       for (let r = 0; r < 5; r++) {
-        const cyc = (tSec * (0.45 + waterCue * 0.3) + r * 0.2) % 1;
+        const cyc = (((tSec * 0.48 + r * 0.2) % 1) + 1) % 1;
         const rx = cx + 80 + (r - 2) * 85;
         const ry = hy + 210 + (r % 3) * 65;
         const rad = 25 + cyc * (85 + waterCue * 35);
-        ctx.strokeStyle = hexAlpha(pal.specularHighlight, (1 - cyc) * (0.35 + waterCue * 0.35));
+        const ripFade = Math.sin(cyc * Math.PI) * (1 - cyc * 0.35);
+        ctx.strokeStyle = hexAlpha(pal.specularHighlight, ripFade * (0.38 + waterCue * 0.35));
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.ellipse(rx, ry, rad, rad * 0.24, 0, 0, Math.PI * 2);
@@ -1332,31 +1344,41 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       ctx.quadraticCurveTo(420, hy + 38, W, hy + 165);
       ctx.stroke();
 
-      // Trailing Imprinted Footsteps along Foreground Dune Crest behind Actor!
+      // Trailing Imprinted Footsteps along Foreground Dune Crest behind Actor (smooth fractional emergence, 0 pop)
       const actorX = cx - 25 + p * 120;
-      const stepsCount = Math.max(4, Math.floor(4 + p * 8));
+      const stepsFloat = 4 + p * 8;
+      const maxSteps = Math.ceil(stepsFloat);
       ctx.save();
-      for (let st = 0; st < stepsCount; st++) {
+      for (let st = 0; st < maxSteps; st++) {
         const fx = actorX - 38 - st * 38;
         if (fx < 65) break;
         const fy = hy + 96 + Math.sin(fx * 0.005) * 18 + (st % 2 === 0 ? -8 : 10);
-        const fade = clamp01(1 - st / 11);
+        const edgeFade = clamp01((fx - 65) / 40);
+        const emerge = clamp01(stepsFloat - st);
+        const smoothEmerge = emerge * emerge * (3 - 2 * emerge);
+        const fade = clamp01(1 - st / 11) * smoothEmerge * edgeFade;
         ctx.fillStyle = hexAlpha("#290F03", 0.55 * fade);
         ctx.beginPath();
-        ctx.ellipse(fx, fy, 12, 5.5, -0.15, 0, Math.PI * 2);
+        ctx.ellipse(fx, fy, 12 * (0.75 + 0.25 * smoothEmerge), 5.5, -0.15, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Wind-blown golden sand-drift ribbons skimming dune crests
-      const driftBoost = 1 + windCue * 0.7;
+      // Wind-blown golden sand-drift ribbons skimming dune crests (constant phase velocity + smooth edge fade)
+      const ribbonSpan = W + 240;
       for (let w = 0; w < 14; w++) {
-        const wx = ((w * 193 + tSec * 140 * driftBoost) % (W + 160)) - 80;
+        const u = (((w * 193 + tSec * 155) % ribbonSpan) + ribbonSpan) % ribbonSpan / ribbonSpan;
+        const wx = u * ribbonSpan - 120;
         const wy = hy + 45 + (w % 5) * 78 + Math.sin(tSec * 2.5 + w) * 12;
-        ctx.strokeStyle = hexAlpha("#FEF3C7", (0.22 + windCue * 0.35) * (0.6 + (w % 3) * 0.2));
+        const edgeAlpha = Math.sin(u * Math.PI);
+        const ribbonLen = 96 + windCue * 38;
+        ctx.strokeStyle = hexAlpha(
+          "#FEF3C7",
+          (0.22 + windCue * 0.35) * (0.6 + (w % 3) * 0.2) * edgeAlpha,
+        );
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(wx, wy);
-        ctx.quadraticCurveTo(wx + 48, wy - 9, wx + 96, wy + 2);
+        ctx.quadraticCurveTo(wx + ribbonLen * 0.5, wy - 9, wx + ribbonLen, wy + 2);
         ctx.stroke();
       }
       ctx.restore();

@@ -20,6 +20,14 @@ import {
   compositeExtendedCinemaTransition,
   isExtendedCinemaTransition,
 } from "../cinema-atmosphere-fx";
+import {
+  sampleFallingLeafPhysics,
+  samplePendulumLanternAngles,
+  sampleShatteringChainsPhysics,
+} from "../stage-physics-world";
+import { renderLivingStageEnvironment } from "../living-stage-actor";
+import { sampleLocomotion, sampleOverlapPose } from "../sabr-motion-engine";
+import { POSE_STAND_IDLE } from "../real-action-animator";
 
 const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "walk_storm", "shield_wind", "walk_suitcase", "sit_bench_wait", "cradle_light",
@@ -691,6 +699,115 @@ async function run() {
     }
     fs.writeFileSync(process.env.EXPORT_VISUAL_QA_PATH, sheet.toBuffer("image/png"));
     console.log("  • Saved visual QA contact sheet:", process.env.EXPORT_VISUAL_QA_PATH);
+  }
+
+  // 8. Verify Matter.js pendulum loop/wind smoothness, sub-frame physics, living-stage continuity,
+  //    sabr-motion-engine overlap endpoint settle & pack2/4/12 wrap-pop fixes
+  {
+    // 8a. Pendulum lanterns: zero 6s wrap snap and zero wind-bucket jump
+    const aBefore = samplePendulumLanternAngles(3, 0.52, 5.9833);
+    const aAt = samplePendulumLanternAngles(3, 0.52, 6.0);
+    const aAfter = samplePendulumLanternAngles(3, 0.52, 6.0167);
+    const seamJump = Math.max(
+      ...aBefore.map((v, i) => Math.max(Math.abs(aAt[i] - v), Math.abs(aAfter[i] - aAt[i]))),
+    );
+    assert.ok(seamJump < 0.035, `Expected seamless 6s lantern physics loop (< 0.035 rad), got ${seamJump.toFixed(4)}`);
+
+    let maxWindJump = 0;
+    let prevWindAng = samplePendulumLanternAngles(3, 0, 1.35);
+    for (let k = 1; k <= 100; k++) {
+      const cur = samplePendulumLanternAngles(3, k / 100, 1.35);
+      for (let i = 0; i < cur.length; i++) {
+        maxWindJump = Math.max(maxWindJump, Math.abs(cur[i] - prevWindAng[i]));
+      }
+      prevWindAng = cur;
+    }
+    assert.ok(maxWindJump < 0.025, `Expected continuous lantern wind sweep (< 0.025 rad/step), got ${maxWindJump.toFixed(4)}`);
+
+    // 8b. Sub-frame interpolation on falling leaf & shattering chains
+    const l0 = sampleFallingLeafPhysics({ originX: 240, originY: 620, targetX: 540, targetY: 1120, progress01: 0.4125 });
+    const lMid = sampleFallingLeafPhysics({ originX: 240, originY: 620, targetX: 540, targetY: 1120, progress01: 0.416667 });
+    const l1 = sampleFallingLeafPhysics({ originX: 240, originY: 620, targetX: 540, targetY: 1120, progress01: 0.420833 });
+    assert.ok(Math.hypot(lMid.x - l0.x, lMid.y - l0.y) > 0.05 && Math.hypot(l1.x - lMid.x, l1.y - lMid.y) > 0.05,
+      "Expected sub-frame interpolated leaf motion (no integer step stall)");
+    const ch0 = sampleShatteringChainsPhysics({ originX: 540, originY: 960, floorY: 1320, elapsedAfterSnapSec: 0.404 });
+    const ch1 = sampleShatteringChainsPhysics({ originX: 540, originY: 960, floorY: 1320, elapsedAfterSnapSec: 0.412 });
+    assert.ok(Math.hypot(ch1[0].x - ch0[0].x, ch1[0].y - ch0[0].y) > 0.05,
+      "Expected sub-frame interpolated shattering chain links");
+
+    // 8c. Living stage Mizan scale stability when actor walks past x=540 (0 teleport)
+    const testPalette: any = {
+      id: "emerald_royal",
+      accent: "#F5C76B",
+      accentGlow: "rgba(245, 199, 107, 0.45)",
+    };
+    const testCueSheet: any = {
+      symbolicOnly: false,
+      exitX: 540,
+      stageEvents: [
+        { kind: "mizan_scale_tip", startSec: 0.2, endSec: 2.6, originX: 380, originY: 700, targetX: 380, eventIndex: 0 },
+        { kind: "lanterns_ignite", startSec: 0.2, endSec: 2.6, originX: 540, originY: 560, targetX: 540, eventIndex: 1 },
+        { kind: "mercy_rain_sprout", startSec: 0.2, endSec: 2.6, originX: 540, originY: 600, targetX: 540, eventIndex: 2 },
+      ],
+    };
+    const renderStageAt = (tSec: number, actorX: number) => {
+      ctx.clearRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({
+        ctx, layer: "bg", tSecGlobal: tSec, localT: tSec, palette: testPalette,
+        floorY: 1180, actorFocusPoint: { x: actorX, y: 1020 }, cueSheet: testCueSheet,
+      });
+      renderLivingStageEnvironment({
+        ctx, layer: "fg", tSecGlobal: tSec, localT: tSec, palette: testPalette,
+        floorY: 1180, actorFocusPoint: { x: actorX, y: 1020 }, cueSheet: testCueSheet,
+      });
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      return new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    };
+    const sLeft = renderStageAt(1.2, 536);
+    const sRight = renderStageAt(1.217, 544);
+    const crossDiff = meanAbsDiff(sLeft, sRight);
+    assert.ok(crossDiff < 1.2, `Expected 0 Mizan scale teleport across x=540 (< 1.2), got ${crossDiff.toFixed(2)}`);
+
+    // 8d. sabr-motion-engine: sampleOverlapPose arrives cleanly at p=1 & sampleLocomotion is strictly C1 monotonic
+    const raisedPose = { ...POSE_STAND_IDLE, rShoulder: -1.15, headTilt: -0.22, robeTrail: 0.35 };
+    const overlapKeys = [
+      { p: 0, pose: POSE_STAND_IDLE },
+      { p: 1, pose: raisedPose },
+    ];
+    const endOverlap = sampleOverlapPose(overlapKeys, 1.0);
+    assert.ok(
+      Math.abs(endOverlap.rShoulder - raisedPose.rShoulder) < 1e-4 &&
+      Math.abs(endOverlap.headTilt - raisedPose.headTilt) < 1e-4,
+      "Expected sampleOverlapPose(keys, 1.0) to arrive cleanly at end keyframe with 0 residual lag",
+    );
+    const xKeys = [{ p: 0, x: 260 }, { p: 0.5, x: 540 }, { p: 1, x: 820 }];
+    let prevDist = -1;
+    let maxDistAccel = 0;
+    let prevStepDist = 0;
+    for (let k = 0; k <= 120; k++) {
+      const loco = sampleLocomotion(xKeys, k / 120, 2.0, 1.0, 1);
+      assert.ok(loco.distance >= prevDist - 1e-9, "Expected monotonic locomotion distance");
+      if (k >= 1) {
+        const dStep = loco.distance - prevDist;
+        if (k >= 2) maxDistAccel = Math.max(maxDistAccel, Math.abs(dStep - prevStepDist));
+        prevStepDist = dStep;
+      }
+      prevDist = loco.distance;
+    }
+    assert.ok(maxDistAccel < 0.35, `Expected C1 smooth locomotion arc-length (< 0.35px/frame^2), got ${maxDistAccel.toFixed(4)}`);
+
+    // 8e. Pack 2/4/12 fixed wrap-pop worlds 60fps continuity (including granite pool cycle=0 & cycle=0.62)
+    const graniteMax = checkWorld60fps("sabr_water_drop_carving_granite", 600, 1180);
+    const terraceMax = checkWorld60fps("sabr_terraced_water_cascades_garden", 200, 1200);
+    const canyonMax = checkWorld60fps("sabr_canyon_sunbeam_shaft", 200, 1200);
+    const basaltMax = checkWorld60fps("sabr_raindrops_carving_concentric_ripples_basalt", 200, 1200);
+    assert.ok(graniteMax < 1.8, `Expected smooth granite pool across cycle=0/0.62 (< 1.8), got ${graniteMax.toFixed(2)}`);
+    assert.ok(terraceMax < 1.8, `Expected smooth terraced cascades (< 1.8), got ${terraceMax.toFixed(2)}`);
+    assert.ok(canyonMax < 1.8, `Expected smooth canyon sunbeam dust (< 1.8), got ${canyonMax.toFixed(2)}`);
+    assert.ok(basaltMax < 1.8, `Expected smooth basalt ripples (< 1.8), got ${basaltMax.toFixed(2)}`);
+    console.log(
+      `  • Physics, living-stage, locomotion & Pack 2/4/12 60fps continuity verified (seam=${seamJump.toFixed(4)}, mizan=${crossDiff.toFixed(2)}, granite=${graniteMax.toFixed(2)}, terrace=${terraceMax.toFixed(2)}, canyon=${canyonMax.toFixed(2)}, basalt=${basaltMax.toFixed(2)}) ... OK`,
+    );
   }
 
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");

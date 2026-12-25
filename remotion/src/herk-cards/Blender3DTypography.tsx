@@ -299,35 +299,58 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
           Cleanly below @ORHAN.ISLAM (y=1268) & above TikTok caption (y>1580)
       ============================================================ */}
       {showQuranIntro && quranIntro ? (
-        <div
-          style={{
-            position: "absolute",
-            top: 1360,
-            left: 60,
-            right: 100,
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            perspective: "950px",
-          }}
-        >
-          <div
-            style={{
-              textAlign: "center",
-              direction: "rtl",
-              transformStyle: "preserve-3d",
-              transform: `rotateX(8deg) rotateY(${Math.sin(tSec * 0.9) * 3}deg)`,
-            }}
-          >
-            <Extruded3DTextMesh
-              text={quranIntro.arabicText}
-              fontSize={68}
-              variant="arabic"
-              depths={EXTRUDE_DEPTHS_SUB}
-              sheenPhase={(tSec * 0.45) % 1.4}
-            />
-          </div>
-        </div>
+        (() => {
+          const qStart = quranIntro.startSec ?? 0;
+          const qEnd = quranIntro.endSec ?? qStart + 2.5;
+          const qLocalF = Math.max(0, Math.round((tSec - qStart) * fps));
+          const qEnter = spring({
+            frame: qLocalF,
+            fps,
+            config: { damping: 15, stiffness: 130, mass: 0.85 },
+          });
+          const qRem = Math.max(0, qEnd - tSec);
+          const qExit = interpolate(qRem, [0, 0.22], [0, 1], {
+            extrapolateLeft: "clamp",
+            extrapolateRight: "clamp",
+          });
+          const qAlpha = Math.min(1, qEnter) * qExit * qExit * (3 - 2 * qExit);
+          const qScale = interpolate(qEnter, [0, 1], [0.9, 1], {
+            extrapolateLeft: "clamp",
+            extrapolateRight: "clamp",
+          });
+          return (
+            <div
+              style={{
+                position: "absolute",
+                top: 1360,
+                left: 60,
+                right: 100,
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                perspective: "950px",
+              }}
+            >
+              <div
+                style={{
+                  textAlign: "center",
+                  direction: "rtl",
+                  transformStyle: "preserve-3d",
+                  opacity: qAlpha,
+                  transform: `scale(${qScale}) rotateX(8deg) rotateY(${Math.sin(tSec * 0.9) * 3}deg)`,
+                }}
+              >
+                <Extruded3DTextMesh
+                  text={quranIntro.arabicText}
+                  fontSize={68}
+                  variant="arabic"
+                  depths={EXTRUDE_DEPTHS_SUB}
+                  sheenPhase={(tSec * 0.45) % 1.4}
+                />
+              </div>
+            </div>
+          );
+        })()
       ) : activeCue ? (
         <div
           style={{
@@ -350,7 +373,12 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               alignItems: "center",
               gap: 10,
               transformStyle: "preserve-3d",
-              opacity: Math.min(1, cueEnter * 1.15),
+              opacity:
+                Math.min(1, cueEnter * 1.15) *
+                interpolate(Math.max(0, activeCue.endSec - tSec), [0, 0.08], [0.25, 1], {
+                  extrapolateLeft: "clamp",
+                  extrapolateRight: "clamp",
+                }),
               transform: `translateY(${cueTranslateY}px) translateZ(${cueTranslateZ}px) rotateX(${cueRotateX}deg) rotateY(${Math.sin(tSec * 1.1) * 2.4}deg)`,
             }}
           >
@@ -384,13 +412,19 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                         isActive && wMeta
                           ? Math.max(0, Math.round((tSec - wMeta.startSec) * fps))
                           : 0;
+                      // Smooth 0.14s release decay after word ends so popZ & scale glide back instead of 1-frame snapping!
+                      const releaseTail =
+                        !isActive && wMeta && tSec >= wMeta.endSec && tSec < wMeta.endSec + 0.14
+                          ? 1 - (tSec - wMeta.endSec) / 0.14
+                          : 0;
+                      const smoothRelease = releaseTail * releaseTail * (3 - 2 * releaseTail);
                       const popSpring = isActive
                         ? spring({
                             frame: wordLocalF,
                             fps,
                             config: { damping: 12, stiffness: 210, mass: 0.6 },
                           })
-                        : 0;
+                        : smoothRelease;
 
                       const variant = wMeta?.isTitleWord
                         ? "white"
@@ -409,8 +443,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                           depths={EXTRUDE_DEPTHS_SUB}
                           sheenPhase={(tSec * 0.7 + tokIdx * 0.15) % 1.4}
                           letterSpacing={1.4}
-                          popZ={isActive ? interpolate(popSpring, [0, 1], [0, 20], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0}
-                          scale={isActive ? interpolate(popSpring, [0, 1], [1.0, 1.09], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1}
+                          popZ={interpolate(popSpring, [0, 1], [0, 20], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
+                          scale={interpolate(popSpring, [0, 1], [1.0, 1.09], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
                         />
                       );
                     })}

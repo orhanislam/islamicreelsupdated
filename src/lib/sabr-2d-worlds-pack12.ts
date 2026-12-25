@@ -1290,9 +1290,10 @@ export function renderSabr2DPack12World(
       ctx.fill();
     }
 
-    // Concentric ripple ring in lower bowl synced to drops
+    // Concentric ripple ring in lower bowl synced to drops (smooth onset & decay)
     const rip = (tSec * 0.85) - Math.floor(tSec * 0.85);
-    ctx.strokeStyle = `rgba(224, 242, 254, ${(1 - rip).toFixed(3)})`;
+    const ripAlpha = Math.sin(Math.min(1, rip / 0.14) * Math.PI * 0.5) * (1 - rip);
+    ctx.strokeStyle = `rgba(224, 242, 254, ${ripAlpha.toFixed(3)})`;
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.ellipse(cx, 1385, 22 + rip * 115, 6 + rip * 20, 0, 0, Math.PI * 2);
@@ -1631,12 +1632,13 @@ export function renderSabr2DPack12World(
     ctx.ellipse(cx, bucketY - 35, 68, 16, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sparkling droplets falling gently back toward well mouth
-    ctx.fillStyle = "#BAE6FD";
+    // Sparkling droplets falling gently back toward well mouth (smooth edge fade, 0 wrap pop)
     for (let k = 0; k < 5; k++) {
       const cyc = (tSec * 1.1 + k * 0.2) - Math.floor(tSec * 1.1 + k * 0.2);
       const dx = cx - 42 + k * 21;
       const dy = bucketY + 45 + cyc * (wellTopY - bucketY - 50);
+      const dropAlpha = Math.sin(cyc * Math.PI);
+      ctx.fillStyle = `rgba(186, 230, 253, ${dropAlpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
       ctx.fill();
@@ -1665,7 +1667,7 @@ export function renderSabr2DPack12World(
     ctx.fillStyle = poolG;
     ctx.fillRect(0, 560, W, H - 560);
 
-    // Three deterministic expanding concentric ripple fountains across the basalt surface
+    // Three deterministic expanding concentric ripple fountains across the basalt surface (smooth onset, 0 pop)
     const centers: Array<[number, number, number, string]> = [
       [540, 1160, 0.0, "#5EEAD4"],
       [285, 1345, 0.33, "#FDE68A"],
@@ -1675,7 +1677,8 @@ export function renderSabr2DPack12World(
       for (let ring = 0; ring < 4; ring++) {
         const phase = (tSec * 0.55 + offset + ring * 0.25) - Math.floor(tSec * 0.55 + offset + ring * 0.25);
         const rad = 24 + phase * 270;
-        const alpha = (1 - phase) * 0.75;
+        const onset = Math.sin(Math.min(1, phase / 0.14) * Math.PI * 0.5);
+        const alpha = onset * (1 - phase) * 0.75;
         ctx.strokeStyle = col;
         ctx.globalAlpha = alpha;
         ctx.lineWidth = Math.max(1.8, (1 - phase) * 5.5);

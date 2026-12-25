@@ -154,10 +154,11 @@ export function renderSabr2DPack2World(
     ctx.fillStyle = "#101A28";
     ctx.fillRect(0, 1260, W, H - 1260);
     for (let p = 0; p < 10; p++) {
-      const prog = (tSec * 0.8 + p * 0.19) % 1;
+      const prog = (((tSec * 0.8 + p * 0.19) % 1) + 1) % 1;
       const px = 120 + seeded01(seed, p * 3 + 1) * 840;
       const py = 1320 + seeded01(seed, p * 3 + 2) * 480;
-      ctx.strokeStyle = `rgba(255, 224, 152, ${((1 - prog) * 0.65).toFixed(3)})`;
+      const pudEnv = Math.sin(Math.min(1, prog / 0.14) * Math.PI * 0.5) * (1 - prog);
+      ctx.strokeStyle = `rgba(255, 224, 152, ${(pudEnv * 0.65).toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.ellipse(px, py, 16 + prog * 130, 7 + prog * 48, 0, 0, Math.PI * 2);
@@ -219,12 +220,14 @@ export function renderSabr2DPack2World(
     ctx.closePath();
     ctx.fill();
 
-    // Swirling sunlit desert dust clouds
+    // Swirling sunlit desert dust clouds (smooth vertical edge fade eliminates 190px cloud wrap teleport)
     for (let d = 0; d < 12; d++) {
       const dx = W * 0.5 + shift * 0.5 + Math.sin(tSec * 1.4 + d * 1.1) * 180;
-      const dy = 640 + ((d * 130 + tSec * 110) % 1100);
+      const uY = ((((d * 130 + tSec * 110) % 1100) + 1100) % 1100) / 1100;
+      const dy = 640 + uY * 1100;
+      const cloudFade = Math.sin(uY * Math.PI);
       const dg = ctx.createRadialGradient(dx, dy, 8, dx, dy, 95);
-      dg.addColorStop(0, "rgba(255, 232, 168, 0.36)");
+      dg.addColorStop(0, `rgba(255, 232, 168, ${(0.36 * cloudFade).toFixed(3)})`);
       dg.addColorStop(1, "rgba(255, 232, 168, 0)");
       ctx.fillStyle = dg;
       ctx.beginPath();
@@ -659,18 +662,21 @@ export function renderSabr2DPack2World(
     ctx.fillStyle = pool;
     ctx.fillRect(0, 920, W, 1000);
 
-    // Falling illuminated silver water curtain from cavern ceiling
+    // Falling illuminated silver water curtain from cavern ceiling (smooth vertical edge fade)
     for (let i = 0; i < 18; i++) {
       const wx = 340 + i * 24;
-      const wy = 560 + ((tSec * (420 + (i % 4) * 80) + i * 80) % 900);
-      ctx.fillStyle = "rgba(210, 255, 252, 0.62)";
+      const uY = ((((tSec * (420 + (i % 4) * 80) + i * 80) % 900) + 900) % 900) / 900;
+      const wy = 560 + uY * 900;
+      const wfFade = Math.sin(uY * Math.PI);
+      ctx.fillStyle = `rgba(210, 255, 252, ${(0.62 * wfFade).toFixed(3)})`;
       ctx.fillRect(wx, wy, 10, 95);
     }
 
-    // Expanding ripples across cavern pool
+    // Expanding ripples across cavern pool (smooth onset & decay)
     for (let r = 0; r < 6; r++) {
-      const prog = (tSec * 0.68 + r / 6) % 1;
-      ctx.strokeStyle = `rgba(212, 255, 250, ${((1 - prog) * 0.72).toFixed(3)})`;
+      const prog = (((tSec * 0.68 + r / 6) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, prog / 0.14) * Math.PI * 0.5) * (1 - prog);
+      ctx.strokeStyle = `rgba(212, 255, 250, ${(ripEnv * 0.72).toFixed(3)})`;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.ellipse(W * 0.5, 1460, 50 + prog * 410, 24 + prog * 165, 0, 0, Math.PI * 2);
@@ -688,13 +694,14 @@ export function renderSabr2DPack2World(
       [1, "#0B101E"],
     ]);
     ctx.save();
-    // Diagonal blazing shooting stars streaking across midnight desert sky
+    // Diagonal blazing shooting stars streaking across midnight desert sky (smooth entry/exit fade, 0 tail pop)
     for (let m = 0; m < 10; m++) {
-      const cycle = (tSec * (0.65 + (m % 3) * 0.22) + m * 0.37) % 1;
-      const sx = W * 1.1 - cycle * (W * 1.35);
+      const cycle = (((tSec * (0.65 + (m % 3) * 0.22) + m * 0.37) % 1) + 1) % 1;
+      const sx = W * 1.15 - cycle * (W * 1.5);
       const sy = 440 + (m % 5) * 140 + cycle * 440;
+      const mFade = Math.sin(cycle * Math.PI);
       const grad = ctx.createLinearGradient(sx, sy, sx + 220, sy - 95);
-      grad.addColorStop(0, "rgba(255, 248, 210, 0.95)");
+      grad.addColorStop(0, `rgba(255, 248, 210, ${(0.95 * mFade).toFixed(3)})`);
       grad.addColorStop(1, "rgba(130, 195, 255, 0)");
       ctx.strokeStyle = grad;
       ctx.lineWidth = 6;

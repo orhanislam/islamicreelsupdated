@@ -348,11 +348,13 @@ export function renderSabr2DPack4World(
     ctx.lineWidth = 6;
     ctx.strokeRect(194, floorY + 40, W - 388, 96);
 
-    // Floating dust motes dancing in warm lantern glow
+    // Floating dust motes dancing in warm lantern glow (smooth vertical edge fade, 0 wrap pop)
     for (let m = 0; m < 22; m++) {
       const mx = 140 + ((seeded01(seed, m * 3) * 800 + Math.sin(tSec * 0.8 + m) * 42) % 800);
-      const my = 1380 - ((tSec * (26 + (m % 5) * 8) + seeded01(seed, m * 5) * 760) % 760);
-      ctx.fillStyle = "rgba(255, 226, 150, 0.62)";
+      const uY = (((tSec * (26 + (m % 5) * 8) + seeded01(seed, m * 5) * 760) % 760) + 760) % 760 / 760;
+      const my = 1380 - uY * 760;
+      const edgeFade = Math.sin(uY * Math.PI);
+      ctx.fillStyle = `rgba(255, 226, 150, ${(0.62 * edgeFade).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 3 + (m % 3), 0, Math.PI * 2);
       ctx.fill();
@@ -427,7 +429,8 @@ export function renderSabr2DPack4World(
 
     for (let s = -3; s <= 3; s++) {
       const sx = px + s * 48;
-      const dropShift = (tSec * 140 + s * 19) % 36;
+      const dropU = ((((tSec * 140 + s * 19) % 36) + 36) % 36) / 36;
+      const dropAlpha = Math.sin(dropU * Math.PI);
       ctx.strokeStyle = "rgba(196, 248, 255, 0.84)";
       ctx.lineWidth = 5;
       ctx.beginPath();
@@ -435,9 +438,9 @@ export function renderSabr2DPack4World(
       ctx.quadraticCurveTo(sx + s * 6, 1155, sx + s * 10, 1236);
       ctx.stroke();
 
-      ctx.fillStyle = "rgba(230, 252, 255, 0.9)";
+      ctx.fillStyle = `rgba(230, 252, 255, ${(0.9 * dropAlpha).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(sx + s * 8, 1110 + dropShift * 3, 4.5, 0, Math.PI * 2);
+      ctx.arc(sx + s * 8, 1110 + dropU * 108, 4.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -448,10 +451,11 @@ export function renderSabr2DPack4World(
     ctx.ellipse(px, 1082, 125, 30, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Expanding water ripples around fountain base
+    // Expanding water ripples around fountain base (smooth onset & fade-out, 0 u=0 pop)
     for (let r = 0; r < 4; r++) {
-      const u = (tSec * 0.72 + r * 0.25) % 1;
-      ctx.strokeStyle = `rgba(205, 248, 255, ${((1 - u) * 0.65).toFixed(3)})`;
+      const u = (((tSec * 0.72 + r * 0.25) % 1) + 1) % 1;
+      const ripEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.strokeStyle = `rgba(205, 248, 255, ${(ripEnv * 0.65).toFixed(3)})`;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.ellipse(px, 1246, 36 + u * 145, 9 + u * 20, 0, 0, Math.PI * 2);
@@ -678,9 +682,11 @@ export function renderSabr2DPack4World(
     ctx.fillStyle = "#231B16";
     ctx.fillRect(0, floorY, W, H - floorY);
     for (let i = 0; i < 16; i++) {
-      const my = floorY - 40 - ((tSec * (34 + (i % 4) * 9) + i * 48) % 620);
+      const uY = ((((tSec * (34 + (i % 4) * 9) + i * 48) % 620) + 620) % 620) / 620;
+      const my = floorY - 40 - uY * 620;
       const mx = cx - 170 + seeded01(seed, i * 3) * 340;
-      ctx.fillStyle = "rgba(255, 224, 148, 0.65)";
+      const edgeFade = Math.sin(uY * Math.PI);
+      ctx.fillStyle = `rgba(255, 224, 148, ${(0.65 * edgeFade).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 3.5, 0, Math.PI * 2);
       ctx.fill();
@@ -811,8 +817,10 @@ export function renderSabr2DPack4World(
     ctx.stroke();
     for (let f = 0; f < 18; f++) {
       const fx = 130 + seeded01(seed, f * 2) * 220 + Math.sin(tSec * 1.5 + f) * 10;
-      const fy = 670 + ((seeded01(seed, f * 2 + 1) * 390 + tSec * (44 + (f % 3) * 14)) % 390);
-      ctx.fillStyle = "rgba(235, 246, 255, 0.82)";
+      const uY = ((((seeded01(seed, f * 2 + 1) * 390 + tSec * (44 + (f % 3) * 14)) % 390) + 390) % 390) / 390;
+      const fy = 670 + uY * 390;
+      const snowFade = Math.sin(uY * Math.PI);
+      ctx.fillStyle = `rgba(235, 246, 255, ${(0.82 * snowFade).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(fx, fy, 3.2, 0, Math.PI * 2);
       ctx.fill();
@@ -898,13 +906,15 @@ export function renderSabr2DPack4World(
     ctx.closePath();
     ctx.fill();
 
-    // Rushing turquoise gorge river below the stone arch
+    // Rushing turquoise gorge river below the stone arch (smooth edge fade, 0 wrap pop)
     ctx.fillStyle = "#14748B";
     ctx.fillRect(240, 1520, 600, 400);
     for (let r = 0; r < 8; r++) {
       const ry = 1550 + r * 42;
-      const rx = 280 + ((tSec * (110 + r * 14) + r * 77) % 420);
-      ctx.strokeStyle = "rgba(220, 252, 255, 0.58)";
+      const uX = ((((tSec * (110 + r * 14) + r * 77) % 420) + 420) % 420) / 420;
+      const rx = 280 + uX * 420;
+      const edgeFade = Math.sin(uX * Math.PI);
+      ctx.strokeStyle = `rgba(220, 252, 255, ${(0.58 * edgeFade).toFixed(3)})`;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
@@ -912,9 +922,10 @@ export function renderSabr2DPack4World(
       ctx.stroke();
     }
 
-    // Drifting silver canyon mist below bridge arch
+    // Drifting silver canyon mist below bridge arch (wraps completely off-screen beyond 340px bar width)
+    const mistSpan = W + 760;
     for (let m = 0; m < 4; m++) {
-      const mx = ((m * 290 + tSec * 38) % (W + 300)) - 150;
+      const mx = ((((m * 460 + tSec * 38) % mistSpan) + mistSpan) % mistSpan) - 380;
       ctx.fillStyle = "rgba(214, 238, 248, 0.18)";
       ctx.beginPath();
       ctx.roundRect(mx, 1435 + m * 24, 340, 36, 18);
@@ -1535,24 +1546,29 @@ export function renderSabr2DPack4World(
     ctx.fill();
 
     // Periodic crystal droplet falling from (W/2, 650) into carved granite basin at y=1380
-    const cycle = (tSec * 0.95) % 1;
+    const cycle = (((tSec * 0.95) % 1) + 1) % 1;
     const basinY = 1380;
     if (cycle < 0.62) {
       const u = cycle / 0.62;
       const dy = 655 + u * u * (basinY - 655);
-      const dropG = ctx.createRadialGradient(W * 0.5, dy, 3, W * 0.5, dy, 48);
-      dropG.addColorStop(0, "rgba(224, 252, 255, 0.96)");
+      // Smooth droplet formation at ledge (u in 0..0.12) and plunge at impact (u in 0.92..1)
+      const dropFade =
+        Math.sin(Math.min(1, u / 0.12) * Math.PI * 0.5) *
+        Math.sin(Math.min(1, (1 - u) / 0.08) * Math.PI * 0.5);
+      const dropScale = 0.55 + 0.45 * Math.min(1, u / 0.15);
+      const dropG = ctx.createRadialGradient(W * 0.5, dy, 3, W * 0.5, dy, 48 * dropScale);
+      dropG.addColorStop(0, `rgba(224, 252, 255, ${(0.96 * dropFade).toFixed(3)})`);
       dropG.addColorStop(1, "rgba(120, 226, 245, 0)");
       ctx.fillStyle = dropG;
       ctx.beginPath();
-      ctx.arc(W * 0.5, dy, 48, 0, Math.PI * 2);
+      ctx.arc(W * 0.5, dy, 48 * dropScale, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#E8FCFF";
+      ctx.fillStyle = `rgba(232, 252, 255, ${dropFade.toFixed(3)})`;
       ctx.beginPath();
-      ctx.moveTo(W * 0.5, dy - 26);
-      ctx.quadraticCurveTo(W * 0.5 + 18, dy + 6, W * 0.5, dy + 20);
-      ctx.quadraticCurveTo(W * 0.5 - 18, dy + 6, W * 0.5, dy - 26);
+      ctx.moveTo(W * 0.5, dy - 26 * dropScale);
+      ctx.quadraticCurveTo(W * 0.5 + 18 * dropScale, dy + 6 * dropScale, W * 0.5, dy + 20 * dropScale);
+      ctx.quadraticCurveTo(W * 0.5 - 18 * dropScale, dy + 6 * dropScale, W * 0.5, dy - 26 * dropScale);
       ctx.fill();
     }
 
@@ -1577,15 +1593,14 @@ export function renderSabr2DPack4World(
     ctx.ellipse(W * 0.5, 1395, 235, 62, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Impact crown splash & concentric ripples after drop hits
-    const rippleU = cycle >= 0.62 ? (cycle - 0.62) / 0.38 : (cycle + 0.38);
-    if (rippleU <= 1) {
-      ctx.strokeStyle = `rgba(232, 252, 255, ${((1 - rippleU) * 0.85).toFixed(3)})`;
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.ellipse(W * 0.5, 1395, 28 + rippleU * 195, 8 + rippleU * 44, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    // Continuous 1-cycle impact ripple starting smoothly at impact (cycle=0.62) with 0 jump at cycle=0!
+    const rippleU = (cycle - 0.62 + 1) % 1;
+    const rippleEnv = Math.sin(Math.min(1, rippleU / 0.08) * Math.PI * 0.5) * (1 - rippleU);
+    ctx.strokeStyle = `rgba(232, 252, 255, ${(rippleEnv * 0.85).toFixed(3)})`;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.ellipse(W * 0.5, 1395, 28 + rippleU * 195, 8 + rippleU * 44, 0, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
     return;
   }
@@ -1601,12 +1616,14 @@ export function renderSabr2DPack4World(
     const groundY = 1430;
     const cool01 = Math.min(1, Math.max(0, 0.25 + progress01 * 0.7));
 
-    // Gentle silver rain falling across the scene
-    ctx.strokeStyle = "rgba(196, 234, 252, 0.46)";
+    // Gentle silver rain falling across the scene with smooth vertical edge fade
     ctx.lineWidth = 2.5;
     for (let r = 0; r < 30; r++) {
       const rx = seeded01(seed, r * 2) * W;
-      const ry = 480 + ((seeded01(seed, r * 2 + 1) * 950 + tSec * 520) % 950);
+      const uY = ((((seeded01(seed, r * 2 + 1) * 950 + tSec * 520) % 950) + 950) % 950) / 950;
+      const ry = 480 + uY * 950;
+      const rFade = Math.sin(uY * Math.PI);
+      ctx.strokeStyle = `rgba(196, 234, 252, ${(0.46 * rFade).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(rx, ry);
       ctx.lineTo(rx - 8, ry + 42);
@@ -1640,14 +1657,15 @@ export function renderSabr2DPack4World(
       ctx.fill();
     }
 
-    // Soft radial steam wisps rising organically
+    // Soft radial steam wisps rising organically (smooth onset/decay, 0 u=0 pop)
     for (let s = 0; s < 8; s++) {
-      const u = (tSec * 0.38 + s * 0.125) % 1;
+      const u = (((tSec * 0.38 + s * 0.125) % 1) + 1) % 1;
       const sx = W * 0.5 + (s - 3.5) * 42 + Math.sin(tSec * 1.8 + s) * 26;
       const sy = groundY - 35 - u * 430;
       const sr = 42 + u * 86;
+      const steamEnv = Math.sin(Math.min(1, u / 0.16) * Math.PI * 0.5) * (1 - u);
       const sg = ctx.createRadialGradient(sx, sy, 4, sx, sy, sr);
-      sg.addColorStop(0, `rgba(226, 242, 248, ${((1 - u) * 0.30).toFixed(3)})`);
+      sg.addColorStop(0, `rgba(226, 242, 248, ${(steamEnv * 0.30).toFixed(3)})`);
       sg.addColorStop(1, "rgba(226, 242, 248, 0)");
       ctx.fillStyle = sg;
       ctx.beginPath();
@@ -1810,11 +1828,13 @@ export function renderSabr2DPack4World(
     drawGear(655, 770, 180, 18, -tSec * 0.42, "#C2924C");
     drawGear(520, 1020, 125, 12, tSec * 0.72, "#DDA95E");
 
-    // Falling golden sand streams dissolving off the lower gear rims into sweeping dunes
+    // Falling golden sand streams dissolving off the lower gear rims into sweeping dunes (smooth edge fade)
     for (let s = 0; s < 36; s++) {
       const sx = 240 + seeded01(seed, s * 2) * 600;
-      const sy = 960 + ((seeded01(seed, s * 2 + 1) * 480 + tSec * (160 + (s % 5) * 28)) % 480);
-      ctx.fillStyle = "rgba(246, 204, 118, 0.78)";
+      const uY = ((((seeded01(seed, s * 2 + 1) * 480 + tSec * (160 + (s % 5) * 28)) % 480) + 480) % 480) / 480;
+      const sy = 960 + uY * 480;
+      const sandFade = Math.sin(uY * Math.PI);
+      ctx.fillStyle = `rgba(246, 204, 118, ${(0.78 * sandFade).toFixed(3)})`;
       ctx.fillRect(sx, sy, 4, 18);
     }
 
@@ -1964,12 +1984,13 @@ export function renderSabr2DPack4World(
       ctx.fillRect(rx - 14, cy + 268, 28, 28);
     }
 
-    // Rising golden sparks ascending from the illuminated record
+    // Rising golden sparks ascending from the illuminated record (smooth onset & decay)
     for (let m = 0; m < 22; m++) {
-      const u = (tSec * 0.5 + m * 0.09) % 1;
+      const u = (((tSec * 0.5 + m * 0.09) % 1) + 1) % 1;
       const mx = W * 0.5 + (seeded01(seed, m) - 0.5) * openSpan * 1.7;
       const my = cy - 120 - u * 440;
-      ctx.fillStyle = `rgba(255, 234, 164, ${((1 - u) * 0.85).toFixed(3)})`;
+      const sparkEnv = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5) * (1 - u);
+      ctx.fillStyle = `rgba(255, 234, 164, ${(sparkEnv * 0.85).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
       ctx.fill();
@@ -2079,16 +2100,20 @@ export function renderSabr2DPack4World(
     ctx.fillStyle = poolG;
     ctx.fillRect(W * 0.5 - halfW, topY + 16, halfW * 2, 215);
 
-    // Animated white-water waterfall curtain spilling over each marble lip
+    // Animated white-water waterfall curtain spilling smoothly over each marble lip (0 wrap pop)
     for (let s = -4; s <= 4; s++) {
       const sx = W * 0.5 + s * (halfW * 0.2);
-      const foamOffset = (tSec * 160 + s * 17 + step * 31) % 48;
-      ctx.strokeStyle = "rgba(232, 252, 255, 0.82)";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(sx, topY + 16 + foamOffset);
-      ctx.lineTo(sx, topY + 95 + foamOffset);
-      ctx.stroke();
+      for (let phaseIdx = 0; phaseIdx < 2; phaseIdx++) {
+        const uF = ((((tSec * 1.65 + s * 0.13 + step * 0.27 + phaseIdx * 0.5) % 1) + 1) % 1);
+        const foamFade = Math.sin(uF * Math.PI);
+        const fy = topY + 16 + uF * 118;
+        ctx.strokeStyle = `rgba(232, 252, 255, ${(0.82 * foamFade).toFixed(3)})`;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(sx, fy);
+        ctx.lineTo(sx, fy + 68);
+        ctx.stroke();
+      }
     }
   }
   ctx.restore();

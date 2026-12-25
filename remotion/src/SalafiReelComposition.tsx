@@ -13,20 +13,26 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
   const tSec = frame / fps;
 
   const beats = edl.beats && edl.beats.length > 0 ? edl.beats : [];
+  let activeBeatIdx = 0;
   let activeBeat = beats[0];
   if (beats.length > 0) {
     if (tSec < beats[0].startSec) {
+      activeBeatIdx = 0;
       activeBeat = beats[0];
     } else if (tSec >= beats[beats.length - 1].endSec) {
+      activeBeatIdx = beats.length - 1;
       activeBeat = beats[beats.length - 1];
     } else {
+      activeBeatIdx = beats.length - 1;
       activeBeat = beats[beats.length - 1];
       for (let i = 0; i < beats.length; i++) {
         if (tSec >= beats[i].startSec && tSec < beats[i].endSec) {
+          activeBeatIdx = i;
           activeBeat = beats[i];
           break;
         }
         if (i < beats.length - 1 && tSec >= beats[i].endSec && tSec < beats[i + 1].startSec) {
+          activeBeatIdx = i;
           activeBeat = beats[i];
           break;
         }
@@ -41,6 +47,19 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
   const startFrame = Math.floor(activeBeat.startSec * fps);
   const beatDurFrames = Math.max(15, Math.round(activeBeat.durationSec * fps));
   const localFrame = Math.max(0, frame - startFrame);
+  const framesToBeatEnd = Math.max(0, beatDurFrames - localFrame);
+
+  // Soft 6-frame velvet dip bridge between consecutive beats (0 extra WebGL contexts!)
+  const fadeHalfFrames = Math.max(4, Math.round(fps * 0.1));
+  const enterDip =
+    activeBeatIdx > 0 && localFrame < fadeHalfFrames
+      ? 1 - (localFrame / fadeHalfFrames) * (localFrame / fadeHalfFrames) * (3 - 2 * (localFrame / fadeHalfFrames))
+      : 0;
+  const exitDip =
+    activeBeatIdx < beats.length - 1 && framesToBeatEnd < fadeHalfFrames
+      ? 1 - (framesToBeatEnd / fadeHalfFrames) * (framesToBeatEnd / fadeHalfFrames) * (3 - 2 * (framesToBeatEnd / fadeHalfFrames))
+      : 0;
+  const beatBridgeAlpha = Math.max(enterDip, exitDip) * 0.58;
 
   const effectiveActorStyle = edl.actorStyle ?? "flat_2d_silhouette";
   const showFlat2DActor = effectiveActorStyle !== "pure_inanimate_3d";
@@ -84,6 +103,17 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
           palette={edl.palette}
           localFrame={localFrame}
           durationInFrames={beatDurFrames}
+        />
+      )}
+
+      {/* Soft cinematic beat-boundary velvet bridge (keeps title/subtitles crisp above) */}
+      {beatBridgeAlpha > 0.005 && (
+        <AbsoluteFill
+          style={{
+            backgroundColor: edl.palette.bgOuter || "#070B14",
+            opacity: beatBridgeAlpha,
+            pointerEvents: "none",
+          }}
         />
       )}
 

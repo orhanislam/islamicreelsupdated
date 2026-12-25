@@ -123,11 +123,23 @@ export function sampleShatteringChainsPhysics(params: {
     chainSimCache.set(key, baked);
   }
 
-  const frameIdx = Math.max(
-    0,
-    Math.min(baked.length - 1, Math.round(Math.max(0, params.elapsedAfterSnapSec) * fps)),
-  );
-  return baked[frameIdx];
+  const rawF = Math.max(0, params.elapsedAfterSnapSec) * fps;
+  const i0 = Math.min(baked.length - 1, Math.floor(rawF));
+  const i1 = Math.min(baked.length - 1, i0 + 1);
+  const frac = rawF - i0;
+  if (i0 === i1 || frac <= 1e-4) return baked[i0];
+  const f0 = baked[i0];
+  const f1 = baked[i1];
+  return f0.map((a, idx) => {
+    const b = f1[idx];
+    return {
+      x: a.x + (b.x - a.x) * frac,
+      y: a.y + (b.y - a.y) * frac,
+      angle: a.angle + (b.angle - a.angle) * frac,
+      w: a.w,
+      h: a.h,
+    };
+  });
 }
 
 /**
@@ -160,14 +172,18 @@ export function sampleFallingLeafPhysics(params: {
     const rawPts: Array<{ x: number; y: number; angle: number }> = [];
     for (let i = 0; i <= steps; i++) {
       const u = i / steps;
-      // Aerodynamic lateral flutter force + gentle guidance toward target corridor
-      const flutterForceX = Math.sin(u * Math.PI * 3.5 + (params.seed || 1)) * 0.00018;
+      // Smooth C2 aerodynamic flutter + gentle guidance toward target corridor (zero Math.abs cusps)
+      const flutterWave = Math.sin(u * Math.PI * 3.5 + (params.seed || 1));
+      const liftWave = 0.5 + 0.5 * Math.cos(u * Math.PI * 7.0);
+      const flutterForceX = flutterWave * 0.00018;
       const guideForceX = (params.targetX - leaf.position.x) * 0.0000035;
       Matter.Body.applyForce(leaf, leaf.position, {
         x: flutterForceX + guideForceX,
-        y: -Math.abs(Math.cos(u * Math.PI * 3.5)) * 0.00006,
+        y: -liftWave * 0.00006,
       });
-      const swayAngle = Math.sin(u * Math.PI * 3.5) * 0.48 - 0.12;
+      // Couple leaf bank angle to true Matter.js lateral velocity + gentle harmonic flutter
+      const velBank = Math.max(-0.42, Math.min(0.42, leaf.velocity.x * 0.14));
+      const swayAngle = velBank * 0.65 + Math.sin(u * Math.PI * 3.5) * 0.32 - 0.1;
       rawPts.push({
         x: leaf.position.x,
         y: leaf.position.y,
@@ -183,7 +199,7 @@ export function sampleFallingLeafPhysics(params: {
     const errY = params.targetY - lastRaw.y;
     baked = rawPts.map((pt, idx) => {
       const u = idx / steps;
-      const blend = u * u * (3 - 2 * u);
+      const blend = u * u * u * (u * (u * 6 - 15) + 10); // C2 quintic smootherstep
       return {
         x: pt.x + errX * blend,
         y: pt.y + errY * blend,
@@ -195,21 +211,25 @@ export function sampleFallingLeafPhysics(params: {
     leafSimCache.set(key, baked);
   }
 
-  const idx = Math.max(0, Math.min(baked.length - 1, Math.round(clamp01(params.progress01) * steps)));
-  return baked[idx];
+  const rawIdx = clamp01(params.progress01) * steps;
+  const i0 = Math.min(baked.length - 1, Math.floor(rawIdx));
+  const i1 = Math.min(baked.length - 1, i0 + 1);
+  const frac = rawIdx - i0;
+  if (i0 === i1 || frac <= 1e-4) return baked[i0];
+  const a = baked[i0];
+  const b = baked[i1];
+  return {
+    x: a.x + (b.x - a.x) * frac,
+    y: a.y + (b.y - a.y) * frac,
+    angle: a.angle + (b.angle - a.angle) * frac,
+  };
 }
 
-/**
- * Simulates real `Matter.Constraint` pendulum swing angles for hanging mosque lanterns under wind!
- */
-export function samplePendulumLanternAngles(
-  count: number,
-  windBoost01: number,
-  tSec: number,
-): number[] {
+function getOrBakeLanternLoop(count: number, windBucket: number): number[][] {
   const fps = 60;
-  const totalFrames = 360; // 6-second seamless physics window
-  const windBucket = Math.round(clamp01(windBoost01) * 5);
+  const totalFrames = 360; // 6-second seamless periodic physics window
+  const warmFrames = 48; // Skip initial release transient
+  const blendFrames = 48; // 0.8s C2 crossfade window so frame 359 -> frame 0 has 0 pop!
   const key = `${count}_${windBucket}`;
 
   let baked = lanternSimCache.get(key);
@@ -236,11 +256,14 @@ export function samplePendulumLanternAngles(
       Matter.World.add(engine.world, [bob, rope]);
     }
 
-    baked = [];
-    for (let f = 0; f < totalFrames; f++) {
+    const raw: number[][] = [];
+    const simLen = warmFrames + totalFrames + blendFrames;
+    for (let f = 0; f < simLen; f++) {
+      // Periodic wind frequency (2 cycles / 6s = 2*PI*2/6 rad/s) keeps physics phase-coherent
+      const tLoop = (f / fps) * ((Math.PI * 4) / (totalFrames / fps));
       const gust =
         (0.00004 + windBucket * 0.000045) *
-        (0.6 + 0.4 * Math.sin((f / fps) * 2.4));
+        (0.6 + 0.4 * Math.sin(tLoop));
       for (let i = 0; i < bobs.length; i++) {
         Matter.Body.applyForce(bobs[i].body, bobs[i].body.position, {
           x: gust * (1 + (i % 2) * 0.25),
@@ -248,19 +271,66 @@ export function samplePendulumLanternAngles(
         });
       }
       Matter.Engine.update(engine, 1000 / fps);
-      baked.push(
+      raw.push(
         bobs.map((b) =>
           Math.atan2(b.body.position.x - b.anchorX, b.body.position.y - b.anchorY),
         ),
       );
     }
 
+    // Fold the post-window continuation smoothly into the start of the loop so wrap is C2-continuous
+    baked = [];
+    for (let f = 0; f < totalFrames; f++) {
+      const base = raw[warmFrames + f];
+      if (f < blendFrames) {
+        const u = f / blendFrames;
+        const w = u * u * (3 - 2 * u); // 0 at f=0 (matches end of loop), 1 at f=blendFrames
+        const tail = raw[warmFrames + totalFrames + f];
+        baked.push(base.map((ang, i) => tail[i] * (1 - w) + ang * w));
+      } else {
+        baked.push(base);
+      }
+    }
+
     if (lanternSimCache.size > 30) lanternSimCache.clear();
     lanternSimCache.set(key, baked);
   }
+  return baked;
+}
 
-  const fIdx = Math.abs(Math.round(tSec * fps)) % baked.length;
-  return baked[fIdx];
+function sampleLanternBakedSubframe(baked: number[][], rawFrame: number): number[] {
+  const n = baked.length;
+  const wrapped = ((rawFrame % n) + n) % n;
+  const i0 = Math.floor(wrapped);
+  const i1 = (i0 + 1) % n;
+  const frac = wrapped - i0;
+  if (frac <= 1e-4) return baked[i0];
+  const a = baked[i0];
+  const b = baked[i1];
+  return a.map((ang, idx) => ang + (b[idx] - ang) * frac);
+}
+
+/**
+ * Simulates real `Matter.Constraint` pendulum swing angles for hanging mosque lanterns under wind,
+ * with seamless periodic loop crossfading, sub-frame interpolation, and continuous wind blending!
+ */
+export function samplePendulumLanternAngles(
+  count: number,
+  windBoost01: number,
+  tSec: number,
+): number[] {
+  const fps = 60;
+  const windScaled = clamp01(windBoost01) * 5;
+  const b0 = Math.floor(windScaled);
+  const b1 = Math.min(5, b0 + 1);
+  const fracW = windScaled - b0;
+  const smoothW = fracW * fracW * (3 - 2 * fracW);
+
+  const rawFrame = tSec * fps;
+  const a0 = sampleLanternBakedSubframe(getOrBakeLanternLoop(count, b0), rawFrame);
+  if (b0 === b1 || smoothW <= 1e-4) return a0;
+  const a1 = sampleLanternBakedSubframe(getOrBakeLanternLoop(count, b1), rawFrame);
+  return a0.map((ang, idx) => ang + (a1[idx] - ang) * smoothW);
 }
 
 /**

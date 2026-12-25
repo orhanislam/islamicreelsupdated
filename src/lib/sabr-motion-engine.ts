@@ -169,14 +169,23 @@ export function sampleOverlapPose(
   p: number,
   opts?: { armLag?: number; headLag?: number; robeLag?: number },
 ): PoseRig {
-  const armLag = opts?.armLag ?? 0.022;
-  const headLag = opts?.headLag ?? 0.03;
-  const robeLag = opts?.robeLag ?? 0.042;
+  const pc = clamp01(p);
+  // Flat-plateau taper (1.0 across active middle [0.08..0.90], smoothstep to 0 at boundaries)
+  // preserves natural overlap without amplifying mid-action angular acceleration while guaranteeing
+  // exact arrival on authored start (p=0) and end (p=1) poses.
+  const smooth01 = (x: number) => {
+    const c = clamp01(x);
+    return c * c * (3 - 2 * c);
+  };
+  const endTaper = smooth01(pc / 0.08) * (1 - smooth01((pc - 0.9) / 0.1));
+  const armLag = (opts?.armLag ?? 0.022) * endTaper;
+  const headLag = (opts?.headLag ?? 0.03) * endTaper;
+  const robeLag = (opts?.robeLag ?? 0.042) * endTaper;
 
-  const core = samplePoseKeys(keys, p);
-  const arms = armLag > 0 ? samplePoseKeys(keys, p - armLag) : core;
-  const head = headLag > 0 ? samplePoseKeys(keys, p - headLag) : core;
-  const robe = robeLag > 0 ? samplePoseKeys(keys, p - robeLag) : core;
+  const core = samplePoseKeys(keys, pc);
+  const arms = armLag > 1e-4 ? samplePoseKeys(keys, pc - armLag) : core;
+  const head = headLag > 1e-4 ? samplePoseKeys(keys, pc - headLag) : core;
+  const robe = robeLag > 1e-4 ? samplePoseKeys(keys, pc - robeLag) : core;
 
   return {
     ...core,
@@ -314,15 +323,19 @@ export function sampleLocomotion(
   const cur = sampleScalarHermite(pArr, xArr, p);
   const vx = cur.dxdp / dur;
 
-  // Integrate true cumulative horizontal arc-length from 0..p so turning/pacing paths never rewind gait phase
+  // Fixed-grid cumulative arc-length integration + exact partial final chord -> C1 continuous (0 grid-shift jitter)
   let distance = 0;
   if (p > 0) {
-    const steps = Math.max(16, Math.ceil(p * 64));
+    const fixedStep = 1 / 64;
+    const fullSteps = Math.floor(p / fixedStep);
     let prevX = sampleScalarHermite(pArr, xArr, 0).x;
-    for (let i = 1; i <= steps; i++) {
-      const sampleX = sampleScalarHermite(pArr, xArr, (p * i) / steps).x;
+    for (let i = 1; i <= fullSteps; i++) {
+      const sampleX = sampleScalarHermite(pArr, xArr, i * fixedStep).x;
       distance += Math.abs(sampleX - prevX);
       prevX = sampleX;
+    }
+    if (p > fullSteps * fixedStep + 1e-7) {
+      distance += Math.abs(cur.x - prevX);
     }
   }
 
@@ -345,6 +358,18 @@ export function sampleLocomotion(
   return { x: cur.x, vx, distance, speed01, walkPhase, facing };
 }
 
+function smoothMax(a: number, b: number, k = 1.6): number {
+  const diff = a - b;
+  const h = Math.max(k - Math.abs(diff), 0) / k;
+  return Math.max(a, b) + h * h * k * 0.25;
+}
+
+function softCeiling(val: number, maxVal: number, knee = 2.0): number {
+  if (val <= maxVal - knee) return val;
+  const excess = val - (maxVal - knee);
+  return maxVal - knee + (knee * excess) / (knee + excess);
+}
+
 /**
  * Analytic 2-bone leg IK foot-planting solver synchronized to `loco.distance`.
  * Pins the stance foot horizontally across the entire ground contact phase (zero skating)
@@ -362,7 +387,9 @@ export function plantWalkFeet(rig: PoseRig, loco: LocomotionSample, scale: numbe
   const dL = loco.distance / Math.max(0.25, scale);
   const uL = dL / S + GAIT_START_OFFSET;
   const dropWalk = 5.5 + 2.0 * (0.5 - 0.5 * Math.cos(4 * Math.PI * uL));
-  const pelvisDrop = rig.pelvisDrop + (Math.max(rig.pelvisDrop, dropWalk) - rig.pelvisDrop) * w;
+  // Smooth maximum prevents C1 velocity kink when pelvisDrop crosses dropWalk during walk-to-action blends
+  const targetDrop = smoothMax(rig.pelvisDrop, dropWalk, 1.4);
+  const pelvisDrop = rig.pelvisDrop + (targetDrop - rig.pelvisDrop) * w;
   const hipY = -92 + pelvisDrop + 4;
 
   const gaitFoot = (u: number) => {
@@ -393,7 +420,9 @@ export function plantWalkFeet(rig: PoseRig, loco: LocomotionSample, scale: numbe
     const ty = gait.y;
     const dx = tx - hx;
     const dy = ty - hipY;
-    const d = Math.min(2 * L - 0.5, Math.max(4, Math.hypot(dx, dy)));
+    // Soft hyperextension ceiling avoids infinite acos derivative spike at full straight-leg extension
+    const rawD = Math.max(4, Math.hypot(dx, dy));
+    const d = Math.min(2 * L - 0.5, softCeiling(rawD, 2 * L - 0.5, 1.8));
     const ray = Math.atan2(dx, dy);
     const a = Math.acos(d / (2 * L));
     return { hip: hip0 + (ray + a - hip0) * w, knee: knee0 + (2 * a - knee0) * w };

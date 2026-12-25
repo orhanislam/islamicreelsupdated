@@ -1296,11 +1296,13 @@ export function renderSabr2DPack11World(
     const topY = 1580 - p * 1020;
     ctx.fillRect(540 - colW, topY, colW * 2, H - topY);
 
-    // Smoothly rising golden motes along the central shaft
+    // Smoothly rising golden motes along the central shaft (smooth edge fade, 0 wrap pop)
     for (let i = 0; i < 28; i++) {
       const mx = 540 + Math.sin(i * 1.9 + tSec * 0.9) * (32 + (i % 5) * 26);
-      const my = 1650 - ((i * 42 + p * 680) % 1080);
-      ctx.fillStyle = "rgba(254, 249, 195, 0.78)";
+      const uY = ((((i * 42 + p * 680) % 1080) + 1080) % 1080) / 1080;
+      const my = 1650 - uY * 1080;
+      const moteFade = Math.sin(uY * Math.PI);
+      ctx.fillStyle = `rgba(254, 249, 195, ${(0.78 * moteFade).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(mx, my, 3 + (i % 3) * 1.5, 0, Math.PI * 2);
       ctx.fill();
