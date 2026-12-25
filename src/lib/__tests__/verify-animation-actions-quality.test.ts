@@ -37,10 +37,13 @@ import {
   applyTargetIKAndProsodyToRig,
   buildWalkPoseRig,
   computeSkeleton,
+  computeSmoothFacingTurn,
+  dampedSpringFromRest,
   POSE_STAND_IDLE,
   renderRealActionScene,
   type RealActionId,
 } from "../real-action-animator";
+import { buildGuaranteedHalalLiveFallbackCode } from "../sabr-2d-live-codegen";
 import {
   computeChoreographySkeletons,
   type ActorChoreographyId,
@@ -3074,6 +3077,188 @@ async function run() {
 
     console.log(
       `  • Section 22: Real-Action 0-pop (worst=${worstRealActionName}:${worstRealActionJump.toFixed(2)}), Catmull-Rom leaf/lantern (${maxLeafSubAccel.toFixed(4)}/${maxLanSubAccel.toFixed(5)}), Packs 7/8/12 (${maxPack22Jump.toFixed(2)}), Kids/Remotion/Manim guards verified ... OK`,
+    );
+  }
+
+  // 23. C∞ smooth body turns, exact zero-velocity damped springs, Real-Action phase/orb/chain/seed 0-pop fixes,
+  //     Sabr Pack 9 forged steel color blend & Pack 11 keystone/oasis frond unfurl, Live Codegen C2 fallbacks,
+  //     Motion Graphics / Kids Cinema / PhotorealPbrWorlds C∞ envelopes
+  {
+    const thumb23 = createCanvas(180, 320);
+    const tctx23 = thumb23.getContext("2d");
+    const pal23 = Object.values(MOTION_PALETTES)[0];
+
+    // 23a. Exact zero-velocity physical spring check: x(0)=0, x'(0)=0 (zero initial velocity cusp!), settles near 1
+    assert.strictEqual(dampedSpringFromRest(0, 5.2, 14.5), 0, "dampedSpringFromRest must start at exact 0");
+    const eps = 1e-4;
+    const initSlope = (dampedSpringFromRest(eps, 5.2, 14.5) - dampedSpringFromRest(0, 5.2, 14.5)) / eps;
+    assert.ok(Math.abs(initSlope) < 0.05, `Expected zero initial velocity slope (< 0.05), got ${initSlope.toFixed(4)}`);
+    assert.ok(Math.abs(dampedSpringFromRest(3.0, 5.2, 14.5) - 1) < 1e-4, "dampedSpringFromRest must settle cleanly to 1.0");
+
+    // 23b. C∞ computeSmoothFacingTurn: endpoints=1.0, midpoint=0.24, zero acceleration corner
+    assert.ok(Math.abs(computeSmoothFacingTurn(1, -1, 0).turnScaleX - 1.0) < 1e-6, "turnScaleX must start at 1.0");
+    assert.ok(Math.abs(computeSmoothFacingTurn(1, -1, 0.5).turnScaleX - 0.24) < 1e-6, "turnScaleX must pass through 0.24 at midpoint");
+    assert.ok(Math.abs(computeSmoothFacingTurn(1, -1, 1).turnScaleX - 1.0) < 1e-6, "turnScaleX must end at 1.0");
+    let prevTurnS: number | null = null;
+    let prevTurnV: number | null = null;
+    let maxTurnAcc = 0;
+    for (let i = 0; i <= 180; i++) {
+      const s = computeSmoothFacingTurn(1, -1, i / 180).turnScaleX;
+      if (prevTurnS !== null) {
+        const v = s - prevTurnS;
+        if (prevTurnV !== null) maxTurnAcc = Math.max(maxTurnAcc, Math.abs(v - prevTurnV));
+        prevTurnV = v;
+      }
+      prevTurnS = s;
+    }
+    assert.ok(maxTurnAcc < 0.004, `Expected C∞ smooth turn acceleration (< 0.004), got ${maxTurnAcc.toFixed(5)}`);
+
+    // 23c. Real-Action Animator 60fps scans across newly eliminated phase/turn/orb/chain/seed snaps
+    const realActionWindows23: Array<{ action: RealActionId; fStart: number; fEnd: number; maxAllowed: number }> = [
+      { action: "unlock_open_door", fStart: 48, fEnd: 140, maxAllowed: 2.6 },
+      { action: "choose_straight_path", fStart: 38, fEnd: 88, maxAllowed: 2.6 },
+      { action: "reconcile_two_brothers", fStart: 24, fEnd: 56, maxAllowed: 2.8 },
+      { action: "race_time_hourglass", fStart: 36, fEnd: 64, maxAllowed: 2.6 },
+      { action: "weigh_deeds_scale", fStart: 12, fEnd: 92, maxAllowed: 2.4 },
+      { action: "purify_heart_clarity", fStart: 118, fEnd: 152, maxAllowed: 2.0 },
+      { action: "symbolic_chains_shatter", fStart: 58, fEnd: 84, maxAllowed: 2.8 },
+      { action: "symbolic_seed_to_olive_tree", fStart: 28, fEnd: 56, maxAllowed: 2.2 },
+    ];
+    let worstReal23 = 0;
+    let worstReal23Name = "";
+    for (const w of realActionWindows23) {
+      let prev23: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = w.fStart; f <= w.fEnd; f++) {
+        ctx.fillStyle = "#080D16";
+        ctx.fillRect(0, 0, 1080, 1920);
+        renderRealActionScene(ctx, {
+          action: w.action,
+          p: f / 180,
+          localT: f / 60,
+          palette: pal23,
+          sceneAlpha: 1,
+          voiceEnergy: 0.4,
+          overlayMode: "blender_grounded",
+          characterStyle: "cinema_silhouette",
+        });
+        tctx23.clearRect(0, 0, 180, 320);
+        tctx23.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx23.getImageData(0, 0, 180, 320).data);
+        if (prev23) maxD = Math.max(maxD, meanAbsDiff(prev23, cur));
+        prev23 = cur;
+      }
+      if (maxD > worstReal23) {
+        worstReal23 = maxD;
+        worstReal23Name = w.action;
+      }
+      assert.ok(
+        maxD < w.maxAllowed,
+        `Expected 0-pop 60fps Real Action ${w.action} (< ${w.maxAllowed}), got ${maxD.toFixed(2)}`,
+      );
+    }
+
+    // 23d. Sabr Pack 9 forged steel (around p=0.5 color cool) & Pack 11 keystone/oasis (around growth=0.2 & p=0.6)
+    let maxPack23Jump = 0;
+    let worstPack23Name = "";
+    const pack23Worlds: Array<{ worldId: string; fStart: number; fEnd: number; maxAllowed: number }> = [
+      { worldId: "sabr_forged_steel_quenched_in_cool_basin", fStart: 70, fEnd: 112, maxAllowed: 1.6 },
+      { worldId: "sabr_stone_keystone_locking_into_grand_arch", fStart: 95, fEnd: 135, maxAllowed: 1.6 },
+      { worldId: "sabr_parched_salt_flat_blooming_emerald_oasis", fStart: 42, fEnd: 92, maxAllowed: 1.8 },
+    ];
+    for (const pw of pack23Worlds) {
+      const plan23: Sabr2DStoryPlan = {
+        version: "sabr_2d_v1",
+        totalDurationSec: 3.0,
+        primaryTheme: "Continuity23",
+        headerArabic: "صبر",
+        beats: [
+          {
+            beatIndex: 0,
+            startSec: 0,
+            endSec: 3.0,
+            spokenText: "Тест",
+            worldId: pw.worldId as any,
+            action: "symbolic_only",
+            prop: "none",
+            kufiColor: "gold",
+            renderStyle: "cel_outlined",
+            weather: "none",
+            cameraMove: "steady_contemplate",
+            transition: "cut",
+          },
+        ],
+      };
+      let prevW: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = pw.fStart; f <= pw.fEnd; f++) {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderSabr2DWorldFrame(ctx, plan23, f / 60, 0.25);
+        tctx23.clearRect(0, 0, 180, 320);
+        tctx23.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx23.getImageData(0, 0, 180, 320).data);
+        if (prevW) maxD = Math.max(maxD, meanAbsDiff(prevW, cur));
+        prevW = cur;
+      }
+      if (maxD > maxPack23Jump) {
+        maxPack23Jump = maxD;
+        worstPack23Name = pw.worldId;
+      }
+      assert.ok(
+        maxD < pw.maxAllowed,
+        `Expected 0-pop 60fps ${pw.worldId} (< ${pw.maxAllowed}), got ${maxD.toFixed(2)}`,
+      );
+    }
+
+    // 23e. Sabr Live Codegen fallback scenes: all 6 variants use C2 eased camera pan u & breathing Y/roll (0 raw linear p pans!)
+    for (let v = 0; v < 6; v++) {
+      const code = buildGuaranteedHalalLiveFallbackCode(
+        {
+          beatIndex: v,
+          startSec: 0,
+          endSec: 3.0,
+          spokenText: "Тест",
+          worldId: "sabr_mountain_ascent" as any,
+          action: "symbolic_only",
+          prop: "none",
+          kufiColor: "gold",
+          renderStyle: "cel_outlined",
+          weather: "none",
+          cameraMove: "steady_contemplate",
+          transition: "cut",
+        },
+        undefined,
+        v,
+      );
+      assert.ok(!/api\.camera\([^)]*,\s*p\)/.test(code), `Fallback variant ${v} must not use raw linear p in api.camera`);
+      assert.ok(code.includes("Math.sin(t *"), `Fallback variant ${v} must include living camera breath`);
+    }
+
+    // 23f. Structural guards for Real-Action C2 easeInOutCubic, Motion Graphics physical spring, PhotorealPbrWorlds & Kids Cinema C∞ sin²
+    const repoRoot = process.cwd();
+    const realActSrc = fs.readFileSync(path.join(repoRoot, "src/lib/real-action-animator.ts"), "utf8");
+    assert.ok(
+      !realActSrc.includes("x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2"),
+      "real-action-animator.ts easeInOutCubic must be C2 quintic smootherstep",
+    );
+    const mgSrc23 = fs.readFileSync(path.join(repoRoot, "src/lib/motion-graphics-renderer.ts"), "utf8");
+    assert.ok(
+      mgSrc23.includes("(3.4 / 6.4) * Math.sin(6.4 * springT)"),
+      "motion-graphics-renderer.ts drawBalanceScale must use exact zero-velocity damped spring",
+    );
+    const pbrSrc = fs.readFileSync(path.join(repoRoot, "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    assert.ok(
+      pbrSrc.includes("const fade = sinCycle * sinCycle;") && pbrSrc.includes("scale={0.01 + 0.99 * fade}"),
+      "PhotorealPbrWorlds.tsx dust motes must use C∞ sin² fade and kink-free scale",
+    );
+    const kidsSrc23 = fs.readFileSync(path.join(repoRoot, "src/lib/kids-cinema-renderer.ts"), "utf8");
+    assert.ok(
+      kidsSrc23.includes("const flash = sFlash * sFlash;") && kidsSrc23.includes("const edgeFade = sinEdge * sinEdge;"),
+      "kids-cinema-renderer.ts must use C∞ sin² flash and cloud edge-fade envelopes",
+    );
+
+    console.log(
+      `  • Section 23: C∞ turns (accel=${maxTurnAcc.toFixed(5)}), Zero-vel spring (slope=${initSlope.toFixed(4)}), Real-Action 0-pop (worst=${worstReal23Name}:${worstReal23.toFixed(2)}), Packs 9/11 (worst=${worstPack23Name}:${maxPack23Jump.toFixed(2)}), Codegen/MG/Kids/PBR guards verified ... OK`,
     );
   }
 

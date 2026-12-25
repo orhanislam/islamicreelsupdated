@@ -615,10 +615,14 @@ function drawSceneTypography(
 function drawBalanceScale(ctx: any, scene: MotionScenePlan, t: number, p: MotionPaletteSpec) {
   const enter = easeOutBack(t / 0.65);
   const dir = scene.heavierSide === "left" ? -1 : 1;
-  // Physics: smooth damped spring oscillation settling onto the heavier side + gentle living sway
+  // Physics: exact zero-velocity underdamped harmonic spring settling onto the heavier side + gentle living sway
   const targetAngle = dir * 0.24;
-  const spring = 1 - Math.exp(-3.4 * Math.max(0, t - 0.35)) * Math.cos(6.4 * Math.max(0, t - 0.35));
-  const angle = (t > 0.35 ? targetAngle * spring : 0) + 0.025 * Math.sin(t * 2.1);
+  const springT = Math.max(0, t - 0.35);
+  const spring =
+    springT > 0
+      ? 1 - Math.exp(-3.4 * springT) * (Math.cos(6.4 * springT) + (3.4 / 6.4) * Math.sin(6.4 * springT))
+      : 0;
+  const angle = targetAngle * spring + 0.025 * Math.sin(t * 2.1);
 
   ctx.save();
   ctx.translate(STAGE_CX, STAGE_CY + 10);
@@ -4575,13 +4579,14 @@ function drawComposed25DBlueprint(
   if (actor === "shield_blocking_darkness") {
     const charX = 370;
     const shieldX = 485;
-    // Aggregate subtle shield impact recoil whenever any dart hits p ≈ 0.82
+    // Aggregate subtle shield impact recoil whenever any dart hits p ≈ 0.82 (C∞ sin² pulse!)
     let impactPulse = 0;
     for (let i = 0; i < 4; i++) {
       const p = ((localT * 0.85 + i / 4) % 1 + 1) % 1;
       if (p >= 0.80) {
         const u = clamp01((p - 0.80) / 0.20);
-        impactPulse = Math.max(impactPulse, Math.sin(u * Math.PI));
+        const s = Math.sin(u * Math.PI);
+        impactPulse = Math.max(impactPulse, s * s);
       }
     }
     const recoilX = -impactPulse * 5.5;

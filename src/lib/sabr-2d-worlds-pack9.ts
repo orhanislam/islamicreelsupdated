@@ -1902,23 +1902,35 @@ export function renderSabr2DPack9World(
     ctx.lineTo(cx + 22, barY + 12);
     ctx.stroke();
 
-    // Steel ingot transitioning from glowing amber to resilient bright silver
+    // Steel ingot transitioning smoothly from glowing amber to resilient bright silver (0% p=0.5 1-frame snap!)
+    const coolBlend = smoothstep01((p - 0.32) / 0.38);
+    const topR = Math.round(249 + (226 - 249) * coolBlend);
+    const topG = Math.round(115 + (232 - 115) * coolBlend);
+    const topB = Math.round(22 + (240 - 22) * coolBlend);
+    const botR = Math.round(253 + (148 - 253) * coolBlend);
+    const botG = Math.round(224 + (163 - 224) * coolBlend);
+    const botB = Math.round(71 + (184 - 71) * coolBlend);
     const ingotG = ctx.createLinearGradient(cx - 42, barY, cx + 42, barY + 220);
-    ingotG.addColorStop(0, p < 0.5 ? "#F97316" : "#E2E8F0");
-    ingotG.addColorStop(1, p < 0.5 ? "#FDE047" : "#94A3B8");
+    ingotG.addColorStop(0, `rgb(${topR}, ${topG}, ${topB})`);
+    ingotG.addColorStop(1, `rgb(${botR}, ${botG}, ${botB})`);
     ctx.fillStyle = ingotG;
     ctx.beginPath();
     ctx.roundRect(cx - 42, barY, 84, 210, 10);
     ctx.fill();
 
-    // Gentle luminous tempering steam rings rising cleanly from water surface
-    for (let s = 0; s < 5; s++) {
-      const sy = basinY - 20 - s * 78 - Math.sin(tSec * 2 + s) * 14;
-      const sr = 58 + s * 22;
-      ctx.fillStyle = `rgba(226, 232, 240, ${(p * (0.28 - s * 0.04)).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(cx + Math.sin(tSec * 1.6 + s * 1.4) * 32, sy, sr, sr * 0.36, 0, 0, Math.PI * 2);
-      ctx.fill();
+    // Continuously rising luminous tempering steam rings with C∞ sin² spawn/dissipate envelope
+    const steamDrive = smoothstep01((p - 0.14) / 0.42);
+    if (steamDrive > 0.005) {
+      for (let s = 0; s < 5; s++) {
+        const scyc = (((tSec * 0.42 + s * 0.2) % 1) + 1) % 1;
+        const sEnv = Math.sin(scyc * Math.PI);
+        const sy = basinY - 12 - scyc * 380;
+        const sr = 54 + scyc * 110;
+        ctx.fillStyle = `rgba(226, 232, 240, ${(steamDrive * sEnv * sEnv * 0.26).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(cx + Math.sin(tSec * 1.6 + s * 1.4) * (20 + scyc * 28), sy, sr, sr * 0.36, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
     drawTopCaptionProtectionVeil(ctx, "#0A090E", 0.8);

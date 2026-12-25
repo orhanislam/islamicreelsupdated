@@ -1349,11 +1349,11 @@ export function renderSabr2DPack11World(
       }
     }
 
-    // Golden keystone smoothly descending into the apex & emitting a lock-in aura
+    // Golden keystone smoothly descending into the apex & emitting a C2 lock-in aura
     const dropOffset = (1 - p) * 210;
     const ky = cy - archR - dropOffset;
-    if (p > 0.6) {
-      const lockAlpha = (p - 0.6) / 0.4;
+    const lockAlpha = smoothstep01((p - 0.6) / 0.4);
+    if (lockAlpha > 0.005) {
       const glow = ctx.createRadialGradient(cx, cy - archR, 12, cx, cy - archR, 260 * lockAlpha * pulse);
       glow.addColorStop(0, `rgba(255, 245, 190, ${(0.88 * lockAlpha).toFixed(3)})`);
       glow.addColorStop(1, "rgba(250, 204, 21, 0)");
@@ -1424,22 +1424,24 @@ export function renderSabr2DPack11World(
     ctx.ellipse(540, 1440, poolR, poolR * 0.44, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Growing emerald reeds & young palm fronds rising cleanly with progress01
+    // Growing emerald reeds & young palm fronds unfurling organically from 0 (0% growth=0.2 pop-in!)
     const growth = smoothstep01((p - 0.15) / 0.85);
-    const sway = Math.sin(tSec * 1.6) * 8;
+    const frondGrowth = smoothstep01((growth - 0.18) / 0.82);
     ctx.fillStyle = "#065F46";
-    for (const ox of [320, 410, 670, 760]) {
+    for (let ti = 0; ti < 4; ti++) {
+      const ox = [320, 410, 670, 760][ti];
+      const sway = Math.sin(tSec * 1.6 + ti * 0.85) * 8;
       const h = 35 + growth * 220;
       ctx.fillRect(ox - 7, 1380 - h, 14, h);
-      if (growth > 0.2) {
+      if (frondGrowth > 0.005) {
         for (let f = -2; f <= 2; f++) {
           ctx.beginPath();
           ctx.ellipse(
-            ox + f * 24 * growth + sway * 0.4,
-            1380 - h + Math.abs(f) * 8,
-            34 * growth,
-            10 * growth,
-            f * 0.34,
+            ox + f * 24 * frondGrowth + sway * 0.4 * frondGrowth,
+            1380 - h + Math.abs(f) * 8 * frondGrowth,
+            34 * frondGrowth,
+            10 * frondGrowth,
+            f * (0.14 + 0.20 * frondGrowth) + sway * 0.008,
             0,
             Math.PI * 2,
           );

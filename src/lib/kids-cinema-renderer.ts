@@ -676,15 +676,16 @@ function drawAtmosphereAndBeams(
     }
   }
 
-  // shooting_star (smooth sine ignition + tail elongation + fade = 0% cycle=0 pop!)
+  // shooting_star (C∞ sin² ignition + tail elongation + fade = 0% cycle=0 pop!)
   if (atmosSet.has("shooting_star") && dens > 0.05) {
     const cycle = (((tSec * 0.35 + shot.beamX) % 1) + 1) % 1;
     if (cycle < 0.38) {
       const prog = cycle / 0.38;
-      const env = Math.sin(prog * Math.PI) * (1 - prog * 0.25);
+      const sinProg = Math.sin(prog * Math.PI);
+      const env = sinProg * sinProg * (1 - prog * 0.25);
       const sx = KIDS_PLATE_W * (0.78 - prog * 0.48);
       const sy = KIDS_PLATE_H * (0.08 + prog * 0.16);
-      const tailLen = 0.35 + 0.65 * Math.sin(prog * Math.PI);
+      const tailLen = 0.35 + 0.65 * sinProg * sinProg;
       const tailX = sx + 130 * tailLen;
       const tailY = sy - 58 * tailLen;
       const g = ctx.createLinearGradient(sx, sy, tailX, tailY);
@@ -699,7 +700,7 @@ function drawAtmosphereAndBeams(
     }
   }
 
-  // clouds_drift (wide padded horizontal wrap with smooth edge fade)
+  // clouds_drift (wide padded horizontal wrap with C∞ sin² edge fade)
   if (atmosSet.has("clouds_drift") && dens > 0.02) {
     const skyY = Math.max(220, (layout.skyBottom01 || 0.35) * KIDS_PLATE_H * 0.65);
     const cloudSpan = KIDS_PLATE_W + 640;
@@ -707,7 +708,8 @@ function drawAtmosphereAndBeams(
       const u = ((((tSec * (14 + c * 6) + c * 420) % cloudSpan) + cloudSpan) % cloudSpan) / cloudSpan;
       const cx = u * cloudSpan - 320;
       const cy = skyY + (c - 1) * 70;
-      const edgeFade = Math.sin(u * Math.PI);
+      const sinEdge = Math.sin(u * Math.PI);
+      const edgeFade = sinEdge * sinEdge;
       const g = ctx.createRadialGradient(cx, cy, 20, cx, cy, 240);
       g.addColorStop(0, hexToRgba(spec.palette.horizon, Math.min(0.28, 0.12 * dens) * alpha * edgeFade));
       g.addColorStop(1, hexToRgba(spec.palette.horizon, 0));
@@ -1218,7 +1220,8 @@ function renderShotWithTransition(
     case "light_flash": {
       drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
       drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
-      const flash = Math.sin(p * Math.PI);
+      const sFlash = Math.sin(p * Math.PI);
+      const flash = sFlash * sFlash;
       ctx.fillStyle = hexToRgba(mixHex(shot.timed.spec.palette.light, "#FFFFFF", 0.6), 0.58 * flash);
       ctx.fillRect(0, 0, W, H);
       break;
@@ -1226,7 +1229,8 @@ function renderShotWithTransition(
     case "match_moon": {
       drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
       drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
-      const halo = Math.sin(p * Math.PI);
+      const sHalo = Math.sin(p * Math.PI);
+      const halo = sHalo * sHalo;
       const mx = (shot.timed.plate.layout.moon?.x01 ?? 0.68) * W;
       const my = (shot.timed.plate.layout.moon?.y01 ?? 0.16) * H;
       const g = ctx.createRadialGradient(mx, my, 10, mx, my, 420);

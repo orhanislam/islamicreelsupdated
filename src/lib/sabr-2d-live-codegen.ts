@@ -1178,7 +1178,7 @@ export function buildGuaranteedHalalLiveFallbackCode(
     case 0:
       return `
 const u = api.easeInOut(p);
-api.camera(api.lerp(0.99, 1.09, u), api.lerp(${-24 * panDir}, ${24 * panDir}, p), 0, 0);
+api.camera(api.lerp(0.99, 1.09, u), api.lerp(${-24 * panDir}, ${24 * panDir}, u), Math.sin(t * 0.9) * 4, Math.sin(t * 0.65) * 0.003);
 api.sky("${sky[0]}", "${sky[1]}", "${sky[2]}", "${sky[3]}", 1310);
 api.stars(54, ${beat.beatIndex + 3}, 940, 0.85);
 api.celestial("crescent", ${panDir > 0 ? 945 : 135}, 310, 44, 0.95);
@@ -1194,27 +1194,27 @@ api.bokeh(8, "#FFE29A", 0.16);
     case 1:
       return `
 const u = api.easeInOut(p);
-api.camera(api.lerp(1.16, 1.28, u), api.lerp(${22 * panDir}, ${-22 * panDir}, p), -65, 0);
+api.camera(api.lerp(1.16, 1.28, u), api.lerp(${22 * panDir}, ${-22 * panDir}, u), -65 + Math.sin(t * 0.85) * 4, Math.sin(t * 0.6) * 0.003);
 api.sky("${sky[0]}", "${sky[1]}", "${sky[2]}", "${sky[3]}", 1340);
 api.clouds(5, 640, 24, "#243B55", "${sky[3]}", 0.55);
 api.horizon("hills", 1260, "#162C38", "${sky[3]}", ${beat.beatIndex + 11});
 api.atmosphereHaze(1280, 200, "${sky[3]}", 0.20);
 api.ground(1320, "#18313A", "${sky[3]}", "stone_courtyard", 0.8);
 api.fountain(540, 1470, 1.12, 0.75 + 0.25 * u);
-api.oliveTree(175, 1340, 410, 1.1, p);
+api.oliveTree(175, 1340, 410, 1.1, u);
 api.foreground("olive_branches", "#091418", "${sky[3]}");
 api.particles("golden_sparks", 28, "#FFE4A0", 540, 1580);
 `.trim();
     case 2:
       return `
 const u = api.easeInOut(p);
-api.camera(api.lerp(1.24, 1.36, u), api.lerp(-18, 18, p), -85, 0);
+api.camera(api.lerp(1.24, 1.36, u), api.lerp(-18, 18, u), -85 + Math.sin(t * 0.8) * 3.5, Math.sin(t * 0.55) * 0.0025);
 api.sky("${sky[0]}", "${sky[1]}", "${sky[2]}", "${sky[3]}", 1330);
 api.stars(48, ${beat.beatIndex + 19}, 920, 0.82);
 api.horizon("dunes", 1250, "#1D2840", "${sky[3]}", ${beat.beatIndex + 7});
 api.ground(1300, "#1A2438", "${sky[3]}", "marble_tiles", 0.7);
 api.lecternTable(540, 1520, 470, 190, "#4B301E");
-api.mushaf(540, 1160, 1.04, api.smoothstep(p * 1.15), p * 1.6, false);
+api.mushaf(540, 1160, 1.04, api.smoothstep(p * 1.15), u * 1.6, false);
 api.candle(710, 1252, 0.95, t * 3.2);
 api.lightShafts(540, 340, 460, 1060, 3, "#FFE6A3", 0.22 + api.pulse * 0.08);
 api.foreground("colonnade_pillars", "#090F1C", "${sky[3]}");
@@ -1223,21 +1223,21 @@ api.particles("rising_motes", 28, "#FFE6A3", 500, 1560);
     case 3:
       return `
 const u = api.easeInOut(p);
-api.camera(api.lerp(1.02, 1.13, u), api.lerp(${-30 * panDir}, ${30 * panDir}, p), -20, 0);
+api.camera(api.lerp(1.02, 1.13, u), api.lerp(${-30 * panDir}, ${30 * panDir}, u), -20 + Math.sin(t * 0.9) * 4, Math.sin(t * 0.65) * 0.003);
 api.sky("${sky[0]}", "${sky[1]}", "${sky[2]}", "${sky[3]}", 1280);
 api.clouds(6, 610, 28, "#293F59", "${sky[3]}", 0.6);
 api.horizon("mountains", 1210, "#182942", "${sky[3]}", ${beat.beatIndex + 23});
 api.atmosphereHaze(1230, 220, "${sky[3]}", 0.24);
 api.ground(1260, "#1B2E3E", "${sky[3]}", "mountain_path", 0.75);
 api.pathway(540, 540, 1780, 1260, 390, 66, "#D7B46A", 0.45 + 0.45 * u);
-api.oliveTree(870, 1290, 390, 1.25, p);
+api.oliveTree(870, 1290, 390, 1.25, u);
 api.foreground("cliff_silhouette", "#0A101B", "${sky[3]}");
 api.particles("wind_leaves", 24, "#F5D27E", 540, 1580);
 `.trim();
     case 4:
       return `
 const u = api.easeInOut(p);
-api.camera(api.lerp(1.04, 1.14, u), api.lerp(24, -24, p), 0, 0);
+api.camera(api.lerp(1.04, 1.14, u), api.lerp(24, -24, u), Math.sin(t * 0.95) * 4.5, Math.sin(t * 0.7) * 0.003);
 api.sky("${sky[0]}", "${sky[1]}", "${sky[2]}", "${sky[3]}", 1260);
 api.celestial("dawn_sun", 540, 1180 - u * 70, 110, 0.85);
 api.horizon("sea_waves", 1240, "#13324C", "${sky[3]}", ${beat.beatIndex + 31});
@@ -1250,12 +1250,12 @@ api.particles("rising_motes", 26, "#FFE094", 540, 1620);
     default:
       return `
 const u = api.easeInOut(p);
-api.camera(api.lerp(1.14, 1.26, u), api.lerp(-20, 20, p), -55, 0);
+api.camera(api.lerp(1.14, 1.26, u), api.lerp(-20, 20, u), -55 + Math.sin(t * 0.85) * 4, Math.sin(t * 0.6) * 0.0025);
 api.sky("${sky[0]}", "${sky[1]}", "${sky[2]}", "${sky[3]}", 1310);
 api.stars(60, ${beat.beatIndex + 41}, 960, 0.88);
 api.horizon("cypress_garden", 1250, "#132928", "${sky[3]}", ${beat.beatIndex + 17});
 api.ground(1290, "#152D2B", "${sky[3]}", "cracked_earth", u);
-api.seedToSprout(540, 1450, 1.25, api.smoothstep(p));
+api.seedToSprout(540, 1450, 1.25, u);
 api.rain(0.35 * (1 - u * 0.6), 0.14, "#BFDFFF");
 api.foreground("desert_rocks", "#0A1416", "${sky[3]}");
 api.particles("golden_sparks", 30, "#FFE59E", 560, 1600);
