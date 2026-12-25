@@ -3252,6 +3252,24 @@ function buildActionPose(
     }
   }
 
+  // Unified biomechanical standing cushion (restores a52d960 knee-flex + voicePulse head life across all standing actions)
+  const isStandingFK =
+    !isSabrWalkingAction(action) &&
+    !isSabrSalahAction(action) &&
+    action !== "sit_bench_wait" &&
+    !(pose.kneelBlend && pose.kneelBlend > 0.1) &&
+    !pose.frontAnkleTarget &&
+    !pose.backAnkleTarget;
+  if (isStandingFK) {
+    const kneeFlex =
+      0.022 + Math.sin(clamp01(beat) * Math.PI) * 0.042 + Math.sin(t * 1.75) * 0.010;
+    pose.backThighAngle += kneeFlex;
+    pose.backShinAngle -= kneeFlex * 1.8;
+    pose.frontThighAngle += kneeFlex;
+    pose.frontShinAngle -= kneeFlex * 1.8;
+    pose.headAngle += voicePulse * 0.022;
+  }
+
   // Apply explicit leanOverride if supplied by caller
   if (leanOverride !== undefined && Number.isFinite(leanOverride)) {
     const clampedLean = clamp(leanOverride, -1.1, 1.45);
