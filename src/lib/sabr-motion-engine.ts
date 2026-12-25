@@ -461,7 +461,7 @@ export function blendLocomotion(
   // Biomechanical swing-leg knee clearance: keeps swinging shin tucked clear above `groundY`
   // until just before heel strike (`cPhase -> 0`) so swing foot doesn't catch the floor clamp early.
   const cPhase = Math.cos(loco.walkPhase);
-  const swingBell = (u: number) => (u <= 0 ? 0 : u * (2 - u));
+  const swingBell = (u: number) => (u <= 0 ? 0 : u * u * (3 - 2 * u));
   const walk: PoseRig = opts?.hunched
     ? walkRaw
     : {

@@ -461,21 +461,23 @@ function enqueue3DShaykhActor(
   const isSitting = action === "sit_read_mushaf";
   const walkP = isWalking ? tSec * 3.4 : 0;
   const step = isWalking ? Math.sin(walkP) * 0.14 : 0;
-  // C-infinity smooth double-frequency gait bounce (eliminates Math.abs(Math.cos) heel-strike V-cusp!)
+  // C∞ smooth double-frequency walk bob (replaces V-kinked Math.abs(Math.cos(walkP)))
   const bob = isWalking
-    ? 0.5 * (1 - Math.cos(walkP * 2)) * 0.022
-    : Math.sin(tSec * 1.6) * 0.005;
+    ? (0.5 - 0.5 * Math.cos(walkP * 2)) * 0.022
+    : Math.sin(tSec * 1.6) * 0.006;
   const sitDrop = isSitting ? -0.42 : 0;
 
-  let bow = 0.02 + Math.sin(tSec * 1.3) * 0.008;
+  const smoothWave = (rad: number) => {
+    const w = 0.5 + 0.5 * Math.sin(rad);
+    return w * w * (3 - 2 * w);
+  };
+  let bow = 0.02 + Math.sin(tSec * 1.35) * 0.010;
   if (action === "salah_ruku_sujood") {
-    const w = 0.5 + 0.5 * Math.sin(tSec * 1.0 - 0.4);
-    bow = 0.06 + w * w * 0.42;
+    bow = 0.08 + smoothWave(tSec * 1.0 - 0.4) * 0.40;
   } else if (action === "dua_and_khushu") {
-    const w = 0.5 + 0.5 * Math.sin(tSec * 0.85 - 0.7);
-    bow = 0.025 + w * w * 0.13;
+    bow = 0.03 + smoothWave(tSec * 0.85 - 0.7) * 0.12;
   } else if (isSitting || action === "perform_wudu") {
-    bow = 0.14 + Math.sin(tSec * 1.35) * 0.024;
+    bow = 0.14 + Math.sin(tSec * 1.2) * 0.018;
   } else if (isWalking) {
     bow = 0.04 + Math.sin(walkP * 2) * 0.012;
   }
@@ -584,11 +586,13 @@ function enqueue3DShaykhActor(
     const a1 = openAng + u1 * (Math.PI * 2 - openAng * 2);
     const aMid = (a0 + a1) * 0.5;
 
-    const rHem = 0.292 + 0.012 * Math.cos(aMid * 8.0);
+    const hemBreeze = (isWalking ? Math.sin(walkP + aMid) * 0.022 : Math.sin(tSec * 1.45 + aMid * 2) * 0.008);
+    const rHem = 0.292 + 0.012 * Math.cos(aMid * 8.0) + hemBreeze;
     const rSh = 0.258;
 
-    const b0 = proj(...bPt(Math.sin(a0) * rHem, yHem, Math.cos(a0) * 0.195));
-    const b1 = proj(...bPt(Math.sin(a1) * rHem, yHem, Math.cos(a1) * 0.195));
+    const hemTrailZ = isWalking ? step * step * 0.85 : 0;
+    const b0 = proj(...bPt(Math.sin(a0) * rHem, yHem, Math.cos(a0) * 0.195 - hemTrailZ));
+    const b1 = proj(...bPt(Math.sin(a1) * rHem, yHem, Math.cos(a1) * 0.195 - hemTrailZ));
     const t1 = proj(...bPt(Math.sin(a1) * rSh, yShoulder, Math.cos(a1) * 0.158));
     const t0 = proj(...bPt(Math.sin(a0) * rSh, yShoulder, Math.cos(a0) * 0.158));
 
@@ -647,7 +651,7 @@ function enqueue3DShaykhActor(
     lEl = [-0.245, yShoulder - 0.30, -step * 0.35];
     lWr = [-0.235, yShoulder - 0.54, 0.04 - step * 0.6];
     rEl = [0.24, yShoulder - 0.24, 0.12];
-    rWr = [0.18, yShoulder - 0.12, 0.32];
+    rWr = [0.18, yShoulder - 0.12 + Math.sin(walkP * 2) * 0.012, 0.32];
   }
 
   [
@@ -692,18 +696,25 @@ function enqueue3DShaykhActor(
         };
         drawShadedCapsule(ctx, pWr, 0.040, pTip, 0.032, "#FCE0C2", "#E5B890", "#B5835A");
 
-        // Interactive Hand Props: Sadaqah Gold Pouch OR Brass Wayfarer Lantern!
+        // Interactive Hand Props: Sadaqah Gold Pouch OR Inertially Swinging Brass Wayfarer Lantern!
         if (arm.side === 1 && action === "walk_and_give_sadaqah") {
-          const pPouch: ProjPt = { ...pTip, y: pTip.y + 0.07 * pTip.s };
+          const pouchSway = Math.sin(walkP - 0.55) * 0.014 * pTip.s;
+          const pPouch: ProjPt = { ...pTip, x: pTip.x + pouchSway, y: pTip.y + 0.07 * pTip.s };
           drawShadedCapsule(ctx, pTip, 0.035, pPouch, 0.062, "#FEF08A", "#EAB308", "#92400E");
         } else if (arm.side === 1 && action === "walk_lantern_sabr") {
-          const swingAng = Math.sin(walkP - 0.55) * 0.22;
-          const swayDx = Math.sin(swingAng) * 0.16 * pTip.s;
-          const swayDy = Math.cos(swingAng) * 0.15 * pTip.s;
-          const pLanTop: ProjPt = { ...pTip, x: pTip.x + swayDx * 0.28, y: pTip.y + 0.05 * pTip.s };
-          const pLanBot: ProjPt = { ...pTip, x: pTip.x + swayDx, y: pTip.y + 0.05 * pTip.s + swayDy };
-          const flameBreath = 1 + 0.10 * Math.sin(tSec * 4.8);
-          const lr = 0.28 * flameBreath * pLanBot.s;
+          const swingAng = Math.sin(walkP - 0.65) * 0.22 + Math.sin(tSec * 2.1) * 0.06;
+          const pLanTop: ProjPt = {
+            ...pTip,
+            x: pTip.x + Math.sin(swingAng) * 0.05 * pTip.s,
+            y: pTip.y + Math.cos(swingAng) * 0.05 * pTip.s,
+          };
+          const pLanBot: ProjPt = {
+            ...pTip,
+            x: pTip.x + Math.sin(swingAng) * 0.20 * pTip.s,
+            y: pTip.y + Math.cos(swingAng) * 0.20 * pTip.s,
+          };
+          const flamePulse = 1 + Math.sin(tSec * 7.2) * 0.06 + Math.sin(tSec * 11.4) * 0.03;
+          const lr = 0.29 * pLanBot.s * flamePulse;
           const lg = ctx.createRadialGradient(pLanBot.x, pLanBot.y, 2, pLanBot.x, pLanBot.y, lr);
           lg.addColorStop(0, "rgba(255, 240, 175, 0.72)");
           lg.addColorStop(1, "rgba(255, 210, 90, 0)");
@@ -907,7 +918,8 @@ export function renderShaykh3DStoryLayer(params: {
   alpha?: number;
   overrideDirection?: ShaykhShotDirection;
 }): void {
-  const { ctx, canvasW, canvasH, localSec } = params;
+  const { ctx, canvasW, canvasH } = params;
+  const localSec = Number.isFinite(params.localSec) ? params.localSec : 0;
   const alpha = clamp01(params.alpha ?? 1);
   if (alpha <= 0.005) return;
 

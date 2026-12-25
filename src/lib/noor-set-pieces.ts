@@ -462,19 +462,30 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
 
       ctx.save();
       const wallGrad = ctx.createLinearGradient(0, towerTopY, 0, fortBaseY);
-      wallGrad.addColorStop(0, oklchMix(pal.midPlane, "#1E293B", 0.3));
-      wallGrad.addColorStop(1, pal.nearArchitecture);
+      wallGrad.addColorStop(0, oklchMix(pal.midPlane, "#0B1220", 0.62));
+      wallGrad.addColorStop(1, "#060911");
       ctx.fillStyle = wallGrad;
-      ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.32);
+      ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.36);
       ctx.lineWidth = 2.5;
 
-      // Main curtain wall + crenelations
+      // Main curtain wall + crenelations + dressed-stone ashlar courses
       ctx.fillRect(fortLeft + towerW * 0.7, wallTopY, fortW - towerW * 1.4, fortBaseY - wallTopY);
+      ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.16);
+      ctx.lineWidth = 2;
+      for (let ry = wallTopY + 34; ry < fortBaseY - 12; ry += 38) {
+        ctx.beginPath();
+        ctx.moveTo(fortLeft + towerW * 0.72, ry);
+        ctx.lineTo(fortLeft + fortW - towerW * 0.72, ry);
+        ctx.stroke();
+      }
+      ctx.fillStyle = wallGrad;
+      ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.36);
+      ctx.lineWidth = 2.5;
       for (let b = 0; b < 9; b++) {
         ctx.fillRect(fortLeft + towerW * 0.8 + b * 62, wallTopY - 26, 36, 28);
       }
 
-      // Twin watchtowers with glowing torch slits
+      // Twin watchtowers with glowing torch slits & amber battlements
       for (const tx of [fortLeft, fortLeft + fortW - towerW]) {
         ctx.fillStyle = wallGrad;
         ctx.fillRect(tx, towerTopY, towerW, fortBaseY - towerTopY);
@@ -490,15 +501,15 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
           slitX,
           towerTopY + 98,
           6,
-          78 * torchFlicker,
-          hexAlpha("#FDE68A", 0.52 * torchFlicker),
-          hexAlpha("#F59E0B", 0.2 * torchFlicker),
+          82 * torchFlicker,
+          hexAlpha("#FDE68A", 0.58 * torchFlicker),
+          hexAlpha("#F59E0B", 0.24 * torchFlicker),
         );
-        ctx.fillStyle = hexAlpha(pal.accentWarm, 0.88);
+        ctx.fillStyle = hexAlpha(pal.accentWarm, 0.9);
         ctx.fillRect(slitX - 4, towerTopY + 75, 8, 44);
         ctx.fillRect(slitX - 4, towerTopY + 165, 8, 44);
 
-        // Waving banner atop each tower
+        // Waving emerald-gold fortress banner atop each tower
         ctx.strokeStyle = pal.specularHighlight;
         ctx.lineWidth = 3;
         ctx.beginPath();
@@ -507,6 +518,8 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         ctx.stroke();
 
         ctx.fillStyle = "#115E59";
+        ctx.strokeStyle = hexAlpha("#FDE68A", 0.72);
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(slitX, towerTopY - 120);
         const wave = Math.sin(tSec * 4.4 + tx) * 10;
@@ -515,6 +528,7 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         ctx.quadraticCurveTo(slitX + 44, towerTopY - 78 + wave, slitX, towerTopY - 82);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
       }
 
       // Grand Heavy Arched Citadel Gate at Center

@@ -27,7 +27,20 @@ import {
 } from "../stage-physics-world";
 import { renderLivingStageEnvironment } from "../living-stage-actor";
 import { sampleLocomotion, sampleOverlapPose } from "../sabr-motion-engine";
-import { POSE_STAND_IDLE, renderRealActionScene, type RealActionId } from "../real-action-animator";
+import {
+  applyTargetIKAndProsodyToRig,
+  buildWalkPoseRig,
+  computeSkeleton,
+  POSE_STAND_IDLE,
+  renderRealActionScene,
+  type RealActionId,
+} from "../real-action-animator";
+import {
+  computeChoreographySkeletons,
+  type ActorChoreographyId,
+} from "../sabr-stories-character-rig";
+import { planShotFraming } from "../noor-shot-grammar";
+import { extractVisualCues } from "../noor-cue-engine";
 import { renderShaykh3DStoryLayer } from "../shaykh-3d-rig";
 
 const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
@@ -948,6 +961,146 @@ async function run() {
     assert.ok(teaMax < 1.8, `Expected smooth Pack 4 tea bar steam (< 1.8), got ${teaMax.toFixed(2)}`);
     console.log(
       `  • Real-action-animator (worst=${worstRealName}:${worstRealDiff.toFixed(2)}), Shaykh 3D (${worstShaykhDiff.toFixed(2)}), Pack 7 (pond=${pondMax.toFixed(2)}, gate=${gateMax.toFixed(2)}) & Nur Pack 3/4 (autumn=${autumnMax.toFixed(2)}, tea=${teaMax.toFixed(2)}) 60fps verified ... OK`,
+    );
+  }
+
+  // 10. Verify Real-Action walk C∞ smoothness + shortest-arc IK, Sabr Stories expressive choreographies,
+  //     Noor camera shot grammar continuity, Living Worlds & Pack 7 60fps fixes, and Shaykh 3D rig resilience
+  {
+    // 9a. buildWalkPoseRig C∞ smoothness (0 knee/foot C0 kinks) + shortest-arc IK wrap protection
+    let prevW: Array<{ x: number; y: number }> | null = null;
+    let prevWV: Array<{ x: number; y: number }> | null = null;
+    let maxWalkJerk = 0;
+    for (let i = 0; i <= 180; i++) {
+      const sk = computeSkeleton(540, 1320, 1.15, 1, buildWalkPoseRig((i / 180) * Math.PI * 6, { speed: 1.0 }));
+      const js = [sk.pelvis, sk.chest, sk.head, sk.lKnee, sk.lFoot, sk.rKnee, sk.rFoot, sk.lElbow, sk.lHand, sk.rElbow, sk.rHand];
+      if (prevW) {
+        const v = js.map((j, k) => ({ x: j.x - prevW![k].x, y: j.y - prevW![k].y }));
+        if (prevWV) {
+          for (let k = 0; k < v.length; k++) {
+            maxWalkJerk = Math.max(maxWalkJerk, Math.hypot(v[k].x - prevWV[k].x, v[k].y - prevWV[k].y));
+          }
+        }
+        prevWV = v;
+      }
+      prevW = js;
+    }
+    assert.ok(maxWalkJerk < 2.2, `Expected C∞ smooth buildWalkPoseRig walk cycle (< 2.2px/frame^2), got ${maxWalkJerk.toFixed(2)}`);
+
+    // Shortest-arc IK blend when target passes straight overhead (crossing ±π in atan2)
+    const preIkBase = { ...POSE_STAND_IDLE, rShoulder: 2.85, rElbow: 0.45 };
+    const ikLeft = applyTargetIKAndProsodyToRig({
+      baseRig: preIkBase, x: 540, groundY: 1320, rawScale: 1.0, facing: 1,
+      ikTarget: { x: 546, y: 1020, hand: "right", blend01: 0.5 },
+    });
+    const ikRight = applyTargetIKAndProsodyToRig({
+      baseRig: preIkBase, x: 540, groundY: 1320, rawScale: 1.0, facing: 1,
+      ikTarget: { x: 534, y: 1020, hand: "right", blend01: 0.5 },
+    });
+    const ikWrapDelta = Math.abs(Math.atan2(Math.sin(ikRight.rShoulder - ikLeft.rShoulder), Math.cos(ikRight.rShoulder - ikLeft.rShoulder)));
+    assert.ok(ikWrapDelta < 0.35, `Expected shortest-arc IK continuity across overhead ±π (< 0.35 rad), got ${ikWrapDelta.toFixed(3)}`);
+
+    // 9b. Sabr Stories previously-static choreographies now expressively animated (>= 95px hand travel)
+    for (const choreo of [
+      "stand_gaze_spotlight",
+      "spiral_purification_stand",
+      "brace_shield_against_arrows",
+    ] as readonly ActorChoreographyId[]) {
+      let prevH: { lx: number; ly: number; rx: number; ry: number } | null = null;
+      let handTravel = 0;
+      for (let i = 0; i <= 180; i++) {
+        const p = i / 180;
+        const a = computeChoreographySkeletons(choreo, { cx: 540, groundY: 1320, p, tSec: p * 3.0, shotDurSec: 3.0, scale: 1.18 })[0];
+        if (prevH) {
+          handTravel +=
+            Math.hypot(a.sk.lHand.x - prevH.lx, a.sk.lHand.y - prevH.ly) +
+            Math.hypot(a.sk.rHand.x - prevH.rx, a.sk.rHand.y - prevH.ry);
+        }
+        prevH = { lx: a.sk.lHand.x, ly: a.sk.lHand.y, rx: a.sk.rHand.x, ry: a.sk.rHand.y };
+      }
+      assert.ok(handTravel >= 95, `Expected expressive hand acting in ${choreo} (>= 95px), got ${handTravel.toFixed(1)}px`);
+    }
+
+    // 9c. Noor camera shot grammar: smooth multi-cue zoom/anchor continuity + 0% stagnant frames
+    const multiCues = extractVisualCues(
+      "Когато дъждът вали и светлината озарява книгата и щитът пази сърцето от стрелите",
+      undefined, 0, 3.6,
+    );
+    const camBeat: any = {
+      sceneId: "scene_epic_halal_battle", startSec: 0, endSec: 3.6,
+      shotStartSec: 0, shotEndSec: 3.6, horizonY: 1080, silhouetteX01: 0.42, cues: multiCues,
+    };
+    let prevCam: ReturnType<typeof planShotFraming> | null = null;
+    let prevCamV: { dz: number; dax: number; day: number } | null = null;
+    let maxZJump = 0, maxZJerk = 0, maxAJump = 0, maxAJerk = 0, stagnant = 0;
+    for (let i = 0; i <= 216; i++) {
+      const f = planShotFraming(camBeat, (i / 216) * 3.6);
+      if (prevCam) {
+        const dz = f.zoom - prevCam.zoom;
+        const dax = f.anchorX - prevCam.anchorX;
+        const day = f.anchorY - prevCam.anchorY;
+        const da = Math.hypot(dax, day);
+        if (Math.abs(dz) < 1e-6 && da < 1e-6) stagnant++;
+        maxZJump = Math.max(maxZJump, Math.abs(dz));
+        maxAJump = Math.max(maxAJump, da);
+        if (prevCamV) {
+          maxZJerk = Math.max(maxZJerk, Math.abs(dz - prevCamV.dz));
+          maxAJerk = Math.max(maxAJerk, Math.hypot(dax - prevCamV.dax, day - prevCamV.day));
+        }
+        prevCamV = { dz, dax, day };
+      }
+      prevCam = f;
+    }
+    assert.ok(maxZJump < 0.055, `Expected smooth Noor camera zoom (< 0.055/frame), got ${maxZJump.toFixed(5)}`);
+    assert.ok(maxZJerk < 0.015, `Expected smooth Noor camera zoom accel (< 0.015/frame^2), got ${maxZJerk.toFixed(5)}`);
+    assert.ok(maxAJump < 2.6 && maxAJerk < 0.7, `Expected smooth Noor camera anchor (jump=${maxAJump.toFixed(2)}, jerk=${maxAJerk.toFixed(2)})`);
+    assert.equal(stagnant, 0, `Expected 0 stagnant camera frames across shot, got ${stagnant}`);
+
+    // 9d. Living Worlds & Pack 7 fixed pop worlds 60fps continuity + non-static Yaqeen bedrock motion
+    const chainsMax = checkWorld60fps("sabr_breaking_chains_void", 1500, 2100);
+    const mushafMax = checkWorld60fps("sabr_mushaf_rehal_light", 2850, 3150);
+    const mizanMax = checkWorld60fps("sabr_brass_mizan_scales_settling_equilibrium", 150, 1200);
+    const pondMax = checkWorld60fps("sabr_raindrops_on_still_pond_golden_rings", 200, 1200);
+    const clothMax = checkWorld60fps("sabr_woven_golden_threads_mending_torn_cloth", 200, 1200);
+    assert.ok(chainsMax < 2.2, `Expected smooth breaking_chains_void snap attack (< 2.2), got ${chainsMax.toFixed(2)}`);
+    assert.ok(mushafMax < 1.2, `Expected seamless mushaf_rehal_light 3s page-turn seam (< 1.2), got ${mushafMax.toFixed(2)}`);
+    assert.ok(mizanMax < 1.2, `Expected smooth Pack 7 Mizan scales equilibrium (< 1.2), got ${mizanMax.toFixed(2)}`);
+    assert.ok(pondMax < 1.4, `Expected smooth Pack 7 pond raindrops (< 1.4), got ${pondMax.toFixed(2)}`);
+    assert.ok(clothMax < 1.2, `Expected smooth Pack 7 progressive gold stitching (< 1.2), got ${clothMax.toFixed(2)}`);
+
+    const bedrockPlan: Sabr2DStoryPlan = {
+      version: "sabr_2d_v1", totalDurationSec: 3.0, primaryTheme: "Yaqeen", headerArabic: "يقين",
+      beats: [{
+        beatIndex: 0, startSec: 0, endSec: 3.0, spokenText: "Yaqeen",
+        worldId: "sabr_sinking_sand_vs_firm_bedrock_pillars", action: "symbolic_only", prop: "none",
+        kufiColor: "gold", renderStyle: "cel_outlined", weather: "none", cameraMove: "steady_contemplate", transition: "cut",
+      }],
+    };
+    const bedrockDiff = meanAbsDiff(renderThumb(bedrockPlan, 0.4), renderThumb(bedrockPlan, 2.0));
+    assert.ok(bedrockDiff >= 0.45, `Expected living wind-blown sand & motes in Pack 7 bedrock world (>= 0.45), got ${bedrockDiff.toFixed(3)}`);
+
+    // 9e. Shaykh 3D rig finite-localSec guard + smooth 60fps continuity
+    ctx.clearRect(0, 0, 1080, 1920);
+    renderShaykh3DStoryLayer({
+      ctx, canvasW: 1080, canvasH: 1920, spokenText: "Търпение с фенер в нощта", localSec: Number.NaN,
+    });
+    ctx.clearRect(0, 0, 1080, 1920);
+    renderShaykh3DStoryLayer({
+      ctx, canvasW: 1080, canvasH: 1920, spokenText: "Търпение с фенер в нощта", localSec: 1.0,
+    });
+    tctx.drawImage(canvas as any, 0, 0, 180, 320);
+    const shA = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    ctx.clearRect(0, 0, 1080, 1920);
+    renderShaykh3DStoryLayer({
+      ctx, canvasW: 1080, canvasH: 1920, spokenText: "Търпение с фенер в нощта", localSec: 1.0 + 1 / 60,
+    });
+    tctx.drawImage(canvas as any, 0, 0, 180, 320);
+    const shB = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+    const shDiff = meanAbsDiff(shA, shB);
+    assert.ok(shDiff < 2.2, `Expected silky 60fps Shaykh 3D lantern walk (< 2.2), got ${shDiff.toFixed(2)}`);
+
+    console.log(
+      `  • Walk C∞/IK, Sabr Stories acting, Noor camera (zJump=${maxZJump.toFixed(4)}), Living/Pack7 worlds (chains=${chainsMax.toFixed(2)}, mushaf=${mushafMax.toFixed(2)}, mizan=${mizanMax.toFixed(2)}, cloth=${clothMax.toFixed(2)}) & Shaykh 3D (${shDiff.toFixed(2)}) verified ... OK`,
     );
   }
 

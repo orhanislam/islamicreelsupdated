@@ -155,27 +155,31 @@ export const Shaykh3DHalalActor: React.FC<Shaykh3DHalalActorProps> = ({
   const isWalking = pose === "walk_give";
   const walkPhase = tSec * 3.3;
   const step = isWalking ? Math.sin(walkPhase) * 0.14 : 0;
-  // C-infinity double-frequency gait bounce (eliminates Math.abs(Math.cos) V-cusp discontinuity!)
+  // C∞ smooth double-frequency gait bounce (eliminates Math.abs(Math.cos) V-cusp discontinuity!)
   const bob = isWalking
-    ? 0.5 * (1 - Math.cos(walkPhase * 2)) * 0.022
+    ? (0.5 - 0.5 * Math.cos(walkPhase * 2)) * 0.022
     : Math.sin(tSec * 1.6) * 0.005;
   const sitDrop = isSitting ? -0.44 : 0;
-  // C-infinity smooth bow curves (eliminates Math.max(0, Math.sin) jerk corners!)
-  const salahWave = 0.5 + 0.5 * Math.sin(tSec * 1.0 - 0.5);
-  const duaWave = 0.5 + 0.5 * Math.sin(tSec * 0.85 - 0.7);
+  // Smooth raised-cosine half-wave eliminates hard-clamped Math.max(0, Math.sin(...)) C0 kinks
+  const smoothWave = (rad: number) => {
+    const w = 0.5 + 0.5 * Math.sin(rad);
+    return w * w * (3 - 2 * w);
+  };
+  const salahWave = smoothWave(tSec * 1.0 - 0.5);
+  const duaWave = smoothWave(tSec * 0.85 - 0.7);
   const bow =
     pose === "salah"
-      ? 0.06 + salahWave * salahWave * 0.34
+      ? 0.08 + salahWave * 0.30
       : pose === "dua"
-        ? 0.02 + duaWave * duaWave * 0.12
+        ? 0.02 + duaWave * 0.11
         : isSitting
-          ? 0.13 + Math.sin(tSec * 1.35) * 0.025
+          ? 0.13 + Math.sin(tSec * 1.15) * 0.018
           : isWalking
             ? 0.04 + Math.sin(walkPhase * 2) * 0.012
-            : 0.018 + Math.sin(tSec * 1.4) * 0.008;
+            : 0.015 + Math.sin(tSec * 1.35) * 0.012;
 
   // Organic secondary torso roll & yaw counter-rotation
-  const torsoRoll = isWalking ? Math.sin(walkPhase) * 0.028 : Math.sin(tSec * 0.9) * 0.009;
+  const torsoRoll = isWalking ? Math.sin(walkPhase) * 0.028 : Math.sin(tSec * 0.92) * 0.012;
   const torsoYaw = isWalking ? -Math.sin(walkPhase) * 0.055 : Math.sin(tSec * 0.7) * 0.018;
   // Grounded swing-phase foot lift & toe pitch (each shoe lifts smoothly on swing and plants on stance)
   const leftSwing = isWalking ? Math.max(0, Math.cos(walkPhase)) : 0;

@@ -113,6 +113,15 @@ export function isSabr2DPack7World(id: string): id is Sabr2DPack7WorldId {
   return (SABR_2D_PACK7_WORLDS as readonly string[]).includes(id);
 }
 
+function clamp01(v: number): number {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function smoothstep(t: number): number {
+  const x = clamp01(t);
+  return x * x * (3 - 2 * x);
+}
+
 export interface Pack7BeatActorContext {
   startSec: number;
   endSec: number;
@@ -1377,12 +1386,12 @@ export function renderSabr2DPack7World(
     const cx = W * 0.5;
     const fulcrumY = 820;
     const baseY = 1520;
-    const damp = Math.exp(-progress01 * 3.2) * Math.cos(progress01 * Math.PI * 3.0 + tSec * 0.8) * 0.24;
+    const damp = Math.exp(-progress01 * 3.0) * Math.cos(progress01 * Math.PI * 2.5 + tSec * 0.65) * 0.22;
 
-    // Radiant golden equilibrium halo behind fulcrum as tilt approaches zero
-    const settleGlow = 1 - Math.min(1, Math.abs(damp) * 3.5);
+    // Smooth C∞ equilibrium halo blooming steadily as the scale settles toward zero tilt (0 V-bounce flashes!)
+    const settleGlow = smoothstep(progress01 / 0.85) * Math.exp(-damp * damp * 18);
     const hg = ctx.createRadialGradient(cx, fulcrumY, 12, cx, fulcrumY, (240 + settleGlow * 140) * pulse);
-    hg.addColorStop(0, `rgba(255, 238, 168, ${(0.45 + settleGlow * 0.45).toFixed(3)})`);
+    hg.addColorStop(0, `rgba(255, 238, 168, ${(0.42 + settleGlow * 0.46).toFixed(3)})`);
     hg.addColorStop(1, "rgba(255, 238, 168, 0)");
     ctx.fillStyle = hg;
     ctx.beginPath();
@@ -1397,12 +1406,13 @@ export function renderSabr2DPack7World(
     ctx.fillStyle = "#D4AF63";
     ctx.fillRect(cx - 24, fulcrumY, 48, baseY - 46 - fulcrumY);
 
-    // Tilting forged-brass crossbar & twin suspended crescent-rimmed weighing pans
+    // Tilting forged-brass crossbar & twin suspended crescent-rimmed weighing pans with inertial lag
     const armLen = 330;
     const lx = cx - Math.cos(damp) * armLen;
     const ly = fulcrumY - Math.sin(damp) * armLen;
     const rx = cx + Math.cos(damp) * armLen;
     const ry = fulcrumY + Math.sin(damp) * armLen;
+    const panLag = Math.exp(-progress01 * 2.6) * Math.sin(progress01 * Math.PI * 2.5 + tSec * 0.65 - 0.55) * 0.085;
 
     ctx.strokeStyle = "#FDE68A";
     ctx.lineWidth = 18;
@@ -1416,22 +1426,29 @@ export function renderSabr2DPack7World(
       [lx, ly],
       [rx, ry],
     ]) {
+      const chainLen = 240;
+      const panCx = px + Math.sin(panLag) * chainLen;
+      const panCy = py + Math.cos(panLag) * chainLen;
       ctx.strokeStyle = "#D4AF63";
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(px, py);
-      ctx.lineTo(px - 86, py + 240);
+      ctx.lineTo(panCx - 86, panCy);
       ctx.moveTo(px, py);
-      ctx.lineTo(px + 86, py + 240);
+      ctx.lineTo(panCx + 86, panCy);
       ctx.moveTo(px, py);
-      ctx.lineTo(px, py + 242);
+      ctx.lineTo(panCx, panCy + 2);
       ctx.stroke();
 
+      ctx.save();
+      ctx.translate(panCx, panCy - 4);
+      ctx.rotate(-panLag * 0.5);
       ctx.fillStyle = "#EAB308";
       ctx.beginPath();
-      ctx.arc(px, py + 236, 96, 0, Math.PI);
+      ctx.arc(0, 0, 96, 0, Math.PI);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
     }
 
     // 8-point golden star gleaming at central equilibrium fulcrum
@@ -1761,13 +1778,21 @@ export function renderSabr2DPack7World(
   }
 
   if (worldId === "sabr_raindrops_on_still_pond_golden_rings") {
-    // Still emerald-indigo dusk pond where descending golden rain droplets ignite expanding concentric rings
+    // Still emerald-indigo dusk pond where descending golden rain droplets ignite smoothly emerging concentric rings
     fillSky(ctx, [
       [0, "#040E14"],
       [0.45, "#0B2933"],
       [1, "#071C24"],
     ]);
     ctx.save();
+
+    // Subtle breathing moonlight reflection sheen on pond water
+    const sheenY = 1100 + Math.sin(tSec * 0.9) * 18;
+    const sheen = ctx.createRadialGradient(540, sheenY, 30, 540, sheenY, 520);
+    sheen.addColorStop(0, "rgba(186, 230, 253, 0.10)");
+    sheen.addColorStop(1, "rgba(186, 230, 253, 0)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 560, W, 1120);
 
     const drops = [
       { x: 540, y: 1120, phase: 0.0 },
@@ -1778,16 +1803,32 @@ export function renderSabr2DPack7World(
     ];
 
     for (const d of drops) {
+      // Falling golden raindrop streak smoothly fading in before each impact cycle
+      const fallCycle = ((tSec * 0.48 + d.phase) % 1 + 1) % 1;
+      if (fallCycle > 0.72) {
+        const fu = (fallCycle - 0.72) / 0.28;
+        const dropAlpha = smoothstep(fu / 0.25) * (1 - smoothstep((fu - 0.85) / 0.15)) * 0.82;
+        const dropY = d.y - (1 - fu * fu) * 290;
+        ctx.strokeStyle = `rgba(254, 240, 168, ${dropAlpha.toFixed(3)})`;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(d.x, dropY - 26);
+        ctx.lineTo(d.x, dropY);
+        ctx.stroke();
+      }
+
       for (let r = 0; r < 3; r++) {
-        const u = (tSec * 0.48 + d.phase + r / 3) % 1;
-        const rx = 24 + u * 280;
+        const u = ((tSec * 0.48 + d.phase + r / 3) % 1 + 1) % 1;
+        const rx = 14 + (1 - Math.pow(1 - u, 2.1)) * 290;
         const ry = rx * 0.42;
-        const attack = Math.sin(Math.min(1, u / 0.14) * Math.PI * 0.5);
-        const alpha = attack * (1 - u) * 0.78;
+        // Smooth birth envelope eliminates instant u=0 ring pop!
+        const birthEnv = smoothstep(u / 0.12);
+        const alpha = birthEnv * Math.pow(1 - u, 1.35) * 0.78;
         ctx.strokeStyle = r % 2 === 0
           ? `rgba(253, 224, 138, ${alpha.toFixed(3)})`
           : `rgba(94, 234, 212, ${(alpha * 0.85).toFixed(3)})`;
-        ctx.lineWidth = 5 * (1 - u * 0.6);
+        ctx.lineWidth = 4.8 * (1 - u * 0.62);
         ctx.beginPath();
         ctx.ellipse(d.x, d.y, rx, ry, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -1800,7 +1841,7 @@ export function renderSabr2DPack7World(
   }
 
   if (worldId === "sabr_heavy_iron_gate_unbolting_to_orchard_dawn") {
-    // Massive riveted dark-iron fortress doors sliding brass bolts & parting to reveal sunlit orchard valley
+    // Massive riveted dark-iron fortress doors sliding brass bolts & smoothly accelerating open into sunlit orchard dawn
     fillSky(ctx, [
       [0, "#0E221D"],
       [0.45, "#235C4B"],
@@ -1809,28 +1850,48 @@ export function renderSabr2DPack7World(
     ]);
     ctx.save();
     const cx = W * 0.5;
-    const rawOpen = Math.min(1, Math.max(0, (progress01 - 0.10) / 0.80));
-    const openPx = rawOpen * rawOpen * (3 - 2 * rawOpen) * 390;
+    // Two-stage C1 smooth choreography: brass bolt retracts (0.0..0.22), then heavy gates ease smoothly apart (0.12..0.96)
+    const unbolt01 = smoothstep(progress01 / 0.22);
+    const open01 = smoothstep((progress01 - 0.12) / 0.84);
+    const openPx = open01 * 385;
 
     // Sunlit emerald orchard hills revealed behind the parting iron gates
-    const sunG = ctx.createRadialGradient(cx, 1020, 24, cx, 1020, 460 * pulse);
+    const sunG = ctx.createRadialGradient(cx, 1020, 24, cx, 1020, (360 + open01 * 180) * pulse);
     sunG.addColorStop(0, "#FFFBEB");
-    sunG.addColorStop(0.5, "rgba(253, 224, 118, 0.55)");
+    sunG.addColorStop(0.5, `rgba(253, 224, 118, ${(0.35 + open01 * 0.30).toFixed(3)})`);
     sunG.addColorStop(1, "rgba(253, 224, 118, 0)");
     ctx.fillStyle = sunG;
     ctx.fillRect(0, 520, W, 980);
+
+    // Volumetric golden dawn rays pouring through the widening gate aperture
+    if (open01 > 0.01) {
+      for (let i = -2; i <= 2; i++) {
+        const raySpread = i * (36 + open01 * 52) + Math.sin(tSec * 0.9 + i) * 14;
+        const rayGrad = ctx.createLinearGradient(cx, 780, cx + raySpread, 1780);
+        rayGrad.addColorStop(0, `rgba(255, 248, 210, ${(0.22 * open01).toFixed(3)})`);
+        rayGrad.addColorStop(1, "rgba(255, 220, 128, 0)");
+        ctx.fillStyle = rayGrad;
+        ctx.beginPath();
+        ctx.moveTo(cx - 18 - open01 * 24, 780);
+        ctx.lineTo(cx + 18 + open01 * 24, 780);
+        ctx.lineTo(cx + raySpread + 78, 1780);
+        ctx.lineTo(cx + raySpread - 78, 1780);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
 
     ctx.fillStyle = "#15803D";
     ctx.beginPath();
     ctx.moveTo(0, H);
     ctx.lineTo(0, 1240);
-    ctx.quadraticCurveTo(320, 1130, 620, 1230);
-    ctx.quadraticCurveTo(860, 1290, W, 1180);
+    ctx.quadraticCurveTo(320, 1130 + Math.sin(tSec * 0.7) * 6, 620, 1230);
+    ctx.quadraticCurveTo(860, 1290 - Math.sin(tSec * 0.6) * 5, W, 1180);
     ctx.lineTo(W, H);
     ctx.closePath();
     ctx.fill();
 
-    // Left & right massive riveted dark-iron gates sliding outward
+    // Left & right massive riveted dark-iron gates sliding outward with quintic easing
     const leftEdge = cx - openPx;
     const rightEdge = cx + openPx;
     ctx.fillStyle = "#1E242B";
@@ -1842,13 +1903,19 @@ export function renderSabr2DPack7World(
     ctx.strokeRect(leftEdge - 530, 520, 515, H - 560);
     ctx.strokeRect(rightEdge + 15, 520, 515, H - 560);
 
-    // Heavy brass ring knockers & sliding lock bar
+    // Animated sliding brass lock bar retracting left before the gates part
+    const boltShift = unbolt01 * 138;
+    ctx.fillStyle = "#D4AF63";
+    ctx.fillRect(leftEdge - 140 - boltShift, 986, 280 - unbolt01 * 88, 22);
+
+    // Heavy brass ring knockers with subtle inertial swing as doors open
+    const ringSway = Math.sin(open01 * Math.PI) * 9;
     ctx.lineWidth = 12;
     ctx.beginPath();
-    ctx.arc(leftEdge - 95, 1080, 42, 0, Math.PI * 2);
+    ctx.arc(leftEdge - 95 - ringSway, 1080, 42, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(rightEdge + 95, 1080, 42, 0, Math.PI * 2);
+    ctx.arc(rightEdge + 95 + ringSway, 1080, 42, 0, Math.PI * 2);
     ctx.stroke();
 
     drawTopCaptionProtectionVeil(ctx, "#090D12", 0.76);
@@ -1857,7 +1924,7 @@ export function renderSabr2DPack7World(
   }
 
   if (worldId === "sabr_sinking_sand_vs_firm_bedrock_pillars") {
-    // Visual parable of Yaqeen: drifting wind-swept dunes below vs dressed-granite pillar anchored in glowing bedrock
+    // Visual parable of Yaqeen: wind-swept dunes & blowing sand ribbons below vs dressed-granite pillar anchored in glowing bedrock
     fillSky(ctx, [
       [0, "#070B18"],
       [0.45, "#192542"],
@@ -1879,7 +1946,7 @@ export function renderSabr2DPack7World(
 
     // Shifting dark sand waves drifting past on left & right
     for (let d = 0; d < 3; d++) {
-      const shift = Math.sin(tSec * 1.9 + d * 1.4) * 48;
+      const shift = Math.sin(tSec * 1.9 + d * 1.4) * 58;
       ctx.fillStyle = d % 2 === 0 ? "#785233" : "#5C3D24";
       ctx.beginPath();
       ctx.moveTo(0, 1460);
@@ -1891,13 +1958,28 @@ export function renderSabr2DPack7World(
       ctx.fill();
     }
 
+    // Wind-blown golden sand ribbons & dust motes sweeping smoothly across the shifting dunes (0 wrap pops)
+    ctx.lineCap = "round";
+    for (let s = 0; s < 14; s++) {
+      const u = ((tSec * (0.28 + (s % 4) * 0.06) + s * 0.13) % 1 + 1) % 1;
+      const sx = -120 + u * (W + 240);
+      const sy = 1185 + (s % 5) * 52 + Math.sin(tSec * 2.2 + s * 1.3) * 14;
+      const env = Math.sin(u * Math.PI);
+      ctx.strokeStyle = `rgba(245, 198, 120, ${(0.34 * env).toFixed(3)})`;
+      ctx.lineWidth = 2.6 + (s % 3) * 0.8;
+      ctx.beginPath();
+      ctx.moveTo(sx - 55, sy + 6);
+      ctx.quadraticCurveTo(sx, sy - 8, sx + 55, sy + 4);
+      ctx.stroke();
+    }
+
     // Steadfast dressed-granite foundation pillar anchored straight into bedrock & rising toward zenith light
-    const bg = ctx.createRadialGradient(cx, 720, 16, cx, 720, 320 * pulse);
-    bg.addColorStop(0, "rgba(255, 243, 196, 0.72)");
+    const bg = ctx.createRadialGradient(cx, 720, 16, cx, 720, 340 * pulse);
+    bg.addColorStop(0, "rgba(255, 243, 196, 0.78)");
     bg.addColorStop(1, "rgba(255, 243, 196, 0)");
     ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.arc(cx, 720, 320 * pulse, 0, Math.PI * 2);
+    ctx.arc(cx, 720, 340 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#CBD5E1";
@@ -1908,13 +1990,25 @@ export function renderSabr2DPack7World(
     ctx.fillRect(cx - 134, 654, 268, 38);
     ctx.fillRect(cx - 146, 1515, 292, 52);
 
+    // Rising golden Yaqeen light motes ascending steadily along the steadfast granite pillar
+    for (let m = 0; m < 16; m++) {
+      const u = ((tSec * 0.22 + m * 0.19) % 1 + 1) % 1;
+      const mx = cx + Math.sin(tSec * 1.1 + m * 2.1) * 155;
+      const my = 1460 - u * 820;
+      const env = Math.sin(u * Math.PI);
+      ctx.fillStyle = `rgba(254, 243, 199, ${(0.62 * env).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.8 + (m % 3) * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     drawTopCaptionProtectionVeil(ctx, "#070B18", 0.76);
     ctx.restore();
     return;
   }
 
   if (worldId === "sabr_woven_golden_threads_mending_torn_cloth") {
-    // Deep indigo woven textile gap being drawn together & mended by crisscrossing luminous gold threads
+    // Deep indigo woven textile gap being drawn together & mended continuously by crisscrossing luminous gold threads
     fillSky(ctx, [
       [0, "#070C1F"],
       [0.5, "#111D42"],
@@ -1922,7 +2016,7 @@ export function renderSabr2DPack7World(
     ]);
     ctx.save();
     const cx = W * 0.5;
-    const mend = Math.min(1, 0.15 + progress01 * 0.85);
+    const mend = 0.15 + smoothstep(progress01) * 0.85;
     const gapHalf = (1 - mend) * 145 + 14;
 
     // Left & right rich indigo woven cloth panels drawing together
@@ -1942,20 +2036,44 @@ export function renderSabr2DPack7World(
       ctx.stroke();
     }
 
-    // Luminous golden stitches crisscrossing the seam from top to bottom
+    // Smoothly progressive golden stitches crisscrossing the seam (0 Math.ceil discrete pops!)
     const totalStitches = 14;
-    const activeStitches = Math.ceil(totalStitches * mend);
-    ctx.strokeStyle = "#FDE047";
-    ctx.lineWidth = 8;
+    const stitchProgress = mend * totalStitches;
     ctx.lineCap = "round";
-    for (let s = 0; s < activeStitches; s++) {
+    for (let s = 0; s < totalStitches; s++) {
+      const localU = clamp01(stitchProgress - s);
+      if (localU <= 0.001) continue;
       const sy = 640 + s * 68;
+      const xL = cx - gapHalf - 46;
+      const xR = cx + gapHalf + 46;
+      const leg1 = smoothstep(localU / 0.55);
+      const leg2 = smoothstep((localU - 0.42) / 0.58);
+      const alpha = 0.35 + 0.65 * Math.min(1, localU * 1.8);
+
+      ctx.strokeStyle = `rgba(253, 224, 71, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.moveTo(cx - gapHalf - 46, sy - 22);
-      ctx.lineTo(cx + gapHalf + 46, sy + 22);
-      ctx.moveTo(cx + gapHalf + 46, sy - 22);
-      ctx.lineTo(cx - gapHalf - 46, sy + 22);
+      ctx.moveTo(xL, sy - 22);
+      ctx.lineTo(xL + (xR - xL) * leg1, sy - 22 + 44 * leg1);
+      if (leg2 > 0.001) {
+        ctx.moveTo(xR, sy - 22);
+        ctx.lineTo(xR + (xL - xR) * leg2, sy - 22 + 44 * leg2);
+      }
       ctx.stroke();
+
+      // Luminous golden needle glint traveling along the currently active stitch
+      if (localU < 0.99) {
+        const tipX = leg2 > 0.001 ? xR + (xL - xR) * leg2 : xL + (xR - xL) * leg1;
+        const tipY = leg2 > 0.001 ? sy - 22 + 44 * leg2 : sy - 22 + 44 * leg1;
+        const ng = ctx.createRadialGradient(tipX, tipY, 2, tipX, tipY, 44);
+        ng.addColorStop(0, "rgba(255, 253, 232, 0.92)");
+        ng.addColorStop(0.5, "rgba(253, 224, 71, 0.38)");
+        ng.addColorStop(1, "rgba(253, 224, 71, 0)");
+        ctx.fillStyle = ng;
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 44, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     drawTopCaptionProtectionVeil(ctx, "#060A1A", 0.76);
