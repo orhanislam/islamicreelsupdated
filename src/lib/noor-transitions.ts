@@ -1,5 +1,4 @@
 import * as culori from "culori";
-import { gsap } from "gsap";
 import type { TikTokCinemaBeat, TikTokCinemaSceneId } from "./tiktok-islamic-cinema-director";
 
 /**
@@ -104,14 +103,16 @@ export function renderShotTransition(params: {
 }): void {
   const { ctx, offCanvas, prevBeat, activeBeat, u01, kind } = params;
   const u = clamp01(u01);
-  const ease = gsap.parseEase("power2.inOut")(u);
+  // C2 quintic smootherstep (zero velocity & zero acceleration at u=0 and u=1)
+  const ease = u * u * u * (u * (u * 6 - 15) + 10);
 
   if (kind === "dip_to_black") {
-    const dipAlpha = u < 0.5 ? ease * 2 * 0.985 : (1 - (ease - 0.5) * 2) * 0.985;
+    // C2 smooth bell peaking gently at u=0.5 (replaces sharp tent V-cusp velocity reversal!)
+    const dipAlpha = Math.sin(ease * Math.PI) * 0.985;
     const crossU = clamp01((u - 0.42) / 0.16);
     if (crossU > 0.001) {
       ctx.save();
-      ctx.globalAlpha = crossU * crossU * (3 - 2 * crossU);
+      ctx.globalAlpha = crossU * crossU * crossU * (crossU * (crossU * 6 - 15) + 10);
       ctx.drawImage(offCanvas, 0, 0);
       ctx.restore();
     }

@@ -297,18 +297,24 @@ export function drawForegroundDepthLayer(
         ctx.restore();
       }
     } else if (layerId === "sun_dust_bokeh") {
-      // Soft 35mm golden bokeh orbs floating lazily in foreground
+      // Soft 35mm golden bokeh orbs floating lazily in foreground (padded wrap + smooth edge fade = 0 pop)
       ctx.globalCompositeOperation = "screen";
+      const bokehSpanY = H + 140;
       for (let i = 0; i < 14; i++) {
         const bx = seeded01(seed, i * 7 + 1) * W + Math.sin(tSec * 0.5 + i) * 26;
-        const by =
-          ((seeded01(seed, i * 7 + 2) * H - tSec * (14 + (i % 4) * 7)) % H + H) % H;
+        const uY =
+          ((((seeded01(seed, i * 7 + 2) * bokehSpanY - tSec * (14 + (i % 4) * 7)) % bokehSpanY) +
+            bokehSpanY) %
+            bokehSpanY) /
+          bokehSpanY;
+        const by = uY * bokehSpanY - 70;
         const r = 14 + seeded01(seed, i * 7 + 3) * 34;
+        const edgeFade = Math.sin(uY * Math.PI);
         const grad = ctx.createRadialGradient(bx, by, 1, bx, by, r);
         grad.addColorStop(0, accent);
         grad.addColorStop(0.55, "rgba(255, 232, 178, 0.18)");
         grad.addColorStop(1, "rgba(255, 232, 178, 0)");
-        ctx.globalAlpha = 0.22 + 0.12 * Math.sin(tSec * 1.4 + i * 1.9);
+        ctx.globalAlpha = (0.22 + 0.12 * Math.sin(tSec * 1.4 + i * 1.9)) * edgeFade;
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(bx, by, r, 0, Math.PI * 2);

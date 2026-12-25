@@ -5176,12 +5176,12 @@ export function renderProceduralLiveWorldFromDirective(
     ctx.fill();
   }
 
-  // Deterministic shooting star streak across upper sky
-  const shootU = (p * 0.85 + localT * 0.12 + liveSeedUnit(procSeed, 0x333)) % 1;
+  // Deterministic shooting star streak across upper sky (smooth onset/decay to 0)
+  const shootU = (((p * 0.85 + localT * 0.12 + liveSeedUnit(procSeed, 0x333)) % 1) + 1) % 1;
   const shootX = lerp(160, 920, shootU) + (liveSeedUnit(procSeed, 0x334) - 0.5) * 120;
   const shootY = lerp(110, 330, shootU) + liveSeedUnit(procSeed, 0x335) * 80;
-  const shootAlpha = Math.sin(shootU * Math.PI) * 0.72;
-  if (shootAlpha > 0.05) {
+  const shootAlpha = Math.pow(Math.sin(shootU * Math.PI), 1.4) * 0.72;
+  if (shootAlpha > 0.003) {
     const sg = ctx.createLinearGradient(shootX - 68, shootY - 24, shootX, shootY);
     sg.addColorStop(0, "rgba(255,255,255,0)");
     sg.addColorStop(1, `rgba(255, 248, 220, ${shootAlpha.toFixed(3)})`);
@@ -5235,10 +5235,14 @@ export function renderProceduralLiveWorldFromDirective(
     ctx.fill();
   }
 
-  // Soft drifting atmospheric clouds
+  // Soft drifting atmospheric clouds (padded span W+560 > 2*245 max radius = 0 wrap pop)
+  const cloudSpan = W + 560;
   for (let c = 0; c < 4; c++) {
-    const baseCx = liveSeedUnit(procSeed, 0x550 + c) * W;
-    const driftCx = ((baseCx + localT * (14 + c * 4) + p * 34 + camPanX * 0.25) % (W + 320)) - 160;
+    const baseCx = liveSeedUnit(procSeed, 0x550 + c) * cloudSpan;
+    const driftCx =
+      ((((baseCx + localT * (14 + c * 4) + p * 34 + camPanX * 0.25) % cloudSpan) + cloudSpan) %
+        cloudSpan) -
+      280;
     const cy = 275 + c * 92 + liveSeedUnit(procSeed, 0x560 + c) * 35;
     const cw = 150 + liveSeedUnit(procSeed, 0x570 + c) * 95;
     const cg = ctx.createRadialGradient(driftCx, cy, 10, driftCx, cy, cw);
@@ -5282,7 +5286,10 @@ export function renderProceduralLiveWorldFromDirective(
   const moteCount = mood === "rising_gold_sparks" ? 18 : 10;
   for (let m = 0; m < moteCount; m++) {
     const mx = ((liveSeedUnit(procSeed, 0x900 + m) * 860 + 110 + Math.sin(localT * 0.9 + m) * 26) % W + W) % W;
-    const rise = (localT * (18 + (m % 4) * 6) + p * 48 + liveSeedUnit(procSeed, 0x950 + m) * 380) % 380;
+    const rise =
+      (((localT * (18 + (m % 4) * 6) + p * 48 + liveSeedUnit(procSeed, 0x950 + m) * 380) % 380) +
+        380) %
+      380;
     const my = 965 - rise;
     const ma = Math.sin((rise / 380) * Math.PI) * 0.52;
     ctx.fillStyle = linRgbCss(goldRgb, ma, 1.0);

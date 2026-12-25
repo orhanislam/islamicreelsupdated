@@ -702,6 +702,18 @@ export function renderSabr2DPack2World(
       [1, "#0B101E"],
     ]);
     ctx.save();
+    // Living celestial night-sky aurora ribbons drifting gently above desert canyon
+    for (let a = 0; a < 3; a++) {
+      const ay = 520 + a * 185 + Math.sin(tSec * 0.9 + a * 1.9) * 58;
+      const ax = W * 0.5 + Math.cos(tSec * 0.72 + a * 2.3) * 260;
+      const ag = ctx.createRadialGradient(ax, ay, 20, ax, ay, 460);
+      ag.addColorStop(0, a % 2 === 0 ? "rgba(110, 198, 255, 0.24)" : "rgba(255, 218, 138, 0.18)");
+      ag.addColorStop(1, "rgba(11, 22, 51, 0)");
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.ellipse(ax, ay, 460, 145, Math.sin(tSec * 0.55 + a) * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // Diagonal blazing shooting stars streaking across midnight desert sky (smooth entry/exit fade, 0 tail pop)
     for (let m = 0; m < 10; m++) {
       const cycle = (((tSec * (0.65 + (m % 3) * 0.22) + m * 0.37) % 1) + 1) % 1;
@@ -712,11 +724,33 @@ export function renderSabr2DPack2World(
       grad.addColorStop(0, `rgba(255, 248, 210, ${(0.95 * mFade).toFixed(3)})`);
       grad.addColorStop(1, "rgba(130, 195, 255, 0)");
       ctx.strokeStyle = grad;
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 6.5;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(sx + 220, sy - 95);
       ctx.stroke();
+
+      // Luminous meteor core bloom
+      const headG = ctx.createRadialGradient(sx, sy, 1, sx, sy, 24);
+      headG.addColorStop(0, `rgba(255, 252, 232, ${(0.9 * mFade).toFixed(3)})`);
+      headG.addColorStop(1, "rgba(160, 215, 255, 0)");
+      ctx.fillStyle = headG;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Drifting moonlit desert canyon horizon mist (padded wrap > 2*radius = 0 edge pop)
+    const mistSpan = W + 920;
+    for (let d = 0; d < 3; d++) {
+      const mx = ((((d * 520 + tSec * (54 + d * 18)) % mistSpan) + mistSpan) % mistSpan) - 460;
+      const my = 1230 + d * 68 + Math.sin(tSec * 1.1 + d) * 18;
+      const mg = ctx.createRadialGradient(mx, my, 16, mx, my, 360);
+      mg.addColorStop(0, "rgba(138, 184, 238, 0.22)");
+      mg.addColorStop(1, "rgba(138, 184, 238, 0)");
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.ellipse(mx, my, 380, 95, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
     // Dark desert canyon mesas silhouette
     ctx.fillStyle = "#080B14";

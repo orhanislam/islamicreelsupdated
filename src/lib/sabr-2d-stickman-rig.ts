@@ -1250,11 +1250,11 @@ function solveSabrZeroSlipWalkLegsIK(params: {
   const TOE_OFF_PITCH = 0.44;
   let stancePitch = 0;
   if (u < 0.16) {
-    stancePitch = lerp(HEEL_STRIKE_PITCH, 0, smoothstep(u / 0.16));
+    stancePitch = lerp(HEEL_STRIKE_PITCH, 0, smootherstep(u / 0.16));
   } else if (u < 0.64) {
     stancePitch = 0;
   } else {
-    stancePitch = lerp(0, TOE_OFF_PITCH, smoothstep((u - 0.64) / 0.36));
+    stancePitch = lerp(0, TOE_OFF_PITCH, smootherstep((u - 0.64) / 0.36));
   }
   const stanceHeelLift = stancePitch > 0 ? Math.sin(stancePitch) * 16.5 : 0;
   const pivotCompX =
@@ -1272,26 +1272,25 @@ function solveSabrZeroSlipWalkLegsIK(params: {
   const swingWorldStartX = -0.56 * SABR_STEP_STRIDE_LOCAL + toeOffPivotCompX;
   const swingWorldEndX = 1.44 * SABR_STEP_STRIDE_LOCAL + heelStrikePivotCompX;
   const swingAnkleX = lerp(swingWorldStartX, swingWorldEndX, swingAdvance) - u * SABR_STEP_STRIDE_LOCAL;
-  const swingBaseY = lerp(-FOOT_SOLE - toeOffHeelLift, -FOOT_SOLE, smoothstep(u));
-  const liftBell = Math.sin(Math.pow(clamp01(u), 0.86) * Math.PI);
-  const swingLift = Math.pow(Math.max(0, liftBell), 1.14) * 26.0;
+  const swingBaseY = lerp(-FOOT_SOLE - toeOffHeelLift, -FOOT_SOLE, smootherstep(u));
+  // C∞ skewed sine-squared lift bell: exact zero vertical velocity at toe-off (u=0) & heel-strike (u=1), natural peak ~u=0.45
+  const liftSin = Math.sin(clamp01(u) * Math.PI);
+  const swingLift = liftSin * liftSin * (1.18 - 0.36 * clamp01(u)) * 26.0;
   let swingPitch = 0;
   if (u < 0.42) {
-    swingPitch = lerp(TOE_OFF_PITCH, 0.22, smoothstep(u / 0.42));
+    swingPitch = lerp(TOE_OFF_PITCH, 0.22, smootherstep(u / 0.42));
   } else {
-    swingPitch = lerp(0.22, HEEL_STRIKE_PITCH, smoothstep((u - 0.42) / 0.58));
+    swingPitch = lerp(0.22, HEEL_STRIKE_PITCH, smootherstep((u - 0.42) / 0.58));
   }
   const swingAnkleY = swingBaseY - swingLift;
 
-  // 3. Richard Williams Contact -> Down -> Passing -> Up vertical hip trajectory (C1 smooth, soft-knee margin!)
-  let pelvisY = -161.5 + crouch;
-  if (u < 0.22) {
-    pelvisY = lerp(-161.5, -153.5, smootherstep(u / 0.22)) + crouch;
-  } else if (u < 0.74) {
-    pelvisY = lerp(-153.5, -167.2, smootherstep((u - 0.22) / 0.52)) + crouch;
-  } else {
-    pelvisY = lerp(-167.2, -161.5, smootherstep((u - 0.74) / 0.26)) + crouch;
-  }
+  // 3. Richard Williams Contact -> Down -> Passing -> Up vertical hip trajectory (C∞ periodic Fourier, zero mid-step velocity stalls!)
+  const wPhase = u * Math.PI * 2;
+  const pelvisY =
+    -160.8 +
+    6.4 * Math.sin(wPhase - 2.38) -
+    1.1 * Math.cos(wPhase * 2 - 0.35) +
+    crouch;
 
   const fullCyclePhase = ((k % 2) + u) * Math.PI;
   const armWave = -Math.cos(fullCyclePhase - 0.14);
@@ -5288,15 +5287,16 @@ function drawWuduBasinProp(
   ctx.fillStyle = waterGrad;
   ctx.fill();
 
-  // Sparkling water droplets splashing around hands & basin rim
+  // Sparkling water droplets splashing around hands & basin rim (smooth onset & decay = 0 pop)
   for (let i = 0; i < 5; i++) {
-    const ph = ((tSec * 2.6 + i * 0.21) % 1);
+    const ph = (((tSec * 2.6 + i * 0.21) % 1) + 1) % 1;
     const side = i % 2 === 0 ? 1 : -1;
     const dx = spoutX + side * (6 + ph * 18) * s;
     const dy = sk.frontHand.y - 6 * s + ph * ph * 34 * s;
+    const onset = Math.sin(Math.min(1, ph / 0.14) * Math.PI * 0.5);
     ctx.beginPath();
     ctx.arc(dx, dy, (2.6 - ph * 1.3) * s, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(218, 246, 255, ${(0.85 * (1 - ph)).toFixed(3)})`;
+    ctx.fillStyle = `rgba(218, 246, 255, ${(0.85 * onset * (1 - ph)).toFixed(3)})`;
     ctx.fill();
   }
 
@@ -7172,13 +7172,14 @@ function drawCopperWateringCanProp(
   ctx.moveTo(hx + f * 12 * s, hy + 2 * s);
   ctx.lineTo(hx + f * 28 * s, hy - 6 * s);
   ctx.stroke();
-  ctx.fillStyle = "#7DD3FC";
   for (let d = 0; d < 3; d++) {
-    const phase = (tSec * 2.2 + d * 0.33) % 1;
+    const phase = (((tSec * 2.2 + d * 0.33) % 1) + 1) % 1;
     const dx = hx + f * (30 + phase * 18) * s;
-    const dy = hy - 2 * s + phase * (baseY - 46 * s - hy);
+    const dy = hy - 2 * s + phase * phase * (baseY - 46 * s - hy);
+    const dropAlpha = Math.sin(phase * Math.PI) * 0.92;
+    ctx.fillStyle = `rgba(125, 211, 252, ${dropAlpha.toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(dx, dy, 2.8 * s, 0, Math.PI * 2);
+    ctx.arc(dx, dy, (2.2 + 0.9 * Math.sin(phase * Math.PI)) * s, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -7403,13 +7404,14 @@ function drawBrassWateringCanProp(
   ctx.lineTo(cx + f * 30 * s, cy + 12 * s);
   ctx.stroke();
 
-  ctx.fillStyle = "#7DD3FC";
   for (let d = 0; d < 3; d++) {
-    const cyc = (tSec * 1.6 + d * 0.33) - Math.floor(tSec * 1.6 + d * 0.33);
+    const cyc = (((tSec * 1.6 + d * 0.33) % 1) + 1) % 1;
     const dx = cx + f * (32 + cyc * 14) * s;
-    const dy = cy + (14 + cyc * (baseY - 60 * s - cy)) * s;
+    const dy = cy + 14 * s + cyc * cyc * (baseY - 60 * s - (cy + 14 * s));
+    const dropAlpha = Math.sin(cyc * Math.PI) * 0.92;
+    ctx.fillStyle = `rgba(125, 211, 252, ${dropAlpha.toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(dx, dy, 2.8 * s, 0, Math.PI * 2);
+    ctx.arc(dx, dy, (2.2 + 0.9 * Math.sin(cyc * Math.PI)) * s, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -7605,7 +7607,7 @@ function traceFlowingThobeSubpath(
   const rearAnkle = sk.backAnkle.x * f <= sk.frontAnkle.x * f ? sk.backAnkle : sk.frontAnkle;
 
   const windMag = Math.max(0, sk.windGust);
-  const strideAmp = Math.abs(Math.sin(sk.stridePhase - 0.55));
+  const strideAmp = 0.5 - 0.5 * Math.cos(2 * (sk.stridePhase - 0.55));
   const clothSway =
     (7 + windMag * 15 + strideAmp * 7.5 + Math.sin(tSec * 2.8 + sk.pelvis.x * 0.01) * 4.2) * s;
   const hemWave1 = Math.sin(tSec * 3.4 + sk.stridePhase - 0.55) * 3.4 * s;
@@ -8140,7 +8142,7 @@ function traceTravelTunicSubpath(
   const leadThigh = thigh1.x * f <= thigh2.x * f ? thigh2 : thigh1;
 
   const windMag = Math.max(0, sk.windGust);
-  const strideAmp = Math.abs(Math.sin(sk.stridePhase - 0.55));
+  const strideAmp = 0.5 - 0.5 * Math.cos(2 * (sk.stridePhase - 0.55));
   const coatSway =
     (6 + windMag * 12 + strideAmp * 7 + Math.sin(tSec * 2.9 + sk.pelvis.x * 0.01) * 3.2) * s;
 
