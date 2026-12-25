@@ -18,7 +18,7 @@ function spow(val: number, exp: number): number {
 
 function smooth01(t: number): number {
   const x = Math.max(0, Math.min(1, t));
-  return x * x * (3 - 2 * x);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 function buildLoftedBufferGeometry(
@@ -160,11 +160,8 @@ export const Shaykh3DHalalActor: React.FC<Shaykh3DHalalActorProps> = ({
     ? (0.5 - 0.5 * Math.cos(walkPhase * 2)) * 0.022
     : Math.sin(tSec * 1.6) * 0.005;
   const sitDrop = isSitting ? -0.44 : 0;
-  // Smooth raised-cosine half-wave eliminates hard-clamped Math.max(0, Math.sin(...)) C0 kinks
-  const smoothWave = (rad: number) => {
-    const w = 0.5 + 0.5 * Math.sin(rad);
-    return w * w * (3 - 2 * w);
-  };
+  // Smooth C2 raised-cosine half-wave eliminates hard-clamped Math.max(0, Math.sin(...)) kinks
+  const smoothWave = (rad: number) => smooth01(0.5 + 0.5 * Math.sin(rad));
   const salahWave = smoothWave(tSec * 1.0 - 0.5);
   const duaWave = smoothWave(tSec * 0.85 - 0.7);
   const bow =
@@ -181,11 +178,11 @@ export const Shaykh3DHalalActor: React.FC<Shaykh3DHalalActorProps> = ({
   // Organic secondary torso roll & yaw counter-rotation
   const torsoRoll = isWalking ? Math.sin(walkPhase) * 0.028 : Math.sin(tSec * 0.92) * 0.012;
   const torsoYaw = isWalking ? -Math.sin(walkPhase) * 0.055 : Math.sin(tSec * 0.7) * 0.018;
-  // Grounded swing-phase foot lift & toe pitch (each shoe lifts smoothly on swing and plants on stance)
+  // Grounded C2 swing-phase foot lift & toe pitch (zero acceleration kink on heel-strike/toe-off!)
   const leftSwing = isWalking ? Math.max(0, Math.cos(walkPhase)) : 0;
   const rightSwing = isWalking ? Math.max(0, -Math.cos(walkPhase)) : 0;
-  const leftFootLift = leftSwing * leftSwing * 0.046;
-  const rightFootLift = rightSwing * rightSwing * 0.046;
+  const leftFootLift = smooth01(leftSwing) * 0.046;
+  const rightFootLift = smooth01(rightSwing) * 0.046;
   const leftFootPitch = isWalking ? -Math.cos(walkPhase) * 0.16 : 0;
   const rightFootPitch = isWalking ? Math.cos(walkPhase) * 0.16 : 0;
 

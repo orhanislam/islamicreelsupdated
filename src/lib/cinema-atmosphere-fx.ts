@@ -111,7 +111,7 @@ export function computeFramingGrammarTransform(
   progress01: number,
 ): FramingTransform {
   const p = clamp01(progress01);
-  const e = p * p * (3 - 2 * p); // C1 smoothstep easing (zero start/end jerk)
+  const e = p * p * p * (p * (p * 6 - 15) + 10); // C2 quintic smootherstep (zero acceleration jerk)
   let raw: FramingTransform;
   switch (framing) {
     case "rule_of_thirds_left":

@@ -702,12 +702,37 @@ export function renderSabr2DPack2World(
       [1, "#0B101E"],
     ]);
     ctx.save();
+    // Gently breathing midnight celestial aurora/nebula band gliding above desert horizon
+    for (let b = 0; b < 3; b++) {
+      const bx = W * (0.28 + b * 0.24) + Math.sin(tSec * (0.55 + b * 0.14) + b * 1.9) * 140;
+      const by = 680 + b * 165 + Math.cos(tSec * (0.48 + b * 0.12) + b) * 55;
+      const br = 310 + b * 55;
+      const neb = ctx.createRadialGradient(bx, by, 18, bx, by, br);
+      neb.addColorStop(0, b === 1 ? "rgba(255, 224, 152, 0.16)" : "rgba(116, 178, 255, 0.18)");
+      neb.addColorStop(0.55, "rgba(74, 128, 214, 0.08)");
+      neb.addColorStop(1, "rgba(10, 20, 44, 0)");
+      ctx.fillStyle = neb;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // Diagonal blazing shooting stars streaking across midnight desert sky (smooth entry/exit fade, 0 tail pop)
+    ctx.lineCap = "round";
     for (let m = 0; m < 10; m++) {
       const cycle = (((tSec * (0.65 + (m % 3) * 0.22) + m * 0.37) % 1) + 1) % 1;
       const sx = W * 1.15 - cycle * (W * 1.5);
       const sy = 440 + (m % 5) * 140 + cycle * 440;
       const mFade = Math.sin(cycle * Math.PI);
+      const outerGrad = ctx.createLinearGradient(sx, sy, sx + 260, sy - 112);
+      outerGrad.addColorStop(0, `rgba(180, 222, 255, ${(0.34 * mFade).toFixed(3)})`);
+      outerGrad.addColorStop(1, "rgba(130, 195, 255, 0)");
+      ctx.strokeStyle = outerGrad;
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + 260, sy - 112);
+      ctx.stroke();
+
       const grad = ctx.createLinearGradient(sx, sy, sx + 220, sy - 95);
       grad.addColorStop(0, `rgba(255, 248, 210, ${(0.95 * mFade).toFixed(3)})`);
       grad.addColorStop(1, "rgba(130, 195, 255, 0)");
@@ -717,6 +742,16 @@ export function renderSabr2DPack2World(
       ctx.moveTo(sx, sy);
       ctx.lineTo(sx + 220, sy - 95);
       ctx.stroke();
+
+      // Luminous meteor head bloom
+      const headHalo = ctx.createRadialGradient(sx, sy, 2, sx, sy, 34);
+      headHalo.addColorStop(0, `rgba(255, 252, 232, ${(0.88 * mFade).toFixed(3)})`);
+      headHalo.addColorStop(0.45, `rgba(255, 218, 138, ${(0.34 * mFade).toFixed(3)})`);
+      headHalo.addColorStop(1, "rgba(130, 195, 255, 0)");
+      ctx.fillStyle = headHalo;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 34, 0, Math.PI * 2);
+      ctx.fill();
     }
     // Dark desert canyon mesas silhouette
     ctx.fillStyle = "#080B14";
@@ -733,6 +768,23 @@ export function renderSabr2DPack2World(
     ctx.lineTo(0, H);
     ctx.closePath();
     ctx.fill();
+
+    // Soft silver-gold nocturnal canyon mist wisps drifting smoothly across foreground
+    const wispSpan = W + 420;
+    for (let w = 0; w < 5; w++) {
+      const wrapped = (((w * 265 + tSec * (54 + (w % 3) * 18)) % wispSpan) + wispSpan) % wispSpan;
+      const uW = wrapped / wispSpan;
+      const wFade = Math.sin(uW * Math.PI);
+      const wx = wrapped - 210;
+      const wy = 1480 + (w % 3) * 115 + Math.sin(tSec * 1.4 + w * 1.7) * 18;
+      const wg = ctx.createRadialGradient(wx, wy, 10, wx, wy, 190);
+      wg.addColorStop(0, `rgba(176, 206, 248, ${(0.14 * wFade).toFixed(3)})`);
+      wg.addColorStop(1, "rgba(176, 206, 248, 0)");
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.ellipse(wx, wy, 190, 44, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
     return;
   }

@@ -1434,7 +1434,7 @@ export function drawSabrSafarCarAndWetRoad(
   // Headlight beams turning on smoothly when traveler finishes du'a (smooth continuous bloom from 0)
   const beamAmp = clamp01(headlightsOn01);
   if (beamAmp > 0.004) {
-    const smoothBeam = beamAmp * beamAmp * (3 - 2 * beamAmp);
+    const smoothBeam = beamAmp * beamAmp * beamAmp * (beamAmp * (beamAmp * 6 - 15) + 10);
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     const hb = ctx.createLinearGradient(carX + 150, groundY - 58, carX + 490, groundY - 12);

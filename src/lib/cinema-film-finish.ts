@@ -210,7 +210,7 @@ export function applyCinemaFilmFinish(
       px[i + 3] = 0;
     } else {
       const rawK = Math.min(1, (luma - lumaThreshold) * invSpan);
-      const k = rawK * rawK * (3 - 2 * rawK);
+      const k = rawK * rawK * rawK * (rawK * (rawK * 6 - 15) + 10);
       px[i] = Math.round(px[i] * k);
       px[i + 1] = Math.round(px[i + 1] * k);
       px[i + 2] = Math.round(px[i + 2] * k);

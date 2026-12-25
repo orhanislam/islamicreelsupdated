@@ -119,7 +119,7 @@ function clamp01(v: number): number {
 
 function smoothstep(t: number): number {
   const x = clamp01(t);
-  return x * x * (3 - 2 * x);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 export interface Pack7BeatActorContext {

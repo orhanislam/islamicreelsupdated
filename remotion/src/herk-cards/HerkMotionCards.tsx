@@ -222,7 +222,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 config: { damping: 16, stiffness: 120, mass: 0.85 },
               });
               const litClamped = Math.max(0, Math.min(1, litSpring));
-              const litSmooth = litClamped * litClamped * (3 - 2 * litClamped);
+              const litSmooth = litClamped * litClamped * litClamped * (litClamped * (litClamped * 6 - 15) + 10);
               const stepOpacity = interpolate(litSmooth, [0, 1], [0.42, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
               const stepShiftX = interpolate(litSmooth, [0, 1], [-18, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
               const badgeScale = interpolate(litSmooth, [0, 1], [0.88, 1.04], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });

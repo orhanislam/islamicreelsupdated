@@ -87,7 +87,7 @@ function clamp01(v: number): number {
 
 function smooth01(t: number): number {
   const x = clamp01(t);
-  return x * x * (3 - 2 * x);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 function createProjector(
@@ -467,10 +467,7 @@ function enqueue3DShaykhActor(
     : Math.sin(tSec * 1.6) * 0.006;
   const sitDrop = isSitting ? -0.42 : 0;
 
-  const smoothWave = (rad: number) => {
-    const w = 0.5 + 0.5 * Math.sin(rad);
-    return w * w * (3 - 2 * w);
-  };
+  const smoothWave = (rad: number) => smooth01(0.5 + 0.5 * Math.sin(rad));
   let bow = 0.02 + Math.sin(tSec * 1.35) * 0.010;
   if (action === "salah_ruku_sujood") {
     bow = 0.08 + smoothWave(tSec * 1.0 - 0.4) * 0.40;

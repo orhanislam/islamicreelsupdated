@@ -27,7 +27,7 @@ import {
   sampleShatteringChainsPhysics,
 } from "../stage-physics-world";
 import { renderLivingStageEnvironment } from "../living-stage-actor";
-import { sampleLocomotion, sampleOverlapPose } from "../sabr-motion-engine";
+import { sampleLocomotion, sampleOverlapPose, sampleSmoothTurn } from "../sabr-motion-engine";
 import {
   applyTargetIKAndProsodyToRig,
   buildWalkPoseRig,
@@ -41,6 +41,7 @@ import {
   type ActorChoreographyId,
 } from "../sabr-stories-character-rig";
 import { planShotFraming } from "../noor-shot-grammar";
+import { renderShotTransition, type NoorTransitionKind } from "../noor-transitions";
 import { cueEnvelope, extractVisualCues } from "../noor-cue-engine";
 import { renderShaykh3DStoryLayer } from "../shaykh-3d-rig";
 import {
@@ -78,6 +79,8 @@ import { drawNurCinemaPack11Scene } from "../nur-pazar-scenes-pack11";
 import { drawNurCinemaPack12Scene } from "../nur-pazar-scenes-pack12";
 import { applyCinemaFilmFinish } from "../cinema-film-finish";
 import { build25DAnimationFilter, type CameraMotionPreset } from "../animated-storyboard";
+import { applySabrStudioCinemaGrade, createSabrLiveCanvasApi } from "../sabr-2d-live-api";
+import { computeSmoothNurVoiceEnergy } from "../nur-pazar-halal-ad";
 
 const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "walk_storm", "shield_wind", "walk_suitcase", "sit_bench_wait", "cradle_light",
@@ -1782,6 +1785,153 @@ async function run() {
 
     console.log(
       `  • Sabr Core/Living/Pack 4/9 (${newlyFixedWorlds.length} worlds, worst=${worstFixName}:${worstFixJump.toFixed(2)}), Cinema FX (${worstFxJump.toFixed(2)}), Nur actions (${worstNurActName}:${worstNurActJump.toFixed(2)}) & Stickman cloth/drops (${waterJump.toFixed(2)}/${coatWalkJump.toFixed(2)}) verified ... OK`,
+    );
+  }
+
+  // 16. Sabr 2D Live API, Nur Pazar C2 voiceEnergy, C∞ sampleSmoothTurn & C2 Noor transitions (60fps)
+  {
+    const liveCanvas = createCanvas(1080, 1920);
+    const liveCtx = liveCanvas.getContext("2d");
+
+    const scanLive60fps = (
+      startMs: number,
+      endMs: number,
+      drawAt: (tSec: number, p: number) => void,
+    ): number => {
+      const durMs = Math.max(16, endMs - startMs);
+      let prev: Uint8ClampedArray | null = null;
+      let maxDiff = 0;
+      for (let ms = startMs; ms <= endMs; ms += 16) {
+        const s = ms / 1000;
+        const p = (ms - startMs) / durMs;
+        drawAt(s, p);
+        const px = new Uint8ClampedArray(liveCtx.getImageData(0, 0, 1080, 1920).data);
+        if (prev) {
+          const d = meanAbsDiff(prev, px);
+          if (d > maxDiff) maxDiff = d;
+        }
+        prev = px;
+      }
+      return maxDiff;
+    };
+
+    // 16a. Sabr 2D Live API: mushaf page-turn wrap seam (t*0.55 crosses 1.0 at t=1.818s), qalamScroll (w01->1),
+    // scale (tilt crosses 0), chains snap, heartVessel veil dissolve, cracked_earth, oliveTree, fountain, waterRipples, bokeh, particles
+    const mushafSeamJump = scanLive60fps(1650, 1980, (tSec, p) => {
+      const api = createSabrLiveCanvasApi(liveCtx, { p, t: tSec, voice: 0.4, beatSeed: 7, allowActor: false });
+      api.sky("#0B1324", "#172642", "#273C5E");
+      api.mushaf(540, 1180, 1.15, 1, tSec * 0.55, true);
+      applySabrStudioCinemaGrade(liveCtx, { tSec, voice: 0.4, pulse: 0.3 });
+    });
+    assert.ok(mushafSeamJump < 1.6, `Expected pop-free Live API mushaf page-turn wrap (< 1.6), got ${mushafSeamJump.toFixed(2)}`);
+
+    const qalamScaleChainsJump = scanLive60fps(0, 640, (tSec, p) => {
+      const api = createSabrLiveCanvasApi(liveCtx, { p, t: tSec, voice: 0.45, beatSeed: 11, allowActor: false });
+      api.sky("#0B1324", "#16243D", "#25395A");
+      api.clouds(6, 480, 38);
+      api.atmosphereHaze(920, 220, "#E9C46A", 0.22);
+      api.ground(1340, "#3A2C22", "#E9C46A", "cracked_earth", p);
+      api.qalamScroll(320, 1080, 0.9, 0.85 + p * 0.15);
+      api.scale(760, 1080, 0.85, (p - 0.5) * 0.36);
+      api.chains(180, 820, 900, 820, 0.30 + p * 0.35);
+      api.heartVessel(540, 1340, 0.85, 0.78 + p * 0.22);
+      api.bokeh(12, "#FDE29B", 0.22);
+      api.particles("rising_motes", 24, "#FDE29B", 420, 1600);
+      api.particles("wind_leaves", 18, "#E9C46A", 520, 1520);
+    });
+    assert.ok(qalamScaleChainsJump < 2.2, `Expected smooth 60fps Live API props/particles (< 2.2), got ${qalamScaleChainsJump.toFixed(2)}`);
+
+    const waterFountainTreeJump = scanLive60fps(0, 640, (tSec, p) => {
+      const api = createSabrLiveCanvasApi(liveCtx, { p, t: tSec, voice: 0.35, beatSeed: 19, allowActor: false });
+      api.sky("#0E1D34", "#1A3254", "#2E5278");
+      api.minaret(220, 1400, 520, 0.85);
+      api.fountain(540, 1320, 1.0, 0.9);
+      api.oliveTree(860, 1400, 440, 0.8, 0.75);
+      api.hourglass(240, 1060, 0.85, 0.88 + p * 0.12);
+      api.waterRipples(540, 1560, 220, 5, (tSec * 1.1) % 1);
+      api.seedToSprout(820, 1520, 0.9, 0.55 + p * 0.45);
+      api.rain(0.7, 0.2, "#A7C8EB");
+    });
+    assert.ok(waterFountainTreeJump < 2.2, `Expected smooth 60fps Live API water/fountain/tree/rain (< 2.2), got ${waterFountainTreeJump.toFixed(2)}`);
+
+    // 16b. Nur Pazar C2 voiceEnergy envelope: zero binary 0.16 <-> 0.72 jumps at 60fps
+    const sampleWords = [
+      { start: 0.4, end: 0.85 },
+      { start: 1.1, end: 1.55 },
+    ];
+    let prevVE: number | null = null;
+    let maxVEDelta = 0;
+    for (let f = 0; f <= 120; f++) {
+      const ve = computeSmoothNurVoiceEnergy(f / 60, sampleWords);
+      assert.ok(ve >= 0.16 - 1e-6 && ve <= 0.72 + 1e-6, `Expected voiceEnergy in [0.16, 0.72], got ${ve}`);
+      if (prevVE !== null) maxVEDelta = Math.max(maxVEDelta, Math.abs(ve - prevVE));
+      prevVE = ve;
+    }
+    assert.ok(maxVEDelta < 0.25, `Expected C2-smooth Nur Pazar voiceEnergy (< 0.25/frame vs old 0.56 snap), got ${maxVEDelta.toFixed(4)}`);
+
+    // 16c. C∞ sampleSmoothTurn foreshortening: exact endpoints + zero C0 corner jerk around |cos|=0.24
+    assert.ok(Math.abs(sampleSmoothTurn(1, -1, 0).foreshortenX - 1.0) < 1e-6, "Expected foreshortenX=1.0 at turn start");
+    assert.ok(Math.abs(sampleSmoothTurn(1, -1, 0.4).foreshortenX - 0.24) < 1e-6, "Expected foreshortenX=0.24 at turn midpoint");
+    assert.ok(Math.abs(sampleSmoothTurn(1, -1, 1).foreshortenX - 1.0) < 1e-6, "Expected foreshortenX=1.0 at turn end");
+    let prevTurnW: number | null = null;
+    let prevTurnVel: number | null = null;
+    let maxTurnAccel = 0;
+    for (let i = 0; i <= 180; i++) {
+      const w = sampleSmoothTurn(1, -1, i / 180).foreshortenX;
+      if (prevTurnW !== null) {
+        const vel = w - prevTurnW;
+        if (prevTurnVel !== null) maxTurnAccel = Math.max(maxTurnAccel, Math.abs(vel - prevTurnVel));
+        prevTurnVel = vel;
+      }
+      prevTurnW = w;
+    }
+    assert.ok(maxTurnAccel < 0.008, `Expected C∞ corner-free sampleSmoothTurn accel (< 0.008), got ${maxTurnAccel.toFixed(5)}`);
+
+    // 16d. C2 Noor transitions: verify dip_to_black (around u=0.5), light_wipe, push_pan, light_match_cut, crossfade
+    const offCanvas = createCanvas(1080, 1920);
+    const offCtx = offCanvas.getContext("2d");
+    offCtx.fillStyle = "#1E3A5F";
+    offCtx.fillRect(0, 0, 1080, 1920);
+    const dummyBeatA: any = {
+      shotIndex: 0,
+      sceneId: "scene_epic_halal_battle",
+      visualFamily: "desert",
+      lightSource: { x01: 0.25, y01: 0.25 },
+      palette: { accentWarm: "#F5C76B", accentPrimary: "#FBBF24", vignetteDark: "#04060D" },
+    };
+    const dummyBeatB: any = {
+      shotIndex: 1,
+      sceneId: "scene_night_masjid_tahajjud",
+      visualFamily: "masjid",
+      lightSource: { x01: 0.75, y01: 0.35 },
+      palette: { accentWarm: "#F5C76B", accentPrimary: "#FBBF24", vignetteDark: "#04060D" },
+    };
+    let worstNoorTrans = 0;
+    for (const kind of ["dip_to_black", "light_wipe", "push_pan", "light_match_cut", "crossfade"] as NoorTransitionKind[]) {
+      let prevPx: Uint8ClampedArray | null = null;
+      let kindMax = 0;
+      for (let i = 0; i <= 28; i++) {
+        const u = i / 28;
+        liveCtx.fillStyle = "#3B2418";
+        liveCtx.fillRect(0, 0, 1080, 1920);
+        renderShotTransition({
+          ctx: liveCtx,
+          offCanvas,
+          prevBeat: dummyBeatA,
+          activeBeat: dummyBeatB,
+          u01: u,
+          kind,
+        });
+        const px = new Uint8ClampedArray(liveCtx.getImageData(0, 0, 1080, 1920).data);
+        if (prevPx) kindMax = Math.max(kindMax, meanAbsDiff(prevPx, px));
+        prevPx = px;
+      }
+      if (kindMax > worstNoorTrans) worstNoorTrans = kindMax;
+      assert.ok(kindMax < 8.5, `Expected smooth 60fps Noor transition ${kind} (< 8.5), got ${kindMax.toFixed(2)}`);
+    }
+
+    console.log(
+      `  • Sabr Live API (mushaf=${mushafSeamJump.toFixed(2)}, props=${qalamScaleChainsJump.toFixed(2)}, nature=${waterFountainTreeJump.toFixed(2)}), Nur voiceEnergy (${maxVEDelta.toFixed(3)}), C∞ SmoothTurn (accel=${maxTurnAccel.toFixed(5)}) & C2 Noor transitions (worst=${worstNoorTrans.toFixed(2)}) verified ... OK`,
     );
   }
 

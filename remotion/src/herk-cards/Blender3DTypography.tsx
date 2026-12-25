@@ -313,7 +313,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           });
-          const qAlpha = Math.min(1, qEnter) * qExit * qExit * (3 - 2 * qExit);
+          const qAlpha = Math.min(1, qEnter) * qExit * qExit * qExit * (qExit * (qExit * 6 - 15) + 10);
           const qScale = interpolate(qEnter, [0, 1], [0.9, 1], {
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
@@ -358,7 +358,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             extrapolateLeft: "clamp",
             extrapolateRight: "clamp",
           });
-          const cueExitSmooth = cueExitLinear * cueExitLinear * (3 - 2 * cueExitLinear);
+          const cueExitSmooth =
+            cueExitLinear * cueExitLinear * cueExitLinear * (cueExitLinear * (cueExitLinear * 6 - 15) + 10);
           return (
         <div
           style={{
@@ -415,12 +416,13 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                         isActive && wMeta
                           ? Math.max(0, (tSec - wMeta.startSec) * fps)
                           : 0;
-                      // Smooth 0.14s release decay after word ends so popZ & scale glide back instead of 1-frame snapping!
+                      // Smooth C2 0.14s release decay after word ends so popZ & scale glide back instead of snapping!
                       const releaseTail =
                         !isActive && wMeta && tSec >= wMeta.endSec && tSec < wMeta.endSec + 0.14
                           ? 1 - (tSec - wMeta.endSec) / 0.14
                           : 0;
-                      const smoothRelease = releaseTail * releaseTail * (3 - 2 * releaseTail);
+                      const smoothRelease =
+                        releaseTail * releaseTail * releaseTail * (releaseTail * (releaseTail * 6 - 15) + 10);
                       const popSpring = isActive
                         ? spring({
                             frame: wordLocalF,

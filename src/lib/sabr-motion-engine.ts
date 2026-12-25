@@ -175,7 +175,7 @@ export function sampleOverlapPose(
   // exact arrival on authored start (p=0) and end (p=1) poses.
   const smooth01 = (x: number) => {
     const c = clamp01(x);
-    return c * c * (3 - 2 * c);
+    return c * c * c * (c * (c * 6 - 15) + 10);
   };
   const endTaper = smooth01(pc / 0.08) * (1 - smooth01((pc - 0.9) / 0.1));
   const armLag = (opts?.armLag ?? 0.022) * endTaper;
@@ -377,7 +377,7 @@ function softCeiling(val: number, maxVal: number, knee = 2.0): number {
  */
 export function plantWalkFeet(rig: PoseRig, loco: LocomotionSample, scale: number): PoseRig {
   const w0 = clamp01(loco.speed01 / 0.35);
-  const w = w0 * w0 * (3 - 2 * w0);
+  const w = w0 * w0 * w0 * (w0 * (w0 * 6 - 15) + 10);
   if (w <= 0.001) return rig;
 
   const S = GAIT_STRIDE_LOCAL;
@@ -458,10 +458,10 @@ export function blendLocomotion(
     hunched: opts?.hunched,
   });
 
-  // Biomechanical swing-leg knee clearance: keeps swinging shin tucked clear above `groundY`
-  // until just before heel strike (`cPhase -> 0`) so swing foot doesn't catch the floor clamp early.
+  // Biomechanical swing-leg knee clearance: C2 quintic bell keeps swinging shin tucked clear
+  // until just before heel strike (`cPhase -> 0`) with zero acceleration discontinuity.
   const cPhase = Math.cos(loco.walkPhase);
-  const swingBell = (u: number) => (u <= 0 ? 0 : u * u * (3 - 2 * u));
+  const swingBell = (u: number) => (u <= 0 ? 0 : u * u * u * (u * (u * 6 - 15) + 10));
   const walk: PoseRig = opts?.hunched
     ? walkRaw
     : {
@@ -471,8 +471,9 @@ export function blendLocomotion(
         rKnee: walkRaw.rKnee + swingBell(cPhase) * 0.92,
       };
 
-  // Smoothstep blend factor avoids abrupt transitions out of stillness
-  const u = loco.speed01 * loco.speed01 * (3 - 2 * loco.speed01);
+  // C2 quintic smootherstep blend factor avoids abrupt acceleration transitions out of stillness
+  const s0 = clamp01(loco.speed01);
+  const u = s0 * s0 * s0 * (s0 * (s0 * 6 - 15) + 10);
   const blendedLegs = blendPoseRig(basePose, walk, u);
 
   if (opts?.blendArms === false) {
@@ -491,7 +492,7 @@ export function blendLocomotion(
 
 /**
  * Computes continuous turning foreshortening (`dir` flips smoothly through near-zero width
- * via cosine curve instead of instant `scale(-1, 1)` snap).
+ * via C∞ smooth hyperbolic floor instead of kinked `Math.max(0.24, Math.abs(cosVal))`).
  */
 export function sampleSmoothTurn(
   fromDir: 1 | -1,
@@ -505,7 +506,8 @@ export function sampleSmoothTurn(
   // Cosine eases gently from +fromDir through 0 to +toDir without linear kink
   const cosVal = fromDir * (1 - 2 * (0.5 - 0.5 * Math.cos(Math.PI * t)));
   const facing: 1 | -1 = cosVal >= 0 ? 1 : -1;
-  // Never collapse thinner than 0.24 so silhouette head/body stays readable mid-turn
-  const foreshortenX = Math.max(0.24, Math.abs(cosVal));
+  // C∞ smooth raised-cosine curve: equals 1.0 at |cosVal|=1 and 0.24 at cosVal=0 with minimal turning acceleration!
+  const minW = 0.24;
+  const foreshortenX = minW + (1 - minW) * cosVal * cosVal;
   return { facing, foreshortenX };
 }

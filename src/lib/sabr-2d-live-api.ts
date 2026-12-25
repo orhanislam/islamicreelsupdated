@@ -427,7 +427,7 @@ function lerpNum(a: number, b: number, t: number): number {
 
 function smoothstepNum(v: number): number {
   const x = clamp01Num(v);
-  return x * x * (3 - 2 * x);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 function easeOutCubic(v: number): number {
@@ -876,11 +876,15 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           const span = W + 660;
           const baseX = rand(i * 11 + 31) * span;
           const rawDrift = baseX + t * speed * (0.7 + rand(i * 11 + 32) * 0.6);
-          const drift = (((rawDrift % span) + span) % span) - 330;
+          const wrapped = ((rawDrift % span) + span) % span;
+          const drift = wrapped - 330;
+          const uSpan = wrapped / span;
+          const edgeFade = smoothstepNum(uSpan / 0.14) * smoothstepNum((1 - uSpan) / 0.14);
+          if (edgeFade <= 0.002) continue;
           const cy = yBase + (rand(i * 11 + 33) - 0.5) * 220;
           const cw = lerpNum(240, 480, rand(i * 11 + 34));
           const ch = cw * lerpNum(0.28, 0.38, rand(i * 11 + 35));
-          ctx.globalAlpha = clamp01Num(alpha * lerpNum(0.65, 1, rand(i * 11 + 36)));
+          ctx.globalAlpha = clamp01Num(alpha * lerpNum(0.65, 1, rand(i * 11 + 36)) * edgeFade);
           traceSmoothCloudPath(ctx, drift, cy, cw, ch);
           ctx.fillStyle = fillHex;
           ctx.fill();
@@ -1113,7 +1117,11 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       // Gentle drifting horizontal elliptical mist ribbons (unclipped — reaches exact alpha=0 at perimeter!)
       for (let i = 0; i < 3; i++) {
         const span = W + 700;
-        const wx = (((rand(i * 19 + 7) * span + t * (16 + i * 7)) % span) - 350);
+        const wrapped = (((rand(i * 19 + 7) * span + t * (16 + i * 7)) % span) + span) % span;
+        const wx = wrapped - 350;
+        const uSpan = wrapped / span;
+        const edgeFade = smoothstepNum(uSpan / 0.16) * smoothstepNum((1 - uSpan) / 0.16);
+        if (edgeFade <= 0.002) continue;
         const wy = yc + (i - 1) * hh * 0.30;
         const rx = 340;
         const ry = Math.max(36, hh * 0.85);
@@ -1121,7 +1129,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         ctx.translate(wx, wy);
         ctx.scale(1, ry / rx);
         const rg = ctx.createRadialGradient(0, 0, 10, 0, 0, rx);
-        rg.addColorStop(0, rgbaOf(colorHex, a * 0.55));
+        rg.addColorStop(0, rgbaOf(colorHex, a * 0.55 * edgeFade));
         rg.addColorStop(1, rgbaOf(colorHex, 0));
         ctx.fillStyle = rg;
         ctx.beginPath();
@@ -1386,8 +1394,9 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         }
       } else if (style === "cracked_earth") {
         const vit = clamp01Num(vitality01);
-        if (vit < 0.92) {
-          ctx.strokeStyle = rgbaOf(INK, (1 - vit) * 0.72);
+        const crackFade = 1 - smoothstepNum(vit);
+        if (crackFade > 0.004) {
+          ctx.strokeStyle = rgbaOf(INK, crackFade * 0.72);
           ctx.lineWidth = 3.2;
           for (let i = 0; i < 16; i++) {
             const cx = lerpNum(80, W - 80, rand(i * 9 + 1));
@@ -1399,15 +1408,18 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
             ctx.stroke();
           }
         }
-        if (vit > 0.12) {
-          const n = Math.floor(38 * vit);
-          for (let i = 0; i < n; i++) {
+        if (vit > 0.01) {
+          const maxBlades = 38;
+          for (let i = 0; i < maxBlades; i++) {
+            const startVit = (i / maxBlades) * 0.72;
+            const bladeGrow = smoothstepNum((vit - startVit) / 0.28);
+            if (bladeGrow <= 0.004) continue;
             const sx = lerpNum(60, W - 60, rand(i * 13 + 5));
             const sy = gy + 20 + rand(i * 13 + 6) * 240;
-            const sh = lerpNum(18, 56, vit) * lerpNum(0.6, 1.1, rand(i * 13 + 7));
-            const sw = Math.sin(t * 2.4 + i) * 7;
-            ctx.strokeStyle = "#34A853";
-            ctx.lineWidth = 3.4;
+            const sh = lerpNum(18, 56, vit) * lerpNum(0.6, 1.1, rand(i * 13 + 7)) * bladeGrow;
+            const sw = Math.sin(t * 2.4 + i) * 7 * bladeGrow;
+            ctx.strokeStyle = rgbaOf("#34A853", bladeGrow);
+            ctx.lineWidth = 3.4 * (0.45 + 0.55 * bladeGrow);
             ctx.beginPath();
             ctx.moveTo(sx, sy);
             ctx.quadraticCurveTo(sx + sw * 0.5, sy - sh * 0.5, sx + sw, sy - sh);
@@ -2013,11 +2025,13 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       ctx.stroke();
 
       // Soft expanding spiritual call-to-prayer light rings around upper balcony
-      if (g > 0.1) {
+      if (g > 0.01) {
         for (let rIdx = 0; rIdx < 2; rIdx++) {
           const rf = ((t * 0.35 + rIdx * 0.5) % 1 + 1) % 1;
+          const rFade = smoothstepNum(rf / 0.14) * (1 - smoothstepNum(rf));
+          if (rFade <= 0.002) continue;
           const rr = lerpNum(wBase * 0.6, wBase * 2.4, easeOutCubic(rf));
-          ctx.strokeStyle = rgbaOf("#FCE39C", (1 - rf) * 0.34 * g);
+          ctx.strokeStyle = rgbaOf("#FCE39C", rFade * 0.38 * g);
           ctx.lineWidth = 2.4;
           ctx.beginPath();
           ctx.arc(x, drumTopY + 24, rr, 0, Math.PI * 2);
@@ -2077,7 +2091,9 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       // Animated water surface ripples in lower pool
       for (let i = 0; i < 3; i++) {
         const rf = ((t * 0.55 + i / 3) % 1 + 1) % 1;
-        ctx.strokeStyle = rgbaOf("#D8FFF8", (1 - rf) * 0.55 * fl);
+        const rFade = smoothstepNum(rf / 0.14) * (1 - smoothstepNum(rf));
+        if (rFade <= 0.002) continue;
+        ctx.strokeStyle = rgbaOf("#D8FFF8", rFade * 0.62 * fl);
         ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.ellipse(0, -14, lerpNum(34, 174, rf), lerpNum(10, 42, rf), 0, 0, Math.PI * 2);
@@ -2132,7 +2148,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       );
 
       // 3. Living 60fps silky parabolic water ribbons, splash mist & sparkling caustics
-      if (fl > 0.05) {
+      if (fl > 0.01) {
         // Luminous mist bloom at nozzle & splash crest
         glow(0, -176, 62 * fl, "#DDFBFF", 0.34 * fl);
         const jets = [-1, -0.62, -0.26, 0.26, 0.62, 1];
@@ -2144,7 +2160,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           const shimmer = 0.68 + 0.32 * Math.sin(t * 6.5 + j * 1.4);
 
           // Soft translucent aqua outer ribbon
-          ctx.strokeStyle = rgbaOf("#7FEAF5", 0.36 * shimmer);
+          ctx.strokeStyle = rgbaOf("#7FEAF5", 0.36 * shimmer * fl);
           ctx.lineWidth = 7.2;
           ctx.lineCap = "round";
           ctx.beginPath();
@@ -2153,25 +2169,27 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           ctx.stroke();
 
           // Crisp luminous inner water thread
-          ctx.strokeStyle = rgbaOf("#ECFDFF", 0.86 * shimmer);
+          ctx.strokeStyle = rgbaOf("#ECFDFF", 0.86 * shimmer * fl);
           ctx.lineWidth = 2.8;
           ctx.beginPath();
           ctx.moveTo(dir * 4, -172);
           ctx.quadraticCurveTo(dir * 46, -172 - peakH, endX, endY);
           ctx.stroke();
 
-          // Travelling glistening droplets + upper splash ring
+          // Travelling glistening droplets + upper splash ring (C2 fade-in/out at nozzle & basin)
           for (let d = 0; d < 4; d++) {
             const u = ((t * 1.85 + j * 0.19 + d / 4) % 1 + 1) % 1;
+            const dFade = smoothstepNum(u / 0.14) * smoothstepNum((1 - u) / 0.16);
+            if (dFade <= 0.002) continue;
             const p0x = dir * 4;
             const p0y = -172;
             const p1x = dir * 46;
             const p1y = -172 - peakH;
             const dx = (1 - u) * (1 - u) * p0x + 2 * (1 - u) * u * p1x + u * u * endX;
             const dy = (1 - u) * (1 - u) * p0y + 2 * (1 - u) * u * p1y + u * u * endY;
-            ctx.fillStyle = rgbaOf("#FFFFFF", 0.72 + 0.28 * (1 - u));
+            ctx.fillStyle = rgbaOf("#FFFFFF", (0.72 + 0.28 * (1 - u)) * dFade * fl);
             ctx.beginPath();
-            ctx.arc(dx, dy, 2.2 + (1 - u) * 1.4, 0, Math.PI * 2);
+            ctx.arc(dx, dy, (2.2 + (1 - u) * 1.4) * (0.65 + 0.35 * dFade), 0, Math.PI * 2);
             ctx.fill();
           }
 
@@ -2542,27 +2560,37 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         drawCanopyCluster(px, py, pf.rx, pf.ry, hiGrad, 210 + i * 13, 0);
       }
 
-      // Drifting pointed olive leaves gently tumbling on wind currents
-      const leafCount = Math.floor(14 * clamp01Num(leafFall01));
-      for (let i = 0; i < leafCount; i++) {
-        const rawCycle = t * (0.26 + rand(i * 5 + 1) * 0.22) + rand(i * 5 + 2);
-        const cycle = ((rawCycle % 1) + 1) % 1;
-        const lx = x + sway + cycle * 420 * windStrength + (rand(i * 5 + 3) - 0.3) * 120;
-        const ly = baseY - h * 0.74 + cycle * h * 0.56 + Math.sin(t * 4.2 + i * 2) * 18;
-        ctx.save();
-        ctx.translate(lx, ly);
-        ctx.rotate(t * 2.1 + i * 1.3);
-        ctx.fillStyle = i % 3 === 0 ? "#E6BD63" : i % 2 === 0 ? "#7BB576" : "#4E8958";
-        ctx.strokeStyle = rgbaOf(INK, 0.7);
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(-11, 0);
-        ctx.quadraticCurveTo(0, -5.5, 11, 0);
-        ctx.quadraticCurveTo(0, 5.5, -11, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+      // Drifting pointed olive leaves gently tumbling on wind currents (C2 fade-in/out envelope)
+      const lf01 = clamp01Num(leafFall01);
+      if (lf01 > 0.005) {
+        const maxLeaves = 14;
+        for (let i = 0; i < maxLeaves; i++) {
+          const leafWeight = smoothstepNum((lf01 - (i / maxLeaves) * 0.75) / 0.25);
+          if (leafWeight <= 0.004) continue;
+          const rawCycle = t * (0.26 + rand(i * 5 + 1) * 0.22) + rand(i * 5 + 2);
+          const cycle = ((rawCycle % 1) + 1) % 1;
+          const lifeFade = smoothstepNum(cycle / 0.14) * smoothstepNum((1 - cycle) / 0.18) * leafWeight;
+          if (lifeFade <= 0.004) continue;
+          const lx = x + sway + cycle * 420 * windStrength + (rand(i * 5 + 3) - 0.3) * 120 + Math.sin(t * 2.3 + i * 1.7) * 14;
+          const ly = baseY - h * 0.74 + cycle * h * 0.56 + Math.sin(t * 4.2 + i * 2) * 18;
+          ctx.save();
+          ctx.globalAlpha = lifeFade;
+          ctx.translate(lx, ly);
+          ctx.rotate(t * 1.85 + Math.sin(t * 3.6 + i) * 0.42 + i * 1.3);
+          const leafScale = 0.72 + 0.28 * lifeFade;
+          ctx.scale(leafScale, leafScale * (0.68 + 0.32 * Math.cos(t * 3.1 + i * 2.1)));
+          ctx.fillStyle = i % 3 === 0 ? "#E6BD63" : i % 2 === 0 ? "#7BB576" : "#4E8958";
+          ctx.strokeStyle = rgbaOf(INK, 0.7);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-11, 0);
+          ctx.quadraticCurveTo(0, -5.5, 11, 0);
+          ctx.quadraticCurveTo(0, 5.5, -11, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
       }
       ctx.restore();
     },
@@ -2813,9 +2841,10 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       const moundPeakY = 164 - botH * 0.78;
 
       // Smooth silky continuous golden sand stream + tiny luminous sparkle dust
-      if (d < 0.99) {
+      const streamFade = 1 - smoothstepNum((d - 0.94) / 0.06);
+      if (streamFade > 0.004) {
         const streamEndY = Math.min(163, moundPeakY + 8);
-        ctx.strokeStyle = "rgba(255, 232, 152, 0.45)";
+        ctx.strokeStyle = rgbaOf("#FFE898", 0.45 * streamFade);
         ctx.lineWidth = 7.5;
         ctx.lineCap = "round";
         ctx.beginPath();
@@ -2823,19 +2852,22 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         ctx.lineTo(0, streamEndY);
         ctx.stroke();
 
-        ctx.strokeStyle = "#FFF1B8";
+        ctx.strokeStyle = rgbaOf("#FFF1B8", streamFade);
         ctx.lineWidth = 3.0;
         ctx.stroke();
 
         const streamLen = Math.max(24, streamEndY);
         for (let i = 0; i < 10; i++) {
-          const gy = (t * 240 + i * (streamLen / 10)) % streamLen;
-          ctx.fillStyle = "#FFFDF0";
+          const gu = (((t * 240) / streamLen + i / 10) % 1 + 1) % 1;
+          const gFade = smoothstepNum(gu / 0.14) * smoothstepNum((1 - gu) / 0.14) * streamFade;
+          if (gFade <= 0.004) continue;
+          const gy = gu * streamLen;
+          ctx.fillStyle = rgbaOf("#FFFDF0", gFade);
           ctx.beginPath();
-          ctx.arc(Math.sin(t * 16 + i * 2.1) * 1.8, gy, 1.8, 0, Math.PI * 2);
+          ctx.arc(Math.sin(t * 16 + i * 2.1) * 1.8, gy, 1.8 * (0.65 + 0.35 * gFade), 0, Math.PI * 2);
           ctx.fill();
         }
-        glow(0, moundPeakY + 2, 26, "#FFE89C", 0.58);
+        glow(0, moundPeakY + 2, 26, "#FFE89C", 0.58 * streamFade);
       }
 
       const botSandGrad = ctx.createLinearGradient(-76, moundPeakY, 76, 164);
@@ -3072,9 +3104,11 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         "#E9BE62",
       );
 
-      // True 3D foreshortened turning page arc with matching golden Tezhip border!
-      if (op > 0.4) {
-        const angle = lerpNum(0.10, Math.PI - 0.10, turnE);
+      // True 3D foreshortened turning page arc with matching golden Tezhip border (C2 pop-free lift & settle!)
+      const turnOpFade = smoothstepNum((op - 0.32) / 0.18);
+      const pageAlpha = smoothstepNum(turn / 0.12) * smoothstepNum((1 - turn) / 0.12) * turnOpFade;
+      if (pageAlpha > 0.004) {
+        const angle = lerpNum(0, Math.PI, turnE);
         const cosA = Math.cos(angle);
         const sinA = Math.sin(angle);
         const freeBotX = cosA * spread * 0.90;
@@ -3083,6 +3117,8 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         const freeTopY = freeBotY - 82;
         const bellyBowX = sinA * 28;
 
+        ctx.save();
+        ctx.globalAlpha = pageAlpha;
         // Soft cast shadow on open spread beneath turning page
         ctx.fillStyle = `rgba(28, 20, 12, ${(0.18 * sinA).toFixed(3)})`;
         ctx.beginPath();
@@ -3121,9 +3157,10 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           3.1,
         );
 
-        // Matching golden rule lines on the turning page so it never looks like a blank sheet!
-        if (Math.abs(cosA) > 0.22) {
-          ctx.strokeStyle = `rgba(186, 138, 48, ${(0.52 * Math.abs(cosA)).toFixed(3)})`;
+        // Matching golden rule lines on the turning page (smooth foreshortening fade, zero hard cutoff)
+        const ruleFade = smoothstepNum((Math.abs(cosA) - 0.14) / 0.28);
+        if (ruleFade > 0.004) {
+          ctx.strokeStyle = `rgba(186, 138, 48, ${(0.52 * Math.abs(cosA) * ruleFade).toFixed(3)})`;
           ctx.lineWidth = 1.8;
           for (let r = 0; r < 4; r++) {
             const f = (r + 1) / 5;
@@ -3136,15 +3173,19 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
             ctx.stroke();
           }
         }
+        ctx.restore();
       }
 
-      // Subtle rising Noor motes above open Mushaf
-      if (op > 0.35) {
+      // Subtle rising Noor motes above open Mushaf (C2 fade-in/out envelope)
+      const moteOpFade = smoothstepNum((op - 0.28) / 0.20);
+      if (moteOpFade > 0.004) {
         for (let m = 0; m < 5; m++) {
           const mf = ((t * 0.42 + m * 0.21) % 1 + 1) % 1;
+          const mFade = smoothstepNum(mf / 0.18) * (1 - smoothstepNum(mf)) * moteOpFade;
+          if (mFade <= 0.004) continue;
           const mx = (m - 2) * 34 + Math.sin(t * 2.1 + m) * 10;
           const my = -78 - mf * 96;
-          glow(mx, my, 14, "#FFE79E", (1 - mf) * 0.55);
+          glow(mx, my, 14, "#FFE79E", mFade * 0.62);
         }
       }
       ctx.restore();
@@ -3242,21 +3283,23 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         ctx.quadraticCurveTo(lerpNum(rightX, curX, 0.5), ly - 4 * Math.sin(lp * Math.PI), curX, ly);
         ctx.stroke();
 
-        // Subtle geometric diamond accents along completed segments
-        if (lp > 0.45) {
+        // Subtle geometric diamond accents along completed segments (smooth C2 bloom)
+        const dotBloom = smoothstepNum((lp - 0.42) / 0.18);
+        if (dotBloom > 0.004) {
           const dx = lerpNum(rightX, leftX, 0.35);
-          ctx.fillStyle = "#E4AE43";
+          ctx.fillStyle = rgbaOf("#E4AE43", dotBloom);
           ctx.beginPath();
-          ctx.arc(dx, ly - 9, 3.2, 0, Math.PI * 2);
+          ctx.arc(dx, ly - 9, 3.2 * (0.4 + 0.6 * dotBloom), 0, Math.PI * 2);
           ctx.fill();
         }
         nibX = curX;
         nibY = ly;
       }
 
-      // Animated carved reed Qalam pen gliding smoothly at the active writing nib!
-      const microOscX = Math.sin(t * 11.5) * 3.5 * (w01 < 0.99 ? 1 : 0.2);
-      const microOscY = Math.abs(Math.cos(t * 11.5)) * -4.2 * (w01 < 0.99 ? 1 : 0.2);
+      // Animated carved reed Qalam pen gliding smoothly at the active writing nib (C∞ smooth motion, zero cusp!)
+      const writeAmp = lerpNum(1, 0.2, smoothstepNum((w01 - 0.92) / 0.08));
+      const microOscX = Math.sin(t * 11.5) * 3.5 * writeAmp;
+      const microOscY = 0.5 * (1 + Math.cos(t * 23.0)) * -4.2 * writeAmp;
       const qx = nibX + microOscX;
       const qy = nibY + microOscY;
       glow(qx, qy, 34, "#FFE494", 0.58);
@@ -3336,31 +3379,35 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       ctx.lineWidth = 7;
       ctx.stroke();
 
-      // Two hanging pans
-      const drawPan = (px: number, py: number, glowing: boolean) => {
+      // Two hanging pans with smooth continuous glow weight & subtle pendulum inertial lag
+      const panLag = Math.cos(t * 1.4) * 5.5;
+      const drawPan = (px: number, py: number, glowWeight: number) => {
+        const panX = px + panLag;
         const panY = py + 128;
         ctx.strokeStyle = "#D4A84F";
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(px, py);
-        ctx.lineTo(px - 52, panY);
+        ctx.lineTo(panX - 52, panY);
         ctx.moveTo(px, py);
-        ctx.lineTo(px + 52, panY);
+        ctx.lineTo(panX + 52, panY);
         ctx.stroke();
-        if (glowing) glow(px, panY - 12, 74, "#FFE28A", 0.55);
+        if (glowWeight > 0.004) glow(panX, panY - 12, 74, "#FFE28A", 0.55 * glowWeight);
         inkShape(
           () => {
             ctx.beginPath();
-            ctx.moveTo(px - 58, panY);
-            ctx.quadraticCurveTo(px, panY + 34, px + 58, panY);
+            ctx.moveTo(panX - 58, panY);
+            ctx.quadraticCurveTo(panX, panY + 34, panX + 58, panY);
             ctx.closePath();
           },
           "#D9AA4E",
           3.8,
         );
       };
-      drawPan(lx, ly, tilt < 0);
-      drawPan(rx, ry, tilt >= 0);
+      const leftGlow = smoothstepNum((-tilt + 0.06) / 0.12);
+      const rightGlow = smoothstepNum((tilt + 0.06) / 0.12);
+      drawPan(lx, ly, leftGlow);
+      drawPan(rx, ry, rightGlow);
       ctx.restore();
     },
 
@@ -3373,7 +3420,8 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       const links = Math.max(5, Math.min(18, Math.round(dist / 52)));
       const midIdx = Math.floor(links * 0.5);
       const snap = clamp01Num((br - 0.38) / 0.62);
-      const strainShake = br < 0.42 ? Math.sin(t * 36) * (6 * br) : 0;
+      const strainEnv = smoothstepNum(br / 0.12) * (1 - smoothstepNum((br - 0.36) / 0.10));
+      const strainShake = Math.sin(t * 36) * (6 * br) * strainEnv;
 
       ctx.save();
       for (let i = 0; i < links; i++) {
@@ -3381,6 +3429,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         let lx = lerpNum(x1, x2, frac);
         let ly = lerpNum(y1, y2, frac) + strainShake * Math.sin(frac * Math.PI);
         let lRot = angle;
+        let linkAlpha = 1;
         if (snap > 0) {
           const isLeft = i < midIdx;
           const distMid = Math.abs(i - midIdx) / Math.max(1, midIdx);
@@ -3389,8 +3438,12 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           ly += fall * fall * 240;
           lRot += (isLeft ? -1 : 1) * fall * 1.15;
         }
-        if (snap > 0.08 && i === midIdx) continue;
+        if (i === midIdx && snap > 0) {
+          linkAlpha = 1 - smoothstepNum(snap / 0.12);
+          if (linkAlpha <= 0.004) continue;
+        }
         ctx.save();
+        ctx.globalAlpha = linkAlpha;
         ctx.translate(lx, ly);
         ctx.rotate(lRot);
         ctx.strokeStyle = INK;
@@ -3398,21 +3451,27 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         ctx.beginPath();
         ctx.roundRect(-24, -12, 48, 24, 12);
         ctx.stroke();
-        ctx.strokeStyle = i === midIdx && br > 0.2 ? "#FFD479" : "#6A7485";
+        const midHeat = i === midIdx ? smoothstepNum((br - 0.14) / 0.18) : 0;
+        ctx.strokeStyle = midHeat > 0.5 ? "#FFD479" : "#6A7485";
         ctx.lineWidth = 6.5;
         ctx.stroke();
+        if (midHeat > 0.004 && midHeat <= 0.5) {
+          ctx.strokeStyle = rgbaOf("#FFD479", midHeat * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
-      // Snap flash & golden sparks at break point
-      if (snap > 0.02 && snap < 0.85) {
+      // Snap flash & golden sparks at break point (smooth C2 rise and decay)
+      const flashEnv = smoothstepNum(snap / 0.08) * (1 - smoothstepNum((snap - 0.10) / 0.80));
+      if (flashEnv > 0.004) {
         const mx = (x1 + x2) * 0.5;
         const my = (y1 + y2) * 0.5;
-        glow(mx, my, lerpNum(40, 240, snap), "#FFE082", (1 - snap) * 0.9);
+        glow(mx, my, lerpNum(40, 240, easeOutCubic(snap)), "#FFE082", flashEnv * 0.9);
         for (let k = 0; k < 14; k++) {
           const a = (k / 14) * Math.PI * 2 + 0.3;
-          const r = snap * lerpNum(80, 260, rand(k * 7 + 1));
-          ctx.fillStyle = rgbaOf("#FFE082", 1 - snap);
+          const r = easeOutCubic(snap) * lerpNum(80, 260, rand(k * 7 + 1));
+          ctx.fillStyle = rgbaOf("#FFE082", flashEnv);
           ctx.beginPath();
           ctx.arc(mx + Math.cos(a) * r, my + Math.sin(a) * r + snap * snap * 70, 5 * (1 - snap * 0.5), 0, Math.PI * 2);
           ctx.fill();
@@ -3425,24 +3484,37 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       const n = Math.min(10, Math.max(2, Math.floor(count)));
       const dp = ((dropProgress01 % 1) + 1) % 1;
       ctx.save();
-      // Falling sparkling droplet hitting center
-      if (dp < 0.35) {
-        const df = dp / 0.35;
-        const dy = lerpNum(cy - 340, cy, df * df);
-        glow(cx, dy, 28, "#BCEBFF", 0.55);
-        ctx.fillStyle = "#E6F8FF";
-        ctx.beginPath();
-        ctx.moveTo(cx, dy - 18);
-        ctx.quadraticCurveTo(cx + 9, dy, cx, dy + 8);
-        ctx.quadraticCurveTo(cx - 9, dy, cx, dy - 18);
-        ctx.fill();
+      // Falling sparkling droplet hitting center (smooth C2 entry & impact fade)
+      if (dp < 0.36) {
+        const df = dp / 0.36;
+        const dropFade = smoothstepNum(df / 0.14) * smoothstepNum((1 - df) / 0.10);
+        if (dropFade > 0.004) {
+          const dy = lerpNum(cy - 340, cy, df * df);
+          glow(cx, dy, 28, "#BCEBFF", 0.55 * dropFade);
+          ctx.fillStyle = rgbaOf("#E6F8FF", dropFade);
+          ctx.beginPath();
+          ctx.moveTo(cx, dy - 18);
+          ctx.quadraticCurveTo(cx + 9, dy, cx, dy + 8);
+          ctx.quadraticCurveTo(cx - 9, dy, cx, dy - 18);
+          ctx.fill();
+        }
       }
-      // Expanding perspective concentric ripples
+      // Subtle impact crown shimmer right after droplet hits water
+      const crownU = (dp - 0.32) / 0.24;
+      if (crownU > 0 && crownU < 1) {
+        const crownFade = smoothstepNum(crownU / 0.22) * (1 - smoothstepNum(crownU));
+        if (crownFade > 0.004) {
+          glow(cx, cy, lerpNum(18, 54, easeOutCubic(crownU)), "#D8F6FF", 0.45 * crownFade);
+        }
+      }
+      // Expanding perspective concentric ripples (C2 fade-in/out — zero phase-wrap pop!)
       for (let i = 0; i < n; i++) {
         const rf = ((t * 0.45 + i / n) % 1 + 1) % 1;
+        const rFade = smoothstepNum(rf / 0.14) * (1 - smoothstepNum(rf));
+        if (rFade <= 0.004) continue;
         const rx = lerpNum(14, maxR, easeOutCubic(rf));
         const ry = rx * 0.32;
-        ctx.strokeStyle = rgbaOf("#AEE5FF", (1 - rf) * 0.72);
+        ctx.strokeStyle = rgbaOf("#AEE5FF", rFade * 0.78);
         ctx.lineWidth = lerpNum(4.5, 1.4, rf);
         ctx.beginPath();
         ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
@@ -3657,12 +3729,13 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       }
 
       // Soft dissolving twilight veil receding smoothly downward with luminous golden cleansing wave
-      if (clean < 0.96) {
+      const veilFade = 1 - smoothstepNum((clean - 0.84) / 0.16);
+      if (veilFade > 0.004) {
         const veilTop = lerpNum(-152, 162, clean);
         const veilGrad = ctx.createLinearGradient(0, veilTop - 26, 0, veilTop + 140);
         veilGrad.addColorStop(0, "rgba(18, 22, 34, 0)");
-        veilGrad.addColorStop(0.28, rgbaOf("#1A2033", (1 - clean) * 0.86));
-        veilGrad.addColorStop(1, rgbaOf("#101422", (1 - clean) * 0.92));
+        veilGrad.addColorStop(0.28, rgbaOf("#1A2033", (1 - clean) * 0.86 * veilFade));
+        veilGrad.addColorStop(1, rgbaOf("#101422", (1 - clean) * 0.92 * veilFade));
         ctx.fillStyle = veilGrad;
         ctx.beginPath();
         ctx.moveTo(-140, veilTop + 200);
@@ -3673,7 +3746,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         ctx.fill();
 
         // Soft glowing purification ribbon (no harsh flat box!)
-        ctx.strokeStyle = rgbaOf("#FFF2BE", (1 - clean * 0.5) * 0.9);
+        ctx.strokeStyle = rgbaOf("#FFF2BE", (1 - clean * 0.5) * 0.9 * veilFade);
         ctx.lineWidth = 4.5;
         ctx.beginPath();
         ctx.moveTo(-125, veilTop);
@@ -3688,12 +3761,14 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       ctx.fill();
       ctx.restore();
 
-      // Rising golden purification sparks as mirror becomes radiant
+      // Rising golden purification sparks as mirror becomes radiant (C2 fade-in/out envelope)
       for (let i = 0; i < 6; i++) {
         const mf = ((t * 0.45 + i * 0.17) % 1 + 1) % 1;
+        const mFade = smoothstepNum(mf / 0.18) * (1 - smoothstepNum(mf));
+        if (mFade <= 0.004) continue;
         const sx = Math.sin(i * 2.1 + t * 1.4) * 76;
         const sy = 50 - mf * 170;
-        glow(sx, sy, 12, "#FFF0B5", (1 - mf) * clean * 0.72);
+        glow(sx, sy, 12, "#FFF0B5", mFade * clean * 0.78);
       }
       ctx.restore();
     },
@@ -3766,7 +3841,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
 
       // Asymmetrically staggered botanical leaves with midrib veins & golden sunlit edges
       const leafP = clamp01Num((g - 0.18) / 0.82);
-      if (leafP > 0.02) {
+      if (leafP > 0.005) {
         const leafDefs = [
           { u: 0.38, dir: -1, size: 68, tilt: 0.42, delay: 0.0 },
           { u: 0.52, dir: 1, size: 64, tilt: 0.48, delay: 0.12 },
@@ -3776,7 +3851,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         for (let i = 0; i < leafDefs.length; i++) {
           const ld = leafDefs[i];
           const lp = clamp01Num((leafP - ld.delay) / 0.52);
-          if (lp <= 0.01) continue;
+          if (lp <= 0.004) continue;
           const pt = stemPoint(ld.u);
           const lw = ld.size * s * easeOutBackNum(lp);
           const lh = lw * 0.44;
@@ -3803,7 +3878,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
             "#C8F5A4",
           );
 
-          // Delicate leaf midrib vein + glistening morning dewdrop on larger leaves
+          // Delicate leaf midrib vein + glistening morning dewdrop on larger leaves (smooth bloom)
           ctx.strokeStyle = "rgba(220, 255, 200, 0.55)";
           ctx.lineWidth = Math.max(1.2, 1.8 * s);
           ctx.beginPath();
@@ -3811,20 +3886,24 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           ctx.quadraticCurveTo(ld.dir * lw * 0.48, -lh * 0.18, ld.dir * lw * 0.84, -lh * 0.14);
           ctx.stroke();
 
-          if (i <= 1 && lp > 0.7) {
-            ctx.fillStyle = "rgba(235, 255, 255, 0.85)";
-            ctx.beginPath();
-            ctx.arc(ld.dir * lw * 0.58, -lh * 0.24, 3.2 * s, 0, Math.PI * 2);
-            ctx.fill();
+          if (i <= 1) {
+            const dewFade = smoothstepNum((lp - 0.62) / 0.22);
+            if (dewFade > 0.004) {
+              ctx.fillStyle = rgbaOf("#EBFFFF", 0.85 * dewFade);
+              ctx.beginPath();
+              ctx.arc(ld.dir * lw * 0.58, -lh * 0.24, 3.2 * s * dewFade, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
           ctx.restore();
         }
 
-        // Unfurling radiant crown bud at the apex
+        // Unfurling radiant crown bud at the apex (smooth emergence from 0)
         const budP = clamp01Num((leafP - 0.45) / 0.55);
-        if (budP > 0.05) {
+        if (budP > 0.004) {
           const budR = 26 * s * easeOutBackNum(budP);
           ctx.save();
+          ctx.globalAlpha = smoothstepNum(budP / 0.18);
           ctx.translate(tipX, tipY);
           for (const dir of [-1, 1]) {
             ctx.save();
@@ -4264,14 +4343,22 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
           const r2 = rand(i * 17 + 92);
           const r3 = rand(i * 17 + 93);
           const spanY = H - 360;
+          const wrappedY = ((r2 * spanY + t * (22 + r3 * 28)) % spanY + spanY) % spanY;
+          const uY = wrappedY / spanY;
+          const edgeFade = smoothstepNum(uY / 0.14) * smoothstepNum((1 - uY) / 0.14);
+          if (edgeFade <= 0.004) continue;
           const bx = lerpNum(-60, W + 60, r1) + Math.sin(t * (0.5 + r3 * 0.6) + i) * 38;
-          const by = H + 60 - (((r2 * spanY + t * (22 + r3 * 28)) % spanY + spanY) % spanY);
-          // Keep top caption box clear of bright foreground bokeh blobs
-          if (by < 470 && bx > 160 && bx < 920) continue;
+          const by = H + 60 - wrappedY;
+          // Smoothly attenuate foreground bokeh before entering top caption corridor (zero hard pop!)
+          const inCapX = smoothstepNum((bx - 120) / 80) * smoothstepNum((960 - bx) / 80);
+          const inCapY = 1 - smoothstepNum((by - 430) / 90);
+          const captionMask = 1 - inCapX * inCapY;
+          const effA = baseA * edgeFade * captionMask;
+          if (effA <= 0.003) continue;
           const rad = lerpNum(22, 66, r3);
           const g = ctx.createRadialGradient(bx, by, rad * 0.1, bx, by, rad);
-          g.addColorStop(0, rgbaOf(colorHex, baseA * 0.85));
-          g.addColorStop(0.65, rgbaOf(colorHex, baseA * 0.38));
+          g.addColorStop(0, rgbaOf(colorHex, effA * 0.85));
+          g.addColorStop(0.65, rgbaOf(colorHex, effA * 0.38));
           g.addColorStop(1, rgbaOf(colorHex, 0));
           ctx.fillStyle = g;
           ctx.beginPath();
@@ -4292,13 +4379,18 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
       const spanX = W + 400;
       const spanY = H + 300;
       ctx.save();
-      ctx.strokeStyle = rgbaOf(colorHex, 0.44);
       ctx.lineWidth = 2.2;
       ctx.lineCap = "round";
       for (let i = 0; i < count; i++) {
         const speed = 1300 + rand(i * 5 + 1) * 700;
-        const rx = ((((rand(i * 5 + 2) * spanX + t * speed * Math.sin(angleRad)) % spanX) + spanX) % spanX) - 200;
-        const ry = ((((rand(i * 5 + 3) * spanY + t * speed) % spanY) + spanY) % spanY) - 150;
+        const wrappedX = (((rand(i * 5 + 2) * spanX + t * speed * Math.sin(angleRad)) % spanX) + spanX) % spanX;
+        const wrappedY = (((rand(i * 5 + 3) * spanY + t * speed) % spanY) + spanY) % spanY;
+        const uY = wrappedY / spanY;
+        const edgeFade = smoothstepNum(uY / 0.08) * smoothstepNum((1 - uY) / 0.08);
+        if (edgeFade <= 0.01) continue;
+        const rx = wrappedX - 200;
+        const ry = wrappedY - 150;
+        ctx.strokeStyle = rgbaOf(colorHex, 0.44 * edgeFade);
         ctx.beginPath();
         ctx.moveTo(rx, ry);
         ctx.lineTo(rx + dx, ry + dy);
@@ -4309,7 +4401,7 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
 
     lightning(progress01: number, x = 540) {
       const flash = Math.exp(-Math.pow((clamp01Num(progress01) - 0.5) * 9, 2));
-      if (flash < 0.05) return;
+      if (flash < 0.004) return;
       ctx.save();
       ctx.fillStyle = rgbaOf("#E0F2FE", flash * 0.28);
       ctx.fillRect(-200, -200, W + 400, H + 400);
@@ -4341,21 +4433,31 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         const speed = 42 + r3 * 88;
 
         if (kind === "rising_motes" || kind === "golden_sparks") {
-          py = yMax - (((r2 * spanY + t * speed) % spanY + spanY) % spanY);
+          const wrappedY = ((r2 * spanY + t * speed) % spanY + spanY) % spanY;
+          const uY = wrappedY / spanY;
+          const pFade = smoothstepNum(uY / 0.14) * smoothstepNum((1 - uY) / 0.14);
+          if (pFade <= 0.004) continue;
+          py = yMax - wrappedY;
           px += Math.sin(t * (1.2 + r3 * 1.5) + i) * 32;
           const rad = kind === "golden_sparks" ? lerpNum(2.5, 6.2, r3) : lerpNum(3, 8, r3);
-          glow(px, py, rad * 3.4, colorHex, 0.42 + voice * 0.16 + pulse * 0.1);
-          ctx.fillStyle = rgbaOf(colorHex, 0.85);
+          glow(px, py, rad * 3.4, colorHex, (0.42 + voice * 0.16 + pulse * 0.1) * pFade);
+          ctx.fillStyle = rgbaOf(colorHex, 0.85 * pFade);
           ctx.beginPath();
           ctx.arc(px, py, rad * 0.65, 0, Math.PI * 2);
           ctx.fill();
         } else if (kind === "wind_leaves") {
           const leafSpanX = W + 300;
-          px = ((((r1 * leafSpanX + t * (160 + r3 * 140)) % leafSpanX) + leafSpanX) % leafSpanX) - 150;
-          py = yMin + ((((r2 * spanY + Math.sin(t * 2.8 + i) * 64) % spanY) + spanY) % spanY);
+          const wrappedX = (((r1 * leafSpanX + t * (160 + r3 * 140)) % leafSpanX) + leafSpanX) % leafSpanX;
+          const uX = wrappedX / leafSpanX;
+          const pFade = smoothstepNum(uX / 0.12) * smoothstepNum((1 - uX) / 0.12);
+          if (pFade <= 0.004) continue;
+          px = wrappedX - 150;
+          // Keep vertical sinusoidal bob inside [yMin, yMax] without modulo wrap teleport!
+          py = yMin + r2 * spanY + Math.sin(t * 2.8 + i) * 56;
           ctx.save();
+          ctx.globalAlpha = pFade;
           ctx.translate(px, py);
-          ctx.rotate(t * 2.5 + i);
+          ctx.rotate(t * 2.5 + Math.sin(t * 4.1 + i) * 0.35 + i);
           ctx.fillStyle = i % 2 === 0 ? colorHex : "#4EA064";
           ctx.strokeStyle = INK;
           ctx.lineWidth = 1.8;
@@ -4367,10 +4469,14 @@ export function createSabrLiveCanvasApi(ctx: any, opts: SabrLiveApiOptions): Sab
         } else {
           // dust_drift / rain_mist
           const dustSpanX = W + 240;
-          px = ((((r1 * dustSpanX + t * (28 + r3 * 36)) % dustSpanX) + dustSpanX) % dustSpanX) - 120;
+          const wrappedX = (((r1 * dustSpanX + t * (28 + r3 * 36)) % dustSpanX) + dustSpanX) % dustSpanX;
+          const uX = wrappedX / dustSpanX;
+          const pFade = smoothstepNum(uX / 0.14) * smoothstepNum((1 - uX) / 0.14);
+          if (pFade <= 0.004) continue;
+          px = wrappedX - 120;
           py += Math.sin(t * 1.1 + i) * 24;
           const rad = lerpNum(4, 14, r3);
-          ctx.fillStyle = rgbaOf(colorHex, 0.22);
+          ctx.fillStyle = rgbaOf(colorHex, 0.22 * pFade);
           ctx.beginPath();
           ctx.arc(px, py, rad, 0, Math.PI * 2);
           ctx.fill();
@@ -4554,13 +4660,18 @@ export function applySabrStudioCinemaGrade(
   ctx.fillStyle = botVeil;
   ctx.fillRect(0, H - 220, W, 220);
 
-  // 5. Delicate foreground depth dust motes when tSec is supplied (1.4x parallax studio air)
+  // 5. Delicate foreground depth dust motes when tSec is supplied (1.4x parallax studio air, C2 edge fade)
   if (tSec > 0) {
+    const moteSpan = W + 100;
     for (let i = 0; i < 6; i++) {
-      const mx = (((i * 211 + tSec * (14 + (i % 3) * 5)) % (W + 100)) + (W + 100)) % (W + 100) - 50;
+      const wrapped = (((i * 211 + tSec * (14 + (i % 3) * 5)) % moteSpan) + moteSpan) % moteSpan;
+      const uX = wrapped / moteSpan;
+      const edgeFade = smoothstepNum(uX / 0.12) * smoothstepNum((1 - uX) / 0.12);
+      if (edgeFade <= 0.004) continue;
+      const mx = wrapped - 50;
       const my = 540 + ((i * 187) % 1020) + Math.sin(tSec * 1.1 + i * 2.1) * 20;
       const r = 3.2 + (i % 3) * 1.8;
-      const a = (0.14 + pulse * 0.08) * (0.65 + 0.35 * Math.sin(tSec * 1.9 + i));
+      const a = (0.14 + pulse * 0.08) * (0.65 + 0.35 * Math.sin(tSec * 1.9 + i)) * edgeFade;
       const mg = ctx.createRadialGradient(mx, my, 0, mx, my, r * 3.0);
       mg.addColorStop(0, `rgba(255, 236, 178, ${a.toFixed(3)})`);
       mg.addColorStop(1, "rgba(255, 236, 178, 0)");

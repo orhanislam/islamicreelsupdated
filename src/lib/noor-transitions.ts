@@ -90,6 +90,11 @@ export function pickTransitionKind(
   return "light_wipe";
 }
 
+function smootherstep01(v: number): number {
+  const x = clamp01(v);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
 /**
  * Composites transition from `ctx` (prevBeat already drawn) to `offCanvas` (activeBeat already drawn).
  * Zero offscreen canvas allocations.
@@ -104,14 +109,17 @@ export function renderShotTransition(params: {
 }): void {
   const { ctx, offCanvas, prevBeat, activeBeat, u01, kind } = params;
   const u = clamp01(u01);
-  const ease = gsap.parseEase("power2.inOut")(u);
+  // C2 quintic smootherstep (zero acceleration jump at u=0, u=0.5, and u=1)
+  const ease = smootherstep01(u);
 
   if (kind === "dip_to_black") {
-    const dipAlpha = u < 0.5 ? ease * 2 * 0.985 : (1 - (ease - 0.5) * 2) * 0.985;
+    // C∞ raised-cosine bell (sin^2): zero derivative at u=0, u=0.5, u=1 and gentle max slope pi!
+    const sBell = Math.sin(u * Math.PI);
+    const dipAlpha = sBell * sBell * 0.985;
     const crossU = clamp01((u - 0.42) / 0.16);
     if (crossU > 0.001) {
       ctx.save();
-      ctx.globalAlpha = crossU * crossU * (3 - 2 * crossU);
+      ctx.globalAlpha = smootherstep01(crossU);
       ctx.drawImage(offCanvas, 0, 0);
       ctx.restore();
     }
@@ -140,7 +148,7 @@ export function renderShotTransition(params: {
     // Soft golden light veil along the moving wipe seam
     const veilW = 190;
     const veilAlpha = Math.sin(u * Math.PI) * 0.58;
-    if (veilAlpha > 0.01) {
+    if (veilAlpha > 0.002) {
       ctx.save();
       const vg = ctx.createLinearGradient(seamX - veilW * 0.5, 0, seamX + veilW * 0.5, 0);
       vg.addColorStop(0, "rgba(0,0,0,0)");
@@ -159,7 +167,7 @@ export function renderShotTransition(params: {
     const bell = Math.sin(u * Math.PI);
     ctx.save();
     // Seamless pan-in with zero u=0 pop (bell-enveloped motion trail)
-    if (bell > 0.01) {
+    if (bell > 0.002) {
       ctx.globalAlpha = bell * 0.28;
       ctx.drawImage(offCanvas, shiftIn * 0.45, 0);
     }

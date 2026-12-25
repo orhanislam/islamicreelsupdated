@@ -278,13 +278,13 @@ function getOrBakeLanternLoop(count: number, windBucket: number): number[][] {
       );
     }
 
-    // Fold the post-window continuation smoothly into the start of the loop so wrap is C2-continuous
+    // Fold the post-window continuation smoothly into the start of the loop so wrap is truly C2-continuous
     baked = [];
     for (let f = 0; f < totalFrames; f++) {
       const base = raw[warmFrames + f];
       if (f < blendFrames) {
         const u = f / blendFrames;
-        const w = u * u * (3 - 2 * u); // 0 at f=0 (matches end of loop), 1 at f=blendFrames
+        const w = u * u * u * (u * (u * 6 - 15) + 10); // C2 quintic: 0 at f=0, 1 at f=blendFrames
         const tail = raw[warmFrames + totalFrames + f];
         baked.push(base.map((ang, i) => tail[i] * (1 - w) + ang * w));
       } else {
@@ -324,7 +324,7 @@ export function samplePendulumLanternAngles(
   const b0 = Math.floor(windScaled);
   const b1 = Math.min(5, b0 + 1);
   const fracW = windScaled - b0;
-  const smoothW = fracW * fracW * (3 - 2 * fracW);
+  const smoothW = fracW * fracW * fracW * (fracW * (fracW * 6 - 15) + 10);
 
   const rawFrame = tSec * fps;
   const a0 = sampleLanternBakedSubframe(getOrBakeLanternLoop(count, b0), rawFrame);

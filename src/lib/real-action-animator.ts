@@ -438,7 +438,7 @@ function clamp01(x: number): number {
 }
 function smoothstep(t: number): number {
   const x = clamp01(t);
-  return x * x * (3 - 2 * x);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -1234,14 +1234,14 @@ export function evaluateActingCueSheetAt(
   const prev = idx > 0 ? beats[idx - 1] : null;
   const span = Math.max(0.25, cur.endSec - cur.startSec);
   const localP = clamp01((tSecGlobal - cur.startSec) / span);
-  const smoothP = localP * localP * (3 - 2 * localP);
+  const smoothP = smoothstep(localP);
 
   const fromX = prev ? prev.targetX : cueSheet.entryX;
   const fromD = prev ? prev.targetDepth : cueSheet.entryDepth;
   const moveDx = cur.targetX - fromX;
   const isMoving = Math.abs(moveDx) > 18 || Math.abs(cur.targetDepth - fromD) > 0.05;
   const moveU = clamp01(localP / 0.72);
-  const smoothMove = moveU * moveU * (3 - 2 * moveU);
+  const smoothMove = smoothstep(moveU);
   const curX = lerp(fromX, cur.targetX, smoothMove);
   const curD = lerp(fromD, cur.targetDepth, smoothMove);
   const dynamicFacing: 1 | -1 =
@@ -1257,7 +1257,7 @@ export function evaluateActingCueSheetAt(
       ? blendPoseRig(
           buildWalkPoseRig(walkPhase, { speed: 0.92 }),
           mapBeatKindToBasePoseRig(cur.kind, walkPhase, smoothP),
-          clamp01((moveU - 0.72) / 0.26),
+          smoothstep((moveU - 0.72) / 0.26),
         )
       : mapBeatKindToBasePoseRig(cur.kind, walkPhase, smoothP);
 
@@ -1265,11 +1265,11 @@ export function evaluateActingCueSheetAt(
   if (prev && tSecGlobal >= cur.startSec && tSecGlobal - cur.startSec < 0.26) {
     const crossU = clamp01((tSecGlobal - cur.startSec) / 0.26);
     const prevRig = mapBeatKindToBasePoseRig(prev.kind, walkPhase, 1);
-    finalRig = blendPoseRig(prevRig, curRig, crossU * crossU * (3 - 2 * crossU));
+    finalRig = blendPoseRig(prevRig, curRig, smoothstep(crossU));
   }
 
-  // Bell-shaped IK envelope: rises smoothly on trigger word (`0 -> 0.28`) and holds through the beat!
-  const ikEnv = clamp01(localP / 0.26) * (1 - clamp01((localP - 0.88) / 0.12) * 0.35);
+  // Bell-shaped C2 IK envelope: rises smoothly on trigger word (`0 -> 0.26`) and eases gently at tail!
+  const ikEnv = smoothstep(localP / 0.26) * (1 - smoothstep((localP - 0.86) / 0.14) * 0.35);
 
   return {
     x: curX,

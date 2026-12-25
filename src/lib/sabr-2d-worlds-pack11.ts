@@ -133,7 +133,7 @@ function clamp01(v: number): number {
 
 function smoothstep01(t: number): number {
   const c = clamp01(t);
-  return c * c * (3 - 2 * c);
+  return c * c * c * (c * (c * 6 - 15) + 10);
 }
 
 function fillSky(ctx: any, stops: Array<[number, string]>): void {

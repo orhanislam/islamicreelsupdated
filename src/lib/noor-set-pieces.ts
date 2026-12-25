@@ -43,7 +43,7 @@ function clamp01(v: number): number {
 
 function smoothstep(t: number): number {
   const x = clamp01(t);
-  return x * x * (3 - 2 * x);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 const setPieceHexMemo = new Map<string, string>();
@@ -1369,7 +1369,7 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         const fy = hy + 96 + Math.sin(fx * 0.005) * 18 + (st % 2 === 0 ? -8 : 10);
         const edgeFade = clamp01((fx - 65) / 40);
         const emerge = clamp01(stepsFloat - st);
-        const smoothEmerge = emerge * emerge * (3 - 2 * emerge);
+        const smoothEmerge = smoothstep(emerge);
         const fade = clamp01(1 - st / 11) * smoothEmerge * edgeFade;
         ctx.fillStyle = hexAlpha("#290F03", 0.55 * fade);
         ctx.beginPath();

@@ -46,7 +46,7 @@ function clamp01(v: number): number {
 
 function smoothstep(t: number): number {
   const x = clamp01(t);
-  return x * x * (3 - 2 * x);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -92,7 +92,7 @@ function computeSmoothCueDetailBlend(
   // Softly combine active cues using probabilistic union `1 - Π(1 - e_i)` over a gentle ramp
   // so camera zoom accelerates smoothly over ~0.35s instead of slamming in 2 frames.
   let complement = 1;
-  const ATTACK = 0.36;
+  const ATTACK = 0.44;
   const DECAY = 1.05;
   for (const c of cues) {
     if (tSec <= c.startSec - 0.08 || tSec >= c.endSec + DECAY) continue;
@@ -104,7 +104,7 @@ function computeSmoothCueDetailBlend(
       env = 1 - smoothstep((tSec - c.endSec) / DECAY);
     }
     const weighted = clamp01(env * c.strength);
-    const softContribution = smoothstep((weighted - 0.20) / 0.72) * 0.85;
+    const softContribution = weighted * 0.85;
     complement *= 1 - softContribution;
   }
   return clamp01(1 - complement);

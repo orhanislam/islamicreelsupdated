@@ -1042,7 +1042,7 @@ function renderBaseExtendedSabr2DWorld(
   if (worldId === "sabr_candle_to_dawn_arch") {
     // Trembling candle giving way to golden Fajr sunrise through arch (100% smooth continuous RGB dawn transition!)
     const u = Math.max(0, Math.min(1, progress01));
-    const dawnMix = 0.15 + 0.85 * (u * u * (3 - 2 * u));
+    const dawnMix = 0.15 + 0.85 * (u * u * u * (u * (u * 6 - 15) + 10));
     const mixRgb = (a: [number, number, number], b: [number, number, number], k: number) =>
       `rgb(${Math.round(a[0] + (b[0] - a[0]) * k)}, ${Math.round(a[1] + (b[1] - a[1]) * k)}, ${Math.round(a[2] + (b[2] - a[2]) * k)})`;
     fillSky(ctx, [

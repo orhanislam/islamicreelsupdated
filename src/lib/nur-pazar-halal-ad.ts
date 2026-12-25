@@ -1960,6 +1960,37 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
+function smootherstep01(t: number): number {
+  const x = clamp01(t);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
+/**
+ * Computes a continuous C2-smooth voice energy envelope in [0.16, 0.72] from word timings
+ * with soft 0.08s attack and 0.14s release ramps (eliminates binary 0.16 <-> 0.72 pops at 60fps!).
+ */
+export function computeSmoothNurVoiceEnergy(
+  tSec: number,
+  wordTimings: ReadonlyArray<{ start: number; end: number }>,
+): number {
+  const attackSec = 0.08;
+  const releaseSec = 0.14;
+  let peak = 0;
+  for (let i = 0; i < wordTimings.length; i++) {
+    const w = wordTimings[i];
+    if (tSec < w.start - attackSec || tSec > w.end + releaseSec) continue;
+    let env = 1;
+    if (tSec < w.start) {
+      env = smootherstep01((tSec - (w.start - attackSec)) / attackSec);
+    } else if (tSec > w.end) {
+      env = 1 - smootherstep01((tSec - w.end) / releaseSec);
+    }
+    if (env > peak) peak = env;
+    if (peak >= 0.999) break;
+  }
+  return 0.16 + 0.56 * peak;
+}
+
 function easeOutCubic(t: number): number {
   const u = 1 - clamp01(t);
   return 1 - u * u * u;
@@ -2308,7 +2339,7 @@ function drawBoutiqueProductShowcaseAct2(params: {
   } = params;
   const actLocalT = Math.max(0, tSec - act2StartSec);
   const actDur = Math.max(3, totalDurationSec - act2StartSec);
-  const enterAlpha = easeOutCubic(clamp01(actLocalT / 0.38));
+  const enterAlpha = smootherstep01(actLocalT / 0.38);
 
   ctx.save();
   ctx.fillStyle = `rgba(22, 17, 13, ${(0.68 * enterAlpha).toFixed(3)})`;
@@ -2375,7 +2406,7 @@ function drawBoutiqueProductShowcaseAct2(params: {
     photoStepLabel = heroProd.badgeBg;
   }
   const slotProgress01 = clamp01(slotLocalT / Math.max(0.25, slotDur));
-  const slideCrossfade01 = slotIdx > 0 ? easeOutCubic(clamp01(slotLocalT / 0.36)) : 1;
+  const slideCrossfade01 = slotIdx > 0 ? smootherstep01(slotLocalT / 0.36) : 1;
 
   const cardSpring = easeOutBackSoft(clamp01(actLocalT / 0.48));
   const cardY = 492 + (1 - cardSpring) * 40;
@@ -2438,16 +2469,18 @@ function drawBoutiqueProductShowcaseAct2(params: {
     drawCoverImageInRoundedRect(ctx, loadedHero, imgX, imgY, imgW, imgH, 20, subtleZoom, useContain);
   }
 
-  // 2.5D Specular Light Sweep across the real product photo (subtle premium cinema shine)
+  // 2.5D Specular Light Sweep across the real product photo (subtle C2 eased cinema shine)
   ctx.save();
   drawRoundedRect(ctx, imgX, imgY, imgW, imgH, 20);
   ctx.clip();
   const sweepCycle = (actLocalT * 0.42) % 1.4;
   if (sweepCycle <= 1.0) {
-    const sweepX = imgX - imgW * 0.35 + sweepCycle * (imgW * 1.7);
+    const sweepEase = smootherstep01(sweepCycle);
+    const sweepEnv = Math.sin(sweepCycle * Math.PI);
+    const sweepX = imgX - imgW * 0.35 + sweepEase * (imgW * 1.7);
     const sweepGrad = ctx.createLinearGradient(sweepX - 95, imgY, sweepX + 95, imgY + imgH);
     sweepGrad.addColorStop(0, "rgba(255, 245, 224, 0)");
-    sweepGrad.addColorStop(0.5, "rgba(255, 245, 224, 0.22)");
+    sweepGrad.addColorStop(0.5, `rgba(255, 245, 224, ${(0.22 * sweepEnv).toFixed(3)})`);
     sweepGrad.addColorStop(1, "rgba(255, 245, 224, 0)");
     ctx.fillStyle = sweepGrad;
     ctx.fillRect(imgX, imgY, imgW, imgH);
@@ -2613,10 +2646,10 @@ function drawBoutiqueProductShowcaseAct2(params: {
   // Progressive 3-step delivery & Bio-Link CTA Card (Act 2B)
   const ctaDelay = 0.22;
   const ctaEnter = easeOutBackSoft(clamp01((actLocalT - ctaDelay) / 0.45));
-  if (ctaEnter > 0.01) {
+  if (ctaEnter > 0.004) {
     const ctaY = 1196 + (1 - ctaEnter) * 28;
     const ctaH = 228;
-    ctx.globalAlpha = enterAlpha * clamp01((actLocalT - ctaDelay) / 0.30);
+    ctx.globalAlpha = enterAlpha * smootherstep01((actLocalT - ctaDelay) / 0.30);
 
     drawRoundedRect(ctx, cardLeft, ctaY, cardWidth, ctaH, 24);
     ctx.fillStyle = "rgba(28, 21, 16, 0.96)";
@@ -2625,24 +2658,39 @@ function drawBoutiqueProductShowcaseAct2(params: {
     ctx.strokeStyle = "rgba(197, 155, 95, 0.84)";
     ctx.stroke();
 
-    // Animated 3-pill step progression (① nurpazar.com -> ② Еконт & Спиди -> ③ Опция Преглед)
+    // Smooth continuous 3-pill step illumination wave (eliminates binary Math.floor step pop!)
     const steps = ["① Избери в сайта", "② Еконт & Спиди", "③ Преглед на място"];
     const stepW = 248;
     const stepGap = 16;
     const startStepX = cardLeft + (cardWidth - (stepW * 3 + stepGap * 2)) / 2;
-    const activeStep = Math.floor((actLocalT * 1.4) % 3);
+    const allLitFade = smootherstep01((actLocalT - actDur * 0.50) / 0.32);
+    const wavePos = ((actLocalT * 1.4) % 3 + 3) % 3;
     steps.forEach((st, idx) => {
       const sx = startStepX + idx * (stepW + stepGap);
       const sy = ctaY + 20;
-      const isLit = idx === activeStep || actLocalT > actDur * 0.55;
+      const rawDist = Math.abs(wavePos - (idx + 0.5));
+      const wrapDist = Math.min(rawDist, 3 - rawDist);
+      const waveLit = 1 - smootherstep01((wrapDist - 0.32) / 0.38);
+      const litW = Math.max(waveLit, allLitFade);
       drawRoundedRect(ctx, sx, sy, stepW, 42, 12);
-      ctx.fillStyle = isLit ? "rgba(197, 155, 95, 0.26)" : "rgba(255, 255, 255, 0.06)";
+      const bgR = Math.round(255 + (197 - 255) * litW);
+      const bgG = Math.round(255 + (155 - 255) * litW);
+      const bgB = Math.round(255 + (95 - 255) * litW);
+      const bgA = 0.06 + 0.20 * litW;
+      ctx.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${bgA.toFixed(3)})`;
       ctx.fill();
-      ctx.lineWidth = 1.4;
-      ctx.strokeStyle = isLit ? "#E7BE7E" : "rgba(255,255,255,0.18)";
+      ctx.lineWidth = 1.4 + 0.3 * litW;
+      const bdR = Math.round(255 + (231 - 255) * litW);
+      const bdG = Math.round(255 + (190 - 255) * litW);
+      const bdB = Math.round(255 + (126 - 255) * litW);
+      const bdA = 0.18 + 0.82 * litW;
+      ctx.strokeStyle = `rgba(${bdR}, ${bdG}, ${bdB}, ${bdA.toFixed(3)})`;
       ctx.stroke();
       ctx.font = `700 17px ${bodyFont}`;
-      ctx.fillStyle = isLit ? "#FFE3AD" : "#E5D6C3";
+      const txR = Math.round(229 + (255 - 229) * litW);
+      const txG = Math.round(214 + (227 - 214) * litW);
+      const txB = Math.round(195 + (173 - 195) * litW);
+      ctx.fillStyle = `rgb(${txR}, ${txG}, ${txB})`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(st, sx + stepW / 2, sy + 21);
@@ -2671,16 +2719,18 @@ function drawBoutiqueProductShowcaseAct2(params: {
     ctx.fillStyle = btnGrad;
     ctx.fill();
 
-    // Luxury diagonal champagne sheen sweeping periodically across the CTA button
+    // Luxury diagonal champagne sheen sweeping smoothly across the CTA button (C2 eased)
     const btnSweep = ((actLocalT + 0.5) * 0.45) % 1.5;
     if (btnSweep <= 1.0) {
       ctx.save();
       drawRoundedRect(ctx, btnX, btnY, btnW, btnH, 18);
       ctx.clip();
-      const sx = btnX - 140 + btnSweep * (btnW + 280);
+      const btnSweepEase = smootherstep01(btnSweep);
+      const btnSweepEnv = Math.sin(btnSweep * Math.PI);
+      const sx = btnX - 140 + btnSweepEase * (btnW + 280);
       const sheenG = ctx.createLinearGradient(sx - 70, btnY, sx + 70, btnY + btnH);
       sheenG.addColorStop(0, "rgba(255, 250, 232, 0)");
-      sheenG.addColorStop(0.5, "rgba(255, 250, 232, 0.34)");
+      sheenG.addColorStop(0.5, `rgba(255, 250, 232, ${(0.34 * btnSweepEnv).toFixed(3)})`);
       sheenG.addColorStop(1, "rgba(255, 250, 232, 0)");
       ctx.fillStyle = sheenG;
       ctx.fillRect(btnX, btnY, btnW, btnH);
@@ -2970,10 +3020,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
         try {
           for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
             const tSec = frameIdx / fps;
-            const isSpoken = ttsRes.wordTimings.some(
-              (w) => tSec >= w.start && tSec <= w.end,
-            );
-            const voiceEnergy = isSpoken ? 0.72 : 0.16;
+            const voiceEnergy = computeSmoothNurVoiceEnergy(tSec, ttsRes.wordTimings);
 
             const inShowcaseAct = tSec >= act2StartSec;
             const activeShotIdx = cinemaShots.findIndex(
@@ -2998,7 +3045,7 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
 
               if (prevShot && shotLocalSec < transitionSec) {
                 const u = Math.max(0, Math.min(1, shotLocalSec / transitionSec));
-                const blend = u * u * (3 - 2 * u);
+                const blend = smootherstep01(u);
                 const prevLiveFn = liveScenes.compiledShots.get(prevShot.shotIndex);
                 const prevEndT = Math.max(prevShot.startSec, prevShot.endSec - 0.002);
                 if (prevLiveFn) {

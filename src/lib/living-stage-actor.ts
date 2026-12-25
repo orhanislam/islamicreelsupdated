@@ -98,7 +98,7 @@ function drawOliveLeafShape(
 
 function smoothstep01(t: number): number {
   const x = clamp01(t);
-  return x * x * (3 - 2 * x);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 function eventEnvelope(elapsed: number, dur: number, attackSec = 0.28, decaySec = 0.45): number {

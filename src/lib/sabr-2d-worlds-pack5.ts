@@ -1947,7 +1947,8 @@ export function renderSabr2DPack5World(
     const rad = 310;
 
     // Monotonic beat-driven polishing from bottom to top (0% modulo wrap snap!) + soft continuous golden sheen wave
-    const polishP = 0.08 + 0.88 * (progress01 * progress01 * (3 - 2 * progress01));
+    const pp = Math.max(0, Math.min(1, progress01));
+    const polishP = 0.08 + 0.88 * (pp * pp * pp * (pp * (pp * 6 - 15) + 10));
     const polishLineY = cy + rad * 1.06 - polishP * (rad * 2.12);
 
     // Outer radiance behind shield (grows warmer as rust dissolves away)

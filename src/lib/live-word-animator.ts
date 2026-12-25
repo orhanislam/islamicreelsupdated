@@ -360,7 +360,7 @@ function strokeSvgPathProgressively(
   // Smooth fill bloom over pr=0.72..1.0 (eliminates 1-frame fill pop at pr=0.98!)
   if (pr > 0.72 && fillAlpha > 0.01) {
     const fillRamp = clamp01((pr - 0.72) / 0.28);
-    const smoothFill = fillRamp * fillRamp * (3 - 2 * fillRamp);
+    const smoothFill = fillRamp * fillRamp * fillRamp * (fillRamp * (fillRamp * 6 - 15) + 10);
     const prevAlpha = ctx.globalAlpha;
     ctx.globalAlpha = prevAlpha * fillAlpha * smoothFill;
     ctx.fill();
