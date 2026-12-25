@@ -111,74 +111,95 @@ export function computeFramingGrammarTransform(
   progress01: number,
 ): FramingTransform {
   const p = clamp01(progress01);
+  const e = p * p * (3 - 2 * p); // C1 smoothstep easing (zero start/end jerk)
+  let raw: FramingTransform;
   switch (framing) {
     case "rule_of_thirds_left":
-      return {
-        offsetX: -W * 0.065 + p * 18,
+      raw = {
+        offsetX: -W * 0.052 + e * 22,
         offsetY: -H * 0.01,
-        scaleMul: 1.07,
+        scaleMul: 1.12,
         tiltRad: 0,
         vignetteFrame: false,
       };
+      break;
     case "rule_of_thirds_right":
-      return {
-        offsetX: W * 0.055 - p * 16, // stays clear of TikTok right rail (x > 950)
+      raw = {
+        offsetX: W * 0.048 - e * 20, // stays clear of TikTok right rail (x > 950)
         offsetY: -H * 0.01,
-        scaleMul: 1.07,
-        tiltRad: 0,
-        vignetteFrame: false,
-      };
-    case "extreme_low_heroic":
-      return {
-        offsetX: 0,
-        offsetY: -H * 0.045 + p * 22,
         scaleMul: 1.11,
-        tiltRad: -0.008 * (1 - p),
-        vignetteFrame: false,
-      };
-    case "high_angle_isolation":
-      return {
-        offsetX: (p - 0.5) * 20,
-        offsetY: H * 0.035,
-        scaleMul: 1.03,
-        tiltRad: 0.007 * p,
-        vignetteFrame: false,
-      };
-    case "over_shoulder_horizon":
-      return {
-        offsetX: -W * 0.04 + p * 28,
-        offsetY: -H * 0.02,
-        scaleMul: 1.09,
         tiltRad: 0,
         vignetteFrame: false,
       };
+      break;
+    case "extreme_low_heroic":
+      raw = {
+        offsetX: 0,
+        offsetY: -H * 0.042 + e * 24,
+        scaleMul: 1.12,
+        tiltRad: -0.008 * (1 - e),
+        vignetteFrame: false,
+      };
+      break;
+    case "high_angle_isolation":
+      raw = {
+        offsetX: (e - 0.5) * 22,
+        offsetY: H * 0.032,
+        scaleMul: 1.09,
+        tiltRad: 0.007 * e,
+        vignetteFrame: false,
+      };
+      break;
+    case "over_shoulder_horizon":
+      raw = {
+        offsetX: -W * 0.038 + e * 28,
+        offsetY: -H * 0.018,
+        scaleMul: 1.10,
+        tiltRad: 0,
+        vignetteFrame: false,
+      };
+      break;
     case "macro_object_foreground":
-      return {
+      raw = {
         offsetX: 0,
         offsetY: H * 0.015,
-        scaleMul: 1.14 + p * 0.04,
+        scaleMul: 1.14 + e * 0.04,
         tiltRad: 0,
         vignetteFrame: false,
       };
+      break;
     case "architectural_frame_within_frame":
-      return {
-        offsetX: (p - 0.5) * 14,
+      raw = {
+        offsetX: (e - 0.5) * 16,
         offsetY: 0,
-        scaleMul: 1.05,
+        scaleMul: 1.06,
         tiltRad: 0,
         vignetteFrame: true,
       };
+      break;
     case "split_diopter_contrast":
-      return {
-        offsetX: -W * 0.035 + p * 24,
+      raw = {
+        offsetX: -W * 0.034 + e * 24,
         offsetY: 0,
-        scaleMul: 1.08,
-        tiltRad: 0.005 * Math.sin(p * Math.PI),
+        scaleMul: 1.09,
+        tiltRad: 0.005 * Math.sin(e * Math.PI),
         vignetteFrame: false,
       };
+      break;
     default:
       return { offsetX: 0, offsetY: 0, scaleMul: 1.0, tiltRad: 0, vignetteFrame: false };
   }
+
+  // Exact overscan-safe scale floor so translated/tilted framing NEVER exposes black edge bars
+  const absCos = Math.abs(Math.cos(raw.tiltRad));
+  const absSin = Math.abs(Math.sin(raw.tiltRad));
+  const reqHalfW = W * 0.5 * absCos + H * 0.5 * absSin + Math.abs(raw.offsetX) * absCos + Math.abs(raw.offsetY) * absSin;
+  const reqHalfH = W * 0.5 * absSin + H * 0.5 * absCos + Math.abs(raw.offsetX) * absSin + Math.abs(raw.offsetY) * absCos;
+  const minSafeScale = Math.max(reqHalfW / (W * 0.5), reqHalfH / (H * 0.5)) + 0.004;
+  return {
+    ...raw,
+    scaleMul: Math.max(raw.scaleMul, minSafeScale),
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -86,7 +86,9 @@ async function run() {
   for (const action of ALL_54_SABR_ACTIONS) {
     for (const facing of [1, -1] as const) {
       let prevSk: ReturnType<typeof solveSabr2DStickmanSkeleton> | null = null;
+      let prevVel: Array<{ x: number; y: number }> | null = null;
       let maxJump = 0;
+      let maxJerk = 0;
       let minFrontArmHeadDist = Infinity;
       let minBackArmHeadDist = Infinity;
       let totalHandTravel = 0;
@@ -161,10 +163,16 @@ async function run() {
             prevSk.backKnee,
             prevSk.backAnkle,
           ];
-          for (let k = 0; k < joints.length; k++) {
-            const jump = Math.hypot(joints[k].x - prevJoints[k].x, joints[k].y - prevJoints[k].y);
+          const curVel = joints.map((j, k) => ({ x: j.x - prevJoints[k].x, y: j.y - prevJoints[k].y }));
+          for (let k = 0; k < curVel.length; k++) {
+            const jump = Math.hypot(curVel[k].x, curVel[k].y);
             if (jump > maxJump) maxJump = jump;
+            if (prevVel) {
+              const jerk = Math.hypot(curVel[k].x - prevVel[k].x, curVel[k].y - prevVel[k].y);
+              if (jerk > maxJerk) maxJerk = jerk;
+            }
           }
+          prevVel = curVel;
           totalHandTravel +=
             Math.hypot(sk.frontHand.x - prevSk.frontHand.x, sk.frontHand.y - prevSk.frontHand.y) +
             Math.hypot(sk.backHand.x - prevSk.backHand.x, sk.backHand.y - prevSk.backHand.y);
@@ -179,6 +187,10 @@ async function run() {
         maxJump <= maxAllowedJump,
         `Expected silky 60fps continuity for ${action} (facing=${facing}, <= ${maxAllowedJump}px/frame), got ${maxJump.toFixed(1)}px`,
       );
+      assert.ok(
+        maxJerk <= 7.8,
+        `Expected silky 60fps acceleration continuity (0 elbow/knee snaps) for ${action} (facing=${facing}, <= 7.8px/frame^2), got ${maxJerk.toFixed(2)}px/frame^2`,
+      );
 
       if (action !== "climb_burden") {
         assert.ok(
@@ -192,8 +204,8 @@ async function run() {
       }
 
       assert.ok(
-        totalHandTravel >= 85 || totalHeadTravel >= 18,
-        `Expected expressive motion in ${action}, got handTravel=${totalHandTravel.toFixed(1)}px, headTravel=${totalHeadTravel.toFixed(1)}px`,
+        totalHandTravel >= 65,
+        `Expected expressive hand acting in ${action} (>= 65px), got handTravel=${totalHandTravel.toFixed(1)}px`,
       );
       if (action === "read_mushaf") {
         assert.ok(
@@ -209,7 +221,7 @@ async function run() {
       }
     }
   }
-  console.log(`  • All ${ALL_54_SABR_ACTIONS.length} Sabr 2D actions (facing +1/-1) passed 60fps continuity, front+back head-clearance & torso life checks ... OK`);
+  console.log(`  • All ${ALL_54_SABR_ACTIONS.length} Sabr 2D actions (facing +1/-1) passed 60fps continuity, jerk-bound, head-clearance & torso/hand life checks ... OK`);
 
   // 2. Audit all 55 Nur Pazar actions (19 core + 36 extended) for 60fps skeleton continuity, head clearance & expressiveness
   const all55NurActions: NurCinemaActionId[] = [...CORE_19_NUR_ACTIONS, ...EXTENDED_NUR_CINEMA_ACTIONS];
@@ -217,9 +229,11 @@ async function run() {
     let minFrontD = Infinity;
     let minBackD = Infinity;
     let maxJump = 0;
+    let maxJerk = 0;
     let totalHand = 0;
     let totalTorso = 0;
     let prevJ: Array<{ x: number; y: number }> | null = null;
+    let prevV: Array<{ x: number; y: number }> | null = null;
 
     for (let i = 0; i <= 180; i++) {
       const p = i / 180;
@@ -249,10 +263,16 @@ async function run() {
         assert.ok(Number.isFinite(j.x) && Number.isFinite(j.y), `Non-finite joint in Nur action ${actionId}`);
       }
       if (prevJ) {
-        for (let k = 0; k < curJ.length; k++) {
-          const jump = Math.hypot(curJ[k].x - prevJ[k].x, curJ[k].y - prevJ[k].y);
+        const curV = curJ.map((j, k) => ({ x: j.x - prevJ![k].x, y: j.y - prevJ![k].y }));
+        for (let k = 0; k < curV.length; k++) {
+          const jump = Math.hypot(curV[k].x, curV[k].y);
           if (jump > maxJump) maxJump = jump;
+          if (prevV) {
+            const jerk = Math.hypot(curV[k].x - prevV[k].x, curV[k].y - prevV[k].y);
+            if (jerk > maxJerk) maxJerk = jerk;
+          }
         }
+        prevV = curV;
         totalHand +=
           Math.hypot(curJ[4].x - prevJ[4].x, curJ[4].y - prevJ[4].y) +
           Math.hypot(curJ[6].x - prevJ[6].x, curJ[6].y - prevJ[6].y);
@@ -266,6 +286,10 @@ async function run() {
       `Expected silky 60fps skeleton continuity for Nur action ${actionId} (<= 17px/frame), got ${maxJump.toFixed(1)}px`,
     );
     assert.ok(
+      maxJerk <= 6.5,
+      `Expected silky 60fps acceleration continuity (0 elbow/knee snaps) for Nur action ${actionId} (<= 6.5px/frame^2), got ${maxJerk.toFixed(2)}px/frame^2`,
+    );
+    assert.ok(
       minFrontD >= 1.02 && minBackD >= 0.98,
       `Expected both arms clear of faceless head in Nur action ${actionId}, got front=${minFrontD.toFixed(2)}r, back=${minBackD.toFixed(2)}r`,
     );
@@ -274,7 +298,7 @@ async function run() {
       `Expected expressive Nur acting in ${actionId}, got hand=${totalHand.toFixed(1)}px, torso=${totalTorso.toFixed(1)}px`,
     );
   }
-  console.log(`  • All ${all55NurActions.length} Nur Pazar actions passed 60fps skeleton continuity, head-clearance & expressiveness checks ... OK`);
+  console.log(`  • All ${all55NurActions.length} Nur Pazar actions passed 60fps skeleton continuity, jerk-bound, head-clearance & expressiveness checks ... OK`);
 
   // 3. Verify all 36 extended Nur Pazar actions render cleanly + heavy_pocket_brick_vs_mini zero cross-fade pop
   const canvas = createCanvas(1080, 1920);
@@ -493,6 +517,88 @@ async function run() {
     );
   }
   console.log("  • All 6 enriched nocturnal Sabr worlds verified for genuine living 60fps atmosphere ... OK");
+
+  // 5c. Verify dip_black velvet midpoint continuity (0% pop across u=0.495 -> u=0.505) & 0% black edge-gaps across camera moves + framing grammars
+  const dipPlan: Sabr2DStoryPlan = {
+    version: "sabr_2d_v1",
+    totalDurationSec: 6.0,
+    primaryTheme: "DipCheck",
+    headerArabic: "صبر",
+    beats: [
+      {
+        beatIndex: 0, startSec: 0, endSec: 3.0, spokenText: "A",
+        worldId: "sabr_desert_lantern", action: "stand_humble", prop: "none",
+        kufiColor: "gold", renderStyle: "cel_outlined", weather: "none",
+        cameraMove: "steady_contemplate", transition: "cut",
+      },
+      {
+        beatIndex: 1, startSec: 3.0, endSec: 6.0, spokenText: "B",
+        worldId: "sabr_mosque_courtyard", action: "read_mushaf", prop: "mushaf",
+        kufiColor: "gold", renderStyle: "cel_outlined", weather: "none",
+        cameraMove: "wide_to_hero", transition: "dip_black",
+      },
+    ],
+  };
+  const renderThumb = (plan: Sabr2DStoryPlan, t: number) => {
+    ctx.clearRect(0, 0, 1080, 1920);
+    renderSabr2DWorldFrame(ctx, plan, t, 0.35);
+    tctx.drawImage(canvas as any, 0, 0, 180, 320);
+    return new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+  };
+  const dipBefore = renderThumb(dipPlan, 3.0 + 0.35 * 0.495);
+  const dipAfter = renderThumb(dipPlan, 3.0 + 0.35 * 0.505);
+  const dipMidDiff = meanAbsDiff(dipBefore, dipAfter);
+  assert.ok(
+    dipMidDiff < 3.5,
+    `Expected seamless velvet dip_black midpoint (< 3.5), got ${dipMidDiff.toFixed(2)}`,
+  );
+
+  for (const move of [
+    "wide_to_hero",
+    "pan_left_reveal",
+    "pan_right_reveal",
+    "dramatic_whip_pan",
+    "low_angle_rise",
+    "tilt_up_sky",
+    "parallax_drift",
+    "tracking_stride_follow",
+  ] as const) {
+    const edgePlan: Sabr2DStoryPlan = {
+      version: "sabr_2d_v1",
+      totalDurationSec: 3.2,
+      primaryTheme: "EdgeGap",
+      headerArabic: "صبر",
+      beats: [{
+        beatIndex: 0, startSec: 0, endSec: 3.2, spokenText: "Edge",
+        worldId: "sabr_tidal_sandbar_moonrise_horizon",
+        action: "stand_humble", prop: "none", kufiColor: "gold",
+        renderStyle: "cel_outlined", weather: "none", cameraMove: move,
+        framingGrammar: "rule_of_thirds_left", transition: "cut",
+      }],
+    };
+    for (const p of [0.0, 0.5, 1.0]) {
+      ctx.fillStyle = "#FF00FF";
+      ctx.fillRect(0, 0, 1080, 1920);
+      renderSabr2DWorldFrame(ctx, edgePlan, p * 3.2, 0.35);
+      const px = ctx.getImageData(0, 0, 1080, 1920).data;
+      let edgeVoid = 0;
+      let sampled = 0;
+      for (let y = 0; y < 1920; y += 16) {
+        for (let x = 0; x < 1080; x += 16) {
+          if (x > 16 && x < 1064 && y > 16 && y < 1904) continue;
+          sampled++;
+          const idx = (y * 1080 + x) * 4;
+          if (px[idx] <= 7 && px[idx + 1] <= 9 && px[idx + 2] <= 14) edgeVoid++;
+        }
+      }
+      const voidPct = (edgeVoid / sampled) * 100;
+      assert.ok(
+        voidPct < 1.5,
+        `Expected 0% black edge-gap exposure for ${move} + rule_of_thirds_left at p=${p}, got ${voidPct.toFixed(1)}%`,
+      );
+    }
+  }
+  console.log(`  • Velvet dip_black midpoint (diff=${dipMidDiff.toFixed(2)}) & 0% camera/framing edge-gap safety across all 8 pan/zoom/tilt moves verified ... OK`);
 
   // 6. Smoke-render upgraded Sabr actions onto canvas & optional visual QA contact sheet
   for (const act of [

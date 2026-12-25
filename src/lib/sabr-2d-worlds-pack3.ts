@@ -231,7 +231,7 @@ export function renderSabr2DPack3World(
     ctx.fill();
     ctx.stroke();
 
-    // Animated luminous Square-Kufic geometric maze lines pulsing upward (wrap-free toroidal distance!)
+    // Animated luminous Square-Kufic geometric maze lines pulsing upward (wrap-free toroidal distance -> 0% snap!)
     const glowWave = ((tSec * 0.65) % 1 + 1) % 1;
     const kuficRows = 7;
     for (let r = 0; r < kuficRows; r++) {
