@@ -6409,7 +6409,7 @@ function drawParkAvenueBreeze(ctx: any, floorY: number, cameraWorldX: number, tS
   ctx.fillRect(-160, 200, W + 320, 920);
 
   const cloudOff = -(((cameraWorldX * 0.08 + tSec * 8) % 920 + 920) % 920);
-  for (let c = -1; c <= 4; c++) {
+  for (let c = -1; c <= 5; c++) {
     drawSculptedCloud(ctx, c * 460 + cloudOff + 180, 560 + (Math.abs(c) % 2) * 48, 0.9, "#FFFDF7", "#E3D9C4");
   }
 

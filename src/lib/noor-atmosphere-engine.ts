@@ -263,7 +263,8 @@ export function drawAmbientAtmosphere(
     const fx = wrappedX - 540;
     const fy = hy + 14 + (f % 2) * 44 + Math.sin(tSec * 0.45 + f * 1.4) * 8;
     const fRad = 165 + (f % 2) * 35;
-    const fEnv = Math.sin(fu * Math.PI);
+    const fSin = Math.sin(fu * Math.PI);
+    const fEnv = fSin * fSin;
     const effFogA = fogAlpha * fEnv;
     if (effFogA < 0.003) continue;
 

@@ -257,7 +257,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               alignItems: "center",
               gap: 4,
               transformStyle: "preserve-3d",
-              opacity: titleEnter,
+              opacity: Math.min(1, Math.max(0, titleEnter)),
               transform: `translateZ(${titleTranslateZ}px) rotateX(${titleRotateX}deg) rotateY(${titleRotateY}deg) scale(${titleScale})`,
             }}
           >
@@ -416,20 +416,29 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                         isActive && wMeta
                           ? Math.max(0, (tSec - wMeta.startSec) * fps)
                           : 0;
-                      // Smooth C2 0.14s release decay after word ends so popZ & scale glide back instead of snapping!
+                      // Smooth C2 0.14s release decay scaled by exact spring value at word end (0% jump on fast <0.25s words!)
                       const releaseTail =
                         !isActive && wMeta && tSec >= wMeta.endSec && tSec < wMeta.endSec + 0.14
                           ? 1 - (tSec - wMeta.endSec) / 0.14
                           : 0;
                       const smoothRelease =
                         releaseTail * releaseTail * releaseTail * (releaseTail * (releaseTail * 6 - 15) + 10);
+                      const wordSpringCfg = { damping: 12, stiffness: 210, mass: 0.6 };
+                      const endSpring =
+                        !isActive && smoothRelease > 0 && wMeta
+                          ? spring({
+                              frame: Math.max(0, (wMeta.endSec - wMeta.startSec) * fps),
+                              fps,
+                              config: wordSpringCfg,
+                            })
+                          : 1;
                       const popSpring = isActive
                         ? spring({
                             frame: wordLocalF,
                             fps,
-                            config: { damping: 12, stiffness: 210, mass: 0.6 },
+                            config: wordSpringCfg,
                           })
-                        : smoothRelease;
+                        : smoothRelease * endSpring;
 
                       const variant = wMeta?.isTitleWord
                         ? "white"

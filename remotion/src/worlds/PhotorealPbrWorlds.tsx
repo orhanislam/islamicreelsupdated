@@ -259,11 +259,11 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 <boxGeometry args={[0.42, 0.52, 0.03]} />
                 <meshStandardMaterial map={parquetTex} roughness={0.4} />
               </mesh>
-              <mesh position={[-0.12, 0.47, 0]} rotation={[0, 0, 0.14 + Math.sin(tSec * 1.1) * 0.012]}>
+              <mesh position={[-0.12, 0.47, 0]} rotation={[0, 0, 0.14 + Math.sin(tSec * 1.1) * 0.014 + Math.sin(tSec * 2.2 + 0.6) * 0.004]}>
                 <boxGeometry args={[0.24, 0.02, 0.34]} />
                 <meshBasicMaterial color="#FFFBEB" />
               </mesh>
-              <mesh position={[0.12, 0.47, 0]} rotation={[0, 0, -0.14 - Math.sin(tSec * 1.1) * 0.012]}>
+              <mesh position={[0.12, 0.47, 0]} rotation={[0, 0, -0.14 - Math.sin(tSec * 1.1) * 0.014 - Math.sin(tSec * 2.2 + 0.6) * 0.004]}>
                 <boxGeometry args={[0.24, 0.02, 0.34]} />
                 <meshBasicMaterial color="#FFFBEB" />
               </mesh>
@@ -338,15 +338,16 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
           </group>
         )}
 
-        {/* Deterministic Floating Luminous Dust Motes (pure inanimate atmosphere, smooth wrap fade) */}
+        {/* Deterministic Floating Luminous Dust Motes (pure inanimate atmosphere, C∞ sin² wrap fade) */}
         <group>
           {dustMotes.map((m, idx) => {
             const cycle = (((tSec * m.speed + m.phase * 0.2) % 1) + 1) % 1;
             const yPos = 0.35 + cycle * 2.4;
             const xPos = m.x + Math.sin(tSec * 0.75 + m.phase) * 0.18;
-            const fade = Math.sin(cycle * Math.PI);
+            const fadeSin = Math.sin(cycle * Math.PI);
+            const fade = fadeSin * fadeSin;
             return (
-              <mesh key={idx} position={[xPos, yPos, m.z]} scale={Math.max(0.01, fade)}>
+              <mesh key={idx} position={[xPos, yPos, m.z]} scale={0.18 + 0.82 * fade}>
                 <sphereGeometry args={[m.radius, 6, 6]} />
                 <meshBasicMaterial
                   color={isStreet ? "#FFFBEB" : "#FDE68A"}

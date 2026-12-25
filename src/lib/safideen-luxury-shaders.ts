@@ -285,22 +285,28 @@ export function drawSafiPainterlyMistFloor(
   ctx.fillStyle = baseGrad;
   ctx.fillRect(0, groundY - 10, W, H - groundY + 10);
 
-  // Overlapping feathered radial cloud puffs along the horizon (ultra-soft ethereal blending, zero oval edges!)
+  // Overlapping feathered radial cloud puffs along the horizon (padded off-screen drift + C∞ sin² edge fade = 0% wrap teleport!)
+  const mistSpan = W + 760;
   for (let i = 0; i < 16; i++) {
-    const px = ((i * 98 + Math.sin(tSec * 0.32 + i) * 28) % 1260) - 90;
+    const rawU = (((i / 16 + tSec * (0.011 + (i % 3) * 0.0025)) % 1) + 1) % 1;
+    const px = rawU * mistSpan - 380 + Math.sin(tSec * 0.32 + i * 1.37) * 24;
     const py = groundY - 4 + LUX_NOISE_2D(i * 0.8, tSec * 0.08) * 32;
     const rad = 165 + (i % 4) * 45;
+    const edgeSin = Math.sin(rawU * Math.PI);
+    const edgeFade = edgeSin * edgeSin;
+    if (edgeFade < 0.005) continue;
     ctx.save();
+    ctx.globalAlpha = edgeFade;
     ctx.translate(px, py);
     ctx.scale(1.65, 0.44);
     const cg = ctx.createRadialGradient(0, -10, 8, 0, 0, rad);
     if (tint === "warm_gold_mist") {
-      cg.addColorStop(0, "rgba(242, 224, 184, 0.16)");
-      cg.addColorStop(0.55, "rgba(180, 165, 145, 0.08)");
+      cg.addColorStop(0, "rgba(242, 224, 184, 0.19)");
+      cg.addColorStop(0.55, "rgba(180, 165, 145, 0.09)");
       cg.addColorStop(1, "rgba(0,0,0,0)");
     } else {
-      cg.addColorStop(0, "rgba(218, 226, 240, 0.16)");
-      cg.addColorStop(0.55, "rgba(148, 163, 184, 0.07)");
+      cg.addColorStop(0, "rgba(218, 226, 240, 0.19)");
+      cg.addColorStop(0.55, "rgba(148, 163, 184, 0.08)");
       cg.addColorStop(1, "rgba(0,0,0,0)");
     }
     ctx.fillStyle = cg;
@@ -1524,10 +1530,10 @@ export function drawSabrSafarCarAndWetRoad(
   ctx.beginPath();
   for (let i = 0; i < 65; i++) {
     const baseRx = rainRng() * 1240;
-    const baseRy = rainRng() * 1980;
+    const baseRy = rainRng() * 2080;
     const spd = 920 + (i % 3) * 180;
     const len = 24 + (i % 3) * 10;
-    const ry = ((baseRy + tSec * spd) % 2020) - 50;
+    const ry = (((baseRy + tSec * spd) % 2080) + 2080) % 2080 - 80;
     const rx = ((baseRx - ry * 0.2) % 1180 + 1180) % 1180 - 50;
     ctx.moveTo(rx, ry);
     ctx.lineTo(rx - len * 0.2, ry + len);
@@ -1539,10 +1545,10 @@ export function drawSabrSafarCarAndWetRoad(
   ctx.beginPath();
   for (let i = 0; i < 110; i++) {
     const baseRx = rainRng() * 1240;
-    const baseRy = rainRng() * 1980;
+    const baseRy = rainRng() * 2080;
     const spd = 1380 + (i % 4) * 260;
     const len = 38 + (i % 3) * 16;
-    const ry = ((baseRy + tSec * spd) % 2020) - 50;
+    const ry = (((baseRy + tSec * spd) % 2080) + 2080) % 2080 - 80;
     const rx = ((baseRx - ry * 0.22) % 1180 + 1180) % 1180 - 50;
     ctx.moveTo(rx, ry);
     ctx.lineTo(rx - len * 0.22, ry + len);

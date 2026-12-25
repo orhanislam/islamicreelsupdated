@@ -111,9 +111,10 @@ function easeOut(t: number): number {
   return 1 - Math.pow(1 - x, 3);
 }
 
+/** C2 quintic smootherstep (zero acceleration jerk discontinuity at x=0.5) */
 function easeInOut(t: number): number {
   const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 function easeOutBack(t: number): number {

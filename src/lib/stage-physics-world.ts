@@ -38,6 +38,19 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
+/** C1-continuous uniform Catmull-Rom cubic Hermite spline (exact at t=0 -> p1 and t=1 -> p2) */
+function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+  );
+}
+
 function seededRand(seed: number): () => number {
   let s = (Math.abs(Math.floor(seed)) % 2147483647) || 1234567;
   return () => {
@@ -124,20 +137,27 @@ export function sampleShatteringChainsPhysics(params: {
   }
 
   const rawF = Math.max(0, params.elapsedAfterSnapSec) * fps;
-  const i0 = Math.min(baked.length - 1, Math.floor(rawF));
-  const i1 = Math.min(baked.length - 1, i0 + 1);
-  const frac = rawF - i0;
-  if (i0 === i1 || frac <= 1e-4) return baked[i0];
+  const last = baked.length - 1;
+  const i1 = Math.min(last, Math.floor(rawF));
+  const i2 = Math.min(last, i1 + 1);
+  const frac = rawF - i1;
+  if (i1 === i2 || frac <= 1e-4) return baked[i1];
+  const i0 = Math.max(0, i1 - 1);
+  const i3 = Math.min(last, i2 + 1);
   const f0 = baked[i0];
   const f1 = baked[i1];
-  return f0.map((a, idx) => {
-    const b = f1[idx];
+  const f2 = baked[i2];
+  const f3 = baked[i3];
+  return f1.map((p1, idx) => {
+    const p0 = f0[idx];
+    const p2 = f2[idx];
+    const p3 = f3[idx];
     return {
-      x: a.x + (b.x - a.x) * frac,
-      y: a.y + (b.y - a.y) * frac,
-      angle: a.angle + (b.angle - a.angle) * frac,
-      w: a.w,
-      h: a.h,
+      x: catmullRom(p0.x, p1.x, p2.x, p3.x, frac),
+      y: catmullRom(p0.y, p1.y, p2.y, p3.y, frac),
+      angle: catmullRom(p0.angle, p1.angle, p2.angle, p3.angle, frac),
+      w: p1.w,
+      h: p1.h,
     };
   });
 }
@@ -212,16 +232,21 @@ export function sampleFallingLeafPhysics(params: {
   }
 
   const rawIdx = clamp01(params.progress01) * steps;
-  const i0 = Math.min(baked.length - 1, Math.floor(rawIdx));
-  const i1 = Math.min(baked.length - 1, i0 + 1);
-  const frac = rawIdx - i0;
-  if (i0 === i1 || frac <= 1e-4) return baked[i0];
-  const a = baked[i0];
-  const b = baked[i1];
+  const last = baked.length - 1;
+  const i1 = Math.min(last, Math.floor(rawIdx));
+  const i2 = Math.min(last, i1 + 1);
+  const frac = rawIdx - i1;
+  if (i1 === i2 || frac <= 1e-4) return baked[i1];
+  const i0 = Math.max(0, i1 - 1);
+  const i3 = Math.min(last, i2 + 1);
+  const p0 = baked[i0];
+  const p1 = baked[i1];
+  const p2 = baked[i2];
+  const p3 = baked[i3];
   return {
-    x: a.x + (b.x - a.x) * frac,
-    y: a.y + (b.y - a.y) * frac,
-    angle: a.angle + (b.angle - a.angle) * frac,
+    x: catmullRom(p0.x, p1.x, p2.x, p3.x, frac),
+    y: catmullRom(p0.y, p1.y, p2.y, p3.y, frac),
+    angle: catmullRom(p0.angle, p1.angle, p2.angle, p3.angle, frac),
   };
 }
 
@@ -301,13 +326,17 @@ function getOrBakeLanternLoop(count: number, windBucket: number): number[][] {
 function sampleLanternBakedSubframe(baked: number[][], rawFrame: number): number[] {
   const n = baked.length;
   const wrapped = ((rawFrame % n) + n) % n;
-  const i0 = Math.floor(wrapped);
-  const i1 = (i0 + 1) % n;
-  const frac = wrapped - i0;
-  if (frac <= 1e-4) return baked[i0];
-  const a = baked[i0];
-  const b = baked[i1];
-  return a.map((ang, idx) => ang + (b[idx] - ang) * frac);
+  const i1 = Math.floor(wrapped);
+  const i2 = (i1 + 1) % n;
+  const frac = wrapped - i1;
+  if (frac <= 1e-4) return baked[i1];
+  const i0 = (i1 - 1 + n) % n;
+  const i3 = (i2 + 1) % n;
+  const f0 = baked[i0];
+  const f1 = baked[i1];
+  const f2 = baked[i2];
+  const f3 = baked[i3];
+  return f1.map((p1, idx) => catmullRom(f0[idx], p1, f2[idx], f3[idx], frac));
 }
 
 /**

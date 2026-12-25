@@ -1316,17 +1316,16 @@ function renderSceneRainStormMercy(
     const c = clamp01(v);
     return c * c * c * (c * (c * 6 - 15) + 10);
   };
-  const parting01 = Math.max(
-    beat.weather === "parting_storm_sunbeam" ? 1 : 0,
-    smoother01((p - 0.48) / 0.22),
-    lightCue,
-  );
-  const parting = parting01 > 0.01;
+  const baseParting =
+    beat.weather === "parting_storm_sunbeam" ? 1 : smoother01((p - 0.48) / 0.28);
+  // Smooth C2 probabilistic union (eliminates hard Math.max corner & 8-frame sky-ripping jerk when light_bloom fires!)
+  const parting01 = clamp01(1 - (1 - baseParting) * (1 - smoother01(lightCue) * 0.45));
+  const parting = parting01 > 0.005;
   drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
   drawParallaxRidges(ctx, beat, rig, { mode: "mountains", seedOffset: 1.4 }, tSec);
   drawSimplexClouds(ctx, beat, tSec, rig, 0.92, parting01);
   if (parting) {
-    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, (0.34 + lightCue * 0.22) * parting01);
+    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, (0.34 + smoother01(lightCue) * 0.22) * parting01);
   }
   drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "wet_stone");
 
@@ -1396,17 +1395,19 @@ function renderSceneRainStormMercy(
     const depth = (r * 137) % 340;
     const ry = beat.horizonY + 16 + depth;
     const maxRad = (24 + (depth / 340) * 44) * cycle;
-    const rippleEnv = Math.sin(cycle * Math.PI) * (1 - cycle * 0.35);
+    const rippleSin = Math.sin(cycle * Math.PI);
+    const rippleEnv = rippleSin * rippleSin * (1 - cycle * 0.35);
     ctx.strokeStyle = hexAlpha(pal.specularHighlight, rippleEnv * 0.58);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.ellipse(rx, ry, maxRad, maxRad * 0.26, 0, 0, Math.PI * 2);
     ctx.stroke();
     if (cycle < 0.18) {
-      const dropEnv = Math.sin((cycle / 0.18) * Math.PI);
+      const dropSin = Math.sin((cycle / 0.18) * Math.PI);
+      const dropEnv = dropSin * dropSin;
       ctx.fillStyle = hexAlpha(pal.celestialCore, dropEnv * 0.72);
       ctx.beginPath();
-      ctx.arc(rx, ry - Math.sin((cycle / 0.18) * Math.PI) * 16, 2.2, 0, Math.PI * 2);
+      ctx.arc(rx, ry - dropSin * 16, 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
   }

@@ -590,13 +590,15 @@ function drawStarfield(
 ): void {
   ctx.save();
   // Batch stars into 2 simple buckets (warm + cool) for blazing fast CPU Skia rendering
+  // Padded wrap span (W + 24, offset -12) guarantees stars wrap 100% off-screen (zero edge pop!)
+  const starSpan = W + 24;
   ctx.fillStyle = `rgba(255, 240, 200, ${(0.82 * alphaScale).toFixed(3)})`;
   ctx.beginPath();
   for (let i = 0; i < STARS.length; i++) {
     const s = STARS[i];
     if (!s.warm || s.y > maxY) continue;
     const tw = 0.55 + 0.45 * Math.sin(tSec * s.speed + s.phase);
-    const sx = ((s.x + parallaxX) % W + W) % W;
+    const sx = (((s.x + parallaxX) % starSpan + starSpan) % starSpan) - 12;
     const rr = s.r * (0.65 + 0.45 * tw);
     ctx.moveTo(sx + rr, s.y);
     ctx.arc(sx, s.y, rr, 0, Math.PI * 2);
@@ -609,7 +611,7 @@ function drawStarfield(
     const s = STARS[i];
     if (s.warm || s.y > maxY) continue;
     const tw = 0.55 + 0.45 * Math.sin(tSec * s.speed + s.phase);
-    const sx = ((s.x + parallaxX) % W + W) % W;
+    const sx = (((s.x + parallaxX) % starSpan + starSpan) % starSpan) - 12;
     const rr = s.r * (0.65 + 0.45 * tw);
     ctx.moveTo(sx + rr, s.y);
     ctx.arc(sx, s.y, rr, 0, Math.PI * 2);

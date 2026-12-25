@@ -37,6 +37,7 @@ import {
   applyTargetIKAndProsodyToRig,
   buildWalkPoseRig,
   computeSkeleton,
+  evaluateActingCueSheetAt,
   POSE_STAND_IDLE,
   renderRealActionScene,
   type RealActionId,
@@ -59,6 +60,7 @@ import { ALL_KIDS_CINEMA_CAMERA_MOVES } from "../kids-cinema-types";
 import {
   drawNumberedOrbsArc,
   drawSabrSafarCarAndWetRoad,
+  drawSafiPainterlyMistFloor,
   drawSpiralSinToGoldRibbon,
 } from "../safideen-luxury-shaders";
 import {
@@ -2895,6 +2897,192 @@ async function run() {
 
     console.log(
       `  • Pack 3 C2 waves (kufic=${kuficMax.toFixed(2)}, cairn=${cairnMax.toFixed(2)}), Nur train/water wraps (worst=${worstNurWrapName}:${worstNurWrap.toFixed(2)}), 2.5D cloud-parting (${rainMaxDiff21.toFixed(2)}), MG walk (${mgWalkMax.toFixed(2)}) & Shaykh3D C2 lift verified ... OK`,
+    );
+  }
+
+  // 22. Verify C2 Real-Action posture/cue-sheet kinematics, Matter.js Catmull-Rom subframe splines,
+  //     Safideen mist zero-teleport wrap, Motion-Graphics river/skyline zero-pop wraps, and Remotion/Sabr/Nur/Noor C2/C∞ curves
+  {
+    // 22a. applyTargetIKAndProsodyToRig smooth floor-posture transition (0% 1-frame snap across torsoLean=1.05 & pelvisDrop=38!)
+    let prevLean = 0;
+    let prevElbow = 0;
+    let maxLeanStep = 0;
+    let maxElbowStep = 0;
+    for (let i = 0; i <= 120; i++) {
+      const u = i / 120;
+      const baseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.75 + u * 0.60, // crosses 1.05 smoothly
+        pelvisDrop: 24 + u * 28, // crosses 38 smoothly
+      };
+      const out = applyTargetIKAndProsodyToRig({
+        baseRig,
+        x: 540,
+        groundY: 1320,
+        rawScale: 1.0,
+        facing: 1,
+        prosody: { rmsEnergy01: 0.8, syllableAccent01: 0.9, windBoost01: 0.25 },
+        tSec: 1.0,
+      });
+      if (i > 0) {
+        maxLeanStep = Math.max(maxLeanStep, Math.abs(out.torsoLean - prevLean));
+        maxElbowStep = Math.max(maxElbowStep, Math.abs(out.rElbow - prevElbow));
+      }
+      prevLean = out.torsoLean;
+      prevElbow = out.rElbow;
+    }
+    assert.ok(maxLeanStep < 0.012, `Expected C2 smooth floor-posture lean transition (< 0.012 rad/step), got ${maxLeanStep.toFixed(5)}`);
+    assert.ok(maxElbowStep < 0.015, `Expected C2 smooth floor-posture elbow transition (< 0.015 rad/step), got ${maxElbowStep.toFixed(5)}`);
+
+    // 22b. evaluateActingCueSheetAt C2 pose & gaze blending (0% linear hard-stop & 0% Math.max(0.45) gaze kink!)
+    const testCueSheet: any = {
+      startSec: 0,
+      endSec: 3.0,
+      entryX: 540,
+      entryDepth: 0.5,
+      facing: 1,
+      actorBeats: [
+        {
+          startSec: 0,
+          endSec: 1.5,
+          kind: "raise_dua",
+          targetX: 540,
+          targetDepth: 0.5,
+          gazeTarget: { x: 640, y: 780 },
+        },
+        {
+          startSec: 1.5,
+          endSec: 3.0,
+          kind: "shatter_chains",
+          targetX: 540,
+          targetDepth: 0.5,
+          gazeTarget: { x: 640, y: 820 },
+        },
+      ],
+    };
+    let prevGaze: number | null = null;
+    let prevGazeV: number | null = null;
+    let maxGazeJerk = 0;
+    let prevSh: number | null = null;
+    let prevShV: number | null = null;
+    let maxShJerk = 0;
+    for (let f = 0; f <= 180; f++) {
+      const ev = evaluateActingCueSheetAt(testCueSheet, f / 60);
+      const gb = ev.gazeTarget?.blend01 ?? 0;
+      assert.ok(gb >= 0.45 && gb <= 1.0, `Expected gaze blend in [0.45, 1.0], got ${gb}`);
+      if (prevGaze !== null) {
+        const gv = gb - prevGaze;
+        if (prevGazeV !== null) maxGazeJerk = Math.max(maxGazeJerk, Math.abs(gv - prevGazeV));
+        prevGazeV = gv;
+      }
+      prevGaze = gb;
+      if (prevSh !== null) {
+        const sv = ev.rig.rShoulder - prevSh;
+        if (prevShV !== null) maxShJerk = Math.max(maxShJerk, Math.abs(sv - prevShV));
+        prevShV = sv;
+      }
+      prevSh = ev.rig.rShoulder;
+    }
+    assert.ok(maxGazeJerk < 0.012, `Expected C2 gaze blend without boundary/floor kink (< 0.012), got ${maxGazeJerk.toFixed(5)}`);
+    assert.ok(maxShJerk < 0.025, `Expected C2 beat pose shoulder blending (< 0.025 rad/frame^2), got ${maxShJerk.toFixed(5)}`);
+
+    // 22c. Matter.js Catmull-Rom C1 subframe continuity across 240fps substeps & periodic 6s lantern seam
+    let prevLeaf: { x: number; y: number; angle: number } | null = null;
+    let prevLeafV: { x: number; y: number } | null = null;
+    let maxLeafSubAccel = 0;
+    for (let s = 0; s <= 480; s++) {
+      const pt = sampleFallingLeafPhysics({
+        originX: 300, originY: 420, targetX: 620, targetY: 1120, progress01: s / 480, seed: 19,
+      });
+      if (prevLeaf) {
+        const vx = pt.x - prevLeaf.x;
+        const vy = pt.y - prevLeaf.y;
+        if (prevLeafV) maxLeafSubAccel = Math.max(maxLeafSubAccel, Math.hypot(vx - prevLeafV.x, vy - prevLeafV.y));
+        prevLeafV = { x: vx, y: vy };
+      }
+      prevLeaf = pt;
+    }
+    assert.ok(maxLeafSubAccel < 0.35, `Expected C1 Catmull-Rom leaf subframe continuity (< 0.35), got ${maxLeafSubAccel.toFixed(4)}`);
+
+    const lanternBefore = samplePendulumLanternAngles(3, 0.5, 5.995);
+    const lanternAt = samplePendulumLanternAngles(3, 0.5, 6.0);
+    const lanternAfter = samplePendulumLanternAngles(3, 0.5, 6.005);
+    const lanternSeamCurv = Math.max(
+      ...lanternAt.map((a, i) => Math.abs((lanternAfter[i] - a) - (a - lanternBefore[i]))),
+    );
+    assert.ok(lanternSeamCurv < 0.004, `Expected C1 periodic Catmull-Rom lantern wrap (< 0.004 rad), got ${lanternSeamCurv.toFixed(5)}`);
+
+    // 22d. Safideen mist floor 60fps continuity (zero 1258px teleport on cloud #13)
+    let prevMist: Uint8ClampedArray | null = null;
+    let maxMistDiff = 0;
+    for (let f = 0; f <= 120; f++) {
+      ctx.fillStyle = "#080B12";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawSafiPainterlyMistFloor(ctx, 1340, f / 30, "warm_gold_mist");
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      if (prevMist) maxMistDiff = Math.max(maxMistDiff, meanAbsDiff(prevMist, cur));
+      prevMist = cur;
+    }
+    assert.ok(maxMistDiff < 0.9, `Expected zero-teleport Safideen mist floor (< 0.9), got ${maxMistDiff.toFixed(3)}`);
+
+    // 22e. Motion-Graphics river valley & mosque courtyard wrap-free 60fps renders
+    const mgPal22 = Object.values(MOTION_PALETTES)[0];
+    const mgScene22: any = {
+      index: 0,
+      startSec: 0,
+      endSec: 3.0,
+      durationSec: 3.0,
+      spokenText: "Реката и джамията",
+      template: "cinematic_ai_scene",
+      paletteId: mgPal22.id,
+      headline: "Светлина",
+      subline: "Търпение",
+      cameraMove: "static",
+      transitionIn: "cut",
+    };
+    let maxBgWrapDiff = 0;
+    for (const wId of ["mountain_river_valley", "mosque_courtyard_night"] as const) {
+      let prevBg: Uint8ClampedArray | null = null;
+      for (let f = 0; f <= 60; f++) {
+        ctx.fillStyle = "#070B14";
+        ctx.fillRect(0, 0, 1080, 1920);
+        drawComposed25DBlueprint(
+          ctx,
+          mgScene22,
+          { world: wId, actor: "none", motionStyle: "gentle_drift" } as any,
+          f / 60,
+          mgPal22,
+        );
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+        if (prevBg) maxBgWrapDiff = Math.max(maxBgWrapDiff, meanAbsDiff(prevBg, cur));
+        prevBg = cur;
+      }
+    }
+    assert.ok(maxBgWrapDiff < 1.8, `Expected wrap-free mountain_river_valley & mosque_courtyard_night (< 1.8), got ${maxBgWrapDiff.toFixed(2)}`);
+
+    // 22f. Source-level invariants across Remotion PBR/Herk/Typography, Sabr/Nur C2 easing & Noor C∞ envelopes
+    const pbrSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    const herkSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+    const typoSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    const liveApiSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-2d-live-api.ts"), "utf8");
+    const nurCodegenSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/nur-pazar-live-codegen.ts"), "utf8");
+    const livingSrc = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-2d-living-worlds.ts"), "utf8");
+    assert.ok(pbrSrc.includes("fadeSin * fadeSin") && !pbrSrc.includes("Math.max(0.01, fade)"), "PhotorealPbrWorlds dust motes must use C∞ sin² fade");
+    assert.ok(herkSrc.includes("Math.round(fps * 0.18)") && !herkSrc.includes("litSmooth > 0.5 ?"), "HerkMotionCards must be fps-invariant with 0% badge color snap");
+    assert.ok(typoSrc.includes("smoothRelease * endSpring"), "Blender3DTypography must match fast-word release spring value at endSec");
+    assert.ok(!liveApiSrc.includes("4 * x * x * x"), "sabr-2d-live-api easeInOutCubic must be C2 quintic");
+    assert.ok(!nurCodegenSrc.includes("4 * x * x * x"), "nur-pazar-live-codegen easeInOut must be C2 quintic");
+    assert.ok(
+      !livingSrc.includes("4 * x * x * x") &&
+        livingSrc.includes("bellySin * bellySin") &&
+        !livingSrc.includes("1 - Math.abs(u - 0.5)"),
+      "sabr-2d-living-worlds must use C2 quintic & C∞ sand spread",
+    );
+
+    console.log(
+      `  • Real-Action C2 posture/gaze (lean=${maxLeanStep.toFixed(4)}, gazeJerk=${maxGazeJerk.toFixed(4)}), Matter.js Catmull-Rom (leaf=${maxLeafSubAccel.toFixed(4)}, lanternSeam=${lanternSeamCurv.toFixed(5)}), Safideen mist (${maxMistDiff.toFixed(3)}), MG river/skyline (${maxBgWrapDiff.toFixed(2)}) & Remotion/Sabr/Nur/Noor C2/C∞ invariants verified ... OK`,
     );
   }
 

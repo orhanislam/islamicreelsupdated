@@ -3559,7 +3559,7 @@ function drawLive25DAnimatedWorld(
     const scrollX = (tSec * 18) % 540;
     ctx.save();
     ctx.fillStyle = palette.isLight ? "rgba(16,42,36,0.16)" : "rgba(6,16,28,0.68)";
-    for (let rep = -1; rep <= 3; rep++) {
+    for (let rep = -1; rep <= 4; rep++) {
       const ox = rep * 540 - scrollX;
       // Central dome
       ctx.beginPath();
@@ -3641,10 +3641,14 @@ function drawLive25DAnimatedWorld(
     ctx.save();
     ctx.strokeStyle = palette.accent;
     ctx.lineCap = "round";
+    const riverSpan = W + 440;
     for (let r = 0; r < 9; r++) {
       const ry = 1350 + r * 36;
-      const flowX = ((tSec * (70 + r * 14) + r * 140) % (W + 260)) - 130;
-      ctx.globalAlpha = 0.22 - r * 0.015;
+      const u = ((((tSec * (70 + r * 14) + r * 140) % riverSpan) + riverSpan) % riverSpan) / riverSpan;
+      const flowX = u * riverSpan - 220;
+      const edgeSin = Math.sin(u * Math.PI);
+      const edgeFade = edgeSin * edgeSin;
+      ctx.globalAlpha = (0.22 - r * 0.015) * edgeFade;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(flowX, ry);

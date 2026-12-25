@@ -46,7 +46,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
   );
   const fadeOut = rawFadeOut * rawFadeOut * rawFadeOut * (rawFadeOut * (rawFadeOut * 6 - 15) + 10);
 
-  const cardOpacity = Math.min(enter, fadeOut);
+  const cardOpacity = Math.min(1, Math.max(0, enter)) * fadeOut;
   const translateY = interpolate(enter, [0, 1], [38, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) - (1 - fadeOut) * 16;
   const videoProg = Math.min(1, Math.max(0, globalFrame / Math.max(1, totalFrames)));
 
@@ -154,7 +154,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
 
         {beat.herkCard === "comparison_split" && (() => {
           const leftEnter = spring({ frame: localFrame, fps, config: { damping: 16, stiffness: 125, mass: 0.9 } });
-          const rightEnter = spring({ frame: Math.max(0, localFrame - 6), fps, config: { damping: 14, stiffness: 130, mass: 0.85 } });
+          const rightEnter = spring({ frame: Math.max(0, localFrame - Math.round(fps * 0.18)), fps, config: { damping: 14, stiffness: 130, mass: 0.85 } });
           const leftTilt = interpolate(leftEnter, [0, 1], [-4.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
           const rightTilt = interpolate(rightEnter, [0, 1], [5.0, 1.4], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
           return (
@@ -168,7 +168,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   border: "1.5px solid rgba(255,255,255,0.22)",
                   backdropFilter: "blur(14px)",
                   textAlign: "center",
-                  opacity: leftEnter,
+                  opacity: Math.min(1, Math.max(0, leftEnter)),
                   transform: `translateY(${interpolate(leftEnter, [0, 1], [26, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px) rotate(${leftTilt}deg)`,
                 }}
               >
@@ -189,7 +189,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   boxShadow: `0 0 30px ${palette.accentGlow}`,
                   backdropFilter: "blur(14px)",
                   textAlign: "center",
-                  opacity: rightEnter,
+                  opacity: Math.min(1, Math.max(0, rightEnter)),
                   transform: `translateY(${interpolate(rightEnter, [0, 1], [32, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px) rotate(${rightTilt}deg) scale(${interpolate(rightEnter, [0, 1], [0.94, 1.02], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
                 }}
               >
@@ -286,7 +286,22 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                     <span
                       style={{
                         position: "relative",
-                        color: litSmooth > 0.5 ? "#071014" : palette.textPrimary,
+                        color: palette.textPrimary,
+                        opacity: 1 - litSmooth,
+                      }}
+                    >
+                      {i + 1}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        color: "#071014",
+                        opacity: litSmooth,
                       }}
                     >
                       {i + 1}

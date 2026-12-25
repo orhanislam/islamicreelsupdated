@@ -641,7 +641,8 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
           const prog = cyc / 0.45;
           const sx = 180 + st * 260 + prog * 340;
           const sy = 360 + st * 110 + prog * 155;
-          const starEnv = Math.sin(prog * Math.PI) * (1 - prog * 0.35);
+          const starSin = Math.sin(prog * Math.PI);
+          const starEnv = starSin * starSin * (1 - prog * 0.35);
           const grad = ctx.createLinearGradient(sx - 95, sy - 44, sx, sy);
           grad.addColorStop(0, "rgba(0,0,0,0)");
           grad.addColorStop(1, hexAlpha("#FEF9C3", starEnv * (0.75 + starCue * 0.25)));
@@ -1140,7 +1141,8 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         const rx = cx + 80 + (r - 2) * 85;
         const ry = hy + 210 + (r % 3) * 65;
         const rad = 25 + cyc * (85 + waterCue * 35);
-        const ripFade = Math.sin(cyc * Math.PI) * (1 - cyc * 0.35);
+        const ripSin = Math.sin(cyc * Math.PI);
+        const ripFade = ripSin * ripSin * (1 - cyc * 0.35);
         ctx.strokeStyle = hexAlpha(pal.specularHighlight, ripFade * (0.38 + waterCue * 0.35));
         ctx.lineWidth = 1.8;
         ctx.beginPath();
@@ -1383,7 +1385,8 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         const u = (((w * 193 + tSec * 155) % ribbonSpan) + ribbonSpan) % ribbonSpan / ribbonSpan;
         const wx = u * ribbonSpan - 120;
         const wy = hy + 45 + (w % 5) * 78 + Math.sin(tSec * 2.5 + w) * 12;
-        const edgeAlpha = Math.sin(u * Math.PI);
+        const edgeSin = Math.sin(u * Math.PI);
+        const edgeAlpha = edgeSin * edgeSin;
         const ribbonLen = 96 + windCue * 38;
         ctx.strokeStyle = hexAlpha(
           "#FEF3C7",

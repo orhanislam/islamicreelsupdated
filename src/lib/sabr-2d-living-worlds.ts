@@ -92,9 +92,10 @@ function smoothstep(t: number): number {
   return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
+/** C2 quintic smootherstep (eliminates piecewise cubic jerk discontinuity at t=0.5) */
 function easeInOutCubic(t: number): number {
   const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 function easeOutCubic(t: number): number {
@@ -653,7 +654,9 @@ export function drawWorldHourglassSanctuary(
     const u = ((g.phase + tSec * g.speed) % 1 + 1) % 1;
     // Quadratic fall (y = 0.5 g t^2) for authentic gravity acceleration!
     const fallY = waistY + u * u * streamLen;
-    const spread = (1 - Math.abs(u - 0.5) * 0.4) * g.xSpread * (0.35 + u * 0.75);
+    // C∞ smooth sand stream belly (replaces C0 Math.abs(u - 0.5) V-cusp at u=0.5!)
+    const bellySin = Math.sin(u * Math.PI);
+    const spread = (0.8 + 0.2 * bellySin * bellySin) * g.xSpread * (0.35 + u * 0.75);
     const gx = hx + spread;
     const grainEnv = smoothstep(u / 0.08) * (1 - smoothstep((u - 0.90) / 0.10));
     ctx.fillStyle = g.bright ? "#FFF7D1" : "#E5AE44";

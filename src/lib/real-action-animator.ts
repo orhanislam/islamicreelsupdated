@@ -447,9 +447,15 @@ function easeOutCubic(t: number): number {
   const u = 1 - clamp01(t);
   return 1 - u * u * u;
 }
+/** C2 quintic smootherstep (f'=f''=0 at 0 & 1; zero acceleration jerk jump at 0.5) */
 function easeInOutCubic(t: number): number {
   const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return x * x * x * (x * (x * 6 - 15) + 10);
+}
+/** C∞ smooth bell envelope (0 and zero derivative at 0 & 1, peak 1 at 0.5) */
+function smoothBell(t: number): number {
+  const s = Math.sin(clamp01(t) * Math.PI);
+  return s * s;
 }
 function easeOutBack(t: number): number {
   const x = clamp01(t);
@@ -1077,7 +1083,10 @@ export function applyTargetIKAndProsodyToRig(params: {
     const accent = clamp01(params.prosody.syllableAccent01 ?? 0);
     const wind = clamp01(params.prosody.windBoost01 ?? 0.2);
     const breathRad = params.prosody.breathPhaseRad ?? t * 2.1;
-    const isFloorPosture = rig.torsoLean > 1.05 || rig.pelvisDrop > 38;
+    // C2 smooth upright posture & accent weights (eliminates 1-frame snap when leaning into ruku/sujood!)
+    const uprightWeight =
+      smoothstep((1.14 - rig.torsoLean) / 0.24) * smoothstep((44 - rig.pelvisDrop) / 14);
+    const accentWeight = smoothstep((accent - 0.02) / 0.08);
 
     rig.breath = (rig.breath || 0) + Math.sin(breathRad) * (params.prosody.isPause ? 2.4 : 1.5);
     rig.robeTrail =
@@ -1086,11 +1095,13 @@ export function applyTargetIKAndProsodyToRig(params: {
       Math.sin(t * (3.8 + wind * 4.5)) * (0.04 + wind * 0.14);
     rig.robeFlare = Math.min(0.68, (rig.robeFlare || 0.12) + wind * 0.26);
 
-    if (!isFloorPosture && accent > 0.04 && !params.ikTarget) {
-      // Natural rhetorical cadence on spoken syllable accents
-      rig.torsoLean += accent * 0.048;
-      rig.rElbow = Math.min(2.1, rig.rElbow + accent * 0.14);
-      rig.rShoulder += accent * 0.065;
+    const cadenceGain = uprightWeight * accentWeight;
+    if (cadenceGain > 0.001 && !params.ikTarget) {
+      // Natural rhetorical cadence on spoken syllable accents with zero posture-boundary pop
+      const effAccent = accent * cadenceGain;
+      rig.torsoLean += effAccent * 0.048;
+      rig.rElbow = Math.min(2.1, rig.rElbow + effAccent * 0.14);
+      rig.rShoulder += effAccent * 0.065;
     }
   }
 
@@ -1161,27 +1172,29 @@ function mapBeatKindToBasePoseRig(kind: string, walkPhase: number, beatProgress0
     case "carry_heavy_burden":
       return buildWalkPoseRig(walkPhase * 0.7, { speed: 0.75, hunched: true });
     case "raise_dua":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_DUA_RAISED, clamp01(beatProgress01 * 1.45));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_DUA_RAISED, smoothstep(beatProgress01 * 1.45));
     case "bow_ruku":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_RUKU_BOW, clamp01(beatProgress01 * 1.4));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_RUKU_BOW, smoothstep(beatProgress01 * 1.4));
     case "prostrate_sujood":
-      return blendPoseRig(POSE_RUKU_BOW, POSE_SUJOOD, clamp01(beatProgress01 * 1.35));
+      return blendPoseRig(POSE_RUKU_BOW, POSE_SUJOOD, smoothstep(beatProgress01 * 1.35));
     case "open_mushaf":
       return POSE_SIT_READ;
     case "ik_hand_give":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, clamp01(beatProgress01 * 1.5));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_GIVE_HANDOFF, smoothstep(beatProgress01 * 1.5));
     case "ik_catch_leaf":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_RECEIVE_GRATEFUL, clamp01(beatProgress01 * 1.5));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_RECEIVE_GRATEFUL, smoothstep(beatProgress01 * 1.5));
     case "ik_reach_prop":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_PUSH_OPEN_DOOR, clamp01(beatProgress01 * 1.4));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_PUSH_OPEN_DOOR, smoothstep(beatProgress01 * 1.4));
     case "brace_shield":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_SHIELD_BRACE, clamp01(beatProgress01 * 1.6));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_SHIELD_BRACE, smoothstep(beatProgress01 * 1.6));
     case "shatter_chains":
-      return beatProgress01 < 0.36
-        ? POSE_CHAIN_STRAIN
-        : blendPoseRig(POSE_CHAIN_STRAIN, POSE_VICTORY_FREE, clamp01((beatProgress01 - 0.36) / 0.48));
+      return blendPoseRig(
+        POSE_CHAIN_STRAIN,
+        POSE_VICTORY_FREE,
+        smoothstep((beatProgress01 - 0.36) / 0.48),
+      );
     case "touch_heart_sakina":
-      return blendPoseRig(POSE_STAND_IDLE, POSE_HEART_HANDS, clamp01(beatProgress01 * 1.4));
+      return blendPoseRig(POSE_STAND_IDLE, POSE_HEART_HANDS, smoothstep(beatProgress01 * 1.4));
     case "gaze_sky":
       return { ...POSE_STAND_IDLE, headTilt: -0.28, torsoLean: -0.04 };
     case "gaze_earth":
@@ -1262,14 +1275,31 @@ export function evaluateActingCueSheetAt(
       : mapBeatKindToBasePoseRig(cur.kind, walkPhase, smoothP);
 
   let finalRig = curRig;
-  if (prev && tSecGlobal >= cur.startSec && tSecGlobal - cur.startSec < 0.26) {
-    const crossU = clamp01((tSecGlobal - cur.startSec) / 0.26);
+  const inCrossfade = Boolean(prev && tSecGlobal >= cur.startSec && tSecGlobal - cur.startSec < 0.26);
+  const crossSmooth = inCrossfade ? smoothstep(clamp01((tSecGlobal - cur.startSec) / 0.26)) : 1;
+  if (inCrossfade && prev) {
     const prevRig = mapBeatKindToBasePoseRig(prev.kind, walkPhase, 1);
-    finalRig = blendPoseRig(prevRig, curRig, smoothstep(crossU));
+    finalRig = blendPoseRig(prevRig, curRig, crossSmooth);
   }
 
-  // Bell-shaped C2 IK envelope: rises smoothly on trigger word (`0 -> 0.26`) and eases gently at tail!
-  const ikEnv = smoothstep(localP / 0.26) * (1 - smoothstep((localP - 0.86) / 0.14) * 0.35);
+  // Bell-shaped C2 IK envelope: rises smoothly on trigger word (`0 -> 0.26`) and decays cleanly to 0 before next beat handoff (0% boundary snap!)
+  const hasNextBeat = idx < beats.length - 1;
+  const tailDecay = hasNextBeat ? 1.0 : 0.35;
+  const ikEnv = smoothstep(localP / 0.26) * (1 - smoothstep((localP - 0.80) / 0.20) * tailDecay);
+
+  const gazeTarget = cur.gazeTarget
+    ? {
+        x:
+          inCrossfade && prev?.gazeTarget
+            ? lerp(prev.gazeTarget.x, cur.gazeTarget.x, crossSmooth)
+            : cur.gazeTarget.x,
+        y:
+          inCrossfade && prev?.gazeTarget
+            ? lerp(prev.gazeTarget.y, cur.gazeTarget.y, crossSmooth)
+            : cur.gazeTarget.y,
+        blend01: lerp(0.45, 1.0, ikEnv),
+      }
+    : undefined;
 
   return {
     x: curX,
@@ -1285,13 +1315,7 @@ export function evaluateActingCueSheetAt(
           blend01: ikEnv,
         }
       : undefined,
-    gazeTarget: cur.gazeTarget
-      ? {
-          x: cur.gazeTarget.x,
-          y: cur.gazeTarget.y,
-          blend01: Math.max(0.45, ikEnv),
-        }
-      : undefined,
+    gazeTarget,
   };
 }
 
@@ -2312,7 +2336,7 @@ export function drawOpenTurningBook(
   const turnGate = easeInOutCubic(clamp01((op - 0.50) / 0.16));
   if (turnGate > 0.005) {
     const flip = ((turnCycle % 1) + 1) % 1;
-    const flipEnv = Math.sin(flip * Math.PI);
+    const flipEnv = smoothBell(flip);
     const ang = lerp(-0.15, Math.PI + 0.15, easeInOutCubic(flip));
     const px = Math.cos(ang) * spread * 0.85;
     const py = -36 - Math.sin(ang) * 44;
@@ -2706,7 +2730,7 @@ export function drawWaterFountainBasin(
       const dx = cx + spread * f;
       const dy = groundY - 114 - Math.sin(f * Math.PI) * (58 + (i % 3) * 24) * splashIntensity;
       ctx.fillStyle = i % 2 === 0 ? "#E0F2FE" : pal.accent;
-      ctx.globalAlpha = alpha * Math.sin(f * Math.PI) * 0.9;
+      ctx.globalAlpha = alpha * smoothBell(f) * 0.9;
       ctx.beginPath();
       ctx.arc(dx, dy, 3.2 + (i % 3) * 1.4, 0, Math.PI * 2);
       ctx.fill();
@@ -2930,7 +2954,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
           const ox = midHandX + Math.sin(f * 5 + i * 1.4) * (24 + f * 48);
           const oy = midHandY - 8 - f * 290;
           ctx.fillStyle = i % 2 === 0 ? pal.accent : "#FFFDF0";
-          ctx.globalAlpha = Math.sin(f * Math.PI) * duaGlow * sceneAlpha * 0.9;
+          ctx.globalAlpha = smoothBell(f) * duaGlow * sceneAlpha * 0.9;
           ctx.beginPath();
           ctx.arc(ox, oy, 3 + (1 - f) * 4.2, 0, Math.PI * 2);
           ctx.fill();
@@ -3027,7 +3051,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
           const sx = (gx + skRec.rHand.x) * 0.5 + Math.sin(f * 6 + s * 1.3) * (35 + f * 55);
           const sy = gy - 15 - f * 250;
           ctx.fillStyle = s % 2 === 0 ? pal.accent : pal.accentSecondary;
-          ctx.globalAlpha = Math.sin(f * Math.PI) * mul * sceneAlpha * 0.92;
+          ctx.globalAlpha = smoothBell(f) * mul * sceneAlpha * 0.92;
           ctx.beginPath();
           ctx.arc(sx, sy, 3.5 + (s % 3) * 1.4, 0, Math.PI * 2);
           ctx.fill();
@@ -3876,7 +3900,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
         const wx = lerp(skSp.head.x + 36, skLs.head.x - 36, f);
         const wy = lerp(skSp.head.y + 8, skLs.chest.y - 12, f) - Math.sin(f * Math.PI) * 32;
         ctx.fillStyle = i % 2 === 0 ? pal.accent : pal.accentSecondary;
-        ctx.globalAlpha = Math.sin(f * Math.PI) * sceneAlpha * 0.88;
+        ctx.globalAlpha = smoothBell(f) * sceneAlpha * 0.88;
         ctx.beginPath();
         ctx.arc(wx, wy, 4.5 + Math.sin(f * Math.PI) * 3.5, 0, Math.PI * 2);
         ctx.fill();
@@ -4023,7 +4047,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
           const ox = sk.head.x + 48 + f * 170 + Math.sin(f * 6 + i) * 18;
           const oy = sk.head.y - 10 - f * 220;
           ctx.fillStyle = i % 2 === 0 ? pal.accent : "#FFFDF0";
-          ctx.globalAlpha = Math.sin(f * Math.PI) * dhikrP * sceneAlpha * 0.92;
+          ctx.globalAlpha = smoothBell(f) * dhikrP * sceneAlpha * 0.92;
           ctx.beginPath();
           ctx.arc(ox, oy, 4.5 + (i % 3) * 1.5, 0, Math.PI * 2);
           ctx.fill();

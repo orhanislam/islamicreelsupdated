@@ -435,9 +435,10 @@ function easeOutCubic(v: number): number {
   return 1 - (1 - x) * (1 - x) * (1 - x);
 }
 
+/** C2 quintic smootherstep (zero acceleration jerk discontinuity at x=0.5) */
 function easeInOutCubic(v: number): number {
   const x = clamp01Num(v);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 function easeOutBackNum(v: number): number {
