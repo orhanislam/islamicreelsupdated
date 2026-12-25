@@ -176,8 +176,9 @@ export function drawNurCinemaPack2Scene(
       ctx.lineTo(i * 216, floorY);
       ctx.stroke();
     }
-    // Sleek silver-red high-speed express train gliding across background
-    const trainX = ((tSec * 420) % (W + 1100)) - 550;
+    // Sleek silver-red high-speed express train gliding across background (cleanly offscreen wrap span > W + 2*620px)
+    const trainSpan = W + 1360;
+    const trainX = (((tSec * 420) % trainSpan) + trainSpan) % trainSpan - 680;
     ctx.fillStyle = "#E2E8F0";
     ctx.beginPath();
     ctx.roundRect(trainX, floorY - 320, 620, 240, 32);

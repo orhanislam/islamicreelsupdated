@@ -2799,37 +2799,70 @@ def _spawn_single_3d_shaykh_actor(
         lantern.parent = el_r
         lantern.location = (0.0, -0.25, -0.02)
 
-        for f, prog in ((1, 0.0), (mid_f, 0.5), (end_f, 1.0)):
+        # 9 dense gait keyframes prevent Nyquist aliasing (3 keyframes at 0, 0.5, 1.0 evaluated sin(2π·prog) to 0 everywhere!)
+        walk_steps = 8
+        for k in range(walk_steps + 1):
+            prog = k / float(walk_steps)
+            f = max(1, int(round(1 + prog * max(1, end_f - 1))))
+            phase = prog * math.pi * 2.0
             step_y = (prog - 0.5) * 0.42
             dx = step_y * math.sin(rot_z_rad)
             dy = -step_y * math.cos(rot_z_rad)
-            rig.location = (root_loc[0] + dx, root_loc[1] + dy, root_loc[2] + abs(math.sin(prog * math.pi * 2.0)) * 0.025)
+            # C∞ double-frequency gait bounce (zero V-cusp discontinuity!)
+            bob_z = (0.5 - 0.5 * math.cos(phase * 2.0)) * 0.024
+            rig.location = (root_loc[0] + dx, root_loc[1] + dy, root_loc[2] + bob_z)
             rig.keyframe_insert("location", frame=f)
-            sw = math.sin(prog * math.pi * 2.0) * 14.0
+
+            # Organic torso forward pitch cadence, lateral weight roll & counter-yaw + head stabilization
+            torso_pitch = 3.5 + math.sin(phase * 2.0 - 0.35) * 1.4
+            torso_roll = math.sin(phase) * 2.1
+            torso_yaw = -math.sin(phase) * 3.8
+            torso_piv.rotation_euler = (math.radians(torso_pitch), math.radians(torso_roll), math.radians(torso_yaw))
+            torso_piv.keyframe_insert("rotation_euler", frame=f)
+
+            head_piv.rotation_euler = (
+                math.radians(-math.sin(phase * 2.0 - 0.35) * 1.0),
+                math.radians(-torso_roll * 0.45),
+                math.radians(-torso_yaw * 0.55),
+            )
+            head_piv.keyframe_insert("rotation_euler", frame=f)
+
+            sw = math.sin(phase) * 15.0
+            el_lag = 18.0 + (0.5 + 0.5 * math.sin(phase - 0.55)) * 12.0
             sh_l.rotation_euler = (math.radians(sw), 0.0, 0.0)
             sh_l.keyframe_insert("rotation_euler", frame=f)
-            el_l.rotation_euler = (math.radians(22.0), 0.0, 0.0)
+            el_l.rotation_euler = (math.radians(el_lag), 0.0, 0.0)
             el_l.keyframe_insert("rotation_euler", frame=f)
-            sh_r.rotation_euler = (math.radians(-32.0 + sw * 0.25), 0.0, 0.0)
+
+            sh_r.rotation_euler = (math.radians(-32.0 + sw * 0.22), 0.0, 0.0)
             sh_r.keyframe_insert("rotation_euler", frame=f)
-            el_r.rotation_euler = (math.radians(24.0), 0.0, 0.0)
+            el_r.rotation_euler = (math.radians(24.0 - math.sin(phase - 0.35) * 3.5), 0.0, 0.0)
             el_r.keyframe_insert("rotation_euler", frame=f)
-            lantern.rotation_euler = (math.radians(24.0), 0.0, 0.0)
+
+            # Inertially phase-lagged brass lantern pendulum swing
+            lantern_swing = 24.0 + math.sin(phase - 0.65) * 11.5
+            lantern.rotation_euler = (math.radians(lantern_swing), math.radians(math.cos(phase - 0.5) * 3.5), 0.0)
             lantern.keyframe_insert("rotation_euler", frame=f)
 
     else:
-        # "greet" / two brothers peaceful salam posture
-        for f, prog in ((1, 0.0), (mid_f, 0.5), (end_f, 1.0)):
-            bow = 8.0 * math.sin(prog * math.pi)
+        # "greet" / two brothers peaceful salam posture (5 smooth C2 bell keyframes with warm head nod)
+        greet_steps = 4
+        for k in range(greet_steps + 1):
+            prog = k / float(greet_steps)
+            f = max(1, int(round(1 + prog * max(1, end_f - 1))))
+            bell = math.sin(prog * math.pi)
+            bow = 8.5 * bell * bell
             torso_piv.rotation_euler = (math.radians(bow), 0.0, 0.0)
             torso_piv.keyframe_insert("rotation_euler", frame=f)
+            head_piv.rotation_euler = (math.radians(bow * 0.65), 0.0, 0.0)
+            head_piv.keyframe_insert("rotation_euler", frame=f)
             sh_l.rotation_euler = (math.radians(-10.0), 0.0, math.radians(-8.0))
             sh_l.keyframe_insert("rotation_euler", frame=f)
             el_l.rotation_euler = (math.radians(16.0), 0.0, math.radians(-14.0))
             el_l.keyframe_insert("rotation_euler", frame=f)
             sh_r.rotation_euler = (math.radians(-34.0 - bow), 0.0, math.radians(-14.0))
             sh_r.keyframe_insert("rotation_euler", frame=f)
-            el_r.rotation_euler = (math.radians(-10.0), 0.0, math.radians(-22.0))
+            el_r.rotation_euler = (math.radians(-10.0 - bow * 0.4), 0.0, math.radians(-22.0))
             el_r.keyframe_insert("rotation_euler", frame=f)
 
 

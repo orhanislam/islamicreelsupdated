@@ -1456,7 +1456,7 @@ function buildActionPose(
       const settleBack = smootherstep(clamp01((beat - 0.72) / 0.24));
       const leanCycle = Math.sin(beat * Math.PI);
       const shoulderSettle = Math.sin(t * 1.45) * 0.028;
-      const subtleTap = Math.max(0, Math.sin(t * 2.2)) * 0.07;
+      const subtleTap = smootherstep(Math.max(0, Math.sin(t * 2.2))) * 0.07;
       const pelvisY = -(SHIN_LEN + FOOT_SOLE);
 
       pose = {

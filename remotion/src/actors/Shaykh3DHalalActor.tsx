@@ -178,11 +178,15 @@ export const Shaykh3DHalalActor: React.FC<Shaykh3DHalalActorProps> = ({
   // Organic secondary torso roll & yaw counter-rotation
   const torsoRoll = isWalking ? Math.sin(walkPhase) * 0.028 : Math.sin(tSec * 0.92) * 0.012;
   const torsoYaw = isWalking ? -Math.sin(walkPhase) * 0.055 : Math.sin(tSec * 0.7) * 0.018;
-  // Grounded C2 swing-phase foot lift & toe pitch (zero acceleration kink on heel-strike/toe-off!)
-  const leftSwing = isWalking ? Math.max(0, Math.cos(walkPhase)) : 0;
-  const rightSwing = isWalking ? Math.max(0, -Math.cos(walkPhase)) : 0;
-  const leftFootLift = smooth01(leftSwing) * 0.046;
-  const rightFootLift = smooth01(rightSwing) * 0.046;
+  // Grounded C2 quintic swing-phase foot lift & toe pitch (0 value, 0 velocity, 0 accel at heel-strike/toe-off!)
+  const smoother01 = (v: number) => {
+    const c = Math.max(0, Math.min(1, v));
+    return c * c * c * (c * (c * 6 - 15) + 10);
+  };
+  const leftSwing = isWalking ? smoother01(Math.cos(walkPhase)) : 0;
+  const rightSwing = isWalking ? smoother01(-Math.cos(walkPhase)) : 0;
+  const leftFootLift = leftSwing * 0.046;
+  const rightFootLift = rightSwing * 0.046;
   const leftFootPitch = isWalking ? -Math.cos(walkPhase) * 0.16 : 0;
   const rightFootPitch = isWalking ? Math.cos(walkPhase) * 0.16 : 0;
 
@@ -418,7 +422,7 @@ export const Shaykh3DHalalActor: React.FC<Shaykh3DHalalActorProps> = ({
           } else if (pose === "walk_give") {
             if (side === -1) {
               upperRotX = -0.12 + step * 1.45;
-              elbowFlexX = -0.26 - Math.max(0, step) * 0.45;
+              elbowFlexX = -0.26 - smoother01(step / 0.14) * 0.065;
               elbowYawY = 0.08;
             } else {
               const offerWave = 0.5 + 0.5 * Math.sin(tSec * 1.85);

@@ -1901,17 +1901,21 @@ function drawBelieverWalkingPath(ctx: any, _scene: MotionScenePlan, localT: numb
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Articulated 2-segment legs with natural knee bend & swing-phase heel lift
-  const leftSwing = Math.max(0, Math.cos(walkPh));
-  const rightSwing = Math.max(0, -Math.cos(walkPh));
+  // Articulated 2-segment legs with C2 quintic knee bend & swing-phase heel lift (0 heel-strike jerk)
+  const smootherHalf = (v: number) => {
+    const c = v <= 0 ? 0 : v >= 1 ? 1 : v;
+    return c * c * c * (c * (c * 6 - 15) + 10);
+  };
+  const leftSwing = smootherHalf(Math.cos(walkPh));
+  const rightSwing = smootherHalf(-Math.cos(walkPh));
   const lKneeX = -10 + stride * 14;
   const lKneeY = -22 - leftSwing * 5;
   const lFootX = -10 + stride * 24;
-  const lFootY = 6 - leftSwing * leftSwing * 8;
+  const lFootY = 6 - leftSwing * 8;
   const rKneeX = 10 - stride * 14;
   const rKneeY = -22 - rightSwing * 5;
   const rFootX = 10 - stride * 24;
-  const rFootY = 6 - rightSwing * rightSwing * 8;
+  const rFootY = 6 - rightSwing * 8;
 
   ctx.lineWidth = 14;
   ctx.beginPath();
@@ -3937,18 +3941,22 @@ function drawArticulated2DCharacter(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  // Articulated 2-segment Back & Front Legs with natural knee flex & swing heel lift
-  const backSwing = Math.max(0, -Math.cos(walkPhase)) * blend;
-  const frontSwing = Math.max(0, Math.cos(walkPhase)) * blend;
+  // Articulated 2-segment Back & Front Legs with C2 quintic knee flex & swing heel lift (0 heel-strike jerk)
+  const smootherHalf = (v: number) => {
+    const c = v <= 0 ? 0 : v >= 1 ? 1 : v;
+    return c * c * c * (c * (c * 6 - 15) + 10);
+  };
+  const backSwing = smootherHalf(-Math.cos(walkPhase)) * blend;
+  const frontSwing = smootherHalf(Math.cos(walkPhase)) * blend;
   const backKneeX = -6 - stride * 11 + backSwing * 6;
   const backKneeY = -28 - backSwing * 5;
   const backFootX = -6 - stride * 24;
-  const backFootY = -4 - backSwing * backSwing * 9;
+  const backFootY = -4 - backSwing * 9;
 
   const frontKneeX = 6 + stride * 11 + frontSwing * 6;
   const frontKneeY = -28 - frontSwing * 5;
   const frontFootX = 6 + stride * 24;
-  const frontFootY = -4 - frontSwing * frontSwing * 9;
+  const frontFootY = -4 - frontSwing * 9;
 
   ctx.lineWidth = 13;
   ctx.beginPath();
@@ -3984,12 +3992,13 @@ function drawArticulated2DCharacter(
   ctx.closePath();
   ctx.fill();
 
-  // Articulated 2-segment Front expressive arm with natural elbow articulation
+  // Articulated 2-segment Front expressive arm with C∞ elbow articulation
   const fUpper = 29;
   const fFore = 28;
   const fElbowX = 10 + torsoLean * 0.5 + Math.sin(armFrontAngle) * fUpper;
   const fElbowY = -124 + Math.cos(armFrontAngle) * fUpper;
-  const fForeAngle = armFrontAngle + 0.26 * Math.sin(clamp01(Math.abs(armFrontAngle) / 1.4) * Math.PI * 0.5 + 0.35);
+  const smoothArmMag = Math.hypot(armFrontAngle, 0.08);
+  const fForeAngle = armFrontAngle + 0.26 * Math.sin(clamp01(smoothArmMag / 1.4) * Math.PI * 0.5 + 0.35);
   const fHandX = fElbowX + Math.sin(fForeAngle) * fFore;
   const fHandY = fElbowY + Math.cos(fForeAngle) * fFore;
   ctx.lineWidth = 11;

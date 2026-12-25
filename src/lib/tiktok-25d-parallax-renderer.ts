@@ -709,11 +709,14 @@ function drawSimplexClouds(
   tSec: number,
   rig: ScrubbedRigState,
   density = 0.65,
-  partingGapAtLight = false,
+  partingGapAtLight: boolean | number = false,
 ) {
   const pal = beat.palette;
   const lx = beat.lightSource.x01 * W;
   const ly = beat.lightSource.y01 * H;
+  const partingStrength =
+    typeof partingGapAtLight === "number" ? clamp01(partingGapAtLight) : partingGapAtLight ? 1 : 0;
+  const cloudSpan = W + 860;
   ctx.save();
   for (let layer = 0; layer < 3; layer++) {
     const baseY = 185 + layer * 135;
@@ -727,21 +730,25 @@ function drawSimplexClouds(
           : oklchMix(pal.farHorizon, pal.nearArchitecture, 0.5);
 
     for (let i = -1; i < 9; i++) {
-      const cx = ((i * 175 + speed + layer * 65) % 1560) - 220 - parX;
+      const u = ((((i * 194 + speed + layer * 65 - parX) % cloudSpan) + cloudSpan) % cloudSpan) / cloudSpan;
+      const cx = u * cloudSpan - 430;
       const n = fbm2D(i * 0.7 + layer * 3.1, tSec * 0.05, 3);
       const cy = baseY + n * 44;
       let gapScale = 1;
-      if (partingGapAtLight) {
+      if (partingStrength > 0.001) {
         const dist = Math.hypot(cx - lx, (cy - ly) * 1.35);
-        gapScale = clamp01((dist - 95 * rig.reveal01) / 210);
+        const targetGap = clamp01((dist - 95 * rig.reveal01) / 210);
+        gapScale = 1 + (targetGap - 1) * partingStrength;
       }
-      if (gapScale < 0.08) continue;
+      const edgeFade = Math.sin(u * Math.PI);
+      const effAlpha = gapScale * edgeFade;
+      if (effAlpha < 0.005) continue;
 
-      const rad = (145 + (i % 3) * 48) * density * (0.65 + 0.35 * gapScale);
-      // Soft feathered volumetric cloud puffs (zero hard oval seams!)
+      const rad = (145 + (((i % 3) + 3) % 3) * 48) * density * (0.65 + 0.35 * gapScale);
+      // Soft feathered volumetric cloud puffs (zero hard oval seams & zero edge wrap teleport!)
       const puff = ctx.createRadialGradient(cx, cy - rad * 0.18, rad * 0.08, cx, cy, rad);
-      puff.addColorStop(0, hexAlpha(oklchMix(cloudFill, pal.specularHighlight, 0.22), 0.62 * gapScale));
-      puff.addColorStop(0.52, hexAlpha(cloudFill, 0.45 * gapScale));
+      puff.addColorStop(0, hexAlpha(oklchMix(cloudFill, pal.specularHighlight, 0.22), 0.62 * effAlpha));
+      puff.addColorStop(0.52, hexAlpha(cloudFill, 0.45 * effAlpha));
       puff.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = puff;
       ctx.save();
@@ -1298,19 +1305,28 @@ function renderSceneRainStormMercy(
 ) {
   const rainCue = cueEnvelope(beat.cues, "rain_burst", tSec);
   const lightCue = cueEnvelope(beat.cues, "light_bloom", tSec);
-  const parting = beat.weather === "parting_storm_sunbeam" || p > 0.58 || lightCue > 0.35;
+  const smoother01 = (v: number) => {
+    const c = clamp01(v);
+    return c * c * c * (c * (c * 6 - 15) + 10);
+  };
+  const parting01 = Math.max(
+    beat.weather === "parting_storm_sunbeam" ? 1 : 0,
+    smoother01((p - 0.48) / 0.22),
+    lightCue,
+  );
+  const parting = parting01 > 0.01;
   drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
   drawParallaxRidges(ctx, beat, rig, { mode: "mountains", seedOffset: 1.4 }, tSec);
-  drawSimplexClouds(ctx, beat, tSec, rig, 0.92, parting);
+  drawSimplexClouds(ctx, beat, tSec, rig, 0.92, parting01);
   if (parting) {
-    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, 0.34 + lightCue * 0.22);
+    drawVolumetricGodRays(ctx, beat, tSec, rig, 6, (0.34 + lightCue * 0.22) * parting01);
   }
   drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "wet_stone");
 
   // Swaying wind-bent olive tree silhouette in midground left
   const treeX = 185 - rig.camPanX * 0.55;
   const treeY = beat.horizonY + 18;
-  const windBend = 14 + rainCue * 8 + Math.sin(tSec * (3.1 + rainCue * 1.1)) * (9 + rainCue * 4);
+  const windBend = 14 + rainCue * 8 + Math.sin(tSec * 3.1) * (9 + rainCue * 4);
   ctx.save();
   ctx.strokeStyle = beat.palette.nearArchitecture;
   ctx.lineCap = "round";
@@ -1332,14 +1348,14 @@ function renderSceneRainStormMercy(
   drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig, 540, beat.horizonY + 68, 1.02);
 
   // 3 Depth Planes of Live Diagonal Rain Streaks + Expanding Wet Ground Ripples!
+  // Fixed streak counts + constant vertical fall speeds avoid discrete count pops & phase time-warps during rainCue swells!
   const pal = beat.palette;
   ctx.save();
-  const rainSpeedBoost = 1 + rainCue * 0.35;
-  const rainAlphaBoost = 1 + rainCue * 0.45;
+  const rainAlphaBoost = 1 + rainCue * 0.55;
   const rainPlanes = [
-    { count: 110 + Math.round(rainCue * 35), speed: 1250 * rainSpeedBoost, len: 34 + rainCue * 14, width: 1.1, alpha: Math.min(0.95, 0.22 * rainAlphaBoost) },
-    { count: 75 + Math.round(rainCue * 28), speed: 1780 * rainSpeedBoost, len: 56 + rainCue * 18, width: 1.8, alpha: Math.min(0.95, 0.42 * rainAlphaBoost) },
-    { count: 28 + Math.round(rainCue * 14), speed: 2350 * rainSpeedBoost, len: 88 + rainCue * 22, width: 2.6, alpha: Math.min(0.95, 0.58 * rainAlphaBoost) },
+    { count: 120, speed: 1280, len: 34 + rainCue * 18, width: 1.1, alpha: Math.min(0.95, 0.22 * rainAlphaBoost) },
+    { count: 84, speed: 1820, len: 56 + rainCue * 22, width: 1.8, alpha: Math.min(0.95, 0.42 * rainAlphaBoost) },
+    { count: 32, speed: 2380, len: 88 + rainCue * 26, width: 2.6, alpha: Math.min(0.95, 0.58 * rainAlphaBoost) },
   ];
   const slantX = -0.18;
   for (const rp of rainPlanes) {
@@ -1349,8 +1365,8 @@ function renderSceneRainStormMercy(
     for (let i = 0; i < rp.count; i++) {
       const seedX = (i * 293 + 67) % 1280;
       const seedY = (i * 419 + 113) % 1980;
-      const y = ((seedY + tSec * rp.speed) % 2040) - 80;
-      const x = ((seedX + y * slantX - rig.camPanX * 0.4) % 1240 + 1240) % 1240 - 80;
+      const y = ((((seedY + tSec * rp.speed) % 2100) + 2100) % 2100) - 100;
+      const x = ((((seedX + y * slantX - rig.camPanX * 0.4) % 1280) + 1280) % 1280) - 100;
       ctx.moveTo(x, y);
       ctx.lineTo(x + rp.len * slantX, y + rp.len);
     }
@@ -1692,14 +1708,16 @@ function renderSceneEpicHalalBattle(
   drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
   drawParallaxRidges(ctx, beat, rig, { mode: "canyon", seedOffset: 4.2 }, tSec);
 
-  // Bounded billowing `simplex-noise` battlefield smoke across horizon (2 clamped quads for fast Skia CPU pass)
+  // Bounded billowing `simplex-noise` battlefield smoke across horizon (offscreen wrap span + sine edge fade = 0% teleport)
   const pal = beat.palette;
+  const smokeSpan = W + 440;
   for (let s = 0; s < 2; s++) {
-    const sx = ((s * 540 + tSec * 52) % 1320) - 120 - rig.camPanX * 0.4;
+    const u = ((((s * 540 + tSec * 52 - rig.camPanX * 0.4) % smokeSpan) + smokeSpan) % smokeSpan) / smokeSpan;
+    const sx = u * smokeSpan - 220;
     const sy = beat.horizonY - 90 + fbm2D(s * 1.3, tSec * 0.2, 2) * 50;
     const sr = 115 + s * 35;
     const smGrad = ctx.createRadialGradient(sx, sy, 12, sx, sy, sr);
-    smGrad.addColorStop(0, hexAlpha(pal.skyHorizon, 0.38));
+    smGrad.addColorStop(0, hexAlpha(pal.skyHorizon, 0.38 * Math.sin(u * Math.PI)));
     smGrad.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = smGrad;
     ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);

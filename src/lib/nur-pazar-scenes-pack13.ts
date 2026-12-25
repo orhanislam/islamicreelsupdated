@@ -369,13 +369,15 @@ export function drawNurCinemaPack13Scene(
       ctx.fill();
     }
 
-    // Shallow turquoise architectural water channel behind walkway
+    // Shallow turquoise architectural water channel behind walkway (cleanly offscreen wrap + sine edge fade)
     ctx.fillStyle = "#2E8B9E";
     ctx.fillRect(0, floorY - 80, W, 80);
-    ctx.strokeStyle = "rgba(225, 250, 255, 0.55)";
     ctx.lineWidth = 3;
+    const chanSpan = W + 240;
     for (let r = 0; r < 5; r++) {
-      const rx = ((r * 230 + tSec * 55) % (W + 120)) - 60;
+      const u = ((((r * 230 + tSec * 55) % chanSpan) + chanSpan) % chanSpan) / chanSpan;
+      const rx = u * chanSpan - 120;
+      ctx.strokeStyle = `rgba(225, 250, 255, ${(0.55 * Math.sin(u * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(rx, floorY - 40);
       ctx.lineTo(rx + 85, floorY - 40);

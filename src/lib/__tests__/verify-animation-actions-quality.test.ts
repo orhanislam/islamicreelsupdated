@@ -2273,6 +2273,206 @@ async function run() {
     );
   }
 
+  // 18. Verify 2.5D Parallax rain/clouds/smoke continuity, Sabr Pack 3 C∞ streams/C2 waves,
+  //     Nur Pazar train/tram/water offscreen wrap fixes, Shaykh/Stickman C2 kinematics & Remotion/Blender invariants
+  {
+    // 18a. Sabr Pack 3 fixed streams & C2 waves (wadi bloom, stepping stones, kufic, cairns)
+    const wadiMax = checkWorld60fps("sabr_desert_flash_rain_bloom", 400, 1400);
+    const stonesMax = checkWorld60fps("sabr_stepping_stones_zenith_stream", 400, 1400);
+    const kuficMax = checkWorld60fps("sabr_kufic_calligraphy_monolith_dawn", 400, 1400);
+    const cairnMax = checkWorld60fps("sabr_mountain_pass_dawn_caravan_trail", 400, 1400);
+    assert.ok(wadiMax < 1.5, `Expected 0-pop wadi shimmer in sabr_desert_flash_rain_bloom (< 1.5), got ${wadiMax.toFixed(2)}`);
+    assert.ok(stonesMax < 1.5, `Expected 0-pop stream ribbons in sabr_stepping_stones_zenith_stream (< 1.5), got ${stonesMax.toFixed(2)}`);
+    assert.ok(kuficMax < 1.5, `Expected C2 kufic wave in sabr_kufic_calligraphy_monolith_dawn (< 1.5), got ${kuficMax.toFixed(2)}`);
+    assert.ok(cairnMax < 1.5, `Expected C2 cairn glow in sabr_mountain_pass_dawn_caravan_trail (< 1.5), got ${cairnMax.toFixed(2)}`);
+
+    // 18b. Nur Pazar wrap-pop scenes across exact wrap boundaries (express train @5.81s, yellow tram @8.15s, rivers/canals/wake)
+    const nurWrapCases: Array<{ sceneId: NurCinemaShotPlan["sceneId"]; t0: number; t1: number }> = [
+      { sceneId: "train_platform_express", t0: 5.55, t1: 6.10 },
+      { sceneId: "city_tram_stop_morning", t0: 7.90, t1: 8.45 },
+      { sceneId: "alpine_wooden_deck_view", t0: 0.40, t1: 1.40 },
+      { sceneId: "city_riverfront_stone_quay", t0: 0.40, t1: 1.40 },
+      { sceneId: "urban_canal_stone_embankment", t0: 0.40, t1: 1.40 },
+      { sceneId: "city_ferry_open_upper_deck", t0: 0.40, t1: 1.40 },
+      { sceneId: "architectural_concrete_courtyard", t0: 0.40, t1: 1.40 },
+      { sceneId: "urban_canal_brick_promenade", t0: 0.40, t1: 1.40 },
+    ];
+    let worstNurWrap = 0;
+    let worstNurWrapName = "";
+    for (const c of nurWrapCases) {
+      const shots: NurCinemaShotPlan[] = [{
+        shotIndex: 0,
+        startSec: 0,
+        endSec: 12,
+        sceneId: c.sceneId,
+        actionId: "apply_rollon_golden_aura",
+        framing: "medium_knee_up",
+        outfitId: "olive_cream",
+        hasKufi: false,
+        cameraZoomStart: 1.0,
+        cameraZoomEnd: 1.0,
+      }];
+      let prev: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let t = c.t0; t <= c.t1; t += 1 / 60) {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderNurCinemaStoryFrame({ ctx, shots, tSec: t, voiceEnergy: 0.35, displayFont: "sans-serif" });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+        if (prev) maxD = Math.max(maxD, meanAbsDiff(prev, cur));
+        prev = cur;
+      }
+      if (maxD > worstNurWrap) {
+        worstNurWrap = maxD;
+        worstNurWrapName = c.sceneId;
+      }
+      assert.ok(maxD < 2.2, `Expected 0-pop wrap on Nur scene ${c.sceneId} (< 2.2), got ${maxD.toFixed(2)}`);
+    }
+
+    // 18c. 2.5D Parallax scene_rain_storm_mercy across p=0.50->0.68 parting & rain_burst cue swell + scene_epic_halal_battle smoke wrap
+    const rainPlan = buildTikTokCinemaPlanDeterministic({
+      titleText: "Милостта след бурята",
+      totalDurationSec: 4.0,
+      scenes: [{ index: 0, spokenText: "След бурята и дъжда идва светлината на милостта.", startSec: 0, endSec: 4.0 }],
+    });
+    const rainBeat = {
+      ...rainPlan.beats[0],
+      sceneId: "scene_rain_storm_mercy" as const,
+      weather: "pouring_rain" as const,
+      startSec: 0,
+      endSec: 4.0,
+      shotStartSec: 0,
+      shotEndSec: 4.0,
+      cues: [
+        { kind: "rain_burst" as const, startSec: 1.6, endSec: 2.6, strength: 1.0, word: "дъжда" },
+        { kind: "light_bloom" as const, startSec: 2.0, endSec: 2.9, strength: 1.0, word: "светлината" },
+      ],
+    };
+    let rainPrev: Uint8ClampedArray | null = null;
+    let rainMaxDiff = 0;
+    for (let f = 108; f <= 168; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      renderTikTok25DCinemaFrame({
+        ctx,
+        cinemaPlan: { ...rainPlan, beats: [rainBeat] },
+        tSec: f / 60,
+        voiceEnergy: 0.4,
+      });
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      if (rainPrev) rainMaxDiff = Math.max(rainMaxDiff, meanAbsDiff(rainPrev, cur));
+      rainPrev = cur;
+    }
+    assert.ok(
+      rainMaxDiff < 4.2,
+      `Expected smooth cloud-parting, god-ray fade & rain cue in scene_rain_storm_mercy (< 4.2), got ${rainMaxDiff.toFixed(2)}`,
+    );
+
+    const battleBeat = {
+      ...rainPlan.beats[0],
+      sceneId: "scene_epic_halal_battle" as const,
+      startSec: 0,
+      endSec: 4.0,
+      shotStartSec: 0,
+      shotEndSec: 4.0,
+    };
+    let battlePrev: Uint8ClampedArray | null = null;
+    let battleMaxDiff = 0;
+    for (let f = 20; f <= 80; f++) {
+      ctx.clearRect(0, 0, 1080, 1920);
+      renderTikTok25DCinemaFrame({
+        ctx,
+        cinemaPlan: { ...rainPlan, beats: [battleBeat] },
+        tSec: f / 60,
+        voiceEnergy: 0.4,
+      });
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      if (battlePrev) battleMaxDiff = Math.max(battleMaxDiff, meanAbsDiff(battlePrev, cur));
+      battlePrev = cur;
+    }
+    assert.ok(
+      battleMaxDiff < 3.2,
+      `Expected smooth smoke wrap & shield animation in scene_epic_halal_battle (< 3.2), got ${battleMaxDiff.toFixed(2)}`,
+    );
+
+    // 18d. Stickman sit_bench_wait foot tap C2 continuity across sin(t * 2.2) = 0
+    let maxTapAccel = 0;
+    let prevToeY = 0;
+    let prevVel = 0;
+    for (let f = 0; f <= 180; f++) {
+      const sk = solveSabr2DStickmanSkeleton({
+        x: 540,
+        floorY: 1480,
+        scale: 1,
+        facing: 1,
+        tSec: f / 60,
+        beatProgress01: f / 180,
+        style: "cel_outlined",
+        action: "sit_bench_wait",
+      });
+      const toeY = sk.frontToe.y - sk.frontAnkle.y;
+      if (f >= 1) {
+        const vel = toeY - prevToeY;
+        if (f >= 2) maxTapAccel = Math.max(maxTapAccel, Math.abs(vel - prevVel));
+        prevVel = vel;
+      }
+      prevToeY = toeY;
+    }
+    assert.ok(
+      maxTapAccel < 0.12,
+      `Expected C2 jerk-free sit_bench_wait toe tap (< 0.12 px/frame^2), got ${maxTapAccel.toFixed(5)}`,
+    );
+
+    // 18e. Motion-graphics believer_walking_path C2 gait continuity across heel-strike/toe-off
+    const walkPalette = Object.values(MOTION_PALETTES)[0];
+    const walkScene: MotionScenePlan = {
+      index: 0,
+      startSec: 0,
+      endSec: 3.0,
+      spokenText: "Пътят към светлината",
+      template: "believer_walking_path",
+      paletteId: walkPalette.id,
+      headline: "Светлина",
+      subline: "Търпение",
+      badge: "",
+      metricValue: "",
+      leftLabel: "",
+      rightLabel: "",
+      steps: [],
+      iconKey: "lantern",
+      cameraMove: "static",
+      transitionIn: "cut",
+    } as any;
+    let mgPrev: Uint8ClampedArray | null = null;
+    let mgWalkMax = 0;
+    for (let f = 15; f <= 95; f++) {
+      ctx.fillStyle = "#080D18";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawTemplate(ctx, walkScene, f / 60, walkPalette);
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      if (mgPrev) mgWalkMax = Math.max(mgWalkMax, meanAbsDiff(mgPrev, cur));
+      mgPrev = cur;
+    }
+    assert.ok(mgWalkMax < 1.5, `Expected smooth C2 walk in believer_walking_path (< 1.5), got ${mgWalkMax.toFixed(2)}`);
+
+    // 18f. Verify Remotion & Blender C2/C∞ invariants (no V-cusps or Nyquist-aliased 3-keyframe dead walk)
+    const fs = await import("node:fs");
+    const flat2dSrc = fs.readFileSync("remotion/src/actors/Flat2DSilhouettePerson.tsx", "utf8");
+    const shaykhRemSrc = fs.readFileSync("remotion/src/actors/Shaykh3DHalalActor.tsx", "utf8");
+    const blenderSrc = fs.readFileSync("scripts/blender_3d_story_animator.py", "utf8");
+    assert.ok(!flat2dSrc.includes("1 - Math.abs(c)"), "Flat2DSilhouettePerson must not regress to Math.abs(c) walk V-cusp");
+    assert.ok(!flat2dSrc.includes("Math.abs(s) * 0.32"), "Flat2DSilhouettePerson must not regress to Math.abs(s) robeFlare V-cusp");
+    assert.ok(!shaykhRemSrc.includes("Math.max(0, Math.cos(walkPhase))"), "Shaykh3DHalalActor must use C2 smoother01 foot lift");
+    assert.ok(!blenderSrc.includes("abs(math.sin(prog * math.pi * 2.0))"), "Blender story animator must not regress to V-cusped/dead walk bob");
+    assert.ok(blenderSrc.includes("walk_steps = 8"), "Blender story animator must use 9 dense walk keyframes");
+
+    console.log(
+      `  • Pack 3 C∞/C2 (wadi=${wadiMax.toFixed(2)}, stones=${stonesMax.toFixed(2)}, kufic=${kuficMax.toFixed(2)}, cairn=${cairnMax.toFixed(2)}), Nur wraps (worst=${worstNurWrapName}:${worstNurWrap.toFixed(2)}), 2.5D Parallax (rain=${rainMaxDiff.toFixed(2)}, battle=${battleMaxDiff.toFixed(2)}), Stickman tap (accel=${maxTapAccel.toFixed(5)}), MG walk (${mgWalkMax.toFixed(2)}) & Remotion/Blender invariants verified ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }

@@ -622,13 +622,15 @@ export function drawNurCinemaPack5Scene(
     ctx.closePath();
     ctx.fill();
 
-    // Turquoise harbor water & animated white ferry wake streaks
+    // Turquoise harbor water & animated white ferry wake streaks (cleanly offscreen wrap span + sine edge fade)
     ctx.fillStyle = "#0E7C96";
     ctx.fillRect(0, floorY - 360, W, 360);
+    const wakeSpan = W + 300;
     for (let w = 0; w < 8; w++) {
-      const wx = ((w * 180 - tSec * 260) % (W + 240) + (W + 240)) % (W + 240) - 120;
+      const u = ((((w * 180 - tSec * 260) % wakeSpan) + wakeSpan) % wakeSpan) / wakeSpan;
+      const wx = u * wakeSpan - 150;
       const wy = floorY - 310 + (w % 4) * 58;
-      ctx.fillStyle = "rgba(255, 255, 255, 0.68)";
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.68 * Math.sin(u * Math.PI)).toFixed(3)})`;
       ctx.beginPath();
       ctx.roundRect(wx, wy, 130, 12, 6);
       ctx.fill();

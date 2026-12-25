@@ -39,11 +39,13 @@ interface SvgPoseRig {
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const easeInOut = (t: number) => {
+const smootherstep = (t: number) => {
   const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return x * x * x * (x * (x * 6 - 15) + 10);
 };
-const easeOut = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
+const easeInOut = smootherstep;
+const easeOut = (t: number) => 1 - Math.pow(1 - clamp01(t), 4);
+const smoothHalf = (v: number) => smootherstep(v > 0 ? v : 0);
 
 const RIG_IDLE: SvgPoseRig = {
   pelvisDrop: 0,
@@ -240,20 +242,30 @@ const RIG_HUNCHED: SvgPoseRig = {
 function makeWalkRig(phase: number, opts?: { carry?: boolean; climb?: boolean; hunched?: boolean }): SvgPoseRig {
   const s = Math.sin(phase);
   const c = Math.cos(phase);
+  // C∞ double-frequency stride bounce (eliminates Math.abs(c) V-cusp jerk at heel-strike)
+  const strideBounce = s * s; // 0.5 - 0.5 * cos(2 * phase)
+  // C2 quintic half-wave knee & elbow articulation (zero acceleration kink at c=0 / s=0)
+  const lKneeSwing = smoothHalf(-c);
+  const lKneeStance = smoothHalf(c);
+  const rKneeSwing = smoothHalf(c);
+  const rKneeStance = smoothHalf(-c);
+  const climbKnee = opts?.climb ? 0.32 : 0;
+  const torsoCadence = Math.sin(phase * 2 - 0.35) * 0.022;
+  const headCounter = -torsoCadence * 0.72;
   return {
-    pelvisDrop: (1 - Math.abs(c)) * 7.5 + (opts?.hunched ? 14 : 0),
+    pelvisDrop: strideBounce * 7.5 + (opts?.hunched ? 14 : 0),
     pelvisShiftX: 0,
-    torsoLean: (opts?.hunched ? 0.46 : 0.09) + (opts?.climb ? 0.14 : 0),
-    headTilt: opts?.hunched ? 0.32 : -0.03,
+    torsoLean: (opts?.hunched ? 0.46 : 0.09) + (opts?.climb ? 0.14 : 0) + torsoCadence,
+    headTilt: (opts?.hunched ? 0.32 : -0.03) + headCounter,
     lHip: -s * 0.44 + (opts?.climb ? 0.22 : 0.04),
-    lKnee: Math.max(0.06, (c < 0 ? -c * 0.72 : c * 0.18) + (opts?.climb ? 0.32 : 0)),
+    lKnee: 0.06 + lKneeSwing * 0.66 + lKneeStance * 0.12 + climbKnee,
     rHip: s * 0.44 + (opts?.climb ? 0.22 : 0.04),
-    rKnee: Math.max(0.06, (c > 0 ? c * 0.72 : -c * 0.18) + (opts?.climb ? 0.32 : 0)),
+    rKnee: 0.06 + rKneeSwing * 0.66 + rKneeStance * 0.12 + climbKnee,
     lShoulder: opts?.hunched ? 0.55 : s * 0.42,
-    lElbow: opts?.hunched ? 1.32 : 0.32 + Math.max(0, s) * 0.32,
+    lElbow: opts?.hunched ? 1.32 : 0.32 + smoothHalf(s) * 0.32,
     rShoulder: opts?.carry ? 1.18 : opts?.hunched ? 0.76 : -s * 0.42,
-    rElbow: opts?.carry ? 0.42 : opts?.hunched ? 1.38 : 0.34 + Math.max(0, -s) * 0.32,
-    robeFlare: 0.16 + Math.abs(s) * 0.32,
+    rElbow: opts?.carry ? 0.42 : opts?.hunched ? 1.38 : 0.34 + smoothHalf(-s) * 0.32,
+    robeFlare: 0.16 + strideBounce * 0.32,
   };
 }
 
@@ -588,7 +600,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
   }
 
   // Smooth multi-stage real-action choreographies for 2D articulated believer!
-  let curX = interpolate(p, [0, 1], [startX, endX], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  let curX = interpolate(smootherstep(p), [0, 1], [startX, endX], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   let curY = groundY;
   let curFacing: 1 | -1 = facing;
   let rig: SvgPoseRig;
@@ -670,7 +682,9 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
   } else if (realAction === "shield_deflect_trials") {
     curX = cx - 95;
     const braceU = easeOut(clamp01(p / 0.28));
-    const recoil = Math.sin(clamp01((p - 0.32) / 0.18) * Math.PI) * 0.11 + Math.sin(clamp01((p - 0.64) / 0.18) * Math.PI) * 0.09;
+    const r1 = Math.sin(clamp01((p - 0.32) / 0.18) * Math.PI);
+    const r2 = Math.sin(clamp01((p - 0.64) / 0.18) * Math.PI);
+    const recoil = r1 * r1 * 0.11 + r2 * r2 * 0.09;
     const activeShield: SvgPoseRig = {
       ...RIG_SHIELD,
       pelvisShiftX: RIG_SHIELD.pelvisShiftX - recoil * 28,
@@ -686,7 +700,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
     rig = blendRig(makeWalkRig(phase * 1.15, { climb: true }), RIG_VICTORY, summitBlend);
   } else if (realAction === "read_open_quran") {
     curX = cx - 55;
-    const pageTurn = Math.sin(clamp01((p - 0.50) / 0.34) * Math.PI);
+    const pageTurnRaw = Math.sin(clamp01((p - 0.50) / 0.34) * Math.PI);
+    const pageTurn = pageTurnRaw * pageTurnRaw;
     rig = {
       ...RIG_SIT_READ,
       torsoLean: RIG_SIT_READ.torsoLean + Math.sin(tSec * 2.1) * 0.055,
@@ -780,7 +795,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             {[0, 1].map((w) => {
               const startP = w === 0 ? 0.22 : 0.54;
               const u = clamp01((p - startP) / 0.26);
-              if (u <= 0.01 || u >= 0.99) return null;
+              if (u <= 0.002 || u >= 0.998) return null;
               const hitX = skMain.rHand.x + curFacing * 56;
               const hitY = skMain.rHand.y - 18 + w * 28;
               const env = Math.sin(u * Math.PI);
@@ -803,8 +818,9 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
                 );
               }
               const outU = (u - 0.48) / 0.52;
+              const burstAlpha = smootherstep(clamp01(outU / 0.14)) * (1 - smootherstep(outU)) * 0.92;
               return (
-                <g key={w} opacity={(1 - outU) * 0.9}>
+                <g key={w} opacity={burstAlpha}>
                   <circle cx={hitX} cy={hitY} r={14 + outU * 58} fill="none" stroke={rim} strokeWidth={3.5} />
                   <line x1={hitX} y1={hitY} x2={hitX + curFacing * (40 + outU * 140)} y2={hitY - (30 + outU * 110)} stroke={rim} strokeWidth={4} strokeLinecap="round" />
                   <line x1={hitX} y1={hitY} x2={hitX + curFacing * (30 + outU * 120)} y2={hitY + (35 + outU * 95)} stroke={rim} strokeWidth={3.5} strokeLinecap="round" />
@@ -913,13 +929,17 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           );
         })()}
 
-        {(hasLantern || realAction === "carry_lantern_darkness") && (
-          <g transform={`translate(${skMain.rHand.x}, ${skMain.rHand.y}) rotate(${Math.sin(phase) * 9})`}>
-            <circle cx={0} cy={36} r={70} fill={rim} opacity={0.28} />
-            <line x1={0} y1={0} x2={0} y2={16} stroke={rim} strokeWidth={2.6} />
-            <polygon points="-13,18 13,18 16,44 0,58 -16,44" fill={rim} stroke="#FFF9E6" strokeWidth={2} />
-          </g>
-        )}
+        {(hasLantern || realAction === "carry_lantern_darkness") && (() => {
+          const lanternSwing = Math.sin(phase - 0.65) * 10.5 + Math.sin(tSec * 2.15) * 3.2;
+          const flameBreath = 1 + Math.sin(tSec * 5.2) * 0.07 + Math.sin(tSec * 8.4 + 0.9) * 0.035;
+          return (
+            <g transform={`translate(${skMain.rHand.x}, ${skMain.rHand.y}) rotate(${lanternSwing})`}>
+              <circle cx={0} cy={36} r={70 * flameBreath} fill={rim} opacity={0.26 * flameBreath} />
+              <line x1={0} y1={0} x2={0} y2={16} stroke={rim} strokeWidth={2.6} />
+              <polygon points="-13,18 13,18 16,44 0,58 -16,44" fill={rim} stroke="#FFF9E6" strokeWidth={2} />
+            </g>
+          );
+        })()}
 
         {showSecond && (
           <Articulated2DSvgPerson
@@ -937,11 +957,13 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
         {/* Give Sadaqah: luminous golden parcel transferring smoothly from giver's hand to receiver's hand */}
         {realAction === "give_sadaqah" && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
+          const arcBell = Math.sin(transferU * Math.PI);
+          const arcLift = arcBell * arcBell;
           const gx = lerp(skMain.rHand.x, skSecond.rHand.x, transferU);
-          const gy = lerp(skMain.rHand.y, skSecond.rHand.y, transferU) - Math.sin(transferU * Math.PI) * 26;
+          const gy = lerp(skMain.rHand.y, skSecond.rHand.y, transferU) - arcLift * 28;
           return (
             <g>
-              <circle cx={gx} cy={gy} r={34 + Math.sin(transferU * Math.PI) * 18} fill={rim} opacity={0.28 + transferU * 0.16} />
+              <circle cx={gx} cy={gy} r={34 + arcLift * 20} fill={rim} opacity={0.28 + transferU * 0.16} />
               <circle cx={gx} cy={gy} r={12} fill="#FFFBEB" stroke={rim} strokeWidth={3} />
             </g>
           );

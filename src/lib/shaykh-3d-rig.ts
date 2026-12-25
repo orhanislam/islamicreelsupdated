@@ -523,13 +523,17 @@ function enqueue3DShaykhActor(
     },
   });
 
-  // 1. Shoes with grounded swing-phase lift / Kneeling Fold
+  // 1. Shoes with C2 quintic grounded swing-phase lift (0 acceleration kink at touchdown/liftoff) / Kneeling Fold
   if (!isSitting) {
-    const lSwing = isWalking ? Math.max(0, Math.cos(walkP)) : 0;
-    const rSwing = isWalking ? Math.max(0, -Math.cos(walkP)) : 0;
+    const smootherHalf = (v: number) => {
+      const c = v <= 0 ? 0 : v >= 1 ? 1 : v;
+      return c * c * c * (c * (c * 6 - 15) + 10);
+    };
+    const lSwing = isWalking ? smootherHalf(Math.cos(walkP)) : 0;
+    const rSwing = isWalking ? smootherHalf(-Math.cos(walkP)) : 0;
     [
-      { sx: -0.092, sz: step, lift: lSwing * lSwing * 0.044, pitch: isWalking ? -Math.cos(walkP) * 0.015 : 0 },
-      { sx: 0.092, sz: -step, lift: rSwing * rSwing * 0.044, pitch: isWalking ? Math.cos(walkP) * 0.015 : 0 },
+      { sx: -0.092, sz: step, lift: lSwing * 0.044, pitch: isWalking ? -Math.cos(walkP) * 0.015 : 0 },
+      { sx: 0.092, sz: -step, lift: rSwing * 0.044, pitch: isWalking ? Math.cos(walkP) * 0.015 : 0 },
     ].forEach((lg) => {
       const fA = proj(...wPt(lg.sx, 0.04 + lg.lift - lg.pitch, lg.sz - 0.03));
       const fB = proj(...wPt(lg.sx, 0.035 + lg.lift + lg.pitch, lg.sz + 0.09));
