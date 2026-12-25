@@ -1156,6 +1156,11 @@ function getWorldHeroFocusPoint(beat: Sabr2DBeatPlan): { x: number; y: number } 
     case "sabr_scales_crossroads":
       return { x: 465, y: 1295 };
     default:
+      // Extended worlds place the standing/acting believer on floorY≈1488 with upper torso around y≈1260
+      if (isExtendedSabr2DWorld(beat.worldId)) {
+        const seed = beat.architectureSeed ?? beat.beatIndex + 17;
+        return { x: seed % 2 === 0 ? 495 : 585, y: 1260 };
+      }
       return getWorldFocalPoint(beat.worldId);
   }
 }
@@ -1169,7 +1174,7 @@ function computeCameraState(
   const p = clamp01(progress01);
   const voice = clamp01(voiceEnergy);
 
-  let zoom = 1.0;
+  let zoom = 1.03;
   let focusX = W * 0.5;
   let focusY = H * 0.55;
   let screenTargetX = W * 0.5;
@@ -1187,14 +1192,14 @@ function computeCameraState(
       const zCurve = easeInOutCubic(clamp01(p * 1.28));
       if (beat.worldId === "sabr_departure_hall") {
         // Exact step_36_shot_3 framing: zoom straight onto (825, 760) up to 2.55x!
-        zoom = lerp(1.0, 2.55, zCurve);
+        zoom = lerp(1.03, 2.55, zCurve);
         focusX = lerp(W * 0.5, CLOCK_CX, zCurve);
         focusY = lerp(H * 0.52, CLOCK_CY, zCurve);
         screenTargetX = lerp(W * 0.5, 515, zCurve);
         screenTargetY = lerp(H * 0.52, 985, zCurve);
         tiltRad = Math.sin(zCurve * Math.PI) * -0.018;
       } else {
-        zoom = lerp(1.0, 1.78, zCurve);
+        zoom = lerp(1.03, 1.78, zCurve);
         focusX = lerp(W * 0.5, focal.x, zCurve);
         focusY = lerp(H * 0.54, focal.y, zCurve);
         screenTargetX = W * 0.5;
@@ -1205,7 +1210,7 @@ function computeCameraState(
 
     case "slow_push_in": {
       const e = easeInOutCubic(p);
-      zoom = lerp(1.0, 1.12, e);
+      zoom = lerp(1.02, 1.13, e);
       focusX = 505;
       focusY = 1140;
       screenTargetX = 505;
@@ -1215,7 +1220,7 @@ function computeCameraState(
 
     case "dramatic_pull_out": {
       const e = easeInOutQuad(p);
-      zoom = lerp(1.13, 1.0, e);
+      zoom = lerp(1.15, 1.02, e);
       focusX = W * 0.5;
       focusY = H * 0.54;
       screenTargetX = W * 0.5;
@@ -1225,16 +1230,16 @@ function computeCameraState(
 
     case "pan_left_reveal": {
       const e = easeInOutQuad(p);
-      zoom = lerp(1.04, 1.08, e);
-      panX = lerp(55, -55, e);
+      zoom = lerp(1.12, 1.16, e);
+      panX = lerp(52, -52, e);
       parallaxNormX = lerp(1, -1, e);
       break;
     }
 
     case "pan_right_reveal": {
       const e = easeInOutQuad(p);
-      zoom = lerp(1.04, 1.08, e);
-      panX = lerp(-55, 55, e);
+      zoom = lerp(1.12, 1.16, e);
+      panX = lerp(-52, 52, e);
       parallaxNormX = lerp(-1, 1, e);
       break;
     }
@@ -1243,10 +1248,10 @@ function computeCameraState(
       const whipU = clamp01(p / 0.28);
       const whipE = easeOutQuart(whipU);
       const settle = easeInOutCubic(p);
-      zoom = lerp(1.11, 1.04, whipE) + settle * 0.03;
-      panX = (1 - whipE) * 230;
-      tiltRad = (1 - whipE) * -0.032;
-      parallaxNormX = -panX / 230;
+      zoom = lerp(1.24, 1.08, whipE) + settle * 0.03;
+      panX = (1 - whipE) * 96;
+      tiltRad = (1 - whipE) * -0.022;
+      parallaxNormX = -panX / 96;
       if (whipU < 0.95) {
         whipEchoAlpha = Math.pow(1 - whipU, 1.7) * 0.42;
         whipDx = (1 - whipU) * 44;
@@ -1256,8 +1261,8 @@ function computeCameraState(
 
     case "low_angle_rise": {
       const e = easeInOutCubic(p);
-      zoom = lerp(1.14, 1.03, e);
-      panY = lerp(-85, 55, e);
+      zoom = lerp(1.16, 1.08, e);
+      panY = lerp(-72, 48, e);
       focusX = 515;
       focusY = 1220;
       screenTargetX = 515;
@@ -1266,7 +1271,7 @@ function computeCameraState(
     }
 
     case "steady_contemplate": {
-      zoom = 1.015 + Math.sin(tSec * 0.65) * 0.012;
+      zoom = 1.03 + Math.sin(tSec * 0.65) * 0.012;
       panX = Math.sin(tSec * 0.42) * 6;
       panY = Math.cos(tSec * 0.36) * 5;
       parallaxNormX = panX / 60;
@@ -1275,26 +1280,26 @@ function computeCameraState(
 
     case "wide_to_hero": {
       const e = easeInOutCubic(p);
-      zoom = lerp(0.97, 1.24, e);
+      zoom = lerp(1.04, 1.26, e);
       focusX = 500;
       focusY = 1180;
       screenTargetX = 500;
       screenTargetY = 1150;
-      panY = lerp(24, -18, e);
+      panY = lerp(22, -18, e);
       break;
     }
 
     case "tilt_up_sky": {
       const e = easeInOutCubic(p);
-      zoom = lerp(1.07, 1.01, e);
-      panY = lerp(-55, 138, e);
+      zoom = lerp(1.14, 1.11, e);
+      panY = lerp(-52, 82, e);
       break;
     }
 
     case "parallax_drift": {
       const e = easeInOutCubic(p);
-      zoom = 1.065;
-      panX = lerp(-58, 58, e);
+      zoom = 1.13;
+      panX = lerp(-54, 54, e);
       panY = Math.sin(p * Math.PI) * -14;
       parallaxNormX = lerp(-1, 1, e);
       break;
@@ -1327,8 +1332,8 @@ function computeCameraState(
     case "tracking_stride_follow": {
       const heroPt = getWorldHeroFocusPoint(beat);
       const e = easeInOutQuad(p);
-      zoom = lerp(1.09, 1.15, e);
-      focusX = lerp(heroPt.x - 85, heroPt.x + 85, e);
+      zoom = lerp(1.16, 1.22, e);
+      focusX = lerp(heroPt.x - 68, heroPt.x + 68, e);
       focusY = heroPt.y;
       screenTargetX = W * 0.5;
       screenTargetY = 1170;
@@ -1356,6 +1361,35 @@ function computeCameraState(
     const deg = typeof beat.emphasisTiltDeg === "number" ? beat.emphasisTiltDeg : 1.75;
     tiltRad += (deg * Math.PI) / 180 * (0.4 + 0.6 * Math.sin(clamp01(p * 1.4) * Math.PI * 0.5));
   }
+
+  // Exact overscan-safe bounding clamp for [0..W, 0..H] procedural worlds:
+  // guarantees 0.0% exposed black edge gaps under ANY pan, tilt, or zoom!
+  const cosR = Math.cos(tiltRad);
+  const sinR = Math.sin(tiltRad);
+  const absCos = Math.abs(cosR);
+  const absSin = Math.abs(sinR);
+  const minSafeZoom =
+    Math.max(
+      (W * 0.5 * absCos + H * 0.5 * absSin) / (W * 0.5),
+      (W * 0.5 * absSin + H * 0.5 * absCos) / (H * 0.5),
+    ) + 0.004;
+  if (zoom < minSafeZoom) {
+    zoom = minSafeZoom;
+  }
+  const halfWorldW = (W * 0.5 * absCos + H * 0.5 * absSin) / zoom;
+  const halfWorldH = (W * 0.5 * absSin + H * 0.5 * absCos) / zoom;
+  const tx = screenTargetX + panX;
+  const ty = screenTargetY + panY;
+  const cx = focusX + (cosR * (W * 0.5 - tx) + sinR * (H * 0.5 - ty)) / zoom;
+  const cy = focusY + (-sinR * (W * 0.5 - tx) + cosR * (H * 0.5 - ty)) / zoom;
+  const safeCx = clamp(cx, Math.min(W * 0.5, halfWorldW + 1), Math.max(W * 0.5, W - halfWorldW - 1));
+  const safeCy = clamp(cy, Math.min(H * 0.5, halfWorldH + 1), Math.max(H * 0.5, H - halfWorldH - 1));
+  const dwx = safeCx - focusX;
+  const dwy = safeCy - focusY;
+  const safeTx = W * 0.5 - zoom * (cosR * dwx - sinR * dwy);
+  const safeTy = H * 0.5 - zoom * (sinR * dwx + cosR * dwy);
+  panX = safeTx - screenTargetX;
+  panY = safeTy - screenTargetY;
 
   return {
     zoom,
@@ -5031,7 +5065,7 @@ export function renderSabr2DWorldFrame(
   const prevEndT = Math.max(prevBeat.startSec, prevBeat.endSec - 0.002);
 
   if (beat.transition === "dip_black") {
-    const dipAlpha = u < 0.5 ? easeInOutCubic(u * 2) * 0.96 : easeInOutCubic((1 - u) * 2) * 0.96;
+    const dipAlpha = u < 0.5 ? easeInOutCubic(u * 2) : easeInOutCubic((1 - u) * 2);
     if (u < 0.5) {
       const { usedPlate: usedPrevPlate, usedLive: usedPrevLive } = renderBeatToContext(
         ctx,
@@ -5066,11 +5100,13 @@ export function renderSabr2DWorldFrame(
       );
       drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
     }
-    // Velvet radial cinema iris dip (outer vignette closes slightly ahead of center)
+    // Velvet radial cinema iris dip closing seamlessly to 100% black at u=0.5 (0% midpoint pop!)
     ctx.save();
+    const centerA = Math.min(1, dipAlpha * dipAlpha * 0.16 + dipAlpha * 0.86);
+    const edgeA = Math.min(1, dipAlpha * 1.16);
     const irisGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, H * 0.62);
-    irisGrad.addColorStop(0, `rgba(4, 6, 11, ${(dipAlpha * 0.88).toFixed(3)})`);
-    irisGrad.addColorStop(1, `rgba(3, 5, 10, ${Math.min(0.99, dipAlpha * 1.08).toFixed(3)})`);
+    irisGrad.addColorStop(0, `rgba(4, 6, 11, ${centerA.toFixed(3)})`);
+    irisGrad.addColorStop(1, `rgba(3, 5, 10, ${edgeA.toFixed(3)})`);
     ctx.fillStyle = irisGrad;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();

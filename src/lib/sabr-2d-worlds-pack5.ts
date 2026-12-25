@@ -1926,8 +1926,9 @@ export function renderSabr2DPack5World(
     const cy = 1120;
     const rad = 310;
 
-    // Sweeping diagonal golden light wave polishing from bottom-left to top-right
-    const sweep = (tSec * 0.42) % 1;
+    // Monotonic rust-polishing progress across the beat (0% sudden rust snap-back!)
+    const polishP = Math.max(0, Math.min(1, progress01 / 0.86));
+    const sweep = polishP * polishP * (3 - 2 * polishP);
     const polishLineY = cy + 360 - sweep * 720;
 
     // Outer radiance behind shield
@@ -1958,17 +1959,31 @@ export function renderSabr2DPack5World(
     drawNPointStarPath(ctx, cx, cy, 8, rad * 0.68, rad * 0.36, tSec * 0.25);
     ctx.stroke();
 
-    // Dark matte oxidized rust layer above polishLineY being dissolved away
+    // Dark matte oxidized rust layer above polishLineY being smoothly dissolved away
     ctx.fillStyle = "#3E2318";
     ctx.fillRect(cx - rad, cy - rad, rad * 2, Math.max(0, polishLineY - (cy - rad)));
 
-    // Bright incandescent golden polishing wavefront line
-    const waveG = ctx.createLinearGradient(0, polishLineY - 36, 0, polishLineY + 36);
-    waveG.addColorStop(0, "rgba(255, 248, 210, 0)");
-    waveG.addColorStop(0.5, "rgba(255, 248, 210, 0.96)");
-    waveG.addColorStop(1, "rgba(255, 248, 210, 0)");
-    ctx.fillStyle = waveG;
-    ctx.fillRect(cx - rad, polishLineY - 36, rad * 2, 72);
+    // Bright incandescent golden polishing wavefront line (smoothly fades out once shield is 100% polished)
+    const waveAlpha = Math.sin(sweep * Math.PI) * 0.96;
+    if (waveAlpha > 0.01) {
+      const waveG = ctx.createLinearGradient(0, polishLineY - 36, 0, polishLineY + 36);
+      waveG.addColorStop(0, "rgba(255, 248, 210, 0)");
+      waveG.addColorStop(0.5, `rgba(255, 248, 210, ${waveAlpha.toFixed(3)})`);
+      waveG.addColorStop(1, "rgba(255, 248, 210, 0)");
+      ctx.fillStyle = waveG;
+      ctx.fillRect(cx - rad, polishLineY - 36, rad * 2, 72);
+    }
+
+    // Continuous sine-enveloped specular sheen gliding smoothly across the polished mirror face
+    const sheenU = ((tSec * 0.36) % 1 + 1) % 1;
+    const sheenY = cy + 340 - sheenU * 680;
+    const sheenA = Math.sin(sheenU * Math.PI) * 0.34;
+    const sheenG = ctx.createLinearGradient(0, sheenY - 42, 0, sheenY + 42);
+    sheenG.addColorStop(0, "rgba(255, 252, 232, 0)");
+    sheenG.addColorStop(0.5, `rgba(255, 252, 232, ${sheenA.toFixed(3)})`);
+    sheenG.addColorStop(1, "rgba(255, 252, 232, 0)");
+    ctx.fillStyle = sheenG;
+    ctx.fillRect(cx - rad, sheenY - 42, rad * 2, 84);
     ctx.restore();
 
     ctx.strokeStyle = "#FDE68A";

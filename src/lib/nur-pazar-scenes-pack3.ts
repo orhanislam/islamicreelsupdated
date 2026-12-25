@@ -557,12 +557,26 @@ export function drawNurCinemaPack3Scene(
     ctx.fillRect(172, 480, 12, floorY - 520);
     ctx.fillRect(W - 184, 480, 12, floorY - 520);
 
-    // Animated horizontal elevator progress light dots above mirror
-    const activeDot = Math.floor((tSec * 2.2) % 6);
+    // Smooth 60fps cyclic horizontal elevator progress light dots above mirror
+    const dotPhase = ((tSec * 2.2) % 6 + 6) % 6;
     for (let d = 0; d < 6; d++) {
-      ctx.fillStyle = d === activeDot ? "#FDE68A" : "#57534E";
+      const rawDist = Math.abs(dotPhase - d);
+      const cycDist = Math.min(rawDist, 6 - rawDist);
+      const lit = Math.max(0, 1 - cycDist);
+      const rDot = 9 + lit * 5;
+      const cxDot = 365 + d * 70;
+      if (lit > 0.05) {
+        const dg = ctx.createRadialGradient(cxDot, 420, 2, cxDot, 420, rDot * 2.4);
+        dg.addColorStop(0, `rgba(253, 230, 138, ${(lit * 0.55).toFixed(3)})`);
+        dg.addColorStop(1, "rgba(253, 230, 138, 0)");
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.arc(cxDot, 420, rDot * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = lit > 0.35 ? "#FDE68A" : "#57534E";
       ctx.beginPath();
-      ctx.arc(365 + d * 70, 420, d === activeDot ? 14 : 9, 0, Math.PI * 2);
+      ctx.arc(cxDot, 420, rDot, 0, Math.PI * 2);
       ctx.fill();
     }
 

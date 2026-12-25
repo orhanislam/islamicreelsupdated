@@ -383,13 +383,28 @@ function drawExtendedWorldActorIfRequested(
   });
 }
 
-function applyExtendedWorldDepthAtmosphere(ctx: any, tSec: number, seed: number): void {
-  // Subtle cinema horizon mist + soft vignette grounding for visual depth across extended scenes
+function applyExtendedWorldDepthAtmosphere(
+  ctx: any,
+  tSec: number,
+  seed: number,
+  worldId: Sabr2DExtendedWorldId,
+): void {
+  // Mood-adaptive cinema horizon mist + soft floor depth grounding across all extended worlds
   ctx.save();
+  const id = String(worldId);
+  const isCoolNight = /night|moon|star|midnight|obsidian|winter|snow|frost|rain|storm|mist|cave|well|cobalt|indigo|eclipse|lunar/i.test(id);
+  const isEmeraldGarden = /garden|olive|oasis|meadow|cypress|palm|grove|spring|orchard|botanical|forest|vine|valley|river/i.test(id);
+  const mistRgb = isCoolNight
+    ? "142, 186, 238"
+    : isEmeraldGarden
+      ? "168, 224, 196"
+      : "255, 224, 162";
+  const mistPeakAlpha = isCoolNight ? 0.075 : 0.065;
+
   const mistDrift = Math.sin(tSec * 0.55 + (seed % 11)) * 18;
   const mistGrad = ctx.createLinearGradient(0, 1180 + mistDrift, 0, 1520 + mistDrift);
-  mistGrad.addColorStop(0, "rgba(255, 232, 185, 0)");
-  mistGrad.addColorStop(0.5, "rgba(255, 224, 162, 0.065)");
+  mistGrad.addColorStop(0, `rgba(${mistRgb}, 0)`);
+  mistGrad.addColorStop(0.5, `rgba(${mistRgb}, ${mistPeakAlpha})`);
   mistGrad.addColorStop(1, "rgba(10, 14, 24, 0)");
   ctx.fillStyle = mistGrad;
   ctx.fillRect(0, 1160, W, 380);
@@ -413,75 +428,75 @@ export function renderExtendedSabr2DWorld(
 ): void {
   if (isSabr2DPack2World(worldId)) {
     renderSabr2DPack2World(ctx, worldId, tSec, progress01, voiceEnergy, seed);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     drawExtendedWorldActorIfRequested(ctx, beat, tSec, progress01, voiceEnergy, seed);
     return;
   }
   if (isSabr2DPack3World(worldId)) {
     renderSabr2DPack3World(ctx, worldId, tSec, progress01, voiceEnergy, seed);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     drawExtendedWorldActorIfRequested(ctx, beat, tSec, progress01, voiceEnergy, seed);
     return;
   }
   if (isSabr2DPack4World(worldId)) {
     renderSabr2DPack4World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     return;
   }
   if (isSabr2DPack5World(worldId)) {
     renderSabr2DPack5World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     return;
   }
   if (isSabr2DPack6World(worldId)) {
     renderSabr2DPack6World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     return;
   }
   if (isSabr2DPack7World(worldId)) {
     renderSabr2DPack7World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     return;
   }
   if (isSabr2DPack8World(worldId)) {
     renderSabr2DPack8World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     return;
   }
   if (isSabr2DPack9World(worldId)) {
     renderSabr2DPack9World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     return;
   }
   if (isSabr2DPack10World(worldId)) {
     renderSabr2DPack10World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     return;
   }
   if (isSabr2DPack11World(worldId)) {
     renderSabr2DPack11World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     return;
   }
   if (isSabr2DPack12World(worldId)) {
     renderSabr2DPack12World(ctx, worldId, tSec, progress01, voiceEnergy, seed, beat);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     return;
   }
   if (isSabr2DPack13World(worldId)) {
     renderSabr2DPack13World(ctx, worldId, tSec, progress01, voiceEnergy, seed);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     drawExtendedWorldActorIfRequested(ctx, beat, tSec, progress01, voiceEnergy, seed);
     return;
   }
   if (isSabr2DPack14World(worldId)) {
     renderSabr2DPack14World(ctx, worldId, tSec, progress01, voiceEnergy, seed);
-    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+    applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
     drawExtendedWorldActorIfRequested(ctx, beat, tSec, progress01, voiceEnergy, seed);
     return;
   }
   renderBaseExtendedSabr2DWorld(ctx, worldId, tSec, progress01, voiceEnergy, seed);
-  applyExtendedWorldDepthAtmosphere(ctx, tSec, seed);
+  applyExtendedWorldDepthAtmosphere(ctx, tSec, seed, worldId);
   drawExtendedWorldActorIfRequested(ctx, beat, tSec, progress01, voiceEnergy, seed);
 }
 
