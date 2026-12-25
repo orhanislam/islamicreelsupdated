@@ -38,6 +38,19 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
+/** C1-continuous Catmull-Rom cubic Hermite interpolation across baked 60fps physics knots. */
+function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+  );
+}
+
 function seededRand(seed: number): () => number {
   let s = (Math.abs(Math.floor(seed)) % 2147483647) || 1234567;
   return () => {
@@ -128,14 +141,20 @@ export function sampleShatteringChainsPhysics(params: {
   const i1 = Math.min(baked.length - 1, i0 + 1);
   const frac = rawF - i0;
   if (i0 === i1 || frac <= 1e-4) return baked[i0];
+  const iPrev = Math.max(0, i0 - 1);
+  const iNext = Math.min(baked.length - 1, i1 + 1);
+  const fp = baked[iPrev];
   const f0 = baked[i0];
   const f1 = baked[i1];
+  const fn = baked[iNext];
   return f0.map((a, idx) => {
+    const p0 = fp[idx];
     const b = f1[idx];
+    const p3 = fn[idx];
     return {
-      x: a.x + (b.x - a.x) * frac,
-      y: a.y + (b.y - a.y) * frac,
-      angle: a.angle + (b.angle - a.angle) * frac,
+      x: catmullRom(p0.x, a.x, b.x, p3.x, frac),
+      y: catmullRom(p0.y, a.y, b.y, p3.y, frac),
+      angle: catmullRom(p0.angle, a.angle, b.angle, p3.angle, frac),
       w: a.w,
       h: a.h,
     };
@@ -203,7 +222,7 @@ export function sampleFallingLeafPhysics(params: {
       return {
         x: pt.x + errX * blend,
         y: pt.y + errY * blend,
-        angle: pt.angle * (1 - u * 0.35),
+        angle: pt.angle * (1 - blend * 0.35),
       };
     });
 
@@ -216,12 +235,16 @@ export function sampleFallingLeafPhysics(params: {
   const i1 = Math.min(baked.length - 1, i0 + 1);
   const frac = rawIdx - i0;
   if (i0 === i1 || frac <= 1e-4) return baked[i0];
+  const iPrev = Math.max(0, i0 - 1);
+  const iNext = Math.min(baked.length - 1, i1 + 1);
+  const p0 = baked[iPrev];
   const a = baked[i0];
   const b = baked[i1];
+  const p3 = baked[iNext];
   return {
-    x: a.x + (b.x - a.x) * frac,
-    y: a.y + (b.y - a.y) * frac,
-    angle: a.angle + (b.angle - a.angle) * frac,
+    x: catmullRom(p0.x, a.x, b.x, p3.x, frac),
+    y: catmullRom(p0.y, a.y, b.y, p3.y, frac),
+    angle: catmullRom(p0.angle, a.angle, b.angle, p3.angle, frac),
   };
 }
 
@@ -305,9 +328,13 @@ function sampleLanternBakedSubframe(baked: number[][], rawFrame: number): number
   const i1 = (i0 + 1) % n;
   const frac = wrapped - i0;
   if (frac <= 1e-4) return baked[i0];
+  const iPrev = (i0 - 1 + n) % n;
+  const iNext = (i0 + 2) % n;
+  const p0 = baked[iPrev];
   const a = baked[i0];
   const b = baked[i1];
-  return a.map((ang, idx) => ang + (b[idx] - ang) * frac);
+  const p3 = baked[iNext];
+  return a.map((ang, idx) => catmullRom(p0[idx], ang, b[idx], p3[idx], frac));
 }
 
 /**

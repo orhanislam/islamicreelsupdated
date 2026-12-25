@@ -2898,6 +2898,130 @@ async function run() {
     );
   }
 
+  // =========================================================================
+  // STAGE 2 PASS: real-action-animator C2/zero-pop actions, Catmull-Rom
+  // stage-physics subframe continuity, C2 live-word-animator Flubber morphs,
+  // KidsCinemaLivePreviewCanvas zero-pop spans & Remotion PhotorealPbrWorlds
+  // =========================================================================
+  {
+    const pal = Object.values(MOTION_PALETTES)[0];
+    const measureActionWindow = (action: RealActionId, pStart: number, pEnd: number, steps = 36) => {
+      let prev: Uint8ClampedArray | null = null;
+      let maxDiff = 0;
+      for (let i = 0; i <= steps; i++) {
+        const p = pStart + ((pEnd - pStart) * i) / steps;
+        const localT = p * 3.0;
+        ctx.fillStyle = "#080D18";
+        ctx.fillRect(0, 0, 1080, 1920);
+        renderRealActionScene(ctx, {
+          action,
+          p,
+          localT,
+          voiceEnergy: 0.45,
+          palette: pal,
+          sceneAlpha: 1,
+          groundY: 1134,
+          stageCx: 520,
+          characterStyle: "cinema_silhouette",
+        });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+        if (prev) maxDiff = Math.max(maxDiff, meanAbsDiff(prev, cur));
+        prev = cur;
+      }
+      return maxDiff;
+    };
+
+    // 1. pray_salah_sujood across p=0.72 (previously 40% sakina opacity pop!)
+    const salahMax = measureActionWindow("pray_salah_sujood", 0.68, 0.80, 30);
+    assert.ok(salahMax < 1.2, `Expected zero-pop sakina bloom in pray_salah_sujood (< 1.2), got ${salahMax.toFixed(2)}`);
+
+    // 2. climb_ascending_steps across step ignition & summit glow (previously binary lit snap & summit alpha pop!)
+    const climbMax = measureActionWindow("climb_ascending_steps", 0.20, 0.90, 60);
+    assert.ok(climbMax < 2.2, `Expected smooth C2 step ignition & summit bloom in climb_ascending_steps (< 2.2), got ${climbMax.toFixed(2)}`);
+
+    // 3. walk_to_light stand -> stride -> stand arrival (zero foot-slide snap)
+    const walkStartMax = measureActionWindow("walk_to_light", 0.0, 0.22, 24);
+    const walkEndMax = measureActionWindow("walk_to_light", 0.78, 1.0, 24);
+    assert.ok(walkStartMax < 1.8 && walkEndMax < 1.8, `Expected smooth walk_to_light start/settle (< 1.8), got start=${walkStartMax.toFixed(2)} end=${walkEndMax.toFixed(2)}`);
+
+    // 4. raise_hands_dua walk->stand->raise transition & C∞ rising light orbs
+    const duaMax = measureActionWindow("raise_hands_dua", 0.16, 0.56, 36);
+    assert.ok(duaMax < 1.8, `Expected smooth raise_hands_dua handoff (< 1.8), got ${duaMax.toFixed(2)}`);
+
+    // 5. stage-physics-world Catmull-Rom C1 sub-frame continuity across periodic lantern loop wrap (t=6.0s)
+    const dtSub = 1 / 240; // 4x sub-frame sampling
+    let maxLanternSubVelJump = 0;
+    let prevAng: number | null = null;
+    let prevVel: number | null = null;
+    for (let s = -20; s <= 20; s++) {
+      const ang = samplePendulumLanternAngles(3, 0.45, 6.0 + s * dtSub)[0];
+      if (prevAng !== null) {
+        const vel = (ang - prevAng) / dtSub;
+        if (prevVel !== null) {
+          maxLanternSubVelJump = Math.max(maxLanternSubVelJump, Math.abs(vel - prevVel));
+        }
+        prevVel = vel;
+      }
+      prevAng = ang;
+    }
+    assert.ok(
+      maxLanternSubVelJump < 0.08,
+      `Expected C1 Catmull-Rom subframe continuity across lantern 6s loop wrap (< 0.08 rad/s jump), got ${maxLanternSubVelJump.toFixed(4)}`,
+    );
+
+    // Leaf Catmull-Rom smooth sub-frame continuity
+    let maxLeafJump = 0;
+    let prevLeaf = sampleFallingLeafPhysics({ originX: 240, originY: 620, targetX: 540, targetY: 1020, progress01: 0, seed: 23 });
+    for (let i = 1; i <= 240; i++) {
+      const curLeaf = sampleFallingLeafPhysics({ originX: 240, originY: 620, targetX: 540, targetY: 1020, progress01: i / 240, seed: 23 });
+      maxLeafJump = Math.max(maxLeafJump, Math.hypot(curLeaf.x - prevLeaf.x, curLeaf.y - prevLeaf.y));
+      prevLeaf = curLeaf;
+    }
+    assert.ok(maxLeafJump < 8.5, `Expected smooth Catmull-Rom leaf trajectory (< 8.5px/step), got ${maxLeafJump.toFixed(2)}`);
+
+    // Chain shattering Catmull-Rom sub-frame continuity
+    const cA = sampleShatteringChainsPhysics({ originX: 520, originY: 880, floorY: 1134, elapsedAfterSnapSec: 0.402, seed: 11 });
+    const cB = sampleShatteringChainsPhysics({ originX: 520, originY: 880, floorY: 1134, elapsedAfterSnapSec: 0.406, seed: 11 });
+    assert.ok(cA.length === cB.length && cA.length === 10, "Expected 10 chain links");
+    const maxChainDelta = Math.max(...cA.map((a, idx) => Math.hypot(cB[idx].x - a.x, cB[idx].y - a.y)));
+    assert.ok(maxChainDelta < 4.5, `Expected smooth sub-frame chain displacement (< 4.5px/4ms), got ${maxChainDelta.toFixed(2)}`);
+
+    // 6. live-word-animator C2 Flubber morph badge continuity (including 0.02, 0.62, 0.995 handoffs)
+    let flubPrev: Uint8ClampedArray | null = null;
+    let flubMax = 0;
+    for (let i = 0; i <= 40; i++) {
+      ctx.fillStyle = "#080D18";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawFlubberMorphBadge(ctx, "lantern", "book", i / 40, 1, 520, 720, 56, {
+        tone: "gold",
+        style: "noor_gold",
+        captionBg: "СВЕТЛИНА",
+      });
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      if (flubPrev) flubMax = Math.max(flubMax, meanAbsDiff(flubPrev, cur));
+      flubPrev = cur;
+    }
+    assert.ok(flubMax < 1.2, `Expected smooth C2 Flubber morph badge (< 1.2), got ${flubMax.toFixed(2)}`);
+
+    // 7. Source-level invariants for KidsCinemaLivePreviewCanvas & Remotion PhotorealPbrWorlds
+    const previewSrc = fs.readFileSync(path.join(process.cwd(), "src/components/KidsCinemaLivePreviewCanvas.tsx"), "utf8");
+    assert.ok(previewSrc.includes("const span = CW + 460;"), "drawHorizonFogBand must use >=460px margin span for 207px mist puffs");
+    assert.ok(previewSrc.includes("const span = CW + 360;"), "clouds_drift must use >=360px margin span for 160px clouds");
+    assert.ok(previewSrc.includes("function edgeFade01(") && previewSrc.includes("function sinBell2("), "KidsCinemaLivePreviewCanvas must use C2 edgeFade01 and C∞ sinBell2");
+    assert.ok(!previewSrc.includes("Math.sin(p * Math.PI);"), "KidsCinemaLivePreviewCanvas transitions must use C∞ sinBell2 instead of C0 sin");
+
+    const pbrSrc = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    assert.ok(!pbrSrc.includes("Math.max(0.01, fade)"), "PhotorealPbrWorlds dustMotes must not use C0 Math.max(0.01, fade) kink");
+    assert.ok(pbrSrc.includes("const fade = sFade * sFade;"), "PhotorealPbrWorlds dustMotes must use C∞ sin^2 fade");
+    assert.ok(pbrSrc.includes("chandelierYaw") && pbrSrc.includes("leftPageFlutter"), "PhotorealPbrWorlds must animate chandelier torsion & asymmetric Mushaf flutter");
+
+    console.log(
+      `  • RealAction C2/zero-pop (salah=${salahMax.toFixed(2)}, climb=${climbMax.toFixed(2)}, walk=${Math.max(walkStartMax, walkEndMax).toFixed(2)}, dua=${duaMax.toFixed(2)}), StagePhysics Catmull-Rom (wrapDv=${maxLanternSubVelJump.toFixed(4)}), Flubber C2 (${flubMax.toFixed(2)}), KidsPreview & PBR3D verified ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }

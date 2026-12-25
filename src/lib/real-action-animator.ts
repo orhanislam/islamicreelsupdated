@@ -448,8 +448,12 @@ function easeOutCubic(t: number): number {
   return 1 - u * u * u;
 }
 function easeInOutCubic(t: number): number {
-  const x = clamp01(t);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  // C2-continuous quintic smootherstep (zero acceleration/jerk snaps at phase boundaries)
+  return smoothstep(t);
+}
+function sinBell2(u: number): number {
+  const s = Math.sin(clamp01(u) * Math.PI);
+  return s * s;
 }
 function easeOutBack(t: number): number {
   const x = clamp01(t);
@@ -1792,15 +1796,25 @@ function drawArticulatedKinematicsPersonImpl(
 
   const sk = computeSkeleton(opts.x, opts.groundY, scale, facing, rig);
 
-  // Micro foot-contact dust/light motes when striding firmly across stone/sand floor
-  if (!opts.suppressFloorShadow && rig.robeFlare > 0.24 && alpha > 0.2) {
+  // Micro foot-contact dust/light motes with C2 proximity fade (zero 1-frame binary snap!)
+  const strideDustGate = smoothstep((rig.robeFlare - 0.16) / 0.14);
+  if (!opts.suppressFloorShadow && strideDustGate > 0.01 && alpha > 0.05) {
     ctx.save();
     for (const ft of [sk.lFoot, sk.rFoot]) {
-      if (Math.abs(ft.y - opts.groundY) <= 2.5) {
+      const contactW = smoothstep((4.5 - Math.abs(ft.y - opts.groundY)) / 4.5) * strideDustGate;
+      if (contactW > 0.01) {
         ctx.fillStyle = rim;
-        ctx.globalAlpha = 0.26 * alpha;
+        ctx.globalAlpha = 0.26 * contactW * alpha;
         ctx.beginPath();
-        ctx.ellipse(ft.x - facing * 8 * scale, opts.groundY - 1.5, 5.5 * scale, 2.2 * scale, 0, 0, Math.PI * 2);
+        ctx.ellipse(
+          ft.x - facing * 8 * scale,
+          opts.groundY - 1.5,
+          (3.2 + 2.3 * contactW) * scale,
+          (1.2 + 1.0 * contactW) * scale,
+          0,
+          0,
+          Math.PI * 2,
+        );
         ctx.fill();
       }
     }
@@ -2312,7 +2326,7 @@ export function drawOpenTurningBook(
   const turnGate = easeInOutCubic(clamp01((op - 0.50) / 0.16));
   if (turnGate > 0.005) {
     const flip = ((turnCycle % 1) + 1) % 1;
-    const flipEnv = Math.sin(flip * Math.PI);
+    const flipEnv = sinBell2(flip);
     const ang = lerp(-0.15, Math.PI + 0.15, easeInOutCubic(flip));
     const px = Math.cos(ang) * spread * 0.85;
     const py = -36 - Math.sin(ang) * 44;
@@ -2698,15 +2712,16 @@ export function drawWaterFountainBasin(
   ctx.ellipse(cx, groundY - 108, 68, 12, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Sparkling water droplets splashing upward when hands scoop/wash
-  if (splashIntensity > 0.05) {
+  // Sparkling water droplets splashing upward when hands scoop/wash (C∞ smooth fade)
+  const splashGate = smoothstep((splashIntensity - 0.02) / 0.16);
+  if (splashGate > 0.005) {
     for (let i = 0; i < 10; i++) {
       const f = ((t * 2.2 + i * 0.13) % 1 + 1) % 1;
       const spread = ((i % 5) - 2) * 28;
       const dx = cx + spread * f;
       const dy = groundY - 114 - Math.sin(f * Math.PI) * (58 + (i % 3) * 24) * splashIntensity;
       ctx.fillStyle = i % 2 === 0 ? "#E0F2FE" : pal.accent;
-      ctx.globalAlpha = alpha * Math.sin(f * Math.PI) * 0.9;
+      ctx.globalAlpha = alpha * splashGate * sinBell2(f) * 0.9;
       ctx.beginPath();
       ctx.arc(dx, dy, 3.2 + (i % 3) * 1.4, 0, Math.PI * 2);
       ctx.fill();
@@ -2863,9 +2878,9 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
         rig = blendPoseRig(POSE_KNEEL_TASHAAHUD, POSE_SUJOOD, u);
       }
 
-      // Tranquil expanding golden sakina ripples when forehead reaches sujood!
-      if (p > 0.72) {
-        const sakinaAlpha = clamp01((p - 0.62) / 0.25) * sceneAlpha;
+      // Tranquil expanding golden sakina ripples when forehead reaches sujood (zero 1-frame pop at p=0.72!)
+      const sakinaAlpha = smoothstep((p - 0.72) / 0.16) * sceneAlpha;
+      if (sakinaAlpha > 0.005) {
         drawFloorRipples(ctx, cx + 25, groundY + 2, 270, 4, localT, pal, sakinaAlpha * 0.78);
         drawVolumetricRay(ctx, cx + 10, 640, cx + 10, groundY, 75, 290, pal, sakinaAlpha * (0.24 + voiceEnergy * 0.12));
       }
@@ -2891,9 +2906,14 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       let rig: PoseRig;
       let curX = cx;
       if (p < walkEnd) {
-        const u = easeOutCubic(p / walkEnd);
+        const u = smoothstep(p / walkEnd);
         curX = lerp(cx - 110, cx, u);
-        rig = blendPoseRig(buildWalkPoseRig(localT * 5.8, { speed: 0.85 }), POSE_STAND_IDLE, clamp01((p - 0.18) / 0.08));
+        const stopBlend = smoothstep((p - 0.16) / 0.10);
+        rig = blendPoseRig(
+          buildWalkPoseRig(localT * 5.8, { speed: 0.85 * (1 - stopBlend * 0.45) }),
+          POSE_STAND_IDLE,
+          stopBlend,
+        );
       } else {
         const lift = easeInOutCubic(clamp01((p - walkEnd) / 0.32));
         const breathe = Math.sin(localT * 2.4) * 0.05;
@@ -2917,9 +2937,9 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
         floorReflection: reflect,
       });
 
-      // Ascending golden light streams rising directly from the raised cupped hands!
-      const duaGlow = clamp01((p - 0.34) / 0.3);
-      if (duaGlow > 0.02) {
+      // Ascending golden light streams rising directly from the raised cupped hands (C2/C∞ smooth)
+      const duaGlow = smoothstep((p - 0.34) / 0.3);
+      if (duaGlow > 0.005) {
         const midHandX = (sk.lHand.x + sk.rHand.x) * 0.5;
         const midHandY = (sk.lHand.y + sk.rHand.y) * 0.5;
         drawSoftGlow(ctx, midHandX, midHandY - 12, 115 * duaGlow, pal, 0.55 * duaGlow * sceneAlpha);
@@ -2930,7 +2950,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
           const ox = midHandX + Math.sin(f * 5 + i * 1.4) * (24 + f * 48);
           const oy = midHandY - 8 - f * 290;
           ctx.fillStyle = i % 2 === 0 ? pal.accent : "#FFFDF0";
-          ctx.globalAlpha = Math.sin(f * Math.PI) * duaGlow * sceneAlpha * 0.9;
+          ctx.globalAlpha = sinBell2(f) * duaGlow * sceneAlpha * 0.9;
           ctx.beginPath();
           ctx.arc(ox, oy, 3 + (1 - f) * 4.2, 0, Math.PI * 2);
           ctx.fill();
@@ -3019,15 +3039,15 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       ctx.stroke();
       ctx.restore();
 
-      // Multiplying Barakah sparks rising upward once received!
-      if (giftT > 0.35) {
-        const mul = clamp01((giftT - 0.35) / 0.65);
+      // Multiplying Barakah sparks rising upward once received (C2/C∞ smooth fade)
+      const mul = smoothstep((giftT - 0.35) / 0.65);
+      if (mul > 0.005) {
         for (let s = 0; s < 12; s++) {
           const f = ((localT * 0.85 + s / 12) % 1 + 1) % 1;
           const sx = (gx + skRec.rHand.x) * 0.5 + Math.sin(f * 6 + s * 1.3) * (35 + f * 55);
           const sy = gy - 15 - f * 250;
           ctx.fillStyle = s % 2 === 0 ? pal.accent : pal.accentSecondary;
-          ctx.globalAlpha = Math.sin(f * Math.PI) * mul * sceneAlpha * 0.92;
+          ctx.globalAlpha = sinBell2(f) * mul * sceneAlpha * 0.92;
           ctx.beginPath();
           ctx.arc(sx, sy, 3.5 + (s % 3) * 1.4, 0, Math.PI * 2);
           ctx.fill();
@@ -3539,7 +3559,7 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       ctx.setLineDash([]);
 
       // Right straight illuminated path to glowing arch
-      const pathBright = 0.45 + 0.55 * clamp01((p - 0.48) / 0.4);
+      const pathBright = 0.45 + 0.55 * smoothstep((p - 0.48) / 0.4);
       ctx.strokeStyle = pal.accent;
       ctx.globalAlpha = pathBright * sceneAlpha;
       ctx.lineWidth = 6;
@@ -3555,10 +3575,11 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       let curX = cx - 40;
       let facing: 1 | -1 = 1;
       let rig: PoseRig = POSE_STAND_IDLE;
+      let strideE = 0;
       const lookLeftPose: PoseRig = { ...POSE_STAND_IDLE, headTilt: -0.05, rShoulder: 0.55, rElbow: 0.45 };
       const pointRightPose: PoseRig = { ...POSE_STAND_IDLE, rShoulder: 1.05, rElbow: 0.22 };
       if (p < 0.24) {
-        curX = lerp(240, cx - 40, easeOutCubic(p / 0.24));
+        curX = lerp(240, cx - 40, smoothstep(p / 0.24));
         const stopBlend = easeInOutCubic(clamp01((p - 0.16) / 0.08));
         rig = blendPoseRig(buildWalkPoseRig(localT * 5.8, { speed: 0.9 * (1 - stopBlend * 0.45) }), POSE_STAND_IDLE, stopBlend);
       } else if (p < 0.44) {
@@ -3574,20 +3595,21 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       } else {
         facing = 1;
         const strideP = (p - 0.56) / 0.44;
-        curX = lerp(cx - 40, 745, easeInOutCubic(strideP));
+        strideE = easeInOutCubic(strideP);
+        curX = lerp(cx - 40, 745, strideE);
         const strideBlend = easeInOutCubic(clamp01((p - 0.56) / 0.10));
         rig = blendPoseRig(pointRightPose, buildWalkPoseRig(localT * 6.6, { speed: 1.05 }), strideBlend);
       }
 
       drawArticulatedKinematicsPerson(ctx, {
         x: curX,
-        groundY: p > 0.56 ? lerp(groundY, groundY - 38, (p - 0.56) / 0.44) : groundY,
-        scale: p > 0.56 ? lerp(1.12, 0.95, (p - 0.56) / 0.44) : 1.12,
+        groundY: lerp(groundY, groundY - 38, strideE),
+        scale: lerp(1.12, 0.95, strideE),
         facing,
         rig,
         palette: pal,
         alpha: sceneAlpha,
-        floorReflection: reflect && p <= 0.56,
+        floorReflection: reflect && strideE < 0.08,
       });
       break;
     }
@@ -3608,26 +3630,42 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       const curStepIdx = Math.min(3, Math.floor(stepFloat));
       const localFrac = easeInOutCubic(stepFloat - curStepIdx);
 
-      // Draw 4 3D-extruded stone steps lighting up smoothly on foot contact!
+      // Draw 4 3D-extruded stone steps lighting up continuously on foot contact (zero binary color pop!)
       for (let i = 1; i < steps.length; i++) {
         const st = steps[i];
-        const litAmt = easeInOutCubic(clamp01((stepFloat - (i - 0.35)) / 0.25));
-        const lit = litAmt > 0.35;
+        const litAmt = easeInOutCubic(clamp01((stepFloat - (i - 0.35)) / 0.28));
         const w = 132;
         const h = groundY - st.y + 4;
         ctx.save();
         ctx.globalAlpha = sceneAlpha;
-        // Front face
-        ctx.fillStyle = lit ? pal.accentGlow : pal.cardBg;
-        ctx.strokeStyle = lit ? pal.accent : pal.cardBorder;
+        // Base unlit stone face & border
+        ctx.fillStyle = pal.cardBg;
+        ctx.strokeStyle = pal.cardBorder;
         ctx.lineWidth = lerp(2, 3, litAmt);
         drawRoundedRect(ctx, st.x - w / 2, st.y, w, h, 8);
         ctx.fill();
         ctx.stroke();
-        // Lit 3D top tread bevel
-        ctx.fillStyle = lit ? pal.accent : pal.strokeDim;
+        // Smooth C2 illuminated gold face & border overlay proportional to litAmt
+        if (litAmt > 0.005) {
+          ctx.save();
+          ctx.globalAlpha = sceneAlpha * litAmt;
+          ctx.fillStyle = pal.accentGlow;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = lerp(2, 3, litAmt);
+          drawRoundedRect(ctx, st.x - w / 2, st.y, w, h, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        // 3D top tread bevel with continuous golden ignition
+        ctx.fillStyle = pal.strokeDim;
         ctx.fillRect(st.x - w / 2 + 4, st.y, w - 8, 8);
-        if (litAmt > 0.01) {
+        if (litAmt > 0.005) {
+          ctx.save();
+          ctx.globalAlpha = sceneAlpha * litAmt;
+          ctx.fillStyle = pal.accent;
+          ctx.fillRect(st.x - w / 2 + 4, st.y, w - 8, 8);
+          ctx.restore();
           drawSoftGlow(ctx, st.x, st.y, 72 * (0.4 + 0.6 * litAmt), pal, 0.35 * litAmt * sceneAlpha);
         }
         ctx.restore();
@@ -3636,15 +3674,16 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       const curX = lerp(steps[curStepIdx].x, steps[curStepIdx + 1].x, localFrac);
       const curY =
         lerp(steps[curStepIdx].y, steps[curStepIdx + 1].y, localFrac) -
-        Math.sin(localFrac * Math.PI) * 6;
+        sinBell2(localFrac) * 6;
 
       const summitBlend = easeInOutCubic(clamp01((p - 0.74) / 0.12));
       const climbWalkRig = buildWalkPoseRig(stepFloat * Math.PI * 2, { speed: 1.0 * (1 - summitBlend * 0.5), climbSlope: 1 });
       const summitVictoryRig = blendPoseRig(POSE_STAND_IDLE, POSE_VICTORY_FREE, easeOutBack(clamp01((p - 0.80) / 0.20)));
       const rig = blendPoseRig(climbWalkRig, summitVictoryRig, summitBlend);
 
-      if (p > 0.80) {
-        drawSoftGlow(ctx, steps[4].x, steps[4].y - 120, 180 * clamp01((p - 0.80) / 0.2), pal, 0.55 * sceneAlpha);
+      const summitGlow = smoothstep((p - 0.80) / 0.20);
+      if (summitGlow > 0.005) {
+        drawSoftGlow(ctx, steps[4].x, steps[4].y - 120, 45 + 135 * summitGlow, pal, 0.55 * summitGlow * sceneAlpha);
       }
 
       drawArticulatedKinematicsPerson(ctx, {
@@ -3869,16 +3908,17 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
         floorReflection: reflect,
       });
 
-      // Golden wisdom waves & orbs flowing naturally from Speaker -> Listener
+      // Golden wisdom waves & orbs flowing naturally from Speaker -> Listener (C∞ smooth fade)
       ctx.save();
       for (let i = 0; i < 5; i++) {
         const f = ((localT * 0.72 + i / 5) % 1 + 1) % 1;
+        const bell = sinBell2(f);
         const wx = lerp(skSp.head.x + 36, skLs.head.x - 36, f);
-        const wy = lerp(skSp.head.y + 8, skLs.chest.y - 12, f) - Math.sin(f * Math.PI) * 32;
+        const wy = lerp(skSp.head.y + 8, skLs.chest.y - 12, f) - bell * 32;
         ctx.fillStyle = i % 2 === 0 ? pal.accent : pal.accentSecondary;
-        ctx.globalAlpha = Math.sin(f * Math.PI) * sceneAlpha * 0.88;
+        ctx.globalAlpha = bell * sceneAlpha * 0.88;
         ctx.beginPath();
-        ctx.arc(wx, wy, 4.5 + Math.sin(f * Math.PI) * 3.5, 0, Math.PI * 2);
+        ctx.arc(wx, wy, 4.5 + bell * 3.5, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -3997,8 +4037,8 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       });
 
       // Phase 1: Harsh red shards halted and dissolved cleanly by restraining hand
-      if (p < 0.55) {
-        const stopFade = 1 - clamp01((p - 0.32) / 0.23);
+      const stopFade = 1 - smoothstep((p - 0.32) / 0.23);
+      if (stopFade > 0.005) {
         ctx.save();
         ctx.strokeStyle = pal.warningColor;
         ctx.lineWidth = 3.5;
@@ -4016,14 +4056,15 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       }
 
       // Phase 2: Pure luminous golden orbs of dhikr/kind words rising smoothly upward!
-      if (dhikrP > 0.02) {
-        drawSoftGlow(ctx, sk.head.x + 55, sk.head.y - 18, 95 * dhikrP, pal, 0.45 * dhikrP * sceneAlpha);
+      const dhikrSmooth = smoothstep(dhikrP);
+      if (dhikrSmooth > 0.005) {
+        drawSoftGlow(ctx, sk.head.x + 55, sk.head.y - 18, 95 * dhikrSmooth, pal, 0.45 * dhikrSmooth * sceneAlpha);
         for (let i = 0; i < 9; i++) {
           const f = ((localT * 0.68 + i / 9) % 1 + 1) % 1;
           const ox = sk.head.x + 48 + f * 170 + Math.sin(f * 6 + i) * 18;
           const oy = sk.head.y - 10 - f * 220;
           ctx.fillStyle = i % 2 === 0 ? pal.accent : "#FFFDF0";
-          ctx.globalAlpha = Math.sin(f * Math.PI) * dhikrP * sceneAlpha * 0.92;
+          ctx.globalAlpha = sinBell2(f) * dhikrSmooth * sceneAlpha * 0.92;
           ctx.beginPath();
           ctx.arc(ox, oy, 4.5 + (i % 3) * 1.5, 0, Math.PI * 2);
           ctx.fill();
@@ -4225,12 +4266,18 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
     case "walk_to_light": {
       const startX = 225;
       const endX = 720;
-      const curX = lerp(startX, endX, easeInOutCubic(p));
-      const walkRig = buildWalkPoseRig(localT * 6.0, { speed: 1.0 });
+      const travelE = easeInOutCubic(p);
+      const curX = lerp(startX, endX, travelE);
+      const strideEnv = smoothstep(p / 0.14) * (1 - smoothstep((p - 0.86) / 0.14));
+      const walkRig = blendPoseRig(
+        POSE_STAND_IDLE,
+        buildWalkPoseRig(localT * 6.0, { speed: 0.45 + 0.55 * strideEnv }),
+        strideEnv,
+      );
 
       // Glowing destination sanctuary beam ahead
-      drawVolumetricRay(ctx, 815, 650, 770, groundY, 110, 260, pal, (0.24 + p * 0.24) * sceneAlpha);
-      drawSoftGlow(ctx, 800, groundY - 135, 145, pal, (0.42 + p * 0.32) * sceneAlpha);
+      drawVolumetricRay(ctx, 815, 650, 770, groundY, 110, 260, pal, (0.24 + travelE * 0.24) * sceneAlpha);
+      drawSoftGlow(ctx, 800, groundY - 135, 145, pal, (0.42 + travelE * 0.32) * sceneAlpha);
 
       // Luminous footprints left behind on marble floor smoothly as each foot passes!
       for (let f = 0; f < 5; f++) {
