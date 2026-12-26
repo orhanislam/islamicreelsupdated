@@ -329,7 +329,14 @@ export function PreRenderInspectorModal({
             impactPulse01: morph.impactPulse01,
           },
         );
-        if (morph.impactPulse01 > 0.1) {
+        const smooth01 = (v: number) => {
+          const x = v < 0 ? 0 : v > 1 ? 1 : v;
+          return x * x * x * (x * (x * 6 - 15) + 10);
+        };
+        const haloGate = smooth01((morph.impactPulse01 - 0.06) / 0.16);
+        if (haloGate > 0.005) {
+          ctx.save();
+          ctx.globalAlpha = haloGate;
           drawRoughScholarlySketch(
             ctx,
             W * 0.5,
@@ -340,6 +347,7 @@ export function PreRenderInspectorModal({
             1 - morph.impactPulse01 * 0.25,
             { tone: morph.current?.tone || "gold", seed: (morph.current?.index || 1) + 5 },
           );
+          ctx.restore();
         }
 
         // 5b. Live Hayah-Stage 6.0 Acting Believer + Targeted Prosody God-Ray!
@@ -348,11 +356,12 @@ export function PreRenderInspectorModal({
           const scaleFactor = W / 1080;
           const actorX = evalAct.x * scaleFactor;
           const actorFloorY = groundY + 42;
-          // Targeted volumetric god-ray responding to TTS mercy/dua bloom!
-          if (prosodyNow.lightBloom01 > 0.35) {
+          // Targeted volumetric god-ray responding smoothly to TTS mercy/dua bloom (0% 1-frame flash!)
+          const beamGate = smooth01((prosodyNow.lightBloom01 - 0.25) / 0.22);
+          if (beamGate > 0.005) {
             const beamG = ctx.createLinearGradient(W * 0.5, H * 0.16, actorX, actorFloorY);
             beamG.addColorStop(0, "rgba(255, 250, 220, 0)");
-            beamG.addColorStop(0.6, `rgba(245, 199, 107, ${(prosodyNow.lightBloom01 * 0.22).toFixed(2)})`);
+            beamG.addColorStop(0.6, `rgba(245, 199, 107, ${(prosodyNow.lightBloom01 * beamGate * 0.22).toFixed(3)})`);
             beamG.addColorStop(1, "rgba(245, 199, 107, 0)");
             ctx.fillStyle = beamG;
             ctx.beginPath();
@@ -399,12 +408,14 @@ export function PreRenderInspectorModal({
           });
         }
 
-        // 6. Rising Golden Light Motes
+        // 6. Rising Golden Light Motes (C∞ sin² wrap envelope = 0% edge pop)
         for (let m = 0; m < 8; m++) {
-          const mu = (t * 0.28 + m * 0.13) % 1;
+          const mu = (((t * 0.28 + m * 0.13) % 1) + 1) % 1;
           const mx = W * 0.5 + Math.sin(t + m * 1.9) * 85;
           const my = groundY - mu * 190;
-          ctx.fillStyle = `rgba(245, 199, 107, ${(Math.sin(mu * Math.PI) * 0.75).toFixed(2)})`;
+          const moteSin = Math.sin(mu * Math.PI);
+          const moteFade = moteSin * moteSin;
+          ctx.fillStyle = `rgba(245, 199, 107, ${(moteFade * 0.78).toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(mx, my, 1.8, 0, Math.PI * 2);
           ctx.fill();
@@ -906,7 +917,7 @@ export function PreRenderInspectorModal({
         <DialogFooter className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 pt-3">
           <div className="flex items-center gap-1.5 text-xs text-emerald-400">
             <CheckCircle2 className="size-4" />
-            <span>1080×1920 Full HD • Кино B-Roll преходи • EBU R128 -14 LUFS</span>
+            <span>1080×1920 60fps (C2/C∞ Кинематика) • 67 Кино Прехода • EBU R128 -14 LUFS</span>
           </div>
           <div className="flex items-center gap-2">
             <Button

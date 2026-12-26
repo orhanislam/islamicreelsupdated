@@ -3215,7 +3215,7 @@ function CreatePage() {
               </div>
               <div className="font-ui text-sm space-y-2">
                 <p className="text-xs uppercase tracking-wider text-muted-foreground">
-                  {renderedUrl ? "Финална композиция (1080p / 30 FPS)" : "Избрано стоково видео"}
+                  {renderedUrl ? "Финална композиция (1080p60 • C2/C∞ Плавност)" : "Избрано стоково видео"}
                 </p>
                 {bgPrompt && <p className="text-muted-foreground">{bgPrompt}</p>}
                 <p className="text-xs text-muted-foreground">
@@ -3231,8 +3231,8 @@ function CreatePage() {
                 <span>
                   Активен режим <strong>Sabr 2D Минималистична Анимация (1080p60 — 100% 2D Халал)</strong>:{" "}
                   {kidsCinema.plan
-                    ? `${kidsCinema.plan.shots.length} уникални 2D кадъра и вашите визуални настройки ще се рендират директно на сървъра.`
-                    : "Уникалните 2D @sabr.stories4 сцени с безлик стикман и чиста символика ще се планират и рендират автоматично на сървъра."}
+                    ? `${kidsCinema.plan.shots.length} уникални 2D кадъра (C2/C∞ кинематика и Catmull-Rom физика) ще се рендират директно на сървъра.`
+                    : "352 уникални 2D @sabr.stories4 свята, 54 действия, 76 осветления и 67 кино-прехода с C2/C∞ 60fps плавност ще се планират и рендират автоматично на сървъра."}
                 </span>
               </p>
             ) : (

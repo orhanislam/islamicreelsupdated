@@ -290,8 +290,8 @@ function Landing() {
             },
             {
               Icon: Video,
-              title: "Broadcast Pro 3.0 Мастеринг",
-              body: "1080×1920 Full HD (-crf 17), Royal Gold Далил значка, Златна прогрес лента, кино B-Roll преходи и опционална Коран рецитация.",
+              title: "Broadcast Pro 1080p60 Мастеринг",
+              body: "1080×1920 @ 60fps Pure 2D Sabr Cinema (352 свята, 54 действия, 76 осветления, 67 прехода) с C2/C∞ кинематика, Catmull-Rom физика, Royal Gold Далил значка и опционална Коран рецитация.",
               delay: 480,
             },
           ].map(({ Icon, title, body, delay }) => (

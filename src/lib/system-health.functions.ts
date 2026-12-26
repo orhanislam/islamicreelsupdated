@@ -148,7 +148,7 @@ export async function getStudioSystemHealthDirect(): Promise<StudioSystemHealthR
     status: canvasReady && ffmpegReady ? "ready" : canvasReady || ffmpegReady ? "fallback" : "warning",
     detailBg:
       canvasReady && ffmpegReady
-        ? "Активен Pure 2D @sabr.stories4 Skia/Canvas + FFmpeg 1080p60 двигател (352 2D свята, 183 Да'уа теми, 240 Нур Пазар сцени, 76 осветления, 67 прехода, 0% Blender)"
+        ? "Активен Pure 2D @sabr.stories4 Skia/Canvas + FFmpeg 1080p60 двигател (352 2D свята, 54 Sabr + 55 Нур Пазар действия, 183 Да'уа теми, 240 Нур Пазар сцени, 76 осветления, 67 прехода, C2/C∞ кинематика & Catmull-Rom физика)"
         : canvasReady
           ? "Pure 2D Skia/Canvas активен (проверете FFmpeg за 1080p60 експорт)"
           : "Проверете @napi-rs/canvas инсталацията за Pure 2D рендиране",
