@@ -124,6 +124,9 @@ export function PreRenderInspectorModal({
     setIncludeQuranRecitationIntro(Boolean(proposal.includeQuranRecitationIntro));
     setQuranReciter(proposal.quranReciter || "dosari");
     setLiveAccentStyle(((proposal as any).liveAccentStyle as LiveVisualAccentStyle) || "noor_gold");
+    progressRef.current = 0;
+    setPreviewProgress(0);
+    setIsPlayingPreview(true);
   }, [proposal, open]);
 
   const retentionEval = useMemo(
@@ -639,7 +642,8 @@ export function PreRenderInspectorModal({
                 <button
                   type="button"
                   onClick={() => setIsPlayingPreview((v) => !v)}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-zinc-950 hover:bg-amber-400 transition cursor-pointer"
+                  aria-label={isPlayingPreview ? "Пауза на превюто" : "Пусни 60fps превю"}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-zinc-950 hover:bg-amber-400 transition cursor-pointer shrink-0"
                   title={isPlayingPreview ? "Пауза" : "Пусни 60fps превю"}
                 >
                   {isPlayingPreview ? <Pause className="size-3.5" /> : <Play className="size-3.5 fill-current" />}
@@ -649,6 +653,8 @@ export function PreRenderInspectorModal({
                   min={0}
                   max={100}
                   value={Math.round(previewProgress * 100)}
+                  aria-label="Времева линия на 60fps превюто"
+                  aria-valuetext={`${Math.round(previewProgress * 16)} от 16 секунди`}
                   onChange={(e) => {
                     const next = Number(e.target.value) / 100;
                     progressRef.current = next;
@@ -656,13 +662,17 @@ export function PreRenderInspectorModal({
                   }}
                   className="h-1.5 flex-1 accent-amber-400 cursor-pointer"
                 />
+                <span className="font-mono text-[10px] text-zinc-400 tabular-nums shrink-0">
+                  0:{String(Math.min(16, Math.floor(previewProgress * 16))).padStart(2, "0")}/0:16
+                </span>
                 <button
                   type="button"
                   onClick={() => {
                     progressRef.current = 0;
                     setPreviewProgress(0);
                   }}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700 text-zinc-300 hover:text-white cursor-pointer"
+                  aria-label="Върни превюто от начало"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-700 text-zinc-300 hover:text-white cursor-pointer shrink-0"
                   title="От начало"
                 >
                   <RotateCcw className="size-3.5" />

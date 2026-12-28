@@ -390,6 +390,9 @@ export async function listPublicSeoVideosDirect(): Promise<PublicSeoVideoItem[]>
 }
 
 export async function syncPublicVideoSitemapOnDisk(): Promise<void> {
+  if (typeof process !== "undefined" && process.env.NODE_ENV === "test") {
+    return;
+  }
   try {
     const fs = (await import("fs")).promises;
     const path = await import("path");

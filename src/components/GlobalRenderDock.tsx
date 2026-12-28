@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -55,9 +55,6 @@ export function GlobalRenderDock() {
   const [confirmCancelJobId, setConfirmCancelJobId] = useState<string | null>(null);
   const [busyActionJobId, setBusyActionJobId] = useState<string | null>(null);
 
-  // Hide dock when the user is already viewing /downloads
-  if (pathname === "/downloads") return null;
-
   const list = jobs ?? [];
   const activeJob = list.find((j) => j.status === "rendering");
   const queuedJobs = list.filter((j) => j.status === "queued");
@@ -69,6 +66,15 @@ export function GlobalRenderDock() {
         (j) => j.status === "error" && Date.now() - (j.createdAt || 0) < 2 * 60 * 60 * 1000,
       )
     : undefined;
+
+  useEffect(() => {
+    if (confirmCancelJobId && confirmCancelJobId !== activeJob?.id) {
+      setConfirmCancelJobId(null);
+    }
+  }, [activeJob?.id, confirmCancelJobId]);
+
+  // Hide dock when the user is already viewing /downloads
+  if (pathname === "/downloads") return null;
 
   if (
     !activeJob &&
@@ -163,6 +169,7 @@ export function GlobalRenderDock() {
         <button
           type="button"
           onClick={() => setCollapsed(false)}
+          aria-label="Разгъни панела за активен сървърен рендер"
           className="inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-card/95 backdrop-blur-xl px-4 py-2 text-xs font-bold text-foreground shadow-2xl hover:border-amber-400 transition cursor-pointer"
         >
           {activeJob ? (
@@ -219,14 +226,22 @@ export function GlobalRenderDock() {
                   ? "Готово за 1-Клик Одобрение"
                   : "Последен Рендер с Грешка"}
           </span>
-          {sseConnected && (
-            <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" title="Live SSE" />
-          )}
+          <span
+            className={`size-1.5 rounded-full ${
+              sseConnected ? "bg-emerald-400 animate-pulse" : "bg-amber-400/75"
+            }`}
+            title={
+              sseConnected
+                ? "Live SSE връзка активна (0ms закъснение)"
+                : "Автоматично опресняване на всеки 8 сек. (повторно свързване...)"
+            }
+          />
         </div>
         <button
           type="button"
           onClick={() => setCollapsed(true)}
           title="Минимизирай панела"
+          aria-label="Минимизирай панела за сървърен рендер"
           className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground transition cursor-pointer"
         >
           <ChevronDown className="size-3.5" />
@@ -241,7 +256,14 @@ export function GlobalRenderDock() {
             </span>
             <span className="font-mono font-bold text-emerald-400 shrink-0">{pct}%</span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+          <div
+            role="progressbar"
+            aria-label="Прогрес на сървърния рендер"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+            className="h-2 w-full overflow-hidden rounded-full bg-secondary"
+          >
             <div
               className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-400 transition-all duration-300"
               style={{ width: `${pct}%` }}

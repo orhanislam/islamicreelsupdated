@@ -1,5 +1,5 @@
-import { Readable } from "node:stream";
 import { assertSafeJobId } from "./api-security";
+import { parseHttpByteRange } from "./http-range";
 
 export async function handleVideoDownload(request: Request, id: string, rawFilename: string): Promise<Response> {
   const safeId = assertSafeJobId(id, "id");
@@ -137,29 +137,26 @@ export async function handleVideoDownload(request: Request, id: string, rawFilen
     });
   };
 
-  if (rangeHeader && rangeHeader.startsWith("bytes=")) {
-    const parts = rangeHeader.replace(/bytes=/, "").split("-");
-    const start = parseInt(parts[0], 10);
-    const end = parts[1] && parts[1] !== "" ? parseInt(parts[1], 10) : totalSize - 1;
+  const parsedRange = parseHttpByteRange(rangeHeader, totalSize);
+  if (parsedRange.kind === "unsatisfiable") {
+    return new Response(isHead ? null : "Requested Range Not Satisfiable", {
+      status: 416,
+      headers: {
+        ...commonHeaders,
+        "Content-Range": `bytes */${totalSize}`,
+      },
+    });
+  }
 
-    if (isNaN(start) || isNaN(end) || start < 0 || end >= totalSize || start > end) {
-      return new Response(isHead ? null : "Requested Range Not Satisfiable", {
-        status: 416,
-        headers: {
-          ...commonHeaders,
-          "Content-Range": `bytes */${totalSize}`,
-        },
-      });
-    }
-
-    const chunkSize = end - start + 1;
+  if (parsedRange.kind === "range") {
+    const { start, end, chunkLength } = parsedRange;
     if (isHead) {
       return new Response(null, {
         status: 206,
         headers: {
           ...commonHeaders,
           "Content-Range": `bytes ${start}-${end}/${totalSize}`,
-          "Content-Length": String(chunkSize),
+          "Content-Length": String(chunkLength),
         },
       });
     }
@@ -169,7 +166,7 @@ export async function handleVideoDownload(request: Request, id: string, rawFilen
       headers: {
         ...commonHeaders,
         "Content-Range": `bytes ${start}-${end}/${totalSize}`,
-        "Content-Length": String(chunkSize),
+        "Content-Length": String(chunkLength),
       },
     });
   }

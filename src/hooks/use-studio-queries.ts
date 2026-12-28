@@ -41,7 +41,19 @@ export const STUDIO_QUERY_KEYS = {
   higgsfieldGallery: ["studio", "higgsfield-gallery"] as const,
 };
 
+const MAX_TRACKED_NOTIFIED_JOBS = 200;
 const notifiedCompletedJobIds = new Set<string>();
+const notifiedErrorJobIds = new Set<string>();
+
+function rememberNotifiedJob(set: Set<string>, jobId: string): boolean {
+  if (set.has(jobId)) return false;
+  set.add(jobId);
+  if (set.size > MAX_TRACKED_NOTIFIED_JOBS) {
+    const oldest = set.values().next().value;
+    if (oldest) set.delete(oldest);
+  }
+  return true;
+}
 
 let globalSseConnected = false;
 const sseListeners = new Set<(connected: boolean) => void>();
@@ -68,6 +80,7 @@ function broadcastRealtimeEventToHooks(ev: StudioRealtimeEvent) {
 export function useSseConnectionState(): boolean {
   const [connected, setConnected] = useState<boolean>(globalSseConnected);
   useEffect(() => {
+    setConnected(globalSseConnected);
     sseListeners.add(setConnected);
     return () => {
       sseListeners.delete(setConnected);
@@ -121,12 +134,21 @@ export function useStudioEventStreamBridge() {
               if (
                 ev.status === "completed" &&
                 ev.jobId &&
-                !notifiedCompletedJobIds.has(ev.jobId)
+                rememberNotifiedJob(notifiedCompletedJobIds, ev.jobId)
               ) {
-                notifiedCompletedJobIds.add(ev.jobId);
                 if (typeof window !== "undefined" && window.location.pathname !== "/downloads") {
                   toast.success(
                     `🎬 Рендерът завърши на 100%: „${ev.title || "Ислямско 1080p видео"}“ е готово в Изтегляния!`,
+                  );
+                }
+              } else if (
+                ev.status === "error" &&
+                ev.jobId &&
+                rememberNotifiedJob(notifiedErrorJobIds, ev.jobId)
+              ) {
+                if (typeof window !== "undefined" && window.location.pathname !== "/downloads") {
+                  toast.error(
+                    `⚠️ Рендерът „${ev.title || "Ислямско видео"}“ прекъсна: ${ev.stageLabelBg || "вижте Изтегляния за повторен опит."}`,
                   );
                 }
               }

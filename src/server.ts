@@ -994,24 +994,18 @@ export default {
           return withSec(new Response(null, { status: 304, headers: baseHeaders }));
         }
 
-        if (rangeHeader && rangeHeader.startsWith("bytes=")) {
-          const [startStr, endStr] = rangeHeader.slice(6).split("-");
-          let start = startStr === "" ? NaN : parseInt(startStr, 10);
-          let end = endStr === "" ? totalSize - 1 : parseInt(endStr, 10);
-          // Support suffix-byte-range-spec (`bytes=-500`)
-          if (startStr === "" && !Number.isNaN(end) && end > 0) {
-            start = Math.max(0, totalSize - end);
-            end = totalSize - 1;
-          }
-          if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || end >= totalSize || start > end) {
-            return withSec(
-              new Response(isHead ? null : "Requested Range Not Satisfiable", {
-                status: 416,
-                headers: { ...baseHeaders, "content-range": `bytes */${totalSize}` },
-              }),
-            );
-          }
-          const chunkLen = end - start + 1;
+        const { parseHttpByteRange } = await import("./lib/http-range");
+        const parsedRange = parseHttpByteRange(rangeHeader, totalSize);
+        if (parsedRange.kind === "unsatisfiable") {
+          return withSec(
+            new Response(isHead ? null : "Requested Range Not Satisfiable", {
+              status: 416,
+              headers: { ...baseHeaders, "content-range": `bytes */${totalSize}` },
+            }),
+          );
+        }
+        if (parsedRange.kind === "range") {
+          const { start, end, chunkLength } = parsedRange;
           const rangeStream = isHead
             ? null
             : await createNodeFileWebStream(fullPath, request.signal, { start, end });
@@ -1021,7 +1015,7 @@ export default {
               headers: {
                 ...baseHeaders,
                 "content-range": `bytes ${start}-${end}/${totalSize}`,
-                "content-length": String(chunkLen),
+                "content-length": String(chunkLength),
               },
             }),
           );
@@ -1212,19 +1206,18 @@ export default {
           return withSec(new Response(null, { status: 304, headers: baseHeaders }));
         }
 
-        if (rangeHeader && rangeHeader.startsWith("bytes=")) {
-          const [startStr, endStr] = rangeHeader.slice(6).split("-");
-          const start = parseInt(startStr || "0", 10);
-          const end = endStr ? parseInt(endStr, 10) : totalSize - 1;
-          if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || end >= totalSize || start > end) {
-            return withSec(
-              new Response(isHead ? null : "Requested Range Not Satisfiable", {
-                status: 416,
-                headers: { ...baseHeaders, "content-range": `bytes */${totalSize}` },
-              }),
-            );
-          }
-          const chunkLen = end - start + 1;
+        const { parseHttpByteRange } = await import("./lib/http-range");
+        const parsedRange = parseHttpByteRange(rangeHeader, totalSize);
+        if (parsedRange.kind === "unsatisfiable") {
+          return withSec(
+            new Response(isHead ? null : "Requested Range Not Satisfiable", {
+              status: 416,
+              headers: { ...baseHeaders, "content-range": `bytes */${totalSize}` },
+            }),
+          );
+        }
+        if (parsedRange.kind === "range") {
+          const { start, end, chunkLength } = parsedRange;
           return withSec(
             new Response(
               isHead ? null : await createNodeFileWebStream(fullPath, request.signal, { start, end }),
@@ -1233,7 +1226,7 @@ export default {
                 headers: {
                   ...baseHeaders,
                   "content-range": `bytes ${start}-${end}/${totalSize}`,
-                  "content-length": String(chunkLen),
+                  "content-length": String(chunkLength),
                 },
               },
             ),

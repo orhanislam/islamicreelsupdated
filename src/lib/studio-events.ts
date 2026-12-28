@@ -185,21 +185,27 @@ export function createStudioSseResponse(request: Request): Response {
     start(controller) {
       let closed = false;
 
+      if (request.signal?.aborted) {
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          // already closed
+        }
+        return;
+      }
+
       const send = (ev: StudioRealtimeEvent) => {
         if (closed) return;
         try {
           const payload = `data: ${JSON.stringify(ev)}\n\n`;
           controller.enqueue(encoder.encode(payload));
         } catch {
-          closed = true;
           cleanup?.();
         }
       };
 
       const unsubscribe = subscribeStudioEvents(send);
-
-      // Initial handshake frame
-      send({ type: "connected", timestamp: Date.now() });
 
       // 20-second heartbeat prevents idle proxy / browser timeouts
       const heartbeat = setInterval(() => {
@@ -207,11 +213,20 @@ export function createStudioSseResponse(request: Request): Response {
       }, 20_000);
       (heartbeat as any)?.unref?.();
 
+      const onAbort = () => {
+        cleanup?.();
+      };
+
       cleanup = () => {
         if (closed) return;
         closed = true;
         clearInterval(heartbeat);
         unsubscribe();
+        try {
+          request.signal?.removeEventListener("abort", onAbort);
+        } catch {
+          // ignore
+        }
         try {
           controller.close();
         } catch {
@@ -219,9 +234,10 @@ export function createStudioSseResponse(request: Request): Response {
         }
       };
 
-      request.signal?.addEventListener("abort", () => {
-        cleanup?.();
-      });
+      request.signal?.addEventListener("abort", onAbort, { once: true });
+
+      // Initial handshake frame
+      send({ type: "connected", timestamp: Date.now() });
     },
     cancel() {
       cleanup?.();

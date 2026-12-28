@@ -5092,6 +5092,17 @@ async function processRenderQueue() {
         });
         const totalRenderSec = Math.max(1, Math.round((Date.now() - jobRenderStartedAtMs) / 1000));
         console.log(`[server-queue] Render ${item.id} COMPLETED successfully in ${totalRenderSec}s!`);
+        emitStudioEvent({
+          type: "job:progress",
+          jobId: item.id,
+          progressPercent: 100,
+          status: "completed",
+          title: item.title || "Ислямско 1080p видео",
+          startedAt: jobRenderStartedAtMs,
+          elapsedSeconds: totalRenderSec,
+          stageLabelBg: "Готово 100% — видеото е готово!",
+          timestamp: Date.now(),
+        });
         import("./studio-telemetry")
           .then((t) =>
             t.recordStudioTelemetry({
@@ -5151,6 +5162,17 @@ async function processRenderQueue() {
               curJobs[idx].error = msg;
               await writeJobsFile(curJobs);
             }
+          });
+          emitStudioEvent({
+            type: "job:progress",
+            jobId: item.id,
+            progressPercent: 0,
+            status: "error",
+            title: item.title || "Ислямско видео",
+            startedAt: jobRenderStartedAtMs,
+            elapsedSeconds: Math.max(1, Math.round((Date.now() - jobRenderStartedAtMs) / 1000)),
+            stageLabelBg: msg.slice(0, 140),
+            timestamp: Date.now(),
           });
           await updateGenerationEntryDirect(item.id, {
             status: "error",
@@ -5311,40 +5333,64 @@ export const startServerRenderJob = createServerFn({ method: "POST" })
     return await startServerRenderJobDirect(data);
   });
 
+export async function retryServerRenderJobDirect(
+  rawId: string,
+  options?: { autoStartQueue?: boolean },
+): Promise<{ success: true; liveRenderSeed: number }> {
+  const id = assertSafeJobId(rawId, "id");
+  const cryptoMod = await import("node:crypto");
+  cancelledRenderJobIds.delete(id);
+  activeRenderProgressMap.delete(id);
+  let jobData: any;
+  let jobTitle = id;
+  let nextSeed = 0;
+
+  await withJobsLock(async () => {
+    const jobs = await loadJobs();
+    const idx = jobs.findIndex((j: any) => j.id === id);
+    if (idx === -1 || !jobs[idx].data) {
+      throw new Error("Job or render data not found");
+    }
+    nextSeed = cryptoMod.randomInt(1, 0x7fffffff);
+    jobData = {
+      ...jobs[idx].data,
+      isAutopilot: Boolean(jobs[idx].isAutopilot || jobs[idx].data?.isAutopilot),
+      liveRenderSeed: nextSeed,
+      forceReuseStoryboard: false,
+      motionStoryboard: undefined,
+      kidsCinemaPlan: undefined,
+      kidsCinemaPlates: undefined,
+      whisperAligned: false,
+    };
+    jobTitle = jobs[idx].title || id;
+    jobs[idx].data = jobData;
+    jobs[idx].status = "queued";
+    jobs[idx].error = undefined;
+    jobs[idx].completedAt = undefined;
+    jobs[idx].diskCleanedAt = undefined;
+    jobs[idx].tiktokPublishError = undefined;
+    (jobs[idx] as any).awaitingApproval = false;
+    (jobs[idx] as any).qaReport = undefined;
+    await writeJobsFile(jobs);
+  });
+
+  if (
+    getRenderRuntime().currentRenderingJobId !== id &&
+    !backgroundRenderQueue.some((q) => q.id === id)
+  ) {
+    backgroundRenderQueue.push({ id, data: jobData, title: jobTitle });
+  }
+  if (options?.autoStartQueue !== false) {
+    processRenderQueue().catch((e) => console.error("[server-queue] Queue processing error:", e));
+  }
+
+  return { success: true, liveRenderSeed: nextSeed };
+}
+
 export const retryServerRenderJob = createServerFn({ method: "POST" })
   .validator((input: { id: string }) => ({ id: assertSafeJobId(input?.id, "id") }))
   .handler(async ({ data: { id } }) => {
-    const cryptoMod = await import("node:crypto");
-    cancelledRenderJobIds.delete(id);
-    let jobData: any;
-    let jobTitle = id;
-    await withJobsLock(async () => {
-      const jobs = await loadJobs();
-      const idx = jobs.findIndex((j: any) => j.id === id);
-      if (idx === -1 || !jobs[idx].data) {
-        throw new Error("Job or render data not found");
-      }
-      jobData = {
-        ...jobs[idx].data,
-        isAutopilot: Boolean(jobs[idx].isAutopilot || jobs[idx].data?.isAutopilot),
-        liveRenderSeed: cryptoMod.randomInt(1, 0x7fffffff),
-        forceReuseStoryboard: false,
-        motionStoryboard: undefined,
-        kidsCinemaPlan: undefined,
-        kidsCinemaPlates: undefined,
-        whisperAligned: false,
-      };
-      jobTitle = jobs[idx].title || id;
-      jobs[idx].status = "queued";
-      jobs[idx].error = undefined;
-      await writeJobsFile(jobs);
-    });
-
-    if (getRenderRuntime().currentRenderingJobId !== id && !backgroundRenderQueue.some((q) => q.id === id)) {
-      backgroundRenderQueue.push({ id, data: jobData, title: jobTitle });
-    }
-    processRenderQueue().catch((e) => console.error("[server-queue] Queue processing error:", e));
-
+    await retryServerRenderJobDirect(id);
     return { success: true };
   });
 
@@ -5539,7 +5585,7 @@ export const listServerRenderJobs = createServerFn({ method: "POST" }).handler(a
   return await listServerRenderJobsDirect();
 });
 
-export const clearFailedServerRenderJobs = createServerFn({ method: "POST" }).handler(async () => {
+export async function clearFailedServerRenderJobsDirect(): Promise<{ removedCount: number }> {
   const fs = (await import("fs")).promises;
   const path = await import("path");
   const dir = await getJobsDir();
@@ -5548,8 +5594,13 @@ export const clearFailedServerRenderJobs = createServerFn({ method: "POST" }).ha
     const curJobs = await loadJobs();
     const failed = curJobs.filter((j: any) => j && j.status === "error");
     for (const fj of failed) {
+      activeRenderProgressMap.delete(fj.id);
+      activeJobKillCallbacks.delete(fj.id);
       await fs.unlink(path.join(dir, `${fj.id}.mp4`)).catch(() => {});
       await fs.unlink(path.join(dir, `${fj.id}_audio.mp3`)).catch(() => {});
+      await fs.unlink(path.join(dir, `${fj.id}_thumbnail.jpg`)).catch(() => {});
+      await fs.unlink(path.join(dir, `${fj.id}_caption.txt`)).catch(() => {});
+      await fs.unlink(path.join(dir, `${fj.id}_pinned_comment.txt`)).catch(() => {});
     }
     const kept = curJobs.filter((j: any) => !j || j.status !== "error");
     removedCount = curJobs.length - kept.length;
@@ -5558,6 +5609,10 @@ export const clearFailedServerRenderJobs = createServerFn({ method: "POST" }).ha
     }
   });
   return { removedCount };
+}
+
+export const clearFailedServerRenderJobs = createServerFn({ method: "POST" }).handler(async () => {
+  return await clearFailedServerRenderJobsDirect();
 });
 
 export const getServerRenderJobBase64 = createServerFn({ method: "POST" })
