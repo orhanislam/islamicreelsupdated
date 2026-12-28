@@ -18,6 +18,7 @@ import {
 import {
   getServerRenderJobDownloadUrl,
   deleteServerRenderJob,
+  promoteServerRenderJob,
   retryServerRenderJob,
   updateAndRerenderServerJob,
   cleanServerDiskSpace,
@@ -36,7 +37,7 @@ import {
   publishServerJobViaDirectTikTok,
 } from "@/lib/autopilot.functions";
 import { saveMediaBlob, saveMediaFromUrl, isIOSMediaDevice, sanitizeFilename } from "@/lib/download-media";
-import { Download, Trash2, CheckCircle2, ArrowLeft, Video, Film, RefreshCw, Loader2, AlertCircle, CloudCheck, Image as ImageIcon, Sparkles, Copy, Package, MoreVertical, CalendarClock, X, KeyRound, UploadCloud, Search } from "lucide-react";
+import { Download, Trash2, CheckCircle2, ArrowLeft, ArrowUpCircle, Clock, Video, Film, RefreshCw, Loader2, AlertCircle, CloudCheck, Image as ImageIcon, Sparkles, Copy, Package, MoreVertical, CalendarClock, X, KeyRound, UploadCloud, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { copyToClipboardFallback } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -49,6 +50,20 @@ import {
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
 import JSZip from "jszip";
+
+function formatRenderEtaShort(sec?: number): string | null {
+  if (sec === undefined || !Number.isFinite(sec) || sec <= 0) return null;
+  if (sec < 60) return `~${Math.round(sec)} сек.`;
+  const mins = Math.floor(sec / 60);
+  const rem = Math.round(sec % 60);
+  return rem > 0 ? `~${mins}м ${rem}с` : `~${mins} мин.`;
+}
+
+function formatRenderElapsed(sec?: number): string | null {
+  if (sec === undefined || !Number.isFinite(sec) || sec <= 0) return null;
+  const total = Math.round(sec);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
 
 export const Route = createFileRoute("/_app/downloads")({
   component: DownloadsPage,
@@ -110,6 +125,8 @@ function DownloadsPage() {
   >("all");
   const [visibleLimit, setVisibleLimit] = useState<number>(12);
   const [clearingFailed, setClearingFailed] = useState(false);
+  const [promotingJobId, setPromotingJobId] = useState<string | null>(null);
+  const [confirmCancelJobId, setConfirmCancelJobId] = useState<string | null>(null);
   const [preloadedUrls, setPreloadedUrls] = useState<Record<string, string>>({});
   const preloadingRef = useRef<Set<string>>(new Set());
   const autoDownloadingRef = useRef<Set<string>>(new Set());
@@ -733,6 +750,21 @@ function DownloadsPage() {
     }
   };
 
+  const handlePromoteServerJob = async (id: string, title?: string) => {
+    try {
+      setPromotingJobId(id);
+      const res = await promoteServerRenderJob({ data: { id } });
+      if (res.promoted) {
+        toast.success(`⚡ „${title || id}“ вече е с Приоритет #1 в опашката!`);
+      }
+      await queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
+    } catch (e: any) {
+      toast.error(e?.message || "Грешка при приоритизиране на задачата");
+    } finally {
+      setPromotingJobId(null);
+    }
+  };
+
   const handleClearAll = async () => {
     if (
       typeof window !== "undefined" &&
@@ -905,15 +937,32 @@ function DownloadsPage() {
           {serverJobs.some((j) => j.status === "rendering" || j.status === "queued") && (() => {
             const activeJob = serverJobs.find((j) => j.status === "rendering");
             const queuedCount = serverJobs.filter((j) => j.status === "queued").length;
+            const bannerElapsed = activeJob ? formatRenderElapsed(activeJob.elapsedSeconds) : null;
+            const bannerEta = activeJob ? formatRenderEtaShort(activeJob.etaSeconds) : null;
             return (
               <div className="mb-5 rounded-2xl border border-blue-500/35 bg-blue-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 text-blue-300 font-semibold">
-                  <Loader2 className="size-4 animate-spin text-blue-400 shrink-0" />
-                  <span>
-                    {activeJob
-                      ? `🎬 В момента се рендира: „${activeJob.title}“ (${activeJob.progressPercent ?? 10}%)`
-                      : "⏳ Подготовка на следващото видео от опашката..."}
-                  </span>
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <div className="flex items-center gap-2 text-blue-300 font-semibold">
+                    <Loader2 className="size-4 animate-spin text-blue-400 shrink-0" />
+                    <span className="truncate">
+                      {activeJob
+                        ? `🎬 В момента се рендира: „${activeJob.title}“ (${activeJob.progressPercent ?? 10}%)`
+                        : "⏳ Подготовка на следващото видео от опашката..."}
+                    </span>
+                  </div>
+                  {activeJob && (activeJob.stageLabelBg || bannerElapsed || bannerEta) && (
+                    <div className="pl-6 flex flex-wrap items-center gap-2 text-[11px] text-blue-200/80">
+                      {activeJob.stageLabelBg && <span>{activeJob.stageLabelBg}</span>}
+                      {(bannerElapsed || bannerEta) && (
+                        <span className="inline-flex items-center gap-1 font-mono text-amber-300/90">
+                          <Clock className="size-3" />
+                          {bannerElapsed || ""}
+                          {bannerElapsed && bannerEta ? " • " : ""}
+                          {bannerEta ? `остават ${bannerEta}` : ""}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
                 {queuedCount > 0 && (
                   <span className="text-amber-300 font-medium shrink-0">
@@ -1420,42 +1469,75 @@ function DownloadsPage() {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </>
-                  ) : job.status === "rendering" || job.status === "queued" ? (
-                    <div className="flex-1 space-y-2 py-3 px-3 bg-blue-500/5 border border-blue-500/20 rounded-xl">
-                      <div className="flex items-center justify-between text-xs font-semibold text-blue-400">
-                        <span className="flex items-center gap-1.5">
-                          <Loader2 className="size-3.5 animate-spin text-blue-400" />
-                          {job.status === "rendering"
-                            ? "🎬 Сървърен фонов рендер..."
-                            : `⏳ В опашка${job.queuePosition ? ` (#${job.queuePosition})` : ""}...`}
-                        </span>
-                        <span className="font-mono">
-                          {job.status === "rendering"
-                            ? `${job.progressPercent ?? 10}% • Live`
-                            : job.queuePosition
-                              ? `#${job.queuePosition} в реда`
-                              : "Опашка"}
-                        </span>
+                  ) : job.status === "rendering" || job.status === "queued" ? (() => {
+                    const cardElapsed = formatRenderElapsed(job.elapsedSeconds);
+                    const cardEta = formatRenderEtaShort(job.etaSeconds);
+                    const canPromote = job.status === "queued" && (job.queuePosition ?? 99) > 1;
+                    return (
+                      <div className="flex-1 space-y-2 py-3 px-3 bg-blue-500/5 border border-blue-500/20 rounded-xl">
+                        <div className="flex items-center justify-between gap-2 text-xs font-semibold text-blue-400">
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <Loader2 className="size-3.5 animate-spin text-blue-400 shrink-0" />
+                            <span className="truncate">
+                              {job.status === "rendering"
+                                ? job.stageLabelBg || "🎬 Сървърен фонов рендер..."
+                                : `⏳ В опашка${job.queuePosition ? ` (#${job.queuePosition})` : ""}...`}
+                            </span>
+                          </span>
+                          <span className="font-mono shrink-0">
+                            {job.status === "rendering"
+                              ? `${job.progressPercent ?? 10}% • Live`
+                              : job.queuePosition
+                                ? `#${job.queuePosition} в реда`
+                                : "Опашка"}
+                          </span>
+                        </div>
+                        <div className="w-full bg-blue-500/10 rounded-full h-2 overflow-hidden border border-blue-500/20">
+                          <div
+                            style={
+                              job.status === "rendering"
+                                ? { width: `${Math.max(8, Math.min(99, job.progressPercent ?? 12))}%` }
+                                : { width: "20%" }
+                            }
+                            className={`h-full bg-gradient-to-r from-blue-500 via-teal-400 to-amber-400 rounded-full transition-all duration-700 ${
+                              job.status === "rendering" ? "animate-pulse" : "opacity-60"
+                            }`}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                          <span>
+                            {job.status === "rendering"
+                              ? "✨ Автономен сървърен рендер — можете да затворите браузъра."
+                              : "⏳ Ще стартира веднага щом текущото видео завърши."}
+                          </span>
+                          {job.status === "rendering" && (cardElapsed || cardEta) && (
+                            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-amber-300/90 shrink-0">
+                              <Clock className="size-3" />
+                              {cardElapsed || ""}
+                              {cardElapsed && cardEta ? " • " : ""}
+                              {cardEta || ""}
+                            </span>
+                          )}
+                          {canPromote && (
+                            <button
+                              type="button"
+                              disabled={promotingJobId === job.id}
+                              onClick={() => handlePromoteServerJob(job.id, job.title)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-300 hover:bg-amber-500/25 transition cursor-pointer disabled:opacity-50 shrink-0"
+                              title="Премести най-отпред в опашката (Приоритет #1)"
+                            >
+                              {promotingJobId === job.id ? (
+                                <Loader2 className="size-3 animate-spin" />
+                              ) : (
+                                <ArrowUpCircle className="size-3" />
+                              )}
+                              Приоритет #1
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div className="w-full bg-blue-500/10 rounded-full h-2 overflow-hidden border border-blue-500/20">
-                        <div
-                          style={
-                            job.status === "rendering"
-                              ? { width: `${Math.max(8, Math.min(99, job.progressPercent ?? 12))}%` }
-                              : { width: "20%" }
-                          }
-                          className={`h-full bg-gradient-to-r from-blue-500 via-teal-400 to-amber-400 rounded-full transition-all duration-700 ${
-                            job.status === "rendering" ? "animate-pulse" : "opacity-60"
-                          }`}
-                        />
-                      </div>
-                      <p className="text-[11px] text-muted-foreground text-center">
-                        {job.status === "rendering"
-                          ? "✨ Рендира се автономно на сървъра — можете спокойно да затворите браузъра!"
-                          : "⏳ Ще стартира автоматично веднага щом текущото видео завърши."}
-                      </p>
-                    </div>
-                  ) : (
+                    );
+                  })() : (
                     <div className="flex-1 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 px-3 py-2 bg-rose-500/10 rounded-xl border border-rose-500/20">
                       <span className="text-xs text-rose-500 line-clamp-2">
                         {job.error || "Грешка при рендиране"}
@@ -1482,13 +1564,44 @@ function DownloadsPage() {
                     </div>
                   )}
 
-                  <button
-                    onClick={() => handleRemoveServerJob(job.id)}
-                    className="inline-flex items-center justify-center size-10 rounded-xl border border-border/80 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition"
-                    title="Изтрий от сървъра"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
+                  {job.status === "rendering" && confirmCancelJobId === job.id ? (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmCancelJobId(null);
+                          handleRemoveServerJob(job.id);
+                        }}
+                        className="inline-flex items-center justify-center h-10 px-2.5 rounded-xl bg-destructive text-white text-xs font-bold hover:bg-destructive/90 transition cursor-pointer"
+                        title="Потвърди спирането на активния рендер"
+                      >
+                        Спри
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCancelJobId(null)}
+                        className="inline-flex items-center justify-center h-10 px-2 rounded-xl border border-border/80 text-xs text-muted-foreground hover:text-foreground transition cursor-pointer"
+                        title="Отказ"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (job.status === "rendering") {
+                          setConfirmCancelJobId(job.id);
+                        } else {
+                          handleRemoveServerJob(job.id);
+                        }
+                      }}
+                      className="inline-flex items-center justify-center size-10 rounded-xl border border-border/80 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition cursor-pointer shrink-0"
+                      title={job.status === "rendering" ? "Спри активния рендер" : "Изтрий от сървъра"}
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             );

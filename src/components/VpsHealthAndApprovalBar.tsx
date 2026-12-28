@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, HardDrive, Cpu, Sparkles, Loader2, CheckCircle2, Layers, Cookie, Globe, Radio } from "lucide-react";
+import { toast } from "sonner";
 import { runAutoDiskHygiene } from "@/lib/studio-health.functions";
 import { updateAutopilotConfig } from "@/lib/autopilot.functions";
 import {
@@ -30,8 +31,16 @@ export function VpsHealthAndApprovalBar() {
         data: { requireApprovalBeforeUpload: next },
       });
       queryClient.setQueryData(STUDIO_QUERY_KEYS.autopilotConfig, updated);
-    } catch {}
-    setSavingApproval(false);
+      toast.success(
+        next
+          ? "🔒 Включено: Автопилотът ще чака Вашето одобрение с 1 клик преди TikTok."
+          : "⚡ Включено: Автопилотът ще качва директно след преминат QA.",
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Грешка при запазване на настройката за одобрение");
+    } finally {
+      setSavingApproval(false);
+    }
   };
 
   const handleHygiene = async () => {
@@ -44,8 +53,11 @@ export function VpsHealthAndApprovalBar() {
       );
       await queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.vpsHealth });
       await queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
-    } catch {}
-    setCleaning(false);
+    } catch (err: any) {
+      toast.error(err?.message || "Грешка при почистване на диска");
+    } finally {
+      setCleaning(false);
+    }
   };
 
   return (

@@ -41,14 +41,14 @@ export const STUDIO_QUERY_KEYS = {
   higgsfieldGallery: ["studio", "higgsfield-gallery"] as const,
 };
 
-const MAX_TRACKED_NOTIFIED_JOBS = 200;
+const MAX_NOTIFIED_JOB_IDS = 200;
 const notifiedCompletedJobIds = new Set<string>();
 const notifiedErrorJobIds = new Set<string>();
 
-function rememberNotifiedJob(set: Set<string>, jobId: string): boolean {
-  if (set.has(jobId)) return false;
-  set.add(jobId);
-  if (set.size > MAX_TRACKED_NOTIFIED_JOBS) {
+function rememberNotifiedJobId(set: Set<string>, id: string): boolean {
+  if (set.has(id)) return false;
+  set.add(id);
+  if (set.size > MAX_NOTIFIED_JOB_IDS) {
     const oldest = set.values().next().value;
     if (oldest) set.delete(oldest);
   }
@@ -114,6 +114,7 @@ export function useStudioEventStreamBridge() {
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let cancelled = false;
     let retryAttempt = 0;
+    let hadDisconnect = false;
 
     const connect = () => {
       if (cancelled) return;
@@ -121,8 +122,15 @@ export function useStudioEventStreamBridge() {
         es = new EventSource("/api/studio-events");
 
         es.onopen = () => {
+          const isReconnect = hadDisconnect;
+          hadDisconnect = false;
           retryAttempt = 0;
           setGlobalSseConnected(true);
+          if (isReconnect) {
+            // Reconcile any render/queue/health events missed during temporary network interruption
+            queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
+            queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.vpsHealth });
+          }
         };
 
         es.onmessage = (msg) => {
@@ -134,7 +142,7 @@ export function useStudioEventStreamBridge() {
               if (
                 ev.status === "completed" &&
                 ev.jobId &&
-                rememberNotifiedJob(notifiedCompletedJobIds, ev.jobId)
+                rememberNotifiedJobId(notifiedCompletedJobIds, ev.jobId)
               ) {
                 if (typeof window !== "undefined" && window.location.pathname !== "/downloads") {
                   toast.success(
@@ -144,7 +152,7 @@ export function useStudioEventStreamBridge() {
               } else if (
                 ev.status === "error" &&
                 ev.jobId &&
-                rememberNotifiedJob(notifiedErrorJobIds, ev.jobId)
+                rememberNotifiedJobId(notifiedErrorJobIds, ev.jobId)
               ) {
                 if (typeof window !== "undefined" && window.location.pathname !== "/downloads") {
                   toast.error(
@@ -175,6 +183,10 @@ export function useStudioEventStreamBridge() {
                   return next;
                 },
               );
+              if (ev.status === "completed" || ev.status === "error") {
+                queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
+                queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.vpsHealth });
+              }
             } else if (ev.type === "jobs:changed") {
               queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
               queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.vpsHealth });
@@ -225,6 +237,7 @@ export function useStudioEventStreamBridge() {
         };
 
         es.onerror = () => {
+          hadDisconnect = true;
           setGlobalSseConnected(false);
           try {
             es?.close();

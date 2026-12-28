@@ -25,7 +25,9 @@ export const buildCarouselVideo = createServerFn({ method: "POST" })
     const path = await import("path");
     const {
       executeRenderTask,
+      releaseActiveRenderTracking,
       startServerRenderJobDirect,
+      updateActiveRenderProgress,
       withExclusiveRenderExecution,
     } = await import("./render.functions");
     const { synthesizeHadithNarration } = await import("./tts.functions");
@@ -198,17 +200,9 @@ export const buildCarouselVideo = createServerFn({ method: "POST" })
     }).catch(() => {});
 
     try {
+      updateActiveRenderProgress(jobId, 5, "Подготовка на 1080p карусел рийл...");
       await withExclusiveRenderExecution(jobId, async () => {
-        emitStudioEvent({
-          type: "job:progress",
-          jobId,
-          progressPercent: 12,
-          status: "rendering",
-          title: displayTitle,
-          startedAt,
-          stageLabelBg: "Рендиране на 1080p карусел рийл...",
-          timestamp: Date.now(),
-        });
+        updateActiveRenderProgress(jobId, 12, "Рендиране на 1080p карусел рийл...");
 
         await executeRenderTask({
           data: {
@@ -278,7 +272,17 @@ export const buildCarouselVideo = createServerFn({ method: "POST" })
         status: "error",
         error: errMsg,
       }).catch(() => {});
+      emitStudioEvent({
+        type: "job:progress",
+        jobId,
+        progressPercent: 0,
+        status: "error",
+        title: displayTitle,
+        timestamp: Date.now(),
+      });
       throw renderErr;
+    } finally {
+      releaseActiveRenderTracking(jobId);
     }
 
     return {

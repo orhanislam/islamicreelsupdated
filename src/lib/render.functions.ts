@@ -1322,7 +1322,12 @@ function resolveRenderStageLabelBg(pct: number): string {
   return "Fortress 7-Gate QA одит & проверка...";
 }
 
-function computeRenderTelemetry(pct: number, startedAt: number, now = Date.now()) {
+function computeRenderTelemetry(
+  pct: number,
+  startedAt: number,
+  now = Date.now(),
+  stageLabelOverride?: string,
+) {
   const clampedPct = Math.max(0, Math.min(100, Math.round(pct)));
   const elapsedSeconds = Math.max(0, Math.round((now - startedAt) / 1000));
   const etaSeconds =
@@ -1334,28 +1339,40 @@ function computeRenderTelemetry(pct: number, startedAt: number, now = Date.now()
     startedAt,
     elapsedSeconds,
     etaSeconds,
-    stageLabelBg: resolveRenderStageLabelBg(clampedPct),
+    stageLabelBg: stageLabelOverride || resolveRenderStageLabelBg(clampedPct),
   };
 }
 
 class RealtimeProgressMap extends Map<string, number> {
   private startedAtByJob = new Map<string, number>();
+  private stageLabelByJob = new Map<string, string>();
 
   getTelemetry(key: string) {
     const val = super.get(key);
     if (val === undefined) return undefined;
     const startedAt = this.startedAtByJob.get(key) ?? Date.now();
-    return computeRenderTelemetry(val, startedAt);
+    return computeRenderTelemetry(val, startedAt, Date.now(), this.stageLabelByJob.get(key));
   }
 
-  override set(key: string, value: number): this {
+  setStageLabel(key: string, stageLabelBg?: string): void {
+    if (stageLabelBg && stageLabelBg.trim()) {
+      this.stageLabelByJob.set(key, stageLabelBg.trim());
+    } else {
+      this.stageLabelByJob.delete(key);
+    }
+  }
+
+  override set(key: string, value: number, stageLabelBg?: string): this {
     const now = Date.now();
-    if (!this.startedAtByJob.has(key) || value <= 4) {
+    if (!this.startedAtByJob.has(key)) {
       this.startedAtByJob.set(key, now);
+    }
+    if (stageLabelBg !== undefined) {
+      this.setStageLabel(key, stageLabelBg);
     }
     super.set(key, value);
     const startedAt = this.startedAtByJob.get(key) ?? now;
-    const telemetry = computeRenderTelemetry(value, startedAt, now);
+    const telemetry = computeRenderTelemetry(value, startedAt, now, this.stageLabelByJob.get(key));
     emitStudioEvent({
       type: "job:progress",
       jobId: key,
@@ -1372,6 +1389,7 @@ class RealtimeProgressMap extends Map<string, number> {
 
   override delete(key: string): boolean {
     this.startedAtByJob.delete(key);
+    this.stageLabelByJob.delete(key);
     return super.delete(key);
   }
 }
@@ -4652,6 +4670,32 @@ export function withExclusiveRenderExecution<T>(
   return next;
 }
 
+export function updateActiveRenderProgress(
+  jobId: string,
+  progressPercent: number,
+  stageLabelBg?: string,
+): void {
+  if (!jobId) return;
+  if (activeRenderProgressMap instanceof RealtimeProgressMap) {
+    activeRenderProgressMap.set(jobId, progressPercent, stageLabelBg);
+  } else {
+    activeRenderProgressMap.set(jobId, progressPercent);
+  }
+}
+
+export function getActiveRenderTelemetry(jobId: string) {
+  if (!jobId) return undefined;
+  return activeRenderProgressMap instanceof RealtimeProgressMap
+    ? activeRenderProgressMap.getTelemetry(jobId)
+    : undefined;
+}
+
+export function releaseActiveRenderTracking(jobId: string): void {
+  if (!jobId) return;
+  activeJobKillCallbacks.delete(jobId);
+  activeRenderProgressMap.delete(jobId);
+}
+
 export function getRenderQueueTelemetrySnapshot(): {
   activeRenderingJobId: string | null;
   queuedCount: number;
@@ -4668,9 +4712,15 @@ export function getRenderQueueTelemetrySnapshot(): {
 
 export async function ensureRenderQueueRecoveredDirect(options?: {
   resumeQueue?: boolean;
-}): Promise<{ recoveredCount: number; queuedCount: number; upgradedLegacyCount?: number }> {
+}): Promise<{
+  recoveredCount: number;
+  queuedCount: number;
+  upgradedLegacyCount?: number;
+  orphanedErrorCount?: number;
+}> {
   let recoveredCount = 0;
   let upgradedLegacyCount = 0;
+  let orphanedErrorCount = 0;
   try {
     try {
       const { ensureAutopilotConfigMigratedOnDiskDirect } = await import("./autopilot.functions");
@@ -4682,12 +4732,15 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
     await withJobsLock(async () => {
       const jobs = await loadJobs();
       let modified = false;
+      const rtCur = getRenderRuntime().currentRenderingJobId;
+      const activeMutexHolder = getRenderExecMutexState().activeHolder;
       for (const j of jobs) {
         if (!j || cancelledRenderJobIds.has(j.id)) continue;
 
+        const isActivelyExecuting = rtCur === j.id || activeMutexHolder === j.id;
+
         if ((j.status === "rendering" || j.status === "queued") && j.data) {
-          const rtCur = getRenderRuntime().currentRenderingJobId;
-          if (j.status === "rendering" && rtCur !== j.id) {
+          if (j.status === "rendering" && !isActivelyExecuting) {
             console.log(
               `[server-recovery] Recovering interrupted job ${j.id} (${j.title}) -> setting back to queued.`,
             );
@@ -4697,7 +4750,7 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
           }
           if (
             !allowLegacy3D &&
-            rtCur !== j.id &&
+            !isActivelyExecuting &&
             (j.data.visualMode === "meshy_blender_3d" ||
               j.data.visualMode === "ai_cinema_film" ||
               j.data.kidsCinemaCharacters === "shaykh_3d_halal")
@@ -4719,13 +4772,25 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
             modified = true;
             upgradedLegacyCount++;
           }
-          if (rtCur !== j.id && !backgroundRenderQueue.some((item) => item.id === j.id)) {
+          if (!isActivelyExecuting && !backgroundRenderQueue.some((item) => item.id === j.id)) {
             backgroundRenderQueue.push({
               id: j.id,
               data: j.isAutopilot ? { ...j.data, isAutopilot: true } : j.data,
               title: j.title || "Ислямско видео",
             });
           }
+        } else if (j.status === "rendering" && !isActivelyExecuting && !j.data) {
+          // Orphaned direct-render job (e.g. crashed buildCarouselVideo) without serialized payload:
+          // mark as error instead of leaving GlobalRenderDock & /downloads permanently stuck in "rendering"!
+          console.warn(
+            `[server-recovery] Marking orphaned data-less rendering job ${j.id} (${j.title}) as error.`,
+          );
+          j.status = "error";
+          j.error =
+            j.error ||
+            "Прекъснат рендер при рестарт на сървъра (без запазени данни за автоматично възобновяване).";
+          modified = true;
+          orphanedErrorCount++;
         }
       }
       if (modified) {
@@ -4746,6 +4811,7 @@ export async function ensureRenderQueueRecoveredDirect(options?: {
     recoveredCount,
     queuedCount: backgroundRenderQueue.length,
     upgradedLegacyCount,
+    orphanedErrorCount,
   };
 }
 
@@ -4932,7 +4998,11 @@ async function processRenderQueue() {
           );
           item.title = repairPlan.repairedTitle;
           item.data = repairPlan.repairedJobData;
-          activeRenderProgressMap.set(item.id, 46);
+          updateActiveRenderProgress(
+            item.id,
+            46,
+            `🔧 QA Самопоправка (опит ${inPlaceRepairAttempt}/${MAX_IN_PLACE_QA_REPAIRS})...`,
+          );
 
           if (jobIsAutopilot) {
             try {
@@ -4995,7 +5065,7 @@ async function processRenderQueue() {
             await fs.writeFile(targetMp4, BufferMod.from(repairedResult, "base64"));
           }
 
-          activeRenderProgressMap.set(item.id, 99);
+          updateActiveRenderProgress(item.id, 99, "");
           committedInPlaceRepair = inPlaceRepairAttempt < MAX_IN_PLACE_QA_REPAIRS && canStillAffordQaRepair();
           socialKit = await generateAndStorePostRenderSocialKit({
             jobId: item.id,
@@ -5396,6 +5466,7 @@ export const retryServerRenderJob = createServerFn({ method: "POST" })
 
 export async function promoteServerRenderJobDirect(
   rawId: string,
+  options?: { resumeQueue?: boolean },
 ): Promise<{ promoted: boolean; queuePosition: number }> {
   const id = assertSafeJobId(rawId, "id");
   let jobTitle = id;
@@ -5450,6 +5521,16 @@ export async function promoteServerRenderJobDirect(
       }),
     )
     .catch(() => {});
+
+  const shouldWakeQueue =
+    options?.resumeQueue === true ||
+    (options?.resumeQueue !== false &&
+      typeof process !== "undefined" &&
+      process.env.NODE_ENV !== "test" &&
+      process.env.NUR_DISABLE_SERVER_RECOVERY !== "true");
+  if (shouldWakeQueue && !getRenderRuntime().isQueueProcessing && backgroundRenderQueue.length > 0) {
+    processRenderQueue().catch((e) => console.error("[server-queue] Post-promote resume error:", e));
+  }
 
   return { promoted: true, queuePosition: 1 };
 }

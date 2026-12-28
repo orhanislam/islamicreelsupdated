@@ -681,7 +681,6 @@ export default {
 
       // Zero-RAM-Spike Binary Streaming Clip Upload for Halal Product Studio (up to 52 MB)
       if (url.pathname === "/api/studio/upload-clip" && request.method === "POST") {
-        const fs = await import("node:fs");
         const fsPromises = await import("node:fs/promises");
         const path = await import("node:path");
         const { getStudioDataDir } = await import("./lib/studio-storage");
@@ -690,7 +689,7 @@ export default {
         const extRaw = path.extname(rawName).toLowerCase();
         const allowedExts = new Set([".mp4", ".mov", ".webm", ".m4v"]);
         if (extRaw && !allowedExts.has(extRaw)) {
-          return applySecurityHeaders(
+          return withSec(
             new Response(
               JSON.stringify({
                 ok: false,
@@ -705,7 +704,7 @@ export default {
 
         const contentLenHeader = Number(request.headers.get("content-length") || 0);
         if (contentLenHeader > MAX_CLIP_BYTES) {
-          return applySecurityHeaders(
+          return withSec(
             new Response(
               JSON.stringify({
                 ok: false,
@@ -717,7 +716,7 @@ export default {
         }
 
         if (!request.body) {
-          return applySecurityHeaders(
+          return withSec(
             new Response(JSON.stringify({ ok: false, error: "Празен видео поток." }), {
               status: 400,
               headers: { "content-type": "application/json; charset=utf-8" },
@@ -738,7 +737,7 @@ export default {
         );
 
         if (exceeded) {
-          return applySecurityHeaders(
+          return withSec(
             new Response(
               JSON.stringify({
                 ok: false,
@@ -751,7 +750,7 @@ export default {
 
         if (writtenBytes < 64) {
           await fsPromises.unlink(destPath).catch(() => {});
-          return applySecurityHeaders(
+          return withSec(
             new Response(
               JSON.stringify({ ok: false, error: "Каченият видео файл е твърде малък или празен." }),
               { status: 400, headers: { "content-type": "application/json; charset=utf-8" } },
@@ -759,7 +758,7 @@ export default {
           );
         }
 
-        return applySecurityHeaders(
+        return withSec(
           new Response(
             JSON.stringify({
               ok: true,
