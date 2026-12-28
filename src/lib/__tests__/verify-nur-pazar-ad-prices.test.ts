@@ -15,9 +15,15 @@ import {
   auditNurPazarAdPrices,
   eurToBulgarianWords,
   extractNurPazarMoneyMentions,
+  fillNurPazarPricePlaceholders,
   parseNurPazarSiteAppJs,
   type NurPazarPricingSnapshot,
 } from "../nur-pazar-pricing";
+import {
+  NUR_MODULAR_SITUATIONS,
+  NUR_NARRATIVE_FORMAT_SPECS,
+  NUR_OFFER_ANGLE_SPECS,
+} from "../nur-pazar-story-composer";
 import { DEFAULT_SHOP_AUTO_REPLY_RULES } from "../tiktok-shop-auto-reply.functions";
 
 const SAMPLE_SITE_JS = `
@@ -62,7 +68,7 @@ async function run() {
     assert.equal(snap.byType.perfume.priceEur, 9);
     assert.equal(snap.byType.rug.priceEur, 14);
     assert.equal(snap.extraItemDiscountEur, 2);
-    console.log("✅ 1/7 Парсерът чете реалните цени от сайта (9 € / 14 € / −2 €).");
+    console.log("✅ 1/8 Парсерът чете реалните цени от сайта (9 € / 14 € / −2 €).");
 
     // 2. Price detector (digits + Bulgarian words, EUR + BGN)
     const m = extractNurPazarMoneyMentions(
@@ -84,7 +90,7 @@ async function run() {
       false,
       "размерът не е цена → липсва цената на килима",
     );
-    console.log("✅ 2/7 Ценовата защита хваща всяка грешна/стара цена (цифри и думи).");
+    console.log("✅ 2/8 Ценовата защита хваща всяка грешна/стара цена (цифри и думи).");
 
     // 3. Every campaign label / headline / product sentence uses the real prices
     for (const c of NUR_PAZAR_AD_CAMPAIGNS) {
@@ -93,7 +99,7 @@ async function run() {
       const res = auditNurPazarAdPrices(blob, snap);
       assert.ok(res.valid, `${c.id}: ${res.violations.join("; ")}`);
     }
-    console.log(`✅ 3/7 Всички ${NUR_PAZAR_AD_CAMPAIGNS.length} кампании показват реалните цени в заглавия и изречения.`);
+    console.log(`✅ 3/8 Всички ${NUR_PAZAR_AD_CAMPAIGNS.length} кампании показват реалните цени в заглавия и изречения.`);
 
     // 4. Full offline plans: spoken script, caption & pinned comment are price-correct
     for (const c of NUR_PAZAR_AD_CAMPAIGNS) {
@@ -116,7 +122,7 @@ async function run() {
         assert.equal(p.priceEur, snap.byType[p.type].priceEur, `${c.id}/${p.id} цена в кадъра`);
       }
     }
-    console.log("✅ 4/7 Глас + описание + закачен коментар са с реалните цени за всяка кампания.");
+    console.log("✅ 4/8 Глас + описание + закачен коментар са с реалните цени за всяка кампания.");
 
     // 5. If the owner changes prices in the store, the ads follow automatically
     const changed: NurPazarPricingSnapshot = {
@@ -133,14 +139,14 @@ async function run() {
     assert.ok(gift.fullSpokenScriptBg.includes("тринадесет евро"));
     assert.ok(gift.pinnedCommentBg.includes("8.50 €") && gift.pinnedCommentBg.includes("13.00 €"));
     assert.ok(gift.campaign.topHeadlineBg.includes("13 €") && gift.campaign.topHeadlineBg.includes("8.50 €"));
-    console.log("✅ 5/7 Нова цена в магазина → рекламата се обновява сама (глас, надписи, коментар).");
+    console.log("✅ 5/8 Нова цена в магазина → рекламата се обновява сама (глас, надписи, коментар).");
 
     // 6. TikTok auto-replies use the real prices
     for (const r of DEFAULT_SHOP_AUTO_REPLY_RULES) {
       const res = auditNurPazarAdPrices(`${r.labelBg}\n${r.replyTemplate}`, snap);
       assert.ok(res.valid, `авто-отговор ${r.id}: ${res.violations.join("; ")}`);
     }
-    console.log("✅ 6/7 Автоматичните отговори в TikTok са с реалните цени.");
+    console.log("✅ 6/8 Автоматичните отговори в TikTok са с реалните цени.");
 
     // 7. Product Studio presets use the real prices
     for (const p of HALAL_PRODUCT_PRESETS) {
@@ -160,7 +166,34 @@ async function run() {
       });
       assert.ok(res.valid, `Product Studio ${p.id}: ${res.violations.join("; ")}`);
     }
-    console.log("✅ 7/7 Product Studio шаблоните са с реалните цени.");
+    console.log("✅ 7/8 Product Studio шаблоните са с реалните цени.");
+
+    // 8. Every modular story composer situation, format, and offer angle follows live pricing
+    for (const activeSnap of [snap, changed]) {
+      for (const s of NUR_MODULAR_SITUATIONS) {
+        const blobs = [s.labelBg, s.humorAngleBg, ...s.fallbackStoryBeatsBg, ...s.gagBadgesBg].map((txt) =>
+          fillNurPazarPricePlaceholders(txt, activeSnap),
+        );
+        for (const blob of blobs) {
+          assert.ok(!/\{[A-Z_]+\}/.test(blob), `Непопълнен ценови placeholder в ${s.id}: ${blob}`);
+          const res = auditNurPazarAdPrices(blob, activeSnap);
+          assert.ok(res.valid, `Композитор ${s.id} (${activeSnap.source}): ${res.violations.join("; ")}`);
+        }
+      }
+      for (const fmt of Object.values(NUR_NARRATIVE_FORMAT_SPECS)) {
+        const blob = fillNurPazarPricePlaceholders(`${fmt.labelBg}\n${fmt.directionBg}`, activeSnap);
+        const res = auditNurPazarAdPrices(blob, activeSnap);
+        assert.ok(res.valid, `Формат ${fmt.id}: ${res.violations.join("; ")}`);
+      }
+      for (const off of Object.values(NUR_OFFER_ANGLE_SPECS)) {
+        const blob = fillNurPazarPricePlaceholders(`${off.labelBg}\n${off.anglePromptBg}`, activeSnap);
+        const res = auditNurPazarAdPrices(blob, activeSnap);
+        assert.ok(res.valid, `Офертен ъгъл ${off.id}: ${res.violations.join("; ")}`);
+      }
+    }
+    console.log(
+      `✅ 8/8 Всички ${NUR_MODULAR_SITUATIONS.length} модулни ситуации следват автоматично актуалните цени (без твърдо зашити суми).`,
+    );
     console.log("\n🎉 Всички ценови тестове минаха.");
   } finally {
     if (savedKey) process.env.GEMINI_API_KEY = savedKey;

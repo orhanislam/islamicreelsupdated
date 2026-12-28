@@ -121,6 +121,47 @@ export function eurToBulgarianWords(eur: number): string {
   return `${wholeWords} и ${integerToBulgarianWords(cents, "masculine")} цента`;
 }
 
+function capitalizeBg(s: string): string {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
+/**
+ * Попълва всички ценови placeholder-и от реалния ценови snapshot на nurpazar.com:
+ *   {MUSK_EUR}, {MUSK_OLD_EUR}, {MUSK_WORDS}, {MUSK_WORDS_CAP}, {MUSK_OLD_WORDS}
+ *   {RUG_EUR}, {RUG_OLD_EUR}, {RUG_WORDS}, {RUG_WORDS_CAP}, {RUG_OLD_WORDS}
+ *   {EXTRA_EUR}, {EXTRA_WORDS}, {EXTRA_WORDS_CAP}
+ *   {MUSK_NEXT_EUR}, {MUSK_NEXT_WORDS}, {MUSK_NEXT_WORDS_CAP} (цена на 2-ри/следващ муск с отстъпката)
+ */
+export function fillNurPazarPricePlaceholders(text: string, snap: NurPazarPricingSnapshot): string {
+  const musk = snap.byType.perfume;
+  const rug = snap.byType.rug;
+  const extra = round2(Math.max(0, snap.extraItemDiscountEur || 0));
+  const muskNext = round2(Math.max(0.01, musk.priceEur - extra));
+  const muskWords = eurToBulgarianWords(musk.priceEur);
+  const rugWords = eurToBulgarianWords(rug.priceEur);
+  const extraWords = eurToBulgarianWords(extra);
+  const muskNextWords = eurToBulgarianWords(muskNext);
+  const map: Record<string, string> = {
+    MUSK_EUR: formatEurShort(musk.priceEur),
+    MUSK_OLD_EUR: formatEurShort(musk.oldPriceEur),
+    MUSK_WORDS: muskWords,
+    MUSK_WORDS_CAP: capitalizeBg(muskWords),
+    MUSK_OLD_WORDS: eurToBulgarianWords(musk.oldPriceEur),
+    RUG_EUR: formatEurShort(rug.priceEur),
+    RUG_OLD_EUR: formatEurShort(rug.oldPriceEur),
+    RUG_WORDS: rugWords,
+    RUG_WORDS_CAP: capitalizeBg(rugWords),
+    RUG_OLD_WORDS: eurToBulgarianWords(rug.oldPriceEur),
+    EXTRA_EUR: formatEurShort(extra),
+    EXTRA_WORDS: extraWords,
+    EXTRA_WORDS_CAP: capitalizeBg(extraWords),
+    MUSK_NEXT_EUR: formatEurShort(muskNext),
+    MUSK_NEXT_WORDS: muskNextWords,
+    MUSK_NEXT_WORDS_CAP: capitalizeBg(muskNextWords),
+  };
+  return String(text).replace(/\{([A-Z_]+)\}/g, (all, key) => map[key] ?? all);
+}
+
 // ============================================================================
 // Live fetch from nurpazar.com (+ optional admin overrides)
 // ============================================================================

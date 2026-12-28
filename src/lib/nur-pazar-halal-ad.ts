@@ -70,6 +70,7 @@ import {
   auditNurPazarAdPrices,
   eurToBulgarianWords,
   fetchNurPazarLivePricing,
+  fillNurPazarPricePlaceholders,
   formatBgnText,
   formatEurFull,
   formatEurShort,
@@ -77,6 +78,7 @@ import {
   type NurPazarPricingSnapshot,
   type NurPazarProductType,
 } from "./nur-pazar-pricing";
+export { fillNurPazarPricePlaceholders };
 import { synthesizeNurPazarHalalFoleyWav } from "./nur-pazar-halal-sfx";
 import type { SalafiLiveInspectionReport } from "./salafi-halal-live-inspector";
 
@@ -460,25 +462,6 @@ const NUR_PAZAR_AD_CAMPAIGN_TEMPLATES: readonly NurPazarAdCampaignPreset[] = [
     hashtags: "#арабскипарфюм #ориенталскипарфюм #муск #нурпазар #подарък #българия",
   },
 ] as const;
-
-/** Fills all {PRICE} placeholders with the given store prices. */
-export function fillNurPazarPricePlaceholders(text: string, snap: NurPazarPricingSnapshot): string {
-  const musk = snap.byType.perfume;
-  const rug = snap.byType.rug;
-  const map: Record<string, string> = {
-    MUSK_EUR: formatEurShort(musk.priceEur),
-    MUSK_OLD_EUR: formatEurShort(musk.oldPriceEur),
-    MUSK_WORDS: eurToBulgarianWords(musk.priceEur),
-    MUSK_OLD_WORDS: eurToBulgarianWords(musk.oldPriceEur),
-    RUG_EUR: formatEurShort(rug.priceEur),
-    RUG_OLD_EUR: formatEurShort(rug.oldPriceEur),
-    RUG_WORDS: eurToBulgarianWords(rug.priceEur),
-    RUG_OLD_WORDS: eurToBulgarianWords(rug.oldPriceEur),
-    EXTRA_EUR: formatEurShort(snap.extraItemDiscountEur),
-    EXTRA_WORDS: eurToBulgarianWords(snap.extraItemDiscountEur),
-  };
-  return String(text).replace(/\{([A-Z_]+)\}/g, (all, key) => map[key] ?? all);
-}
 
 /** Returns a copy of the campaign with every price placeholder filled from `snap`. */
 export function materializeNurPazarCampaign(
@@ -1246,6 +1229,7 @@ export async function buildNurPazarHalalAdScriptPlan(params: {
     primaryProductSlug,
     seedNonce,
     ledger: nurLedger,
+    pricing,
   });
 
   const outfitId = composed.outfitId;
