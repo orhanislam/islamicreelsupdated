@@ -41,7 +41,19 @@ export const STUDIO_QUERY_KEYS = {
   higgsfieldGallery: ["studio", "higgsfield-gallery"] as const,
 };
 
+const MAX_NOTIFIED_JOB_IDS = 200;
 const notifiedCompletedJobIds = new Set<string>();
+const notifiedErrorJobIds = new Set<string>();
+
+function rememberNotifiedJobId(set: Set<string>, id: string): boolean {
+  if (set.has(id)) return false;
+  set.add(id);
+  if (set.size > MAX_NOTIFIED_JOB_IDS) {
+    const oldest = set.values().next().value;
+    if (oldest) set.delete(oldest);
+  }
+  return true;
+}
 
 let globalSseConnected = false;
 const sseListeners = new Set<(connected: boolean) => void>();
@@ -101,6 +113,7 @@ export function useStudioEventStreamBridge() {
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let cancelled = false;
     let retryAttempt = 0;
+    let hadDisconnect = false;
 
     const connect = () => {
       if (cancelled) return;
@@ -108,8 +121,15 @@ export function useStudioEventStreamBridge() {
         es = new EventSource("/api/studio-events");
 
         es.onopen = () => {
+          const isReconnect = hadDisconnect;
+          hadDisconnect = false;
           retryAttempt = 0;
           setGlobalSseConnected(true);
+          if (isReconnect) {
+            // Reconcile any render/queue/health events missed during temporary network interruption
+            queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
+            queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.vpsHealth });
+          }
         };
 
         es.onmessage = (msg) => {
@@ -121,12 +141,21 @@ export function useStudioEventStreamBridge() {
               if (
                 ev.status === "completed" &&
                 ev.jobId &&
-                !notifiedCompletedJobIds.has(ev.jobId)
+                rememberNotifiedJobId(notifiedCompletedJobIds, ev.jobId)
               ) {
-                notifiedCompletedJobIds.add(ev.jobId);
                 if (typeof window !== "undefined" && window.location.pathname !== "/downloads") {
                   toast.success(
                     `🎬 Рендерът завърши на 100%: „${ev.title || "Ислямско 1080p видео"}“ е готово в Изтегляния!`,
+                  );
+                }
+              } else if (
+                ev.status === "error" &&
+                ev.jobId &&
+                rememberNotifiedJobId(notifiedErrorJobIds, ev.jobId)
+              ) {
+                if (typeof window !== "undefined" && window.location.pathname !== "/downloads") {
+                  toast.error(
+                    `❌ Грешка при рендиране на „${ev.title || "видеото"}“. Отворете Изтегляния за повторен опит.`,
                   );
                 }
               }
@@ -153,6 +182,10 @@ export function useStudioEventStreamBridge() {
                   return next;
                 },
               );
+              if (ev.status === "completed" || ev.status === "error") {
+                queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
+                queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.vpsHealth });
+              }
             } else if (ev.type === "jobs:changed") {
               queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.serverJobs });
               queryClient.invalidateQueries({ queryKey: STUDIO_QUERY_KEYS.vpsHealth });
@@ -203,6 +236,7 @@ export function useStudioEventStreamBridge() {
         };
 
         es.onerror = () => {
+          hadDisconnect = true;
           setGlobalSseConnected(false);
           try {
             es?.close();
