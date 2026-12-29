@@ -40,10 +40,12 @@ export type NoorTransitionKind =
   | "mihrab_colonnade_veil_part"
   | "celestial_astrolabe_bloom_iris"
   | "zellige_star_veil_reveal"
-  | "crescent_dawn_sweep_dissolve";
+  | "crescent_dawn_sweep_dissolve"
+  | "muqarnas_vault_bloom_reveal"
+  | "shadirvan_dawn_wave_dissolve";
 
 /**
- * Resolves silky 28-38 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-42 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -52,7 +54,9 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "zellige_star_veil_reveal" || kind === "crescent_dawn_sweep_dissolve") {
+  if (kind === "muqarnas_vault_bloom_reveal" || kind === "shadirvan_dawn_wave_dissolve") {
+    base = 0.70; // 42 intermediate frames @ 60fps for Pass 15 muqarnas vault bloom & shadirvan dawn wave dissolve
+  } else if (kind === "zellige_star_veil_reveal" || kind === "crescent_dawn_sweep_dissolve") {
     base = 0.66; // 40 intermediate frames @ 60fps for Pass 14 zellige star veil & crescent dawn sweep
   } else if (
     kind === "mihrab_colonnade_veil_part" ||
@@ -152,6 +156,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_grand_arch_chandeliers"
   ) {
     const archCycle: readonly NoorTransitionKind[] = [
+      "muqarnas_vault_bloom_reveal",
       "qandil_halo_dissolve",
       "mihrab_colonnade_veil_part",
       "minaret_dawn_curtain_part",
@@ -183,6 +188,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
+      "shadirvan_dawn_wave_dissolve",
       "crescent_dawn_sweep_dissolve",
       "silk_dawn_ribbon_wipe",
       "dawn_horizon_curtain",
@@ -1492,11 +1498,6 @@ export function renderShotTransition(params: {
     return;
   }
 
-  // Fallback crossfade
-  ctx.save();
-  ctx.globalAlpha = ease;
-  ctx.drawImage(offCanvas, 0, 0);
-  ctx.restore();
   if (kind === "zellige_star_veil_reveal") {
     const pulse = smoothBell(u);
     const irisEase = smootherstep01(u);
@@ -1599,6 +1600,148 @@ export function renderShotTransition(params: {
       dg.addColorStop(1, "rgba(255, 236, 174, 0)");
       ctx.fillStyle = dg;
       ctx.fillRect(0, horizonY - 140, W, 280);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "muqarnas_vault_bloom_reveal") {
+    const pulse = smoothBell(u);
+    const irisEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.44;
+    const maxR = Math.hypot(W * 0.58, H * 0.62) * 1.24;
+    const outerR = irisEase * maxR;
+    const innerR = outerR * 0.80;
+    const rot = (1 - irisEase) * 0.28;
+
+    const traceMuqarnas = (rOut: number, rIn: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const ang = rot + (i * Math.PI) / 12;
+        const rad = i % 2 === 0 ? rOut : rIn;
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    if (outerR > 1) {
+      ctx.save();
+      traceMuqarnas(outerR, innerR);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+
+      // Feathered 6-ring optical muqarnas halo veil around expanding vault
+      for (let rp = 1; rp <= 6; rp++) {
+        const frac = rp / 6;
+        const ringAlpha = smootherstep01(1 - frac) * 0.28 * pulse;
+        if (ringAlpha < 0.005) continue;
+        ctx.save();
+        ctx.globalAlpha = ringAlpha;
+        traceMuqarnas(outerR + frac * 72, innerR + frac * 58);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    if (pulse > 0.004 && outerR > 4) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.58);
+      ctx.lineWidth = 8.5;
+      traceMuqarnas(outerR, innerR);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#FFFBF0", pulse * 0.42);
+      ctx.lineWidth = 2.6;
+      traceMuqarnas(outerR * 0.90, innerR * 0.90);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "shadirvan_dawn_wave_dissolve") {
+    const pulse = smoothBell(u);
+    const waveEase = smootherstep01(u);
+    const baseY = H * (1.06 - waveEase * 1.14);
+    const amp = 46 * pulse;
+
+    const traceWaveClip = (yBase: number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 36) {
+        const nx = x / W;
+        const wy =
+          yBase +
+          Math.sin(nx * Math.PI * 3.0 + waveEase * 3.4) * amp +
+          Math.cos(nx * Math.PI * 2.0 - waveEase * 2.1) * (amp * 0.45);
+        ctx.lineTo(x, wy);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+    };
+
+    if (waveEase > 0.0005) {
+      ctx.save();
+      traceWaveClip(baseY);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+
+      // Feathered 10-band pearlescent fountain mist crest
+      const featherH = 92;
+      const bands = 10;
+      for (let b = 0; b < bands; b++) {
+        const frac = (b + 0.5) / bands;
+        const a = smootherstep01(1 - frac) * 0.42 * pulse;
+        if (a < 0.005) continue;
+        const bandY = baseY - (b + 1) * (featherH / bands);
+        ctx.save();
+        ctx.globalAlpha = a;
+        traceWaveClip(bandY);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#FFF4CC", pulse * 0.52);
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 36) {
+        const nx = x / W;
+        const wy =
+          baseY +
+          Math.sin(nx * Math.PI * 3.0 + waveEase * 3.4) * amp +
+          Math.cos(nx * Math.PI * 2.0 - waveEase * 2.1) * (amp * 0.45);
+        if (x === 0) ctx.moveTo(x, wy);
+        else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
       ctx.restore();
     }
 

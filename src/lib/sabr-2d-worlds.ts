@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "muqarnas_starburst_aperture" ||
+    transition === "shadirvan_ripple_curtain_dissolve" ||
+    transition === "cedar_lattice_shutter_reveal"
+  ) {
+    base = 0.60; // 36 intermediate frames @ 60fps for Pass 15 muqarnas starburst, shadirvan ripple & cedar lattice shutter transitions
+  } else if (
     transition === "zellige_mosaic_bloom_wipe" ||
     transition === "crescent_eclipse_veil_dissolve" ||
     transition === "minaret_vertical_dawn_curtain"

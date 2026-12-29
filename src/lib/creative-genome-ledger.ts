@@ -74,7 +74,9 @@ export type DawahLightingMoodId =
   | "damascus_jasmine_fajr_pearl"
   | "cordoba_olive_lantern_amber"
   | "granada_jasmine_courtyard_fajr"
-  | "istanbul_bosphorus_amber_maghrib";
+  | "istanbul_bosphorus_amber_maghrib"
+  | "fez_cedar_courtyard_duha"
+  | "medina_shadirvan_silver_fajr";
 
 export type NurPazarLightingMoodId =
   | "crisp_morning_latte"
@@ -173,6 +175,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "cordoba_olive_lantern_amber",
   "granada_jasmine_courtyard_fajr",
   "istanbul_bosphorus_amber_maghrib",
+  "fez_cedar_courtyard_duha",
+  "medina_shadirvan_silver_fajr",
 ] as const;
 
 export const NUR_PAZAR_LIGHTING_MOODS: readonly NurPazarLightingMoodId[] = [
@@ -1377,6 +1381,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.34,
     warmthShift: 0.56,
   },
+  fez_cedar_courtyard_duha: {
+    id: "fez_cedar_courtyard_duha",
+    labelBg: "Фес — Кедров Двор на Духа",
+    skyTopTint: "#1A2938",
+    skyBottomTint: "#D8A462",
+    accentGlow: "#FFF1C4",
+    shadowTint: "#10161E",
+    fogColor: "rgba(232, 184, 118, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.24,
+    warmthShift: 0.44,
+  },
+  medina_shadirvan_silver_fajr: {
+    id: "medina_shadirvan_silver_fajr",
+    labelBg: "Медина — Сребрист Шадраван на Фаджр",
+    skyTopTint: "#0B1D34",
+    skyBottomTint: "#68B4B8",
+    accentGlow: "#E6FAF8",
+    shadowTint: "#06111F",
+    fogColor: "rgba(164, 224, 228, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.32,
+    warmthShift: -0.18,
+  },
   walnut_roastery_warmth: {
     id: "walnut_roastery_warmth",
     labelBg: "Орехов Бар & Топъл Кехлибар",
@@ -1595,7 +1625,10 @@ export type CinemaTransitionId =
   | "kufic_ribbon_diagonal_veil"
   | "zellige_mosaic_bloom_wipe"
   | "crescent_eclipse_veil_dissolve"
-  | "minaret_vertical_dawn_curtain";
+  | "minaret_vertical_dawn_curtain"
+  | "muqarnas_starburst_aperture"
+  | "shadirvan_ripple_curtain_dissolve"
+  | "cedar_lattice_shutter_reveal";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -1693,6 +1726,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "zellige_mosaic_bloom_wipe",
   "crescent_eclipse_veil_dissolve",
   "minaret_vertical_dawn_curtain",
+  "muqarnas_starburst_aperture",
+  "shadirvan_ripple_curtain_dissolve",
+  "cedar_lattice_shutter_reveal",
 ] as const;
 
 export interface ShotVisualDNA {

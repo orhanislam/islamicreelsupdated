@@ -116,7 +116,11 @@ export type RealActionId =
   | "symbolic_mihrab_celestial_astrolabe"
   | "symbolic_saff_lantern_arcade"
   | "symbolic_astrolabe_celestial_align"
-  | "symbolic_olive_sapling_barakah";
+  | "symbolic_olive_sapling_barakah"
+  | "carve_mihrab_cedar_panel"
+  | "present_sadaqah_gift_parcel"
+  | "symbolic_shadirvan_water_barakah"
+  | "symbolic_minaret_fajr_beacon";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -153,6 +157,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_saff_lantern_arcade",
   "symbolic_astrolabe_celestial_align",
   "symbolic_olive_sapling_barakah",
+  "symbolic_shadirvan_water_barakah",
+  "symbolic_minaret_fajr_beacon",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -208,6 +214,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "pour_hospitality_rosewater_bowl",
   "tend_jasmine_courtyard_ewer",
   "balance_honest_mizan_beam",
+  "carve_mihrab_cedar_panel",
+  "present_sadaqah_gift_parcel",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -299,6 +307,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   balance_honest_mizan_beam: "Начало: вдига резбованите месингови везни -> Край: поставя честната тежест и кобилицата се уравновесява в златно сияние на справедливост",
   symbolic_astrolabe_celestial_align: "Начало: гравиран месингов астролаб в нощния покой -> Край: небесните кръгове се завъртат в точна хармония и излъчват златна звездна насока",
   symbolic_olive_sapling_barakah: "Начало: млада маслинова фиданка в каменна тераса -> Край: издига се нагоре и разтваря смарагдово-златни листа под лъчите на зората",
+  carve_mihrab_cedar_panel: "Начало: майсторът се навежда над кедровото пано с длето -> Край: резбова осмолъчна звезда на ихсан и златен прах озарява работилницата",
+  present_sadaqah_gift_parcel: "Начало: прикляква да завърже ленения вързоп за сирак -> Край: издига дара напред със златна лента и топло сияние на милосърдие",
+  symbolic_shadirvan_water_barakah: "Начало: осмоъгълен мраморен шадраван стои в зората -> Край: кристални водни дъги и концентрични тюркоазено-златни вълни изпълват двора",
+  symbolic_minaret_fajr_beacon: "Начало: силует на ислямско минаре в предутринния мрак -> Край: златният полумесец пламва и лъчи на Фаджр разсейват нощните облаци",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -350,6 +362,8 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(ведро|кладенец.*вода|издиг.*вода)/i.test(low)) return "symbolic_well_bucket_rising";
   if (/(астролаб|звездн.*пръстен|михраб.*звезд)/i.test(low)) return "symbolic_mihrab_celestial_astrolabe";
   if (/(аркад.*фенер|редиц.*кандил|сафф.*светлин)/i.test(low)) return "symbolic_saff_lantern_arcade";
+  if (/(шадраван.*барака|кристал.*фонтан|чист.*вода.*двор)/i.test(low)) return "symbolic_shadirvan_water_barakah";
+  if (/(минарет.*фаджр|фаджр.*маяк|утрин.*минарет)/i.test(low)) return "symbolic_minaret_fajr_beacon";
   if (/(коран|аят|сура|откровени|книга|чете|знани|сунн|хадис)/i.test(low)) return "symbolic_open_book_revelation";
   if (/(везна|дела|наград|съден|справедлив|дунйа|ахира)/i.test(low)) return "symbolic_scale_mizan";
   if (/(вериг|окови|грях|покаяни|тауба|освобод)/i.test(low)) return "symbolic_chains_shatter";
@@ -383,6 +397,10 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
       return "symbolic_olive_sapling_barakah";
     case "balance_honest_mizan_beam":
       return "symbolic_astrolabe_celestial_align";
+    case "carve_mihrab_cedar_panel":
+      return "symbolic_minaret_fajr_beacon";
+    case "present_sadaqah_gift_parcel":
+      return "symbolic_shadirvan_water_barakah";
     case "read_open_quran":
     case "open_chest_of_ilm":
       return "symbolic_mushaf_light";
@@ -8316,6 +8334,231 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       ctx.restore();
       ctx.restore();
       drawFloorRipples(ctx, cx, groundY, 280 * (0.25 + 0.75 * growP), 4, localT, pal, 0.56 * sceneAlpha);
+      break;
+    }
+
+    case "carve_mihrab_cedar_panel": {
+      const workP = smoothstep(clamp01((p - 0.06) / 0.26));
+      const carveOsc = Math.sin(clamp01((p - 0.22) / 0.58) * Math.PI * 4.0) * Math.sin(clamp01((p - 0.22) / 0.58) * Math.PI);
+      const glowP = smoothstep(clamp01((p - 0.18) / 0.68));
+      const workPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 8,
+        torsoLean: 0.16,
+        headTilt: 0.18,
+        lShoulder: 0.52,
+        lElbow: 0.60,
+        rShoulder: 0.80 + carveOsc * 0.14,
+        rElbow: 0.50 - carveOsc * 0.12,
+      };
+      const rig = blendPoseRig(POSE_STAND_IDLE, workPose, workP);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 72,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      const px = cx + 68;
+      const py = groundY;
+      drawSoftGlow(ctx, px, py - 150, 72 + glowP * 115, pal, (0.24 + 0.52 * glowP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#6B4226";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.roundRect(px - 46, py - 216, 92, 134, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "#FFF4CC";
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const ang = (i * Math.PI) / 8 + localT * 0.16;
+        const rad = (i % 2 === 0 ? 32 : 17) * (0.45 + 0.55 * glowP);
+        const sx = px + Math.cos(ang) * rad;
+        const sy = py - 150 + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+      break;
+    }
+
+    case "present_sadaqah_gift_parcel": {
+      const kneelP = smoothstep(clamp01((p - 0.04) / 0.24));
+      const liftP = smoothstep(clamp01((p - 0.50) / 0.36));
+      const kneelPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 36,
+        torsoLean: 0.28,
+        headTilt: 0.26,
+        lHip: 0.32,
+        lKnee: 0.68,
+        rHip: 0.42,
+        rKnee: 0.76,
+        lShoulder: 0.52,
+        lElbow: 0.58,
+        rShoulder: 0.64,
+        rElbow: 0.52,
+      };
+      const presentPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4,
+        torsoLean: 0.10,
+        headTilt: 0.04,
+        lShoulder: 0.76,
+        lElbow: 0.52,
+        rShoulder: 0.86,
+        rElbow: 0.46,
+      };
+      const midRig = blendPoseRig(POSE_STAND_IDLE, kneelPose, kneelP);
+      const rig = blendPoseRig(midRig, presentPose, liftP);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 64,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      const bx = lerp(cx + 42, cx + 62, liftP);
+      const by = lerp(groundY - 34, groundY - 156, liftP);
+      drawSoftGlow(ctx, bx, by, 68 + liftP * 116, pal, (0.28 + 0.56 * liftP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#E8D7B6";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.roundRect(bx - 34, by - 22, 68, 44, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(bx, by - 22);
+      ctx.lineTo(bx, by + 22);
+      ctx.moveTo(bx - 34, by);
+      ctx.lineTo(bx + 34, by);
+      ctx.stroke();
+      ctx.restore();
+      break;
+    }
+
+    case "symbolic_shadirvan_water_barakah": {
+      const flowP = smoothstep(clamp01((p - 0.06) / 0.72));
+      const fy = groundY - 82;
+      drawSoftGlow(ctx, cx, fy - 48, 96 + flowP * 140, pal, (0.30 + 0.50 * flowP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Octagonal Carrara marble basin
+      ctx.fillStyle = "#DED8CA";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.roundRect(cx - 118, fy, 236, 82, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      // Turquoise basin surface & brass central finial spout
+      ctx.fillStyle = "#38BDF8";
+      ctx.beginPath();
+      ctx.ellipse(cx, fy + 4, 102, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.accent;
+      ctx.beginPath();
+      ctx.roundRect(cx - 10, fy - 62, 20, 66, 6);
+      ctx.fill();
+
+      // 4 symmetrical crystalline water arcs + glistening droplets
+      for (const side of [-1, 1]) {
+        for (const tier of [0.68, 1.0]) {
+          const arcSpan = (48 + flowP * 44) * tier;
+          const arcH = (42 + flowP * 48) * tier;
+          ctx.strokeStyle = `rgba(214, 250, 255, ${(0.52 + 0.36 * flowP).toFixed(3)})`;
+          ctx.lineWidth = 3.6;
+          ctx.beginPath();
+          ctx.moveTo(cx, fy - 58);
+          ctx.quadraticCurveTo(cx + side * arcSpan * 0.55, fy - 58 - arcH, cx + side * arcSpan, fy + 2);
+          ctx.stroke();
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        const u = (((localT * 0.88 + i * 0.25) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        ctx.strokeStyle = `rgba(232, 252, 255, ${(sU * sU * (0.45 + 0.45 * flowP)).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, fy + 4, 22 + u * 78, 5 + u * 15, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 280 * (0.28 + 0.72 * flowP), 4, localT, pal, 0.54 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_minaret_fajr_beacon": {
+      const dawnP = smoothstep(clamp01((p - 0.06) / 0.76));
+      const topY = groundY - 296;
+      drawSoftGlow(ctx, cx, topY + 24, 108 + dawnP * 175, pal, (0.34 + 0.56 * dawnP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Expanding Fajr dawn light fan rays behind minaret
+      for (let i = -2; i <= 2; i++) {
+        const ang = -Math.PI / 2 + i * 0.34 + Math.sin(localT * 0.8 + i) * 0.03;
+        const len = 120 + dawnP * 210;
+        const grad = ctx.createLinearGradient(cx, topY + 18, cx + Math.cos(ang) * len, topY + 18 + Math.sin(ang) * len);
+        grad.addColorStop(0, `rgba(255, 246, 204, ${(0.48 * dawnP).toFixed(3)})`);
+        grad.addColorStop(1, "rgba(255, 246, 204, 0)");
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 18;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx, topY + 18);
+        ctx.lineTo(cx + Math.cos(ang) * len, topY + 18 + Math.sin(ang) * len);
+        ctx.stroke();
+      }
+      // Sculpted limestone minaret shaft & balcony
+      ctx.fillStyle = "#1B2A3E";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.roundRect(cx - 38, groundY - 210, 76, 210, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#24374F";
+      ctx.beginPath();
+      ctx.roundRect(cx - 50, groundY - 224, 100, 18, 5);
+      ctx.fill();
+      ctx.stroke();
+      // Pointed dome spire & glowing golden crescent finial
+      ctx.fillStyle = "#1D2F45";
+      ctx.beginPath();
+      ctx.moveTo(cx - 34, groundY - 224);
+      ctx.quadraticCurveTo(cx, topY + 16, cx + 34, groundY - 224);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "#FFF5CC";
+      ctx.lineWidth = 5.0;
+      ctx.beginPath();
+      ctx.arc(cx, topY + 8, 22, 0.35 * Math.PI, 1.85 * Math.PI);
+      ctx.stroke();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 270 * (0.28 + 0.72 * dawnP), 4, localT, pal, 0.54 * sceneAlpha);
       break;
     }
   }

@@ -58,7 +58,10 @@ export type ActorBeatKind =
   | "hoist_beacon_staff_act"
   | "align_astrolabe_act"
   | "water_jasmine_act"
-  | "weigh_mizan_justice_act";
+  | "weigh_mizan_justice_act"
+  | "carve_cedar_act"
+  | "tend_fountain_act"
+  | "present_parcel_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -102,7 +105,10 @@ export type StageEventKind =
   | "beacon_staff_halo_beams"
   | "astrolabe_star_arcs"
   | "jasmine_blossom_mist"
-  | "mizan_equilibrium_gleam";
+  | "mizan_equilibrium_gleam"
+  | "cedar_lattice_gold_dust"
+  | "shadirvan_ripple_mist"
+  | "sadaqah_ribbon_barakah";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -454,6 +460,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(везн|справедлив|честн|претегл|шафран)/iu,
     actorKind: "weigh_mizan_justice_act",
     stageKind: "mizan_equilibrium_gleam",
+    priority: 10,
+  },
+  {
+    re: /^(майстор|дърворезб|кедр|михраб|орнамент|изкус)/iu,
+    actorKind: "carve_cedar_act",
+    stageKind: "cedar_lattice_gold_dust",
+    priority: 10,
+  },
+  {
+    re: /^(шадраван|фонтан|чистот|абдест|измив)/iu,
+    actorKind: "tend_fountain_act",
+    stageKind: "shadirvan_ripple_mist",
+    priority: 10,
+  },
+  {
+    re: /^(сирак|подар|вързоп|байрам|милосърд)/iu,
+    actorKind: "present_parcel_act",
+    stageKind: "sadaqah_ribbon_barakah",
     priority: 10,
   },
   {
