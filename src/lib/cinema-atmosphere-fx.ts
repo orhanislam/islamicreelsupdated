@@ -679,6 +679,28 @@ export function compositeExtendedCinemaTransition(params: {
     }
   };
 
+  // Shared 3-pass screen-blended optical cinema gold halo rim (resolution-proportional, ZERO harsh flat stroke!)
+  const strokeOpticalGoldRim = (tracePath: () => void, rimAlpha: number, widthScale = 1) => {
+    if (rimAlpha <= 0.008) return;
+    const sc = Math.max(0.2, W / 1080) * widthScale;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    for (const pass of [
+      { lw: 38 * sc, a: 0.16, col: accent },
+      { lw: 16 * sc, a: 0.34, col: accent },
+      { lw: 4.8 * sc, a: 0.78, col: "#FFFBEB" },
+    ]) {
+      ctx.globalAlpha = rimAlpha * pass.a;
+      ctx.strokeStyle = pass.col;
+      ctx.lineWidth = Math.max(1, pass.lw);
+      tracePath();
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
   if (transition === "qamariya_stained_fanlight_iris") {
     const e = easeInOutCubic(t);
     drawPrev();
@@ -757,29 +779,60 @@ export function compositeExtendedCinemaTransition(params: {
     const cx = W * 0.5;
     const halfSpan = e * (W * 0.54);
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, halfSpan, H);
-    ctx.rect(W - halfSpan, 0, halfSpan, H);
-    ctx.clip();
-    drawNext();
-    ctx.restore();
-
-    const lockAlpha = smoothBell(t) * 0.88;
-    if (lockAlpha > 0.02) {
+    if (halfSpan > 0.5) {
       ctx.save();
-      ctx.globalAlpha = lockAlpha;
-      const keyY = 240 + e * (H * 0.42);
-      ctx.fillStyle = "#F59E0B";
-      ctx.strokeStyle = "#FEF08A";
-      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.moveTo(cx - 56, keyY - 52);
-      ctx.lineTo(cx + 56, keyY - 52);
-      ctx.lineTo(cx + 36, keyY + 58);
-      ctx.lineTo(cx - 36, keyY + 58);
-      ctx.closePath();
+      ctx.rect(0, 0, halfSpan, H);
+      ctx.rect(W - halfSpan, 0, halfSpan, H);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+
+    const lockAlpha = smoothBell(t);
+    const sc = Math.max(0.2, W / 1080);
+    if (lockAlpha > 0.01) {
+      // Feathered luminous golden light-leak curtains hugging both converging vertical shutter seams
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const veilW = 78 * sc;
+      for (const seamX of [halfSpan, W - halfSpan]) {
+        const sg = ctx.createLinearGradient(seamX - veilW, 0, seamX + veilW, 0);
+        sg.addColorStop(0, "rgba(0,0,0,0)");
+        sg.addColorStop(0.38, "rgba(243, 209, 121, 0.22)");
+        sg.addColorStop(0.5, "rgba(255, 251, 235, 0.62)");
+        sg.addColorStop(0.62, "rgba(243, 209, 121, 0.22)");
+        sg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.globalAlpha = lockAlpha;
+        ctx.fillStyle = sg;
+        ctx.fillRect(seamX - veilW, 0, veilW * 2, H);
+      }
+
+      // Soft descending golden keystone optical star bloom locking the converging seam
+      const keyY = H * (0.16 + e * 0.36);
+      const glowR = 130 * sc;
+      const kg = ctx.createRadialGradient(cx, keyY, 4 * sc, cx, keyY, glowR);
+      kg.addColorStop(0, `rgba(255, 252, 232, ${(0.88 * lockAlpha).toFixed(3)})`);
+      kg.addColorStop(0.35, `rgba(243, 209, 121, ${(0.42 * lockAlpha).toFixed(3)})`);
+      kg.addColorStop(1, "rgba(243, 209, 121, 0)");
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = kg;
+      ctx.beginPath();
+      ctx.arc(cx, keyY, glowR, 0, Math.PI * 2);
       ctx.fill();
+
+      // Delicate translucent gold architectural keystone diamond outline
+      const kw = 38 * sc;
+      const kh = 54 * sc;
+      ctx.globalAlpha = lockAlpha * 0.78;
+      ctx.strokeStyle = "#FFF7D6";
+      ctx.lineWidth = Math.max(1, 3.2 * sc);
+      ctx.beginPath();
+      ctx.moveTo(cx, keyY - kh);
+      ctx.lineTo(cx + kw, keyY);
+      ctx.lineTo(cx, keyY + kh);
+      ctx.lineTo(cx - kw, keyY);
+      ctx.closePath();
       ctx.stroke();
       ctx.restore();
     }
@@ -2065,10 +2118,10 @@ export function compositeExtendedCinemaTransition(params: {
     const e = easeInOutCubic(t);
     drawPrev();
     const cx = W * 0.5;
-    const baseR = W * 0.72;
-    const rad = baseR + e * H * 0.96;
-    // At e=0: cy - rad = H + 4 (0% visible, zero u=0 pop); at e=1: cy + rad > H and cy - rad < -H*0.25 (100% covered)
-    const cy = H + baseR + 4 - e * (H * 0.92 + baseR);
+    const baseR = W * 0.68;
+    const rad = baseR + e * H * 0.56;
+    // At e=0: cy - rad = H + 4 (0% pop); at e=0.5: crest glides smoothly across mid-screen; at e=1: rad > corner dist (100% covered)
+    const cy = H + baseR + 4 - e * (H * 0.46 + baseR * 0.85);
 
     if (cy - rad < H) {
       ctx.save();
@@ -2079,17 +2132,10 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = smoothBell(t) * 0.78;
-    if (rimAlpha > 0.02) {
-      ctx.save();
-      ctx.strokeStyle = accent;
-      ctx.globalAlpha = rimAlpha;
-      ctx.lineWidth = 10;
+    strokeOpticalGoldRim(() => {
       ctx.beginPath();
       ctx.arc(cx, cy, rad, Math.PI * 1.05, Math.PI * 1.95);
-      ctx.stroke();
-      ctx.restore();
-    }
+    }, smoothBell(t) * 0.92, 1.15);
     return;
   }
 
@@ -2120,15 +2166,8 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = smoothBell(t) * 0.76;
-    if (rimAlpha > 0.02 && archR > 2) {
-      ctx.save();
-      ctx.strokeStyle = accent;
-      ctx.globalAlpha = rimAlpha;
-      ctx.lineWidth = 9;
-      buildHorseshoePath();
-      ctx.stroke();
-      ctx.restore();
+    if (archR > 2) {
+      strokeOpticalGoldRim(buildHorseshoePath, smoothBell(t) * 0.90);
     }
     return;
   }
@@ -2216,15 +2255,8 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    const rimAlpha = smoothBell(t) * 0.76;
-    if (rimAlpha > 0.02 && archHalfW > 2) {
-      ctx.save();
-      ctx.strokeStyle = accent;
-      ctx.globalAlpha = rimAlpha;
-      ctx.lineWidth = 8;
-      buildMihrabPath();
-      ctx.stroke();
-      ctx.restore();
+    if (archHalfW > 2) {
+      strokeOpticalGoldRim(buildMihrabPath, smoothBell(t) * 0.90);
     }
     return;
   }
@@ -2287,22 +2319,21 @@ export function compositeExtendedCinemaTransition(params: {
       drawPrev();
       ctx.restore();
 
-      const trimAlpha = smoothBell(t) * 0.82;
-      if (trimAlpha > 0.02) {
+      const trimAlpha = smoothBell(t) * 0.88;
+      if (trimAlpha > 0.01) {
+        const sc = Math.max(0.2, W / 1080);
         ctx.save();
-        ctx.fillStyle = `rgba(12, 16, 28, ${(trimAlpha * 0.7).toFixed(3)})`;
-        ctx.fillRect(leftW - 18, 0, 18, H);
-        ctx.fillRect(rightX, 0, 18, H);
-        ctx.strokeStyle = accent;
-        ctx.globalAlpha = trimAlpha;
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.moveTo(leftW, 0);
-        ctx.lineTo(leftW, H);
-        ctx.moveTo(rightX, 0);
-        ctx.lineTo(rightX, H);
-        ctx.stroke();
+        ctx.fillStyle = `rgba(10, 14, 24, ${(trimAlpha * 0.55).toFixed(3)})`;
+        ctx.fillRect(leftW - 14 * sc, 0, 14 * sc, H);
+        ctx.fillRect(rightX, 0, 14 * sc, H);
         ctx.restore();
+        strokeOpticalGoldRim(() => {
+          ctx.beginPath();
+          ctx.moveTo(leftW, 0);
+          ctx.lineTo(leftW, H);
+          ctx.moveTo(rightX, 0);
+          ctx.lineTo(rightX, H);
+        }, trimAlpha, 0.9);
       }
     }
     return;
@@ -2360,17 +2391,11 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.restore();
     }
 
-    // Glowing ring rim peaking mid-transition
-    const rimAlpha = smoothBell(t) * 0.72;
-    if (rimAlpha > 0.02 && r > 2) {
-      ctx.save();
-      ctx.strokeStyle = accent;
-      ctx.globalAlpha = rimAlpha;
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.arc(W * 0.5, H * 0.46, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+    if (r > 2) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.arc(W * 0.5, H * 0.46, r, 0, Math.PI * 2);
+      }, smoothBell(t) * 0.88);
     }
     return;
   }
@@ -2384,34 +2409,26 @@ export function compositeExtendedCinemaTransition(params: {
     const baseY = H;
     const topY = baseY - archH;
 
-    if (archW > 0.5 && archH > 0.5) {
-      ctx.save();
+    const traceArchDoor = () => {
       ctx.beginPath();
       ctx.moveTo(cx - archW * 0.5, baseY + 4);
       ctx.lineTo(cx - archW * 0.5, topY + archW * 0.42);
       ctx.quadraticCurveTo(cx - archW * 0.48, topY + archW * 0.1, cx, topY);
       ctx.quadraticCurveTo(cx + archW * 0.48, topY + archW * 0.1, cx + archW * 0.5, topY + archW * 0.42);
       ctx.lineTo(cx + archW * 0.5, baseY + 4);
+    };
+
+    if (archW > 0.5 && archH > 0.5) {
+      ctx.save();
+      traceArchDoor();
       ctx.closePath();
       ctx.clip();
       drawNext();
       ctx.restore();
     }
 
-    const edgeAlpha = smoothBell(t) * 0.55;
-    if (edgeAlpha > 0.02 && archW > 2) {
-      ctx.save();
-      ctx.strokeStyle = accent;
-      ctx.globalAlpha = edgeAlpha;
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(cx - archW * 0.5, baseY + 4);
-      ctx.lineTo(cx - archW * 0.5, topY + archW * 0.42);
-      ctx.quadraticCurveTo(cx - archW * 0.48, topY + archW * 0.1, cx, topY);
-      ctx.quadraticCurveTo(cx + archW * 0.48, topY + archW * 0.1, cx + archW * 0.5, topY + archW * 0.42);
-      ctx.lineTo(cx + archW * 0.5, baseY + 4);
-      ctx.stroke();
-      ctx.restore();
+    if (archW > 2) {
+      strokeOpticalGoldRim(traceArchDoor, smoothBell(t) * 0.90);
     }
     return;
   }

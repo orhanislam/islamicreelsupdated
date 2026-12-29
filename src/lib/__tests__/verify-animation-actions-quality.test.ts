@@ -5412,17 +5412,163 @@ async function run() {
     );
   }
 
-  // 42. New Action & Frame Density Expansion: 6 New Sabr 2D Actions/Props (54 -> 60),
+  // 42. Living Worlds 9-15 Volumetric Lighting & Unified Olive Canopy, Core Worlds Beams/Staging & Optical Gold Cinema Transitions
+  {
+    const livingWorldsSrc42 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-2d-living-worlds.ts"), "utf8");
+    const coreWorldsSrc42 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-2d-worlds.ts"), "utf8");
+    const fxSrc42 = fs.readFileSync(path.join(process.cwd(), "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+
+    assert.ok(
+      livingWorldsSrc42.includes("Interlocking forged brass chain links") &&
+        livingWorldsSrc42.includes("14-band Gaussian-feathered volumetric golden sun-shaft") &&
+        livingWorldsSrc42.includes("4-layer soft penumbra feathering") &&
+        livingWorldsSrc42.includes("3-pass screen-blended optical golden liberation shockwave") &&
+        livingWorldsSrc42.includes("const detailFade = smoothstep((leafProjW - 28) / 26);") &&
+        livingWorldsSrc42.includes("Feathered zero-top-edge valley mist") &&
+        livingWorldsSrc42.includes("Sculpted unified multi-depth olive foliage canopy"),
+      "sabr-2d-living-worlds must render interlocking lantern chains, feathered sundial/door/dawn shafts, smooth door panel fade, zero-top-edge mist & unified olive canopy",
+    );
+    assert.ok(
+      coreWorldsSrc42.includes("14-layer symmetric Gaussian-feathered silver moonlight shaft") &&
+        coreWorldsSrc42.includes('beat.prop !== "mushaf" && beat.action !== "read_mushaf"') &&
+        coreWorldsSrc42.includes("14-layer Gaussian-feathered golden carpet of light") &&
+        coreWorldsSrc42.includes("14-layer Gaussian-feathered overhead volumetric golden light shaft") &&
+        coreWorldsSrc42.includes("drawBendingGreenSapling(ctx, 778, 1485"),
+      "sabr-2d-worlds must use symmetric Gaussian moonlight shaft, guard duplicate Mushaf on read_mushaf, feathered Mizan/Archway spills & unobstructed sapling",
+    );
+    assert.ok(
+      fxSrc42.includes("const strokeOpticalGoldRim =") &&
+        fxSrc42.includes("Feathered luminous golden light-leak curtains hugging both converging vertical shutter seams") &&
+        fxSrc42.includes("const rad = baseR + e * H * 0.56;"),
+      "cinema-atmosphere-fx must use shared 3-pass screen optical gold rim & balanced crescent horizon eclipse pacing",
+    );
+
+    // 60fps real canvas pixel continuity check across upgraded Living & Core Worlds + optical transitions
+    const c42 = createCanvas(270, 480);
+    const ctx42 = c42.getContext("2d");
+    const upgradedWorlds42 = [
+      "sabr_sundial_courtyard",
+      "sabr_breaking_chains_void",
+      "sabr_opening_arch_doors",
+      "sabr_fountain_ripples_night",
+      "sabr_olive_cliff_dawn",
+      "sabr_night_room",
+      "sabr_mountain_ascent",
+      "sabr_scales_crossroads",
+    ] as const;
+
+    let worstW42 = 0;
+    let worstW42Id = "";
+    for (const wid of upgradedWorlds42) {
+      const plan42: Sabr2DStoryPlan = {
+        version: "sabr_2d_v1",
+        totalDurationSec: 4.0,
+        primaryTheme: "sabr",
+        beats: [
+          {
+            beatIndex: 0,
+            startSec: 0,
+            endSec: 4.0,
+            spokenText: wid === "sabr_scales_crossroads" ? "Врата на милостта" : "Търпение и светлина",
+            worldId: wid,
+            renderStyle: "cel_outlined",
+            action: wid === "sabr_night_room" ? "read_mushaf" : "symbolic_only",
+            prop: "none",
+            kufiColor: "gold",
+            cameraMove: "steady_contemplate",
+            transition: "cut",
+            weather: "none",
+          },
+        ],
+      };
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxW = 0;
+      for (let f = 0; f <= 12; f++) {
+        ctx42.setTransform(1, 0, 0, 1, 0, 0);
+        ctx42.save();
+        ctx42.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderSabr2DWorldFrame(ctx42, plan42, 1.85 + f / 60, 0.55, (w: number, h: number) => createCanvas(w, h));
+        ctx42.restore();
+        const cur = new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxW = Math.max(maxW, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxW > worstW42) {
+        worstW42 = maxW;
+        worstW42Id = wid;
+      }
+    }
+    assert.ok(
+      worstW42 > 0.002 && worstW42 < 2.2,
+      `Upgraded Sabr Living/Core worlds 60fps continuity out of bounds: ${worstW42Id}:${worstW42.toFixed(3)}`,
+    );
+
+    // Verify upgraded optical transitions stay strictly 0-pop at u=0 and u=1 and smooth across mid-sweep
+    const prevT42 = createCanvas(270, 480);
+    const nextT42 = createCanvas(270, 480);
+    const pCtx42 = prevT42.getContext("2d");
+    const nCtx42 = nextT42.getContext("2d");
+    pCtx42.fillStyle = "#0A1428";
+    pCtx42.fillRect(0, 0, 270, 480);
+    nCtx42.fillStyle = "#3E2610";
+    nCtx42.fillRect(0, 0, 270, 480);
+    const prevRef42 = new Uint8ClampedArray(pCtx42.getImageData(0, 0, 270, 480).data);
+    const nextRef42 = new Uint8ClampedArray(nCtx42.getImageData(0, 0, 270, 480).data);
+    for (const tr of [
+      "keystone_arch_interlock_wipe",
+      "crescent_horizon_eclipse_wipe",
+      "andalusian_horseshoe_portal",
+      "pointed_mihrab_arch_iris",
+      "twin_curtain_pillar_parting",
+      "match_cut_circle",
+      "arch_door_wipe",
+    ] as const) {
+      ctx42.setTransform(1, 0, 0, 1, 0, 0);
+      compositeExtendedCinemaTransition({
+        ctx: ctx42,
+        W: 270,
+        H: 480,
+        transition: tr,
+        u: 0,
+        drawPrev: () => ctx42.drawImage(prevT42 as any, 0, 0),
+        nextCanvas: nextT42,
+        drawNextDirect: () => ctx42.drawImage(nextT42 as any, 0, 0),
+        accentColor: "#F3D179",
+      });
+      const d0 = meanAbsDiff(prevRef42, new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data));
+      assert.ok(d0 < 0.05, `Optical transition ${tr} must match prevFrame at u=0 (diff=${d0.toFixed(3)})`);
+
+      compositeExtendedCinemaTransition({
+        ctx: ctx42,
+        W: 270,
+        H: 480,
+        transition: tr,
+        u: 1,
+        drawPrev: () => ctx42.drawImage(prevT42 as any, 0, 0),
+        nextCanvas: nextT42,
+        drawNextDirect: () => ctx42.drawImage(nextT42 as any, 0, 0),
+        accentColor: "#F3D179",
+      });
+      const d1 = meanAbsDiff(nextRef42, new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data));
+      assert.ok(d1 < 0.05, `Optical transition ${tr} must match nextFrame at u=1 (diff=${d1.toFixed(3)})`);
+    }
+
+    console.log(
+      `  • Section 42: Upgraded Living/Core worlds (${worstW42Id}:${worstW42.toFixed(3)}) & 7 optical gold cinema transitions (0-pop u=0/u=1) verified ... OK`,
+    );
+  }
+
+  // 43. New Action & Frame Density Expansion: 6 New Sabr 2D Actions/Props (54 -> 60),
   //     4 New Noor Cinema Choreographies (22 -> 26), 2 New Real-Action Actions (38 -> 40),
   //     Denser Beat Cadence (Sabr max 32 @ 3.35s split; Noor >4.5s up to 6 sub-beats) & Upgraded Sabr HUD/Overlays
   {
     const { buildSabr2DStoryPlan } = await import("../sabr-2d-director");
-    const c42 = createCanvas(270, 480);
-    const ctx42 = c42.getContext("2d");
-    const full42 = createCanvas(1080, 1920);
-    const fctx42 = full42.getContext("2d");
+    const c43 = createCanvas(270, 480);
+    const ctx43 = c43.getContext("2d");
+    const full43 = createCanvas(1080, 1920);
+    const fctx43 = full43.getContext("2d");
 
-    // 42a. All 6 new Sabr 2D actions rendered at 60fps inside full world frames + upgraded HUD/Notification/Arabic Float
+    // 43a. All 6 new Sabr 2D actions rendered at 60fps inside full world frames + upgraded HUD/Notification/Arabic Float
     const newSabr6 = [
       { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker", worldId: "sabr_mosque_courtyard", style: "cel_outlined" },
       { action: "lift_shield_steady", prop: "damascus_buckler_shield", worldId: "sabr_mountain_ascent", style: "cel_outlined" },
@@ -5436,7 +5582,7 @@ async function run() {
     let worstSabrNewId = "";
     for (let idx = 0; idx < newSabr6.length; idx++) {
       const it = newSabr6[idx];
-      const plan42: Sabr2DStoryPlan = {
+      const plan43: Sabr2DStoryPlan = {
         version: "sabr_2d_v1",
         totalDurationSec: 3.2,
         primaryTheme: "test",
@@ -5463,9 +5609,9 @@ async function run() {
       let prevPx: Uint8ClampedArray | null = null;
       let maxD = 0;
       for (let f = 0; f <= 10; f++) {
-        renderSabr2DWorldFrame(fctx42, plan42, 1.5 + f / 60, 0.5, (w: number, h: number) => createCanvas(w, h));
-        ctx42.drawImage(full42 as any, 0, 0, 270, 480);
-        const cur = new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data);
+        renderSabr2DWorldFrame(fctx43, plan43, 1.5 + f / 60, 0.5, (w: number, h: number) => createCanvas(w, h));
+        ctx43.drawImage(full43 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
         if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
         prevPx = cur;
       }
@@ -5476,7 +5622,7 @@ async function run() {
       }
     }
 
-    // 42b. All 4 new Noor Cinema choreographies at 60fps
+    // 43b. All 4 new Noor Cinema choreographies at 60fps
     const newNoor4: Array<{ choreo: ActorChoreographyId; sceneId: any }> = [
       { choreo: "offer_sadaqah_generosity", sceneId: "scene_warm_home_hearth_mercy" },
       { choreo: "knock_mercy_door_open", sceneId: "scene_sanctuary_doors_opening" },
@@ -5498,14 +5644,14 @@ async function run() {
       let maxD = 0;
       for (let f = 0; f <= 10; f++) {
         renderTikTok25DCinemaFrame({
-          ctx: fctx42,
+          ctx: fctx43,
           cinemaPlan: planN,
           tSec: 2.1 + f / 60,
           voiceEnergy: 0.5,
           createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
         });
-        ctx42.drawImage(full42 as any, 0, 0, 270, 480);
-        const cur = new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data);
+        ctx43.drawImage(full43 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
         if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
         prevPx = cur;
       }
@@ -5516,28 +5662,28 @@ async function run() {
       }
     }
 
-    // 42c. Both new Real-Action Animator actions (knock_mercy_gate & symbolic_fountain_mercy) at 60fps
-    const pal42 = Object.values(MOTION_PALETTES)[0];
+    // 43c. Both new Real-Action Animator actions (knock_mercy_gate & symbolic_fountain_mercy) at 60fps
+    const pal43 = Object.values(MOTION_PALETTES)[0];
     let worstRealNew = 0;
     let worstRealNewId = "";
     for (const act of ["knock_mercy_gate", "symbolic_fountain_mercy"] as const) {
       let prevPx: Uint8ClampedArray | null = null;
       let maxD = 0;
       for (let f = 0; f <= 10; f++) {
-        fctx42.fillStyle = "#08121E";
-        fctx42.fillRect(0, 0, 1080, 1920);
-        renderRealActionScene(fctx42, {
+        fctx43.fillStyle = "#08121E";
+        fctx43.fillRect(0, 0, 1080, 1920);
+        renderRealActionScene(fctx43, {
           action: act,
           p: 0.55 + f * 0.01,
           localT: 1.6 + f / 60,
           voiceEnergy: 0.5,
-          palette: pal42,
+          palette: pal43,
           sceneAlpha: 1,
           groundY: 1260,
           stageCx: 540,
         });
-        ctx42.drawImage(full42 as any, 0, 0, 270, 480);
-        const cur = new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data);
+        ctx43.drawImage(full43 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
         if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
         prevPx = cur;
       }
@@ -5548,7 +5694,7 @@ async function run() {
       }
     }
 
-    // 42d. Verify denser beat pacing on rich long narration
+    // 43d. Verify denser beat pacing on rich long narration
     const denseScript =
       "Когато изпитанието натежи върху сърцето ти, не се отчайвай. Почукай на вратата на милостта с искрена дуа. " +
       "Аллах чува тихия зов на Своя раб в дълбините на нощта. Щитът на търпението пази вярващия от стрелите на гнева. " +
@@ -5577,7 +5723,7 @@ async function run() {
     );
 
     console.log(
-      `  • Section 42: 6 new Sabr actions (${worstSabrNewId}:${worstSabrNew.toFixed(3)}), 4 new Noor choreographies (${worstNoorNewId}:${worstNoorNew.toFixed(3)}), 2 new Real actions (${worstRealNewId}:${worstRealNew.toFixed(3)}) & dense pacing (${denseSabrPlan.beats.length} beats/65s) verified ... OK`,
+      `  • Section 43: 6 new Sabr actions (${worstSabrNewId}:${worstSabrNew.toFixed(3)}), 4 new Noor choreographies (${worstNoorNewId}:${worstNoorNew.toFixed(3)}), 2 new Real actions (${worstRealNewId}:${worstRealNew.toFixed(3)}) & dense pacing (${denseSabrPlan.beats.length} beats/65s) verified ... OK`,
     );
   }
 
