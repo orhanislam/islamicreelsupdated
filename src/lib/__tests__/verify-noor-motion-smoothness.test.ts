@@ -31,6 +31,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "carry_lantern_walk",
   "sit_by_hearth",
   "turn_at_crossroads",
+  "offer_sadaqah_generosity",
+  "knock_mercy_door_open",
+  "calm_anger_sit_sakina",
+  "ascend_steps_to_light",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

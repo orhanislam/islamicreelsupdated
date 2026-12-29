@@ -374,6 +374,8 @@ export function pickTanzilWorldForScene(params: {
       symbolic_mushaf_light: "tanzil_night_masjid",
       symbolic_rain_revival: "tanzil_palm_courtyard",
       symbolic_fortress_shield: "tanzil_boulder_cave",
+      knock_mercy_gate: "tanzil_home_doorway",
+      symbolic_fountain_mercy: "tanzil_palm_courtyard",
     };
     matched = actionToWorld[realAction] || null;
   }

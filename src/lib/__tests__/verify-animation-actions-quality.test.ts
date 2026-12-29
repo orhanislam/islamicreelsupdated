@@ -123,6 +123,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "water_courtyard_sapling", "roll_calligraphy_scroll", "hang_courtyard_lantern",
   "weave_palm_prayer_mat", "water_olive_sapling", "tie_travel_satchel",
   "hold_lantern_high", "fold_clean_garment",
+  "knock_sanctuary_gate", "lift_shield_steady", "release_heavy_chains",
+  "offer_water_cup", "arrange_mosque_sandals", "plant_beacon_lantern",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
@@ -5407,6 +5409,175 @@ async function run() {
 
     console.log(
       `  • Section 41: All 8 upgraded Tanzil worlds (${worstTanzilId}:${worstTanzilD.toFixed(3)}), 6 Living Stage events (${worstLivingId}:${worstLivingD.toFixed(3)}), seamless Shaykh 3D Bisht/Fanous & Noor bokeh/fronds verified ... OK`,
+    );
+  }
+
+  // 42. New Action & Frame Density Expansion: 6 New Sabr 2D Actions/Props (54 -> 60),
+  //     4 New Noor Cinema Choreographies (22 -> 26), 2 New Real-Action Actions (38 -> 40),
+  //     Denser Beat Cadence (Sabr max 32 @ 3.35s split; Noor >4.5s up to 6 sub-beats) & Upgraded Sabr HUD/Overlays
+  {
+    const { buildSabr2DStoryPlan } = await import("../sabr-2d-director");
+    const c42 = createCanvas(270, 480);
+    const ctx42 = c42.getContext("2d");
+    const full42 = createCanvas(1080, 1920);
+    const fctx42 = full42.getContext("2d");
+
+    // 42a. All 6 new Sabr 2D actions rendered at 60fps inside full world frames + upgraded HUD/Notification/Arabic Float
+    const newSabr6 = [
+      { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker", worldId: "sabr_mosque_courtyard", style: "cel_outlined" },
+      { action: "lift_shield_steady", prop: "damascus_buckler_shield", worldId: "sabr_mountain_ascent", style: "cel_outlined" },
+      { action: "release_heavy_chains", prop: "broken_iron_shackles", worldId: "sabr_void_stage", style: "void_glow" },
+      { action: "offer_water_cup", prop: "brass_water_goblet", worldId: "sabr_desert_lantern", style: "cel_outlined" },
+      { action: "arrange_mosque_sandals", prop: "neatly_aligned_sandals", worldId: "sabr_mosque_courtyard", style: "cel_outlined" },
+      { action: "plant_beacon_lantern", prop: "pedestal_beacon_lantern", worldId: "sabr_desert_lantern", style: "cel_outlined" },
+    ] as const;
+
+    let worstSabrNew = 0;
+    let worstSabrNewId = "";
+    for (let idx = 0; idx < newSabr6.length; idx++) {
+      const it = newSabr6[idx];
+      const plan42: Sabr2DStoryPlan = {
+        version: "sabr_2d_v1",
+        totalDurationSec: 3.2,
+        primaryTheme: "test",
+        beats: [
+          {
+            beatIndex: 0,
+            startSec: 0,
+            endSec: 3.2,
+            spokenText: "Тестов кадър",
+            worldId: it.worldId,
+            renderStyle: it.style,
+            action: it.action,
+            prop: it.prop,
+            kufiColor: "gold",
+            cameraMove: "hero_medium_focus",
+            transition: "cut",
+            weather: "glow_motes",
+            arabicFloat: idx === 0 ? "يَا رَبِّ" : undefined,
+            counterHud: idx === 1 ? { label: "ДНИ ТЪРПЕНИЕ", from: 10, to: 30 } : undefined,
+            notificationCard: idx === 4 ? { app: "АДАБ НА ДЖАМИЯТА", text: "Смирение и ред" } : undefined,
+          },
+        ],
+      };
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f <= 10; f++) {
+        renderSabr2DWorldFrame(fctx42, plan42, 1.5 + f / 60, 0.5, (w: number, h: number) => createCanvas(w, h));
+        ctx42.drawImage(full42 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      assert.ok(maxD > 0.002 && maxD < 2.2, `New Sabr 2D action ${it.action} 60fps diff out of bounds: ${maxD.toFixed(3)}`);
+      if (maxD > worstSabrNew) {
+        worstSabrNew = maxD;
+        worstSabrNewId = it.action;
+      }
+    }
+
+    // 42b. All 4 new Noor Cinema choreographies at 60fps
+    const newNoor4: Array<{ choreo: ActorChoreographyId; sceneId: any }> = [
+      { choreo: "offer_sadaqah_generosity", sceneId: "scene_warm_home_hearth_mercy" },
+      { choreo: "knock_mercy_door_open", sceneId: "scene_sanctuary_doors_opening" },
+      { choreo: "calm_anger_sit_sakina", sceneId: "scene_serene_lake_reflection" },
+      { choreo: "ascend_steps_to_light", sceneId: "scene_mountain_fajr_sunrise" },
+    ];
+    let worstNoorNew = 0;
+    let worstNoorNewId = "";
+    for (const it of newNoor4) {
+      const planN = buildTikTokCinemaPlanDeterministic({
+        scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Садака, милост и сакина." }],
+        totalDurationSec: 4.0,
+        aiSceneOverrides: new Map([[0, it.sceneId]]),
+      });
+      planN.beats[0].actorChoreography = it.choreo;
+      planN.beats[0].symbolicOnly = false;
+      planN.beats[0].characterSkin = "sabr_rim_lit";
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f <= 10; f++) {
+        renderTikTok25DCinemaFrame({
+          ctx: fctx42,
+          cinemaPlan: planN,
+          tSec: 2.1 + f / 60,
+          voiceEnergy: 0.5,
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        ctx42.drawImage(full42 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      assert.ok(maxD > 0.002 && maxD < 2.8, `New Noor choreography ${it.choreo} 60fps diff out of bounds: ${maxD.toFixed(3)}`);
+      if (maxD > worstNoorNew) {
+        worstNoorNew = maxD;
+        worstNoorNewId = it.choreo;
+      }
+    }
+
+    // 42c. Both new Real-Action Animator actions (knock_mercy_gate & symbolic_fountain_mercy) at 60fps
+    const pal42 = Object.values(MOTION_PALETTES)[0];
+    let worstRealNew = 0;
+    let worstRealNewId = "";
+    for (const act of ["knock_mercy_gate", "symbolic_fountain_mercy"] as const) {
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f <= 10; f++) {
+        fctx42.fillStyle = "#08121E";
+        fctx42.fillRect(0, 0, 1080, 1920);
+        renderRealActionScene(fctx42, {
+          action: act,
+          p: 0.55 + f * 0.01,
+          localT: 1.6 + f / 60,
+          voiceEnergy: 0.5,
+          palette: pal42,
+          sceneAlpha: 1,
+          groundY: 1260,
+          stageCx: 540,
+        });
+        ctx42.drawImage(full42 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx42.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      assert.ok(maxD > 0.002 && maxD < 1.8, `New Real-Action ${act} 60fps diff out of bounds: ${maxD.toFixed(3)}`);
+      if (maxD > worstRealNew) {
+        worstRealNew = maxD;
+        worstRealNewId = act;
+      }
+    }
+
+    // 42d. Verify denser beat pacing on rich long narration
+    const denseScript =
+      "Когато изпитанието натежи върху сърцето ти, не се отчайвай. Почукай на вратата на милостта с искрена дуа. " +
+      "Аллах чува тихия зов на Своя раб в дълбините на нощта. Щитът на търпението пази вярващия от стрелите на гнева. " +
+      "Разкъсай оковите на старите грехове чрез искрена тауба. Подай чаша чиста вода на жадния и запали фар на добротата. " +
+      "Всеки малък жест с чисто намерение натежава на везната Мизан в Съдния ден. Затова започни още днес и не отлагай доброто.";
+    const denseSabrPlan = buildSabr2DStoryPlan({ scriptText: denseScript, totalDurationSec: 65 });
+    assert.ok(
+      denseSabrPlan.beats.length >= 25 && denseSabrPlan.beats.length <= 32,
+      `Expected denser Sabr 2D pacing (25..32 beats for 65s script), got ${denseSabrPlan.beats.length}`,
+    );
+    const denseNoorPlan = buildTikTokCinemaPlanDeterministic({
+      scenes: [
+        {
+          index: 0,
+          startSec: 0,
+          endSec: 12.0,
+          spokenText:
+            "Когато бурята утихне, а после сърцето се обърне към Аллах, и когато човек отвори книгата на напътствието, светлината огрява пътя му.",
+        },
+      ],
+      totalDurationSec: 12.0,
+    });
+    assert.ok(
+      denseNoorPlan.beats.length >= 4,
+      `Expected denser Noor Cinema pacing (>=4 sub-beats for 12s scene), got ${denseNoorPlan.beats.length}`,
+    );
+
+    console.log(
+      `  • Section 42: 6 new Sabr actions (${worstSabrNewId}:${worstSabrNew.toFixed(3)}), 4 new Noor choreographies (${worstNoorNewId}:${worstNoorNew.toFixed(3)}), 2 new Real actions (${worstRealNewId}:${worstRealNew.toFixed(3)}) & dense pacing (${denseSabrPlan.beats.length} beats/65s) verified ... OK`,
     );
   }
 

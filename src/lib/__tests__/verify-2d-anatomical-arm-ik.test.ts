@@ -199,6 +199,12 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "tie_travel_satchel",
   "hold_lantern_high",
   "fold_clean_garment",
+  "knock_sanctuary_gate",
+  "lift_shield_steady",
+  "release_heavy_chains",
+  "offer_water_cup",
+  "arrange_mosque_sandals",
+  "plant_beacon_lantern",
 ];
 
 // 1. All 54 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry
