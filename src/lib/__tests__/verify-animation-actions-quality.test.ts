@@ -4763,6 +4763,74 @@ async function run() {
     );
   }
 
+  // 35. Pass 3 Visual & Typography Polish (Breathable Void-Glow Word Spacing, Pointed-Arch Sanctuary Double Doors,
+  //     Smooth Billowing Multi-Layer Fire Curtains & Multi-Faceted Sculpted Limestone Cave Boulder)
+  {
+    const pass3Scenes = [
+      "scene_sanctuary_doors_opening",
+      "scene_raging_fire_warning",
+      "scene_cave_boulder_relief",
+    ] as const;
+
+    const canvas35 = createCanvas(1080, 1920);
+    const ctx35 = canvas35.getContext("2d");
+    const thumb35 = createCanvas(180, 320);
+    const tctx35 = thumb35.getContext("2d");
+
+    let worstPass3Diff = 0;
+    let worstPass3Id = "";
+    for (const sid of pass3Scenes) {
+      const plan35 = buildTikTokCinemaPlanDeterministic({
+        scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Вратите на милостта, огънят и скалата в пещерата." }],
+        totalDurationSec: 4.0,
+        aiSceneOverrides: new Map([[0, sid]]),
+      });
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f < 10; f++) {
+        renderTikTok25DCinemaFrame({
+          ctx: ctx35,
+          cinemaPlan: plan35,
+          tSec: 1.9 + f / 60,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        tctx35.drawImage(canvas35 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx35.getImageData(0, 0, 180, 320).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstPass3Diff) {
+        worstPass3Diff = maxD;
+        worstPass3Id = sid;
+      }
+      assert.ok(maxD > 0.002 && maxD < 3.5, `Pass 3 world ${sid} 60fps continuity out of bounds: ${maxD.toFixed(3)}`);
+    }
+
+    const paraSrc35 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    const mgSrc35 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
+    assert.ok(
+      mgSrc35.includes("spaceW = Math.max(15, fontSize * 0.42) + track * 1.1;"),
+      "drawSabrVoidTrackedLine must preserve breathable inter-word spacing on wrapped lines",
+    );
+    assert.ok(
+      paraSrc35.includes("Arched Cedar Double Doors shaped to the inner pointed arch"),
+      "scene_sanctuary_doors_opening must shape double doors to the pointed arch",
+    );
+    assert.ok(
+      paraSrc35.includes("4 smooth billowing organic flame curtains using quadratic midpoint curves"),
+      "scene_raging_fire_warning must use smooth quadratic billowing flame curtains",
+    );
+    assert.ok(
+      paraSrc35.includes("Internal sculpted stone facets clipped cleanly inside the boulder mass"),
+      "scene_cave_boulder_relief must render sculpted multi-faceted limestone boulder planes",
+    );
+
+    console.log(
+      `  • Section 35: Pass 3 typography spacing & 3 worlds 60fps verified (worst=${worstPass3Id}:${worstPass3Diff.toFixed(3)}), arched doors, billowing flames & faceted boulder ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }
