@@ -27,6 +27,7 @@ const Extruded3DTextMesh: React.FC<{
   letterSpacing?: number;
   popZ?: number;
   scale?: number;
+  emphasisGlow01?: number;
 }> = ({
   text,
   fontSize,
@@ -36,9 +37,11 @@ const Extruded3DTextMesh: React.FC<{
   letterSpacing = 1.6,
   popZ = 0,
   scale = 1,
+  emphasisGlow01,
 }) => {
   const isGold = variant === "gold" || variant === "arabic";
   const isSacred = variant === "sacred";
+  const glowIntensity = Math.max(0, Math.min(1, emphasisGlow01 ?? (isGold ? 1 : 0)));
 
   // Front face metallic gradient (vibrant yellow-gold vs pure bright white, matching reference look)
   const faceGradient = isGold
@@ -61,11 +64,12 @@ const Extruded3DTextMesh: React.FC<{
 
   const maxD = depths[0] || 6;
   const isTitle = variant === "title";
-  const glowFilter = isGold
-    ? "drop-shadow(0 0 14px rgba(255, 215, 0, 0.38)) drop-shadow(0 7px 12px rgba(0, 0, 0, 0.52))"
-    : isTitle
-      ? "drop-shadow(0 4px 7px rgba(0, 0, 0, 0.34))"
-      : "drop-shadow(0 7px 12px rgba(0, 0, 0, 0.50))";
+  const glowFilter =
+    isGold || glowIntensity > 0.02
+      ? `drop-shadow(0 0 ${(6 + 12 * glowIntensity).toFixed(1)}px rgba(255, 215, 0, ${(0.42 * glowIntensity).toFixed(3)})) drop-shadow(0 7px 12px rgba(0, 0, 0, 0.52))`
+      : isTitle
+        ? "drop-shadow(0 4px 7px rgba(0, 0, 0, 0.34))"
+        : "drop-shadow(0 7px 12px rgba(0, 0, 0, 0.50))";
 
   const strokeColor = "#070A10";
   const fontFamily = variant === "arabic" ? ARABIC_FONT_STACK : FONT_STACK;
@@ -402,7 +406,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                       flexWrap: "nowrap",
                       justifyContent: "center",
                       alignItems: "baseline",
-                      gap: 26,
+                      gap: 20,
                       transformStyle: "preserve-3d",
                     }}
                   >
@@ -462,6 +466,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                           letterSpacing={1.4}
                           popZ={interpolate(popSpring, [0, 1], [0, 20], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
                           scale={interpolate(popSpring, [0, 1], [1.0, 1.09], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
+                          emphasisGlow01={popSpring}
                         />
                       );
                     })}
