@@ -82,6 +82,8 @@ export type RealActionId =
   | "pour_hospitality_rosewater_bowl"
   | "tend_jasmine_courtyard_ewer"
   | "balance_honest_mizan_beam"
+  | "polish_mihrab_brass_lamp"
+  | "lower_courtyard_pool_lantern"
   // 28 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
   | "symbolic_storm_to_sunlight"
   | "symbolic_open_book_revelation"
@@ -116,7 +118,9 @@ export type RealActionId =
   | "symbolic_mihrab_celestial_astrolabe"
   | "symbolic_saff_lantern_arcade"
   | "symbolic_astrolabe_celestial_align"
-  | "symbolic_olive_sapling_barakah";
+  | "symbolic_olive_sapling_barakah"
+  | "symbolic_arch_dividers_blueprint"
+  | "symbolic_qibla_compass_meridian";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -153,6 +157,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_saff_lantern_arcade",
   "symbolic_astrolabe_celestial_align",
   "symbolic_olive_sapling_barakah",
+  "symbolic_arch_dividers_blueprint",
+  "symbolic_qibla_compass_meridian",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -208,6 +214,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "pour_hospitality_rosewater_bowl",
   "tend_jasmine_courtyard_ewer",
   "balance_honest_mizan_beam",
+  "polish_mihrab_brass_lamp",
+  "lower_courtyard_pool_lantern",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -299,6 +307,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   balance_honest_mizan_beam: "Начало: вдига резбованите месингови везни -> Край: поставя честната тежест и кобилицата се уравновесява в златно сияние на справедливост",
   symbolic_astrolabe_celestial_align: "Начало: гравиран месингов астролаб в нощния покой -> Край: небесните кръгове се завъртат в точна хармония и излъчват златна звездна насока",
   symbolic_olive_sapling_barakah: "Начало: млада маслинова фиданка в каменна тераса -> Край: издига се нагоре и разтваря смарагдово-златни листа под лъчите на зората",
+  polish_mihrab_brass_lamp: "Начало: вярващият нежно полира месинговия михрабен кандил -> Край: лампата засиява с шест златни лъча из цялата джамия",
+  lower_courtyard_pool_lantern: "Начало: коленичи до осмоъгълния мраморен басейн в двора -> Край: спуска светещ керамичен фенер и златни водни кръгове се разливат в покой",
+  symbolic_arch_dividers_blueprint: "Начало: месингов строителен пергел над тъмна каменна плоча -> Край: очертава сияйна ислямска арка и осмолъчна звезда от златен светлинен чертеж",
+  symbolic_qibla_compass_meridian: "Начало: месингов джобен компас за Кибла в нощна тишина -> Край: стрелката се уравновесява точно към Кибла и издига златен лъч насока",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -383,6 +395,10 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
       return "symbolic_olive_sapling_barakah";
     case "balance_honest_mizan_beam":
       return "symbolic_astrolabe_celestial_align";
+    case "polish_mihrab_brass_lamp":
+      return "symbolic_arch_dividers_blueprint";
+    case "lower_courtyard_pool_lantern":
+      return "symbolic_qibla_compass_meridian";
     case "read_open_quran":
     case "open_chest_of_ilm":
       return "symbolic_mushaf_light";
@@ -8316,6 +8332,289 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       ctx.restore();
       ctx.restore();
       drawFloorRipples(ctx, cx, groundY, 280 * (0.25 + 0.75 * growP), 4, localT, pal, 0.56 * sceneAlpha);
+      break;
+    }
+
+    case "polish_mihrab_brass_lamp": {
+      const poiseP = smoothstep(clamp01((p - 0.04) / 0.24));
+      const rubP = clamp01((p - 0.22) / 0.52);
+      const rubEnv = Math.sin(rubP * Math.PI);
+      const gleamP = smoothstep(clamp01((p - 0.34) / 0.54));
+      const flicker = 0.90 + 0.10 * Math.sin(localT * 4.4);
+      const polishPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4,
+        torsoLean: 0.08 - gleamP * 0.08,
+        headTilt: 0.08 - gleamP * 0.16,
+        lShoulder: 0.62,
+        lElbow: 0.60,
+        rShoulder: 0.88 + Math.sin(rubP * Math.PI * 4.0) * 0.14 * rubEnv,
+        rElbow: 0.64 - Math.cos(rubP * Math.PI * 4.0) * 0.12 * rubEnv,
+      };
+      const rig = blendPoseRig(POSE_STAND_IDLE, polishPose, poiseP);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 58,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      const qx = cx + 44;
+      const qy = groundY - 210 - gleamP * 14;
+      drawSoftGlow(ctx, qx, qy, (72 + gleamP * 135) * flicker, pal, (0.30 + 0.58 * gleamP) * sceneAlpha);
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Brass suspension rod
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(qx, qy - 165);
+      ctx.lineTo(qx, qy - 26);
+      ctx.stroke();
+
+      // Pierced brass mihrab qandil bowl
+      ctx.fillStyle = "#EAB348";
+      ctx.strokeStyle = "#FFF8DC";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(qx - 30, qy - 16);
+      ctx.quadraticCurveTo(qx - 36, qy + 24, qx, qy + 34);
+      ctx.quadraticCurveTo(qx + 36, qy + 24, qx + 30, qy - 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Expanding specular golden gleam rays
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + localT * 0.25;
+        const rIn = 34;
+        const rOut = 48 + gleamP * 68;
+        ctx.strokeStyle = `rgba(255, 248, 212, ${(0.18 + 0.55 * gleamP).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(qx + Math.cos(ang) * rIn, qy + Math.sin(ang) * rIn);
+        ctx.lineTo(qx + Math.cos(ang) * rOut, qy + Math.sin(ang) * rOut);
+        ctx.stroke();
+      }
+      ctx.restore();
+      break;
+    }
+
+    case "lower_courtyard_pool_lantern": {
+      const kneelP = smoothstep(clamp01((p - 0.05) / 0.28));
+      const floatP = smoothstep(clamp01((p - 0.34) / 0.44));
+      const riseP = smoothstep(clamp01((p - 0.72) / 0.24));
+      const lowAmt = kneelP * (1 - riseP * 0.80);
+      const kneelPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 46,
+        torsoLean: 0.30,
+        headTilt: 0.28,
+        lHip: 0.42,
+        lKnee: 0.86,
+        rHip: 0.52,
+        rKnee: 0.94,
+        lShoulder: 0.56,
+        lElbow: 0.48,
+        rShoulder: 0.78,
+        rElbow: 0.42,
+      };
+      const rig = blendPoseRig(POSE_STAND_IDLE, kneelPose, lowAmt);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 72,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      const bx = cx + 62;
+      const by = groundY;
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Octagonal marble courtyard water basin
+      ctx.fillStyle = "#D4CEBF";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(bx - 84, by - 40, 168, 40, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#226F82";
+      ctx.beginPath();
+      ctx.ellipse(bx, by - 40, 72, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Concentric glowing golden ripples across water surface
+      for (let i = 0; i < 4; i++) {
+        const rp = (((localT * 0.85 + i * 0.25) % 1) + 1) % 1;
+        const rEnv = Math.sin(rp * Math.PI);
+        ctx.strokeStyle = `rgba(255, 246, 206, ${(0.76 * rEnv * rEnv * floatP).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(bx, by - 40, 14 + rp * 54, 3.5 + rp * 12, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const lx = lerp(cx - 10, bx, floatP);
+      const ly = lerp(by - 120, by - 44 + Math.sin(localT * 2.4) * 2.5 * floatP, floatP);
+      drawSoftGlow(ctx, lx, ly - 10, 56 + floatP * 92, pal, (0.34 + 0.54 * floatP) * sceneAlpha);
+
+      ctx.fillStyle = pal.accent;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 20, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#FFFBEB";
+      ctx.beginPath();
+      ctx.ellipse(lx, ly - 10, 5.5, 9.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+    }
+
+    case "symbolic_arch_dividers_blueprint": {
+      const sweepP = smoothstep(clamp01((p - 0.08) / 0.72));
+      const ay = groundY - 210;
+      const archR = 172;
+      const archOff = 62;
+      const beta = Math.acos(archOff / archR);
+      const baseY = ay + 106;
+      const sweepAng = sweepP * beta;
+
+      drawSoftGlow(ctx, cx, ay, 96 + sweepP * 155, pal, (0.30 + 0.56 * sweepP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Dark indigo-slate architectural drafting slab
+      ctx.fillStyle = "rgba(12, 22, 38, 0.90)";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - 165, ay - 150, 330, 290, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle golden baseline & twin sweeping pointed-arch geometric curves
+      ctx.strokeStyle = "rgba(255, 232, 158, 0.35)";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(cx - 130, baseY);
+      ctx.lineTo(cx + 130, baseY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#FFE89E";
+      ctx.lineWidth = 4.8;
+      ctx.lineCap = "round";
+      if (sweepP > 0.02) {
+        ctx.beginPath();
+        ctx.arc(cx + archOff, baseY, archR, Math.PI, Math.PI + sweepAng, false);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx - archOff, baseY, archR, 0, -sweepAng, true);
+        ctx.stroke();
+
+        // Eight-fold inner star medallion materializing at arch center
+        const starR = 34 * sweepP;
+        ctx.strokeStyle = `rgba(255, 248, 214, ${(0.88 * sweepP).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        for (let rot = 0; rot < 2; rot++) {
+          ctx.save();
+          ctx.translate(cx, baseY - 72);
+          ctx.rotate(rot * (Math.PI / 4) + localT * 0.14);
+          ctx.strokeRect(-starR, -starR, starR * 2, starR * 2);
+          ctx.restore();
+        }
+      }
+
+      // Animated brass dividers anchored at arch center & tracing the right pointed-arch sweep
+      const tipX = cx - archOff + Math.cos(-sweepAng) * archR;
+      const tipY = baseY + Math.sin(-sweepAng) * archR;
+      const hingeX = (cx - archOff + tipX) * 0.5;
+      const hingeY = Math.min(baseY, tipY) - 62;
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 5.0;
+      ctx.beginPath();
+      ctx.moveTo(cx - archOff, baseY);
+      ctx.lineTo(hingeX, hingeY);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+      ctx.fillStyle = "#FFF7D6";
+      ctx.beginPath();
+      ctx.arc(hingeX, hingeY, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 270 * (0.3 + 0.7 * sweepP), 4, localT, pal, 0.52 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_qibla_compass_meridian": {
+      const lockP = smoothstep(clamp01((p - 0.10) / 0.72));
+      const cy = groundY - 216;
+      const r = 108;
+      const needleAng = Math.sin(p * Math.PI * 3.5) * 0.95 * (1 - lockP) - Math.PI * 0.5;
+
+      drawSoftGlow(ctx, cx, cy, 104 + lockP * 150, pal, (0.34 + 0.56 * lockP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Vertical golden Qibla meridian beam awakening at alignment
+      if (lockP > 0.08) {
+        const beamGrad = ctx.createLinearGradient(cx, cy - 260, cx, cy);
+        beamGrad.addColorStop(0, "rgba(255, 248, 214, 0)");
+        beamGrad.addColorStop(0.55, `rgba(255, 236, 168, ${(0.36 * lockP).toFixed(3)})`);
+        beamGrad.addColorStop(1, `rgba(255, 250, 224, ${(0.64 * lockP).toFixed(3)})`);
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(cx - 20 * lockP, cy - 260, 40 * lockP, 260);
+      }
+
+      // Ornate brass compass housing & degree ticks
+      ctx.fillStyle = "rgba(12, 22, 40, 0.90)";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 236, 178, 0.65)";
+      ctx.lineWidth = 2.0;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const inner = i % 4 === 0 ? r - 18 : r - 10;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        ctx.lineTo(cx + Math.cos(a) * (r - 3), cy + Math.sin(a) * (r - 3));
+        ctx.stroke();
+      }
+
+      // Oscillating & settling golden Qibla needle
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(needleAng);
+      ctx.fillStyle = "#FFF7CC";
+      ctx.beginPath();
+      ctx.moveTo(76, 0);
+      ctx.lineTo(0, -11);
+      ctx.lineTo(-56, 0);
+      ctx.lineTo(0, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#D49B35";
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 265 * (0.28 + 0.72 * lockP), 4, localT, pal, 0.54 * sceneAlpha);
       break;
     }
   }

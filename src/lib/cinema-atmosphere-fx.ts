@@ -676,7 +676,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "kufic_ribbon_diagonal_veil" ||
     t === "zellige_mosaic_bloom_wipe" ||
     t === "crescent_eclipse_veil_dissolve" ||
-    t === "minaret_vertical_dawn_curtain"
+    t === "minaret_vertical_dawn_curtain" ||
+    t === "mihrab_brass_filigree_iris" ||
+    t === "pool_ripple_concentric_dissolve" ||
+    t === "compass_arc_geometric_wipe"
   );
 }
 
@@ -4129,6 +4132,120 @@ export function compositeExtendedCinemaTransition(params: {
         ctx.quadraticCurveTo(W * 0.25, revealY + 14, W * 0.5, revealY - 68);
         ctx.quadraticCurveTo(W * 0.75, revealY + 14, W, revealY + 54);
       }, rimA, 1.02);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mihrab_brass_filigree_iris") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W * 0.62, H * 0.62) * 1.18;
+    const r = e * maxR;
+    const traceMihrabArch = (rad: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - rad * 0.72, cy + rad * 0.95);
+      ctx.lineTo(cx - rad * 0.72, cy - rad * 0.12);
+      ctx.quadraticCurveTo(cx - rad * 0.70, cy - rad * 0.84, cx, cy - rad * 1.08);
+      ctx.quadraticCurveTo(cx + rad * 0.70, cy - rad * 0.84, cx + rad * 0.72, cy - rad * 0.12);
+      ctx.lineTo(cx + rad * 0.72, cy + rad * 0.95);
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      traceMihrabArch(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.72;
+    if (rimA > 0.01 && r > 6 && r < maxR * 0.99) {
+      strokeOpticalGoldRim(() => traceMihrabArch(r), rimA, 1.08);
+      strokeOpticalGoldRim(() => traceMihrabArch(r * 0.90), rimA * 0.42, 0.72);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "pool_ripple_concentric_dissolve") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const maxR = Math.hypot(W * 0.56, H * 0.58) * 1.20;
+    const mainR = e * maxR;
+    if (mainR > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, mainR, 0, Math.PI * 2);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.70;
+    if (rimA > 0.01 && mainR > 8 && mainR < maxR * 0.99) {
+      for (let k = 0; k < 3; k++) {
+        const ringR = mainR * (1 - k * 0.11);
+        if (ringR > 4) {
+          strokeOpticalGoldRim(() => {
+            ctx.beginPath();
+            ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+          }, rimA * (1 - k * 0.28), 1.02 - k * 0.20);
+        }
+      }
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "compass_arc_geometric_wipe") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const sweepX = W * (-0.22 + e * 1.44);
+    const traceArcWipe = (xPos: number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(xPos + 90, 0);
+      ctx.quadraticCurveTo(xPos - 140, H * 0.5, xPos + 90, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+    };
+    if (e > 0.001) {
+      ctx.save();
+      traceArcWipe(sweepX);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.72;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(sweepX + 90, 0);
+        ctx.quadraticCurveTo(sweepX - 140, H * 0.5, sweepX + 90, H);
+      }, rimA, 1.06);
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(sweepX + 54, 0);
+        ctx.quadraticCurveTo(sweepX - 176, H * 0.5, sweepX + 54, H);
+      }, rimA * 0.42, 0.74);
     }
     if (t > 0.97) {
       ctx.save();

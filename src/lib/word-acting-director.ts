@@ -58,7 +58,10 @@ export type ActorBeatKind =
   | "hoist_beacon_staff_act"
   | "align_astrolabe_act"
   | "water_jasmine_act"
-  | "weigh_mizan_justice_act";
+  | "weigh_mizan_justice_act"
+  | "polish_qandil_act"
+  | "float_basin_lantern_act"
+  | "draft_geometry_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -102,7 +105,10 @@ export type StageEventKind =
   | "beacon_staff_halo_beams"
   | "astrolabe_star_arcs"
   | "jasmine_blossom_mist"
-  | "mizan_equilibrium_gleam";
+  | "mizan_equilibrium_gleam"
+  | "qandil_polish_starburst"
+  | "pool_lantern_ripple_rings"
+  | "compass_arch_geometry_trace";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -454,6 +460,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(везн|справедлив|честн|претегл|шафран)/iu,
     actorKind: "weigh_mizan_justice_act",
     stageKind: "mizan_equilibrium_gleam",
+    priority: 10,
+  },
+  {
+    re: /^(полир|блъска|кандил|лампад|светилник)/iu,
+    actorKind: "polish_qandil_act",
+    stageKind: "qandil_polish_starburst",
+    priority: 10,
+  },
+  {
+    re: /^(басейн|водн|шадраван|отражен|плава)/iu,
+    actorKind: "float_basin_lantern_act",
+    stageKind: "pool_lantern_ripple_rings",
+    priority: 10,
+  },
+  {
+    re: /^(пергел|чертеж|симетр|геометр|архитект)/iu,
+    actorKind: "draft_geometry_act",
+    stageKind: "compass_arch_geometry_trace",
     priority: 10,
   },
   {

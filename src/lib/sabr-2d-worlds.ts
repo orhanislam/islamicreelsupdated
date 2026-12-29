@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "mihrab_brass_filigree_iris" ||
+    transition === "pool_ripple_concentric_dissolve" ||
+    transition === "compass_arc_geometric_wipe"
+  ) {
+    base = 0.60; // 36 intermediate frames @ 60fps for Pass 15 optical mihrab brass filigree, pool ripple & compass arc transitions
+  } else if (
     transition === "zellige_mosaic_bloom_wipe" ||
     transition === "crescent_eclipse_veil_dissolve" ||
     transition === "minaret_vertical_dawn_curtain"
