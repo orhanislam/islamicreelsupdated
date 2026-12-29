@@ -3616,6 +3616,18 @@ export function drawSabr2DTitleAndCaptions(
           ctx.fillStyle = fillColor;
           ctx.fillText(tok.text, 0, 0);
 
+          // Pass 3: Whisper-crisp C2-eased tapered golden sync underline beneath active spoken word
+          if (em > 0.02) {
+            const barHalfW = Math.max(14, rawWidths[tIdx] * 0.44) * em;
+            const barY = fontSize * 0.50;
+            const ug = ctx.createLinearGradient(-barHalfW, barY, barHalfW, barY);
+            ug.addColorStop(0, "rgba(255, 224, 132, 0)");
+            ug.addColorStop(0.5, isGoldWord ? `rgba(255, 234, 162, ${(0.72 * em).toFixed(3)})` : `rgba(248, 206, 108, ${(0.62 * em).toFixed(3)})`);
+            ug.addColorStop(1, "rgba(255, 224, 132, 0)");
+            ctx.fillStyle = ug;
+            ctx.fillRect(-barHalfW, barY, barHalfW * 2, 2.4);
+          }
+
           ctx.restore();
         }
       }

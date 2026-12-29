@@ -199,6 +199,18 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "tie_travel_satchel",
   "hold_lantern_high",
   "fold_clean_garment",
+  "open_mashrabiya_shutter",
+  "pour_zamzam_cup",
+  "trim_olive_branch",
+  "sketch_geometric_star",
+  "polish_brass_astrolabe",
+  "step_across_threshold",
+  "knock_sanctuary_gate",
+  "lift_shield_steady",
+  "release_heavy_chains",
+  "offer_water_cup",
+  "arrange_mosque_sandals",
+  "plant_beacon_lantern",
   "share_water_traveler",
   "guide_elder_across_bridge",
   "light_oil_candle_study",
@@ -207,7 +219,7 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "dust_off_mosque_threshold",
 ];
 
-// 1. All 60 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry
+// 1. All 66 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry
 for (const action of ALL_SABR_ACTIONS) {
   for (const beat of [0.1, 0.5, 0.85]) {
     const sk = solveSabr2DStickmanSkeleton({

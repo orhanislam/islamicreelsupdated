@@ -656,16 +656,16 @@ function buildBeatsFromWordTimings(
     const remaining = timings.length - 1 - i;
 
     const endsSentence = /[.!?…;]$/.test(w.word);
-    const isShortPunchSentence = endsSentence && durSoFar >= 1.35 && curWords.length <= 4;
-    const strongPause = gap >= 0.26 && durSoFar >= 1.85 && curWords.length >= 2;
-    const commaBreak = /[,:—–]$/.test(w.word) && durSoFar >= 2.05 && remaining >= 2;
+    const isShortPunchSentence = endsSentence && durSoFar >= 1.25 && curWords.length <= 4;
+    const strongPause = gap >= 0.24 && durSoFar >= 1.65 && curWords.length >= 2;
+    const commaBreak = /[,:—–]$/.test(w.word) && durSoFar >= 1.80 && remaining >= 2;
     const conjBreak =
       Boolean(next) &&
-      durSoFar >= 2.45 &&
+      durSoFar >= 2.15 &&
       curWords.length >= 4 &&
       remaining >= 3 &&
       BG_CONJUNCTION_RE.test(next.word);
-    const maxBeatBreak = Boolean(next) && durSoFar >= 3.55 && curWords.length >= 3 && remaining >= 2;
+    const maxBeatBreak = Boolean(next) && durSoFar >= 3.15 && curWords.length >= 3 && remaining >= 2;
 
     if (!next || endsSentence || isShortPunchSentence || strongPause || commaBreak || conjBreak || maxBeatBreak) {
       const endSec = next ? Math.max(curStart + 0.35, next.startSec) : safeTotal;
@@ -697,7 +697,7 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
     .trim();
 
   if (!cleaned) {
-    const count = clamp(Math.round(safeTotal / 3.0), 4, 8);
+    const count = clamp(Math.round(safeTotal / 2.65), 4, 10);
     const step = safeTotal / count;
     return Array.from({ length: count }, (_, i) => ({
       text: "Ислямско напомняне",
@@ -737,11 +737,11 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
     }
   }
 
-  const targetCount = clamp(Math.round(safeTotal / 2.35), 4, 30);
+  const targetCount = clamp(Math.round(safeTotal / 2.45), 4, 32);
 
-  // If fewer clauses than min 4 (or much longer than 3.4s each), split longest clauses
+  // If fewer clauses than min 4 (or longer than 3.4s each), split longest clauses for richer visual frame density
   while (
-    clauses.length < 30 &&
+    clauses.length < 32 &&
     (clauses.length < 4 || (clauses.length < targetCount && safeTotal / clauses.length > 3.4))
   ) {
     let longestIdx = 0;
@@ -789,9 +789,9 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 3.5s) if under max 30 beats for dense, lively visual pacing
+  // 1. Split overly long beats (> 3.35s) if under max 32 beats for denser, tighter visual cadence
   let guard = 0;
-  while (slices.length < 30 && guard++ < 30) {
+  while (slices.length < 32 && guard++ < 32) {
     let longestIdx = -1;
     let longestDur = 0;
     for (let i = 0; i < slices.length; i++) {
@@ -801,7 +801,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 3.5 && slices.length >= 4)) break;
+    if (longestIdx === -1 || (longestDur <= 3.35 && slices.length >= 4)) break;
     if (longestDur < 1.65) break;
 
     const target = slices[longestIdx];
@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 1.6s) or exceed max 30 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 1.60s) or exceed max 32 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,8 +856,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 30;
-    const isTooShort = shortestDur < 1.6;
+    const needTrim = slices.length > 32;
+    const isTooShort = shortestDur < 1.60;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -1543,8 +1543,15 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "salah_ruku_sujood", prop: "prayer_mat" },
     { action: "make_wudu_shadirvan", prop: "wudu_basin" },
     { action: "walk_courtyard_brisk", prop: "none" },
+    { action: "step_across_threshold", prop: "brass_arch_key" },
+    { action: "pour_zamzam_cup", prop: "brass_ewer_cup" },
+    { action: "trim_olive_branch", prop: "olive_pruning_branch" },
     { action: "give_sadaqah_chest", prop: "sadaqah_box" },
     { action: "console_brother_shoulder", prop: "brother_companion" },
+    { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker" },
+    { action: "arrange_mosque_sandals", prop: "neatly_aligned_sandals" },
+    { action: "offer_water_cup", prop: "brass_water_goblet" },
+    { action: "plant_beacon_lantern", prop: "pedestal_beacon_lantern" },
     { action: "salah_sujood", prop: "prayer_mat" },
     { action: "salah_ruku", prop: "prayer_mat" },
     { action: "salah_qiyam", prop: "prayer_mat" },
@@ -1556,9 +1563,14 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_night_room: [
     { action: "read_mushaf", prop: "mushaf" },
+    { action: "open_mashrabiya_shutter", prop: "mashrabiya_shutter_frame" },
+    { action: "sketch_geometric_star", prop: "geometric_divider_slate" },
+    { action: "polish_brass_astrolabe", prop: "engraved_astrolabe_cloth" },
     { action: "turn_from_phone", prop: "phone_distraction" },
     { action: "write_reflection_qalam", prop: "scholar_desk" },
     { action: "pour_tea_hospitality", prop: "hospitality_tray" },
+    { action: "pour_zamzam_cup", prop: "brass_ewer_cup" },
+    { action: "offer_water_cup", prop: "brass_water_goblet" },
     { action: "dua_raised", prop: "none" },
     { action: "salah_sujood", prop: "prayer_mat" },
     { action: "salah_qiyam", prop: "prayer_mat" },
@@ -1570,6 +1582,9 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_mountain_ascent: [
     { action: "climb_burden", prop: "burden_stone" },
     { action: "set_down_burden_relief", prop: "burden_stone" },
+    { action: "trim_olive_branch", prop: "olive_pruning_branch" },
+    { action: "lift_shield_steady", prop: "damascus_buckler_shield" },
+    { action: "release_heavy_chains", prop: "broken_iron_shackles" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "plant_olive_sapling", prop: "olive_sapling" },
     { action: "dua_raised", prop: "none" },
@@ -1578,6 +1593,10 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_desert_lantern: [
     { action: "lantern_walk", prop: "lantern" },
+    { action: "polish_brass_astrolabe", prop: "engraved_astrolabe_cloth" },
+    { action: "step_across_threshold", prop: "brass_arch_key" },
+    { action: "plant_beacon_lantern", prop: "pedestal_beacon_lantern" },
+    { action: "offer_water_cup", prop: "brass_water_goblet" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "console_brother_shoulder", prop: "brother_companion" },
     { action: "plant_olive_sapling", prop: "olive_sapling" },
@@ -1587,6 +1606,11 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_scales_crossroads: [
     { action: "open_sanctuary_doors", prop: "none" },
+    { action: "step_across_threshold", prop: "brass_arch_key" },
+    { action: "open_mashrabiya_shutter", prop: "mashrabiya_shutter_frame" },
+    { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker" },
+    { action: "lift_shield_steady", prop: "damascus_buckler_shield" },
+    { action: "release_heavy_chains", prop: "broken_iron_shackles" },
     { action: "give_sadaqah_chest", prop: "sadaqah_box" },
     { action: "set_down_burden_relief", prop: "burden_stone" },
     { action: "walk_courtyard_brisk", prop: "none" },
@@ -1598,6 +1622,7 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_departure_hall: [
     { action: "sit_bench_wait", prop: "suitcase" },
     { action: "walk_suitcase", prop: "suitcase" },
+    { action: "step_across_threshold", prop: "brass_arch_key" },
     { action: "console_brother_shoulder", prop: "brother_companion" },
     { action: "give_sadaqah_chest", prop: "sadaqah_box" },
     { action: "walk_courtyard_brisk", prop: "none" },
@@ -1608,7 +1633,19 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_void_stage: [
     { action: "stand_humble", prop: "none" },
     { action: "dua_raised", prop: "none" },
+    { action: "open_mashrabiya_shutter", prop: "mashrabiya_shutter_frame" },
+    { action: "pour_zamzam_cup", prop: "brass_ewer_cup" },
+    { action: "trim_olive_branch", prop: "olive_pruning_branch" },
+    { action: "sketch_geometric_star", prop: "geometric_divider_slate" },
+    { action: "polish_brass_astrolabe", prop: "engraved_astrolabe_cloth" },
+    { action: "step_across_threshold", prop: "brass_arch_key" },
     { action: "lantern_walk", prop: "lantern" },
+    { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker" },
+    { action: "lift_shield_steady", prop: "damascus_buckler_shield" },
+    { action: "release_heavy_chains", prop: "broken_iron_shackles" },
+    { action: "offer_water_cup", prop: "brass_water_goblet" },
+    { action: "arrange_mosque_sandals", prop: "neatly_aligned_sandals" },
+    { action: "plant_beacon_lantern", prop: "pedestal_beacon_lantern" },
     { action: "set_down_burden_relief", prop: "burden_stone" },
     { action: "open_sanctuary_doors", prop: "none" },
     { action: "write_reflection_qalam", prop: "scholar_desk" },
@@ -2497,16 +2534,16 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_shattered_obsidian_wall_revealing_emerald_garden: [{ action: "dua_raised", prop: "none" }],
   // Pack 12 — 12 Interactive Faceless-Character Storyteller Stage Worlds
   sabr_granada_generalife_cypress_water_stairway: [
-    { action: "water_olive_sapling", prop: "brass_watering_can" },
     { action: "share_water_traveler", prop: "traveler_water_flask" },
+    { action: "water_olive_sapling", prop: "brass_watering_can" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "walk_courtyard_brisk", prop: "none" },
     { action: "dua_raised", prop: "none" },
     { action: "stand_humble", prop: "none" },
   ],
   sabr_istanbul_suleymaniye_courtyard_rain_arches: [
-    { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "dust_off_mosque_threshold", prop: "threshold_stone_brush" },
+    { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "unroll_prayer_rug", prop: "rolled_prayer_mat" },
     { action: "salah_qiyam", prop: "prayer_mat" },
     { action: "dua_raised", prop: "none" },
@@ -2514,15 +2551,14 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_marrakech_koutoubia_ochre_orange_grove_dusk: [
     { action: "water_olive_sapling", prop: "brass_watering_can" },
-    { action: "plant_date_palm_seed", prop: "date_palm_sprout_bed" },
     { action: "offer_warm_bread", prop: "woven_bread_cloth" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "dua_raised", prop: "none" },
     { action: "stand_humble", prop: "none" },
   ],
   sabr_cairo_ibn_tulun_spiral_minaret_courtyard: [
-    { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
     { action: "guide_elder_across_bridge", prop: "elder_companion_cane" },
+    { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
     { action: "check_brass_sundial", prop: "stone_sundial_plinth" },
     { action: "walk_courtyard_brisk", prop: "none" },
     { action: "dua_raised", prop: "none" },
@@ -2538,7 +2574,6 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_damascus_umayyad_gold_mosaic_arcade: [
     { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" },
-    { action: "dust_off_mosque_threshold", prop: "threshold_stone_brush" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
     { action: "unseal_wisdom_scroll", prop: "parchment_scroll" },
     { action: "read_mushaf", prop: "mushaf" },
@@ -2562,8 +2597,6 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_sanaa_alabaster_qamariya_window_terrace: [
-    { action: "light_oil_candle_study", prop: "scholar_study_lamp" },
-    { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
     { action: "sharpen_reed_qalam", prop: "qalam_ink_tray" },
     { action: "read_mushaf", prop: "mushaf" },
@@ -2571,7 +2604,6 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_aleppo_stone_vaulted_khan_courtyard_lanterns: [
-    { action: "share_water_traveler", prop: "traveler_water_flask" },
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "offer_warm_bread", prop: "woven_bread_cloth" },
@@ -2579,8 +2611,6 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_samarkand_shah_i_zinda_azure_stairway: [
-    { action: "guide_elder_across_bridge", prop: "elder_companion_cane" },
-    { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "unseal_wisdom_scroll", prop: "parchment_scroll" },
     { action: "walk_courtyard_brisk", prop: "none" },
@@ -2588,8 +2618,6 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_pirin_pine_valley_timber_veranda_fajr: [
-    { action: "guide_elder_across_bridge", prop: "elder_companion_cane" },
-    { action: "dust_off_mosque_threshold", prop: "threshold_stone_brush" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
@@ -2690,6 +2718,30 @@ function pickActionAndProp(
     semanticCandidate = { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" };
   } else if (/(почисти.*праг|мете.*джами|прах.*храм|dust.*threshold|clean.*mosque\s+step)/iu.test(low)) {
     semanticCandidate = { action: "dust_off_mosque_threshold", prop: "threshold_stone_brush" };
+  } else if (/(капак.*прозор|машраби.*прозор|отвар.*капак|утринн.*прозор|open.*shutter|mashrabiya.*dawn)/iu.test(low)) {
+    semanticCandidate = { action: "open_mashrabiya_shutter", prop: "mashrabiya_shutter_frame" };
+  } else if (/(замзам|ибрик|налива.*вод.*чаш|чиста.*чаш.*вода|pour.*zamzam|brass\s+ewer)/iu.test(low)) {
+    semanticCandidate = { action: "pour_zamzam_cup", prop: "brass_ewer_cup" };
+  } else if (/(подряз.*клон|сух.*клон.*маслин|пречист.*нафс|trim.*olive|prune.*branch)/iu.test(low)) {
+    semanticCandidate = { action: "trim_olive_branch", prop: "olive_pruning_branch" };
+  } else if (/(чертае.*звезд|геометрич.*звезд|осмолъчн|пергел|sketch.*geometric|rub\s+el\s+hizb)/iu.test(low)) {
+    semanticCandidate = { action: "sketch_geometric_star", prop: "geometric_divider_slate" };
+  } else if (/(полира.*астролаб|изчист.*сърц.*блясък|лъска.*месинг|polish.*astrolabe|polish.*heart)/iu.test(low)) {
+    semanticCandidate = { action: "polish_brass_astrolabe", prop: "engraved_astrolabe_cloth" };
+  } else if (/(прекрач.*праг|стъпва.*праг|ключ.*врат.*светлин|step.*threshold|arch\s+key)/iu.test(low)) {
+    semanticCandidate = { action: "step_across_threshold", prop: "brass_arch_key" };
+  } else if (/(почук.*врат|чука.*врат|врата.*милост|knock.*gate|knock.*door)/iu.test(low)) {
+    semanticCandidate = { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker" };
+  } else if (/(щит.*търпени|щит.*вяр|постът.*щит|защитен.*щит|lift.*shield|buckler)/iu.test(low)) {
+    semanticCandidate = { action: "lift_shield_steady", prop: "damascus_buckler_shield" };
+  } else if (/(разкъс.*вериг|счуп.*оков|освобод.*грях|окови.*грях|release.*chains|break.*shackles)/iu.test(low)) {
+    semanticCandidate = { action: "release_heavy_chains", prop: "broken_iron_shackles" };
+  } else if (/(напои.*вод|чаша.*вод|жаден|подаде.*вод|offer.*water|water.*cup)/iu.test(low)) {
+    semanticCandidate = { action: "offer_water_cup", prop: "brass_water_goblet" };
+  } else if (/(подред.*обув|праг.*джам|адаб.*джам|сандал|arrange.*sandals)/iu.test(low)) {
+    semanticCandidate = { action: "arrange_mosque_sandals", prop: "neatly_aligned_sandals" };
+  } else if (/(постав.*фенер|запал.*фар|фар.*път|пътеводн.*светлин|plant.*beacon|beacon.*lantern)/iu.test(low)) {
+    semanticCandidate = { action: "plant_beacon_lantern", prop: "pedestal_beacon_lantern" };
   } else if (/(полее.*маслин|полива.*фиданк|лейк.*дърв|water.*olive\s+sapling)/iu.test(low)) {
     semanticCandidate = { action: "water_olive_sapling", prop: "brass_watering_can" };
   } else if (/(стяга.*торб|пътна.*чант|път.*сак|tie.*travel\s+satchel)/iu.test(low)) {
@@ -3531,6 +3583,7 @@ const WALKING_ACTIONS_SET: ReadonlySet<string> = new Set([
   "lantern_walk",
   "walk_courtyard_brisk",
   "guide_elder_across_bridge",
+  "step_across_threshold",
 ]);
 
 const INTIMATE_PROP_ACTIONS_SET: ReadonlySet<string> = new Set([
@@ -3553,16 +3606,25 @@ const INTIMATE_PROP_ACTIONS_SET: ReadonlySet<string> = new Set([
   "weave_palm_prayer_mat",
   "tie_travel_satchel",
   "fold_clean_garment",
-  "read_mushaf",
-  "turn_from_phone",
   "light_oil_candle_study",
   "plant_date_palm_seed",
+  "trim_olive_branch",
+  "sketch_geometric_star",
+  "polish_brass_astrolabe",
+  "offer_water_cup",
+  "arrange_mosque_sandals",
+  "read_mushaf",
+  "turn_from_phone",
 ]);
 
 const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "console_brother_shoulder",
   "set_down_burden_relief",
   "open_sanctuary_doors",
+  "knock_sanctuary_gate",
+  "lift_shield_steady",
+  "release_heavy_chains",
+  "plant_beacon_lantern",
   "gaze_horizon_contemplate",
   "draw_well_water",
   "sweep_sanctuary_courtyard",
@@ -3581,6 +3643,8 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "share_water_traveler",
   "read_hanging_wall_scroll",
   "dust_off_mosque_threshold",
+  "open_mashrabiya_shutter",
+  "pour_zamzam_cup",
 ]);
 
 function pickCameraMove(
