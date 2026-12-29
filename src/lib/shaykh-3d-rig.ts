@@ -171,6 +171,139 @@ function drawShadedCapsule(
   ctx.fill();
 }
 
+function parseRgb6(hex: string): [number, number, number] {
+  const c = hex.replace(/^#/, "");
+  return [
+    parseInt(c.slice(0, 2), 16) || 0,
+    parseInt(c.slice(2, 4), 16) || 0,
+    parseInt(c.slice(4, 6), 16) || 0,
+  ];
+}
+
+function mixHexRgb(hexA: string, hexB: string, t: number): string {
+  const k = clamp01(t);
+  const [r1, g1, b1] = parseRgb6(hexA);
+  const [r2, g2, b2] = parseRgb6(hexB);
+  const r = Math.round(r1 + (r2 - r1) * k);
+  const g = Math.round(g1 + (g2 - g1) * k);
+  const b = Math.round(b1 + (b2 - b1) * k);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+function drawPropFloorAO(ctx: any, pFloor: ProjPt, radiusM: number, alpha = 0.52): void {
+  const r = Math.max(8, radiusM * pFloor.s);
+  const g = ctx.createRadialGradient(pFloor.x, pFloor.y, r * 0.08, pFloor.x, pFloor.y, r);
+  g.addColorStop(0, `rgba(4, 7, 14, ${alpha.toFixed(3)})`);
+  g.addColorStop(0.55, `rgba(4, 7, 14, ${(alpha * 0.42).toFixed(3)})`);
+  g.addColorStop(1, "rgba(4, 7, 14, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(pFloor.x, pFloor.y, r, r * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawSculptedBrassFanous3D(
+  ctx: any,
+  cx: number,
+  topY: number,
+  botY: number,
+  scaleS: number,
+  tSec: number,
+  tiltRad = 0,
+  haloScale = 1,
+): void {
+  const h = Math.max(18, botY - topY);
+  const midY = (topY + botY) * 0.5;
+  const halfW = Math.max(7, h * 0.34);
+  const flicker = 0.94 + 0.045 * Math.sin(tSec * 6.8) + 0.02 * Math.sin(tSec * 12.1);
+
+  // Unclipped screen-blended volumetric lantern halo
+  const haloR = Math.max(36, 0.38 * scaleS * haloScale) * flicker;
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const halo = ctx.createRadialGradient(cx, midY, haloR * 0.06, cx, midY, haloR);
+  halo.addColorStop(0, "rgba(255, 246, 204, 0.64)");
+  halo.addColorStop(0.32, "rgba(248, 200, 92, 0.28)");
+  halo.addColorStop(0.68, "rgba(218, 146, 42, 0.09)");
+  halo.addColorStop(1, "rgba(218, 146, 42, 0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(cx - haloR, midY - haloR, haloR * 2, haloR * 2);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(cx, topY);
+  ctx.rotate(tiltRad);
+
+  const brassG = ctx.createLinearGradient(-halfW, 0, halfW, 0);
+  brassG.addColorStop(0, "#6E4716");
+  brassG.addColorStop(0.4, "#FDE68A");
+  brassG.addColorStop(0.75, "#CA8A04");
+  brassG.addColorStop(1, "#5C370E");
+
+  // Finial ring & pointed brass dome cap
+  ctx.strokeStyle = "#F5CB69";
+  ctx.lineWidth = Math.max(1.2, h * 0.045);
+  ctx.beginPath();
+  ctx.arc(0, -h * 0.07, h * 0.08, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = brassG;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(halfW * 0.72, h * 0.1, halfW * 1.12, h * 0.24);
+  ctx.lineTo(-halfW * 1.12, h * 0.24);
+  ctx.quadraticCurveTo(-halfW * 0.72, h * 0.1, 0, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Tapered amber glass chamber
+  const glassG = ctx.createRadialGradient(0, h * 0.56, h * 0.04, 0, h * 0.56, halfW * 1.35);
+  glassG.addColorStop(0, "#FFFDF2");
+  glassG.addColorStop(0.45, "#FDE078");
+  glassG.addColorStop(1, "#D97706");
+  ctx.fillStyle = glassG;
+  ctx.beginPath();
+  ctx.moveTo(-halfW, h * 0.24);
+  ctx.lineTo(halfW, h * 0.24);
+  ctx.lineTo(halfW * 0.74, h * 0.86);
+  ctx.lineTo(-halfW * 0.74, h * 0.86);
+  ctx.closePath();
+  ctx.fill();
+
+  // Dark bronze filigree mullions
+  ctx.strokeStyle = "#784914";
+  ctx.lineWidth = Math.max(1.1, h * 0.04);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-halfW * 0.34, h * 0.24);
+  ctx.lineTo(-halfW * 0.25, h * 0.86);
+  ctx.moveTo(halfW * 0.34, h * 0.24);
+  ctx.lineTo(halfW * 0.25, h * 0.86);
+  ctx.stroke();
+
+  // Luminous teardrop inner candle flame
+  ctx.fillStyle = "#FFFDF6";
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.68);
+  ctx.quadraticCurveTo(-halfW * 0.28, h * 0.54, 0, h * 0.38);
+  ctx.quadraticCurveTo(halfW * 0.28, h * 0.54, 0, h * 0.68);
+  ctx.closePath();
+  ctx.fill();
+
+  // Sculpted brass base & bottom drop finial
+  ctx.fillStyle = brassG;
+  ctx.beginPath();
+  ctx.moveTo(-halfW * 0.92, h * 0.86);
+  ctx.lineTo(halfW * 0.92, h * 0.86);
+  ctx.lineTo(halfW * 0.48, h * 0.98);
+  ctx.lineTo(0, h * 1.08);
+  ctx.lineTo(-halfW * 0.48, h * 0.98);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
 function drawQuadPts(
   ctx: any,
   pts: [ProjPt, ProjPt, ProjPt, ProjPt],
@@ -187,6 +320,7 @@ function drawQuadPts(
   ctx.fillStyle = fill;
   ctx.fill();
   if (stroke) {
+    ctx.lineJoin = "round";
     ctx.strokeStyle = stroke;
     ctx.lineWidth = lineW;
     ctx.stroke();
@@ -213,15 +347,19 @@ function enqueueRealistic3DProps(
       queue.push({
         z: pBase.z + 0.02,
         draw: () => {
+          drawPropFloorAO(ctx, proj(cx, 0, cz), 0.32, 0.50);
           // Soft warm Quranic Noor halo around the open Mushaf
           const pGlow = proj(cx, 0.48, cz);
-          const gr = 0.42 * pGlow.s;
+          const gr = 0.44 * pGlow.s;
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
           const halo = ctx.createRadialGradient(pGlow.x, pGlow.y, gr * 0.06, pGlow.x, pGlow.y, gr);
-          halo.addColorStop(0, `rgba(255, 238, 170, ${(0.52 + Math.sin(tSec * 2.0) * 0.08).toFixed(3)})`);
+          halo.addColorStop(0, `rgba(255, 240, 178, ${(0.52 + Math.sin(tSec * 2.0) * 0.08).toFixed(3)})`);
           halo.addColorStop(0.55, "rgba(245, 196, 82, 0.18)");
           halo.addColorStop(1, "rgba(245, 196, 82, 0)");
           ctx.fillStyle = halo;
           ctx.fillRect(pGlow.x - gr, pGlow.y - gr, gr * 2, gr * 2);
+          ctx.restore();
 
           // Carved X-Frame Walnut Rahle legs
           [-0.14, 0.14].forEach((ox) => {
@@ -293,11 +431,12 @@ function enqueueRealistic3DProps(
         },
       });
     } else if (propId === "dallah_coffee_tray") {
-      const tx = 0.86, tz = -0.52;
+      const tx = 0.70, tz = -0.52;
       const pT = proj(tx, 0.35, tz);
       queue.push({
         z: pT.z,
         draw: () => {
+          drawPropFloorAO(ctx, proj(tx, 0, tz), 0.28, 0.54);
           // Carved Walnut Side Table
           drawShadedCapsule(ctx, proj(tx, 0.02, tz), 0.16, proj(tx, 0.06, tz), 0.05, "#6E4020", "#4A2912", "#281508");
           drawShadedCapsule(ctx, proj(tx, 0.06, tz), 0.04, proj(tx, 0.46, tz), 0.038, "#6E4020", "#4A2912", "#281508");
@@ -330,11 +469,13 @@ function enqueueRealistic3DProps(
         },
       });
     } else if (propId === "market_amphorae_baskets") {
-      const mx = -0.92, mz = -0.45;
+      // Positioned cleanly inside safe 9:16 corridor so camera orbit never clips the amphorae off-frame!
+      const mx = -0.54, mz = -0.68;
       const pM = proj(mx, 0.25, mz);
       queue.push({
         z: pM.z,
         draw: () => {
+          drawPropFloorAO(ctx, proj(mx + 0.10, 0, mz + 0.06), 0.34, 0.52);
           // Terracotta Amphora & Glazed Ceramic Olive Jar + Wicker Basket
           drawShadedCapsule(ctx, proj(mx, 0.03, mz), 0.11, proj(mx, 0.28, mz), 0.16, "#D97742", "#B4532A", "#6C2E14");
           drawShadedCapsule(ctx, proj(mx, 0.28, mz), 0.15, proj(mx, 0.48, mz), 0.075, "#E08552", "#B4532A", "#6C2E14");
@@ -342,21 +483,25 @@ function enqueueRealistic3DProps(
         },
       });
     } else if (propId === "minbar_and_mabkhara") {
-      const bx = symbolicCenter ? 0.0 : -0.88;
+      const bx = symbolicCenter ? 0.0 : -0.66;
       const bz = symbolicCenter ? -0.18 : -0.58;
       const pB = proj(bx, 0.35, bz);
       queue.push({
         z: pB.z,
         draw: () => {
+          drawPropFloorAO(ctx, proj(bx, 0, bz), 0.26, 0.52);
           // Veined Marble Pedestal + Brass Mabkhara Incense Burner + Soft Incense Noor Glow
           if (symbolicCenter) {
             const pGlow = proj(bx, 0.68, bz);
             const gr = 0.44 * pGlow.s;
+            ctx.save();
+            ctx.globalCompositeOperation = "screen";
             const halo = ctx.createRadialGradient(pGlow.x, pGlow.y, gr * 0.05, pGlow.x, pGlow.y, gr);
             halo.addColorStop(0, "rgba(255, 236, 165, 0.48)");
             halo.addColorStop(1, "rgba(255, 236, 165, 0)");
             ctx.fillStyle = halo;
             ctx.fillRect(pGlow.x - gr, pGlow.y - gr, gr * 2, gr * 2);
+            ctx.restore();
           }
           drawShadedCapsule(ctx, proj(bx, 0.02, bz), 0.13, proj(bx, 0.56, bz), 0.11, "#F8F5EE", "#DDD6C7", "#A89F8D");
           drawShadedCapsule(ctx, proj(bx, 0.57, bz), 0.05, proj(bx, 0.72, bz), 0.11, "#FEF08A", "#EAB308", "#92400E");
@@ -364,26 +509,32 @@ function enqueueRealistic3DProps(
         },
       });
     } else if (propId === "brass_wayfarer_lantern") {
-      const lx = symbolicCenter ? 0.0 : -0.76;
-      const lz = symbolicCenter ? -0.15 : -0.46;
+      // Positioned cleanly inside safe 9:16 corridor so wrought-iron post & fanous stay 100% unclipped!
+      const lx = symbolicCenter ? 0.0 : -0.58;
+      const lz = symbolicCenter ? -0.15 : -0.48;
       const pL = proj(lx, 0.55, lz);
       queue.push({
         z: pL.z,
         draw: () => {
-          // Wrought-Iron Garden Post + Hanging Brass & Amber Glass Wayfarer Lantern + Warm Noor Halo
-          const pGlow = proj(lx + 0.14, 0.82, lz);
-          const gr = (symbolicCenter ? 0.52 : 0.36) * pGlow.s;
-          const halo = ctx.createRadialGradient(pGlow.x, pGlow.y, gr * 0.06, pGlow.x, pGlow.y, gr);
-          halo.addColorStop(0, `rgba(255, 235, 160, ${(0.58 + Math.sin(tSec * 2.4) * 0.08).toFixed(3)})`);
-          halo.addColorStop(0.5, "rgba(245, 188, 66, 0.22)");
-          halo.addColorStop(1, "rgba(245, 188, 66, 0)");
-          ctx.fillStyle = halo;
-          ctx.fillRect(pGlow.x - gr, pGlow.y - gr, gr * 2, gr * 2);
+          drawPropFloorAO(ctx, proj(lx - 0.04, 0, lz), 0.24, 0.54);
+          // Wrought-Iron Garden Post + Ornamental Bracket Arm
+          drawShadedCapsule(ctx, proj(lx - 0.06, 0.02, lz), 0.05, proj(lx - 0.06, 1.08, lz), 0.032, "#4B5563", "#27272A", "#18181B");
+          drawShadedCapsule(ctx, proj(lx - 0.06, 1.05, lz), 0.024, proj(lx + 0.14, 1.02, lz), 0.018, "#6B7280", "#27272A", "#18181B");
 
-          drawShadedCapsule(ctx, proj(lx - 0.06, 0.02, lz), 0.05, proj(lx - 0.06, 1.08, lz), 0.032, "#3F3F46", "#27272A", "#18181B");
-          drawShadedCapsule(ctx, proj(lx - 0.06, 1.05, lz), 0.024, proj(lx + 0.14, 1.02, lz), 0.018, "#52525B", "#27272A", "#18181B");
-          drawShadedCapsule(ctx, proj(lx + 0.14, 0.94, lz), 0.04, proj(lx + 0.14, 0.72, lz), 0.085, "#FEF9C3", "#F59E0B", "#B45309");
-          drawShadedCapsule(ctx, proj(lx + 0.14, 1.01, lz), 0.018, proj(lx + 0.14, 0.93, lz), 0.065, "#FDE047", "#CA8A04", "#713F12");
+          // Sculpted Brass & Amber Glass Islamic Fanous Lantern with warm volumetric halo
+          const pTop = proj(lx + 0.14, 1.00, lz);
+          const pBot = proj(lx + 0.14, 0.70, lz);
+          const sway = Math.sin(tSec * 1.9) * 0.045;
+          drawSculptedBrassFanous3D(
+            ctx,
+            pTop.x,
+            pTop.y,
+            pBot.y,
+            pTop.s,
+            tSec,
+            sway,
+            symbolicCenter ? 1.35 : 1.0,
+          );
         },
       });
     } else if (propId === "sadaqah_gold_pouch" && symbolicCenter) {
@@ -392,6 +543,7 @@ function enqueueRealistic3DProps(
       queue.push({
         z: pS.z,
         draw: () => {
+          drawPropFloorAO(ctx, proj(sx, 0, sz), 0.28, 0.52);
           drawShadedCapsule(ctx, proj(sx, 0.02, sz), 0.15, proj(sx, 0.44, sz), 0.13, "#F5F2EB", "#D6CFC2", "#9C9484");
           drawShadedCapsule(ctx, proj(sx, 0.45, sz), 0.08, proj(sx, 0.60, sz), 0.05, "#FEF08A", "#EAB308", "#92400E");
         },
@@ -403,6 +555,7 @@ function enqueueRealistic3DProps(
       queue.push({
         z: pF.z,
         draw: () => {
+          drawPropFloorAO(ctx, proj(fx, 0, fz), 0.40, 0.54);
           // Carved Marble Basin & Stone Fountain Pillar + Brass Spout + Flowing Water Stream!
           drawShadedCapsule(ctx, proj(fx, 0.02, fz), 0.30, proj(fx, 0.32, fz), 0.34, "#F5F2EB", "#D6CFC2", "#9C9484");
           drawShadedCapsule(ctx, proj(fx + 0.16, 0.32, fz), 0.10, proj(fx + 0.16, 0.96, fz), 0.09, "#EFECE4", "#CFC7B8", "#948C7C");
@@ -584,25 +737,32 @@ function enqueue3DShaykhActor(
     const a1 = openAng + u1 * (Math.PI * 2 - openAng * 2);
     const aMid = (a0 + a1) * 0.5;
 
-    const hemBreeze = (isWalking ? Math.sin(walkP + aMid) * 0.022 : Math.sin(tSec * 1.45 + aMid * 2) * 0.008);
-    const rHem = 0.292 + 0.012 * Math.cos(aMid * 8.0) + hemBreeze;
+    const rHemAt = (a: number) =>
+      0.292 +
+      0.012 * Math.cos(a * 8.0) +
+      (isWalking ? Math.sin(walkP + a) * 0.022 : Math.sin(tSec * 1.45 + a * 2) * 0.008);
+    const rHem0 = rHemAt(a0);
+    const rHem1 = rHemAt(a1);
     const rSh = 0.258;
 
     const hemTrailZ = isWalking ? step * step * 0.85 : 0;
-    const b0 = proj(...bPt(Math.sin(a0) * rHem, yHem, Math.cos(a0) * 0.195 - hemTrailZ));
-    const b1 = proj(...bPt(Math.sin(a1) * rHem, yHem, Math.cos(a1) * 0.195 - hemTrailZ));
+    const b0 = proj(...bPt(Math.sin(a0) * rHem0, yHem, Math.cos(a0) * 0.195 - hemTrailZ));
+    const b1 = proj(...bPt(Math.sin(a1) * rHem1, yHem, Math.cos(a1) * 0.195 - hemTrailZ));
     const t1 = proj(...bPt(Math.sin(a1) * rSh, yShoulder, Math.cos(a1) * 0.158));
     const t0 = proj(...bPt(Math.sin(a0) * rSh, yShoulder, Math.cos(a0) * 0.158));
 
     const worldNormAng = aMid + yaw;
-    const lit = Math.sin(worldNormAng - 0.65);
-    const col = lit > 0.25 ? bisht.light : lit > -0.35 ? bisht.mid : bisht.dark;
+    const lit01 = 0.5 + 0.5 * Math.sin(worldNormAng - 0.65);
+    const col =
+      lit01 >= 0.5
+        ? mixHexRgb(bisht.mid, bisht.light, (lit01 - 0.5) * 2)
+        : mixHexRgb(bisht.dark, bisht.mid, lit01 * 2);
     const isFrontLapel = i === 0 || i === segs - 1;
 
     queue.push({
       z: (b0.z + b1.z + t0.z + t1.z) * 0.25,
       draw: () => {
-        drawQuadPts(ctx, [b0, b1, t1, t0], col, col, 0.8);
+        drawQuadPts(ctx, [b0, b1, t1, t0], col, col, 2.2);
         if (isFrontLapel) {
           const eB = i === 0 ? b0 : b1;
           const eT = i === 0 ? t0 : t1;
@@ -701,24 +861,10 @@ function enqueue3DShaykhActor(
           drawShadedCapsule(ctx, pTip, 0.035, pPouch, 0.062, "#FEF08A", "#EAB308", "#92400E");
         } else if (arm.side === 1 && action === "walk_lantern_sabr") {
           const swingAng = Math.sin(walkP - 0.65) * 0.22 + Math.sin(tSec * 2.1) * 0.06;
-          const pLanTop: ProjPt = {
-            ...pTip,
-            x: pTip.x + Math.sin(swingAng) * 0.05 * pTip.s,
-            y: pTip.y + Math.cos(swingAng) * 0.05 * pTip.s,
-          };
-          const pLanBot: ProjPt = {
-            ...pTip,
-            x: pTip.x + Math.sin(swingAng) * 0.20 * pTip.s,
-            y: pTip.y + Math.cos(swingAng) * 0.20 * pTip.s,
-          };
-          const flamePulse = 1 + Math.sin(tSec * 7.2) * 0.06 + Math.sin(tSec * 11.4) * 0.03;
-          const lr = 0.29 * pLanBot.s * flamePulse;
-          const lg = ctx.createRadialGradient(pLanBot.x, pLanBot.y, 2, pLanBot.x, pLanBot.y, lr);
-          lg.addColorStop(0, "rgba(255, 240, 175, 0.72)");
-          lg.addColorStop(1, "rgba(255, 210, 90, 0)");
-          ctx.fillStyle = lg;
-          ctx.fillRect(pLanBot.x - lr, pLanBot.y - lr, lr * 2, lr * 2);
-          drawShadedCapsule(ctx, pLanTop, 0.035, pLanBot, 0.052, "#FEF9C3", "#F59E0B", "#92400E");
+          const lanTopX = pTip.x + Math.sin(swingAng) * 0.04 * pTip.s;
+          const lanTopY = pTip.y + Math.cos(swingAng) * 0.04 * pTip.s;
+          const lanBotY = lanTopY + 0.22 * pTip.s;
+          drawSculptedBrassFanous3D(ctx, lanTopX, lanTopY, lanBotY, pTip.s, tSec, -swingAng * 0.85, 0.92);
         }
       },
     });
@@ -803,6 +949,7 @@ function enqueue3DShaykhActor(
   } else {
     const accent = shawl === "gold_ghutrah" ? "#D49B2A" : "#A61B22";
     const bodyBase = shawl === "gold_ghutrah" ? "#FAF8F4" : "#F3E5E6";
+    const bodyShade = shawl === "gold_ghutrah" ? "#DFD8CA" : "#DDD0D2";
     const sCols = 22;
     const fOpen = 0.44;
 
@@ -825,13 +972,14 @@ function enqueue3DShaykhActor(
       const c1 = proj(...bPt(Math.sin(a1) * 0.115, headY + 0.125, headZ + Math.cos(a1) * 0.122));
       const c0 = proj(...bPt(Math.sin(a0) * 0.115, headY + 0.125, headZ + Math.cos(a0) * 0.122));
 
-      const shade = Math.sin(aM + yaw - 0.6) > -0.2 ? bodyBase : "#E2D6D8";
+      const sLit = 0.5 + 0.5 * Math.sin(aM + yaw - 0.6);
+      const shade = mixHexRgb(bodyShade, bodyBase, sLit);
 
       queue.push({
         z: (h0.z + h1.z + m0.z + m1.z) * 0.25 - 0.015,
         draw: () => {
-          drawQuadPts(ctx, [m0, m1, c1, c0], shade);
-          drawQuadPts(ctx, [h0, h1, m1, m0], shade);
+          drawQuadPts(ctx, [m0, m1, c1, c0], shade, shade, 1.9);
+          drawQuadPts(ctx, [h0, h1, m1, m0], shade, shade, 1.9);
 
           // Decorative Woven Shaykh Border (Twin Ornamental Bands + Sadu Geometric Diamonds + Fringe!)
           const bTop0: ProjPt = { x: h0.x + (m0.x - h0.x) * 0.22, y: h0.y + (m0.y - h0.y) * 0.22, s: h0.s, z: h0.z };

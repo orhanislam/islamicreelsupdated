@@ -5026,6 +5026,154 @@ async function run() {
     );
   }
 
+  // 38. Living Stage Volumetric Overhaul, All 8 Tanzil Worlds, Shaykh 3D Shared-Vertex Bisht & Noor Atmosphere Bokeh
+  {
+    const livingSrc38 = fs.readFileSync(path.join(process.cwd(), "src/lib/living-stage-actor.ts"), "utf8");
+    const tanzilSrc38 = fs.readFileSync(path.join(process.cwd(), "src/lib/tanzil-vector-style.ts"), "utf8");
+    const shaykhSrc38 = fs.readFileSync(path.join(process.cwd(), "src/lib/shaykh-3d-rig.ts"), "utf8");
+    const atmoSrc38 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-atmosphere-engine.ts"), "utf8");
+
+    assert.ok(
+      livingSrc38.includes("const layers = 11;") &&
+        livingSrc38.includes("const tracePointedArch =") &&
+        livingSrc38.includes("Sculpted Islamic Brass Fanous Lantern") &&
+        livingSrc38.includes("3D beveled hollow metallic iron chain links"),
+      "living-stage-actor must use 11-layer feathered volumetric god-rays, pointed-arch double doors, sculpted brass fanous lanterns & 3D beveled hollow chains",
+    );
+    assert.ok(
+      tanzilSrc38.includes("const drawBillowingFlameLayer =") &&
+        tanzilSrc38.includes("const traceCaveOpening =") &&
+        tanzilSrc38.includes("const spillLayers = 10;") &&
+        tanzilSrc38.includes("const coneLayers = 9;") &&
+        tanzilSrc38.includes("ctx.scale(1, 0.34);"),
+      "tanzil-vector-style must use cubic-Bezier billowing flames, sculpted rock cavern arch, 9/10-layer feathered cones & unclipped elliptical bright-sky scrim",
+    );
+    assert.ok(
+      shaykhSrc38.includes("const rHem0 = rHemAt(a0);") &&
+        shaykhSrc38.includes("const rHem1 = rHemAt(a1);") &&
+        shaykhSrc38.includes("function drawSculptedBrassFanous3D(") &&
+        shaykhSrc38.includes("function drawPropFloorAO("),
+      "shaykh-3d-rig must evaluate shared per-vertex Bisht hem coordinates, sculpted brass fanous lanterns & grounded prop AO shadows",
+    );
+    assert.ok(
+      atmoSrc38.includes("Near-field 35mm optical soft bokeh halo") &&
+        atmoSrc38.includes("Organic tapered botanical olive/cypress leaf sprays"),
+      "noor-atmosphere-engine must use 35mm bokeh dust halos and organic tapered botanical corner fronds",
+    );
+
+    // 60fps real canvas pixel continuity across all 8 upgraded Tanzil worlds
+    const { ALL_TANZIL_WORLDS, drawTanzilVectorWorld, drawTanzilBold2ColorHeadline } = await import("../tanzil-vector-style");
+    const cT = createCanvas(270, 480);
+    const ctxT = cT.getContext("2d");
+    let worstTanzilD = 0;
+    let worstTanzilId = "";
+    for (const wid of ALL_TANZIL_WORLDS) {
+      let prevT: Uint8ClampedArray | null = null;
+      let maxW = 0;
+      for (let f = 0; f <= 14; f++) {
+        const t = 1.2 + f / 60;
+        ctxT.save();
+        ctxT.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        drawTanzilVectorWorld(ctxT, wid, t, 0.35 + f * 0.015, { groundY: 1134, stageCx: 520, voiceEnergy: 0.6 });
+        drawTanzilBold2ColorHeadline(ctxT, {
+          headlineTop: "ИСТИНСКОТО БОГАТСТВО",
+          headlineAccent: "Е В СЪРЦЕТО",
+          subLabel: "Сахих Бухари • 6446",
+          cx: 520,
+          topY: 315,
+          subY: 1215,
+          worldId: wid,
+          localT: 0.8 + f / 60,
+          sceneAlpha: 1,
+        });
+        ctxT.restore();
+        const cur = new Uint8ClampedArray(ctxT.getImageData(0, 0, 270, 480).data);
+        if (prevT) maxW = Math.max(maxW, meanAbsDiff(prevT, cur));
+        prevT = cur;
+      }
+      if (maxW > worstTanzilD) {
+        worstTanzilD = maxW;
+        worstTanzilId = wid;
+      }
+    }
+    assert.ok(
+      worstTanzilD < 1.8,
+      `Expected silky 60fps across all 8 upgraded Tanzil worlds (< 1.8), got ${worstTanzilId}:${worstTanzilD.toFixed(3)}`,
+    );
+
+    // 60fps real canvas pixel continuity across all 6 upgraded Living Stage Actor events
+    const livingEvents38 = [
+      "sanctuary_gate_open",
+      "clouds_part_godray",
+      "lanterns_ignite",
+      "mizan_scale_tip",
+      "chains_shatter_physics",
+      "mercy_rain_sprout",
+    ] as const;
+    const pal38 = Object.values(MOTION_PALETTES)[0];
+    let worstLivingD = 0;
+    let worstLivingId = "";
+    for (const evKind of livingEvents38) {
+      let prevL: Uint8ClampedArray | null = null;
+      let maxL = 0;
+      const cueSheet38: any = {
+        symbolicOnly: false,
+        exitX: 520,
+        stageEvents: [
+          { kind: evKind, startSec: 0.2, endSec: 2.5, originX: 280, originY: 610, targetX: 520, targetY: 1000, eventIndex: 3 },
+        ],
+      };
+      for (let f = 0; f <= 14; f++) {
+        const t = 0.55 + f / 60;
+        ctxT.setTransform(1, 0, 0, 1, 0, 0);
+        ctxT.fillStyle = "#080E1C";
+        ctxT.fillRect(0, 0, 270, 480);
+        ctxT.save();
+        ctxT.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderLivingStageEnvironment({
+          ctx: ctxT,
+          layer: "bg",
+          tSecGlobal: t,
+          localT: t,
+          palette: pal38,
+          floorY: 1134,
+          actorFocusPoint: { x: 520, y: 980 },
+          prosody: { energy01: 0.7, windBoost01: 0.4, lightBloom01: 0.75, pitch01: 0.5, isPause: false } as any,
+          cueSheet: cueSheet38,
+          sceneAlpha: 1,
+        });
+        renderLivingStageEnvironment({
+          ctx: ctxT,
+          layer: "fg",
+          tSecGlobal: t,
+          localT: t,
+          palette: pal38,
+          floorY: 1134,
+          actorFocusPoint: { x: 520, y: 980 },
+          prosody: { energy01: 0.7, windBoost01: 0.4, lightBloom01: 0.75, pitch01: 0.5, isPause: false } as any,
+          cueSheet: cueSheet38,
+          sceneAlpha: 1,
+        });
+        ctxT.restore();
+        const cur = new Uint8ClampedArray(ctxT.getImageData(0, 0, 270, 480).data);
+        if (prevL) maxL = Math.max(maxL, meanAbsDiff(prevL, cur));
+        prevL = cur;
+      }
+      if (maxL > worstLivingD) {
+        worstLivingD = maxL;
+        worstLivingId = evKind;
+      }
+    }
+    assert.ok(
+      worstLivingD < 1.2,
+      `Expected silky 60fps across all 6 upgraded Living Stage events (< 1.2), got ${worstLivingId}:${worstLivingD.toFixed(3)}`,
+    );
+
+    console.log(
+      `  • Section 38: All 8 upgraded Tanzil worlds (${worstTanzilId}:${worstTanzilD.toFixed(3)}), 6 Living Stage events (${worstLivingId}:${worstLivingD.toFixed(3)}), seamless Shaykh 3D Bisht/Fanous & Noor bokeh/fronds verified ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }

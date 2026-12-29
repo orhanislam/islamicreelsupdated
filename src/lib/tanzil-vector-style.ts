@@ -151,9 +151,9 @@ export const TANZIL_WORLD_THEMES: Record<TanzilWorldId, TanzilWorldTheme> = {
   tanzil_desert_well: {
     id: "tanzil_desert_well",
     headlinePrimary: "#FFFFFF",
-    headlineAccent: "#E8544B",
-    subPillBg: "rgba(44, 29, 20, 0.82)",
-    subPillBorder: "rgba(245, 206, 122, 0.50)",
+    headlineAccent: "#FFE484",
+    subPillBg: "rgba(44, 29, 20, 0.86)",
+    subPillBorder: "rgba(245, 206, 122, 0.52)",
     subPillText: "#FFF8EC",
     isBrightSky: true,
     defaultPrimaryThobe: "cream",
@@ -485,43 +485,56 @@ export function drawTanzilVectorWorld(
     case "tanzil_sunset_city": {
       // Dusty plum -> warm coral -> soft apricot sky gradient
       const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-      sky.addColorStop(0, "#4B354B");
-      sky.addColorStop(0.28, "#724952");
-      sky.addColorStop(0.62, "#AE6D54");
-      sky.addColorStop(0.88, "#DF9A66");
-      sky.addColorStop(1, "#ECB577");
+      sky.addColorStop(0, "#463149");
+      sky.addColorStop(0.28, "#6E4652");
+      sky.addColorStop(0.60, "#B06C52");
+      sky.addColorStop(0.86, "#E09A64");
+      sky.addColorStop(1, "#F0BC7A");
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
 
-      // Soft flat horizontal sunset cloud bands drifting gently
-      ctx.fillStyle = "rgba(246, 198, 134, 0.16)";
+      // Soft warm atmospheric horizon haze band
+      const horizonHaze = ctx.createLinearGradient(0, groundY - 380, 0, groundY);
+      horizonHaze.addColorStop(0, "rgba(255, 206, 128, 0)");
+      horizonHaze.addColorStop(0.72, "rgba(255, 210, 134, 0.16)");
+      horizonHaze.addColorStop(1, "rgba(255, 224, 158, 0.30)");
+      ctx.fillStyle = horizonHaze;
+      ctx.fillRect(0, groundY - 380, W, 380);
+
+      // Soft layered horizontal sunset cloud ribbons drifting gently
+      ctx.fillStyle = "rgba(248, 204, 142, 0.17)";
       const cShift1 = Math.sin(tSec * 0.25) * 24;
       const cShift2 = Math.cos(tSec * 0.2) * 30;
-      roundedRectPath(ctx, 110 + cShift1, 560, 290, 22, 11);
+      roundedRectPath(ctx, 110 + cShift1, 555, 295, 22, 11);
       ctx.fill();
-      roundedRectPath(ctx, 640 + cShift2, 650, 320, 20, 10);
+      roundedRectPath(ctx, 635 + cShift2, 646, 325, 20, 10);
       ctx.fill();
-      roundedRectPath(ctx, 260 - cShift2 * 0.6, 735, 220, 16, 8);
+      roundedRectPath(ctx, 255 - cShift2 * 0.6, 732, 225, 16, 8);
       ctx.fill();
 
-      // Warm flat setting sun perched near right horizon with soft concentric halo
+      // Warm setting sun perched near right horizon with smooth radial atmospheric corona
       const sunX = 955;
-      const sunY = groundY - 175;
+      const sunY = groundY - 178;
       const sunPulse = 1 + Math.sin(tSec * 1.4) * 0.03 + voice * 0.02;
-      ctx.fillStyle = "rgba(255, 212, 118, 0.18)";
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 135 * sunPulse, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "rgba(255, 222, 138, 0.34)";
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 92 * sunPulse, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#FAD275";
+      const sunCoronaR = 230 * sunPulse;
+      const sunCorona = ctx.createRadialGradient(sunX, sunY, 44, sunX, sunY, sunCoronaR);
+      sunCorona.addColorStop(0, "rgba(255, 238, 168, 0.68)");
+      sunCorona.addColorStop(0.32, "rgba(255, 214, 122, 0.34)");
+      sunCorona.addColorStop(0.68, "rgba(244, 166, 88, 0.10)");
+      sunCorona.addColorStop(1, "rgba(244, 166, 88, 0)");
+      ctx.fillStyle = sunCorona;
+      ctx.fillRect(sunX - sunCoronaR, sunY - sunCoronaR, sunCoronaR * 2, sunCoronaR * 2);
+
+      const sunCore = ctx.createRadialGradient(sunX - 10, sunY - 10, 8, sunX, sunY, 62);
+      sunCore.addColorStop(0, "#FFF7D6");
+      sunCore.addColorStop(0.65, "#FAD275");
+      sunCore.addColorStop(1, "#F3B654");
+      ctx.fillStyle = sunCore;
       ctx.beginPath();
       ctx.arc(sunX, sunY, 60, 0, Math.PI * 2);
       ctx.fill();
 
-      // Far layered boxy low-rise city skyline (muted lavender-slate)
+      // Far layered low-rise city skyline (muted lavender-slate with subtle masjid dome & minaret accent)
       ctx.fillStyle = "#3E3B52";
       const farBuildings = [
         [0, 215, 130],
@@ -538,6 +551,17 @@ export function drawTanzilVectorWorld(
       for (const [bx, bh, bw] of farBuildings) {
         ctx.fillRect(bx, groundY - bh, bw, bh + 8);
       }
+      // Distant mosque dome & slender minaret silhouette nestled gracefully into the far skyline
+      ctx.beginPath();
+      ctx.arc(475, groundY - 185, 42, Math.PI, 0, false);
+      ctx.fill();
+      ctx.fillRect(422, groundY - 262, 12, 82);
+      ctx.beginPath();
+      ctx.moveTo(422, groundY - 262);
+      ctx.lineTo(428, groundY - 284);
+      ctx.lineTo(434, groundY - 262);
+      ctx.closePath();
+      ctx.fill();
 
       // Near layered dark indigo-slate city silhouette with clean stepped rooftops
       ctx.fillStyle = "#26283B";
@@ -559,8 +583,7 @@ export function drawTanzilVectorWorld(
         ctx.fillRect(bx, groundY - bh, bw, bh + 8);
       }
 
-      // Subtle warm lit flat apartment windows on select towers
-      ctx.fillStyle = "rgba(250, 204, 107, 0.35)";
+      // Warm lit flat apartment windows on select towers with subtle warm bloom
       const winSpots = [
         [124, 190], [150, 190], [124, 160],
         [286, 210], [312, 210], [286, 175],
@@ -569,10 +592,12 @@ export function drawTanzilVectorWorld(
       ];
       for (let i = 0; i < winSpots.length; i++) {
         const [wx, wy] = winSpots[i];
+        const flicker = 0.34 + 0.08 * Math.sin(tSec * 1.3 + i * 1.7);
+        ctx.fillStyle = `rgba(252, 212, 118, ${flicker.toFixed(3)})`;
         ctx.fillRect(wx, groundY - wy, 14, 18);
       }
 
-      // Curved dark slate streetlamp on the right with warm glowing light cone
+      // Curved dark slate streetlamp on the right with 9-layer feathered volumetric warm light cone
       const lampX = 876;
       const lampTopY = groundY - 255;
       ctx.strokeStyle = "#3E4257";
@@ -584,26 +609,45 @@ export function drawTanzilVectorWorld(
       ctx.quadraticCurveTo(lampX, lampTopY, lampX - 54, lampTopY);
       ctx.stroke();
 
-      // Streetlamp head & warm glow cone
       const lampHeadX = lampX - 58;
       const lampHeadY = lampTopY + 6;
-      const coneGrad = ctx.createLinearGradient(lampHeadX, lampHeadY, lampHeadX - 18, groundY);
-      coneGrad.addColorStop(0, "rgba(255, 222, 130, 0.36)");
-      coneGrad.addColorStop(0.65, "rgba(255, 210, 110, 0.10)");
-      coneGrad.addColorStop(1, "rgba(255, 210, 110, 0)");
-      ctx.fillStyle = coneGrad;
-      ctx.beginPath();
-      ctx.moveTo(lampHeadX - 14, lampHeadY);
-      ctx.lineTo(lampHeadX + 14, lampHeadY);
-      ctx.lineTo(lampHeadX + 108, groundY);
-      ctx.lineTo(lampHeadX - 118, groundY);
-      ctx.closePath();
-      ctx.fill();
+      const lampBreath = 0.94 + 0.06 * Math.sin(tSec * 2.1);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // 9-layer feathered Gaussian-profile streetlamp volumetric cone (ZERO hard geometric triangle!)
+      const coneLayers = 9;
+      for (let li = 0; li < coneLayers; li++) {
+        const frac = (li + 0.5) / coneLayers;
+        const topHalf = 10 + (1 - frac) * 14;
+        const botHalf = 62 + (1 - frac) * 96;
+        const aTop = (0.042 + frac * 0.046) * lampBreath;
+        const coneGrad = ctx.createLinearGradient(lampHeadX, lampHeadY, lampHeadX - 10, groundY + 18);
+        coneGrad.addColorStop(0, `rgba(255, 236, 168, ${aTop.toFixed(4)})`);
+        coneGrad.addColorStop(0.55, `rgba(255, 210, 112, ${(aTop * 0.42).toFixed(4)})`);
+        coneGrad.addColorStop(1, "rgba(255, 206, 102, 0)");
+        ctx.fillStyle = coneGrad;
+        ctx.beginPath();
+        ctx.moveTo(lampHeadX - topHalf, lampHeadY);
+        ctx.lineTo(lampHeadX + topHalf, lampHeadY);
+        ctx.lineTo(lampHeadX + botHalf - 4, groundY + 14);
+        ctx.lineTo(lampHeadX - botHalf - 10, groundY + 14);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Soft radial bulb halo
+      const bulbHalo = ctx.createRadialGradient(lampHeadX, lampHeadY + 2, 3, lampHeadX, lampHeadY + 2, 54);
+      bulbHalo.addColorStop(0, `rgba(255, 248, 212, ${(0.56 * lampBreath).toFixed(3)})`);
+      bulbHalo.addColorStop(0.45, `rgba(253, 214, 118, ${(0.22 * lampBreath).toFixed(3)})`);
+      bulbHalo.addColorStop(1, "rgba(253, 214, 118, 0)");
+      ctx.fillStyle = bulbHalo;
+      ctx.fillRect(lampHeadX - 54, lampHeadY - 52, 108, 108);
+      ctx.restore();
 
       ctx.fillStyle = "#52576E";
       roundedRectPath(ctx, lampHeadX - 18, lampTopY - 8, 36, 14, 6);
       ctx.fill();
-      ctx.fillStyle = "#FDE68A";
+      ctx.fillStyle = "#FEF0B2";
       ctx.beginPath();
       ctx.ellipse(lampHeadX, lampTopY + 7, 13, 5, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -611,6 +655,15 @@ export function drawTanzilVectorWorld(
       // Sidewalk & curb ground plane (clean horizontal band at groundY)
       ctx.fillStyle = "#3C4054";
       ctx.fillRect(0, groundY - 26, W, 56);
+      // Warm golden light pool reflected on the sidewalk directly beneath the streetlamp
+      const walkPool = ctx.createRadialGradient(lampHeadX - 4, groundY + 2, 6, lampHeadX - 4, groundY + 2, 115);
+      walkPool.addColorStop(0, "rgba(255, 224, 136, 0.24)");
+      walkPool.addColorStop(0.6, "rgba(255, 206, 104, 0.08)");
+      walkPool.addColorStop(1, "rgba(255, 206, 104, 0)");
+      ctx.fillStyle = walkPool;
+      ctx.beginPath();
+      ctx.ellipse(lampHeadX - 4, groundY + 2, 115, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
       // Curb highlight edge
       ctx.fillStyle = "#4D526A";
       ctx.fillRect(0, groundY - 26, W, 6);
@@ -631,21 +684,38 @@ export function drawTanzilVectorWorld(
     // 2. TANZIL PALM COURTYARD (Matches "THINK YOU'RE GENEROUS?")
     // =========================================================================
     case "tanzil_palm_courtyard": {
-      // Deep twilight indigo sky
+      // Deep twilight indigo sky with warm moonlit horizon haze
       const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-      sky.addColorStop(0, "#141830");
-      sky.addColorStop(0.45, "#232548");
-      sky.addColorStop(0.85, "#373259");
-      sky.addColorStop(1, "#4B3B5C");
+      sky.addColorStop(0, "#12162E");
+      sky.addColorStop(0.45, "#222446");
+      sky.addColorStop(0.84, "#3A335C");
+      sky.addColorStop(1, "#534064");
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
 
-      // Crisp twinkling stars in upper sky
-      for (let i = 0; i < 24; i++) {
+      // Soft nocturnal atmospheric horizon glow rising behind palm silhouettes
+      const haze = ctx.createRadialGradient(cx, groundY - 240, 40, cx, groundY - 220, 560);
+      haze.addColorStop(0, "rgba(186, 152, 214, 0.14)");
+      haze.addColorStop(0.6, "rgba(116, 98, 168, 0.06)");
+      haze.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, groundY - 760, W, 560);
+
+      // Crisp twinkling stars with soft starlight glow cores in upper sky
+      for (let i = 0; i < 28; i++) {
         const sx = 65 + ((i * 193) % 950);
-        const sy = 190 + ((i * 131) % 440);
+        const sy = 185 + ((i * 131) % 445);
         const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 2.1 + i * 1.4));
-        drawFourPointStar(ctx, sx, sy, 3.2 + (i % 3) * 1.6, tw * 0.78, "#FFF4CE");
+        if (i % 4 === 0) {
+          const sg = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, 12);
+          sg.addColorStop(0, `rgba(255, 244, 206, ${(0.32 * tw).toFixed(3)})`);
+          sg.addColorStop(1, "rgba(255, 244, 206, 0)");
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 12, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        drawFourPointStar(ctx, sx, sy, 3.2 + (i % 3) * 1.6, tw * 0.82, "#FFF4CE");
       }
 
       // Gently swaying dark palm tree silhouettes rising behind the courtyard wall
@@ -658,50 +728,64 @@ export function drawTanzilVectorWorld(
 
       // Layered pointed Islamic archway courtyard wall
       const wallTopY = groundY - 260;
-      ctx.fillStyle = "#2E2C47";
+      const wallGrad = ctx.createLinearGradient(0, wallTopY, 0, groundY);
+      wallGrad.addColorStop(0, "#343150");
+      wallGrad.addColorStop(1, "#26243D");
+      ctx.fillStyle = wallGrad;
       ctx.fillRect(0, wallTopY, W, 268);
-      // Crenelated / stepped top trim strip
-      ctx.fillStyle = "#3B3858";
-      ctx.fillRect(0, wallTopY, W, 14);
+      // Crenelated / stepped top trim strip with delicate moonlit bevel
+      ctx.fillStyle = "#464266";
+      ctx.fillRect(0, wallTopY, W, 12);
+      ctx.fillStyle = "rgba(255, 240, 200, 0.12)";
+      ctx.fillRect(0, wallTopY, W, 3);
 
-      // 7 crisp pointed Islamic arched niches along the courtyard wall
+      // 7 crisp pointed Islamic arched niches along the courtyard wall with warm feathered lantern glow!
       const archCount = 7;
       const archSpacing = 152;
       const startArchX = 84;
       for (let i = 0; i < archCount; i++) {
         const ax = startArchX + i * archSpacing;
-        ctx.fillStyle = "#1D1C32";
+        ctx.fillStyle = "#19182C";
         pointedArchPath(ctx, ax, groundY - 10, 92, 182);
         ctx.fill();
 
-        // Warm subtle lantern glow window inside alternating niches
-        const glowA = 0.32 + 0.14 * Math.sin(tSec * 1.6 + i);
-        ctx.fillStyle = `rgba(246, 200, 90, ${glowA})`;
+        const glowA = 0.42 + 0.14 * Math.sin(tSec * 1.6 + i);
+        // Feathered warm interior lantern spill radiating softly inside each pointed niche
+        const nicheGlow = ctx.createRadialGradient(ax, groundY - 118, 4, ax, groundY - 105, 68);
+        nicheGlow.addColorStop(0, `rgba(255, 236, 168, ${(glowA * 0.65).toFixed(3)})`);
+        nicheGlow.addColorStop(0.5, `rgba(246, 196, 84, ${(glowA * 0.22).toFixed(3)})`);
+        nicheGlow.addColorStop(1, "rgba(246, 196, 84, 0)");
+        ctx.fillStyle = nicheGlow;
+        ctx.beginPath();
+        ctx.arc(ax, groundY - 105, 68, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(253, 224, 128, ${clamp01(glowA + 0.22).toFixed(3)})`;
         pointedArchPath(ctx, ax, groundY - 108, 22, 38);
         ctx.fill();
       }
 
-      // Small flanking flat-vector silhouette houses at left & right edges (exact @tanzil_quran detail!)
+      // Small flanking flat-vector sanctuary pavilions at left & right edges (harmonized dusk shading)
       const drawMiniHouse = (hx: number, hy: number) => {
-        ctx.fillStyle = "#DDD6C8";
+        ctx.fillStyle = "#B8B0A6";
         ctx.fillRect(hx - 34, hy - 54, 68, 54);
-        ctx.fillStyle = "#C4BBA9";
+        ctx.fillStyle = "#968E87";
         ctx.fillRect(hx + 6, hy - 54, 28, 54);
-        ctx.fillStyle = "#3C354C";
+        ctx.fillStyle = "#35304A";
         ctx.beginPath();
         ctx.moveTo(hx - 42, hy - 52);
         ctx.lineTo(hx, hy - 86);
         ctx.lineTo(hx + 42, hy - 52);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = "#242136";
+        ctx.fillStyle = "#F3CA72";
         roundedRectPath(ctx, hx - 10, hy - 30, 20, 30, 8);
         ctx.fill();
       };
       drawMiniHouse(94, groundY - 8);
       drawMiniHouse(975, groundY - 8);
 
-      // Warm muted plum-brown courtyard terrace extending downward
+      // Warm muted plum-brown courtyard terrace extending downward with subtle warm lantern bounce
       const floorG = ctx.createLinearGradient(0, groundY - 12, 0, H);
       floorG.addColorStop(0, "#503E49");
       floorG.addColorStop(0.28, "#3F303B");
@@ -709,7 +793,7 @@ export function drawTanzilVectorWorld(
       floorG.addColorStop(1, "#18131B");
       ctx.fillStyle = floorG;
       ctx.fillRect(0, groundY - 12, W, H - (groundY - 12));
-      ctx.fillStyle = "#624E59";
+      ctx.fillStyle = "#695462";
       ctx.fillRect(0, groundY - 12, W, 5);
       break;
     }
@@ -718,51 +802,42 @@ export function drawTanzilVectorWorld(
     // 3. TANZIL DESERT WELL (Matches "YOU'VE SINNED TOO MUCH")
     // =========================================================================
     case "tanzil_desert_well": {
-      // Golden ochre-amber desert sky
+      // Golden ochre-amber desert sky with atmospheric depth
       const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-      sky.addColorStop(0, "#B78038");
-      sky.addColorStop(0.38, "#D49E4F");
-      sky.addColorStop(0.78, "#EAC178");
-      sky.addColorStop(1, "#F2D192");
+      sky.addColorStop(0, "#A9712D");
+      sky.addColorStop(0.36, "#CF9647");
+      sky.addColorStop(0.76, "#EAC075");
+      sky.addColorStop(1, "#F5D799");
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
 
-      // Radiant flat sun in upper right with concentric halo rings + delicate rotating flat rays
+      // Smooth warm atmospheric solar corona (replaces harsh jagged straight-line starburst!)
       const sunX = 845;
       const sunY = 585;
-      const pulse = 1 + Math.sin(tSec * 1.5) * 0.035;
-      ctx.save();
-      ctx.translate(sunX, sunY);
-      ctx.rotate(tSec * 0.08);
-      ctx.strokeStyle = "rgba(255, 245, 205, 0.34)";
-      ctx.lineWidth = 4;
-      ctx.lineCap = "round";
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
-        const r1 = 104 * pulse;
-        const r2 = (i % 2 === 0 ? 156 : 132) * pulse;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
-        ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
-        ctx.stroke();
-      }
-      ctx.restore();
+      const pulse = 1 + Math.sin(tSec * 1.5) * 0.032;
+      const outerCoronaR = 250 * pulse;
+      const coronaG = ctx.createRadialGradient(sunX, sunY, 52, sunX, sunY, outerCoronaR);
+      coronaG.addColorStop(0, "rgba(255, 250, 224, 0.72)");
+      coronaG.addColorStop(0.28, "rgba(255, 238, 178, 0.36)");
+      coronaG.addColorStop(0.62, "rgba(250, 210, 126, 0.12)");
+      coronaG.addColorStop(1, "rgba(250, 210, 126, 0)");
+      ctx.fillStyle = coronaG;
+      ctx.fillRect(sunX - outerCoronaR, sunY - outerCoronaR, outerCoronaR * 2, outerCoronaR * 2);
 
-      ctx.fillStyle = "rgba(255, 246, 210, 0.20)";
+      const sunDiskG = ctx.createRadialGradient(sunX - 12, sunY - 12, 8, sunX, sunY, 72);
+      sunDiskG.addColorStop(0, "#FFFDF2");
+      sunDiskG.addColorStop(0.7, "#FFF4CB");
+      sunDiskG.addColorStop(1, "#F9DE96");
+      ctx.fillStyle = sunDiskG;
       ctx.beginPath();
-      ctx.arc(sunX, sunY, 128 * pulse, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "rgba(255, 246, 210, 0.36)";
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 96 * pulse, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#FFF4CB";
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, 70, 0, Math.PI * 2);
+      ctx.arc(sunX, sunY, 68, 0, Math.PI * 2);
       ctx.fill();
 
-      // Far rolling ochre desert dunes
-      ctx.fillStyle = "#C78E42";
+      // Far rolling ochre desert dunes with sunlit crest highlight
+      const farDuneG = ctx.createLinearGradient(0, groundY - 195, 0, groundY + 40);
+      farDuneG.addColorStop(0, "#D39A4A");
+      farDuneG.addColorStop(1, "#BC8237");
+      ctx.fillStyle = farDuneG;
       ctx.beginPath();
       ctx.moveTo(0, groundY - 40);
       ctx.quadraticCurveTo(180, groundY - 195, 380, groundY - 105);
@@ -774,7 +849,10 @@ export function drawTanzilVectorWorld(
       ctx.fill();
 
       // Midground shaded dune ridge
-      ctx.fillStyle = "#AF7732";
+      const midDuneG = ctx.createLinearGradient(0, groundY - 140, 0, groundY + 60);
+      midDuneG.addColorStop(0, "#B87E36");
+      midDuneG.addColorStop(1, "#9B6627");
+      ctx.fillStyle = midDuneG;
       ctx.beginPath();
       ctx.moveTo(0, groundY - 78);
       ctx.quadraticCurveTo(260, groundY - 140, 520, groundY - 72);
@@ -784,54 +862,95 @@ export function drawTanzilVectorWorld(
       ctx.closePath();
       ctx.fill();
 
-      // Sunlit flat desert ground plane
+      // Sunlit desert ground plane
       const sandG = ctx.createLinearGradient(0, groundY - 45, 0, H);
-      sandG.addColorStop(0, "#D3A157");
+      sandG.addColorStop(0, "#D7A459");
       sandG.addColorStop(0.28, "#C28E45");
       sandG.addColorStop(0.62, "#875C28");
       sandG.addColorStop(1, "#3A2611");
       ctx.fillStyle = sandG;
       ctx.fillRect(0, groundY - 45, W, H - (groundY - 45));
 
-      // Dark maroon-plum Bedouin desert tent on left with woven red trim
+      // Draped Bedouin desert tent on left with graceful sloped canopy, warm sunlit rim & guy-rope
       ctx.save();
-      const tentBaseY = groundY - 16;
-      ctx.fillStyle = "#2E1A22";
+      const tentBaseY = groundY - 14;
+      // Soft ground shadow beneath tent
+      ctx.fillStyle = "rgba(58, 36, 14, 0.28)";
       ctx.beginPath();
-      ctx.moveTo(-10, tentBaseY - 155);
-      ctx.lineTo(85, tentBaseY - 178);
-      ctx.lineTo(175, tentBaseY - 162);
-      ctx.lineTo(255, tentBaseY - 176);
-      ctx.lineTo(286, tentBaseY - 146);
-      ctx.lineTo(286, tentBaseY);
+      ctx.ellipse(130, tentBaseY + 6, 165, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Main draped dark umber-plum tent canopy with gentle catenary roof sag
+      const tentG = ctx.createLinearGradient(0, tentBaseY - 175, 290, tentBaseY);
+      tentG.addColorStop(0, "#3D242B");
+      tentG.addColorStop(0.6, "#2C1820");
+      tentG.addColorStop(1, "#201117");
+      ctx.fillStyle = tentG;
+      ctx.beginPath();
+      ctx.moveTo(-10, tentBaseY - 142);
+      ctx.quadraticCurveTo(45, tentBaseY - 150, 92, tentBaseY - 178);
+      ctx.quadraticCurveTo(165, tentBaseY - 154, 236, tentBaseY - 168);
+      ctx.lineTo(292, tentBaseY - 122);
+      ctx.lineTo(272, tentBaseY);
       ctx.lineTo(-10, tentBaseY);
       ctx.closePath();
       ctx.fill();
-      // Subtle woven crimson tribal stripe along lower tent edge
-      ctx.strokeStyle = "#B8424D";
-      ctx.lineWidth = 4;
+      // Sunlit golden ridge rim highlight along right-facing tent crest
+      ctx.strokeStyle = "rgba(246, 206, 134, 0.42)";
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(8, tentBaseY - 26);
-      ctx.lineTo(268, tentBaseY - 26);
+      ctx.moveTo(92, tentBaseY - 178);
+      ctx.quadraticCurveTo(165, tentBaseY - 154, 236, tentBaseY - 168);
+      ctx.lineTo(292, tentBaseY - 122);
       ctx.stroke();
-      for (let tx = 20; tx < 260; tx += 22) {
-        ctx.fillStyle = "#B8424D";
-        ctx.fillRect(tx, tentBaseY - 40, 6, 22);
-      }
+      // Subtle woven Sadu crimson-ochre trim band along lower valance
+      ctx.fillStyle = "rgba(176, 68, 72, 0.82)";
+      ctx.fillRect(0, tentBaseY - 26, 272, 7);
+      ctx.fillStyle = "rgba(236, 196, 118, 0.55)";
+      ctx.fillRect(0, tentBaseY - 19, 272, 3);
+      // Guy-rope staked into desert sand
+      ctx.strokeStyle = "rgba(92, 62, 36, 0.65)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(290, tentBaseY - 122);
+      ctx.lineTo(334, tentBaseY + 2);
+      ctx.stroke();
       ctx.restore();
 
-      // Carved flat-vector grey stone well on right-center (matching screenshot!)
+      // Carved stone well on right-center with timber A-frame pulley & rope!
       const wellX = 810;
       const wellY = groundY - 10;
       const wellW = 190;
       const wellH = 112;
-      // Ground shadow
-      ctx.fillStyle = "rgba(58, 36, 14, 0.34)";
-      ctx.beginPath();
-      ctx.ellipse(wellX, wellY + 10, wellW * 0.62, 18, 0, 0, Math.PI * 2);
+      // Timber upright posts & crossbeam behind well rim
+      ctx.fillStyle = "#6E4728";
+      ctx.fillRect(wellX - wellW * 0.44, wellY - wellH - 96, 12, 102);
+      ctx.fillRect(wellX + wellW * 0.44 - 12, wellY - wellH - 96, 12, 102);
+      ctx.fillStyle = "#855834";
+      roundedRectPath(ctx, wellX - wellW * 0.50, wellY - wellH - 104, wellW, 14, 4);
       ctx.fill();
-      // Well cylinder body
-      ctx.fillStyle = "#8F929B";
+      // Wooden rope roller & hemp rope descending into well
+      ctx.fillStyle = "#56351C";
+      roundedRectPath(ctx, wellX - 24, wellY - wellH - 86, 48, 12, 5);
+      ctx.fill();
+      ctx.strokeStyle = "#D6B278";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(wellX, wellY - wellH - 74);
+      ctx.lineTo(wellX + Math.sin(tSec * 1.4) * 3, wellY - wellH + 4);
+      ctx.stroke();
+
+      // Ground shadow
+      ctx.fillStyle = "rgba(58, 36, 14, 0.36)";
+      ctx.beginPath();
+      ctx.ellipse(wellX, wellY + 10, wellW * 0.64, 19, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Well cylinder body with smooth warm-sunlit-to-cool-shadow cylindrical shading
+      const wellGrad = ctx.createLinearGradient(wellX - wellW / 2, wellY - wellH, wellX + wellW / 2, wellY);
+      wellGrad.addColorStop(0, "#777B85");
+      wellGrad.addColorStop(0.55, "#9498A2");
+      wellGrad.addColorStop(0.88, "#B4B1AA");
+      wellGrad.addColorStop(1, "#8A8A8E");
+      ctx.fillStyle = wellGrad;
       ctx.beginPath();
       ctx.moveTo(wellX - wellW / 2, wellY - wellH);
       ctx.lineTo(wellX + wellW / 2, wellY - wellH);
@@ -839,19 +958,9 @@ export function drawTanzilVectorWorld(
       ctx.ellipse(wellX, wellY - 10, wellW / 2, 20, 0, 0, Math.PI);
       ctx.closePath();
       ctx.fill();
-      // Right-side 2-tone flat shadow on stone well
-      ctx.fillStyle = "#767983";
-      ctx.beginPath();
-      ctx.moveTo(wellX + 8, wellY - wellH);
-      ctx.lineTo(wellX + wellW / 2, wellY - wellH);
-      ctx.lineTo(wellX + wellW / 2, wellY - 10);
-      ctx.ellipse(wellX, wellY - 10, wellW / 2, 20, 0, 0, Math.PI * 0.48);
-      ctx.lineTo(wellX + 8, wellY + 10);
-      ctx.closePath();
-      ctx.fill();
-      // Crisp carved stone brick grid lines
-      ctx.strokeStyle = "#5D606A";
-      ctx.lineWidth = 2.6;
+      // Crisp carved stone brick courses
+      ctx.strokeStyle = "rgba(68, 71, 80, 0.62)";
+      ctx.lineWidth = 2.4;
       for (let row = 1; row <= 3; row++) {
         const ry = wellY - wellH + row * 27;
         ctx.beginPath();
@@ -865,16 +974,16 @@ export function drawTanzilVectorWorld(
         ctx.lineTo(bx, wellY - 8);
         ctx.stroke();
       }
-      // Well top rim & dark water opening with subtle animated water shimmer
-      ctx.fillStyle = "#A4A7B0";
+      // Well top rim with sunlit warm bevel & dark water opening with animated shimmer
+      ctx.fillStyle = "#B5B3AC";
       ctx.beginPath();
       ctx.ellipse(wellX, wellY - wellH, wellW / 2 + 6, 22, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#1E222A";
+      ctx.fillStyle = "#1B212A";
       ctx.beginPath();
       ctx.ellipse(wellX, wellY - wellH, wellW / 2 - 14, 15, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "rgba(125, 211, 252, 0.35)";
+      ctx.strokeStyle = "rgba(147, 218, 252, 0.42)";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.ellipse(wellX, wellY - wellH + 2, 26 + Math.sin(tSec * 2.2) * 8, 5, 0, 0, Math.PI * 2);
@@ -887,106 +996,153 @@ export function drawTanzilVectorWorld(
     // =========================================================================
     case "tanzil_layered_flames": {
       const bg = ctx.createLinearGradient(0, 0, 0, H);
-      bg.addColorStop(0, "#750D07");
-      bg.addColorStop(0.45, "#A8170C");
-      bg.addColorStop(0.85, "#6E0E07");
-      bg.addColorStop(1, "#2A0604");
+      bg.addColorStop(0, "#630A05");
+      bg.addColorStop(0.45, "#9A150B");
+      bg.addColorStop(0.85, "#640D07");
+      bg.addColorStop(1, "#220503");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      // 4 crisp stylized geometric layered flame bands flickering smoothly at 30fps
-      const drawFlameLayer = (
+      // Soft volumetric incandescent heat glow behind the flame tongues
+      const heatGlow = ctx.createRadialGradient(cx, groundY - 120, 40, cx, groundY - 100, 680);
+      heatGlow.addColorStop(0, "rgba(255, 168, 42, 0.36)");
+      heatGlow.addColorStop(0.55, "rgba(218, 54, 16, 0.16)");
+      heatGlow.addColorStop(1, "rgba(120, 14, 8, 0)");
+      ctx.fillStyle = heatGlow;
+      ctx.fillRect(0, groundY - 780, W, 820);
+
+      // 4 organic billowing S-curved flame bands (cubic Bezier tongues — ZERO sharp sawtooth triangles!)
+      const drawBillowingFlameLayer = (
         baseY: number,
         peaks: number[],
-        color: string,
+        colorBot: string,
+        colorTop: string,
         speed: number,
         phaseOffset: number,
         amp: number,
       ) => {
-        ctx.fillStyle = color;
+        const maxPeak = Math.max(...peaks);
+        const fGrad = ctx.createLinearGradient(0, baseY - maxPeak - amp * 2, 0, baseY + 30);
+        fGrad.addColorStop(0, colorTop);
+        fGrad.addColorStop(1, colorBot);
+        ctx.fillStyle = fGrad;
         ctx.beginPath();
-        ctx.moveTo(-20, H);
-        ctx.lineTo(-20, baseY);
-        const step = (W + 40) / (peaks.length - 1);
-        for (let i = 0; i < peaks.length; i++) {
-          const x = -20 + i * step;
+        ctx.moveTo(-30, H);
+        ctx.lineTo(-30, baseY - peaks[0] * 0.25);
+
+        const step = (W + 60) / (peaks.length - 1);
+        for (let i = 1; i < peaks.length; i += 2) {
+          const prevX = -30 + (i - 1) * step;
+          const prevY = baseY - peaks[i - 1] * 0.26;
+          const tipBaseX = -30 + i * step;
+          const nextIdx = Math.min(peaks.length - 1, i + 1);
+          const nextX = -30 + nextIdx * step;
+          const nextY = baseY - peaks[nextIdx] * 0.26;
+
           const sway = Math.sin(tSec * speed + i * 1.35 + phaseOffset) * amp;
-          const tipLift = Math.cos(tSec * (speed * 1.18) + i * 2.1 + phaseOffset) * (amp * 1.45);
-          if (i % 2 === 1) {
-            ctx.lineTo(x + sway, baseY - peaks[i] - tipLift);
-          } else {
-            ctx.lineTo(x, baseY - peaks[i] * 0.25);
-          }
+          const sway2 = Math.sin(tSec * (speed * 1.45) + i * 2.1 + phaseOffset) * (amp * 0.45);
+          const tipLift = Math.cos(tSec * (speed * 1.18) + i * 2.0 + phaseOffset) * (amp * 1.35);
+          const tipX = tipBaseX + sway;
+          const tipY = baseY - peaks[i] - tipLift;
+
+          // Left rising S-curve belly into licking flame tip
+          ctx.bezierCurveTo(
+            prevX + step * 0.14 - sway2 * 0.5,
+            prevY - (prevY - tipY) * 0.42,
+            tipX - step * 0.34 + sway2,
+            tipY + (prevY - tipY) * 0.36,
+            tipX,
+            tipY,
+          );
+          // Right descending S-curve back down to next trough
+          ctx.bezierCurveTo(
+            tipX + step * 0.28 + sway2,
+            tipY + (nextY - tipY) * 0.38,
+            nextX - step * 0.14 - sway2 * 0.4,
+            nextY - (nextY - tipY) * 0.40,
+            nextX,
+            nextY,
+          );
         }
-        ctx.lineTo(W + 20, H);
+        ctx.lineTo(W + 30, H);
         ctx.closePath();
         ctx.fill();
       };
 
-      // Layer 1 (tallest back crimson tongues rising cleanly from groundY)
-      drawFlameLayer(
+      // Layer 1 (tallest back crimson tongues rising organically from groundY)
+      drawBillowingFlameLayer(
         groundY + 12,
-        [140, 560, 120, 680, 160, 740, 140, 650, 110, 540, 120],
-        "#C82411",
-        2.4,
+        [140, 565, 120, 680, 155, 735, 135, 645, 115, 545, 125],
+        "#A6190C",
+        "#D82C14",
+        2.3,
         0.0,
-        22,
+        24,
       );
-      // Layer 2 (fiery vermilion-orange tongues)
-      drawFlameLayer(
+      // Layer 2 (fiery vermilion-orange billowing tongues)
+      drawBillowingFlameLayer(
         groundY + 18,
-        [100, 440, 90, 550, 120, 510, 95, 590, 115, 440, 100],
-        "#E54E14",
-        3.1,
+        [100, 445, 92, 548, 118, 515, 98, 585, 112, 445, 100],
+        "#CC3810",
+        "#EE5B16",
+        3.0,
         1.1,
         20,
       );
       // Layer 3 (bright amber-orange front tongues)
-      drawFlameLayer(
+      drawBillowingFlameLayer(
         groundY + 24,
-        [80, 320, 70, 405, 95, 440, 75, 370, 85, 330, 80],
-        "#F48B1D",
-        3.8,
+        [80, 325, 72, 405, 94, 438, 76, 372, 84, 330, 80],
+        "#E56C14",
+        "#FA9B22",
+        3.7,
         2.3,
         16,
       );
-      // Layer 4 (golden-yellow inner flame peaks)
-      drawFlameLayer(
+      // Layer 4 (incandescent golden-ivory inner flame core)
+      drawBillowingFlameLayer(
         groundY + 28,
-        [50, 210, 55, 265, 65, 240, 50, 285, 60, 200, 50],
-        "#FBC238",
-        4.4,
+        [52, 215, 56, 268, 66, 245, 52, 286, 60, 205, 52],
+        "#F5A824",
+        "#FDE26C",
+        4.3,
         3.6,
         12,
       );
 
       // Rich dark volcanic floor plane cleanly below groundY so flames roar behind & sub-labels/captions pop!
       const lavaFloor = ctx.createLinearGradient(0, groundY, 0, H);
-      lavaFloor.addColorStop(0, "#3A0C08");
+      lavaFloor.addColorStop(0, "#3D0D08");
       lavaFloor.addColorStop(0.22, "#240705");
       lavaFloor.addColorStop(0.65, "#150403");
       lavaFloor.addColorStop(1, "#0B0202");
       ctx.fillStyle = lavaFloor;
       ctx.fillRect(0, groundY, W, H - groundY);
-      // Subtle warm ember reflection rim on the ground edge
-      ctx.fillStyle = "#F48B1D";
-      ctx.globalAlpha = 0.55;
-      ctx.fillRect(0, groundY, W, 5);
-      ctx.globalAlpha = 1;
+      // Soft feathered warm ember bounce on ground horizon
+      const rimGlow = ctx.createLinearGradient(0, groundY, 0, groundY + 46);
+      rimGlow.addColorStop(0, "rgba(252, 162, 42, 0.44)");
+      rimGlow.addColorStop(0.5, "rgba(220, 72, 18, 0.14)");
+      rimGlow.addColorStop(1, "rgba(220, 72, 18, 0)");
+      ctx.fillStyle = rimGlow;
+      ctx.fillRect(0, groundY, W, 46);
 
-      // Rising flat geometric golden ember sparks
-      for (let i = 0; i < 16; i++) {
-        const cycle = ((tSec * 0.42 + i / 16) % 1 + 1) % 1;
-        const ex = 80 + ((i * 197) % 920) + Math.sin(tSec * 2.5 + i) * 24;
-        const ey = groundY + 40 - cycle * 660;
-        ctx.save();
-        ctx.translate(ex, ey);
-        ctx.rotate(Math.PI / 4);
-        ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.85;
-        ctx.fillStyle = i % 2 === 0 ? "#FDE047" : "#FB923C";
-        const sz = 6 + (i % 3) * 3;
-        ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
-        ctx.restore();
+      // Rising glowing ember sparks with soft radial halos (C∞ sin^2 boundary fade)
+      for (let i = 0; i < 20; i++) {
+        const cycle = ((tSec * (0.36 + (i % 3) * 0.08) + i / 20) % 1 + 1) % 1;
+        const ex = 75 + ((i * 197) % 930) + Math.sin(tSec * 2.4 + i) * 26;
+        const ey = groundY + 30 - cycle * 690;
+        const env = Math.sin(cycle * Math.PI);
+        const alpha = env * env * 0.92;
+        if (alpha < 0.01) continue;
+        const r = 3.2 + (i % 3) * 1.4;
+        const eg = ctx.createRadialGradient(ex, ey, 0.5, ex, ey, r * 3.6);
+        eg.addColorStop(0, `rgba(255, 248, 198, ${alpha.toFixed(3)})`);
+        eg.addColorStop(0.45, `rgba(251, 146, 60, ${(alpha * 0.45).toFixed(3)})`);
+        eg.addColorStop(1, "rgba(251, 146, 60, 0)");
+        ctx.fillStyle = eg;
+        ctx.beginPath();
+        ctx.arc(ex, ey, r * 3.6, 0, Math.PI * 2);
+        ctx.fill();
       }
       break;
     }
@@ -995,36 +1151,51 @@ export function drawTanzilVectorWorld(
     // 5. TANZIL HOME DOORWAY (Matches "DUA FOR LEAVING THE HOUSE")
     // =========================================================================
     case "tanzil_home_doorway": {
-      // Warm plastered stucco exterior facade with subtle dark top overhang eaves
+      // Warm plastered stucco exterior facade with gentle architectural ambient top shading (zero muddy bar!)
       const wallGrad = ctx.createLinearGradient(0, 0, 0, groundY);
-      wallGrad.addColorStop(0, "#24221D");
-      wallGrad.addColorStop(0.14, "#3A362E");
-      wallGrad.addColorStop(0.24, "#A79A82");
-      wallGrad.addColorStop(0.76, "#B9AC93");
-      wallGrad.addColorStop(1, "#A6987F");
+      wallGrad.addColorStop(0, "#5E5546");
+      wallGrad.addColorStop(0.18, "#8F836D");
+      wallGrad.addColorStop(0.34, "#B5A88F");
+      wallGrad.addColorStop(0.80, "#BFB299");
+      wallGrad.addColorStop(1, "#A89B82");
       ctx.fillStyle = wallGrad;
       ctx.fillRect(0, 0, W, H);
 
       // Subtle architectural cornice ledge near top of stucco wall
       ctx.fillStyle = "#8C806A";
-      ctx.fillRect(0, 560, W, 16);
-      ctx.fillStyle = "#776C58";
-      ctx.fillRect(0, 576, W, 8);
+      ctx.fillRect(0, 560, W, 14);
+      ctx.fillStyle = "rgba(255, 248, 232, 0.25)";
+      ctx.fillRect(0, 558, W, 3);
+      ctx.fillStyle = "rgba(58, 50, 38, 0.28)";
+      ctx.fillRect(0, 574, W, 12);
 
-      // Centered large arched doorway frame (warm carved stone trim)
+      // Centered large arched doorway frame (recessed double-beveled carved limestone trim)
       const doorW = 365;
       const doorH = 485;
-      ctx.fillStyle = "#7D725F";
+      ctx.fillStyle = "#857965";
       ctx.beginPath();
-      ctx.moveTo(cx - doorW / 2 - 22, groundY + 6);
-      ctx.lineTo(cx - doorW / 2 - 22, groundY - doorH + 175);
-      ctx.arc(cx, groundY - doorH + 175, doorW / 2 + 22, Math.PI, 0, false);
-      ctx.lineTo(cx + doorW / 2 + 22, groundY + 6);
+      ctx.moveTo(cx - doorW / 2 - 26, groundY + 6);
+      ctx.lineTo(cx - doorW / 2 - 26, groundY - doorH + 175);
+      ctx.arc(cx, groundY - doorH + 175, doorW / 2 + 26, Math.PI, 0, false);
+      ctx.lineTo(cx + doorW / 2 + 26, groundY + 6);
       ctx.closePath();
       ctx.fill();
 
-      // Deep dark olive-charcoal interior doorway threshold
-      ctx.fillStyle = "#2E312B";
+      ctx.fillStyle = "#6F6452";
+      ctx.beginPath();
+      ctx.moveTo(cx - doorW / 2 - 11, groundY + 6);
+      ctx.lineTo(cx - doorW / 2 - 11, groundY - doorH + 175);
+      ctx.arc(cx, groundY - doorH + 175, doorW / 2 + 11, Math.PI, 0, false);
+      ctx.lineTo(cx + doorW / 2 + 11, groundY + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Deep serene interior doorway threshold with subtle warm sanctuary hall depth gradient
+      const doorIntG = ctx.createRadialGradient(cx, groundY - 220, 24, cx, groundY - 190, 280);
+      doorIntG.addColorStop(0, "#3D3A30");
+      doorIntG.addColorStop(0.55, "#2A2B25");
+      doorIntG.addColorStop(1, "#1C1E1A");
+      ctx.fillStyle = doorIntG;
       ctx.beginPath();
       ctx.moveTo(cx - doorW / 2, groundY + 6);
       ctx.lineTo(cx - doorW / 2, groundY - doorH + 175);
@@ -1034,24 +1205,40 @@ export function drawTanzilVectorWorld(
       ctx.fill();
 
       // Inner doorway subtle depth shadow band on left jamb
-      ctx.fillStyle = "#222520";
-      ctx.fillRect(cx - doorW / 2, groundY - doorH + 175, 28, doorH - 170);
+      ctx.fillStyle = "rgba(18, 20, 16, 0.55)";
+      ctx.fillRect(cx - doorW / 2, groundY - doorH + 175, 26, doorH - 170);
 
-      // Small warm wall lantern plaque on left of doorway
+      // Warm glowing wall sconce lantern on left of doorway with soft radial bloom
       const plaqueX = cx - doorW / 2 - 110;
       const plaqueY = groundY - 315;
-      ctx.fillStyle = "#6F6452";
+      const sconceGlow = ctx.createRadialGradient(plaqueX, plaqueY, 6, plaqueX, plaqueY, 76);
+      sconceGlow.addColorStop(0, "rgba(255, 236, 165, 0.44)");
+      sconceGlow.addColorStop(0.55, "rgba(244, 206, 114, 0.14)");
+      sconceGlow.addColorStop(1, "rgba(244, 206, 114, 0)");
+      ctx.fillStyle = sconceGlow;
+      ctx.beginPath();
+      ctx.arc(plaqueX, plaqueY, 76, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#6B604E";
       roundedRectPath(ctx, plaqueX - 24, plaqueY - 28, 48, 56, 6);
       ctx.fill();
-      ctx.fillStyle = "#F4D37C";
+      ctx.fillStyle = "#FCE39A";
       roundedRectPath(ctx, plaqueX - 14, plaqueY - 18, 28, 36, 4);
       ctx.fill();
 
-      // Warm arched gridded side window on the right (exact @tanzil_quran detail!)
+      // Warm arched gridded side window on the right with subtle warm stucco halo
       const winX = cx + doorW / 2 + 130;
       const winW = 148;
       const winH = 210;
       const winBotY = groundY - 135;
+      const winHalo = ctx.createRadialGradient(winX, winBotY - 95, 20, winX, winBotY - 95, 165);
+      winHalo.addColorStop(0, "rgba(255, 228, 148, 0.28)");
+      winHalo.addColorStop(0.6, "rgba(244, 202, 112, 0.10)");
+      winHalo.addColorStop(1, "rgba(244, 202, 112, 0)");
+      ctx.fillStyle = winHalo;
+      ctx.fillRect(winX - 165, winBotY - 260, 330, 330);
+
       ctx.fillStyle = "#665B48";
       ctx.beginPath();
       ctx.moveTo(winX - winW / 2 - 10, winBotY + 12);
@@ -1062,7 +1249,7 @@ export function drawTanzilVectorWorld(
       ctx.fill();
 
       const winGlow = 0.88 + Math.sin(tSec * 1.5) * 0.08;
-      ctx.fillStyle = `rgba(240, 206, 122, ${winGlow})`;
+      ctx.fillStyle = `rgba(246, 212, 128, ${winGlow})`;
       ctx.beginPath();
       ctx.moveTo(winX - winW / 2, winBotY);
       ctx.lineTo(winX - winW / 2, winBotY - winH + 74);
@@ -1119,7 +1306,11 @@ export function drawTanzilVectorWorld(
         ctx.closePath();
         ctx.fill();
       }
-      // Terracotta / stone plant pot
+      // Terracotta / stone plant pot with contact shadow
+      ctx.fillStyle = "rgba(38, 30, 22, 0.30)";
+      ctx.beginPath();
+      ctx.ellipse(plantX, plantBaseY + 2, 46, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "#8C5A40";
       ctx.beginPath();
       ctx.moveTo(plantX - 48, plantBaseY - 76);
@@ -1132,7 +1323,7 @@ export function drawTanzilVectorWorld(
       roundedRectPath(ctx, plantX - 54, plantBaseY - 88, 108, 16, 5);
       ctx.fill();
 
-      // Warm stone entryway floor extending down
+      // Warm stone entryway floor extending down with soft warm window light spill
       const floorG = ctx.createLinearGradient(0, groundY, 0, H);
       floorG.addColorStop(0, "#756C5E");
       floorG.addColorStop(0.28, "#595247");
@@ -1142,6 +1333,15 @@ export function drawTanzilVectorWorld(
       ctx.fillRect(0, groundY, W, H - groundY);
       ctx.fillStyle = "#8C8170";
       ctx.fillRect(0, groundY, W, 6);
+
+      const winFloorSpill = ctx.createRadialGradient(winX - 18, groundY + 42, 12, winX - 18, groundY + 42, 165);
+      winFloorSpill.addColorStop(0, "rgba(255, 226, 146, 0.22)");
+      winFloorSpill.addColorStop(0.6, "rgba(244, 202, 112, 0.07)");
+      winFloorSpill.addColorStop(1, "rgba(244, 202, 112, 0)");
+      ctx.fillStyle = winFloorSpill;
+      ctx.beginPath();
+      ctx.ellipse(winX - 18, groundY + 42, 165, 38, 0, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
 
@@ -1149,18 +1349,18 @@ export function drawTanzilVectorWorld(
     // 6. TANZIL TEAL COUNTER ROOM (Matches "CHECK YOUR NAILS")
     // =========================================================================
     case "tanzil_teal_counter_room": {
-      // Moody deep teal tiled/brick interior wall
+      // Moody deep teal tiled/brick interior wall with soft studio vignette
       const bg = ctx.createRadialGradient(cx, 820, 90, cx, 860, 1080);
-      bg.addColorStop(0, "#1E4B57");
-      bg.addColorStop(0.55, "#153640");
-      bg.addColorStop(1, "#0D232B");
+      bg.addColorStop(0, "#235765");
+      bg.addColorStop(0.55, "#153842");
+      bg.addColorStop(1, "#0B1E25");
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
       // Crisp brick tile grout pattern
       const tileW = 128;
       const tileH = 74;
-      ctx.strokeStyle = "rgba(8, 22, 28, 0.48)";
+      ctx.strokeStyle = "rgba(8, 22, 28, 0.44)";
       ctx.lineWidth = 3;
       for (let row = 0; row * tileH < groundY + 40; row++) {
         const y = row * tileH;
@@ -1177,23 +1377,46 @@ export function drawTanzilVectorWorld(
           ctx.lineTo(x, y + tileH);
           ctx.stroke();
 
-          // Occasional subtle lighter teal tile highlight for crisp depth
+          // Subtle lighter teal ceramic tile highlight for crisp depth
           if ((row * 7 + col * 3) % 5 === 0) {
-            ctx.fillStyle = "rgba(65, 138, 152, 0.10)";
+            ctx.fillStyle = "rgba(75, 152, 168, 0.11)";
             ctx.fillRect(x + 3, y + 3, tileW - 6, tileH - 6);
           }
         }
       }
 
-      // Clean slate tiled floor below groundY
+      // Soft warm overhead sanctuary light pool focusing subtly behind storyteller
+      const roomBreath = 0.94 + 0.06 * Math.sin(tSec * 1.6);
+      const studioSpot = ctx.createRadialGradient(cx, groundY - 260, 40, cx, groundY - 190, 480);
+      studioSpot.addColorStop(0, `rgba(176, 232, 236, ${(0.16 * roomBreath).toFixed(3)})`);
+      studioSpot.addColorStop(0.5, `rgba(74, 156, 170, ${(0.07 * roomBreath).toFixed(3)})`);
+      studioSpot.addColorStop(1, "rgba(10, 28, 34, 0)");
+      ctx.fillStyle = studioSpot;
+      ctx.fillRect(0, groundY - 720, W, 740);
+
+      // Architectural wooden/stone baseboard trim along ground horizon
+      ctx.fillStyle = "#19434F";
+      ctx.fillRect(0, groundY - 22, W, 22);
+      ctx.fillStyle = "rgba(148, 214, 224, 0.18)";
+      ctx.fillRect(0, groundY - 22, W, 3);
+
+      // Clean slate tiled floor below groundY with subtle center light reflection
       const floorG = ctx.createLinearGradient(0, groundY, 0, H);
-      floorG.addColorStop(0, "#112D36");
+      floorG.addColorStop(0, "#12303A");
       floorG.addColorStop(0.45, "#0C2128");
-      floorG.addColorStop(1, "#08151A");
+      floorG.addColorStop(1, "#071419");
       ctx.fillStyle = floorG;
       ctx.fillRect(0, groundY, W, H - groundY);
-      ctx.fillStyle = "#2A6371";
-      ctx.fillRect(0, groundY, W, 6);
+      ctx.fillStyle = "#2E6D7C";
+      ctx.fillRect(0, groundY, W, 5);
+
+      const floorGlow = ctx.createRadialGradient(cx, groundY + 12, 16, cx, groundY + 12, 240);
+      floorGlow.addColorStop(0, "rgba(140, 212, 222, 0.12)");
+      floorGlow.addColorStop(1, "rgba(140, 212, 222, 0)");
+      ctx.fillStyle = floorGlow;
+      ctx.beginPath();
+      ctx.ellipse(cx, groundY + 12, 240, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
 
@@ -1203,37 +1426,46 @@ export function drawTanzilVectorWorld(
     case "tanzil_night_masjid": {
       // Deep midnight indigo sky
       const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-      sky.addColorStop(0, "#0A1526");
+      sky.addColorStop(0, "#091324");
       sky.addColorStop(0.48, "#12243E");
       sky.addColorStop(0.85, "#1C3556");
-      sky.addColorStop(1, "#25446B");
+      sky.addColorStop(1, "#274770");
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
 
-      // Twinkling flat stars
-      for (let i = 0; i < 28; i++) {
+      // Twinkling flat stars with soft starlight glow blooms on primary stars
+      for (let i = 0; i < 32; i++) {
         const sx = 60 + ((i * 179) % 940);
         const sy = 175 + ((i * 127) % 480);
         const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 2.0 + i * 1.3));
-        drawFourPointStar(ctx, sx, sy, 3.0 + (i % 3) * 1.5, tw * 0.85, "#FFF7D6");
+        if (i % 5 === 0) {
+          const sg = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, 13);
+          sg.addColorStop(0, `rgba(255, 247, 214, ${(0.34 * tw).toFixed(3)})`);
+          sg.addColorStop(1, "rgba(255, 247, 214, 0)");
+          ctx.fillStyle = sg;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        drawFourPointStar(ctx, sx, sy, 3.0 + (i % 3) * 1.5, tw * 0.88, "#FFF7D6");
       }
 
-      // Glowing flat golden crescent moon in upper-right sky (true clean crescent path — zero cutout halo!)
+      // Glowing golden crescent moon in upper-right sky with wide unclipped volumetric moonlight aura
       const moonX = 835;
       const moonY = 535;
-      const moonHalo = ctx.createRadialGradient(moonX - 6, moonY + 4, 18, moonX, moonY, 94 + Math.sin(tSec * 1.4) * 5);
-      moonHalo.addColorStop(0, "rgba(247, 206, 94, 0.24)");
-      moonHalo.addColorStop(0.55, "rgba(247, 206, 94, 0.08)");
+      const moonR = 148 + Math.sin(tSec * 1.4) * 6;
+      const moonHalo = ctx.createRadialGradient(moonX - 6, moonY + 4, 18, moonX, moonY, moonR);
+      moonHalo.addColorStop(0, "rgba(255, 232, 146, 0.34)");
+      moonHalo.addColorStop(0.38, "rgba(247, 206, 94, 0.14)");
+      moonHalo.addColorStop(0.72, "rgba(247, 206, 94, 0.04)");
       moonHalo.addColorStop(1, "rgba(247, 206, 94, 0)");
       ctx.fillStyle = moonHalo;
-      ctx.beginPath();
-      ctx.arc(moonX, moonY, 96, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(moonX - moonR, moonY - moonR, moonR * 2, moonR * 2);
 
       ctx.save();
       ctx.translate(moonX, moonY);
       ctx.rotate(-0.35);
-      ctx.fillStyle = "#F6CC56";
+      ctx.fillStyle = "#FBE07B";
       ctx.beginPath();
       // Outer left arc of crescent
       ctx.arc(0, 0, 44, -Math.PI * 0.42, Math.PI * 0.42, true);
@@ -1260,10 +1492,12 @@ export function drawTanzilVectorWorld(
         // Right-half 2-tone flat shade
         ctx.fillStyle = "#162A43";
         ctx.fillRect(mx + 2, groundY - h, 20, h);
-        // Balcony band
+        // Balcony band with warm lantern accent
         ctx.fillStyle = "#2C4F78";
         roundedRectPath(ctx, mx - 30, groundY - h + 65, 60, 14, 4);
         ctx.fill();
+        ctx.fillStyle = "rgba(253, 224, 128, 0.42)";
+        ctx.fillRect(mx - 14, groundY - h + 58, 28, 7);
         // Pointed spire top
         ctx.fillStyle = "#234266";
         ctx.beginPath();
@@ -1279,7 +1513,7 @@ export function drawTanzilVectorWorld(
         ctx.moveTo(mx, groundY - h - 78);
         ctx.lineTo(mx, groundY - h - 104);
         ctx.stroke();
-        ctx.fillStyle = "#F6C84C";
+        ctx.fillStyle = "#FDE07A";
         ctx.beginPath();
         ctx.arc(mx, groundY - h - 108, 6, 0, Math.PI * 2);
         ctx.fill();
@@ -1287,9 +1521,13 @@ export function drawTanzilVectorWorld(
       drawMinaret(185, 420);
       drawMinaret(885, 420);
 
-      // Main Masjid Dome (striped/banded flat vector aesthetic matching screenshot!)
+      // Main Masjid Dome with subtle moonlight rim gradient
       const domeBaseY = groundY - 225;
-      ctx.fillStyle = "#234368";
+      const domeG = ctx.createLinearGradient(mCx - 195, domeBaseY - 265, mCx + 195, domeBaseY);
+      domeG.addColorStop(0, "#1D3858");
+      domeG.addColorStop(0.55, "#264972");
+      domeG.addColorStop(1, "#335F8E");
+      ctx.fillStyle = domeG;
       ctx.beginPath();
       ctx.moveTo(mCx - 195, domeBaseY);
       ctx.bezierCurveTo(mCx - 195, domeBaseY - 175, mCx - 65, domeBaseY - 235, mCx, domeBaseY - 265);
@@ -1298,8 +1536,8 @@ export function drawTanzilVectorWorld(
       ctx.fill();
 
       // Clean decorative horizontal teal bands on dome
-      ctx.strokeStyle = "#315B8A";
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = "rgba(82, 134, 184, 0.55)";
+      ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(mCx - 176, domeBaseY - 62);
       ctx.lineTo(mCx + 176, domeBaseY - 62);
@@ -1307,14 +1545,14 @@ export function drawTanzilVectorWorld(
       ctx.lineTo(mCx + 135, domeBaseY - 124);
       ctx.stroke();
 
-      // Golden crescent finial atop dome
+      // Golden crescent finial atop dome with warm glint
       ctx.strokeStyle = "#F6C84C";
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(mCx, domeBaseY - 265);
       ctx.lineTo(mCx, domeBaseY - 302);
       ctx.stroke();
-      ctx.fillStyle = "#F6C84C";
+      ctx.fillStyle = "#FDE07A";
       ctx.beginPath();
       ctx.arc(mCx, domeBaseY - 310, 12, 0.3, Math.PI * 1.85);
       ctx.fill();
@@ -1325,18 +1563,34 @@ export function drawTanzilVectorWorld(
       ctx.fillStyle = "#294C74";
       ctx.fillRect(mCx - 305, domeBaseY - 10, 610, 18);
 
-      // Illuminated golden central pointed entrance archway
-      const archGlow = 0.72 + 0.16 * Math.sin(tSec * 1.8) + voice * 0.1;
+      // Illuminated golden central pointed entrance archway + soft warm facade halo
+      const archGlow = 0.78 + 0.14 * Math.sin(tSec * 1.8) + voice * 0.08;
+      const archHalo = ctx.createRadialGradient(mCx, groundY - 96, 22, mCx, groundY - 96, 178);
+      archHalo.addColorStop(0, `rgba(255, 238, 168, ${(0.34 * archGlow).toFixed(3)})`);
+      archHalo.addColorStop(0.55, `rgba(246, 200, 92, ${(0.12 * archGlow).toFixed(3)})`);
+      archHalo.addColorStop(1, "rgba(246, 200, 92, 0)");
+      ctx.fillStyle = archHalo;
+      ctx.fillRect(mCx - 178, groundY - 274, 356, 278);
+
       const archG = ctx.createLinearGradient(mCx, groundY - 200, mCx, groundY);
-      archG.addColorStop(0, `rgba(253, 224, 122, ${clamp01(archGlow)})`);
-      archG.addColorStop(1, `rgba(244, 184, 65, ${clamp01(archGlow * 0.75)})`);
+      archG.addColorStop(0, `rgba(255, 238, 152, ${clamp01(archGlow)})`);
+      archG.addColorStop(1, `rgba(244, 186, 68, ${clamp01(archGlow * 0.80)})`);
       ctx.fillStyle = archG;
       pointedArchPath(ctx, mCx, groundY + 4, 165, 198);
       ctx.fill();
 
-      // Smaller flanking illuminated arched windows
+      // Smaller flanking illuminated arched windows with warm radial blooms
       for (const ox of [-205, 205]) {
-        ctx.fillStyle = "rgba(246, 204, 102, 0.45)";
+        const wHalo = ctx.createRadialGradient(mCx + ox, groundY - 92, 8, mCx + ox, groundY - 92, 86);
+        wHalo.addColorStop(0, "rgba(255, 230, 142, 0.28)");
+        wHalo.addColorStop(0.6, "rgba(246, 198, 92, 0.08)");
+        wHalo.addColorStop(1, "rgba(246, 198, 92, 0)");
+        ctx.fillStyle = wHalo;
+        ctx.beginPath();
+        ctx.arc(mCx + ox, groundY - 92, 86, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(250, 212, 114, 0.62)";
         pointedArchPath(ctx, mCx + ox, groundY - 36, 74, 124);
         ctx.fill();
       }
@@ -1348,18 +1602,31 @@ export function drawTanzilVectorWorld(
       floorG.addColorStop(1, "#08101C");
       ctx.fillStyle = floorG;
       ctx.fillRect(0, groundY, W, H - groundY);
-      // Warm light reflection spilled from masjid arch onto courtyard floor
-      const spillG = ctx.createLinearGradient(mCx, groundY, mCx, groundY + 115);
-      spillG.addColorStop(0, "rgba(246, 200, 92, 0.30)");
-      spillG.addColorStop(1, "rgba(246, 200, 92, 0)");
-      ctx.fillStyle = spillG;
-      ctx.beginPath();
-      ctx.moveTo(mCx - 85, groundY);
-      ctx.lineTo(mCx + 85, groundY);
-      ctx.lineTo(mCx + 155, groundY + 115);
-      ctx.lineTo(mCx - 155, groundY + 115);
-      ctx.closePath();
-      ctx.fill();
+
+      // 10-layer feathered volumetric golden light carpet spilling across courtyard marble (ZERO hard trapezoid!)
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const spillLayers = 10;
+      for (let li = 0; li < spillLayers; li++) {
+        const frac = (li + 0.5) / spillLayers;
+        const wTop = 86 * (1.22 - frac * 0.58);
+        const wBot = 215 * (1.16 - frac * 0.60);
+        const len = 148 * (0.86 + frac * 0.24);
+        const a0 = (0.030 + frac * 0.036) * archGlow;
+        const spillG = ctx.createLinearGradient(mCx, groundY, mCx, groundY + len);
+        spillG.addColorStop(0, `rgba(255, 238, 162, ${a0.toFixed(4)})`);
+        spillG.addColorStop(0.55, `rgba(246, 200, 92, ${(a0 * 0.42).toFixed(4)})`);
+        spillG.addColorStop(1, "rgba(246, 200, 92, 0)");
+        ctx.fillStyle = spillG;
+        ctx.beginPath();
+        ctx.moveTo(mCx - wTop, groundY);
+        ctx.lineTo(mCx + wTop, groundY);
+        ctx.lineTo(mCx + wBot, groundY + len);
+        ctx.lineTo(mCx - wBot, groundY + len);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
       break;
     }
 
@@ -1368,106 +1635,190 @@ export function drawTanzilVectorWorld(
     // =========================================================================
     case "tanzil_boulder_cave": {
       // Deep warm rocky cavern background
-      ctx.fillStyle = "#161310";
+      ctx.fillStyle = "#15120F";
       ctx.fillRect(0, 0, W, H);
 
-      // Circular cave opening behind the rolling boulder (warm sunlit daylight exterior!)
+      // Sculpted organic cave opening behind the rolling boulder (warm sunlit exterior!)
       const mouthX = cx + 10;
       const mouthY = groundY - 210;
-      const mouthR = 235;
-      const daylight = ctx.createRadialGradient(mouthX, mouthY - 30, 20, mouthX, mouthY, mouthR + 40);
-      daylight.addColorStop(0, "#FFF7D6");
-      daylight.addColorStop(0.55, "#F2C464");
-      daylight.addColorStop(1, "#9E6D32");
+      const mouthR = 238;
+
+      const traceCaveOpening = (rx: number, ry: number) => {
+        ctx.beginPath();
+        const pts = 24;
+        for (let i = 0; i < pts; i++) {
+          const a = (i / pts) * Math.PI * 2;
+          // Deterministic natural rock irregularity around cavern mouth
+          const jag = 1 + 0.055 * Math.sin(a * 5 + 0.7) + 0.035 * Math.cos(a * 9 - 0.4);
+          const px = mouthX + Math.cos(a) * rx * jag;
+          const py = mouthY + Math.sin(a) * ry * jag;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      };
+
+      const daylight = ctx.createRadialGradient(mouthX - 18, mouthY - 40, 20, mouthX, mouthY, mouthR + 55);
+      daylight.addColorStop(0, "#FFFBE6");
+      daylight.addColorStop(0.45, "#F9D67A");
+      daylight.addColorStop(0.82, "#C98D3B");
+      daylight.addColorStop(1, "#6E471C");
       ctx.fillStyle = daylight;
-      ctx.beginPath();
-      ctx.arc(mouthX, mouthY, mouthR, 0, Math.PI * 2);
+      traceCaveOpening(mouthR + 12, mouthR * 0.96 + 12);
       ctx.fill();
 
-      // Dramatic golden light beam pouring diagonally into the cave as boulder rolls open (C2 physical inertia!)
+      // 9-layer feathered volumetric golden sunbeam pouring diagonally into the cavern as boulder rolls open!
       const openFactor = 0.25 + 0.75 * smootherstep(p);
-      const beamG = ctx.createLinearGradient(mouthX, mouthY - 120, mouthX - 180, groundY + 140);
-      beamG.addColorStop(0, `rgba(255, 232, 150, ${0.42 * openFactor})`);
-      beamG.addColorStop(0.6, `rgba(245, 198, 92, ${0.18 * openFactor})`);
-      beamG.addColorStop(1, "rgba(245, 198, 92, 0)");
-      ctx.fillStyle = beamG;
-      ctx.beginPath();
-      ctx.moveTo(mouthX - 120 * openFactor, mouthY - 120);
-      ctx.lineTo(mouthX + 120 * openFactor, mouthY - 120);
-      ctx.lineTo(mouthX + 260, groundY + 140);
-      ctx.lineTo(mouthX - 280, groundY + 140);
-      ctx.closePath();
-      ctx.fill();
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const beamLayers = 9;
+      for (let li = 0; li < beamLayers; li++) {
+        const frac = (li + 0.5) / beamLayers;
+        const topHalf = (145 * openFactor) * (1.22 - frac * 0.72);
+        const botHalf = (290 * (0.55 + 0.45 * openFactor)) * (1.18 - frac * 0.68);
+        const aTop = (0.034 + frac * 0.042) * openFactor;
+        const beamG = ctx.createLinearGradient(mouthX, mouthY - 120, mouthX - 120, groundY + 165);
+        beamG.addColorStop(0, `rgba(255, 244, 186, ${aTop.toFixed(4)})`);
+        beamG.addColorStop(0.58, `rgba(246, 202, 98, ${(aTop * 0.45).toFixed(4)})`);
+        beamG.addColorStop(1, "rgba(245, 198, 92, 0)");
+        ctx.fillStyle = beamG;
+        ctx.beginPath();
+        ctx.moveTo(mouthX - topHalf, mouthY - 110);
+        ctx.lineTo(mouthX + topHalf, mouthY - 110);
+        ctx.lineTo(mouthX + botHalf - 30, groundY + 160);
+        ctx.lineTo(mouthX - botHalf - 95, groundY + 160);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
 
-      // Rolling faceted boulder shifting smoothly right with C2 heavy inertia as cave opens
+      // Rolling 3D-faceted monolith boulder shifting smoothly right with C2 heavy inertia & golden rim light!
       const rollShift = lerp(12, 225, smootherstep(p));
       const bCx = mouthX + rollShift;
-      const bCy = mouthY + 25;
+      const bCy = mouthY + 24;
       const bR = 205;
       ctx.save();
       ctx.translate(bCx, bCy);
       ctx.rotate(rollShift * 0.0045);
-      // Faceted rock polygon
-      ctx.fillStyle = "#5B5148";
-      ctx.beginPath();
-      const facets = 11;
+
+      const facetVerts: Array<[number, number]> = [];
+      const facets = 12;
       for (let i = 0; i < facets; i++) {
         const a = (i / facets) * Math.PI * 2;
-        const rad = bR * (0.90 + ((i * 37) % 10) * 0.015);
-        const px = Math.cos(a) * rad;
-        const py = Math.sin(a) * rad;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+        const rad = bR * (0.89 + 0.075 * Math.sin(i * 2.3 + 0.5) + 0.035 * Math.cos(i * 4.1));
+        facetVerts.push([Math.cos(a) * rad, Math.sin(a) * rad]);
       }
+
+      // Main sculpted rock gradient (sunlit warm stone facing cave light -> deep cool cavern umber on shadow side)
+      const rockG = ctx.createLinearGradient(-bR, -bR * 0.6, bR * 0.85, bR * 0.85);
+      rockG.addColorStop(0, "#8A7A68");
+      rockG.addColorStop(0.32, "#65594E");
+      rockG.addColorStop(0.72, "#423932");
+      rockG.addColorStop(1, "#2A241F");
+      ctx.fillStyle = rockG;
+      ctx.beginPath();
+      facetVerts.forEach(([vx, vy], idx) => (idx === 0 ? ctx.moveTo(vx, vy) : ctx.lineTo(vx, vy)));
       ctx.closePath();
       ctx.fill();
-      // 2-tone flat shadow facet on boulder
-      ctx.fillStyle = "#413932";
+
+      // Chiseled interior geological planes (clean low-poly rock facets instead of crude "L" line!)
+      ctx.fillStyle = "rgba(32, 26, 22, 0.34)";
       ctx.beginPath();
-      ctx.arc(28, 22, bR * 0.78, -0.5, Math.PI * 0.85);
+      ctx.moveTo(facetVerts[0][0], facetVerts[0][1]);
+      ctx.lineTo(facetVerts[2][0], facetVerts[2][1]);
+      ctx.lineTo(facetVerts[5][0], facetVerts[5][1]);
+      ctx.lineTo(18, 12);
+      ctx.lineTo(-24, -18);
       ctx.closePath();
       ctx.fill();
-      // Subtle geometric stone crack
-      ctx.strokeStyle = "#2E2823";
-      ctx.lineWidth = 4;
+
+      ctx.fillStyle = "rgba(255, 228, 168, 0.14)";
       ctx.beginPath();
-      ctx.moveTo(-45, -60);
-      ctx.lineTo(-10, -15);
-      ctx.lineTo(35, -35);
+      ctx.moveTo(facetVerts[7][0], facetVerts[7][1]);
+      ctx.lineTo(facetVerts[9][0], facetVerts[9][1]);
+      ctx.lineTo(facetVerts[10][0], facetVerts[10][1]);
+      ctx.lineTo(-32, -26);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp warm sunlit rim stroke along the light-facing edge of the boulder
+      ctx.strokeStyle = "rgba(255, 228, 158, 0.36)";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      for (let i = 6; i <= 10; i++) {
+        const [vx, vy] = facetVerts[i % facets];
+        if (i === 6) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
       ctx.stroke();
       ctx.restore();
 
-      // Sculpted dark flat-vector cave arch framing the edges of the screen
-      ctx.fillStyle = "#25201B";
+      // Sculpted organic stratified cavern rock wall framing the opening (ZERO polka-dot oval necklace!)
+      const caveWallG = ctx.createRadialGradient(mouthX, mouthY, mouthR - 10, mouthX, mouthY, 760);
+      caveWallG.addColorStop(0, "#3A322A");
+      caveWallG.addColorStop(0.28, "#28221D");
+      caveWallG.addColorStop(0.7, "#1C1814");
+      caveWallG.addColorStop(1, "#120F0C");
+      ctx.fillStyle = caveWallG;
       ctx.beginPath();
-      ctx.rect(0, 0, W, groundY + 10);
-      ctx.arc(mouthX, mouthY, mouthR + 18, 0, Math.PI * 2, true);
+      ctx.rect(0, 0, W, groundY + 12);
+      const ptsOuter = 24;
+      for (let i = ptsOuter - 1; i >= 0; i--) {
+        const a = (i / ptsOuter) * Math.PI * 2;
+        const jag = 1 + 0.055 * Math.sin(a * 5 + 0.7) + 0.035 * Math.cos(a * 9 - 0.4);
+        const px = mouthX + Math.cos(a) * (mouthR + 4) * jag;
+        const py = mouthY + Math.sin(a) * (mouthR * 0.96 + 4) * jag;
+        if (i === ptsOuter - 1) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
       ctx.fill("evenodd");
 
-      // Ring of sculpted flat-vector stones & pebbles around the cave arch (matching screenshot!)
-      const rimStones = 18;
-      for (let i = 0; i < rimStones; i++) {
-        const a = (i / rimStones) * Math.PI * 2;
-        const sx = mouthX + Math.cos(a) * (mouthR + 16);
-        const sy = mouthY + Math.sin(a) * (mouthR + 16);
-        const sr = 28 + (i % 3) * 10;
-        ctx.fillStyle = i % 2 === 0 ? "#4D443B" : "#38312A";
-        ctx.beginPath();
-        ctx.ellipse(sx, sy, sr, sr * 0.78, a, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#6E6256";
-        ctx.beginPath();
-        ctx.ellipse(sx - sr * 0.22, sy - sr * 0.18, sr * 0.36, sr * 0.25, a, 0, Math.PI * 2);
-        ctx.fill();
+      // Warm golden backlit inner rock rim tracing the sculpted organic cavern mouth
+      ctx.strokeStyle = `rgba(248, 206, 118, ${(0.34 + 0.24 * openFactor).toFixed(3)})`;
+      ctx.lineWidth = 4;
+      traceCaveOpening(mouthR + 5, mouthR * 0.96 + 5);
+      ctx.stroke();
+
+      // Subtle layered geological rock ledges & stalactite ridges on outer cavern surround
+      ctx.strokeStyle = "rgba(88, 76, 64, 0.22)";
+      ctx.lineWidth = 3;
+      for (let ring = 1; ring <= 2; ring++) {
+        traceCaveOpening(mouthR + 46 * ring, mouthR * 0.96 + 42 * ring);
+        ctx.stroke();
       }
 
-      // Rocky cavern floor plane extending downward
+      // Drifting golden dust motes floating inside the sunlight pouring through the cave mouth
+      for (let m = 0; m < 10; m++) {
+        const u = (((tSec * (0.16 + (m % 3) * 0.05) + m * 0.13) % 1) + 1) % 1;
+        const mEnv = Math.sin(u * Math.PI);
+        const mx = mouthX - 110 + (m * 39) % 220 + Math.sin(tSec * 1.2 + m * 1.9) * 26;
+        const my = mouthY - 90 + u * (groundY - mouthY + 120);
+        const ma = 0.56 * mEnv * mEnv * openFactor;
+        if (ma > 0.01) {
+          ctx.fillStyle = `rgba(255, 246, 204, ${ma.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, 2.0 + (m % 3) * 0.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Rocky cavern floor plane extending downward with warm golden sunlight spill
       const floorG = ctx.createLinearGradient(0, groundY - 8, 0, H);
-      floorG.addColorStop(0, "#332B24");
+      floorG.addColorStop(0, "#352D25");
       floorG.addColorStop(0.35, "#231D18");
       floorG.addColorStop(1, "#120F0C");
       ctx.fillStyle = floorG;
       ctx.fillRect(0, groundY - 8, W, H - (groundY - 8));
+
+      const caveFloorPool = ctx.createRadialGradient(mouthX - 35, groundY + 26, 12, mouthX - 35, groundY + 26, 240);
+      caveFloorPool.addColorStop(0, `rgba(255, 232, 152, ${(0.28 * openFactor).toFixed(3)})`);
+      caveFloorPool.addColorStop(0.55, `rgba(245, 198, 92, ${(0.10 * openFactor).toFixed(3)})`);
+      caveFloorPool.addColorStop(1, "rgba(245, 198, 92, 0)");
+      ctx.fillStyle = caveFloorPool;
+      ctx.beginPath();
+      ctx.ellipse(mouthX - 35, groundY + 26, 240, 44, 0, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
   }
@@ -2609,6 +2960,23 @@ export function drawTanzilBold2ColorHeadline(
   ctx.save();
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
+
+  // Soft unclipped elliptical contrast veil behind headline on bright desert/stucco skies (zero hard box edge!)
+  if (theme.isBrightSky && (topStr || accStr)) {
+    const scrimA = clamp01(sceneAlpha * topProg * 0.28);
+    if (scrimA > 0.005) {
+      ctx.save();
+      ctx.translate(cx, topY + 28);
+      ctx.scale(1, 0.34);
+      const scrimG = ctx.createRadialGradient(0, 0, 40, 0, 0, 450);
+      scrimG.addColorStop(0, `rgba(22, 16, 10, ${scrimA.toFixed(3)})`);
+      scrimG.addColorStop(0.52, `rgba(22, 16, 10, ${(scrimA * 0.42).toFixed(3)})`);
+      scrimG.addColorStop(1, "rgba(22, 16, 10, 0)");
+      ctx.fillStyle = scrimG;
+      ctx.fillRect(-450, -450, 900, 900);
+      ctx.restore();
+    }
+  }
 
   const drawBoldCrisp = (text: string, x: number, y: number, fillColor: string, fontSize: number, align: "left" | "center" = "center") => {
     ctx.font = `900 ${fontSize}px ${dFont}`;

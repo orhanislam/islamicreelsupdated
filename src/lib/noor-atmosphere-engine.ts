@@ -232,10 +232,23 @@ export function drawAmbientAtmosphere(
     const ma = (0.15 + 0.4 * (0.5 + 0.5 * Math.sin(tSec * (1.2 + (i % 4) * 0.35) + i * 1.9))) * edgeFade;
     if (ma < 0.004) continue;
 
-    ctx.fillStyle = hexAlpha(moteCol, ma);
-    ctx.beginPath();
-    ctx.arc(mx, my, mr, 0, Math.PI * 2);
-    ctx.fill();
+    if (mr >= 1.8) {
+      // Near-field 35mm optical soft bokeh halo around larger light-shaft dust motes
+      const haloR = mr * 3.1;
+      const mg = ctx.createRadialGradient(mx, my, mr * 0.25, mx, my, haloR);
+      mg.addColorStop(0, hexAlpha(moteCol, ma));
+      mg.addColorStop(0.42, hexAlpha(moteCol, ma * 0.36));
+      mg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(mx, my, haloR, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = hexAlpha(moteCol, ma);
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // b) Low drifting ground fog (wrapSpan exceeds 2 * 480px horizontal radius + sine envelope = 0% wrap pop!)
@@ -306,70 +319,78 @@ export function drawAmbientAtmosphere(
 
     const drawCornerClump = (cxPos: number, cyPos: number, size: number, side: -1 | 1, idx: number) => {
       const sway =
-        Math.sin(tSec * 0.9 + idx * 1.3 + side) * 4 +
-        Math.sin(tSec * 2.15 + idx * 2.0) * 1.25;
+        Math.sin(tSec * 0.9 + idx * 1.3 + side) * 3.5 +
+        Math.sin(tSec * 2.15 + idx * 2.0) * 1.1;
       const drawAtX = cxPos + sway;
-      const haloR = size * 1.48;
+      const haloR = size * 1.25;
 
       // Soft defocused outer halo first (clamped bounding quad for Skia speed)
-      const hGrad = ctx.createRadialGradient(drawAtX, cyPos, size * 0.2, drawAtX, cyPos, haloR);
-      hGrad.addColorStop(0, hexAlpha(coreColor, 0.35));
+      const hGrad = ctx.createRadialGradient(drawAtX, cyPos, size * 0.18, drawAtX, cyPos, haloR);
+      hGrad.addColorStop(0, hexAlpha(coreColor, 0.32));
       hGrad.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = hGrad;
       ctx.fillRect(drawAtX - haloR, cyPos - haloR, haloR * 2, haloR * 2);
 
       // Solid silhouette core
-      ctx.fillStyle = hexAlpha(coreColor, 0.85);
-      ctx.strokeStyle = hexAlpha(coreColor, 0.85);
+      ctx.fillStyle = hexAlpha(coreColor, 0.86);
+      ctx.strokeStyle = hexAlpha(coreColor, 0.86);
 
       if (cornerShape === "dune_grass") {
         ctx.lineCap = "round";
         for (let b = 0; b < 5; b++) {
-          const bx = drawAtX + (b - 2) * (size * 0.16);
-          const bladeFlutter = Math.sin(tSec * 2.5 + idx * 1.1 + b * 0.85) * 2.6;
-          const tipX = bx + side * (size * 0.22) + sway * 1.2 + bladeFlutter;
-          const tipY = cyPos - size * (0.95 + (b % 3) * 0.22);
-          ctx.lineWidth = 5 + (b % 2) * 2.5;
+          const bx = drawAtX + (b - 2) * (size * 0.14);
+          const bladeFlutter = Math.sin(tSec * 2.5 + idx * 1.1 + b * 0.85) * 2.4;
+          const tipX = bx - side * (size * 0.18) + sway * 1.1 + bladeFlutter;
+          const tipY = cyPos - size * (0.88 + (b % 3) * 0.20);
+          ctx.lineWidth = 4.6 + (b % 2) * 2.2;
           ctx.beginPath();
           ctx.moveTo(bx, cyPos + size * 0.45);
-          ctx.quadraticCurveTo(bx + side * 6 + bladeFlutter * 0.35, cyPos - size * 0.4, tipX, tipY);
+          ctx.quadraticCurveTo(bx - side * 5 + bladeFlutter * 0.35, cyPos - size * 0.38, tipX, tipY);
           ctx.stroke();
         }
       } else if (cornerShape === "angular_rock") {
         ctx.beginPath();
-        ctx.moveTo(drawAtX - size * 0.72, cyPos + size * 0.55);
-        ctx.lineTo(drawAtX - size * 0.52, cyPos - size * 0.42);
-        ctx.lineTo(drawAtX - size * 0.08, cyPos - size * 0.78);
-        ctx.lineTo(drawAtX + size * 0.48, cyPos - size * 0.35);
-        ctx.lineTo(drawAtX + size * 0.68, cyPos + size * 0.55);
+        ctx.moveTo(drawAtX - size * 0.65, cyPos + size * 0.55);
+        ctx.lineTo(drawAtX - size * 0.48, cyPos - size * 0.38);
+        ctx.lineTo(drawAtX - size * 0.08, cyPos - size * 0.72);
+        ctx.lineTo(drawAtX + size * 0.42, cyPos - size * 0.32);
+        ctx.lineTo(drawAtX + size * 0.60, cyPos + size * 0.55);
         ctx.closePath();
         ctx.fill();
       } else {
-        // Rounded layered foliage blobs
-        for (let l = 0; l < 3; l++) {
-          const lxOff = (l - 1) * size * 0.36;
-          const lyOff = l === 1 ? -size * 0.28 : 0;
+        // Organic tapered botanical olive/cypress leaf sprays arching gently inward (replaces 3 flat circles!)
+        const inward = -side; // +1 for left corner arching right, -1 for right corner arching left
+        for (let l = 0; l < 5; l++) {
+          const frac = l / 4;
+          const ang = -Math.PI * 0.5 + inward * (0.18 + frac * 0.68) + Math.sin(tSec * 1.7 + idx + l * 0.9) * 0.035;
+          const len = size * (0.85 + (l % 2) * 0.22);
+          const ox = drawAtX;
+          const oy = cyPos + size * 0.34;
+          const ex = ox + Math.cos(ang) * len;
+          const ey = oy + Math.sin(ang) * len;
+          const mx = (ox + ex) * 0.5;
+          const my = (oy + ey) * 0.5;
+          const nx = -(ey - oy) * 0.22;
+          const ny = (ex - ox) * 0.22;
           ctx.beginPath();
-          ctx.arc(drawAtX + lxOff, cyPos + lyOff, size * (l === 1 ? 0.56 : 0.44), 0, Math.PI * 2);
+          ctx.moveTo(ox, oy);
+          ctx.quadraticCurveTo(mx + nx, my + ny, ex, ey);
+          ctx.quadraticCurveTo(mx - nx, my - ny, ox, oy);
+          ctx.closePath();
           ctx.fill();
         }
       }
     };
 
-    // Clip strictly to bottom outer corner bands (`x < 170` or `x > 910`, `y in 1480..1920`)
+    // Positioned cleanly inside bottom outer corners (`x < 170` or `x > 910`, `y in 1520..1920`) without harsh clip slicing!
     const cornerSpecs = [
-      { bx: 38, by: 1620, size: 78 },
-      { bx: 94, by: 1745, size: 70 },
-      { bx: 48, by: 1855, size: 84 },
+      { bx: 30, by: 1645, size: 62 },
+      { bx: 64, by: 1765, size: 58 },
+      { bx: 36, by: 1870, size: 68 },
     ];
-    const parShift = -camPanX * 1.45;
+    const parShift = Math.max(-18, Math.min(18, -camPanX * 0.95));
 
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 1480, 170, 440);
-    ctx.rect(910, 1480, 170, 440);
-    ctx.clip();
-
     for (let i = 0; i < cornerSpecs.length; i++) {
       const sp = cornerSpecs[i];
       drawCornerClump(sp.bx + parShift, sp.by, sp.size, -1, i);
