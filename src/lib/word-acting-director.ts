@@ -68,6 +68,9 @@ export type ActorBeatKind =
   | "carve_cedar_act"
   | "tend_fountain_act"
   | "present_parcel_act"
+  | "pour_zamzam_cup_act"
+  | "align_qibla_compass_act"
+  | "carve_minbar_cedar_act"
   | "carve_lattice_act"
   | "pour_oil_cruet_act"
   | "unfurl_kufic_scroll_act";
@@ -124,6 +127,9 @@ export type StageEventKind =
   | "cedar_lattice_gold_dust"
   | "shadirvan_ripple_mist"
   | "sadaqah_ribbon_barakah"
+  | "zamzam_crystal_arc_ripples"
+  | "qibla_compass_meridian_arcs"
+  | "minbar_cedar_golden_motifs"
   | "mashrabiya_sunbeam_grid"
   | "sanctuary_lamp_oil_gleam"
   | "kufic_parchment_gold_ribbon";
@@ -551,6 +557,24 @@ const ACTING_RULES: VerbActingRule[] = [
     actorKind: "unfurl_kufic_scroll_act",
     stageKind: "kufic_parchment_gold_ribbon",
     priority: 10,
+  },
+  {
+    re: /^(земзем|бокал.*вод|меден.*бокал|кристал.*вод)/iu,
+    actorKind: "pour_zamzam_cup_act",
+    stageKind: "zamzam_crystal_arc_ripples",
+    priority: 11,
+  },
+  {
+    re: /^(пиедестал|меридиан|компас.*кибл|настрой.*кибл)/iu,
+    actorKind: "align_qibla_compass_act",
+    stageKind: "qibla_compass_meridian_arcs",
+    priority: 11,
+  },
+  {
+    re: /^(минбар|кедър.*резб|резб.*дърв|издълб.*орнамент)/iu,
+    actorKind: "carve_minbar_cedar_act",
+    stageKind: "minbar_cedar_golden_motifs",
+    priority: 11,
   },
   {
     re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,

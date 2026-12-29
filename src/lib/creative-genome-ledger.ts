@@ -81,6 +81,8 @@ export type DawahLightingMoodId =
   | "kairouan_lantern_amber_isha"
   | "fez_cedar_courtyard_duha"
   | "medina_shadirvan_silver_fajr"
+  | "fez_blue_zellige_fajr_mist"
+  | "samarkand_amber_mihrab_dusk"
   | "samarkand_amber_mashrabiya_asr"
   | "andalus_fountain_fajr_sapphire";
 
@@ -187,6 +189,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "kairouan_lantern_amber_isha",
   "fez_cedar_courtyard_duha",
   "medina_shadirvan_silver_fajr",
+  "fez_blue_zellige_fajr_mist",
+  "samarkand_amber_mihrab_dusk",
   "samarkand_amber_mashrabiya_asr",
   "andalus_fountain_fajr_sapphire",
 ] as const;
@@ -1471,6 +1475,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.32,
     warmthShift: -0.18,
   },
+  fez_blue_zellige_fajr_mist: {
+    id: "fez_blue_zellige_fajr_mist",
+    labelBg: "Фес Лазурен Зелидж & Утринна Мъгла",
+    skyTopTint: "#0B1E3D",
+    skyBottomTint: "#3B7496",
+    accentGlow: "#E8F6FF",
+    shadowTint: "#061124",
+    fogColor: "rgba(168, 218, 240, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.26,
+    warmthShift: -0.24,
+  },
+  samarkand_amber_mihrab_dusk: {
+    id: "samarkand_amber_mihrab_dusk",
+    labelBg: "Самарканд Кехлибарен Михраб & Здрач",
+    skyTopTint: "#161B38",
+    skyBottomTint: "#C9893E",
+    accentGlow: "#FFE29A",
+    shadowTint: "#0C1022",
+    fogColor: "rgba(228, 172, 92, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.31,
+    warmthShift: 0.44,
+  },
   samarkand_amber_mashrabiya_asr: {
     id: "samarkand_amber_mashrabiya_asr",
     labelBg: "Самарканд — Кехлибарен Асир през Машрабия",
@@ -1725,6 +1755,9 @@ export type CinemaTransitionId =
   | "muqarnas_starburst_aperture"
   | "shadirvan_ripple_curtain_dissolve"
   | "cedar_lattice_shutter_reveal"
+  | "zamzam_ripple_caustic_iris"
+  | "minbar_geometric_lattice_curtain"
+  | "mihrab_crescent_sweep_veil"
   | "mashrabiya_sunbeam_prism_wipe"
   | "sabil_water_veil_ripple_iris"
   | "kufic_scroll_gold_unfurl_curtain";
@@ -1834,6 +1867,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "muqarnas_starburst_aperture",
   "shadirvan_ripple_curtain_dissolve",
   "cedar_lattice_shutter_reveal",
+  "zamzam_ripple_caustic_iris",
+  "minbar_geometric_lattice_curtain",
+  "mihrab_crescent_sweep_veil",
   "mashrabiya_sunbeam_prism_wipe",
   "sabil_water_veil_ripple_iris",
   "kufic_scroll_gold_unfurl_curtain",

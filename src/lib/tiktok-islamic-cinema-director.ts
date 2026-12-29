@@ -1947,7 +1947,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "carve_cedar_lattice_arch"
                       : /(налив.*маслин.*кандил|медн.*кана.*масл|масл.*светилник)/iu.test(cl.text)
                         ? "fill_sanctuary_oil_cruet"
-                        : /(шадраван|осмоъгъл.*фонтан|чист.*вода.*двор)/iu.test(cl.text)
+                        : /(разгън.*знам|михраб.*платн|арк.*знам)/iu.test(cl.text)
+                      ? "unfurl_sanctuary_geometric_banner"
+                      : /(шадраван|осмоъгъл.*фонтан|чист.*вода.*двор)/iu.test(cl.text)
                       ? "tend_marble_shadirvan_water"
                       : /(разстел.*саф|саф.*килим|килим.*редиц)/iu.test(cl.text)
                         ? "unroll_mosque_saff_runner"
@@ -1973,7 +1975,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(шафран.*чай|самовар.*гост|гостоприем.*чай)/iu.test(cl.text)
+                      ? /(компас.*кибл|мрамор.*кибл|настрой.*компас)/iu.test(cl.text)
+                        ? "align_marble_qibla_compass"
+                        : /(шафран.*чай|самовар.*гост|гостоприем.*чай)/iu.test(cl.text)
                         ? "pour_saffron_hospitality_tea"
                         : /(водн.*фенер|басейн.*фенер|плава.*светилник)/iu.test(cl.text)
                           ? "lower_water_basin_lantern"
@@ -2005,7 +2009,11 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         : matched.sceneId === "scene_warm_home_hearth_mercy"
                           ? /(сабил|кожен.*мях|мях.*вода)/iu.test(cl.text)
                             ? "hang_sabil_water_skin"
-                            : /(сподел.*хляб|топъл\s+хляб|подай.*хляб|двама.*хляб)/iu.test(cl.text)
+                            : /(подай.*земзем|двама.*земзем|сподел.*земзем)/iu.test(cl.text)
+                            ? "two_brothers_pass_zamzam_cup"
+                            : /(налей.*земзем|меден.*бокал.*земзем|земзем.*ибрик)/iu.test(cl.text)
+                              ? "pour_zamzam_copper_ewer_cup"
+                              : /(сподел.*хляб|топъл\s+хляб|подай.*хляб|двама.*хляб)/iu.test(cl.text)
                             ? "two_brothers_share_warm_bread"
                             : /(цистерн|дъждовн.*ведро|макар.*ведро)/iu.test(cl.text)
                               ? "hoist_cistern_water_bucket"

@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "sabil_water_veil_ripple_iris" ||
     transition === "kufic_scroll_gold_unfurl_curtain"
   ) {
-    base = 0.64; // 38 intermediate frames @ 60fps for Pass 17 mashrabiya sunbeam prism, sabil water ripple & kufic scroll unfurl
+    base = 0.64; // 38 intermediate frames @ 60fps for Pass 19 mashrabiya sunbeam prism, sabil water ripple & kufic scroll unfurl
+  } else if (
+    transition === "zamzam_ripple_caustic_iris" ||
+    transition === "minbar_geometric_lattice_curtain" ||
+    transition === "mihrab_crescent_sweep_veil"
+  ) {
+    base = 0.63; // 38 intermediate frames @ 60fps for Pass 16/17 Zamzam caustic iris, Minbar lattice & crescent veil sweeps
   } else if (
     transition === "mihrab_brass_filigree_iris" ||
     transition === "pool_ripple_concentric_dissolve" ||

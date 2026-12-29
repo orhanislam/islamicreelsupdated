@@ -377,6 +377,16 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     <boxGeometry args={[0.46, 0.12, 0.46]} />
                     <meshStandardMaterial color="#F2C44E" roughness={0.25} metalness={0.82} />
                   </mesh>
+                  {/* Pass 16: Glowing brass marble-column sconce lantern with warm flicker */}
+                  <mesh position={[cx < 0 ? 0.24 : -0.24, 1.92, 0]}>
+                    <cylinderGeometry args={[0.065, 0.045, 0.20, 8]} />
+                    <meshStandardMaterial
+                      color="#FFF5D4"
+                      emissive="#F6C863"
+                      emissiveIntensity={1.15 * warmFlicker}
+                      roughness={0.22}
+                    />
+                  </mesh>
                 </group>
               )),
             )}
