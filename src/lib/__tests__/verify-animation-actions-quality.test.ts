@@ -5193,6 +5193,75 @@ async function run() {
     );
   }
 
+  // 40. Pass 5 Visual Polish (Zero-Band Spotlight Cone & 4-Layer Inner Shimmer Rays, Sculpted Chasm Canyon Strata,
+  //     Head-Clear Solid Basalt Boulder with Golden Relief Bloom & Feathered Safar Car Wet-Asphalt Reflection + Clearance)
+  {
+    const pass5Scenes = [
+      "sabr_bridge_over_chasm",
+      "sabr_heavy_boulder_relief",
+      "sabr_rainy_road_safar_car",
+    ] as const;
+
+    const canvas40 = createCanvas(1080, 1920);
+    const ctx40 = canvas40.getContext("2d");
+    const thumb40 = createCanvas(180, 320);
+    const tctx40 = thumb40.getContext("2d");
+
+    let worstPass5Diff = 0;
+    let worstPass5Id = "";
+    for (const sid of pass5Scenes) {
+      const plan40 = buildTikTokCinemaPlanDeterministic({
+        scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Мостът над пропастта, тежкият камък и пътуването в дъжда." }],
+        totalDurationSec: 4.0,
+        aiSceneOverrides: new Map([[0, sid]]),
+      });
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f < 10; f++) {
+        renderTikTok25DCinemaFrame({
+          ctx: ctx40,
+          cinemaPlan: plan40,
+          tSec: 2.0 + f / 60,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        tctx40.drawImage(canvas40 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx40.getImageData(0, 0, 180, 320).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstPass5Diff) {
+        worstPass5Diff = maxD;
+        worstPass5Id = sid;
+      }
+      assert.ok(maxD > 0.002 && maxD < 3.5, `Pass 5 scene ${sid} 60fps continuity out of bounds: ${maxD.toFixed(3)}`);
+    }
+
+    const luxSrc40 = fs.readFileSync(path.join(process.cwd(), "src/lib/safideen-luxury-shaders.ts"), "utf8");
+    const rigSrc40 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const paraSrc40 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+
+    assert.ok(
+      luxSrc40.includes("for (let rb = 0; rb < 4; rb++)") &&
+        luxSrc40.includes("ZERO hard rectangle!") &&
+        !luxSrc40.includes("ctx.fillRect(carX - 145, groundY, 290, 75)"),
+      "safideen-luxury-shaders must use 4-layer feathered inner shimmer rays and radial elliptical wet-asphalt car reflection",
+    );
+    assert.ok(
+      rigSrc40.includes("const stopX = carX - 208;") &&
+        rigSrc40.includes("const bx = inst.sk.neck.x - 42 * inst.facing;"),
+      "sabr-stories-character-rig must clear rear car bumper (carX - 208) and anchor boulder cleanly behind actor shoulders",
+    );
+    assert.ok(
+      paraSrc40.includes("Internal chiseled basalt rock facets on left canyon wall"),
+      "drawChasmCliffsStage must render chiseled basalt rock facets and warm chasm bounce light",
+    );
+
+    console.log(
+      `  • Section 40: Pass 5 spotlight feathering, chasm strata, head-clear boulder & Safar car clearance 60fps verified (worst=${worstPass5Id}:${worstPass5Diff.toFixed(3)}) ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }

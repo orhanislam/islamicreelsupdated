@@ -159,32 +159,49 @@ export function drawSafiVelvetAtmosphereAndSpotlight(
     const coneBotY = gy + 145;
     const isCrimson = mode === "warning_crimson";
 
+    // Soft wide radial atmospheric scatter halo at apex so 12 volumetric cone layers fuse with ZERO diagonal step bands!
+    const apexGlow = ctx.createRadialGradient(lx, ly + 120, 12, lx, ly + 220, spreadBot * 1.15);
+    apexGlow.addColorStop(
+      0,
+      isCrimson ? "rgba(254, 180, 155, 0.14)" : "rgba(255, 248, 218, 0.14)",
+    );
+    apexGlow.addColorStop(
+      0.48,
+      isCrimson ? "rgba(217, 119, 6, 0.05)" : "rgba(232, 186, 82, 0.055)",
+    );
+    apexGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = apexGlow;
+    ctx.beginPath();
+    ctx.arc(lx, ly + 220, spreadBot * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
     // 12-layer continuous Gaussian-weighted volumetric cone (eliminates ALL stepped polygon bands!)
     const coneSteps = 12;
     for (let li = 0; li < coneSteps; li++) {
       const f = li / (coneSteps - 1); // 0 = widest outer scatter, 1 = tight bright core
-      const spreadMul = 1.44 - f * 1.06; // 1.44 -> 0.38
-      const topHalfW = 24 - f * 20.5; // 24 -> 3.5
+      const spreadMul = 1.48 - Math.pow(f, 0.88) * 1.12; // smooth non-linear falloff 1.48 -> 0.36
+      const topHalfW = 28 - f * 23; // 28 -> 5
       const botY = coneBotY + (1 - f) * 34 - f * 18;
       const halfBot = spreadBot * spreadMul;
-      const peakAlpha = 0.022 + f * 0.036;
-      const midAlpha = 0.011 + f * 0.015;
+      const gauss = Math.exp(-Math.pow((1 - f) * 1.65, 2));
+      const peakAlpha = 0.014 + gauss * 0.032;
+      const midAlpha = 0.007 + gauss * 0.015;
 
       const g = ctx.createLinearGradient(lx, ly, lx, botY);
       if (isCrimson) {
         const hi = f > 0.6 ? "254, 175, 150" : "220, 68, 56";
         g.addColorStop(0, "rgba(0,0,0,0)");
-        g.addColorStop(0.14, `rgba(${hi}, ${(peakAlpha * 0.72).toFixed(4)})`);
-        g.addColorStop(0.28, `rgba(${hi}, ${peakAlpha.toFixed(4)})`);
-        g.addColorStop(0.62, `rgba(217, 119, 6, ${midAlpha.toFixed(4)})`);
+        g.addColorStop(0.16, `rgba(${hi}, ${(peakAlpha * 0.68).toFixed(4)})`);
+        g.addColorStop(0.32, `rgba(${hi}, ${peakAlpha.toFixed(4)})`);
+        g.addColorStop(0.64, `rgba(217, 119, 6, ${midAlpha.toFixed(4)})`);
         g.addColorStop(0.88, `rgba(217, 119, 6, ${(midAlpha * 0.25).toFixed(4)})`);
         g.addColorStop(1, "rgba(0,0,0,0)");
       } else {
         const hi = f > 0.6 ? "255, 251, 228" : "255, 241, 194";
         g.addColorStop(0, "rgba(0,0,0,0)");
-        g.addColorStop(0.14, `rgba(${hi}, ${(peakAlpha * 0.74).toFixed(4)})`);
-        g.addColorStop(0.28, `rgba(${hi}, ${peakAlpha.toFixed(4)})`);
-        g.addColorStop(0.62, `rgba(232, 186, 82, ${midAlpha.toFixed(4)})`);
+        g.addColorStop(0.16, `rgba(${hi}, ${(peakAlpha * 0.70).toFixed(4)})`);
+        g.addColorStop(0.32, `rgba(${hi}, ${peakAlpha.toFixed(4)})`);
+        g.addColorStop(0.64, `rgba(232, 186, 82, ${midAlpha.toFixed(4)})`);
         g.addColorStop(0.88, `rgba(232, 186, 82, ${(midAlpha * 0.22).toFixed(4)})`);
         g.addColorStop(1, "rgba(0,0,0,0)");
       }
@@ -198,25 +215,30 @@ export function drawSafiVelvetAtmosphereAndSpotlight(
       ctx.fill();
     }
 
-    // Subtle organic breathing god-ray shimmer streaks inside the cone (C∞ smooth sine oscillation)
+    // Subtle organic breathing god-ray shimmer streaks inside the cone (4-layer Gaussian lateral feathering -> ZERO crisp triangle seams!)
     for (let r = 0; r < 3; r++) {
       const rayOffset = (r - 1) * 0.24 + Math.sin(opts.tSec * (0.42 + r * 0.11) + r * 2.1) * 0.05;
-      const rayHalfBot = spreadBot * 0.16;
+      const rayHalfBot = spreadBot * 0.18;
       const rayCenterBot = lx + spreadBot * rayOffset;
-      const rayAlpha = 0.042 + 0.018 * (0.5 + 0.5 * Math.sin(opts.tSec * 0.85 + r * 1.9));
-      const rg = ctx.createLinearGradient(lx, ly, rayCenterBot, gy + 85);
-      rg.addColorStop(0, "rgba(0,0,0,0)");
-      rg.addColorStop(0.22, isCrimson ? `rgba(254, 190, 165, ${rayAlpha.toFixed(4)})` : `rgba(255, 250, 224, ${rayAlpha.toFixed(4)})`);
-      rg.addColorStop(0.72, isCrimson ? `rgba(239, 110, 82, ${(rayAlpha * 0.35).toFixed(4)})` : `rgba(244, 206, 118, ${(rayAlpha * 0.35).toFixed(4)})`);
-      rg.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = rg;
-      ctx.beginPath();
-      ctx.moveTo(lx - 2, ly);
-      ctx.lineTo(lx + 2, ly);
-      ctx.lineTo(rayCenterBot + rayHalfBot, gy + 85);
-      ctx.lineTo(rayCenterBot - rayHalfBot, gy + 85);
-      ctx.closePath();
-      ctx.fill();
+      const baseRayAlpha = 0.036 + 0.014 * (0.5 + 0.5 * Math.sin(opts.tSec * 0.85 + r * 1.9));
+      for (let rb = 0; rb < 4; rb++) {
+        const u = rb / 3;
+        const wMul = 1.45 - u * 0.95;
+        const ra = baseRayAlpha * (0.18 + 0.26 * u);
+        const rg = ctx.createLinearGradient(lx, ly, rayCenterBot, gy + 85);
+        rg.addColorStop(0, "rgba(0,0,0,0)");
+        rg.addColorStop(0.24, isCrimson ? `rgba(254, 190, 165, ${ra.toFixed(4)})` : `rgba(255, 250, 224, ${ra.toFixed(4)})`);
+        rg.addColorStop(0.72, isCrimson ? `rgba(239, 110, 82, ${(ra * 0.35).toFixed(4)})` : `rgba(244, 206, 118, ${(ra * 0.35).toFixed(4)})`);
+        rg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.moveTo(lx - 4 * wMul, ly);
+        ctx.lineTo(lx + 4 * wMul, ly);
+        ctx.lineTo(rayCenterBot + rayHalfBot * wMul, gy + 85);
+        ctx.lineTo(rayCenterBot - rayHalfBot * wMul, gy + 85);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
 
     // Multi-stop elliptical light pool cast onto floor at `gy`
@@ -2602,12 +2624,29 @@ export function drawSabrSafarCarAndWetRoad(
     ctx.restore();
   }
 
-  // Soft wet-asphalt reflection underneath the car + subtle ruby tail-light reflection
-  const carRef = ctx.createLinearGradient(carX, groundY, carX, groundY + 75);
-  carRef.addColorStop(0, "rgba(226, 232, 240, 0.22)");
-  carRef.addColorStop(1, "rgba(226, 232, 240, 0)");
+  // Soft feathered elliptical wet-asphalt reflection & grounded undercarriage shadow under the car (ZERO hard rectangle!)
+  ctx.save();
+  ctx.translate(carX, groundY + 26);
+  ctx.scale(1, 0.28);
+  const carRef = ctx.createRadialGradient(0, -18, 22, 0, 0, 178);
+  carRef.addColorStop(0, "rgba(186, 204, 228, 0.18)");
+  carRef.addColorStop(0.55, "rgba(148, 172, 204, 0.08)");
+  carRef.addColorStop(1, "rgba(148, 172, 204, 0)");
   ctx.fillStyle = carRef;
-  ctx.fillRect(carX - 145, groundY, 290, 75);
+  ctx.beginPath();
+  ctx.arc(0, 0, 178, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Grounded dark undercarriage contact AO shadow beneath sedan chassis & tires
+  const carAo = ctx.createRadialGradient(carX, groundY + 2, 18, carX, groundY + 2, 168);
+  carAo.addColorStop(0, "rgba(2, 5, 12, 0.72)");
+  carAo.addColorStop(0.68, "rgba(2, 5, 12, 0.34)");
+  carAo.addColorStop(1, "rgba(2, 5, 12, 0)");
+  ctx.fillStyle = carAo;
+  ctx.beginPath();
+  ctx.ellipse(carX, groundY + 2, 168, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
 
   const tailX = carX - 158;
   const tailY = groundY - 56;
@@ -2622,13 +2661,18 @@ export function drawSabrSafarCarAndWetRoad(
   ctx.arc(tailX, tailY, 44, 0, Math.PI * 2);
   ctx.fill();
 
-  const tailRef = ctx.createLinearGradient(tailX, groundY, tailX, groundY + 68);
-  tailRef.addColorStop(0, "rgba(239, 68, 68, 0.24)");
-  tailRef.addColorStop(1, "rgba(239, 68, 68, 0)");
+  ctx.save();
+  ctx.translate(tailX - 6, groundY + 24);
+  ctx.scale(1, 1.35);
+  const tailRef = ctx.createRadialGradient(0, -4, 2, 0, 0, 28);
+  tailRef.addColorStop(0, "rgba(248, 113, 113, 0.28)");
+  tailRef.addColorStop(0.55, "rgba(220, 38, 38, 0.11)");
+  tailRef.addColorStop(1, "rgba(220, 38, 38, 0)");
   ctx.fillStyle = tailRef;
   ctx.beginPath();
-  ctx.ellipse(tailX - 6, groundY + 22, 22, 30, 0, 0, Math.PI * 2);
+  ctx.arc(0, 0, 28, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
   ctx.restore();
 
   // Realistic nocturnal rain-slicked silver-pearl sedan (`scale = 1.24x`) resting on `groundY`

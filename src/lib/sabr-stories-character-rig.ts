@@ -1237,10 +1237,10 @@ export function computeChoreographySkeletons(
   if (choreography === "walk_in_rain_safar_dua") {
     const effScale = scale * 1.05;
     const carX = params.extraState?.carX ?? cx + 105;
-    const stopX = carX - 165;
+    const stopX = carX - 208;
     const loco = sampleLocomotion(
       [
-        { p: 0.0, x: cx - 235 },
+        { p: 0.0, x: cx - 265 },
         { p: 0.62, x: stopX },
         { p: 1.0, x: stopX },
       ],
@@ -2460,22 +2460,23 @@ export function renderSabrSafiChoreography(params: {
     ctx.restore();
   }
 
-  if (choreography === "walk_hunched_boulder_to_free" && p < 0.62) {
-    const dissolve = smoothstep(clamp01((p - 0.48) / 0.14));
-    const bx = inst.sk.neck.x - 18 * inst.facing;
-    const by = inst.sk.neck.y - 36;
-    const br = 44 * (1 + dissolve * 0.22);
+  if (choreography === "walk_hunched_boulder_to_free" && p < 0.64) {
+    const dissolve = smoothstep(clamp01((p - 0.50) / 0.14));
+    // Anchor boulder cleanly on hunched upper back/shoulders (completely clear of head silhouette!)
+    const bx = inst.sk.neck.x - 42 * inst.facing;
+    const by = inst.sk.neck.y - 22 - dissolve * 18;
+    const br = 46 * (1 - dissolve * 0.12);
     ctx.save();
-    ctx.globalAlpha = 1 - dissolve;
+    ctx.globalAlpha = 1 - dissolve * dissolve;
     ctx.translate(bx, by);
-    // Sculpted faceted dark basalt boulder with mineral rim highlight
+    // Solid sculpted multi-faceted dark basalt boulder with mineral rim highlight
     const rockGrad = ctx.createLinearGradient(-br, -br, br, br);
-    rockGrad.addColorStop(0, "#2A3348");
-    rockGrad.addColorStop(0.45, "#141A29");
-    rockGrad.addColorStop(1, "#06080F");
+    rockGrad.addColorStop(0, "#334155");
+    rockGrad.addColorStop(0.42, "#171F30");
+    rockGrad.addColorStop(1, "#060911");
     ctx.fillStyle = rockGrad;
-    ctx.strokeStyle = "rgba(245, 230, 200, 0.36)";
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = "rgba(245, 230, 200, 0.40)";
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
     const verts: Array<[number, number]> = [
       [-0.95, 0.15],
@@ -2495,8 +2496,8 @@ export function renderSabrSafiChoreography(params: {
     ctx.fill();
     ctx.stroke();
 
-    // Facet shadow plane for chiseled 3D weight
-    ctx.fillStyle = "rgba(4, 6, 12, 0.36)";
+    // Facet shadow plane & lit top bevel plane for solid chiseled 3D weight
+    ctx.fillStyle = "rgba(4, 6, 12, 0.44)";
     ctx.beginPath();
     ctx.moveTo(-0.18 * br, -0.98 * br);
     ctx.lineTo(0.18 * br, -0.08 * br);
@@ -2507,8 +2508,18 @@ export function renderSabrSafiChoreography(params: {
     ctx.closePath();
     ctx.fill();
 
+    ctx.fillStyle = "rgba(186, 206, 236, 0.12)";
+    ctx.beginPath();
+    ctx.moveTo(-0.78 * br, -0.62 * br);
+    ctx.lineTo(-0.18 * br, -0.98 * br);
+    ctx.lineTo(0.54 * br, -0.82 * br);
+    ctx.lineTo(0.18 * br, -0.08 * br);
+    ctx.lineTo(-0.45 * br, -0.22 * br);
+    ctx.closePath();
+    ctx.fill();
+
     // Subtle interior chiseled rock ridge planes
-    ctx.strokeStyle = "rgba(245, 230, 200, 0.14)";
+    ctx.strokeStyle = "rgba(245, 230, 200, 0.16)";
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(-0.52 * br, -0.42 * br);
@@ -2518,11 +2529,22 @@ export function renderSabrSafiChoreography(params: {
     ctx.lineTo(-0.18 * br, 0.54 * br);
     ctx.stroke();
 
-    // Glowing golden relief fracture seams emerging smoothly right before burden lifts
-    const crackGlow = smoothstep(clamp01((p - 0.36) / 0.16));
+    // Glowing golden relief fracture seams + warm bloom emerging right before burden lifts
+    const crackGlow = smoothstep(clamp01((p - 0.34) / 0.16));
     if (crackGlow > 0.01) {
-      ctx.strokeStyle = `rgba(255, 236, 168, ${(0.88 * crackGlow).toFixed(3)})`;
-      ctx.lineWidth = 2.2;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const fBloom = ctx.createRadialGradient(0, -4, 4, 0, -4, br * 1.15);
+      fBloom.addColorStop(0, `rgba(255, 244, 198, ${(0.42 * crackGlow).toFixed(3)})`);
+      fBloom.addColorStop(0.55, `rgba(245, 198, 84, ${(0.18 * crackGlow).toFixed(3)})`);
+      fBloom.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fBloom;
+      ctx.beginPath();
+      ctx.arc(0, -4, br * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(255, 246, 202, ${(0.92 * crackGlow).toFixed(3)})`;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(-0.18 * br, -0.86 * br);
       ctx.lineTo(0.05 * br, -0.26 * br);
@@ -2531,6 +2553,21 @@ export function renderSabrSafiChoreography(params: {
       ctx.moveTo(0.05 * br, -0.26 * br);
       ctx.lineTo(0.64 * br, -0.10 * br);
       ctx.stroke();
+
+      // Rising golden relief sparks & crumbling dust motes as boulder dissolves
+      if (dissolve > 0.02) {
+        for (let m = 0; m < 10; m++) {
+          const ang = (m / 10) * Math.PI * 2 + 0.3;
+          const dist = br * (0.45 + dissolve * 1.25);
+          const mx = Math.cos(ang) * dist;
+          const my = Math.sin(ang) * dist - dissolve * 38;
+          ctx.fillStyle = `rgba(255, 242, 188, ${((1 - dissolve) * 0.85).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, 2.2 + (m % 3) * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
     }
     ctx.restore();
   }

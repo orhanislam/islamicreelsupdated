@@ -5066,10 +5066,10 @@ function drawChasmCliffsStage(ctx: any, cx: number, groundY: number, tSec = 0) {
   }
   ctx.restore();
 
-  // 2. Jagged, layered canyon cliff faces on left & right with warm spotlight rim edges
+  // 2. Sculpted Multi-Strata Basalt Canyon Cliff Faces with recessed rocky buttresses & warm spotlight rim edges
   const leftCliffG = ctx.createLinearGradient(0, groundY - 30, cx - 175, H);
-  leftCliffG.addColorStop(0, "#1B2233");
-  leftCliffG.addColorStop(0.28, "#0F131E");
+  leftCliffG.addColorStop(0, "#212B40");
+  leftCliffG.addColorStop(0.28, "#111725");
   leftCliffG.addColorStop(1, "#05070C");
   ctx.fillStyle = leftCliffG;
   ctx.beginPath();
@@ -5086,9 +5086,23 @@ function drawChasmCliffsStage(ctx: any, cx: number, groundY: number, tSec = 0) {
   ctx.closePath();
   ctx.fill();
 
+  // Internal chiseled basalt rock facets on left canyon wall
+  ctx.fillStyle = "rgba(6, 9, 17, 0.56)";
+  ctx.beginPath();
+  ctx.moveTo(cx - 196, groundY - 10);
+  ctx.lineTo(cx - 264, groundY + 58);
+  ctx.lineTo(cx - 226, groundY + 148);
+  ctx.lineTo(cx - 295, groundY + 285);
+  ctx.lineTo(cx - 236, groundY + 320);
+  ctx.lineTo(cx - 192, groundY + 175);
+  ctx.lineTo(cx - 214, groundY + 95);
+  ctx.lineTo(cx - 186, groundY + 26);
+  ctx.closePath();
+  ctx.fill();
+
   const rightCliffG = ctx.createLinearGradient(W, groundY - 30, cx + 175, H);
-  rightCliffG.addColorStop(0, "#1B2233");
-  rightCliffG.addColorStop(0.28, "#0F131E");
+  rightCliffG.addColorStop(0, "#212B40");
+  rightCliffG.addColorStop(0.28, "#111725");
   rightCliffG.addColorStop(1, "#05070C");
   ctx.fillStyle = rightCliffG;
   ctx.beginPath();
@@ -5105,13 +5119,43 @@ function drawChasmCliffsStage(ctx: any, cx: number, groundY: number, tSec = 0) {
   ctx.closePath();
   ctx.fill();
 
+  // Internal chiseled basalt rock facets on right canyon wall
+  ctx.fillStyle = "rgba(6, 9, 17, 0.56)";
+  ctx.beginPath();
+  ctx.moveTo(cx + 196, groundY - 10);
+  ctx.lineTo(cx + 268, groundY + 62);
+  ctx.lineTo(cx + 230, groundY + 154);
+  ctx.lineTo(cx + 298, groundY + 295);
+  ctx.lineTo(cx + 238, groundY + 340);
+  ctx.lineTo(cx + 195, groundY + 190);
+  ctx.lineTo(cx + 218, groundY + 105);
+  ctx.lineTo(cx + 188, groundY + 30);
+  ctx.closePath();
+  ctx.fill();
+
+  // Soft warm golden light bounce illuminating inner chasm cliff shelves directly under the bridge of light
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (const side of [-1, 1] as const) {
+    const bx = cx + side * 204;
+    const bg = ctx.createRadialGradient(bx, groundY + 18, 6, bx, groundY + 48, 125);
+    bg.addColorStop(0, "rgba(255, 238, 182, 0.24)");
+    bg.addColorStop(0.55, "rgba(232, 184, 78, 0.08)");
+    bg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(bx, groundY + 48, 125, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
   // Warm rim-light highlights along top cliff ledges catching the bridge & overhead spotlight
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   const rimL = ctx.createLinearGradient(0, groundY - 20, cx - 185, groundY + 95);
   rimL.addColorStop(0, "rgba(245, 212, 134, 0.04)");
-  rimL.addColorStop(0.65, "rgba(255, 236, 178, 0.34)");
+  rimL.addColorStop(0.65, "rgba(255, 236, 178, 0.42)");
   rimL.addColorStop(1, "rgba(245, 212, 134, 0.06)");
   ctx.strokeStyle = rimL;
   ctx.lineWidth = 2.6;
@@ -5125,7 +5169,7 @@ function drawChasmCliffsStage(ctx: any, cx: number, groundY: number, tSec = 0) {
 
   const rimR = ctx.createLinearGradient(W, groundY - 20, cx + 185, groundY + 95);
   rimR.addColorStop(0, "rgba(245, 212, 134, 0.05)");
-  rimR.addColorStop(0.65, "rgba(255, 240, 188, 0.44)");
+  rimR.addColorStop(0.65, "rgba(255, 240, 188, 0.50)");
   rimR.addColorStop(1, "rgba(245, 212, 134, 0.08)");
   ctx.strokeStyle = rimR;
   ctx.lineWidth = 2.8;
