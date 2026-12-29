@@ -459,10 +459,18 @@ export function drawCrackingGoldSpeechBubble(
       ctx.fill();
     }
 
-    // Crisp glowing fracture edge highlight
-    if (crackP > 0.05) {
+    // Crisp glowing fracture edge highlight clipped strictly INSIDE the rounded speech bubble (0% protruding lines, C2 onset!)
+    const seamRaw = clamp01((crackP - 0.02) / 0.12);
+    const seamGlowAlpha = seamRaw * seamRaw * seamRaw * (seamRaw * (seamRaw * 6 - 15) + 10);
+    if (seamGlowAlpha > 0.004) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 56);
+      ctx.clip();
+      ctx.globalAlpha *= seamGlowAlpha;
       ctx.strokeStyle = "#FFFDF2";
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 3.4;
+      ctx.lineJoin = "round";
       ctx.beginPath();
       ctx.moveTo(14, -125);
       ctx.lineTo(-14, -95);
@@ -470,6 +478,7 @@ export function drawCrackingGoldSpeechBubble(
       ctx.lineTo(-18, 52);
       ctx.lineTo(12, 132);
       ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
   };
@@ -562,6 +571,15 @@ function sampleGoldCircleChainBreak(progress01: number): GoldChainCircleFrame {
         });
       }
       Matter.Engine.update(engine, 1000 / 60);
+      // C2 smooth burst ignition over 6 frames at snapF -> zero 1-frame flash spike!
+      const uAtk = f < snapF ? 0 : clamp01((f - snapF) / 6);
+      const smoothAtk = uAtk * uAtk * uAtk * (uAtk * (uAtk * 6 - 15) + 10);
+      const burstVal =
+        f < snapF
+          ? 0.15
+          : f < snapF + 6
+            ? lerp(0.15, 1.0, smoothAtk)
+            : clamp01(1 - (f - (snapF + 6)) / 52);
       cachedGoldCircleChain.push({
         snappedLinks: topLinks.map((b) => ({
           x: b.position.x,
@@ -569,7 +587,7 @@ function sampleGoldCircleChainBreak(progress01: number): GoldChainCircleFrame {
           angle: b.angle,
           alpha: f < snapF ? 1 : clamp01(1 - (f - snapF) / 72),
         })),
-        burst: f < snapF ? 0.15 : clamp01(1 - (f - snapF) / 55),
+        burst: burstVal,
       });
     }
   }

@@ -4301,30 +4301,152 @@ async function run() {
     );
   }
 
-  // 29. Wave 2 Visual Polish: Sculpted Brass Fanous Handheld Lantern & Faceted Boulder,
+  // 29. Visual & Animation Master Polish Audit:
+  //     - Fine-Grain Zero-Blotch Cinema Film Finish + Dual-Radius Halation + Palette Split-Tone
+  //     - 4-Layer Feathered Volumetric God Rays & 6-Layer Courtyard Spill
+  //     - Back-Hand Z-Order Fix + Mode B Collision-Proof Active Word Spacing + Iris dip_to_black + Clipped Bubble Seam & Smooth Chain Burst
+  {
+    const canvas29 = createCanvas(1080, 1920);
+    const ctx29 = canvas29.getContext("2d");
+    const thumb29 = createCanvas(180, 320);
+    const tctx29 = thumb29.getContext("2d");
+
+    // 29a. Fine-grain zero-blotch cinema film finish on obsidian dark frame + palette-aware split-tone/halation
+    ctx29.fillStyle = "#060912";
+    ctx29.fillRect(0, 0, 1080, 1920);
+    const orbG = ctx29.createRadialGradient(540, 520, 4, 540, 520, 90);
+    orbG.addColorStop(0, "#FFFDF5");
+    orbG.addColorStop(0.4, "#F5C76B");
+    orbG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx29.fillStyle = orbG;
+    ctx29.beginPath();
+    ctx29.arc(540, 520, 90, 0, Math.PI * 2);
+    ctx29.fill();
+    applyCinemaFilmFinish(ctx29, {
+      frameCanvas: canvas29,
+      tSec: 1.25,
+      shotKey: "obsidian_blotch_check",
+      palette: {
+        specularHighlight: "#FFE9B0",
+        accentWarm: "#F8DF9C",
+        vignetteDark: "#04060D",
+      } as any,
+      createOffscreenCanvas: (w, h) => createCanvas(w, h),
+    });
+    const darkPatch = ctx29.getImageData(120, 600, 200, 200).data;
+    let maxDarkChannel = 0;
+    for (let i = 0; i < darkPatch.length; i += 4) {
+      maxDarkChannel = Math.max(maxDarkChannel, darkPatch[i], darkPatch[i + 1], darkPatch[i + 2]);
+    }
+    assert.ok(
+      maxDarkChannel <= 26,
+      `Expected clean dark obsidian region without beige camo blotches (maxDarkChannel=${maxDarkChannel} <= 26)`,
+    );
+
+    // 29b. Iris-feathered dip_to_black smoothness across u01 = 0..1
+    const prevCanvas29 = createCanvas(1080, 1920);
+    const pCtx29 = prevCanvas29.getContext("2d");
+    pCtx29.fillStyle = "#0F1E3A";
+    pCtx29.fillRect(0, 0, 1080, 1920);
+    const nextCanvas29 = createCanvas(1080, 1920);
+    const nCtx29 = nextCanvas29.getContext("2d");
+    nCtx29.fillStyle = "#B67D2C";
+    nCtx29.fillRect(0, 0, 1080, 1920);
+    const beatD1: any = {
+      sceneId: "scene_night_masjid_tahajjud",
+      shotIndex: 0,
+      lightSource: { x01: 0.22, y01: 0.24, intensity: 1 },
+      palette: { accentPrimary: "#E5B454", accentWarm: "#F8DF9C", vignetteDark: "#05070D" },
+    };
+    const beatD2: any = {
+      sceneId: "scene_lantern_dark_corridor",
+      shotIndex: 1,
+      lightSource: { x01: 0.78, y01: 0.42, intensity: 1 },
+      palette: { accentPrimary: "#E5B454", accentWarm: "#F8DF9C", vignetteDark: "#05070D" },
+    };
+    let prevDip: Uint8ClampedArray | null = null;
+    let maxDipJump = 0;
+    for (let s = 0; s <= 24; s++) {
+      ctx29.drawImage(prevCanvas29 as any, 0, 0);
+      renderShotTransition({
+        ctx: ctx29,
+        offCanvas: nextCanvas29,
+        prevBeat: beatD1,
+        activeBeat: beatD2,
+        u01: s / 24,
+        kind: "dip_to_black",
+      });
+      tctx29.drawImage(canvas29 as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx29.getImageData(0, 0, 180, 320).data);
+      if (prevDip) maxDipJump = Math.max(maxDipJump, meanAbsDiff(prevDip, cur));
+      prevDip = cur;
+    }
+    assert.ok(
+      maxDipJump < 16,
+      `Expected smooth iris-feathered dip_to_black transition (< 16), got ${maxDipJump.toFixed(3)}`,
+    );
+
+    // 29c. Structural invariants for Section 29 visual upgrades
+    const repoRoot29 = process.cwd();
+    const luxSrc29 = fs.readFileSync(path.join(repoRoot29, "src/lib/safideen-luxury-shaders.ts"), "utf8");
+    const parSrc29 = fs.readFileSync(path.join(repoRoot29, "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    const rigSrc29 = fs.readFileSync(path.join(repoRoot29, "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const mgSrc29 = fs.readFileSync(path.join(repoRoot29, "src/lib/motion-graphics-renderer.ts"), "utf8");
+    const filmSrc29 = fs.readFileSync(path.join(repoRoot29, "src/lib/cinema-film-finish.ts"), "utf8");
+
+    assert.ok(
+      luxSrc29.includes("const seamGlowAlpha =") && luxSrc29.includes("const smoothAtk ="),
+      "safideen-luxury-shaders must clip bubble crack highlight with C2 onset and smooth 6-frame chain burst attack",
+    );
+    assert.ok(
+      parSrc29.includes("const featherLayers = 4;") && parSrc29.includes("const pathLayers = 6;"),
+      "tiktok-25d-parallax-renderer must use 4-layer feathered god rays and 6-layer feathered courtyard path",
+    );
+    const lHandPos = rigSrc29.indexOf("drawHand(sk.lHand, activeBackStyle);");
+    const torsoPos = rigSrc29.indexOf("drawNeckAndTorso();", lHandPos);
+    assert.ok(
+      lHandPos > 0 && torsoPos > lHandPos,
+      "drawSabrMinimalistFigure must draw back hand (lHand) BEFORE torso to prevent floating hip dot",
+    );
+    assert.ok(
+      mgSrc29.includes("const safeBoostCap =") &&
+        (mgSrc29.includes("const spaceRatio = 0.36;") || mgSrc29.includes("const spaceRatio = 0.34;")),
+      "drawSabr2DTitleAndCaptions Mode B must enforce collision-proof active-word spacing",
+    );
+    assert.ok(
+      filmSrc29.includes("sharedBloom135Wide") && filmSrc29.includes("hexToRgba(warmHex"),
+      "cinema-film-finish must use dual-radius halation bloom & palette-aware split-tone/vignette",
+    );
+
+    console.log(
+      `  • Section 29: Zero-blotch film finish (darkMax=${maxDarkChannel}), feathered god rays, back-hand z-order, collision-proof typography, clipped bubble seam & iris dip_to_black (${maxDipJump.toFixed(2)}) verified ... OK`,
+    );
+  }
+
+  // 30. Wave 2 Visual Polish: Sculpted Brass Fanous Handheld Lantern & Faceted Boulder,
   //     Wall-Mounted Sconces & Corridor Mist, Subtitle-Clear Octagonal Fountain w/ Parabolic Droplets,
   //     Directional Volumetric Mood Rays, 35mm Soft-DOF Bokeh & Feathered Qamariya Fanlight Transition
   {
-    const rigSrc29 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-stories-character-rig.ts"), "utf8");
-    const setPieceSrc29 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-set-pieces.ts"), "utf8");
-    const fxSrc29 = fs.readFileSync(path.join(process.cwd(), "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+    const rigSrc30 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const setPieceSrc30 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-set-pieces.ts"), "utf8");
+    const fxSrc30 = fs.readFileSync(path.join(process.cwd(), "src/lib/cinema-atmosphere-fx.ts"), "utf8");
 
     assert.ok(
-      rigSrc29.includes("Sculpted Islamic brass fanous lantern") &&
-        rigSrc29.includes("Sculpted faceted dark basalt boulder"),
+      rigSrc30.includes("Sculpted Islamic brass fanous lantern") &&
+        rigSrc30.includes("Sculpted faceted dark basalt boulder"),
       "sabr-stories-character-rig must render sculpted brass fanous lantern & faceted basalt boulder",
     );
     assert.ok(
-      setPieceSrc29.includes("wall-mounted Islamic brass sconces") &&
-        setPieceSrc29.includes("Soft horizon corridor mist") &&
-        setPieceSrc29.includes("const fy = hy + 78;") &&
-        setPieceSrc29.includes("Graceful multi-strand parabolic water arcs"),
+      setPieceSrc30.includes("wall-mounted Islamic brass sconces") &&
+        setPieceSrc30.includes("Soft horizon corridor mist") &&
+        setPieceSrc30.includes("const fy = hy + 78;") &&
+        setPieceSrc30.includes("Graceful multi-strand parabolic water arcs"),
       "noor-set-pieces must render corridor brass sconces/mist and subtitle-clear animated octagonal fountain",
     );
     assert.ok(
-      fxSrc29.includes("Three feathered directional volumetric god-ray shafts") &&
-        fxSrc29.includes("Outer defocused bokeh penumbra") &&
-        fxSrc29.includes("Luminous feathered stained-glass qamariya fanlight glow rim"),
+      fxSrc30.includes("Three feathered directional volumetric god-ray shafts") &&
+        fxSrc30.includes("Outer defocused bokeh penumbra") &&
+        fxSrc30.includes("Luminous feathered stained-glass qamariya fanlight glow rim"),
       "cinema-atmosphere-fx must render directional mood god-rays, 35mm multi-pass bokeh & feathered qamariya glow",
     );
 
@@ -4373,34 +4495,34 @@ async function run() {
     assert.ok(maxSteamJump < 0.8, `Expected smooth C∞ cafe_cup_foreground steam (< 0.8), got ${maxSteamJump.toFixed(3)}`);
 
     console.log(
-      `  • Section 29: Brass fanous lantern/sconces, subtitle-clear octagonal fountain, 35mm bokeh, directional mood rays, C∞ steam (${maxSteamJump.toFixed(3)}) & qamariya glow (${maxQJump.toFixed(2)}) verified ... OK`,
+      `  • Section 30: Brass fanous lantern/sconces, subtitle-clear octagonal fountain, 35mm bokeh, directional mood rays, C∞ steam (${maxSteamJump.toFixed(3)}) & qamariya glow (${maxQJump.toFixed(2)}) verified ... OK`,
     );
   }
 
-  // 30. Wave 3 Visual Polish: Remotion 3D Hemisphere Lighting, Smooth C2 Gold Word-Release Crossfade &
+  // 31. Wave 3 Visual Polish: Remotion 3D Hemisphere Lighting, Smooth C2 Gold Word-Release Crossfade &
   //     Broadcast BT.709 Accurate Chroma Interpolation on Nur Pazar FFmpeg Pipeline
   {
-    const remTypoSrc30 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
-    const remStageSrc30 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
-    const remPbrSrc30 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
-    const nurAdSrc30 = fs.readFileSync(path.join(process.cwd(), "src/lib/nur-pazar-halal-ad.ts"), "utf8");
+    const remTypoSrc31 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    const remStageSrc31 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    const remPbrSrc31 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    const nurAdSrc31 = fs.readFileSync(path.join(process.cwd(), "src/lib/nur-pazar-halal-ad.ts"), "utf8");
 
     assert.ok(
-      remTypoSrc30.includes("goldBlend01?: number;") && remTypoSrc30.includes("goldBlend01={wordGoldBlend}"),
+      remTypoSrc31.includes("goldBlend01?: number;") && remTypoSrc31.includes("goldBlend01={wordGoldBlend}"),
       "Remotion Blender3DTypography must smoothly crossfade active-word gold highlight during 0.14s release",
     );
     assert.ok(
-      remStageSrc30.includes("<hemisphereLight") && remPbrSrc30.includes("<hemisphereLight"),
+      remStageSrc31.includes("<hemisphereLight") && remPbrSrc31.includes("<hemisphereLight"),
       "Remotion 3D world stages must include hemisphere sky-to-ground bounce lighting",
     );
     assert.ok(
-      nurAdSrc30.includes("out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int+full_chroma_inp") &&
-        nurAdSrc30.includes('"-sws_dither"'),
+      nurAdSrc31.includes("out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int+full_chroma_inp") &&
+        nurAdSrc31.includes('"-sws_dither"'),
       "nur-pazar-halal-ad FFmpeg pipeline must use broadcast BT.709 accurate chroma flags + error-diffusion dithering",
     );
 
     console.log(
-      "  • Section 30: Remotion 3D hemisphere lighting, C2 goldBlend01 word release & Nur Pazar BT.709 accurate chroma flags verified ... OK",
+      "  • Section 31: Remotion 3D hemisphere lighting, C2 goldBlend01 word release & Nur Pazar BT.709 accurate chroma flags verified ... OK",
     );
   }
 

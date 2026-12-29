@@ -192,9 +192,9 @@ export function drawSabrMinimalistFigure(
   const alpha = clamp01(opts.alpha ?? 1);
   const fScale = clamp01(opts.foreshortenX ?? 1);
   const torsoWidthMul = Math.max(0.45, fScale);
-  const rimPad = (isIvory ? 1.5 : 1.35) * scale;
+  const rimPad = (isIvory ? 1.4 : 0.95) * scale;
   const headR = 20.5 * scale;
-  const handR = 5.9 * scale;
+  const handR = 5.6 * scale;
   const wearRobe = Boolean(opts.wearRobe);
   const lightDir = (opts.lightDirX ?? 1) >= 0 ? 1 : -1;
 
@@ -229,17 +229,17 @@ export function drawSabrMinimalistFigure(
     fill = fg;
     backLimbFill = "#05070C";
 
-    // True directional cinema rim light: whisper-thin dark occlusion on shadow side, luminous key rim toward lightDir
+    // True directional cinema rim light: whisper-thin dark occlusion on shadow side, sleek luminous key rim toward lightDir
     const rg = ctx.createLinearGradient(
       sk.pelvis.x - lightDir * 24 * scale,
       sk.head.y,
       sk.pelvis.x + lightDir * 24 * scale,
       sk.pelvis.y,
     );
-    rg.addColorStop(0, "rgba(120, 145, 185, 0.08)");
-    rg.addColorStop(0.38, "rgba(180, 196, 224, 0.22)");
-    rg.addColorStop(0.72, rim);
-    rg.addColorStop(1, "#FFFBEB");
+    rg.addColorStop(0, "rgba(120, 145, 185, 0.05)");
+    rg.addColorStop(0.42, "rgba(180, 196, 224, 0.16)");
+    rg.addColorStop(0.76, rim);
+    rg.addColorStop(1, "rgba(255, 251, 235, 0.84)");
     rimStyle = rg;
   }
 
@@ -270,7 +270,7 @@ export function drawSabrMinimalistFigure(
 
     if (isOuter && !opts.isReflection) {
       ctx.save();
-      ctx.translate(lightDir * (isIvory ? 1.4 : 2.1) * scale, -1.1 * scale);
+      ctx.translate(lightDir * (isIvory ? 1.3 : 1.45) * scale, -0.85 * scale);
     }
 
     const drawTaperedLimb = (
@@ -378,51 +378,44 @@ export function drawSabrMinimalistFigure(
       ctx.fill();
     };
 
+    const drawFoot = (ft: { x: number; y: number }, style: any) => {
+      ctx.fillStyle = style;
+      ctx.beginPath();
+      ctx.ellipse(
+        ft.x + opts.facing * 5 * scale * torsoWidthMul,
+        ft.y - 2 * scale,
+        11.2 * scale * torsoWidthMul + pad * 0.85,
+        5.0 * scale + pad * 0.8,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    };
+
+    const drawHand = (ha: { x: number; y: number }, style: any) => {
+      ctx.fillStyle = style;
+      ctx.beginPath();
+      ctx.arc(ha.x, ha.y, handR + pad * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
     const drawBackFootAndHand = () => {
       // Draw back shoe and back hand BEFORE torso so back limbs never punch dark dots onto the front torso!
-      ctx.fillStyle = activeBackStyle;
-      ctx.beginPath();
-      ctx.ellipse(
-        sk.lFoot.x + opts.facing * 5 * scale * torsoWidthMul,
-        sk.lFoot.y - 2 * scale,
-        11.2 * scale * torsoWidthMul + pad * 0.9,
-        5.0 * scale + pad * 0.85,
-        0,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(sk.lHand.x, sk.lHand.y, handR + pad * 0.85, 0, Math.PI * 2);
-      ctx.fill();
+      drawFoot(sk.lFoot, activeBackStyle);
+      drawHand(sk.lHand, activeBackStyle);
     };
 
-    const drawFrontFootAndHand = () => {
-      ctx.fillStyle = activeStyle;
-      ctx.beginPath();
-      ctx.ellipse(
-        sk.rFoot.x + opts.facing * 5 * scale * torsoWidthMul,
-        sk.rFoot.y - 2 * scale,
-        11.2 * scale * torsoWidthMul + pad * 0.9,
-        5.0 * scale + pad * 0.85,
-        0,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(sk.rHand.x, sk.rHand.y, handR + pad * 0.85, 0, Math.PI * 2);
-      ctx.fill();
-    };
-
+    // Strict anatomical back-to-front z-order: back arm + back hand stay BEHIND torso (0% floating hip dot!)
     drawTaperedLimb(sk.shoulderL, sk.lElbow, sk.lHand, 7.6 * scale, 6.2 * scale, 4.8 * scale, activeBackStyle);
     drawTaperedLimb(sk.pelvis, sk.lKnee, sk.lFoot, 8.6 * scale, 6.8 * scale, 4.9 * scale, activeBackStyle);
     drawBackFootAndHand();
     drawTaperedLimb(sk.pelvis, sk.rKnee, sk.rFoot, 8.6 * scale, 6.8 * scale, 4.9 * scale, activeStyle);
+    drawFoot(sk.rFoot, activeStyle);
     drawNeckAndTorso();
     drawHead();
     drawTaperedLimb(sk.shoulderR, sk.rElbow, sk.rHand, 7.6 * scale, 6.2 * scale, 4.8 * scale, activeStyle);
-    drawFrontFootAndHand();
+    drawHand(sk.rHand, activeStyle);
 
     // Soft spherical crown & robe-fold specular highlight on inner pass toward light source (zero hard inner stroke arc!)
     if (!isOuter && !opts.isReflection && !isIvory) {
