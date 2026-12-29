@@ -259,7 +259,7 @@ const SceneContents: React.FC<{
           </>
         )}
 
-        {/* 3. 3D Volumetric Hanging Brass Lanterns (true 2-axis ceiling-hook pendulum pivot + warm flame breath) */}
+        {/* 3. 3D Volumetric Hanging Sculpted Brass Fanous Lanterns (true 2-axis ceiling-hook pendulum pivot + warm flame breath) */}
         {[
           [-2.3, 2.6, -4.2],
           [2.3, 2.4, -4.8],
@@ -274,18 +274,39 @@ const SceneContents: React.FC<{
             0.08 * Math.sin(tSec * 7.1 + idx);
           return (
             <group key={`lantern-${idx}`} position={[lx, ly + 1.6, lz]} rotation={[swingX, 0, swingZ]}>
-              <mesh position={[0, -0.8, 0]}>
-                <cylinderGeometry args={[0.02, 0.02, 1.6, 6]} />
-                <meshStandardMaterial color={accentColor} metalness={0.8} roughness={0.2} />
+              {/* Braided brass suspension chain */}
+              <mesh position={[0, -0.72, 0]}>
+                <cylinderGeometry args={[0.018, 0.018, 1.44, 6]} />
+                <meshStandardMaterial color={accentColor} metalness={0.82} roughness={0.22} />
               </mesh>
-              <mesh position={[0, -1.7, 0]}>
-                <octahedronGeometry args={[0.26, 0]} />
+              {/* Pierced brass cupola dome */}
+              <mesh position={[0, -1.5, 0]}>
+                <coneGeometry args={[0.24, 0.22, 6]} />
+                <meshStandardMaterial color="#8A6123" metalness={0.78} roughness={0.28} />
+              </mesh>
+              {/* Upper brass rim ring */}
+              <mesh position={[0, -1.61, 0]}>
+                <cylinderGeometry args={[0.26, 0.26, 0.05, 6]} />
+                <meshStandardMaterial color={accentColor} metalness={0.85} roughness={0.22} />
+              </mesh>
+              {/* Faceted glowing amber-glass lantern chamber */}
+              <mesh position={[0, -1.82, 0]}>
+                <cylinderGeometry args={[0.21, 0.16, 0.38, 6]} />
                 <meshStandardMaterial
-                  color={accentColor}
+                  color="#FFF4CC"
                   emissive={accentColor}
                   emissiveIntensity={flameBreath}
-                  roughness={0.2}
+                  roughness={0.18}
                 />
+              </mesh>
+              {/* Lower brass collar & tapered finial drop */}
+              <mesh position={[0, -2.03, 0]}>
+                <cylinderGeometry args={[0.19, 0.19, 0.045, 6]} />
+                <meshStandardMaterial color={accentColor} metalness={0.85} roughness={0.22} />
+              </mesh>
+              <mesh position={[0, -2.14, 0]} rotation={[Math.PI, 0, 0]}>
+                <coneGeometry args={[0.12, 0.18, 6]} />
+                <meshStandardMaterial color="#8A6123" metalness={0.8} roughness={0.26} />
               </mesh>
             </group>
           );
