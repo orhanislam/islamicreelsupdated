@@ -56,6 +56,8 @@ export type StageEventKind =
   | "water_ripples_purify"
   | "olive_blossom_bloom"
   | "celestial_crescent_halo"
+  | "mihrab_gold_caustics"
+  | "starfield_sakina_drift"
   | "amber_brazier_sparks"
   | "sand_veil_parting_path"
   | "lantern_oil_gold_stream"
@@ -236,6 +238,18 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(засад|маслин|фиданк|поник|цъфн|разцъф)/iu,
     actorKind: "plant_seed_kneel",
     stageKind: "olive_blossom_bloom",
+    priority: 10,
+  },
+  {
+    re: /^(михраб|джами|барак|благодат|рахмет)/iu,
+    actorKind: "touch_heart_sakina",
+    stageKind: "mihrab_gold_caustics",
+    priority: 10,
+  },
+  {
+    re: /^(тишин|спокойстви|тадаббур|съзерц)/iu,
+    actorKind: "gaze_sky",
+    stageKind: "starfield_sakina_drift",
     priority: 10,
   },
   {

@@ -1895,21 +1895,27 @@ export function buildTikTokCinemaPlanDeterministic(params: {
       ? "none"
       : rule.actorChoreography ||
         (matched.sceneId === "scene_reading_book_sanctuary"
-          ? /(свитък|разгъва|размисъл|тадаббур|учи.*коран|изучав)/iu.test(cl.text)
-            ? "unroll_mushaf_sanctuary"
-            : "sit_read_turning_pages"
+          ? /(брат|заедно.*коран|споделя.*коран|учат.*заедно)/iu.test(cl.text)
+            ? "two_brothers_share_mushaf"
+            : /(свитък|разгъва|размисъл|тадаббур|учи.*коран|изучав)/iu.test(cl.text)
+              ? "unroll_mushaf_sanctuary"
+              : "sit_read_turning_pages"
           : matched.sceneId === "scene_epic_halal_battle"
             ? "brace_shield_against_arrows"
             : matched.sceneId === "scene_shattering_iron_chains"
               ? "strain_and_snap_chains"
               : matched.sceneId === "scene_autumn_tree_forgiving_leaves"
-                ? /(засад|фиданк|маслин|дърв.*раст|полей)/iu.test(cl.text)
+                ? /(пази.*фиданк|буря.*дърв|закрил.*вятър)/iu.test(cl.text)
+                  ? "shield_sapling_from_storm"
+                  : /(засад|фиданк|маслин|дърв.*раст|полей)/iu.test(cl.text)
                   ? "plant_olive_nurture"
                   : "catch_falling_leaves"
                 : matched.sceneId === "scene_mizan_scales_judgment"
                   ? "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(намаз|киям|постелк|молитв|застан.*пред)/iu.test(cl.text)
+                    ? /(кандил|михраб.*ламп|запали.*ламп|окач.*светилник)/iu.test(cl.text)
+                      ? "light_mihrab_hanging_lamp"
+                      : /(намаз|киям|постелк|молитв|застан.*пред)/iu.test(cl.text)
                       ? "step_onto_prayer_mat_qiyam"
                       : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
@@ -1921,7 +1927,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                           ? "walk_and_unlock_arch"
                           : "carry_lantern_walk"
                         : matched.sceneId === "scene_warm_home_hearth_mercy"
-                          ? /(ибрик|замзам|налива|гостоприем|чаш.*вода|чай)/iu.test(cl.text)
+                          ? /(фурм|ифтар|почерп|вода.*фурм|гост)/iu.test(cl.text)
+                            ? "offer_dates_and_water"
+                            : /(ибрик|замзам|налива|гостоприем|чаш.*вода|чай)/iu.test(cl.text)
                             ? "pour_hospitality_ewer"
                             : /(брат|помогн.*товар|облекч.*тежест|подкреп|заедно)/iu.test(cl.text)
                               ? "two_brothers_lift_burden"

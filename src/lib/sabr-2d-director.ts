@@ -1552,9 +1552,13 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "step_across_threshold", prop: "brass_arch_key" },
     { action: "walk_lantern_procession", prop: "swinging_brass_fanous" },
     { action: "raise_crescent_beacon", prop: "crescent_lantern_staff" },
+    { action: "spread_courtyard_mat", prop: "woven_saff_carpet" },
+    { action: "hang_crescent_oil_lamp", prop: "chained_mihrab_lamp" },
+    { action: "walk_fajr_mosque_path", prop: "dawn_brass_lantern" },
     { action: "pour_zamzam_cup", prop: "brass_ewer_cup" },
     { action: "trim_olive_branch", prop: "olive_pruning_branch" },
     { action: "give_sadaqah_chest", prop: "sadaqah_box" },
+    { action: "lift_orphan_gift_bundle", prop: "wrapped_mercy_bundle" },
     { action: "console_brother_shoulder", prop: "brother_companion" },
     { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker" },
     { action: "arrange_mosque_sandals", prop: "neatly_aligned_sandals" },
@@ -1579,6 +1583,9 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "roll_out_scroll_map", prop: "brass_scroll_table" },
     { action: "cradle_healing_bowl", prop: "copper_herbal_bowl" },
     { action: "unfasten_travel_cloak", prop: "dusty_travel_cloak" },
+    { action: "inscribe_stone_ayah", prop: "carved_limestone_tablet" },
+    { action: "hang_crescent_oil_lamp", prop: "chained_mihrab_lamp" },
+    { action: "lift_orphan_gift_bundle", prop: "wrapped_mercy_bundle" },
     { action: "sketch_geometric_star", prop: "geometric_divider_slate" },
     { action: "polish_brass_astrolabe", prop: "engraved_astrolabe_cloth" },
     { action: "turn_from_phone", prop: "phone_distraction" },
@@ -1603,6 +1610,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "mend_courtyard_arch_stone", prop: "carved_keystone_block" },
     { action: "sweep_fallen_leaves_path", prop: "palm_frond_sweeper" },
     { action: "place_stone_milestone", prop: "carved_waystone_pillar" },
+    { action: "shelter_sapling_wind", prop: "stone_sapling_guard" },
     { action: "trim_olive_branch", prop: "olive_pruning_branch" },
     { action: "lift_shield_steady", prop: "damascus_buckler_shield" },
     { action: "release_heavy_chains", prop: "broken_iron_shackles" },
@@ -1619,8 +1627,10 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "draw_zamzam_stone_well", prop: "carved_well_pulley" },
     { action: "pour_rainwater_stone_trough", prop: "stone_water_trough" },
     { action: "walk_lantern_procession", prop: "swinging_brass_fanous" },
+    { action: "walk_fajr_mosque_path", prop: "dawn_brass_lantern" },
     { action: "raise_crescent_beacon", prop: "crescent_lantern_staff" },
     { action: "place_stone_milestone", prop: "carved_waystone_pillar" },
+    { action: "shelter_sapling_wind", prop: "stone_sapling_guard" },
     { action: "polish_brass_astrolabe", prop: "engraved_astrolabe_cloth" },
     { action: "step_across_threshold", prop: "brass_arch_key" },
     { action: "plant_beacon_lantern", prop: "pedestal_beacon_lantern" },
@@ -1636,12 +1646,15 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "open_sanctuary_doors", prop: "none" },
     { action: "step_across_threshold", prop: "brass_arch_key" },
     { action: "roll_out_scroll_map", prop: "brass_scroll_table" },
+    { action: "inscribe_stone_ayah", prop: "carved_limestone_tablet" },
+    { action: "spread_courtyard_mat", prop: "woven_saff_carpet" },
     { action: "place_stone_milestone", prop: "carved_waystone_pillar" },
     { action: "open_mashrabiya_shutter", prop: "mashrabiya_shutter_frame" },
     { action: "knock_sanctuary_gate", prop: "carved_sanctuary_knocker" },
     { action: "lift_shield_steady", prop: "damascus_buckler_shield" },
     { action: "release_heavy_chains", prop: "broken_iron_shackles" },
     { action: "give_sadaqah_chest", prop: "sadaqah_box" },
+    { action: "lift_orphan_gift_bundle", prop: "wrapped_mercy_bundle" },
     { action: "set_down_burden_relief", prop: "burden_stone" },
     { action: "walk_courtyard_brisk", prop: "none" },
     { action: "stand_humble", prop: "none" },
@@ -1653,6 +1666,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "sit_bench_wait", prop: "suitcase" },
     { action: "walk_suitcase", prop: "suitcase" },
     { action: "unfasten_travel_cloak", prop: "dusty_travel_cloak" },
+    { action: "lift_orphan_gift_bundle", prop: "wrapped_mercy_bundle" },
     { action: "step_across_threshold", prop: "brass_arch_key" },
     { action: "console_brother_shoulder", prop: "brother_companion" },
     { action: "give_sadaqah_chest", prop: "sadaqah_box" },
@@ -1664,6 +1678,12 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_void_stage: [
     { action: "stand_humble", prop: "none" },
     { action: "dua_raised", prop: "none" },
+    { action: "spread_courtyard_mat", prop: "woven_saff_carpet" },
+    { action: "lift_orphan_gift_bundle", prop: "wrapped_mercy_bundle" },
+    { action: "hang_crescent_oil_lamp", prop: "chained_mihrab_lamp" },
+    { action: "inscribe_stone_ayah", prop: "carved_limestone_tablet" },
+    { action: "shelter_sapling_wind", prop: "stone_sapling_guard" },
+    { action: "walk_fajr_mosque_path", prop: "dawn_brass_lantern" },
     { action: "unfasten_travel_cloak", prop: "dusty_travel_cloak" },
     { action: "roll_out_scroll_map", prop: "brass_scroll_table" },
     { action: "raise_crescent_beacon", prop: "crescent_lantern_staff" },
@@ -2758,7 +2778,19 @@ function pickActionAndProp(
 
   // Direct semantic action proposal, validated strictly against world harmony roster
   let semanticCandidate: { action: Sabr2DActionId; prop: Sabr2DPropId } | null = null;
-  if (/(сваля.*намет|разкопч.*плащ|прашн.*плащ|завръщан.*дом|unfasten.*cloak|travel\s+cloak)/iu.test(low)) {
+  if (/(разстил.*килим|постел.*двор|саф.*молитв|разгъва.*постелк|spread.*courtyard\s+mat|saff\s+carpet)/iu.test(low)) {
+    semanticCandidate = { action: "spread_courtyard_mat", prop: "woven_saff_carpet" };
+  } else if (/(сирак|подарък.*нужда|вързоп.*милост|дарени.*храна|orphan.*gift|mercy\s+bundle)/iu.test(low)) {
+    semanticCandidate = { action: "lift_orphan_gift_bundle", prop: "wrapped_mercy_bundle" };
+  } else if (/(окачва.*ламп|михраб.*светилник|кандил.*арк|hang.*oil\s+lamp|mihrab\s+lamp)/iu.test(low)) {
+    semanticCandidate = { action: "hang_crescent_oil_lamp", prop: "chained_mihrab_lamp" };
+  } else if (/(издълб.*аят|каменн.*плоч|надпис.*камък|inscribe.*ayah|stone\s+tablet)/iu.test(low)) {
+    semanticCandidate = { action: "inscribe_stone_ayah", prop: "carved_limestone_tablet" };
+  } else if (/(пази.*фиданк|закрил.*вятър|камън.*маслин|shelter.*sapling|protect.*sapling)/iu.test(low)) {
+    semanticCandidate = { action: "shelter_sapling_wind", prop: "stone_sapling_guard" };
+  } else if (/(фаджр.*път|крачи.*джами.*зора|утринн.*джами|walk.*fajr|dawn.*mosque\s+path)/iu.test(low)) {
+    semanticCandidate = { action: "walk_fajr_mosque_path", prop: "dawn_brass_lantern" };
+  } else if (/(сваля.*намет|разкопч.*плащ|прашн.*плащ|завръщан.*дом|unfasten.*cloak|travel\s+cloak)/iu.test(low)) {
     semanticCandidate = { action: "unfasten_travel_cloak", prop: "dusty_travel_cloak" };
   } else if (/(разгъва.*карт|разстил.*свитък|правия.*път.*карт|сират.*карт|roll\s+out.*scroll|scroll\s+map)/iu.test(low)) {
     semanticCandidate = { action: "roll_out_scroll_map", prop: "brass_scroll_table" };
@@ -3685,6 +3717,7 @@ const WALKING_ACTIONS_SET: ReadonlySet<string> = new Set([
   "guide_elder_across_bridge",
   "step_across_threshold",
   "walk_lantern_procession",
+  "walk_fajr_mosque_path",
 ]);
 
 const INTIMATE_PROP_ACTIONS_SET: ReadonlySet<string> = new Set([
@@ -3714,6 +3747,8 @@ const INTIMATE_PROP_ACTIONS_SET: ReadonlySet<string> = new Set([
   "polish_brass_astrolabe",
   "roll_out_scroll_map",
   "cradle_healing_bowl",
+  "inscribe_stone_ayah",
+  "shelter_sapling_wind",
   "offer_water_cup",
   "arrange_mosque_sandals",
   "read_mushaf",
@@ -3769,6 +3804,9 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "unfasten_travel_cloak",
   "raise_crescent_beacon",
   "place_stone_milestone",
+  "spread_courtyard_mat",
+  "lift_orphan_gift_bundle",
+  "hang_crescent_oil_lamp",
 ]);
 
 function pickCameraMove(

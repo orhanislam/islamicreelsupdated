@@ -25,11 +25,13 @@ export type NoorTransitionKind =
   | "golden_veil_dissolve"
   | "crescent_moon_iris"
   | "andalusian_arch_curtain"
+  | "star_girih_iris"
+  | "dawn_horizon_curtain"
   | "qandil_halo_dissolve"
   | "calligraphy_sweep_reveal";
 
 /**
- * Resolves silky 28-34 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-32 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -40,7 +42,12 @@ export function resolveNoorTransitionDurationSec(
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (kind === "qandil_halo_dissolve" || kind === "calligraphy_sweep_reveal") {
     base = 0.56; // 34 intermediate frames @ 60fps for Pass 9 qandil halo & calligraphy veil sweeps
-  } else if (kind === "crescent_moon_iris" || kind === "andalusian_arch_curtain") {
+  } else if (
+    kind === "crescent_moon_iris" ||
+    kind === "andalusian_arch_curtain" ||
+    kind === "star_girih_iris" ||
+    kind === "dawn_horizon_curtain"
+  ) {
     base = 0.54; // 32 intermediate frames @ 60fps for Pass 8 celestial crescent & arch-curtain reveals
   } else if (kind === "mihrab_arch_iris" || kind === "golden_veil_dissolve") {
     base = 0.52; // 31 intermediate frames @ 60fps for majestic optical arch/veil bloom
@@ -119,13 +126,6 @@ export function pickTransitionKind(
   }
 
   if (
-    activeBeat.sceneId === "scene_reading_book_sanctuary" ||
-    activeBeat.sceneId === "sabr_warm_room_nasiha"
-  ) {
-    return "calligraphy_sweep_reveal";
-  }
-
-  if (
     activeBeat.sceneId === "scene_starry_courtyard_dua" ||
     activeBeat.sceneId === "scene_celestial_cosmos_ayat" ||
     activeBeat.sceneId === "sabr_moonlight_prayer_dua"
@@ -133,14 +133,26 @@ export function pickTransitionKind(
     return "crescent_moon_iris";
   }
 
+  if (
+    activeBeat.sceneId === "scene_mountain_fajr_sunrise" ||
+    activeBeat.sceneId === "scene_serene_lake_reflection"
+  ) {
+    return "dawn_horizon_curtain";
+  }
+
+  if (activeBeat.sceneId === "scene_reading_book_sanctuary") {
+    return activeBeat.shotIndex % 2 === 0 ? "star_girih_iris" : "calligraphy_sweep_reveal";
+  }
+  if (activeBeat.sceneId === "sabr_warm_room_nasiha") {
+    return "calligraphy_sweep_reveal";
+  }
+
   if (prevBeat.visualFamily === activeBeat.visualFamily) {
-    return activeBeat.shotIndex % 4 === 0
-      ? "calligraphy_sweep_reveal"
-      : activeBeat.shotIndex % 3 === 0
-        ? "golden_veil_dissolve"
-        : activeBeat.shotIndex % 2 === 0
-          ? "push_pan"
-          : "light_wipe";
+    return activeBeat.shotIndex % 3 === 0
+      ? "golden_veil_dissolve"
+      : activeBeat.shotIndex % 2 === 0
+        ? "push_pan"
+        : "light_wipe";
   }
 
   const dx = activeBeat.lightSource.x01 - prevBeat.lightSource.x01;
@@ -149,11 +161,7 @@ export function pickTransitionKind(
     return "light_match_cut";
   }
 
-  return activeBeat.shotIndex % 5 === 0
-    ? "qandil_halo_dissolve"
-    : activeBeat.shotIndex % 4 === 0
-      ? "mihrab_arch_iris"
-      : "light_wipe";
+  return activeBeat.shotIndex % 4 === 0 ? "mihrab_arch_iris" : "light_wipe";
 }
 
 function smootherstep01(v: number): number {
@@ -477,6 +485,146 @@ export function renderShotTransition(params: {
     }
 
     // Ensure 100% clean identity at u -> 1
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "star_girih_iris") {
+    const pulse = smoothBell(u);
+    const irisEase = 0.5 - 0.5 * Math.cos(u * Math.PI);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.55, H * 0.56) * 1.38;
+    const curR = irisEase * maxR;
+    const rot = irisEase * (Math.PI * 0.25);
+
+    if (curR > 2) {
+      const traceRubElHizb = (outerR: number) => {
+        const innerR = outerR * 0.72;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const ang = rot + (i * Math.PI) / 8;
+          const r = i % 2 === 0 ? outerR : innerR;
+          const px = cx + Math.cos(ang) * r;
+          const py = cy + Math.sin(ang) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      };
+
+      // 1. Solid inner Rub-el-Hizb geometric star reveal
+      ctx.save();
+      traceRubElHizb(curR);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+
+      // 2. 6-pass feathered outer star halo dissolve ring
+      for (let rp = 1; rp <= 6; rp++) {
+        const frac = rp / 6;
+        const ringAlpha = smootherstep01(1 - frac) * 0.34 * pulse;
+        if (ringAlpha < 0.005) continue;
+        ctx.save();
+        ctx.globalAlpha = ringAlpha;
+        traceRubElHizb(curR + frac * 118);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+
+      // 3. 3-pass luminous golden filigree star rim sheen (strictly 0 at u=0 & u=1)
+      if (pulse > 0.004) {
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        const rimWidths = [30, 12, 4.0];
+        const rimAlphas = [0.16, 0.30, 0.62];
+        const rimCols = [
+          activeBeat.palette.accentPrimary || "#D4A146",
+          activeBeat.palette.accentWarm || "#F8DF9C",
+          "#FFFBF0",
+        ];
+        for (let r = 0; r < 3; r++) {
+          traceRubElHizb(curR);
+          ctx.strokeStyle = hexAlpha(rimCols[r], pulse * rimAlphas[r]);
+          ctx.lineWidth = rimWidths[r];
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "dawn_horizon_curtain") {
+    const pulse = smoothBell(u);
+    const sweepEase = 0.5 - 0.5 * Math.cos(u * Math.PI);
+    const featherHalfH = 88;
+    const totalTravel = H + featherHalfH * 2;
+    const seamY = H + featherHalfH - totalTravel * sweepEase;
+
+    if (sweepEase > 0.0005) {
+      // 1. Solid revealed lower dawn region cleanly below the feathered horizon edge
+      const solidTopY = Math.round(seamY + featherHalfH);
+      if (solidTopY < H) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, Math.max(0, solidTopY), W, H - Math.max(0, solidTopY));
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+
+      // 2. 48-band C2-feathered vertical horizon dissolve strip (exact adjacent bounds = 0 overlap banding lines!)
+      const stripCount = 48;
+      const stripH = (featherHalfH * 2) / stripCount;
+      const topBandY = seamY - featherHalfH;
+      for (let si = 0; si < stripCount; si++) {
+        const frac = (si + 0.5) / stripCount;
+        const stripAlpha = smootherstep01(frac);
+        const y0 = Math.round(topBandY + si * stripH);
+        const y1 = Math.round(topBandY + (si + 1) * stripH);
+        if (y1 <= 0 || y0 >= H || y1 <= y0) continue;
+        ctx.save();
+        ctx.globalAlpha = stripAlpha;
+        ctx.beginPath();
+        ctx.rect(0, y0, W, y1 - y0);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    // 3. Soft warm Fajr horizon light band gliding smoothly across the seam (0 at u=0 & u=1)
+    if (pulse > 0.003) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const bandH = 260;
+      const hg = ctx.createLinearGradient(0, seamY - bandH * 0.5, 0, seamY + bandH * 0.5);
+      hg.addColorStop(0, "rgba(0,0,0,0)");
+      hg.addColorStop(0.32, hexAlpha(activeBeat.palette.accentPrimary || "#E5B454", pulse * 0.16));
+      hg.addColorStop(0.5, hexAlpha("#FFF8DC", pulse * 0.34));
+      hg.addColorStop(0.68, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.16));
+      hg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hg;
+      ctx.fillRect(0, seamY - bandH * 0.5, W, bandH);
+      ctx.restore();
+    }
+
     if (u > 0.96) {
       const fin = smootherstep01((u - 0.96) / 0.04);
       ctx.save();

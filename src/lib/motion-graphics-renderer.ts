@@ -3662,10 +3662,26 @@ export function drawSabr2DTitleAndCaptions(
             }
             const ug = ctx.createLinearGradient(-barHalfW, barY, barHalfW, barY);
             ug.addColorStop(0, "rgba(255, 224, 132, 0)");
-            ug.addColorStop(0.5, isGoldWord ? `rgba(255, 234, 162, ${(0.74 * em).toFixed(3)})` : `rgba(248, 206, 108, ${(0.62 * em).toFixed(3)})`);
+            ug.addColorStop(0.5, isGoldWord ? `rgba(255, 234, 162, ${(0.76 * em).toFixed(3)})` : `rgba(248, 206, 108, ${(0.64 * em).toFixed(3)})`);
             ug.addColorStop(1, "rgba(255, 224, 132, 0)");
             ctx.fillStyle = ug;
-            ctx.fillRect(-barHalfW, barY, barHalfW * 2, 2.5);
+            ctx.fillRect(-barHalfW, barY, barHalfW * 2, 2.6);
+
+            // Subtle C2-eased micro-diamond glint at center of active word underline
+            if (em > 0.25) {
+              const glintA = clamp01((em - 0.25) / 0.75);
+              const d = 3.2 * glintA;
+              ctx.fillStyle = isGoldWord
+                ? `rgba(255, 250, 220, ${(0.88 * glintA).toFixed(3)})`
+                : `rgba(255, 238, 178, ${(0.70 * glintA).toFixed(3)})`;
+              ctx.beginPath();
+              ctx.moveTo(0, barY + 1.3 - d);
+              ctx.lineTo(d, barY + 1.3);
+              ctx.lineTo(0, barY + 1.3 + d);
+              ctx.lineTo(-d, barY + 1.3);
+              ctx.closePath();
+              ctx.fill();
+            }
           }
 
           ctx.restore();
@@ -3698,13 +3714,13 @@ export function drawSabr2DTitleAndCaptions(
   // Subtle glowing golden spark tip at leading edge of progress line
   const tipX = barX + fillW;
   const tipY = barY + barH * 0.5;
-  const tipGlow = ctx.createRadialGradient(tipX, tipY, 0, tipX, tipY, 12 + pulse * 4);
-  tipGlow.addColorStop(0, "rgba(255, 244, 198, 0.90)");
-  tipGlow.addColorStop(0.45, "rgba(245, 192, 84, 0.42)");
+  const tipGlow = ctx.createRadialGradient(tipX, tipY, 0, tipX, tipY, 13 + pulse * 4);
+  tipGlow.addColorStop(0, "rgba(255, 250, 218, 0.94)");
+  tipGlow.addColorStop(0.45, "rgba(245, 192, 84, 0.44)");
   tipGlow.addColorStop(1, "rgba(245, 192, 84, 0)");
   ctx.fillStyle = tipGlow;
   ctx.beginPath();
-  ctx.arc(tipX, tipY, 12 + pulse * 4, 0, Math.PI * 2);
+  ctx.arc(tipX, tipY, 13 + pulse * 4, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }

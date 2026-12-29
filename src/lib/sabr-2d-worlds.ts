@@ -203,7 +203,14 @@ export function resolveTransitionDurationSec(
   } else if (
     transition === "andalusian_star_filigree_iris" ||
     transition === "celestial_crescent_veil_sweep" ||
-    transition === "courtyard_arch_column_part"
+    transition === "courtyard_arch_column_part" ||
+    transition === "khatam_sixteen_star_bloom_iris" ||
+    transition === "zellige_petal_bloom_iris" ||
+    transition === "rosette_twelve_star_bloom" ||
+    transition === "crescent_horizon_rise" ||
+    transition === "twin_scroll_unroll_wipe" ||
+    transition === "vertical_scroll_parchment_unroll" ||
+    transition === "prism_light_curtain_part"
   ) {
     base = 0.46; // 28 intermediate frames @ 60fps for Pass 8 optical filigree & column-part sweeps
   } else if (
