@@ -2509,60 +2509,103 @@ function renderRemainingWorlds(
     drawArticulatedBeatActor(ctx, beat, tSec, p, shotDur, rig, cx, hy + 68, 1.02, undefined, burstAmt);
   } else if (sid === "scene_raging_fire_warning") {
     const flameCue = cueEnvelope(beat.cues, "flame_flare", tSec);
-    // Framing Obsidian Volcanic Crag Cliffs & glowing fissure beneath turbulent flames!
-    const magmaR = 390;
-    const mg = ctx.createRadialGradient(cx, hy + 110, 24, cx, hy + 110, magmaR);
-    mg.addColorStop(0, hexAlpha("#FEF08A", 0.52 + flameCue * 0.25));
-    mg.addColorStop(0.5, hexAlpha("#EA580C", 0.28));
+    // Framing Obsidian Volcanic Crag Cliffs & glowing fissure beneath organic billowing flames!
+    const magmaR = 480;
+    const mg = ctx.createRadialGradient(cx, hy + 80, 24, cx, hy + 110, magmaR);
+    mg.addColorStop(0, hexAlpha("#FEF08A", 0.56 + flameCue * 0.22));
+    mg.addColorStop(0.36, hexAlpha("#F97316", 0.36 + flameCue * 0.14));
+    mg.addColorStop(0.7, hexAlpha("#991B1B", 0.18));
     mg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = mg;
     ctx.fillRect(cx - magmaR, hy + 110 - magmaR, magmaR * 2, magmaR * 2);
 
     ctx.save();
     // Keep flame fbm drift speed constant (avoid tSec * flameCue phase-whiplash!) and express flare via height/glow.
+    // 4 smooth billowing organic flame curtains using quadratic midpoint curves (zero jagged sawtooth spikes!)
     const flameLayers = [
-      { col: "#991B1B", h: 375 + flameCue * 95, speed: 2.1, alpha: 0.9 },
-      { col: "#EA580C", h: 280 + flameCue * 75, speed: 2.9, alpha: 0.86 },
-      { col: "#FACC15", h: 175 + flameCue * 55, speed: 3.7, alpha: 0.84 },
+      { topCol: "#7F1D1D", midCol: "#B91C1C", botCol: "#3B0808", h: 385 + flameCue * 90, speed: 1.9, alpha: 0.92, baseOff: 88 },
+      { topCol: "#DC2626", midCol: "#EA580C", botCol: "#5C1208", h: 300 + flameCue * 74, speed: 2.5, alpha: 0.88, baseOff: 96 },
+      { topCol: "#FB923C", midCol: "#F59E0B", botCol: "#7C1D0B", h: 210 + flameCue * 55, speed: 3.1, alpha: 0.84, baseOff: 108 },
+      { topCol: "#FEF08A", midCol: "#FBBF24", botCol: "#9A3412", h: 122 + flameCue * 36, speed: 3.6, alpha: 0.78, baseOff: 126 },
     ];
-    for (const fl of flameLayers) {
-      ctx.fillStyle = hexAlpha(fl.col, fl.alpha);
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += 24) {
-        const centerBoost = 1 - Math.abs((x - W * 0.5) / (W * 0.65)) * 0.45;
-        const n = 0.5 + 0.5 * fbm2D(x * 0.01, -tSec * fl.speed * 0.45, 3);
-        const fy = hy + 68 - n * fl.h * centerBoost;
-        ctx.lineTo(x, fy);
+    for (let li = 0; li < flameLayers.length; li++) {
+      const fl = flameLayers[li];
+      const fPts: Array<{ x: number; y: number }> = [];
+      for (let x = -32; x <= W + 32; x += 28) {
+        const distFromCenter = Math.abs((x - W * 0.5) / (W * 0.58));
+        const centerBoost = Math.max(0.28, 1 - distFromCenter * distFromCenter * 0.62);
+        const wave = 0.5 + 0.5 * Math.sin(x * (0.017 + li * 0.004) + tSec * (1.8 + li * 0.45) + li * 1.9);
+        const turb = 0.5 + 0.5 * fbm2D(x * 0.009 + li * 3.7, -tSec * fl.speed * 0.42, 3);
+        const tongue = Math.pow(0.45 * wave + 0.55 * turb, 1.15);
+        const fy = hy + fl.baseOff - tongue * fl.h * centerBoost;
+        fPts.push({ x, y: fy });
       }
-      ctx.lineTo(W, H);
+      const flG = ctx.createLinearGradient(0, hy + fl.baseOff - fl.h, 0, hy + fl.baseOff + 260);
+      flG.addColorStop(0, hexAlpha(fl.topCol, fl.alpha));
+      flG.addColorStop(0.42, hexAlpha(fl.midCol, fl.alpha));
+      flG.addColorStop(0.78, hexAlpha(fl.botCol, fl.alpha * 0.92));
+      flG.addColorStop(1, "#0B0403");
+      ctx.fillStyle = flG;
+      ctx.beginPath();
+      ctx.moveTo(-32, H);
+      ctx.lineTo(fPts[0].x, fPts[0].y);
+      for (let i = 1; i < fPts.length - 1; i++) {
+        const mx = (fPts[i].x + fPts[i + 1].x) * 0.5;
+        const my = (fPts[i].y + fPts[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(fPts[i].x, fPts[i].y, mx, my);
+      }
+      const lastF = fPts[fPts.length - 1];
+      ctx.lineTo(lastF.x, lastF.y);
+      ctx.lineTo(W + 32, H);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Sculpted Basalt Canyon Shoulders framing left & right foreground pit
-    ctx.fillStyle = "#160A08";
-    ctx.strokeStyle = hexAlpha("#F97316", 0.45);
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(0, hy - 220);
-    ctx.lineTo(145, hy - 140);
-    ctx.lineTo(240, hy + 45);
-    ctx.lineTo(190, hy + 290);
-    ctx.lineTo(0, hy + 340);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // Molten fissure heat haze glow softening the foreground pit into volcanic rock
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const pitGlow = ctx.createRadialGradient(cx, hy + 118, 18, cx, hy + 128, 360);
+    pitGlow.addColorStop(0, hexAlpha("#FEF3C7", 0.36 + flameCue * 0.14));
+    pitGlow.addColorStop(0.48, hexAlpha("#F97316", 0.18));
+    pitGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = pitGlow;
+    ctx.fillRect(cx - 360, hy + 128 - 360, 720, 720);
+    ctx.restore();
 
-    ctx.beginPath();
-    ctx.moveTo(W, hy - 240);
-    ctx.lineTo(W - 155, hy - 150);
-    ctx.lineTo(W - 235, hy + 50);
-    ctx.lineTo(W - 185, hy + 295);
-    ctx.lineTo(W, hy + 345);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // Sculpted Multi-Faceted Basalt Canyon Shoulders framing left & right foreground pit
+    for (const side of [-1, 1]) {
+      const edgeX = side === -1 ? -10 : W + 10;
+      const cragG = ctx.createLinearGradient(
+        side === -1 ? 260 : W - 260,
+        hy,
+        edgeX,
+        hy + 220,
+      );
+      cragG.addColorStop(0, "#2C110B");
+      cragG.addColorStop(0.35, "#170907");
+      cragG.addColorStop(1, "#090303");
+      ctx.fillStyle = cragG;
+      ctx.beginPath();
+      ctx.moveTo(edgeX, hy - 235);
+      ctx.lineTo(side === -1 ? 118 : W - 125, hy - 160);
+      ctx.lineTo(side === -1 ? 198 : W - 204, hy - 42);
+      ctx.lineTo(side === -1 ? 252 : W - 246, hy + 52);
+      ctx.lineTo(side === -1 ? 205 : W - 200, hy + 205);
+      ctx.lineTo(side === -1 ? 240 : W - 235, H + 10);
+      ctx.lineTo(edgeX, H + 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // Molten firelight rim ONLY on the flame-facing cliff silhouette edge
+      ctx.strokeStyle = hexAlpha("#FB923C", 0.42 + flameCue * 0.16);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(side === -1 ? 118 : W - 125, hy - 160);
+      ctx.lineTo(side === -1 ? 198 : W - 204, hy - 42);
+      ctx.lineTo(side === -1 ? 252 : W - 246, hy + 52);
+      ctx.lineTo(side === -1 ? 205 : W - 200, hy + 205);
+      ctx.stroke();
+    }
 
     for (let e = 0; e < 32; e++) {
       const baseX = 82 + ((e * 179) % 916);
@@ -2958,48 +3001,106 @@ function renderRemainingWorlds(
     ctx.fillRect(cx - coreR, gateY - gateH * 0.48 - coreR, coreR * 2, coreR * 2);
 
     // Carved Masonry Stone Arch Surround framing portal
-    ctx.fillStyle = "#161B26";
-    ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.62);
+    const springY = gateY - gateH * 0.65;
+    const innerApexY = gateY - gateH - 38;
+    const innerCtrlY = gateY - gateH - 12;
+
+    // Beveled Left & Right Arched Cedar Double Doors shaped to the inner pointed arch (zero rectangles poking through stonework!)
+    ctx.save();
+    // Clip doors cleanly to the interior doorway opening so open leaves sit realistically inside the stone jambs
+    ctx.beginPath();
+    ctx.moveTo(cx - halfSpan, gateY);
+    ctx.lineTo(cx - halfSpan, springY);
+    ctx.quadraticCurveTo(cx - halfSpan, innerCtrlY, cx, innerApexY);
+    ctx.quadraticCurveTo(cx + halfSpan, innerCtrlY, cx + halfSpan, springY);
+    ctx.lineTo(cx + halfSpan, gateY);
+    ctx.closePath();
+    ctx.clip();
+
+    for (const side of [-1, 1]) {
+      const hingeX = cx + side * halfSpan;
+      const edgeX = hingeX - side * doorW;
+      const ctrlX = hingeX;
+      // Arched top edge of each door leaf rises from hinge springline to inner edge apex
+      const leafTopInnerY = innerApexY + (1 - open01 * 0.14) * 6;
+      const woodG = ctx.createLinearGradient(hingeX, 0, edgeX, 0);
+      woodG.addColorStop(0, "#1B0F0A");
+      woodG.addColorStop(0.6, "#361F13");
+      woodG.addColorStop(1, "#4E2E1C");
+      ctx.fillStyle = woodG;
+      ctx.strokeStyle = pal.accentPrimary;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(hingeX, gateY);
+      ctx.lineTo(hingeX, springY);
+      ctx.quadraticCurveTo(ctrlX, innerCtrlY + 8, edgeX, leafTopInnerY);
+      ctx.lineTo(edgeX, gateY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Decorative recessed cedar panels & brass ring pull when leaf is wide enough
+      if (doorW > 52) {
+        const inset = Math.min(16, doorW * 0.18);
+        const pOuterX = hingeX - side * inset;
+        const pInnerX = edgeX + side * inset;
+        const pMinX = Math.min(pOuterX, pInnerX);
+        const pW = Math.abs(pInnerX - pOuterX);
+        ctx.strokeStyle = hexAlpha(pal.celestialCore, 0.44);
+        ctx.lineWidth = 1.8;
+        // Upper arched panel
+        ctx.beginPath();
+        ctx.moveTo(pOuterX, gateY - gateH * 0.50);
+        ctx.lineTo(pOuterX, springY + 14);
+        ctx.quadraticCurveTo(pOuterX, innerCtrlY + 34, pInnerX, leafTopInnerY + 32);
+        ctx.lineTo(pInnerX, gateY - gateH * 0.50);
+        ctx.closePath();
+        ctx.stroke();
+        // Lower rectangular panel
+        ctx.strokeRect(pMinX, gateY - gateH * 0.44, pW, gateH * 0.36);
+        // Forged brass ring knocker
+        const pullX = edgeX + side * Math.min(22, doorW * 0.25);
+        ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.82);
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(pullX, gateY - gateH * 0.43, 9.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Stone Pointed Archway Frame rendered OVER door hinge edges for crisp architectural grounding
+    const archStoneG = ctx.createLinearGradient(cx, gateY - gateH - 85, cx, gateY);
+    archStoneG.addColorStop(0, "#1E2534");
+    archStoneG.addColorStop(0.55, "#151A25");
+    archStoneG.addColorStop(1, "#0E121B");
+    ctx.fillStyle = archStoneG;
+    ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.65);
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(cx - halfSpan - 42, gateY);
-    ctx.lineTo(cx - halfSpan - 42, gateY - gateH * 0.65);
-    ctx.quadraticCurveTo(cx - halfSpan - 42, gateY - gateH - 55, cx, gateY - gateH - 85);
-    ctx.quadraticCurveTo(cx + halfSpan + 42, gateY - gateH - 55, cx + halfSpan + 42, gateY - gateH * 0.65);
-    ctx.lineTo(cx + halfSpan + 42, gateY);
+    ctx.moveTo(cx - halfSpan - 44, gateY);
+    ctx.lineTo(cx - halfSpan - 44, springY);
+    ctx.quadraticCurveTo(cx - halfSpan - 44, gateY - gateH - 56, cx, gateY - gateH - 86);
+    ctx.quadraticCurveTo(cx + halfSpan + 44, gateY - gateH - 56, cx + halfSpan + 44, springY);
+    ctx.lineTo(cx + halfSpan + 44, gateY);
     ctx.lineTo(cx + halfSpan, gateY);
-    ctx.lineTo(cx + halfSpan, gateY - gateH * 0.65);
-    ctx.quadraticCurveTo(cx + halfSpan, gateY - gateH - 12, cx, gateY - gateH - 38);
-    ctx.quadraticCurveTo(cx - halfSpan, gateY - gateH - 12, cx - halfSpan, gateY - gateH * 0.65);
+    ctx.lineTo(cx + halfSpan, springY);
+    ctx.quadraticCurveTo(cx + halfSpan, innerCtrlY, cx, innerApexY);
+    ctx.quadraticCurveTo(cx - halfSpan, innerCtrlY, cx - halfSpan, springY);
     ctx.lineTo(cx - halfSpan, gateY);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Beveled Left & Right Cedar Double Doors with brass panel moldings & pulls
-    for (const side of [-1, 1]) {
-      const dx = side === -1 ? cx - halfSpan : cx + halfSpan - doorW;
-      const woodG = ctx.createLinearGradient(dx, 0, dx + doorW, 0);
-      woodG.addColorStop(0, side === -1 ? "#1F120C" : "#3E2416");
-      woodG.addColorStop(1, side === -1 ? "#3E2416" : "#1F120C");
-      ctx.fillStyle = woodG;
-      ctx.strokeStyle = pal.accentPrimary;
-      ctx.lineWidth = 3.5;
-      ctx.fillRect(dx, gateY - gateH, doorW, gateH);
-      ctx.strokeRect(dx, gateY - gateH, doorW, gateH);
-
-      // Decorative recessed panel & ring pull when wide enough
-      if (doorW > 55) {
-        ctx.strokeStyle = hexAlpha(pal.celestialCore, 0.45);
-        ctx.lineWidth = 2;
-        ctx.strokeRect(dx + 16, gateY - gateH + 34, doorW - 32, gateH * 0.38);
-        ctx.strokeRect(dx + 16, gateY - gateH * 0.48, doorW - 32, gateH * 0.38);
-        const pullX = side === -1 ? dx + doorW - 22 : dx + 22;
-        ctx.beginPath();
-        ctx.arc(pullX, gateY - gateH * 0.46, 10, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
+    // Subtle golden arch crown keystone ornament
+    ctx.fillStyle = hexAlpha(pal.accentPrimary, 0.72);
+    ctx.beginPath();
+    ctx.moveTo(cx, gateY - gateH - 76);
+    ctx.lineTo(cx + 12, gateY - gateH - 58);
+    ctx.lineTo(cx, gateY - gateH - 44);
+    ctx.lineTo(cx - 12, gateY - gateH - 58);
+    ctx.closePath();
+    ctx.fill();
 
     // 10-layer continuous Gaussian-weighted volumetric golden floor light spilling onto threshold (0% polygon banding!)
     const openingHalfW = Math.max(12, halfSpan - doorW);
@@ -3336,27 +3437,115 @@ function renderRemainingWorlds(
     ctx.lineTo(cx + 265, hy - 70);
     ctx.stroke();
 
-    // Faceted Heavy Boulder with dawn rim gradient & carved chisel planes
+    // Grounded heavy boulder contact shadow on limestone floor
+    ctx.save();
+    ctx.translate(rollX + 18, hy + 18);
+    ctx.scale(1, 0.22);
+    const bShadow = ctx.createRadialGradient(0, 0, 12, 0, 0, 225);
+    bShadow.addColorStop(0, "rgba(0,0,0,0.82)");
+    bShadow.addColorStop(0.65, "rgba(0,0,0,0.34)");
+    bShadow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = bShadow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 225, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Sculpted Multi-Faceted Heavy Limestone Boulder (directional cave dawn planes, zero flat stop-sign wireframe!)
     const bY = hy - 155;
     const bR = 192;
-    const bGrad = ctx.createRadialGradient(rollX - 65, bY - 55, 18, rollX, bY, bR * 1.15);
-    bGrad.addColorStop(0, "#4B5563");
-    bGrad.addColorStop(0.55, "#1F2937");
-    bGrad.addColorStop(1, "#0B0E14");
+    const boulderPoly: Array<[number, number]> = [
+      [rollX - 188, bY + 25],
+      [rollX - 168, bY - 104],
+      [rollX - 46, bY - 188],
+      [rollX + 94, bY - 170],
+      [rollX + 186, bY - 68],
+      [rollX + 192, bY + 64],
+      [rollX + 92, bY + 168],
+      [rollX - 88, bY + 162],
+    ];
+    const bGrad = ctx.createRadialGradient(rollX - 82, bY - 72, 18, rollX + 20, bY + 24, bR * 1.25);
+    bGrad.addColorStop(0, "#5B6472");
+    bGrad.addColorStop(0.42, "#2A3342");
+    bGrad.addColorStop(0.78, "#141A24");
+    bGrad.addColorStop(1, "#080B10");
     ctx.fillStyle = bGrad;
-    ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.55);
-    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(rollX - 188, bY + 25);
-    ctx.lineTo(rollX - 165, bY - 108);
-    ctx.lineTo(rollX - 45, bY - 188);
-    ctx.lineTo(rollX + 95, bY - 172);
-    ctx.lineTo(rollX + 186, bY - 68);
-    ctx.lineTo(rollX + 192, bY + 65);
-    ctx.lineTo(rollX + 92, bY + 168);
-    ctx.lineTo(rollX - 88, bY + 162);
+    ctx.moveTo(boulderPoly[0][0], boulderPoly[0][1]);
+    for (let i = 1; i < boulderPoly.length; i++) ctx.lineTo(boulderPoly[i][0], boulderPoly[i][1]);
     ctx.closePath();
     ctx.fill();
+
+    // Internal sculpted stone facets clipped cleanly inside the boulder mass
+    ctx.save();
+    ctx.clip();
+    // 1. Warm sunlit upper-left bevel facet catching cave opening rays
+    const litFacetG = ctx.createLinearGradient(rollX - 185, bY - 170, rollX - 15, bY + 10);
+    litFacetG.addColorStop(0, hexAlpha(pal.specularHighlight, 0.34));
+    litFacetG.addColorStop(0.65, hexAlpha("#94A3B8", 0.14));
+    litFacetG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = litFacetG;
+    ctx.beginPath();
+    ctx.moveTo(rollX - 188, bY + 25);
+    ctx.lineTo(rollX - 168, bY - 104);
+    ctx.lineTo(rollX - 46, bY - 188);
+    ctx.lineTo(rollX + 28, bY - 82);
+    ctx.lineTo(rollX - 48, bY + 18);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2. Deep shadowed lower-right basalt rock face for heavy 3D mass
+    ctx.fillStyle = "rgba(4, 7, 13, 0.54)";
+    ctx.beginPath();
+    ctx.moveTo(rollX - 48, bY + 18);
+    ctx.lineTo(rollX + 28, bY - 82);
+    ctx.lineTo(rollX + 186, bY - 68);
+    ctx.lineTo(rollX + 195, bY + 175);
+    ctx.lineTo(rollX - 95, bY + 175);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Secondary upper-right angled ridge facet
+    ctx.fillStyle = "rgba(30, 41, 59, 0.42)";
+    ctx.beginPath();
+    ctx.moveTo(rollX - 46, bY - 188);
+    ctx.lineTo(rollX + 94, bY - 170);
+    ctx.lineTo(rollX + 186, bY - 68);
+    ctx.lineTo(rollX + 28, bY - 82);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. Subtle carved limestone ridge creases & fissures
+    ctx.strokeStyle = "rgba(255, 245, 220, 0.12)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(rollX - 46, bY - 188);
+    ctx.lineTo(rollX + 28, bY - 82);
+    ctx.lineTo(rollX - 48, bY + 18);
+    ctx.lineTo(rollX - 88, bY + 162);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.42)";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(rollX + 28, bY - 82);
+    ctx.lineTo(rollX + 126, bY + 24);
+    ctx.lineTo(rollX + 92, bY + 168);
+    ctx.stroke();
+    ctx.restore();
+
+    // Directional golden dawn rim light ONLY along the cave-facing upper-left boulder edges
+    const rimG = ctx.createLinearGradient(rollX - 188, bY - 140, rollX + 80, bY + 120);
+    rimG.addColorStop(0, hexAlpha("#FEF3C7", 0.72));
+    rimG.addColorStop(0.55, hexAlpha(pal.specularHighlight, 0.44));
+    rimG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.strokeStyle = rimG;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(rollX - 88, bY + 162);
+    ctx.lineTo(rollX - 188, bY + 25);
+    ctx.lineTo(rollX - 168, bY - 104);
+    ctx.lineTo(rollX - 46, bY - 188);
+    ctx.lineTo(rollX + 94, bY - 170);
     ctx.stroke();
     ctx.restore();
   } else if (sid === "scene_trial_clouds_parting_beam") {
