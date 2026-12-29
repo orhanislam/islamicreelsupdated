@@ -675,29 +675,29 @@ function drawOklchSkyAndCelestial(
     ctx.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
   }
 
-  // Crisp crescent moon on night scenes, or soft solar disc on dawn/sunset/oasis scenes
+  // Crisp analytical crescent moon on night scenes (ZERO destination-out sky holes or flat patch artifacts!)
   if (
     beat.sceneId === "scene_night_masjid_tahajjud" ||
     beat.sceneId === "scene_starry_courtyard_dua" ||
     beat.sceneId === "scene_serene_lake_reflection"
   ) {
+    const rOuter = 44;
+    const rInner = 39;
+    const ox = 18;
+    const oy = -10;
+    const d = Math.hypot(ox, oy);
+    const baseA = Math.atan2(oy, ox);
+    const alphaO = Math.acos(Math.max(-1, Math.min(1, (rOuter * rOuter + d * d - rInner * rInner) / (2 * rOuter * d))));
+    const alphaI = Math.acos(Math.max(-1, Math.min(1, (rInner * rInner + d * d - rOuter * rOuter) / (2 * rInner * d))));
     ctx.save();
     ctx.fillStyle = pal.celestialCore;
     ctx.shadowColor = pal.celestialGlow;
-    ctx.shadowBlur = 28;
+    ctx.shadowBlur = 24;
     ctx.beginPath();
-    ctx.arc(lx, ly, 44, 0, Math.PI * 2);
+    ctx.arc(lx, ly, rOuter, baseA + alphaO, baseA - alphaO + Math.PI * 2, false);
+    ctx.arc(lx + ox, ly + oy, rInner, baseA + Math.PI + alphaI, baseA + Math.PI - alphaI, true);
+    ctx.closePath();
     ctx.fill();
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.beginPath();
-    ctx.arc(lx + 18, ly - 10, 39, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    // Redraw sky behind carved crescent cutout cleanly
-    ctx.save();
-    ctx.globalCompositeOperation = "destination-over";
-    ctx.fillStyle = buildSkyGrad(ctx);
-    ctx.fillRect(lx - 70, ly - 70, 150, 150);
     ctx.restore();
   } else if (
     beat.sceneId === "scene_mountain_fajr_sunrise" ||
@@ -1126,31 +1126,52 @@ function drawGroundedPerspectiveFloor(
   ctx.fillRect(0, hy, W, 70);
 
   if (surface === "water") {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
     for (let i = 0; i < 24; i++) {
-      const prog = i / 24;
-      const ry = hy + Math.pow(prog, 1.55) * 420;
-      const sway = Math.sin(tSec * 2.4 + i * 1.3) * (12 + prog * 26);
-      const rw = (90 + prog * 260) * (1 - prog * 0.25);
-      ctx.strokeStyle = hexAlpha(pal.specularHighlight, (1 - prog) * 0.34);
-      ctx.lineWidth = 1.5 + prog * 2.2;
+      const prog = i / 23;
+      const ry = hy + 10 + Math.pow(prog, 1.52) * 430;
+      const sway = Math.sin(tSec * 2.2 + i * 1.35) * (10 + prog * 24);
+      const rw = (75 + prog * 255) * (1 - prog * 0.22);
+      const rx = lx + sway;
+      const aPeak = (1 - prog) * 0.36;
+      const rg = ctx.createLinearGradient(rx - rw * 0.5, ry, rx + rw * 0.5, ry);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.3, hexAlpha(pal.specularHighlight, aPeak * 0.55));
+      rg.addColorStop(0.5, hexAlpha(pal.celestialCore, aPeak));
+      rg.addColorStop(0.7, hexAlpha(pal.specularHighlight, aPeak * 0.55));
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
       ctx.beginPath();
-      ctx.moveTo(lx - rw * 0.5 + sway, ry);
-      ctx.lineTo(lx + rw * 0.5 + sway, ry);
-      ctx.stroke();
+      ctx.ellipse(rx, ry, rw * 0.5, 1.3 + prog * 2.4, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
+    ctx.restore();
   } else if (surface === "wet_stone" || surface === "sanctuary_wood") {
-    // Painterly horizontal sheen puddles / polished wood reflections instead of harsh grid lines
+    // Soft feathered radial sheen pools (zero hard solid ellipses!)
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
     for (let pIdx = 0; pIdx < 9; pIdx++) {
       const prog = (pIdx + 0.5) / 9;
       const py = hy + 24 + Math.pow(prog, 1.45) * 380;
       const px = lx + Math.sin(pIdx * 2.7) * (95 + prog * 180) - rig.camPanX * 0.5;
       const pw = 85 + (pIdx % 3) * 65 + prog * 110;
-      const ph = 5 + prog * 9;
-      ctx.fillStyle = hexAlpha(pal.specularHighlight, 0.065 * (1 - prog * 0.4));
+      const ph = 7 + prog * 11;
+      const poolA = 0.085 * (1 - prog * 0.42);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(pw / ph, 1);
+      const pg = ctx.createRadialGradient(0, 0, ph * 0.1, 0, 0, ph);
+      pg.addColorStop(0, hexAlpha(pal.specularHighlight, poolA));
+      pg.addColorStop(0.55, hexAlpha(pal.celestialGlow, poolA * 0.4));
+      pg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = pg;
       ctx.beginPath();
-      ctx.ellipse(px, py, pw, ph, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, ph, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
+    ctx.restore();
   } else if (surface === "sand") {
     ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.14);
     ctx.lineWidth = 1.6;
@@ -1166,20 +1187,19 @@ function drawGroundedPerspectiveFloor(
     }
   }
 
-  // Vertical shimmer streaks directly under `lx` on water & wet_stone
+  // Soft feathered vertical shimmer reflection column directly under `lx` on water & wet_stone (zero hard bars!)
   if (surface === "water" || surface === "wet_stone") {
-    const streakWidths = [6, 10, 14];
-    const streakOffsets = [-18, 4, 22];
-    for (let s = 0; s < 3; s++) {
-      const sw = streakWidths[s];
-      const sx = lx + streakOffsets[s] + Math.sin(tSec * 1.4 + s) * 4;
-      const sa = 0.1 + 0.05 * Math.sin(tSec * 2 + s);
-      const sg = ctx.createLinearGradient(sx, hy + 4, sx, hy + 264);
-      sg.addColorStop(0, hexAlpha(pal.celestialCore, sa));
-      sg.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = sg;
-      ctx.fillRect(sx - sw * 0.5, hy + 4, sw, 260);
-    }
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const colBreath = 0.85 + 0.15 * Math.sin(tSec * 1.8);
+    const colW = surface === "water" ? 110 : 88;
+    const colG = ctx.createRadialGradient(lx, hy + 28, 6, lx, hy + 150, colW * 2.1);
+    colG.addColorStop(0, hexAlpha(pal.celestialCore, (surface === "water" ? 0.24 : 0.16) * colBreath));
+    colG.addColorStop(0.5, hexAlpha(pal.celestialGlow, (surface === "water" ? 0.1 : 0.06) * colBreath));
+    colG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = colG;
+    ctx.fillRect(lx - colW * 2.1, hy, colW * 4.2, Math.min(floorH, 320));
+    ctx.restore();
   }
 
   // Deterministic painterly ground micro-texture strokes (<= 24 strokes)
@@ -1214,25 +1234,35 @@ function drawVolumetricGodRays(
 
   ctx.save();
   ctx.globalCompositeOperation = "screen";
+  // 9-band Gaussian-feathered lateral layers per ray (eliminates razor-sharp polygon edges!)
+  const rayFeatherSteps = 9;
   for (let i = 0; i < rayCount; i++) {
     const spread = (i - (rayCount - 1) / 2) * 0.14 + Math.sin(tSec * 0.5 + i) * 0.02;
     const baseX = W * 0.5 + spread * 980;
-    const halfWTop = 26 + (i % 2) * 14;
-    const halfWBot = 115 + (i % 3) * 38;
-    const g = ctx.createLinearGradient(lx, ly - 24, baseX, beat.horizonY + 140);
-    const a = strength * rig.rayStrength * (0.65 + 0.35 * Math.sin(tSec * 1.1 + i * 1.7));
-    g.addColorStop(0, "rgba(0,0,0,0)");
-    g.addColorStop(0.11, hexAlpha(pal.celestialCore, a));
-    g.addColorStop(0.55, hexAlpha(pal.celestialGlow, a * 0.52));
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(lx - halfWTop, ly - 24);
-    ctx.lineTo(lx + halfWTop, ly - 24);
-    ctx.lineTo(baseX + halfWBot, beat.horizonY + 160);
-    ctx.lineTo(baseX - halfWBot, beat.horizonY + 160);
-    ctx.closePath();
-    ctx.fill();
+    const halfWTop = 32 + (i % 2) * 16;
+    const halfWBot = 135 + (i % 3) * 42;
+    const baseA = strength * rig.rayStrength * (0.65 + 0.35 * Math.sin(tSec * 1.1 + i * 1.7));
+    if (baseA <= 0.004) continue;
+
+    for (let s = 0; s < rayFeatherSteps; s++) {
+      const u = s / (rayFeatherSteps - 1);
+      const wScale = 1.45 - u * 1.08;
+      const gaussW = Math.exp(-Math.pow((1 - u) * 1.85, 2));
+      const a = baseA * (0.14 + 0.19 * gaussW);
+      const g = ctx.createLinearGradient(lx, ly - 24, baseX, beat.horizonY + 150);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(0.14, hexAlpha(pal.celestialCore, a));
+      g.addColorStop(0.55, hexAlpha(pal.celestialGlow, a * 0.5));
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(lx - halfWTop * wScale, ly - 24);
+      ctx.lineTo(lx + halfWTop * wScale, ly - 24);
+      ctx.lineTo(baseX + halfWBot * wScale, beat.horizonY + 165);
+      ctx.lineTo(baseX - halfWBot * wScale, beat.horizonY + 165);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -1526,20 +1556,28 @@ function renderSceneReadingBookSanctuary(
   // 1. Exterior Night Sky + Crescent Moon + Distant Minaret visible through the arched window!
   drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
   ctx.save();
-  // Luminous crescent moon inside upper-right of arched window
+  // Luminous analytical crescent moon inside upper-right of arched window (zero flat-circle sky cutout!)
   const moonX = W * 0.5 + 115 - rig.camPanX * 0.12;
   const moonY = 545;
-  ctx.fillStyle = "#FEF9C3";
-  ctx.shadowColor = "#FDE68A";
-  ctx.shadowBlur = 24;
-  ctx.beginPath();
-  ctx.arc(moonX, moonY, 28, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = pal.skyMid;
-  ctx.beginPath();
-  ctx.arc(moonX + 11, moonY - 7, 25, 0, Math.PI * 2);
-  ctx.fill();
+  {
+    const rOuter = 28;
+    const rInner = 25;
+    const ox = 11;
+    const oy = -7;
+    const d = Math.hypot(ox, oy);
+    const baseA = Math.atan2(oy, ox);
+    const alphaO = Math.acos(Math.max(-1, Math.min(1, (rOuter * rOuter + d * d - rInner * rInner) / (2 * rOuter * d))));
+    const alphaI = Math.acos(Math.max(-1, Math.min(1, (rInner * rInner + d * d - rOuter * rOuter) / (2 * rInner * d))));
+    ctx.fillStyle = "#FEF9C3";
+    ctx.shadowColor = "#FDE68A";
+    ctx.shadowBlur = 22;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, rOuter, baseA + alphaO, baseA - alphaO + Math.PI * 2, false);
+    ctx.arc(moonX + ox, moonY + oy, rInner, baseA + Math.PI + alphaI, baseA + Math.PI - alphaI, true);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
   // Twinkling night stars & distant mosque dome/minaret silhouette outside window
   for (let st = 0; st < 24; st++) {
     const sx = 300 + ((st * 79) % 480);
@@ -1615,59 +1653,121 @@ function renderSceneReadingBookSanctuary(
   // 3. Warm Sanctuary Wood & Carpet Floor
   drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "sanctuary_wood");
 
-  // 4. Swaying Pierced-Brass Lantern + Volumetric Amber Cone + Floating Dust Motes
+  // 4. Swaying Pierced-Brass Fanous Lantern + 14-Layer Gaussian Volumetric Amber Cone + Dust Motes
   const sway = Math.sin(tSec * 1.65) * 0.055;
+  const flameFlicker = 0.94 + 0.06 * Math.sin(tSec * 4.8) + 0.025 * Math.sin(tSec * 8.1 + 1.2);
   const lantPivotX = winCx;
   const lantPivotY = winBottomY - winH + 6;
-  const chainLen = 185;
+  const chainLen = 268;
   const lantX = lantPivotX + Math.sin(sway) * chainLen;
   const lantY = lantPivotY + Math.cos(sway) * chainLen;
 
-  // Warm cone of light from lantern onto the open book!
+  // 14-layer Gaussian-feathered volumetric amber lantern cone (ZERO razor-sharp triangular edges!)
   ctx.save();
   ctx.globalCompositeOperation = "screen";
-  const cone = ctx.createRadialGradient(lantX, lantY + 28, 12, lantX, 1020, 480);
-  cone.addColorStop(0, hexAlpha(pal.celestialCore, 0.78));
-  cone.addColorStop(0.28, hexAlpha(pal.accentPrimary, 0.34));
-  cone.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = cone;
-  ctx.beginPath();
-  ctx.moveTo(lantX - 28, lantY + 10);
-  ctx.lineTo(lantX + 28, lantY + 10);
-  ctx.lineTo(lantX + 430, 1280);
-  ctx.lineTo(lantX - 430, 1280);
-  ctx.closePath();
-  ctx.fill();
+  const sanctuaryConeSteps = 14;
+  for (let s = 0; s < sanctuaryConeSteps; s++) {
+    const u = s / (sanctuaryConeSteps - 1);
+    const wMul = 1.52 - u * 1.12;
+    const gaussW = Math.exp(-Math.pow((1 - u) * 1.85, 2));
+    const aCore = (0.042 + 0.068 * gaussW) * flameFlicker;
+    const aMid = aCore * 0.44;
+    const cone = ctx.createLinearGradient(lantX, lantY + 12, lantX, 1295);
+    cone.addColorStop(0, hexAlpha("#FFF8DE", aCore));
+    cone.addColorStop(0.36, hexAlpha(pal.accentPrimary, aMid));
+    cone.addColorStop(0.78, hexAlpha(pal.accentWarm || "#F8DF9C", aMid * 0.35));
+    cone.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(lantX - 24 * wMul, lantY + 14);
+    ctx.lineTo(lantX + 24 * wMul, lantY + 14);
+    ctx.lineTo(lantX + 390 * wMul, 1295);
+    ctx.lineTo(lantX - 390 * wMul, 1295);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Soft spherical amber halo bathing the lantern body & floating sanctuary dust motes
+  const lHalo = ctx.createRadialGradient(lantX, lantY + 8, 6, lantX, lantY + 8, 175 * flameFlicker);
+  lHalo.addColorStop(0, hexAlpha("#FFFCEB", 0.56 * flameFlicker));
+  lHalo.addColorStop(0.38, hexAlpha(pal.accentPrimary, 0.22 * flameFlicker));
+  lHalo.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = lHalo;
+  ctx.fillRect(lantX - 180, lantY - 172, 360, 360);
+
+  for (let m = 0; m < 14; m++) {
+    const mu = (((tSec * (0.055 + (m % 4) * 0.015) + m * 0.17) % 1) + 1) % 1;
+    const my = lantY + 42 + mu * 490;
+    const spread = 24 + mu * 215;
+    const mx = lantX + Math.sin(tSec * 0.85 + m * 2.15) * spread;
+    const env = Math.sin(mu * Math.PI);
+    const ma = env * env * 0.52 * flameFlicker;
+    if (ma <= 0.01) continue;
+    ctx.fillStyle = hexAlpha("#FFF5D0", ma);
+    ctx.beginPath();
+    ctx.arc(mx, my, 1.4 + (m % 3) * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
-  // Lantern silhouette & glowing core
+  // Ornate pierced-brass Fanous lantern silhouette, cupola dome, ribs & glowing flame core
   ctx.save();
   ctx.strokeStyle = pal.accentPrimary;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
   ctx.moveTo(lantPivotX, lantPivotY);
-  ctx.lineTo(lantX, lantY - 34);
+  ctx.lineTo(lantX, lantY - 40);
   ctx.stroke();
 
   ctx.translate(lantX, lantY);
   ctx.rotate(sway);
-  ctx.fillStyle = "#24170E";
-  ctx.strokeStyle = pal.accentPrimary;
-  ctx.lineWidth = 2.6;
+
+  // Brass cupola dome
+  const domeG = ctx.createLinearGradient(-22, -32, 22, -32);
+  domeG.addColorStop(0, "#3D2610");
+  domeG.addColorStop(0.5, pal.accentPrimary);
+  domeG.addColorStop(1, "#2A1809");
+  ctx.fillStyle = domeG;
   ctx.beginPath();
-  ctx.moveTo(0, -36);
-  ctx.lineTo(26, -14);
-  ctx.lineTo(20, 28);
-  ctx.lineTo(0, 40);
-  ctx.lineTo(-20, 28);
-  ctx.lineTo(-26, -14);
+  ctx.moveTo(-22, -14);
+  ctx.quadraticCurveTo(-16, -30, 0, -38);
+  ctx.quadraticCurveTo(16, -30, 22, -14);
   ctx.closePath();
   ctx.fill();
+
+  // Tapered amber-glass chamber with hot candle heart
+  const chamberG = ctx.createRadialGradient(0, 8, 2, 0, 8, 26);
+  chamberG.addColorStop(0, "#FFFDF5");
+  chamberG.addColorStop(0.42, "#FDE68A");
+  chamberG.addColorStop(0.84, "#D97706");
+  chamberG.addColorStop(1, "#5C2C0A");
+  ctx.fillStyle = chamberG;
+  ctx.beginPath();
+  ctx.moveTo(-22, -14);
+  ctx.lineTo(22, -14);
+  ctx.lineTo(17, 28);
+  ctx.lineTo(-17, 28);
+  ctx.closePath();
+  ctx.fill();
+
+  // Dark brass frame ribs & lower finial
+  ctx.strokeStyle = "#2E1A0B";
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-8, -14);
+  ctx.lineTo(-6, 28);
+  ctx.moveTo(8, -14);
+  ctx.lineTo(6, 28);
   ctx.stroke();
 
-  ctx.fillStyle = pal.celestialCore;
+  ctx.fillStyle = domeG;
+  ctx.fillRect(-20, 27, 40, 5);
   ctx.beginPath();
-  ctx.ellipse(0, 6, 11, 17, 0, 0, Math.PI * 2);
+  ctx.moveTo(-14, 32);
+  ctx.quadraticCurveTo(0, 44, 0, 44);
+  ctx.quadraticCurveTo(0, 44, 14, 32);
+  ctx.closePath();
   ctx.fill();
   ctx.restore();
 
@@ -1754,14 +1854,14 @@ function renderSceneReadingBookSanctuary(
   drawPageSide(-1);
   drawPageSide(1);
 
-  // LIVE 3D BEZIER PAGE TURN (C2 quintic curl + smooth C2 lift/settle opacity = 0% kink or wrap pop!)
-  const turnCycle = (((tSec * 0.46 + pageTurnCue * 0.35 + bookOpenCue * 0.14) % 1) + 1) % 1;
+  // LIVE 3D BEZIER PAGE TURN (monotonic C2 quintic curl + cue-driven lift arc = 0% backwards cue-whiplash!)
+  const turnCycle = (((tSec * 0.42) % 1) + 1) % 1;
   const curlEase = smoother01(turnCycle);
-  const liftEnv = smoother01(turnCycle / 0.12) * smoother01((1 - turnCycle) / 0.12);
-  // Angle sweeps from right page (0) over spine (0.5) to left page (1.0)
+  const liftEnv = smoother01(turnCycle / 0.14) * smoother01((1 - turnCycle) / 0.14);
+  // Angle sweeps smoothly from right page (0) over spine (0.5) to left page (1.0)
   const theta = curlEase * Math.PI;
   const tipX = Math.cos(theta) * 156;
-  const tipLiftY = -Math.sin(theta) * 78;
+  const tipLiftY = -Math.sin(theta) * (76 + pageTurnCue * 14 + bookOpenCue * 8);
   const topTipX = Math.cos(theta) * 138;
 
   if (liftEnv > 0.01) {

@@ -3183,31 +3183,56 @@ function drawWorldNightRoom(
   ctx.fillRect(wx - 18, wy + wh, ww + 36, 22);
   ctx.strokeRect(wx - 18, wy + wh, ww + 36, 22);
 
-  // 4. Slanted translucent silver moonlight shaft hitting tiled floor!
+  // 4. 14-layer Gaussian-feathered silver moonlight shaft hitting tiled floor (ZERO razor-sharp beam edges!)
   ctx.save();
-  const beamGrad = ctx.createLinearGradient(wx + ww * 0.6, wy + 80, 310, 1595);
-  beamGrad.addColorStop(0, "rgba(195, 220, 255, 0.14)");
-  beamGrad.addColorStop(0.55, "rgba(180, 210, 250, 0.08)");
-  beamGrad.addColorStop(1, "rgba(165, 198, 245, 0.0)");
-  ctx.fillStyle = beamGrad;
+  ctx.globalCompositeOperation = "screen";
+  const moonBreath = 0.9 + 0.1 * Math.sin(tSec * 1.15);
+  const nightRoomBeamSteps = 14;
+  for (let s = 0; s < nightRoomBeamSteps; s++) {
+    const u = s / (nightRoomBeamSteps - 1);
+    const pad = (1 - u) * 72;
+    const gaussW = Math.exp(-Math.pow((1 - u) * 1.8, 2));
+    const aTop = (0.011 + 0.015 * gaussW) * moonBreath;
+    const aMid = aTop * 0.58;
+    const beamGrad = ctx.createLinearGradient(wx + ww * 0.55, wy + 12, 345, 1615);
+    beamGrad.addColorStop(0, "rgba(210, 232, 255, 0)");
+    beamGrad.addColorStop(0.14, `rgba(210, 232, 255, ${aTop.toFixed(4)})`);
+    beamGrad.addColorStop(0.58, `rgba(182, 212, 252, ${aMid.toFixed(4)})`);
+    beamGrad.addColorStop(1, "rgba(165, 198, 245, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(wx + 2, wy + 12);
+    ctx.lineTo(wx + ww - 2, wy + 12);
+    ctx.lineTo(wx + ww + pad * 0.18, wy + wh);
+    ctx.lineTo(595 + pad, 1625);
+    ctx.lineTo(220 - pad, 1585);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Soft feathered radial silver moonlight pool on the tiled floor
+  const poolG = ctx.createRadialGradient(435, 1495, 18, 435, 1510, 265);
+  poolG.addColorStop(0, `rgba(205, 228, 255, ${(0.16 * moonBreath).toFixed(3)})`);
+  poolG.addColorStop(0.52, `rgba(175, 206, 248, ${(0.075 * moonBreath).toFixed(3)})`);
+  poolG.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = poolG;
   ctx.beginPath();
-  ctx.moveTo(wx + 6, wy + wh);
-  ctx.lineTo(wx + ww - 6, wy + 16);
-  ctx.lineTo(wx + ww - 6, wy + wh);
-  ctx.lineTo(575, 1615);
-  ctx.lineTo(240, 1575);
-  ctx.closePath();
+  ctx.ellipse(435, 1510, 265, 118, -0.06, 0, Math.PI * 2);
   ctx.fill();
 
-  // Silver moonlight windowpane pool on the tiled floor
-  ctx.fillStyle = "rgba(190, 216, 255, 0.09)";
-  ctx.beginPath();
-  ctx.moveTo(355, 1425);
-  ctx.lineTo(665, 1425);
-  ctx.lineTo(545, 1605);
-  ctx.lineTo(235, 1585);
-  ctx.closePath();
-  ctx.fill();
+  // Quiet drifting moonlit dust motes floating inside the shaft (C∞ sin² wrap fade)
+  for (let m = 0; m < 14; m++) {
+    const mu = (((tSec * (0.045 + (m % 4) * 0.014) + m * 0.19) % 1) + 1) % 1;
+    const mx = 695 - mu * 315 + Math.sin(tSec * 0.9 + m * 1.7) * 32;
+    const my = 690 + mu * 810 + Math.cos(tSec * 0.7 + m * 1.3) * 14;
+    const env = Math.sin(mu * Math.PI);
+    const ma = env * env * (0.28 + 0.22 * Math.sin(tSec * 2.2 + m));
+    if (ma <= 0.01) continue;
+    ctx.fillStyle = `rgba(226, 240, 255, ${ma.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(mx, my, 1.4 + (m % 3) * 0.65, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
   // 5. Left side: Wooden bedside desk + cold pale-blue glowing smartphone silhouette

@@ -332,17 +332,47 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 <meshStandardMaterial map={parquetTex} roughness={0.42} />
               </mesh>
             ))}
-            {/* Gently Swaying Brass Chandelier pivoted from ceiling (double-harmonic pendulum + torsion) */}
+            {/* Gently Swaying Sculpted Brass Masjid Chandelier with 6 Emissive Amber Lantern Cups */}
+            <hemisphereLight args={["#FFE9B8", "#182136", 0.42]} />
             <group position={[0, 4.05, -1.6]} rotation={[chandelierSwayX, chandelierYaw, chandelierSwayZ]}>
+              {/* Central brass suspension rod + ornamental finial drop */}
               <mesh position={[0, -0.5, 0]}>
-                <cylinderGeometry args={[0.015, 0.015, 1.0, 8]} />
-                <meshStandardMaterial color="#D4AF37" roughness={0.3} metalness={0.85} />
+                <cylinderGeometry args={[0.018, 0.018, 1.0, 8]} />
+                <meshStandardMaterial color="#D4AF37" roughness={0.28} metalness={0.86} />
               </mesh>
+              <mesh position={[0, -1.16, 0]} rotation={[Math.PI, 0, 0]}>
+                <coneGeometry args={[0.09, 0.2, 8]} />
+                <meshStandardMaterial color="#B5892A" roughness={0.26} metalness={0.88} />
+              </mesh>
+              {/* Main sculpted brass crown ring */}
               <mesh position={[0, -1.0, 0]} rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[0.82, 0.03, 10, 28]} />
+                <torusGeometry args={[0.82, 0.032, 10, 28]} />
                 <meshStandardMaterial color="#F2C44E" roughness={0.22} metalness={0.88} />
               </mesh>
-              <pointLight position={[0, -1.05, 0]} intensity={1.35 * warmFlicker} distance={8} color="#FDE68A" />
+              {/* 6 Radial Spokes & Glowing Amber Glass Lantern Cups */}
+              {[0, 1, 2, 3, 4, 5].map((ci) => {
+                const ca = (ci / 6) * Math.PI * 2;
+                const lx = Math.cos(ca) * 0.82;
+                const lz = Math.sin(ca) * 0.82;
+                return (
+                  <group key={`cup-${ci}`} position={[lx, -0.94, lz]}>
+                    <mesh position={[0, 0.07, 0]}>
+                      <cylinderGeometry args={[0.072, 0.052, 0.16, 8]} />
+                      <meshStandardMaterial
+                        color="#FFF4CC"
+                        emissive="#F6C863"
+                        emissiveIntensity={1.25 * warmFlicker}
+                        roughness={0.2}
+                      />
+                    </mesh>
+                    <mesh position={[0, -0.02, 0]}>
+                      <cylinderGeometry args={[0.068, 0.042, 0.04, 8]} />
+                      <meshStandardMaterial color="#D4AF37" roughness={0.25} metalness={0.85} />
+                    </mesh>
+                  </group>
+                );
+              })}
+              <pointLight position={[0, -1.05, 0]} intensity={1.45 * warmFlicker} distance={8.5} color="#FDE68A" />
             </group>
           </group>
         )}

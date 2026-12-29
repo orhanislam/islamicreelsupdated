@@ -89,13 +89,13 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
         </div>
       )}
 
-      {/* 3. Beat-Driven Herk Motion Graphics Card (positioned cleanly in upper-mid stage y=410..620) */}
+      {/* 3. Beat-Driven Herk Motion Graphics Card (positioned cleanly in upper-mid stage y=410..620, x <= 950 TikTok safe corridor) */}
       <div
         style={{
           position: "absolute",
           top: 410,
-          left: 72,
-          right: 112, // Respects TikTok right rail safe corridor
+          left: 68,
+          right: 130, // Strictly respects TikTok right engagement rail safe corridor (x <= 950)
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -103,9 +103,15 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
           transform: `translateY(${translateY}px)`,
         }}
       >
-        {beat.herkCard === "glass_quote" && (
+        {beat.herkCard === "glass_quote" && (() => {
+          const sheenCycle = (((globalFrame / Math.max(1, fps)) * 0.36) % 1 + 1) % 1;
+          const sheenEnv = Math.sin(sheenCycle * Math.PI);
+          const sheenX = -45 + sheenCycle * 190;
+          return (
           <div
             style={{
+              position: "relative",
+              overflow: "hidden",
               width: "100%",
               maxWidth: 820,
               padding: "26px 34px",
@@ -117,17 +123,29 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               textAlign: "center",
             }}
           >
+            {/* Deterministic C∞ soft specular glass sheen sweep (0% wrap flash) */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                pointerEvents: "none",
+                background: `linear-gradient(112deg, transparent ${sheenX - 18}%, rgba(255,250,230,${(0.16 * sheenEnv * sheenEnv).toFixed(3)}) ${sheenX}%, transparent ${sheenX + 18}%)`,
+              }}
+            />
             <div
               style={{
                 width: 84,
                 height: 4,
                 borderRadius: 4,
                 background: palette.accent,
+                boxShadow: `0 0 12px ${palette.accentGlow}`,
                 margin: "0 auto 14px",
               }}
             />
             <div
               style={{
+                position: "relative",
                 fontSize: 38,
                 fontWeight: 800,
                 color: palette.textPrimary,
@@ -139,6 +157,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             </div>
             <div
               style={{
+                position: "relative",
                 fontSize: 48,
                 fontWeight: 900,
                 color: palette.accent,
@@ -150,7 +169,8 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               {beat.headlineAccent}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {beat.herkCard === "comparison_split" && (() => {
           const leftEnter = spring({ frame: localFrame, fps, config: { damping: 16, stiffness: 125, mass: 0.9 } });
