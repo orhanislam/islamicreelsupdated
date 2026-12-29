@@ -140,7 +140,7 @@ export function renderShotTransition(params: {
     // C∞ raised-cosine sweep (zero start/end velocity, gentle peak slope π/2 = 1.571 vs 1.875 -> ultra-silky 60fps motion!)
     const wipeEase = 0.5 - 0.5 * Math.cos(u * Math.PI);
     const slant = 76;
-    const featherHalfW = 46;
+    const featherHalfW = 72;
     const totalTravel = W + slant + featherHalfW * 2;
     const seamTopX = fromRight
       ? W + slant + featherHalfW - totalTravel * wipeEase
@@ -169,9 +169,9 @@ export function renderShotTransition(params: {
       ctx.drawImage(offCanvas, 0, 0);
       ctx.restore();
 
-      // 2. 7-band C2-feathered diagonal dissolve zone across [-featherHalfW .. +featherHalfW]
-      //    Eliminates the razor-sharp 0px clip cut while allocating ZERO extra offscreen canvases!
-      const stripCount = 7;
+      // 2. 22-band C2-feathered diagonal dissolve zone across [-featherHalfW .. +featherHalfW] (~6.5px per band)
+      //    Eliminates visible strip steps even across high-contrast dark-to-bright doorways with ZERO offscreen allocations!
+      const stripCount = 22;
       const stripW = (featherHalfW * 2) / stripCount;
       for (let si = 0; si < stripCount; si++) {
         // frac = 0 at leading edge (entering), 1 at trailing edge (meeting solid region)
@@ -273,7 +273,7 @@ export function renderShotTransition(params: {
     ctx.globalAlpha = ease;
     ctx.drawImage(offCanvas, 0, 0);
 
-    // Bridge orb gliding smoothly from previous lightSource to next lightSource with luminous screen bloom
+    // Bridge orb gliding smoothly from previous lightSource to next lightSource with trailing comet & anamorphic lens flare
     const px = prevBeat.lightSource.x01 * W;
     const py = prevBeat.lightSource.y01 * H;
     const nx = activeBeat.lightSource.x01 * W;
@@ -284,14 +284,42 @@ export function renderShotTransition(params: {
     if (pulse > 0.003) {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "screen";
+
+      // Soft trailing comet wake lagging slightly behind the gliding orb
+      const trailEase = smootherstep01(clamp01(u - 0.09));
+      const tx = px + (nx - px) * trailEase;
+      const ty = py + (ny - py) * trailEase;
+      const trailR = 110 + pulse * 95;
+      const tg = ctx.createRadialGradient(tx, ty, 4, tx, ty, trailR);
+      tg.addColorStop(0, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.34));
+      tg.addColorStop(0.55, hexAlpha(activeBeat.palette.accentPrimary || "#D4A146", pulse * 0.14));
+      tg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = tg;
+      ctx.fillRect(tx - trailR, ty - trailR, trailR * 2, trailR * 2);
+
+      // Core celestial bridge orb bloom
       const orbR = 165 + pulse * 170;
       const g = ctx.createRadialGradient(gx, gy, 6, gx, gy, orbR);
-      g.addColorStop(0, hexAlpha("#FFFDF0", pulse * 0.86));
-      g.addColorStop(0.24, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.52));
-      g.addColorStop(0.58, hexAlpha(activeBeat.palette.accentPrimary || "#D4A146", pulse * 0.20));
+      g.addColorStop(0, hexAlpha("#FFFDF0", pulse * 0.88));
+      g.addColorStop(0.24, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.54));
+      g.addColorStop(0.58, hexAlpha(activeBeat.palette.accentPrimary || "#D4A146", pulse * 0.22));
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
       ctx.fillRect(gx - orbR, gy - orbR, orbR * 2, orbR * 2);
+
+      // Subtle horizontal anamorphic cinema lens streak across the orb
+      const flareHalfW = 240 + pulse * 180;
+      const flareHalfH = 14 + pulse * 10;
+      const fg = ctx.createLinearGradient(gx - flareHalfW, gy, gx + flareHalfW, gy);
+      fg.addColorStop(0, "rgba(0,0,0,0)");
+      fg.addColorStop(0.32, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.18));
+      fg.addColorStop(0.5, hexAlpha("#FFFDF2", pulse * 0.44));
+      fg.addColorStop(0.68, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.18));
+      fg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, flareHalfW, flareHalfH, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
     return;

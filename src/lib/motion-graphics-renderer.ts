@@ -2423,6 +2423,7 @@ function drawBlender3DExtrudedText(
     alpha?: number;
     /** 0..1 smooth C2 active-gold overlay blend for seamless active->inactive release */
     goldBlend01?: number;
+    emphasisGlow01?: number;
   },
 ) {
   if (!text) return;
@@ -2432,6 +2433,7 @@ function drawBlender3DExtrudedText(
   const skewX = options?.tiltSkewX ?? 0;
   const alpha = options?.alpha ?? 1;
   const goldBlend = clamp01(options?.goldBlend01 ?? (variant === "gold" || variant === "arabic" ? 1 : 0));
+  const emphasisGlow = clamp01(options?.emphasisGlow01 ?? (variant === "gold" || variant === "arabic" ? 1 : goldBlend));
 
   const isGold = variant === "gold" || variant === "arabic";
   const isSacred = variant === "sacred";
@@ -2454,6 +2456,30 @@ function drawBlender3DExtrudedText(
 
   const strokeColor = "#070A10";
   const outlineWidth = isTitle ? 7.5 : 9.0;
+
+  // 0. Smooth C2 elliptical luminous aura behind active / releasing spoken word (zero abrupt glow snap!)
+  if (!isTitle && emphasisGlow > 0.015) {
+    const measuredW = Math.max(44, ctx.measureText(text).width);
+    const auraRx = measuredW * 0.68;
+    const auraRy = fontSize * 0.72;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.scale(1, auraRy / auraRx);
+    const ag = ctx.createRadialGradient(0, 0, 4, 0, 0, auraRx);
+    ag.addColorStop(
+      0,
+      isGold
+        ? `rgba(255, 224, 110, ${(0.28 * emphasisGlow).toFixed(3)})`
+        : `rgba(255, 244, 198, ${(0.18 * emphasisGlow).toFixed(3)})`,
+    );
+    ag.addColorStop(0.55, `rgba(245, 192, 66, ${(0.09 * emphasisGlow).toFixed(3)})`);
+    ag.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = ag;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraRx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // 1. Clean tight 3D drop shadow (significantly lighter on Title per user preference!)
   ctx.save();
@@ -2510,9 +2536,9 @@ function drawBlender3DExtrudedText(
   }
 
   ctx.save();
-  if (isGold) {
-    ctx.shadowColor = `rgba(255, 215, 0, ${(0.38 * Math.max(0.35, goldBlend)).toFixed(3)})`;
-    ctx.shadowBlur = 14;
+  if (isGold && emphasisGlow > 0.01) {
+    ctx.shadowColor = `rgba(255, 215, 0, ${(0.42 * emphasisGlow).toFixed(3)})`;
+    ctx.shadowBlur = 6 + 10 * emphasisGlow;
   }
   ctx.fillStyle = grad;
   ctx.fillText(text, 0, 0);
@@ -2823,8 +2849,8 @@ function drawBlender3DTitleAndSubtitles(
 
     ctx.save();
     ctx.font = `900 ${Math.round(subFs)}px ${displayFont}`;
-    const spaceW = Math.max(19, ctx.measureText(" ").width * 1.28);
-    const tokenWidths = tokens.map((tok) => ctx.measureText(tok).width * 1.04);
+    const spaceW = Math.max(16, ctx.measureText(" ").width * 1.12);
+    const tokenWidths = tokens.map((tok) => ctx.measureText(tok).width * 1.03);
     ctx.restore();
 
     const totalLineW =
@@ -2878,6 +2904,7 @@ function drawBlender3DTitleAndSubtitles(
           tiltSkewX: Math.sin(tSec * 0.9) * 0.014,
           alpha: cueAlpha,
           goldBlend01: wMeta?.isTitleWord ? 0 : wordEmphasis,
+          emphasisGlow01: wordEmphasis,
         },
       );
     }

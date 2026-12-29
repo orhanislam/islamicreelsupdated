@@ -2315,7 +2315,7 @@ export function renderSabrSafiChoreography(params: {
     const swing =
       Math.sin(tSec * 2.8) * 0.12 +
       Math.sin(tSec * 5.6 + 0.9) * 0.025;
-    const flicker = 0.88 + 0.08 * Math.sin(tSec * 6.4) + 0.04 * Math.sin(tSec * 11.2 + 1.3);
+    const flicker = 0.90 + 0.07 * Math.sin(tSec * 5.4) + 0.03 * Math.sin(tSec * 9.8 + 1.1);
     const boost = clamp01(params.extraState?.cuePulse ?? 0);
     const handX = inst.sk.rHand.x + 10 * inst.facing;
     const handY = inst.sk.rHand.y + 6;
@@ -2330,8 +2330,8 @@ export function renderSabrSafiChoreography(params: {
     ctx.translate(handX, groundY + 4);
     ctx.scale(1, poolRy / poolRx);
     const floorPool = ctx.createRadialGradient(0, 0, 8, 0, 0, poolRx);
-    floorPool.addColorStop(0, `rgba(255, 228, 152, ${(0.24 + boost * 0.14).toFixed(3)})`);
-    floorPool.addColorStop(0.55, `rgba(245, 158, 11, ${(0.10 + boost * 0.06).toFixed(3)})`);
+    floorPool.addColorStop(0, `rgba(255, 228, 152, ${((0.24 + boost * 0.14) * flicker).toFixed(3)})`);
+    floorPool.addColorStop(0.55, `rgba(245, 158, 11, ${((0.10 + boost * 0.06) * flicker).toFixed(3)})`);
     floorPool.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = floorPool;
     ctx.beginPath();
@@ -2343,9 +2343,9 @@ export function renderSabrSafiChoreography(params: {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     const lg = ctx.createRadialGradient(handX, handY + 28, 5, handX, handY + 28, glowR);
-    lg.addColorStop(0, `rgba(255, 248, 214, ${(0.58 + boost * 0.22).toFixed(3)})`);
-    lg.addColorStop(0.32, `rgba(248, 186, 68, ${(0.26 + boost * 0.14).toFixed(3)})`);
-    lg.addColorStop(0.68, `rgba(217, 119, 6, ${(0.08 + boost * 0.05).toFixed(3)})`);
+    lg.addColorStop(0, `rgba(255, 248, 214, ${((0.60 + boost * 0.22) * flicker).toFixed(3)})`);
+    lg.addColorStop(0.35, `rgba(248, 186, 68, ${((0.26 + boost * 0.14) * flicker).toFixed(3)})`);
+    lg.addColorStop(0.68, `rgba(217, 119, 6, ${((0.08 + boost * 0.05) * flicker).toFixed(3)})`);
     lg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = lg;
     ctx.fillRect(handX - glowR, handY + 28 - glowR, glowR * 2, glowR * 2);
@@ -2359,17 +2359,23 @@ export function renderSabrSafiChoreography(params: {
     ctx.strokeStyle = "#F5C253";
     ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.arc(0, 3, 3.6, 0, Math.PI * 2);
+    ctx.arc(0, 3, 3.8, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(0, 6.5);
-    ctx.lineTo(0, 12);
+    ctx.moveTo(0, 6.8);
+    ctx.lineTo(0, 11.5);
     ctx.stroke();
 
+    // Metallic brass gradient for sculpted cupola dome & base
+    const brassG = ctx.createLinearGradient(-12, 10, 12, 10);
+    brassG.addColorStop(0, "#5C3D19");
+    brassG.addColorStop(0.5, "#F5CA63");
+    brassG.addColorStop(1, "#452C10");
+
     // Pointed Islamic dome cupola
-    ctx.fillStyle = "#5C3A12";
+    ctx.fillStyle = brassG;
     ctx.strokeStyle = "#F5C253";
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(0, 10);
     ctx.quadraticCurveTo(9, 13, 12.5, 19);
@@ -2380,10 +2386,11 @@ export function renderSabrSafiChoreography(params: {
     ctx.stroke();
 
     // Tapered glowing amber glass chamber
-    const glassGrad = ctx.createLinearGradient(0, 19, 0, 44);
-    glassGrad.addColorStop(0, "#FFF9D6");
+    const glassGrad = ctx.createRadialGradient(0, 31, 2, 0, 31, 17);
+    glassGrad.addColorStop(0, "#FFFDF2");
     glassGrad.addColorStop(0.45, "#FDE07A");
-    glassGrad.addColorStop(1, "#D97706");
+    glassGrad.addColorStop(0.85, "#D9821B");
+    glassGrad.addColorStop(1, "#8A4510");
     ctx.fillStyle = glassGrad;
     ctx.beginPath();
     ctx.moveTo(-11, 19);
@@ -2422,7 +2429,7 @@ export function renderSabrSafiChoreography(params: {
     ctx.stroke();
 
     // Tiered brass base & finial tip
-    ctx.fillStyle = "#5C3A12";
+    ctx.fillStyle = brassG;
     ctx.strokeStyle = "#F5C253";
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -2449,11 +2456,11 @@ export function renderSabrSafiChoreography(params: {
     ctx.translate(bx, by);
     // Sculpted faceted dark basalt boulder with mineral rim highlight
     const rockGrad = ctx.createLinearGradient(-br, -br, br, br);
-    rockGrad.addColorStop(0, "#232B3D");
-    rockGrad.addColorStop(0.55, "#111622");
+    rockGrad.addColorStop(0, "#2A3348");
+    rockGrad.addColorStop(0.45, "#141A29");
     rockGrad.addColorStop(1, "#06080F");
     ctx.fillStyle = rockGrad;
-    ctx.strokeStyle = "rgba(245, 230, 200, 0.34)";
+    ctx.strokeStyle = "rgba(245, 230, 200, 0.36)";
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     const verts: Array<[number, number]> = [
@@ -2474,6 +2481,18 @@ export function renderSabrSafiChoreography(params: {
     ctx.fill();
     ctx.stroke();
 
+    // Facet shadow plane for chiseled 3D weight
+    ctx.fillStyle = "rgba(4, 6, 12, 0.36)";
+    ctx.beginPath();
+    ctx.moveTo(-0.18 * br, -0.98 * br);
+    ctx.lineTo(0.18 * br, -0.08 * br);
+    ctx.lineTo(0.84 * br, 0.56 * br);
+    ctx.lineTo(0.24 * br, 0.94 * br);
+    ctx.lineTo(-0.58 * br, 0.78 * br);
+    ctx.lineTo(-0.95 * br, 0.15 * br);
+    ctx.closePath();
+    ctx.fill();
+
     // Subtle interior chiseled rock ridge planes
     ctx.strokeStyle = "rgba(245, 230, 200, 0.14)";
     ctx.lineWidth = 1.4;
@@ -2484,6 +2503,21 @@ export function renderSabrSafiChoreography(params: {
     ctx.moveTo(0.08 * br, -0.12 * br);
     ctx.lineTo(-0.18 * br, 0.54 * br);
     ctx.stroke();
+
+    // Glowing golden relief fracture seams emerging smoothly right before burden lifts
+    const crackGlow = smoothstep(clamp01((p - 0.36) / 0.16));
+    if (crackGlow > 0.01) {
+      ctx.strokeStyle = `rgba(255, 236, 168, ${(0.88 * crackGlow).toFixed(3)})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-0.18 * br, -0.86 * br);
+      ctx.lineTo(0.05 * br, -0.26 * br);
+      ctx.lineTo(-0.32 * br, 0.14 * br);
+      ctx.lineTo(0.14 * br, 0.78 * br);
+      ctx.moveTo(0.05 * br, -0.26 * br);
+      ctx.lineTo(0.64 * br, -0.10 * br);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 }

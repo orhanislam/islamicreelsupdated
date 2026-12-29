@@ -29,6 +29,7 @@ const Extruded3DTextMesh: React.FC<{
   scale?: number;
   /** 0..1 smooth C2 active-gold face crossfade for seamless 0.14s word release */
   goldBlend01?: number;
+  emphasisGlow01?: number;
 }> = ({
   text,
   fontSize,
@@ -39,10 +40,12 @@ const Extruded3DTextMesh: React.FC<{
   popZ = 0,
   scale = 1,
   goldBlend01,
+  emphasisGlow01,
 }) => {
   const isGold = variant === "gold" || variant === "arabic";
   const isSacred = variant === "sacred";
   const goldBlend = Math.max(0, Math.min(1, goldBlend01 ?? (isGold ? 1 : 0)));
+  const glowIntensity = Math.max(0, Math.min(1, emphasisGlow01 ?? (isGold ? 1 : goldBlend)));
 
   // Front face metallic gradient (vibrant yellow-gold vs pure bright white, matching reference look)
   const goldFaceGradient = "linear-gradient(180deg, #FFF6A3 0%, #FFD926 42%, #F5B800 82%, #DFA000 100%)";
@@ -66,10 +69,10 @@ const Extruded3DTextMesh: React.FC<{
 
   const maxD = depths[0] || 6;
   const isTitle = variant === "title";
-  const goldGlowA = (0.38 * (isGold ? Math.max(0.4, goldBlend) : goldBlend)).toFixed(3);
+  const effectiveGlow = Math.max(glowIntensity, isTitle ? 0 : goldBlend);
   const glowFilter =
-    isGold || (!isTitle && goldBlend > 0.02)
-      ? `drop-shadow(0 0 14px rgba(255, 215, 0, ${goldGlowA})) drop-shadow(0 7px 12px rgba(0, 0, 0, 0.52))`
+    isGold || (!isTitle && effectiveGlow > 0.02)
+      ? `drop-shadow(0 0 ${(6 + 12 * effectiveGlow).toFixed(1)}px rgba(255, 215, 0, ${(0.42 * effectiveGlow).toFixed(3)})) drop-shadow(0 7px 12px rgba(0, 0, 0, 0.52))`
       : isTitle
         ? "drop-shadow(0 4px 7px rgba(0, 0, 0, 0.34))"
         : "drop-shadow(0 7px 12px rgba(0, 0, 0, 0.50))";
@@ -506,6 +509,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                           popZ={interpolate(popSpring, [0, 1], [0, 20], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
                           scale={interpolate(popSpring, [0, 1], [1.0, 1.08], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
                           goldBlend01={wordGoldBlend}
+                          emphasisGlow01={popSpring}
                         />
                       );
                     })}

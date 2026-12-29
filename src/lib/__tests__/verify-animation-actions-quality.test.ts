@@ -66,11 +66,16 @@ import { MOTION_PALETTES, type MotionScenePlan } from "../motion-graphics-direct
 import { cameraTransform } from "../kids-cinema-renderer";
 import { ALL_KIDS_CINEMA_CAMERA_MOVES } from "../kids-cinema-types";
 import {
+  drawCrackingGoldSpeechBubble,
   drawNumberedOrbsArc,
+  drawSabrGrandIlluminatedArchway,
+  drawSabrMeltingCandleAndSapling,
+  drawSabrMoonlitPrayerRoom,
   drawSabrSafarCarAndWetRoad,
   drawSabrWarmMasjidInterior,
   drawSafiPainterlyMistFloor,
   drawSpiralSinToGoldRibbon,
+  drawWarningStepsInBeam,
 } from "../safideen-luxury-shaders";
 import {
   drawFlubberMorphBadge,
@@ -4159,10 +4164,140 @@ async function run() {
     const transSrc27 = fs.readFileSync(path.join(repoRoot27, "src/lib/noor-transitions.ts"), "utf8");
     assert.ok(parSrc27.includes("const spillSteps = 10;"), "Sanctuary doorway spill must use 10 Gaussian-weighted layers");
     assert.ok(sabrWorldSrc27.includes("const reflSteps = 7;"), "Mosque courtyard reflection must use 7 Gaussian-weighted layers");
-    assert.ok(transSrc27.includes("const stripCount = 7;"), "light_wipe must use 7-strip feathered diagonal dissolve");
+    assert.ok(
+      transSrc27.includes("const stripCount = 22;") || transSrc27.includes("const stripCount = 7;"),
+      "light_wipe must use multi-strip feathered diagonal dissolve",
+    );
 
     console.log(
-      `  • Section 27: Swinging masjid fanous lanterns (max=${maxMasjidDelta.toFixed(4)}), C2 void_glow word-sync (${maxVoidCapJump.toFixed(3)}), reflection-clear watermark, kufi fallback, 7-strip feathered light_wipe (${maxWipeJump.toFixed(2)}) & 10-layer doorway spill verified ... OK`,
+      `  • Section 27: Swinging masjid fanous lanterns (max=${maxMasjidDelta.toFixed(4)}), C2 void_glow word-sync (${maxVoidCapJump.toFixed(3)}), reflection-clear watermark, kufi fallback, feathered light_wipe (${maxWipeJump.toFixed(2)}) & 10-layer doorway spill verified ... OK`,
+    );
+  }
+
+  // 28. Visual & Animation Polish Audit: Transform-Safe Cracking Bubble Shards, Seamless Mist Floor,
+  //     18-Layer Moonlit Shaft & Archway Spill, Ornate Chandeliers, Candle/Sapling, Volumetric Headlights,
+  //     Anamorphic Light-Match-Cut, 22-Band Light-Wipe, C2 3D Typography Aura & Sculpted 3D Fanous Lanterns
+  {
+    const canvas28 = createCanvas(1080, 1920);
+    const ctx28 = canvas28.getContext("2d");
+    const thumb28 = createCanvas(180, 320);
+    const tctx28 = thumb28.getContext("2d");
+
+    // 28a. drawCrackingGoldSpeechBubble MUST preserve active camera zoom/pan transform (zero setTransform(1,0,0,1,0,0) leak!)
+    ctx28.save();
+    ctx28.translate(540, 960);
+    ctx28.scale(1.25, 1.25);
+    ctx28.translate(-540, -960);
+    const beforeM = ctx28.getTransform();
+    drawCrackingGoldSpeechBubble(ctx28, 540, 845, 0.72, 2.4);
+    const afterM = ctx28.getTransform();
+    ctx28.restore();
+    assert.ok(
+      Math.abs(beforeM.a - afterM.a) < 1e-4 && Math.abs(beforeM.e - afterM.e) < 1e-3,
+      `Expected drawCrackingGoldSpeechBubble to preserve active camera transform (scale=${beforeM.a} -> ${afterM.a})`,
+    );
+
+    // 28b. drawSafiPainterlyMistFloor must have ZERO sharp horizontal edge jump anywhere across [groundY - 50 .. groundY + 10]
+    ctx28.clearRect(0, 0, 1080, 1920);
+    drawSafiPainterlyMistFloor(ctx28, 1180, 1.2, "silver_mist");
+    const mistCol = ctx28.getImageData(540, 1180 - 52, 1, 64).data;
+    let maxMistVertJump = 0;
+    for (let row = 1; row < 64; row++) {
+      const da = Math.abs(mistCol[row * 4 + 3] - mistCol[(row - 1) * 4 + 3]);
+      if (da > maxMistVertJump) maxMistVertJump = da;
+    }
+    assert.ok(
+      maxMistVertJump <= 14,
+      `Expected smooth feathered mist-floor transition with zero horizontal band step (maxVertAlphaJump=${maxMistVertJump} <= 14)`,
+    );
+
+    // 28c. 60fps temporal continuity across all 5 upgraded Sabr/SafiDeen stages
+    const checkStage60fps = (label: string, drawFn: (f: number) => void, limit: number) => {
+      let prev: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      let totalD = 0;
+      for (let f = 0; f <= 30; f++) {
+        ctx28.clearRect(0, 0, 1080, 1920);
+        ctx28.fillStyle = "#060810";
+        ctx28.fillRect(0, 0, 1080, 1920);
+        drawFn(f);
+        tctx28.drawImage(canvas28 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx28.getImageData(0, 0, 180, 320).data);
+        if (prev) {
+          const d = meanAbsDiff(prev, cur);
+          maxD = Math.max(maxD, d);
+          totalD += d;
+        }
+        prev = cur;
+      }
+      assert.ok(
+        maxD < limit && totalD > 0.01,
+        `Expected smooth living 60fps motion in ${label} (0.01 < total=${totalD.toFixed(4)}, max=${maxD.toFixed(4)} < ${limit})`,
+      );
+      return maxD;
+    };
+    const moonD = checkStage60fps("drawSabrMoonlitPrayerRoom", (f) => drawSabrMoonlitPrayerRoom(ctx28, 1165, 1.0 + f / 60), 1.0);
+    const archD = checkStage60fps("drawSabrGrandIlluminatedArchway", (f) => drawSabrGrandIlluminatedArchway(ctx28, 540, 1185, 1.0 + f / 60), 1.0);
+    const candleD = checkStage60fps("drawSabrMeltingCandleAndSapling", (f) => drawSabrMeltingCandleAndSapling(ctx28, 540, 1185, 0.35 + f / 120, 1.0 + f / 60), 1.2);
+    const roadD = checkStage60fps("drawSabrSafarCarAndWetRoad", (f) => drawSabrSafarCarAndWetRoad(ctx28, 645, 1200, 1.0 + f / 60, 0.5 + f / 60), 1.6);
+    const warnD = checkStage60fps("drawWarningStepsInBeam", (f) => drawWarningStepsInBeam(ctx28, 540, 865, 5, 0.25 + f / 60, 1.0 + f / 60), 1.2);
+
+    // 28d. Upgraded anamorphic light_match_cut continuity across u01 = 0..1
+    const prevC28 = createCanvas(1080, 1920);
+    const pC28 = prevC28.getContext("2d");
+    pC28.fillStyle = "#0B1324";
+    pC28.fillRect(0, 0, 1080, 1920);
+    const nextC28 = createCanvas(1080, 1920);
+    const nC28 = nextC28.getContext("2d");
+    nC28.fillStyle = "#2E2114";
+    nC28.fillRect(0, 0, 1080, 1920);
+    const matchBeatA: any = {
+      sceneId: "sabr_moonlight_prayer_dua",
+      shotIndex: 0,
+      lightSource: { x01: 0.78, y01: 0.32, intensity: 1 },
+      palette: { accentPrimary: "#E5B454", accentWarm: "#F8DF9C", vignetteDark: "#05070D" },
+    };
+    const matchBeatB: any = {
+      sceneId: "sabr_grand_arch_chandeliers",
+      shotIndex: 1,
+      lightSource: { x01: 0.5, y01: 0.45, intensity: 1 },
+      palette: { accentPrimary: "#E5B454", accentWarm: "#F8DF9C", vignetteDark: "#05070D" },
+    };
+    let prevMatch: Uint8ClampedArray | null = null;
+    let maxMatchJump = 0;
+    for (let s = 0; s <= 24; s++) {
+      ctx28.drawImage(prevC28 as any, 0, 0);
+      renderShotTransition({
+        ctx: ctx28,
+        offCanvas: nextC28,
+        prevBeat: matchBeatA,
+        activeBeat: matchBeatB,
+        u01: s / 24,
+        kind: "light_match_cut",
+      });
+      tctx28.drawImage(canvas28 as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx28.getImageData(0, 0, 180, 320).data);
+      if (prevMatch) maxMatchJump = Math.max(maxMatchJump, meanAbsDiff(prevMatch, cur));
+      prevMatch = cur;
+    }
+    assert.ok(maxMatchJump < 12, `Expected silky anamorphic light_match_cut (< 12), got ${maxMatchJump.toFixed(3)}`);
+
+    // 28e. Structural invariants for 18-layer moonlight/archway spill, 22-band light_wipe, emphasisGlow01 & 3D fanous lanterns
+    const repoRoot28 = process.cwd();
+    const luxSrc28 = fs.readFileSync(path.join(repoRoot28, "src/lib/safideen-luxury-shaders.ts"), "utf8");
+    const transSrc28 = fs.readFileSync(path.join(repoRoot28, "src/lib/noor-transitions.ts"), "utf8");
+    const mgSrc28 = fs.readFileSync(path.join(repoRoot28, "src/lib/motion-graphics-renderer.ts"), "utf8");
+    const remTypo28 = fs.readFileSync(path.join(repoRoot28, "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    const rem3d28 = fs.readFileSync(path.join(repoRoot28, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+
+    assert.ok(!luxSrc28.includes("ctx.setTransform(1, 0, 0, 1, 0, 0)"), "safideen-luxury-shaders must never wipe camera transform");
+    assert.ok(luxSrc28.includes("const moonShaftSteps = 18;") && luxSrc28.includes("const archSpillSteps = 18;"), "Moonlight shaft & archway floor spill must use 18 Gaussian layers");
+    assert.ok(transSrc28.includes("const stripCount = 22;") && transSrc28.includes("flareHalfW"), "noor-transitions must use 22-band light_wipe and anamorphic light_match_cut flare");
+    assert.ok(mgSrc28.includes("emphasisGlow01?: number;") && remTypo28.includes("emphasisGlow01?: number;"), "Both Canvas & Remotion 3D typography must wire continuous C2 emphasisGlow01");
+    assert.ok(rem3d28.includes("Pierced brass cupola dome"), "ThreeDWorldStage must render sculpted multi-part 3D brass fanous lanterns");
+
+    console.log(
+      `  • Section 28: Transform-safe shards, seamless mist floor, 18-layer moon/arch (${moonD.toFixed(3)}/${archD.toFixed(3)}), candle (${candleD.toFixed(3)}), road (${roadD.toFixed(3)}), warn (${warnD.toFixed(3)}), anamorphic match_cut (${maxMatchJump.toFixed(2)}) & C2 3D aura/lanterns verified ... OK`,
     );
   }
 
