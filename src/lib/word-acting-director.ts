@@ -40,7 +40,10 @@ export type ActorBeatKind =
   | "clear_road_obstacle"
   | "hang_arch_qandil"
   | "drive_tawakkul_peg"
-  | "scatter_sadaqah_grain";
+  | "scatter_sadaqah_grain"
+  | "fold_sajjadah_shukr_act"
+  | "kindle_oud_mabkhara_act"
+  | "scoop_fountain_water_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -66,7 +69,10 @@ export type StageEventKind =
   | "path_clear_gold_sweep"
   | "qandil_amber_cascade"
   | "tawakkul_steadfast_rings"
-  | "sadaqah_grain_blessing";
+  | "sadaqah_grain_blessing"
+  | "sajjadah_shukr_halo"
+  | "oud_incense_gold_plumes"
+  | "fountain_crystal_ripples";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -310,6 +316,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(зърн|жит|клас|умнож|плодоро|реколт)/iu,
     actorKind: "scatter_sadaqah_grain",
     stageKind: "sadaqah_grain_blessing",
+    priority: 10,
+  },
+  {
+    re: /^(саджад|килимч|шукр|благодарн|сгъв)/iu,
+    actorKind: "fold_sajjadah_shukr_act",
+    stageKind: "sajjadah_shukr_halo",
+    priority: 10,
+  },
+  {
+    re: /^(бахур|мабхара|благоухан|аромат|уд)/iu,
+    actorKind: "kindle_oud_mabkhara_act",
+    stageKind: "oud_incense_gold_plumes",
+    priority: 10,
+  },
+  {
+    re: /^(шадраван|фонтан|изплак|кристалн|бистр)/iu,
+    actorKind: "scoop_fountain_water_act",
+    stageKind: "fountain_crystal_ripples",
     priority: 10,
   },
   {

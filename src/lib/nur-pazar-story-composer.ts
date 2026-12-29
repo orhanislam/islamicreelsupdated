@@ -3152,6 +3152,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "qandil_lantern_bloom_iris",
     "muqarnas_vault_curtain_reveal",
     "calligraphy_gold_ribbon_wipe",
+    "mashrabiya_lattice_shutter_part",
+    "mihrab_golden_arch_bloom",
+    "astrolabe_ring_celestial_sweep",
     "dissolve",
   ];
 

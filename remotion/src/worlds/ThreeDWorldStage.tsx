@@ -134,11 +134,24 @@ const SceneContents: React.FC<{
           <meshStandardMaterial
             color={accentColor}
             emissive={accentColor}
-            emissiveIntensity={0.45}
+            emissiveIntensity={0.45 + 0.08 * Math.sin(tSec * 1.9)}
             transparent
             opacity={0.35}
           />
         </mesh>
+
+        {/* Pass 10: Deterministic C∞ golden floor caustic shimmer bands gliding along central marble pathway */}
+        {[0, 1, 2].map((ci) => {
+          const cLoop = (((tSec * 0.22 + ci * 0.333) % 1) + 1) % 1;
+          const cEnv = Math.sin(cLoop * Math.PI);
+          const cAlpha = cEnv * cEnv * 0.22;
+          return (
+            <mesh key={`caustic-${ci}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.35, -1.5 - cLoop * 12]}>
+              <planeGeometry args={[1.95, 0.42]} />
+              <meshBasicMaterial color="#FFF6D2" transparent opacity={cAlpha} depthWrite={false} />
+            </mesh>
+          );
+        })}
 
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
@@ -165,6 +178,17 @@ const SceneContents: React.FC<{
                   metalness={0.7}
                 />
               </mesh>
+              {/* Pass 10: Low-poly brass architectural finial spire crowning the Islamic arch apex */}
+              <group position={[0, 6.45, 0]}>
+                <mesh position={[0, -0.15, 0]}>
+                  <cylinderGeometry args={[0.04, 0.08, 0.42, 8]} />
+                  <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={0.35} metalness={0.82} roughness={0.22} />
+                </mesh>
+                <mesh position={[0, 0.22, 0]} rotation={[0, 0, Math.PI * 0.22]}>
+                  <torusGeometry args={[0.22, 0.045, 8, 18, Math.PI * 1.45]} />
+                  <meshStandardMaterial color="#FFF4CC" emissive={accentColor} emissiveIntensity={0.65 + 0.12 * Math.sin(tSec * 2.4)} metalness={0.85} roughness={0.18} />
+                </mesh>
+              </group>
               {/* Inner Volumetric Light Backplane */}
               <mesh position={[0, 2.8, -0.35]}>
                 <circleGeometry args={[1.85, 28]} />
