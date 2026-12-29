@@ -186,7 +186,21 @@ const CLOCK_CX = 825;
 const CLOCK_CY = 760;
 const CLOCK_RADIUS = 118;
 
-const TRANSITION_SEC = 0.22;
+const TRANSITION_SEC = 0.36;
+
+export function resolveTransitionDurationSec(
+  transition: Sabr2DTransition,
+  beatDurationSec: number,
+): number {
+  const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
+  let base = TRANSITION_SEC; // 0.36s = 22 intermediate transition frames @ 60fps
+  if (transition === "dip_black") {
+    base = 0.35; // 21 intermediate frames @ 60fps, exact velvet iris midpoint at 0.175s
+  } else if (transition === "whip_slide") {
+    base = 0.28; // 17 intermediate frames @ 60fps for brisk kinetic whip
+  }
+  return Math.min(base, Math.max(0.16, safeDur * 0.24));
+}
 
 const FONT_CONDENSED = '"Oswald", "SalafiDisplay", "DejaVu Sans", sans-serif';
 const FONT_DISPLAY = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';
@@ -4882,11 +4896,13 @@ function renderBeatToContext(
   }
   // Cohesive theatrical finishing grade on procedural worlds (matches live-coded cinema scenes!)
   drawOpticalEdgeVignette(ctx);
-  const procBloomA = 0.016 + clamp01(voiceEnergy) * 0.016 + clamp01(wordPulse01) * 0.024;
+  const procBloomA = 0.018 + clamp01(voiceEnergy) * 0.018 + clamp01(wordPulse01) * 0.028;
   if (procBloomA > 0.005) {
     ctx.save();
-    const pBloom = ctx.createRadialGradient(W * 0.5, H * 0.54, 50, W * 0.5, H * 0.54, 680);
-    pBloom.addColorStop(0, `rgba(255, 224, 152, ${procBloomA.toFixed(3)})`);
+    ctx.globalCompositeOperation = "screen";
+    const pBloom = ctx.createRadialGradient(W * 0.5, H * 0.54, 48, W * 0.5, H * 0.54, 700);
+    pBloom.addColorStop(0, `rgba(255, 228, 162, ${procBloomA.toFixed(3)})`);
+    pBloom.addColorStop(0.55, `rgba(248, 202, 114, ${(procBloomA * 0.42).toFixed(3)})`);
     pBloom.addColorStop(1, "rgba(255, 224, 152, 0)");
     ctx.fillStyle = pBloom;
     ctx.fillRect(0, 0, W, H);
@@ -5226,11 +5242,12 @@ export function renderSabr2DWorldFrame(
   const beatLocalSec = Math.max(0, safeT - beat.startSec);
   const progress01 = clamp01(beatLocalSec / beatDur);
 
+  const transitionSec = resolveTransitionDurationSec(beat.transition, beatDur);
   const inTransition =
     Boolean(prevBeat) &&
     beatIndex > 0 &&
     beat.transition !== "cut" &&
-    beatLocalSec < TRANSITION_SEC;
+    beatLocalSec < transitionSec;
 
   if (!inTransition || !prevBeat) {
     const { usedPlate, usedLive } = renderBeatToContext(
@@ -5247,7 +5264,7 @@ export function renderSabr2DWorldFrame(
     return { beat, beatIndex, progress01 };
   }
 
-  const u = clamp01(beatLocalSec / TRANSITION_SEC);
+  const u = clamp01(beatLocalSec / transitionSec);
   const prevEndT = Math.max(prevBeat.startSec, prevBeat.endSec - 0.002);
 
   if (beat.transition === "dip_black") {

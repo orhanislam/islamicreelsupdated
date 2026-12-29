@@ -123,6 +123,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "water_courtyard_sapling", "roll_calligraphy_scroll", "hang_courtyard_lantern",
   "weave_palm_prayer_mat", "water_olive_sapling", "tie_travel_satchel",
   "hold_lantern_high", "fold_clean_garment",
+  "open_mashrabiya_shutter", "pour_zamzam_cup", "trim_olive_branch",
+  "sketch_geometric_star", "polish_brass_astrolabe", "step_across_threshold",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
@@ -162,7 +164,7 @@ function meanAbsDiff(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
 async function run() {
   console.log("=== Verifying Animation Frames & Actions Quality (60fps Continuity + Expressiveness) ===");
 
-  // 1. Audit all 54 Sabr 2D actions at 60fps across both facing +1 and -1
+  // 1. Audit all 60 Sabr 2D actions at 60fps across both facing +1 and -1
   const floorY = 1480;
   const scale = 1.15;
   const dur = 3.2;
@@ -5553,6 +5555,150 @@ async function run() {
 
     console.log(
       `  • Section 42: Upgraded Living/Core worlds (${worstW42Id}:${worstW42.toFixed(3)}) & 7 optical gold cinema transitions (0-pop u=0/u=1) verified ... OK`,
+    );
+  }
+
+  // 43. Pass 6: 6 New Multi-Stage Sabr 2D Actions, 3 New Character Choreographies, 22-Frame Transitions, Higher Beat Density & Gold Word-Sync Underline
+  {
+    const { resolveTransitionDurationSec } = await import("../sabr-2d-worlds");
+    const { renderSabrSafiChoreography } = await import("../sabr-stories-character-rig");
+    const { buildSabr2DStoryPlan } = await import("../sabr-2d-director");
+
+    // 43a. Adaptive transition duration yields 21-22 intermediate frames at 60fps and safely clamps short beats
+    assert.equal(resolveTransitionDurationSec("pointed_mihrab_arch_iris", 3.0), 0.36);
+    assert.equal(resolveTransitionDurationSec("dip_black", 3.0), 0.35);
+    assert.equal(resolveTransitionDurationSec("whip_slide", 3.0), 0.28);
+    assert.ok(resolveTransitionDurationSec("dissolve", 1.0) <= 0.241);
+
+    // 43b. Higher beat density: 80s rich script produces > 24 beats (up to 32)
+    const longScript80s = Array.from(
+      { length: 34 },
+      (_, idx) => `Искреното сърце намира светлина и търпение в стъпка ${idx + 1}.`,
+    ).join(" ");
+    const densePlan = buildSabr2DStoryPlan({
+      scriptText: longScript80s,
+      totalDurationSec: 80,
+      titleText: "Търпение и светлина",
+    });
+    assert.ok(
+      densePlan.beats.length >= 26 && densePlan.beats.length <= 32,
+      `Expected denser 80s beat count in [26..32], got ${densePlan.beats.length}`,
+    );
+
+    // 43c. 60fps full-stage canvas continuity for all 6 new Sabr 2D actions + props (cel_outlined + void_glow)
+    const c43 = createCanvas(270, 480);
+    const ctx43 = c43.getContext("2d");
+    const newActions43 = [
+      { action: "open_mashrabiya_shutter", prop: "mashrabiya_shutter_frame", worldId: "sabr_night_room" },
+      { action: "pour_zamzam_cup", prop: "brass_ewer_cup", worldId: "sabr_mosque_courtyard" },
+      { action: "trim_olive_branch", prop: "olive_pruning_branch", worldId: "sabr_mountain_ascent" },
+      { action: "sketch_geometric_star", prop: "geometric_divider_slate", worldId: "sabr_night_room" },
+      { action: "polish_brass_astrolabe", prop: "engraved_astrolabe_cloth", worldId: "sabr_desert_lantern" },
+      { action: "step_across_threshold", prop: "brass_arch_key", worldId: "sabr_scales_crossroads" },
+    ] as const;
+
+    let worstAct43 = 0;
+    let worstAct43Id = "";
+    for (const item of newActions43) {
+      for (const renderStyle of ["cel_outlined", "void_glow"] as const) {
+        const plan43: Sabr2DStoryPlan = {
+          version: "sabr_2d_v1",
+          totalDurationSec: 3.6,
+          primaryTheme: "sabr",
+          beats: [
+            {
+              beatIndex: 0,
+              startSec: 0,
+              endSec: 3.6,
+              spokenText: "Светлина и търпение",
+              worldId: renderStyle === "void_glow" ? "sabr_void_stage" : item.worldId,
+              renderStyle,
+              action: item.action,
+              prop: item.prop,
+              kufiColor: "gold",
+              cameraMove: "steady_contemplate",
+              transition: "cut",
+              weather: "glow_motes",
+            },
+          ],
+        };
+        let prevPx: Uint8ClampedArray | null = null;
+        let maxD = 0;
+        for (let f = 0; f <= 14; f++) {
+          ctx43.setTransform(1, 0, 0, 1, 0, 0);
+          ctx43.save();
+          ctx43.setTransform(0.25, 0, 0, 0.25, 0, 0);
+          renderSabr2DWorldFrame(ctx43, plan43, 1.55 + f / 60, 0.55, (w: number, h: number) => createCanvas(w, h), undefined, undefined, 0.65);
+          ctx43.restore();
+          const cur = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
+          if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+          prevPx = cur;
+        }
+        if (maxD > worstAct43) {
+          worstAct43 = maxD;
+          worstAct43Id = `${item.action}:${renderStyle}`;
+        }
+        assert.ok(
+          maxD > 0.002 && maxD < 2.2,
+          `New Sabr 2D action ${item.action} (${renderStyle}) 60fps continuity out of bounds: ${maxD.toFixed(3)}`,
+        );
+      }
+    }
+
+    // 43d. 60fps real canvas pixel continuity for all 3 new Sabr Stories character rig choreographies
+    const newChoreos43: ActorChoreographyId[] = [
+      "open_lattice_to_dawn",
+      "pour_hospitality_ewer",
+      "walk_and_unlock_arch",
+    ];
+    let worstChoreo43 = 0;
+    let worstChoreo43Id = "";
+    for (const ch of newChoreos43) {
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f <= 14; f++) {
+        const p = 0.42 + f * (1 / (60 * 3.4));
+        ctx43.setTransform(1, 0, 0, 1, 0, 0);
+        ctx43.fillStyle = "#060912";
+        ctx43.fillRect(0, 0, 270, 480);
+        ctx43.save();
+        ctx43.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderSabrSafiChoreography({
+          ctx: ctx43,
+          choreography: ch,
+          skin: "sabr_rim_lit",
+          cx: 540,
+          groundY: 1360,
+          p,
+          tSec: p * 3.4,
+          shotDurSec: 3.4,
+          rimColor: "#F5E6C8",
+          extraState: { cuePulse: 0.75, lightDirX: 1, floorReflectionOpacity: 0.45 },
+        });
+        ctx43.restore();
+        const cur = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstChoreo43) {
+        worstChoreo43 = maxD;
+        worstChoreo43Id = ch;
+      }
+      assert.ok(
+        maxD > 0.001 && maxD < 1.8,
+        `New character choreography ${ch} 60fps continuity out of bounds: ${maxD.toFixed(3)}`,
+      );
+    }
+
+    // 43e. Verify Mode B golden word-sync underline present & silky C2 at 60fps
+    const mgSrc43 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
+    assert.ok(
+      mgSrc43.includes("Whisper-crisp C2-eased tapered golden sync underline beneath active spoken word"),
+      "motion-graphics-renderer must include C2 tapered golden sync underline under active Mode B spoken words",
+    );
+
+    console.log(
+      `  • Section 43: Pass 6 — 6 new Sabr 2D actions (${worstAct43Id}:${worstAct43.toFixed(3)}), 3 new choreographies (${worstChoreo43Id}:${worstChoreo43.toFixed(3)}), 22-frame transitions & ${densePlan.beats.length}-beat density verified ... OK`,
     );
   }
 

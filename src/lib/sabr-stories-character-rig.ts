@@ -74,7 +74,10 @@ export type ActorChoreographyId =
   | "place_deed_on_mizan"
   | "carry_lantern_walk"
   | "sit_by_hearth"
-  | "turn_at_crossroads";
+  | "turn_at_crossroads"
+  | "open_lattice_to_dawn"
+  | "pour_hospitality_ewer"
+  | "walk_and_unlock_arch";
 
 export interface ComputedActorInstance {
   id: string;
@@ -1940,6 +1943,218 @@ export function computeChoreographySkeletons(
       break;
     }
 
+    case "open_lattice_to_dawn": {
+      const cueBoost = clamp01(params.extraState?.cuePulse ?? 0);
+      const approachPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 2,
+        torsoLean: 0.08,
+        headTilt: 0.04,
+        lShoulder: 0.24,
+        lElbow: 0.48,
+        rShoulder: 0.28,
+        rElbow: 0.52,
+      };
+      const gripLatches: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 6,
+        torsoLean: 0.16,
+        headTilt: 0.02,
+        lShoulder: 0.88,
+        lElbow: 0.72,
+        rShoulder: 0.94,
+        rElbow: 0.68,
+      };
+      const pushShuttersWide: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 3,
+        torsoLean: 0.08,
+        headTilt: -0.10,
+        lShoulder: 1.18,
+        lElbow: 0.24,
+        rShoulder: 1.24,
+        rElbow: 0.22,
+        breath: 1.8,
+      };
+      const baskInDawn: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 0,
+        torsoLean: -0.06,
+        headTilt: -0.24 - cueBoost * 0.04,
+        lShoulder: -0.24,
+        lElbow: 0.52,
+        rShoulder: 0.72,
+        rElbow: 0.48,
+        breath: 2.3,
+      };
+      const gratefulHeart: PoseRig = {
+        ...POSE_HEART_HANDS,
+        torsoLean: -0.02,
+        headTilt: -0.16,
+      };
+      rig = addIdleLife(
+        sampleOverlapPose(
+          [
+            { p: 0.0, pose: approachPose },
+            { p: 0.20, pose: gripLatches },
+            { p: 0.44, pose: pushShuttersWide },
+            { p: 0.66, pose: baskInDawn },
+            { p: 0.86, pose: gratefulHeart, hold: true },
+            { p: 1.0, pose: gratefulHeart },
+          ],
+          p,
+          { armLag: 0.024, headLag: 0.032, robeLag: 0.045 },
+        ),
+        tSec,
+        0.92,
+      );
+      break;
+    }
+
+    case "pour_hospitality_ewer": {
+      const cueBoost = clamp01(params.extraState?.cuePulse ?? 0);
+      const gatherEwer: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 3,
+        torsoLean: 0.06,
+        headTilt: 0.14,
+        lShoulder: 0.42,
+        lElbow: 0.86,
+        rShoulder: 0.48,
+        rElbow: 0.92,
+      };
+      const liftEwerHigh: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 5,
+        torsoLean: 0.11,
+        headTilt: 0.22,
+        lShoulder: 0.64,
+        lElbow: 0.92,
+        rShoulder: 1.12,
+        rElbow: 0.68,
+      };
+      const sustainedPour: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 6,
+        torsoLean: 0.14 + cueBoost * 0.03,
+        headTilt: 0.26,
+        lShoulder: 0.68,
+        lElbow: 0.88,
+        rShoulder: 1.24,
+        rElbow: 0.56,
+        breath: 1.4,
+      };
+      const extendCupOffer: PoseRig = {
+        ...POSE_GIVE_HANDOFF,
+        pelvisDrop: 4,
+        torsoLean: 0.12,
+        headTilt: 0.06,
+        lShoulder: 0.96,
+        lElbow: 0.34,
+        rShoulder: 0.42,
+        rElbow: 0.88,
+      };
+      const humbleSettle: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 1,
+        torsoLean: 0.04,
+        headTilt: 0.08,
+        lShoulder: 0.36,
+        lElbow: 0.72,
+        rShoulder: 0.28,
+        rElbow: 0.74,
+      };
+      rig = addIdleLife(
+        sampleOverlapPose(
+          [
+            { p: 0.0, pose: gatherEwer },
+            { p: 0.22, pose: liftEwerHigh },
+            { p: 0.48, pose: sustainedPour },
+            { p: 0.72, pose: extendCupOffer },
+            { p: 0.92, pose: humbleSettle, hold: true },
+            { p: 1.0, pose: humbleSettle },
+          ],
+          p,
+          { armLag: 0.022, headLag: 0.028, robeLag: 0.040 },
+        ),
+        tSec,
+        0.85,
+      );
+      break;
+    }
+
+    case "walk_and_unlock_arch": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 108 },
+          { p: 0.46, x: cx - 8 },
+          { p: 0.78, x: cx - 8 },
+          { p: 1.0, x: cx + 22 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const reachKey: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 3,
+        torsoLean: 0.12,
+        headTilt: -0.04,
+        lShoulder: 0.18,
+        lElbow: 0.56,
+        rShoulder: 1.06,
+        rElbow: 0.38,
+      };
+      const turnKeyLock: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4,
+        torsoLean: 0.14,
+        headTilt: -0.08,
+        lShoulder: 0.24,
+        lElbow: 0.62,
+        rShoulder: 1.18,
+        rElbow: 0.24,
+      };
+      const openIntoLight: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 0,
+        torsoLean: -0.04,
+        headTilt: -0.20,
+        lShoulder: -0.18,
+        lElbow: 0.46,
+        rShoulder: 0.88,
+        rElbow: 0.44,
+        breath: 2.0,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: POSE_STAND_IDLE },
+          { p: 0.42, pose: POSE_STAND_IDLE },
+          { p: 0.56, pose: reachKey },
+          { p: 0.72, pose: turnKeyLock },
+          { p: 0.88, pose: openIntoLight },
+          { p: 1.0, pose: openIntoLight },
+        ],
+        p,
+      );
+      let blended = blendLocomotion(base, loco);
+      const keyW = smoothstep((p - 0.42) / 0.12);
+      if (keyW > 0.001) {
+        blended = {
+          ...blended,
+          headTilt: lerp(blended.headTilt, base.headTilt, keyW),
+          rShoulder: lerp(blended.rShoulder, base.rShoulder, keyW),
+          rElbow: lerp(blended.rElbow, base.rElbow, keyW),
+        };
+      }
+      rig = addIdleLife(blended, tSec, 0.88);
+      break;
+    }
+
     case "stand_gaze_spotlight":
     default: {
       const arrivePoise: PoseRig = {
@@ -2569,6 +2784,113 @@ export function renderSabrSafiChoreography(params: {
       }
       ctx.restore();
     }
+    ctx.restore();
+  }
+
+  if (choreography === "open_lattice_to_dawn") {
+    const openBeam = smoothstep(clamp01((p - 0.24) / 0.36));
+    if (openBeam > 0.02) {
+      const originX = inst.sk.rHand.x + 36 * inst.facing;
+      const originY = inst.sk.rHand.y - 34;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Soft radial dawn aperture bloom eliminating any hard vertical start seam
+      const orbR = 64 + openBeam * 52;
+      const orbG = ctx.createRadialGradient(originX, originY, 4, originX, originY, orbR);
+      orbG.addColorStop(0, `rgba(255, 246, 204, ${(0.36 * openBeam).toFixed(3)})`);
+      orbG.addColorStop(0.5, `rgba(248, 206, 108, ${(0.14 * openBeam).toFixed(3)})`);
+      orbG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = orbG;
+      ctx.beginPath();
+      ctx.arc(originX, originY, orbR, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let li = 0; li < 6; li++) {
+        const frac = li / 5;
+        const spread = (1 - frac * 0.62) * (58 + openBeam * 74);
+        const a = openBeam * (0.042 + frac * 0.048) * (0.9 + 0.1 * Math.sin(tSec * 2.1));
+        const bg = ctx.createLinearGradient(
+          originX + 18 * inst.facing,
+          originY,
+          originX - 240 * inst.facing,
+          originY + 180,
+        );
+        bg.addColorStop(0, "rgba(0,0,0,0)");
+        bg.addColorStop(0.14, `rgba(255, 240, 186, ${a.toFixed(3)})`);
+        bg.addColorStop(0.62, `rgba(245, 198, 96, ${(a * 0.42).toFixed(3)})`);
+        bg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(originX + 18 * inst.facing, originY - spread * 0.34);
+        ctx.lineTo(originX - 240 * inst.facing, originY + 180 - spread);
+        ctx.lineTo(originX - 240 * inst.facing, originY + 180 + spread);
+        ctx.lineTo(originX + 18 * inst.facing, originY + spread * 0.34);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  if (choreography === "pour_hospitality_ewer") {
+    const pourEnv = Math.sin(clamp01((p - 0.22) / 0.48) * Math.PI);
+    const ewerX = inst.sk.rHand.x + 10 * inst.facing;
+    const ewerY = inst.sk.rHand.y + 4;
+    const cupX = inst.sk.lHand.x + 8 * inst.facing;
+    const cupY = inst.sk.lHand.y - 2;
+    ctx.save();
+    if (pourEnv > 0.04) {
+      ctx.strokeStyle = `rgba(186, 230, 253, ${(0.82 * pourEnv).toFixed(3)})`;
+      ctx.lineWidth = 2.4 + pourEnv * 1.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(ewerX + 14 * inst.facing, ewerY - 6);
+      ctx.quadraticCurveTo((ewerX + cupX) * 0.5 + 12 * inst.facing, (ewerY + cupY) * 0.5 - 8, cupX, cupY - 4);
+      ctx.stroke();
+    }
+    // Engraved brass ewer silhouette
+    const eg = ctx.createLinearGradient(ewerX - 12, ewerY - 14, ewerX + 12, ewerY + 14);
+    eg.addColorStop(0, "#FEF08A");
+    eg.addColorStop(0.55, "#D49B35");
+    eg.addColorStop(1, "#78490E");
+    ctx.fillStyle = eg;
+    ctx.beginPath();
+    ctx.ellipse(ewerX, ewerY, 10, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Brass cup
+    ctx.fillStyle = "#D4A446";
+    ctx.fillRect(cupX - 7, cupY - 6, 14, 13);
+    ctx.restore();
+  }
+
+  if (choreography === "walk_and_unlock_arch") {
+    const unlockGlow = smoothstep(clamp01((p - 0.50) / 0.34));
+    const kx = inst.sk.rHand.x + 8 * inst.facing;
+    const ky = inst.sk.rHand.y;
+    const tipX = kx + 26 * inst.facing;
+    ctx.save();
+    if (unlockGlow > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const kg = ctx.createRadialGradient(tipX, ky, 2, tipX, ky, 42 + unlockGlow * 38);
+      kg.addColorStop(0, `rgba(255, 246, 200, ${(0.75 * unlockGlow).toFixed(3)})`);
+      kg.addColorStop(0.5, `rgba(245, 198, 92, ${(0.28 * unlockGlow).toFixed(3)})`);
+      kg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = kg;
+      ctx.beginPath();
+      ctx.arc(tipX, ky, 42 + unlockGlow * 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.strokeStyle = "#F5C253";
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(kx, ky, 7.5, 0, Math.PI * 2);
+    ctx.moveTo(kx + 7.5 * inst.facing, ky);
+    ctx.lineTo(tipX, ky);
+    ctx.moveTo(tipX - 5 * inst.facing, ky);
+    ctx.lineTo(tipX - 5 * inst.facing, ky + 7);
+    ctx.stroke();
     ctx.restore();
   }
 }
