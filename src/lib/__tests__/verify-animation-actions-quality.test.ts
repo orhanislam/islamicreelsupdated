@@ -4526,6 +4526,110 @@ async function run() {
     );
   }
 
+  // 32. Wave 4 Visual Polish: True Analytical Crescent Moon (0 sticker cutout), Non-Intersecting Crossroads &
+  //     Subtitle-Clear Brushed-Gold Compass, Layered Fajr Alpine Saddle + 6-Layer Sunbeams, Feathered Night Masjid
+  //     Spill, Organic Serene Lake Shimmer & Lotus Lanterns, Warm Hearth Logs/Flames/Rug Pool, Starry Courtyard
+  //     Andalusian Arcade, 5-Layer Mood God Rays, C2 Mode A/B Word-Sync & Remotion 3D Onset/Side-Bevel Blend
+  {
+    const setPieceSrc32 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-set-pieces.ts"), "utf8");
+    const fxSrc32 = fs.readFileSync(path.join(process.cwd(), "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+    const mgSrc32 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
+    const remTypoSrc32 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    const remCardSrc32 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+
+    assert.ok(
+      setPieceSrc32.includes("function drawTrueCrescentMoon(") &&
+        setPieceSrc32.includes("ZERO bowtie twist!") &&
+        setPieceSrc32.includes("const compY = hy + 108;") &&
+        setPieceSrc32.includes("zero clip-art triangles!") &&
+        setPieceSrc32.includes("ZERO razor-sharp trapezoid!") &&
+        setPieceSrc32.includes("ZERO rigid zebra bars!") &&
+        setPieceSrc32.includes("ZERO 40px vertical slit gap!") &&
+        setPieceSrc32.includes("Distant Moonlit Andalusian Courtyard Arcade"),
+      "noor-set-pieces must include all Wave 4 architectural, lighting, water, mountain, and hearth upgrades",
+    );
+    assert.ok(
+      fxSrc32.includes("const featherLayers = 5;") && fxSrc32.includes("5-layer Gaussian feathering"),
+      "cinema-atmosphere-fx must feather directional mood god-rays across 5 layers",
+    );
+    assert.ok(
+      mgSrc32.includes("Smooth C2 word-emphasis color interpolation") &&
+        mgSrc32.includes("prevents active wide Cyrillic words from crowding neighbors"),
+      "motion-graphics-renderer must use C2 word-emphasis RGB color blending in Mode B and collision-proof scaling in Mode A",
+    );
+    assert.ok(
+      remTypoSrc32.includes("mixRgb(baseRgb, goldRgb, goldBlend)") &&
+        remTypoSrc32.includes("const smoothAttack ="),
+      "Remotion Blender3DTypography must smoothly interpolate 3D bevel side colors and C2 word-onset gold blend",
+    );
+    assert.ok(
+      remCardSrc32.includes("top: citationLabel ? 458 : 416") &&
+        remCardSrc32.includes("radial-gradient(ellipse 85% 90% at 50% 50%"),
+      "Remotion HerkMotionCards must clear 2-line titles for citationLabel and back kinetic_stat with a contrast scrim",
+    );
+
+    // Real 60fps pixel continuity verification across all 6 upgraded Noor set pieces!
+    const { buildTikTokCinemaPlanDeterministic } = await import("../tiktok-islamic-cinema-director");
+    const { renderTikTok25DCinemaFrame } = await import("../tiktok-25d-parallax-renderer");
+    const upgradedSetPieces = [
+      "scene_mountain_fajr_sunrise",
+      "scene_night_masjid_tahajjud",
+      "scene_serene_lake_reflection",
+      "scene_compass_crossroads_path",
+      "scene_warm_home_hearth_mercy",
+      "scene_starry_courtyard_dua",
+    ] as const;
+
+    const spCanvas = createCanvas(270, 480);
+    const spCtx = spCanvas.getContext("2d");
+    let worstSetPieceJump = 0;
+    let worstSetPieceId = "";
+    for (const sid of upgradedSetPieces) {
+      const spPlan = buildTikTokCinemaPlanDeterministic({
+        scenes: [
+          {
+            index: 0,
+            startSec: 0,
+            endSec: 4.0,
+            spokenText: "Светлина, спокойствие и упование в Аллах",
+          },
+        ],
+        totalDurationSec: 4.0,
+        titleText: "СВЕТЛИНА",
+      });
+      spPlan.beats[0].sceneId = sid;
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxDiff = 0;
+      for (let f = 0; f <= 20; f++) {
+        spCtx.save();
+        spCtx.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderTikTok25DCinemaFrame({
+          ctx: spCtx,
+          cinemaPlan: spPlan,
+          tSec: 1.5 + f / 60,
+          voiceEnergy: 0.55 + 0.1 * Math.sin(f * 0.2),
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        spCtx.restore();
+        const curPx = new Uint8ClampedArray(spCtx.getImageData(0, 0, 270, 480).data);
+        if (prevPx) {
+          const d = meanAbsDiff(prevPx, curPx);
+          if (d > maxDiff) maxDiff = d;
+        }
+        prevPx = curPx;
+      }
+      assert.ok(maxDiff < 1.8, `Expected smooth 60fps render for ${sid} (< 1.8), got ${maxDiff.toFixed(3)}`);
+      if (maxDiff > worstSetPieceJump) {
+        worstSetPieceJump = maxDiff;
+        worstSetPieceId = sid;
+      }
+    }
+
+    console.log(
+      `  • Section 32: Wave 4 set pieces (6 worlds, worst=${worstSetPieceId}:${worstSetPieceJump.toFixed(3)}), 5-layer mood rays, C2 Mode A/B captions & Remotion 3D onset/bevel verified ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }

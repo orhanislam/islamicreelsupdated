@@ -85,29 +85,38 @@ export function applyLightingMoodGrade(
     ctx.fillStyle = beamGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Three feathered directional volumetric god-ray shafts fanning from light origin
+    // Three feathered directional volumetric god-ray shafts (5-layer Gaussian feathering -> ZERO hard trapezoid edges!)
     const rayDirX = Math.sin(angle) * -0.45;
+    const featherLayers = 5;
     for (let r = -1; r <= 1; r++) {
       const raySpread = r * 0.26 + Math.sin(tSec * 0.55 + r * 1.9 + architectureSeed) * 0.03;
       const targetX = anchorX + (rayDirX + raySpread) * H * 0.88;
-      const targetY = H * 0.82;
-      const halfTop = 18 + (r === 0 ? 10 : 0);
-      const halfBot = 165 + (r === 0 ? 55 : 0);
-      const rayPulse = 0.075 + 0.025 * Math.sin(tSec * 0.9 + r * 2.1);
+      const targetY = H * 0.84;
+      const baseTop = 20 + (r === 0 ? 10 : 0);
+      const baseBot = 175 + (r === 0 ? 60 : 0);
+      const rayPulse = 0.068 + 0.022 * Math.sin(tSec * 0.9 + r * 2.1);
       const rayG = ctx.createLinearGradient(anchorX, anchorY, targetX, targetY);
       rayG.addColorStop(0, "rgba(0,0,0,0)");
       rayG.addColorStop(0.18, grade.accentGlow);
-      rayG.addColorStop(0.65, grade.fogColor);
+      rayG.addColorStop(0.62, grade.fogColor);
       rayG.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.globalAlpha = rayPulse;
       ctx.fillStyle = rayG;
-      ctx.beginPath();
-      ctx.moveTo(anchorX - halfTop, anchorY);
-      ctx.lineTo(anchorX + halfTop, anchorY);
-      ctx.lineTo(targetX + halfBot, targetY);
-      ctx.lineTo(targetX - halfBot, targetY);
-      ctx.closePath();
-      ctx.fill();
+
+      for (let fl = 0; fl < featherLayers; fl++) {
+        const f = fl / (featherLayers - 1); // 0 = widest soft scatter -> 1 = luminous inner core
+        const wMul = 1.48 - f * 0.98;
+        const halfTop = baseTop * wMul;
+        const halfBot = baseBot * wMul;
+        // Soft Gaussian-like per-layer opacity summing cleanly to ~rayPulse
+        ctx.globalAlpha = rayPulse * (0.14 + f * 0.17);
+        ctx.beginPath();
+        ctx.moveTo(anchorX - halfTop, anchorY);
+        ctx.lineTo(anchorX + halfTop, anchorY);
+        ctx.lineTo(targetX + halfBot, targetY);
+        ctx.lineTo(targetX - halfBot, targetY);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
 
     // 3) Subtle horizon atmospheric fog band for 3D depth separation

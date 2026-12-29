@@ -106,6 +106,41 @@ function drawBoundedGlow(
   ctx.fillRect(cx - outerR, cy - outerR, outerR * 2, outerR * 2);
 }
 
+/**
+ * Draws a true analytical crescent moon using two intersecting circular arcs.
+ * Unlike painting a sky-colored cutout circle on top, this never punches a dark sticker
+ * patch out of the moon's radial glow or sky gradient!
+ */
+function drawTrueCrescentMoon(
+  ctx: any,
+  cx: number,
+  cy: number,
+  outerR: number,
+  tiltRad: number,
+  fillStyle: string,
+) {
+  const d = outerR * 0.44;
+  const innerR = outerR * 0.86;
+  // Circle intersection along local +X axis: x = (R^2 - r^2 + d^2) / (2d)
+  const ix = (outerR * outerR - innerR * innerR + d * d) / (2 * d);
+  const iy = Math.sqrt(Math.max(1e-4, outerR * outerR - ix * ix));
+  const outerStart = Math.atan2(iy, ix);
+  const outerEnd = -outerStart;
+  const innerStart = Math.atan2(-iy, ix - d);
+  const innerEnd = Math.atan2(iy, ix - d);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(tiltRad);
+  ctx.fillStyle = fillStyle;
+  ctx.beginPath();
+  ctx.arc(0, 0, outerR, outerStart, outerEnd, false);
+  ctx.arc(d, 0, innerR, innerStart, innerEnd, true);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawPerspectiveSkyCore(ctx: any, beat: TikTokCinemaBeat, tSec: number, panX: number) {
   const pal = beat.palette;
   const hy = beat.horizonY;
@@ -366,57 +401,92 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       ctx.fillStyle = ground;
       ctx.fillRect(0, hy, W, H - hy);
 
-      // Forking perspective roads: left dim slate branch, right radiant golden branch
+      // Forking perspective roads: left dim slate branch, right radiant golden Sirat branch (strictly non-intersecting!)
       const forkX = cx;
-      const forkY = hy + 95;
-      // Main approaching road from bottom
-      ctx.fillStyle = "#2A241E";
+      const forkY = hy + 96;
+      // Main approaching road from bottom with soft atmospheric fade
+      const mainRoadG = ctx.createLinearGradient(0, forkY, 0, H);
+      mainRoadG.addColorStop(0, "#2C2620");
+      mainRoadG.addColorStop(0.55, "#1E1915");
+      mainRoadG.addColorStop(1, "#0D0B09");
+      ctx.fillStyle = mainRoadG;
       ctx.beginPath();
-      ctx.moveTo(forkX - 180, H);
-      ctx.quadraticCurveTo(forkX - 65, forkY + 180, forkX - 36, forkY);
-      ctx.lineTo(forkX + 36, forkY);
-      ctx.quadraticCurveTo(forkX + 65, forkY + 180, forkX + 180, H);
+      ctx.moveTo(forkX - 185, H);
+      ctx.quadraticCurveTo(forkX - 74, forkY + 185, forkX - 42, forkY);
+      ctx.lineTo(forkX + 42, forkY);
+      ctx.quadraticCurveTo(forkX + 74, forkY + 185, forkX + 185, H);
       ctx.closePath();
       ctx.fill();
 
-      // Left dim path
-      ctx.fillStyle = "#19202B";
+      // Left dim slate path (monotonically tapering toward left horizon, zero self-intersection)
+      const leftRoadG = ctx.createLinearGradient(forkX, forkY, 75, hy);
+      leftRoadG.addColorStop(0, "#212835");
+      leftRoadG.addColorStop(1, "#121824");
+      ctx.fillStyle = leftRoadG;
       ctx.beginPath();
-      ctx.moveTo(forkX - 36, forkY);
-      ctx.quadraticCurveTo(forkX - 165, hy + 30, 80, hy);
-      ctx.lineTo(135, hy);
-      ctx.quadraticCurveTo(forkX - 110, forkY - 25, forkX, forkY);
+      ctx.moveTo(forkX - 42, forkY);
+      ctx.quadraticCurveTo(forkX - 180, hy + 46, 56, hy);
+      ctx.lineTo(106, hy);
+      ctx.quadraticCurveTo(forkX - 135, hy + 26, forkX - 6, forkY - 6);
       ctx.closePath();
       ctx.fill();
 
-      // Right illuminated Sirat/Right Path
-      const rightRoad = ctx.createLinearGradient(forkX, forkY, W - 110, hy);
-      rightRoad.addColorStop(0, pal.accentPrimary);
-      rightRoad.addColorStop(1, pal.celestialCore);
+      // Right illuminated Sirat/Right Path (monotonically tapering toward bright right horizon, ZERO bowtie twist!)
+      const rightRoadG = ctx.createLinearGradient(forkX, forkY, W - 75, hy);
+      rightRoadG.addColorStop(0, hexAlpha(pal.accentPrimary, 0.72));
+      rightRoadG.addColorStop(0.52, hexAlpha(pal.accentWarm, 0.84));
+      rightRoadG.addColorStop(1, hexAlpha(pal.celestialCore, 0.96));
       ctx.save();
-      ctx.globalAlpha = 0.65 + lightCue * 0.3;
-      ctx.fillStyle = rightRoad;
+      ctx.globalAlpha = 0.78 + lightCue * 0.22;
+      ctx.fillStyle = rightRoadG;
       ctx.beginPath();
-      ctx.moveTo(forkX, forkY);
-      ctx.quadraticCurveTo(forkX + 125, forkY - 20, W - 95, hy);
-      ctx.lineTo(W - 45, hy);
-      ctx.quadraticCurveTo(forkX + 175, hy + 28, forkX + 38, forkY + 8);
+      ctx.moveTo(forkX + 6, forkY - 6);
+      ctx.quadraticCurveTo(forkX + 145, hy + 24, W - 110, hy);
+      ctx.lineTo(W - 52, hy);
+      ctx.quadraticCurveTo(forkX + 195, hy + 48, forkX + 42, forkY);
       ctx.closePath();
       ctx.fill();
+
+      // Warm golden light bloom radiating from the right horizon destination
+      ctx.globalCompositeOperation = "screen";
+      drawBoundedGlow(
+        ctx,
+        W - 95,
+        hy - 12,
+        12,
+        240 + lightCue * 75,
+        hexAlpha("#FFF3C4", 0.44 + lightCue * 0.22),
+        hexAlpha(pal.accentPrimary, 0.16),
+      );
       ctx.restore();
 
       // Wooden Crossroads Post with 2 directional ARROWS ONLY (STRICTLY ZERO TEXT!)
-      const postX = cx + 195;
+      const postX = cx + 198;
       const postY = hy + 24;
       ctx.save();
-      ctx.fillStyle = "#2E1C11";
+      // Ground shadow beneath signpost
+      ctx.fillStyle = "rgba(4, 6, 12, 0.52)";
+      ctx.beginPath();
+      ctx.ellipse(postX - 12, postY + 6, 36, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const postG = ctx.createLinearGradient(postX - 9, 0, postX + 9, 0);
+      postG.addColorStop(0, "#1E120B");
+      postG.addColorStop(0.65, "#382214");
+      postG.addColorStop(1, "#5A3820");
+      ctx.fillStyle = postG;
       ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.55);
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.fillRect(postX - 9, postY - 220, 18, 224);
       ctx.strokeRect(postX - 9, postY - 220, 18, 224);
 
-      // Arrow board pointing right (warm lit edge)
-      ctx.fillStyle = "#3E2616";
+      // Arrow board pointing right (warm golden lit edge toward illuminated Sirat path)
+      const rightBoardG = ctx.createLinearGradient(postX - 24, 0, postX + 114, 0);
+      rightBoardG.addColorStop(0, "#382214");
+      rightBoardG.addColorStop(0.7, "#59381E");
+      rightBoardG.addColorStop(1, "#7A5028");
+      ctx.fillStyle = rightBoardG;
+      ctx.strokeStyle = hexAlpha("#FDE68A", 0.72);
       ctx.beginPath();
       ctx.moveTo(postX - 24, postY - 196);
       ctx.lineTo(postX + 86, postY - 196);
@@ -427,8 +497,9 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       ctx.fill();
       ctx.stroke();
 
-      // Arrow board pointing left (dimmer slate edge)
-      ctx.fillStyle = "#2A1B12";
+      // Arrow board pointing left (cooler dim slate edge)
+      ctx.fillStyle = "#221916";
+      ctx.strokeStyle = hexAlpha("#94A3B8", 0.36);
       ctx.beginPath();
       ctx.moveTo(postX + 20, postY - 148);
       ctx.lineTo(postX - 88, postY - 148);
@@ -443,48 +514,94 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       // Actor standing/turning at crossroads fork
       drawActor(cx - 48, hy + 68, 1.02, lightCue + windCue * 0.4);
 
-      // Ornate Spinning Brass Compass Rose anchored in lower midground!
-      const compX = cx + 6;
-      const compY = hy + 305;
-      const compR = 96;
-      drawBoundedGlow(ctx, compX, compY, 8, compR * 1.65, hexAlpha(pal.accentPrimary, 0.28 + lightCue * 0.25));
+      // Ornate Spinning Brushed-Gold Brass Compass Rose positioned cleanly in midground right-of-fork (strictly clear of y=1340..1520 subtitles even at 1.44x zoom!)
+      const compX = cx + 168;
+      const compY = hy + 108;
+      const compR = 54;
+      drawBoundedGlow(ctx, compX, compY, 8, compR * 1.75, hexAlpha(pal.accentPrimary, 0.30 + lightCue * 0.25));
       ctx.save();
       ctx.translate(compX, compY);
-      ctx.scale(1, 0.72); // subtle 2.5D tabletop tilt
-      ctx.fillStyle = "#18130E";
-      ctx.strokeStyle = pal.accentPrimary;
-      ctx.lineWidth = 6;
+      ctx.scale(1, 0.68); // refined 2.5D perspective tilt
+
+      // Soft contact shadow under compass
+      ctx.fillStyle = "rgba(3, 5, 10, 0.56)";
+      ctx.beginPath();
+      ctx.arc(0, 12, compR + 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brushed-gold outer metallic housing bezel
+      const bezelG = ctx.createLinearGradient(-compR, -compR, compR, compR);
+      bezelG.addColorStop(0, "#FFF3C4");
+      bezelG.addColorStop(0.32, "#E5B454");
+      bezelG.addColorStop(0.68, "#8A5D18");
+      bezelG.addColorStop(1, "#F5D27B");
+      ctx.fillStyle = "#111622";
+      ctx.strokeStyle = bezelG;
+      ctx.lineWidth = 7.5;
       ctx.beginPath();
       ctx.arc(0, 0, compR, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Compass inner bezel ticks
-      ctx.strokeStyle = hexAlpha(pal.celestialCore, 0.55);
-      ctx.lineWidth = 2;
-      for (let t = 0; t < 12; t++) {
-        const ang = (t / 12) * Math.PI * 2;
+      // Subtle engraved 8-point geometric compass rose inlay
+      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.34);
+      ctx.lineWidth = 1.5;
+      for (let sp = 0; sp < 8; sp++) {
+        const ang = (sp / 8) * Math.PI * 2;
+        const innerL = sp % 2 === 0 ? compR * 0.68 : compR * 0.48;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(ang) * (compR - 14), Math.sin(ang) * (compR - 14));
-        ctx.lineTo(Math.cos(ang) * (compR - 5), Math.sin(ang) * (compR - 5));
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ang) * innerL, Math.sin(ang) * innerL);
         ctx.stroke();
       }
-      // Spinning brass needle that damps onto NE/right path (-0.52 rad)
-      const spinAngle = -0.52 + Math.sin((1 - p) * Math.PI * 3.5) * Math.exp(-p * 3.2) * 2.4;
+
+      // Compass inner bezel ticks
+      ctx.strokeStyle = hexAlpha(pal.celestialCore, 0.62);
+      ctx.lineWidth = 2;
+      for (let t = 0; t < 16; t++) {
+        const ang = (t / 16) * Math.PI * 2;
+        const innerR = t % 4 === 0 ? compR - 15 : compR - 10;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * innerR, Math.sin(ang) * innerR);
+        ctx.lineTo(Math.cos(ang) * (compR - 4), Math.sin(ang) * (compR - 4));
+        ctx.stroke();
+      }
+
+      // Spinning metallic needle damping cleanly toward the radiant right Sirat path (+0.85 rad NE-East)
+      const spinAngle = 0.78 + Math.sin((1 - p) * Math.PI * 3.5) * Math.exp(-p * 3.2) * 2.2;
       ctx.rotate(spinAngle);
-      ctx.fillStyle = pal.celestialCore;
+      const northG = ctx.createLinearGradient(0, -compR + 14, 0, 0);
+      northG.addColorStop(0, "#FFFBEB");
+      northG.addColorStop(0.55, "#FDE68A");
+      northG.addColorStop(1, "#D97706");
+      ctx.fillStyle = northG;
       ctx.beginPath();
-      ctx.moveTo(0, -compR + 18);
-      ctx.lineTo(13, 0);
-      ctx.lineTo(-13, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#475569";
-      ctx.beginPath();
-      ctx.moveTo(0, compR - 18);
+      ctx.moveTo(0, -compR + 14);
       ctx.lineTo(11, 0);
       ctx.lineTo(-11, 0);
       ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#334155";
+      ctx.beginPath();
+      ctx.moveTo(0, compR - 14);
+      ctx.lineTo(9.5, 0);
+      ctx.lineTo(-9.5, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      // Center brass pivot jewel + glass specular arc
+      ctx.fillStyle = "#FEF3C7";
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.rotate(-spinAngle);
+      const glassG = ctx.createLinearGradient(-compR * 0.6, -compR * 0.7, compR * 0.3, compR * 0.2);
+      glassG.addColorStop(0, "rgba(255, 255, 255, 0.22)");
+      glassG.addColorStop(0.55, "rgba(255, 255, 255, 0.04)");
+      glassG.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = glassG;
+      ctx.beginPath();
+      ctx.arc(0, 0, compR - 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       return true;
@@ -797,15 +914,29 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       ctx.fill();
       ctx.stroke();
 
-      // Window crescent moon & wooden mullions
-      ctx.fillStyle = "#FEF9C3";
+      // Window twinkling stars, true analytical crescent moon (ZERO dark cutout circle!), & wooden mullions
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(wx + 24, wyBot - wh + 86, 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#0B1633";
-      ctx.beginPath();
-      ctx.arc(wx + 33, wyBot - wh + 80, 19, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(wx - ww * 0.5 + 4, wyBot - 4);
+      ctx.lineTo(wx - ww * 0.5 + 4, wyBot - wh * 0.6);
+      ctx.quadraticCurveTo(wx - ww * 0.5 + 4, wyBot - wh + 4, wx, wyBot - wh + 4);
+      ctx.quadraticCurveTo(wx + ww * 0.5 - 4, wyBot - wh + 4, wx + ww * 0.5 - 4, wyBot - wh * 0.6);
+      ctx.lineTo(wx + ww * 0.5 - 4, wyBot - 4);
+      ctx.closePath();
+      ctx.clip();
+      for (let ws = 0; ws < 10; ws++) {
+        const stx = wx - ww * 0.36 + ((ws * 43) % Math.round(ww * 0.72));
+        const sty = wyBot - wh + 42 + ((ws * 51) % Math.round(wh * 0.62));
+        const sa = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(tSec * (1.4 + (ws % 3) * 0.4) + ws));
+        ctx.fillStyle = `rgba(248, 250, 252, ${sa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(stx, sty, ws % 3 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawBoundedGlow(ctx, wx + 22, wyBot - wh + 86, 4, 58, hexAlpha("#FEF9C3", 0.34), hexAlpha("#93C5FD", 0.12));
+      drawTrueCrescentMoon(ctx, wx + 22, wyBot - wh + 86, 22, -0.45, "#FEF9C3");
+      ctx.restore();
+
       ctx.strokeStyle = "#3E2616";
       ctx.lineWidth = 5;
       ctx.beginPath();
@@ -814,23 +945,32 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       ctx.moveTo(wx - ww * 0.5, wyBot - 150);
       ctx.lineTo(wx + ww * 0.5, wyBot - 150);
       ctx.stroke();
+      // Subtle moonlit sill catchlight
+      ctx.fillStyle = "rgba(186, 230, 253, 0.28)";
+      ctx.fillRect(wx - ww * 0.5 - 6, wyBot + 1, ww + 12, 4);
       ctx.restore();
 
-      // Right Stone Arched Hearth Fireplace + Flickering Live Flames!
+      // Right Stone Arched Hearth Fireplace + Charred Logs, Glowing Embers & Organic Layered Flames!
       const hx = 770 - rig.camPanX * 0.45;
       const hBot = hy + 18;
       ctx.save();
-      // Stone chimney breast
-      ctx.fillStyle = "#2A1F1B";
+      // Stone chimney breast with warm firelight vertical gradient
+      const chimG = ctx.createLinearGradient(hx, hBot - 680, hx, hBot);
+      chimG.addColorStop(0, "#1E1614");
+      chimG.addColorStop(0.65, "#2F221C");
+      chimG.addColorStop(1, "#3B281E");
+      ctx.fillStyle = chimG;
       ctx.strokeStyle = "#4E3A30";
       ctx.lineWidth = 3;
       ctx.fillRect(hx - 145, hBot - 680, 290, 680);
       ctx.strokeRect(hx - 145, hBot - 680, 290, 680);
-      // Wooden mantelpiece
+      // Wooden mantelpiece with subtle underside firelight lip
       ctx.fillStyle = "#4A2B18";
       ctx.fillRect(hx - 165, hBot - 245, 330, 24);
+      ctx.fillStyle = "rgba(253, 186, 116, 0.25)";
+      ctx.fillRect(hx - 162, hBot - 223, 324, 3);
       // Firebox recess
-      ctx.fillStyle = "#0D0705";
+      ctx.fillStyle = "#0D0604";
       ctx.beginPath();
       ctx.moveTo(hx - 92, hBot);
       ctx.lineTo(hx - 92, hBot - 140);
@@ -840,34 +980,90 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       ctx.fill();
 
       // Firelight warm hearth aura spilling across room
-      const fPulse = 0.85 + 0.15 * Math.sin(tSec * 6.5) + flameCue * 0.35 + lightCue * 0.15;
+      const fPulse = 0.88 + 0.12 * Math.sin(tSec * 6.2) + 0.04 * Math.cos(tSec * 10.4) + flameCue * 0.30 + lightCue * 0.14;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
       drawBoundedGlow(
         ctx,
         hx,
         hBot - 68,
         12,
-        290 * fPulse,
-        hexAlpha("#FDBA74", 0.52 * fPulse),
-        hexAlpha("#EA580C", 0.24 * fPulse),
+        310 * fPulse,
+        hexAlpha("#FDBA74", 0.56 * fPulse),
+        hexAlpha("#EA580C", 0.26 * fPulse),
       );
+      ctx.restore();
 
-      // 3-layer animated flames inside firebox
-      const fLayers = [
-        { col: "#DC2626", w: 58, h: 112 + flameCue * 28 },
-        { col: "#F97316", w: 42, h: 86 + flameCue * 24 },
-        { col: "#FEF08A", w: 22, h: 54 + flameCue * 18 },
-      ];
-      for (let fl = 0; fl < fLayers.length; fl++) {
-        const L = fLayers[fl];
-        const sway = Math.sin(tSec * (5.2 + fl * 1.4) + fl) * 9;
-        ctx.fillStyle = hexAlpha(L.col, 0.92);
+      // Glowing ember bed + crossed charred hearth logs
+      const embG = ctx.createRadialGradient(hx, hBot - 10, 6, hx, hBot - 10, 74);
+      embG.addColorStop(0, "rgba(255, 210, 120, 0.92)");
+      embG.addColorStop(0.5, "rgba(234, 88, 12, 0.65)");
+      embG.addColorStop(1, "rgba(124, 45, 18, 0)");
+      ctx.fillStyle = embG;
+      ctx.beginPath();
+      ctx.ellipse(hx, hBot - 9, 72, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (const log of [
+        { x0: hx - 58, y0: hBot - 8, x1: hx + 46, y1: hBot - 26, w: 13 },
+        { x0: hx - 44, y0: hBot - 24, x1: hx + 58, y1: hBot - 7, w: 12 },
+      ]) {
+        ctx.strokeStyle = "#26140C";
+        ctx.lineCap = "round";
+        ctx.lineWidth = log.w;
         ctx.beginPath();
-        ctx.moveTo(hx - L.w, hBot - 8);
-        ctx.quadraticCurveTo(hx - L.w * 0.55, hBot - L.h * 0.72, hx + sway, hBot - L.h);
-        ctx.quadraticCurveTo(hx + L.w * 0.55, hBot - L.h * 0.72, hx + L.w, hBot - 8);
+        ctx.moveTo(log.x0, log.y0);
+        ctx.lineTo(log.x1, log.y1);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(251, 146, 60, 0.52)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(log.x0 + 6, log.y0 - 3);
+        ctx.lineTo(log.x1 - 6, log.y1 - 3);
+        ctx.stroke();
+      }
+
+      // Organic multi-tongue S-curved glowing hearth flames (`screen` blended, zero clip-art triangles!)
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const tongues = [
+        { ox: -22, w: 28, h: 98 + flameCue * 22, phase: 0.4, c0: "rgba(254, 215, 170, 0.72)", c1: "rgba(234, 88, 12, 0.65)", c2: "rgba(185, 28, 28, 0)" },
+        { ox: 22, w: 26, h: 92 + flameCue * 20, phase: 2.1, c0: "rgba(254, 215, 170, 0.70)", c1: "rgba(249, 115, 22, 0.62)", c2: "rgba(185, 28, 28, 0)" },
+        { ox: 0, w: 42, h: 128 + flameCue * 28, phase: 1.1, c0: "rgba(255, 251, 220, 0.92)", c1: "rgba(251, 146, 60, 0.78)", c2: "rgba(220, 38, 38, 0)" },
+        { ox: 0, w: 22, h: 74 + flameCue * 18, phase: 3.3, c0: "rgba(255, 254, 240, 0.98)", c1: "rgba(254, 240, 138, 0.76)", c2: "rgba(251, 191, 36, 0)" },
+      ];
+      for (let ti = 0; ti < tongues.length; ti++) {
+        const tg = tongues[ti];
+        const fx = hx + tg.ox;
+        const sway1 = Math.sin(tSec * (4.6 + ti * 1.1) + tg.phase) * 9;
+        const sway2 = Math.cos(tSec * (6.3 + ti * 0.9) + tg.phase) * 6;
+        const tipY = hBot - 14 - tg.h * (0.94 + 0.06 * Math.sin(tSec * 7.2 + tg.phase));
+        const fg = ctx.createRadialGradient(fx, hBot - 24, 4, fx + sway1 * 0.3, hBot - tg.h * 0.5, tg.h * 0.9);
+        fg.addColorStop(0, tg.c0);
+        fg.addColorStop(0.55, tg.c1);
+        fg.addColorStop(1, tg.c2);
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.moveTo(fx, hBot - 10);
+        ctx.bezierCurveTo(fx - tg.w, hBot - tg.h * 0.32, fx - tg.w * 0.52 + sway2, hBot - tg.h * 0.72, fx + sway1, tipY);
+        ctx.bezierCurveTo(fx + tg.w * 0.52 + sway2, hBot - tg.h * 0.72, fx + tg.w, hBot - tg.h * 0.32, fx, hBot - 10);
         ctx.closePath();
         ctx.fill();
       }
+      // Gently rising hearth embers inside firebox (C∞ sin² fade)
+      for (let sp = 0; sp < 7; sp++) {
+        const su = (((sp / 7 + tSec * (0.34 + (sp % 3) * 0.08)) % 1) + 1) % 1;
+        const sEnv = Math.sin(su * Math.PI);
+        const sa = sEnv * sEnv * 0.85;
+        if (sa < 0.01) continue;
+        const spx = hx + Math.sin(tSec * 2.8 + sp * 1.9) * (24 + su * 22);
+        const spy = hBot - 26 - su * 145;
+        ctx.fillStyle = `rgba(255, 237, 175, ${sa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(spx, spy, 1.4 + (1 - su) * 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
       ctx.restore();
 
       // Hardwood Home Floor + Rich Woven Carpet across Lower Third
@@ -903,6 +1099,21 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       ctx.lineTo(85, hy + 312);
       ctx.closePath();
       ctx.stroke();
+
+      // Warm flickering firelight bounce pool cast onto woven carpet in front of the hearth
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.translate(hx - 45, hy + 95);
+      ctx.scale(1.45, 0.38);
+      const rugPool = ctx.createRadialGradient(0, 0, 12, 0, 0, 225 * fPulse);
+      rugPool.addColorStop(0, hexAlpha("#FDBA74", 0.34 * fPulse));
+      rugPool.addColorStop(0.5, hexAlpha("#EA580C", 0.14 * fPulse));
+      rugPool.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rugPool;
+      ctx.beginPath();
+      ctx.arc(0, 0, 225 * fPulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
       ctx.restore();
 
       // Actor calmly seated on rug facing hearth
@@ -911,77 +1122,128 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
     }
 
     // =========================================================================
-    // 6. NIGHT MASJID TAHAJJUD — Multi-Dome Facade, Minarets & Flagstones
+    // 6. NIGHT MASJID TAHAJJUD — Multi-Dome Facade, Finials & Feathered Spill
     // =========================================================================
     case "scene_night_masjid_tahajjud": {
       const sujoodCue = cueEnvelope(beat.cues, "sujood", tSec);
       const lightCue = cueEnvelope(beat.cues, "light_bloom", tSec);
       drawPerspectiveSkyCore(ctx, beat, tSec, rig.camPanX);
 
-      // Luminous crescent moon upper-right
+      // Luminous true analytical crescent moon upper-right (ZERO dark cutout sticker!)
       const mx = cx + 240;
       const my = 460;
-      drawBoundedGlow(ctx, mx, my, 8, 95, hexAlpha("#FEF9C3", 0.35), hexAlpha(pal.accentPrimary, 0.14));
-      ctx.fillStyle = "#FEF9C3";
-      ctx.beginPath();
-      ctx.arc(mx, my, 30, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = pal.skyMid;
-      ctx.beginPath();
-      ctx.arc(mx + 12, my - 7, 26, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      drawBoundedGlow(ctx, mx, my, 8, 118, hexAlpha("#FEF9C3", 0.40), hexAlpha(pal.accentPrimary, 0.14));
+      ctx.restore();
+      drawTrueCrescentMoon(ctx, mx, my, 30, -0.52, "#FEF9C3");
 
-      // Grand Masjid Silhouette with Central Dome, Flanking Domes & Twin Minarets
+      // Grand Masjid Silhouette with Shaded Central Dome, Finial Spires & Twin Minarets
       const mY = hy + 6;
       ctx.save();
-      ctx.fillStyle = pal.nearArchitecture;
-      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.38);
-      ctx.lineWidth = 2.4;
+      const domeG = ctx.createLinearGradient(cx - 140, mY - 340, cx + 140, mY - 180);
+      domeG.addColorStop(0, oklchMix(pal.nearArchitecture, "#020617", 0.35));
+      domeG.addColorStop(0.55, pal.nearArchitecture);
+      domeG.addColorStop(1, oklchMix(pal.nearArchitecture, "#334155", 0.32));
+      ctx.fillStyle = domeG;
+      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.44);
+      ctx.lineWidth = 2.2;
 
       // Central sanctuary block + flanking wings
       ctx.fillRect(cx - 330, mY - 195, 660, 200);
-      // Central Dome + flanking domes
+      // Central Dome + golden finial hilal spire
       ctx.beginPath();
       ctx.arc(cx, mY - 195, 138, Math.PI, 0);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
+
+      // Golden finial mast & crescent atop main dome
+      ctx.strokeStyle = hexAlpha("#FDE68A", 0.85);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx, mY - 333);
+      ctx.lineTo(cx, mY - 376);
+      ctx.stroke();
+      ctx.fillStyle = "#FDE68A";
+      ctx.beginPath();
+      ctx.arc(cx, mY - 352, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      drawTrueCrescentMoon(ctx, cx, mY - 384, 11, -Math.PI * 0.5, "#FEF08A");
+
       for (const dx of [cx - 220, cx + 220]) {
+        ctx.fillStyle = domeG;
+        ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.36);
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(dx, mY - 180, 74, Math.PI, 0);
+        ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = hexAlpha("#FDE68A", 0.72);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(dx, mY - 254);
+        ctx.lineTo(dx, mY - 278);
+        ctx.stroke();
       }
-      // Slender twin minarets with golden balconies
+      // Slender twin minarets with golden balconies & lantern spires
       for (const mnx of [cx - 348, cx + 320]) {
         ctx.fillStyle = pal.nearArchitecture;
         ctx.fillRect(mnx, mY - 435, 28, 435);
         ctx.fillStyle = pal.accentPrimary;
         ctx.fillRect(mnx - 5, mY - 345, 38, 8);
+        ctx.fillRect(mnx - 4, mY - 245, 36, 5);
         ctx.beginPath();
         ctx.moveTo(mnx - 2, mY - 435);
         ctx.lineTo(mnx + 14, mY - 486);
         ctx.lineTo(mnx + 30, mY - 435);
         ctx.closePath();
         ctx.fill();
+        drawBoundedGlow(ctx, mnx + 14, mY - 354, 2, 34, hexAlpha("#FEF08A", 0.38));
       }
 
-      // Glowing golden arched Masjid windows
+      // Glowing golden arched Masjid windows with soft radial halos & delicate mullions
       for (let w = -2; w <= 2; w++) {
         if (w === 0) continue;
         const winX = cx + w * 110;
         const winY = mY - 75;
-        ctx.fillStyle = hexAlpha("#FDE68A", 0.72 + lightCue * 0.25);
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        drawBoundedGlow(ctx, winX, winY, 4, 58, hexAlpha("#FDE68A", 0.34 + lightCue * 0.16), hexAlpha(pal.accentPrimary, 0.12));
+        ctx.restore();
+        const winG = ctx.createLinearGradient(winX, winY - 40, winX, winY + 25);
+        winG.addColorStop(0, hexAlpha("#FFFBEB", 0.88 + lightCue * 0.12));
+        winG.addColorStop(0.55, hexAlpha("#FDE68A", 0.76 + lightCue * 0.2));
+        winG.addColorStop(1, hexAlpha("#D97706", 0.62));
+        ctx.fillStyle = winG;
         ctx.beginPath();
         ctx.arc(winX, winY - 25, 16, Math.PI, 0);
         ctx.lineTo(winX + 16, winY + 25);
         ctx.lineTo(winX - 16, winY + 25);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = "rgba(30, 20, 12, 0.55)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(winX, winY - 41);
+        ctx.lineTo(winX, winY + 25);
+        ctx.moveTo(winX - 16, winY - 6);
+        ctx.lineTo(winX + 16, winY - 6);
+        ctx.stroke();
       }
 
       // Open Illuminated Central Portal pouring warm light across courtyard
-      const openGlow = 0.75 + lightCue * 0.25 + sujoodCue * 0.15;
-      drawBoundedGlow(ctx, cx, mY - 68, 12, 165, hexAlpha("#FFFBEB", 0.75 * openGlow), hexAlpha(pal.accentPrimary, 0.35 * openGlow));
-      ctx.fillStyle = hexAlpha("#FEF3C7", 0.9);
+      const openGlow = 0.78 + lightCue * 0.22 + sujoodCue * 0.14;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      drawBoundedGlow(ctx, cx, mY - 68, 12, 185, hexAlpha("#FFFBEB", 0.78 * openGlow), hexAlpha(pal.accentPrimary, 0.36 * openGlow));
+      ctx.restore();
+      const doorG = ctx.createLinearGradient(cx, mY - 145, cx, mY);
+      doorG.addColorStop(0, "#FFFDF2");
+      doorG.addColorStop(0.65, "#FEF3C7");
+      doorG.addColorStop(1, "#FDE68A");
+      ctx.fillStyle = doorG;
       ctx.beginPath();
       ctx.arc(cx, mY - 95, 48, Math.PI, 0);
       ctx.lineTo(cx + 48, mY);
@@ -998,8 +1260,12 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       ctx.fillRect(0, hy, W, H - hy);
 
       ctx.save();
-      ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.18);
-      ctx.lineWidth = 1.6;
+      const gridFade = ctx.createLinearGradient(0, hy, 0, H);
+      gridFade.addColorStop(0, hexAlpha(pal.specularHighlight, 0.24));
+      gridFade.addColorStop(0.5, hexAlpha(pal.specularHighlight, 0.12));
+      gridFade.addColorStop(1, hexAlpha(pal.specularHighlight, 0.02));
+      ctx.strokeStyle = gridFade;
+      ctx.lineWidth = 1.5;
       for (let g = -6; g <= 6; g++) {
         ctx.beginPath();
         ctx.moveTo(cx + g * 52, hy);
@@ -1007,24 +1273,37 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         ctx.stroke();
       }
       for (let r = 1; r <= 7; r++) {
-        const ry = hy + Math.pow(r / 7, 1.55) * (H - hy);
+        const u = Math.pow(r / 7, 1.55);
+        const ry = hy + u * (H - hy);
+        ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.18 * (1 - u * 0.7));
         ctx.beginPath();
         ctx.moveTo(0, ry);
         ctx.lineTo(W, ry);
         ctx.stroke();
       }
-      // Warm light trapezoid spilled from open mosque doorway onto marble floor
-      const spill = ctx.createLinearGradient(0, mY, 0, mY + 420);
-      spill.addColorStop(0, hexAlpha("#FEF3C7", 0.42 * openGlow));
-      spill.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = spill;
-      ctx.beginPath();
-      ctx.moveTo(cx - 48, mY);
-      ctx.lineTo(cx + 48, mY);
-      ctx.lineTo(cx + 220, mY + 420);
-      ctx.lineTo(cx - 220, mY + 420);
-      ctx.closePath();
-      ctx.fill();
+
+      // 8-layer Gaussian-feathered `screen` doorway light spill onto marble courtyard (ZERO razor-sharp trapezoid!)
+      ctx.globalCompositeOperation = "screen";
+      const spillSteps = 8;
+      for (let si = 0; si < spillSteps; si++) {
+        const f = si / (spillSteps - 1); // 0 = widest outer haze -> 1 = bright doorway core
+        const topHalf = 48 + (1 - f) * 26;
+        const botHalf = 280 - f * 150;
+        const spillLen = 450 - f * 55;
+        const layerA = (0.042 + f * 0.056) * openGlow;
+        const spill = ctx.createLinearGradient(0, mY, 0, mY + spillLen);
+        spill.addColorStop(0, hexAlpha("#FFF7D6", layerA));
+        spill.addColorStop(0.45, hexAlpha("#FDE68A", layerA * 0.55));
+        spill.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = spill;
+        ctx.beginPath();
+        ctx.moveTo(cx - topHalf, mY);
+        ctx.lineTo(cx + topHalf, mY);
+        ctx.lineTo(cx + botHalf, mY + spillLen);
+        ctx.lineTo(cx - botHalf, mY + spillLen);
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
 
       drawActor(cx - 35, hy + 82, 1.04, sujoodCue + lightCue);
@@ -1053,26 +1332,60 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         ctx.fill();
       }
 
-      // Flanking Andalusian Arched Colonnades on Left and Right sides (moonlit sandstone)
-      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.55);
-      ctx.lineWidth = 2.6;
-      for (const side of [-1, 1]) {
-        const baseX = side === -1 ? 0 : W - 210;
-        ctx.fillStyle = oklchMix(pal.midPlane, "#334155", 0.35);
-        ctx.fillRect(baseX, hy - 340, 210, 355);
-        for (let a = 0; a < 2; a++) {
-          const ax = baseX + 52 + a * 96;
-          ctx.fillStyle = oklchMix(pal.skyHorizon, "#1E3A8A", 0.45);
-          ctx.beginPath();
-          ctx.arc(ax, hy - 215, 34, Math.PI, 0);
-          ctx.lineTo(ax + 34, hy - 15);
-          ctx.lineTo(ax - 34, hy - 15);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          drawBoundedGlow(ctx, ax, hy - 195, 2, 42, hexAlpha("#FEF3C7", 0.48));
-        }
+      // Distant Moonlit Andalusian Courtyard Arcade spanning background horizon (keeps composition rich even at 1.44x detail zoom!)
+      ctx.save();
+      const arcadeTopY = hy - 220;
+      const arcadeG = ctx.createLinearGradient(0, arcadeTopY, 0, hy + 6);
+      arcadeG.addColorStop(0, oklchMix(pal.midPlane, "#1E293B", 0.55));
+      arcadeG.addColorStop(1, oklchMix(pal.nearArchitecture, "#0B1324", 0.52));
+      ctx.fillStyle = arcadeG;
+      ctx.fillRect(0, arcadeTopY, W, 226);
+
+      // Five symmetrical pointed Andalusian arches across the courtyard wall with warm recessed glow & hanging micro-lanterns
+      const archSpan = 164;
+      for (let i = -2; i <= 2; i++) {
+        const ax = cx + i * archSpan;
+        const aHalfW = 54;
+        const aTopY = hy - 178;
+        const aSpringY = hy - 122;
+        const alcoveG = ctx.createLinearGradient(ax, aTopY, ax, hy);
+        alcoveG.addColorStop(0, oklchMix(pal.skyHorizon, "#0F172A", 0.65));
+        alcoveG.addColorStop(1, "#081226");
+        ctx.fillStyle = alcoveG;
+        ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.44);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ax - aHalfW, hy);
+        ctx.lineTo(ax - aHalfW, aSpringY);
+        ctx.quadraticCurveTo(ax - aHalfW, aTopY + 12, ax, aTopY);
+        ctx.quadraticCurveTo(ax + aHalfW, aTopY + 12, ax + aHalfW, aSpringY);
+        ctx.lineTo(ax + aHalfW, hy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Warm hanging courtyard micro-lantern inside each arch
+        const lSway = Math.sin(tSec * 1.4 + i * 1.3) * 2.5;
+        const lx = ax + lSway;
+        const ly = aTopY + 42;
+        ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.5);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(ax, aTopY + 3);
+        ctx.lineTo(lx, ly - 7);
+        ctx.stroke();
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        drawBoundedGlow(ctx, lx, ly, 2, 48, hexAlpha("#FEF3C7", 0.46 + starCue * 0.16), hexAlpha(pal.accentPrimary, 0.14));
+        ctx.restore();
+        ctx.fillStyle = "#FEF3C7";
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 4.2, 7.2, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
+      // Subtle cornice trim along arcade roof
+      ctx.fillStyle = hexAlpha(pal.accentPrimary, 0.34);
+      ctx.fillRect(0, arcadeTopY, W, 3.5);
       ctx.restore();
 
       // Reflective Silver-Cyan Moonlit Courtyard Floor
@@ -1239,13 +1552,20 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       // Luminous silver moon centered over water horizon
       const lx = beat.lightSource.x01 * W - rig.camPanX * 0.14;
       const ly = hy - 255;
-      drawBoundedGlow(ctx, lx, ly, 12, 165 + lightCue * 55, hexAlpha("#E0F2FE", 0.72), hexAlpha(pal.celestialGlow, 0.26));
-      ctx.fillStyle = "#F8FAFC";
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      drawBoundedGlow(ctx, lx, ly, 12, 185 + lightCue * 55, hexAlpha("#E0F2FE", 0.72), hexAlpha(pal.celestialGlow, 0.26));
+      ctx.restore();
+      const moonBody = ctx.createRadialGradient(lx - 10, ly - 10, 4, lx, ly, 44);
+      moonBody.addColorStop(0, "#FFFFFF");
+      moonBody.addColorStop(0.75, "#F1F5F9");
+      moonBody.addColorStop(1, "#CBD5E1");
+      ctx.fillStyle = moonBody;
       ctx.beginPath();
       ctx.arc(lx, ly, 42, 0, Math.PI * 2);
       ctx.fill();
 
-      // Misty soft far shoreline hills
+      // Misty soft far shoreline hills + horizon water mist
       ctx.fillStyle = pal.farHorizon;
       ctx.beginPath();
       ctx.moveTo(0, hy);
@@ -1258,52 +1578,114 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
 
       // Calm Lake Surface spanning hy .. H
       const lake = ctx.createLinearGradient(0, hy, 0, H);
-      lake.addColorStop(0, oklchMix(pal.groundTop, "#0C4A6E", 0.35));
-      lake.addColorStop(0.5, pal.groundTop);
+      lake.addColorStop(0, oklchMix(pal.groundTop, "#0C4A6E", 0.38));
+      lake.addColorStop(0.48, pal.groundTop);
       lake.addColorStop(1, pal.groundBottom);
       ctx.fillStyle = lake;
       ctx.fillRect(0, hy, W, H - hy);
 
-      // Shimmering vertical moon reflection column across lake
-      ctx.save();
-      for (let s = 0; s < 16; s++) {
-        const sy = hy + 26 + s * 36;
-        const sw = 28 + s * 6 + Math.sin(tSec * 2.4 + s) * 14;
-        const sx = lx + Math.sin(tSec * 1.6 + s * 0.8) * 10;
-        ctx.fillStyle = hexAlpha("#E0F2FE", Math.max(0.06, 0.38 - s * 0.02));
-        ctx.fillRect(sx - sw * 0.5, sy, sw, 5);
-      }
+      // Soft lunar horizon mist uniting sky & water seamlessly
+      const lakeMist = ctx.createLinearGradient(0, hy - 40, 0, hy + 52);
+      lakeMist.addColorStop(0, "rgba(0,0,0,0)");
+      lakeMist.addColorStop(0.5, hexAlpha("#BAE6FD", 0.18 + lightCue * 0.08));
+      lakeMist.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = lakeMist;
+      ctx.fillRect(0, hy - 40, W, 92);
 
+      // Soft `screen`-blended lunar reflection column + 22 organically feathered sinusoidal water shimmer ribbons (ZERO rigid zebra bars!)
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const colHaze = ctx.createRadialGradient(lx, hy + 165, 14, lx, hy + 215, 220);
+      colHaze.addColorStop(0, hexAlpha("#BAE6FD", 0.24 + lightCue * 0.10));
+      colHaze.addColorStop(0.55, hexAlpha("#38BDF8", 0.09));
+      colHaze.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = colHaze;
+      ctx.fillRect(lx - 220, hy, 440, 440);
+
+      for (let s = 0; s < 22; s++) {
+        const f = s / 21;
+        const sy = hy + 14 + Math.pow(f, 1.38) * 510;
+        const halfW = 18 + f * 78 + Math.sin(tSec * 2.3 + s * 1.4) * (7 + f * 12);
+        const sx = lx + Math.sin(tSec * 1.55 + s * 0.9) * (6 + f * 14);
+        const thickness = 1.6 + f * 2.8;
+        const shimmerA = Math.max(0.03, (0.44 - f * 0.36) * (0.78 + 0.22 * Math.sin(tSec * 3.1 + s * 1.9)));
+        const sg = ctx.createLinearGradient(sx - halfW, sy, sx + halfW, sy);
+        sg.addColorStop(0, "rgba(224, 242, 254, 0)");
+        sg.addColorStop(0.28, hexAlpha("#BAE6FD", shimmerA * 0.55));
+        sg.addColorStop(0.5, hexAlpha("#F0F9FF", shimmerA));
+        sg.addColorStop(0.72, hexAlpha("#BAE6FD", shimmerA * 0.55));
+        sg.addColorStop(1, "rgba(224, 242, 254, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, halfW, thickness, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      ctx.save();
       // Expanding concentric ripples (constant phase rate + smooth sine onset/decay prevents cue rewind jitter)
       for (let r = 0; r < 5; r++) {
         const cyc = (((tSec * 0.48 + r * 0.2) % 1) + 1) % 1;
-        const rx = cx + 80 + (r - 2) * 85;
-        const ry = hy + 210 + (r % 3) * 65;
-        const rad = 25 + cyc * (85 + waterCue * 35);
+        const rx = cx + 90 + (r - 2) * 78;
+        const ry = hy + 115 + (r % 3) * 48;
+        const rad = 22 + cyc * (75 + waterCue * 30);
         const ripSin = Math.sin(cyc * Math.PI);
         const ripFade = ripSin * ripSin * (1 - cyc * 0.35);
-        ctx.strokeStyle = hexAlpha(pal.specularHighlight, ripFade * (0.38 + waterCue * 0.35));
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = hexAlpha(pal.specularHighlight, ripFade * (0.34 + waterCue * 0.32));
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.ellipse(rx, ry, rad, rad * 0.24, 0, 0, Math.PI * 2);
+        ctx.ellipse(rx, ry, rad, rad * 0.22, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // 3 Floating Warm Bowl-Lanterns gently bobbing on foreground water
+      // 3 Sculpted Floating Warm Brass Lotus Lanterns with shimmering golden water reflections (cleanly framed in mid-lake above subtitles!)
       for (const fl of [
-        { x: cx + 190, y: hy + 270 },
-        { x: cx + 65, y: hy + 345 },
-        { x: cx - 220, y: hy + 310 },
+        { x: cx + 195, y: hy + 96, s: 0.92 },
+        { x: cx + 92, y: hy + 158, s: 1.05 },
+        { x: cx + 255, y: hy + 185, s: 0.84 },
       ]) {
-        const bob = Math.sin(tSec * 2.1 + fl.x * 0.02) * 4;
-        drawBoundedGlow(ctx, fl.x, fl.y + bob, 2, 54, hexAlpha("#FDE68A", 0.52), hexAlpha("#F59E0B", 0.2));
+        const bob = Math.sin(tSec * 2.1 + fl.x * 0.02) * 3.5;
+        const lyPos = fl.y + bob;
+        const sc = fl.s;
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        drawBoundedGlow(ctx, fl.x, lyPos - 4, 2, 68 * sc, hexAlpha("#FEF08A", 0.58), hexAlpha("#F59E0B", 0.22));
+        // Soft vertical golden water reflection ribbons directly below each floating lantern
+        for (let lr = 0; lr < 5; lr++) {
+          const rY = lyPos + 12 + lr * 7 * sc;
+          const rHalfW = (13 - lr * 1.4) * sc + Math.sin(tSec * 3.4 + lr + fl.x) * 2.2;
+          const rA = (0.36 - lr * 0.065);
+          const lg = ctx.createLinearGradient(fl.x - rHalfW, rY, fl.x + rHalfW, rY);
+          lg.addColorStop(0, "rgba(253, 224, 71, 0)");
+          lg.addColorStop(0.5, `rgba(254, 240, 138, ${rA.toFixed(3)})`);
+          lg.addColorStop(1, "rgba(253, 224, 71, 0)");
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.ellipse(fl.x, rY, Math.max(4, rHalfW), 2.1, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Carved bronze lotus base + glowing glass lantern canopy
         ctx.fillStyle = "#451A03";
+        ctx.strokeStyle = hexAlpha("#F59E0B", 0.65);
+        ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.ellipse(fl.x, fl.y + bob + 4, 16, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(fl.x, lyPos + 5 * sc, 17 * sc, 5.5 * sc, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "#FFFBEB";
+        ctx.stroke();
+
+        ctx.fillStyle = "#FDE68A";
         ctx.beginPath();
-        ctx.ellipse(fl.x, fl.y + bob - 4, 5, 7, 0, 0, Math.PI * 2);
+        ctx.moveTo(fl.x - 9 * sc, lyPos + 4 * sc);
+        ctx.quadraticCurveTo(fl.x - 11 * sc, lyPos - 9 * sc, fl.x, lyPos - 14 * sc);
+        ctx.quadraticCurveTo(fl.x + 11 * sc, lyPos - 9 * sc, fl.x + 9 * sc, lyPos + 4 * sc);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#FFFDF5";
+        ctx.beginPath();
+        ctx.ellipse(fl.x, lyPos - 3 * sc, 3.6 * sc, 6.2 * sc, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -1327,15 +1709,39 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
           ctx.fill();
         }
       }
-      // Foreground flat stone ledge for believer at water's edge
-      ctx.fillStyle = "#0B111E";
+
+      // Sculpted Organic Rocky Shoreline Promontory with moonlit rim & lapping water contact ripples (ZERO floating trapezoid!)
+      const rockBankG = ctx.createLinearGradient(0, hy + 58, 0, hy + 190);
+      rockBankG.addColorStop(0, "#1C293D");
+      rockBankG.addColorStop(0.32, "#0E1624");
+      rockBankG.addColorStop(1, "#050911");
+      ctx.fillStyle = rockBankG;
       ctx.beginPath();
-      ctx.moveTo(cx - 290, hy + 110);
-      ctx.lineTo(cx - 20, hy + 72);
-      ctx.lineTo(cx + 10, hy + 145);
-      ctx.lineTo(cx - 310, hy + 165);
+      ctx.moveTo(-20, hy + 88);
+      ctx.quadraticCurveTo(cx - 260, hy + 68, cx - 155, hy + 72);
+      ctx.quadraticCurveTo(cx - 58, hy + 68, cx - 22, hy + 88);
+      ctx.quadraticCurveTo(cx + 8, hy + 112, cx - 32, hy + 138);
+      ctx.quadraticCurveTo(cx - 140, hy + 168, -20, hy + 178);
       ctx.closePath();
       ctx.fill();
+
+      // Moonlit highlight rim along top crest of stone promontory
+      ctx.strokeStyle = hexAlpha("#BAE6FD", 0.34);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-10, hy + 88);
+      ctx.quadraticCurveTo(cx - 260, hy + 68, cx - 155, hy + 72);
+      ctx.quadraticCurveTo(cx - 58, hy + 68, cx - 22, hy + 88);
+      ctx.stroke();
+
+      // Gentle silver shoreline water-lap shimmer hugging the rock base
+      const lapPulse = 0.22 + 0.14 * Math.sin(tSec * 1.8);
+      ctx.strokeStyle = hexAlpha("#E0F2FE", lapPulse);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 265, hy + 162);
+      ctx.quadraticCurveTo(cx - 110, hy + 160, cx - 22, hy + 136);
+      ctx.stroke();
       ctx.restore();
 
       drawActor(cx - 115, hy + 82, 1.04, waterCue);
@@ -1343,7 +1749,7 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
     }
 
     // =========================================================================
-    // 9. MOUNTAIN FAJR SUNRISE — Steep Peaks, Ascending Sun & Dawn Summit Ledge
+    // 9. MOUNTAIN FAJR SUNRISE — Layered Alpine Ridges, Feathered Sunbeams & Dawn
     // =========================================================================
     case "scene_mountain_fajr_sunrise": {
       const lightCue = cueEnvelope(beat.cues, "light_bloom", tSec);
@@ -1351,68 +1757,181 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
 
       // Rising Golden Fajr Sun ascending smoothly from saddle crest with shot progress `p`
       const sunX = W * 0.5 - rig.camPanX * 0.16;
-      const sunY = hy - 70 - p * 125 - lightCue * 45;
+      const sunY = hy - 95 - p * 125 - lightCue * 40;
       const sunR = 62 + lightCue * 18;
-      drawBoundedGlow(ctx, sunX, sunY, 16, 280 + lightCue * 75, hexAlpha("#FEF3C7", 0.85), hexAlpha(pal.accentPrimary, 0.36));
 
-      // Diagonal Fajr sunbeams fanning across the alpine saddle
+      // Warm golden-amber Fajr dawn horizon bloom bathing the sky behind the peaks
       ctx.save();
-      const beamAlpha = 0.18 + p * 0.14 + lightCue * 0.22;
+      ctx.globalCompositeOperation = "screen";
+      const dawnWash = ctx.createRadialGradient(sunX, sunY + 35, 24, sunX, sunY + 35, 580 + lightCue * 90);
+      dawnWash.addColorStop(0, hexAlpha("#FFF7D6", 0.62 + lightCue * 0.18));
+      dawnWash.addColorStop(0.28, hexAlpha("#F59E0B", 0.30 + lightCue * 0.12));
+      dawnWash.addColorStop(0.62, hexAlpha(pal.accentPrimary, 0.11));
+      dawnWash.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = dawnWash;
+      ctx.fillRect(0, Math.max(0, sunY - 520), W, Math.min(H, hy + 120));
+
+      // 6-layer Gaussian-feathered volumetric Fajr sunbeams fanning across the mountain saddle (ZERO hard trapezoid edges!)
+      const beamAlpha = 0.14 + p * 0.10 + lightCue * 0.16;
       for (let b = -3; b <= 3; b++) {
-        ctx.fillStyle = hexAlpha(pal.accentWarm, beamAlpha * (1 - Math.abs(b) * 0.18));
-        ctx.beginPath();
-        ctx.moveTo(sunX - 18, sunY);
-        ctx.lineTo(sunX + 18, sunY);
-        ctx.lineTo(sunX + b * 170 + 75, hy + 30);
-        ctx.lineTo(sunX + b * 170 - 75, hy + 30);
-        ctx.closePath();
-        ctx.fill();
+        const rayAngle = -Math.PI * 0.5 + b * 0.24 + Math.sin(tSec * 0.45 + b * 1.3) * 0.02;
+        const rayLen = 620 + (b === 0 ? 120 : 0);
+        const endX = sunX + Math.cos(rayAngle) * rayLen;
+        const endY = sunY + Math.sin(rayAngle) * rayLen * 0.55 + 160;
+        const weight = 1 - Math.abs(b) * 0.16;
+        const rg = ctx.createLinearGradient(sunX, sunY, endX, endY);
+        rg.addColorStop(0, hexAlpha("#FFFBEB", beamAlpha * weight));
+        rg.addColorStop(0.45, hexAlpha(pal.accentWarm, beamAlpha * weight * 0.45));
+        rg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = rg;
+        for (let fl = 0; fl < 4; fl++) {
+          const f = fl / 3;
+          const halfTip = (115 - f * 72);
+          const nx = -Math.sin(rayAngle) * halfTip;
+          const ny = Math.cos(rayAngle) * halfTip;
+          ctx.globalAlpha = 0.24 + f * 0.22;
+          ctx.beginPath();
+          ctx.moveTo(sunX - nx * 0.08, sunY - ny * 0.08);
+          ctx.lineTo(sunX + nx * 0.08, sunY + ny * 0.08);
+          ctx.lineTo(endX + nx, endY + ny);
+          ctx.lineTo(endX - nx, endY - ny);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
-      ctx.fillStyle = "#FFFBEB";
+      ctx.restore();
+
+      // Sun disc with warm corona halo
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      drawBoundedGlow(ctx, sunX, sunY, 18, 225 + lightCue * 65, hexAlpha("#FFFBEB", 0.88), hexAlpha("#F59E0B", 0.34));
+      ctx.restore();
+      const sunDiscG = ctx.createRadialGradient(sunX, sunY, 6, sunX, sunY, sunR);
+      sunDiscG.addColorStop(0, "#FFFFFF");
+      sunDiscG.addColorStop(0.7, "#FFFBEB");
+      sunDiscG.addColorStop(1, "#FDE68A");
+      ctx.fillStyle = sunDiscG;
       ctx.beginPath();
       ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
 
-      // Steep Flanking Alpine Peaks framing central V-saddle
-      const drawPeak = (pts: number[][], fillCol: string, rimCol: string) => {
-        ctx.fillStyle = fillCol;
+      // 3 Continuous Overlapping Layered Alpine Mountain Ranges (ZERO 40px vertical slit gap!)
+      // Layer 1: Distant misty alpine horizon silhouette spanning 0..W seamlessly
+      const farMtnG = ctx.createLinearGradient(0, hy - 290, 0, hy + 15);
+      farMtnG.addColorStop(0, oklchMix(pal.farHorizon, "#312E81", 0.30));
+      farMtnG.addColorStop(0.75, oklchMix(pal.farHorizon, pal.accentWarm, 0.24));
+      farMtnG.addColorStop(1, oklchMix(pal.nearArchitecture, pal.accentWarm, 0.16));
+      ctx.fillStyle = farMtnG;
+      ctx.beginPath();
+      ctx.moveTo(0, hy + 15);
+      ctx.lineTo(0, hy - 210);
+      ctx.lineTo(145, hy - 275);
+      ctx.lineTo(310, hy - 185);
+      ctx.lineTo(445, hy - 142);
+      ctx.lineTo(540, hy - 118);
+      ctx.lineTo(655, hy - 150);
+      ctx.lineTo(805, hy - 265);
+      ctx.lineTo(960, hy - 225);
+      ctx.lineTo(W, hy - 195);
+      ctx.lineTo(W, hy + 15);
+      ctx.closePath();
+      ctx.fill();
+
+      // Layer 2: Dramatic overlapping left & right twin alpine peaks framing the golden saddle
+      const drawLayeredPeak = (
+        pts: number[][],
+        topCol: string,
+        botCol: string,
+        rimCol: string,
+        rimCount: number,
+      ) => {
+        const g = ctx.createLinearGradient(0, hy - 410, 0, hy + 15);
+        g.addColorStop(0, topCol);
+        g.addColorStop(1, botCol);
+        ctx.fillStyle = g;
         ctx.beginPath();
         ctx.moveTo(pts[0][0], pts[0][1]);
         for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
         ctx.closePath();
         ctx.fill();
+
+        // Warm dawn sunlight rim strictly along the upper crest (not bottom horizon seam)
         ctx.strokeStyle = rimCol;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(pts[1][0], pts[1][1]);
+        for (let k = 2; k <= rimCount; k++) ctx.lineTo(pts[k][0], pts[k][1]);
         ctx.stroke();
       };
-      drawPeak([[0, hy], [0, hy - 320], [265, hy - 390], [520, hy - 85], [520, hy]], pal.farHorizon, hexAlpha(pal.accentWarm, 0.35));
-      drawPeak([[560, hy], [560, hy - 95], [840, hy - 375], [W, hy - 290], [W, hy]], pal.midPlane, hexAlpha(pal.accentWarm, 0.42));
 
-      // Rocky Dark Basalt Foreground Summit Plateau filling lower third
-      const rock = ctx.createLinearGradient(0, hy, 0, H);
+      // Left Alpine Massif extending continuously past center saddle (x = 680)
+      drawLayeredPeak(
+        [
+          [0, hy + 18],
+          [0, hy - 310],
+          [118, hy - 348],
+          [242, hy - 405],
+          [358, hy - 270],
+          [468, hy - 152],
+          [575, hy - 64],
+          [685, hy + 18],
+        ],
+        oklchMix(pal.midPlane, "#1E293B", 0.38),
+        oklchMix(pal.nearArchitecture, "#0B1220", 0.5),
+        hexAlpha("#FDE68A", 0.52 + lightCue * 0.2),
+        5,
+      );
+
+      // Right Alpine Massif overlapping cleanly across the saddle down to x = 405
+      drawLayeredPeak(
+        [
+          [405, hy + 18],
+          [518, hy - 66],
+          [645, hy - 172],
+          [762, hy - 312],
+          [855, hy - 392],
+          [978, hy - 325],
+          [W, hy - 280],
+          [W, hy + 18],
+        ],
+        oklchMix(pal.midPlane, "#172033", 0.35),
+        oklchMix(pal.nearArchitecture, "#090F1C", 0.55),
+        hexAlpha("#FEF3C7", 0.58 + lightCue * 0.2),
+        6,
+      );
+
+      // Soft warm golden valley mist pooling in the central alpine saddle
+      const saddleMist = ctx.createRadialGradient(sunX, hy - 16, 12, sunX, hy - 16, 260);
+      saddleMist.addColorStop(0, hexAlpha("#FEF3C7", 0.28 + lightCue * 0.14));
+      saddleMist.addColorStop(0.55, hexAlpha(pal.accentWarm, 0.11));
+      saddleMist.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = saddleMist;
+      ctx.fillRect(sunX - 260, hy - 160, 520, 220);
+
+      // Sculpted Rocky Dark Basalt Foreground Summit Plateau filling lower third
+      const rock = ctx.createLinearGradient(0, hy - 10, 0, H);
       rock.addColorStop(0, pal.nearArchitecture);
-      rock.addColorStop(0.5, pal.groundTop);
+      rock.addColorStop(0.45, pal.groundTop);
       rock.addColorStop(1, pal.groundBottom);
       ctx.fillStyle = rock;
       ctx.beginPath();
-      ctx.moveTo(0, hy - 18);
-      ctx.lineTo(310, hy + 26);
-      ctx.lineTo(745, hy + 18);
-      ctx.lineTo(W, hy - 22);
+      ctx.moveTo(0, hy - 16);
+      ctx.quadraticCurveTo(180, hy + 12, 335, hy + 24);
+      ctx.quadraticCurveTo(540, hy + 32, 745, hy + 18);
+      ctx.quadraticCurveTo(920, hy + 4, W, hy - 22);
       ctx.lineTo(W, H);
       ctx.lineTo(0, H);
       ctx.closePath();
       ctx.fill();
 
       // Dawn rim glow line along rocky summit edge
-      ctx.strokeStyle = hexAlpha(pal.accentWarm, 0.55 + lightCue * 0.25);
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = hexAlpha("#FDE68A", 0.55 + lightCue * 0.25);
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(0, hy - 18);
-      ctx.lineTo(310, hy + 26);
-      ctx.lineTo(745, hy + 18);
-      ctx.lineTo(W, hy - 22);
+      ctx.moveTo(0, hy - 16);
+      ctx.quadraticCurveTo(180, hy + 12, 335, hy + 24);
+      ctx.quadraticCurveTo(540, hy + 32, 745, hy + 18);
+      ctx.quadraticCurveTo(920, hy + 4, W, hy - 22);
       ctx.stroke();
 
       drawActor(cx - 25, hy + 72, 1.05, lightCue);
