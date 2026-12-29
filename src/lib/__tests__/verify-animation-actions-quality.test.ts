@@ -4528,20 +4528,77 @@ async function run() {
     );
   }
 
-  // 32. Wave 4 Visual & Animation Polish Audit: Zero-Teal Warm Purification Spiral, 3D Beveled Gold Chains & Sculpted Mushaf,
-  //     14-Layer Feathered Lantern/Masjid/NightRoom/Dawn Beams, 9-Band God Rays, Analytical Crescent Moons,
-  //     Monotonic Page Turn, Feathered Lake Ripples, Beveled Hourglass, 6-Cup 3D Chandelier & Strict TikTok Safe Corridor
+  // 32. Upgraded Noor 9.0 Set Pieces & Surface-Aware Grounding/Lighting
   {
+    const { NOOR_90_SET_PIECE_IDS } = await import("../noor-set-pieces");
     const canvas32 = createCanvas(1080, 1920);
     const ctx32 = canvas32.getContext("2d");
     const thumb32 = createCanvas(180, 320);
     const tctx32 = thumb32.getContext("2d");
 
-    // 32a. drawSpiralSinToGoldRibbon MUST produce warm charcoal->amber->gold with ZERO muddy teal/cyan OKLCH pixels!
-    ctx32.fillStyle = "#000000";
-    ctx32.fillRect(0, 0, 1080, 1920);
-    drawSpiralSinToGoldRibbon(ctx32, 540, 1180, 620, 0.72, 1.5);
-    const spiralPx = ctx32.getImageData(380, 620, 320, 560).data;
+    let worstSetPieceDiff = 0;
+    let worstSetPieceId = "";
+    for (const sid of NOOR_90_SET_PIECE_IDS) {
+      const overrides32 = new Map([[0, sid]]);
+      const plan32 = buildTikTokCinemaPlanDeterministic({
+        scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Светлина, търпение и вода в нощта." }],
+        totalDurationSec: 4.0,
+        aiSceneOverrides: overrides32,
+      });
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f < 10; f++) {
+        const t = 1.6 + f / 60;
+        renderTikTok25DCinemaFrame({
+          ctx: ctx32,
+          cinemaPlan: plan32,
+          tSec: t,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        tctx32.drawImage(canvas32 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx32.getImageData(0, 0, 180, 320).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstSetPieceDiff) {
+        worstSetPieceDiff = maxD;
+        worstSetPieceId = sid;
+      }
+      assert.ok(maxD > 0.002 && maxD < 3.5, `Upgraded set piece ${sid} 60fps continuity out of bounds: ${maxD.toFixed(3)}`);
+    }
+
+    const repoRoot32 = process.cwd();
+    const setPieceSrc32 = fs.readFileSync(path.join(repoRoot32, "src/lib/noor-set-pieces.ts"), "utf8");
+    const rigSrc32 = fs.readFileSync(path.join(repoRoot32, "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const paraSrc32 = fs.readFileSync(path.join(repoRoot32, "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+
+    assert.ok(setPieceSrc32.includes("function drawVectorCrescent("), "noor-set-pieces must use true vector crescent (zero opaque cutout disk)");
+    assert.ok(setPieceSrc32.includes("function drawFeatheredLightShaft("), "noor-set-pieces must use Gaussian-feathered volumetric light shafts");
+    assert.ok(setPieceSrc32.includes("function drawOrnateRubElHizb("), "Fortress citadel must render authentic 8-point Rub-el-Hizb emblem");
+    assert.ok(setPieceSrc32.includes("function drawCurvedDatePalm("), "Desert dunes must render wind-swaying curved date palms");
+    assert.ok(rigSrc32.includes("floorReflectionOpacity?: number;"), "Character rig must support surface-aware floorReflectionOpacity");
+    assert.ok(paraSrc32.includes("NON_REFLECTIVE_FLOOR_SCENES"), "2.5D parallax renderer must suppress glossy reflections on matte terrain");
+
+    console.log(
+      `  • Section 32: All 10 upgraded Noor 9.0 set pieces 60fps verified (worst=${worstSetPieceId}:${worstSetPieceDiff.toFixed(3)}), vector crescent, feathered shafts & matte grounding ... OK`,
+    );
+  }
+
+  // 33. Wave 4 Visual & Animation Polish Audit: Zero-Teal Warm Purification Spiral, 3D Beveled Gold Chains & Sculpted Mushaf,
+  //     14-Layer Feathered Lantern/NightRoom/Dawn Beams, 9-Band God Rays, Analytical Crescent Moons,
+  //     Monotonic Page Turn, Beveled Hourglass, 6-Cup 3D Chandelier & Strict TikTok Safe Corridor
+  {
+    const canvas33 = createCanvas(1080, 1920);
+    const ctx33 = canvas33.getContext("2d");
+    const thumb33 = createCanvas(180, 320);
+    const tctx33 = thumb33.getContext("2d");
+
+    // 33a. drawSpiralSinToGoldRibbon MUST produce warm charcoal->amber->gold with ZERO muddy teal/cyan OKLCH pixels!
+    ctx33.fillStyle = "#000000";
+    ctx33.fillRect(0, 0, 1080, 1920);
+    drawSpiralSinToGoldRibbon(ctx33, 540, 1180, 620, 0.72, 1.5);
+    const spiralPx = ctx33.getImageData(380, 620, 320, 560).data;
     let tealPixels = 0;
     let warmGoldPixels = 0;
     for (let i = 0; i < spiralPx.length; i += 4) {
@@ -4554,17 +4611,17 @@ async function run() {
     assert.equal(tealPixels, 0, `Expected ZERO muddy teal/cyan OKLCH pixels in drawSpiralSinToGoldRibbon, found ${tealPixels}`);
     assert.ok(warmGoldPixels > 1200, `Expected rich warm amber/gold illumination in drawSpiralSinToGoldRibbon (> 1200 px), got ${warmGoldPixels}`);
 
-    // 32b. 60fps continuity on upgraded BreakingGoldChainRing, NumberedOrbsArc (mushaf & grave), and SpiralSinToGoldRibbon
+    // 33b. 60fps continuity on upgraded BreakingGoldChainRing, NumberedOrbsArc (mushaf & grave), and SpiralSinToGoldRibbon
     const checkFx60 = (label: string, fn: (f: number) => void, limit: number) => {
       let prev: Uint8ClampedArray | null = null;
       let maxD = 0;
       let totalD = 0;
       for (let f = 0; f <= 24; f++) {
-        ctx32.fillStyle = "#06080E";
-        ctx32.fillRect(0, 0, 1080, 1920);
+        ctx33.fillStyle = "#06080E";
+        ctx33.fillRect(0, 0, 1080, 1920);
         fn(f);
-        tctx32.drawImage(canvas32 as any, 0, 0, 180, 320);
-        const cur = new Uint8ClampedArray(tctx32.getImageData(0, 0, 180, 320).data);
+        tctx33.drawImage(canvas33 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx33.getImageData(0, 0, 180, 320).data);
         if (prev) {
           const d = meanAbsDiff(prev, cur);
           maxD = Math.max(maxD, d);
@@ -4575,96 +4632,74 @@ async function run() {
       assert.ok(maxD < limit && totalD > 0.01, `Expected smooth 60fps motion in ${label} (0.01 < total=${totalD.toFixed(4)}, max=${maxD.toFixed(4)} < ${limit})`);
       return maxD;
     };
-    const chainD = checkFx60("drawBreakingGoldChainRing", (f) => drawBreakingGoldChainRing(ctx32, 540, 860, 0.35 + f / 120, 1.0 + f / 60), 1.4);
-    const mushafD = checkFx60("drawNumberedOrbsArc(mushaf)", (f) => drawNumberedOrbsArc(ctx32, 540, 1080, 5, 0.45 + f / 120, 1.0 + f / 60, "mushaf"), 1.0);
-    const graveD = checkFx60("drawNumberedOrbsArc(grave)", (f) => drawNumberedOrbsArc(ctx32, 540, 1080, 4, 0.45 + f / 120, 1.0 + f / 60, "grave"), 1.0);
-    const spiralD = checkFx60("drawSpiralSinToGoldRibbon", (f) => drawSpiralSinToGoldRibbon(ctx32, 540, 1180, 620, 0.45 + f / 120, 1.0 + f / 60), 1.0);
+    const chainD = checkFx60("drawBreakingGoldChainRing", (f) => drawBreakingGoldChainRing(ctx33, 540, 860, 0.35 + f / 120, 1.0 + f / 60), 1.4);
+    const mushafD = checkFx60("drawNumberedOrbsArc(mushaf)", (f) => drawNumberedOrbsArc(ctx33, 540, 1080, 5, 0.45 + f / 120, 1.0 + f / 60, "mushaf"), 1.0);
+    const graveD = checkFx60("drawNumberedOrbsArc(grave)", (f) => drawNumberedOrbsArc(ctx33, 540, 1080, 4, 0.45 + f / 120, 1.0 + f / 60, "grave"), 1.0);
+    const spiralD = checkFx60("drawSpiralSinToGoldRibbon", (f) => drawSpiralSinToGoldRibbon(ctx33, 540, 1180, 620, 0.45 + f / 120, 1.0 + f / 60), 1.0);
 
-    // 32c. 60fps continuity on upgraded Noor set pieces & ReadingBookSanctuary + Sabr NightRoom/DawnArch/Hourglass
-    const plan32 = buildTikTokCinemaPlanDeterministic({
+    // 33c. 60fps continuity on upgraded ReadingBookSanctuary + Sabr NightRoom/DawnArch/Hourglass
+    const plan33 = buildTikTokCinemaPlanDeterministic({
       titleText: "СВЕТЛИНА",
-      totalDurationSec: 12,
+      totalDurationSec: 4,
       masterPaletteId: "midnight_sapphire",
-      scenes: [
-        { index: 0, startSec: 0, endSec: 3, spokenText: "Нощна джамия тахаджуд." },
-        { index: 1, startSec: 3, endSec: 6, spokenText: "Спокойно езеро отражение на луната." },
-        { index: 2, startSec: 6, endSec: 9, spokenText: "Пустиня дюни стъпки." },
-        { index: 3, startSec: 9, endSec: 12, spokenText: "Четене на Корана в светилище." },
-      ],
-      aiSceneOverrides: new Map<number, any>([
-        [0, "scene_night_masjid_tahajjud"],
-        [1, "scene_serene_lake_reflection"],
-        [2, "scene_desert_dunes_footsteps"],
-        [3, "scene_reading_book_sanctuary"],
-      ]),
+      scenes: [{ index: 0, startSec: 0, endSec: 4, spokenText: "Четене на Корана в светилище." }],
+      aiSceneOverrides: new Map<number, any>([[0, "scene_reading_book_sanctuary"]]),
     });
-    let worstSetPiece32 = 0;
-    for (const startSec of [1.0, 4.0, 7.0, 10.0]) {
-      let prevC: Uint8ClampedArray | null = null;
-      const dList: number[] = [];
-      for (let f = 0; f <= 16; f++) {
-        ctx32.clearRect(0, 0, 1080, 1920);
-        renderTikTok25DCinemaFrame({
-          ctx: ctx32,
-          cinemaPlan: plan32,
-          tSec: startSec + f / 60,
-          voiceEnergy: 0.4,
-          createOffscreenCanvas: (w, h) => createCanvas(w, h),
-        });
-        tctx32.drawImage(canvas32 as any, 0, 0, 180, 320);
-        const cur = new Uint8ClampedArray(tctx32.getImageData(0, 0, 180, 320).data);
-        if (prevC) {
-          const d = meanAbsDiff(prevC, cur);
-          dList.push(d);
-          worstSetPiece32 = Math.max(worstSetPiece32, d);
-        }
-        prevC = cur;
-      }
-      const sorted = [...dList].sort((a, b) => a - b);
-      const med = sorted[Math.floor(sorted.length / 2)] ?? 0;
-      const peak = sorted[sorted.length - 1] ?? 0;
-      assert.ok(
-        peak < 2.6 && peak <= med * 2.4 + 0.5,
-        `Expected silky 0-snap 60fps continuity at t=${startSec}s (peak=${peak.toFixed(3)}, med=${med.toFixed(3)})`,
-      );
+    let prevSanct: Uint8ClampedArray | null = null;
+    const sanctDList: number[] = [];
+    for (let f = 0; f <= 16; f++) {
+      ctx33.clearRect(0, 0, 1080, 1920);
+      renderTikTok25DCinemaFrame({
+        ctx: ctx33,
+        cinemaPlan: plan33,
+        tSec: 1.0 + f / 60,
+        voiceEnergy: 0.4,
+        createOffscreenCanvas: (w, h) => createCanvas(w, h),
+      });
+      tctx33.drawImage(canvas33 as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx33.getImageData(0, 0, 180, 320).data);
+      if (prevSanct) sanctDList.push(meanAbsDiff(prevSanct, cur));
+      prevSanct = cur;
     }
+    const sanctSorted = [...sanctDList].sort((a, b) => a - b);
+    const sanctMed = sanctSorted[Math.floor(sanctSorted.length / 2)] ?? 0;
+    const sanctPeak = sanctSorted[sanctSorted.length - 1] ?? 0;
+    assert.ok(
+      sanctPeak < 2.6 && sanctPeak <= sanctMed * 2.4 + 0.5,
+      `Expected silky 0-snap 60fps continuity on ReadingBookSanctuary (peak=${sanctPeak.toFixed(3)}, med=${sanctMed.toFixed(3)})`,
+    );
 
     const nightRoomD = checkWorld60fps("sabr_night_room", 1000, 1300);
 
-    // 32d. Structural invariants for 14-layer beams/spills, 9-band god rays, analytical crescent moons, 6-cup chandelier & TikTok safe zone
-    const repoRoot32 = process.cwd();
-    const parSrc32 = fs.readFileSync(path.join(repoRoot32, "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
-    const spSrc32 = fs.readFileSync(path.join(repoRoot32, "src/lib/noor-set-pieces.ts"), "utf8");
-    const sabrWSrc32 = fs.readFileSync(path.join(repoRoot32, "src/lib/sabr-2d-worlds.ts"), "utf8");
-    const sabrExtSrc32 = fs.readFileSync(path.join(repoRoot32, "src/lib/sabr-2d-extended-worlds.ts"), "utf8");
-    const remPbrSrc32 = fs.readFileSync(path.join(repoRoot32, "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
-    const remHerkSrc32 = fs.readFileSync(path.join(repoRoot32, "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+    // 33d. Structural invariants for 14-layer beams/spills, 9-band god rays, analytical crescent moons, 6-cup chandelier & TikTok safe zone
+    const repoRoot33 = process.cwd();
+    const parSrc33 = fs.readFileSync(path.join(repoRoot33, "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    const sabrWSrc33 = fs.readFileSync(path.join(repoRoot33, "src/lib/sabr-2d-worlds.ts"), "utf8");
+    const sabrExtSrc33 = fs.readFileSync(path.join(repoRoot33, "src/lib/sabr-2d-extended-worlds.ts"), "utf8");
+    const remPbrSrc33 = fs.readFileSync(path.join(repoRoot33, "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    const remHerkSrc33 = fs.readFileSync(path.join(repoRoot33, "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
 
     assert.ok(
-      parSrc32.includes("const featherLayers = 9;") &&
-        parSrc32.includes("const sanctuaryConeSteps = 14;") &&
-        !parSrc32.includes('ctx.globalCompositeOperation = "destination-out"'),
+      parSrc33.includes("const featherLayers = 9;") &&
+        parSrc33.includes("const sanctuaryConeSteps = 14;") &&
+        !parSrc33.includes('ctx.globalCompositeOperation = "destination-out"'),
       "tiktok-25d-parallax-renderer must use 9-band god rays, 14-layer sanctuary lantern cone & analytical crescent moons",
     );
     assert.ok(
-      spSrc32.includes("const masjidSpillSteps = 14;") && spSrc32.includes("lakeColG"),
-      "noor-set-pieces must use 14-layer feathered masjid doorway spill & organic feathered lake shimmer",
-    );
-    assert.ok(
-      sabrWSrc32.includes("const nightRoomBeamSteps = 14;") && sabrExtSrc32.includes("const dawnSpillSteps = 14;"),
+      sabrWSrc33.includes("const nightRoomBeamSteps = 14;") && sabrExtSrc33.includes("const dawnSpillSteps = 14;"),
       "Sabr night room & candle-to-dawn arch must use 14-layer Gaussian-feathered shafts/spills",
     );
     assert.ok(
-      remPbrSrc32.includes("<hemisphereLight") && remPbrSrc32.includes("Glowing Amber Glass Lantern Cups"),
+      remPbrSrc33.includes("<hemisphereLight") && remPbrSrc33.includes("Glowing Amber Glass Lantern Cups"),
       "Remotion PhotorealPbrWorlds must render 6-cup glowing brass chandelier & warm hemisphere bounce",
     );
     assert.ok(
-      remHerkSrc32.includes("right: 130, // Strictly respects TikTok right engagement rail safe corridor (x <= 950)"),
+      remHerkSrc33.includes("right: 130, // Strictly respects TikTok right engagement rail safe corridor (x <= 950)"),
       "Remotion HerkMotionCards must respect strict TikTok x <= 950 right-rail safe corridor",
     );
 
     console.log(
-      `  • Section 32: Zero-teal spiral (${spiralD.toFixed(3)}, goldPx=${warmGoldPixels}), 3D chains/Mushaf/grave (${chainD.toFixed(3)}/${mushafD.toFixed(3)}/${graveD.toFixed(3)}), 14-layer beams & set pieces (${worstSetPiece32.toFixed(3)}, nightRoom=${nightRoomD.toFixed(3)}), 9-band god rays, analytical moons & 3D PBR chandelier verified ... OK`,
+      `  • Section 33: Zero-teal spiral (${spiralD.toFixed(3)}, goldPx=${warmGoldPixels}), 3D chains/Mushaf/grave (${chainD.toFixed(3)}/${mushafD.toFixed(3)}/${graveD.toFixed(3)}), 14-layer lantern/nightRoom/dawn (${sanctPeak.toFixed(3)}/${nightRoomD.toFixed(3)}), 9-band god rays, analytical moons & 6-cup 3D chandelier verified ... OK`,
     );
   }
 

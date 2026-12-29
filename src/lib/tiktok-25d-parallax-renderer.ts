@@ -1290,6 +1290,17 @@ function getBeatShotWindow(beat: TikTokCinemaBeat, tSec: number) {
  *   - Rim-lit with `beat.palette.specularHighlight` + grounded elliptical contact shadow.
  *   - NEVER called when `beat.symbolicOnly === true`.
  */
+// Matte / porous ground scenes where glossy mirror reflections break visual realism
+const NON_REFLECTIVE_FLOOR_SCENES = new Set<TikTokCinemaSceneId>([
+  "scene_desert_dunes_footsteps",
+  "scene_warm_home_hearth_mercy",
+  "scene_mountain_fajr_sunrise",
+  "scene_compass_crossroads_path",
+  "scene_cave_boulder_relief",
+  "scene_olive_seed_barakah",
+  "scene_autumn_tree_forgiving_leaves",
+]);
+
 function drawArticulatedBeatActor(
   ctx: any,
   beat: TikTokCinemaBeat,
@@ -1302,13 +1313,14 @@ function drawArticulatedBeatActor(
   scaleMul = 1.0,
   impactPulse?: number,
   cuePulse?: number,
+  lightDirOverride?: 1 | -1,
 ) {
   if (beat.symbolicOnly || beat.silhouettePose === "none") return;
 
   const px = (overrideX ?? beat.silhouetteX01 * W) - rig.camPanX * 0.78;
   const py = overrideY ?? beat.horizonY + 62;
   const pal = beat.palette;
-  const lightDir = beat.lightSource.x01 * W >= px ? 1 : -1;
+  const lightDir = lightDirOverride ?? (beat.lightSource.x01 * W >= px ? 1 : -1);
 
   let choreo: ActorChoreographyId =
     beat.actorChoreography && beat.actorChoreography !== "none"
@@ -1344,20 +1356,29 @@ function drawArticulatedBeatActor(
   else if (choreo === "kneel_dua_to_sujood") anchorCx = px + 24;
   else if (choreo === "catch_falling_leaves") anchorCx = px + 115;
 
+  const isMatteFloor = NON_REFLECTIVE_FLOOR_SCENES.has(beat.sceneId);
   const shGrad = ctx.createRadialGradient(
     px - lightDir * 14,
     py + 4,
     6,
     px - lightDir * 18,
     py + 4,
-    84 * scaleMul,
+    (isMatteFloor ? 96 : 84) * scaleMul,
   );
-  shGrad.addColorStop(0, hexAlpha(pal.vignetteDark, 0.65));
+  shGrad.addColorStop(0, hexAlpha(pal.vignetteDark, isMatteFloor ? 0.72 : 0.65));
   shGrad.addColorStop(1, "rgba(0,0,0,0)");
   ctx.save();
   ctx.fillStyle = shGrad;
   ctx.beginPath();
-  ctx.ellipse(px - lightDir * 14, py + 4, 76 * scaleMul, 16 * scaleMul, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    px - lightDir * 14,
+    py + 4,
+    (isMatteFloor ? 86 : 76) * scaleMul,
+    (isMatteFloor ? 19 : 16) * scaleMul,
+    0,
+    0,
+    Math.PI * 2,
+  );
   ctx.fill();
   ctx.restore();
 
@@ -1386,6 +1407,7 @@ function drawArticulatedBeatActor(
       impactPulse,
       cuePulse,
       lightDirX: lightDir,
+      floorReflectionOpacity: isMatteFloor ? 0 : undefined,
     },
   });
   ctx.restore();
@@ -4090,7 +4112,8 @@ function renderSingleBeatWorld(
       shotDur,
       rig,
       voiceEnergy,
-      drawActor: (ox, oy, sm, cp) => drawArticulatedBeatActor(ctx, beat, tSec, p, shotDur, rig, ox, oy, sm, undefined, cp),
+      drawActor: (ox, oy, sm, cp, ldo) =>
+        drawArticulatedBeatActor(ctx, beat, tSec, p, shotDur, rig, ox, oy, sm, undefined, cp, ldo),
     })
   ) {
     // Rendered bespoke Noor 9.0 architectural / environmental set piece cleanly!

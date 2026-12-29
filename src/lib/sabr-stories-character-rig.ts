@@ -2032,7 +2032,14 @@ export function renderSabrSafiChoreography(params: {
   shotDurSec?: number;
   rimColor?: string;
   deedBrickLabelsBg?: string[];
-  extraState?: { carX?: number; orbYOffset?: number; impactPulse?: number; cuePulse?: number; lightDirX?: number };
+  extraState?: {
+    carX?: number;
+    orbYOffset?: number;
+    impactPulse?: number;
+    cuePulse?: number;
+    lightDirX?: number;
+    floorReflectionOpacity?: number;
+  };
 }): void {
   const { ctx, choreography, skin, cx, groundY, p, tSec, rimColor } = params;
   if (skin === "none" || choreography === "none") return;
@@ -2258,7 +2265,10 @@ export function renderSabrSafiChoreography(params: {
   const inst = instances[0];
   if (!inst) return;
 
-  const lightDirX = params.extraState?.lightDirX;
+  const lightDirX =
+    choreography === "carry_lantern_walk"
+      ? inst.facing
+      : params.extraState?.lightDirX;
   if (skin === "sabr_warm_masjid") {
     drawTanzilFacelessCharacter(ctx, {
       x: inst.x,
@@ -2271,25 +2281,36 @@ export function renderSabrSafiChoreography(params: {
     });
   } else {
     const variant = skin === "sabr_ivory_glow" ? "sabr_ivory_glow" : "sabr_rim_lit";
-    const refOpacity = choreography === "kneel_dua_to_sujood" ? 0.2 : choreography === "walk_in_rain_safar_dua" ? 0.18 : 0.22;
-    drawSabrFloorReflection(
-      ctx,
-      groundY,
-      (rCtx) =>
-        drawSabrMinimalistFigure(rCtx || ctx, {
-          sk: inst.sk,
-          rig: inst.rig,
-          groundY,
-          scale: inst.effScale,
-          facing: inst.facing,
-          foreshortenX: inst.foreshortenX,
-          variant,
-          rimColor,
-          lightDirX,
-          isReflection: true,
-        }),
-      refOpacity,
-    );
+    const defaultRefOpacity =
+      choreography === "kneel_dua_to_sujood"
+        ? 0.2
+        : choreography === "walk_in_rain_safar_dua"
+          ? 0.18
+          : 0.22;
+    const refOpacity =
+      params.extraState?.floorReflectionOpacity !== undefined
+        ? params.extraState.floorReflectionOpacity
+        : defaultRefOpacity;
+    if (refOpacity > 0.005) {
+      drawSabrFloorReflection(
+        ctx,
+        groundY,
+        (rCtx) =>
+          drawSabrMinimalistFigure(rCtx || ctx, {
+            sk: inst.sk,
+            rig: inst.rig,
+            groundY,
+            scale: inst.effScale,
+            facing: inst.facing,
+            foreshortenX: inst.foreshortenX,
+            variant,
+            rimColor,
+            lightDirX,
+            isReflection: true,
+          }),
+        refOpacity,
+      );
+    }
     drawSabrMinimalistFigure(ctx, {
       sk: inst.sk,
       rig: inst.rig,
