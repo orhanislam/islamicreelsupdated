@@ -153,6 +153,22 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 13: Low-poly inlaid octagonal brass floor medallions along central marble walkway (SwiftShader-fast depth cadence) */}
+        {[-3.0, -6.0, -9.0].map((mz, mi) => {
+          const mBreath = 0.5 + 0.5 * Math.sin(tSec * 1.65 - mi * 0.9);
+          return (
+            <mesh key={`medallion-${mi}`} rotation={[-Math.PI / 2, 0, Math.PI / 8]} position={[0, -2.345, mz]}>
+              <ringGeometry args={[0.38, 0.54, 8]} />
+              <meshBasicMaterial
+                color={accentColor}
+                transparent
+                opacity={0.18 + 0.16 * mBreath}
+                depthWrite={false}
+              />
+            </mesh>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>
@@ -292,6 +308,28 @@ const SceneContents: React.FC<{
                 </React.Fragment>
               );
             })}
+            {/* Pass 15: Sculpted golden colonnade architrave cornice beams & soft horizon mist halo ring */}
+            {[-4.2, 4.2].map((cx, cIdx) => (
+              <mesh key={`architrave-${cIdx}`} position={[cx, 2.86, -6.4]}>
+                <boxGeometry args={[0.42, 0.22, 7.2]} />
+                <meshStandardMaterial
+                  color={accentColor}
+                  emissive={accentColor}
+                  emissiveIntensity={0.24 + 0.06 * Math.sin(tSec * 1.9 + cIdx)}
+                  roughness={0.32}
+                  metalness={0.72}
+                />
+              </mesh>
+            ))}
+            <mesh position={[0, 0.4, -10.4]}>
+              <ringGeometry args={[2.4, 3.2, 32]} />
+              <meshBasicMaterial
+                color={accentColor}
+                transparent
+                opacity={0.09 + 0.03 * Math.sin(tSec * 1.6)}
+                depthWrite={false}
+              />
+            </mesh>
           </>
         )}
 

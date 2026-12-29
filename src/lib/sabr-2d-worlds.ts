@@ -195,11 +195,17 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "mihrab_brass_filigree_iris" ||
+    transition === "pool_ripple_concentric_dissolve" ||
+    transition === "compass_arc_geometric_wipe" ||
+    transition === "arabesque_rosette_petal_bloom" ||
+    transition === "sanctuary_twin_arch_slide" ||
+    transition === "qalam_golden_diagonal_veil" ||
     transition === "muqarnas_honeycomb_golden_bloom" ||
     transition === "clepsydra_water_ripple_iris" ||
     transition === "archway_lantern_curtain_reveal"
   ) {
-    base = 0.60; // 36 intermediate frames @ 60fps for Pass 15 optical muqarnas, clepsydra ripple & archway lantern curtain transitions
+    base = 0.60; // 36 intermediate frames @ 60fps for Pass 15/16/17 optical transitions
   } else if (
     transition === "zellige_mosaic_bloom_wipe" ||
     transition === "crescent_eclipse_veil_dissolve" ||

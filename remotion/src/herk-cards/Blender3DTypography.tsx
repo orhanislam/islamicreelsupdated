@@ -338,6 +338,20 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               transform: `translateZ(${titleTranslateZ}px) rotateX(${titleRotateX}deg) rotateY(${titleRotateY}deg) scale(${titleScale})`,
             }}
           >
+            {/* Pass 13: Spring-driven tapered golden crown accent bar framing the 3D top title */}
+            <div
+              aria-hidden="true"
+              style={{
+                width: `${interpolate(titleEnter, [0, 1], [0, 168], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
+                height: 3.5,
+                borderRadius: 999,
+                marginBottom: 8,
+                background:
+                  "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,232,144,0.92) 30%, rgba(255,250,224,1) 50%, rgba(255,232,144,0.92) 70%, rgba(245,199,107,0) 100%)",
+                boxShadow: `0 0 14px ${palette.accentGlow}`,
+                opacity: Math.min(1, Math.max(0, titleEnter)) * 0.9,
+              }}
+            />
             {titleLines.map((line, idx) => (
               <Extruded3DTextMesh
                 key={`title-line-${idx}`}
@@ -550,6 +564,19 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               transform: `translateY(${cueTranslateY - (1 - cueExitSmooth) * 10}px) translateZ(${cueTranslateZ}px) rotateX(${cueRotateX}deg) rotateY(${Math.sin(tSec * 1.1) * 2.4}deg)`,
             }}
           >
+            {/* Pass 15: C2-eased ambient studio contrast halo behind active 3D Cyrillic subtitle stack */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: "-18px -42px",
+                borderRadius: 999,
+                background:
+                  "radial-gradient(ellipse 72% 68% at 50% 52%, rgba(5, 9, 18, 0.44) 0%, rgba(5, 9, 18, 0.16) 56%, rgba(5, 9, 18, 0) 100%)",
+                transform: "translateZ(-18px)",
+                pointerEvents: "none",
+              }}
+            />
             {(() => {
               let wordCursor = 0;
               const baseSubFs = activeCue.fontSize || 66;

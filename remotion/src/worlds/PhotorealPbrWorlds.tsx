@@ -323,18 +323,38 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               <meshStandardMaterial map={zelligeTex} roughness={0.25} metalness={0.1} />
             </mesh>
             {/* Pass 15: Sculpted golden-inlaid Mihrab sanctuary arch niche on central Qibla wall */}
-            <group position={[0, 1.55, -5.28]}>
-              <mesh position={[0, 0.62, 0]}>
-                <torusGeometry args={[0.88, 0.08, 10, 24, Math.PI]} />
-                <meshStandardMaterial color="#F2C44E" emissive="#F2C44E" emissiveIntensity={0.28 * warmFlicker} metalness={0.84} roughness={0.22} />
+            {/* Pass 15: Sculpted golden Mihrab sanctuary arch niche & warm glowing suspended brass qandil */}
+            <group position={[0, 0, -5.24]}>
+              <mesh position={[0, 1.95, 0]}>
+                <torusGeometry args={[0.92, 0.09, 10, 28, Math.PI]} />
+                <meshStandardMaterial
+                  color="#F2C44E"
+                  emissive="#E5AE3A"
+                  emissiveIntensity={0.34 * warmFlicker}
+                  roughness={0.26}
+                  metalness={0.82}
+                />
               </mesh>
-              <mesh position={[-0.88, -0.32, 0]}>
-                <cylinderGeometry args={[0.075, 0.09, 1.9, 10]} />
-                <meshStandardMaterial color="#D4AF37" metalness={0.82} roughness={0.25} />
+              <mesh position={[-0.92, 1.0, 0]}>
+                <cylinderGeometry args={[0.08, 0.09, 1.95, 12]} />
+                <meshStandardMaterial color="#D4AF37" roughness={0.28} metalness={0.80} />
               </mesh>
-              <mesh position={[0.88, -0.32, 0]}>
-                <cylinderGeometry args={[0.075, 0.09, 1.9, 10]} />
-                <meshStandardMaterial color="#D4AF37" metalness={0.82} roughness={0.25} />
+              <mesh position={[0.92, 1.0, 0]}>
+                <cylinderGeometry args={[0.08, 0.09, 1.95, 12]} />
+                <meshStandardMaterial color="#D4AF37" roughness={0.28} metalness={0.80} />
+              </mesh>
+              <mesh position={[0, 2.24, 0.14]}>
+                <cylinderGeometry args={[0.012, 0.012, 0.68, 6]} />
+                <meshStandardMaterial color="#D4AF37" roughness={0.25} metalness={0.86} />
+              </mesh>
+              <mesh position={[0, 1.82, 0.14]}>
+                <cylinderGeometry args={[0.11, 0.075, 0.24, 8]} />
+                <meshStandardMaterial
+                  color="#FFF5D4"
+                  emissive="#F6C863"
+                  emissiveIntensity={1.38 * warmFlicker}
+                  roughness={0.18}
+                />
               </mesh>
             </group>
             {/* Veined Marble Columns */}
