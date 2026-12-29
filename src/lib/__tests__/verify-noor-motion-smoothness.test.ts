@@ -78,6 +78,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "unroll_masjid_saff_carpet",
   "two_brothers_share_bread_dates",
   "raise_lantern_over_stone_bridge",
+  "pour_hospitality_rosewater",
+  "engrave_astrolabe_meridian",
+  "hoist_sanctuary_beacon_staff",
+  "hang_misbaha_wall_niche",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

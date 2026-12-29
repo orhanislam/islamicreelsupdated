@@ -3165,6 +3165,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "saff_colonnade_light_curtain",
     "astrolabe_celestial_ring_iris",
     "kufic_ribbon_diagonal_veil",
+    "zellige_mosaic_diamond_iris",
+    "minaret_vertical_dawn_part",
+    "crescent_astrolabe_meridian_wipe",
     "dissolve",
   ];
 

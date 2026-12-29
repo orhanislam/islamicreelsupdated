@@ -271,6 +271,12 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "tend_pomegranate_harvest",
   "inscribe_kufic_brass_plate",
   "guide_lantern_footbridge",
+  "hang_prayer_beads_niche",
+  "pour_rosewater_guest_hands",
+  "trim_courtyard_pomegranate_bough",
+  "inscribe_brass_astrolabe_plate",
+  "raise_sanctuary_banner_lamp",
+  "offer_warm_milk_traveler",
 ];
 
 // 1. All 126 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry

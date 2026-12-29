@@ -1724,6 +1724,82 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "rosewater_hospitality_mist") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const rA = bell * bell;
+    if (rA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const fy = floorY - 52;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const rg = ctx.createRadialGradient(cx, fy, 8, cx, fy, 185);
+      rg.addColorStop(0, `rgba(255, 228, 236, ${(0.38 * rA).toFixed(3)})`);
+      rg.addColorStop(0.55, `rgba(248, 206, 146, ${(0.16 * rA).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(cx, fy, 185, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 7; i++) {
+        const mp = (((tSec * 1.2 + i * 0.143) % 1) + 1) % 1;
+        const mSin = Math.sin(mp * Math.PI);
+        const ma = mSin * mSin * rA * 0.82;
+        const mx = cx + Math.sin(tSec * 1.7 + i * 1.3) * (32 + (i % 3) * 22);
+        const my = fy + 26 - mp * 170;
+        ctx.fillStyle = `rgba(255, 234, 240, ${ma.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 1.9 + (1 - mp) * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "astrolabe_celestial_arcs") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const aA = bell * bell;
+    if (aA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const cy = floorY - 190;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let k = 0; k < 3; k++) {
+        const rad = 64 + k * 42;
+        const rot = tSec * (0.42 - k * 0.11) * (k % 2 === 0 ? 1 : -1);
+        ctx.strokeStyle = `rgba(255, 232, 148, ${((0.52 - k * 0.12) * aA).toFixed(3)})`;
+        ctx.lineWidth = 2.4 - k * 0.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, rot, rot + Math.PI * 1.45);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "beacon_staff_halo_beams") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const bA = bell * bell;
+    if (bA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 235;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const bg = ctx.createRadialGradient(cx, cy, 8, cx, cy, 220);
+      bg.addColorStop(0, `rgba(255, 250, 214, ${(0.48 * bA).toFixed(3)})`);
+      bg.addColorStop(0.5, `rgba(248, 198, 86, ${(0.20 * bA).toFixed(3)})`);
+      bg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 220, 0, Math.PI * 2);
+      ctx.fill();
+      for (let r = 0; r < 5; r++) {
+        const ang = -Math.PI * 0.78 + r * 0.24 + Math.sin(tSec * 0.9 + r) * 0.04;
+        ctx.strokeStyle = `rgba(255, 242, 182, ${(0.28 * bA).toFixed(3)})`;
+        ctx.lineWidth = 10;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(ang) * 210, cy + Math.sin(ang) * 210);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "saff_golden_alignment_lines") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const saffA = bell * bell;

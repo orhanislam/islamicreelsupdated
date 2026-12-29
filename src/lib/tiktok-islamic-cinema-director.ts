@@ -1701,7 +1701,7 @@ function splitScenesIntoClauseBeats(
 
     const targetBeatCount =
       dur > 4.0
-        ? Math.max(2, Math.min(10, Math.round(dur / 1.9)))
+        ? Math.max(2, Math.min(11, Math.round(dur / 1.8)))
         : Math.max(1, Math.min(4, Math.round(dur / 3.2)));
     if (rawParts.length <= 1 || targetBeatCount <= 1) {
       out.push({
@@ -1955,55 +1955,63 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                             ? "open_lattice_to_dawn"
                             : "kneel_dua_to_sujood"
                       : matched.sceneId === "scene_lantern_dark_corridor"
-                        ? /(мост.*фенер|камен.*мост|премина.*мост)/iu.test(cl.text)
-                          ? "raise_lantern_over_stone_bridge"
-                          : /(води.*брат|придруж.*брат.*фенер)/iu.test(cl.text)
-                            ? "guide_brother_with_lantern"
-                            : /(пази.*пламък|вятър.*фенер|закрил.*фенер)/iu.test(cl.text)
-                              ? "guard_lantern_in_gale"
-                              : /(подай.*фенер|предава.*фенер|споделя.*светлин|двама.*фенер)/iu.test(cl.text)
-                                ? "two_brothers_exchange_lantern"
-                                : /(ключ|отключ|праг|порта.*светлин)/iu.test(cl.text)
-                                  ? "walk_and_unlock_arch"
-                                  : "carry_lantern_walk"
+                        ? /(маяк|фар.*светлин|жезъл.*светилник)/iu.test(cl.text)
+                          ? "hoist_sanctuary_beacon_staff"
+                          : /(мост.*фенер|камен.*мост|премина.*мост)/iu.test(cl.text)
+                            ? "raise_lantern_over_stone_bridge"
+                            : /(води.*брат|придруж.*брат.*фенер)/iu.test(cl.text)
+                              ? "guide_brother_with_lantern"
+                              : /(пази.*пламък|вятър.*фенер|закрил.*фенер)/iu.test(cl.text)
+                                ? "guard_lantern_in_gale"
+                                : /(подай.*фенер|предава.*фенер|споделя.*светлин|двама.*фенер)/iu.test(cl.text)
+                                  ? "two_brothers_exchange_lantern"
+                                  : /(ключ|отключ|праг|порта.*светлин)/iu.test(cl.text)
+                                    ? "walk_and_unlock_arch"
+                                    : "carry_lantern_walk"
                         : matched.sceneId === "scene_warm_home_hearth_mercy"
-                          ? /(розов.*вод|благоухан.*ибрик)/iu.test(cl.text)
-                            ? "pour_rosewater_hospitality_ewer"
-                            : /(лечеб.*мед|шифа.*мед|налив.*мед)/iu.test(cl.text)
-                              ? "pour_healing_honey_vessel"
-                              : /(хляб.*фурм|двама.*трапез|споделя.*хляб)/iu.test(cl.text)
-                                ? "two_brothers_share_bread_dates"
-                                : /(поднос.*фурм|месингов.*поднос)/iu.test(cl.text)
-                                  ? "serve_dates_brass_platter"
-                                  : /(макар.*кладен|барака.*кладен)/iu.test(cl.text)
-                                    ? "draw_well_pulley_barakah"
-                                    : /(кладен|извор.*коф|черпи.*вода)/iu.test(cl.text)
-                                      ? "draw_water_from_courtyard_well"
-                                      : /(корито.*вод|напояв.*жажд|дъждовн.*вод)/iu.test(cl.text)
-                                        ? "pour_charity_water_trough"
-                                        : /(фурм|ифтар|почерп|вода.*фурм|гост)/iu.test(cl.text)
-                                          ? "offer_dates_and_water"
-                                          : /(ибрик|замзам|налива|гостоприем|чаш.*вода|чай)/iu.test(cl.text)
-                                            ? "pour_hospitality_ewer"
-                                            : /(брат|помогн.*товар|облекч.*тежест|подкреп|заедно)/iu.test(cl.text)
-                                              ? "two_brothers_lift_burden"
-                                              : /(садака|милостиня|дари|дарени|щедрост|помощ|подад)/iu.test(cl.text)
-                                                ? "offer_sadaqah_generosity"
-                                                : "sit_by_hearth"
+                          ? /(кумкум|розова.*вода.*гост)/iu.test(cl.text)
+                            ? "pour_hospitality_rosewater"
+                            : /(розов.*вод|благоухан.*ибрик)/iu.test(cl.text)
+                              ? "pour_rosewater_hospitality_ewer"
+                              : /(лечеб.*мед|шифа.*мед|налив.*мед)/iu.test(cl.text)
+                                ? "pour_healing_honey_vessel"
+                                : /(хляб.*фурм|двама.*трапез|споделя.*хляб)/iu.test(cl.text)
+                                  ? "two_brothers_share_bread_dates"
+                                  : /(поднос.*фурм|месингов.*поднос)/iu.test(cl.text)
+                                    ? "serve_dates_brass_platter"
+                                    : /(макар.*кладен|барака.*кладен)/iu.test(cl.text)
+                                      ? "draw_well_pulley_barakah"
+                                      : /(кладен|извор.*коф|черпи.*вода)/iu.test(cl.text)
+                                        ? "draw_water_from_courtyard_well"
+                                        : /(корито.*вод|напояв.*жажд|дъждовн.*вод)/iu.test(cl.text)
+                                          ? "pour_charity_water_trough"
+                                          : /(фурм|ифтар|почерп|вода.*фурм|гост)/iu.test(cl.text)
+                                            ? "offer_dates_and_water"
+                                            : /(ибрик|замзам|налива|гостоприем|чаш.*вода|чай)/iu.test(cl.text)
+                                              ? "pour_hospitality_ewer"
+                                              : /(брат|помогн.*товар|облекч.*тежест|подкреп|заедно)/iu.test(cl.text)
+                                                ? "two_brothers_lift_burden"
+                                                : /(садака|милостиня|дари|дарени|щедрост|помощ|подад)/iu.test(cl.text)
+                                                  ? "offer_sadaqah_generosity"
+                                                  : "sit_by_hearth"
                           : matched.sceneId === "scene_compass_crossroads_path"
-                            ? /(кибл.*часовник|слънчев.*кибл|гномон)/iu.test(cl.text)
-                              ? "align_qibla_stone_dial"
-                              : /(премахн.*препятств|вред.*път|камък.*от.*път)/iu.test(cl.text)
-                                ? "clear_harm_from_road"
-                                : /(пътепоказат|изчист.*пясък|знак.*път)/iu.test(cl.text)
-                                  ? "clear_path_waymarker"
-                                  : "turn_at_crossroads"
+                            ? /(астролаб|меридиан.*небосвод)/iu.test(cl.text)
+                              ? "engrave_astrolabe_meridian"
+                              : /(кибл.*часовник|слънчев.*кибл|гномон)/iu.test(cl.text)
+                                ? "align_qibla_stone_dial"
+                                : /(премахн.*препятств|вред.*път|камък.*от.*път)/iu.test(cl.text)
+                                  ? "clear_harm_from_road"
+                                  : /(пътепоказат|изчист.*пясък|знак.*път)/iu.test(cl.text)
+                                    ? "clear_path_waymarker"
+                                    : "turn_at_crossroads"
                             : matched.sceneId === "scene_sanctuary_doors_opening"
-                              ? /(прекрач.*порта|влиза.*храм|стъп.*праг)/iu.test(cl.text)
-                                ? "step_through_sanctuary_gate"
-                                : /(ключ|отключ|прекрач)/iu.test(cl.text)
-                                  ? "walk_and_unlock_arch"
-                                  : "knock_mercy_door_open"
+                              ? /(ниша.*зикр|мисбаха.*ниша)/iu.test(cl.text)
+                                ? "hang_misbaha_wall_niche"
+                                : /(прекрач.*порта|влиза.*храм|стъп.*праг)/iu.test(cl.text)
+                                  ? "step_through_sanctuary_gate"
+                                  : /(ключ|отключ|прекрач)/iu.test(cl.text)
+                                    ? "walk_and_unlock_arch"
+                                    : "knock_mercy_door_open"
                               : matched.sceneId === "scene_mountain_fajr_sunrise"
                                 ? /(жезъл|вятър.*връх|устояв.*буря)/iu.test(cl.text)
                                   ? "plant_staff_against_gale"

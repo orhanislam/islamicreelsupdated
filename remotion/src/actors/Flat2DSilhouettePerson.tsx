@@ -986,6 +986,19 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           );
         })()}
 
+        {/* Pass 11: Pelvis-coupled floor ambient occlusion shadow & warm rim bounce pool beneath secondary 2D silhouette */}
+        {showSecond && (() => {
+          const dropNorm2 = clamp01(secondRig.pelvisDrop / 68);
+          const shadowRx2 = 68 + dropNorm2 * 22;
+          const shadowRy2 = 13 + dropNorm2 * 6;
+          return (
+            <g>
+              <ellipse cx={secondX} cy={groundY + 4} rx={shadowRx2 * 1.36} ry={shadowRy2 * 1.5} fill={rim} opacity={0.10 + dropNorm2 * 0.06} />
+              <ellipse cx={secondX} cy={groundY + 3} rx={shadowRx2} ry={shadowRy2} fill="rgba(4, 7, 14, 0.42)" />
+            </g>
+          );
+        })()}
+
         {showSecond && (
           <Articulated2DSvgPerson
             x={secondX}

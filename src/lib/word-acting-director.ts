@@ -52,7 +52,10 @@ export type ActorBeatKind =
   | "pass_lantern_brother"
   | "unroll_saff_runner_act"
   | "pour_rosewater_mercy_act"
-  | "inscribe_kufic_wisdom_act";
+  | "inscribe_kufic_wisdom_act"
+  | "pour_rosewater_guest_act"
+  | "engrave_astrolabe_act"
+  | "hoist_beacon_staff_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -90,7 +93,10 @@ export type StageEventKind =
   | "brotherhood_lantern_bridge"
   | "saff_golden_alignment_lines"
   | "rosewater_pearl_mist_bloom"
-  | "kufic_gold_spark_ribbons";
+  | "kufic_gold_spark_ribbons"
+  | "rosewater_hospitality_mist"
+  | "astrolabe_celestial_arcs"
+  | "beacon_staff_halo_beams";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -406,6 +412,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(куфи|гравир.*мед|калиграф.*плоч|изпис.*злат)/iu,
     actorKind: "inscribe_kufic_wisdom_act",
     stageKind: "kufic_gold_spark_ribbons",
+    priority: 10,
+  },
+  {
+    re: /^(розов|кумкум|налей)/iu,
+    actorKind: "pour_rosewater_guest_act",
+    stageKind: "rosewater_hospitality_mist",
+    priority: 10,
+  },
+  {
+    re: /^(астролаб|звездобр|орбит|небосвод)/iu,
+    actorKind: "engrave_astrolabe_act",
+    stageKind: "astrolabe_celestial_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(фар|маяк|знаме|жезъл)/iu,
+    actorKind: "hoist_beacon_staff_act",
+    stageKind: "beacon_staff_halo_beams",
     priority: 10,
   },
   {

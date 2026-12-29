@@ -789,7 +789,7 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 2.50s) if under max 52 beats for denser, tighter visual cadence
+  // 1. Split overly long beats (> 2.45s) if under max 52 beats for denser, tighter visual cadence
   let guard = 0;
   while (slices.length < 52 && guard++ < 52) {
     let longestIdx = -1;
@@ -801,8 +801,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 2.50 && slices.length >= 4)) break;
-    if (longestDur < 1.32) break;
+    if (longestIdx === -1 || (longestDur <= 2.45 && slices.length >= 4)) break;
+    if (longestDur < 1.28) break;
 
     const target = slices[longestIdx];
     const words = target.text.split(/\s+/).filter(Boolean);
@@ -857,7 +857,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
       }
     }
     const needTrim = slices.length > 52;
-    const isTooShort = shortestDur < 1.25;
+    const isTooShort = shortestDur < 1.24;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -1541,6 +1541,9 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_mosque_courtyard: [
     { action: "salah_ruku_sujood", prop: "prayer_mat" },
+    { action: "hang_prayer_beads_niche", prop: "carved_cedar_misbaha_hook" },
+    { action: "pour_rosewater_guest_hands", prop: "silver_rosewater_qumqum" },
+    { action: "trim_courtyard_pomegranate_bough", prop: "pomegranate_arch_pruner" },
     { action: "fold_sajjadah_after_salah", prop: "folded_mihrab_sajjadah" },
     { action: "rinse_hands_marble_fountain", prop: "octagonal_marble_basin" },
     { action: "trim_courtyard_wick_scissors", prop: "brass_wick_trimmer_lamp" },
@@ -1586,6 +1589,9 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_night_room: [
     { action: "read_mushaf", prop: "mushaf" },
+    { action: "inscribe_brass_astrolabe_plate", prop: "engraved_brass_reticle" },
+    { action: "hang_prayer_beads_niche", prop: "carved_cedar_misbaha_hook" },
+    { action: "offer_warm_milk_traveler", prop: "glazed_ceramic_hospitality_bowl" },
     { action: "pour_honey_healing_jar", prop: "earthen_honey_vessel" },
     { action: "offer_date_bowl_guest", prop: "brass_date_platter" },
     { action: "roll_caravan_prayer_scroll", prop: "cedar_scroll_case" },
@@ -1623,6 +1629,8 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_mountain_ascent: [
     { action: "climb_burden", prop: "burden_stone" },
+    { action: "trim_courtyard_pomegranate_bough", prop: "pomegranate_arch_pruner" },
+    { action: "raise_sanctuary_banner_lamp", prop: "crescent_courtyard_staff" },
     { action: "prune_courtyard_fig_branch", prop: "fig_courtyard_trellis" },
     { action: "fill_ceramic_water_flask", prop: "courtyard_water_spout" },
     { action: "brace_mountain_staff_wind", prop: "olivewood_travel_staff" },
@@ -1646,6 +1654,9 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_desert_lantern: [
     { action: "lantern_walk", prop: "lantern" },
+    { action: "raise_sanctuary_banner_lamp", prop: "crescent_courtyard_staff" },
+    { action: "offer_warm_milk_traveler", prop: "glazed_ceramic_hospitality_bowl" },
+    { action: "inscribe_brass_astrolabe_plate", prop: "engraved_brass_reticle" },
     { action: "carry_lantern_across_arch", prop: "brass_crescent_lantern" },
     { action: "fill_ceramic_water_flask", prop: "courtyard_water_spout" },
     { action: "roll_caravan_prayer_scroll", prop: "cedar_scroll_case" },
@@ -2926,6 +2937,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "inscribe_kufic_brass_plate", prop: "engraved_brass_tablet" };
   } else if (/(камен.*мост|фенер.*мост|премина.*мост|lantern.*bridge|stone.*footbridge)/iu.test(low)) {
     semanticCandidate = { action: "guide_lantern_footbridge", prop: "stone_arch_lantern" };
+  } else if (/(тасбих|мисбаха|броениц.*ниша|окач.*зикр|prayer\s+beads|misbaha.*niche)/iu.test(low)) {
+    semanticCandidate = { action: "hang_prayer_beads_niche", prop: "carved_cedar_misbaha_hook" };
+  } else if (/(розова\s+вода|кумкум|гостоприем.*ръц|rosewater|qumqum.*guest)/iu.test(low)) {
+    semanticCandidate = { action: "pour_rosewater_guest_hands", prop: "silver_rosewater_qumqum" };
+  } else if (/(подряз.*нар|градин.*нар|клонка.*нар|trim.*pomegranate|prune.*pomegranate)/iu.test(low)) {
+    semanticCandidate = { action: "trim_courtyard_pomegranate_bough", prop: "pomegranate_arch_pruner" };
+  } else if (/(гравир.*астролаб|месингов.*диск|звездобр.*плоч|inscribe.*astrolabe|engrave.*astrolabe)/iu.test(low)) {
+    semanticCandidate = { action: "inscribe_brass_astrolabe_plate", prop: "engraved_brass_reticle" };
+  } else if (/(издиг.*жезъл|маяк.*двор|знаме.*фенер|hoist.*banner.*lamp|sanctuary.*staff)/iu.test(low)) {
+    semanticCandidate = { action: "raise_sanctuary_banner_lamp", prop: "crescent_courtyard_staff" };
+  } else if (/(топло\s+мляко|купа.*пътник|нагости.*пътник|warm\s+milk.*traveler|offer.*milk)/iu.test(low)) {
+    semanticCandidate = { action: "offer_warm_milk_traveler", prop: "glazed_ceramic_hospitality_bowl" };
   } else if (/(напои.*пътник|вода.*жад|подай.*вода|share.*water.*traveler|water.*thirsty)/iu.test(low)) {
     semanticCandidate = { action: "share_water_traveler", prop: "traveler_water_flask" };
   } else if (/(преведе.*възраст|подкрепи.*старец|уважен.*възраст|guide.*elder|help.*elder)/iu.test(low)) {
@@ -3900,6 +3923,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "brace_mountain_staff_wind",
   "offer_date_bowl_guest",
   "mark_qibla_stone_sundial",
+  "hang_prayer_beads_niche",
+  "pour_rosewater_guest_hands",
+  "trim_courtyard_pomegranate_bough",
+  "inscribe_brass_astrolabe_plate",
+  "raise_sanctuary_banner_lamp",
+  "offer_warm_milk_traveler",
   "open_mashrabiya_shutter",
   "pour_zamzam_cup",
   "unfasten_travel_cloak",
@@ -4470,6 +4499,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "saff_colonnade_light_curtain",
     "astrolabe_celestial_ring_iris",
     "kufic_ribbon_diagonal_veil",
+    "zellige_mosaic_diamond_iris",
+    "minaret_vertical_dawn_part",
+    "crescent_astrolabe_meridian_wipe",
     "dissolve",
     "whip_slide",
   ];
