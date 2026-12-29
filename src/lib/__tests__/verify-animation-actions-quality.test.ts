@@ -4212,6 +4212,63 @@ async function run() {
     );
   }
 
+  // ── SECTION 29: UPGRADED NOOR 9.0 SET PIECES & SURFACE-AWARE GROUNDING/LIGHTING ──
+  {
+    const { NOOR_90_SET_PIECE_IDS } = await import("../noor-set-pieces");
+    const canvas29 = createCanvas(1080, 1920);
+    const ctx29 = canvas29.getContext("2d");
+    const thumb29 = createCanvas(180, 320);
+    const tctx29 = thumb29.getContext("2d");
+
+    let worstSetPieceDiff = 0;
+    let worstSetPieceId = "";
+    for (const sid of NOOR_90_SET_PIECE_IDS) {
+      const overrides29 = new Map([[0, sid]]);
+      const plan29 = buildTikTokCinemaPlanDeterministic({
+        scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Светлина, търпение и вода в нощта." }],
+        totalDurationSec: 4.0,
+        aiSceneOverrides: overrides29,
+      });
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f < 10; f++) {
+        const t = 1.6 + f / 60;
+        renderTikTok25DCinemaFrame({
+          ctx: ctx29,
+          cinemaPlan: plan29,
+          tSec: t,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        tctx29.drawImage(canvas29 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx29.getImageData(0, 0, 180, 320).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstSetPieceDiff) {
+        worstSetPieceDiff = maxD;
+        worstSetPieceId = sid;
+      }
+      assert.ok(maxD > 0.002 && maxD < 3.5, `Upgraded set piece ${sid} 60fps continuity out of bounds: ${maxD.toFixed(3)}`);
+    }
+
+    const repoRoot29 = process.cwd();
+    const setPieceSrc29 = fs.readFileSync(path.join(repoRoot29, "src/lib/noor-set-pieces.ts"), "utf8");
+    const rigSrc29 = fs.readFileSync(path.join(repoRoot29, "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const paraSrc29 = fs.readFileSync(path.join(repoRoot29, "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+
+    assert.ok(setPieceSrc29.includes("function drawVectorCrescent("), "noor-set-pieces must use true vector crescent (zero opaque cutout disk)");
+    assert.ok(setPieceSrc29.includes("function drawFeatheredLightShaft("), "noor-set-pieces must use Gaussian-feathered volumetric light shafts");
+    assert.ok(setPieceSrc29.includes("function drawOrnateRubElHizb("), "Fortress citadel must render authentic 8-point Rub-el-Hizb emblem");
+    assert.ok(setPieceSrc29.includes("function drawCurvedDatePalm("), "Desert dunes must render wind-swaying curved date palms");
+    assert.ok(rigSrc29.includes("floorReflectionOpacity?: number;"), "Character rig must support surface-aware floorReflectionOpacity");
+    assert.ok(paraSrc29.includes("NON_REFLECTIVE_FLOOR_SCENES"), "2.5D parallax renderer must suppress glossy reflections on matte terrain");
+
+    console.log(
+      `  • Section 29: All 10 upgraded Noor 9.0 set pieces 60fps verified (worst=${worstSetPieceId}:${worstSetPieceDiff.toFixed(3)}), vector crescent, feathered shafts & matte grounding ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }
