@@ -59,6 +59,12 @@ export type ActorBeatKind =
   | "align_astrolabe_act"
   | "water_jasmine_act"
   | "weigh_mizan_justice_act"
+  | "spread_saff_weave_act"
+  | "hoist_cistern_bucket_act"
+  | "stack_scholar_codices_act"
+  | "polish_qandil_act"
+  | "float_basin_lantern_act"
+  | "draft_geometry_act"
   | "carve_cedar_act"
   | "tend_fountain_act"
   | "present_parcel_act";
@@ -106,6 +112,12 @@ export type StageEventKind =
   | "astrolabe_star_arcs"
   | "jasmine_blossom_mist"
   | "mizan_equilibrium_gleam"
+  | "saff_carpet_gold_weave"
+  | "cistern_water_prism_arcs"
+  | "codex_calligraphy_light_ribbon"
+  | "qandil_polish_starburst"
+  | "pool_lantern_ripple_rings"
+  | "compass_arch_geometry_trace"
   | "cedar_lattice_gold_dust"
   | "shadirvan_ripple_mist"
   | "sadaqah_ribbon_barakah";
@@ -460,6 +472,42 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(везн|справедлив|честн|претегл|шафран)/iu,
     actorKind: "weigh_mizan_justice_act",
     stageKind: "mizan_equilibrium_gleam",
+    priority: 10,
+  },
+  {
+    re: /^(саф|килим|постел.*джами|разстел)/iu,
+    actorKind: "spread_saff_weave_act",
+    stageKind: "saff_carpet_gold_weave",
+    priority: 10,
+  },
+  {
+    re: /^(цистерн|дъждовн.*вод|изтегл.*ведро|макар)/iu,
+    actorKind: "hoist_cistern_bucket_act",
+    stageKind: "cistern_water_prism_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(кодекс|ръкопис|пергамент|подред.*книг|библиотек)/iu,
+    actorKind: "stack_scholar_codices_act",
+    stageKind: "codex_calligraphy_light_ribbon",
+    priority: 10,
+  },
+  {
+    re: /^(полир|блъска|кандил|лампад|светилник)/iu,
+    actorKind: "polish_qandil_act",
+    stageKind: "qandil_polish_starburst",
+    priority: 10,
+  },
+  {
+    re: /^(басейн|водн|шадраван|отражен|плава)/iu,
+    actorKind: "float_basin_lantern_act",
+    stageKind: "pool_lantern_ripple_rings",
+    priority: 10,
+  },
+  {
+    re: /^(пергел|чертеж|симетр|геометр|архитект)/iu,
+    actorKind: "draft_geometry_act",
+    stageKind: "compass_arch_geometry_trace",
     priority: 10,
   },
   {

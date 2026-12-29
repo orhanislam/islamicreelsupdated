@@ -1988,6 +1988,177 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "saff_carpet_gold_weave") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const wA = bell * bell;
+    if (wA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const fy = floorY - 12;
+      const span = 120 + 180 * clamp01(elapsed / Math.max(0.8, dur * 0.7));
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const sg = ctx.createLinearGradient(cx - span, fy, cx + span, fy);
+      sg.addColorStop(0, "rgba(52, 211, 153, 0)");
+      sg.addColorStop(0.25, `rgba(52, 211, 153, ${(0.28 * wA).toFixed(3)})`);
+      sg.addColorStop(0.5, `rgba(255, 240, 178, ${(0.44 * wA).toFixed(3)})`);
+      sg.addColorStop(0.75, `rgba(52, 211, 153, ${(0.28 * wA).toFixed(3)})`);
+      sg.addColorStop(1, "rgba(52, 211, 153, 0)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(cx - span, fy - 18, span * 2, 28);
+      for (let i = -2; i <= 2; i++) {
+        const rx = cx + i * 54;
+        const pulse = 0.5 + 0.5 * Math.sin(tSec * 2.4 + i * 0.9);
+        ctx.strokeStyle = `rgba(255, 242, 186, ${((0.28 + 0.36 * pulse) * wA).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(rx - 14, fy - 4);
+        ctx.lineTo(rx, fy - 16);
+        ctx.lineTo(rx + 14, fy - 4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "cistern_water_prism_arcs") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const cA = bell * bell;
+    if (cA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const fy = floorY - 38;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let k = 0; k < 6; k++) {
+        const dp = (((tSec * 1.15 + k * 0.167) % 1) + 1) % 1;
+        const dSin = Math.sin(dp * Math.PI);
+        const da = dSin * dSin * cA * 0.80;
+        const dir = k % 2 === 0 ? 1 : -1;
+        const px = cx + dir * (18 + dp * 115);
+        const py = fy - Math.sin(dp * Math.PI) * 110 + dp * 26;
+        ctx.fillStyle = `rgba(176, 242, 255, ${da.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2 + 1.8 * dSin, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "codex_calligraphy_light_ribbon") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const lA = bell * bell;
+    if (lA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 480 + 300;
+      const fy = floorY - 96;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 3; i++) {
+        const rp = (((tSec * 0.65 + i * 0.333) % 1) + 1) % 1;
+        const rSin = Math.sin(rp * Math.PI);
+        const ra = rSin * rSin * lA * 0.68;
+        const y0 = fy - rp * 190;
+        const sway = Math.sin(tSec * 1.8 + i * 1.5) * 32;
+        ctx.strokeStyle = `rgba(255, 242, 188, ${ra.toFixed(3)})`;
+        ctx.lineWidth = 3.2 - i * 0.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx - 56 + sway, y0 + 26);
+        ctx.quadraticCurveTo(cx + sway * 0.4, y0 - 18, cx + 56 - sway * 0.6, y0 - 42);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "qandil_polish_starburst") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const qA = bell * bell;
+    if (qA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 210;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const glowR = 135 * (0.5 + 0.5 * qA);
+      const rg = ctx.createRadialGradient(cx, cy, 8, cx, cy, glowR);
+      rg.addColorStop(0, `rgba(255, 250, 218, ${(0.56 * qA).toFixed(3)})`);
+      rg.addColorStop(0.45, `rgba(245, 199, 107, ${(0.28 * qA).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + tSec * 0.24;
+        const r1 = 26;
+        const r2 = 64 + 62 * qA;
+        ctx.strokeStyle = `rgba(255, 245, 198, ${(0.48 * qA).toFixed(3)})`;
+        ctx.lineWidth = i % 2 === 0 ? 3.0 : 1.8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+        ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "pool_lantern_ripple_rings") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const pA = bell * bell;
+    if (pA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const py = floorY - 20;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const rp = (((tSec * 0.78 + i * 0.25) % 1) + 1) % 1;
+        const rSin = Math.sin(rp * Math.PI);
+        const ra = rSin * rSin * pA * 0.76;
+        ctx.strokeStyle = `rgba(255, 244, 196, ${ra.toFixed(3)})`;
+        ctx.lineWidth = 2.6 - rp * 1.1;
+        ctx.beginPath();
+        ctx.ellipse(cx, py, 32 + rp * 195, 8 + rp * 44, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const poolGlow = ctx.createRadialGradient(cx, py, 6, cx, py, 145);
+      poolGlow.addColorStop(0, `rgba(255, 250, 214, ${(0.34 * pA).toFixed(3)})`);
+      poolGlow.addColorStop(0.5, `rgba(56, 189, 248, ${(0.14 * pA).toFixed(3)})`);
+      poolGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = poolGlow;
+      ctx.beginPath();
+      ctx.ellipse(cx, py, 145, 42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (ev.kind === "compass_arch_geometry_trace") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const cA = bell * bell;
+    if (cA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const baseY = floorY - 120;
+      const archR = 148;
+      const archOff = 54;
+      const beta = Math.acos(archOff / archR);
+      const sweep = clamp01(elapsed / Math.max(0.9, dur * 0.72)) * beta;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(255, 238, 172, ${(0.78 * cA).toFixed(3)})`;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(cx + archOff, baseY, archR, Math.PI, Math.PI + sweep, false);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx - archOff, baseY, archR, 0, -sweep, true);
+      ctx.stroke();
+
+      for (let i = 0; i < 6; i++) {
+        const sp = (((tSec * 1.1 + i * 0.167) % 1) + 1) % 1;
+        const sSin = Math.sin(sp * Math.PI);
+        const a = -Math.PI * 0.5 + (i - 2.5) * 0.36;
+        const px = cx + Math.cos(a) * (105 + sp * 35);
+        const py = baseY - 60 + Math.sin(a) * (105 + sp * 35);
+        ctx.fillStyle = `rgba(255, 250, 224, ${(sSin * sSin * cA * 0.85).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "cedar_lattice_gold_dust") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const cA = bell * bell;

@@ -151,13 +151,44 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 background: `linear-gradient(112deg, transparent ${sheenX - 18}%, rgba(255,250,230,${(0.16 * sheenEnv * sheenEnv).toFixed(3)}) ${sheenX}%, transparent ${sheenX + 18}%)`,
               }}
             />
+            {/* Pass 13: Architectural golden corner filigree accents framing glass_quote inside 9:16 safe corridor */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 12,
+                left: 14,
+                width: 22,
+                height: 22,
+                borderTop: `2.5px solid ${palette.accent}`,
+                borderLeft: `2.5px solid ${palette.accent}`,
+                borderTopLeftRadius: 8,
+                opacity: 0.72,
+                pointerEvents: "none",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                bottom: 12,
+                right: 14,
+                width: 22,
+                height: 22,
+                borderBottom: `2.5px solid ${palette.accent}`,
+                borderRight: `2.5px solid ${palette.accent}`,
+                borderBottomRightRadius: 8,
+                opacity: 0.72,
+                pointerEvents: "none",
+              }}
+            />
             <div
               style={{
-                width: 84,
+                width: 84 + Math.round(14 * sheenEnv),
                 height: 4,
                 borderRadius: 4,
                 background: palette.accent,
-                boxShadow: `0 0 12px ${palette.accentGlow}`,
+                boxShadow: `0 0 ${(12 + 8 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
                 margin: "0 auto 14px",
               }}
             />
@@ -186,6 +217,53 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             >
               {beat.headlineAccent}
             </div>
+            {/* Pass 15: Ornamental golden corner filigree brackets & smooth beat-synced bottom hairline */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 12,
+                left: 14,
+                width: 18,
+                height: 18,
+                borderTop: `2px solid ${palette.accent}`,
+                borderLeft: `2px solid ${palette.accent}`,
+                borderTopLeftRadius: 6,
+                opacity: 0.58,
+                pointerEvents: "none",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 12,
+                right: 14,
+                width: 18,
+                height: 18,
+                borderTop: `2px solid ${palette.accent}`,
+                borderRight: `2px solid ${palette.accent}`,
+                borderTopRightRadius: 6,
+                opacity: 0.58,
+                pointerEvents: "none",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                left: 28,
+                right: 28,
+                bottom: 0,
+                height: 3,
+                borderRadius: 999,
+                background: `linear-gradient(90deg, transparent 0%, ${palette.accent} 50%, transparent 100%)`,
+                transform: `scaleX(${(0.12 + 0.88 * progress).toFixed(3)})`,
+                transformOrigin: "center center",
+                opacity: 0.65,
+                pointerEvents: "none",
+              }}
+            />
           </div>
           );
         })()}

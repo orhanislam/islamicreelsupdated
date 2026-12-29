@@ -195,11 +195,17 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "mihrab_brass_filigree_iris" ||
+    transition === "pool_ripple_concentric_dissolve" ||
+    transition === "compass_arc_geometric_wipe" ||
+    transition === "arabesque_rosette_petal_bloom" ||
+    transition === "sanctuary_twin_arch_slide" ||
+    transition === "qalam_golden_diagonal_veil" ||
     transition === "muqarnas_starburst_aperture" ||
     transition === "shadirvan_ripple_curtain_dissolve" ||
     transition === "cedar_lattice_shutter_reveal"
   ) {
-    base = 0.60; // 36 intermediate frames @ 60fps for Pass 15 muqarnas starburst, shadirvan ripple & cedar lattice shutter transitions
+    base = 0.60; // 36 intermediate frames @ 60fps for Pass 15/16 optical mihrab filigree, pool ripple, compass arc, arabesque rosette, twin-arch & qalam sweeps
   } else if (
     transition === "zellige_mosaic_bloom_wipe" ||
     transition === "crescent_eclipse_veil_dissolve" ||
