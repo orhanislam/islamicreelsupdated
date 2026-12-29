@@ -68,6 +68,7 @@ import { ALL_KIDS_CINEMA_CAMERA_MOVES } from "../kids-cinema-types";
 import {
   drawNumberedOrbsArc,
   drawSabrSafarCarAndWetRoad,
+  drawSabrWarmMasjidInterior,
   drawSafiPainterlyMistFloor,
   drawSpiralSinToGoldRibbon,
 } from "../safideen-luxury-shaders";
@@ -3921,16 +3922,16 @@ async function run() {
     );
   }
 
-  // 27. Wave 1 Visual Polish: Dual-radius golden optical bloom & clean obsidian shadows,
+  // 28. Wave 1 Visual Polish: Dual-radius golden optical bloom & clean obsidian shadows,
   //     feathered anamorphic spotlight crown, back-hand Z-order/AO shadow, C2 voice/word envelopes,
   //     Sabr condensed word spacing clearance & broadcast BT.709 master chroma flags
   {
-    const filmSrc27 = fs.readFileSync(path.join(process.cwd(), "src/lib/cinema-film-finish.ts"), "utf8");
-    const luxSrc27 = fs.readFileSync(path.join(process.cwd(), "src/lib/safideen-luxury-shaders.ts"), "utf8");
-    const rigSrc27 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-stories-character-rig.ts"), "utf8");
-    const mgSrc27 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
+    const filmSrc28 = fs.readFileSync(path.join(process.cwd(), "src/lib/cinema-film-finish.ts"), "utf8");
+    const luxSrc28 = fs.readFileSync(path.join(process.cwd(), "src/lib/safideen-luxury-shaders.ts"), "utf8");
+    const rigSrc28 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const mgSrc28 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
 
-    // 27a. Golden highlight (#F3D179, luma ~209) actually blooms with dual-radius optical bloom
+    // 28a. Golden highlight (#F3D179, luma ~209) actually blooms with dual-radius optical bloom
     //      while pure obsidian dark sky (#070A13) stays clean with zero chalky blotch lift
     const darkSrc = createCanvas(1080, 1920);
     const darkCtx = darkSrc.getContext("2d");
@@ -3985,28 +3986,183 @@ async function run() {
       `Expected genuine golden optical bloom halo outside 48px #F3D179 disc (> 15 luma), got ${haloLuma.toFixed(2)}`,
     );
 
-    // 27b. Structural invariants for Wave 1 upgrades
+    // 28b. Structural invariants for Wave 1 upgrades
     assert.ok(
-      filmSrc27.includes("sharedBloom135Wide") && filmSrc27.includes("parseHexRgb("),
+      filmSrc28.includes("sharedBloom135Wide") && filmSrc28.includes("parseHexRgb("),
       "cinema-film-finish must implement dual-radius bloom + palette-aware split-tone/vignette",
     );
     assert.ok(
-      luxSrc27.includes("Soft feathered anamorphic light crown") && !luxSrc27.includes("for (let r = 0; r < 12; r++)"),
+      luxSrc28.includes("Soft feathered anamorphic light crown") && !luxSrc28.includes("for (let r = 0; r < 12; r++)"),
       "safideen-luxury-shaders spotlight must use feathered tapered flares instead of 12 hard stick rays",
     );
     assert.ok(
-      rigSrc27.includes("drawBackFootAndHand") && rigSrc27.includes("Grounded ambient-occlusion contact shadow"),
+      rigSrc28.includes("drawBackFootAndHand") && rigSrc28.includes("Grounded ambient-occlusion contact shadow"),
       "sabr-stories-character-rig must paint back hand before torso and add grounded AO foot shadow",
     );
     assert.ok(
-      mgSrc27.includes("const spaceRatio = 0.36;") &&
-        mgSrc27.includes("goldBlend01?: number;") &&
-        mgSrc27.includes("out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int+full_chroma_inp"),
+      mgSrc28.includes("const spaceRatio = 0.36;") &&
+        mgSrc28.includes("goldBlend01?: number;") &&
+        mgSrc28.includes("out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int+full_chroma_inp"),
       "motion-graphics-renderer must enforce Sabr word spacing clearance, smooth goldBlend01 release, and BT.709 accurate chroma flags",
     );
 
     console.log(
-      `  • Section 27: Clean obsidian sky (luma=${avgObsidianSkyLuma.toFixed(2)}), golden optical bloom (halo=${haloLuma.toFixed(1)}), anamorphic spotlight, character Z-order/AO, Sabr spacing & BT.709 chroma verified ... OK`,
+      `  • Section 28: Clean obsidian sky (luma=${avgObsidianSkyLuma.toFixed(2)}), golden optical bloom (halo=${haloLuma.toFixed(1)}), anamorphic spotlight, character Z-order/AO, Sabr spacing & BT.709 chroma verified ... OK`,
+    );
+  }
+
+  // 27. Visual & Animation Polish Audit: Ornate Swinging Masjid Fanous Lanterns, 7-Band Feathered Light-Wipe,
+  //     C2 Sabr void_glow Word-Sync & Reflection-Clear Watermark, Kufi Fallback Guard, 10-Layer Doorway Spill & Tapered Rain
+  {
+    const canvas27 = createCanvas(1080, 1920);
+    const ctx27 = canvas27.getContext("2d");
+    const thumb27 = createCanvas(180, 320);
+    const tctx27 = thumb27.getContext("2d");
+
+    // 27a. drawSabrWarmMasjidInterior smooth 60fps swinging brass fanous lanterns & candle flicker
+    let prevMasjid: Uint8ClampedArray | null = null;
+    let maxMasjidDelta = 0;
+    let totalMasjidMotion = 0;
+    for (let f = 0; f <= 30; f++) {
+      ctx27.clearRect(0, 0, 1080, 1920);
+      drawSabrWarmMasjidInterior(ctx27, 540, 1185, f / 60);
+      tctx27.drawImage(canvas27 as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx27.getImageData(0, 0, 180, 320).data);
+      if (prevMasjid) {
+        const d = meanAbsDiff(prevMasjid, cur);
+        maxMasjidDelta = Math.max(maxMasjidDelta, d);
+        totalMasjidMotion += d;
+      }
+      prevMasjid = cur;
+    }
+    assert.ok(
+      maxMasjidDelta < 1.0 && totalMasjidMotion > 0.01,
+      `Expected smooth swinging warm masjid fanous lanterns (0.01 < total=${totalMasjidMotion.toFixed(4)}, max=${maxMasjidDelta.toFixed(4)} < 1.0)`,
+    );
+
+    // 27b. Sabr Mode A (void_glow) C2 smooth word-sync & zero watermark collision with obsidian floor reflection (y=1580..1630)
+    const voidBeat27: any = {
+      beatIndex: 0,
+      startSec: 0,
+      endSec: 4,
+      renderStyle: "void_glow",
+      kineticEmphasis: false,
+    };
+    const text3dVoid27: any = {
+      titleLines: ["СИЛАТА НА ТЪРПЕНИЕТО"],
+      cues: [
+        {
+          index: 0,
+          startSec: 0.4,
+          endSec: 1.8,
+          lines: ["Търпението в трудните", "моменти"],
+          fontSize: 64,
+          words: [
+            { text: "Търпението", startSec: 0.4, endSec: 0.85, isSacred: false },
+            { text: "в", startSec: 0.85, endSec: 1.0, isSacred: false },
+            { text: "трудните", startSec: 1.0, endSec: 1.4, isSacred: false },
+            { text: "моменти", startSec: 1.4, endSec: 1.8, isSacred: false },
+          ],
+        },
+      ],
+    };
+    let prevVoidCap: Uint8ClampedArray | null = null;
+    let maxVoidCapJump = 0;
+    for (let f = 24; f <= 112; f++) {
+      ctx27.fillStyle = "#040508";
+      ctx27.fillRect(0, 0, 1080, 1920);
+      drawSabr2DTitleAndCaptions(ctx27, text3dVoid27, f / 60, voidBeat27, 4, "إِنَّ اللَّهَ مَعَ الصَّابِرِينَ", "@orhan.islam", 0.55);
+      // Verify obsidian floor reflection band (y=1580..1630) stays 100% watermark-free!
+      if (f === 65) {
+        const floorBand = ctx27.getImageData(300, 1580, 400, 50).data;
+        let maxLuma = 0;
+        for (let i = 0; i < floorBand.length; i += 4) {
+          maxLuma = Math.max(maxLuma, floorBand[i], floorBand[i + 1], floorBand[i + 2]);
+        }
+        assert.ok(
+          maxLuma <= 12,
+          `Expected void_glow obsidian floor band y=1580..1630 clear of watermark text (maxLuma=${maxLuma} <= 12)`,
+        );
+      }
+      tctx27.drawImage(canvas27 as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx27.getImageData(0, 0, 180, 320).data);
+      if (prevVoidCap) maxVoidCapJump = Math.max(maxVoidCapJump, meanAbsDiff(prevVoidCap, cur));
+      prevVoidCap = cur;
+    }
+    assert.ok(
+      maxVoidCapJump < 1.2,
+      `Expected smooth C2 Sabr Mode A void_glow caption word/cue transitions (< 1.2), got ${maxVoidCapJump.toFixed(3)}`,
+    );
+
+    // 27c. drawSabr2DStickman graceful fallback when an unknown kufiColor string is passed
+    ctx27.clearRect(0, 0, 1080, 1920);
+    drawSabr2DStickman(ctx27, {
+      x: 540,
+      floorY: 1500,
+      scale: 1.2,
+      facing: 1,
+      tSec: 1.0,
+      beatProgress01: 0.5,
+      style: "void_glow",
+      action: "cradle_light",
+      kufiColor: "unexpected_invalid_color" as any,
+      voiceEnergy: 0.4,
+    });
+
+    // 27d. Feathered 7-strip light_wipe transition continuity across u01 = 0..1
+    const prevCanvas27 = createCanvas(1080, 1920);
+    const pCtx27 = prevCanvas27.getContext("2d");
+    pCtx27.fillStyle = "#14213D";
+    pCtx27.fillRect(0, 0, 1080, 1920);
+    const nextCanvas27 = createCanvas(1080, 1920);
+    const nCtx27 = nextCanvas27.getContext("2d");
+    nCtx27.fillStyle = "#C9923B";
+    nCtx27.fillRect(0, 0, 1080, 1920);
+    const fakeBeatA: any = {
+      sceneId: "scene_sanctuary_doors_opening",
+      shotIndex: 0,
+      lightSource: { x01: 0.25, y01: 0.3, intensity: 1 },
+      palette: { accentPrimary: "#E5B454", accentWarm: "#F8DF9C", vignetteDark: "#05070D" },
+    };
+    const fakeBeatB: any = {
+      sceneId: "sabr_masjid_brothers_salam",
+      shotIndex: 1,
+      lightSource: { x01: 0.72, y01: 0.3, intensity: 1 },
+      palette: { accentPrimary: "#E5B454", accentWarm: "#F8DF9C", vignetteDark: "#05070D" },
+    };
+    let prevWipe: Uint8ClampedArray | null = null;
+    let maxWipeJump = 0;
+    for (let s = 0; s <= 24; s++) {
+      ctx27.drawImage(prevCanvas27 as any, 0, 0);
+      renderShotTransition({
+        ctx: ctx27,
+        offCanvas: nextCanvas27,
+        prevBeat: fakeBeatA,
+        activeBeat: fakeBeatB,
+        u01: s / 24,
+        kind: "light_wipe",
+      });
+      tctx27.drawImage(canvas27 as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx27.getImageData(0, 0, 180, 320).data);
+      if (prevWipe) maxWipeJump = Math.max(maxWipeJump, meanAbsDiff(prevWipe, cur));
+      prevWipe = cur;
+    }
+    assert.ok(
+      maxWipeJump < 16,
+      `Expected smooth feathered light_wipe transition across 24 steps (< 16), got ${maxWipeJump.toFixed(3)}`,
+    );
+
+    // 27e. Structural invariants for 10-layer doorway spill, 7-band feathered light_wipe, 7-layer courtyard reflection & directional rim
+    const repoRoot27 = process.cwd();
+    const parSrc27 = fs.readFileSync(path.join(repoRoot27, "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    const sabrWorldSrc27 = fs.readFileSync(path.join(repoRoot27, "src/lib/sabr-2d-worlds.ts"), "utf8");
+    const transSrc27 = fs.readFileSync(path.join(repoRoot27, "src/lib/noor-transitions.ts"), "utf8");
+    assert.ok(parSrc27.includes("const spillSteps = 10;"), "Sanctuary doorway spill must use 10 Gaussian-weighted layers");
+    assert.ok(sabrWorldSrc27.includes("const reflSteps = 7;"), "Mosque courtyard reflection must use 7 Gaussian-weighted layers");
+    assert.ok(transSrc27.includes("const stripCount = 7;"), "light_wipe must use 7-strip feathered diagonal dissolve");
+
+    console.log(
+      `  • Section 27: Swinging masjid fanous lanterns (max=${maxMasjidDelta.toFixed(4)}), C2 void_glow word-sync (${maxVoidCapJump.toFixed(3)}), reflection-clear watermark, kufi fallback, 7-strip feathered light_wipe (${maxWipeJump.toFixed(2)}) & 10-layer doorway spill verified ... OK`,
     );
   }
 

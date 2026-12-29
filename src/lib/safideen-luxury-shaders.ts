@@ -1042,22 +1042,35 @@ export function drawSabrMoonlitPrayerRoom(
 /**
  * `@sabr.stories4` Thumbnail 4: Warm sandstone mosque wall + tall emerald arched doorway + red striped saf carpet!
  */
-export function drawSabrWarmMasjidInterior(ctx: any, cx: number, groundY: number): void {
-  // Sandstone walls with warm top-to-bottom shading
+export function drawSabrWarmMasjidInterior(ctx: any, cx: number, groundY: number, tSec = 0): void {
+  // Sandstone walls with warm overhead candlelit radial falloff & soft plaster depth
   const wall = ctx.createLinearGradient(0, 0, 0, groundY);
-  wall.addColorStop(0, "#6E5C47");
-  wall.addColorStop(0.45, "#9E876B");
-  wall.addColorStop(1, "#826C52");
+  wall.addColorStop(0, "#5E4C3A");
+  wall.addColorStop(0.38, "#947D61");
+  wall.addColorStop(0.78, "#9E8668");
+  wall.addColorStop(1, "#786249");
   ctx.fillStyle = wall;
   ctx.fillRect(0, 0, W, groundY + 6);
 
-  // Receding faint flanking mosque arches for spatial depth
+  // Soft warm ambient dome-light wash behind central archway
+  const wallWash = ctx.createRadialGradient(cx, groundY - 340, 40, cx, groundY - 340, 560);
+  wallWash.addColorStop(0, "rgba(255, 228, 168, 0.22)");
+  wallWash.addColorStop(0.55, "rgba(232, 188, 112, 0.08)");
+  wallWash.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = wallWash;
+  ctx.fillRect(0, 0, W, groundY + 6);
+
+  // Receding flanking mosque niches with recessed architectural bevel & subtle inner depth
   for (const dir of [-1, 1]) {
     const sx = cx + dir * 355;
     ctx.save();
-    ctx.fillStyle = "rgba(82, 65, 48, 0.34)";
-    ctx.strokeStyle = "rgba(234, 179, 8, 0.18)";
-    ctx.lineWidth = 2;
+    const nicheG = ctx.createLinearGradient(sx, groundY - 450, sx, groundY);
+    nicheG.addColorStop(0, "rgba(54, 41, 29, 0.50)");
+    nicheG.addColorStop(0.55, "rgba(74, 57, 41, 0.32)");
+    nicheG.addColorStop(1, "rgba(60, 46, 33, 0.42)");
+    ctx.fillStyle = nicheG;
+    ctx.strokeStyle = "rgba(234, 179, 8, 0.24)";
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.moveTo(sx - 92, groundY);
     ctx.lineTo(sx - 92, groundY - 290);
@@ -1067,32 +1080,61 @@ export function drawSabrWarmMasjidInterior(ctx: any, cx: number, groundY: number
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Inner recessed step molding
+    ctx.strokeStyle = "rgba(255, 232, 174, 0.12)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx - 80, groundY);
+    ctx.lineTo(sx - 80, groundY - 284);
+    ctx.quadraticCurveTo(sx - 80, groundY - 398, sx, groundY - 432);
+    ctx.quadraticCurveTo(sx + 80, groundY - 398, sx + 80, groundY - 284);
+    ctx.lineTo(sx + 80, groundY);
+    ctx.stroke();
     ctx.restore();
   }
 
-  // Lower Dado Wainscot band with repeating geometric 8-point stars (10 stars across hall)
+  // Lower Dado Wainscot band with carved trim & repeating geometric 8-point stars (10 stars across hall)
   const dadoTop = groundY - 118;
-  ctx.fillStyle = "#6F5942";
+  const dadoG = ctx.createLinearGradient(0, dadoTop, 0, groundY);
+  dadoG.addColorStop(0, "#755E45");
+  dadoG.addColorStop(0.2, "#69533C");
+  dadoG.addColorStop(1, "#55422E");
+  ctx.fillStyle = dadoG;
   ctx.fillRect(0, dadoTop, W, 118);
-  ctx.strokeStyle = "rgba(234, 179, 8, 0.28)";
+
+  // Carved double cornice trim along dado top
+  ctx.fillStyle = "rgba(255, 228, 165, 0.16)";
+  ctx.fillRect(0, dadoTop, W, 4);
+  ctx.strokeStyle = "rgba(234, 179, 8, 0.34)";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(0, dadoTop);
   ctx.lineTo(W, dadoTop);
   ctx.stroke();
+  ctx.strokeStyle = "rgba(42, 30, 18, 0.42)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, dadoTop + 9);
+  ctx.lineTo(W, dadoTop + 9);
+  ctx.stroke();
 
-  ctx.strokeStyle = "rgba(245, 199, 107, 0.26)";
+  ctx.strokeStyle = "rgba(245, 199, 107, 0.28)";
   ctx.lineWidth = 1.6;
   for (let s = 0; s < 10; s++) {
     const stX = 56 + s * 106;
     if (Math.abs(stX - cx) < 215) continue; // Keep clear behind arched doorway
-    const stY = dadoTop + 58;
+    const stY = dadoTop + 60;
     ctx.strokeRect(stX - 18, stY - 18, 36, 36);
     ctx.save();
     ctx.translate(stX, stY);
     ctx.rotate(Math.PI / 4);
     ctx.strokeRect(-18, -18, 36, 36);
     ctx.restore();
+    ctx.fillStyle = "rgba(245, 199, 107, 0.22)";
+    ctx.beginPath();
+    ctx.arc(stX, stY, 3.2, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   // Tall emerald-green double-arched mosque doorway centered behind the brothers
@@ -1100,14 +1142,25 @@ export function drawSabrWarmMasjidInterior(ctx: any, cx: number, groundY: number
   const doorH = 620;
   const archTopY = groundY - doorH;
   ctx.save();
-  ctx.fillStyle = "#5C4733";
+  // Soft drop shadow cast by carved stone archway surround
+  ctx.fillStyle = "rgba(28, 20, 12, 0.36)";
+  ctx.beginPath();
+  ctx.roundRect(cx - doorW / 2 - 28, archTopY - 24, doorW + 56, doorH + 30, [(doorW + 56) / 2, (doorW + 56) / 2, 0, 0]);
+  ctx.fill();
+
+  const frameG = ctx.createLinearGradient(cx - doorW / 2 - 22, archTopY, cx + doorW / 2 + 22, groundY);
+  frameG.addColorStop(0, "#6E553D");
+  frameG.addColorStop(0.5, "#5A4430");
+  frameG.addColorStop(1, "#463424");
+  ctx.fillStyle = frameG;
   ctx.beginPath();
   ctx.roundRect(cx - doorW / 2 - 22, archTopY - 20, doorW + 44, doorH + 26, [(doorW + 44) / 2, (doorW + 44) / 2, 0, 0]);
   ctx.fill();
 
-  const dGrad = ctx.createLinearGradient(cx, archTopY, cx, groundY);
-  dGrad.addColorStop(0, "#357B59");
-  dGrad.addColorStop(1, "#1D4A35");
+  const dGrad = ctx.createRadialGradient(cx, archTopY + doorH * 0.44, 30, cx, archTopY + doorH * 0.44, doorH * 0.68);
+  dGrad.addColorStop(0, "#398862");
+  dGrad.addColorStop(0.55, "#276447");
+  dGrad.addColorStop(1, "#163B2A");
   ctx.fillStyle = dGrad;
   ctx.beginPath();
   ctx.moveTo(cx - doorW / 2, groundY);
@@ -1118,8 +1171,26 @@ export function drawSabrWarmMasjidInterior(ctx: any, cx: number, groundY: number
   ctx.closePath();
   ctx.fill();
 
+  // Subtle inner masonry shadow around recessed arch rim for 3D depth
+  ctx.save();
+  ctx.clip();
+  const rimShadow = ctx.createRadialGradient(cx, groundY - doorH * 0.42, doorW * 0.34, cx, groundY - doorH * 0.42, doorW * 0.64);
+  rimShadow.addColorStop(0, "rgba(0,0,0,0)");
+  rimShadow.addColorStop(1, "rgba(8, 22, 16, 0.48)");
+  ctx.fillStyle = rimShadow;
+  ctx.fillRect(cx - doorW / 2 - 4, archTopY - 4, doorW + 8, doorH + 8);
+
+  // Subtle carved wooden/brass door center seam & faint arched filigree inside doorway
+  ctx.strokeStyle = "rgba(250, 214, 118, 0.14)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx, archTopY + 32);
+  ctx.lineTo(cx, groundY);
+  ctx.stroke();
+  ctx.restore();
+
   // Inner double arch trim line
-  ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+  ctx.strokeStyle = "rgba(250, 204, 21, 0.58)";
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(cx - doorW / 2 + 16, groundY);
@@ -1133,47 +1204,136 @@ export function drawSabrWarmMasjidInterior(ctx: any, cx: number, groundY: number
   const studPath = `M ${cx - doorW / 2} ${groundY - doorH * 0.56} Q ${cx - doorW / 2} ${archTopY + 35} ${cx} ${archTopY} Q ${cx + doorW / 2} ${archTopY + 35} ${cx + doorW / 2} ${groundY - doorH * 0.56}`;
   const studProps = new svgPathProperties(studPath);
   const studLen = studProps.getTotalLength();
-  ctx.fillStyle = "#FACC15";
   for (let i = 0; i < 13; i++) {
     const pt = studProps.getPointAtLength((i / 12) * studLen);
+    const sr = i === 6 ? 7.5 : 5.2;
+    const sg = ctx.createRadialGradient(pt.x - sr * 0.25, pt.y - sr * 0.25, 0.5, pt.x, pt.y, sr);
+    sg.addColorStop(0, "#FFF7CC");
+    sg.addColorStop(0.55, "#FACC15");
+    sg.addColorStop(1, "#9A6708");
+    ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, i === 6 ? 7.5 : 5.2, 0, Math.PI * 2);
+    ctx.arc(pt.x, pt.y, sr, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
 
-  // 2 Hanging Brass Mosque Lamps with warm soft halos flanking doorway
+  // 2 Ornate Hanging Brass & Glowing Amber-Glass Mosque Fanous Lanterns flanking doorway
   for (const dir of [-1, 1]) {
-    const lx = cx + dir * 280;
-    const ly = archTopY + 95;
+    const anchorX = cx + dir * 280;
+    const chainLen = archTopY + 62;
+    const swayAngle = Math.sin(tSec * 1.15 + (dir > 0 ? 1.4 : 0)) * 0.018;
+    const lx = anchorX + Math.sin(swayAngle) * chainLen;
+    const ly = Math.cos(swayAngle) * chainLen + 36;
+    const flicker = 0.94 + 0.06 * Math.sin(tSec * 4.2 + dir * 1.7) + 0.03 * Math.sin(tSec * 7.1 + dir);
+
     ctx.save();
-    ctx.strokeStyle = "#3E2C1B";
-    ctx.lineWidth = 2.5;
+    // Braided hanging brass chain
+    ctx.strokeStyle = "#4A3620";
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(lx, 0);
-    ctx.lineTo(lx, ly - 18);
+    ctx.moveTo(anchorX, 0);
+    ctx.quadraticCurveTo(anchorX + (lx - anchorX) * 0.45, (ly - 34) * 0.5, lx, ly - 34);
     ctx.stroke();
 
-    const lampGlow = ctx.createRadialGradient(lx, ly, 4, lx, ly, 92);
-    lampGlow.addColorStop(0, "rgba(255, 236, 179, 0.55)");
-    lampGlow.addColorStop(0.45, "rgba(234, 179, 8, 0.16)");
-    lampGlow.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = lampGlow;
+    // Multi-layered warm volumetric lantern halo on the sandstone wall
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const outerHalo = ctx.createRadialGradient(lx, ly + 4, 8, lx, ly + 4, 155 * flicker);
+    outerHalo.addColorStop(0, `rgba(255, 240, 185, ${(0.52 * flicker).toFixed(3)})`);
+    outerHalo.addColorStop(0.32, `rgba(246, 190, 74, ${(0.24 * flicker).toFixed(3)})`);
+    outerHalo.addColorStop(0.7, `rgba(218, 138, 34, ${(0.07 * flicker).toFixed(3)})`);
+    outerHalo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = outerHalo;
     ctx.beginPath();
-    ctx.arc(lx, ly, 92, 0, Math.PI * 2);
+    ctx.arc(lx, ly + 4, 155 * flicker, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
-    ctx.fillStyle = "#291E14";
-    ctx.strokeStyle = "#EAB308";
-    ctx.lineWidth = 2;
+    // Sculpted Fanous Lantern body (rotated slightly with pendulum sway)
+    ctx.translate(lx, ly - 34);
+    ctx.rotate(-swayAngle * 1.35);
+
+    const brassG = ctx.createLinearGradient(-22, 0, 22, 0);
+    brassG.addColorStop(0, "#4E3417");
+    brassG.addColorStop(0.35, "#D9A441");
+    brassG.addColorStop(0.55, "#FDE69E");
+    brassG.addColorStop(0.8, "#9E6E22");
+    brassG.addColorStop(1, "#3A2510");
+
+    // Top suspension ring & pierced dome cupola
+    ctx.strokeStyle = "#E5B952";
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(lx, ly - 18);
-    ctx.lineTo(lx + 15, ly + 8);
-    ctx.lineTo(lx, ly + 22);
-    ctx.lineTo(lx - 15, ly + 8);
+    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = brassG;
+    ctx.beginPath();
+    ctx.moveTo(-16, 18);
+    ctx.quadraticCurveTo(-13, 6, 0, 3);
+    ctx.quadraticCurveTo(13, 6, 16, 18);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = "#2E1E0F";
+    ctx.lineWidth = 1.4;
     ctx.stroke();
+
+    // Upper cornice rim
+    ctx.fillStyle = brassG;
+    ctx.fillRect(-19, 17, 38, 5);
+
+    // Faceted glowing amber glass chamber (tapered hexagonal lantern core)
+    const glassG = ctx.createRadialGradient(0, 38, 2, 0, 38, 26);
+    glassG.addColorStop(0, "#FFFDF0");
+    glassG.addColorStop(0.38, "#FDE078");
+    glassG.addColorStop(0.78, "#E39724");
+    glassG.addColorStop(1, "#9A5410");
+    ctx.fillStyle = glassG;
+    ctx.beginPath();
+    ctx.moveTo(-17, 22);
+    ctx.lineTo(17, 22);
+    ctx.lineTo(13, 55);
+    ctx.lineTo(-13, 55);
+    ctx.closePath();
+    ctx.fill();
+
+    // Delicate inner flame teardrop silhouette
+    ctx.fillStyle = "rgba(255, 255, 245, 0.92)";
+    ctx.beginPath();
+    ctx.moveTo(0, 29);
+    ctx.quadraticCurveTo(5.5, 38, 0, 46);
+    ctx.quadraticCurveTo(-5.5, 38, 0, 29);
+    ctx.closePath();
+    ctx.fill();
+
+    // Brass corner mullions & filigree arch ribs over glass
+    ctx.strokeStyle = "#422B13";
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(-17, 22);
+    ctx.lineTo(-13, 55);
+    ctx.moveTo(17, 22);
+    ctx.lineTo(13, 55);
+    ctx.moveTo(-6, 22);
+    ctx.lineTo(-4.5, 55);
+    ctx.moveTo(6, 22);
+    ctx.lineTo(4.5, 55);
+    ctx.stroke();
+
+    // Lower brass collar & tapered finial drop
+    ctx.fillStyle = brassG;
+    ctx.fillRect(-15, 54, 30, 5);
+    ctx.beginPath();
+    ctx.moveTo(-12, 59);
+    ctx.quadraticCurveTo(-7, 68, 0, 75);
+    ctx.quadraticCurveTo(7, 68, 12, 59);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#2E1E0F";
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+
     ctx.restore();
   }
 

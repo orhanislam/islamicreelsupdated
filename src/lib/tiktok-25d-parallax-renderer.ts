@@ -574,20 +574,28 @@ function drawOklchSkyAndCelestial(
     targetCtx.fillStyle = hzGlow;
     targetCtx.fillRect(-padX, hy - 240, W + padX * 2, 280);
 
-    // 4. Static cirrus wisps biased toward light source side
+    // 4. Soft feathered high-altitude cirrus cloud veils biased toward light source side (zero wireframe strokes!)
     const lightAnchorX = beat.lightSource.x01 * W;
-    for (let w = 0; w < 10; w++) {
-      const wx = lightAnchorX + (rng() - 0.5) * 680;
-      const wy = 90 + rng() * Math.max(180, hy - 340);
-      const wLen = 140 + rng() * 210;
-      const wA = 0.08 + rng() * 0.08;
-      targetCtx.strokeStyle = hexAlpha(pal.specularHighlight, wA);
-      targetCtx.lineWidth = 2.5 + rng() * 4.5;
-      targetCtx.lineCap = "round";
+    for (let w = 0; w < 8; w++) {
+      const wx = lightAnchorX + (rng() - 0.5) * 760;
+      const wy = 95 + rng() * Math.max(180, hy - 350);
+      const wRx = 115 + rng() * 145;
+      const wRy = 14 + rng() * 18;
+      const wRot = (rng() - 0.5) * 0.12;
+      const wA = 0.045 + rng() * 0.05;
+      targetCtx.save();
+      targetCtx.translate(wx, wy);
+      targetCtx.rotate(wRot);
+      targetCtx.scale(wRx / wRy, 1);
+      const wg = targetCtx.createRadialGradient(0, 0, wRy * 0.12, 0, 0, wRy);
+      wg.addColorStop(0, hexAlpha(pal.specularHighlight, wA));
+      wg.addColorStop(0.55, hexAlpha(pal.celestialGlow, wA * 0.45));
+      wg.addColorStop(1, "rgba(0,0,0,0)");
+      targetCtx.fillStyle = wg;
       targetCtx.beginPath();
-      targetCtx.moveTo(wx - wLen * 0.5, wy);
-      targetCtx.quadraticCurveTo(wx, wy - 14 + rng() * 24, wx + wLen * 0.5, wy + (rng() - 0.5) * 16);
-      targetCtx.stroke();
+      targetCtx.arc(0, 0, wRy, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.restore();
     }
 
     // 5. Very-far 4th atmospheric ridge layer (`baseY = hy - 300`, amp 90, freq 0.0016)
@@ -806,16 +814,35 @@ function drawParallaxRidges(
     const pan = rig.camPanX * L.par;
     const baseY = beat.horizonY + L.yOff - rig.camPanY * L.par * 0.4;
     ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(-40, beat.horizonY + 40);
-
+    const pts: Array<{ x: number; y: number }> = [];
     let minY = baseY;
-    for (let x = -40; x <= W + 40; x += 28) {
+    for (let x = -40; x <= W + 40; x += 20) {
       const py = baseY - sampleRidgeHeight(x, pan, L, idx);
       if (py < minY) minY = py;
-      ctx.lineTo(x, py);
+      pts.push({ x, y: py });
     }
 
+    const traceSmoothRidgeCrest = () => {
+      if (pts.length === 0) return;
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+        const my = (pts[i].y + pts[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x, last.y);
+    };
+
+    ctx.beginPath();
+    ctx.moveTo(-40, beat.horizonY + 40);
+    ctx.lineTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+      const my = (pts[i].y + pts[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
     ctx.lineTo(W + 40, beat.horizonY + 40);
     ctx.closePath();
 
@@ -849,25 +876,29 @@ function drawParallaxRidges(
       ctx.restore();
     }
 
-    // Crisp rim highlight along ridge crest weighted toward lightX
+    // Subtle directional atmospheric crest rim highlight weighted toward lightX (soft glow, never a harsh wireframe outline!)
     const crestGrad = ctx.createLinearGradient(Math.max(0, lx - 360), 0, Math.min(W, lx + 360), 0);
-    crestGrad.addColorStop(0, hexAlpha(pal.specularHighlight, Math.max(0.05, 0.14 - idx * 0.03)));
-    crestGrad.addColorStop(0.5, hexAlpha(pal.specularHighlight, Math.max(0.12, 0.34 - idx * 0.06)));
-    crestGrad.addColorStop(1, hexAlpha(pal.specularHighlight, Math.max(0.05, 0.14 - idx * 0.03)));
+    crestGrad.addColorStop(0, hexAlpha(pal.specularHighlight, 0.01));
+    crestGrad.addColorStop(0.5, hexAlpha(pal.specularHighlight, Math.max(0.05, 0.14 - idx * 0.03)));
+    crestGrad.addColorStop(1, hexAlpha(pal.specularHighlight, 0.01));
+    ctx.beginPath();
+    traceSmoothRidgeCrest();
     ctx.strokeStyle = crestGrad;
-    ctx.lineWidth = idx === 2 ? 2.8 : 2.1;
+    ctx.lineWidth = idx === 2 ? 1.4 : 1.1;
     ctx.stroke();
 
-    // Near-layer crest silhouettes (`idx === 2`): trees, rock spires, palms, or dune highlight
+    // Near-layer crest silhouettes (`idx === 2`): multi-tiered cypress/pine trees, rock spires, palms, or dune highlight
     if (idx === 2) {
-      const silCol = oklchMix(L.col, pal.vignetteDark, 0.12);
+      const silCol = oklchMix(L.col, pal.vignetteDark, 0.14);
       const prng = mulberry32(Math.round((seed + 13.7) * 997));
       ctx.fillStyle = silCol;
       ctx.strokeStyle = silCol;
 
       if (opts.mode === "dunes") {
-        ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.24);
-        ctx.lineWidth = 2;
+        ctx.beginPath();
+        traceSmoothRidgeCrest();
+        ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.20);
+        ctx.lineWidth = 1.8;
         ctx.stroke();
       } else if (opts.mode === "canyon") {
         for (let k = 0; k < 8; k++) {
@@ -910,18 +941,44 @@ function drawParallaxRidges(
           ctx.restore();
         }
       } else {
-        // Mountains: 13 slim cypress/pine tree triangles along ridge crests
-        for (let k = 0; k < 13; k++) {
-          const tx = 48 + k * 78 + (prng() - 0.5) * 28 - pan * 0.08;
-          const ty = baseY - sampleRidgeHeight(tx, pan, L, idx) + 4;
-          const th = 26 + prng() * 34;
-          const tw = 9 + prng() * 7;
-          ctx.beginPath();
-          ctx.moveTo(tx - tw, ty + 3);
-          ctx.lineTo(tx, ty - th);
-          ctx.lineTo(tx + tw, ty + 3);
-          ctx.closePath();
-          ctx.fill();
+        // Mountains: organic sculpted multi-tiered pine & slender Mediterranean cypress silhouettes (zero flat triangles!)
+        for (let k = 0; k < 15; k++) {
+          const tx = 36 + k * 70 + (prng() - 0.5) * 28 - pan * 0.08;
+          const ty = baseY - sampleRidgeHeight(tx, pan, L, idx) + 5;
+          const th = 30 + prng() * 38;
+          const tw = 11 + prng() * 9;
+          const isCypress = k % 3 === 0;
+          const sway = Math.sin(tSec * 1.05 + k * 1.37) * 0.025;
+          ctx.save();
+          ctx.translate(tx, ty);
+          ctx.rotate(sway);
+          // Tapered trunk anchored cleanly into ridge slope
+          ctx.fillRect(-tw * 0.14, -th * 0.24, tw * 0.28, th * 0.30);
+          if (isCypress) {
+            // Sculpted slender cypress flame silhouette
+            ctx.beginPath();
+            ctx.moveTo(0, -th);
+            ctx.bezierCurveTo(tw * 0.42, -th * 0.72, tw * 0.68, -th * 0.34, tw * 0.34, -th * 0.12);
+            ctx.quadraticCurveTo(0, -th * 0.04, -tw * 0.34, -th * 0.12);
+            ctx.bezierCurveTo(-tw * 0.68, -th * 0.34, -tw * 0.42, -th * 0.72, 0, -th);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            // 3-tier organic drooping pine boughs
+            for (let tier = 0; tier < 3; tier++) {
+              const tTop = -th * (1 - tier * 0.22);
+              const tBot = -th * (0.52 - tier * 0.21);
+              const halfW = tw * (0.48 + tier * 0.28);
+              ctx.beginPath();
+              ctx.moveTo(0, tTop);
+              ctx.quadraticCurveTo(halfW * 0.45, (tTop + tBot) * 0.5 + 2, halfW, tBot);
+              ctx.quadraticCurveTo(0, tBot - 4, -halfW, tBot);
+              ctx.quadraticCurveTo(-halfW * 0.45, (tTop + tBot) * 0.5 + 2, 0, tTop);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+          ctx.restore();
         }
       }
     }
@@ -980,18 +1037,23 @@ function drawParallaxRidges(
     ctx.fillStyle = scatter;
     ctx.fillRect(0, baseY - 160, W, 320);
 
-    // Drifting mid-plane atmospheric fog right behind foreground ridge (`idx === 1`)
+    // Drifting mid-plane atmospheric fog right behind foreground ridge (`idx === 1`, C∞ sin² wrap fade = 0% edge pop!)
     if (idx === 1) {
-      const wrapSpan = W + 520;
+      const wrapSpan = W + 860;
       for (let mf = 0; mf < 5; mf++) {
-        const mfx = (((mf * 310 + tSec * 10 - pan * 0.5) % wrapSpan) + wrapSpan) % wrapSpan - 260;
+        const rawX = (((mf * 388 + tSec * 10 - pan * 0.5) % wrapSpan) + wrapSpan) % wrapSpan;
+        const mfu = rawX / wrapSpan;
+        const mfSin = Math.sin(mfu * Math.PI);
+        const mfEnv = mfSin * mfSin;
+        if (mfEnv < 0.005) continue;
+        const mfx = rawX - 430;
         const mfy = beat.horizonY - 48 - (mf % 2) * 26;
         const mfR = 165 + (mf % 3) * 34;
         ctx.save();
         ctx.translate(mfx, mfy);
         ctx.scale(2.2, 0.35);
         const mfg = ctx.createRadialGradient(0, 0, 8, 0, 0, mfR);
-        mfg.addColorStop(0, hexAlpha(pal.skyHorizon, 0.12));
+        mfg.addColorStop(0, hexAlpha(pal.skyHorizon, 0.13 * mfEnv));
         mfg.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = mfg;
         ctx.beginPath();
@@ -1353,24 +1415,26 @@ function renderSceneRainStormMercy(
 
   drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig, 540, beat.horizonY + 68, 1.02);
 
-  // 3 Depth Planes of Live Diagonal Rain Streaks + Expanding Wet Ground Ripples!
+  // 3 Depth Planes of Live Tapered Diagonal Rain Streaks + Dual-Ring Specular Wet Ground Ripples!
   // Fixed streak counts + constant vertical fall speeds avoid discrete count pops & phase time-warps during rainCue swells!
   const pal = beat.palette;
   ctx.save();
+  ctx.lineCap = "round";
   // Keep rain fall velocity constant (never multiply tSec by time-varying rainCue — avoids phase-whiplash/reverse rain!)
   // Express rain_burst cue cleanly via streak elongation, alpha intensity, and smooth fade-in of extra rain streaks.
-  const rainAlphaBoost = 1 + rainCue * 0.45;
+  const rainAlphaBoost = 1 + rainCue * 0.42;
   const rainPlanes = [
-    { baseCount: 110, extraCount: 35, speed: 1250, len: 34 + rainCue * 16, width: 1.1, alpha: Math.min(0.95, 0.22 * rainAlphaBoost) },
-    { baseCount: 75, extraCount: 28, speed: 1780, len: 56 + rainCue * 22, width: 1.8, alpha: Math.min(0.95, 0.42 * rainAlphaBoost) },
-    { baseCount: 28, extraCount: 14, speed: 2350, len: 88 + rainCue * 28, width: 2.6, alpha: Math.min(0.95, 0.58 * rainAlphaBoost) },
+    { baseCount: 115, extraCount: 35, speed: 1220, len: 36 + rainCue * 16, width: 0.85, alpha: Math.min(0.85, 0.20 * rainAlphaBoost) },
+    { baseCount: 78, extraCount: 28, speed: 1760, len: 60 + rainCue * 22, width: 1.35, alpha: Math.min(0.90, 0.36 * rainAlphaBoost) },
+    { baseCount: 30, extraCount: 14, speed: 2320, len: 94 + rainCue * 28, width: 1.85, alpha: Math.min(0.92, 0.48 * rainAlphaBoost) },
   ];
   const slantX = -0.18;
   const rainSpanY = 2120;
   const drawRainRange = (rp: (typeof rainPlanes)[number], startIdx: number, endIdx: number, alpha: number) => {
     if (alpha <= 0.004 || endIdx <= startIdx) return;
-    ctx.strokeStyle = hexAlpha(pal.specularHighlight, alpha);
-    ctx.lineWidth = rp.width;
+    // Pass 1: Delicate trailing mist tail (full length, lower opacity)
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, alpha * 0.46);
+    ctx.lineWidth = rp.width * 0.78;
     ctx.beginPath();
     for (let i = startIdx; i < endIdx; i++) {
       const seedX = (i * 293 + 67) % 1280;
@@ -1381,6 +1445,21 @@ function renderSceneRainStormMercy(
       ctx.lineTo(x + rp.len * slantX, y + rp.len);
     }
     ctx.stroke();
+
+    // Pass 2: Brighter tapered leading droplet core (bottom 45% of each streak for natural Shinkai rainfall taper)
+    ctx.strokeStyle = hexAlpha(pal.celestialCore, alpha * 0.88);
+    ctx.lineWidth = rp.width;
+    ctx.beginPath();
+    for (let i = startIdx; i < endIdx; i++) {
+      const seedX = (i * 293 + 67) % 1280;
+      const seedY = (i * 419 + 113) % 1980;
+      const y = ((((seedY + tSec * rp.speed) % rainSpanY) + rainSpanY) % rainSpanY) - 120;
+      const x = ((((seedX + y * slantX - rig.camPanX * 0.4) % 1280) + 1280) % 1280) - 100;
+      const tailLen = rp.len * 0.55;
+      ctx.moveTo(x + tailLen * slantX, y + tailLen);
+      ctx.lineTo(x + rp.len * slantX, y + rp.len);
+    }
+    ctx.stroke();
   };
   for (const rp of rainPlanes) {
     drawRainRange(rp, 0, rp.baseCount, rp.alpha);
@@ -1388,26 +1467,46 @@ function renderSceneRainStormMercy(
     drawRainRange(rp, rp.baseCount, rp.baseCount + rp.extraCount, rp.alpha * smoother01(rainCue));
   }
 
-  // Live Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`) with C∞ sin^2 bloom
+  // Live Concentric Dual-Ring Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`) with C∞ sin^2 bloom
   for (let r = 0; r < 34; r++) {
     const cycle = (((tSec * (1.25 + (r % 4) * 0.25) + r * 0.37) % 1) + 1) % 1;
     const rx = ((r * 251 + 90) % 940) + 70 - rig.camPanX * 0.65;
     const depth = (r * 137) % 340;
     const ry = beat.horizonY + 16 + depth;
-    const maxRad = (24 + (depth / 340) * 44) * cycle;
+    const persp = 0.22 + (depth / 340) * 0.08;
+    const maxRad = (22 + (depth / 340) * 42) * cycle;
     const sRip = Math.sin(cycle * Math.PI);
     const rippleEnv = sRip * sRip * (1 - cycle * 0.35);
-    ctx.strokeStyle = hexAlpha(pal.specularHighlight, rippleEnv * 0.58);
-    ctx.lineWidth = 1.6;
+
+    // Outer primary ring
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, rippleEnv * 0.52);
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.ellipse(rx, ry, maxRad, maxRad * 0.26, 0, 0, Math.PI * 2);
+    ctx.ellipse(rx, ry, maxRad, maxRad * persp, 0, 0, Math.PI * 2);
     ctx.stroke();
-    if (cycle < 0.18) {
-      const sDrop = Math.sin((cycle / 0.18) * Math.PI);
-      const dropEnv = sDrop * sDrop;
-      ctx.fillStyle = hexAlpha(pal.celestialCore, dropEnv * 0.72);
+
+    // Inner secondary harmonic ring (lagged 0.62x radius)
+    if (cycle > 0.14) {
+      const innerR = maxRad * 0.58;
+      ctx.strokeStyle = hexAlpha(pal.celestialCore, rippleEnv * 0.34);
+      ctx.lineWidth = 1.0;
       ctx.beginPath();
-      ctx.arc(rx, ry - dropEnv * 16, 2.2, 0, Math.PI * 2);
+      ctx.ellipse(rx, ry, innerR, innerR * persp, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Impact crown droplet & micro splash glint
+    if (cycle < 0.20) {
+      const sDrop = Math.sin((cycle / 0.20) * Math.PI);
+      const dropEnv = sDrop * sDrop;
+      ctx.fillStyle = hexAlpha(pal.celestialCore, dropEnv * 0.78);
+      ctx.beginPath();
+      ctx.arc(rx, ry - dropEnv * 15, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = hexAlpha(pal.specularHighlight, dropEnv * 0.45);
+      ctx.beginPath();
+      ctx.arc(rx - 5 * cycle * 4, ry - dropEnv * 9, 1.2, 0, Math.PI * 2);
+      ctx.arc(rx + 5 * cycle * 4, ry - dropEnv * 8, 1.2, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -2432,18 +2531,47 @@ function renderRemainingWorlds(
       }
     }
 
-    // Golden floor light carpet spilling onto threshold steps
-    const spillG = ctx.createLinearGradient(0, gateY, 0, gateY + 340);
-    spillG.addColorStop(0, hexAlpha("#FEF3C7", 0.48 * open01));
-    spillG.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = spillG;
+    // 10-layer continuous Gaussian-weighted volumetric golden floor light spilling onto threshold (0% polygon banding!)
+    const openingHalfW = Math.max(12, halfSpan - doorW);
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const spillSteps = 10;
+    for (let si = 0; si < spillSteps; si++) {
+      const f = si / (spillSteps - 1); // 0 = widest soft scatter, 1 = tight bright core
+      const topMul = 1.48 - f * 0.86;
+      const botHalfW = 395 - f * 245;
+      const spillLen = 405 - f * 155;
+      const layerA = (0.032 + f * 0.052) * open01;
+      const spillG = ctx.createLinearGradient(0, gateY - 8, 0, gateY + spillLen);
+      spillG.addColorStop(0, hexAlpha("#FFF8D6", layerA));
+      spillG.addColorStop(0.36, hexAlpha("#FDE08C", layerA * 0.58));
+      spillG.addColorStop(0.76, hexAlpha(pal.accentPrimary, layerA * 0.18));
+      spillG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = spillG;
+      ctx.beginPath();
+      ctx.moveTo(cx - openingHalfW * topMul, gateY - 6);
+      ctx.lineTo(cx + openingHalfW * topMul, gateY - 6);
+      ctx.lineTo(cx + botHalfW, gateY + spillLen);
+      ctx.lineTo(cx - botHalfW, gateY + spillLen);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Soft elliptical threshold light bloom melting the doorway sill into the ground
+    ctx.save();
+    ctx.translate(cx, gateY + 12);
+    ctx.scale(1, 0.24);
+    const sillR = Math.max(160, openingHalfW * 1.9);
+    const sillG = ctx.createRadialGradient(0, 0, 12, 0, 0, sillR);
+    sillG.addColorStop(0, hexAlpha("#FFFCE8", 0.34 * open01));
+    sillG.addColorStop(0.45, hexAlpha("#F8D378", 0.14 * open01));
+    sillG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = sillG;
     ctx.beginPath();
-    ctx.moveTo(cx - halfSpan + doorW, gateY);
-    ctx.lineTo(cx + halfSpan - doorW, gateY);
-    ctx.lineTo(cx + 280, gateY + 340);
-    ctx.lineTo(cx - 280, gateY + 340);
-    ctx.closePath();
+    ctx.arc(0, 0, sillR, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+    ctx.restore();
     ctx.restore();
 
     drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig, cx, hy + 82, 0.96, undefined, open01);
@@ -3634,7 +3762,7 @@ function renderSabrSafiSpecializedWorld(
 
     case "sabr_masjid_brothers_salam":
     case "sabr_warm_room_nasiha":
-      drawSabrWarmMasjidInterior(ctx, cx, hy);
+      drawSabrWarmMasjidInterior(ctx, cx, hy, tSec);
       renderSabrSafiChoreography({
         ctx,
         choreography: beat.actorChoreography,

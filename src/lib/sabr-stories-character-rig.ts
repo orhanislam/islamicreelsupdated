@@ -192,7 +192,7 @@ export function drawSabrMinimalistFigure(
   const alpha = clamp01(opts.alpha ?? 1);
   const fScale = clamp01(opts.foreshortenX ?? 1);
   const torsoWidthMul = Math.max(0.45, fScale);
-  const rimPad = (isIvory ? 1.8 : 2.6) * scale;
+  const rimPad = (isIvory ? 1.5 : 1.35) * scale;
   const headR = 20.5 * scale;
   const handR = 5.9 * scale;
   const wearRobe = Boolean(opts.wearRobe);
@@ -223,20 +223,22 @@ export function drawSabrMinimalistFigure(
       sk.pelvis.x + lightDir * 24 * scale,
       sk.pelvis.y,
     );
-    fg.addColorStop(0, "#04050A");
-    fg.addColorStop(0.55, "#0B0F19");
-    fg.addColorStop(1, "#1D2539");
+    fg.addColorStop(0, "#05070C");
+    fg.addColorStop(0.55, "#0D1220");
+    fg.addColorStop(1, "#222C42");
     fill = fg;
-    backLimbFill = "#04060B";
+    backLimbFill = "#05070C";
 
+    // True directional cinema rim light: whisper-thin dark occlusion on shadow side, luminous key rim toward lightDir
     const rg = ctx.createLinearGradient(
-      sk.pelvis.x - lightDir * 28 * scale,
+      sk.pelvis.x - lightDir * 24 * scale,
       sk.head.y,
-      sk.pelvis.x + lightDir * 28 * scale,
+      sk.pelvis.x + lightDir * 24 * scale,
       sk.pelvis.y,
     );
-    rg.addColorStop(0, "rgba(180, 198, 232, 0.34)");
-    rg.addColorStop(0.5, rim);
+    rg.addColorStop(0, "rgba(120, 145, 185, 0.08)");
+    rg.addColorStop(0.38, "rgba(180, 196, 224, 0.22)");
+    rg.addColorStop(0.72, rim);
     rg.addColorStop(1, "#FFFBEB");
     rimStyle = rg;
   }
@@ -248,11 +250,11 @@ export function drawSabrMinimalistFigure(
 
   // Single fast bounded key-light rim bloom (zero expensive per-segment shadowBlur passes!)
   if (!opts.isReflection) {
-    const auraX = sk.chest.x + lightDir * 6 * scale;
+    const auraX = sk.chest.x + lightDir * 8 * scale;
     const auraY = sk.chest.y - 12 * scale;
-    const auraR = (isIvory ? 115 : 88) * scale;
+    const auraR = (isIvory ? 115 : 92) * scale;
     const ag = ctx.createRadialGradient(auraX, auraY, 8 * scale, auraX, auraY, auraR);
-    ag.addColorStop(0, isIvory ? "rgba(250, 224, 150, 0.32)" : "rgba(245, 230, 200, 0.19)");
+    ag.addColorStop(0, isIvory ? "rgba(250, 224, 150, 0.32)" : "rgba(245, 230, 200, 0.21)");
     ag.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = ag;
     ctx.fillRect(auraX - auraR, auraY - auraR, auraR * 2, auraR * 2);
@@ -268,7 +270,7 @@ export function drawSabrMinimalistFigure(
 
     if (isOuter && !opts.isReflection) {
       ctx.save();
-      ctx.translate(lightDir * 1.4 * scale, -0.8 * scale);
+      ctx.translate(lightDir * (isIvory ? 1.4 : 2.1) * scale, -1.1 * scale);
     }
 
     const drawTaperedLimb = (
@@ -300,25 +302,31 @@ export function drawSabrMinimalistFigure(
       const dx = sk.neck.x - sk.pelvis.x;
       const dy = sk.neck.y - sk.pelvis.y;
       const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len;
-      const ny = dx / len;
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -uy;
+      const ny = ux;
       const topW = 15.8 * scale * torsoWidthMul + pad;
       const midW = 14.2 * scale * torsoWidthMul + pad;
-      const botW = (wearRobe ? 27.5 : 17.6) * scale * torsoWidthMul + pad;
+      const botW = (wearRobe ? 27.5 : 16.8) * scale * torsoWidthMul + pad;
+      const shDrop = 8.5 * scale;
       const hemY = wearRobe ? Math.min(groundY - 2 * scale, sk.pelvis.y + 74 * scale) : sk.pelvis.y;
       const kneeBias = wearRobe
         ? (((sk.lKnee.x + sk.rKnee.x) * 0.5 - sk.pelvis.x) * 0.35)
         : 0;
       const hemShift = wearRobe ? (rig.robeTrail || 0) * 16 * scale + kneeBias : 0;
 
+      // Sculpted rounded-shoulder torso silhouette (eliminates sharp 90° blocky shoulder & hip corners!)
       ctx.fillStyle = activeStyle;
       ctx.beginPath();
-      ctx.moveTo(sk.neck.x - nx * topW, sk.neck.y - ny * topW);
-      ctx.quadraticCurveTo(
-        sk.neck.x + (dx / len) * 7 * scale,
-        sk.neck.y + (dy / len) * 7 * scale,
-        sk.neck.x + nx * topW,
-        sk.neck.y + ny * topW,
+      ctx.moveTo(sk.neck.x - ux * shDrop - nx * topW, sk.neck.y - uy * shDrop - ny * topW);
+      ctx.bezierCurveTo(
+        sk.neck.x + ux * 2 * scale - nx * (topW * 0.85),
+        sk.neck.y + uy * 2 * scale - ny * (topW * 0.85),
+        sk.neck.x + ux * 4 * scale + nx * (topW * 0.85),
+        sk.neck.y + uy * 4 * scale + ny * (topW * 0.85),
+        sk.neck.x - ux * shDrop + nx * topW,
+        sk.neck.y - uy * shDrop + ny * topW,
       );
       if (wearRobe && rig.pelvisDrop < 30 && rig.torsoLean < 0.85) {
         ctx.quadraticCurveTo(
@@ -336,16 +344,27 @@ export function drawSabrMinimalistFigure(
         ctx.quadraticCurveTo(
           sk.chest.x - nx * midW,
           sk.chest.y,
-          sk.neck.x - nx * topW,
-          sk.neck.y - ny * topW,
+          sk.neck.x - ux * shDrop - nx * topW,
+          sk.neck.y - uy * shDrop - ny * topW,
         );
       } else {
-        ctx.lineTo(sk.pelvis.x + nx * botW, sk.pelvis.y + ny * botW);
         ctx.quadraticCurveTo(
-          sk.pelvis.x - (dx / len) * 8 * scale,
-          sk.pelvis.y - (dy / len) * 8 * scale,
+          sk.chest.x + nx * midW,
+          sk.chest.y,
+          sk.pelvis.x + nx * botW,
+          sk.pelvis.y + ny * botW,
+        );
+        ctx.quadraticCurveTo(
+          sk.pelvis.x - ux * 9 * scale,
+          sk.pelvis.y - uy * 9 * scale,
           sk.pelvis.x - nx * botW,
           sk.pelvis.y - ny * botW,
+        );
+        ctx.quadraticCurveTo(
+          sk.chest.x - nx * midW,
+          sk.chest.y,
+          sk.neck.x - ux * shDrop - nx * topW,
+          sk.neck.y - uy * shDrop - ny * topW,
         );
       }
       ctx.closePath();
@@ -549,11 +568,14 @@ export function drawSabrWarmJacketBrother(
   },
 ): void {
   const { sk, scale, facing, groundY } = opts;
-  const jacket = "#161B26";
-  const jacketShade = "#0D1018";
+  const jacketHi = "#273044";
+  const jacket = "#171C28";
+  const jacketShade = "#0D111A";
+  const trouserHi = "#C9B18D";
   const trouser = "#B59C79";
-  const trouserShade = "#9A8261";
+  const trouserShade = "#8F7858";
   const skin = "#E2B68E";
+  const skinShade = "#C7966D";
   const kufi = "#11141C";
   const shoe = "#1B1E28";
 
@@ -561,74 +583,147 @@ export function drawSabrWarmJacketBrother(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  ctx.fillStyle = "rgba(18, 6, 4, 0.34)";
+  // Soft feathered radial contact shadow on the crimson saf carpet
+  ctx.save();
+  ctx.translate(sk.pelvis.x, groundY + 4 * scale);
+  ctx.scale(1, 0.22);
+  const shG = ctx.createRadialGradient(0, 0, 4 * scale, 0, 0, 52 * scale);
+  shG.addColorStop(0, "rgba(18, 6, 4, 0.42)");
+  shG.addColorStop(0.65, "rgba(18, 6, 4, 0.16)");
+  shG.addColorStop(1, "rgba(18, 6, 4, 0)");
+  ctx.fillStyle = shG;
   ctx.beginPath();
-  ctx.ellipse(sk.pelvis.x, groundY + 4 * scale, 48 * scale, 10 * scale, 0, 0, Math.PI * 2);
+  ctx.arc(0, 0, 52 * scale, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
-  const drawLeg = (knee: { x: number; y: number }, foot: { x: number; y: number }, col: string) => {
-    fillTaperedSegment(ctx, sk.pelvis.x, sk.pelvis.y, knee.x, knee.y, 10.2 * scale, 8.2 * scale, col);
-    fillTaperedSegment(ctx, knee.x, knee.y, foot.x, foot.y, 8.2 * scale, 6.2 * scale, col);
+  const drawLeg = (knee: { x: number; y: number }, foot: { x: number; y: number }, isFront: boolean) => {
+    const legGrad = ctx.createLinearGradient(
+      sk.pelvis.x - facing * 12 * scale,
+      sk.pelvis.y,
+      sk.pelvis.x + facing * 12 * scale,
+      foot.y,
+    );
+    legGrad.addColorStop(0, isFront ? trouserShade : "#7C674B");
+    legGrad.addColorStop(0.6, isFront ? trouser : trouserShade);
+    legGrad.addColorStop(1, isFront ? trouserHi : trouser);
+    fillTaperedSegment(ctx, sk.pelvis.x, sk.pelvis.y, knee.x, knee.y, 10.2 * scale, 8.0 * scale, legGrad);
+    fillTaperedSegment(ctx, knee.x, knee.y, foot.x, foot.y, 8.0 * scale, 6.0 * scale, legGrad);
 
     ctx.fillStyle = shoe;
     ctx.beginPath();
-    ctx.ellipse(foot.x + facing * 6 * scale, foot.y - 1 * scale, 13 * scale, 5.8 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(foot.x + facing * 6 * scale, foot.y - 1 * scale, 13 * scale, 5.6 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
   };
 
-  const drawArm = (sh: { x: number; y: number }, el: { x: number; y: number }, ha: { x: number; y: number }, col: string) => {
-    fillTaperedSegment(ctx, sh.x, sh.y, el.x, el.y, 8.4 * scale, 6.8 * scale, col);
-    fillTaperedSegment(ctx, el.x, el.y, ha.x, ha.y, 6.8 * scale, 5.2 * scale, col);
+  const drawArm = (sh: { x: number; y: number }, el: { x: number; y: number }, ha: { x: number; y: number }, col: any) => {
+    fillTaperedSegment(ctx, sh.x, sh.y, el.x, el.y, 8.2 * scale, 6.6 * scale, col);
+    fillTaperedSegment(ctx, el.x, el.y, ha.x, ha.y, 6.6 * scale, 5.1 * scale, col);
 
     ctx.fillStyle = skin;
     ctx.beginPath();
-    ctx.arc(ha.x, ha.y, 6.8 * scale, 0, Math.PI * 2);
+    ctx.arc(ha.x, ha.y, 6.6 * scale, 0, Math.PI * 2);
     ctx.fill();
   };
 
   drawArm(sk.shoulderL, sk.lElbow, sk.lHand, jacketShade);
-  drawLeg(sk.lKnee, sk.lFoot, trouserShade);
-  drawLeg(sk.rKnee, sk.rFoot, trouser);
+  drawLeg(sk.lKnee, sk.lFoot, false);
+  drawLeg(sk.rKnee, sk.rFoot, true);
 
   const dx = sk.neck.x - sk.pelvis.x;
   const dy = sk.neck.y - sk.pelvis.y;
   const len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len;
-  const ny = dx / len;
-  ctx.fillStyle = jacket;
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy;
+  const ny = ux;
+  const topW = 18.5 * scale;
+  const botW = 20.5 * scale;
+  const shDrop = 8.5 * scale;
+
+  const torsoG = ctx.createLinearGradient(
+    sk.chest.x - facing * 22 * scale,
+    sk.neck.y,
+    sk.chest.x + facing * 22 * scale,
+    sk.pelvis.y,
+  );
+  torsoG.addColorStop(0, jacketShade);
+  torsoG.addColorStop(0.55, jacket);
+  torsoG.addColorStop(1, jacketHi);
+
+  // Rounded anatomical jacket torso (zero harsh boxy corners!)
+  ctx.fillStyle = torsoG;
   ctx.beginPath();
-  ctx.moveTo(sk.neck.x - nx * 19 * scale, sk.neck.y - ny * 19 * scale);
-  ctx.lineTo(sk.neck.x + nx * 19 * scale, sk.neck.y + ny * 19 * scale);
-  ctx.lineTo(sk.pelvis.x + nx * 21 * scale, sk.pelvis.y + ny * 21 * scale);
-  ctx.lineTo(sk.pelvis.x - nx * 21 * scale, sk.pelvis.y - ny * 21 * scale);
+  ctx.moveTo(sk.neck.x - ux * shDrop - nx * topW, sk.neck.y - uy * shDrop - ny * topW);
+  ctx.bezierCurveTo(
+    sk.neck.x + ux * 2 * scale - nx * (topW * 0.85),
+    sk.neck.y + uy * 2 * scale - ny * (topW * 0.85),
+    sk.neck.x + ux * 4 * scale + nx * (topW * 0.85),
+    sk.neck.y + uy * 4 * scale + ny * (topW * 0.85),
+    sk.neck.x - ux * shDrop + nx * topW,
+    sk.neck.y - uy * shDrop + ny * topW,
+  );
+  ctx.quadraticCurveTo(sk.chest.x + nx * (topW * 1.02), sk.chest.y, sk.pelvis.x + nx * botW, sk.pelvis.y + ny * botW);
+  ctx.quadraticCurveTo(sk.pelvis.x - ux * 6 * scale, sk.pelvis.y - uy * 6 * scale, sk.pelvis.x - nx * botW, sk.pelvis.y - ny * botW);
+  ctx.quadraticCurveTo(sk.chest.x - nx * (topW * 1.02), sk.chest.y, sk.neck.x - ux * shDrop - nx * topW, sk.neck.y - uy * shDrop - ny * topW);
   ctx.closePath();
   ctx.fill();
 
-  fillTaperedSegment(ctx, sk.neck.x, sk.neck.y + 4 * scale, sk.head.x, sk.head.y + 8 * scale, 7 * scale, 5.5 * scale, skin);
+  // Warm overhead sanctuary rim glint along jacket shoulder facing the mosque arch
+  ctx.strokeStyle = "rgba(255, 228, 168, 0.22)";
+  ctx.lineWidth = Math.max(1.2, 1.8 * scale);
+  ctx.beginPath();
+  ctx.moveTo(sk.neck.x - ux * 3 * scale + facing * topW * 0.72, sk.neck.y - uy * 3 * scale);
+  ctx.quadraticCurveTo(
+    sk.chest.x + facing * topW * 0.96,
+    sk.chest.y,
+    sk.pelvis.x + facing * botW * 0.92,
+    sk.pelvis.y,
+  );
+  ctx.stroke();
 
-  const hr = 22.5 * scale;
-  ctx.fillStyle = skin;
+  fillTaperedSegment(ctx, sk.neck.x, sk.neck.y + 4 * scale, sk.head.x, sk.head.y + 8 * scale, 7 * scale, 5.5 * scale, skinShade);
+
+  const hr = 22.0 * scale;
+  const headG = ctx.createRadialGradient(
+    sk.head.x + facing * hr * 0.25,
+    sk.head.y - hr * 0.25,
+    hr * 0.12,
+    sk.head.x,
+    sk.head.y,
+    hr,
+  );
+  headG.addColorStop(0, "#EFC6A0");
+  headG.addColorStop(0.65, skin);
+  headG.addColorStop(1, skinShade);
+  ctx.fillStyle = headG;
   ctx.beginPath();
   ctx.arc(sk.head.x, sk.head.y, hr, 0, Math.PI * 2);
   ctx.fill();
 
+  // Clean contoured dark beard silhouette (0 facial features)
   ctx.fillStyle = "#1D1917";
   ctx.beginPath();
-  ctx.arc(sk.head.x + facing * 1.5 * scale, sk.head.y + 2.5 * scale, hr * 0.96, 0.18, Math.PI - 0.18);
+  ctx.arc(sk.head.x + facing * 1.5 * scale, sk.head.y + 2.5 * scale, hr * 0.95, 0.20, Math.PI - 0.20);
   ctx.fill();
 
-  ctx.fillStyle = kufi;
+  // Softly domed black kufi cap with warm lantern highlight
+  const kufiG = ctx.createLinearGradient(sk.head.x - hr, sk.head.y - hr, sk.head.x + hr, sk.head.y - hr * 0.4);
+  kufiG.addColorStop(0, "#0D1017");
+  kufiG.addColorStop(0.6, kufi);
+  kufiG.addColorStop(1, "#2A3142");
+  ctx.fillStyle = kufiG;
   ctx.beginPath();
   ctx.roundRect(
-    sk.head.x - hr * 0.94,
-    sk.head.y - hr * 1.18,
-    hr * 1.88,
-    hr * 0.68,
-    [10 * scale, 10 * scale, 2 * scale, 2 * scale],
+    sk.head.x - hr * 0.92,
+    sk.head.y - hr * 1.14,
+    hr * 1.84,
+    hr * 0.66,
+    [11 * scale, 11 * scale, 3 * scale, 3 * scale],
   );
   ctx.fill();
 
-  drawArm(sk.shoulderR, sk.rElbow, sk.rHand, jacket);
+  drawArm(sk.shoulderR, sk.rElbow, sk.rHand, torsoG);
 
   ctx.restore();
 }
