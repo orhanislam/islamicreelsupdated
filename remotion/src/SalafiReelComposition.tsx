@@ -109,11 +109,11 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
         />
       )}
 
-      {/* Soft cinematic beat-boundary velvet bridge (keeps title/subtitles crisp above) */}
+      {/* Soft cinematic beat-boundary velvet bridge with subtle warm optical bloom (keeps title/subtitles crisp above) */}
       {beatBridgeAlpha > 0.005 && (
         <AbsoluteFill
           style={{
-            backgroundColor: edl.palette.bgOuter || "#070B14",
+            background: `radial-gradient(circle at 50% 48%, rgba(245, 200, 102, ${(beatBridgeAlpha * 0.14).toFixed(3)}) 0%, ${edl.palette.bgOuter || "#070B14"} 76%)`,
             opacity: beatBridgeAlpha,
             pointerEvents: "none",
           }}

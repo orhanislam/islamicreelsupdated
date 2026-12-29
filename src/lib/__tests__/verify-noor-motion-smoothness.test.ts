@@ -42,6 +42,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "plant_olive_sapling_grow",
   "guide_brother_with_lantern",
   "step_through_sanctuary_gate",
+  "shelter_sapling_in_gale",
+  "ignite_courtyard_brazier",
+  "guard_amanah_chest",
+  "clear_path_waymarker",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

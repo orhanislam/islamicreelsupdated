@@ -194,7 +194,13 @@ export function resolveTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.36s = 22 intermediate transition frames @ 60fps
-  if (transition === "dip_black") {
+  if (
+    transition === "olive_oil_gold_wash" ||
+    transition === "lantern_radial_iris_bloom" ||
+    transition === "mihrab_triple_veil_part"
+  ) {
+    base = 0.40; // 24 intermediate frames @ 60fps for ultra-silky optical light-veil transitions
+  } else if (transition === "dip_black") {
     base = 0.35; // 21 intermediate frames @ 60fps, exact velvet iris midpoint at 0.175s
   } else if (transition === "whip_slide") {
     base = 0.28; // 17 intermediate frames @ 60fps for brisk kinetic whip

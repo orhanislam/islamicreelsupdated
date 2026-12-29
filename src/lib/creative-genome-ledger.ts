@@ -1327,7 +1327,10 @@ export type CinemaTransitionId =
   | "prism_light_curtain_part"
   | "rosette_twelve_star_bloom"
   | "crescent_horizon_rise"
-  | "twin_scroll_unroll_wipe";
+  | "twin_scroll_unroll_wipe"
+  | "olive_oil_gold_wash"
+  | "lantern_radial_iris_bloom"
+  | "mihrab_triple_veil_part";
 
 export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "cut",
@@ -1397,6 +1400,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "rosette_twelve_star_bloom",
   "crescent_horizon_rise",
   "twin_scroll_unroll_wipe",
+  "olive_oil_gold_wash",
+  "lantern_radial_iris_bloom",
+  "mihrab_triple_veil_part",
 ] as const;
 
 export interface ShotVisualDNA {

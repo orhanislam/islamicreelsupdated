@@ -3224,6 +3224,21 @@ function drawSabrVoidTrackedLine(
       ctx.fillText(chars[c], cxChar, 0);
       cxChar += ctx.measureText(chars[c]).width + track;
     }
+
+    // Whisper-crisp C2-eased tapered golden sync underline beneath active Mode A void-glow spoken word
+    if (em > 0.04) {
+      const ulW = Math.max(20, wordWidths[i] * (0.44 + 0.44 * em));
+      const ulY = fontSize * 0.56;
+      ctx.save();
+      ctx.shadowBlur = 0;
+      const ulG = ctx.createLinearGradient(-ulW * 0.5, ulY, ulW * 0.5, ulY);
+      ulG.addColorStop(0, "rgba(255, 220, 128, 0)");
+      ulG.addColorStop(0.5, `rgba(255, 226, 140, ${(0.76 * em).toFixed(3)})`);
+      ulG.addColorStop(1, "rgba(255, 220, 128, 0)");
+      ctx.fillStyle = ulG;
+      ctx.fillRect(-ulW * 0.5, ulY, ulW, 2.2);
+      ctx.restore();
+    }
     ctx.restore();
 
     curX += wordWidths[i] + spaceW;
@@ -3411,10 +3426,20 @@ export function drawSabr2DTitleAndCaptions(
     ctx.save();
     const ruleW = 148;
     const ruleY = 478;
+    const progW = Math.max(4, ruleW * progress);
     ctx.fillStyle = "rgba(255, 255, 255, 0.10)";
     ctx.fillRect(SABR_TEXT_CX - ruleW * 0.5, ruleY, ruleW, 1.5);
-    ctx.fillStyle = "rgba(240, 192, 80, 0.62)";
-    ctx.fillRect(SABR_TEXT_CX - ruleW * 0.5, ruleY, Math.max(4, ruleW * progress), 1.5);
+    ctx.fillStyle = "rgba(240, 192, 80, 0.68)";
+    ctx.fillRect(SABR_TEXT_CX - ruleW * 0.5, ruleY, progW, 1.5);
+    // Subtle luminous leading beacon dot on progress bar
+    const tipX = SABR_TEXT_CX - ruleW * 0.5 + progW;
+    const tipG = ctx.createRadialGradient(tipX, ruleY + 0.75, 0.5, tipX, ruleY + 0.75, 6.5);
+    tipG.addColorStop(0, "rgba(255, 244, 196, 0.88)");
+    tipG.addColorStop(1, "rgba(240, 192, 80, 0)");
+    ctx.fillStyle = tipG;
+    ctx.beginPath();
+    ctx.arc(tipX, ruleY + 0.75, 6.5, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.font = `600 15px ${bodyFont}`;
     ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
