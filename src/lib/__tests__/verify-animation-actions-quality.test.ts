@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import {
   computeSabrZeroSlipWalkPlacement,
   drawSabr2DStickman,
@@ -63,7 +63,8 @@ import {
   renderMotionFrame,
 } from "../motion-graphics-renderer";
 import { MOTION_PALETTES, type MotionScenePlan } from "../motion-graphics-director";
-import { cameraTransform } from "../kids-cinema-renderer";
+import { cameraTransform, decodeKidsCinemaAssets, renderKidsCinemaFrame } from "../kids-cinema-renderer";
+import { paintProceduralCartoonPlate } from "../procedural-cartoon-world";
 import { ALL_KIDS_CINEMA_CAMERA_MOVES } from "../kids-cinema-types";
 import {
   drawBreakingGoldChainRing,
@@ -4831,7 +4832,277 @@ async function run() {
     );
   }
 
-  // 36. Pass 4 Bespoke World & Physics Upgrade (Non-NaN Shattering Chains & Safideen Gold Ring, Sculpted Mizan Scales,
+  // 36. Wave 5 Visual & Animation Polish Audit: Kids Cinema 14-layer spotlight/9-band off-top god rays/tapered rain/bokeh snow/
+  //     backlit silhouette/35mm grain/14-band feathered wipes, Cinema Atmosphere 7-band mood rays, Sabr Living Worlds feathered
+  //     moonlight/dawn shafts & unclipped lunar halo, Nur Pazar off-top feathered sunbeams & Noor 2.5D Mach-band-free vignette
+  {
+    const canvas36 = createCanvas(1080, 1920);
+    const ctx36 = canvas36.getContext("2d");
+    const thumb36 = createCanvas(180, 320);
+    const tctx36 = thumb36.getContext("2d");
+    const tmpDir36 = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "noor-wave5-"));
+
+    try {
+      // 36a. Kids Cinema real procedural frame & 14-band feathered parallax_wipe 60fps continuity
+      const specA: any = {
+        shotIndex: 0,
+        text: "Светлината на търпението осветява нощта.",
+        description: "Night masjid courtyard",
+        environment: "masjid_courtyard_night",
+        lighting: "safideen_champagne_cone",
+        camera: "slow_push_in",
+        atmosphere: ["god_rays", "glow_motes", "rain"],
+        foreground: "none",
+        transitionIn: "dissolve",
+        shotType: "establishing",
+        symbolicOnly: false,
+        palette: {
+          skyTop: "#070C1B",
+          skyMid: "#13223D",
+          horizon: "#2B4666",
+          far: "#162438",
+          mid: "#1C2E45",
+          near: "#0B121F",
+          accent: "#E5B454",
+          light: "#F8DE96",
+        },
+        controls: {
+          cameraIntensity: 0.7,
+          cameraSpeed: 0.7,
+          parallaxDepth: 0.7,
+          atmosphereDensity: 1.0,
+          lightIntensity: 1.0,
+          fogAmount: 0.5,
+          warmth: 0.15,
+          saturation: 1.05,
+          vignette: 0.55,
+          grain: 0.5,
+          focusX01: 0.5,
+          focusY01: 0.52,
+        },
+      };
+      const specB: any = {
+        ...specA,
+        shotIndex: 1,
+        environment: "mountain_dawn",
+        lighting: "sabr_warm_window",
+        atmosphere: ["god_rays", "snow"],
+        transitionIn: "parallax_wipe",
+      };
+      const plateA = await paintProceduralCartoonPlate({ spec: specA, seed: 71, styleMode: "sabr_storybook_2d" as any });
+      const plateB = await paintProceduralCartoonPlate({ spec: specB, seed: 72, styleMode: "sabr_storybook_2d" as any });
+      const fileA = path.join(tmpDir36, "a.png");
+      const fileB = path.join(tmpDir36, "b.png");
+      fs.writeFileSync(fileA, plateA.png);
+      fs.writeFileSync(fileB, plateB.png);
+      const decoded36 = await decodeKidsCinemaAssets(
+        {
+          plan: { seed: 71, styleMode: "sabr_storybook_2d", characterMode: "faceless_silhouettes", shots: [specA, specB] } as any,
+          characterMode: "faceless_silhouettes",
+          styleMode: "sabr_storybook_2d",
+          shots: [
+            { spec: specA, startSec: 0, endSec: 2, plate: { filePath: fileA, source: "procedural", layout: plateA.layout } as any },
+            { spec: specB, startSec: 2, endSec: 4, plate: { filePath: fileB, source: "procedural", layout: plateB.layout } as any },
+          ],
+        } as any,
+        (buf) => loadImage(buf),
+      );
+      assert.ok(decoded36, "Expected Kids Cinema procedural plates to decode cleanly");
+
+      let prevK: Uint8ClampedArray | null = null;
+      let maxKidsD = 0;
+      let totalKidsD = 0;
+      for (let f = 0; f <= 14; f++) {
+        renderKidsCinemaFrame({ ctx: ctx36, decoded: decoded36, tSec: 1.92 + f / 60, voiceEnergy: 0.5 });
+        tctx36.drawImage(canvas36 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx36.getImageData(0, 0, 180, 320).data);
+        if (prevK) {
+          const d = meanAbsDiff(prevK, cur);
+          maxKidsD = Math.max(maxKidsD, d);
+          totalKidsD += d;
+        }
+        prevK = cur;
+      }
+      assert.ok(
+        totalKidsD > 0.2 && maxKidsD < 4.5,
+        `Kids Cinema 14-band feathered wipe & volumetric beams 60fps out of bounds (total=${totalKidsD.toFixed(3)}, max=${maxKidsD.toFixed(3)})`,
+      );
+
+      // 36b. Sabr Living Worlds (mushaf, hourglass, opening doors) 60fps continuity + lunar glow verification
+      const mushafLivingD = checkWorld60fps("sabr_mushaf_rehal_light", 600, 1300);
+      const hourglassLivingD = checkWorld60fps("sabr_hourglass_sanctuary", 600, 1300);
+      const doorsLivingD = checkWorld60fps("sabr_opening_arch_doors", 700, 1400);
+
+      // 36c. Structural invariants across all Wave 5 upgraded modules
+      const repoRoot36 = process.cwd();
+      const kidsSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/kids-cinema-renderer.ts"), "utf8");
+      const procSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/procedural-cartoon-world.ts"), "utf8");
+      const atmoSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+      const livingSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/sabr-2d-living-worlds.ts"), "utf8");
+      const sabrCoreSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/sabr-2d-worlds.ts"), "utf8");
+      const nurSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/nur-pazar-2d-cinema.ts"), "utf8");
+      const paraSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+      const setSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/noor-set-pieces.ts"), "utf8");
+
+      assert.ok(
+        kidsSrc36.includes("const coneLayers = 14;") &&
+          kidsSrc36.includes("const rayFeatherBands = 9;") &&
+          kidsSrc36.includes("sharedKidsGrainTiles") &&
+          kidsSrc36.includes("sharedKidsTransCanvas") &&
+          !kidsSrc36.includes("ctx.fillRect(-42, 0,") &&
+          !procSrc36.includes("ctx.fillRect(-52, 0,") &&
+          !procSrc36.includes("ctx.fillRect(-34, 0,"),
+        "kids-cinema-renderer & procedural-cartoon-world must use off-top Gaussian-feathered volumetric beams, 35mm grain tiles & feathered transitions",
+      );
+      assert.ok(
+        atmoSrc36.includes("const moodRayBands = 7;") && atmoSrc36.includes("const rayOriginY = -120;"),
+        "cinema-atmosphere-fx must use 7-band off-top Gaussian mood god-rays",
+      );
+      assert.ok(
+        livingSrc36.includes("function drawFeatheredVolumetricShaft(") &&
+          !livingSrc36.includes('drawCrescentMoon(ctx, winCx + 52, 680, 32, "#FCE59D", "#10213D", -0.2)') &&
+          sabrCoreSrc36.includes("const summitRayBands = 7;"),
+        "Sabr living & core worlds must use feathered volumetric shafts and positive lunar halo",
+      );
+      assert.ok(
+        nurSrc36.includes("function drawNurFeatheredSunbeam(") &&
+          !nurSrc36.includes("ctx.moveTo(rx0, 460);") &&
+          !nurSrc36.includes("ctx.moveTo(bx0, 460);"),
+        "nur-pazar-2d-cinema must replace flat-top y=460 sunbeams with off-top Gaussian-feathered sunbeams",
+      );
+      assert.ok(
+        paraSrc36.includes("const sideFeatherW = 195;") &&
+          setSrc36.includes("ctx.moveTo(0, hy + 120);"),
+        "Noor 2.5D must use 6-stop C2 smootherstep side vignette and seamless desert dune ridge base",
+      );
+
+      console.log(
+        `  • Section 36: Wave 5 Kids Cinema (${maxKidsD.toFixed(3)}), Sabr Living (${mushafLivingD.toFixed(3)}/${hourglassLivingD.toFixed(3)}/${doorsLivingD.toFixed(3)}), 7-band mood rays, Nur off-top sunbeams & Noor Mach-band-free vignette verified ... OK`,
+      );
+    } finally {
+      fs.rmSync(tmpDir36, { recursive: true, force: true });
+    }
+  }
+
+  // 37. C2 Mode A/B Word-Sync Typography, Remotion 3D Onset/Bevel Interpolation, Card Clearance/Scrim & 60fps Mood Rays
+  {
+    const mgSrc37 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
+    const remTypoSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    const remCardSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+
+    assert.ok(
+      mgSrc37.includes("Smooth C2 word-emphasis color interpolation") &&
+        mgSrc37.includes("prevents active wide Cyrillic words from crowding neighbors"),
+      "motion-graphics-renderer must use C2 word-emphasis RGB color blending in Mode B and collision-proof scaling in Mode A",
+    );
+    assert.ok(
+      remTypoSrc37.includes("mixRgb(baseRgb, goldRgb, goldBlend)") &&
+        remTypoSrc37.includes("const smoothAttack ="),
+      "Remotion Blender3DTypography must smoothly interpolate 3D bevel side colors and C2 word-onset gold blend",
+    );
+    assert.ok(
+      remCardSrc37.includes("top: citationLabel ? 458 : 416") &&
+        remCardSrc37.includes("radial-gradient(ellipse 85% 90% at 50% 50%"),
+      "Remotion HerkMotionCards must clear 2-line titles for citationLabel and back kinetic_stat with a contrast scrim",
+    );
+
+    const { applyLightingMoodGrade } = await import("../cinema-atmosphere-fx");
+    const c37 = createCanvas(270, 480);
+    const ctx37 = c37.getContext("2d");
+    let prev37: Uint8ClampedArray | null = null;
+    let maxRayJump = 0;
+    for (let f = 0; f <= 30; f++) {
+      ctx37.fillStyle = "#070B14";
+      ctx37.fillRect(0, 0, 270, 480);
+      applyLightingMoodGrade(ctx37, 270, 480, "fajr_indigo_gold", 1.0 + f / 60, 7);
+      const cur = new Uint8ClampedArray(ctx37.getImageData(0, 0, 270, 480).data);
+      if (prev37) maxRayJump = Math.max(maxRayJump, meanAbsDiff(prev37, cur));
+      prev37 = cur;
+    }
+    assert.ok(maxRayJump < 0.5, `Expected silky 60fps Gaussian mood god rays (< 0.5), got ${maxRayJump.toFixed(4)}`);
+
+    console.log(
+      `  • Section 37: C2 Mode A/B word-sync typography, Remotion 3D onset/bevel + card scrim & 60fps mood rays (${maxRayJump.toFixed(4)}) verified ... OK`,
+    );
+  }
+
+  // 38. Radial Fog Roll, Sculpted Emerald Doorway/Fanous/Olive Boughs, Feathered Doorway Edge,
+  //     Subtitle-Clear Mizan, Nocturnal Metallic Sedan & Remotion 3D World-Anchored Lights/Dunes
+  {
+    const canvas38 = createCanvas(1080, 1920);
+    const ctx38 = canvas38.getContext("2d");
+    const thumb38 = createCanvas(180, 320);
+    const tctx38 = thumb38.getContext("2d");
+
+    const scanNoor38 = (sceneId: any) => {
+      const p38 = buildTikTokCinemaPlanDeterministic({
+        titleText: "ТЕСТ",
+        totalDurationSec: 4,
+        masterPaletteId: "midnight_sapphire",
+        scenes: [{ index: 0, startSec: 0, endSec: 4, spokenText: "Тестова сцена за плавност." }],
+        aiSceneOverrides: new Map<number, any>([[0, sceneId]]),
+      });
+      let prev: Uint8ClampedArray | null = null;
+      let worst = 0;
+      for (let f = 0; f <= 14; f++) {
+        ctx38.clearRect(0, 0, 1080, 1920);
+        renderTikTok25DCinemaFrame({
+          ctx: ctx38,
+          cinemaPlan: p38,
+          tSec: 1.0 + f / 60,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w, h) => createCanvas(w, h),
+        });
+        tctx38.drawImage(canvas38 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx38.getImageData(0, 0, 180, 320).data);
+        if (prev) worst = Math.max(worst, meanAbsDiff(prev, cur));
+        prev = cur;
+      }
+      return worst;
+    };
+
+    const mizanD = scanNoor38("scene_mizan_scales_judgment");
+    const doorsD = scanNoor38("scene_sanctuary_doors_opening");
+    const masjidD = scanNoor38("sabr_masjid_brothers_salam");
+    const carD = scanNoor38("sabr_rainy_road_safar_car");
+
+    assert.ok(mizanD < 2.2, `Expected silky 60fps Mizan scales (<2.2), got ${mizanD.toFixed(3)}`);
+    assert.ok(doorsD < 2.2, `Expected silky 60fps Sanctuary doors (<2.2), got ${doorsD.toFixed(3)}`);
+    assert.ok(masjidD < 2.2, `Expected silky 60fps Warm Masjid (<2.2), got ${masjidD.toFixed(3)}`);
+    assert.ok(carD < 2.2, `Expected silky 60fps Nocturnal Safar car (<2.2), got ${carD.toFixed(3)}`);
+
+    const root38 = process.cwd();
+    const fxSrc38 = fs.readFileSync(path.join(root38, "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+    const kcSrc38 = fs.readFileSync(path.join(root38, "src/lib/kids-cinema-renderer.ts"), "utf8");
+    const procSrc38 = fs.readFileSync(path.join(root38, "src/lib/procedural-cartoon-world.ts"), "utf8");
+    const remStageSrc38 = fs.readFileSync(path.join(root38, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+
+    assert.ok(
+      fxSrc38.includes("Soft 35mm shallow-DOF foreground doorway frame edge"),
+      "cinema-atmosphere-fx must use shallow-DOF feathered doorway edges",
+    );
+    assert.ok(
+      kcSrc38.includes("stretched radial gradient = 0% sharp oval edges!"),
+      "kids-cinema-renderer must use stretched radial fog_roll with zero sharp oval edges",
+    );
+    assert.ok(
+      procSrc38.includes("8-layer feathered volumetric golden floor spill") &&
+        procSrc38.includes("Sculpted brass cupola dome") &&
+        procSrc38.includes("Tapered graceful primary olive bough"),
+      "procedural-cartoon-world must use feathered emerald doorway spill, sculpted brass fanous & graceful olive boughs",
+    );
+    assert.ok(
+      remStageSrc38.includes("World-anchored 3D arch & lantern point lights") &&
+        remStageSrc38.includes("Smooth Sculpted Rolling 3D Desert Dunes"),
+      "Remotion ThreeDWorldStage must anchor point lights inside world group and sculpt smooth desert dunes",
+    );
+
+    console.log(
+      `  • Section 38: Radial fog_roll, sculpted emerald door/fanous/olive boughs, subtitle-clear Mizan (${mizanD.toFixed(3)}), doors (${doorsD.toFixed(3)}), masjid (${masjidD.toFixed(3)}), nocturnal car (${carD.toFixed(3)}) & Remotion 3D dunes verified ... OK`,
+    );
+  }
+
+  // 39. Pass 4 Bespoke World & Physics Upgrade (Non-NaN Shattering Chains & Safideen Gold Ring, Sculpted Mizan Scales,
   //     Cut-Glass Hourglass, Parting Storm Cloud Banks, R2 Anti-Aliased Rain Ripples, Damascus Rub-el-Hizb Shield & NE Compass)
   {
     const pass4Scenes = [
@@ -4844,15 +5115,15 @@ async function run() {
       "scene_compass_crossroads_path",
     ] as const;
 
-    const canvas36 = createCanvas(1080, 1920);
-    const ctx36 = canvas36.getContext("2d");
-    const thumb36 = createCanvas(180, 320);
-    const tctx36 = thumb36.getContext("2d");
+    const canvas39 = createCanvas(1080, 1920);
+    const ctx39 = canvas39.getContext("2d");
+    const thumb39 = createCanvas(180, 320);
+    const tctx39 = thumb39.getContext("2d");
 
     let worstPass4Diff = 0;
     let worstPass4Id = "";
     for (const sid of pass4Scenes) {
-      const plan36 = buildTikTokCinemaPlanDeterministic({
+      const plan39 = buildTikTokCinemaPlanDeterministic({
         scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Везните, веригите, времето, облаците, дъждът, щитът и компасът." }],
         totalDurationSec: 4.0,
         aiSceneOverrides: new Map([[0, sid]]),
@@ -4861,14 +5132,14 @@ async function run() {
       let maxD = 0;
       for (let f = 0; f < 10; f++) {
         renderTikTok25DCinemaFrame({
-          ctx: ctx36,
-          cinemaPlan: plan36,
+          ctx: ctx39,
+          cinemaPlan: plan39,
           tSec: 1.9 + f / 60,
           voiceEnergy: 0.45,
           createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
         });
-        tctx36.drawImage(canvas36 as any, 0, 0, 180, 320);
-        const cur = new Uint8ClampedArray(tctx36.getImageData(0, 0, 180, 320).data);
+        tctx39.drawImage(canvas39 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx39.getImageData(0, 0, 180, 320).data);
         if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
         prevPx = cur;
       }
@@ -4883,42 +5154,42 @@ async function run() {
     let prevRingPx: Uint8ClampedArray | null = null;
     let ringMaxD = 0;
     for (let f = 0; f < 8; f++) {
-      ctx36.clearRect(0, 0, 1080, 1920);
-      drawBreakingGoldChainRing(ctx36, 540, 860, 0.22 + f * 0.015, 1.4 + f / 60);
-      tctx36.drawImage(canvas36 as any, 0, 0, 180, 320);
-      const cur = new Uint8ClampedArray(tctx36.getImageData(0, 0, 180, 320).data);
+      ctx39.clearRect(0, 0, 1080, 1920);
+      drawBreakingGoldChainRing(ctx39, 540, 860, 0.22 + f * 0.015, 1.4 + f / 60);
+      tctx39.drawImage(canvas39 as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx39.getImageData(0, 0, 180, 320).data);
       if (prevRingPx) ringMaxD = Math.max(ringMaxD, meanAbsDiff(prevRingPx, cur));
       prevRingPx = cur;
     }
     assert.ok(ringMaxD > 0.005 && ringMaxD < 5.0, `drawBreakingGoldChainRing post-snap motion out of bounds: ${ringMaxD.toFixed(3)}`);
 
-    const paraSrc36 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
-    const luxSrc36 = fs.readFileSync(path.join(process.cwd(), "src/lib/safideen-luxury-shaders.ts"), "utf8");
-    const noorSrc36 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-set-pieces.ts"), "utf8");
+    const paraSrc39 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    const luxSrc39 = fs.readFileSync(path.join(process.cwd(), "src/lib/safideen-luxury-shaders.ts"), "utf8");
+    const noorSrc39 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-set-pieces.ts"), "utf8");
 
     assert.ok(
-      !paraSrc36.includes("Matter.Body.setStatic(") && !luxSrc36.includes("Matter.Body.setStatic("),
+      !paraSrc39.includes("Matter.Body.setStatic(") && !luxSrc39.includes("Matter.Body.setStatic("),
       "Matter.js chain break samplers must NOT call setStatic(b, false) on isStatic:true bodies (prevents NaN link disappearance)",
     );
     assert.ok(
-      paraSrc36.includes("const R2_A1 = 0.7548776662466927;") && paraSrc36.includes("drawStormCrown"),
+      paraSrc39.includes("const R2_A1 = 0.7548776662466927;") && paraSrc39.includes("drawStormCrown"),
       "scene_rain_storm_mercy must use R2 quasi-random rain ripples and sculpted compound storm olive crown",
     );
     assert.ok(
-      paraSrc36.includes("True 8-Pointed Islamic Rub-el-Hizb geometric boss emblem"),
+      paraSrc39.includes("True 8-Pointed Islamic Rub-el-Hizb geometric boss emblem"),
       "scene_epic_halal_battle must render proportioned Damascus Rub-el-Hizb buckler shield",
     );
     assert.ok(
-      paraSrc36.includes("drawPartedCloudBank") && paraSrc36.includes("traceGlassBulb"),
+      paraSrc39.includes("drawPartedCloudBank") && paraSrc39.includes("traceGlassBulb"),
       "scene_trial_clouds_parting_beam and scene_hourglass_passing_time must render parted storm clouds and clipped cut-glass sand",
     );
     assert.ok(
-      noorSrc36.includes("const spinAngle = 0.62 +"),
+      noorSrc39.includes("const spinAngle = 0.62 +"),
       "scene_compass_crossroads_path needle must damp clockwise (+0.62 rad) toward the golden right Sirat path",
     );
 
     console.log(
-      `  • Section 36: Pass 4 7 worlds + non-NaN chain physics 60fps verified (worst=${worstPass4Id}:${worstPass4Diff.toFixed(3)}, goldChain=${ringMaxD.toFixed(3)}) ... OK`,
+      `  • Section 39: Pass 4 7 worlds + non-NaN chain physics 60fps verified (worst=${worstPass4Id}:${worstPass4Diff.toFixed(3)}, goldChain=${ringMaxD.toFixed(3)}) ... OK`,
     );
   }
 

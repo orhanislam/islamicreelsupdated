@@ -3168,7 +3168,13 @@ function drawSabrVoidTrackedLine(
       : `rgb(255, ${Math.round(lerp(255, 250, em))}, ${Math.round(lerp(255, 228, em))})`;
 
     const wordCx = curX + wordWidths[i] * 0.5;
-    const wordScale = 1 + em * (0.036 + pulse * 0.018);
+    // Collision-proof horizontal scale bound: prevents active wide Cyrillic words from crowding neighbors!
+    const desiredBoost = 0.036 + pulse * 0.018;
+    const safeBoostCap =
+      tokens.length > 1
+        ? Math.min(desiredBoost, (spaceW * 0.40) / Math.max(32, wordWidths[i] * 0.5))
+        : desiredBoost;
+    const wordScale = 1 + em * safeBoostCap;
     const wordLiftY = -em * (1.6 + pulse * 1.0);
 
     ctx.save();
@@ -3444,6 +3450,16 @@ export function drawSabr2DTitleAndCaptions(
       if (alpha <= 0.005) {
         return;
       }
+      // Subtle feathered optical readability veil behind Mode B captions so bright dawn/sunbeam skies never wash out white text
+      ctx.save();
+      const capScrim = ctx.createRadialGradient(SABR_TEXT_CX, 382, 40, SABR_TEXT_CX, 382, 420);
+      capScrim.addColorStop(0, `rgba(6, 10, 18, ${(0.36 * alpha).toFixed(3)})`);
+      capScrim.addColorStop(0.55, `rgba(6, 10, 18, ${(0.16 * alpha).toFixed(3)})`);
+      capScrim.addColorStop(1, "rgba(6, 10, 18, 0)");
+      ctx.fillStyle = capScrim;
+      ctx.fillRect(SABR_TEXT_CX - 430, 190, 860, 380);
+      ctx.restore();
+
       const isSingleLine = lines.length === 1;
       const useKineticTilt = isSingleLine && Boolean(activeBeat.kineticEmphasis);
       const activeWordIdx = activeCue ? findActiveSubtitleWordIndex(activeCue.words, safeT) : -1;
@@ -3542,13 +3558,11 @@ export function drawSabr2DTitleAndCaptions(
             ? computeWordEmphasis01(wMeta, isActive, safeT, activeCue.words.length <= 1)
             : 0;
 
+          const em = clamp01(wordEmphasis);
+          // Smooth C2 word-emphasis color interpolation (0% 1-frame color snap at word onset/release!)
           const fillColor = isGoldWord
-            ? isActive
-              ? "#FFE082"
-              : "#F2B84B"
-            : isActive
-              ? "#FFF9E2"
-              : "#FFFFFF";
+            ? `rgb(${Math.round(lerp(242, 255, em))}, ${Math.round(lerp(184, 224, em))}, ${Math.round(lerp(75, 130, em))})`
+            : `rgb(255, ${Math.round(lerp(255, 249, em))}, ${Math.round(lerp(255, 226, em))})`;
 
           // Collision-proof horizontal scale bound: guarantees active wide words NEVER touch neighboring words!
           const desiredBoost = 0.040 + pulse * 0.020;

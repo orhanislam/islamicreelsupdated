@@ -3224,44 +3224,49 @@ function renderRemainingWorlds(
     }
     ctx.restore();
   } else if (sid === "scene_mizan_scales_judgment") {
-    // Monumental Sculpted Brass & Obsidian Mizan Scales on a Beveled Ceremonial Dais!
+    // Monumental Sculpted Brass & Obsidian Mizan Scales set on a subtitle-clear Beveled Ceremonial Dais (clears y >= 1310 captions!)
     const tilt = Math.sin(p * Math.PI * 1.4) * 0.16 * Math.exp(-p * 0.6) + 0.11 * rig.reveal01;
     ctx.save();
-    ctx.translate(cx, hy + 45);
+    // Anchor plinth cleanly above subtitle corridor (`y = hy - 34` keeps 2-tier dais strictly above y=1265!)
+    ctx.translate(cx, Math.min(hy - 34, 1188));
 
-    // Soft ambient occlusion ground shadow anchoring the ceremonial dais
-    const daisAo = ctx.createRadialGradient(0, 108, 40, 0, 108, 320);
-    daisAo.addColorStop(0, "rgba(0,0,0,0.68)");
-    daisAo.addColorStop(0.65, "rgba(0,0,0,0.28)");
-    daisAo.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = daisAo;
+    // Soft grounded ambient occlusion shadow pool under obsidian dais
+    ctx.save();
+    ctx.translate(0, 62);
+    ctx.scale(1, 0.22);
+    const daisAO = ctx.createRadialGradient(0, 0, 30, 0, 0, 265);
+    daisAO.addColorStop(0, "rgba(2, 5, 12, 0.70)");
+    daisAO.addColorStop(0.6, "rgba(2, 5, 12, 0.28)");
+    daisAO.addColorStop(1, "rgba(2, 5, 12, 0)");
+    ctx.fillStyle = daisAO;
     ctx.beginPath();
-    ctx.ellipse(0, 108, 320, 44, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, 265, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
-    // 3-Tiered Beveled Obsidian Marble & Inlaid Gold Ceremonial Dais Plinth
-    for (let st = 2; st >= 0; st--) {
-      const tw = 250 + st * 124;
-      const ty = st * 36;
-      const th = 38;
+    // Compact 2-Tiered Beveled Obsidian Marble & Inlaid Gold Ceremonial Dais cleanly above subtitles
+    for (let st = 1; st >= 0; st--) {
+      const tw = 246 + st * 114;
+      const ty = st * 28;
+      const th = 30;
       // Top beveled marble shelf
-      const topG = ctx.createLinearGradient(0, ty - 8, 0, ty + 6);
-      topG.addColorStop(0, oklchMix("#334155", pal.accentPrimary, 0.14));
+      const topG = ctx.createLinearGradient(0, ty - 7, 0, ty + 5);
+      topG.addColorStop(0, oklchMix("#334155", pal.accentPrimary, 0.16));
       topG.addColorStop(1, "#182132");
       ctx.fillStyle = topG;
       ctx.beginPath();
-      ctx.moveTo(-tw * 0.5 + 14, ty - 7);
-      ctx.lineTo(tw * 0.5 - 14, ty - 7);
+      ctx.moveTo(-tw * 0.5 + 12, ty - 6);
+      ctx.lineTo(tw * 0.5 - 12, ty - 6);
       ctx.lineTo(tw * 0.5, ty + 2);
       ctx.lineTo(-tw * 0.5, ty + 2);
       ctx.closePath();
       ctx.fill();
 
-      // Front vertical stone riser with horizontal cylindrical shading
+      // Front vertical obsidian marble riser with horizontal cylindrical shading
       const faceG = ctx.createLinearGradient(-tw * 0.5, ty, tw * 0.5, ty);
       faceG.addColorStop(0, "#080C15");
       faceG.addColorStop(0.25, oklchMix("#1E293B", "#0F172A", st * 0.25));
-      faceG.addColorStop(0.5, oklchMix("#273449", "#141D2E", st * 0.28));
+      faceG.addColorStop(0.5, oklchMix("#2A384F", "#141D2E", st * 0.28));
       faceG.addColorStop(0.75, oklchMix("#1E293B", "#0F172A", st * 0.25));
       faceG.addColorStop(1, "#060912");
       ctx.fillStyle = faceG;
@@ -3270,7 +3275,7 @@ function renderRemainingWorlds(
       // Gold inlaid bevel trim line along top edge
       const trimG = ctx.createLinearGradient(-tw * 0.5, ty, tw * 0.5, ty);
       trimG.addColorStop(0, "rgba(217,155,56,0.08)");
-      trimG.addColorStop(0.5, hexAlpha("#FDE68A", 0.55 - st * 0.1));
+      trimG.addColorStop(0.5, hexAlpha("#FDE68A", 0.58 - st * 0.12));
       trimG.addColorStop(1, "rgba(217,155,56,0.08)");
       ctx.strokeStyle = trimG;
       ctx.lineWidth = 1.8;
@@ -3281,7 +3286,7 @@ function renderRemainingWorlds(
     }
 
     // Turned Multi-Ring Sculpted Brass Base Pedestal
-    const baseG = ctx.createLinearGradient(-112, 0, 112, 0);
+    const baseG = ctx.createLinearGradient(-108, 0, 108, 0);
     baseG.addColorStop(0, "#5C2D0A");
     baseG.addColorStop(0.28, "#C98A2B");
     baseG.addColorStop(0.5, "#FFF4C2");
@@ -3289,13 +3294,13 @@ function renderRemainingWorlds(
     baseG.addColorStop(1, "#451A03");
     ctx.fillStyle = baseG;
     ctx.beginPath();
-    ctx.ellipse(0, 2, 108, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 1, 104, 20, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.ellipse(0, -10, 74, 15, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -10, 70, 14, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.ellipse(0, -24, 42, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -23, 40, 9.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Metallic Shaded Tapering Fluted Balance Column
@@ -3307,16 +3312,16 @@ function renderRemainingWorlds(
     colG.addColorStop(1, "#451A03");
     ctx.fillStyle = colG;
     ctx.beginPath();
-    ctx.moveTo(-18, -22);
-    ctx.lineTo(-12, -396);
-    ctx.lineTo(12, -396);
-    ctx.lineTo(18, -22);
+    ctx.moveTo(-18, -21);
+    ctx.lineTo(-12, -372);
+    ctx.lineTo(12, -372);
+    ctx.lineTo(18, -21);
     ctx.closePath();
     ctx.fill();
 
     // Turned brass decorative shaft collars
-    for (const cy of [-120, -255, -356]) {
-      const cw = cy === -356 ? 20 : 23;
+    for (const cy of [-114, -236, -334]) {
+      const cw = cy === -334 ? 20 : 23;
       ctx.fillStyle = colG;
       ctx.beginPath();
       ctx.ellipse(0, cy, cw, 7.5, 0, 0, Math.PI * 2);
@@ -3331,27 +3336,27 @@ function renderRemainingWorlds(
     // Ornate Islamic Finial Spire & Beveled Fulcrum Medallion
     ctx.fillStyle = colG;
     ctx.beginPath();
-    ctx.moveTo(0, -456);
-    ctx.quadraticCurveTo(14, -424, 16, -404);
-    ctx.lineTo(-16, -404);
-    ctx.quadraticCurveTo(-14, -424, 0, -456);
+    ctx.moveTo(0, -432);
+    ctx.quadraticCurveTo(14, -400, 16, -380);
+    ctx.lineTo(-16, -380);
+    ctx.quadraticCurveTo(-14, -400, 0, -432);
     ctx.closePath();
     ctx.fill();
 
-    const fulcG = ctx.createRadialGradient(-7, -396, 3, 0, -390, 27);
+    const fulcG = ctx.createRadialGradient(-7, -374, 3, 0, -368, 26);
     fulcG.addColorStop(0, "#FFFBEB");
     fulcG.addColorStop(0.48, "#EAB308");
     fulcG.addColorStop(1, "#78350F");
     ctx.fillStyle = fulcG;
     ctx.beginPath();
-    ctx.arc(0, -390, 25, 0, Math.PI * 2);
+    ctx.arc(0, -368, 24, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = hexAlpha("#FFFBEB", 0.72);
     ctx.lineWidth = 2.0;
     ctx.stroke();
 
     // Tilting Sculpted Tapered Crossbar & 3D Hammered-Brass Hanging Scale Pans
-    ctx.translate(0, -378);
+    ctx.translate(0, -356);
     ctx.rotate(tilt);
 
     // Tapered ornamental brass beam (thicker at fulcrum, gracefully flared scrolled ends)
@@ -3549,7 +3554,24 @@ function renderRemainingWorlds(
       ctx.fill();
       ctx.stroke();
 
-      // Decorative recessed cedar panels & brass ring pull when leaf is wide enough
+      // Luminous inner-edge golden bounce highlight facing the open sanctuary core
+      const bounceW = Math.min(22, doorW * 0.32);
+      const bounceG = ctx.createLinearGradient(edgeX, 0, edgeX + side * bounceW, 0);
+      bounceG.addColorStop(0, hexAlpha("#FFF4C2", 0.48 * open01));
+      bounceG.addColorStop(1, "rgba(255, 244, 194, 0)");
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(hingeX, gateY);
+      ctx.lineTo(hingeX, springY);
+      ctx.quadraticCurveTo(ctrlX, innerCtrlY + 8, edgeX, leafTopInnerY);
+      ctx.lineTo(edgeX, gateY);
+      ctx.closePath();
+      ctx.clip();
+      ctx.fillStyle = bounceG;
+      ctx.fillRect(side === -1 ? edgeX - bounceW : edgeX, innerApexY - 12, bounceW, gateH + 40);
+      ctx.restore();
+
+      // Decorative recessed cedar panels, 8-point brass rosette & ring pull when leaf is wide enough
       if (doorW > 52) {
         const inset = Math.min(16, doorW * 0.18);
         const pOuterX = hingeX - side * inset;
@@ -3566,6 +3588,20 @@ function renderRemainingWorlds(
         ctx.lineTo(pInnerX, gateY - gateH * 0.50);
         ctx.closePath();
         ctx.stroke();
+        // Carved 8-point brass medallion rosette centered in upper arched panel
+        const rSz = Math.min(16, pW * 0.36);
+        if (rSz > 6) {
+          const rCx = pMinX + pW * 0.5;
+          const rCy = gateY - gateH * 0.68;
+          ctx.save();
+          ctx.translate(rCx, rCy);
+          ctx.strokeStyle = hexAlpha("#FDE68A", 0.52);
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(-rSz * 0.65, -rSz * 0.65, rSz * 1.3, rSz * 1.3);
+          ctx.rotate(Math.PI / 4);
+          ctx.strokeRect(-rSz * 0.65, -rSz * 0.65, rSz * 1.3, rSz * 1.3);
+          ctx.restore();
+        }
         // Lower rectangular panel
         ctx.strokeRect(pMinX, gateY - gateH * 0.44, pW, gateH * 0.36);
         // Forged brass ring knocker
@@ -4414,33 +4450,48 @@ function drawForegroundCinemaFramingAndScrims(
 ) {
   const pal = beat.palette;
 
-  // Plane 6: Seamless feather-soft cinema edge vignette (ZERO hard curved seams!)
+  // Plane 6: Seamless 6-stop C2 smootherstep cinema edge vignette (ZERO Mach-band vertical stripes!)
   ctx.save();
-  const leftVig = ctx.createLinearGradient(0, 0, 125, 0);
-  leftVig.addColorStop(0, hexAlpha(pal.vignetteDark, 0.52));
-  leftVig.addColorStop(1, "rgba(0,0,0,0)");
+  const sideFeatherW = 195;
+  const sideStops: ReadonlyArray<readonly [number, number]> = [
+    [0.0, 0.44],
+    [0.18, 0.34],
+    [0.38, 0.21],
+    [0.58, 0.10],
+    [0.78, 0.032],
+    [1.0, 0.0],
+  ];
+  const leftVig = ctx.createLinearGradient(0, 0, sideFeatherW, 0);
+  for (const [pos, a] of sideStops) {
+    leftVig.addColorStop(pos, a > 0 ? hexAlpha(pal.vignetteDark, a) : "rgba(0,0,0,0)");
+  }
   ctx.fillStyle = leftVig;
-  ctx.fillRect(0, 0, 125, H);
+  ctx.fillRect(0, 0, sideFeatherW, H);
 
-  const rightVig = ctx.createLinearGradient(W, 0, W - 125, 0);
-  rightVig.addColorStop(0, hexAlpha(pal.vignetteDark, 0.52));
-  rightVig.addColorStop(1, "rgba(0,0,0,0)");
+  const rightVig = ctx.createLinearGradient(W, 0, W - sideFeatherW, 0);
+  for (const [pos, a] of sideStops) {
+    rightVig.addColorStop(pos, a > 0 ? hexAlpha(pal.vignetteDark, a) : "rgba(0,0,0,0)");
+  }
   ctx.fillStyle = rightVig;
-  ctx.fillRect(W - 125, 0, 125, H);
+  ctx.fillRect(W - sideFeatherW, 0, sideFeatherW, H);
 
-  // Top Title Readability Scrim (`y = 0..455`) & Bottom Karaoke Subtitle Scrim (`y = 1285..1920`)
-  const topScrim = ctx.createLinearGradient(0, 0, 0, 455);
-  topScrim.addColorStop(0, hexAlpha(pal.vignetteDark, 0.78));
-  topScrim.addColorStop(0.65, hexAlpha(pal.vignetteDark, 0.34));
-  topScrim.addColorStop(1, "rgba(0,0,0,0)");
+  // Top Title Readability Scrim (`y = 0..475`) with smooth C2 falloff (zero horizontal band line)
+  const topScrim = ctx.createLinearGradient(0, 0, 0, 475);
+  topScrim.addColorStop(0.0, hexAlpha(pal.vignetteDark, 0.78));
+  topScrim.addColorStop(0.28, hexAlpha(pal.vignetteDark, 0.56));
+  topScrim.addColorStop(0.56, hexAlpha(pal.vignetteDark, 0.28));
+  topScrim.addColorStop(0.80, hexAlpha(pal.vignetteDark, 0.08));
+  topScrim.addColorStop(1.0, "rgba(0,0,0,0)");
   ctx.fillStyle = topScrim;
-  ctx.fillRect(0, 0, W, 455);
+  ctx.fillRect(0, 0, W, 475);
 
-  // Bottom Karaoke Subtitle Scrim (`y = 1310..1920`, preserves mirror floor reflections at `y = 1150..1300`!)
+  // Bottom Karaoke Subtitle Scrim (`y = 1300..1920`, preserves mirror floor reflections at `y = 1150..1300`!)
   const botScrim = ctx.createLinearGradient(0, 1300, 0, H);
-  botScrim.addColorStop(0, "rgba(0,0,0,0)");
-  botScrim.addColorStop(0.28, hexAlpha(pal.vignetteDark, 0.45));
-  botScrim.addColorStop(1, hexAlpha(pal.vignetteDark, 0.88));
+  botScrim.addColorStop(0.0, "rgba(0,0,0,0)");
+  botScrim.addColorStop(0.18, hexAlpha(pal.vignetteDark, 0.16));
+  botScrim.addColorStop(0.42, hexAlpha(pal.vignetteDark, 0.48));
+  botScrim.addColorStop(0.72, hexAlpha(pal.vignetteDark, 0.74));
+  botScrim.addColorStop(1.0, hexAlpha(pal.vignetteDark, 0.88));
   ctx.fillStyle = botScrim;
   ctx.fillRect(0, 1300, W, H - 1300);
   ctx.restore();
