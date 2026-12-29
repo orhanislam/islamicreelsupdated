@@ -21,7 +21,11 @@ import {
 import { cueEnvelope } from "./noor-cue-engine";
 import { isNoor90SetPiece, renderNoorSetPiece } from "./noor-set-pieces";
 import { planShotFraming } from "./noor-shot-grammar";
-import { pickTransitionKind, renderShotTransition } from "./noor-transitions";
+import {
+  pickTransitionKind,
+  renderShotTransition,
+  resolveNoorTransitionDurationSec,
+} from "./noor-transitions";
 import {
   drawBreakingGoldChainRing,
   drawCrackingGoldSpeechBubble,
@@ -5625,13 +5629,16 @@ export function renderTikTok25DCinemaFrame(params: {
   const activeBeat = beats[activeIdx];
   const prevBeat = activeIdx > 0 ? beats[activeIdx - 1] : undefined;
   const activeShotStart = activeBeat.shotStartSec ?? activeBeat.startSec;
+  const activeShotEnd = activeBeat.shotEndSec ?? activeBeat.endSec;
+  const activeShotDur = Math.max(0.5, activeShotEnd - activeShotStart);
   const localT = Math.max(0, tSec - activeShotStart);
-  const transitionSec = 0.45;
   const isNewShot =
     prevBeat !== undefined &&
     (prevBeat.shotIndex !== undefined && activeBeat.shotIndex !== undefined
       ? prevBeat.shotIndex !== activeBeat.shotIndex
       : prevBeat.sceneId !== activeBeat.sceneId);
+  const tKind = isNewShot && prevBeat ? pickTransitionKind(prevBeat, activeBeat) : "crossfade";
+  const transitionSec = resolveNoorTransitionDurationSec(tKind, activeShotDur);
 
   if (
     isNewShot &&
@@ -5647,7 +5654,6 @@ export function renderTikTok25DCinemaFrame(params: {
     offCtx.clearRect(0, 0, W, H);
     renderSingleBeatWorld(offCtx, activeBeat, tSec, voiceEnergy);
 
-    const tKind = pickTransitionKind(prevBeat, activeBeat);
     renderShotTransition({
       ctx,
       offCanvas: sharedCrossfadeCanvas,

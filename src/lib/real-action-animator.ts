@@ -60,9 +60,11 @@ export type RealActionId =
   | "knock_mercy_gate"
   | "share_water_charity"
   | "bow_shukr_gratitude"
+  | "share_brother_burden"
+  | "light_fajr_lantern_path"
   | "shelter_tender_sapling"
   | "clear_straight_waymarker"
-  // 16 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
+  // 15 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
   | "symbolic_storm_to_sunlight"
   | "symbolic_open_book_revelation"
   | "symbolic_unlock_sanctuary_gate"
@@ -77,6 +79,7 @@ export type RealActionId =
   | "symbolic_lantern_constellation"
   | "symbolic_well_living_water"
   | "symbolic_fountain_mercy"
+  | "symbolic_mihrab_dawn_bloom"
   | "symbolic_olive_oil_lamp_ignite"
   | "symbolic_amanah_cedar_chest";
 
@@ -95,6 +98,7 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_fountain_mercy",
   "symbolic_lantern_constellation",
   "symbolic_well_living_water",
+  "symbolic_mihrab_dawn_bloom",
   "symbolic_olive_oil_lamp_ignite",
   "symbolic_amanah_cedar_chest",
 ];
@@ -130,6 +134,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "knock_mercy_gate",
   "share_water_charity",
   "bow_shukr_gratitude",
+  "share_brother_burden",
+  "light_fajr_lantern_path",
   "shelter_tender_sapling",
   "clear_straight_waymarker",
 ];
@@ -179,10 +185,13 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   symbolic_fountain_mercy: "Начало: мраморният шадраван на милостта стои в тишина -> Край: кристални дъги чиста вода бликват в концентрични вълни на благодат",
   share_water_charity: "Начало: вярващият пристъпва с медна стомна към жадния пътник -> Край: налива чиста вода и бликва барака на милостта",
   bow_shukr_gratitude: "Начало: поставя ръце на сърцето в благодарност (шукр) -> Край: спуска се смирено под изгряващи лъчи светлина",
-  shelter_tender_sapling: "Начало: коленичи до огъната от вятъра маслинова фиданка -> Край: укрепва я с две ръце и тя израства в сияйна корона",
-  clear_straight_waymarker: "Начало: навежда се към затрупан от пясък пътепоказател -> Край: разчиства пясъка и правият път засиява напред",
   symbolic_lantern_constellation: "Начало: тъмна каменна колонада под звездната нощ -> Край: месинговите фенери пламват един след друг в сияйна редица",
   symbolic_well_living_water: "Начало: древен пустинен кладенец в тишина -> Край: ведрото издига кристална вода и земята разцъфтява",
+  share_brother_burden: "Начало: братът е приведен под тежко изпитание -> Край: втори брат пристъпва, споделя тежестта и двамата се изправят в златна светлина",
+  light_fajr_lantern_path: "Начало: вярващият застава пред угасналия дворен фенер -> Край: запалва месинговия фенер и лъч зора осветява целия път",
+  symbolic_mihrab_dawn_bloom: "Начало: резбованият каменен михраб стои в предутринен покой -> Край: златни лъчи на зората разцъфват през арката в сияйна мраморна светлина",
+  shelter_tender_sapling: "Начало: коленичи до огъната от вятъра маслинова фиданка -> Край: укрепва я с две ръце и тя израства в сияйна корона",
+  clear_straight_waymarker: "Начало: навежда се към затрупан от пясък пътепоказател -> Край: разчиства пясъка и правият път засиява напред",
   symbolic_olive_oil_lamp_ignite: "Начало: глинена стомна налива златно маслиново масло -> Край: кандилът пламва и изпълва арката с топла светлина",
   symbolic_amanah_cedar_chest: "Начало: кедров сандък на аманета стои отворен -> Край: капакът се затваря и златната ключалка засиява в честност",
 };
@@ -271,7 +280,7 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
     case "wake_fajr_dawn":
     case "tadabbur_starry_sky":
     case "carry_lantern_darkness":
-      return "symbolic_olive_oil_lamp_ignite";
+      return "symbolic_hourglass_and_dawn";
     case "perform_wudu_wash":
       return "symbolic_fountain_mercy";
     case "knock_mercy_gate":
@@ -280,6 +289,9 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
       return "symbolic_well_living_water";
     case "bow_shukr_gratitude":
       return "symbolic_storm_to_sunlight";
+    case "light_fajr_lantern_path":
+      return "symbolic_mihrab_dawn_bloom";
+    case "share_brother_burden":
     case "carry_burden_to_relief":
     case "raise_hands_dua":
     case "purify_heart_clarity":
@@ -333,7 +345,11 @@ export function resolveRealActionForScene(params: {
   // 2. Rich semantic verb & concept matcher (ordered from most concrete physical verbs -> broader themes)
   let matched: RealActionId | null = null;
 
-  if (/(укреп.*фиданк|пази.*фиданк|заслон.*вятър|shelter.*sapling)/i.test(txt)) {
+  if (/(сподели.*тежест|подкрепи.*брат|помогни.*товар|облекчи.*грижа.*брат|share.*burden)/i.test(txt)) {
+    matched = "share_brother_burden";
+  } else if (/(запали.*фенер|фаджр.*фенер|освети.*пътеката|дворен.*фенер|light.*fajr.*lantern)/i.test(txt)) {
+    matched = "light_fajr_lantern_path";
+  } else if (/(укреп.*фиданк|пази.*фиданк|заслон.*вятър|shelter.*sapling)/i.test(txt)) {
     matched = "shelter_tender_sapling";
   } else if (/(пътепоказат|изчист.*пясък|камък.*път|clear.*waymarker)/i.test(txt)) {
     matched = "clear_straight_waymarker";
@@ -5304,6 +5320,268 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       break;
     }
 
+    case "share_brother_burden": {
+      const approachP = smoothstep(clamp01(p / 0.36));
+      const liftP = smoothstep(clamp01((p - 0.34) / 0.36));
+      const reliefP = smoothstep(clamp01((p - 0.66) / 0.32));
+
+      const leftX = cx - 82;
+      const rightX = lerp(cx + 168, cx + 82, approachP);
+
+      // Soft 3-layer Gaussian feathered brotherhood skylight descending cleanly from off-top
+      for (let li = 0; li < 3; li++) {
+        const wMul = 1.65 - li * 0.35;
+        const aMul = 0.28 + li * 0.24;
+        drawVolumetricRay(
+          ctx,
+          cx,
+          -40,
+          cx,
+          groundY,
+          (86 + reliefP * 105) * wMul,
+          (195 + reliefP * 210) * wMul,
+          pal,
+          (0.08 + reliefP * 0.20) * aMul * sceneAlpha,
+        );
+      }
+
+      const stoneAlpha = 1 - smoothstep(clamp01((p - 0.58) / 0.24));
+      if (stoneAlpha > 0.02) {
+        const stoneY = groundY - 46 - liftP * 58;
+        ctx.save();
+        ctx.globalAlpha = stoneAlpha * sceneAlpha;
+        const sg = ctx.createRadialGradient(cx - 8, stoneY - 10, 6, cx, stoneY, 38);
+        sg.addColorStop(0, "#64748B");
+        sg.addColorStop(0.55, "#334155");
+        sg.addColorStop(1, "#0F172A");
+        ctx.fillStyle = sg;
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(cx, stoneY, 38, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const stoopPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 12,
+        torsoLean: 0.32,
+        headTilt: 0.26,
+        lShoulder: 0.45,
+        lElbow: 0.84,
+        rShoulder: 0.52,
+        rElbow: 0.80,
+      };
+      const liftPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4,
+        torsoLean: 0.14,
+        headTilt: 0.06,
+        lShoulder: 0.68,
+        lElbow: 0.52,
+        rShoulder: 0.78,
+        rElbow: 0.48,
+      };
+      const leftRig =
+        p < 0.36
+          ? stoopPose
+          : p < 0.68
+            ? blendPoseRig(stoopPose, liftPose, smoothstep(clamp01((p - 0.36) / 0.30)))
+            : blendPoseRig(liftPose, POSE_HEART_HANDS, reliefP);
+
+      const rightWalkRig = buildWalkPoseRig(localT * 1.85, { speed: 1 });
+      const rightRig =
+        p < 0.38
+          ? blendPoseRig(rightWalkRig, liftPose, smoothstep(clamp01((p - 0.24) / 0.14)))
+          : p < 0.68
+            ? liftPose
+            : blendPoseRig(liftPose, POSE_HEART_HANDS, reliefP);
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: leftX,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig: leftRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+      drawArticulatedKinematicsPerson(ctx, {
+        x: rightX,
+        groundY,
+        scale: 1.04,
+        facing: -1,
+        rig: rightRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      drawSoftGlow(ctx, cx, groundY - 125, 58 + reliefP * 88, pal, (0.20 + reliefP * 0.54) * sceneAlpha);
+      drawFloorRipples(ctx, cx, groundY, 225 * reliefP, 3, localT, pal, 0.54 * reliefP * sceneAlpha);
+      break;
+    }
+
+    case "light_fajr_lantern_path": {
+      const reachP = smoothstep(clamp01(p / 0.38));
+      const igniteP = smoothstep(clamp01((p - 0.36) / 0.44));
+      const postX = cx + 104;
+      const lanternY = groundY - 196;
+      const actorX = lerp(cx - 88, cx - 18, reachP);
+
+      if (igniteP > 0.02) {
+        drawVolumetricRay(
+          ctx,
+          postX,
+          lanternY,
+          cx - 70,
+          groundY + 12,
+          36 + igniteP * 76,
+          160 + igniteP * 210,
+          pal,
+          (0.18 + igniteP * 0.36) * sceneAlpha,
+        );
+      }
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      const postG = ctx.createLinearGradient(postX - 10, lanternY, postX + 10, groundY);
+      postG.addColorStop(0, "#EAB308");
+      postG.addColorStop(0.5, "#B45309");
+      postG.addColorStop(1, "#451A03");
+      ctx.fillStyle = postG;
+      drawRoundedRect(ctx, postX - 6, lanternY + 26, 12, groundY - (lanternY + 26), 4);
+      ctx.fill();
+      drawRoundedRect(ctx, postX - 24, groundY - 16, 48, 16, 5);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(255, 228, 132, ${(0.28 + igniteP * 0.68).toFixed(3)})`;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.8;
+      drawRoundedRect(ctx, postX - 19, lanternY - 24, 38, 48, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      if (igniteP > 0.05) {
+        const flicker = 0.92 + 0.08 * Math.sin(localT * 5.2);
+        ctx.fillStyle = "#FFFDF4";
+        ctx.beginPath();
+        ctx.ellipse(postX, lanternY + 2, 5.5 * igniteP * flicker, 11.5 * igniteP * flicker, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      const lightPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.14,
+        headTilt: -0.10,
+        lShoulder: 0.34,
+        lElbow: 0.62,
+        rShoulder: 1.18,
+        rElbow: 0.34,
+      };
+      const admirePose: PoseRig = {
+        ...POSE_HEART_HANDS,
+        torsoLean: -0.04,
+        headTilt: -0.16,
+      };
+      const walkRig = buildWalkPoseRig(localT * 1.75, { speed: 1 });
+      const baseRig =
+        p < 0.36
+          ? blendPoseRig(walkRig, lightPose, smoothstep(clamp01((p - 0.18) / 0.18)))
+          : p < 0.70
+            ? lightPose
+            : blendPoseRig(lightPose, admirePose, smoothstep(clamp01((p - 0.70) / 0.26)));
+
+      drawArticulatedKinematicsPerson(ctx, {
+        x: actorX,
+        groundY,
+        scale: 1.06,
+        facing: 1,
+        rig: baseRig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      drawSoftGlow(ctx, postX, lanternY, 46 + igniteP * 92, pal, (0.24 + igniteP * 0.62) * sceneAlpha);
+      drawFloorRipples(ctx, postX, groundY, 210 * igniteP, 3, localT, pal, 0.50 * igniteP * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_mihrab_dawn_bloom": {
+      const bloomP = smoothstep(clamp01(p / 0.58));
+      const archW = 240;
+      const archH = 340;
+      const archTopY = groundY - archH;
+
+      for (let r = -1; r <= 1; r++) {
+        drawVolumetricRay(
+          ctx,
+          cx + r * 36,
+          archTopY + 52,
+          cx + r * 145,
+          groundY + 14,
+          48 + bloomP * 44,
+          125 + bloomP * 110,
+          pal,
+          (0.12 + bloomP * 0.22) * (r === 0 ? 1.15 : 0.78) * sceneAlpha,
+        );
+      }
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      const nicheG = ctx.createLinearGradient(cx, archTopY, cx, groundY);
+      nicheG.addColorStop(0, `rgba(255, 246, 206, ${(0.22 + bloomP * 0.64).toFixed(3)})`);
+      nicheG.addColorStop(0.55, `rgba(245, 198, 92, ${(0.14 + bloomP * 0.42).toFixed(3)})`);
+      nicheG.addColorStop(1, "rgba(217, 119, 6, 0.08)");
+      ctx.fillStyle = nicheG;
+      ctx.beginPath();
+      ctx.moveTo(cx - archW * 0.5, groundY);
+      ctx.lineTo(cx - archW * 0.5, archTopY + 128);
+      ctx.quadraticCurveTo(cx - archW * 0.46, archTopY + 26, cx, archTopY);
+      ctx.quadraticCurveTo(cx + archW * 0.46, archTopY + 26, cx + archW * 0.5, archTopY + 128);
+      ctx.lineTo(cx + archW * 0.5, groundY);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 4.2;
+      ctx.stroke();
+
+      const swing = Math.sin(localT * 1.35) * 6;
+      const lanX = cx + swing;
+      const lanY = archTopY + 124;
+      ctx.strokeStyle = "#F5C253";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, archTopY + 14);
+      ctx.lineTo(lanX, lanY - 22);
+      ctx.stroke();
+      ctx.fillStyle = "#FEF08A";
+      drawRoundedRect(ctx, lanX - 15, lanY - 22, 30, 38, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      for (let i = 0; i < 8; i++) {
+        const u = (((localT * 0.36 + i * 0.125) % 1) + 1) % 1;
+        const env = Math.sin(u * Math.PI);
+        const mx = cx + Math.sin(localT * 0.9 + i * 1.7) * (archW * 0.36);
+        const my = groundY - 20 - u * (archH - 60);
+        ctx.fillStyle = `rgba(255, 248, 212, ${(0.76 * env * env * bloomP).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.4 + (i % 3) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      drawSoftGlow(ctx, cx, archTopY + 124, 66 + bloomP * 76, pal, (0.30 + bloomP * 0.48) * sceneAlpha);
+      drawFloorRipples(ctx, cx, groundY, 265 * bloomP, 4, localT, pal, 0.56 * bloomP * sceneAlpha);
+      break;
+    }
     case "shelter_tender_sapling": {
       const crouchP = smoothstep(clamp01(p / 0.34));
       const riseP = smoothstep(clamp01((p - 0.68) / 0.30));

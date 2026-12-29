@@ -312,6 +312,41 @@ export function drawAmbientAtmosphere(
     ctx.fillRect(rx0, ry0, rx1 - rx0, ry1 - ry0);
   }
 
+  // c2) Subtle C∞ feathered volumetric atmospheric light shafts tied to beat.lightSource & voiceEnergy
+  const shaftIntensity =
+    (style === "interior_warm" ? 0.042 : style === "safi_gold" ? 0.048 : 0.036) *
+    (0.84 + 0.16 * Math.sin(tSec * 0.72 + (seedBase % 17)) + 0.22 * clamp01(voiceEnergy));
+  if (shaftIntensity > 0.005) {
+    const shaftCol = style === "nature" ? pal.celestialCore : "#FFE8B0";
+    const tiltDir = lx < W * 0.5 ? 1 : -1;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let sIdx = 0; sIdx < 3; sIdx++) {
+      const spreadX = (sIdx - 1) * 105;
+      const sx0 = lx + spreadX * 0.35;
+      const sy0 = Math.max(-40, ly - 20);
+      const sx1 = sx0 + tiltDir * (145 + sIdx * 36) + spreadX;
+      const sy1 = Math.min(H - 120, hy + 260);
+      const halfTop = 28 + sIdx * 10;
+      const halfBot = 95 + sIdx * 24;
+      const sway = Math.sin(tSec * 0.55 + sIdx * 1.65) * 14;
+      const sg = ctx.createLinearGradient(sx0, sy0, sx1 + sway, sy1);
+      sg.addColorStop(0, "rgba(0,0,0,0)");
+      sg.addColorStop(0.18, hexAlpha(shaftCol, shaftIntensity * (1 - sIdx * 0.16)));
+      sg.addColorStop(0.62, hexAlpha(shaftCol, shaftIntensity * 0.45 * (1 - sIdx * 0.16)));
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.moveTo(sx0 - halfTop, sy0);
+      ctx.lineTo(sx0 + halfTop, sy0);
+      ctx.lineTo(sx1 + sway + halfBot, sy1);
+      ctx.lineTo(sx1 + sway - halfBot, sy1);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // d) Foreground depth plane (`nature` only, bottom outer corners strictly outside center band [170..910])
   if (style === "nature") {
     const cornerShape = getCornerShapeKind(beat.sceneId);

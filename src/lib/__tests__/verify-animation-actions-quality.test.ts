@@ -130,6 +130,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "offer_water_cup", "arrange_mosque_sandals", "plant_beacon_lantern",
   "open_mashrabiya_shutter", "pour_zamzam_cup", "trim_olive_branch",
   "sketch_geometric_star", "polish_brass_astrolabe", "step_across_threshold",
+  "unfasten_travel_cloak", "roll_out_scroll_map", "raise_crescent_beacon",
+  "cradle_healing_bowl", "place_stone_milestone", "walk_lantern_procession",
   "share_water_traveler", "guide_elder_across_bridge", "light_oil_candle_study",
   "plant_date_palm_seed", "read_hanging_wall_scroll", "dust_off_mosque_threshold",
   "pour_olive_oil_lamp", "gather_harvest_figs", "shelter_sapling_from_wind",
@@ -5711,8 +5713,8 @@ async function run() {
       "Всеки малък жест с чисто намерение натежава на везната Мизан в Съдния ден. Затова започни още днес и не отлагай доброто.";
     const denseSabrPlan = buildSabr2DStoryPlan({ scriptText: denseScript, totalDurationSec: 65 });
     assert.ok(
-      denseSabrPlan.beats.length >= 25 && denseSabrPlan.beats.length <= 32,
-      `Expected denser Sabr 2D pacing (25..32 beats for 65s script), got ${denseSabrPlan.beats.length}`,
+      denseSabrPlan.beats.length >= 25 && denseSabrPlan.beats.length <= 36,
+      `Expected denser Sabr 2D pacing (25..36 beats for 65s script), got ${denseSabrPlan.beats.length}`,
     );
     const denseNoorPlan = buildTikTokCinemaPlanDeterministic({
       scenes: [
@@ -5736,21 +5738,21 @@ async function run() {
     );
   }
 
-  // 44. Pass 6: 6 New Multi-Stage Sabr 2D Actions, 3 New Character Choreographies, 22-Frame Transitions, Higher Beat Density & Gold Word-Sync Underline
+  // 44. Pass 6: 6 New Multi-Stage Sabr 2D Actions, 3 New Character Choreographies, 25-Frame Transitions, Higher Beat Density & Gold Word-Sync Underline
   {
     const { resolveTransitionDurationSec } = await import("../sabr-2d-worlds");
     const { renderSabrSafiChoreography } = await import("../sabr-stories-character-rig");
     const { buildSabr2DStoryPlan } = await import("../sabr-2d-director");
 
-    // 43a. Adaptive transition duration yields 21-22 intermediate frames at 60fps and safely clamps short beats
-    assert.equal(resolveTransitionDurationSec("pointed_mihrab_arch_iris", 3.0), 0.36);
-    assert.equal(resolveTransitionDurationSec("dip_black", 3.0), 0.35);
-    assert.equal(resolveTransitionDurationSec("whip_slide", 3.0), 0.28);
-    assert.ok(resolveTransitionDurationSec("dissolve", 1.0) <= 0.241);
+    // 44a. Adaptive transition duration yields 23-25 intermediate frames at 60fps and safely clamps short beats
+    assert.equal(resolveTransitionDurationSec("pointed_mihrab_arch_iris", 3.0), 0.42);
+    assert.equal(resolveTransitionDurationSec("dip_black", 3.0), 0.38);
+    assert.equal(resolveTransitionDurationSec("whip_slide", 3.0), 0.30);
+    assert.ok(resolveTransitionDurationSec("dissolve", 1.0) <= 0.261);
 
-    // 43b. Higher beat density: 80s rich script produces > 24 beats (up to 32)
+    // 44b. Higher beat density: 80s rich script produces > 28 beats (up to 36)
     const longScript80s = Array.from(
-      { length: 34 },
+      { length: 38 },
       (_, idx) => `Искреното сърце намира светлина и търпение в стъпка ${idx + 1}.`,
     ).join(" ");
     const densePlan = buildSabr2DStoryPlan({
@@ -5759,11 +5761,11 @@ async function run() {
       titleText: "Търпение и светлина",
     });
     assert.ok(
-      densePlan.beats.length >= 26 && densePlan.beats.length <= 32,
-      `Expected denser 80s beat count in [26..32], got ${densePlan.beats.length}`,
+      densePlan.beats.length >= 28 && densePlan.beats.length <= 36,
+      `Expected denser 80s beat count in [28..36], got ${densePlan.beats.length}`,
     );
 
-    // 43c. 60fps full-stage canvas continuity for all 6 new Sabr 2D actions + props (cel_outlined + void_glow)
+    // 44c. 60fps full-stage canvas continuity for all 6 Pass 6 Sabr 2D actions + props (cel_outlined + void_glow)
     const c43 = createCanvas(270, 480);
     const ctx43 = c43.getContext("2d");
     const newActions43 = [
@@ -5823,7 +5825,7 @@ async function run() {
       }
     }
 
-    // 43d. 60fps real canvas pixel continuity for all 3 new Sabr Stories character rig choreographies
+    // 44d. 60fps real canvas pixel continuity for all 3 Pass 6 Sabr Stories character rig choreographies
     const newChoreos43: ActorChoreographyId[] = [
       "open_lattice_to_dawn",
       "pour_hospitality_ewer",
@@ -5868,15 +5870,227 @@ async function run() {
       );
     }
 
-    // 43e. Verify Mode B golden word-sync underline present & silky C2 at 60fps
+    // 44e. Verify Mode B golden word-sync underline present & silky C2 at 60fps
     const mgSrc43 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
     assert.ok(
-      mgSrc43.includes("Whisper-crisp C2-eased tapered golden sync underline beneath active spoken word"),
+      mgSrc43.includes("Whisper-crisp C2-eased tapered golden sync underline"),
       "motion-graphics-renderer must include C2 tapered golden sync underline under active Mode B spoken words",
     );
 
     console.log(
-      `  • Section 44: Pass 6 — 6 new Sabr 2D actions (${worstAct43Id}:${worstAct43.toFixed(3)}), 3 new choreographies (${worstChoreo43Id}:${worstChoreo43.toFixed(3)}), 22-frame transitions & ${densePlan.beats.length}-beat density verified ... OK`,
+      `  • Section 44: Pass 6 — 6 Sabr 2D actions (${worstAct43Id}:${worstAct43.toFixed(3)}), 3 choreographies (${worstChoreo43Id}:${worstChoreo43.toFixed(3)}), 25-frame transitions & ${densePlan.beats.length}-beat density verified ... OK`,
+    );
+  }
+
+  // 45. Pass 7: +6 Sabr 2D Actions (72 total), +4 Noor Choreographies (33 total), +3 Real-Action Scenes (43 total), Mihrab Arch Iris & Golden Veil Transitions + 31-Frame Adaptive Noor Duration
+  {
+    const { resolveNoorTransitionDurationSec } = await import("../noor-transitions");
+    const { renderSabrSafiChoreography } = await import("../sabr-stories-character-rig");
+
+    // 45a. Adaptive 28-32 frame Noor transition duration resolver
+    assert.equal(resolveNoorTransitionDurationSec("mihrab_arch_iris", 3.0), 0.52);
+    assert.equal(resolveNoorTransitionDurationSec("golden_veil_dissolve", 3.0), 0.52);
+    assert.equal(resolveNoorTransitionDurationSec("light_match_cut", 3.0), 0.50);
+    assert.ok(resolveNoorTransitionDurationSec("mihrab_arch_iris", 1.2) <= 0.34);
+
+    // 45b. 60fps full-stage canvas continuity for all 6 new Pass 7 Sabr 2D actions + props (cel_outlined + void_glow)
+    const c45 = createCanvas(270, 480);
+    const ctx45 = c45.getContext("2d");
+    const newActions45 = [
+      { action: "unfasten_travel_cloak", prop: "dusty_travel_cloak", worldId: "sabr_night_room" },
+      { action: "roll_out_scroll_map", prop: "brass_scroll_table", worldId: "sabr_scales_crossroads" },
+      { action: "raise_crescent_beacon", prop: "crescent_lantern_staff", worldId: "sabr_mosque_courtyard" },
+      { action: "cradle_healing_bowl", prop: "copper_herbal_bowl", worldId: "sabr_night_room" },
+      { action: "place_stone_milestone", prop: "carved_waystone_pillar", worldId: "sabr_mountain_ascent" },
+      { action: "walk_lantern_procession", prop: "swinging_brass_fanous", worldId: "sabr_desert_lantern" },
+    ] as const;
+
+    let worstAct45 = 0;
+    let worstAct45Id = "";
+    for (const item of newActions45) {
+      for (const renderStyle of ["cel_outlined", "void_glow"] as const) {
+        const plan45: Sabr2DStoryPlan = {
+          version: "sabr_2d_v1",
+          totalDurationSec: 3.6,
+          primaryTheme: "sabr",
+          beats: [
+            {
+              beatIndex: 0,
+              startSec: 0,
+              endSec: 3.6,
+              spokenText: "Светлина и напътствие",
+              worldId: renderStyle === "void_glow" ? "sabr_void_stage" : item.worldId,
+              renderStyle,
+              action: item.action,
+              prop: item.prop,
+              kufiColor: "gold",
+              cameraMove: "steady_contemplate",
+              transition: "cut",
+              weather: "glow_motes",
+            },
+          ],
+        };
+        let prevPx: Uint8ClampedArray | null = null;
+        let maxD = 0;
+        for (let f = 0; f <= 14; f++) {
+          ctx45.setTransform(1, 0, 0, 1, 0, 0);
+          ctx45.save();
+          ctx45.setTransform(0.25, 0, 0, 0.25, 0, 0);
+          renderSabr2DWorldFrame(ctx45, plan45, 1.55 + f / 60, 0.55, (w: number, h: number) => createCanvas(w, h), undefined, undefined, 0.65);
+          ctx45.restore();
+          const cur = new Uint8ClampedArray(ctx45.getImageData(0, 0, 270, 480).data);
+          if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+          prevPx = cur;
+        }
+        if (maxD > worstAct45) {
+          worstAct45 = maxD;
+          worstAct45Id = `${item.action}:${renderStyle}`;
+        }
+        assert.ok(
+          maxD > 0.002 && maxD < 2.2,
+          `Pass 7 Sabr 2D action ${item.action} (${renderStyle}) 60fps continuity out of bounds: ${maxD.toFixed(3)}`,
+        );
+      }
+    }
+
+    // 45c. 60fps canvas continuity for all 4 new Pass 7 Noor Cinema character rig choreographies
+    const newChoreos45: ActorChoreographyId[] = [
+      "plant_olive_nurture",
+      "unroll_mushaf_sanctuary",
+      "two_brothers_lift_burden",
+      "step_onto_prayer_mat_qiyam",
+    ];
+    let worstChoreo45 = 0;
+    let worstChoreo45Id = "";
+    for (const ch of newChoreos45) {
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f <= 14; f++) {
+        const p = 0.44 + f * (1 / (60 * 3.4));
+        ctx45.setTransform(1, 0, 0, 1, 0, 0);
+        ctx45.fillStyle = "#060912";
+        ctx45.fillRect(0, 0, 270, 480);
+        ctx45.save();
+        ctx45.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderSabrSafiChoreography({
+          ctx: ctx45,
+          choreography: ch,
+          skin: "sabr_rim_lit",
+          cx: 540,
+          groundY: 1360,
+          p,
+          tSec: p * 3.4,
+          shotDurSec: 3.4,
+          rimColor: "#F5E6C8",
+          extraState: { cuePulse: 0.72, lightDirX: 1, floorReflectionOpacity: 0.45 },
+        });
+        ctx45.restore();
+        const cur = new Uint8ClampedArray(ctx45.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstChoreo45) {
+        worstChoreo45 = maxD;
+        worstChoreo45Id = ch;
+      }
+      assert.ok(
+        maxD > 0.001 && maxD < 1.8,
+        `Pass 7 character choreography ${ch} 60fps continuity out of bounds: ${maxD.toFixed(3)}`,
+      );
+    }
+
+    // 45d. Both new Noor optical transitions (`mihrab_arch_iris` & `golden_veil_dissolve`): 0-pop u=0 / u=1 identity + 60fps smoothness
+    const transPlan45 = buildTikTokCinemaPlanDeterministic({
+      scenes: [
+        { index: 0, startSec: 0, endSec: 4.0, spokenText: "В нощната джамия вярващият застава смирено на молитвената постелка в киям." },
+        { index: 1, startSec: 4.0, endSec: 8.0, spokenText: "Отварят се вратите на милостта и светлината озарява двора." },
+      ],
+      totalDurationSec: 8.0,
+    });
+    const prevB45 = transPlan45.beats[0];
+    const nextB45 = transPlan45.beats[transPlan45.beats.length - 1];
+    const fullPrev45 = createCanvas(1080, 1920);
+    const fpCtx45 = fullPrev45.getContext("2d");
+    fpCtx45.fillStyle = "#081224";
+    fpCtx45.fillRect(0, 0, 1080, 1920);
+    const fullNext45 = createCanvas(1080, 1920);
+    const fnCtx45 = fullNext45.getContext("2d");
+    fnCtx45.fillStyle = "#2E2414";
+    fnCtx45.fillRect(0, 0, 1080, 1920);
+    const work45 = createCanvas(1080, 1920);
+    const wCtx45 = work45.getContext("2d");
+
+    for (const kind of ["mihrab_arch_iris", "golden_veil_dissolve"] as const) {
+      let prevSample: Uint8ClampedArray | null = null;
+      let maxStep = 0;
+      for (let f = 0; f <= 30; f++) {
+        const u = f / 30;
+        wCtx45.clearRect(0, 0, 1080, 1920);
+        wCtx45.drawImage(fullPrev45 as any, 0, 0);
+        renderShotTransition({
+          ctx: wCtx45,
+          offCanvas: fullNext45,
+          prevBeat: prevB45,
+          activeBeat: nextB45,
+          u01: u,
+          kind,
+        });
+        ctx45.setTransform(1, 0, 0, 1, 0, 0);
+        ctx45.drawImage(work45 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx45.getImageData(0, 0, 270, 480).data);
+        if (f === 0) {
+          ctx45.drawImage(fullPrev45 as any, 0, 0, 270, 480);
+          const refPrev = new Uint8ClampedArray(ctx45.getImageData(0, 0, 270, 480).data);
+          assert.ok(meanAbsDiff(cur, refPrev) < 0.25, `${kind} u=0 boundary pop`);
+        }
+        if (f === 30) {
+          ctx45.drawImage(fullNext45 as any, 0, 0, 270, 480);
+          const refNext = new Uint8ClampedArray(ctx45.getImageData(0, 0, 270, 480).data);
+          assert.ok(meanAbsDiff(cur, refNext) < 0.25, `${kind} u=1 boundary pop`);
+        }
+        if (prevSample) maxStep = Math.max(maxStep, meanAbsDiff(prevSample, cur));
+        prevSample = cur;
+      }
+      assert.ok(maxStep > 0.1 && maxStep < 12.0, `${kind} 60fps transition step out of bounds: ${maxStep.toFixed(3)}`);
+    }
+
+    // 45e. All 3 new Pass 7 Real-Action scenes at 60fps
+    const realFull45 = createCanvas(1080, 1920);
+    const rfCtx45 = realFull45.getContext("2d");
+    const pal45 = Object.values(MOTION_PALETTES)[0];
+    let worstReal45 = 0;
+    let worstReal45Id = "";
+    for (const act of ["share_brother_burden", "light_fajr_lantern_path", "symbolic_mihrab_dawn_bloom"] as const) {
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f <= 14; f++) {
+        rfCtx45.fillStyle = "#060912";
+        rfCtx45.fillRect(0, 0, 1080, 1920);
+        renderRealActionScene(rfCtx45, {
+          action: act,
+          p: 0.44 + f / 180,
+          localT: 1.5 + f / 60,
+          voiceEnergy: 0.55,
+          palette: pal45,
+          sceneAlpha: 1,
+          groundY: 1260,
+          stageCx: 540,
+        });
+        ctx45.setTransform(1, 0, 0, 1, 0, 0);
+        ctx45.drawImage(realFull45 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx45.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      assert.ok(maxD > 0.002 && maxD < 1.8, `Pass 7 Real-Action ${act} 60fps diff out of bounds: ${maxD.toFixed(3)}`);
+      if (maxD > worstReal45) {
+        worstReal45 = maxD;
+        worstReal45Id = act;
+      }
+    }
+
+    console.log(
+      `  • Section 45: Pass 7 — 6 Sabr actions (${worstAct45Id}:${worstAct45.toFixed(3)}), 4 Noor choreographies (${worstChoreo45Id}:${worstChoreo45.toFixed(3)}), 3 Real actions (${worstReal45Id}:${worstReal45.toFixed(3)}) & Mihrab/Golden-Veil transitions verified ... OK`,
     );
   }
 
@@ -5954,7 +6168,7 @@ async function run() {
       totalDurationSec: 58,
       titleText: "Добрите дела и бараката",
     });
-    assert.ok(densePlan.beats.length >= 18 && densePlan.beats.length <= 32, `Expected 18..30 dense beats for 58s script, got ${densePlan.beats.length}`);
+    assert.ok(densePlan.beats.length >= 18 && densePlan.beats.length <= 36, `Expected 18..36 dense beats for 58s script, got ${densePlan.beats.length}`);
 
     // 43c. Verify 3 new Living Stage volumetric events & word-acting rules at 60fps
     const cueMap43 = buildVideoActingCueSheets({
@@ -6120,7 +6334,7 @@ async function run() {
     // 46b. 3 new 24-frame (0.40s) optical transitions verified for exact duration + smooth 60fps sweep
     const { resolveTransitionDurationSec } = await import("../sabr-2d-worlds");
     for (const tr of ["olive_oil_gold_wash", "lantern_radial_iris_bloom", "mihrab_triple_veil_part"] as const) {
-      assert.equal(resolveTransitionDurationSec(tr, 3.0), 0.40, `Expected 0.40s (24-frame) duration for ${tr}`);
+      assert.equal(resolveTransitionDurationSec(tr, 3.0), 0.44, `Expected 0.44s (26-frame) duration for ${tr}`);
       assert.ok(isExtendedCinemaTransition(tr), `Expected ${tr} to be registered as extended transition`);
     }
 

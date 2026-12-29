@@ -3641,16 +3641,31 @@ export function drawSabr2DTitleAndCaptions(
           ctx.fillStyle = fillColor;
           ctx.fillText(tok.text, 0, 0);
 
-          // Pass 3: Whisper-crisp C2-eased tapered golden sync underline beneath active spoken word
+          // Pass 3: Whisper-crisp C2-eased tapered golden sync underline + subtle sacred-word halo beneath active spoken word
           if (em > 0.02) {
             const barHalfW = Math.max(14, rawWidths[tIdx] * 0.44) * em;
             const barY = fontSize * 0.50;
+            if (isGoldWord) {
+              ctx.save();
+              ctx.globalCompositeOperation = "screen";
+              const haloR = Math.max(36, barHalfW * 1.15);
+              ctx.scale(1.0, 0.36);
+              const hg = ctx.createRadialGradient(0, 0, 4, 0, 0, haloR);
+              hg.addColorStop(0, `rgba(255, 232, 152, ${(0.20 * em).toFixed(3)})`);
+              hg.addColorStop(0.6, `rgba(245, 194, 78, ${(0.07 * em).toFixed(3)})`);
+              hg.addColorStop(1, "rgba(0,0,0,0)");
+              ctx.fillStyle = hg;
+              ctx.beginPath();
+              ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
             const ug = ctx.createLinearGradient(-barHalfW, barY, barHalfW, barY);
             ug.addColorStop(0, "rgba(255, 224, 132, 0)");
-            ug.addColorStop(0.5, isGoldWord ? `rgba(255, 234, 162, ${(0.72 * em).toFixed(3)})` : `rgba(248, 206, 108, ${(0.62 * em).toFixed(3)})`);
+            ug.addColorStop(0.5, isGoldWord ? `rgba(255, 234, 162, ${(0.74 * em).toFixed(3)})` : `rgba(248, 206, 108, ${(0.62 * em).toFixed(3)})`);
             ug.addColorStop(1, "rgba(255, 224, 132, 0)");
             ctx.fillStyle = ug;
-            ctx.fillRect(-barHalfW, barY, barHalfW * 2, 2.4);
+            ctx.fillRect(-barHalfW, barY, barHalfW * 2, 2.5);
           }
 
           ctx.restore();
