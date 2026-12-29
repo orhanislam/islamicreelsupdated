@@ -3822,7 +3822,7 @@ function drawKufiCap(
   style: Sabr2DRenderStyle,
 ): void {
   if (kufiColor === "none") return;
-  const palette = KUFI_COLORS[kufiColor];
+  const palette = KUFI_COLORS[kufiColor] ?? KUFI_COLORS.gold;
   const rx = sk.headRx;
   const ry = sk.headRy;
   const ow = sk.outlineW;
@@ -8414,24 +8414,45 @@ function drawFloorReflection(
     grad.addColorStop(1.0, "rgba(160, 175, 198, 0.0)");
   }
 
-  ctx.beginPath();
-  appendFullSilhouettePath(ctx, sk, action, tSec, garmentMode);
   ctx.fillStyle = grad;
   if (style === "void_glow") {
     ctx.shadowColor = "rgba(255, 255, 255, 0.18)";
     ctx.shadowBlur = 10 * s;
   }
-  ctx.fill("nonzero");
+
+  // Fill thobe/legs/feet cleanly in separate non-cancelling subpaths so overlapping ankle capsules NEVER punch dark winding holes!
+  if (garmentMode === "flowing_thobe") {
+    ctx.beginPath();
+    traceFlowingThobeSubpath(ctx, sk, action, tSec, false);
+    ctx.fill();
+    const shinT = lerp(0.72, 0.30, clamp01(sk.kneelBlend));
+    const backLow = lerpVec(sk.backKnee, sk.backAnkle, shinT);
+    const frontLow = lerpVec(sk.frontKnee, sk.frontAnkle, shinT);
+    for (const [p0, r0, p1, r1] of [
+      [backLow, sk.legAnkleR * 1.04, sk.backAnkle, sk.legAnkleR],
+      [sk.backHeel, sk.legAnkleR * 0.85, sk.backToe, sk.legAnkleR * 0.65],
+      [frontLow, sk.legAnkleR * 1.04, sk.frontAnkle, sk.legAnkleR],
+      [sk.frontHeel, sk.legAnkleR * 0.85, sk.frontToe, sk.legAnkleR * 0.65],
+    ] as const) {
+      ctx.beginPath();
+      appendTaperedCapsule(ctx, p0, r0, p1, r1);
+      ctx.fill();
+    }
+  } else {
+    ctx.beginPath();
+    appendFullSilhouettePath(ctx, sk, action, tSec, garmentMode);
+    ctx.fill("nonzero");
+  }
   ctx.restore();
 
   if (style === "void_glow") {
     const cx = (sk.backAnkle.x + sk.frontAnkle.x) * 0.5;
-    const poolRx = 68 * s;
-    const poolRy = 7 * s;
+    const poolRx = 74 * s;
+    const poolRy = 9 * s;
     ctx.save();
     const specGrad = ctx.createRadialGradient(cx, floorY + 2 * s, 2 * s, cx, floorY + 2 * s, poolRx);
-    specGrad.addColorStop(0, "rgba(255, 255, 255, 0.16)");
-    specGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.05)");
+    specGrad.addColorStop(0, "rgba(255, 255, 255, 0.19)");
+    specGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.06)");
     specGrad.addColorStop(1, "rgba(255, 255, 255, 0.0)");
     ctx.fillStyle = specGrad;
     ctx.beginPath();

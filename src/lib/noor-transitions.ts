@@ -137,59 +137,94 @@ export function renderShotTransition(params: {
 
   if (kind === "light_wipe") {
     const fromRight = activeBeat.lightSource.x01 < prevBeat.lightSource.x01;
+    // C∞ raised-cosine sweep (zero start/end velocity, gentle peak slope π/2 = 1.571 vs 1.875 -> ultra-silky 60fps motion!)
+    const wipeEase = 0.5 - 0.5 * Math.cos(u * Math.PI);
     const slant = 76;
-    const totalTravel = W + slant;
-    const seamTopX = fromRight ? W + slant - totalTravel * ease : totalTravel * ease;
+    const featherHalfW = 46;
+    const totalTravel = W + slant + featherHalfW * 2;
+    const seamTopX = fromRight
+      ? W + slant + featherHalfW - totalTravel * wipeEase
+      : -featherHalfW + totalTravel * wipeEase;
     const seamBotX = seamTopX - slant;
 
-    if (ease > 0.0005) {
+    if (wipeEase > 0.0005) {
+      // 1. Solid revealed region cleanly behind the feathered leading edge
+      const solidTopX = fromRight ? seamTopX + featherHalfW : seamTopX - featherHalfW;
+      const solidBotX = fromRight ? seamBotX + featherHalfW : seamBotX - featherHalfW;
       ctx.save();
       ctx.beginPath();
       if (fromRight) {
-        ctx.moveTo(seamTopX, 0);
-        ctx.lineTo(W + slant, 0);
-        ctx.lineTo(W + slant, H);
-        ctx.lineTo(seamBotX, H);
+        ctx.moveTo(solidTopX, 0);
+        ctx.lineTo(W + slant + featherHalfW * 2, 0);
+        ctx.lineTo(W + slant + featherHalfW * 2, H);
+        ctx.lineTo(solidBotX, H);
       } else {
-        ctx.moveTo(-slant, 0);
-        ctx.lineTo(seamTopX, 0);
-        ctx.lineTo(seamBotX, H);
-        ctx.lineTo(-slant, H);
+        ctx.moveTo(-slant - featherHalfW * 2, 0);
+        ctx.lineTo(solidTopX, 0);
+        ctx.lineTo(solidBotX, H);
+        ctx.lineTo(-slant - featherHalfW * 2, H);
       }
       ctx.closePath();
       ctx.clip();
       ctx.drawImage(offCanvas, 0, 0);
       ctx.restore();
+
+      // 2. 7-band C2-feathered diagonal dissolve zone across [-featherHalfW .. +featherHalfW]
+      //    Eliminates the razor-sharp 0px clip cut while allocating ZERO extra offscreen canvases!
+      const stripCount = 7;
+      const stripW = (featherHalfW * 2) / stripCount;
+      for (let si = 0; si < stripCount; si++) {
+        // frac = 0 at leading edge (entering), 1 at trailing edge (meeting solid region)
+        const frac = (si + 0.5) / stripCount;
+        const stripAlpha = smootherstep01(frac);
+        const offsetA = fromRight
+          ? -featherHalfW + si * stripW
+          : featherHalfW - (si + 1) * stripW;
+        const offsetB = offsetA + stripW + 0.8; // +0.8px overlap prevents subpixel anti-alias hairline cracks
+        ctx.save();
+        ctx.globalAlpha = stripAlpha;
+        ctx.beginPath();
+        ctx.moveTo(seamTopX + offsetA, 0);
+        ctx.lineTo(seamTopX + offsetB, 0);
+        ctx.lineTo(seamBotX + offsetB, H);
+        ctx.lineTo(seamBotX + offsetA, H);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
     }
 
-    // Angled feathered cinema light-leak sweep (soft warm bloom along the diagonal wipe seam)
+    // Angled feathered anamorphic cinema light-leak sweep (warm optical bloom masking the soft dissolve band)
     const veilAlpha = smoothBell(u);
     if (veilAlpha > 0.002) {
       const seamMidX = (seamTopX + seamBotX) * 0.5;
       const angle = Math.atan2(H, seamBotX - seamTopX) - Math.PI * 0.5;
-      const diagLen = Math.hypot(W, H) + 220;
+      const diagLen = Math.hypot(W, H) + 240;
 
       ctx.save();
       ctx.translate(seamMidX, H * 0.5);
       ctx.rotate(angle);
       ctx.globalCompositeOperation = "screen";
 
-      // Soft warm outer atmospheric bloom veil
-      const outerW = 200;
+      // Broad warm outer atmospheric light-leak veil
+      const outerW = 240;
       const og = ctx.createLinearGradient(-outerW * 0.5, 0, outerW * 0.5, 0);
       og.addColorStop(0, "rgba(0,0,0,0)");
-      og.addColorStop(0.28, hexAlpha(activeBeat.palette.accentPrimary || "#E5B454", veilAlpha * 0.14));
-      og.addColorStop(0.5, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", veilAlpha * 0.30));
-      og.addColorStop(0.72, hexAlpha(activeBeat.palette.accentPrimary || "#E5B454", veilAlpha * 0.14));
+      og.addColorStop(0.24, hexAlpha(activeBeat.palette.accentPrimary || "#E5B454", veilAlpha * 0.14));
+      og.addColorStop(0.5, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", veilAlpha * 0.31));
+      og.addColorStop(0.76, hexAlpha(activeBeat.palette.accentPrimary || "#E5B454", veilAlpha * 0.14));
       og.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = og;
       ctx.fillRect(-outerW * 0.5, -diagLen * 0.5, outerW, diagLen);
 
-      // Delicate luminous ivory-gold core streak
-      const coreW = 58;
+      // Soft luminous ivory-gold optical core streak
+      const coreW = 80;
       const cg = ctx.createLinearGradient(-coreW * 0.5, 0, coreW * 0.5, 0);
       cg.addColorStop(0, "rgba(0,0,0,0)");
-      cg.addColorStop(0.5, hexAlpha("#FFF8DE", veilAlpha * 0.18));
+      cg.addColorStop(0.32, hexAlpha("#FFF3CA", veilAlpha * 0.12));
+      cg.addColorStop(0.5, hexAlpha("#FFFBF0", veilAlpha * 0.24));
+      cg.addColorStop(0.68, hexAlpha("#FFF3CA", veilAlpha * 0.12));
       cg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = cg;
       ctx.fillRect(-coreW * 0.5, -diagLen * 0.5, coreW, diagLen);

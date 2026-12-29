@@ -3038,6 +3038,9 @@ function drawSabrVoidTrackedLine(
   lineRole: "white" | "gold" | "split_last_gold",
   activeWordIdx: number,
   alpha: number,
+  wordsMeta?: Subtitle3DCue["words"],
+  tSec = 0,
+  pulse = 0,
 ) {
   if (tokens.length === 0 || alpha <= 0.01) return;
 
@@ -3089,20 +3092,55 @@ function drawSabrVoidTrackedLine(
       lineRole === "gold" ||
       (lineRole === "split_last_gold" && (tokens.length === 1 || i === singleLineGoldIdx));
     const isActive = activeWordIdx >= 0 && tok.wordIdx === activeWordIdx;
+    const wMeta = wordsMeta?.[tok.wordIdx];
+    const wordEmphasis = wordsMeta
+      ? computeWordEmphasis01(wMeta, isActive, tSec, wordsMeta.length <= 1)
+      : isActive
+        ? 1
+        : 0;
+    const em = clamp01(wordEmphasis);
 
     const fillColor = isGoldSlot
-      ? isActive
-        ? "#FFD268"
-        : "#E6A93B"
-      : isActive
-        ? "#FFF9E4"
-        : "#FFFFFF";
+      ? `rgb(${Math.round(lerp(230, 255, em))}, ${Math.round(lerp(169, 218, em))}, ${Math.round(lerp(59, 114, em))})`
+      : `rgb(255, ${Math.round(lerp(255, 250, em))}, ${Math.round(lerp(255, 228, em))})`;
+
+    const wordCx = curX + wordWidths[i] * 0.5;
+    const wordScale = 1 + em * (0.036 + pulse * 0.018);
+    const wordLiftY = -em * (1.6 + pulse * 1.0);
 
     ctx.save();
+    ctx.translate(wordCx, wordLiftY);
+    if (Math.abs(wordScale - 1) > 0.001) {
+      ctx.scale(wordScale, wordScale);
+    }
+
+    // Soft unclipped luminous elliptical bloom behind emphasized spoken word
+    if (em > 0.015) {
+      const haloRx = Math.max(36, wordWidths[i] * 0.64);
+      const haloRy = Math.max(18, fontSize * 0.62);
+      ctx.save();
+      ctx.scale(1, haloRy / haloRx);
+      const hg = ctx.createRadialGradient(0, 0, 3, 0, 0, haloRx);
+      hg.addColorStop(
+        0,
+        isGoldSlot
+          ? `rgba(255, 212, 106, ${((0.20 + pulse * 0.08) * em).toFixed(3)})`
+          : `rgba(255, 246, 216, ${((0.14 + pulse * 0.06) * em).toFixed(3)})`,
+      );
+      hg.addColorStop(1, "rgba(255, 212, 106, 0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(0, 0, haloRx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.fillStyle = fillColor;
-    if (isActive) {
-      ctx.shadowColor = isGoldSlot ? "rgba(255, 210, 104, 0.78)" : "rgba(255, 245, 210, 0.62)";
-      ctx.shadowBlur = 12;
+    if (em > 0.02) {
+      ctx.shadowColor = isGoldSlot
+        ? `rgba(255, 210, 104, ${(0.28 + 0.50 * em).toFixed(3)})`
+        : `rgba(255, 245, 210, ${(0.12 + 0.50 * em).toFixed(3)})`;
+      ctx.shadowBlur = 7 + 7 * em;
     } else if (isGoldSlot) {
       ctx.shadowColor = "rgba(230, 169, 59, 0.28)";
       ctx.shadowBlur = 8;
@@ -3111,7 +3149,7 @@ function drawSabrVoidTrackedLine(
       ctx.shadowBlur = 6;
     }
 
-    let cxChar = curX;
+    let cxChar = -wordWidths[i] * 0.5;
     const chars = Array.from(tok.text);
     for (let c = 0; c < chars.length; c++) {
       ctx.fillText(chars[c], cxChar, 0);
@@ -3270,6 +3308,9 @@ export function drawSabr2DTitleAndCaptions(
               role,
               activeWordIdx,
               cueAlpha,
+              activeCue.words,
+              safeT,
+              pulse,
             );
           });
         }
@@ -3295,15 +3336,22 @@ export function drawSabr2DTitleAndCaptions(
       }
     }
 
-    // Ultra-subtle wide-tracked low-opacity floor watermark cleanly in the glossy dark obsidian floor
-    // below HORIZON_Y = 1545 (ZERO overlap with the glowing stickman's ankles!)
+    // Discreet wide-tracked brand signature & fine hairline progress rule cleanly below caption block (y=498)
+    // Stays 100% inside TikTok safe zone, >400px above the glowing hero, and NEVER collides with the obsidian floor reflection!
     const watermarkLabel = (brandHandle?.trim() || "NUR ISLAM").toUpperCase();
     ctx.save();
-    ctx.font = `600 18px ${bodyFont}`;
-    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    const ruleW = 148;
+    const ruleY = 478;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.10)";
+    ctx.fillRect(SABR_TEXT_CX - ruleW * 0.5, ruleY, ruleW, 1.5);
+    ctx.fillStyle = "rgba(240, 192, 80, 0.62)";
+    ctx.fillRect(SABR_TEXT_CX - ruleW * 0.5, ruleY, Math.max(4, ruleW * progress), 1.5);
+
+    ctx.font = `600 15px ${bodyFont}`;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    drawTrackedText(ctx, watermarkLabel, SABR_TEXT_CX, 1605, 5.8, 620);
+    drawTrackedText(ctx, watermarkLabel, SABR_TEXT_CX, 502, 5.2, 620);
     ctx.restore();
     return;
   }

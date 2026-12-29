@@ -1525,11 +1525,20 @@ function drawWorldVoidStage(
       walkCycle: walkState.walkCycle,
     };
 
-    // Subtle contact grounding shadow right along the glossy horizon
-    ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
+    // Soft feathered radial contact grounding shadow along the obsidian horizon
+    const contactR = 96;
+    ctx.save();
+    ctx.translate(heroPlacement.x, HORIZON_Y + 2);
+    ctx.scale(1, 0.14);
+    const cg = ctx.createRadialGradient(0, 0, 8, 0, 0, contactR);
+    cg.addColorStop(0, "rgba(0, 0, 0, 0.48)");
+    cg.addColorStop(0.55, "rgba(0, 0, 0, 0.20)");
+    cg.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = cg;
     ctx.beginPath();
-    ctx.ellipse(heroPlacement.x, HORIZON_Y + 3, 92, 13, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, contactR, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
     // Main luminous figure with integrated single-pass glossy floor reflection
     renderRigStickman(ctx, beat, heroPlacement, tSec, progress01, voiceEnergy);
@@ -2922,25 +2931,54 @@ function drawWorldMosqueCourtyard(
   ctx.fillStyle = tileGrad;
   ctx.fillRect(-200, FLOOR_Y, W + 400, H - FLOOR_Y + 220);
 
-  // Silky mirrored amber reflections of arched windows across polished marble tiles!
+  // Silky 3-layer feathered amber reflections of arched windows across polished marble tiles (zero hard cutout edges!)
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
   for (let i = 0; i < windowXs.length; i++) {
     const wx = windowXs[i] + cam.parallaxNormX * 28;
     const isPortal = i === 3;
-    const rw = isPortal ? 96 : 52;
-    const rh = isPortal ? 275 : 225;
-    const rg = ctx.createLinearGradient(wx, FLOOR_Y, wx, FLOOR_Y + rh);
-    rg.addColorStop(0, isPortal ? "rgba(255, 212, 110, 0.34)" : "rgba(246, 188, 82, 0.18)");
-    rg.addColorStop(0.45, isPortal ? "rgba(246, 184, 72, 0.16)" : "rgba(240, 175, 70, 0.08)");
-    rg.addColorStop(1, "rgba(17, 23, 38, 0)");
-    ctx.fillStyle = rg;
+    const rw = isPortal ? 104 : 58;
+    const rh = isPortal ? 295 : 235;
+    const baseA = isPortal ? 0.14 : 0.075;
+
+    // 7 concentric Gaussian-weighted reflection layers eliminate ALL visible polygon step edges
+    const reflSteps = 7;
+    for (let ri = 0; ri < reflSteps; ri++) {
+      const f = ri / (reflSteps - 1); // 0 = widest soft scatter, 1 = bright narrow core
+      const tw = rw * (1.68 - f * 1.06);
+      const th = rh * (1.08 - f * 0.24);
+      const a0 = baseA * (0.20 + f * 0.34);
+      const rg = ctx.createLinearGradient(wx, FLOOR_Y, wx, FLOOR_Y + th);
+      rg.addColorStop(0, `rgba(255, 222, 134, ${a0.toFixed(4)})`);
+      rg.addColorStop(0.42, `rgba(246, 184, 72, ${(a0 * 0.46).toFixed(4)})`);
+      rg.addColorStop(1, "rgba(240, 175, 70, 0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(wx - tw * 0.44, FLOOR_Y);
+      ctx.lineTo(wx + tw * 0.44, FLOOR_Y);
+      ctx.lineTo(wx + tw * 0.74, FLOOR_Y + th);
+      ctx.lineTo(wx - tw * 0.74, FLOOR_Y + th);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Soft elliptical threshold light pool right where the window light hits the marble floor
+    const poolRx = isPortal ? 128 : 68;
+    const poolRy = isPortal ? 36 : 22;
+    ctx.save();
+    ctx.translate(wx, FLOOR_Y + 6);
+    ctx.scale(1, poolRy / poolRx);
+    const pg = ctx.createRadialGradient(0, 0, 4, 0, 0, poolRx);
+    pg.addColorStop(0, isPortal ? "rgba(255, 232, 162, 0.24)" : "rgba(252, 206, 110, 0.12)");
+    pg.addColorStop(0.55, isPortal ? "rgba(245, 190, 82, 0.08)" : "rgba(245, 190, 82, 0.04)");
+    pg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = pg;
     ctx.beginPath();
-    ctx.moveTo(wx - rw * 0.44, FLOOR_Y);
-    ctx.lineTo(wx + rw * 0.44, FLOOR_Y);
-    ctx.lineTo(wx + rw * 0.68, FLOOR_Y + rh);
-    ctx.lineTo(wx - rw * 0.68, FLOOR_Y + rh);
-    ctx.closePath();
+    ctx.arc(0, 0, poolRx, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
+  ctx.restore();
 
   // Perspective courtyard tile grout lines
   ctx.save();
