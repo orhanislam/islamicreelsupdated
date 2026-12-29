@@ -3165,6 +3165,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "zellige_mosaic_diamond_iris",
     "minaret_vertical_dawn_part",
     "crescent_astrolabe_meridian_wipe",
+    "zellige_mosaic_bloom_wipe",
+    "crescent_eclipse_veil_dissolve",
+    "minaret_vertical_dawn_curtain",
     "dissolve",
   ];
 

@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "zellige_mosaic_bloom_wipe" ||
+    transition === "crescent_eclipse_veil_dissolve" ||
+    transition === "minaret_vertical_dawn_curtain"
+  ) {
+    base = 0.58; // 35 intermediate frames @ 60fps for Pass 13 optical zellige, crescent eclipse & minaret dawn transitions
+  } else if (
     transition === "zellige_mosaic_diamond_iris" ||
     transition === "minaret_vertical_dawn_part" ||
     transition === "crescent_astrolabe_meridian_wipe"

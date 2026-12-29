@@ -667,6 +667,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "zellige_mosaic_diamond_iris" ||
     t === "minaret_vertical_dawn_part" ||
     t === "crescent_astrolabe_meridian_wipe" ||
+    t === "zellige_mosaic_bloom_wipe" ||
+    t === "crescent_eclipse_veil_dissolve" ||
+    t === "minaret_vertical_dawn_curtain" ||
     t === "muqarnas_dome_petal_iris" ||
     t === "qibla_arch_golden_curtain" ||
     t === "crescent_star_veil_dissolve" ||
@@ -3880,6 +3883,122 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.quadraticCurveTo(sweepX + bulge - 24, H * 0.5, sweepX - 24, H);
       ctx.stroke();
       ctx.restore();
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "zellige_mosaic_bloom_wipe") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.46;
+    const maxR = Math.hypot(W * 0.56, H * 0.60) * 1.24;
+    const outerR = e * maxR;
+    const innerR = outerR * 0.78;
+    const rot = (1 - e) * 0.22;
+    const traceZellige = (rOut: number, rIn: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const ang = rot + (i * Math.PI) / 8;
+        const rad = i % 2 === 0 ? rOut : rIn;
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (outerR > 1) {
+      ctx.save();
+      traceZellige(outerR, innerR);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.68;
+    if (rimA > 0.01 && outerR > 6 && outerR < maxR * 0.99) {
+      strokeOpticalGoldRim(() => traceZellige(outerR, innerR), rimA, 1.04);
+      strokeOpticalGoldRim(() => traceZellige(outerR * 0.88, innerR * 0.88), rimA * 0.40, 0.72);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "crescent_eclipse_veil_dissolve") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const arcX = W * (-0.28 + e * 1.56);
+    const traceCrescentClip = (xPos: number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(xPos, 0);
+      ctx.quadraticCurveTo(xPos + 210, H * 0.5, xPos, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+    };
+    if (e > 0.001) {
+      ctx.save();
+      traceCrescentClip(arcX);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.72;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(arcX, 0);
+        ctx.quadraticCurveTo(arcX + 210, H * 0.5, arcX, H);
+      }, rimA, 1.06);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "minaret_vertical_dawn_curtain") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const revealY = H * (1.06 - e * 1.12);
+    const traceMinaretCurtain = (yPos: number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, yPos + 54);
+      ctx.quadraticCurveTo(W * 0.25, yPos + 14, W * 0.5, yPos - 68);
+      ctx.quadraticCurveTo(W * 0.75, yPos + 14, W, yPos + 54);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+    };
+    if (e > 0.001) {
+      ctx.save();
+      traceMinaretCurtain(revealY);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.70;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(0, revealY + 54);
+        ctx.quadraticCurveTo(W * 0.25, revealY + 14, W * 0.5, revealY - 68);
+        ctx.quadraticCurveTo(W * 0.75, revealY + 14, W, revealY + 54);
+      }, rimA, 1.02);
     }
     if (t > 0.97) {
       ctx.save();

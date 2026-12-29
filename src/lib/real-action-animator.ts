@@ -78,6 +78,8 @@ export type RealActionId =
   | "pass_lantern_to_brother"
   | "offer_hospitality_rosewater"
   | "hoist_crescent_beacon_staff"
+  | "tend_jasmine_courtyard_ewer"
+  | "balance_honest_mizan_beam"
   // 24 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
   | "symbolic_storm_to_sunlight"
   | "symbolic_open_book_revelation"
@@ -108,7 +110,9 @@ export type RealActionId =
   | "symbolic_rahle_mushaf_bloom"
   | "symbolic_well_bucket_rising"
   | "symbolic_astrolabe_celestial_rings"
-  | "symbolic_mihrab_niche_qandil";
+  | "symbolic_mihrab_niche_qandil"
+  | "symbolic_astrolabe_celestial_align"
+  | "symbolic_olive_sapling_barakah";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -141,6 +145,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_well_bucket_rising",
   "symbolic_astrolabe_celestial_rings",
   "symbolic_mihrab_niche_qandil",
+  "symbolic_astrolabe_celestial_align",
+  "symbolic_olive_sapling_barakah",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -192,6 +198,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "pass_lantern_to_brother",
   "offer_hospitality_rosewater",
   "hoist_crescent_beacon_staff",
+  "tend_jasmine_courtyard_ewer",
+  "balance_honest_mizan_beam",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -275,6 +283,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   hoist_crescent_beacon_staff: "Начало: вярващият хваща месинговия жезъл с полумесец -> Край: издига светилника високо и златни лъчи озаряват нощния двор",
   symbolic_astrolabe_celestial_rings: "Начало: месингови концентрични пръстени на астролабия -> Край: орбитите се завъртат плавно около златната звезда на напътствието",
   symbolic_mihrab_niche_qandil: "Начало: резбована каменна михрабна ниша в тишина -> Край: окаченият месингов кандил пламва и разлива топла светлина по мрамора",
+  tend_jasmine_courtyard_ewer: "Начало: навежда се с меден ибрик над дворцовия жасмин -> Край: полива с кристална струя и благоуханни бели цветове разцъфват в светлина",
+  balance_honest_mizan_beam: "Начало: вдига резбованите месингови везни -> Край: поставя честната тежест и кобилицата се уравновесява в златно сияние на справедливост",
+  symbolic_astrolabe_celestial_align: "Начало: гравиран месингов астролаб в нощния покой -> Край: небесните кръгове се завъртат в точна хармония и излъчват златна звездна насока",
+  symbolic_olive_sapling_barakah: "Начало: млада маслинова фиданка в каменна тераса -> Край: издига се нагоре и разтваря смарагдово-златни листа под лъчите на зората",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -343,6 +355,8 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(кибла|слънчев.*часовник|посока.*намаз|компас)/i.test(low)) return "symbolic_qibla_sundial_alignment";
   if (/(астролаб|звездобр|орбит.*звезд|небосвод)/i.test(low)) return "symbolic_astrolabe_celestial_rings";
   if (/(михраб.*ниша|ниша.*кандил|светилник.*михраб)/i.test(low)) return "symbolic_mihrab_niche_qandil";
+  if (/(астролаб.*кибл|небесн.*кръг|звездн.*насока|astrolabe.*align)/i.test(low)) return "symbolic_astrolabe_celestial_align";
+  if (/(фиданк|маслин.*терас|садака.*джария|olive.*sapling)/i.test(low)) return "symbolic_olive_sapling_barakah";
 
   switch (action) {
     case "place_mushaf_on_rahle_scene":
@@ -362,13 +376,15 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
     case "break_sin_chains":
       return "symbolic_chains_shatter";
     case "weigh_deeds_scale":
+    case "balance_honest_mizan_beam":
       return "symbolic_scale_mizan";
     case "plant_seed_grow_tree":
     case "shelter_tender_sapling":
     case "give_sadaqah":
     case "secret_sadaqah_night":
     case "honor_parents_care":
-      return "symbolic_seed_to_olive_tree";
+    case "tend_jasmine_courtyard_ewer":
+      return "symbolic_olive_sapling_barakah";
     case "serve_hospitality_dates":
       return "symbolic_honey_healing_stream";
     case "shield_deflect_trials":
@@ -7719,6 +7735,291 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       ctx.stroke();
       ctx.restore();
       drawFloorRipples(ctx, cx, groundY, 300 * (0.2 + 0.8 * beamP), 5, localT, pal, 0.62 * sceneAlpha);
+      break;
+    }
+    case "tend_jasmine_courtyard_ewer": {
+      const leanP = smoothstep(clamp01((p - 0.06) / 0.24));
+      const pourEnv = Math.sin(clamp01((p - 0.24) / 0.46) * Math.PI);
+      const bloomP = smoothstep(clamp01((p - 0.42) / 0.46));
+      const riseP = smoothstep(clamp01((p - 0.74) / 0.22));
+      const lowAmt = leanP * (1 - riseP * 0.80);
+      const pourPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 16,
+        torsoLean: 0.24,
+        headTilt: 0.24,
+        lHip: 0.14,
+        lKnee: 0.30,
+        rHip: 0.22,
+        rKnee: 0.36,
+        lShoulder: 0.36,
+        lElbow: 0.60,
+        rShoulder: 0.82,
+        rElbow: 0.34,
+      };
+      const rig = blendPoseRig(POSE_STAND_IDLE, pourPose, lowAmt);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 72 + leanP * 14,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      const px = cx + 76;
+      const py = groundY;
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Carved courtyard planter
+      ctx.fillStyle = "#CBBFA8";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(px - 56, py - 64, 112, 64, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Unfolding jasmine blossoms & emerald foliage
+      drawSoftGlow(ctx, px, py - 88, 56 + bloomP * 92, pal, (0.24 + 0.48 * bloomP) * sceneAlpha);
+      for (let i = -2; i <= 2; i++) {
+        const bx = px + i * 20;
+        const by = py - 74 - (2 - Math.abs(i)) * 12;
+        ctx.fillStyle = "#1E7F56";
+        ctx.beginPath();
+        ctx.ellipse(bx, by, 18, 9, i * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255, 252, 236, ${(0.55 + bloomP * 0.44).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(bx, by - 10, 4.5 + bloomP * 6.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Sculpted hammered copper watering ewer held at actor's outstretched hand
+      const ewerX = cx - 22;
+      const ewerY = groundY - 176;
+      ctx.save();
+      ctx.translate(ewerX, ewerY);
+      ctx.rotate(0.28 + pourEnv * 0.36);
+      ctx.fillStyle = "#C67A3C";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 15, 19, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#E5A85C";
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(10, 2);
+      ctx.quadraticCurveTo(24, -6, 32, -16);
+      ctx.stroke();
+      ctx.restore();
+
+      // Pouring crystal water droplets
+      if (pourEnv > 0.04) {
+        for (let di = 0; di < 7; di++) {
+          const dp = (((localT * 2.1 + di * 0.143) % 1) + 1) % 1;
+          const dSin = Math.sin(dp * Math.PI);
+          const dx = lerp(cx + 4, px + (di - 3) * 7, dp);
+          const dy = lerp(groundY - 174, py - 78, dp * dp);
+          ctx.fillStyle = `rgba(196, 250, 255, ${(dSin * dSin * pourEnv * 0.90).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(dx, dy, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      break;
+    }
+
+    case "balance_honest_mizan_beam": {
+      const liftP = smoothstep(clamp01((p - 0.05) / 0.24));
+      const settleP = smoothstep(clamp01((p - 0.28) / 0.56));
+      const tiltRad = Math.sin(p * Math.PI * 3.0) * 0.24 * (1 - settleP);
+      const holdPose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4,
+        torsoLean: 0.04,
+        headTilt: 0.06,
+        lShoulder: 0.84,
+        lElbow: 0.42,
+        rShoulder: 0.52,
+        rElbow: 0.64,
+      };
+      const rig = blendPoseRig(POSE_STAND_IDLE, holdPose, liftP);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 64,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      const mx = cx + 48;
+      const my = groundY - 216;
+      const halfW = 66;
+      const dx = Math.cos(tiltRad) * halfW;
+      const dy = Math.sin(tiltRad) * halfW;
+      drawSoftGlow(ctx, mx, my + 20, 68 + settleP * 110, pal, (0.28 + 0.56 * settleP) * sceneAlpha);
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 4.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(mx, my - 26);
+      ctx.lineTo(mx, my + 10);
+      ctx.moveTo(mx - dx, my + 6 - dy);
+      ctx.lineTo(mx + dx, my + 6 + dy);
+      ctx.stroke();
+
+      for (const side of [-1, 1]) {
+        const bx = mx + side * dx;
+        const by = my + 6 + side * dy;
+        ctx.strokeStyle = "#E5B95C";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx - 18, by + 48);
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + 18, by + 48);
+        ctx.stroke();
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath();
+        ctx.arc(bx, by + 48, 20, 0, Math.PI);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      break;
+    }
+
+    case "symbolic_astrolabe_celestial_align": {
+      const alignP = smoothstep(clamp01((p - 0.08) / 0.72));
+      const ay = groundY - 220;
+      const outerR = 112;
+      const reteRot = lerp(-0.9, 0.0, alignP) + Math.sin(localT * 0.9) * 0.04;
+      const alidadeRot = lerp(0.75, 0.0, alignP) - Math.sin(localT * 0.7) * 0.03;
+
+      drawSoftGlow(ctx, cx, ay, 110 + alignP * 140, pal, (0.36 + 0.52 * alignP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Outer brass mater disc
+      ctx.fillStyle = "rgba(14, 24, 42, 0.88)";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.arc(cx, ay, outerR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rotating celestial rete ring
+      ctx.save();
+      ctx.translate(cx, ay);
+      ctx.rotate(reteRot);
+      ctx.strokeStyle = "#FFE89E";
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.arc(0, -16, 62, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 88, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Counter-rotating sighting alidade bar
+      ctx.save();
+      ctx.translate(cx, ay);
+      ctx.rotate(alidadeRot);
+      ctx.strokeStyle = "#FFF7D6";
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-98, 0);
+      ctx.lineTo(98, 0);
+      ctx.moveTo(0, -98);
+      ctx.lineTo(0, 98);
+      ctx.stroke();
+      ctx.restore();
+
+      // Radial golden guidance sparkles
+      for (let i = 0; i < 8; i++) {
+        const sp = (((localT * 1.05 + i * 0.125) % 1) + 1) % 1;
+        const sSin = Math.sin(sp * Math.PI);
+        const ang = i * (Math.PI / 4) + localT * 0.18;
+        const dist = outerR + 22 + sp * 78;
+        ctx.fillStyle = `rgba(255, 249, 214, ${(sSin * sSin * alignP * 0.88).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(ang) * dist, ay + Math.sin(ang) * dist, 3.2 + (1 - sp) * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 260 * (0.3 + 0.7 * alignP), 4, localT, pal, 0.52 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_olive_sapling_barakah": {
+      const growP = smoothstep(clamp01((p - 0.08) / 0.76));
+      const sway = Math.sin(localT * 1.65) * 0.055 * growP;
+      const stemH = 54 + growP * 186;
+
+      drawSoftGlow(ctx, cx, groundY - 120 - growP * 54, 96 + growP * 145, pal, (0.30 + 0.54 * growP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Terraced limestone plinth
+      ctx.fillStyle = "#C6BDA8";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - 104, groundY - 46, 208, 46, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Flexible growing sapling trunk & unfolding emerald-gold leaves
+      ctx.save();
+      ctx.translate(cx, groundY - 46);
+      ctx.rotate(sway);
+      ctx.strokeStyle = "#8C5E35";
+      ctx.lineWidth = 7.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(10, -stemH * 0.52, 0, -stemH);
+      ctx.stroke();
+
+      const tiers = [
+        { h: 0.42, span: 44, size: 22 },
+        { h: 0.68, span: 56, size: 26 },
+        { h: 0.92, span: 40, size: 24 },
+      ];
+      for (const tier of tiers) {
+        const lScale = 0.35 + 0.65 * growP;
+        for (const side of [-1, 1]) {
+          ctx.save();
+          ctx.translate(side * tier.span * 0.42 * lScale, -stemH * tier.h);
+          ctx.rotate(side * 0.42);
+          const lg = ctx.createLinearGradient(-tier.size, 0, tier.size, 0);
+          lg.addColorStop(0, "#10B981");
+          lg.addColorStop(0.65, "#34D399");
+          lg.addColorStop(1, "#F5C76B");
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.ellipse(side * tier.size * 0.45 * lScale, 0, tier.size * lScale, tier.size * 0.42 * lScale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 280 * (0.25 + 0.75 * growP), 4, localT, pal, 0.56 * sceneAlpha);
       break;
     }
   }

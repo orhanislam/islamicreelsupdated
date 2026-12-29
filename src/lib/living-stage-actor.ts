@@ -1800,6 +1800,102 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "astrolabe_star_arcs") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const aA = bell * bell;
+    if (aA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 210;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let ring = 0; ring < 3; ring++) {
+        const rad = 66 + ring * 38;
+        const rot = tSec * (ring % 2 === 0 ? 0.55 : -0.42) + ring * 1.1;
+        ctx.strokeStyle = `rgba(255, 232, 152, ${(aA * (0.48 - ring * 0.11)).toFixed(3)})`;
+        ctx.lineWidth = 2.4 - ring * 0.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, rot, rot + Math.PI * 1.18);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 6; i++) {
+        const sp = (((tSec * 1.15 + i * 0.167) % 1) + 1) % 1;
+        const sSin = Math.sin(sp * Math.PI);
+        const sa = sSin * sSin * aA * 0.85;
+        const ang = i * (Math.PI / 3) + tSec * 0.28;
+        const rDist = 78 + sp * 74;
+        ctx.fillStyle = `rgba(255, 249, 214, ${sa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(ang) * rDist, cy + Math.sin(ang) * rDist, 2.4 + (1 - sp) * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "jasmine_blossom_mist") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const jA = bell * bell;
+    if (jA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const fy = floorY - 18;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const mistG = ctx.createRadialGradient(cx, fy - 48, 12, cx, fy - 48, 185);
+      mistG.addColorStop(0, `rgba(236, 255, 245, ${(0.36 * jA).toFixed(3)})`);
+      mistG.addColorStop(0.5, `rgba(110, 231, 183, ${(0.18 * jA).toFixed(3)})`);
+      mistG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = mistG;
+      ctx.beginPath();
+      ctx.arc(cx, fy - 48, 185, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 7; i++) {
+        const bp = (((tSec * 0.92 + i * 0.143) % 1) + 1) % 1;
+        const bSin = Math.sin(bp * Math.PI);
+        const ba = bSin * bSin * jA * 0.86;
+        const bx = cx + (i - 3) * 38 + Math.sin(tSec * 1.8 + i) * 14;
+        const by = fy - 14 - bp * 155;
+        ctx.fillStyle = `rgba(255, 252, 238, ${ba.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(bx, by, 3.2 + bSin * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "mizan_equilibrium_gleam") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const mA = bell * bell;
+    if (mA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 190;
+      const halfSpan = 138 * (0.45 + 0.55 * mA);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const barG = ctx.createLinearGradient(cx - halfSpan, cy, cx + halfSpan, cy);
+      barG.addColorStop(0, "rgba(245, 199, 107, 0)");
+      barG.addColorStop(0.28, `rgba(255, 238, 168, ${(0.72 * mA).toFixed(3)})`);
+      barG.addColorStop(0.5, `rgba(255, 252, 224, ${(0.92 * mA).toFixed(3)})`);
+      barG.addColorStop(0.72, `rgba(255, 238, 168, ${(0.72 * mA).toFixed(3)})`);
+      barG.addColorStop(1, "rgba(245, 199, 107, 0)");
+      ctx.strokeStyle = barG;
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - halfSpan, cy);
+      ctx.lineTo(cx + halfSpan, cy);
+      ctx.stroke();
+
+      for (const side of [-1, 1]) {
+        const px = cx + side * halfSpan * 0.72;
+        const glowR = 26 + 10 * Math.sin(tSec * 2.6 + side);
+        const pg = ctx.createRadialGradient(px, cy + 48, 2, px, cy + 48, glowR);
+        pg.addColorStop(0, `rgba(255, 248, 212, ${(0.62 * mA).toFixed(3)})`);
+        pg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.arc(px, cy + 48, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 

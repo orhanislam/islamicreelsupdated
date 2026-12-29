@@ -78,6 +78,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "engrave_astrolabe_meridian",
   "hoist_sanctuary_beacon_staff",
   "hang_misbaha_wall_niche",
+  "align_celestial_astrolabe",
+  "tend_courtyard_jasmine_ewer",
+  "balance_just_mizan_scales",
+  "plant_sadaqah_olive_sapling",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

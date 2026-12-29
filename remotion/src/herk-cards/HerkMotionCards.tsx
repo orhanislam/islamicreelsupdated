@@ -66,28 +66,46 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
       />
 
       {/* 2. Optional Citation Pill (safely positioned below 2-line title y=272..392 & TikTok Search bar) */}
-      {citationLabel && (
-        <div
-          style={{
-            position: "absolute",
-            top: 400,
-            left: "50%",
-            transform: "translateX(-50%)",
-            padding: "6px 20px",
-            borderRadius: 999,
-            background: palette.cardBg,
-            border: `1.5px solid ${palette.cardBorder}`,
-            color: palette.accent,
-            fontSize: 22,
-            fontWeight: 700,
-            letterSpacing: 1.8,
-            textTransform: "uppercase",
-            backdropFilter: "blur(12px)",
-          }}
-        >
-          {citationLabel}
-        </div>
-      )}
+      {citationLabel && (() => {
+        const pillCycle = (((globalFrame / Math.max(1, fps)) * 0.30) % 1 + 1) % 1;
+        const pillEnv = Math.sin(pillCycle * Math.PI);
+        const pillX = -35 + pillCycle * 170;
+        return (
+          <div
+            style={{
+              position: "absolute",
+              top: 400,
+              left: "50%",
+              overflow: "hidden",
+              transform: `translateX(-50%) scale(${interpolate(enter, [0, 1], [0.92, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
+              opacity: Math.min(1, Math.max(0, enter)),
+              padding: "6px 20px",
+              borderRadius: 999,
+              background: palette.cardBg,
+              border: `1.5px solid ${palette.cardBorder}`,
+              boxShadow: `0 6px 22px rgba(0,0,0,0.38), 0 0 14px ${palette.accentGlow}`,
+              color: palette.accent,
+              fontSize: 22,
+              fontWeight: 700,
+              letterSpacing: 1.8,
+              textTransform: "uppercase",
+              backdropFilter: "blur(12px)",
+            }}
+          >
+            {/* Pass 13: Deterministic C∞ golden rim shimmer across Herk citation pill */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                pointerEvents: "none",
+                background: `linear-gradient(110deg, transparent ${pillX - 18}%, rgba(255,248,214,${(0.20 * pillEnv * pillEnv).toFixed(3)}) ${pillX}%, transparent ${pillX + 18}%)`,
+              }}
+            />
+            <span style={{ position: "relative" }}>{citationLabel}</span>
+          </div>
+        );
+      })()}
 
       {/* 3. Beat-Driven Herk Motion Graphics Card (positioned cleanly below title & optional citation pill, x <= 950 TikTok safe corridor) */}
       <div

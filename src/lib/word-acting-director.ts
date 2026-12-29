@@ -52,7 +52,10 @@ export type ActorBeatKind =
   | "pass_lantern_brother"
   | "pour_rosewater_guest_act"
   | "engrave_astrolabe_act"
-  | "hoist_beacon_staff_act";
+  | "hoist_beacon_staff_act"
+  | "align_astrolabe_act"
+  | "water_jasmine_act"
+  | "weigh_mizan_justice_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -90,7 +93,10 @@ export type StageEventKind =
   | "brotherhood_lantern_bridge"
   | "rosewater_hospitality_mist"
   | "astrolabe_celestial_arcs"
-  | "beacon_staff_halo_beams";
+  | "beacon_staff_halo_beams"
+  | "astrolabe_star_arcs"
+  | "jasmine_blossom_mist"
+  | "mizan_equilibrium_gleam";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -406,6 +412,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(фар|маяк|знаме|жезъл)/iu,
     actorKind: "hoist_beacon_staff_act",
     stageKind: "beacon_staff_halo_beams",
+    priority: 10,
+  },
+  {
+    re: /^(астролаб|компас|кибл|ориентир|насоч)/iu,
+    actorKind: "align_astrolabe_act",
+    stageKind: "astrolabe_star_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(жасмин|цветн|полив|ибрик|разцъф)/iu,
+    actorKind: "water_jasmine_act",
+    stageKind: "jasmine_blossom_mist",
+    priority: 10,
+  },
+  {
+    re: /^(везн|справедлив|честн|претегл|шафран)/iu,
+    actorKind: "weigh_mizan_justice_act",
+    stageKind: "mizan_equilibrium_gleam",
     priority: 10,
   },
   {
