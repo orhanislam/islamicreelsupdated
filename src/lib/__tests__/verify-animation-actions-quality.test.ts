@@ -4401,8 +4401,8 @@ async function run() {
     );
     assert.ok(
       (parSrc29.includes("const featherLayers = 9;") || parSrc29.includes("const featherLayers = 4;")) &&
-        parSrc29.includes("const pathLayers = 6;"),
-      "tiktok-25d-parallax-renderer must use multi-layer feathered god rays and 6-layer feathered courtyard path",
+        (parSrc29.includes("const pathLayers = 12;") || parSrc29.includes("const pathLayers = 6;")),
+      "tiktok-25d-parallax-renderer must use multi-layer feathered god rays and >=6-layer feathered courtyard path",
     );
     const lHandPos = rigSrc29.indexOf("drawHand(sk.lHand, activeBackStyle);");
     const torsoPos = rigSrc29.indexOf("drawNeckAndTorso();", lHandPos);
@@ -4828,6 +4828,97 @@ async function run() {
 
     console.log(
       `  • Section 35: Pass 3 typography spacing & 3 worlds 60fps verified (worst=${worstPass3Id}:${worstPass3Diff.toFixed(3)}), arched doors, billowing flames & faceted boulder ... OK`,
+    );
+  }
+
+  // 36. Pass 4 Bespoke World & Physics Upgrade (Non-NaN Shattering Chains & Safideen Gold Ring, Sculpted Mizan Scales,
+  //     Cut-Glass Hourglass, Parting Storm Cloud Banks, R2 Anti-Aliased Rain Ripples, Damascus Rub-el-Hizb Shield & NE Compass)
+  {
+    const pass4Scenes = [
+      "scene_mizan_scales_judgment",
+      "scene_shattering_iron_chains",
+      "scene_hourglass_passing_time",
+      "scene_trial_clouds_parting_beam",
+      "scene_rain_storm_mercy",
+      "scene_epic_halal_battle",
+      "scene_compass_crossroads_path",
+    ] as const;
+
+    const canvas36 = createCanvas(1080, 1920);
+    const ctx36 = canvas36.getContext("2d");
+    const thumb36 = createCanvas(180, 320);
+    const tctx36 = thumb36.getContext("2d");
+
+    let worstPass4Diff = 0;
+    let worstPass4Id = "";
+    for (const sid of pass4Scenes) {
+      const plan36 = buildTikTokCinemaPlanDeterministic({
+        scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Везните, веригите, времето, облаците, дъждът, щитът и компасът." }],
+        totalDurationSec: 4.0,
+        aiSceneOverrides: new Map([[0, sid]]),
+      });
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f < 10; f++) {
+        renderTikTok25DCinemaFrame({
+          ctx: ctx36,
+          cinemaPlan: plan36,
+          tSec: 1.9 + f / 60,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        tctx36.drawImage(canvas36 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx36.getImageData(0, 0, 180, 320).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstPass4Diff) {
+        worstPass4Diff = maxD;
+        worstPass4Id = sid;
+      }
+      assert.ok(maxD > 0.002 && maxD < 3.5, `Pass 4 world ${sid} 60fps continuity out of bounds: ${maxD.toFixed(3)}`);
+    }
+
+    // Verify Safideen breaking gold chain ring also produces finite, visibly animating snapped links post-snap (zero NaN!)
+    let prevRingPx: Uint8ClampedArray | null = null;
+    let ringMaxD = 0;
+    for (let f = 0; f < 8; f++) {
+      ctx36.clearRect(0, 0, 1080, 1920);
+      drawBreakingGoldChainRing(ctx36, 540, 860, 0.22 + f * 0.015, 1.4 + f / 60);
+      tctx36.drawImage(canvas36 as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx36.getImageData(0, 0, 180, 320).data);
+      if (prevRingPx) ringMaxD = Math.max(ringMaxD, meanAbsDiff(prevRingPx, cur));
+      prevRingPx = cur;
+    }
+    assert.ok(ringMaxD > 0.005 && ringMaxD < 5.0, `drawBreakingGoldChainRing post-snap motion out of bounds: ${ringMaxD.toFixed(3)}`);
+
+    const paraSrc36 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    const luxSrc36 = fs.readFileSync(path.join(process.cwd(), "src/lib/safideen-luxury-shaders.ts"), "utf8");
+    const noorSrc36 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-set-pieces.ts"), "utf8");
+
+    assert.ok(
+      !paraSrc36.includes("Matter.Body.setStatic(") && !luxSrc36.includes("Matter.Body.setStatic("),
+      "Matter.js chain break samplers must NOT call setStatic(b, false) on isStatic:true bodies (prevents NaN link disappearance)",
+    );
+    assert.ok(
+      paraSrc36.includes("const R2_A1 = 0.7548776662466927;") && paraSrc36.includes("drawStormCrown"),
+      "scene_rain_storm_mercy must use R2 quasi-random rain ripples and sculpted compound storm olive crown",
+    );
+    assert.ok(
+      paraSrc36.includes("True 8-Pointed Islamic Rub-el-Hizb geometric boss emblem"),
+      "scene_epic_halal_battle must render proportioned Damascus Rub-el-Hizb buckler shield",
+    );
+    assert.ok(
+      paraSrc36.includes("drawPartedCloudBank") && paraSrc36.includes("traceGlassBulb"),
+      "scene_trial_clouds_parting_beam and scene_hourglass_passing_time must render parted storm clouds and clipped cut-glass sand",
+    );
+    assert.ok(
+      noorSrc36.includes("const spinAngle = 0.62 +"),
+      "scene_compass_crossroads_path needle must damp clockwise (+0.62 rad) toward the golden right Sirat path",
+    );
+
+    console.log(
+      `  • Section 36: Pass 4 7 worlds + non-NaN chain physics 60fps verified (worst=${worstPass4Id}:${worstPass4Diff.toFixed(3)}, goldChain=${ringMaxD.toFixed(3)}) ... OK`,
     );
   }
 

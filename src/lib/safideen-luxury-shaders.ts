@@ -549,8 +549,8 @@ function sampleGoldCircleChainBreak(progress01: number): GoldChainCircleFrame {
     const topLinks = [0, 1, 15].map((idx) => {
       const a = -Math.PI / 2 + (idx / 16) * Math.PI * 2;
       return Matter.Bodies.rectangle(540 + Math.cos(a) * 165, 860 + Math.sin(a) * 165, 52, 24, {
-        isStatic: true,
         angle: a + Math.PI / 2,
+        frictionAir: 0.015,
       });
     });
     Matter.Composite.add(engine.world, topLinks);
@@ -559,10 +559,10 @@ function sampleGoldCircleChainBreak(progress01: number): GoldChainCircleFrame {
     const totalF = 300;
     const snapF = 44;
     const rng = mulberry32(0x71cc44);
+    const initLinks = topLinks.map((b) => ({ x: b.position.x, y: b.position.y, angle: b.angle }));
     for (let f = 0; f < totalF; f++) {
       if (f === snapF) {
         topLinks.forEach((b, i) => {
-          Matter.Body.setStatic(b, false);
           Matter.Body.setVelocity(b, {
             x: (i === 1 ? 6.5 : i === 2 ? -6.5 : (rng() - 0.5) * 4),
             y: -6.5 - rng() * 4.5,
@@ -570,7 +570,9 @@ function sampleGoldCircleChainBreak(progress01: number): GoldChainCircleFrame {
           Matter.Body.setAngularVelocity(b, (i % 2 === 0 ? 1 : -1) * 0.28);
         });
       }
-      Matter.Engine.update(engine, 1000 / 60);
+      if (f >= snapF) {
+        Matter.Engine.update(engine, 1000 / 60);
+      }
       // C2 smooth burst ignition over 6 frames at snapF -> zero 1-frame flash spike!
       const uAtk = f < snapF ? 0 : clamp01((f - snapF) / 6);
       const smoothAtk = uAtk * uAtk * uAtk * (uAtk * (uAtk * 6 - 15) + 10);
@@ -581,10 +583,10 @@ function sampleGoldCircleChainBreak(progress01: number): GoldChainCircleFrame {
             ? lerp(0.15, 1.0, smoothAtk)
             : clamp01(1 - (f - (snapF + 6)) / 52);
       cachedGoldCircleChain.push({
-        snappedLinks: topLinks.map((b) => ({
-          x: b.position.x,
-          y: b.position.y,
-          angle: b.angle,
+        snappedLinks: topLinks.map((b, i) => ({
+          x: f < snapF ? initLinks[i].x : b.position.x,
+          y: f < snapF ? initLinks[i].y : b.position.y,
+          angle: f < snapF ? initLinks[i].angle : b.angle,
           alpha: f < snapF ? 1 : clamp01(1 - (f - snapF) / 72),
         })),
         burst: burstVal,

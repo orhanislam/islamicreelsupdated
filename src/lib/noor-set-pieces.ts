@@ -608,59 +608,77 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       ctx.fillStyle = ground;
       ctx.fillRect(0, hy, W, H - hy);
 
-      // Forking perspective roads: left dim slate branch, right radiant golden branch (strictly monotonic non-crossing edges!)
+      // Forking perspective roads: smooth unified Y-junction into left dim slate branch & right radiant golden Sirat!
       const forkX = cx;
       const forkY = hy + 96;
-      // Main approaching road from bottom
-      const mainRoadG = ctx.createLinearGradient(0, forkY, 0, H);
-      mainRoadG.addColorStop(0, "#2B241D");
-      mainRoadG.addColorStop(0.6, "#1E1915");
+      // Main approaching road from bottom, gently flaring into the Y-junction apron
+      const mainRoadG = ctx.createLinearGradient(0, forkY - 12, 0, H);
+      mainRoadG.addColorStop(0, "#352A1E");
+      mainRoadG.addColorStop(0.28, "#26201A");
+      mainRoadG.addColorStop(0.65, "#1A1613");
       mainRoadG.addColorStop(1, "#0D0B0A");
       ctx.fillStyle = mainRoadG;
       ctx.beginPath();
-      ctx.moveTo(forkX - 185, H);
-      ctx.quadraticCurveTo(forkX - 68, forkY + 185, forkX - 38, forkY);
-      ctx.lineTo(forkX + 38, forkY);
-      ctx.quadraticCurveTo(forkX + 68, forkY + 185, forkX + 185, H);
+      ctx.moveTo(forkX - 190, H);
+      ctx.quadraticCurveTo(forkX - 72, forkY + 175, forkX - 42, forkY + 6);
+      ctx.quadraticCurveTo(forkX, forkY - 14, forkX + 42, forkY + 6);
+      ctx.quadraticCurveTo(forkX + 72, forkY + 175, forkX + 190, H);
       ctx.closePath();
       ctx.fill();
 
-      // Left dim slate path (monotonic upper & lower edges)
+      // Left dim slate path curving seamlessly out of the Y-junction
       const leftRoadG = ctx.createLinearGradient(forkX, forkY, 70, hy);
-      leftRoadG.addColorStop(0, "#202836");
+      leftRoadG.addColorStop(0, "#232936");
       leftRoadG.addColorStop(1, "#101724");
       ctx.fillStyle = leftRoadG;
       ctx.beginPath();
-      ctx.moveTo(forkX - 38, forkY + 4);
+      ctx.moveTo(forkX - 42, forkY + 8);
       ctx.quadraticCurveTo(forkX - 185, hy + 46, 52, hy);
       ctx.lineTo(122, hy);
-      ctx.quadraticCurveTo(forkX - 135, hy + 26, forkX + 2, forkY - 4);
+      ctx.quadraticCurveTo(forkX - 130, hy + 26, forkX + 4, forkY - 10);
+      ctx.quadraticCurveTo(forkX - 14, forkY + 6, forkX - 42, forkY + 8);
       ctx.closePath();
       ctx.fill();
 
-      // Right illuminated Sirat/Right Path (monotonic inner edge left of outer edge at every y -> ZERO bow-tie twist!)
-      const rightRoad = ctx.createLinearGradient(forkX, forkY, W - 75, hy);
-      rightRoad.addColorStop(0, pal.accentPrimary);
-      rightRoad.addColorStop(0.55, "#F5D076");
+      // Right illuminated Sirat/Right Path fading seamlessly out of the approaching junction (ZERO flat diagonal cutoff!)
+      const rightRoad = ctx.createLinearGradient(forkX - 24, forkY + 42, W - 65, hy);
+      rightRoad.addColorStop(0, hexAlpha(pal.accentPrimary, 0.0));
+      rightRoad.addColorStop(0.16, hexAlpha(pal.accentPrimary, 0.72));
+      rightRoad.addColorStop(0.58, "#F5D076");
       rightRoad.addColorStop(1, "#FFFBEB");
       ctx.save();
-      ctx.globalAlpha = 0.72 + lightCue * 0.24;
+      ctx.globalAlpha = 0.82 + lightCue * 0.16;
       ctx.fillStyle = rightRoad;
       ctx.beginPath();
-      ctx.moveTo(forkX - 4, forkY - 4);
-      ctx.quadraticCurveTo(forkX + 150, hy + 30, W - 122, hy);
+      ctx.moveTo(forkX - 18, forkY + 28);
+      ctx.quadraticCurveTo(forkX - 4, forkY - 8, forkX + 16, forkY - 10);
+      ctx.quadraticCurveTo(forkX + 158, hy + 28, W - 122, hy);
       ctx.lineTo(W - 42, hy);
-      ctx.quadraticCurveTo(forkX + 205, hy + 52, forkX + 40, forkY + 8);
+      ctx.quadraticCurveTo(forkX + 205, hy + 52, forkX + 44, forkY + 14);
+      ctx.quadraticCurveTo(forkX + 12, forkY + 46, forkX - 18, forkY + 28);
       ctx.closePath();
       ctx.fill();
 
-      // Soft warm optical bloom skimming along the guided right path
+      // Soft warm optical bloom skimming along the guided right path & spilling gently onto the Y-junction stones
       ctx.globalCompositeOperation = "screen";
-      ctx.strokeStyle = hexAlpha("#FFF4C2", 0.34 + lightCue * 0.22);
-      ctx.lineWidth = 18;
+      const juncGlow = ctx.createRadialGradient(forkX + 16, forkY + 10, 6, forkX + 16, forkY + 10, 120);
+      juncGlow.addColorStop(0, hexAlpha("#FEF3C7", 0.28 + lightCue * 0.16));
+      juncGlow.addColorStop(0.55, hexAlpha(pal.accentPrimary, 0.12 + lightCue * 0.08));
+      juncGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = juncGlow;
+      ctx.beginPath();
+      ctx.ellipse(forkX + 16, forkY + 10, 120, 44, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const beamPathG = ctx.createLinearGradient(forkX, forkY + 12, W - 70, hy);
+      beamPathG.addColorStop(0, "rgba(255,244,194,0)");
+      beamPathG.addColorStop(0.24, hexAlpha("#FFF4C2", 0.34 + lightCue * 0.22));
+      beamPathG.addColorStop(1, hexAlpha("#FFFBEB", 0.45 + lightCue * 0.22));
+      ctx.strokeStyle = beamPathG;
+      ctx.lineWidth = 22;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(forkX + 18, forkY + 2);
+      ctx.moveTo(forkX + 4, forkY + 10);
       ctx.quadraticCurveTo(forkX + 178, hy + 40, W - 82, hy);
       ctx.stroke();
       ctx.restore();
@@ -752,84 +770,95 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       const compX = cx + 6;
       const compY = hy + 305;
       const compR = 98;
-      drawBoundedGlow(ctx, compX, compY, 8, compR * 1.75, hexAlpha(pal.accentPrimary, 0.3 + lightCue * 0.24));
+      drawBoundedGlow(ctx, compX, compY, 8, compR * 1.9, hexAlpha(pal.accentPrimary, 0.38 + lightCue * 0.24));
       ctx.save();
       ctx.translate(compX, compY);
       ctx.scale(1, 0.72); // subtle 2.5D tabletop tilt
 
+      // Grounded contact shadow beneath the brass compass casing
+      const compAo = ctx.createRadialGradient(0, 12, compR * 0.5, 0, 12, compR * 1.28);
+      compAo.addColorStop(0, "rgba(0,0,0,0.58)");
+      compAo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = compAo;
+      ctx.beginPath();
+      ctx.arc(0, 12, compR * 1.28, 0, Math.PI * 2);
+      ctx.fill();
+
       // Metallic brushed-brass outer bezel ring
       const bezelG = ctx.createLinearGradient(-compR, -compR, compR, compR);
       bezelG.addColorStop(0, "#FFF4C2");
-      bezelG.addColorStop(0.28, "#D4A146");
-      bezelG.addColorStop(0.55, "#785015");
+      bezelG.addColorStop(0.28, "#E2B354");
+      bezelG.addColorStop(0.55, "#8A5E1B");
       bezelG.addColorStop(0.82, "#F6D37B");
       bezelG.addColorStop(1, "#5C3A0E");
-      ctx.fillStyle = "#10131C";
+      ctx.fillStyle = "#121722";
       ctx.strokeStyle = bezelG;
-      ctx.lineWidth = 8.5;
+      ctx.lineWidth = 9.5;
       ctx.beginPath();
       ctx.arc(0, 0, compR, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Inner metallic ring & subtle recessed dial face
-      const dialG = ctx.createRadialGradient(-18, -22, 6, 0, 0, compR - 8);
-      dialG.addColorStop(0, "#1E2536");
-      dialG.addColorStop(0.7, "#111520");
-      dialG.addColorStop(1, "#090B12");
+      // Inner metallic ring & luminous lapis-midnight dial face
+      const dialG = ctx.createRadialGradient(-20, -24, 6, 0, 0, compR - 8);
+      dialG.addColorStop(0, "#29354E");
+      dialG.addColorStop(0.65, "#141A29");
+      dialG.addColorStop(1, "#090D16");
       ctx.fillStyle = dialG;
       ctx.beginPath();
       ctx.arc(0, 0, compR - 8, 0, Math.PI * 2);
       ctx.fill();
 
-      // 8-point geometric compass rose inlay
-      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.36);
-      ctx.lineWidth = 1.6;
+      // 8-point geometric compass rose inlay with subtle golden sheen
+      ctx.fillStyle = hexAlpha(pal.accentPrimary, 0.14);
+      ctx.strokeStyle = hexAlpha("#F6D37B", 0.56);
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       for (let i = 0; i < 16; i++) {
         const ang = (i * Math.PI) / 8;
-        const rr = i % 2 === 0 ? compR - 26 : compR * 0.24;
+        const rr = i % 2 === 0 ? compR - 24 : compR * 0.24;
         const rx = Math.cos(ang) * rr;
         const ry = Math.sin(ang) * rr;
         if (i === 0) ctx.moveTo(rx, ry);
         else ctx.lineTo(rx, ry);
       }
       ctx.closePath();
+      ctx.fill();
       ctx.stroke();
 
       // Compass inner bezel degree ticks (24 divisions)
       for (let t = 0; t < 24; t++) {
         const ang = (t / 24) * Math.PI * 2;
         const isMajor = t % 6 === 0;
-        ctx.strokeStyle = hexAlpha(pal.celestialCore, isMajor ? 0.78 : 0.35);
-        ctx.lineWidth = isMajor ? 2.6 : 1.3;
+        ctx.strokeStyle = hexAlpha(pal.celestialCore, isMajor ? 0.88 : 0.42);
+        ctx.lineWidth = isMajor ? 2.8 : 1.4;
         ctx.beginPath();
         ctx.moveTo(Math.cos(ang) * (compR - (isMajor ? 20 : 14)), Math.sin(ang) * (compR - (isMajor ? 20 : 14)));
         ctx.lineTo(Math.cos(ang) * (compR - 7), Math.sin(ang) * (compR - 7));
         ctx.stroke();
       }
 
-      // Spinning brass needle that damps smoothly onto NE/right path (-0.52 rad)
-      const spinAngle = -0.52 + Math.sin((1 - p) * Math.PI * 3.5) * Math.exp(-p * 3.2) * 2.4;
+      // Spinning brass needle that damps smoothly clockwise (+0.62 rad = NE toward the golden right Sirat path!)
+      const spinAngle = 0.62 + Math.sin((1 - p) * Math.PI * 3.5) * Math.exp(-p * 3.2) * 2.4;
       ctx.save();
       ctx.rotate(spinAngle);
       // Illuminated golden north/guidance pointer
-      ctx.fillStyle = "#FFF4C2";
+      ctx.fillStyle = "#FFFBEB";
       ctx.beginPath();
-      ctx.moveTo(0, -compR + 18);
-      ctx.lineTo(12, 0);
+      ctx.moveTo(0, -compR + 16);
+      ctx.lineTo(13, 0);
       ctx.lineTo(0, -4);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = "#D4A146";
+      ctx.fillStyle = "#E5B44A";
       ctx.beginPath();
-      ctx.moveTo(0, -compR + 18);
-      ctx.lineTo(-12, 0);
+      ctx.moveTo(0, -compR + 16);
+      ctx.lineTo(-13, 0);
       ctx.lineTo(0, -4);
       ctx.closePath();
       ctx.fill();
       // Slate-iron south counterbalance pointer
-      ctx.fillStyle = "#475569";
+      ctx.fillStyle = "#52637A";
       ctx.beginPath();
       ctx.moveTo(0, compR - 18);
       ctx.lineTo(10, 0);
