@@ -90,6 +90,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "hoist_cistern_water_bucket",
   "arrange_scholar_codices_desk",
   "two_brothers_share_warm_bread",
+  "unfurl_sanctuary_geometric_banner",
+  "pour_zamzam_copper_ewer_cup",
+  "align_marble_qibla_compass",
+  "two_brothers_pass_zamzam_cup",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

@@ -289,6 +289,19 @@ const SceneContents: React.FC<{
                 </React.Fragment>
               );
             })}
+            {/* Pass 16: Low-poly inlaid brass sanctuary aisle runner trim strips framing the central approach */}
+            {[-2.15, 2.15].map((rx, rIdx) => (
+              <mesh key={`aisle-trim-${rIdx}`} position={[rx, -2.375, -6.2]}>
+                <boxGeometry args={[0.10, 0.02, 9.6]} />
+                <meshStandardMaterial
+                  color={accentColor}
+                  emissive={accentColor}
+                  emissiveIntensity={0.24 + 0.08 * Math.sin(tSec * 1.9 + rIdx * Math.PI)}
+                  metalness={0.82}
+                  roughness={0.22}
+                />
+              </mesh>
+            ))}
           </>
         )}
 

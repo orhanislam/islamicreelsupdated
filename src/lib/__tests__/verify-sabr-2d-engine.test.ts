@@ -928,8 +928,11 @@ async function main() {
             "arabesque_rosette_petal_bloom",
             "sanctuary_twin_arch_slide",
             "qalam_golden_diagonal_veil",
+            "zamzam_ripple_caustic_iris",
+            "minbar_geometric_lattice_curtain",
+            "mihrab_crescent_sweep_veil",
           ] as const
-        )[idx % 81],
+        )[idx % 84],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];

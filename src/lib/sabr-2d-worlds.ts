@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "zamzam_ripple_caustic_iris" ||
+    transition === "minbar_geometric_lattice_curtain" ||
+    transition === "mihrab_crescent_sweep_veil"
+  ) {
+    base = 0.63; // 38 intermediate frames @ 60fps for Pass 16 Zamzam caustic iris, Minbar lattice & crescent veil sweeps
+  } else if (
     transition === "arabesque_rosette_petal_bloom" ||
     transition === "sanctuary_twin_arch_slide" ||
     transition === "qalam_golden_diagonal_veil"

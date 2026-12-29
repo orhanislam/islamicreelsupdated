@@ -84,7 +84,9 @@ export type RealActionId =
   | "balance_honest_mizan_beam"
   | "spread_courtyard_saff_runner"
   | "hoist_courtyard_cistern_bucket"
-  // 36 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
+  | "pour_zamzam_copper_goblet_scene"
+  | "align_qibla_pedestal_compass"
+  // 38 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
   | "symbolic_storm_to_sunlight"
   | "symbolic_open_book_revelation"
   | "symbolic_unlock_sanctuary_gate"
@@ -120,7 +122,9 @@ export type RealActionId =
   | "symbolic_astrolabe_celestial_align"
   | "symbolic_olive_sapling_barakah"
   | "symbolic_arch_saff_lantern_row"
-  | "symbolic_copper_ibrik_mercy_stream";
+  | "symbolic_copper_ibrik_mercy_stream"
+  | "symbolic_zamzam_copper_fountain_stream"
+  | "symbolic_mihrab_crescent_qandil_constellation";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -159,6 +163,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_olive_sapling_barakah",
   "symbolic_arch_saff_lantern_row",
   "symbolic_copper_ibrik_mercy_stream",
+  "symbolic_zamzam_copper_fountain_stream",
+  "symbolic_mihrab_crescent_qandil_constellation",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -216,6 +222,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "balance_honest_mizan_beam",
   "spread_courtyard_saff_runner",
   "hoist_courtyard_cistern_bucket",
+  "pour_zamzam_copper_goblet_scene",
+  "align_qibla_pedestal_compass",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -311,6 +319,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   hoist_courtyard_cistern_bucket: "Начало: вярващият хваща въжето на каменната цистерна -> Край: изтегля медно ведро с чиста дъждовна вода и искрящи капки",
   symbolic_arch_saff_lantern_row: "Начало: редица арки над празен килим за намаз -> Край: месинговите фенери пламват поред и озаряват сафа в златно сияние",
   symbolic_copper_ibrik_mercy_stream: "Начало: кован меден ибрик в тишина -> Край: накланя се плавно и кристална струя чиста вода разлива концентрични вълни на милост",
+  pour_zamzam_copper_goblet_scene: "Начало: вярващият накланя меден ибрик със Земзем -> Край: кристална струя изпълва месинговия бокал в благодатни искри",
+  align_qibla_pedestal_compass: "Начало: пристъпва към мраморния пиедестал -> Край: подравнява месинговия компас към Кибла и изгрява златен меридианен лъч",
+  symbolic_zamzam_copper_fountain_stream: "Начало: кован меден съд над осмоъгълен мраморен шадраван -> Край: жива струя Земзем разлива концентрични кристално-златни вълни",
+  symbolic_mihrab_crescent_qandil_constellation: "Начало: пет окачени месингови кандила под арката на михраба -> Край: пламват симетрично от центъра навън в топло сияние",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -321,7 +333,7 @@ const NAMED_PROPHET_STORY_TITLE_RE =
   /(аюб|айюб|юсуф|муса|ибрахим|иса|нух|якуб|сулейман|дауд|юнус|адам|историята на пророк|животът на пророк|ангел|джибрил|\bprophet\b|\bayyub\b|\byusuf\b|\bmusa\b|\bibrahim\b|\bangel\b|\bjibril\b)/i;
 
 const DIRECT_VIEWER_BELIEVER_RE =
-  /(^|\s)(ти|теб|твоят|твоята|твоето|твой|вие|вас|ви|вашият|вашия|вашата|вашето|вашите|своите|своето|своята|своя|вярващият|вярващи|мюсюлманинът|мюсюлмани|човекът|човек|направи|направете|спри|спрете|стани|станете|дай|дайте|помоли се|помолете се|прочети|прочетете|измий|пази|пазете|запазете|кажете|отправете|споделете|благодарете|успокой|седни|започни|когато дадеш|когато правиш|когато се молиш)(\s|[.,!?:;]|$)/i;
+  /(^|\s)(ти|теб|твоят|твоята|твоето|твой|вие|вас|ви|вашият|вашия|вашата|вашето|вашите|своите|своето|своята|своя|вярващият|вярващи|мюсюлманинът|мюсюлмани|човекът|човек|направи|направете|спри|спрете|стани|станете|дай|дайте|помоли се|помолете се|прочети|прочетете|измий|пази|пазете|запазете|кажете|отправете|споделете|благодарете|успокой|седни|започни|когато дадеш|когато правиш|когато се молиш)(\s|[.,!?:;—–]|$)/i;
 
 const SACRED_QURAN_INTRO_SCENE_RE =
   /\[КОРАН_ИНТРО\]|откровението на свещения коран озарява|портите на милостта се отварят пред словото|знаменията на аллах в златната зора|живата вода от небето и благословената маслина|облаците се разтварят пред светлината на корана|везната мизан на вечната справедливост/i;
@@ -385,6 +397,10 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(ибрик|меден.*съд|абдест.*вода|кристал.*струя)/i.test(low)) return "symbolic_copper_ibrik_mercy_stream";
 
   switch (action) {
+    case "pour_zamzam_copper_goblet_scene":
+      return "symbolic_zamzam_copper_fountain_stream";
+    case "align_qibla_pedestal_compass":
+      return "symbolic_mihrab_crescent_qandil_constellation";
     case "spread_courtyard_saff_runner":
       return "symbolic_arch_saff_lantern_row";
     case "hoist_courtyard_cistern_bucket":
@@ -8594,6 +8610,248 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       }
       ctx.restore();
       drawFloorRipples(ctx, cx + 22, groundY, 310 * (0.22 + 0.78 * flowP), 5, localT, pal, 0.66 * sceneAlpha);
+      break;
+    }
+
+    case "pour_zamzam_copper_goblet_scene": {
+      const leanP = smoothstep(clamp01((p - 0.08) / 0.28));
+      const pourP = Math.sin(clamp01((p - 0.22) / 0.56) * Math.PI);
+      const settleP = smoothstep(clamp01((p - 0.76) / 0.22));
+      const active = leanP * (1 - settleP * 0.75);
+      const rig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4 + active * 14,
+        torsoLean: 0.06 + active * 0.20,
+        headTilt: 0.06 + active * 0.16 - settleP * 0.10,
+        lShoulder: 0.26 + active * 0.42,
+        lElbow: 0.58 - active * 0.10,
+        rShoulder: 0.34 + active * 0.68,
+        rElbow: 0.54 - pourP * 0.16,
+      };
+      const actorX = cx - 64 + active * 16;
+      const cupX = cx + 76;
+      const cupY = groundY - 64;
+      const sk = computeSkeleton(actorX, groundY, 1.06, 1, rig);
+
+      drawSoftGlow(ctx, cupX, cupY - 12, 54 + pourP * 92, pal, (0.24 + 0.42 * pourP) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: actorX,
+        groundY,
+        scale: 1.06,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Stone stand & brass goblet
+      ctx.fillStyle = "#8C93A0";
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(cupX - 28, groundY - 46, 56, 46, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#D9A438";
+      ctx.beginPath();
+      ctx.roundRect(cupX - 15, cupY - 16, 30, 32, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tilting copper Zamzam pitcher at right hand
+      ctx.save();
+      ctx.translate(sk.rHand.x + 14, sk.rHand.y - 4);
+      ctx.rotate(0.18 + pourP * 0.52);
+      ctx.fillStyle = "#C97A42";
+      ctx.strokeStyle = "#FFF4CC";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 15, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      if (pourP > 0.03) {
+        ctx.strokeStyle = `rgba(176, 244, 255, ${(0.86 * pourP).toFixed(3)})`;
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sk.rHand.x + 28, sk.rHand.y);
+        ctx.quadraticCurveTo(cupX - 12, sk.rHand.y + 42, cupX, cupY - 14);
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cupX, groundY, 220 * (0.2 + 0.8 * pourP), 4, localT, pal, 0.56 * sceneAlpha);
+      break;
+    }
+
+    case "align_qibla_pedestal_compass": {
+      const approachP = smoothstep(clamp01((p - 0.06) / 0.28));
+      const alignP = smoothstep(clamp01((p - 0.28) / 0.44));
+      const settleP = smoothstep(clamp01((p - 0.74) / 0.22));
+      const active = approachP * (1 - settleP * 0.65);
+      const rig: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4 + active * 10,
+        torsoLean: 0.04 + active * 0.16,
+        headTilt: 0.06 + active * 0.14 - settleP * 0.20,
+        lShoulder: 0.24 + active * 0.36,
+        lElbow: 0.56,
+        rShoulder: 0.36 + active * 0.62,
+        rElbow: 0.50 - alignP * 0.12,
+      };
+      const actorX = cx - 72 + approachP * 20;
+      const pedX = cx + 72;
+      const pedTopY = groundY - 106;
+
+      drawVolumetricRay(ctx, pedX, pedTopY - 220, pedX, pedTopY, 24, 96, pal, (0.12 + 0.34 * alignP) * sceneAlpha);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: actorX,
+        groundY,
+        scale: 1.06,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#D6D1C4";
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(pedX - 24, pedTopY, 48, 106, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#D9A438";
+      ctx.beginPath();
+      ctx.ellipse(pedX, pedTopY - 6, 26, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const needleAng = lerp(-0.95, 0, alignP);
+      ctx.strokeStyle = "#FFF9DB";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(pedX - Math.cos(needleAng) * 18, pedTopY - 6 - Math.sin(needleAng) * 6);
+      ctx.lineTo(pedX + Math.cos(needleAng) * 18, pedTopY - 6 + Math.sin(needleAng) * 6);
+      ctx.stroke();
+      ctx.restore();
+      drawFloorRipples(ctx, pedX, groundY, 240 * (0.2 + 0.8 * alignP), 4, localT, pal, 0.56 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_zamzam_copper_fountain_stream": {
+      // 100% inanimate octagonal marble fountain + suspended copper Zamzam ewer pouring crystal stream (0 humans)
+      const tiltP = smoothstep(clamp01((p - 0.08) / 0.32));
+      const flowP = smoothstep(clamp01((p - 0.20) / 0.56));
+      const ix = cx - 48;
+      const iy = groundY - 240;
+
+      drawSoftGlow(ctx, cx, groundY - 120, 82 + flowP * 136, pal, (0.34 + 0.44 * flowP) * sceneAlpha);
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Octagonal marble basin
+      ctx.fillStyle = "#D6D2C6";
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(cx - 118, groundY - 54, 236, 54, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(98, 212, 236, 0.65)";
+      ctx.beginPath();
+      ctx.ellipse(cx, groundY - 52, 98, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tilting copper Zamzam ewer
+      ctx.save();
+      ctx.translate(ix, iy);
+      ctx.rotate(0.16 + tiltP * 0.54);
+      ctx.fillStyle = "#C97A42";
+      ctx.strokeStyle = "#FFF4CC";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 26, 36, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(22, -10);
+      ctx.lineTo(54, -24);
+      ctx.stroke();
+      ctx.restore();
+
+      if (flowP > 0.02) {
+        ctx.strokeStyle = `rgba(182, 244, 255, ${(0.86 * flowP).toFixed(3)})`;
+        ctx.lineWidth = 6.5;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(ix + 40, iy + 8);
+        ctx.quadraticCurveTo(cx + 12, iy + 88, cx + 6, groundY - 52);
+        ctx.stroke();
+
+        for (let i = 0; i < 8; i++) {
+          const dp = (((localT * 1.85 + i * 0.125) % 1) + 1) % 1;
+          const ds = Math.sin(dp * Math.PI);
+          ctx.fillStyle = `rgba(222, 252, 255, ${(ds * ds * flowP * 0.90).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(cx + 6 + (i - 3.5) * 18, groundY - 58 - Math.sin(dp * Math.PI) * 58, 3.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 320 * (0.22 + 0.78 * flowP), 5, localT, pal, 0.64 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_mihrab_crescent_qandil_constellation": {
+      // 100% inanimate 5-lantern arched mihrab qandil constellation igniting symmetrically from center outward (0 humans)
+      const bloomP = smoothstep(clamp01((p - 0.18) / 0.62));
+      const archTopY = groundY - 324;
+
+      drawSoftGlow(ctx, cx, groundY - 165, 92 + bloomP * 155, pal, (0.34 + 0.44 * bloomP) * sceneAlpha);
+      drawVolumetricRay(ctx, cx, archTopY + 26, cx, groundY + 14, 52, 290, pal, (0.16 + 0.28 * bloomP) * sceneAlpha);
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      const offsets = [-172, -88, 0, 88, 172];
+      for (let i = 0; i < offsets.length; i++) {
+        const distFromCenter = Math.abs(i - 2);
+        const lx = cx + offsets[i];
+        const lLit = smoothstep(clamp01((p - 0.10 - distFromCenter * 0.16) / 0.28));
+        const sway = Math.sin(localT * 1.65 + i * 0.9) * 6;
+        const ly = archTopY + 96 + distFromCenter * 22;
+
+        ctx.strokeStyle = "#E5B44A";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(lx, archTopY);
+        ctx.lineTo(lx + sway, ly - 18);
+        ctx.stroke();
+
+        if (lLit > 0.02) {
+          drawSoftGlow(ctx, lx + sway, ly, 30 + lLit * 58, pal, 0.54 * lLit * sceneAlpha);
+        }
+
+        ctx.fillStyle = `rgba(255, 240, 174, ${(0.34 + 0.66 * lLit).toFixed(3)})`;
+        ctx.strokeStyle = "#FFF8DE";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.roundRect(lx + sway - 12, ly - 18, 24, 36, 6);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 310 * (0.2 + 0.8 * bloomP), 5, localT, pal, 0.62 * sceneAlpha);
       break;
     }
   }

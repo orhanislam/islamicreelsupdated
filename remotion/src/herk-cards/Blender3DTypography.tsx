@@ -513,8 +513,22 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             perspectiveOrigin: "50% 50%",
           }}
         >
+          {/* Pass 16: Soft C2-eased radial contrast bed behind active 3D Cyrillic subtitles (0% hard box edge) */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              inset: "-28px -34px",
+              borderRadius: 999,
+              pointerEvents: "none",
+              opacity: Math.min(1, cueEnter * 1.15) * cueExitSmooth * 0.78,
+              background:
+                "radial-gradient(ellipse 68% 62% at 50% 52%, rgba(5, 9, 18, 0.52) 0%, rgba(5, 9, 18, 0.22) 55%, rgba(5, 9, 18, 0) 100%)",
+            }}
+          />
           <div
             style={{
+              position: "relative",
               display: "flex",
               flexDirection: "column",
               alignItems: "center",

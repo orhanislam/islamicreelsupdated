@@ -3174,6 +3174,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "arabesque_rosette_petal_bloom",
     "sanctuary_twin_arch_slide",
     "qalam_golden_diagonal_veil",
+    "zamzam_ripple_caustic_iris",
+    "minbar_geometric_lattice_curtain",
+    "mihrab_crescent_sweep_veil",
     "dissolve",
   ];
 

@@ -61,7 +61,10 @@ export type ActorBeatKind =
   | "weigh_mizan_justice_act"
   | "spread_saff_weave_act"
   | "hoist_cistern_bucket_act"
-  | "stack_scholar_codices_act";
+  | "stack_scholar_codices_act"
+  | "pour_zamzam_cup_act"
+  | "align_qibla_compass_act"
+  | "carve_minbar_cedar_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -108,7 +111,10 @@ export type StageEventKind =
   | "mizan_equilibrium_gleam"
   | "saff_carpet_gold_weave"
   | "cistern_water_prism_arcs"
-  | "codex_calligraphy_light_ribbon";
+  | "codex_calligraphy_light_ribbon"
+  | "zamzam_crystal_arc_ripples"
+  | "qibla_compass_meridian_arcs"
+  | "minbar_cedar_golden_motifs";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -479,6 +485,24 @@ const ACTING_RULES: VerbActingRule[] = [
     actorKind: "stack_scholar_codices_act",
     stageKind: "codex_calligraphy_light_ribbon",
     priority: 10,
+  },
+  {
+    re: /^(земзем|бокал.*вод|меден.*бокал|кристал.*вод)/iu,
+    actorKind: "pour_zamzam_cup_act",
+    stageKind: "zamzam_crystal_arc_ripples",
+    priority: 11,
+  },
+  {
+    re: /^(пиедестал|меридиан|компас.*кибл|настрой.*кибл)/iu,
+    actorKind: "align_qibla_compass_act",
+    stageKind: "qibla_compass_meridian_arcs",
+    priority: 11,
+  },
+  {
+    re: /^(минбар|кедър.*резб|резб.*дърв|издълб.*орнамент)/iu,
+    actorKind: "carve_minbar_cedar_act",
+    stageKind: "minbar_cedar_golden_motifs",
+    priority: 11,
   },
   {
     re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,

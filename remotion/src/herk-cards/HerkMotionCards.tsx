@@ -182,16 +182,45 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 16: Architectural golden filigree bar with centered diamond emblem */}
             <div
               style={{
-                width: 84 + Math.round(14 * sheenEnv),
-                height: 4,
-                borderRadius: 4,
-                background: palette.accent,
-                boxShadow: `0 0 ${(12 + 8 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 10,
                 margin: "0 auto 14px",
               }}
-            />
+            >
+              <div
+                style={{
+                  width: 36 + Math.round(7 * sheenEnv),
+                  height: 3.5,
+                  borderRadius: 4,
+                  background: `linear-gradient(90deg, transparent, ${palette.accent})`,
+                  boxShadow: `0 0 ${(10 + 6 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
+                }}
+              />
+              <div
+                style={{
+                  width: 9,
+                  height: 9,
+                  transform: "rotate(45deg)",
+                  background: "#FFF7D6",
+                  border: `1.5px solid ${palette.accent}`,
+                  boxShadow: `0 0 ${(12 + 8 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
+                }}
+              />
+              <div
+                style={{
+                  width: 36 + Math.round(7 * sheenEnv),
+                  height: 3.5,
+                  borderRadius: 4,
+                  background: `linear-gradient(270deg, transparent, ${palette.accent})`,
+                  boxShadow: `0 0 ${(10 + 6 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
+                }}
+              />
+            </div>
             <div
               style={{
                 position: "relative",
@@ -310,8 +339,8 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               const stepOpacity = interpolate(litSmooth, [0, 1], [0.42, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
               const stepShiftX = interpolate(litSmooth, [0, 1], [-18, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
               const badgeScale = interpolate(litSmooth, [0, 1], [0.88, 1.04], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-              // Pass 11: Deterministic C∞ specular golden shimmer across active steps_ladder card (0% wrap flash)
-              const stepSheen = (((globalFrame / Math.max(1, fps)) * 0.40 + i * 0.27) % 1 + 1) % 1;
+              // Pass 11/16: Single clean deterministic C∞ specular golden shimmer across lit steps_ladder row
+              const stepSheen = (((globalFrame / Math.max(1, fps)) * 0.40 + i * 0.26) % 1 + 1) % 1;
               const stepSheenEnv = Math.sin(stepSheen * Math.PI);
               const stepSheenX = -35 + stepSheen * 170;
               return (
@@ -346,34 +375,18 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       pointerEvents: "none",
                     }}
                   />
-                  {/* Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder row */}
-                  {litSmooth > 0.04 && (() => {
-                    const rowSheen = (((globalFrame / Math.max(1, fps)) * 0.40 + i * 0.24) % 1 + 1) % 1;
-                    const rowEnv = Math.sin(rowSheen * Math.PI);
-                    const rowX = -35 + rowSheen * 170;
-                    return (
-                      <div
-                        aria-hidden="true"
-                        style={{
-                          position: "absolute",
-                          inset: 0,
-                          borderRadius: 18,
-                          pointerEvents: "none",
-                          background: `linear-gradient(112deg, transparent ${rowX - 18}%, rgba(255,250,224,${(0.16 * rowEnv * rowEnv * litSmooth).toFixed(3)}) ${rowX}%, transparent ${rowX + 18}%)`,
-                        }}
-                      />
-                    );
-                  })()}
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      borderRadius: 18,
-                      pointerEvents: "none",
-                      background: `linear-gradient(112deg, transparent ${stepSheenX - 18}%, rgba(255,250,224,${(0.16 * stepSheenEnv * stepSheenEnv * litSmooth).toFixed(3)}) ${stepSheenX}%, transparent ${stepSheenX + 18}%)`,
-                    }}
-                  />
+                  {litSmooth > 0.04 && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        borderRadius: 18,
+                        pointerEvents: "none",
+                        background: `linear-gradient(112deg, transparent ${stepSheenX - 18}%, rgba(255,250,224,${(0.18 * stepSheenEnv * stepSheenEnv * litSmooth).toFixed(3)}) ${stepSheenX}%, transparent ${stepSheenX + 18}%)`,
+                      }}
+                    />
+                  )}
                   <div
                     style={{
                       position: "relative",
