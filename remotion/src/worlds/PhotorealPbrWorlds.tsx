@@ -410,6 +410,16 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               })}
               <pointLight position={[0, -1.05, 0]} intensity={1.45 * warmFlicker} distance={8.5} color="#FDE68A" />
             </group>
+            {/* Pass 18: Chandelier-coupled C∞ warm golden floor bounce pool grounding masjid sanctuary carpet */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, -1.6]}>
+              <circleGeometry args={[1.38, 28]} />
+              <meshBasicMaterial
+                color="#FFEAB2"
+                transparent
+                opacity={0.11 * warmFlicker}
+                depthWrite={false}
+              />
+            </mesh>
           </group>
         )}
 

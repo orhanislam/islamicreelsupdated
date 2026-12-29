@@ -174,14 +174,26 @@ const SceneContents: React.FC<{
           <>
             {/* Grand 3D Glowing Islamic Arch Portal */}
             <group position={[0, -2.4, -7.2]}>
-              {/* Left & Right 3D Arch Pillars */}
+              {/* Left & Right 3D Arch Pillars + Pass 18 sculpted golden capital collars & threshold accent */}
               <mesh position={[-1.9, 2.2, 0]}>
                 <cylinderGeometry args={[0.28, 0.34, 4.4, 16]} />
                 <meshStandardMaterial color={stoneColor} roughness={0.45} metalness={0.35} />
               </mesh>
+              <mesh position={[-1.9, 4.26, 0]}>
+                <cylinderGeometry args={[0.38, 0.30, 0.24, 12]} />
+                <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={0.28 + 0.08 * Math.sin(tSec * 2.0)} roughness={0.28} metalness={0.78} />
+              </mesh>
               <mesh position={[1.9, 2.2, 0]}>
                 <cylinderGeometry args={[0.28, 0.34, 4.4, 16]} />
                 <meshStandardMaterial color={stoneColor} roughness={0.45} metalness={0.35} />
+              </mesh>
+              <mesh position={[1.9, 4.26, 0]}>
+                <cylinderGeometry args={[0.38, 0.30, 0.24, 12]} />
+                <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={0.28 + 0.08 * Math.sin(tSec * 2.0 + 0.6)} roughness={0.28} metalness={0.78} />
+              </mesh>
+              <mesh position={[0, 0.04, 0.08]}>
+                <boxGeometry args={[3.5, 0.06, 0.14]} />
+                <meshStandardMaterial color={accentColor} emissive={accentColor} emissiveIntensity={0.42 + 0.10 * Math.sin(tSec * 1.8)} roughness={0.26} metalness={0.75} />
               </mesh>
               {/* 3D Arch Crown Torus */}
               <mesh position={[0, 4.3, 0]}>

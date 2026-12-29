@@ -151,7 +151,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 background: `linear-gradient(112deg, transparent ${sheenX - 18}%, rgba(255,250,230,${(0.16 * sheenEnv * sheenEnv).toFixed(3)}) ${sheenX}%, transparent ${sheenX + 18}%)`,
               }}
             />
-            {/* Pass 13: Architectural golden corner filigree accents framing glass_quote inside 9:16 safe corridor */}
+            {/* Pass 13 / Pass 15 / Pass 18: Symmetrical 4-corner architectural golden filigree brackets framing glass_quote inside 9:16 safe corridor */}
             <div
               aria-hidden="true"
               style={{
@@ -163,7 +163,37 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 borderTop: `2.5px solid ${palette.accent}`,
                 borderLeft: `2.5px solid ${palette.accent}`,
                 borderTopLeftRadius: 8,
-                opacity: 0.72,
+                opacity: 0.72 + 0.14 * sheenEnv,
+                pointerEvents: "none",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 12,
+                right: 14,
+                width: 22,
+                height: 22,
+                borderTop: `2.5px solid ${palette.accent}`,
+                borderRight: `2.5px solid ${palette.accent}`,
+                borderTopRightRadius: 8,
+                opacity: 0.72 + 0.14 * sheenEnv,
+                pointerEvents: "none",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                bottom: 12,
+                left: 14,
+                width: 22,
+                height: 22,
+                borderBottom: `2.5px solid ${palette.accent}`,
+                borderLeft: `2.5px solid ${palette.accent}`,
+                borderBottomLeftRadius: 8,
+                opacity: 0.72 + 0.14 * sheenEnv,
                 pointerEvents: "none",
               }}
             />
@@ -178,7 +208,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 borderBottom: `2.5px solid ${palette.accent}`,
                 borderRight: `2.5px solid ${palette.accent}`,
                 borderBottomRightRadius: 8,
-                opacity: 0.72,
+                opacity: 0.72 + 0.14 * sheenEnv,
                 pointerEvents: "none",
               }}
             />
@@ -218,36 +248,6 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               {beat.headlineAccent}
             </div>
             {/* Pass 15: Ornamental golden corner filigree brackets & smooth beat-synced bottom hairline */}
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                top: 12,
-                left: 14,
-                width: 18,
-                height: 18,
-                borderTop: `2px solid ${palette.accent}`,
-                borderLeft: `2px solid ${palette.accent}`,
-                borderTopLeftRadius: 6,
-                opacity: 0.58,
-                pointerEvents: "none",
-              }}
-            />
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                top: 12,
-                right: 14,
-                width: 18,
-                height: 18,
-                borderTop: `2px solid ${palette.accent}`,
-                borderRight: `2px solid ${palette.accent}`,
-                borderTopRightRadius: 6,
-                opacity: 0.58,
-                pointerEvents: "none",
-              }}
-            />
             <div
               aria-hidden="true"
               style={{

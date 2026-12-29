@@ -2259,6 +2259,97 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "candelabra_amber_flares") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const cA = bell * bell;
+    if (cA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 175;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const cg = ctx.createRadialGradient(cx, cy, 8, cx, cy, 175);
+      cg.addColorStop(0, `rgba(255, 250, 214, ${(0.46 * cA).toFixed(3)})`);
+      cg.addColorStop(0.55, `rgba(245, 199, 107, ${(0.20 * cA).toFixed(3)})`);
+      cg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 175, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 6; i++) {
+        const u = (((tSec * 0.84 + i * 0.167) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const fx = cx + (i - 2.5) * 34 + Math.sin(tSec * 2.1 + i) * 10;
+        const fy = cy + 60 - u * 185;
+        ctx.fillStyle = `rgba(255, 244, 188, ${(sU * sU * cA * 0.86).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.2 + sU * 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "iftar_hospitality_lantern_glow") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const hA = bell * bell;
+    if (hA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 120;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const hg = ctx.createRadialGradient(cx, cy, 12, cx, cy, 210);
+      hg.addColorStop(0, `rgba(255, 244, 200, ${(0.42 * hA).toFixed(3)})`);
+      hg.addColorStop(0.55, `rgba(245, 172, 72, ${(0.18 * hA).toFixed(3)})`);
+      hg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 210, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 5; i++) {
+        const u = (((tSec * 0.72 + i * 0.2) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const rx = cx + Math.cos(i * 1.3 + tSec * 0.9) * (54 + u * 56);
+        const ry = cy + 28 - u * 160;
+        ctx.fillStyle = `rgba(255, 236, 172, ${(sU * sU * hA * 0.82).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(rx, ry, 2.8 + sU * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "qibla_meridian_light_compass") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const qA = bell * bell;
+    if (qA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 140;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Vertical golden Qibla meridian ray
+      const qg = ctx.createLinearGradient(cx, floorY - 20, cx, floorY - 340);
+      qg.addColorStop(0, `rgba(255, 246, 206, ${(0.56 * qA).toFixed(3)})`);
+      qg.addColorStop(0.55, `rgba(245, 199, 107, ${(0.28 * qA).toFixed(3)})`);
+      qg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.strokeStyle = qg;
+      ctx.lineWidth = 6.0;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx, floorY - 20);
+      ctx.lineTo(cx, floorY - 340);
+      ctx.stroke();
+
+      // Concentric calibrated azimuth arcs
+      for (let r = 0; r < 3; r++) {
+        const u = (((tSec * 0.65 + r * 0.333) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        ctx.strokeStyle = `rgba(255, 242, 184, ${(sU * sU * qA * 0.66).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 48 + u * 118, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 }
 

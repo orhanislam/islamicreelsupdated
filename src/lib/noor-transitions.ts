@@ -46,10 +46,12 @@ export type NoorTransitionKind =
   | "pool_lantern_ripple_reveal"
   | "brass_dividers_arch_iris"
   | "muqarnas_vault_bloom_reveal"
-  | "shadirvan_dawn_wave_dissolve";
+  | "shadirvan_dawn_wave_dissolve"
+  | "candelabra_amber_veil_bloom"
+  | "aqueduct_prism_ribbon_dissolve";
 
 /**
- * Resolves silky 28-42 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-44 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -58,7 +60,9 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "pool_lantern_ripple_reveal" || kind === "brass_dividers_arch_iris" || kind === "muqarnas_vault_bloom_reveal" || kind === "shadirvan_dawn_wave_dissolve") {
+  if (kind === "candelabra_amber_veil_bloom" || kind === "aqueduct_prism_ribbon_dissolve") {
+    base = 0.733; // 44 intermediate frames @ 60fps for Pass 18 candelabra amber veil & aqueduct prism ribbon dissolves
+  } else if (kind === "pool_lantern_ripple_reveal" || kind === "brass_dividers_arch_iris" || kind === "muqarnas_vault_bloom_reveal" || kind === "shadirvan_dawn_wave_dissolve") {
     base = 0.70; // 42 intermediate frames @ 60fps for Pass 16 pool lantern ripple & brass dividers arch iris
   } else if (
     kind === "arabesque_star_iris_bloom" ||
@@ -165,6 +169,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_grand_arch_chandeliers"
   ) {
     const archCycle: readonly NoorTransitionKind[] = [
+      "candelabra_amber_veil_bloom",
       "muqarnas_vault_bloom_reveal",
       "brass_dividers_arch_iris",
       "qandil_halo_dissolve",
@@ -199,6 +204,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
+      "aqueduct_prism_ribbon_dissolve",
       "shadirvan_dawn_wave_dissolve",
       "pool_lantern_ripple_reveal",
       "crescent_dawn_sweep_dissolve",
@@ -1938,6 +1944,119 @@ export function renderShotTransition(params: {
           Math.cos(nx * Math.PI * 2.0 - waveEase * 2.1) * (amp * 0.45);
         if (x === 0) ctx.moveTo(x, wy);
         else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "candelabra_amber_veil_bloom") {
+    const pulse = smoothBell(u);
+    const openEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.46;
+    const maxR = Math.hypot(W * 0.58, H * 0.60) * 1.44;
+    const outerR = openEase * maxR;
+    const innerR = outerR * 0.84;
+    const traceRosette = (rOut: number, rIn: number) => {
+      ctx.beginPath();
+      const verts = 24;
+      for (let i = 0; i < verts; i++) {
+        const ang = (i * Math.PI * 2) / verts - Math.PI / 2;
+        const rad = i % 2 === 0 ? rOut : rIn;
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad * 1.12;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    if (outerR > 1) {
+      ctx.save();
+      traceRosette(outerR, innerR);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const ringR = Math.max(36, outerR);
+      const rg = ctx.createRadialGradient(cx, cy, Math.max(0, ringR - 115), cx, cy, ringR + 115);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.5, hexAlpha("#FFF4CC", pulse * 0.44));
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "aqueduct_prism_ribbon_dissolve") {
+    const pulse = smoothBell(u);
+    const waveEase = smootherstep01(u);
+    const slant = W * 0.36;
+    const frontX = -slant - 12 + waveEase * (W + slant * 2 + 24);
+    const amp = 32 * pulse;
+
+    if (waveEase > 0.002) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let y = 0; y <= H; y += 64) {
+        const ny = y / H;
+        const wx = frontX + (0.5 - ny) * slant + Math.sin(ny * Math.PI * 3.0 + waveEase * 3.0) * amp;
+        ctx.lineTo(wx, y);
+      }
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#D8FAFF", pulse * 0.46);
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      for (let y = 0; y <= H; y += 64) {
+        const ny = y / H;
+        const wx = frontX + (0.5 - ny) * slant + Math.sin(ny * Math.PI * 3.0 + waveEase * 3.0) * amp;
+        if (y === 0) ctx.moveTo(wx, y);
+        else ctx.lineTo(wx, y);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = hexAlpha("#FFF4CC", pulse * 0.56);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      for (let y = 0; y <= H; y += 64) {
+        const ny = y / H;
+        const wx = frontX + (0.5 - ny) * slant + Math.sin(ny * Math.PI * 3.0 + waveEase * 3.0) * amp;
+        if (y === 0) ctx.moveTo(wx, y);
+        else ctx.lineTo(wx, y);
       }
       ctx.stroke();
       ctx.restore();

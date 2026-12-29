@@ -554,6 +554,23 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 18: C2-eased golden studio reflection hairline anchoring active 3D Cyrillic subtitle stack */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                left: "18%",
+                right: "18%",
+                bottom: -14,
+                height: 2.5,
+                borderRadius: 999,
+                background: `linear-gradient(90deg, transparent 0%, ${palette.accent} 34%, #FFF9D6 50%, ${palette.accent} 66%, transparent 100%)`,
+                boxShadow: `0 0 10px ${palette.accentGlow}`,
+                opacity: Math.min(1, cueEnter) * cueExitSmooth * 0.62,
+                transform: `translateZ(-8px) scaleX(${(0.25 + 0.75 * Math.min(1, cueEnter)).toFixed(3)})`,
+                pointerEvents: "none",
+              }}
+            />
             {(() => {
               let wordCursor = 0;
               const baseSubFs = activeCue.fontSize || 66;

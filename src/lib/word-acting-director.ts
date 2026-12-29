@@ -67,7 +67,10 @@ export type ActorBeatKind =
   | "draft_geometry_act"
   | "carve_cedar_act"
   | "tend_fountain_act"
-  | "present_parcel_act";
+  | "present_parcel_act"
+  | "polish_candelabra_act"
+  | "offer_dates_tray_act"
+  | "align_sundial_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -120,7 +123,10 @@ export type StageEventKind =
   | "compass_arch_geometry_trace"
   | "cedar_lattice_gold_dust"
   | "shadirvan_ripple_mist"
-  | "sadaqah_ribbon_barakah";
+  | "sadaqah_ribbon_barakah"
+  | "candelabra_amber_flares"
+  | "iftar_hospitality_lantern_glow"
+  | "qibla_meridian_light_compass";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -379,7 +385,7 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
-    re: /^(шадраван|фонтан|изплак|кристалн|бистр)/iu,
+    re: /^(фонтан|изплак|кристалн|бистр)/iu,
     actorKind: "scoop_fountain_water_act",
     stageKind: "fountain_crystal_ripples",
     priority: 10,
@@ -499,7 +505,7 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
-    re: /^(басейн|водн|шадраван|отражен|плава)/iu,
+    re: /^(басейн|водн.*фенер|отражен|плава)/iu,
     actorKind: "float_basin_lantern_act",
     stageKind: "pool_lantern_ripple_rings",
     priority: 10,
@@ -526,6 +532,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(сирак|подар|вързоп|байрам|милосърд)/iu,
     actorKind: "present_parcel_act",
     stageKind: "sadaqah_ribbon_barakah",
+    priority: 10,
+  },
+  {
+    re: /^(свещник|месингов.*свещ|канделабр|свещ.*михраб)/iu,
+    actorKind: "polish_candelabra_act",
+    stageKind: "candelabra_amber_flares",
+    priority: 10,
+  },
+  {
+    re: /^(ифтар|фурм|поднос|гостоприем|трапез)/iu,
+    actorKind: "offer_dates_tray_act",
+    stageKind: "iftar_hospitality_lantern_glow",
+    priority: 10,
+  },
+  {
+    re: /^(слънч.*часов|меридиан|кибл.*часов|ориентир.*кибл)/iu,
+    actorKind: "align_sundial_act",
+    stageKind: "qibla_meridian_light_compass",
     priority: 10,
   },
   {

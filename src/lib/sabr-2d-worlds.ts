@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "andalusian_courtyard_arch_bloom" ||
+    transition === "qibla_meridian_radial_sweep" ||
+    transition === "velvet_sanctuary_drape_part"
+  ) {
+    base = 0.633; // 38 intermediate frames @ 60fps for Pass 18 Andalusian courtyard arch, Qibla meridian sweep & velvet sanctuary drape transitions
+  } else if (
     transition === "mihrab_brass_filigree_iris" ||
     transition === "pool_ripple_concentric_dissolve" ||
     transition === "compass_arc_geometric_wipe" ||

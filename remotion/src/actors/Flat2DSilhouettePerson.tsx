@@ -1062,15 +1062,18 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           />
         )}
 
-        {/* Give Sadaqah: luminous golden parcel transferring smoothly from giver's hand to receiver's hand */}
-        {realAction === "give_sadaqah" && skSecond && (() => {
+        {/* Give Sadaqah / Pass 18 Offer Iftar Dates: luminous golden parcel or brass tray transferring smoothly from giver to receiver */}
+        {(realAction === "give_sadaqah" || realAction === "offer_iftar_dates_brother") && skSecond && (() => {
           const transferU = easeInOut(clamp01((p - 0.46) / 0.36));
           const arcBell = Math.sin(transferU * Math.PI);
           const arcLift = arcBell * arcBell;
           const gx = lerp(skMain.rHand.x, skSecond.rHand.x, transferU);
           const gy = lerp(skMain.rHand.y, skSecond.rHand.y, transferU) - arcLift * 28;
+          const bridgeX = (curX + secondX) * 0.5;
           return (
             <g>
+              {/* Pass 18: Warm floor hospitality light bridge unifying both silhouettes */}
+              <ellipse cx={bridgeX} cy={groundY + 3} rx={124 + arcLift * 36} ry={18} fill={rim} opacity={0.14 + transferU * 0.10} />
               <circle cx={gx} cy={gy} r={34 + arcLift * 20} fill={rim} opacity={0.28 + transferU * 0.16} />
               <circle cx={gx} cy={gy} r={12} fill="#FFFBEB" stroke={rim} strokeWidth={3} />
             </g>
