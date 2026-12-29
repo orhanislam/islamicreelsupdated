@@ -675,30 +675,13 @@ function drawOklchSkyAndCelestial(
     ctx.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
   }
 
-  // Crisp crescent moon on night scenes, or soft solar disc on dawn/sunset/oasis scenes
+  // Crisp true-vector crescent moon on night scenes, or soft solar disc on dawn/sunset/oasis scenes
   if (
     beat.sceneId === "scene_night_masjid_tahajjud" ||
     beat.sceneId === "scene_starry_courtyard_dua" ||
     beat.sceneId === "scene_serene_lake_reflection"
   ) {
-    ctx.save();
-    ctx.fillStyle = pal.celestialCore;
-    ctx.shadowColor = pal.celestialGlow;
-    ctx.shadowBlur = 28;
-    ctx.beginPath();
-    ctx.arc(lx, ly, 44, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.beginPath();
-    ctx.arc(lx + 18, ly - 10, 39, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    // Redraw sky behind carved crescent cutout cleanly
-    ctx.save();
-    ctx.globalCompositeOperation = "destination-over";
-    ctx.fillStyle = buildSkyGrad(ctx);
-    ctx.fillRect(lx - 70, ly - 70, 150, 150);
-    ctx.restore();
+    drawTrueVectorCrescent(ctx, lx, ly, 44, 18, -10, 39, pal.celestialCore, pal.celestialGlow, 28);
   } else if (
     beat.sceneId === "scene_mountain_fajr_sunrise" ||
     beat.sceneId === "scene_desert_dunes_footsteps" ||
@@ -715,6 +698,100 @@ function drawOklchSkyAndCelestial(
     ctx.fill();
     ctx.restore();
   }
+}
+
+/**
+ * Draws a mathematically exact 2-arc vector crescent moon with zero opaque cutout circle
+ * or `destination-out` hole over the surrounding atmospheric halo.
+ */
+function drawTrueVectorCrescent(
+  ctx: any,
+  cx: number,
+  cy: number,
+  rOuter: number,
+  dx: number,
+  dy: number,
+  rInner: number,
+  fillColor: string,
+  glowColor?: string,
+  glowBlur = 0,
+) {
+  const d = Math.hypot(dx, dy);
+  if (d <= Math.abs(rOuter - rInner) + 0.5 || d >= rOuter + rInner - 0.5) {
+    ctx.save();
+    ctx.fillStyle = fillColor;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+  const a = (rOuter * rOuter - rInner * rInner + d * d) / (2 * d);
+  const theta = Math.atan2(dy, dx);
+  const alphaOut = Math.acos(Math.max(-1, Math.min(1, a / rOuter)));
+  const outStart = theta + alphaOut;
+  const outEnd = theta - alphaOut + Math.PI * 2;
+  const p1x = cx + Math.cos(outStart) * rOuter;
+  const p1y = cy + Math.sin(outStart) * rOuter;
+  const p2x = cx + Math.cos(theta - alphaOut) * rOuter;
+  const p2y = cy + Math.sin(theta - alphaOut) * rOuter;
+  const ix = cx + dx;
+  const iy = cy + dy;
+  const inStart = Math.atan2(p2y - iy, p2x - ix);
+  const inEnd = Math.atan2(p1y - iy, p1x - ix);
+
+  ctx.save();
+  ctx.fillStyle = fillColor;
+  if (glowColor && glowBlur > 0) {
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = glowBlur;
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, rOuter, outStart, outEnd, false);
+  ctx.arc(ix, iy, rInner, inStart, inEnd, true);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Multi-layer C2 Gaussian-feathered volumetric light cone (screen blend, zero hard triangle edges).
+ */
+function drawFeatheredVolumetricCone(
+  ctx: any,
+  topX: number,
+  topY: number,
+  topHalfW: number,
+  botX: number,
+  botY: number,
+  botHalfW: number,
+  coreColor: string,
+  midColor: string,
+  peakAlpha = 0.24,
+  layers = 10,
+) {
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let i = 0; i < layers; i++) {
+    const f = layers > 1 ? i / (layers - 1) : 0;
+    const spread = 0.28 + f * 0.92;
+    const falloff = Math.pow(1 - f, 1.55);
+    const layerAlpha = (peakAlpha * (0.24 + 0.76 * falloff)) / (layers * 0.34);
+    const g = ctx.createLinearGradient(topX, topY, botX, botY);
+    g.addColorStop(0, hexAlpha(coreColor, Math.min(0.85, layerAlpha * 1.45)));
+    g.addColorStop(0.32, hexAlpha(midColor, Math.min(0.7, layerAlpha * 0.92)));
+    g.addColorStop(0.76, hexAlpha(midColor, Math.min(0.5, layerAlpha * 0.34)));
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(topX - topHalfW * spread, topY);
+    ctx.lineTo(topX + topHalfW * spread, topY);
+    ctx.lineTo(botX + botHalfW * spread, botY);
+    ctx.lineTo(botX - botHalfW * spread, botY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawSimplexClouds(
@@ -783,22 +860,38 @@ function drawParallaxRidges(
   beat: TikTokCinemaBeat,
   rig: ScrubbedRigState,
   opts: {
-    mode: "mountains" | "dunes" | "canyon" | "mosque_skyline";
+    mode: "mountains" | "dunes" | "canyon" | "mosque_skyline" | "ocean_swells";
     seedOffset?: number;
   },
   tSec = 0,
 ) {
   const pal = beat.palette;
   const seed = opts.seedOffset || 0;
-  const layers = [
-    { par: 0.16, yOff: -230, amp: 125, freq: 0.0022, col: pal.farHorizon, haze: 0.38 },
-    { par: 0.34, yOff: -125, amp: 95, freq: 0.0031, col: pal.midPlane, haze: 0.2 },
-    { par: 0.56, yOff: -38, amp: 64, freq: 0.0042, col: pal.nearArchitecture, haze: 0.06 },
-  ];
+  const layers =
+    opts.mode === "ocean_swells"
+      ? [
+          { par: 0.14, yOff: -68, amp: 24, freq: 0.0036, col: pal.farHorizon, haze: 0.42 },
+          { par: 0.28, yOff: -34, amp: 30, freq: 0.0046, col: pal.midPlane, haze: 0.24 },
+          { par: 0.46, yOff: -8, amp: 34, freq: 0.0058, col: pal.nearArchitecture, haze: 0.08 },
+        ]
+      : [
+          { par: 0.16, yOff: -230, amp: 125, freq: 0.0022, col: pal.farHorizon, haze: 0.38 },
+          { par: 0.34, yOff: -125, amp: 95, freq: 0.0031, col: pal.midPlane, haze: 0.2 },
+          { par: 0.56, yOff: -38, amp: 64, freq: 0.0042, col: pal.nearArchitecture, haze: 0.06 },
+        ];
 
   const lx = beat.lightSource.x01 * W;
   const sampleRidgeHeight = (x: number, pan: number, L: (typeof layers)[0], idx: number) => {
     const sampleX = (x + pan) * L.freq + idx * 7.3 + seed;
+    if (opts.mode === "ocean_swells") {
+      const wavePhase = tSec * (0.48 + idx * 0.22);
+      const swell =
+        0.52 +
+        0.34 * Math.sin(sampleX * 1.9 + wavePhase) +
+        0.22 * Math.sin(sampleX * 3.4 - wavePhase * 1.3 + idx * 1.8) +
+        0.18 * NOISE_2D(sampleX * 1.2, wavePhase * 0.35 + idx * 2.1);
+      return Math.max(0.05, swell) * L.amp;
+    }
     if (opts.mode === "dunes") {
       const s = Math.sin(sampleX * 1.6) * 0.6 + NOISE_2D(sampleX, idx * 2.1) * 0.4;
       return Math.abs(s) * L.amp * 0.85;
@@ -894,7 +987,14 @@ function drawParallaxRidges(
       ctx.fillStyle = silCol;
       ctx.strokeStyle = silCol;
 
-      if (opts.mode === "dunes") {
+      if (opts.mode === "ocean_swells") {
+        // Distant storm-tossed whitecap sheen along rolling open-sea swells (zero land trees in the ocean!)
+        ctx.beginPath();
+        traceSmoothRidgeCrest();
+        ctx.strokeStyle = hexAlpha("#E0F2FE", 0.22);
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+      } else if (opts.mode === "dunes") {
         ctx.beginPath();
         traceSmoothRidgeCrest();
         ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.20);
@@ -1280,6 +1380,7 @@ const NON_REFLECTIVE_FLOOR_SCENES = new Set<TikTokCinemaSceneId>([
   "scene_cave_boulder_relief",
   "scene_olive_seed_barakah",
   "scene_autumn_tree_forgiving_leaves",
+  "scene_reading_book_sanctuary",
 ]);
 
 function drawArticulatedBeatActor(
@@ -1560,20 +1661,18 @@ function renderSceneReadingBookSanctuary(
   // 1. Exterior Night Sky + Crescent Moon + Distant Minaret visible through the arched window!
   drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
   ctx.save();
-  // Luminous crescent moon inside upper-right of arched window
+  // Luminous true-vector crescent moon inside upper-right of arched window (zero opaque cutout disk!)
   const moonX = W * 0.5 + 115 - rig.camPanX * 0.12;
   const moonY = 545;
-  ctx.fillStyle = "#FEF9C3";
-  ctx.shadowColor = "#FDE68A";
-  ctx.shadowBlur = 24;
+  const moonHalo = ctx.createRadialGradient(moonX - 4, moonY + 2, 8, moonX, moonY, 96);
+  moonHalo.addColorStop(0, hexAlpha("#FEF9C3", 0.34));
+  moonHalo.addColorStop(0.45, hexAlpha("#FDE68A", 0.14));
+  moonHalo.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = moonHalo;
   ctx.beginPath();
-  ctx.arc(moonX, moonY, 28, 0, Math.PI * 2);
+  ctx.arc(moonX, moonY, 96, 0, Math.PI * 2);
   ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = pal.skyMid;
-  ctx.beginPath();
-  ctx.arc(moonX + 11, moonY - 7, 25, 0, Math.PI * 2);
-  ctx.fill();
+  drawTrueVectorCrescent(ctx, moonX, moonY, 28, 11, -7, 25, "#FEF9C3", "#FDE68A", 20);
   // Twinkling night stars & distant mosque dome/minaret silhouette outside window
   for (let st = 0; st < 24; st++) {
     const sx = 300 + ((st * 79) % 480);
@@ -1649,29 +1748,51 @@ function renderSceneReadingBookSanctuary(
   // 3. Warm Sanctuary Wood & Carpet Floor
   drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "sanctuary_wood");
 
-  // 4. Swaying Pierced-Brass Lantern + Volumetric Amber Cone + Floating Dust Motes
+  // 4. Swaying Pierced-Brass Lantern + 10-Layer Feathered Volumetric Amber Cone + Floating Dust Motes
   const sway = Math.sin(tSec * 1.65) * 0.055;
   const lantPivotX = winCx;
   const lantPivotY = winBottomY - winH + 6;
   const chainLen = 185;
   const lantX = lantPivotX + Math.sin(sway) * chainLen;
   const lantY = lantPivotY + Math.cos(sway) * chainLen;
+  const flamePulse = 0.92 + 0.08 * Math.sin(tSec * 5.2 + 0.7);
 
-  // Warm cone of light from lantern onto the open book!
+  // Soft 10-layer C2 Gaussian-feathered volumetric cone from lantern onto the open book (zero hard triangle edges!)
+  drawFeatheredVolumetricCone(
+    ctx,
+    lantX,
+    lantY + 18,
+    36,
+    lantX + Math.sin(sway) * 95,
+    1290,
+    410,
+    pal.celestialCore,
+    pal.accentPrimary,
+    0.29 * flamePulse,
+    10,
+  );
+  // Warm ambient lantern aura halo + C∞ floating golden dust motes inside the beam
   ctx.save();
   ctx.globalCompositeOperation = "screen";
-  const cone = ctx.createRadialGradient(lantX, lantY + 28, 12, lantX, 1020, 480);
-  cone.addColorStop(0, hexAlpha(pal.celestialCore, 0.78));
-  cone.addColorStop(0.28, hexAlpha(pal.accentPrimary, 0.34));
-  cone.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = cone;
+  const lantAura = ctx.createRadialGradient(lantX, lantY + 6, 8, lantX, lantY + 12, 165);
+  lantAura.addColorStop(0, hexAlpha("#FFFBEB", 0.56 * flamePulse));
+  lantAura.addColorStop(0.35, hexAlpha(pal.accentPrimary, 0.24 * flamePulse));
+  lantAura.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = lantAura;
   ctx.beginPath();
-  ctx.moveTo(lantX - 28, lantY + 10);
-  ctx.lineTo(lantX + 28, lantY + 10);
-  ctx.lineTo(lantX + 430, 1280);
-  ctx.lineTo(lantX - 430, 1280);
-  ctx.closePath();
+  ctx.arc(lantX, lantY + 10, 165, 0, Math.PI * 2);
   ctx.fill();
+  for (let m = 0; m < 16; m++) {
+    const cyc = ((((tSec * (0.09 + (m % 3) * 0.025) + m * 0.19) % 1) + 1) % 1);
+    const fade = Math.sin(cyc * Math.PI);
+    const my = lantY + 55 + cyc * 500;
+    const spreadW = 42 + cyc * 225;
+    const mx = lantX + Math.sin(tSec * 0.8 + m * 2.1) * spreadW * 0.72 + ((m % 5) - 2) * spreadW * 0.16;
+    ctx.fillStyle = hexAlpha("#FEF3C7", 0.42 * fade);
+    ctx.beginPath();
+    ctx.arc(mx, my, 1.4 + (m % 3) * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
   // Lantern silhouette & glowing core
@@ -1699,9 +1820,13 @@ function renderSceneReadingBookSanctuary(
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = pal.celestialCore;
+  const innerFlameG = ctx.createRadialGradient(0, 6, 2, 0, 6, 18);
+  innerFlameG.addColorStop(0, "#FFFFFF");
+  innerFlameG.addColorStop(0.55, pal.celestialCore);
+  innerFlameG.addColorStop(1, hexAlpha(pal.accentPrimary, 0.25));
+  ctx.fillStyle = innerFlameG;
   ctx.beginPath();
-  ctx.ellipse(0, 6, 11, 17, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 6, 12, 18, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -2055,7 +2180,9 @@ function renderRemainingWorlds(
   drawOklchSkyAndCelestial(ctx, beat, tSec, rig, voiceEnergy);
 
   // Choose ridge architecture matched 1:1 to sceneId
-  if (sid === "scene_desert_dunes_footsteps" || sid === "scene_hourglass_passing_time") {
+  if (sid === "scene_ocean_tempest_ark") {
+    drawParallaxRidges(ctx, beat, rig, { mode: "ocean_swells", seedOffset: 4.9 }, tSec);
+  } else if (sid === "scene_desert_dunes_footsteps" || sid === "scene_hourglass_passing_time") {
     drawParallaxRidges(ctx, beat, rig, { mode: "dunes", seedOffset: 2.7 }, tSec);
   } else if (sid === "scene_night_masjid_tahajjud" || sid === "scene_starry_courtyard_dua") {
     drawParallaxRidges(ctx, beat, rig, { mode: "mosque_skyline", seedOffset: 6.1 }, tSec);
@@ -2103,23 +2230,81 @@ function renderRemainingWorlds(
 
   if (sid === "scene_ocean_tempest_ark") {
     const waterCue = cueEnvelope(beat.cues, "water_ripple", tSec);
-    // Dramatic ribbed wooden ark hull + twin sails + cabin lantern over whitecap wave swells!
+    // Dramatic ribbed wooden ark hull + clean staysail & billowing square mainsail + glowing cabin lanterns over whitecap swells!
     // Keep noise frequency constant (avoid tSec * waterCue phase-whiplash!) and modulate heave/roll amplitude cleanly.
     const shipX = cx;
     const shipWave = fbm2D(shipX * 0.004, tSec * 0.85, 3) * (34 + waterCue * 14);
     const shipY = hy - 14 + shipWave;
+    const billow = 14 + Math.sin(tSec * 2.5) * 6;
     ctx.save();
     ctx.translate(shipX, shipY);
     ctx.rotate(Math.sin(tSec * 1.9) * (0.095 + waterCue * 0.025));
 
+    // Standing rigging stays (forestay + backstay) behind sails
+    ctx.strokeStyle = hexAlpha("#CBD5E1", 0.34);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-2, -274);
+    ctx.lineTo(-182, -92);
+    ctx.moveTo(2, -274);
+    ctx.lineTo(174, -90);
+    ctx.stroke();
+
+    // Forward triangular staysail cleanly rigged forward of the main mast (never intersects mainsail!)
+    const jibG = ctx.createLinearGradient(-175, -110, -42, -250);
+    jibG.addColorStop(0, hexAlpha(pal.skyHorizon, 0.72));
+    jibG.addColorStop(0.65, hexAlpha(pal.celestialCore, 0.86));
+    jibG.addColorStop(1, "#FFFBEB");
+    ctx.fillStyle = jibG;
+    ctx.beginPath();
+    ctx.moveTo(-8, -266);
+    ctx.quadraticCurveTo(-96 - billow * 0.45, -182, -176, -96);
+    ctx.quadraticCurveTo(-94 - billow * 0.25, -118, -32, -124);
+    ctx.quadraticCurveTo(-20, -192, -8, -266);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = hexAlpha("#FFFFFF", 0.28);
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Towering wooden mast & yardarm
+    ctx.fillStyle = "#3E2416";
+    ctx.fillRect(-5, -278, 10, 200);
+    ctx.fillRect(-94, -238, 188, 7);
+
+    // Main wind-filled billowing square sail with stitched canvas panel ribs
+    const sailG = ctx.createLinearGradient(-72, -238, 108, -126);
+    sailG.addColorStop(0, hexAlpha(pal.skyHorizon, 0.76));
+    sailG.addColorStop(0.42, hexAlpha(pal.celestialCore, 0.9));
+    sailG.addColorStop(0.85, "#FFFBEB");
+    sailG.addColorStop(1, hexAlpha("#E2E8F0", 0.82));
+    ctx.fillStyle = sailG;
+    ctx.beginPath();
+    ctx.moveTo(-88, -233);
+    ctx.quadraticCurveTo(4, -242, 88, -233);
+    ctx.quadraticCurveTo(108 + billow, -180, 78, -126);
+    ctx.quadraticCurveTo(8 + billow * 0.5, -138, -74, -130);
+    ctx.quadraticCurveTo(-50 + billow * 0.6, -180, -88, -233);
+    ctx.closePath();
+    ctx.fill();
+    // Subtle stitched sail panel seams
+    ctx.strokeStyle = hexAlpha("#7C5A3C", 0.22);
+    ctx.lineWidth = 1.2;
+    for (const rx of [-42, 0, 42]) {
+      ctx.beginPath();
+      ctx.moveTo(rx, -234);
+      ctx.quadraticCurveTo(rx + billow * 0.82, -180, rx + 4, -131);
+      ctx.stroke();
+    }
+
     // Ornate carved wooden hull with bevel gradient & deck ribs
     const hullG = ctx.createLinearGradient(0, -82, 0, -8);
-    hullG.addColorStop(0, "#4E2F1E");
-    hullG.addColorStop(0.5, "#2B180F");
+    hullG.addColorStop(0, "#5C3723");
+    hullG.addColorStop(0.48, "#2B180F");
     hullG.addColorStop(1, "#120A07");
     ctx.fillStyle = hullG;
     ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.62);
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(-142, -16);
     ctx.quadraticCurveTo(-168, -56, -195, -92);
@@ -2131,8 +2316,8 @@ function renderRemainingWorlds(
     ctx.fill();
     ctx.stroke();
 
-    // Horizontal timber strakes + glowing cabin windows
-    ctx.strokeStyle = hexAlpha(pal.accentWarm, 0.25);
+    // Horizontal timber strakes + arched shelter cabin + warm lantern-lit portholes
+    ctx.strokeStyle = hexAlpha(pal.accentWarm, 0.28);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(-164, -56);
@@ -2143,64 +2328,82 @@ function renderRemainingWorlds(
 
     ctx.fillStyle = "#2A1810";
     ctx.fillRect(-74, -120, 148, 42);
-    ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.45);
+    ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.48);
     ctx.strokeRect(-74, -120, 148, 42);
     for (const wx of [-44, 0, 44]) {
-      ctx.fillStyle = "#FEF3C7";
+      const winGlow = ctx.createRadialGradient(wx, -98, 2, wx, -98, 24);
+      winGlow.addColorStop(0, hexAlpha("#FEF3C7", 0.58));
+      winGlow.addColorStop(0.45, hexAlpha("#F59E0B", 0.22));
+      winGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = winGlow;
       ctx.beginPath();
-      ctx.arc(wx, -98, 6.5, 0, Math.PI * 2);
+      ctx.arc(wx, -98, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#FFFBEB";
+      ctx.beginPath();
+      ctx.arc(wx, -98, 6.2, 0, Math.PI * 2);
       ctx.fill();
     }
-
-    // Towering wooden mast, yardarm & twin wind-filled billowing sails
-    ctx.fillStyle = "#3E2416";
-    ctx.fillRect(-5, -278, 10, 200);
-    ctx.fillRect(-92, -238, 184, 7);
-
-    const sailG = ctx.createLinearGradient(-40, -255, 105, -110);
-    sailG.addColorStop(0, "#FFFBEB");
-    sailG.addColorStop(0.55, hexAlpha(pal.celestialCore, 0.88));
-    sailG.addColorStop(1, hexAlpha(pal.skyHorizon, 0.65));
-    ctx.fillStyle = sailG;
-    ctx.beginPath();
-    ctx.moveTo(-88, -234);
-    ctx.quadraticCurveTo(65, -242, 86, -234);
-    ctx.quadraticCurveTo(118, -172, 76, -128);
-    ctx.quadraticCurveTo(-20, -138, -78, -132);
-    ctx.quadraticCurveTo(-55, -180, -88, -234);
-    ctx.closePath();
-    ctx.fill();
-    // Forward triangular staysail
-    ctx.beginPath();
-    ctx.moveTo(4, -268);
-    ctx.quadraticCurveTo(-85, -195, -162, -104);
-    ctx.quadraticCurveTo(-60, -128, 4, -132);
-    ctx.closePath();
-    ctx.fill();
     ctx.restore();
 
-    // 4 Turbulent Ocean Swells with foaming whitecap highlights
+    // 4 Turbulent Ocean Swells with smooth quadratic crests & foaming whitecap highlights + C∞ storm spray mist
     for (let wl = 0; wl < 4; wl++) {
       const wyBase = hy - 26 + wl * 54;
       const wCol = oklchMix(pal.groundTop, pal.groundBottom, wl * 0.3);
-      ctx.fillStyle = wCol;
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += 28) {
+      const wavePts: Array<{ x: number; y: number }> = [];
+      for (let x = -28; x <= W + 28; x += 28) {
         const wy =
           wyBase +
           Math.sin(x * 0.015 + tSec * (2.2 + wl * 0.55) + wl * 1.4) * (20 + wl * 7) +
           NOISE_2D(x * 0.008, tSec * 0.7 + wl) * 14;
-        ctx.lineTo(x, wy);
+        wavePts.push({ x, y: wy });
       }
-      ctx.lineTo(W, H);
+      const traceSmoothWave = () => {
+        ctx.moveTo(wavePts[0].x, wavePts[0].y);
+        for (let i = 1; i < wavePts.length - 1; i++) {
+          const mx = (wavePts[i].x + wavePts[i + 1].x) * 0.5;
+          const my = (wavePts[i].y + wavePts[i + 1].y) * 0.5;
+          ctx.quadraticCurveTo(wavePts[i].x, wavePts[i].y, mx, my);
+        }
+        const last = wavePts[wavePts.length - 1];
+        ctx.lineTo(last.x, last.y);
+      };
+
+      ctx.fillStyle = wCol;
+      ctx.beginPath();
+      ctx.moveTo(-28, H);
+      ctx.lineTo(wavePts[0].x, wavePts[0].y);
+      for (let i = 1; i < wavePts.length - 1; i++) {
+        const mx = (wavePts[i].x + wavePts[i + 1].x) * 0.5;
+        const my = (wavePts[i].y + wavePts[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(wavePts[i].x, wavePts[i].y, mx, my);
+      }
+      const lastPt = wavePts[wavePts.length - 1];
+      ctx.lineTo(lastPt.x, lastPt.y);
+      ctx.lineTo(W + 28, H);
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = hexAlpha("#E0F2FE", 0.34 - wl * 0.06);
+      ctx.beginPath();
+      traceSmoothWave();
+      ctx.strokeStyle = hexAlpha("#E0F2FE", 0.36 - wl * 0.06);
       ctx.lineWidth = 2.6;
       ctx.stroke();
     }
+    // Wind-driven sea-spray droplets rising off wave crests (smooth sine-window C∞ fade)
+    ctx.save();
+    for (let sp = 0; sp < 22; sp++) {
+      const cyc = ((((tSec * (0.42 + (sp % 4) * 0.11) + sp * 0.17) % 1) + 1) % 1);
+      const env = Math.sin(cyc * Math.PI);
+      const sx = ((sp * 113 + tSec * 95) % (W + 120)) - 60;
+      const sy = hy + 18 + (sp % 3) * 58 - cyc * 44;
+      ctx.fillStyle = hexAlpha("#E0F2FE", 0.34 * env);
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.5 + (sp % 3) * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   } else if (sid === "scene_shattering_iron_chains") {
     const { shotDur, physP } = getBeatShotWindow(beat, tSec);
     const ch = getChainBreakSample(physP);
@@ -2320,53 +2523,144 @@ function renderRemainingWorlds(
     ctx.restore();
   } else if (sid === "scene_jannah_waterfall_oasis") {
     const waterCue = cueEnvelope(beat.cues, "water_ripple", tSec);
-    // Towering Twin Mossy Cliff Shoulders + Tiered Double Cascade + Oasis Palms & Plunge Pool!
+    // Towering Multi-Tier Mossy Canyon Cliffs + Tiered Double Cascade + Contrasting Oasis Palms & Rocky Shore Banks!
     const wfX = cx;
     const wfTopY = hy - 350;
 
-    // Sculpted flanking emerald cliff ledges behind waterfall
     ctx.save();
-    ctx.fillStyle = oklchMix(pal.midPlane, "#064E3B", 0.45);
-    ctx.strokeStyle = hexAlpha("#6EE7B7", 0.32);
-    ctx.lineWidth = 2.5;
-    // Left cliff shoulder
-    ctx.beginPath();
-    ctx.moveTo(0, hy + 10);
-    ctx.lineTo(0, wfTopY - 40);
-    ctx.lineTo(wfX - 185, wfTopY - 25);
-    ctx.lineTo(wfX - 96, wfTopY + 12);
-    ctx.lineTo(wfX - 125, hy + 10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Right cliff shoulder
-    ctx.beginPath();
-    ctx.moveTo(W, hy + 10);
-    ctx.lineTo(W, wfTopY - 30);
-    ctx.lineTo(wfX + 190, wfTopY - 20);
-    ctx.lineTo(wfX + 96, wfTopY + 14);
-    ctx.lineTo(wfX + 125, hy + 10);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // Soft valley backlight mist behind the upper falls so cliffs have atmospheric separation
+    const canyonGlow = ctx.createRadialGradient(wfX, wfTopY + 120, 20, wfX, wfTopY + 140, 390);
+    canyonGlow.addColorStop(0, hexAlpha("#D1FAE5", 0.34));
+    canyonGlow.addColorStop(0.5, hexAlpha("#34D399", 0.16));
+    canyonGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = canyonGlow;
+    ctx.fillRect(wfX - 390, wfTopY - 120, 780, 560);
 
-    // Flowing curved silver-emerald waterfall ribbons (upper & lower tiered fall)
-    const drawCascadeRibbon = (rx: number, rw: number, topY: number, botY: number) => {
-      const wfGrad = ctx.createLinearGradient(rx, topY, rx, botY);
-      wfGrad.addColorStop(0, "#ECFDF5");
-      wfGrad.addColorStop(0.45, hexAlpha("#6EE7B7", 0.86));
-      wfGrad.addColorStop(1, "#A7F3D0");
-      ctx.fillStyle = wfGrad;
+    // Sculpted multi-tiered mossy canyon cliff shoulders (upper sunlit terrace + craggy lower rock face)
+    const drawCliffShoulder = (side: -1 | 1) => {
+      const edgeX = side === -1 ? -10 : W + 10;
+      const cliffGrad = ctx.createLinearGradient(
+        wfX + side * 90,
+        wfTopY - 45,
+        wfX + side * 360,
+        hy + 15,
+      );
+      cliffGrad.addColorStop(0, oklchMix(pal.midPlane, "#0B5D47", 0.48));
+      cliffGrad.addColorStop(0.45, oklchMix(pal.nearArchitecture, "#063D2E", 0.56));
+      cliffGrad.addColorStop(1, "#042119");
+      ctx.fillStyle = cliffGrad;
       ctx.beginPath();
-      ctx.moveTo(rx - rw * 0.45, topY);
-      ctx.quadraticCurveTo(rx - rw * 0.65, (topY + botY) * 0.5, rx - rw * 0.55, botY);
-      ctx.lineTo(rx + rw * 0.55, botY);
-      ctx.quadraticCurveTo(rx + rw * 0.65, (topY + botY) * 0.5, rx + rw * 0.45, topY);
+      ctx.moveTo(edgeX, hy + 18);
+      ctx.lineTo(edgeX, wfTopY - 78);
+      ctx.quadraticCurveTo(wfX + side * 365, wfTopY - 62, wfX + side * 265, wfTopY - 44);
+      ctx.lineTo(wfX + side * 208, wfTopY - 14);
+      ctx.lineTo(wfX + side * 142, wfTopY - 6);
+      ctx.lineTo(wfX + side * 98, wfTopY + 24);
+      ctx.lineTo(wfX + side * 118, wfTopY + 135);
+      ctx.lineTo(wfX + side * 102, wfTopY + 215);
+      ctx.lineTo(wfX + side * 144, hy + 18);
       ctx.closePath();
       ctx.fill();
+
+      // Sunlit hanging emerald moss cap along the top cliff rim
+      const mossGrad = ctx.createLinearGradient(0, wfTopY - 78, 0, wfTopY + 24);
+      mossGrad.addColorStop(0, hexAlpha("#6EE7B7", 0.44));
+      mossGrad.addColorStop(0.6, hexAlpha("#10B981", 0.28));
+      mossGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = mossGrad;
+      ctx.beginPath();
+      ctx.moveTo(edgeX, wfTopY - 78);
+      ctx.quadraticCurveTo(wfX + side * 365, wfTopY - 62, wfX + side * 265, wfTopY - 44);
+      ctx.lineTo(wfX + side * 208, wfTopY - 14);
+      ctx.lineTo(wfX + side * 142, wfTopY - 6);
+      ctx.lineTo(wfX + side * 98, wfTopY + 24);
+      ctx.lineTo(wfX + side * 148, wfTopY + 38);
+      ctx.quadraticCurveTo(wfX + side * 270, wfTopY + 6, edgeX, wfTopY - 22);
+      ctx.closePath();
+      ctx.fill();
+
+      // Secondary stepped crag buttress for genuine 2.5D cliff depth
+      ctx.fillStyle = hexAlpha("#031914", 0.62);
+      ctx.beginPath();
+      ctx.moveTo(edgeX, hy + 20);
+      ctx.lineTo(edgeX, wfTopY + 65);
+      ctx.lineTo(wfX + side * 265, wfTopY + 92);
+      ctx.lineTo(wfX + side * 195, wfTopY + 175);
+      ctx.lineTo(wfX + side * 218, hy + 20);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle sunlit cliff edge rim stroke facing the waterfall
+      ctx.strokeStyle = hexAlpha("#A7F3D0", 0.28);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(wfX + side * 265, wfTopY - 44);
+      ctx.lineTo(wfX + side * 208, wfTopY - 14);
+      ctx.lineTo(wfX + side * 142, wfTopY - 6);
+      ctx.lineTo(wfX + side * 98, wfTopY + 24);
+      ctx.lineTo(wfX + side * 118, wfTopY + 135);
+      ctx.stroke();
     };
-    drawCascadeRibbon(wfX - 12, 138, wfTopY + 6, hy + 18);
-    drawCascadeRibbon(wfX + 46, 54, wfTopY + 55, hy + 22);
+    drawCliffShoulder(-1);
+    drawCliffShoulder(1);
+
+    // Flowing curved silver-emerald waterfall ribbons (arched lip + layered vertical streams + misty plunge!)
+    const drawCascadeRibbon = (rx: number, rw: number, topY: number, botY: number) => {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const auraG = ctx.createLinearGradient(rx - rw * 0.9, topY, rx + rw * 0.9, topY);
+      auraG.addColorStop(0, "rgba(0,0,0,0)");
+      auraG.addColorStop(0.5, hexAlpha("#A7F3D0", 0.26));
+      auraG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = auraG;
+      ctx.fillRect(rx - rw * 0.9, topY - 12, rw * 1.8, botY - topY + 28);
+      ctx.restore();
+
+      const wfGrad = ctx.createLinearGradient(rx, topY - 10, rx, botY + 12);
+      wfGrad.addColorStop(0, hexAlpha("#ECFDF5", 0.88));
+      wfGrad.addColorStop(0.14, "#ECFDF5");
+      wfGrad.addColorStop(0.42, hexAlpha("#A7F3D0", 0.88));
+      wfGrad.addColorStop(0.78, hexAlpha("#6EE7B7", 0.78));
+      wfGrad.addColorStop(1, hexAlpha("#ECFDF5", 0.05));
+      ctx.fillStyle = wfGrad;
+      ctx.beginPath();
+      ctx.moveTo(rx - rw * 0.45, topY + 8);
+      ctx.quadraticCurveTo(rx, topY - 14, rx + rw * 0.45, topY + 8);
+      ctx.quadraticCurveTo(rx + rw * 0.65, (topY + botY) * 0.5, rx + rw * 0.58, botY + 8);
+      ctx.quadraticCurveTo(rx, botY + 18, rx - rw * 0.58, botY + 8);
+      ctx.quadraticCurveTo(rx - rw * 0.65, (topY + botY) * 0.5, rx - rw * 0.45, topY + 8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Internal silky vertical stream bands inside the cascade curtain
+      for (let st = -2; st <= 2; st++) {
+        const bx = rx + st * (rw * 0.19);
+        const bw = rw * (0.14 - Math.abs(st) * 0.015);
+        const stG = ctx.createLinearGradient(bx, topY, bx, botY);
+        stG.addColorStop(0, hexAlpha("#FFFFFF", 0.42));
+        stG.addColorStop(0.5, hexAlpha("#D1FAE5", 0.24));
+        stG.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = stG;
+        ctx.fillRect(bx - bw * 0.5, topY + 2, bw, botY - topY);
+      }
+
+      // Soft foaming crest lip where the upper river spills over the ledge (scaled elliptical radial = zero clip!)
+      ctx.save();
+      ctx.translate(rx, topY + 4);
+      ctx.scale(1, 0.28);
+      const lipR = rw * 0.62;
+      const lipG = ctx.createRadialGradient(0, 0, 2, 0, 0, lipR);
+      lipG.addColorStop(0, hexAlpha("#FFFFFF", 0.68));
+      lipG.addColorStop(0.5, hexAlpha("#D1FAE5", 0.28));
+      lipG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = lipG;
+      ctx.beginPath();
+      ctx.arc(0, 0, lipR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    drawCascadeRibbon(wfX - 14, 138, wfTopY + 6, hy + 18);
+    drawCascadeRibbon(wfX + 48, 54, wfTopY + 55, hy + 22);
 
     // Animated glistening foam streaks down waterfall body (monotonic phase + smooth vertical sine fade = 0% time-warp/wrap pop!)
     ctx.lineWidth = 2.4;
@@ -2381,14 +2675,34 @@ function renderRemainingWorlds(
       ctx.stroke();
     }
 
-    // Foaming Emerald Plunge Pool + Expanding Ripples in Foreground
-    const mistR = 235 + waterCue * 22;
-    const mist = ctx.createRadialGradient(wfX, hy + 22, 18, wfX, hy + 22, mistR);
-    mist.addColorStop(0, hexAlpha("#ECFDF5", 0.72));
-    mist.addColorStop(0.5, hexAlpha("#34D399", 0.34));
+    // Multi-layered Foaming Emerald Plunge Pool Mist Cloud + Expanding Ripples in Foreground
+    const mistR = 260 + waterCue * 24;
+    const mist = ctx.createRadialGradient(wfX, hy + 18, 14, wfX, hy + 22, mistR);
+    mist.addColorStop(0, hexAlpha("#FFFFFF", 0.82));
+    mist.addColorStop(0.28, hexAlpha("#D1FAE5", 0.58));
+    mist.addColorStop(0.62, hexAlpha("#34D399", 0.24));
     mist.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = mist;
     ctx.fillRect(wfX - mistR, hy + 22 - mistR, mistR * 2, mistR * 2);
+
+    // Silky overlapping plunge spray mist puffs (scaled elliptical radial gradients = zero hard edges!)
+    for (let pf = -3; pf <= 3; pf++) {
+      const px2 = wfX + pf * 36 + Math.sin(tSec * 1.8 + pf * 1.4) * 8;
+      const py2 = hy + 18 + Math.abs(pf) * 3 + Math.cos(tSec * 2.1 + pf) * 4;
+      const pr = 78 - Math.abs(pf) * 9 + waterCue * 10;
+      ctx.save();
+      ctx.translate(px2, py2);
+      ctx.scale(1, 0.44);
+      const pg = ctx.createRadialGradient(0, 0, 2, 0, 0, pr);
+      pg.addColorStop(0, hexAlpha("#FFFFFF", 0.42 - Math.abs(pf) * 0.05));
+      pg.addColorStop(0.45, hexAlpha("#D1FAE5", 0.18));
+      pg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(0, 0, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     for (let r = 0; r < 4; r++) {
       const cyc = (((tSec * 0.58 + waterCue * 0.14 + r * 0.25) % 1) + 1) % 1;
@@ -2401,27 +2715,94 @@ function renderRemainingWorlds(
       ctx.stroke();
     }
 
-    // Lush flanking Date Palm fronds & smooth stone oasis boulders framing banks
+    // Lush flanking Date Palms (contrasting dark silhouette + sunlit emerald rim fronds) & sculpted mossy shore banks
     for (const side of [-1, 1]) {
-      const px = wfX + side * 310;
-      const py = hy + 36;
-      ctx.strokeStyle = "#062C22";
-      ctx.lineWidth = 10;
+      const px = wfX + side * 320;
+      const py = hy + 96;
+      const sway = Math.sin(tSec * 1.15 + (side === -1 ? 0 : 1.7)) * 12;
+      const topX = px - side * 78 + sway;
+      const topY = py - 268;
+
+      // Sculpted organic rocky shore bank with sunlit moss crown (zero flat dark ovals!)
+      const bankGrad = ctx.createLinearGradient(0, hy + 72, 0, hy + 188);
+      bankGrad.addColorStop(0, "#0E4638");
+      bankGrad.addColorStop(0.42, "#062A21");
+      bankGrad.addColorStop(1, "#02130F");
+      ctx.fillStyle = bankGrad;
       ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.quadraticCurveTo(px - side * 24, py - 110, px - side * 42, py - 210);
-      ctx.stroke();
-      ctx.fillStyle = "#064E3B";
-      for (let f = -2; f <= 2; f++) {
-        ctx.beginPath();
-        ctx.ellipse(px - side * 42 + f * 26, py - 210 + Math.abs(f) * 8, 36, 7.5, f * 0.35, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // Mossy foreground rock bank
-      ctx.fillStyle = "#082921";
-      ctx.beginPath();
-      ctx.ellipse(px + side * 65, hy + 135, 130, 48, 0, 0, Math.PI * 2);
+      ctx.moveTo(side === -1 ? -10 : W + 10, hy + 190);
+      ctx.lineTo(side === -1 ? -10 : W + 10, hy + 76);
+      ctx.quadraticCurveTo(px + side * 60, hy + 68, px - side * 12, hy + 98);
+      ctx.quadraticCurveTo(px - side * 95, hy + 122, px - side * 135, hy + 158);
+      ctx.quadraticCurveTo(px - side * 50, hy + 185, side === -1 ? -10 : W + 10, hy + 190);
+      ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = hexAlpha("#6EE7B7", 0.26);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(side === -1 ? -10 : W + 10, hy + 76);
+      ctx.quadraticCurveTo(px + side * 60, hy + 68, px - side * 12, hy + 98);
+      ctx.quadraticCurveTo(px - side * 95, hy + 122, px - side * 135, hy + 158);
+      ctx.stroke();
+
+      // Tapered gracefully curved date palm trunk anchored into the rocky bank
+      const ctrlX = px - side * 18 + sway * 0.4;
+      const ctrlY = py - 138;
+      ctx.fillStyle = "#041A14";
+      ctx.beginPath();
+      ctx.moveTo(px - 11, py + 8);
+      ctx.quadraticCurveTo(ctrlX - 6, ctrlY, topX - 4, topY);
+      ctx.lineTo(topX + 4, topY);
+      ctx.quadraticCurveTo(ctrlX + 6, ctrlY, px + 11, py + 8);
+      ctx.closePath();
+      ctx.fill();
+      // Subtle sunlit trunk edge facing the waterfall glow
+      ctx.strokeStyle = hexAlpha("#6EE7B7", 0.24);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(px - side * 9, py + 4);
+      ctx.quadraticCurveTo(ctrlX - side * 5, ctrlY, topX - side * 3, topY);
+      ctx.stroke();
+
+      // 9 Arching feathered date-palm fronds with contrasting sunlit upper-edge highlights
+      const frondSpecs = [
+        { ang: -2.75, len: 108, droop: 44 },
+        { ang: -2.25, len: 118, droop: 36 },
+        { ang: -1.78, len: 102, droop: 24 },
+        { ang: -1.32, len: 104, droop: 24 },
+        { ang: -0.82, len: 118, droop: 38 },
+        { ang: -0.35, len: 106, droop: 46 },
+        { ang: -2.98, len: 82, droop: 52 },
+        { ang: -0.14, len: 84, droop: 54 },
+        { ang: -1.55, len: 86, droop: 14 },
+      ];
+      for (let fi = 0; fi < frondSpecs.length; fi++) {
+        const fs = frondSpecs[fi];
+        const fSway = Math.sin(tSec * 1.45 + fi * 0.9 + side) * 0.045;
+        const a = fs.ang + fSway;
+        const tipX = topX + Math.cos(a) * fs.len;
+        const tipY = topY + Math.sin(a) * fs.len + fs.droop;
+        const midX = topX + Math.cos(a) * fs.len * 0.56;
+        const midY = topY + Math.sin(a) * fs.len * 0.56 - 14 + fs.droop * 0.22;
+        const nx = -Math.sin(a) * 10;
+        const ny = Math.cos(a) * 10;
+
+        ctx.fillStyle = "#031B14";
+        ctx.beginPath();
+        ctx.moveTo(topX, topY);
+        ctx.quadraticCurveTo(midX + nx, midY + ny, tipX, tipY);
+        ctx.quadraticCurveTo(midX - nx * 0.55, midY - ny * 0.55, topX, topY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sunlit emerald rim along top arch of each frond so silhouette pops crisply over the cliff!
+        ctx.strokeStyle = hexAlpha("#6EE7B7", 0.36);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(topX, topY);
+        ctx.quadraticCurveTo(midX + nx * 0.45, midY + ny * 0.45, tipX, tipY);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   } else if (sid === "scene_mizan_scales_judgment") {
@@ -2682,57 +3063,171 @@ function renderRemainingWorlds(
     ctx.fill();
     ctx.restore();
   } else if (sid === "scene_olive_seed_barakah" || sid === "scene_autumn_tree_forgiving_leaves") {
-    // Ancient Rooted Living Tree with Multi-Depth Lit Canopy & Stone Terrace Mound!
+    // Ancient Rooted Living Tree with Seamless Unified Compound Foliage Canopy & Sculpted Earth Terrace!
     const isOlive = sid === "scene_olive_seed_barakah";
     const grow = isOlive ? 0.42 + 0.58 * rig.reveal01 : 1.0;
     ctx.save();
     ctx.translate(cx, hy + 34);
     ctx.scale(grow, grow);
 
-    // Grounded Stone & Earth Terrace Mound under tree roots
-    ctx.fillStyle = "#14110E";
+    // Soft ambient ground contact shadow under the stone terrace hillock
+    const hillAo = ctx.createRadialGradient(0, 26, 20, 0, 26, 245);
+    hillAo.addColorStop(0, "rgba(0,0,0,0.68)");
+    hillAo.addColorStop(0.65, "rgba(0,0,0,0.28)");
+    hillAo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = hillAo;
     ctx.beginPath();
-    ctx.ellipse(0, 8, 175, 26, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 26, 245, 42, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Gnarled Rooted Trunk & Forking Limbs
-    ctx.strokeStyle = "#2A1B12";
-    ctx.lineWidth = 24;
-    ctx.lineCap = "round";
+    // Organic sculpted stone-and-earth terrace mound (zero flat dark oval!)
+    const moundG = ctx.createLinearGradient(0, -18, 0, 36);
+    moundG.addColorStop(0, isOlive ? "#263B2A" : "#3E2A1A");
+    moundG.addColorStop(0.45, isOlive ? "#17231A" : "#24170F");
+    moundG.addColorStop(1, "#0B0907");
+    ctx.fillStyle = moundG;
     ctx.beginPath();
-    ctx.moveTo(-36, 6);
-    ctx.quadraticCurveTo(-8, -12, 0, -90);
-    ctx.moveTo(36, 6);
-    ctx.quadraticCurveTo(8, -12, 0, -90);
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-10, -155, 8, -270);
-    ctx.moveTo(2, -175);
-    ctx.quadraticCurveTo(-88, -235, -138, -295);
-    ctx.moveTo(4, -195);
-    ctx.quadraticCurveTo(88, -250, 140, -305);
+    ctx.moveTo(-215, 24);
+    ctx.quadraticCurveTo(-130, -8, -48, -14);
+    ctx.quadraticCurveTo(0, -20, 56, -12);
+    ctx.quadraticCurveTo(138, -4, 215, 24);
+    ctx.quadraticCurveTo(105, 42, 0, 38);
+    ctx.quadraticCurveTo(-105, 42, -215, 24);
+    ctx.closePath();
+    ctx.fill();
+    // Sunlit ridge rim along terrace top
+    ctx.strokeStyle = hexAlpha(isOlive ? "#86EFAC" : "#F59E0B", 0.24);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-185, 16);
+    ctx.quadraticCurveTo(-85, -10, 0, -16);
+    ctx.quadraticCurveTo(92, -10, 185, 16);
     ctx.stroke();
 
-    // 3-Depth Lit Foliage Canopy (deep shadow core -> mid color -> key-lit upper clusters)
-    const canopyLayers = [
-      { col: isOlive ? "#0F291E" : "#3F2A14", alpha: 0.94, dx: -10, dy: 12, rScale: 1.08 },
-      { col: isOlive ? "#1E4D3B" : "#7C4A1E", alpha: 0.9, dx: 0, dy: 0, rScale: 0.98 },
-      { col: isOlive ? "#34785C" : "#C27824", alpha: 0.62, dx: 12, dy: -14, rScale: 0.82 },
+    // Gnarled Rooted Trunk & Tapered Forking Limbs with warm directional bark rim highlight
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // Outer bark silhouette
+    ctx.strokeStyle = "#26170F";
+    ctx.lineWidth = 26;
+    ctx.beginPath();
+    ctx.moveTo(-46, 8);
+    ctx.quadraticCurveTo(-14, -8, -4, -92);
+    ctx.moveTo(46, 8);
+    ctx.quadraticCurveTo(14, -8, 4, -92);
+    ctx.moveTo(0, 2);
+    ctx.quadraticCurveTo(-12, -145, 6, -258);
+    ctx.stroke();
+
+    // Primary & secondary tapered boughs reaching naturally into crown
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.moveTo(-2, -162);
+    ctx.quadraticCurveTo(-78, -222, -138, -288);
+    ctx.moveTo(4, -178);
+    ctx.quadraticCurveTo(84, -238, 140, -296);
+    ctx.moveTo(0, -208);
+    ctx.quadraticCurveTo(-24, -268, -42, -328);
+    ctx.moveTo(5, -214);
+    ctx.quadraticCurveTo(34, -274, 52, -330);
+    ctx.stroke();
+
+    // Directional warm sunlit bark rim along right/upper trunk contour
+    ctx.strokeStyle = hexAlpha(isOlive ? "#A3B18A" : "#D97706", 0.34);
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(14, -6);
+    ctx.quadraticCurveTo(4, -135, 14, -242);
+    ctx.moveTo(10, -182);
+    ctx.quadraticCurveTo(84, -238, 134, -292);
+    ctx.stroke();
+
+    // Seamless Unified Compound Foliage Canopy (single-path union per tier = ZERO Venn-diagram overlap rings!)
+    const crownLobes: Array<[number, number, number]> = [
+      [0, -332, 114],
+      [-126, -296, 88],
+      [130, -298, 90],
+      [-68, -372, 78],
+      [74, -372, 78],
+      [-172, -272, 54],
+      [176, -274, 56],
+      [-18, -408, 66],
+      [34, -402, 62],
     ];
-    const crownCenters = [
-      [0, -325, 112],
-      [-125, -292, 86],
-      [128, -296, 86],
-      [-65, -368, 76],
-      [72, -368, 76],
-    ];
-    for (const ly of canopyLayers) {
-      ctx.fillStyle = hexAlpha(ly.col, ly.alpha);
-      for (const [bx, by, br] of crownCenters) {
-        ctx.beginPath();
-        ctx.arc(bx + ly.dx + Math.sin(tSec * 2 + bx) * 5, by + ly.dy, br * ly.rScale, 0, Math.PI * 2);
-        ctx.fill();
+    const drawUnifiedCrownTier = (
+      dx: number,
+      dy: number,
+      rScale: number,
+      topCol: string,
+      botCol: string,
+      alpha: number,
+      swayAmp: number,
+    ) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const g = ctx.createLinearGradient(-40, -475, 65, -220);
+      g.addColorStop(0, topCol);
+      g.addColorStop(1, botCol);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      for (let i = 0; i < crownLobes.length; i++) {
+        const [bx, by, br] = crownLobes[i];
+        const swayX = Math.sin(tSec * 1.45 + bx * 0.025 + i * 0.7) * swayAmp;
+        const swayY = Math.cos(tSec * 1.2 + i * 1.1) * (swayAmp * 0.35);
+        const lx = bx + dx + swayX;
+        const ly = by + dy + swayY;
+        const lr = br * rScale;
+        ctx.moveTo(lx + lr, ly);
+        ctx.arc(lx, ly, lr, 0, Math.PI * 2);
       }
+      ctx.fill();
+      ctx.restore();
+    };
+
+    // Tier 1: Deep shaded core silhouette (grounds canopy volume & frames boughs)
+    drawUnifiedCrownTier(
+      -8,
+      14,
+      1.07,
+      isOlive ? "#123526" : "#4A2711",
+      isOlive ? "#081C14" : "#241308",
+      0.98,
+      3.5,
+    );
+    // Tier 2: Rich mid-tone unified canopy body
+    drawUnifiedCrownTier(
+      0,
+      2,
+      0.97,
+      isOlive ? "#28654C" : "#A6531B",
+      isOlive ? "#143A2B" : "#582C0F",
+      0.96,
+      4.5,
+    );
+    // Tier 3: Sunlit upper-right directional crown highlight (unified silhouette, zero internal circles!)
+    drawUnifiedCrownTier(
+      14,
+      -14,
+      0.79,
+      isOlive ? "#6EE7B7" : "#FBBF24",
+      isOlive ? "#2A7355" : "#B45309",
+      0.58,
+      5.2,
+    );
+
+    // Subtle sunlit leaf-cluster highlights nestled inside the upper crown for painterly texture
+    ctx.save();
+    for (let h = 0; h < 12; h++) {
+      const ang = -Math.PI * 0.88 + (h / 11) * Math.PI * 0.76;
+      const dist = 128 + (h % 3) * 28;
+      const hx = 8 + Math.cos(ang) * dist + Math.sin(tSec * 1.6 + h) * 4;
+      const hy2 = -310 + Math.sin(ang) * dist * 0.62;
+      ctx.fillStyle = hexAlpha(isOlive ? "#A7F3D0" : "#FDE68A", 0.28 + (h % 2) * 0.14);
+      ctx.beginPath();
+      ctx.ellipse(hx, hy2, 16 + (h % 3) * 5, 7 + (h % 2) * 3, ang + Math.PI * 0.5, 0, Math.PI * 2);
+      ctx.fill();
     }
+    ctx.restore();
     ctx.restore();
 
     // Floating / shedding golden leaves + fallen leaves on terrace ground (2D sine edge fade = 0% mid-air teleport!)

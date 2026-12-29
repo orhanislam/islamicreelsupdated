@@ -4583,6 +4583,66 @@ async function run() {
     );
   }
 
+  // 33. Upgraded Bespoke 2.5D Worlds (True Vector Crescent, Feathered Lantern Cone, Tree-Free Ocean Swells,
+  //     Sculpted Mossy Waterfall Cliffs/Palms & Seamless Unified Compound Tree Canopies)
+  {
+    const pass2Scenes = [
+      "scene_reading_book_sanctuary",
+      "scene_ocean_tempest_ark",
+      "scene_jannah_waterfall_oasis",
+      "scene_olive_seed_barakah",
+      "scene_autumn_tree_forgiving_leaves",
+    ] as const;
+
+    const canvas33 = createCanvas(1080, 1920);
+    const ctx33 = canvas33.getContext("2d");
+    const thumb33 = createCanvas(180, 320);
+    const tctx33 = thumb33.getContext("2d");
+
+    let worstPass2Diff = 0;
+    let worstPass2Id = "";
+    for (const sid of pass2Scenes) {
+      const overrides33 = new Map([[0, sid]]);
+      const plan33 = buildTikTokCinemaPlanDeterministic({
+        scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Знание, буря, оазис и благословено дърво." }],
+        totalDurationSec: 4.0,
+        aiSceneOverrides: overrides33,
+      });
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f < 10; f++) {
+        const t = 1.8 + f / 60;
+        renderTikTok25DCinemaFrame({
+          ctx: ctx33,
+          cinemaPlan: plan33,
+          tSec: t,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        tctx33.drawImage(canvas33 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx33.getImageData(0, 0, 180, 320).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstPass2Diff) {
+        worstPass2Diff = maxD;
+        worstPass2Id = sid;
+      }
+      assert.ok(maxD > 0.002 && maxD < 3.5, `Upgraded 2.5D world ${sid} 60fps continuity out of bounds: ${maxD.toFixed(3)}`);
+    }
+
+    const paraSrc33 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    assert.ok(paraSrc33.includes("function drawTrueVectorCrescent("), "2.5D renderer must use true 2-arc vector crescent");
+    assert.ok(paraSrc33.includes("function drawFeatheredVolumetricCone("), "Reading sanctuary must use feathered volumetric lantern cone");
+    assert.ok(paraSrc33.includes('mode: "ocean_swells"'), "Ocean tempest ark must use tree-free ocean_swells ridge mode");
+    assert.ok(paraSrc33.includes("drawUnifiedCrownTier"), "Olive and autumn trees must render seamless unified compound canopy tiers");
+    assert.ok(paraSrc33.includes("drawCliffShoulder"), "Jannah waterfall oasis must render sculpted multi-tier canyon cliffs");
+
+    console.log(
+      `  • Section 33: 5 upgraded bespoke 2.5D worlds 60fps verified (worst=${worstPass2Id}:${worstPass2Diff.toFixed(3)}), ocean_swells, feathered cone & unified canopy ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }
