@@ -82,7 +82,9 @@ export type RealActionId =
   | "pour_hospitality_rosewater_bowl"
   | "tend_jasmine_courtyard_ewer"
   | "balance_honest_mizan_beam"
-  // 28 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
+  | "serve_imaret_charity_broth"
+  | "carve_sanctuary_cedar_star"
+  // 36 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
   | "symbolic_storm_to_sunlight"
   | "symbolic_open_book_revelation"
   | "symbolic_unlock_sanctuary_gate"
@@ -116,7 +118,9 @@ export type RealActionId =
   | "symbolic_mihrab_celestial_astrolabe"
   | "symbolic_saff_lantern_arcade"
   | "symbolic_astrolabe_celestial_align"
-  | "symbolic_olive_sapling_barakah";
+  | "symbolic_olive_sapling_barakah"
+  | "symbolic_clepsydra_golden_drops"
+  | "symbolic_iftar_crescent_lantern";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_storm_to_sunlight",
@@ -153,6 +157,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_saff_lantern_arcade",
   "symbolic_astrolabe_celestial_align",
   "symbolic_olive_sapling_barakah",
+  "symbolic_clepsydra_golden_drops",
+  "symbolic_iftar_crescent_lantern",
 ];
 
 export const HUMAN_REAL_ACTIONS: RealActionId[] = [
@@ -208,6 +214,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "pour_hospitality_rosewater_bowl",
   "tend_jasmine_courtyard_ewer",
   "balance_honest_mizan_beam",
+  "serve_imaret_charity_broth",
+  "carve_sanctuary_cedar_star",
 ];
 
 export const ALL_REAL_ACTIONS: RealActionId[] = [...HUMAN_REAL_ACTIONS, ...SYMBOLIC_REAL_ACTIONS];
@@ -299,6 +307,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   balance_honest_mizan_beam: "Начало: вдига резбованите месингови везни -> Край: поставя честната тежест и кобилицата се уравновесява в златно сияние на справедливост",
   symbolic_astrolabe_celestial_align: "Начало: гравиран месингов астролаб в нощния покой -> Край: небесните кръгове се завъртат в точна хармония и излъчват златна звездна насока",
   symbolic_olive_sapling_barakah: "Начало: млада маслинова фиданка в каменна тераса -> Край: издига се нагоре и разтваря смарагдово-златни листа под лъчите на зората",
+  serve_imaret_charity_broth: "Начало: навежда се с месингов черпак над топлия меден казан на имарета -> Край: налива благодатна супа в глинената паница сред мека пара на милосърдие",
+  carve_sanctuary_cedar_star: "Начало: поставя длетото върху кедровото пано -> Край: извайва осмолъчна геометрична звезда, която засиява в златна светлина",
+  symbolic_clepsydra_golden_drops: "Начало: месингов воден часовник клепсидра в тих двор -> Край: кристални капки падат ритмично и златният циферблат озарява водната повърхност",
+  symbolic_iftar_crescent_lantern: "Начало: каменна арка над месингов ифтарски поднос в здрача -> Край: фенерът пламва топло и златният полумесец изгрява в спокойното небе",
 };
 
 // Strict Salafi Aqeedah regexes: NEVER depict Prophets, Angels, or noble Sahabah (Companions) as human silhouettes!
@@ -356,6 +368,8 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(врата|ключ|отвори|изход|порта|рай|дженнет)/i.test(low)) return "symbolic_unlock_sanctuary_gate";
   if (/(семе|дърво|плод|садака|барака|ризк|расте)/i.test(low)) return "symbolic_seed_to_olive_tree";
   if (/(щит|защит|шейтан|зло|зикр|споменаван|покой|сакина)/i.test(low)) return "symbolic_shield_and_dhikr";
+  if (/(воден.*часовник|клепсидр)/i.test(low)) return "symbolic_clepsydra_golden_drops";
+  if (/(ифтар|полумесец.*фенер|рамадан.*поднос)/i.test(low)) return "symbolic_iftar_crescent_lantern";
   if (/(време|часовник|кратък|живот|смърт|зора|фаджр|изгрев)/i.test(low)) return "symbolic_hourglass_and_dawn";
   if (/(аманет|довери|честност|сандък)/i.test(low)) return "symbolic_amanah_cedar_chest";
   if (/(кандил|маслиново\s+масло|светилник|маслен)/i.test(low)) return "symbolic_olive_oil_lamp_ignite";
@@ -371,6 +385,10 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(михраб.*ниша|ниша.*кандил|светилник.*михраб)/i.test(low)) return "symbolic_mihrab_niche_qandil";
 
   switch (action) {
+    case "serve_imaret_charity_broth":
+      return "symbolic_iftar_crescent_lantern";
+    case "carve_sanctuary_cedar_star":
+      return "symbolic_clepsydra_golden_drops";
     case "place_mushaf_on_rahle_scene":
       return "symbolic_rahle_mushaf_bloom";
     case "pass_lantern_to_brother":
@@ -8316,6 +8334,277 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
       ctx.restore();
       ctx.restore();
       drawFloorRipples(ctx, cx, groundY, 280 * (0.25 + 0.75 * growP), 4, localT, pal, 0.56 * sceneAlpha);
+      break;
+    }
+
+    case "serve_imaret_charity_broth": {
+      const leanP = smoothstep(clamp01((p - 0.06) / 0.24));
+      const pourEnv = Math.sin(clamp01((p - 0.24) / 0.48) * Math.PI);
+      const settleP = smoothstep(clamp01((p - 0.74) / 0.22));
+      const lowAmt = leanP * (1 - settleP * 0.75);
+      const ladlePose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 14,
+        torsoLean: 0.22,
+        headTilt: 0.22,
+        lHip: 0.14,
+        lKnee: 0.26,
+        rHip: 0.20,
+        rKnee: 0.32,
+        lShoulder: 0.46,
+        lElbow: 0.58,
+        rShoulder: 0.80,
+        rElbow: 0.36,
+      };
+      const rig = blendPoseRig(POSE_STAND_IDLE, ladlePose, lowAmt);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 76 + leanP * 14,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Steaming copper Imaret cauldron + rising mercy plumes
+      const potX = cx + 56;
+      drawSoftGlow(ctx, potX, groundY - 82, 76 + pourEnv * 58, pal, (0.28 + 0.44 * pourEnv) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#B86B35";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(potX, groundY - 46, 52, 36, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#E9B94E";
+      ctx.beginPath();
+      ctx.ellipse(potX, groundY - 70, 44, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 4; i++) {
+        const loop = (((localT * 0.52 + i * 0.25) % 1) + 1) % 1;
+        const lSin = Math.sin(loop * Math.PI);
+        const sx = potX + (i - 1.5) * 20 + Math.sin(localT * 2.1 + i) * 9;
+        const sy = groundY - 78 - loop * 116;
+        ctx.strokeStyle = `rgba(255, 248, 224, ${(0.56 * lSin * lSin).toFixed(3)})`;
+        ctx.lineWidth = 3.0;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 14);
+        ctx.quadraticCurveTo(sx + 9, sy, sx - 6, sy - 14);
+        ctx.stroke();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, potX, groundY, 220 * (0.3 + 0.7 * pourEnv), 3, localT, pal, 0.42 * sceneAlpha);
+      break;
+    }
+
+    case "carve_sanctuary_cedar_star": {
+      const stanceP = smoothstep(clamp01((p - 0.06) / 0.22));
+      const carveEnv = Math.sin(clamp01((p - 0.22) / 0.50) * Math.PI);
+      const revealP = smoothstep(clamp01((p - 0.36) / 0.52));
+      const admireP = smoothstep(clamp01((p - 0.76) / 0.20));
+      const activeAmt = stanceP * (1 - admireP * 0.72);
+      const carvePose: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 10,
+        torsoLean: 0.16,
+        headTilt: 0.18,
+        lShoulder: 0.60,
+        lElbow: 0.58,
+        rShoulder: 0.90 + Math.sin(localT * 5.2) * 0.06 * carveEnv,
+        rElbow: 0.66,
+      };
+      const rig = blendPoseRig(POSE_STAND_IDLE, carvePose, activeAmt);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 78 + stanceP * 12,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      const px = cx + 66;
+      const starY = groundY - 146;
+      drawSoftGlow(ctx, px, starY, 64 + revealP * 88, pal, (0.24 + 0.52 * revealP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      ctx.fillStyle = "#8C582E";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(px - 52, groundY - 208, 104, 126, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      // Luminous carved 8-point cedar Rub-el-Hizb rosette
+      const r = 18 + revealP * 24;
+      ctx.save();
+      ctx.translate(px, starY);
+      ctx.strokeStyle = "#FFF4CC";
+      ctx.lineWidth = 3.0;
+      for (let sq = 0; sq < 2; sq++) {
+        ctx.save();
+        ctx.rotate(sq * (Math.PI / 4) + Math.sin(localT * 0.9) * 0.02);
+        ctx.strokeRect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
+        ctx.restore();
+      }
+      ctx.restore();
+      ctx.restore();
+      drawFloorRipples(ctx, px, groundY, 210 * (0.25 + 0.75 * revealP), 3, localT, pal, 0.44 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_clepsydra_golden_drops": {
+      const flowP = smoothstep(clamp01((p - 0.06) / 0.78));
+      const dialY = groundY - 256;
+      const basinY = groundY - 82;
+
+      drawSoftGlow(ctx, cx, dialY, 92 + flowP * 110, pal, (0.30 + 0.50 * flowP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Pedestal & engraved brass water-clock catch basin
+      ctx.fillStyle = "#C0B6A2";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - 72, groundY - 76, 144, 76, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#2BB3C6";
+      ctx.beginPath();
+      ctx.ellipse(cx, basinY, 64, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brass twin columns
+      ctx.strokeStyle = "#E2B149";
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 54, basinY);
+      ctx.lineTo(cx - 54, dialY);
+      ctx.moveTo(cx + 54, basinY);
+      ctx.lineTo(cx + 54, dialY);
+      ctx.stroke();
+
+      // Upper golden celestial dial
+      ctx.fillStyle = "#D4A344";
+      ctx.strokeStyle = "#FFF4CC";
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.arc(cx, dialY, 46, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const handAng = -Math.PI * 0.65 + flowP * Math.PI * 1.15;
+      ctx.strokeStyle = "#162033";
+      ctx.lineWidth = 4.0;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx, dialY);
+      ctx.lineTo(cx + Math.cos(handAng) * 32, dialY + Math.sin(handAng) * 32);
+      ctx.stroke();
+
+      // Falling C∞ crystal droplets
+      for (let d = 0; d < 3; d++) {
+        const loop = (((localT * 1.05 + d * 0.333) % 1) + 1) % 1;
+        const dSin = Math.sin(loop * Math.PI);
+        const dy = dialY + 46 + loop * (basinY - dialY - 48);
+        ctx.fillStyle = `rgba(182, 248, 255, ${(0.92 * dSin * dSin).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, dy, 5.2, 9.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 270 * (0.28 + 0.72 * flowP), 4, localT, pal, 0.54 * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_iftar_crescent_lantern": {
+      const duskP = smoothstep(clamp01((p - 0.06) / 0.76));
+      const lanternY = groundY - 122;
+      const crescentY = groundY - 310 - duskP * 32;
+
+      drawSoftGlow(ctx, cx, lanternY, 108 + duskP * 145, pal, (0.34 + 0.56 * duskP) * sceneAlpha);
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Graceful pointed Islamic sanctuary arch framing the Maghrib Iftar tableau
+      ctx.strokeStyle = `rgba(245, 208, 122, ${(0.24 + 0.34 * duskP).toFixed(3)})`;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 148, groundY);
+      ctx.lineTo(cx - 148, groundY - 220);
+      ctx.quadraticCurveTo(cx - 148, groundY - 360, cx, groundY - 410);
+      ctx.quadraticCurveTo(cx + 148, groundY - 360, cx + 148, groundY - 220);
+      ctx.lineTo(cx + 148, groundY);
+      ctx.stroke();
+
+      // Sleek sculpted golden Hilal crescent moon above sanctuary arch (pure vector arc — preserves sky!)
+      ctx.save();
+      ctx.translate(cx, crescentY);
+      ctx.fillStyle = "#FFF4CC";
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, Math.PI * 0.22, Math.PI * 1.78, false);
+      ctx.quadraticCurveTo(-22, 0, Math.cos(Math.PI * 0.22) * 38, Math.sin(Math.PI * 0.22) * 38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Stone sanctuary hospitality table & ornate brass tray
+      ctx.fillStyle = "#C2B6A2";
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - 96, groundY - 82, 192, 82, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#E2B149";
+      ctx.beginPath();
+      ctx.ellipse(cx, groundY - 88, 86, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bowl of sweet Madinah dates (left) & small copper water ewer (right)
+      ctx.fillStyle = "#7D3E20";
+      ctx.beginPath();
+      ctx.ellipse(cx - 48, groundY - 98, 22, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#C87A3B";
+      ctx.beginPath();
+      ctx.ellipse(cx + 50, groundY - 108, 13, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing brass fanous lantern centered on tray
+      ctx.fillStyle = "#FDE68A";
+      ctx.strokeStyle = "#B88424";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(cx - 22, lanternY - 24, 44, 56, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#C99636";
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, lanternY - 24);
+      ctx.lineTo(cx, lanternY - 52);
+      ctx.lineTo(cx + 26, lanternY - 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 280 * (0.28 + 0.72 * duskP), 4, localT, pal, 0.56 * sceneAlpha);
       break;
     }
   }

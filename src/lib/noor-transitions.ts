@@ -40,10 +40,12 @@ export type NoorTransitionKind =
   | "mihrab_colonnade_veil_part"
   | "celestial_astrolabe_bloom_iris"
   | "zellige_star_veil_reveal"
-  | "crescent_dawn_sweep_dissolve";
+  | "crescent_dawn_sweep_dissolve"
+  | "muqarnas_arch_bloom_reveal"
+  | "clepsydra_ripple_veil_dissolve";
 
 /**
- * Resolves silky 28-38 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-42 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -52,7 +54,9 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "zellige_star_veil_reveal" || kind === "crescent_dawn_sweep_dissolve") {
+  if (kind === "muqarnas_arch_bloom_reveal" || kind === "clepsydra_ripple_veil_dissolve") {
+    base = 0.70; // 42 intermediate frames @ 60fps for Pass 15 muqarnas arch bloom & clepsydra ripple veil
+  } else if (kind === "zellige_star_veil_reveal" || kind === "crescent_dawn_sweep_dissolve") {
     base = 0.66; // 40 intermediate frames @ 60fps for Pass 14 zellige star veil & crescent dawn sweep
   } else if (
     kind === "mihrab_colonnade_veil_part" ||
@@ -152,6 +156,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "sabr_grand_arch_chandeliers"
   ) {
     const archCycle: readonly NoorTransitionKind[] = [
+      "muqarnas_arch_bloom_reveal",
       "qandil_halo_dissolve",
       "mihrab_colonnade_veil_part",
       "minaret_dawn_curtain_part",
@@ -183,6 +188,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
+      "clepsydra_ripple_veil_dissolve",
       "crescent_dawn_sweep_dissolve",
       "silk_dawn_ribbon_wipe",
       "dawn_horizon_curtain",
@@ -1599,6 +1605,97 @@ export function renderShotTransition(params: {
       dg.addColorStop(1, "rgba(255, 236, 174, 0)");
       ctx.fillStyle = dg;
       ctx.fillRect(0, horizonY - 140, W, 280);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "muqarnas_arch_bloom_reveal") {
+    const pulse = smoothBell(u);
+    const archEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const halfW = archEase * W * 0.78;
+    const halfH = archEase * H * 0.78;
+
+    const traceArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh);
+      ctx.quadraticCurveTo(cx + hw * 0.76, cy - hh * 0.58, cx + hw, cy + hh * 0.14);
+      ctx.lineTo(cx + hw * 0.88, cy + hh);
+      ctx.lineTo(cx - hw * 0.88, cy + hh);
+      ctx.lineTo(cx - hw, cy + hh * 0.14);
+      ctx.quadraticCurveTo(cx - hw * 0.76, cy - hh * 0.58, cx, cy - hh);
+      ctx.closePath();
+    };
+
+    if (halfW > 1 && halfH > 1) {
+      ctx.save();
+      traceArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const glowR = Math.max(56, Math.hypot(halfW, halfH) * 0.72);
+      const ag = ctx.createRadialGradient(cx, cy, Math.max(0, glowR - 120), cx, cy, glowR + 120);
+      ag.addColorStop(0, "rgba(0,0,0,0)");
+      ag.addColorStop(0.5, hexAlpha("#FFF4CC", pulse * 0.42));
+      ag.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = ag;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "clepsydra_ripple_veil_dissolve") {
+    const pulse = smoothBell(u);
+    const ripEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.56, H * 0.60) * 1.18;
+    const radius = ripEase * maxR;
+
+    if (radius > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const ringR = Math.max(40, radius);
+      const rg = ctx.createRadialGradient(cx, cy, Math.max(0, ringR - 105), cx, cy, ringR + 105);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.5, hexAlpha("#E2FAFF", pulse * 0.34));
+      rg.addColorStop(0.75, hexAlpha("#FFF4CC", pulse * 0.24));
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
 

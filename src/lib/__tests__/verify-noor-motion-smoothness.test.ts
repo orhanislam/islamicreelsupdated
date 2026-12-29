@@ -86,6 +86,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "tend_courtyard_jasmine_ewer",
   "balance_just_mizan_scales",
   "plant_sadaqah_olive_sapling",
+  "serve_imaret_charity_bowl",
+  "calibrate_clepsydra_timepiece",
+  "carve_geometric_cedar_rosette",
+  "prepare_iftar_lantern_table",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

@@ -349,20 +349,46 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 letterSpacing={1.8}
               />
             ))}
-            {/* Pass 13: C2 spring-driven golden specular hairline grounding the 3D title stack */}
+            {/* Pass 13: C2 spring-driven golden specular hairline grounding the 3D title stack + Pass 15 filigree diamond nodes */}
             {titleLines.length > 0 && (
               <div
                 aria-hidden="true"
                 style={{
-                  marginTop: 4,
-                  width: `${Math.round(interpolate(titleEnter, [0, 1], [24, 210], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }))}px`,
-                  height: 3,
-                  borderRadius: 999,
-                  background: `linear-gradient(90deg, transparent 0%, ${palette.accent} 32%, #FFF9D6 50%, ${palette.accent} 68%, transparent 100%)`,
-                  boxShadow: `0 0 12px ${palette.accentGlow}`,
-                  opacity: Math.min(1, Math.max(0, titleEnter)) * 0.88,
+                  marginTop: 5,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  opacity: Math.min(1, Math.max(0, titleEnter)) * 0.9,
                 }}
-              />
+              >
+                <span
+                  style={{
+                    width: 6,
+                    height: 6,
+                    transform: "rotate(45deg)",
+                    background: palette.accent,
+                    boxShadow: `0 0 8px ${palette.accentGlow}`,
+                  }}
+                />
+                <div
+                  style={{
+                    width: `${Math.round(interpolate(titleEnter, [0, 1], [24, 210], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }))}px`,
+                    height: 3,
+                    borderRadius: 999,
+                    background: `linear-gradient(90deg, transparent 0%, ${palette.accent} 32%, #FFF9D6 50%, ${palette.accent} 68%, transparent 100%)`,
+                    boxShadow: `0 0 12px ${palette.accentGlow}`,
+                  }}
+                />
+                <span
+                  style={{
+                    width: 6,
+                    height: 6,
+                    transform: "rotate(45deg)",
+                    background: palette.accent,
+                    boxShadow: `0 0 8px ${palette.accentGlow}`,
+                  }}
+                />
+              </div>
             )}
             {citationBadge && (() => {
               const badgeCycle = ((tSec * 0.30) % 1 + 1) % 1;
@@ -499,8 +525,22 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             perspectiveOrigin: "50% 50%",
           }}
         >
+          {/* Pass 15: Soft C2-synced dark contrast scrim & warm golden halo behind active 3D subtitle block */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              inset: "-18px -28px",
+              borderRadius: 42,
+              background:
+                "radial-gradient(ellipse 72% 68% at 50% 50%, rgba(6, 10, 20, 0.44) 0%, rgba(6, 10, 20, 0) 76%)",
+              opacity: Math.min(1, cueEnter) * cueExitSmooth,
+              pointerEvents: "none",
+            }}
+          />
           <div
             style={{
+              position: "relative",
               display: "flex",
               flexDirection: "column",
               alignItems: "center",

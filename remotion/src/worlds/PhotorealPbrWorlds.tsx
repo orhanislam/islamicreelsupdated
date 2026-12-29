@@ -256,10 +256,19 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               <boxGeometry args={[7.4, 4.0, 0.25]} />
               <meshStandardMaterial color="#EAE5D5" roughness={0.8} />
             </mesh>
-            {/* Carved Bookcase */}
+            {/* Carved Bookcase + Pass 15 warm brass study candle lamp */}
             <mesh position={[-2.85, 1.45, -1.6]}>
               <boxGeometry args={[0.55, 2.9, 2.0]} />
               <meshStandardMaterial map={parquetTex} roughness={0.45} />
+            </mesh>
+            <mesh position={[-2.48, 1.12, -1.25]}>
+              <cylinderGeometry args={[0.075, 0.06, 0.22, 8]} />
+              <meshStandardMaterial
+                color="#FFF5D4"
+                emissive="#F6C863"
+                emissiveIntensity={1.2 * warmFlicker}
+                roughness={0.2}
+              />
             </mesh>
             {/* Carved Walnut X-Frame Rahle + Open Illuminated Mushaf */}
             <group position={[isSymbolicOnly ? 0 : 0.36, 0, -0.52]}>
@@ -313,6 +322,21 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
               <boxGeometry args={[8.8, 1.3, 0.05]} />
               <meshStandardMaterial map={zelligeTex} roughness={0.25} metalness={0.1} />
             </mesh>
+            {/* Pass 15: Sculpted golden-inlaid Mihrab sanctuary arch niche on central Qibla wall */}
+            <group position={[0, 1.55, -5.28]}>
+              <mesh position={[0, 0.62, 0]}>
+                <torusGeometry args={[0.88, 0.08, 10, 24, Math.PI]} />
+                <meshStandardMaterial color="#F2C44E" emissive="#F2C44E" emissiveIntensity={0.28 * warmFlicker} metalness={0.84} roughness={0.22} />
+              </mesh>
+              <mesh position={[-0.88, -0.32, 0]}>
+                <cylinderGeometry args={[0.075, 0.09, 1.9, 10]} />
+                <meshStandardMaterial color="#D4AF37" metalness={0.82} roughness={0.25} />
+              </mesh>
+              <mesh position={[0.88, -0.32, 0]}>
+                <cylinderGeometry args={[0.075, 0.09, 1.9, 10]} />
+                <meshStandardMaterial color="#D4AF37" metalness={0.82} roughness={0.25} />
+              </mesh>
+            </group>
             {/* Veined Marble Columns */}
             {[-2.3, 2.3].map((cx) =>
               [-3.9, -1.7, 0.5].map((cz) => (

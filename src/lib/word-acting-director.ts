@@ -58,7 +58,10 @@ export type ActorBeatKind =
   | "hoist_beacon_staff_act"
   | "align_astrolabe_act"
   | "water_jasmine_act"
-  | "weigh_mizan_justice_act";
+  | "weigh_mizan_justice_act"
+  | "ladle_charity_broth_act"
+  | "calibrate_water_clock_act"
+  | "carve_cedar_star_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -102,7 +105,10 @@ export type StageEventKind =
   | "beacon_staff_halo_beams"
   | "astrolabe_star_arcs"
   | "jasmine_blossom_mist"
-  | "mizan_equilibrium_gleam";
+  | "mizan_equilibrium_gleam"
+  | "imaret_mercy_steam_plume"
+  | "clepsydra_time_ripples"
+  | "cedar_star_craft_sparks";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -454,6 +460,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(везн|справедлив|честн|претегл|шафран)/iu,
     actorKind: "weigh_mizan_justice_act",
     stageKind: "mizan_equilibrium_gleam",
+    priority: 10,
+  },
+  {
+    re: /^(имарет|супа|черпак|нахрани|трапез)/iu,
+    actorKind: "ladle_charity_broth_act",
+    stageKind: "imaret_mercy_steam_plume",
+    priority: 10,
+  },
+  {
+    re: /^(клепсидр|воден.*часовник|отмер|капк.*време)/iu,
+    actorKind: "calibrate_water_clock_act",
+    stageKind: "clepsydra_time_ripples",
+    priority: 10,
+  },
+  {
+    re: /^(кедр|резб|орнамент|розетк|дърворезб)/iu,
+    actorKind: "carve_cedar_star_act",
+    stageKind: "cedar_star_craft_sparks",
     priority: 10,
   },
   {

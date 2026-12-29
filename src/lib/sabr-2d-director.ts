@@ -789,9 +789,9 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 2.35s) if under max 56 beats for denser, tighter visual cadence
+  // 1. Split overly long beats (> 2.25s) if under max 60 beats for denser, tighter visual cadence
   let guard = 0;
-  while (slices.length < 56 && guard++ < 56) {
+  while (slices.length < 60 && guard++ < 60) {
     let longestIdx = -1;
     let longestDur = 0;
     for (let i = 0; i < slices.length; i++) {
@@ -801,8 +801,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 2.35 && slices.length >= 4)) break;
-    if (longestDur < 1.28) break;
+    if (longestIdx === -1 || (longestDur <= 2.25 && slices.length >= 4)) break;
+    if (longestDur < 1.24) break;
 
     const target = slices[longestIdx];
     const words = target.text.split(/\s+/).filter(Boolean);
@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 1.24s) or exceed max 56 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 1.20s) or exceed max 60 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,8 +856,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 56;
-    const isTooShort = shortestDur < 1.24;
+    const needTrim = slices.length > 60;
+    const isTooShort = shortestDur < 1.20;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -1541,6 +1541,9 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_mosque_courtyard: [
     { action: "salah_ruku_sujood", prop: "prayer_mat" },
+    { action: "ladle_charity_soup_bowl", prop: "copper_imaret_soup_ladle" },
+    { action: "calibrate_courtyard_water_clock", prop: "al_jazari_clepsydra_basin" },
+    { action: "set_ramadan_iftar_tray", prop: "brass_iftar_hospitality_tray" },
     { action: "water_courtyard_jasmine", prop: "copper_watering_ewer" },
     { action: "hoist_archway_crescent_lamp", prop: "pulley_courtyard_fanous" },
     { action: "hang_prayer_beads_niche", prop: "carved_cedar_misbaha_hook" },
@@ -1591,6 +1594,9 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_night_room: [
     { action: "read_mushaf", prop: "mushaf" },
+    { action: "carve_cedar_star_panel", prop: "carved_cedar_rosette_panel" },
+    { action: "weave_emerald_sanctuary_cloth", prop: "gilded_tapestry_shuttle_frame" },
+    { action: "set_ramadan_iftar_tray", prop: "brass_iftar_hospitality_tray" },
     { action: "sight_qibla_astrolabe", prop: "engraved_brass_astrolabe" },
     { action: "mend_woven_prayer_mat", prop: "loom_shuttle_sajjadah" },
     { action: "weigh_honest_saffron_scale", prop: "brass_merchant_mizan" },
@@ -1634,6 +1640,7 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_mountain_ascent: [
     { action: "climb_burden", prop: "burden_stone" },
+    { action: "press_golden_olive_oil", prop: "stone_olive_oil_cruet" },
     { action: "plant_olive_sapling_terrace", prop: "stone_terrace_sapling" },
     { action: "trim_courtyard_pomegranate_bough", prop: "pomegranate_arch_pruner" },
     { action: "raise_sanctuary_banner_lamp", prop: "crescent_courtyard_staff" },
@@ -1660,6 +1667,8 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_desert_lantern: [
     { action: "lantern_walk", prop: "lantern" },
+    { action: "ladle_charity_soup_bowl", prop: "copper_imaret_soup_ladle" },
+    { action: "set_ramadan_iftar_tray", prop: "brass_iftar_hospitality_tray" },
     { action: "sight_qibla_astrolabe", prop: "engraved_brass_astrolabe" },
     { action: "hoist_archway_crescent_lamp", prop: "pulley_courtyard_fanous" },
     { action: "raise_sanctuary_banner_lamp", prop: "crescent_courtyard_staff" },
@@ -2969,6 +2978,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "weigh_honest_saffron_scale", prop: "brass_merchant_mizan" };
   } else if (/(посад.*маслин.*терас|фиданк.*терас|камен.*терас.*маслин|plant.*olive.*terrace)/iu.test(low)) {
     semanticCandidate = { action: "plant_olive_sapling_terrace", prop: "stone_terrace_sapling" };
+  } else if (/(имарет|топла.*супа|черпак.*супа|казан.*милост|charity.*soup|ladle.*soup)/iu.test(low)) {
+    semanticCandidate = { action: "ladle_charity_soup_bowl", prop: "copper_imaret_soup_ladle" };
+  } else if (/(воден.*часовник|клепсидр|отмер.*време.*вода|water.*clock|clepsydra)/iu.test(low)) {
+    semanticCandidate = { action: "calibrate_courtyard_water_clock", prop: "al_jazari_clepsydra_basin" };
+  } else if (/(кедр.*резб|дърворезб.*звезд|резбов.*пано|carve.*cedar|cedar.*rosette)/iu.test(low)) {
+    semanticCandidate = { action: "carve_cedar_star_panel", prop: "carved_cedar_rosette_panel" };
+  } else if (/(тъче.*плат|смарагд.*стан|златн.*нишк|weave.*emerald|sanctuary.*cloth)/iu.test(low)) {
+    semanticCandidate = { action: "weave_emerald_sanctuary_cloth", prop: "gilded_tapestry_shuttle_frame" };
+  } else if (/(маслинов.*прес|зехтин.*барака|изцежд.*маслин|olive.*press|press.*olive)/iu.test(low)) {
+    semanticCandidate = { action: "press_golden_olive_oil", prop: "stone_olive_oil_cruet" };
+  } else if (/(ифтар.*поднос|рамадан.*трапез|фурм.*фенер|ramadan.*iftar|iftar.*tray)/iu.test(low)) {
+    semanticCandidate = { action: "set_ramadan_iftar_tray", prop: "brass_iftar_hospitality_tray" };
   } else if (/(напои.*пътник|вода.*жад|подай.*вода|share.*water.*traveler|water.*thirsty)/iu.test(low)) {
     semanticCandidate = { action: "share_water_traveler", prop: "traveler_water_flask" };
   } else if (/(преведе.*възраст|подкрепи.*старец|уважен.*възраст|guide.*elder|help.*elder)/iu.test(low)) {
@@ -3955,6 +3976,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "hoist_archway_crescent_lamp",
   "weigh_honest_saffron_scale",
   "plant_olive_sapling_terrace",
+  "ladle_charity_soup_bowl",
+  "calibrate_courtyard_water_clock",
+  "carve_cedar_star_panel",
+  "weave_emerald_sanctuary_cloth",
+  "press_golden_olive_oil",
+  "set_ramadan_iftar_tray",
   "open_mashrabiya_shutter",
   "pour_zamzam_cup",
   "unfasten_travel_cloak",
@@ -4531,6 +4558,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "zellige_mosaic_bloom_wipe",
     "crescent_eclipse_veil_dissolve",
     "minaret_vertical_dawn_curtain",
+    "muqarnas_honeycomb_golden_bloom",
+    "clepsydra_water_ripple_iris",
+    "archway_lantern_curtain_reveal",
     "dissolve",
     "whip_slide",
   ];

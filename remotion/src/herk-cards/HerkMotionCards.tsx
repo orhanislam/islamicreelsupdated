@@ -151,6 +151,33 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 background: `linear-gradient(112deg, transparent ${sheenX - 18}%, rgba(255,250,230,${(0.16 * sheenEnv * sheenEnv).toFixed(3)}) ${sheenX}%, transparent ${sheenX + 18}%)`,
               }}
             />
+            {/* Pass 15: Subtle gilded corner filigree diamonds framing glass_quote */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 14,
+                left: 18,
+                width: 8,
+                height: 8,
+                transform: "rotate(45deg)",
+                background: palette.accent,
+                opacity: 0.55,
+              }}
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 14,
+                right: 18,
+                width: 8,
+                height: 8,
+                transform: "rotate(45deg)",
+                background: palette.accent,
+                opacity: 0.55,
+              }}
+            />
             <div
               style={{
                 width: 84,
@@ -279,10 +306,6 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               const stepOpacity = interpolate(litSmooth, [0, 1], [0.42, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
               const stepShiftX = interpolate(litSmooth, [0, 1], [-18, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
               const badgeScale = interpolate(litSmooth, [0, 1], [0.88, 1.04], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-              // Pass 11: Deterministic C∞ specular golden shimmer across active steps_ladder card (0% wrap flash)
-              const stepSheen = (((globalFrame / Math.max(1, fps)) * 0.40 + i * 0.27) % 1 + 1) % 1;
-              const stepSheenEnv = Math.sin(stepSheen * Math.PI);
-              const stepSheenX = -35 + stepSheen * 170;
               return (
                 <div
                   key={i}
@@ -315,7 +338,8 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       pointerEvents: "none",
                     }}
                   />
-                  {/* Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder row */}
+                  {/* Pass 11: Deterministic C∞ specular golden shimmer across active steps_ladder card */}
+                  {/* Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder row (Pass 15 deduplicated single-pass sheen) */}
                   {litSmooth > 0.04 && (() => {
                     const rowSheen = (((globalFrame / Math.max(1, fps)) * 0.40 + i * 0.24) % 1 + 1) % 1;
                     const rowEnv = Math.sin(rowSheen * Math.PI);
@@ -328,21 +352,11 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                           inset: 0,
                           borderRadius: 18,
                           pointerEvents: "none",
-                          background: `linear-gradient(112deg, transparent ${rowX - 18}%, rgba(255,250,224,${(0.16 * rowEnv * rowEnv * litSmooth).toFixed(3)}) ${rowX}%, transparent ${rowX + 18}%)`,
+                          background: `linear-gradient(112deg, transparent ${rowX - 18}%, rgba(255,250,224,${(0.18 * rowEnv * rowEnv * litSmooth).toFixed(3)}) ${rowX}%, transparent ${rowX + 18}%)`,
                         }}
                       />
                     );
                   })()}
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      borderRadius: 18,
-                      pointerEvents: "none",
-                      background: `linear-gradient(112deg, transparent ${stepSheenX - 18}%, rgba(255,250,224,${(0.16 * stepSheenEnv * stepSheenEnv * litSmooth).toFixed(3)}) ${stepSheenX}%, transparent ${stepSheenX + 18}%)`,
-                    }}
-                  />
                   <div
                     style={{
                       position: "relative",

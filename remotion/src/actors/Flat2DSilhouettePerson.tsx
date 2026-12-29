@@ -880,6 +880,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               />
               <ellipse cx={curX} cy={curY + 4} rx={shadowRx * 1.38} ry={shadowRy * 1.55} fill={rim} opacity={0.10 + dropNorm * 0.06} />
               <ellipse cx={curX} cy={curY + 3} rx={shadowRx} ry={shadowRy} fill="rgba(4, 7, 14, 0.44)" />
+              {/* Pass 15: Tight inner contact-shadow umbra anchoring 2D silhouette cleanly onto 3D marble floor */}
+              <ellipse cx={curX} cy={curY + 2} rx={shadowRx * 0.56} ry={shadowRy * 0.54} fill="rgba(2, 4, 10, 0.58)" />
             </g>
           );
         })()}
