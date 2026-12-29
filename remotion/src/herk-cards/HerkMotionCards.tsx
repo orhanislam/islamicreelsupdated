@@ -177,6 +177,10 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
           const rightEnter = spring({ frame: Math.max(0, localFrame - Math.round(fps * 0.18)), fps, config: { damping: 14, stiffness: 130, mass: 0.85 } });
           const leftTilt = interpolate(leftEnter, [0, 1], [-4.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
           const rightTilt = interpolate(rightEnter, [0, 1], [5.0, 1.4], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+          // Pass 10: Deterministic C∞ specular golden sheen across comparison_split highlight card (0% wrap flash)
+          const splitSheen = (((globalFrame / Math.max(1, fps)) * 0.38) % 1 + 1) % 1;
+          const splitSheenEnv = Math.sin(splitSheen * Math.PI);
+          const splitSheenX = -40 + splitSheen * 180;
           return (
             <div style={{ display: "flex", gap: 18, width: "100%", maxWidth: 820 }}>
               <div
@@ -201,6 +205,8 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               </div>
               <div
                 style={{
+                  position: "relative",
+                  overflow: "hidden",
                   flex: 1,
                   padding: "22px 20px",
                   borderRadius: 24,
@@ -213,10 +219,19 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   transform: `translateY(${interpolate(rightEnter, [0, 1], [32, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px) rotate(${rightTilt}deg) scale(${interpolate(rightEnter, [0, 1], [0.94, 1.02], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
                 }}
               >
-                <div style={{ fontSize: 22, color: palette.accent, fontWeight: 800, letterSpacing: 1.5 }}>
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    pointerEvents: "none",
+                    background: `linear-gradient(112deg, transparent ${splitSheenX - 18}%, rgba(255,250,224,${(0.16 * splitSheenEnv * splitSheenEnv).toFixed(3)}) ${splitSheenX}%, transparent ${splitSheenX + 18}%)`,
+                  }}
+                />
+                <div style={{ position: "relative", fontSize: 22, color: palette.accent, fontWeight: 800, letterSpacing: 1.5 }}>
                   {beat.rightLabel || "ВЕЧНО"}
                 </div>
-                <div style={{ fontSize: 34, color: palette.accent, fontWeight: 900, marginTop: 6 }}>
+                <div style={{ position: "relative", fontSize: 34, color: palette.accent, fontWeight: 900, marginTop: 6 }}>
                   {beat.headlineAccent}
                 </div>
               </div>
@@ -448,21 +463,29 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             boxShadow: `0 0 12px ${palette.accentGlow}`,
           }}
         >
-          {videoProg > 0.01 && videoProg < 0.995 && (
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                right: -4,
-                top: -2.5,
-                width: 10,
-                height: 10,
-                borderRadius: 999,
-                background: "#FFFBE6",
-                boxShadow: `0 0 12px ${palette.accent}, 0 0 22px ${palette.accentGlow}`,
-              }}
-            />
-          )}
+          {(() => {
+            const fadeIn = Math.max(0, Math.min(1, videoProg / 0.03));
+            const fadeOutSpark = Math.max(0, Math.min(1, (1 - videoProg) / 0.03));
+            const sIn = fadeIn * fadeIn * fadeIn * (fadeIn * (fadeIn * 6 - 15) + 10);
+            const sOut = fadeOutSpark * fadeOutSpark * fadeOutSpark * (fadeOutSpark * (fadeOutSpark * 6 - 15) + 10);
+            const sparkAlpha = sIn * sOut;
+            return sparkAlpha > 0.004 ? (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  right: -4,
+                  top: -2.5,
+                  width: 10,
+                  height: 10,
+                  borderRadius: 999,
+                  background: "#FFFBE6",
+                  opacity: sparkAlpha,
+                  boxShadow: `0 0 12px ${palette.accent}, 0 0 22px ${palette.accentGlow}`,
+                }}
+              />
+            ) : null;
+          })()}
         </div>
       </div>
       <div

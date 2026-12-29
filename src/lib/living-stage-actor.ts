@@ -1444,6 +1444,96 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "honey_barakah_ribbon") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const hA = bell * bell;
+    if (hA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 520 + 280;
+      const topY = Math.max(320, floorY - 360);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Shimmering amber healing ribbon descending gently with glowing shifa drops
+      const hg = ctx.createRadialGradient(cx, floorY - 64, 8, cx, floorY - 64, 155);
+      hg.addColorStop(0, `rgba(255, 238, 152, ${(0.42 * hA).toFixed(3)})`);
+      hg.addColorStop(0.55, `rgba(245, 180, 56, ${(0.18 * hA).toFixed(3)})`);
+      hg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(cx, floorY - 64, 155, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 6; i++) {
+        const dp = (((tSec * 1.15 + i * 0.167) % 1) + 1) % 1;
+        const dS = Math.sin(dp * Math.PI);
+        const da = dS * dS * hA * 0.82;
+        const dx = cx + Math.sin(dp * Math.PI * 2 + i) * 34;
+        const dy = topY + dp * (floorY - topY - 22);
+        ctx.fillStyle = `rgba(255, 218, 88, ${da.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(dx, dy, 2.8, 4.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "hospitality_hearth_glow") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const wA = bell * bell;
+    if (wA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 520 + 280;
+      const fy = floorY - 12;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Warm Sunnah hospitality dual-ring lantern glow expanding across floor
+      for (let ri = 0; ri < 2; ri++) {
+        const rp = (((tSec * 0.65 + ri * 0.5) % 1) + 1) % 1;
+        const rS = Math.sin(rp * Math.PI);
+        const rx = 55 + rp * 195;
+        const ry = 16 + rp * 42;
+        ctx.strokeStyle = `rgba(255, 230, 146, ${(rS * rS * wA * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(cx, fy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const wg = ctx.createRadialGradient(cx, fy - 54, 10, cx, fy - 54, 185);
+      wg.addColorStop(0, `rgba(255, 244, 198, ${(0.38 * wA).toFixed(3)})`);
+      wg.addColorStop(0.6, `rgba(242, 184, 78, ${(0.16 * wA).toFixed(3)})`);
+      wg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.arc(cx, fy - 54, 185, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (ev.kind === "qibla_meridian_beam") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const qA = bell * bell;
+    if (qA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 520 + 280;
+      const fy = floorY - 10;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Crisp golden compass meridian arc + ascending guidance shaft
+      const shaftG = ctx.createLinearGradient(cx, fy - 340, cx, fy);
+      shaftG.addColorStop(0, "rgba(255, 244, 192, 0)");
+      shaftG.addColorStop(0.55, `rgba(255, 232, 138, ${(0.28 * qA).toFixed(3)})`);
+      shaftG.addColorStop(1, `rgba(255, 248, 214, ${(0.44 * qA).toFixed(3)})`);
+      ctx.fillStyle = shaftG;
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, fy - 340);
+      ctx.lineTo(cx + 26, fy - 340);
+      ctx.lineTo(cx + 64, fy);
+      ctx.lineTo(cx - 64, fy);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(255, 240, 168, ${(0.76 * qA).toFixed(3)})`;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(cx, fy, 118, 28, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 

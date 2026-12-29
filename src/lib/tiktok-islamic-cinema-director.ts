@@ -1700,9 +1700,9 @@ function splitScenesIntoClauseBeats(
       .filter(Boolean);
 
     const targetBeatCount =
-      dur > 3.8
-        ? Math.max(2, Math.min(9, Math.round(dur / 2.0)))
-        : Math.max(1, Math.min(4, Math.round(dur / 3.0)));
+      dur > 4.0
+        ? Math.max(2, Math.min(10, Math.round(dur / 1.9)))
+        : Math.max(1, Math.min(4, Math.round(dur / 3.2)));
     if (rawParts.length <= 1 || targetBeatCount <= 1) {
       out.push({
         parentSceneIndex: sc.index,

@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "mashrabiya_lattice_bloom" ||
+    transition === "mihrab_golden_curtain_part" ||
+    transition === "crescent_meridian_arc_sweep"
+  ) {
+    base = 0.53; // 32 intermediate frames @ 60fps for Pass 10 optical mashrabiya, mihrab curtain & crescent meridian sweeps
+  } else if (
     transition === "qandil_lantern_bloom_iris" ||
     transition === "muqarnas_vault_curtain_reveal" ||
     transition === "calligraphy_gold_ribbon_wipe"

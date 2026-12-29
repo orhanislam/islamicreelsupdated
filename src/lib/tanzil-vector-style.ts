@@ -398,6 +398,10 @@ export function pickTanzilWorldForScene(params: {
       guard_iman_lantern_wind: "tanzil_night_masjid",
       symbolic_qandil_dome_light: "tanzil_night_masjid",
       symbolic_zamzam_well_overflow: "tanzil_desert_well",
+      serve_hospitality_dates: "tanzil_home_doorway",
+      steady_mountain_staff_ascent: "tanzil_desert_well",
+      symbolic_honey_healing_stream: "tanzil_palm_courtyard",
+      symbolic_qibla_sundial_alignment: "tanzil_night_masjid",
     };
     matched = actionToWorld[realAction] || null;
   }

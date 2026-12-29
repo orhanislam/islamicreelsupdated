@@ -40,7 +40,10 @@ export type ActorBeatKind =
   | "clear_road_obstacle"
   | "hang_arch_qandil"
   | "drive_tawakkul_peg"
-  | "scatter_sadaqah_grain";
+  | "scatter_sadaqah_grain"
+  | "pour_healing_honey"
+  | "serve_sunnah_dates"
+  | "align_qibla_dial";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -66,7 +69,10 @@ export type StageEventKind =
   | "path_clear_gold_sweep"
   | "qandil_amber_cascade"
   | "tawakkul_steadfast_rings"
-  | "sadaqah_grain_blessing";
+  | "sadaqah_grain_blessing"
+  | "honey_barakah_ribbon"
+  | "hospitality_hearth_glow"
+  | "qibla_meridian_beam";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -310,6 +316,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(зърн|жит|клас|умнож|плодоро|реколт)/iu,
     actorKind: "scatter_sadaqah_grain",
     stageKind: "sadaqah_grain_blessing",
+    priority: 10,
+  },
+  {
+    re: /^(мед|изцел|лечеб|шифа|сладк)/iu,
+    actorKind: "pour_healing_honey",
+    stageKind: "honey_barakah_ribbon",
+    priority: 10,
+  },
+  {
+    re: /^(гост|гостоприем|фурм|почерп|щедр)/iu,
+    actorKind: "serve_sunnah_dates",
+    stageKind: "hospitality_hearth_glow",
+    priority: 10,
+  },
+  {
+    re: /^(кибл|посок|компас|насоч|ориент)/iu,
+    actorKind: "align_qibla_dial",
+    stageKind: "qibla_meridian_beam",
     priority: 10,
   },
   {

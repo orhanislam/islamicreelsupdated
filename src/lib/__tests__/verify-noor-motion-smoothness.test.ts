@@ -62,6 +62,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "hang_sanctuary_qandil",
   "measure_sadaqah_grain",
   "guard_lantern_in_gale",
+  "pour_healing_honey_vessel",
+  "plant_staff_against_gale",
+  "serve_dates_brass_platter",
+  "align_qibla_stone_dial",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [
