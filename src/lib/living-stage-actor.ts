@@ -569,6 +569,98 @@ function renderSingleStageEventBg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "celestial_crescent_halo") {
+    const enterA = smoothstep01((elapsed + 0.25) / 0.45);
+    const exitA = 1 - smoothstep01((elapsed - (dur + 0.6)) / 0.55);
+    const moonA = enterA * exitA;
+    if (moonA <= 0.004) return;
+    const mx = 740;
+    const my = 410 - enterA * 14 + Math.sin(tSec * 0.9) * 4;
+    const R = 42;
+    ctx.save();
+    ctx.globalAlpha *= moonA;
+
+    // 6-layer feathered silver-gold atmospheric lunar halo (zero hard edges)
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let li = 0; li < 6; li++) {
+      const r = R * (1.8 + li * 0.95);
+      const a = (0.14 - li * 0.02) * moonA;
+      const g = ctx.createRadialGradient(mx, my, R * 0.2, mx, my, r);
+      g.addColorStop(0, `rgba(255, 248, 224, ${a.toFixed(4)})`);
+      g.addColorStop(0.55, `rgba(218, 232, 255, ${(a * 0.42).toFixed(4)})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(mx, my, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // True analytical vector crescent moon (two intersecting circular arcs — never dark circle mask!)
+    const dx = 18;
+    const r2 = R * 0.88;
+    const xInt = (R * R - r2 * r2 + dx * dx) / (2 * dx);
+    const yInt = Math.sqrt(Math.max(1, R * R - xInt * xInt));
+    const a1Top = Math.atan2(-yInt, xInt);
+    const a1Bot = Math.atan2(yInt, xInt);
+    const a2Bot = Math.atan2(yInt, xInt - dx);
+    const a2Top = Math.atan2(-yInt, xInt - dx);
+    const moonGrad = ctx.createLinearGradient(mx - R, my - R, mx + R * 0.5, my + R);
+    moonGrad.addColorStop(0, "#FFFDF4");
+    moonGrad.addColorStop(0.6, "#F7E5B2");
+    moonGrad.addColorStop(1, "#D8B364");
+    ctx.fillStyle = moonGrad;
+    ctx.beginPath();
+    ctx.arc(mx, my, R, a1Bot, a1Top, false);
+    ctx.arc(mx + dx, my, r2, a2Top, a2Bot, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle twinkling constellation stars with C∞ sin^2 shimmer
+    for (let i = 0; i < 9; i++) {
+      const sx = 220 + ((i * 89) % 620);
+      const sy = 318 + ((i * 53) % 190);
+      const tw = Math.sin(tSec * (1.4 + (i % 3) * 0.45) + i * 1.7);
+      const sa = (0.28 + 0.52 * tw * tw) * moonA;
+      ctx.fillStyle = `rgba(255, 250, 230, ${sa.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.5 + (i % 2) * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (ev.kind === "olive_blossom_bloom") {
+    const enterA = smoothstep01((elapsed + 0.25) / 0.48);
+    const exitA = 1 - smoothstep01((elapsed - (dur + 0.65)) / 0.55);
+    const bloomA = enterA * exitA;
+    if (bloomA <= 0.004) return;
+    const sway = Math.sin(tSec * 1.65) * (0.04 + wind01 * 0.05);
+    ctx.save();
+    ctx.globalAlpha *= bloomA;
+    ctx.translate(150, 390);
+    ctx.rotate(sway);
+
+    // Graceful curved olive bough entering from left sanctuary margin
+    const grow = smoothstep01(pr);
+    ctx.strokeStyle = "#5C4734";
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-24, 0);
+    ctx.quadraticCurveTo(95 * grow, -34 * grow, 215 * grow, 16 * grow);
+    ctx.stroke();
+
+    // Unfurling paired emerald olive leaves + soft ivory-gold blossom buds
+    for (let i = 0; i < 6; i++) {
+      const frac = 0.22 + i * 0.14;
+      if (grow < frac * 0.6) continue;
+      const lf = smoothstep01((grow - frac * 0.5) / 0.45);
+      const lx = -24 + 239 * frac * grow;
+      const ly = -22 * Math.sin(frac * Math.PI) * grow + 16 * frac * grow;
+      const side = i % 2 === 0 ? -1 : 1;
+      drawOliveLeafShape(ctx, lx, ly + side * 14 * lf, side * 0.55 + sway, 0.85 * lf, 0.32 * lf, palette.accentGlow || "#F5C76B");
+    }
+    ctx.restore();
   }
 }
 
@@ -947,6 +1039,50 @@ function renderSingleStageEventFg(
         ctx.beginPath();
         ctx.ellipse(rx, ry, 6 + ripU * 30, 1.8 + ripU * 8, 0, 0, Math.PI * 2);
         ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "water_ripples_purify") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const waterA = bell * bell;
+    if (waterA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 620 + 230;
+      const cy = floorY - 2;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Soft luminous turquoise-ivory floor pool reflection
+      const poolG = ctx.createRadialGradient(cx, cy, 12, cx, cy, 195);
+      poolG.addColorStop(0, `rgba(186, 230, 253, ${(0.34 * waterA).toFixed(3)})`);
+      poolG.addColorStop(0.55, `rgba(56, 189, 248, ${(0.16 * waterA).toFixed(3)})`);
+      poolG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = poolG;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 195, 42, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Concentric expanding C∞ purification water ripples
+      for (let i = 0; i < 5; i++) {
+        const uR = (((tSec * 0.85 + i * 0.2) % 1) + 1) % 1;
+        const sFade = Math.sin(uR * Math.PI);
+        const aR = sFade * sFade * waterA * 0.72;
+        ctx.strokeStyle = `rgba(224, 242, 254, ${aR.toFixed(3)})`;
+        ctx.lineWidth = 2.2 - uR * 1.1;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 18 + uR * 165, 5 + uR * 32, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Rising luminous purification mist droplets
+      for (let d = 0; d < 10; d++) {
+        const dp = (((tSec * 0.95 + d * 0.1) % 1) + 1) % 1;
+        const dx = cx + Math.sin(tSec * 1.8 + d * 1.9) * (35 + (d % 4) * 28);
+        const dy = cy - 10 - dp * 145;
+        const sD = Math.sin(dp * Math.PI);
+        const da = sD * sD * waterA * 0.75;
+        ctx.fillStyle = d % 3 === 0 ? `rgba(254, 243, 199, ${da.toFixed(3)})` : `rgba(186, 230, 253, ${da.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.0 + (1 - dp) * 1.8, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }

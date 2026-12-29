@@ -74,7 +74,11 @@ export type ActorChoreographyId =
   | "place_deed_on_mizan"
   | "carry_lantern_walk"
   | "sit_by_hearth"
-  | "turn_at_crossroads";
+  | "turn_at_crossroads"
+  | "make_wudu_ablution"
+  | "plant_olive_sapling_grow"
+  | "guide_brother_with_lantern"
+  | "step_through_sanctuary_gate";
 
 export interface ComputedActorInstance {
   id: string;
@@ -1368,7 +1372,127 @@ export function computeChoreographySkeletons(
     ];
   }
 
-  // 8. Remaining single-actor rich choreographies (including new `walk_across` & `stand_dua`)
+  // 7b. Two brothers walking out of darkness together: leader holding warm lantern, companion following into sakina
+  if (choreography === "guide_brother_with_lantern") {
+    const effScale = scale * 1.08;
+    const locoLeader = sampleLocomotion(
+      [
+        { p: 0.0, x: cx - 80 },
+        { p: 0.88, x: cx + 128 },
+        { p: 1.0, x: cx + 128 },
+      ],
+      p,
+      shotDurSec,
+      effScale,
+      1,
+    );
+    const locoFollower = sampleLocomotion(
+      [
+        { p: 0.0, x: cx - 205 },
+        { p: 0.90, x: cx + 8 },
+        { p: 1.0, x: cx + 8 },
+      ],
+      p,
+      shotDurSec,
+      effScale,
+      1,
+    );
+    const leaderHold: PoseRig = {
+      ...POSE_STAND_IDLE,
+      torsoLean: 0.04,
+      headTilt: -0.06,
+      rShoulder: 0.88,
+      rElbow: 0.62,
+      lShoulder: -0.10,
+      lElbow: 0.30,
+    };
+    const leaderSettle: PoseRig = {
+      ...leaderHold,
+      torsoLean: -0.02,
+      headTilt: -0.14,
+      rShoulder: 0.96,
+      rElbow: 0.54,
+    };
+    const baseLeader = sampleOverlapPose(
+      [
+        { p: 0.0, pose: POSE_STAND_IDLE },
+        { p: 0.18, pose: leaderHold },
+        { p: 0.56, pose: { ...leaderHold, rShoulder: 0.94, headTilt: -0.10 } },
+        { p: 0.88, pose: leaderSettle, hold: true },
+        { p: 1.0, pose: leaderSettle },
+      ],
+      p,
+    );
+    const followerStart: PoseRig = {
+      ...POSE_STAND_IDLE,
+      pelvisDrop: 4,
+      torsoLean: 0.14,
+      headTilt: 0.18,
+      lShoulder: -0.16,
+      lElbow: 0.42,
+      rShoulder: 0.18,
+      rElbow: 0.48,
+    };
+    const followerUplift: PoseRig = {
+      ...POSE_STAND_IDLE,
+      pelvisDrop: 0,
+      torsoLean: 0.02,
+      headTilt: -0.10,
+      lShoulder: -0.08,
+      lElbow: 0.28,
+      rShoulder: 0.34,
+      rElbow: 0.72,
+    };
+    const baseFollower = sampleOverlapPose(
+      [
+        { p: 0.0, pose: followerStart },
+        { p: 0.42, pose: { ...followerStart, torsoLean: 0.09, headTilt: 0.06 } },
+        { p: 0.76, pose: followerUplift },
+        { p: 0.94, pose: POSE_HEART_HANDS, hold: true },
+        { p: 1.0, pose: POSE_HEART_HANDS },
+      ],
+      p,
+    );
+    const rigLeader = plantWalkFeet(
+      addIdleLife(blendLocomotion(baseLeader, locoLeader), tSec, 0.85),
+      locoLeader,
+      effScale,
+    );
+    // Keep leader's lantern-holding right arm cleanly raised during locomotion
+    rigLeader.rShoulder = lerp(rigLeader.rShoulder, baseLeader.rShoulder, 0.78);
+    rigLeader.rElbow = lerp(rigLeader.rElbow, baseLeader.rElbow, 0.78);
+    const rigFollower = plantWalkFeet(
+      addIdleLife(blendLocomotion(baseFollower, locoFollower), tSec, 0.85),
+      locoFollower,
+      effScale,
+    );
+    return [
+      {
+        id: "guide_leader",
+        x: locoLeader.x,
+        facing: 1,
+        foreshortenX: 1,
+        rig: rigLeader,
+        sk: computeSkeleton(locoLeader.x, groundY, effScale, 1, rigLeader),
+        effScale,
+        speed01: locoLeader.speed01,
+        skinOverride: skin,
+      },
+      {
+        id: "guided_brother",
+        x: locoFollower.x,
+        facing: 1,
+        foreshortenX: 1,
+        rig: rigFollower,
+        sk: computeSkeleton(locoFollower.x, groundY, effScale, 1, rigFollower),
+        effScale,
+        speed01: locoFollower.speed01,
+        skinOverride: skin === "sabr_ivory_glow" ? "sabr_rim_lit" : skin,
+      },
+    ];
+  }
+
+  // 8. Remaining single-actor rich choreographies
   const effScale = scale * 1.14;
   let ax = cx;
   let facing: 1 | -1 = 1;
@@ -1384,7 +1508,7 @@ export function computeChoreographySkeletons(
       const loco = sampleLocomotion(
         [
           { p: 0.0, x: cx - 150 },
-          { p: 0.92, x: cx + 110 },
+          { p: 0.90, x: cx + 110 },
           { p: 1.0, x: cx + 110 },
         ],
         p,
@@ -1399,7 +1523,9 @@ export function computeChoreographySkeletons(
       const base = sampleOverlapPose(
         [
           { p: 0.0, pose: POSE_STAND_IDLE },
-          { p: 0.85, pose: { ...POSE_STAND_IDLE, torsoLean: 0.05 } },
+          { p: 0.25, pose: { ...POSE_STAND_IDLE, torsoLean: 0.06, headTilt: 0.04 } },
+          { p: 0.62, pose: { ...POSE_STAND_IDLE, torsoLean: 0.05, headTilt: -0.06 } },
+          { p: 0.88, pose: { ...POSE_STAND_IDLE, torsoLean: 0.02, headTilt: -0.10, rShoulder: 0.22, rElbow: 0.56 } },
           { p: 1.0, pose: POSE_STAND_IDLE },
         ],
         p,
@@ -1413,10 +1539,11 @@ export function computeChoreographySkeletons(
         sampleOverlapPose(
           [
             { p: 0.0, pose: POSE_STAND_IDLE },
-            { p: 0.18, pose: { ...POSE_STAND_IDLE, torsoLean: 0.05, lShoulder: -0.2, rShoulder: 0.05 } },
-            { p: 0.52, pose: { ...POSE_DUA_RAISED, lShoulder: 0.84, rShoulder: 1.04 } },
-            { p: 0.72, pose: POSE_DUA_RAISED },
-            { p: 0.94, pose: POSE_DUA_RAISED, hold: true },
+            { p: 0.16, pose: { ...POSE_STAND_IDLE, pelvisDrop: 2, torsoLean: 0.06, headTilt: 0.08, lShoulder: -0.18, rShoulder: 0.06 } },
+            { p: 0.36, pose: { ...POSE_DUA_RAISED, torsoLean: 0.02, headTilt: -0.08, lShoulder: 0.52, rShoulder: 0.72 } },
+            { p: 0.56, pose: { ...POSE_DUA_RAISED, lShoulder: 0.84, rShoulder: 1.04, headTilt: -0.18 } },
+            { p: 0.76, pose: POSE_DUA_RAISED },
+            { p: 0.94, pose: { ...POSE_DUA_RAISED, headTilt: -0.12 }, hold: true },
             { p: 1.0, pose: POSE_DUA_RAISED },
           ],
           p,
@@ -1940,6 +2067,220 @@ export function computeChoreographySkeletons(
       break;
     }
 
+    case "make_wudu_ablution": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 96 },
+          { p: 0.36, x: cx - 32 },
+          { p: 1.0, x: cx - 32 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const stoopCup: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 18,
+        torsoLean: 0.32,
+        headTilt: 0.28,
+        lHip: 0.22,
+        lKnee: 0.44,
+        rHip: 0.26,
+        rKnee: 0.48,
+        lShoulder: 0.56,
+        lElbow: 0.88,
+        rShoulder: 0.64,
+        rElbow: 0.84,
+      };
+      const rinseLift: PoseRig = {
+        ...stoopCup,
+        pelvisDrop: 12,
+        torsoLean: 0.22,
+        headTilt: 0.16,
+        lShoulder: 0.48,
+        lElbow: 1.18,
+        rShoulder: 0.72,
+        rElbow: 1.12,
+      };
+      const washForearm: PoseRig = {
+        ...stoopCup,
+        pelvisDrop: 15,
+        torsoLean: 0.26,
+        headTilt: 0.22,
+        lShoulder: 0.66,
+        lElbow: 0.98,
+        rShoulder: 0.54,
+        rElbow: 1.06,
+      };
+      const refreshStand: PoseRig = {
+        ...POSE_HEART_HANDS,
+        torsoLean: -0.02,
+        headTilt: -0.14,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: POSE_STAND_IDLE },
+          { p: 0.34, pose: POSE_STAND_IDLE },
+          { p: 0.50, pose: stoopCup },
+          { p: 0.64, pose: rinseLift },
+          { p: 0.78, pose: washForearm },
+          { p: 0.94, pose: refreshStand, hold: true },
+          { p: 1.0, pose: refreshStand },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.85);
+      break;
+    }
+
+    case "plant_olive_sapling_grow": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 98 },
+          { p: 0.34, x: cx - 36 },
+          { p: 1.0, x: cx - 36 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      // Intermediate grounded crouch avoids vertical foot-snap while lowering & rising!
+      const crouchMid: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 36,
+        pelvisShiftX: -4,
+        torsoLean: 0.26,
+        headTilt: 0.22,
+        lHip: 0.52,
+        lKnee: 1.12,
+        rHip: 0.58,
+        rKnee: 1.16,
+        lShoulder: 0.42,
+        lElbow: 0.74,
+        rShoulder: 0.54,
+        rElbow: 0.70,
+      };
+      const plantLow: PoseRig = {
+        ...crouchMid,
+        pelvisDrop: 46,
+        torsoLean: 0.40,
+        headTilt: 0.34,
+        lHip: 0.68,
+        lKnee: 1.32,
+        rHip: 0.74,
+        rKnee: 1.34,
+        lShoulder: 0.68,
+        lElbow: 0.54,
+        rShoulder: 0.76,
+        rElbow: 0.48,
+      };
+      const patEarth: PoseRig = {
+        ...plantLow,
+        lShoulder: 0.58,
+        lElbow: 0.74,
+        rShoulder: 0.82,
+        rElbow: 0.60,
+      };
+      const gazeSapling: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: -0.04,
+        headTilt: -0.18,
+        lShoulder: -0.14,
+        lElbow: 0.36,
+        rShoulder: 0.48,
+        rElbow: 0.64,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: POSE_STAND_IDLE },
+          { p: 0.32, pose: POSE_STAND_IDLE },
+          { p: 0.45, pose: crouchMid },
+          { p: 0.56, pose: plantLow },
+          { p: 0.67, pose: patEarth },
+          { p: 0.80, pose: crouchMid },
+          { p: 0.94, pose: gazeSapling, hold: true },
+          { p: 1.0, pose: gazeSapling },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.75);
+      break;
+    }
+
+    case "step_through_sanctuary_gate": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 64 },
+          { p: 0.46, x: cx - 64 },
+          { p: 0.96, x: cx + 64 },
+          { p: 1.0, x: cx + 64 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const bracePush: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 8,
+        torsoLean: 0.18,
+        headTilt: 0.06,
+        lShoulder: 0.78,
+        lElbow: 0.72,
+        rShoulder: 0.88,
+        rElbow: 0.66,
+      };
+      const pushWide: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 3,
+        torsoLean: 0.12,
+        headTilt: -0.06,
+        lShoulder: 0.98,
+        lElbow: 0.44,
+        rShoulder: 1.04,
+        rElbow: 0.40,
+      };
+      const pushRelease: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.05,
+        headTilt: -0.09,
+        lShoulder: 0.24,
+        lElbow: 0.44,
+        rShoulder: 0.28,
+        rElbow: 0.42,
+      };
+      const enterSerene: PoseRig = {
+        ...POSE_HEART_HANDS,
+        torsoLean: -0.03,
+        headTilt: -0.16,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: POSE_STAND_IDLE },
+          { p: 0.18, pose: bracePush },
+          { p: 0.34, pose: pushWide },
+          { p: 0.54, pose: pushRelease },
+          { p: 0.78, pose: { ...POSE_STAND_IDLE, torsoLean: 0.02, headTilt: -0.12 } },
+          { p: 0.96, pose: enterSerene, hold: true },
+          { p: 1.0, pose: enterSerene },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.85);
+      break;
+    }
+
     case "stand_gaze_spotlight":
     default: {
       const arrivePoise: PoseRig = {
@@ -2262,6 +2603,97 @@ export function renderSabrSafiChoreography(params: {
     return;
   }
 
+  if (choreography === "guide_brother_with_lantern" && instances.length >= 2) {
+    const leader = instances[0];
+    const follower = instances[1];
+    const lanternX = leader.sk.rHand.x + 12;
+    const lanternY = leader.sk.rHand.y + 18;
+    const flicker = 0.92 + 0.06 * Math.sin(tSec * 5.2) + 0.02 * Math.sin(tSec * 9.6);
+
+    // Draw warm golden floor light pool illuminating both brothers
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const pool = ctx.createRadialGradient(lanternX, groundY + 6, 12, lanternX - 30, groundY + 6, 260 * flicker);
+    pool.addColorStop(0, "rgba(255, 232, 162, 0.34)");
+    pool.addColorStop(0.55, "rgba(245, 186, 78, 0.14)");
+    pool.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.ellipse(lanternX - 30, groundY + 6, 260 * flicker, 46, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    for (const actor of [follower, leader]) {
+      const variant = actor.skinOverride === "sabr_ivory_glow" ? "sabr_ivory_glow" : "sabr_rim_lit";
+      drawSabrFloorReflection(
+        ctx,
+        groundY,
+        (rCtx) =>
+          drawSabrMinimalistFigure(rCtx || ctx, {
+            sk: actor.sk,
+            rig: actor.rig,
+            groundY,
+            scale: actor.effScale,
+            facing: actor.facing,
+            variant,
+            rimColor: rimColor || "#F6D585",
+            lightDirX: 1,
+            isReflection: true,
+          }),
+        0.18,
+      );
+      drawSabrMinimalistFigure(ctx, {
+        sk: actor.sk,
+        rig: actor.rig,
+        groundY,
+        scale: actor.effScale,
+        facing: actor.facing,
+        variant,
+        rimColor: rimColor || "#F6D585",
+        lightDirX: 1,
+        isReflection: false,
+      });
+    }
+
+    // Swinging volumetric brass fanous lantern in leader's hand
+    const swing = Math.sin(tSec * 2.6) * 0.11;
+    ctx.save();
+    ctx.translate(leader.sk.rHand.x + 8, leader.sk.rHand.y + 4);
+    ctx.rotate(swing);
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const halo = ctx.createRadialGradient(0, 28, 3, 0, 28, 138 * flicker);
+    halo.addColorStop(0, "rgba(255, 250, 224, 0.72)");
+    halo.addColorStop(0.4, "rgba(245, 196, 88, 0.28)");
+    halo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 28, 138 * flicker, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = "#F5C253";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 14);
+    ctx.stroke();
+
+    ctx.fillStyle = "#FFF4C2";
+    ctx.strokeStyle = "#B47A1E";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-10, 14);
+    ctx.lineTo(10, 14);
+    ctx.lineTo(8, 38);
+    ctx.lineTo(-8, 38);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
   const inst = instances[0];
   if (!inst) return;
 
@@ -2570,5 +3002,144 @@ export function renderSabrSafiChoreography(params: {
       ctx.restore();
     }
     ctx.restore();
+  }
+
+  if (choreography === "make_wudu_ablution") {
+    const basinX = cx + 76;
+    const basinTopY = groundY - 88;
+    const washEnv = Math.sin(clamp01((p - 0.30) / 0.56) * Math.PI);
+    ctx.save();
+    // Carved marble shadirvan basin pedestal
+    const stoneG = ctx.createLinearGradient(basinX - 42, basinTopY, basinX + 42, groundY);
+    stoneG.addColorStop(0, "#E2DDD2");
+    stoneG.addColorStop(0.55, "#B7B0A1");
+    stoneG.addColorStop(1, "#7F796C");
+    ctx.fillStyle = stoneG;
+    ctx.strokeStyle = "rgba(255, 248, 224, 0.35)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(basinX - 24, basinTopY + 22, 48, groundY - (basinTopY + 22), 6);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(basinX, basinTopY + 12, 48, 18, 0, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Luminous azure water surface & purification droplets rising
+    const waterG = ctx.createRadialGradient(basinX, basinTopY + 10, 4, basinX, basinTopY + 10, 44);
+    waterG.addColorStop(0, "rgba(224, 242, 254, 0.92)");
+    waterG.addColorStop(0.65, "rgba(56, 189, 248, 0.72)");
+    waterG.addColorStop(1, "rgba(14, 116, 144, 0.5)");
+    ctx.fillStyle = waterG;
+    ctx.beginPath();
+    ctx.ellipse(basinX, basinTopY + 11, 43, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (washEnv > 0.04) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 6; i++) {
+        const dp = (tSec * 1.45 + i * 0.17) % 1;
+        const dx = basinX + Math.sin(tSec * 3.0 + i * 2.2) * 26;
+        const dy = basinTopY + 4 - dp * 72;
+        const da = Math.sin(dp * Math.PI) * washEnv * 0.82;
+        ctx.fillStyle = i % 2 === 0 ? `rgba(186, 230, 253, ${da.toFixed(3)})` : `rgba(254, 243, 199, ${da.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.2 + (1 - dp) * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "plant_olive_sapling_grow") {
+    const sx = cx + 64;
+    const grow01 = smoothstep(clamp01((p - 0.36) / 0.58));
+    const breeze = Math.sin(tSec * 2.2) * 5 * grow01;
+    ctx.save();
+    // Fertile soil mound
+    ctx.fillStyle = "#5A3E28";
+    ctx.beginPath();
+    ctx.moveTo(sx - 44, groundY);
+    ctx.quadraticCurveTo(sx, groundY - 22, sx + 44, groundY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Soft golden barakah floor bloom
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const glowR = 32 + grow01 * 88;
+    const g = ctx.createRadialGradient(sx, groundY - 24, 4, sx, groundY - 24, glowR);
+    g.addColorStop(0, `rgba(254, 240, 170, ${(0.22 + grow01 * 0.34).toFixed(3)})`);
+    g.addColorStop(0.55, `rgba(52, 211, 153, ${(0.14 + grow01 * 0.22).toFixed(3)})`);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(sx, groundY - 24, glowR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (grow01 > 0.04) {
+      const h = 14 + grow01 * 110;
+      const topX = sx + breeze * 0.5;
+      const topY = groundY - 12 - h;
+      ctx.strokeStyle = "#5C4028";
+      ctx.lineWidth = 3.5 + grow01 * 3.0;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(sx, groundY - 10);
+      ctx.quadraticCurveTo(sx + breeze * 0.2, groundY - 10 - h * 0.55, topX, topY);
+      ctx.stroke();
+
+      const leafS = smoothstep(clamp01((grow01 - 0.12) / 0.88));
+      if (leafS > 0.04) {
+        for (const lf of [
+          { dx: -32, dy: -8, r: 24 },
+          { dx: 30, dy: -12, r: 22 },
+          { dx: 0, dy: -26, r: 28 },
+        ]) {
+          const cg = ctx.createRadialGradient(topX + lf.dx * leafS - 6, topY + lf.dy * leafS - 6, 3, topX + lf.dx * leafS, topY + lf.dy * leafS, lf.r * leafS);
+          cg.addColorStop(0, "#6EE7B7");
+          cg.addColorStop(0.55, "#10B981");
+          cg.addColorStop(1, "#065F46");
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(topX + lf.dx * leafS + breeze * 0.4, topY + lf.dy * leafS, lf.r * leafS, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "step_through_sanctuary_gate") {
+    const open01 = smoothstep(clamp01((p - 0.34) / 0.42));
+    if (open01 > 0.02) {
+      const gx = cx + 22;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // 7-layer feathered volumetric golden light pouring through parting sanctuary doors
+      for (let li = 0; li < 7; li++) {
+        const frac = (li + 0.5) / 7;
+        const halfW = (26 + open01 * 128) * (1.25 - frac * 0.75);
+        const a = (0.045 + 0.055 * Math.sin(frac * Math.PI * 0.5)) * open01;
+        const beamG = ctx.createLinearGradient(gx, groundY - 340, gx, groundY + 35);
+        beamG.addColorStop(0, "rgba(255, 250, 224, 0)");
+        beamG.addColorStop(0.25, `rgba(255, 244, 198, ${a.toFixed(4)})`);
+        beamG.addColorStop(0.85, `rgba(245, 198, 92, ${(a * 1.15).toFixed(4)})`);
+        beamG.addColorStop(1, "rgba(245, 198, 92, 0)");
+        ctx.fillStyle = beamG;
+        ctx.beginPath();
+        ctx.moveTo(gx - halfW * 0.62, groundY - 340);
+        ctx.lineTo(gx + halfW * 0.62, groundY - 340);
+        ctx.lineTo(gx + halfW * 1.18, groundY + 30);
+        ctx.lineTo(gx - halfW * 1.18, groundY + 30);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }

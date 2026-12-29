@@ -186,7 +186,12 @@ const CLOCK_CX = 825;
 const CLOCK_CY = 760;
 const CLOCK_RADIUS = 118;
 
-const TRANSITION_SEC = 0.22;
+const TRANSITION_SEC = 0.34;
+
+/** Scales beat transition smoothly between 0.24s and 0.36s (~15–22 intermediate frames @ 60fps). */
+function resolveTransitionSec(beatDur: number): number {
+  return clamp(beatDur * 0.15, 0.24, Math.max(TRANSITION_SEC, 0.36));
+}
 
 const FONT_CONDENSED = '"Oswald", "SalafiDisplay", "DejaVu Sans", sans-serif';
 const FONT_DISPLAY = '"SalafiDisplay", "Montserrat", "DejaVu Sans", sans-serif';
@@ -5123,6 +5128,7 @@ function drawScreenOverlays(
   progress01: number,
   hasBespokePlate = false,
   isLiveCodedScene = false,
+  overlayFade01 = 1,
 ): void {
   // 1. Subtle dark top readability gradient (y = 0..470 on bespoke plates/live scenes, y = 0..460 on procedural)
   drawTopReadabilityGradient(ctx, beat.worldId, hasBespokePlate || isLiveCodedScene);
@@ -5130,6 +5136,14 @@ function drawScreenOverlays(
   // Bespoke live speech-driven 60fps scenes are self-contained graphic-novel art — keep them
   // 100% free of fallback notification cards, AGE counters, or floating Arabic badges that clash with art.
   if (isLiveCodedScene) return;
+
+  const fade = clamp01(overlayFade01);
+  if (fade <= 0.01) return;
+
+  ctx.save();
+  if (fade < 0.999) {
+    ctx.globalAlpha *= fade;
+  }
 
   // 2. Floating Arabic calligraphy on bespoke plates & non-void procedural worlds when requested
   drawDiegeticArabicFloatOverlay(ctx, beat, tSec, progress01, hasBespokePlate);
@@ -5148,6 +5162,8 @@ function drawScreenOverlays(
   if (beat.notificationCard && beat.notificationCard.text) {
     drawNotificationCard(ctx, beat.notificationCard, beatLocalSec, beatDur);
   }
+
+  ctx.restore();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -5225,12 +5241,13 @@ export function renderSabr2DWorldFrame(
   const beatDur = Math.max(0.05, beat.endSec - beat.startSec);
   const beatLocalSec = Math.max(0, safeT - beat.startSec);
   const progress01 = clamp01(beatLocalSec / beatDur);
+  const transitionSec = resolveTransitionSec(beatDur);
 
   const inTransition =
     Boolean(prevBeat) &&
     beatIndex > 0 &&
     beat.transition !== "cut" &&
-    beatLocalSec < TRANSITION_SEC;
+    beatLocalSec < transitionSec;
 
   if (!inTransition || !prevBeat) {
     const { usedPlate, usedLive } = renderBeatToContext(
@@ -5243,11 +5260,12 @@ export function renderSabr2DWorldFrame(
       compiledLiveScenes,
       safePulse,
     );
-    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
+    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive, 1);
     return { beat, beatIndex, progress01 };
   }
 
-  const u = clamp01(beatLocalSec / TRANSITION_SEC);
+  const u = clamp01(beatLocalSec / transitionSec);
+  const overlayInFade = smootherstep(clamp01((u - 0.15) / 0.75));
   const prevEndT = Math.max(prevBeat.startSec, prevBeat.endSec - 0.002);
 
   if (beat.transition === "dip_black") {
@@ -5339,7 +5357,7 @@ export function renderSabr2DWorldFrame(
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
       }
-      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
+      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive, overlayInFade);
     } else {
       const { usedPlate, usedLive } = renderBeatToContext(
         ctx,
@@ -5351,7 +5369,7 @@ export function renderSabr2DWorldFrame(
         compiledLiveScenes,
         safePulse,
       );
-      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
+      drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive, overlayInFade);
       ctx.save();
       ctx.fillStyle = `rgba(6, 8, 13, ${((1 - easeOutCubic(u)) * 0.65).toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
@@ -5420,7 +5438,7 @@ export function renderSabr2DWorldFrame(
     }
 
     drawHorizontalWhipStreaks(ctx, speedPeak * 0.62, speedPeak * 60);
-    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
+    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive, overlayInFade);
     return { beat, beatIndex, progress01 };
   }
 
@@ -5477,7 +5495,7 @@ export function renderSabr2DWorldFrame(
         ));
       },
     });
-    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive);
+    drawScreenOverlays(ctx, beat, safeT, beatLocalSec, beatDur, progress01, usedPlate, usedLive, overlayInFade);
     return { beat, beatIndex, progress01 };
   }
 

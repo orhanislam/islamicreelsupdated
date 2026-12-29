@@ -31,6 +31,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "carry_lantern_walk",
   "sit_by_hearth",
   "turn_at_crossroads",
+  "make_wudu_ablution",
+  "plant_olive_sapling_grow",
+  "guide_brother_with_lantern",
+  "step_through_sanctuary_gate",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

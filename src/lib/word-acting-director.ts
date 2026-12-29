@@ -28,7 +28,10 @@ export type ActorBeatKind =
   | "brace_shield"
   | "shatter_chains"
   | "touch_heart_sakina"
-  | "carry_heavy_burden";
+  | "carry_heavy_burden"
+  | "pour_water_wudu"
+  | "plant_seed_kneel"
+  | "offer_lantern_light";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -40,7 +43,10 @@ export type StageEventKind =
   | "mizan_scale_tip"
   | "fajr_dawn_rise"
   | "chains_shatter_physics"
-  | "quran_noor_ascend";
+  | "quran_noor_ascend"
+  | "water_ripples_purify"
+  | "olive_blossom_bloom"
+  | "celestial_crescent_halo";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -203,8 +209,27 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 8,
   },
   {
+    re: /^(абдест|изми|умив|пречист|извор|кладен)/iu,
+    actorKind: "pour_water_wudu",
+    stageKind: "water_ripples_purify",
+    priority: 10,
+  },
+  {
+    re: /^(засад|маслин|фиданк|поник|цъфн|разцъф)/iu,
+    actorKind: "plant_seed_kneel",
+    stageKind: "olive_blossom_bloom",
+    priority: 10,
+  },
+  {
+    re: /^(полумесец|луна|лунн|съзвезд|сиян)/iu,
+    actorKind: "offer_lantern_light",
+    stageKind: "celestial_crescent_halo",
+    priority: 9,
+  },
+  {
     re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,
     actorKind: "gaze_sky",
+    stageKind: "celestial_crescent_halo",
     priority: 7,
   },
   {
@@ -314,6 +339,33 @@ function computeTargetsForBeat(
           hand: "right",
         },
       };
+    case "pour_water_wudu":
+      return {
+        gazeTarget: { x: actorX + facing * 76, y: approxGroundY - 60 },
+        ikHandTarget: {
+          x: actorX + facing * 74,
+          y: shoulderY + 34,
+          hand: "both",
+        },
+      };
+    case "plant_seed_kneel":
+      return {
+        gazeTarget: { x: actorX + facing * 68, y: approxGroundY - 14 },
+        ikHandTarget: {
+          x: actorX + facing * 66,
+          y: approxGroundY - 36,
+          hand: "both",
+        },
+      };
+    case "offer_lantern_light":
+      return {
+        gazeTarget: { x: actorX + facing * 125, y: shoulderY - 42 },
+        ikHandTarget: {
+          x: actorX + facing * 88,
+          y: shoulderY - 34,
+          hand: "right",
+        },
+      };
     default:
       return {
         gazeTarget: { x: actorX + facing * 110, y: shoulderY - 6 },
@@ -403,12 +455,12 @@ export function buildVideoActingCueSheets(params: {
     for (const w of sceneWords) {
       const rule = matchActingRule(w.cleanLower);
       if (rule) {
-        // Deduplicate back-to-back identical beat kinds within 0.9s
+        // Deduplicate back-to-back identical beat kinds within 0.62s for higher choreography density
         const prev = matchedCandidates[matchedCandidates.length - 1];
         if (
           prev &&
           prev.rule.actorKind === rule.actorKind &&
-          w.start - prev.word.start < 0.9
+          w.start - prev.word.start < 0.62
         ) {
           continue;
         }
@@ -416,8 +468,8 @@ export function buildVideoActingCueSheets(params: {
       }
     }
 
-    // Select up to 4 most meaningful spaced beats inside this sentence
-    const chosen = matchedCandidates.slice(0, 4);
+    // Select up to 6 most meaningful spaced beats inside this sentence for richer word-locked acting
+    const chosen = matchedCandidates.slice(0, 6);
     const actorBeats: WordActingBeat[] = [];
     const stageEvents: WordStageEvent[] = [];
 

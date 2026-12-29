@@ -48,8 +48,11 @@ import {
   type RealActionId,
 } from "../real-action-animator";
 import { buildGuaranteedHalalLiveFallbackCode } from "../sabr-2d-live-codegen";
+import { buildSabr2DStoryPlan } from "../sabr-2d-director";
+import { buildVideoActingCueSheets } from "../word-acting-director";
 import {
   computeChoreographySkeletons,
+  renderSabrSafiChoreography,
   type ActorChoreographyId,
 } from "../sabr-stories-character-rig";
 import { planShotFraming } from "../noor-shot-grammar";
@@ -123,6 +126,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "water_courtyard_sapling", "roll_calligraphy_scroll", "hang_courtyard_lantern",
   "weave_palm_prayer_mat", "water_olive_sapling", "tie_travel_satchel",
   "hold_lantern_high", "fold_clean_garment",
+  "share_water_traveler", "guide_elder_across_bridge", "light_oil_candle_study",
+  "plant_date_palm_seed", "read_hanging_wall_scroll", "dust_off_mosque_threshold",
 ];
 
 const CORE_19_NUR_ACTIONS: readonly NurCinemaActionId[] = [
@@ -5553,6 +5558,177 @@ async function run() {
 
     console.log(
       `  • Section 42: Upgraded Living/Core worlds (${worstW42Id}:${worstW42.toFixed(3)}) & 7 optical gold cinema transitions (0-pop u=0/u=1) verified ... OK`,
+    );
+  }
+
+  // 43. 6 New Sabr 2D Actions & Props (54->60), Denser Beat & Transition Pacing, 3 New Living Stage Events/Beats, 4 New Choreographies (22->26) & 4 New Real-Action Scenes (38->42)
+  {
+    const c43 = createCanvas(270, 480);
+    const ctx43 = c43.getContext("2d");
+
+    // 43a. Verify 6 new Sabr 2D actions render smoothly at 60fps in both cel_outlined & void_glow with non-static progression
+    const newSabr6 = [
+      { action: "share_water_traveler" as const, prop: "traveler_water_flask" as const, worldId: "sabr_shumen_tombul_blue_tile_courtyard_spring" as const },
+      { action: "guide_elder_across_bridge" as const, prop: "elder_companion_cane" as const, worldId: "sabr_cairo_ibn_tulun_spiral_minaret_courtyard" as const },
+      { action: "light_oil_candle_study" as const, prop: "scholar_study_lamp" as const, worldId: "sabr_qayrawan_aghlabid_stone_cistern_moonlight" as const },
+      { action: "plant_date_palm_seed" as const, prop: "date_palm_sprout_bed" as const, worldId: "sabr_djenne_earth_archway_palm_dawn" as const },
+      { action: "read_hanging_wall_scroll" as const, prop: "hanging_arch_scroll" as const, worldId: "sabr_damascus_umayyad_gold_mosaic_arcade" as const },
+      { action: "dust_off_mosque_threshold" as const, prop: "threshold_stone_brush" as const, worldId: "sabr_istanbul_suleymaniye_courtyard_rain_arches" as const },
+    ];
+    let worstSabr6D = 0;
+    let worstSabr6Id = "";
+    for (const spec of newSabr6) {
+      const plan43: Sabr2DStoryPlan = {
+        version: "sabr_2d_v1",
+        totalDurationSec: 3.2,
+        primaryTheme: "sabr",
+        beats: [
+          {
+            beatIndex: 0,
+            startSec: 0,
+            endSec: 3.2,
+            spokenText: spec.action,
+            worldId: spec.worldId,
+            renderStyle: "cel_outlined",
+            action: spec.action,
+            prop: spec.prop,
+            kufiColor: "gold",
+            cameraMove: "hero_medium_focus",
+            transition: "cut",
+            weather: "glow_motes",
+          },
+        ],
+      };
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      let startPx: Uint8ClampedArray | null = null;
+      let endPx: Uint8ClampedArray | null = null;
+      for (let f = 0; f <= 12; f++) {
+        const t = 0.25 + (f / 12) * 2.4;
+        ctx43.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderSabr2DWorldFrame(ctx43, plan43, t, 0.55, (w: number, h: number) => createCanvas(w, h));
+        const cur = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
+        if (f === 0) startPx = cur;
+        if (f === 12) endPx = cur;
+        // Measure 1-frame 60fps continuity at mid-action
+        if (f === 6) {
+          prevPx = cur;
+          ctx43.setTransform(0.25, 0, 0, 0.25, 0, 0);
+          renderSabr2DWorldFrame(ctx43, plan43, t + 1 / 60, 0.55, (w: number, h: number) => createCanvas(w, h));
+          const nextF = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
+          maxD = Math.max(maxD, meanAbsDiff(prevPx, nextF));
+        }
+      }
+      const macroDiff = startPx && endPx ? meanAbsDiff(startPx, endPx) : 0;
+      assert.ok(macroDiff > 0.15, `Expected visible animation progression for ${spec.action}, got ${macroDiff.toFixed(3)}`);
+      if (maxD > worstSabr6D) {
+        worstSabr6D = maxD;
+        worstSabr6Id = spec.action;
+      }
+    }
+    assert.ok(worstSabr6D < 2.2, `New Sabr 2D actions 60fps delta too high: ${worstSabr6Id}:${worstSabr6D.toFixed(3)}`);
+
+    // 43b. Verify denser Sabr 2D director beat cadence (58s script -> >= 18 beats, contiguous [0..58])
+    const densePlan = buildSabr2DStoryPlan({
+      scriptText:
+        "Всеки ден е нов шанс да напоиш жадния пътник с чиста вода. Помогни на възрастния по пътя и прояви уважение. Запали светлината на знанието в тихата нощ. Засади финиково семе в земята с надежда в Аллах. Почисти прага на джамията с чисто сърце. Помни, че всяко добро дело тежи на везната Мизан в Съдния ден. Когато се помолиш на Аллах със смирение, вратите на милостта се отварят пред теб.",
+      totalDurationSec: 58,
+      titleText: "Добрите дела и бараката",
+    });
+    assert.ok(densePlan.beats.length >= 18 && densePlan.beats.length <= 30, `Expected 18..30 dense beats for 58s script, got ${densePlan.beats.length}`);
+
+    // 43c. Verify 3 new Living Stage volumetric events & word-acting rules at 60fps
+    const cueMap43 = buildVideoActingCueSheets({
+      scenes: [
+        {
+          index: 0,
+          startSec: 0,
+          endSec: 6.0,
+          durationSec: 6.0,
+          spokenText: "Направи абдест с чиста вода, засади маслина и погледни полумесеца в небето със смирено сърце.",
+        },
+      ],
+      totalDurationSec: 6.0,
+    });
+    const sheet0 = cueMap43.get(0);
+    assert.ok(sheet0 && sheet0.actorBeats.length >= 3, `Expected >=3 word-locked beats for multi-verb sentence, got ${sheet0?.actorBeats.length}`);
+    for (const evKind of ["water_ripples_purify", "olive_blossom_bloom", "celestial_crescent_halo"] as const) {
+      const stageCue: any = {
+        sceneIndex: 0,
+        startSec: 0,
+        endSec: 3.5,
+        durationSec: 3.5,
+        symbolicOnly: true,
+        entryX: 540,
+        exitX: 540,
+        entryDepth: 0.25,
+        exitDepth: 0.25,
+        facing: 1,
+        wordActionPeak01: 0.5,
+        actorBeats: [],
+        stageEvents: [
+          {
+            eventIndex: 0,
+            kind: evKind,
+            triggerWord: "test",
+            startSec: 0.1,
+            peakSec: 1.5,
+            endSec: 3.3,
+            originX: 540,
+            originY: 480,
+            targetX: 540,
+            targetY: 1120,
+            intensity01: 0.95,
+          },
+        ],
+      };
+      ctx43.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx43.fillStyle = "#060D1A";
+      ctx43.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx43, layer: "bg", tSecGlobal: 1.5, localT: 1.5, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue });
+      renderLivingStageEnvironment({ ctx: ctx43, layer: "fg", tSecGlobal: 1.5, localT: 1.5, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue });
+      const pxA = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
+
+      ctx43.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx43.fillStyle = "#060D1A";
+      ctx43.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx43, layer: "bg", tSecGlobal: 1.5 + 1 / 60, localT: 1.5 + 1 / 60, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue });
+      renderLivingStageEnvironment({ ctx: ctx43, layer: "fg", tSecGlobal: 1.5 + 1 / 60, localT: 1.5 + 1 / 60, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue });
+      const pxB = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
+      const dEv = meanAbsDiff(pxA, pxB);
+      assert.ok(dEv < 1.0, `New Living Stage event ${evKind} 60fps diff too large: ${dEv.toFixed(3)}`);
+    }
+
+    // 43d. Verify 4 new Sabr Stories choreographies & 4 new Real-Action scenes render cleanly with live motion
+    for (const ch of ["make_wudu_ablution", "plant_olive_sapling_grow", "guide_brother_with_lantern", "step_through_sanctuary_gate"] as const) {
+      ctx43.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx43.fillStyle = "#081224";
+      ctx43.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx43, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.15, tSec: 0.5, shotDurSec: 3.5 });
+      const a = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
+      ctx43.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx43.fillStyle = "#081224";
+      ctx43.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx43, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.85, tSec: 3.0, shotDurSec: 3.5 });
+      const b = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in choreography ${ch}`);
+    }
+    for (const ra of ["share_water_charity", "bow_shukr_gratitude", "symbolic_lantern_constellation", "symbolic_well_living_water"] as const) {
+      ctx43.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx43.fillStyle = "#081412";
+      ctx43.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx43, { action: ra, p: 0.15, localT: 0.5, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const a = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
+      ctx43.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx43.fillStyle = "#081412";
+      ctx43.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx43, { action: ra, p: 0.85, localT: 3.0, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const b = new Uint8ClampedArray(ctx43.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in RealAction ${ra}`);
+    }
+
+    console.log(
+      `  • Section 43: 6 new Sabr 2D actions (${worstSabr6Id}:${worstSabr6D.toFixed(3)}), dense ${densePlan.beats.length}-beat pacing, 3 new Living Stage events, 4 new choreographies & 4 new Real-Action scenes verified ... OK`,
     );
   }
 

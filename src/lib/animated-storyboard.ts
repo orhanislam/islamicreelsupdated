@@ -42,7 +42,7 @@ export function coalesceStoryboardScenes(
   audioDurationSec: number,
 ): StoryboardInputScene[] {
   const cloned = scenes.map((s) => ({ ...s }));
-  const targetCount = Math.max(4, Math.min(7, Math.round(audioDurationSec / 9.5)));
+  const targetCount = Math.max(5, Math.min(10, Math.round(audioDurationSec / 7.2)));
 
   while (cloned.length > targetCount) {
     let shortestIdx = 0;

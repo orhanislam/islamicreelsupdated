@@ -737,12 +737,12 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
     }
   }
 
-  const targetCount = clamp(Math.round(safeTotal / 2.85), 4, 24);
+  const targetCount = clamp(Math.round(safeTotal / 2.35), 4, 30);
 
-  // If fewer clauses than min 4 (or much longer than 3.8s each), split longest clauses
+  // If fewer clauses than min 4 (or much longer than 3.4s each), split longest clauses
   while (
-    clauses.length < 24 &&
-    (clauses.length < 4 || (clauses.length < targetCount && safeTotal / clauses.length > 3.8))
+    clauses.length < 30 &&
+    (clauses.length < 4 || (clauses.length < targetCount && safeTotal / clauses.length > 3.4))
   ) {
     let longestIdx = 0;
     let longestWords = 0;
@@ -789,9 +789,9 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 4.2s) if under max 24 beats
+  // 1. Split overly long beats (> 3.5s) if under max 30 beats for dense, lively visual pacing
   let guard = 0;
-  while (slices.length < 24 && guard++ < 24) {
+  while (slices.length < 30 && guard++ < 30) {
     let longestIdx = -1;
     let longestDur = 0;
     for (let i = 0; i < slices.length; i++) {
@@ -801,8 +801,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 4.1 && slices.length >= 4)) break;
-    if (longestDur < 1.8) break;
+    if (longestIdx === -1 || (longestDur <= 3.5 && slices.length >= 4)) break;
+    if (longestDur < 1.65) break;
 
     const target = slices[longestIdx];
     const words = target.text.split(/\s+/).filter(Boolean);
@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 1.8s) or exceed max 24 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 1.6s) or exceed max 30 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,8 +856,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 24;
-    const isTooShort = shortestDur < 1.85;
+    const needTrim = slices.length > 30;
+    const isTooShort = shortestDur < 1.6;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -2498,6 +2498,7 @@ const WORLD_ACTION_ROSTER: Record<
   // Pack 12 — 12 Interactive Faceless-Character Storyteller Stage Worlds
   sabr_granada_generalife_cypress_water_stairway: [
     { action: "water_olive_sapling", prop: "brass_watering_can" },
+    { action: "share_water_traveler", prop: "traveler_water_flask" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "walk_courtyard_brisk", prop: "none" },
     { action: "dua_raised", prop: "none" },
@@ -2505,6 +2506,7 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_istanbul_suleymaniye_courtyard_rain_arches: [
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
+    { action: "dust_off_mosque_threshold", prop: "threshold_stone_brush" },
     { action: "unroll_prayer_rug", prop: "rolled_prayer_mat" },
     { action: "salah_qiyam", prop: "prayer_mat" },
     { action: "dua_raised", prop: "none" },
@@ -2512,6 +2514,7 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_marrakech_koutoubia_ochre_orange_grove_dusk: [
     { action: "water_olive_sapling", prop: "brass_watering_can" },
+    { action: "plant_date_palm_seed", prop: "date_palm_sprout_bed" },
     { action: "offer_warm_bread", prop: "woven_bread_cloth" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "dua_raised", prop: "none" },
@@ -2519,12 +2522,14 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_cairo_ibn_tulun_spiral_minaret_courtyard: [
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
+    { action: "guide_elder_across_bridge", prop: "elder_companion_cane" },
     { action: "check_brass_sundial", prop: "stone_sundial_plinth" },
     { action: "walk_courtyard_brisk", prop: "none" },
     { action: "dua_raised", prop: "none" },
     { action: "stand_humble", prop: "none" },
   ],
   sabr_djenne_earth_archway_palm_dawn: [
+    { action: "plant_date_palm_seed", prop: "date_palm_sprout_bed" },
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
     { action: "water_olive_sapling", prop: "brass_watering_can" },
     { action: "offer_warm_bread", prop: "woven_bread_cloth" },
@@ -2532,6 +2537,8 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_damascus_umayyad_gold_mosaic_arcade: [
+    { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" },
+    { action: "dust_off_mosque_threshold", prop: "threshold_stone_brush" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
     { action: "unseal_wisdom_scroll", prop: "parchment_scroll" },
     { action: "read_mushaf", prop: "mushaf" },
@@ -2539,6 +2546,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "dua_raised", prop: "none" },
   ],
   sabr_shumen_tombul_blue_tile_courtyard_spring: [
+    { action: "share_water_traveler", prop: "traveler_water_flask" },
     { action: "water_olive_sapling", prop: "brass_watering_can" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
     { action: "make_wudu_shadirvan", prop: "wudu_basin" },
@@ -2546,6 +2554,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_qayrawan_aghlabid_stone_cistern_moonlight: [
+    { action: "light_oil_candle_study", prop: "scholar_study_lamp" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "inspect_compass_qibla", prop: "qibla_compass" },
@@ -2553,6 +2562,8 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_sanaa_alabaster_qamariya_window_terrace: [
+    { action: "light_oil_candle_study", prop: "scholar_study_lamp" },
+    { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
     { action: "sharpen_reed_qalam", prop: "qalam_ink_tray" },
     { action: "read_mushaf", prop: "mushaf" },
@@ -2560,6 +2571,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_aleppo_stone_vaulted_khan_courtyard_lanterns: [
+    { action: "share_water_traveler", prop: "traveler_water_flask" },
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "offer_warm_bread", prop: "woven_bread_cloth" },
@@ -2567,6 +2579,8 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_samarkand_shah_i_zinda_azure_stairway: [
+    { action: "guide_elder_across_bridge", prop: "elder_companion_cane" },
+    { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "unseal_wisdom_scroll", prop: "parchment_scroll" },
     { action: "walk_courtyard_brisk", prop: "none" },
@@ -2574,6 +2588,8 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_pirin_pine_valley_timber_veranda_fajr: [
+    { action: "guide_elder_across_bridge", prop: "elder_companion_cane" },
+    { action: "dust_off_mosque_threshold", prop: "threshold_stone_brush" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
@@ -2662,7 +2678,19 @@ function pickActionAndProp(
 
   // Direct semantic action proposal, validated strictly against world harmony roster
   let semanticCandidate: { action: Sabr2DActionId; prop: Sabr2DPropId } | null = null;
-  if (/(полее.*маслин|полива.*фиданк|лейк.*дърв|water.*olive\s+sapling)/iu.test(low)) {
+  if (/(напои.*пътник|вода.*жад|подай.*вода|share.*water.*traveler|water.*thirsty)/iu.test(low)) {
+    semanticCandidate = { action: "share_water_traveler", prop: "traveler_water_flask" };
+  } else if (/(преведе.*възраст|подкрепи.*старец|уважен.*възраст|guide.*elder|help.*elder)/iu.test(low)) {
+    semanticCandidate = { action: "guide_elder_across_bridge", prop: "elder_companion_cane" };
+  } else if (/(запали.*свещ|лампа.*знани|нощн.*учен|study.*lamp|light.*candle)/iu.test(low)) {
+    semanticCandidate = { action: "light_oil_candle_study", prop: "scholar_study_lamp" };
+  } else if (/(засад.*палм|фиников.*семе|семе.*пустин|plant.*date\s+palm|palm\s+seed)/iu.test(low)) {
+    semanticCandidate = { action: "plant_date_palm_seed", prop: "date_palm_sprout_bed" };
+  } else if (/(надпис.*стен|свитък.*арк|разглежд.*орнамент|hanging.*scroll|wall\s+scroll)/iu.test(low)) {
+    semanticCandidate = { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" };
+  } else if (/(почисти.*праг|мете.*джами|прах.*храм|dust.*threshold|clean.*mosque\s+step)/iu.test(low)) {
+    semanticCandidate = { action: "dust_off_mosque_threshold", prop: "threshold_stone_brush" };
+  } else if (/(полее.*маслин|полива.*фиданк|лейк.*дърв|water.*olive\s+sapling)/iu.test(low)) {
     semanticCandidate = { action: "water_olive_sapling", prop: "brass_watering_can" };
   } else if (/(стяга.*торб|пътна.*чант|път.*сак|tie.*travel\s+satchel)/iu.test(low)) {
     semanticCandidate = { action: "tie_travel_satchel", prop: "leather_travel_satchel" };
@@ -3502,6 +3530,7 @@ const WALKING_ACTIONS_SET: ReadonlySet<string> = new Set([
   "climb_burden",
   "lantern_walk",
   "walk_courtyard_brisk",
+  "guide_elder_across_bridge",
 ]);
 
 const INTIMATE_PROP_ACTIONS_SET: ReadonlySet<string> = new Set([
@@ -3526,6 +3555,8 @@ const INTIMATE_PROP_ACTIONS_SET: ReadonlySet<string> = new Set([
   "fold_clean_garment",
   "read_mushaf",
   "turn_from_phone",
+  "light_oil_candle_study",
+  "plant_date_palm_seed",
 ]);
 
 const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
@@ -3547,6 +3578,9 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "hang_courtyard_lantern",
   "water_olive_sapling",
   "hold_lantern_high",
+  "share_water_traveler",
+  "read_hanging_wall_scroll",
+  "dust_off_mosque_threshold",
 ]);
 
 function pickCameraMove(
