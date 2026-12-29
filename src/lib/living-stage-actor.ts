@@ -2064,6 +2064,101 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "qandil_polish_starburst") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const qA = bell * bell;
+    if (qA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 210;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const glowR = 135 * (0.5 + 0.5 * qA);
+      const rg = ctx.createRadialGradient(cx, cy, 8, cx, cy, glowR);
+      rg.addColorStop(0, `rgba(255, 250, 218, ${(0.56 * qA).toFixed(3)})`);
+      rg.addColorStop(0.45, `rgba(245, 199, 107, ${(0.28 * qA).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + tSec * 0.24;
+        const r1 = 26;
+        const r2 = 64 + 62 * qA;
+        ctx.strokeStyle = `rgba(255, 245, 198, ${(0.48 * qA).toFixed(3)})`;
+        ctx.lineWidth = i % 2 === 0 ? 3.0 : 1.8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+        ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "pool_lantern_ripple_rings") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const pA = bell * bell;
+    if (pA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const py = floorY - 20;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const rp = (((tSec * 0.78 + i * 0.25) % 1) + 1) % 1;
+        const rSin = Math.sin(rp * Math.PI);
+        const ra = rSin * rSin * pA * 0.76;
+        ctx.strokeStyle = `rgba(255, 244, 196, ${ra.toFixed(3)})`;
+        ctx.lineWidth = 2.6 - rp * 1.1;
+        ctx.beginPath();
+        ctx.ellipse(cx, py, 32 + rp * 195, 8 + rp * 44, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const poolGlow = ctx.createRadialGradient(cx, py, 6, cx, py, 145);
+      poolGlow.addColorStop(0, `rgba(255, 250, 214, ${(0.34 * pA).toFixed(3)})`);
+      poolGlow.addColorStop(0.5, `rgba(56, 189, 248, ${(0.14 * pA).toFixed(3)})`);
+      poolGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = poolGlow;
+      ctx.beginPath();
+      ctx.ellipse(cx, py, 145, 42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (ev.kind === "compass_arch_geometry_trace") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const cA = bell * bell;
+    if (cA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const baseY = floorY - 120;
+      const archR = 148;
+      const archOff = 54;
+      const beta = Math.acos(archOff / archR);
+      const sweep = clamp01(elapsed / Math.max(0.9, dur * 0.72)) * beta;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(255, 238, 172, ${(0.78 * cA).toFixed(3)})`;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(cx + archOff, baseY, archR, Math.PI, Math.PI + sweep, false);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx - archOff, baseY, archR, 0, -sweep, true);
+      ctx.stroke();
+
+      for (let i = 0; i < 6; i++) {
+        const sp = (((tSec * 1.1 + i * 0.167) % 1) + 1) % 1;
+        const sSin = Math.sin(sp * Math.PI);
+        const a = -Math.PI * 0.5 + (i - 2.5) * 0.36;
+        const px = cx + Math.cos(a) * (105 + sp * 35);
+        const py = baseY - 60 + Math.sin(a) * (105 + sp * 35);
+        ctx.fillStyle = `rgba(255, 250, 224, ${(sSin * sSin * cA * 0.85).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "zamzam_crystal_arc_ripples") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const zA = bell * bell;

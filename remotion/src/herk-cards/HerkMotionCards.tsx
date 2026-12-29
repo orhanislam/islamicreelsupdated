@@ -246,6 +246,53 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             >
               {beat.headlineAccent}
             </div>
+            {/* Pass 15: Ornamental golden corner filigree brackets & smooth beat-synced bottom hairline */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 12,
+                left: 14,
+                width: 18,
+                height: 18,
+                borderTop: `2px solid ${palette.accent}`,
+                borderLeft: `2px solid ${palette.accent}`,
+                borderTopLeftRadius: 6,
+                opacity: 0.58,
+                pointerEvents: "none",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                top: 12,
+                right: 14,
+                width: 18,
+                height: 18,
+                borderTop: `2px solid ${palette.accent}`,
+                borderRight: `2px solid ${palette.accent}`,
+                borderTopRightRadius: 6,
+                opacity: 0.58,
+                pointerEvents: "none",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                left: 28,
+                right: 28,
+                bottom: 0,
+                height: 3,
+                borderRadius: 999,
+                background: `linear-gradient(90deg, transparent 0%, ${palette.accent} 50%, transparent 100%)`,
+                transform: `scaleX(${(0.12 + 0.88 * progress).toFixed(3)})`,
+                transformOrigin: "center center",
+                opacity: 0.65,
+                pointerEvents: "none",
+              }}
+            />
           </div>
           );
         })()}

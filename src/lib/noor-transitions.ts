@@ -43,6 +43,8 @@ export type NoorTransitionKind =
   | "crescent_dawn_sweep_dissolve"
   | "arabesque_star_iris_bloom"
   | "qalam_calligraphy_gold_sweep"
+  | "pool_lantern_ripple_reveal"
+  | "brass_dividers_arch_iris"
   | "zamzam_caustic_ripple_bloom"
   | "minbar_cedar_arch_part";
 
@@ -57,10 +59,12 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (
+    kind === "pool_lantern_ripple_reveal" ||
+    kind === "brass_dividers_arch_iris" ||
     kind === "zamzam_caustic_ripple_bloom" ||
     kind === "minbar_cedar_arch_part"
   ) {
-    base = 0.70; // 42 intermediate frames @ 60fps for Pass 16 Zamzam caustic iris & carved Minbar arch parting
+    base = 0.70; // 42 intermediate frames @ 60fps for Pass 16 pool lantern ripple & brass dividers arch iris
   } else if (
     kind === "arabesque_star_iris_bloom" ||
     kind === "qalam_calligraphy_gold_sweep" ||
@@ -167,6 +171,7 @@ export function pickTransitionKind(
   ) {
     const archCycle: readonly NoorTransitionKind[] = [
       "minbar_cedar_arch_part",
+      "brass_dividers_arch_iris",
       "qandil_halo_dissolve",
       "mihrab_colonnade_veil_part",
       "minaret_dawn_curtain_part",
@@ -200,6 +205,7 @@ export function pickTransitionKind(
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
       "zamzam_caustic_ripple_bloom",
+      "pool_lantern_ripple_reveal",
       "crescent_dawn_sweep_dissolve",
       "silk_dawn_ribbon_wipe",
       "dawn_horizon_curtain",
@@ -1706,6 +1712,97 @@ export function renderShotTransition(params: {
       qg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = qg;
       ctx.fillRect(frontX - bandW - slant * 0.5, 0, bandW * 2 + slant, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "pool_lantern_ripple_reveal") {
+    const pulse = smoothBell(u);
+    const irisEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const maxR = Math.hypot(W * 0.58, H * 0.58) * 1.18;
+    const rad = irisEase * maxR;
+
+    if (rad > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let k = 0; k < 3; k++) {
+        const ringR = Math.max(12, rad * (1 - k * 0.12));
+        ctx.strokeStyle = hexAlpha("#FFF4CC", pulse * (0.48 - k * 0.12));
+        ctx.lineWidth = Math.max(2, 10 - k * 2.5);
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "brass_dividers_arch_iris") {
+    const pulse = smoothBell(u);
+    const irisEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.50;
+    const maxR = Math.hypot(W * 0.62, H * 0.62) * 1.22;
+    const r = irisEase * maxR;
+
+    const traceArch = (rad: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - rad * 0.72, cy + rad * 0.95);
+      ctx.lineTo(cx - rad * 0.72, cy - rad * 0.10);
+      ctx.quadraticCurveTo(cx - rad * 0.68, cy - rad * 0.84, cx, cy - rad * 1.08);
+      ctx.quadraticCurveTo(cx + rad * 0.68, cy - rad * 0.84, cx + rad * 0.72, cy - rad * 0.10);
+      ctx.lineTo(cx + rad * 0.72, cy + rad * 0.95);
+      ctx.closePath();
+    };
+
+    if (r > 1) {
+      ctx.save();
+      traceArch(r);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#FFF4CC", pulse * 0.52);
+      ctx.lineWidth = 10;
+      traceArch(Math.max(10, r));
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.30);
+      ctx.lineWidth = 5;
+      traceArch(Math.max(8, r * 0.91));
+      ctx.stroke();
       ctx.restore();
     }
 

@@ -538,6 +538,19 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               transform: `translateY(${cueTranslateY - (1 - cueExitSmooth) * 10}px) translateZ(${cueTranslateZ}px) rotateX(${cueRotateX}deg) rotateY(${Math.sin(tSec * 1.1) * 2.4}deg)`,
             }}
           >
+            {/* Pass 15: C2-eased ambient studio contrast halo behind active 3D Cyrillic subtitle stack */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: "-18px -42px",
+                borderRadius: 999,
+                background:
+                  "radial-gradient(ellipse 72% 68% at 50% 52%, rgba(5, 9, 18, 0.44) 0%, rgba(5, 9, 18, 0.16) 56%, rgba(5, 9, 18, 0) 100%)",
+                transform: "translateZ(-18px)",
+                pointerEvents: "none",
+              }}
+            />
             {(() => {
               let wordCursor = 0;
               const baseSubFs = activeCue.fontSize || 66;

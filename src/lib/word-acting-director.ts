@@ -62,6 +62,9 @@ export type ActorBeatKind =
   | "spread_saff_weave_act"
   | "hoist_cistern_bucket_act"
   | "stack_scholar_codices_act"
+  | "polish_qandil_act"
+  | "float_basin_lantern_act"
+  | "draft_geometry_act"
   | "pour_zamzam_cup_act"
   | "align_qibla_compass_act"
   | "carve_minbar_cedar_act";
@@ -112,6 +115,9 @@ export type StageEventKind =
   | "saff_carpet_gold_weave"
   | "cistern_water_prism_arcs"
   | "codex_calligraphy_light_ribbon"
+  | "qandil_polish_starburst"
+  | "pool_lantern_ripple_rings"
+  | "compass_arch_geometry_trace"
   | "zamzam_crystal_arc_ripples"
   | "qibla_compass_meridian_arcs"
   | "minbar_cedar_golden_motifs";
@@ -484,6 +490,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(кодекс|ръкопис|пергамент|подред.*книг|библиотек)/iu,
     actorKind: "stack_scholar_codices_act",
     stageKind: "codex_calligraphy_light_ribbon",
+    priority: 10,
+  },
+  {
+    re: /^(полир|блъска|кандил|лампад|светилник)/iu,
+    actorKind: "polish_qandil_act",
+    stageKind: "qandil_polish_starburst",
+    priority: 10,
+  },
+  {
+    re: /^(басейн|водн|шадраван|отражен|плава)/iu,
+    actorKind: "float_basin_lantern_act",
+    stageKind: "pool_lantern_ripple_rings",
+    priority: 10,
+  },
+  {
+    re: /^(пергел|чертеж|симетр|геометр|архитект)/iu,
+    actorKind: "draft_geometry_act",
+    stageKind: "compass_arch_geometry_trace",
     priority: 10,
   },
   {

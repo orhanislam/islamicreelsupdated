@@ -289,6 +289,28 @@ const SceneContents: React.FC<{
                 </React.Fragment>
               );
             })}
+            {/* Pass 15: Sculpted golden colonnade architrave cornice beams & soft horizon mist halo ring */}
+            {[-4.2, 4.2].map((cx, cIdx) => (
+              <mesh key={`architrave-${cIdx}`} position={[cx, 2.86, -6.4]}>
+                <boxGeometry args={[0.42, 0.22, 7.2]} />
+                <meshStandardMaterial
+                  color={accentColor}
+                  emissive={accentColor}
+                  emissiveIntensity={0.24 + 0.06 * Math.sin(tSec * 1.9 + cIdx)}
+                  roughness={0.32}
+                  metalness={0.72}
+                />
+              </mesh>
+            ))}
+            <mesh position={[0, 0.4, -10.4]}>
+              <ringGeometry args={[2.4, 3.2, 32]} />
+              <meshBasicMaterial
+                color={accentColor}
+                transparent
+                opacity={0.09 + 0.03 * Math.sin(tSec * 1.6)}
+                depthWrite={false}
+              />
+            </mesh>
             {/* Pass 16: Low-poly inlaid brass sanctuary aisle runner trim strips framing the central approach */}
             {[-2.15, 2.15].map((rx, rIdx) => (
               <mesh key={`aisle-trim-${rIdx}`} position={[rx, -2.375, -6.2]}>

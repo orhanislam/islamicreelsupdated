@@ -1701,7 +1701,7 @@ function splitScenesIntoClauseBeats(
 
     const targetBeatCount =
       dur > 4.0
-        ? Math.max(2, Math.min(13, Math.round(dur / 1.70)))
+        ? Math.max(2, Math.min(12, Math.round(dur / 1.75)))
         : Math.max(1, Math.min(4, Math.round(dur / 3.2)));
     if (rawParts.length <= 1 || targetBeatCount <= 1) {
       out.push({
@@ -1927,7 +1927,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "plant_olive_nurture"
                         : "catch_falling_leaves"
                 : matched.sceneId === "scene_mizan_scales_judgment"
-                  ? /(честн.*везн|справедлив.*мизан|шафран.*везн)/iu.test(cl.text)
+                  ? /(чувал.*брашн|чувал.*милост|чувал.*садака)/iu.test(cl.text)
+                    ? "lift_sadaqah_grain_sacks"
+                    : /(честн.*везн|справедлив.*мизан|шафран.*везн)/iu.test(cl.text)
                     ? "balance_just_mizan_scales"
                     : /(зърн|жит.*милост|отмер.*садака)/iu.test(cl.text)
                       ? "measure_sadaqah_grain"
@@ -1938,27 +1940,33 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                     ? /(разгън.*знам|михраб.*платн|арк.*знам)/iu.test(cl.text)
                       ? "unfurl_sanctuary_geometric_banner"
                       : /(разстел.*саф|саф.*килим|килим.*редиц)/iu.test(cl.text)
-                        ? "unroll_mosque_saff_runner"
-                        : /(сафф|редиц.*намаз|разгър.*килим)/iu.test(cl.text)
-                          ? "unroll_masjid_saff_carpet"
-                          : /(сгъв.*килимч|шукр.*саджад)/iu.test(cl.text)
-                            ? "fold_sajjadah_shukr"
-                            : /(окач.*кандил|арк.*кандил)/iu.test(cl.text)
-                              ? "hang_sanctuary_qandil"
-                              : /(кандил|михраб.*ламп|запали.*ламп|окач.*светилник)/iu.test(cl.text)
-                                ? "light_mihrab_hanging_lamp"
-                                : /(стъпал.*фенер|рамадан.*фенер)/iu.test(cl.text)
-                                  ? "light_tiered_courtyard_lanterns"
-                                  : /(помет.*двор|чисти.*джами|мете.*двор)/iu.test(cl.text)
-                                    ? "sweep_masjid_courtyard_dawn"
-                                    : /(ключов.*камък|гради.*арк|зид.*джами)/iu.test(cl.text)
-                                      ? "lift_and_set_keystone"
-                                      : /(намаз|киям|постелк|молитв|застан.*пред)/iu.test(cl.text)
-                                        ? "step_onto_prayer_mat_qiyam"
-                                        : "walk_across"
+                      ? "unroll_mosque_saff_runner"
+                      : /(полир.*кандил|блъска.*кандил|михраб.*ламп)/iu.test(cl.text)
+                        ? "polish_mihrab_brass_qandil"
+                        : /(пергел|геометр.*арк|черта.*арк)/iu.test(cl.text)
+                          ? "draft_arch_geometry_dividers"
+                          : /(сафф|редиц.*намаз|разгър.*килим)/iu.test(cl.text)
+                            ? "unroll_masjid_saff_carpet"
+                            : /(сгъв.*килимч|шукр.*саджад)/iu.test(cl.text)
+                              ? "fold_sajjadah_shukr"
+                              : /(окач.*кандил|арк.*кандил)/iu.test(cl.text)
+                                ? "hang_sanctuary_qandil"
+                                : /(кандил|михраб.*ламп|запали.*ламп|окач.*светилник)/iu.test(cl.text)
+                                  ? "light_mihrab_hanging_lamp"
+                                  : /(стъпал.*фенер|рамадан.*фенер)/iu.test(cl.text)
+                                    ? "light_tiered_courtyard_lanterns"
+                                    : /(помет.*двор|чисти.*джами|мете.*двор)/iu.test(cl.text)
+                                      ? "sweep_masjid_courtyard_dawn"
+                                      : /(ключов.*камък|гради.*арк|зид.*джами)/iu.test(cl.text)
+                                        ? "lift_and_set_keystone"
+                                        : /(намаз|киям|постелк|молитв|застан.*пред)/iu.test(cl.text)
+                                          ? "step_onto_prayer_mat_qiyam"
+                                          : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(компас.*кибл|мрамор.*кибл|настрой.*компас)/iu.test(cl.text)
                         ? "align_marble_qibla_compass"
+                        : /(водн.*фенер|басейн.*фенер|плава.*светилник)/iu.test(cl.text)
+                        ? "lower_water_basin_lantern"
                         : /(астролаб.*кибл|насоч.*астролаб|звезд.*кибл)/iu.test(cl.text)
                           ? "align_celestial_astrolabe"
                           : /(полив.*жасмин|жасмин.*двор|ибрик.*цвет)/iu.test(cl.text)
@@ -1990,9 +1998,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                             : /(налей.*земзем|меден.*бокал.*земзем|земзем.*ибрик)/iu.test(cl.text)
                               ? "pour_zamzam_copper_ewer_cup"
                               : /(сподел.*хляб|топъл\s+хляб|подай.*хляб|двама.*хляб)/iu.test(cl.text)
-                                ? "two_brothers_share_warm_bread"
-                                : /(цистерн|дъждовн.*ведро|макар.*ведро)/iu.test(cl.text)
-                                  ? "hoist_cistern_water_bucket"
+                            ? "two_brothers_share_warm_bread"
+                            : /(цистерн|дъждовн.*ведро|макар.*ведро)/iu.test(cl.text)
+                              ? "hoist_cistern_water_bucket"
                               : /(кумкум|розова.*вода.*гост)/iu.test(cl.text)
                                 ? "pour_hospitality_rosewater"
                                 : /(розов.*вод|благоухан.*ибрик)/iu.test(cl.text)
