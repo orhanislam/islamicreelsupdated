@@ -5570,6 +5570,61 @@ function drawSculptedPottedPlant(ctx: any, cx: number, floorY: number, scale = 1
   ctx.restore();
 }
 
+/**
+ * Renders a 10-band Gaussian-feathered diagonal sunlight beam (ZERO flat top cutoffs or sharp polygon edges!).
+ */
+function drawNurFeatheredSunbeam(
+  ctx: any,
+  opts: {
+    topX: number;
+    topY: number;
+    topHalfW: number;
+    botX: number;
+    botY: number;
+    botHalfW: number;
+    peakAlpha: number;
+    rgb?: [number, number, number];
+    bands?: number;
+  },
+): void {
+  const {
+    topX,
+    topY,
+    topHalfW,
+    botX,
+    botY,
+    botHalfW,
+    peakAlpha,
+    rgb = [255, 244, 206],
+    bands = 10,
+  } = opts;
+  if (peakAlpha <= 0.002) return;
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let i = 0; i < bands; i++) {
+    const frac = bands > 1 ? i / (bands - 1) : 1;
+    const wMul = 1.62 - frac * 1.36;
+    const gauss = Math.exp(-Math.pow((1 - frac) * 1.85, 2));
+    const a = (peakAlpha / (bands * 0.36)) * (0.26 + 0.90 * gauss);
+    const th = topHalfW * wMul;
+    const bh = botHalfW * wMul;
+    const g = ctx.createLinearGradient(topX, topY, botX, botY);
+    g.addColorStop(0, `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0)`);
+    g.addColorStop(0.24, `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a.toFixed(4)})`);
+    g.addColorStop(0.72, `rgba(${rgb[0]}, ${Math.max(0, rgb[1] - 12)}, ${Math.max(0, rgb[2] - 28)}, ${(a * 0.48).toFixed(4)})`);
+    g.addColorStop(1, `rgba(${rgb[0]}, ${Math.max(0, rgb[1] - 16)}, ${Math.max(0, rgb[2] - 36)}, 0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(topX - th, topY);
+    ctx.lineTo(topX + th, topY);
+    ctx.lineTo(botX + bh, botY);
+    ctx.lineTo(botX - bh, botY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawHallwayMirrorMorning(ctx: any, floorY: number): void {
   // 1. Warm sunlit plaster entryway wall + subtle architectural wainscoting
   const wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
@@ -5587,20 +5642,18 @@ function drawHallwayMirrorMorning(ctx: any, floorY: number): void {
     "#F3E8D8",
   );
 
-  // 2. Soft feathered golden morning sunlight streaming diagonally across hallway
-  const sunBeam = ctx.createLinearGradient(120, 120, 740, floorY);
-  sunBeam.addColorStop(0, "rgba(255, 245, 210, 0)");
-  sunBeam.addColorStop(0.28, "rgba(255, 244, 206, 0.34)");
-  sunBeam.addColorStop(0.75, "rgba(255, 234, 184, 0.22)");
-  sunBeam.addColorStop(1, "rgba(255, 234, 184, 0)");
-  ctx.fillStyle = sunBeam;
-  ctx.beginPath();
-  ctx.moveTo(80, 140);
-  ctx.lineTo(520, 140);
-  ctx.lineTo(900, floorY);
-  ctx.lineTo(390, floorY);
-  ctx.closePath();
-  ctx.fill();
+  // 2. 10-band Gaussian-feathered golden morning sunlight streaming diagonally across hallway
+  drawNurFeatheredSunbeam(ctx, {
+    topX: 290,
+    topY: -40,
+    topHalfW: 215,
+    botX: 645,
+    botY: floorY + 20,
+    botHalfW: 260,
+    peakAlpha: 0.28,
+    rgb: [255, 245, 210],
+    bands: 10,
+  });
 
   // 3. Arched brushed-brass hallway mirror with drop shadow & glossy glass sheen
   ctx.fillStyle = "rgba(44, 30, 18, 0.14)";
@@ -5760,19 +5813,18 @@ function drawSunnyBoulevardWalk(ctx: any, floorY: number, cameraWorldX: number, 
   ctx.fillRect(-160, 740, W + 320, floorY - 780);
 
   for (let ray = 0; ray < 2; ray++) {
-    const rx0 = 760 + ray * 190 + Math.sin(tSec * 0.35 + ray) * 16;
-    const rg = ctx.createLinearGradient(rx0, 460, rx0 - 310, floorY - 40);
-    rg.addColorStop(0, "rgba(255, 244, 204, 0.24)");
-    rg.addColorStop(0.65, "rgba(255, 224, 158, 0.09)");
-    rg.addColorStop(1, "rgba(255, 224, 158, 0)");
-    ctx.fillStyle = rg;
-    ctx.beginPath();
-    ctx.moveTo(rx0, 460);
-    ctx.lineTo(rx0 + 115, 460);
-    ctx.lineTo(rx0 - 175, floorY - 40);
-    ctx.lineTo(rx0 - 320, floorY - 40);
-    ctx.closePath();
-    ctx.fill();
+    const rx0 = 865 + ray * 195 + Math.sin(tSec * 0.35 + ray) * 16;
+    drawNurFeatheredSunbeam(ctx, {
+      topX: rx0,
+      topY: -120,
+      topHalfW: 62,
+      botX: rx0 - 385,
+      botY: floorY - 20,
+      botHalfW: 118,
+      peakAlpha: 0.20,
+      rgb: [255, 244, 204],
+      bands: 10,
+    });
   }
 
   // 4. Midground European Boutique Facades (0.48x parallax, world-indexed so parity never flashes on wrap!)
@@ -6149,21 +6201,18 @@ function drawCozyParquetLivingRoom(
   }
   drawLockedPerspectiveFloorSeams(ctx, floorY, 0, 148, "rgba(68, 40, 18, 0.20)", 2.0);
 
-  // Volumetric golden sunbeam streaming diagonally from the right French window onto the parquet floor!
-  ctx.save();
-  const beamGrad = ctx.createLinearGradient(860, 620, 420, floorY + 190);
-  beamGrad.addColorStop(0, "rgba(255, 245, 206, 0.28)");
-  beamGrad.addColorStop(0.55, "rgba(255, 236, 182, 0.16)");
-  beamGrad.addColorStop(1, "rgba(255, 224, 152, 0)");
-  ctx.fillStyle = beamGrad;
-  ctx.beginPath();
-  ctx.moveTo(wx + 24, wy + 30);
-  ctx.lineTo(wx + ww - 20, wy + wh - 20);
-  ctx.lineTo(660, floorY + 210);
-  ctx.lineTo(295, floorY + 165);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
+  // 10-band Gaussian-feathered volumetric golden sunbeam streaming diagonally from the right French window onto the parquet floor!
+  drawNurFeatheredSunbeam(ctx, {
+    topX: wx + ww * 0.5,
+    topY: wy + wh * 0.25,
+    topHalfW: ww * 0.44,
+    botX: 478,
+    botY: floorY + 210,
+    botHalfW: 205,
+    peakAlpha: 0.25,
+    rgb: [255, 245, 206],
+    bands: 10,
+  });
 
   ctx.strokeStyle = BG_INK_STRONG;
   ctx.lineWidth = 3;
@@ -6493,24 +6542,21 @@ function drawParkAvenueBreeze(ctx: any, floorY: number, cameraWorldX: number, tS
     }
   }
 
-  // Diagonal morning golden sunbeams slanting softly across the park avenue
-  ctx.save();
+  // 10-band Gaussian-feathered morning golden sunbeams slanting softly across the park avenue
   for (let b = 0; b < 3; b++) {
-    const bx0 = 620 + b * 175 + Math.sin(tSec * 0.4 + b) * 14;
-    const beamG = ctx.createLinearGradient(bx0, 480, bx0 - 260, floorY);
-    beamG.addColorStop(0, "rgba(255, 246, 206, 0.22)");
-    beamG.addColorStop(0.65, "rgba(255, 232, 168, 0.08)");
-    beamG.addColorStop(1, "rgba(255, 232, 168, 0)");
-    ctx.fillStyle = beamG;
-    ctx.beginPath();
-    ctx.moveTo(bx0, 460);
-    ctx.lineTo(bx0 + 92, 460);
-    ctx.lineTo(bx0 - 150, floorY);
-    ctx.lineTo(bx0 - 270, floorY);
-    ctx.closePath();
-    ctx.fill();
+    const bx0 = 730 + b * 180 + Math.sin(tSec * 0.4 + b) * 14;
+    drawNurFeatheredSunbeam(ctx, {
+      topX: bx0,
+      topY: -120,
+      topHalfW: 54,
+      botX: bx0 - 335,
+      botY: floorY + 12,
+      botHalfW: 105,
+      peakAlpha: 0.19,
+      rgb: [255, 246, 206],
+      bands: 10,
+    });
   }
-  ctx.restore();
 
   // 4. Manicured lawn curb & sunlit gravel-stone avenue pathway
   ctx.fillStyle = "#6B996D";

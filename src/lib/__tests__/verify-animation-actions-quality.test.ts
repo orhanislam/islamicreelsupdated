@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import {
   computeSabrZeroSlipWalkPlacement,
   drawSabr2DStickman,
@@ -63,7 +63,8 @@ import {
   renderMotionFrame,
 } from "../motion-graphics-renderer";
 import { MOTION_PALETTES, type MotionScenePlan } from "../motion-graphics-director";
-import { cameraTransform } from "../kids-cinema-renderer";
+import { cameraTransform, decodeKidsCinemaAssets, renderKidsCinemaFrame } from "../kids-cinema-renderer";
+import { paintProceduralCartoonPlate } from "../procedural-cartoon-world";
 import { ALL_KIDS_CINEMA_CAMERA_MOVES } from "../kids-cinema-types";
 import {
   drawBreakingGoldChainRing,
@@ -4831,51 +4832,197 @@ async function run() {
     );
   }
 
-  // 36. 5-Layer Gaussian Mood God Rays, C2 Mode A/B Word-Sync Typography & Remotion 3D Onset/Bevel + Card Clearance
+  // 36. Wave 5 Visual & Animation Polish Audit: Kids Cinema 14-layer spotlight/9-band off-top god rays/tapered rain/bokeh snow/
+  //     backlit silhouette/35mm grain/14-band feathered wipes, Cinema Atmosphere 7-band mood rays, Sabr Living Worlds feathered
+  //     moonlight/dawn shafts & unclipped lunar halo, Nur Pazar off-top feathered sunbeams & Noor 2.5D Mach-band-free vignette
   {
-    const fxSrc36 = fs.readFileSync(path.join(process.cwd(), "src/lib/cinema-atmosphere-fx.ts"), "utf8");
-    const mgSrc36 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
-    const remTypoSrc36 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
-    const remCardSrc36 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+    const canvas36 = createCanvas(1080, 1920);
+    const ctx36 = canvas36.getContext("2d");
+    const thumb36 = createCanvas(180, 320);
+    const tctx36 = thumb36.getContext("2d");
+    const tmpDir36 = fs.mkdtempSync(path.join(process.env.TMPDIR || "/tmp", "noor-wave5-"));
+
+    try {
+      // 36a. Kids Cinema real procedural frame & 14-band feathered parallax_wipe 60fps continuity
+      const specA: any = {
+        shotIndex: 0,
+        text: "Светлината на търпението осветява нощта.",
+        description: "Night masjid courtyard",
+        environment: "masjid_courtyard_night",
+        lighting: "safideen_champagne_cone",
+        camera: "slow_push_in",
+        atmosphere: ["god_rays", "glow_motes", "rain"],
+        foreground: "none",
+        transitionIn: "dissolve",
+        shotType: "establishing",
+        symbolicOnly: false,
+        palette: {
+          skyTop: "#070C1B",
+          skyMid: "#13223D",
+          horizon: "#2B4666",
+          far: "#162438",
+          mid: "#1C2E45",
+          near: "#0B121F",
+          accent: "#E5B454",
+          light: "#F8DE96",
+        },
+        controls: {
+          cameraIntensity: 0.7,
+          cameraSpeed: 0.7,
+          parallaxDepth: 0.7,
+          atmosphereDensity: 1.0,
+          lightIntensity: 1.0,
+          fogAmount: 0.5,
+          warmth: 0.15,
+          saturation: 1.05,
+          vignette: 0.55,
+          grain: 0.5,
+          focusX01: 0.5,
+          focusY01: 0.52,
+        },
+      };
+      const specB: any = {
+        ...specA,
+        shotIndex: 1,
+        environment: "mountain_dawn",
+        lighting: "sabr_warm_window",
+        atmosphere: ["god_rays", "snow"],
+        transitionIn: "parallax_wipe",
+      };
+      const plateA = await paintProceduralCartoonPlate({ spec: specA, seed: 71, styleMode: "sabr_storybook_2d" as any });
+      const plateB = await paintProceduralCartoonPlate({ spec: specB, seed: 72, styleMode: "sabr_storybook_2d" as any });
+      const fileA = path.join(tmpDir36, "a.png");
+      const fileB = path.join(tmpDir36, "b.png");
+      fs.writeFileSync(fileA, plateA.png);
+      fs.writeFileSync(fileB, plateB.png);
+      const decoded36 = await decodeKidsCinemaAssets(
+        {
+          plan: { seed: 71, styleMode: "sabr_storybook_2d", characterMode: "faceless_silhouettes", shots: [specA, specB] } as any,
+          characterMode: "faceless_silhouettes",
+          styleMode: "sabr_storybook_2d",
+          shots: [
+            { spec: specA, startSec: 0, endSec: 2, plate: { filePath: fileA, source: "procedural", layout: plateA.layout } as any },
+            { spec: specB, startSec: 2, endSec: 4, plate: { filePath: fileB, source: "procedural", layout: plateB.layout } as any },
+          ],
+        } as any,
+        (buf) => loadImage(buf),
+      );
+      assert.ok(decoded36, "Expected Kids Cinema procedural plates to decode cleanly");
+
+      let prevK: Uint8ClampedArray | null = null;
+      let maxKidsD = 0;
+      let totalKidsD = 0;
+      for (let f = 0; f <= 14; f++) {
+        renderKidsCinemaFrame({ ctx: ctx36, decoded: decoded36, tSec: 1.92 + f / 60, voiceEnergy: 0.5 });
+        tctx36.drawImage(canvas36 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx36.getImageData(0, 0, 180, 320).data);
+        if (prevK) {
+          const d = meanAbsDiff(prevK, cur);
+          maxKidsD = Math.max(maxKidsD, d);
+          totalKidsD += d;
+        }
+        prevK = cur;
+      }
+      assert.ok(
+        totalKidsD > 0.2 && maxKidsD < 4.5,
+        `Kids Cinema 14-band feathered wipe & volumetric beams 60fps out of bounds (total=${totalKidsD.toFixed(3)}, max=${maxKidsD.toFixed(3)})`,
+      );
+
+      // 36b. Sabr Living Worlds (mushaf, hourglass, opening doors) 60fps continuity + lunar glow verification
+      const mushafLivingD = checkWorld60fps("sabr_mushaf_rehal_light", 600, 1300);
+      const hourglassLivingD = checkWorld60fps("sabr_hourglass_sanctuary", 600, 1300);
+      const doorsLivingD = checkWorld60fps("sabr_opening_arch_doors", 700, 1400);
+
+      // 36c. Structural invariants across all Wave 5 upgraded modules
+      const repoRoot36 = process.cwd();
+      const kidsSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/kids-cinema-renderer.ts"), "utf8");
+      const procSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/procedural-cartoon-world.ts"), "utf8");
+      const atmoSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+      const livingSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/sabr-2d-living-worlds.ts"), "utf8");
+      const sabrCoreSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/sabr-2d-worlds.ts"), "utf8");
+      const nurSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/nur-pazar-2d-cinema.ts"), "utf8");
+      const paraSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+      const setSrc36 = fs.readFileSync(path.join(repoRoot36, "src/lib/noor-set-pieces.ts"), "utf8");
+
+      assert.ok(
+        kidsSrc36.includes("const coneLayers = 14;") &&
+          kidsSrc36.includes("const rayFeatherBands = 9;") &&
+          kidsSrc36.includes("sharedKidsGrainTiles") &&
+          kidsSrc36.includes("sharedKidsTransCanvas") &&
+          !kidsSrc36.includes("ctx.fillRect(-42, 0,") &&
+          !procSrc36.includes("ctx.fillRect(-52, 0,") &&
+          !procSrc36.includes("ctx.fillRect(-34, 0,"),
+        "kids-cinema-renderer & procedural-cartoon-world must use off-top Gaussian-feathered volumetric beams, 35mm grain tiles & feathered transitions",
+      );
+      assert.ok(
+        atmoSrc36.includes("const moodRayBands = 7;") && atmoSrc36.includes("const rayOriginY = -120;"),
+        "cinema-atmosphere-fx must use 7-band off-top Gaussian mood god-rays",
+      );
+      assert.ok(
+        livingSrc36.includes("function drawFeatheredVolumetricShaft(") &&
+          !livingSrc36.includes('drawCrescentMoon(ctx, winCx + 52, 680, 32, "#FCE59D", "#10213D", -0.2)') &&
+          sabrCoreSrc36.includes("const summitRayBands = 7;"),
+        "Sabr living & core worlds must use feathered volumetric shafts and positive lunar halo",
+      );
+      assert.ok(
+        nurSrc36.includes("function drawNurFeatheredSunbeam(") &&
+          !nurSrc36.includes("ctx.moveTo(rx0, 460);") &&
+          !nurSrc36.includes("ctx.moveTo(bx0, 460);"),
+        "nur-pazar-2d-cinema must replace flat-top y=460 sunbeams with off-top Gaussian-feathered sunbeams",
+      );
+      assert.ok(
+        paraSrc36.includes("const sideFeatherW = 195;") &&
+          setSrc36.includes("ctx.moveTo(0, hy + 120);"),
+        "Noor 2.5D must use 6-stop C2 smootherstep side vignette and seamless desert dune ridge base",
+      );
+
+      console.log(
+        `  • Section 36: Wave 5 Kids Cinema (${maxKidsD.toFixed(3)}), Sabr Living (${mushafLivingD.toFixed(3)}/${hourglassLivingD.toFixed(3)}/${doorsLivingD.toFixed(3)}), 7-band mood rays, Nur off-top sunbeams & Noor Mach-band-free vignette verified ... OK`,
+      );
+    } finally {
+      fs.rmSync(tmpDir36, { recursive: true, force: true });
+    }
+  }
+
+  // 37. C2 Mode A/B Word-Sync Typography, Remotion 3D Onset/Bevel Interpolation, Card Clearance/Scrim & 60fps Mood Rays
+  {
+    const mgSrc37 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
+    const remTypoSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    const remCardSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
 
     assert.ok(
-      fxSrc36.includes("const featherLayers = 5;") && fxSrc36.includes("5-layer Gaussian feathering"),
-      "cinema-atmosphere-fx must feather directional mood god-rays across 5 layers",
-    );
-    assert.ok(
-      mgSrc36.includes("Smooth C2 word-emphasis color interpolation") &&
-        mgSrc36.includes("prevents active wide Cyrillic words from crowding neighbors"),
+      mgSrc37.includes("Smooth C2 word-emphasis color interpolation") &&
+        mgSrc37.includes("prevents active wide Cyrillic words from crowding neighbors"),
       "motion-graphics-renderer must use C2 word-emphasis RGB color blending in Mode B and collision-proof scaling in Mode A",
     );
     assert.ok(
-      remTypoSrc36.includes("mixRgb(baseRgb, goldRgb, goldBlend)") &&
-        remTypoSrc36.includes("const smoothAttack ="),
+      remTypoSrc37.includes("mixRgb(baseRgb, goldRgb, goldBlend)") &&
+        remTypoSrc37.includes("const smoothAttack ="),
       "Remotion Blender3DTypography must smoothly interpolate 3D bevel side colors and C2 word-onset gold blend",
     );
     assert.ok(
-      remCardSrc36.includes("top: citationLabel ? 458 : 416") &&
-        remCardSrc36.includes("radial-gradient(ellipse 85% 90% at 50% 50%"),
+      remCardSrc37.includes("top: citationLabel ? 458 : 416") &&
+        remCardSrc37.includes("radial-gradient(ellipse 85% 90% at 50% 50%"),
       "Remotion HerkMotionCards must clear 2-line titles for citationLabel and back kinetic_stat with a contrast scrim",
     );
 
-    // Real 60fps continuity check on 5-layer Gaussian mood god rays (`applyLightingMoodGrade`)
     const { applyLightingMoodGrade } = await import("../cinema-atmosphere-fx");
-    const c36 = createCanvas(270, 480);
-    const ctx36 = c36.getContext("2d");
-    let prev36: Uint8ClampedArray | null = null;
+    const c37 = createCanvas(270, 480);
+    const ctx37 = c37.getContext("2d");
+    let prev37: Uint8ClampedArray | null = null;
     let maxRayJump = 0;
     for (let f = 0; f <= 30; f++) {
-      ctx36.fillStyle = "#070B14";
-      ctx36.fillRect(0, 0, 270, 480);
-      applyLightingMoodGrade(ctx36, 270, 480, "fajr_indigo_gold", 1.0 + f / 60, 7);
-      const cur = new Uint8ClampedArray(ctx36.getImageData(0, 0, 270, 480).data);
-      if (prev36) maxRayJump = Math.max(maxRayJump, meanAbsDiff(prev36, cur));
-      prev36 = cur;
+      ctx37.fillStyle = "#070B14";
+      ctx37.fillRect(0, 0, 270, 480);
+      applyLightingMoodGrade(ctx37, 270, 480, "fajr_indigo_gold", 1.0 + f / 60, 7);
+      const cur = new Uint8ClampedArray(ctx37.getImageData(0, 0, 270, 480).data);
+      if (prev37) maxRayJump = Math.max(maxRayJump, meanAbsDiff(prev37, cur));
+      prev37 = cur;
     }
-    assert.ok(maxRayJump < 0.5, `Expected silky 60fps 5-layer mood god rays (< 0.5), got ${maxRayJump.toFixed(4)}`);
+    assert.ok(maxRayJump < 0.5, `Expected silky 60fps Gaussian mood god rays (< 0.5), got ${maxRayJump.toFixed(4)}`);
 
     console.log(
-      `  • Section 36: 5-layer Gaussian mood god rays (${maxRayJump.toFixed(4)}), C2 Mode A/B word-sync typography & Remotion 3D onset/bevel + card scrim verified ... OK`,
+      `  • Section 37: C2 Mode A/B word-sync typography, Remotion 3D onset/bevel + card scrim & 60fps mood rays (${maxRayJump.toFixed(4)}) verified ... OK`,
     );
   }
 

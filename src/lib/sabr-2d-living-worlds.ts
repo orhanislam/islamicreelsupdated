@@ -46,7 +46,7 @@ export interface LivingWorldSharedHelpers {
     radius: number,
     fillColor: string,
     cutoutColor: string,
-    tiltRad?: number,
+    glowAlpha?: number,
   ) => void;
   drawLightRaysLayer: (
     ctx: any,
@@ -256,6 +256,75 @@ function tracePointedIslamicArch(
 }
 
 /**
+ * Renders a smooth multi-band Gaussian-feathered volumetric light shaft (ZERO razor-sharp polygon edges!).
+ */
+function drawFeatheredVolumetricShaft(
+  ctx: any,
+  opts: {
+    topX: number;
+    topY: number;
+    topHalfW: number;
+    botX: number;
+    botY: number;
+    botHalfW: number;
+    rgbTop: [number, number, number];
+    rgbMid: [number, number, number];
+    rgbBot?: [number, number, number];
+    peakAlpha: number;
+    fadeTopStop?: number;
+    midStop?: number;
+    bands?: number;
+    composite?: "screen" | "source-over";
+  },
+): void {
+  const {
+    topX,
+    topY,
+    topHalfW,
+    botX,
+    botY,
+    botHalfW,
+    rgbTop,
+    rgbMid,
+    rgbBot = rgbMid,
+    peakAlpha,
+    fadeTopStop = 0.22,
+    midStop = 0.62,
+    bands = 12,
+    composite = "screen",
+  } = opts;
+  if (peakAlpha <= 0.002) return;
+  ctx.save();
+  ctx.globalCompositeOperation = composite;
+  for (let i = 0; i < bands; i++) {
+    const frac = bands > 1 ? i / (bands - 1) : 1;
+    const wMul = 1.55 - frac * 1.28; // wide soft atmospheric skirt -> luminous core
+    const gauss = Math.exp(-Math.pow((1 - frac) * 1.85, 2));
+    const a = (peakAlpha / (bands * 0.36)) * (0.26 + 0.90 * gauss);
+    const th = topHalfW * wMul;
+    const bh = botHalfW * wMul;
+    const g = ctx.createLinearGradient(topX, topY, botX, botY);
+    if (fadeTopStop > 0.001) {
+      g.addColorStop(0, `rgba(${rgbTop[0]}, ${rgbTop[1]}, ${rgbTop[2]}, 0)`);
+      g.addColorStop(fadeTopStop, `rgba(${rgbTop[0]}, ${rgbTop[1]}, ${rgbTop[2]}, ${a.toFixed(4)})`);
+    } else {
+      g.addColorStop(0, `rgba(${rgbTop[0]}, ${rgbTop[1]}, ${rgbTop[2]}, ${a.toFixed(4)})`);
+    }
+    g.addColorStop(midStop, `rgba(${rgbMid[0]}, ${rgbMid[1]}, ${rgbMid[2]}, ${(a * 0.56).toFixed(4)})`);
+    g.addColorStop(1, `rgba(${rgbBot[0]}, ${rgbBot[1]}, ${rgbBot[2]}, 0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(topX - th, topY);
+    ctx.lineTo(topX + th, topY);
+    ctx.lineTo(botX + bh, botY);
+    ctx.lineTo(botX - bh, botY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
  * Draws an authentic hanging geometric pierced-brass Islamic mosque lantern
  * (strictly vertical architectural lantern on a chain — NEVER an Aladdin genie oil lamp!).
  */
@@ -449,12 +518,12 @@ export function drawWorldHourglassSanctuary(
   helpers.drawStarfield(ctx, tSec, 1040, 0.72, cam.parallaxNormX * 14);
   helpers.drawCrescentMoon(
     ctx,
-    winCx - 145,
-    730,
-    26,
-    "#F6D57C",
+    winCx - 102,
+    646,
+    25,
+    "#F8DC88",
     "#0E1F3A",
-    0.2,
+    0.34,
   );
 
   // Distant silhouettes of mosque dome & minaret framed through window
@@ -468,26 +537,23 @@ export function drawWorldHourglassSanctuary(
   ctx.lineTo(winCx - 129, 1150);
   ctx.fill();
 
-  // Soft diagonal dawn light shaft drifting smoothly across the window
+  // 12-layer Gaussian-feathered diagonal dawn light shaft drifting smoothly across the window
   const beamShift = Math.sin(tSec * 0.45) * 28;
-  const beamGrad = ctx.createLinearGradient(
-    winCx - 180 + beamShift,
-    600,
-    winCx + 240 + beamShift,
-    1460,
-  );
-  beamGrad.addColorStop(0, "rgba(255, 224, 140, 0)");
-  beamGrad.addColorStop(0.28, "rgba(255, 224, 140, 0.20)");
-  beamGrad.addColorStop(0.7, "rgba(255, 206, 108, 0.08)");
-  beamGrad.addColorStop(1, "rgba(255, 200, 90, 0)");
-  ctx.fillStyle = beamGrad;
-  ctx.beginPath();
-  ctx.moveTo(winCx - 240 + beamShift, 560);
-  ctx.lineTo(winCx - 40 + beamShift, 560);
-  ctx.lineTo(winCx + 340 + beamShift, 1480);
-  ctx.lineTo(winCx + 60 + beamShift, 1480);
-  ctx.closePath();
-  ctx.fill();
+  drawFeatheredVolumetricShaft(ctx, {
+    topX: winCx - 130 + beamShift,
+    topY: 530,
+    topHalfW: 115,
+    botX: winCx + 195 + beamShift,
+    botY: 1490,
+    botHalfW: 165,
+    rgbTop: [255, 228, 150],
+    rgbMid: [255, 206, 112],
+    rgbBot: [255, 198, 92],
+    peakAlpha: 0.22,
+    fadeTopStop: 0.24,
+    midStop: 0.68,
+    bands: 12,
+  });
   ctx.restore();
 
   // Re-trace the pointed Islamic arch path before stroking its carved stone surround!
@@ -1123,7 +1189,7 @@ export function drawWorldMushafRehalLight(
   ctx.fillStyle = nightSky;
   ctx.fillRect(winCx - 240, 460, 480, 800);
   helpers.drawStarfield(ctx, tSec, 940, 0.85, cam.parallaxNormX * 12);
-  helpers.drawCrescentMoon(ctx, winCx + 52, 680, 32, "#FCE59D", "#10213D", -0.2);
+  helpers.drawCrescentMoon(ctx, winCx + 52, 680, 32, "#FCE59D", "#10213D", 0.36);
 
   // Sculpted wooden mashrabiya geometric lattice bars + diagonal diamond tracery
   ctx.strokeStyle = "#141D2B";
@@ -1177,24 +1243,26 @@ export function drawWorldMushafRehalLight(
   ctx.strokeRect(winCx - 232, winBaseY - 6, 464, 24);
   ctx.restore();
 
-  // Layered volumetric diagonal moonlight god-rays spilling from the mashrabiya window onto the Mushaf!
+  // 3 multi-band Gaussian-feathered diagonal moonlight god-rays streaming smoothly from the mashrabiya arch onto the Mushaf!
   const beamSway = Math.sin(tSec * 0.7) * 16;
   for (let b = 0; b < 3; b++) {
-    const xShift = (b - 1) * 74;
+    const xShift = (b - 1) * 76;
     const alphaScale = b === 1 ? 1.0 : 0.56;
-    const moonGrad = ctx.createLinearGradient(winCx - 70 + xShift, 520, 740 + xShift + beamSway, 1560);
-    moonGrad.addColorStop(0, "rgba(210, 232, 255, 0)");
-    moonGrad.addColorStop(0.24, `rgba(210, 234, 255, ${(0.14 * alphaScale).toFixed(3)})`);
-    moonGrad.addColorStop(0.62, `rgba(255, 224, 146, ${(0.12 * alphaScale).toFixed(3)})`);
-    moonGrad.addColorStop(1, "rgba(255, 210, 110, 0)");
-    ctx.fillStyle = moonGrad;
-    ctx.beginPath();
-    ctx.moveTo(winCx - 110 + xShift, 640);
-    ctx.lineTo(winCx + 45 + xShift, 600);
-    ctx.lineTo(860 + xShift * 1.4 + beamSway, 1540);
-    ctx.lineTo(420 + xShift * 1.3 + beamSway, 1620);
-    ctx.closePath();
-    ctx.fill();
+    drawFeatheredVolumetricShaft(ctx, {
+      topX: winCx - 22 + xShift,
+      topY: 545 + b * 24,
+      topHalfW: b === 1 ? 82 : 64,
+      botX: 625 + xShift * 1.35 + beamSway,
+      botY: 1620,
+      botHalfW: b === 1 ? 210 : 165,
+      rgbTop: [212, 234, 255],
+      rgbMid: [255, 224, 152],
+      rgbBot: [255, 210, 110],
+      peakAlpha: 0.145 * alphaScale,
+      fadeTopStop: 0.28,
+      midStop: 0.64,
+      bands: 10,
+    });
   }
 
   // 3. Dark polished walnut sanctuary floor surface with subtle plank sheen (ZERO tasbih beads!)
@@ -1982,50 +2050,59 @@ export function drawWorldOpeningArchDoors(
     ctx.stroke();
   }
 
-  // Expanding trapezoid of radiant dawn light spilling across the marble floor
+  // Expanding feathered radiant dawn light spilling smoothly across the marble floor
   const spillTopHalfW = lerp(34, doorHalfW - 8, openU);
   const spillBotHalfW = lerp(110, 520, openU);
-  const floorLight = ctx.createLinearGradient(0, floorY, 0, H + 40);
-  floorLight.addColorStop(0, `rgba(255, 244, 198, ${(0.42 + openU * 0.44 + voiceEnergy * 0.1).toFixed(3)})`);
-  floorLight.addColorStop(0.42, `rgba(248, 202, 98, ${(0.18 + openU * 0.24).toFixed(3)})`);
-  floorLight.addColorStop(1, "rgba(246, 180, 68, 0)");
-  ctx.fillStyle = floorLight;
-  ctx.beginPath();
-  ctx.moveTo(cx - spillTopHalfW, floorY);
-  ctx.lineTo(cx + spillTopHalfW, floorY);
-  ctx.lineTo(cx + spillBotHalfW, H + 60);
-  ctx.lineTo(cx - spillBotHalfW, H + 60);
-  ctx.closePath();
-  ctx.fill();
+  drawFeatheredVolumetricShaft(ctx, {
+    topX: cx,
+    topY: floorY,
+    topHalfW: spillTopHalfW,
+    botX: cx,
+    botY: H + 60,
+    botHalfW: spillBotHalfW,
+    rgbTop: [255, 244, 198],
+    rgbMid: [248, 202, 98],
+    rgbBot: [246, 180, 68],
+    peakAlpha: 0.36 + openU * 0.38 + voiceEnergy * 0.08,
+    fadeTopStop: 0,
+    midStop: 0.44,
+    bands: 20,
+  });
 
   // Bright central specular sunrise reflection streak on polished marble threshold
-  const specCore = ctx.createLinearGradient(0, floorY, 0, floorY + 280);
-  specCore.addColorStop(0, `rgba(255, 252, 232, ${(0.28 + openU * 0.36).toFixed(3)})`);
-  specCore.addColorStop(1, "rgba(255, 238, 178, 0)");
-  ctx.fillStyle = specCore;
-  ctx.beginPath();
-  ctx.moveTo(cx - spillTopHalfW * 0.38, floorY);
-  ctx.lineTo(cx + spillTopHalfW * 0.38, floorY);
-  ctx.lineTo(cx + spillBotHalfW * 0.32, floorY + 280);
-  ctx.lineTo(cx - spillBotHalfW * 0.32, floorY + 280);
-  ctx.closePath();
-  ctx.fill();
+  drawFeatheredVolumetricShaft(ctx, {
+    topX: cx,
+    topY: floorY,
+    topHalfW: spillTopHalfW * 0.38,
+    botX: cx,
+    botY: floorY + 290,
+    botHalfW: spillBotHalfW * 0.34,
+    rgbTop: [255, 252, 232],
+    rgbMid: [255, 242, 192],
+    rgbBot: [255, 238, 178],
+    peakAlpha: 0.24 + openU * 0.30,
+    fadeTopStop: 0,
+    midStop: 0.52,
+    bands: 8,
+  });
 
-  // Feathered volumetric dawn god-beam streaming softly through the opening gap
+  // 12-layer Gaussian-feathered volumetric dawn god-beam streaming softly through the opening gap
   const rayAlpha = 0.16 + openU * 0.24 + voiceEnergy * 0.08;
-  const rayGrad = ctx.createLinearGradient(cx, floorY - 520, cx, floorY + 360);
-  rayGrad.addColorStop(0, "rgba(255, 240, 188, 0)");
-  rayGrad.addColorStop(0.30, `rgba(255, 240, 188, ${rayAlpha.toFixed(3)})`);
-  rayGrad.addColorStop(0.72, `rgba(255, 218, 130, ${(rayAlpha * 0.52).toFixed(3)})`);
-  rayGrad.addColorStop(1, "rgba(255, 210, 110, 0)");
-  ctx.fillStyle = rayGrad;
-  ctx.beginPath();
-  ctx.moveTo(cx - spillTopHalfW * 0.85, floorY - 520);
-  ctx.lineTo(cx + spillTopHalfW * 0.85, floorY - 520);
-  ctx.lineTo(cx + spillBotHalfW * 0.9, floorY + 360);
-  ctx.lineTo(cx - spillBotHalfW * 0.9, floorY + 360);
-  ctx.closePath();
-  ctx.fill();
+  drawFeatheredVolumetricShaft(ctx, {
+    topX: cx,
+    topY: floorY - 520,
+    topHalfW: spillTopHalfW * 0.88,
+    botX: cx,
+    botY: floorY + 370,
+    botHalfW: spillBotHalfW * 0.92,
+    rgbTop: [255, 240, 188],
+    rgbMid: [255, 218, 130],
+    rgbBot: [255, 210, 110],
+    peakAlpha: rayAlpha,
+    fadeTopStop: 0.30,
+    midStop: 0.72,
+    bands: 12,
+  });
 
   // Two gently swaying architectural mosque lanterns anchored seamlessly to the vaulted arch ribs
   drawHangingMosqueLantern(ctx, 218 + cam.parallaxNormX * 32, 540, 115, 0.85, tSec, 0.3, voiceEnergy);
