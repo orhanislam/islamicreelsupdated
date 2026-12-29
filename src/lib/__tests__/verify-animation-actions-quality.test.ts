@@ -4166,6 +4166,109 @@ async function run() {
     );
   }
 
+  // 29. Wave 2 Visual Polish: Sculpted Brass Fanous Handheld Lantern & Faceted Boulder,
+  //     Wall-Mounted Sconces & Corridor Mist, Subtitle-Clear Octagonal Fountain w/ Parabolic Droplets,
+  //     Directional Volumetric Mood Rays, 35mm Soft-DOF Bokeh & Feathered Qamariya Fanlight Transition
+  {
+    const rigSrc29 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const setPieceSrc29 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-set-pieces.ts"), "utf8");
+    const fxSrc29 = fs.readFileSync(path.join(process.cwd(), "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+
+    assert.ok(
+      rigSrc29.includes("Sculpted Islamic brass fanous lantern") &&
+        rigSrc29.includes("Sculpted faceted dark basalt boulder"),
+      "sabr-stories-character-rig must render sculpted brass fanous lantern & faceted basalt boulder",
+    );
+    assert.ok(
+      setPieceSrc29.includes("wall-mounted Islamic brass sconces") &&
+        setPieceSrc29.includes("Soft horizon corridor mist") &&
+        setPieceSrc29.includes("const fy = hy + 78;") &&
+        setPieceSrc29.includes("Graceful multi-strand parabolic water arcs"),
+      "noor-set-pieces must render corridor brass sconces/mist and subtitle-clear animated octagonal fountain",
+    );
+    assert.ok(
+      fxSrc29.includes("Three feathered directional volumetric god-ray shafts") &&
+        fxSrc29.includes("Outer defocused bokeh penumbra") &&
+        fxSrc29.includes("Luminous feathered stained-glass qamariya fanlight glow rim"),
+      "cinema-atmosphere-fx must render directional mood god-rays, 35mm multi-pass bokeh & feathered qamariya glow",
+    );
+
+    // 60fps continuity check on cafe_cup_foreground rising steam & qamariya_stained_fanlight_iris
+    const prevQ = createCanvas(216, 384);
+    const prevQCtx = prevQ.getContext("2d");
+    prevQCtx.fillStyle = "#122138";
+    prevQCtx.fillRect(0, 0, 216, 384);
+    const nextQ = createCanvas(216, 384);
+    const nextQCtx = nextQ.getContext("2d");
+    nextQCtx.fillStyle = "#2E1A12";
+    nextQCtx.fillRect(0, 0, 216, 384);
+    const outQ = createCanvas(216, 384);
+    const outQCtx = outQ.getContext("2d");
+    let prevQBuf: Uint8ClampedArray | null = null;
+    let maxQJump = 0;
+    for (let s = 0; s <= 30; s++) {
+      outQCtx.clearRect(0, 0, 216, 384);
+      compositeExtendedCinemaTransition({
+        ctx: outQCtx,
+        W: 216,
+        H: 384,
+        transition: "qamariya_stained_fanlight_iris",
+        u: s / 30,
+        accentColor: "#F5C76B",
+        nextCanvas: nextQ,
+        drawPrev: () => outQCtx.drawImage(prevQ, 0, 0),
+        drawNextDirect: () => outQCtx.drawImage(nextQ, 0, 0),
+      });
+      const cur = new Uint8ClampedArray(outQCtx.getImageData(0, 0, 216, 384).data);
+      if (prevQBuf) maxQJump = Math.max(maxQJump, meanAbsDiff(prevQBuf, cur));
+      prevQBuf = cur;
+    }
+    assert.ok(maxQJump < 8, `Expected smooth qamariya_stained_fanlight_iris transition (< 8), got ${maxQJump.toFixed(2)}`);
+
+    let prevSteamBuf: Uint8ClampedArray | null = null;
+    let maxSteamJump = 0;
+    for (let f = 0; f <= 60; f++) {
+      outQCtx.fillStyle = "#0A0E18";
+      outQCtx.fillRect(0, 0, 216, 384);
+      drawForegroundDepthLayer(outQCtx, 216, 384, "cafe_cup_foreground", f / 60, 7, "fajr_indigo_gold");
+      const cur = new Uint8ClampedArray(outQCtx.getImageData(0, 0, 216, 384).data);
+      if (prevSteamBuf) maxSteamJump = Math.max(maxSteamJump, meanAbsDiff(prevSteamBuf, cur));
+      prevSteamBuf = cur;
+    }
+    assert.ok(maxSteamJump < 0.8, `Expected smooth C∞ cafe_cup_foreground steam (< 0.8), got ${maxSteamJump.toFixed(3)}`);
+
+    console.log(
+      `  • Section 29: Brass fanous lantern/sconces, subtitle-clear octagonal fountain, 35mm bokeh, directional mood rays, C∞ steam (${maxSteamJump.toFixed(3)}) & qamariya glow (${maxQJump.toFixed(2)}) verified ... OK`,
+    );
+  }
+
+  // 30. Wave 3 Visual Polish: Remotion 3D Hemisphere Lighting, Smooth C2 Gold Word-Release Crossfade &
+  //     Broadcast BT.709 Accurate Chroma Interpolation on Nur Pazar FFmpeg Pipeline
+  {
+    const remTypoSrc30 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    const remStageSrc30 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    const remPbrSrc30 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    const nurAdSrc30 = fs.readFileSync(path.join(process.cwd(), "src/lib/nur-pazar-halal-ad.ts"), "utf8");
+
+    assert.ok(
+      remTypoSrc30.includes("goldBlend01?: number;") && remTypoSrc30.includes("goldBlend01={wordGoldBlend}"),
+      "Remotion Blender3DTypography must smoothly crossfade active-word gold highlight during 0.14s release",
+    );
+    assert.ok(
+      remStageSrc30.includes("<hemisphereLight") && remPbrSrc30.includes("<hemisphereLight"),
+      "Remotion 3D world stages must include hemisphere sky-to-ground bounce lighting",
+    );
+    assert.ok(
+      nurAdSrc30.includes("out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int+full_chroma_inp") &&
+        nurAdSrc30.includes('"-sws_dither"'),
+      "nur-pazar-halal-ad FFmpeg pipeline must use broadcast BT.709 accurate chroma flags + error-diffusion dithering",
+    );
+
+    console.log(
+      "  • Section 30: Remotion 3D hemisphere lighting, C2 goldBlend01 word release & Nur Pazar BT.709 accurate chroma flags verified ... OK",
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }

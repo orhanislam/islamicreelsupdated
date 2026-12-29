@@ -2312,49 +2312,177 @@ export function renderSabrSafiChoreography(params: {
   }
 
   if (choreography === "carry_lantern_walk") {
-    const swing = Math.sin(tSec * 2.8) * 0.14;
+    const swing =
+      Math.sin(tSec * 2.8) * 0.12 +
+      Math.sin(tSec * 5.6 + 0.9) * 0.025;
+    const flicker = 0.88 + 0.08 * Math.sin(tSec * 6.4) + 0.04 * Math.sin(tSec * 11.2 + 1.3);
     const boost = clamp01(params.extraState?.cuePulse ?? 0);
-    const handX = inst.sk.rHand.x + 12 * inst.facing;
-    const handY = inst.sk.rHand.y + 8;
-    const glowR = 135 + boost * 75;
+    const handX = inst.sk.rHand.x + 10 * inst.facing;
+    const handY = inst.sk.rHand.y + 6;
+    const glowR = (152 + boost * 82) * flicker;
     ctx.save();
-    const lg = ctx.createRadialGradient(handX, handY + 26, 6, handX, handY + 26, glowR);
-    lg.addColorStop(0, `rgba(255, 245, 200, ${(0.56 + boost * 0.25).toFixed(3)})`);
-    lg.addColorStop(0.45, `rgba(245, 158, 11, ${(0.24 + boost * 0.14).toFixed(3)})`);
+
+    // Warm golden light pool cast onto floor directly beneath the carried lantern
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const poolRx = 148 + boost * 55;
+    const poolRy = 34 + boost * 10;
+    ctx.translate(handX, groundY + 4);
+    ctx.scale(1, poolRy / poolRx);
+    const floorPool = ctx.createRadialGradient(0, 0, 8, 0, 0, poolRx);
+    floorPool.addColorStop(0, `rgba(255, 228, 152, ${(0.24 + boost * 0.14).toFixed(3)})`);
+    floorPool.addColorStop(0.55, `rgba(245, 158, 11, ${(0.10 + boost * 0.06).toFixed(3)})`);
+    floorPool.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = floorPool;
+    ctx.beginPath();
+    ctx.arc(0, 0, poolRx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Soft dual-layer volumetric halo around the brass fanous
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const lg = ctx.createRadialGradient(handX, handY + 28, 5, handX, handY + 28, glowR);
+    lg.addColorStop(0, `rgba(255, 248, 214, ${(0.58 + boost * 0.22).toFixed(3)})`);
+    lg.addColorStop(0.32, `rgba(248, 186, 68, ${(0.26 + boost * 0.14).toFixed(3)})`);
+    lg.addColorStop(0.68, `rgba(217, 119, 6, ${(0.08 + boost * 0.05).toFixed(3)})`);
     lg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = lg;
-    ctx.fillRect(handX - glowR, handY + 26 - glowR, glowR * 2, glowR * 2);
+    ctx.fillRect(handX - glowR, handY + 28 - glowR, glowR * 2, glowR * 2);
+    ctx.restore();
 
+    // Sculpted Islamic brass fanous lantern (suspension ring -> pointed dome -> tapered amber chamber -> base finial)
     ctx.translate(handX, handY);
     ctx.rotate(swing);
-    ctx.strokeStyle = "#F59E0B";
-    ctx.lineWidth = 2.4;
+
+    // Suspension ring & short handle link
+    ctx.strokeStyle = "#F5C253";
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, 14);
+    ctx.arc(0, 3, 3.6, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = "#1E140E";
-    ctx.fillRect(-10, 14, 20, 28);
-    ctx.strokeRect(-10, 14, 20, 28);
-    ctx.fillStyle = "#FFFBEB";
     ctx.beginPath();
-    ctx.ellipse(0, 28, 5, 8, 0, 0, Math.PI * 2);
+    ctx.moveTo(0, 6.5);
+    ctx.lineTo(0, 12);
+    ctx.stroke();
+
+    // Pointed Islamic dome cupola
+    ctx.fillStyle = "#5C3A12";
+    ctx.strokeStyle = "#F5C253";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 10);
+    ctx.quadraticCurveTo(9, 13, 12.5, 19);
+    ctx.lineTo(-12.5, 19);
+    ctx.quadraticCurveTo(-9, 13, 0, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Tapered glowing amber glass chamber
+    const glassGrad = ctx.createLinearGradient(0, 19, 0, 44);
+    glassGrad.addColorStop(0, "#FFF9D6");
+    glassGrad.addColorStop(0.45, "#FDE07A");
+    glassGrad.addColorStop(1, "#D97706");
+    ctx.fillStyle = glassGrad;
+    ctx.beginPath();
+    ctx.moveTo(-11, 19);
+    ctx.lineTo(11, 19);
+    ctx.lineTo(8.5, 43);
+    ctx.lineTo(-8.5, 43);
+    ctx.closePath();
+    ctx.fill();
+
+    // Organic flickering inner candle teardrop flame
+    const flameH = 12 * flicker;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath();
+    ctx.moveTo(0, 38 - flameH);
+    ctx.quadraticCurveTo(4.2, 34, 0, 39);
+    ctx.quadraticCurveTo(-4.2, 34, 0, 38 - flameH);
+    ctx.closePath();
+    ctx.fill();
+
+    // Pierced dark-bronze frame & vertical mullions
+    ctx.strokeStyle = "#3B2309";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-11, 19);
+    ctx.lineTo(11, 19);
+    ctx.lineTo(8.5, 43);
+    ctx.lineTo(-8.5, 43);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(-3.8, 19);
+    ctx.lineTo(-3.0, 43);
+    ctx.moveTo(3.8, 19);
+    ctx.lineTo(3.0, 43);
+    ctx.stroke();
+
+    // Tiered brass base & finial tip
+    ctx.fillStyle = "#5C3A12";
+    ctx.strokeStyle = "#F5C253";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-10.5, 43);
+    ctx.lineTo(10.5, 43);
+    ctx.lineTo(6.5, 47.5);
+    ctx.lineTo(-6.5, 47.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 50, 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
   if (choreography === "walk_hunched_boulder_to_free" && p < 0.62) {
-    const dissolve = clamp01((p - 0.50) / 0.12);
+    const dissolve = smoothstep(clamp01((p - 0.48) / 0.14));
     const bx = inst.sk.neck.x - 18 * inst.facing;
     const by = inst.sk.neck.y - 36;
+    const br = 44 * (1 + dissolve * 0.22);
     ctx.save();
     ctx.globalAlpha = 1 - dissolve;
-    ctx.fillStyle = "#111622";
-    ctx.strokeStyle = "rgba(245, 230, 200, 0.35)";
-    ctx.lineWidth = 2.4;
+    ctx.translate(bx, by);
+    // Sculpted faceted dark basalt boulder with mineral rim highlight
+    const rockGrad = ctx.createLinearGradient(-br, -br, br, br);
+    rockGrad.addColorStop(0, "#232B3D");
+    rockGrad.addColorStop(0.55, "#111622");
+    rockGrad.addColorStop(1, "#06080F");
+    ctx.fillStyle = rockGrad;
+    ctx.strokeStyle = "rgba(245, 230, 200, 0.34)";
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(bx, by, 44 * (1 + dissolve * 0.25), 0, Math.PI * 2);
+    const verts: Array<[number, number]> = [
+      [-0.95, 0.15],
+      [-0.78, -0.62],
+      [-0.18, -0.98],
+      [0.54, -0.82],
+      [0.96, -0.18],
+      [0.84, 0.56],
+      [0.24, 0.94],
+      [-0.58, 0.78],
+    ];
+    ctx.moveTo(verts[0][0] * br, verts[0][1] * br);
+    for (let vi = 1; vi < verts.length; vi++) {
+      ctx.lineTo(verts[vi][0] * br, verts[vi][1] * br);
+    }
+    ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+
+    // Subtle interior chiseled rock ridge planes
+    ctx.strokeStyle = "rgba(245, 230, 200, 0.14)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-0.52 * br, -0.42 * br);
+    ctx.lineTo(0.08 * br, -0.12 * br);
+    ctx.lineTo(0.56 * br, -0.46 * br);
+    ctx.moveTo(0.08 * br, -0.12 * br);
+    ctx.lineTo(-0.18 * br, 0.54 * br);
     ctx.stroke();
     ctx.restore();
   }

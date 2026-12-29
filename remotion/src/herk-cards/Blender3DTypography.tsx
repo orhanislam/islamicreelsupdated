@@ -27,6 +27,8 @@ const Extruded3DTextMesh: React.FC<{
   letterSpacing?: number;
   popZ?: number;
   scale?: number;
+  /** 0..1 smooth C2 active-gold face crossfade for seamless 0.14s word release */
+  goldBlend01?: number;
 }> = ({
   text,
   fontSize,
@@ -36,13 +38,16 @@ const Extruded3DTextMesh: React.FC<{
   letterSpacing = 1.6,
   popZ = 0,
   scale = 1,
+  goldBlend01,
 }) => {
   const isGold = variant === "gold" || variant === "arabic";
   const isSacred = variant === "sacred";
+  const goldBlend = Math.max(0, Math.min(1, goldBlend01 ?? (isGold ? 1 : 0)));
 
   // Front face metallic gradient (vibrant yellow-gold vs pure bright white, matching reference look)
+  const goldFaceGradient = "linear-gradient(180deg, #FFF6A3 0%, #FFD926 42%, #F5B800 82%, #DFA000 100%)";
   const faceGradient = isGold
-    ? "linear-gradient(180deg, #FFF6A3 0%, #FFD926 42%, #F5B800 82%, #DFA000 100%)"
+    ? goldFaceGradient
     : isSacred
       ? "linear-gradient(180deg, #FFFFFF 0%, #FFF2C2 55%, #F5D26B 100%)"
       : "linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 65%, #E2E8F2 100%)";
@@ -61,11 +66,13 @@ const Extruded3DTextMesh: React.FC<{
 
   const maxD = depths[0] || 6;
   const isTitle = variant === "title";
-  const glowFilter = isGold
-    ? "drop-shadow(0 0 14px rgba(255, 215, 0, 0.38)) drop-shadow(0 7px 12px rgba(0, 0, 0, 0.52))"
-    : isTitle
-      ? "drop-shadow(0 4px 7px rgba(0, 0, 0, 0.34))"
-      : "drop-shadow(0 7px 12px rgba(0, 0, 0, 0.50))";
+  const goldGlowA = (0.38 * (isGold ? Math.max(0.4, goldBlend) : goldBlend)).toFixed(3);
+  const glowFilter =
+    isGold || (!isTitle && goldBlend > 0.02)
+      ? `drop-shadow(0 0 14px rgba(255, 215, 0, ${goldGlowA})) drop-shadow(0 7px 12px rgba(0, 0, 0, 0.52))`
+      : isTitle
+        ? "drop-shadow(0 4px 7px rgba(0, 0, 0, 0.34))"
+        : "drop-shadow(0 7px 12px rgba(0, 0, 0, 0.50))";
 
   const strokeColor = "#070A10";
   const fontFamily = variant === "arabic" ? ARABIC_FONT_STACK : FONT_STACK;
@@ -129,6 +136,27 @@ const Extruded3DTextMesh: React.FC<{
         {text}
       </span>
 
+      {/* Smooth C2 active-gold face crossfade during 0.14s word release (0% 1-frame color snap!) */}
+      {!isGold && !isTitle && goldBlend > 0.01 && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            backgroundImage: goldFaceGradient,
+            WebkitBackgroundClip: "text",
+            backgroundClip: "text",
+            color: "transparent",
+            WebkitTextStroke: "1.2px rgba(255, 248, 200, 0.45)",
+            transform: "translateZ(0.85px)",
+            pointerEvents: "none",
+            opacity: goldBlend,
+          }}
+        >
+          {text}
+        </span>
+      )}
+
       {/* Animated Blender Specular Light Sheen Sweep */}
       <span
         aria-hidden="true"
@@ -141,7 +169,7 @@ const Extruded3DTextMesh: React.FC<{
           color: "transparent",
           transform: "translateZ(1.2px)",
           pointerEvents: "none",
-          opacity: (isGold ? 0.82 : 0.48) * sheenEnv,
+          opacity: (isGold || goldBlend > 0.4 ? 0.82 : 0.48) * sheenEnv,
         }}
       >
         {text}
@@ -391,9 +419,19 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
           >
             {(() => {
               let wordCursor = 0;
-              const subFs = activeCue.fontSize || 66;
+              const baseSubFs = activeCue.fontSize || 66;
               return activeCue.lines.map((lineStr, lineIdx) => {
                 const tokens = lineStr.split(/\s+/).filter(Boolean);
+                const approxChars = lineStr.trim().length;
+                // Auto-fit wide Cyrillic lines cleanly inside the 882px TikTok safe corridor (left:68, right:130)
+                const subFs =
+                  approxChars > 24
+                    ? Math.min(baseSubFs, 48)
+                    : approxChars > 20
+                      ? Math.min(baseSubFs, 54)
+                      : approxChars > 16
+                        ? Math.min(baseSubFs, 60)
+                        : baseSubFs;
                 return (
                   <div
                     key={`sub-line-${lineIdx}`}
@@ -402,7 +440,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                       flexWrap: "nowrap",
                       justifyContent: "center",
                       alignItems: "baseline",
-                      gap: 26,
+                      gap: Math.max(18, Math.round(subFs * 0.38)),
                       transformStyle: "preserve-3d",
                     }}
                   >
@@ -450,6 +488,11 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                           : wMeta?.isSacred
                             ? "sacred"
                             : "white";
+                      const wordGoldBlend = wMeta?.isTitleWord
+                        ? 0
+                        : isActive
+                          ? 1
+                          : Math.max(0, Math.min(1, smoothRelease));
 
                       return (
                         <Extruded3DTextMesh
@@ -461,7 +504,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                           sheenPhase={(tSec * 0.7 + tokIdx * 0.15) % 1.4}
                           letterSpacing={1.4}
                           popZ={interpolate(popSpring, [0, 1], [0, 20], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
-                          scale={interpolate(popSpring, [0, 1], [1.0, 1.09], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
+                          scale={interpolate(popSpring, [0, 1], [1.0, 1.08], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
+                          goldBlend01={wordGoldBlend}
                         />
                       );
                     })}

@@ -71,7 +71,7 @@ export function applyLightingMoodGrade(
     ctx.fillStyle = skyWash;
     ctx.fillRect(0, 0, W, H);
 
-    // 2) Directional volumetric light shaft (rotates slightly by architectureSeed & time)
+    // 2) Directional volumetric light shafts & ambient glow (rotates gently by architectureSeed & time)
     ctx.globalCompositeOperation = "screen";
     const shaftPhase = Math.sin(tSec * 0.45 + (architectureSeed % 17)) * 0.04;
     const angle = grade.sunAngleRad + shaftPhase;
@@ -81,9 +81,34 @@ export function applyLightingMoodGrade(
     beamGrad.addColorStop(0, grade.accentGlow);
     beamGrad.addColorStop(0.35, grade.fogColor);
     beamGrad.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.globalAlpha = 0.24;
+    ctx.globalAlpha = 0.22;
     ctx.fillStyle = beamGrad;
     ctx.fillRect(0, 0, W, H);
+
+    // Three feathered directional volumetric god-ray shafts fanning from light origin
+    const rayDirX = Math.sin(angle) * -0.45;
+    for (let r = -1; r <= 1; r++) {
+      const raySpread = r * 0.26 + Math.sin(tSec * 0.55 + r * 1.9 + architectureSeed) * 0.03;
+      const targetX = anchorX + (rayDirX + raySpread) * H * 0.88;
+      const targetY = H * 0.82;
+      const halfTop = 18 + (r === 0 ? 10 : 0);
+      const halfBot = 165 + (r === 0 ? 55 : 0);
+      const rayPulse = 0.075 + 0.025 * Math.sin(tSec * 0.9 + r * 2.1);
+      const rayG = ctx.createLinearGradient(anchorX, anchorY, targetX, targetY);
+      rayG.addColorStop(0, "rgba(0,0,0,0)");
+      rayG.addColorStop(0.18, grade.accentGlow);
+      rayG.addColorStop(0.65, grade.fogColor);
+      rayG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = rayPulse;
+      ctx.fillStyle = rayG;
+      ctx.beginPath();
+      ctx.moveTo(anchorX - halfTop, anchorY);
+      ctx.lineTo(anchorX + halfTop, anchorY);
+      ctx.lineTo(targetX + halfBot, targetY);
+      ctx.lineTo(targetX - halfBot, targetY);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     // 3) Subtle horizon atmospheric fog band for 3D depth separation
     ctx.globalCompositeOperation = "source-over";
@@ -231,44 +256,62 @@ export function drawForegroundDepthLayer(
   ctx.save();
   try {
     if (layerId === "olive_branch_bokeh") {
-      // Soft swaying olive branch silhouette in upper-left & lower-left corner (clear of safe zone center)
+      // Soft 35mm shallow-DOF swaying olive branch silhouette in upper-left corner (multi-pass bokeh halo + warm rim!)
       const sway = Math.sin(tSec * 1.15 + seed) * 10 + Math.sin(tSec * 2.3 + seed * 1.6) * 2.2;
-      ctx.globalAlpha = 0.42;
-      ctx.strokeStyle = darkTint;
-      ctx.fillStyle = darkTint;
-      ctx.lineWidth = 7;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(-20, H * 0.22);
-      ctx.quadraticCurveTo(110 + sway, H * 0.25, 225 + sway * 1.4, H * 0.30);
-      ctx.stroke();
-
-      for (let i = 0; i < 7; i++) {
-        const frac = (i + 1) / 8;
-        const lx = -10 + frac * (220 + sway * 1.3);
-        const ly = H * 0.22 + frac * H * 0.075 + Math.sin(i * 1.7) * 6;
-        const ang = (i % 2 === 0 ? -0.55 : 0.65) + sway * 0.006 + Math.sin(tSec * 2.6 + i * 1.3) * 0.04;
+      const drawBranch = (wScale: number, alpha: number, color: string, offY = 0) => {
         ctx.save();
-        ctx.translate(lx, ly);
-        ctx.rotate(ang);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 7 * wScale;
+        ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.ellipse(18, 0, 24, 9, 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(-20, H * 0.22 + offY);
+        ctx.quadraticCurveTo(110 + sway, H * 0.25 + offY, 225 + sway * 1.4, H * 0.30 + offY);
+        ctx.stroke();
+
+        for (let i = 0; i < 7; i++) {
+          const frac = (i + 1) / 8;
+          const lx = -10 + frac * (220 + sway * 1.3);
+          const ly = H * 0.22 + offY + frac * H * 0.075 + Math.sin(i * 1.7) * 6;
+          const ang = (i % 2 === 0 ? -0.55 : 0.65) + sway * 0.006 + Math.sin(tSec * 2.6 + i * 1.3) * 0.04;
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate(ang);
+          ctx.beginPath();
+          ctx.ellipse(18, 0, 24 * wScale, 9.5 * wScale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
         ctx.restore();
-      }
+      };
+      // Outer defocused bokeh penumbra -> mid-soft core -> subtle warm edge catchlight
+      drawBranch(1.75, 0.10, darkTint);
+      drawBranch(1.32, 0.18, darkTint);
+      drawBranch(1.0, 0.30, darkTint);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      drawBranch(0.95, 0.12, accent, -2.5);
+      ctx.restore();
     } else if (layerId === "stone_arch_edge") {
-      // Dark architectural foreground arch pillar framing left & top edges
-      ctx.globalAlpha = 0.52;
-      ctx.fillStyle = darkTint;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(W, 0);
-      ctx.lineTo(W, H * 0.08);
-      ctx.quadraticCurveTo(W * 0.5, H * 0.02, 72, H * 0.24);
-      ctx.lineTo(54, H);
-      ctx.lineTo(0, H);
-      ctx.closePath();
-      ctx.fill();
+      // Soft out-of-focus foreground arch pillar framing left & top edges with warm stone rim whisper
+      for (const pass of [
+        { pad: 18, a: 0.14 },
+        { pad: 8, a: 0.22 },
+        { pad: 0, a: 0.38 },
+      ]) {
+        ctx.globalAlpha = pass.a;
+        ctx.fillStyle = darkTint;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(W, 0);
+        ctx.lineTo(W, H * 0.08 + pass.pad);
+        ctx.quadraticCurveTo(W * 0.5, H * 0.02 + pass.pad, 72 + pass.pad, H * 0.24);
+        ctx.lineTo(54 + pass.pad, H);
+        ctx.lineTo(0, H);
+        ctx.closePath();
+        ctx.fill();
+      }
     } else if (layerId === "rain_drops_glass") {
       // Soft translucent raindrops sliding slowly down foreground lens glass (overscan + smooth edge fade)
       const spanY = H + 100;
@@ -335,21 +378,26 @@ export function drawForegroundDepthLayer(
         ctx.fill();
       }
     } else if (layerId === "cafe_cup_foreground") {
-      // Warm blurred coffee cup & rising steam wisps at bottom-left edge (secular lifestyle depth)
-      ctx.globalAlpha = 0.45;
+      // Warm blurred coffee cup & continuously rising C∞ faded steam wisps at bottom-left edge
+      ctx.globalAlpha = 0.42;
       ctx.fillStyle = "#2A1C15";
       ctx.beginPath();
       ctx.roundRect(-24, H * 0.78, 175, 210, 28);
       ctx.fill();
-      ctx.strokeStyle = "rgba(255, 245, 232, 0.24)";
-      ctx.lineWidth = 8;
       ctx.lineCap = "round";
-      for (let s = 0; s < 3; s++) {
-        const sx = 35 + s * 36;
-        const wave = Math.sin(tSec * 1.6 + s * 1.4) * 16;
+      for (let s = 0; s < 4; s++) {
+        const su = (((tSec * 0.28 + s * 0.25 + seeded01(seed, s + 40)) % 1) + 1) % 1;
+        const sEnv = Math.sin(su * Math.PI);
+        const wispA = sEnv * sEnv * 0.28;
+        if (wispA < 0.004) continue;
+        const sx = 28 + (s % 3) * 36;
+        const riseY = H * 0.77 - su * 230;
+        const wave = Math.sin(tSec * 1.8 + s * 1.7 + su * 4.2) * (14 + su * 12);
+        ctx.strokeStyle = `rgba(255, 245, 232, ${wispA.toFixed(3)})`;
+        ctx.lineWidth = 7 + su * 9;
         ctx.beginPath();
-        ctx.moveTo(sx, H * 0.77);
-        ctx.quadraticCurveTo(sx + wave, H * 0.70, sx - wave * 0.6, H * 0.63);
+        ctx.moveTo(sx, riseY + 65);
+        ctx.quadraticCurveTo(sx + wave, riseY + 25, sx - wave * 0.55, riseY - 25);
         ctx.stroke();
       }
     } else if (layerId === "doorway_frame_edge") {
@@ -370,17 +418,23 @@ export function drawForegroundDepthLayer(
       ctx.closePath();
       ctx.fill();
     } else if (layerId === "mashrabiya_corner_shadow") {
-      // Out-of-focus carved wooden mashrabiya geometric lattice corner vignette (clear of safe zone)
+      // Out-of-focus carved wooden mashrabiya geometric lattice corner vignette (2-pass DOF softness)
       const drift = Math.sin(tSec * 0.85 + seed) * 8;
-      ctx.globalAlpha = 0.42;
       ctx.strokeStyle = darkTint;
-      ctx.lineWidth = 10;
-      for (let i = 0; i < 4; i++) {
-        const span = 75 + i * 48 + drift;
-        ctx.beginPath();
-        ctx.moveTo(0, span);
-        ctx.lineTo(span, 0);
-        ctx.stroke();
+      ctx.lineCap = "round";
+      for (const pass of [
+        { lw: 20, a: 0.14 },
+        { lw: 10, a: 0.30 },
+      ]) {
+        ctx.globalAlpha = pass.a;
+        ctx.lineWidth = pass.lw;
+        for (let i = 0; i < 4; i++) {
+          const span = 75 + i * 48 + drift;
+          ctx.beginPath();
+          ctx.moveTo(0, span);
+          ctx.lineTo(span, 0);
+          ctx.stroke();
+        }
       }
     } else if (layerId === "hanging_lantern_chain_edge") {
       // Foreground wrought-iron lantern chain on true pendulum arc + soft warm rim bokeh (x < 95)
@@ -424,18 +478,23 @@ export function drawForegroundDepthLayer(
         ctx.fill();
       }
     } else if (layerId === "potted_foliage_edge") {
-      // Soft out-of-focus indoor botanical leaf fronds swaying gently at bottom-left corner
+      // Soft 35mm out-of-focus indoor botanical leaf fronds swaying gently at bottom-left corner
       const sway = Math.sin(tSec * 1.4 + seed) * 12;
-      ctx.globalAlpha = 0.38;
-      ctx.fillStyle = darkTint;
-      for (let f = 0; f < 4; f++) {
-        ctx.save();
-        ctx.translate(-10 + f * 26, H * 0.88 + f * 18);
-        ctx.rotate(-0.45 + f * 0.2 + sway * 0.008);
-        ctx.beginPath();
-        ctx.ellipse(58, 0, 74, 18, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+      for (const pass of [
+        { s: 1.42, a: 0.12 },
+        { s: 1.0, a: 0.28 },
+      ]) {
+        ctx.globalAlpha = pass.a;
+        ctx.fillStyle = darkTint;
+        for (let f = 0; f < 4; f++) {
+          ctx.save();
+          ctx.translate(-10 + f * 26, H * 0.88 + f * 18);
+          ctx.rotate(-0.45 + f * 0.2 + sway * 0.008);
+          ctx.beginPath();
+          ctx.ellipse(58, 0, 74 * pass.s, 18 * pass.s, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
     } else if (layerId === "cedar_arch_silhouette_edge") {
       ctx.globalAlpha = 0.44;
@@ -456,16 +515,21 @@ export function drawForegroundDepthLayer(
       ctx.fillStyle = leftGlow; ctx.fillRect(0, 0, 95, H);
     } else if (layerId === "cedar_bough_corner_sway") {
       const sway = Math.sin(tSec * 1.25 + seed) * 10;
-      ctx.globalAlpha = 0.34;
-      ctx.fillStyle = darkTint;
-      for (let n = 0; n < 5; n++) {
-        ctx.save();
-        ctx.translate(W + 14 - n * 34, H * 0.90 + n * 16);
-        ctx.rotate(-2.55 + n * 0.16 + sway * 0.006);
-        ctx.beginPath();
-        ctx.ellipse(54, 0, 68, 15, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+      for (const pass of [
+        { s: 1.38, a: 0.11 },
+        { s: 1.0, a: 0.26 },
+      ]) {
+        ctx.globalAlpha = pass.a;
+        ctx.fillStyle = darkTint;
+        for (let n = 0; n < 5; n++) {
+          ctx.save();
+          ctx.translate(W + 14 - n * 34, H * 0.90 + n * 16);
+          ctx.rotate(-2.55 + n * 0.16 + sway * 0.006);
+          ctx.beginPath();
+          ctx.ellipse(54, 0, 68 * pass.s, 15 * pass.s, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
     } else if (layerId === "arch_colonnade_shadow_frame") {
       ctx.globalAlpha = 0.46;
@@ -590,35 +654,66 @@ export function compositeExtendedCinemaTransition(params: {
     const cx = W * 0.5;
     const baseY = H;
     const maxR = Math.hypot(W * 0.62, H * 1.08);
-    const r = Math.max(1, e * maxR);
+    const r = e * maxR;
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, baseY, r, Math.PI, 0);
-    ctx.lineTo(cx + r, H + 4);
-    ctx.lineTo(cx - r, H + 4);
-    ctx.closePath();
-    ctx.clip();
-    drawNext();
-    ctx.restore();
-
-    const rimAlpha = smoothBell(t) * 0.86;
-    if (rimAlpha > 0.02) {
+    if (r > 0.5) {
       ctx.save();
-      ctx.globalAlpha = rimAlpha;
-      ctx.strokeStyle = "#F5F0E6";
-      ctx.lineWidth = 10;
       ctx.beginPath();
       ctx.arc(cx, baseY, r, Math.PI, 0);
-      ctx.stroke();
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 4;
-      for (let i = 1; i < 6; i++) {
-        const a = Math.PI + (i * Math.PI) / 6;
+      ctx.lineTo(cx + r, H + 4);
+      ctx.lineTo(cx - r, H + 4);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+
+    // Luminous feathered stained-glass qamariya fanlight glow rim + delicate tapered radial tracery
+    const rimAlpha = smoothBell(t);
+    const sc = Math.max(0.2, W / 1080);
+    if (rimAlpha > 0.01 && r > 4 * sc) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Soft multi-pass golden optical aura hugging the advancing arch curve (resolution-proportional!)
+      for (const pass of [
+        { lw: 36 * sc, a: 0.15, col: accent },
+        { lw: 16 * sc, a: 0.32, col: accent },
+        { lw: 5.5 * sc, a: 0.70, col: "#FFFBEB" },
+      ]) {
+        ctx.globalAlpha = rimAlpha * pass.a;
+        ctx.strokeStyle = pass.col;
+        ctx.lineWidth = Math.max(1, pass.lw);
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * r * 0.68, baseY + Math.sin(a) * r * 0.68);
-        ctx.lineTo(cx + Math.cos(a) * r, baseY + Math.sin(a) * r);
+        ctx.arc(cx, baseY, r, Math.PI, 0);
         ctx.stroke();
+      }
+      // Subtle inner concentric decorative ring & feathered radial fanlight spokes (C2 smooth fade-in, 0% pop!)
+      const innerFade = easeInOutCubic((r - 24 * sc) / Math.max(1, 64 * sc));
+      if (innerFade > 0.01) {
+        ctx.globalAlpha = rimAlpha * innerFade * 0.30;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = Math.max(1, 2.4 * sc);
+        ctx.beginPath();
+        ctx.arc(cx, baseY, r * 0.86, Math.PI, 0);
+        ctx.stroke();
+        for (let i = 1; i < 8; i++) {
+          const a = Math.PI + (i * Math.PI) / 8;
+          const x0 = cx + Math.cos(a) * r * 0.76;
+          const y0 = baseY + Math.sin(a) * r * 0.76;
+          const x1 = cx + Math.cos(a) * r;
+          const y1 = baseY + Math.sin(a) * r;
+          const sg = ctx.createLinearGradient(x0, y0, x1, y1);
+          sg.addColorStop(0, "rgba(0,0,0,0)");
+          sg.addColorStop(0.55, accent);
+          sg.addColorStop(1, "#FFFBEB");
+          ctx.globalAlpha = rimAlpha * innerFade * 0.40;
+          ctx.strokeStyle = sg;
+          ctx.lineWidth = Math.max(1, 2.4 * sc);
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }

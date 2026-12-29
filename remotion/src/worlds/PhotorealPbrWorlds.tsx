@@ -200,8 +200,11 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
       >
         <PbrCameraRig position={camPos} lookAt={lookAtTarget} />
         <fog attach="fog" args={[skyBg, 6, 22]} />
-        <ambientLight intensity={(isStreet ? 0.72 : 0.52) * (0.96 + 0.04 * Math.sin(tSec * 0.7))} />
-        <directionalLight position={[sunDriftX, 7, 4]} intensity={1.35 * (isStreet ? 1.0 + 0.04 * Math.sin(tSec * 0.8) : 1.0)} color="#FFF1D0" />
+        <ambientLight intensity={(isStreet ? 0.60 : 0.40) * (0.96 + 0.04 * Math.sin(tSec * 0.7))} />
+        <hemisphereLight
+          args={[isStreet ? "#D8EEFF" : "#FCE6B8", isStreet ? "#6C5B48" : "#121826", isStreet ? 0.55 : 0.42]}
+        />
+        <directionalLight position={[sunDriftX, 7, 4]} intensity={1.38 * (isStreet ? 1.0 + 0.04 * Math.sin(tSec * 0.8) : 1.0)} color="#FFF1D0" />
         <pointLight position={[0.3, 2.2, -1.2]} intensity={2.4 * warmFlicker} distance={10} color="#F6C863" />
 
         {isStreet ? (
