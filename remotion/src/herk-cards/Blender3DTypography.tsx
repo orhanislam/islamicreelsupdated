@@ -101,13 +101,15 @@ const Extruded3DTextMesh: React.FC<{
   const sheenNorm = Math.max(0, Math.min(1, sheenPhase / 1.4));
   const sheenEnv = Math.sin(sheenNorm * Math.PI);
 
+  const activeLiftY = !isTitle && variant !== "arabic" ? -3.4 * goldBlend : 0;
+
   return (
     <span
       style={{
         position: "relative",
         display: "inline-block",
         transformStyle: "preserve-3d",
-        transform: `translateZ(${popZ}px) scale(${scale})`,
+        transform: `translate3d(0, ${activeLiftY.toFixed(2)}px, ${popZ}px) scale(${scale})`,
         fontFamily,
         fontSize,
         fontWeight: variant === "arabic" ? 700 : 900,
@@ -563,6 +565,13 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                             : 0;
                       const smoothAttack =
                         attackU * attackU * attackU * (attackU * (attackU * 6 - 15) + 10);
+                      // Pass 10: Exact-anchor C2 wordGoldBlend release (0% upward jump on <55ms fast Cyrillic words!)
+                      const endAttackU =
+                        releaseTail > 0 && wMeta
+                          ? Math.max(0, Math.min(1, (wMeta.endSec - wMeta.startSec) / 0.055))
+                          : 0;
+                      const endAttack =
+                        endAttackU * endAttackU * endAttackU * (endAttackU * (endAttackU * 6 - 15) + 10);
                       const variant = wMeta?.isTitleWord
                         ? "white"
                         : wMeta?.isSacred
@@ -572,7 +581,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                         ? 0
                         : isActive
                           ? smoothAttack
-                          : Math.max(0, Math.min(1, smoothRelease));
+                          : Math.max(0, Math.min(1, smoothRelease * endAttack));
 
                       return (
                         <Extruded3DTextMesh

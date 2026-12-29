@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "minaret_vertical_dawn_part" ||
     transition === "crescent_astrolabe_meridian_wipe"
   ) {
-    base = 0.56; // 34 intermediate frames @ 60fps for Pass 11 optical zellige, minaret & meridian sweeps
+    base = 0.56; // 34 intermediate frames @ 60fps for Pass 12 optical zellige, minaret & meridian sweeps
+  } else if (
+    transition === "mashrabiya_lattice_bloom" ||
+    transition === "mihrab_golden_curtain_part" ||
+    transition === "crescent_meridian_arc_sweep"
+  ) {
+    base = 0.53; // 32 intermediate frames @ 60fps for Pass 11 optical mashrabiya, mihrab curtain & crescent meridian sweeps
   } else if (
     transition === "mashrabiya_lattice_shutter_part" ||
     transition === "mihrab_golden_arch_bloom" ||
@@ -207,11 +213,15 @@ export function resolveTransitionDurationSec(
   ) {
     base = 0.54; // 32 intermediate frames @ 60fps for Pass 10 optical mashrabiya, mihrab & astrolabe sweeps
   } else if (
+    transition === "muqarnas_dome_petal_iris" ||
+    transition === "qibla_arch_golden_curtain" ||
+    transition === "crescent_star_veil_dissolve" ||
+    transition === "lantern_halo_bloom_wipe" ||
     transition === "qandil_lantern_bloom_iris" ||
     transition === "muqarnas_vault_curtain_reveal" ||
     transition === "calligraphy_gold_ribbon_wipe"
   ) {
-    base = 0.50; // 30 intermediate frames @ 60fps for Pass 9 optical qandil, muqarnas & calligraphy sweeps
+    base = 0.50; // 30 intermediate frames @ 60fps for Pass 9 majestic muqarnas, qandil & lantern-bloom optical reveals
   } else if (
     transition === "andalusian_star_filigree_iris" ||
     transition === "celestial_crescent_veil_sweep" ||

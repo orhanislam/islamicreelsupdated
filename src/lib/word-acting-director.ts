@@ -44,6 +44,12 @@ export type ActorBeatKind =
   | "fold_sajjadah_shukr_act"
   | "kindle_oud_mabkhara_act"
   | "scoop_fountain_water_act"
+  | "pour_healing_honey"
+  | "serve_sunnah_dates"
+  | "align_qibla_dial"
+  | "place_mushaf_rahle"
+  | "draw_well_water"
+  | "pass_lantern_brother"
   | "pour_rosewater_guest_act"
   | "engrave_astrolabe_act"
   | "hoist_beacon_staff_act";
@@ -76,6 +82,12 @@ export type StageEventKind =
   | "sajjadah_shukr_halo"
   | "oud_incense_gold_plumes"
   | "fountain_crystal_ripples"
+  | "honey_barakah_ribbon"
+  | "hospitality_hearth_glow"
+  | "qibla_meridian_beam"
+  | "rahle_noor_pillars"
+  | "wellspring_aqua_caustics"
+  | "brotherhood_lantern_bridge"
   | "rosewater_hospitality_mist"
   | "astrolabe_celestial_arcs"
   | "beacon_staff_halo_beams";
@@ -343,19 +355,55 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
-    re: /^(розов|гостоприем|почерп|гост|налей)/iu,
+    re: /^(мед|изцел|лечеб|шифа|сладк)/iu,
+    actorKind: "pour_healing_honey",
+    stageKind: "honey_barakah_ribbon",
+    priority: 10,
+  },
+  {
+    re: /^(гост|гостоприем|фурм|почерп|щедр)/iu,
+    actorKind: "serve_sunnah_dates",
+    stageKind: "hospitality_hearth_glow",
+    priority: 10,
+  },
+  {
+    re: /^(кибл|посок|компас|насоч|ориент)/iu,
+    actorKind: "align_qibla_dial",
+    stageKind: "qibla_meridian_beam",
+    priority: 10,
+  },
+  {
+    re: /^(рахл|поставк.*коран|отвар.*мусхаф|свещен.*страниц)/iu,
+    actorKind: "place_mushaf_rahle",
+    stageKind: "rahle_noor_pillars",
+    priority: 10,
+  },
+  {
+    re: /^(кладенец|ведро|черпи.*вода|жив.*извор|кладен)/iu,
+    actorKind: "draw_well_water",
+    stageKind: "wellspring_aqua_caustics",
+    priority: 10,
+  },
+  {
+    re: /^(подай.*фенер|братств|предава.*светлин|сподел.*фенер)/iu,
+    actorKind: "pass_lantern_brother",
+    stageKind: "brotherhood_lantern_bridge",
+    priority: 10,
+  },
+  {
+    re: /^(розов|кумкум|налей)/iu,
     actorKind: "pour_rosewater_guest_act",
     stageKind: "rosewater_hospitality_mist",
     priority: 10,
   },
   {
-    re: /^(астролаб|звездобр|компас|орбит|небосвод)/iu,
+    re: /^(астролаб|звездобр|орбит|небосвод)/iu,
     actorKind: "engrave_astrolabe_act",
     stageKind: "astrolabe_celestial_arcs",
     priority: 10,
   },
   {
-    re: /^(фар|маяк|знаме|жезъл|издиг)/iu,
+    re: /^(фар|маяк|знаме|жезъл)/iu,
     actorKind: "hoist_beacon_staff_act",
     stageKind: "beacon_staff_halo_beams",
     priority: 10,

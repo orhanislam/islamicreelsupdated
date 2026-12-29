@@ -454,7 +454,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
         </div>
       )}
 
-      {/* 5. Golden Retention Progress Bar + Leading Optical Spark + Brand Tag */}
+      {/* 5. Golden Retention Progress Bar + Luminous Leading Optical Spark + Brand Tag */}
       <div
         style={{
           position: "absolute",
@@ -473,25 +473,33 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             width: `${videoProg * 100}%`,
             height: "100%",
             borderRadius: 99,
-            background: palette.accent,
+            background: `linear-gradient(90deg, ${palette.accent} 0%, #FFF3C4 100%)`,
             boxShadow: `0 0 12px ${palette.accentGlow}`,
           }}
         >
-          {videoProg > 0.01 && videoProg < 0.995 && (
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                right: -4,
-                top: -2.5,
-                width: 10,
-                height: 10,
-                borderRadius: 999,
-                background: "#FFFBE6",
-                boxShadow: `0 0 12px ${palette.accent}, 0 0 22px ${palette.accentGlow}`,
-              }}
-            />
-          )}
+          {(() => {
+            const fadeIn = Math.max(0, Math.min(1, videoProg / 0.03));
+            const fadeOutSpark = Math.max(0, Math.min(1, (1 - videoProg) / 0.03));
+            const sIn = fadeIn * fadeIn * fadeIn * (fadeIn * (fadeIn * 6 - 15) + 10);
+            const sOut = fadeOutSpark * fadeOutSpark * fadeOutSpark * (fadeOutSpark * (fadeOutSpark * 6 - 15) + 10);
+            const sparkAlpha = sIn * sOut;
+            return sparkAlpha > 0.004 ? (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  right: -4,
+                  top: -2.5,
+                  width: 10,
+                  height: 10,
+                  borderRadius: 999,
+                  background: "#FFFBE6",
+                  opacity: sparkAlpha,
+                  boxShadow: `0 0 12px ${palette.accent}, 0 0 22px ${palette.accentGlow}`,
+                }}
+              />
+            ) : null;
+          })()}
         </div>
       </div>
       <div

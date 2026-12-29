@@ -63,8 +63,12 @@ export type DawahLightingMoodId =
   | "qayrawan_moonlit_indigo_mist"
   | "fez_carved_cedar_amber_dusk"
   | "alhambra_moonlit_marble_jade"
+  | "alhambra_amber_courtyard_noon"
+  | "medina_fajr_pearl_gold"
   | "cordoba_gold_mihrab_twilight"
   | "medina_fajr_alabaster_rose"
+  | "granada_courtyard_rose_dawn"
+  | "medina_palm_emerald_twilight"
   | "granada_rosewater_courtyard_dawn"
   | "samarkand_obsidian_astrolabe_night";
 
@@ -153,8 +157,12 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "qayrawan_moonlit_indigo_mist",
   "fez_carved_cedar_amber_dusk",
   "alhambra_moonlit_marble_jade",
+  "alhambra_amber_courtyard_noon",
+  "medina_fajr_pearl_gold",
   "cordoba_gold_mihrab_twilight",
   "medina_fajr_alabaster_rose",
+  "granada_courtyard_rose_dawn",
+  "medina_palm_emerald_twilight",
   "granada_rosewater_courtyard_dawn",
   "samarkand_obsidian_astrolabe_night",
 ] as const;
@@ -1205,6 +1213,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.38,
     warmthShift: -0.36,
   },
+  alhambra_amber_courtyard_noon: {
+    id: "alhambra_amber_courtyard_noon",
+    labelBg: "Алхамбра Кехлибарен Двор & Смарагдова Сянка",
+    skyTopTint: "#233B4D",
+    skyBottomTint: "#E6AD63",
+    accentGlow: "#FFF0B8",
+    shadowTint: "#13222B",
+    fogColor: "rgba(232, 178, 102, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.21,
+    sunAngleRad: 0.24,
+    warmthShift: 0.54,
+  },
+  medina_fajr_pearl_gold: {
+    id: "medina_fajr_pearl_gold",
+    labelBg: "Медински Фаджр & Перлено Злато",
+    skyTopTint: "#0B1633",
+    skyBottomTint: "#D8A568",
+    accentGlow: "#FFF4CE",
+    shadowTint: "#070E22",
+    fogColor: "rgba(235, 194, 128, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.28,
+    warmthShift: 0.32,
+  },
   cordoba_gold_mihrab_twilight: {
     id: "cordoba_gold_mihrab_twilight",
     labelBg: "Кордобски Златен Михраб & Сумрак",
@@ -1230,6 +1264,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     overlayAlpha: 0.22,
     sunAngleRad: -0.24,
     warmthShift: 0.18,
+  },
+  granada_courtyard_rose_dawn: {
+    id: "granada_courtyard_rose_dawn",
+    labelBg: "Гранада Розова Утрин & Мрамор",
+    skyTopTint: "#20142A",
+    skyBottomTint: "#DF8B6B",
+    accentGlow: "#FFE2B2",
+    shadowTint: "#140B1A",
+    fogColor: "rgba(228, 152, 122, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.28,
+    warmthShift: 0.44,
+  },
+  medina_palm_emerald_twilight: {
+    id: "medina_palm_emerald_twilight",
+    labelBg: "Медина Смарагдов Здрач & Палми",
+    skyTopTint: "#051412",
+    skyBottomTint: "#144A3D",
+    accentGlow: "#9CF0C8",
+    shadowTint: "#030B0A",
+    fogColor: "rgba(48, 158, 124, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.44,
+    warmthShift: -0.28,
   },
   granada_rosewater_courtyard_dawn: {
     id: "granada_rosewater_courtyard_dawn",
@@ -1457,9 +1517,16 @@ export type CinemaTransitionId =
   | "qandil_lantern_bloom_iris"
   | "muqarnas_vault_curtain_reveal"
   | "calligraphy_gold_ribbon_wipe"
+  | "muqarnas_dome_petal_iris"
+  | "qibla_arch_golden_curtain"
+  | "crescent_star_veil_dissolve"
+  | "lantern_halo_bloom_wipe"
   | "mashrabiya_lattice_shutter_part"
   | "mihrab_golden_arch_bloom"
   | "astrolabe_ring_celestial_sweep"
+  | "mashrabiya_lattice_bloom"
+  | "mihrab_golden_curtain_part"
+  | "crescent_meridian_arc_sweep"
   | "zellige_mosaic_diamond_iris"
   | "minaret_vertical_dawn_part"
   | "crescent_astrolabe_meridian_wipe";
@@ -1541,9 +1608,16 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "qandil_lantern_bloom_iris",
   "muqarnas_vault_curtain_reveal",
   "calligraphy_gold_ribbon_wipe",
+  "muqarnas_dome_petal_iris",
+  "qibla_arch_golden_curtain",
+  "crescent_star_veil_dissolve",
+  "lantern_halo_bloom_wipe",
   "mashrabiya_lattice_shutter_part",
   "mihrab_golden_arch_bloom",
   "astrolabe_ring_celestial_sweep",
+  "mashrabiya_lattice_bloom",
+  "mihrab_golden_curtain_part",
+  "crescent_meridian_arc_sweep",
   "zellige_mosaic_diamond_iris",
   "minaret_vertical_dawn_part",
   "crescent_astrolabe_meridian_wipe",

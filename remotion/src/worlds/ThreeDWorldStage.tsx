@@ -333,6 +333,23 @@ const SceneContents: React.FC<{
                 </mesh>
               );
             })}
+            {/* Pass 10: Low-poly volumetric horizon sunbeams rising above mountain/desert steps (SwiftShader-fast depth shafts) */}
+            {[-0.75, 0, 0.75].map((hx, hIdx) => (
+              <mesh
+                key={`horizon-ray-${hIdx}`}
+                position={[hx * 1.45, 0.85, -9.2]}
+                rotation={[0.22, 0, -hx * 0.28]}
+              >
+                <coneGeometry args={[1.15, 6.4, 8, 1, true]} />
+                <meshBasicMaterial
+                  color={accentColor}
+                  transparent
+                  opacity={0.07 + 0.024 * Math.sin(tSec * 1.65 + hIdx * 1.3)}
+                  side={THREE.DoubleSide}
+                  depthWrite={false}
+                />
+              </mesh>
+            ))}
           </>
         )}
 
