@@ -2341,6 +2341,107 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "imaret_mercy_steam_plume") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const sA = bell * bell;
+    if (sA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const fy = floorY - 56;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Warm amber hearth aura
+      const hg = ctx.createRadialGradient(cx, fy, 8, cx, fy, 128 * (0.6 + 0.4 * sA));
+      hg.addColorStop(0, `rgba(255, 222, 134, ${(0.34 * sA).toFixed(3)})`);
+      hg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(cx, fy, 128 * (0.6 + 0.4 * sA), 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rising C∞ mercy steam ribbons & glowing hospitality embers
+      for (let i = 0; i < 5; i++) {
+        const loop = (((tSec * 0.48 + i * 0.2) % 1) + 1) % 1;
+        const lSin = Math.sin(loop * Math.PI);
+        const ra = lSin * lSin * sA * 0.56;
+        const sx = cx + (i - 2) * 34 + Math.sin(tSec * 1.9 + i * 1.4) * 14;
+        const sy = fy - loop * 195;
+        ctx.strokeStyle = `rgba(255, 248, 220, ${ra.toFixed(3)})`;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 24);
+        ctx.quadraticCurveTo(sx + 14, sy, sx - 8, sy - 24);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "clepsydra_time_ripples") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const cA = bell * bell;
+    if (cA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const fy = floorY - 34;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Rhythmic falling luminous water drops
+      for (let d = 0; d < 2; d++) {
+        const dLoop = (((tSec * 0.95 + d * 0.5) % 1) + 1) % 1;
+        const dSin = Math.sin(dLoop * Math.PI);
+        const dy = fy - 240 + dLoop * 240;
+        ctx.fillStyle = `rgba(176, 248, 255, ${(dSin * dSin * cA * 0.85).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, dy, 4.2, 8.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Expanding concentric turquoise-gold water-clock ripples
+      for (let r = 0; r < 3; r++) {
+        const rLoop = (((tSec * 0.72 + r * 0.333) % 1) + 1) % 1;
+        const rSin = Math.sin(rLoop * Math.PI);
+        const rx = 26 + rLoop * 146;
+        const ry = 7 + rLoop * 32;
+        ctx.strokeStyle = `rgba(255, 242, 186, ${(rSin * rSin * cA * 0.62).toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, fy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "cedar_star_craft_sparks") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const kA = bell * bell;
+    if (kA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 175;
+      const r = 46 * (0.55 + 0.45 * kA);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Subtle luminous 8-point geometric Rub-el-Hizb craft blueprint halo
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = `rgba(255, 238, 168, ${(0.58 * kA).toFixed(3)})`;
+      ctx.lineWidth = 2.6;
+      for (let sq = 0; sq < 2; sq++) {
+        ctx.save();
+        ctx.rotate(sq * (Math.PI / 4) + tSec * 0.12);
+        ctx.strokeRect(-r, -r, r * 2, r * 2);
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Golden cedar-shaving sparks drifting outward with C∞ fade
+      for (let i = 0; i < 6; i++) {
+        const sLoop = (((tSec * 0.64 + i * 0.166) % 1) + 1) % 1;
+        const sSin = Math.sin(sLoop * Math.PI);
+        const ang = (i / 6) * Math.PI * 2 + 0.3;
+        const dist = 24 + sLoop * 112;
+        ctx.fillStyle = `rgba(255, 246, 198, ${(sSin * sSin * kA * 0.84).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, 2.8 + sSin * 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "mashrabiya_sunbeam_grid") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const mA = bell * bell;

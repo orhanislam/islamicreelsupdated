@@ -109,6 +109,14 @@ export const SalafiReelComposition: React.FC<{ edl: HerkRemotionEDL }> = ({ edl 
         />
       )}
 
+      {/* Pass 15: Subtle deterministic C∞ cinematic atmospheric vignette framing 3D+2D stage cleanly behind typography */}
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(ellipse 78% 72% at 50% 48%, transparent 56%, rgba(5, 8, 16, ${(0.28 + 0.04 * Math.sin(tSec * 0.9)).toFixed(3)}) 100%)`,
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Soft cinematic beat-boundary velvet bridge with subtle warm optical bloom (keeps title/subtitles crisp above) */}
       {beatBridgeAlpha > 0.005 && (
         <AbsoluteFill

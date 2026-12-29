@@ -689,6 +689,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "zamzam_ripple_caustic_iris" ||
     t === "minbar_geometric_lattice_curtain" ||
     t === "mihrab_crescent_sweep_veil" ||
+    t === "muqarnas_honeycomb_golden_bloom" ||
+    t === "clepsydra_water_ripple_iris" ||
+    t === "archway_lantern_curtain_reveal" ||
     t === "mashrabiya_sunbeam_prism_wipe" ||
     t === "sabil_water_veil_ripple_iris" ||
     t === "kufic_scroll_gold_unfurl_curtain"
@@ -4658,6 +4661,121 @@ export function compositeExtendedCinemaTransition(params: {
         ctx.moveTo(frontX, 0);
         ctx.quadraticCurveTo(frontX + arcBow, H * 0.48, frontX, H);
       }, rimA, 1.04);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "muqarnas_honeycomb_golden_bloom") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxW = W * 1.15;
+    const maxH = H * 1.24;
+    const halfW = e * maxW * 0.72;
+    const halfH = e * maxH * 0.68;
+    const traceMuqarnas = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh);
+      ctx.quadraticCurveTo(cx + hw * 0.72, cy - hh * 0.62, cx + hw, cy + hh * 0.12);
+      ctx.lineTo(cx + hw * 0.84, cy + hh);
+      ctx.lineTo(cx - hw * 0.84, cy + hh);
+      ctx.lineTo(cx - hw, cy + hh * 0.12);
+      ctx.quadraticCurveTo(cx - hw * 0.72, cy - hh * 0.62, cx, cy - hh);
+      ctx.closePath();
+    };
+    if (halfW > 1 && halfH > 1) {
+      ctx.save();
+      traceMuqarnas(halfW, halfH);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.72;
+    if (rimA > 0.01 && halfW > 8 && halfW < maxW * 0.71) {
+      strokeOpticalGoldRim(() => traceMuqarnas(halfW, halfH), rimA, 1.05);
+      strokeOpticalGoldRim(() => traceMuqarnas(halfW * 0.86, halfH * 0.86), rimA * 0.42, 0.72);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "clepsydra_water_ripple_iris") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.56, H * 0.58) * 1.18;
+    const r = e * maxR;
+    if (r > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.72;
+    if (rimA > 0.01 && r > 6 && r < maxR * 0.99) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      }, rimA, 1.04);
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(2, r * 0.84), 0, Math.PI * 2);
+      }, rimA * 0.46, 0.72);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "archway_lantern_curtain_reveal") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const halfOpen = e * (W * 0.56);
+    const cx = W * 0.5;
+    const traceCurtainOpening = (hw: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, 0);
+      ctx.lineTo(cx + hw, 0);
+      ctx.quadraticCurveTo(cx + hw + 44 * smoothBell(t), H * 0.5, cx + hw, H);
+      ctx.lineTo(cx - hw, H);
+      ctx.quadraticCurveTo(cx - hw - 44 * smoothBell(t), H * 0.5, cx - hw, 0);
+      ctx.closePath();
+    };
+    if (halfOpen > 1) {
+      ctx.save();
+      traceCurtainOpening(halfOpen);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.70;
+    if (rimA > 0.01 && halfOpen > 4) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx - halfOpen, 0);
+        ctx.quadraticCurveTo(cx - halfOpen - 44 * smoothBell(t), H * 0.5, cx - halfOpen, H);
+        ctx.moveTo(cx + halfOpen, 0);
+        ctx.quadraticCurveTo(cx + halfOpen + 44 * smoothBell(t), H * 0.5, cx + halfOpen, H);
+      }, rimA, 1.02);
     }
     if (t > 0.97) {
       ctx.save();

@@ -2009,7 +2009,11 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         : matched.sceneId === "scene_warm_home_hearth_mercy"
                           ? /(сабил|кожен.*мях|мях.*вода)/iu.test(cl.text)
                             ? "hang_sabil_water_skin"
-                            : /(подай.*земзем|двама.*земзем|сподел.*земзем)/iu.test(cl.text)
+                            : /(имарет|топла.*супа|черпак.*супа|нахрани.*гладн)/iu.test(cl.text)
+                            ? "serve_imaret_charity_bowl"
+                            : /(рамадан.*ифтар|трапез.*ифтар|поднос.*ифтар)/iu.test(cl.text)
+                              ? "prepare_iftar_lantern_table"
+                              : /(подай.*земзем|двама.*земзем|сподел.*земзем)/iu.test(cl.text)
                             ? "two_brothers_pass_zamzam_cup"
                             : /(налей.*земзем|меден.*бокал.*земзем|земзем.*ибрик)/iu.test(cl.text)
                               ? "pour_zamzam_copper_ewer_cup"
@@ -2043,7 +2047,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                                       ? "offer_sadaqah_generosity"
                                                       : "sit_by_hearth"
                           : matched.sceneId === "scene_compass_crossroads_path"
-                            ? /(астролаб|меридиан.*небосвод)/iu.test(cl.text)
+                            ? /(воден.*часовник|клепсидр|отмер.*време)/iu.test(cl.text)
+                              ? "calibrate_clepsydra_timepiece"
+                              : /(астролаб|меридиан.*небосвод)/iu.test(cl.text)
                               ? "engrave_astrolabe_meridian"
                               : /(кибл.*часовник|слънчев.*кибл|гномон)/iu.test(cl.text)
                                 ? "align_qibla_stone_dial"
@@ -2053,7 +2059,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                     ? "clear_path_waymarker"
                                     : "turn_at_crossroads"
                             : matched.sceneId === "scene_sanctuary_doors_opening"
-                              ? /(ниша.*зикр|мисбаха.*ниша)/iu.test(cl.text)
+                              ? /(кедр.*резб|геометр.*звезд|дърворезб.*храм)/iu.test(cl.text)
+                                ? "carve_geometric_cedar_rosette"
+                                : /(ниша.*зикр|мисбаха.*ниша)/iu.test(cl.text)
                                 ? "hang_misbaha_wall_niche"
                                 : /(прекрач.*порта|влиза.*храм|стъп.*праг)/iu.test(cl.text)
                                   ? "step_through_sanctuary_gate"

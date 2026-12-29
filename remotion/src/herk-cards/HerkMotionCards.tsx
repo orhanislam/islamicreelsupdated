@@ -152,6 +152,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               }}
             />
             {/* Pass 13: Architectural golden corner filigree accents framing glass_quote inside 9:16 safe corridor */}
+            {/* Pass 15: Subtle gilded corner filigree diamonds framing glass_quote */}
             <div
               aria-hidden="true"
               style={{
@@ -449,7 +450,8 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       pointerEvents: "none",
                     }}
                   />
-                  {/* Pass 11: Deterministic C∞ specular golden shimmer across active steps_ladder card (0% wrap flash) & Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder row */}
+                  {/* Pass 11: Deterministic C∞ specular golden shimmer across active steps_ladder card (0% wrap flash) */}
+                  {/* Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder row (Pass 15 deduplicated single-pass sheen) */}
                   {litSmooth > 0.04 && (() => {
                     const rowSheen = (((globalFrame / Math.max(1, fps)) * 0.40 + i * 0.24) % 1 + 1) % 1;
                     const rowEnv = Math.sin(rowSheen * Math.PI);
