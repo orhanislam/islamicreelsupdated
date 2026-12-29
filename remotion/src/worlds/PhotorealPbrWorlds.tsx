@@ -401,6 +401,38 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
           })}
         </group>
 
+        {/* Pass 12: Deterministic low-poly volumetric golden sanctuary light shafts + C∞ floor caustic shimmer */}
+        {!isStreet && (
+          <group>
+            {[-0.85, 0, 0.85].map((sx, sIdx) => (
+              <mesh
+                key={`pbr-ray-${sIdx}`}
+                position={[sx * 1.15, 2.15, -2.1]}
+                rotation={[0.24, 0, -sx * 0.22]}
+              >
+                <coneGeometry args={[0.68, 4.4, 8, 1, true]} />
+                <meshBasicMaterial
+                  color="#FDE68A"
+                  transparent
+                  opacity={0.055 + 0.02 * Math.sin(tSec * 1.55 + sIdx * 1.35)}
+                  side={THREE.DoubleSide}
+                  depthWrite={false}
+                />
+              </mesh>
+            ))}
+            {[0, 1].map((ci) => {
+              const loop = (((tSec * 0.20 + ci * 0.5) % 1) + 1) % 1;
+              const env = Math.sin(loop * Math.PI);
+              return (
+                <mesh key={`pbr-caustic-${ci}`} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, -0.3 - loop * 3.6]}>
+                  <planeGeometry args={[1.65, 0.32]} />
+                  <meshBasicMaterial color="#FFF6D2" transparent opacity={env * env * 0.16} depthWrite={false} />
+                </mesh>
+              );
+            })}
+          </group>
+        )}
+
         {/* Strict Salafi Halal Guardrail: PhotorealPbrWorldStage renders 100% pure inanimate 3D architecture/nature (ZERO 3D human/animal anatomy). Any permitted human storyteller is composited as a flat 2D faceless silhouette in SalafiReelComposition. */}
         {isSymbolicOnly && (
           <pointLight

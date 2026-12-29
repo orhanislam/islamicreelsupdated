@@ -217,9 +217,9 @@ const SceneContents: React.FC<{
               ))}
             </group>
 
-            {/* Flanking 3D Colonnade Pillars receding into depth + Pass 11 low-poly brass wall sconces */}
+            {/* Flanking 3D Colonnade Pillars receding into depth + Pass 11/Pass 12 glowing brass pillar sconces */}
             {[-3.2, -6.4, -9.6].map((z, idx) => {
-              const sconceGlow = 0.72 + 0.16 * Math.sin(tSec * 3.4 + idx * 1.3);
+              const sconceGlow = 0.85 + 0.15 * Math.sin(tSec * 2.8 + idx * 1.4);
               return (
                 <React.Fragment key={`col-${idx}`}>
                   <group position={[-4.2, -2.4, z]}>
@@ -237,12 +237,12 @@ const SceneContents: React.FC<{
                       <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
                     </mesh>
                     {/* Pass 11: Low-poly brass colonnade wall sconce lantern with C∞ warm flame breath */}
-                    <mesh position={[0.42, 3.25, 0]}>
-                      <cylinderGeometry args={[0.11, 0.08, 0.28, 6]} />
+                    <mesh position={[0.40, 3.25, 0]}>
+                      <cylinderGeometry args={[0.10, 0.07, 0.26, 6]} />
                       <meshStandardMaterial
                         color="#FFF5D4"
                         emissive={accentColor}
-                        emissiveIntensity={sconceGlow}
+                        emissiveIntensity={1.12 * sconceGlow}
                         roughness={0.2}
                       />
                     </mesh>
@@ -260,12 +260,12 @@ const SceneContents: React.FC<{
                       <boxGeometry args={[0.85, 0.28, 0.85]} />
                       <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
                     </mesh>
-                    <mesh position={[-0.42, 3.25, 0]}>
-                      <cylinderGeometry args={[0.11, 0.08, 0.28, 6]} />
+                    <mesh position={[-0.40, 3.25, 0]}>
+                      <cylinderGeometry args={[0.10, 0.07, 0.26, 6]} />
                       <meshStandardMaterial
                         color="#FFF5D4"
                         emissive={accentColor}
-                        emissiveIntensity={sconceGlow}
+                        emissiveIntensity={1.12 * sconceGlow}
                         roughness={0.2}
                       />
                     </mesh>

@@ -50,6 +50,9 @@ export type ActorBeatKind =
   | "place_mushaf_rahle"
   | "draw_well_water"
   | "pass_lantern_brother"
+  | "unroll_saff_runner_act"
+  | "pour_rosewater_mercy_act"
+  | "inscribe_kufic_wisdom_act"
   | "pour_rosewater_guest_act"
   | "engrave_astrolabe_act"
   | "hoist_beacon_staff_act"
@@ -91,6 +94,9 @@ export type StageEventKind =
   | "rahle_noor_pillars"
   | "wellspring_aqua_caustics"
   | "brotherhood_lantern_bridge"
+  | "saff_golden_alignment_lines"
+  | "rosewater_pearl_mist_bloom"
+  | "kufic_gold_spark_ribbons"
   | "rosewater_hospitality_mist"
   | "astrolabe_celestial_arcs"
   | "beacon_staff_halo_beams"
@@ -394,6 +400,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(подай.*фенер|братств|предава.*светлин|сподел.*фенер)/iu,
     actorKind: "pass_lantern_brother",
     stageKind: "brotherhood_lantern_bridge",
+    priority: 10,
+  },
+  {
+    re: /^(сафф|редиц.*намаз|джамаат|разгър.*килим|постел.*ред)/iu,
+    actorKind: "unroll_saff_runner_act",
+    stageKind: "saff_golden_alignment_lines",
+    priority: 10,
+  },
+  {
+    re: /^(розов.*вод|ибрик.*розов|благоухан.*вод|освеж.*двор)/iu,
+    actorKind: "pour_rosewater_mercy_act",
+    stageKind: "rosewater_pearl_mist_bloom",
+    priority: 10,
+  },
+  {
+    re: /^(куфи|гравир.*мед|калиграф.*плоч|изпис.*злат)/iu,
+    actorKind: "inscribe_kufic_wisdom_act",
+    stageKind: "kufic_gold_spark_ribbons",
     priority: 10,
   },
   {

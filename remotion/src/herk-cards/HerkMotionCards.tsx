@@ -315,6 +315,24 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       pointerEvents: "none",
                     }}
                   />
+                  {/* Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder row */}
+                  {litSmooth > 0.04 && (() => {
+                    const rowSheen = (((globalFrame / Math.max(1, fps)) * 0.40 + i * 0.24) % 1 + 1) % 1;
+                    const rowEnv = Math.sin(rowSheen * Math.PI);
+                    const rowX = -35 + rowSheen * 170;
+                    return (
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          position: "absolute",
+                          inset: 0,
+                          borderRadius: 18,
+                          pointerEvents: "none",
+                          background: `linear-gradient(112deg, transparent ${rowX - 18}%, rgba(255,250,224,${(0.16 * rowEnv * rowEnv * litSmooth).toFixed(3)}) ${rowX}%, transparent ${rowX + 18}%)`,
+                        }}
+                      />
+                    );
+                  })()}
                   <div
                     aria-hidden="true"
                     style={{

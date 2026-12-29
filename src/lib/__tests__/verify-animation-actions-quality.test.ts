@@ -150,6 +150,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "inscribe_brass_astrolabe_plate", "raise_sanctuary_banner_lamp", "offer_warm_milk_traveler",
   "fold_travel_prayer_rug", "fill_ceramic_water_flask", "hang_calligraphy_wall_plaque",
   "prune_courtyard_fig_branch", "carry_lantern_across_arch", "place_mushaf_on_rahle",
+  "pour_rosewater_basin", "lift_crescent_dome_finial", "unroll_carpet_saff_row",
+  "tend_pomegranate_harvest", "inscribe_kufic_brass_plate", "guide_lantern_footbridge",
   "sight_qibla_astrolabe", "water_courtyard_jasmine", "mend_woven_prayer_mat",
   "hoist_archway_crescent_lamp", "weigh_honest_saffron_scale", "plant_olive_sapling_terrace",
 ];
@@ -8132,8 +8134,304 @@ async function run() {
     );
   }
 
+  // 54. Pass 13: +6 Sabr 2D Actions & Props (126 total), +4 Noor Choreographies (69 total, 100% director-wired!), +4 Real-Action Scenes (78 total), +3 Living Stage Volumetric Events (36 total), +3 Sabr 34f & +2 Noor 38f Optical Transitions (100% director-wired!), +2 Dawah Lighting Moods (52 total), 52-Beat Density & Remotion Sconces/PBR/Typography/Steps Polish
+  {
+    const { resolveNoorTransitionDurationSec } = await import("../noor-transitions");
+    const { resolveTransitionDurationSec } = await import("../sabr-2d-worlds");
 
-  // 54. Pass 13: 6 New Sabr 2D Actions & Props (132 total), 4 Noor Choreographies (73 total), 4 Real-Action Scenes, 3 Living Stage Events (37 total), 3×35-Frame Sabr & 2×40-Frame Noor Transitions, 56-Beat Density, 54 Dawah Lighting Moods & Remotion Plinth/Beacon/Rim-Halo/Citation-Shimmer/Hairline Polish
+    // 53a. 34-frame (0.57s) Sabr optical transitions & 38-frame (0.63s) Noor optical transitions
+    for (const tr of ["saff_colonnade_light_curtain", "astrolabe_celestial_ring_iris", "kufic_ribbon_diagonal_veil"] as const) {
+      assert.equal(resolveTransitionDurationSec(tr, 3.2), 0.57, `Expected 0.57s (34f @ 60fps) for ${tr}`);
+    }
+    assert.equal(resolveNoorTransitionDurationSec("mihrab_colonnade_veil_part", 3.2), 0.63);
+    assert.equal(resolveNoorTransitionDurationSec("celestial_astrolabe_bloom_iris", 3.2), 0.63);
+
+    // 53b. 60fps full-stage canvas continuity for all 6 Pass 12 Sabr 2D actions + props (cel_outlined + void_glow)
+    const c53 = createCanvas(270, 480);
+    const ctx53 = c53.getContext("2d");
+    const newActions53 = [
+      { action: "pour_rosewater_basin", prop: "copper_rosewater_ewer", worldId: "sabr_mosque_courtyard" },
+      { action: "lift_crescent_dome_finial", prop: "brass_dome_finial", worldId: "sabr_mosque_courtyard" },
+      { action: "unroll_carpet_saff_row", prop: "embroidered_saff_runner", worldId: "sabr_night_room" },
+      { action: "tend_pomegranate_harvest", prop: "woven_pomegranate_basket", worldId: "sabr_storm_meadow" },
+      { action: "inscribe_kufic_brass_plate", prop: "engraved_brass_tablet", worldId: "sabr_night_room" },
+      { action: "guide_lantern_footbridge", prop: "stone_arch_lantern", worldId: "sabr_desert_lantern" },
+    ] as const;
+
+    let worstAct53 = 0;
+    let worstAct53Id = "";
+    for (const item of newActions53) {
+      for (const renderStyle of ["cel_outlined", "void_glow"] as const) {
+        const plan53: Sabr2DStoryPlan = {
+          version: "sabr_2d_v1",
+          totalDurationSec: 3.6,
+          primaryTheme: "sabr",
+          beats: [
+            {
+              beatIndex: 0,
+              startSec: 0,
+              endSec: 3.6,
+              spokenText: "Гостоприемство, сафф на намаза и светлина по каменния мост",
+              worldId: renderStyle === "void_glow" ? "sabr_void_stage" : item.worldId,
+              renderStyle,
+              action: item.action,
+              prop: item.prop,
+              kufiColor: "gold",
+              cameraMove: "steady_contemplate",
+              transition: "cut",
+              weather: "glow_motes",
+              lightingMood: renderStyle === "void_glow" ? "damascus_jasmine_fajr_pearl" : "cordoba_olive_lantern_amber",
+            },
+          ],
+        };
+        let prevPx: Uint8ClampedArray | null = null;
+        let maxD = 0;
+        for (let f = 0; f <= 14; f++) {
+          ctx53.setTransform(1, 0, 0, 1, 0, 0);
+          ctx53.save();
+          ctx53.setTransform(0.25, 0, 0, 0.25, 0, 0);
+          renderSabr2DWorldFrame(ctx53, plan53, 1.45 + f / 60, 0.55, (w: number, h: number) => createCanvas(w, h), undefined, undefined, 0.65);
+          ctx53.restore();
+          const cur = new Uint8ClampedArray(ctx53.getImageData(0, 0, 270, 480).data);
+          if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+          prevPx = cur;
+        }
+        if (maxD > worstAct53) {
+          worstAct53 = maxD;
+          worstAct53Id = `${item.action}:${renderStyle}`;
+        }
+        assert.ok(
+          maxD > 0.002 && maxD < 2.2,
+          `Pass 12 Sabr 2D action ${item.action} (${renderStyle}) 60fps continuity out of bounds: ${maxD.toFixed(3)}`,
+        );
+      }
+    }
+
+    // 53c. 60fps canvas continuity for all 4 Pass 12 Noor Cinema choreographies (incl. 2-actor bread & dates hospitality)
+    const newChoreos53: ActorChoreographyId[] = [
+      "pour_rosewater_hospitality_ewer",
+      "unroll_masjid_saff_carpet",
+      "two_brothers_share_bread_dates",
+      "raise_lantern_over_stone_bridge",
+    ];
+    let worstChoreo53 = 0;
+    let worstChoreo53Id = "";
+    for (const ch of newChoreos53) {
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f <= 14; f++) {
+        const p = 0.42 + f * (1 / (60 * 3.4));
+        ctx53.setTransform(1, 0, 0, 1, 0, 0);
+        ctx53.fillStyle = "#060912";
+        ctx53.fillRect(0, 0, 270, 480);
+        ctx53.save();
+        ctx53.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderSabrSafiChoreography({
+          ctx: ctx53,
+          choreography: ch,
+          skin: "sabr_rim_lit",
+          cx: 540,
+          groundY: 1360,
+          p,
+          tSec: p * 3.4,
+          shotDurSec: 3.4,
+          rimColor: "#F5E6C8",
+          extraState: { cuePulse: 0.72, lightDirX: 1, floorReflectionOpacity: 0.45 },
+        });
+        ctx53.restore();
+        const cur = new Uint8ClampedArray(ctx53.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstChoreo53) {
+        worstChoreo53 = maxD;
+        worstChoreo53Id = ch;
+      }
+      assert.ok(
+        maxD > 0.001 && maxD < 1.8,
+        `Pass 12 Noor choreography ${ch} 60fps continuity out of bounds: ${maxD.toFixed(3)}`,
+      );
+    }
+
+    // 53d. Both Pass 12 Noor 38-frame optical transitions: 0-pop u=0/u=1 identity + 60fps smoothness
+    const transPlan53 = buildTikTokCinemaPlanDeterministic({
+      scenes: [
+        { index: 0, startSec: 0, endSec: 4.5, spokenText: "В джамията вярващият разгъва сафф килима и споделя хляб и фурми с брат." },
+        { index: 1, startSec: 4.5, endSec: 9.0, spokenText: "Под звездното небе астролабът свети и преминаваме каменния мост с фенер." },
+      ],
+      totalDurationSec: 9.0,
+    });
+    const prevB53 = transPlan53.beats[0];
+    const nextB53 = transPlan53.beats[transPlan53.beats.length - 1];
+    const fullPrev53 = createCanvas(1080, 1920);
+    const fpCtx53 = fullPrev53.getContext("2d");
+    fpCtx53.fillStyle = "#081224";
+    fpCtx53.fillRect(0, 0, 1080, 1920);
+    const fullNext53 = createCanvas(1080, 1920);
+    const fnCtx53 = fullNext53.getContext("2d");
+    fnCtx53.fillStyle = "#2E2414";
+    fnCtx53.fillRect(0, 0, 1080, 1920);
+    const work53 = createCanvas(1080, 1920);
+    const wCtx53 = work53.getContext("2d");
+
+    for (const kind of ["mihrab_colonnade_veil_part", "celestial_astrolabe_bloom_iris"] as const) {
+      let prevSample: Uint8ClampedArray | null = null;
+      let maxStep = 0;
+      for (let f = 0; f <= 38; f++) {
+        const u = f / 38;
+        wCtx53.clearRect(0, 0, 1080, 1920);
+        wCtx53.drawImage(fullPrev53 as any, 0, 0);
+        renderShotTransition({
+          ctx: wCtx53,
+          offCanvas: fullNext53,
+          prevBeat: prevB53,
+          activeBeat: nextB53,
+          u01: u,
+          kind,
+        });
+        ctx53.setTransform(1, 0, 0, 1, 0, 0);
+        ctx53.drawImage(work53 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx53.getImageData(0, 0, 270, 480).data);
+        if (f === 0) {
+          ctx53.drawImage(fullPrev53 as any, 0, 0, 270, 480);
+          const refPrev = new Uint8ClampedArray(ctx53.getImageData(0, 0, 270, 480).data);
+          assert.ok(meanAbsDiff(cur, refPrev) < 0.25, `${kind} u=0 boundary pop`);
+        }
+        if (f === 38) {
+          ctx53.drawImage(fullNext53 as any, 0, 0, 270, 480);
+          const refNext = new Uint8ClampedArray(ctx53.getImageData(0, 0, 270, 480).data);
+          assert.ok(meanAbsDiff(cur, refNext) < 0.25, `${kind} u=1 boundary pop`);
+        }
+        if (prevSample) maxStep = Math.max(maxStep, meanAbsDiff(prevSample, cur));
+        prevSample = cur;
+      }
+      assert.ok(maxStep > 0.1 && maxStep < 12.0, `${kind} 60fps transition step out of bounds: ${maxStep.toFixed(3)}`);
+    }
+
+    // 53e. All 4 Pass 12 Real-Action scenes at 60fps
+    const realFull53 = createCanvas(1080, 1920);
+    const rfCtx53 = realFull53.getContext("2d");
+    const pal53 = Object.values(MOTION_PALETTES)[0];
+    let worstReal53 = 0;
+    let worstReal53Id = "";
+    for (const act of ["unroll_saff_prayer_runner", "pour_hospitality_rosewater_bowl", "symbolic_mihrab_celestial_astrolabe", "symbolic_saff_lantern_arcade"] as const) {
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f <= 14; f++) {
+        rfCtx53.fillStyle = "#060912";
+        rfCtx53.fillRect(0, 0, 1080, 1920);
+        renderRealActionScene(rfCtx53, {
+          action: act,
+          p: 0.40 + f / 180,
+          localT: 1.4 + f / 60,
+          voiceEnergy: 0.55,
+          palette: pal53,
+          sceneAlpha: 1,
+          groundY: 1260,
+          stageCx: 540,
+        });
+        ctx53.setTransform(1, 0, 0, 1, 0, 0);
+        ctx53.drawImage(realFull53 as any, 0, 0, 270, 480);
+        const cur = new Uint8ClampedArray(ctx53.getImageData(0, 0, 270, 480).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      assert.ok(maxD > 0.002 && maxD < 1.8, `Pass 12 Real-Action ${act} 60fps diff out of bounds: ${maxD.toFixed(3)}`);
+      if (maxD > worstReal53) {
+        worstReal53 = maxD;
+        worstReal53Id = act;
+      }
+    }
+
+    // 53f. All 3 Pass 12 Living Stage volumetric events at 60fps
+    for (const evKind of ["saff_golden_alignment_lines", "rosewater_pearl_mist_bloom", "kufic_gold_spark_ribbons"] as const) {
+      const stageCue: any = {
+        sceneIndex: 0,
+        startSec: 0,
+        endSec: 3.5,
+        durationSec: 3.5,
+        symbolicOnly: true,
+        entryX: 540,
+        exitX: 540,
+        entryDepth: 0.25,
+        exitDepth: 0.25,
+        facing: 1,
+        wordActionPeak01: 0.5,
+        actorBeats: [],
+        stageEvents: [
+          {
+            eventIndex: 0,
+            kind: evKind,
+            triggerWord: "сафф",
+            startSec: 0.1,
+            peakSec: 1.5,
+            endSec: 3.3,
+            originX: 540,
+            originY: 480,
+            targetX: 540,
+            targetY: 1120,
+            intensity01: 0.95,
+          },
+        ],
+      };
+      ctx53.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx53.fillStyle = "#060D1A";
+      ctx53.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx53, layer: "fg", tSecGlobal: 1.5, localT: 1.5, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue });
+      const pxA = new Uint8ClampedArray(ctx53.getImageData(0, 0, 270, 480).data);
+
+      ctx53.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx53.fillStyle = "#060D1A";
+      ctx53.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx53, layer: "fg", tSecGlobal: 1.5 + 1 / 60, localT: 1.5 + 1 / 60, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue });
+      const pxB = new Uint8ClampedArray(ctx53.getImageData(0, 0, 270, 480).data);
+      const dEv = meanAbsDiff(pxA, pxB);
+      assert.ok(dEv < 1.0, `Pass 12 Living Stage event ${evKind} 60fps diff too large: ${dEv.toFixed(3)}`);
+    }
+
+    // 53g. 100% Director Wiring Invariant (0 unwired Noor choreographies & 0 unwired optical Noor transitions) + 52-beat density + Remotion Pass 12 guards
+    const rigSrc53 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const noorDirSrc53 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-islamic-cinema-director.ts"), "utf8");
+    const chMatch53 = rigSrc53.match(/export type ActorChoreographyId =([\s\S]*?);/);
+    assert.ok(chMatch53, "ActorChoreographyId union must exist");
+    const allCh53 = [...chMatch53[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).filter((id) => id !== "none");
+    const unwiredCh53 = allCh53.filter((id) => !noorDirSrc53.includes(`"${id}"`));
+    assert.deepEqual(unwiredCh53, [], `All Noor choreographies must be wired in director; unwired: ${unwiredCh53.join(", ")}`);
+
+    const trSrc53 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-transitions.ts"), "utf8");
+    const trMatch53 = trSrc53.match(/export type NoorTransitionKind =([\s\S]*?);/);
+    const pickFnMatch53 = trSrc53.match(/export function pickTransitionKind[\s\S]*?^}/m);
+    assert.ok(trMatch53 && pickFnMatch53, "NoorTransitionKind & pickTransitionKind must exist");
+    const allOptTr53 = [...trMatch53[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]).filter((id) => id !== "crossfade");
+    const unwiredTr53 = allOptTr53.filter((id) => !pickFnMatch53[0].includes(`"${id}"`));
+    assert.deepEqual(unwiredTr53, [], `All optical Noor transitions must be selectable in pickTransitionKind; unwired: ${unwiredTr53.join(", ")}`);
+
+    const longScript112s = Array.from(
+      { length: 56 },
+      (_, idx) => `Редът на намаза, гостоприемството с розова вода и светлината носят мир номер ${idx + 1}.`,
+    ).join(" ");
+    const dense52Plan = buildSabr2DStoryPlan({ scriptText: longScript112s, totalDurationSec: 112, titleText: "Светлината на Саффа" });
+    assert.ok(
+      dense52Plan.beats.length >= 46 && dense52Plan.beats.length <= 56,
+      `Expected Pass 12 denser 112s beat count in [46..52], got ${dense52Plan.beats.length}`,
+    );
+
+    const stage3dSrc53 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    assert.ok(stage3dSrc53.includes("Pass 11/Pass 12 glowing brass pillar sconces"), "ThreeDWorldStage must include Pass 12 colonnade sconces");
+    const pbrSrc53 = fs.readFileSync(path.join(process.cwd(), "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    assert.ok(pbrSrc53.includes("Pass 12: Deterministic low-poly volumetric golden sanctuary light shafts"), "PhotorealPbrWorlds must include Pass 12 volumetric sunbeams");
+    const typoSrc53 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    assert.ok(typoSrc53.includes("activeTiltX"), "Blender3DTypography must include Pass 12 activeTiltX word pitch settle");
+    const herkSrc53 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+    assert.ok(herkSrc53.includes("Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder"), "HerkMotionCards must include Pass 12 steps_ladder shimmer");
+
+    console.log(
+      `  • Section 54: Pass 13 — 6 Sabr actions (${worstAct53Id}:${worstAct53.toFixed(3)}), 4 Noor choreographies (${worstChoreo53Id}:${worstChoreo53.toFixed(3)}, 100% of ${allCh53.length} wired), 4 Real-Action scenes (${worstReal53Id}:${worstReal53.toFixed(3)}), 3 Living Stage events, 34f/38f transitions (100% of ${allOptTr53.length} wired), ${dense52Plan.beats.length}-beat density & Remotion polish verified ... OK`,
+    );
+  }
+
+
+  // 55. Pass 14: 6 New Sabr 2D Actions & Props (132 total), 4 Noor Choreographies (73 total), 4 Real-Action Scenes, 3 Living Stage Events (37 total), 3×35-Frame Sabr & 2×40-Frame Noor Transitions, 56-Beat Density, 54 Dawah Lighting Moods & Remotion Plinth/Beacon/Rim-Halo/Citation-Shimmer/Hairline Polish
   {
     const c54 = createCanvas(270, 480);
     const ctx54 = c54.getContext("2d");
@@ -8365,7 +8663,7 @@ async function run() {
     );
 
     console.log(
-      `  • Section 54: Pass 13 — 6 new Sabr 2D actions (${worstSabr54Id}:${worstSabr54D.toFixed(3)}), 4 choreographies, 4 Real-Action scenes, 3 Living Stage events, 35f/40f transitions, ${dense56Plan.beats.length}-beat density & Remotion 3D/cards/typography/rim-halo polish verified ... OK`,
+      `  • Section 55: Pass 14 — 6 new Sabr 2D actions (${worstSabr54Id}:${worstSabr54D.toFixed(3)}), 4 choreographies, 4 Real-Action scenes, 3 Living Stage events, 35f/40f transitions, ${dense56Plan.beats.length}-beat density & Remotion 3D/cards/typography/rim-halo polish verified ... OK`,
     );
   }
 

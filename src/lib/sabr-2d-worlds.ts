@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "crescent_eclipse_veil_dissolve" ||
     transition === "minaret_vertical_dawn_curtain"
   ) {
-    base = 0.58; // 35 intermediate frames @ 60fps for Pass 13 optical zellige, crescent eclipse & minaret dawn transitions
+    base = 0.58; // 35 intermediate frames @ 60fps for Pass 14 optical zellige, crescent eclipse & minaret dawn transitions
+  } else if (
+    transition === "saff_colonnade_light_curtain" ||
+    transition === "astrolabe_celestial_ring_iris" ||
+    transition === "kufic_ribbon_diagonal_veil"
+  ) {
+    base = 0.57; // 34 intermediate frames @ 60fps for Pass 13 optical colonnade curtain, astrolabe iris & kufic ribbon veil
   } else if (
     transition === "zellige_mosaic_diamond_iris" ||
     transition === "minaret_vertical_dawn_part" ||

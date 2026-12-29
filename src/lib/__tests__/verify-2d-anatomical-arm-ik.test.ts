@@ -265,6 +265,12 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "brace_mountain_staff_wind",
   "offer_date_bowl_guest",
   "mark_qibla_stone_sundial",
+  "pour_rosewater_basin",
+  "lift_crescent_dome_finial",
+  "unroll_carpet_saff_row",
+  "tend_pomegranate_harvest",
+  "inscribe_kufic_brass_plate",
+  "guide_lantern_footbridge",
   "hang_prayer_beads_niche",
   "pour_rosewater_guest_hands",
   "trim_courtyard_pomegranate_bough",
@@ -279,7 +285,7 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "plant_olive_sapling_terrace",
 ];
 
-// 1. All 114 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry
+// 1. All 126 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry
 for (const action of ALL_SABR_ACTIONS) {
   for (const beat of [0.1, 0.5, 0.85]) {
     const sk = solveSabr2DStickmanSkeleton({
