@@ -153,7 +153,7 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* Pass 13: Low-poly inlaid octagonal brass floor medallions along central marble walkway (SwiftShader-fast depth cadence) */}
+        {/* Pass 13: Low-poly inlaid octagonal brass floor medallions along central marble walkway (SwiftShader-fast depth cadence) | Pass 15: Low-poly inlaid octagonal golden sanctuary medallions */}
         {[-3.0, -6.0, -9.0].map((mz, mi) => {
           const mBreath = 0.5 + 0.5 * Math.sin(tSec * 1.65 - mi * 0.9);
           return (

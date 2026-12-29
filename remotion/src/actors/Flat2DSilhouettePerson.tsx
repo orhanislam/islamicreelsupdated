@@ -1047,7 +1047,7 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           const shadowRy2 = 13 + dropNorm2 * 6;
           return (
             <g>
-              {/* Pass 15: Chest-coupled backlight atmospheric rim halo for crisp secondary 2D-in-3D separation */}
+              {/* Pass 15: Chest-coupled backlight atmospheric rim halo for crisp secondary 2D-in-3D separation | Pass 15: Balanced chest-coupled backlight atmospheric rim halo for secondary 2D silhouette */}
               {skSecond && (
                 <ellipse
                   cx={skSecond.chest.x}

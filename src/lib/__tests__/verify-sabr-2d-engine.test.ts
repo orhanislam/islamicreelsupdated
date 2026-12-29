@@ -931,11 +931,14 @@ async function main() {
             "mihrab_brass_filigree_iris",
             "pool_ripple_concentric_dissolve",
             "compass_arc_geometric_wipe",
+            "muqarnas_starburst_aperture",
+            "shadirvan_ripple_curtain_dissolve",
+            "cedar_lattice_shutter_reveal",
             "zamzam_ripple_caustic_iris",
             "minbar_geometric_lattice_curtain",
             "mihrab_crescent_sweep_veil",
           ] as const
-        )[idx % 87],
+        )[idx % 90],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];
