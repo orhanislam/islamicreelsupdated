@@ -667,34 +667,75 @@ export function drawBreakingGoldChainRing(
   }
   ctx.restore();
 
-  const drawGoldLink = (lx: number, ly: number, ang: number, alpha = 1) => {
+  const drawGoldLink = (lx: number, ly: number, ang: number, alpha = 1, depthShade = 1) => {
     if (alpha <= 0.02) return;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(lx, ly);
     ctx.rotate(ang);
-    ctx.shadowColor = "rgba(245, 199, 107, 0.35)";
-    ctx.shadowBlur = 10;
+
+    // 1. Deep bronze underside shadow bevel for genuine 3D metallic thickness
+    ctx.strokeStyle = depthShade > 0.5 ? "#5A380E" : "#3E2608";
+    ctx.lineWidth = 14.5;
+    ctx.beginPath();
+    ctx.roundRect(-27, -9.5, 54, 22, 11);
+    ctx.stroke();
+
+    // 2. Sculpted brushed-gold metallic link body
     ctx.strokeStyle = createBrushedGoldGradient(ctx, -30, -14, 30, 14);
-    ctx.lineWidth = 11.5;
+    ctx.lineWidth = 10.5;
     ctx.beginPath();
     ctx.roundRect(-27, -11, 54, 22, 11);
     ctx.stroke();
-    ctx.strokeStyle = "#FFFBE6";
-    ctx.lineWidth = 2.1;
+
+    // 3. Inner recessed dark groove for tubular torus illusion
+    ctx.strokeStyle = "rgba(88, 52, 12, 0.55)";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.roundRect(-24.5, -8.5, 49, 17, 8.5);
+    ctx.stroke();
+
+    // 4. Crisp top-lit champagne specular highlight rim
+    ctx.strokeStyle = depthShade > 0.5 ? "rgba(255, 253, 232, 0.92)" : "rgba(255, 244, 198, 0.62)";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.roundRect(-27, -12, 54, 21, 10.5);
     ctx.stroke();
     ctx.restore();
   };
 
-  // Stationary unbroken bottom/side links (indices 2..14)
+  // Stationary unbroken bottom/side links (indices 2..14) with alternating interlocking depth shading
   for (let i = 2; i <= 14; i++) {
     const a = -Math.PI / 2 + (i / total) * Math.PI * 2;
-    drawGoldLink(cx + Math.cos(a) * ringR, cy + Math.sin(a) * ringR, a + Math.PI / 2, 1);
+    drawGoldLink(cx + Math.cos(a) * ringR, cy + Math.sin(a) * ringR, a + Math.PI / 2, 1, i % 2);
   }
 
   // `matter-js` snapping crown links (0, 1, 15) offset relative to `(cx, cy)`
-  for (const sl of sample.snappedLinks) {
-    drawGoldLink(cx + (sl.x - 540), cy + (sl.y - 860), sl.angle, sl.alpha);
+  for (let idx = 0; idx < sample.snappedLinks.length; idx++) {
+    const sl = sample.snappedLinks[idx];
+    drawGoldLink(cx + (sl.x - 540), cy + (sl.y - 860), sl.angle, sl.alpha, idx % 2);
+  }
+
+  // Radiating micro-sparkle golden fracture embers bursting from the breaking crown
+  if (sample.burst > 0.04) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let sp = 0; sp < 14; sp++) {
+      const spU = (((tSec * 0.85 + sp * 0.13) % 1) + 1) % 1;
+      const spAng = -Math.PI * 0.92 + (sp / 13) * Math.PI * 0.84 + Math.sin(sp * 3.1) * 0.16;
+      const spDist = 26 + spU * (115 + (sp % 3) * 38) * (0.7 + sample.burst * 0.6);
+      const sx = bx + Math.cos(spAng) * spDist;
+      const sy = by + Math.sin(spAng) * spDist + spU * spU * 42;
+      const env = Math.sin(spU * Math.PI);
+      const sa = env * env * Math.min(1, sample.burst * 1.15) * 0.88;
+      if (sa <= 0.02) continue;
+      const sr = (1.6 + (sp % 3) * 0.9) * env;
+      ctx.fillStyle = `rgba(255, 248, 206, ${sa.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 }
 
@@ -720,37 +761,178 @@ export function drawNumberedOrbsArc(
   // Draw optional golden target object on mist floor (`grave` mound & headstone OR open illuminated Mushaf)
   if (targetMode === "grave") {
     ctx.save();
-    ctx.shadowColor = "rgba(247, 215, 130, 0.45)";
-    ctx.shadowBlur = 22;
-    ctx.fillStyle = createBrushedGoldGradient(ctx, cx - 120, targetY - 60, cx + 120, targetY + 20);
-    // Headstone stele
+    // Soft grounded shadow & golden blessing halo
+    const gSh = ctx.createRadialGradient(cx + 8, targetY + 8, 12, cx + 8, targetY + 8, 175);
+    gSh.addColorStop(0, "rgba(0, 0, 0, 0.62)");
+    gSh.addColorStop(0.65, "rgba(0, 0, 0, 0.22)");
+    gSh.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = gSh;
     ctx.beginPath();
-    ctx.roundRect(cx - 115, targetY - 78, 34, 90, [16, 16, 4, 4]);
+    ctx.ellipse(cx + 8, targetY + 8, 170, 26, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Rounded grave mound
+
+    // Sculpted arched limestone-gold headstone stele with recessed inner arch panel
+    const steleG = ctx.createLinearGradient(cx - 118, targetY - 84, cx - 78, targetY + 12);
+    steleG.addColorStop(0, "#FCE29E");
+    steleG.addColorStop(0.45, "#C9963B");
+    steleG.addColorStop(1, "#6C4A19");
+    ctx.fillStyle = steleG;
     ctx.beginPath();
-    ctx.ellipse(cx + 15, targetY + 4, 128, 34, 0, Math.PI, 0);
+    ctx.roundRect(cx - 116, targetY - 82, 36, 94, [18, 18, 4, 4]);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 249, 224, 0.72)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(74, 46, 14, 0.45)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(cx - 110, targetY - 74, 24, 72, [12, 12, 3, 3]);
+    ctx.stroke();
+
+    // Sculpted layered grave mound catching soft spotlight from above
+    const moundG = ctx.createRadialGradient(cx + 15, targetY - 22, 10, cx + 15, targetY + 10, 142);
+    moundG.addColorStop(0, "#FCE5A6");
+    moundG.addColorStop(0.5, "#BA8834");
+    moundG.addColorStop(1, "#5C3D14");
+    ctx.fillStyle = moundG;
+    ctx.beginPath();
+    ctx.ellipse(cx + 15, targetY + 4, 130, 35, 0, Math.PI, 0);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = "rgba(255, 246, 206, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx + 15, targetY + 4, 130, 35, 0, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
     ctx.restore();
   } else if (targetMode === "mushaf") {
     ctx.save();
     ctx.translate(cx, targetY - 12);
-    ctx.shadowColor = "rgba(255, 240, 185, 0.6)";
-    ctx.shadowBlur = 26;
-    ctx.fillStyle = createBrushedGoldGradient(ctx, -125, -45, 125, 25);
+
+    // Upward soft golden blessing glow radiating from the open pages
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const mBreath = 0.85 + 0.15 * Math.sin(tSec * 2.1);
+    const mGlow = ctx.createRadialGradient(0, -34, 12, 0, -48, 215);
+    mGlow.addColorStop(0, `rgba(255, 248, 214, ${(0.42 * mBreath).toFixed(3)})`);
+    mGlow.addColorStop(0.45, `rgba(245, 199, 107, ${(0.18 * mBreath).toFixed(3)})`);
+    mGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = mGlow;
+    ctx.fillRect(-215, -260, 430, 340);
+    ctx.restore();
+
+    // Grounded contact shadow on mist floor
+    const mSh = ctx.createRadialGradient(0, 16, 12, 0, 16, 165);
+    mSh.addColorStop(0, "rgba(0, 0, 0, 0.72)");
+    mSh.addColorStop(0.65, "rgba(0, 0, 0, 0.25)");
+    mSh.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = mSh;
     ctx.beginPath();
-    ctx.moveTo(0, 8);
-    ctx.quadraticCurveTo(-65, -20, -135, -14);
-    ctx.lineTo(-118, -74);
-    ctx.quadraticCurveTo(-58, -78, 0, -48);
-    ctx.quadraticCurveTo(58, -78, 118, -74);
-    ctx.lineTo(135, -14);
-    ctx.quadraticCurveTo(65, -20, 0, 8);
+    ctx.ellipse(0, 16, 160, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rich embossed leather & brushed-gold outer book cover
+    ctx.fillStyle = "#3E2212";
+    ctx.strokeStyle = "#E5B454";
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 14);
+    ctx.quadraticCurveTo(-72, -12, -148, -6);
+    ctx.lineTo(-128, -72);
+    ctx.quadraticCurveTo(-62, -76, 0, -44);
+    ctx.quadraticCurveTo(62, -76, 128, -72);
+    ctx.lineTo(148, -6);
+    ctx.quadraticCurveTo(72, -12, 0, 14);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+
+    // Layered fanned parchment page stack thickness beneath top pages
+    ctx.fillStyle = "#D4BC88";
+    ctx.beginPath();
+    ctx.moveTo(0, 9);
+    ctx.quadraticCurveTo(-68, -16, -140, -10);
+    ctx.lineTo(-136, -16);
+    ctx.quadraticCurveTo(-68, -22, 0, 4);
+    ctx.quadraticCurveTo(68, -22, 136, -16);
+    ctx.lineTo(140, -10);
+    ctx.quadraticCurveTo(68, -16, 0, 9);
+    ctx.closePath();
+    ctx.fill();
+
+    // Left & right illuminated ivory-gold open pages with spine valley crease shading
+    for (const dir of [-1, 1] as const) {
+      const pageG = ctx.createLinearGradient(0, -40, dir * 136, -40);
+      pageG.addColorStop(0, "#B89352");
+      pageG.addColorStop(0.14, "#F5E4B8");
+      pageG.addColorStop(0.55, "#FFF9E6");
+      pageG.addColorStop(1, "#E8CE90");
+      ctx.fillStyle = pageG;
+      ctx.beginPath();
+      ctx.moveTo(0, 4);
+      ctx.quadraticCurveTo(dir * 66, -24, dir * 136, -16);
+      ctx.lineTo(dir * 120, -76);
+      ctx.quadraticCurveTo(dir * 58, -80, 0, -48);
+      ctx.closePath();
+      ctx.fill();
+
+      // Delicate golden illuminated frame border & abstract calligraphic lines
+      ctx.strokeStyle = "rgba(184, 134, 42, 0.52)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(dir * 14, -8);
+      ctx.quadraticCurveTo(dir * 66, -26, dir * 122, -21);
+      ctx.lineTo(dir * 109, -68);
+      ctx.quadraticCurveTo(dir * 58, -71, dir * 14, -46);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(122, 82, 26, 0.34)";
+      ctx.lineWidth = 1.5;
+      for (let ln = 0; ln < 4; ln++) {
+        const ly = -56 + ln * 10;
+        const inset = ln * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(dir * (24 + inset), ly + 8);
+        ctx.quadraticCurveTo(dir * 66, ly - 5, dir * (104 - inset), ly + 4);
+        ctx.stroke();
+      }
+    }
+
+    // Center spine shadow valley
+    const spineG = ctx.createLinearGradient(-12, -30, 12, -30);
+    spineG.addColorStop(0, "rgba(0,0,0,0)");
+    spineG.addColorStop(0.5, "rgba(62, 34, 18, 0.42)");
+    spineG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = spineG;
+    ctx.fillRect(-12, -52, 24, 58);
+
+    // Subtle bookmark silk ribbon draping over bottom spine
+    ctx.strokeStyle = "#D49B38";
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, 4);
+    ctx.quadraticCurveTo(8, 16, 16, 22);
+    ctx.stroke();
     ctx.restore();
   }
+
+  // Soft curved golden constellation arc delicately connecting the numbered orbs
+  ctx.save();
+  ctx.strokeStyle = `rgba(245, 199, 107, ${(0.22 * clamp01(p * 1.4)).toFixed(3)})`;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let s = 0; s <= 24; s++) {
+    const af = (s / 24 - 0.5) * 2;
+    const ax = cx + af * arcRadiusX;
+    const ay = arcBaseY + Math.pow(af, 2) * arcArchLift;
+    if (s === 0) ctx.moveTo(ax, ay);
+    else ctx.lineTo(ax, ay);
+  }
+  ctx.stroke();
+  ctx.restore();
 
   // Symmetrical arc of N numbered golden orbs + animated dotted stream beams!
   for (let i = 0; i < count; i++) {
@@ -775,26 +957,47 @@ export function drawNumberedOrbsArc(
       ctx.fill();
     }
 
-    // Outer orb bloom + dark center badge with bright gold number
-    const og = ctx.createRadialGradient(ox, oy, 10, ox, oy, 46 * appear);
-    og.addColorStop(0, "rgba(255, 245, 200, 0.92)");
-    og.addColorStop(0.45, "rgba(245, 199, 107, 0.45)");
+    // Outer orb bloom + sculpted jewelled gold bezel with glossy inner depth
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const og = ctx.createRadialGradient(ox, oy, 8, ox, oy, 50 * appear);
+    og.addColorStop(0, "rgba(255, 248, 208, 0.85)");
+    og.addColorStop(0.42, "rgba(245, 199, 107, 0.42)");
     og.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = og;
     ctx.beginPath();
-    ctx.arc(ox, oy, 46 * appear, 0, Math.PI * 2);
+    ctx.arc(ox, oy, 50 * appear, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
-    ctx.fillStyle = "#161B2A";
-    ctx.strokeStyle = "#FDE68A";
-    ctx.lineWidth = 2.8;
+    const rOrb = 24 * appear;
+    const orbCoreG = ctx.createRadialGradient(ox - rOrb * 0.28, oy - rOrb * 0.32, 2, ox, oy, rOrb);
+    orbCoreG.addColorStop(0, "#2B344D");
+    orbCoreG.addColorStop(0.6, "#141928");
+    orbCoreG.addColorStop(1, "#090C14");
+    ctx.fillStyle = orbCoreG;
+    ctx.strokeStyle = createBrushedGoldGradient(ctx, ox - rOrb, oy - rOrb, ox + rOrb, oy + rOrb);
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.arc(ox, oy, 22 * appear, 0, Math.PI * 2);
+    ctx.arc(ox, oy, rOrb, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#FFF7D6";
-    ctx.font = `900 ${Math.round(20 * appear)}px "SalafiDisplay", "DejaVu Sans", sans-serif`;
+    // Inner recessed gold ring + glass specular crescent highlight
+    ctx.strokeStyle = "rgba(255, 244, 196, 0.36)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(ox, oy, rOrb * 0.78, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255, 254, 242, 0.42)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(ox, oy, rOrb * 0.68, -Math.PI * 0.82, -Math.PI * 0.22);
+    ctx.stroke();
+
+    ctx.fillStyle = "#FFF9DE";
+    ctx.font = `900 ${Math.round(21 * appear)}px "SalafiDisplay", "DejaVu Sans", sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(i + 1), ox, oy + 1);
@@ -821,13 +1024,21 @@ export function drawSpiralSinToGoldRibbon(
   const fullSteps = Math.floor(exactMax);
   const fracTip = exactMax - fullSteps;
 
-  // Draw swirling ribbon + dark-to-gold particles with continuous 3D depth shading and fractional tip interpolation
+  // Warm charcoal -> molten bronze/amber -> sunlit gold ramp (ZERO muddy teal/cyan OKLCH shortest-arc shift!)
+  const samplePurificationHex = (k: number): string => {
+    const ck = clamp01(k);
+    return ck < 0.45
+      ? oklchMixHex("#221918", "#9A5B1F", ck / 0.45)
+      : oklchMixHex("#9A5B1F", "#FCE28E", (ck - 0.45) / 0.55);
+  };
+
+  // Draw swirling ribbon + soft golden screen aura + dark-to-gold particles with continuous 3D depth shading
   ctx.save();
   ctx.lineCap = "round";
   const segCount = fullSteps + (fracTip > 0.01 && fullSteps < steps ? 1 : 0);
   for (let i = 0; i < segCount; i++) {
     const isTip = i === fullSteps;
-    const u = i / steps; // 0 (bottom dark) -> 1 (top pure gold)
+    const u = i / steps; // 0 (bottom dark charcoal smoke) -> 1 (top pure luminous gold)
     const nextU = (i + (isTip ? fracTip : 1)) / steps;
     const midU = (u + nextU) * 0.5;
     const ang = u * Math.PI * 2 * loops - tSec * 1.6;
@@ -841,25 +1052,73 @@ export function drawSpiralSinToGoldRibbon(
 
     // Smooth C∞ volumetric depth factor (0 = back of helix, 1 = front) -> 0% abrupt front/back seam!
     const depth01 = 0.5 + 0.5 * Math.sin(midAng);
-    const col = oklchMixHex("#1B1F2A", "#FCE08B", clamp01((midU - 0.18) / 0.62));
+    const goldProgress = clamp01((midU - 0.16) / 0.64);
+    const col = samplePurificationHex(goldProgress);
     const tipFade = isTip ? fracTip : 1;
+    const ribEnv = 0.35 + 0.65 * Math.sin(midU * Math.PI);
+
+    // 1. Soft screen-blended golden outer aura blooming on the upper purified half
+    if (goldProgress > 0.12) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = goldProgress * (0.14 + 0.24 * depth01) * ribEnv * tipFade;
+      ctx.lineWidth = 14 + depth01 * 12;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Sculpted core ribbon stroke
     ctx.strokeStyle = col;
-    ctx.globalAlpha = (0.32 + 0.56 * depth01) * (0.35 + 0.65 * Math.sin(midU * Math.PI)) * tipFade;
-    ctx.lineWidth = 4.8 + depth01 * (3.6 + (1 - midU) * 6.8);
+    ctx.globalAlpha = (0.34 + 0.58 * depth01) * ribEnv * tipFade;
+    ctx.lineWidth = 5.0 + depth01 * (3.8 + (1 - midU) * 6.8);
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
-    // Floating smoke dots below transitioning smoothly to sparkling gold dust above!
-    if (i % 4 === 0 && !isTip) {
-      const goldMix = clamp01((u - 0.28) / 0.28);
-      ctx.fillStyle = oklchMixHex("#141824", "#FEF08A", goldMix);
-      ctx.globalAlpha = (0.62 + 0.24 * goldMix) * (0.55 + 0.45 * depth01);
-      const pr = 5.4 - 2.5 * goldMix;
+    // 3. Hot ivory highlight filament running down the front-facing golden turns
+    if (goldProgress > 0.35 && depth01 > 0.45) {
+      ctx.strokeStyle = "#FFFBE6";
+      ctx.globalAlpha = (goldProgress - 0.35) * (depth01 - 0.45) * 1.45 * ribEnv * tipFade;
+      ctx.lineWidth = 1.6 + depth01 * 1.2;
       ctx.beginPath();
-      ctx.arc(x1 + Math.sin(tSec * 2.5 + i) * 10, y1 - 8, pr, 0, Math.PI * 2);
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+
+    // Floating warm charcoal smoke dots below transitioning smoothly to sparkling 4-point gold stars above!
+    if (i % 4 === 0 && !isTip) {
+      const goldMix = clamp01((u - 0.24) / 0.32);
+      const px = x1 + Math.sin(tSec * 2.5 + i) * 11;
+      const py = y1 - 8;
+      ctx.fillStyle = samplePurificationHex(goldMix);
+      ctx.globalAlpha = (0.62 + 0.26 * goldMix) * (0.55 + 0.45 * depth01);
+      const pr = 5.4 - 2.4 * goldMix;
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
       ctx.fill();
+
+      if (goldMix > 0.55 && i % 8 === 0) {
+        const tw = 0.55 + 0.45 * Math.sin(tSec * 4.2 + i * 1.3);
+        const slen = (5.5 + (i % 3) * 2.2) * goldMix * tw;
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        ctx.strokeStyle = "#FFFDF2";
+        ctx.globalAlpha = 0.72 * goldMix * tw * (0.5 + 0.5 * depth01);
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.moveTo(px - slen, py);
+        ctx.lineTo(px + slen, py);
+        ctx.moveTo(px, py - slen);
+        ctx.lineTo(px, py + slen);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
   ctx.restore();
