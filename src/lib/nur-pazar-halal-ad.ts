@@ -2978,7 +2978,9 @@ export async function renderNurPazarHalalStoryAdToMp4(params: {
       "-i",
       "pipe:0",
       "-vf",
-      "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p",
+      "scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p",
+      "-sws_dither",
+      "ed",
       ...getH264VideoEncoderArgs({
         ffmpegBin: ffmpeg,
         mode: "fast",

@@ -1235,7 +1235,7 @@ function drawVolumetricGodRays(
   ctx.save();
   ctx.globalCompositeOperation = "screen";
   // 9-band Gaussian-feathered lateral layers per ray (eliminates razor-sharp polygon edges!)
-  const rayFeatherSteps = 9;
+  const featherLayers = 9;
   for (let i = 0; i < rayCount; i++) {
     const spread = (i - (rayCount - 1) / 2) * 0.14 + Math.sin(tSec * 0.5 + i) * 0.02;
     const baseX = W * 0.5 + spread * 980;
@@ -1244,12 +1244,13 @@ function drawVolumetricGodRays(
     const baseA = strength * rig.rayStrength * (0.65 + 0.35 * Math.sin(tSec * 1.1 + i * 1.7));
     if (baseA <= 0.004) continue;
 
-    for (let s = 0; s < rayFeatherSteps; s++) {
-      const u = s / (rayFeatherSteps - 1);
+    for (let s = 0; s < featherLayers; s++) {
+      const u = s / (featherLayers - 1);
       const wScale = 1.45 - u * 1.08;
       const gaussW = Math.exp(-Math.pow((1 - u) * 1.85, 2));
       const a = baseA * (0.14 + 0.19 * gaussW);
-      const g = ctx.createLinearGradient(lx, ly - 24, baseX, beat.horizonY + 150);
+      const botY = beat.horizonY + 178 - u * 26;
+      const g = ctx.createLinearGradient(lx, ly - 24, baseX, botY);
       g.addColorStop(0, "rgba(0,0,0,0)");
       g.addColorStop(0.14, hexAlpha(pal.celestialCore, a));
       g.addColorStop(0.55, hexAlpha(pal.celestialGlow, a * 0.5));
@@ -1258,8 +1259,8 @@ function drawVolumetricGodRays(
       ctx.beginPath();
       ctx.moveTo(lx - halfWTop * wScale, ly - 24);
       ctx.lineTo(lx + halfWTop * wScale, ly - 24);
-      ctx.lineTo(baseX + halfWBot * wScale, beat.horizonY + 165);
-      ctx.lineTo(baseX - halfWBot * wScale, beat.horizonY + 165);
+      ctx.lineTo(baseX + halfWBot * wScale, botY);
+      ctx.lineTo(baseX - halfWBot * wScale, botY);
       ctx.closePath();
       ctx.fill();
     }
@@ -2898,28 +2899,59 @@ function renderRemainingWorlds(
     ctx.fill();
     ctx.stroke();
 
-    // Carved perspective courtyard path & reflected light pool in lower frame
-    const pathG = ctx.createLinearGradient(0, hy, 0, H);
-    pathG.addColorStop(0, hexAlpha(pal.accentWarm, 0.28 + lightCue * 0.18));
-    pathG.addColorStop(0.55, hexAlpha(pal.accentPrimary, 0.12));
-    pathG.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = pathG;
-    ctx.beginPath();
-    ctx.moveTo(cx - 86, hy + 6);
-    ctx.lineTo(cx + 86, hy + 6);
-    ctx.lineTo(cx + 260, H - 180);
-    ctx.lineTo(cx - 260, H - 180);
-    ctx.closePath();
-    ctx.fill();
+    // 6-layer Gaussian-feathered courtyard light spill + luminous archway threshold pool (ZERO hard trapezoid edges!)
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const pathLayers = 6;
+    for (let li = 0; li < pathLayers; li++) {
+      const f = li / (pathLayers - 1);
+      const topHalf = 118 - f * 48;
+      const botHalf = 320 - f * 125;
+      const botY = H - 140 - f * 60;
+      const peakA = (0.045 + f * 0.055) * (1 + lightCue * 0.55);
+      const pathG = ctx.createLinearGradient(0, hy, 0, botY);
+      pathG.addColorStop(0, hexAlpha(pal.accentWarm, peakA));
+      pathG.addColorStop(0.52, hexAlpha(pal.accentPrimary, peakA * 0.44));
+      pathG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = pathG;
+      ctx.beginPath();
+      ctx.moveTo(cx - topHalf, hy + 4);
+      ctx.lineTo(cx + topHalf, hy + 4);
+      ctx.lineTo(cx + botHalf, botY);
+      ctx.lineTo(cx - botHalf, botY);
+      ctx.closePath();
+      ctx.fill();
+    }
 
-    // Flagstone perspective rings
-    ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.18);
-    ctx.lineWidth = 1.6;
+    // Elliptical luminous archway threshold light pool
+    ctx.save();
+    ctx.translate(cx, hy + 46);
+    ctx.scale(1, 0.28);
+    const archPool = ctx.createRadialGradient(0, 0, 10, 0, 0, 210);
+    archPool.addColorStop(0, hexAlpha(pal.celestialCore, 0.26 + lightCue * 0.14));
+    archPool.addColorStop(0.55, hexAlpha(pal.accentWarm, 0.11));
+    archPool.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = archPool;
+    ctx.beginPath();
+    ctx.arc(0, 0, 210, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.restore();
+
+    // Softly feathered flagstone perspective rings
     for (let st = 1; st <= 4; st++) {
       const sy = hy + st * 92;
+      const hw = 105 + st * 48;
+      const sg = ctx.createLinearGradient(cx - hw, sy, cx + hw, sy);
+      sg.addColorStop(0, "rgba(0,0,0,0)");
+      sg.addColorStop(0.28, hexAlpha(pal.specularHighlight, 0.15));
+      sg.addColorStop(0.72, hexAlpha(pal.specularHighlight, 0.15));
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.strokeStyle = sg;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(cx - 105 - st * 48, sy);
-      ctx.lineTo(cx + 105 + st * 48, sy);
+      ctx.moveTo(cx - hw, sy);
+      ctx.lineTo(cx + hw, sy);
       ctx.stroke();
     }
     ctx.restore();

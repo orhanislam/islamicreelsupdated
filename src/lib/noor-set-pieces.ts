@@ -227,23 +227,51 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         ctx.lineTo(x1, archBotY);
         ctx.stroke();
 
-        // Warm flickering wall sconces on arches 1..3
+        // Warm flickering wall-mounted Islamic brass sconces on arches 1..3
         if (a >= 1 && a <= 3) {
-          const flk = 0.72 + 0.28 * Math.sin(tSec * 5.2 + a * 1.7) + lantCue * 0.25;
+          const flk =
+            0.78 +
+            0.16 * Math.sin(tSec * 5.2 + a * 1.7) +
+            0.06 * Math.sin(tSec * 9.4 + a * 2.9) +
+            lantCue * 0.22;
           const scY = archBotY - archH * 0.36;
+          const scScale = 1 - depth * 0.36;
           for (const sx of [x0 + 26, x1 - 26]) {
             drawBoundedGlow(
               ctx,
               sx,
               scY,
               4,
-              (85 - depth * 35) * (1 + lantCue * 0.2),
-              hexAlpha("#FFF7D6", 0.55 * flk),
-              hexAlpha(pal.accentPrimary, 0.22 * flk),
+              (102 - depth * 36) * (1 + lantCue * 0.2),
+              hexAlpha("#FFF7D6", 0.56 * flk),
+              hexAlpha(pal.accentPrimary, 0.24 * flk),
             );
-            ctx.fillStyle = "#FFF7D6";
+            // Ornate arched brass sconce hood + warm glowing lantern body
+            ctx.fillStyle = "#4A2E10";
+            ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.72);
+            ctx.lineWidth = Math.max(1, 1.4 * scScale);
             ctx.beginPath();
-            ctx.ellipse(sx, scY, 4.5, 8, 0, 0, Math.PI * 2);
+            ctx.moveTo(sx, scY - 15 * scScale);
+            ctx.quadraticCurveTo(sx + 8 * scScale, scY - 11 * scScale, sx + 9 * scScale, scY - 6 * scScale);
+            ctx.lineTo(sx - 9 * scScale, scY - 6 * scScale);
+            ctx.quadraticCurveTo(sx - 8 * scScale, scY - 11 * scScale, sx, scY - 15 * scScale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#FDE68A";
+            ctx.beginPath();
+            ctx.moveTo(sx - 7 * scScale, scY - 6 * scScale);
+            ctx.lineTo(sx + 7 * scScale, scY - 6 * scScale);
+            ctx.lineTo(sx + 5 * scScale, scY + 10 * scScale);
+            ctx.lineTo(sx - 5 * scScale, scY + 10 * scScale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#FFFDF5";
+            ctx.beginPath();
+            ctx.ellipse(sx, scY + 1 * scScale, 2.8 * scScale, 5.2 * scScale, 0, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -256,22 +284,38 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
         vpX,
         vpY + 45,
         10,
-        195 + lantCue * 65,
+        210 + lantCue * 65,
         hexAlpha(pal.accentWarm, 0.48 + lantCue * 0.28),
         hexAlpha(pal.accentPrimary, 0.18),
       );
 
       // Perspective tiled stone corridor floor down to H
-      const flGrad = ctx.createLinearGradient(0, hy, 0, H);
-      flGrad.addColorStop(0, "#1D1A16");
-      flGrad.addColorStop(0.55, "#110F0D");
-      flGrad.addColorStop(1, "#060608");
+      const flGrad = ctx.createLinearGradient(0, hy - 8, 0, H);
+      flGrad.addColorStop(0, "#191715");
+      flGrad.addColorStop(0.28, "#161412");
+      flGrad.addColorStop(0.62, "#0D0C0B");
+      flGrad.addColorStop(1, "#050608");
       ctx.fillStyle = flGrad;
       ctx.fillRect(0, hy - 8, W, H - hy + 8);
 
+      // Soft horizon corridor mist blending far archway into stone floor (eliminates harsh horizontal seam!)
+      const seamMist = ctx.createLinearGradient(0, hy - 54, 0, hy + 72);
+      seamMist.addColorStop(0, "rgba(0,0,0,0)");
+      seamMist.addColorStop(0.45, hexAlpha(pal.accentWarm, 0.10 + lantCue * 0.06));
+      seamMist.addColorStop(0.65, "rgba(18, 22, 34, 0.22)");
+      seamMist.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = seamMist;
+      ctx.fillRect(0, hy - 54, W, 126);
+
+      // Distance-faded perspective floor lines (richer near center, vanishing smoothly into darkness)
       ctx.save();
-      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.2);
-      ctx.lineWidth = 1.6;
+      const lineFade = ctx.createLinearGradient(0, hy - 8, 0, H);
+      lineFade.addColorStop(0, hexAlpha(pal.accentPrimary, 0.06));
+      lineFade.addColorStop(0.24, hexAlpha(pal.accentPrimary, 0.22));
+      lineFade.addColorStop(0.68, hexAlpha(pal.accentPrimary, 0.12));
+      lineFade.addColorStop(1, hexAlpha(pal.accentPrimary, 0.03));
+      ctx.strokeStyle = lineFade;
+      ctx.lineWidth = 1.5;
       for (let g = -4; g <= 4; g++) {
         ctx.beginPath();
         ctx.moveTo(vpX + g * 45, hy - 8);
@@ -281,6 +325,8 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       for (let r = 0; r < 8; r++) {
         const u = Math.pow(r / 7, 1.75);
         const ry = hy - 4 + u * (H - hy + 20);
+        const rowAlpha = 0.05 + 0.17 * Math.sin(clamp01(u) * Math.PI);
+        ctx.strokeStyle = hexAlpha(pal.accentPrimary, rowAlpha);
         ctx.beginPath();
         ctx.moveTo(0, ry);
         ctx.lineTo(W, ry);
@@ -288,7 +334,7 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       }
       ctx.restore();
 
-      // Actor walking with glowing handheld lantern
+      // Actor walking with glowing handheld fanous lantern
       drawActor(cx, hy + 78, 1.08, lantCue);
       return true;
     }
@@ -1089,51 +1135,144 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       ctx.fillStyle = floor;
       ctx.fillRect(0, hy, W, H - hy);
 
-      // Moonlit courtyard marble tiles
+      // Soft moonlit horizon mist separating colonnades from courtyard floor
+      const courtMist = ctx.createLinearGradient(0, hy - 65, 0, hy + 55);
+      courtMist.addColorStop(0, "rgba(0,0,0,0)");
+      courtMist.addColorStop(0.5, hexAlpha("#93C5FD", 0.14 + starCue * 0.08));
+      courtMist.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = courtMist;
+      ctx.fillRect(0, hy - 65, W, 120);
+
+      // Distance-faded moonlit courtyard marble tiles
       ctx.save();
-      ctx.strokeStyle = hexAlpha("#BAE6FD", 0.22);
-      ctx.lineWidth = 1.6;
+      const tileFade = ctx.createLinearGradient(0, hy, 0, H);
+      tileFade.addColorStop(0, hexAlpha("#BAE6FD", 0.24));
+      tileFade.addColorStop(0.45, hexAlpha("#BAE6FD", 0.12));
+      tileFade.addColorStop(1, hexAlpha("#BAE6FD", 0.02));
+      ctx.strokeStyle = tileFade;
+      ctx.lineWidth = 1.5;
       for (let g = -5; g <= 5; g++) {
         ctx.beginPath();
         ctx.moveTo(cx + g * 65, hy);
         ctx.lineTo(cx + g * 200, H);
         ctx.stroke();
       }
+      for (let r = 1; r <= 6; r++) {
+        const u = Math.pow(r / 6, 1.65);
+        const ry = hy + u * (H - hy);
+        ctx.strokeStyle = hexAlpha("#BAE6FD", 0.15 * (1 - u * 0.72));
+        ctx.beginPath();
+        ctx.moveTo(0, ry);
+        ctx.lineTo(W, ry);
+        ctx.stroke();
+      }
       ctx.restore();
 
-      // Tiered Stone Octagonal Courtyard Fountain in lower midground!
-      const fx = cx + 115;
-      const fy = hy + 215;
+      // Tiered Carved Marble Octagonal Courtyard Fountain cleanly positioned in midground (fy = hy + 78, strictly clear of y=1350+ subtitles even at 1.44x detail zoom!)
+      const fx = cx + 152;
+      const fy = hy + 78;
       ctx.save();
-      drawBoundedGlow(ctx, fx, fy - 45, 16, 230, hexAlpha("#7DD3FC", 0.42 + waterCue * 0.25));
-      // Outer octagonal basin
-      ctx.fillStyle = "#1E293B";
-      ctx.strokeStyle = pal.accentPrimary;
-      ctx.lineWidth = 3;
+      drawBoundedGlow(ctx, fx, fy - 42, 16, 225, hexAlpha("#7DD3FC", 0.40 + waterCue * 0.24), hexAlpha("#38BDF8", 0.14));
+
+      // Grounded marble fountain shadow ellipse
+      ctx.fillStyle = "rgba(2, 6, 16, 0.52)";
       ctx.beginPath();
-      ctx.ellipse(fx, fy, 138, 42, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // Basin water surface + animated ripples
-      ctx.fillStyle = hexAlpha("#0284C7", 0.55);
-      ctx.beginPath();
-      ctx.ellipse(fx, fy - 4, 118, 32, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Fountain pedestal & water arcs
-      ctx.fillStyle = "#334155";
-      ctx.fillRect(fx - 14, fy - 76, 28, 72);
-      ctx.beginPath();
-      ctx.ellipse(fx, fy - 78, 48, 15, 0, 0, Math.PI * 2);
+      ctx.ellipse(fx, fy + 16, 134, 34, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = hexAlpha("#E0F2FE", 0.72 + waterCue * 0.25);
-      ctx.lineWidth = 2.4;
-      for (const dir of [-1, 1]) {
-        const arcW = (44 + Math.sin(tSec * 4.5) * 6) * (1 + waterCue * 0.25);
+      // Carved stone outer rim wall (3D thickness bevel)
+      const wallGrad = ctx.createLinearGradient(fx - 126, fy, fx + 126, fy);
+      wallGrad.addColorStop(0, "#1E293B");
+      wallGrad.addColorStop(0.45, "#334155");
+      wallGrad.addColorStop(1, "#0F172A");
+      ctx.fillStyle = wallGrad;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy + 9, 126, 36, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer marble coping top
+      ctx.fillStyle = "#26354C";
+      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.85);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, 126, 36, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Luminous moonlit basin water gradient
+      const waterGrad = ctx.createRadialGradient(fx, fy - 6, 8, fx, fy - 4, 112);
+      waterGrad.addColorStop(0, "#38BDF8");
+      waterGrad.addColorStop(0.48, "#0284C7");
+      waterGrad.addColorStop(1, "#0C2D4D");
+      ctx.fillStyle = waterGrad;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy - 3, 108, 28, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Smooth C∞ expanding concentric ripples inside basin
+      for (let rp = 0; rp < 3; rp++) {
+        const ru = (((tSec * 0.58 + rp / 3) % 1) + 1) % 1;
+        const rSin = Math.sin(ru * Math.PI);
+        const rAlpha = rSin * rSin * (0.48 + waterCue * 0.25);
+        ctx.strokeStyle = hexAlpha("#E0F2FE", rAlpha);
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(fx, fy - 86);
-        ctx.quadraticCurveTo(fx + dir * arcW * 0.65, fy - 128 - waterCue * 18, fx + dir * arcW, fy - 4);
+        ctx.ellipse(fx, fy - 3, 24 + ru * 76, 7 + ru * 18, 0, 0, Math.PI * 2);
         ctx.stroke();
+      }
+
+      // Sculpted tiered marble pedestal & upper bowl
+      const pedGrad = ctx.createLinearGradient(fx - 18, fy - 76, fx + 18, fy - 76);
+      pedGrad.addColorStop(0, "#1E293B");
+      pedGrad.addColorStop(0.45, "#475569");
+      pedGrad.addColorStop(1, "#0F172A");
+      ctx.fillStyle = pedGrad;
+      ctx.beginPath();
+      ctx.moveTo(fx - 18, fy - 6);
+      ctx.lineTo(fx - 11, fy - 74);
+      ctx.lineTo(fx + 11, fy - 74);
+      ctx.lineTo(fx + 18, fy - 6);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#334155";
+      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.72);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy - 74, 44, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Graceful multi-strand parabolic water arcs + cascading shimmer droplets
+      for (const strand of [
+        { dir: -1, span: 54, peak: 42, w: 2.3, a: 0.78 },
+        { dir: 1, span: 54, peak: 42, w: 2.3, a: 0.78 },
+        { dir: -1, span: 34, peak: 28, w: 1.6, a: 0.56 },
+        { dir: 1, span: 34, peak: 28, w: 1.6, a: 0.56 },
+      ]) {
+        const arcW = (strand.span + Math.sin(tSec * 4.2 + strand.dir) * 4) * (1 + waterCue * 0.22);
+        const peakY = fy - 80 - strand.peak - waterCue * 14;
+        ctx.strokeStyle = hexAlpha("#E0F2FE", clamp01(strand.a + waterCue * 0.2));
+        ctx.lineWidth = strand.w;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy - 80);
+        ctx.quadraticCurveTo(fx + strand.dir * arcW * 0.58, peakY, fx + strand.dir * arcW, fy - 4);
+        ctx.stroke();
+
+        // Continuous animated water droplets gliding along the parabola (C∞ edge fade)
+        for (let dp = 0; dp < 2; dp++) {
+          const du = (((tSec * 1.15 + dp * 0.5 + (strand.dir > 0 ? 0.25 : 0)) % 1) + 1) % 1;
+          const inv = 1 - du;
+          const p1x = fx + strand.dir * arcW * 0.58;
+          const p2x = fx + strand.dir * arcW;
+          const dxPos = inv * inv * fx + 2 * inv * du * p1x + du * du * p2x;
+          const dyPos = inv * inv * (fy - 80) + 2 * inv * du * peakY + du * du * (fy - 4);
+          const dSin = Math.sin(du * Math.PI);
+          ctx.fillStyle = hexAlpha("#F0F9FF", dSin * dSin * 0.85);
+          ctx.beginPath();
+          ctx.arc(dxPos, dyPos, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
 
