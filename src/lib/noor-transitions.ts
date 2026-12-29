@@ -127,8 +127,16 @@ export function renderShotTransition(params: {
       ctx.restore();
     }
     if (dipAlpha > 0.002) {
+      // Iris-feathered velvet cinema dip: perimeter closes slightly ahead of optical center!
+      const darkHex = activeBeat.palette.vignetteDark || "#04060D";
+      const centerAlpha = dipAlpha * (0.78 + 0.22 * dipAlpha);
+      const edgeAlpha = clamp01(dipAlpha * 1.08);
       ctx.save();
-      ctx.fillStyle = hexAlpha(activeBeat.palette.vignetteDark || "#04060D", dipAlpha);
+      const irisG = ctx.createRadialGradient(W * 0.5, H * 0.48, 120, W * 0.5, H * 0.48, 1180);
+      irisG.addColorStop(0, hexAlpha(darkHex, centerAlpha));
+      irisG.addColorStop(0.62, hexAlpha(darkHex, (centerAlpha + edgeAlpha) * 0.5));
+      irisG.addColorStop(1, hexAlpha(darkHex, edgeAlpha));
+      ctx.fillStyle = irisG;
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
@@ -269,18 +277,27 @@ export function renderShotTransition(params: {
   }
 
   if (kind === "light_match_cut") {
+    const pulse = smoothBell(u);
+    // Subtle C∞ optical zoom breathe peaking cleanly at midpoint (100% identity at u=0 and u=1!)
+    const matchZoom = 1 + pulse * 0.016;
     ctx.save();
-    ctx.globalAlpha = ease;
-    ctx.drawImage(offCanvas, 0, 0);
+    if (ease > 0.0005) {
+      ctx.save();
+      ctx.globalAlpha = ease;
+      ctx.translate(W * 0.5, H * 0.5);
+      ctx.scale(matchZoom, matchZoom);
+      ctx.translate(-W * 0.5, -H * 0.5);
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
 
-    // Bridge orb gliding smoothly from previous lightSource to next lightSource with luminous screen bloom
+    // Bridge orb gliding smoothly from previous lightSource to next lightSource with directional anamorphic streak
     const px = prevBeat.lightSource.x01 * W;
     const py = prevBeat.lightSource.y01 * H;
     const nx = activeBeat.lightSource.x01 * W;
     const ny = activeBeat.lightSource.y01 * H;
     const gx = px + (nx - px) * ease;
     const gy = py + (ny - py) * ease;
-    const pulse = smoothBell(u);
     if (pulse > 0.003) {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "screen";
@@ -292,6 +309,24 @@ export function renderShotTransition(params: {
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
       ctx.fillRect(gx - orbR, gy - orbR, orbR * 2, orbR * 2);
+
+      // Directional anamorphic cinema flare streak aligned with light-orb travel angle
+      const travelAngle = Math.atan2(ny - py, nx - px);
+      const streakLen = 220 + pulse * 240;
+      const streakH = 38 + pulse * 24;
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.rotate(travelAngle);
+      ctx.scale(1, streakH / streakLen);
+      const fg = ctx.createRadialGradient(0, 0, 4, 0, 0, streakLen);
+      fg.addColorStop(0, hexAlpha("#FFFDF5", pulse * 0.65));
+      fg.addColorStop(0.4, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.28));
+      fg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(0, 0, streakLen, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
     ctx.restore();
     return;

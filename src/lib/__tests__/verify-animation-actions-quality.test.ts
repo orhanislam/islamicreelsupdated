@@ -66,7 +66,11 @@ import { MOTION_PALETTES, type MotionScenePlan } from "../motion-graphics-direct
 import { cameraTransform } from "../kids-cinema-renderer";
 import { ALL_KIDS_CINEMA_CAMERA_MOVES } from "../kids-cinema-types";
 import {
+  drawCrackingGoldSpeechBubble,
   drawNumberedOrbsArc,
+  drawSabrGrandIlluminatedArchway,
+  drawSabrMeltingCandleAndSapling,
+  drawSabrMoonlitPrayerRoom,
   drawSabrSafarCarAndWetRoad,
   drawSabrWarmMasjidInterior,
   drawSafiPainterlyMistFloor,
@@ -4074,6 +4078,205 @@ async function run() {
 
     console.log(
       `  • Section 27: Swinging masjid fanous lanterns (max=${maxMasjidDelta.toFixed(4)}), C2 void_glow word-sync (${maxVoidCapJump.toFixed(3)}), reflection-clear watermark, kufi fallback, 7-strip feathered light_wipe (${maxWipeJump.toFixed(2)}) & 10-layer doorway spill verified ... OK`,
+    );
+  }
+
+  // 28. Visual & Animation Master Polish Audit:
+  //     - 9-layer Moonlit Prayer Room, Ornate Chandelier Grand Archway, Grounded SSS Candle & Botanical Sapling,
+  //       7-layer Volumetric Safar Headlights & Feathered Du'a Dome, Camera-Safe Cracking Speech Bubble Shards
+  //     - Fine-Grain Zero-Blotch Cinema Film Finish + Dual-Radius Halation + Palette Split-Tone
+  //     - 4-Layer Feathered Volumetric God Rays & 6-Layer Courtyard Spill
+  //     - Back-Hand Z-Order Fix + Mode B Collision-Proof Active Word Spacing + Anamorphic light_match_cut / Iris dip_to_black
+  {
+    const canvas28 = createCanvas(1080, 1920);
+    const ctx28 = canvas28.getContext("2d");
+    const thumb28 = createCanvas(180, 320);
+    const tctx28 = thumb28.getContext("2d");
+
+    // 28a. Upgraded Sabr/SafiDeen stages 60fps smoothness & genuine living animation
+    const stageSuites: Array<{ name: string; draw: (f: number) => void }> = [
+      {
+        name: "moonlit_prayer_room",
+        draw: (f) => drawSabrMoonlitPrayerRoom(ctx28, 1180, f / 60),
+      },
+      {
+        name: "grand_archway",
+        draw: (f) => drawSabrGrandIlluminatedArchway(ctx28, 540, 1185, f / 60),
+      },
+      {
+        name: "candle_sapling",
+        draw: (f) => {
+          ctx28.fillStyle = "#06080E";
+          ctx28.fillRect(0, 0, 1080, 1920);
+          drawSabrMeltingCandleAndSapling(ctx28, 540, 1180, f / 45, f / 60);
+        },
+      },
+      {
+        name: "safar_car_rain",
+        draw: (f) => {
+          ctx28.fillStyle = "#070A12";
+          ctx28.fillRect(0, 0, 1080, 1920);
+          drawSabrSafarCarAndWetRoad(ctx28, 645, 1180, f / 60, Math.min(1, f / 30));
+        },
+      },
+      {
+        name: "cracking_speech_bubble_zoomed",
+        draw: (f) => {
+          ctx28.fillStyle = "#070A12";
+          ctx28.fillRect(0, 0, 1080, 1920);
+          ctx28.save();
+          ctx28.translate(540, 960);
+          ctx28.scale(1.12, 1.12);
+          ctx28.translate(-540, -960);
+          drawCrackingGoldSpeechBubble(ctx28, 540, 815, f / 40, f / 60);
+          ctx28.restore();
+        },
+      },
+    ];
+
+    let worstStage28 = 0;
+    let worstStageName28 = "";
+    for (const st of stageSuites) {
+      let prev: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      let totalD = 0;
+      for (let f = 0; f <= 30; f++) {
+        ctx28.clearRect(0, 0, 1080, 1920);
+        st.draw(f);
+        tctx28.drawImage(canvas28 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx28.getImageData(0, 0, 180, 320).data);
+        if (prev) {
+          const d = meanAbsDiff(prev, cur);
+          maxD = Math.max(maxD, d);
+          totalD += d;
+        }
+        prev = cur;
+      }
+      assert.ok(
+        maxD < 1.8 && totalD > 0.005,
+        `Expected smooth living 60fps ${st.name} (0.005 < total=${totalD.toFixed(4)}, max=${maxD.toFixed(4)} < 1.8)`,
+      );
+      if (maxD > worstStage28) {
+        worstStage28 = maxD;
+        worstStageName28 = st.name;
+      }
+    }
+
+    // 28b. Fine-grain zero-blotch cinema film finish on obsidian dark frame + palette-aware split-tone/halation
+    ctx28.fillStyle = "#060912";
+    ctx28.fillRect(0, 0, 1080, 1920);
+    // Bright highlight orb to engage dual-radius halation bloom cleanly
+    const orbG = ctx28.createRadialGradient(540, 520, 4, 540, 520, 90);
+    orbG.addColorStop(0, "#FFFDF5");
+    orbG.addColorStop(0.4, "#F5C76B");
+    orbG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx28.fillStyle = orbG;
+    ctx28.beginPath();
+    ctx28.arc(540, 520, 90, 0, Math.PI * 2);
+    ctx28.fill();
+    applyCinemaFilmFinish(ctx28, {
+      frameCanvas: canvas28,
+      tSec: 1.25,
+      shotKey: "obsidian_blotch_check",
+      palette: {
+        specularHighlight: "#FFE9B0",
+        accentWarm: "#F8DF9C",
+        vignetteDark: "#04060D",
+      } as any,
+      createOffscreenCanvas: (w, h) => createCanvas(w, h),
+    });
+    // Sample quiet dark mid-left wall region (x=120..320, y=600..800): verify zero beige camo blotch spikes!
+    const darkPatch = ctx28.getImageData(120, 600, 200, 200).data;
+    let maxDarkChannel = 0;
+    for (let i = 0; i < darkPatch.length; i += 4) {
+      maxDarkChannel = Math.max(maxDarkChannel, darkPatch[i], darkPatch[i + 1], darkPatch[i + 2]);
+    }
+    assert.ok(
+      maxDarkChannel <= 26,
+      `Expected clean dark obsidian region without beige camo blotches (maxDarkChannel=${maxDarkChannel} <= 26)`,
+    );
+
+    // 28c. Noor transitions: anamorphic light_match_cut + iris-feathered dip_to_black smoothness & exact u=0/u=1
+    const prevCanvas28 = createCanvas(1080, 1920);
+    const pCtx28 = prevCanvas28.getContext("2d");
+    pCtx28.fillStyle = "#0F1E3A";
+    pCtx28.fillRect(0, 0, 1080, 1920);
+    const nextCanvas28 = createCanvas(1080, 1920);
+    const nCtx28 = nextCanvas28.getContext("2d");
+    nCtx28.fillStyle = "#B67D2C";
+    nCtx28.fillRect(0, 0, 1080, 1920);
+    const beatM1: any = {
+      sceneId: "scene_night_masjid_tahajjud",
+      shotIndex: 0,
+      lightSource: { x01: 0.22, y01: 0.24, intensity: 1 },
+      palette: { accentPrimary: "#E5B454", accentWarm: "#F8DF9C", vignetteDark: "#05070D" },
+    };
+    const beatM2: any = {
+      sceneId: "scene_lantern_dark_corridor",
+      shotIndex: 1,
+      lightSource: { x01: 0.78, y01: 0.42, intensity: 1 },
+      palette: { accentPrimary: "#E5B454", accentWarm: "#F8DF9C", vignetteDark: "#05070D" },
+    };
+    let maxMatchJump = 0;
+    for (const kind of ["light_match_cut", "dip_to_black"] as NoorTransitionKind[]) {
+      let prevTr: Uint8ClampedArray | null = null;
+      for (let s = 0; s <= 24; s++) {
+        ctx28.drawImage(prevCanvas28 as any, 0, 0);
+        renderShotTransition({
+          ctx: ctx28,
+          offCanvas: nextCanvas28,
+          prevBeat: beatM1,
+          activeBeat: beatM2,
+          u01: s / 24,
+          kind,
+        });
+        tctx28.drawImage(canvas28 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx28.getImageData(0, 0, 180, 320).data);
+        if (prevTr) maxMatchJump = Math.max(maxMatchJump, meanAbsDiff(prevTr, cur));
+        prevTr = cur;
+      }
+    }
+    assert.ok(
+      maxMatchJump < 16,
+      `Expected smooth anamorphic light_match_cut & iris dip_to_black transitions (< 16), got ${maxMatchJump.toFixed(3)}`,
+    );
+
+    // 28d. Structural invariants for all Section 28 visual upgrades
+    const repoRoot28 = process.cwd();
+    const luxSrc28 = fs.readFileSync(path.join(repoRoot28, "src/lib/safideen-luxury-shaders.ts"), "utf8");
+    const parSrc28 = fs.readFileSync(path.join(repoRoot28, "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    const rigSrc28 = fs.readFileSync(path.join(repoRoot28, "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const mgSrc28 = fs.readFileSync(path.join(repoRoot28, "src/lib/motion-graphics-renderer.ts"), "utf8");
+    const filmSrc28 = fs.readFileSync(path.join(repoRoot28, "src/lib/cinema-film-finish.ts"), "utf8");
+
+    assert.ok(
+      luxSrc28.includes("const moonBeamSteps = 9;") &&
+        luxSrc28.includes("const archSpillSteps = 8;") &&
+        luxSrc28.includes("const beamLayers = 7;") &&
+        !luxSrc28.includes("ctx.setTransform(1, 0, 0, 1, 0, 0)"),
+      "safideen-luxury-shaders must use 9-layer moon beam, 8-layer archway spill, 7-layer headlights & 0 unsafe setTransform",
+    );
+    assert.ok(
+      parSrc28.includes("const featherLayers = 4;") && parSrc28.includes("const pathLayers = 6;"),
+      "tiktok-25d-parallax-renderer must use 4-layer feathered god rays and 6-layer feathered courtyard path",
+    );
+    const lHandPos = rigSrc28.indexOf("drawHand(sk.lHand, activeBackStyle);");
+    const torsoPos = rigSrc28.indexOf("drawNeckAndTorso();", lHandPos);
+    assert.ok(
+      lHandPos > 0 && torsoPos > lHandPos,
+      "drawSabrMinimalistFigure must draw back hand (lHand) BEFORE torso to prevent floating hip dot",
+    );
+    assert.ok(
+      mgSrc28.includes("const safeBoostCap =") && mgSrc28.includes("const spaceRatio = 0.34;"),
+      "drawSabr2DTitleAndCaptions Mode B must enforce collision-proof active-word spacing",
+    );
+    assert.ok(
+      filmSrc28.includes("sharedBloom135Wide") && filmSrc28.includes("hexToRgba(warmHex"),
+      "cinema-film-finish must use dual-radius halation bloom & palette-aware split-tone/vignette",
+    );
+
+    console.log(
+      `  • Section 28: Upgraded Sabr/SafiDeen stages (worst=${worstStageName28}:${worstStage28.toFixed(3)}), zero-blotch film finish (darkMax=${maxDarkChannel}), feathered god rays, back-hand z-order, collision-proof typography & anamorphic/iris transitions (${maxMatchJump.toFixed(2)}) verified ... OK`,
     );
   }
 

@@ -3401,10 +3401,10 @@ export function drawSabr2DTitleAndCaptions(
 
       ctx.save();
       ctx.font = `700 ${fontSize}px ${sabrCondensedFont}`;
-      const spaceRatio = 0.26;
+      const spaceRatio = 0.34;
       const measureRowWidth = (row: SabrCaptionToken[], fs: number): number => {
         ctx.font = `700 ${Math.round(fs)}px ${sabrCondensedFont}`;
-        const spW = Math.max(14, fs * spaceRatio);
+        const spW = Math.max(18, fs * spaceRatio);
         return (
           row.reduce((sum, tok) => sum + ctx.measureText(tok.text).width, 0) +
           spW * Math.max(0, row.length - 1)
@@ -3412,11 +3412,11 @@ export function drawSabr2DTitleAndCaptions(
       };
       const widestRow = Math.max(...lines.map((row) => measureRowWidth(row, fontSize)));
       if (widestRow > SABR_TEXT_MAX_W) {
-        fontSize = Math.max(46, Math.floor(fontSize * (SABR_TEXT_MAX_W / widestRow)));
+        fontSize = Math.max(44, Math.floor(fontSize * (SABR_TEXT_MAX_W / widestRow)));
       }
       ctx.restore();
 
-      const lineSpacing = fontSize * 1.08;
+      const lineSpacing = fontSize * 1.12;
       const blockCenterY = isSingleLine ? 378 : 382;
       const firstLineY = blockCenterY - ((lines.length - 1) * lineSpacing) / 2;
 
@@ -3445,7 +3445,7 @@ export function drawSabr2DTitleAndCaptions(
       ctx.textBaseline = "middle";
       ctx.lineJoin = "round";
       ctx.miterLimit = 2;
-      const spaceW = Math.max(14, fontSize * spaceRatio);
+      const spaceW = Math.max(18, fontSize * spaceRatio);
 
       for (let lIdx = 0; lIdx < lines.length; lIdx++) {
         const row = lines[lIdx];
@@ -3481,8 +3481,14 @@ export function drawSabr2DTitleAndCaptions(
               ? "#FFF9E2"
               : "#FFFFFF";
 
-          const wordScale = (1.0 + wordEmphasis * (0.042 + pulse * 0.024)) * fitScale;
-          const wordLiftY = -wordEmphasis * (1.8 + pulse * 1.6);
+          // Collision-proof horizontal scale bound: guarantees active wide words NEVER touch neighboring words!
+          const desiredBoost = 0.040 + pulse * 0.020;
+          const safeBoostCap =
+            row.length > 1
+              ? Math.min(desiredBoost, (scaledSpaceW * 0.42) / Math.max(36, wScaled * 0.5))
+              : desiredBoost;
+          const wordScale = (1.0 + wordEmphasis * safeBoostCap) * fitScale;
+          const wordLiftY = -wordEmphasis * (2.0 + pulse * 1.6);
 
           ctx.save();
           ctx.translate(wordCx, lineY + wordLiftY);

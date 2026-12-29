@@ -287,19 +287,41 @@ export function drawSafiVelvetAtmosphereAndSpotlight(
     ctx.arc(lx, ly, 165 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle starburst rays
-    ctx.strokeStyle = mode === "warning_crimson" ? "rgba(254, 202, 202, 0.35)" : "rgba(255, 250, 220, 0.42)";
-    ctx.lineWidth = 2;
+    // Tapered optical diffraction spikes (zero blunt stick ends!)
     for (let r = 0; r < 12; r++) {
       const a = (r / 12) * Math.PI * 2 + opts.tSec * 0.08;
-      const len = (r % 2 === 0 ? 78 : 48) * pulse;
+      const isMajor = r % 2 === 0;
+      const len = (isMajor ? 92 : 52) * pulse;
+      const halfBase = isMajor ? 2.6 : 1.5;
+      const dx = Math.cos(a);
+      const dy = Math.sin(a);
+      const nx = -dy;
+      const ny = dx;
+      const sg = ctx.createLinearGradient(lx, ly, lx + dx * len, ly + dy * len);
+      sg.addColorStop(
+        0,
+        mode === "warning_crimson" ? "rgba(255, 232, 220, 0.72)" : "rgba(255, 253, 236, 0.78)",
+      );
+      sg.addColorStop(
+        0.42,
+        mode === "warning_crimson" ? "rgba(254, 180, 165, 0.24)" : "rgba(255, 236, 178, 0.28)",
+      );
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sg;
       ctx.beginPath();
-      ctx.moveTo(lx, ly);
-      ctx.lineTo(lx + Math.cos(a) * len, ly + Math.sin(a) * len);
-      ctx.stroke();
+      ctx.moveTo(lx - nx * halfBase, ly - ny * halfBase);
+      ctx.lineTo(lx + dx * len, ly + dy * len);
+      ctx.lineTo(lx + nx * halfBase, ly + ny * halfBase);
+      ctx.closePath();
+      ctx.fill();
     }
     ctx.restore();
   }
+}
+
+function smootherstepLux(v: number): number {
+  const c = clamp01(v);
+  return c * c * c * (c * (c * 6 - 15) + 10);
 }
 
 /**
@@ -312,13 +334,15 @@ export function drawSafiPainterlyMistFloor(
   tint: "silver_mist" | "warm_gold_mist" = "silver_mist",
 ): void {
   ctx.save();
-  // Dark mirror base beneath mist
-  const baseGrad = ctx.createLinearGradient(0, groundY - 20, 0, H);
-  baseGrad.addColorStop(0, "#121622");
-  baseGrad.addColorStop(0.45, "#080B12");
+  // Feathered dark mirror base beneath mist (smooth alpha onset across groundY-56..groundY+14 -> ZERO hard horizon stripe!)
+  const baseGrad = ctx.createLinearGradient(0, groundY - 56, 0, H);
+  baseGrad.addColorStop(0, "rgba(18, 22, 34, 0)");
+  baseGrad.addColorStop(0.08, "rgba(16, 20, 32, 0.72)");
+  baseGrad.addColorStop(0.16, "#101420");
+  baseGrad.addColorStop(0.52, "#080B12");
   baseGrad.addColorStop(1, "#040509");
   ctx.fillStyle = baseGrad;
-  ctx.fillRect(0, groundY - 10, W, H - groundY + 10);
+  ctx.fillRect(0, groundY - 56, W, H - groundY + 56);
 
   // Overlapping feathered radial cloud puffs along the horizon (padded off-screen drift + C∞ sin² edge fade = 0% wrap teleport!)
   const mistSpan = W + 760;
@@ -367,6 +391,9 @@ export function drawCrackingGoldSpeechBubble(
   const splitGap = easeOutBack(crackP) * 16;
   const tiltRad = easeOutCubic(crackP) * 0.045;
   const breathScale = 1 + Math.sin(tSec * 2.2) * 0.012;
+  const seamGlowAlpha = smootherstepLux((crackP - 0.02) / 0.12);
+  const flashAlpha = smootherstepLux((crackP - 0.03) / 0.14);
+  const shardAlphaEnv = smootherstepLux((crackP - 0.05) / 0.14);
 
   const drawHalf = (side: -1 | 1) => {
     ctx.save();
@@ -428,10 +455,16 @@ export function drawCrackingGoldSpeechBubble(
       ctx.fill();
     }
 
-    // Crisp glowing fracture edge highlight
-    if (crackP > 0.05) {
+    // Crisp glowing fracture edge highlight clipped strictly INSIDE the rounded speech bubble (0% protruding lines!)
+    if (seamGlowAlpha > 0.004) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 56);
+      ctx.clip();
+      ctx.globalAlpha *= seamGlowAlpha;
       ctx.strokeStyle = "#FFFDF2";
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 3.4;
+      ctx.lineJoin = "round";
       ctx.beginPath();
       ctx.moveTo(14, -125);
       ctx.lineTo(-14, -95);
@@ -439,20 +472,23 @@ export function drawCrackingGoldSpeechBubble(
       ctx.lineTo(-18, 52);
       ctx.lineTo(12, 132);
       ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
   };
 
-  // Bright crack flash glow
-  if (crackP > 0.08) {
+  // Bright crack flash glow (C2 smooth onset)
+  if (flashAlpha > 0.004) {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
-    const flash = ctx.createRadialGradient(cx, cy, 8, cx, cy, 175 * crackP);
-    flash.addColorStop(0, "rgba(255, 248, 210, 0.72)");
+    const flashR = Math.max(12, 180 * crackP);
+    const flash = ctx.createRadialGradient(cx, cy, 8, cx, cy, flashR);
+    flash.addColorStop(0, `rgba(255, 250, 220, ${(0.76 * flashAlpha).toFixed(3)})`);
+    flash.addColorStop(0.45, `rgba(248, 210, 118, ${(0.32 * flashAlpha).toFixed(3)})`);
     flash.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = flash;
     ctx.beginPath();
-    ctx.arc(cx, cy, 175 * crackP, 0, Math.PI * 2);
+    ctx.arc(cx, cy, flashR, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -460,20 +496,29 @@ export function drawCrackingGoldSpeechBubble(
   drawHalf(-1);
   drawHalf(1);
 
-  // Flying golden fracture shards
-  if (crackP > 0.1) {
+  // Flying faceted metallic gold fracture shards (preserves active camera transform via save/restore!)
+  if (shardAlphaEnv > 0.004) {
     ctx.save();
-    for (let s = 0; s < 10; s++) {
-      const ang = (s % 2 === 0 ? -1 : 1) * (0.35 + (s % 4) * 0.28);
-      const dist = crackP * (55 + (s % 3) * 48);
+    for (let s = 0; s < 12; s++) {
+      const ang = (s % 2 === 0 ? -1 : 1) * (0.28 + (s % 4) * 0.26);
+      const dist = crackP * (46 + (s % 3) * 44);
       const sx = cx + Math.sin(ang) * dist;
-      const sy = cy - 90 + (s * 26) + crackP * crackP * 95;
-      ctx.fillStyle = "#FDE68A";
-      ctx.globalAlpha = clamp01(1 - crackP * 0.55);
+      const sy = cy - 92 + s * 18 + crackP * crackP * 88;
+      const sz = 4.2 + (s % 3) * 2.1;
+      const sAlpha = clamp01(1 - crackP * 0.52) * shardAlphaEnv;
+      ctx.save();
       ctx.translate(sx, sy);
-      ctx.rotate(tSec * 3 + s);
-      ctx.fillRect(-5, -3, 10, 6);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.rotate(tSec * (2.6 + (s % 3) * 0.55) + s * 1.1);
+      ctx.globalAlpha *= sAlpha;
+      ctx.fillStyle = s % 2 === 0 ? "#FFF4C2" : "#F5C76B";
+      ctx.beginPath();
+      ctx.moveTo(0, -sz);
+      ctx.lineTo(sz * 0.85, 0);
+      ctx.lineTo(0, sz * 0.72);
+      ctx.lineTo(-sz * 0.72, 0.15 * sz);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -513,6 +558,13 @@ function sampleGoldCircleChainBreak(progress01: number): GoldChainCircleFrame {
         });
       }
       Matter.Engine.update(engine, 1000 / 60);
+      // C2 smooth burst ignition over 6 frames at snapF -> zero 1-frame flash spike!
+      const burstVal =
+        f < snapF
+          ? 0.15
+          : f < snapF + 6
+            ? lerp(0.15, 1.0, smootherstepLux((f - snapF) / 6))
+            : clamp01(1 - (f - (snapF + 6)) / 52);
       cachedGoldCircleChain.push({
         snappedLinks: topLinks.map((b) => ({
           x: b.position.x,
@@ -520,7 +572,7 @@ function sampleGoldCircleChainBreak(progress01: number): GoldChainCircleFrame {
           angle: b.angle,
           alpha: f < snapF ? 1 : clamp01(1 - (f - snapF) / 72),
         })),
-        burst: f < snapF ? 0.15 : clamp01(1 - (f - snapF) / 55),
+        burst: burstVal,
       });
     }
   }
@@ -847,13 +899,28 @@ export function drawSabrMoonlitPrayerRoom(
   groundY: number,
   tSec: number,
 ): void {
-  // Deep indigo interior + corner/seam ambient occlusion
+  const moonBreath = 1 + Math.sin(tSec * 0.9) * 0.035;
+
+  // Deep midnight indigo interior + corner ambient occlusion
   const wall = ctx.createLinearGradient(0, 0, 0, groundY);
   wall.addColorStop(0, "#050914");
-  wall.addColorStop(0.75, "#0B1426");
-  wall.addColorStop(1, "#060B16");
+  wall.addColorStop(0.65, "#0B1528");
+  wall.addColorStop(1, "#070D1B");
   ctx.fillStyle = wall;
   ctx.fillRect(0, 0, W, groundY);
+
+  // Subtle recessed architectural plaster wall panels & baseboard trim (adds lived-in interior depth)
+  ctx.save();
+  ctx.strokeStyle = "rgba(148, 179, 224, 0.065)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(74, 430, 290, groundY - 505);
+  ctx.strokeRect(410, 430, 290, groundY - 505);
+  // Subtle dado rail & baseboard molding
+  ctx.fillStyle = "rgba(22, 34, 58, 0.42)";
+  ctx.fillRect(0, groundY - 48, W, 48);
+  ctx.fillStyle = "rgba(148, 184, 232, 0.10)";
+  ctx.fillRect(0, groundY - 48, W, 2);
+  ctx.restore();
 
   const cornerAo = ctx.createRadialGradient(540, groundY * 0.58, 180, 540, groundY * 0.58, 920);
   cornerAo.addColorStop(0, "rgba(0,0,0,0)");
@@ -861,19 +928,21 @@ export function drawSabrMoonlitPrayerRoom(
   ctx.fillStyle = cornerAo;
   ctx.fillRect(0, 0, W, groundY);
 
+  // Floor with subtle perspective timber/stone sheen
   const floor = ctx.createLinearGradient(0, groundY, 0, H);
-  floor.addColorStop(0, "#0D1528");
-  floor.addColorStop(1, "#05070E");
+  floor.addColorStop(0, "#0F182D");
+  floor.addColorStop(0.45, "#090F1E");
+  floor.addColorStop(1, "#04060D");
   ctx.fillStyle = floor;
   ctx.fillRect(0, groundY, W, H - groundY);
 
   // Wall-floor AO seam
-  const seamAo = ctx.createLinearGradient(0, groundY - 40, 0, groundY + 18);
+  const seamAo = ctx.createLinearGradient(0, groundY - 36, 0, groundY + 16);
   seamAo.addColorStop(0, "rgba(0,0,0,0)");
-  seamAo.addColorStop(0.7, "rgba(2,4,10,0.48)");
+  seamAo.addColorStop(0.68, "rgba(2,4,10,0.52)");
   seamAo.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = seamAo;
-  ctx.fillRect(0, groundY - 40, W, 58);
+  ctx.fillRect(0, groundY - 36, W, 52);
 
   // Tall right window frame with Islamic pointed-arch top & mullions (`x = 765..1055`)
   const winX = 765;
@@ -881,9 +950,29 @@ export function drawSabrMoonlitPrayerRoom(
   const winW = 290;
   const winH = 420;
   const archSpringY = winY + 110;
+
+  // Soft moonlight atmospheric wall spill halo around the window arch
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const winBounce = ctx.createRadialGradient(
+    winX + winW * 0.48,
+    winY + winH * 0.42,
+    40,
+    winX + winW * 0.48,
+    winY + winH * 0.42,
+    370 * moonBreath,
+  );
+  winBounce.addColorStop(0, "rgba(186, 224, 255, 0.16)");
+  winBounce.addColorStop(0.48, "rgba(120, 172, 238, 0.07)");
+  winBounce.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = winBounce;
+  ctx.fillRect(winX - 240, winY - 220, winW + 420, winH + 460);
+  ctx.restore();
+
   const sky = ctx.createLinearGradient(winX, winY, winX, winY + winH);
-  sky.addColorStop(0, "#0A1B45");
-  sky.addColorStop(1, "#1C3B7A");
+  sky.addColorStop(0, "#071538");
+  sky.addColorStop(0.55, "#11295E");
+  sky.addColorStop(1, "#204388");
 
   ctx.save();
   ctx.beginPath();
@@ -897,35 +986,51 @@ export function drawSabrMoonlitPrayerRoom(
   ctx.fill();
   ctx.clip();
 
-  // Stars & glowing full moon inside night window
-  ctx.fillStyle = "rgba(248, 250, 252, 0.72)";
-  for (let s = 0; s < 14; s++) {
-    const sx = winX + 24 + ((s * 67) % (winW - 48));
-    const sy = winY + 24 + ((s * 53) % (winH - 120));
+  // Softly twinkling stars inside night window
+  for (let s = 0; s < 18; s++) {
+    const sx = winX + 20 + ((s * 67 + 13) % (winW - 40));
+    const sy = winY + 22 + ((s * 53 + 11) % (winH - 95));
+    const tw = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * (1.6 + (s % 4) * 0.45) + s * 2.1));
+    ctx.fillStyle = `rgba(241, 248, 255, ${tw.toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(sx, sy, s % 4 === 0 ? 2.1 : 1.2, 0, Math.PI * 2);
+    ctx.arc(sx, sy, s % 5 === 0 ? 2.1 : 1.15, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  // Luminous full moon with multi-stop corona & subtle lunar maria shading
   const mx = winX + 165;
   const my = winY + 125;
-  const mg = ctx.createRadialGradient(mx, my, 8, mx, my, 110);
-  mg.addColorStop(0, "rgba(241, 245, 249, 0.95)");
-  mg.addColorStop(0.35, "rgba(186, 230, 253, 0.35)");
+  const mg = ctx.createRadialGradient(mx, my, 10, mx, my, 138 * moonBreath);
+  mg.addColorStop(0, "rgba(248, 252, 255, 0.96)");
+  mg.addColorStop(0.28, "rgba(196, 232, 255, 0.42)");
+  mg.addColorStop(0.62, "rgba(147, 197, 253, 0.14)");
   mg.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = mg;
   ctx.beginPath();
-  ctx.arc(mx, my, 110, 0, Math.PI * 2);
+  ctx.arc(mx, my, 138 * moonBreath, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#F8FAFC";
+
+  const moonDisc = ctx.createRadialGradient(mx - 8, my - 8, 4, mx, my, 33);
+  moonDisc.addColorStop(0, "#FFFFFF");
+  moonDisc.addColorStop(0.76, "#EEF6FF");
+  moonDisc.addColorStop(1, "#D4E6FA");
+  ctx.fillStyle = moonDisc;
   ctx.beginPath();
   ctx.arc(mx, my, 32, 0, Math.PI * 2);
   ctx.fill();
+  // Delicate subtle lunar maria craters
+  ctx.fillStyle = "rgba(148, 175, 210, 0.16)";
+  ctx.beginPath();
+  ctx.arc(mx - 9, my - 5, 8.5, 0, Math.PI * 2);
+  ctx.arc(mx + 8, my + 7, 10.5, 0, Math.PI * 2);
+  ctx.arc(mx + 6, my - 11, 5.5, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
-  // Outer arch casing + window mullions + moonlight sill highlight
+  // Recessed outer arch casing + Islamic window mullions + moonlit sill highlight
   ctx.save();
-  ctx.strokeStyle = "#1E293B";
-  ctx.lineWidth = 10;
+  ctx.strokeStyle = "#162033";
+  ctx.lineWidth = 14;
   ctx.beginPath();
   ctx.moveTo(winX, winY + winH);
   ctx.lineTo(winX, archSpringY);
@@ -935,7 +1040,17 @@ export function drawSabrMoonlitPrayerRoom(
   ctx.closePath();
   ctx.stroke();
 
-  ctx.lineWidth = 4;
+  // Subtle moonlight catchlight along inner left reveal edge
+  ctx.strokeStyle = "rgba(191, 219, 254, 0.34)";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(winX + 5, winY + winH - 2);
+  ctx.lineTo(winX + 5, archSpringY);
+  ctx.quadraticCurveTo(winX + 5, winY + 28, winX + winW * 0.5, winY + 4);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#1E293B";
+  ctx.lineWidth = 4.5;
   ctx.beginPath();
   ctx.moveTo(winX + winW * 0.5, winY + 6);
   ctx.lineTo(winX + winW * 0.5, winY + winH);
@@ -943,72 +1058,164 @@ export function drawSabrMoonlitPrayerRoom(
   ctx.lineTo(winX + winW, winY + winH * 0.55);
   ctx.stroke();
 
-  ctx.fillStyle = "rgba(191, 219, 254, 0.38)";
-  ctx.fillRect(winX - 8, winY + winH - 2, winW + 16, 6);
-  ctx.restore();
-
-  // Soft diagonal moonlight beam entering cleanly onto the believer
-  ctx.save();
-  ctx.globalCompositeOperation = "screen";
-  const beam = ctx.createLinearGradient(winX + 20, winY + 80, 420, groundY + 45);
-  beam.addColorStop(0, "rgba(191, 219, 254, 0.24)");
-  beam.addColorStop(0.55, "rgba(148, 197, 255, 0.11)");
-  beam.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = beam;
+  // Beveled moonlit sill
+  const sillG = ctx.createLinearGradient(winX - 12, winY + winH - 4, winX - 12, winY + winH + 10);
+  sillG.addColorStop(0, "rgba(219, 234, 254, 0.52)");
+  sillG.addColorStop(0.45, "#26354E");
+  sillG.addColorStop(1, "#0D1526");
+  ctx.fillStyle = sillG;
   ctx.beginPath();
-  ctx.moveTo(winX, winY + 60);
-  ctx.lineTo(winX, winY + winH);
-  ctx.lineTo(695, groundY + 35);
-  ctx.lineTo(295, groundY + 35);
-  ctx.closePath();
+  ctx.roundRect(winX - 12, winY + winH - 3, winW + 24, 12, 3);
   ctx.fill();
   ctx.restore();
 
-  // Elliptical moonlight pool on floor beneath beam
+  // 9-layer Gaussian-feathered volumetric diagonal moonlight beam (ZERO hard polygon borders!)
   ctx.save();
-  ctx.translate(520, groundY + 18);
-  ctx.scale(1, 0.26);
-  const mPool = ctx.createRadialGradient(0, 0, 12, 0, 0, 260);
-  mPool.addColorStop(0, "rgba(186, 230, 253, 0.20)");
+  ctx.globalCompositeOperation = "screen";
+  const moonBeamSteps = 9;
+  for (let li = 0; li < moonBeamSteps; li++) {
+    const f = li / (moonBeamSteps - 1); // 0 = widest faint scatter, 1 = focused bright core
+    const padTop = (1 - f) * 52;
+    const padBot = (1 - f) * 145;
+    const peakA = (0.016 + f * 0.032) * moonBreath;
+    const midA = (0.008 + f * 0.016) * moonBreath;
+
+    const beam = ctx.createLinearGradient(winX + 20, winY + 75, 455, groundY + 45);
+    beam.addColorStop(0, `rgba(214, 235, 255, ${(peakA * 0.85).toFixed(4)})`);
+    beam.addColorStop(0.24, `rgba(191, 222, 255, ${peakA.toFixed(4)})`);
+    beam.addColorStop(0.66, `rgba(147, 197, 253, ${midA.toFixed(4)})`);
+    beam.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(winX + 4, winY + 52 - padTop * 0.55);
+    ctx.lineTo(winX + 4, winY + winH + padTop * 0.35);
+    ctx.lineTo(685 + padBot * 0.72, groundY + 42 + (1 - f) * 28);
+    ctx.lineTo(315 - padBot, groundY + 42 + (1 - f) * 28);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Soft drifting silver moon-dust motes illuminated inside the diagonal shaft
+  for (let dm = 0; dm < 16; dm++) {
+    const u = ((((dm / 16) + tSec * (0.032 + (dm % 3) * 0.009)) % 1) + 1) % 1;
+    const edge = Math.sin(u * Math.PI);
+    const env = edge * edge;
+    if (env < 0.01) continue;
+    const beamCx = lerp(winX - 24, 515, u);
+    const beamCy = lerp(winY + 175, groundY - 8, u);
+    const halfSpread = lerp(55, 160, u);
+    const sway = Math.sin(tSec * (0.85 + (dm % 4) * 0.25) + dm * 1.9);
+    const dx = beamCx + sway * halfSpread * 0.65;
+    const dy = beamCy + Math.cos(tSec * 0.65 + dm * 2.3) * 16;
+    const ma = (0.18 + 0.42 * (0.5 + 0.5 * Math.sin(tSec * 2.1 + dm))) * env;
+    const mr = dm % 4 === 0 ? 2.1 : 1.3;
+    ctx.fillStyle = `rgba(224, 242, 254, ${ma.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(dx, dy, mr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Elliptical moonlight pool on floor beneath beam (multi-stop soft falloff)
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  ctx.translate(525, groundY + 18);
+  ctx.scale(1, 0.24);
+  const mPool = ctx.createRadialGradient(0, 0, 14, 0, 0, 295 * moonBreath);
+  mPool.addColorStop(0, "rgba(214, 236, 255, 0.28)");
+  mPool.addColorStop(0.45, "rgba(147, 197, 253, 0.12)");
   mPool.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = mPool;
   ctx.beginPath();
-  ctx.arc(0, 0, 260, 0, Math.PI * 2);
+  ctx.arc(0, 0, 295 * moonBreath, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // Soft shadow under fringed prayer rug + crimson-gold седжаде resting flat on floor
+  // Grounded contact shadow + artisanal crimson-gold prayer rug (sejjadah) with inner mihrab & fringe tassels
   ctx.save();
-  const rugSh = ctx.createRadialGradient(542, groundY + 12, 18, 542, groundY + 12, 165);
-  rugSh.addColorStop(0, "rgba(2,4,10,0.62)");
+  const rugSh = ctx.createRadialGradient(542, groundY + 14, 18, 542, groundY + 14, 182);
+  rugSh.addColorStop(0, "rgba(2,4,10,0.70)");
   rugSh.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = rugSh;
   ctx.beginPath();
-  ctx.ellipse(542, groundY + 12, 158, 22, 0, 0, Math.PI * 2);
+  ctx.ellipse(542, groundY + 14, 174, 24, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = "#4C1519";
-  ctx.strokeStyle = "#B48332";
-  ctx.lineWidth = 2.4;
+  // Perspective fringe tassels along left & right edges of rug
+  ctx.strokeStyle = "rgba(232, 206, 152, 0.62)";
+  ctx.lineWidth = 1.4;
+  for (let fr = 0; fr < 7; fr++) {
+    const fu = fr / 6;
+    const ly = lerp(groundY - 5, groundY + 19, fu);
+    const lx0 = lerp(424, 396, fu);
+    const rx0 = lerp(660, 688, fu);
+    ctx.beginPath();
+    ctx.moveTo(lx0, ly);
+    ctx.lineTo(lx0 - 9, ly);
+    ctx.moveTo(rx0, ly);
+    ctx.lineTo(rx0 + 9, ly);
+    ctx.stroke();
+  }
+
+  // Velvet crimson rug fill with directional moonlight sheen
+  const rugFill = ctx.createLinearGradient(400, groundY - 6, 685, groundY + 20);
+  rugFill.addColorStop(0, "#3D1016");
+  rugFill.addColorStop(0.52, "#651A22");
+  rugFill.addColorStop(0.82, "#7C242C");
+  rugFill.addColorStop(1, "#4E141B");
+  ctx.fillStyle = rugFill;
+  ctx.strokeStyle = "#C9963B";
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.moveTo(410, groundY + 16);
-  ctx.lineTo(675, groundY + 16);
-  ctx.lineTo(650, groundY - 4);
-  ctx.lineTo(435, groundY - 4);
+  ctx.moveTo(398, groundY + 20);
+  ctx.lineTo(686, groundY + 20);
+  ctx.lineTo(658, groundY - 6);
+  ctx.lineTo(426, groundY - 6);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Tiny luminous pearl particle rising softly from prayer rug
-  const pY = groundY - 22 - Math.sin(tSec * 2.1) * 8;
-  const pGlow = ctx.createRadialGradient(600, pY, 1, 600, pY, 24);
-  pGlow.addColorStop(0, "rgba(255, 251, 235, 0.95)");
-  pGlow.addColorStop(0.5, "rgba(186, 230, 253, 0.45)");
-  pGlow.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = pGlow;
+  // Inner golden geometric border + woven perspective mihrab arch motif
+  ctx.strokeStyle = "rgba(245, 208, 126, 0.68)";
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.arc(600, pY, 24, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(414, groundY + 15);
+  ctx.lineTo(670, groundY + 15);
+  ctx.lineTo(648, groundY - 1);
+  ctx.lineTo(436, groundY - 1);
+  ctx.closePath();
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(245, 212, 138, 0.45)";
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(458, groundY + 12);
+  ctx.lineTo(626, groundY + 12);
+  ctx.lineTo(604, groundY + 2);
+  ctx.lineTo(542, groundY + 0.5);
+  ctx.lineTo(480, groundY + 2);
+  ctx.closePath();
+  ctx.stroke();
+
+  // 5 C∞ sin²-faded luminous barakah motes rising gently from the prayer rug into the moonlight
+  ctx.globalCompositeOperation = "screen";
+  for (let bp = 0; bp < 5; bp++) {
+    const phase = ((((bp / 5) + tSec * (0.14 + (bp % 2) * 0.04)) % 1) + 1) % 1;
+    const sEnv = Math.sin(phase * Math.PI);
+    const bAlpha = sEnv * sEnv;
+    if (bAlpha < 0.01) continue;
+    const bx = 495 + bp * 26 + Math.sin(tSec * 1.4 + bp * 2.1) * 14;
+    const by = groundY - 10 - phase * 118;
+    const bRad = bp === 2 ? 22 : 14;
+    const pGlow = ctx.createRadialGradient(bx, by, 1, bx, by, bRad);
+    pGlow.addColorStop(0, `rgba(255, 253, 240, ${(0.92 * bAlpha).toFixed(3)})`);
+    pGlow.addColorStop(0.45, `rgba(186, 230, 253, ${(0.42 * bAlpha).toFixed(3)})`);
+    pGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = pGlow;
+    ctx.beginPath();
+    ctx.arc(bx, by, bRad, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -1360,17 +1567,33 @@ export function drawSabrGrandIlluminatedArchway(
   tSec: number,
 ): void {
   const hall = ctx.createLinearGradient(0, 0, 0, groundY);
-  hall.addColorStop(0, "#100B0B");
-  hall.addColorStop(0.55, "#261A17");
-  hall.addColorStop(1, "#1A1210");
+  hall.addColorStop(0, "#0D090A");
+  hall.addColorStop(0.5, "#231714");
+  hall.addColorStop(1, "#18100E");
   ctx.fillStyle = hall;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, 0, W, groundY);
 
-  // Side recessed arches
+  // Polished dark marble hall floor below groundY
+  const hallFloor = ctx.createLinearGradient(0, groundY, 0, H);
+  hallFloor.addColorStop(0, "#1C1412");
+  hallFloor.addColorStop(0.45, "#110C0B");
+  hallFloor.addColorStop(1, "#070505");
+  ctx.fillStyle = hallFloor;
+  ctx.fillRect(0, groundY, W, H - groundY);
+
+  // Subtle architectural stone wainscoting & wall-floor AO
+  ctx.fillStyle = "rgba(10, 6, 5, 0.55)";
+  ctx.fillRect(0, groundY - 20, W, 24);
+
+  // Side recessed Islamic arches with depth gradients & carved inner spandrel molding
   for (const sx of [165, W - 165]) {
-    ctx.fillStyle = "#191211";
-    ctx.strokeStyle = "rgba(245, 199, 107, 0.22)";
-    ctx.lineWidth = 2;
+    const recG = ctx.createLinearGradient(sx, groundY - 445, sx, groundY);
+    recG.addColorStop(0, "#0E0909");
+    recG.addColorStop(0.7, "#191110");
+    recG.addColorStop(1, "#120C0B");
+    ctx.fillStyle = recG;
+    ctx.strokeStyle = "rgba(245, 199, 107, 0.28)";
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(sx - 120, groundY);
     ctx.lineTo(sx - 120, groundY - 260);
@@ -1380,19 +1603,39 @@ export function drawSabrGrandIlluminatedArchway(
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Inner recessed arch trim line
+    ctx.strokeStyle = "rgba(245, 199, 107, 0.12)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx - 102, groundY);
+    ctx.lineTo(sx - 102, groundY - 252);
+    ctx.quadraticCurveTo(sx - 102, groundY - 380, sx, groundY - 422);
+    ctx.quadraticCurveTo(sx + 102, groundY - 380, sx + 102, groundY - 252);
+    ctx.lineTo(sx + 102, groundY);
+    ctx.stroke();
   }
 
-  // Grand radiant central archway (`w=430, h=555`) + 28 glowing border bulbs via `svg-path-properties`
+  // Grand radiant central archway (`w=430, h=555`) with recessed inner sanctuary depth
   const aw = 430;
   const ah = 555;
   const archTop = groundY - ah;
   const archD = `M ${cx - aw / 2} ${groundY} L ${cx - aw / 2} ${groundY - ah * 0.54} Q ${cx - aw / 2} ${archTop + 50} ${cx} ${archTop} Q ${cx + aw / 2} ${archTop + 50} ${cx + aw / 2} ${groundY - ah * 0.54} L ${cx + aw / 2} ${groundY}`;
+  const archBreath = 1 + Math.sin(tSec * 1.15) * 0.03;
 
-  const archGlow = ctx.createRadialGradient(cx, groundY - ah * 0.42, 20, cx, groundY - ah * 0.42, 340);
-  archGlow.addColorStop(0, "#FFF9E6");
-  archGlow.addColorStop(0.45, "#E2C992");
-  archGlow.addColorStop(1, "#6E5535");
-  ctx.fillStyle = archGlow;
+  // Outer stone surround frame around grand archway
+  ctx.save();
+  ctx.strokeStyle = "#46311F";
+  ctx.lineWidth = 16;
+  ctx.beginPath();
+  ctx.moveTo(cx - aw / 2 - 6, groundY);
+  ctx.lineTo(cx - aw / 2 - 6, groundY - ah * 0.54);
+  ctx.quadraticCurveTo(cx - aw / 2 - 6, archTop + 46, cx, archTop - 6);
+  ctx.quadraticCurveTo(cx + aw / 2 + 6, archTop + 46, cx + aw / 2 + 6, groundY - ah * 0.54);
+  ctx.lineTo(cx + aw / 2 + 6, groundY);
+  ctx.stroke();
+
+  // Clip interior of grand archway for luminous gradient + receding sanctuary vault ribs
   ctx.beginPath();
   ctx.moveTo(cx - aw / 2, groundY);
   ctx.lineTo(cx - aw / 2, groundY - ah * 0.54);
@@ -1400,65 +1643,230 @@ export function drawSabrGrandIlluminatedArchway(
   ctx.quadraticCurveTo(cx + aw / 2, archTop + 50, cx + aw / 2, groundY - ah * 0.54);
   ctx.lineTo(cx + aw / 2, groundY);
   ctx.closePath();
+  const archGlow = ctx.createRadialGradient(
+    cx,
+    groundY - ah * 0.42,
+    18,
+    cx,
+    groundY - ah * 0.42,
+    355 * archBreath,
+  );
+  archGlow.addColorStop(0, "#FFFDF2");
+  archGlow.addColorStop(0.38, "#F5DFAA");
+  archGlow.addColorStop(0.76, "#B99150");
+  archGlow.addColorStop(1, "#5C4124");
+  ctx.fillStyle = archGlow;
   ctx.fill();
+  ctx.clip();
 
+  // Subtle receding sanctuary depth arches inside the bright portal
+  for (let d = 1; d <= 3; d++) {
+    const sc = 1 - d * 0.16;
+    const rw = aw * sc;
+    const rh = ah * sc;
+    const rTop = groundY - rh;
+    ctx.strokeStyle = `rgba(110, 74, 30, ${(0.22 - d * 0.05).toFixed(3)})`;
+    ctx.lineWidth = 5 - d;
+    ctx.beginPath();
+    ctx.moveTo(cx - rw / 2, groundY);
+    ctx.lineTo(cx - rw / 2, groundY - rh * 0.54);
+    ctx.quadraticCurveTo(cx - rw / 2, rTop + 44 * sc, cx, rTop);
+    ctx.quadraticCurveTo(cx + rw / 2, rTop + 44 * sc, cx + rw / 2, groundY - rh * 0.54);
+    ctx.lineTo(cx + rw / 2, groundY);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 8-layer feathered volumetric golden light spill radiating outward from the grand archway
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const archSpillSteps = 8;
+  for (let si = 0; si < archSpillSteps; si++) {
+    const f = si / (archSpillSteps - 1);
+    const padX = (1 - f) * 185;
+    const spillBot = groundY + 340 - f * 120;
+    const topA = (0.018 + f * 0.026) * archBreath;
+    const sg = ctx.createLinearGradient(cx, groundY - 40, cx, spillBot);
+    sg.addColorStop(0, `rgba(255, 244, 206, ${topA.toFixed(4)})`);
+    sg.addColorStop(0.55, `rgba(242, 198, 108, ${(topA * 0.42).toFixed(4)})`);
+    sg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.moveTo(cx - aw * 0.48 - padX * 0.25, groundY);
+    ctx.lineTo(cx + aw * 0.48 + padX * 0.25, groundY);
+    ctx.lineTo(cx + aw * 0.62 + padX, spillBot);
+    ctx.lineTo(cx - aw * 0.62 - padX, spillBot);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Soft atmospheric halo blooming out over upper hall wall around arch crown (full radial bounds -> 0% clip line!)
+  const crownCy = groundY - ah * 0.45;
+  const crownR = 470 * archBreath;
+  const crownHalo = ctx.createRadialGradient(cx, crownCy, 110, cx, crownCy, crownR);
+  crownHalo.addColorStop(0, "rgba(255, 236, 178, 0.20)");
+  crownHalo.addColorStop(0.55, "rgba(224, 170, 74, 0.08)");
+  crownHalo.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = crownHalo;
+  ctx.beginPath();
+  ctx.arc(cx, crownCy, crownR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 27 staggered breathing golden border bulbs via `svg-path-properties`
   const props = new svgPathProperties(archD);
   const len = props.getTotalLength();
   ctx.save();
-  ctx.fillStyle = "#FFF8DB";
-  ctx.shadowColor = "#FBBF24";
-  ctx.shadowBlur = 10;
   for (let b = 0; b <= 26; b++) {
     const pt = props.getPointAtLength((b / 26) * len);
+    const pulse = 0.78 + 0.22 * (0.5 + 0.5 * Math.sin(tSec * 2.2 + b * 0.45));
+    const bHalo = ctx.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, 18 * pulse);
+    bHalo.addColorStop(0, `rgba(255, 250, 224, ${(0.88 * pulse).toFixed(3)})`);
+    bHalo.addColorStop(0.45, `rgba(251, 191, 36, ${(0.32 * pulse).toFixed(3)})`);
+    bHalo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = bHalo;
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, 4.2, 0, Math.PI * 2);
+    ctx.arc(pt.x, pt.y, 18 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#FFFDF2";
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
 
-  // Floor reflection of glowing doorway
-  const floorGlow = ctx.createRadialGradient(cx, groundY + 45, 20, cx, groundY + 90, 380);
-  floorGlow.addColorStop(0, "rgba(252, 232, 178, 0.34)");
-  floorGlow.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = floorGlow;
-  ctx.fillRect(0, groundY, W, 380);
-
-  // Hanging chandeliers overhead
+  // 4 Ornate multi-tiered brass mosque chandeliers with smooth dual-harmonic pendulum sway
   const chands = [
-    [165, 420],
-    [355, 380],
-    [725, 380],
-    [915, 420],
+    { x: 165, y: 425, sc: 0.88, phase: 0.2 },
+    { x: 355, y: 382, sc: 1.0, phase: 1.4 },
+    { x: 725, y: 382, sc: 1.0, phase: 2.7 },
+    { x: 915, y: 425, sc: 0.88, phase: 3.9 },
   ];
-  for (const [chX, chY] of chands) {
-    const sw = Math.sin(tSec * 1.4 + chX) * 4;
+  for (const ch of chands) {
+    const swayAngle =
+      Math.sin(tSec * 1.15 + ch.phase) * 0.022 + Math.sin(tSec * 2.3 + ch.phase * 1.4) * 0.004;
+    const dropLen = ch.y - 210;
+    const flick = 0.90 + 0.10 * Math.sin(tSec * 3.8 + ch.phase * 2.1);
+
+    ctx.save();
+    ctx.translate(ch.x, 210);
+    ctx.rotate(swayAngle);
+
+    // Braided brass suspension chain
     ctx.strokeStyle = "#8C6932";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(chX, 240);
-    ctx.lineTo(chX + sw, chY);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, dropLen - 26 * ch.sc);
     ctx.stroke();
 
-    const cg = ctx.createRadialGradient(chX + sw, chY, 4, chX + sw, chY, 85);
-    cg.addColorStop(0, "rgba(255, 248, 220, 0.92)");
-    cg.addColorStop(0.4, "rgba(245, 199, 107, 0.35)");
+    ctx.translate(0, dropLen);
+    ctx.scale(ch.sc, ch.sc);
+
+    // Warm outer screen bloom behind chandelier
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const cg = ctx.createRadialGradient(0, 4, 6, 0, 4, 118 * flick);
+    cg.addColorStop(0, `rgba(255, 250, 224, ${(0.82 * flick).toFixed(3)})`);
+    cg.addColorStop(0.32, `rgba(245, 199, 107, ${(0.34 * flick).toFixed(3)})`);
+    cg.addColorStop(0.68, `rgba(217, 150, 46, ${(0.10 * flick).toFixed(3)})`);
     cg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = cg;
     ctx.beginPath();
-    ctx.arc(chX + sw, chY, 85, 0, Math.PI * 2);
+    ctx.arc(0, 4, 118 * flick, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+
+    // Ornate crown finial + suspension struts to brass ring
+    ctx.strokeStyle = "#B88838";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -26);
+    ctx.lineTo(-34, 4);
+    ctx.moveTo(0, -26);
+    ctx.lineTo(34, 4);
+    ctx.moveTo(0, -26);
+    ctx.lineTo(0, 22);
+    ctx.stroke();
+
+    // Sculpted brass finial orb & lower tassel drop
+    ctx.fillStyle = "#D4A34A";
+    ctx.beginPath();
+    ctx.arc(0, -26, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-6, 16);
+    ctx.quadraticCurveTo(0, 30, 6, 16);
+    ctx.closePath();
+    ctx.fill();
+
+    // Concentric brass chandelier ring tier
+    ctx.strokeStyle = "#C9963B";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 36, 9, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 5 luminous glass candle cups seated along brass ring
+    for (const cupX of [-30, -15, 0, 15, 30]) {
+      const cupY = cupX === 0 ? 11 : Math.abs(cupX) === 15 ? 9 : 4;
+      ctx.fillStyle = "#FFF8DB";
+      ctx.beginPath();
+      ctx.roundRect(cupX - 3.2, cupY - 12, 6.4, 11, 2.5);
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.arc(cupX, cupY - 14, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
-  // Flanking congregation silhouettes on far left & right (`0` faces)
-  ctx.fillStyle = "#0B090A";
+  // Flanking graceful draped-shoulder faceless congregation silhouettes (0 faces, 100% Salafi Halal)
+  // with subtle warm golden rim highlights facing the luminous central archway!
   for (let i = 0; i < 4; i++) {
     for (const dir of [-1, 1]) {
-      const fx = dir === -1 ? 90 + i * 52 : W - 90 - i * 52;
-      const fy = groundY + 25;
+      const fx = dir === -1 ? 82 + i * 54 : W - 82 - i * 54;
+      const fy = groundY + 26;
+      const hScale = 0.94 + (i % 2) * 0.08;
+      const towardCenter = dir === -1 ? 1 : -1;
+
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.scale(hScale, hScale);
+
+      // Ground contact shadow
+      ctx.fillStyle = "rgba(4, 3, 4, 0.55)";
       ctx.beginPath();
-      ctx.ellipse(fx, fy - 42, 16, 48, 0, 0, Math.PI * 2);
-      ctx.arc(fx, fy - 102, 13, 0, Math.PI * 2);
+      ctx.ellipse(0, 2, 22, 5, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Subtle warm golden rim edge on the arch-facing side
+      ctx.fillStyle = "rgba(248, 212, 128, 0.34)";
+      ctx.beginPath();
+      ctx.moveTo(towardCenter * 2 - 19, 0);
+      ctx.quadraticCurveTo(towardCenter * 2 - 18, -58, towardCenter * 2 - 14, -84);
+      ctx.quadraticCurveTo(towardCenter * 2, -94, towardCenter * 2 + 14, -84);
+      ctx.quadraticCurveTo(towardCenter * 2 + 18, -58, towardCenter * 2 + 19, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(towardCenter * 1.8, -104, 12.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Solid faceless thobe/robe body + head
+      ctx.fillStyle = "#0D090B";
+      ctx.beginPath();
+      ctx.moveTo(-19, 0);
+      ctx.quadraticCurveTo(-18, -58, -14, -84);
+      ctx.quadraticCurveTo(0, -94, 14, -84);
+      ctx.quadraticCurveTo(18, -58, 19, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, -104, 12.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
   }
 }
@@ -1478,69 +1886,258 @@ export function drawSabrMeltingCandleAndSapling(
   const candleH = lerp(265, 220, melt);
   const candleX = cx - 75;
   const topY = groundY - candleH;
-  const flicker = LUX_NOISE_2D(tSec * 4.5, 1.3) * 4;
+  const flicker = LUX_NOISE_2D(tSec * 4.5, 1.3) * 3.8;
+  const flamePulse = 1 + LUX_NOISE_2D(tSec * 3.2, 7.1) * 0.045;
 
-  // Warm ambient halo from candle flame
-  const halo = ctx.createRadialGradient(candleX, topY - 22, 10, candleX, topY - 20, 420);
-  halo.addColorStop(0, "rgba(255, 248, 214, 0.85)");
-  halo.addColorStop(0.25, "rgba(245, 158, 11, 0.32)");
+  // Grounded dark stone/timber surface below groundY so candle & sapling rest in a real world (ZERO void float!)
+  ctx.save();
+  const tableG = ctx.createLinearGradient(0, groundY - 8, 0, H);
+  tableG.addColorStop(0, "#1A171C");
+  tableG.addColorStop(0.18, "#100E14");
+  tableG.addColorStop(1, "#05060A");
+  ctx.fillStyle = tableG;
+  ctx.fillRect(0, groundY - 2, W, H - groundY + 2);
+
+  // Subtle horizon table edge highlight illuminated by the candle
+  const edgeG = ctx.createLinearGradient(candleX - 360, groundY, candleX + 420, groundY);
+  edgeG.addColorStop(0, "rgba(0,0,0,0)");
+  edgeG.addColorStop(0.45, "rgba(251, 191, 36, 0.28)");
+  edgeG.addColorStop(0.75, "rgba(245, 158, 11, 0.14)");
+  edgeG.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = edgeG;
+  ctx.fillRect(0, groundY - 2, W, 3);
+
+  // Warm ambient bounce light pool cast onto the table surface
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  ctx.translate(cx - 10, groundY + 22);
+  ctx.scale(1, 0.24);
+  const tablePool = ctx.createRadialGradient(0, 0, 12, 0, 0, 340 * flamePulse);
+  tablePool.addColorStop(0, "rgba(253, 224, 138, 0.34)");
+  tablePool.addColorStop(0.45, "rgba(245, 158, 11, 0.14)");
+  tablePool.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = tablePool;
+  ctx.beginPath();
+  ctx.arc(0, 0, 340 * flamePulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Warm multi-stop ambient halo around candle flame
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const halo = ctx.createRadialGradient(
+    candleX + flicker * 0.4,
+    topY - 24,
+    8,
+    candleX,
+    topY - 20,
+    430 * flamePulse,
+  );
+  halo.addColorStop(0, "rgba(255, 250, 222, 0.88)");
+  halo.addColorStop(0.20, "rgba(251, 191, 36, 0.36)");
+  halo.addColorStop(0.52, "rgba(217, 119, 6, 0.11)");
   halo.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = halo;
-  ctx.fillRect(0, 320, W, 1020);
+  ctx.fillRect(0, 300, W, 1080);
+  ctx.restore();
 
-  // Melting wax body
-  const cGrad = ctx.createLinearGradient(candleX - 24, topY, candleX + 24, groundY);
-  cGrad.addColorStop(0, "#FFF9EC");
-  cGrad.addColorStop(0.5, "#F3DFC1");
-  cGrad.addColorStop(1, "#8A6B4A");
+  // Ground contact shadow + hammered brass candle saucer holder
+  const holderSh = ctx.createRadialGradient(candleX, groundY + 8, 10, candleX, groundY + 8, 76);
+  holderSh.addColorStop(0, "rgba(2, 2, 5, 0.78)");
+  holderSh.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = holderSh;
+  ctx.beginPath();
+  ctx.ellipse(candleX, groundY + 8, 74, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const brassG = ctx.createLinearGradient(candleX - 54, groundY - 6, candleX + 54, groundY + 8);
+  brassG.addColorStop(0, "#4B3314");
+  brassG.addColorStop(0.32, "#D4A34A");
+  brassG.addColorStop(0.55, "#FFF0B8");
+  brassG.addColorStop(0.78, "#9C6E24");
+  brassG.addColorStop(1, "#3A250E");
+  ctx.fillStyle = brassG;
+  ctx.beginPath();
+  ctx.ellipse(candleX, groundY + 2, 54, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 245, 200, 0.45)";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(candleX, groundY - 1, 50, 7.5, 0, Math.PI * 0.08, Math.PI * 0.92);
+  ctx.stroke();
+
+  // Cylindrical melting wax body with subsurface-scattering warm amber top translucency
+  const cGrad = ctx.createLinearGradient(candleX - 25, topY, candleX + 25, topY);
+  cGrad.addColorStop(0, "#C7AE8D");
+  cGrad.addColorStop(0.28, "#FFF8E7");
+  cGrad.addColorStop(0.65, "#F5E2C4");
+  cGrad.addColorStop(1, "#8C6F51");
   ctx.fillStyle = cGrad;
   ctx.beginPath();
-  ctx.roundRect(candleX - 24, topY, 48, candleH, [8, 8, 2, 2]);
+  ctx.roundRect(candleX - 24, topY, 48, candleH, [8, 8, 3, 3]);
   ctx.fill();
 
-  // Soft wax drip trails
-  ctx.fillStyle = "#FFF8E7";
+  // Warm subsurface scattering amber glow inside top 68px of wax
+  const sssG = ctx.createLinearGradient(candleX, topY, candleX, topY + 78);
+  sssG.addColorStop(0, "rgba(255, 196, 76, 0.62)");
+  sssG.addColorStop(0.45, "rgba(245, 158, 11, 0.24)");
+  sssG.addColorStop(1, "rgba(245, 158, 11, 0)");
+  ctx.fillStyle = sssG;
   ctx.beginPath();
-  ctx.roundRect(candleX - 18, topY + 4, 8, 28 + melt * 22, 4);
-  ctx.roundRect(candleX + 6, topY + 6, 7, 18 + melt * 16, 4);
+  ctx.roundRect(candleX - 24, topY, 48, 78, [8, 8, 0, 0]);
   ctx.fill();
 
-  // Animated tear-drop candle flame
-  ctx.fillStyle = "#FFFBEB";
+  // Cupped molten top wax pool rim
+  ctx.fillStyle = "#FDE68A";
+  ctx.beginPath();
+  ctx.ellipse(candleX, topY + 3, 22, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255, 252, 236, 0.92)";
+  ctx.beginPath();
+  ctx.ellipse(candleX, topY + 3.5, 15, 3.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sculpted organic wax drip trails with teardrop bulbs
+  ctx.fillStyle = "#FFF7E2";
+  for (const [dx, dw, dh] of [
+    [-16, 7.5, 30 + melt * 24],
+    [7, 6.5, 20 + melt * 18],
+    [-4, 5.0, 14 + melt * 14],
+  ]) {
+    ctx.beginPath();
+    ctx.roundRect(candleX + dx, topY + 4, dw, dh, dw * 0.5);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(candleX + dx + dw * 0.5, topY + 4 + dh, dw * 0.58, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Curved dark wick with glowing ember tip
+  ctx.strokeStyle = "#2A1B12";
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(candleX, topY + 2);
+  ctx.quadraticCurveTo(candleX + 2, topY - 6, candleX + flicker * 0.25, topY - 11);
+  ctx.stroke();
+
+  // 3-layer realistic candle flame (outer warm amber -> incandescent ivory core -> sapphire inner base)
+  ctx.save();
   ctx.shadowColor = "#F59E0B";
-  ctx.shadowBlur = 22;
+  ctx.shadowBlur = 24;
+  const fOuter = ctx.createLinearGradient(candleX, topY - 54 * flamePulse, candleX, topY - 6);
+  fOuter.addColorStop(0, "rgba(251, 146, 60, 0.95)");
+  fOuter.addColorStop(0.55, "#FDE68A");
+  fOuter.addColorStop(1, "#F59E0B");
+  ctx.fillStyle = fOuter;
   ctx.beginPath();
   ctx.moveTo(candleX, topY - 6);
-  ctx.quadraticCurveTo(candleX - 14, topY - 24, candleX + flicker, topY - 48);
-  ctx.quadraticCurveTo(candleX + 14, topY - 24, candleX, topY - 6);
+  ctx.quadraticCurveTo(candleX - 15, topY - 24, candleX + flicker, topY - 52 * flamePulse);
+  ctx.quadraticCurveTo(candleX + 15, topY - 24, candleX, topY - 6);
   ctx.closePath();
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // Growing illuminated golden sapling standing beside candle on the right
+  // Inner bright ivory flame core
+  ctx.fillStyle = "#FFFDF5";
+  ctx.beginPath();
+  ctx.moveTo(candleX, topY - 10);
+  ctx.quadraticCurveTo(candleX - 7.5, topY - 22, candleX + flicker * 0.65, topY - 38 * flamePulse);
+  ctx.quadraticCurveTo(candleX + 7.5, topY - 22, candleX, topY - 10);
+  ctx.closePath();
+  ctx.fill();
+
+  // Translucent sapphire-blue combustion base around wick
+  ctx.fillStyle = "rgba(96, 165, 250, 0.55)";
+  ctx.beginPath();
+  ctx.ellipse(candleX, topY - 10, 4.5, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 6 C∞ sin²-faded warm ember motes rising softly above candle flame
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let em = 0; em < 6; em++) {
+    const phase = ((((em / 6) + tSec * (0.24 + (em % 3) * 0.05)) % 1) + 1) % 1;
+    const s = Math.sin(phase * Math.PI);
+    const a = s * s * 0.72;
+    if (a < 0.01) continue;
+    const ex = candleX + Math.sin(tSec * 1.9 + em * 2.1) * (10 + phase * 22);
+    const ey = topY - 54 - phase * 115;
+    ctx.fillStyle = `rgba(254, 215, 138, ${a.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 1.4 + (1 - phase) * 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Grounded organic mound + living illuminated botanical sapling beside the candle
   const spX = cx + 105;
-  const spH = lerp(85, 148, easeOutCubic(p));
-  ctx.strokeStyle = "#A7F3D0";
-  ctx.lineWidth = 6;
+  const spH = lerp(88, 154, easeOutCubic(p));
+  const sway = Math.sin(tSec * 1.55) * 4.5;
+
+  // Small dark soil/moss mound grounding the sapling cleanly on the surface
+  const soilG = ctx.createRadialGradient(spX - 10, groundY - 4, 4, spX, groundY + 4, 46);
+  soilG.addColorStop(0, "#2D2A24");
+  soilG.addColorStop(0.65, "#1A1714");
+  soilG.addColorStop(1, "rgba(10, 9, 12, 0)");
+  ctx.fillStyle = soilG;
+  ctx.beginPath();
+  ctx.ellipse(spX, groundY + 3, 44, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tapered graceful curved stem with warm candle-facing highlight
+  const stemG = ctx.createLinearGradient(spX - 12, groundY - spH, spX + 12, groundY);
+  stemG.addColorStop(0, "#A7F3D0");
+  stemG.addColorStop(0.55, "#34D399");
+  stemG.addColorStop(1, "#065F46");
+  ctx.strokeStyle = stemG;
+  ctx.lineWidth = 5.5;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.moveTo(spX, groundY);
-  ctx.quadraticCurveTo(spX - 8, groundY - spH * 0.5, spX + 4, groundY - spH);
+  ctx.moveTo(spX, groundY + 1);
+  ctx.quadraticCurveTo(spX - 9 + sway * 0.4, groundY - spH * 0.5, spX + 5 + sway, groundY - spH);
   ctx.stroke();
-  for (const [lx, ly, rot] of [
-    [spX - 22, groundY - spH * 0.72, -0.55],
-    [spX + 24, groundY - spH * 0.85, 0.55],
-    [spX + 4, groundY - spH - 12, 0.1],
-  ]) {
+
+  // Sculpted teardrop veined botanical leaves (emerald-to-warm-gold lit by the candle!)
+  const drawBotanicalLeaf = (
+    lx: number,
+    ly: number,
+    rot: number,
+    len: number,
+    wid: number,
+  ) => {
     ctx.save();
     ctx.translate(lx, ly);
     ctx.rotate(rot);
-    ctx.fillStyle = "#FDE68A";
+    const lg = ctx.createLinearGradient(-len * 0.2, 0, len, 0);
+    lg.addColorStop(0, "#34D399");
+    lg.addColorStop(0.45, "#A7F3D0");
+    lg.addColorStop(1, "#FDE68A");
+    ctx.fillStyle = lg;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 22, 10, 0, 0, Math.PI * 2);
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(len * 0.42, -wid, len, 0);
+    ctx.quadraticCurveTo(len * 0.42, wid, 0, 0);
+    ctx.closePath();
     ctx.fill();
+
+    // Delicate center midrib vein
+    ctx.strokeStyle = "rgba(255, 251, 224, 0.58)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(len * 0.84, 0);
+    ctx.stroke();
     ctx.restore();
-  }
+  };
+
+  const leafFlutter = Math.sin(tSec * 2.2) * 0.06;
+  drawBotanicalLeaf(spX - 2 + sway * 0.45, groundY - spH * 0.48, -2.55 + leafFlutter, 44, 15);
+  drawBotanicalLeaf(spX + 2 + sway * 0.65, groundY - spH * 0.68, -0.45 - leafFlutter, 48, 16);
+  drawBotanicalLeaf(spX + 2 + sway * 0.82, groundY - spH * 0.84, -2.28 + leafFlutter, 40, 14);
+  drawBotanicalLeaf(spX + 5 + sway, groundY - spH, -1.32 - leafFlutter * 0.7, 46, 15);
+  ctx.restore();
 }
 
 /**
@@ -1573,26 +2170,32 @@ export function drawSabrSafarCarAndWetRoad(
     ctx.fill();
   }
 
-  // Asphalt highway band with wet gradient + dashed markings
-  const road = ctx.createLinearGradient(0, groundY - 12, 0, groundY + 190);
-  road.addColorStop(0, "#141A24");
-  road.addColorStop(0.5, "#1E2533");
-  road.addColorStop(1, "#0B0F17");
+  // Asphalt highway band with wet specular horizon gradient + dashed markings
+  const road = ctx.createLinearGradient(0, groundY - 12, 0, groundY + 210);
+  road.addColorStop(0, "#121822");
+  road.addColorStop(0.35, "#1E2738");
+  road.addColorStop(0.75, "#121722");
+  road.addColorStop(1, "#080B12");
   ctx.fillStyle = road;
   ctx.fillRect(0, groundY - 8, W, H - groundY + 8);
+
+  // Wet horizon specular line
+  ctx.fillStyle = "rgba(186, 210, 240, 0.14)";
+  ctx.fillRect(0, groundY - 7, W, 2);
 
   ctx.fillStyle = "rgba(226, 232, 240, 0.34)";
   for (let d = 0; d < 7; d++) {
     ctx.fillRect(d * 175 + 28, groundY + 26, 92, 6);
   }
 
-  // 3 Highway street lamps with amber glow + vertical wet-asphalt reflection streaks
+  // 3 Highway street lamps with amber glow + feathered rippled wet-asphalt reflection streaks
   const lampXs = [155, 505, 895];
   for (const lx of lampXs) {
     const topY = groundY - 265;
     ctx.save();
     ctx.strokeStyle = "#1E293B";
     ctx.lineWidth = 6;
+    ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(lx, groundY - 8);
     ctx.lineTo(lx, topY);
@@ -1601,30 +2204,54 @@ export function drawSabrSafarCarAndWetRoad(
 
     const lampHeadX = lx + 34;
     const lampHeadY = topY + 10;
-    const lg = ctx.createRadialGradient(lampHeadX, lampHeadY, 3, lampHeadX, lampHeadY, 72);
-    lg.addColorStop(0, "rgba(254, 240, 138, 0.85)");
-    lg.addColorStop(0.35, "rgba(251, 191, 36, 0.24)");
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const lg = ctx.createRadialGradient(lampHeadX, lampHeadY, 3, lampHeadX, lampHeadY, 86);
+    lg.addColorStop(0, "rgba(255, 248, 210, 0.92)");
+    lg.addColorStop(0.30, "rgba(251, 191, 36, 0.30)");
+    lg.addColorStop(0.68, "rgba(217, 119, 6, 0.08)");
     lg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = lg;
     ctx.beginPath();
-    ctx.arc(lampHeadX, lampHeadY, 72, 0, Math.PI * 2);
+    ctx.arc(lampHeadX, lampHeadY, 86, 0, Math.PI * 2);
     ctx.fill();
 
-    // Vertical shimmer reflection streak on wet road directly under lamp
-    const rStreak = ctx.createLinearGradient(lampHeadX, groundY, lampHeadX, groundY + 110);
-    rStreak.addColorStop(0, "rgba(253, 224, 71, 0.24)");
-    rStreak.addColorStop(1, "rgba(253, 224, 71, 0)");
-    ctx.fillStyle = rStreak;
-    ctx.fillRect(lampHeadX - 10, groundY, 20, 110);
+    // Feathered elliptical wet-asphalt reflection + rippled shimmer slices (ZERO hard vertical rectangle edges!)
+    ctx.save();
+    ctx.translate(lampHeadX, groundY + 58);
+    ctx.scale(0.28, 1.0);
+    const rCol = ctx.createRadialGradient(0, -14, 4, 0, 0, 82);
+    rCol.addColorStop(0, "rgba(254, 232, 136, 0.30)");
+    rCol.addColorStop(0.5, "rgba(251, 191, 36, 0.12)");
+    rCol.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rCol;
+    ctx.beginPath();
+    ctx.arc(0, 0, 82, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    for (let sl = 0; sl < 6; sl++) {
+      const sy = groundY + 10 + sl * 17;
+      const sway = Math.sin(tSec * 2.4 + lx * 0.05 + sl * 1.3) * 4;
+      const halfW = 14 - sl * 1.4;
+      const a = (0.24 - sl * 0.032);
+      const sg = ctx.createLinearGradient(lampHeadX + sway - halfW, sy, lampHeadX + sway + halfW, sy);
+      sg.addColorStop(0, "rgba(0,0,0,0)");
+      sg.addColorStop(0.5, `rgba(254, 232, 136, ${a.toFixed(3)})`);
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(lampHeadX + sway - halfW, sy, halfW * 2, 3.2);
+    }
+    ctx.restore();
     ctx.restore();
   }
 
   // Expanding wet-road puddle ripples (smooth sine ignition + decay = 0% phase=0 pop!)
   ctx.save();
-  for (let rp = 0; rp < 5; rp++) {
-    const phase = (((tSec * 1.1 + rp * 0.21) % 1) + 1) % 1;
-    const rpx = 140 + ((rp * 217) % 780);
-    const rpy = groundY + 16 + ((rp * 39) % 130);
+  for (let rp = 0; rp < 6; rp++) {
+    const phase = (((tSec * 1.1 + rp * 0.17) % 1) + 1) % 1;
+    const rpx = 135 + ((rp * 187) % 790);
+    const rpy = groundY + 16 + ((rp * 37) % 130);
     const rr = 6 + phase * 32;
     const env = Math.sin(phase * Math.PI) * (1 - phase * 0.35);
     ctx.strokeStyle = `rgba(186, 230, 253, ${(env * 0.42).toFixed(3)})`;
@@ -1635,47 +2262,118 @@ export function drawSabrSafarCarAndWetRoad(
   }
   ctx.restore();
 
-  // Headlight beams turning on smoothly when traveler finishes du'a (smooth continuous bloom from 0)
+  // 7-layer Gaussian-feathered volumetric headlight beam + feathered luminous du'a dome (0% hard polygons!)
   const beamAmp = clamp01(headlightsOn01);
   if (beamAmp > 0.004) {
     const smoothBeam = beamAmp * beamAmp * beamAmp * (beamAmp * (beamAmp * 6 - 15) + 10);
     ctx.save();
     ctx.globalCompositeOperation = "screen";
-    const hb = ctx.createLinearGradient(carX + 150, groundY - 58, carX + 490, groundY - 12);
-    hb.addColorStop(0, `rgba(254, 240, 138, ${(0.58 * smoothBeam).toFixed(3)})`);
-    hb.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = hb;
+
+    const headX = carX + 158;
+    const headY = groundY - 50;
+    const beamLayers = 7;
+    for (let bi = 0; bi < beamLayers; bi++) {
+      const f = bi / (beamLayers - 1); // 0 = widest outer scatter, 1 = tight bright core
+      const spreadY = lerp(108, 28, f);
+      const reach = lerp(420, 310, f);
+      const peakA = (0.045 + f * 0.082) * smoothBeam;
+      const hb = ctx.createLinearGradient(headX, headY, headX + reach, headY + 16);
+      hb.addColorStop(0, `rgba(255, 250, 214, ${(peakA * 1.15).toFixed(4)})`);
+      hb.addColorStop(0.32, `rgba(254, 232, 138, ${(peakA * 0.72).toFixed(4)})`);
+      hb.addColorStop(0.74, `rgba(245, 199, 107, ${(peakA * 0.22).toFixed(4)})`);
+      hb.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hb;
+      ctx.beginPath();
+      ctx.moveTo(headX, headY - lerp(14, 4, f));
+      ctx.lineTo(headX + reach, headY - spreadY * 0.72);
+      ctx.lineTo(headX + reach, headY + spreadY * 0.85);
+      ctx.lineTo(headX, headY + lerp(14, 4, f));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Warm headlight glare reflected onto wet asphalt ahead of the car
+    ctx.save();
+    ctx.translate(headX + 150, groundY + 18);
+    ctx.scale(1, 0.22);
+    const roadBeamPool = ctx.createRadialGradient(0, 0, 12, 0, 0, 210);
+    roadBeamPool.addColorStop(0, `rgba(254, 240, 165, ${(0.28 * smoothBeam).toFixed(3)})`);
+    roadBeamPool.addColorStop(0.55, `rgba(245, 199, 107, ${(0.10 * smoothBeam).toFixed(3)})`);
+    roadBeamPool.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = roadBeamPool;
     ctx.beginPath();
-    ctx.moveTo(carX + 154, groundY - 62);
-    ctx.lineTo(carX + 510, groundY - 115);
-    ctx.lineTo(carX + 510, groundY + 22);
-    ctx.lineTo(carX + 154, groundY - 40);
+    ctx.arc(0, 0, 210, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Softly feathered luminous protective golden du'a dome (replaces thin CAD wireframe!)
+    const domeCx = carX - 35;
+    const domeR = 296;
+    const domeBreath = 1 + Math.sin(tSec * 1.4) * 0.015;
+    const dGrad = ctx.createRadialGradient(
+      domeCx,
+      groundY,
+      domeR * 0.66,
+      domeCx,
+      groundY,
+      domeR * 1.08 * domeBreath,
+    );
+    dGrad.addColorStop(0, "rgba(0,0,0,0)");
+    dGrad.addColorStop(0.72, `rgba(250, 214, 120, ${(0.075 * smoothBeam).toFixed(3)})`);
+    dGrad.addColorStop(0.88, `rgba(255, 242, 190, ${(0.18 * smoothBeam).toFixed(3)})`);
+    dGrad.addColorStop(0.95, `rgba(250, 214, 120, ${(0.06 * smoothBeam).toFixed(3)})`);
+    dGrad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = dGrad;
+    ctx.beginPath();
+    ctx.arc(domeCx, groundY, domeR * 1.08 * domeBreath, Math.PI, 0);
     ctx.closePath();
     ctx.fill();
 
-    // Subtle protective golden du'a arch around traveler & car
-    ctx.strokeStyle = `rgba(250, 214, 120, ${(0.34 * smoothBeam).toFixed(3)})`;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = `rgba(255, 244, 198, ${(0.26 * smoothBeam).toFixed(3)})`;
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.arc(carX - 35, groundY, 295, Math.PI, 0);
+    ctx.arc(domeCx, groundY, domeR * 0.96 * domeBreath, Math.PI + 0.05, -0.05);
     ctx.stroke();
     ctx.restore();
   }
 
-  // Soft wet-asphalt reflection streak directly underneath the car
-  const carRef = ctx.createLinearGradient(carX, groundY, carX, groundY + 75);
-  carRef.addColorStop(0, "rgba(226, 232, 240, 0.22)");
+  // Soft wet-asphalt reflection + chassis contact shadow beneath the car
+  ctx.save();
+  const carRef = ctx.createLinearGradient(carX, groundY, carX, groundY + 86);
+  carRef.addColorStop(0, "rgba(214, 226, 242, 0.24)");
+  carRef.addColorStop(0.55, "rgba(148, 175, 210, 0.08)");
   carRef.addColorStop(1, "rgba(226, 232, 240, 0)");
   ctx.fillStyle = carRef;
-  ctx.fillRect(carX - 145, groundY, 290, 75);
+  ctx.beginPath();
+  ctx.ellipse(carX, groundY + 34, 165, 42, 0, 0, Math.PI * 2);
+  ctx.fill();
 
-  // Crisp realistic-proportioned minimalist 2D white sedan (`scale = 1.24x`) resting on `groundY`
+  // Crimson wet-road tail-light reflection beneath rear bumper
+  const tailRef = ctx.createRadialGradient(carX - 156, groundY + 14, 4, carX - 156, groundY + 18, 68);
+  tailRef.addColorStop(0, "rgba(239, 68, 68, 0.34)");
+  tailRef.addColorStop(0.5, "rgba(220, 38, 38, 0.12)");
+  tailRef.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = tailRef;
+  ctx.beginPath();
+  ctx.ellipse(carX - 156, groundY + 16, 66, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dark contact shadow right under tires & chassis
+  ctx.fillStyle = "rgba(3, 5, 10, 0.78)";
+  ctx.beginPath();
+  ctx.ellipse(carX, groundY + 2, 162, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp sculpted minimalist 2D white sedan (`scale = 1.24x`) resting cleanly on `groundY`
   ctx.save();
   ctx.translate(carX, groundY);
   ctx.scale(1.24, 1.24);
   const carGrad = ctx.createLinearGradient(0, -108, 0, -18);
-  carGrad.addColorStop(0, "#E2E8F0");
-  carGrad.addColorStop(1, "#94A3B8");
+  carGrad.addColorStop(0, "#F8FAFC");
+  carGrad.addColorStop(0.42, "#DCE4EE");
+  carGrad.addColorStop(0.78, "#94A3B8");
+  carGrad.addColorStop(1, "#64748B");
   ctx.fillStyle = carGrad;
   ctx.beginPath();
   ctx.moveTo(-132, -22);
@@ -1689,8 +2387,23 @@ export function drawSabrSafarCarAndWetRoad(
   ctx.closePath();
   ctx.fill();
 
-  // Dark side windows
-  ctx.fillStyle = "#1E293B";
+  // Subtle moonlight roof & shoulder specular catchlight
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.68)";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-66, -68);
+  ctx.lineTo(-35, -104);
+  ctx.lineTo(43, -104);
+  ctx.lineTo(82, -68);
+  ctx.stroke();
+
+  // Dark tinted cabin glass with subtle moonlight diagonal reflection + B-pillar
+  const winG = ctx.createLinearGradient(-58, -98, 72, -68);
+  winG.addColorStop(0, "#1E293B");
+  winG.addColorStop(0.45, "#334155");
+  winG.addColorStop(0.55, "#0F172A");
+  winG.addColorStop(1, "#1E293B");
+  ctx.fillStyle = winG;
   ctx.beginPath();
   ctx.moveTo(-58, -68);
   ctx.lineTo(-30, -98);
@@ -1699,9 +2412,35 @@ export function drawSabrSafarCarAndWetRoad(
   ctx.closePath();
   ctx.fill();
 
-  // Dark wheel-arch cutouts + tires resting cleanly at y = -18
+  ctx.strokeStyle = "#CBD5E1";
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(4, -99);
+  ctx.lineTo(8, -67);
+  ctx.stroke();
+
+  // Subtle side character crease line
+  ctx.strokeStyle = "rgba(71, 85, 105, 0.45)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-116, -46);
+  ctx.lineTo(112, -45);
+  ctx.stroke();
+
+  // Glowing warm headlight & crimson taillight lenses
+  ctx.fillStyle = beamAmp > 0.05 ? "#FFFBEB" : "#E2E8F0";
+  ctx.beginPath();
+  ctx.ellipse(127, -44, 6, 4.5, 0.25, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#EF4444";
+  ctx.beginPath();
+  ctx.roundRect(-131, -55, 8, 11, 2.5);
+  ctx.fill();
+
+  // Dark wheel-arch cutouts + detailed tires & alloy rims resting cleanly at y = -18
   for (const wx of [-78, 76]) {
-    ctx.fillStyle = "#090D16";
+    ctx.fillStyle = "#060910";
     ctx.beginPath();
     ctx.arc(wx, -18, 28, Math.PI, 0);
     ctx.fill();
@@ -1710,44 +2449,68 @@ export function drawSabrSafarCarAndWetRoad(
     ctx.beginPath();
     ctx.arc(wx, -18, 22, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#CBD5E1";
+
+    ctx.strokeStyle = "#94A3B8";
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(wx, -18, 10, 0, Math.PI * 2);
+    ctx.arc(wx, -18, 13, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#E2E8F0";
+    ctx.beginPath();
+    ctx.arc(wx, -18, 7.5, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
 
-  // Two rain depth planes (distant fine streaks + foreground brighter streaks)
+  // Two tapered rain depth planes with C∞ vertical edge fade (zero harsh clipped sticks!)
   const rainRng = mulberry32(0x9a8b7c6d);
   ctx.save();
-  ctx.strokeStyle = "rgba(148, 197, 255, 0.16)";
-  ctx.lineWidth = 1.0;
-  ctx.beginPath();
+  ctx.lineCap = "round";
+  // Plane 1: Distant fine rain veil
   for (let i = 0; i < 65; i++) {
     const baseRx = rainRng() * 1240;
     const baseRy = rainRng() * 2080;
     const spd = 920 + (i % 3) * 180;
-    const len = 24 + (i % 3) * 10;
-    const ry = (((baseRy + tSec * spd) % 2080) + 2080) % 2080 - 80;
+    const len = 26 + (i % 3) * 10;
+    const uY = (((baseRy + tSec * spd) % 2080) + 2080) % 2080 / 2080;
+    const ry = uY * 2080 - 80;
     const rx = ((baseRx - ry * 0.2) % 1180 + 1180) % 1180 - 50;
+    const env = Math.sin(uY * Math.PI);
+    const a = 0.16 * env;
+    if (a < 0.01) continue;
+    ctx.strokeStyle = `rgba(148, 197, 255, ${a.toFixed(3)})`;
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
     ctx.moveTo(rx, ry);
     ctx.lineTo(rx - len * 0.2, ry + len);
+    ctx.stroke();
   }
-  ctx.stroke();
 
-  ctx.strokeStyle = "rgba(186, 230, 253, 0.34)";
-  ctx.lineWidth = 1.65;
-  ctx.beginPath();
-  for (let i = 0; i < 110; i++) {
+  // Plane 2: Foreground tapered streaks (faint tail -> brighter leading raindrop head)
+  for (let i = 0; i < 95; i++) {
     const baseRx = rainRng() * 1240;
     const baseRy = rainRng() * 2080;
     const spd = 1380 + (i % 4) * 260;
-    const len = 38 + (i % 3) * 16;
-    const ry = (((baseRy + tSec * spd) % 2080) + 2080) % 2080 - 80;
+    const len = 40 + (i % 3) * 16;
+    const uY = (((baseRy + tSec * spd) % 2080) + 2080) % 2080 / 2080;
+    const ry = uY * 2080 - 80;
     const rx = ((baseRx - ry * 0.22) % 1180 + 1180) % 1180 - 50;
+    const env = Math.sin(uY * Math.PI);
+    const a = 0.34 * env;
+    if (a < 0.015) continue;
+    const x2 = rx - len * 0.22;
+    const y2 = ry + len;
+    const rg = ctx.createLinearGradient(rx, ry, x2, y2);
+    rg.addColorStop(0, "rgba(186, 230, 253, 0)");
+    rg.addColorStop(0.65, `rgba(186, 230, 253, ${(a * 0.65).toFixed(3)})`);
+    rg.addColorStop(1, `rgba(224, 242, 254, ${a.toFixed(3)})`);
+    ctx.strokeStyle = rg;
+    ctx.lineWidth = 1.65;
+    ctx.beginPath();
     ctx.moveTo(rx, ry);
-    ctx.lineTo(rx - len * 0.22, ry + len);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
   }
-  ctx.stroke();
   ctx.restore();
 }
