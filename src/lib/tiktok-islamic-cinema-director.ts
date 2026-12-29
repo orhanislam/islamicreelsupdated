@@ -1897,8 +1897,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
         (matched.sceneId === "scene_reading_book_sanctuary"
           ? /(куфич.*свитък|свитък.*катедр|разгъва.*куфич)/iu.test(cl.text)
             ? "unroll_kufic_manuscript_desk"
+            : /(дърворезб|кедр.*михраб|резб.*пано)/iu.test(cl.text)
+            ? "carve_cedar_mihrab_lattice"
             : /(брат|заедно.*коран|споделя.*коран|учат.*заедно)/iu.test(cl.text)
-            ? "two_brothers_share_mushaf"
+              ? "two_brothers_share_mushaf"
             : /(кодекс|ръкопис.*подред|подред.*книг|пергамент.*маса)/iu.test(cl.text)
               ? "arrange_scholar_codices_desk"
               : /(рахл|поставя.*мусхаф|поставя.*коран)/iu.test(cl.text)
@@ -1929,8 +1931,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "plant_olive_nurture"
                         : "catch_falling_leaves"
                 : matched.sceneId === "scene_mizan_scales_judgment"
-                  ? /(чувал.*брашн|чувал.*милост|чувал.*садака)/iu.test(cl.text)
-                    ? "lift_sadaqah_grain_sacks"
+                  ? /(сирак.*подар|байрам.*вързоп|садака.*вързоп)/iu.test(cl.text)
+                    ? "present_orphan_sadaqah_parcel"
+                    : /(чувал.*брашн|чувал.*милост|чувал.*садака)/iu.test(cl.text)
+                      ? "lift_sadaqah_grain_sacks"
                     : /(честн.*везн|справедлив.*мизан|шафран.*везн)/iu.test(cl.text)
                     ? "balance_just_mizan_scales"
                     : /(зърн|жит.*милост|отмер.*садака)/iu.test(cl.text)
@@ -1943,8 +1947,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "carve_cedar_lattice_arch"
                       : /(налив.*маслин.*кандил|медн.*кана.*масл|масл.*светилник)/iu.test(cl.text)
                         ? "fill_sanctuary_oil_cruet"
-                        : /(разстел.*саф|саф.*килим|килим.*редиц)/iu.test(cl.text)
-                      ? "unroll_mosque_saff_runner"
+                        : /(шадраван|осмоъгъл.*фонтан|чист.*вода.*двор)/iu.test(cl.text)
+                      ? "tend_marble_shadirvan_water"
+                      : /(разстел.*саф|саф.*килим|килим.*редиц)/iu.test(cl.text)
+                        ? "unroll_mosque_saff_runner"
                       : /(полир.*кандил|блъска.*кандил|михраб.*ламп)/iu.test(cl.text)
                         ? "polish_mihrab_brass_qandil"
                         : /(пергел|геометр.*арк|черта.*арк)/iu.test(cl.text)
@@ -1967,8 +1973,10 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                           ? "step_onto_prayer_mat_qiyam"
                                           : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? /(водн.*фенер|басейн.*фенер|плава.*светилник)/iu.test(cl.text)
-                        ? "lower_water_basin_lantern"
+                      ? /(шафран.*чай|самовар.*гост|гостоприем.*чай)/iu.test(cl.text)
+                        ? "pour_saffron_hospitality_tea"
+                        : /(водн.*фенер|басейн.*фенер|плава.*светилник)/iu.test(cl.text)
+                          ? "lower_water_basin_lantern"
                         : /(астролаб.*кибл|насоч.*астролаб|звезд.*кибл)/iu.test(cl.text)
                           ? "align_celestial_astrolabe"
                           : /(полив.*жасмин|жасмин.*двор|ибрик.*цвет)/iu.test(cl.text)

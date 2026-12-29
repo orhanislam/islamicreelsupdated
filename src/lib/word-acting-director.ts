@@ -65,6 +65,9 @@ export type ActorBeatKind =
   | "polish_qandil_act"
   | "float_basin_lantern_act"
   | "draft_geometry_act"
+  | "carve_cedar_act"
+  | "tend_fountain_act"
+  | "present_parcel_act"
   | "carve_lattice_act"
   | "pour_oil_cruet_act"
   | "unfurl_kufic_scroll_act";
@@ -118,6 +121,9 @@ export type StageEventKind =
   | "qandil_polish_starburst"
   | "pool_lantern_ripple_rings"
   | "compass_arch_geometry_trace"
+  | "cedar_lattice_gold_dust"
+  | "shadirvan_ripple_mist"
+  | "sadaqah_ribbon_barakah"
   | "mashrabiya_sunbeam_grid"
   | "sanctuary_lamp_oil_gleam"
   | "kufic_parchment_gold_ribbon";
@@ -508,6 +514,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(пергел|чертеж|симетр|геометр|архитект)/iu,
     actorKind: "draft_geometry_act",
     stageKind: "compass_arch_geometry_trace",
+    priority: 10,
+  },
+  {
+    re: /^(майстор|дърворезб|кедр|михраб|орнамент|изкус)/iu,
+    actorKind: "carve_cedar_act",
+    stageKind: "cedar_lattice_gold_dust",
+    priority: 10,
+  },
+  {
+    re: /^(шадраван|фонтан|чистот|абдест|измив)/iu,
+    actorKind: "tend_fountain_act",
+    stageKind: "shadirvan_ripple_mist",
+    priority: 10,
+  },
+  {
+    re: /^(сирак|подар|вързоп|байрам|милосърд)/iu,
+    actorKind: "present_parcel_act",
+    stageKind: "sadaqah_ribbon_barakah",
     priority: 10,
   },
   {

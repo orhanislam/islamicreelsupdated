@@ -206,7 +206,10 @@ export function resolveTransitionDurationSec(
     transition === "compass_arc_geometric_wipe" ||
     transition === "arabesque_rosette_petal_bloom" ||
     transition === "sanctuary_twin_arch_slide" ||
-    transition === "qalam_golden_diagonal_veil"
+    transition === "qalam_golden_diagonal_veil" ||
+    transition === "muqarnas_starburst_aperture" ||
+    transition === "shadirvan_ripple_curtain_dissolve" ||
+    transition === "cedar_lattice_shutter_reveal"
   ) {
     base = 0.60; // 36 intermediate frames @ 60fps for Pass 15/16 optical mihrab filigree, pool ripple, compass arc, arabesque rosette, twin-arch & qalam sweeps
   } else if (

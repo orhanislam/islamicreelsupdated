@@ -1541,6 +1541,9 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_mosque_courtyard: [
     { action: "salah_ruku_sujood", prop: "prayer_mat" },
+    { action: "tend_courtyard_fountain_basin", prop: "octagonal_marble_shadirvan" },
+    { action: "raise_fajr_lantern_minaret", prop: "archway_fajr_beacon" },
+    { action: "arrange_orphan_eid_parcel", prop: "tied_linen_sadaqah_parcel" },
     { action: "unfurl_courtyard_awning", prop: "striped_courtyard_canopy" },
     { action: "float_courtyard_water_lantern", prop: "ceramic_basin_lamp" },
     { action: "stack_charity_flour_sacks", prop: "tied_burlap_sadaqah_sack" },
@@ -1594,6 +1597,10 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_night_room: [
     { action: "read_mushaf", prop: "mushaf" },
+    { action: "carve_cedar_mihrab_panel", prop: "cedar_mihrab_lattice" },
+    { action: "pour_saffron_tea_samovar", prop: "brass_courtyard_samovar" },
+    { action: "unfurl_library_codex_scroll", prop: "illuminated_library_codex" },
+    { action: "arrange_orphan_eid_parcel", prop: "tied_linen_sadaqah_parcel" },
     { action: "ignite_brass_mihrab_lamp", prop: "carved_mihrab_qandil" },
     { action: "unroll_courtyard_saf_carpet", prop: "woven_emerald_saff_runner" },
     { action: "stack_scholar_parchment_codices", prop: "cedar_codex_lectern" },
@@ -1648,6 +1655,7 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_mountain_ascent: [
     { action: "climb_burden", prop: "burden_stone" },
+    { action: "raise_fajr_lantern_minaret", prop: "archway_fajr_beacon" },
     { action: "shade_courtyard_jasmine_vine", prop: "arched_jasmine_trellis" },
     { action: "lower_bucket_stone_cistern", prop: "arched_stone_cistern_pulley" },
     { action: "stack_charity_flour_sacks", prop: "tied_burlap_sadaqah_sack" },
@@ -1677,6 +1685,7 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_desert_lantern: [
     { action: "lantern_walk", prop: "lantern" },
+    { action: "raise_fajr_lantern_minaret", prop: "archway_fajr_beacon" },
     { action: "set_marble_ablution_pitcher", prop: "hammered_copper_ibrik_basin" },
     { action: "lower_bucket_stone_cistern", prop: "arched_stone_cistern_pulley" },
     { action: "ignite_brass_mihrab_lamp", prop: "carved_mihrab_qandil" },
@@ -2990,6 +2999,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "weigh_honest_saffron_scale", prop: "brass_merchant_mizan" };
   } else if (/(посад.*маслин.*терас|фиданк.*терас|камен.*терас.*маслин|plant.*olive.*terrace)/iu.test(low)) {
     semanticCandidate = { action: "plant_olive_sapling_terrace", prop: "stone_terrace_sapling" };
+  } else if (/(дърворезб.*михраб|кедр.*пано|резб.*орнамент|carve.*cedar|mihrab.*panel)/iu.test(low)) {
+    semanticCandidate = { action: "carve_cedar_mihrab_panel", prop: "cedar_mihrab_lattice" };
+  } else if (/(шафран.*чай|самовар|налив.*чай.*двор|saffron.*tea|brass.*samovar)/iu.test(low)) {
+    semanticCandidate = { action: "pour_saffron_tea_samovar", prop: "brass_courtyard_samovar" };
+  } else if (/(разгръщ.*кодекс|свитък.*библиотек|древ.*ръкопис|unfurl.*codex|library.*codex)/iu.test(low)) {
+    semanticCandidate = { action: "unfurl_library_codex_scroll", prop: "illuminated_library_codex" };
+  } else if (/(шадраван|осмоъгъл.*фонтан|чист.*вода.*двор|fountain.*basin|marble.*shadirvan)/iu.test(low)) {
+    semanticCandidate = { action: "tend_courtyard_fountain_basin", prop: "octagonal_marble_shadirvan" };
+  } else if (/(минарет.*фенер|фаджр.*маяк|утрин.*фенер.*арк|fajr.*lantern.*minaret|fajr.*beacon)/iu.test(low)) {
+    semanticCandidate = { action: "raise_fajr_lantern_minaret", prop: "archway_fajr_beacon" };
+  } else if (/(байрам.*подар|сирак.*вързоп|подрежд.*дарени|orphan.*eid.*parcel|sadaqah.*parcel)/iu.test(low)) {
+    semanticCandidate = { action: "arrange_orphan_eid_parcel", prop: "tied_linen_sadaqah_parcel" };
   } else if (/(запал.*михраб|михраб.*кандил|светилник.*михраб|ignite.*mihrab.*lamp)/iu.test(low)) {
     semanticCandidate = { action: "ignite_brass_mihrab_lamp", prop: "carved_mihrab_qandil" };
   } else if (/(разстел.*саф|саф.*килим|килим.*двор|unroll.*saf.*carpet)/iu.test(low)) {
@@ -4012,6 +4033,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "hoist_archway_crescent_lamp",
   "weigh_honest_saffron_scale",
   "plant_olive_sapling_terrace",
+  "carve_cedar_mihrab_panel",
+  "pour_saffron_tea_samovar",
+  "unfurl_library_codex_scroll",
+  "tend_courtyard_fountain_basin",
+  "raise_fajr_lantern_minaret",
+  "arrange_orphan_eid_parcel",
   "ignite_brass_mihrab_lamp",
   "unroll_courtyard_saf_carpet",
   "set_marble_ablution_pitcher",
@@ -4612,6 +4639,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "mihrab_brass_filigree_iris",
     "pool_ripple_concentric_dissolve",
     "compass_arc_geometric_wipe",
+    "muqarnas_starburst_aperture",
+    "shadirvan_ripple_curtain_dissolve",
+    "cedar_lattice_shutter_reveal",
     "mashrabiya_sunbeam_prism_wipe",
     "sabil_water_veil_ripple_iris",
     "kufic_scroll_gold_unfurl_curtain",

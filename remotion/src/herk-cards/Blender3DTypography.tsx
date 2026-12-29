@@ -220,6 +220,22 @@ const Extruded3DTextMesh: React.FC<{
           }}
         />
       )}
+
+      {/* Pass 15: C2-eased active-word luminous vertical specular halo crest for crisp 3D word-sync separation */}
+      {!isTitle && variant !== "arabic" && goldBlend > 0.02 && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: "-6px -12px",
+            borderRadius: 16,
+            background: `radial-gradient(ellipse 75% 65% at 50% 52%, rgba(255, 232, 132, ${(0.22 * goldBlend).toFixed(3)}) 0%, rgba(255, 215, 0, 0) 74%)`,
+            transform: "translateZ(-2px)",
+            opacity: goldBlend,
+            pointerEvents: "none",
+          }}
+        />
+      )}
     </span>
   );
 };
