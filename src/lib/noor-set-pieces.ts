@@ -2499,14 +2499,24 @@ export function renderNoorSetPiece(params: SetPieceRenderParams): boolean {
       ctx.restore();
 
       // Far ridge + Graceful Wind-Swaying Silhouette Oasis Date Palms (strictly ZERO camels/animals!)
+      // Extend ridge polygon cleanly down to `hy + 120` behind sculpted mid-dune so no horizontal bottom seam ever peeks through!
       ctx.fillStyle = oklchMix(pal.farHorizon, "#78350F", 0.45);
       ctx.beginPath();
-      ctx.moveTo(0, hy);
+      ctx.moveTo(0, hy + 120);
+      ctx.lineTo(0, hy);
       ctx.quadraticCurveTo(W * 0.35, hy - 95, W * 0.65, hy - 38);
       ctx.quadraticCurveTo(W * 0.85, hy - 78, W, hy - 24);
-      ctx.lineTo(W, hy);
+      ctx.lineTo(W, hy + 120);
       ctx.closePath();
       ctx.fill();
+
+      // Soft warm sunlit desert horizon mist separating far oasis ridge from sculpted mid-dune
+      const desertHaze = ctx.createLinearGradient(0, hy - 75, 0, hy + 55);
+      desertHaze.addColorStop(0, "rgba(254, 215, 138, 0)");
+      desertHaze.addColorStop(0.52, "rgba(251, 191, 96, 0.16)");
+      desertHaze.addColorStop(1, "rgba(217, 119, 36, 0)");
+      ctx.fillStyle = desertHaze;
+      ctx.fillRect(0, hy - 75, W, 130);
 
       // Graceful curved swaying date palms on far right oasis ridge (replaces stiff umbrella T-posts!)
       drawCurvedDatePalm(ctx, 838 - rig.camPanX * 0.25, hy - 44, 128, -14, tSec, windCue, 1.1);

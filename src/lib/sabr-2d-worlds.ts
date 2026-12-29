@@ -3459,24 +3459,33 @@ function drawWorldMountainAscent(
   ctx.arc(sunX, sunY, 580, 0, Math.PI * 2);
   ctx.fill();
 
-  // Volumetric dawn sunbeams fanning diagonally from the summit
+  // 7-band Gaussian-feathered volumetric dawn sunbeams fanning smoothly from the summit
   ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const summitRayBands = 7;
   for (let b = 0; b < 4; b++) {
     const angle = Math.PI + 0.18 + b * 0.24 + Math.sin(tSec * 0.4 + b) * 0.025;
     ctx.save();
     ctx.translate(sunX, sunY);
     ctx.rotate(angle);
-    const beamG = ctx.createLinearGradient(0, 0, 860, 0);
-    beamG.addColorStop(0, "rgba(255, 232, 165, 0.16)");
-    beamG.addColorStop(1, "rgba(255, 220, 130, 0)");
-    ctx.fillStyle = beamG;
-    ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.lineTo(860, -82);
-    ctx.lineTo(860, 82);
-    ctx.lineTo(0, 14);
-    ctx.closePath();
-    ctx.fill();
+    for (let bi = 0; bi < summitRayBands; bi++) {
+      const frac = bi / (summitRayBands - 1);
+      const wScale = 1.65 - frac * 1.38;
+      const gauss = Math.exp(-Math.pow((1 - frac) * 1.85, 2));
+      const a = (0.14 / 3.3) * (0.28 + 0.88 * gauss);
+      const beamG = ctx.createLinearGradient(0, 0, 880, 0);
+      beamG.addColorStop(0, `rgba(255, 236, 175, ${a.toFixed(4)})`);
+      beamG.addColorStop(0.55, `rgba(255, 224, 142, ${(a * 0.42).toFixed(4)})`);
+      beamG.addColorStop(1, "rgba(255, 220, 130, 0)");
+      ctx.fillStyle = beamG;
+      ctx.beginPath();
+      ctx.moveTo(0, -14 * wScale);
+      ctx.lineTo(880, -90 * wScale);
+      ctx.lineTo(880, 90 * wScale);
+      ctx.lineTo(0, 14 * wScale);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   }
   ctx.restore();
