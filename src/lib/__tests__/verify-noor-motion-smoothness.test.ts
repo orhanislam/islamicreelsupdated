@@ -66,6 +66,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "hang_sanctuary_qandil",
   "measure_sadaqah_grain",
   "guard_lantern_in_gale",
+  "fold_sajjadah_shukr",
+  "light_tiered_courtyard_lanterns",
+  "unseal_covenant_parchment",
+  "rinse_fountain_serenity",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

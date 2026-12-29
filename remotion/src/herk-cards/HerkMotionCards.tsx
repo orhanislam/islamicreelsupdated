@@ -177,6 +177,10 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
           const rightEnter = spring({ frame: Math.max(0, localFrame - Math.round(fps * 0.18)), fps, config: { damping: 14, stiffness: 130, mass: 0.85 } });
           const leftTilt = interpolate(leftEnter, [0, 1], [-4.5, -1.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
           const rightTilt = interpolate(rightEnter, [0, 1], [5.0, 1.4], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+          // Pass 10: Deterministic C∞ specular golden shimmer across comparison_split eternal card (0% wrap flash)
+          const splitSheen = (((globalFrame / Math.max(1, fps)) * 0.38) % 1 + 1) % 1;
+          const splitSheenEnv = Math.sin(splitSheen * Math.PI);
+          const splitSheenX = -40 + splitSheen * 180;
           return (
             <div style={{ display: "flex", gap: 18, width: "100%", maxWidth: 820 }}>
               <div
@@ -201,6 +205,8 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               </div>
               <div
                 style={{
+                  position: "relative",
+                  overflow: "hidden",
                   flex: 1,
                   padding: "22px 20px",
                   borderRadius: 24,
@@ -213,10 +219,19 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                   transform: `translateY(${interpolate(rightEnter, [0, 1], [32, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px) rotate(${rightTilt}deg) scale(${interpolate(rightEnter, [0, 1], [0.94, 1.02], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })})`,
                 }}
               >
-                <div style={{ fontSize: 22, color: palette.accent, fontWeight: 800, letterSpacing: 1.5 }}>
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    pointerEvents: "none",
+                    background: `linear-gradient(112deg, transparent ${splitSheenX - 18}%, rgba(255,250,224,${(0.18 * splitSheenEnv * splitSheenEnv).toFixed(3)}) ${splitSheenX}%, transparent ${splitSheenX + 18}%)`,
+                  }}
+                />
+                <div style={{ position: "relative", fontSize: 22, color: palette.accent, fontWeight: 800, letterSpacing: 1.5 }}>
                   {beat.rightLabel || "ВЕЧНО"}
                 </div>
-                <div style={{ fontSize: 34, color: palette.accent, fontWeight: 900, marginTop: 6 }}>
+                <div style={{ position: "relative", fontSize: 34, color: palette.accent, fontWeight: 900, marginTop: 6 }}>
                   {beat.headlineAccent}
                 </div>
               </div>

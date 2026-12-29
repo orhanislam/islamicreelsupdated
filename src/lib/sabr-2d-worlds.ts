@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "mashrabiya_lattice_shutter_part" ||
+    transition === "mihrab_golden_arch_bloom" ||
+    transition === "astrolabe_ring_celestial_sweep"
+  ) {
+    base = 0.54; // 32 intermediate frames @ 60fps for Pass 10 optical mashrabiya, mihrab & astrolabe sweeps
+  } else if (
     transition === "muqarnas_dome_petal_iris" ||
     transition === "qibla_arch_golden_curtain" ||
     transition === "crescent_star_veil_dissolve" ||
@@ -3078,14 +3084,12 @@ function drawWorldMosqueCourtyard(
 
   // 5. Congregation Prayer Row & Imam / Hero (when action !== "symbolic_only")
   if (beat.action !== "symbolic_only") {
-    const actLower = String(beat.action).toLowerCase();
     const isSalahAct =
-      actLower.includes("pray") ||
-      actLower.includes("sujood") ||
-      actLower.includes("ruku") ||
-      actLower.includes("jalsah") ||
-      actLower.includes("salah") ||
-      actLower.includes("qiyam");
+      beat.action === "salah_ruku_sujood" ||
+      beat.action === "salah_qiyam" ||
+      beat.action === "salah_ruku" ||
+      beat.action === "salah_sujood" ||
+      beat.action === "salah_jalsah";
 
     // Authentic Fiqh of Salah al-Jama'ah:
     // - Imam stands strictly IN FRONT (towards Qibla on the right, x = 835, facing right +1).

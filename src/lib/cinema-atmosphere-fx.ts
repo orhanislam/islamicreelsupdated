@@ -658,6 +658,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "qandil_lantern_bloom_iris" ||
     t === "muqarnas_vault_curtain_reveal" ||
     t === "calligraphy_gold_ribbon_wipe" ||
+    t === "mashrabiya_lattice_shutter_part" ||
+    t === "mihrab_golden_arch_bloom" ||
+    t === "astrolabe_ring_celestial_sweep" ||
     t === "muqarnas_dome_petal_iris" ||
     t === "qibla_arch_golden_curtain" ||
     t === "crescent_star_veil_dissolve" ||
@@ -3354,6 +3357,127 @@ export function compositeExtendedCinemaTransition(params: {
       ctx.lineWidth = 6;
       ctx.stroke();
       ctx.restore();
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mashrabiya_lattice_shutter_part") {
+    const e = easeInOutQuart(t);
+    drawNext();
+    const gap = e * (W * 0.54);
+    if (gap < W * 0.52) {
+      // Left geometric carved mashrabiya shutter parting smoothly left
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, W * 0.5 - gap), H);
+      ctx.clip();
+      ctx.translate(-gap * 0.34, 0);
+      drawPrev();
+      ctx.restore();
+
+      // Right geometric carved mashrabiya shutter parting smoothly right
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(Math.min(W, W * 0.5 + gap), 0, Math.max(0, W * 0.5 - gap), H);
+      ctx.clip();
+      ctx.translate(gap * 0.34, 0);
+      drawPrev();
+      ctx.restore();
+    }
+    const spillA = smoothBell(t) * 0.58;
+    if (spillA > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const sg = ctx.createLinearGradient(W * 0.5 - 150, 0, W * 0.5 + 150, 0);
+      sg.addColorStop(0, "rgba(255, 236, 172, 0)");
+      sg.addColorStop(0.5, `rgba(255, 248, 218, ${spillA.toFixed(3)})`);
+      sg.addColorStop(1, "rgba(255, 236, 172, 0)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(W * 0.5 - 150, 0, 300, H);
+      // Subtle warm golden geometric seam accent along the parting edges
+      ctx.strokeStyle = `rgba(255, 234, 152, ${(spillA * 0.85).toFixed(3)})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(Math.max(0, W * 0.5 - gap), 0);
+      ctx.lineTo(Math.max(0, W * 0.5 - gap), H);
+      ctx.moveTo(Math.min(W, W * 0.5 + gap), 0);
+      ctx.lineTo(Math.min(W, W * 0.5 + gap), H);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mihrab_golden_arch_bloom") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const maxR = Math.hypot(W * 0.54, H * 0.56) * 1.24;
+    const r = e * maxR;
+    const traceMihrab = (rad: number) => {
+      const halfW = rad * 0.88;
+      const topY = cy - rad * 1.15;
+      const springY = cy - rad * 0.25;
+      const botY = cy + rad * 1.05;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, botY);
+      ctx.lineTo(cx - halfW, springY);
+      ctx.quadraticCurveTo(cx - halfW, topY + rad * 0.25, cx, topY);
+      ctx.quadraticCurveTo(cx + halfW, topY + rad * 0.25, cx + halfW, springY);
+      ctx.lineTo(cx + halfW, botY);
+      ctx.closePath();
+    };
+    if (r > 1) {
+      ctx.save();
+      traceMihrab(r);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.72;
+    if (rimA > 0.01 && r > 4 && r < maxR * 0.99) {
+      strokeOpticalGoldRim(() => traceMihrab(r), rimA, 1.08);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "astrolabe_ring_celestial_sweep") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.46;
+    const maxR = Math.hypot(W * 0.55, H * 0.58) * 1.22;
+    const rad = e * maxR;
+    const traceRing = (radius: number) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceRing(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.70;
+    if (rimA > 0.01 && rad > 6 && rad < maxR * 0.99) {
+      strokeOpticalGoldRim(() => traceRing(rad), rimA, 1.04);
+      // Secondary concentric brass astrolabe meridian arc
+      strokeOpticalGoldRim(() => traceRing(rad * 0.86), rimA * 0.42, 0.7);
     }
     if (t > 0.97) {
       ctx.save();

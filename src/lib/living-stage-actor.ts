@@ -1444,6 +1444,93 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "sajjadah_shukr_halo") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const sA = bell * bell;
+    if (sA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 520 + 280;
+      const fy = floorY - 36;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Warm emerald-gold gratitude aura radiating above folded sajjadah
+      const sg = ctx.createRadialGradient(cx, fy, 10, cx, fy, 195);
+      sg.addColorStop(0, `rgba(255, 248, 212, ${(0.42 * sA).toFixed(3)})`);
+      sg.addColorStop(0.5, `rgba(52, 211, 153, ${(0.16 * sA).toFixed(3)})`);
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(cx, fy, 195, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 6; i++) {
+        const sp = (((tSec * 1.15 + i * 0.167) % 1) + 1) % 1;
+        const sSin = Math.sin(sp * Math.PI);
+        const sa = sSin * sSin * sA * 0.80;
+        const sx = cx + Math.sin(tSec * 1.5 + i * 1.4) * (36 + (i % 3) * 20);
+        const sy = fy + 24 - sp * 175;
+        ctx.fillStyle = `rgba(253, 236, 168, ${sa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.8 + (1 - sp) * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "oud_incense_gold_plumes") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const oA = bell * bell;
+    if (oA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const fy = floorY - 30;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const op = (((tSec * 0.78 + i * 0.25) % 1) + 1) % 1;
+        const oSin = Math.sin(op * Math.PI);
+        const oa = oSin * oSin * oA * 0.56;
+        const sway1 = Math.sin(tSec * 1.8 + i * 1.7) * 42;
+        const sway2 = Math.cos(tSec * 1.4 + i * 2.1) * 54;
+        const yEnd = fy - 40 - op * 240;
+        ctx.strokeStyle = `rgba(255, 242, 200, ${oa.toFixed(3)})`;
+        ctx.lineWidth = 4.2 - op * 2.0;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx + (i - 1.5) * 18, fy);
+        ctx.bezierCurveTo(cx + sway1, fy - 75, cx + sway2, yEnd + 55, cx + sway1 * 0.65, yEnd);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "fountain_crystal_ripples") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const fA = bell * bell;
+    if (fA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const fy = floorY - 10;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const rp = (((tSec * 1.05 + i * 0.25) % 1) + 1) % 1;
+        const rSin = Math.sin(rp * Math.PI);
+        const ra = rSin * rSin * fA * 0.74;
+        ctx.strokeStyle = `rgba(164, 246, 248, ${ra.toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, fy, 28 + rp * 175, 6 + rp * 32, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 6; i++) {
+        const dp = (((tSec * 1.45 + i * 0.167) % 1) + 1) % 1;
+        const dSin = Math.sin(dp * Math.PI);
+        const da = dSin * dSin * fA * 0.82;
+        const dx = cx + (i - 2.5) * 28;
+        const dy = fy - 12 - dSin * 88;
+        ctx.fillStyle = `rgba(218, 252, 255, ${da.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.0 + (1 - dp) * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "rahle_noor_pillars") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const pillarA = bell * bell;
@@ -1468,6 +1555,7 @@ function renderSingleStageEventFg(
         ctx.closePath();
         ctx.fill();
       }
+      // Rising gilded page-light motes
       for (let i = 0; i < 8; i++) {
         const u = (((tSec * 0.95 + i * 0.125) % 1) + 1) % 1;
         const sU = Math.sin(u * Math.PI);
@@ -1489,6 +1577,7 @@ function renderSingleStageEventFg(
       const fy = floorY - 16;
       ctx.save();
       ctx.globalCompositeOperation = "screen";
+      // Concentric glowing turquoise-gold floor caustics
       for (let i = 0; i < 5; i++) {
         const rp = (((tSec * 1.05 + i * 0.2) % 1) + 1) % 1;
         const rS = Math.sin(rp * Math.PI);
@@ -1499,6 +1588,7 @@ function renderSingleStageEventFg(
         ctx.ellipse(cx, fy, 26 + rp * 178, 7 + rp * 34, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
+      // Ascending pearl mist droplets
       for (let i = 0; i < 7; i++) {
         const dp = (((tSec * 1.25 + i * 0.143) % 1) + 1) % 1;
         const dS = Math.sin(dp * Math.PI);
@@ -1520,6 +1610,7 @@ function renderSingleStageEventFg(
       const ay = floorY - 155;
       ctx.save();
       ctx.globalCompositeOperation = "screen";
+      // Warm amber horizontal brotherhood light-arc connecting both silhouettes
       const bg = ctx.createRadialGradient(cx, ay, 14, cx, ay, 210);
       bg.addColorStop(0, `rgba(255, 248, 214, ${(0.44 * bridgeA).toFixed(3)})`);
       bg.addColorStop(0.45, `rgba(245, 199, 107, ${(0.22 * bridgeA).toFixed(3)})`);
@@ -1528,6 +1619,8 @@ function renderSingleStageEventFg(
       ctx.beginPath();
       ctx.ellipse(cx, ay, 210, 86, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Shared golden lantern embers gliding gently left-to-right across the arc
       for (let i = 0; i < 8; i++) {
         const u = (((tSec * 0.85 + i * 0.125) % 1) + 1) % 1;
         const sU = Math.sin(u * Math.PI);
