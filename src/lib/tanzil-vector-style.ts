@@ -379,6 +379,10 @@ export function pickTanzilWorldForScene(params: {
       share_brother_burden: "tanzil_sunset_city",
       light_fajr_lantern_path: "tanzil_night_masjid",
       symbolic_mihrab_dawn_bloom: "tanzil_night_masjid",
+      share_water_charity: "tanzil_desert_well",
+      bow_shukr_gratitude: "tanzil_night_masjid",
+      symbolic_lantern_constellation: "tanzil_night_masjid",
+      symbolic_well_living_water: "tanzil_desert_well",
     };
     matched = actionToWorld[realAction] || null;
   }

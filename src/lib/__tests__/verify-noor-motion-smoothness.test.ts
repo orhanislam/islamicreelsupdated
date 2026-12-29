@@ -42,6 +42,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "unroll_mushaf_sanctuary",
   "two_brothers_lift_burden",
   "step_onto_prayer_mat_qiyam",
+  "make_wudu_ablution",
+  "plant_olive_sapling_grow",
+  "guide_brother_with_lantern",
+  "step_through_sanctuary_gate",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

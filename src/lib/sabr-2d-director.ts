@@ -2552,6 +2552,7 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_shattered_obsidian_wall_revealing_emerald_garden: [{ action: "dua_raised", prop: "none" }],
   // Pack 12 — 12 Interactive Faceless-Character Storyteller Stage Worlds
   sabr_granada_generalife_cypress_water_stairway: [
+    { action: "share_water_traveler", prop: "traveler_water_flask" },
     { action: "water_olive_sapling", prop: "brass_watering_can" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "walk_courtyard_brisk", prop: "none" },
@@ -2559,6 +2560,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_istanbul_suleymaniye_courtyard_rain_arches: [
+    { action: "dust_off_mosque_threshold", prop: "threshold_stone_brush" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "unroll_prayer_rug", prop: "rolled_prayer_mat" },
     { action: "salah_qiyam", prop: "prayer_mat" },
@@ -2573,6 +2575,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_cairo_ibn_tulun_spiral_minaret_courtyard: [
+    { action: "guide_elder_across_bridge", prop: "elder_companion_cane" },
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
     { action: "check_brass_sundial", prop: "stone_sundial_plinth" },
     { action: "walk_courtyard_brisk", prop: "none" },
@@ -2580,6 +2583,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_djenne_earth_archway_palm_dawn: [
+    { action: "plant_date_palm_seed", prop: "date_palm_sprout_bed" },
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
     { action: "water_olive_sapling", prop: "brass_watering_can" },
     { action: "offer_warm_bread", prop: "woven_bread_cloth" },
@@ -2587,6 +2591,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_damascus_umayyad_gold_mosaic_arcade: [
+    { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
     { action: "unseal_wisdom_scroll", prop: "parchment_scroll" },
     { action: "read_mushaf", prop: "mushaf" },
@@ -2594,6 +2599,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "dua_raised", prop: "none" },
   ],
   sabr_shumen_tombul_blue_tile_courtyard_spring: [
+    { action: "share_water_traveler", prop: "traveler_water_flask" },
     { action: "water_olive_sapling", prop: "brass_watering_can" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
     { action: "make_wudu_shadirvan", prop: "wudu_basin" },
@@ -2601,6 +2607,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_qayrawan_aghlabid_stone_cistern_moonlight: [
+    { action: "light_oil_candle_study", prop: "scholar_study_lamp" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "inspect_compass_qibla", prop: "qibla_compass" },
@@ -2729,6 +2736,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "place_stone_milestone", prop: "carved_waystone_pillar" };
   } else if (/(шествие.*фенер|носи.*фанус|люлеещ.*фенер|нощна.*крачка.*фенер|lantern\s+procession|swinging\s+fanous)/iu.test(low)) {
     semanticCandidate = { action: "walk_lantern_procession", prop: "swinging_brass_fanous" };
+  } else if (/(напои.*пътник|вода.*жад|подай.*вода|share.*water.*traveler|water.*thirsty)/iu.test(low)) {
+    semanticCandidate = { action: "share_water_traveler", prop: "traveler_water_flask" };
+  } else if (/(преведе.*възраст|подкрепи.*старец|уважен.*възраст|guide.*elder|help.*elder)/iu.test(low)) {
+    semanticCandidate = { action: "guide_elder_across_bridge", prop: "elder_companion_cane" };
+  } else if (/(запали.*свещ|лампа.*знани|нощн.*учен|study.*lamp|light.*candle)/iu.test(low)) {
+    semanticCandidate = { action: "light_oil_candle_study", prop: "scholar_study_lamp" };
+  } else if (/(засад.*палм|фиников.*семе|семе.*пустин|plant.*date\s+palm|palm\s+seed)/iu.test(low)) {
+    semanticCandidate = { action: "plant_date_palm_seed", prop: "date_palm_sprout_bed" };
+  } else if (/(надпис.*стен|свитък.*арк|разглежд.*орнамент|hanging.*scroll|wall\s+scroll)/iu.test(low)) {
+    semanticCandidate = { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" };
+  } else if (/(почисти.*праг|мете.*джами|прах.*храм|dust.*threshold|clean.*mosque\s+step)/iu.test(low)) {
+    semanticCandidate = { action: "dust_off_mosque_threshold", prop: "threshold_stone_brush" };
   } else if (/(капак.*прозор|машраби.*прозор|отвар.*капак|утринн.*прозор|open.*shutter|mashrabiya.*dawn)/iu.test(low)) {
     semanticCandidate = { action: "open_mashrabiya_shutter", prop: "mashrabiya_shutter_frame" };
   } else if (/(замзам|ибрик|налива.*вод.*чаш|чиста.*чаш.*вода|pour.*zamzam|brass\s+ewer)/iu.test(low)) {
@@ -3593,6 +3612,7 @@ const WALKING_ACTIONS_SET: ReadonlySet<string> = new Set([
   "climb_burden",
   "lantern_walk",
   "walk_courtyard_brisk",
+  "guide_elder_across_bridge",
   "step_across_threshold",
   "walk_lantern_procession",
 ]);
@@ -3617,6 +3637,8 @@ const INTIMATE_PROP_ACTIONS_SET: ReadonlySet<string> = new Set([
   "weave_palm_prayer_mat",
   "tie_travel_satchel",
   "fold_clean_garment",
+  "light_oil_candle_study",
+  "plant_date_palm_seed",
   "trim_olive_branch",
   "sketch_geometric_star",
   "polish_brass_astrolabe",
@@ -3651,6 +3673,9 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "hang_courtyard_lantern",
   "water_olive_sapling",
   "hold_lantern_high",
+  "share_water_traveler",
+  "read_hanging_wall_scroll",
+  "dust_off_mosque_threshold",
   "open_mashrabiya_shutter",
   "pour_zamzam_cup",
   "unfasten_travel_cloak",

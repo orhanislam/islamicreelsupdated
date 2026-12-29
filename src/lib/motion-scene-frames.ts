@@ -100,7 +100,7 @@ export async function generateUniqueMotionSceneFrames(params: {
     ART_STYLE_BY_ID[params.artStyleId || "desert_dunes_horizon"] ||
     ART_STYLE_BY_ID.desert_dunes_horizon;
   const runSeed = `${Date.now().toString(36)}-${Math.floor(Math.random() * 9999)}`;
-  const targetScenes = params.scenes.slice(0, params.maxFrames ?? 10);
+  const targetScenes = params.scenes.slice(0, params.maxFrames ?? 14);
 
   const concurrency = 3;
   let cursor = 0;
