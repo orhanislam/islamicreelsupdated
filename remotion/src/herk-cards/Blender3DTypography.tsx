@@ -55,16 +55,33 @@ const Extruded3DTextMesh: React.FC<{
       ? "linear-gradient(180deg, #FFFFFF 0%, #FFF2C2 55%, #F5D26B 100%)"
       : "linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 65%, #E2E8F2 100%)";
 
-  // Side extrusion bevel ramp (front slice -> back slice)
+  // Side extrusion bevel ramp smoothly interpolated by goldBlend (0% 1-frame side-bevel snap on word onset/release!)
+  const lerpHexChannel = (a: number, b: number, t: number) => Math.round(a + (b - a) * t);
+  const mixRgb = (c0: [number, number, number], c1: [number, number, number], t: number) =>
+    `rgb(${lerpHexChannel(c0[0], c1[0], t)}, ${lerpHexChannel(c0[1], c1[1], t)}, ${lerpHexChannel(c0[2], c1[2], t)})`;
+
   const getSideColor = (d: number, maxD: number) => {
     const t = d / maxD; // 0 = near front, 1 = deep back
+    const goldRgb: [number, number, number] =
+      t < 0.35 ? [143, 90, 0] : t < 0.7 ? [92, 54, 0] : [42, 24, 0];
     if (isGold) {
-      return t < 0.35 ? "#8F5A00" : t < 0.7 ? "#5C3600" : "#2A1800";
+      return `rgb(${goldRgb[0]}, ${goldRgb[1]}, ${goldRgb[2]})`;
     }
-    if (isSacred) {
-      return t < 0.35 ? "#664D1E" : t < 0.7 ? "#3E2E10" : "#1E1608";
+    const baseRgb: [number, number, number] = isSacred
+      ? t < 0.35
+        ? [102, 77, 30]
+        : t < 0.7
+          ? [62, 46, 16]
+          : [30, 22, 8]
+      : t < 0.35
+        ? [59, 74, 98]
+        : t < 0.7
+          ? [30, 39, 56]
+          : [11, 15, 24];
+    if (goldBlend <= 0.005 || variant === "title") {
+      return `rgb(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]})`;
     }
-    return t < 0.35 ? "#3B4A62" : t < 0.7 ? "#1E2738" : "#0B0F18";
+    return mixRgb(baseRgb, goldRgb, goldBlend);
   };
 
   const maxD = depths[0] || 6;
@@ -484,17 +501,23 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                           })
                         : smoothRelease * endSpring;
 
+                      const attackU =
+                        isActive && wMeta
+                          ? Math.max(0, Math.min(1, (tSec - wMeta.startSec) / 0.055))
+                          : isActive
+                            ? 1
+                            : 0;
+                      const smoothAttack =
+                        attackU * attackU * attackU * (attackU * (attackU * 6 - 15) + 10);
                       const variant = wMeta?.isTitleWord
                         ? "white"
-                        : isActive
-                          ? "gold"
-                          : wMeta?.isSacred
-                            ? "sacred"
-                            : "white";
+                        : wMeta?.isSacred
+                          ? "sacred"
+                          : "white";
                       const wordGoldBlend = wMeta?.isTitleWord
                         ? 0
                         : isActive
-                          ? 1
+                          ? smoothAttack
                           : Math.max(0, Math.min(1, smoothRelease));
 
                       return (

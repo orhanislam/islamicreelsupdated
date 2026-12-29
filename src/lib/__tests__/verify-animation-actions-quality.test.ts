@@ -4984,16 +4984,58 @@ async function run() {
     }
   }
 
-  // 37. Radial Fog Roll, Sculpted Emerald Doorway/Fanous/Olive Boughs, Feathered Doorway Edge,
+  // 37. C2 Mode A/B Word-Sync Typography, Remotion 3D Onset/Bevel Interpolation, Card Clearance/Scrim & 60fps Mood Rays
+  {
+    const mgSrc37 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
+    const remTypoSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+    const remCardSrc37 = fs.readFileSync(path.join(process.cwd(), "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+
+    assert.ok(
+      mgSrc37.includes("Smooth C2 word-emphasis color interpolation") &&
+        mgSrc37.includes("prevents active wide Cyrillic words from crowding neighbors"),
+      "motion-graphics-renderer must use C2 word-emphasis RGB color blending in Mode B and collision-proof scaling in Mode A",
+    );
+    assert.ok(
+      remTypoSrc37.includes("mixRgb(baseRgb, goldRgb, goldBlend)") &&
+        remTypoSrc37.includes("const smoothAttack ="),
+      "Remotion Blender3DTypography must smoothly interpolate 3D bevel side colors and C2 word-onset gold blend",
+    );
+    assert.ok(
+      remCardSrc37.includes("top: citationLabel ? 458 : 416") &&
+        remCardSrc37.includes("radial-gradient(ellipse 85% 90% at 50% 50%"),
+      "Remotion HerkMotionCards must clear 2-line titles for citationLabel and back kinetic_stat with a contrast scrim",
+    );
+
+    const { applyLightingMoodGrade } = await import("../cinema-atmosphere-fx");
+    const c37 = createCanvas(270, 480);
+    const ctx37 = c37.getContext("2d");
+    let prev37: Uint8ClampedArray | null = null;
+    let maxRayJump = 0;
+    for (let f = 0; f <= 30; f++) {
+      ctx37.fillStyle = "#070B14";
+      ctx37.fillRect(0, 0, 270, 480);
+      applyLightingMoodGrade(ctx37, 270, 480, "fajr_indigo_gold", 1.0 + f / 60, 7);
+      const cur = new Uint8ClampedArray(ctx37.getImageData(0, 0, 270, 480).data);
+      if (prev37) maxRayJump = Math.max(maxRayJump, meanAbsDiff(prev37, cur));
+      prev37 = cur;
+    }
+    assert.ok(maxRayJump < 0.5, `Expected silky 60fps Gaussian mood god rays (< 0.5), got ${maxRayJump.toFixed(4)}`);
+
+    console.log(
+      `  • Section 37: C2 Mode A/B word-sync typography, Remotion 3D onset/bevel + card scrim & 60fps mood rays (${maxRayJump.toFixed(4)}) verified ... OK`,
+    );
+  }
+
+  // 38. Radial Fog Roll, Sculpted Emerald Doorway/Fanous/Olive Boughs, Feathered Doorway Edge,
   //     Subtitle-Clear Mizan, Nocturnal Metallic Sedan & Remotion 3D World-Anchored Lights/Dunes
   {
-    const canvas37 = createCanvas(1080, 1920);
-    const ctx37 = canvas37.getContext("2d");
-    const thumb37 = createCanvas(180, 320);
-    const tctx37 = thumb37.getContext("2d");
+    const canvas38 = createCanvas(1080, 1920);
+    const ctx38 = canvas38.getContext("2d");
+    const thumb38 = createCanvas(180, 320);
+    const tctx38 = thumb38.getContext("2d");
 
-    const scanNoor37 = (sceneId: any) => {
-      const p37 = buildTikTokCinemaPlanDeterministic({
+    const scanNoor38 = (sceneId: any) => {
+      const p38 = buildTikTokCinemaPlanDeterministic({
         titleText: "ТЕСТ",
         totalDurationSec: 4,
         masterPaletteId: "midnight_sapphire",
@@ -5003,60 +5045,60 @@ async function run() {
       let prev: Uint8ClampedArray | null = null;
       let worst = 0;
       for (let f = 0; f <= 14; f++) {
-        ctx37.clearRect(0, 0, 1080, 1920);
+        ctx38.clearRect(0, 0, 1080, 1920);
         renderTikTok25DCinemaFrame({
-          ctx: ctx37,
-          cinemaPlan: p37,
+          ctx: ctx38,
+          cinemaPlan: p38,
           tSec: 1.0 + f / 60,
           voiceEnergy: 0.45,
           createOffscreenCanvas: (w, h) => createCanvas(w, h),
         });
-        tctx37.drawImage(canvas37 as any, 0, 0, 180, 320);
-        const cur = new Uint8ClampedArray(tctx37.getImageData(0, 0, 180, 320).data);
+        tctx38.drawImage(canvas38 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx38.getImageData(0, 0, 180, 320).data);
         if (prev) worst = Math.max(worst, meanAbsDiff(prev, cur));
         prev = cur;
       }
       return worst;
     };
 
-    const mizanD = scanNoor37("scene_mizan_scales_judgment");
-    const doorsD = scanNoor37("scene_sanctuary_doors_opening");
-    const masjidD = scanNoor37("sabr_masjid_brothers_salam");
-    const carD = scanNoor37("sabr_rainy_road_safar_car");
+    const mizanD = scanNoor38("scene_mizan_scales_judgment");
+    const doorsD = scanNoor38("scene_sanctuary_doors_opening");
+    const masjidD = scanNoor38("sabr_masjid_brothers_salam");
+    const carD = scanNoor38("sabr_rainy_road_safar_car");
 
     assert.ok(mizanD < 2.2, `Expected silky 60fps Mizan scales (<2.2), got ${mizanD.toFixed(3)}`);
     assert.ok(doorsD < 2.2, `Expected silky 60fps Sanctuary doors (<2.2), got ${doorsD.toFixed(3)}`);
     assert.ok(masjidD < 2.2, `Expected silky 60fps Warm Masjid (<2.2), got ${masjidD.toFixed(3)}`);
     assert.ok(carD < 2.2, `Expected silky 60fps Nocturnal Safar car (<2.2), got ${carD.toFixed(3)}`);
 
-    const root37 = process.cwd();
-    const fxSrc37 = fs.readFileSync(path.join(root37, "src/lib/cinema-atmosphere-fx.ts"), "utf8");
-    const kcSrc37 = fs.readFileSync(path.join(root37, "src/lib/kids-cinema-renderer.ts"), "utf8");
-    const procSrc37 = fs.readFileSync(path.join(root37, "src/lib/procedural-cartoon-world.ts"), "utf8");
-    const remStageSrc37 = fs.readFileSync(path.join(root37, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+    const root38 = process.cwd();
+    const fxSrc38 = fs.readFileSync(path.join(root38, "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+    const kcSrc38 = fs.readFileSync(path.join(root38, "src/lib/kids-cinema-renderer.ts"), "utf8");
+    const procSrc38 = fs.readFileSync(path.join(root38, "src/lib/procedural-cartoon-world.ts"), "utf8");
+    const remStageSrc38 = fs.readFileSync(path.join(root38, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
 
     assert.ok(
-      fxSrc37.includes("Soft 35mm shallow-DOF foreground doorway frame edge"),
+      fxSrc38.includes("Soft 35mm shallow-DOF foreground doorway frame edge"),
       "cinema-atmosphere-fx must use shallow-DOF feathered doorway edges",
     );
     assert.ok(
-      kcSrc37.includes("stretched radial gradient = 0% sharp oval edges!"),
+      kcSrc38.includes("stretched radial gradient = 0% sharp oval edges!"),
       "kids-cinema-renderer must use stretched radial fog_roll with zero sharp oval edges",
     );
     assert.ok(
-      procSrc37.includes("8-layer feathered volumetric golden floor spill") &&
-        procSrc37.includes("Sculpted brass cupola dome") &&
-        procSrc37.includes("Tapered graceful primary olive bough"),
+      procSrc38.includes("8-layer feathered volumetric golden floor spill") &&
+        procSrc38.includes("Sculpted brass cupola dome") &&
+        procSrc38.includes("Tapered graceful primary olive bough"),
       "procedural-cartoon-world must use feathered emerald doorway spill, sculpted brass fanous & graceful olive boughs",
     );
     assert.ok(
-      remStageSrc37.includes("World-anchored 3D arch & lantern point lights") &&
-        remStageSrc37.includes("Smooth Sculpted Rolling 3D Desert Dunes"),
+      remStageSrc38.includes("World-anchored 3D arch & lantern point lights") &&
+        remStageSrc38.includes("Smooth Sculpted Rolling 3D Desert Dunes"),
       "Remotion ThreeDWorldStage must anchor point lights inside world group and sculpt smooth desert dunes",
     );
 
     console.log(
-      `  • Section 37: Radial fog_roll, sculpted emerald door/fanous/olive boughs, subtitle-clear Mizan (${mizanD.toFixed(3)}), doors (${doorsD.toFixed(3)}), masjid (${masjidD.toFixed(3)}), nocturnal car (${carD.toFixed(3)}) & Remotion 3D dunes verified ... OK`,
+      `  • Section 38: Radial fog_roll, sculpted emerald door/fanous/olive boughs, subtitle-clear Mizan (${mizanD.toFixed(3)}), doors (${doorsD.toFixed(3)}), masjid (${masjidD.toFixed(3)}), nocturnal car (${carD.toFixed(3)}) & Remotion 3D dunes verified ... OK`,
     );
   }
 

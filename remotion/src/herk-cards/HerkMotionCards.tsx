@@ -65,12 +65,12 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
         }}
       />
 
-      {/* 2. Optional Citation Pill (safely positioned below TikTok Search bar) */}
+      {/* 2. Optional Citation Pill (safely positioned below 2-line title y=272..392 & TikTok Search bar) */}
       {citationLabel && (
         <div
           style={{
             position: "absolute",
-            top: 348,
+            top: 400,
             left: "50%",
             transform: "translateX(-50%)",
             padding: "6px 20px",
@@ -89,11 +89,11 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
         </div>
       )}
 
-      {/* 3. Beat-Driven Herk Motion Graphics Card (positioned cleanly in upper-mid stage y=410..620, x <= 950 TikTok safe corridor) */}
+      {/* 3. Beat-Driven Herk Motion Graphics Card (positioned cleanly below title & optional citation pill, x <= 950 TikTok safe corridor) */}
       <div
         style={{
           position: "absolute",
-          top: 410,
+          top: citationLabel ? 458 : 416,
           left: 68,
           right: 130, // Strictly respects TikTok right engagement rail safe corridor (x <= 950)
           display: "flex",
@@ -337,7 +337,15 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             config: { damping: 14, stiffness: 135, mass: 0.85 },
           });
           return (
-            <div style={{ textAlign: "center" }}>
+            <div
+              style={{
+                textAlign: "center",
+                padding: "16px 32px 18px",
+                borderRadius: 28,
+                background:
+                  "radial-gradient(ellipse 85% 90% at 50% 50%, rgba(6, 10, 20, 0.56) 0%, rgba(6, 10, 20, 0.24) 65%, rgba(6, 10, 20, 0) 100%)",
+              }}
+            >
               <div
                 style={{
                   fontSize: 40,
