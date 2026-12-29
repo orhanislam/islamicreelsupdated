@@ -447,14 +447,15 @@ export function drawWorldHourglassSanctuary(
   ctx.fillRect(winCx - 360, 500, 720, 1020);
 
   helpers.drawStarfield(ctx, tSec, 1040, 0.72, cam.parallaxNormX * 14);
+  // Position crescent cleanly in the upper-right arch sky well above the hourglass top bar (topCapY=735)
   helpers.drawCrescentMoon(
     ctx,
-    winCx - 145,
-    730,
-    26,
+    winCx + 68,
+    644,
+    25,
     "#F6D57C",
-    "#0E1F3A",
-    0.2,
+    "#0B1830",
+    -0.25,
   );
 
   // Distant silhouettes of mosque dome & minaret framed through window
@@ -468,26 +469,34 @@ export function drawWorldHourglassSanctuary(
   ctx.lineTo(winCx - 129, 1150);
   ctx.fill();
 
-  // Soft diagonal dawn light shaft drifting smoothly across the window
+  // 5-layer feathered diagonal dawn light shaft drifting smoothly across the arched window (0% hard polygon edge!)
   const beamShift = Math.sin(tSec * 0.45) * 28;
-  const beamGrad = ctx.createLinearGradient(
-    winCx - 180 + beamShift,
-    600,
-    winCx + 240 + beamShift,
-    1460,
-  );
-  beamGrad.addColorStop(0, "rgba(255, 224, 140, 0)");
-  beamGrad.addColorStop(0.28, "rgba(255, 224, 140, 0.20)");
-  beamGrad.addColorStop(0.7, "rgba(255, 206, 108, 0.08)");
-  beamGrad.addColorStop(1, "rgba(255, 200, 90, 0)");
-  ctx.fillStyle = beamGrad;
-  ctx.beginPath();
-  ctx.moveTo(winCx - 240 + beamShift, 560);
-  ctx.lineTo(winCx - 40 + beamShift, 560);
-  ctx.lineTo(winCx + 340 + beamShift, 1480);
-  ctx.lineTo(winCx + 60 + beamShift, 1480);
-  ctx.closePath();
-  ctx.fill();
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let bi = 0; bi < 5; bi++) {
+    const f = bi / 4;
+    const expand = (1 - f) * 78;
+    const aPeak = 0.042 + f * 0.032;
+    const beamGrad = ctx.createLinearGradient(
+      winCx - 180 + beamShift,
+      580,
+      winCx + 240 + beamShift,
+      1460,
+    );
+    beamGrad.addColorStop(0, "rgba(255, 224, 140, 0)");
+    beamGrad.addColorStop(0.28, `rgba(255, 228, 152, ${aPeak.toFixed(4)})`);
+    beamGrad.addColorStop(0.7, `rgba(255, 206, 108, ${(aPeak * 0.44).toFixed(4)})`);
+    beamGrad.addColorStop(1, "rgba(255, 200, 90, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(winCx - 220 - expand * 0.6 + beamShift, 550);
+    ctx.lineTo(winCx - 45 + expand * 0.6 + beamShift, 550);
+    ctx.lineTo(winCx + 320 + expand + beamShift, 1480);
+    ctx.lineTo(winCx + 80 - expand + beamShift, 1480);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
   ctx.restore();
 
   // Re-trace the pointed Islamic arch path before stroking its carved stone surround!

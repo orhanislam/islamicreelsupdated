@@ -472,24 +472,58 @@ function drawLiveForegroundSilhouette(
       break;
     case "palm_fronds":
     case "olive_branches":
-      for (const s of [0, 1]) {
-        const ox = s === 0 ? -20 : W + 20;
-        const dir = s === 0 ? 1 : -1;
-        for (let f = 0; f < 5; f++) {
-          const swayY = Math.sin(tSec * (1.2 + f * 0.14) + s * 1.9 + f * 0.7) * (10 + f * 2.5);
-          const swayX = Math.cos(tSec * (0.95 + f * 0.11) + f) * 7;
+      for (const pass of [
+        { scaleW: 1.55, aMul: 0.28 },
+        { scaleW: 1.0, aMul: 0.85 },
+      ]) {
+        ctx.save();
+        ctx.globalAlpha *= pass.aMul;
+        ctx.lineCap = "round";
+        for (const s of [0, 1]) {
+          const ox = s === 0 ? -18 : W + 18;
+          const dir = s === 0 ? 1 : -1;
+          const swayY = Math.sin(tSec * 1.15 + s * 1.9) * 10;
+          const swayX = Math.cos(tSec * 0.85 + s * 1.3) * 6;
+          // Graceful tapered main olive bough
+          ctx.lineWidth = 6.5 * pass.scaleW;
           ctx.beginPath();
-          ctx.moveTo(ox, 40 + f * 38);
+          ctx.moveTo(ox, 68);
           ctx.quadraticCurveTo(
-            ox + dir * (150 + swayX * 0.5),
-            70 + f * 52 + swayY * 0.45,
-            ox + dir * (250 - f * 24 + swayX),
-            190 + f * 65 + swayY,
+            ox + dir * (115 + swayX * 0.5),
+            122 + swayY * 0.4,
+            ox + dir * (225 + swayX),
+            218 + swayY,
           );
-          ctx.quadraticCurveTo(ox + dir * (120 + swayX * 0.4), 115 + f * 48 + swayY * 0.4, ox, 62 + f * 38);
-          ctx.closePath();
-          ctx.fill();
+          ctx.stroke();
+
+          // Natural alternating pointed almond olive leaves along curve
+          for (let k = 0; k < 8; k++) {
+            const u = (k + 0.6) / 8.5;
+            const omt = 1 - u;
+            const p1x = ox + dir * (115 + swayX * 0.5);
+            const p1y = 122 + swayY * 0.4;
+            const p2x = ox + dir * (225 + swayX);
+            const p2y = 218 + swayY;
+            const lx = omt * omt * ox + 2 * omt * u * p1x + u * u * p2x;
+            const ly = omt * omt * 68 + 2 * omt * u * p1y + u * u * p2y;
+            const leafSide = k % 2 === 0 ? 1 : -1;
+            const leafAng =
+              dir * (0.48 + leafSide * 0.52) + Math.sin(tSec * 2.1 + k * 1.2 + s) * 0.06;
+            const leafLen = (30 - u * 8) * pass.scaleW;
+            const leafWid = (8.5 - u * 1.8) * pass.scaleW;
+            ctx.save();
+            ctx.translate(lx, ly);
+            ctx.rotate(leafAng);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(leafLen * 0.5, -leafWid, leafLen, 0);
+            ctx.quadraticCurveTo(leafLen * 0.5, leafWid, 0, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
         }
+        ctx.restore();
       }
       break;
     default:
@@ -766,17 +800,27 @@ function drawAtmosphereAndBeams(
       const bottom = (layout.horizonY01 || 0.62) * KIDS_PLATE_H + 280;
       const breathe = 0.78 + 0.22 * Math.sin(tSec * 1.5) + voiceEnergy * 0.15;
       const beamCol = lighting === "safideen_champagne_cone" ? "#F8E3A8" : "#FFF3D0";
-      const g = ctx.createLinearGradient(0, 0, 0, bottom);
-      g.addColorStop(0, hexToRgba(beamCol, Math.min(0.52, 0.21 * breathe * lightMul) * alpha));
-      g.addColorStop(1, hexToRgba(beamCol, 0));
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(cx - 56, 0);
-      ctx.lineTo(cx + 56, 0);
-      ctx.lineTo(cx + 285, bottom);
-      ctx.lineTo(cx - 285, bottom);
-      ctx.closePath();
-      ctx.fill();
+      // 7-layer Gaussian-feathered volumetric light cone (zero hard trapezoid edges!)
+      const coneSteps = 7;
+      for (let ci = 0; ci < coneSteps; ci++) {
+        const f = ci / (coneSteps - 1); // 0 = widest soft outer veil, 1 = luminous inner shaft
+        const wMul = 1.48 - f * 1.06;
+        const topHalf = 56 * wMul;
+        const botHalf = 285 * wMul;
+        const peakA = Math.min(0.46, (0.042 + f * 0.056) * breathe * lightMul) * alpha;
+        const g = ctx.createLinearGradient(0, 0, 0, bottom);
+        g.addColorStop(0, hexToRgba(beamCol, peakA));
+        g.addColorStop(0.55, hexToRgba(beamCol, peakA * 0.45));
+        g.addColorStop(1, hexToRgba(beamCol, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(cx - topHalf, 0);
+        ctx.lineTo(cx + topHalf, 0);
+        ctx.lineTo(cx + botHalf, bottom);
+        ctx.lineTo(cx - botHalf, bottom);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
 
     if (
@@ -788,15 +832,27 @@ function drawAtmosphereAndBeams(
       const rayCol = lighting === "sabr_warm_window" ? "#FFD588" : spec.palette.light;
       for (let i = 0; i < 4; i++) {
         const drift = Math.sin(tSec * 0.3 + i * 1.3) * 38;
+        const baseW = 92 + i * 12;
         ctx.save();
-        ctx.translate(KIDS_PLATE_W * (0.2 + i * 0.2) + drift, -100);
+        ctx.translate(KIDS_PLATE_W * (0.2 + i * 0.2) + drift, -300);
         ctx.rotate(lighting === "sabr_warm_window" ? 0.36 : 0.42);
-        const g = ctx.createLinearGradient(0, 0, 0, KIDS_PLATE_H);
-        const ra = Math.min(0.32, (0.075 + 0.03 * Math.sin(tSec + i)) * lightMul) * alpha;
-        g.addColorStop(0, hexToRgba(rayCol, ra));
-        g.addColorStop(1, hexToRgba(rayCol, 0));
-        ctx.fillStyle = g;
-        ctx.fillRect(-42, 0, 84 + i * 10, KIDS_PLATE_H);
+        // 9-layer Gaussian-feathered volumetric god ray with smooth top fade-in (0% flat rect cap or band steps!)
+        const raySteps = 9;
+        const rayLen = KIDS_PLATE_H + 340;
+        for (let li = 0; li < raySteps; li++) {
+          const f = li / (raySteps - 1);
+          const w = baseW * (1.85 - f * 1.42);
+          const gauss = 0.35 + 0.65 * f * f;
+          const ra =
+            Math.min(0.18, (0.014 * gauss) * (0.85 + 0.25 * Math.sin(tSec + i)) * lightMul) * alpha;
+          const g = ctx.createLinearGradient(0, 0, 0, rayLen);
+          g.addColorStop(0, hexToRgba(rayCol, 0));
+          g.addColorStop(0.14, hexToRgba(rayCol, ra));
+          g.addColorStop(0.56, hexToRgba(rayCol, ra * 0.42));
+          g.addColorStop(1, hexToRgba(rayCol, 0));
+          ctx.fillStyle = g;
+          ctx.fillRect(-w * 0.5, 0, w, rayLen);
+        }
         ctx.restore();
       }
     }
@@ -837,21 +893,32 @@ function drawAtmosphereAndBeams(
     }
   }
 
-  // fog_roll (exact period-matched 3-tile seamless drift = 0% mid-screen wrap snap!)
+  // fog_roll (exact period-matched 3-tile seamless drift using stretched radial gradient = 0% sharp oval edges!)
   if (atmosSet.has("fog_roll") && dens > 0.02) {
     const hy = (layout.horizonY01 || 0.62) * KIDS_PLATE_H;
     const period = KIDS_PLATE_W * 1.45;
+    const rx = KIDS_PLATE_W * 0.82;
+    const ry = 92;
+    const aspectX = rx / ry;
     for (let b = 0; b < 2; b++) {
       const off = (((tSec * (16 + b * 10)) % period) + period) % period;
-      const g = ctx.createLinearGradient(0, hy - 80 + b * 90, 0, hy + 80 + b * 90);
-      g.addColorStop(0, hexToRgba(spec.palette.horizon, 0));
-      g.addColorStop(0.5, hexToRgba(spec.palette.horizon, Math.min(0.36, 0.16 * dens) * alpha));
-      g.addColorStop(1, hexToRgba(spec.palette.horizon, 0));
-      ctx.fillStyle = g;
+      const peakA = Math.min(0.30, 0.13 * dens) * alpha;
+      const fy = hy + b * 90;
       for (const tile of [-1, 0, 1]) {
+        const fx = off + tile * period;
+        if (fx + rx < -40 || fx - rx > KIDS_PLATE_W + 40) continue;
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.scale(aspectX, 1);
+        const rg = ctx.createRadialGradient(0, 0, 4, 0, 0, ry);
+        rg.addColorStop(0, hexToRgba(spec.palette.horizon, peakA));
+        rg.addColorStop(0.52, hexToRgba(spec.palette.horizon, peakA * 0.42));
+        rg.addColorStop(1, hexToRgba(spec.palette.horizon, 0));
+        ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.ellipse(off + tile * period, hy + b * 90, KIDS_PLATE_W * 0.82, 86, 0, 0, Math.PI * 2);
+        ctx.arc(0, 0, ry, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
     }
   }
@@ -903,22 +970,45 @@ function drawAtmosphereAndBeams(
     ctx.restore();
   }
 
-  // rain (wide padded bounds so streaks enter & exit cleanly off-screen)
+  // rain (2-depth layered tapered streaks: soft background drizzle + luminous foreground streaks with smooth head-to-tail fade)
   if (atmosSet.has("rain") && dens > 0.02) {
     const count = Math.min(shot.precip.length, Math.round(130 * Math.min(1.5, dens)));
-    ctx.strokeStyle = hexToRgba("#DCE8F8", Math.min(0.55, 0.28 * dens) * alpha);
-    ctx.lineWidth = 1.45;
-    ctx.beginPath();
     const spanW = W + 112;
     const spanH = H + 128;
+    ctx.lineCap = "round";
+    // Pass 1: Far soft mist rain (thin, subtle)
+    ctx.strokeStyle = hexToRgba("#DCE8F8", Math.min(0.28, 0.14 * dens) * alpha);
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
     for (let i = 0; i < count; i++) {
+      if (i % 3 === 0) continue;
       const p = shot.precip[i];
-      const y = ((((p.y + p.vy * tSec) % spanH) + spanH) % spanH) - 64;
-      const x = ((((p.x + p.vx * tSec) % spanW) + spanW) % spanW) - 56;
+      const y = ((((p.y + p.vy * 0.78 * tSec) % spanH) + spanH) % spanH) - 64;
+      const x = ((((p.x + p.vx * 0.78 * tSec) % spanW) + spanW) % spanW) - 56;
       ctx.moveTo(x, y);
-      ctx.lineTo(x + p.vx * 0.028, y + p.vy * 0.028);
+      ctx.lineTo(x + p.vx * 0.022, y + p.vy * 0.022);
     }
     ctx.stroke();
+
+    // Pass 2: Near luminous tapered raindrops (gradient fade from tail=0 to bright leading drop head)
+    ctx.lineWidth = 1.65;
+    const nearA = Math.min(0.56, 0.30 * dens) * alpha;
+    for (let i = 0; i < count; i += 3) {
+      const p = shot.precip[i];
+      const y = ((((p.y + p.vy * 1.12 * tSec) % spanH) + spanH) % spanH) - 64;
+      const x = ((((p.x + p.vx * 1.12 * tSec) % spanW) + spanW) % spanW) - 56;
+      const x2 = x + p.vx * 0.036;
+      const y2 = y + p.vy * 0.036;
+      const rg = ctx.createLinearGradient(x, y, x2, y2);
+      rg.addColorStop(0, "rgba(220, 232, 248, 0)");
+      rg.addColorStop(0.72, hexToRgba("#E2EEFA", nearA * 0.65));
+      rg.addColorStop(1, hexToRgba("#F8FBFF", nearA));
+      ctx.strokeStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
   }
 
   // snow (wide padded off-screen wrap buffer so flakes enter & exit smoothly)

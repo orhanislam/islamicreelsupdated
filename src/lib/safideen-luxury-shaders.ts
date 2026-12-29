@@ -1621,8 +1621,32 @@ export function drawSabrWarmMasjidInterior(ctx: any, cx: number, groundY: number
   ctx.fillStyle = rimShadow;
   ctx.fillRect(cx - doorW / 2 - 4, archTopY - 4, doorW + 8, doorH + 8);
 
-  // Subtle carved wooden/brass door center seam & faint arched filigree inside doorway
-  ctx.strokeStyle = "rgba(250, 214, 118, 0.14)";
+  // Carved recessed emerald door panels, subtle 8-point brass rosettes & center seam inside doorway
+  for (const side of [-1, 1]) {
+    const px = side === -1 ? cx - doorW * 0.41 : cx + doorW * 0.06;
+    const pw = doorW * 0.35;
+    for (const [py, ph] of [
+      [archTopY + 148, doorH * 0.34],
+      [archTopY + 148 + doorH * 0.38, doorH * 0.28],
+    ]) {
+      ctx.fillStyle = "rgba(7, 24, 17, 0.22)";
+      ctx.fillRect(px, py, pw, ph);
+      ctx.strokeStyle = "rgba(250, 214, 118, 0.24)";
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(px, py, pw, ph);
+    }
+    const rCx = px + pw * 0.5;
+    const rCy = archTopY + 148 + doorH * 0.17;
+    ctx.save();
+    ctx.translate(rCx, rCy);
+    ctx.strokeStyle = "rgba(250, 214, 118, 0.26)";
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(-14, -14, 28, 28);
+    ctx.rotate(Math.PI / 4);
+    ctx.strokeRect(-14, -14, 28, 28);
+    ctx.restore();
+  }
+  ctx.strokeStyle = "rgba(250, 214, 118, 0.22)";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx, archTopY + 32);
@@ -2605,14 +2629,16 @@ export function drawSabrSafarCarAndWetRoad(
   ctx.fill();
   ctx.restore();
 
-  // Crisp realistic-proportioned minimalist 2D white sedan (`scale = 1.24x`) resting on `groundY`
+  // Realistic nocturnal rain-slicked silver-pearl sedan (`scale = 1.24x`) resting on `groundY`
   ctx.save();
   ctx.translate(carX, groundY);
   ctx.scale(1.24, 1.24);
   const carGrad = ctx.createLinearGradient(0, -108, 0, -18);
-  carGrad.addColorStop(0, "#F1F5F9");
-  carGrad.addColorStop(0.45, "#CBD5E1");
-  carGrad.addColorStop(1, "#64748B");
+  carGrad.addColorStop(0, "#BCC8D8");
+  carGrad.addColorStop(0.24, "#8E9FB5");
+  carGrad.addColorStop(0.56, "#4A596E");
+  carGrad.addColorStop(0.84, "#243042");
+  carGrad.addColorStop(1, "#141C29");
   ctx.fillStyle = carGrad;
   ctx.beginPath();
   ctx.moveTo(-132, -22);
@@ -2626,9 +2652,13 @@ export function drawSabrSafarCarAndWetRoad(
   ctx.closePath();
   ctx.fill();
 
-  // Subtle wet sky-specular roof & hood highlight ridge
-  ctx.strokeStyle = "rgba(248, 250, 252, 0.55)";
-  ctx.lineWidth = 1.8;
+  // Subtle warm amber streetlamp top-shoulder catchlight across wet hood & roof
+  const shoulderG = ctx.createLinearGradient(-90, -106, 128, -50);
+  shoulderG.addColorStop(0, "rgba(254, 232, 165, 0.08)");
+  shoulderG.addColorStop(0.45, "rgba(254, 236, 178, 0.24)");
+  shoulderG.addColorStop(1, "rgba(254, 232, 165, 0.06)");
+  ctx.strokeStyle = shoulderG;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.moveTo(-34, -105);
   ctx.lineTo(42, -105);
@@ -2636,11 +2666,29 @@ export function drawSabrSafarCarAndWetRoad(
   ctx.quadraticCurveTo(116, -63, 128, -48);
   ctx.stroke();
 
-  // Dark tinted side windows with subtle glass sheen
+  // Subtle automotive body beltline & door panel seam
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.42)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-118, -52);
+  ctx.lineTo(120, -48);
+  ctx.moveTo(-4, -68);
+  ctx.lineTo(-6, -24);
+  ctx.moveTo(56, -68);
+  ctx.lineTo(54, -24);
+  ctx.stroke();
+
+  // Crisp glowing ruby tail-light bar + warm front headlight lens housing
+  ctx.fillStyle = "#F87171";
+  ctx.fillRect(-130, -54, 9, 8);
+  ctx.fillStyle = "#FEF3C7";
+  ctx.fillRect(121, -49, 10, 7);
+
+  // Dark tinted side windows with subtle glass sheen & B-pillar
   const winG = ctx.createLinearGradient(-40, -98, 50, -68);
-  winG.addColorStop(0, "#1E293B");
-  winG.addColorStop(0.5, "#334155");
-  winG.addColorStop(1, "#0F172A");
+  winG.addColorStop(0, "#172030");
+  winG.addColorStop(0.5, "#2A384D");
+  winG.addColorStop(1, "#0B111E");
   ctx.fillStyle = winG;
   ctx.beginPath();
   ctx.moveTo(-58, -68);

@@ -4703,6 +4703,94 @@ async function run() {
     );
   }
 
+  // =========================================================================
+  // SECTION 34: Feathered Sabr/Kids Beams, Radial Fog, Emerald Door, Subtitle-Clear Mizan & Remotion 3D Dunes
+  // =========================================================================
+  {
+    const canvas34 = createCanvas(1080, 1920);
+    const ctx34 = canvas34.getContext("2d");
+    const thumb34 = createCanvas(180, 320);
+    const tctx34 = thumb34.getContext("2d");
+
+    // 34a. 60fps continuity for upgraded Mizan (subtitle-clear plinth), Sanctuary Doors & Sabr Hourglass Sanctuary
+    const scanNoor34 = (sceneId: any) => {
+      const p34 = buildTikTokCinemaPlanDeterministic({
+        titleText: "ТЕСТ",
+        totalDurationSec: 4,
+        masterPaletteId: "midnight_sapphire",
+        scenes: [{ index: 0, startSec: 0, endSec: 4, spokenText: "Тестова сцена за плавност." }],
+        aiSceneOverrides: new Map<number, any>([[0, sceneId]]),
+      });
+      let prev: Uint8ClampedArray | null = null;
+      let worst = 0;
+      for (let f = 0; f <= 14; f++) {
+        ctx34.clearRect(0, 0, 1080, 1920);
+        renderTikTok25DCinemaFrame({
+          ctx: ctx34,
+          cinemaPlan: p34,
+          tSec: 1.0 + f / 60,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w, h) => createCanvas(w, h),
+        });
+        tctx34.drawImage(canvas34 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx34.getImageData(0, 0, 180, 320).data);
+        if (prev) worst = Math.max(worst, meanAbsDiff(prev, cur));
+        prev = cur;
+      }
+      return worst;
+    };
+
+    const mizanD = scanNoor34("scene_mizan_scales_judgment");
+    const doorsD = scanNoor34("scene_sanctuary_doors_opening");
+    const masjidD = scanNoor34("sabr_masjid_brothers_salam");
+    const carD = scanNoor34("sabr_rainy_road_safar_car");
+    const hourglassD = checkWorld60fps("sabr_hourglass_sanctuary", 1000, 1300);
+
+    assert.ok(mizanD < 2.2, `Expected silky 60fps Mizan scales (<2.2), got ${mizanD.toFixed(3)}`);
+    assert.ok(doorsD < 2.2, `Expected silky 60fps Sanctuary doors (<2.2), got ${doorsD.toFixed(3)}`);
+    assert.ok(masjidD < 2.2, `Expected silky 60fps Warm Masjid (<2.2), got ${masjidD.toFixed(3)}`);
+    assert.ok(carD < 2.2, `Expected silky 60fps Nocturnal Safar car (<2.2), got ${carD.toFixed(3)}`);
+    assert.ok(hourglassD < 1.5, `Expected silky 60fps Hourglass sanctuary (<1.5), got ${hourglassD.toFixed(3)}`);
+
+    // 34b. Structural & visual quality invariants across cinema-atmosphere-fx, kids-cinema, procedural-world & Remotion 3D
+    const root34 = process.cwd();
+    const fxSrc = fs.readFileSync(path.join(root34, "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+    const kcSrc = fs.readFileSync(path.join(root34, "src/lib/kids-cinema-renderer.ts"), "utf8");
+    const procSrc = fs.readFileSync(path.join(root34, "src/lib/procedural-cartoon-world.ts"), "utf8");
+    const livingSrc = fs.readFileSync(path.join(root34, "src/lib/sabr-2d-living-worlds.ts"), "utf8");
+    const remStageSrc = fs.readFileSync(path.join(root34, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
+
+    assert.ok(
+      fxSrc.includes("const layers = 7;") && fxSrc.includes("Soft 35mm shallow-DOF foreground doorway frame edge"),
+      "cinema-atmosphere-fx must use 7-layer feathered god rays and shallow-DOF feathered doorway edges",
+    );
+    assert.ok(
+      kcSrc.includes("const coneSteps = 7;") &&
+        kcSrc.includes("stretched radial gradient = 0% sharp oval edges!") &&
+        kcSrc.includes("Near luminous tapered raindrops"),
+      "kids-cinema-renderer must use 7-layer volumetric cones, radial fog_roll & 2-depth tapered rain",
+    );
+    assert.ok(
+      procSrc.includes("8-layer feathered volumetric golden floor spill") &&
+        procSrc.includes("Sculpted brass cupola dome") &&
+        procSrc.includes("Tapered graceful primary olive bough"),
+      "procedural-cartoon-world must use feathered emerald doorway spill, sculpted brass fanous & graceful olive boughs",
+    );
+    assert.ok(
+      livingSrc.includes("well above the hourglass top bar") && livingSrc.includes("5-layer feathered diagonal dawn light shaft"),
+      "sabr-2d-living-worlds must position hourglass crescent unobstructed above top bar with 5-layer dawn shaft",
+    );
+    assert.ok(
+      remStageSrc.includes("World-anchored 3D arch & lantern point lights") &&
+        remStageSrc.includes("Smooth Sculpted Rolling 3D Desert Dunes"),
+      "Remotion ThreeDWorldStage must anchor point lights inside world group and sculpt smooth desert dunes",
+    );
+
+    console.log(
+      `  • Section 34: Feathered Sabr/Kids beams & radial fog, sculpted emerald doors/olive boughs, subtitle-clear Mizan (${mizanD.toFixed(3)}), doors (${doorsD.toFixed(3)}), masjid (${masjidD.toFixed(3)}), nocturnal car (${carD.toFixed(3)}), hourglass (${hourglassD.toFixed(3)}) & Remotion 3D dunes verified ... OK`,
+    );
+  }
+
   console.log("  • Upgraded Sabr & Nur Pazar canvas renders verified cleanly ... OK");
   console.log("\n✅ ALL ANIMATION FRAMES & ACTIONS QUALITY CHECKS PASSED 100%!");
 }

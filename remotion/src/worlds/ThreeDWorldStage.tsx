@@ -102,10 +102,12 @@ const SceneContents: React.FC<{
       />
       <directionalLight position={[6, 12, 8]} intensity={1.38} color={accentColor} />
       <directionalLight position={[-7, 6, -9]} intensity={0.48} color={secondaryColor} />
-      <pointLight position={[0, 2.2, -5.5]} intensity={3.2 * lanternPulse} distance={18} color={accentColor} />
-      <pointLight position={[-5, 3.5, -3]} intensity={1.4 * (0.94 + 0.06 * Math.sin(tSec * 1.9))} distance={14} color={secondaryColor} />
 
       <group position={[camX, camY, camZ]} rotation={[rotX, rotY, 0]}>
+        {/* World-anchored 3D arch & lantern point lights (track 3D architecture during camera pans/dollies) */}
+        <pointLight position={[0, 2.2, -5.5]} intensity={3.2 * lanternPulse} distance={18} color={accentColor} />
+        <pointLight position={[-5, 3.5, -3]} intensity={1.4 * (0.94 + 0.06 * Math.sin(tSec * 1.9))} distance={14} color={secondaryColor} />
+
         {/* 1. 3D Perspective Marble/Stone Floor */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.4, -8]}>
           <planeGeometry args={[42, 42]} />
@@ -202,9 +204,9 @@ const SceneContents: React.FC<{
           </>
         )}
 
-        {(world === "mountain_valley_3d" || world === "desert_dunes_3d") && (
+        {world === "mountain_valley_3d" && (
           <>
-            {/* 3D Faceted Mountain Peaks / Dunes */}
+            {/* 3D Faceted Mountain Peaks */}
             <mesh position={[-5.2, 0.4, -12]} rotation={[0, 0.4, 0]}>
               <coneGeometry args={[4.8, 6.2, 6]} />
               <meshStandardMaterial color={mountainColor} flatShading roughness={0.75} />
@@ -217,6 +219,29 @@ const SceneContents: React.FC<{
               <coneGeometry args={[6.8, 8.4, 7]} />
               <meshStandardMaterial color={stoneColor} flatShading roughness={0.68} />
             </mesh>
+          </>
+        )}
+
+        {world === "desert_dunes_3d" && (
+          <>
+            {/* Smooth Sculpted Rolling 3D Desert Dunes (low-poly ellipsoid hills, distinct from alpine peaks) */}
+            <mesh position={[-4.6, -2.2, -10.5]} scale={[2.6, 0.72, 1.4]} rotation={[0, 0.22, 0]}>
+              <sphereGeometry args={[3.2, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+              <meshStandardMaterial color={palette.isLight ? "#D2AE78" : "#2D251C"} roughness={0.82} metalness={0.08} />
+            </mesh>
+            <mesh position={[4.8, -2.2, -12.2]} scale={[2.9, 0.85, 1.5]} rotation={[0, -0.18, 0]}>
+              <sphereGeometry args={[3.5, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+              <meshStandardMaterial color={palette.isLight ? "#C49A62" : "#221C16"} roughness={0.85} metalness={0.06} />
+            </mesh>
+            <mesh position={[0.4, -2.2, -16.8]} scale={[3.4, 1.05, 1.6]}>
+              <sphereGeometry args={[4.0, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+              <meshStandardMaterial color={palette.isLight ? "#DFBE8B" : "#382D21"} roughness={0.8} metalness={0.08} />
+            </mesh>
+          </>
+        )}
+
+        {(world === "mountain_valley_3d" || world === "desert_dunes_3d") && (
+          <>
             {/* 3D Ascending Illuminated Stone Steps in Center (progressive golden light breath) */}
             {[0, 1, 2, 3].map((s) => {
               const stepPulse = 0.5 + 0.5 * Math.sin(tSec * 2.1 - s * 0.75);

@@ -2514,48 +2514,79 @@ function renderRemainingWorlds(
     }
     ctx.restore();
   } else if (sid === "scene_mizan_scales_judgment") {
-    // Monumental Golden Mizan Scales set on an Obsidian Stepped Dais Plinth!
+    // Monumental Golden Mizan Scales set on a subtitle-clear Obsidian Stepped Dais Plinth (clears y >= 1310 captions!)
     const tilt = Math.sin(p * Math.PI * 1.4) * 0.16 * Math.exp(-p * 0.6) + 0.11 * rig.reveal01;
     ctx.save();
-    ctx.translate(cx, hy + 45);
+    // Anchor plinth cleanly above subtitle corridor (`y = hy - 34` keeps 2-tier dais strictly above y=1265!)
+    ctx.translate(cx, Math.min(hy - 34, 1188));
 
-    // 3-Tiered Obsidian & Gold Ceremonial Pedestal Dais descending into lower frame
-    for (let st = 0; st < 3; st++) {
-      const tw = 240 + st * 120;
-      const ty = st * 36;
-      ctx.fillStyle = oklchMix("#1E293B", "#060912", st * 0.35);
-      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.42 - st * 0.08);
-      ctx.lineWidth = 2.4;
-      ctx.fillRect(-tw * 0.5, ty, tw, 38);
-      ctx.strokeRect(-tw * 0.5, ty, tw, 38);
+    // Soft grounded shadow pool under obsidian dais
+    ctx.save();
+    ctx.translate(0, 62);
+    ctx.scale(1, 0.22);
+    const daisAO = ctx.createRadialGradient(0, 0, 30, 0, 0, 260);
+    daisAO.addColorStop(0, "rgba(2, 5, 12, 0.68)");
+    daisAO.addColorStop(0.6, "rgba(2, 5, 12, 0.28)");
+    daisAO.addColorStop(1, "rgba(2, 5, 12, 0)");
+    ctx.fillStyle = daisAO;
+    ctx.beginPath();
+    ctx.arc(0, 0, 260, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Compact 2-Tiered Obsidian & Gold Ceremonial Pedestal Dais cleanly above subtitles
+    for (let st = 0; st < 2; st++) {
+      const tw = 240 + st * 110;
+      const ty = st * 28;
+      const stepG = ctx.createLinearGradient(-tw * 0.5, ty, tw * 0.5, ty + 30);
+      stepG.addColorStop(0, oklchMix("#1E293B", "#060912", 0.35 + st * 0.2));
+      stepG.addColorStop(0.5, oklchMix("#334155", "#0E1728", 0.3 + st * 0.2));
+      stepG.addColorStop(1, oklchMix("#1E293B", "#050810", 0.45 + st * 0.2));
+      ctx.fillStyle = stepG;
+      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.52 - st * 0.12);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-tw * 0.5, ty, tw, 30, [6, 6, 2, 2]);
+      ctx.fill();
+      ctx.stroke();
     }
 
     // Metallic Shaded Fluted Balance Column
     const colG = ctx.createLinearGradient(-18, 0, 18, 0);
-    colG.addColorStop(0, "#B45309");
-    colG.addColorStop(0.5, "#FDE68A");
-    colG.addColorStop(1, "#92400E");
+    colG.addColorStop(0, "#92400E");
+    colG.addColorStop(0.32, "#F59E0B");
+    colG.addColorStop(0.54, "#FEF3C7");
+    colG.addColorStop(0.82, "#B45309");
+    colG.addColorStop(1, "#692D08");
     ctx.fillStyle = colG;
-    ctx.fillRect(-14, -395, 28, 395);
+    ctx.fillRect(-14, -372, 28, 372);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 108, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 102, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Carved decorative brass collar midway up column
+    ctx.fillStyle = "#FDE68A";
+    ctx.beginPath();
+    ctx.ellipse(0, -185, 22, 7, 0, 0, Math.PI * 2);
     ctx.fill();
     // Carved top fulcrum ring
     ctx.strokeStyle = "#FFFBEB";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(0, -395, 24, 0, Math.PI * 2);
+    ctx.arc(0, -372, 24, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     // Tilting Bevel-Lit Crossbar & Hanging Scale Pans
-    ctx.translate(0, -378);
+    ctx.translate(0, -356);
     ctx.rotate(tilt);
     const barG = ctx.createLinearGradient(0, -10, 0, 10);
     barG.addColorStop(0, "#FEF3C7");
-    barG.addColorStop(1, "#B45309");
+    barG.addColorStop(0.55, "#F59E0B");
+    barG.addColorStop(1, "#92400E");
     ctx.fillStyle = barG;
-    ctx.fillRect(-245, -9, 490, 18);
+    ctx.beginPath();
+    ctx.roundRect(-245, -9, 490, 18, 9);
+    ctx.fill();
 
     for (const side of [-1, 1]) {
       const px = side * 222;
@@ -2573,17 +2604,18 @@ function renderRemainingWorlds(
       ctx.lineTo(0, 134);
       ctx.stroke();
       const panG = ctx.createLinearGradient(-62, 134, 62, 194);
-      panG.addColorStop(0, "#FDE68A");
-      panG.addColorStop(1, "#92400E");
+      panG.addColorStop(0, "#FEF3C7");
+      panG.addColorStop(0.45, "#EAB308");
+      panG.addColorStop(1, "#78350F");
       ctx.fillStyle = panG;
       ctx.beginPath();
       ctx.arc(0, 134, 62, 0, Math.PI);
       ctx.fill();
       if (side === 1) {
-        const orbR = 72;
+        const orbR = 76;
         const orb = ctx.createRadialGradient(0, 114, 4, 0, 114, orbR);
         orb.addColorStop(0, "#FFFFFF");
-        orb.addColorStop(0.45, pal.celestialCore);
+        orb.addColorStop(0.42, pal.celestialCore);
         orb.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = orb;
         ctx.fillRect(-orbR, 114 - orbR, orbR * 2, orbR * 2);
@@ -2629,25 +2661,66 @@ function renderRemainingWorlds(
     ctx.fill();
     ctx.stroke();
 
-    // Beveled Left & Right Cedar Double Doors with brass panel moldings & pulls
+    // Beveled Left & Right Cedar Double Doors with warm golden sunrise edge bounce, carved rosettes & brass pulls
     for (const side of [-1, 1]) {
       const dx = side === -1 ? cx - halfSpan : cx + halfSpan - doorW;
       const woodG = ctx.createLinearGradient(dx, 0, dx + doorW, 0);
-      woodG.addColorStop(0, side === -1 ? "#1F120C" : "#3E2416");
-      woodG.addColorStop(1, side === -1 ? "#3E2416" : "#1F120C");
+      woodG.addColorStop(0, side === -1 ? "#1A100A" : "#4E2F1A");
+      woodG.addColorStop(0.55, "#2C1910");
+      woodG.addColorStop(1, side === -1 ? "#4E2F1A" : "#1A100A");
       ctx.fillStyle = woodG;
       ctx.strokeStyle = pal.accentPrimary;
       ctx.lineWidth = 3.5;
       ctx.fillRect(dx, gateY - gateH, doorW, gateH);
       ctx.strokeRect(dx, gateY - gateH, doorW, gateH);
 
-      // Decorative recessed panel & ring pull when wide enough
+      // Luminous inner-edge golden bounce highlight facing the open sanctuary core
+      const innerEdgeX = side === -1 ? dx + doorW : dx;
+      const bounceW = Math.min(24, doorW * 0.35);
+      const bounceG = ctx.createLinearGradient(
+        innerEdgeX,
+        0,
+        innerEdgeX - side * bounceW,
+        0,
+      );
+      bounceG.addColorStop(0, hexAlpha("#FFF4C2", 0.52 * open01));
+      bounceG.addColorStop(1, "rgba(255, 244, 194, 0)");
+      ctx.fillStyle = bounceG;
+      ctx.fillRect(
+        side === -1 ? innerEdgeX - bounceW : innerEdgeX,
+        gateY - gateH + 2,
+        bounceW,
+        gateH - 4,
+      );
+
+      // Decorative recessed panels, carved geometric rosette & brass ring pull when wide enough
       if (doorW > 55) {
-        ctx.strokeStyle = hexAlpha(pal.celestialCore, 0.45);
+        ctx.fillStyle = "rgba(12, 6, 4, 0.28)";
+        ctx.fillRect(dx + 14, gateY - gateH + 34, doorW - 28, gateH * 0.38);
+        ctx.fillRect(dx + 14, gateY - gateH * 0.48, doorW - 28, gateH * 0.38);
+        ctx.strokeStyle = hexAlpha(pal.celestialCore, 0.52);
         ctx.lineWidth = 2;
-        ctx.strokeRect(dx + 16, gateY - gateH + 34, doorW - 32, gateH * 0.38);
-        ctx.strokeRect(dx + 16, gateY - gateH * 0.48, doorW - 32, gateH * 0.38);
-        const pullX = side === -1 ? dx + doorW - 22 : dx + 22;
+        ctx.strokeRect(dx + 14, gateY - gateH + 34, doorW - 28, gateH * 0.38);
+        ctx.strokeRect(dx + 14, gateY - gateH * 0.48, doorW - 28, gateH * 0.38);
+
+        // Carved 8-point brass medallion rosette centered in upper door panel
+        const rCx = dx + doorW * 0.5;
+        const rCy = gateY - gateH + 34 + gateH * 0.19;
+        const rSz = Math.min(18, (doorW - 38) * 0.42);
+        if (rSz > 6) {
+          ctx.save();
+          ctx.translate(rCx, rCy);
+          ctx.strokeStyle = hexAlpha("#FDE68A", 0.55);
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(-rSz * 0.65, -rSz * 0.65, rSz * 1.3, rSz * 1.3);
+          ctx.rotate(Math.PI / 4);
+          ctx.strokeRect(-rSz * 0.65, -rSz * 0.65, rSz * 1.3, rSz * 1.3);
+          ctx.restore();
+        }
+
+        const pullX = side === -1 ? dx + doorW - 20 : dx + 20;
+        ctx.strokeStyle = "#FDE68A";
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.arc(pullX, gateY - gateH * 0.46, 10, 0, Math.PI * 2);
         ctx.stroke();
