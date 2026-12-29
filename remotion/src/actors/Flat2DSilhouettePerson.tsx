@@ -810,6 +810,21 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             <line x1={-36} y1={0} x2={32} y2={-48} stroke={rim} strokeWidth={6} strokeLinecap="round" />
             <line x1={36} y1={0} x2={-32} y2={-48} stroke={rim} strokeWidth={6} strokeLinecap="round" />
             <path d="M 0 -32 Q -32 -54 -64 -40 L -56 -22 Q -30 -34 0 -18 Q 30 -34 56 -22 L 64 -40 Q 32 -54 0 -32 Z" fill="#FAF5E6" stroke={rim} strokeWidth={2.4} />
+            {/* Pass 16: C∞ ascending golden noor motes rising serenely from open Mushaf */}
+            {[0, 1, 2].map((mi) => {
+              const mp = (((tSec * 0.62 + mi * 0.333) % 1) + 1) % 1;
+              const mSin = Math.sin(mp * Math.PI);
+              return (
+                <circle
+                  key={`mushaf-mote-${mi}`}
+                  cx={(mi - 1) * 24 + Math.sin(tSec * 1.8 + mi * 1.4) * 8}
+                  cy={-44 - mp * 82}
+                  r={3.2 * mSin + 0.8}
+                  fill="#FFF7D4"
+                  opacity={mSin * mSin * 0.72}
+                />
+              );
+            })}
           </g>
         )}
 
@@ -880,6 +895,8 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
               />
               <ellipse cx={curX} cy={curY + 4} rx={shadowRx * 1.38} ry={shadowRy * 1.55} fill={rim} opacity={0.10 + dropNorm * 0.06} />
               <ellipse cx={curX} cy={curY + 3} rx={shadowRx} ry={shadowRy} fill="rgba(4, 7, 14, 0.44)" />
+              {/* Pass 15: Tight inner contact-shadow umbra anchoring 2D silhouette cleanly onto 3D marble floor */}
+              <ellipse cx={curX} cy={curY + 2} rx={shadowRx * 0.56} ry={shadowRy * 0.54} fill="rgba(2, 4, 10, 0.58)" />
             </g>
           );
         })()}

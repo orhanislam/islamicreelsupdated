@@ -47,11 +47,15 @@ export type NoorTransitionKind =
   | "brass_dividers_arch_iris"
   | "muqarnas_vault_bloom_reveal"
   | "shadirvan_dawn_wave_dissolve"
+  | "zamzam_caustic_ripple_bloom"
+  | "minbar_cedar_arch_part"
+  | "muqarnas_arch_bloom_reveal"
+  | "clepsydra_ripple_veil_dissolve"
   | "candelabra_amber_veil_bloom"
   | "aqueduct_prism_ribbon_dissolve";
 
 /**
- * Resolves silky 28-44 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-42 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -61,8 +65,17 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (kind === "candelabra_amber_veil_bloom" || kind === "aqueduct_prism_ribbon_dissolve") {
-    base = 0.733; // 44 intermediate frames @ 60fps for Pass 18 candelabra amber veil & aqueduct prism ribbon dissolves
-  } else if (kind === "pool_lantern_ripple_reveal" || kind === "brass_dividers_arch_iris" || kind === "muqarnas_vault_bloom_reveal" || kind === "shadirvan_dawn_wave_dissolve") {
+    base = 0.733; // 44 intermediate frames @ 60fps for Pass 18/20 candelabra amber veil & aqueduct prism ribbon dissolves
+  } else if (
+    kind === "pool_lantern_ripple_reveal" ||
+    kind === "brass_dividers_arch_iris" ||
+    kind === "muqarnas_vault_bloom_reveal" ||
+    kind === "shadirvan_dawn_wave_dissolve" ||
+    kind === "zamzam_caustic_ripple_bloom" ||
+    kind === "minbar_cedar_arch_part" ||
+    kind === "muqarnas_arch_bloom_reveal" ||
+    kind === "clepsydra_ripple_veil_dissolve"
+  ) {
     base = 0.70; // 42 intermediate frames @ 60fps for Pass 16 pool lantern ripple & brass dividers arch iris
   } else if (
     kind === "arabesque_star_iris_bloom" ||
@@ -170,6 +183,8 @@ export function pickTransitionKind(
   ) {
     const archCycle: readonly NoorTransitionKind[] = [
       "candelabra_amber_veil_bloom",
+      "muqarnas_arch_bloom_reveal",
+      "minbar_cedar_arch_part",
       "muqarnas_vault_bloom_reveal",
       "brass_dividers_arch_iris",
       "qandil_halo_dissolve",
@@ -205,6 +220,8 @@ export function pickTransitionKind(
   ) {
     const dawnCycle: readonly NoorTransitionKind[] = [
       "aqueduct_prism_ribbon_dissolve",
+      "clepsydra_ripple_veil_dissolve",
+      "zamzam_caustic_ripple_bloom",
       "shadirvan_dawn_wave_dissolve",
       "pool_lantern_ripple_reveal",
       "crescent_dawn_sweep_dissolve",
@@ -1946,6 +1963,195 @@ export function renderShotTransition(params: {
         else ctx.lineTo(x, wy);
       }
       ctx.stroke();
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "zamzam_caustic_ripple_bloom") {
+    const pulse = smoothBell(u);
+    const openEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const maxR = Math.hypot(W * 0.58, H * 0.60) * 1.44;
+    const r = openEase * maxR;
+    const traceCaustic = (rad: number) => {
+      ctx.beginPath();
+      const segs = 56;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const rr = rad * (1 + 0.03 * Math.sin(a * 8 + u * Math.PI * 2));
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr * 1.12;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    if (r > 1) {
+      ctx.save();
+      traceCaustic(r);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const ringR = Math.max(40, r);
+      const rg = ctx.createRadialGradient(cx, cy, Math.max(0, ringR - 115), cx, cy, ringR + 115);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.45, hexAlpha("#B8F2FF", pulse * 0.36));
+      rg.addColorStop(0.62, hexAlpha("#FFF6D4", pulse * 0.38));
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "minbar_cedar_arch_part") {
+    const pulse = smoothBell(u);
+    const openEase = smootherstep01(u);
+    const halfGap = openEase * (W * 0.56);
+    const archCurve = 64 * pulse;
+
+    if (halfGap > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 - halfGap, 0);
+      ctx.lineTo(W * 0.5 + halfGap, 0);
+      ctx.quadraticCurveTo(W * 0.5 + halfGap + archCurve, H * 0.45, W * 0.5 + halfGap, H);
+      ctx.lineTo(W * 0.5 - halfGap, H);
+      ctx.quadraticCurveTo(W * 0.5 - halfGap - archCurve, H * 0.45, W * 0.5 - halfGap, 0);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const bandW = 140;
+      for (const edgeX of [W * 0.5 - halfGap, W * 0.5 + halfGap]) {
+        const lg = ctx.createLinearGradient(edgeX - bandW * 0.5, 0, edgeX + bandW * 0.5, 0);
+        lg.addColorStop(0, "rgba(0,0,0,0)");
+        lg.addColorStop(0.5, hexAlpha("#FFEAB2", pulse * 0.36));
+        lg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = lg;
+        ctx.fillRect(edgeX - bandW * 0.5, 0, bandW, H);
+      }
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "muqarnas_arch_bloom_reveal") {
+    const pulse = smoothBell(u);
+    const archEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const halfW = archEase * W * 0.78;
+    const halfH = archEase * H * 0.78;
+
+    const traceArch = (hw: number, hh: number) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh);
+      ctx.quadraticCurveTo(cx + hw * 0.76, cy - hh * 0.58, cx + hw, cy + hh * 0.14);
+      ctx.lineTo(cx + hw * 0.88, cy + hh);
+      ctx.lineTo(cx - hw * 0.88, cy + hh);
+      ctx.lineTo(cx - hw, cy + hh * 0.14);
+      ctx.quadraticCurveTo(cx - hw * 0.76, cy - hh * 0.58, cx, cy - hh);
+      ctx.closePath();
+    };
+
+    if (halfW > 1 && halfH > 1) {
+      ctx.save();
+      traceArch(halfW, halfH);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const glowR = Math.max(56, Math.hypot(halfW, halfH) * 0.72);
+      const ag = ctx.createRadialGradient(cx, cy, Math.max(0, glowR - 120), cx, cy, glowR + 120);
+      ag.addColorStop(0, "rgba(0,0,0,0)");
+      ag.addColorStop(0.5, hexAlpha("#FFF4CC", pulse * 0.42));
+      ag.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = ag;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "clepsydra_ripple_veil_dissolve") {
+    const pulse = smoothBell(u);
+    const ripEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.56, H * 0.60) * 1.18;
+    const radius = ripEase * maxR;
+
+    if (radius > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const ringR = Math.max(40, radius);
+      const rg = ctx.createRadialGradient(cx, cy, Math.max(0, ringR - 105), cx, cy, ringR + 105);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.5, hexAlpha("#E2FAFF", pulse * 0.34));
+      rg.addColorStop(0.75, hexAlpha("#FFF4CC", pulse * 0.24));
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
 

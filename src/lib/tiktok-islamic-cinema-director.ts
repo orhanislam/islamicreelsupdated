@@ -1945,7 +1945,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "polish_mihrab_candelabra"
                       : /(амфор.*канал|глинен.*амфор|градин.*канал.*вода)/iu.test(cl.text)
                         ? "pour_amphora_garden_channel"
-                        : /(шадраван|осмоъгъл.*фонтан|чист.*вода.*двор)/iu.test(cl.text)
+                        : /(разгън.*знам|михраб.*платн|арк.*знам)/iu.test(cl.text)
+                      ? "unfurl_sanctuary_geometric_banner"
+                      : /(шадраван|осмоъгъл.*фонтан|чист.*вода.*двор)/iu.test(cl.text)
                       ? "tend_marble_shadirvan_water"
                       : /(разстел.*саф|саф.*килим|килим.*редиц)/iu.test(cl.text)
                         ? "unroll_mosque_saff_runner"
@@ -1975,7 +1977,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                         ? "offer_iftar_dates_hospitality"
                         : /(кибл.*слънч.*часов|камен.*слънч.*часов|меридиан.*кибл)/iu.test(cl.text)
                           ? "align_qibla_stone_sundial"
-                          : /(шафран.*чай|самовар.*гост|гостоприем.*чай)/iu.test(cl.text)
+                          : /(компас.*кибл|мрамор.*кибл|настрой.*компас)/iu.test(cl.text)
+                        ? "align_marble_qibla_compass"
+                        : /(шафран.*чай|самовар.*гост|гостоприем.*чай)/iu.test(cl.text)
                         ? "pour_saffron_hospitality_tea"
                         : /(водн.*фенер|басейн.*фенер|плава.*светилник)/iu.test(cl.text)
                           ? "lower_water_basin_lantern"
@@ -2005,7 +2009,15 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                     ? "walk_and_unlock_arch"
                                     : "carry_lantern_walk"
                         : matched.sceneId === "scene_warm_home_hearth_mercy"
-                          ? /(сподел.*хляб|топъл\s+хляб|подай.*хляб|двама.*хляб)/iu.test(cl.text)
+                          ? /(имарет|топла.*супа|черпак.*супа|нахрани.*гладн)/iu.test(cl.text)
+                            ? "serve_imaret_charity_bowl"
+                            : /(рамадан.*ифтар|трапез.*ифтар|поднос.*ифтар)/iu.test(cl.text)
+                              ? "prepare_iftar_lantern_table"
+                              : /(подай.*земзем|двама.*земзем|сподел.*земзем)/iu.test(cl.text)
+                            ? "two_brothers_pass_zamzam_cup"
+                            : /(налей.*земзем|меден.*бокал.*земзем|земзем.*ибрик)/iu.test(cl.text)
+                              ? "pour_zamzam_copper_ewer_cup"
+                              : /(сподел.*хляб|топъл\s+хляб|подай.*хляб|двама.*хляб)/iu.test(cl.text)
                             ? "two_brothers_share_warm_bread"
                             : /(цистерн|дъждовн.*ведро|макар.*ведро)/iu.test(cl.text)
                               ? "hoist_cistern_water_bucket"
@@ -2035,7 +2047,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                                       ? "offer_sadaqah_generosity"
                                                       : "sit_by_hearth"
                           : matched.sceneId === "scene_compass_crossroads_path"
-                            ? /(астролаб|меридиан.*небосвод)/iu.test(cl.text)
+                            ? /(воден.*часовник|клепсидр|отмер.*време)/iu.test(cl.text)
+                              ? "calibrate_clepsydra_timepiece"
+                              : /(астролаб|меридиан.*небосвод)/iu.test(cl.text)
                               ? "engrave_astrolabe_meridian"
                               : /(кибл.*часовник|слънчев.*кибл|гномон)/iu.test(cl.text)
                                 ? "align_qibla_stone_dial"
@@ -2045,7 +2059,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                     ? "clear_path_waymarker"
                                     : "turn_at_crossroads"
                             : matched.sceneId === "scene_sanctuary_doors_opening"
-                              ? /(ниша.*зикр|мисбаха.*ниша)/iu.test(cl.text)
+                              ? /(кедр.*резб|геометр.*звезд|дърворезб.*храм)/iu.test(cl.text)
+                                ? "carve_geometric_cedar_rosette"
+                                : /(ниша.*зикр|мисбаха.*ниша)/iu.test(cl.text)
                                 ? "hang_misbaha_wall_niche"
                                 : /(прекрач.*порта|влиза.*храм|стъп.*праг)/iu.test(cl.text)
                                   ? "step_through_sanctuary_gate"

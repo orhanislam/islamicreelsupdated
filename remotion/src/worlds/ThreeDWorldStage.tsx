@@ -217,6 +217,25 @@ const SceneContents: React.FC<{
                   <meshStandardMaterial color="#FFF4CC" emissive={accentColor} emissiveIntensity={0.65 + 0.12 * Math.sin(tSec * 2.4)} metalness={0.85} roughness={0.18} />
                 </mesh>
               </group>
+              {/* Pass 15: Deterministic pendulum-swaying brass arch-crest pendant qandil centered beneath crown */}
+              <group
+                position={[0, 6.0, 0.05]}
+                rotation={[Math.cos(tSec * 1.05) * 0.025, 0, Math.sin(tSec * 1.42) * 0.055]}
+              >
+                <mesh position={[0, -0.58, 0]}>
+                  <cylinderGeometry args={[0.016, 0.016, 1.16, 6]} />
+                  <meshStandardMaterial color={accentColor} metalness={0.85} roughness={0.2} />
+                </mesh>
+                <mesh position={[0, -1.24, 0]}>
+                  <cylinderGeometry args={[0.16, 0.11, 0.34, 6]} />
+                  <meshStandardMaterial
+                    color="#FFF6D6"
+                    emissive={accentColor}
+                    emissiveIntensity={1.25 + 0.2 * Math.sin(tSec * 3.8)}
+                    roughness={0.18}
+                  />
+                </mesh>
+              </group>
               {/* Inner Volumetric Light Backplane */}
               <mesh position={[0, 2.8, -0.35]}>
                 <circleGeometry args={[1.85, 28]} />
@@ -323,6 +342,19 @@ const SceneContents: React.FC<{
                 depthWrite={false}
               />
             </mesh>
+            {/* Pass 16: Low-poly inlaid brass sanctuary aisle runner trim strips framing the central approach */}
+            {[-2.15, 2.15].map((rx, rIdx) => (
+              <mesh key={`aisle-trim-${rIdx}`} position={[rx, -2.375, -6.2]}>
+                <boxGeometry args={[0.10, 0.02, 9.6]} />
+                <meshStandardMaterial
+                  color={accentColor}
+                  emissive={accentColor}
+                  emissiveIntensity={0.24 + 0.08 * Math.sin(tSec * 1.9 + rIdx * Math.PI)}
+                  metalness={0.82}
+                  roughness={0.22}
+                />
+              </mesh>
+            ))}
           </>
         )}
 
@@ -398,20 +430,32 @@ const SceneContents: React.FC<{
                 />
               </mesh>
             </group>
-            {/* 3D Ascending Illuminated Stone Steps in Center (progressive golden light breath) */}
+            {/* 3D Ascending Illuminated Stone Steps in Center (progressive golden light breath + Pass 15 brass edge trim) */}
             {[0, 1, 2, 3].map((s) => {
               const stepPulse = 0.5 + 0.5 * Math.sin(tSec * 2.1 - s * 0.75);
               return (
-                <mesh key={`step-${s}`} position={[0, -2.1 + s * 0.35, -4.5 - s * 1.1]}>
-                  <boxGeometry args={[3.2 - s * 0.25, 0.32, 0.95]} />
-                  <meshStandardMaterial
-                    color={s === 3 ? accentColor : stoneColor}
-                    emissive={accentColor}
-                    emissiveIntensity={s === 3 ? 0.38 + stepPulse * 0.22 : 0.05 + stepPulse * 0.08}
-                    roughness={0.4}
-                    metalness={0.4}
-                  />
-                </mesh>
+                <group key={`step-${s}`} position={[0, -2.1 + s * 0.35, -4.5 - s * 1.1]}>
+                  <mesh>
+                    <boxGeometry args={[3.2 - s * 0.25, 0.32, 0.95]} />
+                    <meshStandardMaterial
+                      color={s === 3 ? accentColor : stoneColor}
+                      emissive={accentColor}
+                      emissiveIntensity={s === 3 ? 0.38 + stepPulse * 0.22 : 0.05 + stepPulse * 0.08}
+                      roughness={0.4}
+                      metalness={0.4}
+                    />
+                  </mesh>
+                  <mesh position={[0, 0.165, 0.45]}>
+                    <boxGeometry args={[3.16 - s * 0.25, 0.035, 0.05]} />
+                    <meshStandardMaterial
+                      color="#FFF5D4"
+                      emissive={accentColor}
+                      emissiveIntensity={0.42 + stepPulse * 0.32}
+                      metalness={0.78}
+                      roughness={0.22}
+                    />
+                  </mesh>
+                </group>
               );
             })}
             {/* Pass 10: Low-poly volumetric horizon sunbeams rising above mountain/desert steps (SwiftShader-fast depth shafts) */}
