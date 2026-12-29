@@ -565,10 +565,15 @@ export function renderSabr2DPack14World(
     ctx.arc(cx, cy, 340 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
-    // Upper & lower crystal hourglass bulbs
-    ctx.fillStyle = "rgba(196, 230, 255, 0.14)";
+    // Upper & lower crystal hourglass bulbs with translucent glass depth gradient
+    const glassFill = ctx.createLinearGradient(cx - 175, cy, cx + 175, cy);
+    glassFill.addColorStop(0, "rgba(210, 238, 255, 0.24)");
+    glassFill.addColorStop(0.28, "rgba(180, 218, 255, 0.08)");
+    glassFill.addColorStop(0.74, "rgba(180, 218, 255, 0.10)");
+    glassFill.addColorStop(1, "rgba(235, 248, 255, 0.26)");
+    ctx.fillStyle = glassFill;
     ctx.strokeStyle = "#E8C06E";
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 7.5;
     // Upper bulb
     ctx.beginPath();
     ctx.moveTo(cx - 175, cy - 310);
@@ -593,25 +598,41 @@ export function renderSabr2DPack14World(
     const upperH = 175 * (1 - sandCycle * 0.6);
     const lowerH = 70 + sandCycle * 150;
 
-    ctx.fillStyle = "#F4C266";
+    // Upper shaded golden sand funnel
+    const upperSandG = ctx.createLinearGradient(cx - 125, cy - upperH, cx + 125, cy);
+    upperSandG.addColorStop(0, "#B87C26");
+    upperSandG.addColorStop(0.45, "#F7CD74");
+    upperSandG.addColorStop(0.72, "#FFF0BA");
+    upperSandG.addColorStop(1, "#A86C1E");
+    ctx.fillStyle = upperSandG;
     ctx.beginPath();
     ctx.moveTo(cx - 8, cy - 4);
     ctx.lineTo(cx - 135 * (upperH / 180), cy - upperH);
-    ctx.lineTo(cx + 135 * (upperH / 180), cy - upperH);
+    ctx.quadraticCurveTo(cx, cy - upperH + 14, cx + 135 * (upperH / 180), cy - upperH);
     ctx.lineTo(cx + 8, cy - 4);
     ctx.closePath();
     ctx.fill();
 
+    // Lower sunlit conical sand mound with subtle top highlight crest
+    const lowerSandG = ctx.createRadialGradient(cx, cy + 306 - lowerH * 0.75, 10, cx, cy + 306, 210);
+    lowerSandG.addColorStop(0, "#FFF2C2");
+    lowerSandG.addColorStop(0.42, "#F4C266");
+    lowerSandG.addColorStop(1, "#9E641C");
+    ctx.fillStyle = lowerSandG;
     ctx.beginPath();
     ctx.moveTo(cx - 162, cy + 306);
     ctx.quadraticCurveTo(cx, cy + 306 - lowerH * 1.35, cx + 162, cy + 306);
     ctx.closePath();
     ctx.fill();
 
-    // Falling golden sand grains stream with smooth entry/impact fade
+    // Falling golden sand grains stream with luminous impact shimmer
     const streamLen = Math.max(40, 304 - lowerH * 0.65);
-    ctx.strokeStyle = "#FFE39E";
-    ctx.lineWidth = 5;
+    const streamG = ctx.createLinearGradient(cx, cy - 4, cx, cy + streamLen);
+    streamG.addColorStop(0, "#FFF9DE");
+    streamG.addColorStop(0.6, "#FFE39E");
+    streamG.addColorStop(1, "#F4C266");
+    ctx.strokeStyle = streamG;
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
     ctx.moveTo(cx, cy - 4);
     ctx.lineTo(cx, cy + streamLen);
@@ -628,12 +649,72 @@ export function renderSabr2DPack14World(
       ctx.fill();
     }
 
-    // Brass top & bottom endplates and pillars
-    ctx.fillStyle = "#C79645";
-    ctx.fillRect(cx - 210, cy - 338, 420, 30);
-    ctx.fillRect(cx - 210, cy + 308, 420, 30);
-    ctx.fillRect(cx - 196, cy - 308, 16, 616);
-    ctx.fillRect(cx + 180, cy - 308, 16, 616);
+    // Soft impact bloom where sand stream hits lower mound
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const impR = 32 + 6 * Math.sin(tSec * 4.5);
+    const impG = ctx.createRadialGradient(cx, cy + streamLen, 2, cx, cy + streamLen, impR);
+    impG.addColorStop(0, "rgba(255, 251, 224, 0.72)");
+    impG.addColorStop(0.5, "rgba(248, 206, 114, 0.25)");
+    impG.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = impG;
+    ctx.beginPath();
+    ctx.arc(cx, cy + streamLen, impR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glossy curved crystal specular reflections along left & right bulb contours
+    ctx.strokeStyle = "rgba(255, 252, 242, 0.34)";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 146, cy - 275);
+    ctx.bezierCurveTo(cx - 144, cy - 150, cx - 64, cy - 78, cx - 28, cy - 28);
+    ctx.moveTo(cx - 28, cy + 28);
+    ctx.bezierCurveTo(cx - 64, cy + 78, cx - 144, cy + 150, cx - 146, cy + 275);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(210, 238, 255, 0.18)";
+    ctx.lineWidth = 3.0;
+    ctx.beginPath();
+    ctx.moveTo(cx + 148, cy - 260);
+    ctx.bezierCurveTo(cx + 144, cy - 155, cx + 68, cy - 82, cx + 32, cy - 32);
+    ctx.stroke();
+    ctx.restore();
+
+    // Sculpted brushed-brass top & bottom endplates, moldings and turned vertical pillars
+    const plateG = ctx.createLinearGradient(cx - 215, cy - 340, cx + 215, cy - 340);
+    plateG.addColorStop(0, "#75511E");
+    plateG.addColorStop(0.24, "#DFB25A");
+    plateG.addColorStop(0.5, "#FFF0B8");
+    plateG.addColorStop(0.76, "#C9943A");
+    plateG.addColorStop(1, "#5E3F16");
+    ctx.fillStyle = plateG;
+    ctx.strokeStyle = "#4A3110";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(cx - 214, cy - 340, 428, 32, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(cx - 214, cy + 308, 428, 32, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Turned vertical brass pillars with collar rings
+    for (const px of [cx - 196, cx + 180]) {
+      const pilG = ctx.createLinearGradient(px, cy, px + 16, cy);
+      pilG.addColorStop(0, "#6E4B1B");
+      pilG.addColorStop(0.45, "#F9DE96");
+      pilG.addColorStop(1, "#543812");
+      ctx.fillStyle = pilG;
+      ctx.fillRect(px, cy - 308, 16, 616);
+      // Decorative center & end collar beads
+      for (const cyRing of [cy - 292, cy, cy + 292]) {
+        ctx.beginPath();
+        ctx.roundRect(px - 4, cyRing - 6, 24, 12, 5);
+        ctx.fill();
+      }
+    }
     ctx.restore();
     return;
   }

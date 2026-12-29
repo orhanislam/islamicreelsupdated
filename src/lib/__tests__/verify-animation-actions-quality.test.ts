@@ -66,6 +66,7 @@ import { MOTION_PALETTES, type MotionScenePlan } from "../motion-graphics-direct
 import { cameraTransform } from "../kids-cinema-renderer";
 import { ALL_KIDS_CINEMA_CAMERA_MOVES } from "../kids-cinema-types";
 import {
+  drawBreakingGoldChainRing,
   drawCrackingGoldSpeechBubble,
   drawNumberedOrbsArc,
   drawSabrGrandIlluminatedArchway,
@@ -4303,7 +4304,7 @@ async function run() {
 
   // 29. Visual & Animation Master Polish Audit:
   //     - Fine-Grain Zero-Blotch Cinema Film Finish + Dual-Radius Halation + Palette Split-Tone
-  //     - 4-Layer Feathered Volumetric God Rays & 6-Layer Courtyard Spill
+  //     - Feathered Volumetric God Rays & 6-Layer Courtyard Spill
   //     - Back-Hand Z-Order Fix + Mode B Collision-Proof Active Word Spacing + Iris dip_to_black + Clipped Bubble Seam & Smooth Chain Burst
   {
     const canvas29 = createCanvas(1080, 1920);
@@ -4399,8 +4400,9 @@ async function run() {
       "safideen-luxury-shaders must clip bubble crack highlight with C2 onset and smooth 6-frame chain burst attack",
     );
     assert.ok(
-      parSrc29.includes("const featherLayers = 4;") && parSrc29.includes("const pathLayers = 6;"),
-      "tiktok-25d-parallax-renderer must use 4-layer feathered god rays and 6-layer feathered courtyard path",
+      (parSrc29.includes("const featherLayers = 9;") || parSrc29.includes("const featherLayers = 4;")) &&
+        parSrc29.includes("const pathLayers = 6;"),
+      "tiktok-25d-parallax-renderer must use multi-layer feathered god rays and 6-layer feathered courtyard path",
     );
     const lHandPos = rigSrc29.indexOf("drawHand(sk.lHand, activeBackStyle);");
     const torsoPos = rigSrc29.indexOf("drawNeckAndTorso();", lHandPos);
@@ -4583,8 +4585,126 @@ async function run() {
     );
   }
 
-  // 33. Upgraded Bespoke 2.5D Worlds (True Vector Crescent, Feathered Lantern Cone, Tree-Free Ocean Swells,
-  //     Sculpted Mossy Waterfall Cliffs/Palms & Seamless Unified Compound Tree Canopies)
+  // 33. Wave 4 Visual & Animation Polish Audit: Zero-Teal Warm Purification Spiral, 3D Beveled Gold Chains & Sculpted Mushaf,
+  //     14-Layer Feathered Lantern/NightRoom/Dawn Beams, 9-Band God Rays, Analytical Crescent Moons,
+  //     Monotonic Page Turn, Beveled Hourglass, 6-Cup 3D Chandelier & Strict TikTok Safe Corridor
+  {
+    const canvas33 = createCanvas(1080, 1920);
+    const ctx33 = canvas33.getContext("2d");
+    const thumb33 = createCanvas(180, 320);
+    const tctx33 = thumb33.getContext("2d");
+
+    // 33a. drawSpiralSinToGoldRibbon MUST produce warm charcoal->amber->gold with ZERO muddy teal/cyan OKLCH pixels!
+    ctx33.fillStyle = "#000000";
+    ctx33.fillRect(0, 0, 1080, 1920);
+    drawSpiralSinToGoldRibbon(ctx33, 540, 1180, 620, 0.72, 1.5);
+    const spiralPx = ctx33.getImageData(380, 620, 320, 560).data;
+    let tealPixels = 0;
+    let warmGoldPixels = 0;
+    for (let i = 0; i < spiralPx.length; i += 4) {
+      const r = spiralPx[i];
+      const g = spiralPx[i + 1];
+      const b = spiralPx[i + 2];
+      if (g > r + 10 && b > r + 4 && g > 45) tealPixels++;
+      if (r > 130 && g > 90 && r > b + 28) warmGoldPixels++;
+    }
+    assert.equal(tealPixels, 0, `Expected ZERO muddy teal/cyan OKLCH pixels in drawSpiralSinToGoldRibbon, found ${tealPixels}`);
+    assert.ok(warmGoldPixels > 1200, `Expected rich warm amber/gold illumination in drawSpiralSinToGoldRibbon (> 1200 px), got ${warmGoldPixels}`);
+
+    // 33b. 60fps continuity on upgraded BreakingGoldChainRing, NumberedOrbsArc (mushaf & grave), and SpiralSinToGoldRibbon
+    const checkFx60 = (label: string, fn: (f: number) => void, limit: number) => {
+      let prev: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      let totalD = 0;
+      for (let f = 0; f <= 24; f++) {
+        ctx33.fillStyle = "#06080E";
+        ctx33.fillRect(0, 0, 1080, 1920);
+        fn(f);
+        tctx33.drawImage(canvas33 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx33.getImageData(0, 0, 180, 320).data);
+        if (prev) {
+          const d = meanAbsDiff(prev, cur);
+          maxD = Math.max(maxD, d);
+          totalD += d;
+        }
+        prev = cur;
+      }
+      assert.ok(maxD < limit && totalD > 0.01, `Expected smooth 60fps motion in ${label} (0.01 < total=${totalD.toFixed(4)}, max=${maxD.toFixed(4)} < ${limit})`);
+      return maxD;
+    };
+    const chainD = checkFx60("drawBreakingGoldChainRing", (f) => drawBreakingGoldChainRing(ctx33, 540, 860, 0.35 + f / 120, 1.0 + f / 60), 1.4);
+    const mushafD = checkFx60("drawNumberedOrbsArc(mushaf)", (f) => drawNumberedOrbsArc(ctx33, 540, 1080, 5, 0.45 + f / 120, 1.0 + f / 60, "mushaf"), 1.0);
+    const graveD = checkFx60("drawNumberedOrbsArc(grave)", (f) => drawNumberedOrbsArc(ctx33, 540, 1080, 4, 0.45 + f / 120, 1.0 + f / 60, "grave"), 1.0);
+    const spiralD = checkFx60("drawSpiralSinToGoldRibbon", (f) => drawSpiralSinToGoldRibbon(ctx33, 540, 1180, 620, 0.45 + f / 120, 1.0 + f / 60), 1.0);
+
+    // 33c. 60fps continuity on upgraded ReadingBookSanctuary + Sabr NightRoom/DawnArch/Hourglass
+    const plan33 = buildTikTokCinemaPlanDeterministic({
+      titleText: "СВЕТЛИНА",
+      totalDurationSec: 4,
+      masterPaletteId: "midnight_sapphire",
+      scenes: [{ index: 0, startSec: 0, endSec: 4, spokenText: "Четене на Корана в светилище." }],
+      aiSceneOverrides: new Map<number, any>([[0, "scene_reading_book_sanctuary"]]),
+    });
+    let prevSanct: Uint8ClampedArray | null = null;
+    const sanctDList: number[] = [];
+    for (let f = 0; f <= 16; f++) {
+      ctx33.clearRect(0, 0, 1080, 1920);
+      renderTikTok25DCinemaFrame({
+        ctx: ctx33,
+        cinemaPlan: plan33,
+        tSec: 1.0 + f / 60,
+        voiceEnergy: 0.4,
+        createOffscreenCanvas: (w, h) => createCanvas(w, h),
+      });
+      tctx33.drawImage(canvas33 as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx33.getImageData(0, 0, 180, 320).data);
+      if (prevSanct) sanctDList.push(meanAbsDiff(prevSanct, cur));
+      prevSanct = cur;
+    }
+    const sanctSorted = [...sanctDList].sort((a, b) => a - b);
+    const sanctMed = sanctSorted[Math.floor(sanctSorted.length / 2)] ?? 0;
+    const sanctPeak = sanctSorted[sanctSorted.length - 1] ?? 0;
+    assert.ok(
+      sanctPeak < 2.6 && sanctPeak <= sanctMed * 2.4 + 0.5,
+      `Expected silky 0-snap 60fps continuity on ReadingBookSanctuary (peak=${sanctPeak.toFixed(3)}, med=${sanctMed.toFixed(3)})`,
+    );
+
+    const nightRoomD = checkWorld60fps("sabr_night_room", 1000, 1300);
+
+    // 33d. Structural invariants for 14-layer beams/spills, 9-band god rays, analytical crescent moons, 6-cup chandelier & TikTok safe zone
+    const repoRoot33 = process.cwd();
+    const parSrc33 = fs.readFileSync(path.join(repoRoot33, "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    const sabrWSrc33 = fs.readFileSync(path.join(repoRoot33, "src/lib/sabr-2d-worlds.ts"), "utf8");
+    const sabrExtSrc33 = fs.readFileSync(path.join(repoRoot33, "src/lib/sabr-2d-extended-worlds.ts"), "utf8");
+    const remPbrSrc33 = fs.readFileSync(path.join(repoRoot33, "remotion/src/worlds/PhotorealPbrWorlds.tsx"), "utf8");
+    const remHerkSrc33 = fs.readFileSync(path.join(repoRoot33, "remotion/src/herk-cards/HerkMotionCards.tsx"), "utf8");
+
+    assert.ok(
+      parSrc33.includes("const featherLayers = 9;") &&
+        parSrc33.includes("const sanctuaryConeSteps = 14;") &&
+        !parSrc33.includes('ctx.globalCompositeOperation = "destination-out"'),
+      "tiktok-25d-parallax-renderer must use 9-band god rays, 14-layer sanctuary lantern cone & analytical crescent moons",
+    );
+    assert.ok(
+      sabrWSrc33.includes("const nightRoomBeamSteps = 14;") && sabrExtSrc33.includes("const dawnSpillSteps = 14;"),
+      "Sabr night room & candle-to-dawn arch must use 14-layer Gaussian-feathered shafts/spills",
+    );
+    assert.ok(
+      remPbrSrc33.includes("<hemisphereLight") && remPbrSrc33.includes("Glowing Amber Glass Lantern Cups"),
+      "Remotion PhotorealPbrWorlds must render 6-cup glowing brass chandelier & warm hemisphere bounce",
+    );
+    assert.ok(
+      remHerkSrc33.includes("right: 130, // Strictly respects TikTok right engagement rail safe corridor (x <= 950)"),
+      "Remotion HerkMotionCards must respect strict TikTok x <= 950 right-rail safe corridor",
+    );
+
+    console.log(
+      `  • Section 33: Zero-teal spiral (${spiralD.toFixed(3)}, goldPx=${warmGoldPixels}), 3D chains/Mushaf/grave (${chainD.toFixed(3)}/${mushafD.toFixed(3)}/${graveD.toFixed(3)}), 14-layer lantern/nightRoom/dawn (${sanctPeak.toFixed(3)}/${nightRoomD.toFixed(3)}), 9-band god rays, analytical moons & 6-cup 3D chandelier verified ... OK`,
+    );
+  }
+
+  // 34. Upgraded Bespoke 2.5D Worlds (True Vector Crescent, 14-Layer Feathered Lantern Cone, Tree-Free Ocean Swells,
+  //     Sculpted Mossy Waterfall Cliffs/Mist & Seamless Unified Compound Tree Canopies)
   {
     const pass2Scenes = [
       "scene_reading_book_sanctuary",
@@ -4594,33 +4714,33 @@ async function run() {
       "scene_autumn_tree_forgiving_leaves",
     ] as const;
 
-    const canvas33 = createCanvas(1080, 1920);
-    const ctx33 = canvas33.getContext("2d");
-    const thumb33 = createCanvas(180, 320);
-    const tctx33 = thumb33.getContext("2d");
+    const canvas34 = createCanvas(1080, 1920);
+    const ctx34 = canvas34.getContext("2d");
+    const thumb34 = createCanvas(180, 320);
+    const tctx34 = thumb34.getContext("2d");
 
     let worstPass2Diff = 0;
     let worstPass2Id = "";
     for (const sid of pass2Scenes) {
-      const overrides33 = new Map([[0, sid]]);
-      const plan33 = buildTikTokCinemaPlanDeterministic({
+      const overrides34 = new Map([[0, sid]]);
+      const plan34 = buildTikTokCinemaPlanDeterministic({
         scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Знание, буря, оазис и благословено дърво." }],
         totalDurationSec: 4.0,
-        aiSceneOverrides: overrides33,
+        aiSceneOverrides: overrides34,
       });
       let prevPx: Uint8ClampedArray | null = null;
       let maxD = 0;
       for (let f = 0; f < 10; f++) {
         const t = 1.8 + f / 60;
         renderTikTok25DCinemaFrame({
-          ctx: ctx33,
-          cinemaPlan: plan33,
+          ctx: ctx34,
+          cinemaPlan: plan34,
           tSec: t,
           voiceEnergy: 0.45,
           createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
         });
-        tctx33.drawImage(canvas33 as any, 0, 0, 180, 320);
-        const cur = new Uint8ClampedArray(tctx33.getImageData(0, 0, 180, 320).data);
+        tctx34.drawImage(canvas34 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx34.getImageData(0, 0, 180, 320).data);
         if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
         prevPx = cur;
       }
@@ -4631,15 +4751,15 @@ async function run() {
       assert.ok(maxD > 0.002 && maxD < 3.5, `Upgraded 2.5D world ${sid} 60fps continuity out of bounds: ${maxD.toFixed(3)}`);
     }
 
-    const paraSrc33 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
-    assert.ok(paraSrc33.includes("function drawTrueVectorCrescent("), "2.5D renderer must use true 2-arc vector crescent");
-    assert.ok(paraSrc33.includes("function drawFeatheredVolumetricCone("), "Reading sanctuary must use feathered volumetric lantern cone");
-    assert.ok(paraSrc33.includes('mode: "ocean_swells"'), "Ocean tempest ark must use tree-free ocean_swells ridge mode");
-    assert.ok(paraSrc33.includes("drawUnifiedCrownTier"), "Olive and autumn trees must render seamless unified compound canopy tiers");
-    assert.ok(paraSrc33.includes("drawCliffShoulder"), "Jannah waterfall oasis must render sculpted multi-tier canyon cliffs");
+    const paraSrc34 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    assert.ok(paraSrc34.includes("function drawTrueVectorCrescent("), "2.5D renderer must use true 2-arc vector crescent");
+    assert.ok(paraSrc34.includes("const sanctuaryConeSteps = 14;"), "Reading sanctuary must use 14-layer feathered volumetric lantern cone");
+    assert.ok(paraSrc34.includes('mode: "ocean_swells"'), "Ocean tempest ark must use tree-free ocean_swells ridge mode");
+    assert.ok(paraSrc34.includes("drawUnifiedCrownTier"), "Olive and autumn trees must render seamless unified compound canopy tiers");
+    assert.ok(paraSrc34.includes("drawCliffShoulder"), "Jannah waterfall oasis must render sculpted multi-tier canyon cliffs");
 
     console.log(
-      `  • Section 33: 5 upgraded bespoke 2.5D worlds 60fps verified (worst=${worstPass2Id}:${worstPass2Diff.toFixed(3)}), ocean_swells, feathered cone & unified canopy ... OK`,
+      `  • Section 34: 5 upgraded bespoke 2.5D worlds 60fps verified (worst=${worstPass2Id}:${worstPass2Diff.toFixed(3)}), ocean_swells, feathered cone & unified canopy ... OK`,
     );
   }
 

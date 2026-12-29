@@ -1110,25 +1110,120 @@ function renderBaseExtendedSabr2DWorld(
     }
     ctx.fill("evenodd");
 
-    // Warm stone floor reflection
-    ctx.fillStyle = "#1D161A";
+    // Subtle sunrise rim highlight tracing the inner pointed archway bevel
+    {
+      const cx = W * 0.5;
+      const baseY = 1480;
+      const halfW = 310;
+      const archH = 820;
+      const topY = baseY - archH;
+      const shoulderY = topY + archH * 0.36;
+      ctx.strokeStyle = `rgba(255, 224, 156, ${(0.28 + dawnMix * 0.34).toFixed(3)})`;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + halfW, baseY);
+      ctx.lineTo(cx + halfW, shoulderY);
+      ctx.quadraticCurveTo(cx + halfW * 0.92, topY + archH * 0.1, cx, topY);
+      ctx.quadraticCurveTo(cx - halfW * 0.92, topY + archH * 0.1, cx - halfW, shoulderY);
+      ctx.lineTo(cx - halfW, baseY);
+      ctx.stroke();
+    }
+
+    // Warm stone sanctuary floor with 14-layer Gaussian-feathered dawn archway light spill (ZERO sharp trapezoid edges!)
+    const stoneFloorG = ctx.createLinearGradient(0, 1475, 0, H);
+    stoneFloorG.addColorStop(0, "#1E161B");
+    stoneFloorG.addColorStop(0.55, "#140F14");
+    stoneFloorG.addColorStop(1, "#09070B");
+    ctx.fillStyle = stoneFloorG;
     ctx.fillRect(0, 1475, W, H - 1475);
-    ctx.fillStyle = `rgba(255, 214, 134, ${(0.14 + dawnMix * 0.18).toFixed(3)})`;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const dawnSpillSteps = 14;
+    for (let s = 0; s < dawnSpillSteps; s++) {
+      const u = s / (dawnSpillSteps - 1);
+      const wMul = 1.48 - u * 0.96;
+      const gaussW = Math.exp(-Math.pow((1 - u) * 1.8, 2));
+      const aTop = (0.02 + 0.032 * gaussW) * (0.55 + dawnMix * 0.65);
+      const aMid = aTop * 0.48;
+      const spG = ctx.createLinearGradient(0, 1475, 0, H);
+      spG.addColorStop(0, `rgba(255, 226, 162, ${aTop.toFixed(4)})`);
+      spG.addColorStop(0.5, `rgba(242, 178, 96, ${aMid.toFixed(4)})`);
+      spG.addColorStop(1, "rgba(232, 152, 74, 0)");
+      ctx.fillStyle = spG;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 - 290 * wMul, 1475);
+      ctx.lineTo(W * 0.5 + 290 * wMul, 1475);
+      ctx.lineTo(W * 0.5 + 465 * wMul, H);
+      ctx.lineTo(W * 0.5 - 465 * wMul, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Floating golden dawn dust motes drifting across the sunlit arch opening
+    for (let m = 0; m < 16; m++) {
+      const mu = (((tSec * (0.06 + (m % 4) * 0.016) + m * 0.17) % 1) + 1) % 1;
+      const mx = W * 0.5 + Math.sin(tSec * 0.8 + m * 2.1) * 235;
+      const my = 1465 - mu * 680;
+      const env = Math.sin(mu * Math.PI);
+      const ma = env * env * (0.28 + dawnMix * 0.34);
+      if (ma <= 0.01) continue;
+      ctx.fillStyle = `rgba(255, 240, 192, ${ma.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, 1.5 + (m % 3) * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Sculpted cylindrical beeswax pillar candle with warm halo & multi-zone flickering teardrop flame
+    const fSway = Math.sin(tSec * 7.8) * 1.9 + Math.sin(tSec * 12.6 + 0.8) * 0.7;
+    const fPulse = 0.93 + 0.07 * Math.sin(tSec * 9.4);
+    const candleX = W * 0.5;
+    const candleBaseY = 1476;
+    const candleTopY = 1390;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const cHalo = ctx.createRadialGradient(candleX, candleTopY - 18, 4, candleX, candleTopY - 18, 128 * fPulse);
+    cHalo.addColorStop(0, "rgba(255, 246, 206, 0.52)");
+    cHalo.addColorStop(0.35, "rgba(250, 190, 82, 0.24)");
+    cHalo.addColorStop(1, "rgba(245, 150, 42, 0)");
+    ctx.fillStyle = cHalo;
+    ctx.fillRect(candleX - 140, candleTopY - 158, 280, 280);
+    ctx.restore();
+
+    const waxG = ctx.createLinearGradient(candleX - 18, candleTopY, candleX + 18, candleTopY);
+    waxG.addColorStop(0, "#B89A74");
+    waxG.addColorStop(0.38, "#FFF3DC");
+    waxG.addColorStop(0.75, "#E8CEAA");
+    waxG.addColorStop(1, "#8C7052");
+    ctx.fillStyle = waxG;
     ctx.beginPath();
-    ctx.moveTo(W * 0.5 - 260, 1475);
-    ctx.lineTo(W * 0.5 + 260, 1475);
-    ctx.lineTo(W * 0.5 + 420, H);
-    ctx.lineTo(W * 0.5 - 420, H);
+    ctx.roundRect(candleX - 18, candleTopY, 36, candleBaseY - candleTopY, [5, 5, 2, 2]);
+    ctx.fill();
+
+    // Wick & outer amber + inner white-hot teardrop flame
+    ctx.strokeStyle = "#2A1B12";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(candleX, candleTopY);
+    ctx.lineTo(candleX + fSway * 0.2, candleTopY - 8);
+    ctx.stroke();
+
+    ctx.fillStyle = "#F59E0B";
+    ctx.beginPath();
+    ctx.moveTo(candleX, candleTopY - 5);
+    ctx.bezierCurveTo(candleX - 12, candleTopY - 15, candleX - 9, candleTopY - 30, candleX + fSway, candleTopY - 40 * fPulse);
+    ctx.bezierCurveTo(candleX + 9, candleTopY - 30, candleX + 12, candleTopY - 15, candleX, candleTopY - 5);
     ctx.closePath();
     ctx.fill();
 
-    // Small pillar candle in foreground niche
-    ctx.fillStyle = "#F0DEC0";
-    ctx.fillRect(W * 0.5 - 18, 1390, 36, 86);
-    const f = Math.sin(tSec * 10.2) * 2.8;
-    ctx.fillStyle = "#FFE28A";
+    ctx.fillStyle = "#FFFDF0";
     ctx.beginPath();
-    ctx.ellipse(W * 0.5 + f * 0.3, 1372, 9, 19, 0, 0, Math.PI * 2);
+    ctx.moveTo(candleX, candleTopY - 8);
+    ctx.bezierCurveTo(candleX - 6, candleTopY - 14, candleX - 4, candleTopY - 23, candleX + fSway * 0.65, candleTopY - 29 * fPulse);
+    ctx.bezierCurveTo(candleX + 4, candleTopY - 23, candleX + 6, candleTopY - 14, candleX, candleTopY - 8);
+    ctx.closePath();
     ctx.fill();
     ctx.restore();
     return;
