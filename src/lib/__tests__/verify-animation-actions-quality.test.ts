@@ -4402,8 +4402,8 @@ async function run() {
     );
     assert.ok(
       (parSrc29.includes("const featherLayers = 9;") || parSrc29.includes("const featherLayers = 4;")) &&
-        parSrc29.includes("const pathLayers = 6;"),
-      "tiktok-25d-parallax-renderer must use multi-layer feathered god rays and 6-layer feathered courtyard path",
+        (parSrc29.includes("const pathLayers = 12;") || parSrc29.includes("const pathLayers = 6;")),
+      "tiktok-25d-parallax-renderer must use multi-layer feathered god rays and >=6-layer feathered courtyard path",
     );
     const lHandPos = rigSrc29.indexOf("drawHand(sk.lHand, activeBackStyle);");
     const torsoPos = rigSrc29.indexOf("drawNeckAndTorso();", lHandPos);
@@ -5026,38 +5026,274 @@ async function run() {
     );
   }
 
-  // 38. Living Stage Volumetric Overhaul, All 8 Tanzil Worlds, Shaykh 3D Shared-Vertex Bisht & Noor Atmosphere Bokeh
+  // 38. Radial Fog Roll, Sculpted Emerald Doorway/Fanous/Olive Boughs, Feathered Doorway Edge,
+  //     Subtitle-Clear Mizan, Nocturnal Metallic Sedan & Remotion 3D World-Anchored Lights/Dunes
   {
-    const livingSrc38 = fs.readFileSync(path.join(process.cwd(), "src/lib/living-stage-actor.ts"), "utf8");
-    const tanzilSrc38 = fs.readFileSync(path.join(process.cwd(), "src/lib/tanzil-vector-style.ts"), "utf8");
-    const shaykhSrc38 = fs.readFileSync(path.join(process.cwd(), "src/lib/shaykh-3d-rig.ts"), "utf8");
-    const atmoSrc38 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-atmosphere-engine.ts"), "utf8");
+    const canvas38 = createCanvas(1080, 1920);
+    const ctx38 = canvas38.getContext("2d");
+    const thumb38 = createCanvas(180, 320);
+    const tctx38 = thumb38.getContext("2d");
+
+    const scanNoor38 = (sceneId: any) => {
+      const p38 = buildTikTokCinemaPlanDeterministic({
+        titleText: "ТЕСТ",
+        totalDurationSec: 4,
+        masterPaletteId: "midnight_sapphire",
+        scenes: [{ index: 0, startSec: 0, endSec: 4, spokenText: "Тестова сцена за плавност." }],
+        aiSceneOverrides: new Map<number, any>([[0, sceneId]]),
+      });
+      let prev: Uint8ClampedArray | null = null;
+      let worst = 0;
+      for (let f = 0; f <= 14; f++) {
+        ctx38.clearRect(0, 0, 1080, 1920);
+        renderTikTok25DCinemaFrame({
+          ctx: ctx38,
+          cinemaPlan: p38,
+          tSec: 1.0 + f / 60,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w, h) => createCanvas(w, h),
+        });
+        tctx38.drawImage(canvas38 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx38.getImageData(0, 0, 180, 320).data);
+        if (prev) worst = Math.max(worst, meanAbsDiff(prev, cur));
+        prev = cur;
+      }
+      return worst;
+    };
+
+    const mizanD = scanNoor38("scene_mizan_scales_judgment");
+    const doorsD = scanNoor38("scene_sanctuary_doors_opening");
+    const masjidD = scanNoor38("sabr_masjid_brothers_salam");
+    const carD = scanNoor38("sabr_rainy_road_safar_car");
+
+    assert.ok(mizanD < 2.2, `Expected silky 60fps Mizan scales (<2.2), got ${mizanD.toFixed(3)}`);
+    assert.ok(doorsD < 2.2, `Expected silky 60fps Sanctuary doors (<2.2), got ${doorsD.toFixed(3)}`);
+    assert.ok(masjidD < 2.2, `Expected silky 60fps Warm Masjid (<2.2), got ${masjidD.toFixed(3)}`);
+    assert.ok(carD < 2.2, `Expected silky 60fps Nocturnal Safar car (<2.2), got ${carD.toFixed(3)}`);
+
+    const root38 = process.cwd();
+    const fxSrc38 = fs.readFileSync(path.join(root38, "src/lib/cinema-atmosphere-fx.ts"), "utf8");
+    const kcSrc38 = fs.readFileSync(path.join(root38, "src/lib/kids-cinema-renderer.ts"), "utf8");
+    const procSrc38 = fs.readFileSync(path.join(root38, "src/lib/procedural-cartoon-world.ts"), "utf8");
+    const remStageSrc38 = fs.readFileSync(path.join(root38, "remotion/src/worlds/ThreeDWorldStage.tsx"), "utf8");
 
     assert.ok(
-      livingSrc38.includes("const layers = 11;") &&
-        livingSrc38.includes("const tracePointedArch =") &&
-        livingSrc38.includes("Sculpted Islamic Brass Fanous Lantern") &&
-        livingSrc38.includes("3D beveled hollow metallic iron chain links"),
+      fxSrc38.includes("Soft 35mm shallow-DOF foreground doorway frame edge"),
+      "cinema-atmosphere-fx must use shallow-DOF feathered doorway edges",
+    );
+    assert.ok(
+      kcSrc38.includes("stretched radial gradient = 0% sharp oval edges!"),
+      "kids-cinema-renderer must use stretched radial fog_roll with zero sharp oval edges",
+    );
+    assert.ok(
+      procSrc38.includes("8-layer feathered volumetric golden floor spill") &&
+        procSrc38.includes("Sculpted brass cupola dome") &&
+        procSrc38.includes("Tapered graceful primary olive bough"),
+      "procedural-cartoon-world must use feathered emerald doorway spill, sculpted brass fanous & graceful olive boughs",
+    );
+    assert.ok(
+      remStageSrc38.includes("World-anchored 3D arch & lantern point lights") &&
+        remStageSrc38.includes("Smooth Sculpted Rolling 3D Desert Dunes"),
+      "Remotion ThreeDWorldStage must anchor point lights inside world group and sculpt smooth desert dunes",
+    );
+
+    console.log(
+      `  • Section 38: Radial fog_roll, sculpted emerald door/fanous/olive boughs, subtitle-clear Mizan (${mizanD.toFixed(3)}), doors (${doorsD.toFixed(3)}), masjid (${masjidD.toFixed(3)}), nocturnal car (${carD.toFixed(3)}) & Remotion 3D dunes verified ... OK`,
+    );
+  }
+
+  // 39. Pass 4 Bespoke World & Physics Upgrade (Non-NaN Shattering Chains & Safideen Gold Ring, Sculpted Mizan Scales,
+  //     Cut-Glass Hourglass, Parting Storm Cloud Banks, R2 Anti-Aliased Rain Ripples, Damascus Rub-el-Hizb Shield & NE Compass)
+  {
+    const pass4Scenes = [
+      "scene_mizan_scales_judgment",
+      "scene_shattering_iron_chains",
+      "scene_hourglass_passing_time",
+      "scene_trial_clouds_parting_beam",
+      "scene_rain_storm_mercy",
+      "scene_epic_halal_battle",
+      "scene_compass_crossroads_path",
+    ] as const;
+
+    const canvas39 = createCanvas(1080, 1920);
+    const ctx39 = canvas39.getContext("2d");
+    const thumb39 = createCanvas(180, 320);
+    const tctx39 = thumb39.getContext("2d");
+
+    let worstPass4Diff = 0;
+    let worstPass4Id = "";
+    for (const sid of pass4Scenes) {
+      const plan39 = buildTikTokCinemaPlanDeterministic({
+        scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Везните, веригите, времето, облаците, дъждът, щитът и компасът." }],
+        totalDurationSec: 4.0,
+        aiSceneOverrides: new Map([[0, sid]]),
+      });
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f < 10; f++) {
+        renderTikTok25DCinemaFrame({
+          ctx: ctx39,
+          cinemaPlan: plan39,
+          tSec: 1.9 + f / 60,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        tctx39.drawImage(canvas39 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx39.getImageData(0, 0, 180, 320).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstPass4Diff) {
+        worstPass4Diff = maxD;
+        worstPass4Id = sid;
+      }
+      assert.ok(maxD > 0.002 && maxD < 3.5, `Pass 4 world ${sid} 60fps continuity out of bounds: ${maxD.toFixed(3)}`);
+    }
+
+    // Verify Safideen breaking gold chain ring also produces finite, visibly animating snapped links post-snap (zero NaN!)
+    let prevRingPx: Uint8ClampedArray | null = null;
+    let ringMaxD = 0;
+    for (let f = 0; f < 8; f++) {
+      ctx39.clearRect(0, 0, 1080, 1920);
+      drawBreakingGoldChainRing(ctx39, 540, 860, 0.22 + f * 0.015, 1.4 + f / 60);
+      tctx39.drawImage(canvas39 as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx39.getImageData(0, 0, 180, 320).data);
+      if (prevRingPx) ringMaxD = Math.max(ringMaxD, meanAbsDiff(prevRingPx, cur));
+      prevRingPx = cur;
+    }
+    assert.ok(ringMaxD > 0.005 && ringMaxD < 5.0, `drawBreakingGoldChainRing post-snap motion out of bounds: ${ringMaxD.toFixed(3)}`);
+
+    const paraSrc39 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+    const luxSrc39 = fs.readFileSync(path.join(process.cwd(), "src/lib/safideen-luxury-shaders.ts"), "utf8");
+    const noorSrc39 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-set-pieces.ts"), "utf8");
+
+    assert.ok(
+      !paraSrc39.includes("Matter.Body.setStatic(") && !luxSrc39.includes("Matter.Body.setStatic("),
+      "Matter.js chain break samplers must NOT call setStatic(b, false) on isStatic:true bodies (prevents NaN link disappearance)",
+    );
+    assert.ok(
+      paraSrc39.includes("const R2_A1 = 0.7548776662466927;") && paraSrc39.includes("drawStormCrown"),
+      "scene_rain_storm_mercy must use R2 quasi-random rain ripples and sculpted compound storm olive crown",
+    );
+    assert.ok(
+      paraSrc39.includes("True 8-Pointed Islamic Rub-el-Hizb geometric boss emblem"),
+      "scene_epic_halal_battle must render proportioned Damascus Rub-el-Hizb buckler shield",
+    );
+    assert.ok(
+      paraSrc39.includes("drawPartedCloudBank") && paraSrc39.includes("traceGlassBulb"),
+      "scene_trial_clouds_parting_beam and scene_hourglass_passing_time must render parted storm clouds and clipped cut-glass sand",
+    );
+    assert.ok(
+      noorSrc39.includes("const spinAngle = 0.62 +"),
+      "scene_compass_crossroads_path needle must damp clockwise (+0.62 rad) toward the golden right Sirat path",
+    );
+
+    console.log(
+      `  • Section 39: Pass 4 7 worlds + non-NaN chain physics 60fps verified (worst=${worstPass4Id}:${worstPass4Diff.toFixed(3)}, goldChain=${ringMaxD.toFixed(3)}) ... OK`,
+    );
+  }
+
+  // 40. Pass 5 Visual Polish (Zero-Band Spotlight Cone & 4-Layer Inner Shimmer Rays, Sculpted Chasm Canyon Strata,
+  //     Head-Clear Solid Basalt Boulder with Golden Relief Bloom & Feathered Safar Car Wet-Asphalt Reflection + Clearance)
+  {
+    const pass5Scenes = [
+      "sabr_bridge_over_chasm",
+      "sabr_heavy_boulder_relief",
+      "sabr_rainy_road_safar_car",
+    ] as const;
+
+    const canvas40 = createCanvas(1080, 1920);
+    const ctx40 = canvas40.getContext("2d");
+    const thumb40 = createCanvas(180, 320);
+    const tctx40 = thumb40.getContext("2d");
+
+    let worstPass5Diff = 0;
+    let worstPass5Id = "";
+    for (const sid of pass5Scenes) {
+      const plan40 = buildTikTokCinemaPlanDeterministic({
+        scenes: [{ index: 0, startSec: 0, endSec: 4.0, spokenText: "Мостът над пропастта, тежкият камък и пътуването в дъжда." }],
+        totalDurationSec: 4.0,
+        aiSceneOverrides: new Map([[0, sid]]),
+      });
+      let prevPx: Uint8ClampedArray | null = null;
+      let maxD = 0;
+      for (let f = 0; f < 10; f++) {
+        renderTikTok25DCinemaFrame({
+          ctx: ctx40,
+          cinemaPlan: plan40,
+          tSec: 2.0 + f / 60,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w: number, h: number) => createCanvas(w, h),
+        });
+        tctx40.drawImage(canvas40 as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx40.getImageData(0, 0, 180, 320).data);
+        if (prevPx) maxD = Math.max(maxD, meanAbsDiff(prevPx, cur));
+        prevPx = cur;
+      }
+      if (maxD > worstPass5Diff) {
+        worstPass5Diff = maxD;
+        worstPass5Id = sid;
+      }
+      assert.ok(maxD > 0.002 && maxD < 3.5, `Pass 5 scene ${sid} 60fps continuity out of bounds: ${maxD.toFixed(3)}`);
+    }
+
+    const luxSrc40 = fs.readFileSync(path.join(process.cwd(), "src/lib/safideen-luxury-shaders.ts"), "utf8");
+    const rigSrc40 = fs.readFileSync(path.join(process.cwd(), "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const paraSrc40 = fs.readFileSync(path.join(process.cwd(), "src/lib/tiktok-25d-parallax-renderer.ts"), "utf8");
+
+    assert.ok(
+      luxSrc40.includes("for (let rb = 0; rb < 4; rb++)") &&
+        luxSrc40.includes("ZERO hard rectangle!") &&
+        !luxSrc40.includes("ctx.fillRect(carX - 145, groundY, 290, 75)"),
+      "safideen-luxury-shaders must use 4-layer feathered inner shimmer rays and radial elliptical wet-asphalt car reflection",
+    );
+    assert.ok(
+      rigSrc40.includes("const stopX = carX - 208;") &&
+        rigSrc40.includes("const bx = inst.sk.neck.x - 42 * inst.facing;"),
+      "sabr-stories-character-rig must clear rear car bumper (carX - 208) and anchor boulder cleanly behind actor shoulders",
+    );
+    assert.ok(
+      paraSrc40.includes("Internal chiseled basalt rock facets on left canyon wall"),
+      "drawChasmCliffsStage must render chiseled basalt rock facets and warm chasm bounce light",
+    );
+
+    console.log(
+      `  • Section 40: Pass 5 spotlight feathering, chasm strata, head-clear boulder & Safar car clearance 60fps verified (worst=${worstPass5Id}:${worstPass5Diff.toFixed(3)}) ... OK`,
+    );
+  }
+
+  // 41. Living Stage Volumetric Overhaul, All 8 Tanzil Worlds, Shaykh 3D Shared-Vertex Bisht & Noor Atmosphere Bokeh
+  {
+    const livingSrc41 = fs.readFileSync(path.join(process.cwd(), "src/lib/living-stage-actor.ts"), "utf8");
+    const tanzilSrc41 = fs.readFileSync(path.join(process.cwd(), "src/lib/tanzil-vector-style.ts"), "utf8");
+    const shaykhSrc41 = fs.readFileSync(path.join(process.cwd(), "src/lib/shaykh-3d-rig.ts"), "utf8");
+    const atmoSrc41 = fs.readFileSync(path.join(process.cwd(), "src/lib/noor-atmosphere-engine.ts"), "utf8");
+
+    assert.ok(
+      livingSrc41.includes("const layers = 11;") &&
+        livingSrc41.includes("const tracePointedArch =") &&
+        livingSrc41.includes("Sculpted Islamic Brass Fanous Lantern") &&
+        livingSrc41.includes("3D beveled hollow metallic iron chain links"),
       "living-stage-actor must use 11-layer feathered volumetric god-rays, pointed-arch double doors, sculpted brass fanous lanterns & 3D beveled hollow chains",
     );
     assert.ok(
-      tanzilSrc38.includes("const drawBillowingFlameLayer =") &&
-        tanzilSrc38.includes("const traceCaveOpening =") &&
-        tanzilSrc38.includes("const spillLayers = 10;") &&
-        tanzilSrc38.includes("const coneLayers = 9;") &&
-        tanzilSrc38.includes("ctx.scale(1, 0.34);"),
+      tanzilSrc41.includes("const drawBillowingFlameLayer =") &&
+        tanzilSrc41.includes("const traceCaveOpening =") &&
+        tanzilSrc41.includes("const spillLayers = 10;") &&
+        tanzilSrc41.includes("const coneLayers = 9;") &&
+        tanzilSrc41.includes("ctx.scale(1, 0.34);"),
       "tanzil-vector-style must use cubic-Bezier billowing flames, sculpted rock cavern arch, 9/10-layer feathered cones & unclipped elliptical bright-sky scrim",
     );
     assert.ok(
-      shaykhSrc38.includes("const rHem0 = rHemAt(a0);") &&
-        shaykhSrc38.includes("const rHem1 = rHemAt(a1);") &&
-        shaykhSrc38.includes("function drawSculptedBrassFanous3D(") &&
-        shaykhSrc38.includes("function drawPropFloorAO("),
+      shaykhSrc41.includes("const rHem0 = rHemAt(a0);") &&
+        shaykhSrc41.includes("const rHem1 = rHemAt(a1);") &&
+        shaykhSrc41.includes("function drawSculptedBrassFanous3D(") &&
+        shaykhSrc41.includes("function drawPropFloorAO("),
       "shaykh-3d-rig must evaluate shared per-vertex Bisht hem coordinates, sculpted brass fanous lanterns & grounded prop AO shadows",
     );
     assert.ok(
-      atmoSrc38.includes("Near-field 35mm optical soft bokeh halo") &&
-        atmoSrc38.includes("Organic tapered botanical olive/cypress leaf sprays"),
+      atmoSrc41.includes("Near-field 35mm optical soft bokeh halo") &&
+        atmoSrc41.includes("Organic tapered botanical olive/cypress leaf sprays"),
       "noor-atmosphere-engine must use 35mm bokeh dust halos and organic tapered botanical corner fronds",
     );
 
@@ -5102,7 +5338,7 @@ async function run() {
     );
 
     // 60fps real canvas pixel continuity across all 6 upgraded Living Stage Actor events
-    const livingEvents38 = [
+    const livingEvents41 = [
       "sanctuary_gate_open",
       "clouds_part_godray",
       "lanterns_ignite",
@@ -5110,13 +5346,13 @@ async function run() {
       "chains_shatter_physics",
       "mercy_rain_sprout",
     ] as const;
-    const pal38 = Object.values(MOTION_PALETTES)[0];
+    const pal41 = Object.values(MOTION_PALETTES)[0];
     let worstLivingD = 0;
     let worstLivingId = "";
-    for (const evKind of livingEvents38) {
+    for (const evKind of livingEvents41) {
       let prevL: Uint8ClampedArray | null = null;
       let maxL = 0;
-      const cueSheet38: any = {
+      const cueSheet41: any = {
         symbolicOnly: false,
         exitX: 520,
         stageEvents: [
@@ -5135,11 +5371,11 @@ async function run() {
           layer: "bg",
           tSecGlobal: t,
           localT: t,
-          palette: pal38,
+          palette: pal41,
           floorY: 1134,
           actorFocusPoint: { x: 520, y: 980 },
           prosody: { energy01: 0.7, windBoost01: 0.4, lightBloom01: 0.75, pitch01: 0.5, isPause: false } as any,
-          cueSheet: cueSheet38,
+          cueSheet: cueSheet41,
           sceneAlpha: 1,
         });
         renderLivingStageEnvironment({
@@ -5147,11 +5383,11 @@ async function run() {
           layer: "fg",
           tSecGlobal: t,
           localT: t,
-          palette: pal38,
+          palette: pal41,
           floorY: 1134,
           actorFocusPoint: { x: 520, y: 980 },
           prosody: { energy01: 0.7, windBoost01: 0.4, lightBloom01: 0.75, pitch01: 0.5, isPause: false } as any,
-          cueSheet: cueSheet38,
+          cueSheet: cueSheet41,
           sceneAlpha: 1,
         });
         ctxT.restore();
@@ -5170,7 +5406,7 @@ async function run() {
     );
 
     console.log(
-      `  • Section 38: All 8 upgraded Tanzil worlds (${worstTanzilId}:${worstTanzilD.toFixed(3)}), 6 Living Stage events (${worstLivingId}:${worstLivingD.toFixed(3)}), seamless Shaykh 3D Bisht/Fanous & Noor bokeh/fronds verified ... OK`,
+      `  • Section 41: All 8 upgraded Tanzil worlds (${worstTanzilId}:${worstTanzilD.toFixed(3)}), 6 Living Stage events (${worstLivingId}:${worstLivingD.toFixed(3)}), seamless Shaykh 3D Bisht/Fanous & Noor bokeh/fronds verified ... OK`,
     );
   }
 

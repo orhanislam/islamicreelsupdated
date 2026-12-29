@@ -3450,6 +3450,16 @@ export function drawSabr2DTitleAndCaptions(
       if (alpha <= 0.005) {
         return;
       }
+      // Subtle feathered optical readability veil behind Mode B captions so bright dawn/sunbeam skies never wash out white text
+      ctx.save();
+      const capScrim = ctx.createRadialGradient(SABR_TEXT_CX, 382, 40, SABR_TEXT_CX, 382, 420);
+      capScrim.addColorStop(0, `rgba(6, 10, 18, ${(0.36 * alpha).toFixed(3)})`);
+      capScrim.addColorStop(0.55, `rgba(6, 10, 18, ${(0.16 * alpha).toFixed(3)})`);
+      capScrim.addColorStop(1, "rgba(6, 10, 18, 0)");
+      ctx.fillStyle = capScrim;
+      ctx.fillRect(SABR_TEXT_CX - 430, 190, 860, 380);
+      ctx.restore();
+
       const isSingleLine = lines.length === 1;
       const useKineticTilt = isSingleLine && Boolean(activeBeat.kineticEmphasis);
       const activeWordIdx = activeCue ? findActiveSubtitleWordIndex(activeCue.words, safeT) : -1;

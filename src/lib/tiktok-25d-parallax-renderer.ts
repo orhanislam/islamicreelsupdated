@@ -337,20 +337,29 @@ let cachedChainSamples: ChainLinkSample[] | null = null;
 
 function getChainBreakSample(progress01: number): ChainLinkSample {
   if (!cachedChainSamples) {
-    const engine = Matter.Engine.create({ gravity: { x: 0, y: 0.55 } });
-    const floor = Matter.Bodies.rectangle(540, 1185, 1200, 36, {
+    const engine = Matter.Engine.create({ gravity: { x: 0, y: 0.72 } });
+    const floor = Matter.Bodies.rectangle(540, 1215, 1200, 44, {
       isStatic: true,
-      restitution: 0.52,
+      restitution: 0.34,
+      friction: 0.78,
     });
-    Matter.Composite.add(engine.world, floor);
+    const leftWall = Matter.Bodies.rectangle(92, 900, 40, 900, {
+      isStatic: true,
+      restitution: 0.32,
+    });
+    const rightWall = Matter.Bodies.rectangle(988, 900, 40, 900, {
+      isStatic: true,
+      restitution: 0.32,
+    });
+    Matter.Composite.add(engine.world, [floor, leftWall, rightWall]);
 
     const links = Array.from({ length: 11 }, (_, i) => {
       const x = 220 + i * 64;
       const y = 900 + Math.sin((i / 10) * Math.PI) * 18;
       return Matter.Bodies.rectangle(x, y, 54, 26, {
-        isStatic: true,
-        restitution: 0.55,
-        friction: 0.2,
+        restitution: 0.36,
+        friction: 0.78,
+        frictionAir: 0.025,
       });
     });
     Matter.Composite.add(engine.world, links);
@@ -359,30 +368,34 @@ function getChainBreakSample(progress01: number): ChainLinkSample {
     cachedChainSamples = [];
     const totalF = 300;
     const snapFrame = 46;
+    const initialPos = links.map((b) => ({ x: b.position.x, y: b.position.y }));
 
     for (let f = 0; f < totalF; f++) {
       if (f === snapFrame) {
         links.forEach((b, idx) => {
-          Matter.Body.setStatic(b, false);
           const dir = idx < 5 ? -1 : idx > 5 ? 1 : 0;
+          const distFromCenter = Math.abs(idx - 5);
+          const speedScale = 0.55 + (1 - distFromCenter / 5) * 0.7;
           Matter.Body.setVelocity(b, {
-            x: dir * (5 + rng() * 8) + (rng() - 0.5) * 4,
-            y: -7 - rng() * 8,
+            x: dir * (2.6 + rng() * 4.2) * speedScale + (rng() - 0.5) * 2.2,
+            y: (-5.0 - rng() * 5.2) * speedScale,
           });
-          Matter.Body.setAngularVelocity(b, (rng() - 0.5) * 0.35);
+          Matter.Body.setAngularVelocity(b, (rng() - 0.5) * 0.32);
         });
       }
-      Matter.Engine.update(engine, 1000 / 60);
+      if (f >= snapFrame) {
+        Matter.Engine.update(engine, 1000 / 60);
+      }
       const burst =
-        f < snapFrame ? 0 : clamp01(1 - (f - snapFrame) / 38);
+        f < snapFrame ? 0 : clamp01(1 - (f - snapFrame) / 48);
       cachedChainSamples.push({
         links: links.map((b, idx) => ({
           x:
             f < snapFrame
-              ? b.position.x + Math.sin(f * 0.8 + idx) * (f / snapFrame) * 3.5
+              ? initialPos[idx].x + Math.sin(f * 0.8 + idx) * (f / snapFrame) * 3.5
               : b.position.x,
-          y: b.position.y,
-          angle: b.angle,
+          y: f < snapFrame ? initialPos[idx].y : b.position.y,
+          angle: f < snapFrame ? Math.sin(f * 0.7 + idx) * 0.06 : b.angle,
         })),
         burst,
       });
@@ -1334,31 +1347,60 @@ function drawVolumetricGodRays(
 
   ctx.save();
   ctx.globalCompositeOperation = "screen";
-  // 9-band Gaussian-feathered lateral layers per ray (eliminates razor-sharp polygon edges!)
+
+  // Soft wide atmospheric scattering base cone so individual shafts melt together seamlessly (ZERO stripe banding!)
+  const coneBotY = beat.horizonY + 210;
+  const baseConeA = strength * rig.rayStrength * 0.42;
+  if (baseConeA > 0.003) {
+    for (let c = 0; c < 5; c++) {
+      const cu = c / 4;
+      const topR = 115 - cu * 62;
+      const botR = 470 - cu * 240;
+      const ca = baseConeA * (0.14 + 0.16 * cu);
+      const cg = ctx.createLinearGradient(lx, ly - 10, lx, coneBotY);
+      cg.addColorStop(0, "rgba(0,0,0,0)");
+      cg.addColorStop(0.14, hexAlpha(pal.celestialCore, ca * 0.48));
+      cg.addColorStop(0.36, hexAlpha(pal.celestialCore, ca));
+      cg.addColorStop(0.68, hexAlpha(pal.celestialGlow, ca * 0.42));
+      cg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.moveTo(lx - topR, ly - 10);
+      ctx.lineTo(lx + topR, ly - 10);
+      ctx.lineTo(lx + botR, coneBotY);
+      ctx.lineTo(lx - botR, coneBotY);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // 9-band Gaussian-feathered lateral layers per ray (eliminates razor-sharp polygon edges & top cutoff bars!)
   const featherLayers = 9;
   for (let i = 0; i < rayCount; i++) {
-    const spread = (i - (rayCount - 1) / 2) * 0.14 + Math.sin(tSec * 0.5 + i) * 0.02;
-    const baseX = W * 0.5 + spread * 980;
-    const halfWTop = 32 + (i % 2) * 16;
-    const halfWBot = 135 + (i % 3) * 42;
-    const baseA = strength * rig.rayStrength * (0.65 + 0.35 * Math.sin(tSec * 1.1 + i * 1.7));
+    const spread = (i - (rayCount - 1) / 2) * 0.135 + Math.sin(tSec * 0.5 + i) * 0.018;
+    const baseX = W * 0.5 + spread * 920;
+    const halfWTop = 36 + (i % 2) * 16;
+    const halfWBot = 165 + (i % 3) * 46;
+    const baseA = strength * rig.rayStrength * (0.58 + 0.28 * Math.sin(tSec * 1.1 + i * 1.7));
     if (baseA <= 0.004) continue;
 
     for (let s = 0; s < featherLayers; s++) {
       const u = s / (featherLayers - 1);
-      const wScale = 1.45 - u * 1.08;
-      const gaussW = Math.exp(-Math.pow((1 - u) * 1.85, 2));
-      const a = baseA * (0.14 + 0.19 * gaussW);
-      const botY = beat.horizonY + 178 - u * 26;
-      const g = ctx.createLinearGradient(lx, ly - 24, baseX, botY);
+      const wScale = 1.65 - u * 1.2;
+      const gaussW = Math.exp(-Math.pow((1 - u) * 1.95, 2));
+      const a = baseA * (0.075 + 0.135 * gaussW);
+      const topY = ly - 32 + u * 20;
+      const botY = beat.horizonY + 195 - u * 24;
+      const g = ctx.createLinearGradient(lx, topY, baseX, botY);
       g.addColorStop(0, "rgba(0,0,0,0)");
-      g.addColorStop(0.14, hexAlpha(pal.celestialCore, a));
-      g.addColorStop(0.55, hexAlpha(pal.celestialGlow, a * 0.5));
+      g.addColorStop(0.16, hexAlpha(pal.celestialCore, a * 0.42));
+      g.addColorStop(0.34, hexAlpha(pal.celestialCore, a));
+      g.addColorStop(0.64, hexAlpha(pal.celestialGlow, a * 0.44));
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.moveTo(lx - halfWTop * wScale, ly - 24);
-      ctx.lineTo(lx + halfWTop * wScale, ly - 24);
+      ctx.moveTo(lx - halfWTop * wScale, topY);
+      ctx.lineTo(lx + halfWTop * wScale, topY);
       ctx.lineTo(baseX + halfWBot * wScale, botY);
       ctx.lineTo(baseX - halfWBot * wScale, botY);
       ctx.closePath();
@@ -1545,26 +1587,73 @@ function renderSceneRainStormMercy(
   }
   drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "wet_stone");
 
-  // Swaying wind-bent olive tree silhouette in midground left
-  const treeX = 185 - rig.camPanX * 0.55;
-  const treeY = beat.horizonY + 18;
-  const windBend = 14 + rainCue * 8 + Math.sin(tSec * 3.1) * (9 + rainCue * 4);
+  // Sculpted wind-bent olive tree silhouette in midground left with unified lobed canopy & rain-lit upper rim
+  const treeX = 168 - rig.camPanX * 0.55;
+  const treeY = beat.horizonY + 20;
+  const windBend = 18 + rainCue * 8 + Math.sin(tSec * 2.8) * (7 + rainCue * 3.5);
   ctx.save();
+  // Soft ground shadow under roots
+  const tShadow = ctx.createRadialGradient(treeX + 18, treeY + 4, 8, treeX + 18, treeY + 4, 78);
+  tShadow.addColorStop(0, "rgba(0,0,0,0.45)");
+  tShadow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = tShadow;
+  ctx.beginPath();
+  ctx.ellipse(treeX + 18, treeY + 4, 78, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tapering organic curved trunk & forked branches
+  const trunkG = ctx.createLinearGradient(treeX - 18, treeY, treeX + 34, treeY - 220);
+  trunkG.addColorStop(0, "#050912");
+  trunkG.addColorStop(0.65, beat.palette.nearArchitecture);
+  trunkG.addColorStop(1, oklchMix(beat.palette.nearArchitecture, beat.palette.specularHighlight, 0.14));
+  ctx.fillStyle = trunkG;
+  ctx.beginPath();
+  ctx.moveTo(treeX - 16, treeY + 4);
+  ctx.quadraticCurveTo(treeX - 12, treeY - 105, treeX + windBend * 0.85 - 7, treeY - 215);
+  ctx.lineTo(treeX + windBend * 0.85 + 7, treeY - 215);
+  ctx.quadraticCurveTo(treeX + 8, treeY - 102, treeX + 17, treeY + 4);
+  ctx.closePath();
+  ctx.fill();
+
   ctx.strokeStyle = beat.palette.nearArchitecture;
   ctx.lineCap = "round";
-  ctx.lineWidth = 18;
+  ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.moveTo(treeX, treeY);
-  ctx.quadraticCurveTo(treeX - 12, treeY - 120, treeX + windBend, treeY - 225);
+  ctx.moveTo(treeX + windBend * 0.45, treeY - 125);
+  ctx.quadraticCurveTo(treeX + windBend * 0.8 + 38, treeY - 172, treeX + windBend + 76, treeY - 196);
+  ctx.moveTo(treeX + windBend * 0.55, treeY - 148);
+  ctx.quadraticCurveTo(treeX + windBend * 0.7 - 34, treeY - 188, treeX + windBend - 68, treeY - 214);
   ctx.stroke();
-  ctx.fillStyle = hexAlpha(beat.palette.nearArchitecture, 0.92);
-  for (let c = 0; c < 5; c++) {
-    const cx = treeX + windBend + (c - 2) * 44 + Math.sin(tSec * 3.5 + c) * 7;
-    const cy = treeY - 235 - (c % 2) * 32;
+
+  // Unified wind-swept compound olive crown (smooth continuous silhouette + rain-lit silver-blue top rim)
+  const drawStormCrown = (cxC: number, cyC: number, rxC: number, ryC: number, rimAlpha: number) => {
+    const cg = ctx.createLinearGradient(cxC, cyC - ryC, cxC, cyC + ryC);
+    cg.addColorStop(0, oklchMix(beat.palette.nearArchitecture, beat.palette.specularHighlight, 0.2));
+    cg.addColorStop(0.45, beat.palette.nearArchitecture);
+    cg.addColorStop(1, "#04070E");
+    ctx.fillStyle = cg;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 62, 34, 0.18, 0, Math.PI * 2);
+    ctx.moveTo(cxC - rxC, cyC + ryC * 0.22);
+    ctx.bezierCurveTo(cxC - rxC * 1.05, cyC - ryC * 0.55, cxC - rxC * 0.48, cyC - ryC * 1.08, cxC - rxC * 0.08, cyC - ryC * 0.94);
+    ctx.bezierCurveTo(cxC + rxC * 0.28, cyC - ryC * 1.18, cxC + rxC * 0.88, cyC - ryC * 0.72, cxC + rxC * 1.06, cyC - ryC * 0.14);
+    ctx.bezierCurveTo(cxC + rxC * 1.14, cyC + ryC * 0.36, cxC + rxC * 0.58, cyC + ryC * 0.62, cxC + rxC * 0.08, cyC + ryC * 0.52);
+    ctx.bezierCurveTo(cxC - rxC * 0.42, cyC + ryC * 0.64, cxC - rxC * 0.96, cyC + ryC * 0.54, cxC - rxC, cyC + ryC * 0.22);
+    ctx.closePath();
     ctx.fill();
-  }
+
+    // Soft silver-blue backlit storm rim along top contour facing sky beam
+    ctx.strokeStyle = hexAlpha(beat.palette.specularHighlight, rimAlpha);
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(cxC - rxC * 0.42, cyC - ryC * 0.82);
+    ctx.bezierCurveTo(cxC + rxC * 0.18, cyC - ryC * 1.14, cxC + rxC * 0.84, cyC - ryC * 0.7, cxC + rxC * 1.02, cyC - ryC * 0.18);
+    ctx.stroke();
+  };
+  const swayA = Math.sin(tSec * 3.1) * 5.5;
+  const swayB = Math.sin(tSec * 3.4 + 0.9) * 6.5;
+  drawStormCrown(treeX + windBend - 14 + swayA * 0.6, treeY - 238, 118, 56, 0.24);
+  drawStormCrown(treeX + windBend + 68 + swayB, treeY - 208, 86, 42, 0.34);
+  drawStormCrown(treeX + windBend - 52 + swayA * 0.8, treeY - 216, 74, 38, 0.16);
   ctx.restore();
 
   drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig, 540, beat.horizonY + 68, 1.02);
@@ -1621,29 +1710,39 @@ function renderSceneRainStormMercy(
     drawRainRange(rp, rp.baseCount, rp.baseCount + rp.extraCount, rp.alpha * smoother01(rainCue));
   }
 
-  // Live Concentric Dual-Ring Splash Ripples on Wet Stone Courtyard (`y = horizonY + 12 .. 1520`) with C∞ sin^2 bloom
-  for (let r = 0; r < 34; r++) {
-    const cycle = (((tSec * (1.25 + (r % 4) * 0.25) + r * 0.37) % 1) + 1) % 1;
-    const rx = ((r * 251 + 90) % 940) + 70 - rig.camPanX * 0.65;
-    const depth = (r * 137) % 340;
-    const ry = beat.horizonY + 16 + depth;
-    const persp = 0.22 + (depth / 340) * 0.08;
-    const maxRad = (22 + (depth / 340) * 42) * cycle;
+  // Live Concentric Dual-Ring Splash Ripples on Wet Stone Courtyard using 2D Plastic-Constant (R2) quasi-random scatter
+  // (Eliminates modular aliasing / vertical stacked oval columns!)
+  const R2_A1 = 0.7548776662466927;
+  const R2_A2 = 0.5698402909980532;
+  for (let r = 0; r < 26; r++) {
+    const rate = 1.15 + ((r * 7) % 5) * 0.18;
+    const rawPhase = tSec * rate + ((r * 0.6180339887) % 1);
+    const cycleIdx = Math.floor(rawPhase);
+    const cycle = rawPhase - cycleIdx;
+    // Re-seed position cleanly every full cycle (when rippleEnv === 0 -> ZERO pop!) using R2 low-discrepancy scatter
+    const seedN = r * 17 + cycleIdx * 29 + 1;
+    const ux = (0.5 + seedN * R2_A1) % 1;
+    const uy = (0.5 + seedN * R2_A2) % 1;
+    const rx = 70 + ux * 940 - rig.camPanX * 0.65;
+    const depth = Math.pow(uy, 1.35) * 355;
+    const ry = beat.horizonY + 18 + depth;
+    const persp = 0.20 + (depth / 355) * 0.09;
+    const maxRad = (20 + (depth / 355) * 44) * cycle;
     const sRip = Math.sin(cycle * Math.PI);
     const rippleEnv = sRip * sRip * (1 - cycle * 0.35);
 
     // Outer primary ring
-    ctx.strokeStyle = hexAlpha(pal.specularHighlight, rippleEnv * 0.52);
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = hexAlpha(pal.specularHighlight, rippleEnv * 0.48);
+    ctx.lineWidth = 1.35;
     ctx.beginPath();
     ctx.ellipse(rx, ry, maxRad, maxRad * persp, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Inner secondary harmonic ring (lagged 0.62x radius)
+    // Inner secondary harmonic ring (lagged 0.58x radius)
     if (cycle > 0.14) {
       const innerR = maxRad * 0.58;
-      ctx.strokeStyle = hexAlpha(pal.celestialCore, rippleEnv * 0.34);
-      ctx.lineWidth = 1.0;
+      ctx.strokeStyle = hexAlpha(pal.celestialCore, rippleEnv * 0.30);
+      ctx.lineWidth = 0.95;
       ctx.beginPath();
       ctx.ellipse(rx, ry, innerR, innerR * persp, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -2054,36 +2153,69 @@ function renderSceneEpicHalalBattle(
     ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
   }
 
-  // Planted Spears & Wind-Waving Islamic Standards along Midground Ridge
+  // Planted Spears & Wind-Waving Islamic Standards along Midground Ridge with gilded finials & trim
   const bannerPositions = [155, 310, 790, 920];
   for (let b = 0; b < bannerPositions.length; b++) {
     const bx = bannerPositions[b] - rig.camPanX * 0.52;
     const by = beat.horizonY + 10;
-    const poleH = 260 + (b % 2) * 45;
+    const poleH = 255 + (b % 2) * 45;
+    const topX = bx + 8;
+    const topY = by - poleH + 14;
+
+    // Tapered dark hardwood spear shaft with warm edge catchlight
     ctx.strokeStyle = pal.nearArchitecture;
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(bx, by);
-    ctx.lineTo(bx + 8, by - poleH);
+    ctx.lineTo(topX, topY - 14);
+    ctx.stroke();
+    ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.32);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(bx + 1.5, by);
+    ctx.lineTo(topX + 1.5, topY - 14);
     ctx.stroke();
 
-    // Waving cloth banner via `simplex-noise`
-    const topY = by - poleH + 10;
-    ctx.fillStyle = b % 2 === 0 ? "#14382C" : pal.midPlane;
+    // Gilded spearhead finial
+    ctx.fillStyle = pal.accentPrimary;
     ctx.beginPath();
-    ctx.moveTo(bx + 8, topY);
+    ctx.moveTo(topX, topY - 30);
+    ctx.lineTo(topX + 5.5, topY - 14);
+    ctx.lineTo(topX, topY - 10);
+    ctx.lineTo(topX - 5.5, topY - 14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Waving shaded cloth banner with gold trim hem
+    const flagW = 112;
+    const flagH = 48;
+    const flagG = ctx.createLinearGradient(topX, topY, topX - flagW, topY + flagH);
+    if (b % 2 === 0) {
+      flagG.addColorStop(0, "#1D4D3D");
+      flagG.addColorStop(0.55, "#113227");
+      flagG.addColorStop(1, "#0A1F18");
+    } else {
+      flagG.addColorStop(0, oklchMix(pal.midPlane, pal.accentPrimary, 0.2));
+      flagG.addColorStop(1, oklchMix(pal.midPlane, "#0B0709", 0.55));
+    }
+    ctx.fillStyle = flagG;
+    ctx.beginPath();
+    ctx.moveTo(topX, topY);
     for (let seg = 1; seg <= 6; seg++) {
       const u = seg / 6;
-      const wy = topY + u * 18 + Math.sin(tSec * 7.5 - u * 4.2 + b) * (8 + u * 14);
-      ctx.lineTo(bx + 8 - u * 115, wy);
+      const wy = topY + u * 16 + Math.sin(tSec * 7.2 - u * 4.0 + b) * (6 + u * 12);
+      ctx.lineTo(topX - u * flagW, wy);
     }
     for (let seg = 6; seg >= 0; seg--) {
       const u = seg / 6;
-      const wy = topY + 52 + u * 14 + Math.sin(tSec * 7.5 - u * 4.2 + b + 0.6) * (8 + u * 14);
-      ctx.lineTo(bx + 8 - u * 105, wy);
+      const wy = topY + flagH + u * 12 + Math.sin(tSec * 7.2 - u * 4.0 + b + 0.55) * (6 + u * 12);
+      ctx.lineTo(topX - u * (flagW - 8), wy);
     }
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.48);
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
   }
 
   drawGroundedPerspectiveFloor(ctx, beat, tSec, rig, "scorched_rock");
@@ -2093,105 +2225,195 @@ function renderSceneEpicHalalBattle(
     const gx = 682 - rig.camPanX * 0.78;
     const gy = beat.horizonY + 62;
     ctx.save();
-    // Wind-rippling battle cloak streaming back from shoulders
-    ctx.fillStyle = oklchMix(pal.nearArchitecture, "#2A1210", 0.38);
+    // Wind-rippling battle cloak streaming back from shoulders with subtle ember rim
+    const cloakG = ctx.createLinearGradient(gx + 12, gy - 165, gx + 145, gy - 32);
+    cloakG.addColorStop(0, oklchMix(pal.nearArchitecture, "#3B1812", 0.42));
+    cloakG.addColorStop(1, "#140B0C");
+    ctx.fillStyle = cloakG;
     ctx.beginPath();
-    ctx.moveTo(gx + 10, gy - 165);
+    ctx.moveTo(gx + 10, gy - 162);
     ctx.quadraticCurveTo(
-      gx + 95,
-      gy - 135 + Math.sin(tSec * 6.5) * 14,
-      gx + 145,
-      gy - 38 + Math.cos(tSec * 7.2) * 16,
+      gx + 92,
+      gy - 132 + Math.sin(tSec * 6.5) * 12,
+      gx + 142,
+      gy - 38 + Math.cos(tSec * 7.2) * 14,
     );
-    ctx.quadraticCurveTo(gx + 82, gy - 18, gx + 18, gy - 45);
+    ctx.quadraticCurveTo(gx + 78, gy - 20, gx + 16, gy - 44);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
     drawArticulatedBeatActor(ctx, beat, tSec, p, shotDur, rig, 682, gy, 1.14, effectiveImpact);
   }
 
-  const shX = 618 - rig.camPanX * 0.78;
-  const shY = 955;
+  // Anchor the shield cleanly on the guardian's forward shield arm (clear of the head silhouette!)
+  const shX = 602 - rig.camPanX * 0.78;
+  const shY = beat.horizonY - 58;
 
   // Impact golden shockwave halo when arrows strike!
   if (effectiveImpact > 0.04) {
-    const shockR = 95 + (1 - effectiveImpact) * 190;
+    const shockR = 72 + (1 - effectiveImpact) * 155;
     ctx.save();
-    ctx.strokeStyle = hexAlpha(pal.accentWarm, effectiveImpact * 0.85);
-    ctx.lineWidth = 5 * effectiveImpact;
+    ctx.globalCompositeOperation = "screen";
+    const sGlow = ctx.createRadialGradient(shX - 10, shY, 6, shX - 10, shY, shockR);
+    sGlow.addColorStop(0, hexAlpha("#FFFBEB", effectiveImpact * 0.42));
+    sGlow.addColorStop(0.55, hexAlpha(pal.accentWarm, effectiveImpact * 0.2));
+    sGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = sGlow;
     ctx.beginPath();
     ctx.arc(shX - 10, shY, shockR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = hexAlpha(pal.accentWarm, effectiveImpact * 0.62);
+    ctx.lineWidth = 3.5 * effectiveImpact;
+    ctx.beginPath();
+    ctx.arc(shX - 10, shY, shockR * 0.76, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
-  // Ornate Round/Curved Damascus Shield with 8-pointed Islamic geometric star boss
+  // Ornate Proportioned Damascus Steel & Antique Gold Buckler Shield with 8-Pointed Rub-el-Hizb Boss & Rim Rivets
   ctx.save();
   ctx.translate(shX, shY);
-  ctx.rotate(-0.15);
-  const shGrad = ctx.createRadialGradient(-18, -24, 8, 0, 0, 128);
-  shGrad.addColorStop(0, pal.celestialCore);
-  shGrad.addColorStop(0.28, pal.accentPrimary);
-  shGrad.addColorStop(0.68, "#4A2E16");
-  shGrad.addColorStop(1, "#1A0F0A");
+  ctx.rotate(-0.14);
+  const shRx = 52;
+  const shRy = 94;
+
+  // 3D beveled thickness rim (back edge)
+  ctx.fillStyle = "#2E1C0E";
+  ctx.beginPath();
+  ctx.ellipse(5, 3, shRx, shRy, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hammered Damascus steel-to-bronze radial shield face
+  const shGrad = ctx.createRadialGradient(-16, -24, 6, 0, 0, shRy * 1.1);
+  shGrad.addColorStop(0, "#5C4326");
+  shGrad.addColorStop(0.32, "#35261A");
+  shGrad.addColorStop(0.72, "#1E1612");
+  shGrad.addColorStop(1, "#0E0A09");
   ctx.fillStyle = shGrad;
-  ctx.strokeStyle = pal.specularHighlight;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, shRx, shRy, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm metallic outer brass bezel ring
+  const rimG = ctx.createLinearGradient(-shRx, -shRy, shRx, shRy);
+  rimG.addColorStop(0, "#FFF4C2");
+  rimG.addColorStop(0.35, "#D99B38");
+  rimG.addColorStop(0.7, "#7C4D15");
+  rimG.addColorStop(1, "#F6D37B");
+  ctx.strokeStyle = rimG;
   ctx.lineWidth = 5.5;
   ctx.beginPath();
-  ctx.ellipse(0, 0, 68, 126, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.ellipse(0, 0, shRx, shRy, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Inner geometric rim & Rub el Hizb star emblem
-  ctx.strokeStyle = hexAlpha(pal.celestialCore, 0.78);
-  ctx.lineWidth = 2.4;
+  // Decorative brass rivets along the beveled shield border
+  ctx.fillStyle = "#FDE68A";
+  for (let rv = 0; rv < 12; rv++) {
+    const ra = (rv / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(Math.cos(ra) * (shRx - 8), Math.sin(ra) * (shRy - 12), 2.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Inner concentric engraved gold fillet ring
+  ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.72);
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.ellipse(0, 0, 44, 86, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, shRx * 0.68, shRy * 0.68, 0, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = pal.celestialCore;
+
+  // True 8-Pointed Islamic Rub-el-Hizb geometric boss emblem (scaled to shield perspective)
+  ctx.save();
+  ctx.scale(shRx / shRy, 1);
+  ctx.strokeStyle = hexAlpha("#FDE68A", 0.85);
+  ctx.fillStyle = hexAlpha(pal.accentPrimary, 0.28);
+  ctx.lineWidth = 2.0;
+  for (const rot of [0, Math.PI / 4]) {
+    ctx.save();
+    ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.rect(-24, -24, 48, 48);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  // Raised hammered gold umbo (central boss dome)
+  const bossG = ctx.createRadialGradient(-5, -6, 2, 0, 0, 17);
+  bossG.addColorStop(0, "#FFFBEB");
+  bossG.addColorStop(0.45, "#EAB308");
+  bossG.addColorStop(1, "#78350F");
+  ctx.fillStyle = bossG;
   ctx.beginPath();
-  ctx.ellipse(0, 0, 14, 26, 0, 0, Math.PI * 2);
+  ctx.arc(0, 0, 16, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+  ctx.restore();
 
-  // `matter-js` Rigid-Body Flying & Shattering Arrows with glowing speed trails & fletching!
+  // `matter-js` Rigid-Body Flying & Shattering Arrows with tapered ash shafts, forged steel broadheads & layered fletching!
   for (const ar of phys.arrows) {
     if (ar.alpha <= 0.02) continue;
     ctx.save();
     ctx.globalAlpha = ar.alpha;
     ctx.translate(ar.x - rig.camPanX * 0.5, ar.y);
     ctx.rotate(ar.angle);
+    const halfLen = ar.broken ? 22 : 44;
     if (!ar.broken) {
-      ctx.strokeStyle = hexAlpha(pal.accentWarm, 0.26);
-      ctx.lineWidth = 3;
+      const trailG = ctx.createLinearGradient(-115, 0, 20, 0);
+      trailG.addColorStop(0, "rgba(255,220,140,0)");
+      trailG.addColorStop(1, hexAlpha(pal.accentWarm, 0.34));
+      ctx.strokeStyle = trailG;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(-105, 0);
-      ctx.lineTo(25, 0);
+      ctx.moveTo(-115, 0);
+      ctx.lineTo(18, 0);
       ctx.stroke();
     }
-    ctx.strokeStyle = "#120A08";
-    ctx.lineWidth = 4.5;
-    const halfLen = ar.broken ? 22 : 42;
+    // Tapered dark ash shaft with warm top catchlight
+    ctx.strokeStyle = "#1E1410";
+    ctx.lineWidth = 3.8;
     ctx.beginPath();
     ctx.moveTo(-halfLen, 0);
     ctx.lineTo(halfLen, 0);
     ctx.stroke();
-    // Fletching feathers at tail
-    ctx.strokeStyle = "#7C2D12";
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = hexAlpha("#C8A27A", 0.45);
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(-halfLen + 10, 0);
-    ctx.lineTo(-halfLen - 4, -7);
-    ctx.moveTo(-halfLen + 10, 0);
-    ctx.lineTo(-halfLen - 4, 7);
+    ctx.moveTo(-halfLen + 4, -1);
+    ctx.lineTo(halfLen - 2, -1);
     ctx.stroke();
-    // Arrowhead
+
+    // Layered fletching feathers at tail
+    ctx.fillStyle = "#8C3216";
+    ctx.beginPath();
+    ctx.moveTo(-halfLen + 14, -1);
+    ctx.lineTo(-halfLen + 4, -7.5);
+    ctx.lineTo(-halfLen - 6, -6.5);
+    ctx.lineTo(-halfLen, -1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-halfLen + 14, 1);
+    ctx.lineTo(-halfLen + 4, 7.5);
+    ctx.lineTo(-halfLen - 6, 6.5);
+    ctx.lineTo(-halfLen, 1);
+    ctx.closePath();
+    ctx.fill();
+
+    // Forged steel broadhead with metallic spine glint
     if (!ar.broken) {
-      ctx.fillStyle = pal.specularHighlight;
+      ctx.fillStyle = "#CBD5E1";
       ctx.beginPath();
-      ctx.moveTo(halfLen + 12, 0);
-      ctx.lineTo(halfLen - 4, -6.5);
-      ctx.lineTo(halfLen - 4, 6.5);
+      ctx.moveTo(halfLen + 14, 0);
+      ctx.lineTo(halfLen - 4, -5.5);
+      ctx.lineTo(halfLen, 0);
+      ctx.lineTo(halfLen - 4, 5.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#FFFBEB";
+      ctx.beginPath();
+      ctx.moveTo(halfLen + 14, 0);
+      ctx.lineTo(halfLen - 3, -5.2);
+      ctx.lineTo(halfLen + 1, 0);
       ctx.closePath();
       ctx.fill();
     }
@@ -2464,48 +2686,146 @@ function renderRemainingWorlds(
     const ch = getChainBreakSample(physP);
     const chainCue = cueEnvelope(beat.cues, "chain_snap", tSec);
     const burstAmt = clamp01(ch.burst + chainCue * 0.45);
-    if (burstAmt > 0.02) {
-      const rB = 310 + burstAmt * 90;
+    const reliefGlow = Math.max(burstAmt, smoother01((physP - 0.14) / 0.25) * 0.45);
+
+    // Warm golden liberation dawn aura & soft radial light rays behind the believer (ZERO thin 1px white circle!)
+    if (reliefGlow > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const rB = 340 + burstAmt * 110;
       const bg = ctx.createRadialGradient(cx, 905, 10, cx, 905, rB);
-      bg.addColorStop(0, hexAlpha("#FFFBEB", burstAmt * 0.85));
-      bg.addColorStop(0.45, hexAlpha(pal.accentPrimary, burstAmt * 0.42));
+      bg.addColorStop(0, hexAlpha("#FFFBEB", reliefGlow * 0.72));
+      bg.addColorStop(0.38, hexAlpha(pal.accentPrimary, reliefGlow * 0.34));
+      bg.addColorStop(0.72, hexAlpha(pal.celestialGlow, reliefGlow * 0.12));
       bg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = bg;
       ctx.fillRect(cx - rB, 905 - rB, rB * 2, rB * 2);
 
-      // Expanding radial liberation shockwave ring
-      ctx.save();
-      ctx.strokeStyle = hexAlpha("#FEF3C7", burstAmt * 0.75);
-      ctx.lineWidth = 4 * burstAmt;
-      ctx.beginPath();
-      ctx.arc(cx, 905, 85 + (1 - burstAmt) * 185, 0, Math.PI * 2);
-      ctx.stroke();
+      // Soft feathered golden shockwave pulse only during active burst (delicate atmospheric ripple, zero stark ring!)
+      if (burstAmt > 0.12) {
+        const ringR = 85 + (1 - burstAmt) * 205;
+        const ringG = ctx.createRadialGradient(cx, 905, Math.max(8, ringR - 38), cx, 905, ringR + 38);
+        ringG.addColorStop(0, "rgba(255,244,194,0)");
+        ringG.addColorStop(0.5, hexAlpha("#FDE68A", burstAmt * 0.2));
+        ringG.addColorStop(1, "rgba(255,244,194,0)");
+        ctx.fillStyle = ringG;
+        ctx.beginPath();
+        ctx.arc(cx, 905, ringR + 38, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
-    // Anchored stone shackles at far left/right floor edges
-    for (const ax of [cx - 320, cx + 320]) {
-      ctx.fillStyle = "#1E293B";
-      ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.35);
-      ctx.lineWidth = 2.4;
+
+    // Carved Stone Floor Anchor Blocks & Iron Mooring Rings at left/right floor margins
+    for (const side of [-1, 1] as const) {
+      const ax = cx + side * 350;
+      const ay = hy + 42;
+      ctx.save();
+      // Contact shadow under anchor block
+      const aShadow = ctx.createRadialGradient(ax, ay + 24, 6, ax, ay + 24, 58);
+      aShadow.addColorStop(0, "rgba(0,0,0,0.58)");
+      aShadow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = aShadow;
       ctx.beginPath();
-      ctx.roundRect(ax - 24, hy + 28, 48, 34, 8);
+      ctx.ellipse(ax, ay + 24, 58, 14, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
-    }
-    for (const lk of ch.links) {
-      ctx.save();
-      ctx.translate(lk.x - rig.camPanX * 0.45, lk.y);
-      ctx.rotate(lk.angle);
-      ctx.strokeStyle = "#475569";
-      ctx.lineWidth = 10;
+
+      // Beveled carved stone plinth
+      const stG = ctx.createLinearGradient(ax - 32, ay - 14, ax + 32, ay + 26);
+      stG.addColorStop(0, "#334155");
+      stG.addColorStop(0.5, "#1E293B");
+      stG.addColorStop(1, "#0B1120");
+      ctx.fillStyle = stG;
       ctx.beginPath();
-      ctx.roundRect(-26, -13, 52, 26, 12);
+      ctx.moveTo(ax - 28, ay - 10);
+      ctx.lineTo(ax + 28, ay - 10);
+      ctx.lineTo(ax + 36, ay + 24);
+      ctx.lineTo(ax - 36, ay + 24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = hexAlpha(pal.specularHighlight, 0.25);
+      ctx.lineWidth = 1.6;
       ctx.stroke();
-      ctx.strokeStyle = "#E2E8F0";
-      ctx.lineWidth = 2.6;
+
+      // Forged iron mooring ring bolted to the stone block
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.arc(ax, ay - 12, 13, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#E2E8F0", 0.55);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(ax, ay - 12, 13, -Math.PI * 0.85, -Math.PI * 0.15);
       ctx.stroke();
       ctx.restore();
     }
+
+    // Forged 3D-Beveled Heavy Dark Iron Chain Links with cast floor shadows & warm fracture sparks
+    for (let li = 0; li < ch.links.length; li++) {
+      const lk = ch.links[li];
+      const lx = lk.x - rig.camPanX * 0.45;
+      const ly = lk.y;
+      const distFloor = Math.max(0, hy + 72 - ly);
+      const shAlpha = clamp01(0.46 - distFloor / 520);
+      if (shAlpha > 0.03) {
+        ctx.fillStyle = `rgba(0,0,0,${shAlpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(lx, Math.max(ly + 14, hy + 68), 28 + distFloor * 0.04, 7.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(lk.angle);
+
+      // Outer dark forged iron silhouette
+      ctx.strokeStyle = "#0F172A";
+      ctx.lineWidth = 13.5;
+      ctx.beginPath();
+      ctx.roundRect(-27, -13, 54, 26, 12);
+      ctx.stroke();
+
+      // Main hammered gunmetal-iron body gradient
+      const ironG = ctx.createLinearGradient(-26, -14, 26, 14);
+      ironG.addColorStop(0, "#64748B");
+      ironG.addColorStop(0.45, "#334155");
+      ironG.addColorStop(1, "#1E293B");
+      ctx.strokeStyle = ironG;
+      ctx.lineWidth = 9.2;
+      ctx.beginPath();
+      ctx.roundRect(-27, -13, 54, 26, 12);
+      ctx.stroke();
+
+      // Warm liberation rim catchlight along upper metallic bevel
+      const isCenterBroken = li === 4 || li === 5 || li === 6;
+      ctx.strokeStyle = isCenterBroken && burstAmt > 0.06
+        ? hexAlpha("#FEF08A", 0.5 + burstAmt * 0.48)
+        : hexAlpha("#E2E8F0", 0.42);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-25, -12, 50, 22, 10);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Drifting golden liberation ember sparks rising after chain break
+    if (reliefGlow > 0.05) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let sp = 0; sp < 18; sp++) {
+        const phase = ((((tSec * 0.42 + sp * 0.19) % 1) + 1) % 1);
+        const sx = cx + Math.sin(sp * 2.3 + tSec * 1.4) * (70 + phase * 210);
+        const sy = hy + 30 - phase * 420;
+        const sa = Math.sin(phase * Math.PI) * reliefGlow * 0.85;
+        ctx.fillStyle = hexAlpha(sp % 2 === 0 ? "#FFFBEB" : pal.accentWarm, sa);
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.8 + (sp % 3) * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     drawArticulatedBeatActor(ctx, beat, tSec, p, shotDur, rig, cx, hy + 68, 1.02, undefined, burstAmt);
   } else if (sid === "scene_raging_fire_warning") {
     const flameCue = cueEnvelope(beat.cues, "flame_flare", tSec);
@@ -2904,80 +3224,275 @@ function renderRemainingWorlds(
     }
     ctx.restore();
   } else if (sid === "scene_mizan_scales_judgment") {
-    // Monumental Golden Mizan Scales set on an Obsidian Stepped Dais Plinth!
+    // Monumental Sculpted Brass & Obsidian Mizan Scales set on a subtitle-clear Beveled Ceremonial Dais (clears y >= 1310 captions!)
     const tilt = Math.sin(p * Math.PI * 1.4) * 0.16 * Math.exp(-p * 0.6) + 0.11 * rig.reveal01;
     ctx.save();
-    ctx.translate(cx, hy + 45);
+    // Anchor plinth cleanly above subtitle corridor (`y = hy - 34` keeps 2-tier dais strictly above y=1265!)
+    ctx.translate(cx, Math.min(hy - 34, 1188));
 
-    // 3-Tiered Obsidian & Gold Ceremonial Pedestal Dais descending into lower frame
-    for (let st = 0; st < 3; st++) {
-      const tw = 240 + st * 120;
-      const ty = st * 36;
-      ctx.fillStyle = oklchMix("#1E293B", "#060912", st * 0.35);
-      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.42 - st * 0.08);
-      ctx.lineWidth = 2.4;
-      ctx.fillRect(-tw * 0.5, ty, tw, 38);
-      ctx.strokeRect(-tw * 0.5, ty, tw, 38);
+    // Soft grounded ambient occlusion shadow pool under obsidian dais
+    ctx.save();
+    ctx.translate(0, 62);
+    ctx.scale(1, 0.22);
+    const daisAO = ctx.createRadialGradient(0, 0, 30, 0, 0, 265);
+    daisAO.addColorStop(0, "rgba(2, 5, 12, 0.70)");
+    daisAO.addColorStop(0.6, "rgba(2, 5, 12, 0.28)");
+    daisAO.addColorStop(1, "rgba(2, 5, 12, 0)");
+    ctx.fillStyle = daisAO;
+    ctx.beginPath();
+    ctx.arc(0, 0, 265, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Compact 2-Tiered Beveled Obsidian Marble & Inlaid Gold Ceremonial Dais cleanly above subtitles
+    for (let st = 1; st >= 0; st--) {
+      const tw = 246 + st * 114;
+      const ty = st * 28;
+      const th = 30;
+      // Top beveled marble shelf
+      const topG = ctx.createLinearGradient(0, ty - 7, 0, ty + 5);
+      topG.addColorStop(0, oklchMix("#334155", pal.accentPrimary, 0.16));
+      topG.addColorStop(1, "#182132");
+      ctx.fillStyle = topG;
+      ctx.beginPath();
+      ctx.moveTo(-tw * 0.5 + 12, ty - 6);
+      ctx.lineTo(tw * 0.5 - 12, ty - 6);
+      ctx.lineTo(tw * 0.5, ty + 2);
+      ctx.lineTo(-tw * 0.5, ty + 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Front vertical obsidian marble riser with horizontal cylindrical shading
+      const faceG = ctx.createLinearGradient(-tw * 0.5, ty, tw * 0.5, ty);
+      faceG.addColorStop(0, "#080C15");
+      faceG.addColorStop(0.25, oklchMix("#1E293B", "#0F172A", st * 0.25));
+      faceG.addColorStop(0.5, oklchMix("#2A384F", "#141D2E", st * 0.28));
+      faceG.addColorStop(0.75, oklchMix("#1E293B", "#0F172A", st * 0.25));
+      faceG.addColorStop(1, "#060912");
+      ctx.fillStyle = faceG;
+      ctx.fillRect(-tw * 0.5, ty + 2, tw, th - 2);
+
+      // Gold inlaid bevel trim line along top edge
+      const trimG = ctx.createLinearGradient(-tw * 0.5, ty, tw * 0.5, ty);
+      trimG.addColorStop(0, "rgba(217,155,56,0.08)");
+      trimG.addColorStop(0.5, hexAlpha("#FDE68A", 0.58 - st * 0.12));
+      trimG.addColorStop(1, "rgba(217,155,56,0.08)");
+      ctx.strokeStyle = trimG;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-tw * 0.5, ty + 2);
+      ctx.lineTo(tw * 0.5, ty + 2);
+      ctx.stroke();
     }
 
-    // Metallic Shaded Fluted Balance Column
-    const colG = ctx.createLinearGradient(-18, 0, 18, 0);
-    colG.addColorStop(0, "#B45309");
-    colG.addColorStop(0.5, "#FDE68A");
-    colG.addColorStop(1, "#92400E");
+    // Turned Multi-Ring Sculpted Brass Base Pedestal
+    const baseG = ctx.createLinearGradient(-108, 0, 108, 0);
+    baseG.addColorStop(0, "#5C2D0A");
+    baseG.addColorStop(0.28, "#C98A2B");
+    baseG.addColorStop(0.5, "#FFF4C2");
+    baseG.addColorStop(0.72, "#B46F19");
+    baseG.addColorStop(1, "#451A03");
+    ctx.fillStyle = baseG;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 104, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 70, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, -23, 40, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Metallic Shaded Tapering Fluted Balance Column
+    const colG = ctx.createLinearGradient(-20, 0, 20, 0);
+    colG.addColorStop(0, "#6B340B");
+    colG.addColorStop(0.28, "#D99B38");
+    colG.addColorStop(0.48, "#FFFBEB");
+    colG.addColorStop(0.7, "#B45309");
+    colG.addColorStop(1, "#451A03");
     ctx.fillStyle = colG;
-    ctx.fillRect(-14, -395, 28, 395);
     ctx.beginPath();
-    ctx.ellipse(0, 0, 108, 22, 0, 0, Math.PI * 2);
+    ctx.moveTo(-18, -21);
+    ctx.lineTo(-12, -372);
+    ctx.lineTo(12, -372);
+    ctx.lineTo(18, -21);
+    ctx.closePath();
     ctx.fill();
-    // Carved top fulcrum ring
-    ctx.strokeStyle = "#FFFBEB";
-    ctx.lineWidth = 3;
+
+    // Turned brass decorative shaft collars
+    for (const cy of [-114, -236, -334]) {
+      const cw = cy === -334 ? 20 : 23;
+      ctx.fillStyle = colG;
+      ctx.beginPath();
+      ctx.ellipse(0, cy, cw, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = hexAlpha("#FFFBEB", 0.45);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, cy, cw * 0.85, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    }
+
+    // Ornate Islamic Finial Spire & Beveled Fulcrum Medallion
+    ctx.fillStyle = colG;
     ctx.beginPath();
-    ctx.arc(0, -395, 24, 0, Math.PI * 2);
+    ctx.moveTo(0, -432);
+    ctx.quadraticCurveTo(14, -400, 16, -380);
+    ctx.lineTo(-16, -380);
+    ctx.quadraticCurveTo(-14, -400, 0, -432);
+    ctx.closePath();
     ctx.fill();
+
+    const fulcG = ctx.createRadialGradient(-7, -374, 3, 0, -368, 26);
+    fulcG.addColorStop(0, "#FFFBEB");
+    fulcG.addColorStop(0.48, "#EAB308");
+    fulcG.addColorStop(1, "#78350F");
+    ctx.fillStyle = fulcG;
+    ctx.beginPath();
+    ctx.arc(0, -368, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = hexAlpha("#FFFBEB", 0.72);
+    ctx.lineWidth = 2.0;
     ctx.stroke();
 
-    // Tilting Bevel-Lit Crossbar & Hanging Scale Pans
-    ctx.translate(0, -378);
+    // Tilting Sculpted Tapered Crossbar & 3D Hammered-Brass Hanging Scale Pans
+    ctx.translate(0, -356);
     ctx.rotate(tilt);
-    const barG = ctx.createLinearGradient(0, -10, 0, 10);
-    barG.addColorStop(0, "#FEF3C7");
-    barG.addColorStop(1, "#B45309");
-    ctx.fillStyle = barG;
-    ctx.fillRect(-245, -9, 490, 18);
 
-    for (const side of [-1, 1]) {
-      const px = side * 222;
-      ctx.save();
-      ctx.translate(px, 0);
-      ctx.rotate(-tilt);
-      ctx.strokeStyle = hexAlpha(pal.celestialCore, 0.85);
-      ctx.lineWidth = 2.5;
+    // Tapered ornamental brass beam (thicker at fulcrum, gracefully flared scrolled ends)
+    const barG = ctx.createLinearGradient(0, -13, 0, 13);
+    barG.addColorStop(0, "#FFFBEB");
+    barG.addColorStop(0.42, "#EAB308");
+    barG.addColorStop(0.85, "#92400E");
+    barG.addColorStop(1, "#451A03");
+    ctx.fillStyle = barG;
+    ctx.beginPath();
+    ctx.moveTo(-244, -4);
+    ctx.quadraticCurveTo(-130, -11, 0, -12);
+    ctx.quadraticCurveTo(130, -11, 244, -4);
+    ctx.lineTo(244, 5);
+    ctx.quadraticCurveTo(130, 10, 0, 11);
+    ctx.quadraticCurveTo(-130, 10, -244, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Scrolled brass end finials & suspension rings
+    for (const side of [-1, 1] as const) {
+      const ex = side * 244;
+      ctx.fillStyle = fulcG;
       ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(-54, 134);
-      ctx.moveTo(0, 0);
-      ctx.lineTo(54, 134);
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, 134);
+      ctx.arc(ex, 0, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#FDE68A";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(side * 224, 9, 7, 0, Math.PI * 2);
       ctx.stroke();
-      const panG = ctx.createLinearGradient(-62, 134, 62, 194);
-      panG.addColorStop(0, "#FDE68A");
-      panG.addColorStop(1, "#92400E");
+    }
+
+    for (const side of [-1, 1] as const) {
+      const px = side * 224;
+      ctx.save();
+      ctx.translate(px, 12);
+      ctx.rotate(-tilt);
+
+      // 3 Delicate linked golden chains suspending each hammered brass bowl
+      const anchors: Array<[number, number]> = [
+        [-64, 136],
+        [0, 142],
+        [64, 136],
+      ];
+      for (const [ax, ay] of anchors) {
+        ctx.strokeStyle = hexAlpha("#D99B38", 0.82);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(ax, ay);
+        ctx.stroke();
+        // Tiny golden chain-link glints along each strand
+        ctx.fillStyle = hexAlpha("#FFFBEB", 0.72);
+        for (let lk = 1; lk <= 5; lk++) {
+          const u = lk / 6;
+          ctx.beginPath();
+          ctx.arc(ax * u, ay * u, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Recessed shadowed interior of the 3D hammered-brass bowl (gives true depth!)
+      const rimY = 136;
+      const bowlRx = 68;
+      const innerG = ctx.createRadialGradient(0, rimY + 2, 6, 0, rimY, bowlRx);
+      if (side === 1) {
+        innerG.addColorStop(0, "#FFF4C2");
+        innerG.addColorStop(0.55, "#B45309");
+        innerG.addColorStop(1, "#451A03");
+      } else {
+        innerG.addColorStop(0, "#2A1809");
+        innerG.addColorStop(0.65, "#45240A");
+        innerG.addColorStop(1, "#78350F");
+      }
+      ctx.fillStyle = innerG;
+      ctx.beginPath();
+      ctx.ellipse(0, rimY, bowlRx, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Radiant Noor Light Orb cradled inside the right pan (drawn between back rim & front lip!)
+      if (side === 1) {
+        const orbBreath = 0.92 + 0.08 * Math.sin(tSec * 2.6);
+        const orbR = 92 * orbBreath;
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        const orbHalo = ctx.createRadialGradient(0, rimY - 26, 6, 0, rimY - 26, orbR);
+        orbHalo.addColorStop(0, "#FFFFFF");
+        orbHalo.addColorStop(0.28, hexAlpha("#FEF3C7", 0.92));
+        orbHalo.addColorStop(0.58, hexAlpha(pal.accentPrimary, 0.42));
+        orbHalo.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = orbHalo;
+        ctx.beginPath();
+        ctx.arc(0, rimY - 26, orbR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Crisp luminous inner core sphere
+        const coreG = ctx.createRadialGradient(-8, rimY - 34, 3, 0, rimY - 26, 36);
+        coreG.addColorStop(0, "#FFFFFF");
+        coreG.addColorStop(0.65, "#FFFBEB");
+        coreG.addColorStop(1, hexAlpha("#FDE68A", 0.85));
+        ctx.fillStyle = coreG;
+        ctx.beginPath();
+        ctx.arc(0, rimY - 26, 34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Sculpted 3D hammered-brass convex underside bowl
+      const panG = ctx.createLinearGradient(-bowlRx, rimY, bowlRx, rimY + 58);
+      panG.addColorStop(0, "#78350F");
+      panG.addColorStop(0.32, "#F5D076");
+      panG.addColorStop(0.52, side === 1 ? "#FFFBEB" : "#FDE68A");
+      panG.addColorStop(0.76, "#B45309");
+      panG.addColorStop(1, "#451A03");
       ctx.fillStyle = panG;
       ctx.beginPath();
-      ctx.arc(0, 134, 62, 0, Math.PI);
+      ctx.moveTo(-bowlRx, rimY);
+      ctx.bezierCurveTo(-bowlRx * 0.96, rimY + 62, bowlRx * 0.96, rimY + 62, bowlRx, rimY);
+      ctx.ellipse(0, rimY, bowlRx, 12, 0, 0, Math.PI, false);
+      ctx.closePath();
       ctx.fill();
-      if (side === 1) {
-        const orbR = 72;
-        const orb = ctx.createRadialGradient(0, 114, 4, 0, 114, orbR);
-        orb.addColorStop(0, "#FFFFFF");
-        orb.addColorStop(0.45, pal.celestialCore);
-        orb.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = orb;
-        ctx.fillRect(-orbR, 114 - orbR, orbR * 2, orbR * 2);
-      }
+
+      // Burnished gold front rim lip highlight & turned bottom finial drop
+      ctx.strokeStyle = hexAlpha("#FFFBEB", side === 1 ? 0.85 : 0.55);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, rimY, bowlRx, 12, 0, 0.08 * Math.PI, 0.92 * Math.PI);
+      ctx.stroke();
+
+      ctx.fillStyle = "#B45309";
+      ctx.beginPath();
+      ctx.moveTo(-8, rimY + 46);
+      ctx.quadraticCurveTo(0, rimY + 64, 8, rimY + 46);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
     ctx.restore();
@@ -3039,7 +3554,24 @@ function renderRemainingWorlds(
       ctx.fill();
       ctx.stroke();
 
-      // Decorative recessed cedar panels & brass ring pull when leaf is wide enough
+      // Luminous inner-edge golden bounce highlight facing the open sanctuary core
+      const bounceW = Math.min(22, doorW * 0.32);
+      const bounceG = ctx.createLinearGradient(edgeX, 0, edgeX + side * bounceW, 0);
+      bounceG.addColorStop(0, hexAlpha("#FFF4C2", 0.48 * open01));
+      bounceG.addColorStop(1, "rgba(255, 244, 194, 0)");
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(hingeX, gateY);
+      ctx.lineTo(hingeX, springY);
+      ctx.quadraticCurveTo(ctrlX, innerCtrlY + 8, edgeX, leafTopInnerY);
+      ctx.lineTo(edgeX, gateY);
+      ctx.closePath();
+      ctx.clip();
+      ctx.fillStyle = bounceG;
+      ctx.fillRect(side === -1 ? edgeX - bounceW : edgeX, innerApexY - 12, bounceW, gateH + 40);
+      ctx.restore();
+
+      // Decorative recessed cedar panels, 8-point brass rosette & ring pull when leaf is wide enough
       if (doorW > 52) {
         const inset = Math.min(16, doorW * 0.18);
         const pOuterX = hingeX - side * inset;
@@ -3056,6 +3588,20 @@ function renderRemainingWorlds(
         ctx.lineTo(pInnerX, gateY - gateH * 0.50);
         ctx.closePath();
         ctx.stroke();
+        // Carved 8-point brass medallion rosette centered in upper arched panel
+        const rSz = Math.min(16, pW * 0.36);
+        if (rSz > 6) {
+          const rCx = pMinX + pW * 0.5;
+          const rCy = gateY - gateH * 0.68;
+          ctx.save();
+          ctx.translate(rCx, rCy);
+          ctx.strokeStyle = hexAlpha("#FDE68A", 0.52);
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(-rSz * 0.65, -rSz * 0.65, rSz * 1.3, rSz * 1.3);
+          ctx.rotate(Math.PI / 4);
+          ctx.strokeRect(-rSz * 0.65, -rSz * 0.65, rSz * 1.3, rSz * 1.3);
+          ctx.restore();
+        }
         // Lower rectangular panel
         ctx.strokeRect(pMinX, gateY - gateH * 0.44, pW, gateH * 0.36);
         // Forged brass ring knocker
@@ -3147,76 +3693,210 @@ function renderRemainingWorlds(
 
     drawArticulatedBeatActor(ctx, beat, tSec, p, getBeatShotWindow(beat, tSec).shotDur, rig, cx, hy + 82, 0.96, undefined, open01);
   } else if (sid === "scene_hourglass_passing_time") {
-    // Ornate Architectural Brass & Cut-Glass Hourglass on Stepped Stone Plinth!
+    // Ornate Architectural Brass, Walnut & Cut-Glass Hourglass grounded on desert stone plinth!
     const hgY = hy - 165;
     ctx.save();
     ctx.translate(cx, hgY);
 
-    // Ornate Top Cornice & Stepped Lower Brass Pedestal
-    const brassG = ctx.createLinearGradient(-145, 0, 145, 0);
-    brassG.addColorStop(0, "#78350F");
-    brassG.addColorStop(0.5, "#FDE68A");
-    brassG.addColorStop(1, "#78350F");
-    ctx.fillStyle = brassG;
-    ctx.strokeStyle = "#FFFBEB";
-    ctx.lineWidth = 2;
-    // Upper cornice & finial cap
-    ctx.fillRect(-138, -214, 276, 20);
-    ctx.strokeRect(-138, -214, 276, 20);
-    ctx.fillRect(-124, -228, 248, 14);
-    // Lower pedestal tiers
-    ctx.fillRect(-138, 194, 276, 22);
-    ctx.strokeRect(-138, 194, 276, 22);
-    ctx.fillRect(-156, 216, 312, 24);
-    ctx.strokeRect(-156, 216, 312, 24);
+    // Grounded desert sand contact shadow beneath the hourglass base
+    const hgAo = ctx.createRadialGradient(0, 248, 35, 0, 248, 225);
+    hgAo.addColorStop(0, "rgba(0,0,0,0.62)");
+    hgAo.addColorStop(0.6, "rgba(0,0,0,0.24)");
+    hgAo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = hgAo;
+    ctx.beginPath();
+    ctx.ellipse(0, 248, 225, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Fluted Vertical Brass Framing Pillars
+    // Rich brushed antique-brass metallic gradient (ZERO harsh white 1px box borders!)
+    const brassG = ctx.createLinearGradient(-156, 0, 156, 0);
+    brassG.addColorStop(0, "#4A2208");
+    brassG.addColorStop(0.24, "#B87A24");
+    brassG.addColorStop(0.46, "#FFF4C2");
+    brassG.addColorStop(0.68, "#C98A2B");
+    brassG.addColorStop(0.88, "#78350F");
+    brassG.addColorStop(1, "#3A1805");
+
+    const walnutG = ctx.createLinearGradient(-156, 0, 156, 0);
+    walnutG.addColorStop(0, "#1E1008");
+    walnutG.addColorStop(0.35, "#3E2212");
+    walnutG.addColorStop(0.55, "#52301B");
+    walnutG.addColorStop(1, "#180C06");
+
+    // Turned Fluted Brass Framing Pillars (drawn behind cornices with capital & base collars)
     for (const px of [-122, 122]) {
-      ctx.fillStyle = brassG;
-      ctx.fillRect(px - 6, -194, 12, 388);
+      const pilG = ctx.createLinearGradient(px - 9, 0, px + 9, 0);
+      pilG.addColorStop(0, "#451A03");
+      pilG.addColorStop(0.35, "#EAB308");
+      pilG.addColorStop(0.55, "#FFF4C2");
+      pilG.addColorStop(1, "#3B1503");
+      ctx.fillStyle = pilG;
+      ctx.fillRect(px - 7.5, -196, 15, 392);
+      // Decorative turned rings at top, middle & bottom of each pillar
+      for (const ry of [-184, 0, 184]) {
+        ctx.fillStyle = pilG;
+        ctx.beginPath();
+        ctx.ellipse(px, ry, 13, 6.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // Hourglass Glass Bulb + Specular Glass Glint Curve
-    ctx.strokeStyle = pal.accentPrimary;
-    ctx.lineWidth = 5.5;
-    ctx.fillStyle = hexAlpha(pal.skyHorizon, 0.25);
-    ctx.beginPath();
-    ctx.moveTo(-104, -194);
-    ctx.lineTo(104, -194);
-    ctx.quadraticCurveTo(92, -45, 10, 0);
-    ctx.quadraticCurveTo(92, 45, 104, 194);
-    ctx.lineTo(-104, 194);
-    ctx.quadraticCurveTo(-92, 45, -10, 0);
-    ctx.quadraticCurveTo(-92, -45, -104, -194);
-    ctx.closePath();
+    // Cut-Glass Bulb Path Helper (shared for clipping sand inside glass!)
+    const traceGlassBulb = (inset = 0) => {
+      const w = 104 - inset;
+      const neck = Math.max(5, 11 - inset * 0.45);
+      const topY = -194 + inset * 0.5;
+      const botY = 194 - inset * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(-w, topY);
+      ctx.lineTo(w, topY);
+      ctx.bezierCurveTo(w * 0.98, -74, neck + 28, -28, neck, 0);
+      ctx.bezierCurveTo(neck + 28, 28, w * 0.98, 74, w, botY);
+      ctx.lineTo(-w, botY);
+      ctx.bezierCurveTo(-w * 0.98, 74, -(neck + 28), 28, -neck, 0);
+      ctx.bezierCurveTo(-(neck + 28), -28, -w * 0.98, -74, -w, topY);
+      ctx.closePath();
+    };
+
+    // Translucent Cut-Glass Optical Body Gradient
+    const glassFillG = ctx.createRadialGradient(-28, -75, 12, 0, 0, 220);
+    glassFillG.addColorStop(0, "rgba(255,248,225,0.22)");
+    glassFillG.addColorStop(0.55, hexAlpha(pal.skyHorizon, 0.14));
+    glassFillG.addColorStop(1, "rgba(20,16,28,0.34)");
+    traceGlassBulb(0);
+    ctx.fillStyle = glassFillG;
     ctx.fill();
-    ctx.stroke();
 
-    // Specular white glass reflection highlight
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.36)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-82, -168);
-    ctx.quadraticCurveTo(-68, -68, -22, -18);
-    ctx.stroke();
+    // Clipped Golden Sand Simulation inside Cut-Glass Bulb
+    ctx.save();
+    traceGlassBulb(5);
+    ctx.clip();
 
-    // Upper depleting sand + lower growing mound + sparkling golden stream
+    // Upper depleting sand with shaded concave draining funnel crater
     const rem = 1 - p * 0.65;
-    ctx.fillStyle = pal.accentWarm;
+    const sandTopY = -28 - 112 * rem;
+    const upperSandG = ctx.createLinearGradient(-85, sandTopY, 85, -4);
+    upperSandG.addColorStop(0, "#B47119");
+    upperSandG.addColorStop(0.42, "#F6D37B");
+    upperSandG.addColorStop(0.7, "#E2A63C");
+    upperSandG.addColorStop(1, "#854D0E");
+    ctx.fillStyle = upperSandG;
     ctx.beginPath();
-    ctx.moveTo(-70 * rem, -36 - 94 * rem);
-    ctx.lineTo(70 * rem, -36 - 94 * rem);
-    ctx.lineTo(6, -4);
-    ctx.lineTo(-6, -4);
+    ctx.moveTo(-98, sandTopY);
+    ctx.quadraticCurveTo(0, sandTopY + 18 + (1 - rem) * 10, 98, sandTopY);
+    ctx.lineTo(14, -2);
+    ctx.lineTo(-14, -2);
     ctx.closePath();
     ctx.fill();
-    ctx.fillRect(-2.5, -2, 5, 192);
-    const botH = 48 + p * 86;
+
+    // Subtle shadowed top funnel dimple ellipse
+    ctx.fillStyle = "rgba(120, 62, 12, 0.35)";
     ctx.beginPath();
-    ctx.moveTo(-94, 190);
-    ctx.quadraticCurveTo(0, 190 - botH * 1.5, 94, 190);
+    ctx.ellipse(0, sandTopY + 4, 72 * Math.max(0.35, rem), 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Shaded Conical Lower Growing Sand Mound (warm lit left slope + rich ochre right shadow slope)
+    const botH = 44 + p * 98;
+    const apexY = 192 - botH;
+    const moundG = ctx.createLinearGradient(-96, apexY, 96, 192);
+    moundG.addColorStop(0, "#854D0E");
+    moundG.addColorStop(0.36, "#FDE68A");
+    moundG.addColorStop(0.54, "#EAB308");
+    moundG.addColorStop(1, "#713F12");
+    ctx.fillStyle = moundG;
+    ctx.beginPath();
+    ctx.moveTo(-102, 194);
+    ctx.bezierCurveTo(-54, 192 - botH * 0.42, -18, apexY + 4, 0, apexY);
+    ctx.bezierCurveTo(18, apexY + 4, 54, 192 - botH * 0.42, 102, 194);
     ctx.closePath();
     ctx.fill();
+
+    // Sparkling vertical falling golden sand stream & animated falling sand grains
+    const streamG = ctx.createLinearGradient(0, -4, 0, apexY + 8);
+    streamG.addColorStop(0, "#FFFBEB");
+    streamG.addColorStop(0.5, "#FDE68A");
+    streamG.addColorStop(1, "#F59E0B");
+    ctx.fillStyle = streamG;
+    ctx.fillRect(-2.2, -4, 4.4, apexY + 8);
+
+    // Animated falling micro-grains + apex splash shimmer
+    ctx.fillStyle = "#FFFBEB";
+    for (let gr = 0; gr < 10; gr++) {
+      const gy = ((((tSec * 290 + gr * 23) % Math.max(24, apexY + 6)) + Math.max(24, apexY + 6)) % Math.max(24, apexY + 6));
+      const gx = Math.sin(gr * 3.1 + tSec * 14) * 2.1;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const splashG = ctx.createRadialGradient(0, apexY, 1, 0, apexY, 16);
+    splashG.addColorStop(0, "rgba(255,251,235,0.75)");
+    splashG.addColorStop(1, "rgba(255,251,235,0)");
+    ctx.fillStyle = splashG;
+    ctx.beginPath();
+    ctx.arc(0, apexY, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Cut-Glass Rim Refraction Edge & Dual Curved Specular Glass Highlights
+    traceGlassBulb(0);
+    const glassRimG = ctx.createLinearGradient(-104, -194, 104, 194);
+    glassRimG.addColorStop(0, hexAlpha("#FFFBEB", 0.72));
+    glassRimG.addColorStop(0.5, hexAlpha(pal.accentPrimary, 0.52));
+    glassRimG.addColorStop(1, hexAlpha("#FFF4C2", 0.65));
+    ctx.strokeStyle = glassRimG;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+
+    // Primary curved specular glare on left glass wall + soft warm counter-glint on right
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+    ctx.lineWidth = 3.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-84, -166);
+    ctx.bezierCurveTo(-78, -94, -46, -42, -20, -14);
+    ctx.moveTo(-84, 164);
+    ctx.bezierCurveTo(-78, 96, -46, 44, -20, 16);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(253, 230, 138, 0.28)";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(82, -158);
+    ctx.bezierCurveTo(76, -94, 48, -46, 22, -16);
+    ctx.stroke();
+
+    // Sculpted Chamfered Upper Brass & Walnut Cornice + Finial Cap
+    ctx.fillStyle = walnutG;
+    ctx.beginPath();
+    ctx.roundRect(-142, -214, 284, 20, 4);
+    ctx.fill();
+    ctx.fillStyle = brassG;
+    ctx.beginPath();
+    ctx.roundRect(-146, -201, 292, 8, 3);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(-126, -226, 252, 13, 4);
+    ctx.fill();
+    // Subtle top specular bevel highlight
+    ctx.fillStyle = "rgba(255,251,235,0.42)";
+    ctx.fillRect(-118, -226, 236, 2);
+
+    // Sculpted Multi-Tier Lower Walnut & Brass Architectural Base Pedestal
+    ctx.fillStyle = brassG;
+    ctx.beginPath();
+    ctx.roundRect(-144, 194, 288, 9, 3);
+    ctx.fill();
+    ctx.fillStyle = walnutG;
+    ctx.beginPath();
+    ctx.roundRect(-148, 202, 296, 18, 4);
+    ctx.fill();
+    ctx.fillStyle = brassG;
+    ctx.beginPath();
+    ctx.roundRect(-162, 219, 324, 18, 5);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,251,235,0.34)";
+    ctx.fillRect(-154, 219, 308, 2);
+
     ctx.restore();
   } else if (sid === "scene_olive_seed_barakah" || sid === "scene_autumn_tree_forgiving_leaves") {
     // Ancient Rooted Living Tree with Seamless Unified Compound Foliage Canopy & Sculpted Earth Terrace!
@@ -3550,37 +4230,112 @@ function renderRemainingWorlds(
     ctx.restore();
   } else if (sid === "scene_trial_clouds_parting_beam") {
     const lightCue = cueEnvelope(beat.cues, "light_bloom", tSec);
-    // Grounded sanctuary stone portal plinth & glowing courtyard pool (rich even when symbolicOnly!)
+    const partAmt = smoother01(0.35 + rig.reveal01 * 0.65);
+
+    // Dramatic Multi-Layered Parting Storm Cloud Banks flanking the heavenly light break with silver-gold backlit rims!
     ctx.save();
-    ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.34);
-    ctx.lineWidth = 3;
-    ctx.fillStyle = hexAlpha("#0A101E", 0.72);
-    // Distant open sanctuary archway silhouette on horizon
+    const drawPartedCloudBank = (side: -1 | 1) => {
+      const shiftX = side * (175 + partAmt * 120 + Math.sin(tSec * 0.45 + side) * 12);
+      const bankX = cx + shiftX;
+      const bankY = 505;
+      const puffs = [
+        { ox: side * 85, oy: -64, rx: 245, ry: 88, a: 0.72, rim: 0.24 },
+        { ox: side * 22, oy: -8, rx: 210, ry: 78, a: 0.64, rim: 0.42 },
+        { ox: side * 120, oy: 24, rx: 225, ry: 74, a: 0.58, rim: 0.18 },
+        { ox: -side * 12, oy: 42, rx: 165, ry: 58, a: 0.52, rim: 0.48 },
+      ];
+      for (const cl of puffs) {
+        const x0 = bankX + cl.ox;
+        const y0 = bankY + cl.oy;
+        ctx.save();
+        ctx.translate(x0, y0);
+        ctx.scale(1, cl.ry / cl.rx);
+        const cg = ctx.createRadialGradient(-side * cl.rx * 0.16, cl.rx * 0.1, cl.rx * 0.06, 0, 0, cl.rx);
+        cg.addColorStop(0, hexAlpha(oklchMix("#142038", pal.celestialGlow, 0.16), cl.a));
+        cg.addColorStop(0.55, hexAlpha("#0A1120", cl.a * 0.78));
+        cg.addColorStop(0.84, hexAlpha("#070C17", cl.a * 0.24));
+        cg.addColorStop(1, "rgba(7,12,23,0)");
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(0, 0, cl.rx, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Warm silver-gold backlit cloud rim facing the central heavenly light shaft
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        const rimX = x0 - side * cl.rx * 0.42;
+        const rimY = y0 + cl.ry * 0.18;
+        ctx.translate(rimX, rimY);
+        ctx.scale(1, (cl.ry * 0.72) / (cl.rx * 0.52));
+        const rimR = cl.rx * 0.52;
+        const rimG = ctx.createRadialGradient(0, 0, 4, 0, 0, rimR);
+        rimG.addColorStop(0, hexAlpha("#FFFBEB", (cl.rim + lightCue * 0.22) * 0.36));
+        rimG.addColorStop(0.55, hexAlpha(pal.accentWarm, (cl.rim + lightCue * 0.18) * 0.15));
+        rimG.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = rimG;
+        ctx.beginPath();
+        ctx.arc(0, 0, rimR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    };
+    drawPartedCloudBank(-1);
+    drawPartedCloudBank(1);
+    ctx.restore();
+
+    // Sculpted Pointed Islamic Sanctuary Stone Archway with beveled masonry pilasters & luminous inner reveal
+    ctx.save();
+    const archG = ctx.createLinearGradient(cx - 185, hy - 295, cx + 185, hy + 12);
+    archG.addColorStop(0, "#192338");
+    archG.addColorStop(0.5, "#0B1120");
+    archG.addColorStop(1, "#182236");
+    ctx.fillStyle = archG;
     ctx.beginPath();
-    ctx.moveTo(cx - 175, hy + 8);
-    ctx.lineTo(cx - 175, hy - 140);
-    ctx.quadraticCurveTo(cx - 175, hy - 255, cx, hy - 270);
-    ctx.quadraticCurveTo(cx + 175, hy - 255, cx + 175, hy - 140);
-    ctx.lineTo(cx + 175, hy + 8);
-    ctx.lineTo(cx + 128, hy + 8);
-    ctx.lineTo(cx + 128, hy - 125);
-    ctx.quadraticCurveTo(cx + 128, hy - 210, cx, hy - 222);
-    ctx.quadraticCurveTo(cx - 128, hy - 210, cx - 128, hy - 125);
-    ctx.lineTo(cx - 128, hy + 8);
+    ctx.moveTo(cx - 186, hy + 10);
+    ctx.lineTo(cx - 186, hy - 142);
+    ctx.quadraticCurveTo(cx - 182, hy - 252, cx, hy - 304);
+    ctx.quadraticCurveTo(cx + 182, hy - 252, cx + 186, hy - 142);
+    ctx.lineTo(cx + 186, hy + 10);
+    ctx.lineTo(cx + 132, hy + 10);
+    ctx.lineTo(cx + 132, hy - 128);
+    ctx.quadraticCurveTo(cx + 128, hy - 208, cx, hy - 248);
+    ctx.quadraticCurveTo(cx - 128, hy - 208, cx - 132, hy - 128);
+    ctx.lineTo(cx - 132, hy + 10);
     ctx.closePath();
     ctx.fill();
+
+    // Warm golden backlight catching the inner pointed intrados of the sanctuary arch
+    ctx.strokeStyle = hexAlpha("#FEF3C7", 0.56 + lightCue * 0.24);
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - 132, hy + 8);
+    ctx.lineTo(cx - 132, hy - 128);
+    ctx.quadraticCurveTo(cx - 128, hy - 208, cx, hy - 248);
+    ctx.quadraticCurveTo(cx + 128, hy - 208, cx + 132, hy - 128);
+    ctx.lineTo(cx + 132, hy + 8);
     ctx.stroke();
 
-    // 6-layer Gaussian-feathered courtyard light spill + luminous archway threshold pool (ZERO hard trapezoid edges!)
+    // Subtle stone base plinth blocks anchoring left/right archway piers
+    for (const side of [-1, 1] as const) {
+      const px = cx + side * 159;
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(px - 34, hy - 8, 68, 20);
+      ctx.strokeStyle = hexAlpha(pal.accentPrimary, 0.28);
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(px - 34, hy - 8, 68, 20);
+    }
+
+    // 12-layer Gaussian-feathered courtyard light spill + luminous archway threshold pool (ZERO hard trapezoid edges!)
     ctx.save();
     ctx.globalCompositeOperation = "screen";
-    const pathLayers = 6;
+    const pathLayers = 12;
     for (let li = 0; li < pathLayers; li++) {
       const f = li / (pathLayers - 1);
-      const topHalf = 118 - f * 48;
-      const botHalf = 320 - f * 125;
-      const botY = H - 140 - f * 60;
-      const peakA = (0.045 + f * 0.055) * (1 + lightCue * 0.55);
+      const topHalf = 132 - f * 64;
+      const botHalf = 360 - f * 170;
+      const botY = H - 120 - f * 70;
+      const peakA = (0.024 + f * 0.032) * (1 + lightCue * 0.55);
       const pathG = ctx.createLinearGradient(0, hy, 0, botY);
       pathG.addColorStop(0, hexAlpha(pal.accentWarm, peakA));
       pathG.addColorStop(0.52, hexAlpha(pal.accentPrimary, peakA * 0.44));
@@ -3599,13 +4354,13 @@ function renderRemainingWorlds(
     ctx.save();
     ctx.translate(cx, hy + 46);
     ctx.scale(1, 0.28);
-    const archPool = ctx.createRadialGradient(0, 0, 10, 0, 0, 210);
-    archPool.addColorStop(0, hexAlpha(pal.celestialCore, 0.26 + lightCue * 0.14));
-    archPool.addColorStop(0.55, hexAlpha(pal.accentWarm, 0.11));
+    const archPool = ctx.createRadialGradient(0, 0, 10, 0, 0, 230);
+    archPool.addColorStop(0, hexAlpha(pal.celestialCore, 0.30 + lightCue * 0.14));
+    archPool.addColorStop(0.55, hexAlpha(pal.accentWarm, 0.12));
     archPool.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = archPool;
     ctx.beginPath();
-    ctx.arc(0, 0, 210, 0, Math.PI * 2);
+    ctx.arc(0, 0, 230, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
     ctx.restore();
@@ -4311,10 +5066,10 @@ function drawChasmCliffsStage(ctx: any, cx: number, groundY: number, tSec = 0) {
   }
   ctx.restore();
 
-  // 2. Jagged, layered canyon cliff faces on left & right with warm spotlight rim edges
+  // 2. Sculpted Multi-Strata Basalt Canyon Cliff Faces with recessed rocky buttresses & warm spotlight rim edges
   const leftCliffG = ctx.createLinearGradient(0, groundY - 30, cx - 175, H);
-  leftCliffG.addColorStop(0, "#1B2233");
-  leftCliffG.addColorStop(0.28, "#0F131E");
+  leftCliffG.addColorStop(0, "#212B40");
+  leftCliffG.addColorStop(0.28, "#111725");
   leftCliffG.addColorStop(1, "#05070C");
   ctx.fillStyle = leftCliffG;
   ctx.beginPath();
@@ -4331,9 +5086,23 @@ function drawChasmCliffsStage(ctx: any, cx: number, groundY: number, tSec = 0) {
   ctx.closePath();
   ctx.fill();
 
+  // Internal chiseled basalt rock facets on left canyon wall
+  ctx.fillStyle = "rgba(6, 9, 17, 0.56)";
+  ctx.beginPath();
+  ctx.moveTo(cx - 196, groundY - 10);
+  ctx.lineTo(cx - 264, groundY + 58);
+  ctx.lineTo(cx - 226, groundY + 148);
+  ctx.lineTo(cx - 295, groundY + 285);
+  ctx.lineTo(cx - 236, groundY + 320);
+  ctx.lineTo(cx - 192, groundY + 175);
+  ctx.lineTo(cx - 214, groundY + 95);
+  ctx.lineTo(cx - 186, groundY + 26);
+  ctx.closePath();
+  ctx.fill();
+
   const rightCliffG = ctx.createLinearGradient(W, groundY - 30, cx + 175, H);
-  rightCliffG.addColorStop(0, "#1B2233");
-  rightCliffG.addColorStop(0.28, "#0F131E");
+  rightCliffG.addColorStop(0, "#212B40");
+  rightCliffG.addColorStop(0.28, "#111725");
   rightCliffG.addColorStop(1, "#05070C");
   ctx.fillStyle = rightCliffG;
   ctx.beginPath();
@@ -4350,13 +5119,43 @@ function drawChasmCliffsStage(ctx: any, cx: number, groundY: number, tSec = 0) {
   ctx.closePath();
   ctx.fill();
 
+  // Internal chiseled basalt rock facets on right canyon wall
+  ctx.fillStyle = "rgba(6, 9, 17, 0.56)";
+  ctx.beginPath();
+  ctx.moveTo(cx + 196, groundY - 10);
+  ctx.lineTo(cx + 268, groundY + 62);
+  ctx.lineTo(cx + 230, groundY + 154);
+  ctx.lineTo(cx + 298, groundY + 295);
+  ctx.lineTo(cx + 238, groundY + 340);
+  ctx.lineTo(cx + 195, groundY + 190);
+  ctx.lineTo(cx + 218, groundY + 105);
+  ctx.lineTo(cx + 188, groundY + 30);
+  ctx.closePath();
+  ctx.fill();
+
+  // Soft warm golden light bounce illuminating inner chasm cliff shelves directly under the bridge of light
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (const side of [-1, 1] as const) {
+    const bx = cx + side * 204;
+    const bg = ctx.createRadialGradient(bx, groundY + 18, 6, bx, groundY + 48, 125);
+    bg.addColorStop(0, "rgba(255, 238, 182, 0.24)");
+    bg.addColorStop(0.55, "rgba(232, 184, 78, 0.08)");
+    bg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(bx, groundY + 48, 125, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
   // Warm rim-light highlights along top cliff ledges catching the bridge & overhead spotlight
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   const rimL = ctx.createLinearGradient(0, groundY - 20, cx - 185, groundY + 95);
   rimL.addColorStop(0, "rgba(245, 212, 134, 0.04)");
-  rimL.addColorStop(0.65, "rgba(255, 236, 178, 0.34)");
+  rimL.addColorStop(0.65, "rgba(255, 236, 178, 0.42)");
   rimL.addColorStop(1, "rgba(245, 212, 134, 0.06)");
   ctx.strokeStyle = rimL;
   ctx.lineWidth = 2.6;
@@ -4370,7 +5169,7 @@ function drawChasmCliffsStage(ctx: any, cx: number, groundY: number, tSec = 0) {
 
   const rimR = ctx.createLinearGradient(W, groundY - 20, cx + 185, groundY + 95);
   rimR.addColorStop(0, "rgba(245, 212, 134, 0.05)");
-  rimR.addColorStop(0.65, "rgba(255, 240, 188, 0.44)");
+  rimR.addColorStop(0.65, "rgba(255, 240, 188, 0.50)");
   rimR.addColorStop(1, "rgba(245, 212, 134, 0.08)");
   ctx.strokeStyle = rimR;
   ctx.lineWidth = 2.8;

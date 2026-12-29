@@ -119,16 +119,23 @@ export function applyLightingMoodGrade(
       }
     }
 
-    // 3) Subtle horizon atmospheric fog band for 3D depth separation
+    // 3) Soft elliptical horizon atmospheric mist (never cuts a hard uniform stripe across foreground props!)
     ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 0.85;
-    const fogY = H * (0.58 + (seeded01(architectureSeed, 3) - 0.5) * 0.06);
-    const fogGrad = ctx.createLinearGradient(0, fogY - 140, 0, fogY + 180);
-    fogGrad.addColorStop(0, "rgba(0,0,0,0)");
-    fogGrad.addColorStop(0.5, grade.fogColor);
+    ctx.globalAlpha = 0.52;
+    const fogY = H * (0.61 + (seeded01(architectureSeed, 3) - 0.5) * 0.05);
+    ctx.save();
+    ctx.translate(W * 0.5, fogY);
+    ctx.scale(1.0, 0.24);
+    const fogR = W * 0.78;
+    const fogGrad = ctx.createRadialGradient(0, 0, fogR * 0.1, 0, 0, fogR);
+    fogGrad.addColorStop(0, grade.fogColor);
+    fogGrad.addColorStop(0.6, grade.fogColor);
     fogGrad.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = fogGrad;
-    ctx.fillRect(0, fogY - 140, W, 320);
+    ctx.beginPath();
+    ctx.arc(0, 0, fogR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   } finally {
     ctx.restore();
   }
@@ -303,20 +310,18 @@ export function drawForegroundDepthLayer(
       drawBranch(0.95, 0.12, accent, -2.5);
       ctx.restore();
     } else if (layerId === "stone_arch_edge") {
-      // Soft out-of-focus foreground arch pillar framing left & top edges with warm stone rim whisper
-      for (const pass of [
-        { pad: 18, a: 0.14 },
-        { pad: 8, a: 0.22 },
-        { pad: 0, a: 0.38 },
-      ]) {
-        ctx.globalAlpha = pass.a;
+      // Smooth 6-pass shallow-DOF foreground arch pillar framing left & top edges (zero hard vertical seam!)
+      for (let pi = 0; pi < 6; pi++) {
+        const f = pi / 5;
+        const pad = (1 - f) * 52;
+        ctx.globalAlpha = 0.045 + f * 0.065;
         ctx.fillStyle = darkTint;
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.lineTo(W, 0);
-        ctx.lineTo(W, H * 0.08 + pass.pad);
-        ctx.quadraticCurveTo(W * 0.5, H * 0.02 + pass.pad, 72 + pass.pad, H * 0.24);
-        ctx.lineTo(54 + pass.pad, H);
+        ctx.lineTo(W, H * 0.06 + pad);
+        ctx.quadraticCurveTo(W * 0.5, H * 0.015 + pad, 42 + pad, H * 0.22);
+        ctx.lineTo(28 + pad, H);
         ctx.lineTo(0, H);
         ctx.closePath();
         ctx.fill();
@@ -410,22 +415,39 @@ export function drawForegroundDepthLayer(
         ctx.stroke();
       }
     } else if (layerId === "doorway_frame_edge") {
-      // Subtle foreground doorway vertical frame edge for voyeuristic cinema depth
-      ctx.globalAlpha = 0.38;
-      ctx.fillStyle = darkTint;
-      ctx.fillRect(0, 0, 56, H);
-      ctx.fillRect(0, 0, W, 32);
+      // Soft 35mm shallow-DOF foreground doorway frame edge (zero harsh hard-edge vertical seam!)
+      const leftGrad = ctx.createLinearGradient(0, 0, 108, 0);
+      leftGrad.addColorStop(0, darkTint);
+      leftGrad.addColorStop(0.32, darkTint);
+      leftGrad.addColorStop(0.7, "rgba(6, 10, 18, 0.14)");
+      leftGrad.addColorStop(1, "rgba(6, 10, 18, 0)");
+      ctx.globalAlpha = 0.48;
+      ctx.fillStyle = leftGrad;
+      ctx.fillRect(0, 0, 108, H);
+
+      const topGrad = ctx.createLinearGradient(0, 0, 0, 74);
+      topGrad.addColorStop(0, darkTint);
+      topGrad.addColorStop(0.42, "rgba(6, 10, 18, 0.18)");
+      topGrad.addColorStop(1, "rgba(6, 10, 18, 0)");
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, W, 74);
     } else if (layerId === "car_window_frame") {
-      // Angled car A-pillar silhouette on left edge for roadtrip/commute shots
-      ctx.globalAlpha = 0.44;
-      ctx.fillStyle = "#161B24";
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(135, 0);
-      ctx.lineTo(52, H * 0.62);
-      ctx.lineTo(0, H * 0.62);
-      ctx.closePath();
-      ctx.fill();
+      // Multi-pass defocused car A-pillar silhouette on left edge for roadtrip/commute shots
+      for (const pass of [
+        { pad: 22, a: 0.10 },
+        { pad: 10, a: 0.18 },
+        { pad: 0, a: 0.34 },
+      ]) {
+        ctx.globalAlpha = pass.a;
+        ctx.fillStyle = "#121722";
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(132 + pass.pad, 0);
+        ctx.lineTo(52 + pass.pad, H * 0.62);
+        ctx.lineTo(0, H * 0.62 + pass.pad * 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
     } else if (layerId === "mashrabiya_corner_shadow") {
       // Out-of-focus carved wooden mashrabiya geometric lattice corner vignette (2-pass DOF softness)
       const drift = Math.sin(tSec * 0.85 + seed) * 8;

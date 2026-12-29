@@ -516,14 +516,15 @@ export function drawWorldHourglassSanctuary(
   ctx.fillRect(winCx - 360, 500, 720, 1020);
 
   helpers.drawStarfield(ctx, tSec, 1040, 0.72, cam.parallaxNormX * 14);
+  // Position crescent cleanly in the upper-right arch sky well above the hourglass top bar (topCapY=735)
   helpers.drawCrescentMoon(
     ctx,
-    winCx - 102,
-    646,
+    winCx + 68,
+    644,
     25,
     "#F8DC88",
-    "#0E1F3A",
-    0.34,
+    "#0B1830",
+    -0.25,
   );
 
   // Distant silhouettes of mosque dome & minaret framed through window
