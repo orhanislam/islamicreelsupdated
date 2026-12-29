@@ -31,6 +31,8 @@ export type NoorTransitionKind =
   | "calligraphy_sweep_reveal"
   | "mashrabiya_light_veil_reveal"
   | "astrolabe_arc_iris_dissolve"
+  | "mashrabiya_star_bloom"
+  | "sanctuary_gate_part"
   | "muqarnas_lantern_iris"
   | "silk_dawn_ribbon_wipe";
 
@@ -44,7 +46,12 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "mashrabiya_light_veil_reveal" || kind === "astrolabe_arc_iris_dissolve") {
+  if (
+    kind === "mashrabiya_light_veil_reveal" ||
+    kind === "astrolabe_arc_iris_dissolve" ||
+    kind === "mashrabiya_star_bloom" ||
+    kind === "sanctuary_gate_part"
+  ) {
     base = 0.60; // 36 intermediate frames @ 60fps for Pass 10 mashrabiya light veil & astrolabe iris dissolves
   } else if (
     kind === "qandil_halo_dissolve" ||
@@ -148,7 +155,7 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_mountain_fajr_sunrise" ||
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
-    return activeBeat.shotIndex % 2 === 0 ? "silk_dawn_ribbon_wipe" : "dawn_horizon_curtain";
+    return "dawn_horizon_curtain";
   }
 
   if (activeBeat.sceneId === "scene_reading_book_sanctuary") {
@@ -964,6 +971,112 @@ export function renderShotTransition(params: {
       rg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = rg;
       ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "mashrabiya_star_bloom") {
+    const pulse = smoothBell(u);
+    const crossEase = smootherstep01(u);
+    if (crossEase > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = crossEase;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004) {
+      const cx = W * 0.5;
+      const cy = H * 0.48;
+      const r = 120 + crossEase * 480;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Subtle geometric 8-point mashrabiya golden lattice star shimmer
+      ctx.strokeStyle = hexAlpha("#FFF0B8", pulse * 0.36);
+      ctx.lineWidth = 4;
+      for (let layer = 0; layer < 2; layer++) {
+        const rot = layer * (Math.PI / 8) + crossEase * 0.22 * (layer === 0 ? 1 : -1);
+        const lr = r * (0.76 + layer * 0.24);
+        ctx.beginPath();
+        for (let i = 0; i <= 16; i++) {
+          const ang = rot + (i / 16) * Math.PI * 2;
+          const rad = i % 2 === 0 ? lr : lr * 0.72;
+          const px = cx + Math.cos(ang) * rad;
+          const py = cy + Math.sin(ang) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+      const rg = ctx.createRadialGradient(cx, cy, 10, cx, cy, r * 1.15);
+      rg.addColorStop(0, hexAlpha("#FFF6D2", pulse * 0.24));
+      rg.addColorStop(0.6, hexAlpha("#F5C76B", pulse * 0.12));
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "sanctuary_gate_part") {
+    const pulse = smoothBell(u);
+    const openEase = smootherstep01(u);
+    const featherW = 72;
+    const halfSpan = openEase * (W * 0.5 + featherW);
+
+    if (openEase > 0.0005) {
+      const solidHalf = Math.max(0, halfSpan - featherW);
+      if (solidHalf > 0.5) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(W * 0.5 - solidHalf, 0, solidHalf * 2, H);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+
+      // 18-band C2-feathered twin vertical sanctuary gate doors parting symmetrically
+      const stripCount = 18;
+      const stripW = featherW / stripCount;
+      for (const side of [-1, 1]) {
+        for (let si = 0; si < stripCount; si++) {
+          const frac = (si + 0.5) / stripCount;
+          const stripAlpha = smootherstep01(1 - frac);
+          const innerX = W * 0.5 + side * (solidHalf + si * stripW);
+          const x0 = side > 0 ? innerX : innerX - stripW - 0.8;
+          ctx.save();
+          ctx.globalAlpha = stripAlpha;
+          ctx.beginPath();
+          ctx.rect(x0, 0, stripW + 0.8, H);
+          ctx.clip();
+          ctx.drawImage(offCanvas, 0, 0);
+          ctx.restore();
+        }
+      }
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (const side of [-1, 1]) {
+        const edgeX = W * 0.5 + side * Math.min(W * 0.5, halfSpan);
+        const lg = ctx.createLinearGradient(edgeX - 88, 0, edgeX + 88, 0);
+        lg.addColorStop(0, "rgba(255, 232, 152, 0)");
+        lg.addColorStop(0.5, hexAlpha("#FFF6D2", pulse * 0.40));
+        lg.addColorStop(1, "rgba(255, 232, 152, 0)");
+        ctx.fillStyle = lg;
+        ctx.fillRect(edgeX - 88, 0, 176, H);
+      }
       ctx.restore();
     }
 

@@ -463,23 +463,29 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             boxShadow: `0 0 12px ${palette.accentGlow}`,
           }}
         >
-          {videoProg > 0.01 && videoProg < 0.995 && (
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                right: -4,
-                top: "50%",
-                width: 10,
-                height: 10,
-                borderRadius: 999,
-                transform: "translateY(-50%)",
-                background: "#FFFBE6",
-                boxShadow: `0 0 12px ${palette.accent}, 0 0 22px ${palette.accentGlow}`,
-                opacity: 0.78 + 0.22 * Math.sin((globalFrame / Math.max(1, fps)) * 5.2),
-              }}
-            />
-          )}
+          {(() => {
+            const fadeIn = Math.max(0, Math.min(1, videoProg / 0.03));
+            const fadeOutSpark = Math.max(0, Math.min(1, (1 - videoProg) / 0.03));
+            const sIn = fadeIn * fadeIn * fadeIn * (fadeIn * (fadeIn * 6 - 15) + 10);
+            const sOut = fadeOutSpark * fadeOutSpark * fadeOutSpark * (fadeOutSpark * (fadeOutSpark * 6 - 15) + 10);
+            const sparkAlpha = sIn * sOut;
+            return sparkAlpha > 0.004 ? (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  right: -4,
+                  top: -2.5,
+                  width: 10,
+                  height: 10,
+                  borderRadius: 999,
+                  background: "#FFFBE6",
+                  opacity: sparkAlpha,
+                  boxShadow: `0 0 12px ${palette.accent}, 0 0 22px ${palette.accentGlow}`,
+                }}
+              />
+            ) : null;
+          })()}
         </div>
       </div>
       <div

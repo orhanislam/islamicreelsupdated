@@ -70,6 +70,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "light_tiered_courtyard_lanterns",
   "unseal_covenant_parchment",
   "rinse_fountain_serenity",
+  "pour_healing_honey_vessel",
+  "plant_staff_against_gale",
+  "serve_dates_brass_platter",
+  "align_qibla_stone_dial",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

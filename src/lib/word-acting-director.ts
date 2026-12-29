@@ -44,6 +44,9 @@ export type ActorBeatKind =
   | "fold_sajjadah_shukr_act"
   | "kindle_oud_mabkhara_act"
   | "scoop_fountain_water_act"
+  | "pour_healing_honey"
+  | "serve_sunnah_dates"
+  | "align_qibla_dial"
   | "place_mushaf_rahle"
   | "draw_well_water"
   | "pass_lantern_brother";
@@ -76,6 +79,9 @@ export type StageEventKind =
   | "sajjadah_shukr_halo"
   | "oud_incense_gold_plumes"
   | "fountain_crystal_ripples"
+  | "honey_barakah_ribbon"
+  | "hospitality_hearth_glow"
+  | "qibla_meridian_beam"
   | "rahle_noor_pillars"
   | "wellspring_aqua_caustics"
   | "brotherhood_lantern_bridge";
@@ -340,6 +346,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(шадраван|фонтан|изплак|кристалн|бистр)/iu,
     actorKind: "scoop_fountain_water_act",
     stageKind: "fountain_crystal_ripples",
+    priority: 10,
+  },
+  {
+    re: /^(мед|изцел|лечеб|шифа|сладк)/iu,
+    actorKind: "pour_healing_honey",
+    stageKind: "honey_barakah_ribbon",
+    priority: 10,
+  },
+  {
+    re: /^(гост|гостоприем|фурм|почерп|щедр)/iu,
+    actorKind: "serve_sunnah_dates",
+    stageKind: "hospitality_hearth_glow",
+    priority: 10,
+  },
+  {
+    re: /^(кибл|посок|компас|насоч|ориент)/iu,
+    actorKind: "align_qibla_dial",
+    stageKind: "qibla_meridian_beam",
     priority: 10,
   },
   {
