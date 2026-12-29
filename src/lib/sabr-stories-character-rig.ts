@@ -81,7 +81,11 @@ export type ActorChoreographyId =
   | "offer_sadaqah_generosity"
   | "knock_mercy_door_open"
   | "calm_anger_sit_sakina"
-  | "ascend_steps_to_light";
+  | "ascend_steps_to_light"
+  | "plant_olive_nurture"
+  | "unroll_mushaf_sanctuary"
+  | "two_brothers_lift_burden"
+  | "step_onto_prayer_mat_qiyam";
 
 export interface ComputedActorInstance {
   id: string;
@@ -1375,6 +1379,115 @@ export function computeChoreographySkeletons(
     ];
   }
 
+  // 7b. Two brothers sharing & lifting a heavy burden into upright brotherhood relief
+  if (choreography === "two_brothers_lift_burden") {
+    const effScale = scale * 1.12;
+    const burdenedStoop: PoseRig = {
+      ...POSE_STAND_IDLE,
+      pelvisDrop: 14,
+      torsoLean: 0.34,
+      headTilt: 0.28,
+      lShoulder: 0.42,
+      lElbow: 0.88,
+      rShoulder: 0.48,
+      rElbow: 0.84,
+    };
+    const sharedLiftMid: PoseRig = {
+      ...POSE_STAND_IDLE,
+      pelvisDrop: 6,
+      torsoLean: 0.14,
+      headTilt: 0.06,
+      lShoulder: 0.56,
+      lElbow: 0.62,
+      rShoulder: 0.64,
+      rElbow: 0.58,
+      breath: 1.4,
+    };
+    const uprightRelief: PoseRig = {
+      ...POSE_HEART_HANDS,
+      pelvisDrop: 0,
+      torsoLean: -0.02,
+      headTilt: -0.10,
+      breath: 2.0,
+    };
+    const rigA = addIdleLife(
+      sampleOverlapPose(
+        [
+          { p: 0.0, pose: burdenedStoop },
+          { p: 0.34, pose: burdenedStoop },
+          { p: 0.66, pose: sharedLiftMid },
+          { p: 0.88, pose: uprightRelief, hold: true },
+          { p: 1.0, pose: uprightRelief },
+        ],
+        p,
+        { armLag: 0.022, headLag: 0.028, robeLag: 0.038 },
+      ),
+      tSec,
+      0.86,
+    );
+
+    const helperLoco = sampleLocomotion(
+      [
+        { p: 0.0, x: cx + 154 },
+        { p: 0.44, x: cx + 78 },
+        { p: 1.0, x: cx + 78 },
+      ],
+      p,
+      shotDurSec,
+      effScale,
+      -1,
+    );
+    const reachSteady: PoseRig = {
+      ...POSE_GIVE_HANDOFF,
+      pelvisDrop: 8,
+      torsoLean: 0.22,
+      headTilt: 0.12,
+      lShoulder: 0.72,
+      lElbow: 0.44,
+      rShoulder: 0.94,
+      rElbow: 0.34,
+    };
+    const helperBase = sampleOverlapPose(
+      [
+        { p: 0.0, pose: POSE_STAND_IDLE },
+        { p: 0.40, pose: POSE_STAND_IDLE },
+        { p: 0.56, pose: reachSteady },
+        { p: 0.74, pose: sharedLiftMid },
+        { p: 0.90, pose: uprightRelief, hold: true },
+        { p: 1.0, pose: uprightRelief },
+      ],
+      p,
+      { armLag: 0.020, headLag: 0.026, robeLag: 0.036 },
+    );
+    const helperBlended = plantWalkFeet(
+      addIdleLife(blendLocomotion(helperBase, helperLoco), tSec, 0.84),
+      helperLoco,
+      effScale,
+    );
+    return [
+      {
+        id: "burdened_brother",
+        x: cx - 78,
+        facing: 1,
+        foreshortenX: 1,
+        rig: rigA,
+        sk: computeSkeleton(cx - 78, groundY, effScale, 1, rigA),
+        effScale,
+        speed01: 0,
+      },
+      {
+        id: "helping_brother",
+        x: helperLoco.x,
+        facing: -1,
+        foreshortenX: 1,
+        rig: helperBlended,
+        sk: computeSkeleton(helperLoco.x, groundY, effScale, -1, helperBlended),
+        effScale,
+        speed01: helperLoco.speed01,
+      },
+    ];
+  }
+
   // 8. Remaining single-actor rich choreographies (including new `walk_across` & `stand_dua`)
   const effScale = scale * 1.14;
   let ax = cx;
@@ -2377,6 +2490,188 @@ export function computeChoreographySkeletons(
       break;
     }
 
+    case "plant_olive_nurture": {
+      const kneelReach: PoseRig = {
+        ...POSE_KNEEL_TASHAAHUD,
+        pelvisDrop: 46,
+        torsoLean: 0.28,
+        headTilt: 0.26,
+        lShoulder: 0.56,
+        lElbow: 0.54,
+        rShoulder: 0.68,
+        rElbow: 0.48,
+      };
+      const pressEarth: PoseRig = {
+        ...POSE_KNEEL_TASHAAHUD,
+        pelvisDrop: 52,
+        torsoLean: 0.34,
+        headTilt: 0.32,
+        lShoulder: 0.72,
+        lElbow: 0.38,
+        rShoulder: 0.82,
+        rElbow: 0.34,
+      };
+      const cupWaterPour: PoseRig = {
+        ...POSE_KNEEL_TASHAAHUD,
+        pelvisDrop: 42,
+        torsoLean: 0.20,
+        headTilt: 0.20,
+        lShoulder: 0.48,
+        lElbow: 0.72,
+        rShoulder: 0.96,
+        rElbow: 0.42,
+        breath: 1.4,
+      };
+      const gazeSprout: PoseRig = {
+        ...POSE_KNEEL_TASHAAHUD,
+        pelvisDrop: 36,
+        torsoLean: 0.06,
+        headTilt: -0.10,
+        lShoulder: 0.26,
+        lElbow: 0.86,
+        rShoulder: 0.34,
+        rElbow: 0.84,
+        breath: 2.0,
+      };
+      rig = addIdleLife(
+        sampleOverlapPose(
+          [
+            { p: 0.0, pose: kneelReach },
+            { p: 0.28, pose: pressEarth },
+            { p: 0.60, pose: cupWaterPour },
+            { p: 0.88, pose: gazeSprout, hold: true },
+            { p: 1.0, pose: gazeSprout },
+          ],
+          p,
+          { armLag: 0.022, headLag: 0.028, robeLag: 0.042 },
+        ),
+        tSec,
+        0.86,
+      );
+      break;
+    }
+
+    case "unroll_mushaf_sanctuary": {
+      const cueBoost = clamp01(params.extraState?.cuePulse ?? 0);
+      const approachLectern: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 2,
+        torsoLean: 0.10,
+        headTilt: 0.14,
+        lShoulder: 0.32,
+        lElbow: 0.68,
+        rShoulder: 0.36,
+        rElbow: 0.66,
+      };
+      const unfurlScroll: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 6,
+        torsoLean: 0.20,
+        headTilt: 0.28,
+        lShoulder: 0.72,
+        lElbow: 0.46,
+        rShoulder: 0.82,
+        rElbow: 0.42,
+      };
+      const tadabburRead: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4,
+        torsoLean: 0.14 + cueBoost * 0.02,
+        headTilt: 0.24,
+        lShoulder: 0.54,
+        lElbow: 0.74,
+        rShoulder: 0.62,
+        rElbow: 0.70,
+        breath: 1.6,
+      };
+      const heartReflect: PoseRig = {
+        ...POSE_HEART_HANDS,
+        pelvisDrop: 1,
+        torsoLean: -0.02,
+        headTilt: -0.14,
+        breath: 2.1,
+      };
+      rig = addIdleLife(
+        sampleOverlapPose(
+          [
+            { p: 0.0, pose: approachLectern },
+            { p: 0.26, pose: unfurlScroll },
+            { p: 0.58, pose: tadabburRead },
+            { p: 0.86, pose: heartReflect, hold: true },
+            { p: 1.0, pose: heartReflect },
+          ],
+          p,
+          { armLag: 0.022, headLag: 0.028, robeLag: 0.040 },
+        ),
+        tSec,
+        0.90,
+      );
+      break;
+    }
+
+    case "step_onto_prayer_mat_qiyam": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 92 },
+          { p: 0.46, x: cx },
+          { p: 1.0, x: cx },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const takbirLift: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 1,
+        torsoLean: 0.02,
+        headTilt: 0.10,
+        lShoulder: 0.62,
+        lElbow: 1.12,
+        rShoulder: 0.68,
+        rElbow: 1.14,
+      };
+      const qiyamFolded: PoseRig = {
+        ...POSE_HEART_HANDS,
+        pelvisDrop: 0,
+        torsoLean: 0.04,
+        headTilt: 0.16,
+        lShoulder: 0.24,
+        lElbow: 1.16,
+        rShoulder: 0.28,
+        rElbow: 1.18,
+        breath: 1.9,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: POSE_STAND_IDLE },
+          { p: 0.44, pose: POSE_STAND_IDLE },
+          { p: 0.64, pose: takbirLift },
+          { p: 0.86, pose: qiyamFolded, hold: true },
+          { p: 1.0, pose: qiyamFolded },
+        ],
+        p,
+        { armLag: 0.020, headLag: 0.026, robeLag: 0.036 },
+      );
+      let blended = blendLocomotion(base, loco);
+      const qiyamW = smoothstep((p - 0.44) / 0.16);
+      if (qiyamW > 0.001) {
+        blended = {
+          ...blended,
+          headTilt: lerp(blended.headTilt, base.headTilt, qiyamW),
+          lShoulder: lerp(blended.lShoulder, base.lShoulder, qiyamW),
+          lElbow: lerp(blended.lElbow, base.lElbow, qiyamW),
+          rShoulder: lerp(blended.rShoulder, base.rShoulder, qiyamW),
+          rElbow: lerp(blended.rElbow, base.rElbow, qiyamW),
+        };
+      }
+      rig = addIdleLife(blended, tSec, 0.88);
+      break;
+    }
+
     case "stand_gaze_spotlight":
     default: {
       const arrivePoise: PoseRig = {
@@ -2579,6 +2874,65 @@ export function renderSabrSafiChoreography(params: {
     };
     drawSabrFloorReflection(ctx, groundY, (rCtx) => drawPair(true, rCtx || ctx), 0.22);
     drawPair(false, ctx);
+    return;
+  }
+
+  if (choreography === "two_brothers_lift_burden" && instances.length >= 2) {
+    const lift01 = smoothstep(clamp01((p - 0.36) / 0.44));
+    const relief01 = smoothstep(clamp01((p - 0.66) / 0.30));
+    const midX = (instances[0].x + instances[1].x) * 0.5;
+    const midY = (instances[0].sk.chest.y + instances[1].sk.chest.y) * 0.5;
+    const drawPair = (isRef: boolean, c: any = ctx) => {
+      for (let i = 0; i < instances.length; i++) {
+        const actorInst = instances[i];
+        drawSabrMinimalistFigure(c, {
+          sk: actorInst.sk,
+          rig: actorInst.rig,
+          groundY,
+          scale: actorInst.effScale,
+          facing: actorInst.facing,
+          foreshortenX: actorInst.foreshortenX,
+          variant: skin === "sabr_ivory_glow" ? "sabr_ivory_glow" : "sabr_rim_lit",
+          rimColor,
+          wearRobe: actorInst.wearRobe,
+          lightDirX: i === 0 ? 1 : -1,
+          isReflection: isRef,
+        });
+      }
+    };
+    drawSabrFloorReflection(ctx, groundY, (rCtx) => drawPair(true, rCtx || ctx), 0.24);
+    drawPair(false, ctx);
+
+    // Heavy stone burden lifting & dissolving between both brothers into golden brotherhood relief
+    const stoneAlpha = 1 - smoothstep(clamp01((p - 0.56) / 0.24));
+    if (stoneAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = stoneAlpha;
+      const stoneY = groundY - 54 - lift01 * 56;
+      const sg = ctx.createRadialGradient(midX - 6, stoneY - 6, 4, midX, stoneY, 34);
+      sg.addColorStop(0, "#64748B");
+      sg.addColorStop(0.55, "#334155");
+      sg.addColorStop(1, "#0F172A");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(midX, stoneY, 34, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (relief01 > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const gr = 104 + relief01 * 86;
+      const bg = ctx.createRadialGradient(midX, midY - 12, 6, midX, midY - 12, gr);
+      bg.addColorStop(0, `rgba(255, 246, 204, ${(0.48 * relief01).toFixed(3)})`);
+      bg.addColorStop(0.55, `rgba(245, 198, 84, ${(0.18 * relief01).toFixed(3)})`);
+      bg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(midX, midY - 12, gr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     return;
   }
 
@@ -3243,6 +3597,157 @@ export function renderSabrSafiChoreography(params: {
       ctx.fillStyle = sg;
       ctx.beginPath();
       ctx.arc(inst.sk.head.x, inst.sk.head.y - 36, 138 * summitGlow, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "plant_olive_nurture") {
+    const sprout01 = smoothstep(clamp01((p - 0.34) / 0.50));
+    const sx = inst.x + 68 * inst.facing;
+    const sy = groundY - 2;
+    ctx.save();
+    // Sculpted earth mound grounded cleanly on groundY
+    ctx.fillStyle = "#3E2C1E";
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 34, 9, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    // Growing olive sapling stem & emerald leaves
+    const stemH = 22 + sprout01 * 56;
+    ctx.strokeStyle = "#8B6F4E";
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 4);
+    ctx.quadraticCurveTo(sx + 5 * inst.facing, sy - stemH * 0.5, sx, sy - stemH);
+    ctx.stroke();
+    const leafPairs = 3;
+    for (let li = 0; li < leafPairs; li++) {
+      const ly = sy - stemH * (0.42 + li * 0.24);
+      const ls = (7 + sprout01 * 9) * (1 - li * 0.14);
+      for (const side of [-1, 1] as const) {
+        ctx.fillStyle = side > 0 ? "#4ADE80" : "#22C55E";
+        ctx.beginPath();
+        ctx.ellipse(sx + side * ls * 0.72, ly, ls * 0.72, ls * 0.32, side * -0.45, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Soft emerald-gold barakah growth aura
+    if (sprout01 > 0.04) {
+      ctx.globalCompositeOperation = "screen";
+      const gr = 56 + sprout01 * 62;
+      const gg = ctx.createRadialGradient(sx, sy - stemH * 0.7, 4, sx, sy - stemH * 0.7, gr);
+      gg.addColorStop(0, `rgba(217, 249, 157, ${(0.36 * sprout01).toFixed(3)})`);
+      gg.addColorStop(0.55, `rgba(74, 222, 128, ${(0.14 * sprout01).toFixed(3)})`);
+      gg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = gg;
+      ctx.beginPath();
+      ctx.arc(sx, sy - stemH * 0.7, gr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "unroll_mushaf_sanctuary") {
+    const readGlow = smoothstep(clamp01((p - 0.22) / 0.42));
+    const rx = inst.x + 62 * inst.facing;
+    const ry = groundY - 88;
+    ctx.save();
+    // Carved wooden rahle stand
+    ctx.strokeStyle = "#C99A4E";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(rx - 22, groundY - 2);
+    ctx.lineTo(rx + 18, ry - 4);
+    ctx.moveTo(rx + 22, groundY - 2);
+    ctx.lineTo(rx - 18, ry - 4);
+    ctx.stroke();
+    // Unrolled illuminated manuscript pages
+    const spread = 16 + readGlow * 22;
+    ctx.fillStyle = "#FEF7DC";
+    ctx.strokeStyle = "#D4A146";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(rx - spread, ry - 8);
+    ctx.quadraticCurveTo(rx, ry - 2, rx + spread, ry - 8);
+    ctx.lineTo(rx + spread, ry + 4);
+    ctx.quadraticCurveTo(rx, ry + 10, rx - spread, ry + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Ascending warm golden reading light cone
+    if (readGlow > 0.02) {
+      ctx.globalCompositeOperation = "screen";
+      const rg = ctx.createRadialGradient(rx, ry - 18, 4, rx, ry - 18, 76 + readGlow * 54);
+      rg.addColorStop(0, `rgba(255, 246, 200, ${(0.48 * readGlow).toFixed(3)})`);
+      rg.addColorStop(0.55, `rgba(245, 198, 92, ${(0.18 * readGlow).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(rx, ry - 18, 76 + readGlow * 54, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "two_brothers_lift_burden" && instances.length >= 2) {
+    const lift01 = smoothstep(clamp01((p - 0.36) / 0.44));
+    const relief01 = smoothstep(clamp01((p - 0.66) / 0.30));
+    const midX = (instances[0].x + instances[1].x) * 0.5;
+    const midY = (instances[0].sk.chest.y + instances[1].sk.chest.y) * 0.5;
+    ctx.save();
+    // Heavy dark stone burden dissolving smoothly as brothers share the weight
+    const stoneAlpha = 1 - smoothstep(clamp01((p - 0.56) / 0.24));
+    if (stoneAlpha > 0.02) {
+      ctx.globalAlpha = stoneAlpha;
+      const stoneY = groundY - 48 - lift01 * 56;
+      const sg = ctx.createRadialGradient(midX - 6, stoneY - 6, 4, midX, stoneY, 32);
+      sg.addColorStop(0, "#475569");
+      sg.addColorStop(1, "#0F172A");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(midX, stoneY, 32, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Golden brotherhood aura blooming between both brothers once lifted
+    if (relief01 > 0.02) {
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "screen";
+      const gr = 92 + relief01 * 76;
+      const bg = ctx.createRadialGradient(midX, midY - 12, 6, midX, midY - 12, gr);
+      bg.addColorStop(0, `rgba(255, 246, 204, ${(0.44 * relief01).toFixed(3)})`);
+      bg.addColorStop(0.55, `rgba(245, 198, 84, ${(0.16 * relief01).toFixed(3)})`);
+      bg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(midX, midY - 12, gr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "step_onto_prayer_mat_qiyam") {
+    const qiyamGlow = smoothstep(clamp01((p - 0.46) / 0.40));
+    ctx.save();
+    // Woven emerald-gold prayer mat grounded cleanly at cx on groundY
+    ctx.fillStyle = "#14532D";
+    ctx.strokeStyle = "#EAB308";
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(cx, groundY + 2, 86, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Soft ascending sanctuary skylight halo around Qiyam posture
+    if (qiyamGlow > 0.02) {
+      ctx.globalCompositeOperation = "screen";
+      const gr = 88 + qiyamGlow * 68;
+      const qg = ctx.createRadialGradient(inst.sk.chest.x, inst.sk.chest.y - 24, 6, inst.sk.chest.x, inst.sk.chest.y - 24, gr);
+      qg.addColorStop(0, `rgba(255, 248, 212, ${(0.38 * qiyamGlow).toFixed(3)})`);
+      qg.addColorStop(0.55, `rgba(245, 198, 92, ${(0.14 * qiyamGlow).toFixed(3)})`);
+      qg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = qg;
+      ctx.beginPath();
+      ctx.arc(inst.sk.chest.x, inst.sk.chest.y - 24, gr, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

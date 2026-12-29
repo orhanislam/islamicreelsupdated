@@ -38,6 +38,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "open_lattice_to_dawn",
   "pour_hospitality_ewer",
   "walk_and_unlock_arch",
+  "plant_olive_nurture",
+  "unroll_mushaf_sanctuary",
+  "two_brothers_lift_burden",
+  "step_onto_prayer_mat_qiyam",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

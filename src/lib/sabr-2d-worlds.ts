@@ -186,20 +186,20 @@ const CLOCK_CX = 825;
 const CLOCK_CY = 760;
 const CLOCK_RADIUS = 118;
 
-const TRANSITION_SEC = 0.36;
+const TRANSITION_SEC = 0.42;
 
 export function resolveTransitionDurationSec(
   transition: Sabr2DTransition,
   beatDurationSec: number,
 ): number {
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
-  let base = TRANSITION_SEC; // 0.36s = 22 intermediate transition frames @ 60fps
+  let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (transition === "dip_black") {
-    base = 0.35; // 21 intermediate frames @ 60fps, exact velvet iris midpoint at 0.175s
+    base = 0.38; // 23 intermediate frames @ 60fps, exact velvet iris midpoint at 0.19s
   } else if (transition === "whip_slide") {
-    base = 0.28; // 17 intermediate frames @ 60fps for brisk kinetic whip
+    base = 0.30; // 18 intermediate frames @ 60fps for brisk kinetic whip
   }
-  return Math.min(base, Math.max(0.16, safeDur * 0.24));
+  return Math.min(base, Math.max(0.16, safeDur * 0.26));
 }
 
 const FONT_CONDENSED = '"Oswald", "SalafiDisplay", "DejaVu Sans", sans-serif';
@@ -5373,6 +5373,18 @@ export function renderSabr2DWorldFrame(
     irisGrad.addColorStop(1, `rgba(3, 5, 10, ${edgeA.toFixed(3)})`);
     ctx.fillStyle = irisGrad;
     ctx.fillRect(0, 0, W, H);
+    // Whisper-subtle golden optical iris rim sheen during open/close wings (strictly 0 at u=0, u=0.5, u=1)
+    const rimEnv = Math.sin(clamp01(u * 2) * Math.PI) * (u < 0.5 ? 1 : 0) + Math.sin(clamp01((u - 0.5) * 2) * Math.PI) * (u >= 0.5 ? 1 : 0);
+    if (rimEnv > 0.02) {
+      ctx.globalCompositeOperation = "screen";
+      const rimR = lerp(H * 0.58, 120, dipAlpha);
+      const rg = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.max(24, rimR - 140), W * 0.5, H * 0.5, rimR + 120);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.5, `rgba(246, 206, 118, ${(rimEnv * 0.075).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+    }
     ctx.restore();
     return { beat, beatIndex, progress01 };
   }

@@ -20,7 +20,29 @@ export type NoorTransitionKind =
   | "light_match_cut"
   | "dip_to_black"
   | "push_pan"
-  | "crossfade";
+  | "crossfade"
+  | "mihrab_arch_iris"
+  | "golden_veil_dissolve";
+
+/**
+ * Resolves silky 28-32 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
+ */
+export function resolveNoorTransitionDurationSec(
+  kind: NoorTransitionKind,
+  shotDurSec: number,
+): number {
+  const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
+  let base = 0.48; // 29 intermediate frames @ 60fps
+  if (kind === "mihrab_arch_iris" || kind === "golden_veil_dissolve") {
+    base = 0.52; // 31 intermediate frames @ 60fps for majestic optical arch/veil bloom
+  } else if (kind === "light_match_cut") {
+    base = 0.50; // 30 intermediate frames @ 60fps for celestial orb bridge
+  } else if (kind === "dip_to_black") {
+    base = 0.46; // 28 intermediate frames @ 60fps
+  }
+  return Math.min(base, Math.max(0.22, safeDur * 0.28));
+}
 
 const HIGH_INTENSITY_SCENES = new Set<TikTokCinemaSceneId>([
   "scene_epic_halal_battle",
@@ -76,8 +98,20 @@ export function pickTransitionKind(
     return "dip_to_black";
   }
 
+  if (
+    activeBeat.sceneId === "scene_sanctuary_doors_opening" ||
+    activeBeat.sceneId === "scene_night_masjid_tahajjud" ||
+    activeBeat.sceneId === "sabr_grand_arch_chandeliers"
+  ) {
+    return "mihrab_arch_iris";
+  }
+
   if (prevBeat.visualFamily === activeBeat.visualFamily) {
-    return activeBeat.shotIndex % 2 === 0 ? "push_pan" : "light_wipe";
+    return activeBeat.shotIndex % 3 === 0
+      ? "golden_veil_dissolve"
+      : activeBeat.shotIndex % 2 === 0
+        ? "push_pan"
+        : "light_wipe";
   }
 
   const dx = activeBeat.lightSource.x01 - prevBeat.lightSource.x01;
@@ -86,7 +120,7 @@ export function pickTransitionKind(
     return "light_match_cut";
   }
 
-  return "light_wipe";
+  return activeBeat.shotIndex % 4 === 0 ? "mihrab_arch_iris" : "light_wipe";
 }
 
 function smootherstep01(v: number): number {
@@ -339,6 +373,111 @@ export function renderShotTransition(params: {
       ctx.fill();
     }
     ctx.restore();
+    return;
+  }
+
+  if (kind === "mihrab_arch_iris") {
+    const pulse = smoothBell(u);
+    const irisEase = 0.5 - 0.5 * Math.cos(u * Math.PI);
+    const cx = W * 0.5;
+    const cy = H * 0.52;
+    const maxScale = 1.95;
+    const sc = irisEase * maxScale;
+
+    if (sc > 0.002) {
+      const traceMihrabArch = (scaleMul: number) => {
+        const hw = W * 0.52 * scaleMul;
+        const hh = H * 0.56 * scaleMul;
+        const topY = cy - hh;
+        const botY = cy + hh;
+        const shoulderY = cy - hh * 0.22;
+        ctx.beginPath();
+        ctx.moveTo(cx - hw, botY);
+        ctx.lineTo(cx - hw, shoulderY);
+        ctx.quadraticCurveTo(cx - hw * 0.96, topY + hh * 0.24, cx, topY);
+        ctx.quadraticCurveTo(cx + hw * 0.96, topY + hh * 0.24, cx + hw, shoulderY);
+        ctx.lineTo(cx + hw, botY);
+        ctx.closePath();
+      };
+
+      // 1. Solid inner Mihrab arch reveal
+      ctx.save();
+      traceMihrabArch(sc);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+
+      // 2. 6-pass feathered outer arch dissolve ring for silky zero-aliasing edge
+      const ringPasses = 6;
+      for (let rp = 1; rp <= ringPasses; rp++) {
+        const frac = rp / ringPasses;
+        const ringScale = sc + frac * 0.14;
+        const ringAlpha = smootherstep01(1 - frac) * 0.34 * pulse;
+        if (ringAlpha < 0.005) continue;
+        ctx.save();
+        ctx.globalAlpha = ringAlpha;
+        traceMihrabArch(ringScale);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+
+      // 3. 3-pass luminous golden filigree Mihrab arch rim sheen (strictly 0 at u=0 and u=1!)
+      if (pulse > 0.004) {
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        const rimWidths = [34, 14, 4.5];
+        const rimAlphas = [0.16, 0.30, 0.62];
+        const rimCols = [
+          activeBeat.palette.accentPrimary || "#D4A146",
+          activeBeat.palette.accentWarm || "#F8DF9C",
+          "#FFFBF0",
+        ];
+        for (let r = 0; r < 3; r++) {
+          traceMihrabArch(sc);
+          ctx.strokeStyle = hexAlpha(rimCols[r], pulse * rimAlphas[r]);
+          ctx.lineWidth = rimWidths[r];
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // Ensure 100% clean identity at u -> 1
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "golden_veil_dissolve") {
+    const pulse = smoothBell(u);
+    const zoom = 1 + pulse * 0.022;
+    if (ease > 0.0005) {
+      ctx.save();
+      ctx.globalAlpha = ease;
+      ctx.translate(W * 0.5, H * 0.5);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W * 0.5, -H * 0.5);
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.003) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const veilR = 760 + pulse * 260;
+      const vg = ctx.createRadialGradient(W * 0.5, H * 0.46, 40, W * 0.5, H * 0.46, veilR);
+      vg.addColorStop(0, hexAlpha("#FFF8DC", pulse * 0.32));
+      vg.addColorStop(0.48, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.18));
+      vg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
     return;
   }
 

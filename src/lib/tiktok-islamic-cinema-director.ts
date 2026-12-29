@@ -1700,8 +1700,8 @@ function splitScenesIntoClauseBeats(
       .filter(Boolean);
 
     const targetBeatCount =
-      dur > 4.5
-        ? Math.max(2, Math.min(6, Math.round(dur / 2.6)))
+      dur > 4.2
+        ? Math.max(2, Math.min(7, Math.round(dur / 2.25)))
         : Math.max(1, Math.min(4, Math.round(dur / 3.4)));
     if (rawParts.length <= 1 || targetBeatCount <= 1) {
       out.push({
@@ -1895,29 +1895,45 @@ export function buildTikTokCinemaPlanDeterministic(params: {
       ? "none"
       : rule.actorChoreography ||
         (matched.sceneId === "scene_reading_book_sanctuary"
-          ? "sit_read_turning_pages"
+          ? /(свитък|разгъва|размисъл|тадаббур|учи.*коран|изучав)/iu.test(cl.text)
+            ? "unroll_mushaf_sanctuary"
+            : "sit_read_turning_pages"
           : matched.sceneId === "scene_epic_halal_battle"
             ? "brace_shield_against_arrows"
             : matched.sceneId === "scene_shattering_iron_chains"
               ? "strain_and_snap_chains"
               : matched.sceneId === "scene_autumn_tree_forgiving_leaves"
-                ? "catch_falling_leaves"
+                ? /(засад|фиданк|маслин|дърв.*раст|полей)/iu.test(cl.text)
+                  ? "plant_olive_nurture"
+                  : "catch_falling_leaves"
                 : matched.sceneId === "scene_mizan_scales_judgment"
                   ? "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? "walk_across"
+                    ? /(намаз|киям|постелк|молитв|застан.*пред)/iu.test(cl.text)
+                      ? "step_onto_prayer_mat_qiyam"
+                      : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
-                      ? "kneel_dua_to_sujood"
+                      ? /(прозор|капак|машраби|зора|изгрев)/iu.test(cl.text)
+                        ? "open_lattice_to_dawn"
+                        : "kneel_dua_to_sujood"
                       : matched.sceneId === "scene_lantern_dark_corridor"
-                        ? "carry_lantern_walk"
+                        ? /(ключ|отключ|праг|порта.*светлин)/iu.test(cl.text)
+                          ? "walk_and_unlock_arch"
+                          : "carry_lantern_walk"
                         : matched.sceneId === "scene_warm_home_hearth_mercy"
-                          ? /(садака|милостиня|дари|дарени|щедрост|помощ|подад)/iu.test(cl.text)
-                            ? "offer_sadaqah_generosity"
-                            : "sit_by_hearth"
+                          ? /(ибрик|замзам|налива|гостоприем|чаш.*вода|чай)/iu.test(cl.text)
+                            ? "pour_hospitality_ewer"
+                            : /(брат|помогн.*товар|облекч.*тежест|подкреп|заедно)/iu.test(cl.text)
+                              ? "two_brothers_lift_burden"
+                              : /(садака|милостиня|дари|дарени|щедрост|помощ|подад)/iu.test(cl.text)
+                                ? "offer_sadaqah_generosity"
+                                : "sit_by_hearth"
                           : matched.sceneId === "scene_compass_crossroads_path"
                             ? "turn_at_crossroads"
                             : matched.sceneId === "scene_sanctuary_doors_opening"
-                              ? "knock_mercy_door_open"
+                              ? /(ключ|отключ|прекрач)/iu.test(cl.text)
+                                ? "walk_and_unlock_arch"
+                                : "knock_mercy_door_open"
                               : matched.sceneId === "scene_mountain_fajr_sunrise"
                                 ? "ascend_steps_to_light"
                                 : matched.sceneId === "scene_serene_lake_reflection" && /(гняв|успоко|търпени|сакина|спокойстви)/iu.test(cl.text)
