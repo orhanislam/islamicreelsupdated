@@ -3758,33 +3758,48 @@ function drawForegroundCinemaFramingAndScrims(
 ) {
   const pal = beat.palette;
 
-  // Plane 6: Seamless feather-soft cinema edge vignette (ZERO hard curved seams!)
+  // Plane 6: Seamless 6-stop C2 smootherstep cinema edge vignette (ZERO Mach-band vertical stripes!)
   ctx.save();
-  const leftVig = ctx.createLinearGradient(0, 0, 125, 0);
-  leftVig.addColorStop(0, hexAlpha(pal.vignetteDark, 0.52));
-  leftVig.addColorStop(1, "rgba(0,0,0,0)");
+  const sideFeatherW = 195;
+  const sideStops: ReadonlyArray<readonly [number, number]> = [
+    [0.0, 0.44],
+    [0.18, 0.34],
+    [0.38, 0.21],
+    [0.58, 0.10],
+    [0.78, 0.032],
+    [1.0, 0.0],
+  ];
+  const leftVig = ctx.createLinearGradient(0, 0, sideFeatherW, 0);
+  for (const [pos, a] of sideStops) {
+    leftVig.addColorStop(pos, a > 0 ? hexAlpha(pal.vignetteDark, a) : "rgba(0,0,0,0)");
+  }
   ctx.fillStyle = leftVig;
-  ctx.fillRect(0, 0, 125, H);
+  ctx.fillRect(0, 0, sideFeatherW, H);
 
-  const rightVig = ctx.createLinearGradient(W, 0, W - 125, 0);
-  rightVig.addColorStop(0, hexAlpha(pal.vignetteDark, 0.52));
-  rightVig.addColorStop(1, "rgba(0,0,0,0)");
+  const rightVig = ctx.createLinearGradient(W, 0, W - sideFeatherW, 0);
+  for (const [pos, a] of sideStops) {
+    rightVig.addColorStop(pos, a > 0 ? hexAlpha(pal.vignetteDark, a) : "rgba(0,0,0,0)");
+  }
   ctx.fillStyle = rightVig;
-  ctx.fillRect(W - 125, 0, 125, H);
+  ctx.fillRect(W - sideFeatherW, 0, sideFeatherW, H);
 
-  // Top Title Readability Scrim (`y = 0..455`) & Bottom Karaoke Subtitle Scrim (`y = 1285..1920`)
-  const topScrim = ctx.createLinearGradient(0, 0, 0, 455);
-  topScrim.addColorStop(0, hexAlpha(pal.vignetteDark, 0.78));
-  topScrim.addColorStop(0.65, hexAlpha(pal.vignetteDark, 0.34));
-  topScrim.addColorStop(1, "rgba(0,0,0,0)");
+  // Top Title Readability Scrim (`y = 0..475`) with smooth C2 falloff (zero horizontal band line)
+  const topScrim = ctx.createLinearGradient(0, 0, 0, 475);
+  topScrim.addColorStop(0.0, hexAlpha(pal.vignetteDark, 0.78));
+  topScrim.addColorStop(0.28, hexAlpha(pal.vignetteDark, 0.56));
+  topScrim.addColorStop(0.56, hexAlpha(pal.vignetteDark, 0.28));
+  topScrim.addColorStop(0.80, hexAlpha(pal.vignetteDark, 0.08));
+  topScrim.addColorStop(1.0, "rgba(0,0,0,0)");
   ctx.fillStyle = topScrim;
-  ctx.fillRect(0, 0, W, 455);
+  ctx.fillRect(0, 0, W, 475);
 
-  // Bottom Karaoke Subtitle Scrim (`y = 1310..1920`, preserves mirror floor reflections at `y = 1150..1300`!)
+  // Bottom Karaoke Subtitle Scrim (`y = 1300..1920`, preserves mirror floor reflections at `y = 1150..1300`!)
   const botScrim = ctx.createLinearGradient(0, 1300, 0, H);
-  botScrim.addColorStop(0, "rgba(0,0,0,0)");
-  botScrim.addColorStop(0.28, hexAlpha(pal.vignetteDark, 0.45));
-  botScrim.addColorStop(1, hexAlpha(pal.vignetteDark, 0.88));
+  botScrim.addColorStop(0.0, "rgba(0,0,0,0)");
+  botScrim.addColorStop(0.18, hexAlpha(pal.vignetteDark, 0.16));
+  botScrim.addColorStop(0.42, hexAlpha(pal.vignetteDark, 0.48));
+  botScrim.addColorStop(0.72, hexAlpha(pal.vignetteDark, 0.74));
+  botScrim.addColorStop(1.0, hexAlpha(pal.vignetteDark, 0.88));
   ctx.fillStyle = botScrim;
   ctx.fillRect(0, 1300, W, H - 1300);
   ctx.restore();

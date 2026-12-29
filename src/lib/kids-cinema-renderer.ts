@@ -88,11 +88,49 @@ export function toWorldPalette(p: KidsCinemaPalette): TikTokOklchWorldPalette {
   };
 }
 
+let sharedKidsGrainTiles: any[] | null = null;
+let sharedKidsTransCanvas: any = null;
+
+async function ensureKidsGrainTiles(): Promise<void> {
+  if (sharedKidsGrainTiles && sharedKidsTransCanvas) return;
+  try {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    if (!sharedKidsTransCanvas) {
+      sharedKidsTransCanvas = createCanvas(W, H);
+    }
+    if (!sharedKidsGrainTiles) {
+      const tiles: any[] = [];
+      for (let t = 0; t < 8; t++) {
+        const tile = createCanvas(256, 256);
+        const tCtx = tile.getContext("2d");
+        const img = tCtx.createImageData(256, 256);
+        const data = img.data;
+        const prng = mulberry32((0x61d5001 + t * 7919) >>> 0);
+        for (let i = 0; i < data.length; i += 4) {
+          const n = prng() - prng(); // [-1..1] triangular 35mm grain
+          const lum = n >= 0 ? 252 : 6;
+          const a = Math.min(7, Math.round(Math.abs(n) * 7));
+          data[i] = lum;
+          data[i + 1] = lum;
+          data[i + 2] = lum;
+          data[i + 3] = a;
+        }
+        tCtx.putImageData(img, 0, 0);
+        tiles.push(tile);
+      }
+      sharedKidsGrainTiles = tiles;
+    }
+  } catch {
+    // Graceful fallback if canvas creation is unavailable
+  }
+}
+
 export async function decodeKidsCinemaAssets(
   assets: KidsCinemaRenderAssets,
   loadImage: (src: Buffer) => Promise<Image>,
 ): Promise<DecodedKidsCinemaAssets | null> {
   const fs = await import("node:fs/promises");
+  await ensureKidsGrainTiles();
   const shots: DecodedShot[] = [];
   for (const timed of assets.shots) {
     let image: Image;
@@ -786,7 +824,7 @@ function drawAtmosphereAndBeams(
       ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
     }
 
-    // Volumetric lighting recipes (SafiDeen champagne cone, Sabr warm window, Divine beam, God rays)
+    // Volumetric lighting recipes (14-layer Gaussian-feathered champagne cone & 9-band off-top diagonal god rays)
     const lighting = String(spec.lighting);
     if (
       lighting === "safideen_champagne_cone" ||
@@ -797,25 +835,31 @@ function drawAtmosphereAndBeams(
         lighting === "safideen_champagne_cone"
           ? ctrl.focusX01 * KIDS_PLATE_W
           : shot.beamX * KIDS_PLATE_W;
-      const bottom = (layout.horizonY01 || 0.62) * KIDS_PLATE_H + 280;
+      const topY = -140;
+      const bottom = (layout.horizonY01 || 0.62) * KIDS_PLATE_H + 300;
       const breathe = 0.78 + 0.22 * Math.sin(tSec * 1.5) + voiceEnergy * 0.15;
       const beamCol = lighting === "safideen_champagne_cone" ? "#F8E3A8" : "#FFF3D0";
-      // 7-layer Gaussian-feathered volumetric light cone (zero hard trapezoid edges!)
-      const coneSteps = 7;
-      for (let ci = 0; ci < coneSteps; ci++) {
-        const f = ci / (coneSteps - 1); // 0 = widest soft outer veil, 1 = luminous inner shaft
-        const wMul = 1.48 - f * 1.06;
-        const topHalf = 56 * wMul;
-        const botHalf = 285 * wMul;
-        const peakA = Math.min(0.46, (0.042 + f * 0.056) * breathe * lightMul) * alpha;
-        const g = ctx.createLinearGradient(0, 0, 0, bottom);
-        g.addColorStop(0, hexToRgba(beamCol, peakA));
-        g.addColorStop(0.55, hexToRgba(beamCol, peakA * 0.45));
-        g.addColorStop(1, hexToRgba(beamCol, 0));
+      const coreCol = "#FFF9E6";
+      const conePeakA = Math.min(0.42, 0.20 * breathe * lightMul) * alpha;
+      const coneLayers = 14;
+      for (let li = 0; li < coneLayers; li++) {
+        // Outer wide atmospheric skirt (li=0) -> tight luminous optical core (li=coneLayers-1)
+        const frac = li / (coneLayers - 1);
+        const widthMul = 1.62 - frac * 1.38; // 1.62x -> 0.24x
+        const topHalf = 58 * widthMul;
+        const botHalf = 310 * widthMul;
+        const layerWeight = Math.exp(-Math.pow((1 - frac) * 1.85, 2));
+        const layerA = (conePeakA / 4.8) * (0.28 + 0.92 * layerWeight);
+        const col = frac > 0.65 ? coreCol : beamCol;
+        const g = ctx.createLinearGradient(0, topY, 0, bottom);
+        g.addColorStop(0, hexToRgba(col, layerA * 0.55));
+        g.addColorStop(0.18, hexToRgba(col, layerA));
+        g.addColorStop(0.62, hexToRgba(col, layerA * 0.48));
+        g.addColorStop(1, hexToRgba(col, 0));
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.moveTo(cx - topHalf, 0);
-        ctx.lineTo(cx + topHalf, 0);
+        ctx.moveTo(cx - topHalf, topY);
+        ctx.lineTo(cx + topHalf, topY);
         ctx.lineTo(cx + botHalf, bottom);
         ctx.lineTo(cx - botHalf, bottom);
         ctx.closePath();
@@ -830,28 +874,38 @@ function drawAtmosphereAndBeams(
       atmosSet.has("god_rays")
     ) {
       const rayCol = lighting === "sabr_warm_window" ? "#FFD588" : spec.palette.light;
+      const rayAngle = lighting === "sabr_warm_window" ? 0.34 : 0.40;
+      const rayFeatherBands = 9;
       for (let i = 0; i < 4; i++) {
-        const drift = Math.sin(tSec * 0.3 + i * 1.3) * 38;
-        const baseW = 92 + i * 12;
+        const drift = Math.sin(tSec * 0.3 + i * 1.3) * 34;
+        const rayPeakA = Math.min(0.24, (0.068 + 0.024 * Math.sin(tSec * 0.85 + i)) * lightMul) * alpha;
+        const halfBaseW = 48 + i * 8;
+        const rayLen = KIDS_PLATE_H + 560;
         ctx.save();
-        ctx.translate(KIDS_PLATE_W * (0.2 + i * 0.2) + drift, -300);
-        ctx.rotate(lighting === "sabr_warm_window" ? 0.36 : 0.42);
-        // 9-layer Gaussian-feathered volumetric god ray with smooth top fade-in (0% flat rect cap or band steps!)
-        const raySteps = 9;
-        const rayLen = KIDS_PLATE_H + 340;
-        for (let li = 0; li < raySteps; li++) {
-          const f = li / (raySteps - 1);
-          const w = baseW * (1.85 - f * 1.42);
-          const gauss = 0.35 + 0.65 * f * f;
-          const ra =
-            Math.min(0.18, (0.014 * gauss) * (0.85 + 0.25 * Math.sin(tSec + i)) * lightMul) * alpha;
+        // Anchor well above overscanned plate (-340px) so rotated top edge NEVER enters visible canvas!
+        ctx.translate(KIDS_PLATE_W * (0.28 + i * 0.21) + drift, -340);
+        ctx.rotate(rayAngle);
+        for (let b = 0; b < rayFeatherBands; b++) {
+          const frac = b / (rayFeatherBands - 1);
+          const wScale = 1.75 - frac * 1.48; // wide soft halo -> luminous core
+          const topHalf = halfBaseW * 0.72 * wScale;
+          const botHalf = halfBaseW * 1.95 * wScale;
+          const gauss = Math.exp(-Math.pow((1 - frac) * 1.9, 2));
+          const bandA = (rayPeakA / 3.9) * (0.26 + 0.88 * gauss);
           const g = ctx.createLinearGradient(0, 0, 0, rayLen);
           g.addColorStop(0, hexToRgba(rayCol, 0));
-          g.addColorStop(0.14, hexToRgba(rayCol, ra));
-          g.addColorStop(0.56, hexToRgba(rayCol, ra * 0.42));
+          g.addColorStop(0.14, hexToRgba(rayCol, bandA * 0.85));
+          g.addColorStop(0.45, hexToRgba(rayCol, bandA));
+          g.addColorStop(0.82, hexToRgba(rayCol, bandA * 0.28));
           g.addColorStop(1, hexToRgba(rayCol, 0));
           ctx.fillStyle = g;
-          ctx.fillRect(-w * 0.5, 0, w, rayLen);
+          ctx.beginPath();
+          ctx.moveTo(-topHalf, 0);
+          ctx.lineTo(topHalf, 0);
+          ctx.lineTo(botHalf, rayLen);
+          ctx.lineTo(-botHalf, rayLen);
+          ctx.closePath();
+          ctx.fill();
         }
         ctx.restore();
       }
@@ -970,61 +1024,60 @@ function drawAtmosphereAndBeams(
     ctx.restore();
   }
 
-  // rain (2-depth layered tapered streaks: soft background drizzle + luminous foreground streaks with smooth head-to-tail fade)
+  // rain (2-depth tapered motion-blurred streaks with soft head-to-tail alpha falloff)
   if (atmosSet.has("rain") && dens > 0.02) {
     const count = Math.min(shot.precip.length, Math.round(130 * Math.min(1.5, dens)));
-    const spanW = W + 112;
-    const spanH = H + 128;
+    const spanW = W + 128;
+    const spanH = H + 144;
+    ctx.save();
     ctx.lineCap = "round";
-    // Pass 1: Far soft mist rain (thin, subtle)
-    ctx.strokeStyle = hexToRgba("#DCE8F8", Math.min(0.28, 0.14 * dens) * alpha);
-    ctx.lineWidth = 1.05;
-    ctx.beginPath();
     for (let i = 0; i < count; i++) {
-      if (i % 3 === 0) continue;
       const p = shot.precip[i];
-      const y = ((((p.y + p.vy * 0.78 * tSec) % spanH) + spanH) % spanH) - 64;
-      const x = ((((p.x + p.vx * 0.78 * tSec) % spanW) + spanW) % spanW) - 56;
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + p.vx * 0.022, y + p.vy * 0.022);
-    }
-    ctx.stroke();
-
-    // Pass 2: Near luminous tapered raindrops (gradient fade from tail=0 to bright leading drop head)
-    ctx.lineWidth = 1.65;
-    const nearA = Math.min(0.56, 0.30 * dens) * alpha;
-    for (let i = 0; i < count; i += 3) {
-      const p = shot.precip[i];
-      const y = ((((p.y + p.vy * 1.12 * tSec) % spanH) + spanH) % spanH) - 64;
-      const x = ((((p.x + p.vx * 1.12 * tSec) % spanW) + spanW) % spanW) - 56;
-      const x2 = x + p.vx * 0.036;
-      const y2 = y + p.vy * 0.036;
-      const rg = ctx.createLinearGradient(x, y, x2, y2);
-      rg.addColorStop(0, "rgba(220, 232, 248, 0)");
-      rg.addColorStop(0.72, hexToRgba("#E2EEFA", nearA * 0.65));
-      rg.addColorStop(1, hexToRgba("#F8FBFF", nearA));
-      ctx.strokeStyle = rg;
+      const isNear = i % 3 === 0;
+      const depthMul = isNear ? 1.15 : 0.72;
+      const y = ((((p.y + p.vy * depthMul * tSec) % spanH) + spanH) % spanH) - 72;
+      const x = ((((p.x + p.vx * depthMul * tSec) % spanW) + spanW) % spanW) - 64;
+      const lenSec = isNear ? 0.032 : 0.022;
+      const dx = p.vx * depthMul * lenSec;
+      const dy = p.vy * depthMul * lenSec;
+      const baseA = Math.min(0.46, (isNear ? 0.24 : 0.13) * p.a * dens) * alpha;
+      const g = ctx.createLinearGradient(x, y, x + dx, y + dy);
+      g.addColorStop(0, "rgba(220, 234, 250, 0)");
+      g.addColorStop(0.75, `rgba(224, 238, 252, ${(baseA * 0.85).toFixed(3)})`);
+      g.addColorStop(1, `rgba(245, 250, 255, ${baseA.toFixed(3)})`);
+      ctx.strokeStyle = g;
+      ctx.lineWidth = isNear ? 1.75 : 1.05;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x2, y2);
+      ctx.lineTo(x + dx, y + dy);
       ctx.stroke();
     }
+    ctx.restore();
   }
 
-  // snow (wide padded off-screen wrap buffer so flakes enter & exit smoothly)
+  // snow (depth-of-field radial bokeh snowflakes — zero flat hard-edged circles!)
   if (atmosSet.has("snow") && dens > 0.02) {
     const count = Math.min(shot.precip.length, Math.round(85 * Math.min(1.5, dens)));
-    const spanW = W + 96;
-    const spanH = H + 96;
+    const spanW = W + 112;
+    const spanH = H + 112;
+    ctx.save();
     for (let i = 0; i < count; i++) {
       const p = shot.precip[i];
-      const x = ((((p.x + Math.sin(tSec * 0.9 + p.phase) * 28) % spanW) + spanW) % spanW) - 48;
-      const y = ((((p.y + (48 + (i % 5) * 14) * tSec) % spanH) + spanH) % spanH) - 48;
-      ctx.fillStyle = `rgba(245,250,255,${(p.a * 0.85 * alpha).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(x, y, p.r * 1.3, 0, Math.PI * 2);
-      ctx.fill();
+      const isBokehNear = i % 5 === 0;
+      const speedY = isBokehNear ? 74 + (i % 4) * 16 : 42 + (i % 5) * 12;
+      const swayAmp = isBokehNear ? 36 : 22;
+      const x = ((((p.x + Math.sin(tSec * (0.75 + (i % 3) * 0.18) + p.phase) * swayAmp) % spanW) + spanW) % spanW) - 56;
+      const y = ((((p.y + speedY * tSec) % spanH) + spanH) % spanH) - 56;
+      const r = isBokehNear ? p.r * 3.1 : p.r * 1.65;
+      const coreA = p.a * (isBokehNear ? 0.42 : 0.72) * alpha;
+      const fg = ctx.createRadialGradient(x, y, 0, x, y, r);
+      fg.addColorStop(0, `rgba(248, 252, 255, ${coreA.toFixed(3)})`);
+      fg.addColorStop(0.45, `rgba(236, 246, 255, ${(coreA * 0.52).toFixed(3)})`);
+      fg.addColorStop(1, "rgba(230, 242, 255, 0)");
+      ctx.fillStyle = fg;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
+    ctx.restore();
   }
 
   // leaves & petals (wide padded off-screen wrap buffer + organic 3D flutter tilt & oscillation)
@@ -1079,17 +1132,33 @@ function drawFacelessSilhouette(
   const headDriftX = Math.sin(localT * 0.72 + 0.4) * 3.8;
   const headNodY = Math.sin(localT * 1.05 + 0.2) * 2.8 - breath * 0.65;
   const x = W * 0.5 + weightShift;
-  const col = mixHex(spec.palette.near, "#000000", 0.45);
+  const col = mixHex(spec.palette.near, "#000000", 0.52);
+  const colLift = mixHex(spec.palette.mid, spec.palette.light, 0.22);
+  const rimAlpha = (0.44 + 0.12 * Math.sin(localT * 1.65) + voiceEnergy * 0.08) * alpha;
   ctx.save();
-  ctx.globalAlpha = alpha * 0.95;
+  ctx.globalAlpha = alpha * 0.96;
 
-  // Soft grounded contact shadow responding subtly to breathing & weight shift
-  ctx.fillStyle = `rgba(0,0,0,${(0.32 * alpha).toFixed(3)})`;
+  // Dual-layer soft radial ambient occlusion contact shadow grounding figure on terrain
+  const aoGrad = ctx.createRadialGradient(x + robeSway * 0.35, baseY + 5, 6, x + robeSway * 0.35, baseY + 5, 62);
+  aoGrad.addColorStop(0, `rgba(2, 4, 10, ${(0.52 * alpha).toFixed(3)})`);
+  aoGrad.addColorStop(0.55, `rgba(2, 4, 10, ${(0.24 * alpha).toFixed(3)})`);
+  aoGrad.addColorStop(1, "rgba(2, 4, 10, 0)");
+  ctx.save();
+  ctx.translate(x + robeSway * 0.35, baseY + 4);
+  ctx.scale(1, 0.24);
+  ctx.fillStyle = aoGrad;
   ctx.beginPath();
-  ctx.ellipse(x + robeSway * 0.35, baseY + 4, 46, 10, 0, 0, Math.PI * 2);
+  ctx.arc(0, 0, 62, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
-  ctx.fillStyle = col;
+  // Subtle vertical atmospheric light-wrap gradient on sleeves & robe (avoids flat cardboard black)
+  const robeGrad = ctx.createLinearGradient(x, baseY - 190, x, baseY);
+  robeGrad.addColorStop(0, mixHex(col, colLift, 0.30));
+  robeGrad.addColorStop(0.45, col);
+  robeGrad.addColorStop(1, mixHex(col, "#000000", 0.38));
+  ctx.fillStyle = robeGrad;
+
   // Subtle contemplative back-view sleeve shoulders gently lifting with breath
   ctx.beginPath();
   ctx.moveTo(x - 31 - breath * 0.25, baseY - 166 - breath);
@@ -1112,18 +1181,49 @@ function drawFacelessSilhouette(
   ctx.quadraticCurveTo(x + 45 + breath * 0.35 + robeSway * 0.45, baseY - 120, x + 38 + robeSway, baseY);
   ctx.closePath();
   ctx.fill();
+
+  // Back-view faceless head + softly shaded kufi cap (spherical gradient instead of flat white half-circle)
+  const hx = x + headDriftX;
+  const hyHead = baseY - 196 + headNodY;
+  const headGrad = ctx.createRadialGradient(hx, hyHead - 6, 3, hx, hyHead, 21);
+  headGrad.addColorStop(0, mixHex(col, colLift, 0.24));
+  headGrad.addColorStop(1, col);
+  ctx.fillStyle = headGrad;
   ctx.beginPath();
-  ctx.arc(x + headDriftX, baseY - 196 + headNodY, 20, 0, Math.PI * 2);
+  ctx.arc(hx, hyHead, 19.5, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = mixHex(spec.palette.light, "#FFFFFF", 0.4);
+
+  const kufiGrad = ctx.createLinearGradient(hx, hyHead - 22, hx, hyHead - 6);
+  kufiGrad.addColorStop(0, mixHex(spec.palette.light, "#FFF8E7", 0.55));
+  kufiGrad.addColorStop(0.65, mixHex(spec.palette.light, spec.palette.mid, 0.48));
+  kufiGrad.addColorStop(1, mixHex(spec.palette.near, spec.palette.light, 0.22));
+  ctx.fillStyle = kufiGrad;
   ctx.beginPath();
-  ctx.arc(x + headDriftX, baseY - 204 + headNodY, 17, Math.PI, 0);
+  ctx.ellipse(hx, hyHead - 10.5, 16.5, 9.5, 0, Math.PI, 0);
+  ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = hexToRgba(spec.palette.light, (0.42 + 0.14 * Math.sin(localT * 1.65) + voiceEnergy * 0.1) * alpha);
-  ctx.lineWidth = 2.2;
+
+  // Dual-edge warm backlight cinema rim highlight wrapping both shoulders & head crown
+  ctx.lineCap = "round";
+  const rimGrad = ctx.createLinearGradient(x, baseY - 188, x, baseY - 18);
+  rimGrad.addColorStop(0, hexToRgba(spec.palette.light, rimAlpha));
+  rimGrad.addColorStop(0.55, hexToRgba(spec.palette.light, rimAlpha * 0.58));
+  rimGrad.addColorStop(1, hexToRgba(spec.palette.light, 0));
+  ctx.strokeStyle = rimGrad;
+  ctx.lineWidth = 2.1;
+  // Right shoulder & robe rim
   ctx.beginPath();
-  ctx.moveTo(x + 31 + breath * 0.25, baseY - 170 - breath);
-  ctx.quadraticCurveTo(x + 45 + breath * 0.35 + robeSway * 0.45, baseY - 120, x + 38 + robeSway, baseY);
+  ctx.moveTo(x + 2, baseY - 184 - breath * 1.2);
+  ctx.quadraticCurveTo(x + 31 + breath * 0.25, baseY - 170 - breath, x + 43 + breath * 0.35 + robeSway * 0.4, baseY - 118);
+  ctx.quadraticCurveTo(x + 42 + robeSway * 0.7, baseY - 60, x + 38 + robeSway, baseY - 8);
+  ctx.stroke();
+  // Left shoulder & robe backlight rim (slightly softer for natural directional depth)
+  ctx.globalAlpha = alpha * 0.74;
+  ctx.lineWidth = 1.75;
+  ctx.beginPath();
+  ctx.moveTo(x - 2, baseY - 184 - breath * 1.2);
+  ctx.quadraticCurveTo(x - 31 - breath * 0.25, baseY - 170 - breath, x - 43 - breath * 0.35 + robeSway * 0.3, baseY - 118);
+  ctx.quadraticCurveTo(x - 42 + robeSway * 0.45, baseY - 60, x - 38 + robeSway * 0.6, baseY - 8);
   ctx.stroke();
   ctx.restore();
 }
@@ -1227,22 +1327,34 @@ function applyShotGrading(
     ctx.fillRect(0, H * 0.68, W, H * 0.32);
   }
 
-  // 4. Deterministic subtle film grain (0..1)
+  // 4. Deterministic 24fps 35mm fine film grain tile (zero chunky 2x2 digital confetti speckles!)
   if (ctrl.grain > 0.02) {
-    const frameStep = Math.floor(tSec * 24);
-    const ox = ((frameStep * 173) % 97) - 48;
-    const oy = ((frameStep * 293) % 131) - 65;
-    const ga = Math.min(0.14, ctrl.grain * 0.12);
-    const count = Math.min(shot.grainPts.length, Math.round(380 * ctrl.grain));
-    ctx.save();
-    for (let i = 0; i < count; i++) {
-      const pt = shot.grainPts[i];
-      const gx = (((pt.x + ox * (i % 3 === 0 ? -1 : 1)) % W) + W) % W;
-      const gy = (((pt.y + oy * (i % 2 === 0 ? 1 : -1)) % H) + H) % H;
-      ctx.fillStyle = pt.light ? `rgba(255,250,240,${ga})` : `rgba(0,0,0,${ga})`;
-      ctx.fillRect(gx, gy, 2, 2);
+    const frameStep = Math.abs(Math.floor(tSec * 24));
+    if (sharedKidsGrainTiles && sharedKidsGrainTiles.length > 0) {
+      const tile = sharedKidsGrainTiles[frameStep % sharedKidsGrainTiles.length];
+      ctx.save();
+      const pat = ctx.createPattern(tile, "repeat");
+      if (pat) {
+        ctx.globalAlpha = Math.min(1, ctrl.grain * 1.15);
+        ctx.fillStyle = pat;
+        ctx.fillRect(0, 0, W, H);
+      }
+      ctx.restore();
+    } else {
+      const ox = ((frameStep * 173) % 97) - 48;
+      const oy = ((frameStep * 293) % 131) - 65;
+      const ga = Math.min(0.06, ctrl.grain * 0.055);
+      const count = Math.min(shot.grainPts.length, Math.round(240 * ctrl.grain));
+      ctx.save();
+      for (let i = 0; i < count; i++) {
+        const pt = shot.grainPts[i];
+        const gx = (((pt.x + ox * (i % 3 === 0 ? -1 : 1)) % W) + W) % W;
+        const gy = (((pt.y + oy * (i % 2 === 0 ? 1 : -1)) % H) + H) % H;
+        ctx.fillStyle = pt.light ? `rgba(255,250,240,${ga.toFixed(3)})` : `rgba(0,0,0,${ga.toFixed(3)})`;
+        ctx.fillRect(gx, gy, 1, 1);
+      }
+      ctx.restore();
     }
-    ctx.restore();
   }
 }
 
@@ -1305,15 +1417,41 @@ function renderShotWithTransition(
 
   switch (kind) {
     case "fade_black": {
-      if (p < 0.5) drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1 - easeInOut(p * 2));
-      else drawShot(ctx, decoded, shot, tSec, voiceEnergy, easeInOut((p - 0.5) * 2));
+      // Iris-feathered palette-anchored velvet dip (perimeter closes ahead of optical center!)
+      const crossU = clamp01((p - 0.42) / 0.16);
+      drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
+      if (crossU > 0.001) {
+        drawShot(ctx, decoded, shot, tSec, voiceEnergy, easeInOut(crossU));
+      }
+      const dipAlpha = bell * 0.985;
+      if (dipAlpha > 0.002) {
+        const darkHex = mixHex(shot.timed.spec.palette.near, "#03050A", 0.72);
+        const centerA = dipAlpha * (0.76 + 0.24 * dipAlpha);
+        const edgeA = clamp01(dipAlpha * 1.08);
+        ctx.save();
+        const irisG = ctx.createRadialGradient(W * 0.5, H * 0.48, 120, W * 0.5, H * 0.48, 1180);
+        irisG.addColorStop(0, hexToRgba(darkHex, centerA));
+        irisG.addColorStop(0.62, hexToRgba(darkHex, (centerA + edgeA) * 0.5));
+        irisG.addColorStop(1, hexToRgba(darkHex, edgeA));
+        ctx.fillStyle = irisG;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
       break;
     }
     case "light_flash": {
       drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
       drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
-      ctx.fillStyle = hexToRgba(mixHex(shot.timed.spec.palette.light, "#FFFFFF", 0.6), 0.58 * bell);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const bloomCol = mixHex(shot.timed.spec.palette.light, "#FFF7E2", 0.55);
+      const rg = ctx.createRadialGradient(W * 0.5, H * 0.44, 24, W * 0.5, H * 0.44, 1180);
+      rg.addColorStop(0, hexToRgba("#FFFDF5", 0.54 * bell));
+      rg.addColorStop(0.45, hexToRgba(bloomCol, 0.34 * bell));
+      rg.addColorStop(1, hexToRgba(bloomCol, 0.08 * bell));
+      ctx.fillStyle = rg;
       ctx.fillRect(0, 0, W, H);
+      ctx.restore();
       break;
     }
     case "match_moon": {
@@ -1321,29 +1459,98 @@ function renderShotWithTransition(
       drawShot(ctx, decoded, shot, tSec, voiceEnergy, e);
       const mx = (shot.timed.plate.layout.moon?.x01 ?? 0.68) * W;
       const my = (shot.timed.plate.layout.moon?.y01 ?? 0.16) * H;
-      const g = ctx.createRadialGradient(mx, my, 10, mx, my, 420);
-      g.addColorStop(0, hexToRgba("#FFF5D6", 0.48 * bell));
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createRadialGradient(mx, my, 10, mx, my, 460);
+      g.addColorStop(0, hexToRgba("#FFF8E0", 0.52 * bell));
+      g.addColorStop(0.45, hexToRgba(shot.timed.spec.palette.light, 0.24 * bell));
       g.addColorStop(1, "rgba(255,245,214,0)");
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
+      ctx.restore();
       break;
     }
     case "parallax_wipe": {
       drawShot(ctx, decoded, prev, tSec, voiceEnergy, 1);
       if (e > 0.002) {
-        const wipeX = W * (1 - e);
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(wipeX, 0, W - wipeX + 2, H);
-        ctx.clip();
-        drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
-        ctx.restore();
-        const seam = ctx.createLinearGradient(wipeX - 48, 0, wipeX + 48, 0);
-        seam.addColorStop(0, "rgba(255,235,180,0)");
-        seam.addColorStop(0.5, hexToRgba(shot.timed.spec.palette.light, 0.5 * bell));
-        seam.addColorStop(1, "rgba(255,235,180,0)");
-        ctx.fillStyle = seam;
-        ctx.fillRect(wipeX - 48, 0, 96, H);
+        // 14-band C2-feathered diagonal optical dissolve (zero razor-sharp vertical knife cut!)
+        const slant = 64;
+        const featherHalfW = 68;
+        const totalTravel = W + slant + featherHalfW * 2;
+        const wipeEase = 0.5 - 0.5 * Math.cos(clamp01(p) * Math.PI);
+        const seamTopX = W + slant + featherHalfW - totalTravel * wipeEase;
+        const seamBotX = seamTopX - slant;
+
+        if (sharedKidsTransCanvas) {
+          const tCtx = sharedKidsTransCanvas.getContext("2d");
+          tCtx.clearRect(0, 0, W, H);
+          drawShot(tCtx, decoded, shot, tSec, voiceEnergy, 1);
+
+          // 1. Solid revealed right region cleanly behind the feathered leading edge
+          const solidTopX = seamTopX + featherHalfW;
+          const solidBotX = seamBotX + featherHalfW;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(solidTopX, 0);
+          ctx.lineTo(W + slant + featherHalfW * 2, 0);
+          ctx.lineTo(W + slant + featherHalfW * 2, H);
+          ctx.lineTo(solidBotX, H);
+          ctx.closePath();
+          ctx.clip();
+          ctx.drawImage(sharedKidsTransCanvas, 0, 0);
+          ctx.restore();
+
+          // 2. 14-band C2-feathered diagonal dissolve zone across [-featherHalfW .. +featherHalfW]
+          const stripCount = 14;
+          const stripW = (featherHalfW * 2) / stripCount;
+          for (let si = 0; si < stripCount; si++) {
+            const frac = (si + 0.5) / stripCount;
+            const offsetA = -featherHalfW + si * stripW;
+            const offsetB = offsetA + stripW + 0.8;
+            ctx.save();
+            ctx.globalAlpha = easeInOut(frac);
+            ctx.beginPath();
+            ctx.moveTo(seamTopX + offsetA, 0);
+            ctx.lineTo(seamTopX + offsetB, 0);
+            ctx.lineTo(seamBotX + offsetB, H);
+            ctx.lineTo(seamBotX + offsetA, H);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(sharedKidsTransCanvas, 0, 0);
+            ctx.restore();
+          }
+        } else {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(seamTopX, 0);
+          ctx.lineTo(W + slant, 0);
+          ctx.lineTo(W + slant, H);
+          ctx.lineTo(seamBotX, H);
+          ctx.closePath();
+          ctx.clip();
+          drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
+          ctx.restore();
+        }
+
+        // Angled optical screen-blended golden light-leak veil masking the dissolve band
+        if (bell > 0.002) {
+          const seamMidX = (seamTopX + seamBotX) * 0.5;
+          const angle = Math.atan2(H, seamBotX - seamTopX) - Math.PI * 0.5;
+          const diagLen = Math.hypot(W, H) + 220;
+          ctx.save();
+          ctx.translate(seamMidX, H * 0.5);
+          ctx.rotate(angle);
+          ctx.globalCompositeOperation = "screen";
+          const seam = ctx.createLinearGradient(-110, 0, 110, 0);
+          seam.addColorStop(0, "rgba(255,235,180,0)");
+          seam.addColorStop(0.28, hexToRgba(shot.timed.spec.palette.light, 0.16 * bell));
+          seam.addColorStop(0.5, hexToRgba("#FFF7DF", 0.32 * bell));
+          seam.addColorStop(0.72, hexToRgba(shot.timed.spec.palette.light, 0.16 * bell));
+          seam.addColorStop(1, "rgba(255,235,180,0)");
+          ctx.fillStyle = seam;
+          ctx.fillRect(-110, -diagLen * 0.5, 220, diagLen);
+          ctx.restore();
+        }
       }
       break;
     }
@@ -1367,18 +1574,57 @@ function renderShotWithTransition(
         ctx.clip();
         drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
         ctx.restore();
-        ctx.strokeStyle = hexToRgba(shot.timed.spec.palette.light, 0.55 * bell);
-        ctx.lineWidth = 14 * easeInOut(r / 24);
+        // Soft feathered radial iris ring bloom (screen blend instead of hard stroked outline!)
+        const ringHalf = Math.max(12, 34 * easeInOut(r / 32));
+        const rIn = Math.max(0.5, r - ringHalf);
+        const rOut = r + ringHalf;
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        const ig = ctx.createRadialGradient(cx, cy, rIn, cx, cy, rOut);
+        ig.addColorStop(0, "rgba(255,240,190,0)");
+        ig.addColorStop(0.48, hexToRgba(shot.timed.spec.palette.light, 0.36 * bell));
+        ig.addColorStop(0.62, hexToRgba("#FFF9E6", 0.24 * bell));
+        ig.addColorStop(1, "rgba(255,240,190,0)");
+        ctx.fillStyle = ig;
         ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.arc(cx, cy, rOut, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
       break;
     }
     case "page_turn": {
       drawShot(ctx, decoded, shot, tSec, voiceEnergy, 1);
-      const turnX = W * (1 - e);
-      if (turnX > 0.5) {
+      const featherHalfW = 46;
+      const turnX = (W + featherHalfW * 2) * (1 - e) - featherHalfW;
+      if (sharedKidsTransCanvas) {
+        const tCtx = sharedKidsTransCanvas.getContext("2d");
+        tCtx.clearRect(0, 0, W, H);
+        drawShot(tCtx, decoded, prev, tSec, voiceEnergy, 1);
+
+        const solidRightX = turnX - featherHalfW;
+        if (solidRightX > 0.5) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, solidRightX, H);
+          ctx.clip();
+          ctx.drawImage(sharedKidsTransCanvas, 0, 0);
+          ctx.restore();
+        }
+        const stripCount = 12;
+        const stripW = (featherHalfW * 2) / stripCount;
+        for (let si = 0; si < stripCount; si++) {
+          const frac = 1 - (si + 0.5) / stripCount;
+          const sx = turnX - featherHalfW + si * stripW;
+          ctx.save();
+          ctx.globalAlpha = easeInOut(frac);
+          ctx.beginPath();
+          ctx.rect(sx, 0, stripW + 0.8, H);
+          ctx.clip();
+          ctx.drawImage(sharedKidsTransCanvas, 0, 0);
+          ctx.restore();
+        }
+      } else if (turnX > 0.5) {
         ctx.save();
         ctx.beginPath();
         ctx.rect(0, 0, turnX, H);
@@ -1387,13 +1633,13 @@ function renderShotWithTransition(
         ctx.restore();
       }
       if (bell > 0.005) {
-        const curl = ctx.createLinearGradient(turnX - 36, 0, turnX + 44, 0);
+        const curl = ctx.createLinearGradient(turnX - 54, 0, turnX + 64, 0);
         curl.addColorStop(0, "rgba(255,245,220,0)");
-        curl.addColorStop(0.45, `rgba(255,245,220,${(0.42 * bell).toFixed(3)})`);
-        curl.addColorStop(0.65, `rgba(0,0,0,${(0.45 * bell).toFixed(3)})`);
-        curl.addColorStop(1, "rgba(0,0,0,0)");
+        curl.addColorStop(0.42, `rgba(255,245,220,${(0.32 * bell).toFixed(3)})`);
+        curl.addColorStop(0.62, `rgba(6,8,16,${(0.38 * bell).toFixed(3)})`);
+        curl.addColorStop(1, "rgba(6,8,16,0)");
         ctx.fillStyle = curl;
-        ctx.fillRect(turnX - 36, 0, 80, H);
+        ctx.fillRect(turnX - 54, 0, 118, H);
       }
       break;
     }

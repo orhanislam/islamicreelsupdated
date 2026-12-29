@@ -85,32 +85,33 @@ export function applyLightingMoodGrade(
     ctx.fillStyle = beamGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Three feathered directional volumetric god-ray shafts (7-layer Gaussian cross-section, 0% hard polygon cutouts!)
+    // Three feathered directional volumetric god-ray shafts (7-band Gaussian off-top light origin)
+    const rayOriginY = -120;
     const rayDirX = Math.sin(angle) * -0.45;
+    const moodRayBands = 7;
     for (let r = -1; r <= 1; r++) {
       const raySpread = r * 0.26 + Math.sin(tSec * 0.55 + r * 1.9 + architectureSeed) * 0.03;
       const targetX = anchorX + (rayDirX + raySpread) * H * 0.88;
       const targetY = H * 0.84;
-      const baseHalfTop = 18 + (r === 0 ? 10 : 0);
-      const baseHalfBot = 165 + (r === 0 ? 55 : 0);
-      const rayPulse = 0.068 + 0.022 * Math.sin(tSec * 0.9 + r * 2.1);
-      const layers = 7;
-      for (let li = 0; li < layers; li++) {
-        const f = li / (layers - 1); // 0 = widest soft outer penumbra, 1 = bright luminous core
-        const wMul = 1.62 - f * 1.18;
-        const halfTop = baseHalfTop * wMul;
-        const halfBot = baseHalfBot * wMul;
-        const layerAlpha = rayPulse * (0.14 + f * 0.26) / 1.4;
-        const rayG = ctx.createLinearGradient(anchorX, anchorY, targetX, targetY);
-        rayG.addColorStop(0, "rgba(0,0,0,0)");
-        rayG.addColorStop(0.18, grade.accentGlow);
-        rayG.addColorStop(0.62, grade.fogColor);
-        rayG.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.globalAlpha = layerAlpha;
-        ctx.fillStyle = rayG;
+      const baseHalfTop = 22 + (r === 0 ? 12 : 0);
+      const baseHalfBot = 175 + (r === 0 ? 55 : 0);
+      const rayPulse = 0.072 + 0.024 * Math.sin(tSec * 0.9 + r * 2.1);
+      const rayG = ctx.createLinearGradient(anchorX, rayOriginY, targetX, targetY);
+      rayG.addColorStop(0, "rgba(0,0,0,0)");
+      rayG.addColorStop(0.16, grade.accentGlow);
+      rayG.addColorStop(0.62, grade.fogColor);
+      rayG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rayG;
+      for (let bi = 0; bi < moodRayBands; bi++) {
+        const frac = bi / (moodRayBands - 1);
+        const wScale = 1.68 - frac * 1.42; // wide outer atmospheric skirt -> soft core
+        const halfTop = baseHalfTop * wScale;
+        const halfBot = baseHalfBot * wScale;
+        const gauss = Math.exp(-Math.pow((1 - frac) * 1.85, 2));
+        ctx.globalAlpha = (rayPulse / 3.4) * (0.28 + 0.88 * gauss);
         ctx.beginPath();
-        ctx.moveTo(anchorX - halfTop, anchorY);
-        ctx.lineTo(anchorX + halfTop, anchorY);
+        ctx.moveTo(anchorX - halfTop, rayOriginY);
+        ctx.lineTo(anchorX + halfTop, rayOriginY);
         ctx.lineTo(targetX + halfBot, targetY);
         ctx.lineTo(targetX - halfBot, targetY);
         ctx.closePath();

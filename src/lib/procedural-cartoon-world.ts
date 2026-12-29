@@ -2361,29 +2361,43 @@ function paintLightRecipe(st: PaintState) {
       );
       addLight(st, cx, horizonY + 120, 170, true);
     } else if (lightingId === "sabr_warm_window") {
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      const rayLen = PH * 0.92 + 320;
-      for (let i = 0; i < 3; i++) {
-        ctx.save();
-        ctx.translate(PW * (0.28 + i * 0.22), -280);
-        ctx.rotate(0.36);
-        // 9-layer Gaussian-feathered volumetric window beam with smooth top fade-in (0% hard y=180 rect cap!)
-        for (let li = 0; li < 9; li++) {
-          const f = li / 8;
-          const rw = 164 - f * 124;
-          const ra = 0.012 + f * f * 0.022;
-          const g = ctx.createLinearGradient(0, 0, 0, rayLen);
-          g.addColorStop(0, hexToRgba("#FFD588", 0));
-          g.addColorStop(0.16, hexToRgba("#FFD588", ra));
-          g.addColorStop(0.58, hexToRgba("#FFD588", ra * 0.42));
-          g.addColorStop(1, hexToRgba("#FFD588", 0));
-          ctx.fillStyle = g;
-          ctx.fillRect(-rw * 0.5, 0, rw, rayLen);
-        }
-        ctx.restore();
-      }
-      ctx.restore();
+      // Soft off-top 7-band Gaussian-feathered warm sunbeams (zero floating mid-sky rectangular plank tops!)
+      withSoftLayer(
+        st,
+        0.10,
+        (lctx) => {
+          const rayLen = PH + 520;
+          for (let i = 0; i < 3; i++) {
+            lctx.save();
+            lctx.translate(PW * (0.34 + i * 0.22), -340);
+            lctx.rotate(0.34);
+            for (let b = 0; b < 7; b++) {
+              const frac = b / 6;
+              const wScale = 1.68 - frac * 1.40;
+              const gauss = Math.exp(-Math.pow((1 - frac) * 1.85, 2));
+              const bandA = (0.18 / 3.3) * (0.28 + 0.88 * gauss);
+              const topH = 44 * wScale;
+              const botH = 108 * wScale;
+              const g = lctx.createLinearGradient(0, 0, 0, rayLen);
+              g.addColorStop(0, hexToRgba("#FFD588", 0));
+              g.addColorStop(0.16, hexToRgba("#FFD588", bandA * 0.82));
+              g.addColorStop(0.46, hexToRgba("#FFD588", bandA));
+              g.addColorStop(0.84, hexToRgba("#FFD588", bandA * 0.24));
+              g.addColorStop(1, hexToRgba("#FFD588", 0));
+              lctx.fillStyle = g;
+              lctx.beginPath();
+              lctx.moveTo(-topH, 0);
+              lctx.lineTo(topH, 0);
+              lctx.lineTo(botH, rayLen);
+              lctx.lineTo(-botH, rayLen);
+              lctx.closePath();
+              lctx.fill();
+            }
+            lctx.restore();
+          }
+        },
+        "screen",
+      );
     } else if (lightingId === "divine_beam" || spec.symbolicOnly) {
       const cx = PW * (0.42 + rand() * 0.16);
       const g = ctx.createLinearGradient(0, 0, 0, horizonY + 300);
@@ -2417,29 +2431,42 @@ function paintLightRecipe(st: PaintState) {
       ctx.fill();
       addLight(st, x, y, 95, true);
     } else if (lightingId === "god_rays_arches" || lightingId === "golden_hour_sun") {
-      ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      const ang = (rand() < 0.5 ? -1 : 1) * (0.35 + rand() * 0.18);
-      const rayLen = PH + 340;
-      for (let i = 0; i < 5; i++) {
-        ctx.save();
-        ctx.translate(PW * (0.15 + i * 0.18), -300);
-        ctx.rotate(ang);
-        for (let li = 0; li < 9; li++) {
-          const f = li / 8;
-          const rw = 148 - f * 108;
-          const ra = 0.008 + f * f * 0.012;
-          const g = ctx.createLinearGradient(0, 0, 0, rayLen);
-          g.addColorStop(0, hexToRgba(pal.light, 0));
-          g.addColorStop(0.14, hexToRgba(pal.light, ra));
-          g.addColorStop(0.56, hexToRgba(pal.light, ra * 0.4));
-          g.addColorStop(1, hexToRgba(pal.light, 0));
-          ctx.fillStyle = g;
-          ctx.fillRect(-rw * 0.5, 0, rw, rayLen);
-        }
-        ctx.restore();
-      }
-      ctx.restore();
+      const ang = (rand() < 0.5 ? -1 : 1) * (0.32 + rand() * 0.16);
+      withSoftLayer(
+        st,
+        0.10,
+        (lctx) => {
+          const rayLen = PH + 560;
+          for (let i = 0; i < 5; i++) {
+            lctx.save();
+            lctx.translate(PW * (0.18 + i * 0.18), -340);
+            lctx.rotate(ang);
+            for (let b = 0; b < 7; b++) {
+              const frac = b / 6;
+              const wScale = 1.68 - frac * 1.40;
+              const gauss = Math.exp(-Math.pow((1 - frac) * 1.85, 2));
+              const bandA = (0.11 / 3.3) * (0.28 + 0.88 * gauss);
+              const topH = 32 * wScale;
+              const botH = 88 * wScale;
+              const g = lctx.createLinearGradient(0, 0, 0, rayLen);
+              g.addColorStop(0, hexToRgba(pal.light, 0));
+              g.addColorStop(0.16, hexToRgba(pal.light, bandA * 0.85));
+              g.addColorStop(0.5, hexToRgba(pal.light, bandA));
+              g.addColorStop(1, hexToRgba(pal.light, 0));
+              lctx.fillStyle = g;
+              lctx.beginPath();
+              lctx.moveTo(-topH, 0);
+              lctx.lineTo(topH, 0);
+              lctx.lineTo(botH, rayLen);
+              lctx.lineTo(-botH, rayLen);
+              lctx.closePath();
+              lctx.fill();
+            }
+            lctx.restore();
+          }
+        },
+        "screen",
+      );
     } else if (lightingId === "moonlight_split") {
       ctx.save();
       ctx.globalCompositeOperation = "screen";
