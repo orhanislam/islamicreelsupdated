@@ -153,7 +153,7 @@ const SceneContents: React.FC<{
           );
         })}
 
-        {/* Pass 13: Low-poly inlaid octagonal brass floor medallions along central marble walkway (SwiftShader-fast depth cadence) */}
+        {/* Pass 13: Low-poly inlaid octagonal brass floor medallions along central marble walkway (SwiftShader-fast depth cadence) | Pass 15: Low-poly inlaid octagonal golden sanctuary medallions */}
         {[-3.0, -6.0, -9.0].map((mz, mi) => {
           const mBreath = 0.5 + 0.5 * Math.sin(tSec * 1.65 - mi * 0.9);
           return (
@@ -330,6 +330,19 @@ const SceneContents: React.FC<{
                 depthWrite={false}
               />
             </mesh>
+            {/* Pass 16: Low-poly inlaid brass sanctuary aisle runner trim strips framing the central approach */}
+            {[-2.15, 2.15].map((rx, rIdx) => (
+              <mesh key={`aisle-trim-${rIdx}`} position={[rx, -2.375, -6.2]}>
+                <boxGeometry args={[0.10, 0.02, 9.6]} />
+                <meshStandardMaterial
+                  color={accentColor}
+                  emissive={accentColor}
+                  emissiveIntensity={0.24 + 0.08 * Math.sin(tSec * 1.9 + rIdx * Math.PI)}
+                  metalness={0.82}
+                  roughness={0.22}
+                />
+              </mesh>
+            ))}
           </>
         )}
 

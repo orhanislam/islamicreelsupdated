@@ -183,16 +183,44 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 16: Architectural golden filigree bar with centered diamond emblem */}
             <div
               style={{
-                width: 84 + Math.round(14 * sheenEnv),
-                height: 4,
-                borderRadius: 4,
-                background: palette.accent,
-                boxShadow: `0 0 ${(12 + 8 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 10,
                 margin: "0 auto 14px",
               }}
-            />
+            >
+              <div
+                style={{
+                  width: 36 + Math.round(7 * sheenEnv),
+                  height: 3.5,
+                  borderRadius: 4,
+                  background: `linear-gradient(90deg, transparent, ${palette.accent})`,
+                  boxShadow: `0 0 ${(10 + 6 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
+                }}
+              />
+              <div
+                style={{
+                  width: 9,
+                  height: 9,
+                  transform: "rotate(45deg)",
+                  background: "#FFF7D6",
+                  border: `1.5px solid ${palette.accent}`,
+                  boxShadow: `0 0 ${(12 + 8 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
+                }}
+              />
+              <div
+                style={{
+                  width: 36 + Math.round(7 * sheenEnv),
+                  height: 3.5,
+                  borderRadius: 4,
+                  background: `linear-gradient(270deg, transparent, ${palette.accent})`,
+                  boxShadow: `0 0 ${(10 + 6 * sheenEnv).toFixed(1)}px ${palette.accentGlow}`,
+                }}
+              />
             <div
               style={{
                 position: "relative",
@@ -331,6 +359,20 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 <div style={{ position: "relative", fontSize: 34, color: palette.accent, fontWeight: 900, marginTop: 6 }}>
                   {beat.headlineAccent}
                 </div>
+                {/* Pass 15: C2 spring-driven golden specular hairline anchoring the eternal comparison_split card */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "relative",
+                    margin: "12px auto 0",
+                    width: `${Math.round(interpolate(rightEnter, [0, 1], [16, 144], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }))}px`,
+                    height: 3,
+                    borderRadius: 999,
+                    background: `linear-gradient(90deg, transparent 0%, ${palette.accent} 30%, #FFF9D6 50%, ${palette.accent} 70%, transparent 100%)`,
+                    boxShadow: `0 0 10px ${palette.accentGlow}`,
+                    opacity: Math.min(1, Math.max(0, rightEnter)) * 0.9,
+                  }}
+                />
               </div>
             </div>
           );
@@ -390,7 +432,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       pointerEvents: "none",
                     }}
                   />
-                  {/* Pass 11: Deterministic C∞ specular golden shimmer across active steps_ladder card */}
+                  {/* Pass 11: Deterministic C∞ specular golden shimmer across active steps_ladder card (0% wrap flash) */}
                   {/* Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder row (Pass 15 deduplicated single-pass sheen) */}
                   {litSmooth > 0.04 && (() => {
                     const rowSheen = (((globalFrame / Math.max(1, fps)) * 0.40 + i * 0.24) % 1 + 1) % 1;

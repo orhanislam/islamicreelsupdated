@@ -220,6 +220,22 @@ const Extruded3DTextMesh: React.FC<{
           }}
         />
       )}
+
+      {/* Pass 15: C2-eased active-word luminous vertical specular halo crest for crisp 3D word-sync separation */}
+      {!isTitle && variant !== "arabic" && goldBlend > 0.02 && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: "-6px -12px",
+            borderRadius: 16,
+            background: `radial-gradient(ellipse 75% 65% at 50% 52%, rgba(255, 232, 132, ${(0.22 * goldBlend).toFixed(3)}) 0%, rgba(255, 215, 0, 0) 74%)`,
+            transform: "translateZ(-2px)",
+            opacity: goldBlend,
+            pointerEvents: "none",
+          }}
+        />
+      )}
     </span>
   );
 };
@@ -540,16 +556,17 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
           }}
         >
           {/* Pass 15: Soft C2-synced dark contrast scrim & warm golden halo behind active 3D subtitle block */}
+          {/* Pass 16: Soft C2-eased radial contrast bed behind active 3D Cyrillic subtitles (0% hard box edge) */}
           <div
             aria-hidden="true"
             style={{
               position: "absolute",
-              inset: "-18px -28px",
-              borderRadius: 42,
-              background:
-                "radial-gradient(ellipse 72% 68% at 50% 50%, rgba(6, 10, 20, 0.44) 0%, rgba(6, 10, 20, 0) 76%)",
-              opacity: Math.min(1, cueEnter) * cueExitSmooth,
+              inset: "-28px -34px",
+              borderRadius: 999,
               pointerEvents: "none",
+              opacity: Math.min(1, cueEnter * 1.15) * cueExitSmooth * 0.78,
+              background:
+                "radial-gradient(ellipse 68% 62% at 50% 52%, rgba(5, 9, 18, 0.52) 0%, rgba(5, 9, 18, 0.22) 55%, rgba(5, 9, 18, 0) 100%)",
             }}
           />
           <div

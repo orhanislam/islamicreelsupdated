@@ -369,6 +369,16 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                     <boxGeometry args={[0.46, 0.12, 0.46]} />
                     <meshStandardMaterial color="#F2C44E" roughness={0.25} metalness={0.82} />
                   </mesh>
+                  {/* Pass 16: Glowing brass marble-column sconce lantern with warm flicker */}
+                  <mesh position={[cx < 0 ? 0.24 : -0.24, 1.92, 0]}>
+                    <cylinderGeometry args={[0.065, 0.045, 0.20, 8]} />
+                    <meshStandardMaterial
+                      color="#FFF5D4"
+                      emissive="#F6C863"
+                      emissiveIntensity={1.15 * warmFlicker}
+                      roughness={0.22}
+                    />
+                  </mesh>
                 </group>
               )),
             )}
@@ -474,6 +484,24 @@ export const PhotorealPbrWorldStage: React.FC<PhotorealPbrWorldStageProps> = ({
                 </mesh>
               );
             })}
+            {/* Pass 15: Sculpted brass sanctuary wall sconces with deterministic C∞ warm flame breath */}
+            {[-2.05, 2.05].map((wx, wi) => (
+              <group key={`pbr-sconce-${wi}`} position={[wx, 2.18, isStudy ? -3.55 : -5.18]}>
+                <mesh position={[0, -0.14, 0]}>
+                  <cylinderGeometry args={[0.04, 0.07, 0.14, 8]} />
+                  <meshStandardMaterial color="#D4AF37" roughness={0.26} metalness={0.85} />
+                </mesh>
+                <mesh position={[0, 0.04, 0]}>
+                  <cylinderGeometry args={[0.095, 0.068, 0.24, 8]} />
+                  <meshStandardMaterial
+                    color="#FFF6D6"
+                    emissive="#F6C863"
+                    emissiveIntensity={1.18 * warmFlicker}
+                    roughness={0.2}
+                  />
+                </mesh>
+              </group>
+            ))}
           </group>
         )}
 

@@ -65,6 +65,12 @@ export type ActorBeatKind =
   | "polish_qandil_act"
   | "float_basin_lantern_act"
   | "draft_geometry_act"
+  | "carve_cedar_act"
+  | "tend_fountain_act"
+  | "present_parcel_act"
+  | "pour_zamzam_cup_act"
+  | "align_qibla_compass_act"
+  | "carve_minbar_cedar_act"
   | "ladle_charity_broth_act"
   | "calibrate_water_clock_act"
   | "carve_cedar_star_act";
@@ -118,6 +124,12 @@ export type StageEventKind =
   | "qandil_polish_starburst"
   | "pool_lantern_ripple_rings"
   | "compass_arch_geometry_trace"
+  | "cedar_lattice_gold_dust"
+  | "shadirvan_ripple_mist"
+  | "sadaqah_ribbon_barakah"
+  | "zamzam_crystal_arc_ripples"
+  | "qibla_compass_meridian_arcs"
+  | "minbar_cedar_golden_motifs"
   | "imaret_mercy_steam_plume"
   | "clepsydra_time_ripples"
   | "cedar_star_craft_sparks";
@@ -509,6 +521,42 @@ const ACTING_RULES: VerbActingRule[] = [
     actorKind: "draft_geometry_act",
     stageKind: "compass_arch_geometry_trace",
     priority: 10,
+  },
+  {
+    re: /^(майстор|дърворезб|кедр|михраб|орнамент|изкус)/iu,
+    actorKind: "carve_cedar_act",
+    stageKind: "cedar_lattice_gold_dust",
+    priority: 10,
+  },
+  {
+    re: /^(шадраван|фонтан|чистот|абдест|измив)/iu,
+    actorKind: "tend_fountain_act",
+    stageKind: "shadirvan_ripple_mist",
+    priority: 10,
+  },
+  {
+    re: /^(сирак|подар|вързоп|байрам|милосърд)/iu,
+    actorKind: "present_parcel_act",
+    stageKind: "sadaqah_ribbon_barakah",
+    priority: 10,
+  },
+  {
+    re: /^(земзем|бокал.*вод|меден.*бокал|кристал.*вод)/iu,
+    actorKind: "pour_zamzam_cup_act",
+    stageKind: "zamzam_crystal_arc_ripples",
+    priority: 11,
+  },
+  {
+    re: /^(пиедестал|меридиан|компас.*кибл|настрой.*кибл)/iu,
+    actorKind: "align_qibla_compass_act",
+    stageKind: "qibla_compass_meridian_arcs",
+    priority: 11,
+  },
+  {
+    re: /^(минбар|кедър.*резб|резб.*дърв|издълб.*орнамент)/iu,
+    actorKind: "carve_minbar_cedar_act",
+    stageKind: "minbar_cedar_golden_motifs",
+    priority: 11,
   },
   {
     re: /^(имарет|супа|черпак|нахрани|трапез)/iu,
