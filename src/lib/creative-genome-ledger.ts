@@ -71,6 +71,10 @@ export type DawahLightingMoodId =
   | "medina_palm_emerald_twilight"
   | "granada_rosewater_courtyard_dawn"
   | "samarkand_obsidian_astrolabe_night"
+  | "damascus_jasmine_fajr_pearl"
+  | "cordoba_olive_lantern_amber"
+  | "granada_jasmine_courtyard_fajr"
+  | "istanbul_bosphorus_amber_maghrib"
   | "damascus_jasmine_courtyard_twilight"
   | "qayrawan_ochre_mihrab_golden_hour";
 
@@ -167,6 +171,10 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "medina_palm_emerald_twilight",
   "granada_rosewater_courtyard_dawn",
   "samarkand_obsidian_astrolabe_night",
+  "damascus_jasmine_fajr_pearl",
+  "cordoba_olive_lantern_amber",
+  "granada_jasmine_courtyard_fajr",
+  "istanbul_bosphorus_amber_maghrib",
   "damascus_jasmine_courtyard_twilight",
   "qayrawan_ochre_mihrab_golden_hour",
 ] as const;
@@ -1321,6 +1329,58 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: 0.34,
     warmthShift: -0.28,
   },
+  damascus_jasmine_fajr_pearl: {
+    id: "damascus_jasmine_fajr_pearl",
+    labelBg: "Дамаск Жасминова Перлена Зора",
+    skyTopTint: "#0B1E2D",
+    skyBottomTint: "#E6C792",
+    accentGlow: "#FFF1C8",
+    shadowTint: "#07121C",
+    fogColor: "rgba(235, 212, 168, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.34,
+    warmthShift: 0.32,
+  },
+  cordoba_olive_lantern_amber: {
+    id: "cordoba_olive_lantern_amber",
+    labelBg: "Кордоба Маслинов Фенер & Кехлибар",
+    skyTopTint: "#0D1A18",
+    skyBottomTint: "#9E6428",
+    accentGlow: "#FAD27A",
+    shadowTint: "#07100E",
+    fogColor: "rgba(218, 156, 72, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.25,
+    sunAngleRad: 0.38,
+    warmthShift: 0.56,
+  },
+  granada_jasmine_courtyard_fajr: {
+    id: "granada_jasmine_courtyard_fajr",
+    labelBg: "Гранада — Жасминов Двор на Фаджр",
+    skyTopTint: "#0E2239",
+    skyBottomTint: "#74B8A8",
+    accentGlow: "#FFF3CE",
+    shadowTint: "#071420",
+    fogColor: "rgba(182, 232, 218, 0.16)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.22,
+    sunAngleRad: -0.28,
+    warmthShift: -0.08,
+  },
+  istanbul_bosphorus_amber_maghrib: {
+    id: "istanbul_bosphorus_amber_maghrib",
+    labelBg: "Истанбул — Босфорски Кехлибарен Магриб",
+    skyTopTint: "#141A3B",
+    skyBottomTint: "#D98A48",
+    accentGlow: "#FFE29A",
+    shadowTint: "#0B0E22",
+    fogColor: "rgba(226, 152, 84, 0.18)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.34,
+    warmthShift: 0.56,
+  },
   damascus_jasmine_courtyard_twilight: {
     id: "damascus_jasmine_courtyard_twilight",
     labelBg: "Дамаск Жасминов Двор & Сапфирен Здрач",
@@ -1560,6 +1620,12 @@ export type CinemaTransitionId =
   | "zellige_mosaic_diamond_iris"
   | "minaret_vertical_dawn_part"
   | "crescent_astrolabe_meridian_wipe"
+  | "saff_colonnade_light_curtain"
+  | "astrolabe_celestial_ring_iris"
+  | "kufic_ribbon_diagonal_veil"
+  | "zellige_mosaic_bloom_wipe"
+  | "crescent_eclipse_veil_dissolve"
+  | "minaret_vertical_dawn_curtain"
   | "arabesque_rosette_petal_bloom"
   | "sanctuary_twin_arch_slide"
   | "qalam_golden_diagonal_veil";
@@ -1654,6 +1720,12 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "zellige_mosaic_diamond_iris",
   "minaret_vertical_dawn_part",
   "crescent_astrolabe_meridian_wipe",
+  "saff_colonnade_light_curtain",
+  "astrolabe_celestial_ring_iris",
+  "kufic_ribbon_diagonal_veil",
+  "zellige_mosaic_bloom_wipe",
+  "crescent_eclipse_veil_dissolve",
+  "minaret_vertical_dawn_curtain",
   "arabesque_rosette_petal_bloom",
   "sanctuary_twin_arch_slide",
   "qalam_golden_diagonal_veil",

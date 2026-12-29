@@ -922,11 +922,14 @@ async function main() {
             "zellige_mosaic_diamond_iris",
             "minaret_vertical_dawn_part",
             "crescent_astrolabe_meridian_wipe",
+            "saff_colonnade_light_curtain",
+            "astrolabe_celestial_ring_iris",
+            "kufic_ribbon_diagonal_veil",
             "arabesque_rosette_petal_bloom",
             "sanctuary_twin_arch_slide",
             "qalam_golden_diagonal_veil",
           ] as const
-        )[idx % 78],
+        )[idx % 81],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];

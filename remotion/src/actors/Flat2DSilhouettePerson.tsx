@@ -869,6 +869,15 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
           const shadowRy = 14 + dropNorm * 6;
           return (
             <g>
+              {/* Pass 13: Soft chest-coupled backlight atmospheric rim halo for crisp 2D-in-3D figure-ground separation */}
+              <ellipse
+                cx={skMain.chest.x}
+                cy={skMain.chest.y - 12}
+                rx={98}
+                ry={136}
+                fill={rim}
+                opacity={0.075 + 0.025 * Math.sin(tSec * 2.1)}
+              />
               <ellipse cx={curX} cy={curY + 4} rx={shadowRx * 1.38} ry={shadowRy * 1.55} fill={rim} opacity={0.10 + dropNorm * 0.06} />
               <ellipse cx={curX} cy={curY + 3} rx={shadowRx} ry={shadowRy} fill="rgba(4, 7, 14, 0.44)" />
             </g>

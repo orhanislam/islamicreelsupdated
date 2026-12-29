@@ -50,10 +50,16 @@ export type ActorBeatKind =
   | "place_mushaf_rahle"
   | "draw_well_water"
   | "pass_lantern_brother"
+  | "unroll_saff_runner_act"
+  | "pour_rosewater_mercy_act"
+  | "inscribe_kufic_wisdom_act"
   | "pour_rosewater_guest_act"
   | "engrave_astrolabe_act"
   | "hoist_beacon_staff_act"
-  | "unroll_saff_runner_act"
+  | "align_astrolabe_act"
+  | "water_jasmine_act"
+  | "weigh_mizan_justice_act"
+  | "spread_saff_weave_act"
   | "hoist_cistern_bucket_act"
   | "stack_scholar_codices_act";
 
@@ -91,9 +97,15 @@ export type StageEventKind =
   | "rahle_noor_pillars"
   | "wellspring_aqua_caustics"
   | "brotherhood_lantern_bridge"
+  | "saff_golden_alignment_lines"
+  | "rosewater_pearl_mist_bloom"
+  | "kufic_gold_spark_ribbons"
   | "rosewater_hospitality_mist"
   | "astrolabe_celestial_arcs"
   | "beacon_staff_halo_beams"
+  | "astrolabe_star_arcs"
+  | "jasmine_blossom_mist"
+  | "mizan_equilibrium_gleam"
   | "saff_carpet_gold_weave"
   | "cistern_water_prism_arcs"
   | "codex_calligraphy_light_ribbon";
@@ -397,6 +409,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(сафф|редиц.*намаз|джамаат|разгър.*килим|постел.*ред)/iu,
+    actorKind: "unroll_saff_runner_act",
+    stageKind: "saff_golden_alignment_lines",
+    priority: 10,
+  },
+  {
+    re: /^(розов.*вод|ибрик.*розов|благоухан.*вод|освеж.*двор)/iu,
+    actorKind: "pour_rosewater_mercy_act",
+    stageKind: "rosewater_pearl_mist_bloom",
+    priority: 10,
+  },
+  {
+    re: /^(куфи|гравир.*мед|калиграф.*плоч|изпис.*злат)/iu,
+    actorKind: "inscribe_kufic_wisdom_act",
+    stageKind: "kufic_gold_spark_ribbons",
+    priority: 10,
+  },
+  {
     re: /^(розов|кумкум|налей)/iu,
     actorKind: "pour_rosewater_guest_act",
     stageKind: "rosewater_hospitality_mist",
@@ -415,8 +445,26 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 10,
   },
   {
+    re: /^(астролаб|компас|кибл|ориентир|насоч)/iu,
+    actorKind: "align_astrolabe_act",
+    stageKind: "astrolabe_star_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(жасмин|цветн|полив|ибрик|разцъф)/iu,
+    actorKind: "water_jasmine_act",
+    stageKind: "jasmine_blossom_mist",
+    priority: 10,
+  },
+  {
+    re: /^(везн|справедлив|честн|претегл|шафран)/iu,
+    actorKind: "weigh_mizan_justice_act",
+    stageKind: "mizan_equilibrium_gleam",
+    priority: 10,
+  },
+  {
     re: /^(саф|килим|постел.*джами|разстел)/iu,
-    actorKind: "unroll_saff_runner_act",
+    actorKind: "spread_saff_weave_act",
     stageKind: "saff_carpet_gold_weave",
     priority: 10,
   },

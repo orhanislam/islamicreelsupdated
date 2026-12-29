@@ -1800,6 +1800,194 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "saff_golden_alignment_lines") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const saffA = bell * bell;
+    if (saffA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const fy = floorY - 12;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Progressive golden saff prayer-row alignment lines sweeping softly across floor
+      for (let r = 0; r < 3; r++) {
+        const rowY = fy - r * 36;
+        const sweep = smoothstep01(clamp01(elapsed / Math.max(0.65, dur * 0.55) - r * 0.12));
+        const halfLen = (110 + r * 32) * sweep;
+        if (halfLen < 4) continue;
+        const lg = ctx.createLinearGradient(cx - halfLen, rowY, cx + halfLen, rowY);
+        lg.addColorStop(0, "rgba(245, 199, 107, 0)");
+        lg.addColorStop(0.5, `rgba(255, 246, 206, ${(0.56 * saffA * (1 - r * 0.18)).toFixed(3)})`);
+        lg.addColorStop(1, "rgba(245, 199, 107, 0)");
+        ctx.strokeStyle = lg;
+        ctx.lineWidth = 3.2 - r * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - halfLen, rowY);
+        ctx.lineTo(cx + halfLen, rowY);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "rosewater_pearl_mist_bloom") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const mistA = bell * bell;
+    if (mistA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const fy = floorY - 22;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const mg = ctx.createRadialGradient(cx, fy - 42, 10, cx, fy - 42, 185);
+      mg.addColorStop(0, `rgba(255, 244, 240, ${(0.42 * mistA).toFixed(3)})`);
+      mg.addColorStop(0.5, `rgba(186, 242, 232, ${(0.22 * mistA).toFixed(3)})`);
+      mg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(cx, fy - 42, 185, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 7; i++) {
+        const u = (((tSec * 0.92 + i * 0.143) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const pa = sU * sU * mistA * 0.78;
+        const px = cx + Math.sin(tSec * 1.4 + i * 1.9) * 86;
+        const py = fy - u * 195;
+        ctx.fillStyle = i % 2 === 0 ? `rgba(255, 240, 236, ${pa.toFixed(3)})` : `rgba(196, 248, 240, ${pa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.0 + sU * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "kufic_gold_spark_ribbons") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const ribA = bell * bell;
+    if (ribA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 440 + 320;
+      const baseY = floorY - 38;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let s = 0; s < 2; s++) {
+        const dir = s === 0 ? -1 : 1;
+        ctx.strokeStyle = `rgba(255, 238, 174, ${(0.46 * ribA).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let k = 0; k <= 16; k++) {
+          const frac = k / 16;
+          const x = cx + dir * (28 + frac * 112) + Math.sin(tSec * 1.8 + frac * 5.2 + s * 1.4) * 14;
+          const y = baseY - frac * 260;
+          if (k === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      for (let i = 0; i < 6; i++) {
+        const u = (((tSec * 1.05 + i * 0.167) % 1) + 1) % 1;
+        const sU = Math.sin(u * Math.PI);
+        const sa = sU * sU * ribA * 0.84;
+        const sx = cx + (i - 2.5) * 34 + Math.cos(tSec * 1.9 + i * 1.3) * 12;
+        const sy = baseY - u * 255;
+        ctx.fillStyle = `rgba(255, 248, 214, ${sa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2 + sU * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "astrolabe_star_arcs") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const aA = bell * bell;
+    if (aA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 210;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let ring = 0; ring < 3; ring++) {
+        const rad = 66 + ring * 38;
+        const rot = tSec * (ring % 2 === 0 ? 0.55 : -0.42) + ring * 1.1;
+        ctx.strokeStyle = `rgba(255, 232, 152, ${(aA * (0.48 - ring * 0.11)).toFixed(3)})`;
+        ctx.lineWidth = 2.4 - ring * 0.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, rot, rot + Math.PI * 1.18);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 6; i++) {
+        const sp = (((tSec * 1.15 + i * 0.167) % 1) + 1) % 1;
+        const sSin = Math.sin(sp * Math.PI);
+        const sa = sSin * sSin * aA * 0.85;
+        const ang = i * (Math.PI / 3) + tSec * 0.28;
+        const rDist = 78 + sp * 74;
+        ctx.fillStyle = `rgba(255, 249, 214, ${sa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(ang) * rDist, cy + Math.sin(ang) * rDist, 2.4 + (1 - sp) * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "jasmine_blossom_mist") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const jA = bell * bell;
+    if (jA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const fy = floorY - 18;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const mistG = ctx.createRadialGradient(cx, fy - 48, 12, cx, fy - 48, 185);
+      mistG.addColorStop(0, `rgba(236, 255, 245, ${(0.36 * jA).toFixed(3)})`);
+      mistG.addColorStop(0.5, `rgba(110, 231, 183, ${(0.18 * jA).toFixed(3)})`);
+      mistG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = mistG;
+      ctx.beginPath();
+      ctx.arc(cx, fy - 48, 185, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 7; i++) {
+        const bp = (((tSec * 0.92 + i * 0.143) % 1) + 1) % 1;
+        const bSin = Math.sin(bp * Math.PI);
+        const ba = bSin * bSin * jA * 0.86;
+        const bx = cx + (i - 3) * 38 + Math.sin(tSec * 1.8 + i) * 14;
+        const by = fy - 14 - bp * 155;
+        ctx.fillStyle = `rgba(255, 252, 238, ${ba.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(bx, by, 3.2 + bSin * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "mizan_equilibrium_gleam") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const mA = bell * bell;
+    if (mA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 190;
+      const halfSpan = 138 * (0.45 + 0.55 * mA);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const barG = ctx.createLinearGradient(cx - halfSpan, cy, cx + halfSpan, cy);
+      barG.addColorStop(0, "rgba(245, 199, 107, 0)");
+      barG.addColorStop(0.28, `rgba(255, 238, 168, ${(0.72 * mA).toFixed(3)})`);
+      barG.addColorStop(0.5, `rgba(255, 252, 224, ${(0.92 * mA).toFixed(3)})`);
+      barG.addColorStop(0.72, `rgba(255, 238, 168, ${(0.72 * mA).toFixed(3)})`);
+      barG.addColorStop(1, "rgba(245, 199, 107, 0)");
+      ctx.strokeStyle = barG;
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - halfSpan, cy);
+      ctx.lineTo(cx + halfSpan, cy);
+      ctx.stroke();
+
+      for (const side of [-1, 1]) {
+        const px = cx + side * halfSpan * 0.72;
+        const glowR = 26 + 10 * Math.sin(tSec * 2.6 + side);
+        const pg = ctx.createRadialGradient(px, cy + 48, 2, px, cy + 48, glowR);
+        pg.addColorStop(0, `rgba(255, 248, 212, ${(0.62 * mA).toFixed(3)})`);
+        pg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.arc(px, cy + 48, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "saff_carpet_gold_weave") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const wA = bell * bell;

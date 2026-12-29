@@ -102,6 +102,8 @@ const Extruded3DTextMesh: React.FC<{
   const sheenEnv = Math.sin(sheenNorm * Math.PI);
 
   const activeLiftY = !isTitle && variant !== "arabic" ? -3.4 * goldBlend : 0;
+  // Pass 12: Tactile C2 active-word 3D pitch settle (0% snap on word onset/release)
+  const activeTiltX = !isTitle && variant !== "arabic" ? -4.2 * goldBlend : 0;
 
   return (
     <span
@@ -109,7 +111,7 @@ const Extruded3DTextMesh: React.FC<{
         position: "relative",
         display: "inline-block",
         transformStyle: "preserve-3d",
-        transform: `translate3d(0, ${activeLiftY.toFixed(2)}px, ${popZ}px) scale(${scale})`,
+        transform: `translate3d(0, ${activeLiftY.toFixed(2)}px, ${popZ}px) rotateX(${activeTiltX.toFixed(2)}deg) scale(${scale})`,
         fontFamily,
         fontSize,
         fontWeight: variant === "arabic" ? 700 : 900,
@@ -361,6 +363,21 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 letterSpacing={1.8}
               />
             ))}
+            {/* Pass 13: C2 spring-driven golden specular hairline grounding the 3D title stack */}
+            {titleLines.length > 0 && (
+              <div
+                aria-hidden="true"
+                style={{
+                  marginTop: 4,
+                  width: `${Math.round(interpolate(titleEnter, [0, 1], [24, 210], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }))}px`,
+                  height: 3,
+                  borderRadius: 999,
+                  background: `linear-gradient(90deg, transparent 0%, ${palette.accent} 32%, #FFF9D6 50%, ${palette.accent} 68%, transparent 100%)`,
+                  boxShadow: `0 0 12px ${palette.accentGlow}`,
+                  opacity: Math.min(1, Math.max(0, titleEnter)) * 0.88,
+                }}
+              />
+            )}
             {citationBadge && (() => {
               const badgeCycle = ((tSec * 0.30) % 1 + 1) % 1;
               const badgeEnv = Math.sin(badgeCycle * Math.PI);
