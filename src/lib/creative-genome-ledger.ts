@@ -85,6 +85,8 @@ export type DawahLightingMoodId =
   | "samarkand_amber_mihrab_dusk"
   | "cordoba_mihrab_gilded_dusk"
   | "samarkand_turquoise_fajr_mist"
+  | "samarkand_amber_mashrabiya_asr"
+  | "andalus_fountain_fajr_sapphire"
   | "andalusian_aqueduct_amber"
   | "candelabra_sanctuary_gold";
 
@@ -195,6 +197,8 @@ export const DAWAH_LIGHTING_MOODS: readonly DawahLightingMoodId[] = [
   "samarkand_amber_mihrab_dusk",
   "cordoba_mihrab_gilded_dusk",
   "samarkand_turquoise_fajr_mist",
+  "samarkand_amber_mashrabiya_asr",
+  "andalus_fountain_fajr_sapphire",
   "andalusian_aqueduct_amber",
   "candelabra_sanctuary_gold",
 ] as const;
@@ -1531,6 +1535,32 @@ export const LIGHTING_MOOD_GRADES: Record<LightingMoodId, LightingMoodGrade> = {
     sunAngleRad: -0.26,
     warmthShift: -0.14,
   },
+  samarkand_amber_mashrabiya_asr: {
+    id: "samarkand_amber_mashrabiya_asr",
+    labelBg: "Самарканд — Кехлибарен Асир през Машрабия",
+    skyTopTint: "#142644",
+    skyBottomTint: "#D99244",
+    accentGlow: "#FFE8A8",
+    shadowTint: "#091324",
+    fogColor: "rgba(232, 168, 86, 0.19)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.24,
+    sunAngleRad: 0.36,
+    warmthShift: 0.58,
+  },
+  andalus_fountain_fajr_sapphire: {
+    id: "andalus_fountain_fajr_sapphire",
+    labelBg: "Андалуски Шадраван — Сапфирено Разсъмване",
+    skyTopTint: "#0B1E3D",
+    skyBottomTint: "#4E8EA8",
+    accentGlow: "#F8E0A0",
+    shadowTint: "#061126",
+    fogColor: "rgba(126, 200, 224, 0.17)",
+    overlayBlend: "soft-light",
+    overlayAlpha: 0.23,
+    sunAngleRad: -0.24,
+    warmthShift: -0.18,
+  },
   andalusian_aqueduct_amber: {
     id: "andalusian_aqueduct_amber",
     labelBg: "Андалуски Акведукт (Кехлибар & Тюркоаз)",
@@ -1791,6 +1821,9 @@ export type CinemaTransitionId =
   | "muqarnas_honeycomb_golden_bloom"
   | "clepsydra_water_ripple_iris"
   | "archway_lantern_curtain_reveal"
+  | "mashrabiya_sunbeam_prism_wipe"
+  | "sabil_water_veil_ripple_iris"
+  | "kufic_scroll_gold_unfurl_curtain"
   | "andalusian_courtyard_arch_bloom"
   | "qibla_meridian_radial_sweep"
   | "velvet_sanctuary_drape_part";
@@ -1906,6 +1939,9 @@ export const ALL_CINEMA_TRANSITIONS: readonly CinemaTransitionId[] = [
   "muqarnas_honeycomb_golden_bloom",
   "clepsydra_water_ripple_iris",
   "archway_lantern_curtain_reveal",
+  "mashrabiya_sunbeam_prism_wipe",
+  "sabil_water_veil_ripple_iris",
+  "kufic_scroll_gold_unfurl_curtain",
   "andalusian_courtyard_arch_bloom",
   "qibla_meridian_radial_sweep",
   "velvet_sanctuary_drape_part",

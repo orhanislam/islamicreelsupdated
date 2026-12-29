@@ -2442,6 +2442,108 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "mashrabiya_sunbeam_grid") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const mA = bell * bell;
+    if (mA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const topY = Math.max(305, floorY - 460);
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = -2; i <= 2; i++) {
+        const bx = cx + i * 52;
+        const beamG = ctx.createLinearGradient(bx, topY, bx + i * 34, floorY - 12);
+        beamG.addColorStop(0, `rgba(255, 248, 212, ${(0.34 * mA).toFixed(3)})`);
+        beamG.addColorStop(0.55, `rgba(245, 199, 107, ${(0.18 * mA).toFixed(3)})`);
+        beamG.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = beamG;
+        ctx.beginPath();
+        ctx.moveTo(bx - 12, topY);
+        ctx.lineTo(bx + 12, topY);
+        ctx.lineTo(bx + i * 34 + 36, floorY - 12);
+        ctx.lineTo(bx + i * 34 - 36, floorY - 12);
+        ctx.closePath();
+        ctx.fill();
+      }
+      for (let k = 0; k < 5; k++) {
+        const u = (((tSec * 0.65 + k * 0.2) % 1) + 1) % 1;
+        const env = Math.sin(u * Math.PI);
+        const mx = cx + (k - 2) * 56 + Math.sin(tSec * 1.3 + k) * 14;
+        const my = topY + 60 + u * (floorY - topY - 120);
+        ctx.strokeStyle = `rgba(255, 244, 196, ${(env * env * mA * 0.72).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(mx, my - 9);
+        ctx.lineTo(mx + 9, my);
+        ctx.lineTo(mx, my + 9);
+        ctx.lineTo(mx - 9, my);
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "sanctuary_lamp_oil_gleam") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const oA = bell * bell;
+    if (oA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 215;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const glowR = 138 * (0.45 + 0.55 * oA);
+      const rg = ctx.createRadialGradient(cx, cy, 8, cx, cy, glowR);
+      rg.addColorStop(0, `rgba(255, 250, 214, ${(0.54 * oA).toFixed(3)})`);
+      rg.addColorStop(0.5, `rgba(245, 199, 107, ${(0.24 * oA).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 4; i++) {
+        const dp = (((tSec * 0.95 + i * 0.25) % 1) + 1) % 1;
+        const dEnv = Math.sin(dp * Math.PI);
+        const dx = cx + Math.sin(i * 1.9) * 18;
+        const dy = cy - 75 + dp * 90;
+        ctx.fillStyle = `rgba(255, 236, 152, ${(dEnv * dEnv * oA * 0.84).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(dx, dy, 3.2, 6.4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "kufic_parchment_gold_ribbon") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const kA = bell * bell;
+    if (kA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 500 + 290;
+      const cy = floorY - 190;
+      const span = 160 * (0.3 + 0.7 * clamp01(elapsed / Math.max(0.8, dur * 0.65)));
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let r = -1; r <= 1; r++) {
+        const ry = cy + r * 36;
+        const wave = Math.sin(tSec * 2.1 + r * 1.2) * 10;
+        ctx.strokeStyle = `rgba(255, 240, 178, ${((0.68 - Math.abs(r) * 0.14) * kA).toFixed(3)})`;
+        ctx.lineWidth = r === 0 ? 3.8 : 2.4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx - span, ry);
+        ctx.quadraticCurveTo(cx, ry - 18 + wave, cx + span, ry);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 6; i++) {
+        const u = (((tSec * 0.85 + i * 0.167) % 1) + 1) % 1;
+        const sEnv = Math.sin(u * Math.PI);
+        const px = cx - span + u * span * 2;
+        const py = cy + Math.sin(u * Math.PI * 2 + i) * 34;
+        ctx.fillStyle = `rgba(255, 250, 224, ${(sEnv * sEnv * kA * 0.85).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   } else if (ev.kind === "candelabra_amber_flares") {
     const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
     const cA = bell * bell;

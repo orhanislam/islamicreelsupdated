@@ -692,6 +692,9 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "muqarnas_honeycomb_golden_bloom" ||
     t === "clepsydra_water_ripple_iris" ||
     t === "archway_lantern_curtain_reveal" ||
+    t === "mashrabiya_sunbeam_prism_wipe" ||
+    t === "sabil_water_veil_ripple_iris" ||
+    t === "kufic_scroll_gold_unfurl_curtain" ||
     t === "andalusian_courtyard_arch_bloom" ||
     t === "qibla_meridian_radial_sweep" ||
     t === "velvet_sanctuary_drape_part"
@@ -4780,6 +4783,112 @@ export function compositeExtendedCinemaTransition(params: {
     if (t > 0.97) {
       ctx.save();
       ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mashrabiya_sunbeam_prism_wipe") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cols = 4;
+    const colW = W / cols;
+    if (e > 0.002) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < cols; i++) {
+        const localU = clamp01((e * 1.24 - i * 0.08) / 0.92);
+        const hReveal = H * easeInOutCubic(localU);
+        if (hReveal > 0.5) {
+          ctx.rect(i * colW - 1, H * 0.5 - hReveal * 0.5, colW + 2, hReveal);
+        }
+      }
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.68;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        for (let i = 1; i < cols; i++) {
+          const x = i * colW;
+          ctx.moveTo(x, H * 0.14);
+          ctx.lineTo(x, H * 0.86);
+        }
+      }, rimA, 0.92);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "sabil_water_veil_ripple_iris") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const maxR = Math.hypot(W * 0.55, H * 0.55);
+    const r = e * maxR;
+    if (r > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.72;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(8, r), 0, Math.PI * 2);
+      }, rimA, 1.04);
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(6, r * 0.86), 0, Math.PI * 2);
+      }, rimA * 0.44, 0.72);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "kufic_scroll_gold_unfurl_curtain") {
+    drawPrev();
+    const e = easeInOutCubic(t);
+    const halfW = W * 0.52 * e;
+    const cx = W * 0.5;
+    if (halfW > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - halfW, 0, halfW * 2, H);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.74;
+    if (rimA > 0.01) {
+      strokeOpticalGoldRim(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW, 0);
+        ctx.lineTo(cx - halfW, H);
+        ctx.moveTo(cx + halfW, 0);
+        ctx.lineTo(cx + halfW, H);
+      }, rimA, 1.08);
+    }
+    if (t > 0.96) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.96) / 0.04);
       drawNext();
       ctx.restore();
     }

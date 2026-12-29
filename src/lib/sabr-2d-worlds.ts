@@ -199,7 +199,13 @@ export function resolveTransitionDurationSec(
     transition === "qibla_meridian_radial_sweep" ||
     transition === "velvet_sanctuary_drape_part"
   ) {
-    base = 0.633; // 38 intermediate frames @ 60fps for Pass 18/20 Andalusian courtyard arch, Qibla meridian sweep & velvet sanctuary drape transitions
+    base = 0.633; // 38 intermediate frames @ 60fps for Pass 18/21 Andalusian courtyard arch, Qibla meridian sweep & velvet sanctuary drape transitions
+  } else if (
+    transition === "mashrabiya_sunbeam_prism_wipe" ||
+    transition === "sabil_water_veil_ripple_iris" ||
+    transition === "kufic_scroll_gold_unfurl_curtain"
+  ) {
+    base = 0.64; // 38 intermediate frames @ 60fps for Pass 19 mashrabiya sunbeam prism, sabil water ripple & kufic scroll unfurl
   } else if (
     transition === "zamzam_ripple_caustic_iris" ||
     transition === "minbar_geometric_lattice_curtain" ||

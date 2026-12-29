@@ -51,6 +51,8 @@ export type NoorTransitionKind =
   | "minbar_cedar_arch_part"
   | "muqarnas_arch_bloom_reveal"
   | "clepsydra_ripple_veil_dissolve"
+  | "mashrabiya_prism_curtain_reveal"
+  | "kufic_scroll_unfurl_dissolve"
   | "candelabra_amber_veil_bloom"
   | "aqueduct_prism_ribbon_dissolve";
 
@@ -65,7 +67,9 @@ export function resolveNoorTransitionDurationSec(
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
   if (kind === "candelabra_amber_veil_bloom" || kind === "aqueduct_prism_ribbon_dissolve") {
-    base = 0.733; // 44 intermediate frames @ 60fps for Pass 18/20 candelabra amber veil & aqueduct prism ribbon dissolves
+    base = 0.733; // 44 intermediate frames @ 60fps for Pass 18/21 candelabra amber veil & aqueduct prism ribbon dissolves
+  } else if (kind === "mashrabiya_prism_curtain_reveal" || kind === "kufic_scroll_unfurl_dissolve") {
+    base = 0.74; // 44 intermediate frames @ 60fps for Pass 20 mashrabiya prism curtain & kufic scroll unfurl
   } else if (
     kind === "pool_lantern_ripple_reveal" ||
     kind === "brass_dividers_arch_iris" ||
@@ -183,6 +187,7 @@ export function pickTransitionKind(
   ) {
     const archCycle: readonly NoorTransitionKind[] = [
       "candelabra_amber_veil_bloom",
+      "mashrabiya_prism_curtain_reveal",
       "muqarnas_arch_bloom_reveal",
       "minbar_cedar_arch_part",
       "muqarnas_vault_bloom_reveal",
@@ -233,6 +238,7 @@ export function pickTransitionKind(
 
   if (activeBeat.sceneId === "scene_reading_book_sanctuary") {
     const readingCycle: readonly NoorTransitionKind[] = [
+      "kufic_scroll_unfurl_dissolve",
       "qalam_calligraphy_gold_sweep",
       "zellige_star_veil_reveal",
       "mashrabiya_star_bloom",
@@ -2155,6 +2161,92 @@ export function renderShotTransition(params: {
       ctx.restore();
     }
 
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "mashrabiya_prism_curtain_reveal") {
+    const e = smootherstep01(u);
+    const pulse = smoothBell(u);
+    const cols = 4;
+    const colW = W / cols;
+    if (e > 0.002) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < cols; i++) {
+        const localU = clamp01((e * 1.22 - i * 0.07) / 0.94);
+        const h = H * smootherstep01(localU);
+        if (h > 0.5) {
+          ctx.rect(i * colW - 1, H * 0.5 - h * 0.5, colW + 2, h);
+        }
+      }
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#FFF4CC", pulse * 0.50);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let i = 1; i < cols; i++) {
+        ctx.moveTo(i * colW, H * 0.12);
+        ctx.lineTo(i * colW, H * 0.88);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "kufic_scroll_unfurl_dissolve") {
+    const e = smootherstep01(u);
+    const pulse = smoothBell(u);
+    const cx = W * 0.5;
+    const halfW = W * 0.52 * e;
+    if (halfW > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - halfW, 0, halfW * 2, H);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = hexAlpha("#FFF4CC", pulse * 0.54);
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW, 0);
+      ctx.lineTo(cx - halfW, H);
+      ctx.moveTo(cx + halfW, 0);
+      ctx.lineTo(cx + halfW, H);
+      ctx.stroke();
+      ctx.strokeStyle = hexAlpha("#F5C76B", pulse * 0.30);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW * 0.92, 0);
+      ctx.lineTo(cx - halfW * 0.92, H);
+      ctx.moveTo(cx + halfW * 0.92, 0);
+      ctx.lineTo(cx + halfW * 0.92, H);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (u > 0.96) {
       const fin = smootherstep01((u - 0.96) / 0.04);
       ctx.save();

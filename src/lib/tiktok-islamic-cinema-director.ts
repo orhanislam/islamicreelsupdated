@@ -1895,7 +1895,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
       ? "none"
       : rule.actorChoreography ||
         (matched.sceneId === "scene_reading_book_sanctuary"
-          ? /(дърворезб|кедр.*михраб|резб.*пано)/iu.test(cl.text)
+          ? /(куфич.*свитък|свитък.*катедр|разгъва.*куфич)/iu.test(cl.text)
+            ? "unroll_kufic_manuscript_desk"
+            : /(дърворезб|кедр.*михраб|резб.*пано)/iu.test(cl.text)
             ? "carve_cedar_mihrab_lattice"
             : /(брат|заедно.*коран|споделя.*коран|учат.*заедно)/iu.test(cl.text)
               ? "two_brothers_share_mushaf"
@@ -1941,11 +1943,15 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(свещник.*михраб|полир.*свещник|месингов.*свещник)/iu.test(cl.text)
-                      ? "polish_mihrab_candelabra"
-                      : /(амфор.*канал|глинен.*амфор|градин.*канал.*вода)/iu.test(cl.text)
-                        ? "pour_amphora_garden_channel"
-                        : /(разгън.*знам|михраб.*платн|арк.*знам)/iu.test(cl.text)
+                    ? /(резбова.*кедър|кедр.*машраби|резб.*решетк)/iu.test(cl.text)
+                      ? "carve_cedar_lattice_arch"
+                      : /(налив.*маслин.*кандил|медн.*кана.*масл|масл.*светилник)/iu.test(cl.text)
+                        ? "fill_sanctuary_oil_cruet"
+                        : /(свещник.*михраб|полир.*свещник|месингов.*свещник)/iu.test(cl.text)
+                          ? "polish_mihrab_candelabra"
+                          : /(амфор.*канал|глинен.*амфор|градин.*канал.*вода)/iu.test(cl.text)
+                            ? "pour_amphora_garden_channel"
+                            : /(разгън.*знам|михраб.*платн|арк.*знам)/iu.test(cl.text)
                       ? "unfurl_sanctuary_geometric_banner"
                       : /(шадраван|осмоъгъл.*фонтан|чист.*вода.*двор)/iu.test(cl.text)
                       ? "tend_marble_shadirvan_water"
@@ -2009,7 +2015,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                     ? "walk_and_unlock_arch"
                                     : "carry_lantern_walk"
                         : matched.sceneId === "scene_warm_home_hearth_mercy"
-                          ? /(имарет|топла.*супа|черпак.*супа|нахрани.*гладн)/iu.test(cl.text)
+                          ? /(сабил|кожен.*мях|мях.*вода)/iu.test(cl.text)
+                            ? "hang_sabil_water_skin"
+                            : /(имарет|топла.*супа|черпак.*супа|нахрани.*гладн)/iu.test(cl.text)
                             ? "serve_imaret_charity_bowl"
                             : /(рамадан.*ифтар|трапез.*ифтар|поднос.*ифтар)/iu.test(cl.text)
                               ? "prepare_iftar_lantern_table"

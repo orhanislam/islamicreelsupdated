@@ -74,6 +74,9 @@ export type ActorBeatKind =
   | "ladle_charity_broth_act"
   | "calibrate_water_clock_act"
   | "carve_cedar_star_act"
+  | "carve_lattice_act"
+  | "pour_oil_cruet_act"
+  | "unfurl_kufic_scroll_act"
   | "polish_candelabra_act"
   | "offer_dates_tray_act"
   | "align_sundial_act";
@@ -136,6 +139,9 @@ export type StageEventKind =
   | "imaret_mercy_steam_plume"
   | "clepsydra_time_ripples"
   | "cedar_star_craft_sparks"
+  | "mashrabiya_sunbeam_grid"
+  | "sanctuary_lamp_oil_gleam"
+  | "kufic_parchment_gold_ribbon"
   | "candelabra_amber_flares"
   | "iftar_hospitality_lantern_glow"
   | "qibla_meridian_light_compass";
@@ -544,6 +550,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(сирак|подар|вързоп|байрам|милосърд)/iu,
     actorKind: "present_parcel_act",
     stageKind: "sadaqah_ribbon_barakah",
+    priority: 10,
+  },
+  {
+    re: /^(машраби|резб|кедров|решетк|дърворезб)/iu,
+    actorKind: "carve_lattice_act",
+    stageKind: "mashrabiya_sunbeam_grid",
+    priority: 10,
+  },
+  {
+    re: /^(маслинов.*масл|масл.*кандил|медн.*кана|налива.*масл)/iu,
+    actorKind: "pour_oil_cruet_act",
+    stageKind: "sanctuary_lamp_oil_gleam",
+    priority: 10,
+  },
+  {
+    re: /^(куфич|калиграф.*свитък|разгъва.*свитък|свитък.*мъдрост)/iu,
+    actorKind: "unfurl_kufic_scroll_act",
+    stageKind: "kufic_parchment_gold_ribbon",
     priority: 10,
   },
   {

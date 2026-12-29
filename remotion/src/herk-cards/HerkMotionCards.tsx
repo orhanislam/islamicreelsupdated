@@ -275,7 +275,7 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
             >
               {beat.headlineAccent}
             </div>
-            {/* Pass 15: Ornamental golden corner filigree brackets & smooth beat-synced bottom hairline */}
+            {/* Pass 15/17/18: Balanced 4-corner golden filigree frame (above) & smooth beat-synced bottom hairline */}
             <div
               aria-hidden="true"
               style={{
@@ -428,6 +428,23 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       background: palette.cardBg,
                       border: `1.8px solid ${palette.accent}`,
                       opacity: litSmooth,
+                      pointerEvents: "none",
+                    }}
+                  />
+                  {/* Pass 17: C2-eased vertical golden completion rail anchoring each lit steps_ladder card */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      top: 8,
+                      bottom: 8,
+                      width: 4,
+                      borderRadius: 999,
+                      background: `linear-gradient(180deg, transparent 0%, ${palette.accent} 25%, #FFF8D6 50%, ${palette.accent} 75%, transparent 100%)`,
+                      transform: `scaleY(${litSmooth.toFixed(3)})`,
+                      transformOrigin: "center center",
+                      opacity: litSmooth * 0.9,
                       pointerEvents: "none",
                     }}
                   />
