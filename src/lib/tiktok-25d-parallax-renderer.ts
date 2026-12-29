@@ -2795,110 +2795,517 @@ function drawForegroundCinemaFramingAndScrims(
   ctx.restore();
 }
 
-function drawBedroomStage(ctx: any, cx: number, groundY: number) {
+function drawBedroomStage(ctx: any, cx: number, groundY: number, tSec = 0) {
+  // 1. Deep tahajjud midnight bedroom wall gradient
   const sky = ctx.createLinearGradient(0, 0, 0, groundY);
   sky.addColorStop(0, "#050914");
-  sky.addColorStop(1, "#0E172E");
+  sky.addColorStop(0.55, "#0B1326");
+  sky.addColorStop(1, "#13203C");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, groundY);
 
-  // Night bedroom window with stars + crescent
-  const wx = cx + 195;
-  const wy = 445;
-  ctx.fillStyle = "#14274E";
-  ctx.fillRect(wx, wy, 200, 290);
-  ctx.strokeStyle = "#1E293B";
-  ctx.lineWidth = 8;
-  ctx.strokeRect(wx, wy, 200, 290);
-  ctx.fillStyle = "#F8FAFC";
+  // Subtle architectural wall wainscoting / baseboard
+  ctx.fillStyle = "rgba(7, 11, 22, 0.55)";
+  ctx.fillRect(0, groundY - 120, W, 120);
+  ctx.strokeStyle = "rgba(148, 179, 224, 0.12)";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(wx + 125, wy + 80, 24, 0, Math.PI * 2);
+  ctx.moveTo(0, groundY - 120);
+  ctx.lineTo(W, groundY - 120);
+  ctx.stroke();
+
+  // 2. Arched Islamic night window positioned cleanly inside frame (never clips crescent moon!)
+  const wx = cx + 98;
+  const wy = 455;
+  const ww = 212;
+  const wh = 290;
+  const archR = ww * 0.5;
+  const archCy = wy + archR;
+
+  const traceWindowArch = () => {
+    ctx.beginPath();
+    ctx.moveTo(wx, wy + wh);
+    ctx.lineTo(wx, archCy);
+    ctx.quadraticCurveTo(wx, wy + 12, wx + ww * 0.5, wy);
+    ctx.quadraticCurveTo(wx + ww, wy + 12, wx + ww, archCy);
+    ctx.lineTo(wx + ww, wy + wh);
+    ctx.closePath();
+  };
+
+  // Outer window frame glow on wall
+  const wallMoonGlow = ctx.createRadialGradient(
+    wx + ww * 0.5,
+    wy + wh * 0.42,
+    30,
+    wx + ww * 0.5,
+    wy + wh * 0.48,
+    340,
+  );
+  wallMoonGlow.addColorStop(0, "rgba(186, 214, 255, 0.22)");
+  wallMoonGlow.addColorStop(0.55, "rgba(110, 152, 220, 0.08)");
+  wallMoonGlow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = wallMoonGlow;
+  ctx.fillRect(wx - 220, wy - 140, ww + 440, wh + 380);
+
+  // Window night sky interior clipped to Islamic pointed arch
+  ctx.save();
+  traceWindowArch();
+  ctx.clip();
+  const nightSky = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+  nightSky.addColorStop(0, "#0A1733");
+  nightSky.addColorStop(0.58, "#162C59");
+  nightSky.addColorStop(1, "#223E74");
+  ctx.fillStyle = nightSky;
+  ctx.fillRect(wx, wy, ww, wh);
+
+  // Twinkling stars visible through the window
+  const stars: Array<[number, number, number]> = [
+    [0.2, 0.22, 1.5],
+    [0.34, 0.36, 1.2],
+    [0.78, 0.2, 1.7],
+    [0.84, 0.45, 1.3],
+    [0.25, 0.56, 1.4],
+    [0.52, 0.16, 1.6],
+    [0.64, 0.52, 1.1],
+  ];
+  for (let i = 0; i < stars.length; i++) {
+    const [sx, sy, sr] = stars[i];
+    const tw = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(tSec * (1.5 + i * 0.35) + i * 2.1));
+    ctx.fillStyle = `rgba(236, 245, 255, ${tw.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(wx + sx * ww, wy + sy * wh, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Luminous crescent moon centered cleanly in upper-right of window
+  const mx = wx + ww * 0.6;
+  const my = wy + wh * 0.33;
+  const moonHalo = ctx.createRadialGradient(mx, my, 8, mx, my, 76);
+  moonHalo.addColorStop(0, "rgba(241, 248, 255, 0.58)");
+  moonHalo.addColorStop(0.4, "rgba(186, 214, 255, 0.20)");
+  moonHalo.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = moonHalo;
+  ctx.beginPath();
+  ctx.arc(mx, my, 76, 0, Math.PI * 2);
   ctx.fill();
 
+  // True vector Islamic crescent moon (zero dark cutout disk over the halo!)
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.rotate(-0.34);
+  ctx.fillStyle = "#F8FBFF";
+  ctx.beginPath();
+  ctx.arc(0, 0, 24, -Math.PI * 0.54, Math.PI * 0.54, false);
+  ctx.quadraticCurveTo(15, 13, 14, 0);
+  ctx.quadraticCurveTo(15, -13, Math.cos(-Math.PI * 0.54) * 24, Math.sin(-Math.PI * 0.54) * 24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Subtle distant silhouette rooftops / cypress tips at window sill
+  ctx.fillStyle = "#091326";
+  ctx.beginPath();
+  ctx.moveTo(wx, wy + wh);
+  ctx.lineTo(wx, wy + wh - 24);
+  ctx.lineTo(wx + 42, wy + wh - 32);
+  ctx.lineTo(wx + 66, wy + wh - 18);
+  ctx.quadraticCurveTo(wx + 115, wy + wh - 52, wx + 158, wy + wh - 18);
+  ctx.lineTo(wx + ww, wy + wh - 28);
+  ctx.lineTo(wx + ww, wy + wh);
+  ctx.closePath();
+  ctx.fill();
+
+  // Delicate window mullion bars
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.78)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(wx + ww * 0.5, wy + 10);
+  ctx.lineTo(wx + ww * 0.5, wy + wh);
+  ctx.moveTo(wx, wy + wh * 0.62);
+  ctx.lineTo(wx + ww, wy + wh * 0.62);
+  ctx.stroke();
+  ctx.restore();
+
+  // Window stone arch surround & sill
+  ctx.save();
+  traceWindowArch();
+  ctx.strokeStyle = "#1F2E49";
+  ctx.lineWidth = 9;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(191, 219, 254, 0.28)";
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.fillStyle = "#263757";
+  ctx.beginPath();
+  ctx.roundRect(wx - 14, wy + wh - 4, ww + 28, 15, 4);
+  ctx.fill();
+  ctx.restore();
+
+  // 3. Polished dark midnight bedroom floor
   const floor = ctx.createLinearGradient(0, groundY, 0, H);
-  floor.addColorStop(0, "#0F172A");
+  floor.addColorStop(0, "#101B32");
+  floor.addColorStop(0.28, "#0A1020");
   floor.addColorStop(1, "#04060D");
   ctx.fillStyle = floor;
   ctx.fillRect(0, groundY, W, H - groundY);
 
-  // Minimalist bed silhouette on left
-  ctx.fillStyle = "#1E293B";
-  ctx.fillRect(cx - 320, groundY - 62, 185, 62);
-  ctx.fillStyle = "#334155";
+  // Soft horizon baseboard seam
+  const seamG = ctx.createLinearGradient(0, groundY - 3, 0, groundY + 6);
+  seamG.addColorStop(0, "rgba(0,0,0,0)");
+  seamG.addColorStop(0.5, "rgba(147, 197, 253, 0.16)");
+  seamG.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = seamG;
+  ctx.fillRect(0, groundY - 3, W, 9);
+
+  // 4. 8-layer silky volumetric diagonal moonlight shaft cascading from window onto prayer rug
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const shaftPulse = 0.92 + 0.08 * Math.sin(tSec * 0.75);
+  for (let si = 0; si < 8; si++) {
+    const f = si / 7;
+    const pad = 62 - f * 82;
+    const alpha = (0.022 + f * 0.016) * shaftPulse;
+    const sg = ctx.createLinearGradient(wx + ww * 0.5, wy + 90, cx + 65, groundY + 45);
+    sg.addColorStop(0, "rgba(196, 224, 255, 0)");
+    sg.addColorStop(0.18, `rgba(196, 224, 255, ${alpha.toFixed(4)})`);
+    sg.addColorStop(0.76, `rgba(165, 205, 255, ${(alpha * 0.55).toFixed(4)})`);
+    sg.addColorStop(1, "rgba(147, 197, 253, 0)");
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.moveTo(wx - pad * 0.28, wy + wh - 6);
+    ctx.lineTo(wx + ww + pad * 0.28, wy + wh - 6);
+    ctx.lineTo(cx + 215 + pad, groundY + 45);
+    ctx.lineTo(cx - 55 - pad, groundY + 45);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Luminous moonlight puddle on the floor around the prayer rug
+  ctx.save();
+  ctx.translate(cx + 88, groundY + 8);
+  ctx.scale(1, 0.25);
+  const moonPool = ctx.createRadialGradient(0, 0, 12, 0, 0, 195);
+  moonPool.addColorStop(0, "rgba(214, 234, 255, 0.24)");
+  moonPool.addColorStop(0.55, "rgba(147, 197, 253, 0.09)");
+  moonPool.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = moonPool;
   ctx.beginPath();
-  ctx.roundRect(cx - 320, groundY - 82, 56, 26, 8);
+  ctx.arc(0, 0, 195, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.restore();
+
+  // 5. Layered bed silhouette on left with headboard, draped quilt, pillow & warm nightstand ember
+  const bedX = cx - 345;
+  const bedW = 215;
+  // Floor contact shadow under bed
+  ctx.fillStyle = "rgba(2, 4, 10, 0.72)";
+  ctx.beginPath();
+  ctx.ellipse(bedX + bedW * 0.5, groundY + 4, bedW * 0.55, 11, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Prayer rug waiting on right
-  ctx.fillStyle = "#5B191E";
-  ctx.strokeStyle = "#B48332";
-  ctx.lineWidth = 2;
+  // Subtle warm dim bedside candle/lamp glow behind headboard
+  const lampGlow = ctx.createRadialGradient(bedX - 24, groundY - 96, 4, bedX - 24, groundY - 96, 95);
+  lampGlow.addColorStop(0, "rgba(245, 188, 92, 0.28)");
+  lampGlow.addColorStop(0.5, "rgba(217, 138, 48, 0.08)");
+  lampGlow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = lampGlow;
   ctx.beginPath();
-  ctx.moveTo(cx + 10, groundY + 12);
-  ctx.lineTo(cx + 185, groundY + 12);
-  ctx.lineTo(cx + 170, groundY - 4);
-  ctx.lineTo(cx + 25, groundY - 4);
+  ctx.arc(bedX - 24, groundY - 96, 95, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wooden headboard & frame
+  ctx.fillStyle = "#162033";
+  ctx.beginPath();
+  ctx.roundRect(bedX - 8, groundY - 122, 18, 122, [6, 6, 0, 0]);
+  ctx.fill();
+  ctx.fillStyle = "#1B2840";
+  ctx.fillRect(bedX + 6, groundY - 34, bedW - 10, 22);
+  ctx.fillStyle = "#101829";
+  ctx.fillRect(bedX + 12, groundY - 12, 12, 12);
+  ctx.fillRect(bedX + bedW - 22, groundY - 12, 12, 12);
+
+  // Mattress & draped blanket with soft moonlight top edge
+  const blanketG = ctx.createLinearGradient(bedX, groundY - 76, bedX + bedW, groundY - 20);
+  blanketG.addColorStop(0, "#243451");
+  blanketG.addColorStop(0.55, "#1B2942");
+  blanketG.addColorStop(1, "#121D32");
+  ctx.fillStyle = blanketG;
+  ctx.beginPath();
+  ctx.roundRect(bedX + 8, groundY - 68, bedW - 8, 38, [10, 14, 4, 4]);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(186, 214, 255, 0.18)";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(bedX + 16, groundY - 67);
+  ctx.lineTo(bedX + bedW - 10, groundY - 67);
+  ctx.stroke();
+
+  // Soft shaded pillow
+  const pillowG = ctx.createLinearGradient(bedX + 10, groundY - 92, bedX + 68, groundY - 64);
+  pillowG.addColorStop(0, "#465D82");
+  pillowG.addColorStop(1, "#253450");
+  ctx.fillStyle = pillowG;
+  ctx.beginPath();
+  ctx.roundRect(bedX + 12, groundY - 88, 62, 24, 10);
+  ctx.fill();
+
+  // 6. Ornate woven prayer rug on right with mihrab arch pattern & golden corner tassels
+  const rxL = cx + 8;
+  const rxR = cx + 196;
+  // Rug floor contact shadow
+  ctx.fillStyle = "rgba(2, 4, 10, 0.58)";
+  ctx.beginPath();
+  ctx.ellipse((rxL + rxR) * 0.5, groundY + 13, 102, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const rugG = ctx.createLinearGradient(rxL, groundY - 8, rxR, groundY + 14);
+  rugG.addColorStop(0, "#6E1D24");
+  rugG.addColorStop(0.5, "#87252D");
+  rugG.addColorStop(1, "#54151B");
+  ctx.fillStyle = rugG;
+  ctx.strokeStyle = "#D4A146";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(rxL, groundY + 12);
+  ctx.lineTo(rxR, groundY + 12);
+  ctx.lineTo(rxR - 18, groundY - 7);
+  ctx.lineTo(rxL + 18, groundY - 7);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  // Inner gold mihrab trim line
+  ctx.strokeStyle = "rgba(246, 211, 128, 0.62)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(rxL + 16, groundY + 8);
+  ctx.lineTo(rxR - 16, groundY + 8);
+  ctx.lineTo(rxR - 29, groundY - 3);
+  ctx.lineTo(rxL + 29, groundY - 3);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Fine golden tassels along left & right edges
+  ctx.strokeStyle = "rgba(229, 193, 114, 0.65)";
+  ctx.lineWidth = 1.4;
+  for (let ts = 0; ts < 4; ts++) {
+    const f = (ts + 0.5) / 4;
+    const ty = groundY - 5 + f * 15;
+    ctx.beginPath();
+    ctx.moveTo(rxL + (1 - f) * 16, ty);
+    ctx.lineTo(rxL + (1 - f) * 16 - 7, ty);
+    ctx.moveTo(rxR - (1 - f) * 16, ty);
+    ctx.lineTo(rxR - (1 - f) * 16 + 7, ty);
+    ctx.stroke();
+  }
 }
 
-function drawPhoneVsQuranStage(ctx: any, cx: number, groundY: number, p: number) {
-  const sky = ctx.createLinearGradient(0, 0, 0, groundY);
-  sky.addColorStop(0, "#060913");
-  sky.addColorStop(1, "#131C30");
+function drawPhoneVsQuranStage(ctx: any, cx: number, groundY: number, p: number, tSec = 0) {
+  const turnEase = smoother01((p - 0.32) / 0.38);
+
+  // 1. Deep nocturnal contrast backdrop (cool slate left -> warm amber-tinted night right)
+  const sky = ctx.createLinearGradient(0, 0, W, groundY);
+  sky.addColorStop(0, "#060A16");
+  sky.addColorStop(0.5, "#0D1528");
+  sky.addColorStop(1, "#181924");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, groundY);
 
   const floor = ctx.createLinearGradient(0, groundY, 0, H);
-  floor.addColorStop(0, "#192030");
+  floor.addColorStop(0, "#171F30");
+  floor.addColorStop(0.32, "#0B101C");
   floor.addColorStop(1, "#05070D");
   ctx.fillStyle = floor;
   ctx.fillRect(0, groundY, W, H - groundY);
 
-  // Cold blue smartphone glow on left (dims smoothly with C2 quintic easing as character turns away)
-  const phoneDim = 1 - smoother01((p - 0.35) / 0.35) * 0.7;
+  // 2. Cold blue smartphone on left (dims smoothly with C2 quintic easing as believer turns to Quran)
+  const phoneDim = 1 - turnEase * 0.72;
+  const px = cx - 220;
+  const py = groundY - 96;
   ctx.save();
   ctx.globalAlpha = phoneDim;
-  const pGlow = ctx.createRadialGradient(cx - 210, groundY - 95, 6, cx - 210, groundY - 95, 165);
-  pGlow.addColorStop(0, "rgba(96, 165, 250, 0.55)");
+
+  // Cold atmospheric screen glow
+  const pGlow = ctx.createRadialGradient(px, py, 8, px, py, 195);
+  pGlow.addColorStop(0, "rgba(96, 165, 250, 0.50)");
+  pGlow.addColorStop(0.45, "rgba(59, 130, 246, 0.16)");
   pGlow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = pGlow;
   ctx.beginPath();
-  ctx.arc(cx - 210, groundY - 95, 165, 0, Math.PI * 2);
+  ctx.arc(px, py, 195, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#0F172A";
-  ctx.strokeStyle = "#60A5FA";
-  ctx.lineWidth = 3;
+
+  // Cold reflection puddle on dark floor under phone
+  ctx.save();
+  ctx.translate(px, groundY + 12);
+  ctx.scale(1, 0.24);
+  const pPool = ctx.createRadialGradient(0, 0, 6, 0, 0, 115);
+  pPool.addColorStop(0, "rgba(96, 165, 250, 0.22)");
+  pPool.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = pPool;
   ctx.beginPath();
-  ctx.roundRect(cx - 232, groundY - 135, 44, 78, 8);
+  ctx.arc(0, 0, 115, 0, Math.PI * 2);
   ctx.fill();
-  ctx.stroke();
   ctx.restore();
 
-  // Warm illuminated open Mushaf on wooden rehal on right
-  const qx = cx + 175;
-  const qy = groundY - 42;
-  const qGlow = ctx.createRadialGradient(qx, qy - 10, 8, qx, qy - 10, 240);
-  qGlow.addColorStop(0, "rgba(255, 243, 196, 0.52)");
+  // Subtle metallic phone chassis + illuminated screen + faint scrolling feed bars
+  const phW = 50;
+  const phH = 88;
+  ctx.fillStyle = "#091122";
+  ctx.strokeStyle = "#60A5FA";
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.roundRect(px - phW / 2, py - phH / 2, phW, phH, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  const screenG = ctx.createLinearGradient(px, py - phH / 2 + 6, px, py + phH / 2 - 6);
+  screenG.addColorStop(0, "rgba(59, 130, 246, 0.36)");
+  screenG.addColorStop(1, "rgba(30, 58, 138, 0.22)");
+  ctx.fillStyle = screenG;
+  ctx.beginPath();
+  ctx.roundRect(px - phW / 2 + 5, py - phH / 2 + 7, phW - 10, phH - 14, 5);
+  ctx.fill();
+
+  // Faint distraction feed bars scrolling gently inside screen
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(px - phW / 2 + 6, py - phH / 2 + 10, phW - 12, phH - 20, 4);
+  ctx.clip();
+  for (let b = 0; b < 4; b++) {
+    const rawY = ((b * 18 + tSec * 22) % 72) - 8;
+    const barAlpha = 0.28 * Math.sin(clamp01((rawY + 8) / 72) * Math.PI);
+    ctx.fillStyle = `rgba(191, 219, 254, ${barAlpha.toFixed(3)})`;
+    ctx.fillRect(px - phW / 2 + 10, py - phH / 2 + 10 + rawY, phW - 20 - (b % 2) * 8, 6);
+  }
+  ctx.restore();
+  ctx.restore();
+
+  // 3. Warm radiant open Mushaf on carved wooden rehal on right (brightens smoothly with turnEase!)
+  const qx = cx + 178;
+  const qy = groundY - 46;
+  const qBright = 0.84 + 0.24 * turnEase + 0.04 * Math.sin(tSec * 1.4);
+
+  // 9-layer silky ascending warm golden volumetric light fan rising from the open Mushaf
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  for (let r = 0; r < 9; r++) {
+    const f = r / 8; // 0 = widest soft veil, 1 = bright tight core
+    const halfSpread = 250 - f * 155;
+    const baseHalf = 82 - f * 32;
+    const rayH = 490 - f * 120;
+    const rayA = (0.018 + f * 0.022) * qBright;
+    const rg = ctx.createLinearGradient(qx, qy - 18, qx, qy - rayH);
+    rg.addColorStop(0, `rgba(255, 246, 205, ${rayA.toFixed(4)})`);
+    rg.addColorStop(0.45, `rgba(245, 203, 99, ${(rayA * 0.45).toFixed(4)})`);
+    rg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.moveTo(qx - baseHalf, qy - 24);
+    ctx.lineTo(qx + baseHalf, qy - 24);
+    ctx.lineTo(qx + halfSpread, qy - rayH);
+    ctx.lineTo(qx - halfSpread, qy - rayH);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Broad warm aura around the Mushaf
+  const qGlow = ctx.createRadialGradient(qx, qy - 22, 10, qx, qy - 22, 275);
+  qGlow.addColorStop(0, `rgba(255, 246, 204, ${(0.56 * qBright).toFixed(3)})`);
+  qGlow.addColorStop(0.42, `rgba(245, 203, 99, ${(0.22 * qBright).toFixed(3)})`);
   qGlow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = qGlow;
   ctx.beginPath();
-  ctx.arc(qx, qy - 10, 240, 0, Math.PI * 2);
+  ctx.arc(qx, qy - 22, 275, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = "#5B371C";
-  ctx.lineWidth = 10;
+  // Rising golden light motes floating softly upward from the Mushaf (C∞ sin² wrap fade)
+  for (let m = 0; m < 10; m++) {
+    const u = ((m * 0.13 + tSec * (0.11 + (m % 3) * 0.03)) % 1 + 1) % 1;
+    const env = Math.sin(u * Math.PI);
+    const ma = 0.55 * env * env * qBright;
+    if (ma < 0.01) continue;
+    const mx = qx + Math.sin(tSec * 0.9 + m * 2.4) * (42 + u * 68);
+    const my = qy - 34 - u * 270;
+    ctx.fillStyle = `rgba(255, 248, 214, ${ma.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(mx, my, 1.5 + (m % 3) * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Warm golden reflection pool & rehal shadow on floor
+  ctx.save();
+  ctx.translate(qx, groundY + 12);
+  ctx.scale(1, 0.25);
+  const qPool = ctx.createRadialGradient(0, 0, 12, 0, 0, 185);
+  qPool.addColorStop(0, "rgba(254, 232, 162, 0.34)");
+  qPool.addColorStop(0.55, "rgba(218, 165, 52, 0.11)");
+  qPool.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = qPool;
   ctx.beginPath();
-  ctx.moveTo(qx - 65, groundY);
-  ctx.lineTo(qx + 55, qy - 12);
-  ctx.moveTo(qx + 65, groundY);
-  ctx.lineTo(qx - 55, qy - 12);
+  ctx.arc(0, 0, 185, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = "rgba(4, 6, 12, 0.58)";
+  ctx.beginPath();
+  ctx.ellipse(qx, groundY + 4, 82, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Carved walnut wooden Rehal stand with warm highlight bevel
+  const woodG = ctx.createLinearGradient(qx - 70, qy - 20, qx + 70, groundY);
+  woodG.addColorStop(0, "#7C4C26");
+  woodG.addColorStop(0.5, "#5A3418");
+  woodG.addColorStop(1, "#3B200D");
+  ctx.save();
+  ctx.strokeStyle = woodG;
+  ctx.lineWidth = 11;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(qx - 66, groundY + 2);
+  ctx.lineTo(qx + 58, qy - 12);
+  ctx.moveTo(qx + 66, groundY + 2);
+  ctx.lineTo(qx - 58, qy - 12);
+  ctx.stroke();
+  // Warm golden rim along top edges of rehal arms
+  ctx.strokeStyle = "rgba(245, 203, 99, 0.45)";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(qx - 64, groundY - 2);
+  ctx.lineTo(qx + 56, qy - 15);
+  ctx.moveTo(qx + 64, groundY - 2);
+  ctx.lineTo(qx - 56, qy - 15);
+  ctx.stroke();
+  ctx.restore();
+
+  // Golden leather Mushaf outer binding cover behind pages
+  ctx.fillStyle = "#8B5E1A";
+  ctx.strokeStyle = "#E9BE58";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(qx, qy - 2);
+  ctx.quadraticCurveTo(qx - 56, qy - 19, qx - 102, qy - 15);
+  ctx.lineTo(qx - 90, qy - 68);
+  ctx.quadraticCurveTo(qx - 46, qy - 72, qx, qy - 47);
+  ctx.quadraticCurveTo(qx + 46, qy - 72, qx + 90, qy - 68);
+  ctx.lineTo(qx + 102, qy - 15);
+  ctx.quadraticCurveTo(qx + 56, qy - 19, qx, qy - 2);
+  ctx.closePath();
+  ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = "#FFF7E0";
+  // Cream illuminated Mushaf open pages with subtle center crease shading
+  const pageG = ctx.createLinearGradient(qx - 96, qy - 40, qx + 96, qy - 40);
+  pageG.addColorStop(0, "#FFF6DC");
+  pageG.addColorStop(0.45, "#FFFDF5");
+  pageG.addColorStop(0.5, "#E8D39E");
+  pageG.addColorStop(0.55, "#FFFDF5");
+  pageG.addColorStop(1, "#FFF2CE");
+  ctx.fillStyle = pageG;
   ctx.strokeStyle = "#F5CB63";
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.moveTo(qx, qy - 6);
   ctx.quadraticCurveTo(qx - 52, qy - 24, qx - 96, qy - 20);
@@ -2910,26 +3317,124 @@ function drawPhoneVsQuranStage(ctx: any, cx: number, groundY: number, p: number)
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  // Delicate golden calligraphic line accents across left & right open pages
+  ctx.strokeStyle = "rgba(180, 134, 48, 0.36)";
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = "round";
+  for (let row = 0; row < 4; row++) {
+    const ry = qy - 54 + row * 9;
+    ctx.beginPath();
+    ctx.moveTo(qx - 74 + row * 2, ry);
+    ctx.quadraticCurveTo(qx - 44, ry - 4, qx - 14, ry + 3);
+    ctx.moveTo(qx + 14, ry + 3);
+    ctx.quadraticCurveTo(qx + 44, ry - 4, qx + 74 - row * 2, ry);
+    ctx.stroke();
+  }
 }
 
-function drawChasmCliffsStage(ctx: any, cx: number, groundY: number) {
-  // Deep canyon chasm walls on left & right framing the glowing gap at center
-  ctx.fillStyle = "#080A10";
+function drawChasmCliffsStage(ctx: any, cx: number, groundY: number, tSec = 0) {
+  // 1. Soft rising chasm abyss mist between cliffs (C∞ sin² horizontal drift -> zero pop!)
+  ctx.save();
+  const abyssGlow = ctx.createLinearGradient(0, groundY - 20, 0, H);
+  abyssGlow.addColorStop(0, "rgba(28, 36, 56, 0.36)");
+  abyssGlow.addColorStop(0.35, "rgba(12, 16, 28, 0.22)");
+  abyssGlow.addColorStop(1, "rgba(4, 6, 12, 0.92)");
+  ctx.fillStyle = abyssGlow;
+  ctx.fillRect(cx - 260, groundY - 20, 520, H - groundY + 20);
+
+  for (let m = 0; m < 4; m++) {
+    const u = ((m * 0.25 + tSec * 0.035) % 1 + 1) % 1;
+    const env = Math.sin(u * Math.PI);
+    const ma = 0.14 * env * env;
+    if (ma < 0.004) continue;
+    const mx = cx - 220 + u * 440;
+    const my = groundY + 95 + (m % 2) * 85 + Math.sin(tSec * 0.5 + m) * 10;
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.scale(2.1, 0.45);
+    const mg = ctx.createRadialGradient(0, 0, 10, 0, 0, 145);
+    mg.addColorStop(0, `rgba(180, 198, 228, ${ma.toFixed(4)})`);
+    mg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(0, 0, 145, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // 2. Jagged, layered canyon cliff faces on left & right with warm spotlight rim edges
+  const leftCliffG = ctx.createLinearGradient(0, groundY - 30, cx - 175, H);
+  leftCliffG.addColorStop(0, "#1B2233");
+  leftCliffG.addColorStop(0.28, "#0F131E");
+  leftCliffG.addColorStop(1, "#05070C");
+  ctx.fillStyle = leftCliffG;
   ctx.beginPath();
-  ctx.moveTo(0, groundY - 12);
-  ctx.lineTo(cx - 195, groundY - 12);
-  ctx.lineTo(cx - 245, H);
+  ctx.moveTo(0, groundY - 26);
+  ctx.lineTo(cx - 255, groundY - 18);
+  ctx.lineTo(cx - 196, groundY - 10);
+  ctx.lineTo(cx - 186, groundY + 26);
+  ctx.lineTo(cx - 214, groundY + 95);
+  ctx.lineTo(cx - 192, groundY + 175);
+  ctx.lineTo(cx - 236, groundY + 320);
+  ctx.lineTo(cx - 220, groundY + 490);
+  ctx.lineTo(cx - 260, H);
   ctx.lineTo(0, H);
   ctx.closePath();
   ctx.fill();
 
+  const rightCliffG = ctx.createLinearGradient(W, groundY - 30, cx + 175, H);
+  rightCliffG.addColorStop(0, "#1B2233");
+  rightCliffG.addColorStop(0.28, "#0F131E");
+  rightCliffG.addColorStop(1, "#05070C");
+  ctx.fillStyle = rightCliffG;
   ctx.beginPath();
-  ctx.moveTo(W, groundY - 12);
-  ctx.lineTo(cx + 195, groundY - 12);
-  ctx.lineTo(cx + 245, H);
+  ctx.moveTo(W, groundY - 24);
+  ctx.lineTo(cx + 258, groundY - 18);
+  ctx.lineTo(cx + 196, groundY - 10);
+  ctx.lineTo(cx + 188, groundY + 30);
+  ctx.lineTo(cx + 218, groundY + 105);
+  ctx.lineTo(cx + 195, groundY + 190);
+  ctx.lineTo(cx + 238, groundY + 340);
+  ctx.lineTo(cx + 222, groundY + 510);
+  ctx.lineTo(cx + 262, H);
   ctx.lineTo(W, H);
   ctx.closePath();
   ctx.fill();
+
+  // Warm rim-light highlights along top cliff ledges catching the bridge & overhead spotlight
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const rimL = ctx.createLinearGradient(0, groundY - 20, cx - 185, groundY + 95);
+  rimL.addColorStop(0, "rgba(245, 212, 134, 0.04)");
+  rimL.addColorStop(0.65, "rgba(255, 236, 178, 0.34)");
+  rimL.addColorStop(1, "rgba(245, 212, 134, 0.06)");
+  ctx.strokeStyle = rimL;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY - 25);
+  ctx.lineTo(cx - 255, groundY - 18);
+  ctx.lineTo(cx - 196, groundY - 10);
+  ctx.lineTo(cx - 186, groundY + 26);
+  ctx.lineTo(cx - 214, groundY + 95);
+  ctx.stroke();
+
+  const rimR = ctx.createLinearGradient(W, groundY - 20, cx + 185, groundY + 95);
+  rimR.addColorStop(0, "rgba(245, 212, 134, 0.05)");
+  rimR.addColorStop(0.65, "rgba(255, 240, 188, 0.44)");
+  rimR.addColorStop(1, "rgba(245, 212, 134, 0.08)");
+  ctx.strokeStyle = rimR;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(W, groundY - 23);
+  ctx.lineTo(cx + 258, groundY - 18);
+  ctx.lineTo(cx + 196, groundY - 10);
+  ctx.lineTo(cx + 188, groundY + 30);
+  ctx.lineTo(cx + 218, groundY + 105);
+  ctx.stroke();
+  ctx.restore();
 }
 
 /**
@@ -3222,7 +3727,7 @@ function renderSabrSafiSpecializedWorld(
         showSpotlightCone: true,
         showBulbStarburst: false,
       });
-      drawChasmCliffsStage(ctx, cx, hy);
+      drawChasmCliffsStage(ctx, cx, hy, tSec);
       renderSabrSafiChoreography({
         ctx,
         choreography: beat.actorChoreography,
@@ -3237,7 +3742,7 @@ function renderSabrSafiSpecializedWorld(
       return true;
 
     case "sabr_tahajjud_wakeup_night":
-      drawBedroomStage(ctx, cx, hy);
+      drawBedroomStage(ctx, cx, hy, tSec);
       renderSabrSafiChoreography({
         ctx,
         choreography: beat.actorChoreography,
@@ -3252,7 +3757,7 @@ function renderSabrSafiSpecializedWorld(
       return true;
 
     case "sabr_phone_vs_quran":
-      drawPhoneVsQuranStage(ctx, cx, hy, p);
+      drawPhoneVsQuranStage(ctx, cx, hy, p, tSec);
       renderSabrSafiChoreography({
         ctx,
         choreography: beat.actorChoreography,

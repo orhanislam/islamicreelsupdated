@@ -238,14 +238,14 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
 
   return (
     <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
-      {/* TOP ZONE: CLEAN BLENDER 3D EXTRUDED TITLE + OPTIONAL CITATION BADGE */}
+      {/* TOP ZONE: CLEAN BLENDER 3D EXTRUDED TITLE + OPTIONAL CITATION BADGE (TikTok safe: top>=265, right rail x<=950) */}
       {(titleLines.length > 0 || citationBadge) && (
         <div
           style={{
             position: "absolute",
-            top: 236,
-            left: 56,
-            right: 96,
+            top: 272,
+            left: 68,
+            right: 130,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -326,8 +326,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
               style={{
                 position: "absolute",
                 top: 1360,
-                left: 60,
-                right: 100,
+                left: 68,
+                right: 130,
                 display: "flex",
                 justifyContent: "center",
                 alignItems: "center",
@@ -368,8 +368,8 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
           style={{
             position: "absolute",
             top: 1365,
-            left: 56,
-            right: 96,
+            left: 68,
+            right: 130,
             display: "flex",
             flexDirection: "column",
             alignItems: "center",

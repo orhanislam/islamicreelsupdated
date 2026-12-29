@@ -58,7 +58,9 @@ import { renderShaykh3DStoryLayer } from "../shaykh-3d-rig";
 import {
   draw25DAtmosphereLayer,
   drawComposed25DBlueprint,
+  drawSabr2DTitleAndCaptions,
   drawTemplate,
+  renderMotionFrame,
 } from "../motion-graphics-renderer";
 import { MOTION_PALETTES, type MotionScenePlan } from "../motion-graphics-director";
 import { cameraTransform } from "../kids-cinema-renderer";
@@ -3756,6 +3758,166 @@ async function run() {
 
     console.log(
       `  • Real-Action C2 posture/gaze (lean=${maxLeanStep.toFixed(4)}, gazeJerk=${maxGazeJerk.toFixed(4)}), Matter.js Catmull-Rom (leaf=${maxLeafSubAccel.toFixed(4)}, lanternSeam=${lanternSeamCurv.toFixed(5)}), Safideen mist (${maxMistDiff.toFixed(3)}), MG river/skyline (${maxBgWrapDiff.toFixed(2)}) & Remotion/Sabr/Nur/Noor C2/C∞ invariants verified ... OK`,
+    );
+  }
+
+  // 26. Verify upgraded Sabr stages (Bedroom moonlight/crescent, Phone vs Quran Mushaf rays, Chasm cliffs),
+  //     12-layer feathered spotlight cone, zero-band/zero-x-ray floor reflections, zero-ghost push_pan & angled
+  //     light_wipe transitions, C2 3D/Sabr word & cue envelopes, and Remotion TikTok safe-zone compliance.
+  {
+    const plan26 = buildTikTokCinemaPlanDeterministic({
+      scenes: [
+        { index: 0, startSec: 0, endSec: 4, spokenText: "Събуди се в нощта за тахаджуд." },
+        { index: 1, startSec: 4, endSec: 8, spokenText: "Остави телефона и отвори Корана." },
+        { index: 2, startSec: 8, endSec: 12, spokenText: "Премини моста на търпението." },
+      ],
+      totalDurationSec: 12,
+      titleText: "СВЕТЛИНАТА НА ТАХАДЖУД",
+    });
+    plan26.beats[0].sceneId = "sabr_tahajjud_wakeup_night";
+    plan26.beats[0].actorChoreography = "wake_from_bed_to_salah";
+    plan26.beats[0].characterSkin = "sabr_rim_lit";
+    plan26.beats[1].sceneId = "sabr_phone_vs_quran";
+    plan26.beats[1].actorChoreography = "turn_from_phone_to_quran";
+    plan26.beats[1].characterSkin = "sabr_rim_lit";
+    plan26.beats[2].sceneId = "sabr_bridge_over_chasm";
+    plan26.beats[2].actorChoreography = "bridge_across_chasm";
+    plan26.beats[2].characterSkin = "sabr_rim_lit";
+
+    // 26a. 60fps temporal continuity across all 3 upgraded specialized stages
+    let worstStage26 = 0;
+    for (const [startF, endF] of [[120, 165], [300, 345], [540, 585]] as Array<[number, number]>) {
+      let prevS: Uint8ClampedArray | null = null;
+      for (let f = startF; f <= endF; f++) {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderTikTok25DCinemaFrame({
+          ctx,
+          cinemaPlan: plan26,
+          tSec: f / 60,
+          voiceEnergy: 0.45,
+          createOffscreenCanvas: (w, h) => createCanvas(w, h),
+        });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+        if (prevS) worstStage26 = Math.max(worstStage26, meanAbsDiff(prevS, cur));
+        prevS = cur;
+      }
+    }
+    assert.ok(
+      worstStage26 < 2.2,
+      `Expected silky 60fps continuity on upgraded Bedroom/PhoneVsQuran/Chasm stages (< 2.2), got ${worstStage26.toFixed(3)}`,
+    );
+
+    // 26b. C2 word-boundary & cue-exit smoothness in drawBlender3DTitleAndSubtitles and drawSabr2DTitleAndCaptions
+    const text3d26: any = {
+      titleLines: ["СВЕТЛИНАТА", "НА ТАХАДЖУД"],
+      cues: [
+        {
+          startSec: 0.2,
+          endSec: 1.5,
+          fontSize: 64,
+          lines: ["СЪБУДИ СЕ", "ЗА ТАХАДЖУД"],
+          words: [
+            { text: "СЪБУДИ", startSec: 0.2, endSec: 0.55 },
+            { text: "СЕ", startSec: 0.55, endSec: 0.8 },
+            { text: "ЗА", startSec: 0.8, endSec: 1.05 },
+            { text: "ТАХАДЖУД", startSec: 1.05, endSec: 1.5, isSacred: true },
+          ],
+        },
+      ],
+    };
+    const mgPal26 = Object.values(MOTION_PALETTES)[0];
+    const motionPlan26: any = {
+      artEngine: "live_tiktok_cinema",
+      paletteId: mgPal26.id,
+      palette: mgPal26,
+      totalDurationSec: 12,
+      scenes: plan26.beats.map((b, i) => ({
+        index: i,
+        startSec: b.startSec,
+        endSec: b.endSec,
+        durationSec: b.endSec - b.startSec,
+        spokenText: b.spokenText,
+        template: "cinematic_ai_scene",
+      })),
+      tiktokCinemaPlan: plan26,
+    };
+    let prevSub: Uint8ClampedArray | null = null;
+    let maxSubJump = 0;
+    // Sweep across word 0->1 boundary (0.55s) and cue exit fade (1.38s..1.55s)
+    for (const range of [[28, 42], [80, 96]] as Array<[number, number]>) {
+      prevSub = null;
+      for (let f = range[0]; f <= range[1]; f++) {
+        ctx.clearRect(0, 0, 1080, 1920);
+        renderMotionFrame(ctx as any, motionPlan26, f / 60, {
+          text3d: text3d26,
+          createOffscreenCanvas: (w, h) => createCanvas(w, h),
+        });
+        tctx.drawImage(canvas as any, 0, 0, 180, 320);
+        const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+        if (prevSub) maxSubJump = Math.max(maxSubJump, meanAbsDiff(prevSub, cur));
+        prevSub = cur;
+      }
+    }
+    assert.ok(
+      maxSubJump < 1.2,
+      `Expected smooth C2 3D subtitle word/cue transitions (< 1.2), got ${maxSubJump.toFixed(3)}`,
+    );
+
+    // 26c. Sabr Mode B caption C2 cue exit & word release smoothness
+    const sabrBeat26: any = {
+      beatIndex: 0,
+      startSec: 0,
+      endSec: 4,
+      renderStyle: "cel_outlined",
+      kineticEmphasis: false,
+    };
+    let prevSabrCap: Uint8ClampedArray | null = null;
+    let maxSabrCapJump = 0;
+    for (let f = 28; f <= 95; f++) {
+      ctx.fillStyle = "#080B12";
+      ctx.fillRect(0, 0, 1080, 1920);
+      drawSabr2DTitleAndCaptions(ctx, text3d26, f / 60, sabrBeat26, 4, "", "@orhan.islam", 0.5);
+      tctx.drawImage(canvas as any, 0, 0, 180, 320);
+      const cur = new Uint8ClampedArray(tctx.getImageData(0, 0, 180, 320).data);
+      if (prevSabrCap) maxSabrCapJump = Math.max(maxSabrCapJump, meanAbsDiff(prevSabrCap, cur));
+      prevSabrCap = cur;
+    }
+    assert.ok(
+      maxSabrCapJump < 1.2,
+      `Expected smooth C2 Sabr Mode B caption word/cue transitions (< 1.2), got ${maxSabrCapJump.toFixed(3)}`,
+    );
+
+    // 26d. Structural invariants for 12-layer feathered spotlight, offscreen alpha-masked floor reflections,
+    //      zero-ghost push_pan, angled light_wipe, C2 word emphasis, and Remotion TikTok safe zones
+    const repoRoot26 = process.cwd();
+    const luxSrc26 = fs.readFileSync(path.join(repoRoot26, "src/lib/safideen-luxury-shaders.ts"), "utf8");
+    const rigSrc26 = fs.readFileSync(path.join(repoRoot26, "src/lib/sabr-stories-character-rig.ts"), "utf8");
+    const transSrc26 = fs.readFileSync(path.join(repoRoot26, "src/lib/noor-transitions.ts"), "utf8");
+    const mgSrc26 = fs.readFileSync(path.join(repoRoot26, "src/lib/motion-graphics-renderer.ts"), "utf8");
+    const remTypoSrc26 = fs.readFileSync(path.join(repoRoot26, "remotion/src/herk-cards/Blender3DTypography.tsx"), "utf8");
+
+    assert.ok(luxSrc26.includes("const coneSteps = 12;"), "drawSafiVelvetAtmosphereAndSpotlight must use 12-layer Gaussian cone");
+    assert.ok(
+      rigSrc26.includes('rCtx.globalCompositeOperation = "destination-in"') &&
+        !rigSrc26.includes("ctx.fillRect(0, groundY + 18, 1080, 175)"),
+      "drawSabrFloorReflection must use destination-in alpha mask (0% dark horizontal floor band!)",
+    );
+    assert.ok(
+      transSrc26.includes("const slant = 76;") && !transSrc26.includes("shiftIn * 0.45"),
+      "noor-transitions must use angled light_wipe and zero-ghost single-pass push_pan",
+    );
+    assert.ok(
+      mgSrc26.includes("function computeWordEmphasis01(") && mgSrc26.includes("const sheenEnv = Math.sin("),
+      "motion-graphics-renderer must use C2 computeWordEmphasis01 and C∞ specular sheen envelope",
+    );
+    assert.ok(
+      remTypoSrc26.includes("top: 272") && remTypoSrc26.includes("right: 130"),
+      "Remotion Blender3DTypography must respect TikTok 9:16 Safe Zone (top >= 265, right rail x <= 950)",
+    );
+
+    console.log(
+      `  • Section 26: Upgraded Sabr stages (${worstStage26.toFixed(3)}), C2 3D/Sabr subtitles (${maxSubJump.toFixed(3)}/${maxSabrCapJump.toFixed(3)}), 12-layer volumetric spotlight, destination-in reflection, zero-ghost transitions & TikTok safe zones verified ... OK`,
     );
   }
 

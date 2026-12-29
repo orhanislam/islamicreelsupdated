@@ -137,32 +137,63 @@ export function renderShotTransition(params: {
 
   if (kind === "light_wipe") {
     const fromRight = activeBeat.lightSource.x01 < prevBeat.lightSource.x01;
-    const seamX = fromRight ? W * (1 - ease) : W * ease;
+    const slant = 76;
+    const totalTravel = W + slant;
+    const seamTopX = fromRight ? W + slant - totalTravel * ease : totalTravel * ease;
+    const seamBotX = seamTopX - slant;
 
     if (ease > 0.0005) {
       ctx.save();
       ctx.beginPath();
       if (fromRight) {
-        ctx.rect(seamX, 0, W - seamX, H);
+        ctx.moveTo(seamTopX, 0);
+        ctx.lineTo(W + slant, 0);
+        ctx.lineTo(W + slant, H);
+        ctx.lineTo(seamBotX, H);
       } else {
-        ctx.rect(0, 0, seamX, H);
+        ctx.moveTo(-slant, 0);
+        ctx.lineTo(seamTopX, 0);
+        ctx.lineTo(seamBotX, H);
+        ctx.lineTo(-slant, H);
       }
+      ctx.closePath();
       ctx.clip();
       ctx.drawImage(offCanvas, 0, 0);
       ctx.restore();
     }
 
-    // Soft golden light veil along the moving wipe seam (C∞ smoothBell entry/exit)
-    const veilW = 190;
-    const veilAlpha = smoothBell(u) * 0.58;
+    // Angled feathered cinema light-leak sweep (soft warm bloom along the diagonal wipe seam)
+    const veilAlpha = smoothBell(u);
     if (veilAlpha > 0.002) {
+      const seamMidX = (seamTopX + seamBotX) * 0.5;
+      const angle = Math.atan2(H, seamBotX - seamTopX) - Math.PI * 0.5;
+      const diagLen = Math.hypot(W, H) + 220;
+
       ctx.save();
-      const vg = ctx.createLinearGradient(seamX - veilW * 0.5, 0, seamX + veilW * 0.5, 0);
-      vg.addColorStop(0, "rgba(0,0,0,0)");
-      vg.addColorStop(0.5, hexAlpha(activeBeat.palette.accentWarm, veilAlpha));
-      vg.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = vg;
-      ctx.fillRect(seamX - veilW * 0.5, 0, veilW, H);
+      ctx.translate(seamMidX, H * 0.5);
+      ctx.rotate(angle);
+      ctx.globalCompositeOperation = "screen";
+
+      // Soft warm outer atmospheric bloom veil
+      const outerW = 200;
+      const og = ctx.createLinearGradient(-outerW * 0.5, 0, outerW * 0.5, 0);
+      og.addColorStop(0, "rgba(0,0,0,0)");
+      og.addColorStop(0.28, hexAlpha(activeBeat.palette.accentPrimary || "#E5B454", veilAlpha * 0.14));
+      og.addColorStop(0.5, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", veilAlpha * 0.30));
+      og.addColorStop(0.72, hexAlpha(activeBeat.palette.accentPrimary || "#E5B454", veilAlpha * 0.14));
+      og.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = og;
+      ctx.fillRect(-outerW * 0.5, -diagLen * 0.5, outerW, diagLen);
+
+      // Delicate luminous ivory-gold core streak
+      const coreW = 58;
+      const cg = ctx.createLinearGradient(-coreW * 0.5, 0, coreW * 0.5, 0);
+      cg.addColorStop(0, "rgba(0,0,0,0)");
+      cg.addColorStop(0.5, hexAlpha("#FFF8DE", veilAlpha * 0.18));
+      cg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = cg;
+      ctx.fillRect(-coreW * 0.5, -diagLen * 0.5, coreW, diagLen);
+
       ctx.restore();
     }
     return;
@@ -170,19 +201,35 @@ export function renderShotTransition(params: {
 
   if (kind === "push_pan") {
     const dir = activeBeat.shotIndex % 2 === 0 ? -1 : 1;
-    const shiftIn = -dir * (1 - ease) * 140;
     const bell = smoothBell(u);
-    ctx.save();
-    // Seamless pan-in with zero u=0/u=1 pop (C∞ bell-enveloped motion trail)
-    if (bell > 0.002) {
-      ctx.globalAlpha = bell * 0.28;
-      ctx.drawImage(offCanvas, shiftIn * 0.45, 0);
+    // Single clean overscanned lateral push-zoom (ZERO triple-ghosting, ZERO edge seams, 100% exact at u=0 and u=1!)
+    const zoom = 1 + bell * 0.048;
+    const shiftX = -dir * bell * 22;
+
+    if (ease > 0.0005) {
+      ctx.save();
+      ctx.globalAlpha = ease;
+      ctx.translate(W * 0.5 + shiftX, H * 0.5);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W * 0.5, -H * 0.5);
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
     }
-    ctx.globalAlpha = ease;
-    ctx.drawImage(offCanvas, shiftIn * 0.16, 0);
-    ctx.globalAlpha = smoothClamp(ease * ease);
-    ctx.drawImage(offCanvas, 0, 0);
-    ctx.restore();
+
+    // Subtle directional golden light-drift atmosphere across peak motion
+    if (bell > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const streakX = dir < 0 ? W * (1 - ease) : W * ease;
+      const streakW = 460;
+      const sg = ctx.createLinearGradient(streakX - streakW * 0.5, 0, streakX + streakW * 0.5, 0);
+      sg.addColorStop(0, "rgba(0,0,0,0)");
+      sg.addColorStop(0.5, hexAlpha(activeBeat.palette.accentWarm || "#F5D27B", bell * 0.22));
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(streakX - streakW * 0.5, 0, streakW, H);
+      ctx.restore();
+    }
     return;
   }
 
@@ -191,7 +238,7 @@ export function renderShotTransition(params: {
     ctx.globalAlpha = ease;
     ctx.drawImage(offCanvas, 0, 0);
 
-    // Bridge orb gliding smoothly from previous lightSource to next lightSource (C∞ pulse)
+    // Bridge orb gliding smoothly from previous lightSource to next lightSource with luminous screen bloom
     const px = prevBeat.lightSource.x01 * W;
     const py = prevBeat.lightSource.y01 * H;
     const nx = activeBeat.lightSource.x01 * W;
@@ -200,10 +247,13 @@ export function renderShotTransition(params: {
     const gy = py + (ny - py) * ease;
     const pulse = smoothBell(u);
     if (pulse > 0.003) {
-      const orbR = 140 + pulse * 140;
-      const g = ctx.createRadialGradient(gx, gy, 8, gx, gy, orbR);
-      g.addColorStop(0, hexAlpha("#FFFBEB", pulse * 0.72));
-      g.addColorStop(0.45, hexAlpha(activeBeat.palette.accentPrimary, pulse * 0.32));
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "screen";
+      const orbR = 165 + pulse * 170;
+      const g = ctx.createRadialGradient(gx, gy, 6, gx, gy, orbR);
+      g.addColorStop(0, hexAlpha("#FFFDF0", pulse * 0.86));
+      g.addColorStop(0.24, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.52));
+      g.addColorStop(0.58, hexAlpha(activeBeat.palette.accentPrimary || "#D4A146", pulse * 0.20));
       g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g;
       ctx.fillRect(gx - orbR, gy - orbR, orbR * 2, orbR * 2);
@@ -217,8 +267,4 @@ export function renderShotTransition(params: {
   ctx.globalAlpha = ease;
   ctx.drawImage(offCanvas, 0, 0);
   ctx.restore();
-}
-
-function smoothClamp(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
 }

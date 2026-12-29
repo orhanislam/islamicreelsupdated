@@ -149,85 +149,120 @@ export function drawSafiVelvetAtmosphereAndSpotlight(
   }
   ctx.restore();
 
-  // 2. Feathered overhead volumetric spotlight cone (smooth apex taper + continuous spotlightOpacity fade)
+  // 2. Feathered overhead volumetric spotlight cone (5-layer Gaussian feathering -> ZERO hard triangle borders!)
   const spotAlpha = opts.showSpotlightCone === false ? 0 : clamp01(opts.spotlightOpacity ?? 1);
   if (spotAlpha > 0.004) {
     ctx.save();
     ctx.globalAlpha *= spotAlpha;
     ctx.globalCompositeOperation = "screen";
-    const spreadBot = mode === "warning_crimson" ? 310 : 395;
-    const cone = ctx.createLinearGradient(lx, ly, lx, gy + 120);
-    if (mode === "warning_crimson") {
-      cone.addColorStop(0, "rgba(0,0,0,0)");
-      cone.addColorStop(0.18, "rgba(220, 68, 56, 0.34)");
-      cone.addColorStop(0.58, "rgba(217, 119, 6, 0.16)");
-      cone.addColorStop(1, "rgba(0,0,0,0)");
-    } else {
-      cone.addColorStop(0, "rgba(0,0,0,0)");
-      cone.addColorStop(0.18, "rgba(255, 243, 200, 0.34)");
-      cone.addColorStop(0.58, "rgba(230, 184, 76, 0.14)");
-      cone.addColorStop(1, "rgba(0,0,0,0)");
-    }
-    ctx.fillStyle = cone;
-    ctx.beginPath();
-    ctx.moveTo(lx - 8, ly);
-    ctx.lineTo(lx + 8, ly);
-    ctx.lineTo(lx + spreadBot, gy + 140);
-    ctx.lineTo(lx - spreadBot, gy + 140);
-    ctx.closePath();
-    ctx.fill();
+    const spreadBot = (mode === "warning_crimson" ? 310 : 395) * (0.985 + 0.015 * pulse);
+    const coneBotY = gy + 145;
+    const isCrimson = mode === "warning_crimson";
 
-    // Inner bright core cone
-    const innerSpread = spreadBot * 0.44;
-    const innerCone = ctx.createLinearGradient(lx, ly, lx, gy + 80);
-    if (mode === "warning_crimson") {
-      innerCone.addColorStop(0, "rgba(0,0,0,0)");
-      innerCone.addColorStop(0.2, "rgba(254, 160, 140, 0.22)");
-      innerCone.addColorStop(1, "rgba(0,0,0,0)");
-    } else {
-      innerCone.addColorStop(0, "rgba(0,0,0,0)");
-      innerCone.addColorStop(0.2, "rgba(255, 250, 224, 0.24)");
-      innerCone.addColorStop(1, "rgba(0,0,0,0)");
-    }
-    ctx.fillStyle = innerCone;
-    ctx.beginPath();
-    ctx.moveTo(lx - 3, ly);
-    ctx.lineTo(lx + 3, ly);
-    ctx.lineTo(lx + innerSpread, gy + 95);
-    ctx.lineTo(lx - innerSpread, gy + 95);
-    ctx.closePath();
-    ctx.fill();
+    // 12-layer continuous Gaussian-weighted volumetric cone (eliminates ALL stepped polygon bands!)
+    const coneSteps = 12;
+    for (let li = 0; li < coneSteps; li++) {
+      const f = li / (coneSteps - 1); // 0 = widest outer scatter, 1 = tight bright core
+      const spreadMul = 1.44 - f * 1.06; // 1.44 -> 0.38
+      const topHalfW = 24 - f * 20.5; // 24 -> 3.5
+      const botY = coneBotY + (1 - f) * 34 - f * 18;
+      const halfBot = spreadBot * spreadMul;
+      const peakAlpha = 0.022 + f * 0.036;
+      const midAlpha = 0.011 + f * 0.015;
 
-    // Elliptical light pool cast onto floor at `gy`
+      const g = ctx.createLinearGradient(lx, ly, lx, botY);
+      if (isCrimson) {
+        const hi = f > 0.6 ? "254, 175, 150" : "220, 68, 56";
+        g.addColorStop(0, "rgba(0,0,0,0)");
+        g.addColorStop(0.14, `rgba(${hi}, ${(peakAlpha * 0.72).toFixed(4)})`);
+        g.addColorStop(0.28, `rgba(${hi}, ${peakAlpha.toFixed(4)})`);
+        g.addColorStop(0.62, `rgba(217, 119, 6, ${midAlpha.toFixed(4)})`);
+        g.addColorStop(0.88, `rgba(217, 119, 6, ${(midAlpha * 0.25).toFixed(4)})`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+      } else {
+        const hi = f > 0.6 ? "255, 251, 228" : "255, 241, 194";
+        g.addColorStop(0, "rgba(0,0,0,0)");
+        g.addColorStop(0.14, `rgba(${hi}, ${(peakAlpha * 0.74).toFixed(4)})`);
+        g.addColorStop(0.28, `rgba(${hi}, ${peakAlpha.toFixed(4)})`);
+        g.addColorStop(0.62, `rgba(232, 186, 82, ${midAlpha.toFixed(4)})`);
+        g.addColorStop(0.88, `rgba(232, 186, 82, ${(midAlpha * 0.22).toFixed(4)})`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(lx - topHalfW, ly);
+      ctx.lineTo(lx + topHalfW, ly);
+      ctx.lineTo(lx + halfBot, botY);
+      ctx.lineTo(lx - halfBot, botY);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Subtle organic breathing god-ray shimmer streaks inside the cone (C∞ smooth sine oscillation)
+    for (let r = 0; r < 3; r++) {
+      const rayOffset = (r - 1) * 0.24 + Math.sin(opts.tSec * (0.42 + r * 0.11) + r * 2.1) * 0.05;
+      const rayHalfBot = spreadBot * 0.16;
+      const rayCenterBot = lx + spreadBot * rayOffset;
+      const rayAlpha = 0.042 + 0.018 * (0.5 + 0.5 * Math.sin(opts.tSec * 0.85 + r * 1.9));
+      const rg = ctx.createLinearGradient(lx, ly, rayCenterBot, gy + 85);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.22, isCrimson ? `rgba(254, 190, 165, ${rayAlpha.toFixed(4)})` : `rgba(255, 250, 224, ${rayAlpha.toFixed(4)})`);
+      rg.addColorStop(0.72, isCrimson ? `rgba(239, 110, 82, ${(rayAlpha * 0.35).toFixed(4)})` : `rgba(244, 206, 118, ${(rayAlpha * 0.35).toFixed(4)})`);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(lx - 2, ly);
+      ctx.lineTo(lx + 2, ly);
+      ctx.lineTo(rayCenterBot + rayHalfBot, gy + 85);
+      ctx.lineTo(rayCenterBot - rayHalfBot, gy + 85);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Multi-stop elliptical light pool cast onto floor at `gy`
     ctx.save();
     ctx.translate(lx, gy + 14);
     ctx.scale(1, 0.24);
-    const pool = ctx.createRadialGradient(0, 0, 8, 0, 0, spreadBot * 0.72);
+    const poolR = spreadBot * 0.82;
+    const pool = ctx.createRadialGradient(0, 0, 6, 0, 0, poolR);
     pool.addColorStop(
       0,
-      mode === "warning_crimson" ? "rgba(248, 113, 113, 0.28)" : "rgba(254, 240, 185, 0.26)",
+      isCrimson ? "rgba(254, 165, 145, 0.32)" : "rgba(255, 246, 206, 0.30)",
+    );
+    pool.addColorStop(
+      0.42,
+      isCrimson ? "rgba(239, 98, 88, 0.14)" : "rgba(245, 208, 116, 0.14)",
     );
     pool.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = pool;
     ctx.beginPath();
-    ctx.arc(0, 0, spreadBot * 0.72, 0, Math.PI * 2);
+    ctx.arc(0, 0, poolR, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // 16 suspended dust motes floating inside spotlight beam
-    for (let dm = 0; dm < 16; dm++) {
-      const f = (dm + 0.5) / 16;
-      const my = ly + 55 + f * (gy - ly - 35);
+    // 18 softly haloed dust motes floating inside spotlight beam
+    for (let dm = 0; dm < 18; dm++) {
+      const f = (dm + 0.5) / 18;
+      const my = ly + 52 + f * (gy - ly - 32);
       const halfSpan = 14 + f * (spreadBot * 0.68);
-      const drift = Math.sin(opts.tSec * (0.9 + (dm % 3) * 0.35) + dm * 2.1);
+      const drift = Math.sin(opts.tSec * (0.85 + (dm % 3) * 0.32) + dm * 2.1);
       const mx = lx + drift * halfSpan * 0.75;
-      const ma = 0.2 + 0.45 * (0.5 + 0.5 * Math.sin(opts.tSec * 2.1 + dm));
-      ctx.fillStyle =
-        mode === "warning_crimson"
-          ? `rgba(254, 215, 170, ${ma.toFixed(3)})`
-          : `rgba(255, 248, 220, ${ma.toFixed(3)})`;
+      const ma = 0.18 + 0.44 * (0.5 + 0.5 * Math.sin(opts.tSec * 1.9 + dm * 1.3));
+      const mr = dm % 3 === 0 ? 2.2 : 1.35;
+      if (dm % 3 === 0) {
+        const mg = ctx.createRadialGradient(mx, my, 0.5, mx, my, mr * 3.4);
+        mg.addColorStop(0, isCrimson ? `rgba(254, 215, 170, ${(ma * 0.45).toFixed(3)})` : `rgba(255, 248, 220, ${(ma * 0.45).toFixed(3)})`);
+        mg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(mx, my, mr * 3.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = isCrimson
+        ? `rgba(254, 215, 170, ${ma.toFixed(3)})`
+        : `rgba(255, 248, 220, ${ma.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(mx, my, dm % 3 === 0 ? 2.1 : 1.35, 0, Math.PI * 2);
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();

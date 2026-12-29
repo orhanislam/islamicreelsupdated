@@ -2500,19 +2500,27 @@ function drawBlender3DExtrudedText(
   ctx.fillText(text, 0, 0);
   ctx.restore();
 
-  // 5. Subtle diagonal Blender specular sheen
+  // 5. Subtle diagonal Blender specular sheen with C∞ sine wrap envelope (zero wrap-boundary flash!)
   const textW = Math.max(40, ctx.measureText(text).width);
   const sheenCycle = ((tSec * 0.38) % 2.2) - 0.5;
   if (sheenCycle >= -0.2 && sheenCycle <= 1.2) {
-    const sx = (sheenCycle - 0.5) * (textW + 140);
-    const sheenGrad = ctx.createLinearGradient(sx - 55, -halfH, sx + 55, halfH);
-    sheenGrad.addColorStop(0, "rgba(255,255,255,0)");
-    sheenGrad.addColorStop(0.5, isGold ? "rgba(255,255,240,0.42)" : "rgba(255,255,255,0.28)");
-    sheenGrad.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.save();
-    ctx.fillStyle = sheenGrad;
-    ctx.fillText(text, 0, 0);
-    ctx.restore();
+    const sheenNorm = clamp01((sheenCycle + 0.2) / 1.4);
+    const sheenEnv = Math.sin(sheenNorm * Math.PI);
+    const peakA = (isGold ? 0.44 : 0.30) * sheenEnv;
+    if (peakA > 0.005) {
+      const sx = (sheenCycle - 0.5) * (textW + 140);
+      const sheenGrad = ctx.createLinearGradient(sx - 55, -halfH, sx + 55, halfH);
+      sheenGrad.addColorStop(0, "rgba(255,255,255,0)");
+      sheenGrad.addColorStop(
+        0.5,
+        isGold ? `rgba(255,255,240,${peakA.toFixed(3)})` : `rgba(255,255,255,${peakA.toFixed(3)})`,
+      );
+      sheenGrad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.save();
+      ctx.fillStyle = sheenGrad;
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    }
   }
 
   ctx.restore();
@@ -2653,6 +2661,33 @@ function drawViralSeriesAndFollowOverlays(
   }
 }
 
+/**
+ * Continuous C2 attack + exact-anchor 0.14s release envelope for word-synced karaoke emphasis.
+ * Eliminates 1-frame scale/lift/depth snaps at spoken word boundaries at 60fps.
+ */
+function computeWordEmphasis01(
+  wMeta: { startSec: number; endSec: number } | undefined,
+  isActive: boolean,
+  tSec: number,
+  fallbackSingleWord = false,
+): number {
+  const attackCurve = (dt: number) => {
+    const u = clamp01(dt / 0.13);
+    const s = smooth01(u);
+    return s + 0.14 * Math.sin(u * Math.PI) * (1 - s);
+  };
+  if (isActive) {
+    if (!wMeta) return fallbackSingleWord ? 1 : 0;
+    return attackCurve(Math.max(0, tSec - wMeta.startSec));
+  }
+  if (wMeta && tSec >= wMeta.endSec && tSec < wMeta.endSec + 0.14) {
+    const peakAtEnd = attackCurve(Math.max(0, wMeta.endSec - wMeta.startSec));
+    const release = smooth01(1 - (tSec - wMeta.endSec) / 0.14);
+    return peakAtEnd * release;
+  }
+  return 0;
+}
+
 function drawBlender3DTitleAndSubtitles(
   ctx: any,
   text3d: Structured3DTextTrack,
@@ -2660,7 +2695,7 @@ function drawBlender3DTitleAndSubtitles(
   palette: MotionPaletteSpec,
 ) {
   // 1. TOP ZONE: Clean 3D Extruded Title strictly BELOW TikTok Search bar (top >= 292px, x = 150..890!)
-  const titleEnter = easeOutBack(clamp01(0.35 + tSec / 0.35));
+  const titleEnter = smooth01(clamp01(0.28 + tSec / 0.42));
   const titleFloatY = Math.sin(tSec * 1.2) * 2.0;
   const titleSkew = Math.sin(tSec * 0.75) * 0.016;
 
@@ -2720,10 +2755,10 @@ function drawBlender3DTitleAndSubtitles(
   const qIntro = text3d.quranIntro;
   if (qIntro?.arabicText && tSec >= qIntro.startSec && tSec <= qIntro.endSec) {
     const localQ = Math.max(0, tSec - qIntro.startSec);
-    const fadeQ = Math.min(clamp01(localQ / 0.22), clamp01((qIntro.endSec - tSec) / 0.22));
+    const fadeQ = Math.min(smooth01(localQ / 0.24), smooth01((qIntro.endSec - tSec) / 0.24));
     drawBlender3DExtrudedText(ctx, qIntro.arabicText, STAGE_CX, 1385, 66, "arabic", tSec, {
       depthLayers: 6,
-      scale: 0.94 + 0.06 * easeOutBack(clamp01(localQ / 0.32)),
+      scale: 0.94 + 0.06 * smooth01(localQ / 0.34),
       alpha: fadeQ,
     });
     return;
@@ -2735,13 +2770,17 @@ function drawBlender3DTitleAndSubtitles(
   const activeWordIdx = findActiveSubtitleWordIndex(activeCue.words, tSec);
 
   const cueLocalT = Math.max(0, tSec - activeCue.startSec);
-  const cuePop = easeOutBack(clamp01(cueLocalT / 0.20));
-  const cueAlpha = clamp01(cueLocalT / 0.08);
+  const cueRemT = Math.max(0, activeCue.endSec - tSec);
+  const cueEnter = smooth01(cueLocalT / 0.14);
+  const cueExit = smooth01(cueRemT / 0.16);
+  const cueAlpha = smooth01(cueLocalT / 0.10) * cueExit;
+  if (cueAlpha <= 0.005) return;
+
   const subFs = activeCue.fontSize || 66;
   const lineSpacing = subFs * 1.24;
   const baseCenterY = 1385;
   const totalBlockH = (activeCue.lines.length - 1) * lineSpacing;
-  const firstLineY = baseCenterY - totalBlockH / 2 + (1 - cuePop) * 12;
+  const firstLineY = baseCenterY - totalBlockH / 2 + (1 - cueEnter) * 11 - (1 - cueExit) * 7;
 
   let wordCursor = 0;
   for (let lIdx = 0; lIdx < activeCue.lines.length; lIdx++) {
@@ -2750,8 +2789,8 @@ function drawBlender3DTitleAndSubtitles(
 
     ctx.save();
     ctx.font = `900 ${Math.round(subFs)}px ${displayFont}`;
-    const spaceW = Math.max(26, ctx.measureText(" ").width * 1.65);
-    const tokenWidths = tokens.map((tok) => ctx.measureText(tok).width * 1.05);
+    const spaceW = Math.max(19, ctx.measureText(" ").width * 1.28);
+    const tokenWidths = tokens.map((tok) => ctx.measureText(tok).width * 1.04);
     ctx.restore();
 
     const totalLineW =
@@ -2774,8 +2813,14 @@ function drawBlender3DTitleAndSubtitles(
       const isActive =
         activeWordIdx >= 0 ? curWordIdx === activeWordIdx : activeCue.words.length <= 1;
 
-      const wordLocalT = isActive && wMeta ? Math.max(0, tSec - wMeta.startSec) : 0;
-      const wordScalePop = isActive ? 1 + 0.07 * easeOutBack(clamp01(wordLocalT / 0.14)) : 1;
+      const wordEmphasis = computeWordEmphasis01(
+        wMeta,
+        isActive,
+        tSec,
+        activeCue.words.length <= 1,
+      );
+      const wordScalePop = 1 + 0.068 * wordEmphasis;
+      const wordLiftY = -2.6 * wordEmphasis;
 
       const variant = wMeta?.isTitleWord
         ? "white"
@@ -2789,13 +2834,13 @@ function drawBlender3DTitleAndSubtitles(
         ctx,
         tok,
         wordCenterX,
-        lineY - (isActive ? 2 : 0),
+        lineY + wordLiftY,
         subFs * lineFitScale,
         variant,
         tSec + tIdx * 0.12,
         {
-          depthLayers: isActive ? 7 : 6,
-          scale: (0.95 + 0.05 * cuePop) * wordScalePop,
+          depthLayers: 6,
+          scale: (0.95 + 0.05 * cueEnter) * wordScalePop,
           tiltSkewX: Math.sin(tSec * 0.9) * 0.014,
           alpha: cueAlpha,
         },
@@ -3196,37 +3241,41 @@ export function drawSabr2DTitleAndCaptions(
       const topArabic = (headerArabic || "").trim();
       if (topArabic) {
         const beatLocalT = Math.max(0, safeT - activeBeat.startSec);
-        const headerAlpha = clamp01(beatLocalT / 0.22);
+        const headerAlpha = smooth01(beatLocalT / 0.24);
         drawSabrGlowingArabic(ctx, topArabic, 290, 42, headerAlpha * 0.96, false);
       }
 
       if (activeCue) {
         const cueLocalT = Math.max(0, safeT - activeCue.startSec);
-        const cueAlpha = clamp01(cueLocalT / 0.05);
-        const riseY = (1 - easeOutCubic(clamp01(cueLocalT / 0.10))) * 4;
+        const cueRemT = Math.max(0, activeCue.endSec - safeT);
+        const cueExit = smooth01(cueRemT / 0.10);
+        const cueAlpha = smooth01(cueLocalT / 0.08) * cueExit;
+        const riseY = (1 - smooth01(cueLocalT / 0.12)) * 5 - (1 - cueExit) * 4;
         const activeWordIdx = findActiveSubtitleWordIndex(activeCue.words, safeT);
         const lines = normalizeSabrTwoLines(activeCue.lines, false);
         const fontSize = lines.length >= 2 ? 38 : 42;
         const baseY = lines.length === 1 ? 404 : 384;
         const lineStep = 52;
 
-        lines.forEach((lineTokens, idx) => {
-          const role: "white" | "gold" | "split_last_gold" =
-            lines.length === 1 ? "split_last_gold" : idx === 0 ? "white" : "gold";
-          drawSabrVoidTrackedLine(
-            ctx,
-            lineTokens,
-            baseY + idx * lineStep + riseY,
-            fontSize,
-            3.2,
-            role,
-            activeWordIdx,
-            cueAlpha,
-          );
-        });
+        if (cueAlpha > 0.005) {
+          lines.forEach((lineTokens, idx) => {
+            const role: "white" | "gold" | "split_last_gold" =
+              lines.length === 1 ? "split_last_gold" : idx === 0 ? "white" : "gold";
+            drawSabrVoidTrackedLine(
+              ctx,
+              lineTokens,
+              baseY + idx * lineStep + riseY,
+              fontSize,
+              3.2,
+              role,
+              activeWordIdx,
+              cueAlpha,
+            );
+          });
+        }
       } else if (showOpeningTitle && text3d?.titleLines) {
-        const titleAlpha = clamp01(safeT / 0.18);
-        const riseY = (1 - easeOutCubic(clamp01(safeT / 0.22))) * 6;
+        const titleAlpha = smooth01(safeT / 0.22);
+        const riseY = (1 - smooth01(safeT / 0.24)) * 6;
         const lines = normalizeSabrTwoLines(text3d.titleLines, false);
         const baseY = lines.length === 1 ? 404 : 384;
         lines.forEach((lineTokens, idx) => {
@@ -3275,7 +3324,12 @@ export function drawSabr2DTitleAndCaptions(
 
     if (lines.length > 0) {
       const localT = activeCue ? Math.max(0, safeT - activeCue.startSec) : safeT;
-      const alpha = clamp01(localT / 0.05);
+      const remT = activeCue ? Math.max(0, activeCue.endSec - safeT) : 1;
+      const cueExit = activeCue ? smooth01(remT / 0.10) : 1;
+      const alpha = smooth01(localT / 0.08) * cueExit;
+      if (alpha <= 0.005) {
+        return;
+      }
       const isSingleLine = lines.length === 1;
       const useKineticTilt = isSingleLine && Boolean(activeBeat.kineticEmphasis);
       const activeWordIdx = activeCue ? findActiveSubtitleWordIndex(activeCue.words, safeT) : -1;
@@ -3318,12 +3372,11 @@ export function drawSabr2DTitleAndCaptions(
       const blockCenterY = isSingleLine ? 378 : 382;
       const firstLineY = blockCenterY - ((lines.length - 1) * lineSpacing) / 2;
 
+      const entranceEase = smooth01(localT / (useKineticTilt ? 0.18 : 0.14));
       const entranceScale = useKineticTilt
-        ? 0.84 + 0.16 * easeOutBack(clamp01(localT / 0.18))
-        : 0.96 + 0.04 * easeOutCubic(clamp01(localT / 0.12));
-      const settleOffsetY = useKineticTilt
-        ? (1 - easeOutBack(clamp01(localT / 0.18))) * 10
-        : (1 - easeOutCubic(clamp01(localT / 0.12))) * 4;
+        ? 0.88 + 0.12 * entranceEase
+        : 0.96 + 0.04 * entranceEase;
+      const settleOffsetY = (useKineticTilt ? 10 : 5) * (1 - entranceEase) - (1 - cueExit) * 6;
       const tiltRad = useKineticTilt
         ? (((activeBeat.emphasisTiltDeg ?? -2.2) * Math.PI) / 180)
         : 0;
@@ -3367,6 +3420,10 @@ export function drawSabr2DTitleAndCaptions(
             ? row.length === 1 || tIdx === singleLineGoldIdx
             : lIdx >= 1;
           const isActive = activeWordIdx >= 0 && tok.wordIdx === activeWordIdx;
+          const wMeta = activeCue?.words?.[tok.wordIdx];
+          const wordEmphasis = activeCue
+            ? computeWordEmphasis01(wMeta, isActive, safeT, activeCue.words.length <= 1)
+            : 0;
 
           const fillColor = isGoldWord
             ? isActive
@@ -3376,8 +3433,8 @@ export function drawSabr2DTitleAndCaptions(
               ? "#FFF9E2"
               : "#FFFFFF";
 
-          const wordScale = (isActive ? 1.042 + pulse * 0.024 : 1.0) * fitScale;
-          const wordLiftY = isActive ? -1.8 - pulse * 1.6 : 0;
+          const wordScale = (1.0 + wordEmphasis * (0.042 + pulse * 0.024)) * fitScale;
+          const wordLiftY = -wordEmphasis * (1.8 + pulse * 1.6);
 
           ctx.save();
           ctx.translate(wordCx, lineY + wordLiftY);
@@ -3385,18 +3442,19 @@ export function drawSabr2DTitleAndCaptions(
             ctx.scale(wordScale, wordScale);
           }
 
-          // Subtle warm Kalima-Sync unclipped elliptical under-glow behind the active spoken word
-          if (isActive) {
+          // Smooth C2 Kalima-Sync unclipped elliptical under-glow behind active & releasing spoken word
+          if (wordEmphasis > 0.01) {
             const haloRx = Math.max(46, wordWidths[tIdx] * 0.68);
             const haloRy = Math.max(24, fontSize * 0.68);
+            const haloBoost = clamp01(wordEmphasis);
             ctx.save();
             ctx.scale(1, haloRy / haloRx);
             const hg = ctx.createRadialGradient(0, 0, 4, 0, 0, haloRx);
             hg.addColorStop(
               0,
               isGoldWord
-                ? `rgba(248, 200, 92, ${(0.22 + pulse * 0.12).toFixed(3)})`
-                : `rgba(255, 240, 196, ${(0.15 + pulse * 0.09).toFixed(3)})`,
+                ? `rgba(248, 200, 92, ${((0.22 + pulse * 0.12) * haloBoost).toFixed(3)})`
+                : `rgba(255, 240, 196, ${((0.15 + pulse * 0.09) * haloBoost).toFixed(3)})`,
             );
             hg.addColorStop(1, "rgba(248, 200, 92, 0)");
             ctx.fillStyle = hg;

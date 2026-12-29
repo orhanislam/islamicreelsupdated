@@ -31,6 +31,7 @@ import {
 } from "./sabr-motion-engine";
 import { drawTanzilFacelessCharacter } from "./tanzil-vector-style";
 import { sanitizeCanvasCyrillicLabel } from "./fortress-guards";
+import { getAtmosphereCanvasFactory } from "./noor-atmosphere-engine";
 
 /**
  * SABR STORIES (@sabr.stories4) × SAFIDEEN (@safideenn) CHARACTER RIG ENGINE — 8.1 CINEMATIC MOTION
@@ -428,31 +429,69 @@ export function drawSabrMinimalistFigure(
   ctx.restore();
 }
 
+let sharedReflectionCanvas: any = null;
+
 /**
  * Draws a soft glossy vertical reflection of a Sabr silhouette onto a dark polished floor (`groundY`).
+ * Uses a reusable 1080x260 offscreen buffer + `destination-in` alpha dissolve so limb joints never
+ * double-stack as translucent x-ray circles and zero dark horizontal fade stripe ever bands the floor.
  */
 export function drawSabrFloorReflection(
   ctx: any,
   groundY: number,
-  drawCallback: () => void,
+  drawCallback: (targetCtx?: any) => void,
   opacity = 0.24,
 ): void {
+  const reflH = 260;
+  const factory = getAtmosphereCanvasFactory();
+  if (factory) {
+    if (!sharedReflectionCanvas) {
+      sharedReflectionCanvas = factory(1080, reflH);
+    }
+    const rCtx = sharedReflectionCanvas.getContext("2d");
+    rCtx.save();
+    rCtx.setTransform(1, 0, 0, 1, 0, 0);
+    rCtx.globalCompositeOperation = "source-over";
+    rCtx.globalAlpha = 1;
+    rCtx.clearRect(0, 0, 1080, reflH);
+
+    // Draw full-opacity inverted character into reflection space (y=0 sits right at groundY)
+    rCtx.save();
+    rCtx.translate(0, 3);
+    rCtx.scale(1, -0.52);
+    rCtx.translate(0, -groundY);
+    drawCallback(rCtx);
+    rCtx.restore();
+
+    // Smoothly dissolve reflection alpha to 0% vertically using destination-in mask (0% floor banding!)
+    rCtx.globalCompositeOperation = "destination-in";
+    const mask = rCtx.createLinearGradient(0, 0, 0, 215);
+    mask.addColorStop(0, "rgba(255,255,255,0.92)");
+    mask.addColorStop(0.22, "rgba(255,255,255,0.62)");
+    mask.addColorStop(0.62, "rgba(255,255,255,0.16)");
+    mask.addColorStop(1, "rgba(255,255,255,0)");
+    rCtx.fillStyle = mask;
+    rCtx.fillRect(0, 0, 1080, reflH);
+    rCtx.restore();
+
+    ctx.save();
+    ctx.globalAlpha *= clamp01(opacity);
+    ctx.drawImage(sharedReflectionCanvas, 0, groundY);
+    ctx.restore();
+    return;
+  }
+
+  // Fallback when no offscreen factory is provided (clipped cleanly with zero hard bottom dark band)
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, groundY + 1, 1080, 260);
+  ctx.rect(0, groundY + 1, 1080, 220);
   ctx.clip();
   ctx.translate(0, groundY + 3);
   ctx.scale(1, -0.52);
   ctx.translate(0, -groundY);
-  ctx.globalAlpha = opacity;
-  drawCallback();
+  ctx.globalAlpha *= clamp01(opacity * 0.78);
+  drawCallback(ctx);
   ctx.restore();
-
-  const fade = ctx.createLinearGradient(0, groundY + 18, 0, groundY + 185);
-  fade.addColorStop(0, "rgba(6, 7, 12, 0)");
-  fade.addColorStop(1, "rgba(6, 7, 12, 0.88)");
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, groundY + 18, 1080, 175);
 }
 
 /**
@@ -662,7 +701,7 @@ function drawGoldDeedStackBesideActor(
   const totalBricks = 9;
   const dropP = smoothstep(clamp01((p - 0.15) / 0.6));
 
-  const paintStack = (isReflection: boolean) => {
+  const paintStack = (isReflection: boolean, c: any = ctx) => {
     for (let i = 0; i < totalBricks; i++) {
       const col = i % cols;
       const row = Math.floor(i / cols);
@@ -672,33 +711,33 @@ function drawGoldDeedStackBesideActor(
         by -= (1 - dropP) * 58;
       }
 
-      const g = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+      const g = c.createLinearGradient(bx, by, bx + bw, by + bh);
       g.addColorStop(0, "#FFF3B8");
       g.addColorStop(0.35, "#E8B743");
       g.addColorStop(0.75, "#B7811E");
       g.addColorStop(1, "#F6CF69");
 
-      ctx.save();
+      c.save();
       if (!isReflection) {
-        ctx.shadowColor = "rgba(245, 199, 107, 0.35)";
-        ctx.shadowBlur = 12;
+        c.shadowColor = "rgba(245, 199, 107, 0.35)";
+        c.shadowBlur = 12;
       }
-      ctx.fillStyle = g;
-      ctx.strokeStyle = "#FFF7D6";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, bw, bh, 5);
-      ctx.fill();
-      ctx.stroke();
-      ctx.shadowBlur = 0;
+      c.fillStyle = g;
+      c.strokeStyle = "#FFF7D6";
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.roundRect(bx, by, bw, bh, 5);
+      c.fill();
+      c.stroke();
+      c.shadowBlur = 0;
 
       const label = safeLabels[i % safeLabels.length] || "ДОБРО";
-      ctx.fillStyle = "#3E2606";
-      ctx.font = '900 15px "SalafiDisplay", "DejaVu Sans", sans-serif';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, bx + bw / 2, by + bh / 2 + 1, bw - 10);
-      ctx.restore();
+      c.fillStyle = "#3E2606";
+      c.font = '900 15px "SalafiDisplay", "DejaVu Sans", sans-serif';
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(label, bx + bw / 2, by + bh / 2 + 1, bw - 10);
+      c.restore();
     }
   };
 
@@ -716,8 +755,8 @@ function drawGoldDeedStackBesideActor(
   ctx.fill();
   ctx.restore();
 
-  drawSabrFloorReflection(ctx, groundY, () => paintStack(true), 0.24);
-  paintStack(false);
+  drawSabrFloorReflection(ctx, groundY, (rCtx) => paintStack(true, rCtx || ctx), 0.24);
+  paintStack(false, ctx);
 }
 
 /**
@@ -1949,10 +1988,10 @@ export function renderSabrSafiChoreography(params: {
       ctx.stroke();
       ctx.restore();
     }
-    const drawPair = (isRef: boolean) => {
+    const drawPair = (isRef: boolean, c: any = ctx) => {
       for (let i = 0; i < instances.length; i++) {
         const inst = instances[i];
-        drawSabrMinimalistFigure(ctx, {
+        drawSabrMinimalistFigure(c, {
           sk: inst.sk,
           rig: inst.rig,
           groundY,
@@ -1967,15 +2006,15 @@ export function renderSabrSafiChoreography(params: {
         });
       }
     };
-    drawSabrFloorReflection(ctx, groundY, () => drawPair(true), 0.2);
-    drawPair(false);
+    drawSabrFloorReflection(ctx, groundY, (rCtx) => drawPair(true, rCtx || ctx), 0.22);
+    drawPair(false, ctx);
     return;
   }
 
   if (choreography === "stack_golden_deeds" && instances.length >= 1) {
     const inst = instances[0];
-    const drawActor = (isRef: boolean) =>
-      drawSabrMinimalistFigure(ctx, {
+    const drawActor = (isRef: boolean, c: any = ctx) =>
+      drawSabrMinimalistFigure(c, {
         sk: inst.sk,
         rig: inst.rig,
         groundY,
@@ -1986,8 +2025,8 @@ export function renderSabrSafiChoreography(params: {
         lightDirX: 1,
         isReflection: isRef,
       });
-    drawSabrFloorReflection(ctx, groundY, () => drawActor(true), 0.24);
-    drawActor(false);
+    drawSabrFloorReflection(ctx, groundY, (rCtx) => drawActor(true, rCtx || ctx), 0.25);
+    drawActor(false, ctx);
     drawGoldDeedStackBesideActor(
       ctx,
       cx - 22,
@@ -2000,22 +2039,56 @@ export function renderSabrSafiChoreography(params: {
 
   if (choreography === "bridge_across_chasm" && instances.length >= 1) {
     ctx.save();
+    // Luminous bridge under-glow spilling softly down into the chasm mist
+    const underGlow = ctx.createRadialGradient(cx, groundY + 6, 18, cx, groundY + 26, 265);
+    underGlow.addColorStop(0, "rgba(255, 244, 204, 0.30)");
+    underGlow.addColorStop(0.5, "rgba(232, 188, 92, 0.10)");
+    underGlow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = underGlow;
+    ctx.fillRect(cx - 265, groundY - 40, 530, 290);
+
+    // Radiant beacon orb halo at far end of bridge
+    const orbX = cx + 225;
+    const orbY = groundY - 12;
+    const orbHalo = ctx.createRadialGradient(orbX, orbY, 6, orbX, orbY, 118);
+    orbHalo.addColorStop(0, "rgba(255, 252, 232, 0.85)");
+    orbHalo.addColorStop(0.32, "rgba(246, 212, 128, 0.34)");
+    orbHalo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = orbHalo;
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 118, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.shadowColor = "rgba(255, 245, 206, 0.72)";
     ctx.shadowBlur = 18;
     const bridgeG = ctx.createLinearGradient(cx - 210, groundY - 12, cx + 210, groundY + 6);
-    bridgeG.addColorStop(0, "#EFE3C2");
+    bridgeG.addColorStop(0, "#E8D3A2");
     bridgeG.addColorStop(0.5, "#FFFDF6");
-    bridgeG.addColorStop(1, "#EFE3C2");
+    bridgeG.addColorStop(1, "#F5DFAA");
     ctx.strokeStyle = bridgeG;
-    ctx.lineWidth = 22;
+    ctx.lineWidth = 20;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(cx - 210, groundY - 4);
     ctx.lineTo(cx + 210, groundY - 4);
     ctx.stroke();
-    ctx.fillStyle = "#FAF4E6";
+
+    // Subtle crisp bright top specular edge on bridge deck
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255, 255, 248, 0.9)";
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(cx + 225, groundY - 12, 20, 0, Math.PI * 2);
+    ctx.moveTo(cx - 202, groundY - 11);
+    ctx.lineTo(cx + 202, groundY - 11);
+    ctx.stroke();
+
+    const orbCore = ctx.createRadialGradient(orbX - 4, orbY - 4, 2, orbX, orbY, 22);
+    orbCore.addColorStop(0, "#FFFFFF");
+    orbCore.addColorStop(0.65, "#FFF6D6");
+    orbCore.addColorStop(1, "#E8C36A");
+    ctx.fillStyle = orbCore;
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, 20, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -2071,12 +2144,12 @@ export function renderSabrSafiChoreography(params: {
     });
   } else {
     const variant = skin === "sabr_ivory_glow" ? "sabr_ivory_glow" : "sabr_rim_lit";
-    const refOpacity = choreography === "kneel_dua_to_sujood" ? 0.18 : choreography === "walk_in_rain_safar_dua" ? 0.16 : 0.2;
+    const refOpacity = choreography === "kneel_dua_to_sujood" ? 0.2 : choreography === "walk_in_rain_safar_dua" ? 0.18 : 0.22;
     drawSabrFloorReflection(
       ctx,
       groundY,
-      () =>
-        drawSabrMinimalistFigure(ctx, {
+      (rCtx) =>
+        drawSabrMinimalistFigure(rCtx || ctx, {
           sk: inst.sk,
           rig: inst.rig,
           groundY,
