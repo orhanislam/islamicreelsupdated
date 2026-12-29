@@ -62,9 +62,11 @@ export type RealActionId =
   | "bow_shukr_gratitude"
   | "share_brother_burden"
   | "light_fajr_lantern_path"
+  | "shelter_tender_sapling"
+  | "clear_straight_waymarker"
   | "tend_mosque_courtyard_lamp"
   | "comfort_grieving_brother"
-  // 16 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
+  // 15 Prophet/Angel-Safe Symbolic Real Actions (100% ZERO humans)
   | "symbolic_storm_to_sunlight"
   | "symbolic_open_book_revelation"
   | "symbolic_unlock_sanctuary_gate"
@@ -80,6 +82,8 @@ export type RealActionId =
   | "symbolic_well_living_water"
   | "symbolic_fountain_mercy"
   | "symbolic_mihrab_dawn_bloom"
+  | "symbolic_olive_oil_lamp_ignite"
+  | "symbolic_amanah_cedar_chest"
   | "symbolic_crescent_minaret_rise";
 
 export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
@@ -98,6 +102,8 @@ export const SYMBOLIC_REAL_ACTIONS: RealActionId[] = [
   "symbolic_lantern_constellation",
   "symbolic_well_living_water",
   "symbolic_mihrab_dawn_bloom",
+  "symbolic_olive_oil_lamp_ignite",
+  "symbolic_amanah_cedar_chest",
   "symbolic_crescent_minaret_rise",
 ];
 
@@ -134,6 +140,8 @@ export const HUMAN_REAL_ACTIONS: RealActionId[] = [
   "bow_shukr_gratitude",
   "share_brother_burden",
   "light_fajr_lantern_path",
+  "shelter_tender_sapling",
+  "clear_straight_waymarker",
   "tend_mosque_courtyard_lamp",
   "comfort_grieving_brother",
 ];
@@ -188,6 +196,10 @@ export const REAL_ACTION_DESCRIPTIONS_BG: Record<RealActionId, string> = {
   share_brother_burden: "Начало: братът е приведен под тежко изпитание -> Край: втори брат пристъпва, споделя тежестта и двамата се изправят в златна светлина",
   light_fajr_lantern_path: "Начало: вярващият застава пред угасналия дворен фенер -> Край: запалва месинговия фенер и лъч зора осветява целия път",
   symbolic_mihrab_dawn_bloom: "Начало: резбованият каменен михраб стои в предутринен покой -> Край: златни лъчи на зората разцъфват през арката в сияйна мраморна светлина",
+  shelter_tender_sapling: "Начало: коленичи до огъната от вятъра маслинова фиданка -> Край: укрепва я с две ръце и тя израства в сияйна корона",
+  clear_straight_waymarker: "Начало: навежда се към затрупан от пясък пътепоказател -> Край: разчиства пясъка и правият път засиява напред",
+  symbolic_olive_oil_lamp_ignite: "Начало: глинена стомна налива златно маслиново масло -> Край: кандилът пламва и изпълва арката с топла светлина",
+  symbolic_amanah_cedar_chest: "Начало: кедров сандък на аманета стои отворен -> Край: капакът се затваря и златната ключалка засиява в честност",
   tend_mosque_courtyard_lamp: "Начало: вярващият пристъпва към високия дворен светилник -> Край: подрязва фитила, запалва топъл пламък и дворът засиява в злато",
   comfort_grieving_brother: "Начало: скърбящият брат стои приведен в тиха болка -> Край: брат полага утешаваща ръка на рамото му и двамата се озаряват в сакина",
   symbolic_crescent_minaret_rise: "Начало: утринна мъгла обгръща силуета на минаретата -> Край: златният полумесец и двойните минарета изгряват в лъчи на Фаджр",
@@ -245,6 +257,8 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
   if (/(семе|дърво|плод|садака|барака|ризк|расте)/i.test(low)) return "symbolic_seed_to_olive_tree";
   if (/(щит|защит|шейтан|зло|зикр|споменаван|покой|сакина)/i.test(low)) return "symbolic_shield_and_dhikr";
   if (/(време|часовник|кратък|живот|смърт|зора|фаджр|изгрев)/i.test(low)) return "symbolic_hourglass_and_dawn";
+  if (/(аманет|довери|честност|сандък)/i.test(low)) return "symbolic_amanah_cedar_chest";
+  if (/(кандил|маслиново\s+масло|светилник|маслен)/i.test(low)) return "symbolic_olive_oil_lamp_ignite";
 
   switch (action) {
     case "read_open_quran":
@@ -253,12 +267,14 @@ export function mapToSymbolicEquivalent(action: RealActionId, text = ""): RealAc
     case "close_door_fitnah":
     case "walk_to_light":
     case "choose_straight_path":
+    case "clear_straight_waymarker":
       return "symbolic_unlock_sanctuary_gate";
     case "break_sin_chains":
       return "symbolic_chains_shatter";
     case "weigh_deeds_scale":
       return "symbolic_scale_mizan";
     case "plant_seed_grow_tree":
+    case "shelter_tender_sapling":
     case "give_sadaqah":
     case "secret_sadaqah_night":
     case "honor_parents_care":
@@ -348,6 +364,10 @@ export function resolveRealActionForScene(params: {
     matched = "share_brother_burden";
   } else if (/(запали.*фенер|фаджр.*фенер|освети.*пътеката|дворен.*фенер|light.*fajr.*lantern)/i.test(txt)) {
     matched = "light_fajr_lantern_path";
+  } else if (/(укреп.*фиданк|пази.*фиданк|заслон.*вятър|shelter.*sapling)/i.test(txt)) {
+    matched = "shelter_tender_sapling";
+  } else if (/(пътепоказат|изчист.*пясък|камък.*път|clear.*waymarker)/i.test(txt)) {
+    matched = "clear_straight_waymarker";
   } else if (/(напои.*жад|чаша\s+вода.*садака|дари.*вода|вода.*пътник|кладенец.*садака)/i.test(txt)) {
     matched = "share_water_charity";
   } else if (/(шукр|благодарн.*аллах|благодари.*аллах|благодарно\s+сърце)/i.test(txt)) {
@@ -5575,6 +5595,283 @@ export function renderRealActionScene(ctx: any, params: RealActionRenderParams):
 
       drawSoftGlow(ctx, cx, archTopY + 124, 66 + bloomP * 76, pal, (0.30 + bloomP * 0.48) * sceneAlpha);
       drawFloorRipples(ctx, cx, groundY, 265 * bloomP, 4, localT, pal, 0.56 * bloomP * sceneAlpha);
+      break;
+    }
+    case "shelter_tender_sapling": {
+      const crouchP = smoothstep(clamp01(p / 0.34));
+      const riseP = smoothstep(clamp01((p - 0.68) / 0.30));
+      const kneelAmt = crouchP * (1 - riseP);
+      const braceP = smoothstep(clamp01((p - 0.24) / 0.44));
+      const bloomP = smoothstep(clamp01((p - 0.56) / 0.40));
+      const sapX = cx + 108;
+
+      // Diagonal fading wind streaks as sapling gets braced
+      const windA = (1 - braceP * 0.85) * 0.48 * sceneAlpha;
+      if (windA > 0.02) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(148, 163, 184, ${windA.toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        for (let i = 0; i < 5; i++) {
+          const u = (((localT * 1.45 + i * 0.2) % 1) + 1) % 1;
+          const wx = cx - 220 + u * 460;
+          const wy = groundY - 260 + i * 44;
+          const fade = Math.sin(u * Math.PI);
+          ctx.globalAlpha = fade * fade;
+          ctx.beginPath();
+          ctx.moveTo(wx, wy);
+          ctx.lineTo(wx + 66, wy + 10);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      const braceKneel: PoseRig = {
+        ...POSE_KNEEL_TASHAAHUD,
+        torsoLean: 0.34,
+        headTilt: 0.26,
+        lShoulder: 0.62,
+        lElbow: 0.56,
+        rShoulder: 0.78,
+        rElbow: 0.48,
+      };
+      const standBase = blendPoseRig(POSE_STAND_IDLE, POSE_HEART_HANDS, riseP);
+      const rig = blendPoseRig(standBase, braceKneel, kneelAmt);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 34,
+        groundY,
+        scale: 1.05,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Protective stakes + straightening olive sapling blooming into golden crown
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      if (braceP > 0.04) {
+        ctx.strokeStyle = "#9A6738";
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(sapX + side * 24, groundY - 4);
+          ctx.lineTo(sapX + side * 14, groundY - 4 - 84 * braceP);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      drawGrowingOliveTree(ctx, sapX, groundY, 0.22 + bloomP * 0.76, localT, pal, sceneAlpha);
+      if (bloomP > 0.08) {
+        drawSoftGlow(ctx, sapX, groundY - 120, 80 + bloomP * 90, pal, 0.48 * bloomP * sceneAlpha);
+        drawFloorRipples(ctx, sapX, groundY, 220 * bloomP, 3, localT, pal, 0.52 * bloomP * sceneAlpha);
+      }
+      break;
+    }
+
+    case "clear_straight_waymarker": {
+      const crouchP = smoothstep(clamp01(p / 0.30));
+      const riseP = smoothstep(clamp01((p - 0.68) / 0.30));
+      const crouchAmt = crouchP * (1 - riseP);
+      const revealP = smoothstep(clamp01((p - 0.24) / 0.54));
+      const sweepWave = Math.sin(clamp01((p - 0.18) / 0.54) * Math.PI * 3.0) * crouchAmt;
+      const mx = cx + 104;
+
+      const brushPose: PoseRig = {
+        ...POSE_KNEEL_TASHAAHUD,
+        pelvisDrop: 46,
+        torsoLean: 0.36 + sweepWave * 0.05,
+        headTilt: 0.30,
+        lShoulder: 0.46,
+        lElbow: 0.68,
+        rShoulder: 0.76 + sweepWave * 0.24,
+        rElbow: 0.44,
+      };
+      const standGaze = blendPoseRig(POSE_STAND_IDLE, POSE_DUA_RAISED, riseP * 0.42);
+      const rig = blendPoseRig(standGaze, brushPose, crouchAmt);
+      drawArticulatedKinematicsPerson(ctx, {
+        x: cx - 42,
+        groundY,
+        scale: 1.04,
+        facing: 1,
+        rig,
+        palette: pal,
+        alpha: sceneAlpha,
+        floorReflection: reflect,
+      });
+
+      // Carved desert sandstone waymarker stele & parting sand mound
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      const stG = ctx.createLinearGradient(mx - 28, groundY - 120, mx + 28, groundY);
+      stG.addColorStop(0, "#E5D7BC");
+      stG.addColorStop(1, "#9D8B6E");
+      ctx.fillStyle = stG;
+      ctx.beginPath();
+      ctx.moveTo(mx - 28, groundY);
+      ctx.lineTo(mx - 24, groundY - 88);
+      ctx.quadraticCurveTo(mx, groundY - 126, mx + 24, groundY - 88);
+      ctx.lineTo(mx + 28, groundY);
+      ctx.closePath();
+      ctx.fill();
+
+      if (revealP > 0.05) {
+        drawVolumetricRay(ctx, mx + 12, groundY - 68, mx + 190, groundY - 96, 18, 92, pal, 0.38 * revealP * sceneAlpha);
+        ctx.strokeStyle = `rgba(254, 240, 158, ${(0.95 * revealP).toFixed(3)})`;
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(mx - 12, groundY - 64);
+        ctx.lineTo(mx + 14, groundY - 64);
+        ctx.moveTo(mx + 4, groundY - 74);
+        ctx.lineTo(mx + 15, groundY - 64);
+        ctx.lineTo(mx + 4, groundY - 54);
+        ctx.stroke();
+      }
+      const sandH = 54 * (1 - revealP * 0.80) + 10;
+      ctx.fillStyle = "#D6AE6D";
+      ctx.beginPath();
+      ctx.moveTo(mx - 52, groundY);
+      ctx.quadraticCurveTo(mx, groundY - sandH, mx + 52, groundY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      drawFloorRipples(ctx, mx, groundY, 240 * revealP, 3, localT, pal, 0.56 * revealP * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_olive_oil_lamp_ignite": {
+      const pourEnv = Math.sin(clamp01((p - 0.05) / 0.52) * Math.PI);
+      const flameP = smoothstep(clamp01((p - 0.42) / 0.48));
+      const lampY = groundY - 148;
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Monumental carved stone sanctuary lamp column
+      const colG = ctx.createLinearGradient(cx - 40, lampY, cx + 40, groundY);
+      colG.addColorStop(0, "#D6CBB8");
+      colG.addColorStop(1, "#78716C");
+      ctx.fillStyle = colG;
+      drawRoundedRect(ctx, cx - 44, groundY - 22, 88, 22, 6);
+      ctx.fill();
+      drawRoundedRect(ctx, cx - 20, lampY + 18, 40, groundY - lampY - 38, 6);
+      ctx.fill();
+
+      // Ornate brass oil reservoir bowl
+      const bowlG = ctx.createLinearGradient(cx - 56, lampY, cx + 56, lampY + 28);
+      bowlG.addColorStop(0, "#FDE68A");
+      bowlG.addColorStop(0.5, "#D97706");
+      bowlG.addColorStop(1, "#92400E");
+      ctx.fillStyle = bowlG;
+      ctx.beginPath();
+      ctx.moveTo(cx - 56, lampY);
+      ctx.lineTo(cx + 56, lampY);
+      ctx.quadraticCurveTo(cx + 44, lampY + 34, cx, lampY + 36);
+      ctx.quadraticCurveTo(cx - 44, lampY + 34, cx - 56, lampY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Floating symbolic tilted earthenware olive-oil pitcher (0 humans)
+      const jugX = cx - 96 + pourEnv * 28;
+      const jugY = lampY - 118 + pourEnv * 18;
+      ctx.save();
+      ctx.translate(jugX, jugY);
+      ctx.rotate(0.28 + pourEnv * 0.78);
+      ctx.fillStyle = "#B45309";
+      ctx.strokeStyle = "#FEF3C7";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 24, 30, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      drawRoundedRect(ctx, -9, -28, 18, 22, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Liquid-gold olive oil stream pouring into lamp bowl
+      if (pourEnv > 0.04) {
+        ctx.strokeStyle = `rgba(251, 191, 36, ${(0.92 * pourEnv).toFixed(3)})`;
+        ctx.lineWidth = 5 + pourEnv * 3;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(jugX + 22, jugY - 4);
+        ctx.quadraticCurveTo(cx - 24, lampY - 62, cx, lampY + 2);
+        ctx.stroke();
+      }
+
+      // Radiant sanctuary lamp flame & volumetric golden rays
+      if (flameP > 0.03) {
+        const flick = Math.sin(localT * 7.4) * 4;
+        drawVolumetricRay(ctx, cx, lampY - 22, cx, 320, 48, 260, pal, 0.36 * flameP * sceneAlpha);
+        drawSoftGlow(ctx, cx, lampY - 28, 90 + flameP * 140, pal, 0.78 * flameP * sceneAlpha);
+        ctx.fillStyle = "#FFFBEB";
+        ctx.beginPath();
+        ctx.moveTo(cx + flick * 0.4, lampY - 68 * flameP);
+        ctx.quadraticCurveTo(cx + 22 * flameP, lampY - 22, cx, lampY - 2);
+        ctx.quadraticCurveTo(cx - 22 * flameP, lampY - 22, cx + flick * 0.4, lampY - 68 * flameP);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 270 * flameP, 4, localT, pal, 0.62 * flameP * sceneAlpha);
+      break;
+    }
+
+    case "symbolic_amanah_cedar_chest": {
+      const closeP = smoothstep(clamp01((p - 0.10) / 0.48));
+      const sealP = smoothstep(clamp01((p - 0.54) / 0.40));
+      const boxW = 196;
+      const boxH = 112;
+      const topY = groundY - boxH - 12;
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+      // Low carved stone plinth
+      ctx.fillStyle = "#57534E";
+      drawRoundedRect(ctx, cx - boxW * 0.58, groundY - 14, boxW * 1.16, 14, 4);
+      ctx.fill();
+
+      // Inlaid cedar Amanah chest body
+      const woodG = ctx.createLinearGradient(cx - boxW * 0.5, topY, cx + boxW * 0.5, topY + boxH);
+      woodG.addColorStop(0, "#9A5B2C");
+      woodG.addColorStop(0.55, "#783E1B");
+      woodG.addColorStop(1, "#4E260E");
+      ctx.fillStyle = woodG;
+      ctx.strokeStyle = "#F5C76B";
+      ctx.lineWidth = 2.6;
+      drawRoundedRect(ctx, cx - boxW * 0.5, topY, boxW, boxH, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Vertical inlaid Damascus brass bands
+      ctx.fillStyle = "#D97706";
+      ctx.fillRect(cx - boxW * 0.34, topY + 4, 14, boxH - 8);
+      ctx.fillRect(cx + boxW * 0.34 - 14, topY + 4, 14, boxH - 8);
+
+      // Hinged arched lid smoothly closing into sealed alignment
+      ctx.save();
+      ctx.translate(cx - boxW * 0.48, topY);
+      ctx.rotate(-(1 - closeP) * 0.78);
+      ctx.fillStyle = "#8B4D22";
+      drawRoundedRect(ctx, 0, -34, boxW * 0.96, 36, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Octagonal golden Amanah seal clasp
+      ctx.fillStyle = "#FCD34D";
+      drawRoundedRect(ctx, cx - 16, topY - 12, 32, 34, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      if (sealP > 0.03) {
+        drawVolumetricRay(ctx, cx, 320, cx, topY + 6, 42, 180, pal, 0.34 * sealP * sceneAlpha);
+        drawSoftGlow(ctx, cx, topY + 4, 72 + sealP * 110, pal, 0.72 * sealP * sceneAlpha);
+      }
+      ctx.restore();
+      drawFloorRipples(ctx, cx, groundY, 260 * sealP, 4, localT, pal, 0.62 * sealP * sceneAlpha);
       break;
     }
 

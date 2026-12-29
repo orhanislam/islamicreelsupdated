@@ -1145,6 +1145,113 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "amber_brazier_sparks") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const fireA = bell * bell;
+    if (fireA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 600 + 240;
+      const baseY = floorY - 12;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Soft floor firelight bounce halo
+      const bounceG = ctx.createRadialGradient(cx, baseY, 10, cx, baseY, 210);
+      bounceG.addColorStop(0, `rgba(254, 240, 175, ${(0.34 * fireA).toFixed(3)})`);
+      bounceG.addColorStop(0.52, `rgba(245, 158, 11, ${(0.18 * fireA).toFixed(3)})`);
+      bounceG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bounceG;
+      ctx.beginPath();
+      ctx.ellipse(cx, baseY, 210, 52, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Helical golden-amber embers spiraling upward (zero pop wrap via sin^2)
+      for (let i = 0; i < 14; i++) {
+        const ep = (((tSec * (0.72 + (i % 3) * 0.14) + i * 0.071) % 1) + 1) % 1;
+        const sE = Math.sin(ep * Math.PI);
+        const ea = sE * sE * fireA * 0.86;
+        const ex = cx + Math.sin(tSec * 2.2 + i * 1.7 + ep * 4.8) * (24 + ep * 88);
+        const ey = baseY - 16 - ep * 310;
+        ctx.fillStyle = i % 3 === 0 ? `rgba(255, 251, 224, ${ea.toFixed(3)})` : `rgba(251, 191, 36, ${ea.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.0 + (1 - ep) * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "sand_veil_parting_path") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const sandA = bell * bell;
+    if (sandA > 0.008) {
+      const partP = smoothstep01(clamp01(elapsed / Math.max(0.85, dur * 0.72)));
+      const cx = clamp01(actorFocus.x / 1080) * 560 + 260;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Sunlit inlaid path beam revealed on floor as golden sand mist parts outward
+      const pathW = 60 + partP * 190;
+      const pathG = ctx.createRadialGradient(cx, floorY - 4, 8, cx, floorY - 4, pathW);
+      pathG.addColorStop(0, `rgba(254, 243, 199, ${(0.38 * sandA * partP).toFixed(3)})`);
+      pathG.addColorStop(0.6, `rgba(245, 198, 92, ${(0.16 * sandA * partP).toFixed(3)})`);
+      pathG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = pathG;
+      ctx.beginPath();
+      ctx.ellipse(cx, floorY - 4, pathW, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Parting golden sand grains drifting symmetrically left & right
+      for (let i = 0; i < 12; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        const gp = (((tSec * 1.15 + i * 0.083) % 1) + 1) % 1;
+        const sG = Math.sin(gp * Math.PI);
+        const ga = sG * sG * sandA * 0.72;
+        const gx = cx + side * (22 + partP * 75 + gp * 135);
+        const gy = floorY - 12 - Math.sin(gp * Math.PI) * (36 + (i % 4) * 18);
+        ctx.fillStyle = `rgba(246, 214, 146, ${ga.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 1.8 + (1 - gp) * 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "lantern_oil_gold_stream") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const oilA = bell * bell;
+    if (oilA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 540 + 270;
+      const lampY = floorY - 160;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      // Luminous liquid-gold oil arc & expanding sanctuary halo
+      const haloR = 75 + oilA * 155;
+      const haloG = ctx.createRadialGradient(cx, lampY, 8, cx, lampY, haloR);
+      haloG.addColorStop(0, `rgba(255, 250, 220, ${(0.44 * oilA).toFixed(3)})`);
+      haloG.addColorStop(0.45, `rgba(245, 198, 72, ${(0.22 * oilA).toFixed(3)})`);
+      haloG.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = haloG;
+      ctx.beginPath();
+      ctx.arc(cx, lampY, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(253, 224, 128, ${(0.72 * oilA).toFixed(3)})`;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - 56, lampY - 96);
+      ctx.quadraticCurveTo(cx - 14, lampY - 58, cx, lampY);
+      ctx.stroke();
+
+      // Shimmering gold droplets cascading along oil arc
+      for (let i = 0; i < 6; i++) {
+        const dp = (((tSec * 1.4 + i * 0.167) % 1) + 1) % 1;
+        const sD = Math.sin(dp * Math.PI);
+        const da = sD * sD * oilA * 0.85;
+        const dx = cx - 56 * (1 - dp) * (1 - dp) - 28 * dp * (1 - dp);
+        const dy = lampY - 96 * (1 - dp);
+        ctx.fillStyle = `rgba(255, 246, 200, ${da.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.2 + (1 - dp) * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 

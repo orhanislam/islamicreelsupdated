@@ -3143,6 +3143,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "rosette_twelve_star_bloom",
     "crescent_horizon_rise",
     "twin_scroll_unroll_wipe",
+    "olive_oil_gold_wash",
+    "lantern_radial_iris_bloom",
+    "mihrab_triple_veil_part",
     "dissolve",
   ];
 

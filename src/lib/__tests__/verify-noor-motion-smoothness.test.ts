@@ -50,6 +50,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "offer_dates_and_water",
   "shield_sapling_from_storm",
   "two_brothers_share_mushaf",
+  "shelter_sapling_in_gale",
+  "ignite_courtyard_brazier",
+  "guard_amanah_chest",
+  "clear_path_waymarker",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

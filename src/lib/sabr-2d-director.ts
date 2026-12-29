@@ -2573,6 +2573,7 @@ const WORLD_ACTION_ROSTER: Record<
   // Pack 12 — 12 Interactive Faceless-Character Storyteller Stage Worlds
   sabr_granada_generalife_cypress_water_stairway: [
     { action: "share_water_traveler", prop: "traveler_water_flask" },
+    { action: "shelter_sapling_from_wind", prop: "windbreak_olive_sapling" },
     { action: "water_olive_sapling", prop: "brass_watering_can" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "walk_courtyard_brisk", prop: "none" },
@@ -2581,6 +2582,7 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_istanbul_suleymaniye_courtyard_rain_arches: [
     { action: "dust_off_mosque_threshold", prop: "threshold_stone_brush" },
+    { action: "pour_olive_oil_lamp", prop: "clay_oil_lamp_jug" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "unroll_prayer_rug", prop: "rolled_prayer_mat" },
     { action: "salah_qiyam", prop: "prayer_mat" },
@@ -2588,6 +2590,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_marrakech_koutoubia_ochre_orange_grove_dusk: [
+    { action: "gather_harvest_figs", prop: "woven_fig_basket" },
     { action: "water_olive_sapling", prop: "brass_watering_can" },
     { action: "offer_warm_bread", prop: "woven_bread_cloth" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
@@ -2596,6 +2599,7 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_cairo_ibn_tulun_spiral_minaret_courtyard: [
     { action: "guide_elder_across_bridge", prop: "elder_companion_cane" },
+    { action: "seal_trust_amanah_chest", prop: "cedar_amanah_chest" },
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
     { action: "check_brass_sundial", prop: "stone_sundial_plinth" },
     { action: "walk_courtyard_brisk", prop: "none" },
@@ -2604,6 +2608,7 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_djenne_earth_archway_palm_dawn: [
     { action: "plant_date_palm_seed", prop: "date_palm_sprout_bed" },
+    { action: "clear_desert_waymarker", prop: "desert_waymarker_stone" },
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
     { action: "water_olive_sapling", prop: "brass_watering_can" },
     { action: "offer_warm_bread", prop: "woven_bread_cloth" },
@@ -2612,6 +2617,7 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_damascus_umayyad_gold_mosaic_arcade: [
     { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" },
+    { action: "seal_trust_amanah_chest", prop: "cedar_amanah_chest" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
     { action: "unseal_wisdom_scroll", prop: "parchment_scroll" },
     { action: "read_mushaf", prop: "mushaf" },
@@ -2620,6 +2626,7 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_shumen_tombul_blue_tile_courtyard_spring: [
     { action: "share_water_traveler", prop: "traveler_water_flask" },
+    { action: "gather_harvest_figs", prop: "woven_fig_basket" },
     { action: "water_olive_sapling", prop: "brass_watering_can" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
     { action: "make_wudu_shadirvan", prop: "wudu_basin" },
@@ -2628,6 +2635,8 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_qayrawan_aghlabid_stone_cistern_moonlight: [
     { action: "light_oil_candle_study", prop: "scholar_study_lamp" },
+    { action: "kindle_courtyard_brazier", prop: "brass_courtyard_brazier" },
+    { action: "pour_olive_oil_lamp", prop: "clay_oil_lamp_jug" },
     { action: "hold_lantern_high", prop: "elevated_brass_lantern" },
     { action: "gaze_horizon_contemplate", prop: "walking_staff" },
     { action: "inspect_compass_qibla", prop: "qibla_compass" },
@@ -2768,6 +2777,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "place_stone_milestone", prop: "carved_waystone_pillar" };
   } else if (/(шествие.*фенер|носи.*фанус|люлеещ.*фенер|нощна.*крачка.*фенер|lantern\s+procession|swinging\s+fanous)/iu.test(low)) {
     semanticCandidate = { action: "walk_lantern_procession", prop: "swinging_brass_fanous" };
+  } else if (/(маслинов.*мас|кандил|запали.*масл|налива.*масл|olive.*oil.*lamp|oil\s+lamp)/iu.test(low)) {
+    semanticCandidate = { action: "pour_olive_oil_lamp", prop: "clay_oil_lamp_jug" };
+  } else if (/(смокин|бере.*плод|овощн.*градин|harvest.*fig|gather.*fig)/iu.test(low)) {
+    semanticCandidate = { action: "gather_harvest_figs", prop: "woven_fig_basket" };
+  } else if (/(укреп.*фиданк|пази.*фиданк|заслон.*вятър|shelter.*sapling|brace.*sapling)/iu.test(low)) {
+    semanticCandidate = { action: "shelter_sapling_from_wind", prop: "windbreak_olive_sapling" };
+  } else if (/(жарав|мангал|огнищ.*двор|запали.*топлин|kindle.*brazier|courtyard.*brazier)/iu.test(low)) {
+    semanticCandidate = { action: "kindle_courtyard_brazier", prop: "brass_courtyard_brazier" };
+  } else if (/(аманет|довере.*сандък|заключи.*аманет|amanah.*chest|seal.*trust)/iu.test(low)) {
+    semanticCandidate = { action: "seal_trust_amanah_chest", prop: "cedar_amanah_chest" };
+  } else if (/(пътепоказат|камък.*път|изчист.*пясък|clear.*waymarker|desert.*milestone)/iu.test(low)) {
+    semanticCandidate = { action: "clear_desert_waymarker", prop: "desert_waymarker_stone" };
   } else if (/(напои.*пътник|вода.*жад|подай.*вода|share.*water.*traveler|water.*thirsty)/iu.test(low)) {
     semanticCandidate = { action: "share_water_traveler", prop: "traveler_water_flask" };
   } else if (/(преведе.*възраст|подкрепи.*старец|уважен.*възраст|guide.*elder|help.*elder)/iu.test(low)) {
@@ -3711,6 +3732,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "share_water_traveler",
   "read_hanging_wall_scroll",
   "dust_off_mosque_threshold",
+  "pour_olive_oil_lamp",
+  "gather_harvest_figs",
+  "shelter_sapling_from_wind",
+  "kindle_courtyard_brazier",
+  "seal_trust_amanah_chest",
+  "clear_desert_waymarker",
   "open_mashrabiya_shutter",
   "pour_zamzam_cup",
   "unfasten_travel_cloak",
@@ -4249,6 +4276,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "rosette_twelve_star_bloom",
     "crescent_horizon_rise",
     "twin_scroll_unroll_wipe",
+    "olive_oil_gold_wash",
+    "lantern_radial_iris_bloom",
+    "mihrab_triple_veil_part",
     "dissolve",
     "whip_slide",
   ];

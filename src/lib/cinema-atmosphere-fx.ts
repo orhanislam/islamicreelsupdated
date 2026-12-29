@@ -648,7 +648,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "prism_light_curtain_part" ||
     t === "rosette_twelve_star_bloom" ||
     t === "crescent_horizon_rise" ||
-    t === "twin_scroll_unroll_wipe"
+    t === "twin_scroll_unroll_wipe" ||
+    t === "olive_oil_gold_wash" ||
+    t === "lantern_radial_iris_bloom" ||
+    t === "mihrab_triple_veil_part"
   );
 }
 
@@ -2964,6 +2967,123 @@ export function compositeExtendedCinemaTransition(params: {
       dustG.addColorStop(1, "rgba(243, 209, 121, 0)");
       ctx.fillStyle = dustG;
       ctx.fillRect(0, frontY - dustBand, W, dustBand * 2);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "olive_oil_gold_wash") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const waveAmp = H * 0.032;
+    const frontY = -waveAmp - 2 + e * (H + waveAmp * 2 + 4);
+    if (frontY + waveAmp > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W, 0);
+      const stepX = Math.max(10, W / 24);
+      for (let x = W; x >= -stepX; x -= stepX) {
+        const cx = Math.max(0, x);
+        const ripple = Math.sin((cx / Math.max(1, W)) * Math.PI * 3.0 + t * Math.PI * 2.0) * waveAmp * smoothBell(t);
+        ctx.lineTo(cx, Math.max(0, Math.min(H, frontY + ripple)));
+      }
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+
+    const oilGlow = smoothBell(t) * 0.56;
+    if (oilGlow > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const bandH = H * 0.075;
+      const g = ctx.createLinearGradient(0, frontY - bandH, 0, frontY + bandH);
+      g.addColorStop(0, "rgba(255, 224, 130, 0)");
+      g.addColorStop(0.45, `rgba(255, 236, 174, ${(oilGlow * 0.85).toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(245, 184, 65, ${oilGlow.toFixed(3)})`);
+      g.addColorStop(1, "rgba(245, 184, 65, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, frontY - bandH, W, bandH * 2);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "lantern_radial_iris_bloom") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const maxR = Math.hypot(W * 0.5, H * 0.5) * 1.12;
+    const rad = e * maxR;
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const buildLanternPath = (radius: number) => {
+      ctx.beginPath();
+      const pts = 16;
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5;
+        const lobe = i % 2 === 0 ? 1.0 : 0.84;
+        const r = radius * lobe;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      buildLanternPath(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.65;
+    if (rimA > 0.01 && rad > 4 && rad < maxR * 0.99) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(255, 232, 156, ${rimA.toFixed(3)})`;
+      ctx.lineWidth = 10;
+      buildLanternPath(rad);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "mihrab_triple_veil_part") {
+    const e = easeInOutQuart(t);
+    drawNext();
+    const shift = e * (W * 0.56);
+    if (shift < W * 0.54) {
+      // Left & right arched sanctuary curtains parting cleanly from center
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, W * 0.5 - shift), H);
+      ctx.clip();
+      ctx.translate(-shift * 0.55, 0);
+      drawPrev();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(Math.min(W, W * 0.5 + shift), 0, Math.max(0, W * 0.5 - shift), H);
+      ctx.clip();
+      ctx.translate(shift * 0.55, 0);
+      drawPrev();
+      ctx.restore();
+    }
+    const veilGlow = smoothBell(t) * 0.58;
+    if (veilGlow > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const mg = ctx.createRadialGradient(W * 0.5, H * 0.44, 18, W * 0.5, H * 0.44, W * 0.62);
+      mg.addColorStop(0, `rgba(255, 248, 214, ${veilGlow.toFixed(3)})`);
+      mg.addColorStop(0.55, `rgba(243, 209, 121, ${(veilGlow * 0.42).toFixed(3)})`);
+      mg.addColorStop(1, "rgba(243, 209, 121, 0)");
+      ctx.fillStyle = mg;
+      ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
     return;

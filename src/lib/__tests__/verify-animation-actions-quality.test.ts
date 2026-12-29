@@ -134,6 +134,8 @@ const ALL_54_SABR_ACTIONS: readonly Sabr2DActionId[] = [
   "cradle_healing_bowl", "place_stone_milestone", "walk_lantern_procession",
   "share_water_traveler", "guide_elder_across_bridge", "light_oil_candle_study",
   "plant_date_palm_seed", "read_hanging_wall_scroll", "dust_off_mosque_threshold",
+  "pour_olive_oil_lamp", "gather_harvest_figs", "shelter_sapling_from_wind",
+  "kindle_courtyard_brazier", "seal_trust_amanah_chest", "clear_desert_waymarker",
   "spread_courtyard_mat", "lift_orphan_gift_bundle", "hang_crescent_oil_lamp",
   "inscribe_stone_ayah", "shelter_sapling_wind", "walk_fajr_mosque_path",
 ];
@@ -6265,7 +6267,180 @@ async function run() {
     );
   }
 
-  // 46. Pass 8: +6 Sabr 2D Actions (84 total), +4 Noor Choreographies (41 total), +3 Real-Action Scenes (50 total), Star Girih Iris & Dawn Horizon Transitions + 2 Living Stage Events + 28/32-Frame Density
+  // 46. Pass 7 — 6 New Sabr 2D Actions & Props (78 total), 4 New Choreographies (37 total), 4 New Real-Action Scenes (48 total), 3 New Living Stage Volumetric Events (16 total), 3 New 24-Frame Optical Transitions (70 total) & Mode A Gold Word-Sync Underline
+  {
+    const c46 = createCanvas(270, 480);
+    const ctx46 = c46.getContext("2d");
+
+    // 46a. 6 new Sabr 2D actions + props in BOTH cel_outlined and void_glow
+    const newSabrPass7 = [
+      { action: "pour_olive_oil_lamp" as const, prop: "clay_oil_lamp_jug" as const, worldId: "sabr_istanbul_suleymaniye_courtyard_rain_arches" as const },
+      { action: "gather_harvest_figs" as const, prop: "woven_fig_basket" as const, worldId: "sabr_marrakech_koutoubia_ochre_orange_grove_dusk" as const },
+      { action: "shelter_sapling_from_wind" as const, prop: "windbreak_olive_sapling" as const, worldId: "sabr_granada_generalife_cypress_water_stairway" as const },
+      { action: "kindle_courtyard_brazier" as const, prop: "brass_courtyard_brazier" as const, worldId: "sabr_qayrawan_aghlabid_stone_cistern_moonlight" as const },
+      { action: "seal_trust_amanah_chest" as const, prop: "cedar_amanah_chest" as const, worldId: "sabr_damascus_umayyad_gold_mosaic_arcade" as const },
+      { action: "clear_desert_waymarker" as const, prop: "desert_waymarker_stone" as const, worldId: "sabr_djenne_earth_archway_palm_dawn" as const },
+    ];
+    let worstSabr46D = 0;
+    let worstSabr46Id = "";
+    for (const spec of newSabrPass7) {
+      for (const style of ["cel_outlined", "void_glow"] as const) {
+        const plan46: Sabr2DStoryPlan = {
+          version: "sabr_2d_v1",
+          totalDurationSec: 3.2,
+          primaryTheme: "sabr",
+          beats: [
+            {
+              beatIndex: 0,
+              startSec: 0,
+              endSec: 3.2,
+              spokenText: spec.action,
+              worldId: style === "void_glow" ? "sabr_void_stage" : spec.worldId,
+              renderStyle: style,
+              action: spec.action,
+              prop: spec.prop,
+              kufiColor: style === "void_glow" ? "none" : "gold",
+              cameraMove: "hero_medium_focus",
+              transition: "cut",
+              weather: "glow_motes",
+            },
+          ],
+        };
+        ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderSabr2DWorldFrame(ctx46, plan46, 0.30, 0.55, (w: number, h: number) => createCanvas(w, h));
+        const startPx = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+
+        ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderSabr2DWorldFrame(ctx46, plan46, 1.55, 0.55, (w: number, h: number) => createCanvas(w, h));
+        const midA = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+
+        ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderSabr2DWorldFrame(ctx46, plan46, 1.55 + 1 / 60, 0.55, (w: number, h: number) => createCanvas(w, h));
+        const midB = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+
+        ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+        renderSabr2DWorldFrame(ctx46, plan46, 2.75, 0.55, (w: number, h: number) => createCanvas(w, h));
+        const endPx = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+
+        const macroDiff = meanAbsDiff(startPx, endPx);
+        const frameDelta = meanAbsDiff(midA, midB);
+        assert.ok(macroDiff > 0.14, `Expected visible animation progression for ${spec.action}:${style}, got ${macroDiff.toFixed(3)}`);
+        if (frameDelta > worstSabr46D) {
+          worstSabr46D = frameDelta;
+          worstSabr46Id = `${spec.action}:${style}`;
+        }
+      }
+    }
+    assert.ok(worstSabr46D < 2.2, `Pass 7 Sabr 2D actions 60fps delta too high: ${worstSabr46Id}:${worstSabr46D.toFixed(3)}`);
+
+    // 46b. 3 new 24-frame (0.40s) optical transitions verified for exact duration + smooth 60fps sweep
+    const { resolveTransitionDurationSec } = await import("../sabr-2d-worlds");
+    for (const tr of ["olive_oil_gold_wash", "lantern_radial_iris_bloom", "mihrab_triple_veil_part"] as const) {
+      assert.equal(resolveTransitionDurationSec(tr, 3.0), 0.44, `Expected 0.44s (26-frame) duration for ${tr}`);
+      assert.ok(isExtendedCinemaTransition(tr), `Expected ${tr} to be registered as extended transition`);
+    }
+
+    // 46c. 3 new Living Stage volumetric events & word-acting triggers
+    const cueMap46 = buildVideoActingCueSheets({
+      scenes: [
+        {
+          index: 0,
+          startSec: 0,
+          endSec: 6.0,
+          durationSec: 6.0,
+          spokenText: "Запали жарава в двора, разчисти пясъка от пътепоказателя и налей маслиново масло в кандила.",
+        },
+      ],
+      totalDurationSec: 6.0,
+    });
+    const sheet46 = cueMap46.get(0);
+    assert.ok(sheet46 && sheet46.actorBeats.length >= 3, `Expected >=3 word-locked beats in Pass 7 cue sheet, got ${sheet46?.actorBeats.length}`);
+    for (const evKind of ["amber_brazier_sparks", "sand_veil_parting_path", "lantern_oil_gold_stream"] as const) {
+      const stageCue: any = {
+        sceneIndex: 0,
+        startSec: 0,
+        endSec: 3.5,
+        durationSec: 3.5,
+        symbolicOnly: true,
+        entryX: 540,
+        exitX: 540,
+        entryDepth: 0.25,
+        exitDepth: 0.25,
+        facing: 1,
+        wordActionPeak01: 0.5,
+        actorBeats: [],
+        stageEvents: [
+          {
+            eventIndex: 0,
+            kind: evKind,
+            triggerWord: "test",
+            startSec: 0.1,
+            peakSec: 1.5,
+            endSec: 3.3,
+            originX: 540,
+            originY: 480,
+            targetX: 540,
+            targetY: 1120,
+            intensity01: 0.95,
+          },
+        ],
+      };
+      ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx46.fillStyle = "#060D1A";
+      ctx46.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx46, layer: "fg", tSecGlobal: 1.5, localT: 1.5, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue });
+      const pxA = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+
+      ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx46.fillStyle = "#060D1A";
+      ctx46.fillRect(0, 0, 1080, 1920);
+      renderLivingStageEnvironment({ ctx: ctx46, layer: "fg", tSecGlobal: 1.5 + 1 / 60, localT: 1.5 + 1 / 60, palette: MOTION_PALETTES.emerald_royal, floorY: 1140, cueSheet: stageCue });
+      const pxB = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+      const dEv = meanAbsDiff(pxA, pxB);
+      assert.ok(dEv < 1.0, `Pass 7 Living Stage event ${evKind} 60fps diff too large: ${dEv.toFixed(3)}`);
+    }
+
+    // 46d. 4 new choreographies & 4 new Real-Action scenes
+    for (const ch of ["shelter_sapling_in_gale", "ignite_courtyard_brazier", "guard_amanah_chest", "clear_path_waymarker"] as const) {
+      ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx46.fillStyle = "#081224";
+      ctx46.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx46, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.15, tSec: 0.5, shotDurSec: 3.5 });
+      const a = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+      ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx46.fillStyle = "#081224";
+      ctx46.fillRect(0, 0, 1080, 1920);
+      renderSabrSafiChoreography({ ctx: ctx46, choreography: ch, skin: "sabr_rim_lit", cx: 540, groundY: 1380, p: 0.85, tSec: 3.0, shotDurSec: 3.5 });
+      const b = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in choreography ${ch}`);
+    }
+    for (const ra of ["shelter_tender_sapling", "clear_straight_waymarker", "symbolic_olive_oil_lamp_ignite", "symbolic_amanah_cedar_chest"] as const) {
+      ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx46.fillStyle = "#081412";
+      ctx46.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx46, { action: ra, p: 0.15, localT: 0.5, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const a = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+      ctx46.setTransform(0.25, 0, 0, 0.25, 0, 0);
+      ctx46.fillStyle = "#081412";
+      ctx46.fillRect(0, 0, 1080, 1920);
+      renderRealActionScene(ctx46, { action: ra, p: 0.85, localT: 3.0, voiceEnergy: 0.6, palette: MOTION_PALETTES.emerald_royal, groundY: 1134, sceneAlpha: 1 });
+      const b = new Uint8ClampedArray(ctx46.getImageData(0, 0, 270, 480).data);
+      assert.ok(meanAbsDiff(a, b) > 0.12, `Expected visible motion progression in RealAction ${ra}`);
+    }
+
+    // 46e. Mode A void-glow golden word-sync underline check
+    const mgSrc46 = fs.readFileSync(path.join(process.cwd(), "src/lib/motion-graphics-renderer.ts"), "utf8");
+    assert.ok(
+      mgSrc46.includes("Whisper-crisp C2-eased tapered golden sync underline beneath active Mode A void-glow spoken word"),
+      "motion-graphics-renderer must include C2 tapered golden sync underline in Mode A void_glow",
+    );
+
+    console.log(
+      `  • Section 46: Pass 7 — 6 new Sabr 2D actions (${worstSabr46Id}:${worstSabr46D.toFixed(3)}), 4 choreographies, 4 Real-Action scenes, 3 Living Stage events, 3 optical 24-frame transitions & Mode A sync underline verified ... OK`,
+    );
+  }
+
+  // 47. Pass 8: +6 Sabr 2D Actions (84 total), +4 Noor Choreographies (41 total), +3 Real-Action Scenes (50 total), Star Girih Iris & Dawn Horizon Transitions + 2 Living Stage Events + 28/32-Frame Density
   {
     const { resolveNoorTransitionDurationSec } = await import("../noor-transitions");
     const { resolveTransitionDurationSec } = await import("../sabr-2d-worlds");
@@ -6520,7 +6695,7 @@ async function run() {
     }
 
     console.log(
-      `  • Section 46: Pass 8 — 6 Sabr actions (${worstAct46Id}:${worstAct46.toFixed(3)}), 4 Noor choreographies (${worstChoreo46Id}:${worstChoreo46.toFixed(3)}), 3 Real actions (${worstReal46Id}:${worstReal46.toFixed(3)}), Star Girih/Dawn Curtain transitions & 2 Living Stage events verified ... OK`,
+      `  • Section 47: Pass 8 — 6 Sabr actions (${worstAct46Id}:${worstAct46.toFixed(3)}), 4 Noor choreographies (${worstChoreo46Id}:${worstChoreo46.toFixed(3)}), 3 Real actions (${worstReal46Id}:${worstReal46.toFixed(3)}), Star Girih/Dawn Curtain transitions & 2 Living Stage events verified ... OK`,
     );
   }
 

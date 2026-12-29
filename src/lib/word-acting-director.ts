@@ -31,7 +31,10 @@ export type ActorBeatKind =
   | "carry_heavy_burden"
   | "pour_water_wudu"
   | "plant_seed_kneel"
-  | "offer_lantern_light";
+  | "offer_lantern_light"
+  | "kindle_warmth"
+  | "clear_waymarker"
+  | "pour_oil_lamp";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -48,7 +51,10 @@ export type StageEventKind =
   | "olive_blossom_bloom"
   | "celestial_crescent_halo"
   | "mihrab_gold_caustics"
-  | "starfield_sakina_drift";
+  | "starfield_sakina_drift"
+  | "amber_brazier_sparks"
+  | "sand_veil_parting_path"
+  | "lantern_oil_gold_stream";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -241,6 +247,24 @@ const ACTING_RULES: VerbActingRule[] = [
     priority: 9,
   },
   {
+    re: /^(жарав|мангал|огнищ|топлин|искр)/iu,
+    actorKind: "kindle_warmth",
+    stageKind: "amber_brazier_sparks",
+    priority: 10,
+  },
+  {
+    re: /^(пясък|пътепоказат|разчист|прахът)/iu,
+    actorKind: "clear_waymarker",
+    stageKind: "sand_veil_parting_path",
+    priority: 10,
+  },
+  {
+    re: /^(кандил|маслинов|масло|светилник)/iu,
+    actorKind: "pour_oil_lamp",
+    stageKind: "lantern_oil_gold_stream",
+    priority: 10,
+  },
+  {
     re: /^(небе|облац|звезд|вселен|горе|възвиш)/iu,
     actorKind: "gaze_sky",
     stageKind: "celestial_crescent_halo",
@@ -377,6 +401,33 @@ function computeTargetsForBeat(
         ikHandTarget: {
           x: actorX + facing * 88,
           y: shoulderY - 34,
+          hand: "right",
+        },
+      };
+    case "kindle_warmth":
+      return {
+        gazeTarget: { x: actorX + facing * 92, y: approxGroundY - 56 },
+        ikHandTarget: {
+          x: actorX + facing * 78,
+          y: shoulderY + 26,
+          hand: "both",
+        },
+      };
+    case "clear_waymarker":
+      return {
+        gazeTarget: { x: actorX + facing * 86, y: approxGroundY - 34 },
+        ikHandTarget: {
+          x: actorX + facing * 80,
+          y: approxGroundY - 44,
+          hand: "right",
+        },
+      };
+    case "pour_oil_lamp":
+      return {
+        gazeTarget: { x: actorX + facing * 96, y: shoulderY - 18 },
+        ikHandTarget: {
+          x: actorX + facing * 84,
+          y: shoulderY - 12,
           hand: "right",
         },
       };

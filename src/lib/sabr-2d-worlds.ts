@@ -204,6 +204,12 @@ export function resolveTransitionDurationSec(
     transition === "prism_light_curtain_part"
   ) {
     base = 0.46; // 28 intermediate frames @ 60fps for rich ornamental iris/scroll bloom
+  } else if (
+    transition === "olive_oil_gold_wash" ||
+    transition === "lantern_radial_iris_bloom" ||
+    transition === "mihrab_triple_veil_part"
+  ) {
+    base = 0.44; // 26 intermediate frames @ 60fps for ultra-silky optical light-veil transitions
   } else if (transition === "dip_black") {
     base = 0.38; // 23 intermediate frames @ 60fps, exact velvet iris midpoint at 0.19s
   } else if (transition === "whip_slide") {
