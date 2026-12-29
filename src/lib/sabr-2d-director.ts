@@ -665,7 +665,7 @@ function buildBeatsFromWordTimings(
       curWords.length >= 4 &&
       remaining >= 3 &&
       BG_CONJUNCTION_RE.test(next.word);
-    const maxBeatBreak = Boolean(next) && durSoFar >= 3.15 && curWords.length >= 3 && remaining >= 2;
+    const maxBeatBreak = Boolean(next) && durSoFar >= 2.95 && curWords.length >= 3 && remaining >= 2;
 
     if (!next || endsSentence || isShortPunchSentence || strongPause || commaBreak || conjBreak || maxBeatBreak) {
       const endSec = next ? Math.max(curStart + 0.35, next.startSec) : safeTotal;
@@ -737,12 +737,12 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
     }
   }
 
-  const targetCount = clamp(Math.round(safeTotal / 2.25), 4, 36);
+  const targetCount = clamp(Math.round(safeTotal / 2.10), 4, 40);
 
-  // If fewer clauses than min 4 (or longer than 3.15s each), split longest clauses for richer visual frame density
+  // If fewer clauses than min 4 (or longer than 2.95s each), split longest clauses for richer visual frame density
   while (
-    clauses.length < 36 &&
-    (clauses.length < 4 || (clauses.length < targetCount && safeTotal / clauses.length > 3.15))
+    clauses.length < 40 &&
+    (clauses.length < 4 || (clauses.length < targetCount && safeTotal / clauses.length > 2.95))
   ) {
     let longestIdx = 0;
     let longestWords = 0;
@@ -789,9 +789,9 @@ function buildBeatsFromScriptText(scriptText: string, totalDurationSec: number):
 function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSlice[] {
   const slices = input.map((s) => ({ ...s }));
 
-  // 1. Split overly long beats (> 3.15s) if under max 36 beats for denser, tighter visual cadence
+  // 1. Split overly long beats (> 2.95s) if under max 40 beats for denser, tighter visual cadence
   let guard = 0;
-  while (slices.length < 36 && guard++ < 36) {
+  while (slices.length < 40 && guard++ < 40) {
     let longestIdx = -1;
     let longestDur = 0;
     for (let i = 0; i < slices.length; i++) {
@@ -801,8 +801,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         longestIdx = i;
       }
     }
-    if (longestIdx === -1 || (longestDur <= 3.15 && slices.length >= 4)) break;
-    if (longestDur < 1.55) break;
+    if (longestIdx === -1 || (longestDur <= 2.95 && slices.length >= 4)) break;
+    if (longestDur < 1.50) break;
 
     const target = slices[longestIdx];
     const words = target.text.split(/\s+/).filter(Boolean);
@@ -845,7 +845,7 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
     }
   }
 
-  // 2. Merge ultra-short beats (< 1.50s) or exceed max 36 beats (preserve >= 4 beats)
+  // 2. Merge ultra-short beats (< 1.45s) or exceed max 40 beats (preserve >= 4 beats)
   while (slices.length > 4) {
     let shortestIdx = -1;
     let shortestDur = Infinity;
@@ -856,8 +856,8 @@ function balanceBeatSlices(input: RawBeatSlice[], safeTotal: number): RawBeatSli
         shortestIdx = i;
       }
     }
-    const needTrim = slices.length > 36;
-    const isTooShort = shortestDur < 1.50;
+    const needTrim = slices.length > 40;
+    const isTooShort = shortestDur < 1.45;
     if (!needTrim && !isTooShort) break;
     if (shortestIdx === -1) break;
 
@@ -1541,6 +1541,10 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_mosque_courtyard: [
     { action: "salah_ruku_sujood", prop: "prayer_mat" },
+    { action: "unfold_clean_sajjadah_arch", prop: "mihrab_prayer_sajjadah" },
+    { action: "pour_rainwater_stone_trough", prop: "stone_water_trough" },
+    { action: "mend_courtyard_arch_stone", prop: "carved_keystone_block" },
+    { action: "sweep_fallen_leaves_path", prop: "palm_frond_sweeper" },
     { action: "make_wudu_shadirvan", prop: "wudu_basin" },
     { action: "walk_courtyard_brisk", prop: "none" },
     { action: "step_across_threshold", prop: "brass_arch_key" },
@@ -1569,6 +1573,8 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_night_room: [
     { action: "read_mushaf", prop: "mushaf" },
+    { action: "open_knowledge_book_chest", prop: "cedar_manuscript_chest" },
+    { action: "unfold_clean_sajjadah_arch", prop: "mihrab_prayer_sajjadah" },
     { action: "open_mashrabiya_shutter", prop: "mashrabiya_shutter_frame" },
     { action: "roll_out_scroll_map", prop: "brass_scroll_table" },
     { action: "cradle_healing_bowl", prop: "copper_herbal_bowl" },
@@ -1594,6 +1600,9 @@ const WORLD_ACTION_ROSTER: Record<
   sabr_mountain_ascent: [
     { action: "climb_burden", prop: "burden_stone" },
     { action: "set_down_burden_relief", prop: "burden_stone" },
+    { action: "tend_pomegranate_orchard_branch", prop: "pomegranate_bough_trellis" },
+    { action: "mend_courtyard_arch_stone", prop: "carved_keystone_block" },
+    { action: "sweep_fallen_leaves_path", prop: "palm_frond_sweeper" },
     { action: "place_stone_milestone", prop: "carved_waystone_pillar" },
     { action: "shelter_sapling_wind", prop: "stone_sapling_guard" },
     { action: "trim_olive_branch", prop: "olive_pruning_branch" },
@@ -1607,6 +1616,7 @@ const WORLD_ACTION_ROSTER: Record<
   ],
   sabr_desert_lantern: [
     { action: "lantern_walk", prop: "lantern" },
+    { action: "pour_rainwater_stone_trough", prop: "stone_water_trough" },
     { action: "walk_lantern_procession", prop: "swinging_brass_fanous" },
     { action: "walk_fajr_mosque_path", prop: "dawn_brass_lantern" },
     { action: "raise_crescent_beacon", prop: "crescent_lantern_staff" },
@@ -2598,6 +2608,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_cairo_ibn_tulun_spiral_minaret_courtyard: [
+    { action: "mend_courtyard_arch_stone", prop: "carved_keystone_block" },
     { action: "guide_elder_across_bridge", prop: "elder_companion_cane" },
     { action: "seal_trust_amanah_chest", prop: "cedar_amanah_chest" },
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
@@ -2607,6 +2618,7 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_djenne_earth_archway_palm_dawn: [
+    { action: "sweep_fallen_leaves_path", prop: "palm_frond_sweeper" },
     { action: "plant_date_palm_seed", prop: "date_palm_sprout_bed" },
     { action: "clear_desert_waymarker", prop: "desert_waymarker_stone" },
     { action: "tie_travel_satchel", prop: "leather_travel_satchel" },
@@ -2616,6 +2628,8 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "stand_humble", prop: "none" },
   ],
   sabr_damascus_umayyad_gold_mosaic_arcade: [
+    { action: "open_knowledge_book_chest", prop: "cedar_manuscript_chest" },
+    { action: "unfold_clean_sajjadah_arch", prop: "mihrab_prayer_sajjadah" },
     { action: "read_hanging_wall_scroll", prop: "hanging_arch_scroll" },
     { action: "seal_trust_amanah_chest", prop: "cedar_amanah_chest" },
     { action: "fold_clean_garment", prop: "folded_linen_thobe" },
@@ -2625,6 +2639,8 @@ const WORLD_ACTION_ROSTER: Record<
     { action: "dua_raised", prop: "none" },
   ],
   sabr_shumen_tombul_blue_tile_courtyard_spring: [
+    { action: "pour_rainwater_stone_trough", prop: "stone_water_trough" },
+    { action: "tend_pomegranate_orchard_branch", prop: "pomegranate_bough_trellis" },
     { action: "share_water_traveler", prop: "traveler_water_flask" },
     { action: "gather_harvest_figs", prop: "woven_fig_basket" },
     { action: "water_olive_sapling", prop: "brass_watering_can" },
@@ -2789,6 +2805,18 @@ function pickActionAndProp(
     semanticCandidate = { action: "seal_trust_amanah_chest", prop: "cedar_amanah_chest" };
   } else if (/(пътепоказат|камък.*път|изчист.*пясък|clear.*waymarker|desert.*milestone)/iu.test(low)) {
     semanticCandidate = { action: "clear_desert_waymarker", prop: "desert_waymarker_stone" };
+  } else if (/(ключов.*камък|гради.*арк|зид.*двор|основа.*умм|keystone.*block|mend.*arch)/iu.test(low)) {
+    semanticCandidate = { action: "mend_courtyard_arch_stone", prop: "carved_keystone_block" };
+  } else if (/(корито.*вод|напояв.*жажд|дъждовн.*вод|water.*trough|pour.*rainwater)/iu.test(low)) {
+    semanticCandidate = { action: "pour_rainwater_stone_trough", prop: "stone_water_trough" };
+  } else if (/(разстил.*килимч|саджад|постел.*намаз|unfold.*sajjadah|prayer.*rug.*arch)/iu.test(low)) {
+    semanticCandidate = { action: "unfold_clean_sajjadah_arch", prop: "mihrab_prayer_sajjadah" };
+  } else if (/(сандък.*знан|ръкопис.*книг|съкровищ.*илм|knowledge.*chest|manuscript.*chest)/iu.test(low)) {
+    semanticCandidate = { action: "open_knowledge_book_chest", prop: "cedar_manuscript_chest" };
+  } else if (/(нар.*клон|овощ.*нар|плод.*градин|pomegranate.*branch|orchard.*trellis)/iu.test(low)) {
+    semanticCandidate = { action: "tend_pomegranate_orchard_branch", prop: "pomegranate_bough_trellis" };
+  } else if (/(премахн.*препятств|помет.*лист|чиста.*пътек|sweep.*leaves|clear.*harm)/iu.test(low)) {
+    semanticCandidate = { action: "sweep_fallen_leaves_path", prop: "palm_frond_sweeper" };
   } else if (/(напои.*пътник|вода.*жад|подай.*вода|share.*water.*traveler|water.*thirsty)/iu.test(low)) {
     semanticCandidate = { action: "share_water_traveler", prop: "traveler_water_flask" };
   } else if (/(преведе.*възраст|подкрепи.*старец|уважен.*възраст|guide.*elder|help.*elder)/iu.test(low)) {
@@ -3738,6 +3766,12 @@ const MEDIUM_INTERACTION_ACTIONS_SET: ReadonlySet<string> = new Set([
   "kindle_courtyard_brazier",
   "seal_trust_amanah_chest",
   "clear_desert_waymarker",
+  "mend_courtyard_arch_stone",
+  "pour_rainwater_stone_trough",
+  "unfold_clean_sajjadah_arch",
+  "open_knowledge_book_chest",
+  "tend_pomegranate_orchard_branch",
+  "sweep_fallen_leaves_path",
   "open_mashrabiya_shutter",
   "pour_zamzam_cup",
   "unfasten_travel_cloak",
@@ -4279,6 +4313,9 @@ export function buildSabr2DStoryPlan(params: BuildSabr2DStoryPlanParams): Sabr2D
     "olive_oil_gold_wash",
     "lantern_radial_iris_bloom",
     "mihrab_triple_veil_part",
+    "andalusian_star_filigree_iris",
+    "celestial_crescent_veil_sweep",
+    "courtyard_arch_column_part",
     "dissolve",
     "whip_slide",
   ];

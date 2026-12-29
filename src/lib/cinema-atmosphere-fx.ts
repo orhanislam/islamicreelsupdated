@@ -651,7 +651,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "twin_scroll_unroll_wipe" ||
     t === "olive_oil_gold_wash" ||
     t === "lantern_radial_iris_bloom" ||
-    t === "mihrab_triple_veil_part"
+    t === "mihrab_triple_veil_part" ||
+    t === "andalusian_star_filigree_iris" ||
+    t === "celestial_crescent_veil_sweep" ||
+    t === "courtyard_arch_column_part"
   );
 }
 
@@ -3084,6 +3087,120 @@ export function compositeExtendedCinemaTransition(params: {
       mg.addColorStop(1, "rgba(243, 209, 121, 0)");
       ctx.fillStyle = mg;
       ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "andalusian_star_filigree_iris") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.5, H * 0.52) * 1.18;
+    const rad = e * maxR;
+    const traceStar = (radius: number) => {
+      ctx.beginPath();
+      const pts = 24;
+      for (let i = 0; i <= pts; i++) {
+        const a = (i / pts) * Math.PI * 2 - Math.PI * 0.5 + (1 - e) * 0.28;
+        const lobe = i % 2 === 0 ? 1.0 : 0.80;
+        const r = radius * lobe;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceStar(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.68;
+    if (rimA > 0.01 && rad > 4 && rad < maxR * 0.99) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(255, 236, 168, ${rimA.toFixed(3)})`;
+      ctx.lineWidth = 12;
+      traceStar(rad);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 252, 230, ${(rimA * 0.85).toFixed(3)})`;
+      ctx.lineWidth = 3.5;
+      traceStar(rad);
+      ctx.stroke();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "celestial_crescent_veil_sweep") {
+    const e = easeInOutCubic(t);
+    drawPrev();
+    const arcBow = W * 0.14;
+    const frontX = -arcBow - 4 + e * (W + arcBow * 2 + 8);
+    if (frontX + arcBow > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(frontX, 0);
+      ctx.quadraticCurveTo(frontX + arcBow * smoothBell(t), H * 0.5, frontX, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const veilA = smoothBell(t) * 0.56;
+    if (veilA > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const bandW = W * 0.12;
+      const g = ctx.createLinearGradient(frontX - bandW, 0, frontX + bandW, 0);
+      g.addColorStop(0, "rgba(255, 234, 162, 0)");
+      g.addColorStop(0.5, `rgba(255, 246, 206, ${veilA.toFixed(3)})`);
+      g.addColorStop(1, "rgba(255, 234, 162, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(frontX - bandW, 0, bandW * 2, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "courtyard_arch_column_part") {
+    const e = easeInOutQuart(t);
+    drawNext();
+    const shift = e * (W * 0.54);
+    if (shift < W * 0.52) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, W * 0.5 - shift), H);
+      ctx.clip();
+      ctx.translate(-shift * 0.45, 0);
+      drawPrev();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(Math.min(W, W * 0.5 + shift), 0, Math.max(0, W * 0.5 - shift), H);
+      ctx.clip();
+      ctx.translate(shift * 0.45, 0);
+      drawPrev();
+      ctx.restore();
+    }
+    const spillA = smoothBell(t) * 0.54;
+    if (spillA > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const colG = ctx.createLinearGradient(W * 0.5 - 120, 0, W * 0.5 + 120, 0);
+      colG.addColorStop(0, "rgba(255, 240, 186, 0)");
+      colG.addColorStop(0.5, `rgba(255, 248, 214, ${spillA.toFixed(3)})`);
+      colG.addColorStop(1, "rgba(255, 240, 186, 0)");
+      ctx.fillStyle = colG;
+      ctx.fillRect(W * 0.5 - 120, 0, 240, H);
       ctx.restore();
     }
     return;

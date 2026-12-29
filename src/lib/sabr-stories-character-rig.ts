@@ -94,6 +94,10 @@ export type ActorChoreographyId =
   | "ignite_courtyard_brazier"
   | "guard_amanah_chest"
   | "clear_path_waymarker"
+  | "lift_and_set_keystone"
+  | "pour_charity_water_trough"
+  | "open_scholar_chest_light"
+  | "clear_harm_from_road"
   | "light_mihrab_hanging_lamp"
   | "offer_dates_and_water"
   | "shield_sapling_from_storm"
@@ -3377,6 +3381,249 @@ export function computeChoreographySkeletons(
       break;
     }
 
+    case "lift_and_set_keystone": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 86 },
+          { p: 0.36, x: cx - 32 },
+          { p: 1.0, x: cx - 32 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const gripStone: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 24,
+        torsoLean: 0.30,
+        headTilt: 0.24,
+        lHip: 0.34,
+        lKnee: 0.72,
+        rHip: 0.38,
+        rKnee: 0.76,
+        lShoulder: 0.44,
+        lElbow: 0.64,
+        rShoulder: 0.56,
+        rElbow: 0.62,
+      };
+      const liftChest: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4,
+        torsoLean: 0.08,
+        headTilt: -0.06,
+        lShoulder: 0.66,
+        lElbow: 0.92,
+        rShoulder: 0.78,
+        rElbow: 0.86,
+      };
+      const seatStone: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 8,
+        torsoLean: 0.16,
+        headTilt: 0.04,
+        lShoulder: 0.78,
+        lElbow: 0.54,
+        rShoulder: 0.92,
+        rElbow: 0.48,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: POSE_STAND_IDLE },
+          { p: 0.36, pose: POSE_STAND_IDLE },
+          { p: 0.52, pose: gripStone },
+          { p: 0.70, pose: liftChest },
+          { p: 0.88, pose: seatStone, hold: true },
+          { p: 1.0, pose: seatStone },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.86);
+      break;
+    }
+
+    case "pour_charity_water_trough": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 86 },
+          { p: 0.36, x: cx - 34 },
+          { p: 1.0, x: cx - 34 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const holdPitcher: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 8,
+        torsoLean: 0.14,
+        headTilt: 0.14,
+        lShoulder: 0.48,
+        lElbow: 0.82,
+        rShoulder: 0.68,
+        rElbow: 0.74,
+      };
+      const pourStream: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 14,
+        torsoLean: 0.24,
+        headTilt: 0.22,
+        lHip: 0.18,
+        lKnee: 0.36,
+        rHip: 0.22,
+        rKnee: 0.40,
+        lShoulder: 0.56,
+        lElbow: 0.76,
+        rShoulder: 0.88,
+        rElbow: 0.52,
+      };
+      const calmSettle: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.06,
+        headTilt: -0.06,
+        lShoulder: 0.34,
+        lElbow: 0.76,
+        rShoulder: 0.46,
+        rElbow: 0.72,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: POSE_STAND_IDLE },
+          { p: 0.36, pose: POSE_STAND_IDLE },
+          { p: 0.50, pose: holdPitcher },
+          { p: 0.70, pose: pourStream },
+          { p: 0.90, pose: calmSettle, hold: true },
+          { p: 1.0, pose: calmSettle },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.86);
+      break;
+    }
+
+    case "open_scholar_chest_light": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 86 },
+          { p: 0.36, x: cx - 36 },
+          { p: 1.0, x: cx - 36 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const openLid: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 24,
+        torsoLean: 0.28,
+        headTilt: 0.24,
+        lHip: 0.34,
+        lKnee: 0.72,
+        rHip: 0.38,
+        rKnee: 0.76,
+        lShoulder: 0.42,
+        lElbow: 0.66,
+        rShoulder: 0.68,
+        rElbow: 0.54,
+      };
+      const raiseBook: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 4,
+        torsoLean: -0.04,
+        headTilt: -0.14,
+        lShoulder: 0.68,
+        lElbow: 0.88,
+        rShoulder: 0.82,
+        rElbow: 0.84,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: POSE_STAND_IDLE },
+          { p: 0.36, pose: POSE_STAND_IDLE },
+          { p: 0.54, pose: openLid },
+          { p: 0.76, pose: raiseBook, hold: true },
+          { p: 1.0, pose: raiseBook },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.86);
+      break;
+    }
+
+    case "clear_harm_from_road": {
+      const loco = sampleLocomotion(
+        [
+          { p: 0.0, x: cx - 90 },
+          { p: 0.36, x: cx - 38 },
+          { p: 1.0, x: cx - 38 },
+        ],
+        p,
+        shotDurSec,
+        effScale,
+        1,
+      );
+      ax = loco.x;
+      speed01 = loco.speed01;
+      activeLoco = loco;
+      const crouchBranch: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 24,
+        torsoLean: 0.28,
+        headTilt: 0.24,
+        lHip: 0.34,
+        lKnee: 0.72,
+        rHip: 0.38,
+        rKnee: 0.76,
+        lShoulder: 0.44,
+        lElbow: 0.62,
+        rShoulder: 0.60,
+        rElbow: 0.56,
+      };
+      const moveAside: PoseRig = {
+        ...POSE_STAND_IDLE,
+        pelvisDrop: 10,
+        torsoLean: 0.16,
+        headTilt: 0.06,
+        lShoulder: 0.54,
+        lElbow: 0.68,
+        rShoulder: 0.84,
+        rElbow: 0.48,
+      };
+      const gazeClearedPath: PoseRig = {
+        ...POSE_STAND_IDLE,
+        torsoLean: 0.03,
+        headTilt: -0.14,
+        lShoulder: -0.10,
+        lElbow: 0.32,
+        rShoulder: 0.52,
+        rElbow: 0.44,
+      };
+      const base = sampleOverlapPose(
+        [
+          { p: 0.0, pose: POSE_STAND_IDLE },
+          { p: 0.36, pose: POSE_STAND_IDLE },
+          { p: 0.54, pose: crouchBranch },
+          { p: 0.72, pose: moveAside },
+          { p: 0.90, pose: gazeClearedPath, hold: true },
+          { p: 1.0, pose: gazeClearedPath },
+        ],
+        p,
+      );
+      rig = addIdleLife(blendLocomotion(base, loco), tSec, 0.86);
+      break;
+    }
+
     case "light_mihrab_hanging_lamp": {
       const loco = sampleLocomotion(
         [
@@ -5071,6 +5318,167 @@ export function renderSabrSafiChoreography(params: {
     ctx.quadraticCurveTo(mx, groundY - sandH, mx + 44, groundY);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  }
+
+  if (choreography === "lift_and_set_keystone") {
+    const px = cx + 68;
+    const set01 = smoothstep(clamp01((p - 0.56) / 0.34));
+    ctx.save();
+    // Carved limestone courtyard pier
+    const pG = ctx.createLinearGradient(px - 32, groundY - 96, px + 32, groundY);
+    pG.addColorStop(0, "#DFD2B8");
+    pG.addColorStop(1, "#8C7D64");
+    ctx.fillStyle = pG;
+    ctx.fillRect(px - 32, groundY - 96, 64, 96);
+
+    // Lifted keystone settling smoothly onto pier crown
+    const handX = inst ? (inst.sk.lHand.x + inst.sk.rHand.x) * 0.5 + 14 : cx + 32;
+    const handY = inst ? (inst.sk.lHand.y + inst.sk.rHand.y) * 0.5 : groundY - 120;
+    const kx = lerp(handX, px, set01);
+    const ky = lerp(handY, groundY - 118, set01);
+    ctx.fillStyle = "#EFE2C4";
+    ctx.strokeStyle = "#5C4B32";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(kx - 28, ky - 18);
+    ctx.lineTo(kx + 28, ky - 18);
+    ctx.lineTo(kx + 20, ky + 20);
+    ctx.lineTo(kx - 20, ky + 20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    if (set01 > 0.04) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createRadialGradient(px, groundY - 104, 4, px, groundY - 104, 78);
+      g.addColorStop(0, `rgba(255, 246, 206, ${(0.56 * set01).toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(245, 199, 107, ${(0.22 * set01).toFixed(3)})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, groundY - 104, 78, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "pour_charity_water_trough") {
+    const tx = cx + 74;
+    const pourEnv = Math.sin(clamp01((p - 0.36) / 0.48) * Math.PI);
+    const fill01 = smoothstep(clamp01((p - 0.38) / 0.46));
+    ctx.save();
+    // Carved stone courtyard trough
+    const trG = ctx.createLinearGradient(tx - 46, groundY - 54, tx + 46, groundY);
+    trG.addColorStop(0, "#D6CEC0");
+    trG.addColorStop(1, "#7B7468");
+    ctx.fillStyle = trG;
+    ctx.beginPath();
+    ctx.moveTo(tx - 46, groundY - 54);
+    ctx.lineTo(tx + 46, groundY - 54);
+    ctx.lineTo(tx + 38, groundY);
+    ctx.lineTo(tx - 38, groundY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Rising water surface
+    const wy = groundY - 22 - fill01 * 24;
+    ctx.fillStyle = "rgba(56, 189, 248, 0.84)";
+    ctx.beginPath();
+    ctx.ellipse(tx, wy, 36, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Luminous charity pouring stream + ripples
+    if (pourEnv > 0.04) {
+      const sx = inst ? inst.sk.rHand.x + 12 : cx + 30;
+      const sy = inst ? inst.sk.rHand.y - 4 : groundY - 132;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(186, 240, 255, ${(0.88 * pourEnv).toFixed(3)})`;
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo((sx + tx) * 0.5 + 8, (sy + wy) * 0.45, tx, wy);
+      ctx.stroke();
+      for (let r = 0; r < 3; r++) {
+        const rp = (((tSec * 1.85 + r * 0.333) % 1) + 1) % 1;
+        ctx.strokeStyle = `rgba(224, 249, 255, ${(Math.sin(rp * Math.PI) * pourEnv * 0.8).toFixed(3)})`;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(tx, wy, 8 + rp * 28, 2 + rp * 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  if (choreography === "open_scholar_chest_light") {
+    const bx = cx + 64;
+    const open01 = smoothstep(clamp01((p - 0.34) / 0.36));
+    const glow01 = smoothstep(clamp01((p - 0.44) / 0.42));
+    ctx.save();
+    if (glow01 > 0.03) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const rg = ctx.createRadialGradient(bx, groundY - 56, 6, bx, groundY - 110, 108);
+      rg.addColorStop(0, `rgba(255, 248, 212, ${(0.62 * glow01).toFixed(3)})`);
+      rg.addColorStop(0.55, `rgba(245, 199, 107, ${(0.24 * glow01).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(bx, groundY - 110, 108, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    // Carved cedar manuscript chest
+    ctx.fillStyle = "#7B4622";
+    ctx.strokeStyle = "#D4A138";
+    ctx.lineWidth = 2.4;
+    ctx.fillRect(bx - 38, groundY - 48, 76, 48);
+    ctx.strokeRect(bx - 38, groundY - 48, 76, 48);
+
+    // Hinged lid opening cleanly
+    ctx.save();
+    ctx.translate(bx - 38, groundY - 48);
+    ctx.rotate(-open01 * 1.15);
+    ctx.fillStyle = "#96582E";
+    ctx.fillRect(0, -14, 76, 14);
+    ctx.strokeRect(0, -14, 76, 14);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  if (choreography === "clear_harm_from_road") {
+    const clear01 = smoothstep(clamp01((p - 0.44) / 0.34));
+    const obX = lerp(cx + 46, cx + 148, clear01);
+    const obY = groundY - 12 - Math.sin(clear01 * Math.PI) * 34;
+    ctx.save();
+    // Obstacle stone/branch being lifted off the center road
+    ctx.globalAlpha = 1 - smoothstep(clamp01((clear01 - 0.72) / 0.28)) * 0.45;
+    ctx.fillStyle = "#6B6258";
+    ctx.beginPath();
+    ctx.ellipse(obX, obY, 26, 14, clear01 * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gleaming golden straight-path illumination emerging where harm was removed
+    if (clear01 > 0.12) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const roadA = smoothstep((clear01 - 0.12) / 0.65);
+      const rg = ctx.createRadialGradient(cx + 52, groundY - 6, 8, cx + 52, groundY - 6, 118);
+      rg.addColorStop(0, `rgba(255, 248, 212, ${(0.52 * roadA).toFixed(3)})`);
+      rg.addColorStop(0.6, `rgba(245, 199, 107, ${(0.20 * roadA).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.ellipse(cx + 52, groundY - 4, 118, 28, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.restore();
   }
 

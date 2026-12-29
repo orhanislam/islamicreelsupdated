@@ -903,8 +903,11 @@ async function main() {
             "olive_oil_gold_wash",
             "lantern_radial_iris_bloom",
             "mihrab_triple_veil_part",
+            "andalusian_star_filigree_iris",
+            "celestial_crescent_veil_sweep",
+            "courtyard_arch_column_part",
           ] as const
-        )[idx % 56],
+        )[idx % 59],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];

@@ -23,11 +23,13 @@ export type NoorTransitionKind =
   | "crossfade"
   | "mihrab_arch_iris"
   | "golden_veil_dissolve"
+  | "crescent_moon_iris"
+  | "andalusian_arch_curtain"
   | "star_girih_iris"
   | "dawn_horizon_curtain";
 
 /**
- * Resolves silky 28-33 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-32 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -36,8 +38,13 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "star_girih_iris" || kind === "dawn_horizon_curtain") {
-    base = 0.54; // 32-33 intermediate frames @ 60fps for majestic Rub-el-Hizb star / dawn curtain bloom
+  if (
+    kind === "crescent_moon_iris" ||
+    kind === "andalusian_arch_curtain" ||
+    kind === "star_girih_iris" ||
+    kind === "dawn_horizon_curtain"
+  ) {
+    base = 0.54; // 32 intermediate frames @ 60fps for Pass 8 celestial crescent & arch-curtain reveals
   } else if (kind === "mihrab_arch_iris" || kind === "golden_veil_dissolve") {
     base = 0.52; // 31 intermediate frames @ 60fps for majestic optical arch/veil bloom
   } else if (kind === "light_match_cut") {
@@ -107,7 +114,15 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_night_masjid_tahajjud" ||
     activeBeat.sceneId === "sabr_grand_arch_chandeliers"
   ) {
-    return "mihrab_arch_iris";
+    return activeBeat.shotIndex % 2 === 0 ? "mihrab_arch_iris" : "andalusian_arch_curtain";
+  }
+
+  if (
+    activeBeat.sceneId === "scene_starry_courtyard_dua" ||
+    activeBeat.sceneId === "scene_celestial_cosmos_ayat" ||
+    activeBeat.sceneId === "sabr_moonlight_prayer_dua"
+  ) {
+    return "crescent_moon_iris";
   }
 
   if (
@@ -117,21 +132,16 @@ export function pickTransitionKind(
     return "dawn_horizon_curtain";
   }
 
-  if (
-    activeBeat.sceneId === "scene_reading_book_sanctuary" ||
-    activeBeat.sceneId === "scene_starry_courtyard_dua"
-  ) {
+  if (activeBeat.sceneId === "scene_reading_book_sanctuary") {
     return "star_girih_iris";
   }
 
   if (prevBeat.visualFamily === activeBeat.visualFamily) {
-    return activeBeat.shotIndex % 4 === 0
-      ? "star_girih_iris"
-      : activeBeat.shotIndex % 3 === 0
-        ? "golden_veil_dissolve"
-        : activeBeat.shotIndex % 2 === 0
-          ? "push_pan"
-          : "light_wipe";
+    return activeBeat.shotIndex % 3 === 0
+      ? "golden_veil_dissolve"
+      : activeBeat.shotIndex % 2 === 0
+        ? "push_pan"
+        : "light_wipe";
   }
 
   const dx = activeBeat.lightSource.x01 - prevBeat.lightSource.x01;
@@ -140,11 +150,7 @@ export function pickTransitionKind(
     return "light_match_cut";
   }
 
-  return activeBeat.shotIndex % 5 === 0
-    ? "dawn_horizon_curtain"
-    : activeBeat.shotIndex % 4 === 0
-      ? "mihrab_arch_iris"
-      : "light_wipe";
+  return activeBeat.shotIndex % 4 === 0 ? "mihrab_arch_iris" : "light_wipe";
 }
 
 function smootherstep01(v: number): number {
@@ -640,6 +646,117 @@ export function renderShotTransition(params: {
       vg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = vg;
       ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "crescent_moon_iris") {
+    const pulse = smoothBell(u);
+    const irisEase = 0.5 - 0.5 * Math.cos(u * Math.PI);
+    const cx = W * 0.5;
+    const cy = H * 0.44;
+    const maxR = Math.hypot(W * 0.5, H * 0.62) * 1.15;
+    const rad = irisEase * maxR;
+
+    if (rad > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+
+      // 5-pass feathered outer crescent lumen ring
+      for (let rp = 1; rp <= 5; rp++) {
+        const frac = rp / 5;
+        const ringAlpha = smootherstep01(1 - frac) * 0.30 * pulse;
+        if (ringAlpha < 0.005) continue;
+        ctx.save();
+        ctx.globalAlpha = ringAlpha;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad + frac * 68, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+
+      if (pulse > 0.004) {
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        ctx.strokeStyle = hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.62);
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, -Math.PI * 0.78, Math.PI * 0.28);
+        ctx.stroke();
+        ctx.strokeStyle = hexAlpha("#FFFBF0", pulse * 0.48);
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "andalusian_arch_curtain") {
+    const pulse = smoothBell(u);
+    const openEase = 0.5 - 0.5 * Math.cos(u * Math.PI);
+    const halfGap = openEase * (W * 0.58);
+
+    if (halfGap > 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(W * 0.5 - halfGap, 0, halfGap * 2, H);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+
+      // 8-band feathered vertical curtain seam dissolve on left & right edges
+      const featherW = 54;
+      const bands = 8;
+      for (let b = 0; b < bands; b++) {
+        const frac = (b + 0.5) / bands;
+        const a = smootherstep01(1 - frac) * 0.42 * pulse;
+        if (a < 0.005) continue;
+        const bw = featherW / bands + 0.8;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.rect(W * 0.5 - halfGap - (b + 1) * (featherW / bands), 0, bw, H);
+        ctx.rect(W * 0.5 + halfGap + b * (featherW / bands), 0, bw, H);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const cg = ctx.createRadialGradient(W * 0.5, H * 0.46, 20, W * 0.5, H * 0.46, W * 0.62);
+      cg.addColorStop(0, hexAlpha("#FFF8DC", pulse * 0.34));
+      cg.addColorStop(0.55, hexAlpha(activeBeat.palette.accentWarm || "#F8DF9C", pulse * 0.16));
+      cg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = cg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
       ctx.restore();
     }
     return;

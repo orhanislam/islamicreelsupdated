@@ -54,6 +54,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "ignite_courtyard_brazier",
   "guard_amanah_chest",
   "clear_path_waymarker",
+  "lift_and_set_keystone",
+  "pour_charity_water_trough",
+  "open_scholar_chest_light",
+  "clear_harm_from_road",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

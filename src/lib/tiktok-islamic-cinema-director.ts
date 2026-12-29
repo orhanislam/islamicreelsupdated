@@ -1681,7 +1681,7 @@ function splitScenesIntoClauseBeats(
   for (const sc of scenes) {
     const dur = Math.max(0.8, sc.endSec - sc.startSec);
     const text = String(sc.spokenText || "").replace(/\s+/g, " ").trim();
-    if (dur <= 3.8 || text.length < 36) {
+    if (dur <= 3.6 || text.length < 34) {
       out.push({
         parentSceneIndex: sc.index,
         startSec: sc.startSec,
@@ -1700,9 +1700,9 @@ function splitScenesIntoClauseBeats(
       .filter(Boolean);
 
     const targetBeatCount =
-      dur > 4.2
+      dur > 4.0
         ? Math.max(2, Math.min(8, Math.round(dur / 2.1)))
-        : Math.max(1, Math.min(4, Math.round(dur / 3.4)));
+        : Math.max(1, Math.min(4, Math.round(dur / 3.2)));
     if (rawParts.length <= 1 || targetBeatCount <= 1) {
       out.push({
         parentSceneIndex: sc.index,
@@ -1908,36 +1908,34 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                 ? /(пази.*фиданк|буря.*дърв|закрил.*вятър)/iu.test(cl.text)
                   ? "shield_sapling_from_storm"
                   : /(засад|фиданк|маслин|дърв.*раст|полей)/iu.test(cl.text)
-                    ? "plant_olive_nurture"
-                    : "catch_falling_leaves"
+                  ? "plant_olive_nurture"
+                  : "catch_falling_leaves"
                 : matched.sceneId === "scene_mizan_scales_judgment"
                   ? "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
                     ? /(кандил|михраб.*ламп|запали.*ламп|окач.*светилник)/iu.test(cl.text)
                       ? "light_mihrab_hanging_lamp"
                       : /(намаз|киям|постелк|молитв|застан.*пред)/iu.test(cl.text)
-                        ? "step_onto_prayer_mat_qiyam"
-                        : "walk_across"
+                      ? "step_onto_prayer_mat_qiyam"
+                      : "walk_across"
                     : matched.sceneId === "scene_starry_courtyard_dua"
                       ? /(прозор|капак|машраби|зора|изгрев)/iu.test(cl.text)
                         ? "open_lattice_to_dawn"
                         : "kneel_dua_to_sujood"
                       : matched.sceneId === "scene_lantern_dark_corridor"
-                        ? /(кандил|михраб.*ламп|окач)/iu.test(cl.text)
-                          ? "light_mihrab_hanging_lamp"
-                          : /(ключ|отключ|праг|порта.*светлин)/iu.test(cl.text)
-                            ? "walk_and_unlock_arch"
-                            : "carry_lantern_walk"
+                        ? /(ключ|отключ|праг|порта.*светлин)/iu.test(cl.text)
+                          ? "walk_and_unlock_arch"
+                          : "carry_lantern_walk"
                         : matched.sceneId === "scene_warm_home_hearth_mercy"
                           ? /(фурм|ифтар|почерп|вода.*фурм|гост)/iu.test(cl.text)
                             ? "offer_dates_and_water"
                             : /(ибрик|замзам|налива|гостоприем|чаш.*вода|чай)/iu.test(cl.text)
-                              ? "pour_hospitality_ewer"
-                              : /(брат|помогн.*товар|облекч.*тежест|подкреп|заедно)/iu.test(cl.text)
-                                ? "two_brothers_lift_burden"
-                                : /(садака|милостиня|дари|дарени|щедрост|помощ|подад)/iu.test(cl.text)
-                                  ? "offer_sadaqah_generosity"
-                                  : "sit_by_hearth"
+                            ? "pour_hospitality_ewer"
+                            : /(брат|помогн.*товар|облекч.*тежест|подкреп|заедно)/iu.test(cl.text)
+                              ? "two_brothers_lift_burden"
+                              : /(садака|милостиня|дари|дарени|щедрост|помощ|подад)/iu.test(cl.text)
+                                ? "offer_sadaqah_generosity"
+                                : "sit_by_hearth"
                           : matched.sceneId === "scene_compass_crossroads_path"
                             ? "turn_at_crossroads"
                             : matched.sceneId === "scene_sanctuary_doors_opening"
