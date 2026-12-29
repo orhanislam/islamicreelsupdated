@@ -1076,6 +1076,23 @@ export const Flat2DSilhouettePerson: React.FC<Flat2DSilhouettePersonProps> = ({
             </g>
           );
         })()}
+
+        {/* Pass 17: C∞ warm brotherhood floor-bounce halo during reconcile_two_brothers & read_open_quran */}
+        {(realAction === "reconcile_two_brothers" || realAction === "read_open_quran") && (() => {
+          const haloU = easeInOut(clamp01((p - 0.28) / 0.46));
+          const breathGlow = 0.78 + 0.22 * Math.sin(tSec * 2.2);
+          const hx = realAction === "reconcile_two_brothers" ? cx : curX + curFacing * 150;
+          return haloU > 0.01 ? (
+            <ellipse
+              cx={hx}
+              cy={groundY + 2}
+              rx={95 + haloU * 75}
+              ry={16 + haloU * 14}
+              fill={rim}
+              opacity={haloU * breathGlow * 0.22}
+            />
+          ) : null;
+        })()}
       </svg>
     </AbsoluteFill>
   );

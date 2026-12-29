@@ -3177,6 +3177,9 @@ export function composeUniqueNurPazarEpisode(params: {
     "mihrab_brass_filigree_iris",
     "pool_ripple_concentric_dissolve",
     "compass_arc_geometric_wipe",
+    "mashrabiya_sunbeam_prism_wipe",
+    "sabil_water_veil_ripple_iris",
+    "kufic_scroll_gold_unfurl_curtain",
     "dissolve",
   ];
 

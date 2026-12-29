@@ -1895,7 +1895,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
       ? "none"
       : rule.actorChoreography ||
         (matched.sceneId === "scene_reading_book_sanctuary"
-          ? /(брат|заедно.*коран|споделя.*коран|учат.*заедно)/iu.test(cl.text)
+          ? /(куфич.*свитък|свитък.*катедр|разгъва.*куфич)/iu.test(cl.text)
+            ? "unroll_kufic_manuscript_desk"
+            : /(брат|заедно.*коран|споделя.*коран|учат.*заедно)/iu.test(cl.text)
             ? "two_brothers_share_mushaf"
             : /(кодекс|ръкопис.*подред|подред.*книг|пергамент.*маса)/iu.test(cl.text)
               ? "arrange_scholar_codices_desk"
@@ -1937,7 +1939,11 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                       ? "guard_amanah_chest"
                       : "place_deed_on_mizan"
                   : matched.sceneId === "scene_night_masjid_tahajjud"
-                    ? /(разстел.*саф|саф.*килим|килим.*редиц)/iu.test(cl.text)
+                    ? /(резбова.*кедър|кедр.*машраби|резб.*решетк)/iu.test(cl.text)
+                      ? "carve_cedar_lattice_arch"
+                      : /(налив.*маслин.*кандил|медн.*кана.*масл|масл.*светилник)/iu.test(cl.text)
+                        ? "fill_sanctuary_oil_cruet"
+                        : /(разстел.*саф|саф.*килим|килим.*редиц)/iu.test(cl.text)
                       ? "unroll_mosque_saff_runner"
                       : /(полир.*кандил|блъска.*кандил|михраб.*ламп)/iu.test(cl.text)
                         ? "polish_mihrab_brass_qandil"
@@ -1989,7 +1995,9 @@ export function buildTikTokCinemaPlanDeterministic(params: {
                                     ? "walk_and_unlock_arch"
                                     : "carry_lantern_walk"
                         : matched.sceneId === "scene_warm_home_hearth_mercy"
-                          ? /(сподел.*хляб|топъл\s+хляб|подай.*хляб|двама.*хляб)/iu.test(cl.text)
+                          ? /(сабил|кожен.*мях|мях.*вода)/iu.test(cl.text)
+                            ? "hang_sabil_water_skin"
+                            : /(сподел.*хляб|топъл\s+хляб|подай.*хляб|двама.*хляб)/iu.test(cl.text)
                             ? "two_brothers_share_warm_bread"
                             : /(цистерн|дъждовн.*ведро|макар.*ведро)/iu.test(cl.text)
                               ? "hoist_cistern_water_bucket"

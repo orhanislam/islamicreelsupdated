@@ -158,11 +158,11 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 position: "absolute",
                 top: 12,
                 left: 14,
-                width: 22,
-                height: 22,
-                borderTop: `2.5px solid ${palette.accent}`,
-                borderLeft: `2.5px solid ${palette.accent}`,
-                borderTopLeftRadius: 8,
+                width: 20,
+                height: 20,
+                borderTop: `2.2px solid ${palette.accent}`,
+                borderLeft: `2.2px solid ${palette.accent}`,
+                borderTopLeftRadius: 7,
                 opacity: 0.72,
                 pointerEvents: "none",
               }}
@@ -173,11 +173,11 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                 position: "absolute",
                 bottom: 12,
                 right: 14,
-                width: 22,
-                height: 22,
-                borderBottom: `2.5px solid ${palette.accent}`,
-                borderRight: `2.5px solid ${palette.accent}`,
-                borderBottomRightRadius: 8,
+                width: 20,
+                height: 20,
+                borderBottom: `2.2px solid ${palette.accent}`,
+                borderRight: `2.2px solid ${palette.accent}`,
+                borderBottomRightRadius: 7,
                 opacity: 0.72,
                 pointerEvents: "none",
               }}
@@ -223,28 +223,29 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               style={{
                 position: "absolute",
                 top: 12,
-                left: 14,
-                width: 18,
-                height: 18,
-                borderTop: `2px solid ${palette.accent}`,
-                borderLeft: `2px solid ${palette.accent}`,
-                borderTopLeftRadius: 6,
-                opacity: 0.58,
+                right: 14,
+                width: 20,
+                height: 20,
+                borderTop: `2.2px solid ${palette.accent}`,
+                borderRight: `2.2px solid ${palette.accent}`,
+                borderTopRightRadius: 7,
+                opacity: 0.72,
                 pointerEvents: "none",
               }}
             />
+            {/* Pass 17: Symmetrical bottom-left golden filigree bracket completing balanced 4-corner frame */}
             <div
               aria-hidden="true"
               style={{
                 position: "absolute",
-                top: 12,
-                right: 14,
-                width: 18,
-                height: 18,
-                borderTop: `2px solid ${palette.accent}`,
-                borderRight: `2px solid ${palette.accent}`,
-                borderTopRightRadius: 6,
-                opacity: 0.58,
+                bottom: 12,
+                left: 14,
+                width: 20,
+                height: 20,
+                borderBottom: `2.2px solid ${palette.accent}`,
+                borderLeft: `2.2px solid ${palette.accent}`,
+                borderBottomLeftRadius: 7,
+                opacity: 0.72,
                 pointerEvents: "none",
               }}
             />
@@ -394,31 +395,33 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                     }}
                   />
                   {/* Pass 12: Deterministic C∞ golden completion shimmer sweep across lit steps_ladder row */}
-                  {litSmooth > 0.04 && (() => {
-                    const rowSheen = (((globalFrame / Math.max(1, fps)) * 0.40 + i * 0.24) % 1 + 1) % 1;
-                    const rowEnv = Math.sin(rowSheen * Math.PI);
-                    const rowX = -35 + rowSheen * 170;
-                    return (
-                      <div
-                        aria-hidden="true"
-                        style={{
-                          position: "absolute",
-                          inset: 0,
-                          borderRadius: 18,
-                          pointerEvents: "none",
-                          background: `linear-gradient(112deg, transparent ${rowX - 18}%, rgba(255,250,224,${(0.16 * rowEnv * rowEnv * litSmooth).toFixed(3)}) ${rowX}%, transparent ${rowX + 18}%)`,
-                        }}
-                      />
-                    );
-                  })()}
+                  {litSmooth > 0.04 && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        borderRadius: 18,
+                        pointerEvents: "none",
+                        background: `linear-gradient(112deg, transparent ${stepSheenX - 18}%, rgba(255,250,224,${(0.18 * stepSheenEnv * stepSheenEnv * litSmooth).toFixed(3)}) ${stepSheenX}%, transparent ${stepSheenX + 18}%)`,
+                      }}
+                    />
+                  )}
+                  {/* Pass 17: C2-eased vertical golden completion rail anchoring each lit steps_ladder card */}
                   <div
                     aria-hidden="true"
                     style={{
                       position: "absolute",
-                      inset: 0,
-                      borderRadius: 18,
+                      left: 0,
+                      top: 8,
+                      bottom: 8,
+                      width: 4,
+                      borderRadius: 999,
+                      background: `linear-gradient(180deg, transparent 0%, ${palette.accent} 25%, #FFF8D6 50%, ${palette.accent} 75%, transparent 100%)`,
+                      transform: `scaleY(${litSmooth.toFixed(3)})`,
+                      transformOrigin: "center center",
+                      opacity: litSmooth * 0.9,
                       pointerEvents: "none",
-                      background: `linear-gradient(112deg, transparent ${stepSheenX - 18}%, rgba(255,250,224,${(0.16 * stepSheenEnv * stepSheenEnv * litSmooth).toFixed(3)}) ${stepSheenX}%, transparent ${stepSheenX + 18}%)`,
                     }}
                   />
                   <div

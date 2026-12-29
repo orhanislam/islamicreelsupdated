@@ -169,6 +169,36 @@ const SceneContents: React.FC<{
           );
         })}
 
+        {/* Pass 17: Low-poly sculpted brass courtyard walkway lantern bollards with C∞ warm flame breath */}
+        {[-2.4, -5.2].map((bz, bi) => {
+          const bollardGlow = 0.88 + 0.12 * Math.sin(tSec * 2.9 + bi * 1.6);
+          return (
+            <React.Fragment key={`bollard-pair-${bi}`}>
+              {[-1.55, 1.55].map((bx, sIdx) => (
+                <group key={`bollard-${bi}-${sIdx}`} position={[bx, -2.4, bz]}>
+                  <mesh position={[0, 0.24, 0]}>
+                    <cylinderGeometry args={[0.10, 0.14, 0.48, 6]} />
+                    <meshStandardMaterial color={stoneColor} roughness={0.48} metalness={0.32} />
+                  </mesh>
+                  <mesh position={[0, 0.58, 0]}>
+                    <cylinderGeometry args={[0.09, 0.08, 0.22, 6]} />
+                    <meshStandardMaterial
+                      color="#FFF5D4"
+                      emissive={accentColor}
+                      emissiveIntensity={1.15 * bollardGlow}
+                      roughness={0.2}
+                    />
+                  </mesh>
+                  <mesh position={[0, 0.74, 0]}>
+                    <coneGeometry args={[0.13, 0.14, 6]} />
+                    <meshStandardMaterial color={accentColor} metalness={0.78} roughness={0.25} />
+                  </mesh>
+                </group>
+              ))}
+            </React.Fragment>
+          );
+        })}
+
         {/* 2. World-Specific 3D Architecture & Nature */}
         {(world === "mosque_courtyard_3d" || world === "starlit_pillars_3d" || world === "olive_archway_3d") && (
           <>

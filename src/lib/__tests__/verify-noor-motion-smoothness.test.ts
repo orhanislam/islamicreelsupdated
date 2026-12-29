@@ -94,6 +94,10 @@ const ALL_CHOREOGRAPHIES: ActorChoreographyId[] = [
   "lift_sadaqah_grain_sacks",
   "lower_water_basin_lantern",
   "draft_arch_geometry_dividers",
+  "carve_cedar_lattice_arch",
+  "fill_sanctuary_oil_cruet",
+  "hang_sabil_water_skin",
+  "unroll_kufic_manuscript_desk",
 ];
 
 const JOINT_NAMES: (keyof ComputedSkeleton)[] = [

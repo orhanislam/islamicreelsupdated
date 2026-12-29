@@ -64,7 +64,10 @@ export type ActorBeatKind =
   | "stack_scholar_codices_act"
   | "polish_qandil_act"
   | "float_basin_lantern_act"
-  | "draft_geometry_act";
+  | "draft_geometry_act"
+  | "carve_lattice_act"
+  | "pour_oil_cruet_act"
+  | "unfurl_kufic_scroll_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -114,7 +117,10 @@ export type StageEventKind =
   | "codex_calligraphy_light_ribbon"
   | "qandil_polish_starburst"
   | "pool_lantern_ripple_rings"
-  | "compass_arch_geometry_trace";
+  | "compass_arch_geometry_trace"
+  | "mashrabiya_sunbeam_grid"
+  | "sanctuary_lamp_oil_gleam"
+  | "kufic_parchment_gold_ribbon";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -502,6 +508,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(пергел|чертеж|симетр|геометр|архитект)/iu,
     actorKind: "draft_geometry_act",
     stageKind: "compass_arch_geometry_trace",
+    priority: 10,
+  },
+  {
+    re: /^(машраби|резб|кедров|решетк|дърворезб)/iu,
+    actorKind: "carve_lattice_act",
+    stageKind: "mashrabiya_sunbeam_grid",
+    priority: 10,
+  },
+  {
+    re: /^(маслинов.*масл|масл.*кандил|медн.*кана|налива.*масл)/iu,
+    actorKind: "pour_oil_cruet_act",
+    stageKind: "sanctuary_lamp_oil_gleam",
+    priority: 10,
+  },
+  {
+    re: /^(куфич|калиграф.*свитък|разгъва.*свитък|свитък.*мъдрост)/iu,
+    actorKind: "unfurl_kufic_scroll_act",
+    stageKind: "kufic_parchment_gold_ribbon",
     priority: 10,
   },
   {

@@ -295,6 +295,12 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "sketch_arch_compass_stone",
   "float_courtyard_water_lantern",
   "wind_caravan_compass_chain",
+  "carve_cedar_mihrab_screen",
+  "hang_courtyard_water_skin",
+  "pour_olive_oil_sanctuary_lamp",
+  "arrange_courtyard_stone_lanterns",
+  "unroll_kufic_scroll_lectern",
+  "shade_traveler_palm_canopy",
 ];
 
 // 1. All 144 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry

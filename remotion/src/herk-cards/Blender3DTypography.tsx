@@ -342,6 +342,7 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
             <div
               aria-hidden="true"
               style={{
+                position: "relative",
                 width: `${interpolate(titleEnter, [0, 1], [0, 168], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
                 height: 3.5,
                 borderRadius: 999,
@@ -351,7 +352,22 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                 boxShadow: `0 0 14px ${palette.accentGlow}`,
                 opacity: Math.min(1, Math.max(0, titleEnter)) * 0.9,
               }}
-            />
+            >
+              {/* Pass 17: Sculpted golden diamond jewel ornament anchoring 3D title crown */}
+              <div
+                style={{
+                  position: "absolute",
+                  left: "50%",
+                  top: "50%",
+                  width: 9,
+                  height: 9,
+                  borderRadius: 2,
+                  background: "#FFFBE6",
+                  boxShadow: `0 0 12px ${palette.accent}, 0 0 20px ${palette.accentGlow}`,
+                  transform: `translate(-50%, -50%) rotate(45deg) scale(${(0.85 + 0.15 * Math.sin(tSec * 2.2)).toFixed(3)})`,
+                }}
+              />
+            </div>
             {titleLines.map((line, idx) => (
               <Extruded3DTextMesh
                 key={`title-line-${idx}`}

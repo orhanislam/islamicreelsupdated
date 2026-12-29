@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "mashrabiya_sunbeam_prism_wipe" ||
+    transition === "sabil_water_veil_ripple_iris" ||
+    transition === "kufic_scroll_gold_unfurl_curtain"
+  ) {
+    base = 0.64; // 38 intermediate frames @ 60fps for Pass 17 mashrabiya sunbeam prism, sabil water ripple & kufic scroll unfurl
+  } else if (
     transition === "mihrab_brass_filigree_iris" ||
     transition === "pool_ripple_concentric_dissolve" ||
     transition === "compass_arc_geometric_wipe" ||
