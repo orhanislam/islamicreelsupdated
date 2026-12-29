@@ -34,7 +34,10 @@ export type ActorBeatKind =
   | "offer_lantern_light"
   | "kindle_warmth"
   | "clear_waymarker"
-  | "pour_oil_lamp";
+  | "pour_oil_lamp"
+  | "set_keystone_pillar"
+  | "pour_charity_stream"
+  | "clear_road_obstacle";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -52,7 +55,10 @@ export type StageEventKind =
   | "celestial_crescent_halo"
   | "amber_brazier_sparks"
   | "sand_veil_parting_path"
-  | "lantern_oil_gold_stream";
+  | "lantern_oil_gold_stream"
+  | "keystone_arch_halo"
+  | "charity_trough_ripples"
+  | "path_clear_gold_sweep";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -248,6 +254,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(кандил|маслинов|масло|светилник)/iu,
     actorKind: "pour_oil_lamp",
     stageKind: "lantern_oil_gold_stream",
+    priority: 10,
+  },
+  {
+    re: /^(основа|стълб|гради|единств|укреп|ключов)/iu,
+    actorKind: "set_keystone_pillar",
+    stageKind: "keystone_arch_halo",
+    priority: 10,
+  },
+  {
+    re: /^(корито|напояв|жажд|чучур|чешм)/iu,
+    actorKind: "pour_charity_stream",
+    stageKind: "charity_trough_ripples",
+    priority: 10,
+  },
+  {
+    re: /^(препятств|премахн|пътек|чистот)/iu,
+    actorKind: "clear_road_obstacle",
+    stageKind: "path_clear_gold_sweep",
     priority: 10,
   },
   {

@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "andalusian_star_filigree_iris" ||
+    transition === "celestial_crescent_veil_sweep" ||
+    transition === "courtyard_arch_column_part"
+  ) {
+    base = 0.46; // 28 intermediate frames @ 60fps for Pass 8 optical filigree & column-part sweeps
+  } else if (
     transition === "olive_oil_gold_wash" ||
     transition === "lantern_radial_iris_bloom" ||
     transition === "mihrab_triple_veil_part"

@@ -229,9 +229,15 @@ const ALL_SABR_ACTIONS: Sabr2DActionId[] = [
   "kindle_courtyard_brazier",
   "seal_trust_amanah_chest",
   "clear_desert_waymarker",
+  "mend_courtyard_arch_stone",
+  "pour_rainwater_stone_trough",
+  "unfold_clean_sajjadah_arch",
+  "open_knowledge_book_chest",
+  "tend_pomegranate_orchard_branch",
+  "sweep_fallen_leaves_path",
 ];
 
-// 1. All 78 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry
+// 1. All 90 Sabr 2D actions: zero inverted elbows/knees & exact facing=-1 mirror symmetry
 for (const action of ALL_SABR_ACTIONS) {
   for (const beat of [0.1, 0.5, 0.85]) {
     const sk = solveSabr2DStickmanSkeleton({

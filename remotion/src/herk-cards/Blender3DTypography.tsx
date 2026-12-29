@@ -194,6 +194,28 @@ const Extruded3DTextMesh: React.FC<{
       >
         {text}
       </span>
+
+      {/* Pass 8: C2-eased tapered golden kinetic sync underline anchored directly under actively spoken 3D subtitle word */}
+      {!isTitle && variant !== "arabic" && goldBlend > 0.02 && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            left: "4%",
+            right: "4%",
+            bottom: -7,
+            height: 4,
+            borderRadius: 999,
+            background:
+              "linear-gradient(90deg, rgba(255,217,38,0) 0%, rgba(255,232,128,0.92) 24%, rgba(255,250,214,0.98) 50%, rgba(255,232,128,0.92) 76%, rgba(255,217,38,0) 100%)",
+            boxShadow: `0 0 12px rgba(255, 215, 0, ${(0.58 * goldBlend).toFixed(3)})`,
+            transform: `translateZ(1.4px) scaleX(${(0.28 + 0.72 * goldBlend).toFixed(3)})`,
+            transformOrigin: "center center",
+            opacity: goldBlend * 0.92,
+            pointerEvents: "none",
+          }}
+        />
+      )}
     </span>
   );
 };

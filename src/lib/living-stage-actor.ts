@@ -1193,6 +1193,102 @@ function renderSingleStageEventFg(
       }
       ctx.restore();
     }
+  } else if (ev.kind === "keystone_arch_halo") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const haloA = bell * bell;
+    if (haloA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 520 + 280;
+      const archY = floorY - 210;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const r = 90 + haloA * 165;
+      const g = ctx.createRadialGradient(cx, archY, 10, cx, archY, r);
+      g.addColorStop(0, `rgba(255, 249, 218, ${(0.44 * haloA).toFixed(3)})`);
+      g.addColorStop(0.48, `rgba(245, 199, 107, ${(0.20 * haloA).toFixed(3)})`);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, archY, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rising warm limestone alignment motes
+      for (let i = 0; i < 7; i++) {
+        const mp = (((tSec * 1.15 + i * 0.143) % 1) + 1) % 1;
+        const mS = Math.sin(mp * Math.PI);
+        const ma = mS * mS * haloA * 0.78;
+        const mx = cx + Math.sin(i * 2.3 + tSec * 1.3) * 86;
+        const my = archY + 54 - mp * 145;
+        ctx.fillStyle = `rgba(255, 244, 198, ${ma.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, 1.8 + (1 - mp) * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "charity_trough_ripples") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const ripA = bell * bell;
+    if (ripA > 0.008) {
+      const cx = clamp01(actorFocus.x / 1080) * 520 + 280;
+      const fy = floorY - 12;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 4; i++) {
+        const rp = (((tSec * 1.1 + i * 0.25) % 1) + 1) % 1;
+        const rS = Math.sin(rp * Math.PI);
+        const ra = rS * rS * ripA * 0.72;
+        ctx.strokeStyle = `rgba(186, 242, 255, ${ra.toFixed(3)})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, fy, 28 + rp * 165, 6 + rp * 32, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Ascending turquoise-gold barakah droplets
+      for (let i = 0; i < 6; i++) {
+        const dp = (((tSec * 1.35 + i * 0.167) % 1) + 1) % 1;
+        const dS = Math.sin(dp * Math.PI);
+        const da = dS * dS * ripA * 0.78;
+        const dx = cx + (i - 2.5) * 32 + Math.sin(tSec * 2.2 + i) * 8;
+        const dy = fy - dp * 110;
+        ctx.fillStyle = `rgba(224, 249, 255, ${da.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 1.8 + (1 - dp) * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  } else if (ev.kind === "path_clear_gold_sweep") {
+    const bell = Math.sin(clamp01(elapsed / Math.max(1.0, dur)) * Math.PI);
+    const sweepA = bell * bell;
+    if (sweepA > 0.008) {
+      const prog = smoothstep01(elapsed / Math.max(0.9, dur));
+      const sx = 240 + prog * 540;
+      const fy = floorY - 10;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const sg = ctx.createRadialGradient(sx, fy, 10, sx, fy, 180);
+      sg.addColorStop(0, `rgba(255, 248, 214, ${(0.42 * sweepA).toFixed(3)})`);
+      sg.addColorStop(0.52, `rgba(245, 199, 107, ${(0.18 * sweepA).toFixed(3)})`);
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.ellipse(sx, fy, 180, 48, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Gentle parting dust sparkles drifting away from the cleared straight path
+      for (let i = 0; i < 6; i++) {
+        const sp = (((tSec * 1.5 + i * 0.167) % 1) + 1) % 1;
+        const sS = Math.sin(sp * Math.PI);
+        const sa = sS * sS * sweepA * 0.76;
+        const px = sx + (sp * 110 + (i - 2.5) * 18);
+        const py = fy - 12 - Math.sin(sp * Math.PI) * (32 + (i % 3) * 14);
+        ctx.fillStyle = `rgba(253, 230, 152, ${sa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.7 + (1 - sp) * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 

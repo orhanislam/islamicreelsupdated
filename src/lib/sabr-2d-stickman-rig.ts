@@ -104,7 +104,13 @@ export type Sabr2DActionId =
   | "shelter_sapling_from_wind"
   | "kindle_courtyard_brazier"
   | "seal_trust_amanah_chest"
-  | "clear_desert_waymarker";
+  | "clear_desert_waymarker"
+  | "mend_courtyard_arch_stone"
+  | "pour_rainwater_stone_trough"
+  | "unfold_clean_sajjadah_arch"
+  | "open_knowledge_book_chest"
+  | "tend_pomegranate_orchard_branch"
+  | "sweep_fallen_leaves_path";
 export type Sabr2DPropId =
   | "none"
   | "umbrella_briefcase"
@@ -181,7 +187,13 @@ export type Sabr2DPropId =
   | "windbreak_olive_sapling"
   | "brass_courtyard_brazier"
   | "cedar_amanah_chest"
-  | "desert_waymarker_stone";
+  | "desert_waymarker_stone"
+  | "carved_keystone_block"
+  | "stone_water_trough"
+  | "mihrab_prayer_sajjadah"
+  | "cedar_manuscript_chest"
+  | "pomegranate_bough_trellis"
+  | "palm_frond_sweeper";
 
 export interface Sabr2DActorDrawOptions {
   x: number;
@@ -1007,6 +1019,18 @@ function resolveProp(action: Sabr2DActionId, prop?: Sabr2DPropId): Sabr2DPropId 
       return "cedar_amanah_chest";
     case "clear_desert_waymarker":
       return "desert_waymarker_stone";
+    case "mend_courtyard_arch_stone":
+      return "carved_keystone_block";
+    case "pour_rainwater_stone_trough":
+      return "stone_water_trough";
+    case "unfold_clean_sajjadah_arch":
+      return "mihrab_prayer_sajjadah";
+    case "open_knowledge_book_chest":
+      return "cedar_manuscript_chest";
+    case "tend_pomegranate_orchard_branch":
+      return "pomegranate_bough_trellis";
+    case "sweep_fallen_leaves_path":
+      return "palm_frond_sweeper";
     case "walk_courtyard_brisk":
     case "open_sanctuary_doors":
     case "shield_wind":
@@ -4660,6 +4684,255 @@ function buildActionPose(
         hipStaggerX: 6,
         shoulderStaggerX: 5,
         mushafTurn01: clamp01((beat - 0.18) / 0.72),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 63. MEND_COURTYARD_ARCH_STONE: Crouch to grip carved limestone keystone -> lift to chest -> press firmly into courtyard course
+    // ------------------------------------------------------------------------
+    case "mend_courtyard_arch_stone": {
+      const crouchIn = smootherstep(clamp01((beat - 0.02) / 0.24));
+      const liftUp = smootherstep(clamp01((beat - 0.26) / 0.34));
+      const setFirm = smootherstep(clamp01((beat - 0.62) / 0.32));
+      const stoop = crouchIn * (1 - liftUp);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + stoop * 32 - liftUp * 4 + setFirm * 6;
+      pose = {
+        pelvis: { x: lerp(-8, 6, stoop) + setFirm * 8, y: pelvisY },
+        lowerSpineAngle: lerp(0.04, 0.26, stoop) + setFirm * 0.10 + breath * 0.012,
+        upperSpineAngle: lerp(0.08, 0.38, stoop) - liftUp * 0.08 + setFirm * 0.12 + breath * 0.015,
+        headAngle: lerp(0.10, 0.32, stoop) - liftUp * 0.14 + setFirm * 0.06 + voice * 0.02,
+        backThighAngle: lerp(-0.06, 0.24, stoop) + setFirm * 0.06,
+        backShinAngle: lerp(-0.06, -0.50, stoop) - setFirm * 0.10,
+        frontThighAngle: lerp(0.12, 0.44, stoop) + setFirm * 0.12,
+        frontShinAngle: lerp(-0.08, -0.54, stoop) - setFirm * 0.12,
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(26, 48, crouchIn) + setFirm * 14,
+          y: lerp(pelvisY - 38, pelvisY + 4, stoop) - liftUp * 38 + setFirm * 8,
+        },
+        frontHandTarget: {
+          x: lerp(36, 58, crouchIn) + setFirm * 16,
+          y: lerp(pelvisY - 42, pelvisY + 6, stoop) - liftUp * 44 + setFirm * 6,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.22) / 0.72),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 64. POUR_RAINWATER_STONE_TROUGH: Cradle clay pitcher -> lean gracefully over stone courtyard trough -> pour shimmering charity water
+    // ------------------------------------------------------------------------
+    case "pour_rainwater_stone_trough": {
+      const leanFwd = smootherstep(clamp01((beat - 0.04) / 0.26));
+      const pourTilt = smootherstep(clamp01((beat - 0.28) / 0.36));
+      const settleBack = smootherstep(clamp01((beat - 0.72) / 0.26));
+      const tiltActive = leanFwd * (1 - settleBack * 0.68);
+      const pourSway = Math.sin(t * 2.6) * 2.2 * pourTilt * (1 - settleBack);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5) + tiltActive * 18;
+      pose = {
+        pelvis: { x: lerp(-8, 10, tiltActive), y: pelvisY },
+        lowerSpineAngle: lerp(0.04, 0.24, tiltActive) + breath * 0.012,
+        upperSpineAngle: lerp(0.08, 0.34, tiltActive) + breath * 0.015,
+        headAngle: lerp(0.10, 0.36, tiltActive) - settleBack * 0.16 + voice * 0.02,
+        backThighAngle: lerp(-0.06, 0.14, tiltActive),
+        backShinAngle: lerp(-0.05, -0.28, tiltActive),
+        frontThighAngle: lerp(0.12, 0.32, tiltActive),
+        frontShinAngle: lerp(-0.08, -0.32, tiltActive),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(26, 46, leanFwd) - settleBack * 8,
+          y: lerp(pelvisY - 46, pelvisY - 54, pourTilt) + settleBack * 12,
+        },
+        frontHandTarget: {
+          x: lerp(38, 66, leanFwd) + pourSway - settleBack * 12,
+          y: lerp(pelvisY - 50, pelvisY - 26, pourTilt * (1 - settleBack)) - settleBack * 14,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.24) / 0.68),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 65. UNFOLD_CLEAN_SAJJADAH_ARCH: Bend to lay rolled mihrab prayer rug -> sweep forward unrolling flat -> rise into calm Qiyam readiness
+    // ------------------------------------------------------------------------
+    case "unfold_clean_sajjadah_arch": {
+      const bendDown = smootherstep(clamp01((beat - 0.03) / 0.24));
+      const unrollSweep = smootherstep(clamp01((beat - 0.26) / 0.34));
+      const riseCalm = smootherstep(clamp01((beat - 0.62) / 0.34));
+      const stoop = bendDown * (1 - riseCalm);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + stoop * 38;
+      pose = {
+        pelvis: { x: lerp(-10, 6, stoop) + unrollSweep * 5 * (1 - riseCalm), y: pelvisY },
+        lowerSpineAngle: lerp(0.04, 0.30, stoop) + breath * 0.012,
+        upperSpineAngle: lerp(0.08, 0.42, stoop) - riseCalm * 0.06 + breath * 0.015,
+        headAngle: lerp(0.10, 0.38, stoop) - riseCalm * 0.20 + voice * 0.02,
+        backThighAngle: lerp(-0.05, 0.26, stoop),
+        backShinAngle: lerp(-0.05, -0.54, stoop),
+        frontThighAngle: lerp(0.12, 0.48, stoop),
+        frontShinAngle: lerp(-0.08, -0.58, stoop),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(24, 48, stoop) * (1 - riseCalm) + 22 * riseCalm,
+          y: lerp(pelvisY - 42, pelvisY + 4, stoop) * (1 - riseCalm) + (pelvisY - 52) * riseCalm,
+        },
+        frontHandTarget: {
+          x: lerp(34, 68, unrollSweep) * (1 - riseCalm) + 28 * riseCalm,
+          y: lerp(pelvisY - 46, pelvisY + 12, stoop) * (1 - riseCalm) + (pelvisY - 56) * riseCalm,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.20) / 0.62),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 66. OPEN_KNOWLEDGE_BOOK_CHEST: Stoop to cedar chest -> lift hinged brass lid -> raise illuminated book of knowledge
+    // ------------------------------------------------------------------------
+    case "open_knowledge_book_chest": {
+      const bendChest = smootherstep(clamp01((beat - 0.03) / 0.24));
+      const liftLid = smootherstep(clamp01((beat - 0.26) / 0.32));
+      const raiseBook = smootherstep(clamp01((beat - 0.60) / 0.34));
+      const stoop = bendChest * (1 - raiseBook * 0.85);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 6) + stoop * 34;
+      pose = {
+        pelvis: { x: lerp(-10, 6, stoop), y: pelvisY },
+        lowerSpineAngle: lerp(0.04, 0.28, stoop) + breath * 0.012,
+        upperSpineAngle: lerp(0.08, 0.40, stoop) - raiseBook * 0.12 + breath * 0.015,
+        headAngle: lerp(0.10, 0.36, stoop) - raiseBook * 0.26 + voice * 0.02,
+        backThighAngle: lerp(-0.05, 0.24, stoop),
+        backShinAngle: lerp(-0.05, -0.52, stoop),
+        frontThighAngle: lerp(0.12, 0.46, stoop),
+        frontShinAngle: lerp(-0.08, -0.56, stoop),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(26, 48, bendChest) - raiseBook * 8,
+          y: lerp(pelvisY - 44, pelvisY + 2, stoop) - raiseBook * 48,
+        },
+        frontHandTarget: {
+          x: lerp(38, 66, liftLid) - raiseBook * 14,
+          y: lerp(pelvisY - 48, pelvisY - 18, liftLid) - raiseBook * 36,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.22) / 0.72),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 67. TEND_POMEGRANATE_ORCHARD_BRANCH: Step closer to fruit trellis -> gently lift & tie flowering pomegranate bough -> admire barakah
+    // ------------------------------------------------------------------------
+    case "tend_pomegranate_orchard_branch": {
+      const reachIn = smootherstep(clamp01((beat - 0.04) / 0.28));
+      const tieBough = smootherstep(clamp01((beat - 0.32) / 0.34));
+      const admireOut = smootherstep(clamp01((beat - 0.70) / 0.28));
+      const sway = Math.sin(t * 2.4) * 3.0 * reachIn * (1 - admireOut);
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5) + reachIn * 6 - admireOut * 4;
+      pose = {
+        pelvis: { x: lerp(-8, 10, reachIn) - admireOut * 6, y: pelvisY },
+        lowerSpineAngle: lerp(0.03, 0.14, reachIn) - admireOut * 0.08 + breath * 0.012,
+        upperSpineAngle: lerp(0.06, 0.20, reachIn) - admireOut * 0.14 + breath * 0.015,
+        headAngle: lerp(0.04, -0.14, reachIn) - admireOut * 0.08 + voice * 0.02,
+        backThighAngle: lerp(-0.06, 0.08, reachIn),
+        backShinAngle: lerp(-0.05, -0.16, reachIn),
+        frontThighAngle: lerp(0.10, 0.24, reachIn),
+        frontShinAngle: lerp(-0.07, -0.22, reachIn),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(24, 52, reachIn) - admireOut * 16 + sway * 0.5,
+          y: lerp(pelvisY - 46, pelvisY - 64, tieBough) + admireOut * 16,
+        },
+        frontHandTarget: {
+          x: lerp(34, 68, reachIn) - admireOut * 18 + sway,
+          y: lerp(pelvisY - 52, pelvisY - 68, tieBough) + admireOut * 14,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.16) / 0.78),
+      };
+      break;
+    }
+
+    // ------------------------------------------------------------------------
+    // 68. SWEEP_FALLEN_LEAVES_PATH: Grip woven palm-frond sweeper -> rhythmic two-handed clearing strokes -> reveal gleaming clean pathway
+    // ------------------------------------------------------------------------
+    case "sweep_fallen_leaves_path": {
+      const engage = smootherstep(clamp01((beat - 0.03) / 0.20));
+      const finish = smootherstep(clamp01((beat - 0.76) / 0.22));
+      const active = engage * (1 - finish);
+      const sweepPhase = clamp01((beat - 0.14) / 0.66);
+      const sweepEnv = Math.sin(sweepPhase * Math.PI);
+      const sweepStroke = Math.sin(sweepPhase * Math.PI * 3.0) * sweepEnv;
+      const pelvisY = -(THIGH_LEN + SHIN_LEN - 5) + active * 16;
+      pose = {
+        pelvis: { x: lerp(-8, 6, active) + sweepStroke * 6.5, y: pelvisY },
+        lowerSpineAngle: lerp(0.04, 0.22, active) + sweepStroke * 0.045 + breath * 0.012,
+        upperSpineAngle: lerp(0.08, 0.32, active) + sweepStroke * 0.06 - finish * 0.06 + breath * 0.015,
+        headAngle: lerp(0.10, 0.30, active) - finish * 0.20 + voice * 0.02,
+        backThighAngle: lerp(-0.06, 0.14, active) - sweepStroke * 0.05,
+        backShinAngle: lerp(-0.05, -0.28, active),
+        frontThighAngle: lerp(0.12, 0.30, active) + sweepStroke * 0.06,
+        frontShinAngle: lerp(-0.08, -0.32, active),
+        backFootPitch: 0,
+        frontFootPitch: 0,
+        backUpperArmAngle: 0,
+        backForearmAngle: 0,
+        frontUpperArmAngle: 0,
+        frontForearmAngle: 0,
+        backHandTarget: {
+          x: lerp(26, 42, active) + sweepStroke * 11,
+          y: lerp(pelvisY - 44, pelvisY - 34, active) + sweepStroke * sweepStroke * 4,
+        },
+        frontHandTarget: {
+          x: lerp(38, 58, active) + sweepStroke * 18,
+          y: lerp(pelvisY - 36, pelvisY - 12, active) + sweepStroke * sweepStroke * 6,
+        },
+        backElbowBend: -1,
+        frontElbowBend: -1,
+        hipStaggerX: 6,
+        shoulderStaggerX: 5,
+        mushafTurn01: clamp01((beat - 0.14) / 0.76),
       };
       break;
     }
@@ -11564,6 +11837,492 @@ function drawDesertWaymarkerStoneProp(
   ctx.restore();
 }
 
+/**
+ * Carved limestone arch keystone block lifted and seated onto a courtyard masonry course
+ * with golden alignment seal & rising stone dust motes (`mend_courtyard_arch_stone`).
+ */
+function drawCarvedKeystoneBlockProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const prog = clamp01(sk.mushafTurn01);
+  const lock01 = smootherstep(clamp01((prog - 0.52) / 0.44));
+  const pedestalX = sk.anchorX + f * 78 * s;
+  const floorY = sk.floorY;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(244, 248, 255, 0.68)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.4, ow * 0.85);
+
+  // Courtyard stone arch pier base
+  ctx.fillStyle = isVoid ? "rgba(218, 228, 244, 0.30)" : "#C9BDA4";
+  ctx.beginPath();
+  ctx.rect(pedestalX - 28 * s, floorY - 76 * s, 56 * s, 76 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle carved ashlar joint line
+  ctx.beginPath();
+  ctx.moveTo(pedestalX - 28 * s, floorY - 38 * s);
+  ctx.lineTo(pedestalX + 28 * s, floorY - 38 * s);
+  ctx.stroke();
+
+  // Keystone block moving smoothly from character's hands onto the pier top
+  const handMidX = (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 8 * s;
+  const handMidY = (sk.frontHand.y + sk.backHand.y) * 0.5;
+  const bx = lerp(handMidX, pedestalX, lock01);
+  const by = lerp(handMidY, floorY - 94 * s, lock01);
+
+  ctx.fillStyle = isVoid ? "rgba(248, 232, 186, 0.54)" : "#E4D3B1";
+  ctx.beginPath();
+  ctx.moveTo(bx - 24 * s, by - 16 * s);
+  ctx.lineTo(bx + 24 * s, by - 16 * s);
+  ctx.lineTo(bx + 18 * s, by + 18 * s);
+  ctx.lineTo(bx - 18 * s, by + 18 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Carved 8-point star relief on keystone face
+  ctx.strokeStyle = isVoid ? "rgba(255, 246, 200, 0.88)" : "#B88934";
+  ctx.lineWidth = Math.max(1.2, 1.8 * s);
+  ctx.beginPath();
+  ctx.rect(bx - 7 * s, by - 7 * s, 14 * s, 14 * s);
+  ctx.stroke();
+
+  // Golden alignment radiance & drifting limestone motes as keystone locks into place
+  if (lock01 > 0.04) {
+    const glowR = (28 + lock01 * 48) * s;
+    const g = ctx.createRadialGradient(pedestalX, floorY - 80 * s, 2 * s, pedestalX, floorY - 80 * s, glowR);
+    g.addColorStop(0, `rgba(255, 246, 204, ${(0.58 * lock01).toFixed(3)})`);
+    g.addColorStop(0.55, `rgba(245, 199, 107, ${(0.22 * lock01).toFixed(3)})`);
+    g.addColorStop(1, "rgba(245, 199, 107, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(pedestalX, floorY - 80 * s, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let i = 0; i < 6; i++) {
+      const mp = (((tSec * 1.45 + i * 0.167) % 1) + 1) % 1;
+      const mx = pedestalX + (Math.sin(i * 2.1 + tSec * 1.6) * 26) * s;
+      const my = floorY - 78 * s - mp * 44 * s;
+      const ma = Math.sin(mp * Math.PI) * lock01 * 0.82;
+      ctx.fillStyle = `rgba(255, 243, 194, ${ma.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(mx, my, (1.5 + (1 - mp) * 1.4) * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Terracotta pitcher pouring shimmering charity rainwater into a carved courtyard stone trough
+ * with expanding concentric water ripples (`pour_rainwater_stone_trough`).
+ */
+function drawStoneWaterTroughProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const prog = clamp01(sk.mushafTurn01);
+  const pourEnv = Math.sin(clamp01((prog - 0.08) / 0.78) * Math.PI);
+  const fill01 = smootherstep(clamp01((prog - 0.12) / 0.72));
+  const troughX = sk.anchorX + f * 82 * s;
+  const floorY = sk.floorY;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(244, 248, 255, 0.70)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.4, ow * 0.85);
+
+  // Carved stone courtyard water trough
+  ctx.fillStyle = isVoid ? "rgba(210, 224, 242, 0.32)" : "#B9B4A8";
+  ctx.beginPath();
+  ctx.moveTo(troughX - 38 * s, floorY - 46 * s);
+  ctx.lineTo(troughX + 38 * s, floorY - 46 * s);
+  ctx.lineTo(troughX + 32 * s, floorY);
+  ctx.lineTo(troughX - 32 * s, floorY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Rising shimmering turquoise water surface inside trough
+  const waterY = floorY - (20 + fill01 * 22) * s;
+  ctx.fillStyle = isVoid ? "rgba(125, 226, 255, 0.56)" : "#38BDF8";
+  ctx.beginPath();
+  ctx.ellipse(troughX, waterY, 30 * s, 6.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Handheld tilted terracotta pitcher locked to frontHand
+  const px = sk.frontHand.x + f * 6 * s;
+  const py = sk.frontHand.y;
+  const tilt = f * (0.28 + pourEnv * 0.62);
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(tilt);
+  ctx.fillStyle = isVoid ? "rgba(248, 220, 172, 0.48)" : "#C26D3A";
+  ctx.beginPath();
+  ctx.ellipse(0, 4 * s, 12 * s, 15 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = isVoid ? "rgba(255, 236, 198, 0.56)" : "#D9824C";
+  ctx.beginPath();
+  ctx.rect(-5 * s, -15 * s, 10 * s, 10 * s);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Luminous parabolic pouring stream & expanding ripples
+  if (pourEnv > 0.04) {
+    const spoutX = px + f * 14 * s;
+    const spoutY = py - 2 * s;
+    const streamGrad = ctx.createLinearGradient(spoutX, spoutY, troughX, waterY);
+    streamGrad.addColorStop(0, `rgba(224, 247, 255, ${(0.88 * pourEnv).toFixed(3)})`);
+    streamGrad.addColorStop(1, `rgba(56, 189, 248, ${(0.76 * pourEnv).toFixed(3)})`);
+    ctx.strokeStyle = streamGrad;
+    ctx.lineWidth = (2.8 + pourEnv * 2.2) * s;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(spoutX, spoutY);
+    ctx.quadraticCurveTo((spoutX + troughX) * 0.5 + f * 6 * s, (spoutY + waterY) * 0.46, troughX, waterY);
+    ctx.stroke();
+
+    for (let r = 0; r < 3; r++) {
+      const rp = (((tSec * 1.9 + r * 0.333) % 1) + 1) % 1;
+      const ra = Math.sin(rp * Math.PI) * pourEnv * 0.85;
+      ctx.strokeStyle = `rgba(224, 250, 255, ${ra.toFixed(3)})`;
+      ctx.lineWidth = 1.6 * s;
+      ctx.beginPath();
+      ctx.ellipse(troughX, waterY, (6 + rp * 24) * s, (1.8 + rp * 4.2) * s, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Emerald & 24K gold mihrab prayer mat unrolling smoothly along the floor toward Qibla
+ * (`unfold_clean_sajjadah_arch`).
+ */
+function drawMihrabPrayerSajjadahProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const unroll01 = smootherstep(clamp01(sk.mushafTurn01));
+  const startX = sk.anchorX + f * 24 * s;
+  const maxLen = 112 * s;
+  const curLen = (18 + unroll01 * maxLen) * s / s;
+  const endX = startX + f * curLen;
+  const floorY = sk.floorY;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(244, 248, 255, 0.72)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.3, ow * 0.8);
+
+  // Unrolled emerald prayer rug flat on floor plane
+  ctx.fillStyle = isVoid ? "rgba(74, 222, 168, 0.38)" : "#156C54";
+  ctx.beginPath();
+  ctx.moveTo(startX, floorY);
+  ctx.lineTo(endX, floorY);
+  ctx.lineTo(endX - f * 6 * s, floorY - 9 * s);
+  ctx.lineTo(startX + f * 4 * s, floorY - 9 * s);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Golden mihrab border trim
+  ctx.strokeStyle = isVoid ? "rgba(255, 232, 146, 0.86)" : "#EAB308";
+  ctx.lineWidth = Math.max(1.4, 2.0 * s);
+  ctx.beginPath();
+  ctx.moveTo(startX + f * 6 * s, floorY - 4.5 * s);
+  ctx.lineTo(endX - f * 6 * s, floorY - 4.5 * s);
+  ctx.stroke();
+
+  // Shrinking rolled cylinder at the leading edge (vanishes smoothly as unroll01 -> 1)
+  const rollRem = 1 - unroll01;
+  if (rollRem > 0.03) {
+    const rollR = (4.5 + rollRem * 9.5) * s;
+    ctx.fillStyle = isVoid ? "rgba(255, 240, 186, 0.56)" : "#1E876A";
+    ctx.strokeStyle = isVoid ? "rgba(255, 246, 210, 0.85)" : INK_COLOR;
+    ctx.lineWidth = Math.max(1.2, ow * 0.78);
+    ctx.beginPath();
+    ctx.arc(endX, floorY - rollR, rollR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Soft sakinah golden shimmer rising once sajjadah lies flat
+  if (unroll01 > 0.65) {
+    const calmA = smootherstep((unroll01 - 0.65) / 0.35);
+    const midX = (startX + endX) * 0.5;
+    const pulse = 0.78 + 0.22 * Math.sin(tSec * 2.3);
+    const rg = ctx.createRadialGradient(midX, floorY - 12 * s, 2 * s, midX, floorY - 18 * s, 58 * s);
+    rg.addColorStop(0, `rgba(255, 244, 198, ${(0.38 * calmA * pulse).toFixed(3)})`);
+    rg.addColorStop(1, "rgba(245, 199, 107, 0)");
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(midX, floorY - 18 * s, 58 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Carved cedar manuscript chest opening smoothly to reveal an illuminated volume of sacred ilm
+ * with ascending golden light rays (`open_knowledge_book_chest`).
+ */
+function drawCedarManuscriptChestProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const prog = clamp01(sk.mushafTurn01);
+  const lidOpen = smootherstep(clamp01((prog - 0.08) / 0.42));
+  const bookRise = smootherstep(clamp01((prog - 0.46) / 0.46));
+  const cx = sk.anchorX + f * 76 * s;
+  const floorY = sk.floorY;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(244, 248, 255, 0.72)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.4, ow * 0.85);
+
+  // Ascending warm noor rays behind chest interior
+  if (lidOpen > 0.06) {
+    const rayAlpha = lidOpen * (0.34 + 0.14 * bookRise) * (0.86 + 0.14 * Math.sin(tSec * 2.5));
+    const rg = ctx.createRadialGradient(cx, floorY - 46 * s, 4 * s, cx, floorY - 74 * s, 72 * s);
+    rg.addColorStop(0, `rgba(255, 248, 212, ${rayAlpha.toFixed(3)})`);
+    rg.addColorStop(0.55, `rgba(245, 199, 107, ${(rayAlpha * 0.42).toFixed(3)})`);
+    rg.addColorStop(1, "rgba(245, 199, 107, 0)");
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(cx, floorY - 74 * s, 72 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cedar chest base
+  ctx.fillStyle = isVoid ? "rgba(220, 186, 134, 0.36)" : "#7C4A27";
+  ctx.beginPath();
+  ctx.rect(cx - 32 * s, floorY - 40 * s, 64 * s, 40 * s);
+  ctx.fill();
+  ctx.stroke();
+
+  // Brass corner straps
+  ctx.fillStyle = isVoid ? "rgba(255, 232, 148, 0.70)" : "#D4A138";
+  ctx.fillRect(cx - 26 * s, floorY - 40 * s, 6 * s, 40 * s);
+  ctx.fillRect(cx + 20 * s, floorY - 40 * s, 6 * s, 40 * s);
+
+  // Hinged lid opening smoothly back
+  ctx.save();
+  ctx.translate(cx - f * 32 * s, floorY - 40 * s);
+  ctx.rotate(-f * lidOpen * 1.12);
+  ctx.fillStyle = isVoid ? "rgba(232, 198, 144, 0.42)" : "#935A32";
+  ctx.beginPath();
+  ctx.rect(f > 0 ? 0 : -64 * s, -12 * s, 64 * s, 12 * s);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Illuminated manuscript rising from chest toward character's raised hands
+  const bookX = lerp(cx, (sk.frontHand.x + sk.backHand.x) * 0.5 + f * 6 * s, bookRise);
+  const bookY = lerp(floorY - 42 * s, (sk.frontHand.y + sk.backHand.y) * 0.5, bookRise);
+  if (lidOpen > 0.15) {
+    const ba = smootherstep((lidOpen - 0.15) / 0.35);
+    ctx.globalAlpha = ba;
+    ctx.fillStyle = isVoid ? "rgba(255, 248, 224, 0.88)" : "#FFF8E7";
+    ctx.beginPath();
+    ctx.moveTo(bookX, bookY + 4 * s);
+    ctx.quadraticCurveTo(bookX - 15 * s, bookY - 6 * s, bookX - 24 * s, bookY + 2 * s);
+    ctx.lineTo(bookX - 22 * s, bookY + 12 * s);
+    ctx.lineTo(bookX, bookY + 14 * s);
+    ctx.lineTo(bookX + 22 * s, bookY + 12 * s);
+    ctx.lineTo(bookX + 24 * s, bookY + 2 * s);
+    ctx.quadraticCurveTo(bookX + 15 * s, bookY - 6 * s, bookX, bookY + 4 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Courtyard wooden trellis laden with crimson-gold pomegranate fruit & emerald foliage
+ * lifted gently into sunlight (`tend_pomegranate_orchard_branch`).
+ */
+function drawPomegranateBoughTrellisProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const prog = clamp01(sk.mushafTurn01);
+  const lift01 = smootherstep(clamp01((prog - 0.14) / 0.54));
+  const tx = sk.anchorX + f * 86 * s;
+  const floorY = sk.floorY;
+  const sway = Math.sin(tSec * 2.1) * 3.5 * s;
+
+  ctx.save();
+  ctx.strokeStyle = isVoid ? "rgba(244, 248, 255, 0.68)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.4, ow * 0.85);
+
+  // Wooden courtyard trellis post & crossbeam (aligned cleanly to hero's raised hands)
+  ctx.fillStyle = isVoid ? "rgba(218, 188, 146, 0.34)" : "#855834";
+  ctx.fillRect(tx - 5 * s, floorY - 236 * s, 10 * s, 236 * s);
+  ctx.strokeRect(tx - 5 * s, floorY - 236 * s, 10 * s, 236 * s);
+  ctx.fillRect(tx - f * 52 * s, floorY - 224 * s, f * 62 * s, 8 * s);
+
+  // Arching pomegranate bough rising right at hero's outstretched hands
+  const tipX = tx - f * 40 * s + sway;
+  const tipY = floorY - (182 + lift01 * 28) * s;
+  ctx.strokeStyle = isVoid ? "rgba(186, 244, 206, 0.72)" : "#4D6B3C";
+  ctx.lineWidth = 4.2 * s;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(tx, floorY - 204 * s);
+  ctx.quadraticCurveTo(tx - f * 22 * s, floorY - (214 + lift01 * 16) * s, tipX, tipY);
+  ctx.stroke();
+
+  // Emerald leaves & 3 glowing ruby pomegranates
+  const fruits = [
+    { x: tx - f * 15 * s + sway * 0.3, y: floorY - (194 + lift01 * 14) * s, r: 9.5 * s },
+    { x: tx - f * 30 * s + sway * 0.65, y: floorY - (186 + lift01 * 22) * s, r: 10.5 * s },
+    { x: tipX, y: tipY + 6 * s, r: 9.0 * s },
+  ];
+  for (const fr of fruits) {
+    ctx.fillStyle = isVoid ? "rgba(98, 224, 152, 0.48)" : "#2E8B57";
+    ctx.beginPath();
+    ctx.ellipse(fr.x - f * 7 * s, fr.y - 9 * s, 9 * s, 4 * s, -f * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = isVoid ? "rgba(255, 168, 148, 0.72)" : "#C0392B";
+    ctx.strokeStyle = isVoid ? "rgba(255, 236, 210, 0.80)" : INK_COLOR;
+    ctx.lineWidth = Math.max(1.2, ow * 0.72);
+    ctx.beginPath();
+    ctx.arc(fr.x, fr.y, fr.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Sunlit barakah blossom glow around lifted bough
+  if (lift01 > 0.1) {
+    const bg = ctx.createRadialGradient(tipX, tipY, 3 * s, tipX, tipY, 48 * s);
+    bg.addColorStop(0, `rgba(255, 242, 188, ${(0.42 * lift01).toFixed(3)})`);
+    bg.addColorStop(1, "rgba(245, 199, 107, 0)");
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, 48 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * Woven palm-frond sweeper clearing scattered dry autumn leaves off a sunlit limestone pathway
+ * (`sweep_fallen_leaves_path`).
+ */
+function drawPalmFrondSweeperProp(
+  ctx: any,
+  sk: WorldSkeleton,
+  tSec: number,
+  style: Sabr2DRenderStyle,
+): void {
+  const s = sk.scale;
+  const f = sk.facing;
+  const ow = sk.outlineW;
+  const isVoid = style === "void_glow";
+  const prog = clamp01(sk.mushafTurn01);
+  const clear01 = smootherstep(clamp01((prog - 0.12) / 0.72));
+  const floorY = sk.floorY;
+
+  ctx.save();
+  // Long wooden shaft running cleanly through both hands down to the floor bristle fan
+  const topX = sk.backHand.x - f * 12 * s;
+  const topY = sk.backHand.y - 24 * s;
+  const dirX = sk.frontHand.x - sk.backHand.x;
+  const dirY = sk.frontHand.y - sk.backHand.y;
+  const dLen = Math.hypot(dirX, dirY) || 1;
+  const nx = dirX / dLen;
+  const ny = Math.max(0.45, dirY / dLen);
+  const reachToFloor = Math.max(36 * s, (floorY - 6 * s - sk.frontHand.y) / ny);
+  const tipX = sk.frontHand.x + nx * reachToFloor;
+  const tipY = Math.min(floorY - 4 * s, sk.frontHand.y + ny * reachToFloor);
+
+  ctx.strokeStyle = isVoid ? "rgba(255, 242, 206, 0.82)" : "#8C5A30";
+  ctx.lineWidth = Math.max(3.0, 5.2 * s);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(topX, topY);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+
+  // Woven palm-frond fan bristles at floor contact
+  ctx.fillStyle = isVoid ? "rgba(248, 224, 152, 0.62)" : "#C99A49";
+  ctx.strokeStyle = isVoid ? "rgba(255, 248, 220, 0.80)" : INK_COLOR;
+  ctx.lineWidth = Math.max(1.2, ow * 0.78);
+  ctx.beginPath();
+  ctx.moveTo(tipX - 6 * s, tipY - 12 * s);
+  ctx.lineTo(tipX + 6 * s, tipY - 12 * s);
+  ctx.lineTo(tipX + 18 * s, floorY);
+  ctx.lineTo(tipX - 18 * s, floorY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Dry autumn leaves being swept smoothly forward & fading off the clean illuminated path
+  for (let i = 0; i < 5; i++) {
+    const lp = clamp01((clear01 * 1.25) - i * 0.08);
+    const lx = sk.anchorX + f * (52 + i * 14 + lp * 54) * s;
+    const ly = floorY - (3 + Math.sin(lp * Math.PI) * (14 + (i % 3) * 6)) * s;
+    const la = (1 - smootherstep(clamp01((lp - 0.65) / 0.35))) * 0.92;
+    if (la <= 0.02) continue;
+    ctx.fillStyle = isVoid
+      ? `rgba(248, 214, 134, ${(la * 0.65).toFixed(3)})`
+      : `rgba(186, 114, 48, ${la.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, 7.5 * s, 3.6 * s, f * (0.25 + lp * 1.4 + i * 0.3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Gleaming clean sunlit limestone sheen emerging behind the sweep
+  if (clear01 > 0.15) {
+    const sheenA = smootherstep((clear01 - 0.15) / 0.65) * (0.85 + 0.15 * Math.sin(tSec * 2.4));
+    const gx = sk.anchorX + f * 66 * s;
+    const gg = ctx.createRadialGradient(gx, floorY - 4 * s, 4 * s, gx, floorY - 4 * s, 62 * s);
+    gg.addColorStop(0, `rgba(255, 248, 214, ${(0.38 * sheenA).toFixed(3)})`);
+    gg.addColorStop(1, "rgba(245, 199, 107, 0)");
+    ctx.fillStyle = gg;
+    ctx.beginPath();
+    ctx.ellipse(gx, floorY - 3 * s, 62 * s, 14 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 // ============================================================================
 // FLOWING CEL-SHADED ISLAMIC THOBE & DRAPED SLEEVE GARMENT SYSTEM
 // ============================================================================
@@ -12879,6 +13638,24 @@ function drawVoidGlowActor(
   if (prop === "desert_waymarker_stone") {
     drawDesertWaymarkerStoneProp(ctx, sk, opts.tSec, "void_glow");
   }
+  if (prop === "carved_keystone_block") {
+    drawCarvedKeystoneBlockProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "stone_water_trough") {
+    drawStoneWaterTroughProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "mihrab_prayer_sajjadah") {
+    drawMihrabPrayerSajjadahProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "cedar_manuscript_chest") {
+    drawCedarManuscriptChestProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "pomegranate_bough_trellis") {
+    drawPomegranateBoughTrellisProp(ctx, sk, opts.tSec, "void_glow");
+  }
+  if (prop === "palm_frond_sweeper") {
+    drawPalmFrondSweeperProp(ctx, sk, opts.tSec, "void_glow");
+  }
 
   // Front arm cleanly over cradled prop / handle (filled per-segment so bent elbow never self-subtracts!)
   ctx.fillStyle = VOID_PALETTE.coreFill;
@@ -13442,6 +14219,24 @@ function drawCelOutlinedActor(
   }
   if (prop === "desert_waymarker_stone") {
     drawDesertWaymarkerStoneProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "carved_keystone_block") {
+    drawCarvedKeystoneBlockProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "stone_water_trough") {
+    drawStoneWaterTroughProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "mihrab_prayer_sajjadah") {
+    drawMihrabPrayerSajjadahProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "cedar_manuscript_chest") {
+    drawCedarManuscriptChestProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "pomegranate_bough_trellis") {
+    drawPomegranateBoughTrellisProp(ctx, sk, opts.tSec, "cel_outlined");
+  }
+  if (prop === "palm_frond_sweeper") {
+    drawPalmFrondSweeperProp(ctx, sk, opts.tSec, "cel_outlined");
   }
   if (prop === "burden_stone" && opts.action === "set_down_burden_relief") {
     drawBurdenStone(ctx, sk, "cel_outlined", opts.action);
