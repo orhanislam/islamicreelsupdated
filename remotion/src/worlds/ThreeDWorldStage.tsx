@@ -95,8 +95,13 @@ const SceneContents: React.FC<{
   return (
     <>
       <fog attach="fog" args={[palette.bgOuter, 8, 30]} />
-      <ambientLight intensity={palette.isLight ? 0.9 : 0.45} />
-      <directionalLight position={[6, 12, 8]} intensity={1.35} color={accentColor} />
+      <ambientLight intensity={palette.isLight ? 0.78 : 0.34} />
+      {/* Physically grounded sky-to-ground hemisphere bounce light for deeper 3D pillar & arch modeling */}
+      <hemisphereLight
+        args={[accentColor, palette.isLight ? "#8C7B62" : "#070E1A", palette.isLight ? 0.55 : 0.42]}
+      />
+      <directionalLight position={[6, 12, 8]} intensity={1.38} color={accentColor} />
+      <directionalLight position={[-7, 6, -9]} intensity={0.48} color={secondaryColor} />
       <pointLight position={[0, 2.2, -5.5]} intensity={3.2 * lanternPulse} distance={18} color={accentColor} />
       <pointLight position={[-5, 3.5, -3]} intensity={1.4 * (0.94 + 0.06 * Math.sin(tSec * 1.9))} distance={14} color={secondaryColor} />
 

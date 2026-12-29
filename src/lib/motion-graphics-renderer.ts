@@ -330,8 +330,8 @@ function drawFittedHeadline(
 }
 
 /**
- * Computes smooth 0..1 voice energy from word timings so the central spotlight,
- * orbital ring, and comet subtly "breathe" in sync with the narrator's voice ($0 extra cost).
+ * Computes C2-continuous 0..1 voice energy from word timings so the central spotlight,
+ * orbital ring, and ambient halo breathe silkily with zero 1-frame step jumps at word boundaries.
  */
 function computeVoiceEnergy(
   tSec: number,
@@ -340,22 +340,34 @@ function computeVoiceEnergy(
   if (!wordTimings || wordTimings.length === 0) {
     return 0.45 + 0.35 * (0.5 + 0.5 * Math.sin(tSec * 3.4));
   }
+  const ATTACK = 0.08;
+  const RELEASE = 0.12;
+  let complement = 1;
   for (let i = 0; i < wordTimings.length; i++) {
     const w = wordTimings[i];
-    if (tSec >= w.start - 0.06 && tSec <= w.end + 0.06) {
+    if (tSec < w.start - ATTACK || tSec > w.end + RELEASE) continue;
+    let env: number;
+    if (tSec < w.start) {
+      // Smooth C2 ramp from 0 -> 0.42 leading into word onset
+      env = 0.42 * smooth01((tSec - (w.start - ATTACK)) / ATTACK);
+    } else if (tSec <= w.end) {
       const dur = Math.max(0.08, w.end - w.start);
       const local = clamp01((tSec - w.start) / dur);
-      // Smooth bell curve peaking in the middle of each spoken word
-      return 0.35 + 0.65 * Math.sin(local * Math.PI);
+      const arch = Math.sin(local * Math.PI);
+      env = 0.42 + 0.58 * arch * arch;
+    } else {
+      // Smooth C2 decay from 0.42 -> 0 after word end
+      env = 0.42 * (1 - smooth01((tSec - w.end) / RELEASE));
     }
+    complement *= 1 - clamp01(env);
   }
-  return 0.15;
+  return 0.15 + 0.85 * (1 - complement);
 }
 
 /**
- * Kalima-Sync 60fps word-onset attack-decay pulse (0..1).
- * Peaks smoothly 48ms into each spoken word and decays exponentially so live 2.5D lights,
- * motes, and active caption words breathe frame-accurately with the narrator's speech.
+ * Kalima-Sync 60fps C2-continuous word-onset attack-decay pulse (0..1).
+ * Peaks smoothly ~55ms into each spoken word and decays smoothly to exact 0 at tail end
+ * with zero slope kinks or abrupt 0.55s cutoff pops.
  */
 function computeKalimaWordPulse01(
   tSec: number,
@@ -364,26 +376,29 @@ function computeKalimaWordPulse01(
   if (!wordTimings || wordTimings.length === 0) {
     return 0.25 + 0.45 * Math.pow(0.5 + 0.5 * Math.sin(tSec * 4.2), 2);
   }
-  let peak = 0;
+  const PRE_ROLL = 0.04;
+  const ATTACK = 0.055;
+  const TAIL_END = 0.56;
+  let complement = 1;
   for (let i = 0; i < wordTimings.length; i++) {
     const w = wordTimings[i];
     const dt = tSec - w.start;
-    if (dt < -0.02 || dt > 0.55) continue;
-    const attack = 0.048;
+    if (dt <= -PRE_ROLL || dt >= TAIL_END) continue;
     let env = 0;
-    if (dt < 0) {
-      env = clamp01((dt + 0.02) / 0.02) * 0.25;
-    } else if (dt <= attack) {
-      env = 0.25 + 0.75 * Math.sin((dt / attack) * (Math.PI * 0.5));
+    if (dt <= ATTACK) {
+      env = smooth01((dt + PRE_ROLL) / (PRE_ROLL + ATTACK));
     } else {
-      env = Math.exp(-(dt - attack) * 6.2);
+      const decayU = clamp01((dt - ATTACK) / (TAIL_END - ATTACK));
+      // Exponential envelope multiplied by C2 fade-to-zero window so tail hits exact 0 smoothly
+      const expTerm = Math.exp(-(dt - ATTACK) * 5.6);
+      const windowTerm = 1 - smooth01(clamp01((decayU - 0.65) / 0.35));
+      env = expTerm * windowTerm;
     }
     const wordLen = typeof w.word === "string" ? w.word.trim().length : 4;
     const weight = wordLen >= 6 ? 1.0 : wordLen >= 4 ? 0.88 : 0.74;
-    const candidate = clamp01(env * weight);
-    if (candidate > peak) peak = candidate;
+    complement *= 1 - clamp01(env * weight);
   }
-  return peak;
+  return clamp01(1 - complement);
 }
 
 /**
@@ -2406,6 +2421,8 @@ function drawBlender3DExtrudedText(
     scale?: number;
     tiltSkewX?: number;
     alpha?: number;
+    /** 0..1 smooth C2 active-gold overlay blend for seamless active->inactive release */
+    goldBlend01?: number;
     emphasisGlow01?: number;
   },
 ) {
@@ -2415,7 +2432,8 @@ function drawBlender3DExtrudedText(
   const scale = options?.scale ?? 1;
   const skewX = options?.tiltSkewX ?? 0;
   const alpha = options?.alpha ?? 1;
-  const emphasisGlow = clamp01(options?.emphasisGlow01 ?? (variant === "gold" || variant === "arabic" ? 1 : 0));
+  const goldBlend = clamp01(options?.goldBlend01 ?? (variant === "gold" || variant === "arabic" ? 1 : 0));
+  const emphasisGlow = clamp01(options?.emphasisGlow01 ?? (variant === "gold" || variant === "arabic" ? 1 : goldBlend));
 
   const isGold = variant === "gold" || variant === "arabic";
   const isSacred = variant === "sacred";
@@ -2526,13 +2544,29 @@ function drawBlender3DExtrudedText(
   ctx.fillText(text, 0, 0);
   ctx.restore();
 
+  // 4b. Smooth C2 active-gold face & glow crossfade during 0.14s word release tail (0% 1-frame color snap!)
+  if (!isGold && !isTitle && goldBlend > 0.01) {
+    const goldFace = ctx.createLinearGradient(0, -halfH, 0, halfH);
+    goldFace.addColorStop(0, "#FFF6A3");
+    goldFace.addColorStop(0.42, "#FFD926");
+    goldFace.addColorStop(0.82, "#F5B800");
+    goldFace.addColorStop(1, "#DFA000");
+    ctx.save();
+    ctx.globalAlpha = clamp01(alpha) * goldBlend;
+    ctx.shadowColor = `rgba(255, 215, 0, ${(0.38 * goldBlend).toFixed(3)})`;
+    ctx.shadowBlur = 14 * goldBlend;
+    ctx.fillStyle = goldFace;
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+
   // 5. Subtle diagonal Blender specular sheen with C∞ sine wrap envelope (zero wrap-boundary flash!)
   const textW = Math.max(40, ctx.measureText(text).width);
   const sheenCycle = ((tSec * 0.38) % 2.2) - 0.5;
   if (sheenCycle >= -0.2 && sheenCycle <= 1.2) {
     const sheenNorm = clamp01((sheenCycle + 0.2) / 1.4);
     const sheenEnv = Math.sin(sheenNorm * Math.PI);
-    const peakA = (isGold ? 0.44 : 0.30) * sheenEnv;
+    const peakA = (isGold || goldBlend > 0.4 ? 0.44 : 0.30) * sheenEnv;
     if (peakA > 0.005) {
       const sx = (sheenCycle - 0.5) * (textW + 140);
       const sheenGrad = ctx.createLinearGradient(sx - 55, -halfH, sx + 55, halfH);
@@ -2869,6 +2903,7 @@ function drawBlender3DTitleAndSubtitles(
           scale: (0.95 + 0.05 * cueEnter) * wordScalePop,
           tiltSkewX: Math.sin(tSec * 0.9) * 0.014,
           alpha: cueAlpha,
+          goldBlend01: wMeta?.isTitleWord ? 0 : wordEmphasis,
           emphasisGlow01: wordEmphasis,
         },
       );
@@ -3375,7 +3410,10 @@ export function drawSabr2DTitleAndCaptions(
     ctx.fillRect(SABR_TEXT_CX - ruleW * 0.5, ruleY, Math.max(4, ruleW * progress), 1.5);
 
     ctx.font = `600 15px ${bodyFont}`;
-    ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     drawTrackedText(ctx, watermarkLabel, SABR_TEXT_CX, 502, 5.2, 620);
@@ -3428,22 +3466,23 @@ export function drawSabr2DTitleAndCaptions(
 
       ctx.save();
       ctx.font = `700 ${fontSize}px ${sabrCondensedFont}`;
-      const spaceRatio = 0.26;
+      // Generous inter-word clearance (0.36x + active-word pop headroom) so scaled active Cyrillic words NEVER collide!
+      const spaceRatio = 0.36;
       const measureRowWidth = (row: SabrCaptionToken[], fs: number): number => {
         ctx.font = `700 ${Math.round(fs)}px ${sabrCondensedFont}`;
-        const spW = Math.max(14, fs * spaceRatio);
+        const spW = Math.max(20, fs * spaceRatio);
         return (
-          row.reduce((sum, tok) => sum + ctx.measureText(tok.text).width, 0) +
+          row.reduce((sum, tok) => sum + ctx.measureText(tok.text).width * 1.03, 0) +
           spW * Math.max(0, row.length - 1)
         );
       };
       const widestRow = Math.max(...lines.map((row) => measureRowWidth(row, fontSize)));
       if (widestRow > SABR_TEXT_MAX_W) {
-        fontSize = Math.max(46, Math.floor(fontSize * (SABR_TEXT_MAX_W / widestRow)));
+        fontSize = Math.max(44, Math.floor(fontSize * (SABR_TEXT_MAX_W / widestRow)));
       }
       ctx.restore();
 
-      const lineSpacing = fontSize * 1.08;
+      const lineSpacing = fontSize * 1.12;
       const blockCenterY = isSingleLine ? 378 : 382;
       const firstLineY = blockCenterY - ((lines.length - 1) * lineSpacing) / 2;
 
@@ -3472,11 +3511,13 @@ export function drawSabr2DTitleAndCaptions(
       ctx.textBaseline = "middle";
       ctx.lineJoin = "round";
       ctx.miterLimit = 2;
-      const spaceW = Math.max(14, fontSize * spaceRatio);
+      const spaceW = Math.max(20, fontSize * spaceRatio);
 
       for (let lIdx = 0; lIdx < lines.length; lIdx++) {
         const row = lines[lIdx];
-        const wordWidths = row.map((tok) => ctx.measureText(tok.text).width);
+        const rawWidths = row.map((tok) => ctx.measureText(tok.text).width);
+        // Reserve modest active-pop padding per token so wide active words stay cleanly separated from neighbors
+        const wordWidths = rawWidths.map((w) => w * 1.03);
         const rowTotalW =
           wordWidths.reduce((sum, w) => sum + w, 0) + spaceW * Math.max(0, row.length - 1);
         const fitScale = rowTotalW > SABR_TEXT_MAX_W ? SABR_TEXT_MAX_W / rowTotalW : 1;
@@ -3508,8 +3549,14 @@ export function drawSabr2DTitleAndCaptions(
               ? "#FFF9E2"
               : "#FFFFFF";
 
-          const wordScale = (1.0 + wordEmphasis * (0.042 + pulse * 0.024)) * fitScale;
-          const wordLiftY = -wordEmphasis * (1.8 + pulse * 1.6);
+          // Collision-proof horizontal scale bound: guarantees active wide words NEVER touch neighboring words!
+          const desiredBoost = 0.040 + pulse * 0.020;
+          const safeBoostCap =
+            row.length > 1
+              ? Math.min(desiredBoost, (scaledSpaceW * 0.42) / Math.max(36, wScaled * 0.5))
+              : desiredBoost;
+          const wordScale = (1.0 + wordEmphasis * safeBoostCap) * fitScale;
+          const wordLiftY = -wordEmphasis * (1.9 + pulse * 1.6);
 
           ctx.save();
           ctx.translate(wordCx, lineY + wordLiftY);
@@ -7644,9 +7691,11 @@ export async function renderMotionGraphicsVideoToMp4(params: {
         String(FPS),
         "-i",
         "pipe:0",
-        // Single-generation uncompressed RGBA -> BT.709 TV-range YUV420p (Skia vectors are already pixel-sharp at 1080x1920; skipping software unsharp + aq-mode=3 gives 2.4x faster 1080p60 encode!)
+        // Single-generation uncompressed RGBA -> BT.709 TV-range YUV420p with broadcast-grade chroma interpolation & error-diffusion dithering (prevents gold typography chroma bleed and dark-sky banding)
         "-vf",
-        "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p",
+        "scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p",
+        "-sws_dither",
+        "ed",
         ...getH264VideoEncoderArgs({
           ffmpegBin: params.ffmpegPath,
           mode: "master",

@@ -192,9 +192,9 @@ export function drawSabrMinimalistFigure(
   const alpha = clamp01(opts.alpha ?? 1);
   const fScale = clamp01(opts.foreshortenX ?? 1);
   const torsoWidthMul = Math.max(0.45, fScale);
-  const rimPad = (isIvory ? 1.5 : 1.35) * scale;
+  const rimPad = (isIvory ? 1.4 : 0.95) * scale;
   const headR = 20.5 * scale;
-  const handR = 5.9 * scale;
+  const handR = 5.6 * scale;
   const wearRobe = Boolean(opts.wearRobe);
   const lightDir = (opts.lightDirX ?? 1) >= 0 ? 1 : -1;
 
@@ -229,17 +229,17 @@ export function drawSabrMinimalistFigure(
     fill = fg;
     backLimbFill = "#05070C";
 
-    // True directional cinema rim light: whisper-thin dark occlusion on shadow side, luminous key rim toward lightDir
+    // True directional cinema rim light: whisper-thin dark occlusion on shadow side, sleek luminous key rim toward lightDir
     const rg = ctx.createLinearGradient(
       sk.pelvis.x - lightDir * 24 * scale,
       sk.head.y,
       sk.pelvis.x + lightDir * 24 * scale,
       sk.pelvis.y,
     );
-    rg.addColorStop(0, "rgba(120, 145, 185, 0.08)");
-    rg.addColorStop(0.38, "rgba(180, 196, 224, 0.22)");
-    rg.addColorStop(0.72, rim);
-    rg.addColorStop(1, "#FFFBEB");
+    rg.addColorStop(0, "rgba(120, 145, 185, 0.05)");
+    rg.addColorStop(0.42, "rgba(180, 196, 224, 0.16)");
+    rg.addColorStop(0.76, rim);
+    rg.addColorStop(1, "rgba(255, 251, 235, 0.84)");
     rimStyle = rg;
   }
 
@@ -270,7 +270,7 @@ export function drawSabrMinimalistFigure(
 
     if (isOuter && !opts.isReflection) {
       ctx.save();
-      ctx.translate(lightDir * (isIvory ? 1.4 : 2.1) * scale, -1.1 * scale);
+      ctx.translate(lightDir * (isIvory ? 1.3 : 1.45) * scale, -0.85 * scale);
     }
 
     const drawTaperedLimb = (
@@ -378,48 +378,60 @@ export function drawSabrMinimalistFigure(
       ctx.fill();
     };
 
-    const drawShoesAndHands = () => {
-      for (let i = 0; i < 2; i++) {
-        const ft = i === 0 ? sk.lFoot : sk.rFoot;
-        ctx.fillStyle = i === 0 ? activeBackStyle : activeStyle;
-        ctx.beginPath();
-        ctx.ellipse(
-          ft.x + opts.facing * 5 * scale * torsoWidthMul,
-          ft.y - 2 * scale,
-          11.2 * scale * torsoWidthMul + pad * 0.9,
-          5.0 * scale + pad * 0.85,
-          0,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-      }
-      for (let i = 0; i < 2; i++) {
-        const ha = i === 0 ? sk.lHand : sk.rHand;
-        ctx.fillStyle = i === 0 ? activeBackStyle : activeStyle;
-        ctx.beginPath();
-        ctx.arc(ha.x, ha.y, handR + pad * 0.85, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    const drawFoot = (ft: { x: number; y: number }, style: any) => {
+      ctx.fillStyle = style;
+      ctx.beginPath();
+      ctx.ellipse(
+        ft.x + opts.facing * 5 * scale * torsoWidthMul,
+        ft.y - 2 * scale,
+        11.2 * scale * torsoWidthMul + pad * 0.85,
+        5.0 * scale + pad * 0.8,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
     };
 
+    const drawHand = (ha: { x: number; y: number }, style: any) => {
+      ctx.fillStyle = style;
+      ctx.beginPath();
+      ctx.arc(ha.x, ha.y, handR + pad * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    const drawBackFootAndHand = () => {
+      // Draw back shoe and back hand BEFORE torso so back limbs never punch dark dots onto the front torso!
+      drawFoot(sk.lFoot, activeBackStyle);
+      drawHand(sk.lHand, activeBackStyle);
+    };
+
+    // Strict anatomical back-to-front z-order: back arm + back hand stay BEHIND torso (0% floating hip dot!)
     drawTaperedLimb(sk.shoulderL, sk.lElbow, sk.lHand, 7.6 * scale, 6.2 * scale, 4.8 * scale, activeBackStyle);
     drawTaperedLimb(sk.pelvis, sk.lKnee, sk.lFoot, 8.6 * scale, 6.8 * scale, 4.9 * scale, activeBackStyle);
+    drawBackFootAndHand();
     drawTaperedLimb(sk.pelvis, sk.rKnee, sk.rFoot, 8.6 * scale, 6.8 * scale, 4.9 * scale, activeStyle);
+    drawFoot(sk.rFoot, activeStyle);
     drawNeckAndTorso();
     drawHead();
     drawTaperedLimb(sk.shoulderR, sk.rElbow, sk.rHand, 7.6 * scale, 6.2 * scale, 4.8 * scale, activeStyle);
-    drawShoesAndHands();
+    drawHand(sk.rHand, activeStyle);
 
-    // Soft spherical crown & shoulder specular highlight on inner pass toward light source
+    // Soft spherical crown & robe-fold specular highlight on inner pass toward light source (zero hard inner stroke arc!)
     if (!isOuter && !opts.isReflection && !isIvory) {
-      ctx.strokeStyle = "rgba(255, 248, 224, 0.24)";
-      ctx.lineWidth = Math.max(1.2, 2.0 * scale);
+      ctx.save();
       ctx.beginPath();
-      const angStart = lightDir >= 0 ? -Math.PI * 0.45 : Math.PI * 0.95;
-      const angEnd = lightDir >= 0 ? 0.15 : Math.PI * 1.48;
-      ctx.arc(sk.head.x, sk.head.y, headR * 0.72, angStart, angEnd);
-      ctx.stroke();
+      ctx.arc(sk.head.x, sk.head.y, headR, 0, Math.PI * 2);
+      ctx.clip();
+      const specCx = sk.head.x + lightDir * headR * 0.58;
+      const specCy = sk.head.y - headR * 0.36;
+      const headSpec = ctx.createRadialGradient(specCx, specCy, headR * 0.08, specCx, specCy, headR * 1.05);
+      headSpec.addColorStop(0, "rgba(255, 248, 224, 0.24)");
+      headSpec.addColorStop(0.52, "rgba(245, 230, 200, 0.07)");
+      headSpec.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = headSpec;
+      ctx.fillRect(sk.head.x - headR, sk.head.y - headR, headR * 2, headR * 2);
+      ctx.restore();
 
       if (wearRobe && rig.pelvisDrop < 30 && rig.torsoLean < 0.85) {
         const hemY = Math.min(groundY - 4 * scale, sk.pelvis.y + 72 * scale);
@@ -441,6 +453,26 @@ export function drawSabrMinimalistFigure(
       ctx.restore();
     }
   };
+
+  // Grounded ambient-occlusion contact shadow directly beneath feet/knees
+  if (!opts.isReflection) {
+    const aoX = (sk.lFoot.x + sk.rFoot.x) * 0.5;
+    const aoY = Math.max(groundY - 1 * scale, Math.max(sk.lFoot.y, sk.rFoot.y));
+    const aoRx = Math.max(32 * scale, Math.abs(sk.lFoot.x - sk.rFoot.x) * 0.65 + 22 * scale);
+    const aoRy = 9.5 * scale;
+    ctx.save();
+    ctx.translate(aoX, aoY);
+    ctx.scale(1, aoRy / aoRx);
+    const aog = ctx.createRadialGradient(0, 0, 2, 0, 0, aoRx);
+    aog.addColorStop(0, "rgba(0, 0, 0, 0.56)");
+    aog.addColorStop(0.55, "rgba(0, 0, 0, 0.24)");
+    aog.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aog;
+    ctx.beginPath();
+    ctx.arc(0, 0, aoRx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   paintPass("outer_rim");
   paintPass("inner_fill");
@@ -2294,141 +2326,197 @@ export function renderSabrSafiChoreography(params: {
   }
 
   if (choreography === "carry_lantern_walk") {
-    const swing = Math.sin(tSec * 2.6) * 0.12 + Math.sin(tSec * 5.2 + 0.6) * 0.025;
+    const swing =
+      Math.sin(tSec * 2.8) * 0.12 +
+      Math.sin(tSec * 5.6 + 0.9) * 0.025;
+    const flicker = 0.90 + 0.07 * Math.sin(tSec * 5.4) + 0.03 * Math.sin(tSec * 9.8 + 1.1);
     const boost = clamp01(params.extraState?.cuePulse ?? 0);
-    const flicker = 0.94 + 0.06 * Math.sin(tSec * 4.5) + 0.03 * Math.sin(tSec * 7.8 + 1.1);
-    const handX = inst.sk.rHand.x + 12 * inst.facing;
-    const handY = inst.sk.rHand.y + 8;
-    const glowR = (145 + boost * 75) * flicker;
+    const handX = inst.sk.rHand.x + 10 * inst.facing;
+    const handY = inst.sk.rHand.y + 6;
+    const glowR = (152 + boost * 82) * flicker;
     ctx.save();
+
+    // Warm golden light pool cast onto floor directly beneath the carried lantern
     ctx.save();
     ctx.globalCompositeOperation = "screen";
-    const lg = ctx.createRadialGradient(handX, handY + 28, 6, handX, handY + 28, glowR);
-    lg.addColorStop(0, `rgba(255, 248, 212, ${((0.62 + boost * 0.25) * flicker).toFixed(3)})`);
-    lg.addColorStop(0.42, `rgba(245, 168, 36, ${((0.26 + boost * 0.14) * flicker).toFixed(3)})`);
+    const poolRx = 148 + boost * 55;
+    const poolRy = 34 + boost * 10;
+    ctx.translate(handX, groundY + 4);
+    ctx.scale(1, poolRy / poolRx);
+    const floorPool = ctx.createRadialGradient(0, 0, 8, 0, 0, poolRx);
+    floorPool.addColorStop(0, `rgba(255, 228, 152, ${((0.24 + boost * 0.14) * flicker).toFixed(3)})`);
+    floorPool.addColorStop(0.55, `rgba(245, 158, 11, ${((0.10 + boost * 0.06) * flicker).toFixed(3)})`);
+    floorPool.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = floorPool;
+    ctx.beginPath();
+    ctx.arc(0, 0, poolRx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Soft dual-layer volumetric halo around the brass fanous
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const lg = ctx.createRadialGradient(handX, handY + 28, 5, handX, handY + 28, glowR);
+    lg.addColorStop(0, `rgba(255, 248, 214, ${((0.60 + boost * 0.22) * flicker).toFixed(3)})`);
+    lg.addColorStop(0.35, `rgba(248, 186, 68, ${((0.26 + boost * 0.14) * flicker).toFixed(3)})`);
+    lg.addColorStop(0.68, `rgba(217, 119, 6, ${((0.08 + boost * 0.05) * flicker).toFixed(3)})`);
     lg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = lg;
     ctx.fillRect(handX - glowR, handY + 28 - glowR, glowR * 2, glowR * 2);
-
-    // Warm elliptical lantern light pool cast onto stone floor directly beneath handheld lantern
-    const poolRx = (128 + boost * 42) * flicker;
-    const poolRy = poolRx * 0.28;
-    const poolY = groundY + 10;
-    ctx.save();
-    ctx.translate(handX, poolY);
-    ctx.scale(1, poolRy / poolRx);
-    const pg = ctx.createRadialGradient(0, 0, 4, 0, 0, poolRx);
-    pg.addColorStop(0, `rgba(255, 232, 162, ${(0.34 * flicker).toFixed(3)})`);
-    pg.addColorStop(0.55, `rgba(229, 158, 52, ${(0.14 * flicker).toFixed(3)})`);
-    pg.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = pg;
-    ctx.fillRect(-poolRx, -poolRx, poolRx * 2, poolRx * 2);
-    ctx.restore();
     ctx.restore();
 
+    // Sculpted Islamic brass fanous lantern (suspension ring -> pointed dome -> tapered amber chamber -> base finial)
     ctx.translate(handX, handY);
     ctx.rotate(swing);
-    // Brass suspension handle & ring
-    ctx.strokeStyle = "#E5B454";
-    ctx.lineWidth = 2.2;
+
+    // Suspension ring & short handle link
+    ctx.strokeStyle = "#F5C253";
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.arc(0, 4, 4.5, 0, Math.PI * 2);
+    ctx.arc(0, 3, 3.8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, 6.8);
+    ctx.lineTo(0, 11.5);
     ctx.stroke();
 
-    // Sculpted miniature brass cupola dome
+    // Metallic brass gradient for sculpted cupola dome & base
     const brassG = ctx.createLinearGradient(-12, 10, 12, 10);
     brassG.addColorStop(0, "#5C3D19");
     brassG.addColorStop(0.5, "#F5CA63");
     brassG.addColorStop(1, "#452C10");
+
+    // Pointed Islamic dome cupola
     ctx.fillStyle = brassG;
+    ctx.strokeStyle = "#F5C253";
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(-11, 16);
-    ctx.quadraticCurveTo(-8, 9, 0, 8);
-    ctx.quadraticCurveTo(8, 9, 11, 16);
+    ctx.moveTo(0, 10);
+    ctx.quadraticCurveTo(9, 13, 12.5, 19);
+    ctx.lineTo(-12.5, 19);
+    ctx.quadraticCurveTo(-9, 13, 0, 10);
     ctx.closePath();
     ctx.fill();
-
-    // Tapered glowing amber-glass lantern chamber
-    const glassG = ctx.createRadialGradient(0, 29, 2, 0, 29, 16);
-    glassG.addColorStop(0, "#FFFDF2");
-    glassG.addColorStop(0.42, "#FDE078");
-    glassG.addColorStop(0.85, "#D9821B");
-    glassG.addColorStop(1, "#7C3D0C");
-    ctx.fillStyle = glassG;
-    ctx.beginPath();
-    ctx.moveTo(-11, 16);
-    ctx.lineTo(11, 16);
-    ctx.lineTo(8.5, 40);
-    ctx.lineTo(-8.5, 40);
-    ctx.closePath();
-    ctx.fill();
-
-    // Brass corner ribs & bottom finial
-    ctx.strokeStyle = "#3E2810";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-11, 16);
-    ctx.lineTo(-8.5, 40);
-    ctx.moveTo(11, 16);
-    ctx.lineTo(8.5, 40);
-    ctx.moveTo(0, 16);
-    ctx.lineTo(0, 40);
     ctx.stroke();
 
-    ctx.fillStyle = brassG;
-    ctx.fillRect(-10, 39, 20, 3.5);
+    // Tapered glowing amber glass chamber
+    const glassGrad = ctx.createRadialGradient(0, 31, 2, 0, 31, 17);
+    glassGrad.addColorStop(0, "#FFFDF2");
+    glassGrad.addColorStop(0.45, "#FDE07A");
+    glassGrad.addColorStop(0.85, "#D9821B");
+    glassGrad.addColorStop(1, "#8A4510");
+    ctx.fillStyle = glassGrad;
     ctx.beginPath();
-    ctx.moveTo(-7, 42.5);
-    ctx.quadraticCurveTo(0, 50, 0, 50);
-    ctx.quadraticCurveTo(0, 50, 7, 42.5);
+    ctx.moveTo(-11, 19);
+    ctx.lineTo(11, 19);
+    ctx.lineTo(8.5, 43);
+    ctx.lineTo(-8.5, 43);
     ctx.closePath();
+    ctx.fill();
+
+    // Organic flickering inner candle teardrop flame
+    const flameH = 12 * flicker;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.beginPath();
+    ctx.moveTo(0, 38 - flameH);
+    ctx.quadraticCurveTo(4.2, 34, 0, 39);
+    ctx.quadraticCurveTo(-4.2, 34, 0, 38 - flameH);
+    ctx.closePath();
+    ctx.fill();
+
+    // Pierced dark-bronze frame & vertical mullions
+    ctx.strokeStyle = "#3B2309";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-11, 19);
+    ctx.lineTo(11, 19);
+    ctx.lineTo(8.5, 43);
+    ctx.lineTo(-8.5, 43);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(-3.8, 19);
+    ctx.lineTo(-3.0, 43);
+    ctx.moveTo(3.8, 19);
+    ctx.lineTo(3.0, 43);
+    ctx.stroke();
+
+    // Tiered brass base & finial tip
+    ctx.fillStyle = brassG;
+    ctx.strokeStyle = "#F5C253";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-10.5, 43);
+    ctx.lineTo(10.5, 43);
+    ctx.lineTo(6.5, 47.5);
+    ctx.lineTo(-6.5, 47.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 50, 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
   if (choreography === "walk_hunched_boulder_to_free" && p < 0.62) {
-    const rawDissolve = clamp01((p - 0.48) / 0.14);
-    const dissolve = smoothstep(rawDissolve);
+    const dissolve = smoothstep(clamp01((p - 0.48) / 0.14));
     const bx = inst.sk.neck.x - 18 * inst.facing;
     const by = inst.sk.neck.y - 36;
-    const sc = 1 + dissolve * 0.22;
+    const br = 44 * (1 + dissolve * 0.22);
     ctx.save();
     ctx.globalAlpha = 1 - dissolve;
     ctx.translate(bx, by);
-    ctx.scale(sc, sc);
-
-    // Sculpted faceted dark granite burden boulder (replaces flat plain circle!)
-    const rockG = ctx.createLinearGradient(-34, -44, 34, 44);
-    rockG.addColorStop(0, "#2A3348");
-    rockG.addColorStop(0.42, "#141A29");
-    rockG.addColorStop(1, "#070910");
-    ctx.fillStyle = rockG;
+    // Sculpted faceted dark basalt boulder with mineral rim highlight
+    const rockGrad = ctx.createLinearGradient(-br, -br, br, br);
+    rockGrad.addColorStop(0, "#2A3348");
+    rockGrad.addColorStop(0.45, "#141A29");
+    rockGrad.addColorStop(1, "#06080F");
+    ctx.fillStyle = rockGrad;
     ctx.strokeStyle = "rgba(245, 230, 200, 0.36)";
     ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(-42, 8);
-    ctx.lineTo(-36, -24);
-    ctx.lineTo(-10, -44);
-    ctx.lineTo(24, -38);
-    ctx.lineTo(44, -10);
-    ctx.lineTo(38, 22);
-    ctx.lineTo(12, 42);
-    ctx.lineTo(-24, 36);
+    const verts: Array<[number, number]> = [
+      [-0.95, 0.15],
+      [-0.78, -0.62],
+      [-0.18, -0.98],
+      [0.54, -0.82],
+      [0.96, -0.18],
+      [0.84, 0.56],
+      [0.24, 0.94],
+      [-0.58, 0.78],
+    ];
+    ctx.moveTo(verts[0][0] * br, verts[0][1] * br);
+    for (let vi = 1; vi < verts.length; vi++) {
+      ctx.lineTo(verts[vi][0] * br, verts[vi][1] * br);
+    }
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
     // Facet shadow plane for chiseled 3D weight
-    ctx.fillStyle = "rgba(4, 6, 12, 0.38)";
+    ctx.fillStyle = "rgba(4, 6, 12, 0.36)";
     ctx.beginPath();
-    ctx.moveTo(-10, -44);
-    ctx.lineTo(8, -4);
-    ctx.lineTo(38, 22);
-    ctx.lineTo(12, 42);
-    ctx.lineTo(-24, 36);
-    ctx.lineTo(-42, 8);
+    ctx.moveTo(-0.18 * br, -0.98 * br);
+    ctx.lineTo(0.18 * br, -0.08 * br);
+    ctx.lineTo(0.84 * br, 0.56 * br);
+    ctx.lineTo(0.24 * br, 0.94 * br);
+    ctx.lineTo(-0.58 * br, 0.78 * br);
+    ctx.lineTo(-0.95 * br, 0.15 * br);
     ctx.closePath();
     ctx.fill();
+
+    // Subtle interior chiseled rock ridge planes
+    ctx.strokeStyle = "rgba(245, 230, 200, 0.14)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-0.52 * br, -0.42 * br);
+    ctx.lineTo(0.08 * br, -0.12 * br);
+    ctx.lineTo(0.56 * br, -0.46 * br);
+    ctx.moveTo(0.08 * br, -0.12 * br);
+    ctx.lineTo(-0.18 * br, 0.54 * br);
+    ctx.stroke();
 
     // Glowing golden relief fracture seams emerging smoothly right before burden lifts
     const crackGlow = smoothstep(clamp01((p - 0.36) / 0.16));
@@ -2436,12 +2524,12 @@ export function renderSabrSafiChoreography(params: {
       ctx.strokeStyle = `rgba(255, 236, 168, ${(0.88 * crackGlow).toFixed(3)})`;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(-8, -38);
-      ctx.lineTo(2, -12);
-      ctx.lineTo(-14, 6);
-      ctx.lineTo(6, 34);
-      ctx.moveTo(2, -12);
-      ctx.lineTo(28, -4);
+      ctx.moveTo(-0.18 * br, -0.86 * br);
+      ctx.lineTo(0.05 * br, -0.26 * br);
+      ctx.lineTo(-0.32 * br, 0.14 * br);
+      ctx.lineTo(0.14 * br, 0.78 * br);
+      ctx.moveTo(0.05 * br, -0.26 * br);
+      ctx.lineTo(0.64 * br, -0.10 * br);
       ctx.stroke();
     }
     ctx.restore();
