@@ -217,33 +217,67 @@ const SceneContents: React.FC<{
               ))}
             </group>
 
-            {/* Flanking 3D Colonnade Pillars receding into depth */}
-            {[-3.2, -6.4, -9.6].map((z, idx) => (
-              <React.Fragment key={`col-${idx}`}>
-                <group position={[-4.2, -2.4, z]}>
-                  <mesh position={[0, 2.5, 0]}>
-                    <cylinderGeometry args={[0.26, 0.32, 5.0, 14]} />
-                    <meshStandardMaterial color={stoneColor} roughness={0.5} metalness={0.3} />
-                  </mesh>
-                  <mesh position={[0, 5.1, 0]}>
-                    <boxGeometry args={[0.85, 0.28, 0.85]} />
-                    <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
-                  </mesh>
-                </group>
-                <group position={[4.2, -2.4, z]}>
-                  <mesh position={[0, 2.5, 0]}>
-                    <cylinderGeometry args={[0.26, 0.32, 5.0, 14]} />
-                    <meshStandardMaterial color={stoneColor} roughness={0.5} metalness={0.3} />
-                  </mesh>
-                  <mesh position={[0, 5.1, 0]}>
-                    <boxGeometry args={[0.85, 0.28, 0.85]} />
-                    <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
-                  </mesh>
-                </group>
-              </React.Fragment>
-            ))}
+            {/* Flanking 3D Colonnade Pillars receding into depth + Pass 11 low-poly brass wall sconces */}
+            {[-3.2, -6.4, -9.6].map((z, idx) => {
+              const sconceGlow = 0.72 + 0.16 * Math.sin(tSec * 3.4 + idx * 1.3);
+              return (
+                <React.Fragment key={`col-${idx}`}>
+                  <group position={[-4.2, -2.4, z]}>
+                    <mesh position={[0, 2.5, 0]}>
+                      <cylinderGeometry args={[0.26, 0.32, 5.0, 14]} />
+                      <meshStandardMaterial color={stoneColor} roughness={0.5} metalness={0.3} />
+                    </mesh>
+                    <mesh position={[0, 5.1, 0]}>
+                      <boxGeometry args={[0.85, 0.28, 0.85]} />
+                      <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
+                    </mesh>
+                    {/* Pass 11: Low-poly brass colonnade wall sconce lantern with C∞ warm flame breath */}
+                    <mesh position={[0.42, 3.25, 0]}>
+                      <cylinderGeometry args={[0.11, 0.08, 0.28, 6]} />
+                      <meshStandardMaterial
+                        color="#FFF5D4"
+                        emissive={accentColor}
+                        emissiveIntensity={sconceGlow}
+                        roughness={0.2}
+                      />
+                    </mesh>
+                  </group>
+                  <group position={[4.2, -2.4, z]}>
+                    <mesh position={[0, 2.5, 0]}>
+                      <cylinderGeometry args={[0.26, 0.32, 5.0, 14]} />
+                      <meshStandardMaterial color={stoneColor} roughness={0.5} metalness={0.3} />
+                    </mesh>
+                    <mesh position={[0, 5.1, 0]}>
+                      <boxGeometry args={[0.85, 0.28, 0.85]} />
+                      <meshStandardMaterial color={accentColor} roughness={0.35} metalness={0.65} />
+                    </mesh>
+                    <mesh position={[-0.42, 3.25, 0]}>
+                      <cylinderGeometry args={[0.11, 0.08, 0.28, 6]} />
+                      <meshStandardMaterial
+                        color="#FFF5D4"
+                        emissive={accentColor}
+                        emissiveIntensity={sconceGlow}
+                        roughness={0.2}
+                      />
+                    </mesh>
+                  </group>
+                </React.Fragment>
+              );
+            })}
           </>
         )}
+
+        {/* Pass 11: Subtle C∞ twilight/night zenith starlight arc in dark 3D worlds (zero wrap pop!) */}
+        {!palette.isLight &&
+          [-5.4, -3.2, -1.1, 1.3, 3.5, 5.6].map((sx, si) => {
+            const tw = 0.5 + 0.5 * Math.sin(tSec * (1.7 + si * 0.23) + si * 1.9);
+            return (
+              <mesh key={`zenith-star-${si}`} position={[sx, 4.4 + (si % 3) * 0.65, -14.5 - (si % 2) * 2.2]}>
+                <octahedronGeometry args={[0.065, 0]} />
+                <meshBasicMaterial color="#FFF6D6" transparent opacity={0.26 + 0.52 * tw * tw} />
+              </mesh>
+            );
+          })}
 
         {world === "mountain_valley_3d" && (
           <>

@@ -660,7 +660,10 @@ export function isExtendedCinemaTransition(t: CinemaTransitionId | undefined): b
     t === "calligraphy_gold_ribbon_wipe" ||
     t === "mashrabiya_lattice_shutter_part" ||
     t === "mihrab_golden_arch_bloom" ||
-    t === "astrolabe_ring_celestial_sweep"
+    t === "astrolabe_ring_celestial_sweep" ||
+    t === "zellige_mosaic_diamond_iris" ||
+    t === "minaret_vertical_dawn_part" ||
+    t === "crescent_astrolabe_meridian_wipe"
   );
 }
 
@@ -3474,6 +3477,130 @@ export function compositeExtendedCinemaTransition(params: {
       strokeOpticalGoldRim(() => traceRing(rad), rimA, 1.04);
       // Secondary concentric brass astrolabe meridian arc
       strokeOpticalGoldRim(() => traceRing(rad * 0.86), rimA * 0.42, 0.7);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "zellige_mosaic_diamond_iris") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.56, H * 0.58) * 1.46;
+    const rad = e * maxR;
+    const traceZellige = (r: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8 - Math.PI / 2;
+        const rr = i % 2 === 0 ? r : r * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr * 1.18;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+    if (rad > 1) {
+      ctx.save();
+      traceZellige(rad);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.72;
+    if (rimA > 0.01 && rad > 6 && rad < maxR * 0.99) {
+      strokeOpticalGoldRim(() => traceZellige(rad), rimA, 1.06);
+      strokeOpticalGoldRim(() => traceZellige(rad * 0.88), rimA * 0.40, 0.72);
+    }
+    if (t > 0.97) {
+      ctx.save();
+      ctx.globalAlpha = easeInOutCubic((t - 0.97) / 0.03);
+      drawNext();
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "minaret_vertical_dawn_part") {
+    const e = easeInOutQuart(t);
+    drawNext();
+    const gap = e * (W * 0.56);
+    if (gap < W * 0.54) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, W * 0.5 - gap), H);
+      ctx.clip();
+      ctx.translate(-gap * 0.30, 0);
+      drawPrev();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(Math.min(W, W * 0.5 + gap), 0, Math.max(0, W * 0.5 - gap), H);
+      ctx.clip();
+      ctx.translate(gap * 0.30, 0);
+      drawPrev();
+      ctx.restore();
+    }
+    const glowA = smoothBell(t) * 0.60;
+    if (glowA > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const dg = ctx.createLinearGradient(W * 0.5 - 165, 0, W * 0.5 + 165, 0);
+      dg.addColorStop(0, "rgba(255, 224, 178, 0)");
+      dg.addColorStop(0.5, `rgba(255, 248, 226, ${glowA.toFixed(3)})`);
+      dg.addColorStop(1, "rgba(255, 224, 178, 0)");
+      ctx.fillStyle = dg;
+      ctx.fillRect(W * 0.5 - 165, 0, 330, H);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (transition === "crescent_astrolabe_meridian_wipe") {
+    const e = easeInOutQuart(t);
+    drawPrev();
+    const sweepX = -W * 0.25 + e * (W * 1.55);
+    const bulge = W * 0.24;
+    const traceArc = (xPos: number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(xPos, 0);
+      ctx.quadraticCurveTo(xPos + bulge, H * 0.5, xPos, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+    };
+    if (e > 0.002) {
+      ctx.save();
+      traceArc(sweepX);
+      ctx.clip();
+      drawNext();
+      ctx.restore();
+    }
+    const rimA = smoothBell(t) * 0.70;
+    if (rimA > 0.01 && e > 0.01 && e < 0.99) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.strokeStyle = `rgba(255, 244, 198, ${rimA.toFixed(3)})`;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(sweepX, 0);
+      ctx.quadraticCurveTo(sweepX + bulge, H * 0.5, sweepX, H);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(245, 199, 107, ${(rimA * 0.55).toFixed(3)})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(sweepX - 24, 0);
+      ctx.quadraticCurveTo(sweepX + bulge - 24, H * 0.5, sweepX - 24, H);
+      ctx.stroke();
+      ctx.restore();
     }
     if (t > 0.97) {
       ctx.save();

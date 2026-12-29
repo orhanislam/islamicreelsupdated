@@ -30,10 +30,12 @@ export type NoorTransitionKind =
   | "qandil_halo_dissolve"
   | "calligraphy_sweep_reveal"
   | "mashrabiya_light_veil_reveal"
-  | "astrolabe_arc_iris_dissolve";
+  | "astrolabe_arc_iris_dissolve"
+  | "zellige_diamond_veil_bloom"
+  | "minaret_dawn_curtain_part";
 
 /**
- * Resolves silky 28-36 frame (@60fps) adaptive transition duration for Noor Cinema shots,
+ * Resolves silky 28-38 frame (@60fps) adaptive transition duration for Noor Cinema shots,
  * clamped safely so short beats retain >= 72% clean unobstructed visual hold.
  */
 export function resolveNoorTransitionDurationSec(
@@ -42,7 +44,9 @@ export function resolveNoorTransitionDurationSec(
 ): number {
   const safeDur = Math.max(0.5, Number.isFinite(shotDurSec) ? shotDurSec : 2.8);
   let base = 0.48; // 29 intermediate frames @ 60fps
-  if (kind === "mashrabiya_light_veil_reveal" || kind === "astrolabe_arc_iris_dissolve") {
+  if (kind === "zellige_diamond_veil_bloom" || kind === "minaret_dawn_curtain_part") {
+    base = 0.64; // 38 intermediate frames @ 60fps for Pass 11 zellige diamond & minaret dawn curtain dissolves
+  } else if (kind === "mashrabiya_light_veil_reveal" || kind === "astrolabe_arc_iris_dissolve") {
     base = 0.60; // 36 intermediate frames @ 60fps for Pass 10 mashrabiya light veil & astrolabe iris dissolves
   } else if (kind === "qandil_halo_dissolve" || kind === "calligraphy_sweep_reveal") {
     base = 0.56; // 34 intermediate frames @ 60fps for Pass 9 qandil halo & calligraphy veil sweeps
@@ -141,11 +145,15 @@ export function pickTransitionKind(
     activeBeat.sceneId === "scene_mountain_fajr_sunrise" ||
     activeBeat.sceneId === "scene_serene_lake_reflection"
   ) {
-    return "dawn_horizon_curtain";
+    return activeBeat.shotIndex % 2 === 0 ? "minaret_dawn_curtain_part" : "dawn_horizon_curtain";
   }
 
   if (activeBeat.sceneId === "scene_reading_book_sanctuary") {
-    return activeBeat.shotIndex % 2 === 0 ? "star_girih_iris" : "calligraphy_sweep_reveal";
+    return activeBeat.shotIndex % 3 === 0
+      ? "zellige_diamond_veil_bloom"
+      : activeBeat.shotIndex % 2 === 0
+        ? "star_girih_iris"
+        : "calligraphy_sweep_reveal";
   }
   if (activeBeat.sceneId === "sabr_warm_room_nasiha") {
     return activeBeat.shotIndex % 2 === 0 ? "mashrabiya_light_veil_reveal" : "calligraphy_sweep_reveal";
@@ -957,6 +965,110 @@ export function renderShotTransition(params: {
       rg.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = rg;
       ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "zellige_diamond_veil_bloom") {
+    const pulse = smoothBell(u);
+    const openEase = smootherstep01(u);
+    const cx = W * 0.5;
+    const cy = H * 0.48;
+    const maxR = Math.hypot(W * 0.56, H * 0.58) * 1.48;
+    const r = openEase * maxR;
+    const traceDiamond = (rad: number) => {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8 - Math.PI / 2;
+        const rr = i % 2 === 0 ? rad : rad * 0.78;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr * 1.16;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    };
+
+    if (r > 1) {
+      ctx.save();
+      traceDiamond(r);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const ringR = Math.max(40, r);
+      const rg = ctx.createRadialGradient(cx, cy, Math.max(0, ringR - 105), cx, cy, ringR + 105);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.5, hexAlpha("#FFF4CC", pulse * 0.42));
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    if (u > 0.96) {
+      const fin = smootherstep01((u - 0.96) / 0.04);
+      ctx.save();
+      ctx.globalAlpha = fin;
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+    }
+    return;
+  }
+
+  if (kind === "minaret_dawn_curtain_part") {
+    const pulse = smoothBell(u);
+    const openEase = smootherstep01(u);
+    const halfGap = openEase * (W * 0.56);
+
+    if (halfGap > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(W * 0.5 - halfGap, 0, halfGap * 2, H);
+      ctx.clip();
+      ctx.drawImage(offCanvas, 0, 0);
+      ctx.restore();
+
+      const featherW = 72;
+      const bands = 10;
+      for (let b = 0; b < bands; b++) {
+        const frac = (b + 0.5) / bands;
+        const a = smootherstep01(1 - frac) * 0.46 * pulse;
+        if (a < 0.005) continue;
+        const bw = featherW / bands + 0.8;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.rect(W * 0.5 - halfGap - (b + 1) * (featherW / bands), 0, bw, H);
+        ctx.rect(W * 0.5 + halfGap + b * (featherW / bands), 0, bw, H);
+        ctx.clip();
+        ctx.drawImage(offCanvas, 0, 0);
+        ctx.restore();
+      }
+    }
+
+    if (pulse > 0.004) {
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const cg = ctx.createLinearGradient(W * 0.5 - 160, 0, W * 0.5 + 160, 0);
+      cg.addColorStop(0, "rgba(255, 226, 178, 0)");
+      cg.addColorStop(0.5, hexAlpha("#FFF8DE", pulse * 0.38));
+      cg.addColorStop(1, "rgba(255, 226, 178, 0)");
+      ctx.fillStyle = cg;
+      ctx.fillRect(W * 0.5 - 160, 0, 320, H);
       ctx.restore();
     }
 

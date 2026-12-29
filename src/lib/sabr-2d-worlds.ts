@@ -195,6 +195,12 @@ export function resolveTransitionDurationSec(
   const safeDur = Math.max(0.4, Number.isFinite(beatDurationSec) ? beatDurationSec : 2.5);
   let base = TRANSITION_SEC; // 0.42s = 25 intermediate transition frames @ 60fps
   if (
+    transition === "zellige_mosaic_diamond_iris" ||
+    transition === "minaret_vertical_dawn_part" ||
+    transition === "crescent_astrolabe_meridian_wipe"
+  ) {
+    base = 0.56; // 34 intermediate frames @ 60fps for Pass 11 optical zellige, minaret & meridian sweeps
+  } else if (
     transition === "mashrabiya_lattice_shutter_part" ||
     transition === "mihrab_golden_arch_bloom" ||
     transition === "astrolabe_ring_celestial_sweep"

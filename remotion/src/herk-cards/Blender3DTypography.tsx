@@ -438,6 +438,20 @@ export const Blender3DTypography: React.FC<Blender3DTypographyProps> = ({
                   depths={EXTRUDE_DEPTHS_SUB}
                   sheenPhase={(tSec * 0.45) % 1.4}
                 />
+                {/* Pass 11: Synchronized golden calligraphic flourish bar beneath Arabic Quran intro */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    width: `${interpolate(qEnter, [0, 1], [0, 260], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px`,
+                    height: 3.5,
+                    borderRadius: 999,
+                    margin: "12px auto 0",
+                    background:
+                      "linear-gradient(90deg, rgba(245,199,107,0) 0%, rgba(255,234,148,0.92) 28%, rgba(255,250,224,1) 50%, rgba(255,234,148,0.92) 72%, rgba(245,199,107,0) 100%)",
+                    boxShadow: `0 0 14px ${palette.accentGlow}`,
+                    opacity: qAlpha * 0.92,
+                  }}
+                />
               </div>
             </div>
           );

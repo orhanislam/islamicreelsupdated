@@ -43,7 +43,10 @@ export type ActorBeatKind =
   | "scatter_sadaqah_grain"
   | "fold_sajjadah_shukr_act"
   | "kindle_oud_mabkhara_act"
-  | "scoop_fountain_water_act";
+  | "scoop_fountain_water_act"
+  | "pour_rosewater_guest_act"
+  | "engrave_astrolabe_act"
+  | "hoist_beacon_staff_act";
 
 export type StageEventKind =
   | "leaf_detach_and_fall"
@@ -72,7 +75,10 @@ export type StageEventKind =
   | "sadaqah_grain_blessing"
   | "sajjadah_shukr_halo"
   | "oud_incense_gold_plumes"
-  | "fountain_crystal_ripples";
+  | "fountain_crystal_ripples"
+  | "rosewater_hospitality_mist"
+  | "astrolabe_celestial_arcs"
+  | "beacon_staff_halo_beams";
 
 export interface WordActingBeat {
   beatIndex: number;
@@ -334,6 +340,24 @@ const ACTING_RULES: VerbActingRule[] = [
     re: /^(шадраван|фонтан|изплак|кристалн|бистр)/iu,
     actorKind: "scoop_fountain_water_act",
     stageKind: "fountain_crystal_ripples",
+    priority: 10,
+  },
+  {
+    re: /^(розов|гостоприем|почерп|гост|налей)/iu,
+    actorKind: "pour_rosewater_guest_act",
+    stageKind: "rosewater_hospitality_mist",
+    priority: 10,
+  },
+  {
+    re: /^(астролаб|звездобр|компас|орбит|небосвод)/iu,
+    actorKind: "engrave_astrolabe_act",
+    stageKind: "astrolabe_celestial_arcs",
+    priority: 10,
+  },
+  {
+    re: /^(фар|маяк|знаме|жезъл|издиг)/iu,
+    actorKind: "hoist_beacon_staff_act",
+    stageKind: "beacon_staff_halo_beams",
     priority: 10,
   },
   {

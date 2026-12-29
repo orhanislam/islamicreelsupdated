@@ -912,8 +912,11 @@ async function main() {
             "mashrabiya_lattice_shutter_part",
             "mihrab_golden_arch_bloom",
             "astrolabe_ring_celestial_sweep",
+            "zellige_mosaic_diamond_iris",
+            "minaret_vertical_dawn_part",
+            "crescent_astrolabe_meridian_wipe",
           ] as const
-        )[idx % 65],
+        )[idx % 68],
         weather: (["glow_motes", "light_rays", "stars", "wind_leaves"] as const)[idx % 4],
       })),
     ];

@@ -261,6 +261,10 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
               const stepOpacity = interpolate(litSmooth, [0, 1], [0.42, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
               const stepShiftX = interpolate(litSmooth, [0, 1], [-18, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
               const badgeScale = interpolate(litSmooth, [0, 1], [0.88, 1.04], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+              // Pass 11: Deterministic C∞ specular golden shimmer across active steps_ladder card (0% wrap flash)
+              const stepSheen = (((globalFrame / Math.max(1, fps)) * 0.40 + i * 0.27) % 1 + 1) % 1;
+              const stepSheenEnv = Math.sin(stepSheen * Math.PI);
+              const stepSheenX = -35 + stepSheen * 170;
               return (
                 <div
                   key={i}
@@ -291,6 +295,16 @@ export const HerkMotionCards: React.FC<HerkMotionCardsProps> = ({
                       border: `1.8px solid ${palette.accent}`,
                       opacity: litSmooth,
                       pointerEvents: "none",
+                    }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      borderRadius: 18,
+                      pointerEvents: "none",
+                      background: `linear-gradient(112deg, transparent ${stepSheenX - 18}%, rgba(255,250,224,${(0.16 * stepSheenEnv * stepSheenEnv * litSmooth).toFixed(3)}) ${stepSheenX}%, transparent ${stepSheenX + 18}%)`,
                     }}
                   />
                   <div

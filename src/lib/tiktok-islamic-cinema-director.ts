@@ -1701,7 +1701,7 @@ function splitScenesIntoClauseBeats(
 
     const targetBeatCount =
       dur > 4.0
-        ? Math.max(2, Math.min(10, Math.round(dur / 1.9)))
+        ? Math.max(2, Math.min(11, Math.round(dur / 1.8)))
         : Math.max(1, Math.min(4, Math.round(dur / 3.2)));
     if (rawParts.length <= 1 || targetBeatCount <= 1) {
       out.push({
